@@ -152,7 +152,7 @@ Both sections take two kinds of names:
   `CELERIS_VRAM_GB`, `CELERIS_SCRATCH`, `CELERIS_GPU_LOCKS`, `CELERIS_CONFIG_DIR`, `CELERIS_AUDIT_HASH`); the
   user guides and `docs/scratch.md`, `docs/gpu-locks.md` and `docs/clusters.md` describe them;
 - `local.<key>`, a key of the `local:` section of an account's lanes.yaml: `local.scratch`, `local.scratch_gb`,
-  `local.gpu_locks`, `local.update_check`, `local.update_auto`, `local.update_requests`, `local.default_lane`.
+  `local.gpu_locks`, `local.update_check`, `local.update_auto`, `local.update_requests`, `local.update_signed`, `local.default_lane`.
 
 For one setting the order is:
 
@@ -162,9 +162,10 @@ For one setting the order is:
 4. the administrator's default;
 5. Celeris's built-in default.
 
-Six environment settings have a twin in lanes.yaml: `CELERIS_SCRATCH` (`local.scratch`), `CELERIS_SCRATCH_GB`
+Seven environment settings have a twin in lanes.yaml: `CELERIS_SCRATCH` (`local.scratch`), `CELERIS_SCRATCH_GB`
 (`local.scratch_gb`), `CELERIS_GPU_LOCKS` (`local.gpu_locks`), `CELERIS_UPDATE_CHECK` (`local.update_check`),
-`CELERIS_UPDATE_AUTO` (`local.update_auto`) and `CELERIS_UPDATE_REQUESTS` (`local.update_requests`). A default given
+`CELERIS_UPDATE_AUTO` (`local.update_auto`), `CELERIS_UPDATE_REQUESTS` (`local.update_requests`) and
+`CELERIS_UPDATE_SIGNED` (`local.update_signed`). A default given
 under either name applies at the lanes.yaml level, so an account's own lanes.yaml still overrides it; locked, it
 applies to both. Values that hold secrets (names with PASSWORD, TOKEN, SECRET or KEY) are shown as "(set)" by
 `celeris config` and in the dashboard.
@@ -229,18 +230,18 @@ lanes the account configured (also off with `clusters: off`), and the fonts belo
 | What | Host | When | Policy key |
 |---|---|---|---|
 | Update check | the checkout's git origin (by default `github.com`), or `api.github.com` for a release install | at most every 6 hours while a dashboard runs and the check is on (every hour with automatic updates on, `CELERIS_UPDATE_EVERY_S`); "Check now"; `celeris update` | `updates` (`off`: never) |
-| Update | the checkout's git origin; PyPI when the dependencies changed | the Update button, automatic updates, `celeris update`, `celeris web update`, `_rescue.py latest` | `updates` (only `allowed`) |
+| Update | the checkout's git origin; PyPI and `github.com` (pdb_align's source archive, served from `codeload.github.com`) when the dependencies changed | the Update button, automatic updates, `celeris update`, `celeris web update`, `_rescue.py latest` | `updates` (only `allowed`) |
 | Structures and maps | `files.rcsb.org`, `data.rcsb.org`, `search.rcsb.org`, `files.pdbj.org`, `files.wwpdb.org`, `www.ebi.ac.uk` (EMDB, PDBe, InterPro), `ftp.ebi.ac.uk`, `alphafold.ebi.ac.uk` | a PDB, EMDB or AlphaFold identifier given to ImportMap, VolumeTools, the model tools or the Studio; the ligand report and model validation (chemical component definitions, cached); the Sample page | `downloads` |
 | Sequences | `rest.uniprot.org`, NCBI BLAST at `www.ebi.ac.uk` (with the e-mail address the user enters) | "Find structures" and the Sample page | `downloads` |
 | EMPIAR | `www.ebi.ac.uk/empiar`, `ftp.ebi.ac.uk` (HTTPS and FTP), `fasp.ebi.ac.uk` through the user's own `ascp` | the EMPIAR page and the DownloadEMPIAR job | `downloads` |
-| Tutorials | `ftp.mrc-lmb.cam.ac.uk` (β-galactosidase, FTP), `ftp.ebi.ac.uk`, `ftp.empiar.pdbj.org` | `celeris tutorial`, Project > Tutorials, `cel.tutorial` | `downloads` |
+| Tutorials | `ftp.empiar.pdbj.org`, `ftp.ebi.ac.uk` (HTTPS; T20S and TMV also FTP), `ftp.mrc-lmb.cam.ac.uk` (FTP, β-galactosidase only when neither EMPIAR copy can be reached) | `celeris tutorial`, Project > Tutorials, `cel.tutorial` | `downloads` |
 | CZ cryoET data portal | `graphql.cryoetdataportal.cziscience.com`, `files.cryoetdataportal.cziscience.com` | the portal page and the DownloadCZPortal job | `downloads` |
 | Model-building weights | `github.com` (the `structor-w2` release asset), which redirects to `release-assets.githubusercontent.com`; the address in `CELERIS_STRUCTOR_URL` when it is set | the Structor job and the model editor's Build here, only when the weight file shipped in the package (`celeris/structor_data/`) is missing and none is given by `CELERIS_STRUCTOR_WEIGHTS` or found in the user cache | `downloads` |
 | Deposition | `deposit.wwpdb.org` | a OneDep deposition the user starts with their credentials | `downloads` |
 | Cluster lanes | the hosts in the account's lane commands (ssh, scheduler commands) | jobs submitted to a cluster lane | `clusters` |
 | Fonts | `fonts.googleapis.com`, `fonts.gstatic.com` | loaded by the user's browser with the dashboard and Studio pages | none |
 | Plotly | `cdn.plot.ly` | by the user's browser, only when the Python package `plotly` is not installed | none (install `plotly`) |
-| Installer | `download.pytorch.org`, `pypi.org`, `files.pythonhosted.org`, `astral.sh`, `github.com` | `install.sh` / `install.bat` (a reachability check, then the downloads); `--git` clones from the given repository | none: run by an administrator or user |
+| Installer | `download.pytorch.org`, `pypi.org`, `files.pythonhosted.org`, `astral.sh`, `github.com` (also pdb_align's source archive, served from `codeload.github.com`) | `install.sh` / `install.bat` (a reachability check, then the downloads); `--git` clones from the given repository | none: run by an administrator or user |
 
 Nothing is contacted at import or at the start of a dashboard except the update check, which waits 20 s after the start
 and runs only when the update policy and the account's setting allow it.

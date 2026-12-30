@@ -283,3 +283,59 @@ def test_renumbered_disulfides_survive_the_saved_state(bpti_map):
     assert sorted(e3.ss_pairs()) == sorted(ds.pair_key(*p) for p in DEPOSITED)
     e3.redo()
     assert sorted(e3.ss_pairs()) == want
+
+
+def test_saved_edits_survey_with_alternate_conformers(tmp_path):
+    """A saved-edits job (edited_result) of a model with alternate conformers: the returned model has them written
+    back after their residues, and the disulfide survey reads the topology's own atoms (it read the first rows of the
+    model with the conformers back: other atoms' coordinates from the first alternate on)."""
+    from types import SimpleNamespace
+    from celeris import modelrefine as mr
+    lines = open(os.path.join(os.path.dirname(__file__), "data", "frag_bpti.pdb")).read().splitlines()
+    out = []
+    for ln in lines:                                    # Arg 1 with a second side-chain conformer, before every cysteine
+        if ln.startswith("ATOM") and ln[22:26].strip() == "1" and ln[12:16].strip() not in ("N", "CA", "C", "O", "CB"):
+            out.append(ln[:16] + "A" + ln[17:54] + "  0.60" + ln[60:])
+            out.append(ln[:16] + "B" + ln[17:30] + f"{float(ln[30:38]) + 0.4:8.3f}" + ln[38:54] + "  0.40" + ln[60:])
+        else:
+            out.append(ln)
+    with open(str(tmp_path / "with_alternates.pdb"), "w") as f:
+        f.write("\n".join(out) + "\n")
+    src = str(tmp_path / "with_alternates.cif")
+    mv.write_cif(src, mv.read_model(str(tmp_path / "with_alternates.pdb")))
+    given = mv.read_model(src)
+    main, parked = mv.park_alternates(mr.input_model(given))
+    assert parked is not None and len(parked["model"]) >= 5
+    job = SimpleNamespace(out=lambda name: str(tmp_path / name), params={}, name="j", path=str(tmp_path))
+    r = mr.edited_result(SimpleNamespace(root=str(tmp_path)), job, None, given, log=SILENT, src=src)
+    T = r["topology"]
+    assert len(r["model"]) == T.n + len(parked["model"])               # the conformers are back in the model
+    want = ds.survey(T.model, x=T.x0, bonded=T.ss, declared=ds.pairs_of(T.ss))["counts"]
+    got = r["summary"]["disulfides"]
+    assert got["bonded"] == 3 and "outliers" in got, got
+    assert (got["open"], got["outliers"]) == (want["open"], want["outliers"]) == (0, 0), (got, want)
+
+
+def test_side_chain_stage_keeps_the_jobs_disulfide_setting(bpti_map, tmp_path, monkeypatch):
+    """RefineModel's side-chain stage rebuilt the final topology with rs.build(m) - disulfides auto - so a job run with
+    disulfides off had the three BPTI pairs bonded again by distance for the stage's B fit and the summary's final
+    geometry, while the refinement had run without them."""
+    from types import SimpleNamespace
+    from celeris import modelrefine as mr
+    from celeris import sidechains as sc
+    v, o = bpti_map
+    m = frag("bpti")
+    m.ss = []                          # as refine_model leaves a disulfides-off model: no pair bonded
+    monkeypatch.setattr(sc, "build_side_chains", lambda model, *a, **k: dict(model=model, table=[], summary={}))
+    built = []
+    real = rs.build
+    monkeypatch.setattr(rs, "build", lambda *a, **k: built.append(real(*a, **k)) or built[-1])
+    s = mr.RefineModelSettings(disulfides="off", adp=False, finalize=False, use_half=0, side_chain_sequence="")
+    X = dict(tg=dict(origin=o, localres=None), vol=v, apix=APIX, res=RES, h1=None, h2=None)
+    job = SimpleNamespace(out=lambda name: str(tmp_path / name))
+    mr.side_chain_stage(None, job, s, X, m, dict(summary={}), log=SILENT)
+    assert built and list(built[-1].ss) == []
+    s.disulfides = "auto"
+    built.clear()
+    mr.side_chain_stage(None, job, s, X, m, dict(summary={}), log=SILENT)
+    assert len(built[-1].ss) == 3

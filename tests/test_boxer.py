@@ -58,6 +58,15 @@ def test_bundle_is_bound_to_templates_and_version(tmp_path):
     assert bx.load(path, templates, 3.0, 8) is None
     assert bx.load(path, templates + 0.1, 3.0, 7) is None
     assert bx.load(path, templates, 4.0, 7) is None
+    # the pixel size comes back from the templates file ~1e-7 off (float32 header, cell / grid): two pairs met on real
+    # micrographs, as saved -> as read. The first rounds to 12.7068 / 12.7067: an exact comparison of the rounded values
+    # refused the model Train had just saved ("Train again" for ever)
+    for saved, read in ((12.706750044226647, 12.70674991607666), (24.915196165150288, 24.915197372436523)):
+        bx.save(path, model, negatives, saved, templates, 7)
+        assert bx.load(path, templates, read, 7) is not None, (saved, read)
+        assert bx.load(path, templates, saved * 1.001, 7) is None
+        assert bx.load(path, templates + 0.1, read, 7) is None
+    assert round(12.706750044226647, 4) != round(12.70674991607666, 4)
     bx.save(path, model, negatives * np.nan, 3.0, templates, 7)
     assert bx.load(path, templates, 3.0, 7) is None
 

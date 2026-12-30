@@ -369,7 +369,7 @@ def test_particlesets_reference_join_refuses_one_file_read_with_both_signs(tmp_p
     import mrcfile
     from celeris import jobs, particlestore
     from celeris.project import particle_uids
-    import tests.test_particle_sets as T
+    import test_particle_sets as T               # (tests/ is on the path; a `tests` package of site-packages may shadow ours)
     prj = T.Project(str(tmp_path / "prj"))
     particlestore.set_project_format(prj, "mrcs")
     rng = np.random.default_rng(1)

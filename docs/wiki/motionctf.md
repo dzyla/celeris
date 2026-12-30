@@ -64,11 +64,32 @@ not applied, and the job records the orientation as *unmatched*: the file is ano
 gain-corrected already, the gain adds more pattern than it removes, or one movie's pattern is too weak to judge. The
 run log, the summary and the gain card say so.
 
+The gain's defect map is judged on its own. A gain that adds pixel noise of its own can still mark the detector's
+defective columns correctly, so when the gain is not applied MotionCtf compares, in each of the 8 orientations, the
+squared relative deviations of the frame sum (from the 33-pixel local mean) at the gain's defect pixels with those of
+all pixels. When one orientation's defect map stands out by at least 5 standard errors, and by at least 5 more than
+every other distinct orientation's map (and holds at least 256 judged pixels), its pixels are replaced in every frame
+as the movie's own defects are (below). The gain's line structure is then judged on its own: its column profile (each
+column's median gain over the running median of 33 columns, every factor shrunk by the gain's own estimation noise,
+measured from the difference of the even and the odd pixels' medians) and its row profile are applied when the
+movie's column (row) means correlate with them by at least 5 standard errors (counting neighbouring lines that vary
+together as fewer independent ones) and the line pattern that two frame parts share is lower with them. The frames are not multiplied by the gain's pixels, and the job records what was
+used, as *unmatched, defects as is* or *unmatched, defects + columns + rows as is*. A defect map the movies do not
+show, or one that covers more than 2 % of the pixels, is not used.
+
+On EMPIAR-13097 (Falcon 4 EER, 0.72 Å/px, 60 e/Å², two movies) the gain was not applied (it added 1.9 % rms of pixel
+pattern, z −98.5), its defect map (two dead columns and their two bright neighbours, 16,384 pixels) matched as is at
+z 949, and its column and row profiles at z 36 and 34, and 6.0 and 7.8. The micrographs' column streak in the power
+spectrum (the power on the horizontal line through the origin over that of the neighbouring lines) fell from 30.1
+and 2.5 without a gain to 1.04 and 1.05, against 0.97 and 1.01 with the whole gain multiplied; away from the edges the
+columns' spread was the same as with the whole gain, 0.33 and 0.32 %.
+
 Defective pixels are replaced by the mean of the good ones: hot pixels have more counts over the movie than the
 Poisson spread allows ($n > \mu + 10\sqrt{\mu} + 10$), dead pixels and columns far fewer than their own neighbourhood
 ($n \leq \mu_{loc} - 10\sqrt{\mu_{loc}}$, judged against the local mean so that a grid bar stays), plus the gain's own
-defects: zero or non-finite pixels, pixels more than 100 times above or below the gain's median, and pixels far from
-the mean of their neighbourhood.
+defects: zero or non-finite pixels, pixels more than 100 times above or below the gain's median, pixels far from
+the mean of their neighbourhood, and every pixel of a defect line: a row or column (or a long stretch of one) whose
+gain is off its neighbours' throughout.
 
 **Motion.** Frame $i$ is the specimen shifted by $s_i(x, y)$. In Fourier space a shift is a phase ramp ([[fourier]]),
 so the aligned sum is
@@ -151,7 +172,7 @@ regions, read a plane between 30° and 65° at $z \geq 12$, and 80 % of these li
 of their mean direction. A micrograph's own steep plane is then used when it meets the same limits. The verdict is
 taken again as micrographs arrive; when it changes, an Extract job re-extracts its earlier micrographs with their
 planes at the same picks (the particles keep their ids). On EMPIAR-10097 (influenza haemagglutinin on grids tilted by
-40°, 100 micrographs), 85 micrographs got a steep plane (median 42°); reconstructed at the poses of one refinement, the
+40°, 100 micrographs), 86 micrographs got a steep plane (median 42°); reconstructed at the poses of one refinement, the
 map went from 4.72 to 4.59 Å, and its map-model FSC at 0.5 against PDB 6WXB from 8.53 to 7.66 Å.
 
 The verdict holds for the whole job. A session that collects untilted and tilted micrographs together is read as
@@ -213,11 +234,22 @@ is about 1 for one pattern. The boundary with the lowest $\rho$ is a change poin
 jackknife standard errors below 1; one gain is written per segment, and each movie near the change is put on the side
 its own deviation map matches.
 
+The estimate's box (129 frame pixels) leaves out detector lines: a column or row whose sensitivity differs strongly
+from its neighbours' but which still records counts would otherwise lower or raise the mean $\bar S_p$ of every pixel
+within half a box of it. In two movies of EMPIAR-13097 (Falcon 4 EER, 4096 × 4096 pixels, no gain applied), columns
+2620 and 2621 lowered that mean by 0.6 %, and the estimated gain corrected the 129 columns around them 0.6 % too low.
+The mean is therefore taken without the columns and rows whose mean deviation differs from the median of the 17
+columns (rows) of the same parity around them by more than six robust standard deviations, and without pixels that
+far out; comparing like with like keeps the alternate columns of a super-resolution sensor apart. The lines themselves
+stay in $d$ and enter the estimate unshrunk ($w = 1$): far above the noise, they would otherwise take the weight of the
+bulk. On the same two movies the band in the gain-corrected frame sum went from −0.61 % to −0.03 %, the value of the
+frame sum without any gain (−0.03 %), and in each movie's micrograph from −0.59 and −0.66 % to −0.03 and −0.08 %.
+
 **Sample tilt (lamellae).** With `sample_tilt` on, the tilt of the sample is measured as CTFFIND5 does (Elferich et
 al. 2024): the defocus plane of $4 \times 4$ regions (as for the local defocus) gives the tilt angle, $\arctan$ of its
 slope, and the tilt axis, perpendicular to its gradient. On 25 tilt images of lamellae (EMPIAR-11854, ER-HoxB8 cells,
 2.087 Å/px) the tilt angle differed from CTFFIND5's by 2.8° on average and the axis by 3.5° (median, 18 images tilted
-more than 8°).
+more than 8°) ([data](https://github.com/dzyla/celeris/blob/main/records/data/ctf-thickness-eval-2026-11.json)).
 
 The same option gives an upper bound on the sample's thickness. A sample of thickness $t$ holds scatterers at every
 defocus from $\Delta f - t/2$ to $\Delta f + t/2$, so its power spectrum is the thin-sample $\mathrm{CTF}^2$ averaged
@@ -241,7 +273,8 @@ Figure 1 is a simulated 40-frame movie. The whole frame drifts 22 Å (path lengt
 shifts are drawn relative to the frame average, the convention MotionCtf uses. On a $5 \times 5$ patch grid the ice
 also domes outward by up to 2 Å after the global drift is removed, and each patch's measured shift carries 0.35 Å of
 noise per axis. The smooth model, 24 coefficients per axis, follows the doming and leaves a residual of 0.50 Å rms,
-the noise that was added.
+the noise that was added (the movie and the fit are computed by scripts/wiki_figures/movies.py, figure motion-drift,
+which prints the drift's path length and the residual).
 
 {{figure motion-drift "Left: the whole-frame drift of a simulated 40-frame movie, relative to the frame average, coloured from the first frame (dark) to the last. Right: local motion on a 5 × 5 patch grid after the global drift is removed (magnified; scale bar 2 Å): measured shifts with 0.35 Å of noise per axis (grey points, every fourth frame) and the smooth model fitted by `celeris.preprocess.MotionModel` (lines, ending at the last frame)."}}
 
@@ -385,7 +418,9 @@ RefitCtf takes `ctf`, `ctf_res_lo_a`, `ctf_res_hi_a`, `defocus_min_a`, `defocus_
   with counts normalised elsewhere (imported micrographs) it is not available, and the water ring stands in.
 - **The gain card**: the fixed pattern per window of movies, as read and with the gain (rms in % of the mean at the
   micrographs' pixel size), and the counting noise expected from the dose. As read, the uncorrected counting
-  detector of RELION's beta-galactosidase tutorial (EMPIAR-10204) carried 6.7 %; matching gains left about 2 %. A
+  detector of EMPIAR-10204 carried 6.82 % in 30 held-out movies; the deposited gain left 2.09 % and gains estimated
+  from 200 other movies by this job and by `relion_estimate_gain` 1.02 and 1.04 %
+  ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/gain-vs-relion.md)). A
   pattern above 4 % without a gain, or above 3 % left by a gain, is flagged.
 - **Sample tilt** (`sample_tilt`): the tilt angle and axis per micrograph, and the thickness bound in nm, labelled
   *upper bound*: the sample is at most that thick.
@@ -396,7 +431,8 @@ RefitCtf takes `ctf`, `ctf_res_lo_a`, `ctf_res_hi_a`, `defocus_min_a`, `defocus_
 - **A wrong `dose_total`** weights every frame wrongly: too high, and high resolution is cut early; too low, and late
   frames add noise. Take it from the microscope session, not from the file.
 - **The gain's orientation** is found automatically; an *unmatched* gain (warning) means the file does not fit the
-  movies. Do not force it: check that it belongs to the same detector and session.
+  movies. Do not force it: check that it belongs to the same detector and session. Its defect pixels are still
+  replaced when the movies show them (*unmatched, defects ...* in the run log and the summary).
 - **TIFF movies and RELION.** Without `flip_y`, coordinates, astigmatism angles and the map's hand differ from
   RELION's for the same movies; set it before picking if you will exchange particles with RELION.
 - **Super-resolution movies** need the super-resolution pixel size in `apix` and `bin` 2; the physical pixel size with

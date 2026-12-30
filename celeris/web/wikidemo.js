@@ -176,7 +176,9 @@ var CelerisWikiDemo = (() => {
     g.fillStyle = '#fff'; g.fillRect(24, P - 34, a * pxPerA, 6); g.font = '24px system-ui, sans-serif'; g.fillText(a + ' Å', 24, P - 46);
   };
   // a line plot: x, y = [from, to]; xt, yt = [[value, label]]; series = [{p: [[x, y]], c: colour, w: width, dash}]; level = a
-  // dashed line with its label; at = x of the marker (on the first series)
+  // dashed line with its label; at = x of the marker (on the first series); marks = [{x, t, sub}] labelled vertical
+  // lines; band = [from, to] a shaded range of x; fill = {a, b, c} the area between two curves; notes = [{x, y, d, from, t: [lines]}]
+  // numbered points (badge d pixels from the point, or from the height `from`) with their texts at notesY left of room
   function lines(cv, o) {
     const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, g = cv.getContext('2d'), M = {l: 46, r: 14, t: 12, b: 40};
     if (!W) return;
@@ -189,11 +191,21 @@ var CelerisWikiDemo = (() => {
     g.fillText(o.xl, M.l + (W - M.l - M.r) / 2, H - 6);
     g.textAlign = 'right';
     for (const [v, t] of o.yt) { stroke(M.l, Y(v), W - M.r, Y(v)); g.fillText(t, M.l - 8, Y(v) + 4); }
+    if (o.band) { g.fillStyle = ink('--line'); g.globalAlpha = 0.6; g.fillRect(X(o.band[0]), M.t, X(o.band[1]) - X(o.band[0]), H - M.t - M.b); g.globalAlpha = 1; }
+    g.fillStyle = ink('--ink3');
     if (o.level) {
       g.setLineDash([5, 4]); g.strokeStyle = ink('--ink3'); stroke(M.l, Y(o.level[0]), W - M.r, Y(o.level[0])); g.setLineDash([]);
-      g.textAlign = 'left'; g.fillText(o.level[1], M.l + 6, Y(o.level[0]) - 5);
+      // (its label at the right end with a third entry; at the left it steps past the vertical lines of a plot with marks)
+      let lx = M.l + 6; const lw = g.measureText(o.level[1]).width, ups = o.marks ? [...o.marks.map(q => X(q.x)), ...(o.at ? [X(o.at[0])] : [])].sort((a, b) => a - b) : [];
+      for (const u of ups) if (u > lx - 5 && u < lx + lw + 5) lx = u + 6;
+      g.textAlign = o.level[2] ? 'right' : 'left'; g.fillText(o.level[1], o.level[2] ? W - M.r - 4 : lx, Y(o.level[0]) - 5);
     }
+    for (const q of o.marks || []) { g.setLineDash([6, 3]); g.strokeStyle = ink('--ink3'); stroke(X(q.x), M.t, X(q.x), H - M.b); g.setLineDash([]); }
     g.save(); g.beginPath(); g.rect(M.l, M.t - 4, W - M.l - M.r + 4, H - M.t - M.b + 8); g.clip();
+    if (o.fill) {                                         // the area between two curves
+      g.beginPath(); o.fill.a.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](X(x), Y(y))); [...o.fill.b].reverse().forEach(([x, y]) => g.lineTo(X(x), Y(y)));
+      g.closePath(); g.fillStyle = o.fill.c; g.globalAlpha = 0.22; g.fill(); g.globalAlpha = 1;
+    }
     for (const q of [...o.series].reverse()) {
       g.beginPath(); q.p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](X(x), Y(y)));
       g.strokeStyle = q.c; g.lineWidth = q.w || 2; g.lineJoin = 'round'; g.setLineDash(q.dash || []); g.stroke(); g.setLineDash([]);
@@ -203,6 +215,30 @@ var CelerisWikiDemo = (() => {
       g.strokeStyle = ink('--ink3'); g.lineWidth = 1; stroke(X(o.at[0]), M.t, X(o.at[0]), H - M.b);
       g.beginPath(); g.arc(X(o.at[0]), Y(o.at[1]), 5, 0, 7); g.fillStyle = o.marker || o.series[0].c; g.fill(); g.strokeStyle = ink('--bg'); g.lineWidth = 2; g.stroke();
     }
+    for (const q of o.marks || []) {                      // the vertical lines' labels (with a subscript), on the side the marker leaves free
+      g.font = '600 13px system-ui, sans-serif'; const w = g.measureText(q.t).width, near = o.at && X(o.at[0]) - X(q.x) > -3 && X(o.at[0]) - X(q.x) < w + 18, left = X(q.x) - w - 12, x0 = !near ? X(q.x) + 5 : left >= M.l + 30 ? left : X(o.at[0]) + 6;      // (never at the frame: past the marker instead)
+      g.textAlign = 'left'; g.fillStyle = ink('--ink'); g.fillText(q.t, x0, M.t + 12); g.font = '600 10px system-ui, sans-serif'; g.fillText(q.sub || '', x0 + w, M.t + 15);
+    }
+    // numbered points of the first curve: a badge beside each ([dx, dy] pixels from the point) and, where the plot has room
+    // left of `room` (an x value), their texts there; returns whether the texts were drawn
+    let told = false;
+    if (o.notes && o.notes.length) {
+      g.font = '12px system-ui, sans-serif';
+      const lines_ = o.notes.flatMap((q, i) => q.t.map((t, j) => [j ? '' : String(i + 1), t])), wide = Math.max(...lines_.map(l => g.measureText(l[1]).width)) + 26, x0 = M.l + 10;
+      told = x0 + wide < X(o.room) - 30;
+      o.notes.forEach((q, i) => {
+        const px = X(q.x), py = Y(q.y), bx = px + q.d[0], by = (q.from === undefined ? py : Y(q.from)) + q.d[1];
+        g.strokeStyle = ink('--ink'); g.lineWidth = 1.2; stroke(px, py, bx, by);
+        g.beginPath(); g.arc(bx, by, 8.5, 0, 7); g.fillStyle = ink('--bg'); g.fill(); g.stroke();
+        g.fillStyle = ink('--ink'); g.font = '600 11px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(String(i + 1), bx, by + 4);
+      });
+      if (told) lines_.forEach(([nr, t], i) => {
+        const y = Y(o.notesY) + 17 * i + (lines_.slice(0, i + 1).filter(l => l[0]).length - 1) * 7;
+        if (nr) { g.beginPath(); g.arc(x0 + 8, y - 4, 8.5, 0, 7); g.strokeStyle = ink('--ink'); g.lineWidth = 1.2; g.stroke(); g.font = '600 11px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = ink('--ink'); g.fillText(nr, x0 + 8, y); }
+        g.font = '12px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = ink('--ink'); g.fillText(t, x0 + 24, y);
+      });
+    }
+    return told;
   }
   // turning by hand: dragging over the canvases changes st.rot and st.tilt (degrees); fn after each change
   function turnable(cvs, st, fn) {
@@ -855,6 +891,240 @@ var CelerisWikiDemo = (() => {
         el('label', {className: 'dchk'}, sh, el('span', {textContent: 'The halves share some noise'}))),
       el('div', {className: 'drow'}, a.box, b.box, c.box), key(['up', 'agreement of the two halves'], ['ref', 'what the likeness to the real protein would give']), plot, say);
     new ResizeObserver(draw).observe(plot); onTheme(draw); draw();
+  }
+
+  // ------------------------------------------------------------------------------------------------ the mask correction
+  // The correction of a masked FSC by phase randomisation (Chen et al. 2013), with the rules of
+  // celeris.abinitio.corrected_masked_fsc: rings of an image (dim 2) or shells of a map (dim 3).
+  const RAND_AT = 0.8, FSC_AT = 0.143, F_R_SKIP = 0.66;
+  // the ring (shell) of every Fourier coefficient of an n^dim grid
+  function ringIndex(n, dim = 2) {
+    const f = i => (i < n / 2 ? i : i - n) ** 2, out = new Uint16Array(n ** dim);
+    for (let i = 0; i < out.length; i++) out[i] = Math.round(Math.sqrt(f(i % n) + f(Math.floor(i / n) % n) + (dim === 3 ? f(Math.floor(i / n / n)) : 0)));
+    return out;
+  }
+  // correlation of two spectra per ring, rings 0 .. n / 2 (abinitio._fsc_spectra with the weights of the whole spectrum)
+  function ringFsc(a, b, ring, nb) {
+    const ab = new Float64Array(nb), aa = new Float64Array(nb), bb = new Float64Array(nb);
+    for (let i = 0; i < ring.length; i++) { const k = ring[i]; if (k < nb) { ab[k] += a.re[i] * b.re[i] + a.im[i] * b.im[i]; aa[k] += a.re[i] ** 2 + a.im[i] ** 2; bb[k] += b.re[i] ** 2 + b.im[i] ** 2; } }
+    return Array.from(ab, (v, k) => v / Math.max(Math.sqrt(aa[k]) * Math.sqrt(bb[k]), 1e-30));
+  }
+  // the ring the randomisation starts from: the first one from 1 on where the unmasked FSC is below 0.8 (abinitio.randomise_from)
+  const randomiseFrom = un => { for (let k = 1; k < un.length; k++) if (un[k] < RAND_AT) return k; return un.length - 1; };
+  // The corrected FSC of two half maps (real arrays of n^dim values) in a mask. noise: i => a white-noise array, whose
+  // transform gives the random phases (draw d uses noise(2 d) for half 1 and noise(2 d + 1) for half 2, independent
+  // of each other). draws: how many randomised pairs are averaged. kr: randomise from this ring (null: the rule).
+  // second: also the correction from k_l, the first ring after k_r where the unmasked FSC is below 0.143 - run only
+  // when k_l > k_r + 1 (the one-shell rule for its first two rings). keep: also return the spectra of the first draw
+  // (the figure's dials). Returned kl: the ring of a second correction that ran; below: that ring whether it ran or not.
+  function maskCorrection({halves: H, mask, n, dim = 2, noise, draws = 4, kr = null, second = true, keep = false}) {
+    const size = n ** dim, nb = n / 2 + 1, ring = ringIndex(n, dim), fft = dim === 3 ? fft3 : fft2;
+    const spec = (v, m) => { const s = {re: new Float64Array(size), im: new Float64Array(size)}; if (m) for (let i = 0; i < size; i++) s.re[i] = v[i] * m[i]; else s.re.set(v); fft(s.re, s.im, n); return s; };
+    const F = H.map(h => spec(h)), M = H.map(h => spec(h, mask)), un = ringFsc(F[0], F[1], ring, nb), masked = ringFsc(M[0], M[1], ring, nb), auto = randomiseFrom(un), k_r = kr ?? auto;
+    const amp = F.map(f => { const a = new Float64Array(size); for (let q = 0; q < size; q++) a[q] = Math.hypot(f.re[q], f.im[q]); return a; });
+    const known = noise.phases || (noise.phases = {});                  // (kept with the noise: a slider moves, the draws stay)
+    const phases = Array.from({length: 2 * draws}, (_, i) => known[i] || (known[i] = (() => { const p = spec(noise(i)); for (let q = 0; q < size; q++) { const a = Math.max(Math.hypot(p.re[q], p.im[q]), 1e-30); p.re[q] /= a; p.im[q] /= a; } return p; })()));
+    let sample = null;
+    // the mean FSC, in the mask, of the halves whose phases are random from ring `from` on (their amplitudes kept)
+    const randomised = (from, take) => {
+      const sum = new Float64Array(nb);
+      for (let d = 0; d < draws; d++) {
+        const R = F.map((f, j) => { const p = phases[2 * d + j], a = amp[j], s = {re: Float64Array.from(f.re), im: Float64Array.from(f.im)};
+          for (let q = 0; q < size; q++) if (ring[q] >= from) { s.re[q] = a[q] * p.re[q]; s.im[q] = a[q] * p.im[q]; }
+          return s; });
+        const maps = R.map(s => { const o = {re: Float64Array.from(s.re), im: Float64Array.from(s.im)}; fft(o.re, o.im, n, true); return o.re; }), RM = maps.map(v => spec(v, mask));
+        if (take && d === 0) sample = {random: R, randomMasked: RM, maps};
+        ringFsc(RM[0], RM[1], ring, nb).forEach((v, k) => { sum[k] += v / draws; });
+      }
+      return Array.from(sum);
+    };
+    const formula = (r, from) => masked.map((m, k) => k >= from ? (m - r[k]) / Math.max(1 - r[k], 1e-6) : m);
+    const rand = randomised(k_r, keep), first = formula(rand, k_r + 1), out = {un, masked, rand, first, corrected: first.slice(), kr: k_r, auto, kl: null, below: null, rand2: null, second: null, flagged: null, skipped: [], taken: 0, ring, nb};
+    if (keep) Object.assign(out, {spectra: F, maskedSpectra: M, sample});
+    // a mask too tight to correct: right past k_r, while the randomised halves still correlate at 0.66 or more, a
+    // corrected value below 0.143 is not a measurement, and the curve used is the unmasked one (maputil.tight_mask_dip)
+    let j = k_r + 1;
+    while (j < nb && rand[j] >= F_R_SKIP) j++;
+    if (k_r >= 1 && first.slice(k_r + 1, j).some(v => v < FSC_AT)) { out.flagged = [k_r + 1, j - 1]; out.corrected = un.slice(); return out; }
+    let kl = null;
+    for (let k = k_r + 1; k < nb; k++) if (un[k] < FSC_AT) { kl = k; break; }
+    out.below = kl;
+    if (!second || kl === null || kl <= k_r + 1) return out;
+    const rand2 = randomised(kl, false), f2 = formula(rand2, 0);
+    for (let k = kl; k < nb; k++) {
+      const dip = k <= kl + 1 && k < nb - 2 && f2[k] < FSC_AT && Math.min(f2[k + 1], f2[k + 2]) >= FSC_AT;      // the mask's leakage into the first randomised rings
+      if (dip) out.skipped.push(k);
+      else if (f2[k] < out.corrected[k]) { out.corrected[k] = f2[k]; out.taken++; }
+    }
+    return Object.assign(out, {kl, rand2, second: f2});
+  }
+  // exact distance (pixels) of every pixel of an n x n image to the nearest one that is set
+  function distanceTo(set, n) {
+    const INF = 1e12, g = Float64Array.from(set, v => v ? 0 : INF), f = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+    const line = (o, st) => {
+      for (let i = 0; i < n; i++) f[i] = g[o + i * st];
+      let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+      for (let q = 1; q < n; q++) {
+        let s;
+        for (;;) { const p = v[k]; s = (f[q] + q * q - f[p] - p * p) / (2 * q - 2 * p); if (s <= z[k] && k > 0) k--; else break; }
+        k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+      }
+      for (let q = 0, k = 0; q < n; q++) { while (z[k + 1] < q) k++; g[o + q * st] = (q - v[k]) ** 2 + f[v[k]]; }
+    };
+    for (let y = 0; y < n; y++) line(y * n, 1);
+    for (let x = 0; x < n; x++) line(x, n);
+    return g.map(Math.sqrt);
+  }
+  // the protein's outline (the slab blurred to PCORE Å, cut at PLEVEL of its maximum) and every pixel's distance to it
+  // in Å: positive outside, negative inside
+  const PCORE = 2.5, PLEVEL = 0.3, PPART = 3e4;
+  function outline(world, core = PCORE, level = PLEVEL) {
+    const n = FN, b = filtered(world.F, n, r => Math.exp(-2 * (Math.PI * core * r / (n * FAPIX)) ** 2)), top = b.reduce((a, c) => Math.max(a, c), 0), inside = Array.from(b, v => v > level * top);
+    const out = distanceTo(inside, n), inn = distanceTo(inside.map(v => !v), n);
+    return Float64Array.from(out, (d, i) => (inside[i] ? 0.5 - inn[i] : d - 0.5) * FAPIX);
+  }
+  // a mask from the outline: 1 out to `grow` Å from it (negative: cut into the protein), then a raised-cosine edge `edge` Å wide
+  const edgeMask = (dist, grow, edge) => Float64Array.from(dist, d => d <= grow ? 1 : d >= grow + edge ? 0 : 0.5 * (1 + Math.cos(Math.PI * (d - grow) / edge)));
+  // white-noise images for the random phases, the same on every visit: image i of a seed
+  const phaseNoise = (seed, size) => { const made = {}; return i => made[i] || (made[i] = (g => { const o = new Float64Array(size); for (let q = 0; q < size; q++) o[q] = normal(g); return o; })(random(7919 * seed + i + 1))); };
+  // the mask's contours over a panel drawn by grey(): [level, opacity] each
+  function contours(cv, mask, n, m, levels) {
+    const t = el('canvas', {width: m, height: m}), c = t.getContext('2d'), d = c.createImageData(m, m), o = (n - m) / 2;
+    for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) {
+      const i = (y + o) * n + x + o, v = mask[i];
+      for (const [lv, a] of levels) if (v >= lv && (mask[i - 1] < lv || mask[i + 1] < lv || mask[i - n] < lv || mask[i + n] < lv)) { const j = 4 * (y * m + x); d.data[j] = 242; d.data[j + 1] = 179; d.data[j + 2] = 61; d.data[j + 3] = 255 * a; }
+    }
+    c.putImageData(d, 0, 0);
+    cv.getContext('2d').drawImage(t, 0, 0, cv.width, cv.height);
+  }
+  // The phase differences of two spectra on ring k: a dot per coefficient (upper half plane) at the angle of the difference,
+  // further out the stronger the coefficient; the bar is the ring's correlation, which is returned.
+  function dial(cv, a, b, ring, n, k, colour) {
+    const g = cv.getContext('2d'), P = cv.width, c = P / 2, R = 0.36 * P, at = [];
+    let ab = 0, aa = 0, bb = 0, top = 0;
+    for (let y = 0; y <= n / 2; y++) for (let x = 0; x < n; x++) {
+      const i = y * n + x;
+      if (ring[i] !== k || (y === 0 && x > n / 2)) continue;
+      const w = Math.sqrt(Math.hypot(a.re[i], a.im[i]) * Math.hypot(b.re[i], b.im[i]));
+      ab += a.re[i] * b.re[i] + a.im[i] * b.im[i]; aa += a.re[i] ** 2 + a.im[i] ** 2; bb += b.re[i] ** 2 + b.im[i] ** 2; top = Math.max(top, w);
+      at.push([Math.atan2(a.im[i], a.re[i]) - Math.atan2(b.im[i], b.re[i]), w]);
+    }
+    const f = ab / Math.max(Math.sqrt(aa) * Math.sqrt(bb), 1e-30);
+    g.clearRect(0, 0, P, P); g.lineWidth = 2; g.strokeStyle = ink('--line');
+    g.beginPath(); g.arc(c, c, R, 0, 7); g.moveTo(c - R, c); g.lineTo(c + R, c); g.stroke();
+    g.fillStyle = colour; g.globalAlpha = 0.55;
+    for (const [p, w] of at) { const r = R * (0.3 + 0.7 * Math.sqrt(w / top)); g.beginPath(); g.arc(c + r * Math.cos(p), c - r * Math.sin(p), 4.5, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.strokeStyle = ink('--ink'); g.lineWidth = 9; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(c, c); g.lineTo(c + f * R, c); g.stroke(); g.lineCap = 'butt';
+    g.fillStyle = ink('--ink3'); g.font = '21px system-ui, sans-serif'; g.textAlign = 'right'; g.fillText('same phase', P - 4, c + R + 34); g.textAlign = 'left'; g.fillText('opposite', 4, c + R + 34);
+    return f;
+  }
+  const PMASKS = [['loose', 'Loose and soft', 8, 10], ['tight', 'Tight, hard edge', 0, 0], ['cut', 'Cuts into the protein', -3, 0]];
+  function phaseDemo(stage) {
+    const world = fscWorld(CELERIS_WIKI_MODEL), n = FN, box = n * FAPIX, P = 528, m = 208, H = halves(world, {particles: PPART, mask: 'none', shared: false}).maps, dist = outline(world);
+    const st = {grow: -3, edge: 0, kr: null, look: null, draws: 4, seed: 1, second: true, gap: true};
+    let R = null, mask = null, noise = null, seed = 0;
+    const maps = ['A slice of half map 1 with the outline of the mask', 'Half map 1 multiplied by the mask', 'Half map 1 with random phases for the fine detail', 'The map with random phases, multiplied by the mask'].map(t => panel('', P, t));
+    const dials = ['no mask', 'in the mask', 'random phases, no mask', 'random phases, in the mask'].map(t => panel('', 300, 'Phase differences of the two halves: ' + t));
+    const plot = el('canvas', {className: 'dplot tall', role: 'img'}), gain = el('canvas', {className: 'dplot low', role: 'img'}), gainSay = el('div', {className: 'dstep'}), notesSay = el('div', {className: 'dstep'}), say = sentence(), legend = el('div', {className: 'dkey'}), step = el('div', {className: 'dstep'});
+    gain.setAttribute('aria-label', 'How many times the correction multiplies the gap between the masked and the randomised curve, ring by ring');
+    plot.setAttribute('aria-label', 'The FSC without a mask, in the mask, with random phases in the mask, and corrected');
+    const A = k => (box / Math.max(1, k)).toFixed(1), num = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace('-', '−'), res = c => { const k = firstBelow(c); return k === null ? null : A(k); };
+    const compute = () => {
+      if (seed !== st.seed) { noise = phaseNoise(st.seed, n * n); seed = st.seed; }
+      mask = edgeMask(dist, st.grow, st.edge);
+      R = maskCorrection({halves: H, mask, n, noise, draws: st.draws, kr: st.kr, second: st.second, keep: true});
+    };
+    const show = () => {
+      const k = st.look ?? Math.min(R.nb - 2, R.kr + 4), sc = 4 * Math.sqrt(variance(H[0])), inMask = v => v.map((x, i) => x * mask[i]), lv = st.edge > 0 ? [[0.5, 1], [0.02, 0.5], [0.98, 0.5]] : [[0.5, 1]];
+      grey(maps[0].cv, H[0], n, m, sc); contours(maps[0].cv, mask, n, m, lv); grey(maps[1].cv, inMask(H[0]), n, m, sc);
+      grey(maps[2].cv, R.sample.maps[0], n, m, sc); grey(maps[3].cv, inMask(R.sample.maps[0]), n, m, sc);
+      maps[0].t.textContent = 'Half map 1 and the mask'; maps[1].t.textContent = 'Half map 1 in the mask'; maps[2].t.textContent = `Random phases from ${A(R.kr)} Å`; maps[3].t.textContent = 'The same, in the mask';
+      const S = [R.spectra, R.maskedSpectra, R.sample.random, R.sample.randomMasked], col = [ink('--ink3'), hue(1), ink('--ink3'), hue(2)];
+      const f = S.map((s, i) => dial(dials[i].cv, s[0], s[1], R.ring, n, k, col[i]));
+      ['As they are', 'In the mask', 'Random phases', 'Random, in the mask'].forEach((t, i) => { dials[i].t.textContent = `${t}: ${num(f[i])}`; });
+      step.textContent = `The phase differences of the two halves at ${A(k)} Å. Each dot is one Fourier coefficient, further out the stronger it is; the bar is the correlation of the ring. The random phases shown are those of the first draw.`;
+      const pts = c => c.slice(1).map((v, i) => [(i + 1) / box, Math.max(-0.4, Math.min(1.2, v))]), x = j => j / box, both = R.second && !R.flagged, used = R.corrected;
+      const series = [{p: pts(used), c: hue(0), w: 2.6}, {p: pts(R.masked), c: hue(1)}, {p: pts(R.rand), c: hue(2)}, {p: pts(R.un), c: ink('--ink3'), w: 1.5, dash: [2, 3]}];
+      if (both) series.push({p: pts(R.first), c: hue(0), w: 1.3, dash: [2, 3]}, {p: pts(R.rand2).slice(R.kl - 1), c: hue(2), w: 1.3, dash: [5, 4]});
+      if (R.flagged) series.push({p: pts(R.first), c: hue(0), w: 1.3, dash: [2, 3]});
+      let j = R.kr + 1; while (j < R.nb && R.rand[j] >= F_R_SKIP) j++;
+      const marks = [{x: x(R.kr), t: 'k', sub: 'r'}]; if (both) marks.push({x: x(R.kl), t: 'k', sub: 'l'});
+      // where the spike comes from: the step at the first corrected ring, and the climb back from the lowest ring after it
+      const F1 = R.first, a1 = R.kr + 1, notes = [], xt = [20, 10, 6, 4, 3, 2.5].map(d => [1 / d, d + ' Å']), shown = R.flagged ? F1 : used;
+      if (a1 + 22 < R.nb && R.masked[a1] - F1[a1] >= 0.06) {
+        notes.push({x: x(a1), y: F1[a1], d: [-20, 24], t: ['the step: the masked FSC', 'ends, the corrected begins']});
+        let lo = a1, hi; for (let q = a1; q < a1 + 10; q++) if (F1[q] < F1[lo]) lo = q;
+        hi = lo; for (let q = lo; q <= lo + 12; q++) if (F1[q] > F1[hi]) hi = q;
+        if (F1[hi] - F1[lo] >= 0.08) notes.push({x: x(hi), y: F1[hi], from: Math.max(F1[hi], R.masked[hi]), d: [9, -17], t: ['the climb back: the gap', 'widens, the factor falls']});
+      }
+      const after = c => pts(c).slice(R.kr), told = lines(plot, {x: [0, n / 2 / box], y: [-0.3, 1.14], xt, yt: [[0, '0'], [0.5, '0.5'], [1, '1']], level: [0.143, '0.143'], xl: 'coarse  ←  size of the detail  →  fine',
+        series, at: [x(k), Math.max(-0.3, shown[k])], marks, band: j > R.kr + 1 ? [x(R.kr + 0.5), x(j - 0.5)] : null, fill: st.gap ? {a: after(R.masked), b: after(R.rand), c: hue(1)} : null, notes, room: x(R.kr), notesY: 0.6});
+      plot.dataset.notes = notes.map((q, i) => ['step', 'climb'][i]).join(' ');
+      // the marks' texts stay on the page for a screen reader when the plot has room to draw them itself
+      notesSay.textContent = notes.length ? 'Marked on the plot: ' + notes.map((q, i) => `(${i + 1}) ${q.t.join(' ')}`).join('; ') + '.' : '';
+      notesSay.classList.toggle('dsr', told); notesSay.hidden = !notes.length;
+      // the division of the formula, ring by ring, on a logarithmic axis that holds its true value (1 through k_r, where
+      // the curve is not corrected); dashed from k_l: the second correction's
+      const fac = v => 1 / Math.max(1 - v, 1e-6), times = v => '×' + (v >= 99.95 ? Math.round(v).toLocaleString('en-US') : v.toFixed(1)), lg = v => Math.log10(Math.max(v, 0.1));
+      const amp = R.rand.map((v, q) => q > R.kr ? fac(v) : 1), amp2 = both ? R.rand2.map(fac) : null, top = Math.max(...amp), topAt = amp.indexOf(top), all = Math.max(top, ...(amp2 ? amp2.slice(R.kl) : []));
+      const hi = [10, 100, 1e3, 1e4, 1e5, 1e6].find(t => t >= all), yt = (hi > 10 ? [1, 10, 100, 1e3, 1e4, 1e5, 1e6] : [1, 3, 10]).filter(t => t <= hi).map(t => [lg(t), '×' + (t < 1000 ? t : '10' + '³⁴⁵⁶'[Math.round(Math.log10(t)) - 3])]);
+      const fseries = [{p: amp.slice(1).map((v, i) => [(i + 1) / box, lg(v)]), c: hue(2), w: 2.2}];
+      if (amp2) fseries.push({p: amp2.map((v, i) => [i / box, lg(v)]).slice(R.kl), c: hue(2), w: 1.3, dash: [5, 4]});
+      lines(gain, {x: [0, n / 2 / box], y: [lg(0.8), lg(hi) + 0.04], xt, yt, xl: '', level: [lg(fac(F_R_SKIP)), 'randomised FSC 0.66', true], series: fseries, at: [x(k), lg(amp[k])], marks: marks.map(q => ({x: q.x, t: ''})),
+        band: j > R.kr + 1 ? [x(R.kr + 0.5), x(j - 0.5)] : null});
+      const sub = t => `k<sub>${t}</sub>`, here = k > R.kr ? `${times(amp[k])} at ${A(k)} Å` : `no correction at ${A(k)} Å`;
+      gainSay.innerHTML = `Through ${sub('r')} the corrected curve is the FSC in the mask. From the next ring on, the first correction is the ${st.gap ? 'shaded ' : ''}gap between the masked and the randomised curve, multiplied by 1 / (1 − randomised FSC).`
+        + (both ? ` From ${sub('l')} on, the curve keeps the lower of that value and the second correction's, which has a gap and a factor of its own (dashed).` : '')
+        + (R.flagged ? ' This mask is too tight to correct, so the curve used is the one without a mask and these values are not used.' : '')
+        + ` The factor, ring by ring, on a logarithmic scale (${here}${top <= 1 ? '' : k === topAt ? ', the largest' : `; largest ${times(top)} at ${A(topAt)} Å`}):`;
+      gain.dataset.top = top.toFixed(2);
+      gain.setAttribute('aria-label', `How many times the correction multiplies the gap between the masked and the randomised curve, ring by ring, on a logarithmic scale: ${here}; largest ${times(top)} at ${A(topAt)} Å`);
+      const item = (c, t, dash) => { const s = el('span', {className: dash ? 'k dash' : 'k', innerHTML: t}); s.style.setProperty('--k', c); return s; }, withRes = (t, c) => { const r = res(c); return r ? `${t}: ${r} Å` : `${t}: never below 0.143`; };
+      legend.replaceChildren(item(hue(0), withRes(R.flagged ? 'used (no mask: the mask is too tight)' : 'corrected', used)), item(hue(1), withRes('in the mask', R.masked)), item(hue(2), 'phases randomised, in the mask'), item(ink('--ink3'), withRes('no mask', R.un), true),
+        ...(R.flagged ? [item(hue(0), 'corrected in the mask (not used)', true)] : []), ...(both ? [item(hue(0), withRes('first correction only', R.first), true), item(hue(2), 'phases randomised from k<sub>l</sub>, in the mask', true)] : []));
+      // the sentence: what the corrected curve is at the ring looked at, by the rule that decides it there
+      const fm = R.masked[k], fr = R.rand[k], kr = `${sub('r')} (${A(R.kr)} Å)`, second2 = both && k >= R.kl, skip = second2 && R.skipped.includes(k), lower = second2 && !skip && R.second[k] < F1[k];
+      const dg = fr >= 0.99 ? 4 : fr >= 0.9 ? 3 : 2, nd = v => v < -0.005 ? `(${num(v)})` : dg === 2 ? num(v) : v.toFixed(dg), b = (v, on) => on ? `<b>${num(v)}</b>` : num(v), formula = `(${nd(fm)} − ${nd(fr)}) / (1 − ${nd(fr)})`;
+      let text = k < R.kr ? `At ${A(k)} Å the phases are kept: this ring lies below ${kr}, and the corrected curve is the FSC in the mask, ${b(fm, !R.flagged)}.`
+        : k === R.kr ? `${A(k)} Å is ${sub('r')}, the first ring with random phases: with them the halves still agree at ${num(fr)} in the mask. The corrected curve keeps the FSC in the mask through this ring, ${b(fm, !R.flagged)}; the formula, which would give ${formula} = ${num((fm - fr) / Math.max(1 - fr, 1e-6))} here, is applied from the next ring on.`
+        : `At ${A(k)} Å the halves agree at ${num(fm)} in the mask. With random phases they still agree at ${num(fr)}: that much the mask carried over from the rings below ${kr}. ${st.second ? 'First correction' : 'Corrected'}: ${formula} = ${b(F1[k], !R.flagged && !lower)}.`;
+      if (k > R.kr && fr >= F_R_SKIP) text += ` With the randomised curve this high, the division multiplies every small difference by ${times(fac(fr)).slice(1)}.`;
+      if (second2) text += ` The second correction, with random phases from ${sub('l')} (${A(R.kl)} Å) on, reads ${num(R.second[k])} here`
+        + (skip ? `: a dip of one of its first two rings that the next two rings leave again, which is not taken. The first correction's value stays.` : lower ? `, and the lower value is kept: <b>${num(used[k])}</b>.` : `, which is not lower, and the first correction's value stays.`);
+      if (st.second && !R.flagged && !both) text += R.below === null ? ` There is no second correction: past ${sub('r')} the FSC without a mask never falls below 0.143.`
+        : ` There is no second correction: the FSC without a mask is already below 0.143 in the ring right after ${sub('r')}, and a second correction needs at least one ring between ${sub('r')} and ${sub('l')}.`;
+      if (R.flagged) text += ` In the unbroken run of rings right after ${sub('r')} where the randomised halves agree at 0.66 or more (${A(R.flagged[0])} to ${A(R.flagged[1])} Å, shaded), a corrected value falls below 0.143. This mask is too tight for the correction, and the curve used is the one without a mask: <b>${num(R.un[k])}</b> here.`;
+      say.innerHTML = text;
+    };
+    const draw = perFrame(() => { compute(); show(); }), look = perFrame(show);
+    const ring = slider('Ring looked at', 6, n / 2 - 2, 1, 46, v => A(v) + ' Å', v => { st.look = v; look(); });
+    const from = slider('Phases random from', 6, 110, 1, 42, v => A(v) + ' Å' + (R && v === R.auto ? ' (the rule)' : ''), v => { st.kr = v; draw(); });
+    const grow = slider('Mask edge, from the protein', -8, 16, 1, st.grow, v => v ? `${Math.abs(v)} Å ${v > 0 ? 'outside' : 'inside'}` : 'at its outline', v => { st.grow = v; draw(); });
+    const edge = slider('Soft edge of the mask', 0, 16, 1, st.edge, v => v ? v + ' Å' : 'none (hard)', v => { st.edge = v; draw(); });
+    const sec = el('input', {type: 'checkbox', checked: true});
+    sec.addEventListener('change', () => { st.second = sec.checked; draw(); });
+    const byRule = button('', () => { st.kr = R.auto; from.set(R.auto); draw(); });
+    byRule.innerHTML = 'k<sub>r</sub> by the rule';
+    const pick = e => { const q = e.currentTarget.getBoundingClientRect(), k = Math.round((e.clientX - q.left - 46) / (q.width - 60) * (n / 2)); if (k >= 6 && k <= n / 2 - 2) { st.look = k; ring.set(k); look(); } };
+    for (const c of [plot, gain]) {
+      c.classList.add('dturn');
+      c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); c._on = true; pick(e); });
+      c.addEventListener('pointermove', e => { if (c._on) pick(e); });
+      for (const t of ['pointerup', 'pointercancel']) c.addEventListener(t, () => { c._on = false; });
+    }
+    const gap = el('input', {type: 'checkbox', checked: true});
+    gap.addEventListener('change', () => { st.gap = gap.checked; look(); });
+    compute(); st.kr = R.auto; st.look = R.auto + 4; from.set(R.auto); ring.set(st.look);
+    stage.replaceChildren(
+      el('div', {className: 'dctl'}, ...PMASKS.map(([, text, g, e]) => button(text, () => { st.grow = g; st.edge = e; grow.set(g); edge.set(e); draw(); }))),
+      el('div', {className: 'dctl two'}, grow, edge, from, ring),
+      el('div', {className: 'dctl'},
+        choice('Random draws averaged', [[1, '1'], [4, '4'], [16, '16']], 4, v => { st.draws = v; draw(); }),
+        button('Draw again', () => { st.seed++; draw(); }), byRule,
+        el('label', {className: 'dchk'}, sec, el('span', {textContent: 'Second correction'})), el('label', {className: 'dchk'}, gap, el('span', {textContent: 'Show the gap'}))),
+      el('div', {className: 'drow four'}, ...maps.map(p => p.box)), step, el('div', {className: 'drow four'}, ...dials.map(p => p.box)), legend, plot, notesSay, gainSay, gain, say);
+    new ResizeObserver(look).observe(plot); onTheme(look); show();
   }
 
   // ------------------------------------------------------------------------------------------------ waves
@@ -1983,6 +2253,104 @@ say.textContent = `Detail of 6 Å has ${pc(q.strength)}\u00a0% of its real stren
     new ResizeObserver(curve).observe(plot); onTheme(() => { wave(); meet(); result(); }); fresh();
   }
 
+  // ------------------------------------------------------------------------------------------------ modes of variation
+  // Modes3D on pictures of the spike whose receptor-binding domain (with the receptor) is swung about its hinge by a different
+  // angle in each. Every picture shows the same side and has no CTF, so a picture is the mean plus its change plus white noise
+  // and the projection of a mode is the mode: the steps are those of celeris.covmodes with Q_i = 1 / sigma. Pixels stand for the
+  // real and imaginary parts of the Fourier coefficients (white noise is white in both).
+  const MODES = {count: 400, swing: 20, noise: 3, seed: 11, passes: 12, near: 40, n: SN / 2};
+  // an n x n picture on half as many pixels (the working box: detail finer than the filter is not loaded)
+  const binned = (img, n) => { const m = n / 2, o = new Float32Array(m * m); for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const k = 2 * y * n + 2 * x; o[y * m + x] = (img[k] + img[k + 1] + img[k + n] + img[k + n + 1]) / 4; } return o; };
+  // the second moments of the whitened residuals applied to a picture x, without their diagonal: sum_i (rho_i rho_i^T - diag(rho_i^2)) x
+  // (white noise adds to the diagonal only; covmodes.plain_grad with power: its gradient is minus this, per picture)
+  function modeOperator(rhos, x) {
+    const y = new Float64Array(x.length);
+    for (const r of rhos) { let d = 0; for (let k = 0; k < x.length; k++) d += r[k] * x[k]; for (let k = 0; k < x.length; k++) y[k] += r[k] * (d - r[k] * x[k]); }
+    return y;
+  }
+  // a picture blurred over its neighbours (twice a 3 x 3 mean; symmetric, so it is its own adjoint): the modes' band limit
+  function blurred(v, n) {
+    let u = v;
+    for (let q = 0; q < 2; q++) { const o = new Float64Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = x + dx, j = y + dy; if (i >= 0 && j >= 0 && i < n && j < n) a += u[j * n + i]; } o[y * n + x] = a / 9; } u = o; }
+    return u;
+  }
+  // the leading mode of whitened residuals by power iteration on modeOperator from a random picture. The mode is u = blurred(v):
+  // its band limit is part of how it is written, as the mask and the low-pass are in covmodes, and the iteration runs on v.
+  // Returns {u: the unit mode, its largest pixel positive, s: its standard deviation in units of the noise} (u.Op(u) = N s^2)
+  function leadingMode(rhos, n, seed, passes = MODES.passes) {
+    const g = random(seed), unit = v => { const l = Math.sqrt(v.reduce((a, b) => a + b * b, 0)) || 1; return v.map(q => q / l); }; let v = unit(Float64Array.from({length: n * n}, () => normal(g)));
+    for (let p = 0; p < passes; p++) v = unit(blurred(modeOperator(rhos, blurred(v, n)), n));
+    let u = unit(blurred(v, n)), top = 0; for (let k = 1; k < u.length; k++) if (Math.abs(u[k]) > Math.abs(u[top])) top = k;
+    if (u[top] < 0) u = u.map(q => -q);
+    return {u, s: Math.sqrt(Math.max(modeOperator(rhos, u).reduce((a, q, k) => a + q * u[k], 0), 0) / rhos.length)};
+  }
+  // a picture's coordinate on the mode b = s u (noise units) and its variance, under the prior N(0, 1): the ridge solve
+  // z = (1 + b.b)^-1 b.rho of covmodes.solve, for one mode
+  const modeCoordinate = (rho, u, s) => { let d = 0; for (let k = 0; k < u.length; k++) d += rho[k] * u[k]; return [s * d / (1 + s * s), 1 / (1 + s * s)]; };
+  class MovingSpike {
+    constructor(spike, {kind = 'moves', noise = MODES.noise, count = MODES.count, seed = MODES.seed, swing = MODES.swing} = {}) {
+      const N = SN, n = this.n = MODES.n, g = random(seed), at = v => { const o = new Float32Array(v.length / 2 * 3); for (let i = 0; i < v.length / 2; i++) { o[3 * i] = v[2 * i] + (HINGE[0] - N / 2) * SAPIX; o[3 * i + 1] = v[2 * i + 1] + (HINGE[1] - N / 2) * SAPIX; } return o; }, draw = v => project(at(v), [1, 0, 0, 0, 1, 0, 0, 0, 1], N, SAPIX, 5);
+      this.body = draw(spike.body); this.part = draw([...spike.rbd, ...spike.ace2]); this.swing = kind === 'moves' ? swing : 0; this.noise = noise * Math.sqrt(variance(binned(this.body, N)));
+      this.angles = Array.from({length: count}, () => this.swing * (2 * g() - 1));
+      this.images = this.angles.map(t => binned(this.truth(t), N).map(v => v + this.noise * normal(g)));
+      const solve = (rows, sd) => { const mean = new Float64Array(n * n); for (const i of rows) for (let k = 0; k < mean.length; k++) mean[k] += this.images[i][k] / rows.length; const rhos = rows.map(i => Float64Array.from(this.images[i], (v, k) => (v - mean[k]) / this.noise)); return {mean, rhos, ...leadingMode(rhos, n, sd)}; };
+      const all = this.angles.map((_, i) => i); Object.assign(this, solve(all, seed + 1));
+      // the half check: each half of the pictures solved alone, from its own start, and the two modes correlated
+      this.halves = [0, 1].map(h => solve(all.filter(i => i % 2 === h), seed + 2 + h)); this.halfCc = Math.abs(this.halves[0].u.reduce((a, v, k) => a + v * this.halves[1].u[k], 0));
+      this.z = this.rhos.map(r => modeCoordinate(r, this.u, this.s)[0]); this.spread = Math.sqrt(variance(this.z)) || 1;
+    }
+    truth(deg = 0) { return swung(this.part, deg).map((v, i) => v + this.body[i]); }               // without noise, on SN pixels
+    along(a) { return Float64Array.from(this.mean, (m, k) => m + a * this.spread * this.s * this.noise * this.u[k]); }      // the model's density at the coordinate a (in standard deviations of all coordinates, as near takes it): the mean + z s u, z = a spread
+    // the pictures whose coordinates (in standard deviations of all coordinates) are nearest a, and their average
+    near(a, count = MODES.near) { const by = this.z.map((z, i) => [Math.abs(z / this.spread - a), i]).sort((p, q) => p[0] - q[0]).slice(0, count).map(q => q[1]), m = new Float64Array(this.n * this.n); for (const i of by) for (let k = 0; k < m.length; k++) m[k] += this.images[i][k] / by.length; return {rows: by, mean: m, angle: by.reduce((s, i) => s + this.angles[i], 0) / by.length}; }
+    // the correlation of the coordinates with the true swing
+    follows() { const a = this.angles, z = this.z; return this.swing ? correlation(Float64Array.from(a), Float64Array.from(z)) : 0; }
+  }
+  function modesDemo(stage) {
+    const P = 440, st = {kind: 'moves', noise: MODES.noise, i: 0, a: 0}, n = MODES.n, say = sentence(), plot = el('canvas', {className: 'dplot', role: 'img'}), [one, two, three] = steps('What the pictures hold', 'What is found from all of them', 'Where each picture lies on the mode');
+    const a = panel('How the arm moves', P, 'The spike with its arm swinging, without noise'), b = panel('', P, 'One noisy picture'), c = panel('', P, 'The average of all pictures'), d = panel('Mode 1: what changes', P, 'The main change between the pictures: more density in blue, less in orange'), e = panel('', P, 'The average plus the mode, as far as the slider says'), f = panel('', P, 'The average of the pictures whose coordinates are nearest the slider'), h = panel('Coordinate / true swing', P, 'One dot for each picture');
+    plot.setAttribute('aria-label', 'How many pictures lie where on the mode'); let W = null, top = 1, clock = 0;
+    const sign = v => v < 0 ? '−' : v > 0 ? '+' : '', deg = v => { const r = Math.round(v); return `${sign(r)}${Math.abs(r)}°`; }, num = v => { const r = Math.round(10 * v) / 10; return `${sign(r)}${Math.abs(r).toFixed(1)}`; }, coord = i => W.z[i] / W.spread;
+    const wave = () => grey(a.cv, W.truth(W.swing * Math.sin(clock)), SN, SN, top);
+    const frame = () => {
+      const q = W.near(st.a); grey(e.cv, W.along(st.a), n, n, top); grey(f.cv, q.mean, n, n, top);
+      e.t.textContent = `Average ${st.a < 0 ? '−' : '+'} ${Math.abs(st.a).toFixed(1)} × mode 1`; f.t.textContent = `The ${MODES.near} pictures nearest ${num(st.a)}, averaged`;
+      return q;
+    };
+    const chart = () => {
+      if (!W) return;
+      const dpr = window.devicePixelRatio || 1, Wd = plot.clientWidth, H = plot.clientHeight, g = plot.getContext('2d'), M = {l: 46, r: 14, t: 18, b: 40}, BINS = 36, R = 3, hist = new Array(BINS).fill(0); if (!Wd) return;
+      plot.width = Wd * dpr; plot.height = H * dpr; g.scale(dpr, dpr); W.z.forEach((_, i) => { hist[Math.floor((Math.max(-R, Math.min(R - 1e-6, coord(i))) + R) / 2 / R * BINS)]++; });
+      const X = v => M.l + (Math.max(-R, Math.min(R, v)) + R) / 2 / R * (Wd - M.l - M.r), hi = Math.max(10, ...hist), Y = v => H - M.b - v / hi * (H - M.t - M.b), bw = (Wd - M.l - M.r) / BINS;
+      g.fillStyle = ink('--ink3'); hist.forEach((v, k) => { if (v) g.fillRect(M.l + k * bw + 1, Y(v), bw - 2, Y(0) - Y(v)); });
+      g.strokeStyle = ink('--ink3'); g.lineWidth = 1; g.beginPath(); g.moveTo(M.l, H - M.b); g.lineTo(Wd - M.r, H - M.b); g.stroke();
+      g.font = '12px system-ui, sans-serif'; g.textAlign = 'center'; for (const v of [-3, -2, -1, 0, 1, 2, 3]) g.fillText(v < 0 ? '−' + -v : String(v), X(v), H - M.b + 16);
+      g.fillText('coordinate on mode 1 (standard deviations)', M.l + (Wd - M.l - M.r) / 2, H - 6); g.textAlign = 'right'; g.fillText(hi, M.l - 8, Y(hi) + 4);
+      g.strokeStyle = YELLOW; g.lineWidth = 3; g.beginPath(); g.moveTo(X(st.a), M.t); g.lineTo(X(st.a), H - M.b); g.stroke();
+      g.beginPath(); g.arc(X(coord(st.i)), H - M.b - 9, 7, 0, 7); g.fillStyle = hue(0); g.fill(); g.strokeStyle = ink('--bg'); g.lineWidth = 2; g.stroke();
+    };
+    const scatter = () => {
+      const g = h.cv.getContext('2d'), R = 3, S = Math.max(W.swing, 20) * 1.1, x = v => P / 2 + v / S * (P / 2 - 24), y = v => P / 2 - Math.max(-R, Math.min(R, v)) / R * (P / 2 - 24);
+      g.clearRect(0, 0, P, P); g.strokeStyle = ink('--line'); g.lineWidth = 2; g.strokeRect(1, 1, P - 2, P - 2); g.beginPath(); g.moveTo(x(-S), y(0)); g.lineTo(x(S), y(0)); g.moveTo(x(0), y(-R)); g.lineTo(x(0), y(R)); g.stroke();
+      g.fillStyle = ink('--ink3'); g.globalAlpha = 0.55; W.angles.forEach((t, i) => { g.beginPath(); g.arc(x(t), y(coord(i)), 5, 0, 7); g.fill(); }); g.globalAlpha = 1;
+      g.strokeStyle = YELLOW; g.lineWidth = 3; g.beginPath(); g.moveTo(x(-S), y(st.a)); g.lineTo(x(S), y(st.a)); g.stroke();
+      g.beginPath(); g.arc(x(W.angles[st.i]), y(coord(st.i)), 10, 0, 7); g.fillStyle = hue(0); g.fill(); g.strokeStyle = ink('--bg'); g.lineWidth = 3; g.stroke();
+      g.fillStyle = ink('--ink3'); g.font = '22px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('true swing of the arm →', P / 2, P - 14); g.save(); g.translate(26, P / 2); g.rotate(-Math.PI / 2); g.fillText('coordinate →', 0, 0); g.restore();
+    };
+    const picture = () => { grey(b.cv, W.images[st.i], n, n, 2.8 * Math.sqrt(variance(W.images[st.i]))); b.t.textContent = `Picture ${st.i + 1} of ${W.images.length}`; };
+    const verdict = () => `The two halves of the pictures, solved separately, give modes that agree with a correlation of ${W.halfCc.toFixed(2)}: ` + (W.halfCc >= 0.5 ? 'the change is in the pictures.' : 'this mode is noise, although it looks like a change.');
+    const tell = q => { say.textContent = `Picture ${st.i + 1} lies at ${num(coord(st.i))} on the mode` + (W.swing ? ` (its arm is swung by ${deg(W.angles[st.i])})` : '') + `. At ${num(st.a)}, the pictures nearby have ` + (W.swing ? `arms swung by ${deg(q.angle)} on average. ` : 'the same arm as all others. ') + verdict(); };
+    const move = perFrame(() => { const q = frame(); chart(); scatter(); tell(q); });
+    const along = slider('Along mode 1', -2, 2, 0.1, 0, v => num(v) + ' sd', v => { st.a = v; move(); });
+    const goto = i => { st.i = i; st.a = Math.max(-2, Math.min(2, Math.round(10 * coord(i)) / 10)); along.set(st.a); picture(); move(); };
+    const fresh = () => { W = new MovingSpike(CELERIS_WIKI_SPIKE, st); top = strongest(W.truth()); wave(); grey(c.cv, W.mean, n, n, top); c.t.textContent = `The average of ${W.images.length} pictures`; twoColours(d.cv, W.u, n, 0.6 * strongest(W.u)); h.t.textContent = W.swing ? `Coordinate / true swing: correlation ${Math.abs(W.follows()).toFixed(2)}` : 'Coordinate / true swing: nothing swings'; goto(0); };
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches, seen = {on: false}; new IntersectionObserver(q => { const was = seen.on; seen.on = q[0].isIntersecting; if (seen.on && !was && !still) tick(); }).observe(a.cv); const tick = () => { clearTimeout(seen.t); if (!seen.on) return; clock += 0.09; wave(); seen.t = setTimeout(tick, 60); };
+    stage.replaceChildren(
+      el('div', {className: 'dctl'}, along, button('Another picture', () => goto((st.i + 37) % W.images.length)), choice('In the sample', [['moves', 'The arm swings'], ['still', 'Nothing moves']], 'moves', v => { st.kind = v; fresh(); }), choice('Noise', [['1.5', 'Little'], ['3', 'Medium'], ['6', 'Strong']], '3', v => { st.noise = +v; fresh(); })),
+      one, el('div', {className: 'drow'}, a.box, b.box, c.box), two, el('div', {className: 'drow'}, d.box, e.box, f.box), three, el('div', {className: 'dside'}, el('div', {}, key(['arr', 'the slider'], ['up', 'the picture shown']), plot), h.box), say);
+    new ResizeObserver(chart).observe(plot); onTheme(() => { wave(); picture(); grey(c.cv, W.mean, n, n, top); twoColours(d.cv, W.u, n, 0.6 * strongest(W.u)); move(); }); fresh();
+  }
+
   // ------------------------------------------------------------------------------------------------ the simple figures
   // three steps, one at a time: pages = [[name, node, enter]]; enter runs each time its step is opened
   function walk(stage, pages, say) {
@@ -2122,9 +2490,9 @@ say.textContent = `Detail of 6 Å has ${pc(q.strength)}\u00a0% of its real stren
     turnable(map.map(m => m.cv), st, solid); onTheme(() => pages[page][2]()); open(0);
   }
 
-  const demos = {ctf: ctfDemo, 'phase-contrast': phaseContrastDemo, averaging: averagingDemo, projection: projectionDemo, class2d: classDemo, reconstruct: reconstructDemo, fsc: fscDemo, fourier: fourierDemo, motion: motionDemo, pick: pickDemo,
+  const demos = {ctf: ctfDemo, 'phase-contrast': phaseContrastDemo, averaging: averagingDemo, projection: projectionDemo, class2d: classDemo, reconstruct: reconstructDemo, fsc: fscDemo, 'phase-randomisation': phaseDemo, fourier: fourierDemo, motion: motionDemo, pick: pickDemo,
     bias: biasDemo, sharpen: sharpenDemo, helix: helixDemo, wedge: wedgeDemo, slices: slicesDemo, refine: refineDemo,
-    abinitio: abinitioDemo, classes3d: classes3dDemo, localreg: localregDemo, model: modelDemo, symmetry: symmetryDemo, moving: movingDemo, sides: sidesDemo, piles: pilesDemo, sorting: sortDemo};
+    abinitio: abinitioDemo, classes3d: classes3dDemo, localreg: localregDemo, model: modelDemo, symmetry: symmetryDemo, moving: movingDemo, modes: modesDemo, sides: sidesDemo, piles: pilesDemo, sorting: sortDemo};
   function mount() {
     for (const f of document.querySelectorAll('figure.wdemo')) {
       const stage = f.querySelector('.stage');
@@ -2134,12 +2502,12 @@ say.textContent = `Detail of 6 Å has ${pc(q.strength)}\u00a0% of its real stren
   }
   if (typeof document !== 'undefined') mount();
   return {demos, wavelength, ctf, zeros, firstZero, fft2, fft3, atoms, euler, project, turned, correlation, variance, transfer, averages, detail, STEPS, EM, viewImages,
-    slices, reconstruct, density, orientation, ringCorrelation, firstBelow, fscWorld, halves, spectrum, filtered, keepWave, driftPath, field, movie,
+    slices, reconstruct, density, orientation, ringCorrelation, firstBelow, fscWorld, halves, ringIndex, ringFsc, randomiseFrom, maskCorrection, distanceTo, outline, edgeMask, phaseNoise, PPART, spectrum, filtered, keepWave, driftPath, field, movie,
     micrograph, discPicks, judge, references, Aligner, sharpened, sharpness, BLUR, TMV, helixPower, patternLikeness, cellSlice, tiltCoverage, mul, transpose, small,
     angleOf, poseGrid, transformOf, sliceAt, halfPlane, randomBlobs, coarse, Solver3D, placed, inFrame, shellCorrelation, weighted,
     Refinement, Classes3D, beltWorld, BANDS,
     bandOf, localRegularise, beltMaps, fineError, CHAIN, chainMap, relax, offBy, bondsOff, bentChain, commonLine, alongLine, lineAgreement,
     abinitioRound, ABSEEDS, ABSTEP, NAB, mixture, cooling, sameSorting, random,
-    GROUPS, symmetrised, symmetryWorld, Symmetric, inUnit, votes, byDirection, viewFrom, SwingingSpike, contrast, finest, sample, SIDES, sidesWorld, sixSides, PILES, pilesWorld, SORT, bandPicture, pictureOf};
+    GROUPS, symmetrised, symmetryWorld, Symmetric, inUnit, votes, byDirection, viewFrom, SwingingSpike, MODES, MovingSpike, modeOperator, leadingMode, modeCoordinate, binned, blurred, contrast, finest, sample, SIDES, sidesWorld, sixSides, PILES, pilesWorld, SORT, bandPicture, pictureOf};
 })();
 if (typeof module !== 'undefined') module.exports = CelerisWikiDemo;

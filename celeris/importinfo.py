@@ -277,6 +277,8 @@ def _poses_text(s: dict, owner_title: str) -> str:
 
 def _import_particles(project, j) -> dict:
     s, p = project.summary_of(j), j.params
+    if p.get("live_pose_round"):                    # a refinement round kept for Live nodes (livebranch._pose_round)
+        return _pose_round(project, j, s)
     made = []
     for k, what in (("import_job", "the micrographs the file names, registered by path (no movies)"),
                     ("micrographs_job", "their pixel size, shape and the file's CTF (nothing fitted here)"),
@@ -308,6 +310,24 @@ def _import_particles(project, j) -> dict:
             + ("; 3D poses kept" + (" with their half sets" if s.get("half_sets") else "") if s.get("poses") else "")
             + ".")
     return dict(kind="import_particles", lead=lead, rows=rows, made=made, source=p.get("path"))
+
+
+def _pose_round(project, j, s: dict) -> dict:
+    """A continuous refinement's round kept as a job of its own: nothing came from a file."""
+    made = []
+    try:
+        made.append(dict(_ref(project.job(s["particles_job"])), what="the particle images these poses belong to"))
+    except (KeyError, ValueError, LookupError):
+        pass
+    of = f"round {s.get('round')} of {s.get('round_of')}" if s.get("round_of") else "a refinement round"
+    rows = [["Kept from", of], ["Particles", _n(s.get("particles"))],
+            ["Images", "not copied: read from the particle job"],
+            ["3D poses", _poses_text(s, "this job")]]
+    if s.get("resolution_a"):
+        rows.append(["Resolution of the round", f"{float(s['resolution_a']):.2f} Å"])
+    lead = (f"The particles and poses of {of}, kept as they were when a Live node that runs during the collection "
+            f"took them. The refinement goes on and rewrites its own poses; these stay.")
+    return dict(kind="pose_round", lead=lead, rows=rows, made=made, source=None)
 
 
 def _import_micrographs(project, j) -> dict:

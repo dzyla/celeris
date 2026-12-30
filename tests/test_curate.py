@@ -240,7 +240,54 @@ def test_failed_ctf_codes():
     fit = pp.CTFFit(15000.0, 15000.0, 0.0, 5.0, 1.0, {})
     fit.null = dict(passed=False, defocus=[14000.0, 16000.0])
     assert ctf_failed_code(ctf_fit_failed(fit, 30.0, (1000.0, 50000.0))) == "halves"
-    assert FAILED_DROPPED == ("rings", "bound") and ctf_failed_code("") == ""
+    assert FAILED_DROPPED == ("rings", "bound", "coarse") and ctf_failed_code("") == ""
+
+
+def test_ctf_fit_on_micrographs_too_coarse_for_a_ctf_zero_fails_and_the_job_is_refused():
+    """Micrographs of 1.5 um defocus at 12 A/px (Nyquist 24 A; the search to 2 um has its lowest first zero at 20 A):
+    estimate_ctf returns a defocus all the same. ctf_fit_failed with the pixel, optics and band end marks the fit
+    ("coarse", left out by Curate's drop_failed_ctf); a fit with a phase shift is not asked (the shift moves the
+    zeros); MotionCtf refuses such a binning at make and says what to do."""
+    import math
+    import pytest
+    import torch
+    from celeris import preprocess as pp
+    from celeris.curate import FAILED_WORDS, failed_drops
+    from celeris.engine import Optics, ctf_2d
+    from celeris.pipeline import FAILED_DROPPED, MotionSettings, check_motion, ctf_failed_code, ctf_fit_failed
+    optics = Optics(300.0, 2.7, 0.07)
+    n, apix, df_range = 512, 12.0, (5000.0, 20000.0)
+    gen = torch.Generator().manual_seed(0)
+    fy, fx = torch.fft.fftfreq(n, d=1.0 / n), torch.arange(n // 2 + 1, dtype=torch.float32)
+    c = ctf_2d(torch.tensor([[15000.0, 15000.0, 0.0, 0.0, 0.0, 1.0]]), optics, fy, fx, n * apix, bfactor=False)[0]
+    mic = torch.fft.irfft2(torch.fft.rfft2(torch.randn(n, n, generator=gen)) * c, s=(n, n)) \
+        + 0.7 * torch.randn(n, n, generator=gen)
+    fit = pp.estimate_ctf(mic, apix, optics, res_lo=60.0, res_hi=4.2, df_range=df_range, tile=256)
+    assert math.isfinite(fit.defocus_u)                         # (a number comes back)
+    why = ctf_fit_failed(fit, 60.0, df_range, (apix, optics, 4.2))
+    assert "finer binning" in pp.ctf_unmeasurable_fix(why)
+    assert why.startswith("the pixel is too coarse to measure defocus: no CTF zero below Nyquist (24.0 A at 12.00 A/px) "
+                          "for defocus up to 2.00 um")
+    assert ctf_failed_code(why) == "coarse" and "coarse" in FAILED_DROPPED and "coarse" in FAILED_WORDS
+    assert failed_drops(dict(ctf_failed=why, ctf_failed_code="coarse"), 15000.0, (1030.0, 48543.0))
+    good = pp.CTFFit(15000.0, 15000.0, 0.0, 5.0, 1.0, {})
+    assert ctf_fit_failed(good, 30.0, (1000.0, 50000.0), (1.0, optics, 4.2)) == ""      # (an ordinary pixel)
+    plate = pp.CTFFit(15000.0, 15000.0, 0.0, 30.0, 1.0, {}, phase_shift=90.0)
+    assert ctf_failed_code(ctf_fit_failed(plate, 60.0, df_range, (apix, optics, 4.2))) != "coarse"
+    with pytest.raises(ValueError, match=r"CTF fit at 24.00 A/px \(bin 8\): the CTF fit band is empty.*finer binning"
+                                         ".*ctf none"):
+        check_motion(MotionSettings(apix=3.0, bin=8.0, phase_shift="off"))
+    with pytest.raises(ValueError, match="the pixel is too coarse to measure defocus.*finer binning.*ctf none"):
+        check_motion(MotionSettings(apix=3.0, bin=4.0, phase_shift="off", defocus_max_a=20000.0, ctf_res_lo_a=60.0))
+    # phase_shift auto (the default) / fit: a phase plate's shift moves the zeros and auto is decided per movie -
+    # not refused when the job is made; each micrograph's fit is judged once it has or has no shift
+    check_motion(MotionSettings(apix=3.0, bin=4.0, defocus_max_a=20000.0, ctf_res_lo_a=60.0))
+    check_motion(MotionSettings(apix=3.0, bin=4.0, phase_shift="fit", defocus_max_a=20000.0, ctf_res_lo_a=60.0))
+    check_motion(MotionSettings(apix=3.0, bin=8.0, phase_shift="off", ctf="none"))
+    # the band the fit reads: a micrograph fit over 30 - 28 A at 7 um has no zero there (its first is at 37.5 A)
+    narrow = ctf_fit_failed(good, 30.0, (60000.0, 70000.0), (5.0, optics, 28.0))
+    assert narrow.startswith("the fit band's high-resolution cutoff") and ctf_failed_code(narrow) == "coarse"
+    check_motion(MotionSettings(apix=1.0, bin=2.0))
 
 
 def test_imported_micrographs_without_a_ctf_score_are_not_rejected_by_min_ctf_score(tmp_path):

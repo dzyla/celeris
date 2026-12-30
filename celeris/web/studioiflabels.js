@@ -213,7 +213,11 @@
     }
     // the labels: measured, laid out, leaders, boxes, text
     const L = [];
+    // (a label whose atom is outside the picture is left out: laid out, it was pushed to the nearest free place and the
+    // labels of a site seen up close piled up along the picture's edge)
+    const inside = e => e.ax >= -2 && e.ay >= -2 && e.ax <= (o.W || Infinity) + 2 && e.ay <= (o.H || Infinity) + 2;
     for (const e of scene.labels || []) {
+      if (!inside(e)) continue;
       const fs = (e.size || 11) * t, f = `${e.bold ? 700 : 500} ${fs}px ${font}`; g.font = f;
       const pad = e.box ? 3.5 * t : 1.5 * t;
       L.push(Object.assign({}, e, {f, fs, w: g.measureText(e.text).width + 2 * pad, h: fs * 1.35, pad,
@@ -265,7 +269,7 @@
     'one label\'s text, place, colour or visibility (a residue /B:256, an atom /B:256@NZ) -, a view edge-on or face-on centred on it, a slab through it, fog about it, ' +
     'the rest of the model faded, greyed, hidden or as cartoon, and a colour for each side. The view, focus, clip, fog and faded / greyed rest are ' +
     'recipes of the Graphics settings\' own commands (view camera, view center, clip front / back, fog focus, fog depth, graphics focusA, fade interface, export fit), ' +
-    'which the log shows and one undo takes back.';
+    'which the log shows and one undo takes back; interface off puts the view back as it was before them.';
   const bool = (v, name) => {
     const s = String(v).toLowerCase();
     if (['true', 'on', '1', 'yes'].includes(s)) return true;
@@ -316,6 +320,30 @@
   const clipLine = (t, d = 0) => `clip front ${r2(-d - t / 2)} back ${r2(-d + t / 2)}`;
   const FADE = {fade: 'fade interface amount 0.62 to background', grey: 'fade interface amount 1 to desaturate'};   // (= viewspec IFACE_FADE)
   const fadeIsOurs = sp => !!(sp.coloring && sp.coloring.fade && sp.coloring.fade.select === 'interface');
+  // the view before an interface view or focus, kept as a saved view (studiomovie.js view name / view NAME / view
+  // delete: lines logged with the recipe's) - 'before-interface' with what the recipes changed that interface off puts
+  // back: '.fit' (the export framed the scene before: export fit true again), '.clip' (no clip planes before interface
+  // focus: clip off), '.fog' (no focus fog before it: fog off focus). Without the named views (no studiomovie.js) nothing kept
+  const VIEW = 'before-interface', FLAGS = ['fit', 'clip', 'fog'];
+  // (not while a movie plays or renders: its own camera moves then; a scene keeps at most 64 views - viewspec)
+  const named = () => { const g = typeof self !== 'undefined' ? self : globalThis, M = g.CelerisStudioMovie; return !!M && (M.mode == null || M.mode === 'idle'); };
+  const savedView = sp => Object.keys((sp && sp.views) || {}).find(k => /^before-interface(\.fit)?(\.clip)?(\.fog)?$/.test(k));
+  const flagsOf = name => String(name).split('.').slice(1);
+  const viewName = fl => [VIEW].concat(FLAGS.filter(f => fl.includes(f))).join('.');
+  function keepView(sp, focus) {
+    if (!named()) return [];
+    const now = focus ? [].concat(sp.clip ? [] : ['clip'], sp.focus_fog ? [] : ['fog']) : [], cur = savedView(sp);
+    if (!cur) return Object.keys(sp.views || {}).length < 64 ? [`view name ${viewName((sp.export && sp.export.fit === false ? [] : ['fit']).concat(now))}`] : [];
+    const have = flagsOf(cur), more = now.filter(f => !have.includes(f));
+    // (a focus after a view: the view kept is the first one - back to it a moment, kept again under its new name)
+    return more.length ? [`view ${cur}`, `view name ${viewName(have.concat(more))}`, `view delete ${cur}`] : [];
+  }
+  function backLines(sp) {
+    const cur = named() ? savedView(sp) : null; if (!cur) return [];
+    const fl = flagsOf(cur);
+    return [fl.includes('clip') && sp.clip ? 'clip off' : '', fl.includes('fog') && sp.focus_fog ? 'fog off focus' : '', `view ${cur}`, `view delete ${cur}`,
+      fl.includes('fit') ? 'export fit true' : ''].filter(Boolean);
+  }
   // the view edge-on / face-on (studio.js ifaceCamera: the camera as one absolute view camera line, nothing moved yet)
   const cameraOf = (ctx, mode) => {
     if (!ctx.ifaceCamera) throw new Error(`interface ${mode === 'face' ? 'view face' : 'view'}: nothing open`);
@@ -344,8 +372,11 @@
           return `interface ${rest[0]} – ${rest[1]} of #${obj + 1}`;
         }, 'interface');
       }
-      case 'off': case 'none':
+      case 'off': case 'none': {
+        const back = backLines(ctx.spec());          // (the view as it was before interface view / focus, then off)
+        if (back.length && ctx.run) return ctx.run(back.concat(['interface off']));
         return ctx.change(sp => { sp.interface = null; return 'no interface shown'; }, 'interface');
+      }
       case 'residues': case 'bonds': case 'lengths': {
         need(ctx); const v = bool(a[0], sub);
         return ctx.change(sp => { sp.interface[sub] = v; return `interface ${sub} ${v ? 'shown' : 'hidden'}`; }, 'interface');
@@ -372,13 +403,13 @@
         if (!['edge', 'face'].includes(v)) throw new Error('interface view: edge (the interface plane seen edge-on, the sides left and right) or face (looking through it)');
         // (the camera: one absolute view camera line; exported as framed - a set view's rule)
         const c = cameraOf(ctx, v);
-        return ctx.run([c.line, 'export fit false']);
+        return ctx.run(keepView(ctx.spec(), false).concat([c.line, 'export fit false']));
       }
       case 'focus': {
         // edge-on and framed, a slab through its centre, focus fog about it, the lens's focus at the centre
         const sp0 = need(ctx), g = geom(ctx), c = cameraOf(ctx, 'edge'), gr = sp0.graphics || {};
-        return ctx.run([c.line, clipLine(slabOf(g)), fogLine(g),
-          (+gr.dof > 0 || +gr.focusA) ? 'graphics focusA 0' : '', 'export fit false']);
+        return ctx.run(keepView(sp0, true).concat([c.line, clipLine(slabOf(g)), fogLine(g),
+          (+gr.dof > 0 || +gr.focusA) ? 'graphics focusA 0' : '', 'export fit false']));
       }
       case 'clip': {
         need(ctx);

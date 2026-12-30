@@ -3,8 +3,8 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Volume tools: flip the hand, resample to another pixel size / box, align one map to another (rotation, shift,
-hand) with their FSC, stitch focused refinements into a composite map, fetch a map from the EMDB; and the VolumeTools
+"""Map tools (VolumeTools): flip the hand, resample to another pixel size / box, align one map to another (rotation,
+shift, hand) with their FSC, stitch focused refinements into a composite map, fetch a map from the EMDB; and the VolumeTools
 job that does one of these on a job's map (or an .mrc file).
 
 Grid convention (as everywhere in Celeris): arrays (z, y, x), the map's centre at voxel n // 2 of each axis, positions
@@ -204,19 +204,28 @@ def sample(vol: torch.Tensor, R: torch.Tensor, t: torch.Tensor | None = None, ou
     return torch.cat(out)
 
 
-def transform_map(vol, R, t_px=None, upsample: int = 0, dev=None) -> torch.Tensor:
-    """The map moved: out(x) = vol(R (x - t)) (x, t in voxels about the centre; out(t + R^T y) = vol(y): the map is
-    rotated by R^T, then shifted by t). Trilinear on a Fourier-upsampled copy (upsample 2 where it fits in memory, 0:
-    automatic) so that interpolation does not damp the high resolutions; in slabs of z. On dev (None: the default
-    GPU, if any)."""
+def upsampled_copy(vol, upsample: int = 0, dev=None) -> tuple:
+    """(the copy transform_map interpolates in, its factor): the map Fourier-upsampled 2x where that fits in memory
+    (upsample 0: automatic), else the map itself (1). Made once for several transforms of one map (symmetrize_map:
+    every operator read the same copy, made again each time - 24 times for O)."""
     from .engine import gpu_free
     v = _tensor(vol, dev)
     n = v.shape[0]
-    dev = v.device
     if not upsample:
         need = 4 * (2 * n) ** 3 * 4                      # the 2x copy, its spectrum (complex) and work space
-        upsample = 2 if (not gpu.is_gpu(dev) or need < 0.6 * gpu_free(dev)) and n <= 400 else 1
-    src = fourier_resize(v, upsample * n) if upsample > 1 else v
+        upsample = 2 if (not gpu.is_gpu(v.device) or need < 0.6 * gpu_free(v.device)) and n <= 400 else 1
+    return (fourier_resize(v, upsample * n) if upsample > 1 else v), int(upsample)
+
+
+def transform_map(vol, R, t_px=None, upsample: int = 0, dev=None, src=None) -> torch.Tensor:
+    """The map moved: out(x) = vol(R (x - t)) (x, t in voxels about the centre; out(t + R^T y) = vol(y): the map is
+    rotated by R^T, then shifted by t). Trilinear on a Fourier-upsampled copy (upsample 2 where it fits in memory, 0:
+    automatic) so that interpolation does not damp the high resolutions; in slabs of z. On dev (None: the default
+    GPU, if any). src: upsampled_copy(vol)'s pair, made by the caller once for several transforms."""
+    v = _tensor(vol, dev)
+    n = v.shape[0]
+    dev = v.device
+    src, upsample = upsampled_copy(v, upsample, dev) if src is None else src
     R = torch.as_tensor(R, dtype=torch.float32, device=dev).reshape(3, 3)
     t = torch.zeros(3, device=dev) if t_px is None else torch.as_tensor(t_px, dtype=torch.float32, device=dev)
     nb = src.shape[0]
@@ -891,8 +900,9 @@ def symmetrize_map(vol, sym: str) -> tuple[torch.Tensor, list]:
     a = v[body] - v[body].mean()
     acc = torch.zeros_like(v)
     ccs = []
+    src = upsampled_copy(v)             # (one copy, one interpolation grid for every operator)
     for g in ops:
-        cp = v if torch.allclose(g, torch.eye(3)) else transform_map(v, g.to(v.device))
+        cp = v if torch.allclose(g, torch.eye(3)) else transform_map(v, g.to(v.device), src=src)
         acc += cp
         b = cp[body] - cp[body].mean()
         ccs.append(round(float((a * b).sum() / (a.norm() * b.norm()).clamp_min(1e-12)), 4))
@@ -1615,7 +1625,8 @@ def _input_maps(project: Project, job: Job, s: VolumeToolsSettings) -> dict:
     if s.map_path:
         v, ap = _read(_path(project, s.map_path))
         return dict(map=v, half1=None, half2=None, apix=ap, mask=None, source=s.map_path,
-                    name=os.path.basename(s.map_path))
+                    name=os.path.basename(s.map_path),
+                    origin=tuple(float(x) for x in cube_origin(_path(project, s.map_path), ap, v.shape[0])))
     return job_maps(project, job.params["map"], s.cls)
 
 
@@ -1628,6 +1639,7 @@ def run_volume_tools(project: Project, job, log=print) -> dict:
     t0 = time.perf_counter()
     summ = dict(operation=op, warnings=[])
     move = before = None                          # the rigid move of the map (move_poses); the map before (figure)
+    origin = None                                 # the output's header origin (x, y, z A): the input map's frame kept
     used_cls = s.cls                              # the class of a job with classes whose map is used (1-based)
     if op == "fetch_emdb":
         tmp = os.path.join(job.path, "download")
@@ -1635,6 +1647,7 @@ def run_volume_tools(project: Project, job, log=print) -> dict:
         eid = r["emdb_id"]
         v, ap = _read(os.path.join(tmp, f"emd_{eid}.mrc"))
         out = dict(map=v)
+        origin = cube_origin(os.path.join(tmp, f"emd_{eid}.mrc"), ap, v.shape[0])
         hs = [os.path.join(tmp, f"emd_{eid}_half_map_{h}.mrc") for h in (1, 2)]
         if all(os.path.exists(f) for f in hs):              # (both or none: one half map has no FSC)
             out["half1"], out["half2"] = (_read(f)[0] for f in hs)
@@ -1647,6 +1660,8 @@ def run_volume_tools(project: Project, job, log=print) -> dict:
         inp = _input_maps(project, job, s)
         ap = inp["apix"]
         src_name = inp["name"]
+        origin = np.asarray(inp["origin"], float)
+        n_in = int(inp["map"].shape[0])
         if inp.get("cls"):
             used_cls = int(inp["cls"])
             how = "chosen" if s.cls or ":" in str(job.params.get("map") or "") else "the class with most particles"
@@ -1675,19 +1690,24 @@ def run_volume_tools(project: Project, job, log=print) -> dict:
             if abs(ap2 / new_ap - 1) > 1e-4:
                 summ["warnings"].append(f"pixel size {ap2:.5f} A reached (asked {new_ap:.5f} A)")
             summ.update(apix_in=round(ap, 5), box_in=int(inp["map"].shape[0]))
+            origin = origin + (n_in // 2) * ap - (int(out["map"].shape[0]) // 2) * ap2   # (the centre voxel stays)
             ap = ap2
         elif op == "align":
             ref, ref_ap, ref_name, mask = _reference(project, job, s, need_mask=True)
             hmask = None if mask is not None or s.map_path else helical_fsc_mask(project, job.params.get("map"),
-                                                                                 inp["map"], ap)
+                                                                                 inp["map"], ap, inp.get("cls") or 0)
             out, info, move = _align_one(job, s, inp, hv, ref, ref_ap, ref_name, mask, src_name, log, hmask=hmask)
             summ["warnings"] += info.pop("warnings", [])     # (before the update: it would put info's list in summ,
             summ.update(info)                                 # then add that list to itself - each warning twice)
             ap = ref_ap
+            origin = _reference_origin(project, job, s, ref.shape[0], ref_ap)
         elif op in ("shift", "crop_pad"):
             out, info, move = _shift_or_crop(project, job, s, op, inp, hv, log)
             summ["warnings"] += info.pop("warnings", [])
             summ.update(info)
+            if op == "crop_pad":                  # the new box about c: its first voxel in the input map's frame
+                origin = origin + (n_in // 2 + np.asarray(info["crop_centre_px"], float)
+                                   - int(out["map"].shape[0]) // 2) * ap
         elif op in ("filter", "invert", "symmetrize", "stats"):
             out, info = _map_op(project, s, op, inp, hv, log)
             summ["warnings"] += info.pop("warnings", [])
@@ -1707,10 +1727,13 @@ def run_volume_tools(project: Project, job, log=print) -> dict:
             raise ValueError(f"unknown operation {op!r}")
         before = np.asarray(inp["map"]) if op in ("shift", "crop_pad", "symmetrize", "filter", "amplify",
                                                   "attenuate") else None
+    fr = output_frame(project, job, s, op, summ)
+    if fr:                                # (frames.frame_of reads it: masks and maps made on this job follow it)
+        summ["frame"] = fr
     if move is not None and s.move_poses:
         # the poses of the class whose map was moved (cls 0 on a job with classes = the largest: map_class's rule)
         summ.update(_move_poses(project, job, job.params.get("map"), used_cls, move, summ, log))
-    _finish(project, job, s, op, out, ap, src_name, summ, t0, before, log)
+    _finish(project, job, s, op, out, ap, src_name, summ, t0, before, log, origin=origin)
     if op == "align" and job.params.get("maps") and project.remote:
         # a cluster node makes no jobs (Project.new_job): the other maps are aligned here, files and numbers in this job
         summ["aligned_here"] = [_align_here(project, job, s, k, ref, ref_ap, ref_name, mask, log)
@@ -1730,15 +1753,18 @@ def run_volume_tools(project: Project, job, log=print) -> dict:
 
 
 def _finish(project: Project, job: Job, s: VolumeToolsSettings, op: str, out: dict, ap: float, src_name: str,
-            summ: dict, t0: float, before=None, log=print):
+            summ: dict, t0: float, before=None, log=print, origin=None):
     """A VolumeTools job's files (map.mrc = map_nomask.mrc, half maps), its map views (before and after where the
-    operation moves or changes the map), the half-map FSC, the half-set note, and finished."""
+    operation moves or changes the map), the half-map FSC, the half-set note, and finished. origin: the header origin
+    (x, y, z A) of the files - the input map's (an imported map's frame, which its model and masks are in), the
+    reference's for align; None: 0."""
     from .plots3d import map_views_figure
-    write_mrc(job.out("map.mrc"), out["map"], ap)
-    write_mrc(job.out("map_nomask.mrc"), out["map"], ap)
+    og = None if origin is None else tuple(float(x) for x in origin)
+    write_mrc(job.out("map.mrc"), out["map"], ap, origin_a=og)
+    write_mrc(job.out("map_nomask.mrc"), out["map"], ap, origin_a=og)
     for h in (1, 2):
         if out.get(f"half{h}") is not None:
-            write_mrc(job.out(f"half{h}_unfil.mrc"), out[f"half{h}"], ap)
+            write_mrc(job.out(f"half{h}_unfil.mrc"), out[f"half{h}"], ap, origin_a=og)
     n = int(np.asarray(out["map"]).shape[0])
     maps, labels = [np.asarray(out["map"])], [f"{op}"]
     if before is not None and np.asarray(before).ndim == 3:
@@ -1779,31 +1805,72 @@ def _reference(project: Project, job: Job, s: VolumeToolsSettings, need_mask: bo
     return ref, ref_ap, ref_name, mask
 
 
-def helical_fsc_mask(project: Project, ref, vol, apix: float):
+FRAME_KEPT = ("filter", "invert", "symmetrize", "stats", "resample", "arithmetic", "composite") + DISPLAY_OPS
+
+
+def output_frame(project: Project, job: Job, s: VolumeToolsSettings, op: str, summ: dict) -> dict | None:
+    """The re-centred region's frame (frames.frame_of) a VolumeTools output is in, or None (the consensus frame, or
+    none that can be stated). The operations that leave the map on its box centre (FRAME_KEPT; crop_pad about the
+    centre) keep the input map's frame, as Sharpen / MaskCreate / DensityModify do: without the record a filtered
+    region-frame map, and a mask made on it, was read as a consensus-frame map - the region's offset away. An
+    aligned map is on its reference's grid: the reference's frame (a reference_path file inside a job folder: that
+    job's). shift, crop_pad about another point and flip_hand
+    move the map (their poses move with VolumeTools' pose rule): not the input's frame, none claimed."""
+    from .frames import frame_of
+    if op == "align":
+        return frame_of(project, _path(project, s.reference_path) if s.reference_path else job.params.get("reference"))
+    kept = op in FRAME_KEPT or (op == "crop_pad" and not np.abs(np.asarray(summ.get("crop_centre_px") or 0.0)).max() > 1e-3)
+    ref = job.params.get("map")
+    if not kept or (ref in (None, "", 0) and not s.map_path):
+        return None
+    return frame_of(project, ref if ref not in (None, "", 0) else _path(project, s.map_path))
+
+
+def _reference_origin(project: Project, job: Job, s: VolumeToolsSettings, n: int, apix: float):
+    """The header origin (x, y, z A) of the reference map as _reference reads it: an aligned map is on its grid."""
+    if s.reference_path:
+        return cube_origin(_path(project, s.reference_path), apix, n)
+    from .jobinputs import map_paths, parse_ref
+    jr, k = parse_ref(job.params["reference"])
+    return cube_origin(map_paths(project.job(jr), int(k or 0), project)["map"], apix, n)
+
+
+def helical_fsc_mask(project: Project, ref, vol, apix: float, cls: int = 0):
     """The helical FSC mask of a helical refinement's map (the job ref, or the refinement a Sharpen / DensityModify /
     VolumeTools job of it came from): its cylinder about z times the taper beyond the central z_percentage
     (helical.helical_masks), on the grid of vol; None for any other map. A helical map is tapered along z and the map it
     is compared with usually is not: unmasked, their FSC crossed 0.5 near 36 A whether the lattice was right or not
-    (TMV against EMD-55006: right lattice 0.5 at 2.16 A in this mask, the neighbouring lattice at 27 A)."""
-    from .jobinputs import parse_ref
+    (TMV against EMD-55006: right lattice 0.5 at 2.16 A in this mask, the neighbouring lattice at 27 A). cls: the class
+    of the map where ref names none (a HeteroRefine's helical record is one per class); a job with classes reached with
+    no class named gives its largest class's (jobinputs.map_class, as a job made on it with class 0 took)."""
+    from .helparams import summary_record
+    from .jobinputs import map_class, parse_ref
     seen = set()
     try:
-        j = project.job(parse_ref(ref)[0]) if ref not in (None, "", 0) else None
+        jr, k = parse_ref(ref) if ref not in (None, "", 0) else (None, 0)
+        j = project.job(jr) if jr is not None else None
     except (KeyError, ValueError):
         return None
+    k = int(k or cls or 0)
     while j is not None and j.id not in seen:
         seen.add(j.id)
-        h = project.summary_of(j).get("helical") or {}
+        summ = project.summary_of(j)
+        try:
+            h = summary_record(summ, map_class(j, k, summ))
+        except ValueError:
+            h = {}
         if h.get("outer_diameter_a") and h.get("z_percentage"):
             from . import helical as hx
             n = int(np.asarray(vol).shape[0])
             return hx.helical_masks(n, apix, 0.5 * float(h["outer_diameter_a"]), 0.0, float(h["z_percentage"]),
                                     _tensor(vol).device)[1]
-        nxt = next((j.params.get(k) for k in ("refine", "map", "half_maps") if j.params.get(k) not in (None, "", 0)),
-                   None)
+        nxt = next((j.params.get(x) for x in ("refine", "map", "maps", "half_maps")      # (DensityModify: maps)
+                    if j.params.get(x) not in (None, "", 0) and not isinstance(j.params.get(x), (list, tuple))), None)
         try:
-            j = project.job(parse_ref(nxt)[0]) if nxt is not None else None
-        except (KeyError, ValueError):
+            jr, k2 = parse_ref(nxt) if nxt is not None else (None, 0)
+            k = int(k2 or j.params.get("cls") or k or 0)     # (a Sharpen / DensityModify of one class: its cls)
+            j = project.job(jr) if jr is not None else None
+        except (KeyError, ValueError, TypeError):
             j = None
     return None
 
@@ -1877,12 +1944,13 @@ def _align_here(project: Project, job: Job, s: VolumeToolsSettings, ref_in, ref,
     inp = job_maps(project, mj.id, int(k or 0))
     hv = [inp["half1"], inp["half2"]] if s.halves and inp["half1"] is not None else None
     pre = f"aligned{mj.id:03d}" + (f"c{int(k)}" if k else "") + "_"
-    hmask = None if mask is not None else helical_fsc_mask(project, mj.id, inp["map"], inp["apix"])
+    hmask = None if mask is not None else helical_fsc_mask(project, mj.id, inp["map"], inp["apix"], inp["cls"] or 0)
     out, info, _ = _align_one(job, s, inp, hv, ref, ref_ap, ref_name, mask, inp["name"], log, prefix=pre, hmask=hmask)
-    write_mrc(job.out(f"{pre}map.mrc"), out["map"], ref_ap)
+    og = tuple(float(x) for x in _reference_origin(project, job, s, ref.shape[0], ref_ap))
+    write_mrc(job.out(f"{pre}map.mrc"), out["map"], ref_ap, origin_a=og)
     for h in (1, 2):
         if out.get(f"half{h}") is not None:
-            write_mrc(job.out(f"{pre}half{h}_unfil.mrc"), out[f"half{h}"], ref_ap)
+            write_mrc(job.out(f"{pre}half{h}_unfil.mrc"), out[f"half{h}"], ref_ap, origin_a=og)
     info.pop("rotation_matrix", None)
     log(f"[voltools] {inp['name']} onto {ref_name}: rotation {info['rotation_deg']:.2f} deg, hand "
         f"{'flipped' if info['hand_flipped'] else 'kept'} (score {info['score']:.4f}; at the search level this hand "
@@ -1909,13 +1977,17 @@ def _align_child(project: Project, parent: Job, s: VolumeToolsSettings, ref_in, 
         cs = settings_of(cj, VolumeToolsSettings)
         inp = job_maps(project, mj.id, int(k or 0))
         hv = [inp["half1"], inp["half2"]] if cs.halves and inp["half1"] is not None else None
-        hmask = None if mask is not None else helical_fsc_mask(project, mj.id, inp["map"], inp["apix"])
+        hmask = None if mask is not None else helical_fsc_mask(project, mj.id, inp["map"], inp["apix"], inp["cls"] or 0)
         out, info, move = _align_one(cj, cs, inp, hv, ref, ref_ap, ref_name, mask, inp["name"], log, hmask=hmask)
         summ = dict(operation="align", warnings=info.pop("warnings", []), source=inp["name"], child_of=parent.name,
                     **info)
         if cs.move_poses:
             summ.update(_move_poses(project, cj, mj.id, int(k or 0), move, summ, log))
-        _finish(project, cj, cs, "align", out, ref_ap, inp["name"], summ, t0, None, log)
+        fr = output_frame(project, cj, cs, "align", summ)
+        if fr:
+            summ["frame"] = fr
+        _finish(project, cj, cs, "align", out, ref_ap, inp["name"], summ, t0, None, log,
+                origin=_reference_origin(project, cj, cs, ref.shape[0], ref_ap))
     except BaseException as e:
         project.set_status(project.job(cj.id), "failed", dict(error=f"made by {parent.name}: {e!r}"[:500]))
         raise
@@ -1924,7 +1996,8 @@ def _align_child(project: Project, parent: Job, s: VolumeToolsSettings, ref_in, 
 
 def _shift_or_crop(project: Project, job: Job, s: VolumeToolsSettings, op: str, inp: dict, hv, log):
     """shift: the density moved by d in its box (centre_on: the point c first moved to the box centre, d = -c + the
-    shift asked); crop_pad: a new box about c. Header origin unchanged (write_mrc writes 0). Returns (out, info, move)
+    shift asked); crop_pad: a new box about c. Header origin: shift keeps the input's, crop_pad's is the new box's
+    first voxel in the input's frame (run_volume_tools). Returns (out, info, move)
     with the poses' move out(r) = vol(r + c'): shift c' = -d; crop_pad c' = c."""
     ap = inp["apix"]
     v = _tensor(inp["map"])
@@ -1939,7 +2012,7 @@ def _shift_or_crop(project: Project, job: Job, s: VolumeToolsSettings, op: str, 
     extra = torch.tensor([s.shift_x, s.shift_y, s.shift_z], dtype=torch.float32, device=v.device) * unit
     info = dict(warnings=[], centre_on=s.centre_on, centre=what, centre_px=np.round(c.cpu().numpy(), 3).tolist(),
                 centre_a=np.round((c * ap).cpu().numpy(), 2).tolist(), shift_mode=s.shift_mode,
-                origin="header origin unchanged (0, 0, 0)")
+                origin="header origin unchanged" if op == "shift" else "header origin: the new box's place in the input map")
     if op == "shift":
         d = -c + extra
         if s.shift_mode == "roll":
@@ -2067,7 +2140,7 @@ def _local_scale_op(project: Project, job: Job, s: VolumeToolsSettings, op: str,
                 solvent_level=[round(float(x), 6) for x in est["solvent"]], warnings=[])
     if op == "local_scale":
         out = dict(map=sc.cpu().numpy())
-        write_mrc(job.out("local_scale_confidence.mrc"), conf.cpu().numpy(), ap)
+        write_mrc(job.out("local_scale_confidence.mrc"), conf.cpu().numpy(), ap, origin_a=inp.get("origin"))
         info["note"] = SCALE_NOTE
         log("[voltools] local scale estimated (the map written is the scale, 0 - 1)")
     else:
@@ -2228,7 +2301,7 @@ def _composite(project: Project, job: Job, s: VolumeToolsSettings, inp: dict, hv
     wmap = torch.zeros_like(w0)
     for i, w in enumerate(ws):                        # which map wins each voxel (figure)
         wmap = torch.where(w > 0.5, torch.full_like(w0, i + 1.0), wmap)
-    write_mrc(job.out("composite_weights.mrc"), wmap.cpu().numpy(), ap)
+    write_mrc(job.out("composite_weights.mrc"), wmap.cpu().numpy(), ap, origin_a=inp.get("origin"))
     info = dict(locals=names, scales=[round(x, 4) for x in c["scales"]],
                 weight_share=[round(float(w.mean()), 4) for w in [w0] + ws])
     if c["half1"] is not None:
@@ -2271,7 +2344,7 @@ def key(s: dict) -> str:
 def spec():
     """The VolumeTools entry of jobs.registry()."""
     from .jobspec import Input, JobSpec
-    return JobSpec("VolumeTools", "volume tools: flip the hand, resample, align maps onto another (with the hand, their "
+    return JobSpec("VolumeTools", "map tools: flip the hand, resample, align maps onto another (with the hand, their "
                    "FSC and optionally their particles' poses), move the map in its box, crop / pad about a point, "
                    "filter, invert, map arithmetic, symmetrise with a given point group, map statistics, composite of "
                    "focused maps, a map from the EMDB, or the local scale of a map and a copy amplified or attenuated by "

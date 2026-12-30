@@ -245,7 +245,7 @@ async function mount(st, o) {
       try { h = await viewer.load(o.withProject(`/api/project/latent/volume?job=${encodeURIComponent(j.name)}&z=${S.z.map(v => v.toFixed(3)).join(',')}&size=${S.size}`)); }
       catch (e) { if (gen === srvGen) { hud.textContent = e.message; srvBusy = false; } return; }
       if (gen === srvGen) srvBusy = false;
-      if (gen !== srvGen || !alive()) return;
+      if (gen !== srvGen || !alive() || !h) return;      // (no h: the view was disposed or lost its context meanwhile)
       if (srvRange == null) {                  // the slider's range from the first map (the mean's z = 0), kept after
         const R0 = h.max - h.min; lvlo = Math.max(h.min, 0) + 0.02 * R0; lvhi = h.max; srvRange = 1;
         if (S.level == null) S.level = h.level;

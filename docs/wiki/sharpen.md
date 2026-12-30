@@ -59,9 +59,15 @@ $$\ln A(s) = c - \frac{B}{4} s^2$$
 
 and the applied B-factor is $b = -B$ (Å², negative: it sharpens). Two ways to measure $A$: *empirical* (the default),
 the RMS amplitude of the masked map, fitted from `fit_from_a` (10 Å) to the measured resolution; *relion*, the mean
-amplitude of the unmasked map, FSC-weighted, fitted from `fit_from_a` to Nyquist. The *relion* method uses RELION's
-FSC-weighted amplitudes but not the fit range of RELION's automatic B-factor, so it is not the same procedure. Both
-divide by the detector's MTF first. The fit is repeated on the two halves of its range: a curved plot (membrane
+amplitude of the unmasked map, FSC-weighted, fitted from `fit_from_a` to Nyquist. The *relion* method is the procedure
+of relion_postprocess's automatic B-factor at its defaults (RELION 5.0: from 10 Å to Nyquist, `--autob_highres` 0,
+the weights ending at the first shell with an FSC below 10⁻⁴); the FSC that weighs the amplitudes is this job's
+corrected FSC. On the same half maps and masks, the fitted B (empirical) agreed with that of relion_postprocess
+(RELION 5.0.1, `--auto_bfac`) within 6 Å² on two pairs of EMPIAR-10204 half maps and within 13 Å² on EMPIAR-10291
+(−145 against −157 Å²); with the detector MTF applied in both programs it was −33 and −36 Å² on the two EMPIAR-10204
+pairs, against −27 and −35 Å² from relion_postprocess, and without the MTF the fit on the same maps read −61 and
+−64 Å², since the B then also makes up for the detector ([record](https://github.com/dzyla/celeris/blob/main/records/data/sharpen-vs-relion-postprocess-044.json)). Both divide by
+the detector's MTF first. The fit is repeated on the two halves of its range: a curved plot (membrane
 proteins, flexible parts) has two B-factors, $b_{lower}$ and $b_{upper}$.
 
 **The filter.** Each Fourier coefficient of the average of the halves at $|k| = s$ is multiplied by
@@ -82,7 +88,7 @@ its limits.
 
 ## A worked example
 
-With $b$ = −53.5 Å² (the B fitted for a Refine3D of beta-galactosidase, EMPIAR-10204), the factor
+With $b$ = −53.5 Å² (an example value), the factor
 $e^{-b s^2/4}$ is $e^{53.5 / (4 \times 36)}$ = 1.45 at 6 Å and $e^{53.5 / (4 \times 9)}$ = 4.42 at 3 Å: detail at 3 Å
 is raised three times as much as detail at 6 Å. At the resolution the FSC weight is
 $\sqrt{2 \times 0.143 / 1.143}$ = 0.50, so the net gain there is about 2.2, and it falls to zero within `edge_shells`
@@ -150,7 +156,9 @@ cosine edge from the voxel's local resolution to one band beyond it. The local r
 (beta-galactosidase EMPIAR-10204, T20S EMPIAR-10025, HCN1 EMPIAR-10081, CB1 EMPIAR-10288 and INX-6 EMPIAR-10291, scored
 against their fitted models) and six EMDB entries with deposited half maps and models (mask from the halves), chosen
 before any result in two groups of three. The first group (EMD-42593, EMD-53561, a receptor-G protein complex, and
-EMD-55132) was used while the method was developed (EMD-53561 is the failure case described above); the second (EMD-45780, EMD-64756, EMD-73503) was held out for the final version and run once. Scores against
+EMD-55132) was held out for a first version without the centring on the global B and then used to check the centring
+(EMD-53561 is the failure case described above); the second (EMD-45780, EMD-64756, EMD-73503) was chosen before the
+centring was evaluated and run once with the final method. Scores against
 the model: map-model FSC in the model mask averaged over 8 Å to 1.5 r (low), 1.5 r to 1.15 r (mid) and 1.15 r to r
 (high), r the global resolution; Q-score (Pintilie et al. 2020); EMRinger (Barad et al. 2015); and the map-model
 correlation over the quarter of the residues with the worst local resolution. Differences from the global map
@@ -159,7 +167,7 @@ correlation over the quarter of the residues with the worst local resolution. Di
 | Data set | r (Å) | map-model FSC low / mid / high | Q | EMRinger | CC, worst quarter | locally filtered: FSC high / Q | LocScale 2.0: FSC high / Q | Phenix: FSC high / Q |
 |---|---|---|---|---|---|---|---|---|
 | EMPIAR-10204 | 3.03 | +0.001 / +0.001 / +0.026 | +0.003 | -0.182 | +0.072 | +0.037 / +0.009 | -0.002 / -0.091 | +0.025 / -0.014 |
-| EMPIAR-10025 | 2.96 | +0.002 / +0.002 / +0.031 | +0.009 | -0.179 | +0.066 | +0.037 / +0.010 | -0.024 / -0.066 | +0.005 / -0.010 |
+| EMPIAR-10025 | 2.96 | +0.002 / +0.002 / +0.031 | +0.009 | -0.176 | +0.066 | +0.037 / +0.010 | -0.024 / -0.066 | +0.005 / -0.010 |
 | EMPIAR-10081 | 3.78 | -0.006 / +0.002 / +0.036 | +0.004 | +0.192 | +0.097 | +0.024 / +0.008 | +0.015 / -0.012 | -0.068 / -0.044 |
 | EMPIAR-10288 | 3.81 | -0.003 / -0.001 / +0.022 | +0.005 | +0.087 | +0.056 | +0.022 / +0.008 | +0.010 / -0.013 | -0.061 / -0.048 |
 | EMPIAR-10291 | 3.48 | -0.002 / +0.005 / +0.011 | +0.004 | -0.249 | +0.056 | +0.007 / +0.001 | +0.008 / -0.028 | +0.012 / -0.023 |
@@ -171,24 +179,20 @@ correlation over the quarter of the residues with the worst local resolution. Di
 | EMD-73503 | 4.82 | +0.005 / -0.003 / +0.017 | +0.029 | -0.237 | +0.105 | +0.028 / +0.021 | -0.033 / +0.002 | -0.116 / +0.010 |
 
 Local sharpening raised the high band on ten of eleven sets (EMD-42593 at 2.2 Å: −0.006) and the correlation in the
-worst-resolved quarter on all eleven (+0.03 to +0.11); the low and mid bands moved by −0.008 to +0.005 and the Q-score
+worst-resolved quarter on all eleven (+0.03 to +0.10); the low and mid bands moved by −0.008 to +0.005 and the Q-score
 by −0.003 to +0.029. EMRinger rose on seven sets and fell on four (by up to 0.25). The locally filtered map
 (`localres_filtered.mrc`, global B, each voxel low-passed to its local resolution) gained as much or more in the high
 band on eight sets and more Q on eight; local sharpening gained more in the correlation. LocScale 2.0 (version 2.4.1,
 its default model-free mode, which predicts the reference with a trained network; Bharadwaj et al. 2026) lost Q on
 nine sets; its maps had the highest correlations (smoother). Phenix: map_sharpening 2.1 (the successor of
-local_aniso_sharpen) with local_sharpen=True and the resolution given; without it, its own half-map estimate read 7.2
-Å for EMD-55132 (4.1 Å) and the map lost its detail. It gained more than local sharpening on EMD-42593 (+0.040 in the
-high band) and lost map-model FSC at every band on four sets (HCN1, CB1, EMD-64756, EMD-73503): on HCN1 and CB1 its
-map, low-passed to 13-16 Å, correlated 0.55 and 0.44 with the input over the strongest 5 % of the density
-(beta-galactosidase: 0.999). Model-based local sharpening (`local` model, the deposited or fitted model with its
-B-factors) is not in the table: it used the model it is scored against. Each map takes 0.1-1 s on an RTX PRO 4000
-after the local resolution; LocScale took 45-89 s on the same GPU, Phenix 1-20 minutes on 8 CPU cores. Because the
+local_aniso_sharpen) with local_sharpen=True and the resolution given. It gained more than local sharpening on EMD-42593 (+0.040 in the
+high band) and lost map-model FSC at every band on four sets (HCN1, CB1, EMD-64756, EMD-73503). Model-based local sharpening (`local` model, the deposited or fitted model with its
+B-factors) is not in the table: it used the model it is scored against. Each map took 0.1-1.0 s on one RTX 4500 Ada
+after the local resolution ([record](https://github.com/dzyla/celeris/blob/main/records/data/local-sharpen-044.json)). Because the
 method is not better than the global map on every set and every score, `local` is off by default.
 
 **Limits.** Wider local B ranges sharpened the poorly ordered regions of the two membrane proteins more and lowered
-their map-model FSC (HCN1, 8 to 5.7 Å: 0.790 globally, 0.775 with no limit, 0.784 within 50 Å², 0.790 within 25 Å²,
-before the global centre). A locally sharpened map is for interpretation, like the locally filtered one: its FSC is
+their map-model FSC on the membrane protein HCN1 (before the global centre). A locally sharpened map is for interpretation, like the locally filtered one: its FSC is
 not a resolution. Model-based local sharpening scales each region towards the model's map, so the map leans towards
 that model where its density is weak: it shows the density the model expects, it cannot validate the model, and its
 map-model scores are not independent (the job says so). Trained enhancers (LocScale 2.0's default network,
@@ -221,7 +225,7 @@ Local sharpening, both passes (the falloff fit, then the gains):
 | `auto_b` | on | Fit the B-factor when `b_factor` is 0; off allows a manual B of zero. |
 | `fit_from_a` | 10 | The Guinier fit starts at this resolution (Å). |
 | `fit_to_a` | 0 | The Guinier fit ends here (Å); 0 = the measured resolution (empirical) or Nyquist (relion). |
-| `fit_method` | empirical | empirical: RMS amplitude of the masked map; relion: mean amplitude of the unmasked map, FSC-weighted. The B-factor agrees with relion_postprocess within about 10 Å² on beta-galactosidase (EMPIAR-10204) and INX-6 (EMPIAR-10291). |
+| `fit_method` | empirical | empirical: RMS amplitude of the masked map; relion: mean amplitude of the unmasked map, FSC-weighted. The empirical B-factor agreed with relion_postprocess within 6 Å² on two EMPIAR-10204 half-map pairs and within 13 Å² on EMPIAR-10291 (see the B-factor paragraph). |
 | `fit_weighted` | off | Also weight the empirical fit by the FSC (relion's amplitudes already are when `fsc_weight` is on). |
 | `resolution_a` | 0 | The low-pass (Å); 0 = the corrected FSC's 0.143 crossing. |
 | `mask` | auto | auto, halves, refine, a MaskCreate job or an .mrc file (algorithm step 1). |
@@ -233,10 +237,10 @@ Local sharpening, both passes (the falloff fit, then the gains):
 | `local_res` | on | Compute local resolution: `localres.mrc`, `localres_filtered.mrc` and a figure. |
 | `local_window_a` | 0 | The local-resolution window (Å); 0 = about 7 times the resolution. |
 | `local_memory_mb` | 512 | The working-memory budget of the local resolution (MB), also limited by the free device memory. |
-| `anisotropic` | off | Experimental: filter cone by cone from the directional FSC instead of one global curve. Against a known truth it was neutral to worse (normalised error 0.0110 to 0.0119 at B −100 Å²). |
+| `anisotropic` | off | Experimental: filter cone by cone from the directional FSC instead of one global curve. Against a known truth it was worse (normalised error 0.0124 against 0.0116 without it at B −100 Å², 0.0186 against 0.0166 at −300 Å²; [record](https://github.com/dzyla/celeris/blob/main/records/data/rebalanceviews-044.json)). |
 | `local` | off | Also write `sharpened_local.mrc`: model_free (each region's falloff brought to a generic atomic profile) or model (to the falloff of the model's map, `local_model`), cut at each region's local resolution ([Local sharpening](#local-sharpening)). |
 | `local_model` | (empty) | For `local` model: the atomic model in the half maps' frame, a job holding one (its number) or a .pdb / .cif file. |
-| `pocs` | off | Experimental: fill a missing cone of the half maps by projection onto convex sets (mask support, positivity, symmetry). The halves share those constraints, so their FSC is no longer a valid resolution: on a simulated 30° missing cone it read 7.7 Å instead of 10.7 Å, while the map's agreement with the truth got slightly worse. |
+| `pocs` | off | Experimental: fill a missing cone of the half maps by projection onto convex sets (mask support, positivity, symmetry). The halves share those constraints, so their FSC is no longer a valid resolution and can read finer than the map is. |
 | `pocs_iters` | 50 | Iterations of `pocs`. |
 | `pocs_cone_angle` | 35 | The missing cone's half-angle (degrees) for `pocs`; 0 = estimated from the directional FSC. |
 

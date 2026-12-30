@@ -70,7 +70,7 @@ SETTINGS = {
     "VolumeTools": dict(operation="flip_hand"), "ModelValidate": dict(model="6CVM"), "FitModel": dict(model="6CVM"),
     "RefineModel": dict(model="6CVM", resolution_a=4.0), "ModelMap": dict(model="6CVM", resolution_a=8.0),
     "Interfaces": dict(model="6CVM"), "UnexplainedDensity": dict(model="6CVM"), "ModelMorph": dict(model="6CVM"),
-    "ModelFromSequence": dict(fasta=">a\n" + "MKV" * 30, find=False), "LigandReport": dict(model="6CVM"),
+    "ModelFromSequence": dict(fasta=">a\n" + "MKV" * 30, find=False), "LigandReport": dict(model="6CVM"), "LigandRestraints": dict(compounds="LIG1 CCO"),
     "Structor": dict(sequences="none"),
     "MotionCtf": dict(apix=1.0, dose_total=40.0), "Pick": dict(diameter_a=40.0), "DeepPick": dict(diameter_a=40.0), "FilamentNet": dict(filament_width_a=60.0),
     "TemplateMatch": dict(diameter_a=40.0), "MultiBody": dict(body_masks="MASK,MASK"),
@@ -155,6 +155,12 @@ def expected(prj, i, job, reg, spec_type="") -> bool:
     return bool(h & set(want)) and set(i.require) <= h and job.type not in i.exclude
 
 
+
+def _second(i, v):
+    """The second of two required inputs: a decoy where the input takes one (HeteroRefine refuses one map given twice),
+    else the same job again."""
+    return "decoy" if "decoy" in (getattr(i, "special", None) or ()) else v
+
 class Audit:
     def __init__(self, P, log=print):
         from celeris import jobs
@@ -225,7 +231,7 @@ class Audit:
             if k is None:
                 continue
             v = self.J[k].id
-            ins[i.name] = [v, v] if i.many and (i.min_count or 0) >= 2 else [v] if i.many else v
+            ins[i.name] = [v, _second(i, v)] if i.many and (i.min_count or 0) >= 2 else [v] if i.many else v
         out = self.make(typ, ins, self.settings_for(typ, i.name))
         self._forget_new()
         self.base[typ] = (ins, out[0], out[1])
@@ -303,7 +309,7 @@ class Audit:
                     ins.pop(x.name, None)
         v = job.id
         if i.many:
-            v = [v, v] if (i.min_count or 0) >= 2 else [v]
+            v = [v, _second(i, v)] if (i.min_count or 0) >= 2 else [v]
         ins[i.name] = v
         for n, k in EXTRA_IN.get((typ, i.name), {}).items():
             ins.setdefault(n, self.J[k].id)

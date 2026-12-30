@@ -29,6 +29,7 @@ Fine-tuning (--init): another run's weights, a fresh optimiser and the --iters /
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import math
 import os
@@ -46,6 +47,23 @@ import net as N           # noqa: E402
 B_RANGE = (-30.0, 100.0)
 
 
+def checkpoint_blocks(net):
+    """Recompute the activations of the stem, encoder, up and decoder blocks in the backward pass (same values and
+    gradients, about 30 % slower, a fraction of the memory): the wide detector of arm C does not fit 24 GB at batch 12.
+    Only the forward methods are wrapped; the state dict keeps its names."""
+    import functools
+    from torch.utils.checkpoint import checkpoint
+
+    def wrap(m):
+        f = m.forward
+        m.forward = functools.partial(lambda f, *a: checkpoint(f, *a, use_reentrant=False), f)
+    wrap(net.stem)
+    for lst in (net.enc, net.up, net.dec):
+        for m in lst:
+            wrap(m)
+    return net
+
+
 class Stream(torch.utils.data.IterableDataset):
     """An endless stream of collated batches of training crops; each loader worker draws from its own generator."""
 
@@ -56,7 +74,12 @@ class Stream(torch.utils.data.IterableDataset):
         info = torch.utils.data.get_worker_info()
         rng = np.random.default_rng((self.crops.seed, info.id if info else 0, int(time.time() * 1e3) % 100000))
         while True:
-            yield D.collate([self.crops.sample(rng) for _ in range(self.batch)])
+            crops, flags, res = [], [], []
+            for _ in range(self.batch):
+                crops.append(self.crops.sample(rng))
+                flags.append(self.crops.last_lowres)
+                res.append(self.crops.last_res)
+            yield (*D.collate(crops), torch.tensor(flags), torch.tensor(res, dtype=torch.float32))
 
 
 LOCAL_DB = 200.0           # spatially varying augmentation: the extra B field reaches up to amp x LOCAL_DB (A^2)
@@ -71,6 +94,40 @@ LOCAL_GAIN = 2.5           # field = sigmoid(gain x trilinear N(0, 1) control po
 def _smooth_field(b, n, g, dev):
     f = torch.randn(b, 1, LOCAL_GRID, LOCAL_GRID, LOCAL_GRID, device=dev, generator=g)
     return torch.nn.functional.interpolate(f, size=(n, n, n), mode="trilinear", align_corners=True)
+
+
+BLUR_B_PER_A2 = 9.2         # blur arm: a Gaussian envelope exp(-B s^2 / 4) down to e^-2.3 (0.1) at s = 1 / R: B = 9.2 R^2 (A^2)
+BLUR_SNR = (0.02, 0.12)     # noise U(...) added after the blur (map units), as the low-resolution maps' noise is not blurred
+
+
+def blur_to_resolution(x, rng_t, share, res=(4.5, 8.0), want_res=False):
+    """Low-pass augmentation of the low-resolution arm B: that share of the crops (high-resolution maps) is filtered by a
+    Fourier Gaussian to a resolution R drawn from `res` (A, 1 A voxels), then its scale is restored so that the crop's
+    99.9 % quantile equals its value before the filter (stand-in for the whole-map P99.99 normalisation, which a crop
+    cannot repeat: approximate) and white noise U(BLUR_SNR) is added. Targets unchanged. share = 0: x unchanged.
+    want_res: returns (x, R) with R the drawn resolution of each crop (NaN for the crops left as they are)."""
+    if share <= 0:
+        return (x, torch.full((x.shape[0],), float("nan"), device=x.device)) if want_res else x
+    b = x.shape[0]
+    dev = x.device
+    sel = torch.rand(b, device=dev, generator=rng_t) < share
+    if not bool(sel.any()):
+        return (x, torch.full((b,), float("nan"), device=dev)) if want_res else x
+    n = x.shape[-1]
+    f = torch.fft.fftfreq(n, device=dev)
+    fr = torch.fft.rfftfreq(n, device=dev)
+    s2 = f[:, None, None] ** 2 + f[None, :, None] ** 2 + fr[None, None, :] ** 2
+    R = torch.empty(b, device=dev).uniform_(*res, generator=rng_t)
+    Bf = BLUR_B_PER_A2 * R ** 2
+    y = torch.fft.irfftn(torch.fft.rfftn(x, dim=(-3, -2, -1)) * torch.exp(-Bf[:, None, None, None, None] * s2 / 4),
+                         s=x.shape[-3:], dim=(-3, -2, -1))
+    q0 = torch.quantile(x.flatten(1).float()[:, ::7], 0.999, dim=1)
+    q1 = torch.quantile(y.flatten(1).float()[:, ::7], 0.999, dim=1).clamp_min(1e-3)
+    y = y * (q0 / q1).clamp(1.0, 8.0)[:, None, None, None, None]
+    sig = torch.empty(b, device=dev).uniform_(*BLUR_SNR, generator=rng_t)
+    y = y + torch.randn(y.shape, device=dev, generator=rng_t) * sig[:, None, None, None, None]
+    y = torch.where(sel[:, None, None, None, None], y, x)
+    return (y, torch.where(sel, R, torch.full_like(R, float("nan")))) if want_res else y
 
 
 def augment(x, rng_t, local=0.0):
@@ -157,7 +214,9 @@ def validate(model, val_batches, dev):
     agg = {}
     tp = fp = fn = tpp = 0
     cnt_ca = cnt_p = None
-    for x, heat, ign, idx, reg, reg_m, aa in val_batches:
+    for x, heat, ign, idx, reg, reg_m, aa, res in val_batches:
+        if getattr(model, "cond", False):
+            model.res = res.to(dev)
         x, heat, ign = x.to(dev), heat.to(dev), ign.to(dev)
         idx, reg, reg_m, aa = idx.to(dev), reg.to(dev), reg_m.to(dev), aa.to(dev)
         with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=dev.type == "cuda"):
@@ -291,13 +350,29 @@ def main(argv=None):
     ap.add_argument("--weak", type=float, default=0.0, help="share of C-alpha crops drawn by weakness (data.Crops)")
     ap.add_argument("--outside", type=float, default=0.0, help="share of crops that are whole-box negatives (fetch.py "
                     "aux sidecars; data.Crops)")
+    ap.add_argument("--lowres_keys", default="", help="split.json lists (of --train_keys) holding the 4.5-8 A maps, for "
+                    "--lowres_share")
+    ap.add_argument("--lowres_share", type=float, default=0.0, help="share of crops drawn from the --lowres_keys entries "
+                    "(0 = every entry equally likely)")
+    ap.add_argument("--blur", type=float, default=0.0, help="share of the high-resolution crops low-passed to 4.5-8 A "
+                    "(blur_to_resolution; arm B; not applied to validation)")
+    ap.add_argument("--blur_res", default="4.5,8.0", help="the blur's resolution range (A)")
+    ap.add_argument("--ema", type=float, default=0.0, help="decay of an exponential moving average of the weights (0 = off): "
+                    "validated with the weights at every validation, saved as ema.pt (latest) and best_ema.pt; training is unchanged")
+    ap.add_argument("--cond", action="store_true", help="the map's resolution as an input (net.ResUNet3D: FiLM); a blurred "
+                    "crop's resolution is the one it was blurred to. Training / evaluation only: not packable for the runtime")
+    ap.add_argument("--ckpt_act", action="store_true", help="recompute block activations in the backward pass (memory for "
+                    "time; the same training): wide detectors on 24 GB cards")
+    ap.add_argument("--ign_level", type=float, default=None, help="IGN_LEVEL of this run (data.py; default the shipped 0.15)")
     ap.add_argument("--crop", type=int, default=64, help="crop edge in voxels (64 trained; smaller only for quick tests)")
     ap.add_argument("--val_batches", type=int, default=32, help="validation batches of 8 fixed crops (32 trained)")
-    ap.add_argument("--seed", type=int, default=0, help="added to the crop streams' seeds (0 = as trained)")
+    ap.add_argument("--seed", type=int, default=0, help="added to the crop streams' seeds and, when not 0, seeds the network start (0 = as trained: the start is unseeded)")
     ap.add_argument("--reload_flag", default="", help="when this file exists at a validation, save, write OUT/reload_exit and "
                     "exit with code 3, so that a wrapper can resume with --resume OUT/last.pt on the entries present then "
                     "(training while the data are still being downloaded)")
     a = ap.parse_args(argv)
+    if a.ign_level is not None:
+        D.set_ign_level(a.ign_level)
     # several GPUs: torchrun --nproc_per_node G train.py ... (DistributedDataParallel; --batch is per GPU, each rank its
     # own crop stream; rank 0 validates and saves)
     world = int(os.environ.get("WORLD_SIZE", "1"))
@@ -327,12 +402,22 @@ def main(argv=None):
     if a.limit:
         tr_names = tr_names[: a.limit]
     t0 = time.time()
-    train = load(tr_names, aux=a.weak > 0 or a.outside > 0)
+    train_got = []
+    train = load(tr_names, train_got, aux=a.weak > 0 or a.outside > 0)
+    lr_names = {e["emdb"] for k in a.lowres_keys.split(",") if k for e in split[k]}
+    res_of = {e["emdb"]: float(e["res"]) for k, v in split.items() if isinstance(v, list)
+              for e in v if isinstance(e, dict) and "res" in e}
+    for e, n in zip(train, train_got):
+        e["lowres"] = n in lr_names
+        e["res"] = res_of.get(n, 6.0)
     val_panel = []                               # the validation entries loaded (their crops are the panel)
     val = load([e["emdb"] for e in split["val"]], val_panel)
+    for e, n in zip(val, val_panel):
+        e["res"] = res_of.get(n, 6.0)
     settings = dict(iters=a.iters, lr=a.lr, widths=a.widths, blocks=a.blocks, batch=a.batch, train_keys=a.train_keys,
                     stride=a.stride, limit=a.limit, init=a.init, warm=a.warm, aug_local=a.aug_local, weak=a.weak,
-                    outside=a.outside, crop=a.crop)
+                    outside=a.outside, crop=a.crop, lowres_keys=a.lowres_keys, lowres_share=a.lowres_share, blur=a.blur,
+                    blur_res=a.blur_res, ign_level=D.IGN_LEVEL, ckpt_act=a.ckpt_act)
     if main0:
         print(f"loaded {len(train)} train, {len(val)} val entries in {time.time() - t0:.0f} s; {world} GPU(s), "
               f"batch {a.batch} per GPU", flush=True)
@@ -340,18 +425,31 @@ def main(argv=None):
             print(f"aux: {sum('b' in e for e in train)} entries with B-factors, {sum('out' in e for e in train)} with "
                   f"whole-box negatives ({sum(len(e.get('out', ())) for e in train)} crops)", flush=True)
     dev = torch.device("cuda", lrank) if cuda else torch.device("cpu")
-    net = N.detector(tuple(int(v) for v in a.widths.split(",")), tuple(int(v) for v in a.blocks.split(","))).to(dev)
+    if a.seed:                                 # the start of the network too (seed 0: unseeded, as the shipped weights were trained)
+        torch.manual_seed(a.seed)
+    net = N.detector(tuple(int(v) for v in a.widths.split(",")), tuple(int(v) for v in a.blocks.split(",")),
+                     cond=a.cond).to(dev)
+    if a.ckpt_act:
+        checkpoint_blocks(net)
     if main0:
         print(f"params {N.n_params(net) / 1e6:.2f} M", flush=True)
     model = torch.nn.parallel.DistributedDataParallel(net, device_ids=[lrank]) if world > 1 else net
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
+    ema = copy.deepcopy(net).eval() if a.ema > 0 and main0 else None
+    best_ema = None
     warm = a.warm
 
     def lr_at(it):
         return a.lr * min(1.0, (it + 1) / warm) * 0.5 * (1 + math.cos(math.pi * min(it, a.iters) / a.iters))
     vrng = np.random.default_rng(123)
     vcrops = D.Crops(val, crop=a.crop, seed=123)
-    val_batches = [D.collate([vcrops.sample(vrng) for _ in range(8)]) for _ in range(a.val_batches)]
+    val_batches = []
+    for _ in range(a.val_batches):
+        cs, rs = [], []
+        for _ in range(8):
+            cs.append(vcrops.sample(vrng))
+            rs.append(vcrops.last_res)
+        val_batches.append((*D.collate(cs), torch.tensor(rs, dtype=torch.float32)))
     ck0 = torch.load(a.resume, map_location="cpu", weights_only=False) if a.resume else None
     it0 = int(ck0["it"]) if a.resume else 0
     if a.resume:
@@ -377,7 +475,7 @@ def main(argv=None):
     select = (a.select or ck0.get("select", "old")) if a.resume else (a.select or "new")
     # a resumed run's crops from another seed (the same seed would repeat the first run's crop sequence)
     loader = torch.utils.data.DataLoader(Stream(D.Crops(train, crop=a.crop, seed=rank + 7919 * it0 + a.seed, weak=a.weak,
-                                                        outside=a.outside), a.batch), batch_size=None,
+                                                        outside=a.outside, lowres=a.lowres_share), a.batch), batch_size=None,
                                          num_workers=a.workers, persistent_workers=a.workers > 0,
                                          prefetch_factor=4 if a.workers > 0 else None)
     g = torch.Generator(device=dev)
@@ -391,14 +489,21 @@ def main(argv=None):
         assert tuple(ci["config"]["widths"]) == tuple(net.config()["widths"]) and \
             tuple(ci["config"]["blocks"]) == tuple(net.config()["blocks"]), (ci["config"], net.config())
         net.load_state_dict(ci["state"])
+        if ema is not None:
+            ema.load_state_dict(net.state_dict())
         if main0:
             print(f"weights from {a.init} (iteration {ci.get('it')}); fresh optimiser, schedule from 0", flush=True)
     if a.resume:
         net.load_state_dict(ck0["state"])
         opt.load_state_dict(ck0["opt"])
         start, best = int(ck0["it"]), ck0.get("best")
+        if ema is not None and ck0.get("ema") is not None:
+            ema.load_state_dict(ck0["ema"])
+            best_ema = ck0.get("best_ema")
+        elif ema is not None:
+            ema.load_state_dict(net.state_dict())
         if select != ck0.get("select", "old"):
-            best = None              # (forced: another rule's best is not comparable)
+            best = best_ema = None   # (forced: another rule's best is not comparable)
         if not os.path.exists(os.path.join(a.out, "best.pt")):
             best = None              # resumed into another folder: its first validation writes best.pt
         hp = os.path.join(a.out, "val.json")
@@ -408,12 +513,20 @@ def main(argv=None):
     t0 = time.time() - (60 * hist[-1]["min"] if hist else 0)
     run = {}
     reload_now = False
-    for it, (x, heat, ign, idx, reg, reg_m, aa) in enumerate(loader, start=start):
+    for it, (x, heat, ign, idx, reg, reg_m, aa, is_lr, res) in enumerate(loader, start=start):
         if it >= a.iters:
             break
         for pg in opt.param_groups:
             pg["lr"] = lr_at(it)
-        x = augment(x.to(dev, non_blocking=True), g, a.aug_local)
+        x = x.to(dev, non_blocking=True)
+        if a.blur > 0:                 # only the crops of the high-resolution maps
+            xb, rb = blur_to_resolution(x, g, a.blur, tuple(float(v) for v in a.blur_res.split(",")), want_res=True)
+            hi = ~is_lr.to(dev)
+            x = torch.where(hi[:, None, None, None, None], xb, x)
+            res = torch.where((hi & ~torch.isnan(rb)).cpu(), rb.cpu(), res)
+        x = augment(x, g, a.aug_local)
+        if a.cond:
+            net.res = res.to(dev)
         heat, ign = heat.to(dev, non_blocking=True), ign.to(dev, non_blocking=True)
         idx, reg, reg_m, aa = (t.to(dev, non_blocking=True) for t in (idx, reg, reg_m, aa))
         with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=cuda):
@@ -423,6 +536,13 @@ def main(argv=None):
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
         opt.step()
+        if ema is not None:
+            with torch.no_grad():
+                for pe, pn in zip(ema.state_dict().values(), net.state_dict().values()):
+                    if pe.dtype.is_floating_point:
+                        pe.mul_(a.ema).add_(pn.detach(), alpha=1.0 - a.ema)
+                    else:
+                        pe.copy_(pn)
         for k, v in parts.items():
             run[k] = 0.98 * run.get(k, v) + 0.02 * v
         if it % 200 == 0 and main0:
@@ -443,7 +563,19 @@ def main(argv=None):
             if best is None or (score > best if select == "new" else score < best):
                 best = score
                 save_atomic(ck, os.path.join(a.out, "best.pt"))
-            save_atomic(dict(ck, opt=opt.state_dict(), best=best), os.path.join(a.out, "last.pt"))
+            if ema is not None:
+                ve = validate(ema, val_batches, dev)
+                ve["it"] = it + 1
+                v["ema_val"] = {k: round(x, 4) for k, x in ve.items()}
+                print("VAL-EMA " + json.dumps(v["ema_val"]), flush=True)
+                se = ve["score_sel"] if select == "new" else ve["score_old"]
+                cke = dict(ck, state=ema.state_dict(), val=ve)
+                save_atomic(cke, os.path.join(a.out, "ema.pt"))
+                if best_ema is None or (se > best_ema if select == "new" else se < best_ema):
+                    best_ema = se
+                    save_atomic(cke, os.path.join(a.out, "best_ema.pt"))
+            save_atomic(dict(ck, opt=opt.state_dict(), best=best, ema=None if ema is None else ema.state_dict(),
+                             best_ema=best_ema), os.path.join(a.out, "last.pt"))
             write_json_atomic({"it": it + 1}, os.path.join(a.out, "last.json"))
             write_json_atomic(hist, os.path.join(a.out, "val.json"))
             if it + 1 == a.iters:

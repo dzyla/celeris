@@ -45,6 +45,13 @@ for perm in itertools.permutations(range(3)):
 assert len(_ROT) == 24
 
 
+def set_ign_level(level):
+    """Another IGN_LEVEL for this process (an arm setting of the low-resolution runs; the shipped value stays the default).
+    The ignore masks' cache files carry the level in their names, so the arms do not mix them."""
+    global IGN_LEVEL
+    IGN_LEVEL = float(level)
+
+
 def pct(e, q):
     """The stored percentile value for q: pct_q is float32 (99.99 is 99.98999786), so the key is the nearest stored one
     within 1e-3 (an exact match against a Python float fails on NumPy 1.x, which compares the two in float64)."""
@@ -274,17 +281,30 @@ def targets(e, centre, rot, crop=CROP):
 class Crops:
     """An endless stream of training crops (a torch IterableDataset without the import at module level)."""
 
-    def __init__(self, entries, crop=CROP, seed=0, weak=0.0, outside=0.0):
+    def __init__(self, entries, crop=CROP, seed=0, weak=0.0, outside=0.0, lowres=0.0):
         """weak: share of C-alpha-centred crops whose C-alpha is drawn by weakness (load_aux's w_cdf) instead of
         uniformly; outside: share of crops that are whole-box negatives (entries with load_aux's `out`). With both 0
-        the random draws are those of the plain stream."""
+        the random draws are those of the plain stream. lowres: share of crops drawn from the entries flagged
+        e["lowres"] (the 4.5-8 A maps of the low-resolution arms; the rest from the others); 0 = every entry equally
+        likely, as before."""
         self.entries = entries
+        self.lowres = lowres
+        self.last_lowres = False
+        self.last_res = 6.0                  # the drawn map's resolution (A): the input of the resolution-conditioned detector
+        self._lr = [e for e in entries if e.get("lowres")]
+        self._hi = [e for e in entries if not e.get("lowres")]
         self.crop = crop
         self.seed = seed
         self.weak, self.outside = weak, outside
 
     def sample(self, rng):
-        e = self.entries[rng.integers(len(self.entries))]
+        if self.lowres and self._lr and self._hi:
+            pool = self._lr if rng.random() < self.lowres else self._hi
+            e = pool[rng.integers(len(pool))]
+        else:
+            e = self.entries[rng.integers(len(self.entries))]
+        self.last_lowres = bool(e.get("lowres"))
+        self.last_res = float(e.get("res", 6.0))
         if self.outside and "out" in e and rng.random() < self.outside:
             return outside_targets(e, rng, self.crop)
         pts = e["ca"] if len(e["ca"]) else e["p"]

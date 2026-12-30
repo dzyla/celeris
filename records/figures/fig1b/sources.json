@@ -1,0 +1,98 @@
+{
+ "pilus.png": {
+  "name": "Type IVb pilus",
+  "value": "2.03 Å",
+  "data": "EMPIAR-13411",
+  "job": "helical Refine3D 071 (record pilus-vs-emd60902-044, commit 1cfcef747, cluster job 96784)",
+  "resolution_source": "summary.json resolution_a 2.03 (interpolated 2.031)",
+  "particles": "809,282 segments",
+  "whole": "r1_pilusx: the map extended along its axis for display with its own helical screw (rise 8.0018 A, twist 94.576 deg = summary.json helical rise_a 8.00184 / twist_deg 94.57602, the mean of the two halves' last values 8.00229 / 8.00139 A and 94.57597 / 94.57607 deg; every voxel = the map at the screw-equivalent point within +-rise/2 of the box centre, fig1b_gallery/ext_pilus044.py), 61 subunits, axis on the cell's diagonal, ends outside the frame; contour 3.2 sd of the deposited-box map",
+  "closeup": "chain U Trp143-Ala147, contour 5.0 sd (Glu144 side chain partly outside)",
+  "model": "PDB 9IUF: one subunit placed by FitModel (cc 0.70, hand kept), filament built with the map's helical symmetry",
+  "render": "whole: Celeris Studio (44a067e5b) path traced, preset matte, orthographic, camera of the first gallery carried over to the new placement (scripts fig1b_gallery/camxf.py); close-up: UCSF ChimeraX 1.13.dev202608121955 offscreen (OSMesa), sharpened map cubic-resampled to half its pixel size on a sub-box, contour pieces < 27 A^3 removed, surface within 2.0 A of the shown residues' heavy atoms (volume zone), transparency 0.6, soft lighting, orthographic, deposited coordinates as placed by FitModel at 44a067e5b (rigid, not refined); contour in full-map sd; no leader lines"
+ },
+ "mevf.png": {
+  "name": "MeV F–Fab 77",
+  "value": "2.60 Å",
+  "data": "our own data",
+  "job": "Refine3D 180 in a copy of our own project (job 151's own settings: particles of Polish 150, poses, reference and mask of Refine3D 149, symmetry C3 as stated; every other setting at the defaults of commit c569a561f; one RTX PRO 4000 Blackwell, 544 s)",
+  "resolution_source": "summary.json resolution_a 2.60 (interpolated 2.581)",
+  "particles": "91,428, C3",
+  "whole": "r1_mevf, contour 3.3 sd; glycans and unmodelled density pale blue",
+  "closeup": "Fab 77 heavy chain Pro104-Phe108, contour 7.0 sd",
+  "model": "PDB 8UT2 by FitModel global search, mirrored map fits (cc 0.77)",
+  "render": "whole: Celeris Studio (44a067e5b) path traced, preset matte, orthographic, camera of the first gallery carried over to the new placement (scripts fig1b_gallery/camxf.py); close-up: UCSF ChimeraX 1.13.dev202608121955 offscreen (OSMesa), sharpened map cubic-resampled to half its pixel size on a sub-box, contour pieces < 27 A^3 removed, surface within 2.0 A of the shown residues' heavy atoms (volume zone), transparency 0.6, soft lighting, orthographic, deposited coordinates as placed by FitModel at 44a067e5b (rigid, not refined); contour in full-map sd; no leader lines"
+ },
+ "t20s.png": {
+  "name": "T20S proteasome",
+  "value": "2.69 Å",
+  "data": "EMPIAR-10025, 100 movies",
+  "job": "Refine3D 009 of the 8-entry panel's EMPIAR-10025 run (default arm, from movies; record panel8-044, commit 1cfcef747, cluster job 96727)",
+  "resolution_source": "summary.json resolution_a 2.69 (interpolated 2.678)",
+  "particles": "45,405, D7",
+  "whole": "r1_t20s, contour 6.5 sd",
+  "closeup": "beta subunit (chain B) His109-Ile113, contour 4.0 sd",
+  "model": "PDB 3J9I by FitModel global search, hand kept (cc 0.68, unique z 56)",
+  "render": "whole: Celeris Studio (44a067e5b) path traced, preset matte, orthographic, camera of the first gallery carried over to the new placement (scripts fig1b_gallery/camxf.py); close-up: UCSF ChimeraX 1.13.dev202608121955 offscreen (OSMesa), sharpened map cubic-resampled to half its pixel size on a sub-box, contour pieces < 27 A^3 removed, surface within 2.0 A of the shown residues' heavy atoms (volume zone), transparency 0.6, soft lighting, orthographic, deposited coordinates as placed by FitModel at 44a067e5b (rigid, not refined); contour in full-map sd; no leader lines"
+ },
+ "bgal.png": {
+  "name": "β-galactosidase",
+  "value": "2.65 Å",
+  "data": "EMPIAR-10204, 153,345 imported particles from 1,147 micrographs",
+  "job": "Refine3D 013 (record packed-store-bgal-044, case r153, arm ps_pk8 = the default store; commit ecf3711c9)",
+  "resolution_source": "summary.json resolution_a 2.65 (interpolated 2.648)",
+  "particles": "153,345, D2",
+  "whole": "r1_bgal, contour 4.7 sd",
+  "closeup": "chain A Ala149-Trp153, contour 5.5 sd",
+  "model": "PDB 6CVM by FitModel, hand kept (cc 0.74)",
+  "render": "whole: Celeris Studio (44a067e5b) path traced, preset matte, orthographic, camera of the first gallery carried over to the new placement (scripts fig1b_gallery/camxf.py); close-up: UCSF ChimeraX 1.13.dev202608121955 offscreen (OSMesa), sharpened map cubic-resampled to half its pixel size on a sub-box, contour pieces < 27 A^3 removed, surface within 2.0 A of the shown residues' heavy atoms (volume zone), transparency 0.6, soft lighting, orthographic, deposited coordinates as placed by FitModel at 44a067e5b (rigid, not refined); contour in full-map sd; no leader lines"
+ },
+ "trpv1.png": {
+  "name": "TRPV1",
+  "value": "2.80 Å",
+  "data": "EMPIAR-10059",
+  "job": "Refine3D 104 (record localreg-heldout-rc-044, case H1, arm on = shipped settings, seed 0; commit ecf3711c9, cluster job 96601)",
+  "resolution_source": "summary.json resolution_a 2.80 (interpolated 2.781)",
+  "particles": "311,298, C4",
+  "whole": "r1_trpv1: sharpened map low-passed to 3.5 A with B 20 A^2 for display (fig1b_gallery/dispmap.py), contour 5.5 sd of that map; subunit D amber, DkTx dark blue",
+  "closeup": "TRPV1 subunit D Leu515-Leu521 (S3-S4 region, Phe516 / Phe517), contour 8.0 sd",
+  "model": "PDB 5IRX by FitModel, mirrored map fits (cc 0.73)",
+  "render": "whole: Celeris Studio (44a067e5b) path traced, preset matte, orthographic, camera of the first gallery carried over to the new placement (scripts fig1b_gallery/camxf.py); close-up: UCSF ChimeraX 1.13.dev202608121955 offscreen (OSMesa), sharpened map cubic-resampled to half its pixel size on a sub-box, contour pieces < 27 A^3 removed, surface within 2.0 A of the shown residues' heavy atoms (volume zone), transparency 0.6, soft lighting, orthographic, deposited coordinates as placed by FitModel at 44a067e5b (rigid, not refined); contour in full-map sd; no leader lines"
+ },
+ "cb1.png": {
+  "name": "CB1–Gi",
+  "value": "2.84 Å",
+  "data": "EMPIAR-10288",
+  "job": "Refine3D 013 (sharpened map of Refine3D 013; record empiar-10288-movies-to-map-044, commit 1cfcef747, cluster job 96725)",
+  "resolution_source": "summary.json resolution_a 2.84 (interpolated 2.819)",
+  "particles": "826,891",
+  "whole": "r1_cb1: display map = sharpened map low-passed to 3.8 A with B 20 A^2 within 4-8 A of the protein model, and low-passed to 8 A (x1.2) near the micelle pseudo-atoms (raised-cosine blends; fig1b_gallery/composite.py --only_near M; pseudo-atoms on density above 2.77 sd, fig1b_gallery/micelle044.py), contour 4.0 sd of that map; Galpha / Gbeta / Ggamma / scFv16 blue shades, CB1 amber, micelle grey",
+  "closeup": "CB1 Tyr275-Trp279, contour 4.5 sd",
+  "model": "PDB 6N4B by FitModel, mirrored map fits (cc 0.64)",
+  "render": "whole: Celeris Studio (44a067e5b) path traced, preset matte, orthographic, camera of the first gallery carried over to the new placement (scripts fig1b_gallery/camxf.py); close-up: UCSF ChimeraX 1.13.dev202608121955 offscreen (OSMesa), sharpened map cubic-resampled to half its pixel size on a sub-box, contour pieces < 27 A^3 removed, surface within 2.0 A of the shown residues' heavy atoms (volume zone), transparency 0.6, soft lighting, orthographic, deposited coordinates as placed by FitModel at 44a067e5b (rigid, not refined); contour in full-map sd; no leader lines"
+ },
+ "pf80s.png": {
+  "name": "P. falciparum 80S",
+  "value": "3.11 Å",
+  "data": "EMPIAR-10028",
+  "job": "Refine3D 094 (record localreg-heldout-rc-044, case H4, arm on = shipped settings, seed 0; commit ecf3711c9, cluster job 96601)",
+  "resolution_source": "summary.json resolution_a 3.11 (interpolated 3.107)",
+  "particles": "105,246 deposited particles",
+  "whole": "r1_pf80s: sharpened map low-passed to 3.5 A for display (fig1b_gallery/dispmap.py), contour 4.0 sd of that map; LSU proteins dark blue, SSU proteins blue, LSU rRNA pale blue, SSU rRNA light blue, 5.8S rRNA amber",
+  "closeup": "5.8S rRNA G115-A118 (stacked bases), contour 4.0 sd",
+  "model": "PDB 3J79 + 3J7A by FitModel, mirrored map fits (cc 0.78)",
+  "render": "whole: Celeris Studio (44a067e5b) path traced, preset matte, orthographic, camera of the first gallery carried over to the new placement (scripts fig1b_gallery/camxf.py); close-up: UCSF ChimeraX 1.13.dev202608121955 offscreen (OSMesa), sharpened map cubic-resampled to half its pixel size on a sub-box, contour pieces < 27 A^3 removed, surface within 2.0 A of the shown residues' heavy atoms (volume zone), transparency 0.6, soft lighting, orthographic, deposited coordinates as placed by FitModel at 44a067e5b (rigid, not refined); contour in full-map sd; no leader lines"
+ },
+ "hiv.png": {
+  "name": "HIV-1 CA",
+  "value": "3.73 Å",
+  "data": "EMPIAR-10164 (subtomogram averaging)",
+  "job": "TomoRefine3D 017 of the C-def s0 run (records sta-tutorial-arms-044 / sta-relion-postprocess-044, arm A_cdef_s0, commit ecf3711c9)",
+  "resolution_source": "summary.json resolution_a 3.73 (interpolated 3.699)",
+  "particles": "28,808, C6",
+  "whole": "r2_hiv, contour 3.3 sd; central hexamer blue, neighbouring hexamers pale blue, chain A amber; framing distance x 224/192 (the map's box) so the lattice disc fits the frame as before; image pieces below 1 % of the largest removed",
+  "closeup": "CA Ile129-Trp133 (Gag 261-265, chain A), contour 2.0 sd",
+  "model": "PDB 5L93 (assembly 1) by FitModel, hand kept (cc 0.76)",
+  "render": "whole: Celeris Studio (44a067e5b) path traced, preset matte, orthographic, camera of the first gallery carried over to the new placement (scripts fig1b_gallery/camxf.py); close-up: UCSF ChimeraX 1.13.dev202608121955 offscreen (OSMesa), sharpened map cubic-resampled to half its pixel size on a sub-box, contour pieces < 27 A^3 removed, surface within 2.0 A of the shown residues' heavy atoms (volume zone), transparency 0.6, soft lighting, orthographic, deposited coordinates as placed by FitModel at 44a067e5b (rigid, not refined); contour in full-map sd; no leader lines"
+ }
+}

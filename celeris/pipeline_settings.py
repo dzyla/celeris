@@ -84,6 +84,12 @@ class MotionSettings:
                                         # astigmatism angles and map hand; any gain is then oriented to the flipped frames
     mode: str = "default"               # "default" (standard Fourier binning), "laptop" (fast real-space binning, local motion), "screen" (whole-frame motion only, for screening)
     dtype: str = "float16"              # micrographs on disk: float16 (half the space) or float32
+
+    # (micrograph_format int8: the copy is about 2.6x smaller than the float16 MRC on our micrographs, micstore.py)
+    micrograph_format: str = "project"  # "project" = the project's setting (micstore.py), "mrc": the MRC micrographs
+                                        # only, "int8": beside each MRC an internal int8 + zstd copy (<name>.mrc.m8z,
+                                        # several times smaller than the float16 MRC) that Celeris reads instead of the
+                                        # MRC while it is valid; the MRC stays the file other programs read
     figures: str | int = "sample"       # control figures: sample (drawn while the run goes: micrographs 1, 2, 5, 10, 20,
                                         # 50, then every 100th; + the outliers at the end) | all | outliers (+ the first
                                         # micrograph, at the end) | none | N (the first N, live, + the outliers)
@@ -303,9 +309,13 @@ class PickSettings:
                                         # with filaments or templates
     membrane_bilayer_a: float = 37.0    # distance between the bilayer's head-group lines (A; 35-40 for lipid bilayers,
                                         # 37 measured on the vesicle profiles of a membrane-vesicle data set)
-    membrane_offset_a: float = 0.0      # along: each pick centre moved this far (A) along the membrane's outward normal
+
+    # (membrane_offset_a 75: where 119 hand-marked proteins of a vesicle data set stand, median 76 A out; 92 % of them
+    # within 75 A of a candidate)
+    membrane_offset_a: float = 75.0     # along: each pick centre moved this far (A) along the membrane's outward normal
                                         # (+ away from the vesicle's / curve's centre, - inwards; 0: on the bilayer's
-                                        # middle), so the box centres on a protein standing on (or under) it; the pick's
+                                        # middle; the default: where proteins standing on a vesicle are found), so the
+                                        # box centres on a protein standing on (or under) it; the pick's
                                         # membrane_normal_deg points from the membrane to it (outside up in its frame)
     membrane_undecided: str = "drop"    # along with an offset: membranes whose outward side the curvature does not
                                         # decide (straight pieces; membrane_decided 0): drop; both (picks on both sides,
@@ -346,9 +356,17 @@ class PickSettings:
                                         # Blob and template picking (not filaments, membranes).
     gpus: str = "auto"                  # GPUs: "auto" one free GPU; "any:2", "all", "0,2": the micrographs shared
                                         # among them, one worker each (alone; in a chain the first job's setting)
+    learned_confirm: bool = False       # automatic blob: a candidate below the automatic threshold is also kept where
+                                        # DeepPick's general network picks the same place and it scores at least
+                                        # min_score (column learned_ok; picknet.confirm_positions, picking.confirmed);
+                                        # with the automatic threshold only; off: the threshold alone. Opt-in (preset
+                                        # "Crowded micrographs (learned confirmation)"): after 2D it helped crowded
+                                        # high-contrast sets and lost on a low-contrast sparse one
+                                        # (records/benchmarks/picking-crowded-threshold.md, follow-up)
 
     VERSION: ClassVar[int] = 5          # stored with the job only: no migration - a setting an older job lacks is at
-                                        # its current default (template_ctf, noise_floor, min_score, blob_shape, pick_on)
+                                        # its current default (template_ctf, noise_floor, min_score, blob_shape, pick_on,
+                                        # learned_confirm)
 
 
 DEDUP_PICK_HALF = -2.0     # ExtractSettings.dedup_a of re-centring jobs made before version 3: half the pick diameter

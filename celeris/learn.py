@@ -143,7 +143,7 @@ STEPS_STA = (
     dict(id="data", stage="", type="", tutorial_only=True, title="The data",
          does="The tutorial's tilt movies and .mdoc files come from the PDBj mirror of EMPIAR, one file at a time, and each is "
               "checked by size and checksum. When they are here, the jobs are queued by themselves: ordinary jobs, as if you had "
-              "made them with New job (the built-in workflow Tilt series to a refined map). You can read ahead with Next while this runs.",
+              "made them with New job (the built-in workflow Tilt series to a refined map, its last block once). You can read ahead with Next while this runs.",
          look=[dict(text="The bar above: stop it whenever you like, and Continue goes on from where it was.")],
          practice="A tilt series is about 18 GB of movies here. Keep the data on a local disk, not a network share: the motion "
                   "correction reads every movie once.",
@@ -178,7 +178,7 @@ STEPS_STA = (
                dict(text="Defocus and fit resolution against the tilt angle.", sel="card:Defocus|#stage"),
                dict(text="The key numbers: median defocus, fit resolution, the tilt axis and the hand from the CTF.", sel="#kpis")],
          good="A defocus that stays near the series' median at every tilt, fits that are finest near 0 degrees and coarsen with tilt, "
-              "and a hand from the CTF that agrees with the import's (on TS_01 the gradient's slope was +0.60 +- 0.06: hand -1, "
+              "and a hand from the CTF that agrees with the import's (on TS_01 the gradient's slope was +0.88 +- 0.06: hand -1, "
               "the STA guide).",
          bad="A tilt whose defocus is far from its neighbours (a wrong ring alias, fitted again within df_consistency_a), or a hand "
              "that disagrees with the import's.",
@@ -281,7 +281,7 @@ STEPS_STA = (
                dict(text="The key numbers: tilts fitted and kept.", sel="#kpis")],
          good="Small, smooth defocus changes, both half sets agreeing.",
          bad="Many tilts kept unfitted (the job warns): the refinement's resolution did not pass the tilts' first CTF zero.",
-         pitfalls="astigmatism and dose_bfactor are off by default: on the HIV-1 CA tutorial set dose B-factors made the map worse.",
+         pitfalls="astigmatism is off by default; dose B-factors per tilt (dose_bfactor) are refused, since their fit would use the other half map.",
          guide=G + "refinement-and-tilt-fits", ref=S + "tilt-fits-and-bin-1"),
     dict(id="polish", stage="polish1", stages=("polish1", "polish2"), type="TomoPolish", title="Tilt alignment polishing",
          does="Per-tilt shift corrections (and in the second round an image warp per tilt, max_grid 2) are fitted from the particles; "
@@ -505,7 +505,7 @@ MEASURED = {
         "next": "Micrographs to map in 40 minutes of computing on one RTX 4500 Ada: the sum of the jobs' times from Import to Sharpen.",
     },
     "betagal": {
-        "data": "3.2 GB to download.",
+        "data": "6.4 GB to download.",
         "import": "24 movies.",
         "motion": "CTF fit 3.35 A (median of 24, worst 4.9 A), drift 12 A, defocus about 1.05 um. 96 s of computing for this step, Pick and Extract together, on one GPU (RTX 4500 Ada).",
         "pick": "5,774 picks, 241 per micrograph, at the automatic threshold, from 10,539 candidates. The first 8 micrographs chose the disk of 0.6 of the diameter (the job's settings name it).",

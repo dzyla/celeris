@@ -374,6 +374,7 @@ manual_picks
 map
 map_apix
 map_box
+map_lowpass_a
 map_model_0.143_a
 map_model_0.5_a
 map_model_masked_0.143_a
@@ -745,6 +746,7 @@ symmetry_copies
 t_run
 target_a
 temperature_k
+template_b_median
 template_band_a
 template_picks
 templates

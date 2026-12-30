@@ -12,7 +12,9 @@ regularised reference on the same plane.
     python localreg_fig_data.py HALF1 HALF2 MASK OUT.npz --plane z,y,x z,y,x z,y,x [--bands 8,4]
 
 --plane: three voxel positions (array order of the map as read, data[z, y, x]) spanning the plane; the first is the
-plane's centre. The run is on the CPU (CELERIS_DEVICE=cpu) unless set otherwise.
+plane's centre. Without --plane the positions, bands and size are read from --plane-file (default localreg_fig_plane.json
+beside this script); with --plane they are written there, so the drawn figure can be regenerated from its record. The
+run is on the CPU (CELERIS_DEVICE=cpu) unless set otherwise.
 """
 from __future__ import annotations
 
@@ -68,10 +70,26 @@ def sample(vol, pts):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("half1"); ap.add_argument("half2"); ap.add_argument("mask"); ap.add_argument("out")
-    ap.add_argument("--plane", nargs=3, required=True)
-    ap.add_argument("--bands", default="8,4", help="band centres to show, A")
-    ap.add_argument("--size", type=int, default=0, help="plane size in voxels (0: the box)")
+    ap.add_argument("--plane", nargs=3, help="z,y,x z,y,x z,y,x (default: from --plane-file)")
+    ap.add_argument("--bands", default=None, help="band centres to show, A (default 8,4 or the plane file's)")
+    ap.add_argument("--size", type=int, default=None, help="plane size in voxels (0: the box)")
+    ap.add_argument("--plane-file", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "localreg_fig_plane.json"),
+                    help="record of the plane, bands and size of the drawn figure (read without --plane, written with it)")
     a = ap.parse_args()
+    import json
+    if a.plane is None:
+        if not os.path.exists(a.plane_file):
+            raise SystemExit(f"no --plane and no plane record {a.plane_file}")
+        rec = json.load(open(a.plane_file))
+        a.plane = rec["plane"]
+        a.bands = a.bands or rec.get("bands", "8,4")
+        a.size = rec.get("size", 0) if a.size is None else a.size
+    else:
+        a.bands = a.bands or "8,4"
+        a.size = a.size or 0
+        with open(a.plane_file, "w") as fh:
+            json.dump(dict(plane=list(a.plane), bands=a.bands, size=a.size,
+                           maps="half maps, mask: " + ", ".join(os.path.basename(x) for x in (a.half1, a.half2, a.mask))), fh, indent=1)
     h1, apix = read(a.half1)
     h2, _ = read(a.half2)
     mask, _ = read(a.mask)

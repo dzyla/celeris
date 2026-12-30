@@ -7,7 +7,10 @@
 # The region map network (celeris/regions.pt) from public data: training folders from the picking sets, weak labels,
 # training, held-out recall.
 # Usage: PICKBENCH=/path/to/work bash training/regions/run.sh
-# Needs the picking sets of training/picknet/run.sh step 1 in $PICKBENCH/sets. Runs from the repository root.
+# Needs the picking sets of training/picknet/run.sh step 1 in $PICKBENCH/sets, and two that step no longer makes:
+#   python training/picknet/fetch_cryoppp.py 10017 --diameter 180
+#   python training/picknet/export_sets.py t20s --micrographs DIR      (EMPIAR-10025 micrographs; training/picknet/README.md)
+# Runs from the repository root.
 set -euo pipefail
 PY=${PY:-python}
 : "${PICKBENCH:?set PICKBENCH to the picking work folder}"

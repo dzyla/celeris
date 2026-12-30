@@ -211,13 +211,14 @@ def _motion_3d(project, job) -> tuple[dict, np.ndarray] | None:
     return key, np.c_[z["mx_a"], z["my_a"], z["mz_a"]].astype(np.float64)
 
 
-def write_extraction(project, job, folder: str, src, shift_job=None) -> str | None:
+def write_extraction(project, job, folder: str, src, shift_job=None, series=None) -> str | None:
     """relion/motion.star of a TomoExtract job cut at moved positions (ptilts shift_dx_a / shift_dy_a nonzero: the tilt
     series' image warp + the per-image shifts): per particle (TS/<number>, as its particles.star) one row per row of
     its tomograms/<ts>.star (the series' enabled tilts), lifted to 3D with the 3D motion of shift_job where it has one
     (lift). None when no image was moved. The warp (TomoPolish fields) is here because RELION's tomograms.star holds
     only its mean (in each tilt's shift); trajectories of the per-image shifts alone (ishift_dx_a) left it out, and
-    RELION's programs cut a warped series' particles where we had not."""
+    RELION's programs cut a warped series' particles where we had not. series (indices): only the particles of these
+    series, as particles.star holds them (relion_placed leaves out series whose tomogram size is not known)."""
     z = project.table(job, "ptilts").read()
     col = "shift" if "shift_dx_a" in z else "ishift"
     if f"{col}_dx_a" not in z:
@@ -231,6 +232,8 @@ def write_extraction(project, job, folder: str, src, shift_job=None) -> str | No
     ts_t = np.asarray(z["movie"], np.int32)
     out = {}
     for ts in np.unique(ts_p):
+        if series is not None and int(ts) not in series:
+            continue
         rows, A, _ = src.geometry(int(ts))
         pre = np.asarray(src.tilts["pre_exposure"], np.float64)[rows]
         sel = np.flatnonzero(ts_t == ts)

@@ -118,7 +118,8 @@ class TomoReconstructParticleSettings:
     helical_rise_min_a: float = 0.0     # ... the rise search's bounds (Å)
     helical_rise_max_a: float = 0.0     # 0: the start's rise -3 % / +3 % (helical.BOUND_RISE_FRAC)
     helical_twist_min_deg: float = 0.0  # ... the twist search's bounds (deg); both
-    helical_twist_max_deg: float = 0.0  # 0: the start's twist -3 / +3 deg (helical.BOUND_TWIST_DEG)
+    helical_twist_max_deg: float = 0.0  # 0: the start's twist -3 / +3 deg (helical.BOUND_TWIST_DEG); one at 0 beside a
+                                        # given one: its default, but never past 0 deg (0 is then the bound)
     helical_search_rise_frac: float = 0.02   # ... each search's window about the last values: rise +- this fraction
                                         # (0: the rise held), twist +- helical_search_twist_deg (an exhaustive grid,
                                         # then finer about its best), clipped to the bounds above
@@ -213,9 +214,10 @@ class TomoRefine3DSettings:
                                         # the halves otherwise settle on different phases of a lattice; 0: off
     denovo_starts: int = 1              # from picks without poses (no reference, global_iters > 0): this many short
                                         # starts on denovo_particles particles, each from its own random in-plane
-                                        # angles, the one whose half maps agree best above join_halves_a (mean FSC
-                                        # from there to 2.2 pixels) the references of the run on all particles
-                                        # (tomo_denovo); 1: one start, the run as before
+                                        # angles; each half set takes as its reference of the run on all
+                                        # particles its half map of the start its own particles fit best
+                                        # (per-shell fit from join_halves_a to 2.2 pixels, tomo_denovo); 1: one
+                                        # start, the run as before
     denovo_particles: int = 5000        # ... particles of each start (one random subset, the same for all starts; at
                                         # most n / denovo_starts, so the starts together see the particles once)
     seed: int = 0                       # ... random subset and in-plane start angles of the starts
@@ -375,7 +377,8 @@ class TomoRefine3DSettings:
     helical_rise_min_a: float = 0.0     # ... the rise search's bounds (Å)
     helical_rise_max_a: float = 0.0     # 0: the start's rise -3 % / +3 % (helical.BOUND_RISE_FRAC)
     helical_twist_min_deg: float = 0.0  # ... the twist search's bounds (deg); both
-    helical_twist_max_deg: float = 0.0  # 0: the start's twist -3 / +3 deg (helical.BOUND_TWIST_DEG)
+    helical_twist_max_deg: float = 0.0  # 0: the start's twist -3 / +3 deg (helical.BOUND_TWIST_DEG); one at 0 beside a
+                                        # given one: its default, but never past 0 deg (0 is then the bound)
     helical_search_rise_frac: float = 0.02   # ... each search's window about the last values: rise +- this fraction
                                         # (0: the rise held), twist +- helical_search_twist_deg (an exhaustive grid,
                                         # then finer about its best), clipped to the bounds above
@@ -497,6 +500,8 @@ def check_helical(s) -> None:
     run C1), a point group in sym beside a helix, a bad helical point group or start, twist outside (-180, 180]."""
     from . import helical as hx
     rise = float(getattr(s, "helical_rise_a", 0) or 0)
+    if hasattr(s, "helical_z_percentage") and rise > 0:      # (not judged for a job without a helix)
+        hx.z_percentage_refusal(s.helical_z_percentage)
     if rise < 0:
         raise ValueError("helical_rise_a must be >= 0 (0: no helical symmetry)")
     if rise == 0:
@@ -591,7 +596,8 @@ def helical_summary(summ: dict, rec: dict | None, hel) -> None:
                   "no resolution is reported - run more iterations than helical_lock_iters")
     if hel.at_bound:
         ws.append(f"the rise / twist search ended on its bound ({', '.join(hel.at_bound)}) in at least one of the last "
-                  f"searches: the optimum may lie beyond it - widen helical_rise_min_a / _max_a, twist_min / _max")
+                  f"searches: the optimum may lie beyond it - widen helical_rise_min_a / helical_rise_max_a or "
+                  f"helical_twist_min_deg / helical_twist_max_deg")
     if ws:
         summ.setdefault("warnings", []).extend(ws)
 
@@ -1404,8 +1410,8 @@ def _refine_from(project, S, b: int, start, s, dev, log, res_start: float | None
               subpixel_rotation=bool(getattr(s, "subpixel_rotation", False)))
     starts_rec = None
     if denovo_starts_apply(s, start, hel, project, job):
-        # several short starts on a subset, the best by its gold-standard score (tomo_denovo); then every particle
-        # from its picks against that start's half maps
+        # several short starts on a subset, each half set taking the start its own particles fit best (tomo_denovo);
+        # then every particle from its picks against those half maps
         from . import tomo_denovo
         kw_s = dict(kw, ref_prior=None, local_reg=None, drop_frac=0.0, local_radius_a=0.0)
 
@@ -1422,7 +1428,7 @@ def _refine_from(project, S, b: int, start, s, dev, log, res_start: float | None
                               h.detach().float().cpu().numpy(), apix_)
         picked = tomo_denovo.select_start(
             S, one, int(s.denovo_starts), int(s.denovo_particles), int(getattr(s, "seed", 0) or 0),
-            s.join_halves_a, res_start, s.global_iters, log=log, save=save)
+            s.join_halves_a, res_start, s.global_iters, log=log, save=save, diameter_a=s.diameter_a)
     else:
         picked = None
     if picked is not None and picked[0] is None:        # (no start possible or none scored: one run as before)
@@ -1528,7 +1534,9 @@ def _write_refinement(project, job, S, out, s, start, ref_prior, lr_opts, second
                                                                 if "centre" in r_])
     c = out.get("contrast") or {}
     if c:
-        summ["reference_contrast"] = dict(sign=c.get("sign"), scale=float(f"{c.get('scale', 0.0):.4g}"), z=c.get("z"))
+        summ["reference_contrast"] = dict(sign=c.get("sign"), scale=float(f"{c.get('scale', 0.0):.4g}"), z=c.get("z"),
+                                          **({"half_scales": c["half_scales"], "half_z": c.get("half_z")}
+                                             if c.get("half_scales") else {}))
         if c.get("warning"):
             summ.setdefault("warnings", []).append(c["warning"])
     _not_assessed(summ)

@@ -59,13 +59,32 @@ def snapshot(clf, idx=None) -> dict:
 
 def write_relion_particles(outdir, clf, src, st=None, name="particles"):
     st = st or snapshot(clf)
+    if getattr(src, "mixed_sign", False) and not getattr(src, "_mixed_sign_said", False):
+        src._mixed_sign_said = True       # (sources.CryosparcSource: rows of the other sign negated as read, not on disk)
+        print("[out] the particles have both contrast signs (cryoSPARC blob/sign): the STAR file names the original "
+              "images, whose rows of the other sign keep their own contrast; import the file with ImportParticles to "
+              "write stacks of one contrast")
     df = src.parts.iloc[st["idx"]].reset_index(drop=True)
     df["rlnClassNumber"] = (st["cls"] + 1).astype(int)
     # internal model: particle = shift_t(rot_psi(class)); RELION aligns by translating the image
     # by +origin and its projector convention gives psi_relion = -psi (validated, see README)
     df["rlnAnglePsi"] = (-st["psi"] + 180.0) % 360.0 - 180.0
+    # an input from a 3D refinement has its rlnAngleRot / Tilt: beside the new in-plane angle and shifts they are no
+    # pose of anything, and a reader took the three for 3D poses (sources.RelionSource.poses: a 2D classification's
+    # star has rot = tilt = 0, as RELION's Class2D writes it)
+    for c in ("rlnAngleRot", "rlnAngleTilt"):
+        if c in df:
+            df[c] = 0.0
     df["rlnOriginXAngst"] = -st["offsets"][:, 0]
     df["rlnOriginYAngst"] = -st["offsets"][:, 1]
+    # a RELION 3.0 input's own shifts (rlnOriginX / Y, pixels) are not these: left in, a reader that takes a file
+    # without an optics table as 3.0 pairs the new angle with the old shift. They are written again from the new
+    # shifts (a 3.0 reader knows no rlnOriginXAngst); without a pixel size they are left out
+    apix = float(getattr(src, "apix", 0) or 0)
+    for ax in ("X", "Y"):
+        if f"rlnOrigin{ax}" in df and apix > 0:
+            df[f"rlnOrigin{ax}"] = df[f"rlnOrigin{ax}Angst"] / apix
+    df = df.drop(columns=[c for c in ("rlnOriginX", "rlnOriginY", "rlnOriginZ") if c in df and (c[-1] == "Z" or apix <= 0)])
     df["rlnMaxValueProbDistribution"] = st["maxprob"]
     df["rlnNrOfSignificantSamples"] = st["nsig"].astype(int)
     df["rlnLogLikeliContribution"] = st["loglik"]
@@ -86,7 +105,9 @@ def _write_rest(outdir, clf, src, in_path, imgs, pops, cls, apix_out, K, particl
         "rlnReferenceImage": [f"{k + 1:06d}@{os.path.join(outdir, 'classes.mrcs')}" for k in range(K)],
         "rlnClassDistribution": pops / pops.sum(),
         "rlnClassParticles": pops.astype(int),
-        "rlnAccuracyRotations": np.full(K, 360.0 / clf.history[-1]["n_rot"]),
+        # RELION's rlnAccuracyRotations is an estimated angular accuracy, not the search step: not written. The class
+        # resolution is RELION's rlnEstimatedResolution by its rule (engine.class_resolution)
+        "rlnEstimatedResolution": np.asarray(clf.class_res, np.float64),
     })
     write_star(os.path.join(outdir, "model.star"), {"model_classes": model})
     with open(os.path.join(outdir, "history.json"), "w", encoding="utf-8") as fh:
@@ -434,8 +455,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(
         usage="celeris COMMAND ... | celeris -i PARTICLES -o OUTDIR [options]",
         description="Celeris: GPU cryo-EM processing. Without a command, `celeris -i ... -o ...` runs a maximum-likelihood "
-                    "2D classification of a particle set (the options below).",
-        epilog=COMMANDS, formatter_class=argparse.RawDescriptionHelpFormatter)
+                    "2D classification of a particle set (the options below).\n\n" + COMMANDS,
+        formatter_class=argparse.RawDescriptionHelpFormatter)     # the commands first: what a new user looks for
     ap.add_argument("--i", "-i", required=True,
                     help="particles: RELION .star, cryoSPARC .cs/.csg, or a plain .mrc/.mrcs stack")
     ap.add_argument("--o", "-o", required=True, help="output directory")
@@ -447,11 +468,17 @@ def main(argv=None):
     ap.add_argument("--init-res", type=float, default=30.0)
     ap.add_argument("--max-shift", type=float, default=16.0, help="local translation range per iteration (A)")
     ap.add_argument("--max-offset", type=float, default=-1, help="cap on accumulated particle offset (A; -1 = diameter/4)")
+    ap.add_argument("--align", choices=("both", "rotation", "shift", "shift_membrane"), default="both",
+                    help="what is aligned: both (angle and shift); rotation (no shifts, particles stay at their picks); "
+                         "shift (in-plane angle fixed at 0); shift_membrane (angle fixed so each particle's membrane "
+                         "normal points up; needs celMembraneNormalDeg in the particles)")
     ap.add_argument("--trans-far", type=float, default=0.0,
                     help="also search every 2nd shift step out to this distance (A) around each particle's offset, so "
                          "every class reaches its own best shift (0 = off; -1 = 0.12 x diameter; iterations ~1.5-2 x as long at 30)")
     ap.add_argument("--psi-step", type=float, default=2.0, help="finest in-plane angular step (deg)")
-    ap.add_argument("--tau2-fudge", type=float, default=2.0)
+    ap.add_argument("--tau2-fudge", type=float, default=2.0,
+                    help="multiplies the signal-power estimate of the class averages (regularisation T); used "
+                         "only with --no-frc-reg - the default half-set FRC filter does not read it")
     ap.add_argument("--batch-per-class", type=int, default=500, help="online-EM subset per class (0 = full passes)")
     ap.add_argument("--full-iter", type=int, default=-1, help="final iterations over all particles (-1 = auto)")
     ap.add_argument("--anneal", type=float, default=1.0, help="initial likelihood temperature")
@@ -532,6 +559,8 @@ def main(argv=None):
     ap.add_argument("--param", action="append", default=[], metavar="KEY=VALUE",
                     help="set any engine parameter (engine.Params field), e.g. --param solvent_dilate_a=40; repeatable")
     a = ap.parse_args(args)
+    if not os.path.isfile(a.i):                  # one sentence, not a traceback from the reader
+        ap.error(f"the particle file {a.i} is not there: give a RELION .star, a cryoSPARC .cs / .csg or a .mrcs stack")
 
     t0 = time.time()
     src = open_source(a.i, a.project_dir, no_ctf=a.no_ctf, apix=a.apix)
@@ -549,7 +578,7 @@ def main(argv=None):
     if a.speed == "fast" and a.full_iter < 0 and src.N > 500_000:
         a.full_iter = 1
     prm = Params(**preset, n_classes=a.K, n_iter=a.iter, diameter_a=a.diameter, max_res_a=a.max_res, init_res_a=a.init_res,
-                 max_shift_a=a.max_shift, max_offset_a=a.max_offset, trans_far_a=a.trans_far, psi_step_min=a.psi_step, tau2_fudge=a.tau2_fudge,
+                 max_shift_a=a.max_shift, max_offset_a=a.max_offset, trans_far_a=a.trans_far, align=a.align, psi_step_min=a.psi_step, tau2_fudge=a.tau2_fudge,
                  batch_per_class=a.batch_per_class, n_full_iter=a.full_iter, anneal_t0=a.anneal,
                  center_classes=not a.no_center, seed=a.seed, init_classes=a.init_classes, init_hold_iter=a.init_hold, frc_reg=not a.no_frc_reg, march_margin=a.march_margin, noise_model=a.noise_model, notch_thresh=a.notch, polish=a.polish, align_cap=a.align_cap, solvent_flatten=a.solvent_flatten, gold_standard=a.gold_standard, sigma_init_factor=a.sigma_init_factor, hard_pose=a.hard_pose, class_prior=a.class_prior,
                  polarity=-1 if a.invert else (1 if a.no_invert else 0))
@@ -563,8 +592,8 @@ def main(argv=None):
         try:
             if isinstance(cur, bool):
                 v = words[v.lower()]
-            elif cur is None:
-                v = words[v.lower()] if v.lower() in words else float(v)
+            elif cur is None:                    # (hard_pose, class_prior: on / off / auto - "0.5" was stored as 0.5)
+                v = words[v.lower()]
             else:
                 v = type(cur)(v)
         except (KeyError, ValueError):

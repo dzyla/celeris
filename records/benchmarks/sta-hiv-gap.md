@@ -2,15 +2,15 @@
 
 Status: closed by later work. With per-particle motion over dose (Tilt alignment polishing `motion`, now on by
 default), 8,997 particles read 3.302 Å interpolated in relion_postprocess with RELION's mask, RELION's job078 3.300 Å,
-and relion_postprocess's mean FSC from 1.3 times RELION's crossing to the crossing is higher (0.474 vs 0.428;
-docs/wiki/fsc.md, the table under "The phase-randomisation-only number"; this line first called that band 4.5-3.5 Å).
-The decomposition below is kept as the record of how the remaining differences were found.
+and the mean FSC from 1.3 times RELION's crossing to the crossing is higher (0.474 vs 0.428; docs/wiki/fsc.md, table of
+the phase-randomisation-only curve). The decomposition below is kept as the
+record of how the remaining differences were found.
 
 Question: Celeris TomoRefine3D 094 (bin-1 chain, all 21,346 particles, C6) reports 3.60 Å; RELION 5's tutorial result on
 the same tilt series is 3.28 Å. Which factors make the 0.1-0.3 Å? Case `case_01` = the preprint's subtomogram data set
 (EMPIAR-10164, RELION 5 tutorial, 5 tilt series, 85 tilts kept at max_dose 50, bin 1 at 1.35 Å/px, box 384 crop 192).
 All runs are on project copies (a GPU cluster, RTX 4500 Ada; the original projects untouched). Code: `celeris` at this
-branch's base (main 282eee5b) for every new run. Record: records/data/sta-hiv-gap.json. Scorer:
+branch's base (main 282eee5b) for every new run. Record: records/data/sta-hiv-gap-2026-11-18.json. Scorer:
 `scripts/tomo_gap_score.py` (new; one scoring for every arm, old and new maps alike).
 
 Labels: HIV is the development case of every tomography default (it chose them); EMPIAR-11983 (70S in situ, Fig. 1) is
@@ -49,7 +49,7 @@ scorer noise.
 
 Same start as 094 unless stated (083's stacks, 072's map, 094's settings: C6, 8 iterations from 6 Å, step 0.5 -> 0.2
 deg, RELION's mask_align.mrc, ref_denmod, duplicates kept). "Old" rows are earlier jobs of the same chain re-scored here
-(their history is not in the repository); every number in this file is from the scorer
+(their history is not part of the release); every number in this file is from the scorer
 above.
 
 | # | factor | arm | particles | half-map | model | vs its control |
@@ -76,7 +76,7 @@ above.
 Factors that are the same in both programs here (no arm): half sets (RELION's rlnRandomSubset carried through the chain,
 tomo-split-overlap.md), symmetry (C6 imposed in both), Ewald sphere (neither corrects it), pixel size / binning (bin 1,
 1.35 Å/px), dose weighting (pre-exposure, critical exposure at 300 kV in both; RELION's reconstruction at max_dose 50 and
-at all tilts gave the same map, our notes), box (384 vs 512 extraction: 3.622 / 3.619 Å, our notes), B-factor /
+at all tilts gave the same map, tomography.md), box (384 vs 512 extraction: 3.622 / 3.619 Å, tomography.md), B-factor /
 FSC weighting (the scores are on unfiltered half maps; sharpening does not enter).
 
 ## What the gap is made of
@@ -97,7 +97,7 @@ FSC weighting (the scores are on unfiltered half maps; sharpening does not enter
 - Tilt-series refinement rounds: RELION ran four CtfRefine / Polish cycles after the last selection; 094 is one round
   behind. One more round on all particles (row 7) +0.006 model; on RELION's particles our tilt chain ends 0.005 below
   RELION's (row 8b; our per-tilt CTF fit costs ~0.005, row 8; RELION's per-particle trajectories +0.015 at fixed poses
-  vs none, which our image warp recovers to within 0.003, our notes).
+  vs none, which our image warp recovers to within 0.003, tomography.md).
 - Selection + one more round (row 9) closes the model gap (0.5410 vs 0.5396) and leaves 0.026 Å on the half map
   (3.308 vs 3.282; shell rule 3.323 both).
 
@@ -122,7 +122,7 @@ the layer below drops out between k 12 and 20. The 70S of EMPIAR-11983 at the sa
 
 A tomography default changes only if (a) on HIV (development) at 094's start it raises the model mean FSC 4.5-3.5 by
 >= 0.005 without worsening the interpolated 0.143 in mask_fsc by > 0.02 Å, and (b) on EMPIAR-11983 (held-out for the
-change: 12,703 particles, job 303's stacks, 244's map, 304's settings, scored as in our notes: VolumeTools onto
+change: 12,703 particles, job 303's stacks, 244's map, 304's settings, scored as tomography.md: VolumeTools onto
 EMD-44152, ModelValidate with 7K00 as FitModel 022 placed it, mean map-model FSC in 12-8 / 8-6 / 6-5 Å) no band drops by
 > 0.003 (reruns agree to 1e-4) and the interpolated 0.143 does not worsen by > 0.02 Å.
 
@@ -144,4 +144,24 @@ round, not the refinement or the reconstruction; with a selection by fit and one
 map-model FSC (0.5410 vs 0.5396) and 3.31 vs 3.28 Å. For a default run the alignment mask matters more (0.03 model): a
 hand-made mask on the ordered layer (MaskCreate from the map, as RELION's tutorial does) is worth more than any setting
 measured here. A selection rule was not proposed as a default (HIV alone measures it: its sphere picks over-sample the
-lattice, our notes); the one automatic-mask rule tested failed the held-out check. No default is changed.
+lattice, tomography.md); the one automatic-mask rule tested failed the held-out check. No default is changed.
+
+## relion_postprocess on the final half maps (2026-12-04; data file records/data/sta-hiv-relion-postprocess.json)
+
+The comparison quoted in the Status line, as a data file. relion_postprocess 5.0.1 (commit f6d3ad), `--mask` the
+tutorial's FSC mask (mask_fsc, the mask of its PostProcess job079), `--angpix 1.35 --auto_bfac --autob_lowres 10`, no
+ad hoc B-factor, no MTF, half maps in place as written; the FSC curves (corrected, masked, unmasked,
+phase-randomised) are in the file. Interpolated = linear 0.143 crossing between shells of the corrected curve; band =
+mean corrected FSC from 1.3 times that crossing to the crossing (4.29-3.30 Å).
+
+| half maps | particles | final resolution (shell rule) | interpolated 0.143 | band mean | B-factor used | randomised from |
+|---|---|---|---|---|---|---|
+| RELION job078 (tutorial final: Select job077 at Polish job070) | 9,038 | 3.323 Å | 3.300 Å | 0.428 | -82.7 Å² | 7.01 Å |
+| Celeris TomoRefine3D 139 (round 5, per-particle motion) | 8,997 | 3.323 Å | 3.302 Å | 0.474 | -69.2 Å² | 7.20 Å |
+
+The tutorial's own PostProcess job079 output (RELION 5.0-beta-2, commit a0b145) reads the same 3.323 Å, B-factor
+-82.7 Å². 139's half maps after a local rigid fit onto job078 (1.71 Å along the six-fold axis, 0.3 deg) read
+3.323 / 3.299 Å. Celeris' own FSC on the same pairs and mask: job078 3.323 / 3.284 Å with the leakage correction off,
+3.323 / 3.311 Å with it; 139 3.323 / 3.300 Å and 3.323 / 3.313 Å. Job 139 in its own job mask (RELION's alignment
+mask, Celeris FSC): 3.50 Å (3.476 interpolated), 152,187 images. Fields: `d['relion']` / `d['celeris']`
+`['postprocess_final_resolution_a']`, `['fsc0143_interpolated_a']`, `['fsc_band_mean']`.

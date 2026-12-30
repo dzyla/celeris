@@ -122,3 +122,62 @@ def test_series_with_fewer_than_three_tilts_is_left_out(tmp_path):
     assert "at least 3" in s3["not_aligned"][0]["why"]
     ts = TiltSeriesSet.load(P, j3)
     assert [bool(s.get("aligned")) for s in ts.series] == [n != few for n in names]
+
+
+def test_digit_series_names_stay_text_through_coerce_and_forms():
+    """A tilt series named by digits ("00258") stays that text in every setting that lists series, micrographs, tags
+    or file patterns: coerce made "00258" the number 258, and exclude_series then matched no series - a run meant to
+    leave out 61 of 65 tomograms processed all 65. Numeric lists (classes, rescue_iters) still become numbers."""
+    from celeris.jobspec import coerce, schema
+    from celeris.tomo_align import TomoAlignSettings
+    from celeris.tomo_io import TomoImportSettings, series_left_out
+    from celeris.tomo_pick import TomoPickSettings
+    from celeris.tomo_reconstruct import TomoReconstructSettings
+    from celeris.jobs import Refine3DSettings
+    for cls, k in ((TomoAlignSettings, "exclude_series"), (TomoReconstructSettings, "exclude_series"),
+                   (TomoPickSettings, "exclude_series"), (TomoPickSettings, "train_series"),
+                   (TomoImportSettings, "names"), (TomoImportSettings, "exclude"), (TomoAlignSettings, "exclude")):
+        assert {f["name"]: f.get("items") for f in schema(cls)}[k] == "str", (cls, k)
+        assert coerce(cls, {k: "00258, 00260;TS_0*"})[k] == ("00258", "00260", "TS_0*")     # a form's text
+        assert coerce(cls, {k: ["00258", " 0042 "]})[k] == ("00258", "0042")                # JSON / the API
+        assert coerce(cls, {k: coerce(cls, {k: "00258"})[k]})[k] == ("00258",)              # stored, coerced again
+        with pytest.raises(ValueError, match=k):
+            coerce(cls, {k: [["00258"]]})
+    assert coerce(TomoAlignSettings, dict(exclude="00258:39, 39"))["exclude"] == ("00258:39", "39")
+    assert series_left_out("00258", ("00258",)) and not series_left_out("00258", ("258",))
+    assert not series_left_out("00258", (258,))           # what the number made of it matched (nothing)
+    assert series_left_out("00258", "002*")
+    # numeric lists are unchanged
+    assert coerce(Refine3DSettings, dict(rescue_iters="2, 4", classes="1,3")) == dict(rescue_iters=(2, 4),
+                                                                                      classes=(1, 3))
+    assert "items" not in {f["name"]: f for f in schema(Refine3DSettings)}["rescue_iters"]
+    # the workflow page's form keeps a names list as text (workflows.js readField)
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "celeris" / "web" / "workflows.js").read_text(encoding="utf-8")
+    assert "f.items !== 'str' && /^-?\\d+$/.test(x) ? +x : x" in js
+
+
+def test_digit_named_series_is_left_out_through_the_api(tmp_path, monkeypatch):
+    """exclude_series "00258" given as text through the Python API (cel.open().run) leaves out exactly the series
+    named 00258: stored as text, the other series aligned."""
+    import celeris as cel
+    (tmp_path / "frames").mkdir()
+    (tmp_path / "mdoc").mkdir()
+    _write_series(tmp_path, "00258", 0)
+    _write_series(tmp_path, "00260", 1)
+    P = Project(str(tmp_path / "proj"))
+    reg = tomojobs.tomo_registry()
+    j1 = tomojobs.new_job(P, "TomoImport", {}, dict(mdoc=str(tmp_path / "mdoc") + "/", apix=APIX))
+    j2 = tomojobs.new_job(P, "TomoMotionCtf", dict(tilts=j1.id), dict(ctf="none", measure_gradient=False))
+    reg["TomoMotionCtf"].run(P, j2)
+    names = [s["name"] for s in TiltSeriesSet.load(P, j2).series]
+    assert sorted(names) == ["00258", "00260"]
+    prj = cel.open(str(tmp_path / "proj"))
+    r = prj.run("TomoAlign", dict(tilts=j2.id), dict(apix=APIX, fiducial_nm=10.0, exclude_series="00258"),
+                inline=True, log=False)
+    j3 = Project(str(tmp_path / "proj")).job(r.id)
+    assert j3.status == "finished" and list(j3.params["exclude_series"]) == ["00258"]
+    s3 = r.summary
+    assert s3["aligned"] == 1 and s3["not_aligned"] == [dict(name="00258", why="left out by hand (exclude_series)")]
+    assert {s["name"]: bool(s.get("aligned")) for s in TiltSeriesSet.load(P, j3).series} == {"00258": False,
+                                                                                            "00260": True}

@@ -10,12 +10,15 @@ Moved from jobinputs.py; celeris.jobinputs re-exports every name.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
+import threading
 
 import numpy as np
 
+from .jobrules import HELIX_TYPES, TOMO_PARTICLE_JOBS
 from .project import Job, Project, class_table, has_classes
 
 
@@ -24,7 +27,7 @@ from .project import Job, Project, class_table, has_classes
 # "halves": its two unfiltered half maps too (what Sharpen / DensityModify need); "mask": a mask.mrc for mask inputs
 HOLDS = {
     "Import": ("movies",), "MotionCtf": ("micrographs",), "Curate": ("micrographs",), "Starred": ("micrographs",),
-    "Pick": ("picks",), "ManualPick": ("picks",), "DeepPick": ("picks",), "ReviewPicks": ("picks",), "FilamentPick": ("picks",), "FilamentNet": ("picks",),
+    "Pick": ("picks",), "ManualPick": ("picks",), "DeepPick": ("picks",), "ReviewPicks": ("picks",), "MergePicks": ("picks",), "FilamentPick": ("picks",), "FilamentNet": ("picks",),
     "TemplateMatch": ("picks", "poses", "map"),   # picks with their 3D poses; map.mrc = the template
     "Extract": ("images",), "Polish": ("images",), "CtfRefine": ("images",), "Subtract": ("images", "poses"),
     "SubParticles": ("images", "poses", "map", "halves"),   # sub-particles at their poses + their reconstruction (holds())
@@ -46,6 +49,7 @@ HOLDS = {
     "ParticleCurve": (),                # a measurement: nothing another job takes as an input
     "AttributeGains": (),               # a measurement of a chain of refinements: nothing another job takes as an input
     "BestMicrographs": ("micrographs",),   # the best n micrographs (data/jNNN_set.json; curate.accepted asks it)
+    "MicrographSubset": ("micrographs",),  # a set made from sets, statistics, picks, a draw (data/jNNN_set.json)
     "RebalanceViews": (),               # its output is the Select job it makes
     "DownloadEMPIAR": (),               # files on disk: an Import takes their folder (a setting, not a job input)
     "ClassAverages": (),                # class averages: Pick's templates read them (pipeline._templates)
@@ -64,6 +68,7 @@ HOLDS = {
     "SymmetryHint": (),                 # a suggestion only: nothing another job takes as an input (the user types the group)
     "SimulateParticles": (),            # its particles are the ImportParticles job it makes (summary import_job)
     "Interfaces": (),                   # a model's interfaces (tables, its own surface map for the page): no input of others
+    "LigandRestraints": (),             # restraint dictionaries: RefineModel's `ligand_job` input names the job (exact type), Exemplar lists them
     "LigandReport": (),                 # evidence per bound ligand (tables, pocket boxes for the page): no input of others
     "PlaceMolecules": (),               # a scene of maps at their poses (meshes, exports for other programs): no input of others
     "UnexplainedDensity": (),           # blobs the model does not explain (difference maps, tables): no input of others
@@ -102,8 +107,6 @@ PARTICLES_FROM = {"InitialModel": "class2d", "ModeMaps": "modes3d", "Class2D": "
 KIND_HOLDS = {"particles": ("images", "poses"), "poses": ("poses",), "map": ("map",), "mask": ("mask",),
               "helix": ("helix",), "tilts": ("tilts",)}
 NAME_KINDS = {"particles": "particles", "poses": "poses", "map": "map", "reference": "map", "mask": "mask"}
-ALIGNMENT_ORDER = ("Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "InitialModel", "SymExpand", "Subtract",
-                   "SubParticles", "ModeMaps", "ImportParticles")
 
 
 # job types an input leaves out although they hold what its kind takes, and why: the chooser does not list them
@@ -298,10 +301,31 @@ def fill(specs: list, others: list = ()) -> list:
     return res
 
 
+_reg_scope = threading.local()                  # one_registry: the registry built once for a whole request
+
+
 def _reg():
+    kept = getattr(_reg_scope, "reg", None)
+    if kept is not None:
+        return kept
     from .jobs import registry
     from .moviejobs import movie_registry
     return {**movie_registry(), **registry()}
+
+
+@contextlib.contextmanager
+def one_registry():
+    """Inside: _reg() builds the registry once and hands every caller in this thread the same table (a build is a few
+    ms; a chooser that asked it per job - the particles chooser's frame checks, Pick's template list - took seconds
+    on a few hundred jobs). Outside nothing is kept, so a changed registry (tests) is read at the next call."""
+    if getattr(_reg_scope, "reg", None) is not None:
+        yield
+        return
+    _reg_scope.reg = _reg()
+    try:
+        yield
+    finally:
+        _reg_scope.reg = None
 
 
 def type_holds(t: str, reg: dict | None = None) -> tuple:
@@ -310,14 +334,15 @@ def type_holds(t: str, reg: dict | None = None) -> tuple:
     return h + ("mask",) if t in MASK_WRITERS and "mask" not in h else h
 
 
-def holds(project: Project, job: Job, reg: dict | None = None) -> set:
+def holds(project: Project, job: Job, reg: dict | None = None, _seen: frozenset = frozenset()) -> set:
     """What this job holds (its type's holds, plus: a Select of a classification with poses holds those poses, an
-    InitialModel with several models holds classes)."""
+    InitialModel with several models holds classes). _seen: the Selects passed (a source chain that loops holds
+    nothing more)."""
     reg = reg or _reg()
     h = set(type_holds(job.type, reg))
-    if job.type == "Select" and job.params.get("source") not in (None, ""):
+    if job.type == "Select" and job.params.get("source") not in (None, "") and job.id not in _seen:
         try:                                    # (the source's own holds: a StatePathway that wrote no poses has none)
-            if "poses" in holds(project, project.job(job.params["source"]), reg):
+            if "poses" in holds(project, project.job(job.params["source"]), reg, _seen | {job.id}):
                 h.add("poses")
         except KeyError:
             pass
@@ -380,7 +405,41 @@ _POSE_TABLES: dict = {}
 _POLISH_POSES = _POSE_TABLES                # (its old name)
 
 
+_held_memo: dict = {}                   # (root, job id, status, what, folder mtimes) -> (monotonic time, answer)
+HELD_MEMO_S = 20.0
+
+
 def _optional_held(job: Job, what: str) -> bool:
+    """Whether a job of a type that may hold half maps / a mask holds them (_optional_held_now). A finished job's
+    answer (its files) is kept HELD_MEMO_S: the New job form's choosers asked every job's files at each call (157-233
+    file checks per chooser on a 66-job project, 0.3-0.45 s on a network drive), four choosers at once."""
+    if job.status != "finished" or what == "helix":     # (settings: cheap; a helix: the user's choice, at once)
+        return _optional_held_now(job, what)
+    import time
+    # the folders its answer reads: the job's (job.json - params, poses_from -, flat files of older jobs, picks/) and
+    # the result folder of the kind (Job.find: maps/ for maps, halves and masks, models/ for a model) - a file added or
+    # removed there changes that folder's time
+    sub = {"map": "maps", "halves": "maps", "mask": "maps", "model": "models"}.get(what)
+    stamp = []
+    for d in (job.path, os.path.join(job.path, sub) if sub else None):
+        if d:
+            try:
+                stamp.append(os.stat(d).st_mtime_ns)
+            except OSError:
+                stamp.append(None)
+    key = (job.root, job.id, job.status, what, tuple(stamp))
+    now = time.monotonic()
+    hit = _held_memo.get(key)
+    if hit and now - hit[0] < HELD_MEMO_S:
+        return hit[1]
+    got = _optional_held_now(job, what)
+    if len(_held_memo) > 20000:
+        _held_memo.clear()
+    _held_memo[key] = (now, got)
+    return got
+
+
+def _optional_held_now(job: Job, what: str) -> bool:
     """Whether a job of a type that may hold half maps / a mask holds them: a finished job by its files, an unfinished
     one by its settings (VolumeTools: not known before it ran - yes). Poses (VolumeTools move_poses): the poses it
     wrote (params poses_from), or that it will move them."""
@@ -444,7 +503,7 @@ def need(project: Project, ref, kinds=("map",), who: str = "") -> Job:
 HOLD_WORDS = {"images": "particle images", "poses": "3D poses", "map": "a map", "halves": "half maps",
               "mask": "a mask", "classes": "classes", "classes2d": "2D classes", "picks": "picks",
               "micrographs": "micrographs", "movies": "movies", "model": "an atomic model", "tilts": "tilt series",
-              "tomograms": "tomograms", "subvolumes": "3D subtomograms", "templates": "2D templates", "helix": "a chosen helical symmetry",
+              "tomograms": "tomograms", "stacks": "tilt-stack particles", "subvolumes": "3D subtomograms", "templates": "2D templates", "helix": "a chosen helical symmetry",
               "modes": "modes of variation"}
 KIND_WORDS = {"particles": "particles (particle images, or an alignment of them: a refinement, a classification, "
                            "a selection)",
@@ -459,7 +518,7 @@ KIND_WORDS = {"particles": "particles (particle images, or an alignment of them:
 # the job's image model to tomo_refine.TomoSet: several tilt images per particle, each with its own rotation and
 # premultiplied CTF x dose weight - not an adapter on the particle loader)
 SELECTION_TYPES = ("Select", "ParticleSets")
-TOMO_3D = ("TomoExtract", "TomoRefine3D", "TomoReconstructParticle", "TomoClass3D")
+TOMO_3D = TOMO_PARTICLE_JOBS
 TOMO_PORT = ("{j} holds subtomogram particles (tilt stacks: several tilt images per particle, each with its own "
              "rotation and premultiplied CTF x dose weight); {t} works on single-particle images, one image and one "
              "pose per particle. Taking them needs a port of its image model to tilt stacks (not done): TomoRefine3D, "
@@ -502,7 +561,7 @@ def _lacks(project: Project, j: Job, what: str) -> str:
     if j.type == "HelicalSymmetry" and what == "map":
         return ": it searched no map (segments only, or map_search off)" if j.status == "finished" else \
             ": it is made without a map search"
-    if j.type in ("HelicalSymmetry", "HelicalIndex", "HelicalSearch", "HelicalScan") and what == "helix":
+    if j.type in HELIX_TYPES and what == "helix":
         return f": choose a symmetry on {j.name}'s page first" if j.status == "finished" else ": not finished yet"
     if j.type == "Refine3D" and what == "helix":
         return (": it did not refine a helical symmetry (helical_search off, or not helical)" if j.status == "finished"
@@ -745,6 +804,59 @@ def _check_one_image(project, j):
     return None
 
 
+# Half maps that are not independent reconstructions travel with the files: a DensityModify job's modified halves
+# share what the prior made alike in both, and a map job that only moves or filters them (VolumeTools keeping the
+# halves, also several in a row) hands the same halves on under another job type. Sharpen and DensityModify refuse a
+# DensityModify job by its type; through a VolumeTools job between them they took the modified halves as raw ones - the
+# Sharpen job then reported the modified halves' own FSC as its resolution, and a second DensityModify "cross-validated"
+# against a half that already carries the prior (a phantom at 3.20 A: 2.67 A after one pass, 2.29 A after
+# DensityModify -> VolumeTools invert x 2 -> DensityModify; tests/test_denmod.py).
+from .jobrules import HALVES_MIXED, HALVES_SOURCE, INDEPENDENT_HALVES_INPUTS, MODIFIED_HALVES_JOBS  # noqa: E402
+
+
+def modified_halves_source(project: Project, j: Job):
+    """The DensityModify job whose modified half maps job j's half maps are (j itself, or the job a chain of
+    VolumeTools / Sharpen jobs took them from; a VolumeTools arithmetic also adds its reference's halves); None when
+    its half maps come from no DensityModify job."""
+    seen, todo = set(), [j]
+    while todo:
+        j = todo.pop()
+        if j is None or j.id in seen:
+            continue
+        seen.add(j.id)
+        if j.type in MODIFIED_HALVES_JOBS:
+            return j
+        keys = HALVES_SOURCE.get(j.type, ())
+        mixed = HALVES_MIXED.get(j.type)
+        if mixed and str((j.params or {}).get(mixed[0]) or "") == mixed[1]:
+            keys = keys + (mixed[2],)
+        for k in keys:
+            ref = (j.params or {}).get(k)
+            if ref in (None, "", 0):
+                continue
+            try:
+                todo.append(project.job(parse_ref(ref)[0]))
+            except (KeyError, ValueError, OSError):
+                pass
+    return None
+
+
+def modified_halves_refusal(project: Project, j: Job) -> str | None:
+    """Why job j's half maps cannot be taken as two independent half maps (Sharpen's refine, DensityModify's maps),
+    or None."""
+    try:
+        d = modified_halves_source(project, j)
+    except Exception:                               # noqa: BLE001 - a lookup gone wrong refuses nothing
+        return None
+    if d is None:
+        return None
+    via = "" if d.id == j.id else f" (through {j.name})"
+    return (f"{j.name}'s half maps are {d.name}'s density-modified halves{via}: they are not independent "
+            f"reconstructions, so an FSC between them is not a resolution - use the half maps {d.name} was made from")
+
+
+from .jobrules import TOMOGRAM_COPY_READERS  # noqa: E402
+
 STATE_CHECKS = {("FilamentPick", "traces"): _check_traces,
                 ("InitialModel", "class2d"): _check_one_image, ("DeepPick", "positives"): _check_particle_rows, ("HelicalIndex", "segments"): _check_segments,
                 ("HelicalSymmetry", "segments"): _check_segments,
@@ -752,9 +864,9 @@ STATE_CHECKS = {("FilamentPick", "traces"): _check_traces,
                 ("AmyloidInitialModel", "class2d"): _check_class2d_source, ("Select", "source"): _check_select_source,
                 ("Extract", "picks"): _check_alignment, ("HelicalScan", "segments"): _check_segments,
                 ("AttributeGains", "refine"): _check_chain_end, ("AttributeGains", "start"): _check_chain_start,
-                ("TomoExtract", "picks"): _check_tilt_link, ("TomoPick", "tomograms"): _check_tomogram_copy,
-                ("TomoHandPick", "tomograms"): _check_tomogram_copy, ("ExportParticles", "particles"): _check_tomo_export,
-                ("TomoCropSubvolumes", "picks"): _check_portal_picks, ("TomoExportDynamo", "picks"): _check_portal_picks}
+                ("TomoExtract", "picks"): _check_tilt_link, **{(t, "tomograms"): _check_tomogram_copy for t in TOMOGRAM_COPY_READERS}, ("ExportParticles", "particles"): _check_tomo_export,
+                ("TomoCropSubvolumes", "picks"): _check_portal_picks, ("TomoExportDynamo", "picks"): _check_portal_picks,
+                **{k_: modified_halves_refusal for k_ in INDEPENDENT_HALVES_INPUTS}}
 
 
 def _a(word: str) -> str:
@@ -903,8 +1015,10 @@ LEGACY_REFERENCE_KEYS = ("micrographs", "picks", "movies", "input_job", "select"
                          "best_of", "made_by")
 # settings that name a job by its number in free text (no Input, no job_types on the form), by job type
 REFERENCE_SETTINGS = {
-    "TomoPick": ("surface", "positives", "negatives", "network", "membranes"),
+    "Class2D": ("poses_from",),                      # (the alignment job chosen as its particles: poses_lineage)
+    "TomoPick": ("surface", "positives", "negatives", "network", "membranes", "filament_left_out"),
     "HeteroRefine": ("focus_mask",),                 # (a MaskCreate job or a path)
+    "Sharpen": ("local_model",),                     # (a job holding a model, or a .pdb / .cif path)
     "Reconstruct": ("omit_model",),                  # (a fitted model job, a PDB id or a path)
     "TomoClass3D": ("mask",),                        # (tomo_refine.mask_input: an input of the job)
     "TomoRefine3D": ("mask",),
@@ -1032,11 +1146,10 @@ def images_of(project: Project, job: Job, reg: dict | None = None, _seen=None) -
     return j
 
 
-def poses_of(project: Project, job: Job, reg: dict | None = None) -> Job | None:
-    """The job whose poses go with a particle job: an alignment job itself; a Subtract job (its own); a Select of a
-    classification with poses (that classification); a Polish / CtfRefine job (the refinement it was made from);
-    an ImportParticles job when it holds imported 3D poses; else None."""
-    reg = reg or _reg()
+def _own_poses(project: Project, job: Job, reg: dict, _seen: frozenset = frozenset()) -> Job | None:
+    """The poses a particle job holds itself or names directly: an alignment job itself; a Subtract job (its own); a
+    Select of a job with poses (that job); a Polish / CtfRefine job (the refinement it was made from); a ParticleSets
+    job (the poses it kept); an ImportParticles job when it holds imported 3D poses; else None."""
     h = type_holds(job.type, reg)
     if job.type == "ImportParticles":
         try:
@@ -1050,13 +1163,278 @@ def poses_of(project: Project, job: Job, reg: dict | None = None) -> Job | None:
             return None                         # (states of coordinates alone: no particles loaded, no poses written)
         return job
     if job.type == "Select" and job.params.get("source") not in (None, ""):
+        if job.id in _seen:
+            return None
         src = project.job(job.params["source"])
-        return src if "poses" in holds(project, src, reg) else None
+        if "poses" not in holds(project, src, reg):
+            return None
+        if src.type in SELECTION_TYPES:          # a selection of a selection: the job whose table has the poses (a
+            return _own_poses(project, src, reg, _seen | {job.id})      # Select's own table holds uids only)
+        return src
     if job.type in ("Polish", "CtfRefine") and job.params.get("refine") not in (None, ""):
         return project.job(job.params["refine"])
     if job.type == "ParticleSets" and job.params.get("poses") not in (None, "", 0):    # the poses it kept
-        return project.job(job.params["poses"])
+        q = project.job(job.params["poses"])
+        return _own_poses(project, q, reg, _seen | {job.id}) if q.type in SELECTION_TYPES and job.id not in _seen else q
     return None
+
+
+POSES_FROM = "poses_from"       # a Class2D's setting: the alignment job chosen as its particles (jobinputs.apply)
+POSES_INHERITED = "poses_inherited_from"    # a ParticleSets' parameter: the 3D poses found upstream of every input - a
+# default start as for its inputs, never the set's own `poses` (the start-map and export guards still apply)
+
+
+def _upstream(project: Project, job: Job) -> list | None:
+    """The jobs a particle job's particles came from, for the walk to their 3D poses (poses_lineage's table), nearest
+    first; several: alternatives tried in turn (an Extract) or - a list inside the list - sets that must agree (a
+    ParticleSets join). None: this job type does not pass 3D poses through."""
+    p = job.params or {}
+    ok = lambda v: v not in (None, "", 0, "0")                           # noqa: E731
+    if job.type == "Select":
+        return [p["source"]] if ok(p.get("source")) else []
+    if job.type == "Class2D":
+        return [p[k] for k in (POSES_FROM, "particles") if ok(p.get(k))]
+    if job.type == "Extract":
+        if p.get("joined") or p.get("imported"):     # images written by a join of several sets, or imported: no one
+            return None                              # history
+        return [p[k] for k in ("recenter", "select") if ok(p.get(k))] + ([p["picks"]] if ok(p.get("picks")) else [])
+    if job.type == "ParticleSets":                  # (the poses found upstream of its inputs when it ran, then its
+        refs = [r for r in ref_list(p.get("particles")) if ok(r)]         # inputs as they are now)
+        return ([p[POSES_INHERITED]] if ok(p.get(POSES_INHERITED)) else []) + ([refs] if refs else [])
+    return None
+
+
+def poses_lineage(project: Project, job: Job, reg: dict | None = None) -> tuple[Job | None, list, str]:
+    """The 3D poses that go with a particle job: (the job holding them or None, the jobs passed on the way to it -
+    nearest first, empty when the job holds or names them itself -, why none were found).
+
+    3D poses belong to a particle by its uid, and every job that reads them (jobs._posed_particles) joins them to the
+    particles it is given by uid and takes each shift from the two box centres (aligned centre - centre in the images
+    used), so a job that only chooses, classifies in 2D or cuts the same particles again leaves them valid. The walk
+    goes upstream through such jobs to the NEAREST job with 3D poses; 2D poses (a Class2D's in-plane angle and shift)
+    never stand in for them.
+
+    | job                              | 3D poses                                                                 |
+    |----------------------------------|--------------------------------------------------------------------------|
+    | alignment job (Refine3D, LocalRefine, Class3D, HeteroRefine, InitialModel, Reconstruct, TemplateMatch, SymExpand, Subtract, SubParticles, ...) | its own: the walk ends here |
+    | ImportParticles                  | its own when imported with 3D poses, else none (ends)                    |
+    | Polish / CtfRefine               | the refinement they were made from (`refine`); ends                      |
+    | Select                           | its source's when the source has them, else passed through to the source |
+    | ParticleSets                     | the poses it kept (`poses`); else passed through when every input leads to the same poses job, none when they differ |
+    | Class2D                          | passed through: the alignment job chosen as its particles (`poses_from`), then its particles job |
+    | Extract                          | passed through, uids kept, centres compared at the join: the alignment it was re-centred on (`recenter`; a Class2D there is walked through), then its selection (`select`), then its picks when they are a TemplateMatch job's (poses at the picks) |
+    | Extract written by a join / an import, tomography particles, any other job | none (the walk stops) |
+
+    A job that changes what an image holds or which rows there are (Subtract, SymExpand, SubParticles) holds poses of
+    its own, so the walk never passes it. Where several poses jobs are reachable (poses_candidates), the nearest one
+    that has a pose for every particle of the job is taken (_covering); partial coverage is said on the card and in
+    the run log, the particles without a pose are left out."""
+    c, why = poses_candidates(project, job, reg)
+    if not c:
+        return None, [], why
+    if not c[0][1]:                              # (held or named by the job itself)
+        return c[0][0], [], ""
+    ok = poses_ranked(project, job, reg, c)
+    if ok:
+        return ok[0][0], ok[0][1], ""
+    q = c[0][0]
+    n, tot = poses_coverage(project, job, q) or (0, 0)
+    return None, [], (f"{q.type} {q.id:03d}, where its particles came from, has 3D poses for {n:,} of its {tot:,} "
+                      f"particles only: they are used when it is given as the poses input")
+
+
+def poses_candidates(project: Project, job: Job, reg: dict | None = None) -> tuple[list, str]:
+    """Every job with 3D poses reachable upstream of a particle job by poses_lineage's table, nearest first: ([(poses
+    job, path)], why none). One entry (path empty) when the job holds or names its poses itself; several where an
+    Extract or a Class2D has more than one way up (re-centred on a refinement, picks of a TemplateMatch job).
+    Each job is walked once per catalog read (memo on a Cached project, else per call): shared ancestry - an
+    extraction re-centred on a Class2D and on a selection of it, level after level - is not walked again."""
+    reg = reg or _reg()
+    from .tomo_class2d import TOMO_PARTICLE_JOBS
+    memo = {}
+    if isinstance(project, Cached):              # kept for one catalog read: a write through this project (a job
+        tok = _catalog_token(project)            # made, parameters set) starts it anew
+        if vars(project).get("_poses_memo_at") != tok:
+            vars(project)["_poses_memo"], vars(project)["_poses_memo_at"] = {}, tok
+        memo = vars(project)["_poses_memo"]
+    whys = []
+
+    def cands(j, stack):
+        if j.id in memo:
+            return memo[j.id]
+        if j.id in stack or j.type in TOMO_PARTICLE_JOBS or j.type in TOMO_3D:
+            return []
+        stack = stack | {j.id}
+        q = _own_poses(project, j, reg)
+        if q is not None:
+            res = [(q, [j] if q.id != j.id else [])]
+        elif j.type == "TemplateMatch":          # (an unfinished one: picks at their poses once it has run)
+            res = [(j, [])]
+        else:
+            res, have = [], set()
+            for nxt in _upstream(project, j) or ():
+                if isinstance(nxt, list):        # a join: every set to the same poses job
+                    found = []
+                    for r in nxt:
+                        try:
+                            n_ = project.job(parse_ref(subset_ref(project, r))[0])
+                            f = cands(n_, stack)
+                        except (KeyError, ValueError):
+                            f = []
+                            n_ = None
+                        ok_ = poses_ranked(project, n_, reg, f) if f and n_ is not None else []
+                        found.append(ok_[0] if ok_ else None)   # (each set's own choice: what the join compares)
+                    if all(f is not None for f in found) and len({f[0].id for f in found}) == 1:
+                        new = [found[0]]
+                    else:
+                        new = []
+                        if any(f is not None for f in found):
+                            names = sorted({f"{f[0].type} {f[0].id:03d}" for f in found if f is not None})
+                            whys.append(f"the particle sets joined in {j.name} " + (
+                                "have 3D poses from different jobs (" + ", ".join(names) + ")" if len(names) > 1
+                                else "do not all have 3D poses"))
+                else:
+                    try:
+                        n = project.job(parse_ref(nxt)[0])
+                    except (KeyError, ValueError):
+                        continue
+                    if j.type == "Extract" and nxt == (j.params or {}).get("picks") and n.type != "TemplateMatch":
+                        continue                 # (picks without poses: a picker's history is not these particles')
+                    new = cands(n, stack)
+                for q2, tail in new:
+                    if q2.id not in have:
+                        have.add(q2.id)
+                        res.append((q2, [j] + tail))
+        memo[j.id] = res
+        return res
+
+    out = cands(job, frozenset())
+    if out and _own_poses(project, job, reg) is not None:
+        out = [(out[0][0], [])]                  # (held or named by the job itself: no way to say)
+    return out, ("" if out else (whys[0] if whys else ""))
+
+
+_UID_CACHE: dict = {}
+
+
+def _table_uids(project: Project, job: Job) -> np.ndarray | None:
+    """The sorted uids of a job's particle table (a Select: its chosen ones), None when it has none yet. Kept per
+    version of the table's index (a card per candidate asks for the same tables)."""
+    ix = os.path.join(job.path, "particles", "index.json")
+    try:
+        st = os.stat(ix)
+    except OSError:
+        return None
+    key = (ix, st.st_mtime_ns, st.st_size)
+    if key not in _UID_CACHE:
+        if len(_UID_CACHE) > 64:
+            _UID_CACHE.clear()
+        _UID_CACHE[key] = _uids(project, job)
+    return _UID_CACHE[key]
+
+
+def poses_classes(project: Project, job: Job, q: Job) -> tuple:
+    """The classes (1-based) of poses job q that the particles of a particle job belong to, traced by uid through
+    whatever lies between them (a selection of 2D classes of the particles of one ab initio model is still that
+    model's particles). () when it cannot be traced: a table not there yet, no class column, no particle found."""
+    a = _table_uids(project, job)
+    if a is None or not len(a):
+        return ()
+    try:
+        t = project.table(q, "particles")
+        if "cls" not in t.columns:
+            return ()
+        d = t.read(["uid", "cls"])
+    except (OSError, ValueError, KeyError):
+        return ()
+    m = np.isin(np.asarray(d["uid"], np.int64), a)
+    if not m.any():
+        return ()
+    return tuple(int(k) + 1 for k in np.unique(np.asarray(d["cls"])[m]) if int(k) >= 0)
+
+
+def poses_coverage(project: Project, job: Job, q: Job) -> tuple[int, int] | None:
+    """(particles of a particle job that have a pose in poses job q, its particles), None when either table is not
+    there yet (a job still to run)."""
+    a, b = _table_uids(project, job), _table_uids(project, q)
+    if a is None or b is None:
+        return None
+    return int(np.isin(a, b, assume_unique=True).sum()), len(a)
+
+
+POSES_COVER_MIN = 0.9      # the share of a job's particles that must have a pose in a poses job found upstream for it
+# to be the default (a refinement leaves a few particles out: duplicates, the worst-fitting share). Under it the job
+# is made without poses unless the poses input names them: a default that drops most of the particles is no default.
+
+
+def poses_ranked(project: Project, job: Job, reg: dict | None = None, c: list | None = None) -> list:
+    """The poses jobs found upstream of a particle job that can be its default, best first: [(poses job, path)].
+    First those with a pose for every particle (nearest first), then those whose tables are not there yet (a chain
+    made ahead of its runs: nearest first), then those covering at least POSES_COVER_MIN of the particles (most
+    first). One covering less is not in the list. A job that holds or names its poses itself: that one."""
+    if c is None:
+        c = poses_candidates(project, job, reg)[0]
+    if not c or not c[0][1]:
+        return list(c[:1])
+    full, unknown, part = [], [], []
+    for q, path in c:
+        cov = poses_coverage(project, job, q)
+        if cov is None or not cov[1]:
+            unknown.append((q, path))
+        elif cov[0] == cov[1]:
+            full.append((q, path))
+        elif cov[0] >= POSES_COVER_MIN * cov[1]:
+            part.append((cov[0], q, path))
+    part.sort(key=lambda x: -x[0])
+    return full + unknown + [(q, path) for _, q, path in part]
+
+
+def _catalog_token(project) -> tuple:
+    """What changes when the catalog is written: its file and its write-ahead log."""
+    import time
+    out = [id(getattr(project, "rows", None))]
+    try:
+        for f in (project.db_path, str(project.db_path) + "-wal"):
+            try:
+                st = os.stat(f)
+                out += [st.st_mtime_ns, st.st_size]
+            except OSError:
+                out.append(None)
+    except AttributeError:
+        out.append(time.monotonic_ns())
+    return tuple(out)
+
+
+def poses_of(project: Project, job: Job, reg: dict | None = None) -> Job | None:
+    """The job whose 3D poses go with a particle job (the one rule of every job, chooser and Next step): the job
+    itself, the job it names, or the nearest job upstream that has them, found through jobs that leave 3D poses valid
+    (2D classifications and selections of them, subsets, extractions of the same particles: the table in
+    poses_lineage). None: no 3D poses anywhere upstream."""
+    return poses_lineage(project, job, reg)[0]
+
+
+def poses_inherited(project: Project, job: Job, reg: dict | None = None) -> list:
+    """The jobs between a particle job and the 3D poses found for it upstream (nearest first: the job itself, ...),
+    empty when it holds or names its poses itself or has none: such poses are a default start, never the job's own
+    alignment (jobinputs.apply leaves them out when another reference map was given; the form's cards name the way)."""
+    q, path, _ = poses_lineage(project, job, reg)
+    return path if q is not None else []
+
+
+def poses_via_text(path: list) -> str:
+    """ " via Select 093, Class2D 092" for the jobs passed (the chosen job itself left out)."""
+    via = [j for j in path[1:]]
+    return (" via " + ", ".join(f"{j.type} {j.id:03d}" for j in via)) if via else ""
+
+
+def no_poses_text(project: Project, job: Job, reg: dict | None = None) -> str:
+    """Why a particle job has no 3D poses, for a refusal: nothing upstream holds any, or a join of sets that differ."""
+    q, _, why = poses_lineage(project, job, reg)
+    if q is not None:
+        return ""
+    if why:
+        return f"{job.name} has none of its own, and {why}"
+    return f"{job.name} has none, and no job its particles came from has any (2D class poses are not 3D poses)"
 
 
 DRAW_FIXED = ("Select", "ParticleSets")     # particle jobs whose set never changes once made (an extraction may grow)
@@ -1421,7 +1799,7 @@ def _uids(project: Project, job: Job, cls: tuple = ()) -> np.ndarray | None:
 def _filaments(project, j) -> bool:
     """Whether a job's particles are filament segments (traced by a Pick job with a filament width)."""
     try:
-        pick = project.ancestor(j, ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "FilamentPick", "FilamentNet"))
+        pick = project.ancestor(j, ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "MergePicks", "FilamentPick", "FilamentNet"))
     except Exception:                                   # noqa: BLE001
         return False
     return pick is not None and float(pick.params.get("filament_width_a") or 0) > 0

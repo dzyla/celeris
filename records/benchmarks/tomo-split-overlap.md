@@ -1,8 +1,8 @@
-# Subtomogram half sets: shared tilt-image pixels and half-map noise
+# Subtomogram half sets: shared tilt-image pixels and half-map noise (referee item 13, 2026-11-17)
 
-Question: particles of different half sets can share pixels of
+Question (a referee report on the preprint, item 13): particles of different half sets can share pixels of
 the same tilt images; does that correlate the half maps' noise? Script `scripts/tomo_split_overlap.py`; record
-`records/data/tomo-split-overlap.json` (case `case_01`). Code: `celeris` at 8f5234ab. Nothing tuned,
+`records/data/tomo-split-overlap-2026-11-17.json` (case `case_01`). Code: `celeris` at 8f5234ab. Nothing tuned,
 no code or default changed.
 
 Data `case_01`: the preprint's subtomogram data set (Fig. sta: capsid lattice, C6, 5 tilt series, 85 tilts kept at
@@ -72,16 +72,16 @@ Cut 20 A, unmasked:
 | 4-2.7 | -0.002 | -0.002 | -0.002 | -0.001 | 0.000, 0.001 | -0.002, 0.000 |
 
 Within ~12 A of the cut every split, those with no shared pixel included (series, components), reads well above 0
-(the tables' entries 0.57-0.72 at 20-15 A, 0.07-0.08 at 10-8 A; all 24 splits singly 0.53-0.72 and 0.06-0.09): the unsubstituted low band leaks past the cut through the extraction's
+(0.57-0.72 at 20-15 A, 0.07-0.08 at 10-8 A): the unsubstituted low band leaks past the cut through the extraction's
 windows (box cut, crop circle) and the reconstruction - a property of image-level substitution, not of the split. In
 that band the splits order by tilt-series composition, not by shared pixels: median x (9 % shared, every series in both
 halves) reads like the random splits (100 % shared), the series and component splits (0 % shared, halves from different
-tomograms) lower. The 7.2-6 A band of the 8 A cut and the 8-6 A band of the 20 A cut still read above 0 in every split
-(0.012-0.029 and 0.002-0.019 over all 24 splits taken singly). In the bands from 6 A outward, past the leak for both
-cuts, every split read -0.006 to +0.014 (the tables' entries: -0.005 to +0.008); random minus components there
-(replicate means): -0.0005 to +0.0031 (8 A cut), +0.000 to +0.001 (20 A cut). Single-split ranges are from the data
-file's curves with `band_table`'s bands. This paragraph first said that all splits read 0 within +-0.008 from ~1.2 A
-past the 8 A cut and ~12 A past the 20 A cut; that holds for the tables' entries from 6 A outward only.
+tomograms) lower. In the bands from 6 A outward (wholly past the leak for both cuts; the 7.2-6 A band of the 8 A cut and the 8-6 A band
+of the 20 A cut still read above zero: 0.012-0.029 and 0.002-0.019 over all 24 splits taken singly) every split read
+-0.006 to +0.014 (the tables' single splits and replicate means: -0.005 to +0.008); random minus components there
+(replicate means): -0.0005 to +0.0031 (8 A cut), -0.000 to +0.001 (20 A cut). The single-split ranges are recomputed
+from the data file's curves with `band_table`'s bands; this paragraph first gave 0.012-0.025 and -0.005 to +0.008 for
+"every split", which holds only for the tables' entries.
 
 Refinement on the 8 A data (TomoRefine3D with the chain's settings - RefineX, res_start 6 A, 8 iterations, RELION
 mask_align.mrc, the chain's map as reference - on the substituted stacks; the extraction's subset column replaced in
@@ -97,11 +97,11 @@ half) into both new halves - re-split FSCs carry the poses' history, which is wh
 
 ## Verdict
 
-The premise holds and is stronger than stated: under the split actually used (RELION's random subsets,
+The referee's premise holds and is stronger than stated: under the split actually used (RELION's random subsets,
 inherited from the star picks, not the median-x fallback) every particle shares pixels with the other half in ~10 tilts,
 99.7 % of all particle-image pixels. The measured consequence is nil within this test's resolution: past the
-substitution leak (from 6 A outward) the band-mean half-map FSC is -0.006 to +0.014 for every split taken singly,
-random (shared) vs component (no shared pixel) splits differ by <= 0.0031 (replicate means), and refinement on the 8 A data stops at the cut for both. Shared pixels enter the two half maps at
+substitution leak (from 6 A outward) the band-mean half-map FSC is -0.006 to +0.014 for every split taken singly, random (shared) vs component (no shared pixel) splits
+differ by <= 0.0031 (replicate means), and refinement on the 8 A data stops at the cut for both. Shared pixels enter the two half maps at
 different positions and orientations (neighbours are 95 A or more apart once duplicates within 34 A are removed), which
 is why they do not correlate the maps at the same voxel. Not measurable here: the ~12 A band right past a cut, where the
 substitution itself leaks the low band and split composition dominates; an overlap effect smaller than the composition
@@ -165,7 +165,50 @@ python $S fsc PRJ_RAND20 --job 172 --like-recon 113 --splits out/overlap_171_spl
     --out out/fsc_rand20_reps_v2.json
 python $S collect out/overlap_032.json out/overlap_171.json out/fsc_real_171.json out/fsc_rand8_reps_v2.json \
     out/fsc_rand20_reps_v2.json out/fscmaps_173.json out/fscmaps_174.json \
-    --out records/data/tomo-split-overlap.json
+    --out records/data/tomo-split-overlap-2026-11-17.json
 ```
 Times (RTX PRO 6000): extraction 2.5 min, image load 35 s, one split's two reconstructions ~10 s, refinement 3 min;
 substitution 9-11 min on the CPU for 203 tilt images.
+
+## Rerun at 44a067e5b (0.4.4; records/data/tomo-split-overlap-044.json)
+
+The whole measurement above, on the record's own data, at the release code 44a067e5b: the case_01 bin-1 chain
+re-extracted in project copies (nothing written into the chain's project) with job 112's settings from the picks of
+refinement 089 and the tilts of TomoPolish 111, reconstructions with 113's settings, refinements with 114's (RefineX,
+res_start 6 Å, 8 iterations, RELION's mask_align.mrc), scoring in RELION's mask_fsc.mrc; phases randomised past 8 Å
+(seed 0) and 20 Å (seed 1) as above. Bundle <development scripts>/tomo044/split.sh (the Commands section, scripted); cluster job
+97160 and 97179, one RTX 4500 Ada each on shared nodes. The components-split refinement uses this branch's
+tomo_split_overlap.py, whose split patch passes TomoParticles.load's keywords through (the release added `hold=`).
+
+Overlap (job 112's settings, 20,795 particles after the duplicate rule, 351,515 particle images; RELION random
+halves 10,308 / 10,487): every particle has an opposite-half partner, 10.35 shared tilts per pair, 99.67 % of the
+crop-circle pixels inside a crop circle of the other half; median x 24.15 % of particles / 8.97 % of pixels; series and
+components splits 0; 10 components. Real data at fixed poses (sphere / RELION mask): used 3.76 / 3.41 Å, median x
+3.60 / 3.32, series 3.60 / 3.37, components 3.60 / 3.28.
+
+Noise test, unmasked: the band tables of the 8 Å and 20 Å cuts equal those above to three decimals (same images, same
+seeds, same splits). Quoted ranges recomputed from the curves (`<development scripts>/tomo044/split_quoted.py`, every split
+taken singly, 24 per condition): 7.2-6 Å of the 8 Å cut 0.012-0.029; 8-6 Å of the 20 Å cut 0.002-0.019; every band
+from 6 Å outward -0.006 to +0.014 (8 Å cut -0.0056 to +0.0139; 20 Å cut -0.0057 to +0.0029); random minus components
+(replicate means) per band from 6 Å outward -0.0005 to +0.0031 (8 Å cut), +0.0001 to +0.0011 (20 Å cut); 15-12 Å of the
+20 Å cut, random replicates minus median x 0.033 (0.378 - 0.345), random minus components 0.032.
+
+Refinement on the 8 Å data, used and components splits: both report 7.85 Å (corrected, solvent mask; unmasked 7.85 /
+7.85, tight 7.20 / 7.41, loose 7.62 / 7.86). Reported corrected FSC at 7.85 / 7.62 / 7.41 / 7.20 Å: used 0.621 / 0.055 /
+0.032 / 0.006, components 0.631 / 0.100 / 0.030 / 0.010; mean over 7.0-5.2 Å 0.018 / 0.008, past 5.2 Å 0.003 / 0.001.
+Start of both refinements (job 114's settings): `res_start_a` 6 from refinement 089's map (the chain's map of the
+data before randomisation), one map for both half sets; 6 A is finer than the 7.85 A crossing, so the crossing can
+carry start content. Start content can only raise the FSC in the randomised band, so the reading below (no split's
+resolution moved into it) holds.
+Unlike the run above, the bands at this commit reach into the randomised data: the alignment band was 4.9 Å (iteration
+1), 5.8-6.0 Å (2) and 6.2 Å (3-8), the reconstruction band 1.3 x box / resolution + 6 shells (5.2 Å at 7.62 Å);
+iteration resolutions 7.20 / 7.41 Å (1), 7.62 Å (2-8). Neither split's resolution moved into the randomised band
+although both aligned on it. The side finding above (the reported curve rising to 0.73 at Nyquist) is gone: the
+reported curve past 5.2 Å averages 0.003 / 0.001.
+
+Neighbour distance at the release code (records/data/tomo-split-overlap-nn-044.json; <development scripts>/tomo044/split_nn.py,
+CPU on the cluster's login node, the real-data extraction above): of the 20,795 particles the overlap step keeps (551
+duplicates within 34.5 Å left out), the nearest neighbour in the same tilt series lies 34.5 Å away at least, 39.5 Å at the
+5th percentile, 68.3 Å at the median and 73.0 Å at the 90th percentile; 99.4 % of the particles have a neighbour closer
+than 95 Å. The Verdict's "neighbours are 95 A or more apart" does not hold for this set; the reading (shared pixels
+enter the two half maps at different positions) rests on the neighbours being 34.5 Å or more apart, not on 95 Å.

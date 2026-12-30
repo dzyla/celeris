@@ -178,14 +178,14 @@ def _sdf_parse(path: str, name: str = "LIG") -> dict:
 
 
 def _smiles(smiles: str, name: str = "LIG", seed: int = 0) -> dict:
-    """A molecule from a SMILES string: 3D coordinates by RDKit (an optional dependency: ETKDG embedding, MMFF
+    """A molecule from a SMILES string: 3D coordinates by RDKit (installed with Celeris: ETKDG embedding, MMFF
     optimisation, hydrogens then removed), bonds with their orders, atoms named element + count."""
     try:
         from rdkit import Chem
         from rdkit.Chem import AllChem
     except ImportError:
-        raise ValueError("a SMILES needs RDKit (pip install rdkit) for its 3D coordinates: give a CCD code or a "
-                         ".sdf / .mol file instead") from None
+        raise ValueError("a SMILES needs RDKit for its 3D coordinates, which is missing from this installation (pip "
+                         "install rdkit): give a CCD code or a .sdf / .mol file instead") from None
     mol = Chem.MolFromSmiles(str(smiles).strip())
     if mol is None:
         raise ValueError(f"not a SMILES RDKit can read: {smiles}")
@@ -241,7 +241,7 @@ def _library(name: str) -> dict | None:
 
 def template(prj, code: str = "", path: str = "", name: str = "", fetch: bool = True, log=lambda *a: None,
              smiles: str = "") -> dict:
-    """A molecule to place: from a SMILES (RDKit, optional), a file (path: .cif chem_comp / .sdf / .mol / .pdb of one
+    """A molecule to place: from a SMILES (RDKit), a file (path: .cif chem_comp / .sdf / .mol / .pdb of one
     residue; name: its residue name, else the file's or LIG), else by its code from the restraint library, else from
     the CCD (fetched once)."""
     from . import ligandreport as lr
@@ -496,8 +496,8 @@ def without_leaving(T: dict, atom: str) -> dict:
 def place(eng, T: dict, point, index: int = 0, chain: str | None = None, link=None) -> dict:
     """A splice (appended residue) of the molecule at the index-th distinct pose near `point` (A); the search is kept
     on the engine for the next index. link (residue, its atom, the molecule's atom): bonded there - the molecule's
-    leaving atoms on that atom dropped, the bond (covalent radii's sum) held in the search, then restrained."""
-    from .restraints import COV
+    leaving atoms on that atom dropped, the bond (restraints' covalent link length) held in the search, then restrained."""
+    from .restraints import link_length
     L = None
     if link:
         r_, a_name, l_name = int(link[0]), str(link[1]).strip(), str(link[2]).strip()
@@ -509,7 +509,9 @@ def place(eng, T: dict, point, index: int = 0, chain: str | None = None, link=No
         T = without_leaving(T, l_name)
         k_ = T["atoms"].index(l_name)
         anchor = eng.x[at[a_name]]
-        d0 = COV.get(T["el"][k_], 0.77) + COV.get(str(eng.T.el[at[a_name]]), 0.77)
+        # (the length the refinement then restrains: restraints.link_length - P / S to O / N, a carbonyl carbon)
+        d0 = link_length(list(T["el"]) + [str(eng.T.el[at[a_name]])], k_, len(T["atoms"]), np.vstack([T["xyz"], anchor[None]]),
+                         {(int(b[0]), int(b[1])) for b in T["bonds"]})
         # (clashes counted with every other atom, the residue's own too: only the anchor is exempt - with its bonded
         #  neighbours exempt the molecule settled on the residue's own density, 1.9 - 4.5 A off)
         L = dict(anchor=anchor, atom=k_, d0=float(d0), excl=[int(at[a_name])])

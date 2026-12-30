@@ -23,8 +23,10 @@ plain sqlite3 .backup inherits the source's WAL flag. CELERIS_CATALOG_JOURNAL=wa
 Who writes. On a network file system the catalog is written from one machine: the one whose dashboard serves the
 project (.catalog-owner.json, renewed every OWNER_BEAT_S). A process on another machine opens it read-only and any
 write is refused with CatalogRefused, naming that dashboard. Processes on the dashboard's own machine (its jobs, API
-scripts, MCP) write as before: SQLite's own locks serialise them there (rollback journal, one kernel's locks). Cluster
-nodes never open project.db (cluster.py). CELERIS_CATALOG_LEASE=off turns the check off.
+scripts, MCP) write as before: SQLite's own locks serialise them there (rollback journal, one kernel's locks). Without
+a dashboard the writer lease (.catalog-writer.json, take_lease) does the same: the first write of a process takes or
+joins it for its machine, processes of other machines are refused. Cluster nodes never open project.db (cluster.py).
+CELERIS_CATALOG_LEASE=off turns both checks off.
 
 Damage. quick_check when a dashboard or cel.open opens a project, a full integrity_check of a fresh copy hourly in the
 dashboard (backup), and quick_check when a query reports a malformed file. A damaged catalog gets catalog-damaged.json
@@ -64,96 +66,31 @@ from urllib.parse import quote
 
 from . import fsinfo
 from . import pathmap
+from . import modparts
 
-DB_NAME = "project.db"
-BACKUPS = "backups"                 # <project>/backups/: catalog backups, damaged files set aside, the repair record
-DAMAGED = "catalog-damaged.json"    # <project>/: the catalog failed a check (writes refused until repaired)
-REPAIRING = ".catalog-repair.json"  # <project>/: a repair runs (writes refused meanwhile)
-REPAIR_LOCK = ".catalog-repair.lock"  # <project>/: flock'ed while a repair / rebuild takes or judges the marker
-CATALOG_SWITCH = ".catalog-switch.lock"   # <project>/: the WAL switch's waiter lock where this machine has no turn folder
+modparts.include(__name__, (                    # the parts' code runs here, in this module's namespace
+    "catalogdb_base", "catalogdb_turnfiles", "catalogdb_salvage", "catalogdb_copy"))
+# (the parts' names, in this namespace already: stated for readers and linters)
+from .catalogdb_base import (
+    DB_NAME, BACKUPS, DAMAGED, REPAIRING, REPAIR_LOCK, CATALOG_SWITCH, OWNER, WRITER, WRITER_LOCK, WRITER_STALE_S,
+    JOURNAL_ENV, LEASE_ENV, BACKUP_ENV,
+    BUSY_S, CHECK_TTL_S, OWNER_BEAT_S, OWNER_STALE_S, BACKUP_EVERY_S, AFTER_JOB_S, FULL_CHECK_S, KEEP_RECENT,
+    KEEP_DAYS, SUSPECT_GAP_S, DAMAGE_WORDS, CatalogRefused, CatalogMissing, CatalogBusy, _host, _proc_start, _alive,
+    _read_json, _me, _root_of, file_uri, _ro_uri, snapshot, looks_damaged, _network, _pending, _walheld,
+    REFUSE_HOLD_S, TURN_POLL_S, WRITE_WORDS, migration_pending, wal_refusal, _LOCAL_PRAGMAS, _WRITE_PRAGMAS, _DML,
+    _writes, busy, schema_needed, journal_mode, _refusals, _owners, damaged, _forget, _opened, _suspected)
+from .catalogdb_turnfiles import (
+    _NO_TURN, TURN_REST_S, _turn_dirs, _check_turn_dir, _turn_file, _unlock, _takes_write_lock, _readers,
+    _reads_open, _busy_wait, READ_LOOK_MS, READ_FAST_S, READ_POLL_S, _plain_read, _read_polled, _turn_done,
+    _turn_release, _switch, _open_shared)
+from .catalogdb_salvage import (
+    backup_dir, backups, _backup_key, _backup_name, _newest_mtime, _mtime, _catalog_mtime_ns,
+    _backup_lock, _auto_off, last_full_check, prune, _schema, _tables, PER_MOVIE_T, MAP_T, _cols, _salvage_table, _recover_py, _copy_rows,
+    _file_ok, _job_dir, _table_movies, _fill_from_backup, _swap, _new_aside, _set_aside, _unclaim)
+from .catalogdb_copy import (
+    _audit_event, _job_json_row, _jobs_from_folders, _STATS_ADDED, _mrc_box, copy_catalog, COPY_SKIP, copy_project)
+
 CLAIM_WAIT_S = 10.0                 # how long taking the marker waits for another process's look (milliseconds)
-OWNER = ".catalog-owner.json"       # <project>/: the dashboard that serves the project (network file systems; a served
-                                    # dashboard's on any: other_dashboard)
-JOURNAL_ENV = "CELERIS_CATALOG_JOURNAL"
-LEASE_ENV = "CELERIS_CATALOG_LEASE"
-BACKUP_ENV = "CELERIS_CATALOG_BACKUPS"     # off: no automatic backups (after_job, care; tests/conftest.py sets it)
-BUSY_S = 30.0                       # how long a connection waits for another's lock (sqlite3.connect timeout)
-CHECK_TTL_S = 1.0                   # the refusal (markers, owner) is looked at again after this long, per process
-OWNER_BEAT_S = 30.0                 # the dashboard renews its owner record this often
-OWNER_STALE_S = 600.0               # ... and another machine takes it for gone after this long (clocks of a login
-                                    # node, cluster nodes and a parallel file system were seen ~2 min apart)
-BACKUP_EVERY_S = 900.0              # a dashboard backs the catalog up this often (when it changed)
-AFTER_JOB_S = 300.0                 # a job that ends backs it up unless a backup is younger than this
-FULL_CHECK_S = 3600.0               # a dashboard's backup copy gets a full integrity_check this often (else quick)
-KEEP_RECENT, KEEP_DAYS = 24, 7
-SUSPECT_GAP_S = 60.0                # a malformed-file error is checked (quick_check) at most this often per project
-DAMAGE_WORDS = ("malformed", "not a database", "disk image", "corrupt")
-
-
-class CatalogRefused(RuntimeError):
-    """A write to a catalog this process may not write: damaged, being repaired, or served by a dashboard on another
-    machine (the message says which and what to do)."""
-
-
-class CatalogMissing(CatalogRefused):
-    """The catalog of a project opened earlier is gone (its folder moved or deleted): nothing is read from or written to
-    the path, and no empty catalog is made there (a read-write connection would make one)."""
-
-
-class CatalogBusy(RuntimeError):
-    """repair / rebuild: other processes still have the catalog open."""
-
-
-# ---------------------------------------------------------------------------------------------- small helpers
-def _host() -> str:
-    return socket.gethostname()
-
-
-def _proc_start(pid: int):
-    """The process's start: clock ticks since boot (Linux), its creation time (Windows: GetProcessTimes), None when unknown.
-    With the pid it names one process: Windows reuses pids soon, and a dashboard record without it read a later
-    process with the same pid as that dashboard (a project refused as "served by another dashboard")."""
-    if os.name == "nt":
-        from .project import _process_started
-        t = _process_started(pid)
-        return None if t is None else round(t, 3)
-    try:
-        with open(f"/proc/{pid}/stat", encoding="utf-8") as f:
-            s = f.read()
-        return int(s[s.rindex(")") + 2:].split()[19])
-    except (OSError, ValueError, IndexError):
-        return None
-
-
-def _alive(rec: dict) -> bool:
-    """The process of a record ({host, pid, start}) still runs (on this host: else assumed so)."""
-    if rec.get("host") != _host():
-        return True
-    from .project import is_process_alive
-    pid = int(rec.get("pid") or 0)
-    if not is_process_alive(pid):
-        return False
-    st = rec.get("start")
-    if st is not None:
-        return _proc_start(pid) in (None, st)
-    # a record without its process's start (written on Windows by earlier versions): the process with that pid now must have started
-    # before the record was first written, else the pid was reused (seen: a closed dashboard's pid taken within the hour
-    # by a new dashboard's own launcher, which then deferred to the stale record and never recorded itself)
-    from .project import _process_started
-    born, first = _process_started(pid), rec.get("since") or rec.get("time")
-    try:
-        return born is None or not first or born <= float(first) + 2.0
-    except (TypeError, ValueError):
-        return True
-
-
-def _read_json(path: str):
-    try:
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
-        return d if isinstance(d, dict) else None
-    except (OSError, ValueError):
-        return None
 
 
 def _write_json(path: str, d: dict):
@@ -165,61 +102,7 @@ def _write_json(path: str, d: dict):
     pathmap.replace(tmp, path)
 
 
-def _me() -> dict:
-    return dict(host=_host(), pid=os.getpid(), start=_proc_start(os.getpid()), time=time.time())
-
-
-def _root_of(db_path: str) -> str:
-    return os.path.dirname(os.path.abspath(db_path))
-
-
-def file_uri(path: str, nt: bool | None = None, **params) -> str:
-    """An SQLite URI for a file: the absolute path percent-encoded (a literal %, ?, # in a folder name stays itself),
-    "file:///C:/..." for a Windows path (nt: the path's flavour, default this machine's), params as the query."""
-    nt = os.name == "nt" if nt is None else nt
-    if nt == (os.name == "nt"):
-        path = os.path.abspath(path)
-    if nt:
-        path = path.replace("\\", "/")
-        path = path if path.startswith("/") else "/" + path            # C:/x -> /C:/x; //server/share stays
-        body = quote(path, safe="/:")
-    else:
-        body = quote(path, safe="/")
-    return "file://" + body + ("?" + "&".join(f"{k}={v}" for k, v in params.items()) if params else "")
-
-
-def _ro_uri(path: str) -> str:
-    return file_uri(path, mode="ro")
-
-
-def snapshot(db_path: str, dst: str, timeout: float = 5.0):
-    """A consistent copy of a catalog into dst (a private file), through SQLite's online backup API from a read-only
-    connection: commits still in a WAL are in it, the catalog is not written."""
-    s = sqlite3.connect(_ro_uri(db_path), uri=True, timeout=timeout)
-    t = sqlite3.connect(dst)
-    try:
-        s.backup(t)
-        t.execute("PRAGMA journal_mode=DELETE")
-        t.commit()
-    finally:
-        t.close()
-        s.close()
-
-
-def looks_damaged(e: BaseException) -> bool:
-    """An sqlite3 error that says the file itself is bad (not a lock, not a missing table)."""
-    return isinstance(e, sqlite3.DatabaseError) and any(w in str(e).lower() for w in DAMAGE_WORDS)
-
-
-# ---------------------------------------------------------------------------------------------- journal mode
-_network: dict = {}         # folder -> on a network file system (once per process: mounts do not move under a project)
-_pending: set = set()       # catalogs still in WAL that should leave it (no connection found itself alone yet)
-_walheld: dict = {}         # catalog -> (monotonic time until which writes are refused at once, the message)
 SWITCH_WAIT_S = 60.0        # a write to a WAL catalog on a network file system waits this long for the switch
-REFUSE_HOLD_S = 15.0        # ... and once that failed, writes of this process are refused at once for this long
-TURN_POLL_S = (0.001, 0.004)    # a writer waiting for its turn (rollback journal) looks again after a pause in this range
-WRITE_WORDS = ("INSERT", "UPDATE", "DELETE", "REPLACE", "CREATE", "DROP", "ALTER", "BEGIN", "SAVEPOINT", "REINDEX",
-               "VACUUM", "ANALYZE", "ATTACH", "DETACH")
 
 
 def on_network(path: str) -> bool:
@@ -236,42 +119,6 @@ def journal_for(db_path: str) -> str:
     if env in ("wal", "delete"):
         return env
     return "delete" if on_network(db_path) else "wal"
-
-
-def migration_pending(db_path: str) -> bool:
-    """The catalog is still in WAL though its file system wants the rollback journal: a holder of a long-lived
-    connection (the dashboard's reader) closes it now and then so a switch can find itself alone."""
-    return os.path.abspath(db_path) in _pending
-
-
-def wal_refusal(db_path: str) -> str:
-    """Why this process refuses writes to a catalog left in WAL on a network file system now ("" when it does not)."""
-    hit = _walheld.get(os.path.abspath(db_path))
-    return hit[1] if hit is not None and time.monotonic() < hit[0] else ""
-
-
-_LOCAL_PRAGMAS = ("BUSY_TIMEOUT", "SYNCHRONOUS", "CACHE_SIZE", "TEMP_STORE", "QUERY_ONLY", "MMAP_SIZE",
-                  "CASE_SENSITIVE_LIKE")    # settings of the connection itself, never written to the file
-_WRITE_PRAGMAS = ("OPTIMIZE", "INCREMENTAL_VACUUM", "WAL_CHECKPOINT")
-_DML = re.compile(r"\b(INSERT|UPDATE|DELETE|REPLACE)\b", re.I)
-
-
-def _writes(sql: str) -> bool:
-    """A statement that may change the file: by its first word (WITH ...: any INSERT / UPDATE / DELETE / REPLACE in
-    it); a PRAGMA with a value (not the connection's own settings) or one that writes (optimize, a checkpoint ...)."""
-    t = sql.lstrip()
-    while t.startswith(("--", "/*")):
-        t = (t.split("\n", 1)[1] if t.startswith("--") and "\n" in t else
-             t.split("*/", 1)[1] if t.startswith("/*") and "*/" in t else "").lstrip()
-    w = t[:12].split(None, 1)[0].upper() if t else ""
-    if w in WRITE_WORDS:
-        return True
-    if w == "WITH":
-        return bool(_DML.search(t))
-    if w == "PRAGMA":
-        name = re.split(r"[\s=(;]", t[6:].strip().upper(), maxsplit=1)[0].split(".")[-1]
-        return name in _WRITE_PRAGMAS or ("=" in t and name not in _LOCAL_PRAGMAS)
-    return False
 
 
 class _Cursor(sqlite3.Cursor):
@@ -361,6 +208,7 @@ class Connection(sqlite3.Connection):
     _turn_qfd = None        # the open queue file (flock'ed while this connection waits for the turn)
     _turn_held = False
     _turn_readers = None    # this connection's _ReadCursors (weak): one with rows still to read holds the shared lock
+    _lease = None           # the catalog's path when it lies on a network file system (its writes take the lease)
 
     def cursor(self, factory=None):
         return super().cursor(factory or (_Cursor if self._turn is None else _ReadCursor))
@@ -399,28 +247,7 @@ class Connection(sqlite3.Connection):
             _turn_close(self)
 
 
-# ---------------------------------------------------------------------------------------------- the writer's turn
-# A catalog in the rollback journal (a network file system) is written by the processes of one machine (the dashboard
-# that serves it, its jobs, API scripts). SQLite's own wait for its write lock polls with a growing pause (up to 0.1 s),
-# so a writer that has waited a while loses every release to one that asks within a millisecond: on GPFS (transactions
-# holding the lock 0.1-0.3 s median, up to 5 s) one of four writers in a loop waited out the whole busy timeout (30 s)
-# while the others committed, and failed "database is locked".
-# So a statement that takes SQLite's write lock first takes this machine's turn: flocks on two files of a fixed local
-# folder per catalog (TURN_DIR) - the queue (.queue), then the turn itself (.writer, held until the transaction ends),
-# the queue given back once the turn is taken - each looked at again every 1-4 ms, which every waiter does alike. The
-# one waiter holding the queue is the only one asking for the turn, so a writer that gives the turn back and asks
-# again at once queues behind it.
-# The turn is a fairness aid only, never a new way for a write to fail: a turn that does not come within the busy
-# timeout (held by a connection without SQLite's lock: a forgotten one, another user's process - any local user can
-# open and flock the files, which needs read permission only) costs that wait, then the statement goes on with SQLite's
-# own wait for the rest (at least TURN_REST_S). A connection that may hold SQLite's shared lock - inside a transaction
-# that has not written yet, or with rows of a read still to read - only tries the turn once (the turn's holder needs
-# that lock gone to commit) and otherwise goes on with SQLite's own wait, which refuses it at once while another writes.
-# Turns are off (SQLite's own wait alone) when TURN_DIR is on a network file system or cannot be made.
-_NO_TURN = ("BEGIN", "SAVEPOINT", "ATTACH", "DETACH")   # (a deferred BEGIN / SAVEPOINT takes no lock yet)
 TURN_DIR = "/var/tmp/celeris-catalog-turns"     # this machine's turn files (not $TMPDIR: per job under a batch system)
-TURN_REST_S = 1.0       # a write whose turn did not come within its busy timeout still waits this long for SQLite's lock
-_turn_dirs: dict = {}   # TURN_DIR -> that folder, or "" when turns are off there (checked once per process)
 _turn_conns = weakref.WeakSet()     # connections with open turn files (a forked child forgets them)
 
 
@@ -431,25 +258,6 @@ def turn_dir() -> str:
     if got is None:
         got = _turn_dirs[d] = _check_turn_dir(d)
     return got
-
-
-def _check_turn_dir(d: str) -> str:
-    """d when it can hold the turn files: a folder (not a link) on a local file system this user can add files to,
-    made 1777 when missing (every user adds files, none removes another's); "" otherwise."""
-    import stat
-    try:
-        if fsinfo.on_network(d):
-            return ""
-        try:
-            os.mkdir(d, 0o1777)
-            os.chmod(d, 0o1777)                       # (whatever the umask)
-        except FileExistsError:
-            pass
-        if not stat.S_ISDIR(os.lstat(d).st_mode) or fsinfo.on_network(d) or not os.access(d, os.W_OK | os.X_OK):
-            return ""
-    except OSError:
-        return ""
-    return d
 
 
 def _turn_base(key: str) -> str:
@@ -476,38 +284,6 @@ def _turn_open(key: str):
     return tuple(fds)
 
 
-def _turn_file(path: str):
-    """A turn file opened read-only (a flock needs no more), made 0644 if missing; an existing one opened without
-    O_CREAT (in a sticky folder Linux's fs.protected_regular refuses O_CREAT on another user's file). Never through a
-    link, never anything but a regular file (a FIFO there would block the open). None when it cannot be opened."""
-    import stat
-    flags = os.O_RDONLY | os.O_CLOEXEC | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0)
-    for _ in range(3):
-        try:
-            fd = os.open(path, flags)
-        except FileNotFoundError:
-            try:
-                fd = os.open(path, flags | os.O_CREAT | os.O_EXCL, 0o644)
-            except FileExistsError:
-                continue                              # (made by another process just now: opened as it is)
-            except OSError:
-                return None
-            try:
-                os.fchmod(fd, 0o644)                  # (the umask may have taken read away from other users)
-            except OSError:
-                pass
-        except OSError:
-            return None
-        try:
-            if stat.S_ISREG(os.fstat(fd).st_mode):
-                return fd
-        except OSError:
-            pass
-        os.close(fd)
-        return None
-    return None
-
-
 def _flock_until(fd, end: float, once: bool = False) -> bool | None:
     """flock fd (exclusive), looking again every TURN_POLL_S until monotonic time `end`: True taken, False not in time,
     None when the folder has no flock."""
@@ -526,49 +302,15 @@ def _flock_until(fd, end: float, once: bool = False) -> bool | None:
         time.sleep(random.uniform(*TURN_POLL_S))
 
 
-def _unlock(fd):
-    if fd is None:
-        return
-    try:
-        import fcntl
-        fcntl.flock(fd, fcntl.LOCK_UN)
-    except (ImportError, OSError):
-        pass
-
-
-def _takes_write_lock(sql: str) -> bool:
-    if not _writes(sql):
-        return False
-    words = sql.lstrip().upper().split(None, 2)
-    if words and words[0] in _NO_TURN:
-        return words[0] == "BEGIN" and len(words) > 1 and words[1].rstrip(";") in ("IMMEDIATE", "EXCLUSIVE")
-    return True
-
-
-def _readers(c):
-    r = c._turn_readers
-    if r is None:
-        r = c._turn_readers = weakref.WeakSet()
-    return r
-
-
-def _reads_open(c, cur=None) -> bool:
-    """c has a cursor other than cur with rows still to read (its statement holds SQLite's shared lock)."""
-    r = getattr(c, "_turn_readers", None)
-    return bool(r) and any(x is not cur and x._reading for x in list(r))
-
-
-def _busy_wait(c, seconds: float):
-    try:                                              # (sqlite3's own execute: no gate, no turn for a local setting)
-        sqlite3.Connection.execute(c, f"PRAGMA busy_timeout={max(0, int(seconds * 1000))}")
-    except sqlite3.Error:
-        pass
-
-
 def _write(c, cur, sql, run, *args):
     """run(*args) - a statement of c through cursor cur - after taking this machine's writer's turn when the statement
     takes SQLite's write lock (_turn_take); the turn given back when c's transaction has ended (_turn_done)."""
     took = None
+    lk = getattr(c, "_lease", None)
+    if lk is not None and not c._in_gate and _takes_write_lock(sql):       # (another machine's lease: refused, nothing
+        msg = take_lease(_root_of(lk))                                      # written)
+        if msg:
+            raise CatalogRefused(msg)
     try:
         took = _turn_take(c, sql, cur)
         if took is None or took is True:
@@ -635,58 +377,6 @@ def _turn_take(c, sql: str, cur=None):
     return max(end - time.monotonic(), min(TURN_REST_S, wait))
 
 
-# Reads take no turn (in the rollback journal they wait only while a writer commits, not for its whole transaction),
-# but SQLite's growing pause starves them the same way once writers follow each other at once: on GPFS with the turn,
-# one of four writers' SELECT waited out 30 s in 1 of 3 runs. So a plain read on such a connection asks SQLite with a
-# 2 ms timeout and looks again after 1-4 ms for the first READ_FAST_S, then after 10-20 ms (each look is a lock request
-# to the network file system), until the busy timeout.
-READ_LOOK_MS = 2
-READ_FAST_S = 0.05
-READ_POLL_S = (0.010, 0.020)
-
-
-def _plain_read(c, sql: str) -> bool:
-    if getattr(c, "_turn", None) is None or c._turn_held or c._in_gate:
-        return False
-    w = sql.lstrip()[:7].upper()
-    return w.startswith(("SELECT", "WITH")) and not _writes(sql)
-
-
-def _read_polled(c, run, sql, parameters):
-    import random
-    wait = float(c._turn_wait)
-    t0 = time.monotonic()
-    _busy_wait(c, READ_LOOK_MS / 1000.0)
-    try:
-        while True:
-            try:
-                return run(sql, parameters)
-            except sqlite3.OperationalError as e:
-                now = time.monotonic() - t0
-                if not busy(e) or now >= wait:
-                    raise
-            time.sleep(random.uniform(*(TURN_POLL_S if now < READ_FAST_S else READ_POLL_S)))
-    finally:
-        _busy_wait(c, wait)
-
-
-def _turn_done(c):
-    """The turn given back when c's transaction has ended (its statement ran outside one, or committed / rolled back)."""
-    if not getattr(c, "_turn_held", False):
-        return
-    try:
-        if c.in_transaction:
-            return
-    except sqlite3.Error:                             # (closed)
-        pass
-    _turn_release(c)
-
-
-def _turn_release(c):
-    c._turn_held = False
-    _unlock(c._turn_fd)
-
-
 def _turn_close(c):
     _turn_release(c)
     fds, c._turn_fd, c._turn_qfd = (c._turn_fd, c._turn_qfd), None, None
@@ -727,29 +417,6 @@ def _gate(c, sql: str):
     _leave_wal(c, *g)
 
 
-def _switch(c, want: str, busy_ms: int, wait_ms: int = 0) -> str:
-    """One attempt to put the file in journal mode `want` (SQLite takes it only with no other connection holding the
-    file, checkpointing a WAL first): the mode it is in after."""
-    c._in_gate = True
-    try:
-        c.execute(f"PRAGMA busy_timeout={int(wait_ms)}")
-        try:
-            return str(c.execute(f"PRAGMA journal_mode={want.upper()}").fetchone()[0]).lower()
-        except sqlite3.OperationalError as e:
-            c._switch_error = str(e)
-            try:                                     # (refused: the mode it is still in)
-                return str(c.execute("PRAGMA journal_mode").fetchone()[0]).lower()
-            except sqlite3.Error:
-                return ""
-        finally:
-            try:
-                c.execute(f"PRAGMA busy_timeout={int(busy_ms)}")
-            except sqlite3.Error:
-                pass
-    finally:
-        c._in_gate = False
-
-
 def _who_holds(db_path: str) -> str:
     """The processes holding the catalog, as words for a message: /proc (this machine, this user) and the owner record."""
     out = []
@@ -773,7 +440,7 @@ def _leave_wal(c, db_path: str, busy_ms: int):
     ends its transaction in seconds). Done: the write goes on. Not done: CatalogRefused naming the holder - nothing was
     written - and further writes of this process are refused at once for REFUSE_HOLD_S."""
     key = os.path.abspath(db_path)
-    msg = wal_refusal(key)
+    msg = wal_refusal(key) or (take_lease(_root_of(key)) if getattr(c, "_lease", None) else "")
     if msg:
         raise CatalogRefused(msg)
     lk = _waiter_lock(key)                           # one waiter per machine: another one waiting too would hold the
@@ -806,30 +473,6 @@ def _waiter_path(key: str) -> str:
     if not d:
         return os.path.join(os.path.dirname(os.path.realpath(key)), CATALOG_SWITCH)
     return os.path.join(d, f"{hashlib.sha1(os.path.realpath(key).encode()).hexdigest()[:16]}.switch")
-
-
-def _open_shared(path: str):
-    """A file of the shared temporary folder for reading and writing, made 0666 so other users' processes open it too;
-    an existing one opened without O_CREAT (fs.protected_regular refuses O_CREAT on another user's file in a sticky
-    folder). None when it cannot be opened (PermissionError: another user's file without write permission)."""
-    for _ in range(3):
-        try:
-            fd = os.open(path, os.O_RDWR)
-        except FileNotFoundError:
-            try:
-                fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o666)
-            except FileExistsError:
-                continue                              # (made by another process just now: opened as it is)
-            except OSError:
-                return None
-            try:
-                os.fchmod(fd, 0o666)                  # (the umask took group / other write away)
-            except OSError:
-                pass
-        except OSError:
-            return None
-        return os.fdopen(fd, "r+", encoding="utf-8")
-    return None
 
 
 def _waiter_lock(key: str):
@@ -904,12 +547,15 @@ def prepare(c: sqlite3.Connection, db_path: str, busy_s: float = BUSY_S) -> str:
     the file cannot be read: the caller's first query then says why)."""
     key = os.path.abspath(db_path)
     want = journal_for(db_path)
+    if isinstance(c, Connection) and on_network(db_path):
+        c._lease = key
     try:
         cur = str(c.execute("PRAGMA journal_mode").fetchone()[0]).lower()
     except sqlite3.DatabaseError:
         return ""
     busy_ms = int(busy_s * 1000)
-    if cur != want and cur in ("wal", "delete", "truncate", "persist"):
+    if cur != want and cur in ("wal", "delete", "truncate", "persist") and not (
+            getattr(c, "_lease", None) and take_lease(_root_of(key))):     # (a switch writes the file: lease first)
         cur = _switch(c, want, busy_ms)
     if cur == "wal" and want != "wal":
         _pending.add(key)
@@ -930,12 +576,6 @@ def prepare(c: sqlite3.Connection, db_path: str, busy_s: float = BUSY_S) -> str:
     if cur in ("delete", "truncate", "persist") and isinstance(c, Connection):     # (writers take turns)
         c._turn, c._turn_wait = key, float(busy_s)
     return cur
-
-
-def busy(e: BaseException) -> bool:
-    """The error of a statement that waited BUSY_S for another connection's lock ("database is locked" / "busy")."""
-    m = str(e).lower()
-    return isinstance(e, sqlite3.OperationalError) and ("locked" in m or "busy" in m)
 
 
 def connect(db_path: str, timeout: float = BUSY_S, readonly: bool = False, create: bool = True,
@@ -959,35 +599,6 @@ def connect(db_path: str, timeout: float = BUSY_S, readonly: bool = False, creat
     return c
 
 
-def schema_needed(c: sqlite3.Connection, script: str) -> bool:
-    """A schema script (CREATE ... IF NOT EXISTS) would make something the file lacks: run it only then (it counts as
-    a write, which a catalog still in WAL on a network file system has to wait for)."""
-    import re
-    names = set(re.findall(r"CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX)\s+IF\s+NOT\s+EXISTS\s+(\w+)", script, re.I))
-    try:
-        have = {r[0] for r in c.execute("SELECT name FROM sqlite_master")}
-    except sqlite3.DatabaseError:
-        return True
-    return not names <= have
-
-
-def journal_mode(db_path: str) -> str:
-    """The journal mode the catalog file is in now ("" when it cannot be read)."""
-    try:
-        c = sqlite3.connect(_ro_uri(db_path), uri=True, timeout=5)
-        try:
-            return str(c.execute("PRAGMA journal_mode").fetchone()[0]).lower()
-        finally:
-            c.close()
-    except sqlite3.Error:
-        return ""
-
-
-# ---------------------------------------------------------------------------------------------- who may write
-_refusals: dict = {}        # root -> (monotonic time, message)
-_owners: dict = {}          # root -> (mtime_ns, record)
-
-
 def owner(root: str) -> dict | None:
     """The record of the dashboard serving the project (network file systems only), None without one."""
     p = os.path.join(root, OWNER)
@@ -1009,11 +620,6 @@ def _owner_live(rec: dict | None) -> bool:
     return time.time() - float(rec.get("beat") or 0) < OWNER_STALE_S
 
 
-def damaged(root: str) -> dict | None:
-    """The damage record of a project's catalog (catalog-damaged.json), None when none is recorded."""
-    return _read_json(os.path.join(root, DAMAGED))
-
-
 def _refusal_now(root: str) -> str:
     d = damaged(root)
     if d:
@@ -1021,11 +627,22 @@ def _refusal_now(root: str) -> str:
                 f"nothing is written to it until it is repaired - the dashboard's Repair button, "
                 f"`celeris repair-catalog {root}`, or cel.open(...).repair_catalog()")
     r = _read_json(os.path.join(root, REPAIRING))
-    if r and _alive(r):
-        return (f"the project catalog of {root} is being repaired (pid {r.get('pid')} on {r.get('host')}): "
-                "try again when it has finished")
-    if (os.environ.get(LEASE_ENV) or "").strip().lower() in ("off", "0", "no", "false"):
+    if r and _marker_live(r):
+        return (f"the project catalog of {root} is being repaired (pid {r.get('pid')} on {r.get('host')}): try again "
+                f"when it has finished. If that repair was stopped, its marker lapses {int(REPAIR_STALE_S // 60)} min "
+                f"after its last sign of life ({_marker_age(r)} s ago); then run `celeris repair-catalog {root}` if the "
+                "catalog is still recorded as damaged")
+    if _lease_off():
         return ""
+    if on_network(os.path.join(root, DB_NAME)):      # (the writer lease comes first: its machine writes, a dashboard
+        rec = writer_lease(root)                     # of another machine included waits until its holders have ended)
+        if rec and _lease_live(rec):
+            return "" if rec.get("host") == _host() else _lease_words(root, rec)
+    return _owner_refusal(root)
+
+
+def _owner_refusal(root: str) -> str:
+    """Why this process may not write: a live dashboard of another machine serves the project ("" when none)."""
     o = owner(root)
     if o and o.get("host") != _host() and _owner_live(o) and on_network(os.path.join(root, DB_NAME)):
         url = f" at {o['url']}" if o.get("url") else ""
@@ -1048,8 +665,304 @@ def write_refusal(root: str) -> str:
     return msg
 
 
-def _forget(root: str):
-    _refusals.pop(os.path.abspath(root), None)
+# ---------------------------------------------------------------------------------------------- the writer lease
+# A catalog on a network file system is written from one machine at a time. SQLite's rollback journal relies on file
+# locks, and on some network file systems (BeeGFS as mounted on a cluster) a lock taken on one machine
+# is not seen on another: processes of two machines writing one catalog (API scripts, CLI, MCP; no dashboard) got
+# "database disk image is malformed" within 18 s. So the first write of a process takes the project's writer lease
+# (<project>/.catalog-writer.json: machine, user, the processes of that machine holding it, a beat) - made exclusively
+# when there is none, joined when it is this machine's, taken over when another machine's beat is older than
+# WRITER_STALE_S - and renews it every OWNER_BEAT_S from a thread while the process lives; its end takes the process off
+# the record (the last one removes it). A process of another machine is refused (write_refusal / take_lease), a
+# dashboard of another machine too: the lease comes before the owner record (a holder giving it up while one of its
+# transactions was still open would let two machines write). Processes of a machine without the lease are refused
+# while a dashboard of another machine serves the project (the owner record), as before.
+_lease_ok: dict = {}        # root -> monotonic time this process last saw its machine holding the lease
+_lease_beats: dict = {}     # root -> this process's beat thread
+_lease_mu = threading.Lock()
+_lease_idle: set = set()    # projects a dashboard stopped serving: the lease goes at the first beat after a beat's time
+#                             with no write (not at once: one of its requests may still be in a transaction)
+
+
+def _lease_off() -> bool:
+    return (os.environ.get(LEASE_ENV) or "").strip().lower() in ("off", "0", "no", "false")
+
+
+def writer_lease(root: str) -> dict | None:
+    """The writer lease record of a project's catalog (network file systems), None without one."""
+    return _read_json(os.path.join(os.path.abspath(root), WRITER))
+
+
+def _lease_live(rec: dict | None) -> bool:
+    """A lease record still held: on this machine by a process that runs, on another by a beat younger than
+    WRITER_STALE_S (another machine's processes cannot be looked at)."""
+    if not rec:
+        return False
+    if rec.get("host") == _host():
+        return any(_alive(dict(h, host=rec["host"])) for h in rec.get("holders") or [])
+    try:
+        return time.time() - float(rec.get("beat") or 0) < WRITER_STALE_S
+    except (TypeError, ValueError):
+        return False
+
+
+def _lease_words(root: str, rec: dict) -> str:
+    try:
+        age = max(0, int(time.time() - float(rec.get("beat") or 0)))
+    except (TypeError, ValueError):
+        age = 0
+    pids = ", ".join(str(h.get("pid")) for h in (rec.get("holders") or [])[:5])
+    return (f"the project catalog of {root} is being written by processes on {rec.get('host')} (user "
+            f"{rec.get('user') or '?'}, pid {pids or '?'}); it lies on a network file system, where two machines writing "
+            f"it can corrupt it, so this process on {_host()} only reads it: run this on {rec.get('host')}, or wait until "
+            f"those processes have ended (the lease lapses {int(WRITER_STALE_S // 60)} min after its last renewal, "
+            f"{age} s ago; {LEASE_ENV}=off overrides this check)")
+
+
+def lease_refusal(root: str) -> str:
+    """Why this process may not write the catalog because another machine holds its writer lease ("" when it may)."""
+    root = os.path.abspath(root)
+    if _lease_off() or not on_network(os.path.join(root, DB_NAME)):
+        return ""
+    rec = writer_lease(root)
+    if rec and rec.get("host") != _host() and _lease_live(rec):
+        return _lease_words(root, rec)
+    return ""
+
+
+@contextlib.contextmanager
+def _lease_lock(root: str):
+    """This machine's processes change the lease record one at a time (a flock on WRITER_LOCK: seen by the processes
+    of one machine, which is all it has to order; without flock there, no lock)."""
+    fd = None
+    try:
+        fd = os.open(os.path.join(root, WRITER_LOCK), os.O_RDWR | os.O_CREAT, 0o666)
+    except OSError:
+        pass
+    got = False
+    if fd is not None:
+        from .dashboards import _try_lock, _unlock
+        t0 = time.monotonic()
+        try:
+            while not (got := _try_lock(fd)):
+                if time.monotonic() - t0 > 30.0:
+                    os.close(fd)
+                    raise CatalogRefused(f"the writer lease record of {root} is held locked by another process of this "
+                                         "machine: nothing was written, try again")
+                time.sleep(0.01)
+        except OSError:                              # (no flock in this folder: no lock)
+            got = False
+    try:
+        yield
+    finally:
+        if fd is not None:
+            if got:
+                _unlock(fd)
+            os.close(fd)
+
+
+def _lease_create(p: str, rec: dict) -> bool:
+    """rec written to p only if p does not exist (a hard link of a finished file; O_EXCL where links are not
+    supported): whether it was written."""
+    body = json.dumps(rec, default=str)
+    tmp = f"{p}.tmp{os.getpid()}_{threading.get_ident()}"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(body)
+            f.flush()
+            os.fsync(f.fileno())
+        try:
+            os.link(tmp, p)
+            return True
+        except FileExistsError:
+            return False
+        except OSError:
+            try:
+                fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            except FileExistsError:
+                return False
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(body)
+            return True
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+
+
+def _me_holder() -> dict:
+    return dict(pid=os.getpid(), start=_proc_start(os.getpid()))
+
+
+def _lease_renew(root: str, add: bool = True) -> bool:
+    """This machine's lease record renewed: dead processes dropped, this one added (add) or taken off (not add; the
+    record removed when no holder is left). False when the record is not this machine's (gone or another's)."""
+    p = os.path.join(root, WRITER)
+    me = _me_holder()
+    with _lease_lock(root):
+        rec = _read_json(p)
+        if not rec or rec.get("host") != _host():
+            return False
+        if add and not _beat_fresh(rec, WRITER_STALE_S):    # (lapsed: another machine may be taking it over now -
+            return False                                    # taken again by the rename-aside path, never rewritten)
+        hs = [h for h in rec.get("holders") or [] if not (h.get("pid") == me["pid"] and h.get("start") == me["start"])
+              and _alive(dict(h, host=rec["host"]))]
+        if add:
+            hs.append(me)
+        if not hs:
+            with contextlib.suppress(OSError):
+                os.remove(p)
+            return True
+        rec.update(holders=hs, beat=time.time())
+        _write_json(p, rec)
+        return True
+
+
+def _beat_fresh(rec: dict, within: float) -> bool:
+    try:
+        return time.time() - float(rec.get("beat") or 0) < within
+    except (TypeError, ValueError):
+        return False
+
+
+def _lease_take(root: str) -> str:
+    p = os.path.join(root, WRITER)
+    me = _me_holder()
+    for _ in range(5):
+        rec = _read_json(p)
+        if rec is None:
+            if os.path.exists(p):                     # (unreadable: an old torn file is stale, a new one is being made)
+                try:
+                    old = time.time() - os.stat(p).st_mtime > WRITER_STALE_S
+                except OSError:
+                    continue
+                if not old:
+                    time.sleep(0.05)
+                    continue
+                rec = {}
+            else:
+                msg = _owner_refusal(root)            # (a dashboard of another machine serves it: no new lease here -
+                if msg:                               # the first of the two to hold the project keeps it)
+                    return msg
+                new = dict(host=_host(), user=_user(), since=time.time(), beat=time.time(), holders=[me])
+                if _lease_create(p, new):
+                    return ""
+                continue
+        if rec and rec.get("host") == _host() and _beat_fresh(rec, WRITER_STALE_S):
+            hs = rec.get("holders") or []
+            mine = any(h.get("pid") == me["pid"] and h.get("start") == me["start"] for h in hs)
+            if not mine and not any(_alive(dict(h, host=rec["host"])) for h in hs):
+                msg = _owner_refusal(root)            # (its holders all ended: a new lease, not joined past a
+                if msg:                               # dashboard of another machine)
+                    return msg
+            if (mine and _beat_fresh(rec, OWNER_BEAT_S)) or _lease_renew(root):
+                return ""
+            continue
+        if rec and rec.get("host") != _host() and _lease_live(rec):
+            return _lease_words(root, rec)
+        msg = _owner_refusal(root)
+        if msg:
+            return msg
+        aside = f"{p}.stale{os.getpid()}_{threading.get_ident()}"      # a lapsed lease (another machine's, or this
+        try:                                                           # one's after 10 min without a beat): set aside
+            #                                                            (one rename wins), checked, then made ours
+            os.rename(p, aside)
+        except OSError:
+            continue
+        if (_read_json(aside) or {}) != (rec or {}):  # (taken and renewed in between by another machine: put back)
+            with contextlib.suppress(OSError):
+                os.link(aside, p)
+        with contextlib.suppress(OSError):
+            os.remove(aside)
+    return (f"the writer lease of the project catalog of {root} could not be taken (other processes change it at the "
+            "same moment): nothing was written, try again")
+
+
+def _lease_beat(root: str):
+    while True:
+        time.sleep(OWNER_BEAT_S)
+        with _lease_mu:                                 # (a release meanwhile: never renewed or taken again after it)
+            if _lease_beats.get(root) is not threading.current_thread():
+                return
+            if root in _lease_idle and time.monotonic() - _lease_ok.get(root, 0.0) > OWNER_BEAT_S:
+                _lease_idle.discard(root)
+                _lease_beats.pop(root, None)
+                _lease_ok.pop(root, None)
+                with contextlib.suppress(Exception):
+                    _lease_renew(root, add=False)
+                return
+            try:
+                ok = _lease_renew(root)
+            except Exception:                           # noqa: BLE001 - the beat must keep running
+                ok = True
+            if not ok:
+                try:
+                    ok = not _lease_take(root)
+                except Exception:                       # noqa: BLE001
+                    ok = False
+            if not ok:
+                _lease_ok.pop(root, None)
+                _lease_beats.pop(root, None)
+                return
+
+
+def take_lease(root: str) -> str:
+    """Before this process writes the catalog (the write gate: a statement that takes SQLite's write lock): the
+    project's writer lease taken or joined for this machine ("" - and renewed from a thread while the process lives),
+    or why not (another machine holds it). Only on network file systems; looked at again after CHECK_TTL_S."""
+    root = os.path.abspath(root)
+    t = _lease_ok.get(root)                           # (first: on_network stats the path - every write statement
+    if t is not None and time.monotonic() - t < CHECK_TTL_S:    # comes here)
+        return ""
+    if _lease_off() or not on_network(os.path.join(root, DB_NAME)):
+        return ""
+    with _lease_mu:                                   # (a release by another thread cannot come between the take and
+        _lease_idle.discard(root)                     # its record here)
+        msg = _lease_take(root)
+        if msg:
+            _lease_ok.pop(root, None)
+        else:
+            _lease_ok[root] = time.monotonic()
+            if root not in _lease_beats:
+                th = threading.Thread(target=_lease_beat, args=(root,), daemon=True, name="catalog-lease")
+                _lease_beats[root] = th
+                th.start()
+    if msg:
+        _forget(root)
+    return msg
+
+
+def release_lease(root: str):
+    """This process takes itself off the project's writer lease (the last holder removes it); its beat stops."""
+    root = os.path.abspath(root)
+    with _lease_mu:
+        had = _lease_beats.pop(root, None) is not None
+        _lease_ok.pop(root, None)
+        if had:                                       # (a process that never took it leaves no file behind)
+            with contextlib.suppress(Exception):
+                _lease_renew(root, add=False)
+
+
+def _lease_release_all():
+    for root in list(_lease_beats):
+        release_lease(root)
+
+
+def _lease_forget_in_fork():
+    """A forked child holds no lease of its parent's (its beat thread did not come along): its first write joins. Its
+    mutex is a new one (another thread of the parent may have held it at the fork)."""
+    global _lease_mu, _marker_mu
+    _lease_mu = threading.Lock()
+    _marker_mu = threading.Lock()
+    _lease_ok.clear()
+    _lease_beats.clear()
+    _lease_idle.clear()
+    _marker_beats.clear()
+
+
+import atexit  # noqa: E402
+atexit.register(_lease_release_all)
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_lease_forget_in_fork)
 
 
 def hold(root: str, url: str = "", local: bool = False) -> bool:
@@ -1163,6 +1076,9 @@ def release(root: str):
         except OSError:
             pass
     _owners.pop(os.path.abspath(root), None)
+    with _lease_mu:                                  # (and its writer lease, once its writes have stopped: a dashboard
+        if os.path.abspath(root) in _lease_beats:    # that keeps running holds none)
+            _lease_idle.add(os.path.abspath(root))
 
 
 def _user() -> str:
@@ -1300,10 +1216,6 @@ def clear_damaged(root: str):
     _forget(root)
 
 
-_opened: dict = {}          # (root, inode) -> problems found at open (once per process)
-_suspected: dict = {}       # root -> monotonic time of the last check after an error
-
-
 def check_on_open(root: str) -> list[str]:
     """quick_check of a project's catalog when a dashboard or cel.open opens it (once per process and file); a damaged
     one is recorded (mark_damaged). Returns its problems ([]: sound)."""
@@ -1340,76 +1252,6 @@ def suspect(root: str, err: BaseException | str = ""):
         mark_damaged(root, probs + ([f"seen as: {err}"] if err else []), "quick_check after an error")
 
 
-# ---------------------------------------------------------------------------------------------- backups
-def backup_dir(root: str) -> str:
-    return os.path.join(os.path.abspath(root), BACKUPS)
-
-
-def backups(root: str) -> list[tuple[float, str]]:
-    """[(time, path)] of the project's catalog backups, newest first (time from the name; backups of one second
-    by their counter, project-YYYYmmdd-HHMMSS-N.db after project-YYYYmmdd-HHMMSS.db)."""
-    out = []
-    for p in glob.glob(os.path.join(backup_dir(root), "project-*.db")):
-        k = _backup_key(p)
-        if k is not None:
-            out.append((k, p))
-    return [(k[0], p) for k, p in sorted(out, reverse=True)]
-
-
-def _backup_key(p: str):
-    """(time, counter) of a backup's name: project-YYYYmmdd-HHMM[SS][-N].db; None for another name."""
-    n = os.path.basename(p)[len("project-"):-len(".db")]
-    k = 0
-    head, sep, tail = n.rpartition("-")
-    if sep and head.count("-") == 1 and tail.isdigit() and len(tail) < 4:
-        n, k = head, int(tail)
-    # The format by the exact width: strptime's fields are variable-width, so "%H%M%S" also reads "1234" (12:34) as
-    # 12:03:04.
-    day, _, clock = n.partition("-")
-    fmt = {6: "%Y%m%d-%H%M%S", 4: "%Y%m%d-%H%M"}.get(len(clock)) if len(day) == 8 and clock.isdigit() else None
-    if fmt is None:
-        return None
-    try:
-        return time.mktime(time.strptime(n, fmt)), k
-    except ValueError:
-        return None
-
-
-def _backup_name(d: str) -> str:
-    """A backup name not in d yet: project-YYYYmmdd-HHMMSS.db, then -2, -3, ... within one second (a backup never
-    replaces another: a pre-repair copy once overwrote the last good one of the same minute)."""
-    base = time.strftime("project-%Y%m%d-%H%M%S")
-    name, k = base + ".db", 1
-    while os.path.lexists(os.path.join(d, name)):
-        k += 1
-        name = f"{base}-{k}.db"
-    return name
-
-
-def _newest_mtime(root: str) -> float:
-    try:
-        return max(os.path.getmtime(p) for p in (os.path.join(backup_dir(root), x) for x in os.listdir(backup_dir(root)))
-                   if os.path.basename(p).startswith("project-") and p.endswith(".db"))
-    except (OSError, ValueError):
-        return 0.0
-
-
-def _mtime(p: str):
-    """A file's mtime, None when it is not there: a -wal / -journal file goes when its last connection closes, also
-    between a look and a stat."""
-    try:
-        return os.path.getmtime(p)
-    except OSError:
-        return None
-
-
-def _catalog_mtime(db: str) -> float:
-    return max((m for m in (_mtime(p) for p in (db, db + "-wal", db + "-journal")) if m is not None), default=0.0)
-
-
-_backup_lock = threading.Lock()
-
-
 def backup(root: str, min_gap_s: float = 0.0, if_changed: bool = False, full: bool = False, log=None) -> str | None:
     """A consistent copy of the catalog into backups/project-YYYYmmdd-HHMMSS[-N].db (online backup API to this machine's
     disk, checked there - integrity_check when full, else quick_check -, copied in under a temporary name and
@@ -1424,7 +1266,7 @@ def backup(root: str, min_gap_s: float = 0.0, if_changed: bool = False, full: bo
     have = backups(root)
     if min_gap_s and have and time.time() - have[0][0] < min_gap_s:     # (the name's time: this machine's clock)
         return None
-    if if_changed and newest and _catalog_mtime(db) <= newest:
+    if if_changed and newest and _catalog_mtime_ns(db) <= newest:
         return None
     if not _backup_lock.acquire(blocking=False):
         return None
@@ -1444,7 +1286,9 @@ def backup(root: str, min_gap_s: float = 0.0, if_changed: bool = False, full: bo
         s = sqlite3.connect(_ro_uri(db), uri=True, timeout=60)     # (read-only: a backup never writes the catalog)
         t = sqlite3.connect(tmp)
         try:
-            s.backup(t)
+            taken = _catalog_mtime_ns(db)            # (the catalog's time when the snapshot starts: the backup file
+            s.backup(t)                              # gets it: else a commit during the check / copy would be
+            #                                          taken as backed up, the backup file's own time being later)
             t.execute("PRAGMA journal_mode=DELETE")         # (one file: no -wal beside the copy)
             t.commit()
             rows = t.execute(f"PRAGMA {'integrity_check' if full else 'quick_check'}(20)").fetchall()
@@ -1465,6 +1309,8 @@ def backup(root: str, min_gap_s: float = 0.0, if_changed: bool = False, full: bo
         shutil.copyfile(tmp, part)
         with open(part, "rb+") as f:
             os.fsync(f.fileno())
+        if taken:
+            os.utime(part, ns=(taken, taken))        # (if_changed compares the catalog's time with this)
         name = _backup_name(d)                       # (again: never over a backup made meanwhile)
         dst = os.path.join(d, name)
         pathmap.replace(part, dst)
@@ -1487,10 +1333,6 @@ def backup(root: str, min_gap_s: float = 0.0, if_changed: bool = False, full: bo
         _backup_lock.release()
 
 
-def _auto_off() -> bool:
-    return (os.environ.get(BACKUP_ENV) or "").strip().lower() in ("off", "0", "no", "false")
-
-
 def after_job(root: str):
     """A job ended: a backup unless one is younger than AFTER_JOB_S (never fails the caller)."""
     if _auto_off():
@@ -1501,11 +1343,6 @@ def after_job(root: str):
         pass
 
 
-def last_full_check(root: str) -> float:
-    d = _read_json(os.path.join(backup_dir(root), "last_check.json")) or {}
-    return float(d.get("time") or 0)
-
-
 def care(root: str, log=None) -> str | None:
     """The dashboard's periodic call: a backup every BACKUP_EVERY_S when the catalog changed, with a full
     integrity_check of the copy once FULL_CHECK_S has passed since the last one."""
@@ -1513,26 +1350,6 @@ def care(root: str, log=None) -> str | None:
         return None
     full = time.time() - last_full_check(root) >= FULL_CHECK_S
     return backup(root, min_gap_s=0 if full else BACKUP_EVERY_S, if_changed=not full, full=full, log=log)
-
-
-def prune(root: str) -> list[str]:
-    """Remove the backups beyond the newest KEEP_RECENT and the newest of each of the last KEEP_DAYS days."""
-    have = backups(root)
-    keep = {p for _, p in have[:KEEP_RECENT]}
-    now, days = time.time(), {}
-    for t, p in have:                                 # (newest first: the first of a day is its newest)
-        if now - t < KEEP_DAYS * 86400:
-            days.setdefault(time.strftime("%Y%m%d", time.localtime(t)), p)
-    keep |= set(days.values())
-    gone = []
-    for _, p in have:
-        if p not in keep:
-            try:
-                os.remove(p)
-                gone.append(p)
-            except OSError:
-                pass
-    return gone
 
 
 def latest_intact(root: str, skip=()) -> str | None:
@@ -1591,27 +1408,6 @@ def holders(db_path: str) -> list[int]:
     return out
 
 
-def _schema(c: sqlite3.Connection):
-    from . import audit, mapcatalog, project, stars
-    c.executescript(project.SCHEMA + mapcatalog.SCHEMA + stars.SCHEMA + audit.SCHEMA)
-
-
-def _tables(c: sqlite3.Connection) -> list[str]:
-    return [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' "
-                                    "ORDER BY name")]
-
-
-PER_MOVIE_T = ("micrographs", "picks", "chunks")
-MAP_T = ("maps", "maps_indexed")              # made again from the files (mapcatalog.sync): never copied back
-
-
-def _cols(c: sqlite3.Connection, t: str, db: str = "main") -> list[str]:
-    try:
-        return [r[1] for r in c.execute(f"PRAGMA {db}.table_info({t})")]
-    except sqlite3.DatabaseError:
-        return []
-
-
 def _sqlite_cli() -> str | None:
     """The sqlite3 program when it has .recover (3.29 or later, and built with it: conda's 3.50.2 shell answers
     "unknown command" - so the command itself is tried on an empty database)."""
@@ -1650,199 +1446,43 @@ def _recover_cli(src: str, dst: str, log=print) -> bool:
     return True
 
 
-def _salvage_table(c: sqlite3.Connection, t: str, cols: list[str]) -> list[tuple]:
-    """Every row of t that can still be read, by rowid ranges: a damaged page loses the rows on it, the scan jumps
-    past it (probing ever larger rowid steps) and goes on."""
-    out, nxt = [], 0                                  # (rowids here are positive: INTEGER PRIMARY KEY / implicit, from 1)
-    q = f"SELECT rowid, {', '.join(cols)} FROM {t} WHERE rowid > ? ORDER BY rowid"
-    while True:
-        try:
-            for row in c.execute(q, (nxt,)):
-                out.append(tuple(row[1:]))
-                nxt = row[0]
-            return out
-        except sqlite3.DatabaseError:
-            step, found = 1, False
-            while nxt + step < (1 << 62):
-                try:
-                    r = c.execute(f"SELECT rowid FROM {t} WHERE rowid > ? ORDER BY rowid LIMIT 1",
-                                  (nxt + step,)).fetchone()
-                except sqlite3.DatabaseError:
-                    step *= 4
-                    continue
-                if r is None:
-                    return out
-                nxt, found = int(r[0]) - 1, True
-                break
-            if not found:
-                return out
+REPAIR_STALE_S = OWNER_STALE_S     # a repair marker of another machine without a beat this long: a dead repair's
+_marker_beats: dict = {}           # root -> Event that ends this process's repair marker beat
 
 
-def _recover_py(src: str, dst: str) -> None:
-    s = sqlite3.connect(src)
-    d = sqlite3.connect(dst)
+def _marker_age(rec: dict) -> int:
     try:
-        _schema(d)
-        for t in _tables(d):
-            cols = [k for k in _cols(d, t) if k in set(_cols(s, t))] or _cols(d, t)
-            try:
-                rows = _salvage_table(s, t, cols)
-            except sqlite3.DatabaseError:
-                rows = []
-            if rows:
-                d.executemany(f"INSERT OR IGNORE INTO {t} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
-                              rows)
-        d.commit()
-    finally:
-        s.close()
-        d.close()
+        return max(0, int(time.time() - float(rec.get("beat") or rec.get("time") or 0)))
+    except (TypeError, ValueError):
+        return 1 << 30
 
 
-def _copy_rows(fin: sqlite3.Connection, alias: str, t: str, where: str = "") -> int:
-    have = set(_cols(fin, t, alias))
-    cols = [k for k in _cols(fin, t) if k in have]
-    if not cols:
-        return 0
-    before = fin.total_changes
-    fin.execute(f"INSERT OR IGNORE INTO main.{t} ({', '.join(cols)}) SELECT {', '.join(cols)} FROM {alias}.{t} {where}")
-    return fin.total_changes - before
+def _marker_live(rec: dict | None) -> bool:
+    """A repair marker of a repair still running: on this machine its process runs (and it is younger than a day: a
+    reused pid), on another machine its beat (renewed every OWNER_BEAT_S while the repair runs) is younger than
+    REPAIR_STALE_S. Without the beat a repair killed on one machine would refuse every write from another for 24 h, and
+    a later repair there could not take its marker over."""
+    if not rec:
+        return False
+    if rec.get("host") == _host():
+        return _alive(rec) and _marker_age(rec) < 86400
+    return _marker_age(rec) < REPAIR_STALE_S
 
 
-def _file_ok(root: str, t: str, row: dict, tables: dict) -> bool:
-    """A per-micrograph row from a backup still names something on disk (else it was dropped since: not put back)."""
-    if t == "micrographs":
-        p = row.get("path") or ""
-        return os.path.exists(pathmap.join(root, p))
-    if t == "chunks":
-        p = row.get("stack_path") or ""
-        return os.path.exists(pathmap.join(root, p))
-    if t == "picks":
-        jid = int(row["job_id"])
-        if jid not in tables:
-            tables[jid] = _table_movies(root, jid, "picks")
-        return int(row["movie_id"]) in tables[jid]
-    return True
+_marker_mu = threading.Lock()      # a beat's look and write, against _unclaim's removal
 
 
-def _job_dir(root: str, jid: int) -> str | None:
-    hit = glob.glob(os.path.join(root, "jobs", f"{jid:03d}_*"))
-    return hit[0] if len(hit) == 1 else None
-
-
-def _table_movies(root: str, jid: int, name: str) -> set:
-    d = _job_dir(root, jid)
-    ix = _read_json(os.path.join(d, name, "index.json")) if d else None
-    out = set()
-    if not ix:
-        return out
-    for s in ix.get("shards") or []:
-        out.update(int(m) for m in s.get("movies") or [])
-    for p in glob.glob(os.path.join(d, name, "staging", "*.npz")):
-        try:                                          # (each file alone: one foreign name skipped, not the rest)
-            out.add(int(os.path.basename(p)[:-4]))
-        except ValueError:
-            pass
-    return out
-
-
-def _fill_from_backup(fin: sqlite3.Connection, root: str, bk: str) -> dict:
-    """Rows the recovered catalog lacks, from a backup, by primary key: the jobs (their job.json is preferred:
-    done before), movies, the per-micrograph rows of jobs that are not deleted and whose files are still there, and
-    every other table's (stars, purged files; the audit trail's entries as they were - same seq, prev and hash: never
-    rewritten -, checksums, records, signatures)."""
-    fin.execute("ATTACH DATABASE ? AS b", (bk,))     # (a private copy: repair() copies the backup first)
-    out = {}
-    try:
-        out["jobs"] = _copy_rows(fin, "b", "jobs")
-        out["movies"] = _copy_rows(fin, "b", "movies")
-        live = {int(r[0]) for r in fin.execute("SELECT id FROM main.jobs WHERE status != 'deleted'")}
-        tables: dict = {}
-        for t in ("micrographs", "picks", "chunks"):
-            cols = [k for k in _cols(fin, t) if k in set(_cols(fin, t, "b"))]
-            have = {(int(a), int(b)) for a, b in fin.execute(f"SELECT job_id, movie_id FROM main.{t}")}
-            add = []
-            for r in fin.execute(f"SELECT {', '.join(cols)} FROM b.{t}"):
-                row = dict(zip(cols, r))
-                k = (int(row["job_id"]), int(row["movie_id"]))
-                if k in have or k[0] not in live or not _file_ok(root, t, row, tables):
-                    continue
-                add.append(r)
-            if add:
-                fin.executemany(f"INSERT OR IGNORE INTO main.{t} ({', '.join(cols)}) VALUES "
-                                f"({', '.join('?' * len(cols))})", add)
-            out[t] = len(add)
-        for t in _tables(fin):
-            if t not in ("jobs", "movies") + PER_MOVIE_T + MAP_T:
-                out[t] = _copy_rows(fin, "b", t)
-        fin.commit()
-    finally:
-        fin.execute("DETACH DATABASE b")
-    return {k: v for k, v in out.items() if v}
-
-
-def _swap(root: str, new_db: str, aside: str, log=print):
-    """Put new_db (a file on this machine's disk) in place of the project's catalog: copied in under a temporary name,
-    the live catalog and its journal files renamed into aside/replaced/ (never deleted), then renamed into place."""
-    db = os.path.join(root, DB_NAME)
-    staged = f"{db}.new{os.getpid()}"
-    shutil.copyfile(new_db, staged)
-    with open(staged, "rb+") as f:
-        os.fsync(f.fileno())
-    rep = os.path.join(aside, "replaced")
-    os.makedirs(rep, exist_ok=True)
-    for s in ("-journal", "-wal", "-shm"):            # (the journals first: a stale -journal next to the new file
-        if os.path.exists(db + s):                    # would be rolled back into it)
-            pathmap.replace(db + s, os.path.join(rep, DB_NAME + s))
-    if os.path.exists(db):
-        # the live file kept by a hard link, then the new one renamed over it: project.db is never missing (renamed
-        # aside first, a reader in between - or a crash - found no catalog, and a write would have made an empty one)
-        kept = os.path.join(rep, DB_NAME)
-        try:
-            os.link(db, kept)
-        except OSError:
-            # no hard link here: BeeGFS refuses one between folders (EPERM), another file system (EXDEV), a link limit
-            # (EMLINK), none at all. A copy instead (made under a temporary name, then renamed), so project.db is still
-            # never missing; renamed aside as before only when even the copy fails (no room)
-            tmp = f"{kept}.tmp{os.getpid()}"
-            try:
-                shutil.copy2(db, tmp)
-                pathmap.replace(tmp, kept)
-            except OSError:
-                try:
-                    os.remove(tmp)
-                except OSError:
-                    pass
-                pathmap.replace(db, kept)
-    pathmap.replace(staged, db)
-    _opened.clear()
-
-
-def _new_aside(root: str, kind: str) -> str:
-    """A folder backups/<kind>-<time>[_k]/ of its own (made exclusively: two repairs never share one)."""
-    os.makedirs(backup_dir(root), exist_ok=True)
-    base = os.path.join(backup_dir(root), f"{kind}-{time.strftime('%Y%m%d-%H%M%S')}")
-    k = 1
-    while True:
-        p = base if k == 1 else f"{base}_{k}"
-        try:
-            os.mkdir(p)
-            return p
-        except FileExistsError:
-            k += 1
-
-
-def _set_aside(root: str, kind: str) -> tuple[str, list[str]]:
-    """Copies of the catalog's files in backups/<kind>-<time>/ (the originals stay where they are)."""
-    db = os.path.join(root, DB_NAME)
-    aside = _new_aside(root, kind)
-    files = []
-    for f in (db + s for s in ("", "-journal", "-wal", "-shm")):
-        try:
-            shutil.copy2(f, os.path.join(aside, os.path.basename(f)))
-        except FileNotFoundError:        # not there, or a journal its last connection removed just now
-            continue
-        files.append(f)
-    return aside, files
+def _marker_beat(root: str, me: dict, done: threading.Event):
+    p = os.path.join(root, REPAIRING)
+    while not done.wait(OWNER_BEAT_S):
+        with _marker_mu:
+            if done.is_set():
+                return
+            cur = _read_json(p)
+            if not cur or cur.get("host") != me["host"] or cur.get("pid") != me["pid"]:
+                return
+            with contextlib.suppress(OSError):
+                _write_json(p, dict(cur, beat=time.time()))
 
 
 def _claim(root: str, force: bool = False):
@@ -1853,6 +1493,8 @@ def _claim(root: str, force: bool = False):
     if o and o.get("host") != _host() and _owner_live(o) and on_network(os.path.join(root, DB_NAME)) and not force:
         raise CatalogBusy(f"the project is served by the dashboard on {o.get('host')} (pid {o.get('pid')}): repair it "
                           "there (its processes cannot be seen from this machine), or stop that dashboard first")
+    if not force:                                     # (processes of another machine writing it: not seen from here)
+        _lease_busy(root)
     p = os.path.join(root, REPAIRING)
     with _marker_lock(root):     # (the look and the take as one: a marker made but not yet written read empty - a
         for _ in range(3):       # dead repair's - and both repairs went on)
@@ -1860,19 +1502,53 @@ def _claim(root: str, force: bool = False):
                 fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
             except FileExistsError:
                 cur = _read_json(p)
-                if cur and _alive(cur) and time.time() - float(cur.get("time") or 0) < 86400:
-                    raise CatalogBusy(f"another repair of {root} runs (pid {cur.get('pid')} on {cur.get('host')})") \
-                        from None
-                try:                                     # (a repair that died: its marker taken over)
-                    os.remove(p)
+                if cur and _marker_live(cur):
+                    raise CatalogBusy(f"another repair of {root} runs (pid {cur.get('pid')} on {cur.get('host')}); if it "
+                                      f"was stopped, its marker lapses {int(REPAIR_STALE_S // 60)} min after its last "
+                                      f"sign of life ({_marker_age(cur)} s ago)") from None
+                if cur is None:                          # (unreadable: being written now, or torn - judged by its age)
+                    try:
+                        if time.time() - os.stat(p).st_mtime < REPAIR_STALE_S:
+                            raise CatalogBusy(f"another repair of {root} is taking the repair marker") from None
+                    except FileNotFoundError:
+                        continue
+                aside = f"{p}.stale{os.getpid()}_{threading.get_ident()}"   # (a repair that died: its marker set
+                try:                                     # aside - one rename wins -, checked to be the one judged, and
+                    os.rename(p, aside)                  # put back if another machine's repair took it meanwhile)
                 except OSError:
-                    pass
+                    continue
+                if _read_json(aside) != cur:
+                    with contextlib.suppress(OSError):
+                        os.link(aside, p)
+                with contextlib.suppress(OSError):
+                    os.remove(aside)
                 continue
+            me = dict(_me(), beat=time.time())
             with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(_me(), f)
+                json.dump(me, f)
+            done = threading.Event()
+            old = _marker_beats.pop(root, None)
+            if old is not None:
+                old.set()
+            _marker_beats[root] = done
+            threading.Thread(target=_marker_beat, args=(root, me, done), daemon=True, name="repair-marker").start()
             _forget(root)
+            if not force:                             # (again with the marker up: a lease taken between the look
+                try:                                  # above and the marker is seen now; later writers see the marker)
+                    _lease_busy(root)
+                except CatalogBusy:
+                    _unclaim(root)
+                    raise
             return
     raise CatalogBusy(f"could not take the repair marker {p}")
+
+
+def _lease_busy(root: str):
+    """CatalogBusy when processes of another machine hold the project's writer lease (a repair cannot see them)."""
+    w = writer_lease(root)
+    if w and w.get("host") != _host() and _lease_live(w) and on_network(os.path.join(root, DB_NAME)):
+        raise CatalogBusy(f"processes on {w.get('host')} write the project's catalog (its writer lease): repair it there, "
+                          "or when they have ended (their processes cannot be seen from this machine)")
 
 
 @contextlib.contextmanager
@@ -1901,18 +1577,6 @@ def _marker_lock(root: str):
         yield
     finally:
         f.close()
-
-
-def _unclaim(root: str):
-    """The repair marker removed - only this process's."""
-    p = os.path.join(root, REPAIRING)
-    cur = _read_json(p)
-    if cur and cur.get("host") == _host() and cur.get("pid") == os.getpid():
-        try:
-            os.remove(p)
-        except OSError:
-            pass
-    _forget(root)
 
 
 def _stop_writers(root: str, wait_s: float, force: bool, log=print) -> list[int]:
@@ -1951,9 +1615,11 @@ def repair(root: str, log=print, wait_s: float = 60.0, force: bool = False, back
     if not os.path.exists(db):
         raise FileNotFoundError(f"no catalog at {db}: rebuild-catalog makes one from the job folders")
     rep = dict(time=time.time(), root=root, host=_host(), pid=os.getpid())
-    _claim(root, force)
-    work = tempfile.mkdtemp(prefix="celeris_repair_")
+    work = tempfile.mkdtemp(prefix="celeris_repair_")    # (before the marker: a failure here leaves none beating)
+    claimed = False
     try:
+        _claim(root, force)
+        claimed = True
         _stop_writers(root, wait_s, force, log)
         aside, files = _set_aside(root, "damaged")
         rep["aside"] = os.path.relpath(aside, root)
@@ -1969,6 +1635,7 @@ def repair(root: str, log=print, wait_s: float = 60.0, force: bool = False, back
             clear_damaged(root)
             _record(root, aside, rep)
             _unclaim(root)
+            claimed = False                          # (not again in finally: another repair may hold it by then)
             rep["audit"] = _audit_event(root, "catalog.repaired", rep, log)
             return rep
         log(f"[catalog] damaged: {'; '.join(probs[:3])}")
@@ -2027,130 +1694,12 @@ def repair(root: str, log=print, wait_s: float = 60.0, force: bool = False, back
                "no intact backup to fill lost rows from")
             + (f"; {len(made)} job rows made from their job.json" if made else ""))
     finally:
-        _unclaim(root)
+        if claimed:                                   # (a refused claim: the marker is another repair's)
+            _unclaim(root)
         shutil.rmtree(work, ignore_errors=True)
     rep["audit"] = _audit_event(root, "catalog.repaired", rep, log)
     backup(root, log=log)
     return rep
-
-
-def _audit_event(root: str, action: str, rep: dict, log=print) -> dict | None:
-    """The repair / rebuild as an entry of the audit trail, appended to the chain as it now is (no entry before it is
-    changed), with that chain's verification - entries lost with a damaged page leave a gap the verification reports,
-    and the entry says so - then the head anchored again (audit.anchor). Returns the verification's summary."""
-    try:
-        from . import audit
-        from .project import Project
-        prj = Project(root)
-        ver = audit.verify(prj)
-        chain = dict(ok=ver["ok"], entries=ver["entries"], problems=ver["problems"][:20],
-                     anchors_not_in_chain=len((ver.get("anchors") or {}).get("bad") or []))
-        if action == "catalog.repaired":
-            note = ("the catalog file was repaired after damage (sqlite3 .recover or row-by-row salvage, rows lost "
-                    "filled from the backup named here by primary key); no entry of the trail was changed. "
-                    + ("The chain verifies." if ver["ok"] else
-                       "The chain does not verify across the damage: entries lost with damaged pages (and not in the "
-                       "backup) are missing; the problems are listed here, and the damaged file is kept in `aside`."))
-        else:
-            note = ("the catalog was rebuilt from the job folders: the audit trail, checksums, finalised records and "
-                    "signatures held only in the catalog could not be rebuilt - this chain begins here; the previous "
-                    "catalog file (with the earlier trail, as it was) is kept in `aside`, its anchor file beside it")
-        det = {k: rep.get(k) for k in ("status", "how", "aside", "filled", "made_from_folders", "problems",
-                                        "not_rebuilt", "lost_and_found") if rep.get(k) not in (None, [], {})}
-        audit.record(prj, action, None, note=note, chain=chain, **det)
-        audit.anchor(prj, why=action)
-        if not ver["ok"]:
-            log(f"[catalog] the audit trail does not verify across the {action.split('.')[1]} catalog "
-                f"({len(ver['problems'])} problems): recorded in its {action} entry")
-        return chain
-    except Exception as e:                          # noqa: BLE001 - the repair is done; say why the entry is not
-        log(f"[catalog] the {action} entry of the audit trail was not written: {type(e).__name__}: {e}")
-        return None
-
-
-# ---------------------------------------------------------------------------------------------- rebuild
-def _job_json_row(path: str, status: str | None = None):
-    """A jobs row from a job folder's job.json (None when it has none)."""
-    d = _read_json(os.path.join(path, "job.json"))
-    if not d or "id" not in d or "type" not in d:
-        return None
-    name = os.path.basename(path.rstrip("/"))
-    ins = d.get("inputs") or {}
-    # in the file's order, which is the order the job was made with (the source first: Project.lineage "nearest
-    # first", mapcatalog / report / helsearch read inputs[0]); sorted, a rebuilt catalog named another job there
-    inputs = [int(k) for k in (ins.keys() if isinstance(ins, dict) else ins)]
-    params = d.get("params") or {}
-    t = float(d.get("updated") or os.path.getmtime(os.path.join(path, "job.json")))
-    created = float(params.get("run_started") or 0) or min(t, os.path.getmtime(path))
-    return (int(d["id"]), d["type"], name, d.get("label") or "", json.dumps(params, default=str), json.dumps(inputs),
-            status or d.get("status") or "failed", created, t)
-
-
-def _jobs_from_folders(fin: sqlite3.Connection, root: str, only_missing: bool = False) -> tuple[list[str], list[str]]:
-    """jobs rows made from jobs/*/job.json (and Trash/*/job.json as deleted, for numbers no job folder has): (names
-    made, folders that could not be read)."""
-    have = {int(r[0]) for r in fin.execute("SELECT id FROM jobs")} if only_missing else set()
-    made, bad = [], []
-    for p in sorted(glob.glob(os.path.join(root, "jobs", "[0-9][0-9][0-9]*_*"))):
-        if not os.path.isdir(p):
-            continue
-        try:
-            r = _job_json_row(p)
-        except (OSError, ValueError, TypeError) as e:
-            r, why = None, str(e)
-        else:
-            why = "no readable job.json"
-        if r is None:
-            bad.append(f"{os.path.basename(p)}: {why}")
-            continue
-        if r[0] in have:
-            continue
-        fin.execute("INSERT OR IGNORE INTO jobs VALUES (?,?,?,?,?,?,?,?,?)", r)
-        have.add(r[0])
-        made.append(r[2])
-    for p in sorted(glob.glob(os.path.join(root, "Trash", "*", "job.json")) +
-                    glob.glob(os.path.join(root, "Trash", "*", "job", "job.json"))):
-        try:
-            r = _job_json_row(os.path.dirname(p), status="deleted")
-        except (OSError, ValueError, TypeError):
-            continue
-        if r is None or r[0] in have:
-            continue
-        r = r[:2] + (r[2] if r[2][:3].isdigit() else f"{r[0]:03d}_deleted",) + r[3:]
-        try:
-            fin.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)", r)
-        except sqlite3.IntegrityError:               # (a name a live job has: numbered apart)
-            fin.execute("INSERT OR IGNORE INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",
-                        r[:2] + (f"{r[2]}_deleted{r[0]}",) + r[3:])
-        have.add(r[0])
-        made.append(r[2] + " (deleted)")
-    fin.commit()
-    return made, bad
-
-
-_STATS_ADDED = ("movie", "micrograph", "apix", "shape", "defocus_u", "defocus_v", "angle", "fit_res_a", "ctf",
-                "shifts", "local")
-
-
-def _mrc_box(path: str):
-    """(box, apix) from an MRC header (a compact .npy stack: its records' box, apix from particles_format.json), None
-    when unreadable."""
-    import struct
-    if path.endswith((".npy", ".i8z")):
-        from .particlestore import meta_of, stack_shape
-        try:
-            return stack_shape(path)[1], (float(meta_of(path).get("apix") or 0) or None)
-        except (OSError, ValueError):
-            return None
-    try:
-        with open(path, "rb") as f:
-            h = f.read(52)
-        nx = struct.unpack("<i", h[0:4])[0]
-        a = struct.unpack("<f", h[40:44])[0]
-        mx = struct.unpack("<i", h[28:32])[0] or nx
-        return nx, (a / mx if mx else None)
-    except (OSError, struct.error):
-        return None
 
 
 def rebuild(root: str, log=print, dry_run: bool = False, wait_s: float = 60.0, force: bool = False) -> dict:
@@ -2162,10 +1711,12 @@ def rebuild(root: str, log=print, dry_run: bool = False, wait_s: float = 60.0, f
     rep = dict(time=time.time(), root=root, how="rebuild", dry_run=dry_run)
     miss: list[str] = []
     db = os.path.join(root, DB_NAME)
-    if not dry_run:                                   # (writers stopped before the folders are read: nothing they do
-        _claim(root, force)                           # afterwards can be left out of the new catalog)
     work = tempfile.mkdtemp(prefix="celeris_rebuild_")
+    claimed = False
     try:
+        if not dry_run:                               # (writers stopped before the folders are read: nothing they do
+            _claim(root, force)                       # afterwards can be left out of the new catalog)
+            claimed = True
         if not dry_run and os.path.exists(db):
             _stop_writers(root, wait_s, force, log)
         fin_p = os.path.join(work, "final.db")
@@ -2273,7 +1824,10 @@ def rebuild(root: str, log=print, dry_run: bool = False, wait_s: float = 60.0, f
                                 sp = sp[:-5] + ext if sp.endswith(".mrcs") else sp[:-4] + ext
                         if v:                                # written again: its newest write (<stem>.w<k>.<ext>)
                             from .particlestore import stack_versions
-                            vs = stack_versions(os.path.join(ddir, "Particles", v["subdir"], v["stem"] + ".mrcs"))
+                            # (first write's name + the other movies' stems: x.w2's stack is not x's write 2)
+                            others = {u["stem"].lower() for u in mv.values() if u is not v}
+                            vs = stack_versions(os.path.join(ddir, "Particles", v["subdir"], v["stem"] + ".mrcs"),
+                                                first=True, taken=lambda st: st.lower() in others)
                             if vs:
                                 sp = vs[-1][1]
                         if not v or not os.path.exists(sp):
@@ -2320,127 +1874,13 @@ def rebuild(root: str, log=print, dry_run: bool = False, wait_s: float = 60.0, f
         log(f"[catalog] rebuilt from the folders: {rep['rows']}; not rebuilt: {len(miss)} items (see "
             f"{os.path.join(aside, 'repair.json')})")
     finally:
-        if not dry_run:
+        if claimed:
             _unclaim(root)
         shutil.rmtree(work, ignore_errors=True)
     if not dry_run:
         rep["audit"] = _audit_event(root, "catalog.rebuilt", rep, log)
     backup(root, log=log)
     return rep
-
-
-# ---------------------------------------------------------------------------------------------- copies
-def copy_catalog(src_db: str, dst: str) -> str:
-    """A consistent copy of a catalog as a file of its own: SQLite's online backup into a temporary file on this
-    machine's disk, put in the rollback journal (a backup inherits the source's WAL flag from its header, and WAL on a
-    network file system corrupts), checked, copied to dst under a temporary name and renamed. The next connection
-    there switches it to WAL when dst lies on a local disk."""
-    tmpd = tempfile.mkdtemp(prefix="celeris_copy_")
-    try:
-        tmp = os.path.join(tmpd, "copy.db")
-        s = sqlite3.connect(_ro_uri(src_db), uri=True, timeout=60)
-        t = sqlite3.connect(tmp)
-        try:
-            s.backup(t)
-            t.execute("PRAGMA journal_mode=DELETE")
-            t.commit()
-            probs = [str(r[0]) for r in t.execute("PRAGMA quick_check(20)").fetchall()]
-        finally:
-            t.close()
-            s.close()
-        if probs != ["ok"]:
-            raise RuntimeError(f"the copy of {src_db} fails quick_check ({'; '.join(probs[:2])}): repair the catalog "
-                               "first (celeris repair-catalog)")
-        os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
-        part = f"{dst}.part{os.getpid()}"
-        shutil.copyfile(tmp, part)
-        with open(part, "rb+") as f:
-            os.fsync(f.fileno())
-        pathmap.replace(part, dst)
-        return dst
-    finally:
-        shutil.rmtree(tmpd, ignore_errors=True)
-
-
-COPY_SKIP = (DB_NAME, DB_NAME + "-wal", DB_NAME + "-shm", DB_NAME + "-journal", BACKUPS, "Trash", OWNER, REPAIRING,
-             REPAIR_LOCK, DAMAGED, ".cluster_follower.json", "live.json")
-
-
-def copy_project(src: str, dst: str, data: str = "copy", force: bool = False, log=print) -> dict:
-    """A copy of a project in a new folder dst: its catalog by copy_catalog (consistent while the source is in use, in
-    the rollback journal; copied first, put in place last), every other file as it is - except the source's backups,
-    Trash, live session and the records of who serves, repairs or follows it. data: copy (data/ copied too), link
-    (dst/data/NNN symbolic links to the source's job data folders: nothing heavy copied; the copy's new jobs get folders
-    of their own, but re-running, resuming or purging a copied job would change the source's files) or none (no data:
-    the copy's micrographs and stacks would have to be made again). Job or data folders that are links stay links to
-    the same place. Jobs running, queued or waiting in the source are refused unless force, which marks them cancelled
-    in the copy. Settings naming absolute paths inside the source still name them. A failed copy is removed."""
-    src, dst = os.path.abspath(src), os.path.abspath(dst)
-    if not os.path.isfile(os.path.join(src, DB_NAME)):
-        raise FileNotFoundError(f"no Celeris project at {src}")
-    if os.path.exists(dst) and (not os.path.isdir(dst) or os.listdir(dst)):
-        raise FileExistsError(f"{dst} exists and is not an empty folder")
-    a, b = (os.path.join(pathmap.key(os.path.realpath(p)), "") for p in (src, dst))
-    if b.startswith(a):                              # (also src itself; on Windows whatever the letter case)
-        raise ValueError(f"{dst} lies inside the project {src}")
-    if damaged(src):
-        raise RuntimeError(f"the catalog of {src} is recorded as damaged: repair it first (celeris repair-catalog)")
-    if data not in ("copy", "link", "none"):
-        raise ValueError("data: copy, link or none")
-    c = sqlite3.connect(_ro_uri(os.path.join(src, DB_NAME)), uri=True, timeout=60)
-    try:
-        active = [r[0] for r in c.execute("SELECT name FROM jobs WHERE status IN ('running', 'queued', 'waiting')")]
-    finally:
-        c.close()
-    if active and not force:
-        raise RuntimeError(f"{len(active)} jobs of {src} are running, queued or waiting ({', '.join(active[:5])}"
-                           f"{' ...' if len(active) > 5 else ''}): let them end first, or copy with force (they are then "
-                           "cancelled in the copy)")
-    from .storage import claim_links             # src's folders on other disks marked as src's before their links are
-    claim_links(src)                             # copied (data copy): the copy may never delete them (storage.py)
-    made = not os.path.exists(dst)
-    os.makedirs(dst, exist_ok=True)
-    staged = os.path.join(dst, f".{DB_NAME}.copy{os.getpid()}")
-    try:
-        copy_catalog(os.path.join(src, DB_NAME), staged)      # (first: no job the catalog names is missing below)
-        skip = set(COPY_SKIP) | {"data"}
-        n = 0
-        for e in sorted(os.listdir(src)):
-            if e in skip or ".tmp" in e:
-                continue
-            a, b = os.path.join(src, e), os.path.join(dst, e)
-            if os.path.isdir(a) and not os.path.islink(a):
-                shutil.copytree(a, b, symlinks=True)
-            else:
-                shutil.copy2(a, b, follow_symlinks=False)
-            n += 1
-        sd = os.path.join(src, "data")
-        if data == "copy" and os.path.isdir(sd):
-            shutil.copytree(sd, os.path.join(dst, "data"), symlinks=True)
-        elif data == "link" and os.path.isdir(sd):
-            os.makedirs(os.path.join(dst, "data"))
-            for e in sorted(os.listdir(sd)):
-                os.symlink(os.path.join(sd, e), os.path.join(dst, "data", e))
-        pathmap.replace(staged, os.path.join(dst, DB_NAME))
-    except BaseException:
-        if made:
-            shutil.rmtree(dst, ignore_errors=True)
-        else:
-            for e in os.listdir(dst):
-                p = os.path.join(dst, e)
-                shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) and not os.path.islink(p) else os.remove(p)
-        raise
-    if active:
-        from .project import Project
-        q = Project(dst)
-        for name in active:
-            j = q.job(name)
-            q.set_status(j, "cancelled", dict(q.summary_of(j), error=f"copied from {src} while it was {j.status}"))
-    out = dict(src=src, dst=dst, data=data, entries=n, cancelled=active,
-               journal=journal_mode(os.path.join(dst, DB_NAME)))
-    log(f"[catalog] {src} copied to {dst} (data: {data}; catalog in the {out['journal']} journal"
-        + (f"; {len(active)} active jobs cancelled in the copy" if active else "") + ")")
-    return out
 
 
 # ---------------------------------------------------------------------------------------------- command line

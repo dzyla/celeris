@@ -49,6 +49,11 @@ MATCH_A = 2.0                     # a candidate this close to a free end's C-alp
 LINK_A = (3.3, 4.3)               # consecutive C-alphas (trans peptides)
 TURN_MAX = 115.0                  # deg between (end - previous C-alpha) and (next - end): C-alpha virtual angles >= 65 deg
 CLASH_A = 2.2                     # a new backbone atom this close to another model atom stops the step before its residue
+CLASH_POLAR_A = 1.6               # ... a new N this close to a protein / nucleic acid O (an H-bond acceptor, 2.9 A in a helix); the
+                                  # new O (laid by the ideal peptide plane, not by the nodes) is not tested: the step's
+                                  # refinement places it and the side chains around. 4 new EMDB entries 2.2-3.1 A: 6 of 9
+                                  # stops before refinement were the new O 1.6-2.1 A from a side chain or an i+4 N, 2 a new N
+                                  # 2.0 A from an O / OG1 (H-bond pairs), on paths 0.2-1.3 A from the deposited C-alphas
 PAD_A = 6.0                       # detector tiles run this far beyond the sphere (structor.MASK_SKIP_PAD_A: peaks inside
                                   # the sphere come out as on the whole map)
 NEW_MIN = 4                       # a new piece (Build here away from any chain end) needs this many linked residues
@@ -499,9 +504,103 @@ def _parked_xyz(eng) -> np.ndarray:
     return W[d > 1e-4]                         # (the main conformers' atoms are written as they are)
 
 
+def _acceptor_o(eng) -> np.ndarray:
+    """Per atom: an oxygen of a protein or nucleic-acid residue (by element; waters, ions and ligands excluded)."""
+    from .modelgeom import NUCLEIC
+    el = np.char.upper(np.char.strip(np.asarray(eng.model.element).astype(str)))
+    rn = np.asarray(eng.T.res_name).astype(str)[np.asarray(eng.T.atom_res)]
+    return (el == "O") & np.isin(rn, list(mb.AMINO) + list(NUCLEIC))
+
+
+NEIGHBOUR_CN_A = 2.5               # _backbone_clash: a residue's chain neighbour (excused from the test) when their C - N is
+                                   # under this (a junction the refinement left nearly closed included)
+HBOND_CLASH_A = 2.0                # _backbone_clash: a refined new backbone N against an H-bond acceptor, or its O against a
+                                   # donor (water either), clashes only below this; every other pair (O - O, N - N included)
+                                   # at CLASH_A. 4 + 4 EMDB entries 2.2-3.1 A (Build here eval, every refined splice): such
+                                   # pairs came no closer than 2.22 A; the one pair under 2.2 was a new O 2.12-2.19 A from a
+                                   # Glu OE2 (the deposited O 4.8 A from it: a misturned carbonyl)
+# H-bond donors / acceptors by residue and atom name (an amino acid's backbone N donates unless PRO; any O accepts; water
+# O both). Nucleic bases: the Watson-Crick / Hoogsteen edge atoms.
+HB_DONOR = {"ARG": ("NE", "NH1", "NH2"), "ASN": ("ND2",), "GLN": ("NE2",), "HIS": ("ND1", "NE2"), "LYS": ("NZ",),
+            "TRP": ("NE1",), "SER": ("OG",), "THR": ("OG1",), "TYR": ("OH",),
+            "G": ("N1", "N2"), "DG": ("N1", "N2"), "A": ("N6",), "DA": ("N6",), "C": ("N4",), "DC": ("N4",),
+            "U": ("N3",), "DT": ("N3",)}
+HB_ACCEPTOR_N = {"HIS": ("ND1", "NE2"), "A": ("N1", "N3", "N7"), "DA": ("N1", "N3", "N7"), "G": ("N3", "N7"),
+                 "DG": ("N3", "N7"), "C": ("N3",), "DC": ("N3",)}
+
+
+def _hbond_pair(q: str, new_res: str, el: str, res: str, name: str) -> bool:
+    """A new backbone atom q (N or O, of residue type new_res) and an atom (element el, residue res, name) that can be an
+    H-bond pair: N (not PRO) with an acceptor, O with a donor; a water O with either."""
+    from .modelgeom import NUCLEIC, WATER
+    water = res in WATER and el == "O"
+    if q == "N":
+        return new_res != "PRO" and (el == "O" or name in HB_ACCEPTOR_N.get(res, ()))
+    if q == "O":
+        if water or name in HB_DONOR.get(res, ()) or (res in NUCLEIC and name == "O2'"):
+            return True
+        return el == "N" and name == "N" and res in mb.AMINO and res != "PRO"
+    return False
+
+
+def _clash_text(eng, r: int, q: str, h: int, d: float) -> str:
+    """'O of B 488 2.18 A from GLU B 563 OE2' (the refusal's blocking atom)."""
+    from .modelgeom import WATER
+    rh = int(np.asarray(eng.T.atom_res)[h])
+    rn = str(eng.T.res_name[rh])
+    who = "water" if rn in WATER else rn
+    return (f"{q} of {eng.model.chain[eng.res_start[r]]} {str(eng.model.resseq[eng.res_start[r]]).strip()} {d:.2f} A from "
+            f"{who} {eng.model.chain[h]} {str(eng.model.resseq[h]).strip()} {str(eng.model.name[h]).strip()}")
+
+
+def _backbone_clash(eng, new, why: dict | None = None) -> int | None:
+    """After the refinement: the position (in new's order) of the first new residue whose N, CA, C or O lies within
+    CLASH_A of a C / N / O / S / P / Se atom (metals and ions excluded: a backbone O coordinates Mg at 2.1 A; an H-bond
+    pair - the new N and an acceptor, the new O and a donor, _hbond_pair - within HBOND_CLASH_A only) of a residue that
+    is not itself or its bonded neighbour (same chain, next / previous by index, C - N under NEIGHBOUR_CN_A, whatever the
+    numbers: a corridor piece joined to its anchor across a skipped number is bonded) - None when all clear. why: a dict
+    given gets why["text"], the blocking atom (_clash_text)."""
+    from scipy.spatial import cKDTree
+    from .modelstretch import _c_n
+    ar = np.asarray(eng.T.atom_res)
+    el = np.char.upper(np.char.strip(np.asarray(eng.model.element).astype(str)))
+    heavy = np.flatnonzero(np.isin(el, ["C", "N", "O", "S", "P", "SE"]))
+    if not len(heavy):
+        return None
+    tree = cKDTree(eng.x[heavy])
+    chain = np.asarray(eng.model.chain).astype(str)
+    names_all = np.char.strip(np.asarray(eng.model.name).astype(str))
+    rname = np.asarray(eng.T.res_name).astype(str)
+    for t, r in enumerate(new):
+        r = int(r)
+        at = eng.T.res_atoms[r]
+        names = [q for q in ("N", "CA", "C", "O") if q in at]
+        X = np.array([eng.x[at[q]] for q in names])
+        if not len(X):
+            continue
+        near = {r}
+        for q, cn in ((r - 1, lambda: _c_n(eng, r - 1)), (r + 1, lambda: _c_n(eng, r))):
+            if 0 <= q < eng.nres and chain[eng.res_start[q]] == chain[eng.res_start[r]] and cn() < NEIGHBOUR_CN_A:
+                near.add(q)
+        for q, hits in zip(names, tree.query_ball_point(X, CLASH_A)):
+            for h in hits:
+                if int(ar[heavy[h]]) in near:
+                    continue
+                g = int(heavy[h])
+                d = float(np.linalg.norm(eng.x[g] - X[names.index(q)]))
+                if d >= HBOND_CLASH_A and _hbond_pair(q, rname[r], str(el[g]), rname[int(ar[g])], str(names_all[g])):
+                    continue
+                if why is not None:
+                    why["text"] = _clash_text(eng, r, q, g, d)
+                return t
+    return None
+
+
 def _clash_trim(eng, bb, skip_res) -> tuple[int, str | None]:
-    """How many of the new residues (backbones bb, outward) clear the model: the first whose N, CA, C, O come within
-    CLASH_A of an atom of another residue (not skip_res) stops it."""
+    """How many of the new residues (backbones bb, outward) clear the model: the first whose N, CA or C comes within
+    CLASH_A of an atom of another residue (not skip_res) stops it - for the new N against a protein / nucleic acid O
+    (an H-bond acceptor) the limit is CLASH_POLAR_A. The new O is not tested here (laid by the ideal peptide plane; the
+    refinement places it, and _backbone_clash tests the refined backbone, O included, at CLASH_A)."""
     from scipy.spatial import cKDTree
     ar = np.asarray(eng.T.atom_res)
     keep = ~np.isin(ar, list(skip_res))
@@ -511,14 +610,20 @@ def _clash_trim(eng, bb, skip_res) -> tuple[int, str | None]:
         return len(bb), None
     idx = np.flatnonzero(keep)
     tree = cKDTree(eng.x[idx]) if len(idx) else None
+    polar = _acceptor_o(eng)[idx] if len(idx) else None
+    kq = min(4, len(idx))
     for t, B in enumerate(bb):
-        if tp is not None and (tp.query(B[:4])[0] < CLASH_A).any():
+        if tp is not None and (tp.query(B[:3])[0] < CLASH_A).any():
             return t, "a clash with another alternate conformer"
         if tree is None:
             continue
-        d, k = tree.query(B[:4])
-        if (d < CLASH_A).any():
-            a = idx[k[int(np.argmin(d))]]
+        d, k = tree.query(B[:3], k=kq)
+        d, k = d.reshape(3, -1), k.reshape(3, -1)
+        lim = np.full(d.shape, CLASH_A)
+        lim[0][polar[k[0]]] = CLASH_POLAR_A                   # (the new N against an acceptor O)
+        hit = d < lim
+        if hit.any():
+            a = idx[k[hit][int(np.argmin(d[hit]))]]
             ch = str(eng.model.chain[a])
             num = str(eng.model.resseq[a]).strip()
             return t, f"a clash with {ch} {num} ({str(eng.T.res_name[ar[a]])})"
@@ -688,13 +793,15 @@ def _grow_step_and_close(prj, j, eng, residue=None, point=None, radius: float = 
                     one = ""
     if G is not None and one and not res.get("joined") and G["m"] <= CLOSE_LEFT:
         try:
-            out = ms.fill_gap(prj, j, eng, int(G["a"]), "", one, False)
+            out = _fill_kept(prj, j, eng, int(G["a"]), one, f"build here: Fill gap {G['chain']} {G['na'] + 1}-{G['nb'] - 1}")
         except ValueError as e:
             out, res["gap_note"] = None, str(e)
         if out is not None:
-            res["closed_gap"] = dict(gap=G["m"], closed=out.get("closed"), c_n_a=out.get("c_n_a"), remaining=out.get("remaining"))
+            res["closed_gap"] = dict(gap=G["m"], closed=out.get("closed"), c_n_a=out.get("c_n_a"), remaining=out.get("remaining"),
+                                     taken_back=bool(out.get("taken_back")))
             res["built"] = int(res.get("built", 0)) + int(G["m"]) - int(out.get("remaining") or 0)
-            what.append("Fill gap")
+            if not out.get("taken_back"):
+                what.append("Fill gap")
             if out.get("closed"):
                 res["stopped"], res["joined"] = "the gap closed", True
     if what:
@@ -705,9 +812,11 @@ def _grow_step_and_close(prj, j, eng, residue=None, point=None, radius: float = 
 
 def _corridor_first(prj, j, eng, r: int, side: int, sequence: str, zone: float, limit) -> dict | None:
     """Build here from an end that faces a gap of its chain (more than CORRIDOR_FIRST residues by the numbering, the
-    sequence agreeing, the budget covering it): Structor on the gap's corridor first, kept only when it closes the gap
-    in its length (corridor_gap, partial off) - one step; else None (the walk goes on as before)."""
+    sequence agreeing, the budget covering it): Structor on the gap's corridor first (corridor_gap, partial: the whole
+    gap, else Structor's pieces in register and the short holes between them closed) - one step; None when it places
+    nothing (the walk goes on as before). A gap left open goes on from the end's side (stopped None)."""
     from . import modelstretch as ms
+    from .modelstretch import _index_of, _one_to_three
     if not 0 <= r < eng.nres or eng.live is not None or eng.pending is not None or eng.build_open is not None:
         return None
     try:
@@ -716,22 +825,46 @@ def _corridor_first(prj, j, eng, r: int, side: int, sequence: str, zone: float, 
         return None
     if G["m"] <= CORRIDOR_FIRST or limit is not None and int(limit) < G["m"]:
         return None
+    side = side or (1 if r == int(G["a"]) else -1)            # (no side given: the side the end r faces)
     one, why = _gap_types(eng, G, sequence)
     if not one or _gap_numbers_free(eng, G["chain"], G["a"], G["b"], G["m"]):
         return None
     t0 = time.perf_counter()
+    n0 = eng.edit_count()
     part = dict(residue=G["a"], b=G["b"], m=G["m"], chain=G["chain"], types=one)
-    cres = corridor_gap(prj, j, eng, part, zone, partial=False)
+    cres = corridor_gap(prj, j, eng, part, zone, partial=True)
     if not cres["ok"]:
         return None
-    from .modelstretch import _one_to_three
-    a, m = int(G["a"]), int(G["m"])
-    new = list(range(a + 1, a + 1 + m))
+    a, m, ch, na = int(G["a"]), int(G["m"]), G["chain"], int(G["na"])
     me = cres.get("measure") or {}
-    res = dict(built=m, residues=new, end=a + m, side=1, types=_one_to_three(one), named_by=["sequence"] * m,
-               stopped="the gap closed" if me.get("closed") else "the gap filled, its junction open", joined=bool(me.get("closed")),
-               c_n_a=me.get("c_n_a"), meets=a + m + 1, z=me.get("z"),
-               corridor={k: cres.get(k) for k in ("ok", "why", "how", "built", "measure", "seconds")},
+    nums = [na + 1 + t for t in range(m)]
+    new = [x for x in (_index_of(eng, ch, n) for n in nums) if x is not None]
+    T = _one_to_three(one)
+    full = len(new) == m
+    if full or side > 0:
+        left = m if full else int(cres.get("left") or 0)
+        end, sd = a + left, 1
+    else:                                      # (from the gap's C side: on from the residues the C-side anchor holds)
+        right = int(cres.get("right") or 0)
+        end, sd = _index_of(eng, ch, na + m + 1 - right), -1
+    stopped = ("the gap closed" if me.get("closed") else "the gap filled, its junction open") if full else None
+    if not full and (end is None or mb.terminus(eng, int(end)) == 0):
+        # (Fill gap may have joined a hole next to the anchor that the pieces' count does not include: the free end is
+        # found by walking the peptide bonds from the anchor's side)
+        e = a if sd > 0 else _index_of(eng, ch, na + m + 1)
+        while e is not None and 0 <= e + sd < eng.nres and mb._bonded(eng, e, sd):
+            e += sd
+        if e is not None and mb.terminus(eng, int(e)) != 0:
+            end = e
+        else:
+            fb = a if sd > 0 else _index_of(eng, ch, na + m + 1)
+            stopped, end = f"{m - len(new)} of the gap's residues left between the pieces placed", (a if fb is None else fb)
+    if eng.edit_count() - n0 > 1:
+        _one_undo(j, eng, n0, f"build here: {len(new)} residues (Structor on the corridor)")
+    res = dict(built=len(new), residues=new, end=int(end), side=sd, types=[T[n - na - 1] for n in nums
+               if _index_of(eng, ch, n) is not None], named_by=["sequence"] * len(new), stopped=stopped,
+               joined=bool(full and me.get("closed")), c_n_a=me.get("c_n_a"), meets=(a + m + 1) if full else None,
+               z=me.get("z"), corridor={k: cres.get(k) for k in ("ok", "why", "how", "built", "measure", "seconds")},
                trace=eng.trace(), seconds=round(time.perf_counter() - t0, 3))
     res.update(eng.where())
     return res
@@ -861,17 +994,25 @@ def _grow_step(prj, j, eng, residue=None, point=None, radius: float = RADIUS_A, 
         seen = {}
 
         def floor_ok(e, new=new, k=k):
-            seen["zr"] = zr_ = [backbone_z(e, x) for x in (new if side > 0 else new[::-1])]   # outward
+            out_ = new if side > 0 else new[::-1]              # (outward)
+            seen["zr"] = zr_ = [backbone_z(e, x) for x in out_]
             seen["kz"] = next((t for t, z in enumerate(zr_) if z < fl), k)
+            kc_ = _backbone_clash(e, out_, seen)
+            seen["clash"] = kc_ is not None and kc_ < seen["kz"]
+            if seen["clash"]:
+                seen["kz"] = kc_
             return seen["kz"] == k
         out = _apply_refine(prj, j, eng, d, moving, what, check=floor_ok)
         zr, kz = seen["zr"], seen["kz"]
         if out is not None:
             break
+        why_r = f"the refined backbone clashes with the model ({seen.get('text')})" if seen.get("clash") else \
+            f"the refined backbone reads z {zr[kz]:.2f} < {fl:.2f}"
         if kz < 1 or _try:                     # (nothing kept: the step refused before it was saved)
-            return dict(base, stopped=f"the refined backbone reads z {zr[kz]:.2f} < {fl:.2f}", floor=round(fl, 2),
+            return dict(base, stopped=why_r, floor=round(fl, 2),
                         trace=eng.trace(), seconds=round(time.perf_counter() - t0, 3), **eng.where())
-        k, stop = kz, f"the map at the refined backbone is z {zr[kz]:.2f} < {fl:.2f}"
+        k, stop = kz, (f"the refined backbone clashes with the model ({seen.get('text')})" if seen.get("clash") else
+                       f"the map at the refined backbone is z {zr[kz]:.2f} < {fl:.2f}")
     end = r + k if side > 0 else r
     cn = None
     if joins:
@@ -943,7 +1084,11 @@ def new_piece(prj, j, eng, p, radius, sequence, types, zone, t0=None, limit: int
     r0 = eng.nres
     d = dict(a0=int(eng.T.n), n_old=0, new=cat_models(parts), residues=list(range(r0, r0 + L)))
     what = f"build here: a new {L}-residue piece as chain {chain}" + (" (types guessed)" if named[0] == "network guess" else " (poly-Ala)")
-    out = _apply_refine(prj, j, eng, d, d["residues"], what)
+    why = {}
+    out = _apply_refine(prj, j, eng, d, d["residues"], what, check=lambda e: _backbone_clash(e, d["residues"], why) is None)
+    if out is None:
+        return dict(base, stopped=f"the refined piece's backbone clashes with the model ({why.get('text')})", seconds=round(time.perf_counter() - t0, 3),
+                    **eng.where())
     threaded = None
     if sequence and types in ("sequence", "", None) and L >= 5:
         try:
@@ -1146,7 +1291,7 @@ def structor_gap(prj, j, eng, part: dict, radius: float = RADIUS_A, zone: float 
         if m > CLOSE_LEFT:                                 # (a longer gap: Structor on the density corridor between them)
             cres = corridor_gap(prj, j, eng, part, zone, partial=True)
             if cres["ok"]:
-                if cres.get("how") == "corridor (ends)" and not cres["measure"]["closed"]:
+                if str(cres.get("how")).startswith("corridor (pieces)") and not cres["measure"]["closed"]:
                     cres = _rest_by_fill_gap(prj, j, eng, part, cres)
                 return dict(cres, seconds=round(time.perf_counter() - t0, 3))
             why += f"; the corridor: {cres['why']}"
@@ -1156,19 +1301,32 @@ def structor_gap(prj, j, eng, part: dict, radius: float = RADIUS_A, zone: float 
 
 
 def _rest_by_fill_gap(prj, j, eng, part: dict, cres: dict) -> dict:
-    """After corridor_gap built runs from the anchors (how "corridor (ends)"), the residues left between them by
-    Fill gap (their types from part["types"]); cres with the gap's measure then."""
+    """After corridor_gap placed Structor's pieces (how "corridor (pieces)"), each hole left between them by Fill gap
+    (their types from part["types"]); cres with the gap's measure then."""
     from . import modelstretch as ms
+    from .modelstretch import _index_of
     a, m, ch = int(part["residue"]), int(part["m"]), part["chain"]
-    left, right = int(cres.get("left") or 0), int(cres.get("built") or 0) - int(cres.get("left") or 0)
-    rest = str(part["types"])[left:m - right]
     na = _num(eng, a)
-    if rest:
-        try:
-            ms.fill_gap(prj, j, eng, a + left, "", rest, False)
-            cres = dict(cres, how="corridor (ends) + Fill gap")
-        except ValueError as e:
-            cres = dict(cres, fill_gap_error=str(e))
+    k, errors, filled = 1, [], False
+    while k <= m:
+        if _index_of(eng, ch, na + k) is not None:
+            k += 1
+            continue
+        k1 = k
+        while k1 + 1 <= m and _index_of(eng, ch, na + k1 + 1) is None:
+            k1 += 1
+        r0 = _index_of(eng, ch, na + k - 1)
+        if r0 is not None:
+            try:
+                out = _fill_kept(prj, j, eng, r0, str(part["types"])[k - 1:k1], f"build missing: Fill gap {ch} {na + k}-{na + k1}")
+                filled = filled or not out.get("taken_back")
+            except ValueError as e:
+                errors.append(str(e))
+        k = k1 + 1
+    if filled:
+        cres = dict(cres, how=str(cres.get("how")).replace(" + Fill gap", "") + " + Fill gap")
+    if errors:
+        cres = dict(cres, fill_gap_error=errors[0])
     return dict(cres, measure=_measure(eng, ch, na + 1, na + m))
 
 
@@ -1220,7 +1378,12 @@ def _splice_gap(prj, j, eng, part: dict, P, Nq, Cq, how: str, t0=None) -> dict:
     d = dict(a0=int(ra[0]), n_old=int(len(ra) + len(rb)), new=cat_models(parts))
     moving = list(range(a, a + m + 2))      # (the neighbours outside the anchors: this chain's only; b + 1 before
     moving += [x for x, y in ((a - 1, a - 1), (a + m + 2, b + 1)) if _in_chain(eng, y, ch)]   # the splice = a + m + 2)
-    _apply_refine(prj, j, eng, d, moving, f"build here: {how} for {ch} {na + 1}-{na + m}")
+    why = {}
+    out = _apply_refine(prj, j, eng, d, moving, f"build here: {how} for {ch} {na + 1}-{na + m}",
+                        check=lambda e: _backbone_clash(e, list(range(a + 1, a + 1 + m)), why) is None)
+    if out is None:
+        return dict(ok=False, why=f"{how}: the refined backbone clashes with the model ({why.get('text')})",
+                    seconds=round(time.perf_counter() - t0, 3))
     me = _measure(eng, ch, na + 1, na + m)
     if not me["closed"]:
         mid = na + 1 + m // 2
@@ -1406,55 +1569,189 @@ def corridor_gap(prj, j, eng, part: dict, zone: float = BUILT_ZONE_A, partial: b
     if not partial:
         return dict(ok=False, why=f"no Structor chain of {m} residues joins the anchors ({len(R)} residues built in the "
                     f"corridor)", seconds=round(time.perf_counter() - t0, 3))
-    from .modelstretch import _one_to_three
-    T3 = _one_to_three(part["types"])
-
-    def fits(x, k):                                            # (residue k of the gap, 1-based, by Structor's register)
-        return x["named_by"] == "sequence" and str(x["number"]) == str(k)
-    left, right = [], []
-    for run in runs:
-        for s0, x in enumerate(run):
-            if _link(pa, x["ca"]) and not left:
-                seg = []
-                for t, y in enumerate(run[s0:]):
-                    if t >= m or not fits(y, t + 1):
-                        break
-                    seg.append(y)
-                left = seg
-            if _link(x["ca"], pb) and not right:
-                seg = []
-                for t, y in enumerate(run[:s0 + 1][::-1]):
-                    if t >= m or not fits(y, m - t):
-                        break
-                    seg.append(y)
-                right = seg
-    if not left and not right:
-        return dict(ok=False, why=f"no Structor run from an anchor fits the sequence ({len(R)} residues in the corridor)",
+    pieces = _corridor_pieces(runs, m, pa, pb)
+    if not pieces:
+        return dict(ok=False, why=f"no Structor run in the corridor fits the sequence ({len(R)} residues in the corridor)",
                     seconds=round(time.perf_counter() - t0, 3))
-    na = _num(eng, a)
-    nb = na + m + 1
-    def build_run(seg, r, side, types, number):
-        if not seg:
-            return 0, None
-        P, Nq, Cq = (np.array([x[q] for x in seg]) for q in ("ca", "n", "c"))
-        bb = _backbone(P, Nq, Cq) if side > 0 else _backbone(P[::-1], Nq[::-1], Cq[::-1])[::-1]
-        k, why = _clash_trim(eng, bb, {a, b})
-        if k:
-            nums = [number + side * t for t in range(k)]
-            d = _end_splice(eng, r, side, P[:k], Nq[:k], Cq[:k], types[:k], ch, nums)
-            anchor = r if side > 0 else r + k
-            beyond = [anchor - side] if _in_chain(eng, r - side, ch) else []    # (the residue beyond the anchor,
-            _apply_refine(prj, j, eng, d, d["residues"] + [anchor] + beyond,     # before the splice: this chain's only)
-                          f"build here: Structor on the corridor, {ch} {min(nums)}-{max(nums)}")
-        return k, why
+    res = _splice_pieces(prj, j, eng, part, pieces, t0)
+    if not res["ok"]:
+        return res
+    return dict(res, seconds=round(time.perf_counter() - t0, 3))
 
-    nl, lwhy = build_run(left, a, +1, T3, na + 1)
-    b += nl
-    nr, rwhy = build_run(right[:m - nl], b, -1, T3[::-1], nb - 1)
-    if not (nl or nr):
-        return dict(ok=False, why=lwhy or rwhy, seconds=round(time.perf_counter() - t0, 3))
+
+CORRIDOR_PIECE_MIN = 3            # corridor_gap partial: a run of Structor's residues not touching an anchor is placed when it
+                                  # has this many residues named by the gap's sequence in register (number k = the gap's
+                                  # k-th residue); pieces at an anchor any length. Build here b, 2 stretches per 5/10/20/40
+                                  # deleted: 4 new EMDB entries 2.2-3.1 A 417 -> 566 of 600 residues (C-alpha rmsd 1.13 ->
+                                  # 0.85 A), 4 held-out entries (next release dates, same rule) 509 -> 559 (0.96 -> 0.67 A);
+                                  # residues added at 80 null points 3 -> 3 and 8 -> 8 (before: runs from an anchor only)
+FILL_OPEN_A = 2.5                 # ... a hole between pieces filled by Fill gap with every residue placed and its junction's
+                                  # C - N farther than this is taken back (4 new EMDB entries 2.2-3.1 A: Fill gap's open
+                                  # junctions 3.5-10.5 A, closed ones 1.33-1.35, none between; one at 10.5 A put a residue
+                                  # 7.4 A off the deposited model)
+PIECE_APART_A = 4.0               # ... and C-alphas two or more residues apart in the chain at least this far apart (one
+                                  # apart: FIRST_LINK_A's lower bound)
+PIECE_REACH_A = 1.0               # ... two placed pieces (anchors included) k residues apart in the gap at most k x
+                                  # CORRIDOR_STEP_A + this apart (C-alphas)
+
+
+def _corridor_pieces(runs, m: int, pa, pb) -> list:
+    """Structor's corridor residues placed in the gap by their own register: runs split into pieces of consecutive gap
+    numbers 1..m named by the sequence; longest first, a piece kept when its numbers are free and its ends reach the
+    placed neighbours (anchors at 0 and m + 1) in the chain's length (PIECE_REACH_A). [(k0, [residues])] by k0, k0 the
+    first residue's place in the gap (1-based)."""
+    cand = []
+    for run in runs:
+        cur = []
+        for x in run:
+            try:
+                k = int(str(x["number"]))
+            except ValueError:
+                k = -1
+            ok = str(x["named_by"] or "").startswith("sequence") and 1 <= k <= m
+            if cur and (not ok or k != cur[-1][0] + 1):
+                cand.append(cur)
+                cur = []
+            if ok:
+                cur.append((k, x))
+        if cur:
+            cand.append(cur)
+    cand = [c for c in cand if len(c) >= CORRIDOR_PIECE_MIN or c[0][0] == 1 or c[-1][0] == m]
+    cand.sort(key=lambda c: (-len(c), c[0][0]))
+    placed = [(0, pa, 0, pa), (m + 1, pb, m + 1, pb)]          # (first k, its C-alpha, last k, its C-alpha)
+
+    def reach(i, p, j, q):
+        d = float(np.linalg.norm(np.asarray(q) - np.asarray(p)))
+        return (FIRST_LINK_A[0] if j - i == 1 else PIECE_APART_A) <= d <= (j - i) * CORRIDOR_STEP_A + PIECE_REACH_A
+    kept = []
+    for c in cand:
+        k0, k1 = c[0][0], c[-1][0]
+        if any(not (k1 < a or k0 > b) for a, _, b, _ in placed):
+            continue
+        before = max((t for t in placed if t[2] < k0), key=lambda t: t[2])
+        after = min((t for t in placed if t[0] > k1), key=lambda t: t[0])
+        while c and not reach(before[2], before[3], c[0][0], c[0][1]["ca"]):
+            c = c[1:]                                          # (an end residue off the chain's reach: dropped)
+        while c and not reach(c[-1][0], c[-1][1]["ca"], after[0], after[1]):
+            c = c[:-1]
+        if not c or not (len(c) >= CORRIDOR_PIECE_MIN or c[0][0] == 1 or c[-1][0] == m):
+            continue
+        k0, k1 = c[0][0], c[-1][0]
+        placed.append((k0, c[0][1]["ca"], k1, c[-1][1]["ca"]))
+        kept.append((k0, [x for _, x in c]))
+    return sorted(kept, key=lambda t: t[0])
+
+
+def _pieces_clear(bb, nums, placed) -> int:
+    """How many of a piece's residues (backbones bb, gap numbers nums, in the order cut) clear the pieces already kept
+    (placed: (gap number, N / CA / C)): N, CA, C within CLASH_A of a kept residue more than one number away stop it."""
+    for t, (B, k) in enumerate(zip(bb, nums)):
+        X = np.asarray(B[:3])
+        for kk, Y in placed:
+            if abs(kk - k) > 1 and float(np.min(np.linalg.norm(X[:, None] - Y[None], axis=2))) < CLASH_A:
+                return t
+    return len(bb)
+
+
+def _splice_pieces(prj, j, eng, part: dict, pieces: list, t0) -> dict:
+    """The pieces (_corridor_pieces) in one splice between the gap's anchors at their numbers (a piece at an anchor
+    joined to it), each cut at its first residue that clashes (_clash_trim; a piece away from the anchors kept when
+    CORRIDOR_PIECE_MIN residues remain), refined with rotamers, accepted; then the holes of CLOSE_LEFT residues or fewer closed
+    by Fill gap (types from part["types"]). {ok, why, how, measure, built, left (residues on from anchor a), right}."""
+    from . import modelstretch as ms
+    from . import modelval as mv
+    from .modelzone import cat_models
+    from .modelstretch import _one_to_three, _index_of
+    a, b, m, ch = int(part["residue"]), int(part["b"]), int(part["m"]), part["chain"]
+    T3 = _one_to_three(part["types"])
+    keep, why_c, placed = [], None, []                        # placed: (gap number, N / CA / C) of the kept pieces
+    for k0, seg in sorted(pieces, key=lambda t: -len(t[1])):
+        P, Nq, Cq = (np.array([x[q] for x in seg]) for q in ("ca", "n", "c"))
+        skip = ({a} if k0 == 1 else set()) | ({b} if k0 + len(seg) - 1 == m else set())   # (only the anchor it joins)
+        nums = list(range(k0, k0 + len(seg)))
+        if k0 + len(seg) - 1 == m and k0 > 1:                 # (a piece at the C-side anchor only: cut from that end)
+            bb = _backbone(P[::-1], Nq[::-1], Cq[::-1])[::-1]
+            n, w = _clash_trim(eng, bb[::-1], skip)
+            n = min(n, _pieces_clear(bb[::-1], nums[::-1], placed))
+            k0, P, Nq, Cq = k0 + len(seg) - n, P[len(seg) - n:], Nq[len(seg) - n:], Cq[len(seg) - n:]
+        else:
+            bb = _backbone(P, Nq, Cq)
+            n, w = _clash_trim(eng, bb, skip)
+            n2 = _pieces_clear(bb, nums, placed)
+            w = w if n <= n2 else "a clash with another Structor piece"
+            n = min(n, n2)
+            P, Nq, Cq = P[:n], Nq[:n], Cq[:n]
+        why_c = why_c or (w if n < len(seg) else None)
+        if n and (n >= CORRIDOR_PIECE_MIN or k0 == 1 or k0 + n - 1 == m):
+            keep.append((k0, P, Nq, Cq))
+            placed += [(k0 + t, np.array([Nq[t], P[t], Cq[t]])) for t in range(n)]
+    keep.sort(key=lambda t: t[0])
+    if not keep:
+        return dict(ok=False, why=why_c or "no Structor run in the corridor clears the model",
+                    seconds=round(time.perf_counter() - t0, 3))
+    ra, rb = mb._res_rows(eng, a), mb._res_rows(eng, b)
+    if int(rb[0]) != int(ra[-1]) + 1:
+        return dict(ok=False, why="the gap's anchors are not neighbours in the model's order", seconds=round(time.perf_counter() - t0, 3))
+    em = eng.edited_model(np.float64)
+    A0, B0 = mv.subset(em, ra), mv.subset(em, rb)
+    na_, nb_ = list(np.asarray(A0.name).astype(str)), list(np.asarray(B0.name).astype(str))
+    ata, atb = eng.T.res_atoms[a], eng.T.res_atoms[b]
+    na = _num(eng, a)
+    bfac = float(np.median(eng.b[ra]))
+    new = []
+    for k0, P, Nq, Cq in keep:
+        bb = _backbone(P, Nq, Cq)
+        if k0 == 1:                                            # (joined to anchor a: its C / O set by the peptide)
+            cc, nn, o = _junction(eng.x[ata["CA"]], eng.x[ata["C"]], P[0], bb[0][0])
+            bb[0][0] = nn
+            sel = [q for q, x in enumerate(na_) if x != "OXT"]
+            A0, na_ = mv.subset(A0, np.asarray(sel, np.int64)), [na_[q] for q in sel]
+            A0.xyz[na_.index("C")] = cc
+            if "O" in na_:
+                A0.xyz[na_.index("O")] = o
+        if k0 + len(P) - 1 == m:                               # (joined to anchor b: its N set by the peptide)
+            cc2, nn2, o2 = _junction(P[-1], bb[-1][2], eng.x[atb["CA"]], eng.x[atb["N"]])
+            bb[-1][2], bb[-1][3] = cc2, o2
+            B0.xyz[nb_.index("N")] = nn2
+        new += [mb._typed(T3[k0 - 1 + t], bb[t], ch, na + k0 + t, bfac) for t in range(len(P))]
+    n_new = len(new)
+    d = dict(a0=int(ra[0]), n_old=int(len(ra) + len(rb)), new=cat_models([A0] + new + [B0]))
+    moving = list(range(a, a + n_new + 2))
+    moving += [x for x, y in ((a - 1, a - 1), (a + n_new + 2, b + 1)) if _in_chain(eng, y, ch)]
+    why = {}
+    out = _apply_refine(prj, j, eng, d, moving, f"build here: Structor on the corridor, {n_new} residues of {ch} {na + 1}-{na + m}",
+                        check=lambda e: _backbone_clash(e, list(range(a + 1, a + 1 + n_new)), why) is None)
+    if out is None:
+        return dict(ok=False, why=f"the refined corridor backbone clashes with the model ({why.get('text')})",
+                    seconds=round(time.perf_counter() - t0, 3))
+    have = [k for k0, P, _, _ in keep for k in range(k0, k0 + len(P))]
+    holes, k = [], 1
+    while k <= m:                                              # (the holes between pieces, anchors at 0 and m + 1)
+        if k in have:
+            k += 1
+            continue
+        k1 = k
+        while k1 + 1 <= m and k1 + 1 not in have:
+            k1 += 1
+        holes.append((k, k1))
+        k = k1 + 1
+    filled = 0
+    for h0, h1 in holes:
+        if h1 - h0 + 1 > CLOSE_LEFT:
+            continue
+        r0 = _index_of(eng, ch, na + h0 - 1)
+        if r0 is None:
+            continue
+        try:
+            out = _fill_kept(prj, j, eng, r0, str(part["types"])[h0 - 1:h1], f"build here: Fill gap {ch} {na + h0}-{na + h1}")
+        except ValueError:
+            continue
+        filled += (h1 - h0 + 1) - int(out.get("remaining") or 0)
     me = _measure(eng, ch, na + 1, na + m)
-    return dict(ok=True, why=None, how="corridor (ends)", measure=me, built=nl + nr, left=nl,
+    left = next((t for t in range(m) if _index_of(eng, ch, na + 1 + t) is None), m)
+    right = next((t for t in range(m) if _index_of(eng, ch, na + m - t) is None), m)
+    return dict(ok=True, why=None, how="corridor (pieces)" + (" + Fill gap" if filled else ""), measure=me,
+                built=int(me["built"]), left=int(left), right=int(right), pieces=len(keep),
                 seconds=round(time.perf_counter() - t0, 3))
 
 
@@ -1481,6 +1778,31 @@ def _one_undo(j, eng, n0: int, what: str):
     eng.history.append(g)
     if j is not None and getattr(j, "data_path", None):
         mz.save_state(j, eng)
+
+
+def _fill_kept(prj, j, eng, r0: int, types: str, what: str) -> dict:
+    """Fill gap at the break next to r0 (types one-letter) run on a trial copy of the engine, then kept as one edit
+    (applied, persisted) unless it placed every residue and left the junction open (C - N > FILL_OPEN_A: the residues
+    forced to a wrong place) - then nothing is kept, on the model or on disk, and remaining is the whole hole.
+    ValueError as fill_gap's."""
+    from . import modelstretch as ms
+    from . import modelzone as mz
+    trial = _gap_trial(eng)
+    out = ms.fill_gap(None, None, trial, int(r0), "", types, False)
+    cn = out.get("c_n_a")
+    if not out.get("closed") and not int(out.get("remaining") or 0) and (cn is None or cn > FILL_OPEN_A):
+        return dict(out, remaining=len(types), built_n=0, built_c=0, closed=False, c_n_a=None, taken_back=True,
+                    trial_c_n_a=cn)
+    if trial.history:
+        entry = dict(kind="group", parts=trial.history, what=what, map=eng.map_tag())
+        changed = eng._do(entry, "after")["changed"]
+        eng.history.append(entry)
+        eng._fold()
+        eng.future.clear()
+        saved = mz.persist(j, eng, dict(changed=changed, what=what), "accept")
+        if "autosaved" in saved:
+            out = dict(out, autosaved=saved["autosaved"])
+    return out
 
 
 def _gap_trial(eng):

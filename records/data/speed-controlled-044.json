@@ -1,0 +1,1832 @@
+{
+ "record": "speed-controlled-044 (R5, M1-M3)",
+ "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+ "date": "2026-12-27",
+ "what": "Movies to a map on the 24 EMPIAR-10204 tutorial movies on one RTX 5090 (the protocol of record speed-controlled): Celeris (speed_controlled run_celeris.py; cold run with the movies' page cache evicted = the run of record, then two warm runs), RELION 5.0.1 (speed_controlled run_relion.py, one uninterrupted run), and Celeris Refine3D on RELION's polished particles (M3). timing group m3 of the second workstation's bundle, each group started after the idle gate found the machine quiet; the GPU held by the run through the ledger.",
+ "machine": {
+  "cpu": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+  "threads": 32,
+  "ram_gb": 122.9,
+  "gpus": "0, NVIDIA GeForce RTX 5090, 32607 MiB, 475.00 W",
+  "driver": "620.73.04",
+  "disk": "CT2000P310SSD8 0",
+  "name": "the RTX 5090 workstation"
+ },
+ "conditions": "the workstation's desktop session stayed open (its GPU processes are listed per step in foreign_gpu_procs); a ChimeraX window was open on the card during the first steps of the cold run (ImportMovies to InitialModel, the first 152 s) and during Refine3D 1 to Refine3D 3 of the first warm run; the second warm run had only the remote-desktop daemon on the card",
+ "celeris": {
+  "cold": {
+   "note": "the run the protocol times; movies' page cache evicted first",
+   "commit": "44a067e5b",
+   "movies_cached_fraction_before": 0.0,
+   "movies_cached_fraction_after_evict": 0.0,
+   "elapsed_s": 256.4,
+   "summed_wall_s": 252.4,
+   "summed_job_s": 245.0,
+   "first_map_elapsed_s": 177.7,
+   "first_map_summed_wall_s": 173.7,
+   "steps": [
+    {
+     "step": "ImportMovies",
+     "type": "Import",
+     "job": "001_import_Movies",
+     "wall_s": 0.3,
+     "job_s": 0.0,
+     "key": "24 movies",
+     "start_s": 3.9,
+     "load_mean": 1.57,
+     "load_max": 1.57,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.09
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon",
+      "0:<pid>:chimerax"
+     ]
+    },
+    {
+     "step": "MotionCtf",
+     "type": "MotionCtf",
+     "job": "002_motionctf_0.885apx",
+     "wall_s": 30.2,
+     "job_s": 29.8,
+     "key": "24 mics",
+     "start_s": 4.1,
+     "load_mean": 2.42,
+     "load_max": 2.68,
+     "cpu_cores_mine_mean": 2.23,
+     "cpu_cores_foreign_mean": 1.5,
+     "gpu_mem_peak_gb": {
+      "0": 5.95
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon",
+      "0:<pid>:chimerax"
+     ]
+    },
+    {
+     "step": "Pick",
+     "type": "Pick",
+     "job": "003_pick_blob150_th0.15",
+     "wall_s": 8.2,
+     "job_s": 7.5,
+     "key": "10,226 picks",
+     "start_s": 34.4,
+     "load_mean": 2.71,
+     "load_max": 2.76,
+     "cpu_cores_mine_mean": 1.45,
+     "cpu_cores_foreign_mean": 1.26,
+     "gpu_mem_peak_gb": {
+      "0": 3.01
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon",
+      "0:<pid>:chimerax"
+     ]
+    },
+    {
+     "step": "Extract binned",
+     "type": "Extract",
+     "job": "004_extract_340A_3.54apx",
+     "wall_s": 3.1,
+     "job_s": 2.6,
+     "key": "10,226 ptcls · 96 px",
+     "start_s": 42.6,
+     "load_mean": 2.76,
+     "load_max": 2.76,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.72
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon",
+      "0:<pid>:chimerax"
+     ]
+    },
+    {
+     "step": "Class2D K50",
+     "type": "Class2D",
+     "job": "005_class2d_K50",
+     "wall_s": 45.2,
+     "job_s": 44.2,
+     "key": "10,226 ptcls · K40",
+     "start_s": 45.7,
+     "load_mean": 3.22,
+     "load_max": 5.38,
+     "cpu_cores_mine_mean": 1.07,
+     "cpu_cores_foreign_mean": 1.32,
+     "gpu_mem_peak_gb": {
+      "0": 5.11
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon",
+      "0:<pid>:chimerax"
+     ]
+    },
+    {
+     "step": "Select auto",
+     "type": "Select",
+     "job": "006_select_auto",
+     "wall_s": 2.1,
+     "job_s": 1.4,
+     "key": "6,064 kept",
+     "start_s": 91.0,
+     "load_mean": 4.7,
+     "load_max": 4.7,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.07
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon",
+      "0:<pid>:chimerax"
+     ]
+    },
+    {
+     "step": "InitialModel D2",
+     "type": "InitialModel",
+     "job": "007_initialmodel_D2",
+     "wall_s": 59.3,
+     "job_s": 58.7,
+     "key": "7.23 Å D2 · ⚠",
+     "start_s": 93.0,
+     "load_mean": 3.42,
+     "load_max": 4.41,
+     "cpu_cores_mine_mean": 1.31,
+     "cpu_cores_foreign_mean": 0.89,
+     "gpu_mem_peak_gb": {
+      "0": 6.79
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon",
+      "0:<pid>:chimerax"
+     ]
+    },
+    {
+     "step": "Extract re-centred",
+     "type": "Extract",
+     "job": "009_extract_319A_1.24apx_rc",
+     "wall_s": 4.1,
+     "job_s": 4.0,
+     "key": "5,427 ptcls · 256 px",
+     "start_s": 152.4,
+     "load_mean": 2.7,
+     "load_max": 2.7,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.41
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Refine3D 1",
+     "type": "Refine3D",
+     "job": "010_refine3d_D2_r1",
+     "wall_s": 21.2,
+     "job_s": 20.7,
+     "key": "2.95 Å D2",
+     "start_s": 156.5,
+     "load_mean": 2.58,
+     "load_max": 2.64,
+     "cpu_cores_mine_mean": 1.61,
+     "cpu_cores_foreign_mean": 1.39,
+     "gpu_mem_peak_gb": {
+      "0": 5.91
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "CtfRefine",
+     "type": "CtfRefine",
+     "job": "011_ctfrefine_on_r1",
+     "wall_s": 16.1,
+     "job_s": 16.0,
+     "key": "5,427 ptcls · |Δdf| 26 Å",
+     "start_s": 177.6,
+     "load_mean": 2.6,
+     "load_max": 2.65,
+     "cpu_cores_mine_mean": 1.21,
+     "cpu_cores_foreign_mean": 1.32,
+     "gpu_mem_peak_gb": {
+      "0": 5.52
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Refine3D 2",
+     "type": "Refine3D",
+     "job": "012_refine3d_D2_r2_ctf",
+     "wall_s": 18.1,
+     "job_s": 18.0,
+     "key": "2.87 Å D2",
+     "start_s": 193.8,
+     "load_mean": 2.52,
+     "load_max": 2.59,
+     "cpu_cores_mine_mean": 1.59,
+     "cpu_cores_foreign_mean": 1.26,
+     "gpu_mem_peak_gb": {
+      "0": 6.38
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Polish",
+     "type": "Polish",
+     "job": "013_polish_on_r2",
+     "wall_s": 21.2,
+     "job_s": 20.3,
+     "key": "5,427 ptcls · 256 px",
+     "start_s": 211.9,
+     "load_mean": 2.83,
+     "load_max": 3.1,
+     "cpu_cores_mine_mean": 5.06,
+     "cpu_cores_foreign_mean": 0.85,
+     "gpu_mem_peak_gb": {
+      "0": 7.07
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Refine3D 3",
+     "type": "Refine3D",
+     "job": "014_refine3d_D2_r3_polished",
+     "wall_s": 18.1,
+     "job_s": 17.6,
+     "key": "2.82 Å D2",
+     "start_s": 233.1,
+     "load_mean": 2.66,
+     "load_max": 2.85,
+     "cpu_cores_mine_mean": 1.54,
+     "cpu_cores_foreign_mean": 0.35,
+     "gpu_mem_peak_gb": {
+      "0": 6.52
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Sharpen",
+     "type": "Sharpen",
+     "job": "015_sharpen_on_r3",
+     "wall_s": 5.2,
+     "job_s": 4.2,
+     "key": "2.82 Å · B -55 · ⚠",
+     "start_s": 251.3,
+     "load_mean": 2.46,
+     "load_max": 2.52,
+     "cpu_cores_mine_mean": 1.15,
+     "cpu_cores_foreign_mean": 0.34,
+     "gpu_mem_peak_gb": {
+      "0": 2.44
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    }
+   ]
+  },
+  "warm": {
+   "note": "movies cached; first warm run",
+   "commit": "44a067e5b",
+   "movies_cached_fraction_before": 0.0176,
+   "movies_cached_fraction_after_evict": null,
+   "elapsed_s": 245.6,
+   "summed_wall_s": 243.4,
+   "summed_job_s": 234.8,
+   "first_map_elapsed_s": 163.8,
+   "first_map_summed_wall_s": 161.5,
+   "steps": [
+    {
+     "step": "ImportMovies",
+     "type": "Import",
+     "job": "001_import_Movies",
+     "wall_s": 0.1,
+     "job_s": 0.0,
+     "key": "24 movies",
+     "start_s": 2.1,
+     "load_mean": 2.12,
+     "load_max": 2.12,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 1.6
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "MotionCtf",
+     "type": "MotionCtf",
+     "job": "002_motionctf_0.885apx",
+     "wall_s": 25.2,
+     "job_s": 24.4,
+     "key": "24 mics",
+     "start_s": 2.3,
+     "load_mean": 3.0,
+     "load_max": 3.44,
+     "cpu_cores_mine_mean": 2.64,
+     "cpu_cores_foreign_mean": 1.32,
+     "gpu_mem_peak_gb": {
+      "0": 5.46
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Pick",
+     "type": "Pick",
+     "job": "003_pick_blob150_th0.15",
+     "wall_s": 8.1,
+     "job_s": 7.4,
+     "key": "10,226 picks",
+     "start_s": 27.5,
+     "load_mean": 3.31,
+     "load_max": 3.32,
+     "cpu_cores_mine_mean": 1.43,
+     "cpu_cores_foreign_mean": 1.38,
+     "gpu_mem_peak_gb": {
+      "0": 2.51
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Extract binned",
+     "type": "Extract",
+     "job": "004_extract_340A_3.54apx",
+     "wall_s": 3.1,
+     "job_s": 2.6,
+     "key": "10,226 ptcls · 96 px",
+     "start_s": 35.6,
+     "load_mean": 3.3,
+     "load_max": 3.3,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 1.59
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Class2D K50",
+     "type": "Class2D",
+     "job": "005_class2d_K50",
+     "wall_s": 36.3,
+     "job_s": 35.4,
+     "key": "10,226 ptcls · K40",
+     "start_s": 38.7,
+     "load_mean": 2.91,
+     "load_max": 3.19,
+     "cpu_cores_mine_mean": 1.09,
+     "cpu_cores_foreign_mean": 1.73,
+     "gpu_mem_peak_gb": {
+      "0": 4.66
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Select auto",
+     "type": "Select",
+     "job": "006_select_auto",
+     "wall_s": 2.1,
+     "job_s": 1.5,
+     "key": "6,064 kept",
+     "start_s": 75.0,
+     "load_mean": 2.66,
+     "load_max": 2.66,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 1.61
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "InitialModel D2",
+     "type": "InitialModel",
+     "job": "007_initialmodel_D2",
+     "wall_s": 60.3,
+     "job_s": 59.6,
+     "key": "7.23 Å D2 · ⚠",
+     "start_s": 77.1,
+     "load_mean": 2.86,
+     "load_max": 3.02,
+     "cpu_cores_mine_mean": 1.3,
+     "cpu_cores_foreign_mean": 2.81,
+     "gpu_mem_peak_gb": {
+      "0": 6.49
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Extract re-centred",
+     "type": "Extract",
+     "job": "009_extract_319A_1.24apx_rc",
+     "wall_s": 5.1,
+     "job_s": 4.2,
+     "key": "5,425 ptcls · 256 px",
+     "start_s": 137.4,
+     "load_mean": 3.38,
+     "load_max": 3.61,
+     "cpu_cores_mine_mean": 2.97,
+     "cpu_cores_foreign_mean": 1.54,
+     "gpu_mem_peak_gb": {
+      "0": 3.02
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Refine3D 1",
+     "type": "Refine3D",
+     "job": "010_refine3d_D2_r1",
+     "wall_s": 21.2,
+     "job_s": 20.3,
+     "key": "2.92 Å D2",
+     "start_s": 142.6,
+     "load_mean": 3.64,
+     "load_max": 3.76,
+     "cpu_cores_mine_mean": 1.62,
+     "cpu_cores_foreign_mean": 3.27,
+     "gpu_mem_peak_gb": {
+      "0": 7.02
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:chimerax",
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "CtfRefine",
+     "type": "CtfRefine",
+     "job": "011_ctfrefine_on_r1",
+     "wall_s": 18.2,
+     "job_s": 17.3,
+     "key": "5,425 ptcls · |Δdf| 24 Å",
+     "start_s": 163.7,
+     "load_mean": 3.59,
+     "load_max": 3.65,
+     "cpu_cores_mine_mean": 1.21,
+     "cpu_cores_foreign_mean": 3.34,
+     "gpu_mem_peak_gb": {
+      "0": 6.3
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:chimerax",
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Refine3D 2",
+     "type": "Refine3D",
+     "job": "012_refine3d_D2_r2_ctf",
+     "wall_s": 19.2,
+     "job_s": 19.1,
+     "key": "2.87 Å D2",
+     "start_s": 181.9,
+     "load_mean": 3.69,
+     "load_max": 3.72,
+     "cpu_cores_mine_mean": 1.52,
+     "cpu_cores_foreign_mean": 3.32,
+     "gpu_mem_peak_gb": {
+      "0": 6.58
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:chimerax",
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Polish",
+     "type": "Polish",
+     "job": "013_polish_on_r2",
+     "wall_s": 21.2,
+     "job_s": 20.9,
+     "key": "5,425 ptcls · 256 px",
+     "start_s": 201.1,
+     "load_mean": 3.91,
+     "load_max": 4.51,
+     "cpu_cores_mine_mean": 5.11,
+     "cpu_cores_foreign_mean": 1.63,
+     "gpu_mem_peak_gb": {
+      "0": 7.68
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:chimerax",
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Refine3D 3",
+     "type": "Refine3D",
+     "job": "014_refine3d_D2_r3_polished",
+     "wall_s": 18.1,
+     "job_s": 17.9,
+     "key": "2.82 Å D2",
+     "start_s": 222.3,
+     "load_mean": 4.36,
+     "load_max": 4.51,
+     "cpu_cores_mine_mean": 1.56,
+     "cpu_cores_foreign_mean": 1.36,
+     "gpu_mem_peak_gb": {
+      "0": 8.0
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:chimerax",
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Sharpen",
+     "type": "Sharpen",
+     "job": "015_sharpen_on_r3",
+     "wall_s": 5.2,
+     "job_s": 4.2,
+     "key": "2.82 Å · B -55 · ⚠",
+     "start_s": 240.4,
+     "load_mean": 4.17,
+     "load_max": 4.26,
+     "cpu_cores_mine_mean": 1.25,
+     "cpu_cores_foreign_mean": 1.04,
+     "gpu_mem_peak_gb": {
+      "0": 2.52
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    }
+   ]
+  },
+  "warm2": {
+   "note": "movies cached; second warm run",
+   "commit": "44a067e5b",
+   "movies_cached_fraction_before": 0.0176,
+   "movies_cached_fraction_after_evict": null,
+   "elapsed_s": 232.2,
+   "summed_wall_s": 230.1,
+   "summed_job_s": 222.5,
+   "first_map_elapsed_s": 154.5,
+   "first_map_summed_wall_s": 152.5,
+   "steps": [
+    {
+     "step": "ImportMovies",
+     "type": "Import",
+     "job": "001_import_Movies",
+     "wall_s": 0.1,
+     "job_s": 0.0,
+     "key": "24 movies",
+     "start_s": 2.0,
+     "load_mean": 0.92,
+     "load_max": 0.92,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 1.59
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "MotionCtf",
+     "type": "MotionCtf",
+     "job": "002_motionctf_0.885apx",
+     "wall_s": 24.2,
+     "job_s": 24.0,
+     "key": "24 mics",
+     "start_s": 2.1,
+     "load_mean": 1.28,
+     "load_max": 1.67,
+     "cpu_cores_mine_mean": 2.64,
+     "cpu_cores_foreign_mean": 1.32,
+     "gpu_mem_peak_gb": {
+      "0": 5.46
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Pick",
+     "type": "Pick",
+     "job": "003_pick_blob150_th0.15",
+     "wall_s": 8.1,
+     "job_s": 7.3,
+     "key": "10,226 picks",
+     "start_s": 26.3,
+     "load_mean": 1.71,
+     "load_max": 1.72,
+     "cpu_cores_mine_mean": 1.53,
+     "cpu_cores_foreign_mean": 1.27,
+     "gpu_mem_peak_gb": {
+      "0": 2.52
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Extract binned",
+     "type": "Extract",
+     "job": "004_extract_340A_3.54apx",
+     "wall_s": 3.1,
+     "job_s": 2.5,
+     "key": "10,226 ptcls · 96 px",
+     "start_s": 34.5,
+     "load_mean": 1.72,
+     "load_max": 1.72,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 1.61
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Class2D K50",
+     "type": "Class2D",
+     "job": "005_class2d_K50",
+     "wall_s": 35.3,
+     "job_s": 34.3,
+     "key": "10,226 ptcls · K40",
+     "start_s": 37.5,
+     "load_mean": 2.03,
+     "load_max": 2.08,
+     "cpu_cores_mine_mean": 1.1,
+     "cpu_cores_foreign_mean": 1.28,
+     "gpu_mem_peak_gb": {
+      "0": 4.65
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Select auto",
+     "type": "Select",
+     "job": "006_select_auto",
+     "wall_s": 2.1,
+     "job_s": 1.4,
+     "key": "6,064 kept",
+     "start_s": 72.8,
+     "load_mean": 1.97,
+     "load_max": 1.97,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 1.61
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "InitialModel D2",
+     "type": "InitialModel",
+     "job": "007_initialmodel_D2",
+     "wall_s": 56.3,
+     "job_s": 55.7,
+     "key": "7.23 Å D2 · ⚠",
+     "start_s": 74.9,
+     "load_mean": 1.83,
+     "load_max": 1.94,
+     "cpu_cores_mine_mean": 1.32,
+     "cpu_cores_foreign_mean": 1.02,
+     "gpu_mem_peak_gb": {
+      "0": 6.34
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Extract re-centred",
+     "type": "Extract",
+     "job": "009_extract_319A_1.24apx_rc",
+     "wall_s": 4.1,
+     "job_s": 4.0,
+     "key": "5,427 ptcls · 256 px",
+     "start_s": 131.2,
+     "load_mean": 1.79,
+     "load_max": 1.79,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.39
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Refine3D 1",
+     "type": "Refine3D",
+     "job": "010_refine3d_D2_r1",
+     "wall_s": 19.2,
+     "job_s": 18.9,
+     "key": "2.95 Å D2",
+     "start_s": 135.3,
+     "load_mean": 2.2,
+     "load_max": 2.29,
+     "cpu_cores_mine_mean": 1.73,
+     "cpu_cores_foreign_mean": 0.75,
+     "gpu_mem_peak_gb": {
+      "0": 6.9
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "CtfRefine",
+     "type": "CtfRefine",
+     "job": "011_ctfrefine_on_r1",
+     "wall_s": 15.1,
+     "job_s": 14.8,
+     "key": "5,427 ptcls · |Δdf| 26 Å",
+     "start_s": 154.5,
+     "load_mean": 2.2,
+     "load_max": 2.22,
+     "cpu_cores_mine_mean": 1.32,
+     "cpu_cores_foreign_mean": 1.36,
+     "gpu_mem_peak_gb": {
+      "0": 5.62
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Refine3D 2",
+     "type": "Refine3D",
+     "job": "012_refine3d_D2_r2_ctf",
+     "wall_s": 19.1,
+     "job_s": 18.4,
+     "key": "2.87 Å D2",
+     "start_s": 169.6,
+     "load_mean": 2.35,
+     "load_max": 2.41,
+     "cpu_cores_mine_mean": 1.59,
+     "cpu_cores_foreign_mean": 1.03,
+     "gpu_mem_peak_gb": {
+      "0": 7.01
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Polish",
+     "type": "Polish",
+     "job": "013_polish_on_r2",
+     "wall_s": 20.2,
+     "job_s": 19.2,
+     "key": "5,427 ptcls · 256 px",
+     "start_s": 188.8,
+     "load_mean": 2.69,
+     "load_max": 3.41,
+     "cpu_cores_mine_mean": 5.72,
+     "cpu_cores_foreign_mean": 1.42,
+     "gpu_mem_peak_gb": {
+      "0": 7.06
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Refine3D 3",
+     "type": "Refine3D",
+     "job": "014_refine3d_D2_r3_polished",
+     "wall_s": 18.1,
+     "job_s": 17.7,
+     "key": "2.82 Å D2",
+     "start_s": 208.9,
+     "load_mean": 3.79,
+     "load_max": 4.02,
+     "cpu_cores_mine_mean": 1.54,
+     "cpu_cores_foreign_mean": 1.23,
+     "gpu_mem_peak_gb": {
+      "0": 6.52
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    {
+     "step": "Sharpen",
+     "type": "Sharpen",
+     "job": "015_sharpen_on_r3",
+     "wall_s": 5.1,
+     "job_s": 4.3,
+     "key": "2.82 Å · B -55 · ⚠",
+     "start_s": 227.1,
+     "load_mean": 3.39,
+     "load_max": 3.44,
+     "cpu_cores_mine_mean": 1.2,
+     "cpu_cores_foreign_mean": 1.22,
+     "gpu_mem_peak_gb": {
+      "0": 2.43
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    }
+   ]
+  },
+  "first_map": {
+   "step": "Refine3D 1",
+   "resolution_a": 2.95,
+   "resolution_interp_a": 2.923,
+   "elapsed_s": 177.7,
+   "summed_wall_s": 173.7
+  },
+  "final": {
+   "resolution_a": 2.82,
+   "resolution_interp_a": 2.797,
+   "b_factor": -55.0,
+   "particles": 5427,
+   "mask_volume_ma3": 1.23,
+   "tool": "Celeris Sharpen"
+  },
+  "spread_summed_wall_s": [
+   230.1,
+   252.4
+  ]
+ },
+ "relion": {
+  "version": "RELION 5.0.1 (built from source, CUDA 12.8, CUDA_ARCH 120), CTFFIND 4.1.14",
+  "run": "one uninterrupted run from Import to PostProcess 3 (driver run_relion.py; movies' page cache evicted first); Polish trained in the run and polishing with those parameters",
+  "movies_cached_fraction_after_evict": 0.0,
+  "elapsed_s": 3694.2,
+  "steps": [
+   {
+    "step": "Import",
+    "dir": "Import / job001",
+    "seconds": 0.1,
+    "load_mean": 1.51,
+    "load_max": 1.51,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": {
+     "0": 1.47
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "MotionCorr",
+    "dir": "MotionCorr / job002",
+    "seconds": 70.9,
+    "load_mean": 4.84,
+    "load_max": 7.83,
+    "cpu_cores_mine_mean": 9.08,
+    "cpu_cores_foreign_mean": 0.34,
+    "gpu_mem_peak_gb": {
+     "0": 1.48
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "CtfFind",
+    "dir": "CtfFind / job003",
+    "seconds": 2.1,
+    "load_mean": 6.78,
+    "load_max": 6.78,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": {
+     "0": 1.48
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Select split",
+    "dir": "Select / job005",
+    "seconds": 0.1,
+    "load_mean": 6.78,
+    "load_max": 6.78,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": {
+     "0": 1.48
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "AutoPick LoG",
+    "dir": "AutoPick / job006",
+    "seconds": 2.4,
+    "load_mean": 6.78,
+    "load_max": 6.78,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": {
+     "0": 1.48
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Extract LoG",
+    "dir": "Extract / job007",
+    "seconds": 1.1,
+    "load_mean": 6.78,
+    "load_max": 6.78,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": {
+     "0": 1.48
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Class2D EM K50",
+    "dir": "Class2D / job008",
+    "seconds": 79.9,
+    "load_mean": 10.37,
+    "load_max": 12.97,
+    "cpu_cores_mine_mean": 13.89,
+    "cpu_cores_foreign_mean": 0.47,
+    "gpu_mem_peak_gb": {
+     "0": 28.46
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Select ranker 0.21",
+    "dir": "Select / job009",
+    "seconds": 1.0,
+    "load_mean": 13.13,
+    "load_max": 13.13,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": {
+     "0": 1.48
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Topaz train",
+    "dir": "AutoPick / job010",
+    "seconds": 509.4,
+    "load_mean": 3.34,
+    "load_max": 13.13,
+    "cpu_cores_mine_mean": 1.15,
+    "cpu_cores_foreign_mean": 0.77,
+    "gpu_mem_peak_gb": {
+     "0": 3.04
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Topaz extract",
+    "dir": "AutoPick / job011",
+    "seconds": 65.0,
+    "load_mean": 1.79,
+    "load_max": 2.02,
+    "cpu_cores_mine_mean": 1.32,
+    "cpu_cores_foreign_mean": 0.45,
+    "gpu_mem_peak_gb": {
+     "0": 2.92
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Extract Topaz",
+    "dir": "Extract / job012",
+    "seconds": 2.0,
+    "load_mean": 1.59,
+    "load_max": 1.59,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": {
+     "0": 1.25
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Class2D VDAM K100",
+    "dir": "Class2D / job013",
+    "seconds": 147.1,
+    "load_mean": 6.99,
+    "load_max": 12.12,
+    "cpu_cores_mine_mean": 10.03,
+    "cpu_cores_foreign_mean": 0.16,
+    "gpu_mem_peak_gb": {
+     "0": 29.18
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Select ranker 0.1",
+    "dir": "Select / job014",
+    "seconds": 1.3,
+    "load_mean": 11.86,
+    "load_max": 11.86,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": {
+     "0": 1.25
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "InitialModel",
+    "dir": "InitialModel / job015",
+    "seconds": 72.7,
+    "load_mean": 11.0,
+    "load_max": 11.42,
+    "cpu_cores_mine_mean": 9.08,
+    "cpu_cores_foreign_mean": 0.1,
+    "gpu_mem_peak_gb": {
+     "0": 29.18
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Class3D K4 Blush",
+    "dir": "Class3D / job016",
+    "seconds": 365.2,
+    "load_mean": 11.48,
+    "load_max": 14.05,
+    "cpu_cores_mine_mean": 11.62,
+    "cpu_cores_foreign_mean": 0.12,
+    "gpu_mem_peak_gb": {
+     "0": 26.99
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Select Class3D (human)",
+    "dir": "Select / job017",
+    "seconds": 0.2,
+    "load_mean": null,
+    "load_max": null,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": null,
+    "foreign_gpu_procs": null
+   },
+   {
+    "step": "Extract re-centred",
+    "dir": "Extract / job018",
+    "seconds": 3.1,
+    "load_mean": 10.7,
+    "load_max": 10.7,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": {
+     "0": 1.25
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Refine3D 1",
+    "dir": "Refine3D / job019",
+    "seconds": 230.0,
+    "load_mean": 16.29,
+    "load_max": 21.04,
+    "cpu_cores_mine_mean": 19.95,
+    "cpu_cores_foreign_mean": 0.12,
+    "gpu_mem_peak_gb": {
+     "0": 27.09
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "MaskCreate",
+    "dir": "MaskCreate / job020",
+    "seconds": 5.2,
+    "load_mean": 19.45,
+    "load_max": 19.76,
+    "cpu_cores_mine_mean": 9.74,
+    "cpu_cores_foreign_mean": 0.15,
+    "gpu_mem_peak_gb": {
+     "0": 1.25
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "PostProcess 1",
+    "dir": "PostProcess / job021",
+    "seconds": 4.6,
+    "load_mean": 19.14,
+    "load_max": 19.14,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": {
+     "0": 1.25
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "CtfRefine aberrations",
+    "dir": "CtfRefine / job022",
+    "seconds": 10.4,
+    "load_mean": 16.68,
+    "load_max": 17.68,
+    "cpu_cores_mine_mean": 3.66,
+    "cpu_cores_foreign_mean": 0.15,
+    "gpu_mem_peak_gb": {
+     "0": 1.25
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "CtfRefine magnification",
+    "dir": "CtfRefine / job023",
+    "seconds": 9.3,
+    "load_mean": 15.4,
+    "load_max": 16.0,
+    "cpu_cores_mine_mean": 1.01,
+    "cpu_cores_foreign_mean": 0.16,
+    "gpu_mem_peak_gb": {
+     "0": 1.25
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "CtfRefine defocus",
+    "dir": "CtfRefine / job024",
+    "seconds": 20.4,
+    "load_mean": 13.67,
+    "load_max": 14.57,
+    "cpu_cores_mine_mean": 7.43,
+    "cpu_cores_foreign_mean": 0.15,
+    "gpu_mem_peak_gb": {
+     "0": 1.25
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Refine3D 2",
+    "dir": "Refine3D / job025",
+    "seconds": 234.3,
+    "load_mean": 17.72,
+    "load_max": 21.25,
+    "cpu_cores_mine_mean": 19.94,
+    "cpu_cores_foreign_mean": 0.13,
+    "gpu_mem_peak_gb": {
+     "0": 27.03
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "PostProcess 2",
+    "dir": "PostProcess / job026",
+    "seconds": 4.6,
+    "load_mean": 19.68,
+    "load_max": 19.68,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": {
+     "0": 1.25
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Polish train",
+    "dir": "Polish / job027",
+    "seconds": 1003.9,
+    "load_mean": 23.19,
+    "load_max": 25.89,
+    "cpu_cores_mine_mean": 22.67,
+    "cpu_cores_foreign_mean": 0.44,
+    "gpu_mem_peak_gb": {
+     "0": 1.25
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Polish",
+    "dir": "Polish / job028",
+    "seconds": 89.3,
+    "load_mean": 18.75,
+    "load_max": 23.84,
+    "cpu_cores_mine_mean": 10.51,
+    "cpu_cores_foreign_mean": 0.32,
+    "gpu_mem_peak_gb": {
+     "0": 1.25
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "Refine3D 3",
+    "dir": "Refine3D / job029",
+    "seconds": 754.1,
+    "load_mean": 14.79,
+    "load_max": 19.71,
+    "cpu_cores_mine_mean": 13.9,
+    "cpu_cores_foreign_mean": 0.22,
+    "gpu_mem_peak_gb": {
+     "0": 28.43
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   },
+   {
+    "step": "PostProcess 3",
+    "dir": "PostProcess / job030",
+    "seconds": 4.6,
+    "load_mean": 14.63,
+    "load_max": 14.63,
+    "cpu_cores_mine_mean": null,
+    "cpu_cores_foreign_mean": null,
+    "gpu_mem_peak_gb": {
+     "0": 1.67
+    },
+    "foreign_gpu_procs": [
+     "0:<pid>:gnome-remote-desktop-daemon"
+    ]
+   }
+  ],
+  "human_steps": 1,
+  "human_step_scripted_s": 0.2,
+  "summed_job_s": 3694.1,
+  "summed_job_s_without_polish_train": 2690.2,
+  "polish_train": {
+   "seconds": 1003.9,
+   "load_mean": 23.19,
+   "trained": {
+    "s_vel": 0.3705,
+    "s_div": 1035.0,
+    "s_acc": 4.065
+   }
+  },
+  "first_map": {
+   "step": "PostProcess 1",
+   "resolution_a": 3.12,
+   "resolution_raw_a": 3.122196,
+   "summed_job_s": 1563.2,
+   "summed_job_s_to_refine3d_1": 1553.4
+  },
+  "postprocess_2": {
+   "resolution_a": 3.0
+  },
+  "final": {
+   "step": "PostProcess 3",
+   "resolution_a": 2.87,
+   "resolution_raw_a": 2.869045,
+   "b_factor": -7.4,
+   "particles": 4470,
+   "mask_volume_nm3": 1286.9,
+   "tool": "relion_postprocess, MaskCreate mask, K2 MTF, auto B"
+  }
+ },
+ "ratio_relion_to_celeris": 10.7,
+ "matched": {
+  "what": "Celeris Refine3D at its defaults on RELION's polished particles (the input star file of RELION's Refine3D 3) from the start map of that refinement (Refine3D 2's half-1 map), D2, two runs; RELION's Refine3D 3 of the same run",
+  "runs": [
+   {
+    "job_s": 33.0,
+    "wall_s": 33.2,
+    "iterations": 8,
+    "resolution_a": 2.92,
+    "resolution_interp_a": 2.901,
+    "particles": 4470,
+    "median_orientation_change_deg": 0.42
+   },
+   {
+    "job_s": 31.6,
+    "wall_s": 32.3,
+    "iterations": 8,
+    "resolution_a": 2.92,
+    "resolution_interp_a": 2.901,
+    "particles": 4470,
+    "median_orientation_change_deg": 0.42
+   }
+  ],
+  "particles": 4470,
+  "resolution_a": 2.92,
+  "resolution_interp_a": 2.901,
+  "median_orientation_change_deg": 0.42,
+  "relion_job_s": 754.1,
+  "relion_postprocess_resolution_a": 2.87,
+  "common_tool": {
+   "RELION 5 Refine3D (polished)": {
+    "res_0143_a": 2.951,
+    "res_0143_interp_a": 2.936,
+    "res_05_a": 3.464,
+    "res_unmasked_a": 3.706,
+    "fsc_band_mean": 0.4791,
+    "cfar": 0.644,
+    "sphericity": 0.972,
+    "b_auto": -36.2,
+    "map_model_masked_05_a": 3.04,
+    "map_model_05_a": 3.89,
+    "map_model_band_mean": 0.692,
+    "map_model_common_mask_05_a": 3.12,
+    "map_model_band_mean_common_mask": 0.6569,
+    "dock_cc": 0.7971,
+    "dock_once": {
+     "map_model_masked_05_a": 3.04,
+     "map_model_05_a": 3.89,
+     "map_model_band_mean": 0.6927,
+     "map_model_common_mask_05_a": 3.12,
+     "map_model_band_mean_common_mask": 0.6576
+    },
+    "dock_once_band_mean": 0.6927
+   },
+   "Celeris Refine3D (same particles)": {
+    "res_0143_a": 2.951,
+    "res_0143_interp_a": 2.924,
+    "res_05_a": 3.621,
+    "res_unmasked_a": 3.621,
+    "fsc_band_mean": 0.5051,
+    "cfar": 0.636,
+    "sphericity": 0.976,
+    "b_auto": -37.9,
+    "flipped": false,
+    "map_model_masked_05_a": 3.01,
+    "map_model_05_a": 3.84,
+    "map_model_band_mean": 0.7017,
+    "map_model_common_mask_05_a": 3.06,
+    "map_model_band_mean_common_mask": 0.6712,
+    "dock_cc": 0.7982,
+    "dock_once": {
+     "map_model_masked_05_a": 3.01,
+     "map_model_05_a": 3.84,
+     "map_model_band_mean": 0.702,
+     "map_model_common_mask_05_a": 3.06,
+     "map_model_band_mean_common_mask": 0.6715
+    },
+    "dock_once_band_mean": 0.702
+   },
+   "reference": "RELION 5 Refine3D (polished)",
+   "mask_nm3": 1425.0,
+   "b_matched": -37.0,
+   "hand_check": {
+    "cc": 0.9309,
+    "cc_other_hand": 0.37462130188941956,
+    "flipped": true
+   },
+   "dock_once_cc": 0.7986,
+   "started": "2026-12-27 16:01:29"
+  }
+ },
+ "common_tool": {
+  "tool": "scripts/csbench_score.py (--no-refine --dock-once (44a067e5b), the configuration of record speed-controlled-rc)",
+  "model": "PDB 6CVM",
+  "band_a": [
+   4.0,
+   3.0
+  ],
+  "what": "one scorer, one frame (the reference map's), one common mask from the maps scored together, matched B; map-model FSC with the model docked into each map (dock_once: one placement in the mean map)",
+  "run": "office RTX 5090, W / score (relref, celref, matched), 2026-12-27 after the timing groups",
+  "relion_frame": {
+   "relion": {
+    "res_0143_a": 2.951,
+    "res_0143_interp_a": 2.928,
+    "res_05_a": 3.464,
+    "res_unmasked_a": 3.706,
+    "fsc_band_mean": 0.4853,
+    "cfar": 0.637,
+    "sphericity": 0.972,
+    "b_auto": -36.5,
+    "map_model_masked_05_a": 3.04,
+    "map_model_05_a": 3.89,
+    "map_model_band_mean": 0.6847,
+    "map_model_common_mask_05_a": 3.12,
+    "map_model_band_mean_common_mask": 0.6534,
+    "dock_cc": 0.773,
+    "dock_once": {
+     "map_model_masked_05_a": 3.01,
+     "map_model_05_a": 3.89,
+     "map_model_band_mean": 0.709,
+     "map_model_common_mask_05_a": 3.06,
+     "map_model_band_mean_common_mask": 0.6765
+    },
+    "dock_once_band_mean": 0.709
+   },
+   "celeris": {
+    "res_0143_a": 2.845,
+    "res_0143_interp_a": 2.835,
+    "res_05_a": 3.541,
+    "res_unmasked_a": 3.541,
+    "fsc_band_mean": 0.5563,
+    "cfar": 0.735,
+    "sphericity": 0.978,
+    "b_auto": -54.1,
+    "flipped": true,
+    "moved": "grid rotation (exact)",
+    "map_model_masked_05_a": 2.95,
+    "map_model_05_a": 3.75,
+    "map_model_band_mean": 0.7404,
+    "map_model_common_mask_05_a": 3.01,
+    "map_model_band_mean_common_mask": 0.7144,
+    "dock_cc": 0.7928,
+    "dock_once": {
+     "map_model_masked_05_a": 2.95,
+     "map_model_05_a": 3.75,
+     "map_model_band_mean": 0.7379,
+     "map_model_common_mask_05_a": 3.01,
+     "map_model_band_mean_common_mask": 0.7121
+    },
+    "dock_once_band_mean": 0.7379
+   },
+   "reference": "RELION",
+   "mask_nm3": 1383.9,
+   "b_matched": -45.3,
+   "hand_check": {
+    "cc": 0.9309,
+    "cc_other_hand": 0.3745938837528229,
+    "flipped": true
+   },
+   "dock_once_cc": 0.7863,
+   "started": "2026-12-27 16:00:25"
+  },
+  "celeris_frame": {
+   "celeris": {
+    "res_0143_a": 2.845,
+    "res_0143_interp_a": 2.837,
+    "res_05_a": 3.54,
+    "res_unmasked_a": 3.54,
+    "fsc_band_mean": 0.5559,
+    "cfar": 0.752,
+    "sphericity": 0.983,
+    "b_auto": -54.0,
+    "map_model_masked_05_a": 2.95,
+    "map_model_05_a": 3.75,
+    "map_model_band_mean": 0.7399,
+    "map_model_common_mask_05_a": 3.01,
+    "map_model_band_mean_common_mask": 0.714,
+    "dock_cc": 0.7932,
+    "dock_once": {
+     "map_model_masked_05_a": 2.98,
+     "map_model_05_a": 3.75,
+     "map_model_band_mean": 0.7209,
+     "map_model_common_mask_05_a": 3.01,
+     "map_model_band_mean_common_mask": 0.6958
+    },
+    "dock_once_band_mean": 0.7209
+   },
+   "relion": {
+    "res_0143_a": 2.95,
+    "res_0143_interp_a": 2.934,
+    "res_05_a": 3.463,
+    "res_unmasked_a": 3.705,
+    "fsc_band_mean": 0.4847,
+    "cfar": 0.653,
+    "sphericity": 0.975,
+    "b_auto": -36.4,
+    "flipped": true,
+    "moved": "grid rotation (exact)",
+    "map_model_masked_05_a": 3.03,
+    "map_model_05_a": 3.89,
+    "map_model_band_mean": 0.6842,
+    "map_model_common_mask_05_a": 3.12,
+    "map_model_band_mean_common_mask": 0.6529,
+    "dock_cc": 0.7735,
+    "dock_once": {
+     "map_model_masked_05_a": 3.03,
+     "map_model_05_a": 3.89,
+     "map_model_band_mean": 0.6933,
+     "map_model_common_mask_05_a": 3.09,
+     "map_model_band_mean_common_mask": 0.6616
+    },
+    "dock_once_band_mean": 0.6933
+   },
+   "reference": "Celeris",
+   "mask_nm3": 1383.2,
+   "b_matched": -45.2,
+   "hand_check": {
+    "cc": 0.9134,
+    "cc_other_hand": 0.3441978991031647,
+    "flipped": false
+   },
+   "dock_once_cc": 0.7929,
+   "started": "2026-12-27 16:00:58"
+  },
+  "replicate_cpu": {
+   "relion_frame": {
+    "relion": {
+     "res_0143_a": 2.951,
+     "res_0143_interp_a": 2.928,
+     "res_05_a": 3.464,
+     "res_unmasked_a": 3.706,
+     "fsc_band_mean": 0.4853,
+     "cfar": 0.637,
+     "sphericity": 0.972,
+     "b_auto": -36.5,
+     "map_model_masked_05_a": 3.04,
+     "map_model_05_a": 3.89,
+     "map_model_band_mean": 0.6846,
+     "map_model_common_mask_05_a": 3.12,
+     "map_model_band_mean_common_mask": 0.6533,
+     "dock_cc": 0.773,
+     "dock_once": {
+      "map_model_masked_05_a": 3.01,
+      "map_model_05_a": 3.89,
+      "map_model_band_mean": 0.709,
+      "map_model_common_mask_05_a": 3.06,
+      "map_model_band_mean_common_mask": 0.6765
+     },
+     "dock_once_band_mean": 0.709
+    },
+    "celeris": {
+     "res_0143_a": 2.845,
+     "res_0143_interp_a": 2.835,
+     "res_05_a": 3.541,
+     "res_unmasked_a": 3.541,
+     "fsc_band_mean": 0.5563,
+     "cfar": 0.735,
+     "sphericity": 0.978,
+     "b_auto": -54.1,
+     "flipped": true,
+     "moved": "grid rotation (exact)",
+     "map_model_masked_05_a": 2.98,
+     "map_model_05_a": 3.75,
+     "map_model_band_mean": 0.7244,
+     "map_model_common_mask_05_a": 3.01,
+     "map_model_band_mean_common_mask": 0.699,
+     "dock_cc": 0.7986,
+     "dock_once": {
+      "map_model_masked_05_a": 2.95,
+      "map_model_05_a": 3.75,
+      "map_model_band_mean": 0.7379,
+      "map_model_common_mask_05_a": 3.01,
+      "map_model_band_mean_common_mask": 0.7121
+     },
+     "dock_once_band_mean": 0.7379
+    },
+    "reference": "RELION",
+    "mask_nm3": 1383.9,
+    "b_matched": -45.3,
+    "hand_check": {
+     "cc": 0.9309,
+     "cc_other_hand": 0.3746013045310974,
+     "flipped": true
+    },
+    "dock_once_cc": 0.7863,
+    "started": "2026-12-27 15:35:39"
+   },
+   "celeris_frame": {
+    "celeris": {
+     "res_0143_a": 2.845,
+     "res_0143_interp_a": 2.837,
+     "res_05_a": 3.54,
+     "res_unmasked_a": 3.54,
+     "fsc_band_mean": 0.5559,
+     "cfar": 0.752,
+     "sphericity": 0.983,
+     "b_auto": -54.0,
+     "map_model_masked_05_a": 2.95,
+     "map_model_05_a": 3.75,
+     "map_model_band_mean": 0.7399,
+     "map_model_common_mask_05_a": 3.01,
+     "map_model_band_mean_common_mask": 0.714,
+     "dock_cc": 0.7932,
+     "dock_once": {
+      "map_model_masked_05_a": 2.95,
+      "map_model_05_a": 3.75,
+      "map_model_band_mean": 0.7375,
+      "map_model_common_mask_05_a": 3.01,
+      "map_model_band_mean_common_mask": 0.7117
+     },
+     "dock_once_band_mean": 0.7375
+    },
+    "relion": {
+     "res_0143_a": 2.95,
+     "res_0143_interp_a": 2.934,
+     "res_05_a": 3.463,
+     "res_unmasked_a": 3.705,
+     "fsc_band_mean": 0.4847,
+     "cfar": 0.653,
+     "sphericity": 0.975,
+     "b_auto": -36.4,
+     "flipped": true,
+     "moved": "grid rotation (exact)",
+     "map_model_masked_05_a": 3.03,
+     "map_model_05_a": 3.89,
+     "map_model_band_mean": 0.6842,
+     "map_model_common_mask_05_a": 3.12,
+     "map_model_band_mean_common_mask": 0.6529,
+     "dock_cc": 0.7735,
+     "dock_once": {
+      "map_model_masked_05_a": 3.01,
+      "map_model_05_a": 3.89,
+      "map_model_band_mean": 0.7086,
+      "map_model_common_mask_05_a": 3.06,
+      "map_model_band_mean_common_mask": 0.6762
+     },
+     "dock_once_band_mean": 0.7086
+    },
+    "reference": "Celeris",
+    "mask_nm3": 1383.2,
+    "b_matched": -45.2,
+    "hand_check": {
+     "cc": 0.9134,
+     "cc_other_hand": 0.34413644671440125,
+     "flipped": false
+    },
+    "dock_once_cc": 0.7869,
+    "started": "2026-12-27 15:44:54"
+   },
+   "matched": {
+    "RELION 5 Refine3D (polished)": {
+     "res_0143_a": 2.951,
+     "res_0143_interp_a": 2.936,
+     "res_05_a": 3.464,
+     "res_unmasked_a": 3.706,
+     "fsc_band_mean": 0.4791,
+     "cfar": 0.644,
+     "sphericity": 0.972,
+     "b_auto": -36.2,
+     "map_model_masked_05_a": 3.04,
+     "map_model_05_a": 3.89,
+     "map_model_band_mean": 0.6919,
+     "map_model_common_mask_05_a": 3.12,
+     "map_model_band_mean_common_mask": 0.6569,
+     "dock_cc": 0.7971,
+     "dock_once": {
+      "map_model_masked_05_a": 3.01,
+      "map_model_05_a": 3.89,
+      "map_model_band_mean": 0.7082,
+      "map_model_common_mask_05_a": 3.09,
+      "map_model_band_mean_common_mask": 0.6723
+     },
+     "dock_once_band_mean": 0.7082
+    },
+    "Celeris Refine3D (same particles)": {
+     "res_0143_a": 2.951,
+     "res_0143_interp_a": 2.924,
+     "res_05_a": 3.621,
+     "res_unmasked_a": 3.621,
+     "fsc_band_mean": 0.5051,
+     "cfar": 0.636,
+     "sphericity": 0.976,
+     "b_auto": -37.9,
+     "flipped": false,
+     "map_model_masked_05_a": 3.01,
+     "map_model_05_a": 3.84,
+     "map_model_band_mean": 0.7017,
+     "map_model_common_mask_05_a": 3.06,
+     "map_model_band_mean_common_mask": 0.6712,
+     "dock_cc": 0.7982,
+     "dock_once": {
+      "map_model_masked_05_a": 3.01,
+      "map_model_05_a": 3.84,
+      "map_model_band_mean": 0.7181,
+      "map_model_common_mask_05_a": 3.04,
+      "map_model_band_mean_common_mask": 0.6869
+     },
+     "dock_once_band_mean": 0.7181
+    },
+    "reference": "RELION 5 Refine3D (polished)",
+    "mask_nm3": 1425.0,
+    "b_matched": -37.0,
+    "hand_check": {
+     "cc": 0.9309,
+     "cc_other_hand": 0.3746013045310974,
+     "flipped": true
+    },
+    "dock_once_cc": 0.7928,
+    "started": "2026-12-27 15:54:32"
+   },
+   "first_map_relion_frame": {
+    "relion": {
+     "res_0143_a": 2.951,
+     "res_0143_interp_a": 2.928,
+     "res_05_a": 3.464,
+     "res_unmasked_a": 3.706,
+     "fsc_band_mean": 0.485,
+     "cfar": 0.637,
+     "sphericity": 0.972,
+     "b_auto": -36.5,
+     "map_model_masked_05_a": 3.04,
+     "map_model_05_a": 3.89,
+     "map_model_band_mean": 0.6824,
+     "map_model_common_mask_05_a": 3.12,
+     "map_model_band_mean_common_mask": 0.6511,
+     "dock_cc": 0.7646,
+     "dock_once": {
+      "map_model_masked_05_a": 3.01,
+      "map_model_05_a": 3.89,
+      "map_model_band_mean": 0.6972,
+      "map_model_common_mask_05_a": 3.09,
+      "map_model_band_mean_common_mask": 0.6651
+     },
+     "dock_once_band_mean": 0.6972
+    },
+    "celeris": {
+     "res_0143_a": 2.978,
+     "res_0143_interp_a": 2.96,
+     "res_05_a": 3.621,
+     "res_unmasked_a": 3.621,
+     "fsc_band_mean": 0.4866,
+     "cfar": 0.721,
+     "sphericity": 0.985,
+     "b_auto": -59.7,
+     "flipped": true,
+     "moved": "grid rotation (exact)",
+     "map_model_masked_05_a": 3.04,
+     "map_model_05_a": 3.84,
+     "map_model_band_mean": 0.7021,
+     "map_model_common_mask_05_a": 3.12,
+     "map_model_band_mean_common_mask": 0.6728,
+     "dock_cc": 0.8175,
+     "dock_once": {
+      "map_model_masked_05_a": 3.04,
+      "map_model_05_a": 3.84,
+      "map_model_band_mean": 0.6927,
+      "map_model_common_mask_05_a": 3.16,
+      "map_model_band_mean_common_mask": 0.6638
+     },
+     "dock_once_band_mean": 0.6927
+    },
+    "reference": "RELION",
+    "mask_nm3": 1385.8,
+    "b_matched": -48.1,
+    "hand_check": {
+     "cc": 0.9309,
+     "cc_other_hand": 0.3746013045310974,
+     "flipped": true
+    },
+    "dock_once_cc": 0.7997,
+    "started": "2026-12-27 16:07:02"
+   },
+   "run": "the same configurations on the CPU (16 cores, one LSF job); per-map docking is a global search whose placement can differ between runs (cc of the placement given per map)"
+  }
+ }
+}

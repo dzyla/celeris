@@ -38,8 +38,14 @@ N // 2, as dynamo_rot's). dynamo_crop also drops a box that starts exactly at vo
 """
 from __future__ import annotations
 
+import contextlib
+import os
+import threading
+
 import numpy as np
 import pandas as pd
+
+from . import pathmap
 
 TBL_NAMES = (
     "tag", "aligned", "averaged", "dx", "dy", "dz", "tdrot", "tilt", "narot", "cc", "cc2", "cpu", "ftype",
@@ -119,11 +125,29 @@ def write_tbl(df: pd.DataFrame, path, imag: np.ndarray | None = None) -> None:
         k = min(a.shape[1], imag.shape[1])
         im[:, :k] = np.asarray(imag, np.float64)[:, :k]
     ints = {c - 1 for c in INT_COLUMNS}
-    with open(path, "w") as f:
+    with _replacing(path, "w") as f:
         for i, r in enumerate(a):
             f.write(" ".join(("%.10g%+.10gi" % (v, im[i, j])) if im is not None and im[i, j] != 0
                              else str(int(round(v))) if j in ints and np.isfinite(v) else "%.10g" % v
                              for j, v in enumerate(r)) + "\n")
+
+
+@contextlib.contextmanager
+def _replacing(path, mode: str):
+    """open(path, mode) through a temporary file beside it, renamed onto path when the block ends: a reader (Dynamo,
+    our importer, a rerun that stops half way) sees the old file or the whole new one, never a table cut short."""
+    path = os.fspath(path)
+    tmp = "%s.tmp%d_%d" % (path, os.getpid(), threading.get_ident())
+    try:
+        with open(tmp, mode) as f:
+            yield f
+        pathmap.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
 _EM_TYPES = {1: "i1", 2: "<i2", 4: "<i4", 5: "<f4", 9: "<f8"}
@@ -158,7 +182,7 @@ def write_em(path, vol: np.ndarray) -> None:
     hdr = bytearray(512)
     hdr[0], hdr[3] = 6, 5
     hdr[4:16] = np.array([nx, ny, nz], "<i4").tobytes()
-    with open(path, "wb") as f:
+    with _replacing(path, "wb") as f:
         f.write(bytes(hdr))
         f.write(v.tobytes())
 
@@ -182,7 +206,7 @@ def read_doc(path) -> dict[int, str]:
 
 
 def write_doc(path, d: dict[int, str]) -> None:
-    with open(path, "w") as f:
+    with _replacing(path, "w") as f:
         for k in sorted(d):
             f.write("%d %s\n" % (k, d[k]))
 

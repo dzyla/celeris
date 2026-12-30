@@ -1,0 +1,350 @@
+{
+ "B01": {
+  "celeris|celeris_rep": [
+   4.1086,
+   0.1037,
+   465.98
+  ],
+  "celeris|celeris_ctl": [
+   4.107,
+   0.0982,
+   463.56
+  ],
+  "celeris|celeris_rep2": [
+   4.3334,
+   0.1155,
+   465.98
+  ],
+  "celeris|celeris_ctl2": [
+   4.1101,
+   0.0983,
+   469.09
+  ],
+  "celeris|celeris_rep3": [
+   5.9322,
+   0.1623,
+   512.01
+  ],
+  "celeris|celeris_ctl3": [
+   5.9069,
+   0.1357,
+   515.14
+  ],
+  "celeris_rep|celeris_ctl": [
+   3.7439,
+   0.0782,
+   429.3
+  ],
+  "celeris_rep|celeris_rep2": [
+   4.3321,
+   0.1065,
+   425.17
+  ],
+  "celeris_rep|celeris_ctl2": [
+   3.7538,
+   0.0878,
+   432.94
+  ],
+  "celeris_rep|celeris_rep3": [
+   5.9248,
+   0.1445,
+   510.74
+  ],
+  "celeris_rep|celeris_ctl3": [
+   5.8994,
+   0.1417,
+   513.87
+  ],
+  "celeris_ctl|celeris_rep2": [
+   4.3182,
+   0.0788,
+   257.08
+  ],
+  "celeris_ctl|celeris_ctl2": [
+   2.6354,
+   0.0524,
+   222.86
+  ],
+  "celeris_ctl|celeris_rep3": [
+   5.926,
+   0.1392,
+   511.21
+  ],
+  "celeris_ctl|celeris_ctl3": [
+   5.9006,
+   0.1497,
+   514.34
+  ],
+  "celeris_rep2|celeris_ctl2": [
+   4.3447,
+   0.0804,
+   252.75
+  ],
+  "celeris_rep2|celeris_rep3": [
+   5.9245,
+   0.1258,
+   511.82
+  ],
+  "celeris_rep2|celeris_ctl3": [
+   5.8992,
+   0.1664,
+   514.95
+  ],
+  "celeris_ctl2|celeris_rep3": [
+   5.9258,
+   0.1395,
+   511.12
+  ],
+  "celeris_ctl2|celeris_ctl3": [
+   5.9005,
+   0.1523,
+   514.25
+  ],
+  "celeris_rep3|celeris_ctl3": [
+   4.3401,
+   0.1104,
+   321.2
+  ],
+  "gpu": {
+   "celeris": "NVIDIA RTX PRO 4500 Blackwell (32 GB",
+   "celeris_rep": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_ctl": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_rep2": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_ctl2": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_rep3": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_ctl3": "NVIDIA RTX 4500 Ada Generation (24 GB"
+  }
+ },
+ "B02": {
+  "celeris|celeris_rep": [
+   7.4672,
+   0.1595,
+   825.26
+  ],
+  "celeris|celeris_ctl": [
+   6.5071,
+   0.1683,
+   658.62
+  ],
+  "celeris|celeris_rep2": [
+   6.8964,
+   0.1543,
+   303.55
+  ],
+  "celeris|celeris_ctl2": [
+   3.5628,
+   0.0991,
+   709.1
+  ],
+  "celeris|celeris_rep3": [
+   2.4328,
+   0.0733,
+   717.91
+  ],
+  "celeris|celeris_ctl3": [
+   7.299,
+   0.203,
+   744.53
+  ],
+  "celeris_rep|celeris_ctl": [
+   7.4777,
+   0.2307,
+   831.81
+  ],
+  "celeris_rep|celeris_rep2": [
+   7.4724,
+   0.2204,
+   825.61
+  ],
+  "celeris_rep|celeris_ctl2": [
+   7.4084,
+   0.1516,
+   818.72
+  ],
+  "celeris_rep|celeris_rep3": [
+   7.4536,
+   0.1671,
+   830.17
+  ],
+  "celeris_rep|celeris_ctl3": [
+   7.3405,
+   0.1778,
+   825.41
+  ],
+  "celeris_ctl|celeris_rep2": [
+   3.6297,
+   0.0846,
+   711.14
+  ],
+  "celeris_ctl|celeris_ctl2": [
+   6.4869,
+   0.1739,
+   712.49
+  ],
+  "celeris_ctl|celeris_rep3": [
+   6.472,
+   0.1791,
+   714.58
+  ],
+  "celeris_ctl|celeris_ctl3": [
+   7.3795,
+   0.2642,
+   745.12
+  ],
+  "celeris_rep2|celeris_ctl2": [
+   6.88,
+   0.1819,
+   709.4
+  ],
+  "celeris_rep2|celeris_rep3": [
+   6.8612,
+   0.1689,
+   717.88
+  ],
+  "celeris_rep2|celeris_ctl3": [
+   7.3085,
+   0.2541,
+   742.56
+  ],
+  "celeris_ctl2|celeris_rep3": [
+   3.4946,
+   0.1103,
+   724.07
+  ],
+  "celeris_ctl2|celeris_ctl3": [
+   7.2752,
+   0.2243,
+   743.75
+  ],
+  "celeris_rep3|celeris_ctl3": [
+   7.2752,
+   0.2145,
+   748.41
+  ],
+  "gpu": {
+   "celeris": "NVIDIA RTX PRO 4500 Blackwell (32 GB",
+   "celeris_rep": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_ctl": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_rep2": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_ctl2": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_rep3": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_ctl3": "NVIDIA RTX 4500 Ada Generation (24 GB"
+  }
+ },
+ "B03": {
+  "celeris|celeris_rep": [
+   0.0774,
+   0.0124,
+   32.77
+  ],
+  "celeris|celeris_ctl": [
+   0.2774,
+   0.0205,
+   67.42
+  ],
+  "celeris|celeris_rep2": [
+   0.0627,
+   0.0094,
+   24.28
+  ],
+  "celeris|celeris_ctl2": [
+   3.8733,
+   0.106,
+   163.5
+  ],
+  "celeris|celeris_rep3": [
+   2.8322,
+   0.0637,
+   78.28
+  ],
+  "celeris|celeris_ctl3": [
+   5.2523,
+   0.184,
+   378.15
+  ],
+  "celeris_rep|celeris_ctl": [
+   0.2723,
+   0.0205,
+   100.19
+  ],
+  "celeris_rep|celeris_rep2": [
+   0.0832,
+   0.0112,
+   30.34
+  ],
+  "celeris_rep|celeris_ctl2": [
+   3.875,
+   0.1063,
+   163.03
+  ],
+  "celeris_rep|celeris_rep3": [
+   2.8149,
+   0.0646,
+   111.05
+  ],
+  "celeris_rep|celeris_ctl3": [
+   5.2536,
+   0.1846,
+   378.9
+  ],
+  "celeris_ctl|celeris_rep2": [
+   0.2734,
+   0.0205,
+   69.85
+  ],
+  "celeris_ctl|celeris_ctl2": [
+   3.8736,
+   0.1075,
+   163.08
+  ],
+  "celeris_ctl|celeris_rep3": [
+   2.8128,
+   0.0613,
+   76.27
+  ],
+  "celeris_ctl|celeris_ctl3": [
+   5.2598,
+   0.1854,
+   379.01
+  ],
+  "celeris_rep2|celeris_ctl2": [
+   3.8696,
+   0.1062,
+   163.28
+  ],
+  "celeris_rep2|celeris_rep3": [
+   2.843,
+   0.0639,
+   80.71
+  ],
+  "celeris_rep2|celeris_ctl3": [
+   5.259,
+   0.1844,
+   379.1
+  ],
+  "celeris_ctl2|celeris_rep3": [
+   3.8727,
+   0.0901,
+   163.54
+  ],
+  "celeris_ctl2|celeris_ctl3": [
+   5.2471,
+   0.2122,
+   378.84
+  ],
+  "celeris_rep3|celeris_ctl3": [
+   5.2431,
+   0.1943,
+   377.93
+  ],
+  "gpu": {
+   "celeris": "NVIDIA RTX PRO 4500 Blackwell (32 GB",
+   "celeris_rep": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_ctl": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_rep2": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_ctl2": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_rep3": "NVIDIA RTX 4500 Ada Generation (24 GB",
+   "celeris_ctl3": "NVIDIA RTX 4500 Ada Generation (24 GB"
+  }
+ }
+}

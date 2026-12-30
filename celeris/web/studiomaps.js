@@ -303,7 +303,7 @@
     if (!rs || rs.frame.kind !== 'map' || rs.frame.object !== k || !hd || !v.setData) return false;
     if (!live || live.k !== k || live.head !== hd) {
       const d = v.state.data0 || v.state.data, iso = v.state.iso * (hd.max - hd.min) + hd.min;
-      live = {k, head: hd, base: d, rms: rmsOf(d, hd.min, hd.max), level: iso, want: null, busy: false, sp: S.spec ? null : null};
+      live = {k, head: hd, base: d, level: iso, want: null, busy: false, sp: S.spec ? null : null};
     }
     live.want = o; if (!live.busy) pump(S);
     return true;
@@ -320,8 +320,7 @@
       const q = new Uint8Array(buf), base = L.base;
       if (hd.dust) for (let i = 0; i < q.length; i++) if (!base[i]) q[i] = 0;      // (the dust hidden at the start stays hidden)
       S.viewer.setData(q, {min: h.min, max: h.max});
-      const rms = rmsOf(q, h.min, h.max), lv = o.levelMode === 'abs' ? L.level : L.level / Math.max(L.rms, 1e-12) * rms;
-      S.viewer.setLevel(lv);
+      S.viewer.setLevel(L.level);              // (in map units, and in sd: the unit is the map file's standard deviation, which a display filter leaves)
       L.last = {ms: h.preview_s, bfac: bf};
       if (S.onLive) S.onLive(h);
     } catch (err) { if (S.status) S.status('preview: ' + err.message, true); }

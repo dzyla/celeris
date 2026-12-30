@@ -411,7 +411,7 @@ The unit is the set (n = 9; 8 with cryoSPARC). These counts describe these sets,
   | 10482 (workstation) | 2,361 s | 13,002 s | 17,872 s |
   | 11797 | 3,904 s | 6,024 s | 15,329 s |
 
-  The new arms ran with other agents' jobs on the same nodes and GPUs. Celeris took 97-1,066 s per run (E1).
+  The new arms ran with other jobs on the same nodes and GPUs. Celeris took 97-1,066 s per run (E1).
 - Housekeeping. tests/test_public_record.py was run once on the coordinating machine by mistake (8 passed), against
   the rule that tests run only on the compute hosts. No result of this record is affected. The workstation run
   folders were archived (job settings, summaries, logs, FSC curves, figures) and then deleted. The cluster copies are kept.

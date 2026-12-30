@@ -1,0 +1,3335 @@
+{
+  "experiment": "localreg-heldout",
+  "date": "2026-12-24",
+  "arguments": {
+    "cmd": "collect",
+    "config": "<private>"
+  },
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "script_sha256": "ae0eae04cd10132ffcdf2906fa8bfe21e2df9397aa421ecb97f5def0aba522b5",
+  "arms": {
+    "off": "local_reg=False,membrane=off",
+    "on": "",
+    "lr": "membrane=off"
+  },
+  "jitter_deg_a": [
+    1.0,
+    0.5
+  ],
+  "noise": 0.004,
+  "hardware": null,
+  "card": "NVIDIA RTX 4500 Ada Generation",
+  "lsf_job": 96521,
+  "started": "2026-12-24 14:56:49",
+  "notes": "R49_STALE2: development sets D1-D5 (fresh copies of the guard projects) and X1, C6 protocol (benchmark-tag section H), labels l49_<arm>_s<seed>; one LSF job (cluster job 96521, part lrdev), one GPU",
+  "verdict_heldout": null,
+  "verdict_development": {
+    "sets": 5,
+    "improved": 5,
+    "unchanged": 0,
+    "worse": 0,
+    "median_difference": 0.0159,
+    "helps": true,
+    "no_harm": true
+  },
+  "cases": [
+    {
+      "case": "X1",
+      "id": "EMPIAR-10330",
+      "set": "exposed",
+      "specimen": "membrane",
+      "sym": "C1",
+      "bands": [
+        "4.5,3.5",
+        "6,4.5"
+      ],
+      "metric": "mm_4.5_3.5",
+      "settings": {},
+      "arms": {
+        "off": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 82,
+            "band": 0.6384,
+            "low_band": 0.7778,
+            "band_common_mask": 0.4174,
+            "map_model_fsc05_a": 3.687,
+            "half_map_143_common_mask_a": 3.932,
+            "resolution_a": 3.98,
+            "resolution_interp_a": 3.938,
+            "seconds": 168.9,
+            "box": 300,
+            "iterations": 9,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 0,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "anisotropic resolution (sphericity 0.90, cFAR 0.24; isotropic half maps at these shells read 0.97 / 0.74): 6.0 A along the worst direction vs 3.5 A along the best, the cones' FSC 4.4 x as spread as noise alone makes it - preferred orientation"
+            ]
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 87,
+            "band": 0.6426,
+            "low_band": 0.7803,
+            "band_common_mask": 0.4185,
+            "map_model_fsc05_a": 3.673,
+            "half_map_143_common_mask_a": 3.885,
+            "resolution_a": 3.93,
+            "resolution_interp_a": 3.89,
+            "seconds": 140.0,
+            "box": 300,
+            "iterations": 9,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 0,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "anisotropic resolution (sphericity 0.88, cFAR 0.21; isotropic half maps at these shells read 0.96 / 0.71): 6.2 A along the worst direction vs 3.6 A along the best, the cones' FSC 4.5 x as spread as noise alone makes it - preferred orientation"
+            ]
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 89,
+            "band": 0.645,
+            "low_band": 0.7784,
+            "band_common_mask": 0.4202,
+            "map_model_fsc05_a": 3.633,
+            "half_map_143_common_mask_a": 3.899,
+            "resolution_a": 3.93,
+            "resolution_interp_a": 3.906,
+            "seconds": 135.6,
+            "box": 300,
+            "iterations": 9,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 0,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "anisotropic resolution (sphericity 0.95, cFAR 0.35; isotropic half maps at these shells read 0.97 / 0.76): 5.4 A along the worst direction vs 3.5 A along the best, the cones' FSC 4.4 x as spread as noise alone makes it - preferred orientation"
+            ]
+          }
+        },
+        "on": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 83,
+            "band": 0.6928,
+            "low_band": 0.8009,
+            "band_common_mask": 0.5702,
+            "map_model_fsc05_a": 3.49,
+            "half_map_143_common_mask_a": 3.633,
+            "resolution_a": 3.65,
+            "resolution_interp_a": 3.635,
+            "seconds": 149.7,
+            "box": 300,
+            "iterations": 10,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.447,
+                  "mask_voxels": 658678,
+                  "coarse_pct": 7.4,
+                  "median_a": 8.84,
+                  "low_signal_pct": 18.0,
+                  "signal_mean": 0.552
+                },
+                {
+                  "res_a": 5.447,
+                  "mask_voxels": 658678,
+                  "coarse_pct": 9.6,
+                  "median_a": 8.84,
+                  "low_signal_pct": 18.7,
+                  "signal_mean": 0.549
+                }
+              ],
+              "iteration": 2,
+              "detected_halves": [
+                false,
+                false
+              ],
+              "detected": false,
+              "why": "half 1: 18 % / half 2: 18.7 % of the solvent mask held density without signal at 5.4 A (iteration 2; threshold 20 %, each half decides for its own reference)"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 0,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 85,
+            "band": 0.6902,
+            "low_band": 0.8002,
+            "band_common_mask": 0.5657,
+            "map_model_fsc05_a": 3.479,
+            "half_map_143_common_mask_a": 3.591,
+            "resolution_a": 3.61,
+            "resolution_interp_a": 3.59,
+            "seconds": 144.8,
+            "box": 300,
+            "iterations": 10,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.447,
+                  "mask_voxels": 659535,
+                  "coarse_pct": 7.4,
+                  "median_a": 8.84,
+                  "low_signal_pct": 17.6,
+                  "signal_mean": 0.556
+                },
+                {
+                  "res_a": 5.447,
+                  "mask_voxels": 659535,
+                  "coarse_pct": 9.2,
+                  "median_a": 8.84,
+                  "low_signal_pct": 18.3,
+                  "signal_mean": 0.552
+                }
+              ],
+              "iteration": 2,
+              "detected_halves": [
+                false,
+                false
+              ],
+              "detected": false,
+              "why": "half 1: 17.6 % / half 2: 18.3 % of the solvent mask held density without signal at 5.4 A (iteration 2; threshold 20 %, each half decides for its own reference)"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 0,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 90,
+            "band": 0.6939,
+            "low_band": 0.7971,
+            "band_common_mask": 0.5698,
+            "map_model_fsc05_a": 3.483,
+            "half_map_143_common_mask_a": 3.62,
+            "resolution_a": 3.65,
+            "resolution_interp_a": 3.623,
+            "seconds": 154.7,
+            "box": 300,
+            "iterations": 10,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.447,
+                  "mask_voxels": 658275,
+                  "coarse_pct": 7.6,
+                  "median_a": 8.84,
+                  "low_signal_pct": 17.9,
+                  "signal_mean": 0.554
+                },
+                {
+                  "res_a": 5.447,
+                  "mask_voxels": 658275,
+                  "coarse_pct": 9.1,
+                  "median_a": 8.84,
+                  "low_signal_pct": 18.4,
+                  "signal_mean": 0.55
+                }
+              ],
+              "iteration": 2,
+              "detected_halves": [
+                false,
+                false
+              ],
+              "detected": false,
+              "why": "half 1: 17.9 % / half 2: 18.4 % of the solvent mask held density without signal at 5.4 A (iteration 2; threshold 20 %, each half decides for its own reference)"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 0,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "anisotropic resolution (sphericity 0.97, cFAR 0.48; isotropic half maps at these shells read 0.97 / 0.82): 3.9 A along the worst direction vs 3.4 A along the best, the cones' FSC 7.2 x as spread as noise alone makes it - preferred orientation"
+            ]
+          }
+        },
+        "lr": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 84,
+            "band": 0.6926,
+            "low_band": 0.8011,
+            "band_common_mask": 0.5701,
+            "map_model_fsc05_a": 3.492,
+            "half_map_143_common_mask_a": 3.632,
+            "resolution_a": 3.65,
+            "resolution_interp_a": 3.634,
+            "seconds": 149.5,
+            "box": 300,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 0,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "anisotropic resolution (sphericity 0.96, cFAR 0.16; isotropic half maps at these shells read 0.97 / 0.83): 6.2 A along the worst direction vs 3.3 A along the best, the cones' FSC 7.1 x as spread as noise alone makes it - preferred orientation"
+            ]
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 86,
+            "band": 0.6902,
+            "low_band": 0.8003,
+            "band_common_mask": 0.5657,
+            "map_model_fsc05_a": 3.479,
+            "half_map_143_common_mask_a": 3.593,
+            "resolution_a": 3.61,
+            "resolution_interp_a": 3.592,
+            "seconds": 145.4,
+            "box": 300,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 0,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 88,
+            "band": 0.6938,
+            "low_band": 0.7971,
+            "band_common_mask": 0.5698,
+            "map_model_fsc05_a": 3.483,
+            "half_map_143_common_mask_a": 3.623,
+            "resolution_a": 3.65,
+            "resolution_interp_a": 3.627,
+            "seconds": 155.9,
+            "box": 300,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 0,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "anisotropic resolution (sphericity 0.97, cFAR 0.49; isotropic half maps at these shells read 0.97 / 0.82): 4.0 A along the worst direction vs 3.4 A along the best, the cones' FSC 7.2 x as spread as noise alone makes it - preferred orientation"
+            ]
+          }
+        }
+      },
+      "off_mean": 0.642,
+      "off_sd": 0.0033,
+      "off_seconds_median": 140.0,
+      "off_half_map_a_mean": 3.905,
+      "on_mean": 0.6923,
+      "on_sd": 0.0019,
+      "on_seconds_median": 149.7,
+      "on_half_map_a_mean": 3.615,
+      "lr_mean": 0.6922,
+      "lr_sd": 0.0018,
+      "lr_seconds_median": 149.5,
+      "lr_half_map_a_mean": 3.616,
+      "on_minus_off": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0544,
+          0.0476,
+          0.0489
+        ],
+        "mean": 0.0503,
+        "sd": 0.0036,
+        "threshold": 0.0042,
+        "reading": "improved"
+      },
+      "lr_minus_off": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0542,
+          0.0476,
+          0.0488
+        ],
+        "mean": 0.0502,
+        "sd": 0.0035,
+        "threshold": 0.0041,
+        "reading": "improved"
+      },
+      "on_minus_lr": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0002,
+          0.0,
+          0.0001
+        ],
+        "mean": 0.0001,
+        "sd": 0.0001,
+        "threshold": 0.004,
+        "reading": "unchanged"
+      },
+      "dock": {
+        "case": "X1",
+        "ref_job": 13,
+        "ref_resolution_a": 3.93,
+        "atoms": 4625,
+        "cc": 0.8104,
+        "cc_other_hand": 0.25552982091903687,
+        "flipped": false,
+        "map_model_fsc05_a": 3.7,
+        "cc_model_mask": 0.7248,
+        "seconds": 47.4
+      }
+    },
+    {
+      "case": "D1",
+      "id": "EMPIAR-10081",
+      "set": "development",
+      "specimen": "membrane",
+      "sym": "C4",
+      "bands": [
+        "4.5,3.6",
+        "6,4.5"
+      ],
+      "metric": "mm_4.5_3.6",
+      "settings": {
+        "pad": 2
+      },
+      "arms": {
+        "off": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 279,
+            "band": 0.5446,
+            "low_band": 0.7556,
+            "band_common_mask": 0.3653,
+            "map_model_fsc05_a": 3.945,
+            "half_map_143_common_mask_a": 4.208,
+            "resolution_a": 4.21,
+            "resolution_interp_a": 4.208,
+            "seconds": 195.3,
+            "box": 256,
+            "iterations": 11,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C4",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "anisotropic resolution (sphericity 0.82, cFAR 0.25; isotropic half maps at these shells read 0.82 / 0.50): 7.5 A along the worst direction vs 3.9 A along the best, the cones' FSC 5.6 x as spread as noise alone makes it - preferred orientation"
+            ]
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 284,
+            "band": 0.5296,
+            "low_band": 0.7575,
+            "band_common_mask": 0.3561,
+            "map_model_fsc05_a": 3.975,
+            "half_map_143_common_mask_a": 4.182,
+            "resolution_a": 4.21,
+            "resolution_interp_a": 4.179,
+            "seconds": 172.3,
+            "box": 256,
+            "iterations": 11,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C4",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "anisotropic resolution (sphericity 0.77, cFAR 0.29; isotropic half maps at these shells read 0.82 / 0.47): 7.2 A along the worst direction vs 3.9 A along the best, the cones' FSC 4.6 x as spread as noise alone makes it - preferred orientation"
+            ]
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 286,
+            "band": 0.5324,
+            "low_band": 0.7544,
+            "band_common_mask": 0.3571,
+            "map_model_fsc05_a": 3.965,
+            "half_map_143_common_mask_a": 4.195,
+            "resolution_a": 4.21,
+            "resolution_interp_a": 4.197,
+            "seconds": 171.2,
+            "box": 256,
+            "iterations": 11,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C4",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "anisotropic resolution (sphericity 0.73, cFAR 0.27; isotropic half maps at these shells read 0.77 / 0.49): 7.4 A along the worst direction vs 3.9 A along the best, the cones' FSC 4.2 x as spread as noise alone makes it - preferred orientation"
+            ]
+          }
+        },
+        "on": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 280,
+            "band": 0.6791,
+            "low_band": 0.8066,
+            "band_common_mask": 0.6038,
+            "map_model_fsc05_a": 3.643,
+            "half_map_143_common_mask_a": 3.719,
+            "resolution_a": 3.74,
+            "resolution_interp_a": 3.715,
+            "seconds": 221.5,
+            "box": 256,
+            "iterations": 11,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.456,
+                  "mask_voxels": 686334,
+                  "coarse_pct": 11.9,
+                  "median_a": 8.84,
+                  "low_signal_pct": 29.1,
+                  "signal_mean": 0.451
+                },
+                {
+                  "res_a": 5.456,
+                  "mask_voxels": 686334,
+                  "coarse_pct": 10.6,
+                  "median_a": 8.84,
+                  "low_signal_pct": 28.9,
+                  "signal_mean": 0.451
+                }
+              ],
+              "iteration": 5,
+              "detected_halves": [
+                true,
+                true
+              ],
+              "detected": true,
+              "why": "half 1: 29.1 % / half 2: 28.9 % of the solvent mask held density without signal at 5.5 A (iteration 5; threshold 20 %, each half decides for its own reference)",
+              "align_factor_halves": [
+                2.0,
+                2.0
+              ],
+              "applied": {
+                "mask_floor": 0.6,
+                "align_factor": 2.0
+              }
+            },
+            "settings": {
+              "sym": "C4",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 282,
+            "band": 0.6758,
+            "low_band": 0.8039,
+            "band_common_mask": 0.6023,
+            "map_model_fsc05_a": 3.648,
+            "half_map_143_common_mask_a": 3.687,
+            "resolution_a": 3.7,
+            "resolution_interp_a": 3.684,
+            "seconds": 217.5,
+            "box": 256,
+            "iterations": 11,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.456,
+                  "mask_voxels": 686766,
+                  "coarse_pct": 13.0,
+                  "median_a": 8.84,
+                  "low_signal_pct": 28.5,
+                  "signal_mean": 0.46
+                },
+                {
+                  "res_a": 5.456,
+                  "mask_voxels": 686766,
+                  "coarse_pct": 11.9,
+                  "median_a": 8.84,
+                  "low_signal_pct": 28.2,
+                  "signal_mean": 0.46
+                }
+              ],
+              "iteration": 5,
+              "detected_halves": [
+                true,
+                true
+              ],
+              "detected": true,
+              "why": "half 1: 28.5 % / half 2: 28.2 % of the solvent mask held density without signal at 5.5 A (iteration 5; threshold 20 %, each half decides for its own reference)",
+              "align_factor_halves": [
+                2.0,
+                2.0
+              ],
+              "applied": {
+                "mask_floor": 0.6,
+                "align_factor": 2.0
+              }
+            },
+            "settings": {
+              "sym": "C4",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 287,
+            "band": 0.6748,
+            "low_band": 0.8034,
+            "band_common_mask": 0.6016,
+            "map_model_fsc05_a": 3.655,
+            "half_map_143_common_mask_a": 3.726,
+            "resolution_a": 3.74,
+            "resolution_interp_a": 3.725,
+            "seconds": 214.0,
+            "box": 256,
+            "iterations": 11,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.641,
+                  "mask_voxels": 686830,
+                  "coarse_pct": 12.5,
+                  "median_a": 8.84,
+                  "low_signal_pct": 28.0,
+                  "signal_mean": 0.457
+                },
+                {
+                  "res_a": 5.641,
+                  "mask_voxels": 686830,
+                  "coarse_pct": 11.7,
+                  "median_a": 8.84,
+                  "low_signal_pct": 27.6,
+                  "signal_mean": 0.46
+                }
+              ],
+              "iteration": 5,
+              "detected_halves": [
+                true,
+                true
+              ],
+              "detected": true,
+              "why": "half 1: 28 % / half 2: 27.6 % of the solvent mask held density without signal at 5.6 A (iteration 5; threshold 20 %, each half decides for its own reference)",
+              "align_factor_halves": [
+                2.0,
+                2.0
+              ],
+              "applied": {
+                "mask_floor": 0.6,
+                "align_factor": 2.0
+              }
+            },
+            "settings": {
+              "sym": "C4",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          }
+        },
+        "lr": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 281,
+            "band": 0.6569,
+            "low_band": 0.8004,
+            "band_common_mask": 0.5693,
+            "map_model_fsc05_a": 3.725,
+            "half_map_143_common_mask_a": 3.738,
+            "resolution_a": 3.74,
+            "resolution_interp_a": 3.736,
+            "seconds": 184.9,
+            "box": 256,
+            "iterations": 11,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C4",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 283,
+            "band": 0.6554,
+            "low_band": 0.7933,
+            "band_common_mask": 0.5714,
+            "map_model_fsc05_a": 3.704,
+            "half_map_143_common_mask_a": 3.736,
+            "resolution_a": 3.74,
+            "resolution_interp_a": 3.734,
+            "seconds": 176.0,
+            "box": 256,
+            "iterations": 11,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C4",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 285,
+            "band": 0.6563,
+            "low_band": 0.7969,
+            "band_common_mask": 0.569,
+            "map_model_fsc05_a": 3.709,
+            "half_map_143_common_mask_a": 3.824,
+            "resolution_a": 3.83,
+            "resolution_interp_a": 3.821,
+            "seconds": 181.1,
+            "box": 256,
+            "iterations": 11,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C4",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          }
+        }
+      },
+      "off_mean": 0.5355,
+      "off_sd": 0.008,
+      "off_seconds_median": 172.3,
+      "off_half_map_a_mean": 4.195,
+      "on_mean": 0.6766,
+      "on_sd": 0.0023,
+      "on_seconds_median": 217.5,
+      "on_half_map_a_mean": 3.711,
+      "lr_mean": 0.6562,
+      "lr_sd": 0.0008,
+      "lr_seconds_median": 181.1,
+      "lr_half_map_a_mean": 3.766,
+      "on_minus_off": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.1345,
+          0.1462,
+          0.1424
+        ],
+        "mean": 0.141,
+        "sd": 0.006,
+        "threshold": 0.0069,
+        "reading": "improved"
+      },
+      "lr_minus_off": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.1123,
+          0.1258,
+          0.1239
+        ],
+        "mean": 0.1207,
+        "sd": 0.0073,
+        "threshold": 0.0084,
+        "reading": "improved"
+      },
+      "on_minus_lr": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0222,
+          0.0204,
+          0.0185
+        ],
+        "mean": 0.0204,
+        "sd": 0.0019,
+        "threshold": 0.004,
+        "reading": "improved"
+      }
+    },
+    {
+      "case": "D2",
+      "id": "EMPIAR-10288",
+      "set": "development",
+      "specimen": "membrane",
+      "sym": "C1",
+      "bands": [
+        "4.5,3.6",
+        "6,4.5"
+      ],
+      "metric": "mm_4.5_3.6",
+      "settings": {
+        "pad": 2
+      },
+      "arms": {
+        "off": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 112,
+            "band": 0.5008,
+            "low_band": 0.7399,
+            "band_common_mask": 0.3708,
+            "map_model_fsc05_a": 4.017,
+            "half_map_143_common_mask_a": 4.076,
+            "resolution_a": 4.13,
+            "resolution_interp_a": 4.076,
+            "seconds": 291.0,
+            "box": 240,
+            "iterations": 11,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "narrow range of views: 29% of directions occupied, busiest 10% hold 73% of the particles",
+              "uneven Fourier sampling (SCF 0.48, 0.0% of directions almost empty): the map is smeared along the missing directions whatever its FSC says",
+              "anisotropic resolution (sphericity 0.85, cFAR 0.08; isotropic half maps at these shells read 0.96 / 0.75): 7.9 A along the worst direction vs 3.5 A along the best, the cones' FSC 11.4 x as spread as noise alone makes it - preferred orientation"
+            ]
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 117,
+            "band": 0.493,
+            "low_band": 0.7348,
+            "band_common_mask": 0.3646,
+            "map_model_fsc05_a": 4.041,
+            "half_map_143_common_mask_a": 4.043,
+            "resolution_a": 4.06,
+            "resolution_interp_a": 4.043,
+            "seconds": 252.8,
+            "box": 240,
+            "iterations": 11,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "narrow range of views: 29% of directions occupied, busiest 10% hold 73% of the particles",
+              "uneven Fourier sampling (SCF 0.48, 0.0% of directions almost empty): the map is smeared along the missing directions whatever its FSC says",
+              "anisotropic resolution (sphericity 0.88, cFAR 0.07; isotropic half maps at these shells read 0.96 / 0.75): 8.5 A along the worst direction vs 3.5 A along the best, the cones' FSC 11.3 x as spread as noise alone makes it - preferred orientation"
+            ]
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 119,
+            "band": 0.4953,
+            "low_band": 0.7394,
+            "band_common_mask": 0.3646,
+            "map_model_fsc05_a": 4.03,
+            "half_map_143_common_mask_a": 4.065,
+            "resolution_a": 4.13,
+            "resolution_interp_a": 4.066,
+            "seconds": 274.8,
+            "box": 240,
+            "iterations": 11,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "narrow range of views: 29% of directions occupied, busiest 10% hold 73% of the particles",
+              "uneven Fourier sampling (SCF 0.48, 0.0% of directions almost empty): the map is smeared along the missing directions whatever its FSC says",
+              "anisotropic resolution (sphericity 0.84, cFAR 0.09; isotropic half maps at these shells read 0.97 / 0.76): 7.7 A along the worst direction vs 3.3 A along the best, the cones' FSC 11.2 x as spread as noise alone makes it - preferred orientation"
+            ]
+          }
+        },
+        "on": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 113,
+            "band": 0.5932,
+            "low_band": 0.7681,
+            "band_common_mask": 0.5189,
+            "map_model_fsc05_a": 3.793,
+            "half_map_143_common_mask_a": 3.699,
+            "resolution_a": 3.75,
+            "resolution_interp_a": 3.698,
+            "seconds": 398.5,
+            "box": 240,
+            "iterations": 11,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.629,
+                  "mask_voxels": 722427,
+                  "coarse_pct": 17.1,
+                  "median_a": 8.84,
+                  "low_signal_pct": 30.4,
+                  "signal_mean": 0.428
+                },
+                {
+                  "res_a": 5.629,
+                  "mask_voxels": 722427,
+                  "coarse_pct": 17.6,
+                  "median_a": 8.84,
+                  "low_signal_pct": 30.9,
+                  "signal_mean": 0.424
+                }
+              ],
+              "iteration": 4,
+              "detected_halves": [
+                true,
+                true
+              ],
+              "detected": true,
+              "why": "half 1: 30.4 % / half 2: 30.9 % of the solvent mask held density without signal at 5.6 A (iteration 4; threshold 20 %, each half decides for its own reference)",
+              "align_factor_halves": [
+                2.0,
+                2.0
+              ],
+              "applied": {
+                "mask_floor": 0.6,
+                "align_factor": 2.0
+              }
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "narrow range of views: 28% of directions occupied, busiest 10% hold 74% of the particles",
+              "uneven Fourier sampling (SCF 0.47, 0.0% of directions almost empty): the map is smeared along the missing directions whatever its FSC says",
+              "anisotropic resolution (sphericity 0.92, cFAR 0.08; isotropic half maps at these shells read 0.97 / 0.84): 7.6 A along the worst direction vs 3.2 A along the best, the cones' FSC 17.7 x as spread as noise alone makes it - preferred orientation"
+            ]
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 115,
+            "band": 0.5979,
+            "low_band": 0.7642,
+            "band_common_mask": 0.5241,
+            "map_model_fsc05_a": 3.774,
+            "half_map_143_common_mask_a": 3.725,
+            "resolution_a": 3.75,
+            "resolution_interp_a": 3.721,
+            "seconds": 410.5,
+            "box": 240,
+            "iterations": 11,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.629,
+                  "mask_voxels": 723411,
+                  "coarse_pct": 17.2,
+                  "median_a": 8.84,
+                  "low_signal_pct": 31.0,
+                  "signal_mean": 0.429
+                },
+                {
+                  "res_a": 5.629,
+                  "mask_voxels": 723411,
+                  "coarse_pct": 17.5,
+                  "median_a": 8.84,
+                  "low_signal_pct": 31.5,
+                  "signal_mean": 0.425
+                }
+              ],
+              "iteration": 4,
+              "detected_halves": [
+                true,
+                true
+              ],
+              "detected": true,
+              "why": "half 1: 31 % / half 2: 31.5 % of the solvent mask held density without signal at 5.6 A (iteration 4; threshold 20 %, each half decides for its own reference)",
+              "align_factor_halves": [
+                2.0,
+                2.0
+              ],
+              "applied": {
+                "mask_floor": 0.6,
+                "align_factor": 2.0
+              }
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "narrow range of views: 29% of directions occupied, busiest 10% hold 74% of the particles",
+              "uneven Fourier sampling (SCF 0.47, 0.0% of directions almost empty): the map is smeared along the missing directions whatever its FSC says",
+              "anisotropic resolution (sphericity 0.91, cFAR 0.09; isotropic half maps at these shells read 0.97 / 0.83): 6.7 A along the worst direction vs 3.2 A along the best, the cones' FSC 18.7 x as spread as noise alone makes it - preferred orientation"
+            ]
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 120,
+            "band": 0.6008,
+            "low_band": 0.7668,
+            "band_common_mask": 0.5273,
+            "map_model_fsc05_a": 3.77,
+            "half_map_143_common_mask_a": 3.649,
+            "resolution_a": 3.7,
+            "resolution_interp_a": 3.647,
+            "seconds": 402.7,
+            "box": 240,
+            "iterations": 11,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.629,
+                  "mask_voxels": 723858,
+                  "coarse_pct": 15.8,
+                  "median_a": 8.84,
+                  "low_signal_pct": 30.7,
+                  "signal_mean": 0.428
+                },
+                {
+                  "res_a": 5.629,
+                  "mask_voxels": 723858,
+                  "coarse_pct": 15.9,
+                  "median_a": 8.84,
+                  "low_signal_pct": 30.6,
+                  "signal_mean": 0.427
+                }
+              ],
+              "iteration": 4,
+              "detected_halves": [
+                true,
+                true
+              ],
+              "detected": true,
+              "why": "half 1: 30.7 % / half 2: 30.6 % of the solvent mask held density without signal at 5.6 A (iteration 4; threshold 20 %, each half decides for its own reference)",
+              "align_factor_halves": [
+                2.0,
+                2.0
+              ],
+              "applied": {
+                "mask_floor": 0.6,
+                "align_factor": 2.0
+              }
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "narrow range of views: 29% of directions occupied, busiest 10% hold 74% of the particles",
+              "uneven Fourier sampling (SCF 0.46, 0.0% of directions almost empty): the map is smeared along the missing directions whatever its FSC says",
+              "anisotropic resolution (sphericity 0.93, cFAR 0.08; isotropic half maps at these shells read 0.97 / 0.83): 7.6 A along the worst direction vs 3.2 A along the best, the cones' FSC 17.2 x as spread as noise alone makes it - preferred orientation"
+            ]
+          }
+        },
+        "lr": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 114,
+            "band": 0.5864,
+            "low_band": 0.7701,
+            "band_common_mask": 0.5031,
+            "map_model_fsc05_a": 3.818,
+            "half_map_143_common_mask_a": 3.768,
+            "resolution_a": 3.81,
+            "resolution_interp_a": 3.766,
+            "seconds": 263.8,
+            "box": 240,
+            "iterations": 11,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "narrow range of views: 29% of directions occupied, busiest 10% hold 73% of the particles",
+              "uneven Fourier sampling (SCF 0.47, 0.0% of directions almost empty): the map is smeared along the missing directions whatever its FSC says",
+              "anisotropic resolution (sphericity 0.93, cFAR 0.09; isotropic half maps at these shells read 0.97 / 0.82): 6.7 A along the worst direction vs 3.3 A along the best, the cones' FSC 16.6 x as spread as noise alone makes it - preferred orientation"
+            ]
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 116,
+            "band": 0.5775,
+            "low_band": 0.7676,
+            "band_common_mask": 0.492,
+            "map_model_fsc05_a": 3.811,
+            "half_map_143_common_mask_a": 3.763,
+            "resolution_a": 3.81,
+            "resolution_interp_a": 3.759,
+            "seconds": 262.0,
+            "box": 240,
+            "iterations": 11,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "narrow range of views: 29% of directions occupied, busiest 10% hold 73% of the particles",
+              "uneven Fourier sampling (SCF 0.47, 0.0% of directions almost empty): the map is smeared along the missing directions whatever its FSC says",
+              "anisotropic resolution (sphericity 0.91, cFAR 0.08; isotropic half maps at these shells read 0.97 / 0.83): 6.8 A along the worst direction vs 3.2 A along the best, the cones' FSC 17.1 x as spread as noise alone makes it - preferred orientation"
+            ]
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 118,
+            "band": 0.5854,
+            "low_band": 0.7714,
+            "band_common_mask": 0.501,
+            "map_model_fsc05_a": 3.81,
+            "half_map_143_common_mask_a": 3.78,
+            "resolution_a": 3.81,
+            "resolution_interp_a": 3.779,
+            "seconds": 262.9,
+            "box": 240,
+            "iterations": 11,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C1",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": [
+              "narrow range of views: 29% of directions occupied, busiest 10% hold 73% of the particles",
+              "uneven Fourier sampling (SCF 0.47, 0.0% of directions almost empty): the map is smeared along the missing directions whatever its FSC says",
+              "anisotropic resolution (sphericity 0.92, cFAR 0.09; isotropic half maps at these shells read 0.98 / 0.84): 6.7 A along the worst direction vs 3.2 A along the best, the cones' FSC 17.7 x as spread as noise alone makes it - preferred orientation"
+            ]
+          }
+        }
+      },
+      "off_mean": 0.4964,
+      "off_sd": 0.004,
+      "off_seconds_median": 274.8,
+      "off_half_map_a_mean": 4.061,
+      "on_mean": 0.5973,
+      "on_sd": 0.0038,
+      "on_seconds_median": 402.7,
+      "on_half_map_a_mean": 3.691,
+      "lr_mean": 0.5831,
+      "lr_sd": 0.0049,
+      "lr_seconds_median": 262.9,
+      "lr_half_map_a_mean": 3.77,
+      "on_minus_off": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0924,
+          0.1049,
+          0.1055
+        ],
+        "mean": 0.1009,
+        "sd": 0.0074,
+        "threshold": 0.0085,
+        "reading": "improved"
+      },
+      "lr_minus_off": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0856,
+          0.0845,
+          0.0901
+        ],
+        "mean": 0.0867,
+        "sd": 0.003,
+        "threshold": 0.004,
+        "reading": "improved"
+      },
+      "on_minus_lr": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0068,
+          0.0204,
+          0.0154
+        ],
+        "mean": 0.0142,
+        "sd": 0.0069,
+        "threshold": 0.0079,
+        "reading": "improved"
+      }
+    },
+    {
+      "case": "D3",
+      "id": "EMPIAR-10204",
+      "set": "development",
+      "specimen": "soluble",
+      "sym": "D2",
+      "bands": [
+        "3.5,2.8",
+        "4.0,3.2"
+      ],
+      "metric": "mm_3.5_2.8",
+      "settings": {
+        "pad": 2
+      },
+      "arms": {
+        "off": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 106,
+            "band": 0.5377,
+            "low_band": 0.7624,
+            "band_common_mask": 0.5042,
+            "map_model_fsc05_a": 3.03,
+            "half_map_143_common_mask_a": 3.016,
+            "resolution_a": 3.03,
+            "resolution_interp_a": 3.016,
+            "seconds": 72.4,
+            "box": 256,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "D2",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 111,
+            "band": 0.5361,
+            "low_band": 0.7624,
+            "band_common_mask": 0.5027,
+            "map_model_fsc05_a": 3.031,
+            "half_map_143_common_mask_a": 3.006,
+            "resolution_a": 3.03,
+            "resolution_interp_a": 3.006,
+            "seconds": 60.0,
+            "box": 256,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "D2",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 113,
+            "band": 0.5379,
+            "low_band": 0.7614,
+            "band_common_mask": 0.5041,
+            "map_model_fsc05_a": 3.028,
+            "half_map_143_common_mask_a": 3.012,
+            "resolution_a": 3.03,
+            "resolution_interp_a": 3.012,
+            "seconds": 53.8,
+            "box": 256,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "D2",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          }
+        },
+        "on": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 107,
+            "band": 0.5448,
+            "low_band": 0.7677,
+            "band_common_mask": 0.5134,
+            "map_model_fsc05_a": 3.023,
+            "half_map_143_common_mask_a": 2.98,
+            "resolution_a": 3.01,
+            "resolution_interp_a": 2.981,
+            "seconds": 66.2,
+            "box": 256,
+            "iterations": 10,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 4.551,
+                  "mask_voxels": 649128,
+                  "coarse_pct": 1.1,
+                  "median_a": 5.26,
+                  "low_signal_pct": 4.1,
+                  "signal_mean": 0.692
+                },
+                {
+                  "res_a": 4.551,
+                  "mask_voxels": 649128,
+                  "coarse_pct": 0.6,
+                  "median_a": 5.26,
+                  "low_signal_pct": 2.8,
+                  "signal_mean": 0.698
+                }
+              ],
+              "iteration": 5,
+              "detected_halves": [
+                false,
+                false
+              ],
+              "detected": false,
+              "why": "half 1: 4.1 % / half 2: 2.8 % of the solvent mask held density without signal at 4.6 A (iteration 5; threshold 20 %, each half decides for its own reference)"
+            },
+            "settings": {
+              "sym": "D2",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 109,
+            "band": 0.5435,
+            "low_band": 0.7675,
+            "band_common_mask": 0.5122,
+            "map_model_fsc05_a": 3.026,
+            "half_map_143_common_mask_a": 2.985,
+            "resolution_a": 3.01,
+            "resolution_interp_a": 2.985,
+            "seconds": 65.4,
+            "box": 256,
+            "iterations": 10,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 4.551,
+                  "mask_voxels": 648500,
+                  "coarse_pct": 0.1,
+                  "median_a": 5.26,
+                  "low_signal_pct": 2.8,
+                  "signal_mean": 0.702
+                },
+                {
+                  "res_a": 4.551,
+                  "mask_voxels": 648500,
+                  "coarse_pct": 0.9,
+                  "median_a": 5.26,
+                  "low_signal_pct": 3.2,
+                  "signal_mean": 0.699
+                }
+              ],
+              "iteration": 5,
+              "detected_halves": [
+                false,
+                false
+              ],
+              "detected": false,
+              "why": "half 1: 2.8 % / half 2: 3.2 % of the solvent mask held density without signal at 4.6 A (iteration 5; threshold 20 %, each half decides for its own reference)"
+            },
+            "settings": {
+              "sym": "D2",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 114,
+            "band": 0.5448,
+            "low_band": 0.7674,
+            "band_common_mask": 0.5134,
+            "map_model_fsc05_a": 3.023,
+            "half_map_143_common_mask_a": 2.983,
+            "resolution_a": 3.01,
+            "resolution_interp_a": 2.983,
+            "seconds": 58.6,
+            "box": 256,
+            "iterations": 10,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 4.551,
+                  "mask_voxels": 649488,
+                  "coarse_pct": 0.2,
+                  "median_a": 5.26,
+                  "low_signal_pct": 2.9,
+                  "signal_mean": 0.699
+                },
+                {
+                  "res_a": 4.551,
+                  "mask_voxels": 649488,
+                  "coarse_pct": 0.6,
+                  "median_a": 5.26,
+                  "low_signal_pct": 3.0,
+                  "signal_mean": 0.696
+                }
+              ],
+              "iteration": 5,
+              "detected_halves": [
+                false,
+                false
+              ],
+              "detected": false,
+              "why": "half 1: 2.9 % / half 2: 3 % of the solvent mask held density without signal at 4.6 A (iteration 5; threshold 20 %, each half decides for its own reference)"
+            },
+            "settings": {
+              "sym": "D2",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          }
+        },
+        "lr": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 108,
+            "band": 0.5448,
+            "low_band": 0.7677,
+            "band_common_mask": 0.5134,
+            "map_model_fsc05_a": 3.023,
+            "half_map_143_common_mask_a": 2.98,
+            "resolution_a": 3.01,
+            "resolution_interp_a": 2.981,
+            "seconds": 62.8,
+            "box": 256,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "D2",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 110,
+            "band": 0.5435,
+            "low_band": 0.7675,
+            "band_common_mask": 0.5122,
+            "map_model_fsc05_a": 3.026,
+            "half_map_143_common_mask_a": 2.985,
+            "resolution_a": 3.01,
+            "resolution_interp_a": 2.985,
+            "seconds": 63.1,
+            "box": 256,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "D2",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 112,
+            "band": 0.5448,
+            "low_band": 0.7674,
+            "band_common_mask": 0.5134,
+            "map_model_fsc05_a": 3.023,
+            "half_map_143_common_mask_a": 2.983,
+            "resolution_a": 3.01,
+            "resolution_interp_a": 2.983,
+            "seconds": 61.3,
+            "box": 256,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "D2",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          }
+        }
+      },
+      "off_mean": 0.5372,
+      "off_sd": 0.001,
+      "off_seconds_median": 60.0,
+      "off_half_map_a_mean": 3.011,
+      "on_mean": 0.5444,
+      "on_sd": 0.0008,
+      "on_seconds_median": 65.4,
+      "on_half_map_a_mean": 2.983,
+      "lr_mean": 0.5444,
+      "lr_sd": 0.0008,
+      "lr_seconds_median": 62.8,
+      "lr_half_map_a_mean": 2.983,
+      "on_minus_off": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0071,
+          0.0074,
+          0.0069
+        ],
+        "mean": 0.0071,
+        "sd": 0.0003,
+        "threshold": 0.004,
+        "reading": "improved"
+      },
+      "lr_minus_off": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0071,
+          0.0074,
+          0.0069
+        ],
+        "mean": 0.0071,
+        "sd": 0.0003,
+        "threshold": 0.004,
+        "reading": "improved"
+      },
+      "on_minus_lr": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean": 0.0,
+        "sd": 0.0,
+        "threshold": 0.004,
+        "reading": "unchanged"
+      }
+    },
+    {
+      "case": "D4",
+      "id": "EMPIAR-10025",
+      "set": "development",
+      "specimen": "soluble",
+      "sym": "D7",
+      "bands": [
+        "3.5,3.0",
+        "4.5,3.2"
+      ],
+      "metric": "mm_3.5_3",
+      "settings": {
+        "pad": 2
+      },
+      "arms": {
+        "off": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 71,
+            "band": 0.6333,
+            "low_band": 0.8256,
+            "band_common_mask": 0.5949,
+            "map_model_fsc05_a": 3.08,
+            "half_map_143_common_mask_a": 2.962,
+            "resolution_a": 2.98,
+            "resolution_interp_a": 2.962,
+            "seconds": 114.1,
+            "box": 288,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "D7",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 76,
+            "band": 0.6328,
+            "low_band": 0.8259,
+            "band_common_mask": 0.5946,
+            "map_model_fsc05_a": 3.084,
+            "half_map_143_common_mask_a": 2.959,
+            "resolution_a": 2.96,
+            "resolution_interp_a": 2.959,
+            "seconds": 108.1,
+            "box": 288,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "D7",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 78,
+            "band": 0.6337,
+            "low_band": 0.8255,
+            "band_common_mask": 0.5944,
+            "map_model_fsc05_a": 3.079,
+            "half_map_143_common_mask_a": 2.957,
+            "resolution_a": 2.96,
+            "resolution_interp_a": 2.957,
+            "seconds": 106.5,
+            "box": 288,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "D7",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          }
+        },
+        "on": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 72,
+            "band": 0.6437,
+            "low_band": 0.8289,
+            "band_common_mask": 0.61,
+            "map_model_fsc05_a": 3.048,
+            "half_map_143_common_mask_a": 2.957,
+            "resolution_a": 2.96,
+            "resolution_interp_a": 2.957,
+            "seconds": 108.5,
+            "box": 288,
+            "iterations": 10,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.05,
+                  "mask_voxels": 813440,
+                  "coarse_pct": 0.0,
+                  "median_a": 5.26,
+                  "low_signal_pct": 0.0,
+                  "signal_mean": 0.81
+                },
+                {
+                  "res_a": 5.05,
+                  "mask_voxels": 813440,
+                  "coarse_pct": 0.0,
+                  "median_a": 5.26,
+                  "low_signal_pct": 0.0,
+                  "signal_mean": 0.809
+                }
+              ],
+              "iteration": 5,
+              "detected_halves": [
+                false,
+                false
+              ],
+              "detected": false,
+              "why": "half 1: 0 % / half 2: 0 % of the solvent mask held density without signal at 5.0 A (iteration 5; threshold 20 %, each half decides for its own reference)"
+            },
+            "settings": {
+              "sym": "D7",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 74,
+            "band": 0.6432,
+            "low_band": 0.829,
+            "band_common_mask": 0.6097,
+            "map_model_fsc05_a": 3.051,
+            "half_map_143_common_mask_a": 2.955,
+            "resolution_a": 2.96,
+            "resolution_interp_a": 2.955,
+            "seconds": 107.4,
+            "box": 288,
+            "iterations": 10,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.05,
+                  "mask_voxels": 813624,
+                  "coarse_pct": 0.0,
+                  "median_a": 5.26,
+                  "low_signal_pct": 0.1,
+                  "signal_mean": 0.803
+                },
+                {
+                  "res_a": 5.05,
+                  "mask_voxels": 813624,
+                  "coarse_pct": 0.0,
+                  "median_a": 5.26,
+                  "low_signal_pct": 0.0,
+                  "signal_mean": 0.804
+                }
+              ],
+              "iteration": 5,
+              "detected_halves": [
+                false,
+                false
+              ],
+              "detected": false,
+              "why": "half 1: 0.1 % / half 2: 0 % of the solvent mask held density without signal at 5.0 A (iteration 5; threshold 20 %, each half decides for its own reference)"
+            },
+            "settings": {
+              "sym": "D7",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 79,
+            "band": 0.6429,
+            "low_band": 0.8287,
+            "band_common_mask": 0.6094,
+            "map_model_fsc05_a": 3.054,
+            "half_map_143_common_mask_a": 2.952,
+            "resolution_a": 2.96,
+            "resolution_interp_a": 2.952,
+            "seconds": 116.1,
+            "box": 288,
+            "iterations": 10,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.05,
+                  "mask_voxels": 813632,
+                  "coarse_pct": 0.0,
+                  "median_a": 5.26,
+                  "low_signal_pct": 0.0,
+                  "signal_mean": 0.805
+                },
+                {
+                  "res_a": 5.05,
+                  "mask_voxels": 813632,
+                  "coarse_pct": 0.0,
+                  "median_a": 5.26,
+                  "low_signal_pct": 0.0,
+                  "signal_mean": 0.801
+                }
+              ],
+              "iteration": 5,
+              "detected_halves": [
+                false,
+                false
+              ],
+              "detected": false,
+              "why": "half 1: 0 % / half 2: 0 % of the solvent mask held density without signal at 5.0 A (iteration 5; threshold 20 %, each half decides for its own reference)"
+            },
+            "settings": {
+              "sym": "D7",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          }
+        },
+        "lr": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 73,
+            "band": 0.6437,
+            "low_band": 0.8289,
+            "band_common_mask": 0.61,
+            "map_model_fsc05_a": 3.048,
+            "half_map_143_common_mask_a": 2.957,
+            "resolution_a": 2.96,
+            "resolution_interp_a": 2.957,
+            "seconds": 107.9,
+            "box": 288,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "D7",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 75,
+            "band": 0.6432,
+            "low_band": 0.829,
+            "band_common_mask": 0.6097,
+            "map_model_fsc05_a": 3.051,
+            "half_map_143_common_mask_a": 2.955,
+            "resolution_a": 2.96,
+            "resolution_interp_a": 2.955,
+            "seconds": 109.5,
+            "box": 288,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "D7",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 77,
+            "band": 0.6429,
+            "low_band": 0.8287,
+            "band_common_mask": 0.6094,
+            "map_model_fsc05_a": 3.053,
+            "half_map_143_common_mask_a": 2.952,
+            "resolution_a": 2.96,
+            "resolution_interp_a": 2.952,
+            "seconds": 110.5,
+            "box": 288,
+            "iterations": 10,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "D7",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          }
+        }
+      },
+      "off_mean": 0.6333,
+      "off_sd": 0.0005,
+      "off_seconds_median": 108.1,
+      "off_half_map_a_mean": 2.959,
+      "on_mean": 0.6433,
+      "on_sd": 0.0004,
+      "on_seconds_median": 108.5,
+      "on_half_map_a_mean": 2.955,
+      "lr_mean": 0.6433,
+      "lr_sd": 0.0004,
+      "lr_seconds_median": 109.5,
+      "lr_half_map_a_mean": 2.955,
+      "on_minus_off": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0104,
+          0.0104,
+          0.0092
+        ],
+        "mean": 0.01,
+        "sd": 0.0007,
+        "threshold": 0.004,
+        "reading": "improved"
+      },
+      "lr_minus_off": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0104,
+          0.0104,
+          0.0092
+        ],
+        "mean": 0.01,
+        "sd": 0.0007,
+        "threshold": 0.004,
+        "reading": "improved"
+      },
+      "on_minus_lr": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean": 0.0,
+        "sd": 0.0,
+        "threshold": 0.004,
+        "reading": "unchanged"
+      }
+    },
+    {
+      "case": "D5",
+      "id": "EMPIAR-10291",
+      "set": "development",
+      "specimen": "membrane",
+      "sym": "C8",
+      "bands": [
+        "4.0,3.3",
+        "4.5,3.6"
+      ],
+      "metric": "mm_4_3.3",
+      "settings": {
+        "pad": 2
+      },
+      "arms": {
+        "off": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 85,
+            "band": 0.4771,
+            "low_band": 0.6801,
+            "band_common_mask": 0.3942,
+            "map_model_fsc05_a": 3.614,
+            "half_map_143_common_mask_a": 3.568,
+            "resolution_a": 3.61,
+            "resolution_interp_a": 3.568,
+            "seconds": 320.5,
+            "box": 240,
+            "iterations": 8,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C8",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 90,
+            "band": 0.4793,
+            "low_band": 0.6791,
+            "band_common_mask": 0.3963,
+            "map_model_fsc05_a": 3.611,
+            "half_map_143_common_mask_a": 3.566,
+            "resolution_a": 3.61,
+            "resolution_interp_a": 3.566,
+            "seconds": 310.7,
+            "box": 240,
+            "iterations": 8,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C8",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 92,
+            "band": 0.4755,
+            "low_band": 0.6777,
+            "band_common_mask": 0.3918,
+            "map_model_fsc05_a": 3.617,
+            "half_map_143_common_mask_a": 3.59,
+            "resolution_a": 3.61,
+            "resolution_interp_a": 3.589,
+            "seconds": 309.2,
+            "box": 240,
+            "iterations": 8,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C8",
+              "local_reg": false,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          }
+        },
+        "on": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 86,
+            "band": 0.493,
+            "low_band": 0.6852,
+            "band_common_mask": 0.4483,
+            "map_model_fsc05_a": 3.589,
+            "half_map_143_common_mask_a": 3.451,
+            "resolution_a": 3.48,
+            "resolution_interp_a": 3.45,
+            "seconds": 379.1,
+            "box": 240,
+            "iterations": 8,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.376,
+                  "mask_voxels": 1049760,
+                  "coarse_pct": 26.7,
+                  "median_a": 5.26,
+                  "low_signal_pct": 29.6,
+                  "signal_mean": 0.665
+                },
+                {
+                  "res_a": 5.376,
+                  "mask_voxels": 1049760,
+                  "coarse_pct": 26.8,
+                  "median_a": 5.26,
+                  "low_signal_pct": 29.6,
+                  "signal_mean": 0.665
+                }
+              ],
+              "iteration": 2,
+              "detected_halves": [
+                true,
+                true
+              ],
+              "detected": true,
+              "why": "half 1: 29.6 % / half 2: 29.6 % of the solvent mask held density without signal at 5.4 A (iteration 2; threshold 20 %, each half decides for its own reference)",
+              "align_factor_halves": [
+                2.0,
+                2.0
+              ],
+              "applied": {
+                "mask_floor": 0.6,
+                "align_factor": 2.0
+              }
+            },
+            "settings": {
+              "sym": "C8",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 88,
+            "band": 0.4938,
+            "low_band": 0.6835,
+            "band_common_mask": 0.4495,
+            "map_model_fsc05_a": 3.593,
+            "half_map_143_common_mask_a": 3.453,
+            "resolution_a": 3.48,
+            "resolution_interp_a": 3.453,
+            "seconds": 374.7,
+            "box": 240,
+            "iterations": 8,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.376,
+                  "mask_voxels": 1064989,
+                  "coarse_pct": 27.7,
+                  "median_a": 6.25,
+                  "low_signal_pct": 30.7,
+                  "signal_mean": 0.656
+                },
+                {
+                  "res_a": 5.376,
+                  "mask_voxels": 1064989,
+                  "coarse_pct": 27.7,
+                  "median_a": 5.26,
+                  "low_signal_pct": 30.7,
+                  "signal_mean": 0.658
+                }
+              ],
+              "iteration": 2,
+              "detected_halves": [
+                true,
+                true
+              ],
+              "detected": true,
+              "why": "half 1: 30.7 % / half 2: 30.7 % of the solvent mask held density without signal at 5.4 A (iteration 2; threshold 20 %, each half decides for its own reference)",
+              "align_factor_halves": [
+                2.0,
+                2.0
+              ],
+              "applied": {
+                "mask_floor": 0.6,
+                "align_factor": 2.0
+              }
+            },
+            "settings": {
+              "sym": "C8",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 93,
+            "band": 0.4928,
+            "low_band": 0.6822,
+            "band_common_mask": 0.4475,
+            "map_model_fsc05_a": 3.6,
+            "half_map_143_common_mask_a": 3.466,
+            "resolution_a": 3.48,
+            "resolution_interp_a": 3.466,
+            "seconds": 382.1,
+            "box": 240,
+            "iterations": 8,
+            "membrane": {
+              "mode": "auto",
+              "at_a": 6.0,
+              "key": "low_signal_pct",
+              "threshold": 20.0,
+              "evidence": [
+                {
+                  "res_a": 5.376,
+                  "mask_voxels": 1050996,
+                  "coarse_pct": 26.7,
+                  "median_a": 5.26,
+                  "low_signal_pct": 29.7,
+                  "signal_mean": 0.665
+                },
+                {
+                  "res_a": 5.376,
+                  "mask_voxels": 1050996,
+                  "coarse_pct": 27.1,
+                  "median_a": 5.26,
+                  "low_signal_pct": 29.7,
+                  "signal_mean": 0.665
+                }
+              ],
+              "iteration": 2,
+              "detected_halves": [
+                true,
+                true
+              ],
+              "detected": true,
+              "why": "half 1: 29.7 % / half 2: 29.7 % of the solvent mask held density without signal at 5.4 A (iteration 2; threshold 20 %, each half decides for its own reference)",
+              "align_factor_halves": [
+                2.0,
+                2.0
+              ],
+              "applied": {
+                "mask_floor": 0.6,
+                "align_factor": 2.0
+              }
+            },
+            "settings": {
+              "sym": "C8",
+              "local_reg": true,
+              "membrane": "auto",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          }
+        },
+        "lr": {
+          "0": {
+            "ok": true,
+            "error": null,
+            "job": 87,
+            "band": 0.4912,
+            "low_band": 0.6853,
+            "band_common_mask": 0.4445,
+            "map_model_fsc05_a": 3.597,
+            "half_map_143_common_mask_a": 3.461,
+            "resolution_a": 3.48,
+            "resolution_interp_a": 3.46,
+            "seconds": 313.0,
+            "box": 240,
+            "iterations": 8,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C8",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "1": {
+            "ok": true,
+            "error": null,
+            "job": 89,
+            "band": 0.4914,
+            "low_band": 0.6831,
+            "band_common_mask": 0.4439,
+            "map_model_fsc05_a": 3.599,
+            "half_map_143_common_mask_a": 3.458,
+            "resolution_a": 3.48,
+            "resolution_interp_a": 3.457,
+            "seconds": 313.8,
+            "box": 240,
+            "iterations": 8,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C8",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          },
+          "2": {
+            "ok": true,
+            "error": null,
+            "job": 91,
+            "band": 0.4883,
+            "low_band": 0.6815,
+            "band_common_mask": 0.4407,
+            "map_model_fsc05_a": 3.605,
+            "half_map_143_common_mask_a": 3.471,
+            "resolution_a": 3.48,
+            "resolution_interp_a": 3.47,
+            "seconds": 311.0,
+            "box": 240,
+            "iterations": 8,
+            "membrane": {
+              "mode": "off"
+            },
+            "settings": {
+              "sym": "C8",
+              "local_reg": true,
+              "membrane": "off",
+              "local_reg_mask_floor": 1.0,
+              "align_res_factor": 1.0,
+              "local_reg_window": 1.0,
+              "local_reg_kappa": 3.0,
+              "local_reg_power": 1.0,
+              "local_reg_rho_max": 20.0,
+              "local_reg_noise": "fsc",
+              "noise_groups": "off",
+              "pad": 2,
+              "n_iter": 10,
+              "mask": "auto",
+              "marginalize": 0,
+              "subpixel": true,
+              "ref_denmod": false,
+              "particle_scale": true,
+              "max_res_a": 0.0
+            },
+            "warnings": []
+          }
+        }
+      },
+      "off_mean": 0.4773,
+      "off_sd": 0.0019,
+      "off_seconds_median": 310.7,
+      "off_half_map_a_mean": 3.575,
+      "on_mean": 0.4932,
+      "on_sd": 0.0005,
+      "on_seconds_median": 379.1,
+      "on_half_map_a_mean": 3.457,
+      "lr_mean": 0.4903,
+      "lr_sd": 0.0017,
+      "lr_seconds_median": 313.0,
+      "lr_half_map_a_mean": 3.463,
+      "on_minus_off": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0159,
+          0.0145,
+          0.0173
+        ],
+        "mean": 0.0159,
+        "sd": 0.0014,
+        "threshold": 0.004,
+        "reading": "improved"
+      },
+      "lr_minus_off": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0141,
+          0.0121,
+          0.0128
+        ],
+        "mean": 0.013,
+        "sd": 0.001,
+        "threshold": 0.004,
+        "reading": "improved"
+      },
+      "on_minus_lr": {
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "differences": [
+          0.0018,
+          0.0024,
+          0.0045
+        ],
+        "mean": 0.0029,
+        "sd": 0.0014,
+        "threshold": 0.004,
+        "reading": "unchanged"
+      }
+    }
+  ]
+}

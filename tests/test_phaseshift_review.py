@@ -142,7 +142,7 @@ def test_ambiguous_final_solution_repeats_plain_search(monkeypatch, candidate):
     monkeypatch.setattr(pp, "_search_ctf", search)
     monkeypatch.setattr(pp, "_fit_resolution", lambda *a, **kw: (3.6, {"lead": 39}))
     fit = pp.estimate_ctf(torch.randn(256, 256), 1.05, Optics(300., 2.7, .1),
-                          tile=128, phase_shift="fit", search_deg=4)
+                          tile=256, phase_shift="fit", search_deg=4)
     assert calls == [(0., 180.), None]
     assert fit.phase_shift is None and fit.phase_range is None and fit.defocus_u == 8500.
     stats = pm._ctf_stats(fit, SimpleNamespace(exposure=None, regions=None))
@@ -507,11 +507,11 @@ def test_r3_one_window_can_hide_a_better_phase_solution():
     from test_phase_plate_ctf import micrograph
     image = micrograph(166, 1300., 145., cs=2.7, contrast=.8).cpu()
     opt = Optics(300., 2.7, .1)
-    fit = pp.estimate_ctf(image, 1.05, opt, tile=128, phase_shift="fit")
+    fit = pp.estimate_ctf(image, 1.05, opt, tile=256, phase_shift="fit")     # (preprocess.CTF_TILE_MIN)
     # Decoy-test the planted CTF on exactly the same masked spectrum.
-    ps = pp.power_spectrum(image, 1.05, 128).sqrt()
-    fy, fx = pp.freqs(128, "cpu")
-    box = 128 * 1.05
+    ps = pp.power_spectrum(image, 1.05, 256).sqrt()
+    fy, fx = pp.freqs(256, "cpu")
+    box = 256 * 1.05
     k = torch.sqrt((fy[:, None] / box) ** 2 + (fx[None, :] / box) ** 2)
     _, truth = pp._fit_resolution(ps, k, 1375., 1225., 30., opt, fy, fx, box, 30., 4,
                                   keep=~pp.spot_mask(ps, k, 6.), ph=145.)

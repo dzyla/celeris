@@ -131,7 +131,31 @@ def _link(src: str, dst: str):
     try:
         os.symlink(src, dst)
     except OSError:                                   # (no links on this file system / Windows without rights)
-        shutil.copyfile(src, dst)
+        _whole(dst, lambda tmp: shutil.copyfile(src, tmp))
+
+
+def _whole(path: str, write):
+    """write(temporary path), then renamed onto path (project._atomic): Warp, or a reader of the folder while an export
+    runs, sees every file whole - never one being written."""
+    from .project import _atomic
+    _atomic(path, write)
+
+
+def _text(path: str, text: str):
+    def write(tmp):
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+    _whole(path, write)
+
+
+def _mrc(path: str, data, apix: float):
+    import mrcfile
+
+    def write(tmp):
+        with mrcfile.new(tmp, overwrite=True) as m:
+            m.set_data(data)
+            m.voxel_size = float(apix)
+    _whole(path, write)
 
 
 def series_geometry(ser: dict, tab, apix: float, thickness_a: float):
@@ -154,6 +178,24 @@ def series_geometry(ser: dict, tab, apix: float, thickness_a: float):
     else:
         vol = None
     return dict(y=y, z=z, x=x, sx=sx, sy=sy, use=use, vol=vol, z0=z0)
+
+
+def centre_defocus(ser: dict, tab, g: dict) -> np.ndarray:
+    """(T, 3) defocus U, V (Å) and astigmatism angle of a series' tilts at the volume's centre X = (0, 0, z0), Warp's
+    reference of a tilt's defocus: the value TomoExtract and the RELION 5 export give that point - the column, plus
+    tomo_io.ctf_origin_offset at the series' own shifts (a strip fit's defocus is the image centre's; the offset is
+    to the tomogram origin X = 0, which projects to the shift as stored, not to g's shift moved to the centre: with
+    that one the defocus was off by hand x z0 x sin^2 / cos of the tilt, 450 Å at 60 deg for z0 300 Å), plus
+    hand x A[2, 2] x z0. Tilts without a value take the series' median."""
+    from .tomo_io import ctf_origin_offset, tilt_matrices
+    df = np.c_[tab["defocus_u"], tab["defocus_v"], tab["defocus_angle"]].astype(np.float64)
+    df = np.where(np.isfinite(df), df, np.nanmedian(df, axis=0))
+    A = tilt_matrices(g["x"], g["y"], g["z"])
+    raw = np.c_[np.nan_to_num(tab["x_shift_a"].to_numpy(np.float64)), np.nan_to_num(tab["y_shift_a"].to_numpy(np.float64))]
+    df[:, :2] += ctf_origin_offset(ser, A, raw)[:, None]
+    if g["z0"]:
+        df[:, :2] += (float(ser.get("hand", -1)) * A[:, 2, 2] * g["z0"])[:, None]
+    return df
 
 
 @logged
@@ -216,14 +258,11 @@ def run_export(project, job, log=print) -> dict:
                 warns.append(f"{name}: {missing} tilt images not found, not linked")
         df = None
         if ser.get("ctf") and "defocus_u" in tab:
-            df = np.c_[tab["defocus_u"], tab["defocus_v"], tab["defocus_angle"]].astype(np.float64)
-            df = np.where(np.isfinite(df), df, np.nanmedian(df, axis=0))
-            from .tomo_io import ctf_origin_offset, tilt_matrices as _tm     # (a strip fit's defocus -> the centre's)
-            df[:, :2] += ctf_origin_offset(ser, _tm(g["x"], g["y"], g["z"]), np.c_[g["sx"], g["sy"]])[:, None]
-            if g["z0"]:                          # Warp's depth is from the volume's centre (z0 here): the tilt's
-                from .tomo_io import tilt_matrices   # defocus carries hand x A[2,2] x z0, as the RELION 5 export's
-                A = tilt_matrices(g["x"], g["y"], g["z"])
-                df[:, :2] += (float(ser.get("hand", -1)) * A[:, 2, 2] * g["z0"])[:, None]
+            df = centre_defocus(ser, tab, g)
+            nodf = ~np.isfinite(np.asarray(df, np.float64)).all(1) & np.asarray(g["use"], bool)
+            if nodf.any():                           # (a RELION star's empty value, or a fit that measured no defocus)
+                warns.append(f"{name}: {int(nodf.sum())} tilts used have no CTF values: their defocus is written "
+                             "as not a number - leave them out (TomoAlign exclude) or give their defocus")
         xt = g["x"]
         if np.ptp(xt[g["use"]]) > 1e-3 if g["use"].any() else False:
             warns.append(f"{name}: the x tilt varies per tilt; Warp keeps one, the mean is written")
@@ -261,13 +300,13 @@ def run_export(project, job, log=print) -> dict:
     ser0 = ts.series[sorted(picks)[0]]
     apix0 = a_img_all[0]
     v0 = per[0]["volume_a"]
-    with open(os.path.join(out, "warp_tiltseries.settings"), "w", encoding="utf-8") as f:
-        from xml.sax.saxutils import escape
-        f.write(SETTINGS_XML.format(data=escape(os.path.join(out, "tomostar"), {'"': "&quot;"}),
-                                    proc=escape(os.path.join(out, "warp_tiltseries"), {'"': "&quot;"}),
-                                    dose=float(ser0.get("dose_per_tilt") or 0), apix=apix0, kv=ser0["kv"],
-                                    cs=ser0["cs_mm"], ac=ser0["amp_contrast"], nx=int(round(v0[0] / apix0)),
-                                    ny=int(round(v0[1] / apix0)), nz=int(round(v0[2] / apix0))))
+    from xml.sax.saxutils import escape
+    _text(os.path.join(out, "warp_tiltseries.settings"),
+          SETTINGS_XML.format(data=escape(os.path.join(out, "tomostar"), {'"': "&quot;"}),
+                              proc=escape(os.path.join(out, "warp_tiltseries"), {'"': "&quot;"}),
+                              dose=float(ser0.get("dose_per_tilt") or 0), apix=apix0, kv=ser0["kv"],
+                              cs=ser0["cs_mm"], ac=ser0["amp_contrast"], nx=int(round(v0[0] / apix0)),
+                              ny=int(round(v0[1] / apix0)), nz=int(round(v0[2] / apix0))))
     if len({round(a, 4) for a in a_img_all}) > 1:
         warns.append("the tilt series have different pixel sizes: Warp's settings and M's species take the first "
                      f"series' ({apix0:g} Å); export series of one pixel size together")
@@ -291,10 +330,7 @@ def _stack_slices(stack: str, z: np.ndarray, stems: list, folder: str, apix: flo
     with mrcfile.mmap(stack, permissive=True, mode="r") as m:
         for zi, st in zip(z, stems):
             for p in (os.path.join(folder, "average", f"{st}.mrc"), os.path.join(folder, f"{st}.mrc")):
-                os.makedirs(os.path.dirname(p), exist_ok=True)
-                with mrcfile.new(p, overwrite=True) as o:
-                    o.set_data(np.asarray(m.data[int(zi)], np.float32))
-                    o.voxel_size = apix
+                _mrc(p, np.asarray(m.data[int(zi)], np.float32), apix)
 
 
 def mirror_z(v: np.ndarray) -> np.ndarray:
@@ -318,15 +354,12 @@ def species_maps(project, pj, folder: str) -> dict:
             found[key] = c[0]
     if not {"half1", "half2"} <= set(found):
         return {}
-    import mrcfile
     os.makedirs(folder, exist_ok=True)
     out = {}
     for key, src in found.items():
         v, a = read_mrc(src)
         p = os.path.join(folder, f"{key}.mrc")
-        with mrcfile.new(p, overwrite=True) as m:
-            m.set_data(np.ascontiguousarray(mirror_z(np.asarray(v, np.float32))))
-            m.voxel_size = float(a)
+        _mrc(p, np.ascontiguousarray(mirror_z(np.asarray(v, np.float32))), a)
         out[key] = p
     return out
 
@@ -361,8 +394,7 @@ def _record_written(out: str, before: dict):
     folder recorded those too, and the next rerun deleted them)."""
     import json
     files = [rel for rel, sig in _files(out).items() if before.get(rel) != sig]
-    with open(os.path.join(out, MANIFEST), "w", encoding="utf-8") as f:
-        json.dump(sorted(files), f)
+    _text(os.path.join(out, MANIFEST), json.dumps(sorted(files)))
 
 
 def _data_directory(xml: str, folder: str):
@@ -370,7 +402,7 @@ def _data_directory(xml: str, folder: str):
     import xml.etree.ElementTree as ET
     tree = ET.parse(xml)
     tree.getroot().set("DataDirectory", os.path.abspath(folder))
-    tree.write(xml, encoding="utf-8", xml_declaration=True)
+    _whole(xml, lambda tmp: tree.write(tmp, encoding="utf-8", xml_declaration=True))
 
 
 def read_back(folder: str) -> dict:

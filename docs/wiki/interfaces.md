@@ -117,9 +117,9 @@ list π-π contacts between the stacked bases of the two strands). The CSS, a su
 rates the interface low; read it as a rank among a model's interfaces, not as a verdict on a nucleic-acid duplex.
 
 The port was checked against fastPISA 0.5.0 on the public entries 1BRS, 1VFB, 1AAY, 1KTZ, 1A3N and 4INS and an
-eight-chain model of 6KFH: on all 43 interfaces the area agreed within 0.13 % (median 6 × 10⁻⁶), $\Delta G$ within
-0.005 kcal/mol, the hydrogen-bond and salt-bridge atom pairs were the same (252 and 86), and so was the dominant class
-of each of the 1,523 residue pairs of the contact maps. fastPISA has the same author as Celeris; its own comparison
+eight-chain model of 6KFH (`scripts/interfaces_vs_fastpisa.py`): on every interface the areas and $\Delta G$ agreed
+closely, the hydrogen-bond and salt-bridge atom pairs were the same, and so was the dominant class of each residue
+pair of the contact maps. fastPISA has the same author as Celeris; its own comparison
 with PISA is in its repository.
 
 ## The algorithm

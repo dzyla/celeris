@@ -51,6 +51,9 @@ N_FEAT = 16
 def forward_feat(model, x):
     """net.UNet3D.forward, also returning the last decoder tensor (the heads' input)."""
     x = model.stem(x)
+    cond = getattr(model, "cond", False)
+    if cond:
+        x = model._film(x, model.film_in)
     skips = []
     for i, enc in enumerate(model.enc):
         if i > 0:
@@ -60,11 +63,44 @@ def forward_feat(model, x):
     for j, (up, dec) in enumerate(zip(model.up, model.dec)):
         x = up(x)
         x = dec(torch.cat([x, skips[-2 - j]], 1))
+    if cond:
+        x = model._film(x, model.film_out)
     return torch.cat([model.geo(x), model.aa(x)], 1), x
 
 
+# Test-time augmentation: the identity and the three half-turns about the map's axes (each = two axis flips, a proper
+# rotation: a single flip would be a mirror image and turn right-handed helices left-handed). Outputs are turned back;
+# the offset channels (2:17, five points x (z, y, x)) change sign along the flipped axes. Decoder features come from the
+# identity pass only (the second stage was trained on those).
+TTA_FLIPS = ((), (2, 3), (2, 4), (3, 4))
+
+
+def tta_forward(model, xt, flips=TTA_FLIPS):
+    o, f = forward_feat(model, xt)
+    o, f = o[0].float(), f[0].float()
+    pr = torch.sigmoid(o[:2]).clone()
+    acc = o.clone()
+    n = 1
+    for fl in flips:
+        if not fl:
+            continue
+        of, _ = forward_feat(model, torch.flip(xt, fl))
+        of = torch.flip(of[0].float(), [d - 1 for d in fl])
+        sign = torch.ones(of.shape[0], device=of.device)
+        for ax in fl:
+            sign[2 + (ax - 2):17:3] = -1.0              # axis ax (2 = z, 3 = y, 4 = x) of each of the five points
+        of = of * sign[:, None, None, None]
+        pr += torch.sigmoid(of[:2])
+        acc[2:] += of[2:]
+        n += 1
+    acc[2:] /= n
+    pr /= n
+    acc[:2] = torch.logit(pr.clamp(1e-6, 1 - 1e-6))
+    return acc, f
+
+
 @torch.no_grad()
-def dense_feat(vol, model, thr, dev, halo, skip=P.SKIP):
+def dense_feat(vol, model, thr, dev, halo, skip=P.SKIP, tta=False):
     """predict.dense (shift 0) with the 3^3-pooled decoder tensor read at the peaks: ca, score, vec, aa, vox, feat."""
     TILE = P.TILE
     shp = np.array(vol.shape)
@@ -82,8 +118,12 @@ def dense_feat(vol, model, thr, dev, halo, skip=P.SKIP):
                     continue
                 xt = torch.from_numpy(np.ascontiguousarray(t))[None, None].to(dev)
                 with torch.autocast(dev if dev != "cpu" else "cpu", dtype=torch.bfloat16):
-                    o, f = forward_feat(model, xt)
-                o, f = o[0].float(), F.avg_pool3d(f.float(), 3, 1, 1)[0]
+                    if tta:
+                        o, f = tta_forward(model, xt)
+                    else:
+                        o, f = forward_feat(model, xt)
+                        o, f = o[0].float(), f[0].float()
+                f = F.avg_pool3d(f[None], 3, 1, 1)[0]
                 oc, fc = o[:, c, c, c], f[:, c, c, c]
                 pc = torch.sigmoid(oc[:2])
                 prob[:, z:z + step, y:y + step, x:x + step] = pc.cpu().numpy()
@@ -119,10 +159,10 @@ def dense_feat(vol, model, thr, dev, halo, skip=P.SKIP):
     return out
 
 
-def candidates(vol, sp, model, thr, dev, halo):
+def candidates(vol, sp, model, thr, dev, halo, tta=False):
     """Merged candidates (A, x y z in the volume's frame) as cache.py stores them, plus feat / vox."""
     t0 = time.perf_counter()
-    c = dense_feat(vol, model, thr, dev, halo)
+    c = dense_feat(vol, model, thr, dev, halo, tta=tta)
     if dev.startswith("cuda"):
         torch.cuda.synchronize()
     to_a = lambda q: (np.asarray(q, np.float64) * sp)[..., ::-1]
@@ -154,6 +194,8 @@ def main():
     ap.add_argument("--split", default="val")
     ap.add_argument("--thr", type=float, default=0.05)
     ap.add_argument("--halo", type=int, default=24)
+    ap.add_argument("--tta", action="store_true", help="average the detector over the identity and the three half-turns "
+                    "(test-time augmentation; four passes per tile)")
     ap.add_argument("--from_prep", action="store_true")
     ap.add_argument("--lres_dir", default="", help="optional: folder of <EMDB>.truth.npz files (t_ca, t_lres) giving the "
                     "local resolution at each deposited C-alpha; evaluation only, not used in training")
@@ -207,7 +249,8 @@ def main():
             print(e["emdb"], "failed", repr(ex)[:200], flush=True)
             continue
         extent = (np.array(vol.shape) * sp)[::-1]
-        r, secs = candidates(vol, sp, model, a.thr, dev, a.halo)
+        P.set_res(model, e["res"])
+        r, secs = candidates(vol, sp, model, a.thr, dev, a.halo, a.tta)
         tca = t["ca"] - shift
         keep = np.all((tca >= 0) & (tca < extent), 1)
         idx = -np.ones(len(keep), int)

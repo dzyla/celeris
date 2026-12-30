@@ -194,7 +194,7 @@ symmetric particle (D2 0.001, TMV 0.06), which the warning uses.
 
 Route: consensus -> SymExpand -> LocalRefine in a subunit mask -> Class3D in the mask (no alignment, K 4) -> Select
 (stand-in rule: resolution within 1 A of the best class, share >= 5 %) -> LocalRefine -> ... -> High resolution.
-Cases: c3h (in-house C3 set, 24,227 particles x 3, subunit = F1 + F2 + two Fabs of our model, which is
+Cases: c3h (our C3 set, 24,227 particles x 3, subunit = F1 + F2 + two Fabs of our model, which is
 built into these data: secondary), h1u (HCN1 39,352 x 4, subunit A, 5U6O), h1d (h1u's images with subunit A's CNBD
 470-586 - its consensus density times a model mask, at each copy's pose with CTF and shift - subtracted from a random
 30 % of the 157,392 copies; truth per copy).
@@ -207,7 +207,7 @@ Whole subunit, half maps in the subunit mask (c3h 4.5-3.6 / h1u, h1d 4.5-3.6):
 | LocalRefine round 0 (all copies) | 0.716 | 0.480 | 0.442 |
 | Reconstruct, consensus poses, all copies | 0.736 | 0.498 | 0.462 |
 | High resolution LocalRefine from the consensus poses, all copies | 0.778 | 0.543 | 0.507 |
-| High resolution LocalRefine from the consensus poses, copies of the classes with the domain (version 0.4.1) | | | 0.475 |
+| High resolution LocalRefine from the consensus poses, copies of the classes with the domain (a later code version) | | | 0.475 |
 
 The region that varies (h1d: the CNBD; map-model 6-4.5 A vs 5U6O in its mask, density relative to the rest of the
 chain - undamaged 1.10 - 1.16):
@@ -217,10 +217,10 @@ chain - undamaged 1.10 - 1.16):
 | consensus | 0.641 | 0.342 | 0.78 |
 | Reconstruct, all copies | 0.621 | 0.316 | 0.78 |
 | High resolution from consensus poses, all copies | 0.674 | 0.436 | 0.89 |
-| High resolution from consensus poses, copies of the classes with the domain (version 0.4.1; 116,803 copies) | 0.706 | 0.553 | 1.14 |
+| High resolution from consensus poses, copies of the classes with the domain (a later code version; 116,803 copies) | 0.706 | 0.553 | 1.14 |
 | undamaged h1u, all copies | 0.664 | 0.733 | 1.16 |
 
-Focused classification of the copies at version 0.4.1 (Class3D in the subunit mask, K 4, no alignment, defaults:
+Focused classification of the copies at a later code version (Class3D in the subunit mask, K 4, no alignment, defaults:
 class priors held equal for symmetry copies; RTX 4500 Ada; 263 s), h1d, from the local refinement of every copy
 (157,376 copies classified):
 
@@ -237,7 +237,7 @@ damage), the same classification: 29,709 / 41,734 / 44,744 / 41,205 copies, doma
 map, no class difference reproduced (r -0.005 - 0.11). The stand-in rule (resolution within 1 A of the best class,
 share >= 5 %) keeps all four classes here (4.11 - 4.21 A): the choice of the class without the domain is made on the
 class maps. Class 3 dropped (classes 1, 2, 4 kept: 116,803 copies, 14.2 % damaged against 30.0 % of all copies, 91.0 %
-of the good copies kept), High resolution LocalRefine of the kept copies from the consensus poses (version 0.4.1, RTX
+of the good copies kept), High resolution LocalRefine of the kept copies from the consensus poses (a later code version, RTX
 4500 Ada, 412 s): domain map-model 6-4.5 A 0.706 (8-6 A 0.798), its half maps 0.553, density 1.14; whole subunit half
 maps 4.5-3.6 A 0.475 (every copy 0.507), map-model 0.534 (0.541), 3.66 A (3.62 A).
 
@@ -308,13 +308,13 @@ study says): C1 reconstruction at them 3.39 A, calmodulin 0.52 at one site, map-
 | Refine3D C4 + sym_relax (C1, 6 iterations) | 0.52, no shared asymmetry (warned) | 0.492 / 0.444 / 0.370 | 3.43 |
 | ... aligning to 10 A only | 0.42 | | 9.35 |
 | Class3D of the particles in a mask over the four sites (K 4, random start) | 57 / 14 / 28 / 1 % (one mixed class) | | |
-| Class3D of the particles in a mask over the four sites (K 4, default start; version 0.4.1, RTX 4500 Ada, 593 s) | classes of 11 / 22 / 41 / 25 %, each with calmodulin at a different site: 1.08 / 0.97 / 0.82 / 0.94 there, 0.23 - 0.51 at the others; half sets: 2 of 4 class differences reproduced | | |
+| Class3D of the particles in a mask over the four sites (K 4, default start; a later code version, RTX 4500 Ada, 593 s) | classes of 11 / 22 / 41 / 25 %, each with calmodulin at a different site: 1.08 / 0.97 / 0.82 / 0.94 there, 0.23 - 0.51 at the others; half sets: 2 of 4 class differences reproduced | | |
 | the four classes turned onto one site (Reconstruct align_classes C4: operators 3 / 4 / 1 / 2, the same in both halves; masked cc after / before 0.90 - 0.95 / 0.59 - 0.63) | 0.914 / 0.40, 0.41, 0.38 | 0.734 / 0.742 / 0.616 | 3.39 |
 | SymExpand C4 + Class3D of the copies in one site's mask (K 4, defaults: class priors held equal) | one class of 27.2 % (71,681 copies): 0.962 / 0.45, 0.43, 0.44 (its copies reconstructed, 3.39 A); half sets 4 of 4 reproduced | | |
 | ... populations as priors (class_priors on) | one class of 3.6 % (9,401 copies) at 1.25 / 0.34 - 0.40 beside one of 96.3 % | | |
 
 Symmetry relaxation does not find calmodulin (about 5 % of the mass, near the axis); the particles' classification over
-the four sites and the copies' classification with equal class priors do (version 0.4.1). Against the copies the
+the four sites and the copies' classification with equal class priors do (a later code version). Against the copies the
 particle classes put calmodulin at the masked site (25 %), the default K 4 copies class has precision 0.689 at recall
 0.749 (populations as priors: 0.955 / 0.136; K 2 equal priors 0.507 / 0.915; K 6 0.749 / 0.648) - a bound set by the
 labels themselves (one site per particle; the particle class at 0.82 is mixed): 12,047 particles have two of their
@@ -338,7 +338,7 @@ particle route 0.91 - 0.92 at the class's own site (1.88 A/px). Regression guard
 ### TRPV5 simulated with a known answer (RTX A5000, 2026-11-28)
 
 30,000 particles projected from the fitted 6O20 (calmodulin at one site of each), noise 3, 2.118 A/px box 128, refined
-C4: sym_relax copy consistency 1.0; the true copies (truth as the classes) reconstructed: calmodulin 0.95. Version 0.4.1
+C4: sym_relax copy consistency 1.0; the true copies (truth as the classes) reconstructed: calmodulin 0.95. A later code version
 (RTX 4500 Ada): Class3D of the particles over the four sites, K 4, purity 1.0 (7,480 - 7,525 per class); SymExpand C4 +
 Class3D of the copies in one site's mask, best class precision / recall of the true copies K 2 0.910 / 1.0, K 4 0.994 /
 1.0 (populations as priors 0.919 / 1.0, 0.994 / 1.0); 68 - 101 s per classification of the copies.

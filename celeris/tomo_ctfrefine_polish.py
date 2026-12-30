@@ -23,7 +23,7 @@ from .clock import since
 from .engine import ctf_2d, freqs, release_cache
 from .jobspec import settings_of
 from .project import logged
-from .tomo_ctfrefine_core import (_make, _noise, _save, _setup, fit_limit, half_indicator, NO_SCRATCH, parabola,
+from .tomo_ctfrefine_core import (ctf_band, _make, _noise, _save, _setup, fit_limit, half_indicator, NO_SCRATCH, parabola,
     per_tilt, start_shifts, tilt_particles)
 
 
@@ -35,8 +35,8 @@ class TomoPolishSettings:
                                         # max_grid, one field per tilt from both half sets, own half maps); 3: motion
                                         # on by default (jobs made before: off); 4: confirm_shifts keeps what a random
                                         # split of each tilt's particles confirms (before: the half sets)
-    scratch: str = "auto"               # copy the particle stacks to the scratch disk (scratch.py): auto (when on another
-                                        # filesystem), on, off; the directory: CELERIS_SCRATCH or the project setting
+    scratch: str = "auto"               # not used: the job reads the tilt-series images, not particle stacks, so
+                                        # nothing is copied to the scratch disk (values other than auto are refused)
     max_shift_a: float = 20.0           # largest per-tilt shift correction looked for (Å)
     confirm_shifts: bool = False        # apply only the tilts whose shift / warp a random split of their particles
                                         # confirms (fitted on one half, the other gains against no shift, both ways;
@@ -328,7 +328,7 @@ def run_tomo_polish(project, job, log=print) -> dict:
         d = c["dev"]
         isig = _noise(x, c["shb"], ns)
         op = S.optics_of(info["ts"])
-        w = ctf_2d(p, op, c["fy"], c["fx"], box_a, bfactor=None)[:, c["band"]] * \
+        w = ctf_band(p, op, c["fy"], c["fx"], box_a, c["band"]) * \
             dose_weight(c["kb"], torch.tensor([dose], device=d), op.voltage_kv)[0]
         G = torch.zeros(box * bh, dtype=torch.complex64, device=d)
         G[c["bix"]] = ((w * mm).conj() * x * isig).sum(0)           # conj(model) x: peaks at the particles' offset
@@ -370,7 +370,7 @@ def run_tomo_polish(project, job, log=print) -> dict:
     base.set_column("polish_half_gain", half_gain)
     if rand_split:                                               # (confirm_shifts: the tilts it kept)
         base.set_column("polish_applied", applied_c.astype(np.int8), np.int8)
-    _save(project, job, base, log=log)
+    relion_warns = _save(project, job, base, log=log)
     applied = applied_c if s.confirm_shifts else fitted
     mag = np.hypot(shift[:, 0], shift[:, 1])
     ts = np.asarray(base.tilts["ts"])
@@ -400,6 +400,8 @@ def run_tomo_polish(project, job, log=print) -> dict:
         f"{summ['shift_median_a']:.2f} Å, 90 % {summ['shift_p90_a']:.2f} Å ({since(t0):.1f} s)")
     from .tomo_io import note_angles
     note_angles(summ, getattr(base, "angles_turned", None))
+    for w in relion_warns:                                       # (logged by _save)
+        summ.setdefault("warnings", []).append(w)
     project.set_status(job, "finished", summ)
     release_cache()
     return summ
@@ -467,7 +469,7 @@ def _image_field_summary(project, job, S, field, base_d, fitted, halves, other_r
         out["half_shift_median_a"] = [round(float(np.median(np.hypot(*np.asarray(m, np.float64).T))), 3)
                                       if len(m) else 0.0 for m in mh]
         out["half_mean_difference_rms_a"] = round(float(np.sqrt((dif ** 2).sum(1).mean())), 3) if len(dif) else 0.0
-        out["halves_r"] = round(float(agree[0] / max(np.sqrt(agree[1] * agree[2]), 1e-30)), 3)
+        out["halves_r"] = round(float(agree[0] / max(np.sqrt(agree[1]) * np.sqrt(agree[2]), 1e-30)), 3)
         cg = np.asarray(cross_gain, np.float64).reshape(-1, 2) if len(cross_gain) else np.zeros((0, 2))
         ok = np.isfinite(cg).all(1)
         out["cross_gain_median"] = round(float(np.median(cg[ok])), 2) if ok.any() else None
@@ -663,7 +665,7 @@ def _polish_warp(project, job, s, S, refs, band, box, bin_, box_a, hi, base, dev
         isig = _noise(x, shb, ns) * hw
         op = S.optics_of(info["ts"])
         dw = dose_weight(kb, torch.tensor([dose], device=dev), op.voltage_kv)[0]
-        w = ctf_2d(p, op, fy, fx, box_a, bfactor=None)[:, band] * dw
+        w = ctf_band(p, op, fy, fx, box_a, band) * dw
         if other_ref:
             mm = info.pop("mo")
         wm = w * mm
@@ -673,7 +675,7 @@ def _polish_warp(project, job, s, S, refs, band, box, bin_, box_a, hi, base, dev
         if s.joint_defocus:                                       # the CTF a quarter period on (tomo_warp joint)
             p2 = p.clone()
             p2[:, 3] += 90.0
-            qm = ctf_2d(p2, op, fy, fx, box_a, bfactor=None)[:, band] * dw * mm
+            qm = ctf_band(p2, op, fy, fx, box_a, band) * dw * mm
             wq = (wm.abs() ** 2 * isig)[:, sub], ((wm * qm.conj()).real * isig)[:, sub], (qm.abs() ** 2 * isig)[:, sub]
             dfz = dict(Gq=(x.conj() * qm * isig)[:, sub], lam=op.wavelength, s2b=s2b, Pw=None, Pwq=None, Pq=None)
             for key, v in zip(("Pw", "Pwq", "Pq"), wq):
@@ -907,7 +909,7 @@ def _polish_warp(project, job, s, S, refs, band, box, bin_, box_a, hi, base, dev
     if rand_split:                                               # (confirm_shifts: the tilts it kept)
         base.set_column("polish_applied", applied_c.astype(np.int8), np.int8)
     tw.write_warp(base, fields)
-    _save(project, job, base, log=log)
+    relion_warns = _save(project, job, base, log=log)
     applied = (kept_h.any(1) & fitted if halves_mode else applied_c) if s.confirm_shifts else fitted
     mag = np.hypot(shift[:, 0], shift[:, 1])
     ts = np.asarray(base.tilts["ts"])
@@ -1020,6 +1022,8 @@ def _polish_warp(project, job, s, S, refs, band, box, bin_, box_a, hi, base, dev
         f"{summ['heldout_gain_median']} ({since(t0):.1f} s)")
     from .tomo_io import note_angles
     note_angles(summ, getattr(base, "angles_turned", None))
+    for w in relion_warns:                                       # (logged by _save)
+        summ.setdefault("warnings", []).append(w)
     project.set_status(job, "finished", summ)
     release_cache()
     return summ

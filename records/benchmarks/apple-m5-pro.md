@@ -107,7 +107,7 @@ test_covmodes and test_modes 17 passed, test_helsearch_model all passed on the M
 gave 32 passed with and without the change. Still failing on MPS: two helical-refinement tests of start poses outside
 the priors and the omit-composite limit above; these need a check of their numerics on MPS, not done here.
 
-Final check on the release candidate's code (48c6bb2ac, PyTorch 2.15.0 installed as the guide describes for macOS 15
+Final check on the code of commit 48c6bb2ac ( PyTorch 2.15.0 installed as the guide describes for macOS 15
 and later), the 74 files plus test_safeload_scan, test_dashboard_hardening and test_structor_start, 3 workers: 1,100
 passed, 34 skipped, 22 failed: the 21 MPS failures listed in this record before the Modes3D and helical-model change,
 and test_helical_view_limit_with_the_prior_search, whose worker stopped with a segmentation fault while the particle

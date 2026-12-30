@@ -8,7 +8,9 @@ of them failed, waits behind a Select job that waits for the user; waiting / que
 
     pytest -q tests/test_scheduler.py
 """
+import json
 import sys
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -253,7 +255,7 @@ def test_stop_kills_term_ignoring_child_after_leader_exits(tmp_path):
                 try:
                     if Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] == "Z":
                         break
-                except FileNotFoundError:
+                except (FileNotFoundError, ProcessLookupError):   # reaped between open and read: ESRCH
                     break
                 time.sleep(0.02)
             else:
@@ -371,6 +373,58 @@ def test_light_jobs_beside_a_running_gpu_job(tmp_path):
     assert next_job(p).type == "Class3D"            # the GPU queue itself is unchanged
 
 
+def _lig(p, compounds, **kw):
+    j = p.new_job("LigandRestraints", {}, [], "lig")
+    j.params = dict(compounds=compounds, **kw)
+    return j
+
+
+def test_ligand_restraints_list_size_sets_the_lane(tmp_path):
+    """A short LigandRestraints list (<= LIGAND_LIGHT_EMBEDDINGS embeddings: SMILES / file compounds x conformers) runs
+    as a light CPU job beside GPU jobs; a longer list is an ordinary CPU job: never on a GPU, not started beside one as
+    a light job. A CCD entry makes no embedding."""
+    from celeris.scheduler import LIGAND_LIGHT_EMBEDDINGS, cpu_only, ligand_embeddings, light
+    p = Project(str(tmp_path / "p"))
+    few = "\n".join(f"L{i:02d} CCO" for i in range(20))               # 20 x 10 = the limit
+    many = few + "\nL20 CCN"                                        # 21 x 10
+    ccd = "\n".join(f"C{i:02d} ccd" for i in range(150))             # 150 CCD entries: no embedding
+    assert LIGAND_LIGHT_EMBEDDINGS == 200
+    assert ligand_embeddings(_lig(p, few)) == 200 and ligand_embeddings(_lig(p, many)) == 210
+    assert ligand_embeddings(_lig(p, ccd)) == 0
+    assert ligand_embeddings(_lig(p, "A CCO", conformers=50)) == 50
+    assert light(_lig(p, few)) and cpu_only(_lig(p, few))
+    assert not light(_lig(p, many)) and cpu_only(_lig(p, many))
+    assert light(_lig(p, ccd))
+    assert not light(_lig(p, "A CCO\nB CCN\nC CCC\nD CCCC", conformers=51)) and light(_lig(p, "A CCO", conformers=51))
+    # the dashboard's CPU pass (light_only, accept=cpu_only) still starts a long list; its GPU passes never take it
+    from celeris.scheduler import next_job as nj
+    j = p.new_job("LigandRestraints", {"compounds": many}, [], "long")
+    p.set_status(j, "queued", {})
+    assert nj(p, light_only=True, where="local", accept=cpu_only).id == j.id
+    assert nj(p, where="local", accept=lambda x: not cpu_only(x)) is None
+    assert light(_lig(p, "not a valid list \x00"))                    # a list that cannot be read is judged by the job itself
+
+
+@pytest.mark.parametrize("gpus", [[], [0]])
+def test_python_driver_starts_a_long_ligand_list_on_the_cpu(tmp_path, monkeypatch, gpus):
+    """A long LigandRestraints list is not a light job but never needs a GPU: the Python driver (api's _drive) starts it
+    on the CPU, with or without a GPU in the queue, and takes no GPU slot for it (it waited for a free GPU, for ever on a
+    machine without one)."""
+    from celeris import api, scheduler
+    p = Project(str(tmp_path / "p"))
+    many = "\n".join(f"L{i:02d} CCO" for i in range(21))
+    j = p.new_job("LigandRestraints", {"compounds": many}, [], "long")
+    p.set_status(j, "queued", {})
+    assert not scheduler.light(j) and scheduler.cpu_only(j)
+    started, claimed = [], []
+    monkeypatch.setattr(scheduler, "queue_gpus", lambda: list(gpus))
+    monkeypatch.setattr(scheduler, "claim_job", lambda pr, jb, *a, **k: claimed.append(jb.id))
+    monkeypatch.setattr(scheduler, "start", lambda st, jid, **kw: (started.append(kw), type("P", (), {"pid": 1})())[1])
+    api.Project(p.root)._drive(j)
+    assert len(started) == 1 and started[0]["device"] == "cpu" and started[0]["gpus"] is None, started
+    assert claimed == []
+
+
 def test_reap_leaves_a_job_that_finished_meanwhile(tmp_path, monkeypatch):
     """reap_stale reads the list, then each job: one that finished in between (a Select job written in the
     dashboard's process) is not marked failed."""
@@ -479,7 +533,8 @@ def test_mask_job_is_an_input(tmp_path):
     assert next_job(p).id == m.id                         # the mask first; the Sharpen waits for it
     r2 = refine3d_job(p, ex, r, r, Refine3DSettings(mask=str(m.id)))
     assert m.id in p.job(r2.id).inputs
-    assert mask_jobs(p, "auto") == [] and mask_jobs(p, "/x/mask.mrc") == [] and mask_jobs(p, str(r.id)) == []
+    assert mask_jobs(p, "auto") == [] and mask_jobs(p, "/x/mask.mrc") == []
+    assert [j.id for j in mask_jobs(p, str(r.id))] == [r.id]          # a refinement's mask: it is waited for too
 
 
 def test_changed_inputs_keep_lane_and_job_str(tmp_path):
@@ -1021,3 +1076,463 @@ def test_no_accelerator_waits_even_for_pinned_and_streaming_jobs(tmp_path, monke
         assert p.job(job).status == "queued"
         assert p.summary_of(job)["gpu_wait"] == "this machine has no GPU: choose a cluster lane under Run on"
     assert q.next_job(p, light_only=True) is None
+
+
+def test_a_stop_between_the_claim_and_the_process_is_not_written_over(tmp_path, monkeypatch):
+    """The queue claims a job (running, this process as its own until the job's exists); a Stop then has no process to
+    end and marks it cancelled. The start that follows wrote "running" over that and launched the job: stopped, it
+    ran. The start writes only while the row still carries its claim (run_attempt): it refuses, nothing is launched,
+    the job stays cancelled - also when the job was queued and claimed again in between."""
+    import subprocess
+    from celeris import scheduler
+    p = Project(str(tmp_path / "project"))
+    job = _job(p, "Refine3D", status="queued")
+    made = []
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: made.append(a) or pytest.fail("launched"))
+    token = scheduler._claim_token(p, job)
+    assert token and p.job(job.id).params["run_attempt"] == token
+    scheduler.stop(p, job)                                         # no process: the mark alone
+    assert p.job(job.id).status == "cancelled"
+    with pytest.raises(ValueError, match="stopped"):
+        scheduler.start(p, job, claimed=True)
+    assert p.job(job.id).status == "cancelled" and not made
+    # the Stop lands after start() has read the claim, before it marks the job: refused by the row's own check
+    p.set_status(p.job(job.id), "queued")
+    assert scheduler._claim(p, p.job(job.id))
+    real = scheduler.movie_chain
+    monkeypatch.setattr(scheduler, "_wait_noted", scheduler._wait_noted)
+    real_set = Project.set_status
+
+    def set_status(self, j, status, *a, **k):
+        if status == "running" and k.get("_run_attempt"):              # (the start's own write: the Stop first)
+            real_set(self, self.job(j.id), "cancelled", {"error": "stopped by the user"})
+        return real_set(self, j, status, *a, **k)
+    monkeypatch.setattr(Project, "set_status", set_status)
+    with pytest.raises(ValueError, match="stopped while it was being started"):
+        scheduler.start(p, p.job(job.id), claimed=True)
+    assert p.job(job.id).status == "cancelled" and not made and real is scheduler.movie_chain
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="needs POSIX process groups and /proc")
+def test_a_stop_during_the_start_waits_for_the_process_and_ends_it(tmp_path, monkeypatch):
+    """A Stop while start() is making the job's process (marked running under this process, no child yet): it waits
+    for the start and ends the process it made. It marked the job cancelled ("never started") and the process ran."""
+    import subprocess
+    import threading
+    from celeris import scheduler
+    p = Project(str(tmp_path / "project"))
+    job = _job(p, "Refine3D", status="queued")
+    real_popen, real_wait = subprocess.Popen, scheduler._wait_started
+    waiting, out = threading.Event(), {}
+
+    def wait(project, jid, timeout=None):
+        waiting.set()
+        return real_wait(project, jid, timeout)
+
+    def popen(cmd, **k):
+        t = threading.Thread(target=lambda: out.update(job=scheduler.stop(p, job.id, grace=0.5)))
+        t.start()
+        out["thread"] = t
+        assert waiting.wait(10)                       # the Stop is in, and it waits: nothing marked
+        assert p.job(job.id).status == "running" and t.is_alive()
+        k = {a: b for a, b in k.items() if a in ("start_new_session",)}
+        return real_popen([sys.executable, "-c", "import time; time.sleep(60)", "celeris.scheduler"], **k)
+    monkeypatch.setattr(scheduler, "_wait_started", wait)
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    proc = scheduler.start(p, job)
+    try:
+        out["thread"].join(15)
+        assert not out["thread"].is_alive()
+        assert proc.wait(timeout=5) is not None       # ended by the Stop
+        assert p.job(job.id).status == "cancelled"
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+
+
+def _claimed_by_another(p, job, pid):
+    """The row as another process's queue leaves it between its claim and the job's process: its number, its token."""
+    from celeris import scheduler
+    from celeris.project import proc_record
+    token = scheduler._claim_token(p, job)
+    p.set_params(p.job(job.id), run_pid=pid, run_proc=proc_record(pid))
+    return token
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="needs /proc")
+def test_a_stop_from_another_process_during_a_start_is_a_request_in_the_catalog(tmp_path, monkeypatch):
+    """A second dashboard stops a job the first is starting (run_pid names the first's queue; the job has no process
+    yet). It was refused ("stop it again in a moment"), or - the queue being a script - that process was signalled. The
+    stop marks the job under the claim it is started for and leaves the request; nothing is signalled; the start that
+    lost refuses, and a job run inline by another process (no start under way) is still refused."""
+    import subprocess
+    from celeris import scheduler
+    p = Project(str(tmp_path / "project"))
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])     # (the other queue's process)
+    try:
+        job = _job(p, "Refine3D", status="queued")
+        token = _claimed_by_another(p, job, other.pid)
+        assert p.job(job.id).params["run_starting"] == token
+        got = scheduler.stop(p, job.id, grace=0.5)
+        assert got.status == "cancelled" and got.params["stop_requested"] == token
+        assert p.summary_of(got)["error"] == "stopped by the user"
+        time.sleep(0.3)
+        assert other.poll() is None                                # the queue's process: not signalled
+        monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: pytest.fail("launched"))
+        with pytest.raises(ValueError, match="stopped"):           # the start it raced (in the claimer) writes nothing
+            scheduler._start_claimed(p, p.job(job.id), [p.job(job.id)], {job.id: token}, [], {}, None, None, None, {},
+                                     None, None)
+        assert p.job(job.id).status == "cancelled"
+        # a job that process runs itself (no start under way: its own "running" write took the mark off) is stopped
+        # as ever - by its process
+        p.set_status(p.job(job.id), "queued")
+        _claimed_by_another(p, p.job(job.id), other.pid)
+        monkeypatch.undo()
+        p.set_status(p.job(job.id), "running", {})                 # (as the process running it records itself)
+        assert p.job(job.id).params.get("run_starting") is None
+        from celeris.project import proc_record
+        p.set_params(p.job(job.id), run_pid=other.pid, run_proc=proc_record(other.pid))
+        monkeypatch.setattr(p, "is_running", lambda j: True)
+        scheduler.stop(p, job.id, grace=0.5)
+        assert other.wait(timeout=10) is not None and p.job(job.id).status == "cancelled"
+    finally:
+        other.kill()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="needs POSIX process groups")
+def test_the_starting_process_ends_the_child_of_a_job_stopped_meanwhile(tmp_path, monkeypatch):
+    """The other half: the stop request of another process lands after the start marked the job and made its process.
+    The start reads the request once the process's number is recorded and ends that process; the chain's other jobs
+    are stopped with it."""
+    import subprocess
+    from celeris import scheduler
+    p = Project(str(tmp_path / "project"))
+    job = _job(p, "Refine3D", status="queued")
+    real_popen = subprocess.Popen
+
+    def popen(cmd, **k):
+        proc = real_popen([sys.executable, "-c", "import time; time.sleep(60)", "celeris.scheduler"],
+                          start_new_session=True)
+        now_ = p.job(job.id)                          # (the other dashboard's stop, as _stop writes it)
+        with p.transaction():
+            p.set_status(now_, "cancelled", {"error": "stopped by the user"}, _when=("running",),
+                         _run_attempt=now_.params["run_attempt"])
+            p.set_params(now_, stop_requested=now_.params["run_attempt"])
+        return proc
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    proc = scheduler.start(p, job)
+    try:
+        assert proc.wait(timeout=10) is not None      # ended by the start that made it
+        assert p.job(job.id).status == "cancelled"
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+
+
+def test_a_process_started_for_a_job_stopped_since_runs_nothing(tmp_path, monkeypatch):
+    """The job's own process, started by a queue: its first write was "running" whatever the row said - over a stop
+    that came while it was being started, and the job ran. It writes only while the row is the claim it was started
+    for, and otherwise runs nothing."""
+    from celeris import jobs, scheduler
+    p = Project(str(tmp_path / "project"))
+    job = _job(p, "Refine3D", status="queued")
+    token = scheduler._claim_token(p, job)
+    ran = []
+    import dataclasses
+    reg = dict(jobs.registry())
+    reg["Refine3D"] = dataclasses.replace(reg["Refine3D"], run=lambda *a, **k: ran.append(1))
+    monkeypatch.setattr(jobs, "registry", lambda: reg)
+    monkeypatch.setattr(scheduler, "_FROM_QUEUE", True)
+    monkeypatch.setattr(scheduler, "own_hold", lambda *a, **k: None)
+    monkeypatch.setenv("CELERIS_RUN_ATTEMPT", json.dumps({str(job.id): token}))
+    with p.transaction():
+        p.set_status(p.job(job.id), "cancelled", {"error": "stopped by the user"}, _when=("running",), _run_attempt=token)
+        p.set_params(p.job(job.id), stop_requested=token)
+    with pytest.raises(ValueError, match="stopped while it was being started"):
+        scheduler.run_job(p, job.id)
+    assert p.job(job.id).status == "cancelled" and not ran
+    assert p.summary_of(p.job(job.id))["error"] == "stopped by the user"
+    # stopped, queued and claimed again by another start: this process is not that claim's
+    p.set_status(p.job(job.id), "queued")
+    assert scheduler._claim_token(p, p.job(job.id)) != token
+    with pytest.raises(ValueError, match="stopped while it was being started"):
+        scheduler.run_job(p, job.id)
+    assert p.job(job.id).status == "running" and not ran
+
+
+def test_cancel_publishes_no_intermediate_state(tmp_path, monkeypatch):
+    """cancel() wrote the status in one transaction and its reason and time in a second: a reader between them (a Live
+    tick) saw a cancelled job with no reason and no time. One transaction: while cancel writes the job's time, another
+    connection still reads it queued, and after it everything is there."""
+    from celeris import scheduler
+    p = Project(str(tmp_path / "project"))
+    job = _job(p, "Refine3D", status="queued")
+    other = Project(str(tmp_path / "project"))
+    seen = []
+    real = Project.set_params
+
+    def set_params(self, j, *a, **k):
+        if "ended_at" in k:                           # (a connection of its own: another process's view)
+            import sqlite3
+            c = sqlite3.connect(f"file:{p.db_path}?mode=ro", uri=True, timeout=0.2)
+            try:
+                seen.append(c.execute("SELECT status FROM jobs WHERE id=?", (job.id,)).fetchone()[0])
+            except sqlite3.OperationalError:          # (locked by the writer: nothing published either)
+                seen.append("queued")
+            finally:
+                c.close()
+        return real(self, j, *a, **k)
+    monkeypatch.setattr(Project, "set_params", set_params)
+    scheduler.cancel(p, job)
+    now = other.job(job.id)
+    assert seen == ["queued"], seen
+    assert now.status == "cancelled" and now.params.get("ended_at") and other.summary_of(now)["error"] == "cancelled"
+    with pytest.raises(ValueError, match="only queued or waiting"):
+        scheduler.cancel(p, job)
+
+
+def test_a_head_stopped_before_it_was_marked_puts_its_claimed_chain_back(tmp_path, monkeypatch):
+    """A movie chain's start claims the head and its Pick / Extract; a stop of the head from another process before
+    the start marked it failed the start, and only the jobs already marked went back to the queue - none: the claimed
+    members stayed "running" under the dashboard's process, never reaped."""
+    import subprocess
+    from celeris import scheduler
+    p = Project(str(tmp_path / "project"))
+    head = _job(p, "MotionCtf", status="queued")
+    m = _job(p, "Pick", [head], status="queued")
+    tokens = {head.id: scheduler._claim_token(p, head), m.id: scheduler._claim_token(p, m)}
+    p.set_status(p.job(head.id), "cancelled", {"error": "stopped by the user"}, _when=("running",),
+                 _run_attempt=tokens[head.id])
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: pytest.fail("launched"))
+    with pytest.raises(ValueError, match="stopped"):
+        scheduler._start_claimed(p, p.job(head.id), [p.job(head.id), p.job(m.id)], tokens, [], {}, None, None, None,
+                                 {}, None, None)
+    assert p.job(head.id).status == "cancelled" and p.job(m.id).status == "queued"
+
+
+def test_a_start_keeps_a_claim_and_stop_written_meanwhile_by_another_process(tmp_path, monkeypatch):
+    """After its guarded "running" write the start wrote the job's whole parameters from its own read, and then its
+    process number for the job: a stop and a new claim written by another process meanwhile were put back / taken
+    over. It writes only its own keys, and the process number only while the row is still its claim."""
+    import subprocess
+    from celeris import scheduler
+    p = Project(str(tmp_path / "project"))
+    job = _job(p, "Refine3D", status="queued")
+    tok = scheduler._claim_token(p, job)
+    real = p.set_status
+
+    def set_status(j, status, *a, **k):
+        real(j, status, *a, **k)
+        if status == "running":                                   # (the other process, just after)
+            p.set_params(p.job(j.id), stop_requested="other", run_attempt="other")
+    monkeypatch.setattr(p, "set_status", set_status)
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: (_ for _ in ()).throw(OSError("no process")))
+    with pytest.raises(OSError):
+        scheduler._start_claimed(p, p.job(job.id), [p.job(job.id)], {job.id: tok}, [], {}, None, None, None, {},
+                                 None, None)
+    now = p.job(job.id).params
+    assert now["stop_requested"] == "other" and now["run_attempt"] == "other"
+    before = now.get("run_pid")
+    p.set_run_pid([p.job(job.id)], 999999, tokens={job.id: tok})
+    assert p.job(job.id).params.get("run_pid") == before          # (another claim's row: not this start's process)
+    p.set_run_pid([p.job(job.id)], 999999, tokens={job.id: "other"})
+    assert p.job(job.id).params.get("run_pid") == 999999
+
+
+def test_the_script_queue_fails_a_job_only_while_it_is_still_queued(tmp_path, monkeypatch):
+    """api.Project._drive wrote "failed" (a gpus setting its queue can never give) without the queued-only condition
+    of next_job: another queue - the dashboard, with more GPUs - starting the job between _drive's read and its write
+    got "failed" over a running job, and the job queued on it was failed "input ... did not finish"."""
+    from celeris import api
+    from celeris import scheduler as S
+    p = Project(str(tmp_path / "p"))
+    a = p.new_job("Refine3D", {"gpus": "3"}, [], "gpu3")
+    p.set_status(a, "queued", {})
+    b = p.new_job("Sharpen", {}, [a.id], "after")
+    p.set_status(b, "queued", {})
+    monkeypatch.setattr(S, "queue_gpus", lambda: [0])        # (this script's queue: GPU 0 only)
+    real = S.gpus_in_use
+
+    def other_queue_starts_it(project, *args, **kw):         # the dashboard claims the job in the window
+        if project.job(a.id).status == "queued":
+            assert S._claim(project, project.job(a.id), inline=True)
+        return real(project, *args, **kw)
+    monkeypatch.setattr(S, "gpus_in_use", other_queue_starts_it)
+    prj = api.Project(p.root)
+    prj._drive(prj.job(b.id))
+    assert p.job(a.id).status == "running" and not p.summary_of(p.job(a.id)).get("error")
+    assert p.job(b.id).status == "queued"
+
+
+def test_run_again_queues_the_jobs_that_failed_only_for_it(tmp_path):
+    """Run again of a failed job queued that job alone: the jobs the queue had failed because of it ("input ... did
+    not finish"), and theirs, stayed failed and had to be run again one by one. They are queued again with it, as they
+    were; a job that failed in its own run (and what waited on that one) stays failed; the job records which."""
+    from celeris import scheduler as S
+    p = Project(str(tmp_path / "p"))
+    src = p.new_job("Select", {}, [], "particles")
+    p.set_status(src, "finished", {})
+    a = p.new_job("Refine3D", {}, [src.id], "refine")
+    p.set_status(a, "running", {})
+    b = p.new_job("Sharpen", {"refine": a.id, "b_factor": -55.0}, [a.id], "sharpen")
+    c = p.new_job("MaskCreate", {"map": b.id}, [b.id], "mask")
+    own = p.new_job("MapScore", {"refine": a.id}, [a.id], "own failure")
+    after_own = p.new_job("MaskCreate", {"map": own.id}, [own.id], "behind it")
+    for x in (b, c, after_own):
+        p.set_status(x, "queued", {})
+    p.set_status(p.job(own.id), "failed", {"error": "CUDA out of memory"})     # (an earlier run of its own)
+    p.set_status(p.job(a.id), "failed", {"error": "CUDA out of memory"})
+    for _ in range(4):                                                        # the queue fails what waited
+        S.next_job(p)
+    st = lambda x: p.job(x.id).status                                         # noqa: E731
+    assert [st(x) for x in (b, c, after_own)] == ["failed"] * 3
+    before = {x.id: {k: v for k, v in p.job(x.id).params.items() if not k.startswith("run_")} for x in (b, c)}
+    r = S.queue_rerun(p, a.id)
+    assert r.id == a.id and st(a) == "queued"
+    assert st(b) == "queued" and st(c) == "queued", (p.summary_of(p.job(b.id)), p.summary_of(p.job(c.id)))
+    assert st(own) == "failed" and st(after_own) == "failed"                  # not this job's doing
+    assert "error" not in p.summary_of(p.job(b.id))
+    assert before == {x.id: {k: v for k, v in p.job(x.id).params.items() if not k.startswith("run_")} for x in (b, c)}
+    assert sorted(p.job(a.id).params["requeued_with"]) == sorted([p.job(b.id).name, p.job(c.id).name])
+
+
+def _claim_then_die(p, job_id, record_child: bool = False):
+    """A queue process that claims the job as scheduler._start does and is killed before (or, record_child, after)
+    the job's own process was recorded."""
+    import os
+    import subprocess
+    import celeris
+    code = ("import os\nfrom celeris.project import Project\nfrom celeris import scheduler as S\n"
+            f"p = Project({p.root!r}); t = S._claim_token(p, p.job({job_id}))\n"
+            + (f"p.set_run_pid([{job_id}], 999999, tokens={{{job_id}: t}})\n" if record_child else "")
+            + "os._exit(9)\n")
+    env = dict(os.environ, PYTHONPATH=os.path.dirname(os.path.dirname(celeris.__file__)))
+    subprocess.run([sys.executable, "-c", code], env=env, check=False, timeout=300)
+
+
+def test_a_claim_whose_queue_died_before_the_process_existed_is_queued_again(tmp_path):
+    """A dashboard killed between the claim (queued -> running under its pid) and the job's process: the next reaper
+    failed the job "the process ended without finishing" and next_job failed everything queued on it, though no
+    process of the job had existed. Nothing ran: the job is queued again, and its dependents stay queued. Once the
+    job's process was recorded (set_run_pid) a dead row is failed as before."""
+    from celeris import scheduler as S
+    p = Project(str(tmp_path / "p"))
+    a = _job(p, "Class2D", status="queued", label="first")
+    b = _job(p, "Refine3D", [a], "queued", "after")
+    _claim_then_die(p, a.id)
+    assert p.job(a.id).status == "running"
+    assert p.reap_stale() == [a.name]
+    assert p.job(a.id).status == "queued" and not p.summary_of(p.job(a.id)).get("error")
+    assert S.next_job(p).id == a.id and p.job(b.id).status == "queued"
+    _claim_then_die(p, a.id, record_child=True)                # its process existed (pid recorded), then all died
+    assert p.reap_stale() == [a.name]
+    assert p.job(a.id).status == "failed"
+
+
+def test_a_job_made_but_not_queued_does_not_stay_running(tmp_path, monkeypatch):
+    """queue_job makes the row (running under the maker's pid) before it queues it. When the queueing write failed
+    (catalog locked, disk full) the row stayed running under the dashboard's pid for as long as it lived: is_running
+    True, never reaped, never started. Now it is failed with the reason at once; when the catalog refuses that too,
+    the reaper fails it at its next pass."""
+    import sqlite3
+    from celeris import scheduler as S
+    p = Project(str(tmp_path / "p"))
+    real = Project.set_status
+    refuse = {"queued"}
+
+    def locked(self, job, status, *a, **k):
+        if status in refuse:
+            raise sqlite3.OperationalError("database is locked")
+        return real(self, job, status, *a, **k)
+    monkeypatch.setattr(Project, "set_status", locked)
+    with pytest.raises(sqlite3.OperationalError):
+        S.queue_job(p, "Starred", {}, {}, "t")
+    j = p.job(1)
+    assert j.status == "failed" and "could not be queued" in p.summary_of(j)["error"]
+    refuse.add("failed")                                     # the catalog refuses the failure too
+    with pytest.raises(sqlite3.OperationalError):
+        S.queue_job(p, "Starred", {}, {}, "t2")
+    assert p.job(2).status == "running"
+    refuse.clear()
+    assert p.reap_stale() == [p.job(2).name] and p.job(2).status == "failed"
+
+
+def test_stopping_a_chain_leaves_a_member_that_finished_meanwhile(tmp_path, monkeypatch):
+    """Stop of a movie chain's job cancels the other jobs of its process. A member that finished between the read of
+    its row and the write ("stopped with ...", no status condition) was overwritten: finished -> cancelled, and the
+    jobs queued on it did not run."""
+    import subprocess
+    from celeris.scheduler import stop
+    p = Project(str(tmp_path / "prj"))
+    head = _job(p, "MotionCtf", status="queued", label="head")
+    member = _job(p, "Pick", [head], "queued", "member")
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "-m", "celeris.scheduler", p.root],
+                            start_new_session=True)
+    p.set_status(head, "running", pid=proc.pid)
+    p.set_status(member, "running", pid=proc.pid)
+    real = Project.summary_of
+
+    def finishes_now(self, job):                              # the member ends in the window
+        if job.id == member.id and self.job(member.id).status == "running":
+            real_set(self, self.job(member.id), "finished", dict(n=5))
+        return real(self, job)
+    real_set = Project.set_status
+    monkeypatch.setattr(Project, "summary_of", finishes_now)
+    try:
+        stop(p, p.job(head.id), grace=1)
+    finally:
+        proc.kill()
+        proc.wait()
+    assert p.job(head.id).status == "cancelled"
+    assert p.job(member.id).status == "finished"
+
+
+def test_a_choice_on_the_classification_fills_the_waiting_select(tmp_path):
+    """`c2.select([...])` on a 2D classification whose chain's Select waits for that choice (the tutorial, a
+    workflow) made a second Select job and left the chain's waiting: the jobs queued on it never ran. The choice now
+    completes the waiting Select; without one it makes a new Select as before."""
+    import numpy as np
+    import celeris as cel
+    from celeris.scheduler import complete_select
+    p = Project(str(tmp_path / "prj"))
+    ex = _job(p, "Extract", label="ex")
+    c2 = p.new_job("Class2D", dict(particles=ex.id), [ex], "c2")
+    uid = np.arange(1, 9, dtype=np.int64)
+    p.table(c2, "particles").write(dict(uid=uid, cls=(uid % 2).astype(np.int16)), np.ones(len(uid), np.uint32))
+    p.set_status(c2, "finished", dict(particles=len(uid), classes=2))
+    sel = waiting_select(p, c2)
+    im = _job(p, "InitialModel", [sel], "queued", "after_choice")
+    kept = lambda: sum(not str(x).startswith("rejected") for x in p.jobs("Select")["label"])   # (each choice also
+    out = cel.open(p.root).job(c2.id).select([1])                                  # keeps its rejected set)
+    assert out.id == sel.id and p.job(sel.id).status == "finished" and kept() == 1
+    assert next_job(p).id == im.id                                # the chain goes on
+    again = complete_select(p, c2, [2])                           # no Select waits now: a new one
+    assert again.id != sel.id and kept() == 2
+
+
+def test_a_choice_on_the_classification_fills_a_chains_mode_wait_select(tmp_path):
+    """The tutorial's Select is made as a job of the chain (workflow: mode "wait", no "waiting" parameter) and waits
+    once its classification has finished (run_select). `c2.select([...])` made a second Select beside it, and the
+    jobs queued on the tutorial's (InitialModel, Refine3D, Sharpen) waited for ever."""
+    import numpy as np
+    import celeris as cel
+    from celeris.jobs_class2d import run_select
+    p = Project(str(tmp_path / "prj"))
+    ex = _job(p, "Extract", label="ex")
+    c2 = p.new_job("Class2D", dict(particles=ex.id), [ex], "c2")
+    uid = np.arange(1, 9, dtype=np.int64)
+    p.table(c2, "particles").write(dict(uid=uid, cls=(uid % 2).astype(np.int16)), np.ones(len(uid), np.uint32))
+    p.set_status(c2, "finished", dict(particles=len(uid), classes=2))
+    sel = p.new_job("Select", dict(mode="wait", source=c2.id), [c2], f"of{c2.id:03d}")
+    run_select(p, sel, log=lambda *a: None)
+    assert p.job(sel.id).status == "waiting" and "waiting" not in p.job(sel.id).params
+    im = _job(p, "InitialModel", [sel], "queued", "after_choice")
+    out = cel.open(p.root).job(c2.id).select([1])
+    assert out.id == sel.id and p.job(sel.id).status == "finished"
+    assert next_job(p).id == im.id
+    # a chain's Select made by waiting_select comes before a mode-wait Select made earlier on its own
+    own = p.new_job("Select", dict(mode="wait", source=c2.id), [c2], "own")
+    run_select(p, own, log=lambda *a: None)
+    chain = waiting_select(p, c2)
+    out = cel.open(p.root).job(c2.id).select([2])
+    assert out.id == chain.id and p.job(chain.id).status == "finished" and p.job(own.id).status == "waiting"

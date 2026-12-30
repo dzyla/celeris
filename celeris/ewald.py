@@ -213,16 +213,19 @@ def from_lineage(project, job_ref, log=print) -> tuple[float, str]:
     """`ewald` "auto": the sign the nearest CtfRefine in the lineage of job_ref (the particles job, then the poses job:
     one or a list) chose (its
     summary "ewald": a consistent gain beyond the noise), else 0. Returns (sign, why)."""
-    cj = None
+    cj, err = None, None
     for ref in (job_ref if isinstance(job_ref, (list, tuple)) else [job_ref]):
         try:
             # (any CtfRefine of the lineage, also off the particles' own chain: the sign is the data's hand)
             cj = next((project.job(n) for n in project.lineage(ref) if project.job(n).type == "CtfRefine"), None)
-        except Exception:                   # noqa: BLE001 - no lineage: no sign
-            cj = None
+        except Exception as e:              # noqa: BLE001 - no lineage: no sign (said)
+            cj, err = None, e
         if cj is not None:
             break
     if cj is None:
+        if err is not None:
+            return 0.0, (f"the lineage of these particles could not be read ({type(err).__name__}: {err}): off - "
+                         "set ewald yourself")
         return 0.0, "no CtfRefine with an Ewald check behind these particles: off"
     e = (project.summary_of(cj) or {}).get("ewald") or {}
     if not e:

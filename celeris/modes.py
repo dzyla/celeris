@@ -27,6 +27,7 @@ import dataclasses
 import functools
 import math
 import os
+import re
 import time
 from dataclasses import dataclass
 
@@ -367,6 +368,84 @@ def gmm(X: np.ndarray, n_clusters: int, seed: int = 0, n_init: int = 5, n_iter: 
     n_par = Cn * (d + d * (d + 1) / 2) + Cn - 1
     best["bic"] = float(-2 * best["loglik"] + n_par * math.log(n))
     return best
+
+
+def deconvolved_gmm(X: np.ndarray, nvar: np.ndarray, n_clusters: int, seed: int = 0, n_init: int = 5,
+                    n_iter: int = 300) -> dict:
+    """Gaussian mixture of points that carry their own measurement noise (extreme deconvolution, Bovy et al. 2011):
+    row i of cluster c is N(mu_c, V_c + diag(nvar_i)), V_c a diagonal spread per cluster - the clusters are fitted to
+    the spread of the underlying coordinates, so a noisy row (low contrast, a poor view of the mode) neither widens a
+    cluster nor forms one of its own. X, nvar (n, d); EM from k-means++ starts, the best of n_init by log-likelihood.
+    Returns what gmm returns (covs: the spreads V_c as diagonal matrices)."""
+    X = np.asarray(X, np.float64)
+    nv = np.maximum(np.asarray(nvar, np.float64), 0.0)
+    n, d = X.shape
+    Cn = int(n_clusters)
+    rng = np.random.default_rng(seed)
+    v_all = X.var(0) + 1e-12
+    floor = 1e-6 * v_all
+    best = None
+
+    def estep(mu, V, pi):
+        lp = np.empty((n, Cn))
+        for c in range(Cn):
+            Sv = V[c][None] + nv
+            lp[:, c] = np.log(pi[c] + 1e-300) - 0.5 * (((X - mu[c]) ** 2 / Sv) + np.log(2 * math.pi * Sv)).sum(1)
+        mx = lp.max(1, keepdims=True)
+        lse = mx[:, 0] + np.log(np.exp(lp - mx).sum(1))
+        return np.exp(lp - lse[:, None]), float(lse.sum())
+
+    for _ in range(n_init):
+        cen = [X[rng.integers(n)]]
+        for _ in range(1, Cn):
+            d2 = np.min([((X - c) ** 2).sum(1) for c in cen], 0)
+            cen.append(X[rng.choice(n, p=d2 / d2.sum())] if d2.sum() > 0 else X[rng.integers(n)])
+        mu = np.array(cen)
+        V = np.tile(np.maximum(v_all - np.median(nv, 0), 0.05 * v_all), (Cn, 1))
+        pi = np.full(Cn, 1.0 / Cn)
+        ll_old = -np.inf
+        for _ in range(n_iter):
+            R, ll = estep(mu, V, pi)
+            Nk = R.sum(0) + 1e-12
+            for c in range(Cn):
+                Sv = V[c][None] + nv
+                b = mu[c] + V[c] / Sv * (X - mu[c])           # each row's underlying point given cluster c
+                Bv = V[c] - V[c] ** 2 / Sv                     # and its variance
+                mu[c] = (R[:, c, None] * b).sum(0) / Nk[c]
+                V[c] = np.maximum((R[:, c, None] * ((b - mu[c]) ** 2 + Bv)).sum(0) / Nk[c], floor)
+            pi = Nk / n
+            if ll - ll_old < 1e-7 * abs(ll):
+                break
+            ll_old = ll
+        R, ll = estep(mu, V, pi)                       # the probabilities of the parameters returned
+        if best is None or ll > best["loglik"]:
+            best = dict(probs=R, means=mu.copy(), covs=np.array([np.diag(v) for v in V]), weights=pi.copy(), loglik=ll)
+    o = np.argsort(best["means"][:, 0])
+    best = dict(probs=best["probs"][:, o], means=best["means"][o], covs=best["covs"][o], weights=best["weights"][o],
+                loglik=best["loglik"])
+    best["labels"] = best["probs"].argmax(1)
+    n_par = Cn * 2 * d + Cn - 1
+    best["bic"] = float(-2 * best["loglik"] + n_par * math.log(n))
+    return best
+
+
+def cluster_coordinates(lat, row: np.ndarray, sel_modes, n_clusters: int, seed: int, deconvolve: bool = False,
+                        log=print) -> dict:
+    """ModeMaps clusters: the mixture on the chosen modes' coordinates of the rows `row` of a Modes3D particle table.
+    deconvolve (with the posterior sd columns mode_k_sd): each coordinate's measurement noise is taken out
+    (statepath_grid.unshrink: the posterior mean E / (1 - s^2) with noise variance s^2 / (1 - s^2) under the unit prior,
+    then deconvolved_gmm); else, or without the columns, the Gaussian mixture of the posterior means (gmm)."""
+    E = np.stack([np.asarray(lat[f"mode_{k}"])[row] for k in sel_modes], 1).astype(np.float64)
+    have_sd = all(f"mode_{k}_sd" in lat for k in sel_modes)
+    if deconvolve and have_sd:
+        from .statepath import unshrink
+        s2 = np.stack([np.asarray(lat[f"mode_{k}_sd"])[row] for k in sel_modes], 1).astype(np.float64) ** 2
+        zhat, nv, _ = unshrink(E, s2)
+        return deconvolved_gmm(zhat, nv, n_clusters, seed=seed)
+    if deconvolve:
+        log("[modes] the Modes3D job has no posterior sd per particle: the clusters are fitted to the coordinates "
+            "without their measurement noise")
+    return gmm(E, n_clusters, seed=seed)
 
 
 def no_maps_warning(pops, kind: str) -> str:
@@ -1506,12 +1585,12 @@ class Posed:
         from .subtract import subtraction_map_job      # (a Sharpen / DensityModify reference: the refinement behind)
         rj = subtraction_map_job(self.project, lj.params.get("reference") or lj.params["poses"])
         cq = self.project.job(lj.params["poses"])
-        keep = (getattr(_posed_particles, "half_history", None), getattr(_posed_particles, "filament_resplit", None))
+        keep = getattr(_posed_particles, "half_history", None)
         try:                                        # the consensus poses of these rows (the LocalRefine's start)
             src2, p2, t2, _, _, _, img2 = _posed_particles(self.project, self.job, self.pj, cq, (),
                                                            lambda *a, **k: None, expand=True)
         finally:
-            _posed_particles.half_history, _posed_particles.filament_resplit = keep
+            _posed_particles.half_history = keep
         from .jobs import match_rows               # (by (uid, copy) pairs: uid * 4096 + copy wraps for 63-bit uids)
         c2 = np.asarray(p2["copy"]) if "copy" in p2 and "celCopy" not in src2.parts else (
             src2.parts["celCopy"].to_numpy(np.int64)[img2] if "celCopy" in src2.parts else None)
@@ -1929,7 +2008,26 @@ def run_modes3d(project, job, log=print) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------- ModeMaps job
-KINDS = ("series", "bins", "clusters", "path")
+KINDS = ("series", "bins", "clusters", "path", "kernel")
+KERNEL_METHODS = ("ranked", "legacy")
+
+
+def _uid_text(x) -> str:
+    """A particle UID as its decimal digits (an int, numpy integer or digit string; anything else as given)."""
+    if isinstance(x, (int, np.integer)) and not isinstance(x, bool):
+        return str(int(x))
+    w = str(x).strip()
+    return str(int(w)) if re.fullmatch(r"[+-]?\d+", w) else w
+
+
+def kernel_uid_ints(uids) -> list:
+    """kernel_uids as integers; a word that is not an integer is refused, naming the setting."""
+    if isinstance(uids, str):
+        uids = [w for w in uids.replace(";", ",").split(",") if w.strip()]
+    bad = [str(x) for x in uids if not re.fullmatch(r"[+-]?\d+", _uid_text(x))]
+    if bad:
+        raise ValueError(f"kernel_uids: {', '.join(map(repr, bad))} is not a particle UID (UIDs are whole numbers)")
+    return [int(_uid_text(x)) for x in uids]
 
 
 @dataclass
@@ -1938,9 +2036,17 @@ class ModeMapsSettings:
                                     # reconstructions of the particles in bins of equal size along one mode;
                                     # "clusters": a Gaussian mixture on the coordinates, one reconstruction per cluster;
                                     # "path": a volume series along a path through the coordinates (drawn in the volume
-                                    # explorer, web/latent.js; no particles read)
+                                    # explorer, web/latent.js; no particles read); "kernel": one map per chosen
+                                    # particle (kernel_uids)
     modes: tuple = ()               # 1-based modes used (empty: all); bins: the first one listed (else 1)
     n_clusters: int = 3             # clusters: number of mixture components (clusters)
+
+    # deconvolve is opt-in: better with three or more states (a 5-state real case 0.735 vs 0.64, a 3-state held-out set
+    # 0.73 vs 0.66), equal within 0.006 or worse on held-out two-state sets (a 20 % partner 0.20 -> -0.03, mixture seeds
+    # no longer agreeing); docs/covariance-modes.md
+    deconvolve: bool = False        # clusters: each particle's coordinates carry their own measurement noise (their
+                                    # posterior sd): the mixture is fitted to the underlying spread, so noisy particles
+                                    # neither widen a cluster nor form one. Off: a mixture of the posterior means
     n_bins: int = 5                 # bins: bins along the mode (equal numbers of particles)
     n_frames: int = 20              # series: frames per mode
     series_range: float = 2.0       # series: from -range to +range standard deviations of the coordinate
@@ -1951,6 +2057,45 @@ class ModeMapsSettings:
     path: str = ""                  # path: the points it passes through, in mode coordinates (standard deviations of
                                     # the prior), one point per mode list: "z1 z2 z3; z1 z2 z3; ..." (missing ones 0)
     gpus: str = "auto"              # GPUs: "auto" (one free), "any:2" (two free), "all" (every free one) or a list like "0,2"
+    kernel_uids: tuple = ()         # kernel: held-out target particle UIDs, one map each. The targets are left out of
+                                    # every fit; covariance_reconstruction.kernel_job
+
+    # (evidence, not help - a blank line above keeps it out of the fields' help text)
+    # rank_cap 32 = the largest cap of the confirmation run. Product path, development targets, mean FSC-AUC at rank_cap
+    # 0 / 16 / 32: IgG-1D 0.350 / 0.355 / 0.358 (union rank 3 / 16 / 13), Tomotwin-100 0.097 / 0.159 / 0.191 (3 / 16 /
+    # 32); fitting 139 / 1390 / 957 s and 247 / 1390 / 1788 s, GPU peak 2.8 / 6.0 / 11.1 and 2.4 / 4.8 / 6.9 GB (RTX PRO
+    # 6000 shared with other jobs, 80k images).
+    # kernel_method ranked, measured on particle-UID targets of CryoBench (mean masked FSC-AUC to the true state, 100
+    # targets per data set; reference: the linear map of the union fit at its first rank cap):
+    # - the product path at these defaults (kernel_stream; Modes3D rank 3, rank_cap 32, maps on the 128-px image grid,
+    #   fit box and band of a Modes3D job at 8 A (IgG-1D: 100 px) or 14.4 A (Tomotwin-100: 84 px; at 8 A this 4.5 A/px
+    #   set has no held-out band: the job stops), 96 held-out rows, development targets = Phase M's): IgG-1D 0.358
+    #   (rank-3 linear 0.312; 100 better), Tomotwin-100 0.191 (0.080; 95 better, 5 worse); rank_cap 0: 0.350 / 0.097;
+    # - the confirmation run (research driver, untouched targets, rank caps 10 + 16 IgG, 10 + 32 Tomotwin-100, 10
+    #   Ribosembly, 96-px fits with coordinates to 9.6 / 14.4 A, 128-px maps, 96 held-out rows): IgG-1D, IgG-RL,
+    #   Tomotwin-100 and Ribosembly 0.318 (rank-10 linear map 0.252), better on 96-100 of 100 targets in each; five
+    #   simulated scenes (48 targets each, 64-px maps, caps 3 or 8) better or tied on average, a simulated static set
+    #   one shared map at rank zero; EMPIAR-10076 (caps 8 + 16, 122-px fits at 8 A, 160-px maps, 78 held-out rows;
+    #   error predicting held-out images) 79 targets better, 21 worse, gains summing to 520e-9 and losses to 39e-9.
+    # Clusters, lasso selections and paths keep their own maps until ranked maps are measured for them.
+    rank_cap: int = 32              # kernel: a second moment fit of this rank beside the Modes3D rank (0: none; at
+                                    # least the Modes3D rank); held-out images choose the rank among both fits'
+                                    # prefixes; a higher rank takes longer and more GPU memory
+    kernel_method: str = "ranked"   # kernel: "ranked" (policy M of covariance_ranked: the linear map at the rank
+                                    # held-out images choose, the neighbourhood innovation, or a direct local map only
+                                    # where it beats both a zero prediction and the linear map on held-out neighbours;
+                                    # one shared mean at rank zero) or "legacy" (experimental: local kernel maps with
+                                    # an adaptive width, raw half maps). Clusters, lasso selections and paths are not
+                                    # kernel targets and keep their own maps (kinds clusters and path)
+
+    def __post_init__(self):
+        # Particle UIDs are 63-bit: kept as decimal strings, so the dashboard (JSON numbers are doubles in the
+        # browser) shows and sends back the same digits; kernel_job reads them as integers. A word that is not an
+        # integer is kept as given and refused by mode_maps_job.
+        uids = () if self.kernel_uids is None else self.kernel_uids
+        if isinstance(uids, str):
+            uids = [w for w in uids.replace(";", ",").split(",") if w.strip()]
+        self.kernel_uids = tuple(_uid_text(x) for x in uids)
 
 
 def path_modes_refusal(s) -> None:
@@ -1959,6 +2104,30 @@ def path_modes_refusal(s) -> None:
     if s.kind == "path" and tuple(s.modes or ()):
         raise ValueError(f"modes {', '.join(map(str, s.modes))}: a path moves along every mode its points give a "
                          "coordinate for (0: no move along that mode) - leave modes empty for kind path")
+
+
+def kernel_refusal(project, v, s) -> None:
+    """kind kernel, checked at make (kernel_job checks the same when it runs): integer UIDs, each once, every one in
+    the Modes3D job's table of unexpanded particles, and rank_cap 0 or at least the Modes3D rank."""
+    from .jobspec import settings_of
+    from .tomo_modes import is_tomo
+    if is_tomo(project, v):
+        raise ValueError("kernel maps need single-particle data (this Modes3D job ran on subtomograms)")
+    targets = kernel_uid_ints(s.kernel_uids)
+    if len(set(targets)) != len(targets):
+        raise ValueError("kernel_uids: each particle UID once")
+    rank = int(settings_of(v, Modes3DSettings).n_modes)
+    if s.rank_cap and s.rank_cap < rank:
+        raise ValueError(f"rank_cap {s.rank_cap}: 0 (none) or at least {v.name}'s rank, {rank}")
+    uid = np.asarray(project.table(v, "particles").read(columns=["uid"])["uid"]).astype(np.int64)
+    if len(np.unique(uid)) != len(uid):
+        raise ValueError(f"kernel maps need unexpanded particles: {v.name} has symmetry or subtraction copies "
+                         "(the same UID in several rows)")
+    known = set(uid.tolist())
+    missing = [u for u in targets if u not in known]
+    if missing:
+        raise ValueError(f"kernel_uids: {', '.join(map(str, missing[:5]))}{' ...' if len(missing) > 5 else ''} "
+                         f"{'is' if len(missing) == 1 else 'are'} not a particle UID of {v.name}")
 
 
 def mode_maps_job(project, modes3d_, s: ModeMapsSettings, label: str = ""):
@@ -1970,6 +2139,14 @@ def mode_maps_job(project, modes3d_, s: ModeMapsSettings, label: str = ""):
     v = project.job(modes3d_)
     if s.kind not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}, not {s.kind!r}")
+    if s.kind == "kernel" and (not s.kernel_uids or s.modes or s.rank_cap < 0):
+        raise ValueError("kernel maps need target kernel_uids, an empty modes list and a nonnegative rank_cap")
+    if s.kernel_method not in KERNEL_METHODS:
+        raise ValueError(f"kernel_method must be one of {KERNEL_METHODS}, not {s.kernel_method!r}")
+    if s.kind != "kernel" and s.kernel_uids:       # (kernel_method, rank_cap: read by kind kernel only)
+        raise ValueError("kernel_uids need kind kernel")
+    if s.kind == "kernel":
+        kernel_refusal(project, v, s)
     from .symalign import applied_sym
     s = dataclasses.replace(s, sym=s.sym or applied_sym(project, v))
     if s.kind == "path":
@@ -1977,6 +2154,8 @@ def mode_maps_job(project, modes3d_, s: ModeMapsSettings, label: str = ""):
         parse_path(s.path, int(v.params.get("n_modes") or 1))
         path_modes_refusal(s)
     n = s.n_clusters if s.kind == "clusters" else s.n_bins if s.kind == "bins" else s.n_frames
+    if s.kind == "kernel":
+        n = len(s.kernel_uids)
     return project.new_job("ModeMaps", dict(params_of(s), modes3d=v.id, particles=v.params["particles"],
                                             poses=v.params["poses"]), [v],
                            label or f"{s.kind}{n}_on{v.id:03d}")
@@ -2021,6 +2200,8 @@ def mode_maps(project, job, s: ModeMapsSettings, log=print) -> dict:
                     seconds=round(time.perf_counter() - t0, 1))
     from .tomo_modes import is_tomo, tomo_mode_maps
     if is_tomo(project, v):                         # subtomograms: the groups reconstructed from their tilt stacks
+        if s.kind == "kernel":
+            raise ValueError("Kernel maps need single-particle data")
         return tomo_mode_maps(project, job, s, v, vs, vsum, K, sel_modes, log=log, t0=t0)
     # ---- the particles at their poses (rows as the Modes3D job had them: its frame, symmetry copies, subtraction),
     # with their coordinates (by uid and copy)
@@ -2039,12 +2220,15 @@ def mode_maps(project, job, s: ModeMapsSettings, log=print) -> dict:
         P.subset(sel)
         row = row[sel]
     src, poses = P.src, P.poses
+    if s.kind == "kernel":
+        from .covariance_reconstruction import kernel_job
+        return kernel_job(project, job, s, v, vs, vsum, P, lat, row, log)
     Z = np.stack([lat[f"mode_{k}"][row] for k in range(1, K + 1)], 1).astype(np.float64)
     n = len(Z)
     extra, edges, g = {}, None, None
     if s.kind == "clusters":
         clusters_refusal(n, s, v.name)
-        g = gmm(Z[:, np.asarray(sel_modes) - 1], s.n_clusters, seed=s.seed)
+        g = cluster_coordinates(lat, row, sel_modes, s.n_clusters, s.seed, s.deconvolve, log=log)
         labels, ng = g["labels"], s.n_clusters
         extra = {f"prob_{k + 1}": g["probs"][:, k].astype(np.float32) for k in range(ng)}
         names = [f"cluster {k + 1}" for k in range(ng)]
@@ -2208,6 +2392,11 @@ def key(s: dict) -> str:
 def maps_key(s: dict) -> str:
     from .jobspec import _n
     from .project import class_table
+    if s.get("kind") == "kernel":
+        ranks = " / ".join(str(f["rank"]) for f in s["fits"])
+        if s["kernel_maps"] and s["kernel_maps"][0].get("output") == "shared_mean.mrc":
+            return f"1 shared map · rank zero · half ranks {ranks}"
+        return f"{len(s['kernel_maps'])} kernel maps · half ranks {ranks}"
     c = class_table(s)
     if s.get("kind") in ("series", "path"):
         return s["kind"] + (f" · {s['n_frames']} frames" if s.get("kind") == "path" and s.get("n_frames") else "")

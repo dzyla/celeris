@@ -286,3 +286,19 @@ def test_inverted_gain_scale_ignores_absurd_pixels():
     m = np.ones(bad.shape, bool)
     m[5, 5] = m[7, 9] = False
     np.testing.assert_allclose(np.median(inv[m]), np.median(clean[m]), rtol=1e-3)
+
+
+def test_dead_subpixel_of_a_super_resolution_gain_is_a_defect():
+    """A gain at twice the frames' size is 2 x 2 averaged: a dead (0) sub-pixel made a 0.75 pixel, inside
+    gain_defects' limits - a 25 % dark pixel in every micrograph. Its block is a defect now, the gain plain or
+    inverted; the other blocks are the mean as before."""
+    import torch
+    from celeris import preprocess as pp
+    rng = np.random.default_rng(1)
+    g = (1 + 0.03 * rng.standard_normal((128, 128))).astype(np.float32)
+    g[40, 40] = 0.0
+    for name in ("as is", "as is, inverted"):
+        G = pp.oriented_gain(g, name, (64, 64))
+        assert bool(pp.gain_defects(torch.as_tensor(G))[20, 20]), name
+    G = pp.oriented_gain(g, "as is", (64, 64))
+    assert np.isclose(G[10, 11], g[20:22, 22:24].mean())

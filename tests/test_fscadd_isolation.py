@@ -552,11 +552,17 @@ def test_ref_denmod_pure_noise_without_a_solvent_mask_reports_nothing_past_the_s
 # geometry masks are made of (the 3D sphere grown to the density's envelope)
 PERMITTED = [(ab, n) for n in ("fsc", "fsc_maps", "masked_fsc", "corrected_masked_fsc", "fsc_sphere",
                                 "envelope_diameter")] + [(rdm, "window_fsc")]
+# the pooled particle statistics of noise_model "residual" (common search settings, each particle
+# scored only against its own half's reference): the noise spectrum from every particle's residual and the starting
+# estimate (noise_start) - replayed where an arm runs the default noise model instead of the white one
+POOLED_NOISE = [(ab, "pooled_residual_spectrum"), (ab, "noise_spectrum")]
+# ... and the rescue fraction's cut (abinitio.rescue_cut: which particles fit worst, from every particle's fit)
+POOLED_RESCUE = [(ab, "rescue_cut")]
 
 
 def _changed_half_two(fetch):
-    """clf._fetch / _fetch_align with half 2's particles (odd rows here) changed: a fixed half of each spectrum's
-    frequencies negated - other images, the same every time they are read."""
+    """clf._fetch (every read: _fetch_align reads through it) with half 2's particles (odd rows here) changed: a fixed
+    half of each spectrum's frequencies negated - other images, the same every time they are read."""
     def g(idx, dev, b, *a, **k):
         x = fetch(idx, dev, b, *a, **k)
         sel = torch.as_tensor(idx).cpu() % 2 == 1
@@ -567,13 +573,28 @@ def _changed_half_two(fetch):
     return g
 
 
+def _frozen(x):
+    """x as it is now (tensors cloned, containers copied): a replayed value is the one the first run's call returned,
+    not what that run later did to it in place."""
+    if torch.is_tensor(x):
+        y = x.clone()       # (with what was set on it: corrected_masked_fsc's fsc_info / fsc_random / fsc_masked)
+        for k_, v_ in getattr(x, "__dict__", {}).items():
+            setattr(y, k_, _frozen(v_))
+        return y
+    if isinstance(x, (tuple, list)):
+        return type(x)(_frozen(v) for v in x)
+    if isinstance(x, dict):
+        return {k: _frozen(v) for k, v in x.items()}
+    return x
+
+
 def _replayed(real, name, store, replay):
     """real recorded (store empty) or replayed in call order, its info dict's writes too (auto_mask(info=))."""
     def w(*a, **k):
         info = k.get("info")
         if not replay:
             out = real(*a, **k)
-            store.setdefault(name, []).append((out, None if info is None else dict(info)))
+            store.setdefault(name, []).append((_frozen(out), None if info is None else dict(info)))
             return out
         i = store.setdefault("next_" + name, [0])
         assert i[0] < len(store[name]), f"{name}: called more often than in the first run"
@@ -582,19 +603,86 @@ def _replayed(real, name, store, replay):
         if info is not None and inf is not None:
             info.clear()
             info.update(inf)
-        return out
+        if name in LIVE_RECORD:     # (only the pooled value replayed: the record beside it - each half's own
+            return (_frozen(out[0]),) + tuple(real(*a, **k)[1:])    # spectra - from this run)
+        return _frozen(out)
     return w
 
 
-def _traced_run(setup, monkeypatch, change, store, solvent_mask, masks=(), leak=None, scales=False):
+# local_reg (and a dynamic mask) act below solvent_from_a: this set of 800 particles reaches 16-20 A, so the default
+# 15 A would leave every reference of the run unregularised
+SOLVENT_FROM_A = 40.0
+MEMBRANE_APPLY = dict(mask_floor=0.6, align_factor=2.0)     # (jobs_refine3d.MEMBRANE_APPLY: what membrane turns on)
+MEMBRANE_AUTO_APPLY = ("mask_floor", "align_factor")        # (what auto applies, half by half)
+
+
+def _membrane_kw(membrane, threshold) -> dict:
+    """refine_particles' arguments of Refine3D `membrane`: "on" (the settings from the start), "auto" (each half's own
+    decision at the first iteration with a mask and an FSC; threshold 0 = detected whatever the measurement)."""
+    if membrane == "on":
+        return dict(local_reg_opts=dict(mask_floor=MEMBRANE_APPLY["mask_floor"]),
+                    align_factor=MEMBRANE_APPLY["align_factor"])
+    if membrane in ("auto", "auto, the decision live"):
+        return dict(membrane_auto=dict(at_a=1e3, key="low_signal_pct", threshold=threshold,
+                                       apply={k: MEMBRANE_APPLY[k] for k in MEMBRANE_AUTO_APPLY}))
+    assert membrane is None, membrane
+    return {}
+
+
+LIVE_RECORD = {"noise_spectrum"}
+
+
+def _scrambled(A0, share: float):
+    """A share of the starting poses replaced by random orientations (fixed seed): rescues and global searches then
+    find poses that fit clearly better and take them."""
+    g = torch.Generator().manual_seed(7)
+    pick = torch.rand(len(A0), generator=g) < share
+    R = ab.euler_to_matrix(torch.rand(len(A0), generator=g) * 360 - 180,
+                           torch.rad2deg(torch.arccos(torch.rand(len(A0), generator=g) * 2 - 1)),
+                           torch.rand(len(A0), generator=g) * 360 - 180)
+    return torch.where(pick[:, None, None], R.to(A0.dtype), A0.cpu()).to(A0.device)
+
+
+def _second_model(vol):
+    """A second starting map for the two-model arm: the first with a third of its density moved 6 voxels along x."""
+    v = vol.clone()
+    b = v.shape[0]
+    moved = torch.zeros_like(v)
+    moved[:, :, 6: 6 + b // 3] = v[:, :, : b // 3]
+    v[:, :, : b // 3] = 0
+    return v + moved
+
+
+def _traced_run(setup, monkeypatch, change, store, solvent_mask, masks=(), leak=None, scales=False, membrane=None,
+                threshold=0.0, extra=None, replay=(), scramble=0.0, models=1, gain0=False, logs=None, evidence=None,
+                alt_cpu=False):
     """refine_particles with local_reg and ref_denmod on, the permitted channels recorded (store empty) or replayed,
     the pooled particle statistics fixed; half 1's tensors at every step that could carry the other half. leak: a
-    planted cross-half route (the test of the test)."""
+    planted cross-half route (the test of the test). membrane: Refine3D's membrane settings on / decided in the run
+    ("auto", "auto, the decision live": each half decides from its own map - nothing of the decision replayed). extra: engine arguments of an option arm over these; replay: more permitted
+    channels replayed (POOLED_NOISE); scramble: that share of the starting poses random; models: 2 = a second starting
+    map (several models: ref_prior / local_reg are one-model options, left out there); gain0: the rescues'
+    RESCUE_GAIN 0 (ARMS); logs: a list the run's log lines go to. evidence(h, change): each half's membrane value in
+    place of its measurement (a decision of half 2 planted to follow half 2's images); alt_cpu: anneal's kept
+    insertions on the CPU too. trace["bands"]: each half's alignment shell per iteration; trace["refs"]: half 1's
+    alignment reference as the search gets it (after local_reg and the low-pass), per iteration."""
     clf, A0, vol = setup
-    replay = bool(store)
-    from celeris import masking
-    for mod, name in PERMITTED + [(masking, m_) for m_ in masks]:
-        monkeypatch.setattr(mod, name, _replayed(getattr(mod, name), name, store, replay))
+    replay_ = bool(store)
+    from celeris import localreg, masking
+    if gain0:
+        monkeypatch.setattr(ab, "RESCUE_GAIN", 0.0)
+    if alt_cpu:
+        monkeypatch.setattr(ab, "ALT_CACHE_CPU", True)
+    if evidence is not None:
+        calls = [0]
+
+        def ev_(*a, **k):           # (abinitio._membrane_decide asks half 1, then half 2)
+            h = calls[0] % 2
+            calls[0] += 1
+            return dict(low_signal_pct=float(evidence(h, change)))
+        monkeypatch.setattr(localreg, "half_evidence", ev_)
+    for mod, name in PERMITTED + list(replay) + [(masking, m_) for m_ in masks]:
+        monkeypatch.setattr(mod, name, _replayed(getattr(mod, name), name, store, replay_))
     if leak == "level":             # inside a function that reads both halves: half 2's noise level for half 1
         lv0 = rdm.fsc_noise_levels
 
@@ -602,7 +690,34 @@ def _traced_run(setup, monkeypatch, change, store, solvent_mask, masks=(), leak=
             levels, w = lv0(*a, **k)
             return torch.stack([levels[1], levels[1]]), w
         monkeypatch.setattr(rdm, "fsc_noise_levels", lv)
-    trace = {"refine_half": [], "prior_in": [], "prior_out": []}
+    if leak == "rescue":            # the rescue's search: every particle searched against the other half's reference
+        gs0 = ab.global_search_multi
+
+        def gs(clf_, idx_, A_, t_, refs_, half_, *a, **k):
+            return gs0(clf_, idx_, A_, t_, refs_, 1 - half_, *a, **k)
+        monkeypatch.setattr(ab, "global_search_multi", gs)
+    trace = {"refine_half": [], "prior_in": [], "prior_out": [], "taken": [], "refs": [], "searched": set()}
+
+    def tr_(ev, d):
+        if ev == "local":           # (the band each local search pass really used, and the half it kept)
+            trace["searched"].add((d.get("kept_half"), d.get("k_al"), d.get("n_band")))
+        if ev == "iteration":
+            r1 = d["refs"][0][0]
+            trace["refs"].append(r1.ft.clone() if getattr(r1, "ft", None) is not None else None)
+    monkeypatch.setattr(ab, "TRACE", tr_)
+    # half 1's (even rows') adoptions per path: each rescue's decision (RESCUE_HOOK), each global search's (its
+    # adoption rule on what global_search_multi returned; arms without a rescue), the cross-class rescue's rows below
+    monkeypatch.setattr(ab, "RESCUE_HOOK", lambda d: trace["taken"].append(
+        (d["it"], int((d["w"][d["take"].to(d["w"].device)].cpu() % 2 == 0).sum()))))
+    gsm0 = ab.global_search_multi
+
+    def gsm(clf_, idx_, *a, **k):
+        out = gsm0(clf_, idx_, *a, **k)
+        if len(out) == 3:
+            tk_ = (out[1] > out[2] + ab.RESCUE_GAIN).cpu()
+            trace["taken"].append(("global", int((torch.as_tensor(idx_).cpu()[tk_] % 2 == 0).sum())))
+        return out
+    monkeypatch.setattr(ab, "global_search_multi", gsm)
     rh = rdm.refine_half
 
     def rh_(x, *a, **k):
@@ -610,10 +725,21 @@ def _traced_run(setup, monkeypatch, change, store, solvent_mask, masks=(), leak=
         trace["refine_half"].append((k.get("seed"), x.clone(), None if z is None else z.clone()))
         return rh(x, *a, **k)
     monkeypatch.setattr(rdm, "refine_half", rh_)
-    fa, fal = clf._fetch, clf._fetch_align
-    if change:
-        monkeypatch.setattr(clf, "_fetch", _changed_half_two(fa))
-        monkeypatch.setattr(clf, "_fetch_align", _changed_half_two(fal))
+    graded, gr = [], ab.graded_reference
+    regularised, lr = [], localreg.local_regularise
+
+    def gr_(*a, **k):
+        graded.append(1)
+        return gr(*a, **k)
+
+    def lr_(*a, **k):
+        regularised.append(1)
+        return lr(*a, **k)
+    monkeypatch.setattr(ab, "graded_reference", gr_)
+    monkeypatch.setattr(localreg, "local_regularise", lr_)
+    fa = clf._fetch
+    if change:              # (only _fetch: _fetch_align reads through it - changed twice, the sign flips cancelled and
+        monkeypatch.setattr(clf, "_fetch", _changed_half_two(fa))   # the searches saw half 2's original images)
     hook = denmod.reference_prior(from_a=100.0, log=lambda *a: None)
     inner = hook.apply
 
@@ -625,39 +751,99 @@ def _traced_run(setup, monkeypatch, change, store, solvent_mask, masks=(), leak=
         trace["prior_out"].append(out[0].clone())
         return out, w_, ch
     hook.apply = ap
+    kw = dict(n_iter=4, res_start=20.0, half=torch.arange(N) % 2, pad=2, log=lambda *a: None, ref_prior=hook,
+              local_reg=True, solvent_mask=solvent_mask, noise_model="white", particle_scale=scales, drop_frac=0.0,
+              step_scale=1.0, solvent_from_a=SOLVENT_FROM_A, **_membrane_kw(membrane, threshold))
+    kw.update(extra or {})
+    if logs is not None:
+        kw["log"] = lambda *a: logs.append(" ".join(str(x) for x in a))
+    starts = [vol] if models == 1 else [vol, _second_model(vol)]
+    A_in = _scrambled(A0, scramble) if scramble else A0
     try:
-        maps, A, t, *_ = ab.refine_particles(
-            clf, torch.arange(N), A0, torch.zeros(N, 2), [vol], n_iter=4, res_start=20.0, half=torch.arange(N) % 2,
-            pad=2, log=lambda *a: None, ref_prior=hook, local_reg=True, solvent_mask=solvent_mask,
-            noise_model="white", particle_scale=scales, drop_frac=0.0, step_scale=1.0)
+        maps, A, t, z, _, _, vols = ab.refine_particles(clf, torch.arange(N), A_in, torch.zeros(N, 2), starts, **kw)
     finally:
         monkeypatch.undo()
-    trace.update(A1=A[0::2].clone(), t1=t[0::2].clone(), A2=A[1::2].clone())
+    trace["membrane"] = dict(ab.refine_particles.last_membrane or {}, graded=len(graded))
+    trace["bands"] = [list(k_) for k_ in ab.refine_particles.last_align_bands]
+    trace["anneal"] = [dict(e_) for e_ in (ab.refine_particles.last_anneal or ())]
+    trace["regularised"] = len(regularised)
+    trace.update(A1=A[0::2].clone(), t1=t[0::2].clone(), A2=A[1::2].clone(), A1_in=A_in[0::2].clone(),
+                 z1=None if z is None else torch.as_tensor(z)[0::2].clone(),
+                 h1=[v[0].real().clone().cpu() for v in vols],
+                 heldout=getattr(ab.refine_particles, "last_heldout", None),
+                 pweights=_half_one_b(getattr(ab.refine_particles, "last_pweights", None)))
+    for r_ in getattr(ab.refine_particles, "last_cross_rescue", None) or []:
+        trace["taken"].append(("cross", int((r_["rows"].cpu() % 2 == 0).sum())))
     trace["halves"] = [h for r in hook.history for h in r["halves"] if h["half"] == 1]
     return trace
 
 
-def _half_one_differs(setup, monkeypatch, mask, leak=None, scales=False) -> list:
-    """What of half 1 differs when half 2's images change (the permitted channels replayed): [] when nothing."""
-    r = torch.arange(setup[0].bmax, dtype=torch.float32) - setup[0].bmax // 2
+def _half_one_b(pw):
+    """Half 1's (even rows') fitted particle B factors of a run with particle_weights, else None."""
+    b_ = (pw or {}).get("b")
+    return None if b_ is None else torch.as_tensor(b_)[0::2].clone()
+
+
+def _sphere_mask(b):
+    r = torch.arange(b, dtype=torch.float32) - b // 2
     z, y, x = torch.meshgrid(r, r, r, indexing="ij")
-    sm = ((x * x + y * y + z * z).sqrt() < 0.4 * setup[0].bmax).float().to(gpu.default())
+    return ((x * x + y * y + z * z).sqrt() < 0.4 * b).float().to(gpu.default())
+
+
+def _half_one_differs(setup, monkeypatch, mask, leak=None, scales=False, prior=True, membrane=None, threshold=0.0,
+                      seen=None, own_noise=True, runs=None, **arm) -> tuple:
+    """What of half 1 differs when half 2's images change (the permitted channels replayed): ([] when nothing, the
+    first run's trace). prior: ref_denmod applied every time and local_reg run (one model); seen: a dict that takes
+    the two runs' membrane records; own_noise: every ref_denmod sample from its own particles (False: the
+    outside-the-particle sample allowed - anneal's kept insertions make no in-pass groups); runs: takes both traces."""
     store = {}
-    sm, mk = (sm, ()) if mask == "fixed" else ("auto", ("auto_mask", "lowpass_dynamic"))
-    a = _traced_run(setup, monkeypatch, False, store, sm, mk, leak, scales)
-    b = _traced_run(setup, monkeypatch, True, store, sm, mk, leak, scales)
+    sm, mk = (_sphere_mask(setup[0].bmax), ()) if mask == "fixed" else ("auto", ("auto_mask", "lowpass_dynamic"))
+    logs = []
+    a = _traced_run(setup, monkeypatch, False, store, sm, mk, leak, scales, membrane, threshold, logs=logs, **arm)
+    b = _traced_run(setup, monkeypatch, True, store, sm, mk, leak, scales, membrane, threshold, **arm)
+    a["logs"] = logs
+    if runs is not None:
+        runs.extend((a, b))
+    if seen is not None:
+        seen.update(a=a["membrane"], b=b["membrane"])
     assert not torch.equal(a["A2"], b["A2"])                    # (half 2 did change)
-    assert a["prior_in"] and len(a["prior_in"]) == len(b["prior_in"])
-    assert all(h["applied"] and h.get("noise") != "outside the particle" for h in a["halves"]), a["halves"]
-    bad = [k for k in ("prior_in", "prior_out") if not all(torch.equal(x_, y_) for x_, y_ in zip(a[k], b[k]))]
+    if prior:
+        assert a["prior_in"] and len(a["prior_in"]) == len(b["prior_in"])
+        assert a["regularised"] >= 4 and b["regularised"] >= 4, (a["regularised"], b["regularised"])   # (local_reg ran)
+        assert all(h["applied"] and (h.get("noise") != "outside the particle" or not own_noise)
+                   for h in a["halves"]), a["halves"]
+    bad = [k for k in ("prior_in", "prior_out") if len(a[k]) != len(b[k])
+           or not all(torch.equal(x_, y_) for x_, y_ in zip(a[k], b[k]))]
     h1 = [(s, x_, z_) for i, (s, x_, z_) in enumerate(a["refine_half"]) if i % 2 == 0]   # (half 1 first each time)
     h1b = [(s, x_, z_) for i, (s, x_, z_) in enumerate(b["refine_half"]) if i % 2 == 0]
-    if not (len(h1) == len(h1b) and all(s1 == s2 and torch.equal(x1, x2) and z1 is not None and torch.equal(z1, z2)
+    def same_z(z1, z2):
+        if z1 is None or z2 is None:
+            return z1 is None and z2 is None and not own_noise
+        return torch.equal(z1, z2)
+    if not (len(h1) == len(h1b) and all(s1 == s2 and torch.equal(x1, x2) and same_z(z1, z2)
                                         for (s1, x1, z1), (s2, x2, z2) in zip(h1, h1b))):
         bad.append("estimator inputs")
     if not (torch.equal(a["A1"], b["A1"]) and torch.equal(a["t1"], b["t1"])):
         bad.append("poses")
-    return bad
+    if [k_[0] for k_ in a["bands"]] != [k_[0] for k_ in b["bands"]]:
+        bad.append("band")
+    assert a["refs"] and a["h1"], "no references / maps traced"
+    if len(a["refs"]) != len(b["refs"]) or not all(
+            (x_ is None and y_ is None) or (x_ is not None and y_ is not None and torch.equal(x_, y_))
+            for x_, y_ in zip(a["refs"], b["refs"])):
+        bad.append("references")
+    if a["z1"] is not None and not torch.equal(a["z1"], b["z1"]):
+        bad.append("models")
+    if len(a["h1"]) != len(b["h1"]) or not all(torch.equal(x_, y_) for x_, y_ in zip(a["h1"], b["h1"])):
+        bad.append("final half-1 map")
+    if (a["pweights"] is None) != (b["pweights"] is None) or (
+            a["pweights"] is not None and not torch.equal(a["pweights"], b["pweights"])):
+        bad.append("particle weights")
+    ho_ = [[(c_["power"][0], c_["scores"][0]) for c_ in (r_ or {}).get("choices", [])]
+           for r_ in (a["heldout"], b["heldout"])]
+    if ho_[0] != ho_[1]:
+        bad.append("held-out choice")
+    return bad, a
 
 
 CPU_ONLY = pytest.mark.skipif(gpu.is_gpu(gpu.default()), reason="bit-identity needs deterministic sums: CELERIS_DEVICE=cpu")
@@ -671,14 +857,271 @@ def test_half_one_never_sees_half_two(setup, monkeypatch, mask, scales):
     refdenmod.window_fsc - each half's own power stays live), the envelope the 3D sphere grows to, and with the dynamic
     mask its masks (their info writes too) - and the pooled particle statistics fixed (white noise model, no particle
     scale, no drop, the step from the resolution). Half 2's poses change; half 1's poses, every ref_denmod input, noise
-    sample and output stay bit-identical - any other route from half 2 to half 1, whatever its code, fails this. With
-    particle scales (each half's median, the noise groups' shrinkage from each half's own spread) too."""
-    assert _half_one_differs(setup, monkeypatch, mask, scales=scales) == []
+    sample and output, and its final map stay bit-identical - any other route from half 2 to half 1, whatever its code,
+    fails this. With particle scales (each half's median, the noise groups' shrinkage from each half's own spread) too.
+    (The option arms below: the same check under every other engine option.)"""
+    assert _half_one_differs(setup, monkeypatch, mask, scales=scales)[0] == []
+
+
+def _anneal():
+    import dataclasses
+    from celeris.jobs_refine3d import Refine3DSettings, anneal_arg
+    a = anneal_arg(dataclasses.replace(Refine3DSettings(), anneal_iters=2))
+    a["at"] = (2, 3)        # (the test's band never gets finer than from_res_a: annealed iterations named)
+    return a
+
+
+def _refine3d_defaults():
+    """Refine3D's default engine arguments (refinecore.engine_args) at 4 iterations, rescues and the late rescue due
+    in them, the default noise model (its pooled spectra replayed), no drop, and membrane auto as Refine3D gives it
+    (jobs_refine3d.membrane_args: each half's own decision and band), decided in the run (at_a moved to the first
+    iteration with a mask and an FSC)."""
+    import dataclasses
+    from celeris import refinecore as rc
+    from celeris.jobs_refine3d import Refine3DSettings
+    s = dataclasses.replace(Refine3DSettings(), n_iter=4)
+    kw = rc.engine_args(s, log=lambda *a: None)
+    for k in ("ref_prior", "n_iter", "pad", "sym", "noise_keys", "noise_groups", "limit_tilt", "iter_stats"):
+        kw.pop(k, None)
+    kw.update(noise_model="residual", drop_frac=0.0, rescue_frac=s.rescue_frac, rescue_at=(2,), rescue_shift=12.0,
+              rescue_res=s.rescue_res_a, rescue_topk=s.rescue_topk, late_rescue=(3,), late_rescue_frac=1.0,
+              solvent_from_a=100.0)
+    from celeris.jobs_refine3d import membrane_args
+    auto, _ = membrane_args(s, kw)
+    assert auto is not None and "align_factor" in auto["apply"], auto
+    kw["membrane_auto"] = dict(auto, at_a=1e3)
+    return kw
+
+
+_RESCUE = dict(rescue_at=(2,), rescue_shift=12.0, rescue_res=30.0, rescue_topk=16)
+_LATE = dict(late_rescue=(3,), rescue_topk=16, rescue_shift=12.0)
+# the matrix of engine options: name -> the arm. kw: engine arguments ("anneal" / "defaults": built above);
+# mask: the solvent mask ("dynamic" default); scramble: share of random starting poses; gain0: RESCUE_GAIN 0 - with the
+# test's forward-normalised spectra no rescue clears the default gain, so without it the pose-taking paths would run
+# without taking a pose (and a leak there would go unseen); taken: the paths (rescue iteration, "global", "cross") that
+# must take half-1 poses; local_reg runs finer than solvent_from_a (SOLVENT_FROM_A here): local_reg_active / heldout
+# run it from the first iteration on; replay: POOLED_NOISE
+# for the default noise model, POOLED_RESCUE for a rescue of a share; heldout: the held-out choice must run on evidence;
+# models / prior as _traced_run.
+ARMS = {
+    "rescue_all": dict(kw=dict(rescue_frac=1.0, **_RESCUE), scramble=0.3, gain0=True, taken=(2,)),
+    "rescue_part": dict(kw=dict(rescue_frac=0.5, **_RESCUE), scramble=0.3, gain0=True, taken=(2,),
+                        replay=POOLED_RESCUE),
+    "late_rescue": dict(kw=dict(late_rescue_frac=1.0, **_LATE), scramble=0.3, gain0=True, taken=(3,)),
+    "late_rescue_part": dict(kw=dict(late_rescue_frac=0.3, **_LATE), scramble=0.3, gain0=True, taken=(3,),
+                             replay=POOLED_RESCUE),
+    "global_search": dict(kw=dict(global_at=(3,), global_res=20.0), scramble=0.3, gain0=True, taken=("global",)),
+    "anneal": dict(kw="anneal", scramble=0.3),
+    "soft_final": dict(kw=dict(soft_final=1)),
+    "marginalize": dict(kw=dict(marginalize=4)),
+    "subpixel": dict(kw=dict(subpixel=True)),
+    "grid_correct": dict(kw=dict(grid_correct=True)),
+    "wiener": dict(kw=dict(wiener=1.0)),
+    "particle_weights": dict(kw=dict(particle_weights=True, particle_weights_from_a=100.0)),
+    "particle_scale": dict(kw=dict(particle_scale=True)),
+    "ewald_both": dict(kw=dict(ewald="both")),
+    "mask_tighten": dict(kw=dict(mask_tighten="edges")),
+    "mask_grow": dict(kw=dict(mask_grow=True)),
+    "residual_noise": dict(kw=dict(noise_model="residual", noise_start=True), replay=POOLED_NOISE),
+    "local_reg_active": dict(kw=dict(solvent_from_a=100.0), local_reg=True),
+    "heldout": dict(kw=dict(noise_model="residual", local_reg_heldout={}, solvent_from_a=100.0), mask="fixed",
+                    replay=POOLED_NOISE, heldout=True, local_reg=True),
+    "refine3d_defaults": dict(kw="defaults", scramble=0.3, gain0=True, replay=POOLED_NOISE + POOLED_RESCUE,
+                              taken=(2, 3), local_reg=True),
+    "two_models": dict(kw=dict(rescue_frac=1.0, rescue_cross=True, **_RESCUE), models=2, prior=False, scramble=0.3,
+                       gain0=True, taken=("cross",)),
+}
+
+
+
+def _arm(name):
+    a = dict(ARMS[name])
+    kw = a.pop("kw")
+    kw = dict(anneal_basins=_anneal()) if kw == "anneal" else _refine3d_defaults() if kw == "defaults" else dict(kw)
+    return a, kw
+
+
+def _run_arm(setup, monkeypatch, name, leak=None):
+    a, kw = _arm(name)
+    taken, heldout, lr = a.pop("taken", ()), a.pop("heldout", False), a.pop("local_reg", False)
+    mask, prior = a.pop("mask", "dynamic"), a.pop("prior", True)
+    bad, first = _half_one_differs(setup, monkeypatch, mask, leak=leak, prior=prior, extra=kw, **a)
+    return bad, first, taken, heldout, lr
 
 
 @CPU_ONLY
-@pytest.mark.parametrize("leak", ["level", "map"])
-def test_a_planted_leak_fails_the_half_isolation_check(setup, monkeypatch, leak):
+@pytest.mark.parametrize("arm", list(ARMS))
+def test_half_one_never_sees_half_two_under_every_option(setup, monkeypatch, arm):
+    """The check above under each engine option of ARMS: rescues and late rescues (all particles and a
+    share, with poses that do get taken: a third of the starting poses random and the rescue's gain at 0), a global
+    search, annealing, the soft final iteration, marginalisation, subpixel, gridding correction, Wiener, particle
+    weights and scales, Ewald "both", mask tightening and growth, the default noise model (its pooled spectra replayed:
+    a permitted pooled statistic), the held-out choice of local_reg's power deciding on evidence, Refine3D's default
+    engine arguments, and two models. Half 1 bit-identical in every arm."""
+    bad, first, taken, heldout, lr = _run_arm(setup, monkeypatch, arm)
+    assert bad == [], bad
+    if lr:                              # (local_reg made the references: its path ran)
+        assert first["regularised"] > 0
+    for path in taken:                  # (each pose-taking path took poses in half 1: a leak there would show)
+        assert sum(n_ for k_, n_ in first["taken"] if k_ == path) > 0, (path, first["taken"])
+    if taken:
+        assert _moved_far(first) > 0
+    if heldout:                         # (half 1's choice on evidence: a power chosen by its held-out scores)
+        ho = first["heldout"] or {}
+        assert any(c_["power"][0] is not None for c_ in ho.get("choices", [])), ho
+
+
+def _moved_far(trace, deg: float = 30.0) -> int:
+    """Half-1 particles whose final pose is more than deg from their starting pose (first model): poses a rescue or
+    global search took - the local search moves a few steps only."""
+    A1, A0 = trace["A1"].float().cpu(), trace["A1_in"].float().cpu()
+    A1 = A1[:, 0] if A1.dim() == 4 else A1
+    tr = (A1 @ A0.transpose(-1, -2)).diagonal(dim1=-2, dim2=-1).sum(-1)
+    return int((torch.rad2deg(torch.arccos(((tr - 1) / 2).clamp(-1, 1))) > deg).sum())
+
+
+@CPU_ONLY
+@pytest.mark.parametrize("leak,arm", [("level", None), ("map", None), ("rescue", "rescue_all"),
+                                      ("rescue", "global_search")])
+def test_a_planted_leak_fails_the_half_isolation_check(setup, monkeypatch, leak, arm):
     """The check above catches a leak inside a function that reads both halves (half 2's noise level given to half 1,
-    inside fsc_noise_levels, whose FSC part is replayed) and one in the reference (half 2's map added to half 1's)."""
-    assert _half_one_differs(setup, monkeypatch, "fixed", leak) != []
+    inside fsc_noise_levels, whose FSC part is replayed), one in the reference (half 2's map added to half 1's) and one
+    in the rescue's and the global search's search (each particle's candidates from the other half's reference, the
+    poses taken)."""
+    if arm is None:
+        assert _half_one_differs(setup, monkeypatch, "fixed", leak)[0] != []
+    else:
+        assert _run_arm(setup, monkeypatch, arm, leak=leak)[0] != []
+
+
+@CPU_ONLY
+@pytest.mark.parametrize("membrane", ["on", "auto"])
+def test_half_one_never_sees_half_two_with_the_membrane_settings(setup, monkeypatch, membrane):
+    """Refine3D `membrane`: the graded alignment mask (each half's reference weighted by its own signal fraction) and
+    the wider alignment band from the start ("on"), and turned on by each half's own decision ("auto", detected here
+    whatever the measurement): each half measures its own map (localreg.half_evidence: its map, the mask and the
+    images' FSC), so nothing of half 2 reaches half 1 and nothing of the decision is replayed."""
+    seen = {}
+    assert _half_one_differs(setup, monkeypatch, "fixed", membrane=membrane, seen=seen)[0] == []
+    assert all(rec["graded"] >= 2 for rec in seen.values()), seen      # (the graded references were made, both halves)
+    if membrane == "auto":
+        for rec in seen.values():
+            assert rec.get("detected_halves") == [True, True], rec
+            assert all(e_.get("low_signal_pct") is not None for e_ in rec["evidence"]), rec
+
+
+@CPU_ONLY
+@pytest.mark.parametrize("membrane", ["on", "auto"])
+@pytest.mark.parametrize("leak", ["level", "map"])
+def test_a_planted_leak_fails_the_check_with_the_membrane_settings(setup, monkeypatch, leak, membrane):
+    assert _half_one_differs(setup, monkeypatch, "fixed", leak, membrane=membrane)[0] != []
+
+
+def _own_pct(rec, h):
+    return rec["evidence"][h]["low_signal_pct"]
+
+
+@CPU_ONLY
+def test_half_two_deciding_differently_never_reaches_half_one(setup, monkeypatch):
+    """Membrane auto per half, the decision live: half 2's images move half 2's own measurement and never half 1's; a
+    threshold between half 2's two measurements makes half 2 decide differently in the two runs - half 1 decides
+    alike and stays bit-identical."""
+    seen = {}
+    live = "auto, the decision live"
+    assert _half_one_differs(setup, monkeypatch, "fixed", membrane=live, seen=seen)[0] == []
+    assert _own_pct(seen["a"], 0) == _own_pct(seen["b"], 0), seen
+    v2 = [_own_pct(seen[k], 1) for k in ("a", "b")]
+    assert v2[0] != v2[1], "half 2's images do not move its measurement here: the flip cannot be shown"
+    seen2 = {}
+    assert _half_one_differs(setup, monkeypatch, "fixed", membrane=live, threshold=0.5 * sum(v2), seen=seen2)[0] == []
+    assert seen2["a"]["detected_halves"][1] != seen2["b"]["detected_halves"][1], seen2
+    assert seen2["a"]["detected_halves"][0] == seen2["b"]["detected_halves"][0], seen2
+
+
+@CPU_ONLY
+@pytest.mark.parametrize("arm", ["half_two_widens", "half_two_stays", "half_two_widens_annealed"])
+def test_half_two_deciding_its_own_band_never_moves_half_one(setup, monkeypatch, arm):
+    """Membrane auto's wider band, half by half: half 2's decision planted to follow half 2's images (it decides only
+    in one of the two runs) while half 1 decides alike in both - never (half_two_widens: half 2 widens its band in the
+    run with its images changed) or always (half_two_stays: half 2 widens only with its own images). Half 1's band in
+    every iteration, its poses, references, every ref_denmod input / output and its final map stay bit-identical;
+    half 2's band differs (the local search then runs once per half). annealed: with anneal's kept insertions of the
+    other candidates (each half's own band, ring and rebuild)."""
+    kw = {}
+    annealed = arm.endswith("_annealed")
+    if annealed:
+        # (the fixture's poses are too undecided for the option's own gate: min_decided 0; no search about a second
+        # centre - its share is ranked over both halves, a pooled search setting, not this test's subject)
+        kw = dict(anneal_basins=dict(at=(2, 3, 4), alt_cache=True, min_decided=0.0, min_shared=0.0, far_frac=0.0))
+        arm = arm[:-len("_annealed")]
+    one = arm == "half_two_stays"
+    if not one:
+        evidence = lambda h, change: 100.0 if (h == 1 and change) else 0.0       # noqa: E731
+    else:
+        evidence = lambda h, change: 100.0 if (h == 0 or not change) else 0.0    # noqa: E731
+    runs = []
+    bad = _half_one_differs(setup, monkeypatch, "fixed", membrane="auto, the decision live", threshold=50.0,
+                            evidence=evidence, extra=kw, alt_cpu=annealed, own_noise=not annealed, runs=runs)[0]
+    assert bad == [], bad
+    a, b = runs
+    assert a["membrane"]["detected_halves"] == [one, one] and b["membrane"]["detected_halves"] == [one, not one], \
+        (a["membrane"], b["membrane"])
+    assert any(ka[1] != kb[1] for ka, kb in zip(a["bands"], b["bands"])), (a["bands"], b["bands"])   # half 2 moved
+    assert any(k[0] != k[1] for k in b["bands"]), b["bands"]      # (two bands searched in the second run)
+    # the two passes really searched in the two bands, each keeping its own half: half 1's pass in half 1's band
+    k1 = {k_[0] for k_ in b["bands"]}
+    k2 = {k_[1] for k_ in b["bands"]}
+    two = {(h_, k_) for h_, k_, _ in b["searched"] if h_ is not None}
+    assert {h_ for h_, _ in two} == {0, 1}, b["searched"]
+    assert all(k_ in (k1 if h_ == 0 else k2) for h_, k_ in two), (two, b["bands"])
+    assert any(k_ not in k1 for h_, k_ in two if h_ == 1), (two, b["bands"])
+    if annealed:                # (the kept-insertion path ran - per-half band, reset and rebuild; on this small set every
+        #                         row moves past alt_tol between the passes, so no kept row is reused)
+        assert all(any("alt_rows" in e_ for e_ in r["anneal"]) for r in runs), [r["anneal"] for r in runs]
+
+
+def test_each_half_map_start_is_scaled_on_its_own_half_set(monkeypatch):
+    """A start of two half maps (Refine3D / LocalRefine continued from a refinement): each half map's scale is fitted
+    on its own half set's particles alone (refinecore.half_scales) - one fit of the merged map on both half sets'
+    particles put half 2's images and map into half 1's start. Half 2's images, poses or map changed (each alone):
+    half 1's scaled start is bit-identical and half 2's is not; two half maps without the rows' half sets are
+    refused."""
+    import numpy as np
+    from celeris import jobs as J
+    from celeris import refinecore as rc
+    n = 40
+    g = torch.Generator().manual_seed(3)
+    data = torch.randn(n + 100, generator=g)                          # per image (idx: image numbers, not rows)
+
+    def fit(clf, idx, A, t, vol, b, res_a, n=None, k_lo=2.0):        # (a scale that reads images, poses and map)
+        ii = torch.as_tensor(idx).long()
+        return float(1.0 + 0.1 * data[ii].mean() + 0.01 * A.mean() + 0.01 * t.mean() + 0.001 * vol.sum())
+    monkeypatch.setattr(J, "_scale_to_data", fit)
+    idx = torch.arange(n).flip(0) + 100                               # (rows -> images: not the identity)
+    half = np.arange(n) % 2
+    two = torch.as_tensor(half == 1)
+    A0, t0 = torch.randn(n, 3, 3, generator=g), torch.randn(n, 2, generator=g)
+    h1, h2 = torch.ones(8, 8, 8), 2 * torch.ones(8, 8, 8)
+    quiet = lambda *a: None                                          # noqa: E731
+
+    def start(A, t, h2_):
+        return rc.scale_start(None, idx, A, t, 0.5 * (h1 + h2_), 8, 10.0, log=quiet, halves=[h1, h2_], half=half)[1]
+    a1, a2 = start(A0, t0, h2)
+    d0 = data.clone()
+    data[idx[two]] += 5.0                                             # half 2's images
+    b1, b2 = start(A0, t0, h2)
+    data.copy_(d0)
+    A1, t1 = A0.clone(), t0.clone()
+    A1[two] += 1.0
+    t1[two] += 3.0                                                    # half 2's poses
+    c1, c2 = start(A1, t1, h2)
+    e1, e2 = start(A0, t0, 3 * torch.ones(8, 8, 8))                   # half 2's map
+    for x1, x2 in ((b1, b2), (c1, c2), (e1, e2)):
+        assert torch.equal(a1, x1) and not torch.equal(a2, x2)
+    with pytest.raises(ValueError, match="half set"):
+        rc.scale_start(None, idx, A0, t0, h1, 8, 10.0, log=quiet, halves=[h1, h2])
+    # the callers that start from two half maps hand over the rows' half sets
+    for mod, pat in (("jobs_refine3d", r"rc\.scale_start\([^)]*halves0[^)]*half=None if halves0 is None else half\)"),
+                     ("subtract", r"rc\.half_scales\(clf, idx, A, t, hm_, half,")):
+        src = open(os.path.join(ROOT, "celeris", mod + ".py")).read()
+        assert len(re.findall(pat, src, re.S)) == (2 if mod == "jobs_refine3d" else 1), mod

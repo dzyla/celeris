@@ -84,11 +84,10 @@ normalised locally: under the moving map's envelope (its density above 5 % of it
 there floored as in **Fit model into map**. So neither the two centres of mass (they differ when the moving map is one
 part of a crowded reference, a model map of one subunit, say) nor a brighter region of the reference of another shape
 decides the place. A hexon trimer model map (PDB 5TX1, chains A-C) in a 192-pixel localized reconstruction of the
-adenovirus capsid (1.31 Å/px; the map's centre of mass 27 Å from the trimer's) was placed 111° off by a search that
-matches the two centres of mass, and within 0.17 Å (C-alpha) of the placement given by the sub-particle geometry by the
-search for a part described here. Whole maps aligned onto their other half (beta-galactosidase, 20S proteasome, CB1,
+adenovirus capsid (the map's centre of mass away from the trimer's) was placed far off by a search that matches the
+two centres of mass, and at the placement given by the sub-particle geometry by the search for a part described here. Whole maps aligned onto their other half (beta-galactosidase, 20S proteasome, CB1,
 INX-6, HCN1; a random turn, either hand) gave the same scores, hands and FSC with both searches; an unmasked global
-alignment took about 24 s on an RTX A5000, 10 s more than the centre-of-mass search. With a mask, and with `local`,
+alignment takes longer than the centre-of-mass search. With a mask, and with `local`,
 the search places the moving map's centre of mass on the reference's (the mask's) and scores the NCC in the mask. For
 an atomic model, **Fit model into map** is the job to use; it also places one 20S proteasome subunit among the 28,
 which this map search does not.

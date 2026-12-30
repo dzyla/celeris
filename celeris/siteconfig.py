@@ -93,6 +93,7 @@ SECTIONS = ("defaults", "locked")
 LOCAL_KEYS = {"scratch": (str, "CELERIS_SCRATCH"), "scratch_gb": (float, "CELERIS_SCRATCH_GB"),
               "gpu_locks": (str, "CELERIS_GPU_LOCKS"), "update_check": (bool, "CELERIS_UPDATE_CHECK"),
               "update_auto": (bool, "CELERIS_UPDATE_AUTO"), "update_requests": (bool, "CELERIS_UPDATE_REQUESTS"),
+              "update_signed": (bool, "CELERIS_UPDATE_SIGNED"),
               "default_lane": (str, "")}
 LOCAL_ENV = {twin: k for k, (_, twin) in LOCAL_KEYS.items() if twin}
 # process state a dashboard or a job passes to its children: never an administrator's setting

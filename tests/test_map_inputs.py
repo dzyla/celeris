@@ -513,7 +513,8 @@ def test_dashboard_maps_and_own_file(M, tmp_path):
     from celeris import webapp
     p, f = M["p"], M["f"]
     c = TestClient(webapp.create(str(tmp_path / "web"), project_dir=p.root))
-    h = {"X-Celeris-Project": p.root}
+    webapp.stop_background(timeout=300)    # (its queue stopped, a pass under way waited for: the test runs the job itself -
+    h = {"X-Celeris-Project": p.root}      # on a slow machine the queue's process could still be starting it at the read)
     r = c.get("/api/project/maps", params=dict(type="Refine3D", input="reference"), headers=h)
     assert r.status_code == 200 and isinstance(r.json(), list), (r.status_code, r.text[:300])
     rows = r.json()
@@ -524,17 +525,11 @@ def test_dashboard_maps_and_own_file(M, tmp_path):
     assert r.status_code == 200, r.text
     d = r.json()
     j = p.job(d["id"])
-    assert j.type == "ImportMap" and j.status in ("queued", "running", "finished") and not d["reused"]
+    assert j.type == "ImportMap" and j.status == "queued" and not d["reused"]
     again = c.post("/api/project/importmap", json=dict(path=f["half1"], link=True), headers=h).json()
     assert again["id"] == d["id"] and again["reused"]
     assert c.post("/api/project/importmap", json={}, headers=h).status_code == 400
-    import time
-    reg = jobs.registry()
-    t0 = time.time()                                              # the dashboard's queue may be running it (a busy
-    while p.job(d["id"]).status == "running" and time.time() - t0 < 60:     # machine): the catalog indexes it when done
-        time.sleep(0.2)
-    if p.job(d["id"]).status == "queued":                         # (or has run it already)
-        reg["ImportMap"].run(p, d["id"], log=lambda *a: None)
+    jobs.registry()["ImportMap"].run(p, d["id"], log=lambda *a: None)     # (as the queue runs it): the catalog indexes it
     assert p.maps(job=d["id"])["kind"].tolist() == ["imported"]
 
 

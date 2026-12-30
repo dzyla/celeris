@@ -36,15 +36,18 @@ and ~0 where it is not.
   - the reference: x_out(x) = w_0 * x_0 + sum_j g_j(x) x_j(x), x_0 the band below LO_A with the global weight w_0.
 
 Each half is regularised from its own map: the local power is that half's alone, and the other half enters only
-through one global per-shell curve (the FSC: noise level, low band). There are no candidate filters and no comparison
-of filtered maps with an independent reconstruction. With density-modified references (`weights`: the modified map's
+through one global per-shell curve (the FSC: noise level, low band). This function has no candidate filters and no
+comparison of filtered maps with an independent reconstruction; only the held-out power choice (heldout.py: LocalRefine
+local_reg_choose "heldout", abinitio.refine_particles(local_reg_heldout=)) runs it once per candidate POWER (1, 4, 6,
+9) and scores the candidate references of one half by that half's own held-out particles, never against the other
+half's map. With density-modified references (`weights`: the modified map's
 cross-validated FSC) the gains are measured on the raw half, where the noise model holds, and the SNR is scaled by the
 modification's per-shell gain rho_j = SNR_cv(k_j) / SNR_images(k_j) (at most RHO_MAX) before it is applied to the
 modified map.
 
-Measured (map-model band mean, Refine3D from a map, Membrane-or-flexible settings with nu replaced by this, see
-docs/local-regularisation.md for every arm): HCN1 0.613 (nu) -> 0.621, CB1 0.545 -> 0.561, beta-gal 0.654 -> 0.670;
-about the time of nu (no fold reconstructions; 0.25 s per half per iteration at box 256 on an RTX PRO 4000).
+Measured (map-model band mean, Refine3D from a map, High resolution settings without -> with this at its defaults, see
+docs/local-regularisation.md for every arm): HCN1 0.571 -> 0.621, CB1 0.526 -> 0.556, beta-gal 0.670 -> 0.669;
+0.2-0.3 s per half per iteration at box 240-256.
 """
 from __future__ import annotations
 
@@ -89,11 +92,18 @@ def band_centres(n: int, apix: float, k_top: float, lo_a: float = LO_A, ratio: f
     return ks
 
 
-def band_filter(kk: torch.Tensor, ks: list, j: int) -> torch.Tensor:
-    """Band j of the partition of unity on grid kk: cos^2 in u = ln k / ln ratio between neighbouring centres; band 0
-    is 1 below its centre, the last band 1 above its centre (a later low-pass ends it)."""
+def band_coordinate(kk: torch.Tensor, ks: list) -> torch.Tensor:
+    """u = ln(k / k_0) / ln ratio on grid kk: band_filter's coordinate, the same for every band of ks."""
     ratio = ks[1] / ks[0] if len(ks) > 1 else 2.0
-    u = torch.log(kk.clamp_min(1e-6) / ks[0]) / math.log(ratio)
+    return torch.log(kk.clamp_min(1e-6) / ks[0]) / math.log(ratio)
+
+
+def band_filter(kk: torch.Tensor, ks: list, j: int, u: torch.Tensor | None = None) -> torch.Tensor:
+    """Band j of the partition of unity on grid kk: cos^2 in u = ln k / ln ratio between neighbouring centres; band 0
+    is 1 below its centre, the last band 1 above its centre (a later low-pass ends it). u: band_coordinate(kk, ks)
+    made once by a caller that asks for every band (the same values)."""
+    if u is None:
+        u = band_coordinate(kk, ks)
     d = u - j
     w = torch.cos(0.5 * math.pi * d.clamp(-1, 1)) ** 2
     if j == 0:
@@ -284,9 +294,6 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
     ks = band_centres(n, apix, k_top, lo_a, ratio)
     Fh = torch.fft.rfftn(h.float())
     Fx = Fh if h is x else torch.fft.rfftn(x.float())
-    region = noise_region(n, dev, mask, diameter_a / apix if diameter_a else 0.0)
-    if int(region.sum()) < MIN_NOISE_VOXELS:          # a mask filling the box: the outer shell of the covered sphere
-        region = noise_region(n, dev, None, 0.0)
     iv = None if var_map is None else 1.0 / var_map.to(dev).float().clamp_min(1e-6)
     if gain not in ("wiener", "hard"):
         raise ValueError("local_reg gain must be 'wiener' or 'hard'")
@@ -300,6 +307,13 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
         noise = "solvent"
         if info is not None:
             info["noise_from"] = "solvent: the FSC is the unmasked fallback of a mask too tight for the mask correction"
+    # the noise region is read by the solvent estimator and by info (each band's gain there, its size): not made for
+    # a caller that asks for the map alone with the noise from the FSC (the report's regularised halves)
+    region = None
+    if noise == "solvent" or info is not None:
+        region = noise_region(n, dev, mask, diameter_a / apix if diameter_a else 0.0)
+        if int(region.sum()) < MIN_NOISE_VOXELS:      # a mask filling the box: the outer shell of the covered sphere
+            region = noise_region(n, dev, None, 0.0)
     if noise == "fsc":
         mk = mask.to(dev).float()
         m2 = mk * mk
@@ -320,16 +334,21 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
         m2_mean = float(m2.mean())
         Fi_c = None if iv is None else _crop(torch.fft.rfftn(iv), m_max)
     # the low band: the global weight (every region holds signal there)
-    phi0 = band_filter(kk, ks, 0)
+    u_kk = band_coordinate(kk, ks)                    # (every band's filter from it: one logarithm of the grid)
+    phi0 = band_filter(kk, ks, 0, u_kk)
     w0 = _shell_weight(kk, fsc) if fsc is not None else torch.ones_like(kk)
     if weights is not None:
         w0 = _shell_weight(kk, weights)
     out = torch.fft.irfftn(Fx * phi0 * w0, s=x.shape)
     del phi0, w0
-    k_res = torch.full_like(out, ks[0])               # the finest band with gain >= 0.5 (cycles per box)
+    # (info) the finest band with gain >= 0.5 (cycles per box), each band's mean gain in the mask and the noise region
+    k_res = torch.full_like(out, ks[0]) if info is not None else None
+    sel = mask > 0.5 if info is not None and mask is not None and bool((mask > 0.5).any()) else None
+    same = Fx is Fh                 # x is h: band j of x is band j of h (made once where both are on the full grid)
     bands = []
     for j in range(1, len(ks)):
-        phi = band_filter(kk, ks, j)
+        phi = band_filter(kk, ks, j, u_kk)
+        yx = None
         sig_px = window * n / ks[j]
         mj = grids.get(j, n)
         if mj < n:
@@ -350,56 +369,67 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
             if not N > 0:
                 del e, phi
                 continue
-            P = torch.fft.irfftn(_pad(torch.fft.rfftn(e) * _gauss_spec(kc, mj, sig_px * mj / n), n), s=x.shape) / c_
+            P = torch.fft.irfftn(_pad(torch.fft.rfftn(e) * _gauss_spec(kc, mj, sig_px * mj / n), n), s=x.shape)
+            P.div_(c_)
             del e, kc, phic
         else:
             P = None
         if P is None:
+            if noise == "fsc":
+                # the noise inside the mask: the masked half map's band power times the noise share 1 - FSC per shell
+                # (before the half's own band: its arrays never sit beside that band's)
+                yn = torch.fft.irfftn(Fm * phi * nshare, s=x.shape)
+                # (with a gridding-correction variance map the local power is in units of var: so is the noise)
+                yn2 = yn * yn if iv is None else yn * yn * iv
+                N = float((yn2 * m2).sum() / m2.sum().clamp_min(1e-12))
+                del yn2
+                del yn
             yh = torch.fft.irfftn(Fh * phi, s=x.shape)
             e = yh * yh if iv is None else yh * yh * iv
+            if same:
+                yx = yh             # (kept for the output: the same transform was made a second time)
             del yh
-        if P is None and noise == "fsc":
-            # the noise inside the mask: the masked half map's band power times the noise share 1 - FSC per shell
-            yn = torch.fft.irfftn(Fm * phi * nshare, s=x.shape)
-            # (with a gridding-correction variance map the local power is in units of var: so is the noise)
-            yn2 = yn * yn if iv is None else yn * yn * iv
-            N = float((yn2 * m2).sum() / m2.sum().clamp_min(1e-12))
-            del yn2
-            del yn
-        elif P is None:
-            N = float(torch.median(e[region])) / CHI2_MEDIAN
-        if P is None:
+            if noise != "fsc":
+                N = float(torch.median(e[region])) / CHI2_MEDIAN
             K = band_samples(phi, kk, ks, j, n, sig_px)
             if not N > 0:
                 del e, phi
                 continue
-            P = torch.fft.irfftn(torch.fft.rfftn(e) * _gauss_spec(kk, n, sig_px), s=x.shape)
-            del e
+            Fe = torch.fft.rfftn(e)
+            del e                   # (before the window's transform: e is not held beside its spectrum and P)
+            Fe *= _gauss_spec(kk, n, sig_px)
+            P = torch.fft.irfftn(Fe, s=x.shape)
+            del Fe
         rho = _snr_ratio(weights, fsc, ks[j], rho_max)
-        s = (P / N - 1.0 - kappa * math.sqrt(2.0 / K)).clamp_min(0) * rho
+        # s = (P / N - 1 - kappa sqrt(2 / K)) clamped at 0, x rho; q = 2 s / (1 + 2 s) - in P's memory, the same
+        # operations in the same order (no box-sized temporaries: five per band before)
+        s = P.div_(N).sub_(1.0).sub_(kappa * math.sqrt(2.0 / K)).clamp_min_(0).mul_(rho)
         del P
-        q = 2 * s / (1 + 2 * s)       # the local FSC of the two halves' average this SNR implies
+        q = s.mul_(2)                 # the local FSC of the two halves' average this SNR implies: 2 s / (1 + 2 s)
+        q.div_(1 + q)
         if gain == "hard":            # kept whole where the local SNR supports it (q >= 0.5), dropped below q 0.143
-            g = ((q - 0.143) / (0.5 - 0.143)).clamp(0, 1)
+            g = q.sub_(0.143).div_(0.5 - 0.143).clamp_(0, 1)
         else:
-            g = q ** power
+            g = q if power == 1.0 else q ** power
         del s, q
-        if box_a / (2 * res_a) <= ks[j] <= box_a / res_a:
+        if info is not None and box_a / (2 * res_a) <= ks[j] <= box_a / res_a:
             sfrac = g.clone() if sfrac is None else sfrac + g
             sw += 1.0
-        yx = torch.fft.irfftn(Fx * phi, s=x.shape)
-        out += g * yx
-        k_res = torch.where(g >= 0.5, torch.full_like(k_res, ks[j]), k_res)
-        sel = mask > 0.5 if mask is not None and bool((mask > 0.5).any()) else None
-        gm = float(g[sel].mean()) if sel is not None else float(g.mean())
-        bands.append(dict(res_a=round(box_a / ks[j], 2), noise=N, samples=round(K, 1), rho=round(rho, 3),
-                          gain_mask=round(gm, 3), gain_noise=round(float(g[region].mean()), 4)))
-        del g, yx, phi
+        if yx is None:
+            yx = torch.fft.irfftn(Fx * phi, s=x.shape)
+        out += yx.mul_(g)
+        del yx, phi
+        if info is not None:
+            k_res.masked_fill_(g >= 0.5, ks[j])
+            gm = float(g[sel].mean()) if sel is not None else float(g.mean())
+            bands.append(dict(res_a=round(box_a / ks[j], 2), noise=N, samples=round(K, 1), rho=round(rho, 3),
+                              gain_mask=round(gm, 3), gain_noise=round(float(g[region].mean()), 4)))
+        del g
     if info is not None:
         res_map = box_a / k_res
-        sel = res_map[mask > 0.5] if mask is not None and bool((mask > 0.5).any()) else res_map.reshape(-1)
-        sel = sel[gpu.sample(len(sel), 1_000_000, 0, dev)]
-        q = torch.quantile(sel, torch.tensor([0.05, 0.5, 0.95], device=dev))
+        rsel = res_map[sel] if sel is not None else res_map.reshape(-1)
+        rsel = rsel[gpu.sample(len(rsel), 1_000_000, 0, dev)]
+        q = torch.quantile(rsel, torch.tensor([0.05, 0.5, 0.95], device=dev))
         if sfrac is not None:
             info["signal_fraction"] = torch.fft.irfftn(torch.fft.rfftn(sfrac / sw) * _gauss_spec(
                 kk, n, res_a / apix), s=x.shape).clamp(0, 1)
@@ -429,34 +459,34 @@ def stats(infos: list, mask: torch.Tensor, res_a: float) -> dict:
                 bands_a=[b["res_a"] for b in infos[0]["bands"]])
 
 
-def membrane_evidence(infos: list, mask: torch.Tensor, res_a: float) -> dict:
+def membrane_evidence(info: dict, mask: torch.Tensor, res_a: float) -> dict:
     """How much of the solvent mask holds density without signal at the current resolution - a detergent micelle, a
-    nanodisc, a flexible domain - from the two halves' local_regularise infos (each from its own half; res_map_a and
-    signal_fraction). In the mask (> 0.5): coarse_pct = share whose mean local resolution is 2 x res_a or coarser (as
-    `stats`), low_signal_pct = share whose mean signal fraction (the gain of the bands between 2 x res_a and res_a) is
-    below 0.25, signal_mean = its mean, mask_voxels."""
+    nanodisc, a flexible domain - from ONE half's local_regularise info (res_map_a and signal_fraction of that half
+    alone; Refine3D's membrane "auto" decides each half from its own). In the mask (> 0.5): coarse_pct = share whose
+    local resolution is 2 x res_a or coarser, low_signal_pct = share whose signal fraction (the gain of the bands
+    between 2 x res_a and res_a) is below 0.25, signal_mean = its mean, mask_voxels."""
     sel = mask > 0.5
     if not bool(sel.any()):
         return {}
     out = dict(res_a=round(float(res_a), 3), mask_voxels=int(sel.sum()))
-    r0, r1 = infos[0].get("res_map_a"), infos[1].get("res_map_a")
-    if r0 is not None and r1 is not None:
-        c = 0.5 * (r0[sel].float() + r1[sel].float())
+    r = info.get("res_map_a")
+    if r is not None:
+        c = r[sel].float()
         out["coarse_pct"] = round(float((c >= 2 * res_a).float().mean()) * 100, 1)
         out["median_a"] = round(float(c.median()), 2)
-    f0, f1 = infos[0].get("signal_fraction"), infos[1].get("signal_fraction")
-    if f0 is not None and f1 is not None:
-        f = 0.5 * (f0[sel].float() + f1[sel].float())
+    f = info.get("signal_fraction")
+    if f is not None:
+        f = f[sel].float()
         out["low_signal_pct"] = round(float((f < 0.25).float().mean()) * 100, 1)
         out["signal_mean"] = round(float(f.mean()), 3)
     return out
 
 
-def halves_evidence(h1: torch.Tensor, h2: torch.Tensor, apix: float, res_a: float, mask: torch.Tensor, fsc,
-                    k_top: float | None = None, diameter_a: float = 0.0, **opts) -> dict:
-    """membrane_evidence of two half maps: each regularised alone (local_regularise with its info; the maps it returns
-    are not used) in the solvent mask with the images' FSC."""
-    infos = [{}, {}]
-    for h, x in enumerate((h1, h2)):
-        local_regularise(x, apix, res_a, mask=mask, fsc=fsc, k_top=k_top, diameter_a=diameter_a, info=infos[h], **opts)
-    return membrane_evidence(infos, mask, res_a)
+def half_evidence(x: torch.Tensor, apix: float, res_a: float, mask: torch.Tensor, fsc, k_top: float | None = None,
+                  diameter_a: float = 0.0, **opts) -> dict:
+    """membrane_evidence of one half map: regularised alone (local_regularise with its info; the map it returns is
+    not used) in the solvent mask with the images' FSC - only that half's map and the permitted channels (the mask,
+    the FSC curve)."""
+    info = {}
+    local_regularise(x, apix, res_a, mask=mask, fsc=fsc, k_top=k_top, diameter_a=diameter_a, info=info, **opts)
+    return membrane_evidence(info, mask, res_a)

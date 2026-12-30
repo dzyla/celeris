@@ -406,6 +406,24 @@ def test_a_rethreshold_of_a_learned_picker_does_not_pick_new_micrographs_with_bl
     assert ids[2] not in set(prj.pick_table(prj.job(new.id))["movie_id"])
 
 
+@needs_device
+def test_a_rethreshold_of_a_deeppick_with_automatic_spacing_gets_a_number(tmp_path):
+    """A DeepPick's min_dist_frac None (automatic) becomes the spacing it ran with (min_dist_used) in the Pick a
+    re-threshold makes: PickSettings needs a number (the Pick's figure on demand computed None x the diameter)."""
+    rng = np.random.default_rng(3)
+    prj, mc, ids = _project(tmp_path, 2)
+    for m in ids:
+        _add_mic(prj, mc, m, rng)
+    pl.finish(prj, mc)
+    src = pl.pick_job(prj, mc, pl.PickSettings(diameter_a=DIAM, figures="none", region_filter=False))
+    pl.run(prj, [src], log=lambda *a: None)
+    prj.update_params(prj.job(src.id), learned=True, min_dist_frac=None, min_dist_used=0.35)   # (as a DeepPick's)
+    new = pl.rethreshold(prj, prj.job(src.id))
+    p = prj.job(new.id).params
+    assert p["min_dist_frac"] == pytest.approx(0.35)
+    assert pl.pick_settings_of(p).min_dist_frac == pytest.approx(0.35)
+
+
 def test_a_queued_extracts_settings_change_keeps_the_box_refusal(tmp_path):
     """change_settings on a queued Extract never calls make: a raw box under the particle (make refuses it) was
     stored, and the job cut boxes clipping every particle. The edit is refused as make refuses it, and so is

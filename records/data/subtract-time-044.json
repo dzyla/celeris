@@ -1,0 +1,124 @@
+{
+  "record": "subtract-time-044",
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "study": "SN 19 Subtract time: development script subtract_eval.py --stage speed (remove the micelle of the STALE2 consensus, pad 2) on the 90,992 CB1-Gi particles (EMPIAR-10288, box 240), with the project and the stacks on the local NVMe disk of the workstation; one untimed warm-up, then two timed passes, each started by the idle gate (1-minute load < 3, no other GPU compute process). seconds = the job's Subtract time; timing_s.write_wait = time waiting for the subtracted stack to be written.",
+  "run": {
+    "driver": "<paper campaign>/bundles/office/SUBTIME/office_subtime50.sh",
+    "card": "NVIDIA GeForce RTX 5090 (32 GB), driver 620.73.04",
+    "cpu": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+    "disk": "local NVMe",
+    "date": "2026-12-24"
+  },
+  "passes": [
+    {
+      "tag": "o50w",
+      "format": "project",
+      "seconds": 133.8,
+      "images_per_s": 689.8,
+      "timing_s": {
+        "fits": 2.8,
+        "read_wait": 0.9,
+        "compute": 9.4,
+        "write_wait": 118.8
+      },
+      "gpu_peak_gb": 3.54,
+      "host_peak_rss_gb": 3.25,
+      "load_at_start": "0.25 0.74 1.06",
+      "load_during": {
+        "max_1min": 3.73,
+        "samples": 14
+      },
+      "role": "warm-up (untimed)"
+    },
+    {
+      "tag": "o50a",
+      "format": "project",
+      "seconds": 73.7,
+      "images_per_s": 1266.8,
+      "timing_s": {
+        "fits": 2.7,
+        "read_wait": 1.0,
+        "compute": 9.2,
+        "write_wait": 58.9
+      },
+      "gpu_peak_gb": 3.54,
+      "host_peak_rss_gb": 3.28,
+      "load_at_start": "0.53 0.85 1.19",
+      "load_during": {
+        "max_1min": 3.68,
+        "samples": 8
+      },
+      "role": "timed"
+    },
+    {
+      "tag": "o50b",
+      "format": "project",
+      "seconds": 86.0,
+      "images_per_s": 1081.1,
+      "timing_s": {
+        "fits": 2.7,
+        "read_wait": 1.1,
+        "compute": 9.6,
+        "write_wait": 70.8
+      },
+      "gpu_peak_gb": 3.54,
+      "host_peak_rss_gb": 3.33,
+      "load_at_start": "0.22 0.61 0.98",
+      "load_during": {
+        "max_1min": 2.98,
+        "samples": 9
+      },
+      "role": "timed"
+    }
+  ],
+  "summaries": {
+    "o50w": {
+      "particles": 90992,
+      "images": 90992,
+      "box": 240,
+      "apix": 1.032,
+      "subtracted": true,
+      "recentred": false,
+      "mask_marks": "remove",
+      "map": "112_refine3d_cons",
+      "map_res_a": 3.64
+    },
+    "o50a": {
+      "particles": 90992,
+      "images": 90992,
+      "box": 240,
+      "apix": 1.032,
+      "subtracted": true,
+      "recentred": false,
+      "mask_marks": "remove",
+      "map": "112_refine3d_cons",
+      "map_res_a": 3.64
+    },
+    "o50b": {
+      "particles": 90992,
+      "images": 90992,
+      "box": 240,
+      "apix": 1.032,
+      "subtracted": true,
+      "recentred": false,
+      "mask_marks": "remove",
+      "map": "112_refine3d_cons",
+      "map_res_a": 3.64
+    }
+  },
+  "timed": {
+    "seconds": [
+      73.7,
+      86.0
+    ],
+    "write_wait_s": [
+      58.9,
+      70.8
+    ],
+    "compute_s": [
+      9.2,
+      9.6
+    ],
+    "gpu_peak_gb": 3.54
+  }
+}

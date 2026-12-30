@@ -66,6 +66,17 @@ EDGE_AGREE_SHELLS = 2       # ... and the band-edge check (each shell's FSC with
 #                             real signal 50 of 50).
 _RANK = dict(note=-1, verified=0, unknown=1, compromised=2)
 RESPLITS = ("one_half", "filament_redone", "no_halves", "random_requested", "copies_redone", "copies_resplit")
+
+
+def remade_halves(summ: dict, job_type: str, revert: bool = False) -> str | None:
+    """The rule by which a poses job's halves were made again (not those of the refinement whose half maps it names):
+    a SymExpand with halves_match_map False, or a Subtract (not a revert) of one, which carries its split_rule; None
+    when its halves are the map's own."""
+    from .jobrules import HALVES_REMADE_TYPES
+    if job_type not in HALVES_REMADE_TYPES or revert or (summ or {}).get("halves_match_map") is not False:
+        return None
+    r_ = str((summ or {}).get("split_rule") or "")
+    return r_ if r_ in RESPLITS else "filament_redone"
 _PARENT_SPLIT = ("filament_in_both_halves", "image_in_both_halves", "near_duplicates_in_both_halves",
                  "collinear_pieces_in_both_halves")
 NEAR_DUP_MAX = 0.02     # near duplicates in both halves above this share of the particles: compromised. A duplicated
@@ -269,6 +280,10 @@ def decide(ev: dict) -> dict:
                                                f"references of both new halves."),
             random_requested=("random_split_requested", f"Split at random instead of {pj}'s half sets: the poses were "
                                                         f"aligned to references of both new halves."))[split]
+        c_start = (ev.get("start") or {}).get("common_start_a")
+        if c_start:                     # (refinecore.RESPLIT_START_A: a refinement at these poses started both halves there)
+            text += (f" Both halves started from one map low-passed to {float(c_start):.0f} Å: the resolution after "
+                     f"this re-split at existing poses is measured from that coarse common start.")
         if pk != "import" or split != "no_halves":
             reasons.append(_reason(code, "unknown", text))
         p_res = ev.get("parent_res_a")
@@ -336,9 +351,11 @@ def decide(ev: dict) -> dict:
         nd, share = int(leaks["near_duplicates"]), leaks["near_duplicates"] / max(int(leaks.get("near_particles") or 1), 1)
         bad = share > NEAR_DUP_MAX
         reasons.append(_reason("near_duplicates_in_both_halves", "compromised" if bad else "note",
-                               f"{nd:,} particles ({share:.1%}) have a pick of another particle in the other half set "
+                               f"{nd:,} particles ({share:.1%}) have another particle of the other half set "
                                f"within {leaks.get('near_distance_a', 0):g} Å on their micrograph"
                                + (" (centres with their depths)" if leaks.get("near_with_depth") else "")
+                               + (f" ({int(leaks['near_aligned']):,} of them only at their centres after alignment)"
+                                  if leaks.get("near_aligned") else "")
                                + ": one particle picked twice puts its noise in both half maps" + (
                                    " - the FSC is inflated." if bad else f" (at most {NEAR_DUP_MAX:.0%}: a small effect).")))
     if leaks.get("duplicates_kept_setting"):
@@ -367,7 +384,9 @@ def decide(ev: dict) -> dict:
                                    " - check the picks." if share > NEAR_DUP_MAX else ".")))
     if leaks.get("collinear"):
         # the pieces' boxes overlap across the gap: the same pixels in both half maps. Compromised above NEAR_DUP_MAX of
-        # the segments (as near duplicates), a note below; a new split keeps such pieces in one half (split_groups)
+        # the segments (as near duplicates), a note below; every split keeps such pieces in one half (split_groups):
+        # jobs.filament_halves also replaces inherited halves that separate them (a HeteroRefine
+        # made without the collinear rule passed 23 groups, 3.4 % of one class's segments, into its Refine3D)
         n_c = int(leaks.get("collinear_segments") or 0)
         share = n_c / max(int(leaks.get("segments") or 1), 1)
         bad = share > NEAR_DUP_MAX or not n_c          # (a record without the count: as compromised)
@@ -378,7 +397,8 @@ def decide(ev: dict) -> dict:
                                ": their boxes overlap across the gap, so some pixels are in both half maps" + (
                                    " - the FSC is inflated." if bad else f" (at most {NEAR_DUP_MAX:.0%}: a small "
                                                                          f"effect).") +
-                               " A refinement with a new split (no inherited half sets) keeps such pieces together."))
+                               " Refining these particles again makes their half sets again with such pieces "
+                               "together."))
     checks = list(ev.get("checks", ()))
     if leaks.get("crossing"):
         checks.append(_check("filament_crossings", f"{int(leaks['crossing']):,} segments "
@@ -403,9 +423,10 @@ def decide(ev: dict) -> dict:
                                                          "within a step"))
     if "near_duplicates" in leaks and not leaks.get("near_duplicates"):
         d_ = " (centres with their depths)" if leaks.get("near_with_depth") else ""
-        checks.append(_check("no_near_duplicates", f"no pick of the other half set within "
+        a_ = " or after alignment" if "near_aligned" in leaks else ""
+        checks.append(_check("no_near_duplicates", f"no particle of the other half set within "
                                                    f"{leaks.get('near_distance_a', 0):g} Å of a particle on its "
-                                                   f"micrograph{d_}"))
+                                                   f"micrograph, as picked{a_}{d_}"))
     reasons += list(ev.get("extra", ()))
     if res is None and not {r["code"] for r in reasons} & {"invalid_fsc_resolution", "no_fsc_crossing"}:
         # no resolution at all: provenance alone is not a gold-standard FSC (a NaN one is caught above)
@@ -514,6 +535,9 @@ def filament_checks(src, img, half) -> dict:
     from scipy.spatial import cKDTree
     from .filament import touching_filaments
     img, half = np.asarray(img, np.int64), np.asarray(half, np.int64)
+    pair = np.unique(np.stack([img, half], 1), axis=0)
+    if len(pair) < len(img):        # symmetry copies: each segment (image) once per half set - a copy at distance 0
+        img, half = pair[:, 0], pair[:, 1]          # is no segment step (copies split over halves: split_leaks)
     mov = parts["celMovie"].to_numpy(np.int64)[img]
     key = np.stack([mov, parts["rlnHelicalTubeID"].to_numpy(np.int64)[img]], 1)
     xy = np.stack([parts["rlnCoordinateX"].to_numpy(np.float64)[img], parts["rlnCoordinateY"].to_numpy(np.float64)[img]], 1)
@@ -584,12 +608,15 @@ def filament_checks(src, img, half) -> dict:
     return out
 
 
-def near_duplicate_leaks(project, pj, src, img, half) -> dict:
+def near_duplicate_leaks(project, pj, src, img, half, job=None) -> dict:
     """One physical particle picked twice under two uids, the picks in different half sets: particles
     with another particle of the other half set on their micrograph closer than jobs.duplicate_distance (picked
-    centres; with template matching's depths in 3D, the rule jobs.remove_duplicates applied). {near_duplicates,
-    near_particles (distinct particles checked), near_distance_a}; {} when it cannot be checked (no particle job,
-    centres or picking diameter)."""
+    centres; with template matching's depths in 3D, the rule jobs.remove_duplicates applied) - and, with job (the job
+    whose poses these are), at their aligned centres too (pick + the job's own final shift, aligned_centres): two picks
+    of one particle farther apart than the distance that alignment moved onto the same spot are the same pixels in
+    both half maps. {near_duplicates, near_particles (distinct particles checked), near_distance_a, near_aligned (those
+    found only at the aligned centres; with job)}; {} when it cannot be checked (no particle job, centres or picking
+    diameter)."""
     from .jobs import _centres, duplicate_distance, near_duplicates, pick_depths
     parts = src.parts
     if pj is None or "celUid" not in parts or "celMovie" not in parts:
@@ -603,14 +630,50 @@ def near_duplicate_leaks(project, pj, src, img, half) -> dict:
         u, first = np.unique(uid, return_index=True)            # copies of one uid: split_leaks counts those
         cen = _centres(project, pj, u)
         dz = pick_depths(project, pj, u)                        # (template matching's picks: in 3D, as dropped)
-        near = near_duplicates(cen, parts["celMovie"].to_numpy(np.int64)[img][first], dist, group=half[first],
-                               depth=dz)
+        mv = parts["celMovie"].to_numpy(np.int64)[img][first]
+        near = near_duplicates(cen, mv, dist, group=half[first], depth=dz)
     except (ValueError, KeyError, IndexError, TypeError, AttributeError):
         return {}
     out = dict(near_duplicates=int(near.sum()), near_particles=int(len(u)), near_distance_a=round(dist, 1))
+    al = aligned_centres(project, job, cen, u) if job is not None else None
+    if al is not None:
+        try:
+            near_al = near_duplicates(al, mv, dist, group=half[first], depth=dz) & ~near
+            out.update(near_duplicates=int((near | near_al).sum()), near_aligned=int(near_al.sum()))
+        except (ValueError, KeyError, IndexError, TypeError):
+            pass
     if dz is not None:
         out["near_with_depth"] = True
     return out
+
+
+def aligned_centres(project, job, picked: np.ndarray, uids: np.ndarray) -> np.ndarray | None:
+    """Each particle's centre after alignment: its picked centre (n, 2) A plus the shift in job's own particle table
+    (the first row of a uid, its lowest symmetry copy; a particle the table lacks keeps its pick). None when job has no
+    table with shifts yet."""
+    try:
+        tab = project.table(job, "particles")
+        if "shift_x_a" not in tab.columns or "shift_y_a" not in tab.columns:
+            return None
+        cols = ["uid", "shift_x_a", "shift_y_a"] + (["copy"] if "copy" in tab.columns else [])
+        t = tab.read(cols)
+        tid = np.asarray(t["uid"], np.int64)
+        if "copy" in t:                                # symmetry copies: the lowest copy's, as _centres takes its centre
+            order = np.lexsort((np.asarray(t["copy"], np.int64), tid))
+            t = {k: np.asarray(t[k])[order] for k in cols}
+            tid = tid[order]
+        tu, first = np.unique(tid, return_index=True)
+        if not len(tu):
+            return None
+        pos = np.clip(np.searchsorted(tu, uids), 0, len(tu) - 1)
+        hit = tu[pos] == uids
+        sh = np.stack([np.asarray(t["shift_x_a"], np.float64)[first[pos]],
+                       np.asarray(t["shift_y_a"], np.float64)[first[pos]]], 1)
+        sh[~hit] = 0.0
+        sh[~np.isfinite(sh)] = 0.0
+        return np.asarray(picked, np.float64) + sh
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError, OSError):
+        return None
 
 
 def parent_of(project, qj) -> tuple:
@@ -739,7 +802,7 @@ def evidence(project, job, resolution_a=None, box_a=None, qj=None, pj=None, src=
             leaks.update(filament_checks(src, img_, half))
         except Exception:
             pass
-        leaks.update(near_duplicate_leaks(project, pj, src, img_, half))
+        leaks.update(near_duplicate_leaks(project, pj, src, img_, half, job=job))
         if (getattr(job, "params", None) or {}).get("keep_duplicates"):
             leaks["duplicates_kept_setting"] = True       # the expert override of jobs.remove_duplicates
     checks = []

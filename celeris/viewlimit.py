@@ -99,6 +99,9 @@ class ViewLimit:
         else:                                      # allowed: cz >= cos(lo) or cz <= cos(hi) (+- COS_TOL)
             self.c_a, self.c_b = c(self.lo) - COS_TOL, c(self.hi) + COS_TOL
 
+    def __repr__(self):                            # (its values, not its address: two limits compare by what they are)
+        return f"ViewLimit({self.mode!r}, {self.lo:g}, {self.hi:g}, sym={self.sym!r}, x={self.x:g})"
+
     @classmethod
     def of(cls, x, sym: str = "C1", lo: float = 0.0, hi: float = 0.0):
         """limit_tilt_deg x (and the optional edges) -> ViewLimit, None when x is 0."""

@@ -583,3 +583,64 @@ def test_pseudouridine_chain_ends_carry_terminal_hydroxyls():
                resseq=["1"] * len(names), het=[False] * len(names))
     got = set(modelh.add_hydrogens(m).name.astype(str))
     assert {"HO5'", "HO3'"} <= got
+
+
+def test_placement_kept_on_disk_by_its_inputs(tmp_path, monkeypatch):
+    """for_report's hydrogens (placed_cached): placed once per model, CCD entries and placing code, read back after
+    (the editor's first opening spent ~85 % placing them, again after any measuring module's update); a moved atom
+    places them again. The answer is the same either way."""
+    monkeypatch.setenv("CELERIS_CONFIG_DIR", str(tmp_path / "cfg"))
+    m = mv.read_model(os.path.join(DATA, "frag_bpti.pdb"))
+    m = mv.subset(m, ~np.isin(np.asarray(m.element).astype(str), ("H", "D")))
+    calls = []
+    real = modelh.add_hydrogens
+    monkeypatch.setattr(modelh, "add_hydrogens", lambda *a, **k: calls.append(1) or real(*a, **k))
+    a = modelh.for_report(m, log=lambda *_: None)
+    b = modelh.for_report(m, log=lambda *_: None)
+    assert len(calls) == 1 and a["summary"] == b["summary"]
+    assert np.array_equal(np.asarray(a["model"].xyz), np.asarray(b["model"].xyz)) and np.array_equal(a["source"], b["source"])
+    from dataclasses import replace
+    x = np.array(m.xyz, float)
+    x[0] += 0.5
+    modelh.for_report(replace(m, xyz=x), log=lambda *_: None)
+    assert len(calls) == 2
+    # the editor passes the CCD as a function: cached the same way (it was refused, so placed at every call); no
+    # ligand here, so no entry is asked and the placement is the one without a CCD
+    asked = []
+    look = lambda name: asked.append(name) or None                      # noqa: E731
+    c = modelh.for_report(m, ccd=look, log=lambda *_: None)
+    modelh.for_report(m, ccd=look, log=lambda *_: None)
+    assert len(calls) == 2 and c["summary"] == a["summary"] and not asked
+    # the user's registered monomers are part of the key
+    from celeris import restraints as rs
+    monkeypatch.setattr(rs, "user_key", lambda: "another")
+    modelh.for_report(m, log=lambda *_: None)
+    assert len(calls) == 3
+    # the store is arrays (no pickle): every file loads with allow_pickle=False
+    d = tmp_path / "cfg" / "cache" / "hydrogens"
+    files = sorted(d.glob("*.npz"))
+    assert files and not list(d.glob("*.tmp"))
+    for fn in files:
+        with np.load(fn, allow_pickle=False) as z:
+            assert "_src" in z.files and "xyz" in z.files
+
+
+def test_placement_cache_keyed_by_a_ligands_ccd_entry(tmp_path, monkeypatch):
+    """A ligand's CCD entry (asked through the editor's function) is part of the key: the entry's file changed, the
+    hydrogens are placed again."""
+    monkeypatch.setenv("CELERIS_CONFIG_DIR", str(tmp_path / "cfg"))
+    m = mv.read_model(os.path.join(DATA, "frag_bpti.pdb"))
+    m = mv.subset(m, ~np.isin(np.asarray(m.element).astype(str), ("H", "D")))
+    monkeypatch.setattr(modelh, "_ccd_names", lambda m_: ["LIG"])
+    entry = tmp_path / "LIG.cif"
+    entry.write_text("data_LIG\n")
+    calls = []
+    real = modelh.add_hydrogens
+    monkeypatch.setattr(modelh, "add_hydrogens", lambda *a, **k: calls.append(1) or real(*a, **k))
+    look = lambda name: str(entry) if name == "LIG" else None           # noqa: E731
+    modelh.placed_cached(m, look)
+    modelh.placed_cached(m, look)
+    assert len(calls) == 1
+    entry.write_text("data_LIG\n# another version\n")
+    modelh.placed_cached(m, look)
+    assert len(calls) == 2

@@ -10,8 +10,8 @@ classification and ab initio reach the same final map faster, on the same movies
 version? This is evidence for the manuscript's 2DTM section; no new job type and no new setting is made for it (existing
 jobs and settings only).
 
-Earlier work this does not reuse as a result: a pilot ran the template route on two public
-beta-galactosidase sets (records/benchmarks/tm2d-spa-showcase.md, "Part 1 / 2: beta-gal pair"), on a loaded machine
+Earlier work this does not reuse as a result: a pilot on 2026-11-18 ran the template route on two public
+beta-galactosidase sets (records/benchmarks/tm2d-heldout.md, "The showcase's Parts 1 and 2"), on a loaded machine
 and without a classical arm. Its job times guided the planning only; every number reported here comes from the runs
 below.
 
@@ -25,7 +25,7 @@ below.
 - Case K2 (optional, only if the GPU slot allows after K1): a second public beta-galactosidase set from the same
   deposition series with another ligand, the same rule, models swapped (K1's evaluation model is K2's template model
   and the reverse).
-- Case IDs are anonymous; the mapping to entries and model codes is kept in
+- Case IDs are anonymous (CLAUDE.md "Rules that apply everywhere"); the mapping to entries and model codes is kept in
   a private file outside the repository.
 
 ### Models (deposited, both from the same protein, never built into our maps)
@@ -82,7 +82,7 @@ Arm T (template route):
 1. TemplateMatch at defaults (mode fast: the cascade; 3.5 A, 2.5 / 1.5 deg, 13 defocus planes, threshold for one
    expected false positive per micrograph), `sym` D2, `template_file` model T's map, `omit_sphere` as above,
    `diameter_a` 0 (from the template), on the curated micrographs. The template's hand is mirrored because TIFF
-   movies are read in file row order (e2e_bench.py `flip_hand` auto; docs/benchmark-bgal-movies.md describes the y-mirror).
+   movies are read in file row order (e2e_bench.py `flip_hand` auto, CLAUDE.md "TIFF orientation").
 2. Extract of every TemplateMatch pick with the same settings as arm C's step 6 (`particle_a` 204 A, `box_px` 448).
 3. Refine3D (Standard, D2) from the TemplateMatch poses -> CtfRefine -> Refine3D: the final map. The same post steps
    as arm C.
@@ -131,8 +131,7 @@ Driver: `scripts/e2e_bench.py run CONFIG --arms default,tm --select auto --gpus 
    the real micrographs' count beside it.
 If 1 holds and any of 2-5 fails, the record says which and does not claim equal quality. If arm C fails (no class
 kept, ab initio wrong), that is reported as the classical route's result at this fixed rule, with no rescue by hand.
-Resolution differences below 0.05 A are FSC noise (one phase-randomisation draw of the corrected FSC moved the 0.143
-crossing by 0.05-0.09 A).
+Resolution differences below 0.05 A are FSC noise (CLAUDE.md conventions).
 
 References for template bias: Henderson 2013 (Einstein from noise; doi 10.1073/pnas.1314449110); Rickgauer, Grigorieff
 & Denk 2017 (2DTM; doi 10.7554/eLife.25648); Lucas, Himes & Grigorieff 2023 (baited reconstruction, the omit test;
@@ -143,7 +142,7 @@ against Crossref on 2026-12-02.
 Out of scope here: a cryoSPARC arm (no instance is available on the timing GPU under the compute limits), polishing
 (the same job for both arms; left out of both), people's time.
 
-Result files: records/data/tm2d-vs-classical.json (scripts/tm2d_vs_classical.py record; paths removed).
+Result files: records/data/tm2d-vs-classical-2026-12.json (scripts/tm2d_vs_classical.py record; paths removed).
 
 ## Results
 
@@ -151,7 +150,7 @@ Case K1, one RTX 5090 (32 GB, driver 615.71), Threadripper PRO 9955WX (32 thread
 workstation's NVMe disk, host memory capped at 40 GB; Celeris 2263bda3, PyTorch 2.14.1+cu130. The host was clean by the
 protocol's rule for every job (other processes 0.14-0.24 cores on average, at most 1.15; no other process with >= 1 GB
 on the GPU); Import (0.4 s) ran before the first sample, inside the clean minute the gate measured. Data file:
-records/data/tm2d-vs-classical.json.
+records/data/tm2d-vs-classical-2026-12.json.
 
 Movies to micrographs (shared): 281 movies, 7 unreadable (skipped by MotionCtf), 274 micrographs, Curate kept 261.
 
@@ -235,7 +234,7 @@ larger sets. One run per arm.
    hand-blind (a mirrored template matches the same particles), and every score here docks model E in both hands
    (e2e_bench.py score, tm2d_vs_classical.py omit-score: the model mirrored into a mirrored map), so the numbers are
    those of the hand-corrected map; a user would flip arm T's map before building. The harness default is fixed on
-   a later change (auto no longer flips; 6dc3862d, with scripts/panel_run.py's template arm
+   branch fix/tm-hand (auto no longer flips; merged to main as 6dc3862d, with scripts/panel_run.py's template arm
    following the same rule in 5dfe3c10).
 5. Box: `box_px` 448 was rounded by Extract to 450 px (0.870 A/px) in both arms.
 6. Arm T's ratio counts the template map's 5.2 s (made on the CPU before the run) as the protocol says; the arm C

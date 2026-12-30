@@ -1,0 +1,314 @@
+{
+  "record": "ewald-sign-044",
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "study": "Ewald sphere sign on EMPIAR-10204 (4,452 particles, 1.2445 A/pixel, D2): consensus Refine3D, then fixed-pose Reconstruct flat / +1 / -1 / both, CtfRefine's sign check and Refine3D off / both; half-map band-mean FSC and map-model FSC against the docked 6CVM (band 3.5-2.8 A)",
+  "script": "<development scripts>/ewald_eval.py (row 57 of the TBC-maps bundle)",
+  "consensus": {
+    "job": 126,
+    "type": "Refine3D",
+    "particles": 4452,
+    "resolution_a": 3.01,
+    "sym": "D2",
+    "b_factor": null,
+    "seconds": 51.2
+  },
+  "arms": [
+    {
+      "arm": "reconstruct_off",
+      "job": "127_reconstruct_tbc57_rec_off",
+      "type": "Reconstruct",
+      "seconds": 15.8,
+      "resolution_a": 3.06,
+      "resolution_interp_a": 3.045,
+      "ewald": {
+        "mode": "off",
+        "applied": "flat"
+      },
+      "fsc143_a": 3.045,
+      "fsc05_a": 3.525,
+      "half_band": [
+        0.2031
+      ],
+      "mm_fsc05_a": 3.029,
+      "mm_band": [
+        0.5403
+      ]
+    },
+    {
+      "arm": "reconstruct_+1",
+      "job": "128_reconstruct_tbc57_rec_p1",
+      "type": "Reconstruct",
+      "seconds": 12.5,
+      "resolution_a": 3.15,
+      "resolution_interp_a": 3.126,
+      "ewald": {
+        "mode": "+1",
+        "applied": "+1",
+        "expectation": {
+          "derosier_a": 3.46,
+          "separation_a": 2.45,
+          "diameter_a": 238.9,
+          "wavelength_a": 0.02508,
+          "resolution_a": 3.15,
+          "ratio": 0.91,
+          "expected": "expected",
+          "text": "3.15 A vs sqrt(2 lambda D) = 3.46 A (D 239 A): finer than the depth-of-field limit: a gain is expected"
+        }
+      },
+      "fsc143_a": 3.126,
+      "fsc05_a": 3.531,
+      "half_band": [
+        0.1925
+      ],
+      "mm_fsc05_a": 3.1,
+      "mm_band": [
+        0.5243
+      ]
+    },
+    {
+      "arm": "reconstruct_-1",
+      "job": "129_reconstruct_tbc57_rec_m1",
+      "type": "Reconstruct",
+      "seconds": 12.6,
+      "resolution_a": 3.03,
+      "resolution_interp_a": 3.016,
+      "ewald": {
+        "mode": "-1",
+        "applied": "-1",
+        "expectation": {
+          "derosier_a": 3.46,
+          "separation_a": 2.45,
+          "diameter_a": 238.9,
+          "wavelength_a": 0.02508,
+          "resolution_a": 3.03,
+          "ratio": 0.88,
+          "expected": "expected",
+          "text": "3.03 A vs sqrt(2 lambda D) = 3.46 A (D 239 A): finer than the depth-of-field limit: a gain is expected"
+        }
+      },
+      "fsc143_a": 3.016,
+      "fsc05_a": 3.506,
+      "half_band": [
+        0.2161
+      ],
+      "mm_fsc05_a": 3.019,
+      "mm_band": [
+        0.5508
+      ]
+    },
+    {
+      "arm": "reconstruct_both",
+      "job": "130_reconstruct_tbc57_rec_both",
+      "type": "Reconstruct",
+      "seconds": 17.0,
+      "resolution_a": 3.03,
+      "resolution_interp_a": 3.016,
+      "ewald": {
+        "mode": "both",
+        "applied": "-1",
+        "best": "-1",
+        "gain": 0.01267,
+        "z": 1.15,
+        "consistent": true,
+        "within_noise": true,
+        "resolution_gain_a": 0.023,
+        "text": "Ewald sphere: flat 3.045 A (0.3862) / +1 3.129 A (0.3701) / -1 3.022 A (0.3989) (interpolated FSC 0.143, mean FSC 3.79-3.06 A): -1 best, +0.0127 in the band over flat (z 1.1), +0.023 A; the other sign is worse than flat, 0.0288 below the best (z 2.6) - within the FSC noise: not a measured gain",
+        "expectation": {
+          "derosier_a": 3.46,
+          "separation_a": 2.45,
+          "diameter_a": 238.9,
+          "wavelength_a": 0.02508,
+          "resolution_a": 3.06,
+          "ratio": 0.89,
+          "expected": "expected",
+          "text": "3.06 A vs sqrt(2 lambda D) = 3.46 A (D 239 A): finer than the depth-of-field limit: a gain is expected"
+        },
+        "arms": {
+          "flat": {
+            "sign": 0,
+            "resolution_a": 3.063,
+            "resolution_interp_a": 3.045,
+            "band_mean": 0.38624
+          },
+          "+1": {
+            "sign": 1,
+            "resolution_a": 3.154,
+            "resolution_interp_a": 3.129,
+            "band_mean": 0.37015
+          },
+          "-1": {
+            "sign": -1,
+            "resolution_a": 3.034,
+            "resolution_interp_a": 3.022,
+            "band_mean": 0.39891
+          }
+        }
+      },
+      "fsc143_a": 3.016,
+      "fsc05_a": 3.506,
+      "half_band": [
+        0.2161
+      ],
+      "mm_fsc05_a": 3.019,
+      "mm_band": [
+        0.5508
+      ]
+    },
+    {
+      "arm": "ctfrefine",
+      "job": "131_ctfrefine_tbc57_ctf",
+      "seconds": 43.0,
+      "ewald": {
+        "arms": {
+          "flat": {
+            "sign": 0,
+            "resolution_a": 3.034,
+            "resolution_interp_a": 3.014,
+            "band_mean": 0.39676
+          },
+          "+1": {
+            "sign": 1,
+            "resolution_a": 3.034,
+            "resolution_interp_a": 3.016,
+            "band_mean": 0.38009
+          },
+          "-1": {
+            "sign": -1,
+            "resolution_a": 2.978,
+            "resolution_interp_a": 2.976,
+            "band_mean": 0.40759
+          }
+        },
+        "band_a": [
+          3.79,
+          3.03
+        ],
+        "band_shells": [
+          84,
+          105
+        ],
+        "sign": -1,
+        "best": "-1",
+        "gain": 0.01084,
+        "z": 1.02,
+        "gain_se": 0.01065,
+        "consistent": true,
+        "hand_gap": 0.0275,
+        "hand_z": 2.58,
+        "resolution_gain_a": 0.038,
+        "within_noise": true,
+        "text": "Ewald sphere: flat 3.014 A (0.3968) / +1 3.016 A (0.3801) / -1 2.976 A (0.4076) (interpolated FSC 0.143, mean FSC 3.79-3.03 A): -1 best, +0.0108 in the band over flat (z 1.0), +0.038 A; the other sign is worse than flat, 0.0275 below the best (z 2.6) - within the FSC noise: not a measured gain",
+        "expectation": {
+          "derosier_a": 3.46,
+          "separation_a": 2.45,
+          "diameter_a": 238.9,
+          "wavelength_a": 0.02508,
+          "resolution_a": 3.03,
+          "ratio": 0.88,
+          "expected": "expected",
+          "text": "3.03 A vs sqrt(2 lambda D) = 3.46 A (D 239 A): finer than the depth-of-field limit: a gain is expected"
+        },
+        "use_sign": 0,
+        "seconds": 4.0,
+        "poses": "126_refine3d_tbc57_consensus",
+        "solvent_mask": {
+          "kind": "auto",
+          "density_outside": 0.0,
+          "density_outside_first": 0.0,
+          "box_share": 0.0379,
+          "pieces": 1,
+          "limit": 0.01,
+          "lowpass_a": 8.0,
+          "threshold_sigma": 5.0,
+          "steps": []
+        }
+      }
+    },
+    {
+      "arm": "refine3d_off",
+      "job": "132_refine3d_tbc57_ref_off",
+      "type": "Refine3D",
+      "seconds": 37.5,
+      "resolution_a": 3.01,
+      "resolution_interp_a": 2.991,
+      "ewald": {
+        "mode": "off",
+        "applied": "flat"
+      },
+      "fsc143_a": 2.991,
+      "fsc05_a": 3.748,
+      "half_band": [
+        0.2201
+      ],
+      "mm_fsc05_a": 3.014,
+      "mm_band": [
+        0.5592
+      ]
+    },
+    {
+      "arm": "refine3d_both",
+      "job": "133_refine3d_tbc57_ref_both",
+      "type": "Refine3D",
+      "seconds": 34.3,
+      "resolution_a": 3.03,
+      "resolution_interp_a": 3.016,
+      "ewald": {
+        "mode": "both",
+        "applied": "-1",
+        "best": "-1",
+        "gain": 0.01232,
+        "z": 1.14,
+        "consistent": true,
+        "within_noise": true,
+        "resolution_gain_a": 0.011,
+        "text": "Ewald sphere: flat 3.033 A (0.3757) / +1 3.126 A (0.3616) / -1 3.022 A (0.3880) (interpolated FSC 0.143, mean FSC 3.79-3.03 A): -1 best, +0.0123 in the band over flat (z 1.1), +0.011 A; the other sign is worse than flat, 0.0264 below the best (z 2.4) - within the FSC noise: not a measured gain",
+        "expectation": {
+          "derosier_a": 3.46,
+          "separation_a": 2.45,
+          "diameter_a": 238.9,
+          "wavelength_a": 0.02508,
+          "resolution_a": 3.03,
+          "ratio": 0.88,
+          "expected": "expected",
+          "text": "3.03 A vs sqrt(2 lambda D) = 3.46 A (D 239 A): finer than the depth-of-field limit: a gain is expected"
+        },
+        "arms": {
+          "flat": {
+            "sign": 0,
+            "resolution_a": 3.034,
+            "resolution_interp_a": 3.033,
+            "band_mean": 0.37572
+          },
+          "+1": {
+            "sign": 1,
+            "resolution_a": 3.154,
+            "resolution_interp_a": 3.126,
+            "band_mean": 0.36164
+          },
+          "-1": {
+            "sign": -1,
+            "resolution_a": 3.034,
+            "resolution_interp_a": 3.022,
+            "band_mean": 0.38804
+          }
+        }
+      },
+      "fsc143_a": 3.016,
+      "fsc05_a": 3.505,
+      "half_band": [
+        0.2152
+      ],
+      "mm_fsc05_a": 3.019,
+      "mm_band": [
+        0.5512
+      ]
+    }
+  ],
+  "run": {
+    "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+    "card": "NVIDIA RTX 4500 Ada Generation",
+    "lsf_job": "96605",
+    "rerun": "Row 57 of the TBC-maps bundle (row57.sh) at the commit; test_ewald.py passed on the node."
+  },
+  "units": "ewald.gain = band-mean half-map FSC of the chosen sign minus flat; ewald.z = that gain over its standard error; the other sign's gap to the best is in ewald.text (z); mm_band = map-model FSC 3.5-2.8 A; mm_fsc05_a = map-model FSC 0.5"
+}

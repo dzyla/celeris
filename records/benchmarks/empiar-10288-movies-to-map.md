@@ -68,7 +68,7 @@ crossing in brackets.
 
 | job | particles | resolution (Å) |
 |---|---|---|
-| InitialModel (box 116 at 2.85 Å/px) | 89,765 used of 100,000 | 8.26 |
+| InitialModel (box 116 at 2.85 Å/px) | 89,765 used of 99,739 | 8.26 |
 | Refine3D 1 | 946,843 | 2.92 (2.905) |
 | CtfRefine | 950,006 | - |
 | Refine3D 2 | 922,116 | 2.90 (2.874) |
@@ -140,3 +140,45 @@ download of the entry.
   only.
 - **Sharpen:** it reports a curved Guinier plot (B −3 Å² over the lower half of the fit range, −137 Å² over the upper
   half); the automatic B −91 Å² was used.
+
+## Repeat at c1b648145 (the 0.4.4 code)
+
+Data file: `records/data/empiar-10288-movies-to-map-044.json` (every job's numbers, times and warnings; the CtfRefine
+optics; the scores of `scripts/csbench_score.py`), built by `<development scripts>/CB1/record.py`.
+One LSF job (97645) on one cluster node with four RTX PRO 4500 Blackwell GPUs (32 GB each), 2026-12-28, commit
+c1b648145. The text of the Article and Supplementary Note 2 quotes this run; the sections above describe the run at
+4e2bd8694. The run repeats the one at 1cfcef747 (LSF 96725, same node type, 2026-12-25) because MotionCtf's gain estimate
+changed between the two commits (no gain file is given for this data set); its values are listed at the end.
+
+**What differed from the run at 4e2bd8694.** The particle diameter given was 100 Å (120 Å above), and Select ran in its
+automatic mode (resolution and contrast, no person's choice) instead of the fixed class rule. No separate Sharpen job
+ran: the last Refine3D writes the sharpened map. Every other setting was the job's default, each GPU job used all four
+GPUs, and no job was run again after a result was seen.
+
+| job | particles | resolution (Å) |
+|---|---|---|
+| Extract (360 px at 0.86 Å/px) | 1,148,559 from 2,752 micrographs (1,148,566 picks) | - |
+| Select (automatic) | 885,358 (30 of 50 classes) | - |
+| InitialModel (box 218 at 1.42 Å/px) | 89,913 used of 99,904 | 3.48 |
+| Refine3D 1 | 884,297 | 2.95 (2.939) |
+| CtfRefine | 885,358 | - |
+| Refine3D 2 | 872,273 | 2.87 (2.850) |
+| Polish | 871,443 (2,750 micrographs) | - |
+| Refine3D 3 (final) | 870,477 | **2.84 (2.820)** |
+
+- **CtfRefine:** beam tilt 0.23 mrad and magnification anisotropy 0.29 %, applied after the held-out test (gain
+  0.26 %, z 20.5); per-particle defocus offsets read as noise, the micrograph planes moved 31 Å r.m.s.
+- **Final refinement, other masks:** tight 2.82 Å, loose 2.92 Å, spherical 2.98 Å; unmasked 3.07 Å.
+- **Against the model:** PDB 6N4B docked into the half-map average of the final refinement. The map is in the hand of
+  the model (docking correlation 0.842, 0.269 in the other hand); no flip. Map-model FSC 0.5 in the model's mask 3.01 Å
+  (Refine3D 1: 3.16 Å; Refine3D 2: 3.07 Å); mean map-model FSC 4.5-3.6 Å 0.798. The FSC against EMD-0339 and CC_mask
+  were not computed by this scorer.
+- **Time:** 14,957 s (4.15 h) wall from the start of Import to the end of Refine3D 3, 16.5 GPU-hours (seconds × GPUs
+  held). Refine3D 1 took 3,682 s (25 %): a global search of 884,297 particles from the 3.5 Å InitialModel map.
+- **Gain:** MotionCtf estimated the gain from the movies, one gain for each of the two segments between which the
+  detector's fixed pattern changed.
+
+**The run at 1cfcef747 (LSF 96725), for reference.** Extract 1,152,232 particles from 2,753 micrographs; Select 839,262
+(27 of 50 classes); InitialModel 3.37 Å; Refine3D 1 / 2 / 3: 838,393 / 828,429 / 826,891 particles, 2.98 / 2.87 / 2.84 Å
+(interpolated 2.958 / 2.855 / 2.819); CtfRefine beam tilt 0.23 mrad, anisotropy 0.31 %; map-model FSC 0.5 3.04 Å (mirrored
+hand, docking correlation 0.841 vs 0.270); 13,860 s (3.85 h) wall, 15.3 GPU-hours.

@@ -185,3 +185,29 @@ def test_seed_register_without_measurable_variance_scores_nothing():
     G = torch.roll(M * torch.randn(n, n, n, generator=torch.Generator().manual_seed(2)), 1, 0)
     f = seed_register(torch.roll(G, -1, 0), M, G, piv, max_deg=5.0, steps=((5.0, None),))
     assert f["score"] > 0.99, f                                       # an ordinary fit still finds its shift
+
+
+def test_learned_prior_width_counts_the_search_step():
+    """A motion smaller than the search step leaves every particle on the grid's centre point (second moment 0): the
+    learned width must not fall to its floor while the step is coarse (it did: a +-4 deg hinge at a 5 deg first step
+    came back 30 times too small), and it is the posterior's own width once the step is fine."""
+    import math
+    import torch
+    from celeris import multibody as mb
+    zero = torch.zeros(2)
+    assert torch.allclose(mb.learned_width_deg(zero, 5.0), torch.full((2,), 5.0 / math.sqrt(12)))
+    assert float(mb.learned_width_deg(zero, 5.0)[0]) > 4 * mb.PRIOR_MIN_DEG
+    assert torch.allclose(mb.learned_width_deg(zero, 0.5), torch.full((2,), mb.PRIOR_MIN_DEG))
+    m2 = torch.tensor([3 * 4.0 ** 2])                           # sd 4 deg per component
+    assert abs(float(mb.learned_width_deg(m2, 1.0)[0]) - math.sqrt(16 + 1 / 12)) < 1e-5
+
+
+def test_a_prior_at_its_floor_after_a_coarse_first_step_is_said():
+    from celeris import multibody as mb
+    hist = [dict(step_deg=5.0, prior_deg=[0.9, 1.1]), dict(step_deg=1.0, prior_deg=[mb.PRIOR_MIN_DEG, 2.4])]
+    w = mb.prior_floor_warnings(hist, [], "learned")
+    assert len(w) == 1 and w[0].startswith("body 1:") and "step_deg" in w[0]
+    assert mb.prior_floor_warnings(hist, [0], "learned") == []          # sent back to the consensus: nothing claimed
+    assert mb.prior_floor_warnings(hist, [], "fixed") == []
+    fine = [dict(step_deg=1.0, prior_deg=[mb.PRIOR_MIN_DEG, 0.5])]
+    assert mb.prior_floor_warnings(fine, [], "learned") == []

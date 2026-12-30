@@ -231,8 +231,14 @@ ANNOTATION_KINDS = {
 ANNOTATION_ID = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,15}$")
 MAX_ANNOTATIONS, MAX_DOT_POINTS = 200, 5000
 EXPORT_KEYS = {"width": (16, 8192), "height": (16, 8192), "dpi": (72, 2400), "samples": (1, 16384)}   # render.MAX_SIDE
-SELECT = re.compile(r"^[\w\s,:#/'*.+~-]{0,400}$")         # a selection (studioscene.js select): chains, ranges, ligands; ~: but those
-SELECT_LONG = re.compile(r"^[\w\s,:#/'*.+~-]{1,4000}$")    # a named selection (studio.js saveSelection: a long one too)
+# a selection (web/studiosel.js, the Studio's one grammar): chains, ranges, atoms (@), and / or / not, parentheses,
+# comparisons (b > 50), saved selections ($name, $"a name"); the text is read by the page, never here. < compares, it
+# never opens a tag: < before a letter, / ! or ? is refused
+SELECT = re.compile(r"^(?![\s\S]*<[A-Za-z/!?])[\w\s,:#/'*.+~@()&|<>=!$\"?-]{0,400}$")
+SELECT_LONG = re.compile(r"^(?![\s\S]*<[A-Za-z/!?])[\w\s,:#/'*.+~@()&|<>=!$\"?-]{1,4000}$")    # a named selection
+# the selection now: as long as the atoms' text of a large selection (runs of residues in many chains)
+SELECTION_MAX = 200000
+SELECT_NOW = re.compile(r"^(?![\s\S]*<[A-Za-z/!?])[\w\s,:#/'*.+~@()&|<>=!$\"?-]{1,%d}$" % SELECTION_MAX)
 ATOM = re.compile(r"^(?:#\d+/)?[A-Za-z0-9]{1,4}:-?\d+[A-Za-z]?:[\w'*\"]{1,6}$")    # [#object/]chain:number:atom
 
 # a placement object's settings (version 7; each only when given): key -> help
@@ -268,8 +274,9 @@ KEYS = {
                     "{job} / {path: model file in the project (.pdb / .cif), map: the map it sits in}. Without maps "
                     "the model's own map is shown (the map its trace was made on)"),
     "level": ("default", "map threshold: 'default' (the map's clean level; with a model the report's contour), a "
-                         "number (map units), {'sigma': k} or '3sigma' (k x the map's rmsd over the shown cube, as the "
-                         "model page's sigma buttons)"),
+                         "number (map units), {'sigma': k} or '3sigma' (the map file's mean + k x its standard deviation - "
+                         "the whole map; ChimeraX's sdLevel) or {'rms': k} / '2rms' (k x the file's root-mean-square "
+                         "value about zero; ChimeraX's rmsLevel)"),
     "style": ("default", "the viewer's look: " + ", ".join(STYLES) + " (localres needs a local-resolution map)"),
     "palette": (None, "map / background colour pair over the style: " + ", ".join(PALETTES)),
     "colors": ({}, "{'base': '#rrggbb' (map surface), 'bg': '#rrggbb' (background)} over the style / palette"),
@@ -398,6 +405,8 @@ KEYS = {
                      "sticks), followed as the centre moves; map: true shows the map only within that radius"),
     "selections": ({}, "Studio: named selections {name: selection text} (names: letters, digits, space, '.', '-', "
                        "'_'; at most 40 characters, 50 of them), chosen again in the Selection tab or with select NAME"),
+    "selection": ("", "Studio: the selection now, as a selection text (#1/A:30-40, /A:161@NZ, /A and helix; at most "
+                      "200000 characters; empty: nothing selected) - saved with the scene and undone like any change"),
     "clip": (None, "Studio, with a model: clip planes of the view {mode: planes, front_a, back_a} - only what lies "
                    "behind the front plane and in front of the back plane is drawn, picked and path traced; each plane A "
                    "from the centre of rotation along the view (negative toward the viewer), absent / None = off; or "
@@ -515,7 +524,8 @@ def _vec(v, n, key, errs):
 
 
 def level_of(v, key="level", errs=None):
-    """'default' | number | {'sigma': k} (also '3sigma', '3 σ', 'sigma 3') -> 'default', a float or {'sigma': k}."""
+    """'default' | number | {'sigma': k} (also '3sigma', '3 σ', 'sigma 3': the map file's mean + k sd) | {'rms': k} (also
+    '2rms': k x the file's rms about zero) -> 'default', a float, {'sigma': k} or {'rms': k}."""
     errs = [] if errs is None else errs
     if v is None or (isinstance(v, str) and v.strip().lower() in ("default", "auto", "")):
         return "default"
@@ -525,19 +535,23 @@ def level_of(v, key="level", errs=None):
     if isinstance(v, (int, float)):
         return float(v)
     if isinstance(v, dict):
-        if set(v) - {"sigma"} or "sigma" not in v:
-            errs.append(f"{key}: a dict level is {{'sigma': k}}, got {v!r}")
+        if len(v) != 1 or next(iter(v)) not in ("sigma", "rms"):
+            errs.append(f"{key}: a dict level is {{'sigma': k}} or {{'rms': k}}, got {v!r}")
             return "default"
-        k = _num(v["sigma"], key, errs, 0.0)
-        return {"sigma": k} if k is not None else "default"
+        u = next(iter(v))
+        k = _num(v[u], key, errs, 0.0 if u == "rms" else None)       # (k sd from the mean: below it too)
+        return {u: k} if k is not None else "default"
     s = str(v).strip().lower()
-    m = re.fullmatch(r"(?:sigma\s*)?([-+0-9.eE]+)\s*(sigma|σ|sd|rmsd)?", s)
-    if m and (m.group(2) or s.startswith("sigma")):
+    m = re.fullmatch(r"(?:sigma\s*)?([-+0-9.eE]+)\s*(sigma|σ|sd|rmsd|rms)?", s)
+    if m and m.group(2) == "rms":
         k = _num(m.group(1), key, errs, 0.0)
+        return {"rms": k} if k is not None else "default"
+    if m and (m.group(2) or s.startswith("sigma")):
+        k = _num(m.group(1), key, errs)
         return {"sigma": k} if k is not None else "default"
     if m:
         return float(m.group(1))
-    errs.append(f"{key}: {v!r} is not a level ('default', a number or {{'sigma': k}})")
+    errs.append(f"{key}: {v!r} is not a level ('default', a number, {{'sigma': k}} or {{'rms': k}})")
     return "default"
 
 
@@ -991,7 +1005,7 @@ def _object(v, i, errs):
         errs.append(f"{where}: {{'model': ...}} or {{'map': ...}} (or {{'placement': ...}}) expected, got {v!r}")
         return None
     kind = "model" if "model" in v else "map"
-    keys = {"model", "map", "name", "visible", "color", "colour", "transparency", "roughness", "reflectivity"}
+    keys = {"model", "map", "name", "visible", "color", "colour", "transparency", "roughness", "reflectivity", "group"}
     keys |= {"style", "color_by", "colour_by", "color_range", "colour_range", "alignment", "cartoon", "ss", "nucleotides",
              "transform", "attribute", "palette", "size_by", "chain_colors", "palette_order", "color_from",
              "assembly", "symmetry", "mates", "cell", "state"} if kind == "model" \
@@ -1009,6 +1023,11 @@ def _object(v, i, errs):
             errs.append(f"{where}.visible: true or false, got {v['visible']!r}")
         else:
             o["visible"] = v["visible"]
+    if v.get("group") not in (None, ""):                 # (the model list's group: a name; absent = none)
+        if not isinstance(v["group"], str):
+            errs.append(f"{where}.group: a name, got {v['group']!r}")
+        elif " ".join(v["group"].split())[:60]:
+            o["group"] = " ".join(v["group"].split())[:60]
     c = v.get("color", v.get("colour"))
     if c:
         if HEX.match(str(c)):
@@ -1577,6 +1596,11 @@ def clip_of(c, errs):
 def _lights_fog(src, out, errs):
     """lights, depth_fog, focus_fog, clip, selections, roving (KEYS) into out."""
     out["lights"], out["depth_fog"], out["focus_fog"], out["clip"], out["selections"] = [], None, None, None, {}
+    cur = str(src.get("selection") or "").strip()
+    if cur and not SELECT_NOW.match(cur):
+        errs.append(f"selection: {cur[:60]!r} is not a selection text")
+        cur = ""
+    out["selection"] = cur
     out["roving"] = None
     rv = src.get("roving")
     if rv not in (None, False, {}):

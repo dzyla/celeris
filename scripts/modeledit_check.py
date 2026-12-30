@@ -1919,13 +1919,15 @@ def click_checks(page, kind, a, ok, cx, cy):
 
     N = 6
     g0 = grabs()
+    said = []                                           # (each pull's grab count and message: shown if one is missing)
     for k in range(N):                                  # one after another: the model still moving from the last release
         pull(k=k)
+        said.append((k, grabs() - g0, page.evaluate("() => (document.querySelector('#mzmsg') || {}).textContent || ''")[:80]))
         page.wait_for_timeout(120)
-    page.wait_for_timeout(1500)
-    g1 = grabs()
+    g1 = grabs_after(g0, N)                             # (a fixed 1.5 s saw 5 of 6 on a loaded machine)
     s1 = page.evaluate(SNAP)
-    ok(f"pull x{N}, moving", g1 - g0 == N and s1["live"] == 1, f"{g1 - g0} grabs of {N} Ctrl-drags, live mark {s1['live']}; '{s1['msg'][:100]}'")
+    ok(f"pull x{N}, moving", g1 - g0 == N and s1["live"] == 1, f"{g1 - g0} grabs of {N} Ctrl-drags, live mark {s1['live']}; '{s1['msg'][:100]}'"
+       + ("" if g1 - g0 == N else f"; each pull: {said}"))
     # another request busy (a pin held back 1.5 s): the pull waits for it, then grabs
     page.evaluate(OPS_HOOK, {"pin": 1500})
     G = page.evaluate(ZONE_GEOM)

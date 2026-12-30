@@ -154,3 +154,92 @@ def test_micrographs_per_hour():
     r = _rate(t)
     assert abs(r["mics_per_hour_recent"] - 120) < 1 and 60 < r["mics_per_hour"] < 120
     assert _rate(np.arange(5.0)) == {}
+
+
+def test_drawing_does_not_depend_on_the_micrograph_shown(chain):
+    """Imported particles on micrographs of two pixel sizes: the box of each micrograph is taken at its own pixel
+    size, so the job's automatic drawing is one answer whichever micrograph the page opens first (it was computed
+    with the box of the micrograph shown: circles from m1, squares from m2)."""
+    p, mc, pick, ex, xy = chain
+    with p._db() as c:
+        c.execute("UPDATE micrographs SET apix=? WHERE job_id=? AND movie_id=2", (2 * APIX, mc.id))
+    g = np.random.default_rng(6)
+    j = p.new_job("Extract", dict(micrographs=mc.id, picks=pick.id, src_box=32, box=32, out_apix=4.0, recenter=0,
+                                  select=0, particle_a=150.0, imported=1, box_a_used=1800.0), [pick], "imp")
+    p.add_particles(j, 1, xy[1][:5], g.standard_normal((5, 32, 32)).astype(np.float32), 4.0)
+    p.add_particles(j, 2, xy[2][:4], g.standard_normal((4, 32, 32)).astype(np.float32), 4.0)
+    d1, d2 = xv.extracted(p, j, "m1"), xv.extracted(p, j, "m2")
+    assert (d1["raw_box"], d2["raw_box"]) == (900, 450)                  # the box on each micrograph, in its pixels
+    cover = [5 * 900 ** 2 / (NX * NY), 4 * 450 ** 2 / (NX * NY)]        # 0.675, 0.135: median 0.405
+    assert d1["cover_job"] == d2["cover_job"] == pytest.approx(float(np.median(cover)), abs=1e-3)
+    assert d1["draw_auto"] == d2["draw_auto"] == "circles"
+    # the cover is that of the boxes as drawn (whole pixels): 200.8 A at 2 A/px is a 100 px box
+    for m_ in (1, 2):
+        with p._db() as c:
+            c.execute("UPDATE micrographs SET apix=2.0, nx=1000, ny=1000 WHERE job_id=? AND movie_id=?", (mc.id, m_))
+    j2 = p.new_job("Extract", dict(micrographs=mc.id, picks=pick.id, src_box=32, box=32, out_apix=4.0, recenter=0,
+                                   select=0, particle_a=150.0, imported=1, box_a_used=200.8), [pick], "imp2")
+    for m_ in (1, 2):
+        p.add_particles(j2, m_, np.tile(xy[1][:5], (8, 1)) + np.arange(40)[:, None], g.standard_normal((40, 32, 32)).astype(np.float32), 4.0)
+    e = xv.extracted(p, j2, "m1")
+    assert e["raw_box"] == 100 and e["cover_job"] == pytest.approx(0.4, abs=1e-9) and e["draw_auto"] == "boxes"
+
+
+def test_one_drawing_for_every_micrograph_of_a_job(chain):
+    """Auto drawing is decided once per job, not per micrograph: a crowded micrograph (boxes over more than 40 % of it)
+    and a sparse one of the same job are drawn the same way - the page showed circles on one and squares on the next.
+    The page's own functions (dash.js exDrawMode, exMode_) run under node on the two payloads."""
+    import json
+    import re
+    import shutil
+    import subprocess
+    from pathlib import Path
+    p, mc, pick, ex, xy = chain
+    g = np.random.default_rng(5)
+    made = {}
+    for raw, want in ((720, "boxes"), (900, "circles")):     # cover m1 / m2: 0.43 / 0.35 (median 0.39), 0.68 / 0.54
+        j = p.new_job("Extract", dict(micrographs=mc.id, picks=pick.id, src_box=raw, box=32, out_apix=4.0, recenter=0,
+                                      select=0, particle_a=150.0), [pick], f"b{raw}")
+        p.add_particles(j, 1, xy[1][:5], g.standard_normal((5, 32, 32)).astype(np.float32), 4.0)
+        p.add_particles(j, 2, xy[2][:4], g.standard_normal((4, 32, 32)).astype(np.float32), 4.0)
+        d1, d2 = xv.extracted(p, j, "m1"), xv.extracted(p, j, "m2")
+        cover = [d["n"] * d["raw_box"] ** 2 / (NX * NY) for d in (d1, d2)]
+        if raw == 720:
+            assert cover[0] > xv.COVER_CIRCLES > cover[1]                # own cover: circles on m1, squares on m2
+        assert d1["draw_auto"] == d2["draw_auto"] == want, (raw, cover, d1["draw_auto"], d2["draw_auto"])
+        assert d1["cover_job"] == d2["cover_job"] == pytest.approx(float(np.median(cover)), abs=1e-3)
+        d3 = xv.extracted(p, j, "m3")                                    # not extracted (yet): the job's way all the same
+        assert d3["draw_auto"] == want
+        made[raw] = [d1, d2]
+    assert xv.extracted(p, ex, "m1")["draw_auto"] == "boxes"            # 64 px boxes: nothing hidden
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("needs node")
+    src = (Path(__file__).parents[1] / "celeris/web/dash.js").read_text(encoding="utf-8")
+    fn = re.search(r"^const EX_DRAW_NAMES = .*?^function exDrawMode\(.*?^\}$", src, re.S | re.M).group(0)
+    inner = re.search(r"^  function exMode_\(d\) \{.*?^  \}$", src, re.S | re.M).group(0)
+    script = fn + r"""
+const assert = require('node:assert/strict');
+const made = """ + json.dumps(made) + r""";
+function page(choice) {                      // one Extract page: its state, its drawing control
+  const ex = {d: null}, sel = {value: choice, options: [{textContent: 'auto'}]};
+  const exStore = 'auto', $ = q => (q === '#exdraw' ? sel : null);
+""" + inner + r"""
+  return {mode: exMode_, sel};
+}
+for (const [raw, want] of [['720', 'boxes'], ['900', 'circles']]) {
+  const pg = page('auto'), [d1, d2] = made[raw];
+  assert.equal(pg.mode(d1), want); assert.equal(pg.mode(d2), want);          // crowded and sparse: alike
+  assert.equal(pg.sel.options[0].textContent, 'auto: ' + (want === 'boxes' ? 'boxes as cut' : 'particle circles'));
+  for (const c of ['circles', 'boxes', 'centres', 'none']) {                  // the user's choice is kept
+    const q = page(c); assert.equal(q.mode(d1), c); assert.equal(q.mode(d2), c);
+  }
+}
+// a running job whose median moves: the page keeps the first answer it got
+const pg = page('auto');
+assert.equal(pg.mode({draw_auto: 'circles', particle_a: 150}), 'circles');
+assert.equal(pg.mode({draw_auto: 'boxes', particle_a: 150}), 'circles');
+// no particle size: circles cannot be drawn
+assert.equal(exDrawMode('auto', 'circles', null), 'boxes'); assert.equal(exDrawMode('circles', 'boxes', 0), 'centres');
+"""
+    subprocess.run([node, "-"], input=script, check=True, capture_output=True, text=True, timeout=15, encoding="utf-8")

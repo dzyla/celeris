@@ -1,9 +1,12 @@
 # CI list `cpu`: scientific invariants, format conversions, job graph, installers and docs on the CPU (Linux, Windows, macOS).
 # One pytest argument per line (a file, a file::test node id, or --deselect <node id>); '#' starts a comment.
 # Run by the CI workflows as `pytest $(python tests/ci_shard.py tests/ci_cpu.txt K N)` and read by tests/test_ci_coverage.py: every
-# tests/test_*.py file is in a list (tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt, tests/ci_browser.txt) or in
-# tests/ci_excluded.txt with the reason it is not.
+# tests/test_*.py file is in a list (tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt, tests/ci_browser.txt,
+# tests/ci_browser_local.txt) or in tests/ci_excluded.txt with the reason it is not.
 --deselect tests/test_sta3d.py::test_mra_separates_two_states
+# (the isolation check under every engine option: ~20 refinement pairs, minutes on a hosted runner; run on our machines
+# with the file, as every refinement change does)
+--deselect tests/test_fscadd_isolation.py::test_half_one_never_sees_half_two_under_every_option
 tests/test_wpa_likelihood.py
 tests/test_wpa_reconstruction.py
 tests/test_review_algorithms.py
@@ -16,12 +19,14 @@ tests/test_live_previews.py
 tests/test_live_progress.py
 tests/test_live_audit.py
 tests/test_live_review4.py
+tests/test_live_binned_extract.py
 tests/test_install_page.py
 tests/test_install_site.py
 tests/test_jobguide.py
 tests/test_python_versions.py
 tests/test_class2d_iterations.py
 tests/test_class2d_repro.py
+tests/test_json_writes.py
 tests/test_cpu_mstep.py
 tests/test_cpu_grid_sample.py
 tests/test_cgroup_memory.py
@@ -29,10 +34,14 @@ tests/test_citations.py
 tests/test_cleanroom_fixtures.py
 tests/test_third_party_names.py
 tests/test_modes_movies.py
+tests/test_modes_clusters.py
 tests/test_job_inputs.py
 tests/test_map_inputs.py
 tests/test_mask_on_grid.py
 tests/test_job_fidelity.py
+tests/test_rulebook_complete.py
+tests/test_rulebook_literals.py
+tests/test_rulebook_parity.py
 tests/test_job_each.py
 tests/test_job_connections.py
 tests/test_job_connections_page.py
@@ -46,11 +55,12 @@ tests/test_class3d_review.py::test_gate_null_heteroscedastic
 tests/test_class3d_review.py::test_gate_whitened_keeps_null_and_finds_small_state
 tests/test_class3d_review.py::test_classes_ended_empty_warn_and_note
 tests/test_class3d_review.py::test_other_starts_never_compute_components
-tests/test_hetero_halfcheck.py
 tests/test_hetero_search_scale.py
+tests/test_startmaps.py
 tests/test_local_jobs_fixes.py
 tests/test_input_contracts.py
 tests/test_input_controls_js.py
+tests/test_symmetry_prefill_js.py
 tests/test_web_image_project.py
 tests/test_presets.py
 tests/test_preset_merge.py
@@ -60,6 +70,7 @@ tests/test_export_particles.py
 tests/test_particles_concurrent_read.py
 tests/test_particle_sets.py
 tests/test_particlestore.py
+tests/test_micstore.py
 tests/test_duplicates.py
 tests/test_join_inputs.py
 tests/test_select_of_classes.py
@@ -72,6 +83,7 @@ tests/test_localres_mask.py
 tests/test_ctf_plot.py
 tests/test_class2d_k.py
 tests/test_class2d_search.py
+tests/test_class2d_align.py
 tests/test_class2d_seeds.py
 tests/test_install_survey.py
 tests/test_install_build.py
@@ -83,6 +95,8 @@ tests/test_selfupdate_dependencies.py
 tests/test_build_dist.py
 tests/test_installer_record.py
 tests/test_installer_steps.py
+tests/test_install_pins.py
+tests/test_install_envcheck.py
 tests/test_install_git.py
 tests/test_installer_screens.py
 tests/test_install_shortcuts.py
@@ -102,6 +116,8 @@ tests/test_sta3d_job.py
 tests/test_dynamo_bridge.py
 tests/test_sgd3d_fallback.py
 tests/test_initial_model_band.py
+tests/test_initial_model_view_warning.py
+tests/test_initial_model_route.py
 tests/test_symalign_centre.py
 tests/test_symkeep_review.py
 tests/test_symkeep_review_r3.py
@@ -111,20 +127,10 @@ tests/test_class3d.py::test_kmeans_starts_degenerate_coordinates
 tests/test_class3d.py::test_var_res_a_default_new_jobs_only
 tests/test_class3d.py::test_sym_expand_hint_only_for_a_stated_symmetry
 tests/test_class3d.py::test_halves_own_subtraction_new_jobs_only
-tests/test_class3d.py::test_focus_split_warnings_say_noise_first
-tests/test_class3d.py::test_focus_check_does_not_pass_shared_start_information
-tests/test_class3d.py::test_focus_check_band_follows_the_shared_searches
-tests/test_class3d.py::test_focus_check_leaves_decoys_out_of_the_mean
-tests/test_class3d.py::test_focus_split_verdict_never_from_a_collapse_or_without_a_band
-tests/test_class3d.py::test_focus_mode_refuses_recentred_images
-tests/test_class3d.py::test_focus_refusal_follows_the_particles_input_not_the_nearest_branch
-tests/test_class3d.py::test_focus_check_needs_an_iteration_of_each_half
 tests/test_class3d.py::test_dashboard_diagnostic_split_follows_the_stored_verdict
-tests/test_class3d.py::test_focus_check_excludes_the_symmetry_registration_shells
 tests/test_class3d.py::test_hetero_gate_requires_measured_controls
 tests/test_class3d.py::test_hetero_gate_needs_the_reference_seeds_of_the_runs
 tests/test_class3d.py::test_class_difference_r_is_the_real_space_correlation
-tests/test_class3d.py::test_hetero_start_from_classes_rule
 tests/test_class3d.py::test_loo_settings_old_jobs_and_focus_mask
 tests/test_class3d.py::test_folds_by_physical_image
 tests/test_class3d.py::test_class_check_leaves_decoys_out_of_the_mean
@@ -137,6 +143,9 @@ tests/test_class3d.py::test_turned_anchor_composes_with_the_copy
 tests/test_class3d.py::test_fallback_halves_keep_the_generator_sequence
 tests/test_class3d.py::test_copies_halves_never_empty_a_half
 tests/test_class3d.py::test_ended_empty_note_without_half_runs
+tests/test_class3d.py::test_tiny_start_class_reseeded
+tests/test_class_floor.py
+tests/test_class3d_halfcheck.py
 tests/test_class3d.py::test_relax_input_refusal_direct_ancestry_warns
 tests/test_class3d.py::test_relax_review_chains
 tests/test_class3d.py::test_relax_ancestry_walk_visits_each_job_once
@@ -160,6 +169,7 @@ tests/test_pad1_record.py
 tests/test_volume_memory.py
 tests/test_pickstyle.py
 tests/test_regression_guard.py
+tests/test_preprocess_eval.py
 tests/test_nightly_guard.py
 tests/test_speed_track.py
 tests/test_ci_workflow.py
@@ -170,6 +180,7 @@ tests/test_membrane_auto.py
 tests/test_refinex.py
 tests/test_refdenmod.py
 tests/test_fscadd_isolation.py
+tests/test_review045_refine.py
 tests/test_refine_report_mask.py
 tests/test_denmod.py
 tests/test_denmod_ml.py
@@ -178,6 +189,7 @@ tests/test_mask_tighten.py
 tests/test_small_particle_mask.py
 tests/test_tomo_trajectory.py
 tests/test_tomo_ctf.py
+tests/test_tomo_ctf_chunks.py
 tests/test_tomo_ctf_identifiable.py
 tests/test_tomo_refine_band.py
 tests/test_tomo_refine_local_search.py
@@ -186,6 +198,9 @@ tests/test_tomo_denovo.py
 tests/test_tomo_polish_confirm.py
 tests/test_oom_retry.py
 tests/test_mps_watchdog.py
+tests/test_mps_memory_plan.py
+tests/test_mps_paths.py
+tests/test_mps_oom.py
 tests/test_mapcheck.py
 tests/test_cli_jobs.py
 tests/test_cli_help.py
@@ -255,10 +270,12 @@ tests/test_scale_parity.py
 tests/test_import_inputs.py
 tests/test_multibody_null.py
 tests/test_class2d_null.py
+tests/test_class2d_resolution.py
 tests/test_register_null.py
 tests/test_fsc_rule.py
 tests/test_fsc_weight.py
 tests/test_fsc_scale.py
+tests/test_review_numerics.py
 tests/test_import_optics.py
 tests/test_cryosparc_optics.py
 tests/test_voltools_utils.py
@@ -276,7 +293,10 @@ tests/test_refocus_particle_ctf.py
 tests/test_view_frame.py
 tests/test_free_sizing.py
 tests/test_gpu_memory_box.py
+tests/test_linalg_library.py
 tests/test_tomo_align_nogold.py
+tests/test_tomo_align_solve.py
+tests/test_tomo_half_isolation.py
 tests/test_goldmask.py
 tests/test_tomo_skip_series.py
 tests/test_tomo_reject.py
@@ -296,6 +316,7 @@ tests/test_tomo_specificity.py
 tests/test_helical_classes.py
 tests/test_helical_fsc.py
 tests/test_helical_symmetry.py
+tests/test_helical_rise_lists.py
 tests/test_helical_seeds.py
 tests/test_helindex.py
 tests/test_helindex_job.py
@@ -308,6 +329,7 @@ tests/test_helsearch_model.py
 tests/test_helspectra.py
 tests/test_helsym_job.py
 tests/test_best_micrographs.py
+tests/test_micrograph_subset.py
 tests/test_report.py
 tests/test_deposition.py
 tests/test_onedep.py
@@ -331,19 +353,24 @@ tests/test_placegeom.py
 tests/test_placegeom_trace.py
 tests/test_placemol.py
 tests/test_placemol_alpha.py
+tests/test_placerender_frames.py
 tests/test_tiltgeom.py
 tests/test_dashboard_load.py
+tests/test_review_server.py
 tests/test_dashboard_requests_js.py
 tests/test_dashboard_open.py
 tests/test_dashboard_multiproject.py
 tests/test_dashboard_recovery.py
 tests/test_dashboard_start.py
+tests/test_project_open_errors.py
 tests/test_dashboard_start_options.py
+tests/test_webapp_parts.py
 tests/test_dashboard_speed.py
 tests/test_numlabels.py
 tests/test_interfaces.py
 tests/test_ligandreport.py
 tests/test_ligand_ccd.py
+tests/test_rdkit_default.py
 tests/test_modelval_checks.py
 tests/test_leumin_review.py
 tests/test_leumin_review_r2.py
@@ -355,11 +382,13 @@ tests/test_modelmap_hand.py
 tests/test_model_cache_files.py
 tests/test_fit_ungraded.py
 tests/test_seqmodel.py
+tests/test_seqmodel_search.py
 tests/test_unexplained.py
 tests/test_fragassign.py
 tests/test_studio.py
 tests/test_molcolor.py
 tests/test_studiocmd.py
+tests/test_studiosel.py
 tests/test_studiosuggest.py
 tests/test_studio_iflabels.py
 tests/test_studiogeom.py
@@ -384,6 +413,7 @@ tests/test_studio_movie.py
 tests/test_studio_emdb.py
 tests/test_studio_clip.py
 tests/test_studio_states.py
+tests/test_studio_traces.py
 tests/test_studio_ligsite.py
 tests/test_studio_scripts.py
 tests/test_chain_gpu_memory.py
@@ -404,11 +434,20 @@ tests/test_reconstruct.py::test_box_px_is_the_working_box
 tests/test_reconstruct.py::test_out_of_memory_at_pad_2_reconstructs_at_pad_1_without_its_shells_grid
 tests/test_reconstruct.py::test_scales_of_the_poses_are_kept_in_its_table
 tests/test_reconstruct.py::test_soft_pass_releases_the_hard_volumes_before_refining
+tests/test_reconstruct.py::test_maps_at_fixed_poses_carry_the_band_of_their_poses
+tests/test_reconstruct.py::test_poses_band_walks_to_the_refinement_behind_the_poses
+tests/test_reconstruct.py::test_every_map_at_fixed_poses_sets_its_band
 tests/test_valueplot.py
 tests/test_subparticles.py::test_geometry_counts_and_positions
+tests/test_subparticles.py::test_windows_outside_the_parent_box_are_zero
 tests/test_subtract.py::test_remove_inside_mask
 tests/test_subtract.py::test_model_box_past_the_edge
 tests/test_subtract.py::test_mask_edge
+tests/test_subtract.py::test_subtract_refuses_poses_of_another_half_split
+tests/test_subtract.py::test_subtract_refuses_to_subtract_twice
+tests/test_subtract.py::test_symexpand_keeps_the_particle_scale
+tests/test_subtract.py::test_subtract_at_local_refine_poses_models_the_rest_at_its_starting_poses
+tests/test_subtract.py::test_subtract_at_a_local_refine_whose_reference_is_a_sharpen_job
 tests/test_subtract.py::test_revert_gives_back_the_originals
 tests/test_subtract.py::test_recentred_map_matches_the_masks_fractional_frame_shift
 tests/test_subtract.py::test_revert_from_a_region_frame
@@ -425,6 +464,11 @@ tests/test_subtract.py::test_writers_rows_in_micrograph_order_and_errors
 tests/test_subtract.py::test_rotational_disks
 tests/test_subtract.py::test_half_split_owner_behind_a_sharpened_map
 tests/test_covmodes.py
+tests/test_covariance_reconstruction.py
+tests/test_covariance_ranked.py
+tests/test_covariance_signal.py
+tests/test_modemaps_kernel.py
+tests/test_modes_m_review.py
 tests/test_ctfrefine_oom.py
 tests/test_map_contrast.py
 tests/test_import_contrast.py
@@ -435,6 +479,7 @@ tests/test_startinfo.py
 tests/test_terms.py
 tests/test_api_plan.py
 tests/test_api_data.py
+tests/test_surface_checks.py
 tests/test_dashboard_nav.py
 tests/test_dashboard_connections.py
 tests/test_live3d_evidence.py
@@ -447,6 +492,7 @@ tests/test_affected_tests.py
 tests/test_denmod_independent.py
 tests/test_csbench_grid_rotation.py
 tests/test_autoselect_split.py
+tests/test_autoselect_evidence.py
 tests/test_class_quality.py
 tests/test_small_selection.py
 tests/test_pick_threshold_rules.py
@@ -463,6 +509,7 @@ tests/test_tomo_class2d.py
 tests/test_tomo_modes.py
 tests/test_symalign.py
 tests/test_tm2d_ghosts.py
+tests/test_tm2d_envelope.py
 tests/test_live_tm_panel.py
 tests/test_tomoview_live.py
 tests/test_tomoview_kpis_js.py
@@ -483,6 +530,8 @@ tests/test_edited_model_download.py
 tests/test_frontend_review.py
 tests/test_security_review.py
 tests/test_dashboard_hardening.py
+tests/test_dashboard_route_rules.py
+tests/test_dashboard_risky_calls.py
 tests/test_serve_rules.py
 tests/test_safeload_scan.py
 tests/test_known_host.py
@@ -500,6 +549,7 @@ tests/test_tomohandpick_api.py
 tests/test_pick_job_types.py
 tests/test_tomo_pick_membrane.py
 tests/test_e2e_bench_config.py
+tests/test_e2_panel_pixel.py
 tests/test_e2e_bench_review.py
 tests/test_edge_bench.py
 tests/test_sharpen_consistency.py
@@ -513,6 +563,8 @@ tests/test_ci_coverage.py
 tests/test_license_headers.py      # (the --check part runs once the headers are applied: the release cut)
 tests/test_registry.py
 tests/test_angdist.py
+tests/test_angdist_plot.py
+tests/test_angdist_review.py
 tests/test_boxer.py
 tests/test_classviews.py
 tests/test_ctfrefine.py
@@ -529,6 +581,7 @@ tests/test_frame_window.py
 tests/test_fscset.py
 tests/test_fused_fallback.py
 tests/test_gain_estimate.py
+tests/test_gain_eval_verdicts.py
 tests/test_global_sym.py
 tests/test_helical_filament.py
 tests/test_filament_junk.py
@@ -560,6 +613,7 @@ tests/test_sharpen.py
 tests/test_specstore.py
 tests/test_symmetry.py
 tests/test_helical_relax.py
+tests/test_helical_isolation.py
 tests/test_symrelax.py::test_relax_copies_are_cosets_and_refusals
 tests/test_symrelax.py::test_relax_to_an_axis_off_z_turns_the_frame
 tests/test_tomo_dose_gauge.py
@@ -613,6 +667,7 @@ tests/test_charts_shared.py
 tests/test_warp_geometry.py
 tests/test_cubic_voxels.py
 tests/test_structor_bond_ids.py
+tests/test_structor_view.py
 # training code of the shipped networks (training/, docs/training.md): seconds each on the CPU
 tests/test_training_picknet.py
 tests/test_training_regions.py
@@ -622,4 +677,31 @@ tests/test_training_structor.py
 tests/test_review_smalls.py
 tests/test_start_scale_band.py
 tests/test_tutorial_refused.py
+tests/test_tutorial_sources.py
 tests/test_retired_rerun.py
+tests/test_livegraph.py
+tests/test_jobgraph.py
+tests/test_jobgraph_js.py
+tests/test_live_js.py
+tests/test_livequota.py
+tests/test_mergepicks.py
+tests/test_web_stamps.py
+tests/test_viewer_warmup.py
+tests/test_volume_parts.py
+tests/test_script_parts.py
+tests/test_modelzone_level.py
+tests/test_page_leaks_js.py
+tests/test_first_request_js.py
+tests/test_modparts.py
+tests/test_last_iteration.py
+tests/test_class_evidence.py
+tests/test_structor_precision_coverage_bands.py
+tests/test_structor_lowres_eval.py
+tests/test_structor_v2.py
+tests/test_structor_context.py
+tests/test_intelgpu.py
+tests/test_map_sigma.py
+tests/test_zonebatch.py
+tests/test_read_pieces.py
+tests/test_extract_window.py
+tests/test_tm2d_refine_budget.py

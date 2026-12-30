@@ -26,7 +26,7 @@ about 700 to 1,000 Å (tau paired helical filaments: 4.75 Å and $-1.1°$ give 7
 - the layer lines of the segments' power spectra show the rise (the meridional line at 1/4.75 Å) but not the twist:
   the twist puts lines at multiples of $1 / (2 d)$, finer than the Fourier sampling of segments a few hundred Å long.
   On tau paired helical filaments (EMPIAR-10230) the index found the 4.77 Å line and listed rises of 4.75 to 4.79 Å
-  with twists of 20 to 27°, never the $-1.1°$ of the deposited map;
+  with twists of 20 to 27°, never the $-1.1°$ of the deposited map ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/amyloidinitialmodel-tau-phf.md));
 - a lattice or cylinder start of a helical refinement needs the twist, and a cylinder carries no cross-section.
 
 **AmyloidInitialModel** (*Amyloid initial model from 2D classes*) builds the first 3D map from the 2D class averages of
@@ -72,11 +72,12 @@ On tau paired helical filaments (EMPIAR-10230, 150 micrographs; 24 classes of 31
 found a crossover of 780 Å, against 776 Å for the deposited map EMD-0259 (2.37 Å / 179.45° as a pseudo-2<sub>1</sub>
 screw), in 7.5 minutes on one GPU. Its cross-section was an elongated two-lobed density whose correlation with
 EMD-0259's central section was 0.39 at 12 Å and 0.57 at 20 Å (a phase-randomised control: 0.22 and 0.33). The class
-averages fit the deposited cross-section's projections worse than this one's, so the classes themselves limit it.
+averages fit the deposited cross-section's projections worse than this one's, so the classes themselves limit it
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/amyloidinitialmodel-tau-phf.md)).
 
 A helical refinement of the same segments from this start, with the pseudo-2<sub>1</sub> screw fixed, reached 4.91 Å
 (half-map FSC 0.143; against EMD-0259 the FSC fell to 0.5 at 19 Å), and its central section shows the two C-shaped
-protofilaments of the deposited map.
+protofilaments of the deposited map ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/amyloidinitialmodel-tau-phf.md)).
 
 ## The algorithm
 
@@ -108,7 +109,13 @@ protofilaments of the deposited map.
    kept), the other half then aligned afresh to that $S$. The starts are the same at every crossover (common random
    numbers), so the curve compares crossovers, not starts; the spread of the held-out score over the starts sets when
    another crossover counts as nearly as good (within two standard deviations: the job warns). The best is refined in
-   steps of a fifth. The fit's own (in-sample) score keeps rising past the true crossover, because a class then spans
+   steps of a fifth. The same score of the same classes with the Fourier phases of every class image randomised
+   (each class keeps approximately its power spectrum, so its smoothness along and across the axis, and loses the turning) is the null
+   model, the mean of three draws. The best crossover is scored again from other random starts and compared with it:
+   when the difference is within eight times the spread of the two scores over random starts (a threshold calibrated on synthetic and real class sets, not a significance level), the job warns that the classes do not show
+   the filament turning and gives the scores and the number of classes; the refinement of `then_refine` is queued
+   all the same. Rows in a random order, the first null tried, also destroy the smoothness along the axis, which any
+   model partly explains, so classes of smooth noise beat it. While the best lies at the edge of the range, the grid grows by a step past it. The fit's own (in-sample) score keeps rising past the true crossover, because a class then spans
    fewer angles and $S$ bends to fit it; this is why the crossover is scored on held-out classes.
 6. The map: $S$ turned by $\theta(z)$ slice by slice on the grid of `map_box` / `map_apix`.
 
@@ -130,7 +137,9 @@ this implementation's own choice.
 | `rise_a` | 4.75 | Distance between cross-sections (Å; 4.75 for cross-β amyloids). |
 | `crossover_a`, `twist_deg` | 0, 0 | The crossover (Å), or the twist (°) instead; 0 for both: the crossover is searched. |
 | `hand` | left | The twist's sign: left ($\Omega < 0$) or right. |
-| `crossover_min_a`, `crossover_max_a`, `crossover_step_a` | 400, 1600, 50 | The search's range and coarse step (Å). |
+| `crossover_min_a`, `crossover_max_a`, `crossover_step_a` | 150, 1600, 50 | The search's range and coarse step (Å); the range grows by one step at a time (down to 100 Å, up to 2,400 Å) while the best crossover lies at its edge. |
+| `protofilaments` | 1 | The number of protofilaments the filament has, as the user states it. 2 reports the pseudo-2<sub>1</sub> screw (half the rise, 180° plus half the twist) for the second refinement. |
+| `then_refine` | off | `helical`: the job queues the helical refinement of its `particles` input from this map, the pseudo-2<sub>1</sub> refinement when `protofilaments` is 2, and a Sharpen of the last, once the crossover is found. |
 | `diameter_a` | 0 | The disc the cross-section lives in (Å; 0: 0.8 times the 2D classification's tube width, whose edge is a step in the class averages; without one, 0.75 times the box). |
 | `res_start_a`, `res_a` | 20, 0 | The resolution schedule (Å), from the first to the last over the first half of the rounds; `res_a` 0: 2.5 times the class averages' pixel size, at least 8 Å. |
 | `n_iter` | 30 | Rounds of reconstruction and alignment. |

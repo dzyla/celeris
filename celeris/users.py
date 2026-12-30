@@ -35,6 +35,7 @@ import hashlib
 import hmac
 import json
 import os
+import sys
 import secrets
 import socket
 import stat
@@ -63,7 +64,7 @@ NAME_MAX = 60
 LIST_ACTIONS = ("user.added", "user.changed", "user.disabled", "user.enabled", "user.password_reset",
                 "user.password_changed", "users.settings_changed", "users.confirmed", "project.handover")
 
-_cache: dict = {}                     # root -> (stat key, parsed list, sha)
+_cache: dict = {}                     # root -> (stat key, parsed list, sha, owner uid of the opened file)
 _state: dict = {}                     # root -> (stat key, catalog key, state)
 _lock = threading.Lock()
 
@@ -117,10 +118,13 @@ def _write_private(p: str, data: bytes, mode: int = 0o600):
 
 def _stat_key(p: str):
     try:
-        s = os.stat(p)
-        return (s.st_ino, s.st_mtime_ns, s.st_size)
+        k = _fd_key(os.stat(p))
     except OSError:
         return None
+    if _WINDOWS:                             # (its owner: a change of owner there changes no field of the stat, and
+        from . import winacl                 # the verdict on the list stayed cached - _read_raw adds the handle's)
+        k = k + (winacl.owner_sid(p),)
+    return k
 
 
 def canon(d: dict) -> bytes:
@@ -131,8 +135,17 @@ def sha_of(data: bytes | None) -> str | None:
     return None if data is None else hashlib.sha256(data).hexdigest()
 
 
+def _fd_key(st) -> tuple:
+    """What tells one state of a file from another: which file (device, inode), whose (uid), and when it or its
+    inode changed (mtime, ctime: a chown changes neither content nor mtime - the owner judged before stayed cached)."""
+    return (st.st_dev, st.st_ino, st.st_uid, st.st_mtime_ns, st.st_ctime_ns, st.st_size)
+
+
 def _read_raw(root: str) -> tuple[dict | None, str | None, object]:
-    """(list, SHA-256 of the file, stat key); (None, None, None) without a file. Cached by the file's stat."""
+    """(list, SHA-256 of the file, stat key); (None, None, None) without a file. Cached by the file's stat. The file
+    is opened once, never through a link, and its owner (owner_of) and stat key are those of the opened file: the
+    content, the key and the owner are of one file - read by path one after the other, a file moved away between the
+    read and the owner check passed as this account's."""
     p = path(root)
     key = _stat_key(p)
     if key is None:
@@ -140,20 +153,139 @@ def _read_raw(root: str) -> tuple[dict | None, str | None, object]:
     hit = _cache.get(root)
     if hit is not None and hit[0] == key:
         return hit[1], hit[2], key
+    uid = None
     try:
-        with open(p, "rb") as f:
-            raw = f.read()
+        fd = os.open(p, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0))
+        try:
+            st = os.fstat(fd)
+            key, uid = _fd_key(st), st.st_uid
+            if _WINDOWS:                            # (the owner of the opened file: its handle's security descriptor,
+                from . import winacl                # not the path's - another file could stand there by then)
+                uid = ("problem", winacl.owner_problem_fd(fd))
+                key = key + (winacl.owner_sid_fd(fd),)
+            with os.fdopen(os.dup(fd), "rb") as f:
+                raw = f.read()
+        finally:
+            os.close(fd)
         d = json.loads(raw)
         if not isinstance(d, dict):
             raise ValueError("not an object")
     except PermissionError:
         raise
-    except (OSError, ValueError) as e:
+    except FileNotFoundError:
+        return None, None, None
+    except (OSError, ValueError) as e:              # (a link in its place: ELOOP - unreadable, never followed)
         d = dict(version=VERSION, users=[], settings={}, unreadable=f"{type(e).__name__}: {e}")
         raw = b""
-    out = (key, d, sha_of(raw))
+    out = (key, d, sha_of(raw), uid)
     _cache[root] = out
     return out[1], out[2], key
+
+
+def owner_of(root: str, key):
+    """The owner of the list file _read_raw read under this stat key: its uid (Windows: ("problem", why its owner
+    is not this account - "" when it is)); None: not known - not that file any more, or it could not be opened."""
+    hit = _cache.get(root)
+    return hit[3] if hit is not None and hit[0] == key and len(hit) > 3 else None
+
+
+_WINDOWS = os.name == "nt"
+_fs_uid: dict = {}                    # (folder device, this uid) -> the uid files this account makes there show
+
+
+_probe_left: set = set()              # probe files that could not be removed: tried again at the next look
+
+
+def _probe_cleanup():
+    for tmp in list(_probe_left):
+        try:
+            os.remove(tmp)
+            _probe_left.discard(tmp)
+        except FileNotFoundError:
+            _probe_left.discard(tmp)
+        except OSError:
+            pass
+
+
+def _own_uid_there(d: str) -> int | None:
+    """The uid a file this account creates in folder d shows (a root-run dashboard on an NFS export that squashes root
+    writes as "nobody": its own list is not owned by uid 0). Asked only when a list's owner is not this uid; one
+    small file made and removed, once per file system. None when nothing can be made there (not this account's), and
+    in a view-only server, which writes nothing into a project (the list then counts as another account's). A probe
+    file that could not be removed is reported and removed at a later look."""
+    import stat as _stat
+    from .access import viewing
+    if not viewing():                               # (a view-only server removes nothing either)
+        _probe_cleanup()
+    try:
+        st = os.lstat(d)
+        if not _stat.S_ISDIR(st.st_mode):           # (a link in the folder's place: nothing is made through it)
+            return None
+        dev = st.st_dev
+    except OSError:
+        return None
+    k = (dev, os.getuid())
+    if k not in _fs_uid:
+        if viewing():
+            return None
+        import tempfile
+        try:
+            fd, tmp = tempfile.mkstemp(prefix=".owner-probe-", dir=d)
+        except OSError:
+            return None
+        try:
+            _fs_uid[k] = os.fstat(fd).st_uid
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+            try:
+                os.remove(tmp)
+            except OSError as e:
+                _probe_left.add(tmp)
+                print(f"[users] the owner check's file {tmp} could not be removed ({e}): it is tried again",
+                      file=sys.stderr, flush=True)
+    return _fs_uid.get(k)
+
+
+def _foreign(root: str, key) -> bool:
+    """The list read under `key`, or its folder, is not this OS account's (fail closed: an owner that cannot be read
+    is not this account's). POSIX: the uid of the opened list and of the .celeris folder (lstat) - this uid, or the
+    uid this account's own new files show in that folder. Windows: the owner in the security descriptor of the opened
+    list (its handle) and of the folder (winacl). Not seen: a share that shows every file as this account's (CIFS
+    mounted with uid=, an export squashing all users to one) - the owner tells nothing there (docs/multi-user.md)."""
+    own = owner_of(root, key)
+    if _WINDOWS:
+        from . import winacl
+        return not (isinstance(own, tuple) and own[1] == "") or bool(winacl.owner_problem(folder(root)))
+    if not hasattr(os, "getuid"):
+        return False
+    try:
+        me = os.getuid()
+        uid, fuid = own, os.lstat(folder(root)).st_uid
+        if uid is None or isinstance(uid, tuple):
+            return True
+        if uid == me and fuid == me:
+            return False
+        mine = _own_uid_there(folder(root))         # (only this account's writes can show: the folder is writable
+        return mine is None or uid != mine or fuid not in (me, mine)     # for it, and what it makes there shows so)
+    except OSError:
+        return True
+
+
+class State(dict):
+    """state()'s answer, with the parsed list it was judged on (`list`: not a key - the answer goes to pages, the list
+    holds password records). A login reads its user from this list (user_of): the record that logs in is from the
+    file whose owner and SHA-256 were judged, not from a second read that another file could answer."""
+    list: dict | None = None
+
+
+def user_of(st, name: str | None = None, uid: str | None = None) -> dict | None:
+    """The user of that name / id in the list state() judged (st)."""
+    us = (getattr(st, "list", None) or {}).get("users") or []
+    if uid is not None:
+        return next((u for u in us if u.get("id") == uid), None)
+    return next((u for u in us if _norm(u["name"]) == _norm(name)), None)
 
 
 def read(root: str) -> dict | None:
@@ -192,6 +324,8 @@ def roster(d: dict | None) -> list[dict]:
 def _recorded_owner(st: dict, u: dict) -> bool:
     """While the list differs from the recorded one: u was an enabled owner / co-owner in the recorded roster, with
     the same password record (a role or password changed outside Celeris opens nothing)."""
+    if st.get("foreign"):       # a list (or its folder) another OS account wrote: nobody's login - the recorded roster
+        return False            # is read from the same folder's catalog, which that account could write as well
     for r in st.get("recorded_roster") or []:
         if r.get("id") == u.get("id"):
             return (r.get("role") in OWNERS and not r.get("disabled") and u.get("role") in OWNERS
@@ -246,41 +380,56 @@ def _recorded_cached(root: str):
     return out
 
 
+def _folder_key(root: str):
+    """The .celeris folder's identity and owner (not its times: every file written there changes them)."""
+    try:
+        st = os.lstat(folder(root))
+        k = (st.st_dev, st.st_ino, st.st_uid, st.st_mode)
+    except OSError:
+        return None
+    if _WINDOWS:
+        from . import winacl
+        k = k + (winacl.owner_sid(folder(root)),)
+    return k
+
+
 def state(root: str) -> dict:
     """{on, users (enabled ones), mismatch, missing, sha, recorded, timeout_min, unreadable}: on = the project has a
-    user list (logins apply); mismatch = the file is not the one the audit trail last recorded, or not this account's
-    (changed outside Celeris: only owners / co-owners recorded as such log in until one confirms); missing = the trail's
+    user list (logins apply); mismatch = the file is not the one the audit trail last recorded (changed outside
+    Celeris: only owners / co-owners recorded as such log in until one confirms), or not this account's (foreign: no
+    one logs in - the account that runs the project writes the list, `celeris handover` makes it this one); missing = the trail's
     last list holds users but the file is gone, unreadable or empty (no one logs in until it is restored or `celeris
     users confirm` records its removal). The trail is always read (a removed .celeris folder must not switch logins
     off): cached on the catalog file's stat, at most every TRAIL_MIN_S; the result on both stats."""
     root = os.path.abspath(root)
-    key = (_stat_key(path(root)), _catalog_key(root))
+    key = (_stat_key(path(root)), _catalog_key(root), _folder_key(root))
     with _lock:
         hit = _state.get(root)
     if hit is not None and hit[0] == key and time.monotonic() - hit[1] < 30.0:
         return hit[2]
     try:
-        d, sha, _ = _read_raw(root)
+        d, sha, lkey = _read_raw(root)
         unreadable = (d or {}).get("unreadable")
     except PermissionError:
-        d, sha, unreadable = dict(users=[]), None, "no permission to read the user list (another OS account owns it)"
+        d, sha, lkey = dict(users=[]), None, None
+        unreadable = "no permission to read the user list (another OS account owns it)"
     any_rec, rec_sha, last = _recorded_cached(root)
     users = [u for u in (d or {}).get("users") or []]
     expected = bool(any_rec and (last or {}).get("roster"))      # the trail's last list has users
     missing = expected and (d is None or not users or bool(unreadable))
-    foreign = False
-    if d is not None and hasattr(os, "getuid"):
-        try:
-            foreign = os.stat(path(root)).st_uid != os.getuid()  # (written by another account: not this list)
-        except OSError:
-            pass
+    # written by another account: not this account's list. The list is written by the account that runs the project
+    # only (_service_only; a handover writes a new folder), so no login counts on such a list: a folder anyone made,
+    # named by a request (X-Celeris-Project), passed the dashboard's password with its own users and was served, its
+    # "owner" holding the dashboard right
+    foreign = bool(users) and _foreign(root, lkey)
     on = bool(users) or missing or bool(unreadable and d is not None)
-    st = dict(on=on, users=len([u for u in users if not u.get("disabled")]), sha=sha, recorded=rec_sha,
+    st = State(on=on, users=len([u for u in users if not u.get("disabled")]), sha=sha, recorded=rec_sha,
               mismatch=bool(users and (sha != rec_sha or foreign)), foreign=foreign, missing=missing,
               unreadable=unreadable, last_change={k: v for k, v in (last or {}).items() if k != "roster"} or None,
               recorded_roster=(last or {}).get("roster") or [],
               timeout_min=float(((d or {}).get("settings") or {}).get("session_timeout_min") or 0),
               project=os.path.basename(root.rstrip("/")) or root)
+    st.list = d
     with _lock:
         _state[root] = (key, time.monotonic(), st)
     return st
@@ -291,6 +440,7 @@ def forget(root: str):
         _state.pop(os.path.abspath(root), None)
         _trail.pop(os.path.abspath(root), None)
         _has.pop(os.path.abspath(root), None)
+        _logins.pop(os.path.abspath(root), None)
     _cache.pop(os.path.abspath(root), None)
 
 
@@ -339,7 +489,9 @@ def has_users(root: str) -> bool:
             _has[root] = [time.monotonic(), v, False]
         return v
     if go:
-        threading.Thread(target=_has_refresh, args=(root,), daemon=True, name="has-users").start()
+        import contextvars                          # (with the request's context: a view-only server's look writes
+        ctx = contextvars.copy_context()            # nothing into the project on this thread either)
+        threading.Thread(target=ctx.run, args=(_has_refresh, root), daemon=True, name="has-users").start()
     return h[1]
 
 
@@ -565,9 +717,11 @@ def update_user(project, uid: str, by: dict | None = None, **changes) -> dict:
         return public(u)
 
 
-def set_password(project, uid: str, new: str, old: str | None = None, by: dict | None = None) -> dict:
+def set_password(project, uid: str, new: str, old: str | None = None, by: dict | None = None,
+                 full: dict | None = None) -> dict:
     """A user's password: changed by the user (old given and checked) or reset by an owner (old None: the caller has
-    checked the owner's right). Every session of that user ends."""
+    checked the owner's right). Every session of that user ends. full: filled with the record as this change wrote it
+    (the caller's new session is of this change, not of a list read again after it)."""
     project = _project(project)
     _check_new_password(new)
     _service_only(project.root)
@@ -584,6 +738,8 @@ def set_password(project, uid: str, new: str, old: str | None = None, by: dict |
         u.pop("needs_reset", None)
         _commit(project, d, "user.password_changed" if old is not None else "user.password_reset",
                 dict(user=u["id"], name=u["name"]))
+        if full is not None:
+            full.update(json.loads(json.dumps(u)))
         return public(u)
 
 
@@ -643,16 +799,18 @@ def get(root: str, uid: str) -> dict | None:
     return next((u for u in users_of(root) if u.get("id") == uid), None)
 
 
-def authenticate(root: str, name: str, password: str) -> dict | None:
+def authenticate(root: str, name: str, password: str, client: str = "") -> dict | None:
     """The enabled user of that name whose password this is (in a mismatch state only owners / co-owners), else None
-    (the same time either way: a wrong name costs a hash too)."""
+    (the same time either way: a wrong name costs a hash too). client: the address the try came from - wrong passwords
+    are counted per name and address, so the waits slow the source that guesses and nobody else: counted per name
+    alone, one wrong try a minute from anywhere kept a user out, the right password refused with the rest."""
     root = os.path.abspath(root)
-    key = (root, _norm(name))
+    key = (root, _norm(name), str(client or ""))
     n, last = _fails.get(key, (0, 0.0))
     if n >= FAIL_FREE and time.time() - last < min(FAIL_MAX_WAIT_S, 2.0 ** (n - FAIL_FREE)):
-        return None                                 # (too many wrong passwords for this name: wait, whatever is sent)
-    st = state(root)
-    u = find(root, name)
+        return None                                 # (too many wrong passwords for this name from there: wait)
+    st = state(root)                                # (one snapshot: the user is read from the list that was judged)
+    u = user_of(st, name=name)
     ok = check_password(u, password) if u else check_password({}, password)
     if ok and u and not u.get("disabled") and not st["missing"] and not (st["mismatch"] and not _recorded_owner(st, u)):
         _fails.pop(key, None)
@@ -663,7 +821,7 @@ def authenticate(root: str, name: str, password: str) -> dict | None:
     return None
 
 
-_fails: dict = {}                     # (root, name) -> (wrong passwords in a row, time of the last)
+_fails: dict = {}                     # (root, name, client address) -> (wrong passwords in a row, time of the last)
 FAIL_FREE = 5                         # after this many in a row, each try waits 1, 2, 4 ... s (at most FAIL_MAX_WAIT_S)
 FAIL_MAX_WAIT_S = 60.0
 
@@ -738,7 +896,8 @@ def _mac(key: bytes, payload: str) -> str:
 
 def make_token(root: str, u: dict, now: float | None = None, issued: float | None = None) -> str:
     now = time.time() if now is None else now
-    payload = f"{u['id']}.{int(u.get('gen') or 1)}.{int(issued or now)}.{int(now)}"
+    issued = max(int(issued or now), not_before(root, u["id"]))    # (a login in the second of a logout is a new session)
+    payload = f"{u['id']}.{int(u.get('gen') or 1)}.{issued}.{int(max(now, issued))}"
     return payload + "." + _mac(session_key(root), payload)
 
 
@@ -756,17 +915,61 @@ def read_token(root: str, token: str, now: float | None = None) -> tuple[dict | 
     if not hmac.compare_digest(mac.encode("utf-8", "replace"), _mac(session_key(root), payload).encode()):
         return None, False, 0
     st = state(root)
-    u = get(root, uid)
+    u = user_of(st, uid=uid)
     if u is None or u.get("disabled") or int(u.get("gen") or 1) != int(gen) or st["missing"]:
         return None, False, 0
     if st["mismatch"] and not _recorded_owner(st, u):
         return None, False, 0
-    if now - issued > SESSION_DAYS * 86400:
+    if now - issued > SESSION_DAYS * 86400 or issued < not_before(root, uid):      # (logged out since: end_sessions)
         return None, False, 0
     t = st["timeout_min"]
     if t and now - last > t * 60:
         return None, False, 0
     return u, bool(t) and now - last > REFRESH_S, issued
+
+
+_logins: dict = {}                    # root -> (logins.json stat key, its content)
+
+
+def _logins_cached(root: str) -> dict:
+    p = path(root, LOGINS)
+    key = _stat_key(p)
+    with _lock:
+        hit = _logins.get(root)
+    if hit is not None and hit[0] == key:
+        return hit[1]
+    d = logins(root) if key is not None else {}
+    d = d if isinstance(d, dict) else {}
+    with _lock:
+        _logins[root] = (key, d)
+    return d
+
+
+def not_before(root: str, uid: str) -> int:
+    """Sessions of this user issued before this time (s) have ended (end_sessions); 0: none ended."""
+    try:
+        return int((_logins_cached(os.path.abspath(root)).get(uid) or {}).get("not_before") or 0)
+    except (TypeError, ValueError, AttributeError):
+        return 0
+
+
+def end_sessions(root: str, u: dict):
+    """Logout: every session of this user issued so far ends (in every browser: the cookie is a signed token, no
+    record of one session is kept). Its time is kept beside the last login (logins.json: not part of the list, so the
+    list's hash does not change with a logout); a password change ends them through the list (gen)."""
+    root = os.path.abspath(root)
+    p = path(root, LOGINS)
+    with _locked(root):
+        try:
+            with open(p, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            d = {}
+        d = d if isinstance(d, dict) else {}
+        d[u["id"]] = dict(d.get(u["id"]) or {}, not_before=int(time.time()) + 1)
+        _write_private(p, json.dumps(d, indent=1).encode())
+    with _lock:
+        _logins.pop(root, None)
 
 
 def note_login(root: str, u: dict, client: str | None = None):
@@ -778,7 +981,8 @@ def note_login(root: str, u: dict, client: str | None = None):
                 d = json.load(f)
         except (OSError, ValueError):
             d = {}
-        d[u["id"]] = dict(t=time.time(), client=client or "")
+        d = d if isinstance(d, dict) else {}
+        d[u["id"]] = dict(d.get(u["id"]) or {}, t=time.time(), client=client or "")      # (not_before kept)
         with contextlib.suppress(OSError):
             _write_private(p, json.dumps(d, indent=1).encode())
 
@@ -1023,10 +1227,11 @@ def cli(argv) -> int:
     if a.what == "list":
         st = state(root)
         print(f"{root}: " + ("logins on" if st["on"] else "no users (no login)")
-              + (" - THE LIST WAS CHANGED OUTSIDE CELERIS (confirm it)" if st["mismatch"] else "")
+              + (" - THE LIST BELONGS TO ANOTHER OS ACCOUNT (no login until `celeris handover`)" if st.get("foreign")
+                 else " - THE LIST WAS CHANGED OUTSIDE CELERIS (confirm it)" if st["mismatch"] else "")
               + (" - THE LIST IS MISSING (confirm to go on without users)" if st["missing"] else ""))
         last = logins(root)
-        for u in users_of(root):
+        for u in (getattr(st, "list", None) or {}).get("users") or []:       # (the list that was judged above)
             t = (last.get(u["id"]) or {}).get("t")
             print(f"  {u['id']:<4} {u['name']:<24} {ROLE_NAMES.get(u['role'], u['role']):<9} "
                   f"{'sign ' if can(u, 'sign') else '     '}{'remove ' if can(u, 'remove') else '       '}"

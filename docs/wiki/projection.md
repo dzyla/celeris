@@ -143,9 +143,9 @@ projection of a map darkened towards its edges, and a reconstruction is darkened
 the factor is 0.81 at the box edge; at pad 1 it is 0.41. The correction divides it out: before a map is transformed
 for projection, and after a reconstruction is transformed back.
 
-On simulated 96³ maps of blobs, the projection error against pad 4 drops from 10 % to 3.5 % with the correction at pad
-2 (20 % at pad 1 without it), the reconstruction error from 7.7 % to 3.1 % at pad 2 and from 25 % to 11 % at pad 1. Pad
-2 alone does most of the work, so the refinements leave the correction off at pad 2 (Refine3D's `grid_correct`, off
+On a simulated map of blobs, the correction brings the projection error against pad 4 at pad 2 below its value
+without the correction and below 5 %, and keeps it below 30 % at pad 1 (measured by
+tests/test_abinitio.py::test_volume_padding_and_gridding). Pad 2 alone does most of the work, so the refinements leave the correction off at pad 2 (Refine3D's `grid_correct`, off
 by default) and always turn it on at pad 1, which they fall back to when the pad-2 volumes do not fit in GPU memory
 (box 512 in 16 GB). Ab initio leaves it off. Trilinear interpolation on a 2× padded grid is the scheme of RELION
 (Scheres 2012); gridding with a Kaiser-Bessel kernel and density compensation is the more accurate alternative

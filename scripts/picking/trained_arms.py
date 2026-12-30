@@ -402,7 +402,7 @@ def threshold(nets, samples, held, d, tta=False):
             v = F.max_pool2d(prob[None, None], 2 * r + 1, 1, r)[0, 0]
             h, w = prob.shape
             sc.append(v[ij[:, 1].clip(0, h - 1), ij[:, 0].clip(0, w - 1)].cpu().numpy())
-    return float(np.quantile(np.concatenate(sc), 1 - pn.RECALL)) if sc else pn.GENERAL_THRESHOLD
+    return float(np.quantile(np.concatenate(sc), 1 - pn.RECALL)) if sc else pn.TRAINED_FALLBACK_THRESHOLD
 
 
 def pick(data: Data, nets, th, stems, tta=False, two=False):

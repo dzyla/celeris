@@ -684,13 +684,13 @@ def run_attribute_gains(project: Project, job, log=print) -> dict:
     reported = [r for r in (_resolution(project, j) for j in refs) if r]
     max_res = float(s.max_res_a) or (0.85 * min(reported) if reported else 0.0)
     max_res = max(max_res, 2.0 * float(meta[0]["src"].apix))
-    from .symalign import applied_sym, move_volume, weak_moves
-    # A refinement whose weak symmetry check imposed its group in a new frame moved its map and poses (weak_moves; []
-    # for every other refinement): each state's poses, the starting mask and each refinement's half maps are taken
-    # into the final refinement's frame by the moves made after them, in chain order.
+    from .symalign import applied_sym, frame_moves, move_volume
+    # A refinement whose symmetry check (weak or passed) or relaxation took its map and poses into a new frame
+    # (frame_moves; [] for every other refinement): each state's poses, the starting mask and each refinement's half
+    # maps are taken into the final refinement's frame by the moves made after them, in chain order.
     to_final = {final.id: []}
     for prev, _, child in reversed(chain):
-        to_final[prev.id] = weak_moves(project.summary_of(child)) + to_final.get(child.id, [])
+        to_final[prev.id] = frame_moves(project.summary_of(child)) + to_final.get(child.id, [])
     sym = str(s.sym or applied_sym(project, final)).strip().upper()
     syms = {applied_sym(project, j) for j in refs}
     if any(float(j.params.get("helical_rise_a") or 0) > 0 for j in refs):

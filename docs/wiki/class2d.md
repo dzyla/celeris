@@ -136,7 +136,7 @@ that a single best angle would not.
 1. **Load once.** The particles are read in the background, normalised by the mean and standard deviation of their
    background, masked with a soft circle of `diameter_a`, Fourier-transformed and cropped to the working box (Nyquist at
    `max_res_a`; never at the data's own Nyquist, whose last shells carry only interpolation artefacts).
-   Classification starts after the first 20,000 particles; only full passes wait for the rest.
+   Classification starts after the first 20,000 particles (400 per class when that is more); only full passes wait for the rest.
 2. **Start.** Each class is the CTF-corrected, unaligned average of a random subset of particles, low-passed to 30 Å;
    the noise starts as the particles' mean power spectrum. Fixed-pixel artefacts (Fourier pixels with more than 2.5
    times their shell's mean power) are zeroed. With `init_refs`, chosen classes start from given images instead.
@@ -151,12 +151,14 @@ that a single best angle would not.
    drawn from a pool of the first particles in load order that grows by a quarter of a subset per draw, so that the same
    seed gives the same classes however fast the stacks are read. The last iterations are full passes over every
    particle: 6 for up to 50,000 particles, 3 up to 500,000, 2 above (on the largest sets a third while more than 10 %
-   still change class). The total is 25 iterations unless `n_iter` says otherwise.
+   still change class). A Class2D job makes 25 iterations unless `n_iter` says otherwise (preset **More iterations (40)**). On
+   the filament segments of EMPIAR-10031, 40 iterations left the alignment at a coarser class resolution estimate than
+   25 iterations did, with fewer classes finer than 20 Å, in each of three seeds.
 5. **E-step**, one thread per GPU pulling batches from a queue, the two half sets one after the other. The rotated
    classes are made once per iteration on 2× upsampled images. For a batch, the cross-correlation with every rotated
    class at every shift is two complex matrix products, because the shift phase is separable,
-   $e^{-2\pi i (k_x t_x + k_y t_y)/L} = E_x(k_x, t_x)\, E_y(k_y, t_y)$: the sum over $k_x$ is done for all $t_x$ in
-   the first product, the sum over $k_y$ for all $t_y$ in the second. Then the posteriors, soft or hard.
+   $e^{-2\pi i (k_x t_x + k_y t_y)/L} = E_x(k_x, t_x)\, E_y(k_y, t_y)$: the sum over $k_y$ is done for all $t_y$ in
+   the first product, the sum over $k_x$ for all $t_x$ in the second. Then the posteriors, soft or hard.
 6. **Local refinement** (hard poses). The global search runs at twice the angular step; for each image's 2 best
    classes a local search follows at a quarter of that step over ±1 coarse step and half-step shifts, and the class
    sums are made by rotating each image directly at its fine pose. With `preserve_rare`, more candidate classes are
@@ -185,11 +187,11 @@ aligning finer than the online batches did.
 
 {{code celeris.engine.Classifier2D._iter_settings}}
 
-The E-step and M-step of one batch. `q` is the noise- and CTF-weighted conjugate image, `z` it times the $x$ shift
+The E-step and M-step of one batch. `q` is the noise- and CTF-weighted conjugate image, `z` it times the $y$ shift
 phases; the two `torch.matmul` calls are the separable cross-correlation, `ll = 2 CC - d` the log-likelihood, and the
 `hard_pose` branch takes the best pose per class. The last loop is the M-step as transposed products (`numer`, `dm2`).
 
-{{code celeris.engine.Classifier2D._batch}}
+{{code celeris.engine.Classifier2D._batch_all}}
 
 The rest of an iteration: the noise from the residual, the half-set FRC turned into $\tau^2$ (`ssnr0`, then the
 running minimum `cummin`), the Wiener solve `ft = num_k * tau2f / (den_k * tau2f + sig)`, re-centring and reseeding.
@@ -244,7 +246,7 @@ behind the classification; the 2D alignments are not used.
 | `keep_duplicates` | off | Keep particles picked twice (centres closer than half the picking diameter on one micrograph). Off removes them, since duplicates in different half sets inflate the class resolution. |
 | `gpus` | auto | auto (one free GPU), any:2 (two free), all, or a list such as 0,2. |
 | `scratch` | auto | Copy the particle stacks to the scratch disk: auto (when they are on another file system), on, off. |
-| `stream` | off | Classify while Extract still runs: rounds on the particles so far (from 5,000, or 100 per class), each starting from the last round's classes, the final round on all particles. |
+| `stream` | off | Classify while Extract still runs: rounds on the particles so far (from 5,000 particles, or 100 per class when that is more), each starting from the last round's classes, the final round on all particles. |
 | `one_way` | off | Write the classes turned in plane to match the largest class, whose long axis is put horizontal; the particles' angles change by the same amount. |
 | `invert` | auto | Contrast. auto: a project's stack as written (Extract stores protein white); particles from outside a project are judged from their unaligned average; no: as stored; yes: inverted. |
 | `particle_scale` | off | Fit a contrast per particle for each hypothesis ($\max_a 2a\,CC - a^2 d = CC^2/d$), for variable stain or ice thickness. Off by default: on negative-stain data scored against a curated selection, full runs separated good from bad particles worse with it. |
@@ -254,6 +256,7 @@ behind the classification; the 2D alignments are not used.
 | `tilt_images` | 1 | Subtomogram particles only: 1 = each particle's tilt image nearest 0°; $n$ = the sum of its $n$ tilts nearest 0° (within 10°). |
 | `preserve_rare` | off | Validate small classes before replacing them, and keep the coarse class contributions outside the fine shortlist. Slower; for minority views or particle types (below). |
 | `align_cap` | on | The final full passes align no finer than the online batches did. Off: they follow the classes' resolution, which gives sharper averages on binned data at about 40 % more time, but not better-separated classes. |
+| `align` | both | What is aligned: both (every in-plane angle and shift); rotation (no shifts: every particle stays at its pick, the classes are not re-centred); shift (the in-plane angle fixed at 0); shift_membrane (the angle fixed so each particle's membrane normal points up, to the nearest angle of the search step; particles picked along a membrane, refused without the normals). A restricted search is cheaper and keeps the classes on the geometry the picks share. |
 | `max_shift_a` | 16 Å | How far a particle may move per iteration: shifts are searched around its last offset, at most this far. |
 | `max_trans_half` | 4 | At most this many shift steps each way (4: a 9 × 9 grid; the time grows with (2 × this + 1)²). |
 | `trans_div` | 4 | The shift step is the alignment resolution divided by this. |
@@ -286,31 +289,39 @@ celeris/engine.py); the job type does not expose them.
   sources weigh half each. Trained the same way with each set left out of both sources, it ranks the classes
   labelled good by hand above those labelled bad with an AUC of 0.97 (the median over 29 sets of each set's mean per-run AUC). Sorting by
   it, the user needs a median of 2 changes (90th percentile 7) to reach their own selection from the best cut through the
-  sorted gallery, against 4 (90th percentile 14) from the automatic Select's classes (66 runs). It is an order to look at,
+  sorted gallery, against 4 (90th percentile 14) from the automatic Select's classes (66 runs;
+[record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/class2d-quality-sort.md)). It is an order to look at,
   not a decision. The cut is the user's, and the Select job's automatic mode does not use it. A class of real
   particles the user does not want (a contaminant protein, the wrong complex) looks like a good class to the score
   and is not recognised as unwanted. Scores are computed when a Class2D finishes (seconds, on the CPU) and for an older
   job when its gallery is first opened; the API's `classes(sort="quality")` and the agent tools return them.
+- **Class facts.** For a Class2D finished with this version, the gallery can also sort the classes by three measured
+  numbers and write them on the class pictures (the facts switch). Signal is the class's gain, in nats, over
+  phase-randomised copies of its own particles (highest first). Neighbouring picks is the share of the class's particles
+  with another particle of the same job within 0.6 mask diameters on the same micrograph (lowest first), which is high for aggregates,
+  carbon edges and doubled picks. It is not measured for filament segments, which overlap by design. Straight edge is the share of the average's outer ring explained by one straight line,
+  as the R² of the fit (lowest first). The numbers are shown without a score or a rule: they say what was measured, and
+  the classes to keep are the user's choice. They are written when the job finishes (`class_evidence.json`) and read from
+  that file; a job made before has none, and its gallery shows no such columns. The API's `classes(sort="signal")`,
+  `"neighbours"` and `"edge"` return them.
 - **The log line per iteration** reports the alignment and reconstruction resolutions, the grids, the classes'
   resolution estimate, $\langle P_{max} \rangle$ (the mean largest posterior; near 1 = confident assignments) and the
   share of particles that changed class, which should settle to a few percent in the full passes.
 - **The classes are a sorting tool, not a measurement.** Their resolution is an internal SSNR estimate, not a
   gold-standard FSC. Judge a selection by what it gives in 3D ([[refine3d]]).
-- **The noise null and the signal column.** Images of pure noise also make classes, and their resolution looks like
-  that of real classes (6,000 simulated noise images, box 64 at 3 Å per pixel: 6.9-14.8 Å), because each half of a
-  class was aligned to the same reference (Henderson 2013). At the end of a run the last iteration is therefore
+- **The noise null and the signal column.** Images of pure noise also make classes, and their resolution estimate looks like
+  that of real classes, because each half of a class was aligned to the same reference (Henderson 2013). At the end of a run the last iteration is therefore
   repeated on up to 20,000 particles: each image, and a copy with its Fourier phases randomised and the particle mask
   applied again (the same power, no structure), is scored against the classes made from the other half of the
-  particles. The per-class median of the difference in log-likelihood is the class's *signal* column (nats). Pure
-  noise gave 0.5-5.9 nats per class; simulated particles at a signal-to-noise ratio of 0.05 gave 22-120 nats (6,000
-  particles) and 12-73 nats (24,000); beta-galactosidase (EMPIAR-10204, 3,992 particles, 50 classes) gave 21-311 nats.
+  particles. The per-class median of the difference in log-likelihood is the class's *signal* column (nats): near
+  zero for classes of pure noise, and larger for classes with structure.
   When every class stays below 10 nats, the job warns that no class holds signal, and so does an automatic Select of
-  its classes. The check costs three passes over at most 20,000 particles, 1-2 s on one GPU.
+  its classes. The check costs three passes over at most 20,000 particles.
 - **Repeats** (`seeds`) answer "is this particle reproducibly in a good class?" better than one run's posterior: a
   particle whose class changes between seeds is limited by noise.
 - **With `preserve_rare`** the noise-null sample covers the small classes and both halves first, and reports a sample
   count and a lower signal estimate per class (diagnostics, not calibrated confidence intervals). An automatic Select
-  then asks for an absolute support of 20 particles instead of 0.2 % of the stack, and marks classes below it for
+  then asks for an absolute support of 20 particles instead of the larger of 20 particles and 0.2 % of the stack, and marks classes below it for
   review: a low count alone is not evidence of junk. Measurements are in
   [the rare-particle benchmark](https://github.com/dzyla/celeris/blob/main/docs/class2d-rare-particles.md).
 

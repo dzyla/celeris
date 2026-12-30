@@ -210,8 +210,33 @@ def client_headers() -> dict:
 
 
 # ---------------------------------------------------------------------------------------------- login links
+# A link travels in an address (browser history, a terminal's scroll-back, a proxy's log), so what signs it must not
+# be the password itself: with HMAC(password, ...) one link seen allowed guessing a short password given with
+# --password-file at the speed of a hash. The key is derived from the password by a memory-hard function, once per
+# process and password: each guess against a link then costs what a guess against a stored password hash costs. A
+# process of the same account that knows the password (--show-password, scripts: browser_login) makes the same key.
+_LINK_KDF = dict(n=1 << 15, r=8, p=1, dklen=32, maxmem=1 << 26)
+_link_keys: dict = {}
+_link_keys_lock = threading.Lock()
+
+
+def _link_key(password: str) -> bytes:
+    with _link_keys_lock:
+        k = _link_keys.get(password)
+        if k is None:
+            pw = password.encode()
+            try:
+                k = hashlib.scrypt(pw, salt=b"celeris-login-link", **_LINK_KDF)
+            except (AttributeError, ValueError):       # (a Python built without it: the iterated hash)
+                k = hashlib.pbkdf2_hmac("sha256", pw, b"celeris-login-link", 600_000)
+            if len(_link_keys) > 16:                   # (a few passwords at most in one process)
+                _link_keys.clear()
+            _link_keys[password] = k
+        return k
+
+
 def _link_mac(password: str, body: str) -> str:
-    return hmac.new(password.encode(), b"celeris-login-link:" + body.encode(), hashlib.sha256).hexdigest()[:40]
+    return hmac.new(_link_key(password), b"celeris-login-link:" + body.encode(), hashlib.sha256).hexdigest()[:40]
 
 
 def make_link(password: str, ttl_s: float, now: float | None = None) -> str:

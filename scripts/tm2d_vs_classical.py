@@ -422,7 +422,7 @@ def nulls(a):
     step = max(1, len(mics) // a.n)
     pick = mics.iloc[::step].head(a.n)
     keep = ("sym", "res_a", "angle_step", "psi_step", "defocus_range_a", "defocus_step_a", "mode", "diameter_a",
-            "omit_sphere", "false_positives", "min_dist_frac")
+            "omit_sphere", "false_positives", "min_dist_frac", "stage_cuts", "near_misses", "bfactor")
     meta = dict(mics=[dict(stem=str(r.stem), movie_id=int(r.movie_id), path=os.path.join(prj.root, r.path),
                            apix=float(r.apix), du=float(r.defocus_u), dv=float(r.defocus_v),
                            angle=float(r.defocus_angle)) for r in pick.itertuples()],

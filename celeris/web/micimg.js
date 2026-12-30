@@ -18,6 +18,9 @@
 //   CelerisMicImg.ahead(urls, chan)          these fetched next, in order; the chan's older ones not wanted cancelled
 //   CelerisMicImg.hint(url, chan)            url: micprefetch with the stems (sent at most every HINT_MS per chan,
 //                                            the newest), url from hintUrl(job, stems); around(list, i, n): next n + 1 back
+//   CelerisMicImg.release(chan, im)          a page that ended: the chan's picture (im: only while it is the chan's)
+//                                            and its ones ahead let go - a request or retry under way ends unless
+//                                            another chan wants it
 //   CelerisMicImg.state()                    {cached, live, ahead}: tests
 const CelerisMicImg = (() => {
   const MAX = 32, AHEAD_AT_ONCE = 2, HINT_MS = 250;
@@ -105,6 +108,13 @@ const CelerisMicImg = (() => {
     old.forEach(u => { if (!s.ahead.includes(u)) cancel(u); });
     later();
   };
+  const release = (c, im) => {
+    const s = chans.get(c); if (!s || (im && s.im !== im)) return;
+    const u = s.cur, a = s.ahead;
+    s.cur = ''; s.im = null; s.ahead = [];
+    if (u) cancel(u);
+    a.forEach(cancel);
+  };
   const hints = new Map();
   const hint = (u, c = 'main') => {
     let h = hints.get(c);
@@ -123,7 +133,7 @@ const CelerisMicImg = (() => {
     let a = 0; live.forEach(e => { if (e.ahead) a++; });
     return {cached: [...cache.keys()], live: [...live.keys()], ahead: a, failed: [...failed.keys()]};
   };
-  return {show, ahead, hint, hintUrl, around, state, conf};
+  return {show, ahead, release, hint, hintUrl, around, state, conf};
 })();
 if (typeof window !== 'undefined') window.CelerisMicImg = CelerisMicImg;
 if (typeof module !== 'undefined') module.exports = CelerisMicImg;

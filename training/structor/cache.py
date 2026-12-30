@@ -148,6 +148,7 @@ def main(argv=None):
         if a.from_prep:
             mp = os.path.join(a.data, "prep", f"{e['emdb']}.npz")
         dst = os.path.join(a.out, e["emdb"] + ".npz")
+        P.set_res(model, e["res"])
         if os.path.exists(dst):
             check_existing(dst, prov, a.reuse_unrecorded)
             continue

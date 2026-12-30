@@ -1,0 +1,218 @@
+{
+  "record": "orph-r062-bestmics",
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "case": "cb1_10288",
+  "poses_job": 56,
+  "n_best": 100,
+  "n_total": 298,
+  "good_particles": 90957,
+  "set_particles": 35353,
+  "predicted_a": 3.77,
+  "measured_a": 3.754,
+  "full_set_resolution_a": 3.569,
+  "best_vs_random_a": 0.003,
+  "mics_50": 131,
+  "mics_80": 220,
+  "mics_90": 253,
+  "mics_50_pct": 44.0,
+  "mics_80_pct": 73.8,
+  "mics_90_pct": 84.9,
+  "features_best_r2_cv": 0.4433,
+  "summary": {
+    "micrographs": 298,
+    "micrographs_with_good": 298,
+    "good_particles": 90957,
+    "picks": 167370,
+    "rank": "good",
+    "weight": "fit to the map (percentile)",
+    "particles_job": "055_polish_on042_box330",
+    "poses": "056_refine3d_hires_pol330_r28",
+    "micrographs_job": "003_motionctf_cb1",
+    "picks_job": "006_deeppick_general110",
+    "mics_50": 131,
+    "mics_50_pct": 44.0,
+    "mics_80": 220,
+    "mics_80_pct": 73.8,
+    "mics_90": 253,
+    "mics_90_pct": 84.9,
+    "micrographs_without_good": 0,
+    "set_micrographs": 100,
+    "set_particles": 35353,
+    "set_rule": "good",
+    "n_best": 100,
+    "min_good": 1,
+    "set_predicted_a": 3.77,
+    "set_picks": 55494,
+    "prediction": {
+      "m": 0.007913,
+      "c": -0.012569,
+      "b_a2": 252.740784,
+      "b_se_a2": 6.614193,
+      "source": "random micrograph subsets of this job (8 counts)"
+    },
+    "measured": {
+      "rows": [
+        {
+          "mics": 5,
+          "particles": 1976,
+          "best_a": 4.44,
+          "random_a": [
+            4.578
+          ],
+          "best_shell": 74.3723
+        },
+        {
+          "mics": 10,
+          "particles": 3877,
+          "best_a": 4.294,
+          "random_a": [
+            4.323
+          ],
+          "best_shell": 76.9008
+        },
+        {
+          "mics": 20,
+          "particles": 7602,
+          "best_a": 4.162,
+          "random_a": [
+            4.158
+          ],
+          "best_shell": 79.3398
+        },
+        {
+          "mics": 39,
+          "particles": 14459,
+          "best_a": 4.002,
+          "random_a": [
+            4.005
+          ],
+          "best_shell": 82.5223
+        },
+        {
+          "mics": 76,
+          "particles": 27298,
+          "best_a": 3.78,
+          "random_a": [
+            3.855
+          ],
+          "best_shell": 87.3662
+        },
+        {
+          "mics": 100,
+          "particles": 35353,
+          "best_a": 3.754,
+          "random_a": [
+            3.757
+          ],
+          "best_shell": 87.9809
+        },
+        {
+          "mics": 151,
+          "particles": 51879,
+          "best_a": 3.696,
+          "random_a": [
+            3.692
+          ],
+          "best_shell": 89.3388
+        }
+      ],
+      "full_a": 3.569,
+      "full_particles": 90956,
+      "micrographs": 298,
+      "box": 256,
+      "apix": 1.29,
+      "nyquist_a": 2.58,
+      "mask": "auto",
+      "sym": "C1",
+      "pad": 2,
+      "halves": "poses",
+      "duplicates_removed": 1,
+      "poses_resolution_a": 3.51,
+      "seconds": 87.0,
+      "best_vs_random_a": 0.003
+    },
+    "set_measured_a": 3.754,
+    "full_set_resolution_a": 3.569,
+    "note_fixed_poses": "Measured at the refinement's fixed poses: a subset reads finer than a new refinement of it would. Compare best-first against random at the same particle count, since both carry the same optimism.",
+    "features": {
+      "verdict": "moderate",
+      "says": "The yield is moderately predicted (44 % of its spread explained on held-out micrographs; the best single feature: mean pick score, 38 %).",
+      "where": "80 % of the good particles are on micrographs with mean pick score 0.71 \u2013 0.85 and local motion residual 0.68 \u00c5 \u2013 0.87 \u00c5 and CTF fit score 0.47 \u2013 0.66",
+      "best_r2_cv": 0.4433,
+      "top": [
+        {
+          "name": "mean pick score",
+          "r2_cv": 0.3816,
+          "rho": 0.5162254073571337
+        },
+        {
+          "name": "local motion residual",
+          "r2_cv": 0.2817,
+          "rho": 0.12689489890884015
+        },
+        {
+          "name": "picks on the micrograph",
+          "r2_cv": 0.0808,
+          "rho": -0.1653187293821873
+        },
+        {
+          "name": "CTF fit score",
+          "r2_cv": 0.0803,
+          "rho": 0.03310163376307655
+        },
+        {
+          "name": "CTF fit resolution",
+          "r2_cv": 0.0536,
+          "rho": -0.08381599768265946
+        }
+      ],
+      "suggested": [],
+      "suggested_kept": [
+        298,
+        90957.0
+      ]
+    },
+    "purge": {
+      "below": 2,
+      "outside": false,
+      "micrographs": 0,
+      "good_lost": 0,
+      "files": 0,
+      "bytes": 0,
+      "raw_bytes": 0,
+      "refused": 0,
+      "by_kind": {
+        "micrograph": {
+          "files": 0,
+          "bytes": 0,
+          "refused": 0
+        },
+        "stack": {
+          "files": 0,
+          "bytes": 0,
+          "refused": 0
+        },
+        "cache": {
+          "files": 0,
+          "bytes": 0,
+          "refused": 0
+        }
+      }
+    },
+    "files": {
+      "relion": "<run dir>/jobs/112_bestmicrographs_orph_r062_n100/data/j112_best_micrographs_ctf.star"
+    },
+    "figures": [
+      "best_micrographs.png"
+    ],
+    "warnings": [],
+    "seconds": 97.4
+  },
+  "run": {
+    "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+    "card": "NVIDIA RTX 4500 Ada Generation",
+    "lsf_job": "96705",
+    "rerun": "Orphan item R062, r062.sh of the ORPH bundle (<paper campaign> / bundles / amc / ORPH on branch paper / orphan-runs) at the commit: BestMicrographs with n_best 100 and every other setting at its default on Refine3D 056 of an EMPIAR-10288 project (90,957 particles on 298 micrographs); resolutions measured at the refinement's fixed poses."
+  },
+  "units": "predicted_a / measured_a / full_set_resolution_a: corrected masked FSC 0.143 at fixed poses (A); best_vs_random_a: random minus best-first resolution at the set's particle count (positive = best-first finer); mics_X: micrographs holding X % of the good particles"
+}

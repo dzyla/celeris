@@ -434,3 +434,18 @@ def test_copy_notes_wording_and_pages(tmp_path):
     assert tomoview.tomograms(P, j)["TS_p"]["copy_notes"]
     r = P.job(tomojobs.new_job(P, "TomoPick", dict(tomograms=rec.id), dict(BLOB)).id)        # raw: no note
     assert "copy_notes" not in tomoview.tomograms(P, r)["TS_p"]
+
+
+def test_membrane_segmentation_refuses_a_denoise_of_micrographs(tmp_path):
+    """MembraneSegment takes a Denoise job of tomograms, never one of micrographs: the chooser, the graph's wire rule
+    (input_refusal) and making the job agree (the graph offered the wire and making it raised)."""
+    from celeris import jobgraph
+    P, rec = _project(tmp_path, [(30, 30, 20)])
+    tomojobs.ensure_types()
+    reg = {**tomojobs.tomo_registry(), **jobgraph._reg()}
+    mics = P.new_job("Denoise", dict(micrographs=rec.id), [rec], "mics")
+    P.set_status(mics, "finished", dict(denoised=1))
+    sp = reg["MembraneSegment"]
+    i = next(x for x in sp.inputs if x.name == "tomograms")
+    assert jobinputs.input_refusal(P, sp, i, P.job(mics.id), reg) is not None
+    assert mics.name not in [c["name"] for c in jobinputs.candidates(P, "MembraneSegment", "tomograms")]

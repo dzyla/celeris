@@ -53,17 +53,22 @@ Sets A - F left a gap between 4.02 Å and 7.6 Å, and the coarse sets either fit
 `max_particles`, seed 7) were therefore refined from Refine3D 021's poses and half maps (each subset's "before"), then
 run through the same three arms. Same specimen and model; the resolution is set by the particle count.
 
-| set | particles of D | before | resolution |
+| set | particles of D (requested) | refined | before resolution |
 |---|---|---|---|
-| G | 4,000 | Refine3D 032 | 4.29 Å |
-| I | 3,000 | Refine3D 042 | 4.41 Å |
-| J | 2,400 | Refine3D 047 | 4.47 Å |
-| H | 2,000 | Refine3D 037 | 6.81 Å |
-| K | 1,500 | Refine3D 052 | 6.96 Å |
+| G | 4,000 | 3,999 | 4.29 Å |
+| I | 3,000 | 2,999 | 4.35 Å |
+| J | 2,400 | 2,399 | 4.41 Å |
+| H | 2,000 | 1,999 | 6.14 Å |
+| K | 1,500 | 1,499 | 6.81 Å |
 
-(2,400 particles refined to 4.47 Å and 2,000 to 6.81 Å: no subset landed between 4.5 and 6.8 Å.)
+(No subset landed between 4.41 and 6.14 Å.)
 
 ## Results
+
+Run of record: ecf3711c9, one cluster node with four RTX A5000 GPUs (shared; the job seconds below are not
+idle-protocol timings), the record's projects, arms and scorer (harness R49_STALE1, part polish); the subsets G-K were
+drawn at this commit by the same rule (seed 7). Data: `records/data/polish-coarse-maps.json` (per arm: FSC curves,
+map-model curves, docking, the Polish job's tracks and times).
 
 "near" = mean FSC over the shells from 1.25 x to 1 x the before map's fixed-mask resolution, "coarse" = from 2 x to
 1.25 x. Fixed mask = the before refinement's `mask.mrc` for every arm of a set. Own-mask resolution = the job's
@@ -71,87 +76,84 @@ headline number (its own dynamic mask). Model docking resolution 8 Å (FitModel 
 
 | set | arm | job | particles | own-mask res. (interp.) | fixed-mask res. (interp.) | fixed FSC near | fixed FSC coarse | map-model FSC 0.5 | map-model near | map-model coarse | CC_mask | job s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| F | before | 022 | 32,921 | 3.06 (3.05) | 3.05 | 0.384 | 0.878 | 3.02 | 0.718 | 0.898 | 0.806 | 202 |
-| F | control | 045 | 32,897 | 3.06 (3.05) | 3.05 | 0.385 | 0.877 | 3.02 | 0.719 | 0.898 | 0.806 | 530 |
-| F | Polish | 044 | 32,897 | 3.06 (3.06) | 3.06 | 0.394 | 0.884 | 3.02 | 0.721 | 0.897 | 0.787 | 566 |
-| E | before | 025 | 42,120 | 3.97 (3.94) | 3.94 | 0.408 | 0.628 | 3.95 | 0.645 | 0.632 | 0.681 | 453 |
-| E | control | 034 | 42,108 | 3.97 (3.93) | 3.93 | 0.414 | 0.630 | 3.94 | 0.645 | 0.631 | 0.678 | 558 |
-| E | Polish | 033 | 42,108 | 3.87 (3.84) | 3.78 | 0.474 | 0.667 | 3.87 | 0.677 | 0.641 | 0.674 | 200 |
-| D | before | 021 | 13,775 | 4.02 (3.98) | 3.98 | 0.347 | 0.543 | 4.24 | 0.544 | 0.728 | 0.718 | 129 |
-| D | control | 029 | 13,774 | 4.02 (3.98) | 3.98 | 0.334 | 0.547 | 4.22 | 0.549 | 0.729 | 0.720 | 148 |
-| D | control (repeat) | 030 | 13,774 | 4.02 (3.98) | 3.98 | 0.335 | 0.548 | 4.22 | 0.549 | 0.729 | 0.720 | 148 |
-| D | Polish | 028 | 13,774 | 4.02 (3.97) | 3.86 | 0.435 | 0.608 | 4.09 | 0.595 | 0.746 | 0.729 | 104 |
-| G | before | 032 | 3,999 | 4.29 (4.25) | 4.25 | 0.267 | 0.431 | 4.54 | 0.513 | 0.683 | 0.609 | 80 |
-| G | control | 035 | 3,999 | 4.29 (4.24) | 4.17 | 0.241 | 0.413 | 4.83 | 0.506 | 0.686 | 0.608 | 73 |
-| G | Polish | 034 | 3,999 | 4.29 (4.29) | 4.16 | 0.322 | 0.461 | 4.41 | 0.558 | 0.698 | 0.638 | 65 |
-| I | before | 042 | 2,999 | 4.41 (4.37) | 4.37 | 0.220 | 0.372 | 4.89 | 0.503 | 0.663 | 0.569 | 81 |
-| I | control | 045 | 2,999 | 4.41 (4.37) | 4.37 | 0.211 | 0.356 | 5.02 | 0.481 | 0.662 | 0.569 | 75 |
-| I | Polish | 044 | 2,999 | 4.47 (4.42) | 4.35 | 0.272 | 0.416 | 4.49 | 0.546 | 0.674 | 0.607 | 58 |
-| J | before | 047 | 2,399 | 4.47 (4.47) | 4.47 | 0.177 | 0.344 | 5.14 | 0.468 | 0.643 | 0.531 | 76 |
-| J | control | 050 | 2,399 | 4.82 (4.80) | 4.80 | 0.161 | 0.332 | 5.20 | 0.447 | 0.631 | 0.532 | 71 |
-| J | Polish | 049 | 2,399 | 4.89 (4.82) | 4.41 | 0.252 | 0.373 | 4.94 | 0.516 | 0.643 | 0.582 | 60 |
-| H | before | 037 | 1,999 | 6.81 (6.70) | 6.70 | 0.334 | 0.677 | 6.43 | 0.665 | 0.827 | 0.523 | 61 |
-| H | control | 040 | 1,999 | 7.12 (6.98) | 6.96 | 0.298 | 0.648 | 6.60 | 0.654 | 0.824 | 0.519 | 63 |
-| H | Polish | 039 | 1,999 | 6.96 (6.92) | 6.25 | 0.338 | 0.630 | 6.48 | 0.645 | 0.825 | 0.569 | 73 |
-| K | before | 052 | 1,499 | 6.96 (6.85) | 6.85 | 0.276 | 0.629 | 6.82 | 0.622 | 0.824 | 0.467 | 62 |
-| K | control | 055 | 1,499 | 6.96 (6.94) | 6.94 | 0.275 | 0.623 | 6.82 | 0.619 | 0.820 | 0.464 | 72 |
-| K | Polish | 054 | 1,499 | 7.64 (7.55) | 6.85 | 0.273 | 0.594 | 6.82 | 0.605 | 0.825 | 0.510 | 44 |
-| C | before | 033 | 37,947 | 7.61 (7.46) | 7.46 | 0.556 | 0.849 | 7.42 | 0.669 | 0.867 | 0.664 | 143 |
-| C | control | 036 | 37,925 | 7.61 (7.46) | 7.46 | 0.557 | 0.852 | 7.40 | 0.670 | 0.868 | 0.662 | 162 |
-| C | Polish | 035 | 37,925 | 6.81 (6.72) | 6.76 | 0.598 | 0.866 | 7.34 | 0.675 | 0.864 | 0.672 | 162 |
+| F | before | 022 | 32,921 | 3.06 (3.05) | 3.05 | 0.381 | 0.878 | 3.02 | 0.718 | 0.898 | 0.806 | 202 |
+| F | control | 051 | 32,897 | 3.06 (3.04) | 3.04 | 0.387 | 0.879 | 3.02 | 0.722 | 0.898 | 0.805 | 318 |
+| F | Polish | 050 | 32,897 | 3.06 (3.04) | 3.04 | 0.395 | 0.885 | 3.01 | 0.724 | 0.896 | 0.786 | 340 |
+| E | before | 025 | 42,120 | 3.97 (3.94) | 3.94 | 0.401 | 0.628 | 3.95 | 0.645 | 0.632 | 0.681 | 453 |
+| E | control | 037 | 42,108 | 3.97 (3.94) | 3.94 | 0.400 | 0.623 | 3.96 | 0.638 | 0.631 | 0.676 | 316 |
+| E | Polish | 036 | 42,108 | 3.87 (3.85) | 3.80 | 0.454 | 0.660 | 3.89 | 0.671 | 0.640 | 0.672 | 317 |
+| D | before | 021 | 13,775 | 4.02 (3.98) | 3.98 | 0.347 | 0.539 | 4.24 | 0.544 | 0.728 | 0.718 | 129 |
+| D | control | 058 | 13,774 | 4.02 (3.98) | 3.98 | 0.337 | 0.542 | 4.22 | 0.550 | 0.728 | 0.720 | 148 |
+| D | control (repeat) | 059 | 13,774 | 4.02 (3.98) | 3.98 | 0.337 | 0.542 | 4.22 | 0.550 | 0.728 | 0.720 | 146 |
+| D | Polish | 057 | 13,774 | 4.02 (3.97) | 3.86 | 0.438 | 0.601 | 4.09 | 0.593 | 0.747 | 0.729 | 147 |
+| G | before | 061 | 3,999 | 4.29 (4.25) | 4.25 | 0.269 | 0.428 | 4.53 | 0.517 | 0.682 | 0.609 | 106 |
+| G | control | 064 | 3,999 | 4.18 (4.17) | 4.17 | 0.249 | 0.411 | 4.84 | 0.505 | 0.682 | 0.606 | 100 |
+| G | Polish | 063 | 3,999 | 4.35 (4.30) | 4.12 | 0.331 | 0.456 | 4.39 | 0.556 | 0.694 | 0.631 | 106 |
+| I | before | 071 | 2,999 | 4.35 (4.35) | 4.35 | 0.220 | 0.370 | 4.86 | 0.497 | 0.656 | 0.572 | 97 |
+| I | control | 074 | 2,999 | 4.41 (4.38) | 4.37 | 0.209 | 0.360 | 5.00 | 0.478 | 0.655 | 0.568 | 151 |
+| I | Polish | 073 | 2,999 | 4.82 (4.77) | 4.18 | 0.271 | 0.408 | 4.49 | 0.538 | 0.666 | 0.601 | 134 |
+| J | before | 076 | 2,399 | 4.41 (4.41) | 4.41 | 0.193 | 0.366 | 5.14 | 0.468 | 0.641 | 0.530 | 147 |
+| J | control | 079 | 2,399 | 4.54 (4.53) | 4.54 | 0.175 | 0.338 | 5.21 | 0.448 | 0.634 | 0.530 | 151 |
+| J | Polish | 078 | 2,399 | 4.75 (4.74) | 4.36 | 0.257 | 0.365 | 4.99 | 0.510 | 0.648 | 0.581 | 156 |
+| H | before | 066 | 1,999 | 6.14 (6.07) | 6.07 | 0.221 | 0.594 | 6.28 | 0.570 | 0.795 | 0.524 | 84 |
+| H | control | 069 | 1,999 | 6.96 (6.82) | 6.82 | 0.181 | 0.569 | 6.51 | 0.558 | 0.789 | 0.521 | 83 |
+| H | Polish | 068 | 1,999 | 6.81 (6.75) | 5.53 | 0.243 | 0.570 | 6.07 | 0.570 | 0.781 | 0.564 | 85 |
+| K | before | 081 | 1,499 | 6.81 (6.78) | 6.78 | 0.270 | 0.601 | 6.80 | 0.614 | 0.818 | 0.466 | 145 |
+| K | control | 084 | 1,499 | 6.96 (6.84) | 6.84 | 0.278 | 0.599 | 6.82 | 0.606 | 0.817 | 0.465 | 77 |
+| K | Polish | 083 | 1,499 | 6.96 (6.85) | 6.72 | 0.294 | 0.574 | 6.84 | 0.601 | 0.819 | 0.516 | 112 |
+| C | before | 033 | 37,947 | 7.61 (7.46) | 7.46 | 0.556 | 0.848 | 7.42 | 0.669 | 0.867 | 0.664 | 143 |
+| C | control | 064 | 37,925 | 7.61 (7.46) | 7.46 | 0.559 | 0.851 | 7.40 | 0.670 | 0.868 | 0.662 | 209 |
+| C | Polish | 063 | 37,925 | 6.81 (6.77) | 6.79 | 0.598 | 0.865 | 7.35 | 0.675 | 0.864 | 0.672 | 212 |
 | B | before | 022 | 34,393 | 8.64 (8.59) | 8.59 | 0.247 | 0.488 | 12.88 | 0.120 | 0.440 | 0.249 | 142 |
-| B | control | 029 | 34,382 | 8.64 (8.50) | 8.54 | 0.250 | 0.488 | 15.52 | 0.117 | 0.442 | 0.247 | 156 |
-| B | Polish | 028 | 34,382 | 9.97 (9.73) | 8.51 | 0.247 | 0.438 | 16.04 | 0.123 | 0.422 | 0.254 | 141 |
-| A | before | 016 | 22,421 | 8.85 (8.77) | 8.77 | 0.233 | 0.302 | 27.09 | 0.074 | 0.265 | 0.269 | 75 |
-| A | control | 062 | 21,957 | 10.39 (10.23) | 10.25 | 0.101 | 0.263 | 26.86 | 0.118 | 0.276 | 0.272 | 71 |
-| A | control (repeat) | 063 | 21,957 | 10.87 (10.63) | 10.65 | 0.087 | 0.262 | 26.86 | 0.122 | 0.276 | 0.272 | 72 |
-| A | Polish | 061 | 21,957 | 10.39 (10.21) | 10.21 | 0.123 | 0.284 | 27.43 | 0.111 | 0.271 | 0.270 | 70 |
+| B | control | 032 | 34,382 | 8.64 (8.56) | 8.58 | 0.249 | 0.491 | 15.60 | 0.119 | 0.441 | 0.249 | 197 |
+| B | Polish | 031 | 34,382 | 9.97 (9.73) | 8.47 | 0.244 | 0.426 | 16.10 | 0.124 | 0.426 | 0.255 | 162 |
+| A | before | 016 | 22,421 | 8.85 (8.77) | 8.77 | 0.233 | 0.302 | 27.08 | 0.075 | 0.264 | 0.269 | 75 |
+| A | control | 069 | 21,957 | 10.87 (10.63) | 10.64 | 0.087 | 0.262 | 26.72 | 0.124 | 0.279 | 0.273 | 88 |
+| A | control (repeat) | 070 | 21,957 | 10.39 (10.24) | 10.26 | 0.101 | 0.261 | 26.87 | 0.123 | 0.278 | 0.273 | 85 |
+| A | Polish | 068 | 21,957 | 10.39 (10.20) | 10.21 | 0.126 | 0.284 | 27.43 | 0.110 | 0.272 | 0.271 | 84 |
 
 Polish arm minus control (the Polish job's own time and median track rms beside it):
 
 | set | before res. | Polish s | track rms (Å) | fixed near | fixed coarse | map-model near | map-model coarse | CC_mask | fixed-mask res. (Å) |
 |---|---|---|---|---|---|---|---|---|---|
-| F | 3.06 | 440 | 0.45 | +0.008 | +0.007 | +0.002 | -0.002 | -0.019 | +0.01 |
-| E | 3.97 | 571 | 0.42 | +0.059 | +0.037 | +0.032 | +0.010 | -0.004 | -0.15 |
-| D | 4.02 | 259 | 0.48 | +0.101 | +0.060 | +0.045 | +0.017 | +0.008 | -0.12 |
-| G | 4.29 | 218 | 0.47 | +0.080 | +0.048 | +0.052 | +0.012 | +0.030 | -0.01 |
-| I | 4.41 | 193 | 0.46 | +0.061 | +0.060 | +0.065 | +0.013 | +0.039 | -0.02 |
-| J | 4.47 | 230 | 0.46 | +0.091 | +0.041 | +0.069 | +0.013 | +0.050 | -0.39 |
-| H | 6.81 | 300 | 0.49 | +0.040 | -0.018 | -0.008 | +0.001 | +0.051 | -0.71 |
-| K | 6.96 | 224 | 0.49 | -0.002 | -0.029 | -0.014 | +0.004 | +0.046 | -0.09 |
-| C | 7.61 | 1412 | 0.47 | +0.041 | +0.014 | +0.005 | -0.003 | +0.010 | -0.70 |
-| B | 8.64 | 397 | 0.39 | -0.004 | -0.050 | +0.006 | -0.020 | +0.007 | -0.03 |
-| A | 8.85 | 307 | 0.39 | +0.022 | +0.021 | -0.007 | -0.006 | -0.001 | -0.04 |
+| F | 3.06 | 290 | 0.45 | +0.008 | +0.006 | +0.002 | -0.002 | -0.019 | +0.00 |
+| E | 3.97 | 398 | 0.42 | +0.054 | +0.037 | +0.033 | +0.009 | -0.004 | -0.14 |
+| D | 4.02 | 267 | 0.48 | +0.100 | +0.059 | +0.043 | +0.019 | +0.009 | -0.12 |
+| G | 4.29 | 233 | 0.47 | +0.081 | +0.045 | +0.051 | +0.011 | +0.025 | -0.04 |
+| I | 4.35 | 232 | 0.46 | +0.062 | +0.048 | +0.060 | +0.011 | +0.033 | -0.20 |
+| J | 4.41 | 261 | 0.46 | +0.082 | +0.028 | +0.062 | +0.014 | +0.050 | -0.18 |
+| H | 6.14 | 235 | 0.48 | +0.061 | +0.002 | +0.012 | -0.008 | +0.043 | -1.29 |
+| K | 6.81 | 248 | 0.49 | +0.016 | -0.026 | -0.005 | +0.002 | +0.051 | -0.13 |
+| C | 7.61 | 1400 | 0.47 | +0.040 | +0.014 | +0.004 | -0.003 | +0.010 | -0.67 |
+| B | 8.64 | 397 | 0.39 | -0.004 | -0.066 | +0.005 | -0.015 | +0.006 | -0.11 |
+| A | 8.85 | 225 | 0.39 | +0.038 | +0.022 | -0.014 | -0.007 | -0.002 | -0.43 |
 
-Run-to-run noise: the repeated control of D was identical to its first run; that of A differed by 0.4 Å in the fixed
-mask, 0.014 in the fixed "near" band and 0.004 in the map-model "near" band. One more round of refinement (control
-minus before) moved the map-model "near" mean by -0.022 to +0.006 on sets with a fitting model.
+Run-to-run noise: the repeated control of D was identical to its first run; that of A differed by 0.38 Å in the fixed
+mask, 0.014 in the fixed "near" band and 0.001 in the map-model "near" band. One more round of refinement (control
+minus before) moved the map-model "near" mean by -0.020 to +0.006 on sets with a fitting model.
 
 ## Reading
 
-- 3.97 - 4.47 Å (E, D, G, I, J): Polish gained on every measure that follows the resolution: map-model "near" +0.03 to
-  +0.07 (above the -0.022 to +0.006 of a plain extra round), fixed-mask "near" +0.06 to +0.10, map-model FSC 0.5
-  0.07 - 0.42 Å finer. These include refinements the old 4 Å limit refused (D at 4.02 Å, G, I, J).
-- 6.8 - 8.9 Å (H, K, C, B, A): no gain on the model (map-model "near" -0.014 to +0.006, "coarse" -0.020 to +0.004).
-  The fixed-mask "coarse" band fell on H, K and B (-0.018 to -0.050), and B's own-mask resolution went from 8.64 to
-  9.97 Å. C (7.6 Å) gained 0.04 in the fixed-mask "near" band and 0.7 Å in the fixed-mask crossing with no gain on the
-  model. CC_mask rose by ~0.05 on H and K: the polished maps' low-resolution density fits the model better while
-  the FSC near their resolution does not improve. Tracks were of the same size at every resolution (median rms
-  0.39 - 0.49 Å), so at these resolutions they are fitted mostly to noise.
-- The ~3 Å control (F, EMPIAR-11347, box 248 Å at 1.03 Å/px) did not gain either (+0.002 on the model; CC_mask
-  -0.019); polishing gains measured earlier (beta-gal 2.93 -> 2.88 Å at a 340 Å box) were not reproduced on this set.
-- The job's own headline resolution (its dynamic mask) did not follow the gains: J's Polish arm read 4.89 Å against the
-  control's 4.82 Å while the fixed mask read 4.41 vs 4.80 Å and the model +0.069. Compare polished and unpolished
+- 3.97 - 4.41 Å (E, D, G, I, J): Polish gained on every measure that follows the resolution: map-model "near" +0.033
+  to +0.062 (above the -0.020 to +0.006 of a plain extra round), fixed-mask "near" +0.054 to +0.100, map-model FSC 0.5
+  0.07 - 0.51 Å finer.
+- 6.14 Å (H): fixed-mask "near" +0.061 and the fixed-mask crossing 1.29 Å finer, map-model FSC 0.5 6.51 -> 6.07 Å,
+  map-model "near" +0.012 (just above a plain extra round), "coarse" -0.008.
+- 6.8 - 8.9 Å (K, C, B, A): no gain on the model (map-model "near" -0.014 to +0.005, "coarse" -0.015 to +0.002).
+  The fixed-mask "coarse" band fell on K and B (-0.026, -0.066), and B's own-mask resolution went from 8.64 to
+  9.97 Å. C (7.6 Å) and A gained about 0.04 in the fixed-mask "near" band with no gain on the model; C's map-model
+  FSC 0.5 moved from 7.40 to 7.35 Å. CC_mask rose by 0.051 on K while the FSC near its resolution did not improve.
+  Tracks were of the same size at every resolution (median rms 0.39 - 0.49 Å).
+- The ~3 Å control (F, EMPIAR-11347, box 248 Å at 1.03 Å/px) did not gain (+0.002 on the model; CC_mask -0.019).
+- The job's own headline resolution (its dynamic mask) did not follow the gains: J's Polish arm read 4.75 Å against
+  the control's 4.54 Å while the fixed mask read 4.36 vs 4.54 Å and the model +0.062. Compare polished and unpolished
   refinements in one mask, or against a model.
 
 ## Decision
 
-Polish helped at 3.97 - 4.47 Å, including maps the 4 Å limit refused, and did not help at 6.8 Å and coarser, where it
-lowered the fixed-mask FSC in the 1.25 - 2 x band on three sets. The conclusion of this test was to move
-`PolishSettings.min_resolution_a` from 4 Å to 4.5 Å, the coarsest resolution with a measured gain (4.5 - 6.8 Å was not
-measured), and to keep a limit because Polish applies its tracks and weights without a held-out test and on coarser
-maps gave no gain and in places a loss; `jobinputs.suggest_next` was to offer Polish after a Refine3D at or below 4.5 Å.
-The default in use is the one stated in `PolishSettings` (`celeris/polish.py`).
+Polish helped at 3.97 - 4.41 Å and, less clearly, on the one set at 6.14 Å, and did not help at 6.8 Å and coarser,
+where it lowered the fixed-mask FSC in the 1.25 - 2 x band on two sets. Polish applies no resolution limit by default
+and warns above 4.5 Å that gains are not established (`polish.py`); 4.41 - 6.14 Å was not measured.
+`jobinputs.suggest_next` offers Polish after a Refine3D at or below 4.5 Å.
 
-Scripts and per-arm JSON (FSC curves, map-model curves): kept privately (drive.py, sub.py, score.py,
-scores_*.json, jobs_*.json).
+Scripts: the campaign harness R49_STALE1 (polish_drive.py, polish_score.py, polish_table.py).

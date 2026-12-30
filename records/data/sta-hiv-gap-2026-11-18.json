@@ -1,0 +1,1722 @@
+{
+ "case": "case_01",
+ "held_out_case": "case_02",
+ "date": "2026-11-18",
+ "code": "main 282eee5b",
+ "scorer": "scripts / tomo_gap_score.py (file)",
+ "scoring": {
+  "half_map": "corrected masked FSC, bridge off, in the reference program's FSC mask after a local rigid alignment onto its final map; i143 interpolated, shell143 RELION rule, fsc_45_35 band mean",
+  "model": "FSC vs the docked model map in the model mask (3 A) after alignment onto the docking map"
+ },
+ "scores": {
+  "score0": {
+   "arguments": {
+    "case": "case_01",
+    "frame": "<private>",
+    "mask": "<private>",
+    "dock": "<private>",
+    "model": "<private>",
+    "arm": [
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>"
+    ]
+   },
+   "arms": [
+    {
+     "arm": "relion_078",
+     "in_place": {
+      "i143": 3.284,
+      "shell143": 3.323,
+      "fsc_45_35": 0.5435,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.282,
+      "shell143": 3.323,
+      "fsc_45_35": 0.5453,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "moved_to_frame_deg": 0.0,
+     "model": {
+      "fsc05": 3.859,
+      "fsc_45_35": 0.5396,
+      "fsc_6_4": 0.6969
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.36
+     ],
+     "moved_to_dock_deg": 0.4
+    },
+    {
+     "arm": "relion_recon_mot",
+     "in_place": {
+      "i143": 3.282,
+      "shell143": 3.323,
+      "fsc_45_35": 0.5453,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.282,
+      "shell143": 3.323,
+      "fsc_45_35": 0.5453,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "moved_to_frame_deg": 0.0,
+     "model": {
+      "fsc05": 3.859,
+      "fsc_45_35": 0.5396,
+      "fsc_6_4": 0.6969
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.36
+     ],
+     "moved_to_dock_deg": 0.4
+    },
+    {
+     "arm": "relion_recon_nomot",
+     "in_place": {
+      "i143": 3.319,
+      "shell143": 3.323,
+      "fsc_45_35": 0.4969,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.318,
+      "shell143": 3.323,
+      "fsc_45_35": 0.4973,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      -0.04
+     ],
+     "moved_to_frame_deg": 0.0,
+     "model": {
+      "fsc05": 3.884,
+      "fsc_45_35": 0.524,
+      "fsc_6_4": 0.6901
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.4
+     ],
+     "moved_to_dock_deg": 0.4
+    },
+    {
+     "arm": "c085",
+     "in_place": {
+      "i143": 3.567,
+      "shell143": 3.6,
+      "fsc_45_35": 0.3567,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.569,
+      "shell143": 3.6,
+      "fsc_45_35": 0.3566,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.36
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 4.03,
+      "fsc_45_35": 0.4666,
+      "fsc_6_4": 0.6585
+     },
+     "moved_to_dock_a": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "moved_to_dock_deg": 0.0
+    },
+    {
+     "arm": "c088",
+     "in_place": {
+      "i143": 3.565,
+      "shell143": 3.6,
+      "fsc_45_35": 0.3564,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.566,
+      "shell143": 3.6,
+      "fsc_45_35": 0.3568,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.36
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 4.027,
+      "fsc_45_35": 0.4676,
+      "fsc_6_4": 0.6593
+     },
+     "moved_to_dock_a": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "moved_to_dock_deg": 0.0
+    },
+    {
+     "arm": "c089",
+     "in_place": {
+      "i143": 3.381,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4779,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.376,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4766,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.46
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.938,
+      "fsc_45_35": 0.5126,
+      "fsc_6_4": 0.6712
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.11
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c094",
+     "in_place": {
+      "i143": 3.373,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4782,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.369,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4769,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.46
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.943,
+      "fsc_45_35": 0.5125,
+      "fsc_6_4": 0.6718
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.11
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c104",
+     "in_place": {
+      "i143": 3.391,
+      "shell143": 3.411,
+      "fsc_45_35": 0.5246,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.387,
+      "shell143": 3.411,
+      "fsc_45_35": 0.5255,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.47
+     ],
+     "moved_to_frame_deg": 0.299,
+     "model": {
+      "fsc05": 3.862,
+      "fsc_45_35": 0.5325,
+      "fsc_6_4": 0.6961
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.12
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c105",
+     "in_place": {
+      "i143": 3.624,
+      "shell143": 3.651,
+      "fsc_45_35": 0.3212,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.616,
+      "shell143": 3.651,
+      "fsc_45_35": 0.3231,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      0.15,
+      -0.12,
+      1.48
+     ],
+     "moved_to_frame_deg": 0.67,
+     "model": {
+      "fsc05": 4.075,
+      "fsc_45_35": 0.4281,
+      "fsc_6_4": 0.6205
+     },
+     "moved_to_dock_a": [
+      0.12,
+      -0.12,
+      0.11
+     ],
+     "moved_to_dock_deg": 0.566
+    },
+    {
+     "arm": "c108",
+     "in_place": {
+      "i143": 3.381,
+      "shell143": 3.411,
+      "fsc_45_35": 0.5228,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.377,
+      "shell143": 3.411,
+      "fsc_45_35": 0.5236,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.47
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.854,
+      "fsc_45_35": 0.5339,
+      "fsc_6_4": 0.6953
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.12
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c109",
+     "in_place": {
+      "i143": 3.375,
+      "shell143": 3.411,
+      "fsc_45_35": 0.51,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.37,
+      "shell143": 3.411,
+      "fsc_45_35": 0.5117,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.46
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.915,
+      "fsc_45_35": 0.5208,
+      "fsc_6_4": 0.6907
+     },
+     "moved_to_dock_a": [
+      0.0,
+      0.0,
+      0.12
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c113",
+     "in_place": {
+      "i143": 3.382,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4967,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.376,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4954,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.46
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.921,
+      "fsc_45_35": 0.518,
+      "fsc_6_4": 0.6737
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.11
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c114",
+     "in_place": {
+      "i143": 3.368,
+      "shell143": 3.411,
+      "fsc_45_35": 0.5135,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.364,
+      "shell143": 3.366,
+      "fsc_45_35": 0.5132,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      0.06,
+      -0.06,
+      1.6
+     ],
+     "moved_to_frame_deg": 0.412,
+     "model": {
+      "fsc05": 3.915,
+      "fsc_45_35": 0.5186,
+      "fsc_6_4": 0.6728
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.24
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c122",
+     "in_place": {
+      "i143": 3.335,
+      "shell143": 3.366,
+      "fsc_45_35": 0.557,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.334,
+      "shell143": 3.366,
+      "fsc_45_35": 0.5569,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.66
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.861,
+      "fsc_45_35": 0.5344,
+      "fsc_6_4": 0.6936
+     },
+     "moved_to_dock_a": [
+      -0.0,
+      0.0,
+      0.24
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c132",
+     "in_place": {
+      "i143": 3.32,
+      "shell143": 3.323,
+      "fsc_45_35": 0.5657,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.317,
+      "shell143": 3.323,
+      "fsc_45_35": 0.565,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.68
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.859,
+      "fsc_45_35": 0.536,
+      "fsc_6_4": 0.6956
+     },
+     "moved_to_dock_a": [
+      -0.0,
+      0.0,
+      0.27
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c136",
+     "in_place": {
+      "i143": 3.31,
+      "shell143": 3.323,
+      "fsc_45_35": 0.5831,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.308,
+      "shell143": 3.323,
+      "fsc_45_35": 0.583,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.71
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.822,
+      "fsc_45_35": 0.541,
+      "fsc_6_4": 0.6972
+     },
+     "moved_to_dock_a": [
+      -0.0,
+      0.0,
+      0.3
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c139",
+     "in_place": {
+      "i143": 3.3,
+      "shell143": 3.323,
+      "fsc_45_35": 0.5914,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.301,
+      "shell143": 3.323,
+      "fsc_45_35": 0.5914,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.71
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.827,
+      "fsc_45_35": 0.5378,
+      "fsc_6_4": 0.6935
+     },
+     "moved_to_dock_a": [
+      -0.0,
+      0.01,
+      0.3
+     ],
+     "moved_to_dock_deg": 0.299
+    },
+    {
+     "arm": "c145",
+     "in_place": {
+      "i143": 3.283,
+      "shell143": 3.323,
+      "fsc_45_35": 0.571,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.286,
+      "shell143": 3.323,
+      "fsc_45_35": 0.5706,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.67
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.873,
+      "fsc_45_35": 0.5348,
+      "fsc_6_4": 0.6966
+     },
+     "moved_to_dock_a": [
+      -0.0,
+      0.0,
+      0.26
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c157",
+     "in_place": {
+      "i143": 3.511,
+      "shell143": 3.551,
+      "fsc_45_35": 0.422,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.504,
+      "shell143": 3.551,
+      "fsc_45_35": 0.4221,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      2.17
+     ],
+     "moved_to_frame_deg": 0.301,
+     "model": {
+      "fsc05": 3.947,
+      "fsc_45_35": 0.4827,
+      "fsc_6_4": 0.6709
+     },
+     "moved_to_dock_a": [
+      -0.0,
+      0.0,
+      0.71
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c166",
+     "in_place": {
+      "i143": 3.42,
+      "shell143": 3.456,
+      "fsc_45_35": 0.5188,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.417,
+      "shell143": 3.456,
+      "fsc_45_35": 0.5205,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.01,
+      0.0,
+      2.8
+     ],
+     "moved_to_frame_deg": 0.301,
+     "model": {
+      "fsc05": 3.88,
+      "fsc_45_35": 0.5145,
+      "fsc_6_4": 0.6875
+     },
+     "moved_to_dock_a": [
+      -0.0,
+      0.01,
+      1.39
+     ],
+     "moved_to_dock_deg": 0.303
+    },
+    {
+     "arm": "c167",
+     "in_place": {
+      "i143": 3.479,
+      "shell143": 3.503,
+      "fsc_45_35": 0.4659,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.476,
+      "shell143": 3.503,
+      "fsc_45_35": 0.4659,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      2.08
+     ],
+     "moved_to_frame_deg": 0.301,
+     "model": {
+      "fsc05": 3.919,
+      "fsc_45_35": 0.4997,
+      "fsc_6_4": 0.684
+     },
+     "moved_to_dock_a": [
+      -0.0,
+      0.0,
+      0.63
+     ],
+     "moved_to_dock_deg": 0.299
+    },
+    {
+     "arm": "ri004",
+     "in_place": {
+      "i143": 3.313,
+      "shell143": 3.323,
+      "fsc_45_35": 0.4956,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.314,
+      "shell143": 3.323,
+      "fsc_45_35": 0.4959,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      0.0,
+      -0.0,
+      -0.04
+     ],
+     "moved_to_frame_deg": 0.099,
+     "model": {
+      "fsc05": 3.882,
+      "fsc_45_35": 0.5262,
+      "fsc_6_4": 0.6896
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.4
+     ],
+     "moved_to_dock_deg": 0.4
+    },
+    {
+     "arm": "ri009",
+     "in_place": {
+      "i143": 3.275,
+      "shell143": 3.281,
+      "fsc_45_35": 0.5448,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.275,
+      "shell143": 3.281,
+      "fsc_45_35": 0.5449,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      -0.0,
+      -0.0
+     ],
+     "moved_to_frame_deg": 0.0,
+     "model": {
+      "fsc05": 3.855,
+      "fsc_45_35": 0.5411,
+      "fsc_6_4": 0.6963
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.36
+     ],
+     "moved_to_dock_deg": 0.4
+    },
+    {
+     "arm": "ri013",
+     "in_place": {
+      "i143": 3.313,
+      "shell143": 3.323,
+      "fsc_45_35": 0.4955,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.314,
+      "shell143": 3.323,
+      "fsc_45_35": 0.4959,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      0.0,
+      -0.0,
+      -0.04
+     ],
+     "moved_to_frame_deg": 0.099,
+     "model": {
+      "fsc05": 3.882,
+      "fsc_45_35": 0.5263,
+      "fsc_6_4": 0.6889
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.4
+     ],
+     "moved_to_dock_deg": 0.4
+    },
+    {
+     "arm": "ri049",
+     "in_place": {
+      "i143": 3.275,
+      "shell143": 3.281,
+      "fsc_45_35": 0.5448,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.275,
+      "shell143": 3.281,
+      "fsc_45_35": 0.5449,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      -0.0,
+      -0.0
+     ],
+     "moved_to_frame_deg": 0.0,
+     "model": {
+      "fsc05": 3.855,
+      "fsc_45_35": 0.5411,
+      "fsc_6_4": 0.6963
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.36
+     ],
+     "moved_to_dock_deg": 0.4
+    },
+    {
+     "arm": "ri050",
+     "in_place": {
+      "i143": 3.237,
+      "shell143": 3.24,
+      "fsc_45_35": 0.6275,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.238,
+      "shell143": 3.24,
+      "fsc_45_35": 0.6277,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      0.1
+     ],
+     "moved_to_frame_deg": 0.099,
+     "model": {
+      "fsc05": 3.754,
+      "fsc_45_35": 0.5586,
+      "fsc_6_4": 0.7008
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.29
+     ],
+     "moved_to_dock_deg": 0.4
+    },
+    {
+     "arm": "ri052",
+     "in_place": {
+      "i143": 3.313,
+      "shell143": 3.323,
+      "fsc_45_35": 0.4956,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.314,
+      "shell143": 3.323,
+      "fsc_45_35": 0.4959,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      0.0,
+      -0.0,
+      -0.04
+     ],
+     "moved_to_frame_deg": 0.099,
+     "model": {
+      "fsc05": 3.882,
+      "fsc_45_35": 0.5262,
+      "fsc_6_4": 0.6896
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.4
+     ],
+     "moved_to_dock_deg": 0.4
+    },
+    {
+     "arm": "ri053",
+     "in_place": {
+      "i143": 3.277,
+      "shell143": 3.281,
+      "fsc_45_35": 0.5822,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.273,
+      "shell143": 3.281,
+      "fsc_45_35": 0.585,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      0.03,
+      -0.03,
+      0.05
+     ],
+     "moved_to_frame_deg": 0.138,
+     "model": {
+      "fsc05": 3.816,
+      "fsc_45_35": 0.5509,
+      "fsc_6_4": 0.6994
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.33
+     ],
+     "moved_to_dock_deg": 0.4
+    },
+    {
+     "arm": "ri057",
+     "in_place": {
+      "i143": 3.791,
+      "shell143": 3.812,
+      "fsc_45_35": 0.2314,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.789,
+      "shell143": 3.812,
+      "fsc_45_35": 0.2334,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      0.1,
+      0.1,
+      0.04
+     ],
+     "moved_to_frame_deg": 0.424,
+     "model": {
+      "fsc05": 4.107,
+      "fsc_45_35": 0.3813,
+      "fsc_6_4": 0.6383
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.01,
+      -1.35
+     ],
+     "moved_to_dock_deg": 0.5
+    },
+    {
+     "arm": "ri058",
+     "in_place": {
+      "i143": 3.374,
+      "shell143": 3.411,
+      "fsc_45_35": 0.5441,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.372,
+      "shell143": 3.411,
+      "fsc_45_35": 0.5444,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      0.13
+     ],
+     "moved_to_frame_deg": 0.2,
+     "model": {
+      "fsc05": 3.838,
+      "fsc_45_35": 0.5373,
+      "fsc_6_4": 0.6947
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.27
+     ],
+     "moved_to_dock_deg": 0.4
+    },
+    {
+     "arm": "ri062",
+     "in_place": {
+      "i143": 3.376,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4736,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.375,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4756,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.03,
+      0.03,
+      -0.05
+     ],
+     "moved_to_frame_deg": 0.14,
+     "model": {
+      "fsc05": 3.899,
+      "fsc_45_35": 0.5205,
+      "fsc_6_4": 0.6898
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.41
+     ],
+     "moved_to_dock_deg": 0.4
+    },
+    {
+     "arm": "ri063",
+     "in_place": {
+      "i143": 3.324,
+      "shell143": 3.366,
+      "fsc_45_35": 0.5567,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.317,
+      "shell143": 3.323,
+      "fsc_45_35": 0.5609,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.06,
+      0.06,
+      0.03
+     ],
+     "moved_to_frame_deg": 0.283,
+     "model": {
+      "fsc05": 3.822,
+      "fsc_45_35": 0.5456,
+      "fsc_6_4": 0.6989
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      -1.34
+     ],
+     "moved_to_dock_deg": 0.4
+    }
+   ],
+   "what": "earlier maps of the chain and RELION's maps (mask: RELION mask_fsc)"
+  },
+  "score1": {
+   "arguments": {
+    "case": "case_01",
+    "frame": "<private>",
+    "mask": "<private>",
+    "dock": "<private>",
+    "model": "<private>",
+    "arm": [
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>",
+     "<private>"
+    ]
+   },
+   "arms": [
+    {
+     "arm": "c171_tomoreconstructparticle_gap_at094_keepdup",
+     "in_place": {
+      "i143": 3.373,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4782,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.369,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4769,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.46
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.943,
+      "fsc_45_35": 0.5125,
+      "fsc_6_4": 0.6718
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.11
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c172_tomoreconstructparticle_gap_at094_dedup",
+     "in_place": {
+      "i143": 3.377,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4797,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.373,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4785,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.46
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.944,
+      "fsc_45_35": 0.5117,
+      "fsc_6_4": 0.6722
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.11
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c177_tomoreconstructparticle_gap_at094_relion",
+     "in_place": {
+      "i143": 3.389,
+      "shell143": 3.411,
+      "fsc_45_35": 0.5253,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.386,
+      "shell143": 3.411,
+      "fsc_45_35": 0.5263,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.47
+     ],
+     "moved_to_frame_deg": 0.299,
+     "model": {
+      "fsc05": 3.865,
+      "fsc_45_35": 0.5323,
+      "fsc_6_4": 0.6962
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.12
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c178_tomoreconstructparticle_gap_at094_random",
+     "in_place": {
+      "i143": 3.616,
+      "shell143": 3.651,
+      "fsc_45_35": 0.3231,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.607,
+      "shell143": 3.651,
+      "fsc_45_35": 0.3256,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      0.15,
+      -0.12,
+      1.48
+     ],
+     "moved_to_frame_deg": 0.67,
+     "model": {
+      "fsc05": 4.075,
+      "fsc_45_35": 0.4292,
+      "fsc_6_4": 0.621
+     },
+     "moved_to_dock_a": [
+      0.12,
+      -0.12,
+      0.11
+     ],
+     "moved_to_dock_deg": 0.566
+    },
+    {
+     "arm": "c179_tomoreconstructparticle_gap_at094_bestfit",
+     "in_place": {
+      "i143": 3.374,
+      "shell143": 3.411,
+      "fsc_45_35": 0.5229,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.371,
+      "shell143": 3.411,
+      "fsc_45_35": 0.5236,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.47
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.857,
+      "fsc_45_35": 0.5342,
+      "fsc_6_4": 0.6955
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.12
+     ],
+     "moved_to_dock_deg": 0.2
+    }
+   ],
+   "what": "fixed-pose reconstructions at 094's poses: duplicates kept / removed, RELION-matched, random, best-fit subsets"
+  },
+  "score2": {
+   "arguments": {
+    "case": "case_01",
+    "frame": "<private>",
+    "mask": "<private>",
+    "dock": "<private>",
+    "model": "<private>",
+    "arm": [
+     "<private>",
+     "<private>"
+    ]
+   },
+   "arms": [
+    {
+     "arm": "projB1_172_tomorefine3d_gap_ctl",
+     "in_place": {
+      "i143": 3.381,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4777,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.374,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4763,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.46
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.938,
+      "fsc_45_35": 0.5121,
+      "fsc_6_4": 0.6718
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.11
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "projB2_172_tomorefine3d_gap_maskauto",
+     "in_place": {
+      "i143": 3.432,
+      "shell143": 3.456,
+      "fsc_45_35": 0.4228,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.431,
+      "shell143": 3.456,
+      "fsc_45_35": 0.4223,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.8
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 4.021,
+      "fsc_45_35": 0.4804,
+      "fsc_6_4": 0.6614
+     },
+     "moved_to_dock_a": [
+      -0.0,
+      0.0,
+      0.38
+     ],
+     "moved_to_dock_deg": 0.2
+    }
+   ],
+   "what": "refinements with 094's settings: control (hand mask) and auto alignment mask"
+  },
+  "score3": {
+   "arguments": {
+    "case": "case_01",
+    "frame": "<private>",
+    "mask": "<private>",
+    "dock": "<private>",
+    "model": "<private>",
+    "arm": [
+     "<private>",
+     "<private>"
+    ]
+   },
+   "arms": [
+    {
+     "arm": "gap_dedup",
+     "in_place": {
+      "i143": 3.385,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4845,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.382,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4837,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.47
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.96,
+      "fsc_45_35": 0.5097,
+      "fsc_6_4": 0.6707
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.12
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "gap_more",
+     "in_place": {
+      "i143": 3.383,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4842,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.379,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4828,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.52
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.937,
+      "fsc_45_35": 0.5109,
+      "fsc_6_4": 0.6704
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.17
+     ],
+     "moved_to_dock_deg": 0.2
+    }
+   ],
+   "what": "refinements: duplicates removed before refinement; 4 more iterations"
+  },
+  "score4": {
+   "arguments": {
+    "case": "case_01",
+    "frame": "<private>",
+    "mask": "<private>",
+    "dock": "<private>",
+    "model": "<private>",
+    "arm": [
+     "<private>"
+    ]
+   },
+   "arms": [
+    {
+     "arm": "gap_maskk20",
+     "in_place": {
+      "i143": 3.506,
+      "shell143": 3.551,
+      "fsc_45_35": 0.4357,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.417,
+      "shell143": 3.456,
+      "fsc_45_35": 0.4336,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.97
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.972,
+      "fsc_45_35": 0.4894,
+      "fsc_6_4": 0.6612
+     },
+     "moved_to_dock_a": [
+      -0.0,
+      0.0,
+      0.52
+     ],
+     "moved_to_dock_deg": 0.2
+    }
+   ],
+   "what": "refinement with the auto alignment mask at k_sigma 20 (experiment)"
+  },
+  "score5": {
+   "arguments": {
+    "case": "case_01",
+    "frame": "<private>",
+    "mask": "<private>",
+    "dock": "<private>",
+    "model": "<private>",
+    "arm": [
+     "<private>",
+     "<private>"
+    ]
+   },
+   "arms": [
+    {
+     "arm": "relion_at094_mot",
+     "in_place": {
+      "i143": 3.377,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4792,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.376,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4785,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.46
+     ],
+     "moved_to_frame_deg": 0.4,
+     "model": {
+      "fsc05": 3.947,
+      "fsc_45_35": 0.5128,
+      "fsc_6_4": 0.6742
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.13
+     ],
+     "moved_to_dock_deg": 0.2
+    },
+    {
+     "arm": "c094",
+     "in_place": {
+      "i143": 3.373,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4782,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.369,
+      "shell143": 3.411,
+      "fsc_45_35": 0.4769,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      -0.0,
+      0.0,
+      1.46
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.943,
+      "fsc_45_35": 0.5125,
+      "fsc_6_4": 0.6718
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.11
+     ],
+     "moved_to_dock_deg": 0.2
+    }
+   ],
+   "what": "RELION relion_tomo_reconstruct_particle at 094's poses (with the extraction's trajectories) vs 094"
+  },
+  "score6": {
+   "arguments": {
+    "case": "case_01",
+    "frame": "<private>",
+    "mask": "<private>",
+    "dock": "<private>",
+    "model": "<private>",
+    "arm": [
+     "<private>",
+     "<private>"
+    ]
+   },
+   "arms": [
+    {
+     "arm": "relion_078",
+     "in_place": {
+      "i143": 3.52,
+      "shell143": 3.551,
+      "fsc_45_35": 0.356,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.52,
+      "shell143": 3.551,
+      "fsc_45_35": 0.3561,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "moved_to_frame_deg": 0.0,
+     "model": {
+      "fsc05": 3.857,
+      "fsc_45_35": 0.5416,
+      "fsc_6_4": 0.7
+     },
+     "moved_to_dock_a": [
+      -0.0,
+      0.0,
+      -1.38
+     ],
+     "moved_to_dock_deg": 0.3
+    },
+    {
+     "arm": "c094",
+     "in_place": {
+      "i143": 3.575,
+      "shell143": 3.6,
+      "fsc_45_35": 0.3551,
+      "bridge_would_fire": false
+     },
+     "framed": {
+      "i143": 3.574,
+      "shell143": 3.6,
+      "fsc_45_35": 0.3565,
+      "bridge_would_fire": false
+     },
+     "moved_to_frame_a": [
+      0.0,
+      0.0,
+      1.47
+     ],
+     "moved_to_frame_deg": 0.3,
+     "model": {
+      "fsc05": 3.962,
+      "fsc_45_35": 0.5091,
+      "fsc_6_4": 0.6723
+     },
+     "moved_to_dock_a": [
+      0.0,
+      -0.0,
+      0.1
+     ],
+     "moved_to_dock_deg": 0.099
+    }
+   ],
+   "what": "RELION job078 and 094 scored in RELION's mask_align instead of mask_fsc"
+  }
+ },
+ "held_out": {
+  "control": {
+   "settings": {},
+   "particles": 12703,
+   "resolution_a": 4.61,
+   "resolution_interp_a": 4.576,
+   "map_model_masked": {
+    "12-8": 0.5552,
+    "8-6": 0.3519,
+    "6-5": 0.2143
+   },
+   "half_maps_masked": {
+    "12-8": 0.8459,
+    "8-6": 0.5771,
+    "6-5": 0.37
+   }
+  },
+  "auto_mask_k_sigma_20": {
+   "settings": {},
+   "particles": 12703,
+   "resolution_a": 4.12,
+   "resolution_interp_a": 4.105,
+   "map_model_masked": {
+    "12-8": 0.5348,
+    "8-6": 0.3277,
+    "6-5": 0.1966
+   },
+   "half_maps_masked": {
+    "12-8": 0.8332,
+    "8-6": 0.549,
+    "6-5": 0.3417
+   }
+  },
+  "note": "case_02 (in-situ ribosome tilt series): TomoRefine3D with the reference run's settings, current code; control vs auto mask k_sigma 20; map-model mean FSC per band after alignment onto the deposited map"
+ },
+ "mask_scan": {
+  "note": "auto_mask on the final half maps at k noise sigmas: volume > 0.5 (nm^3), overlap with the hand-made mask",
+  "case_01": {
+   "k": [
+    5,
+    8,
+    12,
+    20,
+    30
+   ],
+   "volume_nm3": [
+    5510,
+    5065,
+    4463,
+    2550,
+    2064
+   ],
+   "share_of_reference_mask": [
+    0.85,
+    0.8,
+    0.75,
+    0.64,
+    0.55
+   ],
+   "share_outside": [
+    0.46,
+    0.44,
+    0.41,
+    0.11,
+    0.06
+   ],
+   "reference_mask_nm3": 3520,
+   "refinement_auto_mask_nm3": 5704
+  },
+  "case_02": {
+   "k": [
+    5,
+    8,
+    12,
+    20,
+    30
+   ],
+   "volume_nm3": [
+    5651,
+    4987,
+    3782,
+    1131,
+    1
+   ],
+   "share_of_job_mask": [
+    1.0,
+    0.88,
+    0.67,
+    0.2,
+    0.0
+   ]
+  }
+ }
+}

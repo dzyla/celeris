@@ -34,10 +34,11 @@ job's EER grouping applies to all). Per group the raw frame sums go into GAIN_CH
 (a re-gain or a detector change mid-session) from the chunks' patterns (`change_points`: disattenuated correlation of
 the deviations across a boundary vs within its sides, jackknifed over strips), the boundary placed movie by movie
 (`_refine_boundary`: each movie's binned deviation map projected on the difference of the two sides' patterns); one
-gain per segment. Per segment the sensitivity s = 1 + deviation, split into column means, row means and the pixel
-rest, each shrunk by its own reproducibility between the two halves (w = cov / (cov + noise), the posterior mean
-under a Gaussian pattern: an estimate from few movies is never worse than none in expectation); gain = 1 / s scaled
-to mean 1, defects (pixels with no counts, the movies' hot / dead pixels - preprocess.frame_defects' rules - and
+gain per segment. Per segment the sensitivity s = 1 + deviation (from a box mean that leaves out the detector's lines:
+`background`), split into column means, row means and the pixel rest, each shrunk by its own reproducibility between
+the two halves (w = cov / (cov + noise), the posterior mean under a Gaussian pattern: an estimate from few movies is
+never worse than none in expectation; the lines left out of the box mean unshrunk); gain = 1 / s scaled to mean 1,
+defects (pixels with no counts, the movies' hot / dead pixels - preprocess.frame_defects' rules - and
 preprocess.gain_defects' outliers of the estimate) set to 0, which motion correction replaces. Written as MRC in the
 job's data folder in the movies' own row order (flip_y not applied), so another job can take the file as its gain.
 """
@@ -72,6 +73,22 @@ SMOOTH_PX = 33                  # rel_dev: the background is the mean of a SMOOT
                                 # over hundreds of pixels; the pattern the estimate keeps is the part finer than this
 GAIN_SMOOTH_PX = 129            # the estimate's background box (frame pixels): coarser structure of the detector (read-out
                                 # sections, the sensor's edges) stays in the gain, the beam's profile does not
+LINE_SD = 6.0                   # the estimate's background (`background`): a column / row whose mean deviation stands out
+                                # from its neighbours' by more than this many robust sd (and at least LINE_FLOOR: a frame
+                                # without noise has a robust sd of 0), and a pixel this far out, is left out of the box mean;
+                                # it stays in the estimate, a column / row unshrunk (segment_gain). Leaving a few too many
+                                # out costs nothing: the mean of the rest is the same background
+LINE_FLOOR = 1e-6
+LINE_WIN = 17                   # ... its neighbours: the median of this many columns (rows) of its own parity around it
+                                # (every other one, over 2 LINE_WIN - 1), the window moved inward at the frame's edges - a
+                                # run of up to LINE_WIN - 1 adjacent lines stands out, at an edge too (not 9 lines of one
+                                # parity two apart: they hold that parity's median); a smooth profile (the
+                                # beam, the sensor's edges, the band a line leaves in a first pass) does not; a
+                                # super-resolution sensor's alternate columns each meet their own parity (with both
+                                # parities in the window a line on the brighter one moved its neighbours' median to the
+                                # other's: 16 good columns left the background, a -0.46 % band)
+BG_MIN_SHARE = 0.25             # rel_dev with a background: a box whose background holds less than this share of its good
+                                # pixels takes the mean of all of them (a frame made of lines: as without the exclusion)
 BORDER_PX = 16                  # pixels at the frame's edge left out of every statistic
 CLIP_SD = 8.0                   # deviations beyond this many robust sd are clipped (a pixel the defect rules missed)
 STRIPS = 16                     # jackknife over horizontal strips (noise of neighbouring pixels may correlate)
@@ -141,15 +158,71 @@ def _box(x: torch.Tensor, r: int) -> torch.Tensor:
     return c[:, (j + r + 1).clamp(max=W)] - c[:, (j - r).clamp(min=0)]
 
 
-def rel_dev(S: torch.Tensor, good: torch.Tensor, win: int = SMOOTH_PX) -> torch.Tensor:
-    """S / (its mean over the win x win box of good pixels) - 1 on good pixels, 0 elsewhere (float64)."""
+def rel_dev(S: torch.Tensor, good: torch.Tensor, win: int = SMOOTH_PX, bg: torch.Tensor | None = None) -> torch.Tensor:
+    """S / (its mean over the win x win box of good pixels) - 1 on good pixels, 0 elsewhere (float64). bg: the pixels
+    the mean is taken over (of the good ones; default all good) - a box where they hold less than BG_MIN_SHARE of
+    its good pixels takes the mean of all good pixels."""
     S = S.to(torch.float64)
     good = good & torch.isfinite(S)
     S = torch.where(good, S, torch.zeros_like(S))         # (a NaN times 0 is NaN: it would spread through the sums)
     w = good.to(torch.float64)
-    m = _box(S * w, win // 2) / _box(w, win // 2).clamp_min(1.0)
+    r = win // 2
+    if bg is None:
+        m = _box(S * w, r) / _box(w, r).clamp_min(1.0)
+    else:
+        wb = (bg & good).to(torch.float64)
+        nb = _box(wb, r)
+        m = _box(S * wb, r) / nb.clamp_min(1.0)
+        del wb
+        nb /= _box(w, r).clamp_min(1.0)                   # (the background's share of the box's good pixels)
+        thin = nb < BG_MIN_SHARE
+        del nb
+        if bool(thin.any()):
+            m = torch.where(thin, _box(S * w, r) / _box(w, r).clamp_min(1.0), m)
+        del thin
     ok = good & (m > 0)
     return torch.where(ok, S / torch.where(ok, m, torch.ones_like(m)) - 1.0, torch.zeros_like(m))
+
+
+def _stands_out(v: torch.Tensor, keep: torch.Tensor, k: float) -> torch.Tensor:
+    """The entries of a profile v (columns or rows) that differ from the median of the LINE_WIN entries of their own
+    parity around them (near the ends the window moved inward) by more than k robust sd of that difference over the
+    entries in keep (and more than LINE_FLOOR)."""
+    n, h = v.numel(), LINE_WIN // 2
+    if n < 4 * h + 2 or int(keep.sum()) < 8:
+        return torch.zeros(n, dtype=torch.bool, device=v.device)
+    j = torch.arange(n, device=v.device)
+    top = n - 1 - 4 * h                                   # (the last start of a window; starts keep j's parity)
+    s0 = torch.where(j - 2 * h < 0, j % 2, j - 2 * h)
+    s0 = torch.where(s0 > top, top - (top - j) % 2, s0)
+    x = v - v[s0[:, None] + 2 * torch.arange(2 * h + 1, device=v.device)].median(1).values
+    xs = x[keep]
+    med = xs.median()
+    sd = float(1.4826 * (xs - med).abs().median())
+    return (x - med).abs() > max(k * sd, LINE_FLOOR)
+
+
+def background(S: torch.Tensor, good: torch.Tensor, win: int = GAIN_SMOOTH_PX, k: float = LINE_SD, lines: bool = False):
+    """The good pixels the estimate's background mean may take (rel_dev bg): not in a column or row that stands out
+    from its neighbours (_stands_out on the column / row means of a first rel_dev pass, _components), not an outlier
+    of the pixel rest. A line in the box mean moves the background of every pixel within win // 2 of it: EMPIAR-13097's
+    Falcon columns 2619 - 2622 (+43 / -78 / -71 / +42 % in a first pass over two movies' frame sum) lowered the 129 px
+    mean by 0.6 %, and the estimate corrected the 129 columns around them 0.6 % too low (two movies: -0.61 % in the
+    gain x the frame sum, -0.03 % in the frame sum alone; ~0.8 % from 200 movies; with the lines left out -0.03 %).
+    The lines themselves stay in the estimate. lines=True: (mask, the columns left out, the rows left out)."""
+    d = rel_dev(S, good, win)
+    c, r, e = _components(d, good)
+    del d
+    keep = good & interior(good.shape, dev=good.device)
+    cols, rows = _stands_out(c, keep.any(0), k), _stands_out(r, keep.any(1), k)
+    bg = good & ~cols[None, :] & ~rows[:, None]
+    v = e[keep]
+    if v.numel():
+        v = v[gpu.sample(v.numel(), 1_000_000, 0, v.device)]
+        med = v.median()
+        sd = float(1.4826 * (v - med).abs().median())
+        bg &= (e - med).abs() <= max(k * sd, LINE_FLOOR)
+    return (bg, cols, rows) if lines else bg
 
 
 def interior(shape, border: int = BORDER_PX, dev=None) -> torch.Tensor:
@@ -711,15 +784,22 @@ def _on(x, dev):
     return torch.as_tensor(np.ascontiguousarray(x), device=dev)
 
 
+ESTIMATE_ARRAYS = 14             # the GPU room segment_gain asks for, in frame-sized float64 arrays (_compute_dev). Its
+# peak: three frame arrays held (the halves A, B and their sum S; later d, dA, dB - each freed once used) while
+# rel_dev with a background mask holds five more and _box's work four: ~12.5 with the boolean masks
+# (tests/test_gain_estimate.py measures it on a GPU). With A, B, S, d and dA all held while dB was made it was ~14.5,
+# past this room (an out-of-memory error where the GPU had just that much free, or a process capped at it).
+
+
 def _compute_dev(shape=None):
-    """Where the estimate's statistics run: the GPU when it has room for ~14 frame-sized float64 arrays (K3
-    super-resolution: ~11 GB), else the CPU (slower, the same numbers; always on MPS: no float64 there)."""
+    """Where the estimate's statistics run: the GPU when it has room for ESTIMATE_ARRAYS frame-sized float64 arrays
+    (K3 super-resolution: ~11 GB), else the CPU (slower, the same numbers; always on MPS: no float64 there)."""
     dev = gpu.exact_device(gpu.default())
     if shape is None or not gpu.is_gpu(dev):
         return dev
     from .engine import gpu_free
     try:
-        return dev if gpu_free(dev) > 14 * 8 * int(shape[0]) * int(shape[1]) else torch.device("cpu")
+        return dev if gpu_free(dev) > ESTIMATE_ARRAYS * 8 * int(shape[0]) * int(shape[1]) else torch.device("cpu")
     except Exception:                    # noqa: BLE001
         return torch.device("cpu")
 
@@ -867,10 +947,18 @@ def segment_gain(chunks: list[np.ndarray], bad: np.ndarray, base: np.ndarray | N
                          f"({int(good.sum()):,} of {good.numel():,} here)")
     sa = float(A[good].sum()) / max(float(A[good].sum() + B[good].sum()), 1e-30)
     S = A + B
-    d = rel_dev(S, good, win)
-    dA, dB = rel_dev(A, good, win), rel_dev(B, good, win)
+    bg, lc, lr = background(S, good, win, lines=True)    # (lines left out of the box mean, kept in the estimate; one
+    d = rel_dev(S, good, win, bg)                    # mask from the sum for the halves too: their shrinkage weights)
+    del S                                            # (each frame array freed once used: ESTIMATE_ARRAYS)
+    dA = rel_dev(A, good, win, bg)
+    del A
+    dB = rel_dev(B, good, win, bg)
+    del B
+    lc, lr = lc & good.any(0), lr & good.any(1)
     keep = good & interior(good.shape, dev=dev)
-    info = dict(chunks=K)
+    info = dict(chunks=K, background_left_out=dict(columns=int(lc.sum()), rows=int(lr.sum()),
+                                                   pixels=int((good & ~bg).sum())))
+    del bg
     if K >= 2:
         cA, rA, eA = _components(dA, good)
         cB, rB, eB = _components(dB, good)
@@ -885,8 +973,13 @@ def segment_gain(chunks: list[np.ndarray], bad: np.ndarray, base: np.ndarray | N
         wc = wr = we = 1.0
         sc = sr = se = nc = nr = ne = float("nan")
     c, r, e = _components(d, good)
-    s = 1.0 + wc * c[None, :] + wr * r[:, None] + we * e
-    del c, r, e, d
+    # a line (LINE_SD robust sd off its profile, its noise included: far above the noise) unshrunk - the bulk's weight
+    # left a synthetic x0.7 column in the border (where no weight is learned) at 0.97 with a 0.2 % column pattern
+    # around it, and at 0.74 with none once the line left the background (0.91 before: its band lifted wc); 1.00 now
+    wcv = torch.where(lc, torch.ones_like(c), torch.full_like(c, wc))
+    wrv = torch.where(lr, torch.ones_like(r), torch.full_like(r, wr))
+    s = 1.0 + wcv[None, :] * c[None, :] + wrv[:, None] * r[:, None] + we * e
+    del c, r, e, d, wcv, wrv
     s = torch.where(good, s, torch.ones_like(s))
     g = torch.where(good & (s > 0.05), 1.0 / s.clamp_min(0.05), torch.zeros_like(s))
     if base is not None:
@@ -906,7 +999,7 @@ def segment_gain(chunks: list[np.ndarray], bad: np.ndarray, base: np.ndarray | N
         info["counts_per_pixel"] = round(counts_per_movie * n_movies, 1)
         info["poisson_pct"] = round(100 / math.sqrt(counts_per_movie * n_movies), 4)
     g = g.cpu().numpy()
-    del A, B, S, s, good, keep
+    del s, good, keep
     return g, info
 
 
@@ -929,9 +1022,9 @@ def gain_diff_pct(g1: np.ndarray, g2: np.ndarray, b: int = 1) -> float:
 # ------------------------------------------------------------------------------- the estimate as a job's step
 _est_lock = threading.RLock()
 _rec_cache: dict = {}            # record file -> (mtime, record)
-_gain_files: dict = {}           # (gain file, flip) or ("base", file, shape) -> gain array (and orientation)
+_gain_files: dict = {}           # (absolute gain file, its mtime, flip) or ("base", file, mtime, model, shape, flip) -> gain array (and orientation)
 _order_cache: dict = {}          # (project root, movie count) -> (acquisition order (ids), id -> place)
-_maps_files: dict = {}           # maps file -> {name: array}
+_maps_files: dict = {}           # (absolute maps file, its mtime) -> {name: array}
 
 
 def counts_per_movie(params: dict) -> float | None:
@@ -1043,13 +1136,14 @@ def _shape_key(shape) -> str:
 
 
 def _header_key(path: str, params: dict) -> str | None:
+    from . import preprocess as pp
     from .jobview import _header
     h = _tiff_first_page(path) if path.lower().endswith((".tif", ".tiff")) else None
     if h is None:
         h = _header(path)
     if not h.get("ny"):
         return None
-    up = int(params.get("eer_upsampling") or 1) if path.lower().endswith(".eer") else 1
+    up = int(params.get("eer_upsampling") or 1) if pp.is_eer(path) else 1
     return _shape_key((h["ny"] * up, h["nx"] * up))
 
 
@@ -1128,9 +1222,16 @@ def _base_gain(params: dict, fr, log) -> tuple[np.ndarray | None, str]:
         return None, ""
     from . import preprocess as pp
     model = pp.gain_orient_model(params)
-    key = ("base", path, model, tuple(fr.shape[-2:]))
+    try:                                                 # (by the file itself: a base written again is read again)
+        fa = pathmap.located(path)
+        key = ("base", os.path.abspath(fa), os.stat(fa).st_mtime_ns, model, tuple(fr.shape[-2:]),
+               bool(params.get("flip_y")))
+    except OSError:
+        key = ("base", path, None, model, tuple(fr.shape[-2:]), bool(params.get("flip_y")))
     with _est_lock:
         if key not in _gain_files:
+            for k in [k for k in _gain_files if k[0] == "base" and k[1] == key[1] and k[2] != key[2]]:
+                del _gain_files[k]                       # (an earlier version of this base file)
             g, name = pp.orient_gain(pp.read_gain(path), fr, log=log, return_name=True, model=model)
             if g is None:                                # (no orientation matched: the base is not applied)
                 g = np.ones(fr.shape[-2:], np.float32)
@@ -1594,11 +1695,20 @@ def _classify(rec, g, ci, frames, project) -> int:
     """0 / 1: the side of change ci a movie's own frames match (side_score of its deviation map)."""
     from . import preprocess as pp
     try:
-        f = g["maps_file"]
-        if f not in _maps_files:
-            with np.load(project.abs(f)) as z:
-                _maps_files[f] = {k: z[k] for k in z.files}
-        mp = _maps_files[f]
+        fa = project.abs(g["maps_file"])            # (by the file itself, as _gain_files: two projects' jobs share
+        try:                                         # relative names; a file written again is read again)
+            mk = (fa, os.stat(fa).st_mtime_ns)
+        except OSError:
+            mk = (fa, None)
+        with _est_lock:
+            mp = _maps_files.get(mk)
+        if mp is None:
+            with np.load(fa) as z:
+                mp = {k: z[k] for k in z.files}
+            with _est_lock:
+                _maps_files[mk] = mp
+                while len(_maps_files) > 4:              # (the latest few: one job's maps, or a few jobs')
+                    del _maps_files[next(iter(_maps_files))]
         L = tuple(mp[f"{g['key']}_c{ci}_left{h}"].astype(np.float32) for h in (0, 1))
         R = tuple(mp[f"{g['key']}_c{ci}_right{h}"].astype(np.float32) for h in (0, 1))
         mb = int(g.get("map_bin") or 1)
@@ -1623,17 +1733,23 @@ def movie_gain(project, job, mv: dict, frames, log=print) -> tuple[np.ndarray, s
     raw = frames[:, ::-1] if flip else frames                # (the record is in the movies' own row order)
     seg = _segment(rec, gk, int(mv["id"]), project, frames=raw)
     f = seg["file"]
-    key = (f, flip)
+    fa = project.abs(f)                                      # (cached by the file itself: two projects' jobs share
+    try:                                                     # relative names; a file written again is read again)
+        stamp = os.stat(fa).st_mtime_ns
+    except OSError:
+        stamp = None
+    key = (fa, stamp, flip)
     with _est_lock:
         if key not in _gain_files:
             for k in [k for k in _gain_files if k[0] != "base"][:-4]:
                 _gain_files.pop(k, None)
             g = _load_gain(project.abs(f))
-            _gain_files[key] = np.ascontiguousarray(g[::-1]) if flip else g
+            from . import preprocess as pp
+            _gain_files[key] = pp.keep_gain(np.ascontiguousarray(g[::-1]) if flip else g)
         g = _gain_files[key]
     grp = next(x for x in rec["groups"] if x["key"] == gk)
     with _est_lock:
-        sk = (f, "sample")
+        sk = (fa, stamp, "sample")
         if sk not in _gain_files:
             _gain_files[sk] = set(int(i) for i in grp.get("sample") or [])
         sampled = int(mv["id"]) in _gain_files[sk]

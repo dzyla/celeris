@@ -89,6 +89,11 @@ def smi(tmp_path, monkeypatch):
         monkeypatch.setenv(k, "")
         monkeypatch.delenv(k)
     monkeypatch.setenv("CELERIS_AMD_SYSFS", str(tmp_path / "no_amd"))
+    monkeypatch.setenv("CELERIS_XPU_SYSFS", str(tmp_path / "no_intel"))
+    monkeypatch.setenv("CELERIS_NO_XPU_SMI", "1")
+    if not gpu.nvidia_ours():                    # (the suite run in an XPU / ROCm build: the fake cards are its GPUs,
+        monkeypatch.setenv("FAKE_NVIDIA_OURS", "1")              # in the job processes a test starts too: fakejob.py)
+    monkeypatch.setattr(gpu, "nvidia_ours", lambda: True)
     gpulock._checked.clear()
     scheduler._nvidia_index.cache_clear()
     yield state

@@ -151,6 +151,23 @@ def test_subtomogram_3d_ctf_reads_a_strip_fit_as_the_image_centres(hand):
     assert np.abs(old.defocus[:, 0] - tc.defocus[:, 0]).max() > 100          # (the offset the record adds)
 
 
+def test_subtomogram_3d_ctf_refuses_a_tilt_without_ctf_values():
+    """SubtomoRefine's 3D CTF of a series where one enabled tilt has no defocus: sta3d.ctf3d sums every tilt's CTF
+    into every Fourier voxel (weight 0 outside the tilt's slice, and 0 x NaN = NaN), so the whole CTF of every
+    particle of that tomogram was NaN. series_tilt_ctf refuses it, naming the tilt; a disabled tilt does not matter."""
+    import torch
+    from celeris import sta3d, sta3d_job
+    ts = _set()
+    ts.tilts["defocus_u"][2] = np.nan
+    with pytest.raises(ValueError, match="no CTF values.*30"):
+        sta3d_job.series_tilt_ctf(ts, 0)
+    ts.tilts["enabled"][2] = False
+    tc = sta3d_job.series_tilt_ctf(ts, 0)
+    assert len(tc.A) == 3
+    C, _ = sta3d.ctf3d(tc, np.zeros((1, 3)), 8, 10.0, "cpu")
+    assert bool(torch.isfinite(C).all())
+
+
 def test_a_tilt_without_ctf_values_is_refused_not_cut_into_nan_images():
     """A series with CTF columns where one used tilt has no defocus (a RELION star with an empty value): the series-level
     `ctf` check passed and the extraction's CTF (premultiplied into the images) became NaN. The plan refuses it, naming
@@ -170,3 +187,19 @@ def test_a_tilt_without_ctf_values_is_refused_not_cut_into_nan_images():
     gp = te.ExtractGeometry(bin=1.0, box=16, crop=16, premultiply=False)    # not premultiplied: the images do not
     p = te.plan_series(ts, 0, X, 10.0, (400, 400), gp, 0.0, 1)              # use the CTF, cut as before
     assert p.vis[2].any()
+
+
+@pytest.mark.parametrize("z0", [0.0, 300.0])
+def test_warp_export_defocus_is_the_extractions_at_the_volume_centre(z0):
+    """The Warp export's per-tilt defocus (Warp: of the volume's centre, here X = (0, 0, z0)) is what TomoExtract
+    cuts a particle at that point with. It took the strip fit's offset at the shift moved to the centre instead of
+    the series' own: off by hand x z0 x sin^2 / cos of the tilt (300 Å offset: 450 Å at 60 deg)."""
+    from celeris import warp_export as wx
+    ts = _set()
+    ts.series[0]["tomogram"] = dict(z_offset_a=z0)
+    tab = ts.table(0)
+    df = wx.centre_defocus(ts.series[0], tab, wx.series_geometry(ts.series[0], tab, 10.0, 0.0))
+    g = te.ExtractGeometry(bin=1.0, box=32, crop=32)
+    plan = te.plan_series(ts, 0, np.array([[0.0, 0.0, z0]]), 10.0, (2000, 2000), g, 0.0, 1)
+    assert np.abs(df[:, 0] - plan.ctf[:, 0, 0]).max() < 0.05
+    assert np.abs(df[:, 1] - plan.ctf[:, 0, 1]).max() < 0.05

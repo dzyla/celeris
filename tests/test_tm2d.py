@@ -228,9 +228,39 @@ def test_templatematch_job_feeds_extract_and_refine3d(tmp_path):
     assert tm2d.mic_records(nj)[stem].get("sieve_basis") == b0
 
 
+def test_site_statistics_in_fourier_space_keep_float32_products():
+    """search_sites_f's correlations are the float32 products of its fp16 band vectors (torch.mm out_dtype): with fp16
+    results each one rounds to 1 / 2048 of its size and the maximum depended on the batching - z of a site 3e-3 apart
+    between the default and a tiny budget on an RTX 2080 Ti (test_low_memory_batching_same_picks)."""
+    vol, apix, optics, mic, truth = _planted(0.5, seed=4)
+    dev = gpu.default()
+    if not gpu.is_gpu(dev):
+        pytest.skip("fp16 products on a GPU only")
+    s = tm2d.TemplateMatchSettings(res_a=5.0, angle_step=12.0, psi_step=12.0, defocus_range_a=400.0,
+                                   defocus_step_a=400.0, diameter_a=60.0)
+    S = tm2d.Search(vol, apix, s, mic.shape, apix, optics, 60.0, dev)
+    wh = tm2d.whiten(mic.to(dev), apix, S.wa, s.dark)
+    tm = tm2d.Templates(S.vol, wh.apix, s.res_a, optics, wh, s.bfactor)
+    band = tm2d.Band(tm)
+    yx = np.round(truth[:, ::-1] / np.array([wh.apix, wh.apix_x])).astype(np.int64)
+    A = S.A[:4096]
+    rows = tm2d.ctf_rows(12000.0, 12000.0, 0.0, np.array([0.0]))
+    r = tm2d_search.search_sites_f(wh, tm, A, rows, yx, 1, band=band)
+    dt = torch.float32 if torch.device(dev).type == "mps" else torch.float16     # (MPS: float32 vectors, _mm32)
+    X = band.patches(wh.image, yx, 1, dt).float()
+    T = band.templates(A, band.ctf(rows), dt).float()
+    ref = (X @ T.T).max(1).values.reshape(len(yx), -1)
+    assert ref.abs().max().item() > 2.0                        # (fp16 results: steps of 2e-3 here)
+    assert (r["max"] - ref).abs().max().item() < 2e-4, (r["max"] - ref).abs().max().item()
+    small = tm2d_search.search_sites_f(wh, tm, A, rows, yx, 1, band=band, work=200_000)
+    assert (small["max"] - r["max"]).abs().max().item() < 2e-4
+    assert torch.allclose(small["std"], r["std"], rtol=1e-4) and torch.allclose(small["mean"], r["mean"], atol=1e-5)
+
+
 def test_low_memory_batching_same_picks():
     """A tiny working budget (one site per block, small template chunks and FFT batches, refinement a few sites at a
-    time) finds the same picks with the same z, poses and depths as the default one."""
+    time) finds the same picks with the same z, poses and depths as the default one, the near-miss step included (on
+    here: off by default; its candidate replacement once depended on rounding between budgets)."""
     apix, H, W = 1.5, 360, 360
     vol = atoms_map()
     optics = Optics(300.0, 2.7, 0.07)
@@ -242,7 +272,8 @@ def test_low_memory_batching_same_picks():
     mic = simulate(vol, apix, A, xy, np.array([-400.0, 400.0, 0.0, 400.0]), H, W, optics, df, noise=0.6)
     s = tm2d.TemplateMatchSettings(res_a=5.0, angle_step=10.0, psi_step=10.0, defocus_range_a=400.0, defocus_step_a=400.0,
                                    sieve_res_a=6.0, sieve_step=12.0, sieve_z=3.0, diameter_a=60.0, template_box_a=80.0,
-                                   min_dist_frac=1.5, site_radius=2, false_positives=0.01, prescreen_z=2.0)
+                                   min_dist_frac=1.5, site_radius=2, false_positives=0.01, prescreen_z=2.0,
+                                   near_misses=True)
     S = tm2d.Search(vol, apix, s, (H, W), apix, optics, 60.0, gpu.default())
     big = S.run(mic, apix, df, df, 0.0)
     S.work = 200_000                 # bytes: blocks of one site, 64 templates, 4 sites refined at a time
@@ -486,7 +517,7 @@ def test_final_picks_depth_rule_is_a_3d_distance():
 def test_final_picks_depth_rule_stays_within_half_the_minimum_distance():
     """The 3D rule applies within md / 2 only: two picks 72 A apart in the image (md 137 A) with unrelated poses both
     stay whatever their depths (extended to md, the rule dropped picks at deposited peaks: recall 0.923 -> 0.898 on 30
-    lamella images, record tm2d-depth-duplicates); 50 A apart and 150 A in depth (3D 158 A < depth_a 205 A) only the
+    lamella images; record retired: no rerun script); 50 A apart and 150 A in depth (3D 158 A < depth_a 205 A) only the
     best; 50 A apart and 300 A in depth (3D 304 A) both."""
     A = tm2d.orientations(30.0, 30.0, "C1")
     far = int(torch.nonzero(torch.einsum("nij,ij->n", A, A[0]) < 0)[0])
@@ -542,8 +573,13 @@ def test_svd_max_matches_matrix_products():
     (m1, a1, s1, b1), (m0, a0, s0, b0) = out
     ref = (Acf[:T].float() @ U[:, :P].float()).max(0)
     assert torch.allclose(m0, ref.values, atol=1e-5) and torch.equal(a0.long(), ref.indices)
-    tol = 5e-3 if gpu.is_gpu(dev) else 1e-5                    # fp16 sums of each block of components
-    assert (m1 - m0).abs().max().item() < tol
+    # fp16 sums of each block of components (ACC16): an error of a few fp16 roundings at the values' size, more on
+    # cards whose tensor-core step is shorter (more roundings per block). Max |diff| at values up to 5.7: RTX PRO 4500
+    # Blackwell 0.0028, RTX 2080 Ti 0.0096 (median 0.0005 / 0.0016); fp32 sums (CELERIS_TM_SVD_ACC16=0) within 1e-5 on both
+    ulp = 2.0 ** -10 * m0.abs().max().item()                   # an fp16 ulp at the largest value
+    tol = (8 * ulp if tm2d_search._SVD_ACC16 else 1e-4) if gpu.is_gpu(dev) else 1e-5
+    assert (m1 - m0).abs().max().item() < tol, ((m1 - m0).abs().max().item(), tol)
+    assert (m1 - m0).abs().median().item() < tol / 4
     assert (a1 == a0).float().mean().item() >= 0.99            # near-ties may swap
     same = a1 == a0
     assert (s1 - s0)[same].abs().max().item() < 2 * tol and (b1 == b0)[same].float().mean().item() >= 0.97
@@ -573,8 +609,8 @@ def test_svd_sieve_matches_full_search():
                                                           # RTX 2080 Ti with simulate()'s unwrapped particles: 0.046)
     info = {}
     one = tm2d.search_svd(wh, tm, S.A, ctf, second_deg=20.0, energy=1.0, info=info)
-    if info.get("fallback") and torch.device(gpu.default()).type == "mps":
-        pytest.skip("MPS has no fused low-rank kernel (Triton, CUDA): search_svd searches plainly")
+    if info.get("fallback") and torch.device(gpu.default()).type in ("mps", "xpu"):
+        pytest.skip("MPS and XPU have no fused low-rank kernel (Triton, CUDA): search_svd searches plainly")
     assert info["captured"] > 0.9999
     rel = 2e-3 if gpu.is_gpu(gpu.default()) else 0.0                 # fp16 maps and coefficients: relative error
     for k in ("max", "z", "mean"):
@@ -753,6 +789,46 @@ def test_membrane_constrained_search_finds_what_the_whole_grid_misses():
         assert np.degrees(np.arccos(a[:, 2] @ normal / np.linalg.norm(normal))) < s.membrane_cone_deg + 5
     r0 = S.run(ves.to(dev), apix, df, df, 0.0, membranes=mm)
     assert int((r0["z"] >= r0["threshold"]).sum()) <= 1
+
+
+def test_slice_kernel_paired_loads_are_the_two_loads():
+    """The slice kernel read each corner's re and im as two fp16 loads; it now reads them as one 32-bit word (fewer
+    gathers). The projections must be the same bits as the two-load reading, on the whole half plane and on a band."""
+    dev = gpu.default()
+    if not (gpu.is_gpu(dev) and tm2d_search._TRITON and tm2d_search._slice_kernel() is not None):
+        pytest.skip("needs a GPU with Triton")
+    g = torch.Generator().manual_seed(0)
+    V = Volume(40, dev, pad=2, grid_correct=True)
+    V.set_real(torch.randn((40, 40, 40), generator=g).to(dev))
+    A = euler_to_matrix(torch.rand(300, generator=g) * 360, torch.rand(300, generator=g) * 180,
+                        torch.rand(300, generator=g) * 360).float()
+    fy, fx = freqs(40, dev)
+    band = (torch.sqrt(fy[:, None] ** 2 + fx[None, :] ** 2) < 15) & ((fy[:, None] != 0) | (fx[None, :] != 0))
+    for keep in (None, band):
+        got = tm2d_search.project(V, A, keep)
+        _, il, pts = V._tm_slice
+        assert il.dtype == torch.float16
+        kx, ky, chk, _ = tm2d_search._slice_points(V, pts, keep)
+        out = torch.empty((len(A), len(kx), 2), device=dev)
+        kern = tm2d_search._slice_kernel()
+        gpu.launch(kern, (len(A), tm2d_search.triton_cdiv(len(kx), 256)), dev)(
+            il, A.to(dev).contiguous(), kx, ky, chk, chk, out, len(kx), V.G, V.G // 2, float(V.pad), BLOCK=256,
+            PAIRED=False, SCALED=False)
+        two = torch.view_as_complex(out)
+        assert torch.equal(got.reshape(len(A), -1), two.reshape(len(A), -1))
+        # a real filter applied inside the kernel: the products of multiplying the projections afterwards
+        f = torch.rand(got.shape[1:], generator=g).to(dev) - 0.3
+        assert torch.equal(tm2d_search.project(V, A, keep, scale=f), got * f)
+
+
+def test_whitening_is_repeatable():
+    """whiten summed the power per shell by index_add_, whose float atomics on a GPU add in another order every run:
+    the whitened image differed run to run (lamella image: by up to 2e-6), and so did every score after it (the
+    cascade kept 2,328 or 2,330 candidates on one image). The same micrograph must whiten to the same bits."""
+    g = torch.Generator().manual_seed(5)
+    mic = torch.randn((1536, 1280), generator=g).to(gpu.default()) * 3 + 10
+    imgs = [tm2d.whiten(mic, 1.0, 1.5, True).image for _ in range(4)]
+    assert all(torch.equal(imgs[0], im) for im in imgs[1:])
 
 
 def test_slice_points_cache_is_bounded():
@@ -985,6 +1061,152 @@ def test_fast_mode_scores_as_the_exhaustive_mode():
     assert np.median((near(zf) - near(zp))[good] / near(zp)[good]) < -0.03       # the box-cut one reads lower
 
 
+def test_fp16_templates_are_the_float32_ones_scaled_in_one_pass():
+    """Templates.make(dtype=float16) is the float32 template (zero mean, unit norm) at half precision: the filter has
+    no DC, so the mean it no longer subtracts is zero to rounding, and the norm and conversion are one pass."""
+    vol, apix, optics, mic, truth = _planted(0.3)
+    s = tm2d.TemplateMatchSettings(res_a=5.0, angle_step=12.0, psi_step=12.0, defocus_range_a=400.0,
+                                   defocus_step_a=400.0, mode="exhaustive", diameter_a=60.0, template_box_a=80.0)
+    S = tm2d.Search(vol, apix, s, mic.shape, apix, optics, 60.0, gpu.default())
+    wh = tm2d.whiten(mic.to(S.dev), apix, S.wa, True)
+    tm = tm2d.Templates(S.vol, wh.apix, s.res_a, optics, wh)
+    C = tm.ctf(tm2d.ctf_rows(12000.0, 12000.0, 0.0, np.array([-400.0, 0.0, 400.0])))
+    A = S.A[::97]
+    t32 = tm.make(A, C)
+    t16 = tm.make(A, C, torch.float16)
+    assert t16.dtype == torch.float16 and t16.shape == t32.shape
+    assert float(t32.mean((-2, -1)).abs().max()) < 1e-6
+    assert torch.allclose(t16.float(), t32, atol=2e-3, rtol=2e-3), (t16.float() - t32).abs().max()
+    assert torch.allclose(t16.float().norm(dim=(-2, -1)), torch.ones(t32.shape[:2], device=t32.device), atol=2e-3)
+
+
+def test_padded_band_is_the_unwrapped_template():
+    """PaddedBand's correlations are unwrapped_scores': the projection zero-padded to the larger box before the CTF
+    and the filter; on the template's own box it is the plain Band."""
+    vol, apix, optics, mic, truth = _planted(0.3)
+    s = tm2d.TemplateMatchSettings(res_a=5.0, angle_step=12.0, psi_step=12.0, defocus_range_a=400.0,
+                                   defocus_step_a=400.0, mode="exhaustive", diameter_a=60.0, template_box_a=80.0)
+    S = tm2d.Search(vol, apix, s, mic.shape, apix, optics, 60.0, gpu.default())
+    wh = tm2d.whiten(mic.to(S.dev), apix, S.wa, True)
+    tm = tm2d.Templates(S.vol, wh.apix, s.res_a, optics, wh)
+    yx = np.round(truth[:4, ::-1] / np.array([wh.apix, wh.apix_x])).astype(np.int64)
+    A = S.A[[5, 50, 500, 900]]
+    rows = tm2d.ctf_rows(12000.0, 12000.0, 0.0, np.zeros(1))
+    B = tm2d.unwrapped_box(tm, 60.0, 12000.0)
+    assert B > tm.b
+    want = tm2d.unwrapped_scores(wh, tm, yx, A, rows.repeat(4, 1), B)[:, 4]          # the centre pixel
+    pb = tm2d_search.PaddedBand(tm, B)
+    T = pb.templates(A, pb.ctf(rows), torch.float32)                                   # (4, 2K)
+    X = pb.patches(wh.image, yx, 0, torch.float32)                                    # (4, 2K)
+    got = (X * T).sum(1)
+    assert torch.allclose(got, want, atol=2e-3), (got, want)
+    same = tm2d_search.PaddedBand(tm, tm.b)
+    band = tm2d.Band(tm)
+    assert torch.allclose(same.templates(A, same.ctf(rows), torch.float32), band.templates(A, band.ctf(rows),
+                                                                                         torch.float32), atol=1e-4)
+
+
+def test_fast_mode_statistic_is_the_exhaustive_one_with_the_ctf_spread(monkeypatch):
+    """The cascade's last stage takes the mean / sd at each place from templates on the box that holds the CTF's
+    spread (PaddedBand), as the exhaustive mode's: planted particles at 1.2 um defocus get the exhaustive z. With the
+    template box's mean / sd (the earlier statistic) they read lower: the CTF's spread wraps around a small box."""
+    vol, apix, optics, mic, truth = _planted(0.5, seed=4)
+    kw = dict(res_a=5.0, angle_step=12.0, psi_step=12.0, defocus_range_a=400.0, defocus_step_a=400.0, sieve_res_a=6.0,
+              sieve_step=12.0, diameter_a=60.0, min_dist_frac=1.5, sieve_energy=0.0)
+    dev = gpu.default()
+    ze = _z_at(tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(mode="exhaustive", **kw), mic.shape, apix, optics,
+                           60.0, dev).run(mic, apix, 12000.0, 12000.0, 0.0), truth)
+    z = {}
+    for on in (True, False):
+        monkeypatch.setattr(tm2d, "_UNWRAPPED_STATS", on)
+        z[on] = _z_at(tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(**kw), mic.shape, apix, optics, 60.0,
+                                  dev).run(mic, apix, 12000.0, 12000.0, 0.0), truth)
+    ok = np.isfinite(ze) & np.isfinite(z[True]) & np.isfinite(z[False])
+    assert ok.sum() >= 3, (ze, z)
+    d_on, d_off = (np.median(np.abs(z[k] - ze)[ok]) for k in (True, False))
+    assert d_on < 0.6 * d_off, (d_on, d_off, ze[ok], z[True][ok], z[False][ok])
+
+
+def test_near_misses_are_the_exhaustive_search_at_the_place():
+    """Search.near_misses searches the full grid x every plane at the 3 x 3 pixels about a site, on the box that holds
+    the CTF's spread: at planted particles it gives the exhaustive z there, from the particle's pixel or one pixel off,
+    and the pixel it reports is the particle's."""
+    vol, apix, optics, mic, truth = _planted(0.5, seed=4)
+    kw = dict(res_a=5.0, angle_step=12.0, psi_step=12.0, defocus_range_a=400.0, defocus_step_a=400.0, sieve_res_a=6.0,
+              sieve_step=12.0, diameter_a=60.0, min_dist_frac=1.5, sieve_energy=0.0)
+    dev = gpu.default()
+    ze = _z_at(tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(mode="exhaustive", **kw), mic.shape, apix, optics,
+                           60.0, dev).run(mic, apix, 12000.0, 12000.0, 0.0), truth)
+    S = tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(**kw), mic.shape, apix, optics, 60.0, dev)
+    wh = tm2d.whiten(mic.to(dev), apix, S.wa, S.s.dark)
+    tm = tm2d.Templates(S.vol, wh.apix, S.s.res_a, optics, wh, S.s.bfactor)
+    band = tm2d.Band(tm)
+    yx0 = np.round(truth[:, ::-1] / np.array([wh.apix, wh.apix_x])).astype(np.int64)
+    r0 = S.near_misses(wh, tm, band, yx0, 12000.0, 12000.0, 0.0)
+    r1 = S.near_misses(wh, tm, band, yx0 + np.array([1, 0]), 12000.0, 12000.0, 0.0)
+    ok = np.isfinite(ze)
+    assert ok.sum() >= 3, ze
+    assert np.median(np.abs(r0["z"] - ze)[ok]) < 0.15, (r0["z"], ze)
+    assert np.abs(r1["z"] - r0["z"])[ok].max() < 0.5, (r1["z"], r0["z"])
+    assert np.abs(wh.xy_a(r0["yx"]) - truth).max() <= 1.5 * wh.apix, (wh.xy_a(r0["yx"]), truth)
+    assert r0["A"].shape == (len(truth), 3, 3) and len(r0["dz"]) == len(truth)
+
+
+def test_fast_mode_searches_near_misses_again_only_with_scaled_cuts(monkeypatch):
+    """With near_misses on (off by default): candidates within NEAR_MARGIN below the threshold on a micrograph with
+    scaled cuts take near_misses' result where it scores higher (here a stand-in that adds 10 to every z), with its
+    pixel; with fixed cuts, or CELERIS_TM_NEAR 0, it is not called."""
+    vol, apix, optics, mic, truth = _planted(1.2, seed=5)
+    kw = dict(res_a=5.0, angle_step=12.0, psi_step=12.0, defocus_range_a=400.0, defocus_step_a=400.0, sieve_res_a=6.0,
+              sieve_step=12.0, diameter_a=60.0, min_dist_frac=1.5, sieve_energy=0.0, min_z=4.0, near_misses=True)
+    dev = gpu.default()
+    calls = []
+
+    def fake(self, wh, tm, band, yx, du, dv, angle):
+        calls.append(len(yx))
+        n = len(yx)
+        return dict(z=np.full(n, 20.0), yx=np.asarray(yx), A=torch.eye(3, device=dev).expand(n, 3, 3).clone(),
+                    dz=torch.zeros(n, device=dev), cc=torch.full((n,), 1.0, device=dev),
+                    mean=torch.zeros(n, device=dev), std=torch.full((n,), 0.05, device=dev))
+    monkeypatch.setattr(tm2d.Search, "near_misses", fake)
+    out = {}
+    for cuts in ("scaled", "fixed"):
+        S = tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(stage_cuts=cuts, **kw), mic.shape, apix, optics, 60.0,
+                        dev)
+        out[cuts] = (S.run(mic, apix, 12000.0, 12000.0, 0.0), list(calls))
+        calls.clear()
+    r, c = out["scaled"]
+    assert c and r["stage_cuts"]["rule"] == "scaled" and r["stage_cuts"]["near"] == sum(c) \
+        == r["stage_cuts"]["near_band"], (c, r["stage_cuts"])       # (every gain reaches the threshold: every block)
+    up = r["z"] == 20.0
+    assert up.sum() >= 1, r["z"]
+    # the replaced candidates carry near_misses' pose, defocus and statistics with their score, the others their own
+    assert np.allclose(r["tilt"][up], 0.0, atol=1e-3) and np.allclose(r["std"][up], 0.05) and np.allclose(r["dz"][up], 0)
+    assert np.allclose(r["mean"][up], 0.0) and np.allclose(r["cc"][up], 1.0) and not np.any(r["std"][~up] == 0.05)
+    assert out["fixed"][1] == [] and "near" not in out["fixed"][0]["stage_cuts"]
+    monkeypatch.setattr(tm2d, "_NEAR", "0")
+    S = tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(stage_cuts="scaled", **kw), mic.shape, apix, optics, 60.0,
+                    dev)
+    S.run(mic, apix, 12000.0, 12000.0, 0.0)
+    assert calls == []
+
+
+def test_near_misses_never_take_a_pixel_outside_the_real_area():
+    """A site on the border of the micrograph's real area (wh.inside) gets the best of its 3 x 3 pixels inside it."""
+    vol, apix, optics, mic, truth = _planted(0.5, seed=4)
+    kw = dict(res_a=5.0, angle_step=12.0, psi_step=12.0, defocus_range_a=400.0, defocus_step_a=400.0, sieve_res_a=6.0,
+              sieve_step=12.0, diameter_a=60.0, sieve_energy=0.0)
+    dev = gpu.default()
+    S = tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(**kw), mic.shape, apix, optics, 60.0, dev)
+    wh = tm2d.whiten(mic.to(dev), apix, S.wa, S.s.dark, (20, 280, 30, 270))
+    tm = tm2d.Templates(S.vol, wh.apix, S.s.res_a, optics, wh, S.s.bfactor)
+    x0, x1, y0, y1 = wh.inside
+    yx = np.array([[y0, x0], [y1 - 1, x1 - 1], [y0, (x0 + x1) // 2]])
+    r = S.near_misses(wh, tm, tm2d.Band(tm), yx, 12000.0, 12000.0, 0.0)
+    assert ((r["yx"][:, 0] >= y0) & (r["yx"][:, 0] < y1) & (r["yx"][:, 1] >= x0) & (r["yx"][:, 1] < x1)).all(), \
+        (r["yx"], wh.inside)
+
+
 def test_sieve_mode_scores_by_the_grid_statistic():
     """Sieve mode without its pre-screen scored a site by its refined maximum (finer than the grid, every plane) over
     the mean / sd of one plane's grid trials: on noise that passes the threshold more often than the threshold's rate
@@ -1091,8 +1313,9 @@ def test_stage_cuts_auto_scales_only_small_particles(monkeypatch):
     assert tm2d.TemplateMatchSettings().stage_cuts == "auto"
     assert tm2d.stage_cuts_rule("auto", 60.0) == "scaled"
     assert tm2d.stage_cuts_rule("auto", tm2d.SCALED_MAX_DIAMETER_A) == "scaled"
-    assert tm2d.stage_cuts_rule("auto", tm2d.SCALED_MAX_DIAMETER_A + 1) == "fixed"
-    assert tm2d.stage_cuts_rule("auto", 0.0) == "fixed" and tm2d.stage_cuts_rule("auto", None) == "fixed"
+    assert tm2d.stage_cuts_rule("auto", tm2d.SCALED_MAX_DIAMETER_A + 1) == "expect"
+    assert tm2d.stage_cuts_rule("auto", 0.0) == "expect" and tm2d.stage_cuts_rule("auto", None) == "expect"
+    assert tm2d.stage_cuts_rule("expect", 300.0) == "expect"
     assert tm2d.stage_cuts_rule("scaled", 300.0) == "scaled" and tm2d.stage_cuts_rule("fixed", 50.0) == "fixed"
     assert tm2d.stage_cuts_rule("", 60.0) == "fixed" and tm2d.stage_cuts_rule("Auto", 60.0) == "fixed"
     mig = tm2d.TemplateMatchSettings.migrate
@@ -1114,7 +1337,17 @@ def test_stage_cuts_auto_scales_only_small_particles(monkeypatch):
     assert small["rule"] == "scaled" and small["mid_z"] < 6.25, small
     assert all(abs(small[k] - scaled[k]) < 1e-6 for k in ("site_z", "screen_z", "mid_z")), (small, scaled)
     s0 = tm2d.TemplateMatchSettings()
+    # above the size limit auto is "expect": each micrograph scaled when its particle at the threshold is expected to
+    # score below EXPECT_SCALED_SHARE of the reference at the sieve (a featureless particle), fixed otherwise
     monkeypatch.setattr(tm2d, "SCALED_MAX_DIAMETER_A", 20.0)
+    S2, r2 = run("auto")
+    exp = r2["stage_cuts"]
+    assert S2.cut_rule == "expect"
+    assert exp["rule"] == ("scaled" if exp["z_sieve"] < tm2d.EXPECT_SCALED_SHARE * tm2d.STAGE_REF["sieve"] else "fixed")
+    monkeypatch.setattr(tm2d, "EXPECT_SCALED_SHARE", 10.0)
+    low = run("auto")[1]["stage_cuts"]
+    assert low["rule"] == "scaled" and all(abs(low[k] - scaled[k]) < 1e-6 for k in ("site_z", "screen_z", "mid_z"))
+    monkeypatch.setattr(tm2d, "EXPECT_SCALED_SHARE", 0.0)
     big = run("auto")[1]["stage_cuts"]
     assert big["rule"] == "fixed" and (big["site_z"], big["screen_z"], big["mid_z"]) == (s0.site_z, s0.screen_z, s0.mid_z)
     # the rule APPLIED: scaled below the automatic threshold falls back to the fixed cuts, and says so
@@ -1141,7 +1374,7 @@ def test_template_span_is_translation_invariant():
     assert a is not None and 40.0 < a < 100.0 and abs(a - b) <= 2 * 1.5, (a, b)
     assert tm2d.stage_cuts_rule("auto", a) == tm2d.stage_cuts_rule("auto", b) == "scaled"
     assert tm2d.template_span(np.zeros((32, 32, 32), np.float32), 1.5, 5.0) is None
-    assert tm2d.stage_cuts_rule("auto", tm2d.template_span(np.zeros((32, 32, 32), np.float32), 1.5, 5.0)) == "fixed"
+    assert tm2d.stage_cuts_rule("auto", tm2d.template_span(np.zeros((32, 32, 32), np.float32), 1.5, 5.0)) == "expect"
 
 
 class _CutsJob:
@@ -1161,11 +1394,11 @@ def test_job_stage_cuts_decided_once_and_kept_on_resume(monkeypatch):
     s = tm2d.TemplateMatchSettings(stage_cuts="auto", template_file="/x/t.mrc", res_a=3.5)
     job, prj, vol = _CutsJob({}), _CutsPrj(), np.zeros((8, 8, 8), np.float32)
     monkeypatch.setattr(tm2d, "template_span", lambda *a: 100.04)
-    assert tm2d.job_stage_cuts(prj, job, s, vol, 1.0, log=lambda *a: None) == "fixed"
+    assert tm2d.job_stage_cuts(prj, job, s, vol, 1.0, log=lambda *a: None) == "expect"
     st = job.params["stage_cuts_rule"]
-    assert st["rule"] == "fixed" and st["span_a"] == 100.04
+    assert st["rule"] == "expect" and st["span_a"] == 100.04
     monkeypatch.setattr(tm2d, "template_span", lambda *a: 99.0)                 # resume: no new decision
-    assert tm2d.job_stage_cuts(prj, job, s, vol, 1.0, log=lambda *a: None) == "fixed"
+    assert tm2d.job_stage_cuts(prj, job, s, vol, 1.0, log=lambda *a: None) == "expect"
     s2 = dataclasses.replace(s, res_a=5.0)                                       # settings changed: decided again
     assert tm2d.job_stage_cuts(prj, job, s2, vol, 1.0, log=lambda *a: None) == "scaled"
     assert tm2d.job_stage_cuts(prj, _CutsJob({}), dataclasses.replace(s, stage_cuts=""), vol, 1.0) == "fixed"
@@ -1223,5 +1456,254 @@ def test_job_stage_cuts_uses_a_given_diameter_not_a_measured_one(monkeypatch):
     s = tm2d.TemplateMatchSettings(stage_cuts="auto", template_file="/x/t.mrc", res_a=3.5, diameter_a=60.0)
     assert tm2d.job_stage_cuts(_CutsPrj(), _CutsJob({}), s, vol, 1.0, log=lambda *a: None) == "scaled"
     j = _CutsJob({"diameter_measured": 60.0})
-    assert tm2d.job_stage_cuts(_CutsPrj(), j, s, vol, 1.0, log=lambda *a: None) == "fixed"
+    assert tm2d.job_stage_cuts(_CutsPrj(), j, s, vol, 1.0, log=lambda *a: None) == "expect"
     assert j.params["stage_cuts_rule"]["span_a"] == 300.0
+
+
+def test_band_patches_temporaries_stay_within_the_work_budget():
+    """Band.patches makes its patches in passes whose temporaries (float32 patches, their spectra, the band's values)
+    fit the budget it is given, and search_sites_f gives it a share of its own: before, every pass held ~1 GB of
+    float32 patches (and their spectra) whatever the budget, so a small budget was exceeded several times over. The
+    vectors are the same whatever the passes, to the float32 rounding of a pass (one fp16 step)."""
+    vol, apix, optics, mic, truth = _planted(0.5, seed=4)
+    dev = gpu.default()
+    if not gpu.is_gpu(dev):
+        pytest.skip("GPU memory is measured on a GPU only")
+    s = tm2d.TemplateMatchSettings(res_a=5.0, angle_step=12.0, psi_step=12.0, defocus_range_a=400.0,
+                                   defocus_step_a=400.0, diameter_a=60.0)
+    S = tm2d.Search(vol, apix, s, mic.shape, apix, optics, 60.0, dev)
+    wh = tm2d.whiten(mic.to(dev), apix, S.wa, s.dark)
+    tm = tm2d.Templates(S.vol, wh.apix, s.res_a, optics, wh, s.bfactor)
+    band = tm2d.Band(tm)
+    g = np.random.default_rng(0)
+    ny, nx = wh.image.shape
+    yx = np.stack([g.integers(2, ny - 2, 2000), g.integers(2, nx - 2, 2000)], 1)   # (fits a shared 11 GB card)
+    per = band.patch_bytes() * 9
+    work = 64 * per                                      # 64 sites' temporaries per pass
+    ref = band.patches(wh.image, yx, 1, torch.float16)
+    out_bytes = ref.numel() * ref.element_size()
+    del ref
+    gpu.synchronize(dev)
+    base = gpu.memory_allocated(dev)
+    gpu.reset_peak_memory_stats(dev)
+    X = band.patches(wh.image, yx, 1, torch.float16, work=work)
+    gpu.synchronize(dev)
+    extra = gpu.max_memory_allocated(dev) - base - out_bytes
+    assert extra <= 1.5 * work, (extra, work, len(yx) * per)
+    # (to one fp16 step: the float32 values of a pass depend on its size in their last bits on some backends - Intel
+    # XPU: 0.4 % of them by <= 2e-6 at values ~1 - and 64 of 14.8 M then round to the neighbouring fp16 value; the
+    # same call twice gives the same bits there too)
+    ref = band.patches(wh.image, yx, 1, torch.float16)
+    assert torch.equal(ref, band.patches(wh.image, yx, 1, torch.float16))
+    assert torch.allclose(X.float(), ref.float(), rtol=2.0 ** -10, atol=1e-5), float((X.float() - ref.float()).abs().max())
+    assert float((X != ref).float().mean()) < 1e-4
+    del X, ref
+    # search_sites_f at a small budget stays near it (its patches' passes included)
+    A = S.A[:256]
+    rows = tm2d.ctf_rows(12000.0, 12000.0, 0.0, np.array([0.0]))
+    wk = 48_000_000
+    gpu.synchronize(dev)
+    base = gpu.memory_allocated(dev)
+    gpu.reset_peak_memory_stats(dev)
+    r = tm2d_search.search_sites_f(wh, tm, A, rows, yx, 1, band=band, work=wk)
+    gpu.synchronize(dev)
+    used = gpu.max_memory_allocated(dev) - base
+    assert used <= 2.0 * wk, (used, wk)
+    assert r["max"].shape == (len(yx), 9)
+
+
+def test_expect_rule_scales_micrographs_below_the_share(monkeypatch):
+    """stage_cuts "expect" (auto above SCALED_MAX_DIAMETER_A): a micrograph whose particle at the threshold is expected
+    to score below EXPECT_SCALED_SHARE (0.75) of the reference at the sieve gets scaled gates; from that share up it
+    keeps the fixed gates and the fixed rule (no near-miss step). A D7 proteasome 160 A across reads 0.88 - 0.90 and so
+    keeps the fixed gates: scaled ones there switched the near-miss step on, which cost a D2 particle at 3.5 A 197 s
+    against 3.4 s per micrograph for 0.982 against 0.977 of its reference particles."""
+    vol, apix, optics, mic, truth = _planted(1.0, seed=4)
+    kw = dict(res_a=5.0, angle_step=12.0, psi_step=12.0, defocus_range_a=400.0, defocus_step_a=400.0, sieve_res_a=6.0,
+              sieve_step=12.0, min_dist_frac=1.5, sieve_energy=0.0, min_z=-50.0, diameter_a=60.0)
+    dev = gpu.default()
+    orig, share = tm2d.stage_expect, {}
+
+    def fake(tm, ctf, res, thr, *a, **k):
+        ex = orig(tm, ctf, res, thr, *a, **k)
+        return [dict(ex[0], z=share["v"] * tm2d.STAGE_REF["sieve"]), dict(ex[1], z=share["v"] * tm2d.STAGE_REF["mid"])]
+    monkeypatch.setattr(tm2d, "stage_expect", fake)
+    monkeypatch.setattr(tm2d, "SCALED_MAX_DIAMETER_A", 20.0)
+    s0 = tm2d.TemplateMatchSettings()
+    out = {}
+    assert tm2d.EXPECT_SCALED_SHARE == 0.75
+    for v in (0.70, 0.89, 1.02):
+        share["v"] = v
+        S = tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(**kw), mic.shape, apix, optics, 60.0, dev)
+        out[v] = S.run(mic, apix, 12000.0, 12000.0, 0.0)["stage_cuts"]
+        assert S.cut_rule == "expect"
+    assert out[0.70]["rule"] == "scaled" and out[0.70]["site_z"] < s0.site_z and out[0.70]["mid_z"] < s0.mid_z, out
+    assert out[0.89]["rule"] == "fixed" and out[0.89]["mid_z"] == s0.mid_z, out
+    assert out[1.02]["rule"] == "fixed" and out[1.02]["mid_z"] == s0.mid_z, out
+
+
+def test_template_bfactor_auto_is_recorded_and_the_stage_rule_reads_the_map_as_it_is():
+    """bfactor < 0: the search resolves the B per micrograph and returns it (template_b, envelope); a fixed bfactor
+    is returned as it is. The stage-cut rule and its expected sieve score are those of the map as it is (B 0) for any
+    template B-factor: with the blurred template the band share read higher and an apoferritin-like particle got the
+    fixed cuts (a fifth of its picks lost)."""
+    vol, apix, optics, mic, _ = _planted(1.0, seed=4)
+    kw = dict(res_a=5.0, angle_step=12.0, psi_step=12.0, defocus_range_a=400.0, defocus_step_a=400.0, sieve_res_a=6.0,
+              sieve_step=12.0, diameter_a=60.0, min_dist_frac=1.5, sieve_energy=0.0, min_z=-50.0, stage_cuts="scaled")
+    dev = gpu.default()
+    out = {}
+    for b in (0.0, 300.0, -1.0):
+        S = tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(bfactor=b, **kw), mic.shape, apix, optics, 60.0, dev)
+        out[b] = S.run(mic, apix, 12000.0, 12000.0, 0.0)
+    assert out[0.0]["template_b"] == 0.0 and out[300.0]["template_b"] == 300.0 and "envelope" not in out[300.0]
+    e = out[-1.0]["envelope"]
+    assert out[-1.0]["template_b"] == e["b"] >= 0.0 and set(e) >= {"fit", "ddf", "t", "dll_rings", "dll_t"}, e
+    for b in (300.0, -1.0):
+        assert out[b]["stage_cuts"]["rule"] == out[0.0]["stage_cuts"]["rule"], (b, out[b]["stage_cuts"], out[0.0]["stage_cuts"])
+        for k in ("z_sieve", "z_mid", "share_sieve", "site_z", "screen_z", "mid_z"):    # (the same numbers to float32
+            # rounding: a GPU's reductions need not repeat bit for bit - an RTX PRO 4500 Blackwell differed by 3e-8)
+            assert out[b]["stage_cuts"][k] == pytest.approx(out[0.0]["stage_cuts"][k], rel=1e-6), (b, k, out[b]["stage_cuts"],
+                                                                                                out[0.0]["stage_cuts"])
+    rec = tm2d.mic_record("m", out[-1.0], np.ones(len(out[-1.0]["z"]), bool), 1.0)
+    assert rec["template_b"] == round(e["b"], 1) and tm2d._valid_record(rec)
+    # a negative B given to Templates directly is none (never a sharpening)
+    wh = tm2d.whiten(mic.to(dev), apix, 2.5, True)
+    S = tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(**kw), mic.shape, apix, optics, 60.0, dev)
+    assert torch.equal(tm2d.Templates(S.vol, wh.apix, 5.0, optics, wh, -1.0).filt,
+                       tm2d.Templates(S.vol, wh.apix, 5.0, optics, wh, 0.0).filt)
+
+
+def test_site_statistic_reports_the_pose_of_the_trial_that_scored(monkeypatch):
+    """When the sampled grid trials' maximum at a site beats the grid trial nearest the refined orientation, the score
+    is that sampled trial's, and so are the orientation and plane site_statistic reports (sampled True); the cascade
+    reports such a pick at that pose, defocus and pixel. Here the refined orientation given is 90 deg off the planted
+    particle's and the sample is the whole grid: the reported pose is the particle's (or its near-180 deg alias, which
+    this ellipsoid-like test object has), not the one given."""
+    vol, apix, optics, mic, truth = _planted(0.3, seed=4)
+    dev = gpu.default()
+    kw = dict(res_a=5.0, angle_step=12.0, psi_step=12.0, defocus_range_a=400.0, defocus_step_a=400.0, sieve_res_a=6.0,
+              sieve_step=12.0, diameter_a=60.0, min_dist_frac=1.5, sieve_energy=0.0, stats_orientations=0)
+    S = tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(**kw), mic.shape, apix, optics, 60.0, dev)
+    wh = tm2d.whiten(mic.to(dev), apix, S.wa, S.s.dark)
+    tm = tm2d.Templates(S.vol, wh.apix, S.s.res_a, optics, wh, S.s.bfactor)
+    band = tm2d.Band(tm)
+    Cc = band.ctf(S._ctf(12000.0, 12000.0, 0.0, S.dz))
+    yx = np.round(truth[:, ::-1] / np.array([wh.apix, wh.apix_x])).astype(np.int64)
+    n = len(truth)
+    rng = np.random.default_rng(4)                      # (_planted's poses: the same draws)
+    At = euler_to_matrix(torch.tensor(rng.uniform(-180, 180, n)), torch.tensor(np.degrees(np.arccos(rng.uniform(-1, 1, n)))),
+                         torch.tensor(rng.uniform(-180, 180, n))).float()
+    off = euler_to_matrix(torch.tensor([0.0]), torch.tensor([90.0]), torch.tensor([0.0])).float()
+    wrong = off @ At
+    # the sample in another order than the grid: the winner's pose is read from the sample, not from the grid
+    S.A_stats = S.A_stats[torch.randperm(len(S.A_stats), generator=torch.Generator().manual_seed(1)).to(dev)]
+    st = S.site_statistic(wh, tm, band, Cc, yx, wrong.to(dev), 12000.0, 12000.0, 0.0)
+    err = ang_err(st["A"].cpu().float(), At)
+    assert bool(st["sampled"].all()), st["sampled"]
+    assert (err < 15.0).sum() >= 3, err                 # (one particle's best trial may be its ~180 deg alias)
+    # a template box that already holds the CTF's spread (no padded box): the sampled winner still scores
+    monkeypatch.setattr(tm2d, "unwrapped_box", lambda tm_, *a: tm_.b)
+    same = S.site_statistic(wh, tm, band, Cc, yx, wrong.to(dev), 12000.0, 12000.0, 0.0)
+    assert bool(same["sampled"].all()), same["sampled"]
+    assert (ang_err(same["A"].cpu().float(), At) < 15.0).sum() >= 3
+    monkeypatch.undo()
+    right = S.site_statistic(wh, tm, band, Cc, yx, At.to(dev), 12000.0, 12000.0, 0.0)
+    assert np.median(ang_err(right["A"].cpu().float(), At)) < 12.0
+    # the cascade takes the pose, plane and pixel of a sampled winner
+    orig = tm2d.Search.site_statistic
+    seen = {}
+
+    def forced(self, wh, tm, band, Cc, yx, A, du, dv, angle):
+        o = orig(self, wh, tm, band, Cc, yx, A, du, dv, angle)
+        m = len(yx)
+        o["sampled"] = torch.ones(m, dtype=torch.bool, device=o["cc"].device)
+        o["A"] = torch.eye(3, device=o["cc"].device).expand(m, 3, 3).clone()
+        o["plane"] = torch.zeros(m, dtype=torch.long, device=o["cc"].device)
+        o["yx"] = np.asarray(yx) + np.array([1, 0])     # (the winner one pixel off the site given)
+        seen["yx"] = o["yx"].copy()
+        return o
+    centres = []
+
+    def near(self, wh, tm, band, yx, du, dv, angle):
+        centres.append(np.asarray(yx).copy())
+        n = len(yx)
+        return dict(z=np.full(n, -1.0), yx=np.asarray(yx), A=torch.eye(3, device=dev).expand(n, 3, 3).clone(),
+                    dz=torch.zeros(n, device=dev), cc=torch.zeros(n, device=dev), mean=torch.zeros(n, device=dev),
+                    std=torch.ones(n, device=dev))
+    monkeypatch.setattr(tm2d.Search, "site_statistic", forced)
+    monkeypatch.setattr(tm2d.Search, "near_misses", near)
+    monkeypatch.setattr(tm2d, "_NEAR", "all")
+    monkeypatch.setattr(tm2d, "NEAR_MARGIN", 1e9)        # (every site below the threshold searched again)
+    r = tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(**dict(kw, stats_orientations=4000, near_misses=True)),
+                    mic.shape, apix, optics, 60.0, dev).run(mic, apix, 12000.0, 12000.0, 0.0)
+    assert len(r["z"]) >= 1
+    assert np.allclose(r["tilt"], 0.0, atol=1e-3) and np.allclose(r["dz"], S.dz[0]), (r["tilt"], r["dz"])
+    px = r["xy_a"] / np.array([wh.apix_x, wh.apix])
+    assert np.allclose(px, np.round(px), atol=1e-3), px        # (the sampled trial's integer pixel: no sub-pixel)
+    won = {tuple(v) for v in np.asarray(seen["yx"]).astype(np.int64)}
+    assert all((int(round(y)), int(round(x))) in won for x, y in px), px     # (at the winner's pixel)
+    assert centres and all(tuple(v) in won for c in centres for v in np.asarray(c).astype(np.int64)), centres
+
+
+def test_stage_cuts_by_size_and_near_misses_off_make_the_fast_choice(monkeypatch):
+    """stage_cuts "size": scaled for a template spanning up to SCALED_MAX_DIAMETER_A, fixed above it and when its span
+    is unknown, on every micrograph (no per-micrograph expectation); near_misses False: no near-miss search even on a
+    micrograph with scaled cuts (the default; on: searched). The preset Fast search sets both; Full search is the
+    exhaustive mode."""
+    assert tm2d.stage_cuts_rule("size", 60.0) == "scaled"
+    assert tm2d.stage_cuts_rule("size", tm2d.SCALED_MAX_DIAMETER_A + 1) == "fixed"
+    assert tm2d.stage_cuts_rule("size", None) == "fixed" and tm2d.stage_cuts_rule("size", 0.0) == "fixed"
+    assert tm2d.TemplateMatchSettings().near_misses is False
+    vol, apix, optics, mic, truth = _planted(1.2, seed=5)
+    kw = dict(res_a=5.0, angle_step=12.0, psi_step=12.0, defocus_range_a=400.0, defocus_step_a=400.0, sieve_res_a=6.0,
+              sieve_step=12.0, diameter_a=60.0, min_dist_frac=1.5, sieve_energy=0.0, min_z=4.0)
+    dev = gpu.default()
+    calls = []
+
+    def fake(self, wh, tm, band, yx, du, dv, angle):
+        calls.append(len(yx))
+        n = len(yx)
+        return dict(z=np.full(n, -1.0), yx=np.asarray(yx), A=torch.eye(3, device=dev).expand(n, 3, 3).clone(),
+                    dz=torch.zeros(n, device=dev), cc=torch.zeros(n, device=dev), mean=torch.zeros(n, device=dev),
+                    std=torch.ones(n, device=dev))
+    monkeypatch.setattr(tm2d.Search, "near_misses", fake)
+
+    def run(**extra):
+        S = tm2d.Search(vol, apix, tm2d.TemplateMatchSettings(**dict(kw, **extra)), mic.shape, apix, optics, 60.0, dev)
+        r = S.run(mic, apix, 12000.0, 12000.0, 0.0)
+        c = list(calls)
+        calls.clear()
+        return S, r, c
+    S, r, c = run(stage_cuts="size", near_misses=True)
+    assert S.cut_rule == "scaled" and r["stage_cuts"]["rule"] == "scaled" and c, (S.cut_rule, r["stage_cuts"], c)
+    for extra in (dict(near_misses=False), {}):                  # (off, given or by default)
+        S, r, c = run(stage_cuts="size", **extra)
+        assert r["stage_cuts"]["rule"] == "scaled" and c == [] and "near" not in r["stage_cuts"]
+    monkeypatch.setattr(tm2d, "SCALED_MAX_DIAMETER_A", 20.0)
+    S, r, c = run(stage_cuts="size", near_misses=True)
+    assert S.cut_rule == "fixed" and r["stage_cuts"]["rule"] == "fixed" and c == []
+    s0 = tm2d.TemplateMatchSettings()
+    assert (r["stage_cuts"]["site_z"], r["stage_cuts"]["mid_z"]) == (s0.site_z, s0.mid_z)
+    # a job decides "size" once from the template's span, as auto
+    monkeypatch.setattr(tm2d, "template_span", lambda *a: 150.0)
+    s = tm2d.TemplateMatchSettings(stage_cuts="size", template_file="/x/t.mrc", res_a=3.5)
+    job = _CutsJob({})
+    assert tm2d.job_stage_cuts(_CutsPrj(), job, s, np.zeros((8, 8, 8), np.float32), 1.0, log=lambda *a: None) == "fixed"
+    assert job.params["stage_cuts_rule"]["span_a"] == 150.0
+    # the presets: fast = size + no near misses; full = exhaustive
+    from celeris import jobpresets as jp
+    fast, full = jp.get("TemplateMatch", "Fast search"), jp.get("TemplateMatch", "Full search (exhaustive)")
+    assert fast["values"] == dict(stage_cuts="size", near_misses=False), fast["values"]
+    assert full["values"] == dict(mode="exhaustive"), full["values"]
+
+
+def test_near_misses_off_wins_over_the_comparison_switch(monkeypatch):
+    """near_misses False (the Fast search preset) turns the near-miss search off whatever CELERIS_TM_NEAR says; the
+    switch only widens it ("all") or turns it off ("0") for a search that has it on."""
+    for env in ("all", "1", "0"):
+        monkeypatch.setattr(tm2d, "_NEAR", env)
+        assert not tm2d._near_on("scaled", False) and not tm2d._near_on("fixed", False)
+    monkeypatch.setattr(tm2d, "_NEAR", "all")
+    assert tm2d._near_on("fixed", True) and tm2d._near_on("scaled", True)
+    monkeypatch.setattr(tm2d, "_NEAR", "1")
+    assert tm2d._near_on("scaled", True) and not tm2d._near_on("fixed", True)

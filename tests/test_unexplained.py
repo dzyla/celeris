@@ -276,3 +276,21 @@ def test_halves_tested_without_their_mean_as_the_difference(tmp_path):
     r = ux.analyse((h1 + h2) / 2, None, None, _model(with_ligand=False), APIX, ORIGIN, 3.0, None, None, s, dev=CPU,
                    log=lambda *a: None)
     assert editor(r)["halves"] is False
+
+
+def test_blob_peaks_are_those_of_a_search_over_the_whole_box():
+    """The blobs' peak z and peak difference are taken over the labelled voxels only (the whole-box search sorted
+    every voxel, most of a job's time on a large map): the labels and the blobs kept are the same."""
+    from scipy import ndimage
+    rng = np.random.default_rng(1)
+    z = ndimage.gaussian_filter(rng.normal(size=(48, 48, 48)).astype(np.float32), 1.5)
+    z /= z.std()
+    D = (0.3 * z + 0.05 * rng.normal(size=z.shape)).astype(np.float32)
+    for low, peak, lev, peak_lev, min_vox in ((2.0, 2.5, 0.1, 0.2, 1), (1.5, 3.0, 0.3, 0.6, 4), (9.0, 9.0, 5.0, 5.0, 1)):
+        lab, ok = ux._components(z, D, low, peak, lev, peak_lev, min_vox)
+        ref, nl = ndimage.label((z > low) & (D >= lev))
+        assert np.array_equal(lab, ref)
+        want = [i for i in range(1, nl + 1) if z[ref == i].max() >= peak and D[ref == i].max() >= peak_lev
+                and (ref == i).sum() >= min_vox]
+        assert list(ok) == want
+    assert len(ux._components(z, D, 2.0, 2.5, 0.1, 0.2, 1)[1]) > 5

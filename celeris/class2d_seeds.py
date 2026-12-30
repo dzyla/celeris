@@ -10,7 +10,8 @@ usual (engine Classifier2D.init_classes, Params.init_classes and init_hold_iter)
 Spec: items separated by spaces or ";". An item is a job (number or name) with optional class numbers - "119" (all
 its classes), "119:10", "119:10,9", "119:3-5" - or an .mrc / .mrcs path with optional image numbers counted from 1
 ("refs.mrcs:2,5"; a cryoSPARC class_averages file holds class c as image c + 1). A Class2D / ClassAverages job gives
-its classes.mrcs (class numbers as in the job), a 2D Select its selected_classes.mrcs (the classification's numbers).
+its classes.mrcs (class numbers as in the job; a stopped Class2D the classes of its last kept iteration, lastiter.py),
+a 2D Select its selected_classes.mrcs (the classification's numbers).
 
 `prepare` puts each image on the particles' sampling: the background (mean of the outer ring) subtracted, Fourier
 rescaled to the particles' pixel size, cut or padded about the centre (pixel b // 2, as the engine centres classes) to
@@ -74,7 +75,10 @@ def _job_images(project, ref: str):
         raise ValueError(f"init_refs: {j.name} ({j.type}) has no 2D class averages (a Class2D, ClassAverages or a 2D "
                          "Select of one)")
     _, ks, _ = two
-    path = j.find("selected_classes.mrcs") if j.type == "Select" else j.find("classes.mrcs")
+    from . import lastiter                           # a stopped Class2D: the classes of its last kept iteration
+    rec = lastiter.class2d_record(j)                 # (lastiter.py, as its gallery) - a new classification can start
+    path = rec["paths"]["classes"] if rec is not None else \
+        j.find("selected_classes.mrcs") if j.type == "Select" else j.find("classes.mrcs")
     if not path:
         raise ValueError(f"init_refs: {j.name} has no class averages yet")
     imgs, apix = read_mrc(path)

@@ -104,6 +104,274 @@ def test_known_gain_recovered():
     assert left < 1.6 * info["residual_pct"] + 0.3, (left, info)
 
 
+def test_estimate_fits_the_gpu_room_it_asks_for(monkeypatch):
+    """segment_gain runs on the GPU when it has room for ESTIMATE_ARRAYS frame-sized float64 arrays (_compute_dev):
+    each frame array is freed once used, so while rel_dev works (its own five arrays and _box's four) at most three
+    others are held - the halves and their sum, later the three deviation maps (five before: ~14.5 arrays at the
+    peak, past the room asked for). Counted on any device from the frames that call rel_dev; on a GPU the allocator's
+    peak is measured too, at least one array inside the room (the count does not change the gain it makes)."""
+    import inspect
+    held, real = [], ge.rel_dev
+
+    def counting(S, good, *a, **k):
+        ids, f = set(), inspect.currentframe().f_back
+        while f is not None and f.f_code.co_name in ("background", "segment_gain"):
+            ids |= {id(v) for v in f.f_locals.values()
+                    if torch.is_tensor(v) and v.dtype == torch.float64 and tuple(v.shape) == tuple(good.shape)}
+            f = f.f_back if f.f_code.co_name != "segment_gain" else None
+        held.append(len(ids))
+        return real(S, good, *a, **k)
+    dev = gpu.exact_device(gpu.default())                 # (the host for MPS: no float64 there, as _compute_dev)
+    r = np.random.default_rng(7)
+    s = 1 + 0.03 * r.standard_normal((LY, LX)) + 0.01 * r.standard_normal(LX)[None, :]
+    chunks, bad = chunk_sums(s, lam=500.0), np.zeros(s.shape, bool)
+    g0, _ = ge.segment_gain(chunks, bad, dev=dev)
+    monkeypatch.setattr(ge, "rel_dev", counting)
+    g1, _ = ge.segment_gain(chunks, bad, dev=dev)
+    np.testing.assert_allclose(g1, g0, rtol=0, atol=1e-6)
+    assert len(held) == 4 and max(held) <= 3, held       # (background's pass, the sum, the two halves)
+    monkeypatch.setattr(ge, "rel_dev", real)
+    if gpu.is_gpu(dev):
+        ny, nx = 1024, 1536
+        r = np.random.default_rng(8)
+        s = 1 + 0.03 * r.standard_normal((ny, nx))
+        chunks, bad = chunk_sums(s, lam=500.0), np.zeros(s.shape, bool)
+        gpu.synchronize()
+        base = gpu.memory_allocated(dev)
+        gpu.reset_peak_memory_stats(dev)
+        ge.segment_gain(chunks, bad, dev=dev)
+        gpu.synchronize()
+        peak = (gpu.max_memory_allocated(dev) - base) / (8 * ny * nx)
+        print(f"segment_gain GPU peak: {peak:.2f} frame-sized float64 arrays (room asked for: {ge.ESTIMATE_ARRAYS})")
+        assert peak < ge.ESTIMATE_ARRAYS - 1, peak
+
+
+LY, LX = 384, 512                       # (the estimate's 129 px background box fits on both sides of a line)
+LINES = {"one": {-1: 1.22, 0: 0.35, 1: 1.22},                    # a column at x0.35 between two at x1.22
+         "pair": {-1: 1.22, 0: 0.35, 1: 0.41, 2: 1.23},          # two low between two bright (EMPIAR-13097's kind)
+         "mild": {-1: 1.05, 0: 0.70, 1: 0.75, 2: 1.05}}          # within gain_defects' factor: corrected by the gain
+
+
+def chunk_sums(s, lam=2000.0, k=4, seed=0):
+    """k chunk sums (lam counts per pixel each, flat beam) on a detector of sensitivity s."""
+    r = np.random.default_rng(seed)
+    return [r.poisson(lam * s).astype(np.float32) for _ in range(k)]
+
+
+@pytest.mark.parametrize("layout", sorted(LINES))
+@pytest.mark.parametrize("axis", ["column", "row"])
+def test_line_leaves_no_band_in_the_estimate(layout, axis):
+    """A detector line with counts (no defect rule takes it) in the background box lowered the box mean of every
+    pixel within 64 px of it, and the estimate corrected that 129 px band too low (0.6 % on EMPIAR-13097's pair, as
+    measured there). Left out of the background mean, the band is gone; the line itself is still corrected (or, too
+    far off, a defect of the gain that motion correction replaces)."""
+    at = LX // 2
+    s = np.ones((LY, LX))
+    for k, v in LINES[layout].items():
+        s[:, at + k] = v
+    line = at + np.asarray(sorted(LINES[layout]))
+    if axis == "row":
+        s = np.ascontiguousarray(s.T)
+    chunks = chunk_sums(s)
+    S = torch.as_tensor(np.sum(chunks, 0), dtype=torch.float64, device=gpu.default())
+    ones = torch.ones(S.shape, dtype=torch.bool, device=S.device)
+    bg, cols, rows = ge.background(S, ones, lines=True)
+    assert torch.equal(bg, ge.background(S, ones))
+    flagged = (cols if axis == "column" else rows).cpu().numpy()
+    assert flagged[line].all() and not (rows if axis == "column" else cols).any()
+    out = ~bg.cpu().numpy()
+    if axis == "row":
+        out = out.T
+    # the line out of the background mean; besides it at most the first pass's band edges (64 - 66 px off, where the
+    # box takes in part of the cluster: left out, they cost nothing)
+    assert out[:, line].all() and out.all(0).sum() <= len(line) + 4
+    g, info = ge.segment_gain(chunks, np.zeros(s.shape, bool), dev=gpu.default())
+    lo = info["background_left_out"]
+    assert len(line) <= lo[axis + "s"] <= len(line) + 4 and lo[("row" if axis == "column" else "column") + "s"] == 0, lo
+    q = g * s                                            # 1 where the gain is right
+    if axis == "row":
+        q = q.T
+    c = q[16:-16].mean(0)
+    band = np.setdiff1d(np.arange(at - 64, at + 65), line)
+    side = np.r_[16:at - 80, at + 81:LX - 16]
+    off = 100 * (c[band].mean() / c[side].mean() - 1)
+    assert abs(off) < 0.05, off
+    ref = c[np.r_[at - 8:at - 2, at + 4:at + 10]].mean()
+    for x in line:
+        dead = bool((q[:, x] == 0).all())
+        assert dead or abs(c[x] / ref - 1) < 0.01, (x, c[x] / ref)
+        assert not dead or s.min() < 0.5                 # (only the x0.35 / x0.41 columns are taken as defects)
+
+
+def test_no_line_estimate_unchanged_by_the_background_rule(monkeypatch):
+    """Without lines the background leaves out nothing that matters: the same gain as with every good pixel in the
+    box mean, also with a super-resolution sensor's alternate columns and rows (each its own parity's median)."""
+    r = np.random.default_rng(5)
+    s = (1 + 0.03 * r.standard_normal((LY, LX)) + 0.01 * r.standard_normal(LX)[None, :]
+         + 0.005 * r.standard_normal(LY)[:, None])
+    s[:, 1::2] *= 1.07
+    s[1::2, :] *= 0.95
+    chunks, bad = chunk_sums(s, lam=500.0), np.zeros(s.shape, bool)
+    g, info = ge.segment_gain(chunks, bad, dev=gpu.default())
+    lo = info["background_left_out"]
+    assert lo["columns"] == 0 and lo["rows"] == 0 and lo["pixels"] < 1e-4 * s.size, lo
+    monkeypatch.setattr(ge, "background", lambda S, good, *a, **k: (        # (as before: every good pixel, no line)
+        good, torch.zeros(good.shape[1], dtype=torch.bool, device=good.device),
+        torch.zeros(good.shape[0], dtype=torch.bool, device=good.device)))
+    g0, _ = ge.segment_gain(chunks, bad, dev=gpu.default())
+    ok = (g > 0) & (g0 > 0)
+    assert 100 * np.sqrt(np.mean((g[ok] / g0[ok] - 1) ** 2)) < 0.01
+
+
+def test_background_mean_falls_back_where_little_is_left():
+    """A box whose background holds less than BG_MIN_SHARE of its good pixels takes the mean of all of them."""
+    S = torch.as_tensor(np.random.default_rng(3).poisson(100.0, (96, 96)), dtype=torch.float64)
+    good = torch.ones(S.shape, dtype=torch.bool)
+    d = ge.rel_dev(S, good, 33)
+    assert torch.equal(ge.rel_dev(S, good, 33, torch.zeros_like(good)), d)
+    assert torch.equal(ge.rel_dev(S, good, 33, good), d)
+    bg = good.clone()
+    bg[:, 40:44] = False                                 # (four columns out of the mean: their own values still evaluated)
+    d2 = ge.rel_dev(S, good, 33, bg)
+    box = S[32:65, 25:58]
+    m = torch.cat([box[:, :15], box[:, 19:]], 1).mean()  # (pixel 48, 41: its box without columns 40 - 43)
+    assert abs(float(d2[48, 41]) - float(S[48, 41] / m - 1)) < 1e-12
+    assert abs(float(d[48, 41]) - float(S[48, 41] / box.mean() - 1)) < 1e-12
+    assert torch.equal(d2[:, 80:], d[:, 80:])            # (boxes that do not reach those columns: as before)
+    S2 = torch.arange(1.0, 65.0, dtype=torch.float64).reshape(8, 8)
+    g2 = torch.ones(S2.shape, dtype=torch.bool)
+    bg2 = torch.zeros_like(g2)
+    bg2[0, 0] = True
+    d3 = ge.rel_dev(S2, g2, 3, bg2)                      # (3 x 3 boxes, clipped: pixel 0, 0 has 4 pixels, 1 background)
+    assert float(d3[0, 0]) == 0.0                        # a quarter: the background's mean (itself)
+    assert torch.equal(d3[1:, 1:], ge.rel_dev(S2, g2, 3)[1:, 1:])      # 1 of 9: less, the mean of all
+
+
+def estimate_q(s, noise=True, base=None):
+    """The estimate from k chunk sums on a detector of sensitivity s: g x s (1 where the gain is right) and its info."""
+    chunks = chunk_sums(s) if noise else [(2000.0 * s).astype(np.float32) for _ in range(4)]
+    g, info = ge.segment_gain(chunks, np.zeros(s.shape, bool), base=base, dev=gpu.default())
+    return g * s, g, info
+
+
+def band_pct(c, at, line, side):
+    """The mean of the column profile c over the 129 columns around `at` (the line's own left out) against `side`, %."""
+    b = np.setdiff1d(np.arange(max(at - 64, 0), min(at + 65, c.size)), line)
+    return 100 * (c[b].mean() / c[side].mean() - 1)
+
+
+@pytest.mark.parametrize("axis", ["column", "row"])
+def test_line_found_without_noise(axis):
+    """Without counting noise (a simulated frame) the profiles' robust spread is 0: the line still leaves the
+    background mean (LINE_FLOOR)."""
+    at = LX // 2
+    s = np.ones((LY, LX))
+    s[:, at], s[:, at - 1], s[:, at + 1] = 0.35, 1.22, 1.22
+    q, _, info = estimate_q(s if axis == "column" else np.ascontiguousarray(s.T), noise=False)
+    c = (q if axis == "column" else q.T)[16:-16].mean(0)
+    assert abs(band_pct(c, at, [at - 1, at, at + 1], np.r_[16:at - 80, at + 81:LX - 16])) < 0.05
+    assert info["background_left_out"][axis + "s"] >= 3
+
+
+def test_line_clusters_at_the_frame_edge():
+    """Nine columns at the left edge and eight rows at the bottom (x0.8): a window centred or mirrored at the edge takes
+    the cluster's own level for its median; the window moved inward does not - no band beside them, both corrected."""
+    s = np.ones((LY, LX))
+    s[:, :9] *= 0.8
+    s[-8:, :] *= 0.8
+    q, _, info = estimate_q(s)
+    lo = info["background_left_out"]
+    assert lo["columns"] >= 9 and lo["rows"] >= 8, lo
+    c, r = q[16:-16].mean(0), q[:, 16:-16].mean(1)
+    for prof, n, near, far in ((c, 9, np.arange(9, 73), np.r_[150:LX - 16]), (r, 8, np.arange(LY - 72, LY - 8),
+                                                                              np.r_[16:LY - 150])):
+        ref = prof[far].mean()
+        assert abs(100 * (prof[near].mean() / ref - 1)) < 0.05, (n, prof[near].mean() / ref)
+        cl = prof[:n] if prof is c else prof[-n:]
+        assert np.abs(cl / ref - 1).max() < 0.01, (n, cl / ref)
+
+
+@pytest.mark.parametrize("axis", ["column", "row"])
+def test_line_in_the_border_corrected(axis):
+    """A line in the frame's border (where no shrinkage weight is learned) and no other column pattern: corrected in
+    full, as a line left out of the background (with the band gone the bulk's weight fell to ~0.2)."""
+    s = np.ones((LY, LX))
+    s[:, 5] = 0.7
+    q, _, info = estimate_q(s if axis == "column" else np.ascontiguousarray(s.T))
+    c = (q if axis == "column" else q.T)[16:-16].mean(0)
+    ref = c[150:LX - 16].mean()
+    assert abs(c[5] / ref - 1) < 0.01, c[5] / ref
+    assert abs(100 * (c[6:70].mean() / ref - 1)) < 0.05
+
+
+def test_lines_on_a_super_resolution_sensor():
+    """Alternate columns 7 % apart and a line on an even and on an odd column: each column is judged against its own
+    parity's median, so both are found; no band, both corrected, the parity pattern in the gain."""
+    s = np.ones((LY, LX))
+    s[:, 1::2] *= 1.07
+    s[:, 150] *= 0.75
+    s[:, 351] *= 0.75
+    q, _, info = estimate_q(s)
+    assert info["background_left_out"]["columns"] >= 2
+    c = q[16:-16].mean(0)
+    side = np.r_[16:86, 215:287, 416:LX - 16]
+    for at in (150, 351):
+        assert abs(band_pct(c, at, [at], side)) < 0.05, at
+        assert abs(c[at] / c[side].mean() - 1) < 0.01, (at, c[at] / c[side].mean())
+    assert abs(c[side[side % 2 == 1]].mean() / c[side[side % 2 == 0]].mean() - 1) < 0.002
+
+
+@pytest.mark.parametrize("path", ["frames x base", "segment_gain base"])
+def test_correction_on_a_base_gain_leaves_no_band(path):
+    """gain_base: a base that corrects a line only in part, with defect (0) pixels - the correction estimated on top
+    of it leaves no band and, times the base, corrects the line's neighbours; the base's defects stay defects. The job
+    multiplies the frames by the base and estimates the correction alone (`estimate`, then `_times_base`);
+    segment_gain's own base does both."""
+    at = LX // 2
+    s = np.ones((LY, LX))
+    s[:, at], s[:, at - 1], s[:, at + 1] = 0.35, 1.22, 1.22
+    base = np.ones((LY, LX), np.float32)
+    base[:, at] = 2.0                                    # (the frames x base: the line at 0.7, its neighbours as read)
+    base[100, 100:110] = 0
+    if path == "frames x base":
+        chunks = [(c * base).astype(np.float32) for c in chunk_sums(s)]
+        g, _ = ge.segment_gain(chunks, np.zeros(s.shape, bool), dev=gpu.default())
+        q = g * base * s
+    else:
+        q, g, _ = estimate_q(s, base=base)
+    c = q[16:-16].mean(0)
+    assert abs(band_pct(c, at, [at - 1, at, at + 1], np.r_[16:at - 80, at + 81:LX - 16])) < 0.05
+    ref = c[np.r_[at - 8:at - 2, at + 3:at + 9]].mean()
+    for x in (at - 1, at, at + 1):
+        assert bool((q[:, x] == 0).all()) or abs(c[x] / ref - 1) < 0.01, (x, c[x] / ref)
+    assert (g[100, 100:110] == 0).all()
+
+
+@pytest.mark.parametrize("n", [100, 101])
+def test_line_flags_at_both_ends_and_both_parities(n):
+    """The line test's windows (own parity, moved inward at the ends; an even and an odd length): lines at the first
+    and the last two entries are found and nothing else, with and without a super-resolution parity step."""
+    r = np.random.default_rng(n)
+    keep = torch.zeros(n, dtype=torch.bool)
+    keep[16:-16] = True
+    for step in (0.0, 0.07):
+        v = 1e-3 * r.standard_normal(n) + step * (np.arange(n) % 2)
+        v[[0, 1, n - 2, n - 1]] -= 0.3
+        f = ge._stands_out(torch.as_tensor(v), keep, ge.LINE_SD).numpy()
+        assert np.flatnonzero(f).tolist() == [0, 1, n - 2, n - 1], (step, np.flatnonzero(f))
+
+
+def test_dense_lines_estimate():
+    """Every third column x0.8: a third of the columns left out of the background, the rest makes it; the estimate
+    corrects every column."""
+    s = np.ones((LY, LX))
+    s[:, ::3] = 0.8
+    q, _, info = estimate_q(s)
+    assert info["background_left_out"]["columns"] >= 0.9 * len(range(0, LX, 3))
+    c = q[16:-16].mean(0)
+    assert np.abs(c / c.mean() - 1).max() < 0.005
+
+
 def test_check_silent_on_corrected_movies_and_correct_gain():
     flat = np.ones((NY, NX))
     v, msg = ge.verdict(ge.evaluate(check_of(24, flat), 24.0, "")["raw"], None, "")

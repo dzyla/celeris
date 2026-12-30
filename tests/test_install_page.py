@@ -118,6 +118,9 @@ def _ask(c, v=None):
 
 
 def test_the_whole_install(window, tmp_path, monkeypatch):
+    """The window from the first question to the end of a dry run into a new folder. The dry run writes its record and
+    log and copies nothing: it had copied this checkout (~480 MB) into the new folder, which on a loaded network disk
+    took longer than the 30 s the test waits for the end."""
     shown = tmp_path / "shown"
     monkeypatch.setenv(P.SHOWN_ENV, str(shown))
     c = window["start"]()
@@ -146,6 +149,10 @@ def test_the_whole_install(window, tmp_path, monkeypatch):
     assert v["phase"] == "done" and v["progress"] == 1.0 and [s["state"] for s in v["steps"]] == ["done"] * 5
     window["thread"].join(20)
     assert window["rc"] == [0] and shown.exists()
+    target = tmp_path / "new" / "Celeris"                    # a dry run: its record and log, no copy of the release
+    assert sorted(os.listdir(target)) == ["install.json", "install.log"], sorted(os.listdir(target))
+    from celeris import installer
+    assert installer.read_record(str(target))["dry_run"] is True
 
 
 def test_from_git_unreachable_installs_this_folder(window, tmp_path, monkeypatch):

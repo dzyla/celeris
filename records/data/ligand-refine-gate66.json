@@ -1,0 +1,280 @@
+{
+  "record": "ligand refinement in the template-route map (M33 / row 31) at gate66",
+  "note": "refine_eval of the LIG bundle at gate66 2f49dd1b7 on the final map of the 1cfcef747 route project (modelrefine.refine_model called directly), the same inputs and scorer as the gate56 run.",
+  "celeris_commit": "2f49dd1b733477054cc0e8422728fe3a201b335c",
+  "gate66": {
+    "holo_docked.pdb": {
+      "summary": {
+        "q_mean": 0.5626,
+        "cc_mask_voxels": 1278887,
+        "cc_mask": 0.8409,
+        "cc_mask_atom_radius": 0.8427,
+        "rama_favoured_pct": 98.28,
+        "rama_outliers_pct": 0.0,
+        "bond_rmsd_bb": 0.0052,
+        "angle_rmsd_bb": 1.1,
+        "clashscore": 2.07,
+        "clashscore_clashes": 202,
+        "clashscore_atoms": 97481
+      },
+      "yre_residues": [
+        {
+          "chain": "L",
+          "q": 0.5606,
+          "cc": 0.8007
+        },
+        {
+          "chain": "Z",
+          "q": 0.5706,
+          "cc": 0.8019
+        }
+      ],
+      "yre_geometry": [
+        {
+          "residue": "L:301:YRE",
+          "dictionary": "PDB CCD",
+          "bonds": 47,
+          "angles": 63,
+          "bond_rmsz": 1.22,
+          "angle_rmsz": 1.82,
+          "bond_outliers": 0,
+          "angle_outliers": 2,
+          "worst": [
+            "C40-C39-N38 118 deg (ideal 109)",
+            "C16-C17-C18 121 deg (ideal 110)"
+          ]
+        },
+        {
+          "residue": "Z:301:YRE",
+          "dictionary": "PDB CCD",
+          "bonds": 47,
+          "angles": 63,
+          "bond_rmsz": 1.0,
+          "angle_rmsz": 1.58,
+          "bond_outliers": 0,
+          "angle_outliers": 1,
+          "worst": [
+            "C16-C17-C18 121 deg (ideal 110)"
+          ]
+        }
+      ]
+    },
+    "refined_p1.0.pdb": {
+      "summary": {
+        "q_mean": 0.5739,
+        "cc_mask_voxels": 1282525,
+        "cc_mask": 0.9061,
+        "cc_mask_atom_radius": 0.9009,
+        "rama_favoured_pct": 99.18,
+        "rama_outliers_pct": 0.03,
+        "bond_rmsd_bb": 0.0052,
+        "angle_rmsd_bb": 0.98,
+        "clashscore": 1.68,
+        "clashscore_clashes": 164,
+        "clashscore_atoms": 97481
+      },
+      "yre_residues": [
+        {
+          "chain": "L",
+          "q": 0.6019,
+          "cc": 0.866
+        },
+        {
+          "chain": "Z",
+          "q": 0.608,
+          "cc": 0.8456
+        }
+      ],
+      "yre_geometry": [
+        {
+          "residue": "L:301:YRE",
+          "dictionary": "PDB CCD",
+          "bonds": 47,
+          "angles": 63,
+          "bond_rmsz": 0.32,
+          "angle_rmsz": 0.72,
+          "bond_outliers": 0,
+          "angle_outliers": 0,
+          "worst": []
+        },
+        {
+          "residue": "Z:301:YRE",
+          "dictionary": "PDB CCD",
+          "bonds": 47,
+          "angles": 63,
+          "bond_rmsz": 0.31,
+          "angle_rmsz": 0.72,
+          "bond_outliers": 0,
+          "angle_outliers": 0,
+          "worst": []
+        }
+      ]
+    },
+    "start_p1.0.pdb": {
+      "summary": {
+        "q_mean": 0.4225,
+        "cc_mask_voxels": 1284509,
+        "cc_mask": 0.6748,
+        "cc_mask_atom_radius": 0.6819,
+        "rama_favoured_pct": 80.71,
+        "rama_outliers_pct": 5.76,
+        "bond_rmsd_bb": 0.2166,
+        "angle_rmsd_bb": 13.44,
+        "clashscore": 308.1,
+        "clashscore_clashes": 29600,
+        "clashscore_atoms": 96072
+      },
+      "yre_residues": [
+        {
+          "chain": "L",
+          "q": 0.3171,
+          "cc": 0.5219
+        },
+        {
+          "chain": "Z",
+          "q": 0.4726,
+          "cc": 0.6585
+        }
+      ],
+      "yre_geometry": [
+        {
+          "residue": "L:301:YRE",
+          "dictionary": "PDB CCD",
+          "bonds": 47,
+          "angles": 63,
+          "bond_rmsz": 9.82,
+          "angle_rmsz": 6.03,
+          "bond_outliers": 29,
+          "angle_outliers": 24,
+          "worst": [
+            "C16-N29 2.04 A (ideal 1.46)",
+            "C13-C36 1.15 A (ideal 1.53)",
+            "C30-N29 1.70 A (ideal 1.34)"
+          ]
+        },
+        {
+          "residue": "Z:301:YRE",
+          "dictionary": "PDB CCD",
+          "bonds": 47,
+          "angles": 63,
+          "bond_rmsz": 11.73,
+          "angle_rmsz": 8.47,
+          "bond_outliers": 32,
+          "angle_outliers": 32,
+          "worst": [
+            "C37-N38 2.00 A (ideal 1.47)",
+            "C42-C43-N38 73 deg (ideal 109)",
+            "C32-C33 2.02 A (ideal 1.54)"
+          ]
+        }
+      ]
+    },
+    "refined_deposited.pdb": {
+      "summary": {
+        "q_mean": 0.5767,
+        "cc_mask_voxels": 1282864,
+        "cc_mask": 0.9068,
+        "cc_mask_atom_radius": 0.9016,
+        "rama_favoured_pct": 99.29,
+        "rama_outliers_pct": 0.02,
+        "bond_rmsd_bb": 0.0053,
+        "angle_rmsd_bb": 0.98,
+        "clashscore": 1.53,
+        "clashscore_clashes": 149,
+        "clashscore_atoms": 97481
+      },
+      "yre_residues": [
+        {
+          "chain": "L",
+          "q": 0.6027,
+          "cc": 0.8623
+        },
+        {
+          "chain": "Z",
+          "q": 0.6016,
+          "cc": 0.8535
+        }
+      ],
+      "yre_geometry": [
+        {
+          "residue": "L:301:YRE",
+          "dictionary": "PDB CCD",
+          "bonds": 47,
+          "angles": 63,
+          "bond_rmsz": 0.33,
+          "angle_rmsz": 0.76,
+          "bond_outliers": 0,
+          "angle_outliers": 0,
+          "worst": []
+        },
+        {
+          "residue": "Z:301:YRE",
+          "dictionary": "PDB CCD",
+          "bonds": 47,
+          "angles": 63,
+          "bond_rmsz": 0.3,
+          "angle_rmsz": 0.72,
+          "bond_outliers": 0,
+          "angle_outliers": 0,
+          "worst": []
+        }
+      ]
+    },
+    "start_deposited.pdb": {
+      "summary": {
+        "q_mean": 0.5626,
+        "cc_mask_voxels": 1278887,
+        "cc_mask": 0.8409,
+        "cc_mask_atom_radius": 0.8427,
+        "rama_favoured_pct": 98.28,
+        "rama_outliers_pct": 0.0,
+        "bond_rmsd_bb": 0.0052,
+        "angle_rmsd_bb": 1.1,
+        "clashscore": 2.07,
+        "clashscore_clashes": 202,
+        "clashscore_atoms": 97481
+      },
+      "yre_residues": [
+        {
+          "chain": "L",
+          "q": 0.5606,
+          "cc": 0.8007
+        },
+        {
+          "chain": "Z",
+          "q": 0.5706,
+          "cc": 0.8019
+        }
+      ],
+      "yre_geometry": [
+        {
+          "residue": "L:301:YRE",
+          "dictionary": "PDB CCD",
+          "bonds": 47,
+          "angles": 63,
+          "bond_rmsz": 1.22,
+          "angle_rmsz": 1.82,
+          "bond_outliers": 0,
+          "angle_outliers": 2,
+          "worst": [
+            "C40-C39-N38 118 deg (ideal 109)",
+            "C16-C17-C18 121 deg (ideal 110)"
+          ]
+        },
+        {
+          "residue": "Z:301:YRE",
+          "dictionary": "PDB CCD",
+          "bonds": 47,
+          "angles": 63,
+          "bond_rmsz": 1.0,
+          "angle_rmsz": 1.58,
+          "bond_outliers": 0,
+          "angle_outliers": 1,
+          "worst": [
+            "C16-C17-C18 121 deg (ideal 110)"
+          ]
+        }
+      ]
+    }
+  }
+}

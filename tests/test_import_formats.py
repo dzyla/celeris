@@ -247,6 +247,34 @@ def test_cryosparc_poses_and_2d(tmp_path):
     assert not prj.summary_of(j2).get("poses") and "rot" not in prj.table(j2, "particles").columns
 
 
+def test_cryosparc_mixed_blob_sign(tmp_path):
+    """A .cs whose rows differ in blob/sign (stacks of white and of dark protein in one file): the rows unlike the
+    first come negated as read, so the whole set has one contrast - one sign was applied to every row before."""
+    from celeris.sources import CryosparcSource
+    root = str(tmp_path / "CS-proj")
+    path, imgs, a, ctf = _cs_set(root)
+    flip = np.zeros(len(a), bool)
+    flip[1::3] = True
+    b = a.copy()
+    b["blob/sign"] = np.where(flip, 1, -1)
+    with open(path, "wb") as f:
+        np.save(f, b)
+    src = CryosparcSource(path, project_dir=root)
+    assert src.mixed_sign and int((src.sign < 0).sum()) == int(flip.sum())
+    got = np.zeros((src.N,) + imgs.shape[1:], np.float32)
+    for rows, im in src.chunks(threads=1):
+        got[rows] = np.asarray(im, np.float32)
+    want = imgs * np.where(flip, -1, 1)[:, None, None]
+    np.testing.assert_allclose(got, want, atol=1e-5)
+    keep = np.arange(0, src.N, 2)
+    src.subset(keep)
+    assert np.array_equal(src.sign < 0, flip[keep])
+    with open(path, "wb") as f:                        # one sign: nothing negated, read in place as before
+        np.save(f, a)
+    one = CryosparcSource(path, project_dir=root)
+    assert not one.mixed_sign and one.sign is None
+
+
 def test_cryosparc_missing_file(tmp_path):
     """A missing stack fails before any job is made, naming the file and how many."""
     path, *_ = _cs_set(str(tmp_path / "cs"), missing=True)
@@ -409,6 +437,9 @@ def test_relion_image_names_only(tmp_path):
     assert prj.job(ex).params.get("stand_in_positions")          # made-up positions: never judged as detector ones
     t = prj.table(prj.job(ex), "particles").read(["x_a", "y_a"])
     assert _stand_in(t["x_a"].astype(float), t["y_a"].astype(float), t["movie"]).all()   # (older imports: the grid)
+    from celeris.jobs_initial import _images_centring     # (no coordinates: nothing says where the images were cut -
+    assert prj.job(ex).params["image_offsets"] is False   # InitialModel's shift range is the unknown centring's)
+    assert _images_centring(prj, prj.job(ex))[0] == "unknown"
 
 
 def test_relion_stacks_beside_the_star(tmp_path):
@@ -677,6 +708,34 @@ def test_relion_premultiplied_in_any_group_refused(tmp_path):
     assert RelionSource(path).N == len(b["particles"])
 
 
+def test_relion_phase_flipped_refused_unless_read_without_ctf(tmp_path):
+    """Images marked rlnCtfDataArePhaseFlipped 1 were read in place with the signed CTF (only ImportParticles warned):
+    every other Thon ring of the model had the wrong sign. The reader refuses them unless the CTF is not used (CLI
+    --no-ctf, ImportParticles ctf none), in the particle table or in an optics group the rows use."""
+    from celeris.sources import RelionSource, SourceError
+    from celeris.star import read_star
+    path, imgs, parts = _relion_set(str(tmp_path / "relion"), groups=2)
+    b = read_star(path)
+    b["optics"]["rlnCtfDataArePhaseFlipped"] = [0, 1]
+    write_star(path, b)
+    with pytest.raises(SourceError, match="phase-flipped.*--no-ctf"):
+        RelionSource(path)
+    assert RelionSource(path, no_ctf=True).optics.no_ctf
+    prj = Project(str(tmp_path / "prj"))
+    with pytest.raises(ValueError, match="phase-flipped"):
+        import_particles(prj, path, particle_a=40, **quiet)
+    assert not len(prj.jobs())
+    ex = prj.job(import_particles(prj, path, particle_a=40, ctf="none", **quiet))
+    _check_images(prj, ex, imgs)
+    b["particles"] = b["particles"][b["particles"]["rlnOpticsGroup"].astype(int) == 1]   # group 2 not used: read
+    write_star(path, b)
+    assert not RelionSource(path).optics.no_ctf
+    b["particles"]["rlnCtfDataArePhaseFlipped"] = 1                                      # flag in the particle table
+    write_star(path, b)
+    with pytest.raises(SourceError, match="phase-flipped"):
+        RelionSource(path)
+
+
 def test_relion_micrograph_pixel_size_per_optics_group(tmp_path):
     """rlnMicrographPixelSize differs between optics groups (two sessions at different magnifications, particles
     rescaled to one sampling): each particle's position in A takes its own group's (the first group's was used for
@@ -789,3 +848,463 @@ def test_binning_never_makes_the_box_larger(tmp_path):
     ex = prj.job(import_particles(prj, _plain_stack(str(tmp_path / "in" / "even.mrcs"), 32), invert="no",
                                   particle_apix=2 * APIX, **quiet))
     assert ex.params["box"] == 16 and np.isclose(ex.params["out_apix"], 2 * APIX)
+
+
+def test_relion_downsampled_particles_take_the_micrograph_header_pixel(tmp_path):
+    """A star with no micrograph pixel size at all (RELION 3.0) and particles downsampled at extraction: the fallback
+    is the image pixel, and the micrograph's header (finer, 0.83 against 1.66 A) was discarded as "not a whole
+    binning" without the warning - every pick position twice too large."""
+    from celeris.sources import RelionSource, _binned_mic_apix
+    os.makedirs(tmp_path / "Mics")
+    with mrcfile.new(str(tmp_path / "Mics" / "m1.mrc")) as m:
+        m.set_data(np.zeros((40, 60), np.float32))
+        m.voxel_size = 0.83
+    with mrcfile.new(str(tmp_path / "b.mrcs")) as m:
+        m.set_data(np.random.default_rng(0).normal(size=(2, 16, 16)).astype(np.float32))
+        m.voxel_size = 1.66
+    parts = pd.DataFrame(dict(rlnImageName=["000001@b.mrcs", "000002@b.mrcs"], rlnMicrographName=["Mics/m1.mrc"] * 2,
+                              rlnCoordinateX=[30.0, 50.0], rlnCoordinateY=[20.0, 35.0], rlnDefocusU=[15000.0] * 2,
+                              rlnDefocusV=[15000.0] * 2, rlnDefocusAngle=[0.0] * 2, rlnVoltage=[300.0] * 2,
+                              rlnSphericalAberration=[2.7] * 2, rlnAmplitudeContrast=[0.1] * 2,
+                              rlnDetectorPixelSize=[5.0] * 2, rlnMagnification=[5.0e4 / 1.66] * 2))
+    write_star(str(tmp_path / "bin.star"), {"": parts})
+    s = RelionSource(str(tmp_path / "bin.star"))
+    assert s.apix == pytest.approx(1.66, rel=1e-4) and not s.mic_apix_assumed
+    assert np.allclose(s.pick_positions()[1], np.array([[30.0, 20.0], [50.0, 35.0]]) * 0.83, atol=1e-3)
+    # the movies' pixel given: a header that is not a whole binning of it is not taken, and the caller warns
+    assert _binned_mic_apix(1.0, ["Mics/m1.mrc"], str(tmp_path)) == (1.0, False)
+    assert _binned_mic_apix(0.415, ["Mics/m1.mrc"], str(tmp_path)) == (pytest.approx(0.83), True)
+    assert _binned_mic_apix(1.66, ["Mics/none.mrc"], str(tmp_path), image_pixel=True) == (1.66, False)
+
+
+def test_relion_2d_alignments_are_not_3d_poses_and_an_empty_table_is_refused(tmp_path):
+    """A star from a 2D classification has rlnAngleRot = rlnAngleTilt = 0 beside the in-plane psi and the 2D class:
+    it was imported as 3D poses (every view along z) and 3D classes. An empty particle table raised KeyError: 1."""
+    from celeris.sources import RelionSource, SourceError
+    with mrcfile.new(str(tmp_path / "b.mrcs")) as m:
+        m.set_data(np.random.default_rng(0).normal(size=(3, 16, 16)).astype(np.float32))
+        m.voxel_size = 1.5
+    optics = pd.DataFrame(dict(rlnOpticsGroup=[1], rlnImagePixelSize=[1.5], rlnImageSize=[16], rlnVoltage=[300.0],
+                               rlnSphericalAberration=[2.7], rlnAmplitudeContrast=[0.1]))
+    parts = pd.DataFrame(dict(rlnImageName=[f"{i + 1:06d}@b.mrcs" for i in range(3)], rlnOpticsGroup=[1] * 3,
+                              rlnDefocusU=[15000.0] * 3, rlnDefocusV=[15000.0] * 3, rlnDefocusAngle=[0.0] * 3,
+                              rlnAngleRot=[0.0] * 3, rlnAngleTilt=[0.0] * 3, rlnAnglePsi=[45.0, -30.0, -30.0],
+                              rlnOriginXAngst=[1.0, 2.0, 3.0], rlnOriginYAngst=[0.0] * 3, rlnClassNumber=[1, 3, 0]))
+    f = str(tmp_path / "c2d.star")
+    write_star(f, dict(optics=optics, particles=parts))
+    assert RelionSource(f).poses() is None
+    for cls in ([1] * 3, None):                          # zero angles of a refinement (one class, or none): 3D poses
+        q = parts.assign(rlnClassNumber=cls) if cls else parts.drop(columns="rlnClassNumber")
+        write_star(f, dict(optics=optics, particles=q))
+        assert RelionSource(f).poses()["shift_x_a"].tolist() == [-1.0, -2.0, -3.0]
+    parts.loc[1, "rlnAngleTilt"] = 37.0
+    write_star(f, dict(optics=optics, particles=parts))
+    p = RelionSource(f).poses()
+    assert p["tilt"].tolist() == [0.0, 37.0, 0.0] and p["cls"].tolist() == [0, 2, -1]
+    assert p["shift_x_a"].tolist() == [-1.0, -2.0, -3.0]
+    write_star(f, dict(optics=optics, particles=parts.iloc[:0]))
+    with pytest.raises(SourceError, match="no particles"):
+        RelionSource(f)
+
+
+def test_star_nan_among_numbers_and_names_made_of_digits(tmp_path):
+    """One "nan" (as write_star writes a NaN) left the whole column as strings; names made of digits became ints
+    ("007" read back as 7)."""
+    from celeris.star import read_star
+    f = str(tmp_path / "t.star")
+    write_star(f, {"particles": pd.DataFrame(dict(rlnImageName=["000001@a.mrcs", "000002@a.mrcs"],
+                                                  rlnMicrographName=["0001", "0002"], rlnTomoName=["007", "008"],
+                                                  rlnAutopickFigureOfMerit=[np.nan, 2.5], rlnDefocusU=[10000.5, 2.0],
+                                                  rlnClassNumber=[1, 2], rlnGroupLabel=["a", "nan"]))})
+    t = read_star(f)["particles"]
+    assert t["rlnAutopickFigureOfMerit"].dtype == np.float64 and np.isnan(t["rlnAutopickFigureOfMerit"][0])
+    assert float(t["rlnAutopickFigureOfMerit"][1]) == 2.5 and t["rlnClassNumber"].tolist() == [1, 2]
+    assert t["rlnMicrographName"].tolist() == ["0001", "0002"] and t["rlnTomoName"].tolist() == ["007", "008"]
+    assert t["rlnGroupLabel"].tolist() == ["a", "nan"] and t["rlnDefocusU"].tolist() == [10000.5, 2.0]
+
+
+# --------------------------------------------------------------------------- read_star: typed in chunks
+def _read_star_whole(path):
+    """read_star as it was before a loop's rows were typed in chunks (every row a list of strings, then one table of
+    strings, then the columns of numbers converted): the oracle of the tests below."""
+    from celeris.star import _fields, _numeric
+    blocks = {}
+    name, cols, rows, pairs, in_loop = None, [], [], {}, False
+
+    def flush():
+        if name is None:
+            return
+        if cols:
+            good = [r for r in rows if len(r) == len(cols)]
+            df = _numeric(pd.DataFrame(good, columns=cols))
+            if len(good) < len(rows):
+                df.attrs["malformed_rows"] = len(rows) - len(good)
+            if pairs:
+                df.attrs["pairs"] = dict(pairs)
+            blocks[name] = df
+        elif pairs:
+            df = _numeric(pd.DataFrame([pairs]))
+            df.attrs["star"] = "pairs"
+            blocks[name] = df
+
+    with open(path, encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            head = line.startswith(("data_", "loop_")) and not (
+                in_loop and len(cols) >= 2 and len(_fields(line)) == len(cols))
+            if head and line.startswith("data_"):
+                flush()
+                name, cols, rows, pairs, in_loop = line[5:], [], [], {}, False
+            elif head:
+                in_loop, cols, rows = True, [], []
+            elif line.startswith("_"):
+                f = _fields(line)
+                if in_loop and not rows:
+                    cols.append(f[0][1:])
+                else:
+                    in_loop = False
+                    pairs[f[0][1:]] = f[1] if len(f) > 1 else ""
+            elif in_loop:
+                rows.append(_fields(line))
+    flush()
+    return blocks
+
+
+def _same_blocks(a, b):
+    assert list(a) == list(b)
+    for k in a:
+        assert list(a[k].columns) == list(b[k].columns) and dict(a[k].attrs) == dict(b[k].attrs), k
+        assert [str(t) for t in a[k].dtypes] == [str(t) for t in b[k].dtypes], (k, a[k].dtypes, b[k].dtypes)
+        pd.testing.assert_frame_equal(a[k], b[k], check_exact=True)
+        for c in a[k].columns:
+            if a[k][c].dtype == np.float64:           # (-0.0 and 0.0 compare equal)
+                assert np.array_equal(np.signbit(a[k][c].to_numpy()), np.signbit(b[k][c].to_numpy())), (k, c)
+            elif a[k][c].dtype == object:
+                assert [type(v) for v in a[k][c]] == [type(v) for v in b[k][c]], (k, c)
+
+
+def _star_of_everything(path, n=300, optics=True):
+    """A star with every kind of column and line the reader knows, n rows in its particle table."""
+    rng = np.random.default_rng(3)
+    cols = ["rlnImageName", "rlnMicrographName", "rlnTomoName", "rlnCoordinateX", "rlnClassNumber", "rlnDefocusU",
+            "rlnAutopickFigureOfMerit", "rlnLateWord", "rlnLateDecimal", "rlnBigThenDecimal", "rlnUid",
+            "rlnPastInt64", "rlnMinusZero", "rlnCtfImage", "rlnAllNan", "rlnInf", "rlnSci"]
+    out = ["", "# version 30001", "# a comment", "", "data_general", "", "_rlnFinalResolution 3.25",
+           '_rlnMaskName "my masks/mask one.mrc"', "_rlnParticleNumber 1200", ""]
+    if optics:
+        out += ["data_optics", "", "loop_", "_rlnOpticsGroupName #1", "_rlnOpticsGroup #2", "_rlnImagePixelSize #3",
+                "_rlnMtfFileName #4", "opticsGroup1 1 1.06 'mtf files/k3 300kV.star'", "007 2 0.83 \"\"", ""]
+    out += ["data_empty", "", "loop_", "_rlnA #1", "_rlnB #2", "", "data_particles", "", "loop_"]
+    out += [f"_{c} #{i + 1}" for i, c in enumerate(cols)]
+    for i in range(n):
+        row = [f"{i % 9 + 1:06d}@Extract/job 5/m{i // 9}.mrcs" if i % 4 else f"{i % 9 + 1:06d}@data_2026/m{i // 9}.mrcs",
+               f"Mics/m{i // 9:03d}.mrc", f"{i // 50:03d}", f"{rng.uniform(0, 4000):.6f}", str(i % 5),
+               f"{rng.uniform(5000, 30000):.6f}", "nan" if i % 37 == 5 else f"{rng.normal():.6f}",
+               "None" if i == n - 20 else str(i), f"{i}.5" if i > n - 30 else str(i),
+               f"{0.25 + i}" if i > n - 40 else str(2 ** 53 + 1 + 2 * i), str(2 ** 63 + i if i % 2 else i),
+               str(2 ** 64 + i) if i == n - 10 else str(i), "-0" if i == 3 else "0.5" if i > n - 15 else "0",
+               f"ctf/m{i // 9}.ctf:mrc", "nan", "inf" if i % 3 else "-inf", f"{rng.normal():.5e}"]
+        row = [f'"{v}"' if " " in v else v for v in row]
+        out.append("  ".join(row))
+        if i % 97 == 11:
+            out.append("# a comment inside the table")
+            out.append("1@x.mrcs too few values")
+        if i == n // 2:
+            out.append("")
+            out.append(out[-3] + " 9")
+    open(path, "w", encoding="utf-8").write("\n".join(out) + "\n \n")
+
+
+@pytest.mark.parametrize("chunk", [7, 64, 20000])
+def test_read_star_in_chunks_as_whole(tmp_path, monkeypatch, chunk):
+    """A loop typed chunk by chunk gives the table typed whole: values and dtypes of numbers, whole numbers, nan
+    among numbers, names made of digits, quoted values with spaces, comments, rows left out, an empty loop, a block of
+    pairs, a RELION 3.0 file without an optics block; also the columns that change kind after the first chunk."""
+    from celeris import star
+    monkeypatch.setattr(star, "_CHUNK", chunk)
+    for optics in (True, False):
+        path = str(tmp_path / f"all{optics}.star")
+        _star_of_everything(path, optics=optics)
+        new, old = star.read_star(path), _read_star_whole(path)
+        _same_blocks(new, old)
+        p = new["particles"]
+        assert len(p) == 300 and p.attrs["malformed_rows"] == 4 and len(new["empty"]) == 0
+        assert p["rlnImageName"][1] == "000002@Extract/job 5/m0.mrcs" and p["rlnTomoName"][0] == "000"
+        assert p["rlnDefocusU"].dtype == np.float64 and p["rlnClassNumber"].dtype == np.int64
+        assert p["rlnAutopickFigureOfMerit"].dtype == np.float64 and int(p["rlnAutopickFigureOfMerit"].isna().sum()) == 8
+        assert pd.api.types.is_string_dtype(p["rlnLateWord"]) and p["rlnLateWord"][0] == "0" \
+            and p["rlnLateWord"][280] == "None"                          # (text: object, or pandas 3's str)
+        assert new["general"].attrs["star"] == "pairs" and new["general"]["rlnMaskName"][0] == "my masks/mask one.mrc"
+    path, imgs, parts = _relion_set(str(tmp_path / "relion"), version="3.0", quoted=True)
+    _same_blocks(star.read_star(path), _read_star_whole(path))
+
+
+def test_read_star_memory(tmp_path):
+    """read_star of a table of 100,000 rows x 20 columns of numbers holds less than 2x the file's size at its peak
+    (the rows as lists of strings and then a table of strings held 8x)."""
+    import tracemalloc
+    from celeris import star
+    path = str(tmp_path / "big.star")
+    rng = np.random.default_rng(0)
+    v = rng.normal(size=(100000, 18)) * 1000
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\ndata_particles\n\nloop_\n_rlnImageName #1\n_rlnMicrographName #2\n")
+        fh.write("".join(f"_rlnValue{i} #{i + 3}\n" for i in range(18)))
+        for i in range(len(v)):
+            fh.write(f"{i % 500 + 1:06d}@Extract/job012/mic_{i // 500:05d}.mrcs Mics/mic_{i // 500:05d}.mrc "
+                     + " ".join("%.6f" % x for x in v[i]) + "\n")
+    size = os.path.getsize(path)
+    tracemalloc.start()
+    try:
+        df = star.read_star(path)["particles"]
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert df.shape == (100000, 20) and np.allclose(df["rlnValue17"], v[:, 17], atol=1e-6)
+    assert peak < 2.0 * size, f"peak {peak / 1e6:.0f} MB reading a file of {size / 1e6:.0f} MB"
+
+
+def test_write_star_nullable_column_with_a_missing_value(tmp_path):
+    """A pandas nullable column holding <NA> (Int64, boolean) is written as a missing value of an object / float
+    column is ("nan" among numbers, "None" among words), never as an empty field: every row reads back."""
+    from celeris.star import read_star
+    path = str(tmp_path / "na.star")
+    df = pd.DataFrame(dict(rlnClassNumber=pd.array([1, None, 3], dtype="Int64"),
+                           rlnFlag=pd.array([True, None, False], dtype="boolean"),
+                           rlnWhole=pd.array([4, 5, 6], dtype="Int64"), rlnLast=[7, 8, 9]))
+    write_star(path, {"particles": df})
+    got = read_star(path)["particles"]
+    assert len(got) == 3 and "malformed_rows" not in got.attrs
+    assert got["rlnClassNumber"].dtype == np.float64
+    assert np.array_equal(got["rlnClassNumber"].to_numpy(), [1.0, np.nan, 3.0], equal_nan=True)
+    assert got["rlnFlag"].tolist() == ["True", "None", "False"]
+    assert got["rlnWhole"].tolist() == [4, 5, 6] and got["rlnLast"].tolist() == [7, 8, 9]
+    obj = pd.DataFrame(dict(rlnClassNumber=pd.Series([1, None, 3], dtype=object), rlnLast=[7, 8, 9]))
+    write_star(path, {"particles": obj})                    # (the object column's rule, the same text)
+    pd.testing.assert_frame_equal(read_star(path)["particles"], got[["rlnClassNumber", "rlnLast"]])
+
+
+def test_cli_relion_output_has_no_stale_pixel_origins(tmp_path):
+    """The CLI / Session particle star of a RELION 3.0 input (rlnOriginX / Y in pixels, no optics table) carries the
+    new shifts as rlnOriginXAngst / YAngst = -t in A and psi = -psi (the convention at the top of cli.py), and no
+    longer the input's own rlnOriginX / Y beside them."""
+    from types import SimpleNamespace
+    from celeris import cli
+    from celeris.star import read_star
+    parts = pd.DataFrame(dict(rlnImageName=[f"{i + 1:06d}@Extract/m.mrcs" for i in range(3)],
+                              rlnOriginX=[1.5, -2.0, 0.25], rlnOriginY=[0.5, 3.0, -1.25], rlnOriginZ=[0.0, 0.0, 0.0],
+                              rlnAnglePsi=[10.0, 20.0, 30.0], rlnDetectorPixelSize=5.0, rlnMagnification=50000.0))
+    src = SimpleNamespace(parts=parts, blocks={}, file_list=[])
+    t = np.array([[3.2, -1.1], [0.5, 4.0]])                   # the engine's shifts t (A) of particles 2 and 0
+    st = dict(idx=np.array([2, 0]), cls=np.array([1, 0]), psi=np.array([30.0, -170.0]), offsets=t,
+              maxprob=np.array([0.9, 0.8]), nsig=np.array([1, 2]), loglik=np.array([-5.0, -6.0]))
+    cli.write_relion_particles(str(tmp_path), None, src, st)
+    out = read_star(str(tmp_path / "particles.star"))["particles"]
+    assert not {"rlnOriginX", "rlnOriginY", "rlnOriginZ"} & set(out.columns)
+    # with the pixel size known the 3.0 columns are written again from the new shifts (a 3.0 reader knows no Angst
+    # columns): -t / pixel size
+    cli.write_relion_particles(str(tmp_path), None, SimpleNamespace(parts=parts, blocks={}, file_list=[], apix=2.0), st,
+                               name="p30")
+    o30 = read_star(str(tmp_path / "p30.star"))["particles"]
+    assert np.allclose(o30["rlnOriginX"], [-1.6, -0.25]) and np.allclose(o30["rlnOriginY"], [0.55, -2.0])
+    assert np.allclose(o30["rlnOriginXAngst"], [-3.2, -0.5]) and "rlnOriginZ" not in o30
+    assert out["rlnImageName"].tolist() == ["000003@Extract/m.mrcs", "000001@Extract/m.mrcs"]
+    assert np.allclose(out["rlnOriginXAngst"], [-3.2, -0.5]) and np.allclose(out["rlnOriginYAngst"], [1.1, -4.0])
+    assert np.allclose(out["rlnAnglePsi"], [-30.0, 170.0]) and out["rlnClassNumber"].tolist() == [2, 1]
+    assert "rlnOriginX" in src.parts                          # (the source's own table is not changed)
+
+
+def test_star_whole_numbers_at_the_edges_of_int64(tmp_path, monkeypatch):
+    """A nullable integer column with a gap was written through float (an id past 2^53 came out as its neighbour);
+    the chunked reader's "past 2^53" test took abs() of the int64 minimum, which overflows, and typed the column in
+    chunks where the whole-column rule applies."""
+    from celeris import star
+    path = str(tmp_path / "big.star")
+    write_star(path, {"particles": pd.DataFrame(dict(rlnId=pd.array([9007199254740993, None, 3], dtype="Int64"),
+                                                     rlnLast=[7, 8, 9]))})
+    assert "9007199254740993 " in open(path).read() and len(star.read_star(path)["particles"]) == 3
+    monkeypatch.setattr(star, "_CHUNK", 4)
+    with open(path, "w") as f:
+        f.write("data_particles\n\nloop_\n_rlnA #1\n_rlnB #2\n" + "".join(
+            f"{v} {i}\n" for i, v in enumerate(["-9223372036854775808", "0", "0", "0", "0.5", "1", "2", "3", "4"])))
+    got = star.read_star(path)["particles"]["rlnA"]
+    want = pd.to_numeric(pd.Series(["-9223372036854775808", "0", "0", "0", "0.5", "1", "2", "3", "4"]))
+    assert got.dtype == want.dtype and got.tolist() == want.tolist()
+
+
+def test_relion_missing_values_and_headers_without_a_pixel_size(tmp_path):
+    """A row without rlnRandomSubset (nan) was cast to a half set; a micrograph header without a pixel size ended the
+    search for one that has it; a file with no table raised StopIteration."""
+    from celeris.sources import RelionSource, SourceError, _binned_mic_apix
+    os.makedirs(tmp_path / "Mics")
+    for n, px in (("m0.mrc", 0.0), ("m1.mrc", 0.83)):
+        with mrcfile.new(str(tmp_path / "Mics" / n)) as m:
+            m.set_data(np.zeros((8, 8), np.float32))
+            m.voxel_size = px
+    assert _binned_mic_apix(1.66, ["Mics/m0.mrc", "Mics/m1.mrc"], str(tmp_path), image_pixel=True) == (
+        pytest.approx(0.83), True)
+    with mrcfile.new(str(tmp_path / "b.mrcs")) as m:
+        m.set_data(np.random.default_rng(0).normal(size=(3, 16, 16)).astype(np.float32))
+        m.voxel_size = 1.5
+    optics = pd.DataFrame(dict(rlnOpticsGroup=[1], rlnImagePixelSize=[1.5], rlnImageSize=[16], rlnVoltage=[300.0],
+                               rlnSphericalAberration=[2.7], rlnAmplitudeContrast=[0.1]))
+    parts = pd.DataFrame(dict(rlnImageName=[f"{i + 1:06d}@b.mrcs" for i in range(3)], rlnOpticsGroup=[1] * 3,
+                              rlnDefocusU=[15000.0] * 3, rlnDefocusV=[15000.0] * 3, rlnDefocusAngle=[0.0] * 3,
+                              rlnAngleRot=[10.0, 20.0, 30.0], rlnAngleTilt=[40.0, 50.0, 60.0], rlnAnglePsi=[0.0] * 3,
+                              rlnRandomSubset=[1.0, 2.0, np.nan], rlnClassNumber=[1.0, 3.0, np.nan]))
+    f = str(tmp_path / "p.star")
+    write_star(f, dict(optics=optics, particles=parts))
+    p = RelionSource(f).poses()
+    assert "half" not in p and p["cls"].tolist() == [0, 2, -1]
+    with open(f, "w") as fh:
+        fh.write("# nothing\n")
+    with pytest.raises(SourceError, match="no particles"):
+        RelionSource(f)
+
+
+def _star_text(first="data_particles"):
+    return (f"{first}\n\nloop_\n_rlnImageName #1\n_rlnMicrographName #2\n_rlnDefocusU #3\n"
+            "000001@a.mrcs mics/m1.mrc 15000.0\n000002@a.mrcs mics/m2.mrc 16000.0\n")
+
+
+def test_star_with_a_byte_order_mark_or_latin1_bytes_is_read(tmp_path):
+    """A STAR file saved by an editor that writes a UTF-8 byte-order mark read as holding no table (its first line was
+    not "data_..."), and one byte outside UTF-8 (an accented letter in a comment or path of an older system) was a
+    UnicodeDecodeError: both give the table."""
+    from celeris.star import header_comments, read_star
+    bom = tmp_path / "bom.star"
+    bom.write_bytes(b"\xef\xbb\xbf" + _star_text().replace("\n", "\r\n").encode())
+    t = read_star(str(bom))["particles"]
+    assert len(t) == 2 and t["rlnDefocusU"].tolist() == [15000.0, 16000.0]
+    lat = tmp_path / "latin.star"
+    lat.write_bytes(b"# caf\xe9 session\n" + _star_text().replace("mics/m2", "donn\xe9es/m2").encode("latin-1"))
+    t = read_star(str(lat))["particles"]
+    assert len(t) == 2 and t["rlnMicrographName"].tolist() == ["mics/m1.mrc", "donn\xe9es/m2.mrc"]
+    assert header_comments(str(lat)) == ["caf\xe9 session"]
+    utf = tmp_path / "utf.star"                      # (UTF-8 stays UTF-8)
+    utf.write_bytes(_star_text().replace("mics/m2", "donn\xe9es/m2").encode("utf-8"))
+    assert read_star(str(utf))["particles"]["rlnMicrographName"].tolist()[1] == "donn\xe9es/m2.mrc"
+
+
+def test_star_rows_whose_file_name_begins_with_an_underscore(tmp_path):
+    """RELION writes names without quotes: a row whose first value is a file name beginning with "_" was read as a
+    tag - as one more column before the first row, or as the end of the loop after it - and the table came back empty
+    or cut. Column lines ("_rlnX #2"), and a pair after a loop, are still what they were."""
+    from celeris.star import read_star
+    f = tmp_path / "u.star"
+    f.write_text("data_optics\n\nloop_\n_rlnOpticsGroup #1\n_rlnVoltage #2\n1 300.0\n\ndata_micrographs\n\nloop_\n"
+                 "_rlnMicrographName #1\n_rlnOpticsGroup #2\n_rlnDefocusU #3\n"
+                 "_aligned/m1.mrc 1 15000.0\nplain/m2.mrc 1 16000.0\n_m3.mrc 1 17000.0\n000004@_stk.mrcs 1 18000.0\n")
+    b = read_star(str(f))
+    assert list(b["micrographs"].columns) == ["rlnMicrographName", "rlnOpticsGroup", "rlnDefocusU"]
+    assert b["micrographs"]["rlnMicrographName"].tolist() == ["_aligned/m1.mrc", "plain/m2.mrc", "_m3.mrc",
+                                                               "000004@_stk.mrcs"]
+    assert b["micrographs"]["rlnDefocusU"].tolist() == [15000.0, 16000.0, 17000.0, 18000.0]
+    assert b["optics"]["rlnVoltage"].tolist() == [300.0]
+    g = tmp_path / "pairs.star"                      # a pair after a loop of two columns is not a row
+    g.write_text("data_x\n\nloop_\n_rlnA #1\n_rlnB #2\n1 2\n3 4\n_rlnFinalResolution 3.2\n")
+    x = read_star(str(g))["x"]
+    assert len(x) == 2 and x.attrs["pairs"] == {"rlnFinalResolution": "3.2"}
+
+
+def test_relion_optics_group_the_table_lacks_is_said(tmp_path):
+    """Particles naming an optics group the optics table has no row for (a table cut by hand, two stars joined), or an
+    optics table of several rows without rlnOpticsGroup, were a bare KeyError: the reader says which group."""
+    from celeris.sources import RelionSource, SourceError
+    with mrcfile.new(str(tmp_path / "b.mrcs")) as m:
+        m.set_data(np.random.default_rng(0).normal(size=(4, 16, 16)).astype(np.float32))
+        m.voxel_size = 1.5
+    optics = pd.DataFrame(dict(rlnOpticsGroup=[1], rlnImagePixelSize=[1.5], rlnImageSize=[16], rlnVoltage=[200.0],
+                               rlnSphericalAberration=[2.7], rlnAmplitudeContrast=[0.1]))
+    parts = pd.DataFrame(dict(rlnImageName=[f"{i + 1:06d}@b.mrcs" for i in range(4)], rlnOpticsGroup=[1, 1, 2, 2],
+                              rlnDefocusU=[15000.0] * 4, rlnDefocusV=[15000.0] * 4, rlnDefocusAngle=[0.0] * 4))
+    f = str(tmp_path / "p.star")
+    write_star(f, dict(optics=optics, particles=parts))
+    with pytest.raises(SourceError, match="optics group 2"):
+        RelionSource(f)
+    write_star(f, dict(optics=optics.drop(columns="rlnOpticsGroup"), particles=parts))      # one row: every particle's
+    assert RelionSource(f).optics.voltage_kv == 200.0
+    two = pd.concat([optics, optics], ignore_index=True).drop(columns="rlnOpticsGroup")
+    write_star(f, dict(optics=two, particles=parts))
+    with pytest.raises(SourceError, match="no rlnOpticsGroup"):
+        RelionSource(f)
+
+
+def test_cli_2d_star_of_a_refined_input_has_no_3d_poses(tmp_path):
+    """The CLI / Session particle star of an input that came from a 3D refinement kept the input's rlnAngleRot / Tilt
+    beside the new in-plane angle and shifts: three angles that are no pose, which RelionSource.poses (and any other
+    reader) took for 3D poses. They are written 0, as a 2D classification's star has them."""
+    from types import SimpleNamespace
+    from celeris import cli
+    from celeris.sources import RelionSource
+    with mrcfile.new(str(tmp_path / "m.mrcs")) as m:
+        m.set_data(np.random.default_rng(0).normal(size=(4, 16, 16)).astype(np.float32))
+        m.voxel_size = 2.0
+    optics = pd.DataFrame(dict(rlnOpticsGroup=[1], rlnImagePixelSize=[2.0], rlnImageSize=[16], rlnVoltage=[300.0],
+                               rlnSphericalAberration=[2.7], rlnAmplitudeContrast=[0.1]))
+    parts = pd.DataFrame(dict(rlnImageName=[f"{i + 1:06d}@m.mrcs" for i in range(4)], rlnOpticsGroup=1,
+                              rlnDefocusU=15000.0, rlnDefocusV=15000.0, rlnDefocusAngle=0.0,
+                              rlnAngleRot=[10.0, 20.0, 30.0, 40.0], rlnAngleTilt=[50.0, 60.0, 70.0, 80.0],
+                              rlnAnglePsi=[1.0, 2.0, 3.0, 4.0], rlnOriginXAngst=0.5, rlnOriginYAngst=-0.5))
+    src = SimpleNamespace(parts=parts, blocks=dict(optics=optics), file_list=["m.mrcs"], apix=2.0, root=str(tmp_path))
+    st = dict(idx=np.arange(4), cls=np.array([0, 1, 1, 0]), psi=np.array([30.0, -170.0, 5.0, 6.0]),
+              offsets=np.zeros((4, 2)), maxprob=np.ones(4), nsig=np.ones(4), loglik=np.zeros(4))
+    cli.write_relion_particles(str(tmp_path), None, src, st)
+    out = RelionSource(str(tmp_path / "particles.star"))
+    assert out.parts["rlnAngleRot"].tolist() == [0.0] * 4 and out.parts["rlnAngleTilt"].tolist() == [0.0] * 4
+    assert np.allclose(out.parts["rlnAnglePsi"], [-30.0, 170.0, -5.0, -6.0])
+    assert out.poses() is None                               # a 2D classification's star, not 3D poses
+    assert parts["rlnAngleRot"].tolist() == [10.0, 20.0, 30.0, 40.0]         # (the source's own table is not changed)
+
+
+def test_shifts_follow_a_pixel_size_given_over_the_files(tmp_path):
+    """apix given over the file's own pixel size (a calibrated value): a shift is so many pixels of the images, so the
+    file's A values (RELION 3.1+ rlnOriginXAngst, cryoSPARC shift x alignments3D/psize_A) scale with the given size, as
+    RELION 3.0's pixel values did. They were kept as written: with the images read 5 % larger, every particle's
+    centre was off by 5 % of its shift."""
+    from celeris.sources import CryosparcSource, RelionSource
+    with mrcfile.new(str(tmp_path / "b.mrcs")) as m:
+        m.set_data(np.random.default_rng(0).normal(size=(3, 16, 16)).astype(np.float32))
+        m.voxel_size = 2.0
+    optics = pd.DataFrame(dict(rlnOpticsGroup=[1], rlnImagePixelSize=[2.0], rlnImageSize=[16], rlnVoltage=[300.0],
+                               rlnSphericalAberration=[2.7], rlnAmplitudeContrast=[0.1]))
+    base = dict(rlnImageName=[f"{i + 1:06d}@b.mrcs" for i in range(3)], rlnOpticsGroup=[1] * 3,
+                rlnDefocusU=[15000.0] * 3, rlnDefocusV=[15000.0] * 3, rlnDefocusAngle=[0.0] * 3,
+                rlnAngleRot=[10.0, 20.0, 30.0], rlnAngleTilt=[40.0, 50.0, 60.0], rlnAnglePsi=[0.0] * 3)
+    f = str(tmp_path / "p.star")
+    write_star(f, dict(optics=optics, particles=pd.DataFrame(dict(base, rlnOriginXAngst=[4.0, -2.0, 1.0],
+                                                                 rlnOriginYAngst=[0.0, 6.0, -8.0]))))
+    assert RelionSource(f).poses()["shift_x_a"].tolist() == [-4.0, 2.0, -1.0]            # (no apix: as written)
+    p = RelionSource(f, apix=2.1).poses()
+    np.testing.assert_allclose(p["shift_x_a"], np.array([-4.0, 2.0, -1.0]) * 1.05)
+    np.testing.assert_allclose(p["shift_y_a"], np.array([0.0, -6.0, 8.0]) * 1.05)
+    write_star(f, {"": pd.DataFrame(dict(base, rlnOriginX=[2.0, -1.0, 0.5], rlnOriginY=[0.0, 3.0, -4.0],
+                                         rlnDetectorPixelSize=5.0, rlnMagnification=25000.0, rlnVoltage=300.0,
+                                         rlnSphericalAberration=2.7, rlnAmplitudeContrast=0.1))})
+    np.testing.assert_allclose(RelionSource(f, apix=2.1).poses()["shift_x_a"], np.array([-4.0, 2.0, -1.0]) * 1.05)
+    path = _cs_set(str(tmp_path / "cs"), poses=True)[0]
+    s0, s1 = CryosparcSource(path).poses(), CryosparcSource(path, apix=APIX * 1.05).poses()
+    np.testing.assert_allclose(s1["shift_x_a"], s0["shift_x_a"] * 1.05, rtol=1e-6)
+    np.testing.assert_allclose(s1["shift_y_a"], s0["shift_y_a"] * 1.05, rtol=1e-6)
+    assert np.abs(s0["shift_x_a"]).max() > 0.5
+
+
+def test_star_values_split_at_star_white_space_only(tmp_path):
+    """A name with a no-break space (macOS and Windows put one in copied folder names) is one value: read_star split
+    lines at every Unicode space, the row had one value too many and was left out as malformed. And a value with a tab
+    written by write_star comes back whole (to_csv quoted a value for a space only)."""
+    from celeris.star import read_star
+    f = tmp_path / "nb.star"
+    f.write_text("data_particles\n\nloop_\n_rlnImageName #1\n_rlnMicrographName #2\n_rlnDefocusU #3\n"
+                 "000001@a.mrcs My\u00a0Data/m1.mrc 15000.0\n000002@a.mrcs\tplain/m2.mrc\t16000.0\n"
+                 "000003@a.mrcs 'quoted\u00a0and spaced/m3.mrc' 17000.0\n", encoding="utf-8")
+    t = read_star(str(f))["particles"]
+    assert "malformed_rows" not in t.attrs and t["rlnDefocusU"].tolist() == [15000.0, 16000.0, 17000.0]
+    assert t["rlnMicrographName"].tolist() == ["My\u00a0Data/m1.mrc", "plain/m2.mrc", "quoted\u00a0and spaced/m3.mrc"]
+    names = ["a\tb/m1.mrc", "My\u00a0Data/m2.mrc", "with space/m3.mrc", "x\x0cy.mrc", "plain.mrc"]
+    g = str(tmp_path / "w.star")
+    write_star(g, dict(micrographs=pd.DataFrame(dict(rlnMicrographName=names, rlnDefocusU=[1.0, 2.0, 3.0, 4.0, 5.0]))))
+    back = read_star(g)["micrographs"]
+    assert back["rlnMicrographName"].tolist() == names and back["rlnDefocusU"].tolist() == [1.0, 2.0, 3.0, 4.0, 5.0]

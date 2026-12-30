@@ -177,3 +177,21 @@ def test_report_keys():
     assert s["cablam_residues"] == 0 and len(r["residues"]["cablam"]) == 64 and r["cablam"]["flagged"] == []
     pay = er.payload(r["emringer"])
     assert len(pay["scan"]["score"]) == er.N_CUTOFFS and sum(pay["histogram"]["all"]) == 64
+
+
+def test_scan_ends_at_the_first_cutoff_without_a_rotameric_peak():
+    """The score is the largest over the cutoffs before the first one with no rotameric peak above it, where
+    phenix.emringer ends its scan. The counts are 9DG1's in EMD-46821 (390 residues scanned, 5.2 A): Phenix 1.21.2
+    reports -1.002656 at its 9th cutoff (54 peaks, 22 rotameric); the cutoffs with 1 - 7 peaks and none rotameric
+    score -0.55 to -1.46, and the last three (one peak) were returned as the score before."""
+    n = np.array([284, 245, 219, 189, 147, 119, 89, 70, 54, 38, 26, 12, 10, 7, 6, 2, 2, 1, 1, 1])
+    k = np.array([137, 117, 102, 86, 63, 53, 35, 28, 22, 13, 8, 2, 1, 0, 0, 0, 0, 0, 0, 0])
+    p = er.P_ROTAMERIC
+    sc = dict(n_above=n, n_rotameric=k, scores=10 * (k - p * n) / np.sqrt(p * (1 - p) * n) / np.sqrt(390))
+    assert int(np.nanargmax(sc["scores"])) >= 17 and abs(np.nanmax(sc["scores"]) + 0.550) < 1e-3
+    b = er.best_cutoff(sc)
+    assert b == 8 and abs(sc["scores"][b] + 1.002656) < 5e-4
+    # every peak rotameric down to the last cutoff (7A4M in EMD-11638: 27 .. 1 peaks, all rotameric): the scan runs on
+    n2, k2 = np.array([132, 61, 27, 6, 1]), np.array([110, 58, 27, 6, 1])
+    s2 = dict(n_above=n2, n_rotameric=k2, scores=10 * (k2 - p * n2) / np.sqrt(p * (1 - p) * n2) / np.sqrt(150))
+    assert er.best_cutoff(s2) == int(np.argmax(s2["scores"]))

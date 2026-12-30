@@ -101,7 +101,9 @@ def test_a_failed_save_keeps_the_page_on_its_micrograph(page):
         src = fh.read()
     m = re.search(r"const open = async \([^)]*\) => \{|const open = async \w+ => \{", src)
     body = src[m.end():m.end() + 400]
-    assert re.search(r"await save\(\);\s*if \(dirty\) return;", body), f"{page}: open() goes on after a failed save"
+    # (picker.js: save() answers whether everything is saved - its saves go through one queue)
+    assert re.search(r"await save\(\);\s*if \(dirty\) return;|if \(!\(await save\(\)\)\) return;", body), \
+        f"{page}: open() goes on after a failed save"
 
 
 @node

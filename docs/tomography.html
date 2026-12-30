@@ -68,9 +68,8 @@ also available. Broken tilts are found and left out.</p>
 <div class="tablewrap"><table>
 <thead><tr><th>Test</th><th>Result</th></tr></thead>
 <tbody>
-<tr><td>HIV tutorial TS_01, gold beads, against IMOD</td><td>Shifts within 1.8 Å rms</td></tr>
-<tr><td>Without beads, against IMOD</td><td>Within 1.1–3.6 Å rms</td></tr>
-<tr><td>Against AreTomo2, 47 lamella series (EMPIAR-11983)</td><td>Progressive engine: no difference (0.0494 against 0.0485)</td></tr>
+<tr><td>Against AreTomo2, 48 gold-free lamella series (EMPIAR-11983)</td><td>Progressive engine: no difference detected (median held-out score 0.0479 for both; higher on 28 of 48, Wilcoxon p = 0.28)</td></tr>
+<tr><td>Against the deposited IMOD alignments, EMPIAR-10988 lamellae</td><td>Better average on TS_026; on TS_027 the same resolution (23.11 Å) and a lower band FSC (0.493 against 0.551)</td></tr>
 </tbody>
 </table></div>
 </div>
@@ -92,8 +91,8 @@ picks. Membrane segmentation and denoising are available for viewing and picking
 <figcaption>An HIV tutorial tomogram in 3D with each pick and its orientation.</figcaption></figure>
 <div>
 <p>Template matching with each tilt's missing wedge, CTF and dose, plus sphere and surface picking. On EMPIAR-10988
-TS_027 the default search reached F1 0.751 in 87 s; pytom-match-pick 0.14 reached 0.753 in 2,012 s on the same GPU
-model.</p>
+TS_027 the default search reached F1 0.751 in 228 s on one RTX A5000; pytom-match-pick 0.14 reached 0.753 in 2,012 s of
+search on one RTX PRO 6000 Max-Q.</p>
 </div>
 </div>
 </section>
@@ -108,9 +107,9 @@ model.</p>
 <div class="tablewrap"><table>
 <thead><tr><th>Measurement</th><th>Celeris</th><th>Reference</th></tr></thead>
 <tbody>
-<tr><td>HIV-1 capsid, final average</td><td>3.32 Å</td><td>RELION 5 tutorial map: 3.32 Å</td></tr>
-<tr><td>EMPIAR-10499 from the movies</td><td>5.32–5.35 Å</td><td>Deposited M map: 3.50 Å</td></tr>
-<tr><td>EMPIAR-11983, same particles and poses as M</td><td>5.59 Å</td><td>M: 5.55 Å</td></tr>
+<tr><td>HIV-1 capsid (EMPIAR-10164), from the movies with Celeris's own picks at its default settings, two runs; relion_postprocess (RELION 5.0.1) with the tutorial's FSC mask</td><td>3.37 Å in both runs (3.327 and 3.338 Å with the 0.143 crossing interpolated); map-model FSC 0.5 against PDB 5L93 3.98 Å in both runs</td><td>RELION 5 tutorial map, measured the same way: 3.32 Å (3.300 Å interpolated); map-model FSC 0.5 4.01 Å</td></tr>
+<tr><td>EMPIAR-10499 from the movies (template picks with EMD-10683), three replicates, one common mask</td><td>4.55–4.73 Å (interpolated crossing)</td><td>Deposited M map EMD-11650: 3.50 Å</td></tr>
+<tr><td>EMPIAR-11983, same particles (12,703 and 12,702), starting poses and tilt-series alignments as M, two starts; each half set started from its own half map of the start refinement, as M's</td><td>Map-model FSC 0.5 against PDB 7K00: 8.05 Å from both starts (mean 12–8 Å: 0.601, 0.600); half maps 5.60 and 5.59 Å</td><td>M: map-model 9.18 and 9.25 Å (0.557, 0.555); half maps 5.55 and 5.54 Å</td></tr>
 </tbody>
 </table></div>
 </section>
@@ -118,9 +117,10 @@ model.</p>
 <section class="block" id="limits" aria-labelledby="lim-h">
 <h2 id="lim-h">Limits</h2>
 <ul class="plain">
-<li>Without beads, a thick lamella needs the particle-driven alignment to approach IMOD's alignment.</li>
-<li>Per-particle motion raised the half-map FSC but not the map-model FSC on the HIV capsid.</li>
-<li>Tested on the RELION 5 HIV tutorial and EMPIAR-10988, -11983, -10045 and -10499.</li>
+<li>Without beads, the automatic choice of alignment at its defaults scored below AreTomo2 on 35 of 48 lamella series of EMPIAR-11983; on
+the thick lamella TS_027 the average from the deposited IMOD alignment had the higher band FSC (0.551 against 0.493).</li>
+<li>From the movies, EMPIAR-10499 reached 4.55–4.73 Å in three replicates (one common mask) against 3.50 Å for the deposited map obtained with M (EMD-11650).</li>
+<li>Tested on the RELION 5 HIV tutorial and EMPIAR-10988, -11983 and -10499.</li>
 </ul>
 <p class="small"><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-sta.md">Tomography user guide</a> ·
 <a href="https://github.com/dzyla/celeris/blob/main/docs/wiki/tomoalign.md">Wiki: tilt-series alignment</a></p>
@@ -128,7 +128,7 @@ model.</p>
 </main>
 <footer class="foot"><div class="wrap">
 <div>
-<p><b>Celeris</b> is alpha software (version 0.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
+<p><b>Celeris</b> is alpha software (version 0.4.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
 Campus. It is source-available under the <a href="https://github.com/dzyla/celeris/blob/main/LICENSE">PolyForm Noncommercial
 License 1.0.0</a>: academic and non-profit use is free; commercial use, including by or for a for-profit organisation, requires a commercial
 licence from <a href="https://www.cuanschutz.edu/cu-innovations">CU Anschutz Innovations</a>. Celeris comes with no warranty.</p>

@@ -38,6 +38,7 @@
       // helical classes: each class's own screw (HeteroRefine: per class; Class3D: one for all), filaments, and the
       // half-set correlation of its difference from the mean map (check_halves)
       rise: r.rise_a, twist: r.twist_deg, cross: r.crossover_a, fil: r.filaments, rep: r.reproducibility_r,
+      repv: typeof r.reproducibility === 'string' ? r.reproducibility : null,   // Class3D: reproduced / weak / null-like / no pair
       resNote: r.resolution_not_a_test || null}));
     const last = its[its.length - 1];                // an older job without a class table: its last iteration
     if (!last) return [];
@@ -64,15 +65,19 @@
     // each class's own half-set record (HeteroRefine: from its own FSC crossing, validation.attach_classes)
     const hasVal = R.some(r => r.val), VW = {verified: 'kept apart, not a test of the map', unknown: 'unknown', compromised: 'compromised'};   // validation.SHORT: never the stored word
     const hasHel = R.some(r => typeof r.rise === 'number'), hasFil = R.some(r => typeof r.fil === 'number'),
-          hasRep = R.some(r => typeof r.rep === 'number');
+          hasRep = R.some(r => typeof r.rep === 'number' || r.repv);
     // classes assigned before the half-set split (SubtomoRefine from a table's classes): the halves' r is no test
     const repNot = s.reproducibility && s.reproducibility.not_a_test ? String(s.reproducibility.not_a_test) : '';
     // reproduced: the class's difference from the mean map correlates between the half sets by r >= REPRO_MIN
     // (class3d.REPRO_MIN)
-    const repOk = r => typeof r.rep === 'number' && !repNot ? r.rep >= REPRO_MIN : null;
-    const repCell = r => typeof r.rep !== 'number' ? '–' : repNot
+    // Class3D's stored reading (class3d.repro_verdict): weak = above size-matched random splits of the half sets, not
+    // reproduced and not greyed; null-like or no pair in a half set: not reproduced
+    const REPV = {reproduced: 'reproduced', weak: 'weak, above the null', 'null-like': 'like the null', 'not reproduced': 'not reproduced'};
+    const repOk = r => repNot ? null : r.repv ? (r.repv === 'reproduced' ? true : r.repv === 'weak' ? null : false)
+      : typeof r.rep === 'number' ? r.rep >= REPRO_MIN : null;
+    const repCell = r => typeof r.rep !== 'number' ? (r.repv && !repNot ? `<span class="ccs-norep">${esc(r.repv)}</span>` : '–') : repNot
       ? `<span class="muted" title="${esc(repNot)}">${r.rep.toFixed(2)} (not a test)</span>`
-      : `${r.rep.toFixed(2)} <span class="${repOk(r) ? 'ccs-rep' : 'ccs-norep'}">${repOk(r) ? 'reproduced' : 'not reproduced'}</span>`;
+      : `${r.rep.toFixed(2)} <span class="${repOk(r) ? 'ccs-rep' : repOk(r) === null ? 'muted' : 'ccs-norep'}">${r.repv ? esc(REPV[r.repv] || r.repv) : repOk(r) ? 'reproduced' : 'not reproduced'}</span>`;
     // Class3D: each half set classified alone, its classes matched to the other half's (not to these classes): the pairs'
     // r as a line under the table, and no class marked one by one; none reproduced: every class is in question
     const RP = s.reproducibility && Array.isArray(s.reproducibility.pairs) && !repNot && !hasRep ? s.reproducibility.pairs.filter(p => typeof p.r === 'number') : [];
@@ -87,7 +92,7 @@
     const note = [its.length ? `${its.length} iterations` : '', typeof last.changed === 'number' ? `${(100 * last.changed).toFixed(1)}% changed class in the last` : '',
       typeof mmp === 'number' ? `median largest posterior ${mmp.toFixed(2)}` : '', s.converged === true ? 'converged' : s.converged === false ? 'stopped before converging' : ''].filter(Boolean).join(' · ');
     host.innerHTML = `<div class="ccs-head"><h2>Classes</h2><span class="muted">${R.length} classes · ${total.toLocaleString()} particles${note ? ' · ' + esc(note) : ''}</span></div>
-      <div class="ccs-grid ${its.length > 1 ? '' : 'one'}"><div class="ccs-tab"><table><thead><tr><th>Class</th><th>Particles</th><th class="ccs-sh">Share</th>${hasRes ? '<th title="corrected solvent-masked FSC 0.143">Resolution</th>' : ''}${hasConf ? '<th title="share of its particles whose largest posterior is over 0.9 (greyed: the class is not reproduced by the half sets, so a confident assignment says little)">Assigned with P &gt; 0.9</th>' : ''}${hasHist ? '<th title="its particles by their largest posterior, 0 (left) to 1 (right)">Posterior</th>' : ''}${hasVal ? '<th title="the half-set record of this class\'s own FSC crossing">Half sets</th>' : ''}${hasHel ? '<th title="the screw symmetry imposed on this class: rise / twist (crossover)">Rise / twist</th>' : ''}${hasFil ? '<th title="filaments whose segments are mostly in this class">Filaments</th>' : ''}${hasRep ? `<th title="correlation between the half sets of this class's difference from the mean map: reproduced at r ≥ ${REPRO_MIN} (two real states read 0.6 - 0.7 in simulations, one state split by noise ~0)">Halves r</th>` : ''}</tr></thead>
+      <div class="ccs-grid ${its.length > 1 ? '' : 'one'}"><div class="ccs-tab"><table><thead><tr><th>Class</th><th>Particles</th><th class="ccs-sh">Share</th>${hasRes ? '<th title="corrected solvent-masked FSC 0.143">Resolution</th>' : ''}${hasConf ? '<th title="share of its particles whose largest posterior is over 0.9 (greyed: the class is not reproduced by the half sets, so a confident assignment says little)">Assigned with P &gt; 0.9</th>' : ''}${hasHist ? '<th title="its particles by their largest posterior, 0 (left) to 1 (right)">Posterior</th>' : ''}${hasVal ? '<th title="the half-set record of this class\'s own FSC crossing">Half sets</th>' : ''}${hasHel ? '<th title="the screw symmetry imposed on this class: rise / twist (crossover)">Rise / twist</th>' : ''}${hasFil ? '<th title="filaments whose segments are mostly in this class">Filaments</th>' : ''}${hasRep ? `<th title="correlation between the half sets of this class's difference from the mean map: reproduced at r ≥ ${REPRO_MIN} (two real states read 0.6 - 0.7 in simulations, one state split by noise ~0); Class3D also reads weak (above random splits of the same half sets into groups of the same sizes) or like the null, and says when a half set has no class of these particles">Halves r</th>` : ''}</tr></thead>
         <tbody>${R.map((r, i) => `<tr data-k="${r.cls}" ${onClass ? 'tabindex="0" title="show this class"' : ''}><td><span class="ccs-dot" style="background:${color(r.cls - 1)}"></span>${r.cls}${r.name ? ` <span class="muted">${esc(r.name)}</span>` : ''}</td>
           <td>${(r.n ?? 0).toLocaleString()}</td>
           <td class="ccs-sh"><span class="ccs-bar"><span style="width:${(100 * (r.share || 0) / maxShare).toFixed(1)}%;background:${color(r.cls - 1)}"></span></span>${typeof r.share === 'number' ? (100 * r.share).toFixed(1) + '%' : ''}</td>

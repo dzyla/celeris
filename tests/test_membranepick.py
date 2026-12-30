@@ -90,11 +90,11 @@ def test_along_offset_changed_in_place_equals_a_fresh_pick(proj):
     # the catalog's numbers follow
     cat = prj.pick_table(a).set_index("movie_id")
     assert int(cat.loc[m0, "n_kept"]) == int(got[m0]["keep"].sum())
-    # Undo: back to offset 0, the same picks as the job made first
+    # Undo: back to offset 75, the same picks as the job made first
     mp.set_values(prj, a, undo=True, start=False)
     mp.apply_now(prj, a, log=lambda *x: None)
     a = prj.job(a.id)
-    assert mp.job_values(a.params)["membrane_offset_a"] == 0.0
+    assert mp.job_values(a.params)["membrane_offset_a"] == 75.0
     first = _pick(prj, mc, "along0b", membrane="along", region_filter=True)
     _same(_picks(prj, a), _picks(prj, first))
 

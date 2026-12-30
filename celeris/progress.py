@@ -30,6 +30,7 @@ LOG_BEAT_S = 30.0       # working(): a line this often while a stretch without a
 LOG_S = 300.0           # then at most this often (loops that log their own lines append left_text() to them)
 
 _lock = threading.Lock()
+_listeners: list = []       # on_stage(fn): fn(key) at every stage()
 _path: str | None = None
 _st: dict = {}
 _wrote = 0.0
@@ -73,7 +74,18 @@ def stage(key: str):
             _st.setdefault("done", {})[_st["stage"]] = now - _st["t_stage"]   # (outside a job: no begin())
         _st["stage"], _st["t_stage"], _st["loop"] = key, now, None
         _st.setdefault("starts", {}).setdefault(key, now)     # its first start: the log view jumps there (logview.py)
+    for fn in list(_listeners):                           # (a job's live view, structor_view.py: never raises into the job)
+        try:
+            fn(key)
+        except Exception:                                 # noqa: BLE001
+            pass
     _write(True)
+
+
+def on_stage(fn):
+    """Call fn(key) whenever the job enters a stage; returns the function that removes it."""
+    _listeners.append(fn)
+    return lambda: _listeners.remove(fn) if fn in _listeners else None
 
 
 def prior(key: str, seconds: float | None):

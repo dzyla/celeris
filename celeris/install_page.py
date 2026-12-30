@@ -499,7 +499,7 @@ class PageConsole(Console):
 
     def end(self, word: str = "done") -> None:
         super().end(word)
-        bad = word in ("did not finish", "did not pass", "not all made")
+        bad = word in ("did not finish", "did not pass", "gave no result", "not all made")
         self._step_now("fail" if bad else "done", "" if word == "done" else word)
         self.current = None
 

@@ -5,7 +5,7 @@ the development plan (three or more public data sets of different kinds, scored 
 not the program's own numbers; a likely wrong result carries a warning), and where do they fail? Script
 `scripts/model_benchmark.py` (draw, data, projects, jobs, scoring, analysis) with `scripts/modelrefine_heldout.py`
 (starts, Phenix runs, external scoring), `scripts/seqmodel_eval.py` and `scripts/validation_benchmark.py`; record
-`records/data/model-benchmark.json`.
+`records/data/model-benchmark-2026-11-21.json`.
 
 ## Protocol (fixed 2026-11-21, committed before the draw and before any scored run)
 
@@ -131,7 +131,7 @@ the gap. No default is changed on these results without a rule fixed before furt
 
 ## The list
 
-Drawn 2026-11-21 (third run of the draw, after the two amendments above; `records/data/model-benchmark-list.json`
+Drawn 2026-11-21 (third run of the draw, after the two amendments above; `records/data/model-benchmark-list-2026-11-21.json`
 keeps the pools' sizes and every entry passed over with its reason). 19 entries: the O-link slot is empty - none of
 the 129 glycoproteins of its pool (2.0 - 3.2 A) has a sugar on a Ser / Thr in its deposited model, so **O-linked
 glycans are not tested**. 151 candidates were passed over (55 glycoproteins without an O-linked sugar, 24 traces under
@@ -162,8 +162,7 @@ ids-only list, 2 without half maps, 1 with UNK as its only non-standard monomer)
 
 By kind: 6 membrane proteins (4 + 21FJ, 9RHE; 9PU5 is a GPCR complex in the modified-residue slot), 7 entries with a
 point group of order >= 3 (C3 x 2, C6 x 2, D5, D2) plus one C2, 2 protein-DNA (one also with RNA), 2 protein-RNA, 2
-N-glycosylated, 2 with modified residues, ligands in 16 (first written as 15; the table above and the data file's
-`ligand` counts give 16). The drawn resolutions are 2.58 - 3.64 A: nothing finer than
+N-glycosylated, 2 with modified residues, ligands in 15. The drawn resolutions are 2.58 - 3.64 A: nothing finer than
 2.58 A came up, and nothing coarser than 3.64 A, so the ends of the 2 - 4.5 A range are not covered.
 
 
@@ -171,7 +170,7 @@ N-glycosylated, 2 with modified residues, ligands in 16 (first written as 15; th
 
 Run 2026-11-21 with the frozen code (the package at 0a2b14ef, which equals the protocol commit's; only scripts
 changed in between). Per-run values, every job's warnings and the descriptive checks below are in
-`records/data/model-benchmark.json`.
+`records/data/model-benchmark-2026-11-21.json`.
 
 ### Verdict by the rules
 
@@ -540,7 +539,7 @@ Rule met: False.
 - **Starts.** The AlphaFold DB start exists for 15 of 19 entries (none for 9TCC, 9WDW, 9Q3X, 9XA3: no single-accession
   model covering 50 %); their primary start is `half1_p1.0`. As in the held-out test the AlphaFold DB start holds only
   protein, so for the DNA / RNA entries the nucleic acids are refined only from the perturbed starts.
-- **Shared GPUs.** Other agents' jobs held all four GPUs of the first workstation from about 11:50; the queue waited
+- **Shared GPUs.** Other jobs held all four GPUs of the first workstation from about 11:50; the queue waited
   for its ledger slots as it should. 9RHE's last FitModel probe (chain C) and its ModelFromSequence run were then run
   on the second workstation's GPU (RTX 5090) with the same frozen code, in a project of their own there.
 - **Arm C used the frozen `seqmodel_eval.py`** (with `--sym`). The repository's copy now skips peptides under 10
@@ -588,3 +587,76 @@ Found, not fixed (each needs its own rule before a change):
   release window.
 - The maturity table (uimeta.MATURITY, branch maturity-levels) is not changed here: RefineModel and ModelValidate meet
   their pre-registered rules, FitModel and ModelFromSequence do not.
+
+## Repeat at bd66951354 (its json was replaced by the repeat at 1cfcef747, next section)
+
+The paper cites the repeat at 1cfcef747 below, not this one or the 2026-11-21 run above. Same protocol, list, starts, scorer and Phenix 2.1-6048 models and scores (reused); only the Celeris commit
+changed (bd66951354, analysis 2026-12-22). RefineModel at its job defaults, which at this commit fit per-atom B factors
+(`adp_atom` 30); the 2026-11-21 run and the matched-geometry record e4-matched-geometry-rc2 fitted one B factor per
+residue, so per-entry Celeris values differ between the three (21FJ `half1_af` free FSC 0.642 / 0.662 / 0.645; Phenix
+0.631 in all three). Values below are read from the json (`refine`, `fit`, `sequence`, `validate`, `symmetric`).
+
+| Arm | Result | Met |
+|---|---|---|
+| A. RefineModel vs Phenix | 16 of 18 (9Q3X excluded); by start half1_af 13 / 15, half1_p1.0 13 / 14, p1.0 14 / 14; fails 9Z22 (MolProbity, Ramachandran; mirrored half maps) and 21FJ (MolProbity); no half-map run worse than its start without a warning | yes |
+| B. FitModel | whole 35 / 38, hand 38 / 38; copies 75 / 98 (0.77); 2 jobs with a wrong copy and no warning (9RHE chains A, C) | no |
+| C. ModelFromSequence | precision 103 / 113 (0.91); recall 103 / 141 (0.73) | yes |
+| D. ModelValidate | CC_mask 17 / 17, Q 19 / 19, Rama favoured 19 / 19, Rama outliers 19 / 19, rotamer outliers 18 / 19, clashscore 19 / 19 | yes |
+| E. Symmetric maps via DensityModify | point group read on all three; ModelFromSequence did not run on 9TCC | no |
+
+A, paired over the 15 AlphaFold DB starts (`refine.paired.half1_af`; medians, 95 % bootstrap interval, higher / lower):
+free FSC 0.6438 vs 0.5327, +0.0919 (+0.0469 to +0.1572), 15 / 0; free CC_mask +0.0758 (+0.0502 to +0.1426), 15 / 0;
+free Q +0.0269 (+0.0154 to +0.0379), 15 / 0; MolProbity 1.13 vs 1.78, -0.61 (-1.06 to -0.28); clashscore 3.43 vs 12.22,
+-7.52 (-11.24 to -3.35); Ramachandran outliers 0.0 vs 0.0 (3 / 4); bonds 0.0038 vs 0.0038 A, 0.0000 (-0.0057 to +0.0011);
+angles 0.79 vs 0.78 deg, +0.09 (-0.04 to +0.15); work - free 0.0393 vs 0.0119, +0.0212 (+0.0115 to +0.0416), 0 / 15.
+Perturbed starts against half map 1 (14): free FSC +0.0542 (+0.0482 to +0.0660), 14 / 0. Full map from the perturbed
+start (14): CC_mask +0.0659 (+0.0351 to +0.0858), 14 / 0.
+
+Per entry (`refine.runs`): 9Z22 `half1_af` free FSC 0.2093 vs 0.0626, C-alpha RMSD to the deposited model 56.6 vs 8.1 A,
+Ramachandran outliers 7.84 %, MolProbity 3.60 vs 2.27; 9PU5 `half1_af` 0.2928 vs 0.0864, 10.4 vs 2.4 A; 21FJ `half1_af`
+0.6625 vs 0.6314, MolProbity 1.38 vs 1.11, rotamer outliers 1.2 vs 0.3 %, clashscore 5.83 vs 3.22. Against the start
+(Phenix refused these runs): 9WQ7 `half1_p1.0` free FSC 0.3666 -> 0.6461, MolProbity 4.56 -> 1.12; 9Q3X `half1_p1.0`
+0.5469 -> 0.7215.
+
+## Repeat at 1cfcef747: the values the manuscript cites (records/data/model-benchmark-044.json)
+
+The paper's Supplementary Note 20 (text, rules table and figure sn20_models) cites this repeat. Same protocol, list,
+starts, scorer and Phenix 2.1-6048 models and scores (reused); Celeris 1cfcef747 (0.4.4), cluster job 96757 - 96763
+(campaign row 67, driver <paper campaign>/bundles/amc/TBC-maps/row67.sh), analysis 2026-12-24. RefineModel at its job
+defaults, which at this commit fit per-atom B factors (`adp_atom` 30) with the map's shells weighted by the start
+model's FSC (`adp_shells` fsc) and bonded / nearby atoms' B pulled together (`adp_neighbour` 30); record
+refinemodel-adp-shells measures what the weighting does to the free FSC and to the work - free gap.
+
+| Arm | Result | Met |
+|---|---|---|
+| A. RefineModel vs Phenix | 16 of 18 (9Q3X excluded); by start half1_af 13 / 15, half1_p1.0 13 / 14, p1.0 13 / 14; fails 9Z22 (MolProbity, Ramachandran; mirrored half maps) and 21FJ (MolProbity); 9Z22 p1.0 fails the map check (CC_mask 0.876 vs 0.897); no half-map run worse than its start without a warning | yes |
+| B. FitModel | whole 35 / 38, hand 38 / 38; copies 75 / 98 (0.77); 2 jobs with a wrong copy and no warning (9RHE chains A, C) | no |
+| C. ModelFromSequence | precision 103 / 113 (0.91); recall 103 / 141 (0.73) | yes |
+| D. ModelValidate | CC_mask 17 / 17, Q 19 / 19, Rama favoured 19 / 19, Rama outliers 19 / 19, rotamer outliers 19 / 19 (largest difference 21FJ 3.90 vs 3.41 %, tolerance 0.5), clashscore 19 / 19; outside the rule Rama-Z 11 / 19, C-beta 19 / 19, masked FSC 0.5 15 / 18, unmasked 10 / 18 | yes |
+| E. Symmetric maps via DensityModify | point group read on all three; ModelFromSequence did not run on 9TCC | no |
+
+A, paired over the 15 AlphaFold DB starts (`refine.paired.half1_af`; medians, 95 % bootstrap interval, higher / lower):
+free FSC 0.6401 vs 0.5327, +0.1051 (+0.0580 to +0.1938), 15 / 0; free CC_mask 0.7335 vs 0.6811, +0.0484 (+0.0373 to
++0.1265), 15 / 0; free Q +0.0206 (+0.0155 to +0.0355), 14 / 1; full-map CC_mask +0.0538 (+0.0408 to +0.1274), 12 / 3;
+MolProbity 1.00 vs 1.78, -0.66 (-0.99 to -0.39); clashscore 2.22 vs 12.22, -8.51 (-12.87 to -3.93); bonds 0.0038 vs
+0.0038 A; angles 0.79 vs 0.78 deg; work - free 0.0663 vs 0.0119, +0.0412 (+0.0326 to +0.0663), larger on 15 / 15; wall
+time 129 vs 241 s (shared nodes). Perturbed starts against half map 1 (14): free FSC +0.0611 (+0.0490 to +0.1138), 14 / 0.
+Full map from the perturbed start (14): CC_mask +0.0435 (+0.0196 to +0.0655), 13 / 1.
+
+Per entry (`refine.runs`): 9Z22 `half1_af` free FSC 0.2708 vs 0.0626, C-alpha RMSD to the deposited model 56.6 vs 8.1 A,
+Ramachandran outliers 7.22 %, MolProbity 3.48 vs 2.27; 9PU5 `half1_af` 0.3736 vs 0.0864, 10.3 vs 2.4 A; 21FJ `half1_af`
+0.6773 vs 0.6314, MolProbity 1.45 vs 1.11, rotamer outliers 1.5 vs 0.3 %, clashscore 5.83 vs 3.22. Against the start
+(Phenix refused these runs): 9WQ7 `half1_p1.0` free FSC 0.3666 -> 0.6490, MolProbity 4.56 -> 1.01; 9Q3X `half1_p1.0`
+0.5469 -> 0.7425.
+
+9VNA `half1_af` (passed: free FSC 0.6119 vs 0.3586, MolProbity 2.46 vs 2.85, clashscore 15.06 vs 44.65; start 0.1496):
+the job's minimisation could not move the atoms at any of its three levels. Its run log (job 003 of the entry's
+project) reads, at each level:
+
+    [refine] warning: at 6.50 A the atoms could not be moved (non-finite trial; restored checkpoint), so this level kept its starting model; run the job again
+    [refine] warning: at 4.55 A the atoms could not be moved (non-finite trial; restored checkpoint), so this level kept its starting model; run the job again
+    [refine] warning: at 3.25 A the atoms could not be moved (non-finite trial; restored checkpoint), so this level kept its starting model; run the job again
+
+The model is therefore the morph stage's (local correlation at 8 A 0.395 -> 0.614 in the morph). Map weight 0.75 at the
+last level (about 20 in the other runs). The json's `ours_warnings` lists the job summary's warnings, which do not
+include these run-log warnings. How often the stall occurs on repeated runs: AMC 96926 (rm67_stall.sh), pending.

@@ -1,0 +1,8847 @@
+{
+  "arguments": {
+    "root": "<private>"
+  },
+  "record": "records/benchmarks/hetero-folds.md",
+  "measure": "celeris/startmaps.py (map_similarity, aligned FSC, mean over 20 - 8 A, in the two maps' soft mask, hand checked; fsc_vs_truth of start_maps in the true map's mask)",
+  "similar_fsc": 0.9,
+  "cases": {
+    "f50": {
+      "proteins": [
+        "50S",
+        "TRPV1"
+      ],
+      "populations": [
+        0.5,
+        0.5
+      ],
+      "counts": [
+        25000,
+        25000
+      ],
+      "particles": 50000,
+      "data_seed": 21,
+      "box": 128,
+      "apix": 3.275,
+      "diameter_a": 300.0,
+      "b_factor": 50.0,
+      "kv": 300.0,
+      "cs_mm": 2.7,
+      "amplitude_contrast": 0.07
+    },
+    "f80": {
+      "proteins": [
+        "50S",
+        "TRPV1"
+      ],
+      "populations": [
+        0.8,
+        0.2
+      ],
+      "counts": [
+        40000,
+        10000
+      ],
+      "particles": 50000,
+      "data_seed": 22,
+      "box": 128,
+      "apix": 3.275,
+      "diameter_a": 300.0,
+      "b_factor": 50.0,
+      "kv": 300.0,
+      "cs_mm": 2.7,
+      "amplitude_contrast": 0.07
+    },
+    "f95": {
+      "proteins": [
+        "50S",
+        "TRPV1"
+      ],
+      "populations": [
+        0.95,
+        0.05
+      ],
+      "counts": [
+        47500,
+        2500
+      ],
+      "particles": 50000,
+      "data_seed": 23,
+      "box": 128,
+      "apix": 3.275,
+      "diameter_a": 300.0,
+      "b_factor": 50.0,
+      "kv": 300.0,
+      "cs_mm": 2.7,
+      "amplitude_contrast": 0.07
+    },
+    "f3": {
+      "proteins": [
+        "50S",
+        "spike",
+        "TRPV1"
+      ],
+      "populations": [
+        0.6,
+        0.3,
+        0.1
+      ],
+      "counts": [
+        30000,
+        15000,
+        5000
+      ],
+      "particles": 50000,
+      "data_seed": 24,
+      "box": 128,
+      "apix": 3.275,
+      "diameter_a": 300.0,
+      "b_factor": 50.0,
+      "kv": 300.0,
+      "cs_mm": 2.7,
+      "amplitude_contrast": 0.07
+    }
+  },
+  "consensus_pose_error": {
+    "f50": {
+      "resolution_a": 6.65,
+      "by_state": [
+        {
+          "protein": "50S",
+          "angle_median_deg": 0.63,
+          "share_gt20": 0.0105
+        },
+        {
+          "protein": "TRPV1",
+          "angle_median_deg": 123.06,
+          "share_gt20": 0.9836
+        }
+      ]
+    },
+    "f80": {
+      "resolution_a": 6.65,
+      "by_state": [
+        {
+          "protein": "50S",
+          "angle_median_deg": 0.58,
+          "share_gt20": 0.0011
+        },
+        {
+          "protein": "TRPV1",
+          "angle_median_deg": 130.18,
+          "share_gt20": 0.9975
+        }
+      ]
+    },
+    "f95": {
+      "resolution_a": 6.65,
+      "by_state": [
+        {
+          "protein": "50S",
+          "angle_median_deg": 0.58,
+          "share_gt20": 0.0011
+        },
+        {
+          "protein": "TRPV1",
+          "angle_median_deg": 130.83,
+          "share_gt20": 0.9984
+        }
+      ]
+    },
+    "f3": {
+      "resolution_a": 6.65,
+      "by_state": [
+        {
+          "protein": "50S",
+          "angle_median_deg": 0.61,
+          "share_gt20": 0.0034
+        },
+        {
+          "protein": "spike",
+          "angle_median_deg": 129.23,
+          "share_gt20": 0.9987
+        },
+        {
+          "protein": "TRPV1",
+          "angle_median_deg": 130.98,
+          "share_gt20": 0.9986
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "case": "a90",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.6255,
+      "worst_f1": 0.731,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 41386,
+          "precision": 0.9994,
+          "recall": 0.9192,
+          "f1": 0.9576
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 8614,
+          "precision": 0.5777,
+          "recall": 0.9952,
+          "f1": 0.731
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 786.1
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.7043,
+      "worst_f1": 0.7865,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42311,
+          "precision": 0.9998,
+          "recall": 0.94,
+          "f1": 0.969
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7689,
+          "precision": 0.649,
+          "recall": 0.998,
+          "f1": 0.7865
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 784.3
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-k1",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.6161,
+      "worst_f1": 0.7244,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 41270,
+          "precision": 0.9993,
+          "recall": 0.9165,
+          "f1": 0.9561
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 8730,
+          "precision": 0.5696,
+          "recall": 0.9946,
+          "f1": 0.7244
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 780.2
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.741,
+      "worst_f1": 0.8123,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42754,
+          "precision": 0.9994,
+          "recall": 0.9495,
+          "f1": 0.9738
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7246,
+          "precision": 0.6864,
+          "recall": 0.9948,
+          "f1": 0.8123
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 759.8
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.7126,
+      "worst_f1": 0.7911,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42650,
+          "precision": 0.9973,
+          "recall": 0.9452,
+          "f1": 0.9706
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7350,
+          "precision": 0.6646,
+          "recall": 0.977,
+          "f1": 0.7911
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 734.4
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-k2",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.687,
+      "worst_f1": 0.7743,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42126,
+          "precision": 0.9996,
+          "recall": 0.9358,
+          "f1": 0.9666
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7874,
+          "precision": 0.633,
+          "recall": 0.9968,
+          "f1": 0.7743
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 781.6
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-ms",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.6693,
+      "worst_f1": 0.7617,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 41942,
+          "precision": 0.9994,
+          "recall": 0.9314,
+          "f1": 0.9642
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 8058,
+          "precision": 0.6172,
+          "recall": 0.9946,
+          "f1": 0.7617
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 781.4
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-ms",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.6691,
+      "worst_f1": 0.7615,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 41944,
+          "precision": 0.9993,
+          "recall": 0.9314,
+          "f1": 0.9642
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 8056,
+          "precision": 0.6171,
+          "recall": 0.9942,
+          "f1": 0.7615
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 781.2
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-ms",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.6691,
+      "worst_f1": 0.7614,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 41941,
+          "precision": 0.9993,
+          "recall": 0.9314,
+          "f1": 0.9642
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 8059,
+          "precision": 0.6169,
+          "recall": 0.9944,
+          "f1": 0.7614
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 781.1
+    },
+    {
+      "case": "a90",
+      "arm": "HRi",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.6211,
+      "worst_f1": 0.728,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 41316,
+          "precision": 0.9995,
+          "recall": 0.9177,
+          "f1": 0.9569
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 8684,
+          "precision": 0.5736,
+          "recall": 0.9962,
+          "f1": 0.728
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9985
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.2142
+        }
+      ],
+      "seconds": 487.5
+    },
+    {
+      "case": "a90",
+      "arm": "HRi",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.6199,
+      "worst_f1": 0.7272,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 41285,
+          "precision": 0.9997,
+          "recall": 0.9172,
+          "f1": 0.9567
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 8715,
+          "precision": 0.5722,
+          "recall": 0.9974,
+          "f1": 0.7272
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9983
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.1648
+        }
+      ],
+      "seconds": 484.8
+    },
+    {
+      "case": "a90",
+      "arm": "HRi",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.3118,
+      "worst_f1": 0.5141,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 35916,
+          "precision": 0.9974,
+          "recall": 0.796,
+          "f1": 0.8854
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 14084,
+          "precision": 0.3483,
+          "recall": 0.9812,
+          "f1": 0.5141
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9855
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.1018
+        }
+      ],
+      "seconds": 482.6
+    },
+    {
+      "case": "a90",
+      "arm": "HRt",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9521,
+      "worst_f1": 0.9647,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44785,
+          "precision": 0.9984,
+          "recall": 0.9936,
+          "f1": 0.996
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5215,
+          "precision": 0.9448,
+          "recall": 0.9854,
+          "f1": 0.9647
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9937
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.3278
+        }
+      ],
+      "seconds": 456.3
+    },
+    {
+      "case": "a90",
+      "arm": "HRt",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9515,
+      "worst_f1": 0.9642,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44786,
+          "precision": 0.9983,
+          "recall": 0.9936,
+          "f1": 0.9959
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5214,
+          "precision": 0.9444,
+          "recall": 0.9848,
+          "f1": 0.9642
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9937
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.3234
+        }
+      ],
+      "seconds": 456.4
+    },
+    {
+      "case": "a90",
+      "arm": "HRt",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9516,
+      "worst_f1": 0.9643,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44787,
+          "precision": 0.9983,
+          "recall": 0.9936,
+          "f1": 0.9959
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5213,
+          "precision": 0.9446,
+          "recall": 0.9848,
+          "f1": 0.9643
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9937
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.3269
+        }
+      ],
+      "seconds": 456.8
+    },
+    {
+      "case": "a97",
+      "arm": "HRi",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.5226,
+      "worst_f1": 0.5696,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 48500,
+          "size": 46240,
+          "precision": 1.0,
+          "recall": 0.9534,
+          "f1": 0.9761
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 1500,
+          "size": 3760,
+          "precision": 0.3984,
+          "recall": 0.9987,
+          "f1": 0.5696
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9988
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.1943
+        }
+      ],
+      "seconds": 597.0
+    },
+    {
+      "case": "a97",
+      "arm": "HRi",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0704,
+      "worst_f1": 0.1676,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 48500,
+          "size": 34683,
+          "precision": 0.9974,
+          "recall": 0.7132,
+          "f1": 0.8317
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 1500,
+          "size": 15317,
+          "precision": 0.092,
+          "recall": 0.9393,
+          "f1": 0.1676
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9965
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.1004
+        }
+      ],
+      "seconds": 484.2
+    },
+    {
+      "case": "a97",
+      "arm": "HRi",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0659,
+      "worst_f1": 0.1606,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 48500,
+          "size": 34731,
+          "precision": 0.9956,
+          "recall": 0.7129,
+          "f1": 0.8309
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 1500,
+          "size": 15269,
+          "precision": 0.0882,
+          "recall": 0.898,
+          "f1": 0.1606
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9975
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.2231
+        }
+      ],
+      "seconds": 481.4
+    },
+    {
+      "case": "a97",
+      "arm": "HRt",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9209,
+      "worst_f1": 0.9278,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 48500,
+          "size": 48316,
+          "precision": 0.9995,
+          "recall": 0.9957,
+          "f1": 0.9976
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 1500,
+          "size": 1684,
+          "precision": 0.8771,
+          "recall": 0.9847,
+          "f1": 0.9278
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9928
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.2762
+        }
+      ],
+      "seconds": 458.0
+    },
+    {
+      "case": "a97",
+      "arm": "HRt",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9209,
+      "worst_f1": 0.9278,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 48500,
+          "size": 48316,
+          "precision": 0.9995,
+          "recall": 0.9957,
+          "f1": 0.9976
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 1500,
+          "size": 1684,
+          "precision": 0.8771,
+          "recall": 0.9847,
+          "f1": 0.9278
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9928
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.2774
+        }
+      ],
+      "seconds": 456.6
+    },
+    {
+      "case": "a97",
+      "arm": "HRt",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9209,
+      "worst_f1": 0.9278,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 48500,
+          "size": 48316,
+          "precision": 0.9995,
+          "recall": 0.9957,
+          "f1": 0.9976
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 1500,
+          "size": 1684,
+          "precision": 0.8771,
+          "recall": 0.9847,
+          "f1": 0.9278
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9928
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.2762
+        }
+      ],
+      "seconds": 458.0
+    },
+    {
+      "case": "e10076x",
+      "arm": "HRi",
+      "seed": 0,
+      "poses": "none",
+      "k": 5,
+      "ari": 0.6943,
+      "worst_f1": 0.0192,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 1449,
+          "size": 11586,
+          "precision": 0.0108,
+          "recall": 0.0863,
+          "f1": 0.0192
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 9041,
+          "size": 10495,
+          "precision": 0.8212,
+          "recall": 0.9532,
+          "f1": 0.8823
+        },
+        {
+          "state": 2,
+          "protein": null,
+          "true": 19815,
+          "size": 19615,
+          "precision": 0.9372,
+          "recall": 0.9278,
+          "f1": 0.9325
+        },
+        {
+          "state": 3,
+          "protein": null,
+          "true": 20412,
+          "size": 11530,
+          "precision": 0.9051,
+          "recall": 0.5113,
+          "f1": 0.6535
+        },
+        {
+          "state": 4,
+          "protein": null,
+          "true": 29794,
+          "size": 27283,
+          "precision": 0.9366,
+          "recall": 0.8576,
+          "f1": 0.8954
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 1371.7
+    },
+    {
+      "case": "e10076x",
+      "arm": "HRi",
+      "seed": 1,
+      "poses": "none",
+      "k": 5,
+      "ari": 0.6631,
+      "worst_f1": 0.0029,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 1449,
+          "size": 9256,
+          "precision": 0.0017,
+          "recall": 0.011,
+          "f1": 0.0029
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 9041,
+          "size": 10617,
+          "precision": 0.8145,
+          "recall": 0.9565,
+          "f1": 0.8798
+        },
+        {
+          "state": 2,
+          "protein": null,
+          "true": 19815,
+          "size": 19503,
+          "precision": 0.9418,
+          "recall": 0.927,
+          "f1": 0.9343
+        },
+        {
+          "state": 3,
+          "protein": null,
+          "true": 20412,
+          "size": 17834,
+          "precision": 0.9308,
+          "recall": 0.8132,
+          "f1": 0.868
+        },
+        {
+          "state": 4,
+          "protein": null,
+          "true": 29794,
+          "size": 23299,
+          "precision": 0.9239,
+          "recall": 0.7225,
+          "f1": 0.8109
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 1373.0
+    },
+    {
+      "case": "e10076x",
+      "arm": "HRi",
+      "seed": 2,
+      "poses": "none",
+      "k": 5,
+      "ari": 0.6518,
+      "worst_f1": 0.165,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 1449,
+          "size": 14949,
+          "precision": 0.0905,
+          "recall": 0.9337,
+          "f1": 0.165
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 9041,
+          "size": 10770,
+          "precision": 0.8066,
+          "recall": 0.9608,
+          "f1": 0.877
+        },
+        {
+          "state": 2,
+          "protein": null,
+          "true": 19815,
+          "size": 19573,
+          "precision": 0.9449,
+          "recall": 0.9334,
+          "f1": 0.9391
+        },
+        {
+          "state": 3,
+          "protein": null,
+          "true": 20412,
+          "size": 19423,
+          "precision": 0.9452,
+          "recall": 0.8994,
+          "f1": 0.9217
+        },
+        {
+          "state": 4,
+          "protein": null,
+          "true": 29794,
+          "size": 15794,
+          "precision": 0.9374,
+          "recall": 0.4969,
+          "f1": 0.6495
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 1371.1
+    },
+    {
+      "case": "e10076x",
+      "arm": "HRt",
+      "seed": 0,
+      "poses": "none",
+      "k": 5,
+      "ari": 0.8306,
+      "worst_f1": 0.8859,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 1449,
+          "size": 1549,
+          "precision": 0.8702,
+          "recall": 0.9303,
+          "f1": 0.8992
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 9041,
+          "size": 10514,
+          "precision": 0.8239,
+          "recall": 0.9581,
+          "f1": 0.8859
+        },
+        {
+          "state": 2,
+          "protein": null,
+          "true": 19815,
+          "size": 20091,
+          "precision": 0.9335,
+          "recall": 0.9466,
+          "f1": 0.94
+        },
+        {
+          "state": 3,
+          "protein": null,
+          "true": 20412,
+          "size": 20535,
+          "precision": 0.9281,
+          "recall": 0.9338,
+          "f1": 0.9309
+        },
+        {
+          "state": 4,
+          "protein": null,
+          "true": 29794,
+          "size": 27820,
+          "precision": 0.9741,
+          "recall": 0.9096,
+          "f1": 0.9407
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 1373.8
+    },
+    {
+      "case": "e10076x",
+      "arm": "HRt",
+      "seed": 1,
+      "poses": "none",
+      "k": 5,
+      "ari": 0.8308,
+      "worst_f1": 0.8859,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 1449,
+          "size": 1549,
+          "precision": 0.8702,
+          "recall": 0.9303,
+          "f1": 0.8992
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 9041,
+          "size": 10514,
+          "precision": 0.8239,
+          "recall": 0.9581,
+          "f1": 0.8859
+        },
+        {
+          "state": 2,
+          "protein": null,
+          "true": 19815,
+          "size": 20091,
+          "precision": 0.9336,
+          "recall": 0.9466,
+          "f1": 0.9401
+        },
+        {
+          "state": 3,
+          "protein": null,
+          "true": 20412,
+          "size": 20538,
+          "precision": 0.9281,
+          "recall": 0.9339,
+          "f1": 0.931
+        },
+        {
+          "state": 4,
+          "protein": null,
+          "true": 29794,
+          "size": 27817,
+          "precision": 0.9743,
+          "recall": 0.9096,
+          "f1": 0.9408
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 1376.8
+    },
+    {
+      "case": "f3",
+      "arm": "HRi-bf",
+      "seed": 1,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.8337,
+      "worst_f1": 0.3675,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 29851,
+          "precision": 0.9999,
+          "recall": 0.9949,
+          "f1": 0.9974
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 12286,
+          "precision": 0.7745,
+          "recall": 0.6343,
+          "f1": 0.6974
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 7863,
+          "precision": 0.3006,
+          "recall": 0.4728,
+          "f1": 0.3675
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 891.9
+    },
+    {
+      "case": "f3",
+      "arm": "HRi-bf",
+      "seed": 2,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.8298,
+      "worst_f1": 0.3394,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 29844,
+          "precision": 0.9999,
+          "recall": 0.9947,
+          "f1": 0.9973
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 11413,
+          "precision": 0.7604,
+          "recall": 0.5785,
+          "f1": 0.6571
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 8743,
+          "precision": 0.2667,
+          "recall": 0.4664,
+          "f1": 0.3394
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 869.9
+    },
+    {
+      "case": "f3",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.8194,
+      "worst_f1": 0.4259,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 30224,
+          "precision": 0.9903,
+          "recall": 0.9977,
+          "f1": 0.994
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 8922,
+          "precision": 0.8188,
+          "recall": 0.487,
+          "f1": 0.6107
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 10854,
+          "precision": 0.311,
+          "recall": 0.6752,
+          "f1": 0.4259
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 800.3
+    },
+    {
+      "case": "f3",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.5426,
+      "worst_f1": 0.013,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 19872,
+          "precision": 0.9997,
+          "recall": 0.6622,
+          "f1": 0.7967
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 19952,
+          "precision": 0.7505,
+          "recall": 0.9982,
+          "f1": 0.8568
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 10176,
+          "precision": 0.0097,
+          "recall": 0.0198,
+          "f1": 0.013
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 900.0
+    },
+    {
+      "case": "f3",
+      "arm": "HRi",
+      "seed": 0,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.823,
+      "worst_f1": 0.2611,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 30087,
+          "precision": 0.9936,
+          "recall": 0.9965,
+          "f1": 0.995
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 12574,
+          "precision": 0.7303,
+          "recall": 0.6122,
+          "f1": 0.6661
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 7339,
+          "precision": 0.2195,
+          "recall": 0.3222,
+          "f1": 0.2611
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9908
+        },
+        {
+          "state": 1,
+          "fsc_20_8": -0.0117
+        },
+        {
+          "state": 2,
+          "fsc_20_8": -0.0577
+        }
+      ],
+      "seconds": 1052.4
+    },
+    {
+      "case": "f3",
+      "arm": "HRi",
+      "seed": 1,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.8179,
+      "worst_f1": 0.3754,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 30198,
+          "precision": 0.9894,
+          "recall": 0.996,
+          "f1": 0.9927
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 11571,
+          "precision": 0.7782,
+          "recall": 0.6003,
+          "f1": 0.6778
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 8231,
+          "precision": 0.3017,
+          "recall": 0.4966,
+          "f1": 0.3754
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9908
+        },
+        {
+          "state": 1,
+          "fsc_20_8": -0.0113
+        },
+        {
+          "state": 2,
+          "fsc_20_8": -0.0551
+        }
+      ],
+      "seconds": 581.8
+    },
+    {
+      "case": "f3",
+      "arm": "HRi",
+      "seed": 2,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.8141,
+      "worst_f1": 0.3372,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 30182,
+          "precision": 0.9894,
+          "recall": 0.9954,
+          "f1": 0.9924
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 11106,
+          "precision": 0.7581,
+          "recall": 0.5613,
+          "f1": 0.645
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 8712,
+          "precision": 0.2654,
+          "recall": 0.4624,
+          "f1": 0.3372
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.991
+        },
+        {
+          "state": 1,
+          "fsc_20_8": -0.0112
+        },
+        {
+          "state": 2,
+          "fsc_20_8": -0.0488
+        }
+      ],
+      "seconds": 1053.0
+    },
+    {
+      "case": "f3",
+      "arm": "HRt-bf",
+      "seed": 0,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.974,
+      "worst_f1": 0.941,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 29864,
+          "precision": 0.9999,
+          "recall": 0.9954,
+          "f1": 0.9976
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 14615,
+          "precision": 0.9925,
+          "recall": 0.9671,
+          "f1": 0.9796
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 5521,
+          "precision": 0.8966,
+          "recall": 0.99,
+          "f1": 0.941
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9936
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9933
+        },
+        {
+          "state": 2,
+          "fsc_20_8": 0.9852
+        }
+      ],
+      "seconds": 878.8
+    },
+    {
+      "case": "f3",
+      "arm": "HRt-bf",
+      "seed": 1,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.974,
+      "worst_f1": 0.941,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 29864,
+          "precision": 0.9999,
+          "recall": 0.9954,
+          "f1": 0.9976
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 14615,
+          "precision": 0.9925,
+          "recall": 0.9671,
+          "f1": 0.9796
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 5521,
+          "precision": 0.8966,
+          "recall": 0.99,
+          "f1": 0.941
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 882.1
+    },
+    {
+      "case": "f3",
+      "arm": "HRt-bf",
+      "seed": 2,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.974,
+      "worst_f1": 0.941,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 29863,
+          "precision": 0.9999,
+          "recall": 0.9953,
+          "f1": 0.9976
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 14616,
+          "precision": 0.9925,
+          "recall": 0.9671,
+          "f1": 0.9796
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 5521,
+          "precision": 0.8966,
+          "recall": 0.99,
+          "f1": 0.941
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 885.4
+    },
+    {
+      "case": "f3",
+      "arm": "HRt",
+      "seed": 0,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.9749,
+      "worst_f1": 0.943,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 29863,
+          "precision": 1.0,
+          "recall": 0.9954,
+          "f1": 0.9977
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 14647,
+          "precision": 0.9923,
+          "recall": 0.9689,
+          "f1": 0.9805
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 5490,
+          "precision": 0.9009,
+          "recall": 0.9892,
+          "f1": 0.943
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9935
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9933
+        },
+        {
+          "state": 2,
+          "fsc_20_8": 0.9853
+        }
+      ],
+      "seconds": 1141.6
+    },
+    {
+      "case": "f3",
+      "arm": "HRt",
+      "seed": 1,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.9749,
+      "worst_f1": 0.9429,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 29863,
+          "precision": 1.0,
+          "recall": 0.9954,
+          "f1": 0.9977
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 14646,
+          "precision": 0.9923,
+          "recall": 0.9689,
+          "f1": 0.9805
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 5491,
+          "precision": 0.9007,
+          "recall": 0.9892,
+          "f1": 0.9429
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9936
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9933
+        },
+        {
+          "state": 2,
+          "fsc_20_8": 0.9853
+        }
+      ],
+      "seconds": 1144.6
+    },
+    {
+      "case": "f3",
+      "arm": "HRt",
+      "seed": 2,
+      "poses": "none",
+      "k": 3,
+      "ari": 0.9749,
+      "worst_f1": 0.943,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 29863,
+          "precision": 1.0,
+          "recall": 0.9954,
+          "f1": 0.9977
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 14645,
+          "precision": 0.9924,
+          "recall": 0.9689,
+          "f1": 0.9805
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 5492,
+          "precision": 0.9008,
+          "recall": 0.9894,
+          "f1": 0.943
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9935
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9933
+        },
+        {
+          "state": 2,
+          "fsc_20_8": 0.9854
+        }
+      ],
+      "seconds": 1142.7
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9921,
+      "worst_f1": 0.998,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 24911,
+          "precision": 0.9998,
+          "recall": 0.9962,
+          "f1": 0.998
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 25089,
+          "precision": 0.9963,
+          "recall": 0.9998,
+          "f1": 0.998
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 776.4
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9917,
+      "worst_f1": 0.9979,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 24914,
+          "precision": 0.9996,
+          "recall": 0.9962,
+          "f1": 0.9979
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 25086,
+          "precision": 0.9962,
+          "recall": 0.9996,
+          "f1": 0.9979
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 771.9
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-k1",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9915,
+      "worst_f1": 0.9978,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 24901,
+          "precision": 0.9998,
+          "recall": 0.9959,
+          "f1": 0.9978
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 25099,
+          "precision": 0.9959,
+          "recall": 0.9998,
+          "f1": 0.9978
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 782.9
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9895,
+      "worst_f1": 0.9973,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 24887,
+          "precision": 0.9996,
+          "recall": 0.9951,
+          "f1": 0.9973
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 25113,
+          "precision": 0.9951,
+          "recall": 0.9996,
+          "f1": 0.9973
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 481.9
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9911,
+      "worst_f1": 0.9977,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 24907,
+          "precision": 0.9996,
+          "recall": 0.9959,
+          "f1": 0.9977
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 25093,
+          "precision": 0.9959,
+          "recall": 0.9996,
+          "f1": 0.9977
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 483.7
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-k2",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9874,
+      "worst_f1": 0.9968,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 24862,
+          "precision": 0.9996,
+          "recall": 0.9941,
+          "f1": 0.9968
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 25138,
+          "precision": 0.9941,
+          "recall": 0.9996,
+          "f1": 0.9968
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 484.8
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-ms",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.86,
+      "worst_f1": 0.9623,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 23184,
+          "precision": 1.0,
+          "recall": 0.9274,
+          "f1": 0.9623
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 26816,
+          "precision": 0.9323,
+          "recall": 1.0,
+          "f1": 0.965
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 776.7
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-ms",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.8602,
+      "worst_f1": 0.9624,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 23187,
+          "precision": 1.0,
+          "recall": 0.9275,
+          "f1": 0.9624
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 26813,
+          "precision": 0.9324,
+          "recall": 1.0,
+          "f1": 0.965
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 776.4
+    },
+    {
+      "case": "f50",
+      "arm": "HRi",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9915,
+      "worst_f1": 0.9978,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 24901,
+          "precision": 0.9998,
+          "recall": 0.9959,
+          "f1": 0.9978
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 25099,
+          "precision": 0.9959,
+          "recall": 0.9998,
+          "f1": 0.9978
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9925
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.2665
+        }
+      ],
+      "seconds": 783.4
+    },
+    {
+      "case": "f50",
+      "arm": "HRi",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9836,
+      "worst_f1": 0.9958,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 24808,
+          "precision": 0.9997,
+          "recall": 0.992,
+          "f1": 0.9958
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 25192,
+          "precision": 0.9921,
+          "recall": 0.9997,
+          "f1": 0.9959
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9927
+        },
+        {
+          "state": 1,
+          "fsc_20_8": -0.0027
+        }
+      ],
+      "seconds": 752.0
+    },
+    {
+      "case": "f50",
+      "arm": "HRi",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9909,
+      "worst_f1": 0.9977,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 24980,
+          "precision": 0.9981,
+          "recall": 0.9973,
+          "f1": 0.9977
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 25020,
+          "precision": 0.9973,
+          "recall": 0.9981,
+          "f1": 0.9977
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9909
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.0989
+        }
+      ],
+      "seconds": 722.2
+    },
+    {
+      "case": "f50",
+      "arm": "HRt",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9879,
+      "worst_f1": 0.9969,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 24858,
+          "precision": 0.9998,
+          "recall": 0.9941,
+          "f1": 0.9969
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 25142,
+          "precision": 0.9942,
+          "recall": 0.9998,
+          "f1": 0.997
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9923
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9974
+        }
+      ],
+      "seconds": 776.0
+    },
+    {
+      "case": "f50",
+      "arm": "HRt",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9879,
+      "worst_f1": 0.9969,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 24858,
+          "precision": 0.9998,
+          "recall": 0.9941,
+          "f1": 0.9969
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 25142,
+          "precision": 0.9942,
+          "recall": 0.9998,
+          "f1": 0.997
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9923
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9974
+        }
+      ],
+      "seconds": 774.6
+    },
+    {
+      "case": "f50",
+      "arm": "HRt",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9878,
+      "worst_f1": 0.9969,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 25000,
+          "size": 24859,
+          "precision": 0.9998,
+          "recall": 0.9941,
+          "f1": 0.9969
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 25000,
+          "size": 25141,
+          "precision": 0.9942,
+          "recall": 0.9998,
+          "f1": 0.997
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9923
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9974
+        }
+      ],
+      "seconds": 775.2
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9842,
+      "worst_f1": 0.9913,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39961,
+          "precision": 0.9983,
+          "recall": 0.9973,
+          "f1": 0.9978
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10039,
+          "precision": 0.9894,
+          "recall": 0.9933,
+          "f1": 0.9913
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 528.1
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9827,
+      "worst_f1": 0.9906,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39905,
+          "precision": 0.9988,
+          "recall": 0.9964,
+          "f1": 0.9976
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10095,
+          "precision": 0.9859,
+          "recall": 0.9953,
+          "f1": 0.9906
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 529.0
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-k1",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9809,
+      "worst_f1": 0.9896,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39907,
+          "precision": 0.9985,
+          "recall": 0.9962,
+          "f1": 0.9973
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10093,
+          "precision": 0.985,
+          "recall": 0.9942,
+          "f1": 0.9896
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 534.2
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9876,
+      "worst_f1": 0.9932,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39993,
+          "precision": 0.9984,
+          "recall": 0.9982,
+          "f1": 0.9983
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10007,
+          "precision": 0.9929,
+          "recall": 0.9936,
+          "f1": 0.9932
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 556.5
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9783,
+      "worst_f1": 0.9882,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39898,
+          "precision": 0.9983,
+          "recall": 0.9958,
+          "f1": 0.997
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10102,
+          "precision": 0.9832,
+          "recall": 0.9932,
+          "f1": 0.9882
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 557.6
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-k2",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9836,
+      "worst_f1": 0.991,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39957,
+          "precision": 0.9983,
+          "recall": 0.9972,
+          "f1": 0.9977
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10043,
+          "precision": 0.9889,
+          "recall": 0.9932,
+          "f1": 0.991
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 559.6
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-ms",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9869,
+      "worst_f1": 0.9928,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39973,
+          "precision": 0.9985,
+          "recall": 0.9979,
+          "f1": 0.9982
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10027,
+          "precision": 0.9915,
+          "recall": 0.9942,
+          "f1": 0.9928
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 534.6
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-ms",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9869,
+      "worst_f1": 0.9928,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39973,
+          "precision": 0.9985,
+          "recall": 0.9979,
+          "f1": 0.9982
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10027,
+          "precision": 0.9915,
+          "recall": 0.9942,
+          "f1": 0.9928
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 541.2
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-ms",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9869,
+      "worst_f1": 0.9928,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39973,
+          "precision": 0.9985,
+          "recall": 0.9979,
+          "f1": 0.9982
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10027,
+          "precision": 0.9915,
+          "recall": 0.9942,
+          "f1": 0.9928
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 544.9
+    },
+    {
+      "case": "f80",
+      "arm": "HRi",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9804,
+      "worst_f1": 0.9893,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39928,
+          "precision": 0.9982,
+          "recall": 0.9964,
+          "f1": 0.9973
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10072,
+          "precision": 0.9858,
+          "recall": 0.9929,
+          "f1": 0.9893
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9928
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.003
+        }
+      ],
+      "seconds": 444.5
+    },
+    {
+      "case": "f80",
+      "arm": "HRi",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9801,
+      "worst_f1": 0.9892,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39902,
+          "precision": 0.9985,
+          "recall": 0.996,
+          "f1": 0.9972
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10098,
+          "precision": 0.9844,
+          "recall": 0.994,
+          "f1": 0.9892
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9933
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.0025
+        }
+      ],
+      "seconds": 443.0
+    },
+    {
+      "case": "f80",
+      "arm": "HRi",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9868,
+      "worst_f1": 0.9928,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39972,
+          "precision": 0.9985,
+          "recall": 0.9979,
+          "f1": 0.9982
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10028,
+          "precision": 0.9914,
+          "recall": 0.9942,
+          "f1": 0.9928
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9931
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.0054
+        }
+      ],
+      "seconds": 442.9
+    },
+    {
+      "case": "f80",
+      "arm": "HRt",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9903,
+      "worst_f1": 0.9947,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39902,
+          "precision": 0.9999,
+          "recall": 0.9974,
+          "f1": 0.9986
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10098,
+          "precision": 0.9899,
+          "recall": 0.9996,
+          "f1": 0.9947
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9952
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9938
+        }
+      ],
+      "seconds": 468.1
+    },
+    {
+      "case": "f80",
+      "arm": "HRt",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9903,
+      "worst_f1": 0.9947,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39902,
+          "precision": 0.9999,
+          "recall": 0.9974,
+          "f1": 0.9986
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10098,
+          "precision": 0.9899,
+          "recall": 0.9996,
+          "f1": 0.9947
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9952
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9938
+        }
+      ],
+      "seconds": 467.3
+    },
+    {
+      "case": "f80",
+      "arm": "HRt",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9903,
+      "worst_f1": 0.9947,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 40000,
+          "size": 39902,
+          "precision": 0.9999,
+          "recall": 0.9974,
+          "f1": 0.9986
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 10000,
+          "size": 10098,
+          "precision": 0.9899,
+          "recall": 0.9996,
+          "f1": 0.9947
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9952
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9938
+        }
+      ],
+      "seconds": 467.5
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-bf",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9352,
+      "worst_f1": 0.9445,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47208,
+          "precision": 1.0,
+          "recall": 0.9938,
+          "f1": 0.9969
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2792,
+          "precision": 0.8951,
+          "recall": 0.9996,
+          "f1": 0.9445
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 468.9
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-bf",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0045,
+      "worst_f1": 0.1116,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 27555,
+          "precision": 0.9598,
+          "recall": 0.5568,
+          "f1": 0.7048
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 22445,
+          "precision": 0.062,
+          "recall": 0.5564,
+          "f1": 0.1116
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 468.4
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-bf",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9369,
+      "worst_f1": 0.9459,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47214,
+          "precision": 1.0,
+          "recall": 0.994,
+          "f1": 0.997
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2786,
+          "precision": 0.8973,
+          "recall": 1.0,
+          "f1": 0.9459
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 469.6
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9491,
+      "worst_f1": 0.9563,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47278,
+          "precision": 0.9999,
+          "recall": 0.9953,
+          "f1": 0.9976
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2722,
+          "precision": 0.9173,
+          "recall": 0.9988,
+          "f1": 0.9563
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 571.1
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9318,
+      "worst_f1": 0.9415,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47196,
+          "precision": 0.9999,
+          "recall": 0.9935,
+          "f1": 0.9967
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2804,
+          "precision": 0.8905,
+          "recall": 0.9988,
+          "f1": 0.9415
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 568.0
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-k1",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9333,
+      "worst_f1": 0.9428,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47203,
+          "precision": 0.9999,
+          "recall": 0.9937,
+          "f1": 0.9968
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2797,
+          "precision": 0.8927,
+          "recall": 0.9988,
+          "f1": 0.9428
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 575.7
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9296,
+      "worst_f1": 0.9397,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47183,
+          "precision": 1.0,
+          "recall": 0.9933,
+          "f1": 0.9966
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2817,
+          "precision": 0.8868,
+          "recall": 0.9992,
+          "f1": 0.9397
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 581.4
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0749,
+      "worst_f1": 0.2098,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 33921,
+          "precision": 0.9837,
+          "recall": 0.7025,
+          "f1": 0.8197
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 16079,
+          "precision": 0.1212,
+          "recall": 0.7792,
+          "f1": 0.2098
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 595.8
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-k2",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9207,
+      "worst_f1": 0.932,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47146,
+          "precision": 0.9999,
+          "recall": 0.9924,
+          "f1": 0.9961
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2854,
+          "precision": 0.8742,
+          "recall": 0.998,
+          "f1": 0.932
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 575.7
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-ms",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9367,
+      "worst_f1": 0.9457,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47213,
+          "precision": 1.0,
+          "recall": 0.994,
+          "f1": 0.997
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2787,
+          "precision": 0.897,
+          "recall": 1.0,
+          "f1": 0.9457
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 595.7
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-ms",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9367,
+      "worst_f1": 0.9457,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47213,
+          "precision": 1.0,
+          "recall": 0.994,
+          "f1": 0.997
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2787,
+          "precision": 0.897,
+          "recall": 1.0,
+          "f1": 0.9457
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 606.1
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-ms",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9367,
+      "worst_f1": 0.9457,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47213,
+          "precision": 1.0,
+          "recall": 0.994,
+          "f1": 0.997
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2787,
+          "precision": 0.897,
+          "recall": 1.0,
+          "f1": 0.9457
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 598.1
+    },
+    {
+      "case": "f95",
+      "arm": "HRi",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9343,
+      "worst_f1": 0.9437,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47210,
+          "precision": 0.9999,
+          "recall": 0.9938,
+          "f1": 0.9968
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2790,
+          "precision": 0.8946,
+          "recall": 0.9984,
+          "f1": 0.9437
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9954
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.0034
+        }
+      ],
+      "seconds": 467.4
+    },
+    {
+      "case": "f95",
+      "arm": "HRi",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.001,
+      "worst_f1": 0.1042,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 25758,
+          "precision": 0.957,
+          "recall": 0.519,
+          "f1": 0.673
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 24242,
+          "precision": 0.0575,
+          "recall": 0.5572,
+          "f1": 0.1042
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9897
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.0179
+        }
+      ],
+      "seconds": 476.9
+    },
+    {
+      "case": "f95",
+      "arm": "HRi",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9371,
+      "worst_f1": 0.9461,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47215,
+          "precision": 1.0,
+          "recall": 0.994,
+          "f1": 0.997
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2785,
+          "precision": 0.8977,
+          "recall": 1.0,
+          "f1": 0.9461
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9958
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.0013
+        }
+      ],
+      "seconds": 474.2
+    },
+    {
+      "case": "f95",
+      "arm": "HRt-bf",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9685,
+      "worst_f1": 0.9729,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47361,
+          "precision": 1.0,
+          "recall": 0.9971,
+          "f1": 0.9985
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2639,
+          "precision": 0.9473,
+          "recall": 1.0,
+          "f1": 0.9729
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9955
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9733
+        }
+      ],
+      "seconds": 594.0
+    },
+    {
+      "case": "f95",
+      "arm": "HRt-bf",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9685,
+      "worst_f1": 0.9729,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47361,
+          "precision": 1.0,
+          "recall": 0.9971,
+          "f1": 0.9985
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2639,
+          "precision": 0.9473,
+          "recall": 1.0,
+          "f1": 0.9729
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9959
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9732
+        }
+      ],
+      "seconds": 596.5
+    },
+    {
+      "case": "f95",
+      "arm": "HRt-bf",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9685,
+      "worst_f1": 0.9729,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47361,
+          "precision": 1.0,
+          "recall": 0.9971,
+          "f1": 0.9985
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2639,
+          "precision": 0.9473,
+          "recall": 1.0,
+          "f1": 0.9729
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 596.2
+    },
+    {
+      "case": "f95",
+      "arm": "HRt",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9689,
+      "worst_f1": 0.9733,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47363,
+          "precision": 1.0,
+          "recall": 0.9971,
+          "f1": 0.9985
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2637,
+          "precision": 0.948,
+          "recall": 1.0,
+          "f1": 0.9733
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.996
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9728
+        }
+      ],
+      "seconds": 477.0
+    },
+    {
+      "case": "f95",
+      "arm": "HRt",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9689,
+      "worst_f1": 0.9733,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47363,
+          "precision": 1.0,
+          "recall": 0.9971,
+          "f1": 0.9985
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2637,
+          "precision": 0.948,
+          "recall": 1.0,
+          "f1": 0.9733
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9957
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9729
+        }
+      ],
+      "seconds": 478.1
+    },
+    {
+      "case": "f95",
+      "arm": "HRt",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9689,
+      "worst_f1": 0.9733,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 47500,
+          "size": 47363,
+          "precision": 1.0,
+          "recall": 0.9971,
+          "f1": 0.9985
+        },
+        {
+          "state": 1,
+          "protein": "TRPV1",
+          "true": 2500,
+          "size": 2637,
+          "precision": 0.948,
+          "recall": 1.0,
+          "f1": 0.9733
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.996
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9728
+        }
+      ],
+      "seconds": 476.2
+    },
+    {
+      "case": "h95",
+      "arm": "HRi",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0,
+      "worst_f1": 0.0956,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 47500,
+          "size": 25041,
+          "precision": 0.9526,
+          "recall": 0.5022,
+          "f1": 0.6577
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 2500,
+          "size": 24959,
+          "precision": 0.0526,
+          "recall": 0.5256,
+          "f1": 0.0956
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9945
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9424
+        }
+      ],
+      "seconds": 593.5
+    },
+    {
+      "case": "h95",
+      "arm": "HRi",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0001,
+      "worst_f1": 0.0947,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 47500,
+          "size": 25212,
+          "precision": 0.952,
+          "recall": 0.5053,
+          "f1": 0.6602
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 2500,
+          "size": 24788,
+          "precision": 0.0521,
+          "recall": 0.5164,
+          "f1": 0.0947
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9946
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9424
+        }
+      ],
+      "seconds": 472.9
+    },
+    {
+      "case": "h95",
+      "arm": "HRi",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0001,
+      "worst_f1": 0.0958,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 47500,
+          "size": 25146,
+          "precision": 0.9527,
+          "recall": 0.5043,
+          "f1": 0.6595
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 2500,
+          "size": 24854,
+          "precision": 0.0527,
+          "recall": 0.524,
+          "f1": 0.0958
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9948
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9414
+        }
+      ],
+      "seconds": 474.0
+    },
+    {
+      "case": "h95",
+      "arm": "HRt",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.319,
+      "worst_f1": 0.4291,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 47500,
+          "size": 41230,
+          "precision": 0.998,
+          "recall": 0.8663,
+          "f1": 0.9275
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 2500,
+          "size": 8770,
+          "precision": 0.2757,
+          "recall": 0.9672,
+          "f1": 0.4291
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9977
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9578
+        }
+      ],
+      "seconds": 473.9
+    },
+    {
+      "case": "h95",
+      "arm": "HRt",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.3189,
+      "worst_f1": 0.429,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 47500,
+          "size": 41226,
+          "precision": 0.998,
+          "recall": 0.8662,
+          "f1": 0.9274
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 2500,
+          "size": 8774,
+          "precision": 0.2756,
+          "recall": 0.9672,
+          "f1": 0.429
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9977
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9578
+        }
+      ],
+      "seconds": 475.7
+    },
+    {
+      "case": "h95",
+      "arm": "HRt",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.318,
+      "worst_f1": 0.4282,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 47500,
+          "size": 41215,
+          "precision": 0.998,
+          "recall": 0.8659,
+          "f1": 0.9273
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 2500,
+          "size": 8785,
+          "precision": 0.275,
+          "recall": 0.9664,
+          "f1": 0.4282
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9977
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9578
+        }
+      ],
+      "seconds": 476.4
+    },
+    {
+      "case": "r90",
+      "arm": "HRi",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.7928,
+      "worst_f1": 0.8484,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 43494,
+          "precision": 0.9973,
+          "recall": 0.9639,
+          "f1": 0.9803
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 6506,
+          "precision": 0.7502,
+          "recall": 0.9762,
+          "f1": 0.8484
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9902
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9012
+        }
+      ],
+      "seconds": 473.5
+    },
+    {
+      "case": "r90",
+      "arm": "HRi",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.6044,
+      "worst_f1": 0.7145,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 41369,
+          "precision": 0.9969,
+          "recall": 0.9164,
+          "f1": 0.955
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 8631,
+          "precision": 0.5642,
+          "recall": 0.974,
+          "f1": 0.7145
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9895
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.8961
+        }
+      ],
+      "seconds": 473.6
+    },
+    {
+      "case": "r90",
+      "arm": "HRi",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0459,
+      "worst_f1": 0.3204,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 26219,
+          "precision": 0.9852,
+          "recall": 0.574,
+          "f1": 0.7254
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 23781,
+          "precision": 0.1939,
+          "recall": 0.9224,
+          "f1": 0.3204
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9803
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.8385
+        }
+      ],
+      "seconds": 472.8
+    },
+    {
+      "case": "r90",
+      "arm": "HRt",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.5787,
+      "worst_f1": 0.6839,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42825,
+          "precision": 0.9805,
+          "recall": 0.9331,
+          "f1": 0.9562
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7175,
+          "precision": 0.5802,
+          "recall": 0.8326,
+          "f1": 0.6839
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9903
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.8071
+        }
+      ],
+      "seconds": 470.1
+    },
+    {
+      "case": "r90",
+      "arm": "HRt",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.5776,
+      "worst_f1": 0.6828,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42836,
+          "precision": 0.9802,
+          "recall": 0.9331,
+          "f1": 0.9561
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7164,
+          "precision": 0.5797,
+          "recall": 0.8306,
+          "f1": 0.6828
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9903
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.8075
+        }
+      ],
+      "seconds": 470.8
+    },
+    {
+      "case": "r90",
+      "arm": "HRt",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.5783,
+      "worst_f1": 0.6834,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42832,
+          "precision": 0.9803,
+          "recall": 0.9331,
+          "f1": 0.9561
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7168,
+          "precision": 0.5801,
+          "recall": 0.8316,
+          "f1": 0.6834
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9903
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.8079
+        }
+      ],
+      "seconds": 471.4
+    },
+    {
+      "case": "r97",
+      "arm": "HRi",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0001,
+      "worst_f1": 0.0584,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 48500,
+          "size": 25693,
+          "precision": 0.971,
+          "recall": 0.5144,
+          "f1": 0.6725
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 1500,
+          "size": 24307,
+          "precision": 0.031,
+          "recall": 0.5027,
+          "f1": 0.0584
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9809
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.7872
+        }
+      ],
+      "seconds": 477.4
+    },
+    {
+      "case": "r97",
+      "arm": "HRi",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.001,
+      "worst_f1": 0.0613,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 48500,
+          "size": 27574,
+          "precision": 0.9722,
+          "recall": 0.5527,
+          "f1": 0.7047
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 1500,
+          "size": 22426,
+          "precision": 0.0327,
+          "recall": 0.4887,
+          "f1": 0.0613
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.982
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.7878
+        }
+      ],
+      "seconds": 474.9
+    },
+    {
+      "case": "r97",
+      "arm": "HRi",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0109,
+      "worst_f1": 0.0773,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 48500,
+          "size": 32804,
+          "precision": 0.9763,
+          "recall": 0.6603,
+          "f1": 0.7878
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 1500,
+          "size": 17196,
+          "precision": 0.042,
+          "recall": 0.4813,
+          "f1": 0.0773
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9854
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.7821
+        }
+      ],
+      "seconds": 473.5
+    },
+    {
+      "case": "r97",
+      "arm": "HRt",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0657,
+      "worst_f1": 0.118,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 48500,
+          "size": 45076,
+          "precision": 0.9751,
+          "recall": 0.9063,
+          "f1": 0.9394
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 1500,
+          "size": 4924,
+          "precision": 0.077,
+          "recall": 0.2527,
+          "f1": 0.118
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9879
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.1186
+        }
+      ],
+      "seconds": 451.3
+    },
+    {
+      "case": "r97",
+      "arm": "HRt",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0657,
+      "worst_f1": 0.118,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 48500,
+          "size": 45076,
+          "precision": 0.9751,
+          "recall": 0.9063,
+          "f1": 0.9394
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 1500,
+          "size": 4924,
+          "precision": 0.077,
+          "recall": 0.2527,
+          "f1": 0.118
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9879
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.1188
+        }
+      ],
+      "seconds": 452.7
+    },
+    {
+      "case": "r97",
+      "arm": "HRt",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.0657,
+      "worst_f1": 0.118,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 48500,
+          "size": 45075,
+          "precision": 0.9751,
+          "recall": 0.9063,
+          "f1": 0.9394
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 1500,
+          "size": 4925,
+          "precision": 0.077,
+          "recall": 0.2527,
+          "f1": 0.118
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9879
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.1237
+        }
+      ],
+      "seconds": 450.7
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.6631,
+      "worst_f1": 0.7535,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42524,
+          "precision": 0.9929,
+          "recall": 0.9383,
+          "f1": 0.9648
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7476,
+          "precision": 0.6287,
+          "recall": 0.94,
+          "f1": 0.7535
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 798.9
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.753,
+      "worst_f1": 0.8205,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42968,
+          "precision": 0.9985,
+          "recall": 0.9534,
+          "f1": 0.9754
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7032,
+          "precision": 0.7019,
+          "recall": 0.9872,
+          "f1": 0.8205
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 796.9
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-k1",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.6653,
+      "worst_f1": 0.7579,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42049,
+          "precision": 0.9978,
+          "recall": 0.9324,
+          "f1": 0.964
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7951,
+          "precision": 0.6173,
+          "recall": 0.9816,
+          "f1": 0.7579
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 803.6
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.7418,
+      "worst_f1": 0.812,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42951,
+          "precision": 0.9975,
+          "recall": 0.9521,
+          "f1": 0.9743
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7049,
+          "precision": 0.694,
+          "recall": 0.9784,
+          "f1": 0.812
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 780.3
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.739,
+      "worst_f1": 0.8094,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 43043,
+          "precision": 0.9963,
+          "recall": 0.9529,
+          "f1": 0.9741
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 6957,
+          "precision": 0.6956,
+          "recall": 0.9678,
+          "f1": 0.8094
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 777.4
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-k2",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.7057,
+      "worst_f1": 0.7859,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42625,
+          "precision": 0.9968,
+          "recall": 0.9442,
+          "f1": 0.9698
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7375,
+          "precision": 0.6594,
+          "recall": 0.9726,
+          "f1": 0.7859
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 780.0
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-ms",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.7129,
+      "worst_f1": 0.7911,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42696,
+          "precision": 0.9969,
+          "recall": 0.9458,
+          "f1": 0.9707
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7304,
+          "precision": 0.6663,
+          "recall": 0.9734,
+          "f1": 0.7911
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 798.2
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-ms",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.7127,
+      "worst_f1": 0.791,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42694,
+          "precision": 0.9969,
+          "recall": 0.9458,
+          "f1": 0.9707
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7306,
+          "precision": 0.6662,
+          "recall": 0.9734,
+          "f1": 0.791
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 798.0
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-ms",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.7127,
+      "worst_f1": 0.791,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42694,
+          "precision": 0.9969,
+          "recall": 0.9458,
+          "f1": 0.9707
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7306,
+          "precision": 0.6662,
+          "recall": 0.9734,
+          "f1": 0.791
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 798.7
+    },
+    {
+      "case": "s90",
+      "arm": "HRi",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.7128,
+      "worst_f1": 0.791,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42692,
+          "precision": 0.9969,
+          "recall": 0.9458,
+          "f1": 0.9707
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7308,
+          "precision": 0.6661,
+          "recall": 0.9736,
+          "f1": 0.791
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9952
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9138
+        }
+      ],
+      "seconds": 475.4
+    },
+    {
+      "case": "s90",
+      "arm": "HRi",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.7229,
+      "worst_f1": 0.7987,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 42715,
+          "precision": 0.9978,
+          "recall": 0.9471,
+          "f1": 0.9718
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 7285,
+          "precision": 0.6734,
+          "recall": 0.9812,
+          "f1": 0.7987
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9952
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9157
+        }
+      ],
+      "seconds": 475.8
+    },
+    {
+      "case": "s90",
+      "arm": "HRi",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.3514,
+      "worst_f1": 0.4635,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 45025,
+          "precision": 0.9403,
+          "recall": 0.9408,
+          "f1": 0.9405
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 4975,
+          "precision": 0.4647,
+          "recall": 0.4624,
+          "f1": 0.4635
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.995
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.7623
+        }
+      ],
+      "seconds": 474.8
+    },
+    {
+      "case": "s90",
+      "arm": "HRt",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9733,
+      "worst_f1": 0.9803,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44850,
+          "precision": 0.9994,
+          "recall": 0.9961,
+          "f1": 0.9977
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5150,
+          "precision": 0.966,
+          "recall": 0.995,
+          "f1": 0.9803
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9954
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9464
+        }
+      ],
+      "seconds": 474.5
+    },
+    {
+      "case": "s90",
+      "arm": "HRt",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9733,
+      "worst_f1": 0.9803,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44850,
+          "precision": 0.9994,
+          "recall": 0.9961,
+          "f1": 0.9977
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5150,
+          "precision": 0.966,
+          "recall": 0.995,
+          "f1": 0.9803
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9954
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9464
+        }
+      ],
+      "seconds": 478.3
+    },
+    {
+      "case": "s90",
+      "arm": "HRt",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9733,
+      "worst_f1": 0.9803,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44850,
+          "precision": 0.9994,
+          "recall": 0.9961,
+          "f1": 0.9977
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5150,
+          "precision": 0.966,
+          "recall": 0.995,
+          "f1": 0.9803
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9954
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9464
+        }
+      ],
+      "seconds": 480.2
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9758,
+      "worst_f1": 0.9821,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44873,
+          "precision": 0.9994,
+          "recall": 0.9966,
+          "f1": 0.998
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5127,
+          "precision": 0.97,
+          "recall": 0.9946,
+          "f1": 0.9821
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 484.9
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9765,
+      "worst_f1": 0.9826,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44864,
+          "precision": 0.9996,
+          "recall": 0.9965,
+          "f1": 0.998
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5136,
+          "precision": 0.9696,
+          "recall": 0.996,
+          "f1": 0.9826
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 483.6
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-k1",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9575,
+      "worst_f1": 0.9684,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 45027,
+          "precision": 0.9962,
+          "recall": 0.9968,
+          "f1": 0.9965
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 4973,
+          "precision": 0.971,
+          "recall": 0.9658,
+          "f1": 0.9684
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 485.8
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9759,
+      "worst_f1": 0.9822,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44872,
+          "precision": 0.9994,
+          "recall": 0.9966,
+          "f1": 0.998
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5128,
+          "precision": 0.97,
+          "recall": 0.9948,
+          "f1": 0.9822
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 475.5
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9734,
+      "worst_f1": 0.9803,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44871,
+          "precision": 0.9992,
+          "recall": 0.9964,
+          "f1": 0.9978
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5129,
+          "precision": 0.968,
+          "recall": 0.993,
+          "f1": 0.9803
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 474.8
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-k2",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9755,
+      "worst_f1": 0.9819,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44879,
+          "precision": 0.9993,
+          "recall": 0.9966,
+          "f1": 0.9979
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5121,
+          "precision": 0.9703,
+          "recall": 0.9938,
+          "f1": 0.9819
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 475.0
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-ms",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9657,
+      "worst_f1": 0.9746,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44916,
+          "precision": 0.9981,
+          "recall": 0.9962,
+          "f1": 0.9971
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5084,
+          "precision": 0.9666,
+          "recall": 0.9828,
+          "f1": 0.9746
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 483.6
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-ms",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9657,
+      "worst_f1": 0.9746,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44916,
+          "precision": 0.9981,
+          "recall": 0.9962,
+          "f1": 0.9971
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5084,
+          "precision": 0.9666,
+          "recall": 0.9828,
+          "f1": 0.9746
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 486.2
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-ms",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9657,
+      "worst_f1": 0.9746,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44916,
+          "precision": 0.9981,
+          "recall": 0.9962,
+          "f1": 0.9971
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5084,
+          "precision": 0.9666,
+          "recall": 0.9828,
+          "f1": 0.9746
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 485.9
+    },
+    {
+      "case": "t90",
+      "arm": "HRi",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9656,
+      "worst_f1": 0.9745,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44913,
+          "precision": 0.9981,
+          "recall": 0.9962,
+          "f1": 0.9971
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5087,
+          "precision": 0.9662,
+          "recall": 0.983,
+          "f1": 0.9745
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9985
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9703
+        }
+      ],
+      "seconds": 485.5
+    },
+    {
+      "case": "t90",
+      "arm": "HRi",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.9656,
+      "worst_f1": 0.9746,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 44883,
+          "precision": 0.9984,
+          "recall": 0.9958,
+          "f1": 0.9971
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 5117,
+          "precision": 0.9635,
+          "recall": 0.986,
+          "f1": 0.9746
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9984
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9711
+        }
+      ],
+      "seconds": 486.7
+    },
+    {
+      "case": "t90",
+      "arm": "HRi",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": -0.0,
+      "worst_f1": 0.1683,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 24998,
+          "precision": 0.901,
+          "recall": 0.5005,
+          "f1": 0.6435
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 25002,
+          "precision": 0.101,
+          "recall": 0.5048,
+          "f1": 0.1683
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9508
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9077
+        }
+      ],
+      "seconds": 485.6
+    },
+    {
+      "case": "t90",
+      "arm": "HRt",
+      "seed": 0,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.8211,
+      "worst_f1": 0.8691,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 43688,
+          "precision": 0.9981,
+          "recall": 0.969,
+          "f1": 0.9833
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 6312,
+          "precision": 0.7788,
+          "recall": 0.9832,
+          "f1": 0.8691
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9986
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9673
+        }
+      ],
+      "seconds": 483.9
+    },
+    {
+      "case": "t90",
+      "arm": "HRt",
+      "seed": 1,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.8211,
+      "worst_f1": 0.8691,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 43688,
+          "precision": 0.9981,
+          "recall": 0.969,
+          "f1": 0.9833
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 6312,
+          "precision": 0.7788,
+          "recall": 0.9832,
+          "f1": 0.8691
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9986
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9673
+        }
+      ],
+      "seconds": 483.1
+    },
+    {
+      "case": "t90",
+      "arm": "HRt",
+      "seed": 2,
+      "poses": "none",
+      "k": 2,
+      "ari": 0.8211,
+      "worst_f1": 0.8691,
+      "states": [
+        {
+          "state": 0,
+          "protein": null,
+          "true": 45000,
+          "size": 43688,
+          "precision": 0.9981,
+          "recall": 0.969,
+          "f1": 0.9833
+        },
+        {
+          "state": 1,
+          "protein": null,
+          "true": 5000,
+          "size": 6312,
+          "precision": 0.7788,
+          "recall": 0.9832,
+          "f1": 0.8691
+        }
+      ],
+      "map_fsc_20_8": [
+        {
+          "state": 0,
+          "fsc_20_8": 0.9986
+        },
+        {
+          "state": 1,
+          "fsc_20_8": 0.9673
+        }
+      ],
+      "seconds": 484.5
+    },
+    {
+      "case": "f3",
+      "arm": "HRt-consensus-poses",
+      "seed": 0,
+      "poses": "consensus",
+      "k": 3,
+      "ari": 0.6791,
+      "worst_f1": 0.5348,
+      "states": [
+        {
+          "state": 0,
+          "protein": "50S",
+          "true": 30000,
+          "size": 33562,
+          "precision": 0.8921,
+          "recall": 0.998,
+          "f1": 0.9421
+        },
+        {
+          "state": 1,
+          "protein": "spike",
+          "true": 15000,
+          "size": 11001,
+          "precision": 0.8663,
+          "recall": 0.6353,
+          "f1": 0.733
+        },
+        {
+          "state": 2,
+          "protein": "TRPV1",
+          "true": 5000,
+          "size": 5437,
+          "precision": 0.5133,
+          "recall": 0.5582,
+          "f1": 0.5348
+        }
+      ],
+      "map_fsc_20_8": [],
+      "seconds": 90.3
+    }
+  ],
+  "start_maps": [
+    {
+      "case": "a90",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.998,
+          0.5254
+        ],
+        [
+          0.7708,
+          0.1656
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.7527
+        ],
+        [
+          0.7527,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9987,
+          0.2293
+        ],
+        [
+          0.9483,
+          0.1745
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9368
+        ],
+        [
+          0.9368,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-k1",
+      "seed": 2,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9977,
+          0.406
+        ],
+        [
+          0.3393,
+          0.099
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.3127
+        ],
+        [
+          0.3127,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9975,
+          0.2947
+        ],
+        [
+          0.9079,
+          0.2484
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.8741
+        ],
+        [
+          0.8741,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9977,
+          0.349
+        ],
+        [
+          0.224,
+          0.0413
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.19
+        ],
+        [
+          0.19,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-k2",
+      "seed": 2,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9967,
+          0.3999
+        ],
+        [
+          0.7118,
+          0.2589
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.6195
+        ],
+        [
+          0.6195,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "a90",
+      "arm": "HRi-ms",
+      "seed": null,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9985,
+          0.2508
+        ],
+        [
+          0.3999,
+          0.0961
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.3845
+        ],
+        [
+          0.3845,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "a90",
+      "arm": "HRi",
+      "seed": 0,
+      "maps": "initialmodel",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.998,
+          0.504
+        ],
+        [
+          0.9271,
+          0.2608
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9247
+        ],
+        [
+          0.9247,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "a90",
+      "arm": "HRi",
+      "seed": 1,
+      "maps": "initialmodel",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9985,
+          0.2508
+        ],
+        [
+          0.9269,
+          0.1797
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9226
+        ],
+        [
+          0.9226,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "a90",
+      "arm": "HRi",
+      "seed": 2,
+      "maps": "initialmodel",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9494,
+          0.3296
+        ],
+        [
+          0.3999,
+          0.0961
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.3729
+        ],
+        [
+          0.3729,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f3",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "spike",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.99,
+          0.0273,
+          0.009
+        ],
+        [
+          -0.017,
+          -0.0037,
+          -0.0363
+        ],
+        [
+          0.0001,
+          0.0028,
+          -0.0369
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.056,
+          0.1814
+        ],
+        [
+          0.056,
+          1.0,
+          0.042
+        ],
+        [
+          0.1814,
+          0.042,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f3",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "spike",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9903,
+          0.0232,
+          0.0216
+        ],
+        [
+          -0.0016,
+          0.0976,
+          -0.0314
+        ],
+        [
+          -0.0123,
+          -0.0066,
+          -0.0344
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.0198,
+          0.1871
+        ],
+        [
+          0.0198,
+          1.0,
+          0.0449
+        ],
+        [
+          0.1871,
+          0.0449,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f3",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "spike",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.0229,
+          0.7128,
+          0.0074
+        ],
+        [
+          0.9726,
+          0.0078,
+          0.0263
+        ],
+        [
+          0.9378,
+          0.0396,
+          0.0179
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.012,
+          0.0255
+        ],
+        [
+          0.012,
+          1.0,
+          0.9104
+        ],
+        [
+          0.0255,
+          0.9104,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f3",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "spike",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9905,
+          0.0264,
+          0.0145
+        ],
+        [
+          -0.0004,
+          -0.0015,
+          -0.0155
+        ],
+        [
+          -0.0037,
+          -0.0162,
+          -0.0437
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          -0.0021,
+          0.2191
+        ],
+        [
+          -0.0021,
+          1.0,
+          0.0225
+        ],
+        [
+          0.2191,
+          0.0225,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f3",
+      "arm": "HRi-ms",
+      "seed": null,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "spike",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9922,
+          0.0281,
+          0.0127
+        ],
+        [
+          -0.0035,
+          -0.0043,
+          -0.0213
+        ],
+        [
+          -0.0082,
+          0.0093,
+          -0.0243
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.2753,
+          0.5181
+        ],
+        [
+          0.2753,
+          1.0,
+          0.323
+        ],
+        [
+          0.5181,
+          0.323,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f3",
+      "arm": "HRi",
+      "seed": 0,
+      "maps": "initialmodel",
+      "truth": [
+        "50S",
+        "spike",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9914,
+          0.03,
+          0.0189
+        ],
+        [
+          -0.0082,
+          0.0093,
+          -0.0243
+        ],
+        [
+          0.9587,
+          0.0142,
+          0.0351
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.5197,
+          0.9467
+        ],
+        [
+          0.5197,
+          1.0,
+          0.0001
+        ],
+        [
+          0.9467,
+          0.0001,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f3",
+      "arm": "HRi",
+      "seed": 1,
+      "maps": "initialmodel",
+      "truth": [
+        "50S",
+        "spike",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9922,
+          0.0281,
+          0.0127
+        ],
+        [
+          -0.0029,
+          0.0176,
+          -0.0213
+        ],
+        [
+          -0.0035,
+          -0.0043,
+          -0.0213
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.5323,
+          0.2753
+        ],
+        [
+          0.5323,
+          1.0,
+          0.3175
+        ],
+        [
+          0.2753,
+          0.3175,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f3",
+      "arm": "HRi",
+      "seed": 2,
+      "maps": "initialmodel",
+      "truth": [
+        "50S",
+        "spike",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9936,
+          0.0324,
+          0.0161
+        ],
+        [
+          0.0045,
+          -0.0028,
+          -0.0223
+        ],
+        [
+          -0.0067,
+          0.0153,
+          -0.0009
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.5273,
+          0.5563
+        ],
+        [
+          0.5273,
+          1.0,
+          0.3999
+        ],
+        [
+          0.5563,
+          0.3999,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9926,
+          0.0156
+        ],
+        [
+          0.0133,
+          0.2164
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.0171
+        ],
+        [
+          0.0171,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.0314,
+          0.7614
+        ],
+        [
+          0.9819,
+          0.0215
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.0235
+        ],
+        [
+          0.0235,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-k1",
+      "seed": 2,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9924,
+          0.0126
+        ],
+        [
+          0.0121,
+          0.139
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.0267
+        ],
+        [
+          0.0267,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.0543,
+          0.9972
+        ],
+        [
+          0.98,
+          0.0222
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.0101
+        ],
+        [
+          0.0101,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.0153,
+          0.3329
+        ],
+        [
+          0.9822,
+          0.017
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.0101
+        ],
+        [
+          0.0101,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-k2",
+      "seed": 2,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.0051,
+          0.1631
+        ],
+        [
+          0.9824,
+          0.0228
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.0007
+        ],
+        [
+          0.0007,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f50",
+      "arm": "HRi-ms",
+      "seed": null,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.0069,
+          0.004
+        ],
+        [
+          0.0056,
+          0.2569
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.067
+        ],
+        [
+          0.067,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f50",
+      "arm": "HRi",
+      "seed": 0,
+      "maps": "initialmodel",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.0056,
+          0.2569
+        ],
+        [
+          0.9926,
+          0.0195
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.0079
+        ],
+        [
+          0.0079,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f50",
+      "arm": "HRi",
+      "seed": 1,
+      "maps": "initialmodel",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.0069,
+          0.004
+        ],
+        [
+          0.9924,
+          0.0159
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.4167
+        ],
+        [
+          0.4167,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f50",
+      "arm": "HRi",
+      "seed": 2,
+      "maps": "initialmodel",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.014,
+          0.1153
+        ],
+        [
+          0.9925,
+          0.0139
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.0074
+        ],
+        [
+          0.0074,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.995,
+          0.0132
+        ],
+        [
+          0.4886,
+          0.0135
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.4827
+        ],
+        [
+          0.4827,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9909,
+          0.0124
+        ],
+        [
+          0.5347,
+          0.0047
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.5276
+        ],
+        [
+          0.5276,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-k1",
+      "seed": 2,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.99,
+          0.0173
+        ],
+        [
+          0.538,
+          -0.003
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.5316
+        ],
+        [
+          0.5316,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9912,
+          0.0146
+        ],
+        [
+          -0.0102,
+          0.0187
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.3672
+        ],
+        [
+          0.3672,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9932,
+          0.0215
+        ],
+        [
+          0.5829,
+          0.008
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.5765
+        ],
+        [
+          0.5765,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-k2",
+      "seed": 2,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.989,
+          0.0246
+        ],
+        [
+          0.0021,
+          0.0052
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.3755
+        ],
+        [
+          0.3755,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f80",
+      "arm": "HRi-ms",
+      "seed": null,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9951,
+          0.0135
+        ],
+        [
+          0.5317,
+          0.0076
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.5268
+        ],
+        [
+          0.5268,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f80",
+      "arm": "HRi",
+      "seed": 0,
+      "maps": "initialmodel",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9951,
+          0.0145
+        ],
+        [
+          0.5744,
+          0.0178
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.5693
+        ],
+        [
+          0.5693,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f80",
+      "arm": "HRi",
+      "seed": 1,
+      "maps": "initialmodel",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9952,
+          0.0224
+        ],
+        [
+          0.6476,
+          -0.0064
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.6444
+        ],
+        [
+          0.6444,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f80",
+      "arm": "HRi",
+      "seed": 2,
+      "maps": "initialmodel",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9951,
+          0.0135
+        ],
+        [
+          0.5317,
+          0.0076
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.5268
+        ],
+        [
+          0.5268,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9842,
+          0.0177
+        ],
+        [
+          0.9838,
+          0.0228
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.964
+        ],
+        [
+          0.964,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9844,
+          0.0194
+        ],
+        [
+          0.984,
+          0.0265
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9639
+        ],
+        [
+          0.9639,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-k1",
+      "seed": 2,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9841,
+          0.0262
+        ],
+        [
+          0.9835,
+          0.0172
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9636
+        ],
+        [
+          0.9636,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9792,
+          0.0078
+        ],
+        [
+          0.9786,
+          0.023
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9546
+        ],
+        [
+          0.9546,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9799,
+          0.0098
+        ],
+        [
+          0.9775,
+          0.0225
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9539
+        ],
+        [
+          0.9539,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-k2",
+      "seed": 2,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9797,
+          0.0241
+        ],
+        [
+          0.9784,
+          0.0221
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9542
+        ],
+        [
+          0.9542,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f95",
+      "arm": "HRi-ms",
+      "seed": null,
+      "maps": "pick",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9899,
+          0.0166
+        ],
+        [
+          0.9889,
+          0.0166
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9743
+        ],
+        [
+          0.9743,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f95",
+      "arm": "HRi",
+      "seed": 0,
+      "maps": "initialmodel",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9899,
+          0.018
+        ],
+        [
+          0.9892,
+          0.0239
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9747
+        ],
+        [
+          0.9747,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f95",
+      "arm": "HRi",
+      "seed": 1,
+      "maps": "initialmodel",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.99,
+          0.0162
+        ],
+        [
+          0.9888,
+          0.0253
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9745
+        ],
+        [
+          0.9745,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "f95",
+      "arm": "HRi",
+      "seed": 2,
+      "maps": "initialmodel",
+      "truth": [
+        "50S",
+        "TRPV1"
+      ],
+      "fsc_vs_truth": [
+        [
+          0.9899,
+          0.0166
+        ],
+        [
+          0.9889,
+          0.0166
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9743
+        ],
+        [
+          0.9743,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9874,
+          0.811
+        ],
+        [
+          0.9682,
+          0.8718
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9487
+        ],
+        [
+          0.9487,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9848,
+          0.8132
+        ],
+        [
+          0.9767,
+          0.8445
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9581
+        ],
+        [
+          0.9581,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-k1",
+      "seed": 2,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9853,
+          0.8118
+        ],
+        [
+          0.9726,
+          0.861
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9532
+        ],
+        [
+          0.9532,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9763,
+          0.8302
+        ],
+        [
+          0.9779,
+          0.814
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9512
+        ],
+        [
+          0.9512,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.98,
+          0.807
+        ],
+        [
+          0.9714,
+          0.8375
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9487
+        ],
+        [
+          0.9487,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-k2",
+      "seed": 2,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9797,
+          0.8143
+        ],
+        [
+          0.9767,
+          0.8226
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9538
+        ],
+        [
+          0.9538,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "s90",
+      "arm": "HRi-ms",
+      "seed": null,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9932,
+          0.8132
+        ],
+        [
+          0.9724,
+          0.8733
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9591
+        ],
+        [
+          0.9591,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "s90",
+      "arm": "HRi",
+      "seed": 0,
+      "maps": "initialmodel",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9932,
+          0.8132
+        ],
+        [
+          0.9724,
+          0.8733
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9591
+        ],
+        [
+          0.9591,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "s90",
+      "arm": "HRi",
+      "seed": 1,
+      "maps": "initialmodel",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9925,
+          0.814
+        ],
+        [
+          0.9772,
+          0.8666
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9646
+        ],
+        [
+          0.9646,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "s90",
+      "arm": "HRi",
+      "seed": 2,
+      "maps": "initialmodel",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9895,
+          0.8275
+        ],
+        [
+          0.9864,
+          0.8398
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9735
+        ],
+        [
+          0.9735,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-k1",
+      "seed": 0,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9963,
+          0.7719
+        ],
+        [
+          0.7839,
+          0.9579
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.7683
+        ],
+        [
+          0.7683,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-k1",
+      "seed": 1,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9964,
+          0.7685
+        ],
+        [
+          0.9397,
+          0.9051
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9318
+        ],
+        [
+          0.9318,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-k1",
+      "seed": 2,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9964,
+          0.7727
+        ],
+        [
+          0.3622,
+          0.4368
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.3051
+        ],
+        [
+          0.3051,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-k2",
+      "seed": 0,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9942,
+          0.7697
+        ],
+        [
+          0.7659,
+          0.9582
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.7484
+        ],
+        [
+          0.7484,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-k2",
+      "seed": 1,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.994,
+          0.7699
+        ],
+        [
+          0.7254,
+          0.9062
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.7062
+        ],
+        [
+          0.7062,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-k2",
+      "seed": 2,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9939,
+          0.7667
+        ],
+        [
+          0.9067,
+          0.9268
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.8943
+        ],
+        [
+          0.8943,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "t90",
+      "arm": "HRi-ms",
+      "seed": null,
+      "maps": "pick",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9963,
+          0.7864
+        ],
+        [
+          0.9952,
+          0.7925
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9921
+        ],
+        [
+          0.9921,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "t90",
+      "arm": "HRi",
+      "seed": 0,
+      "maps": "initialmodel",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9963,
+          0.7864
+        ],
+        [
+          0.9952,
+          0.7925
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9921
+        ],
+        [
+          0.9921,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "t90",
+      "arm": "HRi",
+      "seed": 1,
+      "maps": "initialmodel",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9968,
+          0.773
+        ],
+        [
+          0.9951,
+          0.7962
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9919
+        ],
+        [
+          0.9919,
+          1.0
+        ]
+      ]
+    },
+    {
+      "case": "t90",
+      "arm": "HRi",
+      "seed": 2,
+      "maps": "initialmodel",
+      "truth": null,
+      "fsc_vs_truth": [
+        [
+          0.9953,
+          0.792
+        ],
+        [
+          0.9952,
+          0.7954
+        ]
+      ],
+      "similarity": [
+        [
+          1.0,
+          0.9921
+        ],
+        [
+          0.9921,
+          1.0
+        ]
+      ]
+    }
+  ],
+  "threshold": {
+    "groups": {
+      "duplicates_in_fold_mixtures (f95, f3; label duplicate)": {
+        "n": 12,
+        "min": 0.9104,
+        "max": 0.9747
+      },
+      "f80_second_map_vs_50S (label duplicate)": {
+        "n": 7,
+        "min": 0.5268,
+        "max": 0.6444
+      },
+      "duplicates_of_one_state (s90, a90, t90; label duplicate)": {
+        "n": 21,
+        "min": 0.6195,
+        "max": 0.9921
+      },
+      "different_proteins_true_maps": {
+        "n": 4,
+        "min": 0.0139,
+        "max": 0.0355
+      },
+      "different_proteins_start_maps (label distinct)": {
+        "n": 4,
+        "min": 0.0101,
+        "max": 0.0255
+      },
+      "two_states_of_one_fold_true_maps": {
+        "n": 7,
+        "min": 0.2863,
+        "max": 0.933
+      },
+      "two_states_of_one_fold_start_maps (label distinct)": {
+        "n": 4,
+        "min": 0.7062,
+        "max": 0.8943
+      },
+      "map_vs_its_decoy": {
+        "n": 19,
+        "min": -0.0139,
+        "max": 0.0389
+      }
+    },
+    "start_map_pairs": [
+      {
+        "case": "a90",
+        "arm": "HRi-k1",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.7527,
+        "best_truth_fsc": [
+          0.998,
+          0.771
+        ]
+      },
+      {
+        "case": "a90",
+        "arm": "HRi-k1",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9368,
+        "best_truth_fsc": [
+          0.999,
+          0.948
+        ]
+      },
+      {
+        "case": "a90",
+        "arm": "HRi-k1",
+        "seed": 2,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.3127,
+        "best_truth_fsc": [
+          0.998,
+          0.339
+        ]
+      },
+      {
+        "case": "a90",
+        "arm": "HRi-k2",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.8741,
+        "best_truth_fsc": [
+          0.998,
+          0.908
+        ]
+      },
+      {
+        "case": "a90",
+        "arm": "HRi-k2",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.19,
+        "best_truth_fsc": [
+          0.998,
+          0.224
+        ]
+      },
+      {
+        "case": "a90",
+        "arm": "HRi-k2",
+        "seed": 2,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.6195,
+        "best_truth_fsc": [
+          0.997,
+          0.712
+        ]
+      },
+      {
+        "case": "a90",
+        "arm": "HRi-ms",
+        "seed": null,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.3845,
+        "best_truth_fsc": [
+          0.999,
+          0.4
+        ]
+      },
+      {
+        "case": "a90",
+        "arm": "HRi",
+        "seed": 0,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9247,
+        "best_truth_fsc": [
+          0.998,
+          0.927
+        ]
+      },
+      {
+        "case": "a90",
+        "arm": "HRi",
+        "seed": 1,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9226,
+        "best_truth_fsc": [
+          0.999,
+          0.927
+        ]
+      },
+      {
+        "case": "a90",
+        "arm": "HRi",
+        "seed": 2,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.3729,
+        "best_truth_fsc": [
+          0.949,
+          0.4
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-k1",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.056,
+        "best_truth_fsc": [
+          0.99,
+          -0.004
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-k1",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.1814,
+        "best_truth_fsc": [
+          0.99,
+          0.003
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-k1",
+        "seed": 0,
+        "maps": "pick",
+        "i": 1,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.042,
+        "best_truth_fsc": [
+          -0.004,
+          0.003
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-k1",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.0198,
+        "best_truth_fsc": [
+          0.99,
+          0.098
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-k1",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.1871,
+        "best_truth_fsc": [
+          0.99,
+          -0.007
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-k1",
+        "seed": 1,
+        "maps": "pick",
+        "i": 1,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.0449,
+        "best_truth_fsc": [
+          0.098,
+          -0.007
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-k2",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "distinct",
+        "fsc_20_8": 0.012,
+        "best_truth_fsc": [
+          0.713,
+          0.973
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-k2",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 2,
+        "label": "distinct",
+        "fsc_20_8": 0.0255,
+        "best_truth_fsc": [
+          0.713,
+          0.938
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-k2",
+        "seed": 0,
+        "maps": "pick",
+        "i": 1,
+        "j": 2,
+        "label": "duplicate",
+        "fsc_20_8": 0.9104,
+        "best_truth_fsc": [
+          0.973,
+          0.938
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-k2",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": -0.0021,
+        "best_truth_fsc": [
+          0.991,
+          -0.0
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-k2",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.2191,
+        "best_truth_fsc": [
+          0.991,
+          -0.004
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-k2",
+        "seed": 1,
+        "maps": "pick",
+        "i": 1,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.0225,
+        "best_truth_fsc": [
+          -0.0,
+          -0.004
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-ms",
+        "seed": null,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.2753,
+        "best_truth_fsc": [
+          0.992,
+          -0.004
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-ms",
+        "seed": null,
+        "maps": "pick",
+        "i": 0,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.5181,
+        "best_truth_fsc": [
+          0.992,
+          0.009
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi-ms",
+        "seed": null,
+        "maps": "pick",
+        "i": 1,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.323,
+        "best_truth_fsc": [
+          -0.004,
+          0.009
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi",
+        "seed": 0,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.5197,
+        "best_truth_fsc": [
+          0.991,
+          0.009
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi",
+        "seed": 0,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 2,
+        "label": "duplicate",
+        "fsc_20_8": 0.9467,
+        "best_truth_fsc": [
+          0.991,
+          0.959
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi",
+        "seed": 0,
+        "maps": "initialmodel",
+        "i": 1,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.0001,
+        "best_truth_fsc": [
+          0.009,
+          0.959
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi",
+        "seed": 1,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.5323,
+        "best_truth_fsc": [
+          0.992,
+          0.018
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi",
+        "seed": 1,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.2753,
+        "best_truth_fsc": [
+          0.992,
+          -0.004
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi",
+        "seed": 1,
+        "maps": "initialmodel",
+        "i": 1,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.3175,
+        "best_truth_fsc": [
+          0.018,
+          -0.004
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi",
+        "seed": 2,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.5273,
+        "best_truth_fsc": [
+          0.994,
+          0.004
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi",
+        "seed": 2,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.5563,
+        "best_truth_fsc": [
+          0.994,
+          0.015
+        ]
+      },
+      {
+        "case": "f3",
+        "arm": "HRi",
+        "seed": 2,
+        "maps": "initialmodel",
+        "i": 1,
+        "j": 2,
+        "label": "unmatched",
+        "fsc_20_8": 0.3999,
+        "best_truth_fsc": [
+          0.004,
+          0.015
+        ]
+      },
+      {
+        "case": "f50",
+        "arm": "HRi-k1",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.0171,
+        "best_truth_fsc": [
+          0.993,
+          0.216
+        ]
+      },
+      {
+        "case": "f50",
+        "arm": "HRi-k1",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "distinct",
+        "fsc_20_8": 0.0235,
+        "best_truth_fsc": [
+          0.761,
+          0.982
+        ]
+      },
+      {
+        "case": "f50",
+        "arm": "HRi-k1",
+        "seed": 2,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.0267,
+        "best_truth_fsc": [
+          0.992,
+          0.139
+        ]
+      },
+      {
+        "case": "f50",
+        "arm": "HRi-k2",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "distinct",
+        "fsc_20_8": 0.0101,
+        "best_truth_fsc": [
+          0.997,
+          0.98
+        ]
+      },
+      {
+        "case": "f50",
+        "arm": "HRi-k2",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.0101,
+        "best_truth_fsc": [
+          0.333,
+          0.982
+        ]
+      },
+      {
+        "case": "f50",
+        "arm": "HRi-k2",
+        "seed": 2,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.0007,
+        "best_truth_fsc": [
+          0.163,
+          0.982
+        ]
+      },
+      {
+        "case": "f50",
+        "arm": "HRi-ms",
+        "seed": null,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.067,
+        "best_truth_fsc": [
+          0.007,
+          0.257
+        ]
+      },
+      {
+        "case": "f50",
+        "arm": "HRi",
+        "seed": 0,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.0079,
+        "best_truth_fsc": [
+          0.257,
+          0.993
+        ]
+      },
+      {
+        "case": "f50",
+        "arm": "HRi",
+        "seed": 1,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.4167,
+        "best_truth_fsc": [
+          0.007,
+          0.992
+        ]
+      },
+      {
+        "case": "f50",
+        "arm": "HRi",
+        "seed": 2,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.0074,
+        "best_truth_fsc": [
+          0.115,
+          0.993
+        ]
+      },
+      {
+        "case": "f80",
+        "arm": "HRi-k1",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.4827,
+        "best_truth_fsc": [
+          0.995,
+          0.489
+        ]
+      },
+      {
+        "case": "f80",
+        "arm": "HRi-k1",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.5276,
+        "best_truth_fsc": [
+          0.991,
+          0.535
+        ]
+      },
+      {
+        "case": "f80",
+        "arm": "HRi-k1",
+        "seed": 2,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.5316,
+        "best_truth_fsc": [
+          0.99,
+          0.538
+        ]
+      },
+      {
+        "case": "f80",
+        "arm": "HRi-k2",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.3672,
+        "best_truth_fsc": [
+          0.991,
+          0.019
+        ]
+      },
+      {
+        "case": "f80",
+        "arm": "HRi-k2",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.5765,
+        "best_truth_fsc": [
+          0.993,
+          0.583
+        ]
+      },
+      {
+        "case": "f80",
+        "arm": "HRi-k2",
+        "seed": 2,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.3755,
+        "best_truth_fsc": [
+          0.989,
+          0.005
+        ]
+      },
+      {
+        "case": "f80",
+        "arm": "HRi-ms",
+        "seed": null,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.5268,
+        "best_truth_fsc": [
+          0.995,
+          0.532
+        ]
+      },
+      {
+        "case": "f80",
+        "arm": "HRi",
+        "seed": 0,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.5693,
+        "best_truth_fsc": [
+          0.995,
+          0.574
+        ]
+      },
+      {
+        "case": "f80",
+        "arm": "HRi",
+        "seed": 1,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.6444,
+        "best_truth_fsc": [
+          0.995,
+          0.648
+        ]
+      },
+      {
+        "case": "f80",
+        "arm": "HRi",
+        "seed": 2,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.5268,
+        "best_truth_fsc": [
+          0.995,
+          0.532
+        ]
+      },
+      {
+        "case": "f95",
+        "arm": "HRi-k1",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.964,
+        "best_truth_fsc": [
+          0.984,
+          0.984
+        ]
+      },
+      {
+        "case": "f95",
+        "arm": "HRi-k1",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9639,
+        "best_truth_fsc": [
+          0.984,
+          0.984
+        ]
+      },
+      {
+        "case": "f95",
+        "arm": "HRi-k1",
+        "seed": 2,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9636,
+        "best_truth_fsc": [
+          0.984,
+          0.984
+        ]
+      },
+      {
+        "case": "f95",
+        "arm": "HRi-k2",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9546,
+        "best_truth_fsc": [
+          0.979,
+          0.979
+        ]
+      },
+      {
+        "case": "f95",
+        "arm": "HRi-k2",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9539,
+        "best_truth_fsc": [
+          0.98,
+          0.978
+        ]
+      },
+      {
+        "case": "f95",
+        "arm": "HRi-k2",
+        "seed": 2,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9542,
+        "best_truth_fsc": [
+          0.98,
+          0.978
+        ]
+      },
+      {
+        "case": "f95",
+        "arm": "HRi-ms",
+        "seed": null,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9743,
+        "best_truth_fsc": [
+          0.99,
+          0.989
+        ]
+      },
+      {
+        "case": "f95",
+        "arm": "HRi",
+        "seed": 0,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9747,
+        "best_truth_fsc": [
+          0.99,
+          0.989
+        ]
+      },
+      {
+        "case": "f95",
+        "arm": "HRi",
+        "seed": 1,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9745,
+        "best_truth_fsc": [
+          0.99,
+          0.989
+        ]
+      },
+      {
+        "case": "f95",
+        "arm": "HRi",
+        "seed": 2,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9743,
+        "best_truth_fsc": [
+          0.99,
+          0.989
+        ]
+      },
+      {
+        "case": "s90",
+        "arm": "HRi-k1",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9487,
+        "best_truth_fsc": [
+          0.987,
+          0.968
+        ]
+      },
+      {
+        "case": "s90",
+        "arm": "HRi-k1",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9581,
+        "best_truth_fsc": [
+          0.985,
+          0.977
+        ]
+      },
+      {
+        "case": "s90",
+        "arm": "HRi-k1",
+        "seed": 2,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9532,
+        "best_truth_fsc": [
+          0.985,
+          0.973
+        ]
+      },
+      {
+        "case": "s90",
+        "arm": "HRi-k2",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9512,
+        "best_truth_fsc": [
+          0.976,
+          0.978
+        ]
+      },
+      {
+        "case": "s90",
+        "arm": "HRi-k2",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9487,
+        "best_truth_fsc": [
+          0.98,
+          0.971
+        ]
+      },
+      {
+        "case": "s90",
+        "arm": "HRi-k2",
+        "seed": 2,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9538,
+        "best_truth_fsc": [
+          0.98,
+          0.977
+        ]
+      },
+      {
+        "case": "s90",
+        "arm": "HRi-ms",
+        "seed": null,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9591,
+        "best_truth_fsc": [
+          0.993,
+          0.972
+        ]
+      },
+      {
+        "case": "s90",
+        "arm": "HRi",
+        "seed": 0,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9591,
+        "best_truth_fsc": [
+          0.993,
+          0.972
+        ]
+      },
+      {
+        "case": "s90",
+        "arm": "HRi",
+        "seed": 1,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9646,
+        "best_truth_fsc": [
+          0.993,
+          0.977
+        ]
+      },
+      {
+        "case": "s90",
+        "arm": "HRi",
+        "seed": 2,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9735,
+        "best_truth_fsc": [
+          0.99,
+          0.986
+        ]
+      },
+      {
+        "case": "t90",
+        "arm": "HRi-k1",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "distinct",
+        "fsc_20_8": 0.7683,
+        "best_truth_fsc": [
+          0.996,
+          0.958
+        ]
+      },
+      {
+        "case": "t90",
+        "arm": "HRi-k1",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9318,
+        "best_truth_fsc": [
+          0.996,
+          0.94
+        ]
+      },
+      {
+        "case": "t90",
+        "arm": "HRi-k1",
+        "seed": 2,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "unmatched",
+        "fsc_20_8": 0.3051,
+        "best_truth_fsc": [
+          0.996,
+          0.437
+        ]
+      },
+      {
+        "case": "t90",
+        "arm": "HRi-k2",
+        "seed": 0,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "distinct",
+        "fsc_20_8": 0.7484,
+        "best_truth_fsc": [
+          0.994,
+          0.958
+        ]
+      },
+      {
+        "case": "t90",
+        "arm": "HRi-k2",
+        "seed": 1,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "distinct",
+        "fsc_20_8": 0.7062,
+        "best_truth_fsc": [
+          0.994,
+          0.906
+        ]
+      },
+      {
+        "case": "t90",
+        "arm": "HRi-k2",
+        "seed": 2,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "distinct",
+        "fsc_20_8": 0.8943,
+        "best_truth_fsc": [
+          0.994,
+          0.927
+        ]
+      },
+      {
+        "case": "t90",
+        "arm": "HRi-ms",
+        "seed": null,
+        "maps": "pick",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9921,
+        "best_truth_fsc": [
+          0.996,
+          0.995
+        ]
+      },
+      {
+        "case": "t90",
+        "arm": "HRi",
+        "seed": 0,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9921,
+        "best_truth_fsc": [
+          0.996,
+          0.995
+        ]
+      },
+      {
+        "case": "t90",
+        "arm": "HRi",
+        "seed": 1,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9919,
+        "best_truth_fsc": [
+          0.997,
+          0.995
+        ]
+      },
+      {
+        "case": "t90",
+        "arm": "HRi",
+        "seed": 2,
+        "maps": "initialmodel",
+        "i": 0,
+        "j": 1,
+        "label": "duplicate",
+        "fsc_20_8": 0.9921,
+        "best_truth_fsc": [
+          0.995,
+          0.995
+        ]
+      }
+    ],
+    "true_map_pairs": [
+      {
+        "case": "f3",
+        "i": 0,
+        "j": 1,
+        "fsc_20_8": 0.0244,
+        "proteins": [
+          "50S",
+          "spike",
+          "TRPV1"
+        ]
+      },
+      {
+        "case": "f3",
+        "i": 0,
+        "j": 2,
+        "fsc_20_8": 0.0139,
+        "proteins": [
+          "50S",
+          "spike",
+          "TRPV1"
+        ]
+      },
+      {
+        "case": "f3",
+        "i": 1,
+        "j": 2,
+        "fsc_20_8": 0.0355,
+        "proteins": [
+          "50S",
+          "spike",
+          "TRPV1"
+        ]
+      },
+      {
+        "case": "f50",
+        "i": 0,
+        "j": 1,
+        "fsc_20_8": 0.0139,
+        "proteins": [
+          "50S",
+          "TRPV1"
+        ]
+      },
+      {
+        "case": "s90",
+        "i": 0,
+        "j": 1,
+        "fsc_20_8": 0.813,
+        "proteins": null
+      },
+      {
+        "case": "a90",
+        "i": 0,
+        "j": 1,
+        "fsc_20_8": 0.2863,
+        "proteins": null
+      },
+      {
+        "case": "t90",
+        "i": 0,
+        "j": 1,
+        "fsc_20_8": 0.7546,
+        "proteins": null
+      },
+      {
+        "case": "r90",
+        "i": 0,
+        "j": 1,
+        "fsc_20_8": 0.7936,
+        "proteins": null
+      },
+      {
+        "case": "r97",
+        "i": 0,
+        "j": 1,
+        "fsc_20_8": 0.7936,
+        "proteins": null
+      },
+      {
+        "case": "h95",
+        "i": 0,
+        "j": 1,
+        "fsc_20_8": 0.933,
+        "proteins": null
+      },
+      {
+        "case": "a97",
+        "i": 0,
+        "j": 1,
+        "fsc_20_8": 0.2863,
+        "proteins": null
+      }
+    ],
+    "map_vs_decoy": [
+      {
+        "case": "f3",
+        "state": 0,
+        "fsc_20_8": 0.0018
+      },
+      {
+        "case": "f3",
+        "state": 1,
+        "fsc_20_8": 0.0242
+      },
+      {
+        "case": "f3",
+        "state": 2,
+        "fsc_20_8": 0.0268
+      },
+      {
+        "case": "f50",
+        "state": 0,
+        "fsc_20_8": 0.0018
+      },
+      {
+        "case": "f50",
+        "state": 1,
+        "fsc_20_8": 0.0268
+      },
+      {
+        "case": "s90",
+        "state": 0,
+        "fsc_20_8": 0.0002
+      },
+      {
+        "case": "s90",
+        "state": 1,
+        "fsc_20_8": 0.0009
+      },
+      {
+        "case": "a90",
+        "state": 0,
+        "fsc_20_8": -0.0139
+      },
+      {
+        "case": "a90",
+        "state": 1,
+        "fsc_20_8": 0.0057
+      },
+      {
+        "case": "t90",
+        "state": 0,
+        "fsc_20_8": 0.0389
+      },
+      {
+        "case": "t90",
+        "state": 1,
+        "fsc_20_8": 0.0256
+      },
+      {
+        "case": "r90",
+        "state": 0,
+        "fsc_20_8": 0.0156
+      },
+      {
+        "case": "r90",
+        "state": 1,
+        "fsc_20_8": 0.0037
+      },
+      {
+        "case": "r97",
+        "state": 0,
+        "fsc_20_8": 0.0156
+      },
+      {
+        "case": "r97",
+        "state": 1,
+        "fsc_20_8": 0.0037
+      },
+      {
+        "case": "h95",
+        "state": 0,
+        "fsc_20_8": 0.0116
+      },
+      {
+        "case": "h95",
+        "state": 1,
+        "fsc_20_8": -0.0005
+      },
+      {
+        "case": "a97",
+        "state": 0,
+        "fsc_20_8": -0.0139
+      },
+      {
+        "case": "a97",
+        "state": 1,
+        "fsc_20_8": 0.0057
+      }
+    ]
+  }
+}

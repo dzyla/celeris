@@ -3,7 +3,7 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""HeteroRefine job: settings, helical classes, the focus checks, decoy maps, run_hetero_refine. Moved from jobs.py;
+"""HeteroRefine job: settings, helical classes, the half-set checks, decoy maps, run_hetero_refine. Moved from jobs.py;
 celeris.jobs re-exports every name.
 """
 from __future__ import annotations
@@ -20,6 +20,7 @@ import torch
 from . import gpu
 from . import validation as vl
 from .engine import release_cache
+from . import maputil
 from .maputil import kgrid3
 from .refinecore import RefineCore, engine_args, several_models_unsupported
 from .jobspec import params_of, settings_of
@@ -31,7 +32,7 @@ from .jobs_sources import (
 from .jobs_report import _scale_to_data, refinement_report, search_scale, search_scale_note
 from .jobs_initial import _sharpen_job_maps, solvent_mask_summary, write_class_fsc
 from .jobs_refine3d import (
-    _helical_summary, _posed_particles, _reference_map, helical_poses, helix_jobs, load_mask, map_to_box, mask_jobs,
+    _helical_summary, _posed_particles, _reference_map, helical_poses, helix_jobs, map_to_box, mask_jobs,
     search_limits_warnings, solvent_mask_arg
 )
 
@@ -43,9 +44,17 @@ class HeteroRefineSettings(RefineCore):
     # references, local regularisation, several poses per particle, the soft final iteration, noise per micrograph)
     # act in the per-class refinement after the classification (class_refine_iters); without it they are refused
     # when the job is made (hetero_refine_job). The Ewald correction: its sign test and per-class maps are not written.
-    UNSUPPORTED: ClassVar[dict] = {"ewald": "not with several classes"}
+    # Evidence behind the help below: particle_scale off - with decoy classes the scale let them take the real class's
+    # particles (HCN1 39k, references map + 2 decoys, one run: real class 31.6k -> 9.2k); subpixel off - no gain
+    # measured per class (HCN1 with 2 decoys: 31.5k, 6.4 A either way; the classes align at the worst class's
+    # resolution, ~20 A there); decoys - on 153k unselected particles, references (ab initio map, decoy, decoy)
+    # gathered most of the particles that fit the map (MapScore) in one class, three copies of the map (a start now
+    # refused) spread them over all three classes.
+    UNSUPPORTED: ClassVar[dict] = {"ewald": "not with several classes",
+                                   # (no mode starts from the input poses: records/benchmarks/hetero-folds.md)
+                                   "prior_deg": "every particle searches every map anew: the input poses are not used",
+                                   "prior_a": "every particle searches every map anew: the input poses are not used"}
     VERSION: ClassVar[int] = 7      # 2: search_new (older jobs: off, as they ran - migrate)
-                                    # 6: start (older jobs: "references", as they ran)
                                     # 3: min_step_deg "auto" (older jobs without it: 0.5, as they ran)
                                     # 4: particle_weights (older jobs: off, as they ran)
                                     # 5: particle_weights_from_a 8 -> 4 A (older jobs: 8, as they were made)
@@ -56,36 +65,32 @@ class HeteroRefineSettings(RefineCore):
                                     # maps, at its own resolution (in the classification every class aligns at the worst
                                     # class's) and with every one-model core setting. 0: off. Not with soft classes or
                                     # helical classes
-    particle_scale: bool = False    # off here: with decoy classes the scale let them take the real class's particles
-                                    # (HCN1 39k, references map + 2 decoys, one run: real class 31.6k -> 9.2k)
-    subpixel: bool = False          # off here: no gain measured per class (HCN1 with 2 decoys: 31.5k, 6.4 A either way -
-                                    # the classes align at the worst class's resolution, ~20 A there)
-    references: tuple = ()          # maps, one per class: job numbers ("12") or "job:class" ("25:2" = InitialModel
-                                    # model 2, "30:3" = HeteroRefine class 3); a reference can be given several times;
+    particle_scale: bool = False    # off here: with decoy classes the scale lets them take the real class's particles
+    subpixel: bool = False          # off here: no gain was measured per class (the classes align at the worst class's
+                                    # resolution)
+    references: tuple = ()          # different maps, one per class: job numbers ("12") or "job:class" ("25:2" =
+                                    # InitialModel model 2, "30:3" = HeteroRefine class 3); a map given twice is
+                                    # refused (for K maps of one data set make an InitialModel with K classes);
                                     # "decoy": a junk class (a decoy reference) - the first map with
                                     # its phases randomised beyond decoy_res_a (its size and power, no structure), so
-                                    # particles that fit no structure gather there; use with global_search. Which
+                                    # particles that fit no structure gather there. Which
                                     # class ends up clean is decided by the data, not by the reference it started
-                                    # from: judge the classes by their maps and resolution. On a data set of
-                                    # 153k unselected particles, references (ab initio map, decoy, decoy) gathered most of
-                                    # the particles that fit the map (MapScore) in one class; three copies of the map
-                                    # instead spread them over all three classes.
+                                    # from: judge the classes by their maps and resolution.
                                     # "lattice" (helical classification): a cylinder carrying that class's helical
                                     # lattice (its helical_rise_a / helical_twist_deg; no map needed)
     sym: str = "C1"                 # point-group symmetry, the user's choice
     n_iter: int = 12                # iterations
     res_start_a: float = 20.0       # first alignment / comparison resolution
-    global_search: bool = True      # first iteration: every class searches all orientations (references in their own
-                                    # frames, e.g. separate ab initio runs); off: all start from the poses' orientation.
-                                    # Without poses (2D-selected particles) required: every particle searches all
-                                    # orientations and shifts (up to a tenth of the particle diameter from the
-                                    # extraction centre) against every reference, and starts in the class it fits best
+    global_search: bool = True      # first iteration: every particle searches all orientations and shifts (up to a
+                                    # tenth of the particle diameter from the extraction centre) against every
+                                    # reference, and starts in the class it fits best; the input poses are used only
+                                    # by helical classes (searched within the helical priors from them). Off only for
+                                    # helical classes, which then start from the poses' orientation
     global_res_a: float = 15.0      # resolution of that search (A)
-    search_new: bool = False        # particles of the particles job without any pose in the poses job join (zero pose
-                                    # and shift; the global search gives them their poses: needs global_search), as
-                                    # Refine3D's. Set True when made on an InitialModel that drew max_particles of its
-                                    # input at random, unless given (jobinputs.make_drawn / apply); limited as
-                                    # Refine3D's (jobinputs.model_input_scope)
+    search_new: bool = False        # made on an InitialModel that drew max_particles of its input at random: every
+                                    # particle of that input, not only the drawn ones (every particle searches all
+                                    # orientations anyway). Set True then, unless given (jobinputs.make_drawn / apply);
+                                    # limited as Refine3D's (jobinputs.model_input_scope). Not with helical classes
 
     @classmethod
     def migrate(cls, params: dict, from_version: int) -> dict:
@@ -101,10 +106,7 @@ class HeteroRefineSettings(RefineCore):
         if from_version < 5 and params.get("particle_weights"):   # (only a job with weights on uses it)
             params.setdefault("particle_weights_from_a", 8.0)
         if from_version < 6:
-            params.setdefault("start", "references")
-            params.setdefault("class_prior", False)
             params.setdefault("class_diff", False)
-            params.setdefault("final_classes", False)
         return params
     limit_tilt_deg: float = 0.0     # view directions searched, as Refine3D's (0: the whole sphere;
                                     # X > 0 side views, tilt X - 180 - X, X < 0 top and bottom views), in each class's
@@ -120,49 +122,16 @@ class HeteroRefineSettings(RefineCore):
                                     # every class)
     mask_tighten: str = "off"       # with mask "auto": how each class's dynamic mask follows its resolution (as Refine3D's;
                                     # masking.tighten_settings: off / edges / peak / peak_edges)
-    focus_mask: str = ""            # focused classification: a MaskCreate job / .mrc path of the region whose states are
-                                    # classified. Outside it every class's reference is the classes' mean (weighted by
-                                    # their particles), so the classes compete for a particle only inside it while each
-                                    # particle is still aligned on the whole map (mask stays the alignment mask). Use with
-                                    # global_search off and references from a focused Class3D ("job:class"); prior_deg /
-                                    # prior_a keep the poses near the consensus, relax_sym (the user's symmetry) lets a
-                                    # class take another copy of the pose. Empty: the whole map
-    rescue_iters: tuple = ()        # with focus_mask: iterations (1-based) that search the worst-fitting rescue_frac of
-                                    # the particles again over all orientations and a wide shift range against their
-                                    # class's reference (Refine3D's rescue); a pose that fits clearly better after
-                                    # polishing replaces the old one in every class (the classes share the map outside
-                                    # the mask). Empty: off
-    rescue_frac: float = 1.0        # ... share of the worst-fitting particles each rescue searches
-    seed: int = 0                   # random seed (noise added to repeated references)
-    start: str = "auto"             # where the classes start: "references" (the maps given, low-passed to res_start_a);
-                                    # "classes" (a 3D classification at the poses - Class3D's start and E-step at
-                                    # start_res_a - gives each class its map and particles; the references only set K;
-                                    # no global search, the refinement from start_res_a; needs poses); "auto": "classes"
-                                    # when every reference is the same map and the poses come from a job, "references"
-                                    # without poses (K copies of one map differ
-                                    # by noise only: the first E-step split the heterogeneity benchmark's mixtures by
-                                    # noise, ARI 0.000 - 0.006), else "references"
-    class_prior: bool = True        # with start classes: each particle's class by its fit plus the log of the classes'
-                                    # shares (their populations as the prior, as Class3D's E-step); off (and with the
-                                    # references as given): by the fit alone, which lets a small class gather particles
-                                    # that fit no class well
-    final_classes: bool = True      # with start classes: at the end the start classification's classes, maps, halves
-                                    # and FSCs with the input poses (HETERO_FINAL_CHOICE: the refined poses' Class3D
-                                    # partition chosen by held-out fit: research only).
-                                    # Not with helical classes, a focus mask, soft, drop_frac, a view limit or a set mask;
-                                    # without poses there are no start classes, so it does not apply
+    seed: int = 0                   # random seed (the decoys' random phases, the small noise added to starting maps
+                                    # and the helical starting rotations)
     class_diff: bool = False        # each class's reference = the classes' mean + its difference from the mean filtered by
                                     # that difference's own half-set FSC (Class3D's diff_filter); off: the classes' half
                                     # maps (not FSC-weighted with several classes)
-    start_res_a: float = 8.0        # ... the start classification's E-step resolution (A), also the refinement's first
-                                    # alignment resolution
     decoy_res_a: float = 30.0       # "decoy" references keep the first reference only to this resolution (A)
     check_halves: bool = True       # say whether the class differences are in the data: each gold-standard half set is
                                     # classified by its own references only, so the class maps' differences from their
                                     # mean, correlated between the halves beyond the start resolution, are ~0 for a split
-                                    # of one population by noise and well above it for a real one (no extra run). With
-                                    # final_classes: Class3D's check - each half set classified again on its own at
-                                    # start_res_a (two more classifications)
+                                    # of one population by noise and well above it for a real one (no extra run)
 
     # ---- helical classification (filament segments; docs/guide-helical.md): every class its own screw symmetry
     helix: int = 0                  # a HelicalSymmetry (or older HelicalIndex / Scan / Search) job whose chosen
@@ -197,30 +166,83 @@ CLASS_REFINE_MIN = 2000     # HeteroRefine class_refine_iters: classes with fewe
 #                             of it) keep the classification's map
 
 
-def check_hetero_refine(s) -> None:
-    """HeteroRefine's settings-only refusals that need no references (hetero_refine_job; an edit in place)."""
+def check_hetero_refine(s, project=None) -> None:
+    """HeteroRefine's settings refusals (hetero_refine_job, check_job, an edit in place, and the run itself); with the
+    project, references naming one job differently ("12", "012", its folder name) count as one map."""
     from .jobs_refine3d import regulariser_refusal
     regulariser_refusal(s)
-    if not float(getattr(s, "start_res_a", 8.0) or 0) > 0:
-        raise ValueError("start_res_a: the start classification's resolution (A), above 0")
-    if (float(s.prior_deg or 0) > 0 or float(s.prior_a or 0) > 0) and s.global_search:
-        raise ValueError("prior_deg / prior_a keep each pose near its starting pose: set global_search off")
-    if str(s.focus_mask or "").strip() and any(float(x or 0) > 0 for x in (s.helical_rise_a or ())):
-        raise ValueError("focus_mask: not with helical classes")
+    from .helical import z_percentage_refusal
+    rise = s.helical_rise_a if isinstance(s.helical_rise_a, (list, tuple)) else (s.helical_rise_a,)
+    if any(float(x or 0) > 0 for x in rise):    # (one rise per class; the setting is not judged without a helix)
+        z_percentage_refusal(s.helical_z_percentage)
     if any(float(x or 0) > 0 for x in (s.helical_rise_a or ())):
         from .jobs_refine3d import helical_mask_refusal
         helical_mask_refusal(s.mask)
-    if tuple(s.rescue_iters or ()) and not str(s.focus_mask or "").strip():
-        raise ValueError("rescue_iters: with focus_mask only (outside the focus mask the classes share one map, so a "
-                         "pose found against one class holds for all)")
+    helical = any(float(x or 0) > 0 for x in (s.helical_rise_a or ()))
+    if not helical and not s.global_search:
+        raise ValueError("global_search off: every particle searches all orientations and shifts against every map "
+                         "(the input poses are not used); only helical classes start from their poses")
+    if any(str(r).strip() == "lattice" for r in s.references or ()) and not helical:
+        raise ValueError("\"lattice\" references need the classes' helical rise and twist")
+    if s.references and all(str(r).strip() in ("decoy", "lattice") for r in s.references) and \
+            any(str(r).strip() == "decoy" for r in s.references):
+        raise ValueError("multi-model refinement needs at least one map among the references (decoys are made from it)")
+    for k in ("prior_deg", "prior_a"):
+        if float(getattr(s, k) or 0) != float(HeteroRefineSettings.__dataclass_fields__[k].default or 0):
+            raise ValueError(f"{k}: every particle searches every map anew - the input poses are not used")
+    if not helical and repeated_maps(s.references, project):
+        raise ValueError(f"the references repeat a map ({', '.join(repeated_maps(s.references, project))}): multi-model "
+                         f"refinement sorts the particles among different maps, one per class - make an InitialModel "
+                         f"with {len(s.references)} classes first and give its classes as the references")
+
+
+def scope_rows(project, src, scope, qtype: str = "") -> np.ndarray:
+    """The rows of src (sorted) that scope names: uids (an array), or a poses job's particles table (uid, and copy
+    where both it and src hold symmetry copies: one copy chosen keeps that copy only; a TemplateMatch table's uids as
+    its extraction has them, jobs_sources.template_match_uids)."""
+    uid = src.parts["celUid"].to_numpy(np.int64)
+    if not hasattr(scope, "keys"):
+        return np.flatnonzero(np.isin(uid, np.asarray(scope, np.int64)))
+    su = np.asarray(scope["uid"], np.int64)
+    if qtype == "TemplateMatch" and "x_a" in scope:
+        from .jobs_sources import template_match_uids
+        su = np.asarray(template_match_uids(project, scope, uid), np.int64)
+    if "copy" in scope and "celCopy" in src.parts:
+        import pandas as pd
+        have = pd.MultiIndex.from_arrays([uid, src.parts["celCopy"].to_numpy(np.int64)])
+        return np.flatnonzero(have.isin(pd.MultiIndex.from_arrays([su, np.asarray(scope["copy"], np.int64)])))
+    return np.flatnonzero(np.isin(uid, su))
+
+
+def repeated_maps(references, project=None) -> list:
+    """The map references given more than once ("12" and "12:1" are one map; "decoy" / "lattice" are not maps); with
+    the project, each job named by its id ("012", a folder name: the same job)."""
+    seen, out = set(), []
+    for r in references or ():
+        r = str(r).strip()
+        if r in ("decoy", "lattice"):
+            continue
+        j_, _, c_ = r.partition(":")
+        if project is not None:
+            try:
+                j_ = str(project.job(j_.strip()).id)
+            except Exception:       # (a reference naming no job: refused elsewhere)
+                pass
+        c_ = c_.strip() or "1"
+        key = f"{j_.strip()}:{int(c_) if c_.isdigit() else c_}"
+        if key in seen and r not in out:
+            out.append(r)
+        seen.add(key)
+    return out
 
 
 def hetero_refine_job(project: Project, particles, poses, s: HeteroRefineSettings, label: str = "") -> Job:
     """Multi-model refinement (heterogeneous refinement, Punjani et al. 2017; RELION's 3D classification with alignment): particles are split among K
-    reference maps, each class refined with its own poses, half maps and FSC. particles: an Extract / Polish / Select
-    job; poses: the job whose orientations and shifts start it (InitialModel, Refine3D, HeteroRefine), or none - every
-    particle's orientation, shift and class then come from the global search against the references (global_search
-    on), as in a heterogeneous refinement of 2D-selected particles."""
+    different reference maps, each class refined with its own poses, half maps and FSC. particles: an Extract / Polish /
+    Select job (or a job whose particles they are); every particle's orientation, shift and class come from its global
+    search against every reference. poses: used by helical classes only (segments start at their traced directions);
+    otherwise accepted and not used - the run says so (the K maps' frames are their own, and a consensus pose of one
+    structure misplaces another: records/benchmarks/hetero-folds.md)."""
     if len(s.references) < 2:
         raise ValueError("multi-model refinement needs at least two reference maps")
     alone = {k: getattr(s, k) for k in several_models_unsupported()
@@ -230,7 +252,7 @@ def hetero_refine_job(project: Project, particles, poses, s: HeteroRefineSetting
                          "per-class refinement after the classification: set class_refine_iters above 0")
     if int(s.class_refine_iters) > 0 and (s.soft or any(float(x or 0) > 0 for x in (s.helical_rise_a or ()))):
         raise ValueError("class_refine_iters: not with soft classes or helical classes")
-    check_hetero_refine(s)
+    check_hetero_refine(s, project)
     from .viewlimit import check_settings
     from .masking import tighten_mode
     check_settings(s)
@@ -242,15 +264,13 @@ def hetero_refine_job(project: Project, particles, poses, s: HeteroRefineSetting
     if s.search_new and (not s.global_search or hel):
         raise ValueError("search_new: particles without a pose get theirs from the first iteration's global search - "
                          "turn global_search on (not with helical classes)")
-    if poses in (None, "", 0, "none") and not hel and not s.global_search:
-        raise ValueError("multi-model refinement without poses: every particle's orientation is found by the global "
-                         "search against the references - turn global_search on (or give poses)")
     p = project.job(particles)
-    q = None if poses in (None, "", 0, "none") else project.job(poses)
-    # its global search at max(global_res_a, 0.75 res_start_a): without poses, or global_search on unless the classes
-    # start from a 3D classification at the poses (no search; with search_new the new particles make the start
-    # "references" when they are loaded)
-    if (q is None or s.global_search) and (hel or s.search_new or hetero_start(s, q, hel, None) != "classes"):
+    q = None if poses in (None, "", 0, "none") else project.job(poses)     # (not helical: kept as given, not used)
+    # its global search at max(global_res_a, 0.75 res_start_a): skipped only for helical classes that start from
+    # helical poses with no search (no lattice references, global_search off)
+    from .jobs_refine3d import helical_poses
+    if not (hel and q is not None and not s.global_search and not any(str(r) == "lattice" for r in s.references)
+            and helical_poses(project, q)):
         from .refinecore import particles_box_a, search_res_refusal
         box_a = particles_box_a(project, particles)
         why = (search_res_refusal(box_a, s.global_res_a, "global_res_a")
@@ -263,10 +283,9 @@ def hetero_refine_job(project: Project, particles, poses, s: HeteroRefineSetting
     refs = [project.job(str(r).split(":")[0]) for r in s.references if str(r) not in special]
     if not refs and any(str(r) == "decoy" for r in s.references):
         raise ValueError("multi-model refinement needs at least one map among the references (decoys are made from it)")
-    hetero_start(s, q, hel, None)       # (start and res_start_a: refused when the job is made, not after loading)
     head = [p] + ([q] if q is not None else [])
     ins = head + [r for i, r in enumerate(refs) if r.id not in [x.id for x in head + refs[:i]]]
-    ins += [m for m in mask_jobs(project, s.mask) + mask_jobs(project, s.focus_mask) + helix_jobs(project, s.helix)
+    ins += [m for m in mask_jobs(project, s.mask) + helix_jobs(project, s.helix)
             if m.id not in [x.id for x in ins]]
     return project.new_job("HeteroRefine", dict(params_of(s), references=[str(r) for r in s.references], particles=p.id,
                                                 poses=q.id if q is not None else None), ins,
@@ -277,67 +296,20 @@ HETERO_START_POWER = None      # (research) HeteroRefine start maps: None - scal
                                # res_start_a; "shells" - then each map's amplitude matched to the first's shell by
                                # shell to the finer of global_res_a / res_start_a (no map wins the first assignment by
                                # having less power in the search band)
+HETERO_CLASS_POWER = "auto"    # refine_particles class_power: "auto" - "match" with helical classes (every class's
+                               # references at one power per shell in each half), "own" otherwise; "match" / "own".
+                               # Tau PHF / SF (case t1, 71,325 segments, the two lists as start classes, poses of a
+                               # consensus refinement): own 74.0 % of segments in their list's class (the minority
+                               # class's map, washed out, takes ever more segments: 16.5k -> 30.1k), match 83.7 %
+                               # (22.5k; truth 15.6k)
+HETERO_CLASS_LABELS0 = None    # (research) {uid: class (0-based)}: the start classes (refine_particles class_labels0 - the
+                               # first pass's references are those classes' half maps at the given poses; needs poses)
 HETERO_NOPOSE_GLOBAL_AT = tuple(int(x) for x in os.environ.get("CELERIS_HETERO_NOPOSE_GLOBAL_AT", "").split(",")
                                 if x.strip())
                                # (research) HeteroRefine without poses: iterations (1-based, from 2) at which every class
                                # searches all orientations again (abinitio.refine_particles global_at with several
                                # models); empty: the first search only (the default: iterations 2 and 3 changed the
-                               # ARI by +0.010 / +0.001 on two synthetic 40k mixtures and 0.38 -> 0.34 on EMPIAR-10076,
-                               # docs/wiki/class3d.md)
-HETERO_FINAL_CHOICE = None     # (research) HeteroRefine final_classes: None / "input" - the start classification with the
-                               # input poses (default); "score" - the partition with the better held-out fit at the
-                               # input poses (the refined poses' Class3D partition or the start's, both scored alike);
-                               # "refined" - the refined poses' partition
-
-
-def hetero_start(s, poses_job, hspec, loaded) -> str:
-    """HeteroRefine's start: "classes" (a 3D classification at the poses) or "references" (the start setting; auto:
-    classes when every reference is the same map, the poses come from a job, not helical, no focus mask and no
-    particle without a pose)."""
-    st = str(getattr(s, "start", "references") or "references")
-    if st not in ("auto", "classes", "references"):
-        raise ValueError(f"start {st!r}: auto, classes or references")
-    refs = [str(r) for r in s.references]
-    can = (poses_job is not None and not hspec and not str(s.focus_mask or "").strip()
-           and not any(r in ("decoy", "lattice") for r in refs)
-           and not (loaded is not None and bool(np.asarray(loaded.new).any())))
-    if st == "classes" and not can:
-        raise ValueError("start classes: needs poses from a job, no helical classes, no focus mask and no decoy / lattice "
-                         "references")
-    out = ("classes" if can and len(set(refs)) == 1 else "references") if st == "auto" else st
-    if out == "classes" and float(getattr(s, "res_start_a", 20.0)) != 20.0:
-        # (a set value is never dropped: with start classes the refinement begins at start_res_a)
-        raise ValueError(f"res_start_a {float(s.res_start_a):g}: not used when the classes start from a 3D "
-                         f"classification at the poses (start {st}); set start_res_a instead, or start references")
-    return out
-
-
-def final_classes_blockers(s) -> list:
-    """Settings the final classification cannot honour (it reconstructs every particle, at the input or refined poses,
-    with its own masks): with any of them final_classes is not applied and the refinement's classes are kept."""
-    out = []
-    if float(getattr(s, "drop_frac", 0.0) or 0.0) > 0:
-        out.append("drop_frac")
-    if any(float(getattr(s, k_, 0.0) or 0.0) for k_ in ("limit_tilt_deg", "limit_tilt_min_deg", "limit_tilt_max_deg")):
-        out.append("limit_tilt")
-    if str(getattr(s, "mask", "auto") or "auto").strip() not in ("auto", ""):
-        out.append(f"mask {s.mask}")
-    return out
-
-
-_BLOCKER_WORDS = {"drop_frac": "Discard worst-fitting fraction above 0",
-                  "limit_tilt": "a view limit (Limit the views searched)"}
-
-
-def final_classes_warning(blockers: list) -> str:
-    """The summary warning of a HeteroRefine whose "Keep the start classes at the end" was not applied
-    (final_classes_blockers' names, in the form's words)."""
-    words = [_BLOCKER_WORDS.get(b, f"a set mask ({b[5:]})" if b.startswith("mask ") else b) for b in blockers]
-    return (f"Keep the start classes at the end was on but not applied: the final classification cannot honour "
-            f"{' or '.join(words)}. The classes, maps and half maps are the refinement's own; leave those settings "
-            f"at their defaults to keep the start classes")
-
-
+                               # ARI by +0.010 / +0.001 on two synthetic 40k mixtures and 0.38 -> 0.34 on EMPIAR-10076)
 def hetero_helical(s) -> list | None:
     """Per class (rise, twist, point group, outer diameter) of a helical HeteroRefine (one value given: every class),
     or None (not helical). Never filled in from the data: the user's choice."""
@@ -384,7 +356,10 @@ def segment_overlap(src, img, box_a: float) -> float:
         return 1.0
     img = np.asarray(img, np.int64)
     tr = parts["rlnHelicalTrackLengthAngst"].to_numpy(np.float64)[img]
-    key = parts["celMovie"].to_numpy(np.int64)[img] * 100000 + parts["rlnHelicalTubeID"].to_numpy(np.int64)[img]
+    # (one key per (micrograph, filament): movie * 100000 + tube joined filaments of an import numbered past 100000)
+    key = np.unique(np.stack([parts["celMovie"].to_numpy(np.int64)[img],
+                              parts["rlnHelicalTubeID"].to_numpy(np.int64)[img]], 1), axis=0, return_inverse=True)[1]
+    key = np.asarray(key).reshape(-1)
     o = np.lexsort((tr, key))
     d = np.diff(tr[o])
     same = (np.diff(key[o]) == 0) & (d > 0)
@@ -394,6 +369,22 @@ def segment_overlap(src, img, box_a: float) -> float:
 
 
 START_SEARCH_RES_A = 30.0     # first resolution of a searched helical start (jobs_refine3d.START_SEARCH)
+
+
+def _class_power(hels) -> str:
+    """refine_particles' class_power for this run (HETERO_CLASS_POWER; auto: match with helical classes)."""
+    if HETERO_CLASS_POWER in ("own", "match"):
+        return HETERO_CLASS_POWER
+    return "match" if hels is not None else "own"
+
+
+def _research_labels0(src, img) -> dict:
+    """(research) HETERO_CLASS_LABELS0 as refine_particles' class_labels0 in the run's row order ({} when unset)."""
+    if not HETERO_CLASS_LABELS0:
+        return {}
+    uid = src.parts["celUid"].to_numpy(np.int64)[np.asarray(img)]
+    lab = np.array([int(HETERO_CLASS_LABELS0.get(int(u), 0)) for u in uid])
+    return {"class_labels0": torch.as_tensor(lab).long()}
 
 
 def _hetero_helical_setup(project: Project, pj: Job, src, img, clf, s, hspec: list, poses, log=print,
@@ -419,7 +410,7 @@ def _hetero_helical_setup(project: Project, pj: Job, src, img, clf, s, hspec: li
         problem = hx.window_track_problem(tr, float(s.helical_class_window_a))
         if problem:
             raise ValueError(problem)
-    pick = project.ancestor(pj, ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "TemplateMatch", "FilamentPick",
+    pick = project.ancestor(pj, ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "MergePicks", "TemplateMatch", "FilamentPick",
                                  "FilamentNet"))
     width = float(pick.params.get("filament_width_a") or 0) if pick is not None else 0.0
     width = width or float(clf.p.diameter_a)
@@ -467,160 +458,6 @@ def _hetero_helical_setup(project: Project, pj: Job, src, img, clf, s, hspec: li
     return hels, info, A0
 
 
-def focus_split_warnings(repro, split_ok) -> list:
-    """The job warnings of a focused HeteroRefine's split verdict (summary split_reproduced), plain first words because
-    the mode can split even one state: not reproduced -> the split may be noise;
-    not measured -> said so (the focused Class3D its references came from quoted as that job's own verdict on its own
-    partition, never as this result's)."""
-    from .class3d import REPRO_MIN
-    if repro is None:
-        return []
-    if split_ok:
-        return []
-    if split_ok is False:
-        rs_ = ", ".join(f"class {d_['cls']} {d_['r']:.2f}" for d_ in repro["pairs"])
-        return [f"the split into classes may be noise: inside the focus mask the two half sets do not reproduce the "
-                f"class differences (diagnostic half-set check, not a validation; each half's classes less that "
-                f"half's own consensus, correlated over "
-                f"{repro['band_a'][0]:g} - {repro['band_a'][1]:g} A: r = {rs_}; a real difference reads well above "
-                f"{REPRO_MIN:g}, a split of one state by noise ~0). This mode splits even data with one state; do not "
-                f"read these classes as states without other evidence - try fewer classes, or compare with a focused "
-                f"Class3D's half-set check"]
-    sc = repro.get("start_check")
-    q_ = (f" (the focused Class3D its references came from, {sc['job']}, reproduced {sc['reproduced']} of "
-          f"{sc['classes']} classes in its own half-set check: a verdict on its own partition, not on this result)"
-          if sc else "")
-    return [f"whether the split into classes is reproduced was not measured here (diagnostic half-set check: "
-            f"{repro.get('note', 'no classes')}): it may be noise{q_} - do not read these classes as states without "
-            f"other evidence"]
-
-
-def _start_check_quote(project: Project, references) -> dict | None:
-    """The half-set check a focused Class3D recorded about its own partition, when every reference is one of its
-    classes ("job:class"): dict(job, reproduced, classes), quoted as that job's verdict only (never this result's:
-    the refinement may not keep its partition, nor work on its particles)."""
-    refs = [str(r) for r in references]
-    jobs_ = {r.partition(":")[0] for r in refs}
-    if len(refs) < 2 or any(":" not in r for r in refs) or len(jobs_) != 1:
-        return None
-    try:
-        rj = project.job(next(iter(jobs_)))
-        rp = (project.summary_of(rj.id) or {}).get("reproducibility") if rj.type == "Class3D" else None
-    except Exception:  # noqa: BLE001 - an unreadable reference job: nothing to quote
-        return None
-    if not isinstance(rp, dict) or not rp.get("pairs"):
-        return None
-    return dict(job=rj.name, reproduced=int(rp.get("reproduced", 0)), classes=len(rp["pairs"]))
-
-
-def focus_difference_r(halves: list, shares, focus: torch.Tensor, box_a: float, k_lo: float, k_hi: float,
-                       margin_px: float = 2.0, exclude=()) -> dict:
-    """Focused HeteroRefine's half-set check. Per class, each half's map minus the share-weighted mean of that half's
-    classes (the classes in exclude - decoys - left out of the mean and of the pairs: a decoy's contrast with the real
-    classes is common to every real class and would read as their reproduced difference) is cut to the shells
-    k_lo .. k_hi FIRST (k_lo: beyond every shell compared with the references both halves shared,
-    focus_shared_shell), then multiplied by the focus mask grown by margin_px with a soft edge, and correlated with the
-    other half's (denominator sqrt(p1) sqrt(p2)). Masking first (class_difference_r) spreads a difference held below
-    k_lo - one both halves inherit from the shared starts - into the band. Returns dict(pairs, reproduced, band_a) as class_difference_r."""
-    from .class3d import REPRO_MIN
-    ex_ = set(int(k) for k in exclude)
-    live = [k for k, h in enumerate(halves) if h is not None and k not in ex_]
-    out = dict(pairs=[], reproduced=0, band_a=[round(box_a / k_lo, 2), round(box_a / k_hi, 2)])
-    if len(live) < 2:
-        return out
-    dev = focus.device
-    b = focus.shape[0]
-    kk = kgrid3(b, dev)
-    band = ((kk >= k_lo) & (kk <= k_hi)).float()
-    m_ = (focus.float() > 0.5).float()[None, None]
-    r_ = int(math.ceil(margin_px))
-    if r_ > 0:
-        m_ = torch.nn.functional.max_pool3d(m_, 2 * r_ + 1, stride=1, padding=r_)
-    m_ = m_[0, 0]
-    g_ = torch.exp(-0.5 * (kk * (1.0 / b)) ** 2 * (2 * math.pi * max(margin_px, 1.0) / 2) ** 2)   # soft edge
-    w_mask = torch.fft.irfftn(torch.fft.rfftn(m_) * g_, s=m_.shape).clamp(0, 1)
-    w = np.asarray([float(shares[k]) for k in live])
-    w = w / max(w.sum(), 1e-12)
-    D = [[], []]
-    for h in (0, 1):
-        ms = [halves[k][h].to(dev).float() for k in live]
-        mean = sum(wi * m for wi, m in zip(w, ms))
-        D[h] = [torch.fft.irfftn(torch.fft.rfftn(m - mean) * band, s=m.shape) * w_mask for m in ms]
-    for i, k in enumerate(live):
-        a, c = D[0][i], D[1][i]
-        nrm = ((a * a).sum().sqrt() * (c * c).sum().sqrt()).clamp_min(1e-30)
-        out["pairs"].append(dict(cls=k + 1, r=round(float((a * c).sum() / nrm), 3), share=round(float(shares[k]), 4)))
-    out["reproduced"] = sum(d["r"] >= REPRO_MIN for d in out["pairs"])
-    return out
-
-
-SYMMETRY_REGISTERED_NOTE = "not measured, symmetry registered between halves"
-NO_OWN_ITERATION_NOTE = "not measured, no iteration after the shared start (each half not yet its own)"
-def focus_check_skip(n_iterations: int, relax_kmax: float) -> dict | None:
-    """Focused HeteroRefine's half-set check record when there is nothing to measure, else None: no alignment iteration
-    after the shared start (n_iter 0: the half maps are the starting references, not each half's own - r 1.0 by
-    construction), or a half-to-half symmetry registration (relax_sym: half 2's copy picked by the halves' agreement
-    over every shell to the classes' resolution, no shell left that the halves did not share). No verdict either way."""
-    if n_iterations < 1:
-        return dict(pairs=[], reproduced=0, band_a=[], no_band=True, note=NO_OWN_ITERATION_NOTE)
-    if relax_kmax:
-        return dict(pairs=[], reproduced=0, band_a=[], no_band=True, symmetry_registered=True,
-                    note=SYMMETRY_REGISTERED_NOTE)
-    return None
-
-
-FOCUS_CHECK_MARGIN_SHELLS = 2.0   # focused check: its band starts this many shells beyond the last shell compared with
-                                  # the references both halves shared (focus_shared_shell) - interpolation's reach
-FOCUS_CHECK_FINEST_PX = 2.1       # ... and ends at the classes' median resolution, never finer than 2.1 px
-FOCUS_CHECK_MIN_SHELLS = 3        # fewer shells than this: no band (not measured)
-
-
-def focus_shared_shell(box_a: float, b: int, res_start_a: float, align_factor: float = 1.0,
-                       global_res_a: float | None = None, registration_shell: float = 0.0) -> float:
-    """The last shell at which the two half sets' results could share anything but the data: the first iteration's
-    alignment against the shared starts at res_start_a (refine_particles: validation.align_shell, or 1.15 x
-    align_factor x box / res + 3 with another alignment factor); a global search against the starts at global_res_a
-    (abinitio.global_search scores shells up to box / res_a, whatever the alignment factor); and the shells the
-    half-to-half symmetry registration compared (registration_shell: refine_particles.last_relax_kmax - it picks the
-    copy under which the halves agree best, an agreement the check would then count). Later local searches and the
-    rescues (refine_particles runs them from the second iteration on) compare with each half's own maps."""
-    from .validation import align_shell
-    k = align_shell(box_a, res_start_a, b) if align_factor == 1.0 else \
-        min(b / 2 - 1, 1.15 * align_factor * box_a / res_start_a + 3)
-    if global_res_a:
-        k = max(k, box_a / float(global_res_a))
-    return float(max(k, float(registration_shell or 0.0)))
-
-
-def focus_check_band(box_a: float, b: int, k_shared: float, class_res) -> tuple:
-    """(k_lo, k_hi) in shells of focused HeteroRefine's half-set check - from FOCUS_CHECK_MARGIN_SHELLS beyond
-    k_shared (focus_shared_shell) to the classes' median resolution, never finer than FOCUS_CHECK_FINEST_PX - or None
-    when fewer than FOCUS_CHECK_MIN_SHELLS."""
-    k_lo = k_shared + FOCUS_CHECK_MARGIN_SHELLS
-    res = [float(r) for r in class_res if r == r]
-    k_hi = min(b / FOCUS_CHECK_FINEST_PX, box_a / float(np.median(res)) if res else b / FOCUS_CHECK_FINEST_PX)
-    return (k_lo, k_hi) if k_hi - k_lo >= FOCUS_CHECK_MIN_SHELLS else None
-
-
-def focus_split_verdict(repro, particles, min_k: int, decoys=()) -> bool | None:
-    """Focused HeteroRefine's summary split_reproduced: None (not measured) without a check, without pairs (no band,
-    or fewer than two classes kept), or when any class but a decoy ended with fewer than min_k particles (a collapsed
-    split is not the split asked for; its note added to repro); else whether at least min(2, pairs) classes reproduced.
-    particles: per class (1-based class k at index k - 1)."""
-    if repro is None or not repro.get("pairs") or repro.get("symmetry_registered"):
-        return None
-    low = [k + 1 for k, n_ in enumerate(particles) if k + 1 not in set(decoys) and n_ < min_k]
-    if low:
-        repro["note"] = (f"not measured: class{'es' if len(low) > 1 else ''} {', '.join(map(str, low))} ended with "
-                         f"fewer than {min_k} particles (the split collapsed)")
-        return None
-    return bool(repro["reproduced"] >= min(2, len(repro["pairs"])))
-
-
-FOCUS_CHECK_COARSE_A = 20.0   # HeteroRefine focused mode: the coarse end of the half-set check's diagnostic band (the
-                              # verdict uses only the band beyond res_start_a, which the halves did not share)
-
-
 def repro_band_hi(lo_a: float, apix: float, class_res, decoys=()) -> float:
     """The fine end (A) of HeteroRefine's half-set check band, which starts at lo_a (the resolution the halves shared):
     to the classes' median resolution (decoy classes left out when others are there), at most 0.6 lo_a, never past
@@ -645,7 +482,7 @@ def class_difference_r(halves: list, shares, mask: torch.Tensor, box_a: float, l
     only (HeteroRefine; refine_particles keeps them apart). Each class's map minus the share-weighted mean of its half's
     classes, correlated with the other half's in the mask over the band lo_a .. hi_a (A; lo_a: the start's resolution
     or the finest one the halves shared - below it the starting references hold the differences, not the data).
-    exclude: classes (0-based) left out of the mean and of the pairs - decoys, as focus_difference_r: a decoy's contrast
+    exclude: classes (0-based) left out of the mean and of the pairs - decoys: a decoy's contrast
     with the real classes is common to every real class and read as their reproduced difference.
     Returns dict(pairs: per class r and share, reproduced: classes with r >= class3d.REPRO_MIN, band_a)."""
     from .class3d import REPRO_MIN
@@ -672,41 +509,8 @@ def class_difference_r(halves: list, shares, mask: torch.Tensor, box_a: float, l
         out["pairs"].append(dict(cls=k + 1, r=round(float((a.conj() * c).real.sum() / nrm), 3),
                                  share=round(float(shares[k]), 4)))
     out["reproduced"] = sum(d["r"] >= REPRO_MIN for d in out["pairs"])
-    return out
-
-
-def start_classes_args() -> dict:
-    """The start classification's settings (start "classes": Class3D's variability start and E-step with
-    Class3DSettings' defaults), also those of final_classes_check, so the check classifies each half set as the classes
-    were made."""
-    from .class3d import Class3DSettings
-    c3d = Class3DSettings()
-    return dict(var_res_a=c3d.var_res_a or None, reg_t=c3d.reg_t, loo_folds=int(c3d.loo_folds),
-                diff_filter=bool(c3d.diff_filter), split_merge=int(c3d.split_merge) if int(c3d.loo_folds) else 0)
-
-
-def final_classes_check(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, K: int, res_a: float, half, z,
-                        shares, *, sym: str = "C1", seed: int = 0, final_box: int | None = None, log=print,
-                        **kw) -> dict:
-    """HeteroRefine's half-set check of its final classes (final_classes: the start classification's, both half sets
-    assigned to classes against one pooled reference per class to res_a = start_res_a). It is Class3D's check
-    (class3d.half_reproducibility): each half set classified on its own at the classes' poses A, t (n, 3, 3 / n, 2),
-    with the start classification's settings, and each half's class maps minus their mean correlated with the other
-    half's over every shell to res_a, the band the classes were assigned over, in the FSC-weighted maps. The final
-    classes' own half maps cannot test them: below res_a both halves' classes came from the same pooled references, and
-    beyond it (class_difference_r) the classes hold only what the assignment never compared - real 50 / 20 / 5 / 10 %
-    states read r <= 0.007 over 8 - 5 A where this check reads 0.36 - 0.49, and no band is left at all when the classes
-    are not finer than ~0.85 res_a. Only pairs matched to the same final class (z, 0-based per particle) in both
-    halves get that class's share and are reported. kw (n_iter, ...) is passed on to the classifications."""
-    from .class3d import half_reproducibility
-    out = half_reproducibility(clf, idx, A, t, K, float(res_a), torch.as_tensor(np.asarray(half)).long(), seed=seed,
-                               sym=sym, final_box=final_box, labels=np.asarray(z), log=log,
-                               **dict(start_classes_args(), **kw))
-    for d_ in out["pairs"]:
-        d_["share"] = round(float(shares[d_["cls"] - 1]), 4)
-    out["res_a"] = round(float(res_a), 2)
-    if out["reproduced"] is not None:
-        out["test"] = "each half set classified on its own"
+    # two live classes: their differences from the mean are one map up to sign and scale - one measurement, said once
+    out["one_difference"] = len(live) == 2
     return out
 
 
@@ -787,6 +591,11 @@ def match_amplitudes(vols: list, f: int, box_a: float, res_a: float, log=print) 
     return vols
 
 
+GLOBAL_CAND16 = 16              # the global search per reference: the 16 best orientations of a float16 scan scored
+                                # again in float32 at every offset (abinitio.global_search cand16; 0: the float32 scan).
+                                # EMPIAR-10076 subset, 80,509 particles x 69 offsets at 15 A (RTX 4500 Ada), per reference:
+                                # 307 -> 72 s, 0 orientations and 0 offsets other than the float32 scan's; the job's search
+                                # of 3 references 903 -> 209 s
 NO_POSE_SHIFT_FRAC = 0.1        # without poses: the global search's shifts reach this share of the particle diameter
 #                                 from the extraction centre (Refine3D's global_shift_a default from a map alone)
 NO_POSE_SCALE_SUBSET = 2000     # ... particles whose own global search sets the first reference's scale
@@ -797,13 +606,90 @@ def no_pose_shifts(res_a: float, diameter_a: float) -> torch.Tensor:
     res_a / 2 inside a circle of NO_POSE_SHIFT_FRAC x the particle diameter (Refine3D's start from a map alone,
     jobs_refine3d._search_from_map, steps res / 4 with one map; with K maps the search costs K times as much, and the
     finer grid was not better on both sets: two synthetic 40k mixtures at 15 A, step 7.5 vs 3.75 A, adjusted Rand index
-    0.578 vs 0.603 and 0.273 vs 0.261, 2.2-2.3x faster; the local refinement that follows refines the shifts)."""
+    0.578 vs 0.603 and 0.273 vs 0.261, 2.2-2.3x faster; the local refinement that follows refines the shifts). A
+    range under one step (a particle under 75 A at the 15 A default) is searched at its own length, one step each way,
+    as jobs_refine3d.map_search_shifts: it was the single shift (0, 0) before, so no shift was searched at all."""
     r = NO_POSE_SHIFT_FRAC * float(diameter_a)
     st = float(os.environ.get("CELERIS_HETERO_NOPOSE_SHIFT_STEP_A") or 0) or float(res_a) / 2   # (research override)
     k = int(r // st)
+    if k == 0 and r > 0:
+        k, st = 1, r
     g1 = torch.arange(-k, k + 1, dtype=torch.float32) * st
     sh = torch.stack(torch.meshgrid(g1, g1, indexing="xy"), -1).reshape(-1, 2)
     return sh[sh.norm(dim=1) <= r + 1e-3]
+
+
+def upstream_shifts_outside(project: Project, pj, qj, src, reach_a: float) -> dict | None:
+    """How many of the particles (src: pj's rows) are centred in the poses job qj farther from their extraction
+    centre than the global search reaches (reach_a). A particle's offset is its aligned centre in qj minus its centre
+    in pj, matched by uid (and copy where both hold copies), as Refine3D's starting shift (jobs_refine3d.
+    _posed_particles). The poses are not used by the search, which looks only within reach_a of the extraction
+    centre; the input's offsets are not bounded by it: Class2D's reach a quarter of the diameter (Params
+    max_offset_a), 2.5 x NO_POSE_SHIFT_FRAC, a refinement's accumulated shift has no cap. None: no shifts to read."""
+    from .jobrules import PICK_POSE_JOBS
+    from .jobs_refine3d import pose_particles
+    from .jobs_sources import _centres, match_rows, polish_track_offsets, template_match_uids
+    poses = project.table(qj, "particles").read()
+    at_picks = qj.type in PICK_POSE_JOBS and "x_a" in poses     # (its own table: the centres its poses are at)
+    if "shift_x_a" not in poses or "shift_y_a" not in poses or not len(poses.get("uid", ())):
+        return None
+    uid = src.parts["celUid"].to_numpy(np.int64)
+    cp = src.parts["celCopy"].to_numpy(np.int64) if "celCopy" in src.parts else None
+    if at_picks:
+        poses["uid"] = template_match_uids(project, poses, uid)
+    pc = poses.get("copy")
+    if cp is not None and pc is None and (cp > 0).any():
+        return None                 # (copies against one pose per particle: Refine3D refuses it, no centre to compare)
+    row = match_rows(poses["uid"], pc, uid, cp)
+    ok = row >= 0
+    if not ok.any():
+        return None
+    row, cq = row[ok], None if cp is None else cp[ok]
+    pu = np.asarray(poses["uid"], np.int64)[row]
+    c_new = _centres(project, pj, uid[ok], cq)
+    if at_picks:
+        c_al, on = np.stack([poses["x_a"][row], poses["y_a"][row]], 1).astype(np.float64), qj
+    else:
+        on = pose_particles(project, qj)
+        c_al = _centres(project, on, pu, None if pc is None else np.asarray(pc, np.int64)[row])
+    off = polish_track_offsets(project, pj, uid[ok], cq, on)
+    if off is not None:
+        c_new = c_new - off
+    d = np.linalg.norm(c_al + np.stack([poses["shift_x_a"][row], poses["shift_y_a"][row]], 1) - c_new, axis=1)
+    d = d[np.isfinite(d)]           # (a pose without a finite shift has no centre to compare)
+    if not len(d):
+        return None
+    out = int((d > reach_a + 1e-3).sum())
+    return dict(poses=qj.name, particles=len(d), outside=out, share=round(out / len(d), 4),
+                reach_a=round(float(reach_a), 1), median_a=round(float(np.median(d)), 1),
+                max_a=round(float(d.max()), 1))
+
+
+def retired_warnings(retired) -> list[str]:
+    """One warning per class the classification removed while it still held particles (abinitio.class_floor; a
+    class removed with none says nothing): what it held, when and why, and what the user can do."""
+    last = {}
+    for r_ in retired or ():                    # (an iteration redone after running out of memory: the last record)
+        last[r_["cls"]] = r_
+    return [f"class {c} was removed after iteration {r_['iteration']} while it held {r_['particles']:,} particles "
+            f"({r_['why']}): they went to the other classes; check its starting map or give fewer references"
+            for c, r_ in sorted(last.items()) if r_["particles"] > 0]
+
+
+def copies_warning(src, img, name: str) -> str | None:
+    """The warning of a search without poses on symmetry-expanded particles (rows with celCopy > 0: an expanded
+    Subtract's region images; a SymExpand job as particles is one row per particle, particle_source): each copy is a
+    particle of its own there - the poses that relate the copies are not used - so the class counts are of copies;
+    copies that share one image (the same image name for a uid) are the same search repeated. None: no copies."""
+    parts = src.parts
+    rows = np.asarray(img)
+    if "celCopy" not in parts or not (np.nan_to_num(parts["celCopy"].to_numpy(np.float64))[rows] > 0).any():
+        return None
+    same = "rlnImageName" in parts and bool(parts[["celUid", "rlnImageName"]].iloc[rows].duplicated().any())
+    return (f"the particles of {name} are symmetry copies: every copy searches all orientations against every "
+            f"reference as a particle of its own, without the poses that relate the copies, so the class counts are "
+            f"of copies" + ("; copies that share an image repeat the same search, and the particles before the "
+                            "symmetry expansion are searched once each" if same else ""))
 
 
 def _band_reference(V, b: int, res_a: float, box_a: float, dev):
@@ -850,7 +736,7 @@ def scale_without_poses(clf, idx, t, vol: torch.Tensor, b: int, res_a: float, sh
         bs, W = _band_reference(vol * scale, b, res_a, box_a, dev)
         A_s, _, _, t_s = ab.global_search(clf, idx[sub], A_s, t[sub], [W, W], half, res_a, step, box=bs,
                                           log=lambda *a_: None, shifts=shifts,
-                                          tilt_limit=0.0 if vlim is None else vlim.to(dev))
+                                          tilt_limit=0.0 if vlim is None else vlim.to(dev), cand16=GLOBAL_CAND16)
         A_s, t_s, W = A_s.cpu(), t_s.cpu(), None
         scale = fit(A_s, t_s, scale)
     note = search_scale_note(failed, 3, box_a, res_a, scale)
@@ -901,7 +787,8 @@ def scales_by_members(clf, idx, t, vols: list, follow: list, b: int, res_a: floa
             bs, W = _band_reference(vols[i], b, res_a, box_a, dev)
             A_i, ll_i, _, t_i = ab.global_search(clf, idx[sub], eye, t[sub], [W, W], half, res_a, step, box=bs,
                                                  log=lambda *a_: None, shifts=shifts,
-                                                 tilt_limit=0.0 if vlim is None else vlim.to(dev))
+                                                 tilt_limit=0.0 if vlim is None else vlim.to(dev),
+                                                 cand16=GLOBAL_CAND16)
             found[i] = (A_i.cpu(), ll_i.cpu(), t_i.cpu())
             W = None
         keys = sorted(found)
@@ -965,30 +852,6 @@ def _image_source(project: Project, pj) -> Job | None:
         return im
     except (ValueError, KeyError):
         return pj if pj.type in PARTICLE_JOBS else project.ancestor(pj, PARTICLE_JOBS)
-
-
-def focus_frame_refusal(project: Project, s, qj, pj=None) -> str | None:
-    """Why a focused HeteroRefine cannot run on these particles, or None. Decided by the images themselves: a
-    re-centring Subtract's images (or a selection of them) re-centred on a region off the box centre hold the region
-    in a smaller box, in its own frame - Class3D / Refine3D move the maps, the masks and the shifts there, HeteroRefine
-    does not, and with any poses (the Subtract's, or the consensus refinement's) its references and masks would be cut
-    about the wrong centre. A region at the box centre (an identity frame) runs, and so do the full-box particles at a
-    re-centring Subtract's poses (_posed_particles moves the shifts to their centres: the consensus frame). Without
-    poses (not helical) it runs: every reference and mask is placed in the images' region (images_region)."""
-    if not str(getattr(s, "focus_mask", "") or "").strip() or pj is None:
-        return None
-    if qj is None and not hetero_helical(s):
-        return None
-    img_ = _image_source(project, pj)
-    if img_ is None or img_.type != "Subtract":
-        return None
-    sm_ = project.summary_of(img_) or {}
-    c_ = sm_.get("mask_centre_a")
-    if not sm_.get("recentred") or c_ is None or not any(abs(float(x)) > 1e-6 for x in c_):
-        return None
-    return (f"focus_mask on {img_.name}'s images: they are re-centred on a region away from the box centre, a frame "
-            f"focused multi-model refinement does not handle (with any poses) - classify those images with Class3D "
-            f"(focus mask, subtract), or run this job on the particles {img_.name} was made from")
 
 
 def region_frame_refusal(project: Project, qj, pj) -> str | None:
@@ -1114,7 +977,7 @@ def blank_start(vol, v_in, name: str, b: int, apix: float, log=print) -> None:
 
 
 def mask_overlap_refusal(starts, mask, names) -> None:
-    """Refuse a fixed mask (solvent or focus, as the engine uses it) whose weights are exactly zero over every
+    """Refuse a fixed solvent mask (as the engine uses it) whose weights are exactly zero over every
     non-zero voxel of a start: that class would start from nothing. Soft weights are not thresholded."""
     if mask is None or isinstance(mask, str):
         return
@@ -1124,16 +987,16 @@ def mask_overlap_refusal(starts, mask, names) -> None:
             continue
         st = torch.as_tensor(st)
         w = torch.as_tensor(m, device=st.device).float()
-        if float(w.expand_as(st)[st != 0].double().sum()) == 0.0:
+        if float(w.expand_as(st)[st != 0].to(gpu.wide(st.device)).sum()) == 0.0:    # (float32 on MPS: no float64)
             raise ValueError(f"HeteroRefine: the mask covers none of reference {nm}'s start (its weights are zero "
                              f"wherever the start has density): give a mask made on these references")
 
 
 def hetero_mask_frame(project: Project, qj, like):
-    """The frame a HeteroRefine's given masks (solvent and focus) are put in (jobs.load_mask frame): that of the poses'
+    """The frame a HeteroRefine's given solvent mask is put in (jobs.load_mask frame): that of the poses'
     maps, else (no poses) that of the map the first class starts from (like: hetero_mask_like) - the starts are the
     reference maps as stored, so a reference in a region's frame keeps its masks there (with frame None, the consensus
-    frame, a focus mask stamped as a region-frame class map was moved off it by the region's centre)."""
+    frame, a mask stamped as a region-frame class map was moved off it by the region's centre)."""
     from .frames import frame_of
     if qj is not None:
         return frame_of(project, qj)
@@ -1141,8 +1004,10 @@ def hetero_mask_frame(project: Project, qj, like):
 
 
 @logged
+@maputil.shared_band_job
 def run_hetero_refine(project: Project, job, log=print) -> dict:
-    """Each class starts from its reference low-passed to res_start_a. With global_search, every particle first
+    """HeteroRefine starts from K different maps (never one map K times: hetero_refine_job refuses it).
+    Each class starts from its reference low-passed to res_start_a. With global_search, every particle first
     searches all orientations against every class (at global_res_a) and goes to the class it fits best; then local
     refinement (abinitio.refine_particles with K models): each iteration refines the pose in every class and moves
     the particle to the class it fits best, all classes compared at the same resolution (the worst one), so a
@@ -1157,18 +1022,35 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
     s = settings_of(job, HeteroRefineSettings)
     hspec = hetero_helical(s)
     pj = project.job(job.params["particles"])
+    check_hetero_refine(s, project)     # (a job restarted in place, or made before these refusals, too)
     qj = project.job(job.params["poses"]) if job.params.get("poses") not in (None, "", 0, "none") else None
-    refuse_ = focus_frame_refusal(project, s, qj, pj) or region_frame_refusal(project, qj, pj)
+    scope_ = None                       # (the uids of the poses job's particles: which particles, not their poses)
+    qpose_ = None                       # (that poses job: how far its centres lie from the searched range, below)
+    if qj is not None and not hspec:    # (poses: helical classes only - every other particle searches every map)
+        if s.search_new and s.global_search:     # (an InitialModel's whole input: the uids it was given; None: all)
+            from .jobinputs_core import model_input_scope
+            scope_ = model_input_scope(project, pj, qj)
+        else:
+            scope_ = project.table(qj, "particles").read()   # (rows by uid, and by copy where the poses have copies)
+        log(f"[hetero] the poses of {qj.name} are not used: every particle of {pj.name}"
+            f"{'' if scope_ is None else ' that ' + qj.name + ' holds'} searches all orientations and shifts against "
+            f"every reference")
+        qname_, qj_type_, qpose_, qj = qj.name, qj.type, qj, None
+    refuse_ = region_frame_refusal(project, qj, pj)
     if refuse_:
         raise ValueError(refuse_)
     L = None
-    no_poses = qj is None and not hspec     # (2D-selected particles: poses and classes from the global search)
-    if no_poses and not s.global_search:    # (a job made before the refusal in hetero_refine_job, or edited)
-        raise ValueError("multi-model refinement without poses needs global_search on")
+    no_poses = qj is None and not hspec     # (poses and classes from the global search against every map)
     if qj is None:                  # helical: segments start at their traced directions, searched within the priors;
         # without poses (not helical): every particle searches all orientations and shifts against every reference.
         # Duplicate picks out before the split, as every route (Refine3D from a map alone too)
         src = particle_source(project, pj)
+        if scope_ is not None:
+            keep_ = scope_rows(project, src, scope_, qj_type_)
+            log(f"[hetero] {len(keep_):,} of the {src.N:,} particles of {pj.name} are those of {qname_}")
+            if not len(keep_):
+                raise ValueError(f"none of the particles of {pj.name} is among those of {qname_}")
+            src.subset(keep_)                       # (in place)
         dinfo = unique_source(project, job, pj, src, log)     # (across filaments only: crossings, doubled traces)
         _posed_particles.duplicates = dinfo
         img = np.arange(src.N)
@@ -1207,27 +1089,29 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
     if hel_info is not None and hel_info.get("start_poses") == "searched":
         from .helical import drop_axial
         t = drop_axial(A0, t)                   # (the shift along the axis searched too: START_SEARCH)
-    t_start_t = t.clone()                       # (final_classes: the input poses' shifts)
     idx = torch.as_tensor(img)
     if half is None:                                  # per image: the copies of a particle in the same half
         half = (torch.randperm(clf.N, generator=torch.Generator().manual_seed(1)) % 2).numpy()[img]
+        if no_poses and "celCopy" in src.parts:       # (symmetry copies as rows of their own: one half per particle)
+            _, first_, inv_ = np.unique(src.parts["celUid"].to_numpy(np.int64)[img], return_index=True,
+                                        return_inverse=True)
+            half = np.asarray(half)[first_][inv_.reshape(-1)]
     half_t = torch.as_tensor(half).long()
-    start_ = hetero_start(s, qj, hspec, L)
     if no_poses:
-        log(f"[hetero] no poses: {n:,} particles search all orientations and shifts against the {K} references; the "
-            f"classes start from the references (start classes and final_classes need input poses)")
-    if start_ == "classes" and s.global_search:
-        log("[hetero] the classes start from a 3D classification at the poses: no global search (global_search applies "
-            "to start references)")
-    r3 = None
-    if start_ == "classes":
-        # the classes start from a 3D classification at the poses (Class3D's variability start and E-step): K copies of
-        # one map differ by noise only, and the first E-step against them splits the particles by that noise
-        from .class3d import classify
-        log(f"[hetero] start: {K} classes from a 3D classification at the poses of {qj.name} (to {s.start_res_a:g} A)")
-        r3 = classify(clf, idx, A0, t, K, float(s.start_res_a), half=half_t, sym=s.sym, final_box=b, seed=s.seed,
-                      **start_classes_args(), log=log)
-        log(f"[hetero] start classes: {torch.bincount(r3.z, minlength=K).tolist()} particles")
+        log(f"[hetero] no poses: {n:,} particles search all orientations and shifts against the {K} references")
+    copy_warn = [w_ for w_ in [copies_warning(src, img, pj.name)] if w_ and no_poses]   # (said, no algorithm change)
+    for w_ in copy_warn:
+        log(f"[hetero] {w_}")
+    ups_ = None                     # (the given poses' centres the search does not reach: said and recorded)
+    if no_poses and qpose_ is not None and s.global_search:
+        try:
+            ups_ = upstream_shifts_outside(project, pj, qpose_, src, NO_POSE_SHIFT_FRAC * float(clf.p.diameter_a))
+        except Exception as e:      # (a check: never fails the job)
+            log(f"[hetero] the centres of {qpose_.name} were not compared with the searched range: {e}")
+        if ups_ is not None and ups_["outside"]:
+            log(f"[hetero] {ups_['outside']:,} of the {ups_['particles']:,} particles ({100 * ups_['share']:.1f} %) "
+                f"are centred in {qpose_.name} more than {ups_['reach_a']:g} A from their extraction centre, farther "
+                f"than the search reaches: an Extract with recenter set to {qpose_.name} cuts them at those centres")
     # references: same box and pixel size; the first map scaled to the particles at their poses, the others to its
     # Fourier amplitudes at low resolution (they may be in other frames, so poses cannot scale them); decoys are
     # made from the first map, wherever they are in the list
@@ -1260,7 +1144,7 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
         c_ = img_rf.c_xyz.tolist()
         log(f"[hetero] no poses on {img_rf.subtract_job.name}'s re-centred images: references and masks placed about "
             f"its region ({c_[0]:.1f}, {c_[1]:.1f}, {c_[2]:.1f}) A from the consensus centre")
-    elif no_poses and len(maps) > 1 and (str(s.focus_mask or "").strip() or fixed_mask):
+    elif no_poses and len(maps) > 1 and fixed_mask:
         from .frames import centre, frame_of
         from .subtract import RecentredFrame
 
@@ -1309,13 +1193,21 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
         if str(r) == "decoy":
             vols[i] = decoy_map(vols[f], box_a, s.decoy_res_a, clf.p.diameter_a, seed=s.seed + 11 * i)
             names[i] = f"decoy ({s.decoy_res_a:g} A)"
+    start_warn = []                 # (references that look like one structure: a warning only, startmaps)
+    if hels is None and len(maps) >= 2:
+        from .startmaps import similar_pairs, similar_warning
+        try:
+            start_warn = [similar_warning(i, j) for i, j, _ in similar_pairs(
+                {i + 1: vols[i].float().cpu().numpy() for i in maps}, apix, log)]
+        except Exception as e:      # (a check: never fails the job)
+            log(f"[start maps] the references were not compared: {e}")
     from .viewlimit import from_settings as view_limit_of
     vlim = view_limit_of(s, hels[0].sym if hels is not None else s.sym)    # the views searched (None: all)
     # the global search's resolution, below; on a box only the run knows (a workflow or a Live round made before it)
     # no coarser than the box (refinecore.runtime_search_res)
     glob_res, search_warn = float(s.global_res_a), []
     g_res = max(glob_res, s.res_start_a * 0.75)
-    if no_poses or (s.global_search and r3 is None) or hels is not None or vlim is not None:
+    if no_poses or s.global_search or hels is not None or vlim is not None:
         from .refinecore import runtime_search_res
         glob_res = runtime_search_res(glob_res, box_a, "global_res_a", log, search_warn)
         g_res = runtime_search_res(max(glob_res, s.res_start_a * 0.75), box_a, "the global search at 0.75 x "
@@ -1360,13 +1252,7 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
                 vols[i] = torch.fft.irfftn(Fi * fac[kk], s=vols[i].shape).to(vols[i].device, vols[i].dtype)
         log(f"[hetero] (research) start maps' amplitude matched to class {f + 1}'s shell by shell to {box_a / kmax:.1f} A")
     res_start = float(s.res_start_a)
-    if r3 is not None:              # the start classification's maps (in the particles' units; an empty class: the reference)
-        for i in range(K):
-            if r3.maps[i] is not None:
-                vols[i] = r3.maps[i].to(vols[i].device)
-                names[i] = f"start class {i + 1} ({int((r3.z == i).sum())} particles)"
-        res_start = float(s.start_res_a)
-    elif hel_info is not None and hel_info.get("start_poses") == "searched" and res_start < START_SEARCH_RES_A \
+    if hel_info is not None and hel_info.get("start_poses") == "searched" and res_start < START_SEARCH_RES_A \
             and res_start == HeteroRefineSettings.res_start_a:          # (a res_start_a of the user's own is kept)
         # (as Refine3D's searched start, jobs_refine3d.START_SEARCH: from a finer first resolution the search put the
         # segments in register with the start map's grooves and settled at 15.8 - 17.9 A on TMV; from 30 A 3.45 A)
@@ -1374,26 +1260,29 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
             f"{res_start:g} A is not used before the search has put the segments in register)")
         res_start = START_SEARCH_RES_A
         hel_info["start_search"]["res_start_a"] = START_SEARCH_RES_A
+    # (every class's halves from one map: the band its record declares, abinitio.leak_dip)
+    band = rc_.set_shared_band(dict(limit_a=float(vl.align_limit_a(box_a, res_start, b)), start_a=float(res_start),
+                                    source="start"), box_a)
     inits = []
     g = torch.Generator().manual_seed(s.seed + 3)
     for i, v in enumerate(vols):
         V = ab.Volume(b, dev, pad=ab.auto_pad(b, K, dev), grid_correct=True)
         vv = v.to(dev)
-        if r3 is None and ((no_poses and not searched_refs[i])
-                           or any(str(s.references[j]) == str(s.references[i]) for j in range(i))):
+        if ((no_poses and not searched_refs[i])
+                or any(str(s.references[j]) == str(s.references[i]) for j in range(i))):
             # a repeated reference: a little independent noise beyond res_start so the copies can separate
             vv = vv + 0.05 * vv.std() * torch.randn(vv.shape, generator=g).to(dev)
         V.set_real(vv)
         ab.lowpass(V, res_start, box_a)
         inits.append(V)
     A = A0[:, None].expand(n, K, 3, 3).contiguous()
-    z0 = None if r3 is None else r3.z.clone()
+    z0 = None
     g_at = ()
     if hels is not None:        # helical: the search within the priors, per class, inside the refinement
         g_at = (1, 2) if (s.global_search or qj is None or hel_info.get("start_poses") == "searched") else ()
         if any(str(r) == "lattice" for r in s.references):
             g_at = tuple(range(1, max(2, s.helical_lock_iters + 2) + 1))
-    elif s.global_search and r3 is None:
+    elif s.global_search:
         step = ab.global_step(g_res, clf.p.diameter_a)
         lls = []
         Ag, Tg = [], []
@@ -1402,11 +1291,12 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
         for i, V in enumerate(inits):
             if sh_ is None:
                 Ai, ll, _ = ab.global_search(clf, idx, A0, t, [V, V], half_t, g_res, step, box=b, log=log,
-                                             tilt_limit=0.0 if vlim is None else vlim.to(dev))
+                                             tilt_limit=0.0 if vlim is None else vlim.to(dev), cand16=GLOBAL_CAND16)
             else:                   # no poses: shifts searched too, on the band's box (as Refine3D's start from a map)
                 bs_, Vs_ = _band_reference(V, b, g_res, box_a, dev)
                 Ai, ll, _, ti = ab.global_search(clf, idx, A0, t, [Vs_, Vs_], half_t, g_res, step, box=bs_, log=log,
-                                                 shifts=sh_, tilt_limit=0.0 if vlim is None else vlim.to(dev))
+                                                 shifts=sh_, tilt_limit=0.0 if vlim is None else vlim.to(dev),
+                                                 cand16=GLOBAL_CAND16)
                 Tg.append(ti.cpu())
                 Vs_ = None
             Ag.append(Ai.cpu())
@@ -1422,25 +1312,16 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
         log(f"[hetero] global search at {g_res:.0f} A ({step:.1f} deg"
             + (f", {len(sh_)} shifts up to {float(sh_.norm(dim=1).max()):.0f} A" if sh_ is not None else "")
             + f"; {time.perf_counter() - tg0:.1f} s): per class {torch.bincount(z0, minlength=K).tolist()}")
-    searched_ = bool(g_at) or bool(s.global_search and r3 is None and hels is None)   # (a global search ran)
+    searched_ = bool(g_at) or bool(s.global_search and hels is None)   # (a global search ran)
     A_init = A.clone()
     sm = solvent_mask_arg(project, s.mask, b, box_a / b, [V.real() for V in inits], res_start,
                           clf.p.diameter_a, log=log, frame=fr_, like=like_, rf=img_rf,
                           rf_like=like_ if img_rf is not None else None)
-    fm = None
-    if str(s.focus_mask or "").strip():         # the classification region (the alignment keeps the whole map)
-        # in the frame of the poses' maps (a mask made on a re-centred region map is moved back), as Class3D's
-        fm = torch.as_tensor(img_rf.mask(project, str(s.focus_mask).strip(), like=like_) if img_rf is not None else
-                             load_mask(project, str(s.focus_mask).strip(), b, box_a / b, frame=fr_,
-                                       like=like_)).float().clamp(0, 1)
-        log(f"[hetero] focus mask {s.focus_mask}: classes compared inside it ({float(fm.mean()) * 100:.1f}% of the "
-            f"box); outside it every class's reference is the classes' mean")
     # the starts as real maps (what refine_particles takes from a Volume: its real()), the start Volumes' padded
     # spectra freed before the refinement (K x 64 b^3 bytes: 2.0 GB for 3 classes at box 248)
     starts = [V.real() for V in inits]
     if hels is None:                # (helical: the engine replaces the mask with its cylinder)
         mask_overlap_refusal(starts, sm if fixed_mask else None, names)    # (a given mask; static ones are the starts')
-        mask_overlap_refusal(starts, fm, names)
     inits = V = vv = None
     cls_args = engine_args(s, several=True, log=log, limit_tilt=vlim or 0.0)
     if cls_args.get("particle_scale") and any(str(r_) == "decoy" for r_ in s.references):
@@ -1448,17 +1329,15 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
         # 31.6k -> 9.2k): the classification runs without it, the per-class refinement (class_refine_iters) with it
         cls_args["particle_scale"] = False
         log("[hetero] particle_scale: off in the classification (decoy classes), on in the per-class refinement")
+    from . import refinecore as rc
     maps, A, t, z, fscs, res, hv = ab.refine_particles(clf, idx, A, t, starts, z=z0, **cls_args,
                                                        res_start=res_start, box=b, half=half_t, soft=s.soft,
-                                                       solvent_mask=sm, helical=hels, focus=fm,
-                                                       rescue_frac=float(s.rescue_frac) if fm is not None and
-                                                       tuple(s.rescue_iters or ()) else 0.0,
-                                                       rescue_at=tuple(int(x) for x in (s.rescue_iters or ())),
+                                                       solvent_mask=sm, helical=hels,
                                                        global_at=g_at, global_res=glob_res,
-                                                       class_prior=bool(s.class_prior) and r3 is not None,
-                                                       class_diff=bool(s.class_diff) and fm is None, log=log)
-    relax_kmax_ = float(getattr(ab.refine_particles, "last_relax_kmax", 0.0) or 0.0)   # (before any other call)
-    from . import refinecore as rc
+                                                       class_diff=bool(s.class_diff), log=log,
+                                                       class_power=_class_power(hels),
+                                                       **_research_labels0(src, img))
+    cpow_ = dict(getattr(ab.refine_particles, "last_class_power", None) or {})    # (the per-class runs below reset it)
     run_shared_ = rc.run_shared(box_a, last=True) if vl.REF_SHARE_APPLIED else []   # (any class's: every class's record)
     eo = rc.engine_out()        # (the common results stage; the per-class refinements below add to its fallbacks)
     sl_info = eo.search_limits                          # the views searched, the poses the limit moved (None: off)
@@ -1469,89 +1348,16 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
     seconds = time.perf_counter() - t0
     fit, used = eo.score, eo.used
     post = ab.refine_particles.last_post.numpy()
+    retired_ = list(getattr(ab.refine_particles, "last_retired", None) or ())   # (class_floor: the classes removed)
     iters_main = getattr(ab.refine_particles, "last_iters", None)  # (save_iterations: the classes' run's record - a
     # class refined alone below runs with iter_stats off, which resets last_iters: the job wrote no iteration record)
     if not s.soft and ab.refine_particles.last_ll is not None:   # hard: the posteriors the last pass's fits imply
         ll_ = ab.refine_particles.last_ll.nan_to_num(-1e30, neginf=-1e30)
-        lpi_ = getattr(ab.refine_particles, "last_lpi", None)        # (with class_prior: the classes chose with it)
-        post = torch.softmax(ll_ + (lpi_[None] if lpi_ is not None and lpi_.shape[0] == ll_.shape[1] else 0), 1).numpy()
+        # a class the engine merged into the others after the last pass's fits (fewer than max(50, 1 %) particles)
+        # holds no particle but still has those fits: no posterior (its particles' rows had their largest one there)
+        ll_[:, torch.bincount(z.cpu().long(), minlength=K) == 0] = -1e30
+        post = torch.softmax(ll_, 1).numpy()
     hist_all, guard_all = ab.refine_particles.last_history, getattr(ab.refine_particles, "last_fsc_guard", None)
-    final_info = None
-    from_c3d, c3d_env = [False] * K, None     # final_classes: the class's map and halves are class3d.classify's
-    fc_block = final_classes_blockers(s) if (s.final_classes and r3 is not None) else []
-    if fc_block:
-        log(f"[hetero] final classes not applied ({', '.join(fc_block)} set: the final classification cannot honour "
-            f"it); the refinement's classes are kept")
-    if s.final_classes and r3 is not None and K > 1 and not hspec and fm is None and not s.soft and not fc_block:
-        # the classes once more at the refined poses, by Class3D's E-step (no self-term, filtered class differences)
-        from .class3d import classify, Class3DSettings
-        c3d = Class3DSettings()
-        z_before = z.cpu().clone()
-        # the refinement's maps and solved half Volumes are replaced below by a classification's (every class: its
-        # maps or, empty / one particle, none): freed now, not held through the classifications (2 x K padded spectra:
-        # 4 GB for 3 classes at box 248)
-        maps = hv = fscs = None
-        release_cache()
-        kw_ = dict(z0=z_before, half=half_t, sym=s.sym, final_box=b, seed=s.seed, reg_t=c3d.reg_t,
-                   loo_folds=int(c3d.loo_folds) or 8, diff_filter=True, split_merge=int(c3d.split_merge), log=log)
-        choice_ = HETERO_FINAL_CHOICE or "input"
-        if choice_ == "input":      # the start classification and the input poses (no further classification)
-            rz, poses_used = r3, "input"
-            A, t = A0.to(A.device), t_start_t.to(t.device)
-        else:
-            rz = classify(clf, idx, A.cpu(), t.cpu(), K, float(s.start_res_a), **kw_)
-            poses_used = "refined"
-        if choice_ == "score":
-            # against the start classification at the input poses. Both partitions are scored the same way at the
-            # input poses: one E-step against references made from each partition without each particle's fold, the
-            # partition's own class shares as the prior and the noise spectrum from its own references (the Gaussian
-            # likelihood with its normalisation). The refined poses were fitted to the particles' own noise, so a
-            # likelihood at those poses would favour them whatever the classes. The better-fitting partition is kept
-            # (at exact poses a refinement can only add pose noise; with pose error it removes some).
-            kw_s = dict(kw_, n_iter=1, split_merge=0, pi_from_z0=True,             # (their maps: small, unused)
-                        final_box=min(2 * math.ceil(clf.box_a / float(s.start_res_a) + 6), b))
-            cv_ = []
-            for z_ in (r3.z, rz.z):
-                rs = classify(clf, idx, A0.cpu(), t_start_t.cpu(), K, float(s.start_res_a),
-                              **dict(kw_s, z0=z_.cpu().clone(), live=False))
-                cv_.append(float(rs.history[-1].get("cv_loglik", -float("inf"))))
-                rs = None
-            cv0, cv1 = cv_
-            log(f"[hetero] final classes: held-out log-likelihood of the refined poses' partition at the input poses "
-                f"{cv1 - cv0:+.0f} against the start's")
-            if cv0 > cv1:
-                rz, poses_used = r3, "input"
-                A, t = A0.to(A.device), t_start_t.to(t.device)
-
-        class _Half:
-            def __init__(self, x):
-                self.x = x.to(dev)
-
-            def real(self):
-                return self.x
-        z = rz.z.to(z.device)
-        res, rep = list(res), list(rep)
-        maps, hv, fscs = [None] * K, [None] * K, [None] * K
-        dyn_masks, nomasks = [None] * K, [None] * K
-        zero_ = torch.zeros((b, b, b), device=dev)
-        c3d_env = rz.envelope
-        for k in range(K):
-            if rz.maps[k] is None:  # (empty or one particle: no map, half maps, FSC or resolution of its own)
-                maps[k], hv[k], fscs[k] = zero_, (_Half(zero_), _Half(zero_)), torch.zeros(b // 2 + 1, device=dev)
-                res[k] = rep[k] = float("nan")
-                continue
-            from_c3d[k] = True
-            maps[k] = rz.maps[k].to(dev)
-            hv[k] = (_Half(rz.halves[k][0]), _Half(rz.halves[k][1]))
-            fscs[k] = rz.fsc[k].to(dev)
-            res[k] = rep[k] = float(rz.res[k])
-        post, fit, used = rz.post.numpy(), rz.fit.numpy().astype(np.float32), np.ones(n, bool)
-        final_info = dict(changed=int((z.cpu() != z_before).sum()), iterations=rz.iterations, poses=poses_used,
-                          no_map=[k + 1 for k in range(K) if rz.maps[k] is None])
-        fc_poses = (A.detach().cpu().clone(), t.detach().cpu().clone())    # (the half-set check classifies at these)
-        r3 = rz = None
-        log(f"[hetero] final classes ({'refined' if poses_used == 'refined' else 'input'} poses): "
-            f"{final_info['changed']} particles changed class, per class {torch.bincount(z.cpu(), minlength=K).tolist()}")
     class_refined = []
     rdm_hist, rdm_note = [], None           # ref_denmod in the per-class refinements: its record (per class) and note
     if int(s.class_refine_iters) > 0:
@@ -1586,7 +1392,6 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
             if ca.get("ref_prior") is not None:             # its density-modified references, labelled by class
                 rdm_hist += [dict(r_, cls=k + 1) for r_ in ca["ref_prior"].history]
             maps[k], hv[k], fscs[k], res[k] = mk[0], vk[0], fk[0], rk[0]
-            from_c3d[k] = False
             rep[k] = ab.refine_particles.last_res_reported[0]
             if vl.REF_SHARE_APPLIED:
                 run_shared_ += [(a_, f"class {k + 1} refined alone: {w_}") for a_, w_ in rc.run_shared(box_a, last=True)]
@@ -1619,29 +1424,16 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
         **(iteration_columns(job, box_a, iters_main) if s.save_iterations else {}),
         **({"copy": poses["copy"].astype(np.int16)} if "copy" in poses and "celCopy" not in src.parts else {})))
     table, fsc, masks, res_cls, halves_k, corr_k = [], {}, [], [], [], []
+    band_rows, band_warn = {}, []   # (per class: start_band_note's record; their warnings for the job)
     mask_recs = {}                  # per class: the report mask's check (a class without a dynamic mask: report_mask)
     for k in range(K):
         nk = int((z == k).sum())
-        # (final_classes: a class of one particle has no map of its own - the classification makes none below two)
-        has_k = nk >= 2 if (final_info is not None and k + 1 in final_info["no_map"]) else nk > 0
+        has_k = nk > 0
         h1, h2 = hv[k][0].real().nan_to_num(0), hv[k][1].real().nan_to_num(0)
         rec_k = {}
-        if from_c3d[k] and has_k and dyn_masks[k] is None:
-            # final_classes: classify's map is weighted by its sphere FSC; the class map is weighted instead by the
-            # corrected FSC in the report mask (made at that resolution) - the curve written and reported below, as
-            # Class3D's classes and Refine3D's final map (class3d.report_class_mask)
-            from .class3d import report_band, report_class_mask, weighted_class_map
-            cm_ = report_class_mask(maps[k], h1, h2, res[k], apix, ab.mask_diameter(clf), c3d_env, record=rec_k,
-                                    log=log)
-            rec_k["kind"] = "report: " + str(rec_k.get("kind"))
-            f_ = ab.corrected_masked_fsc(h1, h2, cm_)
-            maps[k] = weighted_class_map(h1, h2, f_, c3d_env, report_band(ab.resolution_from_fsc(f_, box_a), box_a, b))
-            smask = rc.model_files(job, clf, maps[k], h1, h2, apix, res[k], mask=cm_, pre=f"class{k + 1:02d}_",
-                                   log=log)
-        else:
-            smask = rc.model_files(job, clf, maps[k], h1, h2, apix, res[k], mask=dyn_masks[k],
-                                   pre=f"class{k + 1:02d}_", empty=not has_k, nomask=nomasks[k], record=rec_k,
-                                   log=log)   # (the common file stage)
+        smask = rc.model_files(job, clf, maps[k], h1, h2, apix, res[k], mask=dyn_masks[k],
+                               pre=f"class{k + 1:02d}_", empty=not has_k, nomask=nomasks[k], record=rec_k,
+                               log=log)   # (the common file stage)
         if rec_k:
             mask_recs[f"class{k + 1}"] = rec_k
         f_c, r_c = write_class_fsc(job, k + 1, h1, h2, smask, box_a, f"{job.name} class {k + 1}",
@@ -1652,6 +1444,9 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
         halves_k.append((h1.cpu(), h2.cpu()) if has_k else None)       # classNN_fsc.json: refinement_report
         corr_k.append(ab.keep_fsc_info(f_c.cpu(), f_c) if has_k else None)  # (with its bridge decision: the report)
         masks.append(smask.cpu().numpy())
+        if has_k:                   # (every class from one map: the band its record declares; the reporting rule)
+            rc.start_band_note(band_rows.setdefault(k + 1, {}), r_c, band,     # (the class table's crossing)
+                               what=f"Class {k + 1}", warnings=band_warn, log=log)
         table.append(dict(cls=k + 1, reference=names[k], decoy=str(s.references[k]) == "decoy", particles=nk,
                           share=round(nk / n, 4),
                           weight=round(float(post[:, k].sum()), 1),
@@ -1675,6 +1470,7 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
             hel_info["classes"][k].update(hs_, history=h_.history)
         if fc is not None:
             hel_info["filament_classes"] = {k_: v_ for k_, v_ in fc.items() if k_ != "per_class"}
+        hel_info["class_power"] = cpow_         # mode, and how many reference builds were matched
         log("[hetero] helical classes: " + ", ".join(
             f"class {r_['cls']} {r_['rise_a']:.3f} A / {r_['twist_deg']:.3f} deg" + (
                 f", {r_['filaments']} filaments" if "filaments" in r_ else "") for r_ in table)
@@ -1686,9 +1482,7 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
     if s.check_halves and K > 1:
         # (beyond the start: the halves' classes began from the same references, low-passed to res_start_a; with
         # joined helical iterations, beyond what those aligned to)
-        lo_ = float(res_start)          # (start classes: their maps, low-passed to start_res_a)
-        if final_info is not None:      # final_classes: a classification with shared references to start_res_a
-            lo_ = min(lo_, float(s.start_res_a))
+        lo_ = float(res_start)
         for h_ in (hels or ()):
             if h_.lock_record.get("finest_align_a"):
                 lo_ = min(lo_, float(h_.lock_record["finest_align_a"]))
@@ -1698,83 +1492,24 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
         if hels is not None:
             from .helical import helical_masks
             m_ = helical_masks(b, apix, max(h_.outer_a for h_ in hels), 0.0, s.helical_z_percentage, dev)[1]
-        elif fm is not None:     # focused: the classes differ only inside the focus mask - compared there
-            m_ = fm.to(dev)
-        elif final_info is not None:
-            m_ = None            # the independent classifications make their own sphere
         else:
             m_ = ab.sphere_mask(b, ab.mask_diameter(clf) / 2 / apix, 3.0, dev)
-        min_k = max(20, int(0.005 * n))
+        min_k = ab.CLASS_MIN                 # (a class with two half maps: abinitio.class_floor)
         hk_ = [h_ if (h_ is not None and table[k]["particles"] >= min_k) else None for k, h_ in enumerate(halves_k)]
         shares_ = [row["share"] for row in table]
-        if fm is not None:
-            # focused: band first, then the focus mask (with a margin), the band beyond every shell compared with the
-            # references both halves shared (focus_shared_shell), decoys out of the mean (focus_difference_r)
-            dk_ = [k - 1 for k in decoys]
-            k_sh = focus_shared_shell(box_a, b, lo_, float(cls_args.get("align_factor", 1.0) or 1.0),
-                                      # (the global pre-pass against the starts scores at this resolution; the
-                                      # refinement's own global searches run for one model or helical classes only)
-                                      g_res if s.global_search else None, relax_kmax_)
-            kb_ = focus_check_band(box_a, b, k_sh, [r_ if (row["particles"] >= min_k and row["cls"] not in decoys)
-                                                    else float("nan") for r_, row in zip(res_cls, table)])
-            skip_ = focus_check_skip(len(hist_all or []), relax_kmax_)
-            if skip_ is not None:
-                repro = skip_
-            elif kb_ is None:
-                repro = dict(pairs=[], reproduced=0,
-                             band_a=[round(box_a / (k_sh + FOCUS_CHECK_MARGIN_SHELLS), 2),
-                                     round(FOCUS_CHECK_FINEST_PX * apix, 2)], no_band=True,
-                             note=f"no band beyond {box_a / (k_sh + FOCUS_CHECK_MARGIN_SHELLS):.1f} A (every shell "
-                                  f"compared with the references both halves shared"
-                                  + (", and the shells the half-to-half symmetry registration compared"
-                                     if relax_kmax_ else "") + ") up to the classes' resolution")
-            else:
-                repro = focus_difference_r(hk_, shares_, m_, box_a, *kb_, exclude=dk_)
-                lo_, hi_ = box_a / kb_[0], box_a / kb_[1]
-                if not repro["pairs"]:
-                    repro["note"] = f"fewer than two classes with {min_k} particles or more"
-            repro["role"] = "diagnostic"      # (experimental mode: a diagnostic of the split, not its validation)
-            if repro.get("no_band") and "start_check" not in repro:
-                q_ = _start_check_quote(project, s.references)
-                if q_ is not None:
-                    repro["start_check"] = q_
-        elif final_info is not None:
-            # final_classes: the start classification's classes, both half sets assigned against pooled references -
-            # tested as Class3D tests its classes, each half set classified on its own (final_classes_check)
-            t_fc = time.perf_counter()
-            release_cache()
-            oom_note = "class reproducibility was not measured because the half-set check ran out of GPU memory"
-            repro = gpu.retry_on_oom(
-                lambda: final_classes_check(clf, idx, *fc_poses, K, float(s.start_res_a), half_t, z, shares_,
-                                            sym=s.sym, seed=s.seed, final_box=b, log=log),
-                lambda: dict(pairs=[], reproduced=None, note=oom_note, res_a=round(float(s.start_res_a), 2)),
-                on_oom=lambda e: log(f"[hetero] {oom_note}"), catch=gpu.is_oom)
-            repro["seconds"] = round(time.perf_counter() - t_fc, 1)
-            lo_, hi_ = box_a, float(s.start_res_a)
-        else:
-            repro = class_difference_r(hk_, shares_, m_, box_a, lo_, hi_, exclude=[k - 1 for k in decoys]) \
-                if hi_ < lo_ else \
-                dict(pairs=[], reproduced=0, band_a=[round(lo_, 2), round(hi_, 2)],
-                     note=f"not measured: no band beyond {lo_:.1f} A, the resolution the halves shared")
+        repro = class_difference_r(hk_, shares_, m_, box_a, lo_, hi_, exclude=[k - 1 for k in decoys]) \
+            if hi_ < lo_ else \
+            dict(pairs=[], reproduced=0, band_a=[round(lo_, 2), round(hi_, 2)],
+                 note=f"not measured: no band beyond {lo_:.1f} A, the resolution the halves shared")
         repro["pairs"] = [d_ for d_ in repro["pairs"] if d_["cls"] not in decoys]
         if repro["reproduced"] is not None:
             repro["reproduced"] = sum(d_["r"] >= REPRO_MIN for d_ in repro["pairs"])
-        if fm is not None:
-            repro["mask"] = "focus"
-            if box_a / k_sh < FOCUS_CHECK_COARSE_A and not repro.get("symmetry_registered"):
-                # (diagnosis only, not the verdict: there both halves' classes started from, and were first compared
-                # with, the same references, so a split by noise inherits their pattern in both halves)
-                co_ = focus_difference_r(hk_, shares_, m_, box_a, box_a / FOCUS_CHECK_COARSE_A, k_sh, exclude=dk_)
-                repro["coarse_band"] = dict(band_a=co_["band_a"], r=[d_["r"] for d_ in co_["pairs"]
-                                                                       if d_["cls"] not in decoys])
         for d_ in repro["pairs"]:
             table[d_["cls"] - 1]["reproducibility_r"] = d_["r"]
-        if "note" in repro and final_info is None:   # final_classes_check logs its own notes
+        if "note" in repro:
             log(f"[hetero] class differences between the half sets {repro['note']}")
         if repro["pairs"]:
-            log("[hetero] class differences between the half sets ("
-                + ("each classified on its own" if final_info is not None
-                   else "each classified by its own references") + ") over "
+            log("[hetero] class differences between the half sets (each classified by its own references) over "
                 f"{lo_:.1f} - {hi_:.1f} A: " + ", ".join(f"class {d_['cls']} r {d_['r']:.2f}" for d_ in repro["pairs"])
                 + f" - {repro['reproduced']} of {len(repro['pairs'])} reproduced (r >= {REPRO_MIN:g})")
         del m_
@@ -1785,40 +1520,19 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
                                hist_all, fsc=fsc,
                                resolution_a=float(np.nanmin(res_cls)) if np.isfinite(res_cls).any() else float("nan"),
                                maps=[m.cpu().numpy() for m in maps], masks=masks, cls=z, class_labels=labels,
+                               class_post=post if getattr(post, "shape", (0, 0))[1:] == (len(labels),) else None,
                                nomask=nomasks,     # (None: the class's map_nomask.mrc - model_files wrote it)
                                searched=searched_, class_res=res_cls,
                                halves=halves_k, corrected=corr_k, diameter_a=ab.mask_diameter(clf),
                                device=dev, log=log, limit_tilt=sl_info, helical=hels is not None,
                                moved_sym=str(s.relax_sym or "").strip() or None)
-    report["warnings"] = search_warn + search_limits_warnings(sl_info, g_at, hint=False) + report.get("warnings", [])
+    report["warnings"] = (start_warn + copy_warn + search_warn + search_limits_warnings(sl_info, g_at, hint=False)
+                          + retired_warnings(retired_) + report.get("warnings", []))
     del halves_k
     if hels is not None:            # filament segments are side views by nature, and a search moves them by design
         report["warnings"] = [w for w in report.get("warnings", []) if not w.startswith("narrow range of views")
                               and "moved more than 10 degrees" not in w]
-    if fm is not None:
-        # (no stand-in verdict: without a band of its own the split is not measured; a collapsed one neither)
-        split_ok = focus_split_verdict(repro, [row["particles"] for row in table], max(20, int(0.005 * n)),
-                                       {i + 1 for i, r_ in enumerate(s.references) if str(r_) == "decoy"})
-        if repro is not None and split_ok is None and repro.get("note"):
-            log(f"[hetero] split not measured: {repro['note']}")
-        # Focused mode: the split's verdict first among the job's warnings (the job page's Checks).
-        report["warnings"] = focus_split_warnings(repro, split_ok) + report.get("warnings", [])
-    elif repro is not None and final_info is not None and repro.get("note"):
-        report.setdefault("warnings", []).append(repro["note"])
-    elif repro is not None and final_info is not None and not repro["pairs"] \
-            and sum(row["particles"] >= max(20, int(0.005 * n)) for row in table) >= 2:
-        report.setdefault("warnings", []).append(
-            f"the classes are not reproduced by the half sets on their own: each half set classified alone keeps "
-            f"{repro.get('classes_half1', 0)} / {repro.get('classes_half2', 0)} classes, so no class difference comes "
-            f"back from both; the split is not in the data at {float(s.start_res_a):g} A: try fewer classes")
-    elif repro is not None and repro["pairs"] and repro["reproduced"] < min(2, len(repro["pairs"])) \
-            and final_info is not None:
-        rs_ = ", ".join(f"class {d_['cls']} {d_['r']:.2f}" for d_ in repro["pairs"])
-        report.setdefault("warnings", []).append(
-            f"the classes are not reproduced by the half sets on their own: each half set classified alone gives class "
-            f"maps whose differences correlate r = {rs_} with the other's (a real difference between particles: r well "
-            f"above {REPRO_MIN:g}; a split of one population by noise: ~0); try fewer classes")
-    elif repro is not None and repro["pairs"] and repro["reproduced"] < min(2, len(repro["pairs"])):
+    if repro is not None and repro["pairs"] and repro["reproduced"] < min(2, len(repro["pairs"])):
         rs_ = ", ".join(f"class {d_['cls']} {d_['r']:.2f}" for d_ in repro["pairs"])
         report.setdefault("warnings", []).append(
             f"the class differences are not reproduced by the half sets: each half set's class maps (made from its own "
@@ -1836,23 +1550,27 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
         sr = sharp.get(str(row["cls"]), {})
         if "resolution_a" in sr:
             row.update(sharpened_resolution_a=sr["resolution_a"], b_factor=sr["b_factor"])
-    hist = class_outputs(job, [dict(it=h["it"], pops=h["pops"], res=h.get("res")) for h in report.get("history", [])
-                               if "pops" in h], table, tag)
-    summ = dict(particles=int(n), start=start_, **({"start_poses": "global search (no poses)"} if no_poses else {}),
-                **({"final_classes": final_info} if final_info else {}),
-                **({"final_classes_not_applied": fc_block} if fc_block else {}),
+    # the classes per iteration
+    hist = class_outputs(job, [dict(it=h["it"], pops=h["pops"], res=h.get("res"),
+                                    **({"res_limit_a": h["res_limit_a"]} if h.get("res_limit_a") else {}))
+                               for h in report.get("history", []) if "pops" in h],
+                         table, tag)
+    summ = dict(particles=int(n), **({"start_poses": "global search (no poses)"} if no_poses else {}),
                 duplicates_removed=n_dup, duplicate_distance_a=round(dist, 1),
                 sym=s.sym, apix=round(apix, 4), box=b, seconds=round(seconds, 1), **report,
                 **({"reproducibility": repro} if repro is not None else {}),
-                **({"split_reproduced": split_ok} if fm is not None else {}),
                 **({"helical": hel_info} if hel_info is not None else {}),
                 **({"sharpened": sharp} if sharp else {}), **class_summary(project, job, table, hist),
-                **({"search_limits": dict(sl_info)} if sl_info else {}))
+                **({"search_limits": dict(sl_info)} if sl_info else {}),
+                **({"upstream_shifts": ups_} if ups_ is not None else {}))
     eo.soft_final, eo.fsc_guard = None, guard_all       # (the classification's own; per-class runs: class_refinement)
+    summ[rc.BAND_KEY] = band
+    for row in table:
+        row.update(band_rows.get(row["cls"], {}))
+    if band_warn:
+        summ.setdefault("warnings", []).extend(band_warn)
     solvent_mask_summary(summ, mask_recs)
     rc.close_summary(summ, eo, apix)
-    if fc_block:                # (the log's notice, on the page too: the classes are the refinement's, not the start's)
-        summ["warnings"] = list(summ.get("warnings") or []) + [final_classes_warning(fc_block)]
     from .jobs_class2d import note_blanked
     note_blanked(clf, summ)                         # images the loader set to zero, a working box below the loaded one
     rc.reduced_box_summary(summ, rc.reduced_box_note(clf))
@@ -1871,16 +1589,10 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
     shared_ = [(vl.align_limit_a(box_a, res_start, b), "every class's halves started from one map")] + (
         [(g_res, "global search of both halves against one map")]
         if searched_ and hels is None else []) + run_shared_
-    sel_ = None
-    if final_info is not None:      # the final classes: both halves assigned against one pooled reference per class
-        shared_.append((float(s.start_res_a), "both halves assigned to classes against one pooled reference"))
-        sel_ = (f"FSC is selection-dependent: both half sets were assigned to classes against one pooled reference "
-                f"per class, to {float(s.start_res_a):g} A (final_classes), so a class's final half maps are not "
-                f"independent of that choice; {vl.CLASS_ADVICE}.")
     vl.attach_classes(project, job, summ, table, log=log, box_a=box_a, qj=qj, pj=pj, src=src,
                       img=img, half=half, history=vh, fresh=searched_ or qj is None,
                       start=vl.start_info(project, str(first_ref).split(":")[0] if first_ref else None, src),
-                      shared=shared_, **({"selection": sel_} if sel_ else {}),
+                      shared=shared_,
                       extra=vl.helical_reasons() if hel_info is not None else ())   # helical classes: at most unknown
     region_record(project, job, summ, img_rf, log)
     project.set_status(job, "finished", summ)

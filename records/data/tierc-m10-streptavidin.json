@@ -1,0 +1,347 @@
+{
+  "record": "tierc-m10-streptavidin",
+  "date": "2026-12-27",
+  "entry": "EMPIAR-10641 (streptavidin, 300 movies)",
+  "model": "PDB 7DY0",
+  "deposited_map": "EMD-30913",
+  "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+  "scripts": "<paper campaign>/tierc/m10.sh, slim_project.py, score_panel.py; scripts/helical_rerun_chain.py, scripts/panel_run.py / e2e_bench.score",
+  "gpu": "NVIDIA RTX A5000 (one, cluster node)",
+  "replayed": {
+    "note": "the class choice is the user's: the stored Select job (19 of 50 classes, 78,022 particles) is replayed, not chosen again",
+    "upstream": [
+      {
+        "job": 36,
+        "type": "Extract",
+        "settings": "raw box 192 -> 128 px, 1.2 A/px",
+        "commit": "04868e86a"
+      },
+      {
+        "job": 37,
+        "type": "Class2D",
+        "settings": "K 50"
+      },
+      {
+        "job": 38,
+        "type": "Select",
+        "classes": [
+          4,
+          5,
+          7,
+          9,
+          10,
+          12,
+          14,
+          15,
+          20,
+          24,
+          26,
+          27,
+          31,
+          34,
+          35,
+          37,
+          38,
+          42,
+          49
+        ],
+        "particles": 78022
+      },
+      {
+        "job": 47,
+        "type": "ImportMap",
+        "map": "EMD-0690 (start map)"
+      }
+    ],
+    "upstream_commits": "04868e86a, db41099a4 (ancestors of the release commit)"
+  },
+  "chain": [
+    {
+      "old": 51,
+      "new": 83,
+      "type": "Refine3D",
+      "inputs": {
+        "particles": 38,
+        "reference": 47
+      },
+      "seconds": 313.3,
+      "status": "finished",
+      "settings": "the old job's stored settings (jobspec.settings_of)"
+    },
+    {
+      "old": 52,
+      "new": 84,
+      "type": "CtfRefine",
+      "inputs": {
+        "refine": 83
+      },
+      "seconds": 84.6,
+      "status": "finished",
+      "settings": "the old job's stored settings (jobspec.settings_of)"
+    },
+    {
+      "old": 53,
+      "new": 85,
+      "type": "Refine3D",
+      "inputs": {
+        "particles": 84,
+        "poses": 83,
+        "reference": 83
+      },
+      "seconds": 86.4,
+      "status": "finished",
+      "settings": "the old job's stored settings (jobspec.settings_of)"
+    },
+    {
+      "old": 54,
+      "new": 86,
+      "type": "CtfRefine",
+      "inputs": {
+        "refine": 85
+      },
+      "seconds": 81.6,
+      "status": "finished",
+      "settings": "the old job's stored settings (jobspec.settings_of)"
+    },
+    {
+      "old": 55,
+      "new": 87,
+      "type": "Refine3D",
+      "inputs": {
+        "particles": 86,
+        "poses": 85,
+        "reference": 85
+      },
+      "seconds": 155.5,
+      "status": "finished",
+      "settings": "the old job's stored settings (jobspec.settings_of)"
+    },
+    {
+      "old": 57,
+      "new": 88,
+      "type": "MaskCreate",
+      "inputs": {
+        "map": 87
+      },
+      "seconds": 4.1,
+      "status": "finished",
+      "settings": "the old job's stored settings (jobspec.settings_of)"
+    },
+    {
+      "old": 58,
+      "new": 89,
+      "type": "Refine3D",
+      "inputs": {
+        "particles": 86,
+        "poses": 87,
+        "reference": 87
+      },
+      "seconds": 87.2,
+      "status": "finished",
+      "settings": "the old job's stored settings (jobspec.settings_of)"
+    },
+    {
+      "old": 59,
+      "new": 90,
+      "type": "Polish",
+      "inputs": {
+        "refine": 89
+      },
+      "seconds": 522.0,
+      "status": "finished",
+      "settings": "the old job's stored settings (jobspec.settings_of)"
+    },
+    {
+      "old": 60,
+      "new": 91,
+      "type": "Refine3D",
+      "inputs": {
+        "particles": 90,
+        "poses": 89,
+        "reference": 89
+      },
+      "seconds": 98.9,
+      "status": "finished",
+      "settings": "the old job's stored settings (jobspec.settings_of)"
+    },
+    {
+      "old": 61,
+      "new": 92,
+      "type": "CtfRefine",
+      "inputs": {
+        "refine": 91
+      },
+      "seconds": 84.1,
+      "status": "finished",
+      "settings": "the old job's stored settings (jobspec.settings_of)"
+    },
+    {
+      "old": 62,
+      "new": 93,
+      "type": "Refine3D",
+      "inputs": {
+        "particles": 92,
+        "poses": 91,
+        "reference": 91
+      },
+      "seconds": 143.9,
+      "status": "finished",
+      "settings": "the old job's stored settings (jobspec.settings_of)"
+    },
+    {
+      "old": 63,
+      "new": 94,
+      "type": "DensityModify",
+      "inputs": {
+        "maps": 93
+      },
+      "seconds": 18.0,
+      "status": "finished",
+      "settings": "the old job's stored settings (jobspec.settings_of)"
+    }
+  ],
+  "jobs": [
+    {
+      "job": 83,
+      "name": "083_refine3d_m10_of051",
+      "type": "Refine3D",
+      "particles": 78022,
+      "resolution_a": 2.9,
+      "resolution_interp_a": 2.876,
+      "resolution_relion_a": 2.898,
+      "error": null,
+      "cc_mask": 0.7156,
+      "mm_fsc05_a": 3.245,
+      "mm_bands": {
+        "mm_8_5": 0.6956,
+        "mm_5_4": 0.7542,
+        "mm_4_3.5": 0.6125,
+        "mm_3.5_3": 0.4847
+      },
+      "map_fsc05_masked_a": 3.13,
+      "hand_mirrored": false
+    },
+    {
+      "job": 85,
+      "name": "085_refine3d_m10_of053",
+      "type": "Refine3D",
+      "particles": 75566,
+      "resolution_a": 2.9,
+      "resolution_interp_a": 2.851,
+      "resolution_relion_a": 2.898,
+      "error": null,
+      "cc_mask": 0.7143,
+      "mm_fsc05_a": 3.182,
+      "mm_bands": {
+        "mm_8_5": 0.6929,
+        "mm_5_4": 0.7567,
+        "mm_4_3.5": 0.6248,
+        "mm_3.5_3": 0.5207
+      },
+      "map_fsc05_masked_a": 3.07,
+      "hand_mirrored": false
+    },
+    {
+      "job": 87,
+      "name": "087_refine3d_m10_of055",
+      "type": "Refine3D",
+      "particles": 75319,
+      "resolution_a": 2.79,
+      "resolution_interp_a": 2.748,
+      "resolution_relion_a": 2.793,
+      "error": null,
+      "cc_mask": 0.7298,
+      "mm_fsc05_a": 3.127,
+      "mm_bands": {
+        "mm_8_5": 0.7117,
+        "mm_5_4": 0.7844,
+        "mm_4_3.5": 0.6604,
+        "mm_3.5_3": 0.5537
+      },
+      "map_fsc05_masked_a": 2.95,
+      "hand_mirrored": false
+    },
+    {
+      "job": 89,
+      "name": "089_refine3d_m10_of058",
+      "type": "Refine3D",
+      "particles": 75219,
+      "resolution_a": 2.79,
+      "resolution_interp_a": 2.772,
+      "resolution_relion_a": 2.793,
+      "error": null,
+      "cc_mask": 0.7267,
+      "mm_fsc05_a": 3.14,
+      "mm_bands": {
+        "mm_8_5": 0.7102,
+        "mm_5_4": 0.7782,
+        "mm_4_3.5": 0.6577,
+        "mm_3.5_3": 0.5485
+      },
+      "map_fsc05_masked_a": 2.95,
+      "hand_mirrored": false
+    },
+    {
+      "job": 91,
+      "name": "091_refine3d_m10_of060",
+      "type": "Refine3D",
+      "particles": 75155,
+      "resolution_a": 2.56,
+      "resolution_interp_a": 2.553,
+      "resolution_relion_a": 2.56,
+      "error": null,
+      "cc_mask": 0.733,
+      "mm_fsc05_a": 2.871,
+      "mm_bands": {
+        "mm_8_5": 0.721,
+        "mm_5_4": 0.8016,
+        "mm_4_3.5": 0.7077,
+        "mm_3.5_3": 0.6249
+      },
+      "map_fsc05_masked_a": 2.79,
+      "hand_mirrored": false
+    },
+    {
+      "job": 93,
+      "name": "093_refine3d_m10_of062",
+      "type": "Refine3D",
+      "particles": 74957,
+      "resolution_a": 2.56,
+      "resolution_interp_a": 2.528,
+      "resolution_relion_a": 2.56,
+      "error": null,
+      "cc_mask": 0.7354,
+      "mm_fsc05_a": 2.849,
+      "mm_bands": {
+        "mm_8_5": 0.7252,
+        "mm_5_4": 0.8069,
+        "mm_4_3.5": 0.715,
+        "mm_3.5_3": 0.6377
+      },
+      "map_fsc05_masked_a": 2.74,
+      "hand_mirrored": false
+    },
+    {
+      "job": 94,
+      "name": "094_densitymodify_m10_of063",
+      "type": "DensityModify",
+      "particles": null,
+      "resolution_a": 2.48,
+      "resolution_interp_a": null,
+      "resolution_relion_a": null,
+      "error": null,
+      "cc_mask": 0.7379,
+      "mm_fsc05_a": 2.756,
+      "mm_bands": {
+        "mm_8_5": 0.7263,
+        "mm_5_4": 0.8102,
+        "mm_4_3.5": 0.7223,
+        "mm_3.5_3": 0.6587
+      },
+      "map_fsc05_masked_a": 2.65,
+      "hand_mirrored": false
+    }
+  ],
+  "scoring": "e2e_bench.score: 7DY0 docked into each map (both hands), map-model FSC 0.5 and CC in the model mask; EMD-30913 aligned onto each map, FSC 0.5 in our mask",
+  "untimed": "job seconds are those of a shared cluster node, not idle-machine timings"
+}

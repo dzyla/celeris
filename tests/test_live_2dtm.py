@@ -4,6 +4,8 @@
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
 """Live template route, using ordinary queued jobs on a single simulated GPU."""
+import time
+
 import pytest
 
 from celeris import gpulock, livesession as L, scheduler as q
@@ -46,12 +48,12 @@ def _route(p, pk, ex, monkeypatch):
         p.set_status(j, "running")
     counts = [100]
     orig = L._so_far
-    monkeypatch.setattr(L, "_so_far", lambda p, j: (1, counts[0]) if j.id == ex.id else orig(p, j))
+    monkeypatch.setattr(L.counts, "_so_far", lambda p, j: (1, counts[0]) if j.id == ex.id else orig(p, j))
     L.set_stage(p, "reconstruct", state="running", options=dict(step=100, every_s=60, min_fit=7.5))
     L.set_stage(p, "refine", state="running")
     # Keep the movie chain in flight. Run the real dispatch, readiness, job creation and status paths.
     for k in ("_t_import", "_t_micgate", "_t_chain"):
-        monkeypatch.setattr(L, k, lambda t: None)
+        monkeypatch.setattr(L.movies, k, lambda t: None)
     return counts
 
 
@@ -97,7 +99,7 @@ def test_template_route(tmp_path, monkeypatch):
     assert t.st["reconstruct"]["best"] == rec.id
     assert t.job("refine").id == rf.id and t.job("refine").params["live_round"]["particles"] == rec2.id
     assert not t.job("refine").params.get("live_end")
-    monkeypatch.setattr(L, "_collection_over", lambda t: True)
+    monkeypatch.setattr(L.select, "_collection_over", lambda t: True)
     p.set_status(ex, "finished")
     assert _tick(p).job("refine").params["live_end"]
 
@@ -122,13 +124,18 @@ def test_reconstruct_timer_and_best_seed(tmp_path, monkeypatch):
 
 def test_session_controls_api(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
-    from celeris.webapp import create
+    from celeris.webapp import create, stop_background
 
     p, mc, pk, ex = _session(tmp_path, monkeypatch)
     client = TestClient(create(str(tmp_path / "web"), project_dir=p.root))
+    # (the dashboard's own queue would start the session's queued jobs, which the stand-in GPU makes startable: a
+    # started job is no longer configure's to change, and the share then came only from a live tick racing the assert)
+    stop_background()
     url = "/api/project/session"
     assert client.get(url).json()["route"] == "classical"
-    response = client.post(url, json=dict(route="template", jobs_per_gpu=3))
+    response = client.post(url + "/kind", json=dict(kind="template", rev=client.get(url).json()["kind_rev"]))
+    assert response.status_code == 200, response.text
+    response = client.post(url, json=dict(jobs_per_gpu=3))
     assert response.status_code == 200, response.text
     rows = {s["stage"]: s for s in response.json()["stages"]}
     assert rows["pick"]["types"] == ["TemplateMatch"]
@@ -178,7 +185,7 @@ def test_real_map_and_live_refinement(tmp_path_factory, monkeypatch):
         with p._db() as c:
             c.executemany("INSERT INTO chunks VALUES (" + ",".join("?" for _ in chunks[0]) + ")", chunks)
         p.set_status(ex, "finished")
-        monkeypatch.setattr(L, "_collection_over", lambda t: True)
+        monkeypatch.setattr(L.select, "_collection_over", lambda t: True)
         t = L._Tick(p, print)
         L._t_reconstruct(t)
         last = q.next_job(p)
@@ -190,7 +197,7 @@ def test_real_map_and_live_refinement(tmp_path_factory, monkeypatch):
         L._t_refine(t)
         assert p.job(rf.id).params["live_end"]
 
-    clock = SimpleNamespace(time=L.time.time, sleep=arrive, perf_counter=L.time.perf_counter)
+    clock = SimpleNamespace(time=time.time, sleep=arrive, perf_counter=time.perf_counter)
     monkeypatch.setattr(jobs_refine3d, "time", clock)
     out = jobs.run_refine3d(p, rf, log=sim.Q)
     assert out["live"]["rounds"] == 2 and out["start"] == "half maps"
@@ -268,7 +275,7 @@ def test_tail_and_replacement_extraction(tmp_path, monkeypatch):
     n = _route(p, pk, ex, monkeypatch)
     n[0] = 90
     assert not _tick(p).job("reconstruct")
-    monkeypatch.setattr(L, "_collection_over", lambda t: True)
+    monkeypatch.setattr(L.select, "_collection_over", lambda t: True)
     p.set_status(ex, "finished")
     rec = _tick(p).job("reconstruct")
     p.set_status(rec, "finished", dict(particles=80, resolution_a=5.))
@@ -315,7 +322,7 @@ def test_refine_yields_to_reconstruction_on_one_gpu(tmp_path, monkeypatch):
 def test_explicit_share_until_reset_on_multiple_cards(tmp_path, monkeypatch):
     p, mc, pk, ex = _session(tmp_path, monkeypatch)
     monkeypatch.setattr(q, "queue_gpus", lambda: [0, 1, 2])
-    monkeypatch.setattr(L, "_movies_over", lambda p: True)
+    monkeypatch.setattr(L.gpus, "_movies_over", lambda p: True)
     L.configure(p, jobs_per_gpu=2)
     assert L._share_params(p, None, "three_d", new=True) == dict(jobs_per_gpu=2, live_share=True)
     L.configure(p, jobs_per_gpu=0)
@@ -346,34 +353,119 @@ def test_live_page_uses_session_controls(tmp_path, monkeypatch):
     _node("const sessions = " + json.dumps([classical, L.status(p)]) + r""";
 const assert = require('node:assert/strict');
 const esc = String, jobs = [], types = {}, laneOptions = () => '', tidyKey = String;
-const window = {}, document = {querySelectorAll: () => []}, elements = {}, $ = id => elements[id] ||= {};
+const window = {}, document = {querySelectorAll: () => [], getElementById: () => null}, elements = {}, $ = id => elements[id] ||= {classList: {toggle() {}, add() {}, remove() {}}, querySelectorAll: () => [], querySelector: () => null, style: {}, dataset: {}};
 const setTimeout = () => 0, posted = [];
-let session = sessions[0];
+let session = sessions[0], pageGen = 0, mountGen = 0;      // (dash.js: the page's generations)
+let refuse = null, reads = 0;
+const busy = [];
+const choose = v => { const k = $('#lkindsel'); k.value = v; return k.onchange({target: k}); };   // (the menu itself)
+const alerted = [], alert = m => alerted.push(m);
 async function api(path, body) {
   if (body) {
     posted.push([path, body]);
-    if (body.route) session = sessions[1];
-  }
+    if (path === '/api/project/session/kind') {
+      busy.push($('#lkindsel').disabled === true);   // (the menu waits for the answer)
+      if (refuse) { session = sessions[1]; const e = new Error(refuse); e.status = 409; throw e; }   // (another choice landed first)
+      if (body.kind === 'template') session = sessions[1];
+      if (leaveOnKind) mountGen++;                // (another page opened while the kind's request was under way)
+    }
+  } else if (path === '/api/project/session') reads++;
   return path.endsWith('/queue') ? {jobs_per_gpu:1, n_gpus:1} : session;
 }
+let PROJECT = '/a', leaveOnKind = false;
+const bound = [];       // (dash.js api.bound: requests sent to the project they were made in)
+api.bound = () => { const at = PROJECT; return (path, body) => { bound.push([path, body, at]); return api(path, body); }; };
 (async () => {
   await refresh();
-  assert.match($('#lroute').innerHTML, /value="classical" selected/);
+  assert.match($('#lkind').innerHTML, /value="spa" selected/);
   assert.match($('#lgpu').innerHTML, /value="0">Auto/);
   assert.match($('#lgpu').innerHTML, /GPU yielding \(experimental\)/);
   assert.doesNotMatch($('#lgpu').innerHTML, /id="lyield" checked/);
   await $('#lyield').onchange({target:{checked:true}});
-  assert.deepEqual(posted.pop(), ['/api/project/session',{gpu_yield:true}]);
-  await $('#lroutesel').onchange({target:{value:'template'}});
+  assert.deepEqual(posted.pop(), ['/api/project/session',{gpu_yield:true,brief:true}]);
+  await choose('template');
   await refresh();
   assert.match($('#lgrid').innerHTML, /Template bias/);
   assert.doesNotMatch($('#lgrid').innerHTML, /data-s="(gate|select|class2d|abinitio)"/);
   assert.match($('#lgpu').innerHTML, /selected>3</);
   assert.match($('#lgpu').innerHTML, /6 GB/);
   await $('#ljpg').onchange({target:{value:'4'}});
-  assert.deepEqual(posted, [['/api/project/session',{route:'template'}],['/api/project/session',{jobs_per_gpu:4}]]);
+  // one request carries the kind and the route, with the revision of the choice the page read
+  assert.deepEqual(posted, [['/api/project/session/kind',{kind:'template',rev:0}],['/api/project/session',{jobs_per_gpu:4,brief:true}]]);
+  // it goes to the project the choice was made in
+  assert.deepEqual(bound, [['/api/project/session/kind',{kind:'template',rev:0},'/a']]);
+  // from tomography to template poses, another page opened while the request was under way: still one request
+  session = Object.assign({}, sessions[1], {kind: 'sta', route: 'classical', kind_rev: 3});
+  await refresh();
+  bound.length = 0; leaveOnKind = true;
+  await choose('template');
+  assert.deepEqual(bound, [['/api/project/session/kind',{kind:'template',rev:3},'/a']]);
+  // a choice from an older revision is refused: the plain message, the menu back to the session's kind, the page
+  // reads the session again, the menu usable again
+  leaveOnKind = false; session = sessions[0];
+  await refresh();
+  refuse = "The session's kind was changed meanwhile: the page now shows it as it is";
+  const before = reads, sel = $('#lkindsel');
+  await choose('sta');
+  assert.deepEqual(alerted, [refuse]);
+  assert.equal(sel.value, 'spa');
+  assert.ok(!sel.disabled && busy.length === 3 && busy.every(Boolean), busy);
+  assert.ok(reads > before, 'the page reads the session again');
+  for (let i = 0; i < 50; i++) await new Promise(r => setImmediate(r));     // (the page's read, not awaited, ends)
+  assert.match($('#lkind').innerHTML, /value="template" selected/);   // (the choice that landed first, as it is now)
 })().catch(e => {console.error(e); process.exitCode = 1;});
 """)
+
+
+def test_kind_and_route_change_together_with_a_revision(tmp_path, monkeypatch):
+    """The Live page's kind menu is one call (livesession.set_kind_route, POST /api/project/session/kind): from
+    tomography to template poses with a DeepPick on the Pick card, the route is refused and the kind stays - before,
+    the kind went through and the route was refused, the session left half changed. A choice made from an older
+    revision (another landed first, or two arrived out of order) is refused with a plain message, nothing changed."""
+    from fastapi.testclient import TestClient
+    from celeris import audit, livesta
+    from celeris.webapp import create, stop_background
+
+    p, mc, pk, ex = _session(tmp_path, monkeypatch, picker="DeepPick")
+    client = TestClient(create(str(tmp_path / "web"), project_dir=p.root))
+    stop_background()
+    url = "/api/project/session"
+    rev = client.get(url).json()["kind_rev"]
+    assert rev == 0
+    r = client.post(url + "/kind", json=dict(kind="sta", rev=rev))
+    assert r.status_code == 400 and "stop the session first" in r.json()["detail"], r.text
+    for k in ("import", "motion", "pick", "extract"):                # (the kind changes with every stage stopped)
+        L.set_stage(p, k, state="stopped")
+    r = client.post(url + "/kind", json=dict(kind="sta", rev=rev))
+    assert r.status_code == 200 and r.json()["kind"] == "sta" and r.json()["kind_rev"] == 1, r.text
+    r = client.post(url + "/kind", json=dict(kind="template", rev=1))
+    assert r.status_code == 400 and "TemplateMatch" in r.json()["detail"], r.text
+    assert livesta.kind(p) == "sta" and L.load(p).get("route", "classical") == "classical"
+    assert client.get(url).json()["kind_rev"] == 1                  # (refused: nothing changed)
+    r = client.post(url + "/kind", json=dict(kind="spa", rev=1))
+    assert r.status_code == 200 and r.json()["kind"] == "spa" and r.json()["kind_rev"] == 2, r.text
+    # two quick choices from the page at revision 2, arriving out of order: the first to land wins, the other is
+    # refused and changes nothing
+    L.set_stage(p, "pick", job="")
+    r = client.post(url + "/kind", json=dict(kind="template", rev=2))
+    assert r.status_code == 200 and r.json()["route"] == "template" and r.json()["kind_rev"] == 3, r.text
+    r = client.post(url + "/kind", json=dict(kind="sta", rev=2))
+    assert r.status_code == 409 and "changed meanwhile" in r.json()["detail"], r.text
+    assert livesta.kind(p) == "spa" and L.load(p)["route"] == "template" and L.load(p)["kind_rev"] == 3
+    # the same choice again: nothing to change, no revision used
+    r = client.post(url + "/kind", json=dict(kind="template", rev=3))
+    assert r.status_code == 200 and r.json()["kind_rev"] == 3
+    # a change made another way counts as a revision too (a page that read 3 is refused)
+    L.configure(p, route="classical")
+    assert client.post(url + "/kind", json=dict(kind="template", rev=3)).status_code == 409
+    for bad in (dict(kind="tomo", rev=4), dict(kind="spa"), dict(kind="spa", rev="x"), dict(kind="spa", rev=True)):
+        assert client.post(url + "/kind", json=bad).status_code == 400, bad
+    # the two old calls are gone
+    assert client.post(url, json=dict(route="template")).status_code == 400
+    assert client.post(url, json=dict(kind="sta")).status_code == 400
+    changes = [e["details"] for e in audit.entries(p, action="live.session_changed")]
+    assert [c.get("kind") for c in changes if c.get("kind")][:2] == ["sta", "spa"], changes
+    assert any(c.get("route") == "template" for c in changes), changes
 
 
 def test_stopped_hand_selection_does_not_lock_route(tmp_path, monkeypatch):
@@ -397,7 +489,7 @@ def test_final_map_failure_retries_or_ends_refinement(tmp_path, monkeypatch, tra
     rf = _tick(p).job("refine")
     p.set_status(rf, "running", dict(live=dict(state="waiting", history=[dict(select=first.id)])))
     n[0] += 1
-    monkeypatch.setattr(L, "_collection_over", lambda t: True)
+    monkeypatch.setattr(L.select, "_collection_over", lambda t: True)
     p.set_status(ex, "finished")
     last = _tick(p).job("reconstruct")
     assert last.id != first.id
@@ -440,11 +532,11 @@ def test_live_share_warns_below_automatic_memory_budget(tmp_path, monkeypatch):
 def test_reconstruction_waits_for_host_memory_and_counts_its_start(tmp_path, monkeypatch):
     p, mc, pk, ex = _session(tmp_path, monkeypatch)
     _route(p, pk, ex, monkeypatch)
-    monkeypatch.setattr(L, "_free_gb", lambda *a: 2.)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 2.)
     t = _tick(p)
     assert not t.job("reconstruct") and "memory" in t.st["reconstruct"]["why"]
     before = L._starting_gb(t)
-    monkeypatch.setattr(L, "_free_gb", lambda *a: 8.)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 8.)
     t = _tick(p)
     assert t.job("reconstruct").status == "queued"
     assert L._starting_gb(t) == pytest.approx(before + 3.)
@@ -459,7 +551,7 @@ def _last_snapshot_due(tmp_path, monkeypatch):
     rf = _tick(p).job("refine")
     p.set_status(rf, "running", dict(live=dict(state="waiting", history=[dict(select=first.id)])))
     n[0] += 1
-    monkeypatch.setattr(L, "_collection_over", lambda t: True)
+    monkeypatch.setattr(L.select, "_collection_over", lambda t: True)
     p.set_status(ex, "finished")
     return p, rf, first
 
@@ -473,13 +565,13 @@ def test_disk_wait_keeps_refinement_open_until_last_snapshot(tmp_path, monkeypat
         p.set_params(rf, live_yield=True)
         p.set_status(rf, "cancelled", dict(live=dict(history=[dict(select=first.id)])))
     p.set_status(last, "failed", dict(error="No space left on device"))
-    monkeypatch.setattr(L, "_disk_of", lambda *a: (p.root, 0.))
+    monkeypatch.setattr(L.jobs, "_disk_of", lambda *a: (p.root, 0.))
     L.tick(p)
     t = L._Tick(p, print)
     assert t.st["reconstruct"]["gave_up"] and t.job("reconstruct").id == last.id
     assert not t.job("refine").params.get("live_end")
     assert t.job("refine").status == ("cancelled" if yielded else "running")
-    monkeypatch.setattr(L, "_disk_of", lambda *a: (p.root, L.DISK_RESUME_GB + 1))
+    monkeypatch.setattr(L.jobs, "_disk_of", lambda *a: (p.root, L.DISK_RESUME_GB + 1))
     retry = _tick(p).job("reconstruct")
     assert retry.id != last.id
     p.set_status(retry, "finished", dict(particles=82, resolution_a=6.))
@@ -490,13 +582,13 @@ def test_disk_wait_keeps_refinement_open_until_last_snapshot(tmp_path, monkeypat
 def test_final_reconstruction_can_reclaim_memory_from_idle_refinement(tmp_path, monkeypatch):
     p, rf, first = _last_snapshot_due(tmp_path, monkeypatch)
     L.configure(p, gpu_yield=True)
-    monkeypatch.setattr(L, "_free_gb", lambda *a: 3.)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 3.)
     t = _tick(p)
     assert t.job("reconstruct").id == first.id
     assert t.job("refine").status == "cancelled"
     assert t.job("refine").params["live_yield_mem"]
     assert _tick(p).job("refine").status == "cancelled"
-    monkeypatch.setattr(L, "_free_gb", lambda *a: 10.)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 10.)
     last = _tick(p).job("reconstruct")
     assert last.id != first.id and last.status == "queued"
     p.set_status(last, "finished", dict(particles=82, resolution_a=6.))
@@ -509,14 +601,14 @@ def test_disk_recovery_counts_runs_not_polls_waiting_for_memory(tmp_path, monkey
     p, rf, first = _last_snapshot_due(tmp_path, monkeypatch)
     last = _tick(p).job("reconstruct")
     p.set_status(last, "failed", dict(error="No space left on device"))
-    monkeypatch.setattr(L, "_disk_of", lambda *a: (p.root, L.DISK_RESUME_GB + 1))
-    monkeypatch.setattr(L, "_free_gb", lambda *a: 3.)
+    monkeypatch.setattr(L.jobs, "_disk_of", lambda *a: (p.root, L.DISK_RESUME_GB + 1))
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 3.)
     for _ in range(L.MAX_RETRIES + 2):
         L.tick(p)
         t = L._Tick(p, print)
         assert t.job("reconstruct").id == last.id
         assert not t.job("refine").params.get("live_end")
-    monkeypatch.setattr(L, "_free_gb", lambda *a: 10.)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 10.)
     retry = _tick(p).job("reconstruct")
     assert retry.id != last.id and retry.status == "queued"
 
@@ -535,7 +627,7 @@ def test_final_reconstruct_beside_waiting_refinement(tmp_path, monkeypatch, ledg
     else:
         monkeypatch.setattr(gpulock, "gpu_table", table)
     monkeypatch.setattr(p, "is_running", lambda j: j.status == "running")
-    monkeypatch.setattr(L, "_free_gb", lambda *a: 32.)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 32.)
     n = _route(p, pk, ex, monkeypatch)
     L.configure(p, jobs_per_gpu=0)
     L.set_stage(p, "refine", options=dict(min_particles=50000))

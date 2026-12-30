@@ -1,0 +1,2162 @@
+{
+ "record": "picknet-general-044b",
+ "question": "Does the general network trained on public data with the GE-binomial criterion and junk negatives pick better than the earlier general network, crYOLO's general model and Topaz's pretrained model on held-out entries?",
+ "protocol": "benchmark note picknet-v3 of the shipped commit (design and amendments 1-5, each written before the held-out scoring of its choice)",
+ "code": {
+  "evaluation_commit": "77eb2b4a2 (study scripts: held-out, development and speed scoring of the shipped network and of the comparators)",
+  "training_commit": "77eb2b4a2 (study script picknet_levers, run geJ_s2 = the shipped picknet.pt within fp16 rounding)",
+  "shipped_commit": "62357800d",
+  "study": "the study branch scripts picknet_levers and picknet_diag; the shipped recipe through the training script train_net of the picknet training folder"
+ },
+ "scoring": "odd micrographs; candidates one-to-one within 0.25 d of a curated particle; average precision (ap) over all candidates by score; kept_recall / kept_precision at the threshold",
+ "groups": {
+  "held_out": [
+   "pk_h1",
+   "pk_h2",
+   "pk_h3c",
+   "pk_f1",
+   "pk_f2",
+   "pk_t1",
+   "pk_t2",
+   "pk_t4"
+  ],
+  "clean6": [
+   "pk_h2",
+   "pk_h3c",
+   "pk_f1",
+   "pk_t1",
+   "pk_t2",
+   "pk_t4"
+  ],
+  "development": [
+   "pk_v1",
+   "pk_v2",
+   "pk_v3",
+   "pk_v4",
+   "pk_v5"
+  ],
+  "trained_route_six": [
+   "pk_h1",
+   "pk_h2",
+   "pk_h3c",
+   "pk_f1",
+   "pk_t1",
+   "pk_t2"
+  ],
+  "note": "clean6 leaves out pk_h1 (beta-galactosidase, in the earlier network's training data) and pk_f2 (its proteasome core in the earlier network's training data)"
+ },
+ "training": {
+  "sets": [
+   "CryoPPP EMPIAR-10028",
+   "10075",
+   "10077",
+   "10093",
+   "10005",
+   "10240",
+   "10289",
+   "10406",
+   "10590"
+  ],
+  "micrographs": 2357,
+  "loss": "GE-binomial (Bepler et al. 2019), prior 1.25 x labelled share, weight 1",
+  "negatives": "CryoPPP excluded particles; pixels with junk probability > 0.4 by junknet.pt",
+  "steps": 20000,
+  "batch": 16,
+  "crop": 128,
+  "seed": 2,
+  "train_s": 324,
+  "gpu": "RTX PRO 6000 Blackwell Max-Q"
+ },
+ "choices_on_development": {
+  "scales_20_40": 0.471,
+  "scales_16_28": 0.455,
+  "scales_16_40": 0.469,
+  "spacing_035": 0.455,
+  "spacing_05": 0.443,
+  "threshold_kept_f1": {
+   "0.12": 0.5,
+   "0.15": 0.507,
+   "0.2": 0.5,
+   "0.3": 0.458
+  },
+  "seeds": {
+   "0": 0.471,
+   "1": 0.468,
+   "2": 0.473
+  },
+  "recipe_at_scales_16_28_spacing_035": {
+   "ge_binomial_junk_negatives": 0.4549,
+   "ge_binomial": 0.4373,
+   "cross_entropy": 0.4326,
+   "ge_binomial_junk_negatives_pool_plus_bgal_t20s": 0.4261,
+   "seeds": 3
+  },
+  "ensemble_earlier_plus_new_seed0": 0.484
+ },
+ "lever_round_on_test_entries": {
+  "note": "the protocol's lever rule on the eight test entries (scales 16-28, spacing 0.5, threshold 0.3), mean of seeds",
+  "baseline_cross_entropy": 0.308,
+  "augmentation": 0.295,
+  "scale_0_8_2_0": 0.312,
+  "no_phase_flip": 0.308,
+  "ge_binomial": 0.369,
+  "adopted": "ge_binomial"
+ },
+ "reproducibility": {
+  "runs": 8,
+  "development_ap_range": [
+   0.418,
+   0.457
+  ],
+  "setting": "scales 16-28, spacing 0.35",
+  "values": {
+   "study_code": [
+    0.457,
+    0.454,
+    0.453,
+    0.448
+   ],
+   "train_net": [
+    0.437,
+    0.418,
+    0.454,
+    0.454
+   ]
+  }
+ },
+ "pickers": {
+  "general_045": {
+   "setting": "the shipped network (GE-binomial, junk negatives, seed 2); scales 20-40 px per diameter, spacing 0.35 d, threshold 0.15",
+   "per_set": {
+    "pk_h1": {
+     "ap": 0.687,
+     "kept_recall": 0.914,
+     "kept_precision": 0.579,
+     "kept": 3546,
+     "n_truth": 2245,
+     "micrographs": 12,
+     "s_per_mic": 0.0423,
+     "r_all": 0.944
+    },
+    "pk_h2": {
+     "ap": 0.698,
+     "kept_recall": 0.941,
+     "kept_precision": 0.527,
+     "kept": 34916,
+     "n_truth": 19572,
+     "micrographs": 150,
+     "s_per_mic": 0.1103,
+     "r_all": 0.95
+    },
+    "pk_h3c": {
+     "ap": 0.473,
+     "kept_recall": 0.728,
+     "kept_precision": 0.463,
+     "kept": 12395,
+     "n_truth": 7870,
+     "micrographs": 147,
+     "s_per_mic": 0.0647,
+     "r_all": 0.887
+    },
+    "pk_f1": {
+     "ap": 0.376,
+     "kept_recall": 0.068,
+     "kept_precision": 0.348,
+     "kept": 10443,
+     "n_truth": 53186,
+     "micrographs": 200,
+     "s_per_mic": 0.0356,
+     "r_all": 0.835
+    },
+    "pk_f2": {
+     "ap": 0.22,
+     "kept_recall": 0.37,
+     "kept_precision": 0.367,
+     "kept": 9910,
+     "n_truth": 9837,
+     "micrographs": 150,
+     "s_per_mic": 0.017,
+     "r_all": 0.583
+    },
+    "pk_t1": {
+     "ap": 0.323,
+     "kept_recall": 0.205,
+     "kept_precision": 0.568,
+     "kept": 18044,
+     "n_truth": 50004,
+     "micrographs": 149,
+     "s_per_mic": 0.0348,
+     "r_all": 0.589
+    },
+    "pk_t2": {
+     "ap": 0.416,
+     "kept_recall": 0.459,
+     "kept_precision": 0.465,
+     "kept": 42729,
+     "n_truth": 43290,
+     "micrographs": 150,
+     "s_per_mic": 0.0745,
+     "r_all": 0.865
+    },
+    "pk_t4": {
+     "ap": 0.23,
+     "kept_recall": 0.108,
+     "kept_precision": 0.51,
+     "kept": 23275,
+     "n_truth": 109765,
+     "micrographs": 148,
+     "s_per_mic": 0.0571,
+     "r_all": 0.515
+    },
+    "pk_v1": {
+     "ap": 0.828,
+     "kept_recall": 0.846,
+     "kept_precision": 0.784,
+     "kept": 3832,
+     "n_truth": 3550,
+     "micrographs": 82,
+     "s_per_mic": 0.0196,
+     "r_all": 0.947
+    },
+    "pk_v2": {
+     "ap": 0.46,
+     "kept_recall": 0.049,
+     "kept_precision": 0.768,
+     "kept": 2650,
+     "n_truth": 41314,
+     "micrographs": 150,
+     "s_per_mic": 0.0351,
+     "r_all": 0.739
+    },
+    "pk_v3": {
+     "ap": 0.301,
+     "kept_recall": 0.328,
+     "kept_precision": 0.476,
+     "kept": 59748,
+     "n_truth": 86706,
+     "micrographs": 150,
+     "s_per_mic": 0.1396,
+     "r_all": 0.608
+    },
+    "pk_v4": {
+     "ap": 0.324,
+     "kept_recall": 0.472,
+     "kept_precision": 0.364,
+     "kept": 52038,
+     "n_truth": 40166,
+     "micrographs": 150,
+     "s_per_mic": 0.1074,
+     "r_all": 0.871
+    },
+    "pk_v5": {
+     "ap": 0.452,
+     "kept_recall": 0.386,
+     "kept_precision": 0.584,
+     "kept": 14782,
+     "n_truth": 22372,
+     "micrographs": 147,
+     "s_per_mic": 0.0734,
+     "r_all": 0.874
+    }
+   },
+   "mean_held_out": 0.4279,
+   "mean_clean6": 0.4193,
+   "mean_development": 0.473,
+   "mean_trained_route_six": 0.4955
+  },
+  "general_045_seed0": {
+   "setting": "same recipe, seed 0; ship setting",
+   "per_set": {
+    "pk_h1": {
+     "ap": 0.706,
+     "kept_recall": 0.926,
+     "kept_precision": 0.543,
+     "kept": 3825,
+     "n_truth": 2245,
+     "micrographs": 12,
+     "s_per_mic": 0.0419,
+     "r_all": 0.943
+    },
+    "pk_h2": {
+     "ap": 0.691,
+     "kept_recall": 0.942,
+     "kept_precision": 0.509,
+     "kept": 36247,
+     "n_truth": 19572,
+     "micrographs": 150,
+     "s_per_mic": 0.1101,
+     "r_all": 0.95
+    },
+    "pk_h3c": {
+     "ap": 0.486,
+     "kept_recall": 0.807,
+     "kept_precision": 0.417,
+     "kept": 15215,
+     "n_truth": 7870,
+     "micrographs": 147,
+     "s_per_mic": 0.0645,
+     "r_all": 0.877
+    },
+    "pk_f1": {
+     "ap": 0.389,
+     "kept_recall": 0.108,
+     "kept_precision": 0.398,
+     "kept": 14457,
+     "n_truth": 53186,
+     "micrographs": 200,
+     "s_per_mic": 0.0356,
+     "r_all": 0.845
+    },
+    "pk_f2": {
+     "ap": 0.208,
+     "kept_recall": 0.267,
+     "kept_precision": 0.386,
+     "kept": 6804,
+     "n_truth": 9837,
+     "micrographs": 150,
+     "s_per_mic": 0.0164,
+     "r_all": 0.589
+    },
+    "pk_t1": {
+     "ap": 0.325,
+     "kept_recall": 0.219,
+     "kept_precision": 0.57,
+     "kept": 19172,
+     "n_truth": 50004,
+     "micrographs": 149,
+     "s_per_mic": 0.0348,
+     "r_all": 0.59
+    },
+    "pk_t2": {
+     "ap": 0.465,
+     "kept_recall": 0.541,
+     "kept_precision": 0.468,
+     "kept": 49998,
+     "n_truth": 43290,
+     "micrographs": 150,
+     "s_per_mic": 0.0746,
+     "r_all": 0.873
+    },
+    "pk_t4": {
+     "ap": 0.195,
+     "kept_recall": 0.082,
+     "kept_precision": 0.433,
+     "kept": 20914,
+     "n_truth": 109765,
+     "micrographs": 148,
+     "s_per_mic": 0.0568,
+     "r_all": 0.486
+    },
+    "pk_v1": {
+     "ap": 0.84,
+     "kept_recall": 0.843,
+     "kept_precision": 0.803,
+     "kept": 3723,
+     "n_truth": 3550,
+     "micrographs": 82,
+     "s_per_mic": 0.0198,
+     "r_all": 0.943
+    },
+    "pk_v2": {
+     "ap": 0.451,
+     "kept_recall": 0.161,
+     "kept_precision": 0.721,
+     "kept": 9220,
+     "n_truth": 41314,
+     "micrographs": 150,
+     "s_per_mic": 0.0353,
+     "r_all": 0.737
+    },
+    "pk_v3": {
+     "ap": 0.304,
+     "kept_recall": 0.346,
+     "kept_precision": 0.48,
+     "kept": 62586,
+     "n_truth": 86706,
+     "micrographs": 150,
+     "s_per_mic": 0.1397,
+     "r_all": 0.612
+    },
+    "pk_v4": {
+     "ap": 0.333,
+     "kept_recall": 0.587,
+     "kept_precision": 0.343,
+     "kept": 68614,
+     "n_truth": 40166,
+     "micrographs": 150,
+     "s_per_mic": 0.1076,
+     "r_all": 0.877
+    },
+    "pk_v5": {
+     "ap": 0.428,
+     "kept_recall": 0.441,
+     "kept_precision": 0.535,
+     "kept": 18415,
+     "n_truth": 22372,
+     "micrographs": 147,
+     "s_per_mic": 0.0743,
+     "r_all": 0.876
+    }
+   },
+   "mean_held_out": 0.4331,
+   "mean_clean6": 0.4252,
+   "mean_development": 0.4712,
+   "mean_trained_route_six": 0.5103
+  },
+  "general_045_seed1": {
+   "setting": "same recipe, seed 1; ship setting",
+   "per_set": {
+    "pk_h1": {
+     "ap": 0.733,
+     "kept_recall": 0.918,
+     "kept_precision": 0.594,
+     "kept": 3469,
+     "n_truth": 2245,
+     "micrographs": 12,
+     "s_per_mic": 0.0421,
+     "r_all": 0.948
+    },
+    "pk_h2": {
+     "ap": 0.694,
+     "kept_recall": 0.947,
+     "kept_precision": 0.527,
+     "kept": 35151,
+     "n_truth": 19572,
+     "micrographs": 150,
+     "s_per_mic": 0.1101,
+     "r_all": 0.955
+    },
+    "pk_h3c": {
+     "ap": 0.461,
+     "kept_recall": 0.789,
+     "kept_precision": 0.403,
+     "kept": 15403,
+     "n_truth": 7870,
+     "micrographs": 147,
+     "s_per_mic": 0.0645,
+     "r_all": 0.876
+    },
+    "pk_f1": {
+     "ap": 0.366,
+     "kept_recall": 0.089,
+     "kept_precision": 0.375,
+     "kept": 12667,
+     "n_truth": 53186,
+     "micrographs": 200,
+     "s_per_mic": 0.0356,
+     "r_all": 0.809
+    },
+    "pk_f2": {
+     "ap": 0.22,
+     "kept_recall": 0.302,
+     "kept_precision": 0.391,
+     "kept": 7609,
+     "n_truth": 9837,
+     "micrographs": 150,
+     "s_per_mic": 0.0163,
+     "r_all": 0.593
+    },
+    "pk_t1": {
+     "ap": 0.313,
+     "kept_recall": 0.202,
+     "kept_precision": 0.561,
+     "kept": 18009,
+     "n_truth": 50004,
+     "micrographs": 149,
+     "s_per_mic": 0.0348,
+     "r_all": 0.577
+    },
+    "pk_t2": {
+     "ap": 0.423,
+     "kept_recall": 0.503,
+     "kept_precision": 0.459,
+     "kept": 47354,
+     "n_truth": 43290,
+     "micrographs": 150,
+     "s_per_mic": 0.0745,
+     "r_all": 0.859
+    },
+    "pk_t4": {
+     "ap": 0.228,
+     "kept_recall": 0.148,
+     "kept_precision": 0.489,
+     "kept": 33271,
+     "n_truth": 109765,
+     "micrographs": 148,
+     "s_per_mic": 0.0568,
+     "r_all": 0.507
+    },
+    "pk_v1": {
+     "ap": 0.849,
+     "kept_recall": 0.858,
+     "kept_precision": 0.789,
+     "kept": 3861,
+     "n_truth": 3550,
+     "micrographs": 82,
+     "s_per_mic": 0.0198,
+     "r_all": 0.958
+    },
+    "pk_v2": {
+     "ap": 0.436,
+     "kept_recall": 0.095,
+     "kept_precision": 0.761,
+     "kept": 5131,
+     "n_truth": 41314,
+     "micrographs": 150,
+     "s_per_mic": 0.0352,
+     "r_all": 0.728
+    },
+    "pk_v3": {
+     "ap": 0.326,
+     "kept_recall": 0.391,
+     "kept_precision": 0.49,
+     "kept": 69265,
+     "n_truth": 86706,
+     "micrographs": 150,
+     "s_per_mic": 0.1396,
+     "r_all": 0.624
+    },
+    "pk_v4": {
+     "ap": 0.32,
+     "kept_recall": 0.524,
+     "kept_precision": 0.358,
+     "kept": 58845,
+     "n_truth": 40166,
+     "micrographs": 150,
+     "s_per_mic": 0.1079,
+     "r_all": 0.879
+    },
+    "pk_v5": {
+     "ap": 0.407,
+     "kept_recall": 0.37,
+     "kept_precision": 0.548,
+     "kept": 15106,
+     "n_truth": 22372,
+     "micrographs": 147,
+     "s_per_mic": 0.0735,
+     "r_all": 0.86
+    }
+   },
+   "mean_held_out": 0.4297,
+   "mean_clean6": 0.4142,
+   "mean_development": 0.4676,
+   "mean_trained_route_six": 0.4983
+  },
+  "general_045_scales_16_28": {
+   "setting": "shipped network at scales 16-28, spacing 0.35",
+   "per_set": {
+    "pk_h1": {
+     "ap": 0.776,
+     "kept_recall": 0.914,
+     "kept_precision": 0.656,
+     "kept": 3128,
+     "n_truth": 2245,
+     "micrographs": 12,
+     "s_per_mic": 0.0228,
+     "r_all": 0.959
+    },
+    "pk_h2": {
+     "ap": 0.742,
+     "kept_recall": 0.949,
+     "kept_precision": 0.529,
+     "kept": 35126,
+     "n_truth": 19572,
+     "micrographs": 150,
+     "s_per_mic": 0.0479,
+     "r_all": 0.953
+    },
+    "pk_h3c": {
+     "ap": 0.372,
+     "kept_recall": 0.465,
+     "kept_precision": 0.483,
+     "kept": 7575,
+     "n_truth": 7870,
+     "micrographs": 147,
+     "s_per_mic": 0.0272,
+     "r_all": 0.811
+    },
+    "pk_f1": {
+     "ap": 0.335,
+     "kept_recall": 0.037,
+     "kept_precision": 0.269,
+     "kept": 7399,
+     "n_truth": 53186,
+     "micrographs": 200,
+     "s_per_mic": 0.0201,
+     "r_all": 0.7
+    },
+    "pk_f2": {
+     "ap": 0.18,
+     "kept_recall": 0.205,
+     "kept_precision": 0.419,
+     "kept": 4823,
+     "n_truth": 9837,
+     "micrographs": 150,
+     "s_per_mic": 0.0142,
+     "r_all": 0.455
+    },
+    "pk_t1": {
+     "ap": 0.282,
+     "kept_recall": 0.156,
+     "kept_precision": 0.602,
+     "kept": 12916,
+     "n_truth": 50004,
+     "micrographs": 149,
+     "s_per_mic": 0.0203,
+     "r_all": 0.481
+    },
+    "pk_t2": {
+     "ap": 0.266,
+     "kept_recall": 0.224,
+     "kept_precision": 0.41,
+     "kept": 23696,
+     "n_truth": 43290,
+     "micrographs": 150,
+     "s_per_mic": 0.032,
+     "r_all": 0.682
+    },
+    "pk_t4": {
+     "ap": 0.217,
+     "kept_recall": 0.081,
+     "kept_precision": 0.513,
+     "kept": 17304,
+     "n_truth": 109765,
+     "micrographs": 148,
+     "s_per_mic": 0.043,
+     "r_all": 0.489
+    },
+    "pk_v1": {
+     "ap": 0.833,
+     "kept_recall": 0.847,
+     "kept_precision": 0.815,
+     "kept": 3691,
+     "n_truth": 3550,
+     "micrographs": 82,
+     "s_per_mic": 0.0121,
+     "r_all": 0.945
+    },
+    "pk_v2": {
+     "ap": 0.359,
+     "kept_recall": 0.029,
+     "kept_precision": 0.697,
+     "kept": 1695,
+     "n_truth": 41314,
+     "micrographs": 150,
+     "s_per_mic": 0.0194,
+     "r_all": 0.588
+    },
+    "pk_v3": {
+     "ap": 0.291,
+     "kept_recall": 0.332,
+     "kept_precision": 0.47,
+     "kept": 61171,
+     "n_truth": 86706,
+     "micrographs": 150,
+     "s_per_mic": 0.0825,
+     "r_all": 0.592
+    },
+    "pk_v4": {
+     "ap": 0.356,
+     "kept_recall": 0.443,
+     "kept_precision": 0.407,
+     "kept": 43655,
+     "n_truth": 40166,
+     "micrographs": 150,
+     "s_per_mic": 0.0585,
+     "r_all": 0.869
+    },
+    "pk_v5": {
+     "ap": 0.426,
+     "kept_recall": 0.308,
+     "kept_precision": 0.584,
+     "kept": 11790,
+     "n_truth": 22372,
+     "micrographs": 147,
+     "s_per_mic": 0.039,
+     "r_all": 0.824
+    }
+   },
+   "mean_held_out": 0.3962,
+   "mean_clean6": 0.369,
+   "mean_development": 0.453,
+   "mean_trained_route_six": 0.4622
+  },
+  "earlier_general": {
+   "setting": "the earlier general network as DeepPick ran it before: scales 16-28, spacing 0.5, threshold 0.3",
+   "per_set": {
+    "pk_h1": {
+     "ap": 0.755,
+     "kept_recall": 0.936,
+     "kept_precision": 0.508,
+     "kept": 4135,
+     "n_truth": 2245,
+     "micrographs": 12,
+     "s_per_mic": 0.0214,
+     "r_all": 0.937
+    },
+    "pk_h2": {
+     "ap": 0.695,
+     "kept_recall": 0.932,
+     "kept_precision": 0.459,
+     "kept": 39755,
+     "n_truth": 19572,
+     "micrographs": 150,
+     "s_per_mic": 0.046,
+     "r_all": 0.934
+    },
+    "pk_h3c": {
+     "ap": 0.273,
+     "kept_recall": 0.657,
+     "kept_precision": 0.319,
+     "kept": 16196,
+     "n_truth": 7870,
+     "micrographs": 147,
+     "s_per_mic": 0.0258,
+     "r_all": 0.707
+    },
+    "pk_f1": {
+     "ap": 0.282,
+     "kept_recall": 0.193,
+     "kept_precision": 0.46,
+     "kept": 22281,
+     "n_truth": 53186,
+     "micrographs": 200,
+     "s_per_mic": 0.018,
+     "r_all": 0.62
+    },
+    "pk_f2": {
+     "ap": 0.159,
+     "kept_recall": 0.297,
+     "kept_precision": 0.396,
+     "kept": 7385,
+     "n_truth": 9837,
+     "micrographs": 150,
+     "s_per_mic": 0.011,
+     "r_all": 0.401
+    },
+    "pk_t1": {
+     "ap": 0.164,
+     "kept_recall": 0.205,
+     "kept_precision": 0.472,
+     "kept": 21722,
+     "n_truth": 50004,
+     "micrographs": 149,
+     "s_per_mic": 0.0188,
+     "r_all": 0.331
+    },
+    "pk_t2": {
+     "ap": 0.233,
+     "kept_recall": 0.48,
+     "kept_precision": 0.351,
+     "kept": 59230,
+     "n_truth": 43290,
+     "micrographs": 150,
+     "s_per_mic": 0.0298,
+     "r_all": 0.562
+    },
+    "pk_t4": {
+     "ap": 0.202,
+     "kept_recall": 0.4,
+     "kept_precision": 0.37,
+     "kept": 118643,
+     "n_truth": 109765,
+     "micrographs": 148,
+     "s_per_mic": 0.0404,
+     "r_all": 0.45
+    },
+    "pk_v1": {
+     "ap": 0.864,
+     "kept_recall": 0.884,
+     "kept_precision": 0.672,
+     "kept": 4673,
+     "n_truth": 3550,
+     "micrographs": 82,
+     "s_per_mic": 0.019,
+     "r_all": 0.952
+    },
+    "pk_v2": {
+     "ap": 0.358,
+     "kept_recall": 0.391,
+     "kept_precision": 0.595,
+     "kept": 27189,
+     "n_truth": 41314,
+     "micrographs": 150,
+     "s_per_mic": 0.0217,
+     "r_all": 0.577
+    },
+    "pk_v3": {
+     "ap": 0.293,
+     "kept_recall": 0.57,
+     "kept_precision": 0.325,
+     "kept": 152123,
+     "n_truth": 86706,
+     "micrographs": 150,
+     "s_per_mic": 0.0837,
+     "r_all": 0.571
+    },
+    "pk_v4": {
+     "ap": 0.347,
+     "kept_recall": 0.77,
+     "kept_precision": 0.259,
+     "kept": 119629,
+     "n_truth": 40166,
+     "micrographs": 150,
+     "s_per_mic": 0.0603,
+     "r_all": 0.792
+    },
+    "pk_v5": {
+     "ap": 0.4,
+     "kept_recall": 0.621,
+     "kept_precision": 0.363,
+     "kept": 38288,
+     "n_truth": 22372,
+     "micrographs": 147,
+     "s_per_mic": 0.0408,
+     "r_all": 0.794
+    }
+   },
+   "mean_held_out": 0.3454,
+   "mean_clean6": 0.3082,
+   "mean_development": 0.4524,
+   "mean_trained_route_six": 0.4003
+  },
+  "earlier_general_spacing_035": {
+   "setting": "the earlier general network at scales 16-28, spacing 0.35",
+   "per_set": {
+    "pk_h1": {
+     "ap": 0.761,
+     "kept_recall": 0.947,
+     "kept_precision": 0.474,
+     "kept": 4481,
+     "n_truth": 2245,
+     "micrographs": 12,
+     "s_per_mic": 0.0212,
+     "r_all": 0.948
+    },
+    "pk_h2": {
+     "ap": 0.701,
+     "kept_recall": 0.943,
+     "kept_precision": 0.446,
+     "kept": 41398,
+     "n_truth": 19572,
+     "micrographs": 150,
+     "s_per_mic": 0.0472,
+     "r_all": 0.945
+    },
+    "pk_h3c": {
+     "ap": 0.28,
+     "kept_recall": 0.675,
+     "kept_precision": 0.315,
+     "kept": 16883,
+     "n_truth": 7870,
+     "micrographs": 147,
+     "s_per_mic": 0.0271,
+     "r_all": 0.735
+    },
+    "pk_f1": {
+     "ap": 0.32,
+     "kept_recall": 0.198,
+     "kept_precision": 0.454,
+     "kept": 23229,
+     "n_truth": 53186,
+     "micrographs": 200,
+     "s_per_mic": 0.0195,
+     "r_all": 0.719
+    },
+    "pk_f2": {
+     "ap": 0.182,
+     "kept_recall": 0.33,
+     "kept_precision": 0.387,
+     "kept": 8398,
+     "n_truth": 9837,
+     "micrographs": 150,
+     "s_per_mic": 0.0126,
+     "r_all": 0.472
+    },
+    "pk_t1": {
+     "ap": 0.188,
+     "kept_recall": 0.218,
+     "kept_precision": 0.465,
+     "kept": 23394,
+     "n_truth": 50004,
+     "micrographs": 149,
+     "s_per_mic": 0.0204,
+     "r_all": 0.39
+    },
+    "pk_t2": {
+     "ap": 0.252,
+     "kept_recall": 0.517,
+     "kept_precision": 0.335,
+     "kept": 66870,
+     "n_truth": 43290,
+     "micrographs": 150,
+     "s_per_mic": 0.0309,
+     "r_all": 0.629
+    },
+    "pk_t4": {
+     "ap": 0.212,
+     "kept_recall": 0.417,
+     "kept_precision": 0.362,
+     "kept": 126575,
+     "n_truth": 109765,
+     "micrographs": 148,
+     "s_per_mic": 0.0421,
+     "r_all": 0.481
+    },
+    "pk_v1": {
+     "ap": 0.866,
+     "kept_recall": 0.886,
+     "kept_precision": 0.666,
+     "kept": 4725,
+     "n_truth": 3550,
+     "micrographs": 82,
+     "s_per_mic": 0.0178,
+     "r_all": 0.956
+    },
+    "pk_v2": {
+     "ap": 0.386,
+     "kept_recall": 0.409,
+     "kept_precision": 0.576,
+     "kept": 29326,
+     "n_truth": 41314,
+     "micrographs": 150,
+     "s_per_mic": 0.0211,
+     "r_all": 0.645
+    },
+    "pk_v3": {
+     "ap": 0.3,
+     "kept_recall": 0.588,
+     "kept_precision": 0.312,
+     "kept": 163079,
+     "n_truth": 86706,
+     "micrographs": 150,
+     "s_per_mic": 0.0832,
+     "r_all": 0.59
+    },
+    "pk_v4": {
+     "ap": 0.355,
+     "kept_recall": 0.789,
+     "kept_precision": 0.252,
+     "kept": 125755,
+     "n_truth": 40166,
+     "micrographs": 150,
+     "s_per_mic": 0.0611,
+     "r_all": 0.82
+    },
+    "pk_v5": {
+     "ap": 0.411,
+     "kept_recall": 0.642,
+     "kept_precision": 0.355,
+     "kept": 40404,
+     "n_truth": 22372,
+     "micrographs": 147,
+     "s_per_mic": 0.0421,
+     "r_all": 0.835
+    }
+   },
+   "mean_held_out": 0.362,
+   "mean_clean6": 0.3255,
+   "mean_development": 0.4636,
+   "mean_trained_route_six": 0.417
+  },
+  "cryolo_1.9.9_general": {
+   "setting": "crYOLO 1.9.9, general model gmodel_phosnet_202005_N63_c17, box = diameter, its own spacing, CPU; same binned micrographs",
+   "per_set": {
+    "pk_h1": {
+     "ap": 0.751,
+     "kept_recall": 0.918,
+     "kept_precision": 0.631,
+     "n_truth": 2245,
+     "micrographs": 12,
+     "candidates": 3874,
+     "r1": 0.716,
+     "r15": 0.927,
+     "r_all": 0.961
+    },
+    "pk_h2": {
+     "ap": 0.739,
+     "kept_recall": 0.84,
+     "kept_precision": 0.675,
+     "n_truth": 19572,
+     "micrographs": 150,
+     "candidates": 28917,
+     "r1": 0.75,
+     "r15": 0.879,
+     "r_all": 0.879
+    },
+    "pk_h3c": {
+     "ap": 0.308,
+     "kept_recall": 0.469,
+     "kept_precision": 0.424,
+     "n_truth": 7870,
+     "micrographs": 147,
+     "candidates": 16073,
+     "r1": 0.441,
+     "r15": 0.552,
+     "r_all": 0.62
+    },
+    "pk_f1": {
+     "ap": 0.075,
+     "kept_recall": 0.079,
+     "kept_precision": 0.438,
+     "n_truth": 53186,
+     "micrographs": 200,
+     "candidates": 21063,
+     "r1": 0.179,
+     "r15": 0.179,
+     "r_all": 0.179
+    },
+    "pk_f2": {
+     "ap": 0.352,
+     "kept_recall": 0.427,
+     "kept_precision": 0.553,
+     "n_truth": 9837,
+     "micrographs": 150,
+     "candidates": 12164,
+     "r1": 0.499,
+     "r15": 0.563,
+     "r_all": 0.563
+    },
+    "pk_t1": {
+     "ap": 0.065,
+     "kept_recall": 0.103,
+     "kept_precision": 0.396,
+     "n_truth": 50004,
+     "micrographs": 149,
+     "candidates": 21183,
+     "r1": 0.159,
+     "r15": 0.159,
+     "r_all": 0.159
+    },
+    "pk_t2": {
+     "ap": 0.224,
+     "kept_recall": 0.272,
+     "kept_precision": 0.526,
+     "n_truth": 43290,
+     "micrographs": 150,
+     "candidates": 40944,
+     "r1": 0.414,
+     "r15": 0.414,
+     "r_all": 0.414
+    },
+    "pk_t4": {
+     "ap": 0.196,
+     "kept_recall": 0.402,
+     "kept_precision": 0.299,
+     "n_truth": 109765,
+     "micrographs": 148,
+     "candidates": 212887,
+     "r1": 0.355,
+     "r15": 0.417,
+     "r_all": 0.449
+    },
+    "pk_v1": {
+     "ap": 0.772,
+     "kept_recall": 0.81,
+     "kept_precision": 0.723,
+     "n_truth": 3550,
+     "micrographs": 82,
+     "candidates": 5964,
+     "r1": 0.774,
+     "r15": 0.867,
+     "r_all": 0.886
+    },
+    "pk_v2": {
+     "ap": 0.163,
+     "kept_recall": 0.117,
+     "kept_precision": 0.625,
+     "n_truth": 41314,
+     "micrographs": 150,
+     "candidates": 19176,
+     "r1": 0.262,
+     "r15": 0.262,
+     "r_all": 0.262
+    },
+    "pk_v3": {
+     "ap": 0.266,
+     "kept_recall": 0.488,
+     "kept_precision": 0.351,
+     "n_truth": 86706,
+     "micrographs": 150,
+     "candidates": 158087,
+     "r1": 0.406,
+     "r15": 0.504,
+     "r_all": 0.539
+    },
+    "pk_v4": {
+     "ap": 0.251,
+     "kept_recall": 0.618,
+     "kept_precision": 0.281,
+     "n_truth": 40166,
+     "micrographs": 150,
+     "candidates": 137926,
+     "r1": 0.353,
+     "r15": 0.483,
+     "r_all": 0.757
+    },
+    "pk_v5": {
+     "ap": 0.269,
+     "kept_recall": 0.342,
+     "kept_precision": 0.512,
+     "n_truth": 22372,
+     "micrographs": 147,
+     "candidates": 25517,
+     "r1": 0.454,
+     "r15": 0.493,
+     "r_all": 0.493
+    }
+   },
+   "mean_held_out": 0.3387,
+   "mean_clean6": 0.2678,
+   "mean_development": 0.3442,
+   "note": "trained on beta-galactosidase and pk_h2 data: not held out on those two",
+   "note_recall": "r_all: share of the curated particles matched by any candidate (one-to-one within 0.25 x diameter), whatever its score; r1 / r15: matched by the best 1 x / 1.5 x the curated count; candidates: all candidates on the odd micrographs. Rescored on the CPU from the stored candidates by the study's scorer (cryolo_rall.py; ap and kept values reproduced)"
+  },
+  "topaz_0.3.21_pretrained": {
+   "setting": "Topaz 0.3.21, pretrained resnet16_u64, extraction radius 0.5 d, all picks of score >= 0; same binned micrographs (full-size AP within .013)",
+   "per_set": {
+    "pk_h1": {
+     "ap": 0.463
+    },
+    "pk_h2": {
+     "ap": 0.574
+    },
+    "pk_h3c": {
+     "ap": 0.441
+    },
+    "pk_f1": {
+     "ap": 0.086
+    },
+    "pk_f2": {
+     "ap": 0.231
+    },
+    "pk_t1": {
+     "ap": 0.189
+    },
+    "pk_t2": {
+     "ap": 0.239
+    },
+    "pk_t4": {
+     "ap": 0.088
+    },
+    "pk_v1": {
+     "ap": 0.54,
+     "kept_recall": 0.679,
+     "kept_precision": 0.523,
+     "n_truth": 3550,
+     "micrographs": 82
+    },
+    "pk_v2": {
+     "ap": 0.168,
+     "kept_recall": 0.077,
+     "kept_precision": 0.333,
+     "n_truth": 41314,
+     "micrographs": 150
+    },
+    "pk_v3": {
+     "ap": 0.129,
+     "kept_recall": 0.146,
+     "kept_precision": 0.227,
+     "n_truth": 86706,
+     "micrographs": 150
+    },
+    "pk_v4": {
+     "ap": 0.079,
+     "kept_recall": 0.072,
+     "kept_precision": 0.141,
+     "n_truth": 40166,
+     "micrographs": 150
+    },
+    "pk_v5": {
+     "ap": 0.122,
+     "kept_recall": 0.141,
+     "kept_precision": 0.23,
+     "n_truth": 22372,
+     "micrographs": 147
+    }
+   },
+   "mean_held_out": 0.2889,
+   "mean_clean6": 0.2695,
+   "mean_development": 0.2076,
+   "source_held_out": "held-out AP as written in the shipped picking benchmark (General model, 0.4.4); the per-set score file holds the development entries only"
+  }
+ },
+ "trained_route": {
+  "topaz_trained_2000": {
+   "pk_h1": {
+    "ap": 0.852,
+    "kept_recall": 0.812,
+    "kept_precision": 0.776,
+    "n_truth": 2245,
+    "micrographs": 12
+   },
+   "pk_h2": {
+    "ap": 0.899,
+    "kept_recall": 0.932,
+    "kept_precision": 0.781,
+    "n_truth": 19572,
+    "micrographs": 150
+   },
+   "pk_h3c": {
+    "ap": 0.794,
+    "kept_recall": 0.768,
+    "kept_precision": 0.74,
+    "n_truth": 7870,
+    "micrographs": 147
+   },
+   "pk_f1": {
+    "ap": 0.757,
+    "kept_recall": 0.695,
+    "kept_precision": 0.739,
+    "n_truth": 53186,
+    "micrographs": 200
+   },
+   "pk_t1": {
+    "ap": 0.58,
+    "kept_recall": 0.356,
+    "kept_precision": 0.75,
+    "n_truth": 50004,
+    "micrographs": 149
+   },
+   "pk_t2": {
+    "ap": 0.686,
+    "kept_recall": 0.731,
+    "kept_precision": 0.62,
+    "n_truth": 43290,
+    "micrographs": 150
+   }
+  },
+  "deeppick_trained_2000": {
+   "pk_h1": {
+    "ap": 0.801
+   },
+   "pk_h2": {
+    "ap": 0.844
+   },
+   "pk_h3c": {
+    "ap": 0.76
+   },
+   "pk_t1": {
+    "ap": 0.458
+   },
+   "pk_t2": {
+    "ap": 0.621
+   },
+   "pk_f1": {
+    "ap": 0.709
+   }
+  },
+  "setting": "2,000 curated particles of the even micrographs; Topaz 0.3.21 trained by its quick-start recipe, DeepPick trained (GE-binomial start, positive-unlabelled loss, 4,000 steps); scored on the odd micrographs",
+  "topaz_trained_1000_mean": 0.744,
+  "deeppick_trained_1000_mean": 0.688,
+  "topaz_trained_2000_mean": 0.7613,
+  "deeppick_trained_2000_mean": 0.6988
+ },
+ "diameter": {
+  "network": "general recipe seed 0, scales 16-28, spacing 0.35",
+  "ladder": [
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9,
+   1.0,
+   1.1,
+   1.25,
+   1.4,
+   1.5
+  ],
+  "selector": "mean_keep: the median over good micrographs of the mean score of the kept picks; argmax over the ladder; chosen on the development entries among eight label-free statistics",
+  "per_set": {
+   "pk_h1": {
+    "group": "held_out",
+    "micrographs": 24,
+    "good": 24,
+    "stated_ap": 0.788,
+    "best_f": 1.0,
+    "best_ap": 0.788,
+    "mean_keep_f": 0.8,
+    "mean_keep_ap": 0.732,
+    "draws10_f": [
+     1.0,
+     0.8,
+     0.8,
+     0.9,
+     0.8,
+     0.8,
+     0.8,
+     0.8,
+     0.9,
+     0.8
+    ],
+    "draws10_mean_ap": 0.747,
+    "draws20_f": [
+     0.9,
+     0.9,
+     0.8,
+     0.8,
+     0.9,
+     0.8,
+     0.8,
+     0.8,
+     0.8,
+     0.8
+    ],
+    "draws20_mean_ap": 0.746,
+    "first20_f": 0.9,
+    "first20_ap": 0.778,
+    "emdb": "EMD-6840",
+    "contour_level": 0.055,
+    "extents_a": [
+     174.3,
+     135.4,
+     87.6
+    ],
+    "longest_extent_a": 174.3,
+    "feret_a": 177.8,
+    "stated_diameter_a": 150.0,
+    "best_diameter_a": 150.0,
+    "best_diameter_over_extent": 0.861
+   },
+   "pk_h2": {
+    "group": "held_out",
+    "micrographs": 300,
+    "good": 300,
+    "stated_ap": 0.725,
+    "best_f": 0.9,
+    "best_ap": 0.727,
+    "mean_keep_f": 1.1,
+    "mean_keep_ap": 0.707,
+    "draws10_f": [
+     1.0,
+     1.0,
+     1.25,
+     1.1,
+     1.1,
+     1.0,
+     1.1,
+     1.1,
+     1.1,
+     1.25
+    ],
+    "draws10_mean_ap": 0.701,
+    "draws20_f": [
+     1.1,
+     1.0,
+     1.1,
+     1.1,
+     1.1,
+     1.1,
+     1.1,
+     1.1,
+     1.1,
+     1.1
+    ],
+    "draws20_mean_ap": 0.709,
+    "first20_f": 1.1,
+    "first20_ap": 0.707,
+    "emdb": "EMD-8511",
+    "contour_level": 0.04,
+    "extents_a": [
+     102.7,
+     102.5,
+     102.5
+    ],
+    "longest_extent_a": 102.7,
+    "feret_a": 120.7,
+    "stated_diameter_a": 150.0,
+    "best_diameter_a": 135.0,
+    "best_diameter_over_extent": 1.315
+   },
+   "pk_h3c": {
+    "group": "held_out",
+    "micrographs": 295,
+    "good": 295,
+    "stated_ap": 0.375,
+    "best_f": 0.7,
+    "best_ap": 0.498,
+    "mean_keep_f": 0.6,
+    "mean_keep_ap": 0.495,
+    "draws10_f": [
+     0.6,
+     0.6,
+     0.6,
+     0.6,
+     0.7,
+     0.6,
+     0.6,
+     0.6,
+     0.6,
+     0.6
+    ],
+    "draws10_mean_ap": 0.495,
+    "draws20_f": [
+     0.6,
+     0.7,
+     0.6,
+     0.7,
+     0.6,
+     0.7,
+     0.7,
+     0.6,
+     0.7,
+     0.6
+    ],
+    "draws20_mean_ap": 0.496,
+    "first20_f": 0.5,
+    "first20_ap": 0.455,
+    "emdb": "EMD-20795",
+    "contour_level": 0.75,
+    "extents_a": [
+     195.6,
+     113.4,
+     59.4
+    ],
+    "longest_extent_a": 195.6,
+    "feret_a": 196.5,
+    "stated_diameter_a": 199.85,
+    "best_diameter_a": 139.9,
+    "best_diameter_over_extent": 0.715
+   },
+   "pk_f1": {
+    "group": "held_out",
+    "micrographs": 400,
+    "good": 400,
+    "stated_ap": 0.337,
+    "best_f": 0.8,
+    "best_ap": 0.381,
+    "mean_keep_f": 1.0,
+    "mean_keep_ap": 0.337,
+    "draws10_f": [
+     0.5,
+     1.25,
+     0.5,
+     0.5,
+     0.8,
+     0.9,
+     0.8,
+     1.0,
+     1.4,
+     1.0
+    ],
+    "draws10_mean_ap": 0.312,
+    "draws20_f": [
+     0.5,
+     0.5,
+     1.1,
+     0.9,
+     0.9,
+     1.0,
+     0.5,
+     1.1,
+     0.9,
+     0.5
+    ],
+    "draws20_mean_ap": 0.334,
+    "first20_f": 0.9,
+    "first20_ap": 0.371,
+    "emdb": "EMD-14086",
+    "contour_level": 0.0528,
+    "extents_a": [
+     204.3,
+     155.8,
+     145.2
+    ],
+    "longest_extent_a": 204.3,
+    "feret_a": 206.2,
+    "stated_diameter_a": 169.3,
+    "best_diameter_a": 135.4,
+    "best_diameter_over_extent": 0.663
+   },
+   "pk_f2": {
+    "group": "held_out",
+    "micrographs": 300,
+    "good": 285,
+    "stated_ap": 0.168,
+    "best_f": 0.7,
+    "best_ap": 0.235,
+    "mean_keep_f": 0.5,
+    "mean_keep_ap": 0.215,
+    "draws10_f": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "draws10_mean_ap": 0.215,
+    "draws20_f": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "draws20_mean_ap": 0.215,
+    "first20_f": 0.5,
+    "first20_ap": 0.215,
+    "emdb": "EMD-9215",
+    "contour_level": 0.012,
+    "extents_a": [
+     211.4,
+     123.8,
+     122.4
+    ],
+    "longest_extent_a": 211.4,
+    "feret_a": 226.5,
+    "stated_diameter_a": 425.0,
+    "best_diameter_a": 297.5,
+    "best_diameter_over_extent": 1.407
+   },
+   "pk_t1": {
+    "group": "held_out",
+    "micrographs": 299,
+    "good": 292,
+    "stated_ap": 0.279,
+    "best_f": 0.7,
+    "best_ap": 0.332,
+    "mean_keep_f": 0.5,
+    "mean_keep_ap": 0.326,
+    "draws10_f": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "draws10_mean_ap": 0.326,
+    "draws20_f": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "draws20_mean_ap": 0.326,
+    "first20_f": 0.5,
+    "first20_ap": 0.326,
+    "emdb": "EMD-20484",
+    "contour_level": 3.0,
+    "extents_a": [
+     137.9,
+     97.1,
+     87.7
+    ],
+    "longest_extent_a": 137.9,
+    "feret_a": 137.5,
+    "stated_diameter_a": 143.0,
+    "best_diameter_a": 100.1,
+    "best_diameter_over_extent": 0.726
+   },
+   "pk_t2": {
+    "group": "held_out",
+    "micrographs": 300,
+    "good": 286,
+    "stated_ap": 0.303,
+    "best_f": 0.6,
+    "best_ap": 0.478,
+    "mean_keep_f": 0.5,
+    "mean_keep_ap": 0.467,
+    "draws10_f": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "draws10_mean_ap": 0.467,
+    "draws20_f": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "draws20_mean_ap": 0.467,
+    "first20_f": 0.5,
+    "first20_ap": 0.467,
+    "emdb": "EMD-21954",
+    "contour_level": 1.5,
+    "extents_a": [
+     130.8,
+     72.9,
+     70.4
+    ],
+    "longest_extent_a": 130.8,
+    "feret_a": 132.2,
+    "stated_diameter_a": 152.3,
+    "best_diameter_a": 91.4,
+    "best_diameter_over_extent": 0.699
+   },
+   "pk_t4": {
+    "group": "held_out",
+    "micrographs": 296,
+    "good": 294,
+    "stated_ap": 0.18,
+    "best_f": 0.5,
+    "best_ap": 0.213,
+    "mean_keep_f": 0.5,
+    "mean_keep_ap": 0.213,
+    "draws10_f": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "draws10_mean_ap": 0.213,
+    "draws20_f": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "draws20_mean_ap": 0.213,
+    "first20_f": 0.5,
+    "first20_ap": 0.213,
+    "emdb": "EMD-7541",
+    "contour_level": 1.12,
+    "extents_a": [
+     89.8,
+     81.2,
+     64.1
+    ],
+    "longest_extent_a": 89.8,
+    "feret_a": 100.0,
+    "stated_diameter_a": 85.3,
+    "best_diameter_a": 42.6,
+    "best_diameter_over_extent": 0.474
+   },
+   "pk_v1": {
+    "group": "development",
+    "micrographs": 164,
+    "good": 160,
+    "stated_ap": 0.836,
+    "best_f": 0.8,
+    "best_ap": 0.87,
+    "mean_keep_f": 0.8,
+    "mean_keep_ap": 0.87,
+    "draws10_f": [
+     0.8,
+     0.8,
+     0.8,
+     0.8,
+     0.8,
+     0.8,
+     0.7,
+     0.8,
+     0.8,
+     0.8
+    ],
+    "draws10_mean_ap": 0.869,
+    "draws20_f": [
+     0.8,
+     0.8,
+     0.8,
+     0.8,
+     0.8,
+     0.8,
+     0.8,
+     0.8,
+     0.8,
+     0.8
+    ],
+    "draws20_mean_ap": 0.87,
+    "first20_f": 0.8,
+    "first20_ap": 0.87,
+    "emdb": "EMD-10835",
+    "contour_level": 0.035,
+    "extents_a": [
+     159.9,
+     156.4,
+     149.4
+    ],
+    "longest_extent_a": 159.9,
+    "feret_a": 162.1,
+    "stated_diameter_a": 170.0,
+    "best_diameter_a": 136.0,
+    "best_diameter_over_extent": 0.851
+   },
+   "pk_v2": {
+    "group": "development",
+    "micrographs": 300,
+    "good": 300,
+    "stated_ap": 0.367,
+    "best_f": 0.7,
+    "best_ap": 0.475,
+    "mean_keep_f": 0.7,
+    "mean_keep_ap": 0.475,
+    "draws10_f": [
+     0.8,
+     0.6,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.7,
+     0.7,
+     0.7,
+     0.6
+    ],
+    "draws10_mean_ap": 0.445,
+    "draws20_f": [
+     0.5,
+     0.5,
+     0.7,
+     0.5,
+     0.5,
+     0.7,
+     0.6,
+     0.7,
+     0.7,
+     0.5
+    ],
+    "draws20_mean_ap": 0.441,
+    "first20_f": 0.5,
+    "first20_ap": 0.413,
+    "emdb": "EMD-21920",
+    "contour_level": 1.55,
+    "extents_a": [
+     155.7,
+     130.0,
+     111.6
+    ],
+    "longest_extent_a": 155.7,
+    "feret_a": 158.4,
+    "stated_diameter_a": 152.8,
+    "best_diameter_a": 107.0,
+    "best_diameter_over_extent": 0.687
+   },
+   "pk_v3": {
+    "group": "development",
+    "micrographs": 300,
+    "good": 300,
+    "stated_ap": 0.295,
+    "best_f": 0.6,
+    "best_ap": 0.305,
+    "mean_keep_f": 0.5,
+    "mean_keep_ap": 0.299,
+    "draws10_f": [
+     0.9,
+     0.8,
+     0.8,
+     0.8,
+     0.5,
+     0.5,
+     0.9,
+     0.8,
+     0.9,
+     0.6
+    ],
+    "draws10_mean_ap": 0.303,
+    "draws20_f": [
+     1.1,
+     0.6,
+     1.1,
+     0.8,
+     0.6,
+     0.6,
+     0.6,
+     0.7,
+     0.5,
+     0.6
+    ],
+    "draws20_mean_ap": 0.3,
+    "first20_f": 0.5,
+    "first20_ap": 0.299,
+    "emdb": "EMD-32768",
+    "contour_level": 0.02,
+    "extents_a": [
+     115.6,
+     94.2,
+     93.5
+    ],
+    "longest_extent_a": 115.6,
+    "feret_a": 127.7,
+    "stated_diameter_a": 111.0,
+    "best_diameter_a": 66.6,
+    "best_diameter_over_extent": 0.576
+   },
+   "pk_v4": {
+    "group": "development",
+    "micrographs": 300,
+    "good": 299,
+    "stated_ap": 0.368,
+    "best_f": 1.1,
+    "best_ap": 0.371,
+    "mean_keep_f": 0.7,
+    "mean_keep_ap": 0.302,
+    "draws10_f": [
+     0.5,
+     0.6,
+     0.6,
+     0.5,
+     0.5,
+     0.5,
+     1.0,
+     0.5,
+     1.0,
+     0.6
+    ],
+    "draws10_mean_ap": 0.28,
+    "draws20_f": [
+     0.5,
+     0.8,
+     1.0,
+     0.8,
+     0.5,
+     1.0,
+     1.0,
+     0.5,
+     0.9,
+     0.6
+    ],
+    "draws20_mean_ap": 0.315,
+    "first20_f": 0.9,
+    "first20_ap": 0.356,
+    "emdb": "EMD-27752",
+    "contour_level": 0.1,
+    "extents_a": [
+     114.0,
+     109.9,
+     75.8
+    ],
+    "longest_extent_a": 114.0,
+    "feret_a": 121.7,
+    "stated_diameter_a": 118.9,
+    "best_diameter_a": 130.8,
+    "best_diameter_over_extent": 1.147
+   },
+   "pk_v5": {
+    "group": "development",
+    "micrographs": 295,
+    "good": 183,
+    "stated_ap": 0.42,
+    "best_f": 0.9,
+    "best_ap": 0.433,
+    "mean_keep_f": 0.7,
+    "mean_keep_ap": 0.413,
+    "draws10_f": [
+     1.25,
+     1.1,
+     0.6,
+     0.7,
+     0.7,
+     0.7,
+     0.7,
+     0.7,
+     0.7,
+     0.6
+    ],
+    "draws10_mean_ap": 0.394,
+    "draws20_f": [
+     0.6,
+     0.9,
+     0.7,
+     0.9,
+     0.5,
+     0.7,
+     0.7,
+     1.25,
+     0.7,
+     1.1
+    ],
+    "draws20_mean_ap": 0.394,
+    "first20_f": 0.7,
+    "first20_ap": 0.413,
+    "emdb": "EMD-32299",
+    "contour_level": 0.0298,
+    "extents_a": [
+     136.2,
+     69.8,
+     57.3
+    ],
+    "longest_extent_a": 136.2,
+    "feret_a": 140.1,
+    "stated_diameter_a": 118.9,
+    "best_diameter_a": 107.0,
+    "best_diameter_over_extent": 0.786
+   }
+  },
+  "held_out_mean": {
+   "stated": 0.3944,
+   "mean_keep_all": 0.4365,
+   "draws20": 0.4383,
+   "draws10": 0.4345,
+   "first20": 0.4415,
+   "best": 0.4565,
+   "fixed_scales_20_40_seed0": 0.4331
+  },
+  "development_mean": {
+   "stated": 0.4572,
+   "mean_keep_all": 0.4718,
+   "best": 0.4908
+  },
+  "gap_six": {
+   "stated": 0.4678,
+   "best": 0.534,
+   "mean_keep": 0.5107,
+   "deeppick_trained": 0.6988,
+   "closed_by_best_diameter": 0.287
+  },
+  "class_extent": {
+   "method": "extent of the better half of the 2D classes (Extract at the stated diameter, Class2D K 50)",
+   "development_mean_ap": 0.461,
+   "held_out": {
+    "pk_h2": 0.693,
+    "pk_h3c": 0.498,
+    "pk_f1": 0.329
+   }
+  },
+  "extent_method": "deposited map of the EMDB entry cross-referenced by the EMPIAR entry (the first of several), thresholded at the EMDB author-recommended contour level; pieces under 0.1 % of the voxels dropped, pieces less than 8 A apart joined (mask grown by 4 A), the largest joined component's voxels at or above the level; extents = spans of its voxel centres along its principal axes plus one voxel (longest first); feret_a = longest distance between two voxel centres; best_diameter_a = best_f x stated diameter (emdb_extents.py)"
+ },
+ "downstream": {
+  "protocol": "best-scored picks cut at the curated-particle count; Extract at 1.6 A per pixel, Class2D K 50, automatic Select (auto) or the classes judged by the curated particles (reference_classes); Refine3D from the deposited map low-passed to 30 A (C4 on pk_h2, C1 on pk_h3c and pk_f1); resolutions = first run, then two more half-set splits",
+  "per_set": {
+   "pk_h2": {
+    "general_045": {
+     "picks": 19493,
+     "picks_on_reference": 13852,
+     "selected": 19493,
+     "auto": [
+      4.22,
+      4.16,
+      4.11
+     ],
+     "auto_particles": 19493,
+     "reference_classes": [
+      4.16,
+      4.16,
+      4.16
+     ],
+     "reference_classes_particles": 16024
+    },
+    "earlier_1628_md35": {
+     "picks": 19514,
+     "picks_on_reference": 13723,
+     "selected": 19514,
+     "auto": [
+      4.11,
+      4.16,
+      4.11
+     ],
+     "auto_particles": 19514,
+     "reference_classes": [
+      4.22,
+      4.11,
+      4.16
+     ],
+     "reference_classes_particles": 15997
+    },
+    "labels_all": {
+     "picks": 19572,
+     "picks_on_reference": 19572,
+     "selected": 17240,
+     "auto": [
+      4.11,
+      4.11,
+      4.05
+     ],
+     "auto_particles": 17240,
+     "reference_classes": [
+      4.05,
+      4.11,
+      4.05
+     ],
+     "reference_classes_particles": 19572
+    },
+    "labels_subsampled": {
+     "picks": 14183,
+     "picks_on_reference": 14183,
+     "selected": 11736,
+     "auto": [
+      4.22
+     ],
+     "auto_particles": 11736,
+     "reference_classes": [
+      4.16
+     ],
+     "reference_classes_particles": 14183
+    }
+   },
+   "pk_h3c": {
+    "general_045": {
+     "picks": 7689,
+     "picks_on_reference": 4209,
+     "selected": 7689,
+     "auto": [
+      8.41,
+      7.21,
+      6.72
+     ],
+     "auto_particles": 7689,
+     "reference_classes": [
+      9.17,
+      8.97,
+      8.97
+     ],
+     "reference_classes_particles": 3836
+    },
+    "earlier_1628_md35": {
+     "picks": 7769,
+     "picks_on_reference": 3276,
+     "selected": 7769,
+     "auto": [
+      8.77,
+      7.21,
+      8.77
+     ],
+     "auto_particles": 7769,
+     "reference_classes": [
+      9.84,
+      9.84,
+      10.91
+     ],
+     "reference_classes_particles": 2359
+    },
+    "labels_all": {
+     "picks": 7870,
+     "picks_on_reference": 7870,
+     "selected": 7547,
+     "auto": [
+      7.08,
+      6.96,
+      7.08
+     ],
+     "auto_particles": 7547,
+     "reference_classes": [
+      7.34,
+      6.84,
+      7.21
+     ],
+     "reference_classes_particles": 7870
+    },
+    "labels_subsampled": {
+     "picks": 3716,
+     "picks_on_reference": 3716,
+     "selected": 3716,
+     "auto": [
+      9.61
+     ],
+     "auto_particles": 3716,
+     "reference_classes": [
+      9.61
+     ],
+     "reference_classes_particles": 3716
+    }
+   },
+   "pk_f1": {
+    "earlier_1628_md35": {
+     "picks": 51340,
+     "picks_on_reference": 25428,
+     "selected": 48852,
+     "auto": [
+      6.51,
+      7.9,
+      5.19
+     ],
+     "auto_particles": 48852,
+     "reference_classes": [
+      20.75,
+      11.07,
+      19.53
+     ],
+     "reference_classes_particles": 35147
+    },
+    "labels_all": {
+     "picks": 53185,
+     "picks_on_reference": 53185,
+     "selected": 52343,
+     "auto": [
+      20.75,
+      18.44,
+      20.75
+     ],
+     "auto_particles": 52343,
+     "reference_classes": [
+      20.75,
+      20.75,
+      20.75
+     ],
+     "reference_classes_particles": 53185
+    },
+    "labels_subsampled": {
+     "picks": 27485,
+     "picks_on_reference": 27485,
+     "selected": 26334,
+     "auto": [
+      20.75,
+      20.75,
+      20.75
+     ],
+     "auto_particles": 26334,
+     "reference_classes": [
+      20.75,
+      20.75,
+      20.75
+     ],
+     "reference_classes_particles": 27485
+    }
+   }
+  },
+  "note": "labels_subsampled: curated particles subsampled to the correct-pick count of an earlier candidate network"
+ },
+ "speed": {
+  "gpu": "RTX PRO 4000 Blackwell",
+  "micrographs": "20 at random, warm, binned copies read",
+  "s_per_micrograph": {
+   "pk_h2": {
+    "one_scale": 0.03,
+    "scales_16_28": 0.091,
+    "scales_20_40": 0.198
+   },
+   "pk_f1": {
+    "one_scale": 0.01,
+    "scales_16_28": 0.032,
+    "scales_20_40": 0.072
+   }
+  },
+  "note": "not under the idle timing protocol"
+ }
+}

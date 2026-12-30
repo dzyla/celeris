@@ -586,6 +586,97 @@ def _frame_series(z0, shifts=None, source="", alignment=True, seed=1):
     return tio.TiltSeriesSet([ser], {k: np.array(v) for k, v in c.items()})
 
 
+def test_relion_picks_name_only_tomograms_of_the_table(tmp_path):
+    """Picks in two aligned series, the tomogram's size known for one: the tomograms table holds that one (a loop has
+    no empty size), and the particles of the other were still written - naming a tomogram the table lacks. They are
+    left out, the file says so; with a size for neither, every particle and every series is written."""
+    from types import SimpleNamespace
+    from celeris import tomo_io as tio
+    from celeris.star import read_star
+    P = SimpleNamespace(abs=lambda p: p)
+    a, b = _frame_series(250.0), _frame_series(None, seed=2)
+    b.series[0]["name"] = "TS_b"
+    tilts = {k: np.concatenate([a.tilts[k], np.where(k == "ts", 1, 0) + b.tilts[k] if k == "ts" else b.tilts[k]])
+             for k in a.tilts}
+    rng = np.random.default_rng(3)
+    X = rng.uniform(-500, 500, (12, 3))
+    tab = {0: tk.picks_table("TS_a", X, np.ones(12)), 1: tk.picks_table("TS_b", X[:7], np.ones(7))}
+    for known, n, names in ((True, 12, {"TS_a"}), (False, 19, {"TS_a", "TS_b"})):
+        ser = [dict(a.series[0]), dict(b.series[0])]
+        if not known:
+            ser[0].pop("tomogram")
+        src = tio.TiltSeriesSet(ser, tilts)
+        d = str(tmp_path / f"r{int(known)}")
+        tk.write_relion_picks(P, d, src, tab)
+        part = read_star(os.path.join(d, "particles.star"))["particles"]
+        glob = read_star(os.path.join(d, "tomograms.star"))["global"]
+        assert len(part) == n and set(part["rlnTomoName"]) == names
+        assert set(part["rlnTomoName"]) <= set(glob["rlnTomoName"])
+        text = open(os.path.join(d, "particles.star"), encoding="utf-8").read()
+        assert ("not in this file: the particles of TS_b" in text) == known
+
+
+def test_particles_left_out_of_the_relion_export_are_in_the_log_and_the_summary(tmp_path):
+    """The particles a RELION export leaves out (their tomogram's size is not known: relion_placed) are named in the
+    job's log and its summary's warnings - how many of which series and what to do -, not only in a comment of the
+    star file; every writer of picks hands the warning to its job (save_picks returns it, each caller passes it to
+    relion_warn)."""
+    import ast
+    import inspect
+    from types import SimpleNamespace
+    from celeris import tomo_io as tio
+    P = SimpleNamespace(abs=lambda p: p)
+    a, b = _frame_series(250.0), _frame_series(None, seed=2)
+    b.series[0]["name"] = "TS_b"
+    tilts = {k: np.concatenate([a.tilts[k], np.where(k == "ts", 1, 0) + b.tilts[k] if k == "ts" else b.tilts[k]])
+             for k in a.tilts}
+    X = np.random.default_rng(3).uniform(-500, 500, (12, 3))
+    tab = {0: tk.picks_table("TS_a", X, np.ones(12)), 1: tk.picks_table("TS_b", X[:7], np.ones(7))}
+    tab[1]["keep"] = np.r_[np.ones(5, bool), np.zeros(2, bool)]          # (every row is written, so every row counts)
+    src = tio.TiltSeriesSet([dict(a.series[0]), dict(b.series[0])], tilts)
+    notes = []
+    tk.write_relion_picks(P, str(tmp_path / "r"), src, tab, notes=notes)
+    assert len(notes) == 1 and notes[0].startswith("7 particles of 1 tilt series (TS_b 7) left out of the RELION")
+    assert "size of their tomograms is not known" in notes[0] and "Reconstruct a tomogram" in notes[0]
+    logged, summ, job = [], dict(warnings=["earlier"]), SimpleNamespace(name="012_TomoPick")
+    tk.relion_warn(job, notes, summ, logged.append)
+    tk.relion_warn(job, notes, summ)                                     # (once in the summary)
+    assert logged == [f"[012_TomoPick] warning: {notes[0]}"] and summ["warnings"] == ["earlier", notes[0]]
+    tk.relion_warn(job, [], summ)                                        # (a rethreshold that leaves none out)
+    assert summ["warnings"] == ["earlier"]
+    ser = [dict(a.series[0]), dict(b.series[0])]
+    ser[0].pop("tomogram")                                               # (no size known: nothing left out)
+    none = []
+    tk.write_relion_picks(P, str(tmp_path / "n"), tio.TiltSeriesSet(ser, tilts), tab, notes=none)
+    assert none == []
+    # the size known only for a series with no particles: leaving every particle out wrote a particles.star of no
+    # particles (no coordinate columns); every particle is written, the tomograms table holds every series
+    from celeris.star import read_star
+    only_b = {0: tk.picks_table("TS_a", np.zeros((0, 3)), np.zeros(0)), 1: tab[1]}
+    none = []
+    tk.write_relion_picks(P, str(tmp_path / "b"), src, only_b, notes=none)
+    part = read_star(os.path.join(tmp_path, "b", "particles.star"))["particles"]
+    glob = read_star(os.path.join(tmp_path, "b", "tomograms.star"))["global"]
+    assert none == [] and len(part) == 7 and "rlnCenteredCoordinateXAngst" in part
+    assert set(glob["rlnTomoName"]) == {"TS_a", "TS_b"}
+    # every caller of save_picks takes its warnings and hands them to relion_warn in the same function
+    from celeris import tomo_filnet, tomo_pick, tomohandpick
+    for mod in (tomo_pick, tomo_filnet, tomohandpick):
+        for fn in ast.walk(ast.parse(inspect.getsource(mod))):
+            if not isinstance(fn, ast.FunctionDef) or fn.name == "save_picks":
+                continue
+            calls = [c for c in ast.walk(fn) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "save_picks"]
+            if not calls:
+                continue
+            assigned = [n for n in ast.walk(fn) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call)
+                        and getattr(n.value.func, "id", "") == "save_picks"]
+            warned = [c for c in ast.walk(fn) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "relion_warn"]
+            assert len(assigned) == len(calls) and warned, (mod.__name__, fn.name)
+    ext = [c for c in ast.walk(ast.parse(inspect.getsource(te))) if isinstance(c, ast.Call)
+           and getattr(c.func, "id", "") == "write_relion_particles"]
+    assert ext and all("notes" in [k.arg for k in c.keywords] for c in ext)   # (TomoExtract's run and its export)
+
+
 def test_relion_picks_round_trip_whatever_the_reading_z_offset(tmp_path):
     """A picks star is X - (0, 0, z0) with z0 the tomogram's z offset when it was exported. The reader added the z
     offset of the series record it was read WITH: read after the tomogram was reconstructed again at another offset
@@ -708,3 +799,29 @@ def test_relion_picks_on_a_series_aligned_again():
         flip.tilts["x_shift_a"], flip.tilts["y_shift_a"] = cols["x_shift_a"], cols["y_shift_a"]
         with pytest.raises(tk.FrameRefused):
             tk.star_frame_map(cols, flip, 0)
+
+
+def test_a_pose_jobs_relion_export_counts_particles_the_extraction_left_out(tmp_path, monkeypatch):
+    """A refinement's relion/particles.star holds the rows of the extraction's star: particles this job used that the
+    extraction's RELION export left out (their tomogram size not known) were dropped with left_out 0. They are
+    counted (not_in_export) and named in a warning in the log (and the refinement's summary warnings)."""
+    import pandas as pd
+    from types import SimpleNamespace
+    from celeris import tomo_refine_out as tro
+    from celeris import tomo_trajectory as tt
+    from celeris.star import write_star
+    src = tmp_path / "ex" / "relion"
+    src.mkdir(parents=True)
+    write_star(str(src / "tomograms.star"), {"global": pd.DataFrame(dict(rlnTomoName=["TS_a"]))})
+    df = pd.DataFrame(dict(rlnTomoName=["TS_a"] * 2, rlnTomoParticleName=["TS_a/1", "TS_a/2"]))
+    monkeypatch.setattr(tt, "write_refinement", lambda *a, **k: None)
+    job = SimpleNamespace(path=str(tmp_path / "ref"), name="020_TomoRefine3D")
+    prj = SimpleNamespace(rel=lambda p: p)
+    logged = []
+    out = tro._finish_relion(prj, job, str(src), {"particles": df}, df, [1, 2], [0, 0], None, 0, False,
+                             logged.append, 3)
+    assert out["particles"] == 2 and out["left_out"] == 0 and out["not_in_export"] == 3
+    assert "3 particles of this job are not in relion/particles.star" in out["warning"]
+    assert logged == [f"[020_TomoRefine3D] warning: {out['warning']}"]
+    assert "warning" not in tro._finish_relion(prj, job, str(src), {"particles": df}, df, [1, 2], [0, 0], None, 0,
+                                               False, logged.append)

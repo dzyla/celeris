@@ -40,6 +40,7 @@ import time
 import numpy as np
 
 from . import pathmap
+from .jobrules import TOMO_PARTICLE_JOBS
 from .project import Project
 from .pickjobs import PICK_JOB_TYPES
 
@@ -53,7 +54,7 @@ LIVE_TYPES = ("TomoMotionCtf", "TomoAlign", "TomoReconstruct")
 SERIES_LIVE = ("TomoPick", "TomoExtract")   # live per finished series (tomo_live.LiveSeries: picks / particles so far)
 PER_TILT = ("TomoMotionCtf",)          # live types that make the tilt images one by one (`done` counts them); the others
                                        # work on the input's images a whole series at a time     # pages shown while they run (tomo_live)
-TOMO_TYPES = TILT_TYPES + PICK_JOB_TYPES + ("TomoExtract", "TomoReconstructParticle", "TomoRefine3D", "TomoClass3D")
+TOMO_TYPES = TILT_TYPES + PICK_JOB_TYPES + TOMO_PARTICLE_JOBS
 # per-tilt columns the page knows by name: label, unit (any other numeric column is offered under its own name)
 COLUMNS = dict(tilt_deg=("Tilt angle", "°"), pre_exposure=("Pre-exposure", "e/Å²"), dose=("Dose", "e/Å²"),
                defocus=("Defocus", "Å"), astigmatism=("Astigmatism", "Å"), defocus_angle=("Astigmatism angle", "°"),
@@ -680,7 +681,7 @@ def _neighbour_cc(a: np.ndarray, b: np.ndarray) -> float:
     n0, n1 = a.shape
     w = np.outer(np.hanning(n0), np.hanning(n1))
     a, b = (a - a.mean()) * w, (b - b.mean()) * w
-    den = math.sqrt(float((a * a).sum() * (b * b).sum())) or 1e-12
+    den = math.sqrt(float((a * a).sum())) * math.sqrt(float((b * b).sum())) or 1e-12
     c = np.fft.irfft2(np.fft.rfft2(a) * np.conj(np.fft.rfft2(b)), a.shape) / den
     c = np.fft.fftshift(c)
     cy, cx = n0 // 2, n1 // 2
@@ -1905,7 +1906,11 @@ def picks(project: Project, job, ts: int) -> dict:
         summ = project.summary_of(pj) or {}
         if pt is None:                                 # (running: its rows so far in the live file)
             summ = dict(series=[r for r in lr[0].get("rows", {}).values() if r])
-        per = next((p for p in summ.get("series", []) if p.get("name") == _series_name(project, pj, ts)), {})
+        name = _series_name(project, pj, ts)
+        per = next((p for p in summ.get("series", []) if p.get("name") == name), None)
+        if per is None and pt is not None:             # (the summary lists the first 50 series: the series' own record)
+            per = tilt_set(project, pj)[1].series[ts].get("pick_stats")
+        per = per or {}
         out["threshold"] = per.get("threshold")
         out["mode"] = pj.params.get("mode")
         out["can_rethreshold"] = pt is not None and pj.params.get("mode") not in ("star", "annotations")

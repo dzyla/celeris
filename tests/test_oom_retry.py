@@ -287,3 +287,40 @@ def test_tomo_ctfrefine_workers_take_the_first_gpus_padding_without_a_retry(tmp_
     assert any(not c[0] for c in calls[mains[1]:mains[2]]) and any(not c[0] for c in calls[mains[3]:]), calls
     assert released and all(released), released
     assert summ.get("tilts_fitted", 0) > 0, summ
+
+
+@pytest.mark.parametrize("error, want", [
+    (gpu.OutOfMemoryError("CUDA out of memory. Tried to allocate 2.00 GiB. GPU 0 has a total capacity of 23.5 GiB"), True),
+    (MemoryError("Unable to allocate 12.4 GiB for an array with shape (41000, 200, 200)"), True),
+    (RuntimeError("CUDA out of memory. Tried to allocate 120.00 MiB"), True),
+    (RuntimeError("CUDA error: out of memory\nCUDA kernel errors might be asynchronously reported"), True),
+    (RuntimeError("out of memory"), True),
+    (RuntimeError("Triton Error [CUDA]: out of memory"), True),
+    (RuntimeError("HIP out of memory. Tried to allocate 2.00 GiB"), True),
+    (RuntimeError("MPS backend out of memory (MPS allocated: 17.9 GB, other allocations: 1.2 GB)"), True),
+    (RuntimeError("cuFFT error: CUFFT_ALLOC_FAILED"), True),
+    (RuntimeError("cuDNN error: CUDNN_STATUS_ALLOC_FAILED"), True),
+    (RuntimeError("CUDA error: CUBLAS_STATUS_ALLOC_FAILED when calling `cublasCreate(handle)`"), True),
+    (RuntimeError("Triton Error [CUDA]: CUDA_ERROR_OUT_OF_MEMORY"), True),
+    (RuntimeError("cudaErrorMemoryAllocation: out of memory"), True),
+    (RuntimeError("HIP error: hipErrorOutOfMemory"), True),
+    (RuntimeError("Native API failed. Native API returns: 39 (UR_RESULT_ERROR_OUT_OF_DEVICE_MEMORY)"), True),
+    (RuntimeError("Native API returns: -6 (UR_RESULT_ERROR_OUT_OF_HOST_MEMORY)"), True),
+    # a kernel fault that mentions memory, a compile error, anything else: the kernel is turned off, not retried
+    (RuntimeError("Triton compilation failed: out of memory bounds access"), False),
+    (RuntimeError("index out of memory access in kernel splat_insert"), False),
+    (RuntimeError("CUDA error: an illegal memory access was encountered"), False),
+    (RuntimeError("Triton Error [CUDA]: CUDA_ERROR_ILLEGAL_ADDRESS"), False),
+    (RuntimeError("CompilationError: at 12:8: index out of bounds"), False),
+    (RuntimeError("shape mismatch"), False),
+    (RuntimeError("PassManager::run failed"), False),
+    (TypeError("out of memory"), False),
+    (ValueError("CUDA out of memory"), False),
+    (KeyError("insert"), False),
+])
+def test_is_oom_names_failed_allocations_only(error, want):
+    """gpu.is_oom decides two things: a retry with less (true) and whether a failed kernel is turned off for the
+    process (false). A kernel bug whose text only mentions memory must not burn the bounded retries."""
+    from celeris.abinitio import _is_oom
+    assert gpu.is_oom(error) is want
+    assert _is_oom(error) is want                # (one rule: the 3D core's retries catch what its kernels let through)

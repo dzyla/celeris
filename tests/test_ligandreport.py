@@ -450,3 +450,18 @@ def test_a_pocket_of_8_a_still_widens_its_reference_to_12_a(tmp_path):
     j, s = _run(p, p.job(im.id), pocket_a=8.0)
     r = json.load(open(j.find("ligands.json"), encoding="utf-8"))["ligands"][0]
     assert r["pocket_n"] == 0 and r["reference_a"] == 12.0, (r["pocket_n"], r["reference_a"])
+
+
+def test_a_modified_nucleotide_inside_a_chain_is_no_ligand():
+    """A modified nucleotide whose name the monomer library does not list (a tRNA's wybutosine, a 7-methylguanosine
+    of an rRNA) was reported as a ligand: only a peptide bond to a neighbour made a hetero residue part of its chain.
+    One linked by a phosphodiester bond (its P 1.6 A from the residue before's O3') is part of the chain; the same
+    residue alone (a free nucleotide: nothing bonded to its P or O3') stays a ligand."""
+    def nucleotide(num, name, x, het):
+        at = (("P", "P", 0.0), ("O5'", "O", 1.6), ("C5'", "C", 2.9), ("C4'", "C", 4.3), ("C3'", "C", 5.6), ("O3'", "O", 6.9))
+        return [("R", num, name, a, e, np.array([x + dx, 40.0 + 0.4 * (k % 2), 0.0]), het) for k, (a, e, dx) in enumerate(at)]
+    chain = nucleotide(1, "G", 0.0, False) + nucleotide(2, "XMN", 8.5, True) + nucleotide(3, "A", 17.0, False)
+    free = [("R", 90, "XMN", a, e, x + np.array([0.0, 30.0, 0.0]), True) for _, _, _, a, e, x, _ in nucleotide(0, "XMN", 0.0, True)]
+    m = _model(extra=chain + free)
+    assert [x["key"] for x in lr.find_ligands(m)] == ["A:LIG:401", "R:XMN:90"]
+    assert [x["key"] for x in lr.find_ligands(m, "R:XMN:2")] == ["R:XMN:2"]            # named: reported all the same

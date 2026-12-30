@@ -363,6 +363,69 @@ class bridge_rule_scope:
 _scopes_lock = threading.Lock()
 
 
+# The band both half maps share by construction: a refinement whose two halves start from one map shares the shells up
+# to validation.align_limit_a of its start (the band its half-set record declares shared). abinitio.leak_dip never
+# leaves a dip shell of the second correction out inside that band: there a value below LEAK_TH followed by higher ones
+# is not the mask spreading the intact shells into the first randomised shell, it can be the mask spreading that
+# shell's own shared content into the next shells (randomised away from the reference): pure noise refined from a
+# 15 A start read 11.9 - 13.3 A on 5 of 20 seeds that way (records/benchmarks/fsc-dip-in-start-band.md).
+_BAND_SCOPE = contextvars.ContextVar("celeris_fsc_shared_band", default=None)
+
+
+class shared_band_scope:
+    """with shared_band_scope(box_a, limit_a): every corrected_masked_fsc inside, on maps of that physical box (box_a A
+    across, on any grid), takes the shells at or below limit_a (shell index <= box_a / limit_a) as shared by
+    construction (abinitio.leak_dip). limit_a None: no band (an inner scope without one hides an outer one).
+    set(box_a, limit_a) sets it on an open scope (a job that learns its start after the scope was opened:
+    shared_band_job). This context only - abinitio.on_devices' worker threads run in a copy of it; any other thread
+    reads no band (the rule as before), never another run's."""
+
+    def __init__(self, box_a=None, limit_a=None):
+        self.shell = None
+        self.set(box_a, limit_a)
+
+    def set(self, box_a, limit_a) -> None:
+        try:
+            k = float(box_a) / float(limit_a)
+        except (TypeError, ValueError, ZeroDivisionError):
+            k = None
+        self.shell = k if k is not None and math.isfinite(k) and k > 0 else None
+
+    def __enter__(self):
+        _enter(_BAND_SCOPE, self)
+        return self
+
+    def __exit__(self, *exc):
+        _leave(_BAND_SCOPE, self)
+        return False
+
+
+def shared_band_shell() -> float | None:
+    """The innermost shared_band_scope's band of this context (shells; None: none)."""
+    sc = _current(_BAND_SCOPE)
+    return None if sc is None else sc.shell
+
+
+def shared_band_set(box_a, limit_a) -> None:
+    """Set the band of the innermost open shared_band_scope of this context (shared_band_job's), if any."""
+    sc = _current(_BAND_SCOPE)
+    if sc is not None:
+        sc.set(box_a, limit_a)
+
+
+def shared_band_job(fn):
+    """A job's run inside an empty shared_band_scope, which the job sets (shared_band_set) once its start is known: its
+    refinements from two half maps of its own (continuations, relaxed passes, per-class passes), its report masks,
+    final FSCs and sharpening then read the job's band."""
+    import functools
+
+    @functools.wraps(fn)
+    def run(*args, **kwargs):
+        with shared_band_scope():
+            return fn(*args, **kwargs)
+    return run
+
+
 def _current(var):
     """The innermost open scope of this context (closed ones skipped: one closed from another thread)."""
     p = var.get()
@@ -905,10 +968,19 @@ def micrograph_image(a: np.ndarray, path: str = "") -> np.ndarray:
 def read_micrograph(path: str, dtype=None) -> np.ndarray:
     """A micrograph file's pixels (ny, nx) in memory (a copy; dtype None: as stored), through micrograph_image: every
     reader of micrographs (pipeline._load_mic, micview, manualpick, jobview, subparticles, denoise, placespa) reads them
-    here. In file order (rows = y): the header's MAPC / MAPR are not applied to images, as pick coordinates assume."""
+    here. In file order (rows = y): the header's MAPC / MAPR are not applied to images, as pick coordinates assume.
+    A micrograph that has a valid compact copy (micstore.py: <name>.mrc.m8z, float32 pixels) is read from it - the
+    only copy once its MRC is deleted; otherwise from the MRC (float16 or float32 as stored)."""
+    from . import micstore
+    a = micstore.read(path, dtype)
+    return a if a is not None else read_mrc_micrograph(path, dtype)[0]
+
+
+def read_mrc_micrograph(path: str, dtype=None):
+    """(pixels (ny, nx) of the MRC file itself, pixel size A): read_micrograph without the compact copy."""
     import mrcfile
     with mrcfile.open(path, permissive=True) as f:
-        return micrograph_image(np.array(f.data, dtype), path)
+        return micrograph_image(np.array(f.data, dtype), path), float(f.voxel_size.x)
 
 
 def mrc_axes_of(path: str) -> tuple:

@@ -1085,8 +1085,8 @@ def test_global_rotations_cover_the_cone():
 
 def test_picks_to_a_refined_map_workflow(tmp_path):
     """The built-in workflow after picking (jobworkflows TOMO_TAIL): every job made and queued on the one before it,
-    with the de novo preset's global search, the asked symmetry / diameter, and the tilt fits' corrected series feeding
-    the bin-1 extractions."""
+    with the de novo preset's global search, the asked symmetry / diameter, the tilt fits' corrected series feeding
+    the bin-1 extractions, the last block once and, with rounds 2, twice."""
     from celeris import jobworkflows as wf
     star, X, sub, part, vmap = simulate(tmp_path, seed=3, noise=1.0)
     P = Project(str(tmp_path / "proj"))
@@ -1108,6 +1108,14 @@ def test_picks_to_a_refined_map_workflow(tmp_path):
     assert jobs["refine2"].params["reference"] == jobs["denovo"].id
     assert jobs["extract1"].params["tilts"] == jobs["polish1"].id and jobs["extract1b"].params["crop"] == 224
     assert jobs["final"].params["local_radius_a"] == 500.0 and jobs["final"].params["drop_frac"] == 0.2
+    assert len(r["jobs"]) == 12 and all(j["status"] == "queued" for j in r["jobs"])     # one round by default
+    # the last block a second time (rounds 2, opt-in): its tilt fits and extraction on the first round's final map
+    r = wf.apply(P, "Picks to a refined map", {"pick": j2.id}, {"*": dict(sym="C6", diameter_a=230.0), "rounds": 2})
+    jobs = {j["key"]: P.job(j["name"]) for j in r["jobs"]}
+    assert [jobs[k].type for k in ("ctf2_2", "polish2_2", "extract1b_2", "final_2")] == \
+        ["TomoCtfRefine", "TomoPolish", "TomoExtract", "TomoRefine3D"] and len(r["jobs"]) == 16
+    assert jobs["ctf2_2"].params["stacks"] == jobs["final"].id and jobs["extract1b_2"].params["picks"] == jobs["final"].id
+    assert jobs["final_2"].params["reference"] == jobs["final"].id and jobs["final_2"].params["diameter_a"] == 230.0
     assert all(j["status"] == "queued" for j in r["jobs"])
 
 

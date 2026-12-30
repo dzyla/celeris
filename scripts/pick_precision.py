@@ -79,6 +79,11 @@ ROUTES = {
 # fixes under test: route name -> (job type, settings); filled as the work goes on
 VARIANTS: dict = {
     "dp50": ("DeepPick", {"threshold": 0.5}),         # DeepPick's general model at 0.5 (deeppick-default-2026-11.md)
+    "dp20": ("DeepPick", {"threshold": 0.2}),         # picker/class-selection study: threshold, scales, NMS
+    "dp40": ("DeepPick", {"threshold": 0.4}),
+    "dp_ms0": ("DeepPick", {"multiscale": "off"}),    # one scale (the TTA's contribution and cost)
+    "dp_md4": ("DeepPick", {"min_dist_frac": 0.4}),
+    "dp_md6": ("DeepPick", {"min_dist_frac": 0.6}),
     "blob0": ("Pick", {"noise_floor": 0.0, "min_score": 0.0}),        # the blob route as before (both floors off)
     "nf30": ("Pick", {"noise_floor": 0.3, "min_score": 0.0}),         # change 1: the noise floor alone
     "nf30z": ("Pick", {"noise_floor": 0.3, "min_score": 1.75}),       # change 1 + 2: and the threshold floor
@@ -103,8 +108,8 @@ def _symtree(src, dst):
     subprocess.run(["cp", "-as", src, dst], check=True)
 
 
-def prep_entry(panel_dir, out_dir, eid):
-    src = os.path.join(panel_dir, "projects_rerun1121", f"EMPIAR-{eid}")
+def prep_entry(panel_dir, out_dir, eid, projects="projects_rerun1121"):
+    src = os.path.join(panel_dir, projects, f"EMPIAR-{eid}")
     dst = os.path.join(out_dir, f"EMPIAR-{eid}")
     if os.path.exists(os.path.join(dst, ".prepared")):
         return dst
@@ -136,7 +141,7 @@ def prep_entry(panel_dir, out_dir, eid):
             shutil.copytree(s, d, symlinks=True)
         else:
             shutil.copy2(s, d)
-    rec = os.path.join(panel_dir, "projects_rerun1121", f"EMPIAR-{eid}.json")
+    rec = os.path.join(panel_dir, projects, f"EMPIAR-{eid}.json")
     shutil.copy2(rec, os.path.join(out_dir, f"panel_EMPIAR-{eid}.json"))
     open(os.path.join(dst, ".prepared"), "w").close()
     return dst

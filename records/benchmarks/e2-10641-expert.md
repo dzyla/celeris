@@ -18,5 +18,5 @@ hands, global fit below 10 A; map-model FSC 0.5 in the model's mask), as for the
 | DensityModify of it | 2.52 A | 2.74 A | 0.739 | as the model |
 
 Structor (no sequence) built 469 residues in 9 chains (78 % of the sequence) into the density-modified map, CC_mask
-0.78. The deposited map EMD-30913, from the complete data set, is at 1.93 A. Celeris version: the 0.4.0 release
-candidate's code line (the project's job records name the version of each job).
+0.78. The deposited map EMD-30913, from the complete data set, is at 1.93 A. Celeris version: the code named in the project's job records
+(each job records the commit it ran).

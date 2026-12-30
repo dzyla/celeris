@@ -20,7 +20,7 @@ import pandas as pd
 from . import pathmap
 from .project import Job, Project
 from .star import strip_format
-from .tomo_io_series import CTF_AT_IMAGE, ctf_origin_offset, tilt_matrices, tilt_uids, TiltSeriesSet
+from .tomo_io_series import ctf_origin_offset, tilt_matrices, tilt_uids, TiltSeriesSet
 
 
 # --------------------------------------------------------------------------------------------- RELION 5 STAR
@@ -121,7 +121,12 @@ def read_relion_tilt_series(star: str, names=()) -> list[tuple[dict, dict]]:
             cols.update(x_tilt=get("rlnTomoXTilt", 0), y_tilt=get("rlnTomoYTilt"), z_rot=get("rlnTomoZRot"),
                         x_shift_a=get("rlnTomoXShiftAngst", 0), y_shift_a=get("rlnTomoYShiftAngst", 0))
         if "rlnTomoSizeX" in r:
-            ser["relion_tomo_size_px"] = [int(r["rlnTomoSizeX"]), int(r["rlnTomoSizeY"]), int(r["rlnTomoSizeZ"])]
+            try:                                    # (written as 400.000000 by some programs; nan: no tomogram)
+                size = [float(r[c]) for c in ("rlnTomoSizeX", "rlnTomoSizeY", "rlnTomoSizeZ")]
+            except (TypeError, ValueError):
+                size = [float("nan")]
+            if np.isfinite(size).all():
+                ser["relion_tomo_size_px"] = [int(round(v)) for v in size]
         out.append((ser, cols))
     if not out:
         raise ValueError(f"{star}: no tilt series" + (f" named {', '.join(names)}" if names else ""))
@@ -129,7 +134,7 @@ def read_relion_tilt_series(star: str, names=()) -> list[tuple[dict, dict]]:
 
 
 def write_relion_tilt_series(project: Project, ts_set: TiltSeriesSet, folder: str, tomograms: dict | None = None,
-                             name: str = "tilt_series.star", angles: str = "image") -> str:
+                             name: str = "tilt_series.star", angles: str = "image", warns: list | None = None) -> str:
     """RELION 5 tilt_series.star (+ tilt_series/<name>.star) of a set: micrographs, CTF and alignment where known
     (enabled tilts only, as RELION after ExcludeTiltImages). tomograms: {name: dict(binning, size_px, half1, half2,
     tomogram)} adds the Tomograms columns. Returns the global star path.
@@ -139,7 +144,9 @@ def write_relion_tilt_series(project: Project, ts_set: TiltSeriesSet, folder: st
     set itself is not changed);
     "as_read" = as the set holds them (an extraction's export: the CTF its stacks were cut with). Each series' star
     says which frame its rlnDefocusAngle is in, in a comment before its block (ANGLE_MARK; star_angle_mark reads it,
-    TomoImport ctf_angle_frame auto follows it): image, strip (with each row's turn to the image frame) or unknown."""
+    TomoImport ctf_angle_frame auto follows it): image, strip (with each row's turn to the image frame) or unknown.
+    warns: gets a line per series whose enabled tilts include some with no defocus (written as not a number, as the
+    Warp export says too), for the caller's log and summary."""
     from .star import write_star
     os.makedirs(os.path.join(folder, "tilt_series"), exist_ok=True)
     ts_set, frames = _angle_frames(project, ts_set, angles)
@@ -165,9 +172,14 @@ def write_relion_tilt_series(project: Project, ts_set: TiltSeriesSet, folder: st
                 o[c] = [project.abs(p) for p in df[kind]]
         if s.get("ctf"):
             o["rlnDefocusU"], o["rlnDefocusV"] = df["defocus_u"], df["defocus_v"]
-            if s.get("aligned") and s.get("ctf_at") == CTF_AT_IMAGE:
+            nodf = int((~(np.isfinite(df["defocus_u"].to_numpy(np.float64))
+                          & np.isfinite(df["defocus_v"].to_numpy(np.float64)))).sum())
+            if nodf and warns is not None:       # (a fit that measured no defocus, a RELION star's empty value)
+                warns.append(no_defocus_note(s["name"], nodf, "RELION"))
+            if s.get("aligned"):
                 # RELION reads a tilt's defocus as the tomogram centre's: a strip fit's (the image centre's) carried
-                # there (ctf_origin_offset), as TomoExtract cut the images
+                # there (ctf_origin_offset: 0 for a series recorded otherwise; it reads CELERIS_TOMO_CTF_AT as the
+                # engine and the Warp export do - the record alone was asked here), as TomoExtract cut the images
                 A = tilt_matrices(df["x_tilt"].to_numpy(), df["y_tilt"].to_numpy(), df["z_rot"].to_numpy())
                 d0 = ctf_origin_offset(s, A, np.c_[df["x_shift_a"].to_numpy(), df["y_shift_a"].to_numpy()])
                 o["rlnDefocusU"] = df["defocus_u"].to_numpy() + d0
@@ -207,16 +219,37 @@ def write_relion_tilt_series(project: Project, ts_set: TiltSeriesSet, folder: st
                    rlnTomoTiltSeriesStarFile=os.path.abspath(p))
         t = (tomograms or {}).get(s["name"])
         if t:
-            row.update(rlnTomoTomogramBinning=t["binning"], rlnTomoSizeX=t["size_px"][0], rlnTomoSizeY=t["size_px"][1],
-                       rlnTomoSizeZ=t["size_px"][2])
+            sz = [int(round(float(v))) for v in t["size_px"]]
+            row.update(rlnTomoTomogramBinning=float(t["binning"]), rlnTomoSizeX=sz[0], rlnTomoSizeY=sz[1],
+                       rlnTomoSizeZ=sz[2])
             if t.get("tomogram"):                    # (an empty field would shift the row's later columns)
                 row["rlnTomoReconstructedTomogram"] = t["tomogram"]
             if t.get("half1"):
                 row.update(rlnTomoReconstructedTomogramHalf1=t["half1"], rlnTomoReconstructedTomogramHalf2=t["half2"])
         glob_rows.append(row)
     out = os.path.join(folder, name)
-    write_star(out, {"global": pd.DataFrame(glob_rows)})
+    write_star(out, {"global": pd.DataFrame(_global_rows(glob_rows))})
     return out
+
+
+def no_defocus_note(name: str, n: int, files: str) -> str:
+    """The warning of an export (RELION, Warp) whose series has n used tilts without a defocus."""
+    return (f"{name}: {n} tilts used have no CTF values: their defocus is written as not a number in the {files} "
+            "files - leave them out (TomoAlign exclude) or give their defocus")
+
+
+def _global_rows(rows: list) -> list:
+    """The global table's rows with one set of columns: a STAR loop has no empty field, and rows of unlike keys were
+    written with nan sizes (as reals, in every row) and the word None for a tomogram's path - a file our own reader
+    refused. When some series have a tomogram, those without one (not aligned, not reconstructed) are left out of
+    the table (their tilt_series/<name>.star is still written); a tomogram or half-map path column stays only when
+    every row has it."""
+    if any("rlnTomoSizeX" in r for r in rows):
+        rows = [r for r in rows if "rlnTomoSizeX" in r]
+    for c in ("rlnTomoReconstructedTomogram", "rlnTomoReconstructedTomogramHalf1", "rlnTomoReconstructedTomogramHalf2"):
+        if not all(c in r for r in rows):
+            rows = [{k: v for k, v in r.items() if k != c} for r in rows]
+    return rows
 
 
 # --------------------------------------------------------------------------------------------- astigmatism angles

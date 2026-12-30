@@ -233,6 +233,49 @@ def test_imod_delxx_and_fullimage_in_raw_pixels(tmp_path, binby, imagebinned):
     assert np.abs(got - _imod_want(Mi, d, TILTS, 0.0, X, delxx=1.5 * f)).max() < 2e-3
 
 
+COM_CASES = [   # (what, IMAGEBINNED, newst.com text or None, the raw stack beside the .xf, raw px per tilt.com px)
+    ("the stack as it is", 1, "$newstack -StandardInput\n", False, 1.0),
+    ("newstack binning, tilt told", 4, "BinByFactor\t4\n", False, 1.0),
+    ("newstack binning, tilt not told", 1, "BinByFactor 2\n", False, 2.0),
+    ("a stack binned before, tilt told", 4, "$newstack -StandardInput\n", False, 0.25),
+    ("newstack binning and shrinking", 4, "BinByFactor 2\nShrinkByFactor 2\n", False, 1.0),
+    ("newstack shrinking", 4, "ShrinkByFactor\t4\n", False, 1.0),
+    ("no newst.com, no stack", 4, None, False, 1.0),
+    ("no newst.com, a stack binned before beside the .xf", 4, None, True, 0.25),
+    ("no newst.com, the raw stack beside the .xf", 4, None, True, 1.0),
+]
+
+
+@pytest.mark.parametrize("what, binned, newst, stack, f", COM_CASES, ids=[c[0] for c in COM_CASES])
+def test_imod_com_pixel_factor_cases(tmp_path, what, binned, newst, stack, f):
+    """tilt.com's FULLIMAGE and OFFSET in raw-stack pixels for every way the aligned stack is binned
+    (tomo_external.com_pixel_factor's table), with etomo's tab between key and value: read as `Key value` only, every
+    entry of a tab-separated tilt.com (OFFSET, EXCLUDELIST, FULLIMAGE, IMAGEBINNED, XAXISTILT) was dropped without a
+    word. The reductions of BinByFactor and ShrinkByFactor multiply (one of them was lost); a newst.com that does not
+    bin with IMAGEBINNED 4 is a stack binned before (factor 1 / 4); without a newst.com the factor is the stack's size
+    over FULLIMAGE, and with neither IMAGEBINNED is taken as newstack's binning, with a note."""
+    T = len(TILTS)
+    z, _ = _truth()
+    _write_xf(tmp_path / "TS_2.xf", np.linalg.inv(te._rot2(z)), RNG.normal(0, 12, (T, 2)))
+    np.savetxt(tmp_path / "TS_2.tlt", TILTS)
+    full = (int(round(NY / f)), int(round(NX / f)))               # the aligned stack (turned), in tilt.com's pixels
+    (tmp_path / "tilt.com").write_text(f"$tilt -StandardInput\nIMAGEBINNED\t{binned}\nFULLIMAGE\t{full[0]} {full[1]}\n"
+                                       "OFFSET\t3.0 8\nEXCLUDELIST\t2\nXAXISTILT\t1.5\n", encoding="utf-8")
+    if newst:
+        (tmp_path / "newst.com").write_text(newst, encoding="utf-8")
+    if stack:
+        import mrcfile
+        with mrcfile.new(str(tmp_path / "TS_2.st")) as m:
+            m.set_data(np.zeros((T, NY, NX), np.float32))
+    al = te.read_imod(str(tmp_path / "TS_2.xf"))
+    assert al.image_px == (NX, NY)
+    assert al.notes["tilt_offset_deg"] == 3.0 and al.notes["delxx_px"] == pytest.approx(8.0 * f)
+    assert np.allclose(al.tilt_deg, TILTS + 3.0)
+    assert list(np.flatnonzero(~np.asarray(al.enabled, bool))) == [1]
+    assert np.allclose(al.x_tilt, -1.5)
+    assert ("com_pixels" in al.notes) == (newst is None)
+
+
 @pytest.mark.parametrize("axis, swapped", [(85.3, True), (-92.0, True), (30.0, False), (135.0, False), (0.0, False)])
 def test_imod_writer_fullimage_is_the_aligned_stacks_size(tmp_path, axis, swapped):
     """write_imod's FULLIMAGE is the aligned stack's size: newstack transposes the raw size when every .xf turn is
@@ -1124,3 +1167,178 @@ def test_imod_centre_for_odd_and_even_images(tmp_path, size):
                         np.c_[cols["x_shift_a"], cols["y_shift_a"]] / APIX, image_px=(nx, ny))
     back = np.loadtxt(out["xf"])
     assert np.abs(back[:, 4:] - d).max() < 2e-3 and np.abs(back[:, :4] - M.reshape(T, 4)).max() < 1e-5
+
+
+def test_relion_star_of_a_set_with_one_series_without_a_tomogram(tmp_path):
+    """TomoReconstruct of a set with a series that is not aligned gives tomogram columns for the others only: the
+    global table then holds the series with a tomogram, sizes as integers and no nan / None field, and reads back
+    (rows of unlike keys wrote '400.000000' sizes for every series and 'nan ... None' for that one: refused by our
+    own reader, and by any strict one)."""
+    import mrcfile
+
+    from celeris.star import read_star
+    from celeris.tomo_io import read_relion_tilt_series, write_relion_tilt_series
+    rng = np.random.default_rng(1)
+    d = tmp_path / "st"
+    d.mkdir()
+    T = len(TILTS)
+    for nm in ("TS_8", "TS_9"):
+        with mrcfile.new(str(d / f"{nm}.st")) as m:
+            m.set_data(rng.normal(0, 1, (T, NY, NX)).astype(np.float32))
+            m.voxel_size = APIX
+        np.savetxt(d / f"{nm}.rawtlt", TILTS)
+    te.write_aln(str(d / "TS_8.aln"), TILTS + 0.3, np.full(T, 84.0), rng.normal(0, 5, (T, 2)), (NX, NY))
+    P = Project(str(tmp_path / "prj"))
+    imp = tomojobs.new_job(P, "TomoImport", {}, dict(stacks=str(d), tilt_axis_deg=84.0, dose_per_tilt=3.0,
+                                                     alignments=str(d)))
+    ts = TiltSeriesSet.load(P, imp)
+    assert [bool(s.get("aligned")) for s in ts.series] == [True, False]
+    tomos = {"TS_8": dict(binning=4.0, size_px=[NX, NY, 400.0], tomogram="/x/TS_8.mrc", half1="/x/h1.mrc",
+                          half2="/x/h2.mrc")}
+    out = write_relion_tilt_series(P, ts, str(tmp_path / "relion"), tomograms=tomos)
+    text = open(out, encoding="utf-8").read()
+    assert "nan" not in text.lower() and "None" not in text
+    g = read_star(out)["global"]
+    assert list(g["rlnTomoName"]) == ["TS_8"]
+    assert [int(g[c].iloc[0]) for c in ("rlnTomoSizeX", "rlnTomoSizeY", "rlnTomoSizeZ")] == [NX, NY, 400]
+    assert f" {NX}.0" not in text and " 400.0" not in text                    # (integers in the file)
+    assert os.path.isfile(str(tmp_path / "relion" / "tilt_series" / "TS_9.star"))
+    got = read_relion_tilt_series(out)
+    assert [(s["name"], s.get("relion_tomo_size_px")) for s, _ in got] == [("TS_8", [NX, NY, 400])]
+    # a star of another program with real-valued sizes and one series without a tomogram still reads
+    with open(out, "w", encoding="utf-8") as fh:
+        fh.write(text.replace(f" {NX} ", f" {NX}.000000 "))
+    assert read_relion_tilt_series(out)[0][0]["relion_tomo_size_px"] == [NX, NY, 400]
+    # no tomogram at all: every series stays (TomoAlign's export)
+    out2 = write_relion_tilt_series(P, ts, str(tmp_path / "relion2"))
+    assert list(read_star(out2)["global"]["rlnTomoName"]) == ["TS_8", "TS_9"]
+
+
+def _aln_with_dark(tmp_path, name, dark=(3, 17), base=1, rows_reversed=False):
+    """An AreTomo3 .aln (sections 1-based) of the TILTS stack with the raw sections `dark` (0-based) left out;
+    rows_reversed: its rows in descending section order (an .aln of a stack in another order than its rows)."""
+    T = len(TILTS)
+    z, sh = _truth()
+    kept = [i for i in range(T) if i not in dark][::-1 if rows_reversed else 1]
+    lines = ["# AreTomo Alignment / Priims bprmMn", f"# RawSize = {NX} {NY} {T}", "# NumPatches = 0"]
+    lines += [f"# DarkFrame =  {k:4d} {d + base:4d} {TILTS[d]:8.2f}" for k, d in enumerate(dark)]
+    lines += ["# AlphaOffset =     0.00", "# BetaOffset =     0.00",
+              "# SEC     ROT         GMAG       TX          TY      SMEAN     SFIT    SCALE     BASE     TILT"]
+    for i in kept:
+        lines.append(f"{i + base:5d}  {z[i]:9.4f}  {1:9.5f}  {sh[i, 0] / APIX:9.3f}  {sh[i, 1] / APIX:9.3f}  1.00  1.00  "
+                     f"1.00  0.00  {TILTS[i]:8.2f}")
+    (tmp_path / f"{name}.aln").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return kept
+
+
+def _ctf_txt(path, numbers, df):
+    """A _CTF.txt in CTFFIND's layout as AreTomo3 writes it: comment header, then micrograph number, defocus 1 and 2
+    (A), azimuth (deg), phase shift (rad), correlation, fit resolution (A), dfHand."""
+    head = ["# Columns: #1 micrograph number; #2 - defocus 1 [A]; #3 - defocus 2; #4 - azimuth of astigmatism; "
+            "#5 - additional phase shift [radian]; #6 - cross correlation; #7 - spacing (in A) up to which CTF rings "
+            "were fit successfully; #8 - dfHand"]
+    rows = [f"{n:4d} {d:10.2f} {d - 500:10.2f} {30.0:8.2f} {0.0:8.2f} {0.05:8.4f} {8.0:8.4f} {1:3d}"
+            for n, d in zip(numbers, df)]
+    path.write_text("\n".join(head + rows) + "\n", encoding="utf-8")
+
+
+def test_aretomo_ctf_rows_with_dark_frames(tmp_path):
+    """A _CTF.txt beside an .aln with dark frames, in the two numberings a file can have: by the raw stack's section
+    (gaps at the dark frames; a row for a dark section is not used) and 1 .. T over the kept tilts in the alignment's
+    order (no gaps: read by section it gave every tilt after the first dark frame its neighbour's defocus and the last
+    kept tilts none). Each tilt gets its own defocus in both."""
+    T = len(TILTS)
+    df_raw = 20000.0 + 100.0 * np.arange(T)                              # the defocus of raw section i
+    tab = _table()
+    # numbered by raw section (1-based), every section listed - also the dark ones
+    kept = _aln_with_dark(tmp_path, "TS_3")
+    _ctf_txt(tmp_path / "TS_3_CTF.txt", np.arange(1, T + 1), df_raw)
+    al = te.read_aln(str(tmp_path / "TS_3.aln"))
+    assert al.notes.get("ctf_rows", "section") == "section" and al.notes["dark_sections"] == [3, 17]
+    assert np.allclose(al.defocus[:, 0], df_raw[kept]) and np.allclose(al.defocus[:, 1], df_raw[kept] - 500)
+    cols, info = te.to_columns(al, tab, (NY, NX), APIX, by_section=True)
+    assert info["matched"] == len(kept) and np.allclose(cols["defocus_u"][kept], df_raw[kept])
+    # numbered by raw section, only the kept sections listed (gaps)
+    kept = _aln_with_dark(tmp_path, "TS_4")
+    _ctf_txt(tmp_path / "TS_4_CTF.txt", np.array(kept) + 1, df_raw[kept])
+    al = te.read_aln(str(tmp_path / "TS_4.aln"))
+    assert al.notes.get("ctf_rows", "section") == "section" and np.allclose(al.defocus[:, 0], df_raw[kept])
+    # numbered 1 .. T over the kept tilts
+    kept = _aln_with_dark(tmp_path, "TS_5")
+    _ctf_txt(tmp_path / "TS_5_CTF.txt", np.arange(1, len(kept) + 1), df_raw[kept])
+    al = te.read_aln(str(tmp_path / "TS_5.aln"))
+    assert np.isfinite(al.defocus).all() and np.allclose(al.defocus[:, 0], df_raw[kept])
+    assert al.notes["ctf_rows"] == "aligned"
+    cols, info = te.to_columns(al, tab, (NY, NX), APIX, by_section=True)
+    assert np.allclose(cols["defocus_u"][kept], df_raw[kept])
+    # AreTomo2's 0-based sections, the CTF rows by section + 1
+    kept = _aln_with_dark(tmp_path, "TS_6", dark=(0, 9), base=0)
+    _ctf_txt(tmp_path / "TS_6_ctf.txt", np.array(kept) + 1, df_raw[kept])
+    al = te.read_aln(str(tmp_path / "TS_6.aln"))
+    assert al.notes["section_base"] == 0 and al.notes["ctf_rows"] == "section"
+    assert np.allclose(al.defocus[:, 0], df_raw[kept])
+    # numbered 1 .. T over the kept tilts beside an .aln whose rows are not in section order: the CTF file holds no
+    # tilt angle, so whether its rows follow the stack's order or the alignment's is unknown - no defocus is read
+    # (a guess gave every tilt another tilt's defocus), and the import says so
+    kept = _aln_with_dark(tmp_path, "TS_7", rows_reversed=True)
+    _ctf_txt(tmp_path / "TS_7_CTF.txt", np.arange(1, len(kept) + 1), df_raw[sorted(kept)])
+    al = te.read_aln(str(tmp_path / "TS_7.aln"))
+    assert al.notes["ctf_rows"] == "unmatched" and np.isnan(al.defocus).all()
+    import mrcfile
+    import shutil
+    st, ald = tmp_path / "st7", tmp_path / "al7"
+    st.mkdir()
+    ald.mkdir()
+    with mrcfile.new(str(st / "TS_7.st")) as m:
+        m.set_data(RNG.normal(0, 1, (T, NY, NX)).astype(np.float32))
+        m.voxel_size = APIX
+    np.savetxt(st / "TS_7.rawtlt", TILTS)
+    for f in ("TS_7.aln", "TS_7_CTF.txt"):
+        shutil.copy(tmp_path / f, ald / f)
+    P = Project(str(tmp_path / "prj7"))
+    j = tomojobs.new_job(P, "TomoImport", {}, dict(stacks=str(st), tilt_axis_deg=84.0, dose_per_tilt=3.0,
+                                                   alignments=str(ald)))
+    s7 = TiltSeriesSet.load(P, j)
+    assert s7.series[0]["aligned"] and not s7.series[0].get("ctf")
+    assert any("TS_7: the rows of the alignment's CTF file cannot be matched" in w
+               for w in P.summary_of(j)["warnings"]), P.summary_of(j)
+
+
+def test_the_aretomo_and_imod_files_are_written_whole(tmp_path, monkeypatch):
+    """.aln, .xf, .tlt, .rawtlt, .xtilt and tilt.com arrive by a rename of a finished temporary file, and a write
+    that fails leaves the earlier file and no temporary one."""
+    from celeris import pathmap
+    T = len(TILTS)
+    z, sh = np.full(T, 85.0), RNG.normal(0, 5, (T, 2))
+    renamed, real = set(), pathmap.replace
+
+    def spy(a, b):
+        assert os.path.getsize(a) > 0
+        renamed.add(os.path.abspath(str(b)))
+        return real(a, b)
+    monkeypatch.setattr(pathmap, "replace", spy)
+    te.write_imod(str(tmp_path), "TS_9", TILTS, z, sh, x_tilt=np.full(T, 2.0), image_px=(NX, NY), raw_tilt_deg=TILTS,
+                  thickness_px=300)
+    te.write_aln(str(tmp_path / "TS_9.aln"), TILTS, z, sh, (NX, NY))
+    files = sorted(os.path.abspath(os.path.join(tmp_path, f)) for f in os.listdir(tmp_path))
+    assert files == sorted(renamed) and len(files) == 6, (files, renamed)
+    before = {f: open(f, "rb").read() for f in files}
+
+    def fail(a, b):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(pathmap, "replace", fail)
+    with pytest.raises(OSError):
+        te.write_aln(str(tmp_path / "TS_9.aln"), TILTS, z + 1, sh, (NX, NY))
+    with pytest.raises(OSError):
+        te.write_imod(str(tmp_path), "TS_9", TILTS, z + 1, sh, image_px=(NX, NY))
+    assert {os.path.abspath(os.path.join(tmp_path, f)): open(os.path.join(tmp_path, f), "rb").read()
+            for f in os.listdir(tmp_path)} == before
+
+
+def test_a_file_being_written_is_not_found_as_an_alignment(tmp_path):
+    """Our writers write a temporary file beside the final name (project._atomic: <stem>.tmp<pid>_<thread><ext>): a
+    folder searched while an export writes is not read as holding another series."""
+    (tmp_path / "TS_1.aln").write_text("x")
+    (tmp_path / "TS_2.tmp123_456.aln").write_text("x")
+    (tmp_path / "TS_3.tmp9_9.xf").write_text("x")
+    assert set(te.find_alignments(str(tmp_path))) == {"TS_1"}

@@ -336,6 +336,17 @@ def _kind(f, default) -> str:
     return "str"
 
 
+TEXT_LIST_RE = re.compile(r"^(tuple|list)\[\s*str\s*(,\s*\.\.\.\s*)?\]$")
+
+
+def text_list(f) -> bool:
+    """A list setting of names (tilt series, micrographs, tags, file patterns): declared tuple[str, ...] (or list[str]).
+    Its items stay text as given - "00258" is a series name, not the number 258 (coerce made it 258 and
+    exclude_series then matched no series: every one was processed)."""
+    t = f.type if isinstance(f.type, str) else str(f.type).replace("typing.", "")
+    return bool(TEXT_LIST_RE.match(t.strip()))
+
+
 def schema(cls) -> list[dict]:
     """The settings dataclass as form fields: name, kind (int / float / bool / str / list), default, help."""
     hp = _help(cls)
@@ -351,6 +362,8 @@ def schema(cls) -> list[dict]:
             d = None
         out.append(dict(name=name, kind=_kind(f, d), default=list(d) if isinstance(d, tuple) else d,
                         help=hp.get(name, "")))
+        if text_list(f):            # a list of names: a form keeps "00258" as written (workflows.js readField)
+            out[-1]["items"] = "str"
         if name in un:              # a shared setting this job type cannot run with (refinecore.py): forms leave it out
             out[-1]["unsupported"] = un[name]
     return out
@@ -362,7 +375,11 @@ FALSE_WORDS = ("0", "false", "no", "off", "n", "f", "none")
 # allowed - many defaults use it for "automatic" - except for POSITIVE names and required fields). A value outside them only failed when the job ran (kV 0: division by
 # zero in the CTF; pixel size -1: an argmax over an empty axis; n_classes 0 / -3, diameter -50) or ran wrongly.
 LOWEST = dict(apix=0.0, kv=0.0, cs_mm=0.0, dose_total=0.0, bin=0.0, n_classes=1, diameter_a=0.0, particle_a=0.0,
-              max_res_a=0.0, box_px=0, raw_box=0, amp_contrast=0.0, defocus_min_a=0.0, defocus_max_a=0.0)
+              max_res_a=0.0, sgd_shift_a=0.0, box_px=0, raw_box=0, amp_contrast=0.0, defocus_min_a=0.0,
+              defocus_max_a=0.0,
+              # counts and sizes of the refinements: no run has a meaning for a negative one (n_iter -5 ran no
+              # iteration, soft_max -1 as 1, wiener -1 as off - each silently)
+              n_iter=0, n_local=0, soft_max=0, wiener=0.0, local_reg_window=0.0, global_res_a=0.0)
 # the highest values, and why a larger one is a unit mistake: the CTF of a voltage in V (300000), a Cs in um (2700) or
 # an amplitude contrast in percent (7) has no relation to the data - amplitude contrast 1 or more failed in every CTF
 # (atan(q0 / sqrt(1 - q0^2))), kV and Cs ran with every Thon ring in the wrong place
@@ -399,9 +416,30 @@ def symmetry_value(name: str, v: str, default) -> str:
     return t
 
 
+POINT_GROUP_STATED = ("the point group about the helical axis is not searched: state it in point_group "
+                      "(C1 = none, C2, C3, ...; Dn for a 2-fold across the axis)")
+
+
+def stated_point_group(v, name: str = "point_group") -> str:
+    """The user's point group about the helical axis as written in a settings field (Cn or Dn, upper case; empty: C1).
+    A word that asks for a search of the group ("search", "auto") is refused: symmetry is stated, never detected."""
+    pg = re.sub(r"\s+", "", str(v if v is not None else "")).upper()
+    if not pg:
+        return "C1"
+    if pg in ("SEARCH", "AUTO"):
+        raise ValueError(f"{name}: {POINT_GROUP_STATED}")
+    m = re.fullmatch(r"([CD])(\d+)", pg)
+    if not m or int(m.group(2)) < 1:
+        raise ValueError(f"{name}: {v!r} is not a point group about a helical axis - write Cn or Dn (C1 = none)")
+    return f"{m.group(1)}{int(m.group(2))}"
+
+
 def _number(name: str, v, kind: str, default):
     """A form / API value as int or float, with the setting's name in the error; NaN refused, infinity only where it
-    is the default, a fraction refused for a whole number ("3.7 classes")."""
+    is the default, a fraction refused for a whole number ("3.7 classes"), a switch's value (true / false from JSON
+    or Python) refused: float(True) is 1.0, so n_iter true made a refinement of one iteration."""
+    if isinstance(v, bool) or type(v).__name__ in ("bool_", "bool"):      # (numpy's too)
+        raise ValueError(f"{name}: {bool(v)!r} is not a number")
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -413,6 +451,21 @@ def _number(name: str, v, kind: str, default):
             raise ValueError(f"{name}: {v!r} must be a whole number")
         return int(x)
     return x
+
+
+def gpus_value(v) -> None:
+    """Refuse a gpus value the queue cannot place (it failed the job when its turn came): GPU numbers ("0,2"), auto,
+    all, any:n, or cpu / none for a job that can run without a GPU."""
+    from .gpu import named
+    t = str(v or "").replace(" ", "").lower()
+    if t in ("cpu", "none"):
+        return
+    try:
+        g = named(t)
+    except ValueError:
+        g = [-1]
+    if g is not None and (not g or min(g) < 0):
+        raise ValueError(f"gpus: {v!r} - GPU numbers as nvidia-smi lists them (0 or 0,2), auto, all or any:2")
 
 
 def _in_range(name: str, x, default, required: bool):
@@ -636,22 +689,41 @@ def coerce(cls, values: dict) -> dict:
         elif kind == "list":
             if isinstance(v, str):
                 v = [x.strip() for x in v.replace(";", ",").split(",") if x.strip()]
+            elif isinstance(v, (bool, dict)):
+                raise ValueError(f"{k}: {v!r} is not a list")
+            elif not isinstance(v, (list, tuple)):      # one number from JSON (classes=3): a list of one, as "3"
+                v = [v]                                 # (it was a TypeError without the setting's name)
             d = sch[k]["default"]
             floats = bool(d) and all(isinstance(x, float) for x in d)       # (a float list: MembraneSegment scales)
             if k in fixed_choices(cls):         # a list of fixed words (Extract export): each one checked, as a word
                 out[k] = tuple(_choice(cls, k, str(x).strip(), None) for x in v)   # ("123" was made 123 and passed)
+            elif sch[k].get("items") == "str":  # a list of names (exclude_series "00258"): text as written, never a number
+                if any(isinstance(x, (bool, float, list, tuple, dict)) for x in v):
+                    raise ValueError(f"{k}: {list(v)!r} - names are expected (text, e.g. TS_01 or 00258)")
+                out[k] = tuple(str(x).strip() for x in v if str(x).strip())
             else:
                 out[k] = tuple(_number(k, x, "float", 0.0) if floats and isinstance(x, str) else
                                int(x) if isinstance(x, str) and re.fullmatch(r"-?\d+", x) else x for x in v)
         elif k == "symmetry" and cls.__name__ == "StructorSettings":
             from .structor_sym import check_setting
             out[k] = check_setting(v)
+        elif k == "symmetry" and cls.__name__ == "RefineModelSettings" and str(v).strip().lower() == "map":
+            out[k] = "map"                          # (the map job's symmetry and screw: modelrefine.ncs_options)
+        elif k == "point_group":                    # the helical symmetry jobs' group about the axis
+            out[k] = stated_point_group(v, k)
         elif k in SYM_FIELDS:
             out[k] = symmetry_value(k, v, sch[k]["default"])
         elif k in AUTO_OR_NUMBER:                   # "auto" or a number (stored as a number)
             out[k] = AUTO_OR_NUMBER[k](v)
         else:
+            if isinstance(v, (list, tuple, dict)):      # (it was stored as its repr: gpus "[0, 2]" failed when placed)
+                if isinstance(v, dict) or any(isinstance(x, (list, tuple, dict)) for x in v):
+                    raise ValueError(f"{k}: {v!r} - one text value is expected, not a list")
+                v = ",".join(str(x) for x in v)         # numbers as a list (gpus [0, 2], a point [120, 120, 96]): the
+                                                        # comma-separated text the other front ends store
             out[k] = _choice(cls, k, str(v), sch[k]["default"])
+            if k == "gpus":
+                gpus_value(out[k])
     for k in out:                       # a shared setting this job type does not run with: only its default passes
         why = sch[k].get("unsupported")
         d = sch[k]["default"]

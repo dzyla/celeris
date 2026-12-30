@@ -777,10 +777,10 @@ def _parity(n: int, dev) -> torch.Tensor:
 
 
 # --------------------------------------------------------------------------------------------- the whole
-def _fsc(a, b, m):
+def _fsc(a, b, m, k_r=None, leak_k=None):
     from .abinitio import corrected_masked_fsc
     from .abinitio import keep_fsc_info
-    f = corrected_masked_fsc(a, b, m)
+    f = corrected_masked_fsc(a, b, m, k_r=k_r, leak_k=leak_k)
     return keep_fsc_info(f.to(gpu.wide(f)), f)          # (its bridge decision: cross_validated's one support)
 
 
@@ -790,9 +790,19 @@ def cross_validated(a1, a2, u1, u2, m, f12, input_unmasked: bool = False, skippe
     for the mask correction (FSC bridge rule 2; input_unmasked for f12, the postprocess's), all three are measured
     unmasked - masked numerators over an unmasked denominator clamped to 1. Returns (f1o, f2o, f_cv, the f12 the ratio
     used, support "masked" / "unmasked")."""
-    from .abinitio import fsc_info_of, fsc_maps
-    f1o = f12.clone() if skipped[0] else _fsc(u1, a2, m)
-    f2o = f12.clone() if skipped[1] else _fsc(u2, a1, m)
+    from .abinitio import corrected_masked_fsc, fsc_info_of, fsc_maps
+    # the three curves of the ratio randomised on the same shells: the input pair's k_r and second-correction shell.
+    # Each pair's own shells differ - a modified half's flattened solvent moves its unmasked FSC's 0.143 crossing (the
+    # second correction's start) out, onto the curve's own crossing, and the first randomised shell's known dip (the
+    # mask carries the intact shells into it; abinitio "corrected_masked_fsc" notes) then cut the curve below 0.143 in
+    # one shell: EMD-58671 FSC(U1, A2) 0.293 -> 0.131 at 4.12 A (masked 0.280, input 0.250), headline 4.24 A against
+    # the input's 4.01 A while every other shell was above the input; EMD-65731 3.62 against 3.35 A the same way.
+    info = {}
+    if not all(skipped):
+        corrected_masked_fsc(a1, a2, m, info=info, note=False)     # (the input pair's shells: f12 is the same curve)
+    k_r, leak_k = info.get("k_r"), info.get("leak_k", -1)    # (-1: the input pair had no second correction: none)
+    f1o = f12.clone() if skipped[0] else _fsc(u1, a2, m, k_r, leak_k)
+    f2o = f12.clone() if skipped[1] else _fsc(u2, a1, m, k_r, leak_k)
     unm = [bool(input_unmasked)] + [(fsc_info_of(c) or {}).get("source") == "unmasked" for c in (f1o, f2o)]
     support, f12_cv = ("unmasked" if any(unm) else "masked"), f12
     if any(unm):
@@ -1331,6 +1341,10 @@ def density_modify(h1, h2, mask, apix: float, s: DensityModifySettings | None = 
         raise ValueError(f"final_filter {s.final_filter!r}: 'cv', 'cv_input_cut', 'input' or 'match_input'")
     if s.extrapolate and s.extrapolate_filter and extrap_info:
         filt = _extrapolated_filter(filt, extrap_info, f12, b_filt)
+    # where the delivered map's low-pass sits: the cross-validated resolution is that of the modified half maps, the
+    # final map holds no Fourier terms past this (match_input / input / cv_input_cut: the input's resolution - on the
+    # phantom of tests/test_denmod.py 3.20 A, zero power from the next shell on, beside a headline of 2.67 A)
+    cut_a = res_cv if (s.final_filter == "cv" or (s.final_filter == "match_input" and s.final_filter_extend)) else res_inp
     sharp = torch.fft.irfftn(torch.fft.rfftn(full) * filt.float()[sh].reshape(n, n, nsh), s=(n,) * 3)
     filt_i = _weight_filter(f12, b_filt, res_inp, box_a)    # the input the same way (the figure, comparisons)
     sharp_in = torch.fft.irfftn(torch.fft.rfftn(0.5 * (a1 + a2)) * filt_i.float()[sh].reshape(n, n, nsh), s=(n,) * 3)
@@ -1351,6 +1365,7 @@ def density_modify(h1, h2, mask, apix: float, s: DensityModifySettings | None = 
     return dict(half1=u1.cpu().numpy(), half2=u2.cpu().numpy(), full=full.cpu().numpy(), map=sharp.cpu().numpy(),
                 map_input=sharp_in.cpu().numpy(), mask=m.cpu().numpy(), fsc=curves, box_a=box_a, apix=apix,
                 b_factor=b, resolution_a=res_cv, resolution_input_a=res_inp, resolution_dm_a=res_dm, cv_support=cv_support,
+                map_lowpass_a=float(cut_a),
                 fsc_gap=round(gap, 3), priors=info, warnings=warnings, skipped=skipped, extrapolated=extrap_info,
                 seconds=round(time.perf_counter() - t0, 2))
 
@@ -1414,7 +1429,9 @@ def reference_prior(s: DensityModifySettings | None = None, from_a: float = 6.0,
                 z = c["noise"](h)
             except rdm.Bypass as e:
                 why = str(e)
-            except gpu.OutOfMemoryError:
+            except Exception as e:      # noqa: BLE001 - out of GPU memory only (gpu.device_oom: MPS raises a RuntimeError)
+                if not gpu.device_oom(e):
+                    raise
                 gpu.empty_cache()
                 why = "out of GPU memory for the half's own noise sample"
         level = None
@@ -1471,7 +1488,9 @@ def reference_prior(s: DensityModifySettings | None = None, from_a: float = 6.0,
             return _record(h, u, info)
         except rdm.Bypass as e:
             reason = str(e)
-        except gpu.OutOfMemoryError:
+        except Exception as e:          # noqa: BLE001 - out of GPU memory only (gpu.device_oom)
+            if not gpu.device_oom(e):
+                raise
             gpu.empty_cache()
             reason = "out of GPU memory"
         return None, dict(half=h + 1, applied=False, reason=reason)
@@ -1489,13 +1508,17 @@ def reference_prior(s: DensityModifySettings | None = None, from_a: float = 6.0,
         need = 2 * (rdm.BYTES_PER_VOXEL * float(maps[0].shape[0]) ** 3 + rdm.BYTES_FIXED)
         if _free(dev) < need:
             return None
+        streams = [gpu.stream(dev), gpu.stream(dev)]
+        if None in streams:             # (no side streams, as on MPS: one after the other, before any sample is made)
+            return None
         pre = []
         for h in (0, 1):
             try:
                 pre.append(sample(h, c))
-            except (rdm.Bypass, gpu.OutOfMemoryError) as e:
+            except Exception as e:      # noqa: BLE001 - a bypass or out of GPU memory only (gpu.device_oom)
+                if not (isinstance(e, rdm.Bypass) or gpu.device_oom(e)):
+                    raise
                 pre.append(e)
-        streams = [gpu.stream(dev), gpu.stream(dev)]
         main = gpu.current_stream(dev)
 
         def run(h):
@@ -1506,7 +1529,9 @@ def reference_prior(s: DensityModifySettings | None = None, from_a: float = 6.0,
                     r = ("ok", one(maps[h], h, it, c, pre[h]))
                 except rdm.Bypass as e:
                     r = ("bypass", str(e))
-                except gpu.OutOfMemoryError:
+                except Exception as e:  # noqa: BLE001 - out of GPU memory only (gpu.device_oom)
+                    if not gpu.device_oom(e):
+                        raise
                     r = ("oom", None)
                 if streams[h] is not None:
                     streams[h].synchronize()
@@ -1545,7 +1570,9 @@ def reference_prior(s: DensityModifySettings | None = None, from_a: float = 6.0,
             focus = torch.is_tensor(w_) and tuple(w_.shape) == tuple(maps[0].shape)
             try:
                 lv_ = rdm.fsc_noise_levels(maps, float(c["diameter_a"]) / float(c["apix"]), window=w_ if focus else None)
-            except gpu.OutOfMemoryError:        # (both halves left as they are, as a half's own step that runs out)
+            except Exception as e:      # noqa: BLE001 - out of GPU memory only (gpu.device_oom): both halves left as
+                if not gpu.device_oom(e):   # they are, as a half's own step that runs out
+                    raise
                 gpu.empty_cache()
                 halves = [dict(half=h + 1, applied=False, reason="out of GPU memory for the noise level") for h in (0, 1)]
                 hook.history.append(dict(it=int(it), stage=stage, res_a=round(float(ctx["res"]), 3),
@@ -1559,7 +1586,8 @@ def reference_prior(s: DensityModifySettings | None = None, from_a: float = 6.0,
         for h, x in enumerate(maps):
             u, r = done[h] if done else attempt(x, h, it, c)
             out.append(x if u is None else u)
-            wts.append(None if u is None else curve(ctx.get("fsc"), r.pop("_add", None)))
+            f_ = ctx["fsc_halves"][h] if ctx.get("fsc_halves") is not None else ctx.get("fsc")  # (two bands: its own cut)
+            wts.append(None if u is None else curve(f_, r.pop("_add", None)))
             halves.append(r)
         rec = dict(it=int(it), stage=stage, res_a=round(float(ctx["res"]), 3), estimator="within-half (fscadd)",
                    halves=halves, seconds=round(time.perf_counter() - t0, 2))
@@ -1605,6 +1633,10 @@ def density_modify_job(project: Project, maps, s: DensityModifySettings, label: 
     if j.type in NOT_INPUTS:
         raise ValueError(f"{j.name}: density-modified half maps are not independent; modify the half maps it came "
                          f"from")
+    from .jobinputs_core import modified_halves_refusal
+    why = modified_halves_refusal(project, j)       # (the same halves handed on by a VolumeTools / Sharpen job)
+    if why:
+        raise ValueError(f"DensityModify: {why}")
     return project.new_job("DensityModify", dict(params_of(s), maps=j.id), [j],
                            label or (f"on{j.id:03d}" + (f"c{s.cls}" if s.cls else "")))
 
@@ -1616,7 +1648,8 @@ def _mask_for(project: Project, src: Job, s: DensityModifySettings, h1, h2, apix
     k = int(s.cls if cls is None else cls)
     if mode.lower() == "auto":
         pre = f"class{k:02d}_" if (has_classes(src) and k) else ""
-        if float(src.params.get("helical_rise_a") or 0) > 0 and src.find(pre + "mask.mrc"):
+        from .helparams import rise_given          # (a HeteroRefine's helical classes: a rise per class)
+        if rise_given(src.params) and src.find(pre + "mask.mrc"):
             mode = "input"                       # a helical refinement: its own mask, as Sharpen's (an automatic
             log("[denmod] helical refinement: its own mask, not an automatic one")    # one over the whole box
             # length reads the screw copies' interpolation errors as signal: MAVS EMPIAR-10031 2.1 A, the
@@ -1697,6 +1730,7 @@ def run_density_modify(project: Project, job, log=print) -> dict:
                                 "half2_unfil.mrc": "density-modified half 2; not an independent raw reconstruction"})
     summ = dict(resolution_a=round(r["resolution_a"], 2), resolution_input_a=round(r["resolution_input_a"], 2),
                 resolution_modified_halves_a=round(r["resolution_dm_a"], 2), b_factor=round(r["b_factor"], 1),
+                map_lowpass_a=round(r["map_lowpass_a"], 2) if r.get("map_lowpass_a") else None,
                 fsc="cross-validated: FSC(mod. half 1, input half 2) x FSC(mod. half 2, input half 1) / "
                     "FSC(input halves), corrected masked",
                 fsc_gap_modified_vs_cv=r["fsc_gap"], mask=mask_src, mask_auto=mask_info or None,
@@ -1707,6 +1741,9 @@ def run_density_modify(project: Project, job, log=print) -> dict:
                 prior_choice=r.get("prior_choice"), **dfsc)
     log(f"[denmod] {jm['name']}: {summ['resolution_input_a']} -> {summ['resolution_a']} A (cross-validated FSC 0.143; "
         f"modified halves' own FSC {summ['resolution_modified_halves_a']} A), {r['seconds']} s")
+    if summ["map_lowpass_a"] and summ["map_lowpass_a"] > summ["resolution_a"] + 0.005:
+        log(f"[denmod] map.mrc is low-passed at {summ['map_lowpass_a']} A (final_filter {s.final_filter}): the "
+            f"cross-validated {summ['resolution_a']} A is the modified half maps' resolution")
     from .validation import DENMOD_STEP, inherited     # the record of the job these half maps came from (if any)
     inherited(summ, project, src, DENMOD_STEP, cls=s.cls, job=job, log=log,
               why=f"Density modification does not assess half-set independence: its cross-validated FSC rests on "
@@ -1757,10 +1794,14 @@ def figure(path: str, r: dict, title_: str):
     ax.imshow(d, cmap=T.diverging_cmap, vmin=-lim, vmax=lim, origin="lower")
     ax.set_title("difference (modified - input)", fontsize=9, fontweight="normal")
     image_axes(ax)
-    title(fig, f"Density modification · {r['resolution_input_a']:.2f} → {r['resolution_a']:.2f} Å",
+    cut = r.get("map_lowpass_a")
+    cut_note = (f" · map.mrc low-passed at {cut:.2f} Å (the input's resolution; map_unsharpened.mrc keeps the "
+                f"modified halves' band)" if cut and cut > r["resolution_a"] + 0.005 else "")
+    title(fig, f"Density modification · input {r['resolution_input_a']:.2f} Å → modified halves {r['resolution_a']:.2f} Å "
+               f"(cross-validated)",
           f"{title_} · cross-validated FSC 0.143 {r['resolution_a']:.2f} Å (each modified half against the other "
           f"input half) · the modified halves' own FSC {r['resolution_dm_a']:.2f} Å · B {r['b_factor']:.0f} Å² · "
-          f"{r['seconds']:.1f} s")
+          f"{r['seconds']:.1f} s{cut_note}")
     warnings_text(fig, r["warnings"])
     fig.savefig(path)
     plt.close(fig)
@@ -1769,7 +1810,10 @@ def figure(path: str, r: dict, title_: str):
 def key(s: dict) -> str:
     if not s.get("resolution_a"):
         return ""
-    return f"{s.get('resolution_input_a')} → {s['resolution_a']} Å" + warn_mark(s)
+    cut = s.get("map_lowpass_a")      # map.mrc is cut there (the input's resolution with the default final filter):
+    #                                   the cross-validated number is the modified halves', not the delivered map's
+    tail = f" · map.mrc {cut} Å" if isinstance(cut, (int, float)) and cut > s["resolution_a"] + 0.005 else ""
+    return f"{s.get('resolution_input_a')} → {s['resolution_a']} Å{tail}" + warn_mark(s)
 
 
 def spec():

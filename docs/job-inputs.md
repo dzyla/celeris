@@ -82,8 +82,7 @@ refinement takes what the model used), and when it runs only the particles the m
 such a model (`resolve_text`), as apply does for a job made without the setting. That limit applies only to a model
 that ran from particles on this version (summary `input_record`) and was given a subset of its images job (a capped
 draw, or an input other than the images job - a whole Class2D of the images job with no classes chosen counts as the
-images job itself); a model from 2D classes, an uncapped model on the images job itself (or on such a Class2D) and
-a model made by an earlier version (its `input_uids.npy` was written only when it drew, with no `input_record`) set
+images job itself); a model from 2D classes and an uncapped model on the images job itself (or on such a Class2D) set
 none: every particle of the images job without a pose joins, the later particles of a growing extraction included.
 The limit is the model's whole input, not its table: particles the model left out (its own duplicate removal, a
 micrograph made again) join a refinement with `search_new` as particles without a pose, searching all orientations
@@ -106,7 +105,7 @@ follows the change too, and with the images job behind a model and `search_new` 
 
 | chosen | images | poses |
 |---|---|---|
-| Extract / Select of 2D classes | itself | none |
+| Extract / Select of 2D classes / ParticleSets without poses | itself | the nearest job with 3D poses its particles came from (below), else none |
 | Select of 3D classes | itself | the classification it selects from |
 | Polish / CtfRefine | itself | the refinement it was made from (`refine`; a Polish with `warp` given as Reconstruct's poses: its own) |
 | Subtract, SubParticles | itself | itself (its poses are relative to its own boxes) |
@@ -117,10 +116,55 @@ follows the change too, and with the images job behind a model and `search_new` 
 
 `jobinputs.apply` (inside `jobs.new_job`) writes this into what `make()` takes: `particles` = the images job,
 `poses` = the alignment job unless the user gave one, a class into `classes` (and `reference_class` when the reference
-defaults to that job), `cls` for CtfRefine / Polish / MaskCreate / Sharpen. The stored parameters are the same as
-before (particles = an image job, poses = an alignment job), so old jobs keep loading, rerunning and running; run
-functions did not change. Starting shifts stay right for any pair of extractions (`_posed_particles` compares aligned
+defaults to that job), `cls` for CtfRefine / Polish / MaskCreate / Sharpen. The stored parameters are
+particles = an image job and poses = an alignment job. Starting shifts stay right for any pair of extractions (`_posed_particles` compares aligned
 centres), so poses from a refinement of a binned extraction start a refinement of a re-extraction at full box.
+
+### 3D poses found upstream
+
+3D poses belong to a particle by its uid, and every job that reads them joins them to its particles by uid and takes
+each starting shift from the two box centres. A job that only chooses particles, classifies them in 2D or cuts the
+same particles again therefore leaves them valid, and `jobinputs.poses_lineage` (behind `poses_of`) walks upstream
+through such jobs to the nearest job with 3D poses. The 2D poses of a Class2D job never stand in for 3D poses.
+
+| job on the way | 3D poses |
+|---|---|
+| alignment job (Refine3D, LocalRefine, Class3D, HeteroRefine, InitialModel, Reconstruct, TemplateMatch, SymExpand, Subtract, SubParticles) | its own; the walk ends |
+| ImportParticles | its own when imported with 3D poses, else none |
+| Polish / CtfRefine | the refinement they were made from |
+| Select | its source's when the source has them, else passed through to the source |
+| ParticleSets | the poses it kept; else passed through when every input leads to the same poses job, none when they differ |
+| Class2D | passed through: the alignment job chosen as its particles (`poses_from`), then its particles job |
+| Extract | passed through (uids kept, the shift from the two centres): the alignment it was re-centred on (`recenter`), then its selection (`select`), then its picks when they are a TemplateMatch job's |
+| Extract written by a join or an import, tomography particles, other jobs | none; the walk stops |
+
+So TemplateMatch -> Extract -> Class2D -> Select -> Reconstruct runs at the template-matching poses of the selected
+particles, and Refine3D -> Class2D -> Select -> Reconstruct at the refinement's. `holds` is unchanged: such a Select
+holds images, not poses, and is refused as a poses input. Poses found this way are a default start only: the form's
+newest alignment of the same particles comes first, the poses input given wins, and `apply` leaves them out when a
+start map was given - a `reference` job, HeteroRefine's `references`, a `reference_map` file
+(`jobinputs.start_maps`) - that is not in the frame of those poses. Frames are compared by identity
+(`celeris/mapframe.py`): every job that writes a map or poses records a frame id per class and per map file in
+`frames.json` when it has run, and a job that keeps its input's coordinates (a reconstruction, a sharpened, filtered
+or resampled map, a 3D classification at given poses, the template of a template-matching job) carries the id of its
+input, while a job that sets or changes the coordinates (ab initio models, an imported map, a mirrored or shifted
+map, a refinement that turned or moved its start into the frame of its symmetry or relaxed its symmetry onto one
+axis, a helical refinement that put its start on the helical axis, a reconstruction of a re-centred subtraction's images, a HeteroRefine that searched every
+orientation against each reference) has an id of its own. A job whose classes are in different frames (independently
+built ab initio models, HeteroRefine classes searched against references in different frames) is never pooled into
+one map. A map file outside the project's job folders, a file its job's record does not name, or a file of a job
+that has not finished has no known frame, so poses found upstream are not taken with it; naming them in the poses
+input takes them with such a map. Poses found upstream are never taken with a start map whose frame is known to be
+another, named or not. A job made on frames and tables of jobs still to run checks them again when it runs: when its
+start map turned out to be in another frame, or fewer than 90 % of its particles have poses, it stops and says so
+(make it again; for a coverage under 90 %, name the poses input). When the default poses are in
+another frame than the start map, the next poses job upstream that is in its frame is taken. Where several poses
+jobs are found upstream, the nearest one that has a pose for every particle is taken; one that has poses for fewer
+than 90 % of the particles is not a default (the job is made without poses, and the refusal names the count), and
+with partial coverage the card and the run log state how many particles have poses and that the others are left
+out. A join of particle sets records poses found upstream of all its inputs as `poses_inherited_from`, not as its
+own `poses`. A job that runs at such poses says so in its log and in its summary (`poses_upstream`). The form's card and note name the way ("3D poses from TemplateMatch 088 via
+Class2D 092"). With no 3D poses anywhere upstream the job is refused, naming the poses input.
 
 A consumer without a classes setting (Class2D, MapScore, Subtract, LocalRefine, HeteroRefine particles) refuses
 "job:class": make a Select job of that class (the classification's gallery). CtfRefine and Polish take Refine3D,
@@ -225,7 +269,7 @@ there when the region's box keeps less than 1 % of every mask piece it reaches (
 `subtract.MASK_MIN_SHARE`, `subtract.crop_share`) or reaches none: a small piece kept whole beside a large one elsewhere
 passes. Symmetry copies made by Class3D `sym_expand` in a region's frame each get their own shift t + (A S_k c)_xy.
 Without poses, a Refine3D's given mask is read into the frame of its start map (a region-frame reference's: the poses
-are found against it as stored), and the job records that frame; a HeteroRefine's solvent and focus masks go into the
+are found against it as stored), and the job records that frame; a HeteroRefine's solvent mask goes into the
 frame of its poses' maps, or without poses of the map its first class starts from (`jobs_hetero.hetero_mask_frame`).
 
 Refused (region frames do not chain, and a turned map does not go with unturned poses):
@@ -343,9 +387,8 @@ Models built independently are never pooled: an InitialModel with n_models > 1 a
 symmetry) gives every model its own frame and hand (`abinitio` never aligns them to each other). `apply` refuses poses
 of more than one of its models (or of a SymExpand of it) for every job that puts its particles into one model
 (`separate_frames`, `pooled_models`; not `KEEPS_CLASSES`: HeteroRefine, Subtract, SymExpand, ExportParticles,
-ParticleSets, Select; HeteroRefine only with its first-iteration global search - off, every particle keeps its own
-model's pose for every reference, and on one beta-gal (EMPIAR-10204) InitialModel 11 particles changed class against 437 with it, class 1
-6.53 vs 6.13 Å), `jobs._posed_particles` refuses the same at run time (for jobs made without that check), the chooser's card
+ParticleSets, Select; HeteroRefine only with its first-iteration global search, which every non-helical HeteroRefine
+runs - helical classes with `global_search` off keep each particle's pose for every reference), `jobs._posed_particles` refuses the same at run time (for jobs made without that check), the chooser's card
 carries `need_class` (inputs.js opens its class cards, or says to make a Select of the class) and `suggest_next`
 proposes the best model's class. Measured on beta-gal (3,968 particles, two models of 3,187 / 781): the whole job's
 Reconstruct read 5.17 Å, as model 1 alone, while its map was model 1 x 0.83 (masked cc 0.92) with model 2's particles
@@ -383,6 +426,6 @@ CtfRefine below 4 Å, Polish (not after a polishing), LocalRefine / Subtract whe
 MaskCreate), Sharpen when missing, SubParticles when it was refined with symmetry, Class3D / HeteroRefine; after a classification Select and Refine3D of its best
 class; after Pick Extract and ReviewPicks. Steps that only depend on the job's type (this job as one input of the
 next type: Curate, ReviewPicks, SymExpand, Subtract, SubParticles, DensityModify, Modes3D, the tomography route) are the table
-`jobinputs.FOLLOW`; ExportParticles is the last suggestion of the particle jobs in `EXPORT_AFTER`, never the only
+`jobrules.FOLLOW`; ExportParticles is the last suggestion of the particle jobs in `EXPORT_AFTER`, never the only
 one. The rejected half of a 2D selection (`rejected_of`) has none, and the home page's "Suggested next" skips it. The
 job page's Next button is the first, the others in its menu; the home page shows them as cards.

@@ -238,9 +238,11 @@ def test_next_heterorefine_of_several_models_takes_every_particle(P, monkeypatch
     p = _next(prj, im, "HeteroRefine")
     assert p["settings"].get("search_new") is True
     het = jobs.new_job(prj, "HeteroRefine", p["inputs"], p["settings"], "het")
-    assert het.params["search_new"] is True and int(het.params["poses"]) == im.id
-    u, L = _rows(prj, het, monkeypatch, jobs.HeteroRefineSettings)
-    assert set(u) == set(kept.tolist()) and int(L.new.sum()) == len(kept) - DRAWN
+    assert het.params["search_new"] is True and int(het.params["poses"]) == im.id   # (accepted, not used: every
+    # particle searches every map)
+    from celeris.jobs_sources import particle_source
+    u = particle_source(prj, prj.job(het.params["particles"])).parts["celUid"].to_numpy(np.int64)
+    assert set(u.tolist()) == set(kept.tolist())
     with pytest.raises(ValueError, match="global_search"):              # newcomers get poses only from that search
         jobs.new_job(prj, "HeteroRefine", p["inputs"], dict(p["settings"], global_search=False), "het_local")
     old = jobs.settings_of(SimpleNamespace(params=dict(references=["1", "2"]), type="HeteroRefine"),

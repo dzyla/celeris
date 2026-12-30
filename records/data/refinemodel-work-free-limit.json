@@ -1,0 +1,316 @@
+{
+ "record": "records/benchmarks/refinemodel-adp-shells.md",
+ "note": "2026-12-23. Case IDs as in refinemodel-adp-gap.json (records, data). job_model: RefineModel at the job defaults (adp_shells fsc, adp_neighbour 30) refined against half map 1 on the CPU from the case's start; refit_*: B values refitted on those coordinates by the script refinemodel_bfit_variants.py (flat / fsc = adp_shells with no neighbour pull, fscn30 = fsc + adp_neighbour 30, job_default = the job's options; free_atom_b = adp_atom 0.001 and no neighbour pull, i.e. B per atom with no restraints); over_model: refined with map weight 1000 and adp_atom 0.001, no neighbour pull (over_refit_job_default: its coordinates with the job's B fit); job_model_noise_atoms_0.1: the job's model plus water oxygens at the highest half-map-1 maxima 3 - 6 A from the model (10 % of its atoms; --noise_atoms). Celeris metrics as in refinemodel-adp-gap.json; limit = modelval.work_free_limit(report_band_a).",
+ "cases": {
+  "E03": {
+   "res": 3.18,
+   "arms": {
+    "job_model_noise_atoms_0.1": {
+     "report_gap": 0.0117,
+     "report_band_a": 3.4,
+     "hi_gap": 0.0298,
+     "hi_free": 0.6896,
+     "hi_work": 0.7194,
+     "atoms_added": 325,
+     "limit": 0.0873
+    },
+    "refit_free_atom_b_fsc": {
+     "report_gap": 0.0112,
+     "report_band_a": 3.4,
+     "hi_gap": 0.0313,
+     "hi_free": 0.7365,
+     "hi_work": 0.7678,
+     "limit": 0.0873
+    },
+    "refit_free_atom_b_flat": {
+     "report_gap": 0.0082,
+     "report_band_a": 3.4,
+     "hi_gap": 0.0188,
+     "hi_free": 0.7131,
+     "hi_work": 0.7319,
+     "limit": 0.0873
+    },
+    "job_model": {
+     "report_gap": 0.0091,
+     "report_band_a": 3.4,
+     "hi_gap": 0.026,
+     "hi_free": 0.7318,
+     "hi_work": 0.7578,
+     "limit": 0.0873
+    },
+    "refit_flat": {
+     "report_gap": 0.0058,
+     "report_band_a": 3.4,
+     "hi_gap": 0.0132,
+     "hi_free": 0.7161,
+     "hi_work": 0.7294,
+     "limit": 0.0873
+    },
+    "refit_fsc": {
+     "report_gap": 0.0102,
+     "report_band_a": 3.4,
+     "hi_gap": 0.0292,
+     "hi_free": 0.734,
+     "hi_work": 0.7632,
+     "limit": 0.0873
+    },
+    "refit_fscn30": {
+     "report_gap": 0.0091,
+     "report_band_a": 3.4,
+     "hi_gap": 0.026,
+     "hi_free": 0.7318,
+     "hi_work": 0.7578,
+     "limit": 0.0873
+    },
+    "refit_job_default": {
+     "report_gap": 0.0091,
+     "report_band_a": 3.4,
+     "hi_gap": 0.026,
+     "hi_free": 0.7318,
+     "hi_work": 0.7578,
+     "limit": 0.0873
+    },
+    "over_model": {
+     "report_gap": 0.0146,
+     "report_band_a": 3.4,
+     "hi_gap": 0.0393,
+     "hi_free": 0.7473,
+     "hi_work": 0.7866,
+     "limit": 0.0873
+    },
+    "over_refit_job_default": {
+     "report_gap": 0.0119,
+     "report_band_a": 3.4,
+     "hi_gap": 0.0326,
+     "hi_free": 0.7408,
+     "hi_work": 0.7734,
+     "limit": 0.0873
+    }
+   }
+  },
+  "E19": {
+   "res": 3.07,
+   "arms": {
+    "job_model_noise_atoms_0.1": {
+     "report_gap": 0.0656,
+     "report_band_a": 3.17,
+     "hi_gap": 0.091,
+     "hi_free": 0.596,
+     "hi_work": 0.6871,
+     "atoms_added": 1116,
+     "limit": 0.0708
+    },
+    "refit_free_atom_b_fsc": {
+     "report_gap": 0.0734,
+     "report_band_a": 3.13,
+     "hi_gap": 0.1015,
+     "hi_free": 0.6037,
+     "hi_work": 0.7052,
+     "limit": 0.0681
+    },
+    "refit_free_atom_b_flat": {
+     "report_gap": 0.0632,
+     "report_band_a": 3.13,
+     "hi_gap": 0.0793,
+     "hi_free": 0.5703,
+     "hi_work": 0.6497,
+     "limit": 0.0681
+    },
+    "job_model": {
+     "report_gap": 0.0652,
+     "report_band_a": 3.13,
+     "hi_gap": 0.0926,
+     "hi_free": 0.6092,
+     "hi_work": 0.7018,
+     "limit": 0.0681
+    },
+    "refit_flat": {
+     "report_gap": 0.0565,
+     "report_band_a": 3.13,
+     "hi_gap": 0.0699,
+     "hi_free": 0.5776,
+     "hi_work": 0.6476,
+     "limit": 0.0681
+    },
+    "refit_fsc": {
+     "report_gap": 0.07,
+     "report_band_a": 3.13,
+     "hi_gap": 0.0988,
+     "hi_free": 0.6088,
+     "hi_work": 0.7076,
+     "limit": 0.0681
+    },
+    "refit_fscn30": {
+     "report_gap": 0.0652,
+     "report_band_a": 3.13,
+     "hi_gap": 0.0925,
+     "hi_free": 0.6092,
+     "hi_work": 0.7018,
+     "limit": 0.0681
+    },
+    "refit_job_default": {
+     "report_gap": 0.0652,
+     "report_band_a": 3.13,
+     "hi_gap": 0.0926,
+     "hi_free": 0.6092,
+     "hi_work": 0.7018,
+     "limit": 0.0681
+    }
+   }
+  },
+  "L09": {
+   "res": 4.4,
+   "arms": {
+    "refit_free_atom_b_fsc": {
+     "report_gap": 0.0874,
+     "report_band_a": 4.56,
+     "hi_gap": 0.1792,
+     "hi_free": 0.5566,
+     "hi_work": 0.7358,
+     "limit": 0.2107
+    },
+    "refit_free_atom_b_flat": {
+     "report_gap": 0.0718,
+     "report_band_a": 4.56,
+     "hi_gap": 0.1425,
+     "hi_free": 0.5302,
+     "hi_work": 0.6728,
+     "limit": 0.2107
+    },
+    "job_model": {
+     "report_gap": 0.0863,
+     "report_band_a": 4.56,
+     "hi_gap": 0.1763,
+     "hi_free": 0.5863,
+     "hi_work": 0.7626,
+     "limit": 0.2107
+    },
+    "refit_flat": {
+     "report_gap": 0.0639,
+     "report_band_a": 4.56,
+     "hi_gap": 0.126,
+     "hi_free": 0.5243,
+     "hi_work": 0.6503,
+     "limit": 0.2107
+    },
+    "refit_fsc": {
+     "report_gap": 0.0888,
+     "report_band_a": 4.56,
+     "hi_gap": 0.1821,
+     "hi_free": 0.5817,
+     "hi_work": 0.7638,
+     "limit": 0.2107
+    },
+    "refit_fscn30": {
+     "report_gap": 0.0862,
+     "report_band_a": 4.56,
+     "hi_gap": 0.1761,
+     "hi_free": 0.587,
+     "hi_work": 0.7631,
+     "limit": 0.2107
+    },
+    "refit_job_default": {
+     "report_gap": 0.0862,
+     "report_band_a": 4.56,
+     "hi_gap": 0.1761,
+     "hi_free": 0.587,
+     "hi_work": 0.7632,
+     "limit": 0.2107
+    },
+    "over_model": {
+     "report_gap": 0.1394,
+     "report_band_a": 4.56,
+     "hi_gap": 0.2871,
+     "hi_free": 0.5933,
+     "hi_work": 0.8804,
+     "limit": 0.2107
+    },
+    "over_refit_job_default": {
+     "report_gap": 0.1302,
+     "report_band_a": 4.56,
+     "hi_gap": 0.267,
+     "hi_free": 0.5834,
+     "hi_work": 0.8504,
+     "limit": 0.2107
+    }
+   }
+  },
+  "L01": {
+   "res": 3.4,
+   "arms": {
+    "refit_free_atom_b_fsc": {
+     "report_gap": 0.0846,
+     "report_band_a": 3.44,
+     "hi_gap": 0.1483,
+     "hi_free": 0.6389,
+     "hi_work": 0.7872,
+     "limit": 0.0905
+    },
+    "refit_free_atom_b_flat": {
+     "report_gap": 0.0732,
+     "report_band_a": 3.44,
+     "hi_gap": 0.1247,
+     "hi_free": 0.6272,
+     "hi_work": 0.7518,
+     "limit": 0.0905
+    },
+    "job_model": {
+     "report_gap": 0.0735,
+     "report_band_a": 3.44,
+     "hi_gap": 0.1291,
+     "hi_free": 0.6461,
+     "hi_work": 0.7753,
+     "limit": 0.0905
+    },
+    "refit_flat": {
+     "report_gap": 0.0614,
+     "report_band_a": 3.44,
+     "hi_gap": 0.1036,
+     "hi_free": 0.6372,
+     "hi_work": 0.7409,
+     "limit": 0.0905
+    },
+    "refit_fsc": {
+     "report_gap": 0.0798,
+     "report_band_a": 3.44,
+     "hi_gap": 0.1407,
+     "hi_free": 0.6427,
+     "hi_work": 0.7833,
+     "limit": 0.0905
+    },
+    "refit_fscn30": {
+     "report_gap": 0.0735,
+     "report_band_a": 3.44,
+     "hi_gap": 0.1292,
+     "hi_free": 0.6461,
+     "hi_work": 0.7753,
+     "limit": 0.0905
+    },
+    "refit_job_default": {
+     "report_gap": 0.0735,
+     "report_band_a": 3.44,
+     "hi_gap": 0.1292,
+     "hi_free": 0.6461,
+     "hi_work": 0.7753,
+     "limit": 0.0905
+    },
+    "over_model": {
+     "report_gap": 0.1133,
+     "report_band_a": 3.44,
+     "hi_gap": 0.2087,
+     "hi_free": 0.635,
+     "hi_work": 0.8437,
+     "limit": 0.0905
+    },
+    "over_refit_job_default": {
+     "report_gap": 0.1,
+     "report_band_a": 3.44,
+     "hi_gap": 0.1845,
+     "hi_free": 0.6407,
+     "hi_work": 0.8252,
+     "limit": 0.0905
+    }
+   }
+  }
+ }
+}

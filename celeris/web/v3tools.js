@@ -859,9 +859,10 @@
       viewer.redraw();
     };
     const maxKey = e => {
-      if (e.key !== 'Escape') return;
-      // (a view whose page was replaced without dispose: its listener goes, it never takes an Escape of the next view)
+      // (a view whose page was replaced without dispose: its listener goes at the next key of any kind - it holds the
+      // view and its volume - and it never takes an Escape of the next view)
       if (!o.wrap.isConnected) { document.removeEventListener('keydown', maxKey, true); return; }
+      if (e.key !== 'Escape') return;
       // a measurement waiting for its points first (cancelled), then the drawer, then a maximized view
       if (S.pend.length) { e.preventDefault(); e.stopImmediatePropagation(); S.pend = []; hint(); viewer.redraw(); return; }
       if (drawer && drawer.isConnected && !drawer.hidden) { e.preventDefault(); e.stopImmediatePropagation(); const inside = drawer.contains(document.activeElement); drawerSet(false); if (inside) focusLeft(); return; }
@@ -1100,7 +1101,7 @@
       };
       hc.addEventListener('pointerdown', e => { hold = true; hc.setPointerCapture(e.pointerId); const v = at(e); if (v != null) o.setLevel(v); });
       hc.addEventListener('pointermove', e => {
-        if (hold) { const v = at(e); if (v != null) o.setLevel(v); return; }
+        if (hold) { const v = at(e); if (v != null) { if (viewer.state) viewer.state.levelLive = performance.now(); o.setLevel(v); } return; }
         const r = hc.getBoundingClientRect(), hd = S.head; if (!hd) return;
         const v = hd.min + (e.clientX - r.left) / Math.max(r.width, 1) * (hd.max - hd.min), m = marks().find(x => Math.abs((x.v - v) / (hd.max - hd.min) * r.width) < 5);
         hc.title = m ? `${m.label}: ${+m.v.toPrecision(3)}${m.title ? ' - ' + m.title : ''} (click to use)` : 'drag to set the threshold';

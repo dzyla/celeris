@@ -3,7 +3,7 @@
 This guide describes the installation, configuration and use of Celeris under Windows on computers with Intel Arc GPUs
 (discrete Arc A-series cards, or the integrated Arc / Arc 140V graphics of Intel Core Ultra processors). The Intel
 backend is accessed through PyTorch's `xpu` device. Celeris has been run on an Intel Arc GPU under
-Windows; no timings or resolutions are recorded in this guide.
+Windows, and on an Intel Arc Pro B70 under Linux (section 7).
 
 The release installer ([installation guide](install.md)) chooses the XPU build of PyTorch for the Intel Arc
 and Core Ultra graphics that the build supports (Arc A- and B-series, Data Center GPU Max, and the Core Ultra
@@ -24,6 +24,8 @@ The sections below describe the manual installation.
 ## 2. Environment
 
 ### 2.1 Virtual environment
+In the folder of a Git checkout of Celeris (`git clone https://github.com/dzyla/celeris.git`, then `cd celeris`).
+
 Using `uv`:
 ```text
 uv venv .venv --python 3.12
@@ -137,3 +139,89 @@ im.wait()
    an open handle until the parent process has read the frames. `celeris.pipeline._decode_shm` does this.
 3. **UTF-8 in the dashboard**: on Windows, files served by `celeris.webapp` are opened with `encoding="utf-8"`, so that
    special characters (Å, symbols in status indicators) are displayed correctly.
+
+## 7. Linux with an Intel Arc Pro B70
+
+Measured on one Intel Arc Pro B70 (Battlemage, 32 GB) in a workstation with an NVIDIA RTX 5090, Ubuntu with Linux
+kernel 7, PyTorch 2.16.0+xpu (Python 3.12, wheel index `https://download.pytorch.org/whl/xpu`), Triton 3.9.1.
+
+**Installation.**
+1. The `xe` kernel driver binds the card (`lsmod | grep xe`; `xpu-smi discovery` lists it).
+   The dashboard's resource monitor (Project > Compute & storage, and the header) lists the Intel GPU next to the NVIDIA
+   and AMD ones with its utilisation, memory, temperature and power, and the job on it, read from `xpu-smi` (the
+   dashboard opens no GPU itself); without `xpu-smi` on the path the Intel GPU is not listed there.
+2. Install the compute runtime from the distribution's Intel graphics repository: `libze-intel-gpu1` (Level Zero
+   driver) and `libze1`. The user belongs to the `render` group.
+3. Create the environment with the XPU wheels as in section 2.2; `torch.xpu.is_available()` returns True.
+4. Triton kernels (3D insertion and projection, template-matching kernels) compile on the first use. They need the
+   Level Zero headers and a C++ compiler: install `libze-dev` and `g++`. Without them Celeris prints one warning per
+   kernel and runs the PyTorch path, which is slower.
+
+**First run.** The first job on a new installation compiles the SYCL and Triton kernels it uses; this took several
+minutes before the first iteration in the test suite.
+The compiled kernels are cached for later runs. Start the first job on an idle machine, and do not run two Celeris
+processes on the card during this first compilation: a second process that used the card at the same time ended with
+`UR_RESULT_ERROR_DEVICE_LOST`.
+
+**Mixed NVIDIA and Intel machines.** Triton refuses to compile when an NVIDIA driver and the Intel driver are both
+present ("2 active drivers"). Celeris sets `TRITON_DEFAULT_BACKEND=intel` when its device is `xpu`. Choose the card with
+`CELERIS_DEVICE=xpu` or `CELERIS_DEVICE=cuda` per process.
+
+**Settings.** `CELERIS_XPU_TRITON=0` turns off the Triton kernels of the 3D insertion and projection (splat) on XPU; the
+template-matching kernels have their own switch (`CELERIS_TM_TRITON=0`).
+
+**Differences from CUDA.**
+- The result of `torch.fft.rfft2` on XPU is not row-major (strides `(Ny * Nh, 1, Ny)`); code that views it as real
+  numbers copies it first.
+- Single-precision trigonometric functions differ from the CPU by about 1e-5 relative, so tests of "unchanged poses"
+  use a tolerance of 1e-5.
+- The fused low-rank kernel of the template-matching sieve (`tm2d.search_svd`) and the TF32 matrix kernel are CUDA
+  only; the template search runs the plain path on XPU. `torch.linalg.svd` falls back to the CPU.
+- The GPU lock ledger holds the Intel card under its Level Zero device UUID, as it holds an NVIDIA card under its
+  UUID (docs/gpu-locks.md), and the queue gives a job its card through `ZE_AFFINITY_MASK`, the cards numbered in PCI
+  address order. Programs of other users on the card are not seen, and without `xpu-smi` neither is its memory use.
+
+**Speed against the RTX 5090.** The six jobs of the GPU comparison of the manuscript (Supplementary Note 7; data
+[gpu-scaling-2026-12.json](../records/data/gpu-scaling-2026-12.json)) took on the Arc Pro B70 (one timed run, after a
+warm-up pass that was not counted; workstation) and on the RTX 5090 (median of three timed runs):
+
+| Job | RTX 5090 | Arc Pro B70 | B70 / 5090 |
+|---|---|---|---|
+| Refine3D, 153,345 β-galactosidase particles (EMPIAR-10204, 320 px, D2) | 591.2 s | 2,653.6 s | 4.49 |
+| Refine3D, 39,352 HCN1 particles (EMPIAR-10081, C4) | 101.0 s | 353.7 s | 3.50 |
+| InitialModel, 4,452 β-galactosidase particles (D2) | 55.6 s | 147.9 s | 2.66 |
+| Class2D, the 39,352 HCN1 particles, K 50 | 31.6 s | 91.2 s | 2.89 |
+| Class2D, the 4,452 β-galactosidase particles, K 20 | 10.1 s | 28.5 s | 2.82 |
+| MotionCtf, 24 movies of EMPIAR-10204 | 23.1 s | 106.3 s | 4.60 |
+
+Every job gave the same result on both cards (the large refinement 2.65 Å, the initial model 5.69 Å, the Nyquist limit
+of its working box). The B70 ran a later commit of the same release, which corrects a tensor operation of 2D
+classification on the XPU backend; the two commits do not differ in any CUDA code path or in any default of the six
+jobs.
+
+## 8. An Intel GPU in a computer that also has an NVIDIA or AMD GPU (worker environments)
+
+A PyTorch build is either CUDA, ROCm or XPU, so a computer with GPUs of two makers needs two Python environments. Celeris
+runs both at the same time: the environment that starts the dashboard or the queue is the main one, and a file `envs.yaml`
+in the Celeris configuration folder (`CELERIS_CONFIG_DIR`, by default `~/.config/celeris`; `CELERIS_ENVS` names another
+file) lists the others:
+
+```yaml
+envs:
+  intel:
+    python: /path/to/xpu-venv/bin/python   # an interpreter with Celeris and the XPU build of PyTorch
+    auto: true                             # jobs without a gpus setting may be placed here (default true)
+    exclude: [Polish]                      # job types never placed here without a gpus setting
+```
+
+Without the file nothing changes. Each listed environment is asked once a minute, by a short process of its own
+interpreter, which GPUs it sees; the dashboard itself opens no GPU. The GPUs of the k-th environment (k = 1 for the first)
+are queue GPUs numbered `1000 * k + i`, where i is the GPU's number inside that environment: the Intel GPU above is
+GPU 1000. A job is given GPUs of one environment only (`any:2` takes two of one environment, never one of each) and
+runs in that environment's interpreter, which sees only the GPUs it was given. To place a job yourself, set its `gpus`
+setting to the number (`1000`). The run log's GPU line and the job's `run_env` parameter name the environment.
+
+If an environment cannot be used (the interpreter is missing, its PyTorch sees no GPU, its probe does not answer) its GPUs
+are not offered, and a job that asks for one of them is refused with the reason. The GPU ledger does not see programs of
+other users on Intel and AMD GPUs, so another program's memory use there is not taken into account. Triton kernels run on
+an Intel GPU where the environment has an XPU Triton (section 7); without it the equivalent PyTorch code is used, which is slower.

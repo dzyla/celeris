@@ -7,7 +7,7 @@ support. The usual aims are 2D classes for assessing a sample and a low-resoluti
 In negative stain the sample is embedded in a heavy-metal salt (often uranyl acetate) that dries around the particles.
 The image shows the stain, not the protein: the particles are bright holes in a dark layer, the contrast is high, and
 the detail stops at the grain of the stain, about 15-20 Å. The stain also flattens particles and makes them lie on
-the support in a few preferred orientations. The [CTF wiki page](/docs/wiki/ctf) explains the contrast transfer
+the support in a few preferred orientations. The [CTF wiki page](wiki/ctf.md) explains the contrast transfer
 function that the steps below fit or leave out.
 
 ## What is different with stain
@@ -34,7 +34,7 @@ the MCP server apply them to every setting not given explicitly.
 | Pick particles, Learned picking, Pick by hand, filament pickers, template matching | *Particles darker than background* off (`dark`) | the protein is white |
 | Pick particles (automatic) | the plain disk (`blob_shape` disk), no region filter (`region_filter` off), templates not filtered by the CTF (`template_ctf` off), no noise floors (`noise_floor` 0, `min_score` 0) | the automatic blob shapes, the region map, the CTF filter of templates and the floors were measured on cryo-EM data only; a stain micrograph's CTF fit is often unreliable, and a wrong fit puts the templates' CTF zeros at the wrong frequencies |
 | Learned picking | a new network (`start` scratch), no region filter | the general model has seen cryo-EM micrographs only |
-| Curate micrographs | no CTF-fit limit (`max_ctf_fit_a` 0), failed fits kept (`drop_failed_ctf` off) | few Thon rings: the 10 Å default rejects many stain micrographs (on NF155, EMPIAR-11400, the fits lie at 9-11 Å) |
+| Curate micrographs | no CTF-fit limit (`max_ctf_fit_a` 0), failed fits kept (`drop_failed_ctf` off) | few Thon rings: the 10 Å default rejects many stain micrographs |
 | Motion correction's micrograph panel, and Extract particles through it (`micrograph_limits` panel) | no CTF-fit limit | the same |
 | Extract particles | no junk columns (`junk_mask` off) | the region map was trained on cryo-EM micrographs only |
 | Select classes | a Select in automatic mode waits for your choice | the automatic choice does not work on stain (below) |
@@ -44,9 +44,9 @@ In addition, on stain data:
 
 - A Select job in automatic mode waits for your choice instead, and the Live session's Select stage creates, for
   each 2D round, a Select job that waits for your choice; ab initio waits for it. The automatic rules judge classes by
-  their resolution and contrast, and on stain the junk resolves as well as the particle: on NF155 the classes of
-  stain specks reach 17–21 Å and the particle classes 20–25 Å, so a resolution rule keeps the wrong classes, and the
-  default 10 Å limit keeps none.
+  their resolution and contrast, and on stain the junk resolves as well as the particle: classes of stain specks can
+  reach the same resolution as the particle classes or a finer one, so a resolution rule keeps the wrong classes, and
+  the default 10 Å limit keeps none.
 - A Pick job with the region filter (`region_filter`) on issues a warning, because that filter was trained on cryo-EM
   data only.
 
@@ -57,7 +57,7 @@ pixels of 1.8 Å or larger, CTF fits no better than 8 Å) reports this in its wa
 
 ### Import and motion correction
 
-See the [Motion correction and CTF wiki page](/docs/wiki/motionctf) for the computation.
+See the [Motion correction and CTF wiki page](wiki/motionctf.md) for the computation.
 
 1. **Import movies**: a folder of micrographs (.mrc, .tif). Single images are recognised, and the page reports
    *1 frame per file (micrographs)*.
@@ -72,8 +72,7 @@ See the [Motion correction and CTF wiki page](/docs/wiki/motionctf) for the comp
    - *Fit and correct* (fit): as for cryo-EM. The CTF is fitted, and every particle job corrects for it, including
      the amplitudes.
    - *Phase flip only* (flip): the CTF is fitted, but particle jobs use only its sign. This is the usual choice for
-     stain, because the fit is reliable up to the first zeros (NF155 below: median fit resolution 10 Å) but the
-     amplitudes are not.
+     stain, because the fit is reliable up to the first zeros but the amplitudes are not.
    - *None* (none): no CTF is fitted, and every particle job uses the images as they are (CTF = 1). Picking does not
      phase-flip, the Extract box is 1.5 × the particle diameter (no CTF delocalisation), Curate has no CTF values to
      judge, exports carry no CTF columns, and CTF refinement refuses the particles. Use it for stain data without
@@ -95,10 +94,10 @@ With `ctf` none, no CTF value rejects a micrograph.
 
 ### Pick
 
-In **Pick particles (automatic)** ([wiki](/docs/wiki/pick)), *Particles darker than background* is off on stain data;
+In **Pick particles (automatic)** ([wiki](wiki/pick.md)), *Particles darker than background* is off on stain data;
 the preset **Negative stain** sets the same, with the other stain defaults of the table above. Set the particle diameter, or measure it on a micrograph, and check the picks on a few
-micrographs. The automatic threshold is permissive. On NF155 it kept 59 % of the candidates, about 1,200 per 2048²
-micrograph, most of them stain texture. 2D classification removes these; raise the threshold on the page to keep fewer.
+micrographs. The automatic threshold is permissive: on stain it keeps many candidates on the stain texture. 2D
+classification removes these; raise the threshold on the page to keep fewer.
 The region filter is off on stain (`region_filter`), because its network was trained on cryo-EM data only. For the
 same reason, Learned picking trains a new network (`start`) instead of using its general model.
 
@@ -130,7 +129,7 @@ not used on stain data, for the reason given above.
 
 ### 3D
 
-- **Ab initio 3D** from the Select job ([wiki](/docs/wiki/initialmodel)). Stain flattens particles and favours a few
+- **Ab initio 3D** from the Select job ([wiki](wiki/initialmodel.md)). Stain flattens particles and favours a few
   views, so interpret the first map with care: compare its projections with the 2D classes.
 - **3D refinement** from the ab initio job. It starts at the resolution of the ab initio map (`res_start_a` 0). The
   automatic solvent mask and local regularisation act only below 15 Å; above that, the particle sphere is the mask.
@@ -146,36 +145,26 @@ not used on stain data, for the reason given above.
 ## A worked example: NF155 (EMPIAR-11400)
 
 [EMPIAR-11400](https://www.ebi.ac.uk/empiar/EMPIAR-11400/) contains the NF155 extracellular domain in uranyl acetate:
-95 single 2048² images at 3.31 Å/px, 120 kV, 1.5 µm nominal defocus. The published map, EMD-16540, is at 19 Å (Fourier shell correlation, FSC, 0.143)
-from 20,528 particles. The 93 complete micrographs were processed through the dashboard queue in three chains that
-differ only in `ctf`:
+95 single 2048² images at 3.31 Å/px, 120 kV, 1.5 µm nominal defocus. The published map, EMD-16540, is at 19 Å (Fourier
+shell correlation, FSC, 0.143) from 20,528 particles. The complete micrographs can be processed through the dashboard
+queue in three chains that differ only in `ctf` (flip, none, fit):
 
-1. **Import movies** (93 single images) → **Motion correction & CTF**, preset **Negative stain (single images or few
-   frames)** with `apix` 3.31 and `kv` 120: 25 s for 93 micrographs; median CTF fit resolution 10 Å, defocus 0.8 µm.
-2. **Pick particles (automatic)**, `diameter_a` 150 (dark off by the stain default): 113,490 picks, or 1,218 per
-   micrograph, because the automatic threshold keeps most of the stain texture.
+1. **Import movies** (single images) → **Motion correction & CTF**, preset **Negative stain (single images or few
+   frames)** with `apix` 3.31 and `kv` 120.
+2. **Pick particles (automatic)**, `diameter_a` 150 (dark off by the stain default). The automatic threshold keeps
+   much of the stain texture, so expect many more picks than particles.
 3. **Extract particles**, preset **64 px for 2D cleanup**, `particle_a` 280: 128 px raw box, saved at
-   6.62 Å/px. The particles remained white (contrast taken from the Pick job).
-4. **2D classification**, K 50 (90 s): the contrast check found the protein white. About half of the classes show the
-   S-shaped molecule; the others are stain specks (bright dots) and texture.
-5. **Select classes** by hand (the automatic Select waited, as it does on stain), then **Ab initio 3D** and **3D
-   refinement** (2 min each; the refinement took the contrast from the 2D classification).
+   6.62 Å/px. The particles remain white (contrast taken from the Pick job).
+4. **2D classification**, K 50: the contrast check finds the protein white. Part of the classes show the S-shaped
+   molecule; the others are stain specks (bright dots) and texture.
+5. **Select classes** by hand (the automatic Select waits, as it does on stain), then **Ab initio 3D** and **3D
+   refinement** (the refinement takes the contrast from the 2D classification).
 
-| `ctf` | S-shaped classes | particles kept | Refine3D (corrected / unmasked) | FSC 0.5 / 0.143 vs EMD-16540 (masked) |
-| --- | --- | --- | --- | --- |
-| flip | 21 of 50 | 43,992 | 18.4 / 22.3 Å | 35.5 / 23.6 Å |
-| none | 21 of 50 | 43,055 | 18.4 / 22.3 Å | 41.4 / 27.6 Å |
-| fit | 16 of 50 (blurred) | 37,106 | 24.9 / 23.5 Å | 55.2 / 38.2 Å |
-
-(Refine3D: the corrected masked FSC 0.143 and the unmasked FSC 0.143. With `ctf` fit the corrected value is coarser
-than the unmasked one, which is unusual, since a solvent mask normally raises the FSC; together with the blurred
-classes it marks this map as the poorest of the three.)
-
-Phase flipping is the stain default, because correcting the amplitudes from a fit reliable only to ~10 Å blurred the
-classes and the map. All three maps show the published S shape, flattened as is typical for stain. Because one view
-dominates, the maps show streaks along the viewing direction. The half-map resolution (18.4 Å) is a self-consistency
-value: the best map agrees with the deposited map only to 35.5 Å at FSC 0.5 (23.6 Å at 0.143), so it is not
-comparable with the 19 Å of EMD-16540.
+Phase flipping is the stain default, because correcting the amplitudes from a fit reliable only at low resolution blurs
+the classes and the map. The maps show the published S shape, flattened as is typical for stain. Because one view
+dominates, they show streaks along the viewing direction. The half-map resolution of such a map is a self-consistency
+value: compare the map with the deposited one (FSC against EMD-16540) rather than its half-map FSC with the 19 Å of
+the published map.
 
 ## Particles from elsewhere
 

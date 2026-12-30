@@ -1,5 +1,7 @@
 # 2D template matching on single-particle data: published comparisons and Leopard-EM on one GPU
 
+> Voltage note: EMPIAR-10252 was recorded at 200 kV (EMDB EMD-0409, Talos Arctica). The PKA searches of this record used 300 kV for the CTF of the fit and of the templates, so their PKA numbers are superseded; a study at 200 kV is kept with the project's internal records (its deviation D4).
+
 Status: Part 3 done; PKA pilots done (no detection at the standard threshold). The full beta-gal and PKA chains are
 queued on the RTX PRO 6000: for at least four hours that GPU stayed reserved in the Celeris ledger for another job's
 Refine3D asking for all four GPUs at once, so nothing of Part 1 / 2 has run yet. Numbers are filled in
@@ -8,7 +10,7 @@ only from finished jobs.
 ## Protocol (written before running)
 
 Rules: Celeris defaults throughout; every non-default value is named here. No setting was tuned on these data sets.
-Records: records/data/tm2d-spa-showcase.json (scripts/tm2d_showcase.py `record`, paths through
+Records: records/data/tm2d-spa-showcase-2026-11-17.json (scripts/tm2d_showcase.py `record`, paths through
 scripts/public_record). Case IDs: bgal_petg = EMPIAR-10644, bgal_ribose = EMPIAR-10646, pka = EMPIAR-10252 (public
 entries; named because the comparison is with their published processing).
 
@@ -86,7 +88,7 @@ spacing (0.4 x 204 A) gave the same set. Match: one-to-one within 20 A.
 
 ## Part 1 / 2: beta-gal pair
 
-(not run for this record)
+(pending)
 
 ## Part 1 / 2: PKA
 
@@ -104,8 +106,8 @@ automatically) the gain carries a pattern of its own (2.4 %) that matches the mo
 project (TemplateMatch takes one micrograph job); the particles are joined for reconstruction.
 
 Pilot searches (before the full run; not tuning - no setting carried over unless stated):
-- Defaults (3.5 A, template ModelMap 3.0 A), 20 micrographs: 0 picks >= 7.49 (30 candidates, highest z 6.66); 4.6 s per
-  micrograph after the first.
+- Defaults (3.5 A, template ModelMap 3.0 A), 20 micrographs: 0 picks >= 7.49 (30 candidates, highest z 6.66); 3.87 s per
+  micrograph (data file, pka_pilots.tm_default_20).
 - The paper's resolution (res_a 2.234 = Nyquist at 1.117 A/px, template ModelMap 2.0 A at 0.8 A/px), fast: 0 picks on
   the same 20 micrographs (threshold 7.61).
 - Exhaustive at 2.234 A, one micrograph (1919 x 1855 px at 1.117 A, 20.6 M trials, 6,926 s at 2,975 trials / s): 0
@@ -114,7 +116,7 @@ Pilot searches (before the full run; not tuning - no setting carried over unless
   not detected on these micrographs even by the exhaustive search at the paper's resolution: the paper's particles
   were selected with a different statistic (p-value 8.0, then SNR > 6), i.e. mostly below this threshold.
 
-(full run: not run for this record)
+(full run: pending)
 
 ## Other fast 2DTM approaches
 

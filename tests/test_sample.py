@@ -473,3 +473,30 @@ def test_measure_uses_the_samples_volume_not_protein_density(tmp_path):
     old = sm.measure_map(p, j.id, mass_da=d["mass_da"])             # the protein density: 1.33 x the volume
     assert got["longest_a"] == want["longest_a"] and got["extents_a"] == want["extents_a"]
     assert old["extents_a"][0] > want["extents_a"][0]
+
+
+def test_measure_reads_only_the_projects_model_files(tmp_path):
+    """Measure is a read any user of the project may ask: a model it names by path must be a file of the project
+    (filesend.project_file), never another file of the account - outside, through ../ or a link inside the project."""
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from celeris.webapp import create
+    p = Project(str(tmp_path / "prj"))
+    out = tmp_path / "outside"
+    out.mkdir()
+    pdb = ("ATOM      1  CA  ALA A   1       0.000   0.000   0.000  1.00 20.00           C\n"
+           "ATOM      2  CA  ALA A   2      30.000   0.000   0.000  1.00 20.00           C\nEND\n")
+    (out / "m.pdb").write_text(pdb)
+    os.makedirs(os.path.join(p.root, "models"), exist_ok=True)
+    with open(os.path.join(p.root, "models", "m.pdb"), "w") as f:
+        f.write(pdb)
+    if os.name != "nt":
+        os.symlink(str(out / "m.pdb"), os.path.join(p.root, "models", "link.pdb"))
+    cl = TestClient(create(str(tmp_path / "web"), project_dir=p.root))
+    h = {"X-Celeris-Project": p.root}
+    for spec in (str(out / "m.pdb"), "../outside/m.pdb", "models/../../outside/m.pdb") + (
+            ("models/link.pdb",) if os.name != "nt" else ()):
+        r = cl.post("/api/project/sample/measure", json={"model": spec}, headers=h)
+        assert r.status_code == 404, (spec, r.status_code, r.text)
+    r = cl.post("/api/project/sample/measure", json={"model": "models/m.pdb"}, headers=h)
+    assert r.status_code == 200 and r.json()["longest_a"] >= 29, r.text

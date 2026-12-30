@@ -8,7 +8,8 @@ name: tests
 # Scientific invariants, format conversions, job graph, installers and docs on the CPU, no data and no secrets. GPU suites
 # and benchmarks need a GPU and are run outside CI.
 # The test lists are tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt and tests/ci_browser.txt (tests/test_ci_coverage.py
-# checks that every tests/test_*.py file is in one of them or in tests/ci_excluded.txt with a reason).
+# checks that every tests/test_*.py file is in one of them, in tests/ci_browser_local.txt - browser tests a hosted runner
+# cannot run reliably or quickly, run on our machines - or in tests/ci_excluded.txt with a reason).
 # The Linux jobs run on GitHub-hosted runners when the event says the repository is public
 # (`github.event.repository.visibility == 'public'`) or in the public repository by name (`github.repository`: a
 # `schedule` event carries no repository object, so the visibility test alone skips the weekly run), and are skipped
@@ -135,10 +136,12 @@ jobs:
       - run: files=$(python tests/ci_shard.py tests/ci_cpu_orchestration.txt ${{ matrix.shard }} ${{ strategy.job-total }}) && pytest -q -n ${CI_WORKERS:-4} --dist loadfile $files
 
   # The browser pages driven in headless Chromium (software rendering, SwiftShader): the Studio (load, map shown /
-  # hidden, interfaces, keyboard, a path-traced export with its samples), the standalone view / cel.render and the model
-  # lighting pass (forced on in SwiftShader). Four shards (tests/ci_shard.py, as above), run one after another inside a
-  # shard (a browser test starts its own server and Chromium; software rendering already uses the cores); -v names each
-  # test as it ends, so a run that is cut off still shows which ones failed.
+  # hidden, interfaces, keyboard), the standalone view / cel.render and the model lighting pass (forced on in
+  # SwiftShader). Browser tests that fail on a hosted runner or take 2.5 minutes or more there in software rendering
+  # (the path-traced exports among them) are in tests/ci_browser_local.txt instead (run on our machines). Four shards (tests/ci_shard.py, by
+  # the seconds per file in tests/ci_browser_times.json), run one after another inside a shard (a browser test starts its
+  # own server and Chromium; software rendering already uses the cores); -v names each test as it ends, so a run that is
+  # cut off still shows which ones failed.
   browser:
     if: >-
       !startsWith(github.ref, 'refs/tags/') &&

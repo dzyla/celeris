@@ -30,6 +30,9 @@ ALLOWED_HOLES: dict = {
     ("Modes3D", "poses", "TomoRefine3D"): "tilt-stack poses offered for single-particle images, refused at make",
     ("Modes3D", "poses", "TomoReconstructParticle"): "tilt-stack poses offered for single-particle images, refused at make",
     ("Modes3D", "poses", "TomoClass3D"): "tilt-stack poses offered for single-particle images, refused at make",
+    # A merge takes two or more picking jobs: the audit gives each producer alone, which MergePicks refuses in words.
+    **{("MergePicks", "picks", t): "one picking job alone is not a merge, refused at make with the reason"
+       for t in ("Pick", "DeepPick", "ManualPick", "ReviewPicks", "ImportPicks", "MergePicks")},
 }
 
 

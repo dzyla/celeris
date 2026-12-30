@@ -1,4 +1,4 @@
 # region labels for localreg_schematic.py: text, row, column (plane pixels, localreg_fig.npz plane, 200 px), text offset row, column
-receptor, 99.5, 99.5, -38, -22
-G protein, 99.5, 141.1, -40, 8
-micelle, 137.7, 102.5, 22, -30
+receptor, 108, 88, -38, -22
+G protein, 100, 140, -40, 8
+micelle, 145, 78, 22, -30

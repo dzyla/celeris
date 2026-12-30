@@ -1,0 +1,77 @@
+# Reviewed calls that start a process, hand a string to a shell, unpickle, load YAML / numpy / torch objects, or
+# eval / exec (tests/test_dashboard_risky_calls.py). One block per call site: file, enclosing function (dotted), call
+# (` x N` when the function holds it more than once), why no request value reaches it unchecked. A new call fails the
+# test until a reviewer adds its block here.
+
+file: celeris/jobpresets.py
+scope: _load_user
+call: yaml.load
+why: Loader=_unique_keys_loader(), a SafeLoader subclass (plain YAML types only, a key given twice refused); the file is
+  the account's own presets.yaml in the config folder, never a request's text.
+
+file: celeris/lanes.py
+scope: Shell.__init__
+call: sh -c
+why: an interactive shell session to a cluster's login node; its command is the lane's own `shell` field from the
+  account's lanes.yaml or a project.json lane that lanes.require_approved has approved (fingerprint of the command
+  fields, approved_lanes.json in the account's folder; never from MCP). No request text is put into it.
+  security-audit.md "Open after 0.4": argv for built-in lanes planned.
+
+file: celeris/lanes.py
+scope: run_cmd
+call: sh -c
+why: the cluster commands of a lane (submit / status / cancel / final / survey): the template comes from lanes.yaml or an
+  approved project.json lane (lanes.require_approved); the values filled in by _fill are shlex-quoted - script paths
+  pass path_problem, job ids pass safe_id ([A-Za-z0-9_.[]:@-]), names are quoted. A request names a lane and a job,
+  never a command.
+
+file: celeris/modelncs.py
+scope: _read_kept
+call: pickle_load
+why: safeload.pickle_load: an Unpickler whose find_class allows only the listed classes (no callables of the file's
+  choice); reads the NCS cache the job wrote into its own data folder. security-audit.md "Open after 0.4": JSON + .npy
+  planned.
+
+file: celeris/modeltools.py
+scope: _read_store
+call: pickle_load
+why: safeload.pickle_load with classes (restraints.Topology, modelval.Model) only; the model editor's own topology cache
+  in the job's data folder. security-audit.md "Open after 0.4": JSON + .npy planned.
+
+file: celeris/modelzone_api.py
+scope: Worker.__init__
+call: subprocess.Popen
+why: argv list, no shell: [python, -m, celeris.modelzone, serve, root, job, --device, dev]; root is the request's
+  pinned project root, job a job of that project resolved by the catalog, dev chosen by the dashboard (cpu / a GPU
+  index). Started with start_new_session and the dashboard's scrubbed child environment.
+
+file: celeris/modparts.py
+scope: include
+call: exec
+why: runs the compiled source of the package's own module parts (celeris/<module>_*.py found on the package path at
+  import), never text from a request or a project.
+
+file: celeris/pipeline.py
+scope: _unreadable
+call: pickle.loads
+why: round-trips an exception object this process just raised (pickle.loads(pickle.dumps(e))) to see whether it can
+  reach the parent process; no outside bytes.
+
+file: celeris/safeload.py
+scope: torch_load
+call: torch.load
+why: weights_only=True on the bytes check_checkpoint has already scanned (zip format only, allowed globals only, read
+  once into memory); the one door of every checkpoint load (security-audit.md "Checkpoint pre-scan").
+
+file: celeris/studio_movie.py
+scope: encode_dir
+call: subprocess.run
+why: argv list, no shell: ffmpeg found by shutil.which / imageio-ffmpeg; the input is the frames folder of a movie id
+  matching ID, the output a path under the project's studio/movies folder named by a NAME-checked name; fps is a float,
+  the codec arguments come from a fixed table (_args) by format mp4 | webm.
+
+file: celeris/studio_movie.py
+scope: encoder
+call: subprocess.run x 2
+why: argv list, no shell: the ffmpeg binary found on PATH / imageio-ffmpeg with -version and -encoders; no request
+  value.

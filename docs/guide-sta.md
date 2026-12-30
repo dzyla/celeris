@@ -7,8 +7,8 @@ series (TS_01, TS_03, TS_43, TS_45, TS_54), recorded on a Krios with a K2 camera
 tilt-series and particle files.
 
 Every tomography job type is marked *experimental* in the dashboard (on the New job list and on each form). The route
-has been measured against RELION on one public data set, the tutorial above, and on ribosomes in cells; no second data
-set has been scored against RELION. Check each step's result on the page before going on.
+has been measured against RELION 5 on one public data set, the tutorial above, and against M on ribosomes in cells
+(EMPIAR-10499, EMPIAR-11983); no second data set has been scored against RELION. Check each step's result on the page before going on.
 
 Masks, sharpening, the 3D viewer and presets are described in [the shared guide](guide-shared.md). How each job
 computes its result, with the equations, is on the job's wiki page (linked in each section below).
@@ -23,20 +23,20 @@ computes its result, with the equations, is on the job's wiki page (linked in ea
 - *Missing wedge.* The stage cannot tilt to ±90°, so the directions near the beam are never seen. In Fourier space
   this leaves a wedge of components around the beam axis (z) unmeasured: tomograms are smeared along z, and membranes
   that face the beam are missing. A subtomogram average fills the wedge by combining particles that lie in different
-  orientations; the [wedge filling](/docs/wiki/tomodewedge) job instead predicts it for viewing.
+  orientations; the [wedge filling](wiki/tomodewedge.md) job instead predicts it for viewing.
 - *Tilt-series alignment.* Between tilts the stage moves by tens to hundreds of Å, and the specimen can bend or
   shrink under the beam. Before a tomogram can be computed, every tilt's shift, the tilt axis and the actual tilt
-  angles must be found ([tilt-series alignment](/docs/wiki/tomoalign)). An alignment error blurs the tomogram and every
+  angles must be found ([tilt-series alignment](wiki/tomoalign.md)). An alignment error blurs the tomogram and every
   average made from it, and later jobs (Tilt alignment polishing) can only correct small errors.
-- *CTF per tilt.* Each tilt image has its own defocus ([the CTF](/docs/wiki/ctf)). In a tilted image the specimen
+- *CTF per tilt.* Each tilt image has its own defocus ([the CTF](wiki/ctf.md)). In a tilted image the specimen
   is higher on one side of the tilt axis than on the other, so the defocus changes across the image, and particles at
   different depths in the ice have different defocus. Celeris fits the CTF of every tilt
-  ([tilt motion correction and CTF](/docs/wiki/tomo-preprocess)) and applies it at each particle's own depth when the
+  ([tilt motion correction and CTF](wiki/tomo-preprocess.md)) and applies it at each particle's own depth when the
   particle is cut. The defocus *hand* states which side of the tilt axis is closer to focus; a wrong hand applies
   the defocus gradient the wrong way.
 - *Tilt stacks.* Celeris averages particles from the tilt images, not from the tomogram: each particle is cut from
   every tilt at its projected position as a stack of 2D images (RELION 5's stack2d layout;
-  [extraction](/docs/wiki/tomoextract), [refinement](/docs/wiki/tomorefine)). The tomogram is used to look at the data
+  [extraction](wiki/tomoextract.md), [refinement](wiki/tomorefine.md)). The tomogram serves to look at the data
   and to find the particles. The **Subtomogram averaging (3D)** job aligns 3D cubes cut from tomograms instead, for
   data from other programs.
 - *Bin levels.* Binning by n multiplies the pixel size by n, and the finest detail a map can hold (the Nyquist
@@ -45,7 +45,7 @@ computes its result, with the equations, is on the job's wiki page (linked in ea
   picking, a first map at bin 6 (8.1 Å pixels), refinement at bin 2 (2.7 Å pixels, Nyquist 5.4 Å), then bin 1
   (Nyquist 2.7 Å). Coarse steps are fast and robust; fine steps need the poses that the coarse ones found.
 - *Half sets and held-out data.* Refinements split the particles into two half sets that are processed apart, and
-  the resolution is where the two half maps stop agreeing ([the FSC](/docs/wiki/fsc)). Several jobs test a fit in the
+  the resolution is where the two half maps stop agreeing ([the FSC](wiki/fsc.md)). Several jobs test a fit in the
   same spirit: part of the data (some tilts, landmarks or particles) is *held out*, that is, left out of the fit, and
   the fit is kept only when it also predicts that part better.
 
@@ -75,8 +75,10 @@ returned to RELION.
 
 *New job* → *Workflows* → **Tilt series to a refined map** queues the whole route as ordinary jobs, each queued on the
 one before it: import, motion correction and CTF, alignment, tomograms, sphere picks, a first map without a reference
-at bin 6, refinement at bin 2, tilt CTF refinement and polishing, two rounds at bin 1 and a last refinement with local
-motion. It asks only for what cannot be read from the files:
+at bin 6, refinement at bin 2, tilt CTF refinement and polishing, a refinement at bin 1, then rounds of tilt CTF
+refinement and polishing against the last map, extraction at bin 1 and a refinement with local motion. The workflow's
+page sets the number of these rounds (one by default, the route of the tutorial; up to four). It asks only for what
+cannot be read from the files:
 
 - the .mdoc files (`mdoc`), the tilt movies (`frames`) and the dose per tilt (`dose_per_tilt`; the tutorial's .mdoc
   files hold no ExposureDose);
@@ -95,10 +97,29 @@ Sphere picks carry the membrane normal as their tilt but no angle about it. The 
 from preset **De novo from picks (bin 6)**: four short starts (`denovo_starts`) on one random subset of a quarter of the
 particles (at most `denovo_particles`, 5,000), each from its own random in-plane angles, run 5 iterations that search
 every angle about the normal and axis directions within 30° of it in 7.5° steps, with origins within 40 Å, starting at
-60 Å, the two half sets sharing their reference below 40 Å, then 3 local ones. The start whose half maps agree best
-above 40 Å becomes the reference of a run on every particle (one such search, then local refinement). No reference
+60 Å, the two half sets sharing their reference below 40 Å, then 3 local ones. Each half set keeps the start its own
+particles fit best above 40 Å (the correlation of its images with its own half map's projections), and that half map
+becomes its reference in a run on every particle (one such search, then local refinement). No reference
 map is needed. On EMPIAR-10164 (six tilt series not used during development, six pick seeds each) one start reached a fully
-registered map in 7 of 12 runs, four starts in 12 of 12, at 1.2-1.3 times the time.
+registered map in 7 of 12 runs, four starts in 12 of 12, at 1.2–1.4 times the time (medians 1.22 and 1.32), when one start was kept for both
+half sets by the agreement of their half maps; with each half set keeping its own start, two other tilt series of the
+same data reached a registered map in 5 of 6 runs (in the sixth the half sets kept different starts and the map did
+not register) ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-denovo-starts.md)).
+
+The tilt CTF refinement and the polishing can fit only as far as their reference map resolves. In the first round
+they use the bin-1 refinement; the second round uses the first round's final map, which the local motion has taken
+further. On EMPIAR-10499 (65 tilt series of *M. pneumoniae* cells, no gold), the workflow from the movies with one
+round (template picks with EMD-10683) reached 4.55, 4.58 and 4.73 Å in three replicates, by the interpolated crossing
+in one common mask, against 3.50 Å for the deposited M reconstruction EMD-11650
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-movies-to-map.md)). In a replay of the
+jobs of an earlier run on these data ([sta-public](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-public.md)
+case B), whose tilt fits had all been made against maps of 9–11 Å, a second round fitted the defocus of 944 tilts
+instead of 616 and raised the mean map-model FSC against PDB 8P7X over 6–4.5 Å by 0.154. The gain came from the new
+defocus offsets: with the first round's polishing kept, the new CTF refinement alone gave the same map, and a further
+refinement without new fits gave none. On the HIV-1 tutorial series, whose first round already fits against a 4.1 Å
+map, the second round changed the map by less than one Fourier shell. A round takes about 50 minutes on 22,800
+particles on an RTX PRO 4500 Blackwell
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-tilt-fit-rounds.md)).
 
 ### Which route: raw movies or processed tilt series
 
@@ -126,33 +147,36 @@ The defaults of the first five jobs make a route that runs without settings beyo
 5. **Pick in tomograms**: spheres for vesicles and VLPs; template matching (the default mode) for complexes such as
    ribosomes. Template matching bins the tomogram to 12.8 Å by default (`pick_apix` 0); on ribosomes in cellular
    lamellae this found far more of the annotated particles than 19.2 Å (F1 0.73 vs 0.38 on one tomogram) and nearly
-   as many as 9.6 Å in a sixth of the time.
+   as many as 9.6 Å in a sixth of the time ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomo-pick-apix.md)).
 
 From the picks, sub-tomogram averaging continues with Extract tilt stacks at bin 2, Subtomogram refinement, then
 rounds of Tilt CTF refinement + Tilt alignment polishing, extraction and refinement (described below).
 
 ### Results on the tutorial
 
-All values below are from the five tutorial tilt series (EMPIAR-10164), C6, and are the corrected masked FSC 0.143
-crossing, interpolated between shells unless stated. The mask in which the FSC is measured changes the number by
-about 0.4 Å, so the table states it for each row. RELION's FSC mask is the tutorial's mask_fsc.mrc, in RELION's frame.
+The values below are from the five tutorial tilt series (EMPIAR-10164), C6, measured by relion_postprocess of
+RELION 5.0.1 with the tutorial's FSC mask (mask_fsc.mrc, in RELION's frame), on the final half maps of each map
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-public-2026-12.md)). The mask in which the
+FSC is measured changes the number by about 0.4 Å on maps of this data set, so compare maps only in one mask
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-hiv-tutorial-chain.md)).
 When comparing with RELION, read a job's *Phase randomisation only* number (the phase-randomisation correction alone, which relion_postprocess applies);
-the reported resolution also removes the correlation a tight mask carries and reads the same or coarser, by 0.01 to
-0.15 Å on these maps in RELION's FSC mask ([FSC wiki page](/docs/wiki/fsc)).
+the reported resolution also removes the correlation a tight mask carries and reads the same or coarser ([FSC wiki
+page](wiki/fsc.md)).
 
-| Route | Particles | FSC measured in | Resolution |
-| --- | --- | --- | --- |
-| Workflow **Picks to a refined map** from RELION's sphere picks (30,596 picks), defaults | 18,360 kept | RELION's FSC mask | 3.50 Å (3.55 Å by RELION's shell rule) |
-| the same map | 18,360 | the job's own automatic mask | 3.79 Å |
-| Step by step as in this guide, two rounds of tilt fits, aligned in RELION's alignment mask, `ref_denmod` off | 21,346 | RELION's FSC mask | 3.57 Å |
-| the same with `ref_denmod` (the default) | 21,346 | RELION's FSC mask | 3.51 Å |
-| Step by step, each job in its automatic mask, last refinement with local motion and 20 % of each series left out | 21,346 | the job's automatic mask | 3.93 Å |
-| RELION 5 tutorial's final map | 9,038 | RELION's FSC mask | 3.28 Å (3.32 Å by RELION's shell rule, the tutorial's value) |
+| Map | Particles | RELION's shell rule | 0.143 crossing interpolated between shells | Map-model FSC 0.5 (PDB 5L93) |
+| --- | --- | --- | --- | --- |
+| Celeris, from the movies with its own sphere picks at the default settings, run 1 | 28,808 | 3.37 Å | 3.327 Å | 3.98 Å |
+| the same workflow, run 2 (another random seed) | 28,777 | 3.37 Å | 3.338 Å | 3.98 Å |
+| RELION 5 tutorial's final map | 9,038 | 3.32 Å | 3.300 Å | 4.01 Å (the deposited RELION 5 map, EMD-50672) |
 
-A Celeris refinement of the best 9,000 of the 21,346 particles by fit to the map reads 3.31 Å in RELION's FSC mask,
-but a selection by fit raises the half-map FSC more than the agreement with an independent model: the FSC 0.5 against
-the deposited model (PDB 5L93) is 3.82 Å, against 3.86 Å for RELION's final map. Judge a selection by a model, not by
-the half-map FSC alone. More measured results are in [the results table](https://github.com/dzyla/celeris/blob/main/docs/results.md).
+The Celeris maps are one Fourier shell coarser than the tutorial's map by RELION's shell rule, and within 0.04 Å of it
+with the crossing interpolated, a difference within the noise of the FSC. For the map-model FSC, PDB 5L93 was docked
+once into EMD-50672 and each map aligned onto it; the mean map-model FSC over 4.5–3.5 Å was 0.491 and 0.495 for the
+two Celeris maps against 0.469 for EMD-50672.
+
+A selection of particles by their fit to the map raises the half-map FSC more than the agreement with an independent
+model ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-hiv-gap.md)). Judge a selection by a
+model, not by the half-map FSC alone. More measured results are in [the results table](https://github.com/dzyla/celeris/blob/main/docs/results.md).
 
 ## Looking at the data
 
@@ -271,7 +295,8 @@ RawSize, the IMOD stack beside the .xf or tilt.com FULLIMAGE) against the tilt i
 images can be used; set *Alignment pixel size* (`alignment_apix`) when nothing records it. The alignment must describe
 these tilt images in the same orientation: an alignment of transposed images is refused. IMOD's transform is applied
 about its image centre at (n − 1) / 2. Warp's geometry was measured on WarpTools 2.0.0 as a black box (simulated tilt
-series, 112 cases reproduced to 0.005 Å): its image centre is pixel n / 2 (half a pixel from Celeris's on an odd axis),
+series, 134 cases reproduced to 0.005 Å; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/warp-blackbox-spec.md),
+checked by tests/test_warp_geometry.py::test_fixture_case): its image centre is pixel n / 2 (half a pixel from Celeris's on an odd axis),
 and its tomogram frame is Celeris's mirrored in z (Warp's tilt angles keep the stage tilt's sign).
 
 A Warp .xml also records each tilt's accumulated dose (Dose: the pre-exposure Warp weights with and exports as
@@ -280,13 +305,12 @@ the tilt series; a *Dose per tilt* (`dose_per_tilt`) given with *Tilt series imp
 acquisition order instead, and keep leaves the series' own. Warp's local model (M's per-tilt image grid GridMovement
 and its sample deformation over the exposure, GridVolumeWarp) is left out by default; *Warp local model*
 (`alignment_grids`) image fits both, tilt by tilt, as an image warp on the node counts of Warp's own image grid (6 x 4
-for M; *Warp local model grid* `alignment_grid_nodes`, at most 8 per axis; jobs made before this setting keep 3 x 3).
+for M; *Warp local model grid* `alignment_grid_nodes`, at most 8 per axis).
 The volume deformation needs the size of the Warp tomogram, *Warp tomogram size* `alignment_volume_a` (the tomogram
 size of the Warp processing settings times their pixel size); the image grid is scaled to the tilt images' size. What the fit cannot hold is left out and reported in the summary (the rms of the model and of what
 the fit leaves): the change of the volume deformation with depth, and Warp's per-tilt angle grids (GridAngle), which
-turn each particle's projection about its own centre and have no equivalent here. On a reference tube data set (25
-tilt series, M round 1), M's displacement at the particles is 3.42 Å rms over the tilts used; a 3 x 3 fit leaves
-1.92 Å and the 6 x 4 fit 1.24 Å.
+turn each particle's projection about its own centre and have no equivalent here. A finer image grid (6 x 4) leaves
+less of M's displacement unfitted than 3 x 3.
 
 Measured on EMPIAR-10164 (the RELION 5 tutorial, tilt series TS_01 and TS_03, tomograms at 10 Å voxels): a Celeris
 alignment exported as .aln and as .xf and imported again gives the same tomogram (correlation 0.99997, FSC at least
@@ -297,12 +321,13 @@ correlates with IMOD's own back-projection of the same alignment at 0.72 (FSC ab
 filter ends) and with the deposited tomogram at 0.67 (FSC above 0.5 to 49 Å), in the same orientation. An AreTomo2
 alignment of the same stack, imported as its .aln, gives a tomogram that correlates with AreTomo2's own reconstruction
 at 0.86 (FSC above 0.5 to 32 Å). For comparison, **Align tilt series** on this stack gives a tomogram that correlates
-with the deposited one at 0.51 (FSC above 0.5 to 77 Å): on this lamella the imported alignments are the better start.
+with the deposited one at 0.51 (FSC above 0.5 to 77 Å): on this lamella the imported alignments are the better start
+([record](https://github.com/dzyla/celeris/blob/main/records/data/tomo-external-alignments-2026-11-27.json)).
 
 ## Motion correction and CTF of the tilts
 
 **Tilt motion correction & CTF** aligns the frames of each tilt movie, sums them with dose weighting and fits each
-tilt's CTF ([wiki page](/docs/wiki/tomo-preprocess)). Set *Binning* (`bin`) to 2 for super-resolution movies. Leave
+tilt's CTF ([wiki page](wiki/tomo-preprocess.md)). Set *Binning* (`bin`) to 2 for super-resolution movies. Leave
 *Local motion patches* (`patches`) at 0, because tilt movies have too little dose for local motion. The gain reference
 (`gain`) can be an MRC, TIFF or Gatan .dm4 file (the CountRef_*.dm4 of K2 / K3 data sets is read directly).
 
@@ -312,22 +337,20 @@ The CTF (`ctf` fit) is fitted per tilt on a strip along the tilt axis, where the
 import are used as they are, and `ctf` keep retains their CTF.
 
 The page shows the CTF fits per tilt, the median defocus, the fit resolution and the drift. The summary's **hand from
-the CTF** tests the defocus gradient across tilted images; on TS_01 it gave a slope of +0.60 ± 0.06, which corresponds
-to hand −1. If the result disagrees with the hand given at import, set `hand` and import again.
+the CTF** tests the defocus gradient across tilted images; on TS_01 (at `bin` 2) it gave a slope of +0.884 ± 0.064, which
+corresponds to hand −1. If the result disagrees with the hand given at import, set `hand` and import again.
 
 *Flip frames in y* (`flip_y`, auto): TIFF movies are read y-flipped, as RELION reads them; MRC and EER movies as
 stored. The setting applies to movies only: tilt images imported without movies (or with *Use the movies* off) are
 used as they are. Images that are the mirror image of the .mdoc's camera frame still align (with the mirrored tilt
 axis) and still agree with the defocus gradient, but the tomograms are then mirror images of the specimen. On
 EMPIAR-11983 (FIB-milled *E. coli* lamellae; Powell et al. 2025), with the TIFF movies read as stored, a ribosome
-template found 8–17 particles on several lamellae and its mirrored copy 145–465. The job warns when the set's tilt axis
+template found far fewer particles on several lamellae than its mirrored copy. The job warns when the set's tilt axis
 is a mirror of the .mdoc's. Tilt stacks imported without movies can be mirrored as well, and the defocus gradient then
 sets the mirrored geometry as well: in the TomoAlign benchmark, 5 of 13 tilt series from the CZ cryoET Data
 Portal, all from data sets 10004 and 10301, came out mirrored with the default `hand` −1 and need `hand` +1.
 **Pick in tomograms** in template mode checks the hand of every tomogram (`hand_check`, on): it repeats the search with
-the template's mirror image and warns when the particles match the mirror better. On the bench it called 23 of 26
-tomograms right and none wrong (3 unclear); its threshold was set on the same series, so this is not a held-out
-test. When it warns, import the tilt series again with the other `hand` and
+the template's mirror image and warns when the particles match the mirror better. Its threshold was set on the tilt series of the TomoAlign benchmark, so its calls there are not a held-out test. When it warns, import the tilt series again with the other `hand` and
 repeat the processing from **Tilt motion correction & CTF**.
 
 *Check the tilt axis* (`axis_search`, on): movies are often stored turned or mirrored against the camera frame in
@@ -339,13 +362,13 @@ direction, later series are fitted along that axis from the start and only check
 again from all series, and the CTF of series fitted along another axis is fitted again from the tilt images already
 written (no frame alignment). A series whose images clearly show another line, or whose gradient clearly says the
 other direction, keeps its own axis and is named in a warning. The page shows the decision in one line (*tilt axis*).
-On 9 lamella series of EMPIAR-11983 (.mdoc 84.4°, movies stored mirrored), checking each series alone gave four
-different axes; the set-wide decision gave −84.4° to all 9 and matched a run with −84.4° given at import.
+On lamella series of EMPIAR-11983 (.mdoc 84.4°, movies stored mirrored), checking each series alone gave different
+axes; the set-wide decision gave −84.4° to all of them.
 
 With `sample_tilt` on, each tilt's sample tilt is also measured from its defocus plane, following CTFFIND5
 (Elferich et al. 2024), with an upper bound on the sample's thickness from where its Thon rings fade. The summary gives
 the median tilt and the tightest bound normal to the sample: the sample is at most that thick (see the wiki page
-[Motion correction and CTF](/docs/wiki/motionctf)).
+[Motion correction and CTF](wiki/motionctf.md)).
 
 To refit only the CTF of an existing job (for example after a wrong tilt axis), choose that *Tilt motion correction &
 CTF* job as the input of a new one: its tilt images are used as they are, and the CTF is fitted along the set's axis,
@@ -364,7 +387,7 @@ followed by the strip rule and the star's tilt axis; `image` reads every angle a
 
 ## Align the tilt series
 
-**Align tilt series** finds each tilt's shift, the tilt axis and the tilt angles ([wiki page](/docs/wiki/tomoalign)).
+**Align tilt series** finds each tilt's shift, the tilt axis and the tilt angles ([wiki page](wiki/tomoalign.md)).
 With the defaults it needs no settings: it looks for gold beads, runs several alignment methods (*engines*) and keeps
 the one that an independent measure scores best. What to check on the page:
 
@@ -376,7 +399,7 @@ the one that an independent measure scores best. What to check on the page:
 - the *Jumps* in the tilt table and the tilts left out (below).
 
 For a thick lamella, align once, reconstruct, pick, and then run *Align tilt series* again with the picks as
-`picks` (a Pick in tomograms job on a tomogram of the same tilts, made with any earlier alignment). Every engine is
+`picks` (a Pick in tomograms or Pick by hand in tomograms job on a tomogram of the same tilts, made with any earlier alignment). Every engine is
 then scored at the particles you will average, and half of them move the features and sharpness engines; repeat once
 or twice. The strongest objects of a lamella are often not its particles, so the automatic features alone can rank
 alignments differently from the particles.
@@ -418,8 +441,8 @@ alignments differently from the particles.
   specimen's thickness (`specimen_thickness_a`, 0: estimated), the pass repeated as `prog_control` says. The tilt axis
   comes from the landmarks when they fit one; the tilt angles are the nominal ones. Under auto it is a candidate on
   series without gold beads. It never runs on a series where the bead check finds gold (beads on two of the three
-  tilts nearest 0°; `bead_gate`), whichever engines are asked for: the auto engines run instead. It takes about three
-  times as long as the other engines together.
+  tilts nearest 0°; `bead_gate`), whichever engines are asked for: the auto engines run instead. It is the slowest of the
+  engines.
 - classic: one route set by `fiducial_nm`, `patch_method` (landmarks or projection), `tracker`, `reproject_rounds` and
   `warp_grid`, without other engines or a referee.
 
@@ -432,8 +455,8 @@ engines).
 
 Without gold on the grid (lamellae, in situ samples), the job first searches the tilt nearest 0° for beads
 (`find_beads`). Gold produces dozens of dark blobs far above the image's intensity spread, with nearly identical
-shapes (TS_01 of the tutorial: 59 blobs, shape agreement 0.96); a lamella gives a few dissimilar ones (EMPIAR-10988
-*S. pombe* lamellae, de Teresa-Trueba et al. 2023: 1–4, agreement 0.64). Without beads the job aligns as with
+shapes (as on TS_01 of the tutorial); a lamella gives a few dissimilar ones (as on the EMPIAR-10988
+*S. pombe* lamellae, de Teresa-Trueba et al. 2023). Without beads the job aligns as with
 `fiducial_nm` 0 and reports this in a warning. When patches are tracked on a grid with gold (`fiducial_nm` 0), beads
 found on the 0° tilt (`bead_seeds_nm`, 10 nm) are followed as well, each kept whole as one landmark.
 
@@ -449,9 +472,10 @@ Settings of the engines:
   of the slab that reprojections and the referee use.
 - `prog_control` (aretomo) and `prog_reslab` (on) set the progressive engine's pass control and re-measure its slab
   after the first pass; they are described on the wiki page. `auto_progressive` (on) makes progressive a candidate of
-  auto on series without gold beads; jobs made before it keep auto without progressive.
+  auto on series without gold beads.
 
-The job refuses an alignment in which a quarter of the tilts have fewer than 3 observations, and falls back to
+The job refuses an alignment in which more than a quarter of the tilts have fewer than 3 landmarks, or which has
+fewer than 1.5 observations per unknown, and falls back to
 projection matching (with a warning) where too few patches can be followed.
 
 *Find the tilt axis in the images* (`axis_search`, on): the nominal tilt axis is compared with the axis that the tilt
@@ -476,9 +500,8 @@ neighbours in the coarse correlation (a blank or streaked image), when it shows 
 it remains more than *Largest jump kept* (`reject_jump_a`, 150 Å) out of line with its neighbours. Each tilt left out
 is listed with its reason in the run log, the job's warnings and, on the Tilt series page, the tilt's state ("does
 not follow the series"). When more than *Most tilts left out* (`reject_max_share`, 0.5) of a series would go, the
-series is reported as not aligned instead. On the 48 lamella series of EMPIAR-11983, 25 series kept every tilt, 22
-lost 1–18 tilts (mostly the highest tilts, or tilts at which the stage had moved the area out of view), and one was
-reported as not aligned; the tutorial's TS_01 and TS_03 lost only their blank −60° tilt.
+series is reported as not aligned instead. The tilts left out are mostly the highest tilts and tilts at which the
+stage had moved the area out of view; the tutorial's TS_01 and TS_03 lose only their blank −60° tilt.
 
 *Leave out tilt series* (`exclude_series`, names or patterns such as `NAV_*`) removes whole series; Reconstruct
 tomograms and Pick in tomograms have the same setting. On the Tilt series page, *Leave out this tilt series* marks the
@@ -488,7 +511,7 @@ picks.
 
 ## Reconstruct tomograms
 
-**Reconstruct tomograms** back-projects the aligned tilts into tomograms ([wiki page](/docs/wiki/tomoreconstruct)).
+**Reconstruct tomograms** back-projects the aligned tilts into tomograms ([wiki page](wiki/tomoreconstruct.md)).
 Its `tilts` input takes any job holding a tilt series: an alignment (**Align tilt series**, or an import that carries
 one) or the corrected series of **Tilt CTF refinement** or **Tilt alignment polishing**. Only finished jobs are chosen
 by default. From a corrected series the tomogram uses the refined per-tilt shifts, image warp and tilt rotations and
@@ -510,10 +533,8 @@ summary).
 back-projection) or none (a plain back-projection). sirt_like is one back-projection with the filter that
 `sirt_iterations` (30) iterations of SIRT (simultaneous iterative reconstruction) would apply (Zeng 2012). It keeps the
 ramp at low resolution and weights finer detail less, which gives more contrast and smoother noise at the cost of a
-ramp reconstruction. On 12 public tilt series with annotated ribosomes (CryoET Data Portal; 10 Å, the deposited
-alignment, picks within 140 Å), the best F1 score of template matching changed by -0.007 to +0.105 from the ramp to
-sirt_like with 30 iterations, that of the pretrained picker by -0.037 to +0.072 and that of blob picking by +0.034 to
-+0.240, and the tomograms deposited for those series were closest to 20 to 100 iterations. **Pick in tomograms** takes the cut-off for such tomograms from a
+ramp reconstruction. It is the default because it serves picking (template matching, the pretrained picker and blob
+picking on public tilt series with annotated ribosomes). **Pick in tomograms** takes the cut-off for such tomograms from a
 phase-randomised copy (see [Pick in tomograms](#pick-in-tomograms)). Extract tilt stacks cuts particles from the tilt
 images, so the weighting does not change the averages made from its stacks. **Crop subtomograms** cuts its cubes out of
 the tomograms, so they keep the filter (its log names it); the effect on **Subtomogram averaging (3D)** has not been
@@ -532,7 +553,7 @@ is therefore a choice for looking at tomograms, not a default.
 
 **Denoise micrographs / tomograms** (`Denoise`) on a Reconstruct tomograms job trains a 3D network on the two half
 tomograms (Noise2Noise, as cryoCARE does; Buchholz et al. 2019) at the tomogram's voxel size and denoises every
-tomogram ([wiki page](/docs/wiki/denoise)). The defaults train for 300 s (`time_s` 0) on the first 20 tomograms
+tomogram ([wiki page](wiki/denoise.md)). The defaults train for 300 s (`time_s` 0) on the first 20 tomograms
 (`train_items`, at most those that exist), 2 of them held out (`held_out`), and denoise each full tomogram
 (`inference` auto). The tomogram view's *Denoised* switch shows the denoised tomogram in the slices and in 3D, with the
 picks in the same places. Started beside a running Reconstruct tomograms job, it denoises each tomogram as it is
@@ -548,7 +569,7 @@ voxel size or a finer one.
 
 **Fill the missing wedge (tomograms)** (`TomoDewedge`) on a Reconstruct tomograms job with half tomograms trains a 3D
 network that fills the missing wedge and denoises at the same time, by the DeepDeWedge method (Wiedemann and Heckel
-2024; [wiki page](/docs/wiki/tomodewedge)): sub-tomograms of both halves are turned at random, the input is given the
+2024; [wiki page](wiki/tomodewedge.md)): sub-tomograms of both halves are turned at random, the input is given the
 missing wedge once more, and the output is compared with the other half only on the Fourier components that half
 measured. The defaults train one network for 1200 s (`time_s`) on the first 4 tomograms (`train_items`, fewer when
 they do not fit in half the free host memory), on cubes of 64 voxels (`patch_px`, smaller in thin tomograms), keeping
@@ -559,7 +580,7 @@ from its two halves (`inference`).
 Tilt series without movies (imported stacks) get half tomograms from the even and odd tilts (Reconstruct tomograms
 with `half_split` tilts); such halves agree only at low resolution, so the job trains and fills only the band where
 they agree and keeps the raw tomogram above it. On EMPIAR-10045 this left the tomograms nearly unchanged at
-100–40 Å: halves from movie frames are needed for a useful result.
+100–40 Å ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomodewedge-measured.md)): halves from movie frames are needed for a useful result.
 
 The tomogram view's *Show* menu switches between raw, denoised and wedge-filled tomograms on the same grid, picks in
 place. Filled tomograms are for looking at, picking and segmentation; **Segment membranes** takes them and marks its
@@ -572,31 +593,31 @@ denoised or raw ones.
 
 **Segment membranes** (`MembraneSegment`) on a Reconstruct tomograms job, or on a Denoise job of one (its denoised
 tomograms are segmented), finds sheet-shaped density of a given thickness without a trained network
-([wiki page](/docs/wiki/membranesegment)): a Hessian sheet measure at scales set by `thickness_a`, plate voting along
+([wiki page](wiki/membranesegment.md)): a Hessian sheet measure at scales set by `thickness_a`, plate voting along
 each sheet (`bridge_a`, 40 Å: gaps up to about this long close), thinning to the middle of each sheet (`thin`), and a
 two-level threshold with connected membranes kept by area (`min_area_nm2`, 2000 nm²). Its outputs per tomogram are a
 label map on the tomogram's grid, one surface mesh (.obj, in Å) per membrane and a table of areas.
 
 The default `thickness_a` of 45 Å suits a lipid bilayer in a tomogram of 10–14 Å voxels. A membrane carrying a
-protein layer is thicker: the tutorial's VLPs (bilayer plus Gag lattice) need about 90 Å (19 of 47 annotated shells
-found at 90 Å, 1 of 47 at 45 Å). The automatic `threshold` is 1.5 times the value that 0.02 % of the voxels of a
+protein layer is thicker: the tutorial's VLPs (bilayer plus Gag lattice) need about 90 Å (at 45 Å almost none of
+the annotated shells are found). The automatic `threshold` is 1.5 times the value that 0.02 % of the voxels of a
 phase-randomised copy of the tomogram's centre exceed. On the tomogram page the *Membranes* panel shows the labels
 over the slices and as points in the 3D view, and changes the threshold for one tomogram or all of them in seconds
 (the stored response is labelled again; 0 returns to the automatic value). Raise the threshold when pieces of crowded
 cytoplasm are labelled, lower it when membranes break into pieces. Membranes whose normals face the beam lie in the
 missing wedge and are missing from the labels as from the tomogram: a vesicle appears as two arcs in an xz section.
-Denoised tomograms as input gave about as many VLP shells with half the false membranes.
+Denoised tomograms as input give about as many VLP shells with fewer false membranes.
 
 ## Pick in tomograms
 
-**Pick in tomograms** finds particles in the tomograms ([wiki page](/docs/wiki/tomopick)). *Picking mode* (`mode`,
+**Pick in tomograms** finds particles in the tomograms ([wiki page](wiki/tomopick.md)). *Picking mode* (`mode`,
 default template):
 
 - **spheres**, preset **Spheres: virus-like particles**: spherical shells with radii between `radius_min_a` and
-  `radius_max_a` (preset 300–650 Å) and a shell thickness of 120 Å (`shell_width_a`). Particles are placed on the
+  `radius_max_a` (300–600 Å by default, 300–650 Å in the preset) and a shell thickness `shell_width_a` (60 Å by
+  default, 120 Å in the preset). Particles are placed on the
   sphere surfaces every 60 Å (`spacing_a`), with the surface normal as a tilt prior. Spheres whose best radius lies at
-  a limit of the range are discarded, so the range must bracket the spheres in the sample. Tutorial: 32 of 47
-  annotated VLPs found, 0.5 s per tomogram.
+  a limit of the range are discarded, so the range must bracket the spheres in the sample.
 - **template**, preset **Template matching (15°)**: a reference map (`reference`, dense material bright, any pixel
   size) searched over rotations (`angle_step_deg`), with the missing wedge and the CTF applied to the template. Set
   the symmetry and the diameter (`diameter_a`). With `angle_step_deg` 0 (the default) the step is chosen from the low-pass and the diameter (the step that moves the particle's edge by
@@ -605,26 +626,25 @@ default template):
   that search's mean at the full angular step; its threshold is the score expected for `fp_ratio` false picks in the
   full search it replaces. When the coarse search would save little, the job runs the exhaustive search, which scores
   every rotation at every voxel and keeps the automatic threshold: the median plus 4 robust spreads (`threshold_k`) of
-  the candidates' scores. On EMPIAR-10988 TS_027 (ribosomes, 13.48 Å voxels, 7° steps, one RTX PRO 6000 GPU) the
-  cascade took 87 s, the exhaustive search 20 min and pytom-match-pick 34 min, with best F1 scores against the DeePiCt
-  annotations (match distance 135 Å) of 0.75, 0.76 and 0.75. At the default cut-off the cascade kept more picks than
+  the candidates' scores. On EMPIAR-10988 TS_027 (ribosomes, 13.48 Å voxels, 7° steps) the cascade took 228 s on one
+  RTX A5000 and pytom-match-pick 2,012 s of search on one RTX PRO 6000 Max-Q, with best F1 scores against the DeePiCt
+  annotations (match distance 135 Å) of 0.751 and 0.753; the exhaustive search reached 0.761. At the default cut-off the cascade kept more picks than
   pytom-match-pick (2,103 against 1,705; F1 0.72 against 0.75); raise the threshold or lower `fp_ratio` for fewer. On
   the tutorial (C6 reference, 200 Å) the best F1 against RELION's refined particles was 0.26–0.50 per tomogram with
-  15° steps and 0.29–0.53 with 7° steps (cascade); it is a lower bound, as RELION's refined set holds only part of each
-  lattice. Several GPUs in `gpus` match one tomogram per GPU.
+  15° steps and 0.30–0.53 with the automatic step of 7.2° (cascade); it is a lower bound, as RELION's refined set
+  holds only part of each lattice ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomo-template-matching.md)). Several GPUs in `gpus` match one tomogram per GPU.
   - Membrane proteins on vesicles: give a spheres pick of the same tomograms as `surface`. Only positions between
     `surface_min_a` and `surface_max_a` outside its fitted membranes are then searched. `normal_cone_deg` keeps the
     template's z axis (its symmetry axis) within that angle of the membrane normal (`normal_sign` +1 pointing away
     from the membrane, −1 towards it, 0 either). `local_norm` scores each candidate against the other positions on its
     own vesicle, because membranes raise every correlation near them. Assess such picks against a phase-randomised
     template and random surface points processed in the same way, not against the mirrored template: at template
-    matching resolution the mirrored template is nearly the same map (EMD-42593 and its mirror image correlate at 0.80
-    at 20 Å). Spheres picks keep two shells fitted to one vesicle (or to touching vesicles) in the same half set.
+    matching resolution the mirrored template is nearly the same map. Spheres picks keep two shells fitted to one vesicle (or to touching vesicles) in the same half set.
   - `tm_statistics` replaces the threshold with that of pytom-match-pick: the score expected for `fp_ratio` false
     picks per tomogram, computed from the spread of the scores over every voxel and rotation. `tophat` discards
     candidates that are not sharp peaks. `phase_random_template` subtracts the scores of a phase-randomised template.
     On EMPIAR-10988 (20 Å voxels) `tm_statistics` gave the same F1 as the default threshold, while `tophat` and
-    `phase_random_template` lost picks; leave both off on binned tomograms. Both are left out of the New job form for
+    `phase_random_template` lost picks ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomopick-learned.md)); leave both off on binned tomograms. Both are left out of the New job form for
     this reason; the Python API and MCP still set them.
   - Controls: `null_tomogram` phase-randomises every tomogram before matching (same amplitudes, no particles), so its
     picks estimate the false picks that noise alone gives at the cut-off. A template's mirror image is a second
@@ -637,13 +657,9 @@ default template):
     template leads the scrambled copies in units of their own spread and at what share of the picks it scores best;
     it warns ("weak" below 1, "not specific" when the lead is not significant) and drops nothing. It needs a
     reconstructed tomogram at least three times finer than `lowpass_a`; at the tomogram's own voxel size with the
-    default low-pass there is no band left, and the check reports "not assessed". On 7 lamella tomograms of
-    EMPIAR-13735 with annotated ribosomes (search at 12.8 Å, low-pass 32 Å, test band 32–21 Å) the ribosome template
-    led by 1.13 to 1.60 on 6 and by 0.93 on the seventh, and the picks that match an annotated ribosome led by more
-    than those that do not (on one tomogram 1.40 against 0.55). In 8 tomograms of a sample from our laboratory, where a sphere
-    and a proteasome map as templates gave about as many picks as the ribosome template, the ribosome template's
-    picks led by 0.52 (weak). The limits were chosen on these data, so this is not a held-out test. The check took 3
-    to 9 % of the search's time.
+    default low-pass there is no band left, and the check reports "not assessed". Its limits were chosen on lamella
+    tomograms with annotated ribosomes, on which the picks that match an annotated ribosome led by more than those
+    that do not, so they have not been tested on held-out data. The check adds a small part of the search's time.
   - `tomogram` chooses what template, blob, spheres and filament picking search: the reconstructed tomograms (raw,
     the default), or the copies made by the newest finished **Denoise micrographs / tomograms** job (denoised) or
     **Fill the missing wedge (tomograms)** job (wedge_filled) of the same Reconstruct tomograms job, at the copy's
@@ -657,7 +673,8 @@ default template):
     search-size cut-off; the search then runs twice. `cutoff` auto (the default) does this for denoised, wedge-filled
     and sirt_like tomograms, and for other tomograms wherever the cut-off would otherwise come from the search size
     (the cascade search, or `tm_statistics`); an exhaustive search keeps its candidate-noise threshold. In control runs
-    on EMPIAR-10988 (`fp_ratio` 1) the copy's cut-off let 0–2 picks of noise through per tomogram. An existing
+    on EMPIAR-10988 (`fp_ratio` 1) the copy's cut-off let 0–2 picks of noise through per tomogram
+    ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomo-template-matching.md)). An existing
     Pick in tomograms job whose settings predate this rule keeps the cut-off it was made with when it is run again or
     re-thresholded: the search-size (erfc) cut-off on raw tomograms. To use the rule above on such a job, set `cutoff`
     to auto or null explicitly.
@@ -673,12 +690,13 @@ default template):
   to four times too many picks). The trained network is saved with the job, and another job can reuse it (`network`)
   without training. On EMPIAR-10988 (ribosomes, trained on one tomogram and applied to another), F1 was 0.57–0.70 from
   50 positives and 0.68–0.78 from 100 (template matching 0.73); training took about 2 minutes and picking 20 s per
-  tomogram on one GPU.
+  tomogram on one GPU ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomopick-learned.md)).
   Candidates rejected by hand in a **Pick by hand in tomograms** job (`negatives`: that job) are certain background
   for the training: the network is penalised for any response near a rejected candidate that is not near a labelled
-  pick, and a quarter of the training crops are centred near one. The option is used only when such a job is given,
-  and needs hand-picked positives (`positives`). On EMPIAR-10988 retraining on a review of 300 candidates did not
-  raise F1 by at least 0.02 in every run, so it is not applied unless asked for.
+  pick, and a quarter of the training crops are centred near one. The option is used only when such a job is given
+  (with any `positives`). On EMPIAR-10988 retraining on a review of 300 candidates did not
+  raise F1 by at least 0.02 in every run ([record](https://github.com/dzyla/celeris/blob/main/records/data/tomohandpick-retrain-2026-11-21.json)), so it is not
+  applied unless asked for.
 - **pretrained**: a 3D network trained in advance by Celeris on annotated tomograms of the CryoET Data Portal (CC0
   data: the simulated and phantom tomograms of the CZII object-identification challenge, simulated cellular
   tomograms and cellular tomograms with annotated ribosomes and other complexes), shipped with Celeris (9.1 MB). It is
@@ -702,9 +720,7 @@ default template):
   (F1 at the best threshold, picks matched one-to-one within 135 Å): on cellular validation tomograms, fine-tuning the
   generic class on 30 ribosome picks gave 0.51, against 0.54 without it; on three test sets of ribosomes, fine-tuning
   on 300 picks changed F1 by +0.02 and 0.00 on two of them and lowered it from 0.86 to 0.75 on the third.
-  The test tomograms below are the depositors' reconstructions. On 12 public tilt series reconstructed by
-  **Reconstruct tomograms** at 10 Å, the default weighting sirt_like (30 iterations) instead of ramp changed the
-  ribosome class's best F1 (picks within 140 Å) by -0.037 to +0.072, mean +0.028, higher on 9 of the 12.
+  The test tomograms below are the depositors' reconstructions.
   What it was measured to do well and badly, on test tomograms from portal depositions it was not trained on, with
   no references, matched one-to-one when the cubes of the class diameter overlap with an intersection over union
   above 0.6, F1 at the best threshold:
@@ -729,7 +745,8 @@ default template):
     per-class thresholds set on validation runs): 0.732, against
     0.789 for the winning entry. The gap is in the two classes weighted double, beta-galactosidase (0.56 against
     0.69) and thyroglobulin (0.62 against 0.67); ribosomes (0.89 against 0.91), apo-ferritin (0.92 against 0.93) and
-    virus-like particles (0.95 for both) are close.
+    virus-like particles (0.95 for both) are close
+    ([record](https://github.com/dzyla/celeris/blob/main/records/data/tomopick-pretrained-2026-12-01.json)).
 - **membrane**, preset **Membrane surface (60 Å spacing)**: particles on membranes, with the membrane normal as their
   pose prior (tilt prior 90°). Give the surfaces as `surfaces`: a **Segment membranes** job (each of its labels, or
   those listed in `membrane_labels`, is meshed and put back on the label's edge) or a **Pick by hand in tomograms** job
@@ -744,8 +761,9 @@ default template):
   using their normals as priors.
 - **blob**: solid spheres of a given diameter. In a crowded cell most blob candidates are dense objects, and the
   automatic threshold, which takes the candidates as mostly noise, does not suit them; `blob_threshold` split sets
-  it between the background and particle scores instead (ribosomes in 7 public cellular tilt series: mean F1 0.13 to
-  0.32 on the 5 series the rule was chosen on, 0.17 to 0.22 on 2 others). It keeps far too many picks in a sparse
+  it between the background and particle scores instead (ribosomes in 7 public cellular tilt series: it raised the
+  mean F1 from 0.13 to 0.32 on the 5 series the rule was chosen on and from 0.17 to 0.22 on 2 others;
+  [record](https://github.com/dzyla/celeris/blob/main/records/data/tomo-blob-threshold-2026-12-01.json)). It keeps far too many picks in a sparse
   sample, so it is not the default.
 - **filament**: filaments traced in 3D (actin, microtubules, amyloid fibrils in cells), with segments placed along
   them. Give the filament's diameter (`filament_width_a`; actin about 70 Å, a microtubule about 250 Å); the tomogram
@@ -772,9 +790,11 @@ default template):
   filaments with a median z of at least 4). Under plane a membrane lying flat in the specimen plane is still dropped,
   but a membrane standing across it (the sides of a vesicle) is traced like a filament. The specimen plane is the
   tomogram's xy plane, and the plane test moves at most 40° out of it, so a lamella tilted further than that needs a
-  tomogram turned onto the lamella before picking. On simulated tomograms the defaults traced 90–99 % of isolated,
-  bent and crossing filaments and nothing in noise; on a stress fibre of the CZ cryoET Data Portal (dataset 10002) the
-  strongest traces were chains of dense particles above the bundle, not actin. Look at the top-scoring filaments before
+  tomogram turned onto the lamella before picking. On simulated tomograms the defaults traced more than 90 % of
+  the filament paths and nothing in noise (measured by tests/test_tomo_filament.py::test_traces_the_phantom_filaments
+  and ::test_nothing_in_noise_with_a_vesicle_and_blobs); on a stress fibre of the CZ cryoET Data Portal (dataset 10002)
+  the strongest traces were chains of dense particles beside the bundle, not actin
+  ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomopick-measured.md)). Look at the top-scoring filaments before
   trusting a threshold, and use `null_tomogram` as a control.
 - **filament_net**: filaments found by a small 3D network trained on filaments you already trust, then traced as in
   the **filament** mode. Use it when the automatic tracer misses filaments, for example in dense parallel arrays and
@@ -812,9 +832,8 @@ default template):
   tomograms** job and give that job together with the other trusted filaments (`positives` "12, 15", for
   example); the drawn filaments are trusted however short. The trusted filaments are often the isolated ones
   (filaments in arrays refine less well), so the filaments of an array are unlabelled and the network learns them as
-  background: in a test tomogram with an array of tubes packed side by side, the network trained without hand-drawn
-  array filaments gave a probability near zero on all but two of the array's stripes. `filament_arrays` (on by
-  default; off for jobs made before it) follows tubes of an array that the network does mark: it reads each
+  background. `filament_arrays` (on by
+  default) follows tubes of an array that the network does mark: it reads each
   filament's direction at 0.4 of the width instead of the full width, which treats a packed array as a sheet, and
   keeps a weaker parallel trace at least 0.75 widths from a stronger one when it belongs to a regular array (a third
   parallel trace beyond it, on the side away from the stronger one, at the same spacing within 25 %), instead of
@@ -822,19 +841,18 @@ default template):
   median probability is under 0.6 of the stronger wall's and nothing parallel lies beyond it at the walls' spacing
   that it could belong to; walls of more nearly equal strength are two filaments under either rule set.
   Tubes lie closer than one width only when `filament_width_a` is set below their outer diameter. On simulated
-  probability maps with ten parallel tubes (peak values 0.5-0.9, eight maps, threshold 0.15) it followed 9-10 of 10
-  tubes 0.84 widths apart against 6-8 with the old rules, and 10 against 6-8 at 1.1 widths; with equal peak values
-  1.1 widths or more apart both follow all ten. On 25 tomograms of hollow tubes (width 330 Å, outer diameter about
-  455 Å, 21 tubes marked by hand) it raised the precision of the picks by 0.02-0.04 at thresholds 0.15-0.7; it found
-  20 of the 21 marked tubes at threshold 0.15 as the old rules did, 19 at 0.5 against the old rules' 20, and 19 at 0.7
-  as they did, and it found no additional tube in a packed array, where the network's probability was the limit.
+  probability maps with ten parallel tubes (peak values 0.5-0.9, threshold 0.15) it follows all ten, 0.84 to 1.4
+  widths apart (recall above 0.9, precision above 0.95), where the old rules follow fewer than ten at 0.84 and 1.1
+  widths (tests/test_tomo_filnet_arrays.py::test_packed_array_every_tube_followed); the
+  [TomoPick wiki page](wiki/tomopick.md) lists the other cases that test file checks.
 - **star** / **annotations**: a RELION 5 particles.star / optimisation_set.star (refined origins applied), or RELION's
   sphere annotations (`spacing_a` 60 reproduces the tutorial's sphere picks exactly). With a RELION trajectory set
   (`trajectories`: the motion.star of RELION's Polish, or empty for the one an optimisation set names), each
   particle's per-tilt displacement is imported as well, and Extract tilt stacks cuts every image at the moved
   position. On the tutorial's polished tilt series and final particles (box 512, crop 192, C6) the reconstruction of
-  the extracted stacks read 3.28 Å in RELION's FSC mask, the same as RELION's own reconstruction from the same files;
-  without the trajectories it read 3.31 Å.
+  the extracted stacks agreed with RELION's own reconstruction from the same files within 0.01 Å in RELION's FSC
+  mask; without the trajectories it was 0.04 Å coarser
+  ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-hiv-gap.md)).
 
 The page shows the picks on the tomogram's slices and in 3D (see [Looking at the data](#looking-at-the-data)).
 Candidates keep their scores, so a new threshold requires no new matching: move the threshold, then use *Keep these:
@@ -844,7 +862,7 @@ new job*.
 
 **Pick by hand in tomograms** places particles by hand on the slices of a **Reconstruct tomograms** job
 (`tomograms`), with geometric models in the manner of Dynamo's model catalogue (Castaño-Díez et al. 2017;
-[wiki page](/docs/wiki/tomohandpick)). Each model is fitted when it is saved, kept in the job, and can be opened and
+[wiki page](wiki/tomohandpick.md)). Each model is fitted when it is saved, kept in the job, and can be opened and
 changed until the job is confirmed:
 
 - a point: one click; a second click sets a direction (a dipole), which becomes the particle's pose prior;
@@ -921,7 +939,7 @@ read-only until it is opened again (*Reopen*), which is possible until a job tha
 
 **Import from Dynamo** reads a Dynamo particle table (`table`, a .tbl file) and the tomogram list its tomogram indices
 refer to (`tomograms`: a .doc file, a .vll file or a Dynamo catalogue folder that holds one) and writes them as picks
-in 3D ([wiki page](/docs/wiki/tomoimportdynamo)). Only the tomograms' headers are read; the tomograms must be on this
+in 3D ([wiki page](wiki/tomoimportdynamo.md)). Only the tomograms' headers are read; the tomograms must be on this
 computer. Each pick keeps the particle's refined centre (the position in columns 24–26 plus the shift in columns 4–6),
 its orientation (Dynamo's tdrot, tilt and narot, converted to Celeris's convention), its tomogram index, tag, class,
 cross-correlation score and missing-wedge columns. The original table and list are copied into the job folder.
@@ -1002,13 +1020,15 @@ Measured on portal dataset 10000 (S. pombe lamellae; run TS_026, its 13.48 Å to
 points, 3.6 GB in 55 s): cubes cut at the annotated positions and averaged without alignment give a density whose radial
 profile follows that of a published 80S average of the same sample (EMD-14413; correlation −0.99, negative because the
 protein is dark in the tomogram; random positions 0.47), with a centre 17 standard deviations of the random averages
-darker than at random positions and two random halves of the picks agreeing at 0.94 (random positions −0.03).
+darker than at random positions and two random halves of the picks agreeing at 0.94 (random positions −0.03;
+[record](https://github.com/dzyla/celeris/blob/main/records/data/czportal-annotations-2026-11-27.json)).
 
 ## Crop subtomograms
 
 **Crop subtomograms** cuts a cube out of the tomogram around every pick, for 3D alignment and averaging with
-**Subtomogram averaging (3D)** ([wiki page](/docs/wiki/tomocropsubvolumes)). It takes the picks of an **Import from
-Dynamo** job (each Dynamo tomogram as listed), of a **Pick in tomograms** job or of a **Subtomogram refinement** job
+**Subtomogram averaging (3D)** ([wiki page](wiki/tomocropsubvolumes.md)). It takes the picks of an **Import from
+Dynamo** job (each Dynamo tomogram as listed), of a **Download from the CryoET Data Portal** job, of a **Pick in
+tomograms** or **Pick by hand in tomograms** job, or of a **Subtomogram refinement** or **Subtomogram averaging (3D)** job
 (the tomogram of the picks' tilt series; when that job has none, the newest finished **Reconstruct tomograms** job with
 the series' name). The cubes keep the tomograms' back-projection filter (**Reconstruct tomograms** `weighting`,
 sirt_like by default).
@@ -1032,7 +1052,7 @@ sirt_like by default).
 ## Subtomogram averaging (3D)
 
 **Subtomogram averaging (3D)** aligns the subtomograms of a **Crop subtomograms** job to a reference and averages
-them, in rounds of iterations as Dynamo does (Castaño-Díez et al. 2012; [wiki page](/docs/wiki/subtomorefine)). The
+them, in rounds of iterations as Dynamo does (Castaño-Díez et al. 2012; [wiki page](wiki/subtomorefine.md)). The
 alignment scores each orientation and shift by a locally normalised correlation restricted to the Fourier components
 that both the particle and the turned reference have measured, so the missing wedge does not pull particles towards
 one view; the average weights each particle's components by its own wedge. Use it for data that come as 3D cubes
@@ -1052,9 +1072,7 @@ images](#from-3d-subtomograms-to-the-tilt-images) moves a 3D result there.
   radius of the particle, taken as the radius of a sphere with the volume of the job's `mask` when one is given, and
   otherwise of the starting map's solvent mask. The limit is at least 4 voxels and at most a quarter of the box. A
   pick can lie about a particle radius from the particle's centre, and the global round decides each particle's
-  orientation in its first iterations, so a limit of the particle's size matters there: on EMPIAR-10045 (2,974
-  ribosomes, bin 4) the share of particles within 10° of RELION's orientation rose from 90.3 % with a fixed 4-voxel
-  limit to 98.2 % with "auto". For an elongated particle, such as a filament segment, this volume-equivalent radius
+  orientation in its first iterations, so a limit of the particle's size matters there. For an elongated particle, such as a filament segment, this volume-equivalent radius
   lies between the radius of its cross-section and half its length, so picks that are off along the long axis by more
   than that need a number instead. The run log and the job's summary give the radius, where it was measured and the
   limit; a starting map in which no particle is found gives 4 voxels and a warning. With shift mode 2 the limit applies
@@ -1126,8 +1144,8 @@ images](#from-3d-subtomograms-to-the-tilt-images) moves a 3D result there.
   per-tilt values (lines of tomogram number, tilt angle, defocus in µm and, optionally, the pre-exposure in e/Å²), with
   `kv`, `cs_mm` and `amp_contrast`. Without any of them the job is refused. With `dose_per_tilt_e` the dose accumulates
   in order of increasing tilt angle, the positive tilt first: an approximation of a dose-symmetric scheme; the file's
-  fourth column gives exact pre-exposures. The tilt series' per-tilt B-factors (from **Tilt CTF refinement**'s
-  `dose_bfactor`) and a phase-plate phase shift are not part of the model. A tilt angle θ in the file is a rotation
+  fourth column gives exact pre-exposures. Per-tilt B-factors of the tilt series (rlnCtfBfactor of an imported
+  file) and a phase-plate phase shift are not part of the model. A tilt angle θ in the file is a rotation
   Ry(θ) of the tomogram, with the beam along (−sin θ, 0, cos θ), the sign of Dynamo's ytilt; a file whose tilt range is
   the mirror of the table's wedge is warned about, because the opposite sign mirrors the CTF's defocus gradient across
   the tomogram and its support. Both half maps carry the same stated CTF model and defocus, so the half-map FSC past
@@ -1154,8 +1172,9 @@ images](#from-3d-subtomograms-to-the-tilt-images) moves a 3D result there.
   classified only against its own references, so a difference between particles comes back in both (r well above
   0.3), while a split of one population by noise does not (r near 0). Below two reproduced classes the job warns. On
   simulated data (600 subtomograms at a signal-to-noise ratio of 0.3, poses 10 degrees off, 2 references) two states
-  that differ by two blobs were separated without error with r 0.99 for both classes, and one state split into two
-  classes gave r 0.00. Without `gold_standard` both half sets share their references and the test is not run. When
+  that differ by two blobs were separated (more than 90 % of the particles in the right class) with r above 0.5 for
+  both classes, and one state split into two classes gave r below 0.2 (measured by
+  tests/test_sta3d.py::test_mra_separates_two_states). Without `gold_standard` both half sets share their references and the test is not run. When
   the starting classes come from the input table, they were assigned before the half-set split against references made
   from both half sets; neither the class reproducibility nor the per-class FSC then tests independence, and the job
   marks both as not a test. A random start (a table whose class column does not hold exactly 1 to `nref`) is needed
@@ -1172,13 +1191,10 @@ images](#from-3d-subtomograms-to-the-tilt-images) moves a 3D result there.
   **Extract tilt stacks** cuts again as 2D tilt stacks (for **Subtomogram refinement** in the tilt images) and **Crop
   subtomograms** cuts again as cubes, for instance at a smaller binning.
 
-Compared with Dynamo 1.1.582 on the ribosomes of EMPIAR-10045 (all seven tomograms, matched rounds, every map scored by
-the same code), the maps agreed equally well with the model PDB 4V88. With a fixed shift limit of 4 voxels in both
-programs, Dynamo's global search left fewer particles more than 10° from RELION's orientations (6.8 % against 9.9 %);
-with the automatic limit (on phase-flipped tomograms of the same data, one run; the limit was set on these data),
-98.2 % were within 10° against Dynamo's 93.8 %. Run times are not compared: the two programs were not timed under
-the idle protocol. The comparison is on the
-[SubtomoRefine wiki page](/docs/wiki/subtomorefine) and in [the results table](https://github.com/dzyla/celeris/blob/main/docs/results.md).
+To compare a refinement with Dynamo on the same particles, write the subtomograms and the table with **Export to
+Dynamo**, run Dynamo with the same rounds (each half set a project of its own), read its table back with **Import from
+Dynamo** and average it here without a search, so that both maps come from one averaging code and are scored in one
+mask ([SubtomoRefine wiki page](wiki/subtomorefine.md)).
 
 ### From 3D subtomograms to the tilt images
 
@@ -1211,9 +1227,9 @@ of the picks) and the refined rotation as the particle's rotation, with the subt
 
 ## Export to Dynamo
 
-**Export to Dynamo** writes the picks and poses of a **Pick in tomograms**, **Subtomogram refinement**, **Import from
-Dynamo** or **Subtomogram averaging (3D)** job as Dynamo files, in the job's dynamo/ folder
-([wiki page](/docs/wiki/tomoexportdynamo)): particles.tbl (the particle table), tomograms.doc (the tomogram list:
+**Export to Dynamo** writes the picks and poses of a **Pick in tomograms**, **Pick by hand in tomograms**, **Subtomogram
+refinement**, **Import from Dynamo**, **Download from the CryoET Data Portal** or **Subtomogram averaging (3D)** job as Dynamo files, in the job's dynamo/ folder
+([wiki page](wiki/tomoexportdynamo.md)): particles.tbl (the particle table), tomograms.doc (the tomogram list:
 Dynamo's index and the path of each tomogram file) and, when the input holds a map, average.em and mask.em (the map and
 its mask, with no pixel size: a .em file has none). With `particles` the folder also has data/particle_<tag>.em, one
 cube per particle, and crop.tbl, the table of exactly the particles cut; `dynamo_average('data', 'table',
@@ -1233,9 +1249,8 @@ one of this program at the same poses correlate above 0.99).
   and so are complex entries ("0+1.2e-06i"), which the import stores as their real part but whose imaginary part stays
   in the import's copy of the table. A particle whose position or orientation is what was imported is written as it
   was, digit for digit (the angles recomputed from stored matrices would differ by about 1e-5 degree), so importing
-  and exporting again gives the table back at its own pixel size: EMPIAR-10702's deposited table (19,254 rows in 5
-  tomograms, 35 columns, 2,198 rows with complex entries) came back with every row identical as text in its 35
-  columns; the export adds columns 36–41 as zeros. Rows the import left out (outside their tomogram, not listed, not
+  and exporting again gives the table back at its own pixel size (tests/test_dynamo_export.py); the export adds
+  columns 36–41 as zeros. Rows the import left out (outside their tomogram, not listed, not
   aligned) are not in the picks and so not in the export. Picks that did not come from an import have no such columns:
   the export writes Dynamo's defaults (aligned and averaged 1, class 1) and the wedge of the tomogram, as ftype 1 with
   the tilt range of the series for a measured wedge.
@@ -1254,7 +1269,7 @@ read) and particles.star (each particle's tilt series as <name>.tomostar, its po
 corner and its orientation). Warp's tomogram is the mirror image in z of the one Celeris reconstructs from the same
 alignment, so the positions and orientations are written in Warp's frame; the tilt angles keep the stage tilt's sign.
 *Coordinate pixel size* (`apix`, 0: the tilt images') sets the coordinates' pixel size, *Tomogram thickness*
-(`thickness_a`, 0: the reconstructed tomogram's) the volume Warp is given. Per-tilt image warps and particle motion are
+(`thickness_a`, 0: the reconstructed tomogram's, else 3000 Å) the volume Warp is given. Per-tilt image warps and particle motion are
 not exported. When the input is a refinement, its half maps and mask are written to warp/species mirrored in z, because
 the orientations in particles.star are those of the mirrored reference; give M those, not the refinement's own maps.
 The defocus handedness goes into Warp's AreAnglesInverted (True for +1), and each tilt's defocus is given at the
@@ -1266,12 +1281,12 @@ Measured on EMPIAR-10164 (the RELION 5 tutorial, tilt series TS_01 and TS_03 imp
 particles with poses from a refinement): WarpTools (version 2.0.0dev34) reconstructs both tilt series from the exported
 files, and its tomograms match the ones reconstructed here from the same alignment once mirrored in z (correlation 0.81
 and 0.85 after a 40 Å low-pass, FSC 0.91 to 0.98 between 200 and 31 Å; beyond the first CTF zero the two differ
-because Warp's tomogram is CTF-corrected); MTools create_source reads both tilt series and their images, and MTools create_species matches all 2,307 particles of particles.star to them (this check covers the file formats only, not the mirrored maps).
+because Warp's tomogram is CTF-corrected); MTools create_source reads both tilt series and their images, and MTools create_species matches all 2,307 particles of particles.star to them (this check covers the file formats only, not the mirrored maps; [record](https://github.com/dzyla/celeris/blob/main/records/data/warp-export-2026-11-27.json)).
 
 ## Extract tilt stacks
 
 **Extract tilt stacks** cuts each particle from every tilt at its projected position, multiplies it by its CTF (at
-the particle's depth) and dose weight, then bins and crops it ([wiki page](/docs/wiki/tomoextract)). This is RELION 5's
+the particle's depth) and dose weight, then bins and crops it ([wiki page](wiki/tomoextract.md)). This is RELION 5's
 stack2d procedure. The defaults (`bin` 6, `box` 192, `crop` 96, `max_dose` 50 e⁻/Å²) are the settings of the RELION
 tutorial's first extraction.
 
@@ -1284,7 +1299,7 @@ tutorial's first extraction.
 The pixel size sets the finest detail the stacks can hold (Nyquist, twice the pixel), not the resolution a refinement
 reaches. Subtomogram refinement with `max_res_a` 0 iterates on a smaller box whose Nyquist is about half the current
 resolution and makes its last reconstruction, the FSC and the maps on the stacks' box ([the working
-box](/docs/wiki/tomorefine#the-working-box)), so fine stacks cost less refinement time, but they still cost disk and
+box](wiki/tomorefine.md#the-working-box)), so fine stacks cost less refinement time, but they still cost disk and
 extraction time. When the picks come from a refinement
 that was not limited by its own pixel, and even a map three times finer than it would not reach the new stacks'
 Nyquist, the extraction notes a pixel of about a sixth of that resolution (in the summary, with the binning factor and
@@ -1292,8 +1307,8 @@ the box and crop for the same field of view); the settings stay as given. A map 
 first map from bin-6 stacks, gives no note: its resolution says nothing about the pixel the next stacks need.
 
 The *box* must contain the CTF delocalisation at the tilts' defocus, and the *crop* is the part that is kept. `layout`
-series writes one stack per tilt series (far fewer files than the default relion layout), and larger stacks are then
-read memory-mapped instead of being loaded into RAM. RELION 5 reads only one stack file per particle, so a series job and the
+series writes one stack per tilt series (far fewer files than the default relion layout); in either layout, stacks
+larger than a quarter of the free host memory are read memory-mapped instead of being loaded into RAM. RELION 5 reads only one stack file per particle, so a series job and the
 refinements of it write no RELION 5 files of their own; their summary says how to make them. An **Export particles**
 job on the extraction or on a refinement of it (in Python also `prj.job(N).export("relion")`, over MCP `export_job`)
 writes the per-particle stacks, about as much disk again as the series stacks, and then `relion/particles.star` and
@@ -1330,7 +1345,7 @@ disk together with the bead.
    resolution use the automatic mask; the FSC in that refinement's helical tube mask is reported beside it for
    comparison. Picks whose poses are not known well enough for a map (spheres, blobs) take preset **De novo from picks
    (bin 6)** of Subtomogram refinement instead (see [The straight route](#the-straight-route-one-workflow)).
-2. **Subtomogram refinement** (`TomoRefine3D`, [wiki page](/docs/wiki/tomorefine)), preset **Bin 2 from picks**:
+2. **Subtomogram refinement** (`TomoRefine3D`, [wiki page](wiki/tomorefine.md)), preset **Bin 2 from picks**:
    *Stacks* = the bin-2 extraction, *Reference* = a Reconstruct subtomograms or earlier Subtomogram refinement job, or
    `reference_map` = an .mrc file (for example RELION's map or an EMDB map). Set the symmetry (tutorial: C6). The
    preset sets a tilt prior of 10° about the picks' tilt (`sigma_tilt_deg`) and removes duplicates closer than 30 Å
@@ -1339,18 +1354,16 @@ disk together with the bead.
    and origin are refined locally, starting at 20 Å (`res_start_a`).
 
 On the tutorial, starting from the initial poses of RELION's refinement, the bin-2 refinement reached the Nyquist limit
-(5.4 Å) in 11.6 min on one RTX 4500 Ada GPU and kept 21,346 particles after duplicate removal (RELION's selection:
-21,659).
+(5.4 Å) and kept 21,346 particles after duplicate removal.
 
 The map keeps its place in the box from one refinement to the next (`hold_centre`, on by default). Where the map sits is
 a translation the data cannot fix: the map and all particle positions can move together without changing any image.
 Without the hold, small biases of each iteration accumulate, and on one tube data set every refinement moved the map
-0.7 - 0.9 Å along the spike axis, so a mask made once for the series of refinements slid off the density. The
-same refinement with the hold moved its map by at most 0.14 Å, at the same resolution (10.03 Å in one mask). With the hold,
+along the spike axis, so a mask made once for the series of refinements slid off the density. The same refinement
+with the hold kept its map in place, at the same resolution in one mask. With the hold,
 each half set's mean particle position is moved back after every search, along the axes the symmetry leaves free (C1:
 all three, Cn: its axis, Dn and higher: none). From a reference map of another job, the particles first register to that
-map, and the hold begins once the poses settle. Jobs made before the setting existed keep the map free, as they ran;
-the job's summary records the shift the hold took out of each half set.
+map, and the hold begins once the poses settle. The job's summary records the shift the hold took out of each half set.
 
 The refinement page shows the resolution (FSC 0.143 within the solvent mask), the FSC curve, the map, the pose changes
 and the particles' fit. With an automatic mask the resolution is measured in a mask made from the whole final map
@@ -1367,10 +1380,10 @@ align their particles' noise to the edge of the same masked reference, so both h
 edge, which the mask correction does not remove. The job therefore measures the corrected FSC in the mask's core and
 in its edge shell (key number *Mask core / edge*, two curves in the FSC card) and warns when the edge shell holds a
 resolution that the core does not reach. On a tomography sub-particle set refined in a tight mask of 6 % of the box,
-the refinement read 7.16 Å, its core 14.33 Å and its edge shell 5.93 Å, and the same refinement at sites without
-particles read 6.88 Å: the reported number came from the mask's edge. Read the core's number in that case, refine with
+the edge shell read finer than the reported resolution and the core far coarser, and the same refinement at sites
+without particles read about as fine as the reported number: the reported number came from the mask's edge. Read the core's number in that case, refine with
 a looser mask, and compare with a refinement at sites without particles ([the mask-edge
-check](/docs/wiki/fsc#the-mask-edge-check-core-and-edge-shell)).
+check](wiki/fsc.md#the-mask-edge-check-core-and-edge-shell)).
 
 There is no subtomogram ab initio reconstruction: the first map comes from the picks' poses, from the preset **De novo
 from picks (bin 6)**, or from a reference map.
@@ -1379,33 +1392,31 @@ from picks (bin 6)**, or from a reference map.
 
 Once the bin-2 map is at its Nyquist limit, the remaining errors are in the tilt series themselves: each tilt's
 defocus and shift, which the particles measure more precisely than the tilt-series alignment could
-([wiki page](/docs/wiki/tomoctfrefine)).
+([wiki page](wiki/tomoctfrefine.md)).
 
 1. **Tilt CTF refinement** (`TomoCtfRefine`): *Stacks* = the refinement. Each tilt's defocus offset (±2000 Å,
    `defocus_range_a`) and amplitude scale (`fit_scale`) are fitted from all particles in that tilt against their half
    map. For this fit the particles are cut again in the full box without CTF. The output is a corrected tilt series.
    When the extraction cropped its stacks, the half maps the fit compares with are reconstructed again from these
    full-box cut-outs (`fit_reference`), and they are masked by a sphere around the particle rather than the refinement's
-   solvent mask (`reference_mask`). On simulated tilt series whose defocus was already right, the refinement's cropped
-   half maps in its solvent mask put the fitted offsets about 90 Å low at low dose and rising by about 190 Å over
-   90 e/Å²; the remade references kept them at about +30 Å at every dose.
+   solvent mask (`reference_mask`). On a simulated tilt series whose defocus was already right, the remade references keep
+   the fitted offsets without a trend over 0–90 e/Å² (trend below 90 Å, no tilt more than 250 Å off; measured by
+   tests/test_tomo_sta_fixes.py::test_ctfrefine_defocus_does_not_drift_with_tilt), where the refinement's cropped half
+   maps in its solvent mask let them drift with the dose.
    The defocus is fitted only when the refinement's resolution passes the tilts' first CTF zero (about 26 Å at
    3.5 µm, 300 kV) and the two half sets agree on the offset; other tilts keep their defocus and scale, and the job
    warns how many. A shift of a whole tilt that the alignment left uncorrected would be read as a defocus change, by
    both half sets alike: it blurs the references the job reconstructs and changes the sign of the correlation at
    high frequency. The job therefore finds each tilt's own shift first (within `shift_range_a`, 20 Å), cuts the
    particles and makes its references at it, and does not change the tilt series' shifts; it reports the shifts it
-   found and, when their median exceeds half a pixel of the fit, says to run *Tilt alignment polishing* next. On
-   simulated tilt series (49 particles, 4 Å pixels, fit to 8.5 Å, every tilt's defocus off by 700 Å rms, true poses,
-   three seeds) with alignment shifts off by 4 Å rms per axis, the defocus error after the fit was 835, 646 and
-   893 Å rms without this step (no better than the input) and 108, 344 and 280 Å with it, the same as when
-   *Tilt alignment polishing* was run first and given as *Tilts* (109, 344 and 279 Å). Two options are off by default: per-tilt astigmatism (`astigmatism`) and dose-dependent B-factors
-   (`dose_bfactor`). The B-factors are fitted for every tilt with enough particles, by default as one slope per tilt
-   series times the dose (`dose_bfactor_model`; ssnr instead fits a B-factor per dose group, `dose_groups`, from
-   each group's signal-to-noise ratio against the half maps), and weight the tilts in the next extraction and
-   refinement. On
-   simulated tilt series the slope was recovered, but whether the map improved depended on the simulation; compare
-   the map with and without them.
+   found and, when their median exceeds half a pixel of the fit, says to run *Tilt alignment polishing* next. On a
+   simulated tilt series (4 Å pixels, fit to 8.5 Å, every tilt's defocus off by 700 Å rms, true poses) with alignment
+   shifts off by 4 Å rms per axis, the defocus error after the fit stays above 0.7 times the input's without this step
+   and falls below 0.35 times it with it (measured by
+   tests/test_tomo_refine.py::test_defocus_fit_on_a_tilt_series_not_yet_polished). Per-tilt astigmatism (`astigmatism`) is off by default. Dose-dependent
+   B-factors per tilt (`dose_bfactor`) are not fitted: the fit would compare each particle with the other half map,
+   which keeps the half sets from staying independent, and the job refuses the setting; the tilts are weighted by the
+   dose weighting alone.
 2. **Tilt alignment polishing** (`TomoPolish`): *Stacks* = the same refinement, *Tilts* = the CTF refinement. The job
    fits per-tilt shift corrections (up to 20 Å, `max_shift_a`) and, with `max_grid` 2–3 (default 1: shifts only), an
    image warp per tilt, which is kept only where held-out particles improve. Each tilt's correction is also tested by
@@ -1416,13 +1427,13 @@ defocus and shift, which the particles measure more precisely than the tilt-seri
    fails is not therefore wrong: small corrections that no single tilt's test can show still improve the map
    together, so judge a round by its map. `confirm_shifts` applies only the tilts that a random split of their
    particles confirms; it is off because applying every fitted tilt gave the better maps on EMPIAR-13735 and
-   EMPIAR-10164 (numbers in [how it works](/docs/wiki/tomoctfrefine)). On the tutorial at bin 1 (fixed poses, RELION's FSC mask) the warp moved the map from 3.80
-   to 3.78 Å.
+   EMPIAR-10164 (numbers in [how it works](wiki/tomoctfrefine.md)). On the tutorial at bin 1 (fixed poses, RELION's FSC mask) the warp moved the map from 3.80
+   to 3.78 Å ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomoctfrefine-measured.md)).
    Further options are off by default, except `motion` (below), which is on:
    - `warp_grid`: image warp grids beyond 3×3 and not square, given as the largest grid's nodes along x and y (for
      example `6x4`, the grid M uses per tilt on 4k × 6k images; up to 8×8; `auto` puts 6 nodes along the image's longer
      side). The job fits a ladder of grids from one shift up to that grid, both axes growing in proportion, and each
-     tilt keeps the grid its held-out particles gain most on. Empty: square grids up to `max_grid`, as before.
+     tilt keeps the grid its held-out particles gain most on. Empty: square grids up to `max_grid`.
    - `warp_halves`: each half set's image warp fitted from its own particles only. Without it, one field per tilt is
      fitted from both half sets together, so the two half maps share the tilts' alignment parameters. With it, the
      fields are kept per particle image. The extraction that takes this job as *Tilts* cuts each particle at its own
@@ -1445,7 +1456,7 @@ defocus and shift, which the particles measure more precisely than the tilt-seri
      shift is fitted by the warp's optimiser rather than taken from the plain correlation peak.
 
    On the tutorial at bin 1 (24,598 particles at fixed poses after the CTF refinement, 85 tilts, maps in C6, RELION's
-   FSC mask, corrected masked FSC 0.143 interpolated), the default polishing (`max_grid` 2) gave 4.07 Å (mean FSC
+   FSC mask, corrected masked FSC 0.143 interpolated), polishing with `max_grid` 2 gave 4.07 Å (mean FSC
    4.5-3.5 Å 0.100); `warp_halves` alone 4.07 Å (0.100); `warp_grid` `6x4` 4.05 Å (0.105); both 4.04 Å (0.106). Both
    with `warp_reference` `other` read 4.03 Å (0.114), but that FSC is between half maps that are not independent and
    is not a gold-standard measure. The differences are of the size of the FSC's spread between runs, and the half
@@ -1462,15 +1473,19 @@ defocus and shift, which the particles measure more precisely than the tilt-seri
      *Tilts* cuts each particle where the field moved it; when no series keeps a field and `motion` is off, the job
      writes no per-particle positions and the extraction cuts where the refinement's shifts say. With `motion` on as
      well, the particles' own paths are fitted on top of the field.
-   - `motion` (on by default; a polishing job made before this default keeps it off): each particle's own path over
+   - `motion` (on by default): each particle's own path over
      the tilt series in dose order, as velocities with a prior under which neighbouring particles move alike (Zivanov
      et al. 2019, 2022), fitted after the per-tilt shifts and warp (each half set's particles by their own images
      only). The prior's strengths (`motion_sigma_vel`, `motion_sigma_div_a`, `motion_sigma_acc`; 0 = chosen) are
      chosen by tilts left out of the fit (every second tilt in dose order); when no choice predicts the left-out tilts
-     better than no motion, by at least 3 standard errors, nothing moves. It adds about 140 s to a polishing job on
-     the tutorial at bin 1. On the tutorial (8,997 particles, RELION's FSC mask, measured by relion_postprocess) the
-     refined map went from 3.327 to 3.302 Å (mean FSC 4.5-3.5 Å 0.580 to 0.592; the map-model FSC against 5L93 did not
-     gain: 0.541 to 0.538); on EMPIAR-13735 ribosomes (11,716 particles at fixed poses) from 7.28 to 6.82 Å. It is
+     better than no motion, by at least 3 standard errors, nothing moves. Its stage took 127 s of a polishing job on the
+     tutorial at bin 1; on EMPIAR-13735 ribosomes (11,716 particles at fixed poses, one mask) it moved the map from
+     7.28 to 6.82 Å ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomoctfrefine-measured.md)).
+     With it on, the workflow from the tutorial's movies with Celeris's own sphere picks at the default settings
+     reached 3.37 Å in two runs by relion_postprocess of RELION 5.0.1 in RELION's FSC mask (3.327 and 3.338 Å with
+     the crossing interpolated between shells), against 3.32 Å (3.300 Å) for the tutorial's RELION 5 result measured
+     the same way, and a map-model FSC 0.5 against PDB 5L93 of 3.98 Å in both runs against 4.01 Å for the deposited
+     RELION 5 map ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-public-2026-12.md)). It is
      refused together with `warp_reference` `other`: turn it off there. RELION's `--s_vel` and `--s_div` (scaled by the dose of
      one tilt, its default) correspond to `motion_sigma_vel` = s_vel / √2 and `motion_sigma_div_a` = s_div x the dose
      of one tilt: RELION's tutorial values 0.2 and 5000 at 3 e/Å² per tilt are 0.141 and 15000.
@@ -1478,8 +1493,9 @@ defocus and shift, which the particles measure more precisely than the tilt-seri
      that tilt (one shift per frame group, or a smooth field over the image that changes over the exposure; Tegunov et
      al. 2021), each kept only where held-out particles gain. The tilts are then summed again into the job's folder,
      and the extraction that takes this job as *Tilts* cuts the particles from the new images. It needs the tilt
-     movies of the motion-correction job and is slow (on EMPIAR-11983, 12,703 ribosomes: 4.58 → 4.49 Å, 36 min
-     against 5 min). The motion-correction job is found up the job's inputs; tilt images imported from a RELION star
+     movies of the motion-correction job and is slow (on EMPIAR-11983, 12,703 ribosomes, it took 36 min against 5 min
+     for the job and changed the mean map-model FSC against PDB 7K00 over 8–6 Å by +0.001;
+     [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomoctfrefine-measured.md)). The motion-correction job is found up the job's inputs; tilt images imported from a RELION star
      of a motion-correction job of the same project are matched to it by their files, and `motion_job` names it
      where neither applies.
    - `joint_defocus`: each tilt's defocus fitted together with its shift or warp on the same particles (Tegunov et al.
@@ -1503,14 +1519,11 @@ defocus and shift, which the particles measure more precisely than the tilt-seri
 7. Optional: `particle_scale` gives every particle one amplitude scale, shared by its tilts and fitted against its own
    half set's map, so particles with weak contrast count less in the score and the reconstruction; `particle_weight`
    fit additionally weights each particle by how well it fits, a soft alternative to `drop_frac`. Both are off by
-   default. On the tutorial at bin 1 (24,598 particles, one refinement each from the same poses, RELION's FSC mask)
-   the resolution went from 4.11 Å to 3.87 Å with `particle_scale` and to 3.81 Å with both, against 4.05 Å with
-   `drop_frac` 0.2; the mean map-model FSC between 4.5 and 3.5 Å against 5L93 rose from 0.224 to 0.342 and 0.350
-   (0.255 with `drop_frac`). The scales and weights are in the poses table and in the figure particle_scale.png.
+   default. The scales and weights are in the poses table and in the figure particle_scale.png.
 
 What to expect on the tutorial (21,346 particles, each job's automatic mask): 5.40 Å after the bin-2 refinement (its
 Nyquist limit), 4.47 Å with the tilt fits, 4.25 Å after refinement at bin 1, 4.11 Å after a second round of tilt fits
-at crop 224 and refinement, 3.99 Å with local motion and 3.93 Å with 20 % of the particles excluded. The same maps read
+at crop 224 and refinement, 3.99 Å with local motion and 3.93 Å with 20 % of the particles excluded ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-hiv-tutorial-chain.md)). The same maps read
 about 0.4 Å finer in RELION's FSC mask ([Results on the tutorial](#results-on-the-tutorial)).
 
 A refinement continued from an earlier one (its poses, the same half sets) can start each half set from that job's
@@ -1521,7 +1534,7 @@ particle ids). A Live refinement's later rounds always start from their own half
 ### Local search from a good start
 
 A refinement from poses that are already good (another program's refinement, or an earlier refinement at a finer
-pixel) can move them away. The local grid's step (1° and half a pixel at the start) is close to the precision
+pixel) can move them away. The local grid's step (1° and half a pixel at the start of the bin-1 presets, `step_start_deg` 1) is close to the precision
 of a single particle's pose, so most particles take the best of 27 x 27 grid points in every iteration, which is
 partly their own noise, and the rule that halves the step (fewer than 30 % of the particles moving) is not met.
 Four options of **Subtomogram refinement**, all off by default, change this:
@@ -1536,20 +1549,16 @@ Four options of **Subtomogram refinement**, all off by default, change this:
   iterations whose band ends coarser keep the poses.
 - `subpixel_rotation`: the best rotation is refined between the grid's points, as positions are.
 
-Measured from good starts, each arm with the job's other settings unchanged (corrected masked FSC 0.143,
-interpolated crossing):
+Measured from good starts, each arm with the job's other settings unchanged (corrected masked FSC 0.143):
 
-- A C1 data set of tubular assemblies (28,183 particles; start: poses refined in another program, map 8.94 Å in the
-  reference's mask). The plain local search ends at 9.38 Å; the same job with the poses kept (`align_lo_a` 4 Å, so
-  that no iteration searches) reproduces 8.94 Å, so the loss is the pose moves alone. Priors of 0.25° / 0.5 Å end at
-  9.04 Å (in a tighter core mask 8.22 Å, the start 8.29 Å there), 0.5° / 1 Å at 9.49 Å, 1° / 2 Å at 9.32 Å;
-  held-out moves at 9.88 Å; `align_lo_a` 20 Å at 9.99 Å; the four options together (held-out moves, priors,
-  `subpixel_rotation`, `align_lo_a` 20 Å) at 9.24 Å. None kept the start in the reference's mask.
-- HIV CA (24,819 particles after tilt fits, C6, RELION's FSC mask, a refinement from 8 Å): the plain search 3.90 Å
-  (mean FSC 4.5-3.5 Å 0.191); priors 1° / 2 Å 3.90 Å (0.173), with `align_lo_a` 20 Å 3.92 Å (0.186); priors
-  0.25° / 0.5 Å 3.98 Å (0.144); held-out moves 3.99 Å (0.129); all four with `align_lo_a` 20 Å 4.01 Å (0.150). Here
-  the poses still improve, and the small moves that priors damp, or that the held-out test rejects one particle at a
-  time, add up in the map.
+- A C1 data set of tubular assemblies (start: poses refined in another program). The plain local search ends coarser
+  than the start; the same job with the poses kept (`align_lo_a` 4 Å, so that no iteration searches) reproduces the
+  start, so the loss is the pose moves alone. Priors of 0.25° / 0.5 Å came closest to the start; wider priors,
+  held-out moves, `align_lo_a` 20 Å and the four options together ended further from it. None kept the start in the
+  reference's mask.
+- HIV CA (C6, RELION's FSC mask, a refinement from 8 Å after the tilt fits): every option ended at the same or a
+  coarser resolution and a lower mean FSC over 4.5–3.5 Å than the plain search. Here the poses still improve, and the
+  small moves that priors damp, or that the held-out test rejects one particle at a time, add up in the map.
 
 The options therefore stay off. When a start is better than what the local search reaches from the same images,
 reconstruct at its poses instead, or refine with small priors (0.25° / 0.5 Å) and compare the result with the start.
@@ -1563,14 +1572,12 @@ pose the next iteration searches about: mean (the posterior mean, default) or ma
 keeps that many rotations of most posterior mass. The poses table and the summary report the posterior's width per
 particle; each iteration's log line gives its median ("posterior sd").
 
-The option is off by default and has not been found to help. On a tube set refined from another program's poses (start
-8.94 Å in a fixed mask, eight iterations from 30 Å with a 1° start step), the posterior mean halved how far the origins
-walked (median 3.3 Å against 7.4 Å) but the map still lost as much as with the best grid point (9.31 Å against 9.38 Å;
-in a tighter mask 8.77 Å against 8.73 Å from 8.29 Å). Neither the best grid point (9.29 Å, tighter mask 9.42 Å), four
-rotations (9.37 Å), the untempered posterior (9.29 Å, tighter mask 8.89 Å) nor a 0.25° start step (9.84 Å, tighter mask 8.58 Å) kept the
-start. From a Celeris refinement (9.91 Å) it ties (9.93 Å). On HIV CA (RELION's mask, mean FSC 4.5-3.5 Å) the
-posterior mean lost (0.175 against 0.196) and the best grid point gained a little (0.204, 3.88 Å against 3.90 Å). A
-marginalised iteration takes 2.4-2.7 times as long (1.2 times with 4 rotations). To keep a good start, reconstruct at
+The option is off by default and has not been found to help. On a tube set refined from another program's poses (eight
+iterations from 30 Å with a 1° start step), the posterior mean halved how far the origins walked, but the map still
+lost about as much as with the best grid point, and neither four rotations, the untempered posterior nor a 0.25° start
+step kept the start; from a Celeris refinement it made no difference. On HIV CA (RELION's mask, mean FSC 4.5–3.5 Å)
+the posterior mean lowered the agreement of the half maps and the best grid point raised it a little. A marginalised
+iteration takes more than twice as long. To keep a good start, reconstruct at
 its poses (**Reconstruct subtomograms**) instead of refining.
 
 Pose marginalisation does not combine with `step_rule` heldout (the held-out rule confirms one move, the posterior
@@ -1592,10 +1599,10 @@ the half maps, their FSC and the reported resolution still come from the images 
   T, here a factor on it) instead of a fixed small one.
 
 On the tutorial at bin 1 (21,346 particles, scored against the deposited model 5L93, mean map-model FSC between 4.5
-and 3.5 Å), `ref_denmod` raised the agreement with the model to 0.504 (one refinement from the same start, with RELION's
-alignment mask), against 0.467 in an earlier refinement without it from that start; `local_reg` gave 0.484. A `wiener` run read the Nyquist limit (2.70 Å) by its
-half-map FSC while its map agreed less with the model (0.373): judge these options by a model, not by the half-map
-FSC.
+and 3.5 Å), `ref_denmod` raised the agreement with the model from 0.469 to 0.504 (one refinement per arm from the same
+start, with RELION's alignment mask; [data](https://github.com/dzyla/celeris/blob/main/records/data/tierc-m17-fscadd-sections.json)).
+A `wiener` run reached the Nyquist limit by its half-map FSC while its map agreed less with the model: judge these
+options by a model, not by the half-map FSC.
 
 ## Helical subtomogram averaging
 
@@ -1660,10 +1667,11 @@ values: nothing in the job takes them from the data. The map's z axis is the fil
 
 One filament stays in one half set (with the filaments touching it), and duplicates are counted within half the
 segment spacing of one filament. On simulated tubes (300 Å diameter, 85 Å pitch, 12 subunits per turn, 10 Å pixels,
-tilts ±60°, 100 segments), the mean FSC against the true map between 60 and 25 Å was 0.77 in C1 and 0.96 with the
-screw imposed; started 2.5 % and 2 % off in rise and twist and searched, it reached 0.96 again. In the hypothesis
-comparison at the true poses the cross-validated FSC read 0.78 for the true lattice, 0.72 for the groove alone (a
-subgroup), 0.68 for C1 and below 0.05 for every twist of the other hand. A subgroup can score within the noise of the
+tilts ±60°) at the true poses, the map's FSC against the truth rose by more than 0.05 with the screw imposed over C1,
+and so did a search started 2.5 % and 2 % off in rise and twist, which recovered both. In the hypothesis comparison
+the true lattice scored highest, the groove alone (85 Å rise, no twist) lower and every twist of the other hand
+more than 0.2 lower (measured by
+tests/test_tomo_helical.py::test_reconstruct_helical_at_true_poses_hand_and_search). A subgroup can score within the noise of the
 true screw; the job names it as a subgroup, and the true screw is the one that imposes more.
 
 ## 2D classification of subtomograms
@@ -1697,7 +1705,7 @@ single-particle cryo-EM.
 
 ## Subtomogram 3D classification
 
-**Subtomogram 3D classification** (`TomoClass3D`, [wiki page](/docs/wiki/tomoclass3d)): *Refinement* = a Subtomogram
+**Subtomogram 3D classification** (`TomoClass3D`, [wiki page](wiki/tomoclass3d.md)): *Refinement* = a Subtomogram
 refinement. The particles keep the refinement's poses and are sorted into *Classes* (`n_classes`, default 3) by
 comparing their tilt images with each class's map up to `res_a` (0: twice the refinement's resolution), inside the
 refinement's mask. Set the symmetry as in the refinement. Each class gets its own map, half maps and FSC; classes.png
@@ -1706,16 +1714,6 @@ shows them side by side.
 *Start from* (`init`) defaults to *Random classes*. Each particle starts in a random class determined by `seed`.
 The *Variability* option fits a Gaussian mixture to the particles' coordinates along the main directions of
 variability. All tilt images of a particle share the same coordinates.
-
-On EMPIAR-10164 (7,395 particles, three classes, seeds 0 and 1), both starts gave the same main split. Only
-*Random classes* reproduced the third class in both half sets. It held 413 or 922 particles with *Random classes*
-and 223 or 38 with *Variability*. With the half-set check, 25 iterations on one RTX 4500 Ada took 80 – 83 s per
-job with *Random classes* and 136 – 161 s with *Variability*.
-
-On simulated tilt series at low
-signal (noise three times the projections' standard deviation per pixel, two states), *Variability* recovered a
-minority of one quarter in both half sets in 9 of 9 runs, against 1 of 9 for *Random classes*. The wiki page
-gives the full comparison.
 
 With *Check against the half sets* (`check_halves`, on by default) each half set is also classified on its own, and
 the job reports whether the classes come back from independent particles. A classification always produces classes
@@ -1726,7 +1724,8 @@ The poses stay those of the refinement unless *Local search step* (`local_step_d
 is then also searched near its current one under every class (origins within `local_offset_a`), each half set
 against class maps of its own particles, which helps when the refinement's poses were blurred by the mixture of
 states. The search starts at the third iteration, so `n_iter` must be above 2. On simulated tilt series with poses off by 4° and 4 Å it
-recovered the classes as at fixed poses and brought the median angle error to 1.6°.
+recovered more than 90 % of the classes, as at fixed poses, and brought the median angle error below 0.6 times the
+starting one (measured by tests/test_tomo_sta_fixes.py::test_class3d_local_search_keeps_the_classes_and_corrects_poses).
 
 To go on with some classes: **Subtomogram refinement** with *Stacks* = the classification and *Classes* (`classes`) =
 the classes to keep, for example "1,3", or choose a class card of the classification as *Stacks*. The refinement
@@ -1734,7 +1733,7 @@ starts from those particles' poses.
 
 ## Modes of variation of subtomograms
 
-**Modes3D (modes of variation)** (`Modes3D`, [wiki page](/docs/wiki/modes3d)) with *Particles* = a **Subtomogram
+**Modes3D (modes of variation)** (`Modes3D`, [wiki page](wiki/modes3d.md)) with *Particles* = a **Subtomogram
 refinement**, a **Reconstruct subtomograms** job, a **Subtomogram 3D classification** or a Select of one finds the main
 ways the density differs between the particles at their refined poses (the poses are that job's). Each tilt image of a
 particle is compared with the mean map at its own orientation, CTF and dose weight, and all images of a particle share
@@ -1752,17 +1751,9 @@ volume explorer (its lasso makes a Select that a **Subtomogram refinement** or *
 artefact check, which compares each mode with the tilt series, defocus, depth, number of tilt images, viewing direction
 at the lowest tilt (where the missing wedge lies), pose fit, contrast scale and half set.
 
-On simulated tilt series (121 particles × 31 tilts at 6 Å per pixel, a domain moved by up to ±18 Å, noise three times
-the projections' standard deviation per pixel) the coordinates of mode 1 correlated with the true displacement at
-0.978 – 0.983 and the mode reproduced between the half sets (|cc| 0.66 – 0.75) with all tilts; from each particle's
-image nearest 0° alone the correlation was 0.45 – 0.65 and the mode did not reproduce (|cc| ≤ 0.07). Particles without
-heterogeneity gave no reproducible mode (largest |cc| 0.04 – 0.24 at noise 1 to 6). The wiki page lists the full
-set of measurements, and those on EMPIAR-10164 (the tutorial data), whose particles vary reproducibly with all their
-tilt images and not with one image each, part of it following the viewing geometry, which the artefact check reports.
-
 ## Place molecules
 
-**Place molecules** (`PlaceMolecules`, [wiki page](/docs/wiki/placemolecules)) draws the maps of particle sets at their
+**Place molecules** (`PlaceMolecules`, [wiki page](wiki/placemolecules.md)) draws the maps of particle sets at their
 poses in the tomograms they came from, as one 3D scene. *Particle sets* (`particles`) takes one or more jobs with
 poses: a **Subtomogram refinement**, a **Reconstruct subtomograms** job, a **Subtomogram 3D classification** (one
 molecule type per class, each with its class map; a class card gives one class) or 3D picks with poses. *Maps*
@@ -1785,10 +1776,7 @@ twice the screen's resolution, *Movie* a turn of the scene as WebM; both show th
 
 The job checks each placement (*Placement check*, `check`): the map, low-passed to the tomogram's voxel size, is
 correlated with the tomogram around each of up to 300 poses, and again at random rotations (same positions) and at
-random positions (same rotations). On the tutorial (TS_01, tomogram at 10 Å per voxel) the refined poses of 5,051
-particles gave a median r of 0.29 against 0.02 at random rotations. A **Subtomogram 3D classification** of these
-particles into two classes split them into 3,749 particles at r 0.38 and 1,302 particles at r 0.03, no better than
-random rotations: the second class holds particles that do not sit on the lattice. A type whose poses do not beat
+random positions (same rotations). A type whose poses do not beat
 random rotations is drawn where its poses put it; the job warns, and the page marks that type's row and the check line
 above the scene with the verdict, since its copies may look like correctly placed molecules in random orientations.
 
@@ -1807,10 +1795,12 @@ summed at their poses on each tomogram's grid and a label map with the type numb
 
 *Segmentation* (`segmentation`) adds surfaces of segmented structures: the membranes of a **Segment membranes** job, or
 label maps, masks and probability maps as .mrc files on a tomogram's grid (named after their tilt series; a probability
-map is cut at *Probability level*, `seg_level`). Each connected piece gets its own colour (or one colour per
+map is cut at *Probability level*, `seg_level`; a file with a larger voxel than the tomogram is taken as the tomogram
+binned by averaging blocks of voxels, or with `seg_grid` centred as a volume of its own with the tomogram's centre -
+the two differ by half a tomogram voxel at bin 2). Each connected piece gets its own colour (or one colour per
 segmentation), and every copy gets its distance to the nearest segmented voxel, which *colour by distance to membrane*
-shows. On the tutorial (five tomograms, the membranes of a **Segment membranes** job) the lattice class sat at a median
-of 75 Å from a membrane and the other class at 394 Å. scene.cxc opens the segmentation surfaces too (OBJ in ChimeraX's
+shows; on the tutorial (five tomograms, the membranes of a **Segment membranes** job) it separates the lattice, which
+sits on the membranes, from the other class. scene.cxc opens the segmentation surfaces too (OBJ in ChimeraX's
 frame of the tomogram).
 
 Single particles. **Place molecules** also takes 3D poses of single particles (a **3D refinement**, a **3D
@@ -1822,9 +1812,8 @@ pose with the particle's CTF and correlates it with the micrograph against the s
 mirrored, with the rotation transposed, with the other hand of the map and at random rotations. *Residual micrographs*
 (`residual`, on at most `residual_max` micrographs, at the pixel size `work_apix`) subtract every placed particle's
 projection, scaled to the micrograph, and the page shows the micrograph or its residual: particles that were not
-placed, and those never picked, stand out in the residual. On the RELION β-galactosidase tutorial (EMPIAR-10204, 24
-micrographs, 2,857 refined particles) the projections at the poses had a median r of 0.147 against at most 0.034 for
-every control.
+placed, and those never picked, stand out in the residual. On the RELION β-galactosidase tutorial (EMPIAR-10204) the
+projections at the refined poses correlated with the micrographs clearly better than every control.
 
 Which micrographs or tilt series a job uses is set by *Which micrographs / tilt series* (`series`): a number N takes the
 N with the most copies (all types counted, ties by name), names take those, empty or `all` takes every one. The default
@@ -1927,13 +1916,11 @@ makes. Each stage has ▶ / ❚❚ / ■ controls and an *auto* switch, as in a 
   job may therefore use half of the card's memory. A refinement round that keeps its images in host memory records
   them in the host-memory ledger, so that the other jobs size their memory around it.
 
-What to expect: on a replay of four tutorial tilt series (41 tilts each, one tilt every 10 s, one RTX 5090 shared by
-all jobs; motion correction at bin 2, tomograms at 10 Å, spheres picked at a fixed threshold, subtomograms at bin 2,
-C6 from the tutorial's reference) the first map came about 10 min after the first tilt, and a map on all 24,447
-particles about 4 min after the last tilt; the final round from the reference took about 3 min more. The final round
-agreed better with the deposited map EMD-4015 than the chained rounds of the collection (mean FSC between 25 and 12 Å
-0.33–0.40 against 0.15 in two replays). With *Settled after (s)* 30 s, a series' tomogram was ready 1–2 min after its
-last tilt.
+What to expect: on replays of four tutorial tilt series (one tilt every 10 s, one GPU shared by all jobs; motion
+correction at bin 2, tomograms at 10 Å, spheres picked at a fixed threshold, subtomograms at bin 2, C6 from the
+tutorial's reference) the first map came minutes after the first tilt series was complete, and a map on all particles
+minutes after the last tilt. The final round from the reference agreed better with the deposited map EMD-4015 than
+the chained rounds of the collection.
 
 ## When it goes wrong
 
@@ -1946,10 +1933,10 @@ last tilt.
 | few landmarks / large landmark halves | `fiducial_nm` (bead size), `search_a`; without gold, align again with picks (`picks`) |
 | tilts jump or show another area (lamellae) | the run log lists the tilts left out (`reject_tilts`); a series with more than half of its tilts left out is not aligned: check it, or leave it out (`exclude_series`) |
 | spheres missed | widen `radius_min_a` / `radius_max_a` so that the range brackets them; `shell_width_a` |
-| template matching finds few particles | finer `angle_step_deg` (10°); check the reference's symmetry and hand; reconstruct with `ctf` none |
+| template matching finds few particles | an `angle_step_deg` finer than the automatic step the log reports; check the reference's symmetry and hand; reconstruct with `ctf` none |
 | almost no picks in denoised or SIRT-weighted tomograms | `cutoff` auto or null (the cut-off from the search size assumes independent noise per voxel) |
 | a local refinement from good poses (another program's refinement) ends worse than its start | the local grid's step is close to one particle's precision, so the poses walk: reconstruct at the poses, or refine with small `sigma_angle_deg` / `sigma_origin_a` ([Local search from a good start](#local-search-from-a-good-start)) |
-| workstation runs out of RAM | extract with `layout` series (stacks read memory-mapped) |
+| workstation runs out of RAM | stacks larger than a quarter of the free host memory are read memory-mapped in either `layout`; run fewer jobs at once |
 | one half set drifts as a whole | small data sets: compare poses within each half set |
 | particles lost after re-extraction | duplicates are left out of later extractions from a refinement; particles it rejected by `drop_frac` are cut again with `include_dropped` (on by default; off, the rejections compound, and the next refinement's summary warns) |
 

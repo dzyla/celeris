@@ -1,0 +1,314 @@
+{
+  "study": "internal int8 + zstd compact micrographs (micstore.py)",
+  "date": "2026-12-19",
+  "machine": "local 32-core workstation with an RTX 5090 and local NVMe; NFS is a mount of a hard-disk file server (55 MB per s); chains ran on an RTX PRO 4000 Blackwell of the file server",
+  "arguments": {
+    "case": "M1-M5",
+    "mics": "<private>",
+    "n": 12,
+    "divisors": "4,8,16,32",
+    "script": "<private>"
+  },
+  "sets": {
+    "M1": "lab set, 0.66 A/px",
+    "M2": "lab set, 1.07 A/px",
+    "M3": "lab set, 0.66 A/px",
+    "M4": "beta-galactosidase, 0.885 A/px",
+    "M5": "T20S proteasome, 1.315 A/px (public tutorial set)"
+  },
+  "micrographs": 60,
+  "mrc": "float16, what MotionCtf writes (4092 x 5760 = 47 MB; 3838 x 3710 = 27 MB)",
+  "size_vs_float16_mrc": {
+    "zstd3 of float16": 1.33,
+    "byte shuffle + zstd3": 1.48,
+    "zstd3 of float32 (vs float16 size)": 1.08,
+    "int16 step s/256 shuffled": 1.49,
+    "int8 D4": 3.67,
+    "int8 D8": 3.11,
+    "int8 D16": 2.62,
+    "int8 D16 range": [
+      2.55,
+      2.96
+    ],
+    "int8 D16 per set": {
+      "M1": 2.6,
+      "M2": 2.61,
+      "M3": 2.65,
+      "M4": 2.62,
+      "M5": 2.6
+    },
+    "int8 D16 vs float32 MRC": 5.23,
+    "D16 zstd level 1/3/19": [
+      2.62,
+      2.62,
+      2.62
+    ],
+    "D16 entropy bound": 2.64,
+    "D16 delta along x": 2.43,
+    "per-tile offsets": "no gain (2.611 vs 2.612 on 4 micrographs)"
+  },
+  "error": {
+    "rms error / noise std": {
+      "D4": 0.0698,
+      "D8": 0.0349,
+      "D16": 0.0179
+    },
+    "error / power per shell (shells 1-9 of 10, mean; max over files)": {
+      "D16": [
+        0.00034,
+        0.00088
+      ],
+      "D8": [
+        0.0013,
+        0.0013
+      ]
+    },
+    "shell 0 (below 0.05 Nyquist, Thon rings) max": {
+      "D16": 2.1e-07,
+      "D8": 4e-07
+    },
+    "exceptions": "at most 0.1 % of pixels by rule; 1 on the speed-test micrograph"
+  },
+  "binned_D16": {
+    "bin2": 2.58,
+    "bin4": 2.53,
+    "bin8": 2.43,
+    "unit": "x of float16 size of that bin"
+  },
+  "speed_nvme_40_files_ms": {
+    "mrc_f16_file_read": 41.5,
+    "mrc_f16_to_cpu_f32": 91.9,
+    "mrc_f16_to_gpu_f32": 69.5,
+    "m8z_file_read": 15.4,
+    "m8z_cpu_decode": 60.7,
+    "m8z_gpu_decode": 25.3,
+    "gpu_dequantise": 0.35,
+    "h2d_int8": 1.0,
+    "h2d_float16": 2.0,
+    "zstd_decode_MBps_8_threads": 3766,
+    "zstd_decode_MBps_1_thread": 1661
+  },
+  "speed_nfs_hdd_server_ms": {
+    "mrc_f16_cold_first_read": 854,
+    "mrc_f16_second_read": 905,
+    "m8z_to_gpu": 277,
+    "note": "bandwidth-bound at 55 to 65 MB per s; 1000 files 14 min against 4.6 min"
+  },
+  "encode_ms": {
+    "cpu_encode": 600,
+    "write_total_with_zstd_and_file": 1400,
+    "float16_mrc_write": 300
+  },
+  "downstream_T20S_20_micrographs": {
+    "ctf": {
+      "D16": "defocus identical, fit resolution max 4e-5 A",
+      "D8": "identical",
+      "D4": "see M sets"
+    },
+    "deep_pick": {
+      "orig": 15860,
+      "D16": 15854,
+      "D8": 15858,
+      "D4": 15859,
+      "matched_D16": 0.9994,
+      "matched_D8": 0.9979
+    },
+    "blob_pick": {
+      "orig": 22534,
+      "D16": 22724,
+      "D8": 22650,
+      "D4": 22660,
+      "matched_of_orig_D16": 0.9571,
+      "matched_of_orig_D8": 0.972
+    },
+    "template_match": "2 picks in every arm (not informative)",
+    "extracted_images": {
+      "D16": {
+        "n": 905,
+        "cc_median": 0.9985,
+        "rms_diff_over_std_median": 0.054
+      },
+      "D8": {
+        "cc_median": 0.9947,
+        "rms_diff_over_std_median": 0.103
+      },
+      "note": "both stacks are int8-zstd themselves; matched by position within 1 A"
+    },
+    "class2d_K20_mean_res_a": {
+      "orig": 9.835,
+      "D16": 9.865,
+      "D8": 9.395
+    },
+    "refine3d_D7_tight_a_own_picks": {
+      "orig": 3.581,
+      "orig_repeat": 3.581,
+      "D16": 3.699,
+      "D8": 3.699,
+      "D4": 3.699
+    },
+    "refine3d_D7_headline_a_own_picks": {
+      "orig": 3.58,
+      "orig_repeat": 4.06,
+      "D16": 3.74,
+      "D8": 4.06,
+      "D4": 3.78,
+      "note": "the headline flips between the tight-mask value and the unmasked fallback for the same maps"
+    },
+    "refine3d_D7_tight_a_same_picks": {
+      "orig_seed0": 3.699,
+      "orig_seed1": 3.659,
+      "D16_seed0": 3.782,
+      "D16_seed1": 3.782
+    },
+    "note": "a repeat of the identical job gives identical maps (tight 3.581 both); a re-extraction of the same picks or another half split moves the tight resolution by 0.04-0.12 A"
+  },
+  "downstream_lab_sets_6_micrographs": {
+    "M1": {
+      "D16": {
+        "deep_pick": [
+          118,
+          117,
+          0.9915
+        ],
+        "blob": [
+          271,
+          270,
+          0.9926
+        ],
+        "template_match": [
+          211,
+          217,
+          0.986
+        ],
+        "defocus_v_max_step_a": 20
+      },
+      "D4": {
+        "deep_pick": [
+          118,
+          118,
+          0.975
+        ],
+        "blob": [
+          271,
+          273,
+          0.985
+        ],
+        "template_match": [
+          211,
+          208,
+          0.943
+        ]
+      }
+    },
+    "M2": {
+      "D16": {
+        "deep_pick": [
+          2260,
+          2260,
+          0.995
+        ],
+        "blob": [
+          889,
+          884,
+          0.99
+        ]
+      },
+      "D4": {
+        "deep_pick": [
+          2260,
+          2255,
+          0.978
+        ],
+        "blob": [
+          889,
+          875,
+          0.97
+        ]
+      }
+    },
+    "M3": {
+      "D16": {
+        "deep_pick": [
+          802,
+          808,
+          0.996
+        ],
+        "blob": [
+          453,
+          746,
+          0.989
+        ],
+        "note": "the blob picker's automatic threshold moved: 60 % of its picks matched"
+      },
+      "D4": {
+        "deep_pick": [
+          802,
+          799,
+          0.969
+        ],
+        "blob": [
+          453,
+          482,
+          0.965
+        ]
+      }
+    },
+    "M4": {
+      "D16": {
+        "deep_pick": [
+          2051,
+          2051,
+          0.998
+        ],
+        "blob": [
+          1562,
+          1569,
+          0.997
+        ]
+      },
+      "D4": {
+        "deep_pick": [
+          2051,
+          2047,
+          0.991
+        ],
+        "blob": [
+          1562,
+          1589,
+          0.971
+        ],
+        "fit_res_max_diff_a": 0.107
+      }
+    },
+    "format": "[n orig, n arm, share of orig's picks within 24 A of an arm pick]"
+  },
+  "not_run": "D4 same-picks refinement (job stuck behind a stopped run); a third split seed; non-DW, ice, tilt images",
+  "refine_six_splits_case_M1": {
+    "metric": "resolution_tight_a",
+    "splits": 6,
+    "orig": [
+      3.659,
+      3.659,
+      3.74,
+      3.544,
+      3.74,
+      3.74
+    ],
+    "D16": [
+      3.699,
+      3.699,
+      3.74,
+      3.699,
+      3.74,
+      3.366
+    ],
+    "D8": [
+      3.74,
+      3.74,
+      3.74,
+      3.544,
+      3.581,
+      3.699
+    ]
+  }
+}

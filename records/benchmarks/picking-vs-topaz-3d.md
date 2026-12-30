@@ -1,7 +1,7 @@
 # Trained on the same labels: DeepPick or Topaz, judged by the 3D map
 
 Post-fix status (2026-11-27): the Refine3D band means, resolutions and verdicts predate the 2026-11-25 refinement mask
-fix (1767a42a); not rerun (record postfix-rerun, section J).
+fix (1767a42a); not rerun (record postfix-rerun-2026-11-27, section J).
 
 Question: trained on the same particle labels, which picker gives the better map, Celeris DeepPick
 or Topaz (Bepler et al. 2019, whose authors report Topaz as the better picker)? The design follows Topaz's own
@@ -9,8 +9,8 @@ tutorial for Topaz, Celeris's defaults for DeepPick, and gives both the same lab
 Whatever the result, it is reported. No default is changed by this record.
 
 Code: `scripts/picking/h2h.py` (subcommands `labels`, `topaz`, `deeppick`, `down`, `score3d`; usage in the docstring).
-Records `records/data/picking-vs-topaz-3d-two-draws.json` (first results) and
-`records/data/picking-vs-topaz-3d.json` (three-draw follow-up) (no paths, cases by ID). This protocol was committed
+Records `records/data/picking-vs-topaz-3d-two-draws-2026-11-19.json` (first results) and
+`records/data/picking-vs-topaz-3d-2026-11-19.json` (three-draw follow-up) (no paths, cases by ID). This protocol was committed
 before any run (its commit is named in Results).
 
 ## Cases
@@ -97,7 +97,7 @@ max(s, 0.005) and its mean resolution is not coarser by more than 0.05 A; otherw
 64 arms (4 cases x 2 programs x 2 budgets x 2 draws x 2 operating points), each refined twice. Pickers on one
 workstation (RTX PRO 4000 Blackwell per process); downstream on a GPU cluster (<host>) (RTX 4500 Ada / RTX A5000; 8 arms that
 failed on one node with "CUDA-capable device busy or unavailable" were run again on other nodes, unchanged). Record
-`records/data/picking-vs-topaz-3d-two-draws.json` (these 64 arms: picks, recall / precision before and after 2D,
+`records/data/picking-vs-topaz-3d-two-draws-2026-11-19.json` (these 64 arms: picks, recall / precision before and after 2D,
 class selection, both refinements' particles, resolution, map-model FSC 0.5, bands, times).
 
 Per case: draw means (two label draws) of the primary band (map-model FSC mean over the case's band, model mask);
@@ -185,7 +185,7 @@ run through it, with and without 2D. Candidates, all Refine3D without 2D on the 
 - R3: R1 and R2 together;
 - R4: InitialModel (defaults, C1) from the reference particles, its map as the start (Refine3D's default start), mask
   diameter as R2.
-Valid = map-model band (12 - 7 A) >= 0.30 and map-model FSC 0.5 within 2 x the reported resolution. The first
+Valid = map-model band (12 - 7 A) >= 0.30 and map-model FSC 0.5 within 2 x the reported resolution (todo S1). The first
 valid route in the order R1, R2, R3, R4 (least change first) is used for every pk_h3 arm; if none is valid, pk_h3 stays
 "no valid map" and is reported so. The R0 - R4 numbers are recorded.
 
@@ -236,7 +236,7 @@ says (below).
 ## Follow-up results: three draws (2026-11-19; commits 72cb99c9, e53ef9e2, code 159ae029 + report)
 
 Downstream arms of pk_d1, pk_h1, pk_h2 (3 draws x 2 budgets x 2 programs x 2 operating points: 72 arms), each refined
-with and without 2D; record `records/data/picking-vs-topaz-3d.json` (three-draw version: these 72 arms with
+with and without 2D; record `records/data/picking-vs-topaz-3d-2026-11-19.json` (three-draw version: these 72 arms with
 their pick-level numbers, and pk_h3c's pick-level numbers only - its arms were not refined). Three-draw means of the band; spread = largest draw range over a case's arms.
 
 | case | refinement | spread | 200 own DP / TZ | 200 matched DP / TZ | 1000 own DP / TZ | 1000 matched DP / TZ | verdict |
@@ -279,3 +279,30 @@ micrograph, TZ 0.74 - 1.33 s (preprocess + extract).
 
 pk_h3 is dropped from the 3D comparisons until a model matching this data exists; the panel set now
 carries the corrected pixel (picking-vs-cryosparc.md, "pk_h3 re-run at the correct pixel").
+
+## Repeat at 1cfcef747 (records/data/picking-vs-topaz-3d-044.json)
+
+Campaign row 35 at 1cfcef747 (0.4.4): cluster job 96770, one RTX 4500 Ada of a cluster node shared with other jobs. DeepPick
+was trained again at its defaults on the same three label draws (200 and 1,000 labels) of the four sets and picked
+again; Topaz's picks are those of the record (topaz-em 0.3.20, not picked again). Both programs' picks went through
+Extract, the 2D rule and Refine3D at this commit, on D1, N1 and N2 (pk_h3c: picks only, as in the record). The data file
+keeps the record's layout: per case the pick level (DeepPick's rows from this run, Topaz's from the record), the arms
+and the verdict of the pre-registered rule over the three draws.
+
+Pick level, precision at the matched count (DeepPick 200 / 1,000 labels against Topaz): D1 0.781 / 0.796 against
+0.775 / 0.784 (record: DeepPick 0.769 / 0.781); N1 0.729 / 0.763 against 0.734 / 0.754; N2 0.762 / 0.810 against
+0.664 / 0.674; N3 0.689 / 0.730 against 0.665 / 0.663. DeepPick's training (181-279 s) and picking (0.20-0.33 s per
+micrograph) times of this run come from a shared cluster GPU, not the record's workstation, and are not compared with
+Topaz's.
+
+| Set (band) | With 2D: spread; DeepPick minus Topaz per cell (200 own, 200 matched, 1,000 own, 1,000 matched); verdict | Without 2D: spread; differences; verdict |
+|---|---|---|
+| D1 (6-4 Å) | 0.3575; +0.082, +0.053, -0.010, -0.106; level | 0.0142; +0.006, +0.021, +0.013, +0.021; level (DeepPick better in the two matched cells) |
+| N1 (4.5-3.0 Å) | 0.1361; -0.050, -0.024, -0.051, +0.028; level | 0.0086; -0.008, +0.012, -0.011, +0.011; mixed (DeepPick 2 cells, Topaz 1) |
+| N2 (8-4.5 Å) | 0.0135; +0.022, +0.037, +0.022, +0.048; DeepPick (4 cells) | 0.0215; +0.021, +0.047, +0.033, +0.048; DeepPick (3 cells) |
+
+Against the record's three-draw verdict: N2 after 2D classification (the primary endpoint) changes from level (2 cells
+past a spread of 0.027) to DeepPick better (4 cells past 0.0135); N1 without 2D, Topaz is better in one own-threshold
+cell instead of two; D1 without 2D, DeepPick is better in the two matched cells (still level by the rule). With only the
+first two draws, D1 without 2D would have been "DeepPick" (3 cells past a spread of 0.0107), and the verdicts after 2D
+classification would have been the same.

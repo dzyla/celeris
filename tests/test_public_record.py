@@ -55,6 +55,15 @@ def test_placeholders_and_repository_files_are_not_leftovers():
     assert sorted(w for w, _ in leftovers(rec)) == [".other", ".where"]
 
 
+def test_files_a_release_does_not_ship_are_leftovers():
+    """internal/ is export-ignored: a record citing a file there passes in the development tree but names a file the
+    release tree has not (the public test run failed on such a record)."""
+    from public_record import leftovers
+    rec = dict(harness="internal/docs/release-records.md (its rules)", ci=".github/workflows/tests-self-hosted.yml",
+               page="records/README.md")
+    assert sorted(w for w, _ in leftovers(rec)) == [".ci", ".harness"]
+
+
 def test_units_and_relion_job_paths_are_not_paths():
     from public_record import pathlike
     assert not pathlike("the header gives 1.000 A/px (particles 0.870 Å/px), 65.53 e/A2")
@@ -139,3 +148,43 @@ def test_repository_files_may_be_cited():
     rec = {"protocol": "records/benchmarks/residue-trim.md", "a": "/srv/data/x.mrc",
            "b": "~/proj/run.star", "c": "records/benchmarks/../../etc/passwd", "d": "records/benchmarks/no-such-file.md"}
     assert [k for k, _ in leftovers(rec)] == [".a", ".b", ".c", ".d"]
+
+
+def test_web_addresses_are_not_paths():
+    """In a record's results a web address is a public source (a price quote, a vendor page), not a place on a machine;
+    a path written beside it still is. A script argument that is an address stays <private> (it can name a host)."""
+    from public_record import leftovers, pathlike, public_arguments
+    assert not pathlike("https://rtx.live/gpus/rtx-a6000", web=True)
+    assert not pathlike("eBay listing, http://www.example.com/p/N82E16888892001?x=1 (3 lowest asks)", web=True)
+    assert pathlike("https://example.com/a and /srv/data/x.mrc", web=True) and pathlike("file:///srv/data/x.mrc", web=True)
+    assert leftovers({"src": ["https://example.com/a/b", "ftp://host/x.mrc"]}) == [(".src[1]", "ftp://host/x.mrc")]
+    assert pathlike("http://localhost:8765/project") and public_arguments({"url": "http://localhost:8765/p"}) == {"url": "<private>"}
+
+
+def test_an_address_of_a_machine_is_still_a_leftover():
+    """Only addresses of public sites are exempt: one naming a machine (no dotted host, an IP address, localhost, a
+    .local name, a port), carrying a user or password, or holding a path in its query is reported as a leftover."""
+    from public_record import leftovers, pathlike, public_web
+    for url in ("http://labhost:8765/project?root=/srv/proj", "http://192.0.2.10:8765/x", "http://[::1]:8765/p",
+                "http://localhost:8080/home/u/raw.mrc", "https://lab.local/p", "https://example.org:8443/p",
+                "https://user:pw@example.org/x", "https://example.org/x?file=/home/user/data.mrc",
+                "https://example.org/x?f=%2Fsrv%2Fx.mrc", "https://example.org/x?f=C:\\data\\x.mrc",
+                "http://localhost./", "http://lab.local./x", "http://[v1.a.b]/", "https://example.org/?f=%5C%5Csrv%5Cshare",
+                "https://example.org/?f=~/x.mrc", "http://0x7f.0.0.1/", "https://example.org/?f=../data/x",
+                "https://example.org/view?file=data/run.mrc"):
+        assert not public_web(url), url
+        assert pathlike(url, web=True), url
+        assert leftovers({"src": url}) == [(".src", url)], url
+    for url in ("https://github.com/owner/repo/blob/v1/docs/x.md", "https://www.ebi.ac.uk/empiar/EMPIAR-10204/",
+                "http://www.example.com/p/N82E16888892001?x=1", "https://example.org/?q=~foo",
+                "https://example.org/?q=a%26%2Fb"):
+        assert public_web(url) and not pathlike(url, web=True), url
+
+
+def test_a_long_sentence_is_reported_not_a_crash():
+    """A path-like string longer than the file system allows for a name (a note of several sentences) is a leftover to
+    report: checking it as a repository file must not raise OSError (ENAMETOOLONG)."""
+    from public_record import in_repo, leftovers
+    note = "rerun at the release code; " * 20 + "records/benchmarks/initialmodel-runs.md has the arms"
+    assert len(note) > 300 and not in_repo(note)
+    assert leftovers({"note": note}) == [(".note", note)]

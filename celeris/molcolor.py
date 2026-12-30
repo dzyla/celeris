@@ -60,31 +60,47 @@ def formal_charges(resname, name, chain, resseq, his: float = 0.0, xyz=None) -> 
     (O and OXT -0.5 each) only when the model has its OXT atom and nothing is bonded to its C (NME, NH2). A chain
     that starts later or ends without OXT is taken as cut short (a truncated model, a missing tail) and left neutral.
     Ligands other than the ions in ION_CHARGES carry no charge."""
-    rn = np.char.upper(np.char.strip(np.asarray(resname).astype(str)))
-    an = np.char.upper(np.char.strip(np.asarray(name).astype(str)))
-    ch = np.asarray(chain).astype(str)
-    rs = np.asarray(resseq).astype(str)
+    import pandas as pd
+
+    def factor(v, upper=False):                     # (codes, distinct values: a hash table, not a sort of strings)
+        codes, u = pd.factorize(np.asarray(v).astype(str), sort=True)
+        u = np.asarray(u).astype(str)
+        return codes.astype(np.int64), (np.char.upper(np.char.strip(u)) if upper else u)
+    rc, ru = factor(resname, True)
+    ac, au = factor(name, True)
+    rn, an = ru[rc], au[ac]
+    cinv, cnames = factor(chain)
+    sc, su = factor(resseq)
+    rs = su[sc]
     X = None if xyz is None else np.asarray(xyz, np.float64)
     n = len(rn)
     q = np.zeros(n, np.float64)
-    for i in range(n):
-        r, a = rn[i], an[i]
+    if not n:
+        return q
+    # side chains and phosphates: per distinct (residue, atom) name pair, then spread to the atoms (a Python loop over
+    # every atom took seconds on a 2.4-million-atom capsid)
+    pk, inv = np.unique(rc * len(au) + ac, return_inverse=True)
+    per = np.zeros(len(pk), np.float64)
+    for k, code in enumerate(pk.tolist()):
+        r, a = str(ru[code // len(au)]), str(au[code % len(au)])
         v = SIDE_CHARGES.get((r, a))
         if v is not None:
-            q[i] = v
+            per[k] = v
         elif r == "HIS" and a in ("ND1", "NE2"):
-            q[i] = his / 2.0
+            per[k] = his / 2.0
         elif r in NUCLEIC and a in PHOSPHATE:
-            q[i] = -0.5
+            per[k] = -0.5
+    q[:] = per[inv.reshape(-1)]
     # single-atom ion residues
-    keys = np.char.add(np.char.add(ch, "|"), rs)
-    _, first, counts = np.unique(keys, return_index=True, return_counts=True)
-    for f, c in zip(first, counts):
-        if c == 1 and rn[f] in ION_CHARGES:
+    _, first, kinv, counts = np.unique(cinv * len(su) + sc, return_index=True, return_inverse=True, return_counts=True)
+    kid = kinv.reshape(-1)                            # (each atom's residue as a number: comparisons by integer)
+    for f in first[counts == 1]:
+        if rn[f] in ION_CHARGES:
             q[f] = ION_CHARGES[rn[f]]
     # protein termini, per chain in file order
-    prot = np.isin(rn, list(AMINO))
-    caps = np.isin(rn, list(CAPS))
+    prot = np.isin(ru, list(AMINO))[rc]
+    caps = np.isin(ru, list(CAPS))[rc]
+    trees = {}                                       # atom name -> (its atoms, a k-d tree of their places)
 
     def closed(i, names, neighbour):
         """Atom i (a terminal N or C) bonded to another residue: with coordinates, an atom of that name in another
@@ -92,23 +108,35 @@ def formal_charges(resname, name, chain, resseq, his: float = 0.0, xyz=None) -> 
         them, the residue next to it in the file (neighbour: its atoms) is a cap."""
         if X is None:
             return bool(len(neighbour)) and bool(caps[neighbour].all())
-        other = np.isin(an, list(names)) & (keys != keys[i])
-        return bool(other.any()) and bool((((X[other] - X[i]) ** 2).sum(-1) < PEPTIDE_BOND ** 2).any())
+        nm = tuple(names)
+        if nm not in trees:
+            from scipy.spatial import cKDTree
+            w = np.flatnonzero(np.isin(au, list(names))[ac] & np.isfinite(X).all(1))     # (a NaN place bonds nothing)
+            trees[nm] = (w, cKDTree(X[w]) if len(w) else None)
+        w, t = trees[nm]
+        if t is None or not np.isfinite(X[i]).all():
+            return False
+        near = w[np.asarray(t.query_ball_point(X[i], PEPTIDE_BOND), int)]
+        near = near[kid[near] != kid[i]]
+        return bool(len(near)) and bool((((X[near] - X[i]) ** 2).sum(-1) < PEPTIDE_BOND ** 2).any())
 
     def number(s):
         m = re.match(r"\s*(-?\d+)", s)
         return int(m.group(1)) if m else None
-    for c in dict.fromkeys(ch[prot].tolist()):
-        idx = np.nonzero(prot & (ch == c))[0]
+    # each chain's atoms in file order (one stable sort; a pass over every atom per chain was minutes on 1,356 chains)
+    order = np.argsort(cinv, kind="stable")
+    bounds = np.searchsorted(cinv[order], np.arange(len(cnames) + 1))
+    for c in pd.unique(cinv[prot]).tolist():        # (the chains in file order of their first amino acid)
+        inchain = order[bounds[c]:bounds[c + 1]]
+        idx = inchain[prot[inchain]]
         if not len(idx):
             continue
-        inchain = np.nonzero(ch == c)[0]
-        r0, r1 = keys[idx[0]], keys[idx[-1]]
-        at0, at1 = idx[keys[idx] == r0], idx[keys[idx] == r1]
+        r0, r1 = kid[idx[0]], kid[idx[-1]]
+        at0, at1 = idx[kid[idx] == r0], idx[kid[idx] == r1]
         before = inchain[inchain < at0[0]]
         after = inchain[inchain > at1[-1]]
-        prev = before[keys[before] == keys[before[-1]]] if len(before) else before       # (the residue just before)
-        nxt = after[keys[after] == keys[after[0]]] if len(after) else after
+        prev = before[kid[before] == kid[before[-1]]] if len(before) else before       # (the residue just before)
+        nxt = after[kid[after] == kid[after[0]]] if len(after) else after
         # N-terminus: evidently the chain's own start (its amine hydrogens H1 / H2 / H3, or numbered 1 or lower: a
         # construct's own numbering from 1, a tag before it), and not closed; a chain whose model starts later is
         # taken as cut short and left neutral

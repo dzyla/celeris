@@ -252,6 +252,14 @@ def test_dashboard_endpoints(tmp_path, helix):
     assert "lines" in ixd and "families" in ixd and ixd["group"] == "consensus"
     assert any(f.startswith("index_") for f in os.listdir(hs.cache_dir(c2)))
     assert c.get("/api/project/helspectra/index", params={"job": c2.name, "rise_min": 9, "rise_max": 5}).status_code == 400
+    # a request's numbers are bounded: a rise window or point groups past what a helix has, a group the spectra do
+    # not hold (a 500 before) and values that are no numbers answer 400, and nothing is computed or cached for them
+    cached = sorted(os.listdir(hs.cache_dir(c2)))
+    for bad in (dict(rise_max=5000), dict(rise_min=0.01), dict(point_group="search"), dict(point_group="C99"),
+                dict(group=99), dict(group=-1), dict(radius=-5), dict(res="nan"), dict(rise_max="inf")):
+        q = c.get("/api/project/helspectra/index", params=dict({"job": c2.name, "rise_min": 5, "rise_max": 60}, **bad))
+        assert q.status_code == 400, (bad, q.status_code, q.text[:200])
+    assert sorted(os.listdir(hs.cache_dir(c2))) == cached
     # then_refine's lattice route (a C1 map coarser than 10 A, an index): the index's segments from the lattice, once
     import torch
     from celeris import helsearch as hsr

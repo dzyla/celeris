@@ -1,30 +1,62 @@
 # RefineModel against Phenix on a random EMDB / PDB draw
 
-RefineModel ([refinemodel](wiki/refinemodel.md)) and `phenix.real_space_refine` 1.21.2 were run on 36 single-particle
-EMDB / PDB pairs at 1.8 - 4.5 Å, drawn at random by a rule that, like the list and the analysis, was fixed before any of
-these entries was refined. RefineModel's defaults were frozen for the draw, so its first run (the **test run**) is a
-test. Four defaults of RefineModel jobs were set afterwards, partly from what this set showed; the **rerun** with them
-on the same 36 pairs is a development result, not a test. Two later tests drew new entries after the defaults were
-frozen again: the held-out test (records/benchmarks/model-refine-heldout.md; Phenix 2.1, free FSC 0.552 against 0.490
-from AlphaFold DB starts; with this release's defaults, records/benchmarks/model-refine-heldout-v040.md: 0.555 against
-0.490, median paired difference +0.044, 95 % interval +0.027 to +0.069, at rms bonds 0.0044 - 0.0051 Å and angles
-0.87 - 0.88° against Phenix's 0.0034 - 0.0040 Å and 0.74 - 0.78°) and a benchmark of 19 EMDB entries (records/benchmarks/model-benchmark.md; at or above Phenix
-2.1 on 15 of 18 entries).
+## RefineModel at its defaults: the comparisons of the Celeris 0.4.4 manuscript
 
-The comparison at this release's defaults is records/benchmarks/e4-matched-geometry-rc2.md: on 16 EMDB entries
-refined against one half map and scored against the other, a median paired free-half-map FSC difference of +0.041
-(95 % interval +0.024 to +0.081, higher on 16 of 16) against phenix.real_space_refine 2.1 at both programs' defaults,
-at median MolProbity angle and bond deviations of 0.86° and 0.0047 Å against 0.83° and 0.0037 Å, and +0.021 (+0.011 to
-+0.079) with the geometry matched to Phenix's (15 of 16 entries). On the same 16 entries Servalcat 0.4.142, run on the
-same half map, fitted the free half map better (records/benchmarks/e4-servalcat-matched-geometry.md: -0.030, 95 %
-interval -0.039 to -0.023, at both programs' defaults; -0.026, -0.032 to -0.016, at Servalcat's geometry), with a larger
-work - free gap on all 16 entries and looser geometry (median Rama-Z -5.99 against -0.27 at the defaults). The runs below used the restraint library and
-weight-trial limits RefineModel had when they ran (geostd's restraints, an angle limit of 1.0°); their geometry
-numbers describe those settings.
+The comparisons of RefineModel ([refinemodel](wiki/refinemodel.md)) at its defaults with other programs are those of
+the Celeris 0.4.4 manuscript (Supplementary Note 5; the model benchmark in Supplementary Note 20). Every model was
+scored by the same external validators (Phenix 2.1-6048 and the Q-score of cctbx); the free FSC is the masked
+model-map FSC against the half map not used in refinement, averaged from 1/(2d) to 1/d.
 
-## Summary
+- **At both programs' defaults, 16 EMDB entries** (the 19 entries of the model benchmark,
+  [model-benchmark](../records/benchmarks/model-benchmark.md), less two whose half maps have the other hand than the full
+  map, excluded in advance, and one that Phenix did not run), refined against half map 1 and scored against half map 2:
+  RefineModel's models had the higher free FSC on all 16 entries (median paired difference +0.066, 95 % bootstrap
+  interval +0.049 to +0.114) against `phenix.real_space_refine` 2.1, at a median r.m.s. angle deviation of 0.78°
+  against 0.83°, bonds of 0.0039 Å against 0.0037 Å and a clashscore of 1.9 against 9.9. The difference between the
+  work and the free FSC was larger for RefineModel on all 16 entries (median paired difference +0.022, +0.015 to
+  +0.042). With the geometry matched to Phenix's under a protocol committed before the runs, 15 of the 16 entries
+  matched, and RefineModel's free FSC was higher on all 15 (median difference +0.052, +0.033 to +0.099; work minus free
+  FSC again larger, +0.018, +0.011 to +0.039). One RefineModel run at its defaults took a median of 100 s on one RTX
+  A5000 GPU with 4 CPU cores of an otherwise idle node, and one Phenix run 248 s with 8 CPU cores of a workstation
+  shared with other jobs (different machines, not a controlled comparison). The protocol and the Phenix runs are in
+  the [matched-geometry record](../records/benchmarks/e4-matched-geometry-2026-11.md).
+- **Held-out test, 36 EMDB / PDB pairs** drawn by a rule fixed before any entry was refined
+  ([model-refine-heldout](../records/benchmarks/model-refine-heldout.md); 35 entries with paired runs, 162 runs
+  compared): from AlphaFold DB starts refined against half map 1, the free FSC was 0.587 for RefineModel and 0.491 for
+  Phenix 2.1 (median paired difference +0.094, +0.057 to +0.126, 32 runs on 32 entries); on the 24 starts within 3 Å of
+  the deposited model (a subset chosen after the results) the median difference was +0.059. RefineModel's bond and angle
+  deviations were 1.0 - 1.2 and 1.0 - 1.1 times Phenix's, and its work minus free FSC was larger by 0.030 (0.015 to
+  0.052), on 31 of 32 runs.
+- **Servalcat 0.4.142 on the same 16 entries** (a comparison made after the protocol's results; the Servalcat runs as in
+  [e4-servalcat-matched-geometry](../records/benchmarks/e4-servalcat-matched-geometry.md)): no difference in the free
+  FSC was detected (median paired difference -0.0034, -0.0112 to +0.0073); the difference between work and free FSC was
+  smaller for RefineModel (-0.0138, -0.0153 to -0.0090; larger on 1 of 16 entries), with a median Rama-Z of 0.31
+  against -5.99.
+- **Two sets of 40 EMDB entries drawn by hash** under protocols written before each draw
+  ([first set](../records/benchmarks/blind-refinemodel-2026-12.md),
+  [second set](../records/benchmarks/blind-refinemodel-2.md); the runs of Celeris were made after the
+  registered scoring, so neither result is blind). From the perturbed, noisy and AlphaFold DB starts, the free FSC was
+  higher than Phenix's by +0.071, +0.068 and +0.150 (higher on 35 of 35, 33 of 34 and 33 of 33 entries) on the first
+  set and by +0.058, +0.047 and +0.073 on the second; against Servalcat the differences were -0.013 (-0.026 to -0.004),
+  -0.024 (-0.040 to -0.015) and -0.003 (-0.008 to +0.016) on the first set and -0.010, -0.014 and +0.004 on the second.
+- **Model benchmark, 19 EMDB entries** ([model-benchmark](../records/benchmarks/model-benchmark.md)): RefineModel met
+  the pass rule fixed before the runs on 16 of 18 entries.
 
-- **Test run, frozen defaults.** RefineModel finished 100 of 100 runs and Phenix 84 of 100. On the 58 full-map runs
+## A development study: 36 random pairs against phenix.real_space_refine 1.21.2
+
+The rest of this page records a development study of RefineModel against `phenix.real_space_refine` 1.21.2 on 36
+single-particle EMDB / PDB pairs at 1.8 - 4.5 Å, drawn at random by a rule that, like the list and the analysis, was
+fixed before any of these entries was refined. It ran with the RefineModel settings of that study (among them geostd's
+restraint targets and standard deviations and a weight-trial angle limit of 1.0°), not with the job's defaults, so its
+numbers describe those settings and are not comparable with the values above. Its record is this page, the script
+`scripts/modelrefine_benchmark.py` and the draw in `tests/data/modelrefine_benchmark.json`. RefineModel's settings were
+frozen for the draw, so its first run (the **test run**) is a test. Four defaults of RefineModel jobs were set
+afterwards, partly from what this set showed; the **rerun** with them on the same 36 pairs is a development result,
+not a test.
+
+### Summary of the development study
+
+- **Test run, frozen settings.** RefineModel finished 100 of 100 runs and Phenix 84 of 100. On the 58 full-map runs
   both finished, RefineModel had the higher CC_mask (median 0.802 against 0.790; better in 34, worse in 22), a lower
   MolProbity score (1.29 against 2.02), clash score (3.8 against 9.0) and rotamer-outlier share (0.26 against 1.80 %),
   in a median 37 s on one GPU against 403 s on 8 CPU cores. Phenix had the higher Q-score in 43 of 58 runs (RefineModel
@@ -32,11 +64,11 @@ numbers describe those settings.
   against 0.21 %) and tighter bonds and angles, and at 1.8 - 2.5 Å fitted the map better (CC_mask 0.874 against 0.848,
   Q 0.696 against 0.654). Against the half map neither program saw, RefineModel was higher in 20 of 26 runs (FSC 0.664
   against 0.644); all six exceptions are at 1.8 - 2.5 Å.
-- **Rerun at the current defaults (development result).** CC_mask 0.837 against Phenix's 0.790 (better in 46 of 58),
+- **Rerun with the four later defaults (development result).** CC_mask 0.837 against Phenix's 0.790 (better in 46 of 58),
   Q 0.449 against 0.437, MolProbity score 1.42 against 2.02; at 1.8 - 2.5 Å CC_mask 99.5 % and Q 99.1 % of Phenix's.
   The geometry as MolProbity reads it is looser than Phenix's (bonds 0.0083 Å and angles 1.25° against 0.0040 Å and
   0.80°), and rotamer outliers rose to 1.29 % (Phenix 1.80 %).
-- **What the new defaults gain on unseen data is small.** Refined against one half map and scored against the other,
+- **What the four later defaults gain on unseen data is small.** Refined against one half map and scored against the other,
   the conformation-dependent library (CDL) raised the FSC to the unused half by 0.005 - 0.008; peptide flips, the B
   bound and the last-level blur each moved it by 0.001 or less. Part of the in-sample gain is fitted noise. With the
   weight held to Phenix's bond rmsd, RefineModel still reads a higher free FSC and CC_mask than Phenix and a far lower
@@ -51,7 +83,7 @@ numbers describe those settings.
 
 ### Selection rule
 
-- RCSB Search API, queried on 2 November 2026: `exptl.method` = ELECTRON MICROSCOPY, `em_experiment.reconstruction_method` = SINGLE PARTICLE, deposited atoms 2000 - 30000.
+- RCSB Search API, queried once before the draw: `exptl.method` = ELECTRON MICROSCOPY, `em_experiment.reconstruction_method` = SINGLE PARTICLE, deposited atoms 2000 - 30000.
 - Four bins of `resolution_combined` (lower bound included): 1.8-2.5, 2.5-3.2, 3.2-4.0, 4.0-4.5 Å (4.5 included). Pool sizes: 1.8-2.5: 1579, 2.5-3.2: 10074, 3.2-4.0: 10481, 4.0-4.5: 1911.
 - Each bin's ids sorted, permuted by `numpy.random.default_rng(20261102 + bin index)`, then taken in that order until the bin has 9.
 - An entry is passed over when it: was used before (tuning or held-out: 6CVM 6KFH 8S4U 5VY5 5U6O 3J5P 5K12 6VXX 7EZ0, or their maps); links other than exactly one EMDB map; has several models; has under 5 atoms per residue (traces); has a map box over 400 px.
@@ -277,7 +309,7 @@ Over the runs both programs finished. Bonds and angles have no better or worse: 
 
 The 4.0-4.5 Å bin is the one place where Celeris has more rotamer outliers (0.27 vs 0.03 %, worse in 12 of 16).
 
-**8XVM needs care.** Phenix reads CC_mask 0.495 / 0.469 there against Celeris's 0.800 / 0.793, FSC vs half 2 0.288 vs 0.635, with Q level (0.323 vs 0.319). Its refined B factors fell to a median of 90 Å² from a start of 254, while Celeris stayed at 253. This entry's starts are the ones with B capped by us (5 % of atoms, see Run notes); the cap was not shown to cause it, and it may be a real effect of Phenix's B refinement on this map. Without 8XVM, CC_mask is 32 better / 22 worse over 56 runs (0.803 vs 0.795) and the half-map count 19 / 6.
+**8XVM needs care.** Phenix reads CC_mask 0.495 / 0.469 there against Celeris's 0.800 / 0.793, FSC vs half 2 0.288 vs 0.635, with Q level (0.323 vs 0.319). Its refined B factors fell to a median of 90 Å² from a start of 254, while Celeris stayed at 253. This entry's starts are the ones with B capped for this benchmark (5 % of atoms, see Run notes); the cap was not shown to cause it, and it may be a real effect of Phenix's B refinement on this map. Without 8XVM, CC_mask is 32 better / 22 worse over 56 runs (0.803 vs 0.795) and the half-map count 19 / 6.
 
 ### Half-map runs
 
@@ -329,7 +361,8 @@ The first row is not a fair count against Phenix: an eLBOW restraint file, which
 
 ### Wall time
 
-Times of the test run. At the current defaults the median is 69 s (max 470 s; "Time" below).
+Times of the test run. In the rerun with the four later defaults the median was 69 s (max 470 s; "Time" below), on
+other cards.
 
 | Program | Machines | Median | Max | Runs |
 |---|---|---|---|---|
@@ -601,7 +634,7 @@ No setting reaches 65 %. The controls may matter more than the restoration: Phen
 
 300 iterations with margin 0 (one entry, 8ZAJ, did not run): 126 of 360 against 127 base, 104 with 300 iterations alone and 161 with margin 0 alone on the same nine entries.
 
-Of the options measured here, only the peptide-flip step became a default, with a density-gain test ("The current defaults" below).
+Of the options measured here, only the peptide-flip step became a default, with a density-gain test ("The current defaults: CDL, peptide flips, B bound and last-level blur" below).
 
 ## Held-out checks
 
@@ -684,8 +717,11 @@ After the test run, four defaults of RefineModel jobs were set on the tuning cas
 β-galactosidase chain A; deposited and 1 Å perturbed starts) and the ten low-passed ground-truth maps (deposited,
 perturbed and `flip` starts) only. The benchmark's 36 pairs were not read until they were fixed. Every number is scored
 as in the benchmark: `phenix.molprobity`, `phenix.map_model_cc`, the Q-score and the Cα RMSD to the deposited model.
+The job's other defaults with which the comparisons at the top of this page ran (restraint standard deviations equal to
+the spread measured in X-ray structures at 1.0 Å or better, a weight-trial angle limit of 0.7°, per-atom B factors)
+were set later and are not part of these runs.
 
-| Setting | Test run | Current default | What it does |
+| Setting | Test run | Job default | What it does |
 |---|---|---|---|
 | `cdl` | geostd: one target per backbone angle and bond | CDL v1.2 (Berkholz et al. 2009; Moriarty et al. 2014) | The seven backbone angles and five bonds of each of the 20 standard amino acids with φ and ψ take target and σ from its class (Gly, Pro, Ile / Val, other; before a Pro or not) and 10° φ / ψ bin, set once per L-BFGS call; no residue next to a cis peptide |
 | `peptide_flips` | none | on | At the last blur level, after the rotamer search: each trans peptide next to a residue below the 2 % Ramachandran percentile is also tried turned 180° about CA(i) - CA(i+1); both are relaxed (residues i and i + 1 free, 30 iterations), and the turn is kept when the refinement energy prefers it and the two residues' density rises by at least 0.02 (z); none at maps coarser than 4 Å |
@@ -697,8 +733,8 @@ a job's settings pass these four. The numbers of "Tuning results", "Time" and "B
 with a broader CDL rule (the CDL also given to residues next to cis peptides and to modified residues, its targets
 updated within an L-BFGS call) and without the flip search's density-gain test; the ablation further down uses
 the job's CDL rule and flip test. On the tuning set and ground truth the two rules gave numbers within 0.001 of each other, except
-the flips. The comparison with Phenix at the job's defaults is not like for like: RefineModel's
-models end at looser bonds and angles; the matched-geometry arm of the ablation is the like-for-like comparison.
+the flips. In this study the comparison with Phenix at these defaults is not like for like: RefineModel's
+models ended at looser bonds and angles; the matched-geometry arm of the ablation is the like-for-like comparison.
 
 ### Why the weight stopped short, and what CDL changes
 
@@ -741,7 +777,7 @@ high-resolution map, not turned on purpose. Baseline: the test-run defaults, mea
 ahead of the diagnosis's base above (aldolase perturbed start: Q 0.615 against 0.573, CC_mask 0.888 against 0.862),
 so that section's sizes do not carry over.
 
-| Metric | Baseline | CDL alone | Current defaults | Phenix |
+| Metric | Baseline | CDL alone | All four | Phenix |
 |---|---|---|---|---|
 | CC_mask, deposited / perturbed | 0.856 / 0.854 | 0.860 / 0.859 | 0.871 / 0.869 | 0.858 / 0.854 |
 | Q | 0.533 / 0.527 | 0.538 / 0.535 | 0.542 / 0.539 | 0.535 / 0.528 |
@@ -777,7 +813,7 @@ Wall time of the benchmark rerun (full-map runs, deposited and perturbed starts)
 different mix (RTX PRO 4500 Blackwell 45 runs, RTX 4500 Ada 27), so the two Celeris columns are not a controlled
 comparison.
 
-| Bin | RefineModel, current defaults: median / max (s) | RefineModel, test run | Phenix |
+| Bin | RefineModel, rerun: median / max (s) | RefineModel, test run | Phenix |
 |---|---|---|---|
 | 1.8-2.5 Å | 63 / 108 | 35 / 64 | 542 / 829 |
 | 2.5-3.2 Å | 75 / 189 | 38 / 48 | 578 / 718 |
@@ -791,7 +827,7 @@ The added time is mostly the flip search's shells on the CPU, a few hundred mill
 
 ### Benchmark rerun
 
-At the current defaults on the 36 pairs, as in the test run (these defaults were set after the test run, partly
+With the four later defaults on the 36 pairs, as in the test run (these defaults were set after the test run, partly
 from this set, so the rerun is a development result): 100 runs, all finished
 (4 stopped because their GPU was held by another process and were run again unchanged). Phenix's models and the test run's were scored
 again with this scorer; the test run's numbers came back as published above. Medians over the 58 full-map runs both
@@ -799,12 +835,12 @@ programs finished; Celeris / Phenix, with the number of runs Celeris is better /
 
 | Set | CC_mask | Q | Cα (Å) | MolProbity | Clash | Rotamer out (%) | Rama out (%) | Bonds (Å) / angles (°) |
 |---|---|---|---|---|---|---|---|---|
-| All, current defaults | 0.837 / 0.790 (46 / 12) | 0.449 / 0.437 (41 / 16) | 0.35 / 0.28 (18 / 38) | 1.42 / 2.02 (53 / 4) | 4.0 / 9.0 (56 / 2) | 1.29 / 1.80 (39 / 17) | 0.09 / 0.00 (4 / 30) | 0.0083 / 1.25 vs 0.0040 / 0.80 |
+| All, rerun | 0.837 / 0.790 (46 / 12) | 0.449 / 0.437 (41 / 16) | 0.35 / 0.28 (18 / 38) | 1.42 / 2.02 (53 / 4) | 4.0 / 9.0 (56 / 2) | 1.29 / 1.80 (39 / 17) | 0.09 / 0.00 (4 / 30) | 0.0083 / 1.25 vs 0.0040 / 0.80 |
 | All, test run | 0.802 / 0.790 (34 / 22) | 0.430 / 0.437 (15 / 43) | 0.36 / 0.28 (12 / 45) | 1.29 / 2.02 (57 / 1) | 3.8 / 9.0 (57 / 1) | 0.26 / 1.80 (44 / 12) | 0.21 / 0.00 (1 / 43) | 0.0066 / 1.12 |
 | Deposited starts | 0.838 / 0.798 (22 / 7) | 0.451 / 0.439 (21 / 7) | 0.28 / 0.21 (3 / 25) | 1.49 / 1.84 (25 / 3) | 4.3 / 8.0 (28 / 1) | 1.29 / 1.75 (19 / 9) | 0.11 / 0.00 | |
 | Perturbed starts | 0.833 / 0.788 (24 / 5) | 0.439 / 0.429 (20 / 9) | 0.50 / 0.54 (15 / 13) | 1.36 / 2.10 (28 / 1) | 3.9 / 10.2 (28 / 1) | 1.30 / 1.88 (20 / 8) | 0.08 / 0.03 | |
 
-By bin, current defaults (test run in brackets), Celeris / Phenix:
+By bin, rerun (test run in brackets), Celeris / Phenix:
 
 | Bin | Runs | CC_mask | Q | Cα (Å) | MolProbity | Clash | Rotamer out (%) |
 |---|---|---|---|---|---|---|---|
@@ -845,7 +881,7 @@ it was refined against the full map, so half 2 is not entirely unseen) and the d
 ("perturbed"). Scored against half 2: FSC to the unused half in the model mask ("free FSC") and work minus free (FSC to
 half 1 minus FSC to half 2). Arms, all with the job's CDL rule and flip test:
 
-- **New**: the RefineModel job's current defaults (CDL, flips, B bound 999 Å², last blur 0.15 d);
+- **New**: the four later defaults (CDL, flips, B bound 999 Å², last blur 0.15 d), with the other settings of this study;
 - **Old**: the test run's defaults (no CDL, no flips, 300 Å², 0.225 d);
 - **No CDL**, **No flips**, **B 300**, **Blur 0.225**: New with one change switched off;
 - **Matched**: New with the weight trials' limits at 0.004 Å / 0.8° measured against geostd (`TRIAL_GEOSTD`), to come
@@ -905,7 +941,7 @@ What the ablation shows:
   more than 5 % there (at most 43 %); the job counts them and warns above 5 %.
 - **Choosing the weight by the free half changes nothing.** The free half ranks the trials as the largest weight that
   meets the limits does (free FSC within 0.0002), so the job does not use it.
-- **Against Phenix, the comparison at the job's defaults is not like for like.** There RefineModel is ahead on free FSC,
+- **Against Phenix, the comparison at the New arm's settings is not like for like.** There RefineModel is ahead on free FSC,
   Q and CC_mask, at bonds twice and angles 1.4 - 1.7 times Phenix's rms. At matched bonds (0.004 Å; angles still 1.05°
   against Phenix's 0.72 - 0.89°) it stays ahead on free FSC (+0.02 in the medians, most runs) and CC_mask, and clearly on
   MolProbity and clash score, while Phenix's Q is higher in most runs (medians 0.003 - 0.013 apart). Old, at 0.99°, was

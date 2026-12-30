@@ -1,0 +1,467 @@
+{
+ "record": "rescue-cost",
+ "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+ "smoke": false,
+ "card": "NVIDIA RTX 4500 Ada Generation (24 GB), one GPU of a cluster node; arms one after the other",
+ "ran_on": {
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "host": "cluster node",
+  "lsf_job": "96682",
+  "gpu_index": "1",
+  "card_torch": "NVIDIA RTX 4500 Ada Generation",
+  "card_nvidia_smi": "NVIDIA RTX 4500 Ada Generation, 24570 MiB",
+  "slots": 6,
+  "start": "2026-12-24T14:35:41-07:00",
+  "end": "2026-12-24T17:11:09-07:00",
+  "wall_s": 9328,
+  "rc": 0,
+  "smoke": 0,
+  "guard_sets": "bgal t20s hcn1 cb1",
+  "heldout_sets": "sir cnga1 rool",
+  "arms": {
+   "off": {
+    "late_rescue_auto": false
+   },
+   "on": {
+    "late_rescue_auto": true
+   }
+  }
+ },
+ "arms": {
+  "off": {
+   "late_rescue_auto": false
+  },
+  "on": {
+   "late_rescue_auto": true
+  }
+ },
+ "rows": [
+  {
+   "set": "beta-gal 4.4k (guard, D2)",
+   "key": "bgal",
+   "off": {
+    "map_model": 0.5441,
+    "resolution_a": 3.01,
+    "job_s": 76.0,
+    "compute_s": 71.5,
+    "load_wait_s": 3.0,
+    "late_rescue_s": 0,
+    "late_each_s": [],
+    "late_moved_pct": [],
+    "soft_iter_s": 3.9,
+    "end_stage_s": 4.9,
+    "iterations": 10,
+    "job": "106_refine3d_guard_ecf3711c_bgal_refine3d",
+    "metric": "map-model FSC band 3.5-2.8 A in the model mask (regression_guard)"
+   },
+   "on": {
+    "map_model": 0.5455,
+    "resolution_a": 2.98,
+    "job_s": 82.8,
+    "compute_s": 81.4,
+    "load_wait_s": 0.0,
+    "late_rescue_s": 9.2,
+    "late_each_s": [
+     4.9,
+     4.3
+    ],
+    "late_moved_pct": [
+     3.7,
+     0.4
+    ],
+    "soft_iter_s": 3.9,
+    "end_stage_s": 4.8,
+    "iterations": 11,
+    "job": "107_refine3d_guard_ecf3711c_bgal_refine3d",
+    "metric": "map-model FSC band 3.5-2.8 A in the model mask (regression_guard)"
+   },
+   "gain_on_minus_off": 0.0014,
+   "on_share_of_compute": 0.122
+  },
+  {
+   "set": "T20S (guard, D7)",
+   "key": "t20s",
+   "off": {
+    "map_model": 0.6435,
+    "resolution_a": 2.96,
+    "job_s": 121.6,
+    "compute_s": 117.0,
+    "load_wait_s": 3.2,
+    "late_rescue_s": 0,
+    "late_each_s": [],
+    "late_moved_pct": [],
+    "soft_iter_s": 9.2,
+    "end_stage_s": 14.0,
+    "iterations": 10,
+    "job": "071_refine3d_guard_ecf3711c_t20s_refine3d",
+    "metric": "map-model FSC band 3.5-3 A in the model mask (regression_guard)"
+   },
+   "on": {
+    "map_model": 0.6446,
+    "resolution_a": 2.96,
+    "job_s": 152.7,
+    "compute_s": 147.4,
+    "load_wait_s": 3.2,
+    "late_rescue_s": 19.0,
+    "late_each_s": [
+     6.8,
+     12.2
+    ],
+    "late_moved_pct": [
+     1.8,
+     0.1
+    ],
+    "soft_iter_s": 9.4,
+    "end_stage_s": 14.6,
+    "iterations": 11,
+    "job": "072_refine3d_guard_ecf3711c_t20s_refine3d",
+    "metric": "map-model FSC band 3.5-3 A in the model mask (regression_guard)"
+   },
+   "gain_on_minus_off": 0.0011,
+   "on_share_of_compute": 0.206
+  },
+  {
+   "set": "HCN1 (guard, C4)",
+   "key": "hcn1",
+   "off": {
+    "map_model": 0.6847,
+    "resolution_a": 3.74,
+    "job_s": 250.1,
+    "compute_s": 225.1,
+    "load_wait_s": 18.0,
+    "late_rescue_s": 0,
+    "late_each_s": [],
+    "late_moved_pct": [],
+    "soft_iter_s": 18.9,
+    "end_stage_s": 39.2,
+    "iterations": 11,
+    "job": "279_refine3d_guard_ecf3711c_hcn1_refine3d",
+    "metric": "map-model FSC band 4.5-3.6 A in the model mask (regression_guard)"
+   },
+   "on": {
+    "map_model": 0.692,
+    "resolution_a": 3.7,
+    "job_s": 297.0,
+    "compute_s": 280.6,
+    "load_wait_s": 12.6,
+    "late_rescue_s": 59.4,
+    "late_each_s": [
+     27.1,
+     32.3
+    ],
+    "late_moved_pct": [
+     3.7,
+     2.4
+    ],
+    "soft_iter_s": 18.6,
+    "end_stage_s": 39.2,
+    "iterations": 11,
+    "job": "280_refine3d_guard_ecf3711c_hcn1_refine3d",
+    "metric": "map-model FSC band 4.5-3.6 A in the model mask (regression_guard)"
+   },
+   "gain_on_minus_off": 0.0073,
+   "on_share_of_compute": 0.198
+  },
+  {
+   "set": "CB1 (guard, C1)",
+   "key": "cb1",
+   "off": {
+    "map_model": 0.5961,
+    "resolution_a": 3.7,
+    "job_s": 403.0,
+    "compute_s": 389.4,
+    "load_wait_s": 10.4,
+    "late_rescue_s": 0,
+    "late_each_s": [],
+    "late_moved_pct": [],
+    "soft_iter_s": 32.2,
+    "end_stage_s": 74.1,
+    "iterations": 11,
+    "job": "112_refine3d_guard_ecf3711c_cb1_refine3d",
+    "metric": "map-model FSC band 4.5-3.6 A in the model mask (regression_guard)"
+   },
+   "on": {
+    "map_model": 0.6075,
+    "resolution_a": 3.75,
+    "job_s": 474.8,
+    "compute_s": 464.4,
+    "load_wait_s": 7.8,
+    "late_rescue_s": 79.2,
+    "late_each_s": [
+     39.5,
+     39.7
+    ],
+    "late_moved_pct": [
+     2.5,
+     1.2
+    ],
+    "soft_iter_s": 31.9,
+    "end_stage_s": 74.2,
+    "iterations": 11,
+    "job": "113_refine3d_guard_ecf3711c_cb1_refine3d",
+    "metric": "map-model FSC band 4.5-3.6 A in the model mask (regression_guard)"
+   },
+   "gain_on_minus_off": 0.0114,
+   "on_share_of_compute": 0.161
+  },
+  {
+   "set": "sir (E1, C1)",
+   "key": "sir",
+   "off": {
+    "map_model": 0.2197,
+    "resolution_a": 3.4,
+    "job_s": 521.0,
+    "compute_s": 468.1,
+    "load_wait_s": 53.8,
+    "late_rescue_s": 0,
+    "late_each_s": [],
+    "late_moved_pct": [],
+    "soft_iter_s": 26.2,
+    "end_stage_s": 159.0,
+    "iterations": 11,
+    "job": "006_refine3d_ho_refine_s1",
+    "metric": "band-1 map-model FSC, E1 common mask, the record's one placement (quick scorer)"
+   },
+   "on": {
+    "map_model": 0.2582,
+    "resolution_a": 3.31,
+    "job_s": 612.4,
+    "compute_s": 562.5,
+    "load_wait_s": 51.0,
+    "late_rescue_s": 93.0,
+    "late_each_s": [
+     43.9,
+     49.1
+    ],
+    "late_moved_pct": [
+     13.2,
+     4.5
+    ],
+    "soft_iter_s": 26.9,
+    "end_stage_s": 159.5,
+    "iterations": 11,
+    "job": "006_refine3d_ho_refine_s1",
+    "metric": "band-1 map-model FSC, E1 common mask, the record's one placement (quick scorer)"
+   },
+   "gain_on_minus_off": 0.0385,
+   "on_share_of_compute": 0.168
+  },
+  {
+   "set": "cnga1 (E1, C4)",
+   "key": "cnga1",
+   "off": {
+    "map_model": 0.5061,
+    "resolution_a": 2.83,
+    "job_s": 702.7,
+    "compute_s": 617.2,
+    "load_wait_s": 86.1,
+    "late_rescue_s": 0,
+    "late_each_s": [],
+    "late_moved_pct": [],
+    "soft_iter_s": 58.5,
+    "end_stage_s": 129.2,
+    "iterations": 12,
+    "job": "006_refine3d_ho_refine_s1",
+    "metric": "band-1 map-model FSC, E1 common mask, the record's one placement (quick scorer)"
+   },
+   "on": {
+    "map_model": 0.5186,
+    "resolution_a": 2.79,
+    "job_s": 799.9,
+    "compute_s": 710.0,
+    "load_wait_s": 90.6,
+    "late_rescue_s": 91.1,
+    "late_each_s": [
+     41.1,
+     50.0
+    ],
+    "late_moved_pct": [
+     19.1,
+     1.4
+    ],
+    "soft_iter_s": 56.7,
+    "end_stage_s": 128.7,
+    "iterations": 11,
+    "job": "006_refine3d_ho_refine_s1",
+    "metric": "band-1 map-model FSC, E1 common mask, the record's one placement (quick scorer)"
+   },
+   "gain_on_minus_off": 0.0125,
+   "on_share_of_compute": 0.131
+  },
+  {
+   "set": "rool (E1, D4)",
+   "key": "rool",
+   "off": {
+    "map_model": 0.2357,
+    "resolution_a": 3.69,
+    "job_s": 471.7,
+    "compute_s": 441.9,
+    "load_wait_s": 30.4,
+    "late_rescue_s": 0,
+    "late_each_s": [],
+    "late_moved_pct": [],
+    "soft_iter_s": 34.6,
+    "end_stage_s": 90.6,
+    "iterations": 10,
+    "job": "006_refine3d_ho_refine_s1",
+    "metric": "band-1 map-model FSC, E1 common mask, the record's one placement (quick scorer)"
+   },
+   "on": {
+    "map_model": 0.2367,
+    "resolution_a": 3.69,
+    "job_s": 634.4,
+    "compute_s": 606.5,
+    "load_wait_s": 28.6,
+    "late_rescue_s": 137.6,
+    "late_each_s": [
+     59.3,
+     78.3
+    ],
+    "late_moved_pct": [
+     0.7,
+     0.2
+    ],
+    "soft_iter_s": 34.8,
+    "end_stage_s": 90.6,
+    "iterations": 11,
+    "job": "006_refine3d_ho_refine_s1",
+    "metric": "band-1 map-model FSC, E1 common mask, the record's one placement (quick scorer)"
+   },
+   "gain_on_minus_off": 0.001,
+   "on_share_of_compute": 0.271
+  },
+  {
+   "set": "beta-gal 153k (gpu-scaling case C, D2)",
+   "key": "case_C",
+   "off": {
+    "map_model": 0.5959,
+    "resolution_a": 2.647,
+    "job_s": 973.0,
+    "compute_s": 866.7,
+    "load_wait_s": 106.7,
+    "late_rescue_s": 0,
+    "late_each_s": [],
+    "late_moved_pct": [],
+    "soft_iter_s": 105.8,
+    "end_stage_s": 233.9,
+    "iterations": 10,
+    "job": "006_refine3d_refine_C_off",
+    "metric": "map-model FSC band 6CVM 3.2-2.6 A in the model mask, docked once (csbench_score)"
+   },
+   "on": {
+    "map_model": 0.5971,
+    "resolution_a": 2.65,
+    "job_s": 1571.6,
+    "compute_s": 1447.8,
+    "load_wait_s": 124.2,
+    "late_rescue_s": 470.5,
+    "late_each_s": [
+     158.5,
+     312.0
+    ],
+    "late_moved_pct": [
+     4.4,
+     1.2
+    ],
+    "soft_iter_s": 105.7,
+    "end_stage_s": 233.9,
+    "iterations": 11,
+    "job": "007_refine3d_refine_C_on",
+    "metric": "map-model FSC band 6CVM 3.2-2.6 A in the model mask, docked once (csbench_score)"
+   },
+   "gain_on_minus_off": 0.0012,
+   "on_share_of_compute": 0.401
+  }
+ ],
+ "summary": {
+  "gain": {
+   "n": 8,
+   "median": 0.0043,
+   "min": 0.001,
+   "max": 0.0385
+  },
+  "dihedral_share": {
+   "n": 4,
+   "min": 0.122,
+   "max": 0.401
+  }
+ },
+ "rows153_jobs": [
+  {
+   "job": "refine_C",
+   "arm": "off",
+   "settings": {
+    "late_rescue_auto": false
+   },
+   "name": "006_refine3d_refine_C_off",
+   "status": "finished",
+   "wall_s": 974.4,
+   "run_started": 1798154805.5108774,
+   "run_finished": 1798155778.5221293,
+   "seconds": 973.0,
+   "resolution_a": 2.65,
+   "resolution_interp_a": 2.647,
+   "soft_final": {
+    "after_iteration": 9,
+    "iterations": 1,
+    "step_deg": 0.5,
+    "mass": 0.99,
+    "seconds": 320.8,
+    "hard_seconds": 468.8
+   },
+   "large_set": {
+    "mode": "auto",
+    "particles": 153345,
+    "active_set": 0.25,
+    "used": true,
+    "why_not": [],
+    "probes": 5
+   },
+   "load": [
+    "7.86",
+    "8.86",
+    "8.50"
+   ],
+   "host": "cluster node",
+   "t": "2026-12-24 16:42:59"
+  },
+  {
+   "job": "refine_C",
+   "arm": "on",
+   "settings": {
+    "late_rescue_auto": true
+   },
+   "name": "007_refine3d_refine_C_on",
+   "status": "finished",
+   "wall_s": 1573.5,
+   "run_started": 1798155795.5700436,
+   "run_finished": 1798157367.166339,
+   "seconds": 1571.6,
+   "resolution_a": 2.65,
+   "resolution_interp_a": 2.65,
+   "soft_final": {
+    "after_iteration": 10,
+    "iterations": 1,
+    "step_deg": 0.5,
+    "mass": 0.99,
+    "seconds": 339.9,
+    "hard_seconds": 1028.5
+   },
+   "large_set": {
+    "mode": "auto",
+    "particles": 153345,
+    "active_set": 0.25,
+    "used": true,
+    "why_not": [],
+    "probes": 0
+   },
+   "load": [
+    "7.17",
+    "7.83",
+    "8.60"
+   ],
+   "host": "cluster node",
+   "t": "2026-12-24 17:09:28"
+  }
+ ]
+}

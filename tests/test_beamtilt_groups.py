@@ -487,6 +487,30 @@ def test_ctfrefine_fits_the_imported_groups_and_export_writes_them(two_group_pro
     assert oo["apply_rule"] == "heldout" and not oo["corrected"] and "too few micrographs" in oo["apply_why"]
 
 
+@pytest.mark.skipif(not gpu.count(), reason="needs a GPU (or CELERIS_DEVICE=cpu)")
+def test_optics_fitted_in_a_coarse_band_are_reported_not_applied(two_group_project):
+    """The coarse-band guard (ctfrefine.coarse_band): the same planted beam tilt, fitted in a band that ends at 12 A
+    (the map's resolution of a poor start), passes the in-sample rule (here any gain) but is not applied - the summary keeps the fit,
+    says why and warns, and the log says so in one line; the band to 3 A (the test above) applies it."""
+    from celeris import ctfrefine as cr
+    prj, rj = two_group_project["prj"], two_group_project["rj"]
+    lines = []
+    j = cr.ctf_refine_job(prj, rj, cr.CtfRefineSettings(range_a=300.0, fit_mag=False, optics_particles=4000,
+                                                        optics_apply="threshold", optics_min_gain_pct=0.0,
+                                                        res_lo_a=30.0, res_hi_a=12.0),
+                          label="coarse")
+    cr.run_ctf_refine(prj, j, log=lines.append)
+    sm = prj.summary_of(j)
+    o = sm["optics"]
+    g = o["band_guard"]
+    assert not o["corrected"] and o["images"] == "none" and not sm["optics_corrected"]
+    assert g["refused"] == ["tilt", "trefoil"] and g["res_hi_a"] == 12.0 and g["passed_rule"]
+    assert "too coarse for the optics" in o["apply_why"]
+    assert any("too coarse for the optics" in w for w in sm["warnings"])
+    assert sum("too coarse for the optics" in str(x) for x in lines) >= 1
+    assert len(o["beam_tilt_mrad"]) == 2                                  # measured and reported
+
+
 def test_groups_made_later_for_an_old_import(tmp_path):
     """beamtilt.regroup: an Import made without groups gets them afterwards (EPU names here), the summary says so, and
     movie_groups / CtfRefine's particle_groups read them from the Import job; not an Import job: refused."""

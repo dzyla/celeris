@@ -42,8 +42,13 @@ class StackChanged(OSError):
     (a new gain estimate) and its extraction wrote the stack anew - its rows are other particles now (or fewer: a
     simulated collection's continuous 2D read row 344 of a stack of 320 and failed for good). The reader
     starts again from the table as it is now (jobs._live_class2d / _live_refine3d)."""
+    error_kind = "stale_images"                  # (errorhelp.error_kind: a failed job's summary says it)
 
 
+READ_PIECE_BYTES = 256e6         # chunks(): a stack file larger than this (as float32 images) is read in pieces of about
+                                 # this size, in file order. Read whole, one 54 GB stack of 131,899 particles (an EMPIAR
+                                 # deposition, box 320) had to be in memory before the first image reached the GPU: the
+                                 # load could not start the classification early, and in a 24 GB cgroup it was killed
 STACK_CHANGED_SLACK_S = 2.0      # a file time this much past the table's read counts (a network file system's clock may
                                  # run a little ahead of this machine's; a shrunken stack is caught by its row count too)
 
@@ -103,6 +108,20 @@ class _StackReader:
         codes, uniq = pd.factorize(np.asarray(files, dtype=object))
         self.file_list, self.file_idx = [pathmap.native(u) for u in uniq], codes.astype(np.int32)
 
+    def _as_of_catalog(self):
+        """files_as_of no earlier than the last write of the project catalog the table came from (its file times,
+        the stacks' clock): its rows were written after their stacks, so a stack written before the table was read
+        is never newer than the catalog. The wall clock alone was not enough - WSL steps it back 1.4 - 2.1 s about
+        every 30 s, and a stack written just before the read then looked written after it (StackChanged, a live
+        round started again for nothing). A source outside a project: the read's time alone."""
+        if self.files_as_of is None or not getattr(self, "root", None):
+            return
+        for name in ("project.db", "project.db-wal"):
+            try:
+                self.files_as_of = max(self.files_as_of, os.stat(os.path.join(self.root, name)).st_mtime)
+            except OSError:
+                pass
+
     def _read(self, fi, rows, staging=None, drop: bool = False, native16: bool = False):
         """(rows, their images) from file fi: in a reading pass (chunks) through its staging (scratch.stage), else
         from a copy already on scratch or the file itself. drop: the file's pages leave the page cache after the read
@@ -147,7 +166,8 @@ class _StackReader:
         return rows, out
 
     def chunks(self, threads: int = 8, shuffle_seed=None, native16: bool = False):
-        """Yield (row_indices, float32 images) per stack file; reads run ahead in a thread pool.
+        """Yield (row_indices, float32 images) per stack file (one past READ_PIECE_BYTES in pieces of about that
+        size); reads run ahead in a thread pool.
         With shuffle_seed the files come in random order, so any prefix is a random sample. The files are read
         through scratch (scratch.stage: copied to the scratch disk as they are read, or read from there).
         native16: float16 stacks' images come as float16 (_read)."""
@@ -157,6 +177,10 @@ class _StackReader:
         if shuffle_seed is not None:
             np.random.default_rng(shuffle_seed).shuffle(groups)
         stg = scratch.stage([os.path.join(self.root, self.file_list[fi]) for fi, _ in groups])
+        # a large file in pieces, after the shuffle (the same files' order, the same rows in the same order: only
+        # where one yield ends changes); the read-ahead below then holds at most 2 x threads pieces
+        piece = max(64, int(READ_PIECE_BYTES / (4.0 * max(1, int(getattr(self, "box", 0) or 0)) ** 2)))
+        groups = [(fi, g[i:i + piece]) for fi, g in groups for i in range(0, len(g), piece)]
         # Under a memory limit (a systemd / Slurm / LSF cgroup) the page cache of the stacks counts against it beside
         # the pinned copy of the spectra, and reclaiming it stalled the load (CB1, 18 GB of stacks + 17 GB pinned in
         # a 28 GB service: memory pressure 55 %, the load stuck for 3 min, systemd-oomd's limit is 50 %). Each file is
@@ -238,13 +262,16 @@ def _beside(star_dir: str, files: list) -> list | None:
     return base
 
 
-def _binned_mic_apix(base: float, mic_names, root: str) -> tuple[float, bool]:
+def _binned_mic_apix(base: float, mic_names, root: str, image_pixel: bool = False) -> tuple[float, bool]:
     """The pixel size of the micrographs the coordinates are in, when the star does not give it. relion_preprocess
     leaves rlnMicrographPixelSize out of a particle star's optics table (checked with RELION 5.1): its
     rlnMicrographOriginalPixelSize is the movies' pixel, and the coordinates are in pixels of the motion-corrected
     micrographs - twice as large for super-resolution movies binned 2. The first readable micrograph's header pixel size
     when it is `base` times a whole binning factor; otherwise (no micrograph here, a header without a pixel size)
-    base. Returns (pixel size, whether a micrograph was read)."""
+    base. image_pixel: base is the particle images' pixel size (the star names no micrograph pixel size at all, as
+    RELION 3.0 stars) - particles downsampled at extraction have micrographs FINER than that, so any pixel size a
+    header gives is taken (1.0, what a header without one reads as, only when it is base). Returns (pixel size,
+    whether a micrograph gave it: False also for a header read and not taken, so the caller's warning shows)."""
     names = list(dict.fromkeys(str(n).strip() for n in mic_names))
     for n in names[:: max(1, len(names) // 3)][:4]:
         path = pathmap.join(root, n)
@@ -253,13 +280,37 @@ def _binned_mic_apix(base: float, mic_names, root: str) -> tuple[float, bool]:
                 px = float(m.voxel_size.x)
         except (OSError, ValueError):
             continue
-        r = px / base if base > 0 else 0.0
-        k = round(r)
-        return (px if k >= 1 and abs(r - k) <= 0.01 * r else base), True
+        if not np.isfinite(px) or px <= 0:           # (a header without a pixel size: the next micrograph)
+            continue
+        if image_pixel:
+            ok = abs(px - 1.0) > 1e-6 or abs(base - 1.0) <= 1e-6
+        else:
+            r = px / base if base > 0 else 0.0
+            k = round(r)
+            ok = k >= 1 and abs(r - k) <= 0.01 * r
+        return (px, True) if ok else (base, False)
     return base, False
 
 
 # --------------------------------------------------------------------------- RELION
+def _phase_flipped_rows(parts: pd.DataFrame, optics) -> bool:
+    """Whether a RELION star marks the images of its particles phase-flipped: rlnCtfDataArePhaseFlipped 1 in the
+    particle table or in an optics group the particles use (group 1 for rows without rlnOpticsGroup)."""
+    def on(v) -> np.ndarray:
+        return np.nan_to_num(pd.to_numeric(pd.Series(np.asarray(v)), errors="coerce").to_numpy(np.float64)) > 0.5
+    if "rlnCtfDataArePhaseFlipped" in parts and on(parts["rlnCtfDataArePhaseFlipped"]).any():
+        return True
+    if optics is None or "rlnCtfDataArePhaseFlipped" not in optics:
+        return False
+    flag = on(optics["rlnCtfDataArePhaseFlipped"])
+    if "rlnOpticsGroup" not in optics:
+        return bool(flag.any())
+    og = parts["rlnOpticsGroup"].to_numpy() if "rlnOpticsGroup" in parts else np.ones(1, int)
+    used = np.isin(pd.to_numeric(optics["rlnOpticsGroup"], errors="coerce").to_numpy(),
+                   pd.to_numeric(pd.Series(og), errors="coerce").to_numpy())
+    return bool((flag & used).any())
+
+
 class RelionSource(_StackReader):
     kind = "relion"
 
@@ -271,9 +322,15 @@ class RelionSource(_StackReader):
         blocks = read_star(star_path) if isinstance(star_path, str) else dict(star_path)
         parts = blocks.pop("particles", None)
         optics = blocks.get("optics")
+        if parts is None and not blocks:
+            raise SourceError(f"{star_path if isinstance(star_path, str) else 'particles'}: no particles "
+                              f"(the file holds no table)")
         if parts is None:  # RELION 3.0 style: the first table (not a block of key-value pairs)
             parts = blocks.pop(next((k for k, v in blocks.items() if v.attrs.get("star") != "pairs"), next(iter(blocks))))
         self._parts, self._extra_blocks = parts, blocks
+        if len(parts) == 0 or "rlnImageName" not in parts:
+            raise SourceError(f"{star_path if isinstance(star_path, str) else 'particles'}: no particles "
+                              f"(a particle table with rlnImageName and at least one row is needed)")
         names = parts["rlnImageName"].astype(str).str.strip().str.split("@", n=1, expand=True)
         for c in names.columns[1:]:             # RELION's n@file.mrc:mrcs (a stack in a .mrc file): the file
             names[c] = names[c].str.removesuffix(":mrcs")
@@ -292,15 +349,28 @@ class RelionSource(_StackReader):
             if base is None:
                 raise
             self.file_list, self.root = base, here
+        self._as_of_catalog()
         self.N = len(parts)
         self.box, apix_hdr = self._probe()
+
+        what = star_path if isinstance(star_path, str) else "particles"
 
         def col(name, default):
             if name in parts:
                 return parts[name].to_numpy(dtype=np.float64)
             if optics is not None and name in optics:
                 og = parts["rlnOpticsGroup"].to_numpy() if "rlnOpticsGroup" in parts else np.ones(self.N, int)
+                if "rlnOpticsGroup" not in optics:  # (one row without a number: every particle's; several: which?)
+                    if len(optics) != 1:
+                        raise SourceError(f"{what}: the optics table has {len(optics)} rows and no rlnOpticsGroup "
+                                          f"column - the particles' optics groups cannot be told apart")
+                    return np.full(self.N, optics[name].iloc[0], dtype=np.float64)
                 lut = dict(zip(optics["rlnOpticsGroup"], optics[name]))
+                gone = sorted({g for g in pd.unique(og) if g not in lut}, key=str)
+                if gone:                            # (a KeyError before: a table cut by hand, or two stars joined)
+                    raise SourceError(f"{what}: the particles name optics group {', '.join(str(g) for g in gone[:5])}"
+                                      f"{' ...' if len(gone) > 5 else ''}, which the optics table does not have "
+                                      f"(its groups: {', '.join(str(g) for g in list(lut)[:8])})")
                 return np.array([lut[g] for g in og], dtype=np.float64)
             return np.full(self.N, default, dtype=np.float64)
 
@@ -327,7 +397,14 @@ class RelionSource(_StackReader):
             pre = np.nan_to_num(num) != 0
             if (pre & used).any():
                 raise SourceError("CTF-premultiplied particles are not supported")
-        no_ctf = no_ctf or "rlnDefocusU" not in parts
+        self.ctf_in_file = "rlnDefocusU" in parts
+        if not no_ctf and self.ctf_in_file and _phase_flipped_rows(parts, optics):
+            # the engine models x = CTF P + n: images already multiplied by sign(CTF) would be fitted with the wrong
+            # sign in every other Thon ring (class averages, Wiener weights and maps wrong, no message)
+            raise SourceError("the star file says these images are already phase-flipped (rlnCtfDataArePhaseFlipped "
+                              "1), which Celeris does not model: use images that are not phase-flipped, or read these "
+                              "without their CTF (--no-ctf, ImportParticles ctf none)")
+        no_ctf = no_ctf or not self.ctf_in_file
         self.ctf = np.stack([col("rlnDefocusU", 1e4), col("rlnDefocusV", 1e4), col("rlnDefocusAngle", 0),
                              col("rlnPhaseShift", 0), col("rlnCtfBfactor", 0), col("rlnCtfScalefactor", 1)], 1)
         self.optics = Optics(col("rlnVoltage", 300)[0], col("rlnSphericalAberration", 2.7)[0],
@@ -355,7 +432,11 @@ class RelionSource(_StackReader):
         if "rlnMicrographPixelSize" not in parts and (optics is None or "rlnMicrographPixelSize" not in optics) \
                 and "rlnMicrographName" in parts:
             self._mic_apix_rows = None
-            self._mic_apix, read = _binned_mic_apix(self._mic_apix, parts["rlnMicrographName"], self.root)
+            orig = "rlnMicrographOriginalPixelSize" in parts or (
+                optics is not None and "rlnMicrographOriginalPixelSize" in optics)
+            self._mic_apix, read = _binned_mic_apix(self._mic_apix, parts["rlnMicrographName"], self.root,
+                                                    image_pixel=not orig)
+            self.mic_apix_from = "movies" if orig else "images"     # what the assumed value is (the import's warning)
             self.mic_apix_assumed = not read
 
     def set_micrograph_apix(self, apix: float) -> None:
@@ -386,15 +467,24 @@ class RelionSource(_StackReader):
         if not {"rlnAngleRot", "rlnAngleTilt", "rlnAnglePsi"} <= set(p.columns):
             return None
         out = {k: p[f"rlnAngle{k.capitalize()}"].to_numpy(np.float64) for k in ("rot", "tilt", "psi")}
+        if not out["rot"].any() and not out["tilt"].any() and "rlnClassNumber" in p and p["rlnClassNumber"].nunique() > 1:
+            return None        # a 2D classification's star: rot = tilt = 0, psi in plane, rlnClassNumber the 2D classes
+            #                    (zero angles alone are not 2D: a refinement of top views, or one class, keeps its poses)
+        # a shift is a distance in the images' pixels: with a pixel size given over the file's (apix), the file's A
+        # values (its pixels x its own pixel size) are that many pixels of the given size - as 3.0's pixel values
+        k = self.apix / self.apix_file if getattr(self, "apix_file", 0) and self.apix_file > 0 else 1.0
         for ax in ("X", "Y"):                        # RELION origin = -shift; 3.0: rlnOriginX in pixels
             c = f"rlnOrigin{ax}"
-            o = p[c + "Angst"].to_numpy(np.float64) if c + "Angst" in p else \
+            o = p[c + "Angst"].to_numpy(np.float64) * k if c + "Angst" in p else \
                 p[c].to_numpy(np.float64) * self.apix if c in p else np.zeros(self.N)
             out[f"shift_{ax.lower()}_a"] = -o
-        if "rlnRandomSubset" in p:
-            out["half"] = (p["rlnRandomSubset"].to_numpy(np.int64) - 1) % 2
+        if "rlnRandomSubset" in p:                   # (a row without one - nan - is not given a half set by a cast:
+            h = p["rlnRandomSubset"].to_numpy(np.float64)       # the split is left to the refinement)
+            if np.isfinite(h).all():
+                out["half"] = (h.astype(np.int64) - 1) % 2
         if "rlnClassNumber" in p and p["rlnClassNumber"].nunique() > 1:
-            out["cls"] = np.maximum(p["rlnClassNumber"].to_numpy(np.int64) - 1, -1)   # 0: no class -> -1
+            c = p["rlnClassNumber"].to_numpy(np.float64)
+            out["cls"] = np.maximum(np.where(np.isfinite(c), c, 0).astype(np.int64) - 1, -1)   # 0 / nan: no class -> -1
         return out
 
     def pick_positions(self):
@@ -534,6 +624,15 @@ class CryosparcSource(_StackReader):
         self.optics_notes = []      # what the import should say about the fitted optics (ImportParticles logs them)
         sign = cs["blob/sign"][0] if "blob/sign" in f else None
         self.polarity_hint = f"cryoSPARC blob/sign={sign:+.0f}" if sign is not None else None
+        # rows of both signs (a file merging stacks of white and of dark protein: a join of imports, exported): the
+        # rows unlike the first are negated as read, so the set has one contrast and one decision holds for all of it
+        self.mixed_sign = False
+        if sign is not None and sign != 0:
+            unlike = np.asarray(cs["blob/sign"], np.float64) * float(sign) < 0
+            if unlike.any():
+                self.sign = np.where(unlike, -1.0, 1.0).astype(np.float32)
+                self.mixed_sign = True
+                self.polarity_hint += f" (first row; {int(unlike.sum()):,} rows of the other sign are negated as read)"
 
         self._extra_blocks = {"optics": pd.DataFrame(self._optics_rows(kv, csmm, q0, not no_ctf))}
         self._has_ctf = has_ctf
@@ -629,6 +728,8 @@ class CryosparcSource(_StackReader):
         R = Rotation.from_rotvec(cs["alignments3D/pose"].astype(np.float64)).as_matrix()
         rot, tilt, psi = matrix_to_euler(torch.as_tensor(np.ascontiguousarray(R.transpose(0, 2, 1))))
         ps = cs["alignments3D/psize_A"].astype(np.float64) if "alignments3D/psize_A" in f else np.full(self.N, self.apix)
+        if "alignments3D/psize_A" in f and self.apix_file > 0:      # a pixel size given over the file's: the shifts
+            ps = ps * (self.apix / self.apix_file)                  # are pixels of the images (RelionSource.poses)
         sh = cs["alignments3D/shift"].astype(np.float64) * ps[:, None] if "alignments3D/shift" in f \
             else np.zeros((self.N, 2))
         out = dict(rot=rot.numpy().astype(np.float64), tilt=tilt.numpy().astype(np.float64),

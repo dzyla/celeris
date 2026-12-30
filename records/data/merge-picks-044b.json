@@ -1,0 +1,325 @@
+{
+ "record": "merge-picks-044b",
+ "code": {
+  "commit": "62357800d",
+  "scripts": "merge_eval and h2h of the picking scripts"
+ },
+ "design": "exploratory (X), as the record merge-picks; picks of the blob picker and of DeepPick's general network that Celeris ships, as kept in the row-34 rerun at this commit; merge at 0.5 diameters, rule rank; union = min_sources 1, agree = min_sources 2; pick level: one-to-one within 0.25 diameters on the odd micrographs; after 2D: Extract, Class2D K 50 and the automatic class rule, one Class2D seed; oracle recall = the best class set chosen with the reference particles",
+ "sets": {
+  "D1": {
+   "micrographs": 42,
+   "pick_level": {
+    "blob": {
+     "n_truth": 24794,
+     "kept": 28793,
+     "kept_precision": 0.657,
+     "kept_recall": 0.763,
+     "f1": 0.706
+    },
+    "deeppick": {
+     "n_truth": 24794,
+     "kept": 42743,
+     "kept_precision": 0.533,
+     "kept_recall": 0.919,
+     "f1": 0.675
+    },
+    "union": {
+     "n_truth": 24794,
+     "kept": 43143,
+     "kept_precision": 0.524,
+     "kept_recall": 0.911,
+     "f1": 0.665
+    },
+    "agree": {
+     "n_truth": 24794,
+     "kept": 27918,
+     "kept_precision": 0.696,
+     "kept_recall": 0.784,
+     "f1": 0.737
+    }
+   },
+   "after_2d": {
+    "blob": {
+     "precision": 0.919,
+     "recall": 0.1583,
+     "classes": 4,
+     "limit_a": 10.0,
+     "oracle_recall": 0.7284
+    },
+    "deeppick": {
+     "precision": 0.8745,
+     "recall": 0.2237,
+     "classes": 5,
+     "limit_a": 10.0,
+     "oracle_recall": 0.8663
+    },
+    "union": {
+     "precision": 0.8734,
+     "recall": 0.1469,
+     "classes": 4,
+     "limit_a": 10.0,
+     "oracle_recall": 0.8428
+    },
+    "agree": {
+     "precision": 0.9408,
+     "recall": 0.2134,
+     "classes": 6,
+     "limit_a": 10.0,
+     "oracle_recall": 0.744
+    }
+   }
+  },
+  "D2": {
+   "micrographs": 14,
+   "pick_level": {
+    "blob": {
+     "n_truth": 2572,
+     "kept": 4047,
+     "kept_precision": 0.417,
+     "kept_recall": 0.656,
+     "f1": 0.51
+    },
+    "deeppick": {
+     "n_truth": 2572,
+     "kept": 5152,
+     "kept_precision": 0.368,
+     "kept_recall": 0.737,
+     "f1": 0.491
+    },
+    "union": {
+     "n_truth": 2572,
+     "kept": 6166,
+     "kept_precision": 0.328,
+     "kept_recall": 0.787,
+     "f1": 0.463
+    },
+    "agree": {
+     "n_truth": 2572,
+     "kept": 2908,
+     "kept_precision": 0.552,
+     "kept_recall": 0.624,
+     "f1": 0.586
+    }
+   },
+   "after_2d": {
+    "blob": {
+     "precision": 0.4271,
+     "recall": 0.6302,
+     "classes": 14,
+     "limit_a": 20.0,
+     "oracle_recall": 0.4055
+    },
+    "deeppick": {
+     "precision": 0.3926,
+     "recall": 0.7096,
+     "classes": 17,
+     "limit_a": 20.0,
+     "oracle_recall": 0.5
+    },
+    "union": {
+     "precision": 0.3673,
+     "recall": 0.7286,
+     "classes": 16,
+     "limit_a": 20.0,
+     "oracle_recall": 0.4362
+    },
+    "agree": {
+     "precision": 0.6052,
+     "recall": 0.5918,
+     "classes": 7,
+     "limit_a": 20.0,
+     "oracle_recall": 0.4549
+    }
+   }
+  },
+  "N1": {
+   "micrographs": 12,
+   "pick_level": {
+    "blob": {
+     "n_truth": 2245,
+     "kept": 3084,
+     "kept_precision": 0.587,
+     "kept_recall": 0.806,
+     "f1": 0.679
+    },
+    "deeppick": {
+     "n_truth": 2245,
+     "kept": 4720,
+     "kept_precision": 0.449,
+     "kept_recall": 0.945,
+     "f1": 0.609
+    },
+    "union": {
+     "n_truth": 2245,
+     "kept": 4624,
+     "kept_precision": 0.46,
+     "kept_recall": 0.948,
+     "f1": 0.619
+    },
+    "agree": {
+     "n_truth": 2245,
+     "kept": 3038,
+     "kept_precision": 0.601,
+     "kept_recall": 0.813,
+     "f1": 0.691
+    }
+   },
+   "after_2d": {
+    "blob": {
+     "precision": 0.6529,
+     "recall": 0.6704,
+     "classes": 8,
+     "limit_a": 15.0,
+     "oracle_recall": 0.7136
+    },
+    "deeppick": {
+     "precision": 0.6639,
+     "recall": 0.2869,
+     "classes": 3,
+     "limit_a": 15.0,
+     "oracle_recall": 0.551
+    },
+    "union": {
+     "precision": 0.6565,
+     "recall": 0.269,
+     "classes": 3,
+     "limit_a": 15.0,
+     "oracle_recall": 0.6682
+    },
+    "agree": {
+     "precision": 0.7105,
+     "recall": 0.5728,
+     "classes": 6,
+     "limit_a": 15.0,
+     "oracle_recall": 0.6878
+    }
+   }
+  },
+  "N2": {
+   "micrographs": 150,
+   "pick_level": {
+    "blob": {
+     "n_truth": 19572,
+     "kept": 47548,
+     "kept_precision": 0.383,
+     "kept_recall": 0.931,
+     "f1": 0.543
+    },
+    "deeppick": {
+     "n_truth": 19572,
+     "kept": 54277,
+     "kept_precision": 0.342,
+     "kept_recall": 0.95,
+     "f1": 0.503
+    },
+    "union": {
+     "n_truth": 19572,
+     "kept": 62855,
+     "kept_precision": 0.295,
+     "kept_recall": 0.948,
+     "f1": 0.45
+    },
+    "agree": {
+     "n_truth": 19572,
+     "kept": 38258,
+     "kept_precision": 0.475,
+     "kept_recall": 0.928,
+     "f1": 0.628
+    }
+   },
+   "after_2d": {
+    "blob": {
+     "precision": 0.4468,
+     "recall": 0.8947,
+     "classes": 35,
+     "limit_a": 15.0,
+     "oracle_recall": 0.8663
+    },
+    "deeppick": {
+     "precision": 0.5708,
+     "recall": 0.8888,
+     "classes": 25,
+     "limit_a": 15.0,
+     "oracle_recall": 0.866
+    },
+    "union": {
+     "precision": 0.6943,
+     "recall": 0.8666,
+     "classes": 18,
+     "limit_a": 15.0,
+     "oracle_recall": 0.8628
+    },
+    "agree": {
+     "precision": 0.5365,
+     "recall": 0.8692,
+     "classes": 34,
+     "limit_a": 15.0,
+     "oracle_recall": 0.8436
+    }
+   }
+  },
+  "N3": {
+   "micrographs": 147,
+   "pick_level": {
+    "blob": {
+     "n_truth": 7870,
+     "kept": 24797,
+     "kept_precision": 0.255,
+     "kept_recall": 0.804,
+     "f1": 0.387
+    },
+    "deeppick": {
+     "n_truth": 7870,
+     "kept": 31699,
+     "kept_precision": 0.216,
+     "kept_recall": 0.872,
+     "f1": 0.346
+    },
+    "union": {
+     "n_truth": 7870,
+     "kept": 37262,
+     "kept_precision": 0.184,
+     "kept_recall": 0.872,
+     "f1": 0.304
+    },
+    "agree": {
+     "n_truth": 7870,
+     "kept": 17897,
+     "kept_precision": 0.348,
+     "kept_recall": 0.793,
+     "f1": 0.484
+    }
+   },
+   "after_2d": {
+    "blob": {
+     "precision": 0.0,
+     "recall": 0.0,
+     "classes": 0,
+     "limit_a": 20.0,
+     "oracle_recall": 0.4944
+    },
+    "deeppick": {
+     "precision": 0.3903,
+     "recall": 0.0511,
+     "classes": 1,
+     "limit_a": 20.0,
+     "oracle_recall": 0.3997
+    },
+    "union": {
+     "precision": 0.3473,
+     "recall": 0.0399,
+     "classes": 1,
+     "limit_a": 20.0,
+     "oracle_recall": 0.3554
+    },
+    "agree": {
+     "precision": 0.0,
+     "recall": 0.0,
+     "classes": 0,
+     "limit_a": 20.0,
+     "oracle_recall": 0.4684
+    }
+   }
+  }
+ }
+}

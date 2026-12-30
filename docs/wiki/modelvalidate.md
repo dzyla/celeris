@@ -61,9 +61,14 @@ $$M = \frac{1}{2} + \frac{1}{2}\cos\left(\pi\,\frac{\min(\max(D - R, 0), w)}{w}\
 which is 1 within $R$ of an atom and 0 beyond $R + w$. Before masking, each map's solvent level (the median of its
 voxels where $M = 0$) is subtracted: a constant left in the map would add the transform of the mask itself, which
 correlates with the model map's envelope at low resolution. The report reads the crossings at 0.5, the usual
-threshold for a map against a model, and at 0.143, with the shell rule of the FSC page. If the model were perfect,
-the FSC it could reach is set by the map's noise. From the half-map FSC $F_h$ in the same mask, the expected curve is
-the full map's correlation with the truth (Rosenthal and Henderson 2003):
+threshold for a map against a model, and at 0.143, with the shell rule of the FSC page applied after the longest run of
+shells at or above the threshold: density in the box that the model lacks (a micelle, unmodelled domains) can pull the
+first shells of the unmasked curve below 0.5 although the curve then stays above it up to the resolution, and that dip
+is not read as the crossing. If the model were perfect,
+the FSC it could reach is set by the map's noise. From the half-map FSC $F_h$ in the same mask, corrected for the
+mask's own correlation by phase randomisation as the half maps' resolution is (uncorrected, the tight model mask keeps
+it high past the resolution), the expected curve is the full map's correlation with the truth (Rosenthal and Henderson
+2003):
 
 $$\mathrm{FSC}_{expected} = \sqrt{\frac{2 F_h}{1 + F_h}}$$
 
@@ -142,17 +147,19 @@ $c_i$ of which $k_i$ are rotameric,
 
 $$Z_i = \frac{k_i - p\,n_i}{\sqrt{p(1 - p)\,n_i}}, \qquad \mathrm{EMRinger} = \max_i \frac{10\,Z_i}{\sqrt{L}}, \qquad p = \frac{39}{72}$$
 
-($p$ is the share of the 72 angles within 30° of a rotamer). The headline score counts a peak as rotameric with the
+($p$ is the share of the 72 angles within 30° of a rotamer; the maximum runs over the cutoffs before the first one
+with no rotameric peak above it, $k_i = 0$, where phenix.emringer ends its scan). The headline score counts a peak as rotameric with the
 windows of the published scores and of phenix.emringer ($\chi_1$ in 35 to 90°, 155 to 210° or 275 to 330°), so that it
-can be compared with them: on TRPV1 (PDB 3J5P in EMD-5778) it reads 0.564, published 0.56. The score with symmetric
+can be compared with them: on 147 deposited EMDB / PDB pairs it differed from phenix.emringer by $+0.004 \pm 0.042$
+(docs/validation-agreement.md). The score with symmetric
 windows of ±30° is reported beside it (`emringer_score_symmetric`).
 
 **Backbone conformation: Ramachandran.** The backbone of residue $i$ has two free torsion angles, $\phi$ and $\psi$.
 Steric clashes forbid most of the $(\phi, \psi)$ plane, and well-determined structures crowd into a few regions (helix,
 strand, left-handed helix for Gly). Each residue's pair is looked up on the Top8000 percentile tables of the
 Richardson laboratory (Williams et al. 2018) for its class (general, Ile / Val, Gly, residue before a Pro, trans-Pro,
-cis-Pro): **favoured** at a percentile of at least 2 %, **allowed** down to 0.05 % (general) or 0.2 % (the other
-classes), an **outlier** below, the cut-offs of Lovell et al. (2003) that MolProbity uses.
+cis-Pro): **favoured** at a percentile of at least 2 %, **allowed** down to 0.05 % (general), 0.2 % (cis-Pro) or
+0.1 % (the other classes), an **outlier** below, the cut-offs that MolProbity uses.
 
 **Side-chain conformation: rotamers and C-beta.** Side chains, too, prefer a few combinations of their $\chi$ torsion
 angles, the rotamers. Each side chain is looked up on the Top8000 rotamer tables (Hintze et al. 2016); below the
@@ -162,8 +169,8 @@ therefore ends at the methyl that the convention names first, found from the geo
 branch point's three carbon neighbours span) rather than from the atom names, so that a model with swapped methyl
 names is rated as the same side chain. The report records this rule (`rotamer_definition`), and a comparison of two
 reports does not take the difference of rotamer outliers rated by different rules. The **C-beta deviation** is the distance of the modelled CB from the
-position the backbone N, CA and C imply (built from the restraint library's CA-CB distance and N-CA-CB / C-CA-CB angles); 0.25 Å or more is an outlier
-(Lovell et al. 2003), and 1 Å or more suggests an inverted CA.
+position the backbone N, CA and C imply, built as Lovell et al. (2003) and MolProbity build it (the mean of the positions set from C and from N with the ideal
+angles and dihedrals of the residue class, at the ideal CA-CB distance); 0.25 Å or more is an outlier, and 1 Å or more suggests an inverted CA.
 
 **Bonds and angles.** Backbone and C-beta bonds and angles are compared with the targets of Engh and Huber (2006);
 one more than 4 standard deviations off is an outlier. Also listed: cis peptides ($|\omega| < 30°$; cis-Pro apart),
@@ -182,25 +189,21 @@ so the two numbers are not the same.
 definition (Word et al. 1999a, 1999b): hydrogens are placed as the Reduce program places them, contacts are scored by
 the Probe program's rules, a pair overlapping by 0.4 Å or more counts as a clash (hydrogen bonds excepted), and the
 score is clashes per 1000 atoms, hydrogens included. On 1,050 released cryo-EM models it differed from
-phenix.molprobity 2.1 by $+0.004 \pm 0.125$; on 26 deposited entries (0.48 to 4.2 Å, X-ray and cryo-EM, every
-conformer counted) it reads the wwPDB validation reports' clashscore with a correlation of 0.992, a median difference of
-0.00 and a median absolute difference of 0.06, 23 of the 26 within 1.0 (`scripts/clashscore_vs_wwpdb.py`). Against
-phenix.clashscore (Phenix 2.1-6048, which runs Reduce 4.16 and Probe 2.26) on 160 further cryo-EM entries (1.5 to 4.5 Å,
-with nucleic acids, glycans, metals, waters and ligands among them) the two numbers, each at 2 decimals, differ by at
-most 0.01 for 115 entries and by at most 0.1 for 155; the largest difference, 0.54, is a glycan residue whose chemical
-component entry differs from the one in Reduce's dictionary. The clash pairs themselves agree: of 44,414 pairs, 78 are
-found only here and 44 only by Probe on Reduce's hydrogens. The remaining differences come from the orientation chosen
+phenix.molprobity 2.1 by $+0.004 \pm 0.125$ (median 0.00; 99.2 % within 0.5), and on 1,044 of them it differed from
+the wwPDB validation reports' clashscore by $-0.038 \pm 0.275$ (median $-0.05$; 97.9 % within 0.5; record
+records/data/hydrogen-check-em.json; nucleic acids, glycans and metals among the models). The remaining differences
+come from the orientation chosen
 for a hydroxyl or NH3+ group, or the tautomer chosen for a His, where Reduce's search differs from the one here
 in its details (`scripts/hydrogen_check.py`). The summary's
 score counts every conformer of a model with alternate conformers, as MolProbity does; the residue table counts the
 conformer validated. This is the only number called a clashscore: the summary, the residue table, the problems list and
-the editor's live numbers hold it. With `all_atom` off (a quick report) no hydrogens are placed and there is no
+the editor's live numbers hold it. In a report of a Refine model in map job made with `all_atom` off (a quick report) no hydrogens are placed and there is no
 clashscore; the report then gives **heavy-atom contacts** under that name: heavy-atom pairs overlapping by 0.4 Å or
 more with Probe's radii (O 1.40 Å, a carbonyl C 1.65 Å), pairs within three bonds left out (bonds from covalent radii,
 Cordero et al. 2008), N / O pairs only below 2.2 Å, per 1000 heavy atoms. Most clashes involve a hydrogen, so this
 count finds a part of them and is not compared with a clashscore. (A heavy-atom count with Bondi radii is not
 used as a clash score: it counts the backbone O(i) to C(i+1) contact of tight turns, which MolProbity does not, and
-its rank correlation with the wwPDB clashscore of the same 26 entries was 0.65.)
+so ranks models differently from the wwPDB clashscore.)
 
 **Rama-Z** (Sobolev et al. 2020). A model can have few Ramachandran outliers and still an unlikely distribution as a
 whole: too many residues in sparse regions, or too many exactly at the most populated points, as a model held there by
@@ -245,7 +248,7 @@ absent from the sample, or a part of the model outside its density; a part place
 supported and is not flagged.
 
 **Disulfides.** Cysteine pairs recorded in the model file (mmCIF struct_conn, PDB SSBOND), and unrecorded pairs whose
-SG atoms are close, are listed with their SG-SG distance (ideal 2.03 Å), both CB-SG-SG angles (ideal 104°), the
+SG atoms are close, are listed with their SG-SG distance (ideal 2.050 Å), both CB-SG-SG angles (ideal 103.5°), the
 CB-SG-SG-CB torsion and the map at both SG atoms and between them.
 
 ## A worked example
@@ -332,7 +335,7 @@ CaBLAM's three measures per residue:
 ## Settings
 
 Inputs: **map**, the job whose map (and half maps, local resolution, contour) the model is compared with; **model
-job** (optional), a Fit model, Model from sequence, Refine model or Import map job that holds the model, or the
+job** (optional), a Fit model, Model from sequence, Structor, Refine model or Import map job that holds the model, or the
 `model` setting instead; **compare** (optional), an earlier validation or model job of the same structure, shown side
 by side.
 
@@ -361,8 +364,12 @@ by side.
   measured in another mask: in the worked example above, a correct model that was never refined reads 2.33 Å in the
   model mask against 3.11 Å without a mask. A curve that runs above the expected one suggests that the model was
   fitted to this map's noise.
-- **Work and free.** With a half-map refinement, $\mathrm{FSC}_{work}$ above $\mathrm{FSC}_{free}$ by more than 0.05
-  on average is flagged as overfitting.
+- **Work and free.** With a half-map refinement, the mean of $\mathrm{FSC}_{work} - \mathrm{FSC}_{free}$ from the
+  first shell to the half maps' corrected resolution $d$ is flagged as overfitting above a limit that grows with $d$:
+  $0.06 \max(1, d / 3)^3$ ($d$ in Å; 0.06 to 3 Å, 0.10 at 3.5 Å, 0.14 at 4 Å, 0.20 at 4.5 Å). A refinement fits the same
+  number of parameters to fewer Fourier coefficients at a coarser $d$, so the gap of a well-restrained model grows with
+  $d$; a fixed limit of 0.05 flagged half-map refinements at 3.4 to 4.5 Å whose B values were fitted with flat
+  shell weights.
 - **CC_mask** of 0.8 to 0.9 is usual for a good model at 2 to 3 Å. When the correlation within the atom radius is
   below 0.3, the job warns that the model may not be in this map's frame (origin, hand, pixel size); more than 1 % of
   the atoms outside the box gives the same kind of warning.

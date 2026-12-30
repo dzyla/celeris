@@ -95,7 +95,8 @@ On the RELION 5 tutorial data (EMPIAR-10164, five tomograms at 10 Å, 47 annotat
 from five rim clicks in two slices at ±0.3 $r$ from the centre, each click moved by 10 Å at random, lay 15.2 Å from the
 annotated centres (median; 90th percentile 26 Å), with radii within 0.5 % (90th percentile 1.4 %). Sampled at the
 tutorial's spacing, they gave the same number of particles as [[tomopick]]'s annotations mode on every one of the 47
-spheres (36,048 in all, 1,759 of them outside the tomograms).
+spheres (36,048 in all, 1,965 of them outside the tomograms;
+[record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/untraced-044.md)).
 
 ## The algorithm
 
@@ -159,10 +160,9 @@ The subtomogram-averaging guide (docs/guide-sta.md) describes the page's tools a
 - **Clicks in one slice.** Points in a single slice fix a circle, not an ellipsoid; click the rim in at least two
   slices, and for an ellipsoid in three or more.
 - **Too few rejected candidates to learn from.** On EMPIAR-10988 (ribosomes in TS_026 and TS_027, the deposited
-  tomograms), reviewing a learned pick's 300 best candidates rejected 9 to 16 of them; retraining with these as
-  negatives changed F1 at the held-out threshold by -0.04 to +0.16 across the two directions and three seeds, and the
-  best F1 over thresholds fell in one direction. On tomograms reconstructed from the same tilt series the changes
-  ranged from -0.13 to +0.06. TomoPick therefore uses no negatives unless they are given.
+  tomograms), reviewing a learned pick's best candidates rejected only a few of them, and retraining with these as
+  negatives did not improve the picks consistently across training directions, seeds and reconstructions. TomoPick
+  therefore uses no negatives unless they are given.
 - **No diameter.** Without `diameter_a` the half sets cannot be grouped, and the job refuses to confirm.
 
 ## References

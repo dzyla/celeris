@@ -18,6 +18,7 @@ import subprocess
 
 import pytest
 
+import jsparts
 from test_studiocmd import CTX, NODE, WEB
 
 DATA = os.path.join(os.path.dirname(__file__), "data", "frag_atp_site.pdb")
@@ -155,13 +156,13 @@ def test_atom_colours_waters_and_ions():
       const WI = SC.waterIonDisplay(T, {waters: {show: 'near', near: 'ligands', within: 5, style: 'dots', size: 2}, ions: {size: 'ionic'}}, K, sel, (TT, m, dd) => { const o = new Uint8Array(RES.length); o[9] = 1; return o; });
       const W0 = SC.waterIonDisplay(T, {waters: {show: 'none'}}, K, sel, null), W1 = SC.waterIonDisplay(T, {}, K, sel, null);
       // modelview's VDW_R (the radii the balls are drawn with) and this file's copy
-      const mvsrc = require('fs').readFileSync(process.argv[3].replace('modelgeom.js', 'modelview.js'), 'utf8');
+      const mvsrc = D.modelview;
       const m = /const VDW_R = (\\{[^}]*\\})/.exec(mvsrc), mvR = Function('return ' + m[1])();
       return {none, N: hx(cpk, idx(0, 'N')), O: hx(cpk, idx(0, 'O')), C: hx(cpk, idx(0, 'CA')), alpha: cpk[3],
         cA: hx(lay, idx(0, 'CA')), cLig: hx(lay, idx(8, "C1'")), wat: hx(lay, idx(9, 'O')), zn: hx(lay, idx(10, 'ZN')), nLig: hx(lay, idx(8, 'N9')),
         soloW: hx(so, idx(9, 'O')), soloZn: hx(so, idx(10, 'ZN')), fKeep: hx(fade, idx(0, 'N')), fOther: hx(fade, idx(1, 'CA')),
         wi: {code: Array.from(WI.code), scale: Array.from(WI.scale).map(v => +v.toFixed(3))}, w0: Array.from(W0.code), w1: W1,
-        vdw: JSON.stringify(mvR) === JSON.stringify(SC.VDW_R), zn_ionic: +(SC.IONIC.ZN / SC.VDW_R.ZN).toFixed(3)};""")
+        vdw: JSON.stringify(mvR) === JSON.stringify(SC.VDW_R), zn_ionic: +(SC.IONIC.ZN / SC.VDW_R.ZN).toFixed(3)};""", {"modelview": jsparts.source("modelview.js")})
     assert got["none"] is None                                    # (nothing set: modelview's own rule, unchanged)
     assert (got["N"], got["O"], got["C"], got["alpha"]) == ("#8f8fff", "#00ff00", "#646464", 255)
     assert got["cA"] == "#808080" and got["cLig"] == "#ffff00" and got["nLig"] == "#4f7dff"   # (a carbon layer; N by the default table)
@@ -316,7 +317,7 @@ def test_theme_file_and_routes(tmp_path, monkeypatch):
     assert open(p, encoding="utf-8").read() == "{not json"
     os.remove(p)
     for p in ("themes/save", "themes/delete"):
-        assert access.ROUTES[("POST", "/api/project/studio/" + p)].perm == "edit"
+        assert access.ROUTES[("POST", "/api/project/studio/" + p)].perm == "dashboard"     # (the account's file)
     prj = Project(str(tmp_path / "p"))
     H = {"x-celeris-project": prj.root}
     for view_only in (False, True):

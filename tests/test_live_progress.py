@@ -100,3 +100,58 @@ const micsOf = async () => ({status:'running', rows:data, total:9, family:{pick:
 })().catch(e => {console.error(e);process.exitCode=1;});
 """
     subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True, timeout=20)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_home_overview_follows_the_queue():
+    """The project's home page (Overview) said "Nothing running · The queue is empty" beside a running job: it was
+    drawn once, before the first queue answer, and never again. drawProjectList (every job list and queue answer)
+    now draws it again when the jobs or the queue change, and only then."""
+    dash = (Path(webapp.__file__).parent / "web" / "dash.js").read_text(encoding="utf-8")
+    i = dash.index("function drawProjectList(d)")
+    fn = dash[i:dash.index("\nconst projectPollDelay", i)]
+    script = fn + r"""
+const assert = require('node:assert/strict');
+let projectSeen = new Map(), listSig = '', listDrawn = 0, jobs = [], queue = {running: [], queued: [], waiting: []};
+const homes = [], page = {};
+const $ = s => s === '#homeoverview' ? page : null;
+const renderPulse = () => {}, renderAsks = () => {}, renderQueue = () => {}, renderList = () => {}, homeForget = () => {};
+const showHome = refresh => homes.push(refresh);
+drawProjectList({_etag: 'e1', root: 'r'});                       // the job list, before the queue answer
+assert.deepEqual(homes, []);
+queue = {running: ['007_initialmodel'], queued: ['008_refine3d'], waiting: []};
+drawProjectList({_etag: 'e1', root: 'r'});                       // the queue answer: a job runs
+assert.deepEqual(homes, [true]);
+drawProjectList({_etag: 'e1', root: 'r'});                       // the same answer again: not drawn again
+assert.deepEqual(homes, [true]);
+"""
+    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True, timeout=20)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_2d_time_left_follows_the_growing_box():
+    """A CPU tutorial 2D (6,195 particles) said "16 of 40, ~48 min left": the mean pace of its first 16 iterations
+    (116 s), while those at box 92 took 200-450 s. The time left is now the last iterations' cost per unit of work
+    (box^2 x rotations x shifts) times the present work, per iteration left; history_rows keeps box / n_rot / n_trans
+    for it."""
+    from celeris.session import history_rows
+    row = history_rows([dict(it=1, res=20.0, time=9.4, n=6195, box=32, n_rot=48, n_trans=25)])[0]
+    assert (row["box"], row["n_rot"], row["n_trans"]) == (32, 48, 25)
+    dash = (Path(webapp.__file__).parent / "web" / "dash.js").read_text(encoding="utf-8")
+    i = dash.index("function twoDLeft(")
+    fn = dash[i:dash.index("\nfunction runStrip", i)]
+    script = fn + r"""
+const assert = require('node:assert/strict');
+// iterations 1-16 of the walk: times as logged, the box growing 32 -> 84
+const t = [9.4, 17.8, 31.5, 46.5, 68.1, 77.3, 83.3, 111.1, 134.5, 136.5, 134.0, 168.8, 158.3, 164.3, 191.2, 217.8];
+const h = t.map((s, i) => ({it: i + 1, time: s, box: 32 + Math.round(52 * i / 15), n_rot: 153, n_trans: 81}));
+const mean = 24 * t.reduce((a, b) => a + b, 0) / 16, left = twoDLeft(h, 40);
+assert.ok(left > 1.6 * mean, `${left} vs mean ${mean}`);         // ~48 min by the mean; ~80 min here
+assert.ok(Math.abs(left - 24 * 212) < 24 * 25, String(left));   // the recent pace at the present box
+// fewer shifts from the next iteration on (trans 9x9 -> 5x5): the present work counts
+const h2 = h.concat([{it: 17, time: 120, box: 84, n_rot: 153, n_trans: 25}]);
+assert.ok(twoDLeft(h2, 40) < left);
+assert.equal(twoDLeft([], 40), null);
+assert.equal(twoDLeft(h, 16), null);
+"""
+    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True, timeout=20)

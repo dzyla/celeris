@@ -335,7 +335,7 @@ def _start_mask(project: Project, rj: Job, log=print) -> dict:
 @logged
 def run_refine_chain(project: Project, job, log=print) -> dict:
     from .jobinputs import resolution
-    from .symalign import weak_frame, weak_moves
+    from .symalign import frame_moves, weak_frame
     job = project.job(job)
     p = job.params
     from .jobspec import settings_of
@@ -388,8 +388,8 @@ def run_refine_chain(project: Project, job, log=print) -> dict:
             checked[r] = frame                      # (a later check supersedes an earlier weak one)
             if weak_frame(child):                   # (only a weak record goes into the round's row)
                 row["symmetry_frame"] = frame
-            if moves := weak_moves(child):
-                mask.setdefault("transforms", []).extend(moves)
+        if moves := frame_moves(child):         # (any frame move of its map: a passed check's turn, a relaxation's
+            mask.setdefault("transforms", []).extend(moves)     # with or without a frame search)
         row.update(refine=rj.name, reported_a=resolution(child), **_measure(rj, mask, band, dev),
                    seconds=round(time.perf_counter() - t1, 1), validation=_status(project, rj))
         row["gain"] = round(row["mean_fsc"] - rows[-1]["mean_fsc"], 4)

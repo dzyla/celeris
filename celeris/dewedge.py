@@ -412,8 +412,9 @@ def update_wedges(net, vols: Volumes, masks: list, dev, log=print) -> float:
             f = None
             try:
                 f = fill_wedge(vols.raw[k][s].to(dev), pred.to(dev), m.to(dev))
-            except gpu.OutOfMemoryError:
-                pass
+            except Exception as e:               # noqa: BLE001 - out of GPU memory only (gpu.device_oom)
+                if not gpu.device_oom(e):
+                    raise
             if f is None:                        # (out of the except block: the failed attempt's tensors freed)
                 gpu.release_after_oom()
                 f = fill_wedge(vols.raw[k][s].cpu(), pred, m.cpu())
@@ -647,7 +648,7 @@ def isotropy(raw: torch.Tensor, den: torch.Tensor, normals, apix: float, d1=None
     def pair_cc(x1, x2, msk):
         a, b = (torch.fft.rfftn(_centre(x.float()) - _centre(x.float()).mean()) for x in (x1, x2))
         s = lambda v: (v * hw)[msk].sum()
-        return round(float(s((a * b.conj()).real) / torch.sqrt(s(a.abs() ** 2) * s(b.abs() ** 2)).clamp_min(1e-30)), 4)
+        return round(float(s((a * b.conj()).real) / (torch.sqrt(s(a.abs() ** 2)) * torch.sqrt(s(b.abs() ** 2))).clamp_min(1e-30)), 4)
     if d1 is not None and d2 is not None:
         out["halves_cc_wedge"] = pair_cc(d1, d2, w) if w.any() else None
         out["halves_cc_measured"] = pair_cc(d1, d2, m) if m.any() else None
@@ -1069,8 +1070,8 @@ def run_dewedge(project: Project, job, log=print) -> dict:
                              int(s.n_updates),
                              float(s.wedge_factor), int(s.seed), log, progress)
                 break
-            except gpu.OutOfMemoryError:
-                if batch <= 1:
+            except Exception as e:                   # noqa: BLE001 - out of GPU memory only (gpu.device_oom)
+                if batch <= 1 or not gpu.device_oom(e):
                     raise
             # out of memory (a success breaks above): out of the except block, so the failed attempt's tensors are freed
             batch = max(1, batch // 2)

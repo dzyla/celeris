@@ -64,6 +64,7 @@ import numpy as np
 import torch
 
 from . import netssl
+from .jobrules import MODEL_JOBS
 from .jobspec import params_of, settings_of
 from .project import Job, Project, logged
 from . import pathmap
@@ -129,7 +130,7 @@ class LigandReportSettings:
     ligands: str = ""               # which ligands: chain:name:number items (A:LIG:401, LIG, A:LIG, A:*:401), comma-
                                     # separated; empty: every hetero residue that is not water, an ion, an additive, a
                                     # lipid / detergent or a glycan
-    include_common: bool = False    # also report ions-free additives, lipids, detergents and glycans
+    include_common: bool = False    # also report additives, lipids, detergents and glycans (single ions only when named)
     pocket_a: float = 5.0           # the pocket: polymer residues with a heavy atom within this distance of the ligand
     cls: int = 0                    # the map input has classes: the class (1-based); 0: the class with most particles
     use_sharpened: bool = False     # the map job's sharpened.mrc where it has one (Q, CC, inclusion, ratio, pictures)
@@ -187,7 +188,7 @@ def ligand_report_job(project: Project, map_job=None, s: LigandReportSettings | 
     return project.new_job("LigandReport", params, ins, label or tag)
 
 
-MODEL_INPUTS = ("FitModel", "ModelFromSequence", "Structor", "RefineModel", "ModelValidate")
+MODEL_INPUTS = MODEL_JOBS
 
 
 # ------------------------------------------------------------------------------------------------- selection
@@ -240,7 +241,7 @@ def find_ligands(m, selection: str = "", include_common: bool = False, max_ligan
                  info: dict | None = None) -> list[dict]:
     """The ligands of a model: [{key 'A:LIG:401', chain, name, num, atoms (indices of its heavy atoms), all (every
     atom), named}] in file order. A residue is a ligand when its name is not a polymer residue's and it is not linked
-    by a peptide bond (modified residues inside a chain), not water; the common groups (COMMON) and residues of fewer
+    by a peptide or phosphodiester bond (modified residues inside a chain), not water; the common groups (COMMON) and residues of fewer
     than MIN_HEAVY heavy atoms only when named or (common) with include_common. At most max_ligands (largest first)
     unless named; a water counts as named only by an entry giving its name and number (chain:HOH:12) - waters picked
     by a wildcard (W:*, HOH) obey the limit. info: {found, left_out} when the limit cut."""
@@ -291,20 +292,28 @@ def find_ligands(m, selection: str = "", include_common: bool = False, max_ligan
 
 
 def _linked_in_chain(m, idx, names) -> bool:
-    """A hetero residue inside a polymer chain: its N within 2 A of another residue's C (or its C of an N)."""
+    """A hetero residue inside a polymer chain: its N within 2 A of another residue's C (or its C of an N) - a modified
+    amino acid - or its P within 2 A of another residue's O3' (or its O3' of a P) - a modified nucleotide."""
     nm = names[idx]
-    if not ({"N", "C", "CA"} <= set(nm)):
+    have = set(nm)
+    pairs = []
+    if {"N", "C", "CA"} <= have:
+        pairs += [("N", "C"), ("C", "N")]
+    if "C4'" in have:
+        pairs += [(a, b) for a, b in (("P", "O3'"), ("O3'", "P")) if a in have]
+    if not pairs:
         return False
     ch = str(m.chain[idx[0]])
     same = np.flatnonzero(m.chain.astype(str) == ch)
     other = np.setdiff1d(same, idx)
     if not len(other):
         return False
-    on, oc = other[names[other] == "N"], other[names[other] == "C"]
-    n_i, c_i = idx[nm == "N"][0], idx[nm == "C"][0]
-    d1 = np.linalg.norm(m.xyz[oc] - m.xyz[n_i], axis=1).min() if len(oc) else 9.0
-    d2 = np.linalg.norm(m.xyz[on] - m.xyz[c_i], axis=1).min() if len(on) else 9.0
-    return min(d1, d2) < 2.0
+    on = names[other]
+    for mine, theirs in pairs:
+        o = other[on == theirs]
+        if len(o) and np.linalg.norm(m.xyz[o] - m.xyz[idx[nm == mine][0]], axis=1).min() < 2.0:
+            return True
+    return False
 
 
 def reference_atoms(m, lig: dict, pocket_a: float, rr, heavy, pres=None) -> tuple[np.ndarray, float]:

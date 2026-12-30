@@ -297,9 +297,10 @@ window.CelerisAudit = (() => {
   // ------------------------------------------------------------------ the job page's Audit trail tab
   // (dash.js renderPane: the tab beside All figures, Log, Settings, Files, Made from and References; tabCount fills its
   // number and checksum state)
-  const CARDS = new Map();                         // job|status -> {t, d}: the last answer of /audit/job
+  const CARDS = new Map();                         // project|job|status -> {t, d}: the last answer of /audit/job
   async function jobData(j) {
-    const ck = j.name + '|' + j.status, hit = CARDS.get(ck);     // (a running job's page is drawn again as it changes:
+    // (the project in the key: after a project switch a job of the same name showed the other project's count for 15 s)
+    const ck = (typeof PROJECT !== 'undefined' && PROJECT || '') + '|' + j.name + '|' + j.status, hit = CARDS.get(ck);     // (a running job's page is drawn again as it changes:
     if (hit && Date.now() - hit.t < 15000) return hit.d;         //  it asks at most every 15 s)
     const d = await api('/api/project/audit/job?job=' + encodeURIComponent(j.name));
     CARDS.set(ck, {t: Date.now(), d});

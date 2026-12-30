@@ -482,7 +482,14 @@ def run_import_map(project: Project, job, log=print) -> dict:
                             f"reconstruction) - FSC, half-map refinement and their work / free numbers are not valid "
                             f"with them; flip them or import the matching half maps")
             log(f"[importmap] warning: {warnings[-1]}")
-        fsc = half_map_resolution(h1, h2, apix, mask)
+        from .maputil import shared_band_scope
+        from .refinecore import BAND_KEY
+        # (a Live round taken as this map, kept unchanged with its round mark - scheduler.round_job_refusal: its
+        # refinement's band, carried; a copy of it, whose files can be others, measures without)
+        band = job.params.get("live_" + BAND_KEY) if job.params.get("live_map_round") else None
+        band = band if isinstance(band, dict) and band.get("limit_a") else None
+        with shared_band_scope(n * apix, band["limit_a"] if band else None):
+            fsc = half_map_resolution(h1, h2, apix, mask)
         from .diagnostics import write_fsc
         from .plots3d import fsc_figure
         c = fsc["curves"]
@@ -507,6 +514,8 @@ def run_import_map(project: Project, job, log=print) -> dict:
                 warnings=warnings)
     if res is not None:
         summ.update(resolution_a=round(res, 2), resolution_source=res_src)
+    if h1 is not None and band:
+        summ[BAND_KEY] = band                    # (a refinement from these half maps carries it: refinecore.job_band)
     if pdb:
         summ.update(pdb_id=pdb["pdb_id"], model=pdb["model"])
     if not s.path:

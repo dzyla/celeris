@@ -1,0 +1,6 @@
+[test] remove inside: R left 0.0013 of its energy (residual / noise 0.0002); image vs K 0.811 before, 1.000 after (noise removed); scale median 1.0076, mask edge 3.7 A, 0.7 s
+[test] removed domain left (energy share): pad 1 0.0161, pad 2 0.0013; K cc after 0.9962 / 0.9997; 0.6 s at pad 1
+[test] mask cutting through density: left of the masked part, to 3.6 A / to Nyquist: hard edge (0.0 A) 0.0017 / 0.0021, soft (2.3 A) 0.0015 / 0.0018
+[test] revert: images identical, pose matrices within 2.38e-07, shifts within 0.0001 A
+[test] revert round trip: Reconstruct 6.4 A vs 6.4 A, half map max difference 1.97e-05 of its peak
+[test] LocalRefine on removed particles: R's share of the subtracted map 0.999 without the removed mask, 0.0308 with it; scale median 1.0065

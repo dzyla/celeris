@@ -315,6 +315,51 @@ def test_fetching_decodes_in_workers_and_frees_the_bytes(tmp_path, monkeypatch):
     assert not leftovers
 
 
+def test_files_read_ahead_are_read_once_in_order_and_freed(tmp_path, monkeypatch):
+    """Fetching.read_ahead: the disk reads the next files while the decoders are busy - each file read once, in the
+    order asked, within the byte budget; a movie asked for later is decoded from those bytes (the same frames); the
+    files read ahead and never asked for are freed by close()."""
+    paths = _tiffs(str(tmp_path), np.random.default_rng(11))
+    want = {p: tifffile.imread(p) for p in paths}
+    made, freed, order = [], [], []
+    real_read, real_free = movieio.read_shared, movieio.free
+    monkeypatch.setattr(movieio, "read_shared",
+                        lambda p: (lambda r: (made.append(r[0].name), order.append(p), r)[2])(real_read(p)))
+    monkeypatch.setattr(movieio, "free", lambda shm: (freed.append(shm.name), real_free(shm)))
+    pool = pl._decode_pool(2)
+    try:
+        f = movieio.Fetching(pool, pl._decode_shm, setting="sequential")
+        size = [movieio.file_size(p) for p in paths]
+        budget = size[1] + size[2] + size[3]           # three files fit, the fourth does not
+        assert f.read_ahead(paths[1:], budget) == 3
+        assert f.read_ahead(paths[1:], budget) == 0    # (asked again: nothing read twice, nothing beyond the budget)
+        for p in paths[:3]:
+            name, shape, dt = f.submit(p).result(timeout=60)
+            shm, b = pl._open_decoded(name, shape, dt)
+            assert _same_counts(want[p], b), p
+            del b
+            pl._release(shm)
+        room, fit = budget - size[3], 0                # two claimed: their room for the next files, in order
+        for k in range(4, len(paths)):
+            if size[k] > room:
+                break
+            room, fit = room - size[k], fit + 1
+        assert fit >= 1 and f.read_ahead(paths[3:], budget) == fit
+        f.close()
+        f2 = movieio.Fetching(pool, pl._decode_shm, setting="parallel")
+        assert f2.read_ahead(paths, 1e12) == 0         # parallel mode: each worker reads its own file
+    finally:
+        pool.shutdown()
+    import time
+    for _ in range(100):                               # (a read still running at close is freed when it ends)
+        if len(freed) == len(made):
+            break
+        time.sleep(0.05)
+    assert order[:3] == paths[1:4] and paths[0] in order and len(order) == len(set(order))
+    assert sorted(made) == sorted(freed)
+    assert not [n for n in made if os.path.exists(f"/dev/shm/{n.lstrip('/')}")]
+
+
 def test_fetching_decodes_in_the_pool_it_was_asked_of(tmp_path, monkeypatch):
     """A read still waiting for the disk when its owner replaced a broken pool ends with that pool (an error) and is
     never decoded in the new one: decoded there, a movie that ends its workers broke the new pool as well and the loss
@@ -367,7 +412,8 @@ def test_motion_chain_sequential_matches_parallel(tmp_path, monkeypatch):
     lines2 = []
     out2 = pl.run(p2, j2, log=lambda *a: lines2.append(" ".join(map(str, a))))
     assert out1["processed"] == out2["processed"] == 4
-    assert sorted(read) == sorted(paths)           # every movie read once, by the parent's disk reader
+    assert sorted(read) == sorted(paths)           # every movie read once, by the parent's disk reader (the
+    assert 0 <= out2["disk_busy"] <= 1 and "disk_busy" not in out1     # 4th read ahead of the decoders)
     assert any("one at a time" in ln for ln in lines2) and not any("one at a time" in ln for ln in lines1)
     r1, r2 = _results(p1, j1), _results(p2, j2)
     assert r1 == r2

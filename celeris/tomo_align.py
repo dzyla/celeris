@@ -43,324 +43,32 @@ from .jobspec import params_of, settings_of
 from .project import logged
 from .tomo_io import rot, series_left_out, tilt_matrices
 from .tomo_reconstruct import bin_image, taper
+from . import modparts
 
-
-# --------------------------------------------------------------------------------------------- images
-def prepare(img, apix: float, apix_out: float, device=None) -> torch.Tensor:
-    """A tilt image at exactly apix_out Å per (square) pixel, centre at pixel (h//2, w//2) = the original's n // 2 (bin_image):
-    Fourier-binned to about apix_out, then resampled (bilinear), mean 0, edges tapered."""
-    dev = device or gpu.default()
-    x = torch.as_tensor(np.asarray(img, np.float32) if not torch.is_tensor(img) else img, dtype=torch.float32, device=dev)
-    ft, (py, px) = bin_image(x, apix, apix_out)
-    ny, nx = ft.shape[0], 2 * (ft.shape[1] - 1)
-    b = torch.fft.irfft2(ft, s=(ny, nx), norm="forward")
-    H = int(round(x.shape[0] * apix / apix_out / 2)) * 2
-    W = int(round(x.shape[1] * apix / apix_out / 2)) * 2
-    ys = (torch.arange(H, device=dev, dtype=torch.float32) - H // 2) * apix_out / py + ny // 2
-    xs = (torch.arange(W, device=dev, dtype=torch.float32) - W // 2) * apix_out / px + nx // 2
-    gy, gx = torch.meshgrid(2 * ys / (ny - 1) - 1, 2 * xs / (nx - 1) - 1, indexing="ij")
-    out = Fn.grid_sample(b[None, None], torch.stack([gx, gy], -1)[None], align_corners=True, padding_mode="border")[0, 0]
-    return taper(out, 0.04)
-
-
-def bandpass(img: torch.Tensor, apix: float, highpass_a: float, lowpass_a: float) -> torch.Tensor:
-    """Gaussian band-pass, unit standard deviation: a Gaussian blur of sigma lowpass_a Å with the blur of sigma
-    highpass_a removed (features between the two sizes)."""
-    ny, nx = img.shape
-    ky = torch.fft.fftfreq(ny, d=apix, device=img.device)[:, None]
-    kx = torch.fft.rfftfreq(nx, d=apix, device=img.device)[None, :]
-    k2 = (ky ** 2 + kx ** 2) * 2 * math.pi ** 2
-    f = torch.exp(-k2 * lowpass_a ** 2) * (1 - torch.exp(-k2 * highpass_a ** 2))
-    out = torch.fft.irfft2(torch.fft.rfft2(img) * f, s=(ny, nx))
-    return out / out.std().clamp_min(1e-12)
-
-
-def _sample(img: torch.Tensor, xy_a: torch.Tensor, apix: float) -> torch.Tensor:
-    """Image values (bilinear) at positions xy_a (..., 2) Å from the image centre."""
-    h, w = img.shape
-    u = xy_a[..., 0] / apix + w // 2
-    v = xy_a[..., 1] / apix + h // 2
-    g = torch.stack([2 * u / (w - 1) - 1, 2 * v / (h - 1) - 1], -1)
-    shp = g.shape[:-1]
-    out = Fn.grid_sample(img[None, None], g.reshape(1, -1, 1, 2), align_corners=True, padding_mode="zeros")
-    return out.reshape(shp)
-
-
-def stretch_matrix(psi_deg: float, theta_from: float, theta_to: float) -> np.ndarray:
-    """2x2 map of image positions (Å, about the image centre) of tilt `theta_from` onto tilt `theta_to` for points
-    at height 0: Rz(psi) diag(cos theta_to / cos theta_from, 1) Rz(-psi)."""
-    r = rot("z", psi_deg)[:2, :2]
-    c = math.cos(math.radians(theta_to)) / max(1e-6, math.cos(math.radians(theta_from)))
-    return r @ np.diag([c, 1.0]) @ r.T
-
-
-def _peak2d(cc: torch.Tensor):
-    """Sub-pixel peak (dy, dx) of fftshifted maps (n, h, w) relative to the centre, and the peak value."""
-    n, h, w = cc.shape
-    i = cc.reshape(n, -1).argmax(1)
-    y, x = (i // w).clamp(1, h - 2), (i % w).clamp(1, w - 2)
-    ar = torch.arange(n, device=cc.device)
-    c0 = cc[ar, y, x]
-
-    def para(m, p):
-        d = m - 2 * c0 + p
-        return torch.where(d.abs() > 1e-12, 0.5 * (m - p) / d, torch.zeros_like(d)).clamp(-1, 1)
-    return y.float() + para(cc[ar, y - 1, x], cc[ar, y + 1, x]) - h // 2, \
-        x.float() + para(cc[ar, y, x - 1], cc[ar, y, x + 1]) - w // 2, c0
-
-
-def peak2d_quad(cc: torch.Tensor):
-    """Sub-pixel peak (dy, dx) of fftshifted maps (n, h, w) relative to the centre, and the integer peak's value: the
-    maximum of the 2D quadratic fitted (least squares) to the 3 x 3 around the integer maximum, its cross term
-    included, so a peak whose axes are not the pixel axes is found where it is from whichever pixel is highest
-    (_peak2d's parabola along the peak's row / column finds that row's / column's maximum). Clamped to +-1 px;
-    where the fit is not a maximum (flat or saddle), _peak2d's value."""
-    n, h, w = cc.shape
-    i = cc.reshape(n, -1).argmax(1)
-    y, x = (i // w).clamp(1, h - 2), (i % w).clamp(1, w - 2)
-    ar = torch.arange(n, device=cc.device)
-    o = torch.arange(-1, 2, device=cc.device)
-    nb = gpu.exact(cc[ar[:, None, None], y[:, None, None] + o[None, :, None], x[:, None, None] + o[None, None, :]])
-    gx = (nb[:, :, 2] - nb[:, :, 0]).sum(1) / 6
-    gy = (nb[:, 2, :] - nb[:, 0, :]).sum(1) / 6
-    hxx = (nb[:, :, 0] - 2 * nb[:, :, 1] + nb[:, :, 2]).sum(1) / 3
-    hyy = (nb[:, 0, :] - 2 * nb[:, 1, :] + nb[:, 2, :]).sum(1) / 3
-    hxy = (nb[:, 2, 2] - nb[:, 2, 0] - nb[:, 0, 2] + nb[:, 0, 0]) / 4
-    det = hxx * hyy - hxy * hxy
-    ok = (hxx < 0) & (det > 0)
-    sd = torch.where(ok, det, torch.ones_like(det))
-    sx = (-(hyy * gx - hxy * gy) / sd).clamp(-1, 1)
-    sy = (-(hxx * gy - hxy * gx) / sd).clamp(-1, 1)
-    py, px, c0 = _peak2d(cc)
-    qy = gpu.back(gpu.exact(y) + sy - h // 2, py)          # (float64 on the host for MPS, back on py's device)
-    qx = gpu.back(gpu.exact(x) + sx - w // 2, px)
-    ok = ok.to(py.device)
-    return torch.where(ok, qy, py), torch.where(ok, qx, px), c0
-
-
-# --------------------------------------------------------------------------------------------- coarse
-# Stages move: on FIB-milled lamellae (EMPIAR-11983 NAV_195) neighbouring tilts are 1,000 - 3,500 Å apart in the image
-# (-21 -> -18 deg: (-2288, -1056) Å at masked NCC 0.43, closed by -18 -> -15 and -21 -> -15), and some tilts match
-# nothing (+18: motion streaks, z <= 5.7). The chain of plain neighbour correlations within +-1500 Å picked wrong peaks
-# there (the overlap of a far shift weighs less), every later tilt inherited them, the patch tracker's 160 Å search
-# never found those tilts and fill_missing_tilts kept the wrong values (jumps of 200 - 480 Å). Now: masked NCC over the
-# whole overlap (Padfield 2012), each tilt against COARSE_K tilts on either side in angle, placed from 0 deg outwards by
-# the links that agree, then all agreeing links adjusted together; a tilt with no link is "unlinked" (does not follow).
-COARSE_K = 4                             # each tilt correlated with this many next tilts in angle (skips bad ones)
-COARSE_MIN_Z = 8.0                       # a link on its own: peak this many sd above the map's median (NAV_195 /
-                                         # TS_045: noise peaks 4 - 7.5, links 8 - 36)
-COARSE_WEAK_Z = 5.0                      # a weaker peak is a link when a triangle of links closes on it (TS_045's only
-                                         # link across -21 / -18: -21 -> -15 at z 6 - 9, closed by -24 -> -21 -> -15)
-COARSE_MIN_OVERLAP = 0.05                # shifts leaving less than this share of the field in common are not searched
-                                         # (TS_045 -21 -> -15: 7.9 kÅ apart, the only link across, z 8.4)
-COARSE_TOL_A = 80.0                      # links further than max(this, 10 px) from the agreed position are dropped
-COARSE_TOL_FRAC = 0.04                   # ... plus this share of the shift for a triangle's closure (the stretch about the
-                                         # image centre is off far from it: TS_045 -21 -> -15 -> -9 closes to 93 Å at 4.1 kÅ)
-DARK_FRAC = 0.4                          # dark_mask: smoothed intensity below this x the median (milled edge, shadow)
-
-
-def dark_mask(img: torch.Tensor, mean: float, apix: float, blur_a: float = 150.0) -> torch.Tensor:
-    """Weights (h, w) 0 where a prepared image (mean removed: `mean` = the original mean) is dark - the lamella's milled
-    edge or a shadow entering the field at high tilt, which otherwise rules the correlation -, 1 elsewhere, softened;
-    all ones when the image has no positive mean (normalised input)."""
-    if not mean > 0:
-        return torch.ones_like(img)
-    x = img + mean
-    k = max(3, int(round(blur_a / apix)) | 1)
-    m = Fn.avg_pool2d(x[None, None], k, 1, k // 2, count_include_pad=False)[0, 0]
-    d = (m > DARK_FRAC * m.median()).float()
-    return Fn.avg_pool2d(d[None, None], k, 1, k // 2, count_include_pad=False)[0, 0]
-
-
-def prepare_masked(img, apix: float, apix_out: float, device=None):
-    """prepare() and dark_mask() of one tilt image (array, tensor or callable)."""
-    img = img() if callable(img) else img
-    mean = float(img.float().mean()) if torch.is_tensor(img) else float(np.mean(img, dtype=np.float64))
-    x = prepare(img, apix, apix_out, device)
-    return x, dark_mask(x, mean, apix_out)
-
-
-def masked_ncc(a: torch.Tensor, ma: torch.Tensor, b: torch.Tensor, mb: torch.Tensor, min_overlap: float):
-    """Normalised cross-correlation of b against a over their common masked area for every shift (Padfield 2012;
-    zero-padded, so no wrap-around): maps (2h, 2w), fftshifted (shift 0 at the centre), of the NCC and of the overlap
-    as a share of a's mask, both 0 where the overlap is below min_overlap. Peak at +t when b(x) = a(x - t)."""
-    h, w = a.shape
-    H, W = 2 * h, 2 * w
-    F = lambda x: torch.fft.rfft2(x, s=(H, W))
-    C = lambda A, B: torch.fft.fftshift(torch.fft.irfft2(A.conj() * B, s=(H, W)))
-    fa, fma, fb, fmb = F(a * ma), F(ma), F(b * mb), F(mb)
-    ov = C(fma, fmb)
-    sa, sb = C(fma, fb), C(fa, fmb)
-    o = ov.clamp_min(1.0)
-    num = C(fa, fb) - sa * sb / o
-    va = (C(F(a * a * ma), fmb) - sb * sb / o).clamp_min(1e-6)
-    vb = (C(fma, F(b * b * mb)) - sa * sa / o).clamp_min(1e-6)
-    r = num / (torch.sqrt(va) * torch.sqrt(vb))
-    keep = ov >= min_overlap * float(ma.sum())
-    return torch.where(keep, r, torch.zeros_like(r)), torch.where(keep, ov / float(ma.sum()), torch.zeros_like(ov))
-
-
-def _pair_link(a, ma, b, mb, apix: float, min_overlap: float):
-    """(tau (2,) Å, ncc, z) of b against a: the peak of masked_ncc x sqrt(overlap share) - an NCC over fewer pixels
-    is noisier (its sd ~ 1 / sqrt(pixels)), so small overlaps would win by noise -, z over the searched part."""
-    r, ov = masked_ncc(a, ma, b, mb, min_overlap)
-    r = r * ov.clamp_min(0).sqrt()
-    dy, dx, v = _peak2d(r[None])
-    ok = r != 0
-    vals = r[ok]
-    if vals.numel() < 16:
-        return np.zeros(2), 0.0, 0.0
-    z = float((v[0] - vals.median()) / vals.std().clamp_min(1e-9))
-    return np.array([float(dx[0]), float(dy[0])]) * apix, float(v[0]), z
-
-
-def coarse_shifts(images: list[torch.Tensor], tilt_deg: np.ndarray, psi_deg: float, apix: float,
-                  masks: list[torch.Tensor] | None = None, info: dict | None = None, k_next: int = COARSE_K,
-                  min_z: float = COARSE_MIN_Z) -> np.ndarray:
-    """Shifts (T, 2) Å of each tilt relative to the tilt nearest 0 deg, from links between tilts near in angle (the
-    higher tilt stretched by cos(theta_i) / cos(theta_j) onto the lower one: points at height 0 coincide): masked NCC
-    over the whole overlap, k_next tilts on either side. Placed from 0 deg outwards, each tilt where most of its links
-    to tilts placed before it agree (weighted by their z), then every agreeing link adjusted together (least squares).
-    A link: a peak of z >= min_z, or of z >= COARSE_WEAK_Z that a triangle of links closes on. A tilt with no link to
-    the tilts placed before it is unlinked: its shift is its neighbour's, and info["unlinked"] lists it.
-    info (optional dict) receives unlinked, anchor, links (i, j, z, residual Å, used, tau) and per-tilt best z."""
-    T = len(images)
-    tilt_deg = np.asarray(tilt_deg, np.float64)
-    order = np.argsort(tilt_deg, kind="stable")
-    i0 = int(order[np.argmin(np.abs(tilt_deg[order]))])
-    pos = int(np.flatnonzero(order == i0)[0])
-    h, w = images[0].shape
-    dev = images[0].device
-    masks = masks if masks is not None else [None] * T
-    win = soft_window(h, w, 0.05, dev)
-    ys = (torch.arange(h, device=dev, dtype=torch.float32) - h // 2) * apix
-    xs = (torch.arange(w, device=dev, dtype=torch.float32) - w // 2) * apix
-    Y, X = torch.meshgrid(ys, xs, indexing="ij")
-    mk = [win if m is None else win * m for m in masks]
-    links = {}                                         # (i, j): (M_ij, tau, ncc, z) with s_j = M_ij (s_i + tau)
-    for k in range(T):
-        i = int(order[k])
-        for d in range(1, k_next + 1):
-            if k + d >= T:
-                break
-            j = int(order[k + d])
-            M = stretch_matrix(psi_deg, tilt_deg[i], tilt_deg[j])
-            q = torch.stack([M[0, 0] * X + M[0, 1] * Y, M[1, 0] * X + M[1, 1] * Y], -1)
-            b, mb = _sample(images[j], q, apix), _sample(mk[j], q, apix)
-            tau, v, z = _pair_link(images[i], mk[i], b, mb, apix, COARSE_MIN_OVERLAP)
-            links[(i, j)] = (M, tau, v, z)
-    tol = max(COARSE_TOL_A, 10 * apix)
-
-    def edge(a, b):
-        """(M, c) of the link a -> b in either direction: s_b = M s_a + c."""
-        if (a, b) in links:
-            M, tau = links[(a, b)][:2]
-            return M, M @ tau
-        M, tau = links[(b, a)][:2]
-        return np.linalg.inv(M), -tau
-    weak = {e for e, v in links.items() if v[3] >= COARSE_WEAK_Z}
-    rank = {int(t): k for k, t in enumerate(order)}
-    ok = {e for e in weak if links[e][3] >= min_z}
-    for (i, j) in weak - ok:                           # a weaker link a triangle of links closes on
-        for t in range(T):
-            if t in (i, j) or abs(rank[t] - rank[i]) > k_next or abs(rank[t] - rank[j]) > k_next:
-                continue
-            if (min(i, t, key=rank.get), max(i, t, key=rank.get)) not in weak or \
-                    (min(t, j, key=rank.get), max(t, j, key=rank.get)) not in weak:
-                continue
-            M1, c1 = edge(i, t)
-            M2, c2 = edge(t, j)
-            _, c3 = edge(i, j)
-            if np.linalg.norm(M2 @ c1 + c2 - c3) <= tol + COARSE_TOL_FRAC * np.linalg.norm(c3):
-                ok.add((i, j))
-                break
-    best = np.zeros(T)
-    for (i, j) in ok:
-        z = links[(i, j)][3]
-        best[i], best[j] = max(best[i], z), max(best[j], z)
-    if best[i0] == 0 and best.any():                   # the tilt nearest 0 deg matches nothing: anchored on the next one
-        good = np.flatnonzero(best > 0)
-        i0 = int(good[np.argmin(np.abs(tilt_deg[good]) + 1e-6 * np.abs(good - i0))])
-        pos = int(np.flatnonzero(order == i0)[0])
-
-    def predict(i, j):
-        """Position of j from placed i (either direction of the link)."""
-        if (i, j) in links:
-            M, tau, _, z = links[(i, j)]
-            return M @ (s[i] + tau), z
-        M, tau, _, z = links[(j, i)]
-        return np.linalg.solve(M, s[i]) - tau, z
-
-    s = np.zeros((T, 2))
-    placed = np.zeros(T, bool)
-    placed[i0] = True
-    unlinked = []
-    for side in (range(pos + 1, T), range(pos - 1, -1, -1)):
-        for k in side:
-            j = int(order[k])
-            cand = []
-            for d in range(1, k_next + 1):
-                kk = k - d if k > pos else k + d          # tilts before it, toward 0 deg
-                if not 0 <= kk < T:
-                    continue
-                i = int(order[kk])
-                if placed[i] and ((i, j) in ok or (j, i) in ok):
-                    cand.append(predict(i, j))
-            if not cand:
-                unlinked.append(j)
-                continue
-            P = np.array([c[0] for c in cand])
-            Z = np.array([c[1] for c in cand])
-            support = [(Z * (np.linalg.norm(P - P[a], axis=1) <= tol)).sum() for a in range(len(P))]
-            a = int(np.argmax(support))
-            agree = np.linalg.norm(P - P[a], axis=1) <= tol
-            s[j] = (P[agree] * Z[agree, None]).sum(0) / Z[agree].sum()
-            placed[j] = True
-    # every link between placed tilts that agrees with the placement, adjusted together (s_i0 = 0)
-    idx = {t: n for n, t in enumerate(np.flatnonzero(placed & (np.arange(T) != i0)))}
-    rows, rhs, wts, used = [], [], [], []
-    for (i, j), (M, tau, v, z) in links.items():
-        if not (placed[i] and placed[j]) or (i, j) not in ok:
-            continue
-        e = s[j] - M @ (s[i] + tau)
-        if np.linalg.norm(e) > tol:
-            continue
-        used.append((i, j))
-        for c in range(2):
-            row = np.zeros(2 * len(idx))
-            if j in idx:
-                row[2 * idx[j] + c] = 1.0
-            if i in idx:
-                row[2 * idx[i]:2 * idx[i] + 2] -= M[c]
-            rows.append(row)
-            rhs.append((M @ tau)[c])
-            wts.append(min(z, 20.0))
-    if idx and rows:
-        A_ = np.array(rows) * np.sqrt(wts)[:, None]
-        sol = np.linalg.lstsq(A_, np.array(rhs) * np.sqrt(wts), rcond=None)[0]
-        for t, n in idx.items():
-            if np.abs(A_[:, 2 * n:2 * n + 2]).sum() > 0:
-                s[t] = sol[2 * n:2 * n + 2]
-    for j in unlinked:                                 # the nearest placed tilt toward 0 deg (the old chain's start)
-        k = int(np.flatnonzero(order == j)[0])
-        step = -1 if k > pos else 1
-        kk = k + step
-        while 0 <= kk < T and not placed[order[kk]]:
-            kk += step
-        if 0 <= kk < T:
-            s[j] = stretch_matrix(psi_deg, tilt_deg[order[kk]], tilt_deg[j]) @ s[order[kk]]
-    if info is not None:
-        info.update(unlinked=sorted(int(t) for t in unlinked), best_z=best, anchor=i0, shifts=s.copy(),
-                    links=[(int(i), int(j), round(float(links[(i, j)][3]), 1),
-                            round(float(np.linalg.norm(s[j] - links[(i, j)][0] @ (s[i] + links[(i, j)][1]))), 1),
-                            (i, j) in ok, links[(i, j)][1].round(0).tolist()) for (i, j) in links])
-    return s
-
-
-def _coarse_note(cinfo: dict, tilt_deg: np.ndarray) -> str:
-    u = cinfo.get("unlinked") or []
-    return (f"; {len(u)} tilts match none of their neighbours (" + ", ".join(f"{tilt_deg[t]:+.0f}°" for t in u) + ")") \
-        if u else ""
+modparts.include(__name__, (                    # the parts' code runs here, in this module's namespace
+    "tomo_align_images", "tomo_align_coarse", "tomo_align_solve", "tomo_align_track", "tomo_align_reproject",
+    "tomo_align_checks"))
+# (the parts' names, in this namespace already: stated for readers and linters)
+from .tomo_align_images import (
+    prepare, bandpass, _sample, stretch_matrix, _peak2d, peak2d_quad, WIDE_SEARCH, _wide_offset, _patches, _disk,
+    match, seed_landmarks, soft_window)
+from .tomo_align_coarse import (
+    COARSE_K, COARSE_MIN_Z, COARSE_WEAK_Z, COARSE_MIN_OVERLAP, COARSE_TOL_A, COARSE_TOL_FRAC, DARK_FRAC, dark_mask,
+    prepare_masked, masked_ncc, _pair_link, coarse_shifts, _coarse_note)
+from .tomo_align_solve import (
+    Solution, _sum_at, solve_linear, regauge, _drot, refine_tilt_angles, MIN_TILT_OBS, _robust_sigma, bundle_adjust,
+    _thin_tilts, _drop_sparse, adjustment_quality, fill_missing_tilts, halves_check, HALVES_WARN_A, WARP_SIGMA_A,
+    WARP_GAIN, WARP_HOLDOUT, WARP_MEAN_LAM, solve_warp, _warp_weights, _fit_points, local_warp, gauge_difference)
+from .tomo_align_track import (
+    track, MIN_CONTOUR, BACK_TOL_PX, RESEED_BELOW, MAX_MISSES, SEED_MAX_Z, corner_score, seed_cells, _grid_cell,
+    track_contours, remeasure)
+from .tomo_align_reproject import (
+    backproject_one, reproject, slab_of, slab_of_variance, projection_match, REPROJ_APIX, REPROJ_PATCH,
+    REPROJ_SEARCH, refine_by_reprojection)
+from .tomo_align_checks import (
+    aligned_view, JUMP_APIX, JUMP_LOWPASS_A, JUMP_HIGHPASS_A, MIN_TILTS, JUMP_WARN_A, tilt_jumps,
+    AXIS_CONSENSUS_MIN, AXIS_CONSENSUS_DEG, AXIS_CONSENSUS_RANGE, axis_consensus, REF_NEAR, REJECT_ROUNDS,
+    field_coverage, reject_candidates, JUMP_WHY)
 
 
 # --------------------------------------------------------------------------------------------- tilt axis from the images
@@ -512,103 +220,6 @@ def find_tilt_axis(images: list, apix_img: float, tilt_deg: np.ndarray, psi_nomi
     return out
 
 
-# --------------------------------------------------------------------------------------------- landmarks
-WIDE_SEARCH = (2, 4)                     # trackers: a tilt whose landmarks mostly miss within search_a is matched again in
-                                         # windows this many times wider for its common offset (truth series at 1.8 kA:
-                                         # the coarse shifts 160 - 240 A off at -57 / -60 deg, beyond the 160 A search,
-                                         # those tilts kept 0 - 1 bead observations and the bundle drifted: 15.3 A rms
-                                         # against truth, 2.1 A with every bead found there)
-
-
-def _wide_offset(refs, image, ctr, p: int, S: int, apix: float, mask, min_ncc: float, need: int):
-    """A tilt's common landmark offset (2,) Å from matches in windows WIDE_SEARCH times wider than the search: the
-    median of those whose correlation passes min_ncc, once at least `need` do; None when no width gets there."""
-    for f in WIDE_SEARCH:
-        off, c = match(refs, _patches(image, ctr, p + 2 * f * S, apix), mask)
-        off, c = off.cpu().numpy() * apix, c.cpu().numpy()
-        g = c > min_ncc
-        if g.sum() >= need:
-            return np.median(off[g], axis=0)
-    return None
-
-
-def _patches(img: torch.Tensor, centres_a: torch.Tensor, size: int, apix: float, M: torch.Tensor | None = None):
-    """Patches (n, size, size) around centres (n, 2) Å; M (2, 2) or (n, 2, 2) maps patch offsets (stretch)."""
-    r = (torch.arange(size, device=img.device, dtype=torch.float32) - size // 2) * apix
-    Y, X = torch.meshgrid(r, r, indexing="ij")
-    off = torch.stack([X, Y], -1)                                        # (size, size, 2)
-    if M is not None:
-        off = torch.einsum("...ij,hwj->...hwi", M, off)
-        if off.dim() == 3:
-            off = off[None].expand(len(centres_a), -1, -1, -1)
-    return _sample(img, centres_a[:, None, None, :] + off, apix)
-
-
-def _disk(size: int, radius: float, dev) -> torch.Tensor:
-    r = torch.arange(size, device=dev, dtype=torch.float32) - size // 2
-    d = torch.sqrt(r[:, None] ** 2 + r[None, :] ** 2)
-    return torch.clamp((radius - d) / 2.0 + 0.5, 0, 1)
-
-
-def match(refs: torch.Tensor, windows: torch.Tensor, mask: torch.Tensor):
-    """Normalised cross-correlation of reference patches (n, p, p) inside windows (n, W, W): the offset (n, 2) px
-    (x, y) of the best match of each reference from the window centre and its correlation (n,)."""
-    n, p, _ = refs.shape
-    W = windows.shape[-1]
-    rm = refs * mask
-    rm = (rm - (rm.sum((1, 2), keepdim=True) / mask.sum()) * mask)
-    rm = rm / rm.pow(2).sum((1, 2), keepdim=True).sqrt().clamp_min(1e-9)
-    pad = lambda x: Fn.pad(x, (0, W - x.shape[-1], 0, W - x.shape[-2]))
-    Fr = torch.fft.rfft2(pad(rm))
-    Fm = torch.fft.rfft2(pad(mask[None].expand(n, -1, -1)))
-    Fw, Fw2 = torch.fft.rfft2(windows), torch.fft.rfft2(windows ** 2)
-    num = torch.fft.irfft2(Fr.conj() * Fw, s=(W, W))
-    s1 = torch.fft.irfft2(Fm.conj() * Fw, s=(W, W))
-    s2 = torch.fft.irfft2(Fm.conj() * Fw2, s=(W, W))
-    var = (s2 - s1 * s1 / mask.sum()).clamp_min(1e-9)
-    ncc = num / var.sqrt()
-    valid = W - p + 1                                    # top-left offsets with the patch inside the window
-    ncc = ncc[:, :valid, :valid]
-    dy, dx, c = _peak2d(ncc)
-    # the top-left offset (dy + valid//2, ...) -> the patch centre's offset from the window centre
-    off_y = dy + valid // 2 + p // 2 - W // 2
-    off_x = dx + valid // 2 + p // 2 - W // 2
-    return torch.stack([off_x, off_y], -1), c
-
-
-def seed_landmarks(img: torch.Tensor, apix: float, n: int, fiducial_a: float, patch: int, margin_a: float):
-    """Landmark positions (n, 2) Å on a tilt: dark blobs of the fiducial diameter (fiducial_a > 0: a
-    Laplacian-of-Gaussian at its radius, minima, at least 2 diameters apart) or the highest-variance patches."""
-    h, w = img.shape
-    if fiducial_a > 0:
-        f = bandpass(img, apix, 0.75 * fiducial_a, 0.25 * fiducial_a)
-        score = -f                                      # dark blobs
-        sep = max(2, int(round(fiducial_a / apix)))     # one diameter apart
-    else:
-        f = bandpass(img, apix, patch * apix / 4, apix)
-        kk = (patch // 2) | 1
-        k = torch.ones(1, 1, kk, kk, device=img.device) / kk ** 2
-        score = Fn.conv2d((f ** 2)[None, None], k, padding="same")[0, 0]
-        sep = patch // 2
-    mx = Fn.max_pool2d(score[None, None], 2 * sep + 1, stride=1, padding=sep)[0, 0]
-    m = int(margin_a / apix)
-    keep = (score == mx)
-    keep[:m], keep[-m:], keep[:, :m], keep[:, -m:] = False, False, False, False
-    ys, xs = torch.nonzero(keep, as_tuple=True)
-    v = score[ys, xs]
-    o = torch.argsort(v, descending=True)
-    ys, xs, v = ys[o], xs[o], v[o]
-    if fiducial_a > 0:                                 # beads stand out of the noise: robust z > 4 over all pixels
-        inner = score[m:-m, m:-m] if m > 0 else score
-        med = inner.median()
-        mad = (inner - med).abs().median() * 1.4826 + 1e-9
-        good = (v - med) / mad > 4
-        if int(good.sum()) >= 5:
-            ys, xs = ys[good], xs[good]
-    ys, xs = ys[:n], xs[:n]
-    return torch.stack([(xs.float() - w // 2) * apix, (ys.float() - h // 2) * apix], -1)
-
-
 # --------------------------------------------------------------------------------------------- bundle adjustment
 def bead_evidence(img, apix_img: float, fiducial_nm: float = 10.0, apix: float = 8.0, device=None) -> dict:
     """How bead-like the darkest blobs of a tilt (the one nearest 0 deg) are: blobs of the fiducial diameter found as
@@ -646,213 +257,6 @@ BEAD_MIN, BEAD_NCC = 6, 0.8              # gold: this many strong blobs whose sh
                                          # 59 / 0.96; EMPIAR-10988 lamellae TS_026 / TS_027: 4 / 0.64, 1 / 0.64)
 
 
-@dataclass
-class Solution:
-    psi: float                          # tilt-axis angle (deg)
-    shifts: np.ndarray                  # (T, 2) Å
-    points: np.ndarray                  # (M, 3) Å
-    resid: np.ndarray                   # (n_obs,) Å residual distance of every observation used
-    used: np.ndarray                    # (n_obs,) bool
-    history: list = field(default_factory=list)
-    dpsi: np.ndarray | None = None      # (T,) deg per-tilt tilt-axis angle on top of psi (refine_tilt_angles)
-    dtheta: np.ndarray | None = None    # (T,) deg per-tilt tilt angle on top of the nominal one (zero mean)
-
-    def matrices(self, tilt_deg: np.ndarray) -> np.ndarray:
-        """Tilt matrices (T, 3, 3) of the solution."""
-        T = len(tilt_deg)
-        z = np.zeros(T)
-        return tilt_matrices(z, np.asarray(tilt_deg) + (z if self.dtheta is None else self.dtheta),
-                             self.psi + (z if self.dpsi is None else self.dpsi))
-
-
-def _sum_at(idx: np.ndarray, X: np.ndarray, n: int) -> np.ndarray:
-    """out[k] = sum of X[i] over i with idx[i] == k, (n,) + X.shape[1:] (np.add.at's sums, in the same order, by
-    bincount per component: np.add.at was a quarter of a bundle adjustment's time)."""
-    X = np.asarray(X, np.float64)
-    flat = X.reshape(len(X), -1)
-    out = np.stack([np.bincount(idx, weights=flat[:, c], minlength=n) for c in range(flat.shape[1])], -1)
-    return out.reshape((n,) + X.shape[1:])
-
-
-def solve_linear(A2: np.ndarray, obs: np.ndarray, w: np.ndarray, M: int, T: int, ridge: float = 1e-6):
-    """Weighted least squares for points (M, 3) and shifts (T, 2) given projection rows A2 (T, 2, 3) and observations
-    obs (n, 4) = (m, t, u_x, u_y), the points eliminated (Schur complement: a 3 x 3 block per landmark, then a 2T x 2T
-    system for the shifts); a small ridge fixes the gauge (minimum norm). Returns P, s and each residual (Å)."""
-    m, t = obs[:, 0].astype(int), obs[:, 1].astype(int)
-    u = obs[:, 2:4]
-    J = A2[t]                                                            # (n, 2, 3) d u / d P
-    wJ = w[:, None, None] * J
-    Hpp = _sum_at(m, np.einsum("nai,naj->nij", wJ, J), M) + ridge * np.eye(3)
-    gp = _sum_at(m, np.einsum("nai,na->ni", wJ, u), M)
-    hs = np.bincount(t, weights=w, minlength=T) + ridge                  # Hss = hs I (2 x 2 per tilt)
-    gs = _sum_at(t, w[:, None] * u, T)
-    Hinv = np.linalg.inv(Hpp)                                            # (M, 3, 3), batched: no threading
-    S = np.zeros((T, 2, T, 2))
-    S[np.arange(T), :, np.arange(T), :] = hs[:, None, None] * np.eye(2)
-    # S -= Hsp Hpp^-1 Hps = sum over landmarks k of E_k F_k^T, E_k / F_k (2T, 3) = the rows B = wJ Hpp^-1 / wJ of its
-    # observations added at their tilts: one product for all landmarks (a loop over landmarks with a (n_k, n_k)
-    # block each took 0.07 s per solve at 270 landmarks x 55 tilts, ~100 solves per bundle adjustment)
-    B = np.einsum("nai,nij->naj", wJ, Hinv[m])                           # (n, 2, 3)
-    li = m * T + t
-
-    def at_tilts(X):                                                     # (n, 2, 3) -> (2T, 3M), rows (t, a), cols (m, i)
-        E = np.stack([np.bincount(li, weights=X[:, a, i], minlength=M * T) for a in range(2) for i in range(3)], -1)
-        return E.reshape(M, T, 2, 3).transpose(1, 2, 0, 3).reshape(2 * T, 3 * M)
-    S -= (at_tilts(B) @ at_tilts(wJ).T).reshape(T, 2, T, 2)
-    bg = np.einsum("naj,nj->na", B, gp[m])                               # (n, 2): B gp of each observation's landmark
-    rhs = gs - _sum_at(t, bg, T)
-    # torch on the CPU: numpy's multi-threaded solve of a system this small took 0.9 s instead of 0.1 ms on a busy
-    # machine (thread oversubscription)
-    sv = torch.linalg.solve(torch.as_tensor(S.reshape(2 * T, 2 * T)), torch.as_tensor(rhs.reshape(-1))).numpy()
-    sv = sv.reshape(T, 2)
-    gq = gp - _sum_at(m, np.einsum("nai,na->ni", wJ, sv[t]), M)
-    P = np.einsum("mij,mj->mi", Hinv, gq)
-    r = np.einsum("nij,nj->ni", J, P[m]) + sv[t] - u
-    return P, sv, np.linalg.norm(r, axis=1)
-
-
-def regauge(P: np.ndarray, s: np.ndarray, A2: np.ndarray, ref: int, has: np.ndarray):
-    """Gauge: mean landmark height 0 and zero shift at tilt `ref` (moves the points by d and the shifts by -A2 d)."""
-    d = np.zeros(3)
-    d[2] = -P[has, 2].mean() if has.any() else 0.0
-    s = s - np.einsum("tij,j->ti", A2, d)
-    # x, y: choose d so that s[ref] = 0 with d_z fixed: A2[ref][:, :2] d_xy = s[ref]
-    dxy = np.linalg.lstsq(A2[ref][:, :2], s[ref], rcond=None)[0]
-    d2 = np.array([dxy[0], dxy[1], 0.0])
-    return P + d + d2, s - np.einsum("tij,j->ti", A2, d2)
-
-
-def _drot(axis: str, deg: np.ndarray) -> np.ndarray:
-    """Derivatives (T, 3, 3) of rot(axis, deg) per radian."""
-    a = np.radians(np.asarray(deg, np.float64))
-    c, s, z = np.cos(a), np.sin(a), np.zeros_like(a)
-    m = {"y": [[-s, z, c], [z, z, z], [-c, z, -s]], "z": [[-s, -c, z], [c, -s, z], [z, z, z]]}[axis]
-    return np.moveaxis(np.array(m), (0, 1), (-2, -1))
-
-
-def refine_tilt_angles(obs: np.ndarray, w: np.ndarray, tilt_deg: np.ndarray, psi: float, M: int,
-                       sigma_deg: float = 0.25, min_landmarks: int = 6, n_iter: int = 10):
-    """Per-tilt tilt-axis angle psi + dpsi_t and tilt angle theta_t + dtheta_t on top of a solved bundle (obs (n, 4)
-    the observations used, w their weights): Gauss-Newton on each tilt's (dpsi, dtheta, shift) with the landmarks
-    fixed, a Gaussian prior of sigma_deg on both angles (in units of the observations' own scatter), then the
-    landmarks and shifts solved again, n_iter times. Tilts with fewer than min_landmarks observations keep the
-    global angles. Gauge: dtheta has zero mean (a common tilt offset is a rotation of the volume), the mean of dpsi
-    goes into psi. Returns psi, dpsi (T,), dtheta (T,) in deg, P, s."""
-    T = len(tilt_deg)
-    m, t = obs[:, 0].astype(int), obs[:, 1].astype(int)
-    u = obs[:, 2:4]
-    n_t = np.bincount(t, minlength=T)
-    free = n_t >= min_landmarks
-    dpsi, dth = np.zeros(T), np.zeros(T)
-    lam = 1.0 / math.radians(sigma_deg) ** 2
-    A2 = tilt_matrices(np.zeros(T), tilt_deg, np.full(T, psi))[:, :2]
-    P, s, _ = solve_linear(A2, obs, w, M, T)
-    for _ in range(n_iter):
-        th = tilt_deg + dth
-        ps = psi + dpsi
-        Rz, Ry = tilt_matrices(np.zeros(T), np.zeros(T), ps), tilt_matrices(np.zeros(T), th, np.zeros(T))
-        A = Rz @ Ry
-        r = np.einsum("nij,nj->ni", A[t, :2], P[m]) + s[t] - u                      # (n, 2)
-        sig2 = float((w[:, None] * r * r).sum() / max(1e-9, 2 * w.sum()))
-        dA_psi = _drot("z", ps) @ Ry                                                # d A / d angle (per radian)
-        dA_th = Rz @ _drot("y", th)
-        J = np.stack([np.einsum("nij,nj->ni", dA_psi[t, :2], P[m]), np.einsum("nij,nj->ni", dA_th[t, :2], P[m]),
-                      np.broadcast_to([1.0, 0.0], r.shape), np.broadcast_to([0.0, 1.0], r.shape)], -1)   # (n, 2, 4)
-        H = np.zeros((T, 4, 4))
-        g = np.zeros((T, 4))
-        np.add.at(H, t, np.einsum("n,nai,naj->nij", w / sig2, J, J))
-        np.add.at(g, t, np.einsum("n,nai,na->ni", w / sig2, J, r))
-        x = np.c_[np.radians(dpsi), np.radians(dth)]
-        H[:, 0, 0] += lam
-        H[:, 1, 1] += lam
-        g[:, :2] += lam * x
-        step = -np.linalg.solve(H + 1e-9 * np.eye(4), g[..., None])[..., 0]
-        step[~free, :2] = 0.0
-        dpsi = dpsi + np.degrees(step[:, 0])
-        dth = dth + np.degrees(step[:, 1])
-        dth -= dth[free].mean() if free.any() else 0.0
-        dth[~free] = 0.0
-        mp = dpsi[free].mean() if free.any() else 0.0
-        psi, dpsi = psi + mp, dpsi - mp
-        dpsi[~free] = 0.0
-        A2 = tilt_matrices(np.zeros(T), tilt_deg + dth, psi + dpsi)[:, :2]
-        P, s, _ = solve_linear(A2, obs, w, M, T)
-    return psi, dpsi, dth, P, s
-
-
-MIN_TILT_OBS = 3                         # a tilt with fewer landmarks than this says little: its shift fits them
-
-
-def _robust_sigma(r: np.ndarray, t: np.ndarray, T: int) -> float:
-    """The residuals' robust spread, without tilts of < MIN_TILT_OBS observations: a tilt's own shift fits a single
-    observation exactly, those zeros pulled the median down, the real residuals then read as outliers and were dropped,
-    which made more such tilts, down to "residual 0.00 Å" on 7 landmarks (one of our tilt series)."""
-    n = np.bincount(t, minlength=T)[t]
-    return 1.4826 * float(np.median(r[n >= MIN_TILT_OBS] if (n >= MIN_TILT_OBS).any() else r)) + 1e-6
-
-
-def bundle_adjust(obs: np.ndarray, tilt_deg: np.ndarray, psi0: float, M: int, ref: int, psi_range: float = 4.0,
-                  fit_psi: bool = True, n_irls: int = 6, outlier_sigma: float = 4.0, huber: float = 1.5,
-                  angle_sigma_deg: float = 0.0) -> Solution:
-    """psi (golden-section search within psi0 +- psi_range), shifts and points from observations obs (n, 4) =
-    (landmark, tilt, u_x, u_y) Å; Huber reweighting, observations beyond outlier_sigma robust sigmas dropped.
-    angle_sigma_deg > 0: then per-tilt angles about the solution (refine_tilt_angles, that prior)."""
-    T = len(tilt_deg)
-    zeros = np.zeros(T)
-    used = np.ones(len(obs), bool)
-    w = np.ones(len(obs))
-    hist = []
-
-    def cost(psi, w, used):
-        A2 = tilt_matrices(zeros, tilt_deg, np.full(T, psi))[:, :2]
-        P, s, r = solve_linear(A2, obs[used], w[used], M, T)
-        return float((w[used] * r * r).sum() / w[used].sum()), (A2, P, s, r)
-
-    psi = psi0
-    for it in range(3):
-        if fit_psi:
-            lo, hi = psi - psi_range / (1 + 2 * it), psi + psi_range / (1 + 2 * it)
-            g = (math.sqrt(5) - 1) / 2
-            a, b = hi - g * (hi - lo), lo + g * (hi - lo)
-            fa, fb = cost(a, w, used)[0], cost(b, w, used)[0]
-            for _ in range(28):
-                if fa < fb:
-                    hi, b, fb = b, a, fa
-                    a = hi - g * (hi - lo)
-                    fa = cost(a, w, used)[0]
-                else:
-                    lo, a, fa = a, b, fb
-                    b = lo + g * (hi - lo)
-                    fb = cost(b, w, used)[0]
-            psi = 0.5 * (lo + hi)
-        for _ in range(n_irls):
-            c, (A2, P, s, r) = cost(psi, w, used)
-            sig = _robust_sigma(r, obs[used, 1].astype(int), T)
-            w[used] = np.minimum(1.0, huber * sig / np.maximum(r, 1e-9))
-        r_all = np.full(len(obs), np.inf)
-        r_all[used] = r
-        bad = used & (r_all > outlier_sigma * sig)
-        hist.append(dict(psi=psi, rms=float(np.sqrt(np.mean(r ** 2))), mean=float(np.mean(r)), dropped=int(bad.sum())))
-        if not bad.any() and it > 0:
-            break
-        used &= ~bad
-    c, (A2, P, s, r) = cost(psi, w, used)
-    dpsi = dth = None
-    if angle_sigma_deg > 0:
-        psi, dpsi, dth, P, s = refine_tilt_angles(obs[used], w[used], tilt_deg, psi, M, angle_sigma_deg)
-        A2 = tilt_matrices(zeros, tilt_deg + dth, psi + dpsi)[:, :2]
-    has = np.zeros(M, bool)
-    has[np.unique(obs[used, 0].astype(int))] = True
-    P, s = regauge(P, s, A2, ref, has)
-    rr = np.full(len(obs), np.nan)
-    pred = np.einsum("nij,nj->ni", A2[obs[:, 1].astype(int)], P[obs[:, 0].astype(int)]) + s[obs[:, 1].astype(int)]
-    rr[:] = np.linalg.norm(pred - obs[:, 2:4], axis=1)
-    if dpsi is not None:
-        hist.append(dict(psi=psi, rms=float(np.sqrt(np.mean(rr[used] ** 2))), mean=float(np.mean(rr[used])),
-                         dpsi_rms=float(np.sqrt(np.mean(dpsi ** 2))), dtheta_rms=float(np.sqrt(np.mean(dth ** 2)))))
-    return Solution(psi, s, P, rr, used, hist, dpsi, dth)
-
-
 # --------------------------------------------------------------------------------------------- tracking
 # Per-tilt tilt-axis and tilt angles about the global solution (refine_tilt_angles), prior sigma in deg; 0: one tilt
 # axis, nominal tilt angles. RELION 5 tutorial TS_01 / TS_03 (fiducials): held-out landmark residual 3.22 -> 2.63 /
@@ -887,7 +291,10 @@ class TomoAlignSettings:
                                         # without gold beads (none found, or fiducial_nm 0) also
                                         # runs engine progressive as one more candidate of the referee (settings version
                                         # 4; older jobs: off). EMPIAR-10988 TS_027 (thick lamella, 617 ribosomes, bin 2):
-                                        # chosen, 30.8 -> 23.1 A, band FSC 60-20 A 0.202 -> 0.501 (IMOD 22.3 A / 0.551);
+                                        # chosen, 30.8 -> 23.1 A, band FSC 60-20 A 0.202 -> 0.501 (IMOD 22.3 A / 0.551
+                                        # in that run; the 0.4.4 chain, 964 particles: 23.11 A for every alignment,
+                                        # band FSC 0.493 vs IMOD 0.551 / 0.529 rigid,
+                                        # records/data/tilt-alignment-progressive-vs-imod-044.json);
                                         # TS_026: not chosen, unchanged (21.6 A / 0.388); a series the bead check finds gold
                                         # on never runs it (tomo_engines.beads_on_series)
     apix: float = 8.0                   # Å per pixel of the images the alignment works on (beads of 10 nm: 12 px)
@@ -944,6 +351,15 @@ class TomoAlignSettings:
     landmark_angles: bool = False       # projection: also each tilt's tilt-axis and tilt angle from the landmarks
                                         # tracked from the matched shifts (refine_tilt_angles, as with fiducials)
     fit_psi: bool = True                # solve the tilt-axis angle (else the nominal one is kept)
+    axis_common_line: bool = True       # without gold (with fit_psi): the tilt-axis angle the landmarks gave is checked
+                                        # against the common line of the aligned images (tomo_quality.
+                                        # axis_by_common_line, +-4 deg); a peak at least AXIS_CL_ADOPT_DEG away on which
+                                        # the field's two halves agree is adopted when the patches aligned at it put the
+                                        # peak there again, and every engine starts from it. Landmarks on few short patch
+                                        # tracks put the axis 0.5 - 1.5 deg off (EMPIAR-11969 one crowded series 83.24
+                                        # against 84.65 - 84.73: tomogram against the deposited one cc 0.20, at 84.4
+                                        # 0.64, AreTomo2's 0.63; a simulated 2500 A slab without gold: 0.69 deg off,
+                                        # 17 - 20 A median from the true projections, 7.9 A at the common line's axis)
     axis_search: bool = True            # also look for the tilt axis in the images over the half circle (find_tilt_axis):
                                         # used instead of the nominal one when that is further off than psi_range_deg
                                         # (movies stored turned / mirrored against the mdoc's camera frame)
@@ -967,9 +383,9 @@ class TomoAlignSettings:
                                         # held-out SIM_45 6.4 -> 2.1 (IMOD 4.4). Off by default: the
                                         # benchmark's downstream arms were not run
     min_fraction: float = 0.5           # landmarks seen in fewer of the tilts are dropped
-    exclude: tuple = ()                 # tilts left out, as "TS_01:39" (series:ZValue) or a ZValue for every series
+    exclude: tuple[str, ...] = ()       # tilts left out, as "TS_01:39" (series:ZValue) or a ZValue for every series
     max_tilt_deg: float = 0.0           # tilts beyond this angle left out (0: none)
-    exclude_series: tuple = ()          # whole tilt series left out, by name or pattern (TS_046, NAV_*): shown and
+    exclude_series: tuple[str, ...] = () # whole tilt series left out, by name or pattern (TS_046, NAV_*): shown and
                                         # passed on as not aligned, like a series no engine can align
     reject_tilts: str = "auto"          # auto: tilts that do not follow the series are left out and the series aligned
                                         # again without them, until none is left (at most REJECT_ROUNDS): a tilt that
@@ -1006,406 +422,10 @@ class TomoAlignSettings:
         return p
 
 
-def track(images: list[torch.Tensor], tilt_deg: np.ndarray, psi: float, shifts: np.ndarray, apix: float,
-          s: TomoAlignSettings, log=None):
-    """Seed and track landmarks: observations (n, 5) = (landmark, tilt, u_x, u_y, ncc), the corrected shifts and the
-    number of landmarks."""
-    dev = images[0].device
-    T = len(images)
-    order = np.argsort(tilt_deg)
-    ref = int(order[np.argmin(np.abs(tilt_deg[order]))])
-    pos = int(np.flatnonzero(order == ref)[0])
-    fid_a = s.fiducial_nm * 10.0
-    patch_a = s.patch_a or (2.5 * fid_a if fid_a > 0 else 640.0)
-    p = max(8, int(round(patch_a / apix / 2)) * 2)
-    S = max(2, int(round(s.search_a / apix)))
-    W = p + 2 * S
-    mask = _disk(p, 0.45 * p, dev)
-    h, w = images[0].shape
-    margin = (p / 2 + 2) * apix
-    seeds = seed_landmarks(images[ref], apix, s.n_landmarks, fid_a, p, margin + S * apix)
-    M = len(seeds)
-    if M < 3:
-        raise ValueError(f"only {M} landmarks found on the 0-degree tilt")
-    shifts = shifts.copy()
-    # references: fiducial mode - the mean bead (refined twice); patch mode - each landmark's own patch
-    refs0 = _patches(images[ref], seeds, p, apix)
-    if fid_a > 0:
-        for _ in range(2):
-            tmpl = refs0.mean(0, keepdim=True).expand(M, -1, -1)
-            off, c = match(tmpl, _patches(images[ref], seeds, W, apix), mask)
-            seeds = seeds + off * apix
-            refs0 = _patches(images[ref], seeds, p, apix)
-        tmpl = refs0.mean(0)
-    A2 = tilt_matrices(np.zeros(T), tilt_deg, np.full(T, psi))[:, :2]
-    # landmark 3D positions: from the seed (height 0) at the reference tilt
-    P = np.zeros((M, 3))
-    P[:, :2] = np.linalg.solve(A2[ref][:, :2], (seeds.cpu().numpy() - shifts[ref]).T).T
-    obs = [np.c_[np.arange(M), np.full(M, ref), seeds.cpu().numpy(), np.ones(M)]]
-    last = {m: (ref, seeds[m]) for m in range(M)}         # each landmark's latest observation (tilt, position)
-    seen = {m: [(ref, seeds.cpu().numpy()[m])] for m in range(M)}
-
-    def refit(m):
-        """Landmark m's 3D position from its observations (weak prior on height 0)."""
-        rows, ys = [], []
-        for t, u in seen[m]:
-            rows.append(A2[t])
-            ys.append(u - shifts[t])
-        D = np.concatenate(rows + [np.array([[0, 0, 1e-3]])])
-        y = np.concatenate(ys + [np.zeros(1)])
-        P[m] = np.linalg.lstsq(D, y, rcond=None)[0]
-
-    coarse = shifts.copy()
-    for side in (range(pos + 1, T), range(pos - 1, -1, -1)):
-        prev = ref
-        # each side starts from the reference tilt: in patch mode a landmark's reference is its latest observation, and
-        # after the first side that is the far end of the series (+40 deg vs -2 deg on the patch: 0 matches on real data)
-        last = {m: (ref, seeds[m]) for m in range(M)}
-        for k in side:
-            t = int(order[k])
-            # the coarse shifts are a chain: the correction found for the previous tilt carries over
-            shifts[t] = coarse[t] + (shifts[prev] - coarse[prev])
-            prev = t
-            pred = np.einsum("ij,mj->mi", A2[t], P) + shifts[t]
-            inside = (np.abs(pred[:, 0]) < w // 2 * apix - margin - S * apix) & \
-                     (np.abs(pred[:, 1]) < h // 2 * apix - margin - S * apix)
-            idx = np.flatnonzero(inside)
-            if len(idx) == 0:
-                continue
-            if fid_a > 0:
-                refs = tmpl[None].expand(len(idx), -1, -1)
-            else:                                      # each landmark's patch in its latest tilt, stretched to t
-                refs = []
-                for m in idx:
-                    tl, ul = last[m]
-                    Mx = torch.as_tensor(stretch_matrix(psi, tilt_deg[t], tilt_deg[tl]), device=dev, dtype=torch.float32)
-                    refs.append(_patches(images[tl], ul[None], p, apix, Mx)[0])
-                refs = torch.stack(refs)
-            ctr = torch.as_tensor(pred[idx], device=dev, dtype=torch.float32)
-            off, c = match(refs, _patches(images[t], ctr, W, apix), mask)
-            off, c = off.cpu().numpy() * apix, c.cpu().numpy()
-            good = c > s.min_ncc
-            if good.sum() >= 3:                        # the tilt's shift: the median landmark offset
-                d = np.median(off[good], axis=0)
-                shifts[t] += d
-                off = off - d
-            ok = good & (np.linalg.norm(off, axis=1) < 0.6 * S * apix)
-            for j, m in enumerate(idx):
-                if ok[j]:
-                    u = np.einsum("ij,j->i", A2[t], P[m]) + shifts[t] + off[j]
-                    obs.append(np.array([[m, t, u[0], u[1], c[j]]]))
-                    seen[m].append((t, u))
-                    last[m] = (t, torch.as_tensor(u, device=dev, dtype=torch.float32))
-                    refit(m)
-    obs = np.concatenate(obs)
-    if log:
-        log(f"[tomo align] {M} landmarks, {len(obs)} observations on {T} tilts (patch {p} px, search {S} px)")
-    return obs, shifts, M, dict(patch=p, search=S, template=(tmpl.cpu().numpy() if fid_a > 0 else None), ref=ref)
-
-
-# --------------------------------------------------------------------------------------------- contour tracking
-# Texture patches without gold (tracker "contours"): what failed with patches seeded once on the 0-deg tilt and followed
-# to the ends (tracker "seeded"; EMPIAR-10988 TS_027, diagnosed with scripts/tomo_align_diag.py): the highest-variance
-# patches are lamella edges and contamination blobs (an edge lets the match slide along it), a landmark lost once is
-# never replaced (26 of 60 left at -50 deg), and a patch of a thick lamella is not one rigid 3D point over 100 deg: its
-# content lies at several heights, so its projection changes with the tilt (the tracked positions disagreed with IMOD's
-# alignment by 4 - 41 Å per tilt, systematically, and measuring them again against the 0-deg patch found nothing at all).
-# Instead (the idea of IMOD's patch tracking: short contours between neighbouring views): patches on a grid, scored by
-# the structure tensor's smaller eigenvalue (texture in two directions, not an edge), each followed from tilt to tilt
-# with its neighbouring tilt as the reference, kept only when matching back from the new position returns to the old
-# one (forward-backward check), new patches seeded where the followed ones thinned out, and every followed track cut into
-# pieces of contour_len tilts overlapping by contour_overlap (IMOD's patch tracking: 16 and 4), each piece its own 3D
-# point in the adjustment.
-MIN_CONTOUR = 5                          # pieces with fewer observations are left out
-BACK_TOL_PX = 1.5                        # forward-backward check: matching back lands within this many pixels
-RESEED_BELOW = 0.75                      # seed again where fewer than this share of the target is still followed
-MAX_MISSES = 2                           # tilts in a row a patch may fail to match before it is given up
-SEED_MAX_Z = 0.0                         # > 0: no seeds where the band-passed image's local power stands this many
-                                         # robust sd above its median (contamination, lamella edges); 0: off
-
-
-def corner_score(img: torch.Tensor, patch: int) -> torch.Tensor:
-    """Smaller eigenvalue of the structure tensor averaged over half a patch (Shi & Tomasi): high where the image
-    varies in two directions, low on edges (along which a match slides) and in flat areas."""
-    gy, gx = torch.gradient(img)
-    k = max(3, (patch // 2) | 1)
-    pool = lambda x: Fn.avg_pool2d(x[None, None], k, stride=1, padding=k // 2, count_include_pad=False)[0, 0]
-    jxx, jyy, jxy = pool(gx * gx), pool(gy * gy), pool(gx * gy)
-    return (jxx + jyy) / 2 - torch.sqrt(((jxx - jyy) / 2) ** 2 + jxy ** 2)
-
-
-def seed_cells(score: torch.Tensor, apix: float, cell: int, margin_px: int, taken_a: np.ndarray | None = None,
-               floor: float = 0.25) -> np.ndarray:
-    """One seed per grid cell (cell px wide) inside the margin: the cell's highest score, unless a followed patch
-    (taken_a (n, 2) Å) lies in the cell or the cell's best is below floor x the median of the cells' bests (featureless
-    areas: empty ice, carbon). Positions (k, 2) Å from the image centre."""
-    h, w = score.shape
-    ny, nx = (h - 2 * margin_px) // cell, (w - 2 * margin_px) // cell
-    if ny < 1 or nx < 1:
-        return np.zeros((0, 2))
-    y0 = (h - ny * cell) // 2
-    x0 = (w - nx * cell) // 2
-    blk = score[y0:y0 + ny * cell, x0:x0 + nx * cell].reshape(ny, cell, nx, cell).permute(0, 2, 1, 3).reshape(ny, nx, -1)
-    v, i = blk.max(-1)
-    v, i = v.cpu().numpy(), i.cpu().numpy()
-    keep = v > floor * np.median(v)
-    if taken_a is not None and len(taken_a):
-        cx = np.floor((taken_a[:, 0] / apix + w // 2 - x0) / cell).astype(int)
-        cy = np.floor((taken_a[:, 1] / apix + h // 2 - y0) / cell).astype(int)
-        ok = (cx >= 0) & (cx < nx) & (cy >= 0) & (cy < ny)
-        keep[cy[ok], cx[ok]] = False
-    gy, gx = np.nonzero(keep)
-    ii = i[gy, gx]
-    py = y0 + gy * cell + ii // cell
-    px = x0 + gx * cell + ii % cell
-    return np.c_[(px - w // 2) * apix, (py - h // 2) * apix].astype(np.float64)
-
-
-def _grid_cell(h: int, w: int, margin_px: int, target: int) -> int:
-    """Cell size (px) giving about 1.5 x target cells inside the margin."""
-    area = max(1, (h - 2 * margin_px) * (w - 2 * margin_px))
-    return max(4, int(math.sqrt(area / (1.5 * max(1, target)))))
-
-
-def track_contours(images: list[torch.Tensor], tilt_deg: np.ndarray, psi: float, shifts: np.ndarray, apix: float,
-                   s: TomoAlignSettings, log=None, rigid_seeds: np.ndarray | None = None):
-    """Texture patches followed from each tilt to the next one outwards (see corner_score's section). rigid_seeds (k, 2)
-    Å: patches on the tilt nearest 0 deg (gold beads) followed like the others but kept whole, one landmark each: a
-    bead is a rigid point, and long tracks tie the series together. Observations (n, 5) =
-    (piece, tilt, u_x, u_y, ncc), the corrected shifts, the number of pieces and info (patch, search, ref, tracks)."""
-    dev = images[0].device
-    T = len(images)
-    order = np.argsort(tilt_deg)
-    ref = int(order[np.argmin(np.abs(tilt_deg[order]))])
-    pos = int(np.flatnonzero(order == ref)[0])
-    patch_a = s.patch_a or 640.0
-    p = max(8, int(round(patch_a / apix / 2)) * 2)
-    S = max(2, int(round(s.search_a / apix)))
-    W = p + 2 * S
-    Sb = max(2, int(math.ceil(2 * BACK_TOL_PX)))
-    Wb = p + 2 * Sb
-    mask = _disk(p, 0.45 * p, dev)
-    h, w = images[0].shape
-    margin_px = int(p / 2 + S + 2)
-    lim = np.array([w // 2, h // 2]) * apix - (p / 2 + S + 2) * apix
-    target = max(8, int(s.n_landmarks))
-    cell = _grid_cell(h, w, margin_px, target)
-    scores = {}
-
-    def score_of(t):
-        if t not in scores:
-            sc = corner_score(images[t], p)
-            if SEED_MAX_Z > 0:
-                k = max(3, (p // 2) | 1)
-                e = Fn.avg_pool2d((images[t] ** 2)[None, None], k, stride=1, padding=k // 2, count_include_pad=False)[0, 0]
-                med = e.median()
-                z = (e - med) / ((e - med).abs().median() * 1.4826 + 1e-12)
-                sc = torch.where(z > SEED_MAX_Z, torch.zeros_like(sc), sc)
-            scores[t] = sc
-        return scores[t]
-    A2 = tilt_matrices(np.zeros(T), tilt_deg, np.full(T, psi))[:, :2]
-    shifts = shifts.copy()
-    coarse = shifts.copy()
-    tracks: list[dict] = []                            # each: obs {tilt: (u (2,), ncc)}, the side it is followed on
-
-    def start(t, xy, sides):
-        for u in xy:
-            tracks.append(dict(obs={t: (np.asarray(u, float), 1.0)}, sides=sides))
-
-    if rigid_seeds is not None and len(rigid_seeds):
-        start(ref, rigid_seeds, (1, -1))
-        for tr in tracks:
-            tr["rigid"] = True
-    start(ref, seed_cells(score_of(ref), apix, cell, margin_px,
-                          np.array([tr["obs"][ref][0] for tr in tracks]).reshape(-1, 2)), (1, -1))
-
-    def predict(tr, t):
-        """Where the track's feature should be in tilt t: from its 3D fit once it spans a few degrees, else its last
-        position moved by the stretch onto t (height 0)."""
-        ts = np.array(sorted(tr["obs"], key=lambda k: abs(tilt_deg[k] - tilt_deg[t])))[:8]
-        if len(ts) >= 2 and np.ptp(tilt_deg[ts]) >= 3.0:
-            D = np.concatenate([A2[k] for k in ts] + [np.array([[0, 0, 1e-3]])])
-            y = np.concatenate([tr["obs"][k][0] - shifts[k] for k in ts] + [np.zeros(1)])
-            P = np.linalg.lstsq(D, y, rcond=None)[0]
-            return A2[t] @ P + shifts[t]
-        k = int(ts[0])
-        return stretch_matrix(psi, tilt_deg[k], tilt_deg[t]) @ (tr["obs"][k][0] - shifts[k]) + shifts[t]
-
-    n_back = n_tried = 0
-    for side, steps in ((1, range(pos + 1, T)), (-1, range(pos - 1, -1, -1))):
-        for tr in tracks:
-            tr["misses"] = 0
-            tr["last"] = ref if ref in tr["obs"] and side in tr["sides"] else None
-        prev = ref
-        for k in steps:
-            t = int(order[k])
-            shifts[t] = coarse[t] + (shifts[prev] - coarse[prev])
-            act = [tr for tr in tracks if side in tr["sides"] and tr["last"] is not None and tr["misses"] < MAX_MISSES]
-            # seed again at the previous tilt where the followed patches thinned out
-            if len(act) < RESEED_BELOW * target:
-                taken = np.array([tr["obs"][tr["last"]][0] for tr in act if tr["last"] == prev]).reshape(-1, 2)
-                xy = seed_cells(score_of(prev), apix, cell, margin_px, taken)
-                n0 = len(tracks)
-                start(prev, xy, (side,))
-                for tr in tracks[n0:]:
-                    tr["misses"], tr["last"] = 0, prev
-                act = act + tracks[n0:]
-            prev = t
-            if not act:
-                continue
-            pred = np.array([predict(tr, t) for tr in act])
-            inside = (np.abs(pred) < lim).all(1)
-            idx = np.flatnonzero(inside)
-            for j in np.flatnonzero(~inside):
-                act[j]["last"] = None                  # left the field
-            if not len(idx):
-                continue
-            la = np.array([act[j]["last"] for j in idx])
-            u_la = np.array([act[j]["obs"][act[j]["last"]][0] for j in idx])
-            refs = torch.empty((len(idx), p, p), device=dev)
-            for a in np.unique(la):                    # references: each track's last observation, stretched onto t
-                sel = np.flatnonzero(la == a)
-                Mx = torch.as_tensor(stretch_matrix(psi, tilt_deg[t], tilt_deg[a]), device=dev, dtype=torch.float32)
-                refs[torch.as_tensor(sel, device=dev)] = _patches(images[a], torch.as_tensor(u_la[sel], device=dev,
-                                                                                           dtype=torch.float32), p, apix, Mx)
-            ctr = torch.as_tensor(pred[idx], device=dev, dtype=torch.float32)
-            off, c = match(refs, _patches(images[t], ctr, W, apix), mask)
-            off, c = off.cpu().numpy() * apix, c.cpu().numpy()
-            good = c > s.min_ncc
-            need = max(3, (len(idx) + 1) // 2)
-            if s.retrack and good.sum() < need and len(idx) >= 3:   # most missed: the tilt's offset from wider windows
-                d = _wide_offset(refs, images[t], ctr, p, S, apix, mask, s.min_ncc, need)
-                if d is not None:                      # (kept only when more patches match there)
-                    ctr2 = torch.as_tensor(pred[idx] + d, device=dev, dtype=torch.float32)
-                    off2, c2 = match(refs, _patches(images[t], ctr2, W, apix), mask)
-                    off2, c2 = off2.cpu().numpy() * apix, c2.cpu().numpy()
-                    if (c2 > s.min_ncc).sum() > good.sum():
-                        shifts[t] += d
-                        pred[idx] += d
-                        off, c, good = off2, c2, c2 > s.min_ncc
-            if good.sum() >= 3:                        # the tilt's shift: the median offset
-                d = np.median(off[good], axis=0)
-                shifts[t] += d
-                pred[idx] += d
-                off = off - d
-            found = pred[idx] + off
-            # forward-backward: the patch found in t, stretched back, must land on the reference position
-            back = torch.empty((len(idx), p, p), device=dev)
-            fnd = torch.as_tensor(found, device=dev, dtype=torch.float32)
-            for a in np.unique(la):
-                sel = np.flatnonzero(la == a)
-                Mx = torch.as_tensor(stretch_matrix(psi, tilt_deg[a], tilt_deg[t]), device=dev, dtype=torch.float32)
-                back[torch.as_tensor(sel, device=dev)] = _patches(images[t], fnd[torch.as_tensor(sel, device=dev)], p,
-                                                                  apix, Mx)
-            wins = torch.empty((len(idx), Wb, Wb), device=dev)
-            for a in np.unique(la):
-                sel = np.flatnonzero(la == a)
-                wins[torch.as_tensor(sel, device=dev)] = _patches(images[a], torch.as_tensor(u_la[sel], device=dev,
-                                                                                           dtype=torch.float32), Wb, apix)
-            ob, cb = match(back, wins, mask)
-            ob = ob.cpu().numpy()
-            back_ok = np.linalg.norm(ob, axis=1) <= BACK_TOL_PX
-            n_tried += int(good.sum())
-            n_back += int((good & ~back_ok).sum())
-            ok = good & back_ok & (np.linalg.norm(off, axis=1) < 0.8 * S * apix)
-            for j, jj in enumerate(idx):
-                tr = act[jj]
-                if ok[j]:
-                    tr["obs"][t] = (found[j], float(c[j]))
-                    tr["last"], tr["misses"] = t, 0
-                else:
-                    tr["misses"] += 1
-    # tracks cut into overlapping pieces, each its own landmark; the cuts staggered from track to track, so that no
-    # tilt is a boundary of every piece
-    rows, n_piece, piece_track = [], 0, []
-    L = int(s.contour_len) if s.contour_len > 0 else T
-    step = max(1, L - max(0, min(int(s.contour_overlap), L - 1)))
-    rng = np.random.default_rng(0)
-    for i_tr, tr in enumerate(tracks):
-        ts = sorted(tr["obs"], key=lambda k: tilt_deg[k])
-        if len(ts) < MIN_CONTOUR:
-            continue
-        first = -int(rng.integers(0, step)) if len(ts) > L and not tr.get("rigid") else 0
-        if tr.get("rigid"):                            # one landmark: the whole track
-            for k in ts:
-                u, c = tr["obs"][k]
-                rows.append([n_piece, k, u[0], u[1], c])
-            n_piece += 1
-            piece_track.append(i_tr)
-            continue
-        a = first
-        while a < len(ts):
-            part = ts[max(0, a):a + L]
-            if len(part) >= MIN_CONTOUR:
-                for k in part:
-                    u, c = tr["obs"][k]
-                    rows.append([n_piece, k, u[0], u[1], c])
-                n_piece += 1
-                piece_track.append(i_tr)
-            if a + L >= len(ts):
-                break
-            a += step
-    obs = np.array(rows, float).reshape(-1, 5)
-    if log:
-        log(f"[tomo align] {len(tracks)} patches followed ({sum(len(t['obs']) for t in tracks)} positions; "
-            f"{n_back} of {n_tried} matches failed the forward-backward check), {n_piece} pieces of <= {L} "
-            f"tilts, {len(obs)} observations on {T} tilts (patch {p} px, search {S} px)")
-    return obs, shifts, n_piece, dict(patch=p, search=S, template=None, ref=ref, tracks=len(tracks),
-                                      piece_track=np.asarray(piece_track, int))
-
-
-def remeasure(images, obs_model: Solution, tilt_deg, apix, s: TomoAlignSettings, info: dict, M: int, radius_a: float):
-    """All landmarks measured again in every tilt at the bundle model's predicted positions (search radius_a)."""
-    dev = images[0].device
-    T = len(images)
-    p = info["patch"]
-    S = max(2, int(round(radius_a / apix)))
-    W = p + 2 * S
-    mask = _disk(p, 0.45 * p, dev)
-    A2 = obs_model.matrices(tilt_deg)[:, :2]
-    pred = np.einsum("tij,mj->tmi", A2, obs_model.points) + obs_model.shifts[:, None]
-    h, w = images[0].shape
-    margin = (p / 2 + S + 2) * apix
-    ref = info["ref"]
-    out = []
-    tmpl = info.get("template")
-    if tmpl is not None:
-        tmpl = torch.as_tensor(tmpl, device=dev)
-    for t in range(T):
-        inside = (np.abs(pred[t, :, 0]) < w // 2 * apix - margin) & (np.abs(pred[t, :, 1]) < h // 2 * apix - margin)
-        idx = np.flatnonzero(inside)
-        if not len(idx):
-            continue
-        if tmpl is not None:
-            refs = tmpl[None].expand(len(idx), -1, -1)
-        else:                                          # the landmark at the 0-deg tilt, stretched to this tilt
-            Mx = torch.as_tensor(stretch_matrix(obs_model.psi, tilt_deg[t], tilt_deg[ref]), device=dev, dtype=torch.float32)
-            refs = _patches(images[ref], torch.as_tensor(pred[ref, idx], device=dev, dtype=torch.float32), p, apix, Mx)
-        off, c = match(refs, _patches(images[t], torch.as_tensor(pred[t, idx], device=dev, dtype=torch.float32), W, apix),
-                       mask)
-        off, c = off.cpu().numpy() * apix, c.cpu().numpy()
-        ok = (c > s.min_ncc) & (np.linalg.norm(off, axis=1) < 0.8 * S * apix)
-        u = pred[t, idx] + off
-        out.append(np.c_[idx[ok], np.full(ok.sum(), t), u[ok], c[ok]])
-    return np.concatenate(out) if out else np.zeros((0, 5))
-
-
 GOLD_WIDE = True                         # beads: tilts left with fewer than MIN_TILT_OBS bead observations are tracked
                                          # again within twice search_a (truth series at 1.8 kA, 9 beads in view: -57 /
                                          # -60 deg kept 0 - 1 bead, the bundle drifted, 15.3 A rms against truth; 2.1 A
                                          # tracked within 320 A, every tilt with 4 - 6 beads)
-
-
-def _thin_tilts(obs: np.ndarray, T: int) -> int:
-    """Tilts with fewer than MIN_TILT_OBS observations."""
-    n = np.bincount(obs[:, 1].astype(int), minlength=T) if len(obs) else np.zeros(T, int)
-    return int((n < MIN_TILT_OBS).sum())
-
-
-def _drop_sparse(obs: np.ndarray, T: int, M: int, min_fraction: float) -> np.ndarray:
-    n = np.bincount(obs[:, 0].astype(int), minlength=M)
-    keep = n >= max(3, min_fraction * T)
-    return obs[keep[obs[:, 0].astype(int)]]
 
 
 def no_landmark_stats(r) -> dict:
@@ -1463,30 +483,6 @@ class AlignResult:
     warp: list | None = None            # (T,) per-tilt image warp (n, V (n * n, 2) Å, mean-zero nodes) or None
                                         # (tomo_warp; field over the tilt image of warp_shape pixels)
     warp_shape: tuple | None = None     # (ny, nx) pixels of the tilt images the warp is defined on
-
-
-def adjustment_quality(obs: np.ndarray, used: np.ndarray, T: int) -> dict:
-    """How well a bundle is determined: tilts with no / too few landmarks, observations per unknown (a shift per tilt, a
-    position per landmark). A low residual means nothing when this is poor."""
-    t, m = obs[used, 1].astype(int), obs[used, 0].astype(int)
-    n = np.bincount(t, minlength=T)
-    unknowns = 2 * int((n > 0).sum()) + 3 * len(np.unique(m))
-    return dict(tilts_missing=int((n == 0).sum()), tilts_thin=int(((n > 0) & (n < MIN_TILT_OBS)).sum()),
-                landmarks_per_tilt=float(np.median(n)), obs_per_unknown=round(2 * len(t) / max(1, unknowns), 2))
-
-
-def fill_missing_tilts(shifts: np.ndarray, coarse: np.ndarray, obs: np.ndarray, used: np.ndarray, tilt_deg: np.ndarray):
-    """A tilt without observations has no shift in the bundle (the solver's ridge leaves about 0, whatever the stage did):
-    its coarse shift plus the correction of the tilts next to it in angle."""
-    T = len(tilt_deg)
-    has = np.bincount(obs[used, 1].astype(int), minlength=T) > 0
-    out = shifts.copy()
-    if has.any() and not has.all():
-        o = np.argsort(tilt_deg)
-        for c in range(2):
-            out[o[~has[o]], c] = coarse[o[~has[o]], c] + np.interp(tilt_deg[o[~has[o]]], tilt_deg[o[has[o]]],
-                                                                  (shifts - coarse)[o[has[o]], c])
-    return out
 
 
 def _enough(obs: np.ndarray, T: int, s: TomoAlignSettings, stage: str):
@@ -1581,12 +577,17 @@ def align_tilt_series(images: list, apix_img: float, tilt_deg: np.ndarray, psi0:
             axis["used_why"] = take[1]
     beads = None
     if s.fiducial_nm > 0 and s.find_beads and coarse is None:
-        beads = bead_evidence(images[int(np.argmin(np.abs(tilt_deg)))], apix_img, s.fiducial_nm, s.apix, dev)
-        if not (beads["n_strong"] >= BEAD_MIN and beads["ncc"] >= BEAD_NCC):
+        # the same check as the engines' (tomo_engines.beads_on_series: the tilts nearest 0 deg, a blank or noisy one
+        # neither hides beads nor makes them); the evidence of the first tilt it looked at is kept for the messages
+        from .tomo_engines import beads_on_series
+        bs = beads_on_series(images, apix_img, tilt_deg, s, dev)
+        beads = dict({k: v for k, v in bs["tilts"][0].items() if k != "hit"}, tilts=bs["tilts"])
+        if not bs["found"]:
             if log:
-                log(f"[tomo align] no gold beads of {s.fiducial_nm:g} nm on the tilt nearest 0 deg ({beads['n_strong']} "
-                    f"dark blobs stand out, their shapes agree {beads['ncc']:.2f}; gold: >= {BEAD_MIN}, >= {BEAD_NCC}): "
-                    f"aligned without fiducials ({s.patch_method})")
+                log(f"[tomo align] no gold beads of {s.fiducial_nm:g} nm on the tilts nearest 0 deg "
+                    f"({sum(x['hit'] for x in bs['tilts'])} of {len(bs['tilts'])} looked at show them; nearest: "
+                    f"{beads['n_strong']} dark blobs stand out, their shapes agree {beads['ncc']:.2f}; gold: "
+                    f">= {BEAD_MIN}, >= {BEAD_NCC}): aligned without fiducials ({s.patch_method})")
             s = replace(s, fiducial_nm=0.0)
             beads["used"] = False
         else:
@@ -1615,193 +616,20 @@ def align_tilt_series(images: list, apix_img: float, tilt_deg: np.ndarray, psi0:
             if cc < 2 * MIN_HELD_OUT_CC:             # nothing in the images to align by: the tracking's error stands
                 raise ValueError(f"{e} Projection matching instead: held-out correlation {cc:.3f}.") from None
             method, r.info["fallback"] = "projection", str(e).split(". ")[0]
+    elif beads is not None and beads.get("used"):
+        try:
+            r = _align_by_landmarks(images, apix_img, tilt_deg, psi0, s, dev, t0, log, angle_sigma_deg, coarse)
+        except ValueError as e:                    # gold seen near 0 deg but not followed (the tracker seeds on the
+            if log:                                # tilt nearest 0 deg: a blank one has no beads): as without gold
+                log(f"[tomo align] fiducials: {str(e).split('. ')[0]}; aligned without fiducials ({s.patch_method})")
+            beads["used"], beads["tracking_failed"] = False, str(e)[:200]
+            r = align_tilt_series(images, apix_img, tilt_deg, psi0, replace(s, fiducial_nm=0.0, axis_search=False),
+                                  device, log, angle_sigma_deg, coarse, slopes, hand)
+            method = r.info.get("method", method)
     else:
         r = _align_by_landmarks(images, apix_img, tilt_deg, psi0, s, dev, t0, log, angle_sigma_deg, coarse)
     r.info.update(axis=axis, beads=beads, method=method)
     return r
-
-
-def halves_check(obs: np.ndarray, groups: np.ndarray, tilt_deg: np.ndarray, psi: float, M: int, ref: int,
-                 fit_psi: bool, angle_sigma_deg: float, seed: int = 0) -> dict:
-    """How well the landmarks determine the alignment, without a reference: the landmarks split at random into two
-    halves by `groups` (M,) (pieces of one followed patch share images: they go to the same half), each half adjusted
-    alone, and the two solutions' shifts compared after the gauge (gauge_difference with the first half's angles).
-    The rms difference is about twice the full solution's error (each half has half the landmarks). EMPIAR-10988
-    TS_027 (thick lamella): halves 60+ Å apart where TS_026 agreed within 5 Å - a poorly determined alignment shows
-    here, however small its residual."""
-    T = len(tilt_deg)
-    g = np.unique(groups)
-    pick = np.random.default_rng(seed).permutation(len(g))
-    half = np.zeros(M, int)
-    half[np.isin(groups, g[pick[::2]])] = 1
-    sols = []
-    for h in (0, 1):
-        keep = half[obs[:, 0].astype(int)] == h
-        o = obs[keep, :4].copy()
-        ids, inv = np.unique(o[:, 0], return_inverse=True)
-        o[:, 0] = inv
-        if len(ids) < 3 or (np.bincount(o[:, 1].astype(int), minlength=T) < MIN_TILT_OBS).sum() > T / 4:
-            return dict(rms_a=None, why="too few landmarks in a half")
-        sols.append(bundle_adjust(o, tilt_deg, psi, len(ids), ref, 1.0, fit_psi, angle_sigma_deg=angle_sigma_deg))
-    _, diff = gauge_difference(sols[0].matrices(tilt_deg), sols[0].shifts, sols[1].shifts)
-    e = np.hypot(diff[:, 0], diff[:, 1])
-    return dict(rms_a=round(float(np.sqrt(np.mean(e ** 2))), 2), p90_a=round(float(np.percentile(e, 90)), 2),
-                max_a=round(float(e.max()), 2), max_tilt=float(tilt_deg[int(np.argmax(e))]),
-                psi=[round(float(x.psi), 2) for x in sols], per_tilt_a=[round(float(x), 1) for x in e])
-
-
-HALVES_WARN_A = 6.0                      # halves_check: landmark halves further apart than this (rms, Å) are reported
-                                         # (HIV TS_01 / TS_03 1.3 / 1.0, EMPIAR-10988 TS_026 2.2, TS_027 8.3 Å; raw TS_027
-                                         # from our motion correction 15.3 Å)
-
-
-# --------------------------------------------------------------------------------------------- local alignment
-# A thick lamella is not rigid over the field of view: EMPIAR-10988 TS_027's landmarks on the left and right halves of
-# the image, adjusted alone, gave alignments 23 Å rms apart (TS_026 3.6 Å, HIV TS_01 / TS_03 4.9 / 2.3 Å). Each tilt
-# then gets a smooth image warp d_t (tomo_warp's natural spline through n x n control values over the tilt image),
-# solved together with the landmarks and shifts: u = [A_t P]_xy + s_t + d_t(u), still linear in (P, s, d).
-WARP_SIGMA_A = 15.0                      # prior sd of a control value (Å): smooth deformations of the whole volume look
-                                         # like warps too (no landmark can tell), the prior keeps them out
-WARP_GAIN = 0.03                         # warp_grid -1: a grid is taken when it lowers the held-out landmarks' rms
-                                         # residual by at least this share
-WARP_HOLDOUT = 0.25                      # share of the followed patches held out to choose the grid
-WARP_MEAN_LAM = 100.0                    # penalty on each control value's mean over the tilts (observation weight units)
-
-
-def solve_warp(A2: np.ndarray, obs: np.ndarray, w: np.ndarray, M: int, T: int, Wf: np.ndarray, lam: float,
-               ridge: float = 1e-6):
-    """solve_linear with a warp: u_i = A2_t P_m + s_t + sum_j Wf[i, j] c_tj (Wf (n, G) the field's weights at each
-    observation, c_t (G, 2) Å) and the prior lam |c|^2 (lam in the observations' weight units: sigma_obs^2 /
-    sigma_c^2). Returns P (M, 3), s (T, 2), c (T, G, 2) and each residual (Å); the gauge is the minimum norm (regauge
-    it). The field is evaluated at the observed positions, the back-projection at the rigid model's: the same to
-    first order in the field's gradient (a 15 Å field over a 4000 Å image: < 0.1 Å)."""
-    m, t = obs[:, 0].astype(int), obs[:, 1].astype(int)
-    u = obs[:, 2:4]
-    n, G = Wf.shape
-    K = 2 + 2 * G
-    J = A2[t]                                                           # (n, 2, 3)
-    B = np.zeros((n, 2, K))                                             # d u / d q_t, q_t = (s, c_x, c_y)
-    B[:, 0, 0] = B[:, 1, 1] = 1.0
-    B[:, 0, 2:2 + G] = Wf
-    B[:, 1, 2 + G:] = Wf
-    wJ, wB = w[:, None, None] * J, w[:, None, None] * B
-    Hpp = np.zeros((M, 3, 3))
-    np.add.at(Hpp, m, np.einsum("nai,naj->nij", wJ, J))
-    Hpp += ridge * np.eye(3)
-    gp = np.zeros((M, 3))
-    np.add.at(gp, m, np.einsum("nai,na->ni", wJ, u))
-    Hqq = np.zeros((T, K, K))
-    np.add.at(Hqq, t, np.einsum("nai,naj->nij", wB, B))
-    Hqq[:, np.arange(K), np.arange(K)] += np.r_[ridge, ridge, np.full(2 * G, lam)]
-    gq = np.zeros((T, K))
-    np.add.at(gq, t, np.einsum("nai,na->ni", wB, u))
-    Hpq = np.einsum("nai,naj->nij", wJ, B)                              # (n, 3, K) per observation
-    Hinv = np.linalg.inv(Hpp)
-    S = np.zeros((T, K, T, K))
-    S[np.arange(T), :, np.arange(T), :] = Hqq
-    rhs = gq.copy()
-    for k in range(M):
-        sel = np.flatnonzero(m == k)
-        if not len(sel):
-            continue
-        L = np.einsum("ij,njk->nik", Hinv[k], Hpq[sel])                 # (n_k, 3, K)
-        blk = np.einsum("pia,qib->pqab", Hpq[sel], L)                   # (n_k, n_k, K, K)
-        tt = t[sel]
-        np.add.at(S, (tt[:, None], slice(None), tt[None, :], slice(None)), -blk)
-        np.add.at(rhs, tt, -np.einsum("pia,i->pa", Hpq[sel], Hinv[k] @ gp[k]))   # (a tilt seen twice: both)
-    # a field common to every tilt (a scale or turn of the whole volume against the images, which the points absorb)
-    # is gauge: the control values' mean over the tilts is held at zero
-    for a in range(2, K):
-        S[:, a, :, a] += WARP_MEAN_LAM
-    q = torch.linalg.solve(torch.as_tensor(S.reshape(T * K, T * K)), torch.as_tensor(rhs.reshape(-1))).numpy()
-    q = q.reshape(T, K)
-    gr = gp.copy()
-    np.add.at(gr, m, -np.einsum("nik,nk->ni", Hpq, q[t]))
-    P = np.einsum("mij,mj->mi", Hinv, gr)
-    pred = np.einsum("nij,nj->ni", J, P[m]) + np.einsum("nak,nk->na", B, q[t])
-    c = np.stack([q[:, 2:2 + G], q[:, 2 + G:]], -1)                     # (T, G, 2)
-    return P, q[:, :2], c, np.linalg.norm(pred - u, axis=1)
-
-
-def _warp_weights(obs: np.ndarray, apix_img: float, shape: tuple, n: int) -> np.ndarray:
-    from .tomo_warp import field_weights
-    xy = obs[:, 2:4] / apix_img + np.array([shape[1] // 2, shape[0] // 2])
-    return field_weights(xy, shape, n)
-
-
-def _fit_points(A2, obs, s, d):
-    """Each landmark's 3D position from its observations with the shifts s (T, 2) and per-observation warp
-    displacements d (n, 2) fixed; residuals (n,)."""
-    m, t = obs[:, 0].astype(int), obs[:, 1].astype(int)
-    y = obs[:, 2:4] - s[t] - d
-    J = A2[t]
-    M = m.max() + 1 if len(m) else 0
-    H = np.zeros((M, 3, 3))
-    g = np.zeros((M, 3))
-    np.add.at(H, m, np.einsum("nai,naj->nij", J, J))
-    np.add.at(g, m, np.einsum("nai,na->ni", J, y))
-    P = np.linalg.solve(H + 1e-6 * np.eye(3), g[..., None])[..., 0]
-    return np.linalg.norm(np.einsum("nij,nj->ni", J, P[m]) - y, axis=1)
-
-
-def local_warp(obs: np.ndarray, groups: np.ndarray, A2: np.ndarray, T: int, apix_img: float, shape: tuple, grid: int,
-               log=None, seed: int = 0) -> dict:
-    """Per-tilt image warps solved with the landmarks (solve_warp) on the adjusted geometry A2 (T, 2, 3). grid -1:
-    n = 2 and 3 tried on the landmarks of 1 - WARP_HOLDOUT of the followed patches (groups (M,): a patch's pieces stay
-    together), each held-out landmark's position fitted with the shifts and warps fixed, and the grid kept whose
-    held-out rms residual is lowest and at least WARP_GAIN below the rigid one's. Returns n (0: none), shifts (T, 2),
-    c (T, G, 2), residuals and the held-out numbers."""
-    obs = obs[:, :4]
-    M = int(obs[:, 0].max()) + 1
-    used_m = np.unique(obs[:, 0].astype(int))
-    r0 = solve_warp(A2, obs, np.ones(len(obs)), M, T, np.zeros((len(obs), 1)), 1e6)[3]
-    sig = 1.4826 * float(np.median(r0)) + 1e-3
-    lam = (sig / WARP_SIGMA_A) ** 2
-    out = dict(n=0, held_out={})
-    cands = [grid] if grid > 0 else [2, 3]
-    if grid < 0:
-        g = np.unique(groups[used_m])
-        test_g = np.random.default_rng(seed).permutation(len(g))[:max(1, int(round(WARP_HOLDOUT * len(g))))]
-        test_m = np.isin(groups, g[test_g])
-        tr = ~test_m[obs[:, 0].astype(int)]
-        te = ~tr
-        if tr.sum() < 20 or te.sum() < 20:
-            return out
-        rms = {}
-        for n in [0] + cands:
-            Wf = _warp_weights(obs, apix_img, shape, n) if n else np.zeros((len(obs), 1))
-            o_tr = obs[tr]
-            _, s_n, c_n, _ = solve_warp(A2, o_tr, np.ones(len(o_tr)), M, T, Wf[tr], lam if n else 1e6)
-            d = np.einsum("ng,ngk->nk", Wf[te], c_n[obs[te, 1].astype(int)]) if n else np.zeros((te.sum(), 2))
-            ot = obs[te].copy()
-            ids, inv = np.unique(ot[:, 0], return_inverse=True)
-            ot[:, 0] = inv
-            r = _fit_points(A2, ot, s_n, d)
-            r = np.minimum(r, 5 * sig)                               # outliers bounded
-            rms[n] = float(np.sqrt(np.mean(r ** 2)))
-        out["held_out"] = {str(k): round(v, 3) for k, v in rms.items()}
-        best = min(cands, key=lambda k: rms[k])
-        if rms[best] > (1 - WARP_GAIN) * rms[0]:
-            if log:
-                log(f"[tomo align] local warp: held-out landmarks {rms[0]:.2f} Å rigid, "
-                    + ", ".join(f"{rms[k]:.2f} Å with {k} x {k}" for k in cands) + ": none")
-            return out
-        cands = [best]
-    n = cands[0]
-    Wf = _warp_weights(obs, apix_img, shape, n)
-    w = np.ones(len(obs))
-    for _ in range(3):                                                # Huber reweighting
-        P, s_n, c_n, r = solve_warp(A2, obs, w, M, T, Wf, lam)
-        sg = 1.4826 * float(np.median(r)) + 1e-6
-        w = np.minimum(1.0, 1.5 * sg / np.maximum(r, 1e-9))
-    mean = c_n.mean(1)                                                # the field's constant: into the shifts
-    out.update(n=n, shifts=s_n + mean, c=c_n - mean[:, None], resid=r, points=P,
-               rms_a=round(float(np.sqrt(np.mean((c_n - mean[:, None]) ** 2) * 2)), 2))
-    if log:
-        ho = out["held_out"]
-        log(f"[tomo align] local warp {n} x {n}: control values {out['rms_a']:.1f} Å rms"
-            + (f"; held-out landmarks {ho['0']:.2f} Å rigid, {ho[str(n)]:.2f} Å warped" if ho else ""))
-    return out
 
 
 BEAD_REMEASURE = True                    # contours with gold: the beads measured again against their mean image (HIV
@@ -1834,7 +662,8 @@ def _remeasure_beads(ims, obs, sol, info, rigid, tilt_deg, s, M, angle_sigma_deg
     new[:, 0] = bead_ids[new[:, 0].astype(int)]
     keep = ~np.isin(obs[:, 0].astype(int), bead_ids)
     obs2 = np.concatenate([obs[keep], new])
-    sol2 = bundle_adjust(obs2[:, :4], tilt_deg, sol.psi, M, ref, 1.0, s.fit_psi, angle_sigma_deg=angle_sigma_deg)
+    sol2 = bundle_adjust(obs2[:, :4], tilt_deg, sol.psi, M, ref, 1.0, s.fit_psi, angle_sigma_deg=angle_sigma_deg,
+                         psi_bounds=sol.psi_bounds, guide=sol.shifts)
     if log:
         log(f"[tomo align] {len(bead_ids)} beads measured again against their mean image: {len(new)} observations, "
             f"residual mean {np.nanmean(sol2.resid[sol2.used]):.2f} Å")
@@ -1895,8 +724,9 @@ def _align_by_landmarks(images, apix_img, tilt_deg, psi0, s: TomoAlignSettings, 
                 o2, sh2, M2, i2 = track(bp, tilt_deg, psi0, coarse, s.apix, s2, None)
                 o2 = _drop_sparse(o2, T, M2, s.min_fraction)
                 thin2 = _thin_tilts(o2, T)
-            except (ValueError, gpu.OutOfMemoryError):   # (fewer seeds inside the wider margin, or no memory for the
-                                                           # wider windows: the first pass stands)
+            except Exception as e:                        # noqa: BLE001 - fewer seeds inside the wider margin, or no
+                if not (isinstance(e, ValueError) or gpu.device_oom(e)):  # memory for the wider windows (gpu.device_oom):
+                    raise                                 # the first pass stands
                 thin2 = thin
             if log:
                 log(f"[tomo align] beads on fewer than {MIN_TILT_OBS} of them on {thin} tilts: searched within "
@@ -1904,12 +734,18 @@ def _align_by_landmarks(images, apix_img, tilt_deg, psi0, s: TomoAlignSettings, 
             if thin2 < thin:
                 obs, shifts, M, info = o2, sh2, M2, i2
     _enough(obs, T, s, "tracking")
-    sol = bundle_adjust(obs[:, :4], tilt_deg, psi0, M, info["ref"], s.psi_range_deg, s.fit_psi)
+    # the tilt axis never leaves psi0 +- psi_range_deg in any adjustment; tilt groups sharing no landmark placed by
+    # the tracker's chained shifts (bundle_adjust guide), never left where the solver's gauge puts them
+    bounds = (psi0 - s.psi_range_deg, psi0 + s.psi_range_deg)
+    chain = np.asarray(shifts, np.float64).copy()
+    sol = bundle_adjust(obs[:, :4], tilt_deg, psi0, M, info["ref"], s.psi_range_deg, s.fit_psi, psi_bounds=bounds,
+                        guide=chain)
     if log:
         log(f"[tomo align] first adjustment: psi {sol.psi:.2f}, residual mean {np.nanmean(sol.resid[sol.used]):.1f} Å, "
             f"{sol.used.sum()} of {len(obs)} observations")
     if contours:                                       # pieces of neighbouring tilts: no 0-deg references to measure again
-        sol = bundle_adjust(obs[:, :4], tilt_deg, sol.psi, M, info["ref"], 1.0, s.fit_psi, angle_sigma_deg=angle_sigma_deg)
+        sol = bundle_adjust(obs[:, :4], tilt_deg, sol.psi, M, info["ref"], 1.0, s.fit_psi, angle_sigma_deg=angle_sigma_deg,
+                            psi_bounds=bounds, guide=chain)
         if rigid is not None and len(rigid) >= 3 and BEAD_REMEASURE:
             obs, sol = _remeasure_beads(ims, obs, sol, info, rigid, tilt_deg, s, M, angle_sigma_deg, log)
     for radius in (() if contours else (4 * np.nanmedian(sol.resid[sol.used]) + 2 * s.apix, 2.5 * s.apix)):
@@ -1924,7 +760,7 @@ def _align_by_landmarks(images, apix_img, tilt_deg, psi0, s: TomoAlignSettings, 
         obs = new
         _enough(obs, T, s, "measuring again")
         sol = bundle_adjust(obs[:, :4], tilt_deg, sol.psi, M, info["ref"], 1.0, s.fit_psi,
-                            angle_sigma_deg=angle_sigma_deg)
+                            angle_sigma_deg=angle_sigma_deg, psi_bounds=bounds, guide=chain)
     rt = np.array([np.mean(sol.resid[sol.used & (obs[:, 1] == t)]) if (sol.used & (obs[:, 1] == t)).any() else np.nan
                    for t in range(T)])
     if contours:
@@ -1941,10 +777,20 @@ def _align_by_landmarks(images, apix_img, tilt_deg, psi0, s: TomoAlignSettings, 
                 quality=adjustment_quality(obs, sol.used, T), coarse_unlinked=cinfo.get("unlinked", []),
                 coarse_shifts=cinfo.get("shifts"))
     q = info["quality"]
-    if q["tilts_missing"] + q["tilts_thin"] > T / 4 or q["obs_per_unknown"] < 1.5:
+    info["psi_at_limit"] = bool(sol.at_limit)
+    info["psi_bounds"] = [float(bounds[0]), float(bounds[1])]
+    info["joined_groups"] = sol.joined
+    if q["tilts_missing"] + q["tilts_thin"] + q["tilts_unlinked"] > T / 4 or q["obs_per_unknown"] < 1.5:
         raise ValueError(f"tilt-series alignment under-determined: {q['tilts_missing']} of {T} tilts without landmarks, "
-                         f"{q['tilts_thin']} with fewer than {MIN_TILT_OBS}, {q['obs_per_unknown']} observations per unknown; "
+                         f"{q['tilts_thin']} with fewer than {MIN_TILT_OBS}, {q['tilts_unlinked']} sharing no landmark "
+                         f"with the others, {q['obs_per_unknown']} observations per unknown; "
                          f"its residual ({np.mean(sol.resid[sol.used]):.2f} Å) means nothing.")
+    if log and q["tilts_unlinked"]:
+        log(f"[tomo align] warning: {q['tilts_unlinked']} of {T} tilts share no landmark with the others; their shifts "
+            "against them come from the tracking's chained shifts, not from the landmarks (check those tilts)")
+    if log and sol.at_limit:
+        log(f"[tomo align] warning: the tilt axis {sol.psi:.2f} deg is at the edge of the searched range "
+            f"({bounds[0]:.2f} - {bounds[1]:.2f} deg); check the nominal tilt axis or widen psi_range_deg")
     if s.reproject_rounds > 0:
         ra = max(s.apix, REPROJ_APIX)
         low = [prepare(im() if callable(im) else im, apix_img, ra, dev) for im in images]
@@ -1965,7 +811,8 @@ def _align_by_landmarks(images, apix_img, tilt_deg, psi0, s: TomoAlignSettings, 
         rt = np.array([np.nanmean(rr[sol.used & (obs[:, 1] == t)]) if (sol.used & (obs[:, 1] == t)).any() else np.nan
                        for t in range(T)])
     warp = None
-    if s.warp_grid != 0 and q["tilts_missing"] == 0 and q["tilts_thin"] == 0 and s.reproject_rounds <= 0:
+    if (s.warp_grid != 0 and q["tilts_missing"] == 0 and q["tilts_thin"] == 0 and q["tilts_unlinked"] == 0
+            and s.reproject_rounds <= 0):     # (the warp's own solve would lose the unlinked groups' placement)
         try:
             grp = info.get("piece_track")
             grp = np.arange(M) if grp is None else grp
@@ -1997,433 +844,6 @@ def _align_by_landmarks(images, apix_img, tilt_deg, psi0, s: TomoAlignSettings, 
     y_tilt = tilt_deg + (np.zeros(T) if sol.dtheta is None else sol.dtheta)
     return AlignResult(sol.psi, sol.shifts, sol.points, obs, sol.resid, sol.used, rt, coarse, info, z_rot, y_tilt,
                        warp, shape_img)
-
-
-# --------------------------------------------------------------------------------------------- projection matching
-def soft_window(h: int, w: int, frac: float, dev) -> torch.Tensor:
-    """1 inside, cosine to 0 over frac of each side (taper() also removes the mean: of ones, everything)."""
-    def e(n):
-        r = torch.arange(n, device=dev, dtype=torch.float32)
-        return torch.sin(0.5 * math.pi * torch.clamp(torch.minimum(r, n - 1 - r) / max(1.0, frac * n), max=1.0)) ** 2
-    return e(h)[:, None] * e(w)[None, :]
-
-
-def backproject_one(image: torch.Tensor, apix: float, A: np.ndarray, shift_a, shape: tuple[int, int, int]) -> torch.Tensor:
-    """tomo_reconstruct.backproject of one tilt, kept on the image's device (that one goes through host memory: on one of
-    our series at 16 Å a 186 x 538 x 756 volume per tilt, most of a projection-matching pass's time)."""
-    dev = image.device
-    nz, ny, nx = shape
-    h, w = image.shape
-    a = torch.as_tensor(np.asarray(A, np.float32), device=dev)
-    s = torch.as_tensor(np.asarray(shift_a, np.float32), device=dev)
-    xs = (torch.arange(nx, device=dev, dtype=torch.float32) - nx // 2) * apix
-    ys = (torch.arange(ny, device=dev, dtype=torch.float32) - ny // 2) * apix
-    Y, X = torch.meshgrid(ys, xs, indexing="ij")
-    u0 = (a[0, 0] * X + a[0, 1] * Y + s[0]) / apix + w // 2
-    v0 = (a[1, 0] * X + a[1, 1] * Y + s[1]) / apix + h // 2
-    out = torch.empty(shape, device=dev)
-    im = image.to(torch.float32)[None, None]
-    step = 32
-    for z0 in range(0, nz, step):
-        Z = (torch.arange(z0, min(nz, z0 + step), device=dev, dtype=torch.float32) - nz // 2) * apix
-        u = u0[None] + (a[0, 2] / apix) * Z[:, None, None]
-        v = v0[None] + (a[1, 2] / apix) * Z[:, None, None]
-        g = torch.stack([2 * u / (w - 1) - 1, 2 * v / (h - 1) - 1], -1).reshape(1, -1, nx, 2)
-        out[z0:z0 + len(Z)] = Fn.grid_sample(im, g, mode="bilinear", padding_mode="zeros",
-                                              align_corners=True).reshape(len(Z), ny, nx)
-        del u, v, g
-    return out
-
-
-def reproject(vol: torch.Tensor, apix: float, A: np.ndarray, shift_a, shape: tuple[int, int], z_weight=None) -> torch.Tensor:
-    """Sum along the beam of a volume (nz, ny, nx; centre n // 2) through one tilt (A 3 x 3, shift Å): plane by plane
-    an affine map onto the image (h, w). z_weight (nz,) weights the planes (the specimen's slab)."""
-    dev = vol.device
-    nz, ny, nx = vol.shape
-    h, w = shape
-    a = torch.as_tensor(np.asarray(A, np.float32), device=dev)
-    s = torch.as_tensor(np.asarray(shift_a, np.float32), device=dev)
-    Mi = torch.linalg.inv(a[:2, :2])
-    vs = (torch.arange(h, device=dev, dtype=torch.float32) - h // 2) * apix - s[1]
-    us = (torch.arange(w, device=dev, dtype=torch.float32) - w // 2) * apix - s[0]
-    V, U = torch.meshgrid(vs, us, indexing="ij")
-    X0 = Mi[0, 0] * U + Mi[0, 1] * V
-    Y0 = Mi[1, 0] * U + Mi[1, 1] * V
-    zs = (torch.arange(nz, device=dev, dtype=torch.float32) - nz // 2) * apix
-    dz = Mi @ a[:2, 2]                                    # how the plane's image moves per Å of height
-    out = torch.zeros((h, w), device=dev)
-    step = 16
-    for z0 in range(0, nz, step):
-        z = zs[z0:z0 + step]
-        gx = (X0[None] - dz[0] * z[:, None, None]) / apix + nx // 2
-        gy = (Y0[None] - dz[1] * z[:, None, None]) / apix + ny // 2
-        g = torch.stack([2 * gx / (nx - 1) - 1, 2 * gy / (ny - 1) - 1], -1)
-        p = Fn.grid_sample(vol[z0:z0 + step, None], g, mode="bilinear", padding_mode="zeros", align_corners=True)[:, 0]
-        if z_weight is not None:
-            p = p * z_weight[z0:z0 + step, None, None]
-        out += p.sum(0)
-        del g, gx, gy, p
-    return out / a[2, 2].abs().clamp_min(1e-3)            # a ray crosses each plane over apix / cos(tilt)
-
-
-def slab_of(vol: torch.Tensor, apix: float, grow_a: float = 150.0) -> torch.Tensor:
-    """Soft weights (nz,) on the planes holding the specimen: where the planes' variance stands above the background."""
-    return slab_of_variance(vol.reshape(vol.shape[0], -1).var(1), apix, grow_a)
-
-
-def slab_of_variance(v: torch.Tensor, apix: float, grow_a: float = 150.0) -> torch.Tensor:
-    """slab_of from the planes' variance (nz,) alone (a tomogram built a few planes at a time)."""
-    n = max(1, int(round(100.0 / apix)))
-    v = Fn.avg_pool1d(v[None, None], 2 * n + 1, stride=1, padding=n)[0, 0]
-    lo, hi = float(v.quantile(0.1)), float(v.max())
-    keep = v > lo + 0.25 * (hi - lo)
-    grow = max(1, int(round(grow_a / apix)))
-    keep = Fn.max_pool1d(keep.float()[None, None], 2 * grow + 1, stride=1, padding=grow)[0, 0]
-    return Fn.avg_pool1d(keep[None, None], 2 * n + 1, stride=1, padding=n)[0, 0]
-
-
-def projection_match(images: list[torch.Tensor], apix: float, A: np.ndarray, shifts: np.ndarray, tilt_deg: np.ndarray,
-                     thickness_a: float = 3000.0, n_iter: int = 3, lowpass_a: float = 0.0, max_step_a: float = 300.0,
-                     update: bool = True, log=None, highpass_a: float = 400.0) -> tuple[np.ndarray, dict]:
-    """Each tilt's shift against the reprojection of the tomogram made without it (no landmarks, so no free positions
-    to fit noise): tilts from low to high angle, the volume kept up to date, n_iter passes. images: at apix, square.
-    Returns the shifts and the mean held-out correlation of each pass (dict passes; cc, moved: the last pass per tilt).
-    update False: the score only, shifts untouched."""
-    from .tomo_reconstruct import TiltFilter, filter_tilt
-    dev = images[0].device
-    T = len(images)
-    h, w = images[0].shape
-    shifts = shifts.copy()
-    shape = (max(8, int(thickness_a / apix / 2) * 2), h, w)
-    z_rot = [math.degrees(math.atan2(A[t][1, 0], A[t][0, 0])) for t in range(T)]
-    f = TiltFilter(thickness_a=thickness_a)
-    lp = lowpass_a or 3 * apix
-    fil = [filter_tilt(images[t], apix, apix, z_rot[t], f)[0] for t in range(T)]
-    ky = torch.fft.fftfreq(h, d=apix, device=dev)[:, None]
-    kx = torch.fft.rfftfreq(w, d=apix, device=dev)[None, :]
-    k2 = (ky ** 2 + kx ** 2) * 2 * math.pi ** 2
-    band = torch.exp(-k2 * (lp / 2) ** 2) * (1 - torch.exp(-k2 * highpass_a ** 2))
-    win = soft_window(h, w, 0.1, dev)
-    bp = lambda t: backproject_one(fil[t], apix, A[t], shifts[t], shape)
-    target = [torch.fft.rfft2(images[t] * win) * band for t in range(T)]
-    vol = torch.zeros(shape, device=dev)
-    for t in range(T):
-        vol += bp(t)
-    order = np.argsort(np.abs(tilt_deg))
-    lim = int(max_step_a / apix)
-    hist = []
-    for it in range(n_iter):
-        w_z = slab_of(vol, apix)
-        moved, cc = np.zeros(T), np.zeros(T)
-        for t in order:
-            t = int(t)
-            b = bp(t)
-            rest = vol - b
-            r = reproject(rest, apix, A[t], shifts[t], (h, w), w_z)
-            fr = torch.fft.rfft2(r * win) * band
-            c = torch.fft.fftshift(torch.fft.irfft2(fr.conj() * target[t], s=(h, w)))
-            nrm = (fr.abs().pow(2).sum().sqrt() * target[t].abs().pow(2).sum().sqrt()).clamp_min(1e-20) / (h * w) * 2
-            part = c[h // 2 - lim:h // 2 + lim + 1, w // 2 - lim:w // 2 + lim + 1]
-            dy, dx, v = _peak2d(part[None])
-            d = np.array([float(dx[0]), float(dy[0])]) * apix
-            moved[t], cc[t] = float(np.hypot(*d)), float(v[0] / nrm)
-            if update:
-                shifts[t] += d
-                vol = rest + bp(t)
-            del b, rest, r, fr, c
-        hist.append(dict(moved_median=round(float(np.median(moved)), 2), moved_p90=round(float(np.percentile(moved, 90)), 2),
-                         cc=round(float(np.mean(cc)), 4)))
-        if log:
-            log(f"[tomo align] projection matching at {apix:g} Å, pass {it + 1}: tilts moved {hist[-1]['moved_median']:.1f} Å "
-                f"(90 % {hist[-1]['moved_p90']:.1f}), held-out correlation {hist[-1]['cc']:.3f}")
-        if hist[-1]["moved_p90"] < 0.25 * apix or not update:
-            break
-    return shifts, dict(passes=hist, cc=cc, moved=moved)
-
-
-REPROJ_APIX = 16.0                       # refine_by_reprojection: pixel (Å) of images and tomogram
-REPROJ_PATCH = 48                        # ... patch (px) and its search radius (px)
-REPROJ_SEARCH = 6
-
-
-def refine_by_reprojection(images: list[torch.Tensor], apix: float, A: np.ndarray, shifts: np.ndarray,
-                           tilt_deg: np.ndarray, thickness_a: float, rounds: int = 2, log=None,
-                           highpass_a: float = 400.0) -> tuple[np.ndarray, dict]:
-    """Each tilt's shift measured against the reprojection of the tomogram made without it, patch by patch: a grid
-    of REPROJ_PATCH patches where the reprojection has content, each cross-correlated with the tilt image within
-    REPROJ_SEARCH pixels, the tilt's correction the robust (Huber) mean of the patches' offsets. A reprojection holds
-    the whole slab, so the content of every height moves as it should with the tilt - what a 2D patch tracked from
-    tilt to tilt cannot do in a thick sample. images at apix (square). Returns the shifts and per round the median /
-    90 % move and the patches' agreement (median distance of a patch's offset from the tilt's correction)."""
-    from .tomo_reconstruct import TiltFilter, filter_tilt
-    dev = images[0].device
-    T = len(images)
-    h, w = images[0].shape
-    shifts = shifts.copy()
-    shape = (max(8, int(thickness_a / apix / 2) * 2), h, w)
-    z_rot = [math.degrees(math.atan2(A[t][1, 0], A[t][0, 0])) for t in range(T)]
-    f = TiltFilter(thickness_a=thickness_a)
-    fil = [filter_tilt(images[t], apix, apix, z_rot[t], f)[0] for t in range(T)]
-    ky = torch.fft.fftfreq(h, d=apix, device=dev)[:, None]
-    kx = torch.fft.rfftfreq(w, d=apix, device=dev)[None, :]
-    k2 = (ky ** 2 + kx ** 2) * 2 * math.pi ** 2
-    band = torch.exp(-k2 * (1.5 * apix) ** 2) * (1 - torch.exp(-k2 * highpass_a ** 2))
-    bpf = lambda x: torch.fft.irfft2(torch.fft.rfft2(x) * band, s=(h, w))
-    tgt = [bpf(images[t]) for t in range(T)]
-    P, S = REPROJ_PATCH, REPROJ_SEARCH
-    W = P + 2 * S
-    m = W // 2 + 2
-    ys = np.arange(m, h - m, P // 2)
-    xs = np.arange(m, w - m, P // 2)
-    cy, cx = np.meshgrid(ys, xs, indexing="ij")
-    ctr = np.c_[(cx.ravel() - w // 2) * apix, (cy.ravel() - h // 2) * apix]       # Å from the image centre
-    mask = _disk(P, 0.45 * P, dev)
-    hist = []
-    for rd in range(rounds):
-        vol = torch.zeros(shape, device=dev)
-        for t in range(T):
-            vol += backproject_one(fil[t], apix, A[t], shifts[t], shape)
-        w_z = slab_of(vol, apix)
-        moved, spread = np.zeros(T), np.zeros(T)
-        new = shifts.copy()
-        for t in np.argsort(np.abs(tilt_deg)):
-            t = int(t)
-            rest = vol - backproject_one(fil[t], apix, A[t], shifts[t], shape)
-            r = bpf(reproject(rest, apix, A[t], shifts[t], (h, w), w_z))
-            del rest
-            c = torch.as_tensor(ctr, device=dev, dtype=torch.float32)
-            refs = _patches(r, c, P, apix)
-            sd = refs.flatten(1).std(1)
-            ok = (sd > 0.25 * sd.median()).cpu().numpy()
-            if ok.sum() < 4:
-                continue
-            off, cc = match(refs[torch.as_tensor(ok, device=dev)], _patches(tgt[t], c[torch.as_tensor(ok, device=dev)], W,
-                                                                             apix), mask)
-            o = off.cpu().numpy() * apix
-            cc = cc.cpu().numpy()
-            good = (cc > 0.05) & (np.abs(o) < (S - 1) * apix).all(1)
-            if good.sum() < 4:
-                continue
-            o = o[good]
-            d = np.median(o, 0)
-            for _ in range(5):                                   # Huber mean
-                rr = np.linalg.norm(o - d, axis=1)
-                sg = 1.4826 * np.median(rr) + 1e-6
-                wt = np.minimum(1.0, 1.5 * sg / np.maximum(rr, 1e-9))
-                d = (wt[:, None] * o).sum(0) / wt.sum()
-            new[t] = shifts[t] + d
-            moved[t], spread[t] = float(np.hypot(*d)), float(np.median(np.linalg.norm(o - d, axis=1)))
-        del vol
-        # the gauge: the reference tilt's shift stays (the volume is not moved as a whole)
-        ref = int(np.argmin(np.abs(tilt_deg)))
-        dd, _ = gauge_difference(A, new, shifts)
-        new = new + np.einsum("tij,j->ti", A[:, :2], dd)
-        shifts = new
-        hist.append(dict(moved_median=round(float(np.median(moved)), 2), moved_p90=round(float(np.percentile(moved, 90)), 2),
-                         patch_spread=round(float(np.median(spread)), 2)))
-        if log:
-            log(f"[tomo align] reprojection round {rd + 1} at {apix:g} Å: tilts moved {hist[-1]['moved_median']:.1f} Å "
-                f"(90 % {hist[-1]['moved_p90']:.1f}), patches agree within {hist[-1]['patch_spread']:.1f} Å")
-    return shifts, dict(rounds=hist)
-
-
-def gauge_difference(A: np.ndarray, s1: np.ndarray, s2: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Two alignments' shifts compared up to the gauge (a 3D move d of the volume: s -> s - A_xy d): the best d and
-    the remaining per-tilt difference (T, 2) Å."""
-    A2 = A[:, :2]
-    D = A2.reshape(-1, 3)
-    y = (s1 - s2).reshape(-1)
-    d = np.linalg.lstsq(-D, y, rcond=None)[0]
-    return d, (s1 - s2 + np.einsum("tij,j->ti", A2, d))
-
-
-# --------------------------------------------------------------------------------------------- aligned views, jumps
-def aligned_view(img: torch.Tensor, apix: float, z_rot_deg: float, shift_a, A: np.ndarray | None = None,
-                 shape: tuple[int, int] | None = None) -> torch.Tensor:
-    """A tilt image (at apix, centre n // 2) in the aligned frame: output pixel (u, v) Å (centre n // 2, tilt axis along
-    y) read at Rz(z_rot) (u, v) + shift - the usual aligned stack (IMOD's newstack -xform). With A (3 x 3) at
-    [A (u, v, 0)]_xy + shift instead: the tilt's view of the z = 0 plane, stretched by 1 / cos(tilt) across the axis,
-    in which a well-aligned series' tilts agree (tilt_jumps)."""
-    dev = img.device
-    h, w = img.shape
-    H, W = shape or (h, w)
-    if A is None:
-        c, s_ = math.cos(math.radians(z_rot_deg)), math.sin(math.radians(z_rot_deg))
-        m = torch.tensor([[c, -s_], [s_, c]], device=dev)
-    else:
-        m = torch.as_tensor(np.asarray(A, np.float32)[:2, :2], device=dev)
-    sh = torch.as_tensor(np.asarray(shift_a, np.float32), device=dev)
-    v = (torch.arange(H, device=dev, dtype=torch.float32) - H // 2) * apix
-    u = (torch.arange(W, device=dev, dtype=torch.float32) - W // 2) * apix
-    V, U = torch.meshgrid(v, u, indexing="ij")
-    x = (m[0, 0] * U + m[0, 1] * V + sh[0]) / apix + w // 2
-    y = (m[1, 0] * U + m[1, 1] * V + sh[1]) / apix + h // 2
-    g = torch.stack([2 * x / (w - 1) - 1, 2 * y / (h - 1) - 1], -1)[None]
-    return Fn.grid_sample(img.float()[None, None], g, mode="bilinear", padding_mode="zeros", align_corners=True)[0, 0]
-
-
-JUMP_APIX, JUMP_LOWPASS_A, JUMP_HIGHPASS_A = 10.0, 40.0, 500.0
-# tilts further out of line than this are named in a warning: RELION's IMOD fiducial alignments of TS_01 / TS_03 have
-# medians of 2.4 / 1.5 Å and one tilt at 85 Å (TS_01 +54); projection matching lost TS_01's / TS_03's +57 / +60 tilts
-# (~200 - 440 Å) without a low held-out correlation
-MIN_TILTS = 3                   # enabled tilts a series needs to be aligned (fewer: left out, the job goes on)
-JUMP_WARN_A = 50.0
-
-
-def tilt_jumps(images: list, apix_img: float, A: np.ndarray, shifts: np.ndarray, tilt_deg: np.ndarray,
-               apix: float = JUMP_APIX, lowpass_a: float = JUMP_LOWPASS_A, highpass_a: float = JUMP_HIGHPASS_A,
-               max_jump_a: float = 500.0, device=None) -> dict:
-    """How far each aligned tilt jumps out of line with its neighbours by angle. Consecutive tilts' views of the z = 0
-    plane (aligned_view with A: the cos stretch included) are cross-correlated between highpass_a and lowpass_a (half
-    amplitude there): the peak's offset is the step between them. A specimen centred off z = 0 slides smoothly (its
-    height times the change of tan(tilt)); that one height, fitted to all pairs, is taken out. What is left still
-    slides smoothly where the content lies at several heights (gold on both ice surfaces: RELION's TS_01 steps
-    ~25 Å at every tilt with no tilt out of line) or the tilt angles are a little off, so the jump of a tilt is its
-    position against the line through its two neighbours, (step in - step out) / 2: one tilt moved by e reads e there
-    and e / 2 at its neighbours, a smooth slide nothing (the end tilts: against the line through the next two).
-    Returns per tilt (T,) jump_a (Å) and its x / y, step_a (the offset to the tilt before it on its side of the
-    lowest one; NaN there), the fitted height and the jumps' median / p90 / max."""
-    dev = device or gpu.default()
-    T = len(images)
-    ims = [prepare(im() if callable(im) else im, apix_img, apix, dev) for im in images]
-    h, w = ims[0].shape
-    win = soft_window(h, w, 0.15, dev)
-    sig = lambda a: 0.1874 * a                          # Gaussian sigma (Å) with half amplitude at a
-    views = []
-    for t in range(T):
-        x = bandpass(aligned_view(ims[t], apix, 0.0, shifts[t], A=A[t]) * win, apix, sig(highpass_a), sig(lowpass_a))
-        views.append(torch.fft.rfft2(x * win))
-    order = np.argsort(tilt_deg)
-    ref = int(np.argmin(np.abs(tilt_deg)))
-    k_ref = int(np.flatnonzero(order == ref)[0])
-    lim = int(max_jump_a / apix)
-    d = np.full((T, 2), np.nan)
-    for k in range(T):
-        if k == k_ref:
-            continue
-        t, p = int(order[k]), int(order[k - 1] if k > k_ref else order[k + 1])     # toward the lowest tilt
-        c = torch.fft.fftshift(torch.fft.irfft2(views[p].conj() * views[t], s=(h, w)))
-        part = c[h // 2 - lim:h // 2 + lim + 1, w // 2 - lim:w // 2 + lim + 1]
-        dy, dx, _ = _peak2d(part[None])
-        d[t] = [float(dx[0]) * apix, float(dy[0]) * apix]
-    # parallax of a height z0: a point at (X, Y, z0) appears at (X, Y) + z0 inv(A2) A[:2, 2] in a tilt's view
-    par = np.stack([np.linalg.solve(A[t][:2, :2], A[t][:2, 2]) for t in range(T)])
-    dp = np.full((T, 2), np.nan)
-    for k in range(T):
-        if k != k_ref:
-            t, p = int(order[k]), int(order[k - 1] if k > k_ref else order[k + 1])
-            dp[t] = par[t] - par[p]
-    ok = np.isfinite(d[:, 0])
-    z0 = float((dp[ok] * d[ok]).sum() / max((dp[ok] ** 2).sum(), 1e-12))
-    r = d - z0 * dp
-    # steps in angle order: D[k] = position of order[k + 1] - position of order[k]
-    D = np.stack([r[order[k + 1]] if k + 1 > k_ref else -r[order[k]] for k in range(T - 1)]) if T > 1 \
-        else np.zeros((0, 2))
-    e = np.full((T, 2), np.nan)
-    for k in range(T):
-        if 0 < k < T - 1:
-            e[order[k]] = (D[k - 1] - D[k]) / 2
-        elif T >= 3:
-            e[order[k]] = D[1] - D[0] if k == 0 else D[-1] - D[-2]
-    mag = np.hypot(e[:, 0], e[:, 1])
-    step = np.hypot(r[:, 0], r[:, 1])
-    nan = lambda f, x: float(f(x)) if np.isfinite(x).any() else float("nan")
-    return dict(jump_a=mag, jump_xy_a=e, step_a=step, step_xy_a=r, raw_xy_a=d, height_a=z0,
-                p90_a=nan(lambda x: np.nanpercentile(x, 90), mag), max_a=nan(np.nanmax, mag),
-                median_a=nan(np.nanmedian, mag), step_median_a=nan(np.nanmedian, step),
-                step_p90_a=nan(lambda x: np.nanpercentile(x, 90), step))
-
-
-# --------------------------------------------------------------------------------------------- tilts left out
-AXIS_CONSENSUS_MIN = 5                   # axis_consensus: at least this many series with a fitted axis
-AXIS_CONSENSUS_DEG = 1.5                 # ... a fitted axis further than max(this, 4 robust sd) from their median is
-                                         # an outlier (one microscope: EMPIAR-11983's AreTomo2 axes 84.3 - 85.8 deg)
-AXIS_CONSENSUS_RANGE = 1.0               # ... the series aligned again refine the axis within +- this (deg)
-
-
-def axis_consensus(per: list[dict], fit_psi: bool = True) -> tuple[float | None, dict]:
-    """The session's tilt axis from the series' alignment records (stats: psi, psi_nominal, psi_from): the median of
-    the axes fitted (not left at the nominal), and the series to align again from it {name: why}."""
-    if not fit_psi:
-        return None, {}
-    nominal = lambda p: (str(p.get("psi_from", "")).startswith("nominal")
-                         or abs(float(p["psi"]) - float(p["psi_nominal"])) < 0.01)
-    fitted = np.array([float(p["psi"]) for p in per if not nominal(p)])
-    if len(fitted) < AXIS_CONSENSUS_MIN:
-        return None, {}
-    # angles on the circle (psi and psi + 360 are the same axis, psi + 180 the other orientation): the median of the
-    # axes unwrapped about their circular mean - a plain median of 0.3 / 0.4 / 359.6 / 359.7 deg was 180, and every
-    # series was aligned again from the opposite orientation
-    off = lambda a, c: (np.asarray(a, np.float64) - c + 180.0) % 360.0 - 180.0
-    t = np.radians(fitted)
-    ref = float(np.degrees(np.arctan2(np.sin(t).mean(), np.cos(t).mean())))
-    c = ref + float(np.median(off(fitted, ref)))
-    near = float(fitted[np.argmin(np.abs(off(fitted, c)))])
-    c = near + float(off(c, near))                   # in the fitted values' own range (0 - 360 or -180 - 180)
-    tol = max(AXIS_CONSENSUS_DEG, 4 * 1.4826 * float(np.median(np.abs(off(fitted, c)))))
-    redo = {}
-    for p in per:
-        d = abs(float(off(float(p["psi"]), c)))
-        if nominal(p):
-            redo[p["name"]] = f"axis left at the nominal {float(p['psi']):.2f} deg"
-        elif d > tol:
-            redo[p["name"]] = f"axis {float(p['psi']):.2f} deg, {d:.1f} deg from the others'"
-    return c, redo
-
-
-REF_NEAR = 5                             # reject_tilts: the reference field from one of the 5 tilts nearest 0 deg
-REJECT_ROUNDS = 3                        # reject_tilts: align, leave out, align again - at most this many times again
-
-
-def field_coverage(A: np.ndarray, shifts: np.ndarray, tilt_deg: np.ndarray, shape_a: tuple, n: int = 24,
-                   ref: int | None = None) -> np.ndarray:
-    """Share (T,) of the area a reference tilt (default: the one nearest 0 deg) shows (its field at height 0) that
-    each aligned tilt shows too:
-    points of the plane z = 0 on an n x n grid over the reference tilt's image, projected into each tilt
-    ([A X]_xy + shift), inside its image (shape_a = (height, width) Å, centred). 1 for every tilt of a series whose
-    stage kept the area in view (a high tilt sees a wider strip of the plane, not a narrower one)."""
-    T = len(tilt_deg)
-    ref = int(np.argmin(np.abs(tilt_deg))) if ref is None else int(ref)
-    hh, ww = shape_a[0] / 2, shape_a[1] / 2
-    g = np.linspace(-1, 1, n) * (1 - 1.0 / n)
-    U = np.stack(np.meshgrid(g * ww, g * hh, indexing="xy"), -1).reshape(-1, 2)
-    X = np.linalg.solve(A[ref][:2, :2], (U - shifts[ref]).T).T          # the reference's field in the plane z = 0
-    out = np.zeros(T)
-    for t in range(T):
-        u = X @ A[t][:2, :2].T + shifts[t]
-        out[t] = float(np.mean((np.abs(u[:, 0]) <= ww) & (np.abs(u[:, 1]) <= hh)))
-    return out
-
-
-def reject_candidates(tilt_deg: np.ndarray, jump_a: np.ndarray, coverage: np.ndarray, unlinked, s,
-                      ref: int | None = None) -> dict:
-    """Tilts (index: why) that do not follow the series (reject_tilts): matched by none of their neighbours in the
-    coarse correlation, showing less than s.reject_coverage of the reference tilt's area, or out of line with their
-    neighbours by more than s.reject_jump_a - only where the jump is the largest of the tilt and its two neighbours in
-    angle (one tilt moved by e reads e there and about e / 2 at its neighbours). The reference tilt (default: the one
-    nearest 0 deg) is kept unless it matches nothing."""
-    T = len(tilt_deg)
-    ref = int(np.argmin(np.abs(tilt_deg))) if ref is None else int(ref)
-    out = {}
-    for t in unlinked or ():
-        out[int(t)] = "matches none of its neighbours (coarse correlation)"
-    for t in np.flatnonzero(np.asarray(coverage) < s.reject_coverage):
-        if t != ref:
-            out.setdefault(int(t), f"shows {100 * coverage[t]:.0f} % of the area of the {tilt_deg[ref]:+.0f}° tilt (moved "
-                                   "out of the field)")
-    j = np.nan_to_num(np.asarray(jump_a, np.float64), nan=0.0)
-    o = np.argsort(tilt_deg)
-    for k in range(T):
-        t = int(o[k])
-        if t == ref or j[t] <= s.reject_jump_a:
-            continue
-        if all(j[t] >= j[o[kk]] for kk in (k - 1, k + 1) if 0 <= kk < T):   # (a neighbour left out now may be the
-                                                                            # cause: the next round measures again)
-            out.setdefault(t, f"{JUMP_WHY} by {j[t]:.0f} Å")
-    return out
-
-
-JUMP_WHY = "out of line with its neighbours"     # reject_candidates' reason for a jump (the only one given back)
 
 
 # --------------------------------------------------------------------------------------------- TomoAlign job
@@ -2777,6 +1197,8 @@ def _align_pass(project, job, log=print) -> dict:
         stats.update(no_landmark_stats(r))
         if "psi_from" in r.info:
             stats["psi_from"] = r.info["psi_from"]
+        if r.info.get("axis_common_line"):
+            stats["axis_common_line"] = {k: v for k, v in r.info["axis_common_line"].items() if k != "grid"}
         if r.info.get("halves"):
             stats["halves"] = {k: v for k, v in r.info["halves"].items() if k != "per_tilt_a"}
         if r.info.get("warp"):
@@ -2912,7 +1334,8 @@ def _align_pass(project, job, log=print) -> dict:
     carry.stamp(src)                                                       # (kept rows: theirs from before)
     src.save(job)
     live.remove()
-    write_relion_tilt_series(project, src, os.path.join(job.path, "relion"))
+    relion_warns = []                      # (used tilts with no defocus: not a number in RELION's files)
+    write_relion_tilt_series(project, src, os.path.join(job.path, "relion"), warns=relion_warns)
     summ = dict(tilt_series=len(src), tilts=int(np.asarray(src.tilts["enabled"]).sum()),
                 **summary_fit(per),
                 landmarks=int(np.sum([p["landmarks"] for p in per])), series=per[:50],
@@ -2959,6 +1382,7 @@ def _align_pass(project, job, log=print) -> dict:
                 + [f"{p['name']}: tilt axis left at the nominal {p['psi']:.2f} deg ({p['psi_from']})" for p in per
                    if s.fit_psi and str(p.get("psi_from", "")).startswith("nominal") and "axis_consensus" not in p]
                 + [f"{p['name']}: aligned again from the session's tilt axis {p['axis_consensus']['axis_deg']:.2f} deg "
-                   f"({p['axis_consensus']['why']}); now {p['psi']:.2f} deg" for p in per if "axis_consensus" in p])
+                   f"({p['axis_consensus']['why']}); now {p['psi']:.2f} deg" for p in per if "axis_consensus" in p]
+                + relion_warns)
     note_angles(summ, angles)
     return summ

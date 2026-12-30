@@ -65,7 +65,7 @@ import torch.nn.functional as F
 from . import pathmap
 from . import gpu
 from .jobspec import params_of, settings_of
-from .project import Job, Project, logged, on_job_gpu
+from .project import SET_JOBS, Job, Project, logged, on_job_gpu
 
 DEFAULT_APIX_2D = 3.0       # Å: the working pixel of micrographs (a picture for looking and picking)
 NET_FILE = "denoise_net.pt"
@@ -1052,7 +1052,7 @@ UI = dict(
                           choices=[["auto", "auto"], ["full", "full"], ["halves", "halves"]]),
         "curate": dict(label="Only curated micrographs", help="A Curate micrographs job: only the micrographs it "
                        "accepts are trained on and denoised. 0: all.", level="advanced", section="Other",
-                       job_types=("Curate", "Starred", "BestMicrographs")),
+                       job_types=SET_JOBS),
         "seed": dict(label="Random seed", help="Seed of the training's random choices.", level="advanced",
                      section="Other"),
         "gpus": dict(label="GPU", help="auto: one free GPU, or its number.", level="advanced", section="Other",
@@ -1245,6 +1245,10 @@ class _Tomos:
 
 
 def _read_header(path: str) -> tuple[tuple, float]:
+    from . import micstore
+    lone = micstore.shape_of(path)                       # (the MRC deleted, its compact copy left: the copy's header)
+    if lone is not None:
+        return (1, lone[0], lone[1]), lone[2]
     import mrcfile
     with mrcfile.open(path, header_only=True, permissive=True) as f:
         h = f.header
@@ -1543,8 +1547,8 @@ def _train_job_network(job, s, d, dim, pairs, names, apix_w, general, dev, log, 
                              warm=FINETUNE_WARM if general is not None else WARM_STEPS, spill_dir=spill_dir,
                              timing=step_timing(s, dim))
                 break
-            except gpu.OutOfMemoryError:
-                if batch <= 1:
+            except Exception as e:                   # noqa: BLE001 - out of GPU memory only (gpu.device_oom)
+                if batch <= 1 or not gpu.device_oom(e):
                     raise
             # out of memory (a success breaks above): out of the except block, so the failed attempt's tensors are freed
             batch = max(1, batch // 2)
@@ -2025,7 +2029,7 @@ def spec():
                    "tomograms), trained on the job's own data and applied to every micrograph / tomogram; for viewing, "
                    "picking and segmentation only - no particle job reads it (TomoPick tomogram denoised: positions)",
                    DenoiseSettings,
-                   (Input("micrographs", ("MotionCtf", "Curate", "Starred", "BestMicrographs"), optional=True,
+                   (Input("micrographs", ("MotionCtf",) + SET_JOBS, optional=True,
                           doc="the motion-corrected micrographs (their movies give the even / odd sums)"),
                     Input("tomograms", ("TomoReconstruct",), optional=True,
                           doc="tomograms with their half tomograms")),

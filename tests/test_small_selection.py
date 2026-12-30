@@ -108,3 +108,25 @@ def test_rethresholded_deeppick_and_reused_networks_are_named_right():
     lin.ancestor = lambda ref, types: rt                              # the lineage's nearest picker: the re-threshold
     w = a.small_selection_warning(lin, 10, 100, 2000)
     assert "picked by DeepPick (general model)" in w and "try the blob Pick" in w
+
+
+def test_a_selection_keeping_nearly_everything_notes_the_picks():
+    """large_selection_message: a selection keeping >= 90 % of the classified particles notes that most picks may not
+    be the particle and points to templates from hand picks; it is a note, not a review flag (no review CHECKS marker:
+    the small-selection marker must not match it). Live's selection carries it in its warnings and notes. Shares of
+    the Live panel (record retired: no rerun script): wrong sessions 0.919 - 0.994 note, right sessions up to 0.869 do not."""
+    import inspect
+    from celeris import review
+    from celeris.livesession import select as ls
+    m = a.large_selection_message(9840, 10000, "resolution rule")
+    assert m.startswith("the selection by the resolution rule keeps 98.4 % of all 10,000 classified particles")
+    assert "ManualPick" in m and "nothing was changed" in m
+    assert a.large_selection_message(8999, 10000) == "" and a.large_selection_message(0, 0) == ""
+    for share in (0.919, 0.94, 0.962, 0.994):
+        assert a.large_selection_message(int(share * 10000), 10000)
+    for share in (0.869, 0.824, 0.566, 0.18):
+        assert a.large_selection_message(int(share * 10000), 10000) == ""
+    assert review.reasons("Select", dict(warnings=[m])) == []
+    assert all(marker not in m for marker, _ in review.CHECKS.values())
+    src = inspect.getsource(ls)
+    assert "large_selection_message(kept, tot, rule=rname)" in src and "warnings=[w for w in (small, large) if w]" in src

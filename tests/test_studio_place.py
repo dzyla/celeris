@@ -198,28 +198,80 @@ def _uv_sphere(c, r, nu=24, nv=16):
     return np.array(V, float), np.array(T, np.int64)
 
 
-def test_smoothing_drops_the_small_pieces_vertices_too():
-    """Smoothing drops a segmentation's small pieces (big_pieces); their vertices went with no neighbours into Taubin,
-    which pulled each toward 0 every round, and the page frames on every vertex of a mesh (studioplace points): a slab
-    through the frame's origin was framed on phantom points. Only vertices of kept triangles
-    stay, with their labels."""
+def _two_spheres():
+    Vb, Tb = _uv_sphere([1000.0, 1200.0, 900.0], 300.0)                # 408 vertices: smoothed
+    Vs, Ts = _uv_sphere([3000.0, 3000.0, 3000.0], 20.0, 6, 4)          # 30 vertices: below the smoothing size
+    return Vb, Tb, Vs, Ts
+
+
+def test_smoothing_keeps_the_small_pieces_as_segmented():
+    """Smoothing never hides a segmented piece: a piece below the smoothing size stays, with its vertices, normals and
+    labels as segmented, and only the large pieces are smoothed. A vertex in no triangle is left out (with no
+    neighbours Taubin pulled it toward 0 every round, and the page frames on every vertex of a mesh)."""
     from celeris import placeseg as ps
-    Vb, Tb = _uv_sphere([1000.0, 1200.0, 900.0], 300.0)                # 408 vertices: kept
-    Vs, Ts = _uv_sphere([3000.0, 3000.0, 3000.0], 20.0, 6, 4)          # 30 vertices: a speck, dropped
-    V = np.concatenate([Vs, Vb]); T = np.concatenate([Ts, Tb + len(Vs)])
-    N = (V - np.where(np.arange(len(V))[:, None] < len(Vs), [3000.0, 3000.0, 3000.0], [1000.0, 1200.0, 900.0]))
+    Vb, Tb, Vs, Ts = _two_spheres()
+    lone = np.array([[5000.0, 5000.0, 5000.0]])                        # in no triangle
+    V = np.concatenate([Vs, Vb, lone]); T = np.concatenate([Ts, Tb + len(Vs)])
+    cen = np.where(np.arange(len(V))[:, None] < len(Vs), [3000.0, 3000.0, 3000.0], [1000.0, 1200.0, 900.0])
+    N = V - cen
     N /= np.linalg.norm(N, axis=1, keepdims=True)
-    lab = np.r_[np.full(len(Vs), 7), np.full(len(Vb), 3)].astype(np.uint8)
+    lab = np.r_[np.full(len(Vs), 7), np.full(len(Vb), 3), [9]].astype(np.uint8)
     b = pm.mesh_bytes(dict(V=V, T=T, N=N, lab=lab, grid=4, level=0.5))
     out = ps.smoothed_bytes(b, 30)
     m = pm.read_mesh_bytes(out)
     nv = m["head"]["nv"]
-    assert nv == len(Vb) and m["head"]["nt"] == len(Tb) and m["head"]["labels"] is True
+    assert nv == len(Vb) + len(Vs) and m["head"]["nt"] == len(Tb) + len(Ts) and m["head"]["labels"] is True
     assert set(np.unique(m["T"])) == set(range(nv))                   # (every vertex is in a triangle)
-    d = np.linalg.norm(m["V"] - [1000.0, 1200.0, 900.0], axis=1)
+    ns = len(Vs)
+    assert np.allclose(m["V"][:ns], Vs, atol=1e-2)                     # the small piece: where it was segmented
+    assert np.allclose(m["N"][:ns], N[:ns], atol=0.02)
+    d = np.linalg.norm(m["V"][ns:] - [1000.0, 1200.0, 900.0], axis=1)
     assert d.min() > 200 and d.max() < 400, (d.min(), d.max())         # (none pulled toward 0)
+    assert not np.allclose(m["V"][ns:], Vb, atol=1e-2)                 # the large piece: smoothed
     labs = np.frombuffer(out, np.uint8, nv, len(out) - ((nv + 3) // 4) * 4)
-    assert (labs == 3).all()
+    assert (labs[:ns] == 7).all() and (labs[ns:] == 3).all()
+
+
+def test_a_surface_of_small_pieces_only_shows_them_all_when_smoothed():
+    """A tomogram whose membranes are all small vesicles (every piece below the smoothing size, as at the coarse
+    level of detail): with smoothing on every one of them is in the mesh (the smoothed mesh was empty)."""
+    from celeris import placeseg as ps
+    cens = [[500.0 * i, 300.0 * (i % 3), 200.0 * (i % 2)] for i in range(7)]
+    Vs, Ts, off = [], [], 0
+    for c in cens:
+        v, t = _uv_sphere(c, 40.0, 8, 6)
+        Vs.append(v); Ts.append(t + off); off += len(v)
+    V, T = np.concatenate(Vs), np.concatenate(Ts)
+    N = np.concatenate([v - c for v, c in zip(Vs, cens)])
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    b = pm.mesh_bytes(dict(V=V, T=T, N=N, lab=np.ones(len(V), np.uint8), grid=4, level=0.5))
+    assert len(ps.big_pieces(T, len(V))) == 0                          # (none reaches the smoothing size)
+    for rounds in (10, 80):
+        m = pm.read_mesh_bytes(ps.smoothed_bytes(b, rounds))
+        assert m["head"]["nt"] == len(T) and m["head"]["nv"] == len(V)
+        for c in cens:
+            assert (np.linalg.norm(m["V"] - c, axis=1) < 45.0).sum() == len(Vs[0])
+        assert np.allclose(m["V"], V, atol=1e-2)
+
+
+def test_the_smoothing_size_is_300_vertices_and_a_piece_under_it_is_shown_unsmoothed():
+    """At the smoothing size exactly: a piece of 299 vertices is shown as segmented (every vertex, triangle and normal
+    where it was), one of 300 vertices is smoothed; neither is dropped."""
+    from celeris import placeseg as ps
+    assert ps.SMOOTH_MIN_PIECE == 300
+    Va, Ta = _uv_sphere([0.0, 0.0, 0.0], 300.0, 23, 12)                # 13 x 23 = 299 vertices
+    Vb, Tb = _uv_sphere([2000.0, 0.0, 0.0], 300.0, 25, 11)             # 12 x 25 = 300 vertices
+    assert (len(Va), len(Vb)) == (299, 300)
+    V = np.concatenate([Va, Vb]); T = np.concatenate([Ta, Tb + len(Va)])
+    N = V - np.where(np.arange(len(V))[:, None] < len(Va), [0.0, 0.0, 0.0], [2000.0, 0.0, 0.0])
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    b = pm.mesh_bytes(dict(V=V, T=T, N=N, lab=np.ones(len(V), np.uint8), grid=4, level=0.5))
+    m = pm.read_mesh_bytes(ps.smoothed_bytes(b, 30))
+    assert m["head"]["nv"] == len(V) and m["head"]["nt"] == len(T)
+    na = len(Va)
+    assert np.array_equal(m["T"][:len(Ta)], Ta)
+    assert np.allclose(m["V"][:na], Va, atol=1e-2) and np.allclose(m["N"][:na], N[:na], atol=0.02)
+    assert not np.allclose(m["V"][na:], Vb, atol=1e-2)                 # (the 300-vertex piece: smoothed)
 
 
 def test_smoothed_surfaces_keep_their_volume(placed_job):
@@ -550,3 +602,55 @@ def test_placement_in_the_studio_page(placed_job, tmp_path):
         assert x.shape == (200, 320, 3) and float((np.abs(x - 255).max(-1) > 30).mean()) > 0.002, info
     finally:
         render.close()
+
+
+def test_a_binned_segmentation_file_lands_on_the_tomograms_voxels():
+    """A segmentation made on the tomogram binned 2 or 4 times (a file with its own voxel size): its surface and the
+    distances to it are where the full-size segmentation's are. Centring the coarse grid by n // 2 placed it half a
+    tomogram voxel off on every axis (5 A at 10 A voxels; 15 A at bin 4)."""
+    from celeris import placeseg as ps
+    nz, ny, nx, A = 32, 48, 64, 10.0
+    U = dict(name="t", shape=(nz, ny, nx), apix=A, origin_a=[-(nx // 2) * A, -(ny // 2) * A, -(nz // 2) * A + 70.0])
+    c = np.array([27.5, 19.5, 15.5])                                    # (x, y, z voxels: on a corner of the bin-4 blocks)
+    z, y, x = np.mgrid[:nz, :ny, :nx]
+    lab = (((x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2) < 8.0 ** 2).astype(np.int32)
+    want = np.asarray(U["origin_a"]) + c * A
+    assert np.allclose(ps.frame(lab.shape, A, U), U["origin_a"])        # the same grid: the tomogram's origin
+    for b in (2, 4):
+        coarse = ps.binned(lab, b)
+        o = ps.frame(coarse.shape, b * A, U)
+        m = ps.surfaces(coarse, b * A, o, bins=(1,))[0]
+        assert np.abs(m["V"].mean(0) - want).max() < 1.0, (b, m["V"].mean(0) - want)
+        d = ps.distances(coarse, b * A, o, np.array([want, want + [200.0, 0, 0]]), b=1)
+        assert d[0] == 0.0 and abs(d[1] - (200.0 - 8 * A)) <= b * A
+    # a volume of its own at the coarser pixel, centred like the tomogram (seg_grid centred): voxel n // 2 on N // 2
+    assert np.allclose(ps.frame(lab.shape, A, U, grid="centred"), U["origin_a"])
+    for b, shape in ((2, (16, 24, 32)), (4, (8, 12, 16)), (2, (17, 25, 33))):
+        o = ps.frame(shape, b * A, U, grid="centred")
+        centre = o + np.array(shape[::-1]) // 2 * b * A
+        assert np.allclose(centre, np.asarray(U["origin_a"]) + np.array([nx // 2, ny // 2, nz // 2]) * A)
+    assert np.allclose(ps.frame((16, 24, 32), 20.0, U, grid="centred") - ps.frame((16, 24, 32), 20.0, U), -5.0)
+    with pytest.raises(ValueError, match="binned, centred"):
+        ps.frame((16, 24, 32), 20.0, U, grid="other")
+    # a MembraneSegment job's labels (their reconstruction's z offset known): that grid's own centre, as before
+    assert np.allclose(ps.frame((16, 24, 32), 20.0, U, 70.0), [-320.0, -240.0, -160.0 + 70.0])
+
+
+def test_membrane_labels_without_a_known_z_offset_stay_on_their_reconstructions_grid(tmp_path, monkeypatch):
+    """seg_grid is for segmentation files: a MembraneSegment job's labels whose z offset is not known are placed on
+    their reconstruction's centred grid, whatever seg_grid says (they took the binned-file rule)."""
+    from types import SimpleNamespace
+    from celeris import placeseg as ps
+    seen = []
+    real = ps.frame
+    monkeypatch.setattr(ps, "frame", lambda *a, **k: seen.append(a[4] if len(a) > 4 else k.get("grid")) or real(*a, **k))
+    monkeypatch.setattr(ps, "surfaces", lambda *a, **k: [])
+    monkeypatch.setattr(ps, "read_labels", lambda p, level=0.5: (np.zeros((16, 24, 32), np.int32), 20.0, "labels"))
+    U = dict(name="t", shape=(32, 48, 64), apix=10.0, origin_a=[-320.0, -240.0, -160.0])
+    for kind, want in (("membranes", "centred"), ("file", "binned")):
+        monkeypatch.setattr(ps, "sources", lambda P, refs, units, kind=kind: [
+            dict(key="s0", label="x", kind=kind, ref="7", files={"t": "x.mrc"}, z_offset_a={})])
+        seen.clear()
+        ps.build(None, SimpleNamespace(data_path=str(tmp_path)), ["7"], {"t": U}, {}, log=lambda *a: None,
+                 grid="binned")
+        assert seen == [want], (kind, seen)

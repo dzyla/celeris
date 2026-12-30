@@ -132,7 +132,10 @@ def score_map(net: PickNet, img: torch.Tensor, smooth: float = 1.0) -> torch.Ten
     return torch.sigmoid(lg)
 
 
-SCALES = (16, 20, 24, 28)   # working pixels per diameter averaged by score_map_multi (the general model)
+SCALES = (16, 20, 24, 28)   # working pixels per diameter averaged by score_map_multi (DeepPick multiscale on, trained)
+GENERAL_SCALES = (20, 24, 28, 34, 40)   # ... for the general model as it is: mean AP on the five development entries
+                            # of the picker benchmark (3 seeds, spacing 0.35) .471 vs .455 at SCALES
+                            # (16 - 40: .469)
 
 
 def score_map_multi(net: PickNet, mic: torch.Tensor, apix: float, diameter_a: float, ctf, optics, dark: bool,
@@ -345,7 +348,17 @@ def train(samples: list, net: PickNet | None = None, steps: int = 2000, batch: i
 
 HOLD_BACK = 0.1             # positives kept out of fine-tuning: where they score sets the job's threshold
 RECALL = 0.95               # of those held back the threshold keeps (2D classes clean up after it)
-GENERAL_THRESHOLD = 0.3     # the general model as it is (tuning sets: kept 1.3 - 2 x truth, recall .62 - .84; at .5 .4 - 1.1 x, .26 - .74)
+GENERAL_THRESHOLD = 0.15    # the general model as it is. Trained with the GE-binomial criterion its probabilities
+                            # sit near the class prior, so its best cut is lower than the BCE network's 0.3: kept F1 on
+                            # the five development entries of the picker benchmark (GENERAL_SCALES,
+                            # spacing 0.35; 3 seeds) .507 at 0.15 (.500 at 0.12 and 0.2, .458 at 0.3); the shipped seed
+                            # .504 at 0.15; the earlier BCE network (before 0.4.4) .497 at 0.3
+TRAINED_FALLBACK_THRESHOLD = 0.3   # a trained network (BCE / nnPU) with no held-back positive to set its threshold
+                            # (one or two positives given, all trained on): the earlier BCE general model's threshold,
+                            # as before 0.4.4 - GENERAL_THRESHOLD is the GE-trained general model's and lower
+GENERAL_MIN_DIST = 0.35     # x diameter: the general model's candidates this far apart (DeepPick min_dist_frac auto).
+                            # Mean AP on the development entries .455 vs .443 at 0.5 (3 seeds); Extract's duplicate rule
+                            # (half a diameter) changes the kept F1 by <= .005
 
 # The loss (DeepPick `loss`). Trained-picker experiments (docs/picking-benchmark.md; 5 sets, 2 draws): nnPU
 # (pu_risk) with the class prior from the true particles per micrograph gained over BCE (bce_risk) at 200 positives on
@@ -462,7 +475,7 @@ def held_back_threshold(net, samples, held, diam: float, dev, n_neg: int) -> flo
             r = max(1, int(round(POS_FRAC * diam / wa)))
             v = F.max_pool2d(prob[None, None], 2 * r + 1, 1, r)[0, 0]
             sc.append(v[ij[:, 1].clip(0, img.shape[0] - 1), ij[:, 0].clip(0, img.shape[1] - 1)].cpu().numpy())
-    th = float(np.quantile(np.concatenate(sc), 1 - RECALL)) if sc else GENERAL_THRESHOLD
+    th = float(np.quantile(np.concatenate(sc), 1 - RECALL)) if sc else TRAINED_FALLBACK_THRESHOLD
     if not n_neg:
         th = min(th, 0.5)
     return float(np.clip(th, 0.02, 0.95))
@@ -644,3 +657,49 @@ def load(path: str | None = None, device=None) -> PickNet:
     net = PickNet(tuple(d["widths"]))
     net.load_state_dict({k: v.float() if v.is_floating_point() else v for k, v in d["model"].items()})
     return net.to(device or "cpu").eval()
+
+
+_general: dict = {}
+
+
+def general(device) -> PickNet:
+    """The shipped general model on a device, loaded once per process and device."""
+    key = str(device)
+    if key not in _general:
+        _general[key] = load(device=device)
+    return _general[key]
+
+
+CONFIRM_THRESHOLD = 0.2     # score of the general model's picks that confirm a blob candidate (Pick learned_confirm):
+                            # as many development-entry candidates as the earlier BCE network kept at its 0.5 (median of
+                            # the five entries 0.21 for the shipped seed, 0.21 - 0.26 over 3 seeds)
+
+
+@torch.no_grad()
+def confirm_positions(mic: torch.Tensor, apix: float, diameter_a: float, ctf=None, optics=None,
+                      dark: bool = True, regions=None) -> np.ndarray:
+    """Positions (A, (n, 2)) of the general model's picks on a micrograph (GENERAL_SCALES averaged, as DeepPick runs it
+    untrained; peaks half a diameter apart - DeepPick's own candidates are GENERAL_MIN_DIST apart) that score at least
+    CONFIRM_THRESHOLD and pass its filters: inside
+    the micrograph's real area, the contamination filters (local standard deviation and mean) and, given the
+    micrograph's region map (regions), P(ice) at least regions.MIN_ICE with picks on junk left out (the region
+    column made over the picks at GENERAL_THRESHOLD, as the Pick and DeepPick jobs make it)."""
+    from .pipeline_movie import inside_bounds
+    net = general(mic.device)
+    img, wa = prepare(mic, apix, diameter_a, ctf, optics, dark)
+    prob = score_map_multi(net, mic, apix, diameter_a, ctf, optics, dark, img, npxs=GENERAL_SCALES)
+    c = candidates(prob, img, wa, diameter_a, 0.5)
+    xy = np.asarray(c.xy_a, np.float64).reshape(-1, 2)
+    if not len(xy):
+        return xy
+    ok = np.asarray(inside_bounds(pk.valid_bounds(mic), apix, xy), bool)
+    sel = np.zeros(len(xy), bool)
+    sel[pk.select(c, CONFIRM_THRESHOLD)] = True
+    if regions is not None:
+        from . import regions as rg
+        from .junkpicks import region_column
+        picked = np.zeros(len(xy), bool)
+        picked[pk.select(c, GENERAL_THRESHOLD)] = True
+        reg = region_column(regions, mic, apix, xy, np.asarray(c.score), picked & ok, diameter_a, dark)
+        ok &= reg >= rg.MIN_ICE
+    return xy[ok & sel]

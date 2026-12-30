@@ -3,7 +3,7 @@
 Question: does the reported FSC of DensityModify, FSC_cv = FSC(U1, A2) FSC(U2, A1) / FSC(A1, A2) (U = modified half,
 A = input half; `denmod.py`), and its 0.143 crossing match the true FSC of the modified maps against a known truth?
 Script `scripts/denmod_calibration.py` (protocol in its docstring); record
-`records/data/denmod-calibration.json` (anonymous IDs, no paths). Code: main `2397d412`,
+`records/data/denmod-calibration-2026-11-17.json` (anonymous IDs, no paths). Code: main `2397d412`,
 `density_modify` default settings (`DensityModifySettings()`, listed in the record), solvent mask "auto" unless stated.
 Nothing in `celeris/` was changed or tuned.
 
@@ -82,7 +82,7 @@ both-skipped runs, where the input reads the same. Shells >= 4 above 0.143: FSC_
 reported number is the input's and claims nothing the input does not.
 
 The same 15 null runs at main e90d2248, before that fix was merged (record
-`records/data/denmod-calibration-null.json`, every run's curves; RTX 5090, ledger hold, PyTorch
+`records/data/denmod-calibration-null-2026-11-17.json`, every run's curves; RTX 5090, ledger hold, PyTorch
 2.14.1+cu130, 5.5 s). There `modify` left a half without protein voxels unmodified (b5cc9b4d) but `density_modify`
 still combined and solvent-weighted it. 15 / 15 complete; halves without a protein region (0 voxels each time): none
 in 4 runs, one in 8, both in 3 (phantom_03 seeds 0, 1, 4), as above.
@@ -145,10 +145,73 @@ PYTHONPATH=. python scripts/denmod_calibration.py \
     --model <MODEL_1>,160,1.0 --model <MODEL_2>,160,1.0 --model <MODEL_3>,176,1.3 --seeds 5 \
     --real <CASE01_HALF1>,<CASE01_HALF2>,<CASE01_MODEL> \
     --real <CASE02_HALF1>,<CASE02_HALF2>,<CASE02_MODEL>,nodock \
-    --record denmod-calibration.json
+    --record denmod-calibration-2026-11-17.json
 # defaults used: --targets 3.5,4.5,6.5 --shared-fraction 0.1; density_modify(h1, h2, mask, apix) with
 # DensityModifySettings() defaults and mask = masks.auto_mask(h1, h2, apix) (the DensityModify job's mask "auto")
 ```
 
 Equivalent job on one pair of half maps: `DensityModify` with default settings (`mask auto`), e.g.
 `cel.open(<PROJECT>).density_modify(maps=<REFINE3D_JOB>)`; its reported resolution is FSC_cv's 0.143 crossing.
+
+## Repeat on the three phantoms and the two real cases (the values the paper cites)
+
+Record `records/data/denmod-calibration-044.json`: the command above unchanged (three phantoms, 5 noise seeds, the
+two real cases) at commit ecf3711c9, run through `<paper campaign>/bundles/amc/TBC-maps/rowB_prior.py
+self`, which sets `DensityModifySettings()`'s default `prior` to self (the self-fitted prior, as in the first run; the
+job's default is `prior` auto) and changes nothing else; PyTorch 2.12.0+cu130, one NVIDIA RTX 4500 Ada (cluster job 96523),
+234 s. The noise draws differ from the first run's (other GPU and PyTorch), so the input crossings differ slightly.
+150 phantom runs; values from the json's `summary` (mean over 15 runs unless stated) and `real`.
+
+| condition | input FSC (A) | FSC_cv - true half: shells median / A mean +- sd | per shell cv - true half | own FSC(U1,U2) - true: shells median |
+|---|---|---|---|---|
+| equal noise, target 3.5 A | 3.63 | -1 / +0.04 +- 0.06 | -0.005 | +2 |
+| equal noise, target 4.5 A | 4.62 | 0 / -0.01 +- 0.05 | -0.001 | +1 |
+| equal noise, target 6.5 A | 6.75 | -3 / +0.74 +- 0.99 | +0.003 | -2 |
+| half 2 with 2x noise power | 5.98 | -2 / +0.79 +- 0.85 | -0.004 | 0 |
+| loose mask | 9.32 | -1 / +0.19 +- 0.18 | -0.007 | +1 |
+| tight mask (2 A + 2 A edge) | 4.29 | -1 / +0.22 +- 0.55 | -0.060 | -17 |
+| 10 % noise shared | 3.99 | +3 (median -0.32 A; input -0.60 A) / -0.32 +- 0.08 | +0.046 | +5 |
+| false feature in both | 4.54 | 0 / -0.03 +- 0.10 | +0.003 | +1 |
+| signal only to 8 A | 8.20 | 0 (every run within one shell: +0 x 8, +1 x 7) / -0.17 +- 0.19 | +0.016 | +1 |
+
+(Shells: crossing shell of the estimate minus that of the truth, negative = coarser = conservative.)
+
+- Tight mask: the modified halves' own corrected FSC 6.56 A against the true half 4.24 A (means).
+- False feature (3 % of the atoms moved by 4 A at half weight): its amplitude (`feature_amplitude_*_avg`, mean of 15
+  runs) 0.96 in the modified average, 1.00 in the input average.
+- Pure noise (15 runs): FSC_cv equal to the input's crossing in 15 of 15.
+- Real maps: case_01 (D2 enzyme, docked) input 3.12 A, FSC_cv 2.72 A (0.40 A finer), map-model FSC 0.5 3.03 -> 2.77 A
+  (0.26 A finer); case_02 (membrane complex in a detergent micelle, model not docked) input 3.81 A, FSC_cv 3.35 A
+  (0.46 A finer), map-model FSC 0.5 3.81 -> 3.59 A (0.22 A finer).
+
+## Automatic prior choice: selection optimism at the release code (the value the paper cites)
+
+Record `records/data/denmod-prior-auto-044.json` (SN19, the sentence on `prior` auto): the protocol of the review
+follow-up record denmod-ml-review-2026-11-30 (key `optimism_phantoms`) repeated at commit c1b648145 by
+`<paper campaign>/bundles/amc/R94601_DMPA/prior_auto.py` (cluster job 97780, one NVIDIA RTX 4500 Ada,
+PyTorch 2.12.0+cu130, 39 s). The simulated half maps of the tests (tests/test_denmod.py `_phantom`: 64^3 box,
+1 A/px, 950 atoms, noise rising with resolution), 8 noise draws (seeds 0-7) at two noise levels (25 and 40), the
+phantom's own solvent mask; DensityModify with the job's defaults (`prior` auto: the best of library 0.8, library 0.65
+and self by `denmod.selection_score`) and with each candidate forced. Per run: the mean over res .. res - 0.6 A (res =
+the input FSC 0.143 crossing, the shells of `selection_score`) of FSC_cv minus the true half FSC c(U1) c(U2) (plain
+masked FSC of each modified half with the truth), and the 0.143 crossings of both curves. 16 runs per arm. Two of the
+November runs repeated with the November code (a4a22713b) on a CPU gave that record's crossings and choices exactly and
+its band means within 0.002 (protocol check). The same script at c1b648145 on an RTX 2080 Ti (LSF 97774, repeated only
+to make the record's protocol field path-free) and on a CPU gave the same values within 1e-6.
+
+| arm | FSC_cv - true half, mean +- sd (16 runs) | crossing of FSC_cv - true crossing, mean (A) |
+|---|---|---|
+| auto (default) | -0.0052 +- 0.0400 | +0.025 |
+| library 0.8 | -0.0045 +- 0.0370 | +0.019 |
+| library 0.65 | -0.0061 +- 0.0395 | +0.018 |
+| self | -0.0061 +- 0.0393 | +0.034 |
+
+- The automatic choice kept the self-fitted prior on 10 of the 16 runs and library 0.65 on 6.
+- Paired, auto minus the mean of the three candidates on the same run: +0.0003 +- 0.0026 (range -0.0059 to +0.0050).
+- sd: population sd over the 16 runs, as in the November record (sample sd 0.041 for auto). Positive crossing
+  difference = the reported crossing coarser than the true one.
+- The automatic choice lies within the range of the single candidates on the band mean and on the crossing: it adds
+  no measurable optimism at this sample size. Against the November run (-0.026 +- 0.037 with the choice, -0.025 to
+  -0.029 per candidate, crossing 0.023 A coarser) FSC_cv lies closer to the true curve on these phantoms; the
+  DensityModify code changed between the two runs (among other changes, FSC_cv's curves randomised on the input pair's
+  shells, 667ec0321), and which change moved the level was not tested. The spread over noise draws is unchanged.

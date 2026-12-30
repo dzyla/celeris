@@ -108,9 +108,13 @@ starts on request, your own programs that import torch, and `scripts/*.py` unles
 ## Limits
 
 The memory budget limits what PyTorch allocates. cuFFT plans and similar allocations lie outside it (the headroom is
-reserved for them), so a very small share can still exhaust the card. Leave a margin. GPUs are identified by UUID, which is
-supported only on NVIDIA hardware. Without `nvidia-smi` (AMD, Intel), a GPU is identified by its index, and other programs
-on it cannot be detected.
+reserved for them), so a very small share can still exhaust the card. Leave a margin. GPUs are identified by UUID: an
+NVIDIA card by the UUID `nvidia-smi` reports, an AMD card by the unique ID of the `amdgpu` driver, and an Intel card by
+its Level Zero device UUID (the one `xpu-smi` prints, or built from the card's PCI address when `xpu-smi` is not
+installed). An installation lists the GPUs of its own PyTorch backend only: on a computer with an NVIDIA and an Intel
+card, a CUDA installation holds the NVIDIA card and an XPU installation the Intel card, each under its own UUID. The
+processes of other users are not listed on Intel GPUs, and on some kernels not on AMD GPUs, so their programs on such a
+card are not detected; on an Intel GPU without `xpu-smi` the card's memory use is not known either.
 
 ## MIG slices
 

@@ -327,6 +327,9 @@ def test_routes(tmp_path):
     assert r.status_code == 200 and r.json()["path"].startswith("studio/maps/")
     r = c.post("/api/project/studio/segment/mask", json=dict(map="uploads/a.mrc", crop=crop, level=0.3, keep=[2], name="right"))
     assert r.status_code == 200 and r.json()["path"] == "studio/masks/right.mrc"
+    # the maps and the mask made are listed with the project's map files (the Open list), so a later session opens them
+    made = {r_["path"] for r_ in c.get("/api/project/studio/sources").json()["map_files"]}
+    assert "studio/masks/right.mrc" in made and sum(p.startswith("studio/maps/") for p in made) == 2, made
     # refusals: no such map, a path out of the project, a bad grid
     for u, b in [("/api/project/studio/segment", dict(map="uploads/none.mrc", crop=crop, level=0.3)),
                  ("/api/project/studio/maparith", dict(op="subtract", a="../a.mrc", b="uploads/b.mrc")),

@@ -74,7 +74,7 @@ import torch
 
 from . import gpu
 from .jobspec import params_of, settings_of
-from .maputil import fsc_crossing
+from .maputil import fsc_crossing, shared_band_job
 from .plotstyle import STATUS, T, grid_y, plt, themed, title, warnings_text
 from .project import Job, Project, has_classes, logged
 
@@ -445,6 +445,7 @@ def template_poses_warning(tm_name: str) -> str:
 
 
 @logged
+@shared_band_job
 def run_sieve(project: Project, job, log=print) -> dict:
     from . import abinitio as ab
     from .engine import release_cache
@@ -486,6 +487,8 @@ def run_sieve(project: Project, job, log=print) -> dict:
     ses, clf, _ = session_3d(project, job, src, s.diameter_a, max_res, s.gpus, log,
                              footprint=dict(local_reg=False, share=ab.SIEVE_SHARE))   # (its own peak, as its pad)
     dev, b, box_a = clf.dev, clf.bmax, clf.box_a
+    from . import refinecore as rc
+    band_sh = rc.set_shared_band(rc.poses_band(project, qj), box_a)      # (its poses' band: Reconstruct's rule)
     capped = getattr(clf, "box_capped", None)
     apix = box_a / b
     diam = clf.p.diameter_a
@@ -725,6 +728,9 @@ def run_sieve(project: Project, job, log=print) -> dict:
                 fsc_solvent=[round(float(x), 4) for x in fsc_c.cpu()], map=project.rel(job.find("map.mrc")),
                 **({"sharpened": sharp} if sharp else {}))
     summ.update(resolution_info(fsc_c.cpu().numpy(), box_a))
+    if band_sh:
+        summ[rc.BAND_KEY] = band_sh
+    rc.start_band_note(summ, res, band_sh, what="The kept particles' map", log=log)
     summ["warnings"] = list(summ.get("warnings") or []) + (
         [template_poses_warning(tm.name)] if tm is not None else []) + warnings
     if tm is not None:

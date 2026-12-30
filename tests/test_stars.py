@@ -21,7 +21,7 @@ from celeris import jobs, stars
 from celeris.project import Project
 
 
-def _project(tmp_path, n=6, two_mc=True):
+def _project(tmp_path, n=6, two_mc=True, apix=1.0, bin=1):
     import mrcfile
     from celeris import preprocess as pp
     p = Project(str(tmp_path / "prj"))
@@ -35,7 +35,7 @@ def _project(tmp_path, n=6, two_mc=True):
     rng = np.random.default_rng(0)
     mcs = []
     for k in range(2 if two_mc else 1):
-        mc = p.new_job("MotionCtf", {"apix": 1.0, "bin": 1, "kv": 300.0, "cs_mm": 2.7, "amp_contrast": 0.1}, [imp], f"mc{k}")
+        mc = p.new_job("MotionCtf", {"apix": apix, "bin": bin, "kv": 300.0, "cs_mm": 2.7, "amp_contrast": 0.1}, [imp], f"mc{k}")
         ids = p.movies()["id"].tolist()
         for m, mid in enumerate(ids if k == 0 else ids[:3]):    # the second MotionCtf job: only the first 3 movies
             path = tmp_path / "prj" / "data" / f"{mc.id:03d}" / f"mov{m:02d}.mrc"
@@ -129,7 +129,11 @@ def test_starred_job_is_a_micrographs_input(tmp_path, monkeypatch):
     assert list(manualpick.micrographs(p, mp)["stem"]) == ["mov00", "mov02", "mov04"]
     # the movie pipeline (Pick and Extract of these picks) runs only the starred micrographs
     seen = {"pick": [], "extract": []}
-    monkeypatch.setattr(pipeline, "process_movie_pick", lambda project, job, i, **k: seen["pick"].append(int(i)))
+    def pick(project, job, i, **k):                  # (a pick kept on each, as a Pick writes them: Extract takes
+        seen["pick"].append(int(i))                  # only micrographs with kept picks)
+        project.add_picks(job, int(i), dict(xy_a=np.full((1, 2), 100.0), score=np.ones(1), local_std=np.ones(1)),
+                          np.ones(1, bool), 0.0)
+    monkeypatch.setattr(pipeline, "process_movie_pick", pick)
     monkeypatch.setattr(pipeline, "process_movie_extract", lambda project, job, i, **k: seen["extract"].append(int(i)))
     monkeypatch.setattr(pipeline, "ensure_box", lambda project, job: job)
     pipeline.run(p, [pk], finish_jobs=False, log=lambda *a: None)
@@ -178,6 +182,18 @@ def test_starred_relion_export_and_refresh(tmp_path):
     n2 = starred.refresh(p, j)
     assert n2.id != j.id and n2.type == "Starred" and len(starred.data_of(n2)["rows"]) == 4
     assert len(starred.data_of(j)["rows"]) == 3
+
+
+def test_relion_accumulated_motion_in_movie_pixels(tmp_path):
+    """rlnAccumMotionTotal is the drift in pixels of the movie, also for binned micrographs: the unit RELION's own
+    motion correction writes (measured on a movie of known drift; not Angstrom, and not pixels of the micrograph)."""
+    from celeris import export
+    from celeris.star import read_star
+    p, imp, (mc0,) = _project(tmp_path, two_mc=False, apix=0.8, bin=2)
+    for name in ("corrected_micrographs.star", "micrographs_ctf.star"):
+        export.export(p, mc0, "relion")
+        mics = read_star(mc0.out(name))["micrographs"]
+        assert np.allclose(mics["rlnAccumMotionTotal"], 5.0 / 0.8), name     # (motion_path_a 5 A, movie pixel 0.8 A)
 
 
 def test_render_png_and_zip(tmp_path):

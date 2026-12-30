@@ -21,7 +21,7 @@ from celeris import helical as hx
 from celeris import validation as vl
 from celeris.class3d import Class3DSettings, class3d_job, run_class3d
 from celeris.importparticles import ImportParticlesSettings, import_job, run_import
-from celeris.jobs import _posed_particles, half_maps_start
+from celeris.jobs import _posed_particles, half_maps_start, particle_source
 from celeris.project import Project
 from celeris.reconstruct import ReconstructSettings, reconstruct_job, run_reconstruct
 from celeris.report import project_report
@@ -146,6 +146,7 @@ def test_copies_of_a_one_half_set_stay_together(tmp_path):
     src, _, _, half, *_, img = _posed(prj, ex, sx, expand=True)
     assert _posed_particles.half_history["rule"] == "one_half" and half is not None and len(np.unique(half)) == 2
     assert vl.split_leaks(src, img, half)["particles"] == 0
+    assert src.filament_resplit                 # halves made again: no half set starts from the class's half maps
 
 
 def test_filament_never_straddles(tmp_path):
@@ -153,7 +154,7 @@ def test_filament_never_straddles(tmp_path):
     prj, imp, ex = _imported(tmp_path, "fil", _tubes)
     src, _, _, half, *_ = _posed(prj, ex, imp)
     assert vl.split_leaks(src, np.arange(src.N), half)["filaments"] == 0
-    assert _posed_particles.half_history["rule"] == "filament_redone" and _posed_particles.filament_resplit
+    assert _posed_particles.half_history["rule"] == "filament_redone" and src.filament_resplit
 
     def one(b):
         _tubes(b)
@@ -162,12 +163,151 @@ def test_filament_never_straddles(tmp_path):
     src, _, _, half, *_ = _posed(prj, ex, imp)
     assert half is not None and vl.split_leaks(src, np.arange(src.N), half)["filaments"] == 0
     assert len(np.unique(half)) == 2 and _posed_particles.half_history["rule"] == "one_half"
-    assert _posed_particles.filament_resplit                # so nothing starts from the old half maps
+    assert src.filament_resplit                             # so nothing starts from the old half maps
+
+
+def _collinear(b):
+    """Per micrograph one filament traced as two tubes on one line, with a gap of two 28 A steps (shorter than the
+    96 A box): tube 1 in half 1, tube 2 in half 2 - every tube in one half, but the pieces' boxes overlap."""
+    p = b["particles"]
+    k = np.arange(len(p)) % PER
+    tube = 1 + (k >= PER // 2).astype(int)
+    p["rlnCoordinateX"] = 100.0 + 28.0 * (k + 2 * (tube == 2))
+    p["rlnCoordinateY"] = 100.0
+    p["rlnHelicalTubeID"] = tube
+    p["rlnHelicalTrackLengthAngst"] = 28.0 * (k % (PER // 2))
+    p["rlnAnglePsiPrior"] = 0.0
+    p["rlnOriginXAngst"] = p["rlnOriginYAngst"] = 0.0
+    p["rlnRandomSubset"] = tube
+
+
+def test_inherited_halves_never_separate_collinear_pieces(tmp_path):
+    """Halves of the poses' job that keep each tube in one half but the two collinear pieces of one filament in
+    opposite halves (a HeteroRefine made before the collinear rule, an import): made again by filament, so the job
+    that inherits them has no group in both halves - the record's check (filament_checks: collinear) reads 0."""
+    prj, imp, ex = _imported(tmp_path, "colin", _collinear)
+    src, _, _, half, *_ = _posed(prj, ex, imp)
+    img = np.arange(src.N)
+    given = src.parts["rlnHelicalTubeID"].to_numpy(np.int64) - 1         # the file's split, by tube
+    assert vl.split_leaks(src, img, given)["filaments"] == 0
+    assert vl.filament_checks(src, img, given)["collinear"] == N_MIC_WPE
+    assert _posed_particles.half_history["rule"] == "filament_redone" and src.filament_resplit
+    assert vl.filament_checks(src, img, half)["collinear"] == 0 and vl.split_leaks(src, img, half)["filaments"] == 0
+    assert len(np.unique(half)) == 2
+
+
+def test_symexpand_of_resplit_halves_starts_from_no_half_maps(tmp_path):
+    """A SymExpand whose halves were made again by filament holds halves that are not those of the map it names: a
+    job at its poses starts from no half maps (resplit) and its record says the split was made again."""
+    prj, imp, ex = _imported(tmp_path, "colsx", _collinear)
+    _reconstruct(prj, ex, imp)
+    q = prj.job(_last_reconstruct(prj))
+    t = prj.table(q, "particles")
+    d = t.read()
+    parts = particle_source(prj, ex).parts
+    tube = dict(zip(parts["celUid"].tolist(), parts["rlnHelicalTubeID"].tolist()))
+    d["half"] = np.array([tube[u] - 1 for u in d["uid"].tolist()], np.uint8)   # a refinement made before the rule:
+    mv = d.pop("movie")                                                          # tubes by half, pieces apart
+    t.write(d, mv)
+    sx = symexpand_job(prj, q, ex, SymExpandSettings(sym="C2"))
+    run_symexpand(prj, sx, **QUIET)
+    summ = prj.summary_of(sx)
+    assert summ["halves_match_map"] is False and summ["split_rule"] == "filament_redone"
+    from celeris.subtract import revert_split_refusal
+    assert revert_split_refusal(prj, [prj.job(sx.id)]) and revert_split_refusal(prj, [q]) is None
+    src, _, _, half, *_, img = _posed(prj, ex, prj.job(sx.id), expand=True)
+    assert _posed_particles.half_history["rule"] == "filament_redone" and src.filament_resplit
+    assert vl.filament_checks(src, img, half)["collinear"] == 0
+
+
+def test_halves_made_again_at_existing_poses_start_from_a_coarse_common_map(tmp_path, monkeypatch):
+    """A Refine3D at poses whose halves cut collinear pieces (filament_redone): both new halves start from one map at
+    RESPLIT_START_A (18 A) - not at res_start_a or the reference's resolution - and the record says that the resolution
+    after this re-split is measured from that coarse common start."""
+    from celeris import jobs
+    from celeris import refinecore as rc
+    prj, imp, ex = _imported(tmp_path, "colref", _collinear)
+    _reconstruct(prj, ex, imp)
+    q = prj.job(_last_reconstruct(prj))
+    t = prj.table(q, "particles")
+    d = t.read()
+    parts = particle_source(prj, ex).parts
+    tube = dict(zip(parts["celUid"].tolist(), parts["rlnHelicalTubeID"].tolist()))
+    d["half"] = np.array([tube[u] - 1 for u in d["uid"].tolist()], np.uint8)   # tubes by half, pieces apart
+    mv = d.pop("movie")
+    t.write(d, mv)
+    logs, lowpassed = [], []
+    from celeris import voltools
+    filter_map = voltools.filter_map
+
+    def spy(vol, apix, res_a=0.0, *a, **k):     # (the start map itself low-passed there, not only the first band)
+        lowpassed.append(res_a)
+        return filter_map(vol, apix, res_a, *a, **k)
+    monkeypatch.setattr(voltools, "filter_map", spy)
+    r = jobs.refine3d_job(prj, ex, q, q, jobs.Refine3DSettings(sym="C1", n_iter=2, diameter_a=40, res_start_a=8.0,
+                                                               scratch="off"), label="resplit")
+    summ = jobs.run_refine3d(prj, r, log=lambda *a, **k: logs.append(" ".join(map(str, a))))
+    assert rc.RESPLIT_START_A == 18.0 and summ["res_start_a"] == 18.0 and 18.0 in lowpassed, lowpassed
+    assert any("made again" in m and "18 A" in m for m in logs), logs
+    rec = summ["validation"]
+    assert rec["split"] == "filament_redone" and rec["start"]["common_start_a"] == 18.0, rec
+    text = next(x["text"] for x in rec["reasons"] if x["code"] == "filament_redone")
+    assert "low-passed to 18 Å" in text and "coarse common start" in text
+    assert rc.resplit_start_res(25.0) == 25.0 and rc.resplit_start_res(8.0) == 18.0
+
+
+def test_halves_made_again_upstream_are_known_through_a_subtract():
+    # a SymExpand that split its copies anew, and a Subtract of it (its rows' halves pass on): not the map's halves;
+    # a revert, or halves kept, are
+    from celeris.validation import remade_halves
+    assert remade_halves(dict(halves_match_map=False, split_rule="copies_resplit"), "SymExpand") == "copies_resplit"
+    assert remade_halves(dict(halves_match_map=False, split_rule="copies_resplit"), "Subtract") == "copies_resplit"
+    assert remade_halves(dict(halves_match_map=False), "Subtract") == "filament_redone"
+    assert remade_halves(dict(halves_match_map=False), "Subtract", revert=True) is None
+    assert remade_halves(dict(halves_match_map=True), "SymExpand") is None
+    assert remade_halves(dict(), "Subtract") is None and remade_halves(dict(halves_match_map=False), "Refine3D") is None
+
+
+def test_a_random_split_of_filament_segments_keeps_groups_together(tmp_path):
+    """Reconstruct halves "random" on filament segments: whole groups (a tube, touching and collinear pieces) at
+    random - never a filament cut in two."""
+    prj, imp, ex = _imported(tmp_path, "colrnd", _collinear)
+    rec = _reconstruct(prj, ex, imp, halves="random", seed=3)["validation"]
+    assert rec["split"] == "random_requested", rec
+    assert not _codes(rec) & {"filament_in_both_halves", "collinear_pieces_in_both_halves"}, rec
+    assert {"one_half_per_filament", "one_half_per_collinear_group"} <= {c["code"] for c in rec["checks"]}, rec
+
+
+def _one_line(b):
+    """Every segment on one micrograph, one line: two tubes with a gap shorter than the box - one group."""
+    p = b["particles"]
+    n = len(p)
+    k = np.arange(n)
+    tube = 1 + (k >= n // 2).astype(int)
+    p["rlnMicrographName"] = "MotionCorr/mic0.mrc"
+    p["rlnCoordinateX"] = 100.0 + 28.0 * (k + 2 * (tube == 2))
+    p["rlnCoordinateY"] = 100.0
+    p["rlnHelicalTubeID"] = tube
+    p["rlnHelicalTrackLengthAngst"] = 28.0 * np.where(tube == 1, k, k - n // 2)
+    p["rlnAnglePsiPrior"] = 0.0
+    p["rlnOriginXAngst"] = p["rlnOriginYAngst"] = 0.0
+    p["rlnRandomSubset"] = tube
+
+
+def test_one_group_of_filaments_cannot_be_split(tmp_path):
+    """Segments that are all one group (touching or collinear tubes) cannot be split by filament: a Reconstruct is
+    refused, not run with one empty half set."""
+    prj, imp, ex = _imported(tmp_path, "oneline", _one_line)
+    src, _, _, half, *_ = _posed(prj, ex, imp)            # (refinecore and search_new judge the final rows)
+    assert _posed_particles.half_history["rule"] == "one_half" and src.filament_resplit and len(np.unique(half)) == 1
+    with pytest.raises(ValueError, match="cannot be split by filament"):
+        _reconstruct(prj, ex, imp)
 
 
 def _dup_trace(b):
     """Per micrograph: filament 1 (half 1) and filament 2 (half 2), 28 A steps, 116 A apart; filament 3 a duplicate
-    trace whose segments lie 2 A from segments of both."""
+    trace whose segments lie 2 A from segments of both, its psi prior across theirs (so the segments of it that stay
+    after the duplicates go are not collinear pieces of either filament)."""
     p = b["particles"]
     k = np.arange(len(p)) % PER
     tube, j = 1 + k // 4, k % 4
@@ -176,7 +316,7 @@ def _dup_trace(b):
     p["rlnCoordinateY"] = np.where(tube == 3, 100.0 + j % 2, 100.0)
     p["rlnHelicalTubeID"] = tube
     p["rlnHelicalTrackLengthAngst"] = 28.0 * j
-    p["rlnAnglePsiPrior"] = 0.0
+    p["rlnAnglePsiPrior"] = np.where(tube == 3, 90.0, 0.0)
     p["rlnOriginXAngst"] = p["rlnOriginYAngst"] = 0.0
     p["rlnRandomSubset"] = np.where(tube == 2, 2, 1)
 
@@ -187,7 +327,7 @@ def test_filament_halves_after_the_duplicates(tmp_path):
     prj, imp, ex = _imported(tmp_path, "duptrace", _dup_trace)
     src, _, _, half, n_dup, _ = _posed(prj, ex, imp)
     assert n_dup == 4 * N_MIC_WPE and len(half) == src.N == (PER - 4) * N_MIC_WPE
-    assert _posed_particles.half_history["rule"] == "kept" and not _posed_particles.filament_resplit
+    assert _posed_particles.half_history["rule"] == "kept" and not src.filament_resplit
     assert vl.split_leaks(src, np.arange(src.N), half)["filaments"] == 0
 
 
@@ -429,11 +569,19 @@ def test_report_and_export_show_the_record(tmp_path):
 
 
 def test_half_maps_start_refuses_a_redone_split(tmp_path):
-    prj, imp, ex = _imported(tmp_path, "hm")
-    _posed_particles.filament_resplit = True
-    q = SimpleNamespace(id=1, type="Refine3D")
-    assert half_maps_start(prj, None, q, np.zeros(2)) is None
-    _posed_particles.filament_resplit = False
+    """A start from the reference's half maps is refused when the particles' half sets were made again by filament
+    (resplit: the loaded source's own record) - and only then: a filament load before it, in the same process, leaves
+    the next refinement's start as it is (the record was the function's: half_maps_start of another job read it and
+    gave None)."""
+    from test_wpe_interop import _half_maps_job
+    prj, imp, ex = _imported(tmp_path, "hm", _tubes)
+    src, _, _, half, *_ = _posed(prj, ex, imp)           # a filament split made again: this load's record
+    assert src.filament_resplit
+    p2 = Project(str(tmp_path / "other"))
+    r = _half_maps_job(p2, "Refine3D", dict(sym="C1"), [])
+    h = np.arange(10) % 2
+    assert half_maps_start(p2, r, r, h) is not None        # another job's load: its own halves start from their maps
+    assert half_maps_start(p2, r, r, h, resplit=True) is None
 
 
 def test_record_failure_does_not_fail_the_job(tmp_path, monkeypatch):
@@ -457,7 +605,8 @@ def _note_js(summaries, types=None):
     web = open(os.path.join(os.path.dirname(vl.__file__), "web", "dash.js"), encoding="utf-8").read()
     esc = re.search(r"^const esc = .*$", web, re.M).group(0)
     word = re.search(r"^const VALWORD = .*$", web, re.M).group(0)
-    jobs = re.search(r"^const HALF_RECORD_JOBS = .*$", web, re.M).group(0)
+    jobs = ("const types = {Refine3D: {holds: ['poses', 'map', 'halves']}, HelicalSearch: {holds: ['map', 'helix']}};\n"
+            + re.search(r"^const halfRecordType = .*$", web, re.M).group(0))
     fn = re.search(r"^function validationNote\(s, type\) \{.*?^\}", web, re.M | re.S).group(0)
     fn += "\n" + re.search(r"^function valHeadline\(v\) \{.*?^\}", web, re.M | re.S).group(0)
     types = json.dumps(types or [None] * len(summaries))
@@ -468,7 +617,7 @@ def _note_js(summaries, types=None):
 
 def test_dashboard_guards_jobs_without_a_record():
     """No record and no scope (a job from before them): nothing, unless its type keeps a half-set record
-    (HALF_RECORD_JOBS: 'record unavailable'). A map job type without a record (validation_scope): 'not assessed', with
+    (it holds half maps: 'record unavailable'). A map job type without a record (validation_scope): 'not assessed', with
     its source's status. A carried record (RefineChain) names its job and how it was chosen; a per-class record lists
     every class."""
     plain, scoped, chain, het = _note_js([
@@ -482,6 +631,7 @@ def test_dashboard_guards_jobs_without_a_record():
                                     {"cls": 2, "status": "unknown", "summary": "b"}]}}])
     assert plain == ""
     assert "Half-set record unavailable" in _note_js([{"resolution_a": 3.0}], ["Refine3D"])[0]
+    assert _note_js([{"resolution_a": 3.0}], ["HelicalSearch"])[0] == ""        # (no half maps: nothing to say)
     assert "Half-set separation not assessed." in scoped and "tilt series not tracked" in scoped
     assert "012_Refine3D: Half sets kept apart" in scoped
     assert "The record of 020_Refine3D: highest mean FSC" in chain and "Half sets kept apart, not a test of the map." in chain
@@ -608,11 +758,15 @@ def test_hetero_refine_writes_the_record(tmp_path, monkeypatch):
     prj, imp, ex = _imported(tmp_path, "het")
     _reconstruct(prj, ex, imp)
     r = _last_reconstruct(prj)
-    st = HeteroRefineSettings(references=(str(r), str(r)), n_iter=1, global_search=False, sharpen=False, local_res=False,
+    st = HeteroRefineSettings(references=(str(r), "decoy"), n_iter=1, sharpen=False, local_res=False,
                               diameter_a=40, scratch="off")
     summ = run_hetero_refine(prj, hetero_refine_job(prj, ex, imp, st), **QUIET)
     rec = summ["validation"]
-    assert rec["start"]["kind"] == "same_particles" and rec["parent"]["kind"] == "import" and rec["status"] == "unknown"
+    # the imported poses' centres compared with the range the search reached (said in the log when some lie beyond)
+    ups = summ["upstream_shifts"]
+    assert ups["particles"] > 0 and 0 <= ups["share"] <= 1 and ups["reach_a"] == 4.0, ups
+    # (the imported poses are accepted, not used: every particle searched every map - no pose parent, a new split)
+    assert rec["start"]["kind"] == "same_particles" and rec["parent"] is None and rec["status"] == "unknown"
     assert "record_failed" not in _codes(rec) and rec["shared"]
     # U05: a record per class from its own crossing; the job's is the least favourable class's and lists them
     rows = [r for r in summ["class_table"] if r.get("particles")]

@@ -1,7 +1,7 @@
 # Gain reference estimated from the movies vs the deposited gain vs none (2026-11-17)
 
 Post-fix status (2026-11-27): the refinement numbers of every arm (Refine3D / Reconstruct resolutions, map-model FSC)
-predate the 2026-11-25 refinement mask fix (1767a42a); not rerun (record postfix-rerun, section J).
+predate the 2026-11-25 refinement mask fix (1767a42a); not rerun (record postfix-rerun-2026-11-27, section J).
 
 Question: on public data sets with a deposited gain reference, does the gain Celeris estimates from the movies
 themselves (MotionCtf `gain` "estimate", `celeris/gainest.py`) give the same micrographs, CTF fits and maps as the
@@ -24,7 +24,7 @@ Data sets (public EMPIAR entries; case IDs in the record = the names below):
 | calhm1 | EMPIAR-10444 | CALHM1 octamer, C8 | K3, TIFF LZW, 54 frames, 0.83 A | SerialEM CountRef MRC | EMPIAR panel project (100 movies), Refine3D of the deposited particles |
 | apof | EMPIAR-10216 | mouse apoferritin, O | Falcon III, MRC int16, 59 frames (EPU-corrected; no gain deposited) | none: arms "no gain" and "estimate" only | EMPIAR panel project (100 movies), Refine3D of the deposited particles |
 
-The EMPIAR panel projects (a benchmark page not in the repository) are the 100 movies with the most deposited particles of
+The EMPIAR panel projects (a benchmark page not part of the release) are the 100 movies with the most deposited particles of
 each entry, processed with the deposited gain. apof is the null case: its movies are gain-corrected already, so the
 estimate should find no pattern to remove and must not make anything worse.
 
@@ -66,7 +66,7 @@ Endpoints, per arm: Refine3D corrected masked FSC 0.143 (gold standard; `resolut
 FSC 0.5 and band means; the same at fixed poses; CTF fit resolution (mean, median; defocus difference from the first
 arm); frame-shift difference from the first arm; the fixed-pattern rms of the held-out movies per gain.
 
-Reading, fixed in advance: resolution differences under 0.05 A (FSC noise, our notes) and map-model band differences
+Reading, fixed in advance: resolution differences under 0.05 A (FSC noise, developer notes) and map-model band differences
 under 0.01 are "the same". The estimate "matches" the deposited gain on a data set when its Refine3D and fixed-pose
 resolutions are within 0.05 A of the deposited-gain arm and its map-model FSC 0.5 within 0.05 A. Each data set is
 reported separately; no averaging across data sets.
@@ -95,15 +95,15 @@ python scripts/e2e_bench.py run CASES/bgal_src.json --root G/runs/bgal_src --out
   --select rule --arms default --inline
 python scripts/gain_eval.py bench CASES/case$I.json --root G/runs/CASE --out G/runs/CASE.json
 # the repository record and the figure
-python scripts/gain_eval.py record records/data/gain-estimate-part1.json G/runs/*/gain_bench.json \
-  --npz records/data/gain-estimate-part1.npz --code "main 59d728d7 with the bench subcommand of gain_eval"
+python scripts/gain_eval.py record records/data/gain-estimate-2026-11-17.json G/runs/*/gain_bench.json \
+  --npz records/data/gain-estimate-2026-11-17.npz --code "main 59d728d7 with the bench subcommand of gain_eval"
 python records/figures/make_figures.py gain_estimate
 ```
 
 ## Results
 
 Run 2026-11-17 on the cluster (RTX 4500 Ada, one per data set), 22:57 - 23:39; each data set took 25 - 45 min
-including the bgal pool chain. Record: records/data/gain-estimate-part1.json (+ .npz: gain crops and
+including the bgal pool chain. Record: records/data/gain-estimate-2026-11-17.json (+ .npz: gain crops and
 the held-out spectra); figure gain_estimate.pdf of the preprint (records/figures/make_figures.py `fig_gain_estimate`).
 
 Sets: bgal 40 of the 100-movie pool, 5,511 particles (pool refinement 3.26 A, 6,931 particles); t20s 40 of 100,
@@ -176,7 +176,7 @@ Rules as part 1: no Celeris setting tuned; every arm of a set identical except t
 nothing re-run after seeing results except a job that failed for a reason outside the comparison (recorded).
 
 Data sets. Public entries whose movies are raw (not gain-normalised) and that deposit a gain reference; case IDs in
-the record = the names below. Private sets: in-house K3 sessions, recorded only as p1 - p3 (no names, paths,
+the record = the names below. Private sets: our own K3 sessions, recorded only as p1 - p3 (no names, paths,
 samples; the mapping is in a private file outside the repository).
 
 | case | entry | detector (movies) | deposited gain | source refinement | pool (movies) |
@@ -252,17 +252,17 @@ python dl2.py ENTRY DEST MOVIE_DIR 300 [--star STAR] --gain GAIN
 python scripts/e2e_bench.py run CASES/<case>_src.json --root G/runs/<case>_src --out G/runs/<case>_src.json \
   --select rule --arms default|deposited --inline
 python scripts/gain_eval.py bench2 CASES/<case>.json --root G/runs/<case> --out G/runs/<case>.json
-# per private set (workstation): the same bench2 on a copy of the in-house project (celeris copy-project --data none)
+# per private set (workstation): the same bench2 on a copy of our own project (celeris copy-project --data none)
 # the record and the figure
-python scripts/gain_eval.py record2 records/data/gain-estimate-part2.json G/runs/*/gain_bench.json \
-  --npz records/data/gain-estimate-part2.npz --code "main f073e3fb with the bench2 subcommand of gain_eval"
+python scripts/gain_eval.py record2 records/data/gain-estimate-2026-11-18.json G/runs/*/gain_bench.json \
+  --npz records/data/gain-estimate-2026-11-18.npz --code "main f073e3fb with the bench2 subcommand of gain_eval"
 python records/figures/make_figures.py gain_estimate
 ```
 
 ## Results, part 2
 
 Run 2026-11-18 (cluster: RTX 4500 Ada / RTX A5000; workstation: RTX PRO 4000 / 6000 Blackwell). Record:
-records/data/gain-estimate-part2.json (+ .npz: gain crops, held-out spectra); figure
+records/data/gain-estimate-2026-11-18.json (+ .npz: gain crops, held-out spectra); figure
 gain_estimate.pdf of the preprint.
 
 Deviations from the protocol (all recorded; none changes a setting of the comparison):
@@ -284,7 +284,7 @@ Deviations from the protocol (all recorded; none changes a setting of the compar
   it in the deposited arm was "rotate 270" (its in-job match -0.001): that arm ran with a gain that describes none of the
   pattern, so on apof_f4 the deposited arm is effectively a second "no gain" arm. Its held-out row uses the check's
   orientation. Part 3 fixed MotionCtf's orientation and ran this arm again ("as is, inverted"); the maps
-  table and the record (records/data/gain-estimate-part2.json, `updated`) hold the rerun; the
+  table and the record (records/data/gain-estimate-2026-11-18.json, `updated`) hold the rerun; the
   first run (1.85 A, band 0.899) is in part 3. MotionCtf warned on both EER sets that the frames are smoother without the gain in any orientation.
 
 Maps (each arm's own Refine3D; primary band as in the rule; "-": the arm was not run):
@@ -336,18 +336,18 @@ Reading (the rule fixed in advance):
 - Held-out fixed pattern: the estimate leaves less than the deposited gain on five of the seven sets with a usable
   deposited gain (not cgrp: 0.14 vs 1.28 %; not apof_f4, where the comparison uses the check's orientation).
 - Session gains that do not describe their movies: cb1's CountRef (match 0.23), bgal_k3's GainReference.dm4 (0.25),
-  the in-house sets' EPU gain files (0.02, 0.11); on these the estimate is the only correction available. The deposited gains
+  our own sets' EPU gain files (0.02, 0.11); on these the estimate is the only correction available. The deposited gains
   that do describe their movies leave 0.14 % (cgrp) to 4.24 % (t20s, its own counting noise) on held-out movies; the
   estimate from many movies leaves 0.49 - 1.43 %.
 - EER (Falcon 4): little fixed pattern beyond column lines (apof_f4 as read: 7,029x the neighbouring lines' power,
   removed by every gain); no arm differs in the maps. MotionCtf's own orientation of apof_f4's deposited gain was wrong
   (see deviations).
 
-For the paper: on twelve data sets (nine public, three in-house; K2, K3 and Falcon 4 EER; the 200 best micrographs of
+For the paper: on twelve data sets (nine public, three of our own; K2, K3 and Falcon 4 EER; the 200 best micrographs of
 each), a gain estimated from the movies gave maps as good as the deposited gain (or as no correction, where no usable
 gain existed) on eleven by a rule fixed in advance, the twelfth being a 7.7 A receptor on which no arm matched the
 deposited gain; skipping gain correction cost resolution on two (0.22 A on 200 kV K2 beta-galactosidase; 15.8 vs 9.5 A
-on an in-house K3 set) and changed nothing beyond the rule elsewhere, except the receptor's FSC band.
+on one of our own K3 sets) and changed nothing beyond the rule elsewhere, except the receptor's FSC band.
 
 # Part 3: MotionCtf's gain orientation on EER, and the receptor gap (2026-11-18)
 
@@ -405,7 +405,7 @@ Commands (placeholders as part 2; CODE = this branch, run on the cluster, one GP
 python scripts/gain_eval.py orient CASES/<case>.json --root G/runs/<case> -n 6 --out G/orient/<case>.json
 python scripts/gain_eval.py injob CASES/<case>.json --root G/runs/<case> --work G/injob/<case> -n 40   # apof_f4, apof_eer
 python scripts/gain_eval.py replicate CASES/cgrp.json --root G/runs/cgrp -k 4 --out G/replicate/cgrp.json
-python scripts/gain_eval.py record3 records/data/gain-estimate-part3.json G/orient/*.json \
+python scripts/gain_eval.py record3 records/data/gain-estimate-part3-2026-11-18.json G/orient/*.json \
   G/injob/*/injob.json G/replicate/cgrp.json --code "gain-fixes"
 CELERIS_DEVICE=cpu pytest -q tests/test_gain_orient.py tests/test_wpc_eer.py
 ```
@@ -413,7 +413,7 @@ CELERIS_DEVICE=cpu pytest -q tests/test_gain_orient.py tests/test_wpc_eer.py
 ## Results, part 3
 
 Run 2026-11-18 on the cluster (one RTX 4500 Ada / RTX A5000 per job), code = branch gain-fixes 0b6f43cc. Record:
-records/data/gain-estimate-part3.json (per movie: all 16 scores, the old pick and its roughness;
+records/data/gain-estimate-part3-2026-11-18.json (per movie: all 16 scores, the old pick and its roughness;
 the in-job summaries; every replicate refinement).
 
 Why the flatness test failed on apof_f4. The deposited 8k gain (relion_estimate_gain from the data, `--dont_invert`:
@@ -569,7 +569,7 @@ with 10204's). Pass: every set keeps the orientation the benchmark used (the gai
 dose share; every control "unmatched".
 
 Results (cluster, one GPU, code = this branch; record
-records/data/gain-estimate-part3.json (rewritten), key `orient`; the first rule's results under `orient_v1`):
+records/data/gain-estimate-part3-2026-11-18.json (rewritten), key `orient`; the first rule's results under `orient_v1`):
 
 | case | e- / px per movie | benchmark orientation | new rule (6 movies) | z | lead (next distinct) | flatness test, same movies | control gain: z, lead (all "unmatched") |
 |---|---|---|---|---|---|---|---|

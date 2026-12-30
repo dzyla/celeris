@@ -82,7 +82,9 @@ FACTS = dict(
     acquisition=("kV and Cs from EMDB; total dose from EMDB (average electron dose per image; 50 e per A^2 when missing, "
                  "recorded); amplitude contrast 0.1 (the default); pixel size: the EMPIAR image set's; movies wider than "
                  "7000 px are super-resolution: bin 2, and the pixel given is the EMPIAR one when it is < 0.75 x the "
-                 "EMDB map's pixel, else half of it; EER at the default grouping / upsampling"),
+                 "EMDB map's pixel, else half of it (a map pixel 2 x the EMPIAR one with counting-size movies is a "
+                 "binned map: the EMPIAR pixel kept, noted); a phase plate stated in EMDB: phase_shift fit (the movies "
+                 "carry no acquisition file saying so); EER at the default grouping / upsampling"),
     gain=("a gain reference deposited in the entry (a file named as a gain beside or above the movies; several: the "
           "one in the movies' folder, else the first in name order, recorded); none deposited: 'estimate' for TIFF / "
           "EER and for integer MRC, '' (gain-corrected) for float MRC"),
@@ -111,7 +113,8 @@ PROTOCOL = dict(
     scoring=("panel_run.PanelBench.score_jobs (as the 2026-11-21 panel re-run): the deposited model docked into the half "
              "maps' average (both hands), modelfit's global search where the docked model's map-model FSC 0.5 is "
              "coarser than 10 A; map-model FSC 0.5 in the model mask (sustained crossing for the global fit)"),
-    correct="map-model FSC 0.5 <= 2 x the map's reported resolution (corrected masked FSC 0.143) and <= 12 A",
+    correct=("map-model FSC 0.5 <= 2 x the map's reported resolution (corrected masked FSC 0.143) and <= 8 A (not 12 "
+             "A: a map of the particle's size and shape that is not the protein reaches 11-14 A)"),
     success="correct, and map-model FSC 0.5 <= d_dep + 2.0 A (d_dep: the EMDB entry's reported resolution from all "
             "its data; also reported: within d_dep + 1.0 A)",
     unattended_success="success with no intervention",
@@ -502,14 +505,55 @@ def movie_header(path: str) -> dict:
     return dict(frames=int(h[2]), height=int(h[1]), width=int(h[0]), mode=int(h[3]))
 
 
-def emdb_map_pixel(emdb: str) -> float | None:
+def emdb_facts(emdb: str) -> dict:
+    """map_pixel (A), detector_mode and phase_plate of an EMDB entry, from its API record (None where it says
+    nothing or cannot be read)."""
     n = emdb.split("-")[1]
     try:
         with urllib.request.urlopen(f"https://www.ebi.ac.uk/emdb/api/entry/EMD-{n}", timeout=60) as f:
-            d = json.load(f)
-        return float(d["map"]["pixel_spacing"]["x"]["valueOf_"])
+            return facts_of_emdb(json.load(f))
     except Exception:                                          # noqa: BLE001
-        return None
+        return dict(map_pixel=None, detector_mode=None, phase_plate=None)
+
+
+def facts_of_emdb(d: dict) -> dict:
+    """emdb_facts of an EMDB API record (the first microscopy and image recording)."""
+    try:
+        mp = float(d["map"]["pixel_spacing"]["x"]["valueOf_"])
+    except (KeyError, TypeError, ValueError):
+        mp = None
+    mode = plate = None
+    try:
+        mic = d["structure_determination_list"]["structure_determination"][0]["microscopy_list"]["microscopy"][0]
+        rec = ((mic.get("image_recording_list") or {}).get("image_recording") or [{}])[0]
+        mode = rec.get("detector_mode") or None
+        plate = (mic.get("specialist_optics") or {}).get("phase_plate") or None
+    except (KeyError, IndexError, TypeError, AttributeError):
+        pass
+    return dict(map_pixel=mp, detector_mode=mode, phase_plate=plate)
+
+
+def movie_pixel(apix: float, width: int, fmt: str, facts: dict) -> tuple[float, int, list[str]]:
+    """The movies' pixel (A) and binning by FACTS["acquisition"] from the EMPIAR pixel, the frame width and the EMDB
+    facts (emdb_facts), with the notes the config records. A map pixel 2 x the EMPIAR one with counting-size movies is
+    a binned map, whatever the recording mode: the EMPIAR pixel is kept and the note says so (two small-protein panel
+    entries: 0.4 A movies with a 0.8 A map, hand-processed at 0.4 A to 2.9 A against the model; 0.5265 A movies,
+    recorded in super-resolution and binned once, with 1.053 A micrographs and map - panel amendment A11)."""
+    mp = facts.get("map_pixel")
+    mode = str(facts.get("detector_mode") or "")
+    notes, bn = [], 1
+    if fmt == "EER":
+        return apix, bn, notes
+    if width > 7000:
+        bn = 2
+        if not (mp and apix < 0.75 * mp):
+            apix = apix / 2
+        notes.append(f"super-resolution ({width} px): bin 2, movie pixel {apix:g} A (EMDB map pixel {mp})")
+    elif mp and abs(mp / (2 * apix) - 1) < 0.03:
+        notes.append(f"EMDB map pixel {mp} is 2 x the EMPIAR pixel ({width} px movies"
+                     + (f", {mode.lower()} recording" if mode else "") + f"): the EMPIAR pixel {apix:g} A kept "
+                     "(the map taken as binned)")
+    return apix, bn, notes
 
 
 def cmd_config(a):
@@ -524,14 +568,14 @@ def cmd_config(a):
     hd = movie_header(movies[0])
     notes = []
     fmt = e["format"]
-    apix = float(e["apix"])
-    bn = 1
-    mp = emdb_map_pixel(e["emdb"])
-    if fmt != "EER" and hd["width"] > 7000:
-        bn = 2
-        if not (mp and apix < 0.75 * mp):
-            apix = apix / 2
-        notes.append(f"super-resolution ({hd['width']} px): bin 2, movie pixel {apix:g} A (EMDB map pixel {mp})")
+    ef = emdb_facts(e["emdb"])
+    mp = ef["map_pixel"]
+    apix, bn, pn = movie_pixel(float(e["apix"]), int(hd["width"]), fmt, ef)
+    notes += pn
+    acq_more = {}
+    if ef.get("phase_plate"):
+        acq_more["phase_shift"] = "fit"
+        notes.append(f"phase plate stated in EMDB ({ef['phase_plate']}): phase_shift fit")
     g = gain_choice(e)
     if g:
         gain = os.path.join(d, "gain", os.path.basename(g))
@@ -548,7 +592,7 @@ def cmd_config(a):
     ext = os.path.splitext(movies[0])[1]
     cfg = dict(name=f"EMPIAR-{e['id']}", movies=os.path.join(d, "movies", "*" + ext), gain=gain,
                acquisition=dict(apix=round(apix, 5), kv=float(e.get("kv") or 300.0), cs_mm=float(e.get("cs_mm") or 2.7),
-                                dose_total=float(dose), amp_contrast=0.1, bin=bn),
+                                dose_total=float(dose), amp_contrast=0.1, bin=bn, **acq_more),
                frames=hd["frames"], sym=str(e.get("sym") or "C1").upper(), model=e["pdb"][0],
                map=e["emdb"].split("-")[1], model_dir=os.path.join(d, "models"), res_dep_a=e["res_a"],
                cls=e["cls"], format=fmt, notes=notes, header=hd, emdb_map_pixel=mp)
@@ -582,11 +626,17 @@ def cmd_run(a):
 
 
 # ------------------------------------------------------------------------------------------------- scoring, verdicts
+# The cap: below ~10 A the map-model FSC of a map with the particle's envelope alone crosses 0.5 at 11-14 A (a Live
+# session's wrong maps: 13.4-14.0 A against the model, mean map-model FSC 8-3.5 A < 0.05), so the earlier 12 A let
+# two wrong low-resolution maps of the 2026-12 panel count as correct (9.18 A at 7.55 A reported, 11.73 at 9.43).
+CORRECT_CAP_A = 8.0
+
+
 def _correct(row: dict) -> bool | None:
     mm, res = row.get("mm_fsc05_a"), row.get("resolution_a")
     if mm is None or res is None:
         return None
-    return bool(mm <= 2.0 * float(res) and mm <= 12.0)
+    return bool(mm <= 2.0 * float(res) and mm <= CORRECT_CAP_A)
 
 
 def verdict(live: dict, scores: dict, res_dep: float) -> dict:
@@ -745,7 +795,8 @@ def cmd_record(a):
     s2 = dict(compared=len(cmp_), auto_better=better, auto_worse=worse, same=len(cmp_) - better - worse,
               propose_auto=bool(cmp_) and worse == 0 and better > 0 and len(cmp_) == len(pre["sets"]))
     rec = dict(record="E2 prospective unattended Live panel: results", prereg=os.path.basename(a.prereg),
-               celeris=pre["celeris"], protocol=pre["protocol"], summary=summ, s2=s2, entries=rows,
+               celeris=pre["celeris"], protocol=pre["protocol"], verdict_rule_now=PROTOCOL["correct"],
+               summary=summ, s2=s2, entries=rows,
                amendments=a.amendments or [])
     with open(a.out, "w") as f:
         json.dump(rec, f, indent=1, default=str)

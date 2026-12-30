@@ -191,3 +191,18 @@ def test_patch_shifts_on_non_square_patches():
     true = (n - 1) * apix                                        # A, |end - start| on each axis
     # (both axes read a little short on such small patches - y, 64 px tall, more: 0.83 - but x was 0.59 of the truth)
     assert 0.88 < abs(sx) / true < 1.1 and 0.75 < abs(sy) / true < 1.1, (sx, sy)
+
+
+def test_laptop_mode_unbinned_movie_gets_the_plan(monkeypatch):
+    """Laptop / screen mode (real_bin) bins in real space only for a whole binning >= 2; at bin 1 the movie takes the
+    Fourier path. That path had no memory plan in those modes (the plan was skipped for real_bin as a whole), so the
+    whole frame stack went on the device - out of memory where the default mode keeps it in host memory. Now the same
+    plan and the same micrograph as the default mode under the same cap."""
+    fr = _movie()
+    free = _free_for(lambda p: p["stack"] == "host" and p["stream"] == "strip")
+    monkeypatch.setenv("CELERIS_VRAM_GB", repr(free / 1e9))
+    ref = pp.motion_correct(fr, None, APIX, 1.0, patches=PATCHES, device="cpu")
+    mic = pp.motion_correct(fr, None, APIX, 1.0, patches=PATCHES, device="cpu", real_bin=True)
+    assert mic.memory is not None and mic.memory["stack"] == "host", mic.memory
+    assert torch.equal(mic.sum_dw, ref.sum_dw)
+    assert np.array_equal(mic.shifts, ref.shifts)

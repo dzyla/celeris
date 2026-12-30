@@ -381,3 +381,58 @@ def test_doctor_preserves_transient_device_error_for_installer_retry(monkeypatch
     monkeypatch.setattr(doctor, "_fft_on_device", busy)
     result = doctor.check()
     assert not result["ok"] and result.get("retryable")
+
+
+def test_compiler_check_names_a_missing_compiler(monkeypatch):
+    """Triton there and no C compiler: doctor says what is lost (the GPU kernels' PyTorch fallback) and what to install;
+    no Triton (Windows / macOS wheels): nothing to say."""
+    import importlib.util
+    from celeris import install_survey
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: object() if name == "triton" else None)
+    monkeypatch.setattr(install_survey, "c_compiler", lambda *a, **k: "")
+    note = doctor.compiler_check()
+    assert note == install_survey.NO_COMPILER and "slower" in note and "apt install gcc" in note
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: None)
+    assert doctor.compiler_check() == ""
+
+
+def test_compiler_check_builds_a_python_extension(monkeypatch):
+    """A compiler that cannot build the test file (the C library or Python headers missing) is named with its error."""
+    import importlib.util
+    import subprocess
+    from celeris import install_survey
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: object() if name == "triton" else None)
+    monkeypatch.setattr(install_survey, "c_compiler", lambda *a, **k: "/usr/bin/gcc")
+    seen = []
+
+    def run(cmd, **k):
+        seen.append(cmd)
+        return subprocess.CompletedProcess(cmd, 1, "", "probe.c:1:10: fatal error: Python.h: No such file or directory")
+    note = doctor.compiler_check(run=run)
+    assert "gcc could not build a test file" in note and "Python.h" in note and "slower" in note
+    assert seen[0][0] == "/usr/bin/gcc" and "-shared" in seen[0] and "-fPIC" in seen[0]
+    ok = doctor.compiler_check(run=lambda cmd, **k: subprocess.CompletedProcess(cmd, 0, "", ""))
+    assert ok == ""
+
+
+def test_survey_finds_the_compiler_as_triton_does():
+    from celeris import install_survey as S
+    found = {"gcc": "/usr/bin/gcc", "clang": "/usr/bin/clang", "/opt/cc": "/opt/cc"}
+    assert S.c_compiler({}, found.get) == "/usr/bin/gcc"
+    assert S.c_compiler({}, {"clang": "/usr/bin/clang"}.get) == "/usr/bin/clang"
+    assert S.c_compiler({"CC": "/opt/cc"}, found.get) == "/opt/cc"
+    assert S.c_compiler({"CC": "/missing"}, found.get) == "" and S.c_compiler({}, {}.get) == ""
+
+
+def test_compiler_check_without_a_temporary_folder_says_nothing(monkeypatch):
+    """No temporary folder (a full disk): no answer, and the doctor's own result is left as it is."""
+    import importlib.util
+    import tempfile
+    from celeris import install_survey
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: object() if name == "triton" else None)
+    monkeypatch.setattr(install_survey, "c_compiler", lambda *a, **k: "/usr/bin/gcc")
+
+    def full(*a, **k):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", full)
+    assert doctor.compiler_check() == ""

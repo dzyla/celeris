@@ -433,6 +433,55 @@ def test_stop_and_resume_fetches_only_the_rest(server, tmp_path):
     assert server.served <= total - kept + 200_000, (server.served, kept)
 
 
+def test_a_resume_fetches_again_bytes_its_record_counts_but_the_disk_lost(server, tmp_path, monkeypatch):
+    """After a machine crash the .part.json may reach the disk while some data pages it counts do not; the .part has
+    its full length, so they read as zeros, and a resume of a file without a published checksum must not publish
+    it as done. The record carries each segment's CRC-32s per block, checked at the resume: the damaged block and
+    the rest of its segment are fetched again, every other recorded byte is kept."""
+    monkeypatch.setattr(emp, "HASH_BLOCK", 16 << 10)
+    body = os.urandom(1_200_000)
+    server.put("data/blob.bin", body)                       # (no md5 file: no checksum checks the whole at the end)
+    server.delay = 0.004
+    stop, out = threading.Event(), {}
+    sel = _select(files=["data/blob.bin"])["files"]
+
+    def go():
+        try:
+            out["r"] = emp.download(EID, sel, str(tmp_path / "d"), _settings(connections=4), stop=stop,
+                                    log=lambda *a: None)
+        except emp.Stopped:
+            out["stopped"] = True
+    t = threading.Thread(target=go)
+    t.start()
+    part = tmp_path / "d" / "data" / "blob.bin.part"
+
+    def side():
+        try:
+            return json.loads((tmp_path / "d" / "data" / "blob.bin.part.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+    end = time.time() + 120
+    while time.time() < end and max((sg[2] for sg in side().get("segments", [])), default=0) < 200_000:
+        time.sleep(0.01)
+    stop.set()
+    t.join(30)
+    assert out.get("stopped")
+    rec = side()
+    a, e, n = max(rec["segments"], key=lambda sg: sg[2])
+    assert n >= 200_000 and len(rec["sums"]) == len(rec["segments"])
+    with open(part, "r+b") as f:                            # (a crash: pages the record counts never reached the disk)
+        f.seek(a + 100_000)
+        f.write(b"\0" * 4096)
+    kept = sum(sg[2] for sg in rec["segments"])
+    server.delay, server.served = 0.0, 0
+    logs = []
+    r = emp.download(EID, sel, str(tmp_path / "d"), _settings(connections=4), log=logs.append)
+    assert not r["errors"] and (tmp_path / "d" / "data" / "blob.bin").read_bytes() == body
+    assert any("did not match their checksums" in str(x) for x in logs), logs
+    again = n - (100_000 // (16 << 10)) * (16 << 10)        # (from the damaged block to the end of its segment)
+    assert len(body) - kept + again <= server.served <= len(body) - kept + again + (64 << 10), (server.served, kept)
+
+
 def _refused_kept(r, part, body, d, rel):
     """A .part without its record: kept as it was, its file refused (nothing fetched over it)."""
     assert len(r["errors"]) == 1 and rel in r["errors"][0] and "kept" in r["errors"][0], r["errors"]
@@ -1705,14 +1754,14 @@ def test_a_checkpoint_taken_before_a_reset_is_never_published_after_it(server, t
         fh.write(body[:4])
     f.segs[0][2] = 4
     entered, go = threading.Event(), threading.Event()
-    real = emp._tut._atomic
+    real = emp._durable
 
     def slow(path, text):
         if path.endswith(".part.json") and not entered.is_set():
             entered.set()
             go.wait(5)
         return real(path, text)
-    monkeypatch.setattr(emp._tut, "_atomic", slow)
+    monkeypatch.setattr(emp, "_durable", slow)
     a = threading.Thread(target=f.save, kwargs=dict(force=True))
     a.start()
     assert entered.wait(5)
@@ -1722,7 +1771,7 @@ def test_a_checkpoint_taken_before_a_reset_is_never_published_after_it(server, t
     go.set()
     a.join(5)
     b.join(5)
-    monkeypatch.setattr(emp._tut, "_atomic", real)
+    monkeypatch.setattr(emp, "_durable", real)
     r, _ = _run(server, d, files=["data/blob.bin"], connections=2)
     assert not r["errors"] and (d / "data" / "blob.bin").read_bytes() == body
 
@@ -2344,6 +2393,8 @@ def test_a_complete_part_named_by_last_modified_is_checked_against_the_host(serv
     lm = emp._head(f.https)[2]
     assert lm and lm.startswith('"') != lastmod
     f.size, f.etag, f.validator, f.segs = size, "", lm, [[0, size, size]]
+    f._fresh_sums()                                      # (with the checksums its writes would have recorded)
+    f.crc_apply(0, f.crc_ahead(0, old))
     f.save(force=True)
     want = old
     if changed:
@@ -2363,13 +2414,13 @@ def test_a_part_is_never_made_without_its_record(server, tmp_path, monkeypatch):
     refused it (a .part without a record is not shown to be Celeris's). Now nothing is made and the start says why."""
     server.put("data/blob.bin", os.urandom(200_000))
     f = emp._File(emp.Item("data/blob.bin", False, 200_000, False), str(tmp_path / "d"), EID)
-    real = emp._tut._atomic
+    real = emp._durable
 
     def full(path, text):
         if path.endswith(".part.json"):
             raise OSError(28, "No space left on device")
         return real(path, text)
-    monkeypatch.setattr(emp._tut, "_atomic", full)
+    monkeypatch.setattr(emp, "_durable", full)
     with pytest.raises(OSError, match="could not be written"):
         f.plan(1, lambda: emp._head(f.https))
     assert not os.path.exists(f.part) and not os.path.exists(f.part + ".json")
@@ -2421,7 +2472,7 @@ def test_a_restart_whose_record_cannot_be_rewritten_keeps_its_part(server, tmp_p
     f.segs = [[0, 200_000, 1000]]
     assert f.save(force=True)
     before = open(f.part + ".json", encoding="utf-8").read()
-    monkeypatch.setattr(emp._tut, "_atomic", lambda *a, **k: (_ for _ in ()).throw(OSError(28, "No space left")))
+    monkeypatch.setattr(emp, "_durable", lambda *a, **k: (_ for _ in ()).throw(OSError(28, "No space left")))
     with pytest.raises(emp.DownloadError, match="could not be rewritten"):
         f.reset_single(f.gen)
     assert os.path.getsize(f.part) >= 1000 and open(f.part + ".json", encoding="utf-8").read() == before
@@ -2540,3 +2591,28 @@ def test_a_lock_gone_before_it_is_read_is_made_again(tmp_path, monkeypatch):
     assert gone and emp._read_json(path) == me
     emp._release(path, me)
     assert not lock.exists()
+
+
+def test_an_empty_data_folder_on_a_first_listing_is_asked_again_then_refused(monkeypatch):
+    """`celeris empiar 10025` once listed "1 files (0 movies), 0.00 GB" of a 2 TB entry: on a first listing (no last
+    good one) a whole index page with nothing in data/ was taken as an empty folder. It is asked again, and refused
+    with a sentence when it stays empty; a data/ listing that comes back on a later try is used."""
+    root = _index("10025.xml", "data/")
+    empty = b"<html><body><table></table></body></html>"
+    data = _index("movie_0001.tif", "movie_0002.tif")
+    answers = {"data": [empty, empty, empty]}
+
+    def fake(url, headers=None, method=None, timeout=None):
+        if url.rstrip("/").endswith("/data"):
+            q = answers["data"]
+            return _Page(q.pop(0) if len(q) > 1 else q[0])
+        return _Page(root)
+    monkeypatch.setattr(emp, "_urlopen", fake)
+    monkeypatch.setattr(emp, "_lists", {})
+    how = emp.Lister(tries=3, wait_s=0.0)
+    with pytest.raises(emp.ListingError, match="data folder's listing came back empty"):
+        emp.list_dir("10025", "data", how=how)
+    monkeypatch.setattr(emp, "_lists", {})
+    answers["data"] = [empty, data]
+    got = emp.list_dir("10025", "data", how=emp.Lister(tries=3, wait_s=0.0))
+    assert [i.path for i in got] == ["data/movie_0001.tif", "data/movie_0002.tif"]

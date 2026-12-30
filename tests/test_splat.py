@@ -242,6 +242,61 @@ def test_score_local_matches_projections(kernels, monkeypatch):
     assert float((pw0 - pw1).abs().max() / pw0.abs().max()) < 1e-4
 
 
+def test_score_tile_choice(monkeypatch):
+    """The tiled score kernel (SCORE_TILE orientations of a row per program) runs on NVIDIA GPUs for rows of at least
+    SCORE_TILE_MIN_J orientations; fewer orientations, ROCm, XPU, the CPU and CELERIS_SPLAT_SCORE_TILE=0 keep the
+    kernel with one orientation per program."""
+    from types import SimpleNamespace
+    cuda, other = SimpleNamespace(is_cuda=True), SimpleNamespace(is_cuda=False)
+    monkeypatch.setattr(gpu, "is_rocm", lambda: False)
+    monkeypatch.delenv("CELERIS_SPLAT_SCORE_TILE", raising=False)
+    assert splat.score_tile(27, cuda) == splat.SCORE_TILE and splat.score_tile(splat.SCORE_TILE_MIN_J, cuda)
+    assert splat.score_tile(splat.SCORE_TILE_MIN_J - 1, cuda) is None and splat.score_tile(27, other) is None
+    jt, blk, nw = splat.SCORE_TILE
+    assert jt & (jt - 1) == 0 and blk & (blk - 1) == 0 and nw >= 1          # tl.arange needs powers of two
+    monkeypatch.setenv("CELERIS_SPLAT_SCORE_TILE", "0")
+    assert splat.score_tile(27, cuda) is None
+    monkeypatch.delenv("CELERIS_SPLAT_SCORE_TILE")
+    monkeypatch.setattr(gpu, "is_rocm", lambda: True)
+    assert splat.score_tile(27, cuda) is None
+
+
+@pytest.mark.parametrize("J", [4, 7, 16, 27, 33])
+@pytest.mark.parametrize("half", [False, True])
+def test_score_tiles_match_one_orientation_per_program(kernels, monkeypatch, J, half):
+    """splat.score with SCORE_TILE orientations per program (the last tile of a row partly empty) gives the scores of
+    the kernel with one orientation per program, for the float32 spectrum and fastsearch's float16 copy, on a subset
+    of the rows."""
+    dev = kernels
+    if not gpu.is_gpu(dev) or splat.score_tile(16, torch.zeros(1, device=dev)) is None:
+        pytest.skip("the tiled score kernel runs compiled on an NVIDIA GPU only")
+    b = 48
+    torch.manual_seed(7)
+    V = ab.Volume(b, dev, pad=2).projection_layout()
+    V.set_real(torch.randn(b, b, b, device=dev))
+    keep = V.kr <= b / 2 - 4
+    n, box_a, d = 11, 60.0, 0.8
+    ph = 2 * torch.pi / box_a
+    F = int(keep.sum())
+    A = ab.euler_to_matrix(torch.rand(n) * 360, torch.rand(n) * 180, torch.rand(n) * 360).to(dev)
+    jit = ab.euler_to_matrix(torch.rand(n * J) * 4, torch.rand(n * J) * 4, torch.rand(n * J) * 4).to(dev)
+    Al = (jit.view(n, J, 3, 3) @ A[:, None]).contiguous()
+    q = torch.randn(n, F, dtype=torch.complex64, device=dev)
+    c2 = torch.rand(n, F, device=dev)
+    kx, ky, chk = V._kxy(keep)
+    ex, ey = torch.exp(-1j * ph * d * kx), torch.exp(-1j * ph * d * ky)
+    rows = torch.tensor([0, 3, 4, 9, 10], device=dev)
+    ft = V.ft.half() if half else V.ft
+    monkeypatch.setenv("CELERIS_SPLAT_SCORE_TILE", "0")
+    cr0, pw0 = splat.score(ft, Al[rows], rows, q, c2, kx, ky, chk, ex, ey)
+    monkeypatch.setenv("CELERIS_SPLAT_SCORE_TILE", "1")
+    assert splat.score_tile(J, ft) is not None
+    cr1, pw1 = splat.score(ft, Al[rows], rows, q, c2, kx, ky, chk, ex, ey)
+    assert torch.isfinite(cr1).all() and torch.isfinite(pw1).all()
+    assert float((cr0 - cr1).abs().max() / cr0.abs().max()) < 1e-4
+    assert float((pw0 - pw1).abs().max() / pw0.abs().max()) < 1e-4
+
+
 @pytest.mark.parametrize("C", [1, 8, 12])
 def test_slices_match_torch(kernels, monkeypatch, C):
     """covmodes' multi-channel half-grid slices and their adjoint: the kernel = the grid_sample path."""
@@ -284,6 +339,54 @@ def test_ramp_grad_is_the_matrix_products(kernels):
         a = po._ramp_grad(M, cf, basis, ky, kx)
         b = po._ramp_grad_fused(G.reshape(B * n, R, C), cf, basis, ky, kx)
         assert float((a - b).abs().max() / a.abs().max()) < 1e-5, (R, C)
+
+
+def test_tile_sums_are_the_torch_sums(kernels):
+    """Motion correction's fused sums over a tile's frames (splat.tile_sums) against the in-place products and sums
+    (preprocess._tile_sums): an even and an odd number of frames, a point count that is not a multiple of the block."""
+    from celeris import preprocess as pp
+    dev = kernels
+    g = torch.Generator().manual_seed(7)
+    for n, T, H in ((6, 3, 32), (5, 2, 24), (1, 1, 16)):
+        W = H // 2 + 1
+        ft = torch.randn(n, T, H, W, generator=g, dtype=torch.complex64).to(dev)
+        ky, kx = pp._grid(H, H, 1.3, dev)
+        sh = (torch.randn(n * T, 2, generator=g) * 4).to(dev)
+        ey, ex = pp._shift_factors(ky, kx, sh[:, 1], sh[:, 0])
+        w = torch.rand(n, H, W, generator=g).to(dev)
+        a = pp._tile_sums(ft.clone(), ey.view(n, T, H, 1), ex.view(n, T, 1, W), w)
+        b = splat.tile_sums(ft, ey.view(n, T, H), ex.view(n, T, W), w)
+        assert a.shape == b.shape == (T, 4, H, W)
+        assert float((a - b).abs().max() / a.abs().max()) < 1e-5, (n, T, H)
+        # the weighted sum over all frames is the even frames' plus the odd frames'
+        assert float((b[:, 1] - b[:, 2] - b[:, 3]).abs().max()) < 1e-5 * float(b.abs().max())
+
+
+def test_tile_sums_keep_a_frame_s_non_finite_value_in_its_own_parity(kernels):
+    """A NaN / inf spectrum value of one frame: in the plain sum, the weighted sum and its own parity's sum, not in
+    the other parity's - as the torch sums over every second frame (a product with the parity as 0 / 1 put it in
+    both)."""
+    from celeris import preprocess as pp
+    dev = kernels
+    g = torch.Generator().manual_seed(9)
+    n, T, H = 5, 2, 16
+    W = H // 2 + 1
+    ft = torch.randn(n, T, H, W, generator=g, dtype=torch.complex64)
+    ft[2, 0, 3, 4] = float("nan")                    # an even frame of tile 0
+    ft[1, 1, 5, 6] = complex(float("inf"), 0.0)      # an odd frame of tile 1
+    ft = ft.to(dev)
+    ky, kx = pp._grid(H, H, 1.3, dev)
+    sh = (torch.randn(n * T, 2, generator=g) * 4).to(dev)
+    ey, ex = pp._shift_factors(ky, kx, sh[:, 1], sh[:, 0])
+    w = (0.2 + torch.rand(n, H, W, generator=g)).to(dev)
+    a = pp._tile_sums(ft.clone(), ey.view(n, T, H, 1), ex.view(n, T, 1, W), w)
+    b = splat.tile_sums(ft, ey.view(n, T, H), ex.view(n, T, W), w)
+    fin = lambda x: torch.isfinite(torch.view_as_real(x)).all(-1)
+    assert torch.equal(fin(a), fin(b))
+    assert bool(fin(b[0, 3]).all()) and not bool(fin(b[0, 2, 3, 4]))      # tile 0: odd sum clean, even sum not
+    assert bool(fin(b[1, 2]).all()) and not bool(fin(b[1, 3, 5, 6]))      # tile 1: even sum clean, odd sum not
+    ok = fin(a)
+    assert float((a[ok] - b[ok]).abs().max() / a[ok].abs().max()) < 1e-5
 
 
 @pytest.mark.parametrize("b,pad,sym,sh,mag", [(32, 2, "C1", 9, False), (31, 1, "C3", 25, True)])

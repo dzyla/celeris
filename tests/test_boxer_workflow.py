@@ -33,7 +33,13 @@ def test_corrected_boxer_train_suggest_and_finish(tmp_path):
     mp.set_threshold(prj, job, power_hi=None, zone_dark=None, zone_mean=None, zone_carbon=False)
     mp.queue_run(prj, job)
     mp.run_manualpick(prj, job, log=lambda *a: None)
-    assert prj.picks(job, 1)["keep"].sum() == 24
+    # a micrograph picked by hand: its 24 picks as they are, the particles not clicked added, the removed ones left out
+    first = prj.picks(job, 1)
+    on = first["keep"].astype(bool)
+    assert (first["source"][on] == 1).sum() == 24 and (first["manual"][on] > 0).sum() == 24
+    hits, found = pk.match(first["xy_a"][on], truth[1], 0.3 * DIAM)
+    assert on.sum() > 24 and hits.mean() > 0.85 and found.mean() > 0.9, (on.sum(), hits.mean(), found.mean())
+    assert not pk.match(first["xy_a"], wrong[1], 0.3 * DIAM)[0].any()
     output = prj.picks(job, 3)
     kept = output["xy_a"][output["keep"].astype(bool)]
     hits, found = pk.match(kept, truth[3], 0.3 * DIAM)

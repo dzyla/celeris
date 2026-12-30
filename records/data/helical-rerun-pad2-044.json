@@ -1,0 +1,550 @@
+{
+ "experiment": "TMV helical chain (record helical-rerun, section 2, case H1) at 1cfcef747 with every Refine3D at pad 0 (automatic: pad 2 at box 360) instead of the chain's pad 1",
+ "date": "2026-12-29",
+ "code": "celeris 1cfcef7475",
+ "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+ "case_ids": {
+  "H1": "EMPIAR-13339"
+ },
+ "note": "Same chain as helical-rerun-044 step2 H1 (cluster job 96786): helical_rerun_chain.py remakes the ten jobs after the extraction at 0.91 A per pixel (Refine3D x 6, CtfRefine x 4, Ewald -1 in the last two) from the project's particles (job 087) and the poses and map of its first helical refinement (job 036), in a fresh slim copy of the project, with one setting changed for every job that has it: pad=0 (only the six Refine3D jobs; CtfRefine chooses its padding itself). Then FitModel 118 remapped onto the new final map and tmv_eval (EMD-55006, 6SAE, --flip) and the band-edge check, as HELCHAIN's job.sh. Cluster job 98406, one RTX PRO 4500 Blackwell (the pad-1 run used an RTX 4500 Ada). EMD-55006 is a map from the same EMPIAR images, not an independent check; PDB 6SAE is a model from another data set.",
+ "run": {
+  "cluster_job": "98406",
+  "host": "cluster node (four RTX PRO 4500 Blackwell)",
+  "gpu": "RTX PRO 4500 Blackwell",
+  "gpu_gb": 33.7,
+  "start": "2026-12-29T16:15:16-07:00",
+  "end": "2026-12-29T16:36:53-07:00",
+  "wall_s": 1297,
+  "bundle": "HELCHAIN_PAD2 (campaign bundle, job.sh and bands.py)",
+  "command": "bash job.sh 1cfcef74755ed6aa78f756fd84a2f3601617fb1f (bundle HELCHAIN_PAD2)",
+  "chain_command": "helical_rerun_chain.py <private> 88 89 90 91 92 94 95 96 99 100 --label rr50p2 --gpus 0 --set pad=0"
+ },
+ "H1": {
+  "final": {
+   "job": "159",
+   "resolution_a": 2.04,
+   "resolution_interp_a": 2.041,
+   "resolution_relion_a": 2.043,
+   "resolution_relion_interp_a": 2.041,
+   "resolution_tight_a": 2.043,
+   "resolution_unmasked_a": 2.14,
+   "segments": 13125,
+   "segments_used": 13125,
+   "duplicates_removed": 0,
+   "seconds": 119.0,
+   "rise_a": 1.3987,
+   "twist_deg": -22.03617,
+   "cfar": 0.604,
+   "cfar_axis": 0.939,
+   "sphericity": {
+    "0.143": 0.993,
+    "0.5": 0.986
+   },
+   "directional_median_res_a": 2.038,
+   "padding": {
+    "pad": 2,
+    "how": "automatic",
+    "box": 360,
+    "gpu_gb": 33.7
+   },
+   "warnings": [],
+   "validation": "unknown",
+   "validation_reasons": [
+    {
+     "code": "filament_redone",
+     "status": "unknown",
+     "text": "From 150_refine3d_rr50p2_of088: Halves of 036_refine3d_helical_of035 cut filaments: made again by filament, so the new halves share references in their poses' history. Both halves started from one map low-passed to 18 \u00c5: the resolution after this re-split at existing poses is measured from that coarse common start."
+    },
+    {
+     "code": "helical_screw_shared",
+     "status": "unknown",
+     "text": "The helical screw average shares content between the two half maps past the resolution limit, so their FSC does not test independence there; read the map-model FSC."
+    }
+   ],
+   "validation_checks": [
+    {
+     "code": "fit_per_half",
+     "text": "158_ctfrefine_rr50p2_of099 (CtfRefine) fitted each particle against its own half's map of 157_refine3d_rr50p2_of096, under this split"
+    },
+    {
+     "code": "fit_per_half",
+     "text": "155_ctfrefine_rr50p2_of094 (CtfRefine) fitted each particle against its own half's map of 154_refine3d_rr50p2_of092, under this split"
+    },
+    {
+     "code": "fit_per_half",
+     "text": "153_ctfrefine_rr50p2_of091 (CtfRefine) fitted each particle against its own half's map of 152_refine3d_rr50p2_of090, under this split"
+    },
+    {
+     "code": "fit_per_half",
+     "text": "151_ctfrefine_rr50p2_of089 (CtfRefine) fitted each particle against its own half's map of 150_refine3d_rr50p2_of088, under this split"
+    },
+    {
+     "code": "filament_crossings",
+     "text": "27 segments (0.2%) lie within a step of a filament of the other half set where the two cross (axes 15 deg or more apart): their shared pixels land at other 3D positions in the two half maps"
+    },
+    {
+     "code": "one_half_per_image",
+     "text": "every image in one half set"
+    },
+    {
+     "code": "one_half_per_filament",
+     "text": "every filament (298) in one half set"
+    },
+    {
+     "code": "one_half_per_touching_group",
+     "text": "filaments that touch (segments closer than half a step) in one half set"
+    },
+    {
+     "code": "one_half_per_collinear_group",
+     "text": "collinear pieces of one filament (a gap shorter than the box) in one half set"
+    },
+    {
+     "code": "no_filament_traced_twice",
+     "text": "no filament of one half set runs beside one of the other within a step"
+    },
+    {
+     "code": "no_near_duplicates",
+     "text": "no particle of the other half set within 14.1 \u00c5 of a particle on its micrograph, as picked or after alignment"
+    },
+    {
+     "code": "independent_beyond_shared",
+     "text": "references shared only to 3.1 \u00c5; the FSC crossing at 2.04 \u00c5 is finer - the curve stays above 0.143 for 56 shells past that band (at least 6 required); the band-edge check crosses at shell 161 (161.0 reported)"
+    }
+   ],
+   "shared_reference_a": 3.13
+  },
+  "padding_per_refine3d": [
+   {
+    "job": "150",
+    "resolution_a": 2.27,
+    "pad": 2,
+    "how": "automatic",
+    "box": 360
+   },
+   {
+    "job": "152",
+    "resolution_a": 2.07,
+    "pad": 2,
+    "how": "automatic",
+    "box": 360
+   },
+   {
+    "job": "154",
+    "resolution_a": 2.07,
+    "pad": 2,
+    "how": "automatic",
+    "box": 360
+   },
+   {
+    "job": "156",
+    "resolution_a": 2.07,
+    "pad": 2,
+    "how": "automatic",
+    "box": 360
+   },
+   {
+    "job": "157",
+    "resolution_a": 2.04,
+    "pad": 2,
+    "how": "automatic",
+    "box": 360
+   },
+   {
+    "job": "159",
+    "resolution_a": 2.04,
+    "pad": 2,
+    "how": "automatic",
+    "box": 360
+   }
+  ],
+  "chain": [
+   {
+    "old": 88,
+    "new": 150,
+    "name": "150_refine3d_rr50p2_of088",
+    "type": "Refine3D",
+    "inputs": {
+     "particles": 87,
+     "poses": 36,
+     "reference": 36
+    },
+    "seconds": 144.0,
+    "status": "finished",
+    "summary_key": 2.27
+   },
+   {
+    "old": 89,
+    "new": 151,
+    "name": "151_ctfrefine_rr50p2_of089",
+    "type": "CtfRefine",
+    "inputs": {
+     "refine": 150
+    },
+    "seconds": 127.7,
+    "status": "finished",
+    "summary_key": null
+   },
+   {
+    "old": 90,
+    "new": 152,
+    "name": "152_refine3d_rr50p2_of090",
+    "type": "Refine3D",
+    "inputs": {
+     "particles": 151,
+     "poses": 150,
+     "reference": 150
+    },
+    "seconds": 112.4,
+    "status": "finished",
+    "summary_key": 2.07
+   },
+   {
+    "old": 91,
+    "new": 153,
+    "name": "153_ctfrefine_rr50p2_of091",
+    "type": "CtfRefine",
+    "inputs": {
+     "refine": 152
+    },
+    "seconds": 110.3,
+    "status": "finished",
+    "summary_key": null
+   },
+   {
+    "old": 92,
+    "new": 154,
+    "name": "154_refine3d_rr50p2_of092",
+    "type": "Refine3D",
+    "inputs": {
+     "particles": 153,
+     "poses": 152,
+     "reference": 152
+    },
+    "seconds": 111.4,
+    "status": "finished",
+    "summary_key": 2.07
+   },
+   {
+    "old": 94,
+    "new": 155,
+    "name": "155_ctfrefine_rr50p2_of094",
+    "type": "CtfRefine",
+    "inputs": {
+     "refine": 154
+    },
+    "seconds": 109.5,
+    "status": "finished",
+    "summary_key": null
+   },
+   {
+    "old": 95,
+    "new": 156,
+    "name": "156_refine3d_rr50p2_of095",
+    "type": "Refine3D",
+    "inputs": {
+     "particles": 155,
+     "poses": 154,
+     "reference": 154
+    },
+    "seconds": 111.9,
+    "status": "finished",
+    "summary_key": 2.07
+   },
+   {
+    "old": 96,
+    "new": 157,
+    "name": "157_refine3d_rr50p2_of096",
+    "type": "Refine3D",
+    "inputs": {
+     "particles": 155,
+     "poses": 156,
+     "reference": 156
+    },
+    "seconds": 121.1,
+    "status": "finished",
+    "summary_key": 2.04
+   },
+   {
+    "old": 99,
+    "new": 158,
+    "name": "158_ctfrefine_rr50p2_of099",
+    "type": "CtfRefine",
+    "inputs": {
+     "refine": 157
+    },
+    "seconds": 126.5,
+    "status": "finished",
+    "summary_key": null
+   },
+   {
+    "old": 100,
+    "new": 159,
+    "name": "159_refine3d_rr50p2_of100",
+    "type": "Refine3D",
+    "inputs": {
+     "particles": 158,
+     "poses": 157,
+     "reference": 157
+    },
+    "seconds": 120.1,
+    "status": "finished",
+    "summary_key": 2.04
+   },
+   {
+    "old": 118,
+    "new": 160,
+    "name": "160_fitmodel_rr50p2_of118",
+    "type": "FitModel",
+    "inputs": {
+     "map": 159
+    },
+    "seconds": 29.2,
+    "status": "finished",
+    "summary_key": 2.04
+   }
+  ],
+  "chain_seconds": 1194.9,
+  "evaluation": [
+   {
+    "job": "159_refine3d_rr50p2_of100",
+    "id": 159,
+    "resolution_a": 2.04,
+    "resolution_interp_a": 2.041,
+    "helical": {
+     "rise_a": 1.3987,
+     "twist_deg": -22.03617
+    },
+    "ewald": "-1",
+    "emd": {
+     "flipped": true,
+     "fsc05_a": 2.067,
+     "band_3_23": 0.8624,
+     "band_23_20": 0.6035
+    },
+    "fitmodel": {
+     "cc": 0.7042,
+     "cc_other_hand": 0.1365,
+     "hand_flipped": true,
+     "map_model_masked_0.5_a": 2.16,
+     "map_model_masked_0.143_a": 1.86,
+     "q_mean": 0.7095,
+     "q_expected": 0.721,
+     "confidence": "unique"
+    },
+    "model": {
+     "fsc05_a": 2.122,
+     "band_3_23": 0.6695,
+     "band_23_20": 0.501
+    }
+   }
+  ],
+  "fitmodel": {
+   "cc": 0.7042,
+   "cc_other_hand": 0.1365,
+   "hand_flipped": true,
+   "hand_z": 11.94,
+   "confidence": "unique",
+   "map_model_masked_0.5_a": 2.16,
+   "map_model_masked_0.143_a": 1.86,
+   "q_mean": 0.7095,
+   "q_expected": 0.721,
+   "half_maps_masked_0.5_a": 2.27,
+   "half_maps_corrected_0.143_a": 2.14
+  },
+  "band_edge": {
+   "script": "helical_null_control.py edge",
+   "arguments": {
+    "cmd": "edge",
+    "job_dir": "<private>",
+    "cut": 0.0,
+    "condition": "rerun50_pad2",
+    "seed": 0
+   },
+   "case": "tmv",
+   "condition": "rerun50_pad2",
+   "seed": 0,
+   "reported_a": 2.043,
+   "reported_shell": 161,
+   "band_edge_a": 2.043,
+   "band_edge_shell": 161,
+   "band_edge": {
+    "shells": [
+     151,
+     152,
+     153,
+     154,
+     155,
+     156,
+     157,
+     158,
+     159,
+     160,
+     161,
+     162,
+     163,
+     164,
+     165,
+     166,
+     167,
+     168,
+     169,
+     170,
+     171
+    ],
+    "fsc": [
+     0.3559,
+     0.346,
+     0.3563,
+     0.3408,
+     0.302,
+     0.2797,
+     0.284,
+     0.2585,
+     0.2083,
+     0.2001,
+     0.1519,
+     0.1138,
+     0.141,
+     0.1489,
+     0.0991,
+     0.0762,
+     0.1084,
+     0.0638,
+     0.0667,
+     0.1427,
+     0.1108
+    ],
+    "gap": 2,
+    "se": [
+     0.0056,
+     0.0056,
+     0.0055,
+     0.0055,
+     0.0056,
+     0.0057,
+     0.0056,
+     0.0057,
+     0.0058,
+     0.0057,
+     0.0058,
+     0.0059,
+     0.0058,
+     0.0057,
+     0.0057,
+     0.0058,
+     0.0057,
+     0.0057,
+     0.0057,
+     0.0055,
+     0.0056
+    ],
+    "crossing_robust_shell": 161,
+    "crossing_robust_a": 2.043,
+    "bridged": [],
+    "reported_shell": 161,
+    "crossing_shell": 161,
+    "crossing_a": 2.043,
+    "censored": null,
+    "bound_shell": null,
+    "bound_a": null
+   },
+   "cut_a": null,
+   "cut_shell": null
+  }
+ },
+ "half_map_fsc_bands": {
+  "note": "Mean of the job's half-map FSC curves (the job's FSC data file: corrected = the reported curve, tight, unmasked, corrected_relion) over the shells 3-2.3 A and 2.3-2.0 A (bands.py, tmv_eval's band rule). pad2 = this run's final job; pad1 = helical-rerun-044 step2 H1 final job (cluster job 96786); project jobs 100 / 115 / 109 = the project's own refinements on older code (job 100 the chain's last job as first run, pad 1; job 115 the same at pad 2; job 109 an arm labelled leak in the project), read-only.",
+  "pad2_job159_98406": {
+   "pad": 2,
+   "resolution_a": 2.04,
+   "padding": {
+    "pad": 2,
+    "how": "automatic",
+    "box": 360,
+    "gpu_gb": 33.7
+   }
+  },
+  "pad1_job159_96786": {
+   "pad": 1,
+   "resolution_a": 2.018,
+   "corrected_3.0_2.3": 0.6986,
+   "corrected_2.3_2.0": 0.3077,
+   "tight_3.0_2.3": 0.6987,
+   "tight_2.3_2.0": 0.314,
+   "unmasked_3.0_2.3": 0.4465,
+   "unmasked_2.3_2.0": 0.1411,
+   "corrected_relion_3.0_2.3": 0.6986,
+   "corrected_relion_2.3_2.0": 0.3139
+  },
+  "project_job100_pad1": {
+   "pad": 1,
+   "resolution_a": 2.178,
+   "corrected_3.0_2.3": 0.4476,
+   "corrected_2.3_2.0": 0.1682,
+   "tight_3.0_2.3": 0.4474,
+   "tight_2.3_2.0": 0.169,
+   "unmasked_3.0_2.3": 0.2887,
+   "unmasked_2.3_2.0": 0.0786
+  },
+  "project_job115_pad2": {
+   "pad": 2,
+   "resolution_a": 2.178,
+   "corrected_3.0_2.3": 0.4377,
+   "corrected_2.3_2.0": 0.1605,
+   "tight_3.0_2.3": 0.4374,
+   "tight_2.3_2.0": 0.1608,
+   "unmasked_3.0_2.3": 0.3113,
+   "unmasked_2.3_2.0": 0.0909
+  },
+  "project_job109_leak_arm": {
+   "pad": 1,
+   "resolution_a": 2.056,
+   "corrected_3.0_2.3": 0.7023,
+   "corrected_2.3_2.0": 0.3103,
+   "tight_3.0_2.3": 0.7023,
+   "tight_2.3_2.0": 0.3113,
+   "unmasked_3.0_2.3": 0.4491,
+   "unmasked_2.3_2.0": 0.1359
+  }
+ },
+ "compare_pad1": {
+  "resolution_a": [
+   2.02,
+   2.04
+  ],
+  "resolution_relion_a": [
+   2.018,
+   2.043
+  ],
+  "segments_used": [
+   13124,
+   13125
+  ],
+  "model_6sae_fsc05_a": [
+   2.122,
+   2.122
+  ],
+  "emd55006_fsc05_a": [
+   2.054,
+   2.067
+  ],
+  "band_edge_a": [
+   2.005,
+   2.043
+  ],
+  "validation_reasons_pad1": [
+   "filament_redone",
+   "pad1_references",
+   "helical_screw_shared"
+  ],
+  "validation_reasons_pad2": [
+   "filament_redone",
+   "helical_screw_shared"
+  ],
+  "order": "[pad 1 (cluster job 96786), pad 2 (this run)]",
+  "band_edge_relative": [
+   "one shell finer than reported (164 vs 163)",
+   "same shell as reported (161 vs 161)"
+  ]
+ }
+}

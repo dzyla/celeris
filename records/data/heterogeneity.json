@@ -1,8 +1,237 @@
 {
+  "test": "3D classification of known mixtures: Celeris Class3D against cryoSPARC v5.0.6 and RELION 4.0.2 (Table S1 row 92, Supplementary Note 10)",
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "card": "NVIDIA RTX A6000 (48 GB), one run at a time",
+  "protocol_commit": "52b3248d",
+  "harness_commit": "942567c2",
+  "comparators": "rows of arms R-noalign, R-align (RELION 4.0.2 Class3D without / with alignment), S-class3d, S-hetero (cryoSPARC v5.0.6 3D Classification / Heterogeneous Refinement): the runs of 2026-11-21 under this protocol, scored by hetero_bench.py; not rerun",
   "arguments": {
     "dirs": [
-      "runs"
+      "<private>",
+      "<private>"
     ]
+  },
+  "cases": {
+    "e10076": {
+      "case": "e10076",
+      "n": 80511,
+      "counts": [
+        1449,
+        9041,
+        19815,
+        20412,
+        29794
+      ],
+      "populations": [
+        0.018,
+        0.1123,
+        0.2461,
+        0.2535,
+        0.3701
+      ],
+      "states": [
+        "major_0",
+        "major_1",
+        "major_2",
+        "major_3",
+        "major_4"
+      ],
+      "box": 128,
+      "apix": 3.275,
+      "box_from": 320
+    },
+    "h1": {
+      "mix": "h1",
+      "states": [
+        "present",
+        "hinged"
+      ],
+      "k": 2,
+      "populations": [
+        0.9,
+        0.1
+      ],
+      "counts": [
+        36000,
+        4000
+      ],
+      "n": 40000,
+      "snr": 0.01,
+      "seed": 5,
+      "box": 128,
+      "apix": 2.0,
+      "b_env": 50.0,
+      "oracle_accuracy_full": 0.9684,
+      "oracle_accuracy_8a": 0.9662,
+      "oracle_recall_8a": [
+        0.9892,
+        0.7592
+      ]
+    },
+    "h2": {
+      "mix": "h2",
+      "states": [
+        "absent",
+        "present"
+      ],
+      "k": 2,
+      "populations": [
+        0.95,
+        0.05
+      ],
+      "counts": [
+        38000,
+        2000
+      ],
+      "n": 40000,
+      "snr": 0.01,
+      "seed": 6,
+      "box": 128,
+      "apix": 2.0,
+      "b_env": 50.0,
+      "oracle_accuracy_full": 0.9905,
+      "oracle_accuracy_8a": 0.9897,
+      "oracle_recall_8a": [
+        0.9967,
+        0.858
+      ]
+    },
+    "m0": {
+      "mix": "m0",
+      "states": [
+        "absent"
+      ],
+      "k": 2,
+      "populations": [
+        1.0
+      ],
+      "counts": [
+        40000
+      ],
+      "n": 40000,
+      "snr": 0.01,
+      "seed": 7,
+      "box": 128,
+      "apix": 2.0,
+      "b_env": 50.0,
+      "oracle_accuracy_full": 1.0,
+      "oracle_accuracy_8a": 1.0,
+      "oracle_recall_8a": [
+        1.0
+      ]
+    },
+    "m1": {
+      "mix": "m1",
+      "states": [
+        "absent",
+        "present"
+      ],
+      "populations": [
+        0.5,
+        0.5
+      ],
+      "counts": [
+        20000,
+        20000
+      ],
+      "n": 40000,
+      "snr": 0.01,
+      "seed": 1,
+      "box": 128,
+      "apix": 2.0,
+      "b_env": 50.0,
+      "oracle_accuracy_full": 0.9643,
+      "oracle_accuracy_8a": 0.9622,
+      "oracle_recall_8a": [
+        0.9611,
+        0.9633
+      ]
+    },
+    "m2": {
+      "mix": "m2",
+      "states": [
+        "absent",
+        "present"
+      ],
+      "populations": [
+        0.8,
+        0.2
+      ],
+      "counts": [
+        32000,
+        8000
+      ],
+      "n": 40000,
+      "snr": 0.01,
+      "seed": 2,
+      "box": 128,
+      "apix": 2.0,
+      "b_env": 50.0,
+      "oracle_accuracy_full": 0.9745,
+      "oracle_accuracy_8a": 0.9731,
+      "oracle_recall_8a": [
+        0.9859,
+        0.9219
+      ]
+    },
+    "m3": {
+      "mix": "m3",
+      "states": [
+        "absent",
+        "present"
+      ],
+      "populations": [
+        0.95,
+        0.05
+      ],
+      "counts": [
+        38000,
+        2000
+      ],
+      "n": 40000,
+      "snr": 0.01,
+      "seed": 3,
+      "box": 128,
+      "apix": 2.0,
+      "b_env": 50.0,
+      "oracle_accuracy_full": 0.9917,
+      "oracle_accuracy_8a": 0.9915,
+      "oracle_recall_8a": [
+        0.9973,
+        0.882
+      ]
+    },
+    "m4": {
+      "mix": "m4",
+      "states": [
+        "present",
+        "hinged",
+        "absent"
+      ],
+      "populations": [
+        0.6,
+        0.3,
+        0.1
+      ],
+      "counts": [
+        24000,
+        12000,
+        4000
+      ],
+      "n": 40000,
+      "snr": 0.01,
+      "seed": 4,
+      "box": 128,
+      "apix": 2.0,
+      "b_env": 50.0,
+      "oracle_accuracy_full": 0.93,
+      "oracle_accuracy_8a": 0.9221,
+      "oracle_recall_8a": [
+        0.9504,
+        0.8767,
+        0.8888
+      ]
+    }
   },
   "rows": [
     {
@@ -11,481 +240,34 @@
       "seed": 0,
       "n": 80511,
       "assigned": 80509,
-      "ari": 0.8295,
+      "ari": 0.8294,
       "states": [
         {
           "state": 0,
           "cls": 4,
-          "size": 1399,
+          "size": 1398,
           "true": 1449,
-          "precision": 0.95,
-          "recall": 0.9172,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9705,
-          "fsc_truth_8_5": 0.922
-        },
-        {
-          "state": 1,
-          "cls": 3,
-          "size": 10879,
-          "true": 9041,
-          "precision": 0.8083,
-          "recall": 0.9726,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9806,
-          "fsc_truth_8_5": 0.9214
-        },
-        {
-          "state": 2,
-          "cls": 0,
-          "size": 20088,
-          "true": 19814,
-          "precision": 0.9322,
-          "recall": 0.9451,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9957,
-          "fsc_truth_8_5": 0.969
-        },
-        {
-          "state": 3,
-          "cls": 1,
-          "size": 20654,
-          "true": 20411,
-          "precision": 0.9227,
-          "recall": 0.9337,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9941,
-          "fsc_truth_8_5": 0.963
-        },
-        {
-          "state": 4,
-          "cls": 2,
-          "size": 27489,
-          "true": 29794,
-          "precision": 0.9816,
-          "recall": 0.9057,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9969,
-          "fsc_truth_8_5": 0.9742
-        }
-      ],
-      "class_sizes": [
-        20088,
-        20654,
-        27489,
-        10879,
-        1399
-      ],
-      "seconds": 84.9,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-class3d",
-      "seed": 1,
-      "n": 80511,
-      "assigned": 80509,
-      "ari": 0.8299,
-      "states": [
-        {
-          "state": 0,
-          "cls": 4,
-          "size": 1363,
-          "true": 1449,
-          "precision": 0.9707,
-          "recall": 0.913,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9737,
-          "fsc_truth_8_5": 0.9309
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 10919,
-          "true": 9041,
-          "precision": 0.8051,
-          "recall": 0.9723,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9803,
-          "fsc_truth_8_5": 0.9209
-        },
-        {
-          "state": 2,
-          "cls": 2,
-          "size": 20075,
-          "true": 19814,
-          "precision": 0.9326,
-          "recall": 0.9449,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9957,
-          "fsc_truth_8_5": 0.9691
-        },
-        {
-          "state": 3,
-          "cls": 1,
-          "size": 20612,
-          "true": 20411,
-          "precision": 0.9229,
-          "recall": 0.9319,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.994,
-          "fsc_truth_8_5": 0.9627
-        },
-        {
-          "state": 4,
-          "cls": 3,
-          "size": 27540,
-          "true": 29794,
-          "precision": 0.9815,
-          "recall": 0.9072,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9969,
-          "fsc_truth_8_5": 0.9743
-        }
-      ],
-      "class_sizes": [
-        10919,
-        20612,
-        20075,
-        27540,
-        1363
-      ],
-      "seconds": 89.9,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-class3d",
-      "seed": 2,
-      "n": 80511,
-      "assigned": 80509,
-      "ari": 0.8295,
-      "states": [
-        {
-          "state": 0,
-          "cls": 2,
-          "size": 1403,
-          "true": 1449,
-          "precision": 0.9465,
+          "precision": 0.9499,
           "recall": 0.9165,
           "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9697,
-          "fsc_truth_8_5": 0.9206
+          "fsc_truth_20_8": 0.9702,
+          "fsc_truth_8_5": 0.9216
         },
         {
           "state": 1,
           "cls": 3,
-          "size": 10889,
+          "size": 10877,
           "true": 9041,
-          "precision": 0.8078,
-          "recall": 0.9729,
+          "precision": 0.808,
+          "recall": 0.9721,
           "fsc_truth_0.5_a": 6.65,
           "fsc_truth_20_8": 0.9805,
-          "fsc_truth_8_5": 0.9217
-        },
-        {
-          "state": 2,
-          "cls": 1,
-          "size": 20099,
-          "true": 19814,
-          "precision": 0.9326,
-          "recall": 0.946,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9957,
-          "fsc_truth_8_5": 0.9692
-        },
-        {
-          "state": 3,
-          "cls": 0,
-          "size": 20635,
-          "true": 20411,
-          "precision": 0.9225,
-          "recall": 0.9326,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9941,
-          "fsc_truth_8_5": 0.9627
-        },
-        {
-          "state": 4,
-          "cls": 4,
-          "size": 27483,
-          "true": 29794,
-          "precision": 0.9817,
-          "recall": 0.9055,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9969,
-          "fsc_truth_8_5": 0.9743
-        }
-      ],
-      "class_sizes": [
-        20635,
-        20099,
-        1403,
-        10889,
-        27483
-      ],
-      "seconds": 65.8,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-hetero",
-      "seed": 0,
-      "n": 80511,
-      "assigned": 80509,
-      "ari": 0.6282,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 8866,
-          "true": 1449,
-          "precision": 0.0017,
-          "recall": 0.0104,
-          "fsc_truth_0.5_a": 9.32,
-          "fsc_truth_20_8": 0.6079,
-          "fsc_truth_8_5": 0.306
-        },
-        {
-          "state": 1,
-          "cls": 4,
-          "size": 12103,
-          "true": 9041,
-          "precision": 0.6853,
-          "recall": 0.9174,
-          "fsc_truth_0.5_a": 6.76,
-          "fsc_truth_20_8": 0.8984,
-          "fsc_truth_8_5": 0.6418
-        },
-        {
-          "state": 2,
-          "cls": 3,
-          "size": 17427,
-          "true": 19814,
-          "precision": 0.9303,
-          "recall": 0.8183,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9682,
-          "fsc_truth_8_5": 0.8581
-        },
-        {
-          "state": 3,
-          "cls": 0,
-          "size": 17572,
-          "true": 20411,
-          "precision": 0.9304,
-          "recall": 0.801,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9467,
-          "fsc_truth_8_5": 0.8043
-        },
-        {
-          "state": 4,
-          "cls": 2,
-          "size": 24541,
-          "true": 29794,
-          "precision": 0.9223,
-          "recall": 0.7597,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9735,
-          "fsc_truth_8_5": 0.8951
-        }
-      ],
-      "class_sizes": [
-        17572,
-        8866,
-        24541,
-        17427,
-        12103
-      ],
-      "seconds": 281.2,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-hetero",
-      "seed": 1,
-      "n": 80511,
-      "assigned": 80509,
-      "ari": 0.6734,
-      "states": [
-        {
-          "state": 0,
-          "cls": 4,
-          "size": 8303,
-          "true": 1449,
-          "precision": 0.0018,
-          "recall": 0.0104,
-          "fsc_truth_0.5_a": 9.75,
-          "fsc_truth_20_8": 0.5546,
-          "fsc_truth_8_5": 0.26
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 10263,
-          "true": 9041,
-          "precision": 0.8383,
-          "recall": 0.9516,
-          "fsc_truth_0.5_a": 6.76,
-          "fsc_truth_20_8": 0.9008,
-          "fsc_truth_8_5": 0.647
-        },
-        {
-          "state": 2,
-          "cls": 3,
-          "size": 19482,
-          "true": 19814,
-          "precision": 0.9464,
-          "recall": 0.9306,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9726,
-          "fsc_truth_8_5": 0.8771
-        },
-        {
-          "state": 3,
-          "cls": 2,
-          "size": 17630,
-          "true": 20411,
-          "precision": 0.9113,
-          "recall": 0.7871,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9483,
-          "fsc_truth_8_5": 0.8084
-        },
-        {
-          "state": 4,
-          "cls": 1,
-          "size": 24831,
-          "true": 29794,
-          "precision": 0.919,
-          "recall": 0.7659,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9743,
-          "fsc_truth_8_5": 0.8994
-        }
-      ],
-      "class_sizes": [
-        10263,
-        24831,
-        17630,
-        19482,
-        8303
-      ],
-      "seconds": 279.5,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-hetero",
-      "seed": 2,
-      "n": 80511,
-      "assigned": 80509,
-      "ari": 0.7124,
-      "states": [
-        {
-          "state": 0,
-          "cls": 3,
-          "size": 9769,
-          "true": 1449,
-          "precision": 0.0122,
-          "recall": 0.0821,
-          "fsc_truth_0.5_a": 9.11,
-          "fsc_truth_20_8": 0.6141,
-          "fsc_truth_8_5": 0.317
-        },
-        {
-          "state": 1,
-          "cls": 4,
-          "size": 10282,
-          "true": 9041,
-          "precision": 0.8422,
-          "recall": 0.9577,
-          "fsc_truth_0.5_a": 6.76,
-          "fsc_truth_20_8": 0.9018,
-          "fsc_truth_8_5": 0.6495
-        },
-        {
-          "state": 2,
-          "cls": 2,
-          "size": 20269,
-          "true": 19814,
-          "precision": 0.9304,
-          "recall": 0.9518,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9739,
-          "fsc_truth_8_5": 0.88
-        },
-        {
-          "state": 3,
-          "cls": 0,
-          "size": 12476,
-          "true": 20411,
-          "precision": 0.9433,
-          "recall": 0.5766,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9189,
-          "fsc_truth_8_5": 0.7419
-        },
-        {
-          "state": 4,
-          "cls": 1,
-          "size": 27713,
-          "true": 29794,
-          "precision": 0.9333,
-          "recall": 0.8681,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9788,
-          "fsc_truth_8_5": 0.9096
-        }
-      ],
-      "class_sizes": [
-        12476,
-        27713,
-        20269,
-        9769,
-        10282
-      ],
-      "seconds": 279.7,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-hetero-auto",
-      "seed": 0,
-      "n": 80511,
-      "assigned": 80509,
-      "ari": 0.8295,
-      "states": [
-        {
-          "state": 0,
-          "cls": 4,
-          "size": 1401,
-          "true": 1449,
-          "precision": 0.9486,
-          "recall": 0.9172,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9703,
-          "fsc_truth_8_5": 0.9215
-        },
-        {
-          "state": 1,
-          "cls": 3,
-          "size": 10880,
-          "true": 9041,
-          "precision": 0.8082,
-          "recall": 0.9726,
-          "fsc_truth_0.5_a": 6.65,
-          "fsc_truth_20_8": 0.9806,
-          "fsc_truth_8_5": 0.9214
+          "fsc_truth_8_5": 0.9213
         },
         {
           "state": 2,
           "cls": 0,
-          "size": 20085,
+          "size": 20087,
           "true": 19814,
           "precision": 0.9322,
           "recall": 0.945,
@@ -496,40 +278,39 @@
         {
           "state": 3,
           "cls": 1,
-          "size": 20652,
+          "size": 20654,
           "true": 20411,
-          "precision": 0.9227,
-          "recall": 0.9336,
+          "precision": 0.9225,
+          "recall": 0.9335,
           "fsc_truth_0.5_a": 6.65,
           "fsc_truth_20_8": 0.9941,
-          "fsc_truth_8_5": 0.9631
+          "fsc_truth_8_5": 0.963
         },
         {
           "state": 4,
           "cls": 2,
-          "size": 27491,
+          "size": 27493,
           "true": 29794,
-          "precision": 0.9816,
+          "precision": 0.9815,
           "recall": 0.9057,
           "fsc_truth_0.5_a": 6.65,
           "fsc_truth_20_8": 0.9969,
-          "fsc_truth_8_5": 0.9742
+          "fsc_truth_8_5": 0.9743
         }
       ],
       "class_sizes": [
-        20085,
-        20652,
-        27491,
-        10880,
-        1401
+        20087,
+        20654,
+        27493,
+        10877,
+        1398
       ],
-      "seconds": 183.9,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 180.4,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "e10076",
-      "arm": "C-hetero-auto",
+      "arm": "C-class3d",
       "seed": 1,
       "n": 80511,
       "assigned": 80509,
@@ -549,9 +330,9 @@
         {
           "state": 1,
           "cls": 0,
-          "size": 10919,
+          "size": 10918,
           "true": 9041,
-          "precision": 0.8051,
+          "precision": 0.8052,
           "recall": 0.9723,
           "fsc_truth_0.5_a": 6.65,
           "fsc_truth_20_8": 0.9803,
@@ -560,7 +341,7 @@
         {
           "state": 2,
           "cls": 2,
-          "size": 20075,
+          "size": 20077,
           "true": 19814,
           "precision": 0.9326,
           "recall": 0.9449,
@@ -582,7 +363,7 @@
         {
           "state": 4,
           "cls": 3,
-          "size": 27540,
+          "size": 27539,
           "true": 29794,
           "precision": 0.9815,
           "recall": 0.9072,
@@ -592,19 +373,18 @@
         }
       ],
       "class_sizes": [
-        10919,
+        10918,
         20612,
-        20075,
-        27540,
+        20077,
+        27539,
         1363
       ],
-      "seconds": 186.4,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 180.8,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "e10076",
-      "arm": "C-hetero-auto",
+      "arm": "C-class3d",
       "seed": 2,
       "n": 80511,
       "assigned": 80509,
@@ -673,9 +453,8 @@
         10889,
         27483
       ],
-      "seconds": 184.8,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 181.4,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "e10076",
@@ -1571,312 +1350,79 @@
       "seed": 0,
       "n": 40000,
       "assigned": 40000,
-      "ari": 0.6136,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 36741,
-          "true": 36000,
-          "precision": 0.9592,
-          "recall": 0.9789,
-          "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9862,
-          "fsc_truth_8_5": 0.8841
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 3259,
-          "true": 4000,
-          "precision": 0.7671,
-          "recall": 0.625,
-          "fsc_truth_0.5_a": 6.4,
-          "fsc_truth_20_8": 0.8799,
-          "fsc_truth_8_5": 0.4806
-        }
-      ],
-      "class_sizes": [
-        3259,
-        36741
-      ],
-      "seconds": 42.1,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "h1",
-      "arm": "C-class3d",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.6169,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 36713,
-          "true": 36000,
-          "precision": 0.9597,
-          "recall": 0.9787,
-          "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9862,
-          "fsc_truth_8_5": 0.884
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 3287,
-          "true": 4000,
-          "precision": 0.767,
-          "recall": 0.6302,
-          "fsc_truth_0.5_a": 6.4,
-          "fsc_truth_20_8": 0.8805,
-          "fsc_truth_8_5": 0.483
-        }
-      ],
-      "class_sizes": [
-        3287,
-        36713
-      ],
-      "seconds": 63.3,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "h1",
-      "arm": "C-class3d",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.6073,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 36703,
-          "true": 36000,
-          "precision": 0.959,
-          "recall": 0.9777,
-          "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9863,
-          "fsc_truth_8_5": 0.884
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 3297,
-          "true": 4000,
-          "precision": 0.7567,
-          "recall": 0.6238,
-          "fsc_truth_0.5_a": 6.4,
-          "fsc_truth_20_8": 0.8812,
-          "fsc_truth_8_5": 0.484
-        }
-      ],
-      "class_sizes": [
-        36703,
-        3297
-      ],
-      "seconds": 107.0,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0001,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 20077,
-          "true": 36000,
-          "precision": 0.9042,
-          "recall": 0.5043,
-          "fsc_truth_0.5_a": 5.02,
-          "fsc_truth_20_8": 0.9646,
-          "fsc_truth_8_5": 0.7151
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 19923,
-          "true": 4000,
-          "precision": 0.1043,
-          "recall": 0.5192,
-          "fsc_truth_0.5_a": 5.12,
-          "fsc_truth_20_8": 0.9059,
-          "fsc_truth_8_5": 0.6749
-        }
-      ],
-      "class_sizes": [
-        20077,
-        19923
-      ],
-      "seconds": 102.9,
-      "hardware": "RTX 4500 Ada or RTX A5000 (cluster node)"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": -0.0003,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 20541,
-          "true": 36000,
-          "precision": 0.8954,
-          "recall": 0.5109,
-          "fsc_truth_0.5_a": 5.02,
-          "fsc_truth_20_8": 0.9651,
-          "fsc_truth_8_5": 0.7189
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 19459,
-          "true": 4000,
-          "precision": 0.0952,
-          "recall": 0.463,
-          "fsc_truth_0.5_a": 5.12,
-          "fsc_truth_20_8": 0.9032,
-          "fsc_truth_8_5": 0.6678
-        }
-      ],
-      "class_sizes": [
-        19459,
-        20541
-      ],
-      "seconds": 93.3,
-      "hardware": "RTX 4500 Ada or RTX A5000 (cluster node)"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0008,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 20865,
-          "true": 36000,
-          "precision": 0.9046,
-          "recall": 0.5243,
-          "fsc_truth_0.5_a": 4.83,
-          "fsc_truth_20_8": 0.9658,
-          "fsc_truth_8_5": 0.7292
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 19135,
-          "true": 4000,
-          "precision": 0.105,
-          "recall": 0.5025,
-          "fsc_truth_0.5_a": 5.22,
-          "fsc_truth_20_8": 0.9055,
-          "fsc_truth_8_5": 0.6623
-        }
-      ],
-      "class_sizes": [
-        19135,
-        20865
-      ],
-      "seconds": 96.6,
-      "hardware": "RTX 4500 Ada or RTX A5000 (cluster node)"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero-auto",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.6124,
+      "ari": 0.615,
       "states": [
         {
           "state": 0,
           "cls": 1,
           "size": 36760,
           "true": 36000,
-          "precision": 0.9589,
-          "recall": 0.9791,
+          "precision": 0.9591,
+          "recall": 0.9794,
           "fsc_truth_0.5_a": 4.2,
           "fsc_truth_20_8": 0.9862,
-          "fsc_truth_8_5": 0.8843
+          "fsc_truth_8_5": 0.8842
         },
         {
           "state": 1,
           "cls": 0,
           "size": 3240,
           "true": 4000,
-          "precision": 0.7682,
-          "recall": 0.6222,
+          "precision": 0.7707,
+          "recall": 0.6242,
           "fsc_truth_0.5_a": 6.4,
-          "fsc_truth_20_8": 0.8794,
-          "fsc_truth_8_5": 0.4777
+          "fsc_truth_20_8": 0.8798,
+          "fsc_truth_8_5": 0.478
         }
       ],
       "class_sizes": [
         3240,
         36760
       ],
-      "seconds": 62.7,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 47.5,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "h1",
-      "arm": "C-hetero-auto",
+      "arm": "C-class3d",
       "seed": 1,
       "n": 40000,
       "assigned": 40000,
-      "ari": 0.6128,
+      "ari": 0.6133,
       "states": [
         {
           "state": 0,
-          "cls": 0,
-          "size": 36727,
+          "cls": 1,
+          "size": 36718,
           "true": 36000,
-          "precision": 0.9592,
-          "recall": 0.9786,
+          "precision": 0.9594,
+          "recall": 0.9785,
           "fsc_truth_0.5_a": 4.2,
           "fsc_truth_20_8": 0.9862,
           "fsc_truth_8_5": 0.884
         },
         {
           "state": 1,
-          "cls": 1,
-          "size": 3273,
+          "cls": 0,
+          "size": 3282,
           "true": 4000,
-          "precision": 0.7647,
-          "recall": 0.6258,
+          "precision": 0.7642,
+          "recall": 0.627,
           "fsc_truth_0.5_a": 6.4,
           "fsc_truth_20_8": 0.8801,
           "fsc_truth_8_5": 0.4815
         }
       ],
       "class_sizes": [
-        36727,
-        3273
+        3282,
+        36718
       ],
-      "seconds": 65.5,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 50.2,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "h1",
-      "arm": "C-hetero-auto",
+      "arm": "C-class3d",
       "seed": 2,
       "n": 40000,
       "assigned": 40000,
@@ -1909,9 +1455,8 @@
         36703,
         3297
       ],
-      "seconds": 68.5,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 51.9,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "h1",
@@ -2404,9 +1949,8 @@
         1986,
         38014
       ],
-      "seconds": 119.3,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 67.7,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "h2",
@@ -2443,9 +1987,8 @@
         1989,
         38011
       ],
-      "seconds": 278.5,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 54.0,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "h2",
@@ -2482,240 +2025,8 @@
         38011,
         1989
       ],
-      "seconds": 127.0,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 19929,
-          "true": 38000,
-          "precision": 0.9538,
-          "recall": 0.5002,
-          "fsc_truth_0.5_a": 5.12,
-          "fsc_truth_20_8": 0.9625,
-          "fsc_truth_8_5": 0.7064
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 20071,
-          "true": 2000,
-          "precision": 0.0538,
-          "recall": 0.54,
-          "fsc_truth_0.5_a": 5.12,
-          "fsc_truth_20_8": 0.9276,
-          "fsc_truth_8_5": 0.6867
-        }
-      ],
-      "class_sizes": [
-        20071,
-        19929
-      ],
-      "seconds": 92.9,
-      "hardware": "RTX 4500 Ada or RTX A5000 (cluster node)"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0005,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 20140,
-          "true": 38000,
-          "precision": 0.9587,
-          "recall": 0.5081,
-          "fsc_truth_0.5_a": 5.02,
-          "fsc_truth_20_8": 0.9636,
-          "fsc_truth_8_5": 0.7142
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 19860,
-          "true": 2000,
-          "precision": 0.0589,
-          "recall": 0.5845,
-          "fsc_truth_0.5_a": 5.12,
-          "fsc_truth_20_8": 0.9284,
-          "fsc_truth_8_5": 0.6816
-        }
-      ],
-      "class_sizes": [
-        20140,
-        19860
-      ],
-      "seconds": 94.2,
-      "hardware": "RTX 4500 Ada or RTX A5000 (cluster node)"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0006,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 20819,
-          "true": 38000,
-          "precision": 0.9537,
-          "recall": 0.5225,
-          "fsc_truth_0.5_a": 5.02,
-          "fsc_truth_20_8": 0.965,
-          "fsc_truth_8_5": 0.7188
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 19181,
-          "true": 2000,
-          "precision": 0.054,
-          "recall": 0.518,
-          "fsc_truth_0.5_a": 5.12,
-          "fsc_truth_20_8": 0.9257,
-          "fsc_truth_8_5": 0.6793
-        }
-      ],
-      "class_sizes": [
-        19181,
-        20819
-      ],
-      "seconds": 96.2,
-      "hardware": "RTX 4500 Ada or RTX A5000 (cluster node)"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero-auto",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.7944,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 38014,
-          "true": 38000,
-          "precision": 0.9904,
-          "recall": 0.9907,
-          "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9868,
-          "fsc_truth_8_5": 0.8841
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 1986,
-          "true": 2000,
-          "precision": 0.8228,
-          "recall": 0.817,
-          "fsc_truth_0.5_a": 7.53,
-          "fsc_truth_20_8": 0.8372,
-          "fsc_truth_8_5": 0.4061
-        }
-      ],
-      "class_sizes": [
-        1986,
-        38014
-      ],
-      "seconds": 140.4,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero-auto",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.7942,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 38011,
-          "true": 38000,
-          "precision": 0.9904,
-          "recall": 0.9907,
-          "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9868,
-          "fsc_truth_8_5": 0.8842
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 1989,
-          "true": 2000,
-          "precision": 0.822,
-          "recall": 0.8175,
-          "fsc_truth_0.5_a": 7.53,
-          "fsc_truth_20_8": 0.8373,
-          "fsc_truth_8_5": 0.4047
-        }
-      ],
-      "class_sizes": [
-        1989,
-        38011
-      ],
-      "seconds": 90.0,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero-auto",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.7942,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 38011,
-          "true": 38000,
-          "precision": 0.9904,
-          "recall": 0.9907,
-          "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9868,
-          "fsc_truth_8_5": 0.8842
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 1989,
-          "true": 2000,
-          "precision": 0.822,
-          "recall": 0.8175,
-          "fsc_truth_0.5_a": 7.53,
-          "fsc_truth_20_8": 0.838,
-          "fsc_truth_8_5": 0.4032
-        }
-      ],
-      "class_sizes": [
-        38011,
-        1989
-      ],
-      "seconds": 62.6,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 41.4,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "h2",
@@ -3184,22 +2495,21 @@
         {
           "state": 0,
           "cls": 1,
-          "size": 36566,
+          "size": 36763,
           "true": 40000,
           "precision": 1.0,
-          "recall": 0.9142,
+          "recall": 0.9191,
           "fsc_truth_0.5_a": 4.2,
           "fsc_truth_20_8": 0.9865,
-          "fsc_truth_8_5": 0.8845
+          "fsc_truth_8_5": 0.8847
         }
       ],
       "class_sizes": [
-        3434,
-        36566
+        3237,
+        36763
       ],
-      "seconds": 176.9,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 99.0,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m0",
@@ -3212,22 +2522,21 @@
         {
           "state": 0,
           "cls": 0,
-          "size": 36019,
+          "size": 36450,
           "true": 40000,
           "precision": 1.0,
-          "recall": 0.9005,
+          "recall": 0.9113,
           "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9863,
-          "fsc_truth_8_5": 0.8826
+          "fsc_truth_20_8": 0.9866,
+          "fsc_truth_8_5": 0.8831
         }
       ],
       "class_sizes": [
-        36019,
-        3981
+        36450,
+        3550
       ],
-      "seconds": 137.8,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 100.9,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m0",
@@ -3239,423 +2548,26 @@
       "states": [
         {
           "state": 0,
-          "cls": 0,
-          "size": 34407,
-          "true": 40000,
-          "precision": 1.0,
-          "recall": 0.8602,
-          "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9857,
-          "fsc_truth_8_5": 0.8782
-        }
-      ],
-      "class_sizes": [
-        34407,
-        5593
-      ],
-      "seconds": 240.7,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m0",
-      "arm": "C-hetero",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 20036,
-          "true": 40000,
-          "precision": 1.0,
-          "recall": 0.5009,
-          "fsc_truth_0.5_a": 5.02,
-          "fsc_truth_20_8": 0.9633,
-          "fsc_truth_8_5": 0.7099
-        }
-      ],
-      "class_sizes": [
-        20036,
-        19964
-      ],
-      "seconds": 60.7,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m0",
-      "arm": "C-hetero",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": -0.0,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 20087,
-          "true": 40000,
-          "precision": 1.0,
-          "recall": 0.5022,
-          "fsc_truth_0.5_a": 5.02,
-          "fsc_truth_20_8": 0.9647,
-          "fsc_truth_8_5": 0.7086
-        }
-      ],
-      "class_sizes": [
-        20087,
-        19913
-      ],
-      "seconds": 65.8,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m0",
-      "arm": "C-hetero",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0,
-      "states": [
-        {
-          "state": 0,
           "cls": 1,
-          "size": 21288,
+          "size": 33835,
           "true": 40000,
           "precision": 1.0,
-          "recall": 0.5322,
-          "fsc_truth_0.5_a": 4.92,
-          "fsc_truth_20_8": 0.9666,
-          "fsc_truth_8_5": 0.725
-        }
-      ],
-      "class_sizes": [
-        18712,
-        21288
-      ],
-      "seconds": 56.2,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m0",
-      "arm": "C-hetero-auto",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 36091,
-          "true": 40000,
-          "precision": 1.0,
-          "recall": 0.9023,
-          "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9862,
-          "fsc_truth_8_5": 0.883
-        }
-      ],
-      "class_sizes": [
-        3909,
-        36091
-      ],
-      "seconds": 93.9,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m0",
-      "arm": "C-hetero-auto",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 35904,
-          "true": 40000,
-          "precision": 1.0,
-          "recall": 0.8976,
-          "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9862,
-          "fsc_truth_8_5": 0.8821
-        }
-      ],
-      "class_sizes": [
-        35904,
-        4096
-      ],
-      "seconds": 94.0,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m0",
-      "arm": "C-hetero-auto",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 33673,
-          "true": 40000,
-          "precision": 1.0,
-          "recall": 0.8418,
+          "recall": 0.8459,
           "fsc_truth_0.5_a": 4.2,
           "fsc_truth_20_8": 0.9852,
-          "fsc_truth_8_5": 0.8757
+          "fsc_truth_8_5": 0.8764
         }
       ],
       "class_sizes": [
-        6327,
-        33673
+        6165,
+        33835
       ],
-      "seconds": 94.9,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 101.0,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m1",
       "arm": "C-class3d",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.8095,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 19305,
-          "true": 20000,
-          "precision": 0.9661,
-          "recall": 0.9325,
-          "fsc_truth_0.5_a": 4.49,
-          "fsc_truth_20_8": 0.9729,
-          "fsc_truth_8_5": 0.7888
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 20695,
-          "true": 20000,
-          "precision": 0.9348,
-          "recall": 0.9673,
-          "fsc_truth_0.5_a": 4.41,
-          "fsc_truth_20_8": 0.9754,
-          "fsc_truth_8_5": 0.8096
-        }
-      ],
-      "class_sizes": [
-        19305,
-        20695
-      ],
-      "seconds": 32.4,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m1",
-      "arm": "C-class3d",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.8106,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 19325,
-          "true": 20000,
-          "precision": 0.9659,
-          "recall": 0.9333,
-          "fsc_truth_0.5_a": 4.49,
-          "fsc_truth_20_8": 0.9728,
-          "fsc_truth_8_5": 0.7888
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 20675,
-          "true": 20000,
-          "precision": 0.9355,
-          "recall": 0.967,
-          "fsc_truth_0.5_a": 4.41,
-          "fsc_truth_20_8": 0.9755,
-          "fsc_truth_8_5": 0.8096
-        }
-      ],
-      "class_sizes": [
-        19325,
-        20675
-      ],
-      "seconds": 38.8,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m1",
-      "arm": "C-class3d",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.8118,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 19330,
-          "true": 20000,
-          "precision": 0.9661,
-          "recall": 0.9337,
-          "fsc_truth_0.5_a": 4.49,
-          "fsc_truth_20_8": 0.9729,
-          "fsc_truth_8_5": 0.7893
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 20670,
-          "true": 20000,
-          "precision": 0.9359,
-          "recall": 0.9673,
-          "fsc_truth_0.5_a": 4.41,
-          "fsc_truth_20_8": 0.9754,
-          "fsc_truth_8_5": 0.8093
-        }
-      ],
-      "class_sizes": [
-        20670,
-        19330
-      ],
-      "seconds": 34.6,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m1",
-      "arm": "C-hetero",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0078,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 19550,
-          "true": 20000,
-          "precision": 0.5454,
-          "recall": 0.5331,
-          "fsc_truth_0.5_a": 5.33,
-          "fsc_truth_20_8": 0.9504,
-          "fsc_truth_8_5": 0.6575
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 20450,
-          "true": 20000,
-          "precision": 0.5434,
-          "recall": 0.5556,
-          "fsc_truth_0.5_a": 5.22,
-          "fsc_truth_20_8": 0.9505,
-          "fsc_truth_8_5": 0.6664
-        }
-      ],
-      "class_sizes": [
-        20450,
-        19550
-      ],
-      "seconds": 58.8,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m1",
-      "arm": "C-hetero",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0552,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 19198,
-          "true": 20000,
-          "precision": 0.6224,
-          "recall": 0.5974,
-          "fsc_truth_0.5_a": 5.22,
-          "fsc_truth_20_8": 0.953,
-          "fsc_truth_8_5": 0.6538
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 20802,
-          "true": 20000,
-          "precision": 0.6129,
-          "recall": 0.6375,
-          "fsc_truth_0.5_a": 5.22,
-          "fsc_truth_20_8": 0.9547,
-          "fsc_truth_8_5": 0.6736
-        }
-      ],
-      "class_sizes": [
-        19198,
-        20802
-      ],
-      "seconds": 69.4,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m1",
-      "arm": "C-hetero",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": -0.0,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 18707,
-          "true": 20000,
-          "precision": 0.5015,
-          "recall": 0.4691,
-          "fsc_truth_0.5_a": 5.33,
-          "fsc_truth_20_8": 0.9442,
-          "fsc_truth_8_5": 0.6442
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 21293,
-          "true": 20000,
-          "precision": 0.5013,
-          "recall": 0.5337,
-          "fsc_truth_0.5_a": 5.22,
-          "fsc_truth_20_8": 0.9515,
-          "fsc_truth_8_5": 0.6764
-        }
-      ],
-      "class_sizes": [
-        18707,
-        21293
-      ],
-      "seconds": 59.1,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m1",
-      "arm": "C-hetero-auto",
       "seed": 0,
       "n": 40000,
       "assigned": 40000,
@@ -3688,13 +2600,12 @@
         19306,
         20694
       ],
-      "seconds": 45.0,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 36.1,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m1",
-      "arm": "C-hetero-auto",
+      "arm": "C-class3d",
       "seed": 1,
       "n": 40000,
       "assigned": 40000,
@@ -3727,13 +2638,12 @@
         19325,
         20675
       ],
-      "seconds": 49.4,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 38.0,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m1",
-      "arm": "C-hetero-auto",
+      "arm": "C-class3d",
       "seed": 2,
       "n": 40000,
       "assigned": 40000,
@@ -3766,9 +2676,8 @@
         20670,
         19330
       ],
-      "seconds": 62.9,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 38.0,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m1",
@@ -4261,9 +3170,8 @@
         8432,
         31568
       ],
-      "seconds": 66.6,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 36.6,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m2",
@@ -4271,209 +3179,17 @@
       "seed": 1,
       "n": 40000,
       "assigned": 40000,
-      "ari": 0.8264,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 31564,
-          "true": 32000,
-          "precision": 0.9817,
-          "recall": 0.9683,
-          "fsc_truth_0.5_a": 4.27,
-          "fsc_truth_20_8": 0.9831,
-          "fsc_truth_8_5": 0.8592
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 8436,
-          "true": 8000,
-          "precision": 0.8799,
-          "recall": 0.9279,
-          "fsc_truth_0.5_a": 5.02,
-          "fsc_truth_20_8": 0.9467,
-          "fsc_truth_8_5": 0.6695
-        }
-      ],
-      "class_sizes": [
-        8436,
-        31564
-      ],
-      "seconds": 62.6,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m2",
-      "arm": "C-class3d",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.8273,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 31564,
-          "true": 32000,
-          "precision": 0.9818,
-          "recall": 0.9685,
-          "fsc_truth_0.5_a": 4.27,
-          "fsc_truth_20_8": 0.9832,
-          "fsc_truth_8_5": 0.8591
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 8436,
-          "true": 8000,
-          "precision": 0.8804,
-          "recall": 0.9284,
-          "fsc_truth_0.5_a": 5.02,
-          "fsc_truth_20_8": 0.9464,
-          "fsc_truth_8_5": 0.6697
-        }
-      ],
-      "class_sizes": [
-        31564,
-        8436
-      ],
-      "seconds": 54.0,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0024,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 19944,
-          "true": 32000,
-          "precision": 0.8253,
-          "recall": 0.5143,
-          "fsc_truth_0.5_a": 5.12,
-          "fsc_truth_20_8": 0.9586,
-          "fsc_truth_8_5": 0.6797
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 20056,
-          "true": 8000,
-          "precision": 0.2251,
-          "recall": 0.5644,
-          "fsc_truth_0.5_a": 5.12,
-          "fsc_truth_20_8": 0.9368,
-          "fsc_truth_8_5": 0.6692
-        }
-      ],
-      "class_sizes": [
-        20056,
-        19944
-      ],
-      "seconds": 62.1,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0103,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 20280,
-          "true": 32000,
-          "precision": 0.846,
-          "recall": 0.5362,
-          "fsc_truth_0.5_a": 5.12,
-          "fsc_truth_20_8": 0.9604,
-          "fsc_truth_8_5": 0.6895
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 19720,
-          "true": 8000,
-          "precision": 0.2473,
-          "recall": 0.6096,
-          "fsc_truth_0.5_a": 5.12,
-          "fsc_truth_20_8": 0.9375,
-          "fsc_truth_8_5": 0.6616
-        }
-      ],
-      "class_sizes": [
-        20280,
-        19720
-      ],
-      "seconds": 67.5,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": -0.0001,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 21228,
-          "true": 32000,
-          "precision": 0.7997,
-          "recall": 0.5305,
-          "fsc_truth_0.5_a": 5.12,
-          "fsc_truth_20_8": 0.9608,
-          "fsc_truth_8_5": 0.6947
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 18772,
-          "true": 8000,
-          "precision": 0.1996,
-          "recall": 0.4684,
-          "fsc_truth_0.5_a": 5.22,
-          "fsc_truth_20_8": 0.9296,
-          "fsc_truth_8_5": 0.6476
-        }
-      ],
-      "class_sizes": [
-        18772,
-        21228
-      ],
-      "seconds": 73.0,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero-auto",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.8281,
+      "ari": 0.8272,
       "states": [
         {
           "state": 0,
           "cls": 1,
           "size": 31568,
           "true": 32000,
-          "precision": 0.9819,
-          "recall": 0.9687,
+          "precision": 0.9818,
+          "recall": 0.9685,
           "fsc_truth_0.5_a": 4.27,
-          "fsc_truth_20_8": 0.9831,
+          "fsc_truth_20_8": 0.9832,
           "fsc_truth_8_5": 0.8593
         },
         {
@@ -4481,63 +3197,23 @@
           "cls": 0,
           "size": 8432,
           "true": 8000,
-          "precision": 0.881,
-          "recall": 0.9286,
+          "precision": 0.8806,
+          "recall": 0.9281,
           "fsc_truth_0.5_a": 5.02,
-          "fsc_truth_20_8": 0.9464,
-          "fsc_truth_8_5": 0.6692
+          "fsc_truth_20_8": 0.9466,
+          "fsc_truth_8_5": 0.6696
         }
       ],
       "class_sizes": [
         8432,
         31568
       ],
-      "seconds": 54.2,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 38.8,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m2",
-      "arm": "C-hetero-auto",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.8264,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 31564,
-          "true": 32000,
-          "precision": 0.9817,
-          "recall": 0.9683,
-          "fsc_truth_0.5_a": 4.27,
-          "fsc_truth_20_8": 0.9831,
-          "fsc_truth_8_5": 0.8592
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 8436,
-          "true": 8000,
-          "precision": 0.8799,
-          "recall": 0.9279,
-          "fsc_truth_0.5_a": 5.02,
-          "fsc_truth_20_8": 0.9467,
-          "fsc_truth_8_5": 0.6695
-        }
-      ],
-      "class_sizes": [
-        8436,
-        31564
-      ],
-      "seconds": 49.5,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero-auto",
+      "arm": "C-class3d",
       "seed": 2,
       "n": 40000,
       "assigned": 40000,
@@ -4570,9 +3246,8 @@
         31564,
         8436
       ],
-      "seconds": 48.4,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 38.2,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m2",
@@ -5065,9 +3740,8 @@
         2085,
         37915
       ],
-      "seconds": 196.6,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 47.0,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m3",
@@ -5104,9 +3778,8 @@
         2066,
         37934
       ],
-      "seconds": 216.7,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 50.1,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m3",
@@ -5143,240 +3816,8 @@
         37928,
         2072
       ],
-      "seconds": 242.4,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 19944,
-          "true": 38000,
-          "precision": 0.953,
-          "recall": 0.5002,
-          "fsc_truth_0.5_a": 4.83,
-          "fsc_truth_20_8": 0.9676,
-          "fsc_truth_8_5": 0.7406
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 20056,
-          "true": 2000,
-          "precision": 0.053,
-          "recall": 0.5315,
-          "fsc_truth_0.5_a": 4.92,
-          "fsc_truth_20_8": 0.9307,
-          "fsc_truth_8_5": 0.7137
-        }
-      ],
-      "class_sizes": [
-        20056,
-        19944
-      ],
-      "seconds": 60.9,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": -0.0001,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 19809,
-          "true": 38000,
-          "precision": 0.9554,
-          "recall": 0.498,
-          "fsc_truth_0.5_a": 4.83,
-          "fsc_truth_20_8": 0.9679,
-          "fsc_truth_8_5": 0.7385
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 20191,
-          "true": 2000,
-          "precision": 0.0553,
-          "recall": 0.558,
-          "fsc_truth_0.5_a": 4.83,
-          "fsc_truth_20_8": 0.9306,
-          "fsc_truth_8_5": 0.7177
-        }
-      ],
-      "class_sizes": [
-        19809,
-        20191
-      ],
-      "seconds": 59.1,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": -0.0002,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 21184,
-          "true": 38000,
-          "precision": 0.9493,
-          "recall": 0.5292,
-          "fsc_truth_0.5_a": 4.74,
-          "fsc_truth_20_8": 0.9694,
-          "fsc_truth_8_5": 0.7509
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 18816,
-          "true": 2000,
-          "precision": 0.0492,
-          "recall": 0.4625,
-          "fsc_truth_0.5_a": 5.02,
-          "fsc_truth_20_8": 0.9273,
-          "fsc_truth_8_5": 0.703
-        }
-      ],
-      "class_sizes": [
-        18816,
-        21184
-      ],
-      "seconds": 59.2,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero-auto",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.8251,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 37914,
-          "true": 38000,
-          "precision": 0.9929,
-          "recall": 0.9907,
-          "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9877,
-          "fsc_truth_8_5": 0.8937
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 2086,
-          "true": 2000,
-          "precision": 0.8303,
-          "recall": 0.866,
-          "fsc_truth_0.5_a": 6.56,
-          "fsc_truth_20_8": 0.8519,
-          "fsc_truth_8_5": 0.4237
-        }
-      ],
-      "class_sizes": [
-        2086,
-        37914
-      ],
-      "seconds": 70.2,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero-auto",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.8244,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 37934,
-          "true": 38000,
-          "precision": 0.9927,
-          "recall": 0.9909,
-          "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9877,
-          "fsc_truth_8_5": 0.8936
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 2066,
-          "true": 2000,
-          "precision": 0.8335,
-          "recall": 0.861,
-          "fsc_truth_0.5_a": 6.56,
-          "fsc_truth_20_8": 0.8511,
-          "fsc_truth_8_5": 0.4242
-        }
-      ],
-      "class_sizes": [
-        2066,
-        37934
-      ],
-      "seconds": 85.6,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero-auto",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.8156,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 37925,
-          "true": 38000,
-          "precision": 0.9924,
-          "recall": 0.9904,
-          "fsc_truth_0.5_a": 4.2,
-          "fsc_truth_20_8": 0.9877,
-          "fsc_truth_8_5": 0.8937
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 2075,
-          "true": 2000,
-          "precision": 0.8241,
-          "recall": 0.855,
-          "fsc_truth_0.5_a": 6.74,
-          "fsc_truth_20_8": 0.8511,
-          "fsc_truth_8_5": 0.4224
-        }
-      ],
-      "class_sizes": [
-        37925,
-        2075
-      ],
-      "seconds": 67.8,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 54.1,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m3",
@@ -5840,408 +4281,103 @@
       "seed": 0,
       "n": 40000,
       "assigned": 40000,
-      "ari": 0.6423,
+      "ari": 0.6411,
       "states": [
         {
           "state": 0,
           "cls": 2,
-          "size": 24370,
+          "size": 24359,
           "true": 24000,
           "precision": 0.9044,
-          "recall": 0.9184,
-          "fsc_truth_0.5_a": 4.34,
-          "fsc_truth_20_8": 0.9794,
-          "fsc_truth_8_5": 0.8391
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 12287,
-          "true": 12000,
-          "precision": 0.8188,
-          "recall": 0.8383,
-          "fsc_truth_0.5_a": 4.65,
-          "fsc_truth_20_8": 0.9606,
-          "fsc_truth_8_5": 0.7396
-        },
-        {
-          "state": 2,
-          "cls": 0,
-          "size": 3343,
-          "true": 4000,
-          "precision": 0.921,
-          "recall": 0.7698,
-          "fsc_truth_0.5_a": 6.4,
-          "fsc_truth_20_8": 0.8844,
-          "fsc_truth_8_5": 0.4923
-        }
-      ],
-      "class_sizes": [
-        3343,
-        12287,
-        24370
-      ],
-      "seconds": 95.6,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m4",
-      "arm": "C-class3d",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.644,
-      "states": [
-        {
-          "state": 0,
-          "cls": 0,
-          "size": 24330,
-          "true": 24000,
-          "precision": 0.9057,
-          "recall": 0.9182,
+          "recall": 0.918,
           "fsc_truth_0.5_a": 4.34,
           "fsc_truth_20_8": 0.9793,
           "fsc_truth_8_5": 0.8391
         },
         {
           "state": 1,
-          "cls": 2,
-          "size": 12350,
+          "cls": 1,
+          "size": 12309,
           "true": 12000,
-          "precision": 0.8176,
-          "recall": 0.8414,
+          "precision": 0.8172,
+          "recall": 0.8383,
           "fsc_truth_0.5_a": 4.57,
           "fsc_truth_20_8": 0.9608,
-          "fsc_truth_8_5": 0.7401
-        },
-        {
-          "state": 2,
-          "cls": 1,
-          "size": 3320,
-          "true": 4000,
-          "precision": 0.9247,
-          "recall": 0.7675,
-          "fsc_truth_0.5_a": 6.4,
-          "fsc_truth_20_8": 0.8848,
-          "fsc_truth_8_5": 0.491
-        }
-      ],
-      "class_sizes": [
-        24330,
-        3320,
-        12350
-      ],
-      "seconds": 93.4,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m4",
-      "arm": "C-class3d",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.6426,
-      "states": [
-        {
-          "state": 0,
-          "cls": 2,
-          "size": 24353,
-          "true": 24000,
-          "precision": 0.9048,
-          "recall": 0.9181,
-          "fsc_truth_0.5_a": 4.34,
-          "fsc_truth_20_8": 0.9794,
-          "fsc_truth_8_5": 0.8392
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 12288,
-          "true": 12000,
-          "precision": 0.8188,
-          "recall": 0.8384,
-          "fsc_truth_0.5_a": 4.57,
-          "fsc_truth_20_8": 0.9608,
-          "fsc_truth_8_5": 0.7386
+          "fsc_truth_8_5": 0.7399
         },
         {
           "state": 2,
           "cls": 0,
-          "size": 3359,
-          "true": 4000,
-          "precision": 0.9193,
-          "recall": 0.772,
-          "fsc_truth_0.5_a": 6.4,
-          "fsc_truth_20_8": 0.8855,
-          "fsc_truth_8_5": 0.4934
-        }
-      ],
-      "class_sizes": [
-        3359,
-        12288,
-        24353
-      ],
-      "seconds": 149.8,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0003,
-      "states": [
-        {
-          "state": 0,
-          "cls": 2,
-          "size": 13698,
-          "true": 24000,
-          "precision": 0.6112,
-          "recall": 0.3488,
-          "fsc_truth_0.5_a": 5.33,
-          "fsc_truth_20_8": 0.9377,
-          "fsc_truth_8_5": 0.6304
-        },
-        {
-          "state": 1,
-          "cls": 1,
-          "size": 13967,
-          "true": 12000,
-          "precision": 0.3239,
-          "recall": 0.377,
-          "fsc_truth_0.5_a": 5.33,
-          "fsc_truth_20_8": 0.9197,
-          "fsc_truth_8_5": 0.6155
-        },
-        {
-          "state": 2,
-          "cls": 0,
-          "size": 12335,
-          "true": 4000,
-          "precision": 0.0984,
-          "recall": 0.3035,
-          "fsc_truth_0.5_a": 5.45,
-          "fsc_truth_20_8": 0.9196,
-          "fsc_truth_8_5": 0.6041
-        }
-      ],
-      "class_sizes": [
-        12335,
-        13967,
-        13698
-      ],
-      "seconds": 76.5,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero",
-      "seed": 1,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.001,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 14360,
-          "true": 24000,
-          "precision": 0.6087,
-          "recall": 0.3642,
-          "fsc_truth_0.5_a": 5.33,
-          "fsc_truth_20_8": 0.9413,
-          "fsc_truth_8_5": 0.6388
-        },
-        {
-          "state": 1,
-          "cls": 2,
-          "size": 13576,
-          "true": 12000,
-          "precision": 0.3036,
-          "recall": 0.3435,
-          "fsc_truth_0.5_a": 5.45,
-          "fsc_truth_20_8": 0.9144,
-          "fsc_truth_8_5": 0.6159
-        },
-        {
-          "state": 2,
-          "cls": 0,
-          "size": 12064,
-          "true": 4000,
-          "precision": 0.1136,
-          "recall": 0.3425,
-          "fsc_truth_0.5_a": 5.57,
-          "fsc_truth_20_8": 0.918,
-          "fsc_truth_8_5": 0.5997
-        }
-      ],
-      "class_sizes": [
-        12064,
-        14360,
-        13576
-      ],
-      "seconds": 74.0,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero",
-      "seed": 2,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.0003,
-      "states": [
-        {
-          "state": 0,
-          "cls": 1,
-          "size": 14809,
-          "true": 24000,
-          "precision": 0.6056,
-          "recall": 0.3737,
-          "fsc_truth_0.5_a": 5.33,
-          "fsc_truth_20_8": 0.9451,
-          "fsc_truth_8_5": 0.6487
-        },
-        {
-          "state": 1,
-          "cls": 2,
-          "size": 13375,
-          "true": 12000,
-          "precision": 0.3055,
-          "recall": 0.3405,
-          "fsc_truth_0.5_a": 5.45,
-          "fsc_truth_20_8": 0.9139,
-          "fsc_truth_8_5": 0.6068
-        },
-        {
-          "state": 2,
-          "cls": 0,
-          "size": 11816,
-          "true": 4000,
-          "precision": 0.1012,
-          "recall": 0.299,
-          "fsc_truth_0.5_a": 5.57,
-          "fsc_truth_20_8": 0.9181,
-          "fsc_truth_8_5": 0.5949
-        }
-      ],
-      "class_sizes": [
-        11816,
-        14809,
-        13375
-      ],
-      "seconds": 74.1,
-      "hardware": "RTX PRO 4000 Blackwell"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero-auto",
-      "seed": 0,
-      "n": 40000,
-      "assigned": 40000,
-      "ari": 0.6415,
-      "states": [
-        {
-          "state": 0,
-          "cls": 2,
-          "size": 24343,
-          "true": 24000,
-          "precision": 0.9048,
-          "recall": 0.9177,
-          "fsc_truth_0.5_a": 4.34,
-          "fsc_truth_20_8": 0.9794,
-          "fsc_truth_8_5": 0.839
-        },
-        {
-          "state": 1,
-          "cls": 0,
-          "size": 12313,
-          "true": 12000,
-          "precision": 0.8171,
-          "recall": 0.8384,
-          "fsc_truth_0.5_a": 4.65,
-          "fsc_truth_20_8": 0.9608,
-          "fsc_truth_8_5": 0.7398
-        },
-        {
-          "state": 2,
-          "cls": 1,
-          "size": 3344,
+          "size": 3332,
           "true": 4000,
           "precision": 0.9208,
-          "recall": 0.7698,
+          "recall": 0.767,
           "fsc_truth_0.5_a": 6.4,
-          "fsc_truth_20_8": 0.8846,
-          "fsc_truth_8_5": 0.4924
+          "fsc_truth_20_8": 0.8842,
+          "fsc_truth_8_5": 0.4912
         }
       ],
       "class_sizes": [
-        12313,
-        3344,
-        24343
+        3332,
+        12309,
+        24359
       ],
-      "seconds": 79.1,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 65.0,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m4",
-      "arm": "C-hetero-auto",
+      "arm": "C-class3d",
       "seed": 1,
       "n": 40000,
       "assigned": 40000,
-      "ari": 0.644,
+      "ari": 0.6438,
       "states": [
         {
           "state": 0,
           "cls": 0,
-          "size": 24330,
+          "size": 24314,
           "true": 24000,
-          "precision": 0.9057,
-          "recall": 0.9182,
+          "precision": 0.9059,
+          "recall": 0.9177,
           "fsc_truth_0.5_a": 4.34,
           "fsc_truth_20_8": 0.9793,
-          "fsc_truth_8_5": 0.8391
+          "fsc_truth_8_5": 0.8389
         },
         {
           "state": 1,
           "cls": 2,
-          "size": 12350,
+          "size": 12371,
           "true": 12000,
-          "precision": 0.8176,
-          "recall": 0.8414,
-          "fsc_truth_0.5_a": 4.57,
-          "fsc_truth_20_8": 0.9608,
-          "fsc_truth_8_5": 0.7401
+          "precision": 0.8172,
+          "recall": 0.8425,
+          "fsc_truth_0.5_a": 4.65,
+          "fsc_truth_20_8": 0.961,
+          "fsc_truth_8_5": 0.7406
         },
         {
           "state": 2,
           "cls": 1,
-          "size": 3320,
+          "size": 3315,
           "true": 4000,
-          "precision": 0.9247,
-          "recall": 0.7675,
+          "precision": 0.9258,
+          "recall": 0.7672,
           "fsc_truth_0.5_a": 6.4,
-          "fsc_truth_20_8": 0.8848,
-          "fsc_truth_8_5": 0.491
+          "fsc_truth_20_8": 0.8851,
+          "fsc_truth_8_5": 0.4912
         }
       ],
       "class_sizes": [
-        24330,
-        3320,
-        12350
+        24314,
+        3315,
+        12371
       ],
-      "seconds": 77.4,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 60.0,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m4",
-      "arm": "C-hetero-auto",
+      "arm": "C-class3d",
       "seed": 2,
       "n": 40000,
       "assigned": 40000,
@@ -6286,9 +4422,8 @@
         12286,
         24356
       ],
-      "seconds": 72.0,
-      "hardware": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-      "version": "0.4.2-dev"
+      "seconds": 61.9,
+      "hardware": "NVIDIA RTX A6000"
     },
     {
       "case": "m4",
@@ -6901,52 +5036,14 @@
         2
       ],
       "ari_mean": 0.8296,
-      "ari_min": 0.8295,
+      "ari_min": 0.8294,
       "ari_max": 0.8299,
-      "ari_spread": 0.0004,
+      "ari_spread": 0.0005,
       "minority_state": 0,
-      "minority_recall_mean": 0.9156,
+      "minority_recall_mean": 0.9153,
       "minority_precision_mean": 0.9557,
-      "minority_fsc_8_5_mean": 0.9245,
-      "seconds_mean": 80.2,
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-hetero",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.6713,
-      "ari_min": 0.6282,
-      "ari_max": 0.7124,
-      "ari_spread": 0.0842,
-      "minority_state": 0,
-      "minority_recall_mean": 0.0343,
-      "minority_precision_mean": 0.0052,
-      "minority_fsc_8_5_mean": 0.2943,
-      "seconds_mean": 280.1
-    },
-    {
-      "case": "e10076",
-      "arm": "C-hetero-auto",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.8296,
-      "ari_min": 0.8295,
-      "ari_max": 0.8299,
-      "ari_spread": 0.0004,
-      "minority_state": 0,
-      "minority_recall_mean": 0.9156,
-      "minority_precision_mean": 0.9553,
-      "minority_fsc_8_5_mean": 0.9243,
-      "seconds_mean": 185.0,
-      "version": "0.4.2-dev"
+      "minority_fsc_8_5_mean": 0.9244,
+      "seconds_mean": 180.9
     },
     {
       "case": "e10076",
@@ -7028,53 +5125,15 @@
         1,
         2
       ],
-      "ari_mean": 0.6126,
+      "ari_mean": 0.6119,
       "ari_min": 0.6073,
-      "ari_max": 0.6169,
-      "ari_spread": 0.0096,
+      "ari_max": 0.615,
+      "ari_spread": 0.0077,
       "minority_state": 1,
-      "minority_recall_mean": 0.6263,
-      "minority_precision_mean": 0.7636,
-      "minority_fsc_8_5_mean": 0.4825,
-      "seconds_mean": 70.8,
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.0002,
-      "ari_min": -0.0003,
-      "ari_max": 0.0008,
-      "ari_spread": 0.0011,
-      "minority_state": 1,
-      "minority_recall_mean": 0.4949,
-      "minority_precision_mean": 0.1015,
-      "minority_fsc_8_5_mean": 0.6683,
-      "seconds_mean": 97.6
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero-auto",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.6108,
-      "ari_min": 0.6073,
-      "ari_max": 0.6128,
-      "ari_spread": 0.0055,
-      "minority_state": 1,
-      "minority_recall_mean": 0.6239,
-      "minority_precision_mean": 0.7632,
-      "minority_fsc_8_5_mean": 0.4811,
-      "seconds_mean": 65.6,
-      "version": "0.4.2-dev"
+      "minority_recall_mean": 0.625,
+      "minority_precision_mean": 0.7639,
+      "minority_fsc_8_5_mean": 0.4812,
+      "seconds_mean": 49.9
     },
     {
       "case": "h1",
@@ -7164,45 +5223,7 @@
       "minority_recall_mean": 0.8172,
       "minority_precision_mean": 0.8221,
       "minority_fsc_8_5_mean": 0.4046,
-      "seconds_mean": 174.9,
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.0004,
-      "ari_min": 0.0,
-      "ari_max": 0.0006,
-      "ari_spread": 0.0006,
-      "minority_state": 1,
-      "minority_recall_mean": 0.5475,
-      "minority_precision_mean": 0.0556,
-      "minority_fsc_8_5_mean": 0.6825,
-      "seconds_mean": 94.4
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero-auto",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.7943,
-      "ari_min": 0.7942,
-      "ari_max": 0.7944,
-      "ari_spread": 0.0002,
-      "minority_state": 1,
-      "minority_recall_mean": 0.8173,
-      "minority_precision_mean": 0.8223,
-      "minority_fsc_8_5_mean": 0.4047,
-      "seconds_mean": 97.7,
-      "version": "0.4.2-dev"
+      "seconds_mean": 54.4
     },
     {
       "case": "h2",
@@ -7289,48 +5310,10 @@
       "ari_max": 0.0,
       "ari_spread": 0.0,
       "minority_state": 0,
-      "minority_recall_mean": 0.8916,
+      "minority_recall_mean": 0.8921,
       "minority_precision_mean": 1.0,
-      "minority_fsc_8_5_mean": 0.8818,
-      "seconds_mean": 185.1,
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m0",
-      "arm": "C-hetero",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.0,
-      "ari_min": 0.0,
-      "ari_max": 0.0,
-      "ari_spread": 0.0,
-      "minority_state": 0,
-      "minority_recall_mean": 0.5118,
-      "minority_precision_mean": 1.0,
-      "minority_fsc_8_5_mean": 0.7145,
-      "seconds_mean": 60.9
-    },
-    {
-      "case": "m0",
-      "arm": "C-hetero-auto",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.0,
-      "ari_min": 0.0,
-      "ari_max": 0.0,
-      "ari_spread": 0.0,
-      "minority_state": 0,
-      "minority_recall_mean": 0.8806,
-      "minority_precision_mean": 1.0,
-      "minority_fsc_8_5_mean": 0.8803,
-      "seconds_mean": 94.3,
-      "version": "0.4.2-dev"
+      "minority_fsc_8_5_mean": 0.8814,
+      "seconds_mean": 100.3
     },
     {
       "case": "m1",
@@ -7348,45 +5331,7 @@
       "minority_recall_mean": 0.9332,
       "minority_precision_mean": 0.966,
       "minority_fsc_8_5_mean": 0.789,
-      "seconds_mean": 35.3,
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m1",
-      "arm": "C-hetero",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.021,
-      "ari_min": -0.0,
-      "ari_max": 0.0552,
-      "ari_spread": 0.0552,
-      "minority_state": 0,
-      "minority_recall_mean": 0.5332,
-      "minority_precision_mean": 0.5564,
-      "minority_fsc_8_5_mean": 0.6518,
-      "seconds_mean": 62.4
-    },
-    {
-      "case": "m1",
-      "arm": "C-hetero-auto",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.8106,
-      "ari_min": 0.8095,
-      "ari_max": 0.8118,
-      "ari_spread": 0.0023,
-      "minority_state": 0,
-      "minority_recall_mean": 0.9332,
-      "minority_precision_mean": 0.966,
-      "minority_fsc_8_5_mean": 0.789,
-      "seconds_mean": 52.4,
-      "version": "0.4.2-dev"
+      "seconds_mean": 37.4
     },
     {
       "case": "m1",
@@ -7468,53 +5413,15 @@
         1,
         2
       ],
-      "ari_mean": 0.8273,
-      "ari_min": 0.8264,
+      "ari_mean": 0.8275,
+      "ari_min": 0.8272,
       "ari_max": 0.8281,
-      "ari_spread": 0.0017,
+      "ari_spread": 0.0009,
       "minority_state": 1,
-      "minority_recall_mean": 0.9283,
-      "minority_precision_mean": 0.8804,
+      "minority_recall_mean": 0.9284,
+      "minority_precision_mean": 0.8807,
       "minority_fsc_8_5_mean": 0.6695,
-      "seconds_mean": 61.1,
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.0042,
-      "ari_min": -0.0001,
-      "ari_max": 0.0103,
-      "ari_spread": 0.0104,
-      "minority_state": 1,
-      "minority_recall_mean": 0.5475,
-      "minority_precision_mean": 0.224,
-      "minority_fsc_8_5_mean": 0.6595,
-      "seconds_mean": 67.5
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero-auto",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.8273,
-      "ari_min": 0.8264,
-      "ari_max": 0.8281,
-      "ari_spread": 0.0017,
-      "minority_state": 1,
-      "minority_recall_mean": 0.9283,
-      "minority_precision_mean": 0.8804,
-      "minority_fsc_8_5_mean": 0.6695,
-      "seconds_mean": 50.7,
-      "version": "0.4.2-dev"
+      "seconds_mean": 37.9
     },
     {
       "case": "m2",
@@ -7604,45 +5511,7 @@
       "minority_recall_mean": 0.8608,
       "minority_precision_mean": 0.83,
       "minority_fsc_8_5_mean": 0.4234,
-      "seconds_mean": 218.6,
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": -0.0001,
-      "ari_min": -0.0002,
-      "ari_max": 0.0,
-      "ari_spread": 0.0002,
-      "minority_state": 1,
-      "minority_recall_mean": 0.5173,
-      "minority_precision_mean": 0.0525,
-      "minority_fsc_8_5_mean": 0.7115,
-      "seconds_mean": 59.7
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero-auto",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.8217,
-      "ari_min": 0.8156,
-      "ari_max": 0.8251,
-      "ari_spread": 0.0095,
-      "minority_state": 1,
-      "minority_recall_mean": 0.8607,
-      "minority_precision_mean": 0.8293,
-      "minority_fsc_8_5_mean": 0.4234,
-      "seconds_mean": 74.5,
-      "version": "0.4.2-dev"
+      "seconds_mean": 50.4
     },
     {
       "case": "m3",
@@ -7724,53 +5593,15 @@
         1,
         2
       ],
-      "ari_mean": 0.643,
-      "ari_min": 0.6423,
-      "ari_max": 0.644,
-      "ari_spread": 0.0017,
+      "ari_mean": 0.6427,
+      "ari_min": 0.6411,
+      "ari_max": 0.6438,
+      "ari_spread": 0.0027,
       "minority_state": 2,
-      "minority_recall_mean": 0.7698,
-      "minority_precision_mean": 0.9217,
-      "minority_fsc_8_5_mean": 0.4922,
-      "seconds_mean": 112.9,
-      "version": "0.4.2-dev"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.0005,
-      "ari_min": 0.0003,
-      "ari_max": 0.001,
-      "ari_spread": 0.0007,
-      "minority_state": 2,
-      "minority_recall_mean": 0.315,
-      "minority_precision_mean": 0.1044,
-      "minority_fsc_8_5_mean": 0.5996,
-      "seconds_mean": 74.9
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero-auto",
-      "seeds": [
-        0,
-        1,
-        2
-      ],
-      "ari_mean": 0.6429,
-      "ari_min": 0.6415,
-      "ari_max": 0.644,
-      "ari_spread": 0.0025,
-      "minority_state": 2,
-      "minority_recall_mean": 0.7697,
-      "minority_precision_mean": 0.9216,
-      "minority_fsc_8_5_mean": 0.4922,
-      "seconds_mean": 76.2,
-      "version": "0.4.2-dev"
+      "minority_recall_mean": 0.7687,
+      "minority_precision_mean": 0.922,
+      "minority_fsc_8_5_mean": 0.4919,
+      "seconds_mean": 62.3
     },
     {
       "case": "m4",
@@ -7848,318 +5679,6 @@
   "verdicts": [
     {
       "case": "e10076",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "all",
-      "best": "R-noalign",
-      "celeris": 0.6713,
-      "external": 0.7786,
-      "diff": -0.1073,
-      "spread": 0.0969,
-      "verdict": "behind"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.6713,
-      "external": 0.7184,
-      "diff": -0.0471,
-      "spread": 0.1082,
-      "verdict": "level"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-hetero",
-      "metric": "minority_recall",
-      "scope": "all",
-      "best": "S-class3d",
-      "celeris": 0.0343,
-      "external": 0.6184,
-      "diff": -0.5841,
-      "spread": 0.9171,
-      "verdict": "level"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-hetero",
-      "metric": "minority_recall",
-      "scope": "same_kind",
-      "best": "R-align",
-      "celeris": 0.0343,
-      "external": 0.4099,
-      "diff": -0.3756,
-      "spread": 0.2008,
-      "verdict": "behind"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "all",
-      "best": "S-class3d",
-      "celeris": 0.0002,
-      "external": 0.0977,
-      "diff": -0.0975,
-      "spread": 0.0184,
-      "verdict": "behind"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.0002,
-      "external": 0.0013,
-      "diff": -0.0011,
-      "spread": 0.0027,
-      "verdict": "level"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero",
-      "metric": "minority_recall",
-      "scope": "all",
-      "best": "S-class3d",
-      "celeris": 0.4949,
-      "external": 0.8621,
-      "diff": -0.3672,
-      "spread": 0.0562,
-      "verdict": "behind"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero",
-      "metric": "minority_recall",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.4949,
-      "external": 0.5004,
-      "diff": -0.0055,
-      "spread": 0.0728,
-      "verdict": "level"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "all",
-      "best": "S-hetero",
-      "celeris": 0.0004,
-      "external": 0.0009,
-      "diff": -0.0005,
-      "spread": 0.0025,
-      "verdict": "level"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.0004,
-      "external": 0.0009,
-      "diff": -0.0005,
-      "spread": 0.0025,
-      "verdict": "level"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero",
-      "metric": "minority_recall",
-      "scope": "all",
-      "best": "S-hetero",
-      "celeris": 0.5475,
-      "external": 0.5665,
-      "diff": -0.019,
-      "spread": 0.25,
-      "verdict": "level"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero",
-      "metric": "minority_recall",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.5475,
-      "external": 0.5665,
-      "diff": -0.019,
-      "spread": 0.25,
-      "verdict": "level"
-    },
-    {
-      "case": "m1",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "all",
-      "best": "S-class3d",
-      "celeris": 0.021,
-      "external": 0.8072,
-      "diff": -0.7862,
-      "spread": 0.0552,
-      "verdict": "behind"
-    },
-    {
-      "case": "m1",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.021,
-      "external": 0.5165,
-      "diff": -0.4955,
-      "spread": 0.091,
-      "verdict": "behind"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "all",
-      "best": "R-noalign",
-      "celeris": 0.0042,
-      "external": 0.7654,
-      "diff": -0.7612,
-      "spread": 0.0112,
-      "verdict": "behind"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.0042,
-      "external": 0.1233,
-      "diff": -0.1191,
-      "spread": 0.1152,
-      "verdict": "behind"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero",
-      "metric": "minority_recall",
-      "scope": "all",
-      "best": "S-class3d",
-      "celeris": 0.5475,
-      "external": 0.9524,
-      "diff": -0.4049,
-      "spread": 0.1412,
-      "verdict": "behind"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero",
-      "metric": "minority_recall",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.5475,
-      "external": 0.9101,
-      "diff": -0.3626,
-      "spread": 0.1412,
-      "verdict": "behind"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "all",
-      "best": "R-noalign",
-      "celeris": -0.0001,
-      "external": 0.3366,
-      "diff": -0.3367,
-      "spread": 0.5189,
-      "verdict": "level"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": -0.0001,
-      "external": 0.0025,
-      "diff": -0.0026,
-      "spread": 0.0047,
-      "verdict": "level"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero",
-      "metric": "minority_recall",
-      "scope": "all",
-      "best": "S-hetero",
-      "celeris": 0.5173,
-      "external": 0.6593,
-      "diff": -0.142,
-      "spread": 0.2035,
-      "verdict": "level"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero",
-      "metric": "minority_recall",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.5173,
-      "external": 0.6593,
-      "diff": -0.142,
-      "spread": 0.2035,
-      "verdict": "level"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "all",
-      "best": "R-noalign",
-      "celeris": 0.0005,
-      "external": 0.3441,
-      "diff": -0.3436,
-      "spread": 0.3208,
-      "verdict": "behind"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "R-align",
-      "celeris": 0.0005,
-      "external": 0.0483,
-      "diff": -0.0478,
-      "spread": 0.0162,
-      "verdict": "behind"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero",
-      "metric": "minority_recall",
-      "scope": "all",
-      "best": "S-class3d",
-      "celeris": 0.315,
-      "external": 0.5367,
-      "diff": -0.2217,
-      "spread": 0.4943,
-      "verdict": "level"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero",
-      "metric": "minority_recall",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.315,
-      "external": 0.3451,
-      "diff": -0.0301,
-      "spread": 0.1563,
-      "verdict": "level"
-    },
-    {
-      "case": "e10076",
       "arm": "C-class3d",
       "metric": "ari",
       "scope": "all",
@@ -8188,9 +5707,9 @@
       "metric": "minority_recall",
       "scope": "all",
       "best": "S-class3d",
-      "celeris": 0.9156,
+      "celeris": 0.9153,
       "external": 0.6184,
-      "diff": 0.2972,
+      "diff": 0.2969,
       "spread": 0.9171,
       "verdict": "level"
     },
@@ -8200,69 +5719,21 @@
       "metric": "minority_recall",
       "scope": "same_kind",
       "best": "S-class3d",
-      "celeris": 0.9156,
+      "celeris": 0.9153,
       "external": 0.6184,
-      "diff": 0.2972,
+      "diff": 0.2969,
       "spread": 0.9171,
       "verdict": "level"
     },
     {
-      "case": "e10076",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "all",
-      "best": "R-noalign",
-      "celeris": 0.8296,
-      "external": 0.7786,
-      "diff": 0.051,
-      "spread": 0.0969,
-      "verdict": "level"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.8296,
-      "external": 0.7184,
-      "diff": 0.1112,
-      "spread": 0.1082,
-      "verdict": "ahead"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-hetero-auto",
-      "metric": "minority_recall",
-      "scope": "all",
-      "best": "S-class3d",
-      "celeris": 0.9156,
-      "external": 0.6184,
-      "diff": 0.2972,
-      "spread": 0.9171,
-      "verdict": "level"
-    },
-    {
-      "case": "e10076",
-      "arm": "C-hetero-auto",
-      "metric": "minority_recall",
-      "scope": "same_kind",
-      "best": "R-align",
-      "celeris": 0.9156,
-      "external": 0.4099,
-      "diff": 0.5057,
-      "spread": 0.2008,
-      "verdict": "ahead"
-    },
-    {
       "case": "h1",
       "arm": "C-class3d",
       "metric": "ari",
       "scope": "all",
       "best": "S-class3d",
-      "celeris": 0.6126,
+      "celeris": 0.6119,
       "external": 0.0977,
-      "diff": 0.5149,
+      "diff": 0.5142,
       "spread": 0.0184,
       "verdict": "ahead"
     },
@@ -8272,9 +5743,9 @@
       "metric": "ari",
       "scope": "same_kind",
       "best": "S-class3d",
-      "celeris": 0.6126,
+      "celeris": 0.6119,
       "external": 0.0977,
-      "diff": 0.5149,
+      "diff": 0.5142,
       "spread": 0.0184,
       "verdict": "ahead"
     },
@@ -8284,9 +5755,9 @@
       "metric": "minority_recall",
       "scope": "all",
       "best": "S-class3d",
-      "celeris": 0.6263,
+      "celeris": 0.625,
       "external": 0.8621,
-      "diff": -0.2358,
+      "diff": -0.2371,
       "spread": 0.014,
       "verdict": "behind"
     },
@@ -8296,59 +5767,11 @@
       "metric": "minority_recall",
       "scope": "same_kind",
       "best": "S-class3d",
-      "celeris": 0.6263,
+      "celeris": 0.625,
       "external": 0.8621,
-      "diff": -0.2358,
+      "diff": -0.2371,
       "spread": 0.014,
       "verdict": "behind"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "all",
-      "best": "S-class3d",
-      "celeris": 0.6108,
-      "external": 0.0977,
-      "diff": 0.5131,
-      "spread": 0.0184,
-      "verdict": "ahead"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.6108,
-      "external": 0.0013,
-      "diff": 0.6095,
-      "spread": 0.0055,
-      "verdict": "ahead"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero-auto",
-      "metric": "minority_recall",
-      "scope": "all",
-      "best": "S-class3d",
-      "celeris": 0.6239,
-      "external": 0.8621,
-      "diff": -0.2382,
-      "spread": 0.014,
-      "verdict": "behind"
-    },
-    {
-      "case": "h1",
-      "arm": "C-hetero-auto",
-      "metric": "minority_recall",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.6239,
-      "external": 0.5004,
-      "diff": 0.1235,
-      "spread": 0.0728,
-      "verdict": "ahead"
     },
     {
       "case": "h2",
@@ -8399,54 +5822,6 @@
       "verdict": "ahead"
     },
     {
-      "case": "h2",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "all",
-      "best": "S-hetero",
-      "celeris": 0.7943,
-      "external": 0.0009,
-      "diff": 0.7934,
-      "spread": 0.0025,
-      "verdict": "ahead"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.7943,
-      "external": 0.0009,
-      "diff": 0.7934,
-      "spread": 0.0025,
-      "verdict": "ahead"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero-auto",
-      "metric": "minority_recall",
-      "scope": "all",
-      "best": "S-hetero",
-      "celeris": 0.8173,
-      "external": 0.5665,
-      "diff": 0.2508,
-      "spread": 0.25,
-      "verdict": "ahead"
-    },
-    {
-      "case": "h2",
-      "arm": "C-hetero-auto",
-      "metric": "minority_recall",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.8173,
-      "external": 0.5665,
-      "diff": 0.2508,
-      "spread": 0.25,
-      "verdict": "ahead"
-    },
-    {
       "case": "m1",
       "arm": "C-class3d",
       "metric": "ari",
@@ -8471,38 +5846,14 @@
       "verdict": "level"
     },
     {
-      "case": "m1",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "all",
-      "best": "S-class3d",
-      "celeris": 0.8106,
-      "external": 0.8072,
-      "diff": 0.0034,
-      "spread": 0.0043,
-      "verdict": "level"
-    },
-    {
-      "case": "m1",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.8106,
-      "external": 0.5165,
-      "diff": 0.2941,
-      "spread": 0.091,
-      "verdict": "ahead"
-    },
-    {
       "case": "m2",
       "arm": "C-class3d",
       "metric": "ari",
       "scope": "all",
       "best": "R-noalign",
-      "celeris": 0.8273,
+      "celeris": 0.8275,
       "external": 0.7654,
-      "diff": 0.0619,
+      "diff": 0.0621,
       "spread": 0.0112,
       "verdict": "ahead"
     },
@@ -8512,9 +5863,9 @@
       "metric": "ari",
       "scope": "same_kind",
       "best": "R-noalign",
-      "celeris": 0.8273,
+      "celeris": 0.8275,
       "external": 0.7654,
-      "diff": 0.0619,
+      "diff": 0.0621,
       "spread": 0.0112,
       "verdict": "ahead"
     },
@@ -8524,9 +5875,9 @@
       "metric": "minority_recall",
       "scope": "all",
       "best": "S-class3d",
-      "celeris": 0.9283,
+      "celeris": 0.9284,
       "external": 0.9524,
-      "diff": -0.0241,
+      "diff": -0.024,
       "spread": 0.0031,
       "verdict": "behind"
     },
@@ -8536,59 +5887,11 @@
       "metric": "minority_recall",
       "scope": "same_kind",
       "best": "S-class3d",
-      "celeris": 0.9283,
+      "celeris": 0.9284,
       "external": 0.9524,
-      "diff": -0.0241,
+      "diff": -0.024,
       "spread": 0.0031,
       "verdict": "behind"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "all",
-      "best": "R-noalign",
-      "celeris": 0.8273,
-      "external": 0.7654,
-      "diff": 0.0619,
-      "spread": 0.0112,
-      "verdict": "ahead"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.8273,
-      "external": 0.1233,
-      "diff": 0.704,
-      "spread": 0.1152,
-      "verdict": "ahead"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero-auto",
-      "metric": "minority_recall",
-      "scope": "all",
-      "best": "S-class3d",
-      "celeris": 0.9283,
-      "external": 0.9524,
-      "diff": -0.0241,
-      "spread": 0.0031,
-      "verdict": "behind"
-    },
-    {
-      "case": "m2",
-      "arm": "C-hetero-auto",
-      "metric": "minority_recall",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.9283,
-      "external": 0.9101,
-      "diff": 0.0182,
-      "spread": 0.0507,
-      "verdict": "level"
     },
     {
       "case": "m3",
@@ -8639,62 +5942,14 @@
       "verdict": "ahead"
     },
     {
-      "case": "m3",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "all",
-      "best": "R-noalign",
-      "celeris": 0.8217,
-      "external": 0.3366,
-      "diff": 0.4851,
-      "spread": 0.5189,
-      "verdict": "level"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.8217,
-      "external": 0.0025,
-      "diff": 0.8192,
-      "spread": 0.0095,
-      "verdict": "ahead"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero-auto",
-      "metric": "minority_recall",
-      "scope": "all",
-      "best": "S-hetero",
-      "celeris": 0.8607,
-      "external": 0.6593,
-      "diff": 0.2014,
-      "spread": 0.2035,
-      "verdict": "level"
-    },
-    {
-      "case": "m3",
-      "arm": "C-hetero-auto",
-      "metric": "minority_recall",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.8607,
-      "external": 0.6593,
-      "diff": 0.2014,
-      "spread": 0.2035,
-      "verdict": "level"
-    },
-    {
       "case": "m4",
       "arm": "C-class3d",
       "metric": "ari",
       "scope": "all",
       "best": "R-noalign",
-      "celeris": 0.643,
+      "celeris": 0.6427,
       "external": 0.3441,
-      "diff": 0.2989,
+      "diff": 0.2986,
       "spread": 0.3208,
       "verdict": "level"
     },
@@ -8704,9 +5959,9 @@
       "metric": "ari",
       "scope": "same_kind",
       "best": "R-noalign",
-      "celeris": 0.643,
+      "celeris": 0.6427,
       "external": 0.3441,
-      "diff": 0.2989,
+      "diff": 0.2986,
       "spread": 0.3208,
       "verdict": "level"
     },
@@ -8716,9 +5971,9 @@
       "metric": "minority_recall",
       "scope": "all",
       "best": "S-class3d",
-      "celeris": 0.7698,
+      "celeris": 0.7687,
       "external": 0.5367,
-      "diff": 0.2331,
+      "diff": 0.232,
       "spread": 0.4943,
       "verdict": "level"
     },
@@ -8728,402 +5983,1700 @@
       "metric": "minority_recall",
       "scope": "same_kind",
       "best": "S-class3d",
-      "celeris": 0.7698,
+      "celeris": 0.7687,
       "external": 0.5367,
-      "diff": 0.2331,
+      "diff": 0.232,
       "spread": 0.4943,
       "verdict": "level"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "all",
-      "best": "R-noalign",
-      "celeris": 0.6429,
-      "external": 0.3441,
-      "diff": 0.2988,
-      "spread": 0.3208,
-      "verdict": "level"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero-auto",
-      "metric": "ari",
-      "scope": "same_kind",
-      "best": "R-align",
-      "celeris": 0.6429,
-      "external": 0.0483,
-      "diff": 0.5946,
-      "spread": 0.0162,
-      "verdict": "ahead"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero-auto",
-      "metric": "minority_recall",
-      "scope": "all",
-      "best": "S-class3d",
-      "celeris": 0.7697,
-      "external": 0.5367,
-      "diff": 0.233,
-      "spread": 0.4943,
-      "verdict": "level"
-    },
-    {
-      "case": "m4",
-      "arm": "C-hetero-auto",
-      "metric": "minority_recall",
-      "scope": "same_kind",
-      "best": "S-hetero",
-      "celeris": 0.7697,
-      "external": 0.3451,
-      "diff": 0.4246,
-      "spread": 0.1563,
-      "verdict": "ahead"
     }
   ],
-  "protocol_commit": "52b3248d",
-  "harness_commit": "942567c2",
-  "cases": {
-    "e10076": {
+  "class3d_runs": [
+    {
       "case": "e10076",
-      "n": 80511,
-      "counts": [
-        1449,
-        9041,
-        19815,
-        20412,
-        29794
+      "seed": 0,
+      "ari": 0.8294,
+      "minority_state": 0,
+      "minority_recall": 0.9165,
+      "minority_precision": 0.9499,
+      "class_sizes": [
+        20087,
+        20654,
+        27493,
+        10877,
+        1398
       ],
-      "populations": [
-        0.018,
-        0.1123,
-        0.2461,
-        0.2535,
-        0.3701
-      ],
-      "states": [
-        "major_0",
-        "major_1",
-        "major_2",
-        "major_3",
-        "major_4"
-      ],
-      "box": 128,
-      "apix": 3.275,
-      "box_from": 320
+      "job_seconds": 180.4,
+      "call_wall_s": 198,
+      "class_map_box_px": 128,
+      "class_map_apix": 3.275,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 7662,
+      "gpu_mem_card_max_mib": 7670,
+      "check": {
+        "pairs": [
+          {
+            "cls": 3,
+            "r": 0.691,
+            "share_half1": 0.2712,
+            "share_half2": 0.3425,
+            "null_r": 0.007,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.793,
+            "share_half1": 0.2495,
+            "share_half2": 0.2593,
+            "null_r": 0.0,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 1,
+            "r": 0.779,
+            "share_half1": 0.2508,
+            "share_half2": 0.2478,
+            "null_r": -0.003,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 4,
+            "r": 0.774,
+            "share_half1": 0.1324,
+            "share_half2": 0.1329,
+            "null_r": 0.014,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 4,
+        "classes_half1": 5,
+        "classes_half2": 5,
+        "weak": 0,
+        "null_rms": 0.008,
+        "one_difference": false,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.779,
+            "share_half1": 0.2508,
+            "share_half2": 0.2478,
+            "null_r": -0.003,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.793,
+            "share_half1": 0.2495,
+            "share_half2": 0.2593,
+            "null_r": 0.0,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 3,
+            "r": 0.691,
+            "share_half1": 0.2712,
+            "share_half2": 0.3425,
+            "null_r": 0.007,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 4,
+            "r": 0.774,
+            "share_half1": 0.1324,
+            "share_half2": 0.1329,
+            "null_r": 0.014,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 5,
+            "r": null,
+            "verdict": "no pair in half set 1"
+          }
+        ],
+        "seconds": 95.8
+      },
+      "check_text": "4 of 4 pairs reproduced (r 0.691 / 0.793 / 0.779 / 0.774; 5 classes per half)"
     },
-    "h1": {
-      "mix": "h1",
-      "states": [
-        "present",
-        "hinged"
-      ],
-      "k": 2,
-      "populations": [
-        0.9,
-        0.1
-      ],
-      "counts": [
-        36000,
-        4000
-      ],
-      "n": 40000,
-      "snr": 0.01,
-      "seed": 5,
-      "box": 128,
-      "apix": 2.0,
-      "b_env": 50.0,
-      "oracle_accuracy_full": 0.9684,
-      "oracle_accuracy_8a": 0.9662,
-      "oracle_recall_8a": [
-        0.9892,
-        0.7592
-      ]
-    },
-    "h2": {
-      "mix": "h2",
-      "states": [
-        "absent",
-        "present"
-      ],
-      "k": 2,
-      "populations": [
-        0.95,
-        0.05
-      ],
-      "counts": [
-        38000,
-        2000
-      ],
-      "n": 40000,
-      "snr": 0.01,
-      "seed": 6,
-      "box": 128,
-      "apix": 2.0,
-      "b_env": 50.0,
-      "oracle_accuracy_full": 0.9905,
-      "oracle_accuracy_8a": 0.9897,
-      "oracle_recall_8a": [
-        0.9967,
-        0.858
-      ]
-    },
-    "m0": {
-      "mix": "m0",
-      "states": [
-        "absent"
-      ],
-      "k": 2,
-      "populations": [
-        1.0
-      ],
-      "counts": [
-        40000
-      ],
-      "n": 40000,
-      "snr": 0.01,
-      "seed": 7,
-      "box": 128,
-      "apix": 2.0,
-      "b_env": 50.0,
-      "oracle_accuracy_full": 1.0,
-      "oracle_accuracy_8a": 1.0,
-      "oracle_recall_8a": [
-        1.0
-      ]
-    },
-    "m1": {
-      "mix": "m1",
-      "states": [
-        "absent",
-        "present"
-      ],
-      "populations": [
-        0.5,
-        0.5
-      ],
-      "counts": [
-        20000,
-        20000
-      ],
-      "n": 40000,
-      "snr": 0.01,
+    {
+      "case": "e10076",
       "seed": 1,
-      "box": 128,
-      "apix": 2.0,
-      "b_env": 50.0,
-      "oracle_accuracy_full": 0.9643,
-      "oracle_accuracy_8a": 0.9622,
-      "oracle_recall_8a": [
-        0.9611,
-        0.9633
-      ]
+      "ari": 0.8299,
+      "minority_state": 0,
+      "minority_recall": 0.913,
+      "minority_precision": 0.9707,
+      "class_sizes": [
+        10918,
+        20612,
+        20077,
+        27539,
+        1363
+      ],
+      "job_seconds": 180.8,
+      "call_wall_s": 187,
+      "class_map_box_px": 128,
+      "class_map_apix": 3.275,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 7702,
+      "gpu_mem_card_max_mib": 7710,
+      "check": {
+        "pairs": [
+          {
+            "cls": 4,
+            "r": 0.654,
+            "share_half1": 0.2604,
+            "share_half2": 0.3452,
+            "null_r": 0.011,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 3,
+            "r": 0.781,
+            "share_half1": 0.2496,
+            "share_half2": 0.2479,
+            "null_r": 0.002,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.681,
+            "share_half1": 0.2494,
+            "share_half2": 0.1607,
+            "null_r": -0.005,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 1,
+            "r": 0.775,
+            "share_half1": 0.1327,
+            "share_half2": 0.1277,
+            "null_r": 0.015,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 4,
+        "classes_half1": 5,
+        "classes_half2": 5,
+        "weak": 0,
+        "null_rms": 0.01,
+        "one_difference": false,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.775,
+            "share_half1": 0.1327,
+            "share_half2": 0.1277,
+            "null_r": 0.015,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.681,
+            "share_half1": 0.2494,
+            "share_half2": 0.1607,
+            "null_r": -0.005,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 3,
+            "r": 0.781,
+            "share_half1": 0.2496,
+            "share_half2": 0.2479,
+            "null_r": 0.002,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 4,
+            "r": 0.654,
+            "share_half1": 0.2604,
+            "share_half2": 0.3452,
+            "null_r": 0.011,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 5,
+            "r": null,
+            "verdict": "no pair in half set 1"
+          }
+        ],
+        "seconds": 95.5
+      },
+      "check_text": "4 of 4 pairs reproduced (r 0.654 / 0.781 / 0.681 / 0.775; 5 classes per half)"
     },
-    "m2": {
-      "mix": "m2",
-      "states": [
-        "absent",
-        "present"
-      ],
-      "populations": [
-        0.8,
-        0.2
-      ],
-      "counts": [
-        32000,
-        8000
-      ],
-      "n": 40000,
-      "snr": 0.01,
+    {
+      "case": "e10076",
       "seed": 2,
-      "box": 128,
-      "apix": 2.0,
-      "b_env": 50.0,
-      "oracle_accuracy_full": 0.9745,
-      "oracle_accuracy_8a": 0.9731,
-      "oracle_recall_8a": [
-        0.9859,
-        0.9219
-      ]
+      "ari": 0.8295,
+      "minority_state": 0,
+      "minority_recall": 0.9165,
+      "minority_precision": 0.9465,
+      "class_sizes": [
+        20635,
+        20099,
+        1403,
+        10889,
+        27483
+      ],
+      "job_seconds": 181.4,
+      "call_wall_s": 187,
+      "class_map_box_px": 128,
+      "class_map_apix": 3.275,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 7662,
+      "gpu_mem_card_max_mib": 7670,
+      "check": {
+        "pairs": [
+          {
+            "cls": 5,
+            "r": 0.692,
+            "share_half1": 0.2933,
+            "share_half2": 0.3455,
+            "null_r": 0.012,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.781,
+            "share_half1": 0.2509,
+            "share_half2": 0.2478,
+            "null_r": -0.001,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 1,
+            "r": 0.679,
+            "share_half1": 0.2513,
+            "share_half2": 0.1606,
+            "null_r": -0.002,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 4,
+            "r": 0.775,
+            "share_half1": 0.1326,
+            "share_half2": 0.1275,
+            "null_r": 0.011,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 4,
+        "classes_half1": 5,
+        "classes_half2": 5,
+        "weak": 0,
+        "null_rms": 0.008,
+        "one_difference": false,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.679,
+            "share_half1": 0.2513,
+            "share_half2": 0.1606,
+            "null_r": -0.002,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.781,
+            "share_half1": 0.2509,
+            "share_half2": 0.2478,
+            "null_r": -0.001,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 3,
+            "r": null,
+            "verdict": "no pair in half set 1"
+          },
+          {
+            "cls": 4,
+            "r": 0.775,
+            "share_half1": 0.1326,
+            "share_half2": 0.1275,
+            "null_r": 0.011,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 5,
+            "r": 0.692,
+            "share_half1": 0.2933,
+            "share_half2": 0.3455,
+            "null_r": 0.012,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 95.6
+      },
+      "check_text": "4 of 4 pairs reproduced (r 0.692 / 0.781 / 0.679 / 0.775; 5 classes per half)"
     },
-    "m3": {
-      "mix": "m3",
-      "states": [
-        "absent",
-        "present"
+    {
+      "case": "h1",
+      "seed": 0,
+      "ari": 0.615,
+      "minority_state": 1,
+      "minority_recall": 0.6242,
+      "minority_precision": 0.7707,
+      "class_sizes": [
+        3240,
+        36760
       ],
-      "populations": [
-        0.95,
-        0.05
-      ],
-      "counts": [
-        38000,
-        2000
-      ],
-      "n": 40000,
-      "snr": 0.01,
-      "seed": 3,
-      "box": 128,
-      "apix": 2.0,
-      "b_env": 50.0,
-      "oracle_accuracy_full": 0.9917,
-      "oracle_accuracy_8a": 0.9915,
-      "oracle_recall_8a": [
-        0.9973,
-        0.882
-      ]
+      "job_seconds": 47.5,
+      "call_wall_s": 64,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2160,
+      "gpu_mem_card_max_mib": 2168,
+      "check": {
+        "pairs": [
+          {
+            "cls": 2,
+            "r": 0.241,
+            "share_half1": 0.9164,
+            "share_half2": 0.9249,
+            "null_r": 0.112,
+            "verdict": "null-like"
+          },
+          {
+            "cls": 1,
+            "r": 0.241,
+            "share_half1": 0.0837,
+            "share_half2": 0.0751,
+            "null_r": 0.112,
+            "verdict": "null-like"
+          }
+        ],
+        "reproduced": 0,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.112,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.241,
+            "share_half1": 0.0837,
+            "share_half2": 0.0751,
+            "null_r": 0.112,
+            "verdict": "null-like"
+          },
+          {
+            "cls": 2,
+            "r": 0.241,
+            "share_half1": 0.9164,
+            "share_half2": 0.9249,
+            "null_r": 0.112,
+            "verdict": "null-like"
+          }
+        ],
+        "seconds": 21.8
+      },
+      "check_text": "0 of 2 pairs reproduced (r 0.241 / 0.241; 2 classes per half)"
     },
-    "m4": {
-      "mix": "m4",
-      "states": [
-        "present",
-        "hinged",
-        "absent"
+    {
+      "case": "h1",
+      "seed": 1,
+      "ari": 0.6133,
+      "minority_state": 1,
+      "minority_recall": 0.627,
+      "minority_precision": 0.7642,
+      "class_sizes": [
+        3282,
+        36718
       ],
-      "populations": [
-        0.6,
-        0.3,
-        0.1
+      "job_seconds": 50.2,
+      "call_wall_s": 54,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 1920,
+      "gpu_mem_card_max_mib": 1608,
+      "check": {
+        "pairs": [
+          {
+            "cls": 2,
+            "r": 0.235,
+            "share_half1": 0.918,
+            "share_half2": 0.9272,
+            "null_r": 0.109,
+            "verdict": "null-like"
+          },
+          {
+            "cls": 1,
+            "r": 0.235,
+            "share_half1": 0.082,
+            "share_half2": 0.0728,
+            "null_r": 0.109,
+            "verdict": "null-like"
+          }
+        ],
+        "reproduced": 0,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.109,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.235,
+            "share_half1": 0.082,
+            "share_half2": 0.0728,
+            "null_r": 0.109,
+            "verdict": "null-like"
+          },
+          {
+            "cls": 2,
+            "r": 0.235,
+            "share_half1": 0.918,
+            "share_half2": 0.9272,
+            "null_r": 0.109,
+            "verdict": "null-like"
+          }
+        ],
+        "seconds": 22.7
+      },
+      "check_text": "0 of 2 pairs reproduced (r 0.235 / 0.235; 2 classes per half)"
+    },
+    {
+      "case": "h1",
+      "seed": 2,
+      "ari": 0.6073,
+      "minority_state": 1,
+      "minority_recall": 0.6238,
+      "minority_precision": 0.7567,
+      "class_sizes": [
+        36703,
+        3297
       ],
-      "counts": [
-        24000,
-        12000,
-        4000
+      "job_seconds": 51.9,
+      "call_wall_s": 57,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 1860,
+      "gpu_mem_card_max_mib": 1606,
+      "check": {
+        "pairs": [
+          {
+            "cls": 1,
+            "r": 0.24,
+            "share_half1": 0.9212,
+            "share_half2": 0.9287,
+            "null_r": 0.098,
+            "verdict": "null-like"
+          },
+          {
+            "cls": 2,
+            "r": 0.24,
+            "share_half1": 0.0787,
+            "share_half2": 0.0713,
+            "null_r": 0.098,
+            "verdict": "null-like"
+          }
+        ],
+        "reproduced": 0,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.098,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.24,
+            "share_half1": 0.9212,
+            "share_half2": 0.9287,
+            "null_r": 0.098,
+            "verdict": "null-like"
+          },
+          {
+            "cls": 2,
+            "r": 0.24,
+            "share_half1": 0.0787,
+            "share_half2": 0.0713,
+            "null_r": 0.098,
+            "verdict": "null-like"
+          }
+        ],
+        "seconds": 24.5
+      },
+      "check_text": "0 of 2 pairs reproduced (r 0.240 / 0.240; 2 classes per half)"
+    },
+    {
+      "case": "h2",
+      "seed": 0,
+      "ari": 0.7944,
+      "minority_state": 1,
+      "minority_recall": 0.817,
+      "minority_precision": 0.8228,
+      "class_sizes": [
+        1986,
+        38014
       ],
-      "n": 40000,
-      "snr": 0.01,
-      "seed": 4,
-      "box": 128,
-      "apix": 2.0,
-      "b_env": 50.0,
-      "oracle_accuracy_full": 0.93,
-      "oracle_accuracy_8a": 0.9221,
-      "oracle_recall_8a": [
-        0.9504,
-        0.8767,
-        0.8888
-      ]
-    }
-  },
-  "development_runs": [
+      "job_seconds": 67.7,
+      "call_wall_s": 83,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2000,
+      "gpu_mem_card_max_mib": 2270,
+      "check": {
+        "pairs": [
+          {
+            "cls": 2,
+            "r": -0.037,
+            "share_half1": 0.9576,
+            "share_half2": 0.6689,
+            "null_r": 0.036,
+            "verdict": "null-like"
+          }
+        ],
+        "reproduced": 0,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.036,
+        "one_difference": false,
+        "classes": [
+          {
+            "cls": 1,
+            "r": null,
+            "verdict": "no pair in half set 2"
+          },
+          {
+            "cls": 2,
+            "r": -0.037,
+            "share_half1": 0.9576,
+            "share_half2": 0.6689,
+            "null_r": 0.036,
+            "verdict": "null-like"
+          }
+        ],
+        "seconds": 43.3
+      },
+      "check_text": "0 of 1 pairs reproduced (r -0.037; 2 classes per half)"
+    },
+    {
+      "case": "h2",
+      "seed": 1,
+      "ari": 0.7942,
+      "minority_state": 1,
+      "minority_recall": 0.8175,
+      "minority_precision": 0.822,
+      "class_sizes": [
+        1989,
+        38011
+      ],
+      "job_seconds": 54.0,
+      "call_wall_s": 59,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2018,
+      "gpu_mem_card_max_mib": 2266,
+      "check": {
+        "pairs": [
+          {
+            "cls": 2,
+            "r": 0.36,
+            "share_half1": 0.9535,
+            "share_half2": 0.9492,
+            "null_r": 0.138,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 1,
+            "r": 0.36,
+            "share_half1": 0.0465,
+            "share_half2": 0.0507,
+            "null_r": 0.138,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.138,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.36,
+            "share_half1": 0.0465,
+            "share_half2": 0.0507,
+            "null_r": 0.138,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.36,
+            "share_half1": 0.9535,
+            "share_half2": 0.9492,
+            "null_r": 0.138,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 29.6
+      },
+      "check_text": "2 of 2 pairs reproduced (r 0.360 / 0.360; 2 classes per half)"
+    },
+    {
+      "case": "h2",
+      "seed": 2,
+      "ari": 0.7936,
+      "minority_state": 1,
+      "minority_recall": 0.817,
+      "minority_precision": 0.8215,
+      "class_sizes": [
+        38011,
+        1989
+      ],
+      "job_seconds": 41.4,
+      "call_wall_s": 46,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2100,
+      "gpu_mem_card_max_mib": 2108,
+      "check": {
+        "pairs": [
+          {
+            "cls": 1,
+            "r": 0.37,
+            "share_half1": 0.9563,
+            "share_half2": 0.9489,
+            "null_r": 0.13,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.37,
+            "share_half1": 0.0437,
+            "share_half2": 0.0511,
+            "null_r": 0.13,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.13,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.37,
+            "share_half1": 0.9563,
+            "share_half2": 0.9489,
+            "null_r": 0.13,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.37,
+            "share_half1": 0.0437,
+            "share_half2": 0.0511,
+            "null_r": 0.13,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 16.9
+      },
+      "check_text": "2 of 2 pairs reproduced (r 0.370 / 0.370; 2 classes per half)"
+    },
+    {
+      "case": "m0",
+      "seed": 0,
+      "ari": 0.0,
+      "minority_state": 0,
+      "minority_recall": 0.9191,
+      "minority_precision": 1.0,
+      "class_sizes": [
+        3237,
+        36763
+      ],
+      "job_seconds": 99.0,
+      "call_wall_s": 113,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2320,
+      "gpu_mem_card_max_mib": 2328,
+      "check": {
+        "pairs": [
+          {
+            "cls": 2,
+            "r": 0.014,
+            "share_half1": 0.6103,
+            "share_half2": 0.7842,
+            "null_r": 0.021,
+            "verdict": "null-like"
+          }
+        ],
+        "reproduced": 0,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.021,
+        "one_difference": false,
+        "classes": [
+          {
+            "cls": 1,
+            "r": null,
+            "verdict": "no pair in half set 1"
+          },
+          {
+            "cls": 2,
+            "r": 0.014,
+            "share_half1": 0.6103,
+            "share_half2": 0.7842,
+            "null_r": 0.021,
+            "verdict": "null-like"
+          }
+        ],
+        "seconds": 49.4
+      },
+      "check_text": "0 of 1 pairs reproduced (r 0.014; 2 classes per half)"
+    },
+    {
+      "case": "m0",
+      "seed": 1,
+      "ari": 0.0,
+      "minority_state": 0,
+      "minority_recall": 0.9113,
+      "minority_precision": 1.0,
+      "class_sizes": [
+        36450,
+        3550
+      ],
+      "job_seconds": 100.9,
+      "call_wall_s": 107,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2100,
+      "gpu_mem_card_max_mib": 2108,
+      "check": {
+        "pairs": [
+          {
+            "cls": 1,
+            "r": 0.009,
+            "share_half1": 0.8692,
+            "share_half2": 0.5595,
+            "null_r": 0.016,
+            "verdict": "null-like"
+          }
+        ],
+        "reproduced": 0,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.016,
+        "one_difference": false,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.009,
+            "share_half1": 0.8692,
+            "share_half2": 0.5595,
+            "null_r": 0.016,
+            "verdict": "null-like"
+          },
+          {
+            "cls": 2,
+            "r": null,
+            "verdict": "no pair in half set 1"
+          }
+        ],
+        "seconds": 50.1
+      },
+      "check_text": "0 of 1 pairs reproduced (r 0.009; 2 classes per half)"
+    },
+    {
+      "case": "m0",
+      "seed": 2,
+      "ari": 0.0,
+      "minority_state": 0,
+      "minority_recall": 0.8459,
+      "minority_precision": 1.0,
+      "class_sizes": [
+        6165,
+        33835
+      ],
+      "job_seconds": 101.0,
+      "call_wall_s": 107,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2256,
+      "gpu_mem_card_max_mib": 2166,
+      "check": {
+        "pairs": [
+          {
+            "cls": 2,
+            "r": 0.003,
+            "share_half1": 0.7121,
+            "share_half2": 0.5411,
+            "null_r": 0.004,
+            "verdict": "null-like"
+          }
+        ],
+        "reproduced": 0,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.004,
+        "one_difference": false,
+        "classes": [
+          {
+            "cls": 1,
+            "r": null,
+            "verdict": "no pair in half set 1"
+          },
+          {
+            "cls": 2,
+            "r": 0.003,
+            "share_half1": 0.7121,
+            "share_half2": 0.5411,
+            "null_r": 0.004,
+            "verdict": "null-like"
+          }
+        ],
+        "seconds": 49.7
+      },
+      "check_text": "0 of 1 pairs reproduced (r 0.003; 2 classes per half)"
+    },
+    {
+      "case": "m1",
+      "seed": 0,
+      "ari": 0.8095,
+      "minority_state": 0,
+      "minority_recall": 0.9325,
+      "minority_precision": 0.966,
+      "class_sizes": [
+        19306,
+        20694
+      ],
+      "job_seconds": 36.1,
+      "call_wall_s": 51,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 1900,
+      "gpu_mem_card_max_mib": 1686,
+      "check": {
+        "pairs": [
+          {
+            "cls": 2,
+            "r": 0.488,
+            "share_half1": 0.5162,
+            "share_half2": 0.5148,
+            "null_r": 0.007,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 1,
+            "r": 0.488,
+            "share_half1": 0.4838,
+            "share_half2": 0.4852,
+            "null_r": 0.007,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.007,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.488,
+            "share_half1": 0.4838,
+            "share_half2": 0.4852,
+            "null_r": 0.007,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.488,
+            "share_half1": 0.5162,
+            "share_half2": 0.5148,
+            "null_r": 0.007,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 14.3
+      },
+      "check_text": "2 of 2 pairs reproduced (r 0.488 / 0.488; 2 classes per half)"
+    },
+    {
+      "case": "m1",
+      "seed": 1,
+      "ari": 0.8106,
+      "minority_state": 0,
+      "minority_recall": 0.9333,
+      "minority_precision": 0.9659,
+      "class_sizes": [
+        19325,
+        20675
+      ],
+      "job_seconds": 38.0,
+      "call_wall_s": 44,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2198,
+      "gpu_mem_card_max_mib": 2206,
+      "check": {
+        "pairs": [
+          {
+            "cls": 2,
+            "r": 0.488,
+            "share_half1": 0.5161,
+            "share_half2": 0.5138,
+            "null_r": -0.008,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 1,
+            "r": 0.488,
+            "share_half1": 0.4839,
+            "share_half2": 0.4862,
+            "null_r": -0.008,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.008,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.488,
+            "share_half1": 0.4839,
+            "share_half2": 0.4862,
+            "null_r": -0.008,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.488,
+            "share_half1": 0.5161,
+            "share_half2": 0.5138,
+            "null_r": -0.008,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 14.6
+      },
+      "check_text": "2 of 2 pairs reproduced (r 0.488 / 0.488; 2 classes per half)"
+    },
+    {
+      "case": "m1",
+      "seed": 2,
+      "ari": 0.8118,
+      "minority_state": 0,
+      "minority_recall": 0.9337,
+      "minority_precision": 0.9661,
+      "class_sizes": [
+        20670,
+        19330
+      ],
+      "job_seconds": 38.0,
+      "call_wall_s": 43,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2178,
+      "gpu_mem_card_max_mib": 2186,
+      "check": {
+        "pairs": [
+          {
+            "cls": 1,
+            "r": 0.487,
+            "share_half1": 0.5179,
+            "share_half2": 0.5154,
+            "null_r": 0.001,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.487,
+            "share_half1": 0.4821,
+            "share_half2": 0.4846,
+            "null_r": 0.001,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.001,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.487,
+            "share_half1": 0.5179,
+            "share_half2": 0.5154,
+            "null_r": 0.001,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.487,
+            "share_half1": 0.4821,
+            "share_half2": 0.4846,
+            "null_r": 0.001,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 14.6
+      },
+      "check_text": "2 of 2 pairs reproduced (r 0.487 / 0.487; 2 classes per half)"
+    },
     {
       "case": "m2",
-      "variant": "truth_i1",
       "seed": 0,
-      "ari": 0.9635,
+      "ari": 0.8281,
+      "minority_state": 1,
+      "minority_recall": 0.9286,
+      "minority_precision": 0.881,
       "class_sizes": [
-        31869,
-        8131
+        8432,
+        31568
       ],
-      "states": [
-        {
-          "state": 0,
-          "true": 32000,
-          "precision": 0.997,
-          "recall": 0.9929
-        },
-        {
-          "state": 1,
-          "true": 8000,
-          "precision": 0.9722,
-          "recall": 0.9881
-        }
-      ]
+      "job_seconds": 36.6,
+      "call_wall_s": 52,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 1680,
+      "gpu_mem_card_max_mib": 1698,
+      "check": {
+        "pairs": [
+          {
+            "cls": 2,
+            "r": 0.435,
+            "share_half1": 0.7897,
+            "share_half2": 0.7845,
+            "null_r": 0.03,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 1,
+            "r": 0.435,
+            "share_half1": 0.2104,
+            "share_half2": 0.2155,
+            "null_r": 0.03,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.03,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.435,
+            "share_half1": 0.2104,
+            "share_half2": 0.2155,
+            "null_r": 0.03,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.435,
+            "share_half1": 0.7897,
+            "share_half2": 0.7845,
+            "null_r": 0.03,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 14.3
+      },
+      "check_text": "2 of 2 pairs reproduced (r 0.435 / 0.435; 2 classes per half)"
     },
     {
       "case": "m2",
-      "variant": "truth_i25",
-      "seed": 0,
-      "ari": 0.9331,
+      "seed": 1,
+      "ari": 0.8272,
+      "minority_state": 1,
+      "minority_recall": 0.9281,
+      "minority_precision": 0.8806,
       "class_sizes": [
-        31601,
-        8399
+        8432,
+        31568
       ],
-      "states": [
-        {
-          "state": 0,
-          "true": 32000,
-          "precision": 0.9969,
-          "recall": 0.9844
-        },
-        {
-          "state": 1,
-          "true": 8000,
-          "precision": 0.9407,
-          "recall": 0.9876
-        }
-      ]
+      "job_seconds": 38.8,
+      "call_wall_s": 44,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2216,
+      "gpu_mem_card_max_mib": 1666,
+      "check": {
+        "pairs": [
+          {
+            "cls": 2,
+            "r": 0.433,
+            "share_half1": 0.7905,
+            "share_half2": 0.7874,
+            "null_r": 0.034,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 1,
+            "r": 0.433,
+            "share_half1": 0.2095,
+            "share_half2": 0.2126,
+            "null_r": 0.034,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.034,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.433,
+            "share_half1": 0.2095,
+            "share_half2": 0.2126,
+            "null_r": 0.034,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.433,
+            "share_half1": 0.7905,
+            "share_half2": 0.7874,
+            "null_r": 0.034,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 15.3
+      },
+      "check_text": "2 of 2 pairs reproduced (r 0.433 / 0.433; 2 classes per half)"
+    },
+    {
+      "case": "m2",
+      "seed": 2,
+      "ari": 0.8273,
+      "minority_state": 1,
+      "minority_recall": 0.9284,
+      "minority_precision": 0.8804,
+      "class_sizes": [
+        31564,
+        8436
+      ],
+      "job_seconds": 38.2,
+      "call_wall_s": 43,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2238,
+      "gpu_mem_card_max_mib": 2246,
+      "check": {
+        "pairs": [
+          {
+            "cls": 1,
+            "r": 0.433,
+            "share_half1": 0.7903,
+            "share_half2": 0.7857,
+            "null_r": 0.038,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.433,
+            "share_half1": 0.2097,
+            "share_half2": 0.2143,
+            "null_r": 0.038,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.038,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.433,
+            "share_half1": 0.7903,
+            "share_half2": 0.7857,
+            "null_r": 0.038,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.433,
+            "share_half1": 0.2097,
+            "share_half2": 0.2143,
+            "null_r": 0.038,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 14.5
+      },
+      "check_text": "2 of 2 pairs reproduced (r 0.433 / 0.433; 2 classes per half)"
     },
     {
       "case": "m3",
-      "variant": "truth_i1",
       "seed": 0,
-      "ari": 0.9916,
+      "ari": 0.8248,
+      "minority_state": 1,
+      "minority_recall": 0.8655,
+      "minority_precision": 0.8302,
       "class_sizes": [
-        37975,
-        2025
+        2085,
+        37915
       ],
-      "states": [
-        {
-          "state": 0,
-          "true": 38000,
-          "precision": 0.9999,
-          "recall": 0.9993
-        },
-        {
-          "state": 1,
-          "true": 2000,
-          "precision": 0.9867,
-          "recall": 0.999
-        }
-      ]
+      "job_seconds": 47.0,
+      "call_wall_s": 61,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2322,
+      "gpu_mem_card_max_mib": 2330,
+      "check": {
+        "pairs": [
+          {
+            "cls": 2,
+            "r": 0.375,
+            "share_half1": 0.9481,
+            "share_half2": 0.9521,
+            "null_r": 0.144,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 1,
+            "r": 0.375,
+            "share_half1": 0.0518,
+            "share_half2": 0.0479,
+            "null_r": 0.144,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.144,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.375,
+            "share_half1": 0.0518,
+            "share_half2": 0.0479,
+            "null_r": 0.144,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.375,
+            "share_half1": 0.9481,
+            "share_half2": 0.9521,
+            "null_r": 0.144,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 23.6
+      },
+      "check_text": "2 of 2 pairs reproduced (r 0.375 / 0.375; 2 classes per half)"
     },
     {
       "case": "m3",
-      "variant": "truth_i25",
-      "seed": 0,
-      "ari": 0.9644,
+      "seed": 1,
+      "ari": 0.8244,
+      "minority_state": 1,
+      "minority_recall": 0.861,
+      "minority_precision": 0.8335,
       "class_sizes": [
-        37878,
-        2122
+        2066,
+        37934
       ],
-      "states": [
-        {
-          "state": 0,
-          "true": 38000,
-          "precision": 0.9999,
-          "recall": 0.9967
-        },
-        {
-          "state": 1,
-          "true": 2000,
-          "precision": 0.9416,
-          "recall": 0.999
-        }
-      ]
-    },
-    {
-      "case": "m2",
-      "variant": "C_random",
-      "seed": 0,
-      "ari": 0.0652,
-      "detail": "[20464, 19536] [(0.5872, 0.9181), (0.7906, 0.3238)]"
+      "job_seconds": 50.1,
+      "call_wall_s": 54,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2458,
+      "gpu_mem_card_max_mib": 2466,
+      "check": {
+        "pairs": [
+          {
+            "cls": 2,
+            "r": 0.365,
+            "share_half1": 0.9502,
+            "share_half2": 0.9491,
+            "null_r": 0.144,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 1,
+            "r": 0.365,
+            "share_half1": 0.0498,
+            "share_half2": 0.0509,
+            "null_r": 0.144,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.144,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.365,
+            "share_half1": 0.0498,
+            "share_half2": 0.0509,
+            "null_r": 0.144,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.365,
+            "share_half1": 0.9502,
+            "share_half2": 0.9491,
+            "null_r": 0.144,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 25.7
+      },
+      "check_text": "2 of 2 pairs reproduced (r 0.365 / 0.365; 2 classes per half)"
     },
     {
       "case": "m3",
-      "variant": "C_random",
-      "seed": 0,
-      "ari": 0.0001,
-      "detail": "[20271, 19729] [(0.5081, 0.9525), (0.5185, 0.0526)]"
+      "seed": 2,
+      "ari": 0.8174,
+      "minority_state": 1,
+      "minority_recall": 0.856,
+      "minority_precision": 0.8263,
+      "class_sizes": [
+        37928,
+        2072
+      ],
+      "job_seconds": 54.1,
+      "call_wall_s": 59,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2098,
+      "gpu_mem_card_max_mib": 2106,
+      "check": {
+        "pairs": [
+          {
+            "cls": 1,
+            "r": 0.38,
+            "share_half1": 0.9484,
+            "share_half2": 0.9527,
+            "null_r": 0.151,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.38,
+            "share_half1": 0.0516,
+            "share_half2": 0.0474,
+            "null_r": 0.151,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 2,
+        "classes_half2": 2,
+        "weak": 0,
+        "null_rms": 0.151,
+        "one_difference": true,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.38,
+            "share_half1": 0.9484,
+            "share_half2": 0.9527,
+            "null_r": 0.151,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.38,
+            "share_half1": 0.0516,
+            "share_half2": 0.0474,
+            "null_r": 0.151,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 29.6
+      },
+      "check_text": "2 of 2 pairs reproduced (r 0.380 / 0.380; 2 classes per half)"
     },
     {
       "case": "m4",
-      "variant": "C_random",
       "seed": 0,
-      "ari": 0.117,
-      "detail": "[12517, 12319, 15164] [(0.5385, 0.8522), (0.4912, 0.4709), (0.3825, 0.1242)]"
+      "ari": 0.6411,
+      "minority_state": 2,
+      "minority_recall": 0.767,
+      "minority_precision": 0.9208,
+      "class_sizes": [
+        3332,
+        12309,
+        24359
+      ],
+      "job_seconds": 65.0,
+      "call_wall_s": 81,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2442,
+      "gpu_mem_card_max_mib": 2450,
+      "check": {
+        "pairs": [
+          {
+            "cls": 3,
+            "r": 0.325,
+            "share_half1": 0.611,
+            "share_half2": 0.6133,
+            "null_r": 0.027,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.279,
+            "share_half1": 0.309,
+            "share_half2": 0.3063,
+            "null_r": -0.001,
+            "verdict": "weak"
+          },
+          {
+            "cls": 1,
+            "r": 0.39,
+            "share_half1": 0.0799,
+            "share_half2": 0.0804,
+            "null_r": 0.079,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 3,
+        "classes_half2": 3,
+        "weak": 1,
+        "null_rms": 0.048,
+        "one_difference": false,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.39,
+            "share_half1": 0.0799,
+            "share_half2": 0.0804,
+            "null_r": 0.079,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.279,
+            "share_half1": 0.309,
+            "share_half2": 0.3063,
+            "null_r": -0.001,
+            "verdict": "weak"
+          },
+          {
+            "cls": 3,
+            "r": 0.325,
+            "share_half1": 0.611,
+            "share_half2": 0.6133,
+            "null_r": 0.027,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 33.9
+      },
+      "check_text": "2 of 3 pairs reproduced (r 0.325 / 0.279 / 0.390; 3 classes per half)"
+    },
+    {
+      "case": "m4",
+      "seed": 1,
+      "ari": 0.6438,
+      "minority_state": 2,
+      "minority_recall": 0.7672,
+      "minority_precision": 0.9258,
+      "class_sizes": [
+        24314,
+        3315,
+        12371
+      ],
+      "job_seconds": 60.0,
+      "call_wall_s": 65,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2420,
+      "gpu_mem_card_max_mib": 2428,
+      "check": {
+        "pairs": [
+          {
+            "cls": 1,
+            "r": 0.323,
+            "share_half1": 0.6079,
+            "share_half2": 0.6079,
+            "null_r": 0.03,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 3,
+            "r": 0.278,
+            "share_half1": 0.3104,
+            "share_half2": 0.3097,
+            "null_r": 0.006,
+            "verdict": "weak"
+          },
+          {
+            "cls": 2,
+            "r": 0.394,
+            "share_half1": 0.0816,
+            "share_half2": 0.0824,
+            "null_r": 0.077,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 3,
+        "classes_half2": 3,
+        "weak": 1,
+        "null_rms": 0.048,
+        "one_difference": false,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.323,
+            "share_half1": 0.6079,
+            "share_half2": 0.6079,
+            "null_r": 0.03,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.394,
+            "share_half1": 0.0816,
+            "share_half2": 0.0824,
+            "null_r": 0.077,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 3,
+            "r": 0.278,
+            "share_half1": 0.3104,
+            "share_half2": 0.3097,
+            "null_r": 0.006,
+            "verdict": "weak"
+          }
+        ],
+        "seconds": 25.8
+      },
+      "check_text": "2 of 3 pairs reproduced (r 0.323 / 0.278 / 0.394; 3 classes per half)"
+    },
+    {
+      "case": "m4",
+      "seed": 2,
+      "ari": 0.6433,
+      "minority_state": 2,
+      "minority_recall": 0.7718,
+      "minority_precision": 0.9193,
+      "class_sizes": [
+        3358,
+        12286,
+        24356
+      ],
+      "job_seconds": 61.9,
+      "call_wall_s": 68,
+      "class_map_box_px": 128,
+      "class_map_apix": 2.0,
+      "card": "NVIDIA RTX A6000, 49140 MiB",
+      "gpu_mem_process_max_mib": 2440,
+      "gpu_mem_card_max_mib": 2448,
+      "check": {
+        "pairs": [
+          {
+            "cls": 3,
+            "r": 0.323,
+            "share_half1": 0.6099,
+            "share_half2": 0.6152,
+            "null_r": 0.026,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.28,
+            "share_half1": 0.309,
+            "share_half2": 0.3044,
+            "null_r": -0.0,
+            "verdict": "weak"
+          },
+          {
+            "cls": 1,
+            "r": 0.387,
+            "share_half1": 0.0811,
+            "share_half2": 0.0804,
+            "null_r": 0.071,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 2,
+        "classes_half1": 3,
+        "classes_half2": 3,
+        "weak": 1,
+        "null_rms": 0.044,
+        "one_difference": false,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.387,
+            "share_half1": 0.0811,
+            "share_half2": 0.0804,
+            "null_r": 0.071,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.28,
+            "share_half1": 0.309,
+            "share_half2": 0.3044,
+            "null_r": -0.0,
+            "verdict": "weak"
+          },
+          {
+            "cls": 3,
+            "r": 0.323,
+            "share_half1": 0.6099,
+            "share_half2": 0.6152,
+            "null_r": 0.026,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 30.1
+      },
+      "check_text": "2 of 3 pairs reproduced (r 0.323 / 0.280 / 0.387; 3 classes per half)"
     }
   ]
 }

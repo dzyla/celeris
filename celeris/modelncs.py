@@ -163,6 +163,17 @@ def _local_agreement(P: np.ndarray, Q: np.ndarray, ok_run: np.ndarray) -> float:
     return float(good.mean())
 
 
+NEXT_CA, NEXT_P = 4.5, 8.0          # consecutive residues: their C-alphas (3.8 A) / a nucleic acid's P atoms (5.5 - 7.5 A)
+                                    # this close
+
+
+def _step(c: dict) -> float:
+    """The largest distance between the C-alphas (P atoms: a chain of nucleotides) of two consecutive residues of chain c."""
+    from . import modelgeom as mg
+    nuc = sum(n in mg.NUCLEIC for n in c["name"])
+    return NEXT_P if 2 * nuc > len(c["name"]) else NEXT_CA
+
+
 def compare(a: dict, b: dict, x: np.ndarray | None = None, force: bool = False) -> dict:
     """Two chains: pairs (position in a, position in b), identity, coverage, differences, the worst stretch, local
     structural agreement, copy (bool) and why not."""
@@ -184,11 +195,13 @@ def compare(a: dict, b: dict, x: np.ndarray | None = None, force: bool = False) 
     # alignment columns from the first pair to the last: a pair (same / different) or a residue one chain lacks
     # (residues one copy has and the other lacks count as differences only when the other is continuous there - its
     # C-alphas either side 4.5 A apart or less: an insertion; a chain break there is residues left unmodelled)
+    step_a, step_b = _step(a), _step(b)              # (a nucleic acid's P atoms: NEXT_P)
+
     def joined(c, p, q):
         if x is None:
             return True
         u, v = c["ca"][p], c["ca"][q]
-        return u >= 0 and v >= 0 and float(np.linalg.norm(x[u] - x[v])) < 4.5
+        return u >= 0 and v >= 0 and float(np.linalg.norm(x[u] - x[v])) < (step_a if c is a else step_b)
     diff_cols, cols_at = [], []
     for k, (i, j) in enumerate(pairs):
         if k:
@@ -217,8 +230,8 @@ def compare(a: dict, b: dict, x: np.ndarray | None = None, force: bool = False) 
             P, Q = x[ia[ok]], x[ib[ok]]
             sel = np.asarray(pairs)[ok]
             run = (np.diff(sel[:, 0]) == 1) & (np.diff(sel[:, 1]) == 1)
-            run &= np.linalg.norm(np.diff(P, axis=0), axis=1) < 4.5
-            run &= np.linalg.norm(np.diff(Q, axis=0), axis=1) < 4.5
+            run &= np.linalg.norm(np.diff(P, axis=0), axis=1) < step_a
+            run &= np.linalg.norm(np.diff(Q, axis=0), axis=1) < step_b
             out["local"] = round(_local_agreement(P, Q, run), 4)
             out["rmsd"] = round(kabsch(P, Q)[2], 3)
     if force:

@@ -10,9 +10,11 @@ call it; tests put this folder first on PATH.
 
     FAKE_SCHED_DIR      where the jobs' records are kept (required)
     FAKE_SCHED_FLAVOR   pbs (default) or sge: which scheduler qsub / qstat / qdel stand for
-    FAKE_SCHED_PENDING  seconds a job stays pending before it starts (default 0.5)
+    FAKE_SCHED_PENDING  seconds a job stays pending before it starts (default 0.5); @FILE: pending until FILE exists
+                        (a test says when, whatever the machine's load)
     FAKE_SCHED_KILL     REASON:SECONDS - every job submitted while it is set is killed after that long running, as
-                        the scheduler does it (TIMEOUT / OUT_OF_MEMORY / NODE_FAIL; LSF: TERM_RUNLIMIT ...)
+                        the scheduler does it (TIMEOUT / OUT_OF_MEMORY / NODE_FAIL; LSF: TERM_RUNLIMIT ...);
+                        REASON:@FILE - killed once FILE exists (a test says when, whatever the machine's load)
     FAKE_SCHED_STUCK    1: a job submitted while it is set is dispatched to fakenode1 ("running") and never
                         started there (a broken node) - unless its script leaves fakenode1 out (LSF
                         select[hname!='fakenode1'], Slurm --exclude=fakenode1): then it runs on fakenode2
@@ -30,7 +32,8 @@ bjobs -o "jobid stat user job_name ..." [id or id[index]], squeue -o "%A|%T|%u|%
 id[index] (a subjob: its element), SGE qacct -j with taskid / owner / start_time (records with elements or start).
 FAKE_SCHED_LOST=1: sbatch / bsub / qsub take the job and then fail as a submit command whose answer was lost does
 ("Socket timed out on send/recv operation", exit 1); FAKE_SCHED_LOST=refused: the same message, the job not taken.
-Unfinished jobs by name: squeue --name=NAME, bjobs -J NAME, qselect -N NAME.
+Unfinished jobs by name: squeue --name=NAME, bjobs -J NAME, qselect -N NAME (-u USER: that user's; a record's own
+"user" else the caller; -o with %j / job_name: "id|name" lines).
 FAKE_SCHED_FAIL=cmd,...: those commands fail as an unreachable qmaster does. FAKE_SCHED_PURGED: squeue answers "Invalid
 job id specified" for an ended job (no longer held); sacct -S leaves out records whose end is before it.
 A job's own time limit (--time, -W, walltime, h_rt) is enforced too (TIMEOUT). The node lists of a GPU survey (sinfo,
@@ -220,7 +223,7 @@ def submit(kind, script_path=None):
         return 1
     r = dict(id=i, kind=kind, name=name, script=sp, log=log or os.path.join(wd or os.getcwd(), f"job.{i}.out"),
              workdir=wd or (os.path.dirname(script_path) if script_path else os.getcwd()), limit=limit,
-             state="PENDING", submitted=time.time(), kill=kill, pending=float(os.environ.get("FAKE_SCHED_PENDING", "0.5")),
+             state="PENDING", submitted=time.time(), kill=kill, pending=_pending(os.environ.get("FAKE_SCHED_PENDING", "0.5")),
              allowed=allowed, node_ok=allowed[0])
     r["stuck"] = bool(os.environ.get("FAKE_SCHED_STUCK")) and r["node_ok"] == NODE
     save(r)
@@ -241,9 +244,18 @@ def submit(kind, script_path=None):
     return 0
 
 
+def _pending(v):
+    return v if v.startswith("@") else float(v)
+
+
 def watch(i):
     r = load(i)
-    time.sleep(r["pending"])
+    if isinstance(r["pending"], str):                    # @FILE: until the test makes it (or an hour)
+        t0 = time.time()
+        while not os.path.exists(r["pending"][1:]) and time.time() - t0 < 3600:
+            time.sleep(0.1)
+    else:
+        time.sleep(r["pending"])
     if load(i)["state"] != "PENDING":
         return
     if r.get("stuck"):                                   # dispatched, never started: "running" until cancelled
@@ -258,14 +270,15 @@ def watch(i):
     p = subprocess.Popen(["bash", r["script"]], cwd=r["workdir"] if os.path.isdir(r["workdir"]) else None, env=env,
                          stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     update(i, state="RUNNING", pid=p.pid, node=r.get("node_ok") or NODE, start=time.time())
-    kill_reason, kill_after = (r["kill"].split(":") + ["0"])[:2] if r["kill"] else (None, None)
+    kill_reason, kill_after = (r["kill"].split(":", 1) + ["0"])[:2] if r["kill"] else (None, None)
+    fuse = kill_after[1:] if kill_after and kill_after.startswith("@") else None
     t0 = time.time()
     why = None
     while p.poll() is None:
         el = time.time() - t0
         if r["limit"] is not None and el > r["limit"]:
             why = "TIMEOUT"
-        elif kill_reason and el > float(kill_after):
+        elif kill_reason and (os.path.exists(fuse) if fuse else el > float(kill_after)):
             why = kill_reason
         if why:
             try:
@@ -451,10 +464,16 @@ def main(argv):
             args[args.index("-N") + 1] if cmd == "qselect" and "-N" in args else None) is not None:
         ids = sorted(int(f[:-5]) for f in os.listdir(D) if f.endswith(".json") and f[:-5].isdigit())
         js = [r for r in (load(i) for i in ids) if r and r.get("name") == name and r["state"] in ACTIVE + ("SUSPENDED",)]
+        user = args[args.index("-u") + 1] if "-u" in args else None      # (-u USER: that user's jobs only; a record
+        if user is not None:                                              # without a user is the caller's)
+            import getpass
+            js = [r for r in js if (r.get("user") or getpass.getuser()) == user]
         if cmd == "bjobs" and not js:
             print(f"Job <{name}> is not found", file=sys.stderr)
+        fmt = args[args.index("-o") + 1] if "-o" in args else ""
         for r in js:
-            print(f"{r['id']}.fakeserver" if cmd == "qselect" else r["id"])
+            print(f"{r['id']}.fakeserver" if cmd == "qselect" else
+                  f"{r['id']}|{r['name']}" if "%j" in fmt or "job_name" in fmt else r["id"])
         return 0
     if cmd == "squeue":
         js = [r for r in (load(i) for i in ids_of(args[args.index("-j") + 1:] if "-j" in args else [])) if r]

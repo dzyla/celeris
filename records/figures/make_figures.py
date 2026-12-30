@@ -8,7 +8,8 @@ summaries of recorded values).
 
     python records/figures/make_figures.py          # writes the figures into FIG (+ copies)
 
-FIG, the folder of the figure files: $CELERIS_FIGURES if set, else records/figures/out. The rendered panels the figures
+FIG, the folder of the figure files: $CELERIS_FIGURES if set, else the preprint's figure folder when the repository
+holds it (not part of a release), else records/figures/out. The rendered panels the figures
 compose (gallery/*.png, sta_hiv_map.png, dashboard_*.png / .jpg) are read from FIG; renders/ holds the scripts and
 notes that made them.
 
@@ -32,7 +33,8 @@ import numpy as np  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-FIG = os.environ.get("CELERIS_FIGURES") or os.path.join(HERE, "out")
+_PREPRINT = os.path.join(ROOT, "internal", "preprint", "figures")
+FIG = os.environ.get("CELERIS_FIGURES") or (_PREPRINT if os.path.isdir(_PREPRINT) else os.path.join(HERE, "out"))
 os.makedirs(FIG, exist_ok=True)
 
 
@@ -80,15 +82,6 @@ for _f in (_FONT, _FONT.replace(".ttf", "-Bold.ttf")):
     _fm.fontManager.addfont(_f)
 
 
-def renders_missing(name: str, files: list) -> bool:
-    """True (and says so) when rendered panels a figure composes are not in FIG: they are made by the scripts in
-    renders/ and are not kept in the repository, so a clean clone draws every other figure and skips this one."""
-    missing = [f for f in files if not os.path.exists(os.path.join(FIG, f))]
-    if missing:
-        print(f"skipped {name}: rendered panels missing from {FIG}: {', '.join(missing)} (made by renders/)")
-    return bool(missing)
-
-
 def panel(ax, letter, x=-0.12, y=1.04):
     ax.text(x, y, letter, transform=ax.transAxes, fontsize=9, fontweight="bold", va="bottom", ha="left")
 
@@ -105,13 +98,11 @@ def save(fig, name):
 def fig_maps():
     """Maps made by Celeris from public data, drawn by the dashboard viewer's path tracer. Record: gallery/<short>.png
     (rendered by renders/viewshot.py; maps, levels and settings in renders/NOTES_gallery.md; captions and particle counts
-    from the maps gallery caption, docs/screenshots.md). One row, the panels at one height, a label under each."""
+    from README.md, the paragraph under the map strip). One row, the panels at one height, a label under each."""
     from PIL import Image
     panels = [("cb1", "CB1–Gi\nEMPIAR-10288"), ("t20s", "20S proteasome\nEMPIAR-10025"),
               ("mavs", "MAVS filament\nEMPIAR-10031"), ("hiv", "HIV-1 capsid (STA)\nEMPIAR-10164"),
               ("ribo", "70S ribosome (STA)\nEMPIAR-11983")]
-    if renders_missing("maps", [os.path.join("gallery", k + ".png") for k, _ in panels]):
-        return
     def load(k, height=800):                                  # ~700 dpi at the printed height (the PNGs are larger)
         im = Image.open(os.path.join(FIG, "gallery", k + ".png")).convert("RGB")
         return np.asarray(im.resize((round(im.width * height / im.height), height), Image.LANCZOS))
@@ -151,7 +142,7 @@ def fig_template_matching():
     fig, axs = plt.subplots(1, 2, figsize=(W, 2.35), gridspec_kw=dict(width_ratios=[1, 1.15], wspace=0.55))
     ax = axs[0]
     # one whole image (113, not used for tuning), both searches on one RTX 5090: records/benchmarks/tm2d-audit.md,
-    # section of 2026-11-18 (artifact tm2d-exhaustive-whole-image.json)
+    # section of 2026-11-18 (artifact tm2d-exhaustive-whole-image-2026-11-18.json)
     names = ["Exhaustive search", "Cascade"]
     t = [44207, 18.9]
     ax.barh([1, 0], t, color=[REF2, CEL], height=0.55)
@@ -194,9 +185,9 @@ def fig_picking():
     released weights and DeepPick's general network, (b) pickers trained per data set on 1,000 truth picks of the even
     micrographs. Record: docs/picking-benchmark.md, section 'Results (test halves: bgal 12 micrographs / 2,245 truth,
     ...)', first value of each cell (AP); DeepPick general: the leave-one-dataset-out copy where one exists (bgal,
-    in-house D2), else the shipped model. Topaz trained on the same 1,000 picks: section 'Pick level (AP; ...)',
+    our D2 set), else the shipped model. Topaz trained on the same 1,000 picks: section 'Pick level (AP; ...)',
     column 'Topaz 1000 picks', held-out rows (an earlier run of the same benchmark, two decimals)."""
-    sets = ["β-gal\n(EMPIAR-10204)", "in-house D2", "HCN1\n(EMPIAR-10081)", "EMPIAR-10345"]
+    sets = ["β-gal\n(EMPIAR-10204)", "our D2 set", "HCN1\n(EMPIAR-10081)", "EMPIAR-10345"]
     general = [
         ("CryoTransformer", [0.282, 0.167, 0.426, 0.193], C["purple"], [0, 0, 0, 0]),
         ("CryoSegNet", [0.386, 0.016, 0.330, 0.165], C["yellow"], [0, 0, 0, 0]),
@@ -222,7 +213,7 @@ def fig_picking():
                 if sn:
                     bb.set_hatch("////")
                     bb.set_edgecolor("white")
-        ax.set_xticks(x, sets if letter == "a" else ["β-gal", "in-house\nD2", "HCN1", "10345"], fontsize=6.5)
+        ax.set_xticks(x, sets if letter == "a" else ["β-gal", "our\nD2 set", "HCN1", "10345"], fontsize=6.5)
         ax.set_ylim(0, 0.85)
         ax.set_title(title, fontsize=7.5, loc="left")
         hand = [Patch(facecolor=r[2], edgecolor=C["ink"], linewidth=0.3, label=r[0]) for r in rows]
@@ -241,11 +232,11 @@ def fig_refinement():
     """(a) Local regularisation, a test written before it was run: Refine3D with local_reg off and with the current
     defaults, three paired starts each, on five development and five held-out data sets; mean map-model FSC over each
     set's band. (b) DensityModify and Phenix resolve_cryo_em on the held-out sets' half maps, mean map-model FSC from
-    the input's resolution to 0.6 A finer. Records: (a) records/data/localreg-heldout-bench.json (the protocol
-    at tag bench-2026-11-27, 348ada74), (b) records/data/localreg-heldout.json (its maps' DensityModify / Phenix runs; not rerun)
-    (records/benchmarks/localreg-heldout.md, records/benchmarks/benchmark-tag.md)."""
-    cases = {c["case"]: c for c in json.load(open(rec("records/data/localreg-heldout-bench.json")))["cases"]}
-    d = json.load(open(rec("records/data/localreg-heldout.json")))
+    the input's resolution to 0.6 A finer. Records: (a) records/data/localreg-heldout-bench-2026-11-27.json (the protocol
+    at tag bench-2026-11-27, 348ada74), (b) records/data/localreg-heldout-2026-11-17.json (its maps' DensityModify / Phenix runs; not rerun)
+    (records/benchmarks/localreg-heldout.md, records/benchmarks/bench-2026-11-27.md)."""
+    cases = {c["case"]: c for c in json.load(open(rec("records/data/localreg-heldout-bench-2026-11-27.json")))["cases"]}
+    d = json.load(open(rec("records/data/localreg-heldout-2026-11-17.json")))
     dm_cases = {c["case"]: c for c in d["cases"]}
     names = dict(D1="HCN1", D2="CB1-Gi", D3="β-gal", D4="T20S", D5="INX-6",
                  H1="TRPV1", H2="GLP-1R–Gs", H3="tri-snRNP", H4="Pf80S", H5="apoferritin")
@@ -297,8 +288,6 @@ def fig_sta():
     steps = [("Bin-2 refinement\n(Nyquist 5.4 Å)", 5.40), ("+ per-tilt CTF\nand shift fits", 4.47),
              ("+ refinement", 4.25), ("+ second round of\ntilt fits, refinement", 4.11), ("+ local motion", 3.99),
              ("+ worst 20 %\nexcluded", 3.93)]
-    if renders_missing("sta", ["sta_hiv_map.png"]):
-        return
     fig = plt.figure(figsize=(W, 2.4))
     gs = fig.add_gridspec(1, 2, width_ratios=[2.3, 1], wspace=0.05)
     ax = fig.add_subplot(gs[0])
@@ -356,7 +345,7 @@ def fig_models():
     FSC to the unused half 2; 26 paired). The rerun after the defaults changed has medians only in the record
     ('Benchmark rerun'); it is quoted in the text as a development result, not plotted.
     (d) all-atom clashscore against phenix.molprobity 2.1 on 1,050 EM entries, each program with its own hydrogens.
-    Record: records/data/hydrogen-check-em.json (models[].full_clashscore, phenix_clashscore).
+    Record: records/data/hydrogen-check-em-2026-11-16.json (models[].full_clashscore, phenix_clashscore).
     (e) ModelValidate against Phenix 1.21.2 and wwPDB reports on 150 EMDB / PDB pairs. Record:
     docs/figures/validation-agreement/agreement.csv (set 'main', group 'all', column within_tol)."""
     rec_md = "docs/model-refine-benchmark.md"
@@ -399,7 +388,7 @@ def fig_models():
         print(f"  models {letter}: median of entry means {med:+.4f}, CI {ci[0]:+.4f} {ci[1]:+.4f}, "
               f"{len(keys)} entries, {len(rows)} runs")
         panel(ax, letter, x=-0.42, y=1.2)
-    h = json.load(open(rec("records/data/hydrogen-check-em.json")))
+    h = json.load(open(rec("records/data/hydrogen-check-em-2026-11-16.json")))
     pairs = np.array([(m["phenix_clashscore"], m["full_clashscore"]) for m in h["models"]
                       if m.get("phenix_clashscore") is not None and m.get("full_clashscore") is not None], float)
     ax = fig.add_subplot(gs[1, 0])
@@ -443,13 +432,13 @@ def fig_speed():
     process to its finish. Celeris: docs/benchmark-vs-cryosparc.md, 'Re-run with version 3', 'Repeats on an
     idle machine' (median of three runs under the idle gate; the run with the median time is the one scored in 'Time
     and quality from the same run'; artifact csbench-rerun, idle_repeats_2026_11_19); 348,241-particle 2D: the same table
-    (median of three runs on an idle machine, data file csbench-cb1-idle); 153,345-particle refinement: 'Large set on one card' (median of three); motion
+    (median of three runs on an idle machine, data file csbench-cb1-idle-2026-11-25); 153,345-particle refinement: 'Large set on one card' (median of three); motion
     correction: 'Motion correction and CTF, 20 T20S movies' (median of three, motionctf_2026_11_19). cryoSPARC:
-    'Matched wall times' (records/data/csbench-walltime.json). CB1-Gi: 'CB1-Gi, Membrane or flexible,
+    'Matched wall times' (records/data/csbench-walltime-2026-11-17.json). CB1-Gi: 'CB1-Gi, Membrane or flexible,
     version 3' and 'CB1-Gi, defaults, version 3' (median of three runs on an idle machine,
-    records/data/csbench-cb1-idle.json). cryoSPARC, except the 153,345-particle and motion rows: medians of
-    random_seed 1-3 on an idle machine (records/benchmarks/program-compare.md, 'Window 1'; data file
-    records/data/program-compare.json). Shown as the ratio
+    records/data/csbench-cb1-idle-2026-11-25.json). cryoSPARC, except the 153,345-particle and motion rows: medians of
+    random_seed 1-3 on an idle machine (records/benchmarks/program-compare-2026-11.md, 'Window 1'; data file
+    records/data/program-compare-2026-11.json). Shown as the ratio
     of the times, with both times."""
     rows = [("2D classification", "β-gal, 4,452 particles, K 20", 33.1, 125.7),
             ("2D classification", "HCN1, 39,352, K 50", 106.2, 146.2),
@@ -508,9 +497,9 @@ def _rsr_runs(d, starts):
 def fig_rsr_heldout():
     """Real-space refinement on 36 structures released after the code was frozen (protocol written first): Celeris
     RefineModel and phenix.real_space_refine 2.1, both at their defaults, scored by the same Phenix 2.1 validators.
-    Record: records/data/model-refine-heldout-v040.json ('flow' per run, 'summary', 'by_bin'; Celeris 0.4.0, Phenix
-    arm of model-refine-heldout); records/benchmarks/model-refine-heldout-v040.md."""
-    d = json.load(open(rec("records/data/model-refine-heldout-v040.json")))
+    Record: records/data/model-refine-heldout-2026-11-17.json ('flow' per run, 'summary', 'by_bin');
+    records/benchmarks/model-refine-heldout.md."""
+    d = json.load(open(rec("records/data/model-refine-heldout-2026-11-17.json")))
     bins = ["1.8-2.5", "2.5-3.2", "3.2-4.0", "4.0-4.5"]
     bcol = dict(zip(bins, [ICE_DARK, ICE, KIND["d2"], KIND["d3"]]))
     fig, axs = plt.subplots(1, 3, figsize=(W, 2.45), gridspec_kw=dict(wspace=0.6, width_ratios=[1, 1, 1.1]))
@@ -570,13 +559,13 @@ def fig_rsr_heldout():
 
 
 def fig_particle_format():
-    """Compact particle stacks against float16 MRC stacks. Record records/data/particle-format.json
+    """Compact particle stacks against float16 MRC stacks. Record records/data/particle-format-2026-11-19.json
     (sets, families, per-draw scores, cold loads); the public rows are copied there from the design study's record
-    particle-store-round2. (a) Refine3D: each draw's score minus the mean of the null
+    particle-store-2026-11-19b. (a) Refine3D: each draw's score minus the mean of the null
     family (float16 and float16 + rounding-sized noise), map-model band where the set has a model, else half-map band.
-    (b) Cold reads of whole extractions, seconds relative to float16. (c) In-house Refine3D per iteration: the 8-bit
+    (b) Cold reads of whole extractions, seconds relative to float16. (c) Refine3D of our own sets per iteration: the 8-bit
     family's mean FSC over the band minus the null family's, with the 8-bit range (bars) and the null range (shade)."""
-    d = json.load(open(rec("records/data/particle-format.json")))
+    d = json.load(open(rec("records/data/particle-format-2026-11-19.json")))
     fig, (a, b, c) = plt.subplots(1, 3, figsize=(W, 2.9), gridspec_kw=dict(width_ratios=[1.2, 0.95, 1.15]))
     sets = [s for s in d["sets"] if s.get("refine3d")]
     for i, s in enumerate(sets):
@@ -643,18 +632,18 @@ def fig_particle_format():
 
 def fig_gain_estimate():
     """Gain reference estimated from the movies vs the deposited gain vs none, part 2 (200 micrographs per set). Record:
-    records/benchmarks/gain-estimate.md, part 2 (records/data/gain-estimate-part2.json and .npz:
+    records/benchmarks/gain-estimate.md, part 2 (records/data/gain-estimate-2026-11-18.json and .npz:
     gain crops). Values are read; differences are against each set's reference arm (deposited gain; none where the
     session's gain did not describe the movies)."""
-    d = json.load(open(rec("records/data/gain-estimate-part2.json")))
-    z = np.load(rec("records/data/gain-estimate-part2.npz"))
+    d = json.load(open(rec("records/data/gain-estimate-2026-11-18.json")))
+    z = np.load(rec("records/data/gain-estimate-2026-11-18.npz"))
     cases = {c["case"]: c for c in d["cases"] if c.get("verdicts")}
     det = dict(bgal="K2", cb1="K2", t20s="K2 s.-res.", calhm1="K3", cgrp="K3", apof_k3="K3 CDS s.-res.",
                bgal_k3="K3 s.-res.", p1="K3 s.-res.", p2="K3 s.-res.", p3="K3 s.-res.", apof_eer="Falcon 4 EER",
                apof_f4="Falcon 4 EER")
     name = dict(bgal="β-gal 10204", cb1="CB1–Gi 10288", t20s="T20S 10025", calhm1="CALHM1 10444",
-                cgrp="CGRP rec. 10671", apof_k3="apoferritin 10559", bgal_k3="β-gal 10446", p1="in-house 1",
-                p2="in-house 2", p3="in-house 3", apof_eer="apoferritin 10424", apof_f4="apoferritin 10568")
+                cgrp="CGRP rec. 10671", apof_k3="apoferritin 10559", bgal_k3="β-gal 10446", p1="our set 1",
+                p2="our set 2", p3="our set 3", apof_eer="apoferritin 10424", apof_f4="apoferritin 10568")
     order = [k for k in ("bgal", "cb1", "t20s", "calhm1", "cgrp", "apof_k3", "bgal_k3", "p1", "p2", "p3",
                          "apof_eer", "apof_f4") if k in cases]
     col = {"no gain": REF, "deposited gain": AMBER, "gain estimate": CEL, "estimate many": ICE_DARK}
@@ -764,9 +753,9 @@ def fig_soft_insertion():
     soft_final 1 minus the plain refinement, map-model FSC band mean in the model's mask and in the solvent mask, and
     the plain refinement's repeat minus itself (run-to-run noise); job time ratio at the right. (c) Simulated sets with
     a known true map: FSC with the truth at 4 - 3.4 A, soft insertion in every iteration and soft_final 1, each minus
-    the plain refinement. Record: records/data/soft-insertion.json."""
+    the plain refinement. Record: records/data/soft-insertion-2026-11-11.json."""
     from matplotlib.patches import Circle
-    d = json.load(open(rec("records/data/soft-insertion.json")))
+    d = json.load(open(rec("records/data/soft-insertion-2026-11-11.json")))
     from matplotlib.colors import LinearSegmentedColormap
     fig = plt.figure(figsize=(W, 4.7))
     gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 1.25], width_ratios=[1.5, 1], hspace=0.62, wspace=0.62)

@@ -175,13 +175,17 @@ def _code_root() -> str:
 
 def _beat_once():
     with _lock:
-        items = [(p, dict(v[0])) for p, v in _beats.items()]
+        paths = list(_beats)
     now = time.time()
-    for p, rec in items:
-        try:
-            _write_json(p, dict(rec, beat=now))
-        except OSError:           # (a folder moved or a full disk: the beat goes stale, which is the truth)
-            pass
+    for p in paths:
+        with _lock:               # (written under the lock: a run that ended meanwhile keeps its `ended` record)
+            v = _beats.get(p)
+            if v is None:
+                continue
+            try:
+                _write_json(p, dict(v[0], beat=now))
+            except OSError:       # (a folder moved or a full disk: the beat goes stale, which is the truth)
+                pass
 
 
 def _beat_loop():
@@ -200,23 +204,31 @@ def beat_start(jobs):
     """Heartbeats for these jobs of this process (run_log's start)."""
     now = time.time()
     batch = _my_batch()                # (outside the lock: lsid may take seconds)
-    for j in jobs:
-        p = beat_path(j)
+    done = []
+    try:
+        for j in jobs:
+            p = beat_path(j)
+            with _lock:
+                if p in _beats:
+                    _beats[p][1] += 1
+                    done.append(j)
+                    continue
+                rec = dict(pid=os.getpid(), host=socket.gethostname(), run_started=(j.params or {}).get("run_started"),
+                           root=os.path.realpath(j.root), job=j.id, started=now, code=_code_root(), batch=batch)
+                _beats[p] = [rec, 1]
+                done.append(j)
+            try:
+                _write_json(p, dict(rec, beat=now))
+            except OSError:
+                pass
         with _lock:
-            if p in _beats:
-                _beats[p][1] += 1
-                continue
-            rec = dict(pid=os.getpid(), host=socket.gethostname(), run_started=(j.params or {}).get("run_started"),
-                       root=os.path.realpath(j.root), job=j.id, started=now, code=_code_root(), batch=batch)
-            _beats[p] = [rec, 1]
-        try:
-            _write_json(p, dict(rec, beat=now))
-        except OSError:
-            pass
-    with _lock:
-        if _thread[0] is None or not _thread[0].is_alive():
-            _thread[0] = threading.Thread(target=_beat_loop, name="run-beat", daemon=True)
-            _thread[0].start()
+            if _thread[0] is None or not _thread[0].is_alive():
+                t = threading.Thread(target=_beat_loop, name="run-beat", daemon=True)
+                t.start()
+                _thread[0] = t
+    except BaseException:              # (no thread to be had: the records taken here are given back - the caller's
+        beat_end(done)                 # undo runs only for a start that returned)
+        raise
 
 
 def beat_end(jobs):
@@ -232,10 +244,10 @@ def beat_end(jobs):
             if v[1] > 0:
                 continue
             rec = _beats.pop(p)[0]
-        try:
-            _write_json(p, dict(rec, beat=now, ended=now))
-        except OSError:
-            pass
+            try:                  # (under the lock: the heartbeat thread cannot write over it afterwards)
+                _write_json(p, dict(rec, beat=now, ended=now))
+            except OSError:
+                pass
 
 
 # ------------------------------------------------------------------------------------------------ the batch system
@@ -638,7 +650,10 @@ def _remote_state(project, job, now: float) -> tuple[str, str]:
         return _over(key, now, "ended", f"its run (pid {pid} on {host}) ended (run log: {log['ended']}) without its "
                                         "status reaching this catalog")
     last = last_own_write(job)
-    started = _num(p.get("run_started")) or 0.0
+    # since its start, or its claim (scheduler._claim_token: a job run again keeps its last run's run_started until the
+    # new process writes its own - a run days ago read as a day's silence at once); never started: since its folder was
+    # made (a row its maker is still working on)
+    started = max(_num(p.get("run_started")) or 0.0, _num(p.get("run_claimed")) or 0.0) or _mtime(job.path)
     if now - last >= SILENT_S and now - started >= SILENT_S:
         return "lost", (f"nothing of it has been written since {_when(last)} and its process (pid {pid} on {host}, "
                         "another machine) left no heartbeat" + ("" if log["started"] else " and no start in its run log"))

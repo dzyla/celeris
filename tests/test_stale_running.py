@@ -122,6 +122,40 @@ def test_a_copied_row_without_a_heartbeat_is_reaped_after_a_day(tmp_path):
     assert bj.status == "failed" and b.summary_of(bj)["error"].startswith("lost: nothing of it has been written since")
 
 
+def test_a_row_another_machine_is_still_making_is_not_lost(tmp_path):
+    """A row another host is making (new_job: running under its pid and host, no run_started, no files yet - an
+    Import registering movies from a script on a node) read as silent for a day at once: "lost", failed, and the
+    job queued on it failed. It counts from its folder's time; a day of silence after that still fails it."""
+    p = Project(str(tmp_path / "p"))
+    j = p.new_job("Import", {}, [], "movies")
+    p.update_params(j, run_host="gpunode5", run_pid=4242, run_proc=None)
+    j = p.job(j.id)
+    assert "run_started" not in j.params or j.params["run_started"] is None
+    assert runstate.remote_state(p, j)[0] == "alive" and p.is_running(j)
+    assert p.reap_stale() == [] and p.job(j.id).status == "running"
+    _age(j, 2 * DAY)
+    runstate.forget()
+    assert runstate.remote_state(p, p.job(j.id))[0] == "lost"
+
+
+def test_a_job_claimed_again_on_another_machine_is_not_lost_before_its_process_writes(tmp_path):
+    """A stopped job run again by another machine's queue (a second dashboard, a script's queue on the shared
+    project): the claim writes run_host / run_pid / run_claimed and keeps the last run's run_started until the new
+    process writes its own. With the last run days ago, that row read as a day's silence at once - "lost", failed by
+    this dashboard's reaper while the other machine was starting it. The claim counts as its start; a day of silence
+    after the claim still fails it."""
+    p = Project(str(tmp_path / "p"))
+    j = _elsewhere(p, p.new_job("Select", {}, [], "again"), started_ago=3 * DAY)
+    _log(j, [f"{_stamp(3 * DAY)} started: run_select (pid 4242 on gpunode5)", f"{_stamp(3 * DAY - 60)} ended: finished"])
+    _age(j, 3 * DAY)
+    p.update_params(j, run_pid=777, run_claimed=time.time())         # (scheduler._claim_token on gpunode5)
+    j = p.job(j.id)
+    assert runstate.remote_state(p, j)[0] == "alive" and p.is_running(j)
+    assert p.reap_stale() == [] and p.job(j.id).status == "running"
+    runstate.forget()
+    assert runstate.remote_state(p, p.job(j.id), now=time.time() + 2 * DAY)[0] == "lost"
+
+
 def test_a_frozen_heartbeat_naming_another_project_is_a_copy(tmp_path):
     """A heartbeat of this run that names another project's catalog and has stayed unchanged for COPY_FROZEN_S on this
     machine's clock: the row was copied from there - not running in the copy, while it runs in its own project. A
@@ -239,6 +273,7 @@ REFUSED_RUN = """
     p.set_status(j, "running")
     with open(os.path.join(p.root, catalogdb.OWNER), "w") as f:      # meanwhile another machine's dashboard opens it
         json.dump(dict(host="dashboard-machine", pid=1234, start=None, url="http://x:8820/project", beat=time.time()), f)
+    catalogdb.release_lease(p.root)                         # (and this process holds no writer lease: refused)
     catalogdb._refusals.clear()
     with run_log([j], log=lambda *a: None, what="inline") as lg:
         p.set_status(j, "finished", dict(resolution_a=4.2))         # refused: handed over
@@ -954,3 +989,26 @@ def test_the_heartbeat_thread_survives_an_error(tmp_path, monkeypatch):
         assert len(calls) >= 3 and runstate._thread[0].is_alive()
     finally:
         runstate.beat_end([j])
+
+
+def test_a_heartbeat_written_while_the_run_ends_never_hides_its_end(tmp_path, monkeypatch):
+    """The heartbeat thread's write and the run's last record (`ended`) cannot interleave: a beat that was being written
+    when the run ended does not land over the `ended` record (seen once on a loaded node: the other host's row read as
+    running until it went stale)."""
+    p = Project(str(tmp_path / "prj"))
+    j = p.new_job("Select", {}, [], "race")
+    monkeypatch.setattr(runstate, "BEAT_S", 3600.0)      # (no beats of the thread: this test calls _beat_once itself)
+    runstate.beat_start([j])
+    real = runstate._write_json
+
+    def slow(path, d):                                    # a beat (not the end) takes a while to write
+        if "ended" not in d:
+            time.sleep(0.3)
+        real(path, d)
+    monkeypatch.setattr(runstate, "_write_json", slow)
+    t = threading.Thread(target=runstate._beat_once)
+    t.start()
+    time.sleep(0.1)                                       # (the beat is being written now)
+    runstate.beat_end([j])
+    t.join(10)
+    assert json.load(open(runstate.beat_path(j), encoding="utf-8")).get("ended")

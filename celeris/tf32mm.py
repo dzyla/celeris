@@ -38,10 +38,13 @@ def _build():
     def _to_tf32(x, RN: tl.constexpr):
         # NaN -> the quiet NaN (its payload can sit in the 13 bits TF32 drops: truncated or rounded it became an
         # infinity or a finite number), infinities kept; finite values rounded to the nearest TF32 value (RN, as
-        # cuBLAS does; the tensor cores' own conversion truncates: twice the error)
+        # cuBLAS does; the tensor cores' own conversion truncates: twice the error). A finite value within half a TF32
+        # step of float32's largest (rounding carried into the exponent) becomes the largest finite TF32 value, never
+        # an infinity (an infinite cross term minus an infinite power is NaN)
         u = x.to(tl.uint32, bitcast=True)
         mag = u & 0x7FFFFFFF
         r = ((u + 0x1000) & 0xFFFFE000) if RN else u
+        r = tl.where((mag < 0x7F800000) & ((r & 0x7F800000) == 0x7F800000), (u & 0x80000000) | 0x7F7FE000, r)
         r = tl.where(mag == 0x7F800000, u, r)
         r = tl.where(mag > 0x7F800000, (u & 0x80000000) | 0x7FC00000, r)
         return r.to(tl.float32, bitcast=True)

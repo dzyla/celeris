@@ -570,6 +570,14 @@ def _merge_hydrogens(T, T0, Ts, g1, gr1, cp0, cp1, map_r, amap):
     acc = np.zeros(n1 + nh, bool)
     acc[:n1] = np.isin(T.el, ("O", "N", "S"))
     T.acceptor = acc
+    r0_, r1_ = getattr(T0, "hb_role", None), getattr(Ts, "hb_role", None)
+    if r0_ is not None and r1_ is not None:
+        role = np.zeros(n1 + nh, np.int8)
+        role[amap(a0)] = np.asarray(r0_)[a0]
+        role[g1[sa]] = np.asarray(r1_)[sa]
+        T.hb_role = role
+    else:
+        T.hb_role = None
     T.bonded = T.bonds
     riding = {}
     for k in T0.riding:

@@ -1,0 +1,2 @@
+{"case": "l01", "arm": "sub", "job": 12, "label": "r49_l_sub", "seconds": 1043.4, "resolution_a": 3.87, "resolution_interp_a": 3.837, "particles": 8636, "sub_particles": 518160, "rows": 518160, "max_particles": 0, "subp": {}}
+{"case": "l01", "arm": "sub_refine", "job": 13, "label": "r49_l_sub_r", "seconds": 866.0, "resolution_a": 3.35, "resolution_interp_a": 3.338, "particles": 518160, "sub_particles": null, "rows": null, "max_particles": 0, "subp": {}}

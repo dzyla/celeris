@@ -15,6 +15,7 @@ import subprocess
 
 import pytest
 
+import volumejs
 from celeris import plotstyle, viewspec
 
 WEB = os.path.join(os.path.dirname(plotstyle.__file__), "web")
@@ -23,16 +24,22 @@ needs_node = pytest.mark.skipif(NODE is None, reason="needs node")
 
 
 def run(body, data=None):
-    src = ("global.window = {}; require(process.argv[1]); const C = require(process.argv[2]); const V = window.CelerisVolume;"
-           "const D = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
-           f"const out = (() => {{ {body} }})(); process.stdout.write(JSON.stringify(out));")
-    # node itself was killed by a signal on a hosted macOS runner (return code -11, no output, same input passes on
-    # rerun): that is not the scale's result, so such a run is repeated (up to 3 times); any other failure counts
-    for _ in range(3):
-        r = subprocess.run([NODE, "-e", src, os.path.join(WEB, "volume.js"), os.path.join(WEB, "colourscale.js")],
-                           input=json.dumps(data), capture_output=True, text=True, timeout=60, encoding="utf-8")
-        if r.returncode >= 0:
-            break
+    # (the data goes in by a file: Node 24 on a hosted macOS runner failed reading a piped stdin with EFAULT)
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        dp = os.path.join(d, "data.json")
+        with open(dp, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        src = ("global.window = {}; require(process.argv[1]); const C = require(process.argv[2]); const V = window.CelerisVolume;"
+               "const D = JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8'));"
+               f"const out = (() => {{ {body} }})(); process.stdout.write(JSON.stringify(out));")
+        # node itself killed by a signal on a hosted macOS runner (return code -11, no output, the same input passing on
+        # a rerun) is not the scale's result: such a run is repeated, up to 3 times; any other failure counts
+        for _ in range(3):
+            r = subprocess.run([NODE, "-e", src, volumejs.bundle(), os.path.join(WEB, "colourscale.js"), dp],
+                               capture_output=True, text=True, timeout=60, encoding="utf-8")
+            if r.returncode >= 0:
+                break
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 
@@ -207,7 +214,7 @@ def test_spec_switch():
 def test_every_exporting_page_loads_it():
     for page in ("project.html", "studio.html", "view.html", "placemol.html"):
         src = open(os.path.join(WEB, page), encoding="utf-8").read()
-        assert src.index("/web/volume.js") < src.index("/web/colourscale.js"), page
+        assert src.index("/web/volume.js") < src.index("/web/colourscale.js"), page   # (the viewer's last file: test_volume_parts)
 
 
 def test_render_writes_the_scale(tmp_path):

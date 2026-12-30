@@ -1,0 +1,71 @@
+{
+  "record": "pfw-stain-build",
+  "commit": "b3a7e33d57ca85359c32adf0f5e515d2a9a6d32e",
+  "data": "EMPIAR-11400",
+  "images": 95,
+  "jobs": {
+    "import": {
+      "job": 1,
+      "name": "001_import_stain11400",
+      "status": "finished",
+      "movies": 95
+    },
+    "motion_ctf": {
+      "job": 2,
+      "name": "002_motionctf_stain_flip",
+      "status": "finished",
+      "micrographs": 95,
+      "apix": 3.31,
+      "ctf_fit_res_a": {
+        "median": 9.57,
+        "min": 8.75,
+        "max": 11.79,
+        "outliers": []
+      }
+    },
+    "pick": {
+      "job": 3,
+      "name": "003_pick_stain_d150",
+      "status": "finished",
+      "micrographs": 95,
+      "picks": 116290
+    },
+    "extract": {
+      "job": 4,
+      "name": "004_extract_stain_64",
+      "status": "finished",
+      "micrographs": 95,
+      "particles": 116290,
+      "box": 64,
+      "apix": 6.62
+    },
+    "class2d": {
+      "job": 5,
+      "name": "005_class2d_stain_k50",
+      "status": "finished",
+      "particles": 116290
+    },
+    "initial_model": {
+      "job": 6,
+      "name": "006_initialmodel_stain_all",
+      "status": "finished",
+      "particles": 69279,
+      "box": 64,
+      "apix": 6.62,
+      "resolution_a": 19.26,
+      "warnings": [
+        "the map may be wrong: its projections reproduce little of the 2D classes' shapes (particle-weighted cc 0.60 after taking out what a ball of the particle's size matches; below 0.6). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, but so can a right one of a near-spherical particle or from crowded classes, and a wrong map made from these same classes can read high. Check the map against a known structure, choose the 2D classes again (centred views of the whole particle, as many different views as there are), or start InitialModel from the particles",
+        "30,721 of 100,000 particles were duplicates (centres < 75 A apart): the picks may be too dense, and the reported resolution can look fine on a wrong map. Check the map against a known one, or pick again with a larger diameter or spacing",
+        "the tight-mask FSC (13.24 A) is much finer than the corrected one (19.26 A): the mask correlates the half maps by itself (too sharp an edge, or it cuts density) - a softer or larger mask is safer",
+        "directional FSC not measured: too few independent Fourier samples per cone (box 64, the mask keeps 2.0% of it) - 0% of the 300 cones hold enough independent samples near 17.2 A, each cone's FSC there is noise of +-0.48: no cFAR, sphericity or per-cone resolution",
+        "anisotropic resolution (its size not measured): the cones' FSC in 35.3 - 16.9 A is 3.5 x as spread as noise alone makes it, weakest along (0.54, 0.43, 0.72) - preferred orientation likely"
+      ]
+    }
+  },
+  "seconds": 650.2,
+  "arguments": {
+    "case": "stain-11400",
+    "root": "<private>",
+    "data": "<private>"
+  }
+}

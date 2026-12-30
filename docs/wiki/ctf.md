@@ -125,7 +125,8 @@ The last point sets the particle box. Extract's automatic box holds the particle
 $150 + 2 \cdot 0.0197 \cdot 20000 / 5 \approx$ 308 Å. For the same reason the 3D jobs reconstruct from images that are
 not masked to the particle (only a soft window at the box edge). On HCN1 (EMPIAR-10081), at the poses of a cryoSPARC
 refinement, masking the images at the particle's edge gave 4.16 Å against 3.74 Å without the mask. On
-beta-galactosidase (EMPIAR-10204) a box of 283 Å instead of 212 Å gave 2.99 Å instead of 3.03 Å. On crowded
+beta-galactosidase (EMPIAR-10204, 5,132 particles at 0.885 Å per pixel, Refine3D at its defaults) a box of 283 Å
+instead of 212 Å gave 2.95 Å instead of 3.03 Å ([[extract]]). On crowded
 micrographs a larger box also takes in neighbours: on INX-6 (EMPIAR-10291) 394 Å instead of 296 Å was neutral to
 worse.
 

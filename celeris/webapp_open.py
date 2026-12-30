@@ -9,12 +9,190 @@ Moved from webapp.create.
 from __future__ import annotations
 
 import asyncio
+import errno
 import json
+import logging
 import os
+import shlex
+import sqlite3
 import threading
 import time
 
 from .webtiming import step as _step
+
+CATALOG_FILES = ("project.db", "project.db-wal", "project.db-shm")
+_TERMINAL = "The full error is in the terminal where the dashboard runs."
+
+
+def _account_of(path: str) -> str:
+    """The OS account that owns a file ("" when not known: Windows, or the file cannot be looked at)."""
+    try:
+        uid = os.stat(path).st_uid
+    except OSError:
+        return ""
+    try:
+        import pwd
+        return pwd.getpwuid(uid).pw_name
+    except (ImportError, KeyError):
+        return "" if os.name == "nt" else f"uid {uid}"
+
+
+def _file_refusal(root: str, path: str, account: bool = False) -> str:
+    """The open's refusal for a file of the project this account cannot read and write: which file (relative to the
+    project) and what to do. Account names and the command to run only for the OS account running the dashboard (a
+    project's users with the dashboard right open it too; they learn which file, not the machine's accounts)."""
+    rel = os.path.relpath(path, root)
+    what = f"the project's catalog file {rel}" if rel in CATALOG_FILES else f"the project's file {rel}"
+    if not account:
+        return (f"This dashboard's account cannot read and write {what}: ask the person who runs this dashboard to give "
+                "that account read and write access to it, then open the project again.")
+    if os.name == "nt":
+        return (f"This dashboard's account cannot read and write {what}: give that account full access to the file (its "
+                "Properties, Security tab) or clear its read-only attribute, then open the project again.")
+    from .users import os_account
+    me, who = os_account(), _account_of(path)
+    if who and who != me:
+        return (f"This dashboard runs as {me} and cannot read and write {what}, which belongs to the account {who}: give "
+                f"the file to {me} (for example: sudo chown {me} {shlex.quote(path)}) or start the dashboard as {who}, "
+                "then open the project again.")
+    return (f"This dashboard runs as {me} and cannot read and write {what}: allow it (for example: chmod u+rw "
+            f"{shlex.quote(path)}), then open the project again.")
+
+
+def catalog_file_problem(root: str, account: bool = False) -> str:
+    """Why this process cannot use the project's catalog ("" when it can): project.db and an existing -wal / -shm
+    must each be readable and writable by this account - the folder's own permission says nothing about them (a
+    dashboard once started under another account, or with sudo, leaves them that account's). os.access, never a
+    probe that opens the file: closing any descriptor of a catalog drops this process's SQLite locks on it. A
+    -wal / -shm that SQLite removed meanwhile is no problem."""
+    root = os.path.abspath(root)
+    for name in CATALOG_FILES:
+        p = os.path.join(root, name)
+        if os.path.exists(p) and not os.access(p, os.R_OK | os.W_OK) and os.path.exists(p):
+            return _file_refusal(root, p, account)
+    return ""
+
+
+def _chain(e: BaseException) -> list:
+    """e and the errors it was raised from (__cause__, or __context__ unless suppressed)."""
+    out, seen = [], set()
+    while e is not None and id(e) not in seen and len(out) < 8:
+        seen.add(id(e))
+        out.append(e)
+        e = e.__cause__ or (None if e.__suppress_context__ else e.__context__)
+    return out
+
+
+def _inside(path, root: str) -> str:
+    """path as an absolute path when it names a file inside root, else ""."""
+    try:
+        s = os.fspath(path)
+        if not isinstance(s, str) or not s or len(s) > 4096 or "\n" in s:
+            return ""
+        p = os.path.abspath(s)
+        return p if p.startswith(root.rstrip("/\\") + os.sep) and os.path.isfile(p) else ""
+    except Exception:                                    # noqa: BLE001 - any value a frame holds: not a file name
+        return ""
+
+
+def _unreadable(p: str, e: ValueError) -> bool:
+    """The JSON file p fails to decode as e did (cut short, or not UTF-8): the check that makes a file found in a
+    traceback's frames the one the error was about. Only .json files, never a catalog file (closing a descriptor of
+    project.db would drop this process's SQLite locks on it)."""
+    if not p.endswith(".json") or os.path.basename(os.path.realpath(p)).startswith("project.db"):
+        return False
+    try:
+        if os.path.getsize(p) > 64 << 20:
+            return False
+        with open(p, "rb") as f:
+            raw = f.read()
+        if isinstance(e, UnicodeDecodeError):
+            raw.decode("utf-8")
+        else:
+            json.loads(raw.decode("utf-8"))
+        return False
+    except ValueError:                                   # (UnicodeDecodeError and JSONDecodeError are ValueErrors)
+        return True
+    except OSError:
+        return False
+
+
+def _decode_file(e: ValueError, root: str) -> str:
+    """The project file a decode error (JSON cut short, not UTF-8) was about: a path to a .json file inside root held
+    by a frame of its traceback (innermost first) that fails to decode itself; "" when none is found."""
+    frames, tb = [], e.__traceback__
+    while tb is not None:
+        frames.append(tb.tb_frame)
+        tb = tb.tb_next
+    for fr in reversed(frames):
+        for v in list(fr.f_locals.values()):
+            p = _inside(v, root) if isinstance(v, (str, os.PathLike)) else ""
+            if p and _unreadable(p, e):
+                return p
+    return ""
+
+
+def _text(e: BaseException) -> str:
+    t = f"{type(e).__name__}: {e}"
+    return t if len(t) <= 400 else t[:400] + "..."
+
+
+def open_failure(root: str, e: BaseException, account: bool = False) -> tuple[int, str]:
+    """(status, detail) for an error an open of the project at root raised that is not a refusal of its own (an
+    HTTPException): the cause in words and what the user can do - a full disk, a catalog this process may not write
+    now, a damaged catalog, a catalog file this account cannot read and write (which), another project file it
+    cannot read and write or that is cut short (which); otherwise the error itself. Before, all of them answered a
+    bare "Internal Server Error" and the reason was only in the dashboard's terminal. account: the requester is the
+    OS account running the dashboard - only it reads the error's own words (they may name the machine's other folders,
+    accounts and processes); a project's users get the cause in fixed words, a file only relative to the project."""
+    from . import catalogdb
+    root = os.path.abspath(root)
+    chain = _chain(e)
+    if any(isinstance(x, OSError) and x.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)) or
+           isinstance(x, sqlite3.Error) and "disk is full" in str(x).lower() for x in chain):
+        return 503, ("The disk that holds the project is full, or this account's disk quota is used up: free some space "
+                     "there, then open the project again.")
+    if isinstance(e, catalogdb.CatalogRefused):
+        return 503, (f"The project's catalog cannot be written now: {str(e)[:400]}." if account else
+                     "The project's catalog cannot be written now: it is damaged, being repaired, or served from "
+                     f"another computer. {_TERMINAL}")
+    if any(catalogdb.looks_damaged(x) for x in chain):
+        q = shlex.quote(root) if account else "<project folder>"
+        return 503, ("The project's catalog file project.db looks damaged" + (f" ({_text(e)})" if account else "")
+                     + f": check it with `celeris check-catalog {q}` and repair it with `celeris repair-catalog {q}` (the "
+                     "damaged files are kept aside), then open the project again.")
+    if any(isinstance(x, (OSError, sqlite3.Error)) for x in chain):
+        bad = catalog_file_problem(root, account)
+        if bad:
+            return 503, bad
+    for x in chain:
+        if isinstance(x, PermissionError) and _inside(x.filename or "", root):
+            return 503, _file_refusal(root, _inside(x.filename, root), account)
+    if any(isinstance(x, sqlite3.OperationalError) and "readonly" in str(x).replace(" ", "").lower() for x in chain):
+        return 503, ("This dashboard's account cannot write the project's catalog (project.db and the project.db-wal / "
+                     "project.db-shm files SQLite makes next to it in the project folder): give that account write "
+                     "access to the folder and those files, then open the project again.")
+    for x in chain:
+        f = _decode_file(x, root) if isinstance(x, (json.JSONDecodeError, UnicodeDecodeError)) else ""
+        if f:
+            return 500, (f"The project's file {os.path.relpath(f, root)} could not be read"
+                         + (f" ({_text(x)})" if account else "") + ": it may have been cut short by a crash or a full "
+                         "disk; restore it from a backup, then open the project again.")
+    return 500, (f"An unexpected error stopped the open ({_text(e) if account else type(e).__name__}). {_TERMINAL}")
+
+
+def failure_answer(root, e: BaseException, account: bool = False) -> tuple[int, str]:
+    """open_failure, with the traceback logged to the dashboard's terminal first and a fixed answer if wording it
+    fails; the detail made safe for a JSON answer (a lone surrogate from a file name cannot be encoded)."""
+    try:
+        logging.getLogger("uvicorn.error").error("Opening the project %s failed", root, exc_info=e)
+    except Exception:                                    # noqa: BLE001 - the answer is still given
+        pass
+    try:
+        code, detail = open_failure(root, e, account)
+    except Exception:                                    # noqa: BLE001 - never a bare 500 over the wording
+        code, detail = 500, f"An unexpected error stopped the open ({type(e).__name__}). {_TERMINAL}"
+    return code, detail.encode("utf-8", "replace").decode("utf-8")
 
 
 def add_routes(app, *, _asked, asked_at, asked_lock, asked_waiting, _bad_request, _busy, closed, _default_root,
@@ -157,6 +335,16 @@ def add_routes(app, *, _asked, asked_at, asked_lock, asked_waiting, _bad_request
         t0 = time.perf_counter()
         try:
             return _project_open_steps(body)
+        except HTTPException:
+            raise
+        except Exception as e:                   # noqa: BLE001 - said in words (open_failure), the traceback to the terminal
+            try:
+                from .moviejobs import _wsl
+                root = os.path.abspath(_wsl(str(body.get("root", ""))))
+            except Exception:                    # noqa: BLE001
+                root = str(body.get("root", ""))
+            code, detail = failure_answer(root, e, bool(body.get("_account")))     # (not st._log: /api/status shows
+            raise HTTPException(code, detail) from e                                 # that to the project's users)
         finally:
             webtiming.end(tok)
             if webtiming.printing():
@@ -206,6 +394,9 @@ def add_routes(app, *, _asked, asked_at, asked_lock, asked_waiting, _bad_request
                 return refused
         if served and not view_only and os.path.isfile(os.path.join(root, "project.db")) and not os.access(root, os.W_OK):
             raise HTTPException(503, f"The project could not be claimed for this dashboard ({catalogdb.UNWRITABLE}).")
+        bad = catalog_file_problem(root, bool(body.get("_account"))) if not view_only and os.path.isfile(os.path.join(root, "project.db")) else ""
+        if bad:                                          # (project.db / -wal / -shm another account's: before, a bare 500)
+            raise HTTPException(503, bad.encode("utf-8", "replace").decode("utf-8"))
         with _step("project"):
             prj = _project(root)
         if prj is None:

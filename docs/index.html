@@ -10,9 +10,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Celeris 0.4: cryo-EM from movies to models, on the GPU</title>
-<meta name="description" content="Celeris processes cryo-EM data on the GPU, from movies to refined maps, subtomogram averages and atomic models: single particle, helical, tomography, heterogeneity and processing during collection, from a web dashboard, Python, the command line or an AI agent. Alpha software.">
-<meta property="og:title" content="Celeris 0.4: cryo-EM from movies to models, on the GPU">
+<title>Celeris 0.4.4: cryo-EM from movies to models, on the GPU</title>
+<meta name="description" content="Celeris processes cryo-EM data on the GPU, from movies to refined maps, subtomogram averages and atomic models: single particle, helical, tomography, heterogeneity and processing during collection, from a web dashboard, Python, the command line or an AI agent, with an audit trail and project users for industrial laboratories. Alpha software.">
+<meta property="og:title" content="Celeris 0.4.4: cryo-EM from movies to models, on the GPU">
 <meta property="og:description" content="Single particle, helical, tomography, heterogeneity and Live processing on the GPU, from a web dashboard, Python or the command line. Every number with its data set.">
 <meta property="og:image" content="assets/release/social_card.jpg">
 <meta property="og:type" content="website">
@@ -49,35 +49,49 @@
 <section class="viewer hero" aria-labelledby="h1">
 <div class="wrap hero-grid">
 <div class="hero-text">
-<h1 id="h1">Cryo-EM from movies to models, on the GPU.</h1>
-<p class="lede">Celeris processes single-particle, helical and tomography data on the GPU, from raw movies to maps and
-atomic models, also during collection. Run it from a web dashboard, Python, the command line or an AI agent.</p>
+<h1 id="h1">Cryo-EM from movies to models, on one GPU.</h1>
+<p class="lede">One program from raw movies to refined maps and atomic models, run from a web dashboard, Python, the
+command line or an AI agent. RELION and cryoSPARC files go in and out.</p>
+<p class="proof">24 tutorial movies to a <span class="num">2.82&nbsp;Å</span> map in <span class="num">252&nbsp;s</span> of summed
+job wall time on one RTX 5090, without a step by hand; the RELION 5.0.1 tutorial workflow took 2,690&nbsp;s to 2.87&nbsp;Å on the same
+workstation (EMPIAR-10204).</p>
 <div class="actions">
-<a class="btn primary" href="#install">Install Celeris 0.4</a>
-<a class="btn" href="#measured">See the measurements</a>
-<a class="btn" href="https://github.com/dzyla/celeris">Source on GitHub</a>
+<a class="btn primary" href="#install">Install Celeris 0.4.4</a>
+<a class="btn" href="#measured">Measured results</a>
 </div>
+<p class="sidelink">In industry? <a href="#industry">Celeris for biotech and pharmaceutical laboratories</a></p>
 </div>
 <figure class="mapfig">
 <!-- Asset contract: assets/release/README.md (hero_map.webp) -->
 <div class="mapview"><img src="assets/release/hero_map.webp" width="1040" height="780" alt="Map of the beta-galactosidase tetramer seen down a two-fold axis, its four chains in cyan, blue, pink and amber"></div>
-<figcaption id="map-cap">β-galactosidase at 2.90 Å from the RELION 5 tutorial movies (EMPIAR-10204).
+<figcaption id="map-cap">β&#8209;galactosidase from the RELION 5 tutorial movies (EMPIAR-10204), coloured by chain.
 <a href="#run">How this map was made</a></figcaption>
 </figure>
+</div>
+<div class="wrap">
+<ol class="route" aria-label="The route from movies to a model, all in Celeris">
+<li><a href="single-particle.html">Movies</a><span>TIFF, MRC, EER</span></li>
+<li><a href="single-particle.html">Motion and CTF</a><span>gain, defects, ice</span></li>
+<li><a href="single-particle.html#picking">Picking</a><span>blob, network, templates</span></li>
+<li><a href="single-particle.html">2D classes</a><span>galleries, selection</span></li>
+<li><a href="single-particle.html">Ab initio</a><span>from the particles</span></li>
+<li><a href="single-particle.html">Refinement</a><span>gold standard, local</span></li>
+<li><a href="models.html">Atomic model</a><span>fit, refine, validate</span></li>
+</ol>
 </div>
 </section>
 
 <section class="viewer run" id="run" aria-labelledby="run-h">
 <div class="wrap lab">
 <div>
-<h2 id="run-h">Twenty-four movies to a 2.90 Å map</h2>
-<p class="intro">The RELION 5 tutorial movies of β-galactosidase, processed in Celeris with automatic 2D class
-selection.</p>
+<h2 id="run-h">Twenty-four movies to a map</h2>
+<p class="intro">The RELION 5 tutorial movies of β&#8209;galactosidase, processed in one Celeris project with
+automatic 2D class selection, from motion correction to the fitted model. The
+timed run reached 2.82&nbsp;Å from 5,427 particles; this recording is a separate run of the same workflow.</p>
 <ul class="facts">
-<li><span class="num">24</span><span>movies</span></li>
-<li><span class="num">11,195</span><span>particles picked</span></li>
-<li><span class="num">2.90 Å</span><span>from 5,100 particles, D2</span></li>
-<li><span class="num">7.1 min</span><span>of job time on one GPU (development version)</span></li>
+<li><span class="num">24</span><span>movies (EMPIAR-10204)</span></li>
+<li><span class="num">0</span><span>classes or maps chosen by hand</span></li>
+<li><span class="num">1</span><span>project, from motion correction to the fitted model</span></li>
 </ul>
 </div>
 <figure class="film">
@@ -93,7 +107,7 @@ selection.</p>
 <svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1 L13 7 L3 13 Z" fill="currentColor"/></svg>
 <span class="lbl">Play the movie</span></button>
 </div>
-<figcaption id="hero-cap">From raw movies to a 2.90 Å map in 7 minutes on one GPU (EMPIAR-10204).
+<figcaption id="hero-cap">From raw movies to a map and the fitted model in one project (EMPIAR-10204).
 <a href="single-particle.html">How this was made</a></figcaption>
 </figure>
 </div>
@@ -102,74 +116,148 @@ selection.</p>
 <section class="band" id="measured" aria-labelledby="measured-h">
 <div class="wrap">
 <h2 id="measured-h">Measured against other programs on the same data</h2>
-<table class="measures">
-<thead><tr><th scope="col">Task</th><th scope="col">Celeris</th><th scope="col">Other program</th></tr></thead>
-<tbody>
-<tr><th scope="row">Movies to map</th>
-<td class="cel" data-label="Celeris"><b>2.87 Å</b>in 305 s</td>
-<td class="them" data-label="Other program"><b>2.92 Å</b>RELION 5.0.1, in 2,381 s</td></tr>
-<tr><th scope="row">Movies to map</th>
-<td class="cel" data-label="Celeris"><b>2.85 Å</b>in 9.2 min</td>
-<td class="them" data-label="Other program"><b>2.98 Å</b>cryoSPARC v5.0.6, in 31.0 min</td></tr>
-<tr><th scope="row">2D classification</th>
-<td class="cel" data-label="Celeris"><b>33.1 s</b>4,452 particles</td>
-<td class="them" data-label="Other program"><b>126 s</b>cryoSPARC v5.0.6</td></tr>
-<tr><th scope="row">Ab initio map</th>
-<td class="cel" data-label="Celeris"><b>120.0 s</b>same particles</td>
-<td class="them" data-label="Other program"><b>207 s</b>cryoSPARC v5.0.6</td></tr>
-<tr><th scope="row">3D refinement</th>
-<td class="cel" data-label="Celeris"><b>5 of 5</b>sets with higher map-model FSC</td>
-<td class="them" data-label="Other program"><b>NU refinement</b>cryoSPARC v5.0.6</td></tr>
-<tr><th scope="row">3D refinement</th>
-<td class="cel" data-label="Celeris"><b>4 of 6</b>higher, 2 level</td>
-<td class="them" data-label="Other program"><b>RELION 5.0.1</b>with a solvent mask</td></tr>
-<tr><th scope="row">Tomogram template matching</th>
-<td class="cel" data-label="Celeris"><b>F1 0.751</b>in 87 s</td>
-<td class="them" data-label="Other program"><b>F1 0.753</b>pytom-match-pick, in 2,012 s</td></tr>
-<tr><th scope="row">Model refinement</th>
-<td class="cel" data-label="Celeris"><b>16 of 16</b>higher free FSC at comparable geometry</td>
-<td class="them" data-label="Other program"><b>Phenix 2.1</b>real_space_refine</td></tr>
-<tr><th scope="row">Model building</th>
-<td class="cel" data-label="Celeris"><b>0.810</b>of residues traced, lower precision</td>
-<td class="them" data-label="Other program"><b>0.677</b>ModelAngelo</td></tr>
-<tr><th scope="row">Subtomogram average</th>
-<td class="cel" data-label="Celeris"><b>3.32 Å</b>HIV-1 capsid</td>
-<td class="them" data-label="Other program"><b>3.32 Å</b>RELION 5 tutorial map</td></tr>
-</tbody>
-</table>
-<p class="after">Same data and GPU for both programs; conditions and every comparison, including those where other
-programs are ahead, are on the <a href="benchmarks.html">results page</a>.
-We use these programs in our own research; an experienced user can often get more from any of them by tuning, and we
-are glad to correct a comparison their developers consider unfair.
+<p class="intro">Each card names its data set and conditions. A resolution is the corrected masked FSC 0.143, and maps
+are also scored against deposited atomic models, since a half-map FSC alone does not show that a map is right.</p>
+<ul class="mcards">
+<li><h3>Movies to map</h3><p class="cond">24 movies, EMPIAR-10204, one RTX 5090</p>
+<p class="cel"><b>2.82&nbsp;Å</b> 252&nbsp;s of wall time, summed over the jobs</p>
+<p class="them">RELION 5.0.1 tutorial workflow: <b>2.87&nbsp;Å</b> in 2,690&nbsp;s</p></li>
+<li><h3>Movies to map</h3><p class="cond">The same movies, one RTX PRO 4000 Blackwell, one common mask</p>
+<p class="cel"><b>2.85&nbsp;Å</b> 8.9&nbsp;min of wall time, summed over the jobs</p>
+<p class="them">cryoSPARC v5.0.6 tutorial route: <b>2.98&nbsp;Å</b> in 31.0&nbsp;min</p></li>
+<li><h3>Default route from movies</h3><p class="cond">Eight EMPIAR entries, 100 movies each, one RTX 4500 Ada; correct by the 8-Å limit</p>
+<p class="cel"><b>6 of 8</b> correct maps, 5 of the 7 entries RELION ran</p>
+<p class="them">RELION 5.0.1 default route: <b>2 of 7</b> (3 of 7 by the panel's 12-Å limit)</p></li>
+<li><h3>3D refinement</h3><p class="cond">Six EMPIAR sets not used to select the release defaults, three runs each</p>
+<p class="cel"><b>6 of 6</b> sets with a higher map-model FSC</p>
+<p class="them">against cryoSPARC v5.0.6 NU refinement</p></li>
+<li><h3>3D refinement</h3><p class="cond">The same six sets</p>
+<p class="cel"><b>4 of 6</b> higher, 2 within the threshold</p>
+<p class="them">against RELION 5.0.1 with a solvent mask</p></li>
+<li><h3>2D classification</h3><p class="cond">4,452 β&#8209;galactosidase particles, 20 classes, one RTX PRO 4000 Blackwell</p>
+<p class="cel"><b>36.3&nbsp;s</b> median of three runs; class FRC 0.143 8.09&nbsp;Å</p>
+<p class="them">RELION 5.0.1 (VDAM): <b>84.2&nbsp;s</b>, 8.26&nbsp;Å</p></li>
+<li><h3>Initial model</h3><p class="cond">The same particles, D2; FSC 0.5 against RELION's refined map</p>
+<p class="cel"><b>112.1&nbsp;s</b> to the Nyquist limit of its box, 5.69&nbsp;Å</p>
+<p class="them">RELION 5.0.1 (VDAM): <b>553.4&nbsp;s</b>, 7.59&nbsp;Å</p></li>
+<li><h3>Model refinement</h3><p class="cond">16 EMDB entries, scored against the half map not used</p>
+<p class="cel"><b>15 of 15</b> higher free FSC at matched geometry; 16 of 16 with both programs at their defaults</p>
+<p class="them">against Phenix 2.1 real_space_refine</p></li>
+<li><h3>Model building</h3><p class="cond">40 EMDB test maps released after the training data, with sequences; deposited residues with a built Cα within 3&nbsp;Å, pooled over the maps</p>
+<p class="cel"><b>0.810</b> traced; sequence coverage 0.664</p>
+<p class="them">ModelAngelo 1.0.13: <b>0.677</b> traced; sequence coverage 0.661 (no difference detected)</p></li>
+<li><h3>Tomogram template matching</h3><p class="cond">Ribosomes, EMPIAR-10988 TS_027, 7° search</p>
+<p class="cel"><b>F1 0.751</b> in 228&nbsp;s (RTX A5000)</p>
+<p class="them">pytom-match-pick 0.14: <b>F1 0.753</b> in 2,012&nbsp;s (RTX PRO 6000 Max-Q)</p></li>
+<li><h3>Subtomogram average</h3><p class="cond">HIV-1 capsid, EMPIAR-10164, relion_postprocess with RELION's FSC mask</p>
+<p class="cel"><b>3.37&nbsp;Å</b> from the movies, own picks, defaults (3.327 and 3.338&nbsp;Å interpolated, two runs)</p>
+<p class="them">RELION 5 tutorial map: <b>3.32&nbsp;Å</b> (3.300&nbsp;Å interpolated)</p></li>
+</ul>
+<p class="after">Conditions and every comparison, including those where other programs are ahead, are on the
+<a href="benchmarks.html">results page</a>.
+An experienced user can often get more from any of these programs by tuning, and a comparison their developers
+consider unfair will be corrected.
 CryoSPARC v5.0.6 (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
-<a href="https://github.com/dzyla/celeris/blob/main/docs/results.md#conventions">How we measure</a></p>
+<a href="https://github.com/dzyla/celeris/blob/main/docs/results.md#conventions">How the measurements were made</a></p>
 <div class="live">
 <div>
 <h3>Processing while the microscope collects</h3>
-<p>Live runs each stage as a job that keeps taking new data, without intervention after three settings.
+<p>Live runs each stage as a job that keeps taking new data, without intervention after three settings. In a replayed
+collection of 2,756 CB1–&#8288;Gi movies at 400 per hour (EMPIAR-10288, two RTX PRO 4500 Blackwell GPUs), the first 2D
+classes came after 6.4&nbsp;min, the first refined map (3.48&nbsp;Å) after 64&nbsp;min, and the last round that finished, 6.7&nbsp;h after
+the first movie and 12&nbsp;min before the last movie was transferred, gave a map with a map-model FSC 0.5 of 3.19&nbsp;Å against PDB 6N4B
+(3.01&nbsp;Å by its half maps from 939,227 particles, which the check of the half sets marked as not a gold-standard value).
 <a href="single-particle.html#live">Live processing</a></p>
 </div>
 <figure class="trace" id="trace">
-<p class="read" aria-hidden="true"><span class="res">3.01 Å</span><span class="at">at +8.6 h</span></p>
+<p class="read" aria-hidden="true"><span class="res">3.01&nbsp;Å</span><span class="at">at +6.7&nbsp;h</span></p>
 <svg viewBox="0 0 330 128" role="img" aria-labelledby="trace-cap">
 <line class="ax" x1="34" y1="104" x2="322" y2="104"/>
 <line class="ax" x1="34" y1="6" x2="34" y2="104"/>
-<line class="last" x1="254.3" y1="6" x2="254.3" y2="104"/>
+<line class="last" x1="254.9" y1="6" x2="254.9" y2="104"/>
 <text class="tick" x="250" y="14" text-anchor="end">last movie</text>
 <text class="tick" x="28" y="14" text-anchor="end">3.0</text>
-<text class="tick" x="28" y="59" text-anchor="end">3.4</text>
-<text class="tick" x="28" y="104" text-anchor="end">3.8 Å</text>
+<text class="tick" x="28" y="59" text-anchor="end">3.5</text>
+<text class="tick" x="28" y="104" text-anchor="end">4.0 Å</text>
 <text class="tick" x="34" y="122" text-anchor="middle">0</text>
 <text class="tick" x="98" y="122" text-anchor="middle">2</text>
 <text class="tick" x="162" y="122" text-anchor="middle">4</text>
 <text class="tick" x="226" y="122" text-anchor="middle">6</text>
 <text class="tick" x="290" y="122" text-anchor="middle">8 h</text>
-<path class="line" id="trace-line" d="M47.9,101.7 H50.4 V96.1 H59.5 V72.5 H62.7 V68.0 H71.4 V63.5 H80.1 V59.0 H90.5 V55.6 H106.4 V46.6 H126.0 V43.2 H155.8 V32.0 H195.6 V25.3 H233.6 V21.9 H282.9 V15.1 H308.5 V15.1"/>
-<circle class="dot" id="trace-dot" cx="308.5" cy="15.1" r="3.5"/>
+<path class="line" id="trace-line" d="M68.4,53.0 H76.4 V45.2 H86.0 V42.3 H98.0 V38.3 H113.5 V34.4 H135.4 V28.5 H177.6 V21.7 H208.0 V12.9 H247.9 V7.0 H303.4"/>
+<circle class="dot" id="trace-dot" cx="247.9" cy="7.0" r="3.5"/>
 </svg>
-<figcaption id="trace-cap">CB1–Gi in a replayed collection: 3.78 Å after 26 min, 3.01 Å by the end of the
-session.</figcaption>
+<figcaption id="trace-cap">CB1–&#8288;Gi in a replayed collection: half-map resolution of each refinement round that finished, 3.48&nbsp;Å after
+64&nbsp;min and 3.01&nbsp;Å after 6.7&nbsp;h; the session was stopped 1.5&nbsp;h after the last movie, during the next round.</figcaption>
 </figure>
+</div>
+</div>
+</section>
+
+<section class="band industry" id="industry" aria-labelledby="industry-h">
+<div class="wrap ind">
+<div class="ind-head">
+<h2 id="industry-h">For biotech and pharmaceutical laboratories</h2>
+<p class="intro">Celeris runs on the organisation's own GPUs, from one workstation to a cluster, and keeps every
+project, image and record on that hardware. These are the points structure groups in industry ask about first; each
+links to its documentation.</p>
+</div>
+<div class="ind-grid">
+<div class="licence">
+<h3>Commercial licence</h3>
+<p>Use by or for a for-profit organisation, in its own research and development as well as in products and
+services, requires a commercial licence before the use begins. Commercial licences are granted through CU Anschutz
+Innovations, University of Colorado Anschutz Medical Campus; the fees fund the continued development and maintenance
+of Celeris. Academic and non-profit use is free.</p>
+<p class="actions"><a class="btn primary" href="https://www.cuanschutz.edu/cu-innovations">Contact CU Anschutz Innovations</a>
+<a class="btn" href="https://github.com/dzyla/celeris/blob/main/LICENSE">Read the licence</a></p>
+</div>
+<dl class="needs">
+<div><dt>Processing without a person in between</dt>
+<dd>A route of default jobs takes movies to a refined map, and Live runs each stage while the microscope collects. On
+the eight-entry EMPIAR panel above, the default route gave a correct map on 6 of 8 entries. Every
+map carries its checks, and the <a href="https://github.com/dzyla/celeris/blob/main/docs/status.md">status page</a>
+gives the rates on entries not used in development.</dd></div>
+<div><dt>Throughput per GPU</dt>
+<dd>On workstation cards, 2D classification of 4,452 β&#8209;galactosidase particles took 36.3&nbsp;s against 84.2&nbsp;s for
+RELION 5.0.1 (EMPIAR-10204, one RTX PRO 4000 Blackwell, median of three runs each), and the 24 tutorial movies became a
+2.82&nbsp;Å map in 252&nbsp;s of summed job wall time on one RTX 5090. A job can use several
+GPUs of a workstation, and Slurm, LSF, PBS and SGE queues spread jobs over a cluster. <a href="benchmarks.html">Timings</a></dd></div>
+<div><dt>Membrane proteins</dt>
+<dd>Two of the six refinement sets above are membrane channels: on TRPV5 in nanodiscs (EMPIAR-10253) the map scored higher
+against the deposited model than the maps of cryoSPARC v5.0.6 NU refinement and of RELION 5.0.1 with a solvent mask, and
+on CNGA1 (EMPIAR-10722) higher than both as well, with the aberration terms of its optics group converted for cryoSPARC. TRPV1 in a nanodisc reached 2.80&nbsp;Å from
+311,298 particles (EMPIAR-10059), and Live processed the CB1–&#8288;Gi collection above without intervention. Refinement has a Membrane or
+flexible preset, and picking a mode for proteins on membrane vesicles.
+<a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/heldout-refine-rc-2026-12.md">Refinement record</a></dd></div>
+<div><dt>Ligands and antibody complexes</dt>
+<dd>The model editor Exemplar places a ligand into density, makes restraints for a chemical the library does not hold,
+and the Ligand report gives the density evidence for each ligand placed. Masks, signal subtraction and local
+refinement focus on a binding site or remove a Fab from the map, and the Model interfaces report lists the contacts
+between chains. The reports are experimental. <a href="models.html">Atomic models</a></dd></div>
+<div><dt>Atomic models in the same project</dt>
+<dd>Real-space refinement gave a higher FSC to the half map not used in refinement than Phenix 2.1's
+real_space_refine on all 15 EMDB entries whose geometry was matched to Phenix's, and on all 16 with both programs
+at their defaults, although it also fitted more of the noise of the half map used in refinement. ModelValidate reports
+map-model FSC, Q-scores and MolProbity scores; on 19 EMDB entries its six primary metrics agree with Phenix and the wwPDB
+reports within tolerance. <a href="models.html">Atomic models</a></dd></div>
+<div><dt>Records, signatures and project users</dt>
+<dd>Each project keeps an append-only, hash-chained audit trail of every change, checksums of the files it reads and
+writes, and finalised records with electronic signatures. A project can have users with roles, and every job records
+who requested it. The design follows the ALCOA+ principles and aims at records that a validated process can rely on;
+Celeris by itself makes no claim of compliance with 21 CFR Part 11 or EU GMP Annex 11.
+<a href="https://github.com/dzyla/celeris/blob/main/docs/audit-trail.md">Audit trail</a>,
+<a href="https://github.com/dzyla/celeris/blob/main/docs/multi-user.md">project users</a></dd></div>
+<div><dt>Data stays on your hardware</dt>
+<dd>Celeris has no telemetry and sends no usage data. One administrator's file switches off the update check and every
+download from public archives for all accounts of a computer, and can keep dashboards to the computer itself, reached
+through an ssh tunnel. Release container images run under Docker and Apptainer.
+<a href="https://github.com/dzyla/celeris/blob/main/docs/admin-config.md">Administrator's configuration</a></dd></div>
+<div><dt>Fits into existing pipelines</dt>
+<dd>RELION .star and cryoSPARC .cs files go in and out, so a single Celeris step can run inside a project processed
+with those programs, and every job type is a Python method for scripted, repeatable processing.
+<a href="python.html">Python and MCP</a></dd></div>
+</dl>
 </div>
 </div>
 </section>
@@ -180,13 +268,13 @@ session.</figcaption>
 <p class="intro">Each loop is a Celeris output on public data. Choose a part to play it.</p>
 <div class="reel">
 <div role="tablist" aria-label="Parts of Celeris" aria-orientation="vertical">
-<button role="tab" type="button" id="t-spa" aria-selected="true" aria-controls="stage" data-loop="spa"><span class="t">Single particle</span><span class="d">TRPV1 to 2.76 Å from 1,200 micrographs</span></button>
+<button role="tab" type="button" id="t-spa" aria-selected="true" aria-controls="stage" data-loop="spa"><span class="t">Single particle</span><span class="d">TRPV1 in a nanodisc</span></button>
 <button role="tab" type="button" id="t-tomography" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="tomography" data-src="assets/release/launch_sta_ribosome"><span class="t">Tomography and STA</span><span class="d">Ribosomes in bacterial lamellae</span></button>
 <button role="tab" type="button" id="t-cells" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="cells" data-src="assets/release/launch_lamella_2dtm"><span class="t">Template matching in cells</span><span class="d">Ribosomes in a lamella image</span></button>
 <button role="tab" type="button" id="t-helical" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="helical" data-src="assets/release/launch_pilus"><span class="t">Helical</span><span class="d">A type IVb pilus from movies to map</span></button>
 <button role="tab" type="button" id="t-model_building" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="model_building"><span class="t">Model building</span><span class="d">A rotamer fixed in Exemplar</span></button>
 <button role="tab" type="button" id="t-dashboard" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="dashboard"><span class="t">Dashboard</span><span class="d">From movies to a map, page by page</span></button>
-<button role="tab" type="button" id="t-overview" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="overview" data-src="assets/release/launch_overview"><span class="t">Overview</span><span class="d">All of the above in 49 s</span></button>
+<button role="tab" type="button" id="t-overview" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="overview" data-src="assets/release/launch_overview"><span class="t">Overview</span><span class="d">All of the above in 49&nbsp;s</span></button>
 </div>
 <div class="stage" id="stage" role="tabpanel" aria-labelledby="t-spa">
 <div class="screen">
@@ -202,7 +290,7 @@ session.</figcaption>
 </div>
 <div class="cap" id="reel-cap">
 <div data-cap="spa"><h3>Single-particle refinement</h3>
-<p>TRPV1 in a nanodisc at 2.76 Å, coloured by local resolution (EMPIAR-10059). <a href="single-particle.html">Single particle</a></p></div>
+<p>TRPV1 in a nanodisc, coloured by local resolution (EMPIAR-10059). <a href="single-particle.html">Single particle</a></p></div>
 <div data-cap="tomography" hidden><h3>Tomography and subtomogram averaging</h3>
 <p>Ribosomes in <i>E. coli</i> lamellae, from tilt series to the subtomogram average (EMPIAR-11983). <a href="tomography.html">Tomography</a></p></div>
 <div data-cap="cells" hidden><h3>Template matching in cells</h3>
@@ -212,7 +300,7 @@ session.</figcaption>
 <div data-cap="model_building" hidden><h3>Model building in Exemplar</h3>
 <p>A rotamer outlier refitted, with the change in fit shown before it is accepted. <a href="models.html#edit">Atomic models</a></p></div>
 <div data-cap="dashboard" hidden><h3>The dashboard</h3>
-<p>From movies to a 2.90 Å map, page by page (EMPIAR-10204). <a href="#ways">Ways to run it</a></p></div>
+<p>From movies to a map, page by page (EMPIAR-10204). <a href="#ways">Ways to run it</a></p></div>
 <div data-cap="overview" hidden><h3>Overview</h3>
 <p>Single particle, helical, tomography, template matching, model editing and the dashboard, on public data.</p></div>
 </div>
@@ -230,7 +318,7 @@ session.</figcaption>
 <li class="wide"><figure><div class="pic"><img src="assets/release/stills/cells.webp" width="1800" height="1200" loading="lazy" alt="A yeast lamella image seen obliquely as a floor, with the ribosomes found in it by template matching drawn above it at their positions and orientations, large subunits cyan and small subunits amber"></div>
 <figcaption>Ribosomes in a yeast lamella, placed by 2D template matching (EMPIAR-11544).</figcaption></figure></li>
 <li><figure><div class="pic"><img src="assets/release/stills/spa.webp" width="1400" height="1400" loading="lazy" alt="Map of the TRPV1 channel tetramer seen down its four-fold axis, each of the four subunits in its own colour around the central pore"></div>
-<figcaption>TRPV1 in a nanodisc at 2.76 Å, down its four-fold axis (EMPIAR-10059).</figcaption></figure></li>
+<figcaption>TRPV1 in a nanodisc, down its four-fold axis (EMPIAR-10059).</figcaption></figure></li>
 <li class="half"><figure><div class="pic"><img src="assets/release/stills/sta.webp" width="1400" height="1400" loading="lazy" alt="Subtomogram average of the HIV-1 capsid lattice seen down the six-fold axis, central hexamer amber and its neighbours grey"></div>
 <figcaption>HIV-1 capsid lattice from subtomogram averaging (EMPIAR-10164).</figcaption></figure></li>
 <li class="half"><figure><div class="pic"><img src="assets/release/stills/helical.webp" width="1400" height="1400" loading="lazy" alt="A segment of the tobacco mosaic virus helix seen obliquely from one end: coat protein subunits in two alternating cyans, side chains visible, the genomic RNA as a pink ring between the subunits"></div>
@@ -292,18 +380,32 @@ r.outputs()    <span class="c"># every result as data</span></pre></div>
 <section class="band" id="install" aria-labelledby="install-h">
 <div class="wrap install">
 <div>
-<h2 id="install-h">Install</h2>
-<p class="intro">Download <i>Source code (zip)</i> of the latest <a href="https://github.com/dzyla/celeris/releases">release</a>,
-unpack it and start the install file. It chooses the PyTorch build for the GPU and needs no administrator rights.</p>
+<h2 id="install-h">Install and process a first data set</h2>
+<p class="intro">Three steps from download to a running job. The install file chooses the PyTorch build for the GPU
+and needs no administrator rights.</p>
+<ol class="steps">
+<li><h3>Install</h3>
+<p>Download <i>Source code (zip)</i> of the latest <a href="https://github.com/dzyla/celeris/releases">release</a>,
+unpack it and start the install file.</p>
 <ul class="oslines">
-<li><h3>Linux, WSL and clusters</h3>
+<li><h4>Linux, WSL and clusters</h4>
 <div class="code"><pre>cd celeris-&lt;version&gt; && sh install.sh</pre></div>
 <p class="alt">On a cluster's login node, add <code>--cluster</code>.</p></li>
-<li><h3>macOS</h3>
+<li><h4>macOS</h4>
 <p class="alt">Double-click install.command; if macOS refuses, right-click it and choose <i>Open</i>.</p></li>
-<li><h3>Windows</h3>
+<li><h4>Windows</h4>
 <p class="alt">Double-click install.bat; at "Windows protected your PC", click <i>More info</i>, then <i>Run anyway</i>.</p></li>
-</ul>
+</ul></li>
+<li><h3>Start the dashboard</h3>
+<div class="code"><pre>celeris-web --open</pre></div>
+<p class="alt">The dashboard opens at http://127.0.0.1:8765 and shows the licence terms on the first start. From another
+computer, open a tunnel first: <code>ssh -L 8765:localhost:8765 gpu-machine</code>.</p></li>
+<li><h3>Process the tutorial movies</h3>
+<div class="code"><pre>celeris tutorial betagal -o ~/bgal_tutorial</pre></div>
+<p class="alt">This downloads the β&#8209;galactosidase movies (EMPIAR-10204, 3.2&nbsp;GB) and queues the standard jobs from movies
+to a map; <i>Project → Tutorials…</i> in the dashboard does the same.
+<a href="https://github.com/dzyla/celeris/blob/main/docs/guide-tutorial.md">Tutorial guide</a></p></li>
+</ol>
 <p class="after"><a href="install.html">Installation guide</a>. Minimum NVIDIA drivers (Linux / Windows) for an install by
 hand: cu132 580 on both, cu128 570.26 / 570.65, cu126 525.60.13 / 527.41 and cu118 450.80.02 / 452.39; GB10 GPUs require
 cu132 or cu130.</p>
@@ -313,9 +415,10 @@ cu132 or cu130.</p>
 <dl class="runs">
 <dt>NVIDIA</dt><dd>CUDA on Linux; Windows and WSL2 best effort.</dd>
 <dt>AMD</dt><dd>AMD (ROCm): best effort, tested on an MI100. <a href="https://github.com/dzyla/celeris/blob/main/docs/amd-gpu-guide.md">AMD guide</a></dd>
-<dt>Intel</dt><dd>Arc GPUs through XPU, on Windows.</dd>
+<dt>Intel</dt><dd>Arc GPUs through XPU, on Windows and Linux; best effort.</dd>
 <dt>Apple Silicon</dt><dd>Metal.</dd>
 <dt>Clusters</dt><dd>Slurm, LSF, PBS and SGE.</dd>
+<dt>Containers</dt><dd>Release images for Docker and Apptainer.</dd>
 <dt>Files</dt><dd>RELION and cryoSPARC files in and out; TIFF, MRC and EER movies.</dd>
 </dl>
 </div>
@@ -337,7 +440,7 @@ tomography, helical processing, Live and model building are experimental. <a hre
   author  = {Zyla, Dawid S.},
   title   = {Celeris: GPU cryo-EM processing in PyTorch},
   year    = {2026},
-  version = {0.4.3},
+  version = {0.4.4},
   doi     = {10.5281/zenodo.25214788},
   url     = {https://github.com/dzyla/celeris}
 }</pre></div>
@@ -348,7 +451,7 @@ tomography, helical processing, Live and model building are experimental. <a hre
 
 <footer class="foot"><div class="wrap">
 <div>
-<p><b>Celeris</b> is alpha software (version 0.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
+<p><b>Celeris</b> is alpha software (version 0.4.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
 Campus. It is source-available under the <a href="https://github.com/dzyla/celeris/blob/main/LICENSE">PolyForm Noncommercial
 License 1.0.0</a>: academic and non-profit use is free; commercial use, including by or for a for-profit organisation, requires a commercial
 licence from <a href="https://www.cuanschutz.edu/cu-innovations">CU Anschutz Innovations</a>. Celeris comes with no warranty.</p>

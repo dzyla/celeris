@@ -173,6 +173,29 @@ def test_template_file(tmp_path):
     assert np.allclose(t[0], imgs[1])
 
 
+def test_template_file_without_pixel_size_is_refused(tmp_path):
+    """mrcfile writes voxel size 0 unless told: such a template_file was taken at 0 A/px and every template resized to
+    8 px (a map: no projections), picking with garbage. Refused, saying why; so is a TemplateMatch template map."""
+    import mrcfile
+    import pytest
+    from celeris import pipeline as pl
+    from celeris import tm2d
+    f = str(tmp_path / "classes.mrcs")
+    with mrcfile.new(f) as m:
+        m.set_data(np.random.default_rng(2).normal(size=(3, 32, 32)).astype(np.float32))
+    with pytest.raises(ValueError, match="no pixel size"):
+        pl.pick_templates(None, pl.PickSettings(100.0, template_file=f))
+    v = str(tmp_path / "map.mrc")
+    with mrcfile.new(v) as m:
+        m.set_data(np.zeros((16, 16, 16), np.float32))
+
+    class _P:
+        def abs(self, p):
+            return p
+    with pytest.raises(ValueError, match="no pixel size"):
+        tm2d.load_template(_P(), tm2d.TemplateMatchSettings(template_file=v))
+
+
 def test_template_ctf_default_and_old_jobs():
     """CTF-filtered templates are the default for every Pick job, also one stored before the setting (no legacy
     level: an old job without the key gets the current default); a stored value is kept; the CTF filter is |CTF| with

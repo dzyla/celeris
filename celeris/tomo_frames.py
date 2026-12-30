@@ -217,9 +217,10 @@ class Movies:
         if key not in self._gain:
             g = pp.read_gain(self.gain_path)
             if self.orient:
-                self._gain[key] = pp.oriented_gain(g, self.orient, key)
+                g = pp.oriented_gain(g, self.orient, key)
             else:
-                self._gain[key] = pp.orient_gain(g, fr, log=self.log, model=pp.gain_orient_model(self.mc.params))
+                g = pp.orient_gain(g, fr, log=self.log, model=pp.gain_orient_model(self.mc.params))
+            self._gain[key] = pp.keep_gain(g)          # (read-only: frame_defects keeps it on the device, once)
         return self._gain[key]
 
     def load(self, path, apix, dose, pre_dose, kv) -> dict | None:

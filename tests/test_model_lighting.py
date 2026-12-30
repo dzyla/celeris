@@ -18,6 +18,9 @@ import shutil
 import numpy as np
 import pytest
 
+import jsparts
+import volumejs
+
 # the path tracer on screen on SwiftShader (a software renderer traces exports only unless a page opts in: volume.js screenOff)
 TRACE_ON_SCREEN = "window.celerisTraceSoftware = 'on';"
 
@@ -131,8 +134,8 @@ def test_map_shadow_on_the_model_kept_under_the_lighting_pass():
           "process.stdout.write(window.CelerisModelView.compSource());")
     if shutil.which("node") is None:
         pytest.skip("needs node")
-    src = subprocess.run(["node", "-e", js, os.path.join(web, "volume.js"), os.path.join(web, "modelgeom.js"),
-                          os.path.join(web, "modelview.js")], capture_output=True, text=True, timeout=60, encoding="utf-8")
+    src = subprocess.run(["node", "-e", js, volumejs.bundle(), os.path.join(web, "modelgeom.js"),
+                          jsparts.bundle("modelview.js")], capture_output=True, text=True, timeout=60, encoding="utf-8")
     if src.returncode or not src.stdout:
         pytest.skip("modelview.js does not load in node here: " + src.stderr[-300:])
     body = src.stdout
@@ -196,10 +199,20 @@ def test_lighting_review_fixes_in_a_browser(tmp_path):
             pg.evaluate("() => { window.celerisView.viewer.setGraphics({raytrace: 'off'}); window.celerisView.model.set({width: 1}); }")
             pg.wait_for_timeout(700)
             # a throttled change leaves a redraw pending; an exact rebuild (an export) clears it
+            # (changes until one is drawn within 400 ms of the last atlas, each drawn in the next frame and the pending redraw
+            # read in that frame, after the viewer's draw: two frames per change, as before, passed the 400 ms on a software
+            # renderer, and a throttled redraw read a frame later had often run already - eight changes, none pending. The
+            # page's clock is held meanwhile, so the second change is within the window however long a software frame takes;
+            # the throttle's redraw is a timer, which runs on the real clock)
             pend = pg.evaluate("""async () => { const mv = window.celerisView.model, v = window.celerisView.viewer;
-                const f = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-                let before = false;              // (changes until one comes within 400 ms of the last atlas: a slow software frame may not)
-                for (let k = 0; k < 8 && !before; k++) { mv.set({width: 1.02 + 0.02 * k}); v.redraw(); await f(); before = mv.stats.lighting.pending; } v.snapshot({background: 'white', scale: 1, supersample: 1});
+                const drawn = () => new Promise(r => requestAnimationFrame(() => r()));
+                const now = performance.now, held = now.call(performance);
+                let before = false;
+                performance.now = () => held;
+                try {
+                  for (let k = 0; k < 24 && !before; k++) { mv.set({width: 1.02 + 0.02 * k}); v.redraw(); await drawn(); before = mv.stats.lighting.pending; }
+                } finally { delete performance.now; if (performance.now !== now) performance.now = now; }
+                v.snapshot({background: 'white', scale: 1, supersample: 1});
                 return [before, mv.stats.lighting.pending, mv.stats.lighting, v.raytrace.reason, v.state.scale]; }""")
             assert pend[:2] == [True, False], pend
             pg.evaluate("() => window.celerisView.model.set({width: 1})")
@@ -207,7 +220,8 @@ def test_lighting_review_fixes_in_a_browser(tmp_path):
             # 2. cut views: no pass for section / beside; the slab's planes are in the maps (msCut)
             for clip in ("slab", "section", "beside"):
                 on = pg.evaluate("""async (c) => { const mv = window.celerisView.model; mv.set({clip: c}); window.celerisView.viewer.redraw();
-                    await new Promise(r => setTimeout(r, 400)); return mv.stats.lighting.on; }""", clip)
+                    await Promise.all([new Promise(r => requestAnimationFrame(() => r())), new Promise(r => setTimeout(r, 400))]);
+                    return mv.stats.lighting.on; }""", clip)   # (read after the change's own frame was drawn: a slow frame)
                 assert on is (clip == "slab"), clip
             pg.evaluate("() => window.celerisView.model.set({clip: 'off'})")
             # a residue of B in focus (B is 12 A behind A): with a near cut of 3 A, A is hidden and no longer occludes B
@@ -276,7 +290,7 @@ def test_label_key_is_free_in_the_model_editor():
     """The Labels key is Shift + V - Shift + L is the model editor's Build tree (glycans), which it takes in the
     capture phase; the editor's Shift actions and Exemplar's keys leave V free, and the key card lists it."""
     web = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "celeris", "web")
-    vol = open(os.path.join(web, "volume.js"), encoding="utf-8").read()
+    vol = volumejs.source()
     assert "e.key !== 'V' && e.key !== 'v'" in vol
     ed = open(os.path.join(web, "modeledit.js"), encoding="utf-8").read()
     i = ed.index("return S ? {"); j = ed.index(": {r: () => refineAt(0)", i)
@@ -293,7 +307,7 @@ def test_lighting_loop_reads_have_explicit_lod():
     """The lighting pass's shadow reads sit in loops (64 directions, a 3 x 3 filter): explicit LOD (textureLod),
     never an implicit-derivative texture() - D3D11 back ends unroll or refuse those (the Edge freeze)."""
     web = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "celeris", "web")
-    src = open(os.path.join(web, "modelview.js"), encoding="utf-8").read()
+    src = jsparts.source("modelview.js")
     i = src.index("const FS_MSL = `"); j = src.index("`;", i)
     body = src[i:j]
     assert "texture(" not in body and body.count("textureLod(") >= 3

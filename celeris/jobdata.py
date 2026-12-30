@@ -490,11 +490,14 @@ def figure_names(job) -> list[str]:
 
 # ------------------------------------------------------------------------------------------- checks
 from .validation import HEADLINE as VALWORD, status_text as _status_text   # (the record's words: dash.js VALWORD)
-# the job types whose page says "Half-set record unavailable" without a record (dash.js HALF_RECORD_JOBS)
-HALF_RECORD_JOBS = ("Refine3D", "LocalRefine", "Reconstruct", "Sieve", "InitialModel", "HeteroRefine", "Class3D",
-                    "MultiBody", "ModeMaps", "TomoRefine3D", "TomoReconstructParticle", "SubtomoRefine",
-                    "Sharpen", "DensityModify", "ImportMap", "VolumeTools", "HelicalSearch",
-                    "HelicalSymmetry")
+def half_record_type(job_type: str) -> bool:
+    """Whether a result of this type says "Half-set record unavailable" when it has no record: the types that hold
+    half maps (jobinputs_core.type_holds - the registry's holds, which dash.js halfRecordType reads from the served job
+    types), so a new type with half maps is covered and one without (a helical symmetry search) is not."""
+    from .jobinputs_core import type_holds
+    return "halves" in type_holds(job_type)
+
+
 _RANK = {"bad": 0, "caution": 1, "info": 2, "good": 3}
 
 
@@ -553,7 +556,7 @@ def checks(job, summ: dict) -> list[dict]:
         if sc and sc.get("assessed") is False:
             out.append(dict(kind="info", source="validation", record=sc,
                             text=f"Half-set separation not assessed. {sc.get('summary') or ''}".strip()))
-        elif job.type in HALF_RECORD_JOBS:
+        elif half_record_type(job.type):
             out.append(dict(kind="info", source="validation", record=None,
                             text="Half-set record unavailable for this job: no half-set record was saved with this "
                                  "result; its independence has not been assessed."))

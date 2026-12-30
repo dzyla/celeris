@@ -21,7 +21,6 @@ data/jNNN_helscan_landscape.npz (every scored grid point per point group) and fi
 """
 from __future__ import annotations
 
-import json
 import time
 from dataclasses import dataclass
 from types import SimpleNamespace
@@ -48,8 +47,8 @@ class HelicalScanSettings:
     twist_min_deg: float = 0.0      # twist range scanned (deg per subunit; a twist and its negative are the same
     twist_max_deg: float = 180.0    # candidate - the hand is not seen in projections - and under Cn a twist is defined
                                     # modulo 360 / n: every equivalent value inside the range counts)
-    point_group: str = "search"     # "search": every Cn from C1 to cn_max; or one fixed group (C1, C2, ...)
-    cn_max: int = 6                 # search: point groups C1 .. this about the axis
+    point_group: str = "C1"         # the point group about the axis, as you state it (C1, C2, ...): only its lattices
+                                    # are scanned
     res_a: float = 0.0              # the scan's resolution (A): the class averages Fourier-cropped to Nyquist here;
                                     # 0: the class averages' own Nyquist
     radius_a: float = 0.0           # the filament's outer radius (A; bounds the Bessel orders); 0: half the picking's
@@ -71,9 +70,10 @@ def helical_scan_job(project: Project, segments, s: HelicalScanSettings, label: 
         raise ValueError("rise range: 0 < rise_min_a < rise_max_a")
     if not -180.0 <= s.twist_min_deg < s.twist_max_deg <= 360.0:
         raise ValueError("twist range: twist_min_deg < twist_max_deg, within -180 .. 360 deg")
-    hi.point_groups(hi.IndexSettings(point_group=s.point_group, cn_max=s.cn_max))      # (refuses a wrong group)
+    hi.point_groups(hi.IndexSettings(point_group=s.point_group))      # (refuses a wrong group)
     if not 1 <= int(s.max_classes) <= 64:
         raise ValueError("max_classes: 1 to 64")
+    hsc.check_counts(s.n_keep, s.max_scored, s.radius_a)
     sj = project.job(segments)
     if sj.type not in SEGMENT_TYPES:
         raise ValueError(f"HelicalScan: segments must be a 2D classification (or a Select of its classes), not "
@@ -183,7 +183,7 @@ def scan_route(project: Project, job: Job, sj: Job, s: HelicalScanSettings, dev,
     classes = [int(m["classes"][1 + i]) for i in prep["classes"]]
     ss = hsc.ScanSettings(rise_min_a=float(s.rise_min_a), rise_max_a=float(s.rise_max_a),
                           twist_min_deg=float(s.twist_min_deg), twist_max_deg=float(s.twist_max_deg),
-                          point_group=str(s.point_group or "search"), cn_max=int(s.cn_max),
+                          point_group=str(s.point_group or "C1"),
                           max_scored=int(s.max_scored), n_keep=int(s.n_keep))
     out = hsc.scan(prep, ss, lines, dk, dev, log)
     cands = out["candidates"]
@@ -194,13 +194,14 @@ def scan_route(project: Project, job: Job, sj: Job, s: HelicalScanSettings, dev,
         warnings.append("no layer line found in the segments' sum of power spectra: every grid point was scored "
                         "without the layer-line filter, and no candidate's line share is given")
     land = {g: dict(rise=v["rise"], twist=v["twist"], score=v["score"]) for g, v in out["landscape"].items()}
-    np.savez(job.out(LANDSCAPE), **{f"{g}_{k}": np.asarray(v[k]) for g, v in land.items() for k in v})
+    from .project import _atomic                     # (the landscape and the candidates whole: hj._write_json)
+    _atomic(job.out(LANDSCAPE), lambda tmp: np.savez(tmp, **{f"{g}_{k}": np.asarray(v[k]) for g, v in land.items()
+                                                              for k in v}))
     doc = dict(job=job.name, segments=sj.name, spectra=info, classes=classes, lines=[
         dict(spacing_a=l["spacing_a"], z=l["z"], meridional=l["meridional"], n_min=l["n_min"], n_max=l["n_max"])
         for l in lines[:16]], candidates=_rows(cands), groups=out["groups"], prep=out["prep"], warnings=warnings,
         settings=params_of(s))
-    with open(job.out(CANDIDATES), "w", encoding="utf-8") as fh:
-        json.dump(hi._clean(doc), fh)
+    hj._write_json(job.out(CANDIDATES), hi._clean(doc))
     try:
         landscape_figure(job.out("helscan_landscape.png"), land, cands)
     except Exception as e:                                # noqa: BLE001 - a picture of the file, not the result

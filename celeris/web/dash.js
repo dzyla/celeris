@@ -88,11 +88,23 @@ const MICSTATS = [['defocus_a', 'Defocus', 'Å', 0], ['astigmatism_a', 'Astigmat
 const cmpSel = new Set();                    // jobs chosen to compare (Compare in the list's bar, or shift-click)
 let cmpMode = false;                         // the list's compare mode: a click chooses a job instead of opening it
 let liveReturn = null;                       // the live stage a job form was opened for (its new job goes there)
+let liveStream = null;                       // a running stream's stage whose form Save applies to it (livestream.py)
 let liveTemplate = false;                    // ... and the form only sets that stage's settings (no job made)
+let liveFormOpening = false;                 // set by live.js liveForm for the one jobForm it opens: every other form
+                                             // (palette New:, a job page, Next, the Jobs graph) clears the three above
 let jobs = [], queue = {running: [], queued: [], waiting: []}, autoSelect = true, current = null, tab = '', types = {};     // tab '': the panel below the job is folded
 let pollTimer = null, logTimer = null, liveTimer = null, viewer = null, logView = null;   // logView: the Log panel (web/logview.js)
 
-function micNote(cv, job, stem, im, current) {       // a micrograph that does not load: its canvas says why, in plain words
+// How an Extract page draws its particles. choice: the user's (auto / circles / boxes / centres / none); jobAuto: the
+// job's one automatic way (extractview.draw_auto: "circles" or "boxes", the same for every micrograph); particleA: the
+// particle size (circles need one: centres without it).
+const EX_DRAW_NAMES = {circles: 'particle circles', boxes: 'boxes as cut', centres: 'centres', none: 'nothing'};
+function exDrawMode(choice, jobAuto, particleA) {
+  const sized = particleA > 0;
+  if (choice && choice !== 'auto') return choice === 'circles' && !sized ? 'centres' : choice;
+  return jobAuto === 'circles' && sized ? 'circles' : 'boxes';
+}
+function micNote(cv, job, stem, im, current, call = api) {     // (call: the page's api, bound to the project it was opened for)       // a micrograph that does not load: its canvas says why, in plain words
   const box = cv && cv.parentElement; if (!box) return;
   const clear = () => { const o = box.querySelector(':scope > .micgone'); if (o) o.remove(); };
   // on its way: a note in the corner over the last micrograph after WAIT_MS, or while CelerisMicImg tries again
@@ -111,7 +123,8 @@ function micNote(cv, job, stem, im, current) {       // a micrograph that does n
   im.addEventListener('load', () => { done = true; wait(''); if (current()) clear(); });
   im.addEventListener('error', () => { done = true; wait(''); });
   im.addEventListener('error', async () => {
-    let d; try { d = await api(`/api/project/micstate?job=${encodeURIComponent(job)}&stem=${encodeURIComponent(stem)}`); } catch (e) { d = {ok: false, message: e.message}; }
+    if (!current()) return;                          // (the page was left: nothing asked)
+    let d; try { d = await call(`/api/project/micstate?job=${encodeURIComponent(job)}&stem=${encodeURIComponent(stem)}`); } catch (e) { d = {ok: false, message: e.message}; }
     if (!current() || d.ok) return;
     clear(); if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
     box.insertAdjacentHTML('beforeend', `<div class="micgone" role="status"><b>${d.freed ? 'Micrograph freed' : 'Micrograph not available'}</b><span>${esc(d.message)}</span>${d.rebuild ? '<button class="go" data-micrebuild="1" title="make this micrograph again from its movie with its job\'s settings (micfree.rebuild)">Rebuild</button>' : ''}</div>`);
@@ -133,17 +146,55 @@ function micAhead(job, stems, stem, chan, panel = false, page = 3, server = 16) 
   if (next.length) MI.hint(withProject(MI.hintUrl(job, next) + (panel ? '&panel=1' : '')), chan);
 }
 
+// a warning the server wants confirmed before it goes on (409 + X-Celeris-Needs-Ack: a job whose stop on a cluster
+// could not be confirmed is run again): shown with a button that names what is confirmed; true = confirmed
+function ackDialog(what, text) {
+  return new Promise(done => {
+    const d = document.createElement('dialog');
+    d.className = 'ackdlg';
+    const h = document.createElement('h3'), p = document.createElement('p'), row = document.createElement('p');
+    const yes = document.createElement('button'), no = document.createElement('button');
+    h.textContent = what === 'stop_unconfirmed' ? 'The stop of this job could not be confirmed' : 'Please confirm';
+    p.textContent = text;
+    yes.textContent = what === 'stop_unconfirmed' ? 'I checked the cluster for that job: continue' : 'Confirm';
+    yes.className = 'go'; yes.dataset.ack = what;
+    no.textContent = 'Cancel';
+    row.append(no, ' ', yes);
+    d.append(h, p, row);
+    const end = v => { d.close(); d.remove(); done(v); };
+    yes.onclick = () => end(true); no.onclick = () => end(false);
+    d.addEventListener('cancel', ev => { ev.preventDefault(); end(false); });
+    document.body.append(d);
+    if (d.showModal) d.showModal(); else end(window.confirm(text));
+    no.focus();
+  });
+}
 // X-Celeris-Tasks: a long request may answer 202 {task} at once (webtasks.py); its answer is then asked for by
 // /api/task until it comes (each poll held at most ~1 s: a browser has six connections per host, and long requests
 // holding them made every other request of the page - a click, the job list, opening a project - wait). X-Celeris-
 // Hidden: a hidden tab's call does not keep the dashboard awake (webapp SLEEP_AFTER_S).
-async function api(url, body, {signal} = {}) {
-  const project = PROJECT;
+const FIRST_MAX_MS = 15000;
+async function api(url, body, {signal, project: at, ack} = {}) {
+  const project = at !== undefined ? at : PROJECT;       // (at: the project a page was opened for - api.bound)
   const headers = project ? {'X-Celeris-Project': encodeURIComponent(project)} : {};      // (fetch refuses a header outside Latin-1)
+  if (ack) headers['X-Celeris-Acknowledge'] = ack;       // (a warning the user confirmed: ackDialog)
   headers['X-Celeris-Tasks'] = '1';
   if (document.hidden) headers['X-Celeris-Hidden'] = '1';
   if (body !== undefined && !url.startsWith('/api/project/open') && typeof homeForget === 'function') homeForget();   // (an action: the overview asked ahead may be older than it)
-  let r = await fetch(url, body === undefined ? {headers, signal} : {method: 'POST', headers: {...headers, 'Content-Type': 'application/json'}, body: JSON.stringify(body), signal});
+  // (the page's first /api/project was sent from its <head>, before the scripts loaded: project.html celerisFirst.
+  // Taken once, by a shown tab, for the project it names - never the dashboard's default project, which another tab
+  // can change meanwhile - and only a 200 no older than FIRST_MAX_MS: an error, a 202 task or a login answer of
+  // that moment (the user may have logged in since) is asked again here, as a failed request is)
+  let r = null;
+  const first = typeof window !== 'undefined' ? window.celerisFirst : null;
+  if (first && url === '/api/project' && body === undefined) {
+    window.celerisFirst = null;
+    if (project && first.project === project && !document.hidden && Date.now() - (first.at || 0) < FIRST_MAX_MS) {
+      try { r = await first.promise; } catch (e) { r = null; }
+      if (r && r.status !== 200) r = null;
+    }
+  }
+  if (!r) r = await fetch(url, body === undefined ? {headers, signal} : {method: 'POST', headers: {...headers, 'Content-Type': 'application/json'}, body: JSON.stringify(body), signal});
   let d = await r.json().catch(() => ({}));
   if (r.status === 202 && d.task) ({r, d} = await taskAnswer(d, headers['X-Celeris-Project']));
   const closed = r.status === 409 && !!r.headers.get('X-Celeris-Project-Closed');
@@ -151,10 +202,18 @@ async function api(url, body, {signal} = {}) {
   // a project with users (users.py): no session, or it ended (timeout, password changed, disabled) -> its login page
   // (not from the project lists, open or close: their subject is another project - the page's own login stays)
   if (r.status === 401 && project === PROJECT && d.login && !/^\/api\/(projects|project\/(open|close))(\b|[/?])/.test(url)) { location.href = '/login?next=' + encodeURIComponent(location.pathname + location.hash) + (d.project ? '&project=' + encodeURIComponent(d.project) : ''); }
+  const needs = r.status === 409 && body !== undefined && !ack ? r.headers.get('X-Celeris-Needs-Ack') : null;
+  if (needs && /^[a-z_]{1,40}$/.test(needs)) {           // the warning, then the same request with the confirmation
+    if (await ackDialog(needs, d.detail || '')) return api(url, body, {signal, project: at, ack: needs});
+    const e = new Error('Not run again: the warning was not confirmed.'); e.status = 409; e.data = d; e.unconfirmed = true; throw e;
+  }
   if (!r.ok) { const e = new Error(d.detail || r.statusText); e.status = r.status; e.data = d; e.closed = closed; throw e; }
   if (d && typeof d === 'object') Object.defineProperty(d, '_etag', {value: r.headers.get('ETag') || '', enumerable: false});
   return d;
 }
+// api() for the project shown now, whichever the tab shows when the call is made: a page's late request (a save
+// sent as the page closes) goes to the project it was opened for, not to the one switched to
+api.bound = () => { const at = PROJECT; return (url, body, o = {}) => api(url, body, {...o, project: at}); };
 // the answer of a long request (webtasks.py): a shared poll (/api/tasks?ids=, up to 1 s) for tasks from the same
 // project, even if the tab switches projects. With a poll per task, several model edits took all six browser
 // connections and blocked other requests. Fetch /api/task?id= for each task that ends.
@@ -217,26 +276,37 @@ function taskNote(id, d) {
 }
 // a movie job's micrographs (/api/project/mics): every row the first time, then only what changed since the last call,
 // merged here, so a poll at 10,000 micrographs is not 3.5 MB. Rows are the caller's to change.
-const micsKept = new Map();
-async function micsOf(name) {
-  const key = ofProject(name), url = '/api/project/mics?job=' + encodeURIComponent(name), c = micsKept.get(key);
+// (of two calls under way, the answer of the one asked later is kept - an older one arriving after it, after the
+// rows were forgotten, or after its job's rows left the cache, does not set the cache back: micsSeq / micsFloor)
+const micsKept = new Map(), micsFloor = new Map();
+let micsSeq = 0;
+async function micsOf(name, {call = api, project} = {}) {      // (call, project: a page bound to the project it was opened for)
+  const api = call, key = project === undefined ? ofProject(name) : ofProject(name, project), url = '/api/project/mics?job=' + encodeURIComponent(name), c = micsKept.get(key);
+  let q = ++micsSeq;
   let d = await api(url + (c ? '&since=' + encodeURIComponent(c.rev) : '')), by = null, rows = null;
   if (d.partial) {
-    by = c.by;
+    by = new Map();                                // (copies of the rows: an older answer arriving late changes nothing kept)
+    c.by.forEach((r, k) => by.set(k, {...r}));
     d.rows.forEach(r => by.set(r.stem, r));
     rows = [...by.values()].sort((a, b) => a.i - b.i);
     const ic = d.ice || {};                        // (relative to the brightest so far: moves with every new micrograph)
     rows.forEach(r => { r.ice_a = ic.ref && ic.mfp && r.exposure_e_a2 > 0 ? Math.round(10 * ic.mfp * Math.log(ic.ref / r.exposure_e_a2)) / 10 : null; });
-    if (rows.length !== d.n) { micsKept.delete(key); d = await api(url); }
+    if (rows.length !== d.n) { q = ++micsSeq; d = await api(url); }     // (every row again, asked now: what is kept stays until it comes)
   }
   if (!d.partial) { rows = d.rows; by = new Map(rows.map(r => [r.stem, r])); }
-  micsKept.delete(key);
-  micsKept.set(key, {rev: d.rev, by});
-  while (micsKept.size > 2) micsKept.delete(micsKept.keys().next().value);
+  const now = micsKept.get(key);
+  if (!((now && now.q > q) || (micsFloor.get(key) || 0) >= q)) {
+    micsKept.delete(key);
+    micsKept.set(key, {rev: d.rev, by, q});
+  }
+  while (micsKept.size > 2) micsFloorAt(micsKept.keys().next().value);   // (a job's rows leaving the cache: no answer asked before is kept later)
   return {...d, rows: rows.map(r => ({...r}))};
 }
 // a job's kept rows dropped (after a change of its picks: the next micsOf reads every row); keyed by project + name
-function forgetMics(name) { micsKept.delete(ofProject(name)); }
+function forgetMics(name) { forgetMicsKey(ofProject(name)); }
+function forgetMicsKey(key) { micsFloorAt(key); }
+// a job's rows dropped: no answer to a call made before now is kept for it (the newest floors kept: the oldest go)
+function micsFloorAt(key) { micsKept.delete(key); micsFloor.delete(key); micsFloor.set(key, micsSeq); while (micsFloor.size > 50) micsFloor.delete(micsFloor.keys().next().value); }
 // this tab's project is not open in this dashboard (closed here, served by another dashboard of this computer, or
 // gone): say so, and offer to open it again (an open says why when it cannot) or to show the start page
 function projectClosed(d) {
@@ -351,10 +421,15 @@ function drawProjectList(d) {
   while (projectSeen.size > 8) projectSeen.delete(projectSeen.keys().next().value);
   // Redraw the rail when its jobs or queue change, and once a minute for its times.
   const sig = d._etag ? d._etag + '|' + JSON.stringify(queue) : '';
-  if (listSig && sig !== listSig && typeof homeForget === 'function') homeForget();
+  const changed = !!listSig && sig !== listSig;
+  if (changed && typeof homeForget === 'function') homeForget();
   if (!sig || sig !== listSig || Date.now() - listDrawn > 60000) {
     renderPulse(); renderAsks(); renderQueue(); renderList(); listSig = sig; listDrawn = Date.now();
   }
+  // the home overview's "Running now" row and its cards read these jobs and this queue: drawn again when they change
+  // (drawn once, before the first queue answer, it said "Nothing running · The queue is empty" beside a running job;
+  // showHome(true) draws only when the overview, jobs or queue differ from what it shows)
+  if (changed && $('#homeoverview') && typeof showHome === 'function') showHome(true);
 }
 const projectPollDelay = () => tabHidden() ? HIDDEN_POLL_MS : queue.running.length + queue.queued.length ? 4000 : 20000;
 function drawSeen(root) {
@@ -412,7 +487,7 @@ async function load() {
   if (PROJECT !== d.root) return true;
   catalogBanner(d.catalog);
   jobs = d.jobs; jobs.forEach(j => { j.key = tidyKey(j.key); });
-  if (window.CelerisNotify) CelerisNotify.update(jobs, d.root);      // notify.js: the tab's title, a job that ended
+  if (window.CelerisNotify) CelerisNotify.update(jobs, d.root, d.live_attention);   // notify.js: the tab's title, a job that ended, Live's banner
   $('#pname').textContent = d.root.split(/[\\/]/).filter(Boolean).pop(); $('#pname').title = d.root;
   $('#ppath').textContent = d.root;
   // A slow queue (for example, reaping jobs on a stalled mount) must leave the job list usable.
@@ -445,7 +520,10 @@ async function load() {
 // list (a row being written, a job deleted elsewhere): the page stays
 function ownState(n) {
   const j = jobs.find(x => x.name === n);
-  return j ? j.status + (j.status === 'queued' ? '|' + pendingInputs(j).map(x => x.name + ':' + x.status).join(',') : '') : null;
+  if (!j) return null;
+  const p = j.status === 'queued' ? pendingInputs(j) : [];
+  return j.status + (j.status === 'queued' ? '|' + p.map(x => x.name + ':' + x.status).join(',') + (liveAbove(p) ? '|live' : '')
+    + (j.live_stage ? '|stage' : '') + (j.follow ? '|follow' : '') : '');
 }
 function renderPulse() {
   const r = queue.running.length, q = queue.queued.length, w = queue.waiting.length;
@@ -472,7 +550,7 @@ function renderQueue() {
   // (the job that broke first: one that ended because its input did - "stopped with", "resumes with it" - comes after it,
   // and its Resume would resume that input anyway)
   const later = x => /stopped with|resumes with it|did not finish/.test(String((x.summary || {}).error || ''));
-  const ended = jobs.filter(x => RESUMABLE.includes(x.type) && ['failed', 'cancelled'].includes(x.status) && !x.replaced && Date.now() / 1000 - (x.updated || 0) < 6 * 3600)
+  const ended = jobs.filter(x => resumableType(x.type) && ['failed', 'cancelled'].includes(x.status) && !x.replaced && Date.now() / 1000 - (x.updated || 0) < 6 * 3600)
     .sort((a, b) => later(a) - later(b) || a.name.localeCompare(b.name)).slice(0, 3).map(x => [x.name, x.status]);
   const all = [...rows, ...ended], drafts = window.CelerisDrafts ? CelerisDrafts.list() : [];     // web/drafts.js: forms not queued yet
   $('#queue').innerHTML = `<h2>Queue <span class="muted" style="font-weight:400">${rows.length ? rows.length + ' job' + (rows.length > 1 ? 's' : '') : 'empty'}${drafts.length ? ` · ${drafts.length} draft${drafts.length > 1 ? 's' : ''}` : ''}</span></h2>` +
@@ -501,10 +579,10 @@ function renderQueue() {
   });
 }
 // job types: a category (colour) and a glyph (shape) each, so a job reads at a glance in every view of the rail
-const KIND = {DownloadEMPIAR: 'mic', Import: 'mic', MotionCtf: 'mic', ImportMicrographs: 'mic', ExportPicks: 'ptc', ImportPicks: 'ptc', Curate: 'mic', Starred: 'mic', Pick: 'ptc', ManualPick: 'ptc', DeepPick: 'ptc', ReviewPicks: 'ptc', FilamentPick: 'ptc', FilamentNet: 'ptc', Extract: 'ptc', ImportParticles: 'ptc',
+const KIND = {DownloadEMPIAR: 'mic', Import: 'mic', MotionCtf: 'mic', ImportMicrographs: 'mic', ExportPicks: 'ptc', ImportPicks: 'ptc', Curate: 'mic', Starred: 'mic', MicrographSubset: 'mic', Pick: 'ptc', ManualPick: 'ptc', DeepPick: 'ptc', ReviewPicks: 'ptc', FilamentPick: 'ptc', FilamentNet: 'ptc', Extract: 'ptc', ImportParticles: 'ptc',
   Class2D: 'd2', Select: 'd2', InitialModel: 'd3', Refine3D: 'd3', HeteroRefine: 'd3', Class3D: 'd3', LocalRefine: 'd3', Reconstruct: 'd3', ParticleCurve: 'd3', BestMicrographs: 'd3', Sieve: 'd3', SymExpand: 'd3',
   Subtract: 'd3', SubParticles: 'd3', CtfRefine: 'd3', Polish: 'd3', AttributeGains: 'd3', Modes3D: 'd3', ModeMaps: 'd3', MultiBody: 'd3', Sharpen: 'map', DensityModify: 'map', MaskCreate: 'map', MapScore: 'map',
-  VolumeTools: 'map', ModelValidate: 'map', FitModel: 'map', ModelFromSequence: 'map', Structor: 'map', RefineModel: 'map', ModelMap: 'map', Interfaces: 'map', LigandReport: 'map', UnexplainedDensity: 'map', Projections: 'map', ImportMap: 'map', HelicalSymmetry: 'map', HelicalSearch: 'map', HelicalIndex: 'map', HelicalScan: 'map', TomoImport: 'mic', TomoMotionCtf: 'mic', TomoAlign: 'mic', TomoReconstruct: 'd3',
+  VolumeTools: 'map', ModelValidate: 'map', FitModel: 'map', ModelFromSequence: 'map', Structor: 'map', RefineModel: 'map', ModelMap: 'map', Interfaces: 'map', LigandReport: 'map', LigandRestraints: 'map', UnexplainedDensity: 'map', Projections: 'map', ImportMap: 'map', HelicalSymmetry: 'map', HelicalSearch: 'map', HelicalIndex: 'map', HelicalScan: 'map', TomoImport: 'mic', TomoMotionCtf: 'mic', TomoAlign: 'mic', TomoReconstruct: 'd3',
   TomoPick: 'ptc', TomoHandPick: 'ptc', TomoExtract: 'ptc', TomoReconstructParticle: 'd3', TomoRefine3D: 'd3', TomoCtfRefine: 'd3', TomoPolish: 'd3', PlaceMolecules: 'd3'};
 // a type not listed: its colour from its registry group
 const KIND_OF_GROUP = {'Movies & micrographs': 'mic', Particles: 'ptc', '2D': 'd2', '3D': 'd3', 'Particle corrections': 'd3', Variability: 'd3', Maps: 'map', 'Atomic models': 'map', Tomography: 'd3'};
@@ -515,6 +593,7 @@ const GLYPH = {        // 16 x 16, stroked
   MotionCtf: 'M8 8m-1.6 0a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M8 8m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M8 8m-6.3 0a6.3 6.3 0 1 0 12.6 0a6.3 6.3 0 1 0-12.6 0',
   Curate: 'M2 3h12l-4.5 5.5V13l-3 1.2V8.5z',
   Starred: 'M8 1.5l1.9 4.1 4.4.5-3.3 3 .9 4.4L8 11.3l-3.9 2.2.9-4.4-3.3-3 4.4-.5z',
+  MicrographSubset: 'M6 8m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M10 8m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
   Pick: 'M8 8m-4.5 0a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0M8 1v3M8 12v3M1 8h3M12 8h3',
   ManualPick: 'M3 2l9 5-4 1.2L6.4 12z M8.2 8.4l3.6 4.4',
   ReviewPicks: 'M6.5 6.5m-4.5 0a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0M9.8 9.8 14.5 14.5M4.6 6.6l1.4 1.4 2.6-2.8',
@@ -562,6 +641,7 @@ const GLYPH = {        // 16 x 16, stroked
   HelicalScan: 'M4.5 1.5c7 2 7 4.5 0 6.5s-7 4.5 0 6.5M10 10.5l4 4M11.5 13a2.5 2.5 0 1 0 0-.01',
   Interfaces: 'M6 8m-4.2 0a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0-8.4 0M10 8m-4.2 0a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0-8.4 0M8 5.2v5.6',
   LigandReport: 'M8 1.5 13.6 4.75v6.5L8 14.5 2.4 11.25v-6.5zM8 5.2 10.4 6.6v2.8L8 10.8 5.6 9.4V6.6z',
+  LigandRestraints: 'M8 1.5 13.6 4.75v6.5L8 14.5 2.4 11.25v-6.5zM5.4 8h5.2',
   UnexplainedDensity: 'M2 8a6 6 0 1 0 12 0A6 6 0 0 0 2 8zm3.5-1.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0zm4 3a1 1 0 1 0 2 0 1 1 0 0 0-2 0z',
   TomoImport: 'M2 5.5 14 3M2 9h12M2 12.5 14 15M8 1v3',
   TomoMotionCtf: 'M2 4.5 14 2.5M2 8h12M2 11.5l12 2M11 8m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
@@ -589,17 +669,43 @@ const GLYPH = {        // 16 x 16, stroked
 const icon = t => `<span class="ico k-${kindOf(t)}" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="${GLYPH[t] || 'M3 3h10v10H3z'}"/></svg></span>`;
 // the project as its processing line: stages in order, newest job first within a stage
 const STAGES = [
-  ['Micrographs', ['Import', 'MotionCtf', 'ImportMicrographs', 'Curate', 'Starred', 'Pick', 'ManualPick', 'DeepPick', 'ReviewPicks', 'ImportPicks', 'FilamentPick', 'FilamentNet', 'Extract', 'ImportParticles']],
+  ['Micrographs', ['Import', 'MotionCtf', 'ImportMicrographs', 'Curate', 'Starred', 'MicrographSubset', 'Pick', 'ManualPick', 'DeepPick', 'ReviewPicks', 'ImportPicks', 'FilamentPick', 'FilamentNet', 'Extract', 'ImportParticles']],
   ['2D classes', ['Class2D', 'Select']],
   ['3D', ['InitialModel', 'Refine3D', 'HeteroRefine', 'Class3D', 'LocalRefine', 'Reconstruct', 'ParticleCurve', 'BestMicrographs', 'Sieve', 'SymExpand', 'Subtract', 'SubParticles', 'CtfRefine', 'Polish', 'AttributeGains', 'Modes3D', 'ModeMaps', 'PlaceMolecules']],
-  ['Maps', ['ImportMap', 'Sharpen', 'DensityModify', 'HelicalSymmetry', 'HelicalIndex', 'HelicalScan', 'HelicalSearch', 'MaskCreate', 'MapScore', 'FitModel', 'ModelFromSequence', 'Structor', 'RefineModel', 'ModelValidate', 'ModelMap', 'Interfaces', 'LigandReport', 'UnexplainedDensity', 'Projections']],
+  ['Maps', ['ImportMap', 'Sharpen', 'DensityModify', 'HelicalSymmetry', 'HelicalIndex', 'HelicalScan', 'HelicalSearch', 'MaskCreate', 'MapScore', 'FitModel', 'ModelFromSequence', 'Structor', 'RefineModel', 'ModelValidate', 'ModelMap', 'Interfaces', 'LigandReport', 'LigandRestraints', 'UnexplainedDensity', 'Projections']],
 ];
 // a scheduled job's inputs that have not finished yet (it runs after them)
 function pendingInputs(j) { return (j.inputs || []).map(n => jobs.find(y => y.name === n)).filter(x => x && x.status !== 'finished'); }
-// scheduler.FOLLOWS (jobs that may start beside a running input) and RESUMABLE (a failed / stopped one goes on)
-const FOLLOWS = {TemplateMatch: ['MotionCtf'], Pick: ['MotionCtf'], DeepPick: ['MotionCtf'], FilamentNet: ['MotionCtf'], Curate: ['MotionCtf'], Extract: ['Pick', 'DeepPick', 'TemplateMatch', 'FilamentNet'], Denoise: ['MotionCtf', 'TomoReconstruct'],
-  MotionCtf: ['MotionCtf'], RefitCtf: ['MotionCtf']};   // (MotionCtf: a CTF refit beside its source, params refit_from; RefitCtf: its form)
-const RESUMABLE = ['MotionCtf', 'Pick', 'DeepPick', 'FilamentNet', 'Extract', 'TemplateMatch', 'Denoise', 'DownloadEMPIAR'];
+// the input types a job may start beside while they still run: scheduler.FOLLOWS, read from the served job types
+// (/api/project/jobtypes, uimeta.annotate `follows`; none for a type that does not) - no table of its own here
+const followsOf = t => (types[t] || {}).follows || null;
+// a job not started yet (j, its unfinished inputs `pend`) that may start beside them (scheduler.beside): the first such
+// input, or null - every unfinished input is of a type it follows and runs or is queued
+function followUp(j, pend) {
+  const ups = followsOf(j.type);
+  if (!(ups && pend.length && pend.every(x => ups.includes(x.type) && ['running', 'queued'].includes(x.status)))) return null;
+  // an ordinary follower holding a GPU never starts beside a Live job or a chain one feeds (scheduler.beside: it could
+  // strand it); a Live follower and one that holds no GPU (a Live pick stage's merge) may
+  return j.live_stage || followCpu(j.type) || !liveAbove(pend) ? pend[0] : null;
+}
+const followCpu = t => !!(types[t] || {}).cpu_job;
+// a Live job among the unfinished inputs' unfinished ancestors (scheduler.beside's walk)
+function liveAbove(pend) {
+  const todo = [...pend], seen = new Set();
+  while (todo.length) {
+    const u = todo.pop();
+    if (!u || seen.has(u.name)) continue;
+    seen.add(u.name);
+    if (u.live_stage) return true;
+    (u.inputs || []).forEach(n => { const y = jobs.find(z => z.name === n); if (y && ['running', 'queued', 'suspended'].includes(y.status)) todo.push(y); });
+  }
+  return false;
+}
+// the form's inputs that may name such a job (Pick: micrographs, Extract: picks, MergePicks: its list of picks)
+const followInputs = t => { const ups = followsOf(t.type) || []; return (t.inputs || []).filter(i => (i.types || []).some(x => ups.includes(x))); };
+// a failed / stopped job of this type goes on where it ended: scheduler.RESUMABLE, read from the served job types
+// (/api/project/jobtypes, uimeta.annotate `resumable`) - no list of its own here
+const resumableType = t => !!(types[t] || {}).resumable;
 // "246 of 5,601 micrographs so far" of a job beside its running input (pipeline._follow's summary keys)
 // (an Extract in one process with its Pick follows the Pick's MotionCtf: "made", not "picked")
 const besideText = (type, s) => { const up = jobs.find(y => y.name === s.follows);
@@ -637,7 +743,7 @@ function keyText(j) {
   const held = window.CelerisReviewGate ? CelerisReviewGate.keyText(j) : '';     // web/reviewgate.js: review.py's hold
   if (held) return held;
   if (j.status === 'queued') { const p = pendingInputs(j), w = (j.summary || {}).gpu_wait;
-    if (j.follow && p.length && FOLLOWS[j.type] && p.every(x => !x.live_stage && FOLLOWS[j.type].includes(x.type) && x.status === 'running')) return 'starts beside ' + p.map(x => x.name.slice(0, 3)).join(', ') + (w ? ' · ' + gpuWaitText(w) : '');
+    if (j.follow && followUp(j, p) && p.every(x => x.status === 'running')) return 'starts beside ' + p.map(x => x.name.slice(0, 3)).join(', ') + (w ? ' · ' + gpuWaitText(w) : '');
     return (p.length ? 'after ' + p.map(x => x.name.slice(0, 3)).join(', ') : w ? gpuWaitText(w) : 'next in the queue') + (j.lane ? ' · ' + j.lane : ''); }
   if (j.status === 'running' && (j.summary || {}).follows && j.summary.follows_status === 'running') return `beside ${j.summary.follows.slice(0, 3)} · ${besideText(j.type, j.summary)}`;
   if (j.status === 'running' && j.cluster && j.cluster.where) return `${j.cluster.where} · ${j.lane}`;
@@ -771,6 +877,22 @@ function renderList() {
   if ($('#cmpgo')) { $('#cmpgo').onclick = () => showCompare([...cmpSel]); $('#cmpclr').onclick = () => { cmpSel.clear(); cmpMode = false; renderList(); }; }
   if (window.CelerisWorkflows) CelerisWorkflows.railBar(fam ? [flowFocus, ...fam.up, ...fam.down] : null, [...cmpSel]);   // web/workflows.js
   if (window.CelerisJobReport) CelerisJobReport.railBar([...cmpSel]);   // web/jobreport.js: one report of the selected jobs
+}
+// the open job changed: only its row and the last one's change (the class, aria-current, the list's one tab stop) - the
+// whole list was drawn again at every click (~40 ms at 500 jobs); drawn whole when the list is not on the page yet
+function markCurrent(name) {
+  const list = $('#list');
+  current = name;
+  const rows = list ? [...list.querySelectorAll('.job')] : [];
+  if (!rows.length || cmpMode) { renderList(); return; }
+  // every row against the open job (current may have been set elsewhere - Live's pages - without the rows following)
+  const ae = document.activeElement, focused = ae && ae.closest && ae.closest('#list .job');
+  for (const r of rows) {
+    const on = r.dataset.n === name;
+    if (on) { r.classList.add('sel'); r.setAttribute('aria-current', 'page'); }
+    else { r.classList.remove('sel'); r.removeAttribute('aria-current'); }
+  }
+  if (!focused) { const to = rows.find(r => r.dataset.n === name) || rows[0]; rows.forEach(r => { r.tabIndex = r === to ? 0 : -1; }); }
 }
 function toggleCmp(n) {
   if (cmpSel.has(n)) cmpSel.delete(n); else if (cmpSel.size < 4) cmpSel.add(n);
@@ -1102,6 +1224,9 @@ function numbers(j) {
     if (srcR != null && Math.abs(srcR - s.resolution_input_a) >= 0.005) add(fixA(srcR), 'Å', `${src.name.slice(0, 3)}'s own number for its half maps (its mask)`);
     add(s.resolution_modified_halves_a, 'Å', 'modified halves (optimistic)',
       'the two modified halves against each other: the same prior acts on both, so this overstates the quality');   // (the Numbers row's tooltip: that row is left out beside this cell)
+    if (typeof s.map_lowpass_a === 'number' && s.map_lowpass_a > s.resolution_a + 0.005)
+      add(fixA(s.map_lowpass_a), 'Å', 'map.mrc low-passed at',
+        'the delivered map holds no Fourier terms past this (the input\'s resolution, final_filter match_input); the cross-validated number is that of the modified half maps, whose band map_unsharpened.mrc keeps');
     add(typeof s.b_factor === 'number' ? s.b_factor : undefined, 'Å²', 'B-factor');
     return out;
   }
@@ -1238,7 +1363,8 @@ function numbers(j) {
     add(s.particles, '', 'particles in this job (left out)'); add(s.rejected, '', 'particles selected (not in this job)');
   } else
   add(s.particles_used ?? s.particles ?? s.picks, '', s.particles_used ? 'particles used' : s.particles ? 'particles' : 'picks');
-  if (j.type !== 'FilamentPick') add(s.micrographs ?? s.movies, '', s.micrographs ? 'micrographs' : 'movies');
+  if (j.type === 'MicrographSubset') add(s.set_micrographs, '', `micrographs in the set${typeof s.micrographs === 'number' ? ` (of ${s.micrographs.toLocaleString()})` : ''}`);
+  else if (j.type !== 'FilamentPick') add(s.micrographs ?? s.movies, '', s.micrographs ? 'micrographs' : 'movies');
   add(s.classes && typeof s.classes !== 'object' ? s.classes : undefined, '', (j.type === 'StatePathway' ? 'state' : 'class') + (s.classes === 1 ? '' : (j.type === 'StatePathway' ? 's' : 'es')));
   if (typeof s.best_resolution_a === 'number' && s.classes > 1 && !out.some(o => o[1] === 'Å')) add(s.best_resolution_a.toFixed(2), 'Å', 'best class, FSC 0.143');
   if (s.reproducibility && s.reproducibility.not_a_test)      // classes assigned before the split: agreement by construction
@@ -1249,8 +1375,14 @@ function numbers(j) {
   }
   else if (s.reproducibility && s.reproducibility.not_assessed)   // relax_sym: classes can sit in different symmetry frames
     add('not assessed', '', 'class reproducibility (relax_sym: classes can sit in different symmetry frames)');
+  else if (s.reproducibility && s.reproducibility.one_difference && Array.isArray(s.reproducibility.pairs) && s.reproducibility.pairs[0] && typeof s.reproducibility.pairs[0].r === 'number') {
+    // two classes: their differences from the mean are one map - one measurement, not "2 of 2" (Class3D stores its
+    // graded reading; HeteroRefine's reads r >= 0.3, class3d.REPRO_MIN)
+    const p0 = s.reproducibility.pairs[0], v0 = p0.verdict || (p0.r >= 0.3 ? 'reproduced' : 'not reproduced');
+    add(({reproduced: 'reproduced', weak: 'weak', 'null-like': 'like the null'})[v0] || v0, '', 'class difference, by the half sets');
+  }
   else if (s.reproducibility && typeof s.reproducibility.reproduced === 'number' && Array.isArray(s.reproducibility.pairs))
-    add(`${s.reproducibility.reproduced} of ${s.reproducibility.pairs.length}`, '', 'classes reproduced by the half sets');
+    add(`${s.reproducibility.reproduced} of ${s.reproducibility.pairs.length}${s.reproducibility.weak ? ` (${s.reproducibility.weak} weak)` : ''}`, '', 'classes reproduced by the half sets');
   if (j.type === 'Select' && !leftOutSel(j) && typeof s.rejected === 'number') add(s.rejected, '', 'particles left out (not in this job)');
   if (j.type === 'Class2D') add(s.max_res_a, 'Å', 'finest resolution used');
   add(s.sym && j.type !== 'Modes3D' ? s.sym : undefined, '', 'symmetry');
@@ -1344,13 +1476,37 @@ function numbers(j) {
 const jobPayload = new Map();                // project + job name (ofProject) -> its last /api/project/job payload
 const payloadKey = new WeakMap();            // payload -> its text as it came (the page adds keys to it: _heroFigs)
 const ofProject = (name, root = PROJECT) => (root || '') + '\n' + name;
+const payloadSeq = new Map();               // project + job name -> the number of the last request whose answer is kept
+let jobSeq = 0;
+// The generation of the page shown: one more for each page drawn (showJob, the Live page, a Live stage or node chosen).
+// What a page asked for is taken only while its generation is the current one - a failure too (a late error replaced
+// a newer page): showJob's payload, refreshJobHead's, the TemplateMatch page's answers (its alive), Live's stage loads.
+// loadGen: the generation of a page load under way (its payload not come yet) - a head refresh waits for it (headLater)
+// and runs after it (drawn first it superseded the load once, a finished job's page stayed a running one's; dropped,
+// a change made while the load was under way never reached the head). mountGen: one per page mounted (showJob, the
+// Live page) - the Live page's own loads and polls (livePage, refresh) are of its mount, not of the stage shown in it.
+let pageGen = 0, loadGen = 0, mountGen = 0, headLater = null;
 function fetchJob(name) {
-  const root = PROJECT;
+  const root = PROJECT, q = ++jobSeq;
   return api('/api/project/job?job=' + encodeURIComponent(name)).then(d => {
-    payloadKey.set(d, JSON.stringify(Object.assign({}, d, {now: 0}))); jobPayload.set(ofProject(d.name, root), d);
+    payloadKey.set(d, JSON.stringify(Object.assign({}, d, {now: 0})));
+    const k = ofProject(d.name, root);
+    if ((payloadSeq.get(k) || 0) < q) { payloadSeq.set(k, q); jobPayload.set(k, d); }     // (an older answer arriving late: not cached)
+    while (payloadSeq.size > 400) payloadSeq.delete(payloadSeq.keys().next().value);
     while (jobPayload.size > 200) jobPayload.delete(jobPayload.keys().next().value);
     return d;
   });
+}
+// A picks payload's stored values (score, P(ice), the values the filters read: pickthreshold.page_values sends each
+// float32 as its shortest decimal) back at their exact float32 values, so a count kept at t here is the server's:
+// 10.2 read as the double 10.2 kept a stored 10.199999809 that keep_for left out at 10.2.
+function storedValues(P) {
+  if (!P || P._f32) return P;
+  const f = a => Array.isArray(a) ? a.map(v => v == null ? v : Math.fround(v)) : a;
+  P.score = f(P.score); P.region = f(P.region);
+  if (P.values) for (const k of Object.keys(P.values)) P.values[k] = f(P.values[k]);
+  P._f32 = true;
+  return P;
 }
 function jobSkeleton(name) {
   const m = jobs.find(x => x.name === name);
@@ -1363,7 +1519,7 @@ function jobSkeleton(name) {
     <div class="jtop"><div class="kstrip" id="kpis" aria-label="key numbers" style="--n:${kp.length}">${kpiCells(kp)}</div></div>
     <div id="stage" class="stage">${skeleton('Loading the results')}</div></div>`;
   cardsOf([...(m.inputs || []), ...(m.status === 'finished' ? [m.name] : [])]);     // asked for now, drawn with the page
-  if (!['failed', 'cancelled'].includes(m.status)) suggestionsFor({name: m.name, status: m.status});
+  if (!['failed', 'cancelled'].includes(m.status)) suggestionsFor({name: m.name, status: m.status}, NEXT_LIMIT);   // (the job page's request)
 }
 // what to try after a failure: an out-of-memory error on the GPU names the settings that make this job smaller by their
 // labels in its form (errorhelp.hint's words are generic: setting names meant nothing on the page, and jobs that failed on
@@ -1459,35 +1615,70 @@ window.CelerisRoute = {
 function prefetchMapView(j) {
   const path = (j.summary || {}).map;
   if (!['RefineModel', 'ModelFromSequence', 'Structor'].includes(j.type) || j.status !== 'finished' || !path || !/\.(mrc|map)$/i.test(path)) return;
-  try { volumeBlob(volumeSrc(path, v3detail(), true, 0, localresOf(j, path), null, v3frame(), 0)).catch(() => {}); } catch (e) { /* the view asks itself */ }
+  try { volumeBlob(volumeSrc(path, v3detail(), true, 0, null, null, v3frame(), 0)).catch(() => {}); } catch (e) { /* the view asks itself */ }
 }
 
+// what a job's page warns of above its stage (its Checks card takes them too)
+function jobWarns(j) {
+  const s = j.summary || {};
+  return [...(j.unavailable ? [j.unavailable] : []), ...(s.warnings || []), ...sharpenWarns(s), ...((j.params || {}).purged ? [`This job's ${j.type === 'Extract' ? 'particle stacks' : 'micrographs'} were deleted to free disk space (purged), so they cannot be shown or used until rebuilt. Its statistics and tables are kept.`] : [])];
+}
+// a page changed its job in place (a TemplateMatch threshold applied): the job's settings, summary and checks from
+// the fresh payload, drawn above and below the stage - the stage itself stays as it is
+let headSeq = 0;
+async function refreshJobHead(j, root, here = () => true) {
+  const q = ++headSeq, gen = pageGen;      // (of two under way - Apply, then Undo - the later one's payload is drawn)
+  if (loadGen) { headLater = [j, root, here]; return; }     // (a load of the page under way: asked again after it)
+  let d; try { d = await fetchJob(j.name); } catch (e) { return; }
+  // (here: the page that asked is still the one shown - the same job opened again meanwhile is another page)
+  if (q !== headSeq || gen !== pageGen || loadGen || current !== j.name || PROJECT !== root || $('#livepage') || !$('#jchecks') || !here()) return;
+  Object.assign(j, {params: d.params, summary: d.summary, unavailable: d.unavailable}, d.files ? {files: d.files} : {}); j._warns = jobWarns(j);
+  $('#jchecks').innerHTML = checksHtml(j, j._warns); wireChecks($('#jchecks'), j);
+  renderPane(j);
+}
 async function showJob(name, scroll = true, fresh = null) {
   // a live stage's job changed state (its view's own poll, a workspace's reload): the stage again, not the job page
   if (!scroll && !fresh && $('#livepage') && typeof focusStage === 'function' && liveFocus) return focusStage(liveFocus);
+  if (!scroll && !fresh && $('#livepage') && typeof focusJob === 'function' && liveFocusJob === name) return focusJob(name);   // (one shown from a node)
   if (scroll) closeMenus(null);             // a job opened: the Project menu folds
   if (scroll && pageIntent.job !== name) pageIntent = {job: '', views: new Set()};   // (another page: its views forgotten)
-  current = name; liveReturn = null; liveTemplate = false; renderList();
+  markCurrent(name); liveReturn = null; liveTemplate = false; liveStream = null;
   clearTimeout(logTimer);
   let j = fresh;
+  const root = PROJECT;      // (a payload that comes after the tab went to another project is that project's: not drawn)
+  const gen = ++pageGen; ++mountGen; headLater = null;      // (pageGen, loadGen, headLater: fetchJob)
+  // the load's end: a head refresh asked meanwhile runs now, on the payload the page then shows (drawn first - a newer
+  // payload redraws the page, a new generation - so its answer is not dropped as one of the page before)
+  const ended = () => { if (loadGen !== gen) return null; loadGen = 0; const h = headLater; headLater = null; return h; };
+  const headOn = (h, pj) => { if (h && gen === pageGen && current === name && PROJECT === root) refreshJobHead(pj || h[0], root, pj ? () => true : h[2]); };
   if (!j) {                  // (scroll false: the same page drawn again after a change - it stays until the fresh payload)
     const old = scroll ? jobPayload.get(ofProject(name)) : null, got = fetchJob(name);
+    loadGen = gen;
     if (old) {
       j = old;
-      got.then(d => { if (current === name && payloadKey.get(d) !== payloadKey.get(old)) showJob(name, false, d); }).catch(() => {});
+      got.then(d => {
+        const h = ended();
+        if (gen !== pageGen || current !== name || PROJECT !== root) return;
+        if (payloadKey.get(d) === payloadKey.get(old)) { headOn(h); return; }
+        showJob(name, false, d);             // (the newer payload drawn: a generation of its own, which the head refresh then takes)
+        if (h) setTimeout(() => { if (current === name && PROJECT === root) refreshJobHead(d, root); }, 0);
+      }, () => headOn(ended()));               // (failed: the cached page stays, a head refresh asked meanwhile runs)
     } else {
       if (scroll) jobSkeleton(name);
-      try { j = await got; } catch (e) { if (current === name) $('#main').innerHTML = `<div class="empty err">${esc(e.message)}</div>`; return; }
+      try { j = await got; } catch (e) { ended(); if (gen === pageGen && current === name && PROJECT === root) $('#main').innerHTML = `<div class="empty err">${esc(e.message)}</div>`; return; }
+      const h = ended();
+      if (gen !== pageGen) return;           // (a later page asked for meanwhile - this job again included: its answer draws)
+      if (h) { const pj = j; setTimeout(() => headOn(h, pj), 0); }     // (after this payload is drawn below)
     }
   }
-  if (current !== j.name) return;
+  if (current !== j.name || PROJECT !== root) return;
   const jobHash = '#' + j.name.slice(0, 3) + (hashSubJob === j.name && hashSub ? '/' + hashSub : '');
   if (scroll && !location.hash.startsWith('#' + j.name.slice(0, 3))) pageHash(jobHash);   // opened: an entry of its own
   else history.replaceState(null, '', jobHash);
   const meta = jobs.find(x => x.name === j.name) || {};
   const s = j.summary || {};
   if (scroll && (CelerisRoute.wants(j.name, 'exemplar') || CelerisRoute.wants(j.name, 'view'))) prefetchMapView(j);
-  const warns = [...(j.unavailable ? [j.unavailable] : []), ...(s.warnings || []), ...sharpenWarns(s), ...((j.params || {}).purged ? [`This job's ${j.type === 'Extract' ? 'particle stacks' : 'micrographs'} were deleted to free disk space (purged), so they cannot be shown or used until rebuilt. Its statistics and tables are kept.`] : [])];
+  const warns = jobWarns(j);
   j._warns = warns;                                     // the map page's Checks card takes them (stageVolume)
   // (an import's stand-in Import / MotionCtf / Extract: nothing to scan or continue - its maker made it whole)
   const canRerun = !j.unavailable && !['Select'].includes(j.type) && !(j.imported && j.imported.made_by && ['Import', 'MotionCtf', 'Extract'].includes(j.type));
@@ -1499,11 +1690,12 @@ async function showJob(name, scroll = true, fresh = null) {
   const runLabel = meta.cleared ? 'Rebuild outputs' : j.type === 'Import' ? 'Scan for new movies' : inPlace ? 'Restart this job' : ['MotionCtf', 'Pick', 'Extract'].includes(j.type) ? 'Continue with new movies' : 'Duplicate and run';
   const editLabel = inPlace ? 'Edit and restart…' : editable ? 'Edit settings…' : 'Duplicate with changes…';
   // scheduler.resume_job; a finalized job (finalize.py) opens again only while no job has used it
-  const canResume = RESUMABLE.includes(j.type) && (['failed', 'cancelled'].includes(j.status)
+  const canResume = resumableType(j.type) && (['failed', 'cancelled'].includes(j.status)
     || (j.status === 'finished' && !!(j.params || {}).finalized && !jobs.some(x => (x.inputs || []).includes(j.name) && ['running', 'finished'].includes(x.status))));
   // beside a running input (scheduler.FOLLOWS): a queued Pick / Curate / Extract may start on what it has made so far
-  const pend = j.status === 'queued' ? pendingInputs(meta) : [], up = pend.find(x => FOLLOWS[j.type] && FOLLOWS[j.type].includes(x.type));
-  const canFollow = !!up && pend.every(x => !x.live_stage && FOLLOWS[j.type].includes(x.type) && ['running', 'queued'].includes(x.status)) && !meta.lane;
+  const pend = j.status === 'queued' ? pendingInputs(meta) : [];
+  const up = j.status === 'queued' ? followUp({type: j.type, live_stage: j.live_stage || meta.live_stage}, pend) : null;
+  const canFollow = !!up && !meta.lane && !(j.live_stage || meta.live_stage);   // (Live sets a stage's follow itself)
   const st_ = selTitle({...j, selection: meta.selection});      // (selection: on the list's row only, not the payload)
   const tname = st_ ? `${st_} classes` : (types[j.type] || {}).name || j.type, sec_ = s.seconds ?? s.seconds_total, dur = sec_ ? (sec_ >= 120 ? Math.round(sec_ / 60) + ' min' : Math.round(sec_) + ' s') : '';
   // a job of a cluster submission the node has not reached yet (cluster._waiting) has not started: no run time
@@ -1516,10 +1708,10 @@ async function showJob(name, scroll = true, fresh = null) {
     : j.status === 'running' && j.run_note ? `running? ${j.run_note}`          // another host's run, its heartbeat stale (runstate.note)
     : j.status === 'running' && meta && meta.prog && progText(meta.prog) ? `running: ${progText(meta.prog)}`
     : j.status === 'suspended' ? 'waiting to resume in Live'
-    : j.status === 'queued' && !meta.live_stage && pend.some(x => x.live_stage) ? 'queued until the Live input finishes'
+    : j.status === 'queued' && !meta.live_stage && !up && liveAbove(pend) ? 'queued until the Live input finishes'
     : j.status === 'queued' && s.review_hold ? 'queued, held until you review its input'
     : j.status === 'queued' && s.gpu_wait ? `queued, waiting for ${gpuWaitText(s.gpu_wait)}`
-    : j.status === 'queued' && canFollow && meta.follow ? `queued: starts beside ${up.name.slice(0, 3)} ${up.status === 'running' ? 'now' : 'once it runs'}`
+    : j.status === 'queued' && canFollow && meta.follow ? `queued: starts beside ${up.name.slice(0, 3)} ${pend.every(x => x.status === 'running') ? 'now' : 'once it runs'}`
     : {running: 'running', finished: dur && !whenHtml ? 'finished in ' + dur : 'finished', waiting: 'waiting for you', queued: 'queued', failed: 'failed', cancelled: 'stopped'}[j.status] || j.status;
   const from = (j.lineage || []).length > 1 ? (jobs.find(x => x.name === j.name) || {}).inputs || [] : [];
   const fromHtml = from.map(n => { const x = jobs.find(y => y.name === n); return `<a href="#${esc(n.slice(0, 3))}">${esc(x ? `${n.slice(0, 3)} · ${(types[x.type] || {}).name || x.type}` : n)}</a>`; }).join(' and ');
@@ -1531,13 +1723,8 @@ async function showJob(name, scroll = true, fresh = null) {
   const kp = stripCells(j);
   // the usual next step: the first job type (in processing order) that takes this job as its main input
   // (also for a job not finished yet: the next one is queued now and runs after it - the pipeline scheduled ahead)
-  const NEXT = {Import: 'MotionCtf', MotionCtf: 'Pick', Curate: 'Pick', Pick: 'Extract', ManualPick: 'Extract', DeepPick: 'Extract', ReviewPicks: 'Extract', ImportPicks: 'Extract', FilamentPick: 'Extract', FilamentNet: 'Extract', Extract: 'Class2D', Class2D: 'Select',
-    Select: 'Class2D', InitialModel: 'Refine3D', Refine3D: 'Sharpen', HeteroRefine: 'Refine3D', Class3D: 'Refine3D', CtfRefine: 'Refine3D', Polish: 'Refine3D', LocalRefine: 'Sharpen'};
   // (a stopped movie job that kept its micrographs / picks / particles is an input like a finished one: the list's `kept`)
   const later = !['failed', 'cancelled'].includes(j.status) || !!meta.kept;
-  const leftOut = leftOutSel(j);     // the rejected half of a 2D selection: no next step
-  const nt = later && !leftOut && types[NEXT[j.type]] ? types[NEXT[j.type]] : null;
-  const nin = nt ? (nt.inputs || []).find(i => i.types.includes(j.type)) : null;
   $('#main').innerHTML = `<div class="jpage" data-type="${esc(j.type)}">
     <div class="jhead">
       ${icon(j.type).replace('class="ico', 'class="ico big')}
@@ -1554,7 +1741,7 @@ async function showJob(name, scroll = true, fresh = null) {
         ${types[j.type] ? `<button id="edit" title="${inPlace ? 'change this job\'s settings or inputs and run it again as itself (same number; its last run\'s files go to the Trash; new inputs of a job others used or took values from: a new job)' : editable ? 'change this job\'s settings before it starts' : 'the New job form with this job\'s inputs and settings: a new job'}">${editLabel}</button>` : ''}
         ${['Pick', 'FilamentNet', 'FilamentPick'].includes(j.type) && j.status === 'finished' && +(j.params || {}).filament_width_a > 0 ? `<button id="editfil" title="go through the traced filaments by hand: keep, delete or redraw them, draw the ones missed (a Pick filaments by hand job; extract from it afterwards)">Edit filaments by hand…</button>` : ''}
         ${['Pick', 'DeepPick', 'ManualPick'].includes(j.type) && j.status === 'finished' && !(+(j.params || {}).filament_width_a > 0) ? `<button id="revpk" title="go through the micrographs and remove the picks you do not want (a Review picks job; extract from it afterwards)">Review picks…</button>` : ''}
-        <span id="nextslot" class="nextslot">${nt && nin ? `<button id="nextj" class="go" title="${j.status === 'finished' || meta.kept ? esc(nt.blurb || '') : 'queue it now: it runs when this job has finished'}">${j.status === 'finished' || meta.kept ? 'Next' : 'Then'}: ${esc(nt.name || nt.type)}</button>` : ''}</span>
+        <span id="nextslot" class="nextslot"></span>
         <details class="menu"><summary aria-label="more actions">⋯</summary><div class="menu-list">
           ${window.CelerisFinalize ? CelerisFinalize.menuHtml(j) : ''}
           ${window.CelerisJobReport ? CelerisJobReport.menuHtml(j) : ''}
@@ -1574,7 +1761,9 @@ async function showJob(name, scroll = true, fresh = null) {
       <div class="kstrip" id="kpis" aria-label="key numbers" style="--n:${kp.length}">${kpiCells(kp)}</div></div>
     ${errText ? `<div class="warn err">${esc(errText)}${canResume ? ' - <b>Resume</b> goes on from where it ended.' : ''}${window.CelerisIssue ? CelerisIssue.errHtml(j) : ''}</div>` : ''}
     ${j.status === 'failed' && failHint(j, s, errText) ? `<div class="errhint"><b>What to try:</b> ${esc(failHint(j, s, errText))}</div>` : ''}
-    ${!errText && j.status === 'cancelled' && !meta.kept && !OWNKPIS.includes(j.type) ? `<div class="errhint">Stopped before it finished: it has no results to report.${canRerun ? ' Restart it, or change its settings, from the buttons above.' : ''}</div>` : ''}
+    ${j.params && Array.isArray(j.params.requeued_with) && j.params.requeued_with.length ? `<div class="errhint" id="jrequeued">Run again: the jobs that had failed only because this one had were queued again with it: ${esc(j.params.requeued_with.join(', '))}.</div>` : ''}
+    ${j.last_iteration ? `<div class="warn" id="jlastit">${esc(j.last_iteration.note)}${j.last_iteration.use ? ` ${esc(j.last_iteration.use)}` : ''}</div>` : ''}
+    ${!errText && j.status === 'cancelled' && !meta.kept && !j.last_iteration && !OWNKPIS.includes(j.type) ? `<div class="errhint">Stopped before it finished: it has no results to report.${canRerun ? ' Restart it, or change its settings, from the buttons above.' : ''}</div>` : ''}
     ${s.resumed ? `<div class="warn">${esc(resumedText(s.resumed))}</div>` : ''}
     ${window.CelerisReviewGate ? CelerisReviewGate.html(j) : ''}
     <div id="jchecks">${checksHtml(j, warns)}</div>
@@ -1636,11 +1825,10 @@ async function showJob(name, scroll = true, fresh = null) {
   // source (scheduler._as_made): as a MotionCtf of its movies the copy would correct their motion again
   const refitOf = j.type === 'MotionCtf' && (j.params || {}).refit_from ? {...j.params, micrographs: j.params.refit_from} : null;
   on('edit', () => refitOf ? jobForm('RefitCtf', refitOf, editable ? j.name : null)
-    : jobForm(j.type, j.type === 'InitialModel' && j.params.select && !editable ? {...formParams(j), class2d: j.params.select} : formParams(j), editable ? j.name : null));
+    : jobForm(j.type, j.type === 'InitialModel' && j.params.select && !editable ? {...copyParams(j), class2d: j.params.select} : editable ? formParams(j) : copyParams(j), editable ? j.name : null));
   on('studioj', () => window.open(withProject('/studio?job=' + encodeURIComponent(String(j.id))), '_blank'));
   on('overviewbranch', () => { try { sessionStorage.setItem(homeTargetKey(), String(j.id)); } catch (e) {} showHome(); });
   on('savepreset', () => { if (refitOf) jobForm('RefitCtf', refitOf); else jobForm(j.type, formParams(j)); const b = $('#psave'); if (b) { b.click(); b.scrollIntoView({block: 'center'}); const n = $('#ps_name'); if (n) n.focus(); } });
-  on('nextj', () => jobForm(nt.type, {[nin.name]: j.id, __from: j.id}));
   if (later) nextSteps(j);
   on('editfil', async () => {
     try { const d = await api('/api/project/new', {type: 'FilamentPick', inputs: {traces: j.name}, settings: {}, label: ''}); await load(); showJob(d.job); } catch (e) { alert(e.message); }
@@ -1694,33 +1882,71 @@ async function showJob(name, scroll = true, fresh = null) {
 }
 
 // the job's next steps (jobinputs.suggest_next: from its result - resolution, warnings, what exists already): the first
-// is the Next / Then button, the others in a menu beside it, each with its one-line reason; the job goes in as
-// particles with their poses where that makes sense
-async function nextSteps(j) {
-  const sug = (await suggestionsFor(j)).filter(shownSuggestion);
-  const slot = $('#nextslot');
-  if (slot && current === j.name && !sug.length && j.status === 'finished') slot.innerHTML = '';   // (the type's usual next step, shown
-  if (!slot || current !== j.name || !sug.length) return;                                         // until the suggestions came: none fits)
-  const kept = !!(jobs.find(x => x.name === j.name) || {}).kept;     // (the list's flag: the job payload has none)
-  const word = j.status === 'finished' || kept ? 'Next' : 'Then';     // (a stopped movie job's micrographs: usable now)
-  // a job of the suggested type made from this one that failed (a CtfRefine made from it: "Next: CTF refinement" said
-  // nothing of it): named beside the suggestion, with a link to it
-  const failedKids = x => jobs.filter(c => c.type === x.type && c.status === 'failed' && (c.inputs || []).includes(j.name)).sort((a, b) => b.id - a.id);
-  const failNote = x => { const f = failedKids(x); return f.length ? `${f.map(c => c.name.slice(0, 3)).join(', ')} (${jobTypeName(x.type)} from this job) failed` : ''; };
+// is the Next / Then button (suggest_next's first answer and nothing else: no table of usual next steps here); beside
+// it a short "more" menu of names only (no reasons: those are on the New job page), in the order the server gives each
+// row (`menu`: jobrules.COMMON_NEXT, the next job types in the order they are run), without a step that has a button
+// of its own on the page, and last "Other job types..." (the New job page with this job as the input, only the types
+// that take it). The job goes in as particles with their poses where that makes sense; the last answer for the job is
+// drawn at once while the new one is asked for
+const NEXT_LIMIT = 20;                      // rows asked for: the short menu is picked from them
+// a step with a button of its own on the job page: not repeated in the menu (Make a mask..., Review picks..., Edit
+// filaments by hand...)
+const NEXT_OWN = {MaskCreate: '#me-act', ReviewPicks: '#revpk', FilamentPick: '#editfil'};
+// a suggestion's name: its title (a preset or a variant) with the job type's own name, else the type's name; the
+// name without its bracketed gloss ("CTF refinement", not "CTF refinement (per-particle defocus)")
+const nextName = t => jobTypeName(t).replace(/\s*\([^)]*\)\s*$/, '');
+const nextLabel = x => x.title ? x.title.replace(new RegExp('^' + x.type + '(?=,|$)'), nextName(x.type)) : nextName(x.type);
+// the Next button's row and the short menu's, in menu order (on the job page: without a step that has its own button)
+function nextShort(sug) {
+  if (!sug.length) return [];
+  const own = t => NEXT_OWN[t] && document.querySelector('.jhead ' + NEXT_OWN[t]);
+  const rest = sug.slice(1).filter(x => x.menu != null && !own(x.type)).sort((a, b) => a.menu - b.menu);
+  return [sug[0], ...rest];
+}
+const nextKnown = new Map();                // project | job name -> its last suggestions
+const nextWord = (j, kept) => j.status === 'finished' || kept ? 'Next' : 'Then';     // (a stopped movie job's micrographs: usable now)
+// a job of the suggested type made from this one that failed (a CtfRefine made from it: "Next: CTF refinement" said
+// nothing of it): a small mark beside the suggestion, the jobs in its tooltip
+const nextFailed = (j, x) => jobs.filter(c => c.type === x.type && c.status === 'failed' && (c.inputs || []).includes(j.name)).sort((a, b) => b.id - a.id);
+// Other job types... only when some job type takes this job as an input (a DownloadEMPIAR's next steps take files)
+const nextOther = j => Object.values(types).some(t => !t.hidden && (t.inputs || []).some(i => (i.types || []).includes(j.type)));
+const nextMark = x => x.failed ? ` <span class="dot failed" title="${esc(x.failed)}" aria-label="${esc(x.failed)}"></span>` : '';
+function nextSlotHtml(j, sug, kept) {
+  if (!sug.length) return '';
+  const failNote = x => { const f = nextFailed(j, x); return f.length ? `${f.map(c => c.name.slice(0, 3)).join(', ')} (${jobTypeName(x.type)} from this job) failed` : ''; };
   sug.forEach(x => { x.failed = failNote(x); });
-  const [first, ...rest] = sug;
-  const ff = failedKids(first)[0];
-  slot.innerHTML = `<button id="nextj" class="go${first.warn ? ' warnb' : ''}" title="${esc(first.why + (first.failed ? ` · ${first.failed}` : ''))}">${word}: ${esc(first.title || jobTypeName(first.type))}</button>`
+  const [first, ...rest] = sug, ff = nextFailed(j, first)[0], other = nextOther(j);
+  return `<button id="nextj" class="go${first.warn ? ' warnb' : ''}" title="${esc(first.why + (first.failed ? ` · ${first.failed}` : ''))}">${nextWord(j, kept)}: ${esc(nextLabel(first))}</button>`
     + (ff ? `<a class="nextfail" href="#${esc(ff.name.slice(0, 3))}" title="${esc(first.failed)}: open it to see why"><span class="dot failed"></span>${esc(ff.name.slice(0, 3))} failed</a>` : '')
-    + (rest.length ? `<details class="menu nextmenu"><summary aria-label="more next steps">more</summary><div class="menu-list">${rest.map((x, n) =>
-      `<button data-n="${n + 1}">${esc(x.title || jobTypeName(x.type))}<span class="why">${esc(x.why)}${x.failed ? ` · ${esc(x.failed)}` : ''}</span></button>`).join('')}</div></details>` : '');
-  $('#nextj').onclick = () => openSuggestion(first, j);
-  slot.querySelectorAll('.menu-list button').forEach(b => b.onclick = () => { b.closest('details').open = false; openSuggestion(sug[+b.dataset.n], j); });
-  const box = $('#jnext');                    // and at the foot of the page, each with its reason
+    + (rest.length || other ? `<details class="menu nextmenu"><summary aria-label="more next steps">more</summary><div class="menu-list">${rest.map((x, n) =>
+      `<button data-n="${n + 1}" class="${x.warn ? 'warnj' : ''}">${esc(nextLabel(x))}${nextMark(x)}</button>`).join('')}`
+      + (other ? `${rest.length ? '<hr>' : ''}<button data-other="1" title="the New job page: every job type that takes this job as its input">Other job types…</button>` : '')
+      + '</div></details>' : '');
+}
+function drawNextSlot(j, sug, kept) {
+  const slot = $('#nextslot');
+  if (!slot || current !== j.name) return false;
+  slot.innerHTML = nextSlotHtml(j, sug, kept);
+  if (!sug.length) return true;
+  $('#nextj').onclick = () => openSuggestion(sug[0], j);
+  slot.querySelectorAll('.menu-list button').forEach(b => b.onclick = () => { b.closest('details').open = false; b.dataset.other ? jobPicker(j) : openSuggestion(sug[+b.dataset.n], j); });
+  return true;
+}
+let nextSeq = 0;
+async function nextSteps(j) {
+  const gen = pageGen, q = ++nextSeq;       // (the page asked for: an older payload's answer is not drawn over a newer one)
+  const kept = !!(jobs.find(x => x.name === j.name) || {}).kept;     // (the list's flag: the job payload has none)
+  const key = PROJECT + '|' + j.name, was = nextKnown.get(key);
+  if (was) drawNextSlot(j, was, kept);
+  const sug = nextShort((await suggestionsFor(j, NEXT_LIMIT)).filter(shownSuggestion));
+  nextKnown.set(key, sug);
+  if (gen !== pageGen || q !== nextSeq) return;
+  if (!drawNextSlot(j, sug, kept) || !sug.length) return;
+  const box = $('#jnext');                    // and at the foot of the page: the same steps, names only
   if (!box || ['failed', 'cancelled'].includes(j.status) && !kept) return;
-  box.innerHTML = sug.map((x, n) => `<button class="jt ${x.warn ? 'warnj' : ''}" data-n="${n}">${icon(x.type)}<span class="jtn">${esc(x.title || jobTypeName(x.type))}</span>
-    <span class="jtb">${esc(x.why.replace(/^\w/, c => c.toUpperCase()))}${x.failed ? ` <span class="jtf">· ${esc(x.failed)}</span>` : ''}</span></button>`).join('');
-  box.querySelectorAll('.jt').forEach(b => b.onclick = () => openSuggestion(sug[+b.dataset.n], j));
+  box.innerHTML = sug.map((x, n) => `<button class="jt ${x.warn ? 'warnj' : ''}" data-n="${n}">${icon(x.type)}<span class="jtn">${esc(nextLabel(x))}${nextMark(x)}</span></button>`).join('')
+    + (nextOther(j) ? `<button class="jt jtother" data-other="1">${icon('')}<span class="jtn">Other job types…</span></button>` : '');
+  box.querySelectorAll('.jt').forEach(b => b.onclick = () => b.dataset.other ? jobPicker(j) : openSuggestion(sug[+b.dataset.n], j));
   $('#jout').hidden = false;
 }
 
@@ -1880,9 +2106,12 @@ function unexplainedOf(j) {
   return jobForm('UnexplainedDensity', {model_job: id});
 }
 // the data stage: what the job made, first
+// the job type's page shows each stage's results as it runs (the rule book's ui.build_view, served with the job types)
+const hasBuildView = j => !!((((types[j.type] || {}).rules || {}).ui) || {}).build_view;
 function renderStage(j) {
   const st = $('#stage');
   if (viewer) { viewer.dispose(); viewer = null; }
+  if (st && st._tmOff) { try { st._tmOff(); } catch (e) {} }      // (a TemplateMatch page here before: its listeners end)
   // an import's stand-ins without micrographs here (importinfo.py: the payload's `imported`): what they hold, in words
   const standIn = j.status === 'finished' && j.imported && j.imported.kind !== 'error' && !j.imported.show_panel;
   // a job of a type this version does not have (the payload's `unavailable`): its numbers and figures, its files below;
@@ -1899,10 +2128,22 @@ function renderStage(j) {
   if (j.type === 'ReviewPicks' && window.CelerisReview && ['waiting', 'finished'].includes(j.status)) return CelerisReview.mount(st, {job: j, api, file, css, theme: THEME(), reload: async () => { await load(); showJob(j.name, false); }});
   if (['DeepPick', 'FilamentNet'].includes(j.type) && j.status !== 'queued') return stageMicPanel(st, j);   // its picks / filaments, as a Pick job's - also while it runs (Live)
   if (j.type === 'FilamentPick' && window.CelerisFilaments && ['waiting', 'finished'].includes(j.status)) return CelerisFilaments.mount(st, {job: j, api, file, css, theme: THEME(), reload: async () => { await load(); showJob(j.name, false); }});
-  if (j.type === 'TemplateMatch' && j.status === 'running') return stageMicPanel(st, j);
-  if (j.type === 'TemplateMatch' && window.CelerisTM && j.status !== 'queued')        // web/tm.js: full results, including the 3D view
-    return CelerisTM.mount(st, {job: j, api, file, css, theme: THEME, plotLayout, charts: chartSpec, chartColour, setKpis: k => setKpis(k, st), alive: () => current === j.name && document.contains(st),
-      reload: async () => { await load(); showJob(j.name, false); }, open: async n => { await load(); showJob(n); }});
+  // web/tm.js: one page while the job runs (a Live session's stays running) and after - the micrographs as they are
+  // searched, the threshold, the 3D view, the ice layer and the picks' orientations
+  if (j.type === 'TemplateMatch' && window.CelerisTM && j.status !== 'queued') {
+    // The page belongs to the project it was opened for: its requests go there (api.bound), and it ends when the tab
+    // shows another job or another project. What it asks for later (the page again when the job ends, a new job
+    // opened after Apply) happens only while it is still the page shown.
+    // (here: this mount, of this job in this project, still on the page - the stage drawn again is another mount)
+    const root = PROJECT, pg = pageGen, mt = st._tmGen = (st._tmGen || 0) + 1, here = () => pg === pageGen && current === j.name && PROJECT === root && document.contains(st) && st._tmGen === mt;
+    const bound = typeof api.bound === 'function' ? api.bound() : api;
+    return CelerisTM.mount(st, {job: j, api: bound, project: root, angPost: typeof angPost === 'function' ? angPost : undefined, mics: () => micsOf(j.name, {call: bound, project: root}), forget: () => forgetMicsKey(ofProject(j.name, root)),
+      file, css, theme: THEME, plotLayout, charts: chartSpec, chartColour, setKpis: k => { if (here()) setKpis(k, st); }, alive: here,
+      reload: async () => { await load(); if (here()) showJob(j.name, false); }, open: async n => { await load(); if (here()) showJob(n); },
+      // (the head first: asked while the page's load is under way it waits for it and runs on the payload then drawn -
+      // asked after the job list, a newer payload drawn meanwhile ended this mount and the head was never asked)
+      changed: async () => { if (here()) refreshJobHead(j, root, here); await load(); }});
+  }
   if (j.type === 'MapScore' && j.status === 'finished' && window.CelerisMapScore) return CelerisMapScore.mount(st, {job: j, api, css, theme: THEME(), plotLayout, open: async n => { await load(); showJob(n); }});
   if (j.type === 'Projections' && j.status === 'finished' && window.CelerisProjections)      // web/projections.js: the gallery
     return CelerisProjections.mount(st, {job: j, file, withProject, theme: THEME(), plotLayout, jobForm});
@@ -1930,9 +2171,11 @@ function renderStage(j) {
     return CelerisMorph.mount(st, {job: j, file, api, openViewer, getViewer: () => viewer, drawFigure, open: async n => { await load(); showJob(n); }});
   if (['FitModel', 'ModelFromSequence', 'Structor', 'RefineModel', 'ModelValidate'].includes(j.type) && j.status === 'finished' && window.CelerisModelReport)     // web/modelreport.js
     return CelerisModelReport.mount(st, {job: j, file, api, theme: THEME(), plotLayout, openViewer, getViewer: () => viewer, jobForm, drawFigure,
-      refresh: () => load(), open: async n => { await load(); showJob(n); }, jobs: () => jobs, route: window.CelerisRoute, withProject,
+      buildView: hasBuildView(j), refresh: () => load(), open: async n => { await load(); showJob(n); }, jobs: () => jobs, route: window.CelerisRoute, withProject,
       warm: {map: () => prefetchMapView(j)}, interfaces: j.type !== 'ModelValidate' && types.Interfaces ? () => interfacesOf(j) : null,
       ligands: types.LigandReport ? () => ligandsOf(j) : null, unexplained: types.UnexplainedDensity ? () => unexplainedOf(j) : null});
+  if (hasBuildView(j) && j.status === 'running' && window.CelerisStructorView)    // web/structorview.js: each stage's results as the job runs
+    return CelerisStructorView.mount(st, {job: j, api, file, running: true, alive: () => current === j.name && document.contains(st), reload: async () => { await load(); showJob(j.name, false); }});
   if (j.type === 'Interfaces' && j.status === 'finished' && window.CelerisInterfaces)     // web/interfaces.js: the model, its surface, the interfaces
     return CelerisInterfaces.mount(st, {job: j, file, api, openViewer, getViewer: () => viewer, drawFigure, open: async n => { await load(); showJob(n); }});
   if (j.type === 'LigandReport' && j.status === 'finished' && window.CelerisLigands)     // web/ligands.js: the ligands, their evidence, the batch table
@@ -1961,6 +2204,10 @@ function renderStage(j) {
   if (j.type === 'ExportPicks' && j.status === 'finished') return stageExportPicks(st, j);     // web/pages.js: files + steps
   if (j.type === 'ImportPicks' && ['waiting', 'finished'].includes(j.status)) return stageImportPicks(st, j);   // web/pages.js
   if (j.status === 'running') return stageLive(st, j);
+  // a stopped / failed job's last kept iteration (lastiter.py): its classes to look at and select from, or its maps
+  const li = j.last_iteration;
+  if (li && li.kind === '2d' && j.type === 'Class2D') return stageGallery(st, j);
+  if (li && li.kind === '3d' && (li.maps || []).length) return stageVolume(st, j, li.maps.map(path => ({path})));
   if (j.type === 'Select' && j.status === 'finished' && !selectOfClasses(j)) return stageSelection(st, j);     // by values, a map score, views
   if ((CLASSJOBS.includes(j.type) || (j.summary || {}).class_table) && !['running', 'queued', 'cancelled', 'failed'].includes(j.status)) return stageGallery(st, j);
   if (j.type === 'ClassAverages' && j.status === 'finished') return stageGallery(st, j);   // the classes zoomable as a 2D classification's
@@ -2217,11 +2464,40 @@ function stageCtfRefine(st, j) {
     <div class="hside">
       <div class="panel"><h3>Aberrations</h3>
         <table class="bxt abt"><thead><tr><th></th><th>Value</th><th title="How much this term alone raises the particles' fit to the maps. About 0: the number is noise, whatever its size.">Fit gain</th><th title="Whether the jobs downstream get this term">Downstream</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-        <div class="muted" style="margin-top:8px;font-size:12.5px">${r.n_particles.toLocaleString()} particles, band to ${esc(String(r.res_a))} Å. Magnification matrix ${M[0].join(', ')}; ${M[1].join(', ')}. ${o.corrected ? 'Particle images are corrected for what is applied' + (o.images === 'stacks' ? ' in this job\'s stacks.' : ' as they are read.') : `Fit gain of what could be applied ${(+o.applied_gain_pct).toFixed(3)} %: below the limit, reported only.`}</div></div>
+        <div class="muted" style="margin-top:8px;font-size:12.5px">${r.n_particles.toLocaleString()} particles, band to ${esc(String(r.res_a))} Å. Magnification matrix ${M[0].join(', ')}; ${M[1].join(', ')}. ${o.corrected ? 'Particle images are corrected for what is applied' + (o.images === 'stacks' ? ' in this job\'s stacks.' : ' as they are read.') : (o.band_guard ? `Fit band ends at ${esc(String(o.band_guard.res_hi_a))} Å, too coarse for the optics fitted (${esc(o.band_guard.refused.join(', '))}): reported only.` : `Fit gain of what could be applied ${(+o.applied_gain_pct).toFixed(3)} %: below the limit, reported only.`)}</div></div>
       ${many ? `<div class="panel"><h3>Exposure groups (${G.length})</h3><div style="max-height:18rem;overflow-y:auto"><table class="bxt abt"><thead><tr><th>Group</th><th>Particles</th><th>Beam tilt (mrad)</th><th>Trefoil (rad)</th></tr></thead><tbody>${G.map(g => `<tr><td>${g.group + 1}${g.name && g.name !== String(g.group + 1) ? ' · ' + esc(g.name) : ''}</td><td>${g.particles.toLocaleString()}</td><td>${n(g.tilt_x_mrad)}, ${n(g.tilt_y_mrad)}${g.given_tilt_mrad ? ` <span class="muted" title="the beam tilt given with the group (a RELION file), in this table's sign">(given ${g.given_tilt_mrad.map(n).join(', ')})</span>` : ''}</td><td>${g.trefoil_rad.toFixed(2)}</td></tr>`).join('')}</tbody></table></div>${o.groups_from ? `<div class="muted" style="margin-top:6px;font-size:12.5px">Groups from ${esc(o.groups_from)}.</div>` : ''}</div>` : ''}
       <div class="panel numcard"><h3>Numbers</h3>${numsHtml(besideStrip(nums, j))}</div>
     </div></div>`;
   if (hero) drawFigure($('#nfig0'), hero, j);
+}
+// an angular distribution (a figure whose plot.json keeps its counts per equal-area bin, "angdist": plots3d views /
+// views_classes, rebalance, symexpand, template matching's summary) drawn by the page (web/angdist.js): the colour map,
+// log / linear scale and bin size are the user's (kept for every job), Save figure makes a file for a paper. A figure
+// that is nothing else (whole) is drawn so in place of its picture (true); in another figure the map follows the box.
+const angPost = body => fetch(withProject('/api/project/angdist/image'), {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'}, PROJECT ? {'X-Celeris-Project': encodeURIComponent(PROJECT)} : {}), body: JSON.stringify(body)});
+// a figure of an angular distribution whose plot.json keeps no counts (drawn before they were kept) or that has no
+// plot.json: the counts from the job's stored poses (GET /api/project/angdist/job), so the colours and Save figure are
+// there for every job; the answer is the spec with "angdist" (the spec as it was when the job keeps no poses)
+const ANG_OLD = {views: 'views', angdist: 'views', views_classes: 'views_classes', tm: 'tm'};
+async function angSpec(spec, j, f) {
+  if (spec && spec.angdist || !window.CelerisAngDist) return spec;
+  const fig = ANG_OLD[f.path.split('/').pop().replace(/\.png$/, '').replace(/^j\d+_/, '')];
+  if (!fig || (fig === 'tm') !== (j.type === 'TemplateMatch')) return spec;
+  try { const a = await api(`/api/project/angdist/job?job=${j.id}&figure=${fig}`); if (a && (a.panels || []).length) return Object.assign({}, spec || {}, {angdist: a}); } catch (e) {}
+  return spec;
+}
+function angDist(box, spec, j, f, opts = {}) {
+  const a = spec && spec.angdist;
+  if (box && box._angd) { box._angd.remove(); box._angd = null; }
+  if (!a || !window.CelerisAngDist || !(a.panels || []).length || !box) return false;
+  const base = f.path.split('/').pop().replace(/\.png$/, '').replace(/^j\d+_/, '');
+  const o = {title: j.name, name: `${j.name}_${base}`.replace(/[^\w.-]+/g, '_'), post: angPost, font: css('--font'), columns: opts.columns, figure: file(f.path)};
+  if (a.whole) { box.classList.remove('pboard'); box.innerHTML = ''; CelerisAngDist.mount(box, a, o); return true; }
+  const host = document.createElement('div'); host.className = 'angdx';
+  host.innerHTML = '<h4 style="margin:10px 2px 2px;font-size:12.5px;color:var(--ink2)">Angular distribution of the kept picks</h4><div></div>';
+  box.insertAdjacentElement('afterend', host); box._angd = host;
+  CelerisAngDist.mount(host.lastChild, a, o);
+  return false;
 }
 // a figure into a box: the interactive one when the job wrote it, else its picture
 // opts.board: a figure of three or more parts drawn as a board of cards (plots.js board: each plot its own card); the
@@ -2234,11 +2510,13 @@ async function drawFigure(box, f, j, opts = {}) {
     try {
       const spec = await (await fetch(file(js))).json(); box.innerHTML = '';
       if (CelerisPlots.lacksMarks(spec, js)) throw new Error('picture');
+      if (angDist(box, await angSpec(spec, j, f), j, f)) return 'plot';
       if (opts.board && await CelerisPlots.board(box, spec, THEME(), opts)) return 'board';
       await CelerisPlots.render(box, spec, THEME(), opts); return 'plot';
     } catch (e) {}
   }
   box.innerHTML = `<img src="${file(f.path)}" alt="${esc(f.path.split('/').pop())}" style="width:100%">`;
+  if (box.isConnected) { const old = await angSpec(null, j, f); if (old && angDist(box, old, j, f)) return 'plot'; }      // (no figure data: still the page's map)
   return 'image';
 }
 // resolves when a hidden element (display: none here or above it) gets a size: a figure in a part of the page that is not
@@ -2307,7 +2585,7 @@ const NUMLABEL = {
   resolution_mask_edge_a: ['Resolution in the mask edge', 'Å'], resolution_mask_edge_interp_a: ['Resolution in the mask edge, interpolated', 'Å'],
   resolution_iteration_a: ['Resolution, last iteration', 'Å'], resolution_fsc05_a: ['Resolution, FSC 0.5', 'Å'],
   resolution_fsc_a: ['Resolution, half-map FSC 0.143', 'Å'], resolution_masked_uncorrected_a: ['Resolution, masked, uncorrected', 'Å'],
-  resolution_input_a: ['Resolution of the input', 'Å'], resolution_modified_halves_a: ['Resolution, modified half maps', 'Å'],
+  resolution_input_a: ['Resolution of the input', 'Å'], resolution_modified_halves_a: ['Resolution, modified half maps', 'Å'], map_lowpass_a: ['map.mrc low-pass', 'Å'],
   fsc_resolution_a: ['Resolution, half-map FSC', 'Å'], resolution_source: 'Resolution from', resolution_at_nyquist: 'Resolution reached Nyquist',
   resolution_rule_text: 'Resolution read as', fsc_bridge_rule_text: 'FSC dip rule',
   resolution_curve: 'Resolution read from the curve', resolution_info_curve: 'Shell and interpolated readings from',
@@ -2468,13 +2746,14 @@ const NUMLABEL = {
   ghost_same_pose_dropped: 'Dropped: same position and pose', ghost_same_position_dropped: 'Dropped: same position',
   gpus: 'GPUs', ice_tilt_median_deg: ['Ice tilt, median', '°'], orientations: 'Orientations searched',
   res_a_search: ['Search resolution', 'Å'], trials: 'Trials', z_median_kept: 'Score z of kept picks, median',
+  template_b_median: ['Template B-factor, median', 'Å²'],
   // picking and picks (Pick, DeepPick, ManualPick, ImportPicks, ReviewPicks, TomoHandPick, ...)
   candidates: 'Candidates', diameter_a: ['Diameter', 'Å'], picks_per_micrograph: 'Picks per micrograph, mean',
   outside: 'Outside the image', coordinates: 'Files with coordinates', source_micrographs: 'Micrographs in the source',
   matched_micrographs: 'Micrographs matched', unmatched_source: 'Source micrographs not matched',
   micrographs_without_picks: 'Micrographs with no picks', picks_matched: 'Picks on matched micrographs', scale_from: 'Scale read from',
   diameter_from: 'Diameter read from', apix_ratio: 'Pixel size ratio', score: 'Score',
-  manual_picks: 'Picks by hand', template_picks: 'Picks from templates', templates: 'Templates', templates_off: 'Templates turned off',
+  manual_picks: 'Picks by hand', template_picks: 'Picks from templates', added_to_yours: 'Template picks added on micrographs picked by hand', picked_by_hand: 'Micrographs picked by hand', picks_from: 'Output', templates: 'Templates', templates_off: 'Templates turned off',
   reviewed: 'Micrographs reviewed', waiting: 'Waiting for',
   input_picks: 'Picks given', added: 'Added', restored: 'Restored', seen: 'Micrographs seen',
   rejected_micrographs: 'Micrographs rejected', candidates_kept: 'Candidates kept in review', candidates_rejected: 'Candidates rejected in review',
@@ -2515,7 +2794,7 @@ const NUMLABEL = {
   fsc_05_a: ['FSC with the reference, 0.5', 'Å'], fsc_0143_a: ['FSC with the reference, 0.143', 'Å'], filter: 'Filter', grid: 'Grid of',
   final_subspace_change: 'Last change of the modes', filter_res_a: ['Low-pass filter', 'Å'], map_apix: ['Pixel size of the maps', 'Å/px'],
   map_box: ['Box of the maps', 'px'], method: 'Method', n_modes: 'Modes', halves_from: 'Half sets from', reproducible: 'Reproducible',
-  scale_sd: 'Contrast spread (sd)', poses_job: 'Poses from', latent_dim: 'Latent dimensions', bodies: 'Bodies',
+  scale_sd: 'Contrast spread (sd)', poses_job: 'Poses from', poses_upstream: '3D poses found upstream of the particles', latent_dim: 'Latent dimensions', bodies: 'Bodies',
   motion_split_threshold: 'Threshold for splitting motion',
   // ClassAverages / Select
   in_classes_share: 'In the classes', poses_from: 'Views of', view_deg: ['View bins', '°'], views: 'Views',
@@ -2646,6 +2925,7 @@ function stageNumbers(st, j) {
   const card = () => Math.max(220, Math.min(420, tall() / 2 - 40));
   figs.forEach(async (f, i) => {
     const box = $('#nfig' + i);
+    if (window.CelerisLigRestr && await CelerisLigRestr.mount(box, {job: j, file})) return;    // web/ligrestr.js: a job with conformers.json (LigandRestraints): the 2D drawing and the 3D conformer
     if (await drawFigure(box, f, j, {maxHeight: tall, board: true, cardHeight: card}) === 'board' && box.isConnected) box.closest('.nfig').classList.add('boarded');
   });
 }
@@ -2733,6 +3013,19 @@ function tabCount(j, t) {
 // its step of n) / to come, the time left at the current pace and how long it has run. runStrip(j) -> {html, wire(),
 // strip(stages, cur, it, nIt, hist, sub, starts), progress(p) (progress.py's progress.json), now(server epoch s),
 // elapsed()}; its parts are found by id (#rsteps, #reta, #lel): one strip on the page
+// A 2D classification's time left (its live.json history: time, box, n_rot, n_trans per iteration). Its iterations
+// get longer as the working box grows (on a CPU 9 s at box 32, 200-450 s at box 92), so the mean pace so far read 2-3x
+// short; here the cost per unit of work (box^2 x rotations x shifts) of the last 3 iterations, times the present
+// iteration's work, for each iteration left (the box may still grow: a lower bound, much closer than the mean).
+function twoDLeft(h, nIt) {
+  const work = x => x.box * x.box * (x.n_rot > 0 ? x.n_rot : 1) * (x.n_trans > 0 ? x.n_trans : 1);
+  const r = (h || []).filter(x => x.time > 0 && x.box > 0).slice(-3);
+  if (!r.length) return null;
+  const left = nIt - h[h.length - 1].it;
+  if (!(left > 0)) return null;
+  const c = r.map(x => x.time / work(x)).sort((a, b) => a - b)[Math.floor(r.length / 2)];
+  return left * c * work(r[r.length - 1]);
+}
 function runStrip(j) {
   // skew: this browser's clock against the server's, from each fresh answer (j may be the page's last payload, drawn at
   // once: its `now` minutes old made the elapsed time and the time left read short - 2 of 9 min)
@@ -2880,7 +3173,7 @@ function stageLive(st, j) {
         <aside class="vside" id="l3side"></aside></div>` : ''}
       ${j.type === 'Class2D' ? `<div id="lgal"><div class="muted" style="padding:18px 4px">The classes appear here after the first iteration.</div></div>` : ''}
       ${LIVE3D.includes(j.type) ? '' : lbody}</div>`;
-  let offset = 0, text = '', lastFig = '', n = 0, liveAt = 0, at3d = 0;
+  let offset = 0, text = '', lastFig = '', n = 0, liveAt = 0, at3d = 0, plotsFor = -1;    // plotsFor: the figure count the Plots tab's list was last read for
   const STAGES3D = {InitialModel: [['classes', 'Class averages'], ['sgd', 'Projection matching'], ['refine', 'Refinement'], ['class3d', '3D classes']],
     Refine3D: [['refine', 'Refinement']], LocalRefine: [['refine', 'Local refinement']], HeteroRefine: [['refine', 'Multi-model refinement'], ['class3d', 'Classes']],
     Class3D: [['class3d', '3D classification']], TomoRefine3D: [['refine', 'Subtomogram refinement']]};
@@ -2979,6 +3272,9 @@ function stageLive(st, j) {
     if (!d.classes || d.updated === liveAt || current !== name || !$('#lgal')) return;
     liveAt = d.updated;
     strip(d.round ? [['r', `Round ${d.round}${d.streaming ? ' (extraction running)' : ', final'}`]] : [['c', '2D classification']], d.round ? 'r' : 'c', d.it, d.n_iter, null);
+    const tl = twoDLeft(d.history, d.n_iter);        // (the strip's mean pace replaced by the recent work-scaled one)
+    if (tl != null && $('#reta')) $('#reta').textContent = '~' + (tl >= 3600 ? Math.floor(tl / 3600) + ' h ' + String(Math.round(tl % 3600 / 60)).padStart(2, '0') + ' min'
+      : tl >= 90 ? Math.round(tl / 60) + ' min' : Math.round(tl) + ' s') + ' left' + (d.round && d.streaming ? ' in this round' : '');
     const rnd = d.round ? `Round <b>${d.round}</b> on ${fmt(d.particles)} particles${d.streaming ? ' (extraction still running)' : ' (all particles: final round)'} · ` : '';
     $('#lgal').innerHTML = `<div class="gal-tools"><div class="sum">${rnd}Iteration <b>${d.it}</b> of ${d.n_iter} · ${d.res} Å · ${d.changed}% changed class · ${d.classes.length} classes</div></div>
       <div class="gal">${d.classes.map(c => `<div class="cls" style="cursor:default"><img src="${c.images[0]}" alt="class ${c.cls}">
@@ -2990,9 +3286,12 @@ function stageLive(st, j) {
     if (tabHidden()) { liveTimer = setTimeout(tick, 3000); return; }     // (asks again once the tab shows)
     rs.elapsed();
     try {
+      // (the log asked beside the live picture, not after its answer: over a slow link each waited for the other)
+      const logAsked = api(`/api/project/log?job=${encodeURIComponent(name)}&${offset ? 'offset=' + offset : 'tail=200000'}`);     // (the strip keeps 400 lines)
+      logAsked.catch(() => {});
       if (j.type === 'Class2D') await liveClasses();
       if (LIVE3D.includes(j.type)) await live3d();
-      const d = await api(`/api/project/log?job=${encodeURIComponent(name)}&offset=${offset}`);
+      const d = await logAsked;
       if (d.text) {
         text = (text + d.text).split('\n').slice(-400).join('\n'); offset = d.offset;
         const lines = text.trimEnd().split('\n');
@@ -3000,20 +3299,27 @@ function stageLive(st, j) {
         $('#llast').textContent = lines[lines.length - 1].replace(/^\S+ \S+ /, '');
       }
       if (n++ % 2 === 0) {                     // every ~6 s: new figures
-        const jj = await api('/api/project/job?job=' + encodeURIComponent(name));
+        const jj = await api('/api/project/jobstate?job=' + encodeURIComponent(name));   // (status, progress, figures: not the whole job)
         if (current !== name) return;
         rs.now(jj.now);
         if (jj.status !== 'running') { await load(); return showJob(name, false); }
         if (jj.progress && !LIVE3D.includes(j.type) && j.type !== 'Class2D') runProgress(jj.progress);
-        const figs = jj.files.filter(f => /\.png$/.test(f.path) && !/\.(light|dark)\.png$/.test(f.path)).sort((a, b) => b.mtime - a.mtime);
-        const mv = (jj.movie_files || []).slice(-1)[0];
+        const figs = jj.figures;                     // (newest first; no .light / .dark copies)
+        const mv = jj.movie;
         const newest = figs[0] ? figs[0].path + '?' + figs[0].mtime : mv || '';
         if (newest && newest !== lastFig) {
           lastFig = newest;
           const path = newest.split('?')[0];
           $('#lbody').classList.remove('nofig');
           $('#lfig').innerHTML = `<img src="${file(path)}&t=${Date.now()}" alt="newest figure"><figcaption>${esc(path.split('/').pop().replace(/^j\d+_/, '').replace('.png', '').replace(/_/g, ' '))}</figcaption>`;
-          if (tab === 'plots' && figs.length !== $('#pane').querySelectorAll('.fig').length) { j.files = jj.files; renderPane(j); }
+        }
+        // the open Plots tab, on its own: its file list is asked when the figures' count differs from what it shows,
+        // again at each poll until it arrives (a failed request does not hold the strip's figure above back)
+        if (tab === 'plots' && figs.length !== plotsFor && figs.length !== $('#pane').querySelectorAll('.fig').length) {
+          let files = null;
+          try { files = (await api('/api/project/job?job=' + encodeURIComponent(name))).files; } catch (e) { /* the next poll */ }
+          if (current !== name) return;
+          if (files) { plotsFor = figs.length; j.files = files; if (tab === 'plots') renderPane(j); }
         }
       }
     } catch (e) { /* the next tick tries again */ }
@@ -3037,19 +3343,9 @@ const MAGMA = (() => {
 // "Every micrograph": one Plotly figure of compact charts, CHART_ROW px a row, as many columns as ~300 px each allows
 const CHART_ROW = 160;
 function chartCols(w) { return Math.max(1, Math.min(5, Math.floor(w / 300))); }
-// Template searches may finish out of input order. The panel's slider, list and plots share these indices.
-function tmPanelRows(rows, live) {
-  const newest = live && live.newest_record;
-  return rows.filter(r => r.picks != null).map(r => {
-    // The snapshot can fill in a missing timing, but never override a re-flagged catalog count or threshold.
-    if (!newest || newest.stem !== r.stem || r.seconds != null) return r;
-    return {...r, seconds: newest.seconds, done_t: r.done_t ?? newest.t, threshold: r.threshold ?? newest.threshold};
-  }).sort((a, b) => (a.done_t ?? a.t) - (b.done_t ?? b.t)).map((r, i) => ({...r, i: i + 1}));
-}
 function stageMicPanel(st, j) {
   st.className = 'stage';
-  const name = j.name, tmMode = j.type === 'TemplateMatch';
-  const pickMode = tmMode || ['Pick', 'DeepPick', 'FilamentNet'].includes(j.type);
+  const name = j.name, pickMode = ['Pick', 'DeepPick', 'FilamentNet'].includes(j.type);     // a Pick / DeepPick job: its picks; MotionCtf: motion and CTF
   const filMode = pickMode && +(j.params || {}).filament_width_a > 0;     // filaments: traced (Pick) or learned (FilamentNet), as segments
   const learned = ['DeepPick', 'FilamentNet'].includes(j.type);          // a trained picker: its training numbers beside the controls
   const netMaps = j.type === 'FilamentNet' && j.status === 'finished';     // the network's probability maps: a view switch
@@ -3123,16 +3419,13 @@ function stageMicPanel(st, j) {
         <div class="mtp-hint">D: raw ↔ denoised. Split: drag the divider on the micrograph. Low-pass acts on the raw micrograph only.${dnPage ? '' : ' Without a Denoise job, choosing Denoised starts denoising: a quick pass with the general network first (about a minute on a GPU), then the full model - a network trained on 48 micrographs, up to 5 minutes, once 50 exist or the motion correction has ended - whose pictures replace the quick ones; the one shown is denoised first.'}</div></div>
       ${netMaps ? `<div class="mpview"><span class="seg" id="mpv" role="radiogroup" aria-label="what the micrograph panel shows">${MPVIEWS.map(([k, l, t]) => `<button role="radio" data-v="${k}" title="${t}">${l}</button>`).join('')}</span></div>` : ''}
       ${listMode || dnPage ? '' : '<label class="tog" title="the whole spectrum to Nyquist with nothing masked: support (graphene, graphene oxide) and crystalline-ice reflections, layer lines"><input type="checkbox" id="mppsf"> Spectrum: whole, to Nyquist</label>'}`);
-    if (exMode) TP.add('picks', `<div class="mpkrow" id="exkl"><label class="exdrw" title="how each particle is drawn; the full box of the particle under the pointer is always shown">Particles as <select id="exdraw" aria-label="how the particles are drawn">
-        <option value="auto">auto</option><option value="circles">circles (particle size)</option><option value="boxes">boxes (as cut)</option><option value="centres">centres</option><option value="none">nothing</option></select></label>
+    if (exMode) TP.add('picks', `<div class="mpkrow" id="exkl"><label class="exdrw" title="how each particle is drawn, on every micrograph of the job alike; auto: particle circles when the boxes would hide a typical micrograph of the job, else the boxes as cut. The full box of the particle under the pointer is always shown">Particles as <select id="exdraw" aria-label="how the particles are drawn">
+        <option value="auto">auto</option><option value="circles">particle circles</option><option value="boxes">boxes as cut</option><option value="centres">centres</option><option value="none">nothing</option></select></label>
         <label class="tog" id="expkl" hidden title="where each particle was picked, joined to the centre it was cut at"><input type="checkbox" id="expk" checked> Show the picks</label>
         <label class="tog" id="exdrl" hidden><input type="checkbox" id="exdr" checked> Show the picks not extracted</label>
         ${window.CelerisPickStyle ? CelerisPickStyle.picks.menu('mpps2', {label: 'Colour', title: 'colour, width and outline of the boxes (every page)'}) : ''}</div>`);
     else if (!dnPage) TP.add('picks', `<div class="mpkrow" id="mpkl" style="display:none"><label class="tog"><input type="checkbox" id="mpk" ${pickMode || j.type === 'ImportPicks' ? 'checked' : ''}> ${filMode ? 'Show filaments' : pickMode ? 'Show picks' : j.type === 'ImportPicks' ? 'Show the imported picks' : 'Show the picks of the Pick job'}</label>
         ${window.CelerisPickStyle ? CelerisPickStyle.picks.menu('mpps2', {label: 'Colour', title: 'colour, width and outline of the picks (every page); grey dashes: below the threshold'}) : ''}<span class="muted mpkleg">grey dashes: below the threshold</span></div>`);
-    if (tmMode && window.CelerisTM) TP.add('picks', `<label>Colour picks by <select id="mpcolour">
-      <option value="score">z-score (blue to yellow)</option><option value="depth">depth (blue above, red below)</option>
-      <option value="pick">plain</option></select></label>`);
     if (pickMode) TP.add('picks', '<div id="pkth" class="thbar"></div>');
     // the threshold on the bar: the picking job's main control, one click from the panel's slider (it lives in Tools)
     if (pickMode && TP.slot('end')) TP.slot('end').insertAdjacentHTML('afterbegin', `<button type="button" id="pkchip" class="quiet" hidden title="the score threshold: the slider and Apply to all micrographs (Tools › ${filMode ? 'Filaments' : 'Picks'})">Threshold <b id="pkchv"></b> ▾</button>`);
@@ -3146,8 +3439,6 @@ function stageMicPanel(st, j) {
   const defs = (exMode ? [MICSTATS.find(x => x[0] === 'particles'), ...MICSTATS.filter(([k]) => !PICKK.includes(k))]
     : MICSTATS.filter(([k]) => pickMode ? ['picks', 'candidates', 'pick_above', ...(filMode ? ['filaments'] : [])].includes(k) : !PICKK.includes(k)))
     .map(([k, l, u, d]) => [k, filMode ? FIL[k] || l : l, u, d]);
-  if (tmMode) defs.push(['threshold', 'z threshold', '', 3], ['z_median', 'Median z', '', 2], ['seconds', 'Search time', 's', 2]);
-  let tmDepth = 300, tmRev = null;
   let rows = [], sel = null, lastN = -1, lastPk = -1, offset = 0;
   // stars (web/stars.js): ★ / S in the bar, "★ N starred · only these" and the tags in the Tools panel; the list marks them
   const SR = window.CelerisStars ? CelerisStars.attach({host: st.querySelector('.mpmic'), stem: () => sel && rows[sel - 1] ? rows[sel - 1].stem : '', stems: () => rows.map(r => r.stem),
@@ -3184,15 +3475,13 @@ function stageMicPanel(st, j) {
     sel = i; const r = rows[i - 1];
     $('#mpr').max = rows.length; $('#mpr').value = i;
     if (SR) SR.update();
-    // Late timing records and results for other micrographs should leave a pinned image and its zoom alone.
-    const same = tmMode && micStem === r.stem && micImg && micPicks;
-    if (same) drawMic(); else loadMic(r.stem);
+    loadMic(r.stem);
     if ($('#mpps')) psShow(r);
     $('#mpcap').textContent = `${i} of ${rows.length} · ${r.stem}${exMode && r.particles != null ? ` · ${r.particles.toLocaleString()} particles` : ''}`;
     $('#mpcap').title = r.stem;
     markList();
     micTable();
-    if (!same) detail(r.stem);
+    detail(r.stem);
     const det = (j.movie_files || []).find(f => f.includes(r.stem));
     if ($('#mpdet')) $('#mpdet').innerHTML = det ? `<a href="${file(det)}" target="_blank" rel="noopener">detailed figure of this micrograph</a>` : '';
     charts();
@@ -3365,11 +3654,6 @@ function stageMicPanel(st, j) {
     if (micPicks && micPicks.xy && micPicks.xy.length && $('#mpk') && $('#mpk').checked && !(MV && MV.hidesPicks())) {
       // the shared pick look (pickstyle.js): kept in the chosen colour over a dark outline, below the threshold grey dashes
       const r = 0.5 * (micPicks.diameter_a || 150) / px, PS = CelerisPickStyle.picks, u = CelerisPickStyle.unit(c, W / 900);
-      if (tmMode && $('#mpcolour')) {
-        CelerisTM.drawPicks(g, micPicks, px, u, micKeep, thPrev ?? micPicks.threshold ?? jobTh() ?? 0,
-          $('#mpcolour').value, tmDepth, true);
-        return;
-      }
       const kp = i => micKeep(i);
       [0, 1].forEach(k => {
         const line = k ? o => PS.stroke(g, u, o) : o => PS.dim(g, u, o);
@@ -3521,14 +3805,17 @@ function stageMicPanel(st, j) {
     const b = boxes[ex.sel];
     if (b) { g.beginPath(); g.rect(b[0], b[1], b[2], b[2]); PS.stroke(g, u, {color: css('--you'), mult: 1.8}); }
   }
-  // how the particles are drawn: auto = circles of the particle size when the boxes would cover more than 40 % of the
-  // micrograph (crowded: the boxes hid it), else boxes; the choice is remembered (localStorage celeris-ex-draw)
+  // how the particles are drawn: the user's choice (remembered: localStorage celeris-ex-draw), or auto - ONE way for
+  // the whole job, the first the server names (d.draw_auto, extractview.draw_auto: circles of the particle size when
+  // the boxes cover more than 40 % of the job's median micrograph, else the boxes as cut). Every micrograph of the
+  // job is then drawn alike (it was decided per micrograph: circles on a crowded one, squares on the next).
   const exStore = (() => { try { return localStorage.getItem('celeris-ex-draw') || 'auto'; } catch (e) { return 'auto'; } })();
   function exMode_(d) {
-    const v = ($('#exdraw') || {}).value || exStore;
-    if (v !== 'auto') return v === 'circles' && !(d.particle_a > 0) ? 'centres' : v;
-    const area = d.shape ? d.shape[0] * d.shape[1] : 0, cover = area ? d.n * d.raw_box * d.raw_box / area : 0;
-    return cover > 0.4 && d.particle_a > 0 ? 'circles' : 'boxes';
+    if (!ex.auto && d.draw_auto) ex.auto = d.draw_auto;
+    const md = exDrawMode(($('#exdraw') || {}).value || exStore, ex.auto, d.particle_a);
+    const o = $('#exdraw') && $('#exdraw').options[0];
+    if (o && ex.auto) o.textContent = `auto: ${EX_DRAW_NAMES[exDrawMode('auto', ex.auto, d.particle_a)]}`;
+    return md;
   }
   const exLegend = () => {
     const l = $('#exleg'); if (!l) return;
@@ -3537,11 +3824,11 @@ function stageMicPanel(st, j) {
     if (d.left_out != null) { l.innerHTML = `Left out: outside the micrograph limits (${esc(d.left_out)}). Its picks are not carried forward.`; return; }
     if (!d.extracted) { l.innerHTML = running ? 'Not extracted yet.' : 'No particles were cut from this micrograph.'; return; }
     const by = {}; (dr || []).forEach(q => { by[q.reason] = (by[q.reason] || 0) + 1; });
-    const sw = (c, dash) => `<i class="exsw${dash ? ' dash' : ''}" style="border-color:${c}"></i>`;
+    const sw = (c, dash, round) => `<i class="exsw${dash ? ' dash' : ''}" style="border-color:${c}${round ? ';border-radius:50%' : ''}"></i>`;
     const md = exMode_(d), boxA = (d.raw_box * d.apix).toFixed(0);
-    l.innerHTML = [md === 'circles' ? `${sw('var(--pick)')}${d.n.toLocaleString()} particles as circles of ${(+d.particle_a).toFixed(0)} Å · boxes of ${d.raw_box} px (${boxA} Å) on hover`
-      : md === 'boxes' ? `${sw('var(--pick)')}${d.n.toLocaleString()} boxes of ${d.raw_box} px (${boxA} Å)`
-      : `${d.n.toLocaleString()} particles · boxes of ${d.raw_box} px (${boxA} Å) on hover`,
+    l.innerHTML = [md === 'circles' ? `${sw('var(--pick)', 0, 1)}${d.n.toLocaleString()} particles · ${EX_DRAW_NAMES.circles} of ${(+d.particle_a).toFixed(0)} Å · boxes of ${d.raw_box} px (${boxA} Å) on hover`
+      : md === 'boxes' ? `${sw('var(--pick)')}${d.n.toLocaleString()} particles · ${EX_DRAW_NAMES.boxes}, ${d.raw_box} px (${boxA} Å)`
+      : `${d.n.toLocaleString()} particles${md === 'centres' ? ' · ' + EX_DRAW_NAMES.centres : ''} · boxes of ${d.raw_box} px (${boxA} Å) on hover`,
       d.pick ? `${sw('var(--pick2)')}pick → re-centred centre` : '',
       by.duplicate ? `${sw('#DCDCDC', 1)}${by.duplicate} duplicate${by.duplicate > 1 ? 's' : ''} dropped` : '',
       by.edge ? `${sw(css('--serious'), 1)}${by.edge} centre${by.edge > 1 ? 's' : ''} off the micrograph` : '',
@@ -3628,7 +3915,7 @@ function stageMicPanel(st, j) {
     micPicks = null;
     if (exMode) { exLoad(stem); return; }
     if (fam && fam.pick) api(`/api/project/micpicks?job=${encodeURIComponent(name)}&stem=${encodeURIComponent(stem)}`)
-      .then(d => { if (micStem === stem) { micPicks = d; drawMic(); thInfo(); } }).catch(() => {});
+      .then(d => { if (micStem === stem) { micPicks = storedValues(d); drawMic(); thInfo(); } }).catch(() => {});
     if (MV) MV.load(stem);
     rgLoad(stem);
   };
@@ -4036,7 +4323,9 @@ function stageMicPanel(st, j) {
     const th = thPrev ?? jobTh() ?? (tstate() && tstate().pending ? null : mp.threshold), lim = limNow(), reg = mp.region || rg.ice, r = reg ? reg[i] : null;
     const el = mt ? mp.elig_nm[i] && MV.okAt(mp.xy[i]) : (mp.elig ? mp.elig[i] : 1);
     if (th == null || !mp.score) return (mt ? el : mp.keep[i]) && regOk(r, lim) ? 1 : 0;
-    return el && mp.score[i] >= th && regOk(r, lim) ? 1 : 0;
+    // (automatic threshold: the candidates the learned picker confirmed are kept below it too - Pick learned_confirm)
+    const conf = thPrev == null && jobTh() == null && mp.learned && mp.learned[i];
+    return el && (mp.score[i] >= th || conf) && regOk(r, lim) ? 1 : 0;
   }
   let cropsAt = '';
   const crops = async () => {                        // the hardest calls: candidates nearest the threshold
@@ -4087,7 +4376,7 @@ function stageMicPanel(st, j) {
   const reloadPicks = () => {                        // the micrograph shown: its picks as the job keeps them now
     const stem = micStem; if (!stem || !fam || !fam.pick) return;
     api(`/api/project/micpicks?job=${encodeURIComponent(name)}&stem=${encodeURIComponent(stem)}`)
-      .then(d => { if (micStem === stem) { micPicks = d; drawMic(); thInfo(); } }).catch(() => {});
+      .then(d => { if (micStem === stem) { micPicks = storedValues(d); drawMic(); thInfo(); } }).catch(() => {});
   };
   // after a change (here, or applied by the running job): every number again - rows, key numbers, plots, the list, the
   // crops, the picks drawn, the job list's entry
@@ -4104,11 +4393,8 @@ function stageMicPanel(st, j) {
     const lo = Math.min(...pk.score), hi = Math.max(...pk.score);
     const t0 = thPrev ?? jobTh() ?? (ths.length ? med(ths) : lo);
     const prev = s && s.previous, digits = 3;
-    // A first search may have just one candidate, or no candidate above the job's threshold.
-    const min = tmMode ? Math.min(lo, t0) : lo, max = tmMode ? Math.max(hi + 0.01, t0) : hi;
-    b.innerHTML = `<div class="thh"><b>${tmMode ? 'Threshold (z)' : 'Threshold'}</b><b id="pkv"></b></div>
-      <input type="range" id="pkr" min="${min}" max="${max}" step="${((max - min) / 400).toPrecision(2)}" value="${t0}" aria-label="score threshold" style="accent-color:var(--you)">
-      ${tmMode && s && s.threshold_by === 'fdr' ? '<div class="muted">The job uses z while running. Applying a z threshold replaces the final FDR cut.</div>' : ''}
+    b.innerHTML = `<div class="thh"><b>Threshold</b><b id="pkv"></b></div>
+      <input type="range" id="pkr" min="${lo}" max="${hi}" step="${((hi - lo) / 400).toPrecision(2)}" value="${t0}" aria-label="score threshold" style="accent-color:var(--you)">
       <div class="muted" id="pke"></div>
       <div class="ptbtns"><button class="you" id="pkapply" title="this job keeps the candidates at this threshold: no picking again, the same job (a running one applies it before its next micrograph, to every micrograph so far and the ones to come)">Apply to all micrographs</button>
       ${prev ? `<button id="pkundo" title="the threshold before the last change, on this job again">Undo · back to ${esc(PT ? PT.text(prev.threshold, prev.min_ice, digits) : String(prev.threshold))}</button>` : ''}</div>
@@ -4160,7 +4446,7 @@ function stageMicPanel(st, j) {
       return;
     }
     const n = rows.length, k = [[`${n.toLocaleString()}${d.total ? ' / ' + d.total.toLocaleString() : ''}`, 'micrographs']];
-    if (!tmMode && n > 1 && running) { const dt = (rows[n - 1].t - rows[0].t) / (n - 1); if (dt > 0) k.push([`${(60 / dt).toFixed(1)}`, 'per minute' + (d.total && !(j.params || {}).live ? ` · ~${Math.ceil((d.total - n) * dt / 60)} min left` : '')]); }
+    if (n > 1 && running) { const dt = (rows[n - 1].t - rows[0].t) / (n - 1); if (dt > 0) k.push([`${(60 / dt).toFixed(1)}`, 'per minute' + (d.total && !(j.params || {}).live ? ` · ~${Math.ceil((d.total - n) * dt / 60)} min left` : '')]); }
     const m = key => med(rows.map(r => r[key]));
     const sum = key => rows.reduce((a, r) => a + (r[key] || 0), 0);
     if (filMode) {                                 // filaments: how many, their segments, how many micrographs have none
@@ -4184,8 +4470,7 @@ function stageMicPanel(st, j) {
       if (!running && picked < n) k[0] = [`${picked.toLocaleString()} / ${n.toLocaleString()}`, 'micrographs picked (curated)'];
       k.push([P.toLocaleString(), 'particles picked'], [fv(m('picks'), 0), 'median per micrograph'],
         [`${C ? Math.round(100 * P / C) : 0}%`, `of ${C.toLocaleString()} candidates kept`]);
-      if (tmMode && m('seconds') != null) k.push([fv(m('seconds'), 1) + ' s', 'median search time']);
-      if (pk && (!tmMode || pk.diameter_a)) k.push([fv(pk.diameter_a, 0) + ' Å', `particle diameter · ${pk.method}`]);
+      if (pk) k.push([fv(pk.diameter_a, 0) + ' Å', `particle diameter · ${pk.method}`]);
       const none = rows.filter(r => r.picks === 0).length;
       if (none) k.push([none.toLocaleString(), 'micrographs without picks']);
       const noisy = rows.filter(r => r.pick_above === 0 && r.picks).length;     // pipeline.noise_picks: a warning only
@@ -4232,17 +4517,10 @@ function stageMicPanel(st, j) {
     if (tabHidden() && lastN >= 0) { liveTimer = setTimeout(tick, 5000); return; }   // (drawn once; then while shown)
     try {
       // the picks' numbers beside the micrographs' rows the first time (they were asked for one after the other)
-      const pkP = pickMode && !tmMode && lastN < 0 ? api('/api/project/jobview?job=' + encodeURIComponent(name)).catch(() => null) : null;
-      const [d, live] = await Promise.all([micsOf(name), tmMode ? api('/api/project/live?job=' + encodeURIComponent(name)).catch(() => null) : null]);
+      const pkP = pickMode && lastN < 0 ? api('/api/project/jobview?job=' + encodeURIComponent(name)).catch(() => null) : null;
+      const d = await micsOf(name);
       if (current !== name || !dnCv.isConnected) return;
       rows = d.rows; fam = d.family || {};
-      if (tmMode) {
-        if (d.status !== 'running') { await load(); return showJob(name, false); }
-        // The input can be complete before the first search. Count only catalogued picks (including zero).
-        rows = tmPanelRows(rows, live);
-        if (live && live.total >= rows.length) d.total = live.total;
-        if (!rows.length) $('#mpcap').textContent = 'Waiting for the first search result…';
-      }
       if (fam.denoise && $('#mpdnl') && ($('#mpdnl').hidden || !denStem || denImg === false)) {    // (a running Denoise job:
         if (denImg === false) denStem = '';                                                     // the one shown, again)
         dnBar(); if (micStem) loadDen(micStem); drawMic();
@@ -4268,34 +4546,21 @@ function stageMicPanel(st, j) {
       $('#mpn').textContent = exMode ? `· ${rows.length.toLocaleString()}${d.total ? ' of ' + d.total.toLocaleString() : ''} micrographs extracted`
         : j.type === 'DeepPick' && fam.pick?.prog ? '· ' + fam.pick.prog.text
         : d.total ? `· ${rows.length} of ${d.total} micrographs` : `· ${rows.length} micrographs`;
-      if (tmMode && live && live.kind === 'tm') {
-        const flight = (live.in_flight || []).map(f => `${f.stem} ${fv(100 * f.fraction, 1)}%`);
-        if (flight.length) $('#mpn').textContent += ' · searching ' + flight.join(', ');
-        if (live.eta_s != null && !(j.params || {}).live) $('#mpn').textContent += ' · ~' + runSpan(live.eta_s) + ' left';
-      }
       // A previous micrograph can finish after the newest one, leaving both the row count and newest index unchanged.
       const pkN = pickMode ? [newest(), fam.pick?.prog?.i].join('|') : 0;
       const resultsChanged = rows.length !== lastN || pkN !== lastPk;
-      const rev = tmMode && [d.rev, live?.newest_record?.t].join('|');
-      if (resultsChanged || (tmMode && (rev !== tmRev || lastTotal !== d.total || !pk))) {
+      if (resultsChanged) {
         lastPk = pkN;
-        if (pickMode && (resultsChanged || !pk)) { try { pk = (pkP ? await pkP : null) || await api('/api/project/jobview?job=' + encodeURIComponent(name)); } catch (e) {} }
+        if (pickMode) { try { pk = storedValues((pkP ? await pkP : null) || await api('/api/project/jobview?job=' + encodeURIComponent(name))); } catch (e) {} }
         if (current !== name || !dnCv.isConnected) return;
-        if (tmMode) {
-          tmRev = rev;
-          const dz = pk && pk.dz && pk.dz.map(Math.abs).sort((a, b) => a - b);
-          if (dz && dz.length) tmDepth = Math.max(100, Math.ceil(dz[Math.floor(0.95 * (dz.length - 1))] / 50) * 50);
-        }
         lastN = rows.length; lastTotal = d.total; kpis(d); pickPlots(); limitsBar(); thBar(); micList(); if (pickMode && !running) crops();
         if (!sel && listMode && !running) {           // a finished picking job: the first micrograph with picks (one
           const k = rows.findIndex(r => (exMode ? r.particles : filMode ? r.filaments : r.picks) > 0);    // without any shows nothing)
           show(k >= 0 ? k + 1 : rows.length);
-        } else if (!sel || ($('#mpf') && $('#mpf').checked)) show(newest());
-        else if (tmMode) show(rows.findIndex(r => r.stem === micStem) + 1);
-        else charts();
+        } else if (!sel || ($('#mpf') && $('#mpf').checked)) show(newest()); else charts();
       }
       if (running) {
-        const lg = await api(`/api/project/log?job=${encodeURIComponent(tmMode ? name : (fam.mc || {}).name || name)}&offset=${offset}`);
+        const lg = await api(`/api/project/log?job=${encodeURIComponent((fam.mc || {}).name || name)}&${offset ? 'offset=' + offset : 'tail=4000'}`);     // (its last line)
         if (lg.text && $('#llast')) { offset = lg.offset; const ls = lg.text.trimEnd().split('\n'); $('#llast').textContent = ls[ls.length - 1].replace(/^\S+ \S+ /, ''); }
         if (d.status !== 'running' && j.status === 'running') { await load(); return showJob(name, false); }
       }
@@ -4334,7 +4599,6 @@ function stageMicPanel(st, j) {
   $('#mpp').onclick = () => stepMic(-1);
   $('#mpx').onclick = () => stepMic(1);
   if ($('#mpk')) $('#mpk').onchange = drawMic;
-  if ($('#mpcolour')) $('#mpcolour').onchange = drawMic;
   if (window.CelerisPickStyle && $('#mpkl')) { CelerisPickStyle.picks.bind($('#mpkl')); CelerisPickStyle.picks.on(drawMic, $('#mpkl')); }
   if ($('#mpv')) $('#mpv').onclick = e => {
     const b = e.target.closest('button[data-v]'); if (!b) return;
@@ -4383,6 +4647,18 @@ async function stageGallery(st, j) {
   const hasQ = !is3 && g.classes.some(c => c.quality != null), qOf = c => c.quality ?? -1;
   const qTip = c => c.quality != null ? `, predicted quality ${(+c.quality).toFixed(2)}${c.quality_why ? ' (' + c.quality_why + ')' : ''}` : '';
   const qBtn = hasQ ? `<button data-s="quality" title="Sort by predicted quality: a score from the class image and its particles' assignments, learned from labelled classes. An order to look at, not a selection.">predicted quality</button>` : '';
+  // a Class2D's measured facts (classevidence.py), kept with the job: sortable and shown as plain numbers, no score and no
+  // rule; a job without them shows none of this
+  const FACTS = [
+    ['signal', 'signal_nats', 'signal', 'highest first', c => (+c.signal_nats).toFixed(0), 'Sort by signal: how far the class average gains over phase-randomised copies of the same particles, in nats (highest first). A measured number to look at, not a selection.'],
+    ['neighbours', 'near_pick_share', 'neighbouring picks', 'lowest first', c => (100 * c.near_pick_share).toFixed(0) + '%', 'Sort by the share of the class\'s particles that have another particle of this job within 0.6 mask diameters on the same micrograph (lowest first). A measured number to look at, not a selection.'],
+    ['edge', 'edge_r2', 'straight edge', 'lowest first', c => (+c.edge_r2).toFixed(2), 'Sort by how much of the class average\'s outer ring is one straight line, as R² of the fit (lowest first). A measured number to look at, not a selection.']]
+    .filter(f => !is3 && g.classes.some(c => c[f[1]] != null));
+  const factBtns = FACTS.map(f => `<button data-s="${f[0]}" title="${esc(f[5])}">${f[2]}</button>`).join('') +
+    (FACTS.length ? `<label class="muted factsw" title="Write the measured facts on every class picture: signal in nats, share of particles with a neighbouring pick, straight-edge fit."><input type="checkbox" id="gfacts"> facts</label>` : '');
+  const factTip = c => FACTS.map(f => c[f[1]] != null ? `, ${f[2]} ${f[4](c)}` : '').join('');
+  let showFacts = false; try { showFacts = FACTS.length > 0 && localStorage.getItem('celeris-classfacts') === '1'; } catch (e) {}
+  const factOf = (c, k) => c[k] == null ? (k === 'near_pick_share' ? 1e9 : k === 'edge_r2' ? 1e9 : -1e9) : +c[k];
   let sortBy = 'size';
   // 2D classes as classified, or turned one way (each to match the largest class, its long axis horizontal)
   const canTurn = !is3 && g.classes.some(c => c.images_one_way);
@@ -4392,10 +4668,10 @@ async function stageGallery(st, j) {
   const rlo = rs.length ? Math.floor(Math.min(...rs)) : 5, rhi = rs.length ? Math.ceil(Math.max(...rs)) : 40;
   st.innerHTML = `<div class="selbar">
       <div class="sum" id="gsum"></div><div class="bar selb" ${ro ? 'hidden' : ''}><div id="gbar" style="width:0;background:var(--data)"></div></div>
-      ${ro ? `<span class="seg" role="group" aria-label="sort the classes"><button data-s="size" class="on">size</button><button data-s="num">number</button>${qBtn}</span>` : ''}
-      ${editable ? `<span class="seg" role="group" aria-label="sort the classes"><button data-s="size" class="on">size</button>${hasRes ? '<button data-s="res">resolution</button>' : ''}<button data-s="num">number</button>${qBtn}</span>
+      ${ro ? `<span class="seg" role="group" aria-label="sort the classes"><button data-s="size" class="on">size</button><button data-s="num">number</button>${qBtn}${factBtns}</span>` : ''}
+      ${editable ? `<span class="seg" role="group" aria-label="sort the classes"><button data-s="size" class="on">size</button>${hasRes ? '<button data-s="res">resolution</button>' : ''}<button data-s="num">number</button>${qBtn}${factBtns}</span>
       <button class="quiet" data-a="all">All</button><button class="quiet" data-a="none">None</button><button class="quiet" data-a="inv">Invert</button>
-      ${!is3 ? `<button class="quiet" id="gauto" title="the classes standing out by resolution and contrast (cryo-EM; not for negative stain): a starting selection to check">Automatic</button>` : ''}
+      ${!is3 && !g.partial ? `<button class="quiet" id="gauto" title="the classes standing out by resolution and contrast (cryo-EM; not for negative stain): a starting selection to check">Automatic</button>` : ''}
       <button class="${g.waiting ? 'you' : 'go'}" id="gsave" disabled>${g.waiting ? 'Keep these classes' : 'Save selection'}</button>` : ''}
       ${is3 && g.classes.some(c => c.map) ? `${frameMenu('galleryframe')}<button id="g3d">Show the class maps in 3D</button>` : ''}
       ${is3 && editable && j.type !== 'Select' && g.refine_each && types.Refine3D ? `<button id="geach" disabled title="a Refine3D job for each class ticked, each on its class's particles, poses and map (the form opens first)">Refine each class…</button>` : ''}
@@ -4411,9 +4687,11 @@ async function stageGallery(st, j) {
         ${ro ? `<div class="card pad numcard"><b>Numbers</b>${numsHtml(numRows(j.summary || {}))}</div>` : `<div class="card pad muted" style="font-size:12.5px">${editable ? 'Saving makes a Select job: Ab initio 3D, refinements and Extract take it as their particles.' : g.rejected_of ? `This job holds the rejected classes of ${esc(g.source)}, to use on purpose. The selection you made is ${esc(g.rejected_of)}.` : `The classes selected from ${esc(g.source)}.`}</div>`}
       </aside></div>`;
   const total = g.classes.reduce((a, c) => a + c.n, 0), maxN = Math.max(...g.classes.map(c => c.n), 1);
+  const factSort = () => { const f = FACTS.find(x => x[0] === sortBy), key = f[1], sign = key === 'signal_nats' ? -1 : 1; return (a, b) => sign * (factOf(a, key) - factOf(b, key)) || b.n - a.n; };
   const draw = () => {
-    const cs = [...g.classes].sort(sortBy === 'res' ? (a, b) => resOf(a) - resOf(b) : sortBy === 'num' ? (a, b) => a.cls - b.cls : sortBy === 'quality' ? (a, b) => qOf(b) - qOf(a) || b.n - a.n : (a, b) => b.n - a.n);
-    const cell = c => `<button class="cls" data-c="${c.cls}" aria-pressed="${sel.has(c.cls)}" title="class ${c.cls}: ${c.n.toLocaleString()} particles${c.res ? ', ' + (+c.res).toFixed(1) + ' Å' : ''}${c.tilt != null ? `, view rot ${c.rot}° tilt ${c.tilt}°` : ''}${esc(qTip(c))}">
+    const cs = [...g.classes].sort(sortBy === 'res' ? (a, b) => resOf(a) - resOf(b) : sortBy === 'num' ? (a, b) => a.cls - b.cls : sortBy === 'quality' ? (a, b) => qOf(b) - qOf(a) || b.n - a.n : FACTS.some(f => f[0] === sortBy) ? factSort() : (a, b) => b.n - a.n);
+    const cell = c => `<button class="cls" data-c="${c.cls}" aria-pressed="${sel.has(c.cls)}" title="class ${c.cls}: ${c.n.toLocaleString()} particles${c.res ? ', ' + (+c.res).toFixed(1) + ' Å' : ''}${c.tilt != null ? `, view rot ${c.rot}° tilt ${c.tilt}°` : ''}${esc(qTip(c))}${esc(factTip(c))}">
+        ${showFacts && FACTS.some(f => c[f[1]] != null) ? `<span class="cfacts${sortBy === 'quality' && c.quality != null ? ' belowq' : ''}" aria-label="measured facts">${FACTS.filter(f => c[f[1]] != null).map(f => `<span>${f[2]} ${f[4](c)}</span>`).join('')}</span>` : ''}
         ${sortBy === 'quality' && c.quality != null ? `<span class="qchip" aria-label="predicted quality">${(+c.quality).toFixed(2)}</span>` : ''}
         ${c.images.length > 1 ? `<span class="three">${c.images.map(s => `<img src="${s}" alt="">`).join('')}</span>` : c.images.length ? `<img src="${img0(c)}" alt="class ${c.cls}">` : `<span class="noimg">${esc(c.no_image || 'no picture')}</span>`}
         ${c.frame ? `<span class="cls-extent">${CelerisViewFrame.extent(c.frame)}</span>` : ''}
@@ -4475,6 +4753,7 @@ async function stageGallery(st, j) {
     $('#gsize').value = c;
   }
   setCell($('#gsize').value);
+  if ($('#gfacts')) { $('#gfacts').checked = showFacts; $('#gfacts').onchange = e => { showFacts = e.target.checked; try { localStorage.setItem('celeris-classfacts', showFacts ? '1' : '0'); } catch (er) {} draw(); }; }
   document.querySelectorAll('.selbar [data-s]').forEach(b => b.onclick = () => { sortBy = b.dataset.s; document.querySelectorAll('.selbar [data-s]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   if (editable) {
     document.querySelectorAll('.selbar [data-a]').forEach(b => b.onclick = () => {
@@ -4489,7 +4768,8 @@ async function stageGallery(st, j) {
     }
     if ($('#gauto')) $('#gauto').onclick = async () => {
       try {
-        const a = await api('/api/project/autoselect?job=' + encodeURIComponent(j.name)); sel.clear(); a.classes.forEach(k => sel.add(k)); upd();
+        // g.round: a continuous (Live) Class2D's round the gallery shows, judged from its kept file
+        const a = await api('/api/project/autoselect?job=' + encodeURIComponent(j.name) + (g.round ? '&round=' + g.round : '')); sel.clear(); a.classes.forEach(k => sel.add(k)); upd();
         // the Quick select slider follows: at the worst resolution among the chosen classes (not applied as a rule:
         // the automatic choice also weighs contrast, so moving the slider afterwards selects by resolution alone)
         const r = g.classes.filter(c => sel.has(c.cls)).map(resOf).filter(x => x < 99);
@@ -4928,6 +5208,8 @@ function volStats(s0, j = {}) {
     if (typeof s.resolution_a === 'number') add('Gain', `${(s.resolution_input_a - s.resolution_a).toFixed(2)} Å`);
     add('Modified halves', A(s.resolution_modified_halves_a) + ' <span class="muted">(optimistic)</span>',
       'the two modified halves against each other: the same prior acts on both, so this overstates the quality', 'resolution_modified_halves_a');
+    if (typeof s.map_lowpass_a === 'number' && typeof s.resolution_a === 'number' && s.map_lowpass_a > s.resolution_a + 0.005)
+      add('map.mrc low-pass', A(s.map_lowpass_a), 'the delivered map holds no Fourier terms past this (the input\'s resolution); the cross-validated number is that of the modified half maps (map_unsharpened.mrc)', 'map_lowpass_a');
     if (typeof s.mask_fraction === 'number') add('Mask', (100 * s.mask_fraction).toFixed(1) + '% of the box');
   } else
   {  // one resolution: the corrected masked FSC 0.143 (the job list's number); InitialModel's / Refine3D's
@@ -4984,7 +5266,7 @@ function volStats(s0, j = {}) {
   if (mem && mem.mode && mem.mode !== 'off' && !mem.probe)
     add('Membrane / flexible', (mem.detected ? '<b>on</b>' : mem.mode === 'on' ? '<b>on</b>' : 'off')
       + (mem.why ? ` <span class="muted">· ${esc(mem.why)}</span>` : ''),
-      'membrane "auto": the share of the solvent mask with density but no signal at the current resolution (micelle, nanodisc, flexible domain), measured once from the half maps at the first iteration finer than 6 Å; at 20 % or more that part is weighted down in the alignment (graded mask) and the alignment band widened for the rest of the run');
+      'membrane "auto": the share of the solvent mask with density but no signal at the current resolution (micelle, nanodisc, flexible domain), measured once in each half map at the first iteration finer than 6 Å; a half at 20 % or more weights that part down in its own alignment reference (graded mask) and aligns in a 2x wider band for the rest of the run (without local_reg: the wider band alone). "on": the graded mask and a 2x alignment band from the start');
   if (s.particles_used != null && s.particles != null && s.particles_used !== s.particles) add('Particles', `${n(s.particles_used)} <span class="muted">of ${n(s.particles)}</span>`, '', 'particles_used', 'particles');
   else add('Particles', n(s.particles_used ?? s.particles), '', s.particles_used != null ? 'particles_used' : 'particles');
   add('Symmetry', s.sym ? esc(s.sym) : null, '', 'sym');
@@ -5033,12 +5315,14 @@ function nyquistNote(j) {
     the resolution is a bound, not a measurement. Re-extract the particles at a smaller pixel size (a larger saved box) from this job's alignments and refine again to measure further.
     ${can ? `<button class="quiet nyqgo">Re-extract finer…</button>` : ''}</div>`;
 }
-const HALF_RECORD_JOBS = ['Refine3D', 'LocalRefine', 'Reconstruct', 'Sieve', 'InitialModel', 'HeteroRefine', 'Class3D', 'MultiBody', 'ModeMaps', 'TomoRefine3D', 'TomoReconstructParticle', 'SubtomoRefine', 'Sharpen', 'DensityModify', 'ImportMap', 'VolumeTools', 'HelicalSearch', 'HelicalSymmetry'];
+// a result with half maps and no half-set record says so ("record unavailable"): the job types that hold half maps, from
+// the served job types (/api/project/jobtypes `holds`; jobdata.half_record_type is the same rule) - no list here
+const halfRecordType = t => ((types[t] || {}).holds || []).includes('halves');
 function validationNote(s, type) {
   const v = s && s.validation;
   if (!v || !VALWORD[v.status]) {
     const sc = s && s.validation_scope;
-    if (!sc || sc.assessed !== false) return HALF_RECORD_JOBS.includes(type)
+    if (!sc || sc.assessed !== false) return halfRecordType(type)
       ? '<div class="valnote unknown"><b>Half-set record unavailable for this job.</b> No half-set record was saved with this result. Its independence has not been assessed here.</div>' : '';
     const src = sc.source && sc.source.job ? `<details><summary>Its source</summary><ul><li>${esc(sc.source.job)}: ${esc(VALWORD[sc.source.status] || 'no half-set record')}${sc.source.summary ? '. ' + esc(sc.source.summary) : ''}</li></ul></details>` : '';
     return `<div class="valnote unknown" title="this job type has no half-set record"><b>Half-set separation not assessed.</b> ${esc(sc.summary || '')}${src}</div>`;
@@ -5188,12 +5472,15 @@ function stageVolume(st, j, maps) {
     const data = f.json ? f : /fsc\.png$/.test(f.path) && j.files.find(x => /^j\d+_fsc\.json$/.test(x.path.split('/').pop()) && /\/data\//.test(x.path));
     if (data) { try { await sideFSC(box, data, j); return; } catch (e) { if (f.json) { cannot('The FSC', e); return; } } }   // (a file of curves only: no picture to show instead)
     if (interactive && !f.img && /\.png$/.test(f.path) && j.files.some(x => x.path === js)) {
-      try { const spec = await (await fetch(file(js))).json(); box.innerHTML = ''; if (CelerisPlots.lacksMarks(spec, js)) throw new Error('picture'); // a card under the map is as wide as the map's column: its height capped (a full-width angular distribution
+      try { const spec = await (await fetch(file(js))).json(); box.innerHTML = ''; if (CelerisPlots.lacksMarks(spec, js)) throw new Error('picture');
+      if (angDist(box, await angSpec(spec, j, f), j, f, {columns: 2})) return;     // the angular distribution: the page's own map (colour map, scale, bins, Save figure)
+      // a card under the map is as wide as the map's column: its height capped (a full-width angular distribution
       // was 680 px tall at 1920 x 1080, the side column ending 350 px above it)
       const under = !!box.closest('.vmore'), maxHeight = under ? Math.round(Math.max(320, Math.min(520, 0.48 * innerHeight))) : undefined;
       await CelerisPlots.render(box, spec, THEME(), {minFont: 10, noTitles: true, minWidth: 200, maxHeight}); return; } catch (e) {}
     }
     box.innerHTML = `<img src="${file(f.path)}" alt="${esc(f.path.split('/').pop())}">`;
+    if (!f.img && /\.png$/.test(f.path)) { const old = await angSpec(null, j, f); if (old && box.isConnected) angDist(box, old, j, f, {columns: 2}); }
   });
   // the strip shows map.mrc (in the mask) or map_nomask.mrc (not masked) as the map views' switch says, when the job
   // wrote both (mvStripPair); else maps[0] alone
@@ -5224,7 +5511,7 @@ function stageVolume(st, j, maps) {
 // the 3D viewer's payload (gallery.volume_payload, seconds for a big map the first time): asked for when the map is
 // opened (or the pointer comes over its picture), kept for the session as blob: URLs the viewer loads
 const volumeSrc = (path, size, dust, sm, lr, mk, fr = v3frame(), side = 0) => withProject(`/api/project/volume?path=${encodeURIComponent(path)}&size=${size}&dust=${dust ? 1 : 0}&smooth=${sm}${lr ? '&color=' + encodeURIComponent(lr.path) : ''}${mk ? '&mask=' + encodeURIComponent(mk.path) : ''}&frame=${fr}${side > 0 ? '&side=' + side : ''}`);
-const volCache = new Map(), volDone = new Set();   // volume URL -> Promise of a blob: URL; the ones that came
+const volCache = new Map(), volDone = new Set();   // volKey(volume URL) -> Promise of a blob: URL; the keys of the ones that came
 // One remembered choice for every map view. Tight and unknown-size maps can have different extents per image.
 const v3frame = CelerisViewFrame.read;
 const frameOptions = () => CelerisViewFrame.choices.map(([v, l, t]) =>
@@ -5244,23 +5531,34 @@ function frameText(h) {
   return `<span title="${esc(why || rule)}">box ${A(f.box_a)} · ${whole ? 'showing all of it' : 'showing ' + A(f.shown_a)}${rule && !(whole && f.rule === 'box') ? ', ' + rule : ''}</span>${px ? `<br><span class="muted">${px}</span>` : ''}${beyond}`;
 }
 const v3detail = () => { try { const v = localStorage.getItem('celeris-v3-detail'); return ['96', '160', '256', '384'].includes(v) ? v : '256'; } catch (e) { return '256'; } };
+// A kept payload is the map as its job stood when it was asked for: its key carries the `updated` of every job a path
+// of the address lies in (jobs/NNN_..., data/NNN/). A job run on (resumed after a stop or a failure, started again
+// in its folder) writes other maps at the same paths, and its view showed the map of before - beside the new
+// numbers - until the page was loaded again.
+function volKey(url) {
+  let s = url; try { s = decodeURIComponent(url); } catch (e) { /* as it is */ }
+  const ids = new Set();
+  for (const m of s.matchAll(/(?:jobs\/(\d+)_|data\/(\d+)\/)/g)) ids.add(+(m[1] || m[2]));
+  return url + '|' + [...ids].sort((a, b) => a - b).map(i => i + ':' + ((jobs.find(x => +x.id === i) || {}).updated || '')).join(',');
+}
 function volumeBlob(url) {
-  if (!volCache.has(url)) {
-    const p = fetch(url).then(async r => { if (!r.ok) throw new Error((await r.text()) || r.statusText); const u = URL.createObjectURL(await r.blob()); volDone.add(url); return u; });
-    p.catch(() => { volCache.delete(url); volDone.delete(url); });
-    volCache.set(url, p);
+  const key = volKey(url);
+  if (!volCache.has(key)) {
+    const p = fetch(url).then(async r => { if (!r.ok) throw new Error((await r.text()) || r.statusText); const u = URL.createObjectURL(await r.blob()); volDone.add(key); return u; });
+    p.catch(() => { volCache.delete(key); volDone.delete(key); });
+    volCache.set(key, p);
     while (volCache.size > 6) {             // the oldest out (a few maps of 16 - 50 MB each)
       const [k, old] = volCache.entries().next().value;
       volCache.delete(k); volDone.delete(k); old.then(u => URL.revokeObjectURL(u)).catch(() => {});
     }
   }
-  return volCache.get(url);
+  return volCache.get(key);
 }
 // the map as a still picture (its snapshot, the input cards' picture) with Open 3D view: the page does not wait for
 // the 3D payload, and the cards beside it come at once
 function stillVolume(host, j, maps, onFrame) {
   const id = (jobs.find(x => x.name === j.name) || {}).id, path = maps[0].path;
-  const src = volumeSrc(path, v3detail(), true, -1, localresOf(j, path), null);     // what openViewer asks for first
+  const src = volumeSrc(path, v3detail(), true, -1, null, null);     // what openViewer asks for first (no colours: asked once wanted)
   host.innerHTML = `<div class="still-frame">${frameMenu('stillframe')}<span class="muted" aria-live="polite"></span></div>
     <div class="v3still" title="open the map in the 3D viewer">
     ${id != null ? `<img class="skel skimg" alt="the ${j.type === 'MaskCreate' ? 'mask' : 'map'}'s surface from the front and tilted">` : ''}
@@ -5518,6 +5816,23 @@ async function openViewer(st, j, maps, opts = null) {
   });
   try { viewer = CelerisVolume.create($('#v3c'), {bg: '#000000', surfaceContext: opts?.inspectorModel ? 'model' : 'map'}); }
   catch (e) { st.innerHTML = `<div class="launch err">${esc(e.message)}</div>`; return; }
+  // the local resolution colours are asked for once they are wanted (Colour by local resolution, a look that colours by
+  // it): not with every map - two more files of the map's size read and sent for a colouring off by default
+  // lrOn: the colouring last asked for (a reload with the colours applies that, not the state when it was asked)
+  let lrWanted = false, lrOn = false, setColorRaw = null;
+  { const setColor0 = setColorRaw = viewer.setColor.bind(viewer);
+    viewer.setColor = on => {
+      lrOn = !!on;
+      const lrPath = on && !lrWanted && $('#v3m') && localresOf(j, $('#v3m').value);
+      if (lrPath) {
+        lrWanted = true;
+        // (a map shown without them: asked again with them; called while the view is being set up - head and loadMap not
+        // declared yet, v3tools giving a remembered look -: the first request carries them)
+        let again = false; try { again = !!head && !head.color; } catch (e) { /* not set up yet */ }
+        if (again) { loadMap().then(() => { if (viewer) setColor0(lrOn); }); return; }
+      }
+      setColor0(on);
+    }; }
   // web/v3tools.js: Measure, Spin / Rock and Save video, the threshold's histogram
   const tools = window.CelerisV3Tools ? CelerisV3Tools.attach(viewer, {wrap: $('#v3c').parentNode, panel: $('#v3tools'), hist: $('#v3hist'), deferInspector: !!opts?.inspectorModel,
     firstMode: opts?.inspectorModel ? 'crisp' : undefined,     // (a model page's first look: Crisp, model-render-quality)
@@ -5538,7 +5853,9 @@ async function openViewer(st, j, maps, opts = null) {
   const loadMap = async () => {
     $('#v3i').textContent = 'loading…';
     const path = $('#v3m').value, gen = ++loadGen;
-    const lr = localresOf(j, path), mk = $('#v3mk') && $('#v3mk').checked && maskOf(j, path);
+    // (ticked on a map without them, then this map has them: wanted now - the box would stay ticked, the map plain)
+    if (lrOn && !lrWanted && localresOf(j, path)) lrWanted = true;
+    const lr = lrWanted ? localresOf(j, path) : null, mk = $('#v3mk') && $('#v3mk').checked && maskOf(j, path);
     const same = head && head.name === basename(path);
     const keep = same && !smoothChanged ? lv() : null;     // dust toggled: same map, same level
     const sm = same ? ($('#v3g').checked ? 1 : 0) : (opts && opts.smooth === false ? 0 : -1);   // a new map: smoothing chosen by the server (model pages: off, opts.smooth)
@@ -5547,11 +5864,12 @@ async function openViewer(st, j, maps, opts = null) {
     const fr = $('#v3fr').value, src = volumeSrc(path, $('#v3q').value, $('#v3d').checked, sm, lr, mk, fr, fr === 'tight' ? tightSide : 0)
       + (opts?.liveAt ? '&step=' + opts.liveAt : ''), fullP = volumeBlob(src);
     let gotFull = false;
-    if (!same && !volDone.has(src)) {                 // not here yet: a coarse preview first (204: no need, it is made)
-      fetch(src + '&preview=1').then(r => r.status === 200 ? r.arrayBuffer() : null).then(async ab => {
+    if (!same && !volDone.has(volKey(src))) {                 // not here yet: a coarse preview first (204: no need, it is made)
+      // (the body is read on a 204 too: an unread empty body is reported by the browser as an aborted request)
+      fetch(src + '&preview=1').then(r => r.arrayBuffer().then(ab => r.status === 200 ? ab : null)).then(async ab => {
         if (!ab || gotFull || gen !== loadGen) return;
         const h = await viewer.load(ab);
-        if (gotFull || gen !== loadGen) return;
+        if (!h || gotFull || gen !== loadGen) return;      // (null: the view was disposed or lost its context meanwhile)
         head = h; if (tools) tools.loaded(h); setLv(h.level); ownLevel = false;
         $('#v3i').innerHTML = `<span title="${esc(h.name)}">${esc(mapRole(h.name).replace(/^./, c => c.toUpperCase()))}</span><br><span class="muted">a coarse preview (${h.shape[0]} px): the full map is on its way…</span>`;
       }).catch(() => {});
@@ -5565,6 +5883,7 @@ async function openViewer(st, j, maps, opts = null) {
       if (w) { w.querySelector('.v3err')?.remove(); const m = document.createElement('div'); m.className = 'v3err'; m.setAttribute('role', 'alert'); m.textContent = `The map cannot be shown: ${e.message}`; w.appendChild(m); }
       return;
     }
+    if (!fresh) return;                               // (the view was disposed or lost its context while the map came)
     $('#v3c')?.parentNode.querySelector('.v3err')?.remove();
     // The view may have been taken off the page while the map came (another page, the job page drawn again): nothing
     // to fill in then. One missing label must not stop the map from being shown either (a page error at this line,
@@ -5572,6 +5891,10 @@ async function openViewer(st, j, maps, opts = null) {
     if (!$('#v3c') || !$('#v3l')) { console.warn('3D view: the view left the page while ' + path + ' loaded'); return; }
     const wasPreview = head && head.preview && !same;
     head = fresh;
+    // the colouring was asked for while this map (asked without its colours) was on its way: asked again with them
+    if (!lr && lrWanted && lrOn && !head.color && localresOf(j, path)) {
+      Promise.resolve().then(loadMap).then(() => { if (viewer && setColorRaw) setColorRaw(lrOn); });
+    }
     if (fr === 'tight' && !tightSide && head.frame && head.frame.shown_a) tightSide = Math.round(head.frame.shown_a);   // the view keeps its first map's tight cube
     v3put('#v3fl', frameText(head));
     if (tools) tools.loaded(head);
@@ -5623,7 +5946,7 @@ async function openViewer(st, j, maps, opts = null) {
   };
   const reload = () => framesOn ? loadFrames() : loadMap();
   const dustNote = () => { $('#v3dn').hidden = !(head && $('#v3d').checked && lv() < head.level - 0.1 * Math.abs(head.level)); };
-  $('#v3l').oninput = () => { if (!viewer) return; ownLevel = true; viewer.setLevel(lv()); $('#v3lv').textContent = +lv().toPrecision(3); dustNote(); if (tools) tools.level(lv()); };
+  $('#v3l').oninput = () => { if (!viewer) return; ownLevel = true; viewer.state.levelLive = performance.now(); viewer.setLevel(lv()); $('#v3lv').textContent = +lv().toPrecision(3); dustNote(); if (tools) tools.level(lv()); };
   const cut = () => { const m = $('#v3cut').value; $('#v3k').hidden = m === 'surface'; viewer.setCut(m, +$('#v3k').value / 1000); };
   $('#v3cut').onchange = cut; $('#v3k').oninput = cut;
   const maskCtl = $('#v3mk') ? v3MaskControls(viewer, () => head) : null;
@@ -6002,6 +6325,7 @@ function figCards(p, figs, j, pre, sections = false) {
           box.classList.remove('pboard');
           box.innerHTML = `<img loading="lazy" src="${file(f.path)}" alt="${esc(f.path)}"><p class="muted fnote">The saved picture: the interactive data of this older figure leave out some of its marks.</p>`; return;
         }
+        if (angDist(box, await angSpec(spec, j, f), j, f)) return;      // an angular distribution: drawn by the page (web/angdist.js)
         // a figure of several plots: a board of cards across the row (each plot at a card's width), else drawn whole
         if (await CelerisPlots.board(box, spec, THEME(), {cardHeight: 380})) { const c = el('card' + i); if (c) c.classList.add('wide', 'boarded'); return; }
         box.classList.remove('pboard');
@@ -6065,7 +6389,7 @@ function guideLinks(type, params) {
     + ` · ${a('/docs/wiki', 'How it works (wiki)', 'how cryo-EM processing works: the math and code behind every job')}`
     + ` · ${a('/docs/job-connections', 'Job connections', 'which jobs each input takes, and why others are refused: a matrix and a flow graph')}</span>`;
   const t = types[type] || {}, p = params || {};
-  const helical = +p.helical_rise_a > 0 || +p.filament_width_a > 0 || p.one_way === true;
+  const helical = [].concat(p.helical_rise_a).some(x => +x > 0) || +p.filament_width_a > 0 || p.one_way === true;   // (HeteroRefine: a rise per class)
   const h = (helical && t.guide_helical) || t.guide;
   return (h ? ' ' + a(h, 'Guide', 'how to run this job: its section of the user guide') : '')
     + (t.wiki ? ' ' + a(t.wiki, 'How it works', 'the math and the code behind this job (wiki)') : '');
@@ -6185,7 +6509,8 @@ function jobPicker(after = null) {
       } catch (e) { return; }
     }
     if (!source) return;
-    const sug = (await suggestionsFor(source)).filter(shownSuggestion);
+    // the job page's Next and short menu, here with their reasons (the menu shows names only)
+    const sug = nextShort((await suggestionsFor(source, NEXT_LIMIT)).filter(shownSuggestion));
     if (!pane.isConnected || !sug.length) return;
     const section = pane.querySelector('#picker-next');
     section.hidden = false;
@@ -6359,6 +6684,15 @@ function nuRenamed(type, params) {
 
 // a job's parameters as its form shows them: a TomoPick / TomoHandPick made on a Denoise / TomoDewedge job has that job
 // as its tomograms input (params.tomograms is the TomoReconstruct behind it; jobspec.input_refs does the same)
+// a copy (the form of a job that cannot be edited) keeps poses the user named; poses the job found upstream of its
+// particles are found again for the copy's inputs (named by the copy, they would no longer be checked at its run:
+// jobinputs_apply.POSES_NAMED)
+function copyParams(j) {
+  const p = formParams(j);
+  if (!p.poses_named && /^\d+(:\d+)?$/.test(String(p.poses ?? ''))) delete p.poses;   // (a job, not a setting)
+  return p;
+}
+
 function formParams(j) {
   // the settings as the job's version reads them (/api/project/job `settings`: migrated, settings added since at the
   // job's values) over the stored parameters, which keep the inputs - so an edit or a copy keeps what the job did
@@ -6435,7 +6769,26 @@ function tomoExportForm(jobsNow, t) {
   if (go) go.addEventListener('click', () => { if (was) { fmt.value = 'relion'; reset(); } }, true);
 }
 
+// What Save does to a job being edited (scheduler.edit_job's rule, said before it is made). A setting set to another
+// job (a mask, templates, a network) counts as an input: the job is checked with it as at make and the queue runs it
+// after that job. Live jobs: their session names them, so such a setting changes on the Live page (scheduler._input_plan)
+function editNote(edit, ej, {inputsFixed, ended, endedInPlace}) {
+  const n = esc(edit.slice(0, 3));
+  const ref = 'a setting set to another job (a mask, templates, a network)';
+  const used = jobs.filter(x => (x.inputs || []).includes(edit) && ['running', 'finished'].includes(x.status)).map(x => esc(x.name.slice(0, 3)));
+  if (ej && (ej.params || {}).live) return `Job ${n} keeps its number and inputs: it is a Live session's job. New settings apply to it here; ${ref} changes its inputs - change that on the Live page (the stage's or node's ⚙), where a new job takes it.`;
+  if (inputsFixed) return `Job ${n} keeps its number and inputs.${ended ? ' It runs again from the start; what its last run wrote goes to the project\'s Trash folder.' : ''}`;
+  if (endedInPlace) return used.length
+    ? `Job ${used.join(', ')} used what job ${n} made, so these inputs and settings make a new job; job ${n} stays as it is. New inputs and ${ref} are checked as when a job is made.`
+    : `Job ${n} runs again from the start with these inputs and settings, under its number (jobs queued on it stay on it); what its last run wrote goes to the project's Trash folder. New inputs and ${ref} count the same: checked as when a job is made, and it runs after the job named. If a job after it took values from its inputs, it runs as a new job instead and job ${n} stays as it is.`;
+  if (ended) return `New inputs, or ${ref}, make a new job with these inputs and settings; job ${n} stays as it is.`;
+  if (used.length) return `New settings keep its number. Job ${used.join(', ')} used what its last run made, so new inputs or ${ref} are refused here: make a new job with them (Duplicate with changes…).`;
+  return `New settings keep its number; new inputs, or ${ref}, make it again under a new number, checked as when a job is made (jobs queued on it follow, and it runs after the job named).`;
+}
+
 function jobForm(type, params = {}, edit = null) {
+  if (!liveFormOpening) { liveReturn = null; liveStream = null; liveTemplate = false; }   // (not a Live stage's form: its
+  liveFormOpening = false;                                                                // Save makes a job of its own)
   const stage = ['motion', 'pick', 'extract'].includes(liveReturn) ? liveReturn : undefined;
   // the version of the job this form shows (access.check_rev): another user's change since is refused, not overwritten
   const seenRev = edit ? ((typeof jobPayload !== 'undefined' && jobPayload.get(ofProject(edit))) || {}).edit_rev ?? (jobs.find(x => x.name === edit) || {}).rev : undefined;
@@ -6463,7 +6816,14 @@ function jobForm(type, params = {}, edit = null) {
     const dflt = inp.kind === 'tilts' ? ok.find(x => x.status === 'finished')
       : ok.find(x => !leftOutSel(x) && !aligned(x)) || ok.find(x => !aligned(x)) || ok[0];        // a selection's rejected output: chosen by hand
     const pre = params[inp.name] != null ? Number(params[inp.name]) : edit || (inp.optional && inp.no_default) ? null : (dflt ? dflt.id : null);
-    return (inp.optional ? '<option value="">none</option>' : !ok.length ? '<option value="">no such job yet</option>'
+    // a job the form was opened with (a copy's or an edit's input) that the list does not hold - ended without a
+    // result, deleted, after the job edited: nothing is chosen in its place (the browser took the list's first job,
+    // unseen), and the select says so (inputs.js pruneSelects: one the server refuses)
+    const given = params[inp.name] != null && !['', '0', 'none'].includes(String(params[inp.name]));
+    // (a running Live stream's Save keeps its inputs: only its settings change, livestream.py)
+    const gone = given && !inputsFixed && !liveStream && !ok.some(x => x.id === pre);
+    return (gone ? `<option value="" selected data-refused="1" data-ref="${esc(String(params[inp.name]))}">${esc(typeof refTitle === 'function' ? refTitle(String(params[inp.name])) : String(params[inp.name]))} cannot be used here: choose another job</option>` : '')
+      + (inp.optional ? '<option value="">none</option>' : !ok.length ? '<option value="">no such job yet</option>'
       : pre == null && inp.kind === 'tilts' ? '<option value="" selected>choose a tilt series (none has finished yet)</option>' : '') +
       (() => { const o = x => `<option value="${x.id}" ${x.id === pre ? 'selected' : ''}>${x.final ? '★ ' : ''}${String(x.id).padStart(3, '0')} · ${esc((types[x.type] || {}).name || x.type)}${x.label ? ' · ' + esc(x.label) : ''}${x.status !== 'finished' ? ' (' + x.status + ')' : x.key ? ' · ' + esc(x.key) : ''}</option>`; const a = ok.filter(aligned);
         // starred jobs (marked final) first, in a group of their own
@@ -6541,11 +6901,11 @@ function jobForm(type, params = {}, edit = null) {
       ${adv.length && sectioned ? fsecHtml(t, adv, row) : ''}
       ${adv.length && !sectioned ? `<details class="adv" ${changed ? 'open' : ''}><summary>More settings <span class="muted">${adv.length}${changed ? `, ${changed} changed from the default` : ''}</span></summary>
         ${secs.map(([g, fs]) => `<section><h4>${esc(g)}</h4>${fs.map(row).join('')}</section>`).join('')}</details>` : ''}
-      ${FOLLOWS[type] && !edit && !stage || type === 'Class2D' && !edit && userLanes() ? '<div id="fwslot"></div>' : ''}
+      ${followsOf(type) && !edit && !stage || type === 'Class2D' && !edit && userLanes() ? '<div id="fwslot"></div>' : ''}
       ${runOnHtml(type, params, edit)}
       ${gpuShareHtml(type, params, stage)}
       ${edit ? '' : `<section><div class="fr"><label for="flabel">Label</label><div><input id="flabel" placeholder="optional, e.g. C8_nu" value="${esc(params.__label || '')}"><div class="help">A short name shown next to the job number.</div></div></div></section>`}
-      <p class="frun"><button class="go" id="frun">${edit ? (ej && ['failed', 'cancelled'].includes(ej.status) ? 'Save and run again' : 'Save settings') : 'Add to the queue'}</button> <span class="muted" id="fnote">${edit ? (inputsFixed ? `Job ${esc(edit.slice(0, 3))} keeps its number and inputs.${ended ? ' It runs again from the start; what its last run wrote goes to the project\'s Trash folder.' : ''}` : endedInPlace ? `Job ${esc(edit.slice(0, 3))} runs again from the start with these inputs and settings, under its number (jobs queued on it stay on it); what its last run wrote goes to the project's Trash folder. If a job used what it made, or a job after it took values from its inputs, it runs as a new job instead and job ${esc(edit.slice(0, 3))} stays as it is.` : ended ? `New inputs make a new job with these inputs and settings; job ${esc(edit.slice(0, 3))} stays as it is.` : `New settings keep its number; new inputs make it again under a new number (jobs queued on it follow).`) : 'It runs when its inputs are ready (queued ones too: it waits for them).'}</span> <span class="err" id="ferr"></span></p></div>`;
+      <p class="frun"><button class="go" id="frun">${edit ? (ej && ['failed', 'cancelled'].includes(ej.status) ? 'Save and run again' : 'Save settings') : 'Add to the queue'}</button> <span class="muted" id="fnote">${edit ? editNote(edit, ej, {inputsFixed, ended, endedInPlace}) : 'It runs when its inputs are ready (queued ones too: it waits for them).'}</span> <span class="err" id="ferr"></span></p></div>`;
   $('#main').scrollTop = 0;
   $('#main .jwhen')?.addEventListener('toggle', e => { try { localStorage.setItem('celeris-form-when', e.target.open ? '1' : '0'); } catch (x) { /* convenience */ } });
   // a Pick job may be made before the micrographs exist: without a particle size it waits for you to measure one
@@ -6571,6 +6931,7 @@ function jobForm(type, params = {}, edit = null) {
     $('#frun').textContent = 'Use for the live stage';
     $('#fnote').textContent = 'On this machine the stage takes new data automatically. Pause or resume it on the Live page.';
   }
+  if (liveStream) { $('#frun').textContent = 'Apply to the running job'; $('#fnote').textContent = 'Live asks whether every item is done again with the new settings or only new ones.'; }
   if (liveReturn && liveTemplate) { $('#frun').textContent = 'Use for the live stage'; $('#fnote').textContent = 'These settings go to the job the live session makes when its input is ready.'; }
   wireInputs(t, params, edit, inputsFixed);
   if (type === 'TomoPick') tomoCopyForm(usable);                      // "Pick in" from a Denoise / TomoDewedge input
@@ -6589,7 +6950,7 @@ function jobForm(type, params = {}, edit = null) {
   if (window.CelerisFormSearch) CelerisFormSearch.attach($('#main .form2'), t);   // formsearch.js: find a setting
   if (window.CelerisGpuPick) CelerisGpuPick.wire();
   if (typeof wirePresets === 'function') wirePresets(t, type, params, edit);     // presets.js
-  if (window.CelerisDrafts && !edit && !liveReturn) CelerisDrafts.attach(t, type, params);   // drafts.js: kept until queued
+  if (window.CelerisDrafts && !edit && !liveReturn && !params.__graph_draft) CelerisDrafts.attach(t, type, params);   // drafts.js: kept until queued (a Jobs graph draft is kept in the project)
   if (window.CelerisFormSum) CelerisFormSum.attach(t);          // connections.js: reads / makes / changed / runs on
   // one id per job this form makes (webapp project_new): a retry after a lost answer or a second click joins the making
   // or gets the job made, never a second job
@@ -6614,7 +6975,9 @@ function jobForm(type, params = {}, edit = null) {
       if (!el) return;
       let val = f.kind === 'bool' && el.type !== 'hidden' ? el.checked     // (a hidden input: its value, "true" / "false")
         : el.classList.contains('checks') ? [...el.querySelectorAll('input:checked')].map(c => c.value).join(',') : el.value;
-      if (f.job_types && f.job_types.length && (val === '0' || val === 'none')) val = 0;
+      // a job choice's "none" (its list's 0); a word typed or picked in a text setting stays the word (a refinement's
+      // mask "none" was sent as 0 and stored "0", which no mask setting reads as none)
+      if (f.job_types && f.job_types.length && (val === '0' || (val === 'none' && (el.tagName === 'SELECT' || f.kind !== 'str')))) val = 0;
       if (!whenOn(f) && !(f.ref && edit)) val = Array.isArray(f.default) ? f.default.join(',') : f.default;   // (it
       settings[f.name] = val;           // does nothing here; an edit sends a job a setting names as it is: refused there
     });                                 // with what to clear, never cleared unseen)
@@ -6622,6 +6985,17 @@ function jobForm(type, params = {}, edit = null) {
     const lane = runOnValue(type);                  // undefined: no lanes (the job runs here)
     const gpuShare = gpuShareValue();               // this job's own jobs per GPU; undefined: a cluster lane
     $('#frun').disabled = true;
+    if (liveStream) {                                // a running stream: what Save asks, then how it is applied
+      const st = liveStream;
+      try {
+        const pv = await api('/api/project/session', {stream: {stage: st, settings}});
+        if (!Object.keys(pv.changed || {}).length) { $('#ferr').textContent = 'Nothing changed.'; $('#frun').disabled = false; return; }
+        const how = pv.ask ? await liveStreamAsk(pv) : 'new';
+        if (!how) { $('#frun').disabled = false; return; }
+        await api('/api/project/session', {stream: {stage: st, settings, how}});
+        liveStream = null; return livePage(st);
+      } catch (e) { $('#ferr').textContent = e.message; $('#frun').disabled = false; return; }
+    }
     if (liveReturn && liveTemplate) {
       const lr = liveReturn;
       try { await api('/api/project/session', liveTemplateRequest(lr, settings, placementChanged ? lane : undefined)); return livePage(lr); }
@@ -6641,10 +7015,12 @@ function jobForm(type, params = {}, edit = null) {
         const sent = {...Object.fromEntries(t.inputs.filter(i => !(i.name in inputs) && $('#in_' + i.name)).map(i => [i.name, ''])), ...inputs};
         d = await api('/api/project/edit', {job: edit, live_stage: stage, settings, ...(moved ? {inputs: sent} : {}), rev: seenRev, ...(lane === undefined ? {} : {lane}), ...(gpuShare ? {gpu_share: gpuShare} : {})});
         editProblemsNote(d);
-      } else d = await api('/api/project/new', {type, inputs, settings, live_stage: stage, label: $('#flabel').value, lane: lane || null, request_id: requestId, ...(gpuShare ? {gpu_share: gpuShare} : {}),
+      } else d = await api('/api/project/new', {type, inputs, live_stage: stage,
+                                               settings: typeof formSettingsToSend === 'function' ? formSettingsToSend(t, settings) : settings, label: $('#flabel').value, lane: lane || null, request_id: requestId, ...(gpuShare ? {gpu_share: gpuShare} : {}),
                                                ...(followValue() !== undefined ? {follow: followValue()} : {}),
                                                ...(typeof presetChosen === 'function' ? {preset: presetChosen()} : {}),
-                                               ...(typeof eachValue === 'function' && eachValue(t) ? {each: true} : {})});
+                                               ...(typeof eachValue === 'function' && eachValue(t) ? {each: true} : {}),
+                                               ...(params.__graph_draft ? {graph_draft: params.__graph_draft} : {})});   // (a Jobs graph draft: it goes once made; __draft is drafts.js's)
       if (!edit && window.CelerisDrafts) CelerisDrafts.done();               // queued: no longer a draft
       if (liveReturn) {                        // the new job for the live stage (refused there: said on its card)
         const lr = liveReturn; liveReturn = null;
@@ -6700,26 +7076,34 @@ function followForm(type, params) {
     stream.addEventListener('change', draw);
     return draw();
   }
-  const slot = $('#fwslot'), sel = $('#in_' + (type === 'Extract' ? 'picks' : 'micrographs'));
-  if (!slot || !sel) return;
+  const slot = $('#fwslot'), ins = followInputs(types[type] || {}), sels = ins.map(i => $('#in_' + i.name)).filter(Boolean);
+  if (!slot || !sels.length) return;
+  const picks = ins.some(i => i.name === 'picks');
   const draw = () => {
-    let x = jobs.find(y => String(y.id) === String(sel.value));
-    if (x && x.type === 'Curate' && type !== 'Curate') x = jobs.find(y => y.name === (x.inputs || [])[0]) || x;   // its MotionCtf
-    const show = x && !x.live_stage && FOLLOWS[type].includes(x.type) && ['running', 'queued'].includes(x.status) && !($('#f_runon') && $('#f_runon').value !== 'local');
+    const x = followChoice(type, sels.map(el => el.value));
+    const show = x && !($('#f_runon') && $('#f_runon').value !== 'local');
     const was = slot.querySelector('input[name=fw]:checked');
     const on = was ? was.value === '1' : params.follow !== false;
     const f = typeof laneField === 'function' && typeof LANES !== 'undefined' && LANES ? laneField('follow')    // uimeta.LANE_FIELDS
       : {label: 'Start', help: 'Beside it, it takes a GPU of its own (or shares one when jobs per GPU allows).'};
     slot.innerHTML = show ? `<section id="fwsec"><h3>${esc(x.name)} is still ${esc(x.status)}</h3>
       <div class="fr"><label>${esc(f.label)}</label><div class="fwch">
-        <label><input type="radio" name="fw" value="1" ${on ? 'checked' : ''}> now beside it: on the micrographs it has ${type === 'Extract' ? 'picked' : 'made'} so far, then the new ones as they come; it ends after ${esc(x.name.slice(0, 3))}</label>
+        <label><input type="radio" name="fw" value="1" ${on ? 'checked' : ''}> now beside it: on the micrographs it has ${picks ? 'picked' : 'made'} so far, then the new ones as they come; it ends after ${esc(x.name.slice(0, 3))}</label>
         <label><input type="radio" name="fw" value="0" ${on ? '' : 'checked'}> when ${esc(x.name.slice(0, 3))} has finished, on all of it</label>
         <div class="help">${esc(f.help)} ${x.status === 'queued' && ['Pick', 'Extract'].includes(type) && ['Pick', 'MotionCtf'].includes(x.type) ? 'Queued together, the two run in one process anyway.' : ''}</div></div></div></section>` : '';
   };
-  sel.addEventListener('change', draw);
+  sels.forEach(el => el.addEventListener('change', draw));
   const ro = $('#f_runon');
   if (ro) ro.addEventListener('change', draw);
   draw();
+}
+// the job a form of `type` would start beside, of the jobs its inputs name (`values`: one job, or a list of several
+// as "3, 5"): the first that has not finished, when every such one is of a type it follows (followUp); else null
+function followChoice(type, values) {
+  const ids = values.flatMap(v => String(v || '').split(/[\s,;]+/)).map(v => v.split(':')[0]).filter(Boolean);
+  const chosen = ids.map(id => jobs.find(y => String(y.id) === id)).filter(Boolean)
+    .map(x => x.type === 'Curate' && type !== 'Curate' ? jobs.find(y => y.name === (x.inputs || [])[0]) || x : x);   // its MotionCtf
+  return followUp({type}, chosen.filter(x => x.status !== 'finished'));
 }
 function runningLiveExtract(id) {
   return jobs.some(j => j.id === +id && j.type === 'Extract' && j.live_stage && j.status === 'running');
@@ -6806,7 +7190,7 @@ async function classStrip(box, jobId, chosen, onPick, single) {
   if (many) box._redraw = draw;
   draw();
 }
-$('#newjob').onclick = () => { liveReturn = null; jobPicker(); };
+$('#newjob').onclick = () => { liveReturn = null; liveStream = null; jobPicker(); };
 $('#livebtn').onclick = () => livePage();
 if ($('#studiobtn')) $('#studiobtn').onclick = () => window.open(withProject('/studio'), '_blank');   // the Studio (web/studio.js), its own tab
 // the header's Live button while a live session runs (any stage running): a glowing dot and the number of stages
@@ -6833,7 +7217,23 @@ new MutationObserver(() => {
   document.querySelectorAll('.primarynav button, .narrowpage[data-page]').forEach(b => {
     if ((b.dataset.page || b.id) === page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
+  leftPage();
 }).observe($('#main'), {childList: true});
+// The page changed (#main got other content): what the page before left behind is let go. A 3D view whose canvas is
+// no longer on the page is disposed - only the job pages did that, so the home page, a form, Compute, Live, Compare
+// and Values kept the view's WebGL context, its volume textures and its listeners until the next job page - and the
+// figures of divs that left the page are purged (plots.js sweep). Shortly after, so a canvas moved within the page
+// (maximize) is found on it again.
+let leftTimer = 0;
+function leftPage() {
+  if (window.CelerisPlots && CelerisPlots.sweepSoon) CelerisPlots.sweepSoon();
+  if (leftTimer) return;
+  leftTimer = setTimeout(() => {
+    leftTimer = 0;
+    const cv = viewer && viewer.gl && viewer.gl.canvas;
+    if (cv && !cv.isConnected) { try { viewer.dispose(); } catch (e) { /* disposed already */ } viewer = null; }
+  }, 300);
+}
 $('#report').onclick = async () => {
   if (window.CelerisReport) return CelerisReport.show();          // web/report.js; below: the plain page if it did not load
   current = null; renderList();
@@ -7359,4 +7759,14 @@ function formWhen(t, edit = null) {
     if (c) c.addEventListener('change', show);
   });
   show();
+}
+
+// The 3D view's programs and, for a browser that has used it, the ray tracer's compiled while the page is idle
+// (volume.js prewarm: the browser keeps them for its session - the first view then opens without a 3 s wait and the
+// first switch to ray tracing takes ~0.5 s instead of ~10 s, measured with Chrome, Direct3D 11). Nothing on a software
+// renderer or without parallel compiling; the page never waits for it.
+if (typeof window !== 'undefined' && window.CelerisVolume && window.CelerisVolume.prewarm) {
+  setTimeout(() => (window.requestIdleCallback || (f => setTimeout(f, 0)))(() => {
+    window.CelerisVolume.prewarm().then(r => { if (/[?&]rtdebug=1\b/.test(location.search)) console.log('[rt] warm-up', r); });
+  }, {timeout: 15000}), 5000);
 }

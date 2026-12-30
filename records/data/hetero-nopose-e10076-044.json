@@ -1,0 +1,377 @@
+{
+ "record": "hetero-nopose-e10076-044",
+ "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+ "study": "HeteroRefine without input poses on EMPIAR-10076 (80,511 particles, five published classes), references from InitialModel with five classes (seed 0, made once), every particle searched; the harness of the record heterogeneity (as hetero-nopose-e10076-2026-12-12.json), seeds 0-2",
+ "arguments": {
+  "case": "e10076",
+  "data": "<private>",
+  "references": "initialmodel",
+  "poses": "none",
+  "diameter_a": 280,
+  "gpus": 1
+ },
+ "script": "scripts/hetero_bench.py (celeris (arm hetero, tag _own_np) / score; bundle <development scripts>/spa044/s92b)",
+ "hardware": [
+  "NVIDIA RTX PRO 4500 Blackwell"
+ ],
+ "host_load": "shared cluster node (other jobs on the node's other GPUs): seconds are not idle timings",
+ "runs": [
+  {
+   "seed": 0,
+   "job": "007_heterorefine_hb_hetero_own_np_s0",
+   "wall_s": 2824.9,
+   "seconds": 562.6,
+   "reproducibility": {
+    "pairs": [
+     {
+      "cls": 1,
+      "r": 0.833,
+      "share": 0.4992
+     },
+     {
+      "cls": 2,
+      "r": 0.731,
+      "share": 0.1592
+     },
+     {
+      "cls": 3,
+      "r": 0.632,
+      "share": 0.1431
+     },
+     {
+      "cls": 4,
+      "r": 0.581,
+      "share": 0.1043
+     },
+     {
+      "cls": 5,
+      "r": 0.567,
+      "share": 0.0942
+     }
+    ],
+    "reproduced": 5,
+    "band_a": [
+     20.0,
+     9.98
+    ],
+    "one_difference": false
+   },
+   "case": "e10076",
+   "arm": "own_np",
+   "n": 80511,
+   "assigned": 80511,
+   "ari": 0.3574,
+   "states": [
+    {
+     "state": 0,
+     "cls": 3,
+     "size": 8400,
+     "true": 1449,
+     "precision": 0.008,
+     "recall": 0.0462,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": 0.0105,
+     "fsc_truth_8_5": 0.0012
+    },
+    {
+     "state": 1,
+     "cls": 2,
+     "size": 11523,
+     "true": 9041,
+     "precision": 0.6745,
+     "recall": 0.8596,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": -0.0025,
+     "fsc_truth_8_5": 0.0109
+    },
+    {
+     "state": 2,
+     "cls": 4,
+     "size": 7584,
+     "true": 19815,
+     "precision": 0.764,
+     "recall": 0.2924,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": 0.004,
+     "fsc_truth_8_5": 0.0011
+    },
+    {
+     "state": 3,
+     "cls": 1,
+     "size": 12816,
+     "true": 20412,
+     "precision": 0.8497,
+     "recall": 0.5335,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": 0.0061,
+     "fsc_truth_8_5": 0.0009
+    },
+    {
+     "state": 4,
+     "cls": 0,
+     "size": 40188,
+     "true": 29794,
+     "precision": 0.6326,
+     "recall": 0.8533,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": -0.0048,
+     "fsc_truth_8_5": -0.0082
+    }
+   ],
+   "class_sizes": [
+    40188,
+    12816,
+    11523,
+    8400,
+    7584
+   ]
+  },
+  {
+   "seed": 1,
+   "job": "008_heterorefine_hb_hetero_own_np_s1",
+   "wall_s": 574.1,
+   "seconds": 571.5,
+   "reproducibility": {
+    "pairs": [
+     {
+      "cls": 1,
+      "r": 0.833,
+      "share": 0.5004
+     },
+     {
+      "cls": 2,
+      "r": 0.735,
+      "share": 0.1623
+     },
+     {
+      "cls": 3,
+      "r": 0.634,
+      "share": 0.1446
+     },
+     {
+      "cls": 4,
+      "r": 0.558,
+      "share": 0.0963
+     },
+     {
+      "cls": 5,
+      "r": 0.571,
+      "share": 0.0963
+     }
+    ],
+    "reproduced": 5,
+    "band_a": [
+     20.0,
+     9.98
+    ],
+    "one_difference": false
+   },
+   "case": "e10076",
+   "arm": "own_np",
+   "n": 80511,
+   "assigned": 80511,
+   "ari": 0.3568,
+   "states": [
+    {
+     "state": 0,
+     "cls": 3,
+     "size": 7756,
+     "true": 1449,
+     "precision": 0.0084,
+     "recall": 0.0449,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": 0.0113,
+     "fsc_truth_8_5": 0.0047
+    },
+    {
+     "state": 1,
+     "cls": 2,
+     "size": 11638,
+     "true": 9041,
+     "precision": 0.6679,
+     "recall": 0.8598,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": -0.0029,
+     "fsc_truth_8_5": 0.0095
+    },
+    {
+     "state": 2,
+     "cls": 4,
+     "size": 7756,
+     "true": 19815,
+     "precision": 0.7644,
+     "recall": 0.2992,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": 0.0039,
+     "fsc_truth_8_5": -0.0003
+    },
+    {
+     "state": 3,
+     "cls": 1,
+     "size": 13070,
+     "true": 20412,
+     "precision": 0.8533,
+     "recall": 0.5464,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": 0.0063,
+     "fsc_truth_8_5": 0.0033
+    },
+    {
+     "state": 4,
+     "cls": 0,
+     "size": 40291,
+     "true": 29794,
+     "precision": 0.6327,
+     "recall": 0.8556,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": -0.005,
+     "fsc_truth_8_5": -0.0077
+    }
+   ],
+   "class_sizes": [
+    40291,
+    13070,
+    11638,
+    7756,
+    7756
+   ]
+  },
+  {
+   "seed": 2,
+   "job": "009_heterorefine_hb_hetero_own_np_s2",
+   "wall_s": 580.0,
+   "seconds": 577.2,
+   "reproducibility": {
+    "pairs": [
+     {
+      "cls": 1,
+      "r": 0.832,
+      "share": 0.4989
+     },
+     {
+      "cls": 2,
+      "r": 0.728,
+      "share": 0.158
+     },
+     {
+      "cls": 3,
+      "r": 0.633,
+      "share": 0.1439
+     },
+     {
+      "cls": 4,
+      "r": 0.583,
+      "share": 0.1044
+     },
+     {
+      "cls": 5,
+      "r": 0.566,
+      "share": 0.0948
+     }
+    ],
+    "reproduced": 5,
+    "band_a": [
+     20.0,
+     9.98
+    ],
+    "one_difference": false
+   },
+   "case": "e10076",
+   "arm": "own_np",
+   "n": 80511,
+   "assigned": 80511,
+   "ari": 0.3568,
+   "states": [
+    {
+     "state": 0,
+     "cls": 3,
+     "size": 8407,
+     "true": 1449,
+     "precision": 0.0075,
+     "recall": 0.0435,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": 0.0107,
+     "fsc_truth_8_5": -0.0004
+    },
+    {
+     "state": 1,
+     "cls": 2,
+     "size": 11582,
+     "true": 9041,
+     "precision": 0.6717,
+     "recall": 0.8605,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": -0.0028,
+     "fsc_truth_8_5": 0.0114
+    },
+    {
+     "state": 2,
+     "cls": 4,
+     "size": 7636,
+     "true": 19815,
+     "precision": 0.7627,
+     "recall": 0.2939,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": 0.006,
+     "fsc_truth_8_5": -0.0011
+    },
+    {
+     "state": 3,
+     "cls": 1,
+     "size": 12717,
+     "true": 20412,
+     "precision": 0.849,
+     "recall": 0.529,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": 0.0061,
+     "fsc_truth_8_5": 0.003
+    },
+    {
+     "state": 4,
+     "cls": 0,
+     "size": 40169,
+     "true": 29794,
+     "precision": 0.6329,
+     "recall": 0.8533,
+     "fsc_truth_0.5_a": 419.2,
+     "fsc_truth_20_8": -0.0047,
+     "fsc_truth_8_5": -0.0087
+    }
+   ],
+   "class_sizes": [
+    40169,
+    12717,
+    11582,
+    8407,
+    7636
+   ]
+  }
+ ],
+ "summary": {
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "ari": [
+   0.3574,
+   0.3568,
+   0.3568
+  ],
+  "ari_mean": 0.357,
+  "ari_range": [
+   0.3568,
+   0.3574
+  ],
+  "seconds": [
+   562.6,
+   571.5,
+   577.2
+  ]
+ },
+ "run": {
+  "lsf_job": 97158,
+  "date": "2026-12-27",
+  "note": "seconds = the HeteroRefine job's own time; wall_s of seed 0 also holds the import, the consensus Reconstruct and the five-class InitialModel made once (seeds 1-2 reuse them). The references are the same InitialModel for every seed, so the seeds vary only HeteroRefine."
+ }
+}

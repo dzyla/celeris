@@ -1,0 +1,721 @@
+{
+  "record": "tierc-r52-optics",
+  "entry": "EMPIAR-10204 (RELION 5 tutorial, beta-galactosidase, 200 kV)",
+  "model": "PDB 6CVM",
+  "commit": "44a067e5b",
+  "gpu": "NVIDIA GeForce RTX 2080 Ti",
+  "scripts": [
+    "<paper campaign>/tierc/r52.sh",
+    "<paper campaign>/tierc/r52_optics.py",
+    "scripts/e2e_bench.py"
+  ],
+  "untimed": true,
+  "chain": {
+    "ImportMovies": {
+      "job": 1,
+      "particles": null,
+      "resolution_a": null,
+      "resolution_interp_a": null
+    },
+    "MotionCtf": {
+      "job": 2,
+      "particles": null,
+      "resolution_a": null,
+      "resolution_interp_a": null
+    },
+    "Pick": {
+      "job": 3,
+      "particles": null,
+      "resolution_a": null,
+      "resolution_interp_a": null
+    },
+    "Extract_binned": {
+      "job": 4,
+      "particles": 10225,
+      "resolution_a": null,
+      "resolution_interp_a": null
+    },
+    "Class2D_K50": {
+      "job": 5,
+      "particles": 10225,
+      "resolution_a": null,
+      "resolution_interp_a": null
+    },
+    "Select_auto": {
+      "job": 6,
+      "particles": 6359,
+      "resolution_a": null,
+      "resolution_interp_a": null
+    },
+    "InitialModel_D2": {
+      "job": 8,
+      "particles": 6311,
+      "resolution_a": 7.23,
+      "resolution_interp_a": null
+    },
+    "Extract_recentred": {
+      "job": 9,
+      "particles": 5678,
+      "resolution_a": null,
+      "resolution_interp_a": null
+    },
+    "Refine3D_1": {
+      "job": 10,
+      "particles": 5678,
+      "resolution_a": 2.92,
+      "resolution_interp_a": 2.902
+    },
+    "Extract_384px": {
+      "job": 11,
+      "particles": 5678,
+      "resolution_a": null,
+      "resolution_interp_a": null
+    },
+    "Refine3D_base": {
+      "job": 12,
+      "particles": 5678,
+      "resolution_a": 2.9,
+      "resolution_interp_a": 2.897,
+      "score": {
+        "cc_mask": 0.7815,
+        "mm_fsc05_a": 2.966,
+        "mm_6_4": 0.92,
+        "mm_4_2.95": 0.7505,
+        "mm_2.95_2.6": 0.3464
+      }
+    }
+  },
+  "arms": {
+    "default": {
+      "given": {},
+      "ctfrefine_job": 13,
+      "refine_job": 14,
+      "images": "on_the_fly",
+      "stacks_gb": null,
+      "applied": {
+        "tilt": true,
+        "trefoil": true,
+        "even": false,
+        "spherical": false,
+        "astig4": false,
+        "tetrafoil": false,
+        "mag": true
+      },
+      "beam_tilt_mrad": 0.061,
+      "groups": [
+        {
+          "group": 0,
+          "particles": 5678,
+          "tilt_x_mrad": -0.018,
+          "tilt_y_mrad": 0.059,
+          "tilt_gain_pct": 0.037,
+          "trefoil_rad": 0.053,
+          "trefoil_angle_deg": 40.8,
+          "trefoil_gain_pct": 0.005,
+          "name": "1"
+        }
+      ],
+      "mag_anisotropy_pct": 0.358,
+      "magnification": {
+        "matrix": [
+          [
+            1.0014,
+            0.0012
+          ],
+          [
+            0.00109,
+            0.99866
+          ]
+        ],
+        "anisotropy_pct": 0.358,
+        "axis_deg": 19.9,
+        "scale_pct": 0.003,
+        "gain_pct": 0.365
+      },
+      "spherical": {
+        "cs_error_mm": -0.081,
+        "rad": 0.285,
+        "gain_pct": 0.423
+      },
+      "cs_error_mm": -0.081,
+      "optics_fit_gain_pct": 0.3917,
+      "optics_heldout_gain_pct": 0.3919,
+      "optics_heldout_z": 14.7,
+      "apply_why": "the optics raise the fit by 0.392%, held out +0.3919% at t +14.30 on 23 df, one-sided p 3.1e-13 (<= 0.0013, the p of z 3; optics_apply heldout)",
+      "ctf_local": {
+        "settings": {
+          "astigmatism": "off",
+          "phase_shift": "off",
+          "bfactor": "micrograph"
+        },
+        "applied_terms": [
+          "bfactor"
+        ],
+        "families": {
+          "bfactor": {
+            "mode": "micrograph",
+            "z": 12.05,
+            "gain_nats": 8396.0,
+            "improved_share": 1.0,
+            "applied": true
+          }
+        },
+        "heldout": {
+          "z": 12.05,
+          "gain_nats": 8396.0,
+          "micrographs": 24,
+          "improved_share": 1.0,
+          "in_sample_nats": 8473.78
+        },
+        "values": {
+          "bfactor_a2": {
+            "median": 0.0,
+            "p05": -2.0421,
+            "p95": 4.9553
+          },
+          "scale": {
+            "median": 1.0,
+            "p05": 0.9244,
+            "p95": 1.0404
+          }
+        }
+      },
+      "astig_change_median_a": null,
+      "phase_shift_change_median_deg": null,
+      "particles": 5678,
+      "resolution_a": 2.86,
+      "resolution_interp_a": 2.837,
+      "fsc_band_4_2_95": {
+        "corrected": 0.5339,
+        "tight": 0.5439,
+        "loose": 0.3437,
+        "spherical": 0.191,
+        "unmasked": 0.0941,
+        "corrected_relion": 0.5431,
+        "regularised": 0.6281,
+        "core": 0.6964,
+        "edge_shell": 0.3967
+      },
+      "score": {
+        "cc_mask": 0.7767,
+        "mm_fsc05_a": 2.841,
+        "mm_6_4": 0.9211,
+        "mm_4_2.95": 0.7787,
+        "mm_2.95_2.6": 0.4278,
+        "hand_mirrored": false
+      },
+      "ctfrefine_seconds": 107.0,
+      "refine_seconds": 188.2
+    },
+    "stacks": {
+      "given": {
+        "optics_images": "stacks"
+      },
+      "ctfrefine_job": 15,
+      "refine_job": 16,
+      "images": "stacks",
+      "stacks_gb": 0.643,
+      "applied": {
+        "tilt": true,
+        "trefoil": true,
+        "even": false,
+        "spherical": false,
+        "astig4": false,
+        "tetrafoil": false,
+        "mag": true
+      },
+      "beam_tilt_mrad": 0.061,
+      "groups": [
+        {
+          "group": 0,
+          "particles": 5678,
+          "tilt_x_mrad": -0.018,
+          "tilt_y_mrad": 0.059,
+          "tilt_gain_pct": 0.037,
+          "trefoil_rad": 0.053,
+          "trefoil_angle_deg": 40.8,
+          "trefoil_gain_pct": 0.005,
+          "name": "1"
+        }
+      ],
+      "mag_anisotropy_pct": 0.358,
+      "magnification": {
+        "matrix": [
+          [
+            1.0014,
+            0.0012
+          ],
+          [
+            0.00109,
+            0.99866
+          ]
+        ],
+        "anisotropy_pct": 0.358,
+        "axis_deg": 19.9,
+        "scale_pct": 0.003,
+        "gain_pct": 0.365
+      },
+      "spherical": {
+        "cs_error_mm": 0.034,
+        "rad": 0.12,
+        "gain_pct": 0.075
+      },
+      "cs_error_mm": 0.034,
+      "optics_fit_gain_pct": 0.3917,
+      "optics_heldout_gain_pct": 0.3919,
+      "optics_heldout_z": 14.7,
+      "apply_why": "the optics raise the fit by 0.392%, held out +0.3919% at t +14.30 on 23 df, one-sided p 3.1e-13 (<= 0.0013, the p of z 3; optics_apply heldout)",
+      "ctf_local": {
+        "settings": {
+          "astigmatism": "off",
+          "phase_shift": "off",
+          "bfactor": "micrograph"
+        },
+        "applied_terms": [
+          "bfactor"
+        ],
+        "families": {
+          "bfactor": {
+            "mode": "micrograph",
+            "z": 12.06,
+            "gain_nats": 8405.73,
+            "improved_share": 1.0,
+            "applied": true
+          }
+        },
+        "heldout": {
+          "z": 12.06,
+          "gain_nats": 8405.73,
+          "micrographs": 24,
+          "improved_share": 1.0,
+          "in_sample_nats": 8483.69
+        },
+        "values": {
+          "bfactor_a2": {
+            "median": 0.0,
+            "p05": -2.0374,
+            "p95": 4.9261
+          },
+          "scale": {
+            "median": 1.0,
+            "p05": 0.9245,
+            "p95": 1.0404
+          }
+        }
+      },
+      "astig_change_median_a": null,
+      "phase_shift_change_median_deg": null,
+      "particles": 5678,
+      "resolution_a": 2.86,
+      "resolution_interp_a": 2.836,
+      "fsc_band_4_2_95": {
+        "corrected": 0.5337,
+        "tight": 0.544,
+        "loose": 0.344,
+        "spherical": 0.1913,
+        "unmasked": 0.0943,
+        "corrected_relion": 0.5432,
+        "regularised": 0.6277,
+        "core": 0.6966,
+        "edge_shell": 0.3964
+      },
+      "score": {
+        "cc_mask": 0.7766,
+        "mm_fsc05_a": 2.84,
+        "mm_6_4": 0.9211,
+        "mm_4_2.95": 0.7791,
+        "mm_2.95_2.6": 0.4288,
+        "hand_mirrored": false
+      },
+      "ctfrefine_seconds": 130.8,
+      "refine_seconds": 188.2
+    },
+    "spherical": {
+      "given": {
+        "fit_spherical": true
+      },
+      "ctfrefine_job": 17,
+      "refine_job": 18,
+      "images": "on_the_fly",
+      "stacks_gb": null,
+      "applied": {
+        "tilt": true,
+        "trefoil": true,
+        "even": true,
+        "spherical": true,
+        "astig4": false,
+        "tetrafoil": false,
+        "mag": true
+      },
+      "beam_tilt_mrad": 0.062,
+      "groups": [
+        {
+          "group": 0,
+          "particles": 5678,
+          "tilt_x_mrad": -0.002,
+          "tilt_y_mrad": 0.062,
+          "tilt_gain_pct": 0.037,
+          "trefoil_rad": 0.054,
+          "trefoil_angle_deg": 41.9,
+          "trefoil_gain_pct": 0.005,
+          "name": "1"
+        }
+      ],
+      "mag_anisotropy_pct": 0.36,
+      "magnification": {
+        "matrix": [
+          [
+            1.00141,
+            0.00121
+          ],
+          [
+            0.0011,
+            0.99865
+          ]
+        ],
+        "anisotropy_pct": 0.36,
+        "axis_deg": 20.0,
+        "scale_pct": 0.003,
+        "gain_pct": 0.37
+      },
+      "spherical": {
+        "cs_error_mm": -0.082,
+        "rad": 0.288,
+        "gain_pct": 0.431
+      },
+      "cs_error_mm": -0.082,
+      "optics_fit_gain_pct": 0.7801,
+      "optics_heldout_gain_pct": 0.7869,
+      "optics_heldout_z": 13.79,
+      "apply_why": "the optics raise the fit by 0.780%, held out +0.7869% at t +13.73 on 23 df, one-sided p 7.2e-13 (<= 0.0013, the p of z 3; optics_apply heldout)",
+      "ctf_local": {
+        "settings": {
+          "astigmatism": "off",
+          "phase_shift": "off",
+          "bfactor": "micrograph"
+        },
+        "applied_terms": [
+          "bfactor"
+        ],
+        "families": {
+          "bfactor": {
+            "mode": "micrograph",
+            "z": 11.94,
+            "gain_nats": 8214.32,
+            "improved_share": 0.9583,
+            "applied": true
+          }
+        },
+        "heldout": {
+          "z": 11.94,
+          "gain_nats": 8214.32,
+          "micrographs": 24,
+          "improved_share": 0.9583,
+          "in_sample_nats": 8294.25
+        },
+        "values": {
+          "bfactor_a2": {
+            "median": -0.0,
+            "p05": -2.1255,
+            "p95": 5.0159
+          },
+          "scale": {
+            "median": 1.0,
+            "p05": 0.9255,
+            "p95": 1.0405
+          }
+        }
+      },
+      "astig_change_median_a": null,
+      "phase_shift_change_median_deg": null,
+      "particles": 5678,
+      "resolution_a": 2.79,
+      "resolution_interp_a": 2.78,
+      "fsc_band_4_2_95": {
+        "corrected": 0.5373,
+        "tight": 0.5475,
+        "loose": 0.3462,
+        "spherical": 0.1922,
+        "unmasked": 0.0947,
+        "corrected_relion": 0.5469,
+        "regularised": 0.6318,
+        "core": 0.6999,
+        "edge_shell": 0.3997
+      },
+      "score": {
+        "cc_mask": 0.7772,
+        "mm_fsc05_a": 2.823,
+        "mm_6_4": 0.9211,
+        "mm_4_2.95": 0.7813,
+        "mm_2.95_2.6": 0.4452,
+        "hand_mirrored": false
+      },
+      "ctfrefine_seconds": 104.1,
+      "refine_seconds": 201.6
+    },
+    "local": {
+      "given": {
+        "astigmatism": "micrograph",
+        "phase_shift": "micrograph"
+      },
+      "ctfrefine_job": 19,
+      "refine_job": 20,
+      "images": "on_the_fly",
+      "stacks_gb": null,
+      "applied": {
+        "tilt": true,
+        "trefoil": true,
+        "even": false,
+        "spherical": false,
+        "astig4": false,
+        "tetrafoil": false,
+        "mag": true
+      },
+      "beam_tilt_mrad": 0.061,
+      "groups": [
+        {
+          "group": 0,
+          "particles": 5678,
+          "tilt_x_mrad": -0.018,
+          "tilt_y_mrad": 0.059,
+          "tilt_gain_pct": 0.037,
+          "trefoil_rad": 0.053,
+          "trefoil_angle_deg": 40.8,
+          "trefoil_gain_pct": 0.005,
+          "name": "1"
+        }
+      ],
+      "mag_anisotropy_pct": 0.358,
+      "magnification": {
+        "matrix": [
+          [
+            1.0014,
+            0.0012
+          ],
+          [
+            0.00109,
+            0.99866
+          ]
+        ],
+        "anisotropy_pct": 0.358,
+        "axis_deg": 19.9,
+        "scale_pct": 0.003,
+        "gain_pct": 0.365
+      },
+      "spherical": {
+        "cs_error_mm": -0.081,
+        "rad": 0.285,
+        "gain_pct": 0.423
+      },
+      "cs_error_mm": -0.081,
+      "optics_fit_gain_pct": 0.3917,
+      "optics_heldout_gain_pct": 0.3919,
+      "optics_heldout_z": 14.7,
+      "apply_why": "the optics raise the fit by 0.392%, held out +0.3919% at t +14.30 on 23 df, one-sided p 3.1e-13 (<= 0.0013, the p of z 3; optics_apply heldout)",
+      "ctf_local": {
+        "settings": {
+          "astigmatism": "micrograph",
+          "phase_shift": "micrograph",
+          "bfactor": "micrograph"
+        },
+        "applied_terms": [
+          "defocus",
+          "astig_c",
+          "astig_s",
+          "phase",
+          "bfactor"
+        ],
+        "families": {
+          "astigmatism": {
+            "mode": "micrograph",
+            "z": 3.71,
+            "gain_nats": 439.88,
+            "improved_share": 0.8333,
+            "applied": true
+          },
+          "phase_shift": {
+            "mode": "micrograph",
+            "z": 6.66,
+            "gain_nats": 454.68,
+            "improved_share": 1.0,
+            "applied": true
+          },
+          "bfactor": {
+            "mode": "micrograph",
+            "z": 11.79,
+            "gain_nats": 8432.59,
+            "improved_share": 1.0,
+            "applied": true
+          }
+        },
+        "heldout": {
+          "z": 12.5,
+          "gain_nats": 9258.74,
+          "micrographs": 24,
+          "improved_share": 1.0,
+          "in_sample_nats": 9678.71
+        },
+        "values": {
+          "astig_change_a": {
+            "median": 9.2746,
+            "p05": 4.1929,
+            "p95": 17.971
+          },
+          "phase_deg": {
+            "median": -2.012,
+            "p05": -3.1564,
+            "p95": -1.4704
+          },
+          "bfactor_a2": {
+            "median": -0.0,
+            "p05": -2.2179,
+            "p95": 4.755
+          },
+          "scale": {
+            "median": 1.0,
+            "p05": 0.9252,
+            "p95": 1.0381
+          },
+          "defocus_change_a": {
+            "median": 8.1254,
+            "p05": 5.1935,
+            "p95": 13.1629
+          }
+        }
+      },
+      "astig_change_median_a": 9.2746,
+      "phase_shift_change_median_deg": -2.012,
+      "particles": 5678,
+      "resolution_a": 2.86,
+      "resolution_interp_a": 2.838,
+      "fsc_band_4_2_95": {
+        "corrected": 0.5296,
+        "tight": 0.5393,
+        "loose": 0.3437,
+        "spherical": 0.192,
+        "unmasked": 0.0944,
+        "corrected_relion": 0.5386,
+        "regularised": 0.6321,
+        "core": 0.6894,
+        "edge_shell": 0.3475
+      },
+      "score": {
+        "cc_mask": 0.7867,
+        "mm_fsc05_a": 2.834,
+        "mm_6_4": 0.9198,
+        "mm_4_2.95": 0.7809,
+        "mm_2.95_2.6": 0.4369,
+        "hand_mirrored": false
+      },
+      "ctfrefine_seconds": 107.0,
+      "refine_seconds": 197.4
+    },
+    "bfactor_off": {
+      "given": {
+        "bfactor": "off"
+      },
+      "ctfrefine_job": 21,
+      "refine_job": 22,
+      "images": "on_the_fly",
+      "stacks_gb": null,
+      "applied": {
+        "tilt": true,
+        "trefoil": true,
+        "even": false,
+        "spherical": false,
+        "astig4": false,
+        "tetrafoil": false,
+        "mag": true
+      },
+      "beam_tilt_mrad": 0.066,
+      "groups": [
+        {
+          "group": 0,
+          "particles": 5678,
+          "tilt_x_mrad": -0.017,
+          "tilt_y_mrad": 0.064,
+          "tilt_gain_pct": 0.038,
+          "trefoil_rad": 0.057,
+          "trefoil_angle_deg": 41.5,
+          "trefoil_gain_pct": 0.005,
+          "name": "1"
+        }
+      ],
+      "mag_anisotropy_pct": 0.379,
+      "magnification": {
+        "matrix": [
+          [
+            1.0014,
+            0.00128
+          ],
+          [
+            0.00117,
+            0.9985
+          ]
+        ],
+        "anisotropy_pct": 0.379,
+        "axis_deg": 20.1,
+        "scale_pct": -0.005,
+        "gain_pct": 0.377
+      },
+      "spherical": {
+        "cs_error_mm": -0.088,
+        "rad": 0.307,
+        "gain_pct": 0.418
+      },
+      "cs_error_mm": -0.088,
+      "optics_fit_gain_pct": 0.404,
+      "optics_heldout_gain_pct": 0.4046,
+      "optics_heldout_z": 14.97,
+      "apply_why": "the optics raise the fit by 0.404%, held out +0.4046% at t +14.38 on 23 df, one-sided p 2.7e-13 (<= 0.0013, the p of z 3; optics_apply heldout)",
+      "ctf_local": null,
+      "astig_change_median_a": null,
+      "phase_shift_change_median_deg": null,
+      "particles": 5678,
+      "resolution_a": 2.86,
+      "resolution_interp_a": 2.84,
+      "fsc_band_4_2_95": {
+        "corrected": 0.5335,
+        "tight": 0.5439,
+        "loose": 0.3441,
+        "spherical": 0.1914,
+        "unmasked": 0.0946,
+        "corrected_relion": 0.5431,
+        "regularised": 0.6272,
+        "core": 0.6964,
+        "edge_shell": 0.3972
+      },
+      "score": {
+        "cc_mask": 0.7808,
+        "mm_fsc05_a": 2.841,
+        "mm_6_4": 0.9211,
+        "mm_4_2.95": 0.7787,
+        "mm_2.95_2.6": 0.4269,
+        "hand_mirrored": false
+      },
+      "ctfrefine_seconds": 97.5,
+      "refine_seconds": 197.8
+    }
+  },
+  "relion": {
+    "version": "RELION version: 5.0.1-commit-f6d3ad",
+    "command": "<RELION project>/$ relion_ctf_refine --i particles.star --f pp/postprocess.star --o ctf/ --fit_beamtilt --kmin_tilt 30 --fit_aniso --kmin_mag 20 --j 8",
+    "export_job": 23,
+    "optics": [
+      {
+        "rlnOpticsGroupName": "opticsGroup1",
+        "rlnOpticsGroup": 1,
+        "rlnMagMat00": 1.001748,
+        "rlnMagMat01": 0.001419,
+        "rlnMagMat10": 0.001298,
+        "rlnMagMat11": 0.998536,
+        "rlnBeamTiltX": 0.016948,
+        "rlnBeamTiltY": -0.10706,
+        "tilt_mrad": 0.1084,
+        "anisotropy_pct": 0.4215
+      }
+    ],
+    "seconds": 114.6,
+    "input": "the base Refine3D's particles (ExportParticles, RELION format), half maps and mask; relion_postprocess for the FSC"
+  }
+}

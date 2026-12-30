@@ -166,27 +166,15 @@ weighted up. The reconstruction adds $o_p a_p x$ and $o_p a_p^2 w^2$, the weight
 a particle that fits poorly counts less instead of being cut out as `drop_frac` does. Both are written to the poses
 table (columns `particle_scale`, `particle_weight`), the summary (median, 5 - 95 % range, share clipped) and the
 figure particle_scale.png (histogram, scale against fit and against the particle's mean defocus). A
-**Subtomogram reconstruction** at these poses applies the scales and weights, so it remakes this job's map; a
+**Reconstruct subtomograms** at these poses applies the scales and weights, so it remakes this job's map; a
 refinement continued from these poses starts from them when `particle_scale` is on and does not use them when it is
 off. Subtomogram 3D classification and the tilt fits do not apply them; their logs say so. With
 `join_halves_a` the scales are fitted only in the shells finer than it, where each half set's reference is its own,
 and helical segments that the polarity vote turns keep the scale and weight they had.
 
-On the RELION 5 HIV-1 capsid tutorial at bin 1 (24,598 particles, C6, one refinement per setting from the same poses
-and settings), measured in RELION's FSC mask after alignment onto RELION's map and against the deposited model 5L93
-docked once into RELION's map:
-
-| Setting | Resolution (Å) | Half-map FSC, 4.5 - 3.5 Å | Map-model FSC, 4.5 - 3.5 Å | Map-model FSC, 6 - 4 Å |
-|---|---|---|---|---|
-| off | 4.11 | 0.089 | 0.224 | 0.454 |
-| `drop_frac` 0.2 | 4.05 | 0.123 | 0.255 | 0.487 |
-| `particle_scale` | 3.87 | 0.224 | 0.342 | 0.576 |
-| `particle_scale` + `particle_weight` fit | 3.81 | 0.244 | 0.350 | 0.583 |
-
-The scales were bimodal in each of the five tilt series: a group with low fits near 0.8 and a group with high fits
-near 2.2 (5th, 50th and 95th percentiles 0.62, 1.00 and 2.55; rank correlation with the fit 0.85). The weights added
-little to the scales (mean weight 0.87). The scales cost about 23 % more time per refinement. Both settings are off
-by default, as they have been measured on this one data set only.
+Both settings are off by default: on the HIV-1 capsid data of the RELION 5 tutorial (EMPIAR-10164) at bin 1 the scales
+raised the map-model FSC against 5L93 more than `drop_frac` did and the weights added little to them, but the settings
+have been tried on this one data set only, and the scales add time to every refinement.
 
 ### Pose marginalisation
 
@@ -216,16 +204,17 @@ origin carried on. With `step_rule` heldout, with `subpixel_rotation` and the me
 refinement (whose axial wrap moves the poses after every search), the job refuses `marginalize`; an iteration that `align_lo_a` holds has no posterior, and its reconstruction inserts the images at the
 kept poses.
 
-On 36 simulated particles with noise 25 times the signal, started at their true poses with a 2° step (the posterior's
-standard deviation on the grid 1.5°): the hard search ends 6.7° from the truth (median, in each half set's frame),
-the whole-grid posterior with its mean carried on 1.3°, with the best grid point carried on 5.3°, with a support of
-4 rotations 4.0°. Only the whole grid with the mean both reconstructs from the posterior and keeps the pose at its
-centre.
+On simulated particles with noise 25 times the signal, started at their true poses with a 2° step (the posterior's
+standard deviation on the grid between 1° and 2°): the hard search ends more than 4° from the truth (median, in each
+half set's frame), the whole-grid posterior with its mean carried on within 2°, and the best grid point carried on or
+a support of 4 rotations more than twice as far as the mean (measured by
+tests/test_tomo_refine_marginal.py::test_noisy_true_start_kept_by_marginalisation). Only the whole grid with the mean
+both reconstructs from the posterior and keeps the pose at its centre.
 
 On real data it did not help. On HIV CA (EMPIAR-10164), where the
-refinement from 8 Å still improves the poses, the mean moved them less than the hard search (median 0.38 against
-0.57°) and lost (mean FSC 4.5-3.5 Å in RELION's mask 0.175 against 0.196), while the best grid point carried on gained
-a little (0.204). The shrinkage of the mean towards the grid's centre is what keeps the phantom's poses and what holds
+refinement from 8 Å still improves the poses, the mean lost (mean FSC 4.5-3.5 Å in RELION's mask 0.175 against 0.196
+for the hard search), while the best grid point carried on gained a little (0.204;
+[record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomorefine-marginalize.md)). The shrinkage of the mean towards the grid's centre is what keeps the phantom's poses and what holds
 back HIV's; the setting stays off.
 
 ## A worked example
@@ -261,9 +250,9 @@ TomoRefine3D:
    and low-passed to `res_start_a`, the same for both halves; without one, the half maps at the current poses. The
    reference's contrast follows the convention, not $a$: maps and the stacks of [[tomoextract]] (with `invert` on) have
    the matter white, so the reference is used as it is; `invert_reference` turns a reference with the matter dark. At
-   the picks' poses $a$ cannot decide the sign: on the 24,447 sphere picks of the RELION 5 tutorial data (EMPIAR-10164)
-   it was +2.4 standard errors at 1,000 particles and changed sign between runs at 300, and the inverted start converged
-   to a map anti-correlated with EMD-4015. A scale three standard errors against the sign used is reported as a warning.
+   the picks' poses $a$ cannot decide the sign: on the sphere picks of the RELION 5 tutorial data (EMPIAR-10164)
+   it changed sign between runs on a few hundred particles, and an inverted start converged to a map anti-correlated
+   with EMD-4015. A scale three standard errors against the sign used is reported as a warning.
 3. **Each iteration**:
    1. references from the half maps. With `ref_denmod` each half's alignment reference is density-modified from that
       half's own data once the resolution is finer than `ref_denmod_from_a` (the estimator of [[refine3d]], with the
@@ -330,10 +319,10 @@ and the origin grid, the 2.2-pixel floor of the alignment resolution and the loc
 size. The last reconstruction, whose FSC is reported and whose maps are written, is made on the stacks' box. A
 measurement on the working box would depend on that box: the half maps of the stacks' box hold noise up to its Nyquist,
 which the box's real-space edge spreads into every shell, so their unmasked FSC is lower, and the corrected masked FSC
-takes its randomisation shells from the unmasked FSC. On a simulated set at 3 Å per pixel (crop 224) and the same poses,
-the masked FSC of a 108-pixel box agreed with the stacks' box within 0.03 per shell, but the corrected FSC differed by
-up to 0.3 at one shell. The summary's `working_box` lists the box of every reconstruction. A field of view of 481 Å (224
-pixels of 2.149 Å) at 13.4 Å iterates at 162 px (2.97 Å per pixel) instead of 224. A `max_res_a` above 0 fixes the
+takes its randomisation shells from the unmasked FSC. At the same poses the masked FSC of a small working box can agree with the stacks'
+box while the corrected FSC differs at single shells. The summary's `working_box` lists the box of every reconstruction. A field of view of 481 Å (224
+pixels of 2.149 Å) at 13.4 Å iterates at 162 px (2.97 Å per pixel) instead of 224
+(tests/test_tomo_auto_box.py::test_auto_box_numbers). A `max_res_a` above 0 fixes the
 working box for the whole run at Nyquist there, and the maps are written at that pixel size; `box_mode` full keeps the
 stacks' box throughout.
 
@@ -430,7 +419,7 @@ TomoRefine3D:
 | `global_cone_deg` | 30 | Global search: axis directions within this angle of the current axis. |
 | `global_offset_a` | 0 | Global search: origins within this distance (Å) of the starting origin; 0: two origin steps of a quarter of the alignment band's resolution. |
 | `join_halves_a` | 0 | Below this resolution (Å) both halves align against their average (0: never). |
-| `denovo_starts` | 1 | From picks without orientations (`global_iters` > 0, no reference): this many short starts on a subset of the particles, the one whose half maps agree best above `join_halves_a` starts the run on all particles; 1: one start. |
+| `denovo_starts` | 1 | From picks without orientations (`global_iters` > 0, no reference): this many short starts on a subset of the particles, each half set goes on from the start its own particles fit best above `join_halves_a` in the run on all particles; 1: one start. |
 | `denovo_particles` | 5000 | Particles of each de novo start (one random subset, the same for every start; at most the particles divided by `denovo_starts`). |
 | `seed` | 0 | The de novo starts' particle subset and in-plane start angles. |
 | `half_start` | off | Each half set starts from its own half map of the reference job (a continued refinement stays gold standard). |
@@ -457,10 +446,10 @@ TomoRefine3D:
 | `drop_frac` | 0 | Share of each series' worst-fitting particles left out of the reconstructions. |
 | `particle_scale` | off | One amplitude scale $a_p$ per particle, shared by its tilts, fitted after every search and used in the score and the reconstruction (below). |
 | `particle_weight` | off | fit: each particle's reconstruction weight a logistic of its fit's robust $z$ within its series and half set (a soft `drop_frac`). |
-| `ref_denmod` | on | Each half's alignment reference density-modified from that half's own data (its noise from two groups of its own particles at the level the two halves' FSC gives; [[refine3d]]); not in helical refinements. On EMPIAR-10164 at bin 1 (HIV-1 capsid, C6, 21,346 particles, RELION's alignment mask, from the same start), the map-model FSC against PDB 5L93 between 4.5 and 3.5 Å was 0.504 with it and 0.467 in a separate refinement without it. |
+| `ref_denmod` | on | Each half's alignment reference density-modified from that half's own data (its noise from two groups of its own particles at the level the two halves' FSC gives; [[refine3d]]); not in helical refinements. On EMPIAR-10164 at bin 1 (HIV-1 capsid, C6, 21,346 particles, RELION's alignment mask, from the same start), the map-model FSC against PDB 5L93 between 4.5 and 3.5 Å was 0.506 with it and 0.469 without it ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/fscadd-rerun.md)). |
 | `ref_denmod_from_a` | 6.0 | ... once the refinement is finer than this (Å). |
-| `local_reg` | off | Local regularisation of the references below 15 Å ([[localreg]]); not in helical refinements. On EMPIAR-10164 at bin 1 (as for `ref_denmod`, one refinement) it raised the map-model FSC from 0.467 to 0.482 on its own. |
-| `wiener` | 0 | Above 0: half maps solved with the previous FSC as the regulariser (1 = as published, Scheres 2012a). On EMPIAR-10164 the map-model FSC fell (0.467 to 0.373) while the half-map FSC read Nyquist. |
+| `local_reg` | off | Local regularisation of the references below 15 Å ([[localreg]]); not in helical refinements. |
+| `wiener` | 0 | Above 0: half maps solved with the previous FSC as the regulariser (1 = as published, Scheres 2012a). It can drive the half-map FSC towards Nyquist without a better map: judge it by the map-model FSC. |
 | `duplicate_distance_a` | 0 | Of centres closer than this (Å) in one series only the best-fitting is used and passed on; 0: 0.15 × the diameter, or half the particles' spacing on their spheres, surfaces or filaments when that is less. |
 | `invert_reference` | off | The reference has the matter dark; its contrast is turned. |
 | `keep_duplicates` | off | Keep the duplicates (counted and logged); pairs in different half sets inflate the FSC. |
@@ -473,7 +462,8 @@ TomoRefine3D:
 | `gpus` | auto | The GPU the queue runs it on. |
 
 TomoReconstructParticle has `sym`, `max_res_a`, `diameter_a`, `mask`, `classes`, `keep_duplicates`, `scratch` and `gpus`
-with the same meaning and defaults, and the helical settings below except those of the refinement.
+with the same meaning and defaults (its `mask` auto is made once from the map, widened when it would cut the particle,
+and is the tube mask at a helical refinement's poses), and the helical settings below except those of the refinement.
 
 Helical settings (both jobs unless stated):
 
@@ -487,7 +477,7 @@ Helical settings (both jobs unless stated):
 | `helical_inner_a` | 0 | Inner diameter (Å) of a hollow tube's lumen, left out of the masks. |
 | `helical_search` | off | Refine rise and twist, each half on its own map, within the bounds below. |
 | `helical_rise_min_a`, `helical_rise_max_a` | 0, 0 | Rise bounds (Å); 0: the start's rise ±3 %. |
-| `helical_twist_min_deg`, `helical_twist_max_deg` | 0, 0 | Twist bounds (°); 0: the start's twist ±3°. |
+| `helical_twist_min_deg`, `helical_twist_max_deg` | 0, 0 | Twist bounds (°); 0: the start's twist ±3°. With one bound given, the other at 0 is 3° from the twist but never beyond 0°. |
 | `helical_search_rise_frac` | 0.02 | Each search's window about the last rise (fraction). |
 | `helical_search_twist_deg` | 1.0 | Each search's window about the last twist (°). |
 | `helical_axis_fit` | on | Fit the map's helical axis before the screw is first imposed. |
@@ -506,14 +496,18 @@ Helical settings (both jobs unless stated):
   by phase randomisation (Chen et al. 2013), at the 0.143 threshold (Rosenthal and Henderson 2003; [[fsc]]); the report
   also gives the sphere and unmasked values. Judge changes with one fixed mask: the automatic mask changes from run to run, and a difference of a shell
   can come from the mask alone.
-- **A measured comparison.** On EMPIAR-10164 (HIV-1 capsid, C6, 21,346 particles at bin 1 after duplicate removal), the
-  chain of refinement, two rounds of per-tilt CTF and shift fits ([[tomoctfrefine]]) and refinement with `ref_denmod`
-  reached 3.51 Å in the tutorial's FSC mask (mask_fsc.mrc); RELION 5's final map from the tutorial, measured in the
-  same mask by the same interpolated crossing, reads 3.28 Å (the tutorial reports 3.32 Å). RELION's chain includes
-  per-particle motion; Tilt alignment polishing's `motion` changed this map by less than 0.01 Å.
-- **Duplicates across halves inflate the FSC.** In the tutorial's particle set before its duplicate removal (30,596
-  particles), 31.8 % of the particles lay within 30 Å of a particle of the other half set; refined without removing
-  them, the corrected FSC stayed at 0.15 to 0.2 between 3.3 and 2.8 Å, beyond the true resolution. Heed the cross-half
+- **A measured comparison.** On the HIV-1 capsid data of the RELION 5 tutorial (EMPIAR-10164, C6), the workflow from
+  the movies with Celeris's own sphere picks and the shipped preset (two runs, per-particle motion on, its default) gave
+  final half maps of 3.37 Å in both runs (3.327 and 3.338 Å with the 0.143 crossing interpolated; 28,808 and 28,777
+  particles) in relion_postprocess of RELION 5.0.1 with the tutorial's FSC mask, one Fourier shell coarser than the
+  tutorial's final RELION 5 map measured the same way (3.32 Å; 3.300 Å interpolated; 9,038 particles). With PDB 5L93
+  docked once into the deposited RELION 5 map (EMD-50672), the map-model FSC 0.5 lay at 3.98 Å in both runs against
+  4.01 Å for EMD-50672 ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-public-2026-12.md)).
+  On 21,346 particles, Tilt alignment polishing's `motion` changed the refined map by less than 0.01 Å (3.364 to
+  3.358 Å; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomoctfrefine-measured.md)).
+- **Duplicates across halves inflate the FSC.** In the tutorial's particle set before its duplicate removal, about a
+  third of the particles lay within 30 Å of a particle of the other half set; refined without removing them, the
+  corrected FSC stayed above the threshold beyond the true resolution. Heed the cross-half
   warning.
 - **Objects split between the halves.** Segments of one filament overlap, and particles on one vesicle share its
   membrane: [[tomopick]] keeps each filament or sphere in one half set. The report counts the objects with particles in

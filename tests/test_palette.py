@@ -21,7 +21,7 @@ def _src(name):
         return f.read()
 
 
-@pytest.mark.parametrize("name, const", [("volume.js", "MAPCOLORS"), ("latentgeom.js", "CAT"), ("modeloverlay.js", "CHAIN")])
+@pytest.mark.parametrize("name, const", [("volsettings.js", "MAPCOLORS"), ("latentgeom.js", "CAT"), ("modeloverlay.js", "CHAIN")])
 def test_lists_in_the_viewers(name, const):
     m = re.search(rf"const {const} = \[([^\]]*)\]", _src(name))
     assert [c.lower() for c in re.findall(r"#[0-9a-fA-F]{6}", m.group(1))][:8] == SERIES      # (two more for class / chain 9 and 10)

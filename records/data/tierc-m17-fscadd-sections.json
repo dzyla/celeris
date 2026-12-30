@@ -1,0 +1,1145 @@
+{
+  "record": "tierc-m17-fscadd-sections",
+  "commit": "44a067e5b",
+  "scripts": [
+    "<paper campaign>/tierc/fa.sh",
+    "<paper campaign>/tierc/fa_rerun.py",
+    "scripts/csbench_celeris.py",
+    "scripts/csbench_score.py",
+    "scripts/soft_insert_eval.py",
+    "<development scripts>/subtract_eval.py"
+  ],
+  "gpus": {
+    "bgal_t20s": "NVIDIA RTX 4500 Ada Generation",
+    "hcn1_cb1": "NVIDIA RTX PRO 4500 Blackwell",
+    "hiv_inx6": "NVIDIA RTX A5000",
+    "subtraction": "one GPU of a node with RTX 2080 Ti / TITAN RTX cards"
+  },
+  "times_note": "each on / off pair ran on one GPU, one after the other; times are Refine3D / TomoRefine3D seconds from the job summaries",
+  "presets": {
+    "bgal_hr_nord": {
+      "config": {
+        "name": "bgal_hr_nord",
+        "sym": "D2",
+        "band": [
+          4.0,
+          3.0
+        ],
+        "reference": "cryoSPARC NU J59",
+        "replaced": {
+          "old": "Celeris High resolution median",
+          "new": "Celeris hr t44 nord",
+          "job": "009_refine3d_cs_hr_t44nord"
+        }
+      },
+      "maps": {
+        "cryoSPARC NU J59": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.034,
+          "res_05_a": 3.54,
+          "res_unmasked_a": 3.982,
+          "b_auto": -62.1,
+          "res_0143_interp_a": 3.013,
+          "fsc_band_mean": 0.419,
+          "cfar": 0.687,
+          "sphericity": 0.968,
+          "dock": {
+            "cc": 0.7929,
+            "seconds": 7.9
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.651,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6177,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.14,
+            "map_model_band_mean": 0.651,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6176
+          }
+        },
+        "Celeris hr t44 nord": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.0,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9686,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.034,
+          "res_05_a": 3.793,
+          "res_unmasked_a": 3.793,
+          "b_auto": -62.5,
+          "res_0143_interp_a": 3.011,
+          "fsc_band_mean": 0.4151,
+          "cfar": 0.731,
+          "sphericity": 0.967,
+          "dock": {
+            "cc": 0.8015,
+            "seconds": 7.1
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 3.93,
+          "map_model_band_mean": 0.656,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6242,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 3.93,
+            "map_model_band_mean": 0.6564,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6246
+          }
+        }
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7934,
+        "res_a": 3.03
+      }
+    },
+    "bgal_hr": {
+      "config": {
+        "name": "bgal_hr",
+        "sym": "D2",
+        "band": [
+          4.0,
+          3.0
+        ],
+        "reference": "cryoSPARC NU J59",
+        "replaced": {
+          "old": "Celeris High resolution median",
+          "new": "Celeris hr t44",
+          "job": "008_refine3d_cs_hr_t44"
+        }
+      },
+      "maps": {
+        "cryoSPARC NU J59": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.034,
+          "res_05_a": 3.54,
+          "res_unmasked_a": 3.982,
+          "b_auto": -62.1,
+          "res_0143_interp_a": 3.013,
+          "fsc_band_mean": 0.419,
+          "cfar": 0.687,
+          "sphericity": 0.969,
+          "dock": {
+            "cc": 0.7932,
+            "seconds": 7.7
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6511,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6177,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.14,
+            "map_model_band_mean": 0.6508,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6174
+          }
+        },
+        "Celeris hr t44": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.0,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9688,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.006,
+          "res_05_a": 3.748,
+          "res_unmasked_a": 3.748,
+          "b_auto": -62.3,
+          "res_0143_interp_a": 2.98,
+          "fsc_band_mean": 0.4251,
+          "cfar": 0.726,
+          "sphericity": 0.968,
+          "dock": {
+            "cc": 0.8001,
+            "seconds": 7.3
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 3.93,
+          "map_model_band_mean": 0.6604,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6288,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 3.93,
+            "map_model_band_mean": 0.6619,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6303
+          }
+        }
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7932,
+        "res_a": 3.02
+      }
+    },
+    "cb1_mf_nord": {
+      "config": {
+        "name": "cb1_mf_nord",
+        "sym": "C1",
+        "band": [
+          4.5,
+          3.6
+        ],
+        "reference": "cryoSPARC NU J79",
+        "replaced": {
+          "old": "Celeris Membrane or flexible 008",
+          "new": "Celeris mf t44 nord",
+          "job": "009_refine3d_cs_mf_t44nord"
+        }
+      },
+      "maps": {
+        "cryoSPARC NU J79": {
+          "box": 240,
+          "apix": 1.031999945640564,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.87,
+          "res_05_a": 4.345,
+          "res_unmasked_a": 4.345,
+          "b_auto": -138.8,
+          "res_0143_interp_a": 3.837,
+          "fsc_band_mean": 0.2776,
+          "cfar": 0.115,
+          "sphericity": 0.932,
+          "dock": {
+            "cc": 0.7161,
+            "seconds": 3.9
+          },
+          "map_model_masked_05_a": 4.06,
+          "map_model_05_a": 4.59,
+          "map_model_band_mean": 0.4863,
+          "map_model_common_mask_05_a": 61.92,
+          "map_model_band_mean_common_mask": 0.4148,
+          "dock_once": {
+            "map_model_masked_05_a": 4.06,
+            "map_model_05_a": 4.59,
+            "map_model_band_mean": 0.4865,
+            "map_model_common_mask_05_a": 61.92,
+            "map_model_band_mean_common_mask": 0.4149
+          }
+        },
+        "Celeris mf t44 nord": {
+          "box": 240,
+          "apix": 1.031999945640564,
+          "align_angle_deg": 0.926,
+          "align_shift_a": [
+            0.29,
+            0.07,
+            -0.05
+          ],
+          "flipped": false,
+          "align_score": 0.9189,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.697,
+          "res_05_a": 4.198,
+          "res_unmasked_a": 4.198,
+          "b_auto": -84.2,
+          "res_0143_interp_a": 3.665,
+          "fsc_band_mean": 0.3369,
+          "cfar": 0.103,
+          "sphericity": 0.93,
+          "dock": {
+            "cc": 0.6903,
+            "seconds": 4.1
+          },
+          "map_model_masked_05_a": 3.81,
+          "map_model_05_a": 4.35,
+          "map_model_band_mean": 0.602,
+          "map_model_common_mask_05_a": 49.54,
+          "map_model_band_mean_common_mask": 0.525,
+          "dock_once": {
+            "map_model_masked_05_a": 3.81,
+            "map_model_05_a": 4.42,
+            "map_model_band_mean": 0.6005,
+            "map_model_common_mask_05_a": 49.54,
+            "map_model_band_mean_common_mask": 0.5239
+          }
+        }
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.717,
+        "res_a": 3.78
+      }
+    },
+    "cb1_mf": {
+      "config": {
+        "name": "cb1_mf",
+        "sym": "C1",
+        "band": [
+          4.5,
+          3.6
+        ],
+        "reference": "cryoSPARC NU J79",
+        "replaced": {
+          "old": "Celeris Membrane or flexible 008",
+          "new": "Celeris mf t44",
+          "job": "008_refine3d_cs_mf_t44"
+        }
+      },
+      "maps": {
+        "cryoSPARC NU J79": {
+          "box": 240,
+          "apix": 1.031999945640564,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.87,
+          "res_05_a": 4.345,
+          "res_unmasked_a": 4.345,
+          "b_auto": -138.8,
+          "res_0143_interp_a": 3.837,
+          "fsc_band_mean": 0.2776,
+          "cfar": 0.115,
+          "sphericity": 0.933,
+          "dock": {
+            "cc": 0.717,
+            "seconds": 3.9
+          },
+          "map_model_masked_05_a": 4.06,
+          "map_model_05_a": 4.59,
+          "map_model_band_mean": 0.4863,
+          "map_model_common_mask_05_a": 61.92,
+          "map_model_band_mean_common_mask": 0.4148,
+          "dock_once": {
+            "map_model_masked_05_a": 4.06,
+            "map_model_05_a": 4.59,
+            "map_model_band_mean": 0.4863,
+            "map_model_common_mask_05_a": 61.92,
+            "map_model_band_mean_common_mask": 0.4148
+          }
+        },
+        "Celeris mf t44": {
+          "box": 240,
+          "apix": 1.031999945640564,
+          "align_angle_deg": 0.876,
+          "align_shift_a": [
+            0.08,
+            -0.14,
+            0.2
+          ],
+          "flipped": false,
+          "align_score": 0.9173,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.642,
+          "res_05_a": 4.198,
+          "res_unmasked_a": 4.128,
+          "b_auto": -82.4,
+          "res_0143_interp_a": 3.622,
+          "fsc_band_mean": 0.3732,
+          "cfar": 0.224,
+          "sphericity": 0.97,
+          "dock": {
+            "cc": 0.6941,
+            "seconds": 4.0
+          },
+          "map_model_masked_05_a": 3.75,
+          "map_model_05_a": 4.35,
+          "map_model_band_mean": 0.633,
+          "map_model_common_mask_05_a": 3.93,
+          "map_model_band_mean_common_mask": 0.5588,
+          "dock_once": {
+            "map_model_masked_05_a": 3.75,
+            "map_model_05_a": 4.35,
+            "map_model_band_mean": 0.6309,
+            "map_model_common_mask_05_a": 49.54,
+            "map_model_band_mean_common_mask": 0.557
+          }
+        }
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7181,
+        "res_a": 3.76
+      }
+    },
+    "hcn1_mf_nord": {
+      "config": {
+        "name": "hcn1_mf_nord",
+        "sym": "C4",
+        "band": [
+          4.5,
+          3.6
+        ],
+        "reference": "cryoSPARC NU J41",
+        "replaced": {
+          "old": "Celeris Membrane-or-flexible median",
+          "new": "Celeris mf t44 nord",
+          "job": "009_refine3d_cs_mf_t44nord"
+        }
+      },
+      "maps": {
+        "cryoSPARC NU J41": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.739,
+          "res_05_a": 4.267,
+          "res_unmasked_a": 4.267,
+          "b_auto": -145.7,
+          "res_0143_interp_a": 3.724,
+          "fsc_band_mean": 0.3402,
+          "cfar": 0.84,
+          "sphericity": 0.965,
+          "dock": {
+            "cc": 0.635,
+            "seconds": 4.7
+          },
+          "map_model_masked_05_a": 3.7,
+          "map_model_05_a": 4.27,
+          "map_model_band_mean": 0.6795,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.6089,
+          "dock_once": {
+            "map_model_masked_05_a": 3.7,
+            "map_model_05_a": 4.27,
+            "map_model_band_mean": 0.6797,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.6091
+          }
+        },
+        "Celeris mf t44 nord": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.618,
+          "align_shift_a": [
+            -0.02,
+            -0.01,
+            0.12
+          ],
+          "flipped": false,
+          "align_score": 0.9812,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.698,
+          "res_05_a": 4.267,
+          "res_unmasked_a": 4.109,
+          "b_auto": -99.6,
+          "res_0143_interp_a": 3.686,
+          "fsc_band_mean": 0.3344,
+          "cfar": 0.781,
+          "sphericity": 0.977,
+          "dock": {
+            "cc": 0.5759,
+            "seconds": 4.5
+          },
+          "map_model_masked_05_a": 3.7,
+          "map_model_05_a": 4.16,
+          "map_model_band_mean": 0.6783,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.6092,
+          "dock_once": {
+            "map_model_masked_05_a": 3.7,
+            "map_model_05_a": 4.21,
+            "map_model_band_mean": 0.672,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.6047
+          }
+        }
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.6336,
+        "res_a": 3.72
+      }
+    },
+    "hcn1_mf": {
+      "config": {
+        "name": "hcn1_mf",
+        "sym": "C4",
+        "band": [
+          4.5,
+          3.6
+        ],
+        "reference": "cryoSPARC NU J41",
+        "replaced": {
+          "old": "Celeris Membrane-or-flexible median",
+          "new": "Celeris mf t44",
+          "job": "008_refine3d_cs_mf_t44"
+        }
+      },
+      "maps": {
+        "cryoSPARC NU J41": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.739,
+          "res_05_a": 4.267,
+          "res_unmasked_a": 4.267,
+          "b_auto": -145.7,
+          "res_0143_interp_a": 3.724,
+          "fsc_band_mean": 0.3402,
+          "cfar": 0.84,
+          "sphericity": 0.966,
+          "dock": {
+            "cc": 0.6415,
+            "seconds": 4.7
+          },
+          "map_model_masked_05_a": 3.7,
+          "map_model_05_a": 4.27,
+          "map_model_band_mean": 0.6796,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.6091,
+          "dock_once": {
+            "map_model_masked_05_a": 3.7,
+            "map_model_05_a": 4.27,
+            "map_model_band_mean": 0.6798,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.6092
+          }
+        },
+        "Celeris mf t44": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.657,
+          "align_shift_a": [
+            0.02,
+            0.02,
+            0.1
+          ],
+          "flipped": false,
+          "align_score": 0.9802,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.657,
+          "res_05_a": 4.213,
+          "res_unmasked_a": 4.059,
+          "b_auto": -92.4,
+          "res_0143_interp_a": 3.632,
+          "fsc_band_mean": 0.3919,
+          "cfar": 0.795,
+          "sphericity": 0.983,
+          "dock": {
+            "cc": 0.5596,
+            "seconds": 4.7
+          },
+          "map_model_masked_05_a": 3.62,
+          "map_model_05_a": 4.16,
+          "map_model_band_mean": 0.7043,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.645,
+          "dock_once": {
+            "map_model_masked_05_a": 3.62,
+            "map_model_05_a": 4.16,
+            "map_model_band_mean": 0.699,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.6413
+          }
+        }
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.6392,
+        "res_a": 3.7
+      }
+    },
+    "t20s_hr_nord": {
+      "config": {
+        "name": "t20s_hr_nord",
+        "sym": "D7",
+        "band": [
+          3.6,
+          2.9
+        ],
+        "reference": "Celeris hr t44 nord",
+        "replaced": {
+          "old": "Celeris High resolution median",
+          "new": "Celeris hr t44 nord",
+          "job": "009_refine3d_cs_hr_t44nord"
+        }
+      },
+      "maps": {
+        "Celeris hr t44 nord": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.104,
+          "res_05_a": 3.412,
+          "res_unmasked_a": 3.381,
+          "b_auto": -89.7,
+          "res_0143_interp_a": 3.087,
+          "fsc_band_mean": 0.3142,
+          "cfar": 0.732,
+          "sphericity": 0.993,
+          "dock": {
+            "cc": 0.7268,
+            "seconds": 8.3
+          },
+          "map_model_masked_05_a": 3.44,
+          "map_model_05_a": 3.83,
+          "map_model_band_mean": 0.3839,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3429,
+          "dock_once": {
+            "map_model_masked_05_a": 3.44,
+            "map_model_05_a": 3.83,
+            "map_model_band_mean": 0.3847,
+            "map_model_common_mask_05_a": 3.54,
+            "map_model_band_mean_common_mask": 0.3435
+          }
+        },
+        "cryoSPARC NU J77": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "align_angle_deg": 179.978,
+          "align_shift_a": [
+            -0.0,
+            0.0,
+            -0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9933,
+          "grid_residual_deg": 0.028,
+          "score_grid": 0.9637,
+          "score_refined": 0.96361,
+          "nearest_grid_rotation": [
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              -1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ]
+          ],
+          "moved": "grid rotation (exact)",
+          "align_R": [
+            [
+              -0.0003391,
+              -1.0,
+              8.33e-05
+            ],
+            [
+              -0.9999999,
+              0.0003391,
+              0.0004346
+            ],
+            [
+              -0.0004347,
+              -8.31e-05,
+              -0.9999999
+            ]
+          ],
+          "align_t_px": [
+            -0.0028,
+            0.0005,
+            -0.0007
+          ],
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.13,
+          "res_05_a": 3.474,
+          "res_unmasked_a": 3.677,
+          "b_auto": -86.6,
+          "res_0143_interp_a": 3.121,
+          "fsc_band_mean": 0.2625,
+          "cfar": 0.738,
+          "sphericity": 0.994,
+          "dock": {
+            "cc": 0.728,
+            "seconds": 7.9
+          },
+          "map_model_masked_05_a": 3.35,
+          "map_model_05_a": 4.12,
+          "map_model_band_mean": 0.3858,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3249,
+          "dock_once": {
+            "map_model_masked_05_a": 3.35,
+            "map_model_05_a": 4.12,
+            "map_model_band_mean": 0.3857,
+            "map_model_common_mask_05_a": 3.54,
+            "map_model_band_mean_common_mask": 0.3248
+          }
+        }
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7271,
+        "res_a": 3.12
+      }
+    },
+    "t20s_hr": {
+      "config": {
+        "name": "t20s_hr",
+        "sym": "D7",
+        "band": [
+          3.6,
+          2.9
+        ],
+        "reference": "Celeris hr t44",
+        "replaced": {
+          "old": "Celeris High resolution median",
+          "new": "Celeris hr t44",
+          "job": "008_refine3d_cs_hr_t44"
+        }
+      },
+      "maps": {
+        "Celeris hr t44": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.104,
+          "res_05_a": 3.412,
+          "res_unmasked_a": 3.381,
+          "b_auto": -89.0,
+          "res_0143_interp_a": 3.08,
+          "fsc_band_mean": 0.3253,
+          "cfar": 0.73,
+          "sphericity": 0.992,
+          "dock": {
+            "cc": 0.7269,
+            "seconds": 8.3
+          },
+          "map_model_masked_05_a": 3.44,
+          "map_model_05_a": 3.83,
+          "map_model_band_mean": 0.391,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3504,
+          "dock_once": {
+            "map_model_masked_05_a": 3.44,
+            "map_model_05_a": 3.83,
+            "map_model_band_mean": 0.392,
+            "map_model_common_mask_05_a": 3.51,
+            "map_model_band_mean_common_mask": 0.3512
+          }
+        },
+        "cryoSPARC NU J77": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "align_angle_deg": 179.978,
+          "align_shift_a": [
+            -0.0,
+            0.0,
+            -0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9933,
+          "grid_residual_deg": 0.028,
+          "score_grid": 0.96373,
+          "score_refined": 0.96363,
+          "nearest_grid_rotation": [
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              -1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ]
+          ],
+          "moved": "grid rotation (exact)",
+          "align_R": [
+            [
+              -0.0003391,
+              -1.0,
+              8.33e-05
+            ],
+            [
+              -0.9999999,
+              0.0003391,
+              0.0004346
+            ],
+            [
+              -0.0004347,
+              -8.31e-05,
+              -0.9999999
+            ]
+          ],
+          "align_t_px": [
+            -0.0029,
+            0.0005,
+            -0.0007
+          ],
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.13,
+          "res_05_a": 3.474,
+          "res_unmasked_a": 3.677,
+          "b_auto": -86.6,
+          "res_0143_interp_a": 3.121,
+          "fsc_band_mean": 0.2625,
+          "cfar": 0.738,
+          "sphericity": 0.994,
+          "dock": {
+            "cc": 0.7284,
+            "seconds": 8.4
+          },
+          "map_model_masked_05_a": 3.35,
+          "map_model_05_a": 4.12,
+          "map_model_band_mean": 0.3859,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3249,
+          "dock_once": {
+            "map_model_masked_05_a": 3.35,
+            "map_model_05_a": 4.12,
+            "map_model_band_mean": 0.3858,
+            "map_model_common_mask_05_a": 3.54,
+            "map_model_band_mean_common_mask": 0.3248
+          }
+        }
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7275,
+        "res_a": 3.12
+      }
+    }
+  },
+  "lr": [
+    {
+      "job": 8,
+      "label": "cs_mf_t44",
+      "apix": 1.032,
+      "box": 240,
+      "cc_mask": 0.7446,
+      "mm_fsc05_a": 3.726,
+      "mm_4.5_3.6": 0.6256,
+      "mm_6_4.5": 0.7821,
+      "cm_fsc05_a": 3.864,
+      "half_cm_143_a": 3.597,
+      "cm_4.5_3.6": 0.5682,
+      "half_cm_4.5_3.6": 0.3953,
+      "cm_6_4.5": 0.7751,
+      "half_cm_6_4.5": 0.8115
+    },
+    {
+      "job": 10,
+      "label": "cs_mf_t44lroff",
+      "apix": 1.032,
+      "box": 240,
+      "cc_mask": 0.7468,
+      "mm_fsc05_a": 3.789,
+      "mm_4.5_3.6": 0.602,
+      "mm_6_4.5": 0.7805,
+      "cm_fsc05_a": 43.25,
+      "half_cm_143_a": 3.635,
+      "cm_4.5_3.6": 0.5369,
+      "half_cm_4.5_3.6": 0.3187,
+      "cm_6_4.5": 0.7583,
+      "half_cm_6_4.5": 0.7175
+    },
+    {
+      "job": 9,
+      "label": "cs_mf_t44nord",
+      "apix": 1.032,
+      "box": 240,
+      "cc_mask": 0.7383,
+      "mm_fsc05_a": 3.771,
+      "mm_4.5_3.6": 0.5966,
+      "mm_6_4.5": 0.7625,
+      "cm_fsc05_a": 3.935,
+      "half_cm_143_a": 3.626,
+      "cm_4.5_3.6": 0.5363,
+      "half_cm_4.5_3.6": 0.3599,
+      "cm_6_4.5": 0.7538,
+      "half_cm_6_4.5": 0.784
+    }
+  ],
+  "hiv": [
+    {
+      "job": "102_tomorefine3d_t44_on",
+      "seconds": 1133.8,
+      "res_job": 3.6,
+      "half_relmask_143": 3.503,
+      "half_band_45_35": 0.4426,
+      "mm_modelmask_05": 3.983,
+      "mm_modelmask_band_45_35": 0.5042,
+      "mm_modelmask_band_6_4": 0.6702,
+      "mm_relmask_band_45_35": 0.4792,
+      "mm_relmask_band_6_4": 0.6577,
+      "iterations": 8,
+      "flipped": false
+    },
+    {
+      "job": "103_tomorefine3d_t44_off",
+      "seconds": 815.0,
+      "res_job": 3.87,
+      "half_relmask_143": 3.572,
+      "half_band_45_35": 0.3274,
+      "mm_modelmask_05": 4.03,
+      "mm_modelmask_band_45_35": 0.4693,
+      "mm_modelmask_band_6_4": 0.6594,
+      "mm_relmask_band_45_35": 0.4321,
+      "mm_relmask_band_6_4": 0.6378,
+      "iterations": 7,
+      "flipped": false
+    }
+  ],
+  "inx6": {
+    "score": [
+      {
+        "job": 122,
+        "label": "t44_rd_off",
+        "apix": 1.232,
+        "box": 240,
+        "cc_mask": 0.7757,
+        "mm_fsc05_a": 3.602,
+        "mm_4.5_3.5": 0.6458,
+        "mm_4_3.3": 0.4816,
+        "mm_4.5_3.6": 0.6744,
+        "cm_fsc05_a": 33.888,
+        "half_cm_143_a": 3.459,
+        "cm_4.5_3.5": 0.6253,
+        "half_cm_4.5_3.5": 0.6085,
+        "cm_4_3.3": 0.4371,
+        "half_cm_4_3.3": 0.3263,
+        "cm_4.5_3.6": 0.6563,
+        "half_cm_4.5_3.6": 0.6581
+      },
+      {
+        "job": 123,
+        "label": "t44_rd_on",
+        "apix": 1.232,
+        "box": 240,
+        "cc_mask": 0.7769,
+        "mm_fsc05_a": 3.588,
+        "mm_4.5_3.5": 0.6527,
+        "mm_4_3.3": 0.4943,
+        "mm_4.5_3.6": 0.6787,
+        "cm_fsc05_a": 33.889,
+        "half_cm_143_a": 3.44,
+        "cm_4.5_3.5": 0.6353,
+        "half_cm_4.5_3.5": 0.6389,
+        "cm_4_3.3": 0.4516,
+        "half_cm_4_3.3": 0.3609,
+        "cm_4.5_3.6": 0.6641,
+        "half_cm_4.5_3.6": 0.6928
+      }
+    ],
+    "summaries": {
+      "off": {
+        "job": 122,
+        "particles": 100631,
+        "resolution_a": 3.48,
+        "resolution_interp_a": 3.459,
+        "seconds": 479.7,
+        "ref_denmod": false,
+        "validation": "verified"
+      },
+      "on": {
+        "job": 123,
+        "particles": 100631,
+        "resolution_a": 3.48,
+        "resolution_interp_a": 3.44,
+        "seconds": 573.4,
+        "ref_denmod": true,
+        "validation": "verified"
+      }
+    }
+  },
+  "subtraction": {
+    "script": "<development scripts>/subtract_eval.py",
+    "arguments": {
+      "case": "MP1",
+      "project": "<private>",
+      "particles": 1,
+      "start": 5,
+      "model": "<private>",
+      "receptor": "R",
+      "micelle_level": 0.12,
+      "micelle_reach": 24.0,
+      "micelle_edge": 5.0,
+      "micelle_gap": 2.0,
+      "k2d": 50,
+      "gpu": "2",
+      "relion": "",
+      "relion_np": 16,
+      "diameter": 200.0,
+      "relion_mem_gb": 40.0,
+      "relion_cap_gb": 28.0,
+      "stage": "score",
+      "tag": "",
+      "format": "project",
+      "compare": []
+    },
+    "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+    "masks": {
+      "level": 0.0021,
+      "micelle_volume_nm3": 203.9,
+      "protein_volume_nm3": 282.0,
+      "receptor_volume_nm3": 74.6,
+      "micelle_in_protein_mask": 0.0146,
+      "micelle_share_of_map_power": 0.2512
+    },
+    "jobs": {
+      "cons": {
+        "type": "Refine3D",
+        "seconds": 2636.4,
+        "resolution_a": 3.64,
+        "resolution_interp_a": 3.59,
+        "particles": 90992,
+        "model": {
+          "protein": {
+            "mm_band_8_4p5": 0.7631,
+            "mm_band_4p5_3p6": 0.6341,
+            "half_map_res_a": 3.54
+          },
+          "receptor": {
+            "mm_band_8_4p5": 0.5165,
+            "mm_band_4p5_3p6": 0.3902,
+            "half_map_res_a": 4.13
+          }
+        }
+      },
+      "sub_rm": {
+        "type": "Subtract",
+        "seconds": 98.5,
+        "resolution_a": null,
+        "resolution_interp_a": null,
+        "particles": 90992,
+        "images": 90992,
+        "rows": null,
+        "scale_median": 0.9968,
+        "scale_p05_p95": [
+          0.9135,
+          1.0828
+        ],
+        "scale_spread_sd": 0.0938,
+        "fit_cc_median": 0.0606,
+        "mask_marks": "remove",
+        "mask_edge_a": 4.3,
+        "model_box": 480,
+        "images_per_s": 1045.3,
+        "gpu_peak_gb": 3.16,
+        "host_peak_rss_gb": 3.33,
+        "reverted": null,
+        "frame_centre_a": null,
+        "recentring_undone_a_median": null
+      },
+      "sub_rm_pad1": {
+        "type": "Subtract",
+        "seconds": 88.5,
+        "resolution_a": null,
+        "resolution_interp_a": null,
+        "particles": 90992,
+        "images": 90992,
+        "rows": null,
+        "scale_median": 0.9955,
+        "scale_p05_p95": [
+          0.912,
+          1.0819
+        ],
+        "scale_spread_sd": 0.0939,
+        "fit_cc_median": 0.0605,
+        "mask_marks": "remove",
+        "mask_edge_a": 4.3,
+        "model_box": 240,
+        "images_per_s": 1195.7,
+        "gpu_peak_gb": 2.15,
+        "host_peak_rss_gb": 3.29,
+        "reverted": null,
+        "frame_centre_a": null,
+        "recentring_undone_a_median": null
+      },
+      "arm_orig": {
+        "type": "Refine3D",
+        "seconds": 1800.3,
+        "resolution_a": 3.59,
+        "resolution_interp_a": 3.574,
+        "particles": 90983,
+        "model": {
+          "protein": {
+            "mm_band_8_4p5": 0.7764,
+            "mm_band_4p5_3p6": 0.6587,
+            "half_map_res_a": 3.54
+          },
+          "receptor": {
+            "mm_band_8_4p5": 0.5295,
+            "mm_band_4p5_3p6": 0.3995,
+            "half_map_res_a": 4.13
+          }
+        }
+      },
+      "arm_sub": {
+        "type": "Refine3D",
+        "seconds": 2153.8,
+        "resolution_a": 3.54,
+        "resolution_interp_a": 3.512,
+        "particles": 90983,
+        "model": {
+          "protein": {
+            "mm_band_8_4p5": 0.7708,
+            "mm_band_4p5_3p6": 0.6526,
+            "half_map_res_a": 3.49
+          },
+          "receptor": {
+            "mm_band_8_4p5": 0.5245,
+            "mm_band_4p5_3p6": 0.3726,
+            "half_map_res_a": 4.13
+          }
+        }
+      }
+    },
+    "image_statistics": {
+      "original": {
+        "bg_mean": 0.0089,
+        "bg_sd": 0.9997,
+        "sd": 1.0004
+      },
+      "subtracted": {
+        "bg_mean": 0.0088,
+        "bg_sd": 0.9999,
+        "sd": 1.0003
+      }
+    },
+    "revert_round_trip": {}
+  },
+  "refine_seconds": {
+    "bgal": {
+      "on": 95.2,
+      "off": 65.4
+    },
+    "t20s": {
+      "on": 160.0,
+      "off": 114.9
+    },
+    "hcn1": {
+      "on": 229.1,
+      "off": 166.3
+    },
+    "cb1": {
+      "on": 394.2,
+      "off": 305.2,
+      "lroff": 383.7
+    },
+    "hiv": {
+      "on": 1133.8,
+      "off": 815.0
+    },
+    "inx6": {
+      "on": 573.4,
+      "off": 479.7
+    }
+  }
+}

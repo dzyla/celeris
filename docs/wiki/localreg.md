@@ -38,8 +38,8 @@ around it holds signal only to 10-15 Å: at 4 Å the uniform weight keeps the mi
 strength appropriate to the core, and the pose search partly aligns that noise.
 
 **Local regularisation** weights each frequency band region by region, by a local SNR estimated from each half map
-alone. It is applied to the references of [[refine3d]] (`local_reg`, on by default there), as an option to those of
-[[localrefine]], HeteroRefine (in the per-class refinement after the classification) and TomoRefine3D, and to the half
+alone. It is applied to the references of [[refine3d]] (`local_reg`, on by default there) and of [[localrefine]] (on by default; off in its High resolution and
+Keep every particle presets), as an option to those of HeteroRefine (in the per-class refinement after the classification) and TomoRefine3D, and to the half
 maps of [[reconstruct]]. A refinement uses it with one model and without helical symmetry.
 
 ## The idea in simple terms
@@ -80,8 +80,8 @@ share $1 - F(k)$ of the global FSC:
 $$N_j = \frac{\sum_x m(x)^2 \left(\mathcal{F}^{-1}\left[\phi_j \sqrt{1 - F}\, \mathcal{F}(m h)\right]\right)^2}{\sum_x m(x)^2}$$
 
 The solvent outside the mask gives the reconstruction noise of the half map, but not its error inside the particle: on
-HCN1 (EMPIAR-10081) at fixed poses, the half-map difference had 1.5-2.9 times more power per band (8 to 4.4 Å) in the
-particle's region than in the solvent, since pose errors and particle-to-particle variability add error where the
+HCN1 (EMPIAR-10081) at fixed poses, the half-map difference had more power in the particle's region than in the
+solvent in every band from 8 to 4.4 Å, since pose errors and particle-to-particle variability add error where the
 density is. `local_reg_noise` solvent keeps the solvent estimate, $N_j = \mathrm{median}(h_j^2) / 0.4549$ over the
 solvent, for comparison. When the masked FSC is the unmasked fallback of a mask too tight for the mask correction
 ([[fsc]]), its $1 - F$ is the noise share of the whole box rather than of the masked half, and the solvent estimate is
@@ -119,14 +119,12 @@ low-resolution density that dominates the low shells of the alignment score. Wit
 by $m(x) [f + (1 - f)\, \sigma(x)]$, $\sigma(x)$ the mean gain of the bands between twice the resolution and the
 resolution, smoothed: regions without signal in those bands are attenuated in the alignment, not removed.
 
-Each graded reference uses the signal fraction of its own half. For detection, Refine3D's `membrane` auto (the
-default) averages the two fractions at each voxel at the first iteration finer than 6 Å with a solvent mask.
-If $(\sigma_1(x) + \sigma_2(x))/2 < 0.25$ in at least 20 % of the mask, the rest of the run uses $f = 0.6$ and a
-wider alignment band (`align_res_factor` 2) for settings left at their defaults. This decision does not score
-particles against the opposite half's reference.
+Each graded reference uses the signal fraction of its own half. Refine3D's `membrane` auto (the default) also decides
+half by half, at the first iteration finer than 6 Å with a solvent mask: half $h$ uses $f = 0.6$ for the rest of the
+run when $\sigma_h(x) < 0.25$ in at least 20 % of the mask, from its own map alone, and its particles are aligned and
+inserted in the wider band of `align_res_factor` 2 from then on.
 
-HCN1 (EMPIAR-10081), CB1 (EMPIAR-10288) and INX-6 (EMPIAR-10291) were detected;
-beta-galactosidase (EMPIAR-10204) and the T20S proteasome (EMPIAR-10025) were not ([[refine3d]] has the numbers).
+[[refine3d]] gives the data sets on which the micelle weighting was measured.
 
 ## A worked example
 
@@ -152,7 +150,10 @@ without helical symmetry, for each half set alone:
 3. sum over the bands; mask (times the micelle weighting) and low-pass at the alignment limit to give the reference.
 
 The cost is about 4 FFTs of the box per band and half (13-15 bands): 0.2-0.3 s per half and iteration at box 240-256 on
-one GPU. It needs no extra back-projections, no cross-validation folds and no candidate filters. Other programs address
+one GPU. It needs no extra back-projections and no cross-validation folds, and the regulariser itself has no
+candidate filters. In LocalRefine the gain exponent is by default chosen among 1, 4, 6 and 9 for each half and iteration
+by the likelihood of a held-out tenth of that half's own particles ([[localrefine]]): the candidate references are
+scored within one half and never compared with the other half's map. Other programs address
 the same problem differently: non-uniform refinement (Punjani et al. 2020) chooses a low-pass filter for each region of
 each half by cross-validation, and SIDESPLITTER (Ramlaul et al. 2020) filters the half maps during refinement by a local
 signal-to-noise estimate.
@@ -184,6 +185,12 @@ These settings belong to Refine3D, LocalRefine and HeteroRefine. Reconstruct has
 | `local_reg_mask_floor` | 1 | Below 1: the micelle weighting in the alignment (1: off; the **Membrane or flexible** preset and Refine3D's `membrane` set 0.6). |
 
 ## Reading the results
+
+On five public data sets that were not used to develop local regularisation or to select its settings, each refined
+three times with it off and three times at the defaults from the same three slightly varied starting poses, the
+defaults raised the mean map-model FSC with the deposited model by more than the protocol's threshold (twice the
+standard error of the gain and at least 0.004) on all five, with a median gain of +0.034
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/localreg-heldout-rc.md)).
 
 The job summary's `local_reg` lists, for the last iteration, the 5, 50 and 95 % points of a local resolution map in the
 mask (the finest band whose gain is at least 0.5) and the correlation of the two halves' maps (each made from its own

@@ -36,8 +36,8 @@ lists the geometry, chirality and clashes beside the verdict for that reason.
 ## The model
 
 **Ligands and pocket.** A ligand is a hetero residue whose name is not that of a polymer residue, that is not linked
-into a chain by a peptide bond, has at least 4 heavy atoms, and is not water, an ion, a buffer or cryo additive, a
-lipid, a detergent or a glycan (unless named in `ligands`). The pocket $P$ is the set of polymer residues with a heavy
+into a chain by a peptide or phosphodiester bond, has at least 4 heavy atoms, and is not water, an ion, a buffer or
+cryo additive, a lipid, a detergent or a glycan (unless named in `ligands`). The pocket $P$ is the set of polymer residues with a heavy
 atom within $d_p$ = `pocket_a` (5 Å) of a ligand heavy atom; where it holds fewer than 20 heavy atoms, the protein
 reference widens to 8, then 12 Å. All maps are cut to a cube about the ligand (the pocket box), wide enough for the
 local-resolution windows.
@@ -121,43 +121,29 @@ EMD-38097 - 38108, 2.7 - 3.0 Å). Each map was imported with its half maps at th
 the deposited model. As decoys, every ligand was turned at random about its centre and moved 4 - 8 Å in a random
 direction (two seeds, 160 decoys).
 
-| Entry | Ligand (copies) | Local res. (Å) | Q (wwPDB) | Q expected | Omit ratio | Omit CC | Verdicts |
-|---|---|---|---|---|---|---|---|
-| 8CT4 | FAD (2) | 2.13 | 0.74 (0.73) | 0.70 | 1.13 | 0.96 | 2 supported |
-| 8CT4 | OU6 (2) | 2.13 | 0.72 (0.71) | 0.70 | 0.92 | 0.89 | 2 supported |
-| 9ZBA | A1C1E (1) | 2.05 | 0.77 (0.78) | 0.72 | 1.15 | 0.88 | supported |
-| 9DH0 | A1BCU (4) | 2.19 | 0.68-0.70 (0.68-0.69) | 0.64 | 0.95-0.99 | 0.67-0.79 | 4 supported |
-| 9N36 | A1BVR (1) | 2.50 | 0.66 (0.66) | 0.57 | 0.84 | 0.71 | supported |
-| 8ESM | WS0 (2) | (masked halves) | 0.57 (0.54-0.57) | 0.49 | 0.84-0.87 | 0.81 | 2 supported |
-| 6RX4 | HEB, HDD, UQ8 (4) | 2.67-2.78 | 0.51-0.58 (0.50-0.56) | 0.47 | 0.45-1.72 | 0.76-0.90 | 4 supported |
-| 9HXQ | AES (4) | 2.28 | 0.26-0.30 (0.26-0.29) | 0.67 | -0.30 to -0.12 | -0.01 to 0.04 | 4 not supported |
-| 8X7B | TFX (12) | 2.80 | -0.10 to 0.40 (-0.10 to 0.41) | 0.52 | 0.08-0.34 | 0.14-0.51 | 11 ambiguous, 1 not supported |
-| 8X7M | 59P (16) | 2.97 | -0.12 to 0.10 (-0.13 to 0.09) | 0.52 | 0.06-1.99 | -0.01 to 0.13 | 16 not supported |
-| 8X7P | V79 (8) | 2.55 | 0.23-0.31 (0.22-0.31) | 0.58 | 0.83-0.94 | 0.65-0.69 | 8 ambiguous |
-| 8X7Q | 3LS (4) | 2.41 | -0.16 to 0.19 (-0.17 to 0.18) | 0.58 | 0.04-0.64 | 0.11-0.52 | 1 ambiguous, 3 not supported |
-| 8X7R | Y9W (20) | 2.81 | 0.13-0.56 (0.13-0.55) | 0.52 | 0.04-0.50 | 0.14-0.41 | 11 ambiguous, 9 not supported |
+The verdicts ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/ligandreport-calibration.md)):
+
+| Group | Verdicts |
+|---|---|
+| ligands of the six high-confidence entries (16) | 16 supported |
+| AEBSF adduct of 9HXQ (4 copies) | 4 not supported |
+| amyloid dyes (60 copies) | 31 ambiguous, 29 not supported |
+| decoys (160) | 159 not supported, 1 ambiguous, none supported |
 
 How to read the table:
 
-- **FAD in 8CT4** is the clear case: $Q$ 0.74 against 0.70 expected ($\Delta Q$ = +0.04), an omit ratio of 1.13 (the
-  density left at the ligand is as strong as the protein's) and an omit CC of 0.96 (it has the ligand's shape).
-- **Congo red in 8X7M** lies in density the model leaves unexplained (omit ratio up to 1.99), but that density is a
-  continuous tube along the fibril axis: its shape does not match the dye (omit CC at most 0.13) and $Q$ is at most
-  0.10 against 0.52 expected. Not supported. Where the tube has roughly the dye's shape (V79 in 8X7P, omit CC 0.65 -
-  0.69) the verdict is ambiguous.
-- **The AEBSF adduct of 9HXQ** holds less density than the model of its neighbours predicts (omit ratio below 0) and
-  scores $Q$ 0.26 - 0.30 against 0.67 expected, as in the wwPDB report.
-- The 16 ligands of the six high-confidence entries had $\Delta Q \geq$ 0.02, omit CC $\geq$ 0.67, omit ratio
-  $\geq$ 0.45 and omit z $\geq$ 7.6; the 160 decoys had $\Delta Q \leq$ -0.20 and omit CC $\leq$ 0.48. The support
-  thresholds lie between the two: all 16 are supported and no decoy is. The absence rules call 159 of the 160 decoys
-  not supported; the remaining one (a thioflavin T moved along the fibril's surface, omit CC 0.30, $\Delta Q$ -0.28) is
-  ambiguous.
+- **The support thresholds** lie between the high-confidence ligands and the decoys: all 16 are supported and no decoy
+  is.
+- **Congo red in 8X7M** lies in density the model leaves unexplained, but that density is a continuous tube along the
+  fibril axis whose shape does not match the dye; all 16 copies are not supported.
+- **The AEBSF adduct of 9HXQ** holds less density than the model of its neighbours predicts, and the wwPDB report
+  scores it at $Q$ 0.26 - 0.29 against 0.67 expected; all 4 copies are not supported.
 - The Q-scores agree with the wwPDB reports' (MapQ) on all 80 ligands: Pearson r 0.999, mean absolute difference
   0.009, largest 0.025.
-- The deposited half maps of 8ESM are masked (77 % exact zeros), and those of 6RX4 correlate up to Nyquist inside the
-  pocket box although the maps are at 3.2 and 3.3 Å: their local resolutions read 1.74 and 2.7 Å. The job flags both
-  and takes the expected Q at the map's resolution.
-- About 1.6 s per ligand on the CPU (median; at most 3.5 s), with the 24-turn pose test.
+- The deposited half maps of 8ESM are masked, and those of 6RX4 correlate up to Nyquist inside the pocket box although
+  the maps are at 3.2 and 3.3 Å, so their local resolutions read too fine. The job flags both and takes the expected Q
+  at the map's resolution.
+- About 1.6 s per ligand on the CPU, with the 24-turn pose test.
 
 ## The algorithm
 

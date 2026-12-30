@@ -1,0 +1,507 @@
+{
+ "record": "orph-r114-hcn1",
+ "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+ "study": "HCN1 damaged-copy test of record symmetry-tools (orphan R114) at the commit: simulated HCN1 particles with the CNBD of one subunit removed from a random 30 % of the copies (h1d) and the same without damage (h1u); C4 consensus Refine3D, symmetry expansion + LocalRefine of the copies, Class3D K 4 (C1) of the copies in the subunit mask with the job's half-set check, the damaged class dropped by the class maps' domain density, LocalRefine with the High resolution preset of the kept / all copies. The TRPV5 part of this orphan run is superseded by trpv5-classes-044 and is not kept here.",
+ "conventions": "HCN1: map-model / half maps vs the fitted 5U6O model (fit_hcn1.cif); region = CNBD A:470-586 in its 2 A mask, density = mean in that mask / mean in the rest of chain A; whole subunit = chain A, 3 A mask.",
+ "run": {
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "card": "NVIDIA RTX 4500 Ada Generation",
+  "lsf_job": "96705",
+  "rerun": "Orphan item R114 (HCN1 part), r114_symtools.py of the ORPH bundle (<paper campaign> / bundles / amc / ORPH on branch paper / orphan-runs) at the commit"
+ },
+ "h1d": {
+  "consensus": {
+   "case": "h1d",
+   "tag": "or114",
+   "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+   "host": "<host>",
+   "gpu": "NVIDIA RTX 4500 Ada Generation",
+   "smoke": 0,
+   "step": "consensus",
+   "job": 6,
+   "type": "Refine3D",
+   "seconds": null,
+   "job_seconds": 256.0,
+   "resolution_a": 3.87,
+   "halfmap_in_mask": {
+    "4.5_3.6": 0.4744,
+    "6_4.5": 0.754
+   },
+   "halfmap_in_mask_143_a": 3.37,
+   "map_model": {
+    "4.5_3.6": 0.533,
+    "6_4.5": 0.6717
+   },
+   "region": "A:470-586",
+   "region_density": 0.7831,
+   "region_map_model": {
+    "8_6": 0.7648,
+    "6_4.5": 0.6407
+   },
+   "region_halfmap": {
+    "8_6": 0.6888,
+    "6_4.5": 0.3415
+   },
+   "rows": 39348
+  },
+  "lr0": {
+   "case": "h1d",
+   "tag": "or114",
+   "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+   "host": "<host>",
+   "gpu": "NVIDIA RTX 4500 Ada Generation",
+   "smoke": 0,
+   "step": "lr0",
+   "job": 74,
+   "type": "LocalRefine",
+   "seconds": 361.3,
+   "job_seconds": 357.4,
+   "resolution_a": 3.66,
+   "halfmap_in_mask": {
+    "4.5_3.6": 0.4423,
+    "6_4.5": 0.7418
+   },
+   "halfmap_in_mask_143_a": 3.4,
+   "map_model": {
+    "4.5_3.6": 0.5074,
+    "6_4.5": 0.6666
+   },
+   "region": "A:470-586",
+   "region_density": 0.8155,
+   "region_map_model": {
+    "8_6": 0.7571,
+    "6_4.5": 0.6295
+   },
+   "region_halfmap": {
+    "8_6": 0.6789,
+    "6_4.5": 0.3236
+   },
+   "rows": 157376
+  },
+  "k1": {
+   "case": "h1d",
+   "tag": "or114",
+   "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+   "host": "<host>",
+   "gpu": "NVIDIA RTX 4500 Ada Generation",
+   "smoke": 0,
+   "step": "k1",
+   "job": 75,
+   "settings": {
+    "n_classes": 4,
+    "sym": "C1",
+    "mask": "7"
+   },
+   "seconds": 314.8,
+   "job_seconds": 309.4,
+   "copies_in": 157376,
+   "classes": [
+    {
+     "cls": 1,
+     "resolution_a": 4.06,
+     "share": 0.3758,
+     "copies": 59137,
+     "damaged_share": 0.085,
+     "damaged_of_all_damaged": 0.1063,
+     "region_density_classmap": 1.1272
+    },
+    {
+     "cls": 2,
+     "resolution_a": 4.21,
+     "share": 0.1639,
+     "copies": 25790,
+     "damaged_share": 0.3003,
+     "damaged_of_all_damaged": 0.1639,
+     "region_density_classmap": 0.7782
+    },
+    {
+     "cls": 3,
+     "resolution_a": 4.11,
+     "share": 0.2591,
+     "copies": 40779,
+     "damaged_share": 0.739,
+     "damaged_of_all_damaged": 0.6378,
+     "region_density_classmap": -0.0541
+    },
+    {
+     "cls": 4,
+     "resolution_a": 4.21,
+     "share": 0.2012,
+     "copies": 31670,
+     "damaged_share": 0.1371,
+     "damaged_of_all_damaged": 0.0919,
+     "region_density_classmap": 1.2064
+    }
+   ],
+   "class_priors_used": "auto",
+   "init_used": "variability",
+   "reproducibility": {
+    "pairs": [
+     {
+      "cls": 1,
+      "r": 0.563,
+      "share_half1": 0.3789,
+      "share_half2": 0.3827,
+      "verdict": "reproduced"
+     },
+     {
+      "cls": 3,
+      "r": 0.542,
+      "share_half1": 0.228,
+      "share_half2": 0.2467,
+      "verdict": "reproduced"
+     }
+    ],
+    "reproduced": 2,
+    "classes_half1": 4,
+    "classes_half2": 4,
+    "weak": 0,
+    "null_rms": null,
+    "one_difference": false,
+    "classes": [
+     {
+      "cls": 1,
+      "r": 0.563,
+      "share_half1": 0.3789,
+      "share_half2": 0.3827,
+      "verdict": "reproduced"
+     },
+     {
+      "cls": 2,
+      "r": null,
+      "verdict": "no pair in half set 1"
+     },
+     {
+      "cls": 3,
+      "r": 0.542,
+      "share_half1": 0.228,
+      "share_half2": 0.2467,
+      "verdict": "reproduced"
+     },
+     {
+      "cls": 4,
+      "r": null,
+      "verdict": "no pair in half set 1"
+     }
+    ],
+    "seconds": 105.8,
+    "subtraction": "shared"
+   },
+   "damaged_share_in": 0.3002
+  },
+  "pick": {
+   "case": "h1d",
+   "tag": "or114",
+   "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+   "host": "<host>",
+   "gpu": "NVIDIA RTX 4500 Ada Generation",
+   "smoke": 0,
+   "step": "pick",
+   "select": 77,
+   "dropped_class": 3,
+   "kept_classes": [
+    1,
+    2,
+    4
+   ],
+   "densities": {
+    "1": 1.1272,
+    "2": 0.7782,
+    "3": -0.0541,
+    "4": 1.2064
+   },
+   "rule": "lowest domain density of the class maps, below 0.5",
+   "copies_kept": 116597,
+   "damaged_share_kept": 0.1467,
+   "good_kept_share": -133707.0
+  },
+  "anchorhr_all": {
+   "case": "h1d",
+   "tag": "or114",
+   "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+   "host": "<host>",
+   "gpu": "NVIDIA RTX 4500 Ada Generation",
+   "smoke": 0,
+   "step": "anchorhr_all",
+   "job": 76,
+   "type": "LocalRefine",
+   "seconds": 655.1,
+   "job_seconds": 650.7,
+   "resolution_a": 3.62,
+   "halfmap_in_mask": {
+    "4.5_3.6": 0.5065,
+    "6_4.5": 0.7665
+   },
+   "halfmap_in_mask_143_a": 3.34,
+   "map_model": {
+    "4.5_3.6": 0.5397,
+    "6_4.5": 0.6772
+   },
+   "region": "A:470-586",
+   "region_density": 0.8866,
+   "region_map_model": {
+    "8_6": 0.7709,
+    "6_4.5": 0.6748
+   },
+   "region_halfmap": {
+    "8_6": 0.7261,
+    "6_4.5": 0.4337
+   },
+   "rows": 157376
+  },
+  "anchorhr_pick": {
+   "case": "h1d",
+   "tag": "or114",
+   "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+   "host": "<host>",
+   "gpu": "NVIDIA RTX 4500 Ada Generation",
+   "smoke": 0,
+   "step": "anchorhr_pick",
+   "job": 78,
+   "type": "LocalRefine",
+   "seconds": 502.5,
+   "job_seconds": 499.2,
+   "resolution_a": 3.66,
+   "halfmap_in_mask": {
+    "4.5_3.6": 0.4762,
+    "6_4.5": 0.7624
+   },
+   "halfmap_in_mask_143_a": 3.37,
+   "map_model": {
+    "4.5_3.6": 0.5305,
+    "6_4.5": 0.6825
+   },
+   "region": "A:470-586",
+   "region_density": 1.1581,
+   "region_map_model": {
+    "8_6": 0.8014,
+    "6_4.5": 0.7022
+   },
+   "region_halfmap": {
+    "8_6": 0.7989,
+    "6_4.5": 0.5632
+   },
+   "rows": 116597
+  }
+ },
+ "h1u": {
+  "consensus": {
+   "case": "h1u",
+   "tag": "or114",
+   "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+   "host": "<host>",
+   "gpu": "NVIDIA RTX 4500 Ada Generation",
+   "smoke": 0,
+   "step": "consensus",
+   "job": 237,
+   "type": "Refine3D",
+   "seconds": null,
+   "job_seconds": 223.1,
+   "resolution_a": 3.83,
+   "halfmap_in_mask": {
+    "4.5_3.6": 0.5119,
+    "6_4.5": 0.7933
+   },
+   "halfmap_in_mask_143_a": 3.34,
+   "map_model": {
+    "4.5_3.6": 0.5767,
+    "6_4.5": 0.7178
+   },
+   "region": "A:470-586",
+   "region_density": 1.112,
+   "region_map_model": {
+    "8_6": 0.8004,
+    "6_4.5": 0.6713
+   },
+   "region_halfmap": {
+    "8_6": 0.8653,
+    "6_4.5": 0.7132
+   },
+   "rows": 39352
+  },
+  "lr0": {
+   "case": "h1u",
+   "tag": "or114",
+   "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+   "host": "<host>",
+   "gpu": "NVIDIA RTX 4500 Ada Generation",
+   "smoke": 0,
+   "step": "lr0",
+   "job": 302,
+   "type": "LocalRefine",
+   "seconds": 363.2,
+   "job_seconds": 357.3,
+   "resolution_a": 3.66,
+   "halfmap_in_mask": {
+    "4.5_3.6": 0.4801,
+    "6_4.5": 0.7792
+   },
+   "halfmap_in_mask_143_a": 3.38,
+   "map_model": {
+    "4.5_3.6": 0.5428,
+    "6_4.5": 0.7037
+   },
+   "region": "A:470-586",
+   "region_density": 1.1172,
+   "region_map_model": {
+    "8_6": 0.7896,
+    "6_4.5": 0.6521
+   },
+   "region_halfmap": {
+    "8_6": 0.8518,
+    "6_4.5": 0.6989
+   },
+   "rows": 157392
+  },
+  "k1": {
+   "case": "h1u",
+   "tag": "or114",
+   "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+   "host": "<host>",
+   "gpu": "NVIDIA RTX 4500 Ada Generation",
+   "smoke": 0,
+   "step": "k1",
+   "job": 303,
+   "settings": {
+    "n_classes": 4,
+    "sym": "C1",
+    "mask": "254"
+   },
+   "seconds": 349.0,
+   "job_seconds": 345.0,
+   "copies_in": 157392,
+   "classes": [
+    {
+     "cls": 1,
+     "resolution_a": 4.16,
+     "share": 0.185,
+     "copies": 29115,
+     "region_density_classmap": 1.0475
+    },
+    {
+     "cls": 2,
+     "resolution_a": 4.06,
+     "share": 0.2713,
+     "copies": 42695,
+     "region_density_classmap": 1.0965
+    },
+    {
+     "cls": 3,
+     "resolution_a": 4.06,
+     "share": 0.2745,
+     "copies": 43208,
+     "region_density_classmap": 1.1073
+    },
+    {
+     "cls": 4,
+     "resolution_a": 4.06,
+     "share": 0.2692,
+     "copies": 42374,
+     "region_density_classmap": 1.1376
+    }
+   ],
+   "class_priors_used": "auto",
+   "init_used": "variability",
+   "reproducibility": {
+    "pairs": [],
+    "reproduced": 0,
+    "classes_half1": 4,
+    "classes_half2": 4,
+    "weak": 0,
+    "null_rms": null,
+    "one_difference": false,
+    "classes": [
+     {
+      "cls": 1,
+      "r": null,
+      "verdict": "no pair in half set 2"
+     },
+     {
+      "cls": 2,
+      "r": null,
+      "verdict": "no pair in half set 1"
+     },
+     {
+      "cls": 3,
+      "r": null,
+      "verdict": "no pair in half set 1"
+     },
+     {
+      "cls": 4,
+      "r": null,
+      "verdict": "no pair in half set 1"
+     }
+    ],
+    "seconds": 117.6,
+    "subtraction": "shared"
+   }
+  },
+  "anchorhr_all": {
+   "case": "h1u",
+   "tag": "or114",
+   "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+   "host": "<host>",
+   "gpu": "NVIDIA RTX 4500 Ada Generation",
+   "smoke": 0,
+   "step": "anchorhr_all",
+   "job": 304,
+   "type": "LocalRefine",
+   "seconds": 620.2,
+   "job_seconds": 616.8,
+   "resolution_a": 3.54,
+   "halfmap_in_mask": {
+    "4.5_3.6": 0.5547,
+    "6_4.5": 0.8036
+   },
+   "halfmap_in_mask_143_a": 3.31,
+   "map_model": {
+    "4.5_3.6": 0.5724,
+    "6_4.5": 0.712
+   },
+   "region": "A:470-586",
+   "region_density": 1.1556,
+   "region_map_model": {
+    "8_6": 0.7932,
+    "6_4.5": 0.6622
+   },
+   "region_halfmap": {
+    "8_6": 0.8654,
+    "6_4.5": 0.7344
+   },
+   "rows": 157392
+  }
+ },
+ "summary": {
+  "copies_classified": 157376,
+  "k1_minutes": 5.2,
+  "k1_gpu": "NVIDIA RTX 4500 Ada Generation",
+  "dropped_copies": 40779,
+  "dropped_damaged_share": 0.739,
+  "dropped_of_all_damaged": 0.6378,
+  "dropped_domain_density": -0.0541,
+  "other_domain_density": [
+   0.7782,
+   1.2064
+  ],
+  "class_resolution_a": [
+   4.06,
+   4.21
+  ],
+  "h1d_reproduced": 2,
+  "kept_copies": 116597,
+  "kept_damaged_share": 0.1467,
+  "domain_mm_consensus": 0.6407,
+  "domain_mm_pick": 0.7022,
+  "domain_mm_all": 0.6748,
+  "domain_density_consensus": 0.7831,
+  "domain_density_pick": 1.1581,
+  "subunit_halfmap_pick": 0.4762,
+  "subunit_halfmap_all": 0.5065,
+  "h1u_class_domain_density": [
+   1.0475,
+   1.1376
+  ],
+  "h1u_reproduced": 0,
+  "domain_density_undamaged": 1.1556
+ }
+}

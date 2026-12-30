@@ -271,3 +271,24 @@ def test_coarse_preview_rounding_cannot_remove_the_sphere_margin(tmp_path):
     # A sphere 8.1 voxels across would round to eight even after adding 10%.
     path = write_mrc(str(tmp_path / "coarse.mrc"), _particle(32, 10, radius_a=40.5), 10)
     assert gallery.map_views(path, frame_a=89.1)["shown_a"] >= 81
+
+
+def test_a_mask_is_read_once_per_file_for_its_diameter(tmp_path, monkeypatch):
+    """The frame's mask diameter is kept per file (path, mtime, size): every open of a map asked for it again (a 340^3
+    mask, ~0.5 s) once the 30 s frame cache had lapsed. A rewritten mask is read again."""
+    m = np.zeros((32, 32, 32), np.float32)
+    m[8:24, 8:24, 8:24] = 1.0
+    p = str(tmp_path / "mask.mrc")
+    write_mrc(p, m, 2.0)
+    reads = []
+    real = viewframe._mask_diameter
+    monkeypatch.setattr(viewframe, "_mask_diameter", lambda path: reads.append(path) or real(path))
+    d1 = viewframe.mask_diameter_a(p)
+    d2 = viewframe.mask_diameter_a(p)
+    assert d1 == d2 > 0 and len(reads) == 1
+    m[4:28, 4:28, 4:28] = 1.0
+    write_mrc(p, m, 2.0)
+    import os
+    st = os.stat(p)
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))      # (a new mtime even on a coarse file clock)
+    assert viewframe.mask_diameter_a(p) > d1 and len(reads) == 2

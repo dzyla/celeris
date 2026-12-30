@@ -7,7 +7,7 @@
 // write_panel, data/NNN/model_edit/maps_panel.json). No DOM, no GL: node runs it (tests/test_mappanel_js.py).
 //   panel = {version: 1, maps: [row, ...], view: id, active: id, target_id: id | null, sampling: 1 | 1.5 | 2 | 2.5 | 3}
 //   row   = {id, key ('job', a project path, or '__diff'), b (A^2), visible, style ('mesh' | 'surface'), colour (PALETTE
-//            name), sigma (contour level in the map's rmsd, null: not set yet), label}
+//            name), sigma (contour level in the map file's standard deviation, null: not set yet), label}
 // view: the map the 3D view holds (raymarched as a solid / transparent surface when its style is 'surface', else drawn as
 // its mesh): one at a time, as the renderer raymarches one map. Every other visible row is a mesh of its own (its own
 // sub-box, level and colour). active: the row the wheel and + / - change. target_id: the row the editor refines against
@@ -165,9 +165,11 @@
   function drawOrder(p) {
     return p.maps.slice().reverse().filter(r => r.visible).map(r => r.id === p.view ? '__main' : r.id);
   }
-  const levelOf = (sigma, st) => (st && fin(st.mean) ? st.mean : 0) + (fin(sigma) ? sigma : 1) * (st && st.rms > 0 ? st.rms : 1);
-  const sigmaFrom = (level, st) => st && st.rms > 0 ? (level - (fin(st.mean) ? st.mean : 0)) / st.rms : null;
-  // the wheel / + / - on a mesh row: 0.1 rmsd a notch (as on the view's map)
+  // a level in sd: k x the map file's standard deviation (st.rms), measured from zero - the one form of the view's map,
+  // the Studio's sd levels and a view spec's {sigma: k}; the map's mean is not added
+  const levelOf = (sigma, st) => (fin(sigma) ? sigma : 1) * (st && st.rms > 0 ? st.rms : 1);
+  const sigmaFrom = (level, st) => st && st.rms > 0 ? level / st.rms : null;
+  // the wheel / + / - on a mesh row: 0.1 rmsd a step (as on the view's map; mvviewpick sends one step per 50 px of wheel)
   const wheelSigma = (sigma, steps) => +clamp((fin(sigma) ? sigma : 1) + 0.1 * steps, -SIGMA_LIMIT, SIGMA_LIMIT).toFixed(2);
   // the state the page kept in the browser before the panel (celeris-mr-map-<job>: the map shown, its B and sampling, the
   // + Map second mesh): the same maps as a panel, once

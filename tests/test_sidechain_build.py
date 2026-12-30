@@ -299,6 +299,36 @@ def _job(tmp_path, model, v, **kw):
     return p, j
 
 
+def test_refine_model_job_exchanges_misnamed_like_atoms(case, tmp_path, monkeypatch):
+    """A model whose Leu CD1 / CD2 carry each other's name is written with the PDB's naming, and the job says so."""
+    from celeris import jobs
+    from celeris import modelbuild as mb
+    m, _nod, full, _h, o = case
+    y = mv.subset(m, np.arange(len(m)))
+    y.xyz = m.xyz - o
+    y, _ = mb.pdb_pair_names(y)
+    nm, leu = y.name.astype(str), y.resname.astype(str) == "LEU"
+    a, b = np.flatnonzero(leu & (nm == "CD1")), np.flatnonzero(leu & (nm == "CD2"))
+    assert len(a) == len(b) > 0
+    y.xyz[np.r_[a, b]] = y.xyz[np.r_[b, a]]
+    p, j = _job(tmp_path, y, full)
+    # Rotamer ratings ignore methyl labels. Check the actual coordinates scored for the input report.
+    from celeris import modelrefine as mr
+    scored = []
+    input_model = mr.input_model
+
+    def record_input(model):
+        original = input_model(model)
+        scored.append(original)
+        return original
+
+    monkeypatch.setattr(mr, "input_model", record_input)
+    s = jobs.registry()["RefineModel"].run(p, j, log=SILENT)
+    assert s["atom_names_exchanged"]["residues"] == len(a)
+    assert mb.pdb_pair_names(mv.read_model(j.find("fitted.cif")))[1] == []
+    np.testing.assert_allclose(scored[0].xyz[np.r_[a, b]], y.xyz[np.r_[a, b]], atol=0.001)
+
+
 def test_refine_model_job_builds_and_truncates(case, tmp_path):
     from celeris import jobs
     m, _nod, full, _h, o = case
@@ -401,3 +431,24 @@ def test_development_cases_are_anonymous_in_the_record(tmp_path, capsys):
                               list="", data="", dev=False, cases=[]))
     text = rec.read_text(encoding="utf-8") + capsys.readouterr().out
     assert "bgal" not in text and json.loads(rec.read_text(encoding="utf-8"))["development"]["cases"][0]["case"] == "D04"
+
+
+def test_first_residue_rebuilt_keeps_the_models_links_and_disulfides():
+    """The model's first residue truncated and rebuilt: the result keeps the model's disulfide records and the user's
+    links (the editor's Bond). cat_models takes them from the first part, a built residue without them, so a RefineModel
+    with build_side_chains wrote fitted.cif / fitted.pdb without the user's bonds."""
+    from test_modelrefine import synth
+    m = frag("protein")
+    m = mv.subset(m, np.flatnonzero(m.resseq.astype(str) != "61"))          # ASP 62 the first residue
+    full_map, o = synth(m)
+    nm, num = m.name.astype(str), m.resseq.astype(str)
+    m = mv.subset(m, np.flatnonzero(~((num == "62") & ~np.isin(nm, ("N", "CA", "C", "O", "CB")))))
+    m.links = [["B:65:NZ", "B:89:OE1", "covale", 1.33]]
+    m.ss = [("B:22", "B:96")]
+    cands = [c for c in sc.candidates(m) if c["buildable"]]
+    assert cands and cands[0]["num"] == "62"
+    full, _rows = sc.complete(m, cands)
+    assert full.links == m.links and [tuple(x) for x in full.ss] == m.ss
+    out = sc.build_side_chains(m, full_map, APIX, o, RES, log=SILENT, work_device="cpu", device="cpu", batched=False)
+    assert out["summary"]["built"] == 1
+    assert out["model"].links == m.links and [tuple(x) for x in out["model"].ss] == m.ss

@@ -33,7 +33,7 @@ from collections.abc import Callable
 from . import install_cluster as IC
 from . import install_shortcuts
 from .install_build import CUDA_LABEL, Build, choose_build, cuda_supports
-from .install_survey import URLS, System, free_disk_gb, network_urls, reachable, survey
+from .install_survey import NO_COMPILER, URLS, System, free_disk_gb, network_urls, reachable, survey
 from . import installer as I
 from ._rescue import scrub
 from .installer import (LOG, PROBE, _LOG_LINE, InstallError, Runner, StepTimeout, clean_env, dashboard_running,
@@ -44,7 +44,14 @@ MEMORY_MIN_GB = 16
 MEMORY_OK_GB = 15            # a 16 GB computer reports 15.x GB (memory the firmware / graphics keep)
 DOWNLOAD_GB = {"cuda": 3.5, "rocm": 4.5, "xpu": 1.5, "mps": 0.3, "cpu": 0.3}   # the PyTorch build
 BASE_GB = 0.3                # Python and Celeris with its packages
-GPU_DISK_GB, OTHER_DISK_GB = 12, 6
+# Disk used in the install folder while installing: the environment plus uv's download cache, which on a file system
+# without hard links (BeeGFS, NFS, Lustre) is a second copy of it. Measured on a cluster's BeeGFS (the
+# folder sampled every 20 s): after the install, before the cache is emptied, CUDA 18 GB (env 5.7, cache 12), CPU 4.1
+# GB (env 1.3, cache 2.5); peaks during the install CUDA 17.9, 18.4 and 20.4 GB in three installs, CPU 4.3 GB. ROCm and Intel are
+# scaled from their downloads (not measured). The cache is emptied after a passed test (empty_cache): the folder then
+# keeps the environment (CUDA 6.0 GB, CPU 1.7 GB).
+DISK_GB = {"cuda": 21, "rocm": 27, "xpu": 9, "mps": 5, "cpu": 5}
+GPU_DISK_GB, OTHER_DISK_GB = DISK_GB["cuda"], DISK_GB["cpu"]   # (cluster mode, before the build is known)
 VENDOR = {"cuda": "NVIDIA", "rocm": "AMD", "xpu": "Intel", "mps": "Apple Silicon", "cpu": "the processor"}
 DRIVER_PAGE = {"nvidia": "https://www.nvidia.com/drivers"}
 RELEASES = "https://github.com/dzyla/celeris/releases"
@@ -94,6 +101,9 @@ MESSAGES = {
     "folder_in_release": "Choose a folder outside the unpacked release: this folder can be deleted after the "
                          "installation.",
     "folder_unwritable": "Celeris cannot write to {prefix}. Choose another folder, for example {default}.",
+    "folder_no_links": "The drive holding {prefix} cannot store symbolic links (file system: {fs}), which the Python "
+                       "environment needs. Choose a folder on a drive formatted as APFS or Mac OS Extended (Linux: "
+                       "ext4, XFS or Btrfs); your projects and data can stay on this drive.",
     "failed_step": "{step} did not finish because of an unexpected problem. Run install again; it continues where "
                    "it stopped.",
     "unexpected": "The installer stopped because of an unexpected problem.",
@@ -123,7 +133,7 @@ def _fallback_id(build: Build, system: System) -> tuple[str, dict]:
     return "gpu_fallback", dict(identity, vendor=GPU_VENDOR[build.kind], index=build.index)
 
 
-def fallback_text(build: Build) -> str:
+def fallback_text(build: Build, no_result: bool = False) -> str:
     """Keep retry instructions specific to the build that failed."""
     flag = "--gpu " + GPU_VENDOR[build.kind]
     if build.kind == "xpu":
@@ -133,7 +143,8 @@ def fallback_text(build: Build) -> str:
         detail = " with HSA_OVERRIDE_GFX_VERSION"
     elif build.index == "jp6-cu129":
         detail = " with the Jetson build for CUDA 12.9"
-    return (f" The GPU test failed{detail}, so Celeris will install the CPU build of PyTorch. "
+    what = f"gave no result{detail}" if no_result else f"failed{detail}"
+    return (f" The GPU test {what}, so Celeris will install the CPU build of PyTorch. "
             f"To try the GPU again, run install with {flag}.")
 
 
@@ -299,6 +310,18 @@ def _gpu_rows(system: System, build: Build) -> list[str]:
     return rows
 
 
+def kernels_need_compiler(system: System, build: Build | None) -> bool:
+    """Whether the build runs Celeris's own GPU kernels through Triton, which compiles a small C launcher with the
+    computer's C compiler (Linux with an NVIDIA, AMD or Intel build; the survey looked for one)."""
+    return (system.os == "linux" and system.c_compiler is not None and build is not None and build.ok
+            and build.kind in ("cuda", "rocm", "xpu"))
+
+
+def compiler_note(system: System, build: Build | None) -> str:
+    """The line after the summary when the GPU kernels would have no C compiler ("" otherwise)."""
+    return NO_COMPILER if kernels_need_compiler(system, build) and not system.c_compiler else ""
+
+
 def summary_lines(system: System, build: Build | None, prefix: str, need_gb: float, free_gb: float,
                   cluster: str | None = None) -> list[str]:
     """The "This computer" screen: what was found, and whether it is enough. cluster: the "Cluster" row of a login
@@ -328,6 +351,9 @@ def summary_lines(system: System, build: Build | None, prefix: str, need_gb: flo
         lines += [_row("", ln) for ln in textwrap.wrap(text, 63, break_long_words=False, break_on_hyphens=False)]
     if not cluster:
         lines += _gpu_rows(system, build)
+        if kernels_need_compiler(system, build):
+            lines.append(_row("Compiler", os.path.basename(system.c_compiler) if system.c_compiler else "none found",
+                              f"{OK} for the GPU kernels" if system.c_compiler else f"{WARN} GPU kernels slower (below)"))
     mark = f"{OK if free_gb >= need_gb else WARN} needs about {_gb(need_gb)} GB"
     lines.append(_row("Disk", f"{_disk_place(system, prefix)}  {_size(free_gb)} free", mark))
     return lines
@@ -359,7 +385,7 @@ _PAINT = [(re.compile(p, re.M), c) for p, c in (
     (r"✓(?: [^\n]*)?$", "32"), (r"(?<= )! [^\n]*$", "33"),                    # the marks of the summary
     (r"^ (?:Celeris \S+ installer|Celeris uninstall|This computer|Licence|Updates:|Start the dashboard(?: later)?)(?=\n|$)", "1;36"),
     (r"^ ─+$", "2"), (r"(?<=^ )\d+/\d+(?=  )", "36"), (r"\.{4,}(?= )", "2"),    # the rule, the steps' numbers and dots
-    (r"(?<= )done *$", "32"), (r"(?<= )(?:did not finish|did not pass|not all made) *$", "31"),
+    (r"(?<= )done *$", "32"), (r"(?<= )(?:did not finish|did not pass|gave no result|not all made) *$", "31"),
     (r"\[(?:Y/n|y/N|Enter[^\]]*)\]", "2"), (r"(?<=^ )Done\.", "1;32"))]
 
 
@@ -604,6 +630,7 @@ class _ShownSteps:
                     stop()
         except BaseException:
             self.console.end("did not finish")
+            self.shown = n - 1                  # (a step run again, uv_step after a repair, is shown again)
             raise
         self.console.end("done")
         return code
@@ -771,7 +798,10 @@ def _cpu_after_gpu_test(system: System, build: Build, why: str) -> Build:
 
 
 def _choose(args, system: System, record: dict | None = None) -> Build:
-    """An explicit choice wins. Otherwise remember a failed test only for the same GPUs, driver and build."""
+    """An explicit choice wins. Otherwise remember a failed test only for the same GPUs, driver and build. A dry run's
+    record (dry_run) chooses nothing: a dry run leaves no effect on later installs (it is kept only to be read)."""
+    if (record or {}).get("dry_run"):
+        record = None
     if not args.torch_index and not args.gpu:
         rb = (record or {}).get("build")
         if isinstance(rb, dict) and (rb.get("env") or {}).get("CELERIS_DEVICE") == "cpu":
@@ -895,6 +925,8 @@ def _ask_folder(args, console: Console, default: str, log: str | None) -> str:
             msg = format_failure("folder_other", log, prefix=prefix)
         elif not _writable(prefix):
             msg = format_failure("folder_unwritable", log, prefix=prefix, default=default)
+        elif not os.path.exists(env_python(prefix)) and I.symlinks_work(prefix) is False:
+            msg = format_failure("folder_no_links", log, prefix=prefix, fs=I.filesystem(prefix) or "unknown")
         else:
             return prefix
         if args.prefix or console.yes or not console.interactive:
@@ -998,8 +1030,28 @@ def _doctor(runner, prefix: str, expected: str, fix: str) -> dict:
         return {"ok": False, "problem": e.message, "fix": "", "retryable": True}
     result = _last_json(text) or {}
     if not isinstance(result.get("ok"), bool) or (not result["ok"] and not result.get("problem")):
-        return {"ok": False, "problem": f"The {step} gave no result.", "fix": "Run install again.", "retryable": True}
+        # The test stops before it reaches the GPU when a package does not import: an incomplete environment, never
+        # a reason to install the CPU build (issue 5).
+        return env_result(runner, prefix, expected) or {
+            "ok": False, "problem": f"The {step} gave no result.", "fix": "Run install again.", "retryable": True,
+            "no_result": True}
     return device_check(result, expected, fix, strict=True)
+
+
+def env_result(runner, prefix: str, expected: str) -> dict | None:
+    """The device test's answer when it stopped on a module missing from a broken package of the install
+    (installer.EnvCheck.cli_owner): no device was tested. None otherwise, also when the check gave no answer (logged):
+    a loader error, a crash or a GPU problem keep the device test's own answer."""
+    found = I.check_environment(prefix, runner)
+    if found is None:
+        I.log_note(runner, "The environment check gave no answer; the device test's own answer stands.")
+        return None
+    if found.cli_owner() is None:
+        return None
+    return {"ok": False, "env_incomplete": True, "retryable": True,
+            "problem": f"The Python environment is incomplete: {found.summary()}. The "
+                       f"{'processor' if expected == 'cpu' else 'GPU'} was not tested.",
+            "fix": I.delete_env_advice(prefix)}
 
 
 def _last_json(text: str) -> dict | None:
@@ -1470,6 +1522,30 @@ def _inside(path: str, prefix: str) -> bool:
     return path.startswith(prefix)
 
 
+def empty_cache(runner, prefix: str, uv: str) -> None:
+    """uv's download cache (<prefix>/cache) emptied after a passed test. On a file system without hard links it is a
+    second copy of the environment (BeeGFS: 12 of a CUDA install's 18 GB); on one with them it shares the
+    files' blocks and emptying it frees the downloaded wheels. A later install or repair downloads what it needs again.
+    A failure is logged only: the install has passed."""
+    cache = os.path.join(prefix, "cache")
+    if not os.path.isdir(cache) or os.path.islink(cache):
+        return                                          # (a link to a cache of its own elsewhere: left alone)
+    try:
+        runner.run([uv, "cache", "clean", I.NO_CONFIG], "Emptying the download cache")
+    except InstallError as e:
+        I.log_note(runner, f"The download cache was not emptied: {e.message}")
+
+
+def _bootstrap_note(args) -> str:
+    """For the dry run's last line: the launcher's own downloads (uv and Python, before the installer started), which a
+    dry run keeps ("" when there are none)."""
+    src = getattr(args, "source", None)
+    boot = os.path.join(src, ".celeris-bootstrap") if src else None
+    if not boot or not os.path.isdir(boot):
+        return ""
+    return f" The launcher's own helpers (uv and Python) are in {boot}; remove that folder if you do not install."
+
+
 def kept_after_uninstall(args) -> list[str]:
     """What the uninstall leaves on purpose, and where: the user's Celeris folder (project list, clusters, presets)
     and the installer's own download cache beside the unpacked installer (.celeris-bootstrap: uv and Python)."""
@@ -1725,6 +1801,8 @@ def _node_test(state: dict, console: Console, prefix: str, rec: dict) -> None:
     write_record(prefix, rec)
     if result.get("ok"):
         console.say(" GPU test on a compute node: passed" + (f" ({result['name']})" if result.get("name") else ""))
+        if result.get("compiler_note"):                 # (the login node's survey does not see the nodes' compiler)
+            console.say(" " + result["compiler_note"])
     else:
         fix = f" {result['fix']}" if result.get("fix") else ""
         console.say(f" GPU test on a compute node: failed: {result.get('problem') or 'no result.'}{fix} Celeris is "
@@ -1856,12 +1934,12 @@ def _install(args, console: Console, state: dict) -> int:
         build, chosen_for = _choose(args, system, read_record(prefix)), prefix
     cpu_asked = _cpu_asked(args, build)
     _note(state, "build: " + json.dumps(dataclasses.asdict(build)))
-    need = GPU_DISK_GB if build.kind in ("cuda", "rocm", "xpu") else OTHER_DISK_GB
+    need = DISK_GB.get(build.kind, GPU_DISK_GB)
     if not cluster:                             # (cluster mode showed it before the test job)
         console.summary(summary_lines(system, build, prefix, need, free_disk_gb(prefix)), ok=build.ok)
     if not build.ok:
         raise InstallError(_build_failure(build, state["log"]))
-    for line in (build.warning, gpus_left_note(build)):
+    for line in (build.warning, gpus_left_note(build), compiler_note(system, build)):
         if line and not cluster:
             console.say(" " + line)
     if 0 < system.memory_gb < MEMORY_OK_GB and not cluster:
@@ -1897,7 +1975,7 @@ def _install(args, console: Console, state: dict) -> int:
             if (again.kind, again.index, again.env.get("CELERIS_DEVICE")) != (
                     build.kind, build.index, build.env.get("CELERIS_DEVICE")):
                 build, cpu_asked = again, _cpu_asked(args, again)
-                need = GPU_DISK_GB if build.kind in ("cuda", "rocm", "xpu") else OTHER_DISK_GB
+                need = DISK_GB.get(build.kind, GPU_DISK_GB)
                 _note(state, "build for the chosen folder: " + json.dumps(dataclasses.asdict(build)))
                 console.say(f" The build follows the install in {prefix}: {build.kind}"
                             + (f" ({build.index})" if build.index else "") + (f". {build.reason}" if build.reason else "."))
@@ -1923,6 +2001,11 @@ def _install(args, console: Console, state: dict) -> int:
                      "connection check failed on TLS or certificates and the system store's check passed")
     if cluster or build.kind == "cpu":
         env["CELERIS_DEVICE"] = "cpu"           # never probe accelerators on a CPU install or login node
+    fs = I.filesystem(prefix)
+    if fs in I.COPY_FILESYSTEMS:
+        # exFAT / FAT: no clones or hard links, so uv copies every file (it would try a link per package first)
+        env["UV_LINK_MODE"] = "copy"
+        _note(state, f"the install folder is on a {fs} drive: uv copies packages (UV_LINK_MODE=copy)")
     runner = DryRunner(prefix, env, log, say=console.say) if args.dry_run else Runner(prefix, env, log)
     _python_note(prefix, runner, console)
     if there_kind != "fresh":                   # what happens to the installed PyTorch (installer.torch_step)
@@ -1930,7 +2013,8 @@ def _install(args, console: Console, state: dict) -> int:
         if line:
             console.say(" " + line)
     size = _gb(DOWNLOAD_GB[build.kind] + BASE_GB)
-    console.say(f" About {size} GB will be downloaded and installed into {prefix}.")
+    console.say(f" About {size} GB will be downloaded. Installing uses up to about {_gb(need)} GB of disk in {prefix}; "
+                "the download cache is emptied at the end.")
     if not _yes(console.ask(" Continue? [Y/n] ", "y", kind="yesno", title="Ready to install", ok="Install", cancel="Stop")):
         console.say(" Nothing was installed.")
         return 1
@@ -1951,7 +2035,9 @@ def _install(args, console: Console, state: dict) -> int:
                               **({"source": "git", "url": git["shown"], "branch": git["branch"]} if git else {})})
     if not args.dry_run:
         I.recover_swap(prefix, report=console.say)
-        if there is not None:                   # from here on a stop puts the app that was here back (_roll_back)
+        if there is not None and not new_install(prefix, there):   # from here on a stop puts the app that was here
+                                                                   # back (_roll_back; a dry run's record over no app
+                                                                   # has none to put back)
             state["rollback"] = {"prefix": prefix, "rec": read_record(prefix) or there}
     steps = state["steps"] = _ShownSteps(runner, console, prefix, build, cluster=bool(cluster), git=bool(git))
     rollback = state.get("rollback")
@@ -1968,7 +2054,10 @@ def _install(args, console: Console, state: dict) -> int:
     rec = install_into(prefix, args.source, build, steps, args.uv,
                        apple_silicon=apple_silicon,
                        git=dict(url=git["shown"], branch=git["branch"], commit=got["commit"]) if git else None,
-                       keep=keep, report=console.say)
+                       keep=keep or bool(args.dry_run), report=console.say)
+    # (a dry run writes no file of the install - no copy of the release, no environment files: the commands are
+    # logged, and into a new folder only its record below. It had copied the release into a new folder's app, which
+    # then made the folder no new install for the next run: new_install)
     if git and git["auto"] is not None:
         # the user's choice, in lanes.yaml (local update_auto) of this user's Celeris folder (CELERIS_CONFIG_DIR): by
         # selfupdate's own setter, run in the new environment (it needs PyYAML)
@@ -1980,38 +2069,55 @@ def _install(args, console: Console, state: dict) -> int:
                   and any(g.vendor == "nvidia" for g, _ in build.unused))
     test_gpus, unsupported_gpus = [], []
     steps.show("test")
-    try:
-        if mixed_cuda and not (cluster or args.dry_run):
-            test_gpus, unsupported_gpus = _cuda_test_devices(runner, prefix, build.index)
-            name, selector, _ = test_gpus[0]
-            console.say(f" Testing {name}.")
-            # Test that card as cuda:0. The dashboard keeps the original mask.
-            runner.env = {**env, "CUDA_VISIBLE_DEVICES": selector}
-        result = ({"ok": True} if args.dry_run
-                  else _doctor(steps, prefix, expected, _fallback_fix(build.kind, system.wsl)))
-    except InstallError as e:
-        # The preliminary CUDA probe is part of the GPU test, including its timeout.
-        result = {"ok": False, "problem": e.message, "fix": "", "retryable": True}
-    finally:
-        runner.env = env
-    if not result.get("ok") and expected != "cpu" and not (args.gpu or args.torch_index):
+    for attempt in range(2):
+        try:
+            if mixed_cuda and not (cluster or args.dry_run):
+                test_gpus, unsupported_gpus = _cuda_test_devices(runner, prefix, build.index)
+                name, selector, _ = test_gpus[0]
+                console.say(f" Testing {name}.")
+                # Test that card as cuda:0. The dashboard keeps the original mask.
+                runner.env = {**env, "CUDA_VISIBLE_DEVICES": selector}
+            result = ({"ok": True} if args.dry_run
+                      else _doctor(steps, prefix, expected, _fallback_fix(build.kind, system.wsl)))
+        except InstallError as e:
+            # The preliminary CUDA probe is part of the GPU test, including its timeout; it imports celeris too.
+            result = {"ok": False, "problem": e.message, "fix": "", "retryable": True,
+                      "no_result": not isinstance(e, StepTimeout)}     # (the probe stopped without an answer)
+            if not isinstance(e, StepTimeout):
+                result = env_result(steps, prefix, expected) or result
+        finally:
+            runner.env = env
+        if attempt or not result.get("env_incomplete"):
+            break
+        # A package that does not import stopped the test (install_into's own check passed): installed again, and
+        # the test runs once more. Never answered with the CPU build: no GPU was tested.
+        _note(state, f"device test: {json.dumps(result)}")
+        found = I.check_environment(prefix, steps)
+        if not (found and found.incomplete):
+            break
+        console.say(f" {result['problem']} The packages are installed again.")
+        I.repair_environment(prefix, build, steps, args.uv, found, report=console.say)
+    if (not result.get("ok") and expected != "cpu" and not (args.gpu or args.torch_index)
+            and not result.get("env_incomplete")):
         # Only an automatically selected local GPU can switch builds. A login node always tests the CPU.
-        console.end("did not pass")
+        console.end("gave no result" if result.get("no_result") else "did not pass")
         _note(state, f"GPU test ({build.kind}): {json.dumps(result)}")
         if not build.unvalidated and console.interactive and not console.yes:
             reason = " ".join(filter(None, [result.get("problem"), result.get("fix")]))
+            title = "GPU test gave no result" if result.get("no_result") else "GPU test failed"
             if not _yes(console.ask(f" {reason} Continue with the CPU (slow)? [Y/n] ", "y", kind="yesno",
-                                    title="GPU test failed", text=reason, ok="Install the CPU build", cancel="Stop")):
+                                    title=title, text=reason, ok="Install the CPU build", cancel="Stop")):
                 console.say(" Installation stopped. Run install again to retry the GPU.")
                 return 1
-        console.say(fallback_text(build))
+        console.say(fallback_text(build, no_result=bool(result.get("no_result"))))
         fb_key, identity = _fallback_id(build, system)
         # A timeout or a busy device says nothing about build compatibility.
         # Older doctor versions report resource errors only in their text.
         problem = str(result.get("problem") or "").lower()
         retryable = result.get("retryable") or any(w in problem for w in (
             "busy", "out of memory", "timed out", "timeout", "temporarily unavailable"))
-        build = _cpu_after_gpu_test(system, build, "the GPU test failed")
+        build = _cpu_after_gpu_test(system, build, "the GPU test gave no result" if result.get("no_result")
+                                    else "the GPU test failed")
         cpu_url = network_urls("cpu")[0]
         cpu_state = reachable([cpu_url], details=(cpu_detail := {}), via_system=set())
         if cpu_state.get(cpu_url) != "ok":
@@ -2028,7 +2134,7 @@ def _install(args, console: Console, state: dict) -> int:
         rec = install_into(prefix, args.source, build, steps, args.uv,
                            apple_silicon=apple_silicon,
                            git=dict(url=git["shown"], branch=git["branch"], commit=got["commit"]) if git else None,
-                           report=console.say)
+                           report=console.say, checked=True)
         steps.show("test")
         result = _doctor(steps, prefix, "cpu", "cpu")
         # Publish only with the completed install. A failed check or rollback
@@ -2036,15 +2142,17 @@ def _install(args, console: Console, state: dict) -> int:
         if result.get("ok") and not retryable:
             rec[fb_key] = {**identity, "cpu_installed": True}
     if not result.get("ok"):
-        console.end("did not pass")
+        console.end("gave no result" if result.get("no_result") else "did not pass")
         test = "CPU test" if cluster or build.kind == "cpu" else "GPU test"
         problem = result.get("problem") or f"The {test} did not pass."
         _note(state, f"{test}: {json.dumps(result)}")
         extra = ("This GPU is not one Celeris has validated; to run on the processor instead (slow), run "
-                 "install again with --gpu cpu." if build.unvalidated else "")
+                 "install again with --gpu cpu." if build.unvalidated and not result.get("env_incomplete") else "")
         console.say(" " + " ".join(t for t in (problem, result.get("fix"), extra, _LOG_LINE.format(log)) if t))
         return 1
     console.end("skipped (dry run)" if args.dry_run else "done")
+    if result.get("compiler_note") and result["compiler_note"] != compiler_note(system, build):
+        console.say(" " + result["compiler_note"])     # (the survey's own note was shown before the download)
     # a dry run installed nothing: never "complete", so upgrade / repair never take it for an install
     rec = {**rec, "licence": terms.VERSION, **({"dry_run": True} if args.dry_run else {"complete": True})}
     if build.kind == "cuda" and test_gpus and all(uuid for _, _, uuid in test_gpus):
@@ -2054,7 +2162,9 @@ def _install(args, console: Console, state: dict) -> int:
     rec.pop("torch_repair", None)
     if not keep:
         write_record(prefix, rec)
-        I.drop_previous(prefix, report=console.say)
+        if not args.dry_run:                    # (a dry run replaced no app: an app.old here is not its own)
+            I.drop_previous(prefix, report=console.say)
+            empty_cache(runner, prefix, args.uv)
         state["rollback"] = None
     steps.show("shortcuts")
     made, failed = ([], []) if args.dry_run else _shortcuts_step(prefix, system, rec, bool(cluster))
@@ -2071,7 +2181,8 @@ def _install(args, console: Console, state: dict) -> int:
     console.say((f" Done. Celeris {rec.get('version') or version} (from git, commit {(rec.get('commit') or '?')[:7]}) is "
                  f"installed in {prefix}." if git else f" Done. Celeris {version} is installed in {prefix}.")
                 if not args.dry_run
-                else f" Dry run done: nothing was downloaded or installed; the commands are in {log}.")
+                else f" Dry run done: Celeris was not installed and nothing was downloaded into {prefix}; the commands "
+                     f"are in {log}." + _bootstrap_note(args))
     hint = _start_hint(made)
     note, added = path_step(console, args, system, made) if not args.dry_run else (None, None)
     if added is not None:

@@ -148,3 +148,24 @@ def test_symmetric_start_passes_the_jobs_group(monkeypatch):
             pass
     assert seen == [("C1", "C8"), ("C1", "D7"), ("O", "O"), ("C1", "C1")]
     assert symalign      # (never reached: the group's frame comes after the C1 stage)
+
+
+def test_pairs_aligned_once_and_reused_for_the_mean():
+    """Each pair of starts is aligned once; the mean takes a start already aligned onto the medoid from the pairs
+    (start i onto start j for i < j) and aligns only the others again - the same map as aligning every one again."""
+    truth, wrong, maps = _starts()
+    maps = [maps[1], maps[0], maps[2]]                       # the wrong start first: the medoid is start 2 or 3
+    calls = []
+
+    def counted(mov, ref):
+        calls.append(1)
+        return _align(mov, ref)
+    V, rec = sgd3d._agreement_choice([_vol(m) for m in maps], 4.0, log=lambda *a: None, align=counted)
+    med = rec["medoid"] - 1
+    assert rec["left_out"] == [1] and med in (1, 2)
+    assert len(calls) == 3 + (1 if med == 1 else 0)          # 3 pairs; start 3 onto start 2 is not among them
+    ref = maps[med]
+    other = 3 - med                                          # the other kept start (index 1 or 2)
+    a = maps[other]
+    expect = (ref + float((a * ref).sum() / (a * a).sum()) * a) / 2
+    assert torch.allclose(V.real(), expect, atol=1e-5)

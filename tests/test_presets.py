@@ -506,7 +506,7 @@ def test_the_15_degree_template_matching_line_claims_only_the_equal_voxel_speed_
 
 def test_fit_everything_is_retired_to_the_measured_terms():
     """The CtfRefine preset drops the per-particle astigmatism (refused on both
-    measured sets) and the B-factor fit (mixed); the old name resolves to it."""
+    measured sets); the B-factor fit is a default, not one of its values; the old name resolves to it."""
     p = jp.get("CtfRefine", "Fit everything")
     assert p["name"] == "Fit every measured term" and "retired" in p["notes"][0]
     assert p["values"]["astigmatism"] == "micrograph" and "bfactor" not in p["values"]
@@ -530,3 +530,58 @@ def test_a_preset_card_chosen_by_scope_gives_that_scopes_values(tmp_path):
     assert v["values"] == dict(n_classes=6), v
     v = c.post("/api/project/presets/values", headers=H, json=dict(type="Class3D", name="lab K", scope="project"))
     assert v.json()["values"] == dict(n_classes=8)
+
+
+def test_an_unreadable_user_file_is_never_replaced(home):
+    """A presets.yaml that does not parse was read as empty, so the next change (the last-used preset of every job
+    made from the form) replaced it and every stored preset was gone."""
+    jp.save("Refine3D", "My C8", dict(sym="C8"))
+    path = home / ".config" / "celeris" / "presets.yaml"
+    broken = path.read_text() + "presets: [unclosed\n"
+    path.write_text(broken)
+    jp.set_last_used("Refine3D", "Standard")                                 # (quiet: the job is still made)
+    assert path.read_text() == broken
+    with pytest.raises(ValueError, match="cannot be read"):
+        jp.save("Refine3D", "Another", dict(sym="C2"))
+    with pytest.raises(ValueError, match="cannot be read"):
+        jp.delete("Refine3D", "My C8")
+    assert path.read_text() == broken
+    assert not [f for f in os.listdir(path.parent) if ".tmp" in f]
+
+
+def test_a_user_file_naming_a_key_twice_is_never_replaced(home):
+    """A hand-edited presets.yaml with two `presets:` lists: PyYAML keeps the last, and the next change wrote only
+    that list - the first list's presets were gone. A key given twice is refused like an unreadable file."""
+    jp.save("Refine3D", "My C8", dict(sym="C8"))
+    path = home / ".config" / "celeris" / "presets.yaml"
+    twice = path.read_text() + "presets:\n- type: Refine3D\n  name: Mine D7\n  values:\n    sym: D7\n"
+    path.write_text(twice)
+    with pytest.raises(ValueError, match="cannot be read"):
+        jp.save("Refine3D", "Another", dict(sym="C2"))
+    jp.set_last_used("Refine3D", "Standard")                                 # (quiet: the job is still made)
+    assert path.read_text() == twice
+
+
+def test_changes_from_threads_are_all_kept_without_a_file_lock(home, monkeypatch):
+    """Where no file lock is to be had (a file system without them) two threads read the same file and the second
+    replace lost the first change: this process's threads now take turns on a lock of their own."""
+    import threading
+    import time
+    from celeris import flocks
+
+    def no_lock(*a, **k):
+        raise OSError("no locks here")
+    monkeypatch.setattr(flocks, "flock", no_lock)
+    real = jp._load_user
+
+    def slow(p):
+        d = real(p)
+        time.sleep(0.05)
+        return d
+    monkeypatch.setattr(jp, "_load_user", slow)
+    ts = [threading.Thread(target=jp.save, args=("Refine3D", f"P{i}", dict(sym=f"C{i + 2}"))) for i in range(4)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert sorted(x["name"] for x in jp.load("Refine3D") if x["scope"] == "user") == ["P0", "P1", "P2", "P3"]

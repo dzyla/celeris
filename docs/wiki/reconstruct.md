@@ -130,9 +130,10 @@ corrected FSC in the band from 1.25 times the resolution to the resolution. A re
 antisymmetric signature: one sign gains and the other loses against flat. The band means carry an error of
 $(1 - \mathrm{FSC}^2) / \sqrt{n}$ per shell, $n$ the independent Fourier voxels of the shell in the mask; a sign counts
 as measured when the gap between the two signs is at least 3 errors (`hand_z`). On beta-galactosidase (EMPIAR-10204,
-5,143 particles, D2, 2.87 Å) −1 gained 0.010 over flat while +1 lost 0.021, a gap of 3.1 errors, and the −1 map also
-agreed better with the deposited model (PDB 6CVM). On simulated images without curvature both signs lost against flat
-and alike (gaps of 0.001 to 0.010 at an error of 0.017).
+5,143 particles, D2, 2.87 Å) CtfRefine's check chose −1 at a gap of 3.3 errors, and the −1 map also agreed better with
+the deposited model (PDB 6CVM; mean map-model FSC at 3.5-2.8 Å 0.647, against 0.639 flat and 0.619 for +1;
+[record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/reconstruct-ewald-hand.md)). On simulated images without curvature both signs lose against flat and alike, and no sign is
+measured (tests/test_ewald.py::test_noisy_flat_images_no_sign).
 
 **When it matters: a worked example.** The curvature matters once $\zeta$ approaches the particle's own Fourier
 resolution $1/D$. At 300 kV, $\lambda$ = 0.0197 Å. DeRosier (2000) gives the thickness to which a projection still
@@ -177,7 +178,10 @@ The side bands' weights and the choice between the signs:
 ## Settings
 
 The inputs are the particles, the poses job and, optionally, `compare`: a job with a map on the same grid to compute
-the FSC against.
+the FSC against. When no poses job is given, the poses are those of the particles job itself or, if it has none, of
+the nearest job upstream that has 3D poses: a selection of 2D classes of template-matched or refined particles is
+reconstructed at the template-matching or refined poses of the selected particles, matched one by one. The in-plane
+poses of a 2D classification are not used as 3D poses.
 
 | Setting | Default | What it changes |
 |---|---|---|
@@ -189,7 +193,7 @@ the FSC against.
 | `min_fit` | 0 | Only particles whose pose score (the poses job's fit; for TemplateMatch the z-score) is at least this. |
 | `pose_defocus` | on | Use a per-particle defocus the poses job carries (TemplateMatch: each pick's best defocus plane). |
 | `particle_scale` | on | Insert each image with the contrast scale the poses job holds, as the refinement did; without it a Reconstruct at a refinement's poses does not reproduce its map. |
-| `particle_weights` | off | A relative B-factor per particle, fitted from the other quarter of its own half set ([[refine3d]]). At Refine3D poses, map-model FSC: beta-galactosidase 0.5378 to 0.5421 (weights given to random particles: 0.5352), apoferritin (EMPIAR-10216) 0.6933 to 0.6980. |
+| `particle_weights` | off | A relative B-factor per particle, fitted from the other quarter of its own half set ([[refine3d]]). |
 | `mask` | auto | The solvent mask of the FSC and map.mrc: auto (from the map), none (the soft particle sphere), or a MaskCreate job or .mrc. |
 | `diameter_a` | 0 | The particle diameter for the sphere and the mask (0: from the extraction). |
 | `regulariser`, `wiener` | fixed, 0 | fixed (the only regulariser), or the FSC Wiener term with this parameter (see the model). |
@@ -228,15 +232,14 @@ by themselves, so the same composite is made from half maps whose phases are ran
 the unmasked FSC of the template-match map falls below 0.8; Chen et al. 2013), and the mask-corrected FSC is reported.
 
 The job first checks that the model sits in the template (correlation of the blurred model with the template at least
-0.6). On beta-galactosidase (EMPIAR-10204 micrographs, 7,903 template-match picks, deposited map EMD-7770 as the
-template, PDB 6CVM fitted into it) nine segments of 20 residues, omitted at all four D2 copies, read $1 - \Omega$ of
-0.997 to 1.001; the omit arms' poses moved 0.01 to 0.04° from the full arm's. In a simulation, a protrusion present
-only in the template read 0.12 among picks that were mostly fits to noise, and a protrusion present in the particles
-read 0.99.
+0.6). In a simulation, a protrusion present only in the template came back weakly among picks that were mostly fits
+to noise, and a protrusion present in the particles came back
+(tests/test_tm_filter_omit.py::test_omit_composite_removes_template_only_region,
+::test_omit_composite_keeps_region_in_the_data).
 
 What it does not show: the picks are those the full template found (detection bias stays: Zhang et al. searched again
 with each omit template); the low-passed omit template still carries part of the region's density from neighbouring
-atoms (`template_leak`, 0.18 to 0.28 on beta-galactosidase); the composite's FSC is regional and can be finer than the
+atoms (`template_leak`); the composite's FSC is regional and can be finer than the
 whole map's; and on large particles a small omission does not move real poses, so $\Omega$ near 0 is expected whether
 or not the region was biased.
 

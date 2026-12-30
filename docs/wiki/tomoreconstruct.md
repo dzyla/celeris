@@ -88,8 +88,8 @@ $$\alpha_t = \min\left(\frac{\cos\theta_t}{\Theta D},\ \frac{1}{D}\right)$$
 
 with $\Theta$ the tilt range in radians (the number of tilts times the step). $|k_\perp|$ is floored at $1/D$ as for
 the ramp. With a missing wedge $A^T A$ is not a convolution, and the filter matches SIRT only approximately. On a
-simulated tomogram tilted from -60° to +60° in 3° steps, the one-pass filter's transfer relative to SIRT's varied by a
-factor of 1.15 to 1.33 across bands from 400 to 25 Å for 2 to 20 iterations, against 1.26 to 1.91 for the ramp.
+simulated tomogram tilted from -60° to +60° in 3° steps, the one-pass filter's transfer relative to SIRT's varied less
+across bands from 400 to 25 Å than the ramp's did.
 
 **Compared with deposited tomograms.** Eleven public tilt series from the CryoET Data Portal (lamellae, plunge-frozen
 cells, a lysate and unroofed membranes; K2, K3, Falcon 4 and Falcon 4i detectors) were reconstructed at 10 Å from the
@@ -194,8 +194,9 @@ and picks made in it are cut at matching positions. Per-tilt amplitude scales an
 `ctf_bfactor`) weight particles in subtomogram averaging and are not applied to a tomogram; per-particle motion moves
 particles, not tilt images, and is not in it either. The job's log and its summary (`tilt_corrections`) list the
 corrections the series records (its own and those of the corrections it descends from) and which were applied. On a simulated series with shifts 30 Å rms off in the base alignment and a 2 × 2 warp per tilt (40 Å control
-values), the correlation of the 25 Å low-passed tomogram with the phantom was 0.65 from the base series, 0.82 from the
-corrected shifts alone and 0.86 from the corrected shifts and warp.
+values), the correlation of the 25 Å low-passed tomogram with the phantom from the corrected shifts and warp is above
+0.75, more than 0.15 above that from the base series and more than 0.03 above that from the corrected shifts alone
+(measured by tests/test_tomo_reconstruct_corrected.py::test_polished_series_reconstructs_the_phantom_better).
 
 ## The algorithm
 
@@ -227,7 +228,7 @@ half-depth radius 0.25 to 0.6 bead diameters, and takes away at least 10 % of th
 $$c = \frac{\ell - m}{\bar I + \ell}$$
 
 with $m$ the mean within 0.2 diameters of its centre, $\ell$ the median of the ring 0.8 to 1.2 diameters out and
-$\bar I$ the tilt's mean intensity. For the 10 nm gold of EMPIAR-10164, $c$ is 0.28 to 0.66; a protein of that size
+$\bar I$ the tilt's mean intensity. For 10 nm gold, $c$ is several times the threshold; a protein of that size
 takes a few percent. A series with fewer than three such blobs has none. Each disk is filled with noise of the power
 spectrum of the ring around it, seeded by the tilt and image kind, so that every job erasing the same file gets the
 same pixels and the even and odd images independent noise. The recorded tilts are kept; the marks go with the tilt
@@ -285,8 +286,8 @@ The gold test of a 3D blob:
 | `gold_nm` | 10.0 | Gold bead diameter (nm). |
 
 `erase_gold` is off by default because no gain was measured downstream. On three series of EMPIAR-10164, template
-matching scored RELION's particles the same with and without erasure (median ratio 0.997 to 1.000) and picked nothing
-within a bead diameter of a bead either way, and the job took 1.8 times as long with half tomograms.
+matching scored RELION's particles the same with and without erasure and picked nothing within a bead diameter of a
+bead either way, and the job took longer with half tomograms.
 
 ## Reading the results
 
@@ -295,16 +296,16 @@ within a bead diameter of a bead either way, and the job took 1.8 times as long 
 - **`half_cc_20_60`**: the correlation of the even and odd half tomograms between 60 and 20 Å. Shot noise is
   independent between them, so it measures the signal at those scales. Use it to compare alignments or settings of
   the same series; its absolute value depends on the specimen and the ice. On EMPIAR-10164 TS_01 at 10 Å voxels, the
-  dose weighting raised the half tomograms' correlation between 25 and 20 Å from 0.125 to 0.145.
+  dose weighting raised the half tomograms' correlation between 25 and 20 Å.
 - **Gold** (summary `gold`: series erased, beads, disks; the *gold* switch of the *Tilt series* view draws the disks).
-  On the five tutorial series of EMPIAR-10164, the 180 beads [[tomoalign]] tracked were marked in 99.9 % of their 7,290
-  positions; on the gold-free lamellae of EMPIAR-10988 and EMPIAR-11983 nothing was marked. `half_cc_20_60` is lower
-  on erased half tomograms (0.256 against 0.357 on three EMPIAR-10164 series), because the beads and their streaks are
+  On the five tutorial series of EMPIAR-10164, nearly every position of the beads [[tomoalign]] tracked was marked; on
+  the gold-free lamellae of EMPIAR-10988 and EMPIAR-11983 nothing was marked. `half_cc_20_60` is lower on erased half
+  tomograms, because the beads and their streaks are
   the same in both halves and the noise filling the disks is not: compare it only between jobs with the same
   `erase_gold`.
 - **Local defocus.** On one simulated 60° tilt 768 Å wide, filtering at each strip's defocus raised the correlation
-  with the truth beyond 8 Å from 0.74 to 0.86 (0.40 with the wrong hand). On EMPIAR-10164 TS_01 at 5 and 10 Å voxels
-  the gain is under 0.002: its high tilts carry little high-resolution signal. It matters for fine-voxel tomograms of
+  with the truth beyond 8 Å, and the wrong hand lowered it. On EMPIAR-10164 TS_01 at 5 and 10 Å voxels the gain is
+  negligible: its high tilts carry little high-resolution signal. It matters for fine-voxel tomograms of
   thin specimens.
 
 ## Pitfalls

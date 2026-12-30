@@ -311,7 +311,10 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 1300, "height": 900})
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(url + "/project")
-    pg.wait_for_selector("#main")
+    # the first load ends by drawing the home page: computePage() called before that was drawn over (#stgjobs never
+    # came when the machine was busy)
+    pg.wait_for_function("() => typeof projectLoaded !== 'undefined' && projectLoaded && document.querySelector('#homeoverview')",
+                         timeout=60000)
     pg.evaluate("() => computePage()")
     pg.wait_for_selector("#stgjobs", timeout=30000)
     assert "Micrographs" in pg.inner_text("#csstore"), pg.inner_text("#csstore")
@@ -331,7 +334,7 @@ with sync_playwright() as p:
     pg.wait_for_selector("dialog.askdlg")
     assert "made again" in pg.inner_text("dialog.askdlg")
     pg.click("dialog.askdlg button[value=yes]")
-    pg.wait_for_function("() => /Cleared \d+ cache files/.test((document.querySelector('#stgopdone') || {}).textContent || '')", timeout=20000)
+    pg.wait_for_function("() => /Cleared \\d+ cache files/.test((document.querySelector('#stgopdone') || {}).textContent || '')", timeout=20000)
     pg.wait_for_function("() => !document.querySelector('#stgre').disabled", timeout=20000)   # the buttons back once it ended
     pg.check(f".stgdel[data-id='{int(bad)}']")
     pg.click("#stgdel")

@@ -216,32 +216,17 @@ def test_translation_control_flags_a_map_without_subunits():
     assert any("changes little along its axis" in w for w in r["warnings"]), r["warnings"]
 
 
-def test_point_group_search_keeps_a_c1_helix_near_cn():
-    """A C1 helix with 11.85 subunits per turn and a rise under the blobs' size passes the Cn test (detected C11):
-    the C1 search beside it joins the second stage, whose half maps rank the C1 screw first and warn; the first
-    stage's family 1 is left as it is (nothing imposed)."""
-    v = _map(5.0, -30.37, sym="C1")
-    s = hs.HelicalSearchSettings(axis="z", rise_min_a=2, rise_max_a=30, model_null=12)
-    r = hs.helical_search(v, APIX, s, halves=_halves(v, 1.0), log=None)
-    assert r["n"] > 1, r["cn"]                                       # the trap itself
-    b = r["model"]["ranked"][0]
-    assert b["sym"] == "C1" and abs(b["rise_a"] - 5.0) < 0.05 and abs(b["twist_deg"] + 30.37) < 0.3, b
-    assert any("passes the C" in w and "point group C1" in w for w in r["warnings"]), r["warnings"]
-    assert r["sym"] == f"C{r['n']}"                                  # family 1 untouched
-    d = hs.model_data(r["model"])
-    assert d["ranked"][0]["sym"] == "C1"
-
-
 @pytest.mark.parametrize("sym,twist", [("C3", 60.0), ("C4", 40.0)])
-def test_point_group_search_keeps_a_true_cn(sym, twist):
-    """A true C3 / C4 helix: detected, its Cn screw first in the second stage above every C1 screw, no warning."""
+def test_a_stated_cn_is_scored_in_that_group_alone(sym, twist):
+    """A C3 / C4 helix with its group stated: its Cn screw first in the second stage, every scored screw of the stated
+    group (no C1 search beside it), no warning about the point group."""
     v = _map(RISE, twist, sym=sym)
-    s = hs.HelicalSearchSettings(axis="z", rise_min_a=10, rise_max_a=60, model_null=12)
+    s = hs.HelicalSearchSettings(axis="z", rise_min_a=10, rise_max_a=60, model_null=12, point_group=sym)
     r = hs.helical_search(v, APIX, s, halves=_halves(v, 0.3), log=None)
-    assert r["sym"] == sym, (r["sym"], r["cn"])
+    assert r["sym"] == sym, r["sym"]
     b = r["model"]["ranked"][0]
     assert b["sym"] == sym and abs(b["rise_a"] - RISE) < 0.1, b
-    assert any(c["sym"] == "C1" for c in r["model"]["ranked"])      # the C1 search was scored beside it
+    assert {c["sym"] for c in r["model"]["ranked"]} == {sym}        # the stated group alone
     assert not any("point group" in w or "C1 screw" in w for w in r["warnings"]), r["warnings"]
 
 
@@ -257,9 +242,9 @@ def test_second_stage_never_fails_the_search(noisy, monkeypatch):
     assert any("second stage" in w or "model scores" in w for w in r["warnings"]), r["warnings"]
 
 
-def test_point_group_note_and_json_safety():
-    """A C1 screw ranked first beside a detected D2 says D2; non-finite scores are None in the page's file; a row
-    takes the scores of its own pool screw before a neighbour's within the correlation peak."""
+def test_model_data_json_safety():
+    """Non-finite scores are None in the page's file; a row takes the scores of its own pool screw before a
+    neighbour's within the correlation peak."""
     null = dict(cv=dict(mean=0.0, sd=0.05, p95=0.1, max=0.12, n=8), mock=dict(mean=0.0, sd=0.05, p95=0.1, max=0.1, n=8))
     ranked = [dict(rise_a=5.0, twist_deg=-30.0, n=1, sym="C1", cv_cc=0.40, cv_z=8.0, model_rank=1),
               dict(rise_a=60.0, twist_deg=10.0, n=2, sym="C2", cv_cc=0.39, cv_z=7.8, model_rank=2),
@@ -267,8 +252,6 @@ def test_point_group_note_and_json_safety():
               dict(rise_a=900.0, twist_deg=1.0, n=2, sym="C2", cv_cc=float("nan"), model_rank=4)]
     model = dict(ranked=ranked, null=null, null_by_group={"C1": null, "C2": null}, identity=0.1, control=None,
                  mock={}, lines=[], fourier=[], null_screws=[], seconds=1.0, seconds_per_candidate=0.1, notes=[])
-    w = hs.point_group_warnings(model, 2, dihedral=True)
-    assert len(w) == 1 and "detected D2" in w[0], w
     d = hs.model_data(model)
     txt = json.dumps(d, allow_nan=False)
     assert "NaN" not in txt and d["ranked"][3]["cv_cc"] is None

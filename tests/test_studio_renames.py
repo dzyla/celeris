@@ -15,6 +15,8 @@ import subprocess
 import pytest
 
 from celeris import viewspec
+import jsparts
+import volumejs
 
 WEB = os.path.join(os.path.dirname(viewspec.__file__), "web")
 NODE = shutil.which("node")
@@ -65,8 +67,8 @@ def _node(body, data=None):
            "const C = require(process.argv[4]), COL = require(process.argv[5]); COL.register(C, null); "
            "const D = JSON.parse(require('fs').readFileSync(0, 'utf8')); "
            f"(async () => {{ const out = await (async () => {{ {body} }})(); process.stdout.write(JSON.stringify(out)); }})();")
-    files = ("volume.js", "modelgeom.js", "studioscene.js", "studiocmd.js", "studiocolour.js")
-    r = subprocess.run([NODE, "-e", src, *(os.path.join(WEB, f) for f in files)], input=json.dumps(data or {}),
+    files = (os.path.join(WEB, "modelgeom.js"), jsparts.bundle("studioscene.js"), os.path.join(WEB, "studiocmd.js"), os.path.join(WEB, "studiocolour.js"))
+    r = subprocess.run([NODE, "-e", src, volumejs.bundle(), *files], input=json.dumps(data or {}),
                        capture_output=True, text=True, timeout=120, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
@@ -151,7 +153,7 @@ def test_menu_labels_carry_no_history():
     assert not set(PRESETS) & set(names) and set(PRESETS.values()) <= set(names)
     assert "crisp" in got["all"]
     # the Graphics panel's option labels (studio.js opt(value, label)) and the 3D viewer's light rig and tone menus
-    src = open(os.path.join(WEB, "studio.js"), encoding="utf-8").read()
+    src = jsparts.source("studio.js")
     rg = src[src.index("const RG = "):src.index("const FINISH = ")]
     labels = re.findall(r"opt\('[^']*', '((?:[^'\\]|\\.)*)'\)", rg)
     assert len(labels) > 40

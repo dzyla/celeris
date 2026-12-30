@@ -62,6 +62,33 @@ directions nearly empty, the job warns. The angular distribution plot (views.png
 10° bins (a bin counts when it holds a quarter of what uniform views would put there) and the share of particles in
 the busiest 10 % of bins.
 
+The plot itself is the same for every job that has poses (refinements, 3D classification, ab initio models,
+symmetry expansion, this job, and the template orientations of the picks of high-resolution template matching). The
+viewing directions, RELION rot and tilt, are counted in bins of equal solid angle: 72 equal steps of rot times 36
+equal steps of cos(tilt), so each of the 2,592 bins covers $4\pi / 2592$ steradians and a bin at a pole is as large as
+one at the equator. The colour is the count of a bin divided by the count a uniform distribution would put in every
+bin, so 1 means uniform; bins without a particle are hatched, since no view is not the same as few views. The bins
+are drawn on a Mollweide map, which is equal-area as well: rot runs across from −180° to 180° and tilt runs down from
+0° at the top to 180° at the bottom. With a point group each particle is drawn at the pose it was given, one of its
+symmetry-equivalent views, and is not copied to the others; because the searches cover one asymmetric unit, a
+symmetric particle fills only part of the map. Uniform always refers to the whole sphere, so views spread evenly over
+the asymmetric unit of a group with $n$ rotations read $n$ times uniform (4 for C4, 14 for D7), and the figure says so
+for the job's group. A particle whose tilt is within 0.05° of 0° or 180° has no defined rot; it is counted in equal
+shares over the bins that meet at that pole, so the same direction is never split by its rot. In a job with classes
+that stores class probabilities, each particle counts by its probability of the class (a particle that is 51 % in a
+class counts 0.51 there), so the numbers under the maps can be fractions.
+
+On the job page the map is drawn from the saved counts, so the colour map (the default cyan, grey and amber scale
+about uniform, or viridis, cividis, magma, inferno, plasma, turbo, greys), a logarithmic or linear scale, the density
+shown (relative to uniform, or particles per steradian) and the bin size (5° to 30° of rot, always equal in solid
+angle) can be changed there, and the choice is kept for the next job. The fixed logarithmic scale runs from 1/8 to 8
+times uniform so that two jobs compare by eye; *full range* extends it to the busiest bin. *Save figure for a paper*
+writes the map with its colour bar, axis labels and an optional caption as a PNG of a chosen width (85, 120 or
+180 mm) and resolution (150 to 1200 dpi), or as SVG or PDF, on a white or a dark page. A figure may hold at most 64
+million pixels in any format (two columns at 1200 dpi for one map, at 600 dpi for a grid of 24 classes); a larger
+request is refused with the highest resolution that fits. A job whose figure was drawn before the counts were saved
+gets the same map: the page then counts the job's stored poses.
+
 ### Why weights and thinning add nothing
 
 At fixed poses a map voxel $q$ is the weighted least-squares solution of the images that pass through it
@@ -112,12 +139,13 @@ best by fit or posterior first (`keep` best) or at random.
 6,000 particles were simulated from a known map (box 64 at 3 Å per pixel), 80 % of them within 12° of one view, and
 reconstructed at their true poses. Each arm's map was compared with the truth: the mean FSC from 20 to 8 Å, the
 real-space correlation, and the mean FSC to two thirds of Nyquist in the cones within 30° of the crowded view's axis
-("thin") and in the others ("rest").
+("thin") and in the others ("rest"); scripts/preferred_orientation_eval.py (mode recon, set pref) computes every
+number of the table ([record](https://github.com/dzyla/celeris/blob/main/records/data/rebalanceviews-044.json)).
 
 | arm | particles | mean FSC 20-8 Å to the truth | cc to the truth | thin / rest | cFAR reported |
 |---|---|---|---|---|---|
 | all | 6,000 | 0.523 | 0.958 | 0.779 / 0.801 | 0.600 |
-| reweighted, exponent 0.5 / 1 | 6,000 | 0.514 / 0.508 | 0.951 / 0.947 | 0.776 / 0.793, 0.776 / 0.788 | 0.591 / 0.585 |
+| reweighted, exponent 0.5 / 1 | 6,000 | 0.514 / 0.508 | 0.951 / 0.947 | 0.776 / 0.793, 0.776 / 0.787 | 0.591 / 0.585 |
 | RebalanceViews, percentile 85 | 1,179 | 0.495 | 0.938 | 0.773 / 0.776 | not measured |
 | random, same size | 1,179 | 0.400 | 0.872 | 0.674 / 0.716 | not measured |
 
@@ -126,17 +154,14 @@ subset of its size: the comparison the job is for. The reweighted maps (each par
 density over its view's, to the power given) fall between the two, as the variance bound predicts. The two maps of
 1,179 particles report no cFAR: at box 64 and about 11 Å each cone's FSC is a noisy number, and for more than half
 of the cones its predicted noise is above the limit a cone is measured at, so the directional FSC is "not
-measured". A cFAR taken from every cone, the noisy ones included, would read 0.588, 0.513 / 0.529, 0.502 and 0.379;
-isotropic half maps at these shells read about 0.45, and over 12 noise seeds the rebalanced map read a higher such
-cFAR than the full set in 7 and than the random subset in 11.
+measured".
 
 Three settings of other jobs reweight by view instead of thinning: Reconstruct `reweight` (with `reweight_gamma`) and
 Refine3D `rebalance` weight each particle by the median view density over its view's, raised to a power, and Refine3D
 `anti_trap` adds a prior against poses in crowded views to the search. All three are off by default. The first two
 behave as the reweighted arm above: they even the directional numbers at a small cost in agreement with the truth. The
-prior moves poses away from crowded views, which helps only when particles were wrongly assigned to them; on
-simulated particles with biased views it raised the share of poses more than 10° from the truth from 0.2 % to 6 %
-(strength 0.5). The jobs warn when these settings are on.
+prior moves poses away from crowded views, which helps only when particles were wrongly assigned to them. The jobs
+warn when these settings are on.
 
 ## The algorithm
 

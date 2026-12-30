@@ -50,7 +50,7 @@ def router(project_of, view_of=None):
         return _clean(dict(job=j.name, type=j.type, status=j.status, chosen=s.get("chosen"),
                            particles=hj.segment_particles(prj, j), map_job=(j.params or {}).get("map"),
                            settings={k: (j.params or {}).get(k) for k in ("rise_min_a", "rise_max_a", "radius_a",
-                                                                          "cn_max", "point_group", "consensus",
+                                                                          "point_group", "consensus",
                                                                           "coarse_res_a")},
                            held=hj.chosen_of(j, s) if j.status == "finished" else None,
                            history=s.get("chosen_history") or [], users=hj.users_of(prj, j),

@@ -491,3 +491,35 @@ refinement restraints) are not run without one.
   were made with the code before these corrections, under load average 12-30; their seconds are not used for timing.
 - The AlphaFold DB arms ran on a different GPU (NVIDIA RTX PRO 6000 Blackwell Max-Q) from the timing table, on copies
   of the case projects.
+
+## Repeat on the ten entries at bd66951354 (its data file was replaced by the repeat at 1cfcef747, next section)
+
+The ten entries of this record (case_ss01 - 10), every arm at its defaults, rerun with the code of bd66951354 (one job
+at a time per GPU; RTX 4500 Ada / RTX A5000, so times are not comparable with the runs above). Data file:
+`records/data/structor-start-044.json` (the per-case result files, keyed by case); per case and arm against the run
+above: `<paper campaign>/results/bd66951354/sstart.md`. On the C6 assembly (case_ss04) Structor with the
+Model from sequence start covered 0.813 of the deposited residues, against 0.692 for Structor alone and 0.444 for the
+docked and refined start.
+
+## Repeat at 1cfcef747: the values the manuscript cites (records/data/structor-start-044.json)
+
+The ten entries, every arm at its defaults, at 1cfcef747 (0.4.4): cluster job 96752, all ten entries in turn in one job on
+one RTX 4500 Ada, on a node shared with other jobs (1-min load 6.8 - 27 at the entries' starts, in the data file);
+bundle <paper campaign>/bundles/amc/SSTART. A = mfs_ref (docked domains refined with RefineModel),
+B = structor, C = start (Structor with A's docked model as the start).
+
+| Statement | Value |
+|---|---|
+| Coverage of C at least the better of A and B | 6 of 10 (case_ss03 +0.0, ss04 +12.3, ss06 +0.1, ss08 +0.7, ss09 +0.8, ss10 +2.4 points); lower on 4 by 0.1 - 0.7 |
+| C6 assembly (case_ss04) | C 0.814, B 0.691, A 0.444; register C 0.917, A 0.990 |
+| CC_mask, C - B | -0.001 to +0.041 on all ten |
+| CC_mask, C against A | lower on 6 (0.009 - 0.035; 0.114 on ss04), higher on 4 (ss01 +0.063, ss03 +0.015, ss06 +0.019, ss10 +0.017) |
+| Clashscore, C - higher of A and B | at most 0.5 on 9 of 10; ss06 (D5) +0.57 |
+| Time C / A | 1.1 - 1.4 (1.8 on ss04); C / B 1.3 - 5.2; docking 66 - 564 s |
+| Whole AlphaFold DB model start, ss04 | rejected, median backbone z 0.70 |
+| Whole start, other nine: Structor against RefineModel on the same fitted model | higher on 5 (e.g. ss02 0.843 vs 0.680, ss03 0.994 vs 0.755), lower on 4 |
+
+Against bd66951354 the CC_mask of A is lower on ss01, ss03, ss06 and ss10 (0.882 -> 0.806, 0.936 -> 0.889,
+0.846 -> 0.772, 0.932 -> 0.877) with C and B nearly unchanged; RefineModel's B fit at 1cfcef747 weights the shells by
+the start model's FSC (`adp_shells` fsc, `adp_neighbour` 30; record refinemodel-adp-shells).
+

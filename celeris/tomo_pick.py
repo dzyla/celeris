@@ -247,6 +247,12 @@ class TiltTransfer:
         ctf = None
         if use_ctf and ser.get("ctf"):
             from .tomo_extract import ctf_scale
+            from .tomo_reconstruct import no_ctf_why, tilts_without_ctf
+            bad = tilts_without_ctf(ts_set, rows)   # (a NaN defocus made the template's transfer function NaN)
+            if bad.any():
+                raise ValueError(f"{ser.get('name')}: {int(bad.sum())} tilts have no CTF values (tilt angles "
+                                 f"{', '.join(f'{a:g}' for a in tilt[bad][:6])}){no_ctf_why(ts_set, rows, bad)}: leave "
+                                 "them out (TomoAlign exclude) or give their defocus")
             sc = ctf_scale(ts_set, rows)
             ctf = np.c_[ts_set.column("defocus_u")[rows], ts_set.column("defocus_v")[rows],
                         ts_set.column("defocus_angle")[rows], sc]
@@ -1928,7 +1934,8 @@ class TomoPickSettings:
                                         # tomonet_multi.py; picks with no picks given) | filament (filaments
                                         # traced in 3D, segments along them: tomo_filament.py) | membrane (particles
                                         # on segmented membranes or hand-drawn surfaces, the normal as their pose
-                                        # prior: `surfaces`)
+                                        # prior: `surfaces`) | filament_net (filaments found by a 3D network trained
+                                        # on trusted filaments)
     reference: str = ""                 # template: the map (.mrc), dense = bright (any pixel size: resampled)
     diameter_a: float = 0.0             # template: mask diameter (0: 0.9 x the reference's box); blob, learned: the
                                         # particle
@@ -1939,13 +1946,15 @@ class TomoPickSettings:
     search: str = "cascade"             # template: cascade (a coarse sieve, then each site refined locally at
                                         # angle_step_deg: tomo_tm.cascade) | exhaustive (every rotation at every voxel)
                                         # | legacy (the exhaustive scores computed voxel by voxel, 3-6x slower)
-    sieve_step_deg: float = 0.0         # cascade: the sieve's angular step (deg; 0: 2 x angle_step_deg)
+    sieve_step_deg: float = 0.0         # cascade: the sieve's angular step (deg; 0: 2 x angle_step_deg, at most 2 x the
+                                        # step the low-pass supports, never finer than angle_step_deg)
     sieve_apix: float = 0.0             # cascade: the sieve's voxel size (Å; 0: the mask's diameter 14 voxels across,
-                                        # never finer than the matching voxel size)
+                                        # at most half the low-pass, never finer than the matching voxel size)
     site_z: float = 0.0                 # cascade: sieve maxima this many sigmas above its mean are refined (0: 5)
     pick_apix: float = 0.0              # match on the tomogram binned to this voxel size (Å; never finer than the
                                         # tomogram; -1: the tomogram as it is; 0: template TEMPLATE_PICK_APIX 12.8,
-                                        # spheres: shell width / 6, learned: the diameter / 16, others the tomogram's).
+                                        # spheres: shell width / 6, filament: the width / 6, learned: the diameter / 16, others
+                                        # the tomogram's).
                                         # Ribosomes on 5 FIB-lamella tomograms of EMPIAR-13735 (9.6 A tomograms,
                                         # annotated sets, 150 A matches):
                                         # F1 at the automatic cut-off 19.2 A 0.38 / 0.32, 12.8 A 0.73 / 0.54, 9.6 A
@@ -1953,7 +1962,8 @@ class TomoPickSettings:
                                         # series at 12.8 A 0.62 / 0.71 / 0.81. Measured on ribosomes only.
     lowpass_a: float = 0.0              # low-pass of tomogram and template (Å; 0: 2.5 voxels; spheres: 2/3 of the
                                         # shell width: a shell is a low-resolution feature)
-    highpass_a: float = 0.0             # high-pass (Å; 0: 2 x the particle diameter, 4 x the largest sphere radius)
+    highpass_a: float = 0.0             # high-pass (Å; 0: 2 x the particle diameter, 4 x the largest sphere radius; learned:
+                                        # 3 x the diameter)
     ctf: bool = True                    # weight the template by the tilts' CTF x dose (as the tomogram has them)
     wedge: bool = True                  # apply the missing wedge (from the tilt geometry) to the template
     invert: bool = True                 # particles are dark in the tomogram (a WBP of micrographs; off for a
@@ -1961,8 +1971,11 @@ class TomoPickSettings:
     min_distance_a: float = 0.0         # candidates at least this far apart (Å; 0: 0.8 x the diameter; membrane:
                                         # across all surfaces of a tomogram, 0 = only each surface's own spacing)
     max_candidates: int = 5000          # per tomogram
-    threshold: float | None = None      # keep candidates scoring at least this; empty: auto (candidate noise model;
-                                        # blob: as blob_threshold says)
+    threshold: float | None = None      # keep candidates scoring at least this; empty: auto (template: as cutoff
+                                        # says - by default the null search after a cascade or on denoised / filled /
+                                        # SIRT-like tomograms, the candidate noise model for an exhaustive search on a
+                                        # raw tomogram; blob: as blob_threshold says; sphere_refine:
+                                        # sphere_completeness; others: the candidate noise model)
     threshold_k: float = 4.0            # auto threshold: median + k x robust spread of the candidates' scores
     blob_threshold: str = "noise"       # blob, threshold empty: noise (median + threshold_k x robust spread of the
                                         # lower 80 % of the candidates: they are taken as mostly noise) | split (the
@@ -2075,10 +2088,10 @@ class TomoPickSettings:
     specificity_decoy: str = ""         # template, specificity: also this map (.mrc, dense = bright; another
                                         # complex of about the particle's size) as one more control, posed and
                                         # scored as the others
-    positives: str = ""               # learned: the picks to learn from - a job (number) holding picks (TomoPick,
-                                        # e.g. RELION / hand picks imported in star mode, or a TomoRefine3D) or a
+    positives: str = ""               # learned: the picks to learn from - a job (number) holding picks (a TomoHandPick,
+                                        # a TomoPick - e.g. RELION picks imported in star mode -, or a TomoRefine3D) or a
                                         # RELION particles.star; its tomograms are the training set
-    negatives: str = ""                 # learned: candidates rejected by hand as certain background - a TomoHandPick job
+    negatives: str = ""                 # learned, filament_net: candidates rejected by hand as certain background - a TomoHandPick job
                                         # (number; its rejected candidates, review -1). Voxels near one are background
                                         # at full weight, never counted as unlabelled; a quarter of the training crops
                                         # are centred near them. Off by default
@@ -2091,13 +2104,13 @@ class TomoPickSettings:
                                         # diameters unless diameter_a is given). Held-out in-cell ribosomes, generic,
                                         # no references, F1 at the best threshold (IoU > 0.6): 0.55-0.60 on 2 of 3
                                         # sets, 0.26 on the third; small / untrained proteins ~0
-    pretrained_threshold: str = "auto"  # pretrained, automatic threshold: auto (validation zero-shot, heldout when
-                                        # fine-tuned) | validation (the shipped network's per-class threshold, best
+    pretrained_threshold: str = "auto"  # pretrained, automatic threshold: auto (validation zero-shot - fdr for a class
+                                        # without a validation threshold -, heldout when fine-tuned) | validation (the shipped network's per-class threshold, best
                                         # F-beta 4 on validation tomograms - recall first, for over-picking then
                                         # classifying; the generic class's from in-cell ribosomes) | fdr (fdr_q
                                         # against phase-randomised copies: on the generic class it under-picks, the
                                         # copies score as high: 298 picks for 353 ribosomes) | heldout (positives)
-    train_series: tuple = ()            # learned: train on these series only (names; empty: every series with
+    train_series: tuple[str, ...] = ()  # learned: train on these series only (names; empty: every series with
                                         # positives)
     steps: int = 1500                   # learned: training steps (8 crops of 64^3 voxels each)
     finetune_steps: int = 500           # pretrained with positives: fine-tuning steps (30 in-cell ribosome picks, 3
@@ -2177,7 +2190,7 @@ class TomoPickSettings:
     filament_seed_z: float = 0.0        # filament: seeds start where both half bars score >= this z (0: 5, or 3 with
                                         # filament_bundles; otherwise >= 2.5, where a trace stops). Lower seeds start
                                         # more traces; the automatic threshold still keeps filaments of median z >= 4
-    exclude_series: tuple = ()          # whole tilt series left out, by name or pattern (TS_046, NAV_*): shown and
+    exclude_series: tuple[str, ...] = () # whole tilt series left out, by name or pattern (TS_046, NAV_*): shown and
                                         # left without picks, as a series without a tomogram
     gpus: str = "auto"                  # the GPU (nvidia-smi number) the queue runs it on; "auto": a free one;
                                         # template matching on several ("any:2", "all", a list): a tomogram per GPU
@@ -2658,7 +2671,7 @@ def _membrane_surfaces(project, sj, infos: dict, s: TomoPickSettings, log) -> di
                 v, apix, _ = _read(p)
                 lab = np.rint(v).astype(np.int32)
                 del v
-                return tg.label_surface_samples(lab, apix, frame(lab.shape, apix, U, z0), want, s.membrane_side,
+                return tg.label_surface_samples(lab, apix, frame(lab.shape, apix, U, z0, "centred"), want, s.membrane_side,
                                                 s.membrane_offset_a, s.spacing_a, rng)
             out[name] = f
         return out
@@ -3445,8 +3458,8 @@ def _pick_pass(project, job, log=print) -> dict:
                                        log=lambda m: log(f"[{job.name}] {m}"))
     if carry is not None:
         carry.stamp(src)
-    save_picks(project, job, src, tables, spheres_out, filaments=s.mode == "filament",
-               only=None if carry is None or not kept else set(tables) - set(kept))
+    relion_notes = save_picks(project, job, src, tables, spheres_out, filaments=s.mode == "filament",
+                              only=None if carry is None or not kept else set(tables) - set(kept))
     if per_uid:
         save_halves_record(job, old_named, tables, {t: src.series[t]["name"] for t in tables})
     traj = None
@@ -3460,6 +3473,7 @@ def _pick_pass(project, job, log=print) -> dict:
                 picks=int(sum(p["picks"] for p in per)), mode=s.mode, series=per[:50],
                 picks_per_tomogram={p["name"]: p["picks"] for p in per},
                 seconds=round(time.time() - t_all, 1), **({HALVES_KEY: True} if per_uid else {}))
+    relion_warn(job, relion_notes, summ, log)
     if half_cuts:
         summ["objects_cut_for_halves"] = half_cuts
     if traj:
@@ -3473,8 +3487,8 @@ def _pick_pass(project, job, log=print) -> dict:
         summ["spheres"] = int(sum(p.get("spheres", 0) for p in per))
     if s.mode == "filament":
         summ["filaments"] = int(sum(filaments_kept.values()))
-    if no_tomo:
-        summ["warnings"] = [_skipped_warning(no_tomo)]
+    if no_tomo:                                   # (beside the RELION export's warning: it replaced it)
+        summ.setdefault("warnings", []).insert(0, _skipped_warning(no_tomo))
     used = [float((p.get("score_stats") or {}).get("diameter_a") or 0) for p in per]
     if s.mode == "template" and max(used, default=0) > 0:
         summ["template_diameter_a"] = max(used)          # (a record; diameter_a 0: 0.9 x the resampled reference's box)
@@ -3853,6 +3867,7 @@ def _run_learned(project, job, s: TomoPickSettings, src, dev, log) -> dict:
         threshold_picks(cols, th_s)
         r = per[row_of[ts]]                 # (per[ts]: an IndexError, or another series' row, when a series before
         r.update(picks=int(np.sum(cols["keep"])), threshold=round(th_s, 4))   # it had no tomogram)
+        src.series[ts]["pick_stats"] = r    # (the series' own record: the summary lists the first 50 only)
         log(f"[{job.name}] {r['name']}: {r['picks']} picks of {r['candidates']} candidates "
             f"({r['null_candidates']} on the phase-randomised copy, {r['seconds']} s)")
         try:
@@ -3866,7 +3881,7 @@ def _run_learned(project, job, s: TomoPickSettings, src, dev, log) -> dict:
     elif not s.network and not multi:
         info["threshold_heldout"] = th_held
         tn.save(net, job.out("tomonet.pt"), **info)
-    save_picks(project, job, src, tables)
+    relion_notes = save_picks(project, job, src, tables)
     pick_seconds = time.time() - t_pick
     summ = dict(tilt_series=len(per), candidates=int(sum(p["candidates"] for p in per)),
                 picks=int(sum(p["picks"] for p in per)), mode=s.mode, series=per[:50],
@@ -3895,6 +3910,7 @@ def _run_learned(project, job, s: TomoPickSettings, src, dev, log) -> dict:
             "smaller proteins and on proteins it was not trained on it found few or none of them. Its picks are "
             "generous on purpose: sort them by classification. For small particles use template matching or "
             "learned picking.")
+    relion_warn(job, relion_notes, summ, log)
     project.set_status(job, "finished", summ)
     return summ
 
@@ -3919,19 +3935,22 @@ def _series_row(name: str, cols: dict, th: float, seconds: float, spheres: dict 
 
 
 def save_picks(project, job, src, tables: dict, spheres: dict | None = None, filaments: bool = False,
-               extra: tuple = (), only=None):
+               extra: tuple = (), only=None) -> list:
     """picks/ (and spheres/) ShardedTables keyed by series, the tilt series, and relion/ (particles.star of the kept
     picks, RELION 5 Picks style: coordinates and poses, no images; tomograms.star; optimisation_set.star). extra:
     columns written beside PICK_COLUMNS (TomoHandPick's model, model_kind, review), in every series' table.
     The tilt series last: a job reading this one as it runs (a Live session's TomoExtract) finds the tables of every
     series its json names. only (a set of series): the tables hold the others already - only these series' rows are
-    written (replaced per series: a reader never sees a table emptied), series not in `tables` dropped."""
+    written (replaced per series: a reader never sees a table emptied), series not in `tables` dropped.
+    Returns the RELION export's warnings (picks left out of it: relion_placed) for the job's log and summary
+    (relion_warn)."""
     import shutil
+    notes = []
     if only is not None and os.path.isdir(os.path.join(job.path, "picks")):
         _save_series_rows(project, job, tables, spheres, set(only), extra)
         src.save(job)
-        write_relion_picks(project, os.path.join(job.path, "relion"), src, load_picks(project, job), filaments)
-        return
+        write_relion_picks(project, os.path.join(job.path, "relion"), src, load_picks(project, job), filaments, notes)
+        return notes
     keys = sorted(tables)
     names = PICK_COLUMNS + tuple(c for c in extra if c not in PICK_COLUMNS)
     if keys:
@@ -3950,7 +3969,8 @@ def save_picks(project, job, src, tables: dict, spheres: dict | None = None, fil
             shutil.rmtree(p)
         project.table(job, name).write(data, t)
     src.save(job)
-    write_relion_picks(project, os.path.join(job.path, "relion"), src, load_picks(project, job), filaments)
+    write_relion_picks(project, os.path.join(job.path, "relion"), src, load_picks(project, job), filaments, notes)
+    return notes
 
 
 def _save_series_rows(project, job, tables: dict, spheres: dict | None, only: set, extra: tuple = ()):
@@ -4044,6 +4064,50 @@ def relion_tomograms(src, project=None) -> dict:
     return out
 
 
+def relion_placed(src, tables: dict, tomos: dict) -> tuple:
+    """(tables, comments, warning, tomograms) of a RELION particle export: RELION places a particle from its tomogram's
+    size, and the tomograms table holds the series whose size is known (tomo_io_star._global_rows). When only some
+    are, the particles of the others are left out of particles.star - they named a tomogram the table does not hold -,
+    a comment line in the file says which series, and `warning` (for the job's log and its summary's warnings:
+    relion_warn) says how many particles of which series and what to do; else it is None. Every row of a table counts
+    (relion_particle_rows writes them all). With no size known for any series that holds particles nothing is left out
+    and the tomograms returned are none ({}: the table then holds every series, without sizes) - leaving every
+    particle out wrote a particles.star of no particles and no coordinate columns that the job's own exports refused."""
+    def n_of(c):
+        return int(len(c["x_a"]))
+    held = [t for t in sorted(tables) if n_of(tables[t])]
+    out = [t for t in held if src.series[t]["name"] not in tomos]
+    if not tomos or len(out) == len(held):
+        return tables, [], None, ({} if held else tomos)
+    if not out:
+        return tables, [], None, tomos
+    names = ", ".join(src.series[t]["name"] for t in out)
+    each = ", ".join(f"{src.series[t]['name']} {n_of(tables[t]):,}" for t in out)
+    n = sum(n_of(tables[t]) for t in out)
+    warn = (f"{n:,} particle{'s' if n != 1 else ''} of {len(out)} tilt series ({each}) left out of the RELION export "
+            "(relion/particles.star): the size of their tomograms is not known. Reconstruct a tomogram of each of "
+            "these tilt series and run the job again on them to export their particles")
+    return ({t: c for t, c in tables.items() if t not in out},
+            [f"not in this file: the particles of {names} (the size of the tomogram is not known)"], warn, tomos)
+
+
+RELION_LEFT = "left out of the RELION export"     # (in relion_placed's warning: relion_warn replaces an earlier one)
+RELION_NO_DEFOCUS = "in the RELION files"         # (tomo_io_star.no_defocus_note's: replaced likewise)
+
+
+def relion_warn(job, notes, summ: dict | None = None, log=None) -> None:
+    """The RELION export's warnings (relion_placed) in the job's log and its summary's warnings. An earlier export's
+    warning in the summary (a rethreshold copies its picked job's summary) is replaced: one that no longer holds was
+    kept, and two counts were shown after a threshold changed them."""
+    if summ is not None and summ.get("warnings"):
+        summ["warnings"] = [w for w in summ["warnings"] if RELION_LEFT not in str(w) and RELION_NO_DEFOCUS not in str(w)]
+    for x in notes or ():
+        if log:
+            log(f"[{job.name}] warning: {x}")
+        if summ is not None and x not in summ.setdefault("warnings", []):
+            summ["warnings"].append(x)
+
+
 def pairs(d: dict):
     """A one-row DataFrame written as STAR key-value pairs."""
     import pandas as pd
@@ -4052,17 +4116,21 @@ def pairs(d: dict):
     return df
 
 
-def write_relion_picks(project, folder: str, src, tables: dict, filaments: bool = False) -> str:
+def write_relion_picks(project, folder: str, src, tables: dict, filaments: bool = False, notes: list | None = None) -> str:
     """relion/particles.star + tomograms.star (+ tomograms/<ts>.star) + optimisation_set.star of picks
-    (relion_tomo_subtomo extracts from the optimisation set)."""
+    (relion_tomo_subtomo extracts from the optimisation set). notes: gets relion_placed's warning (picks left out)."""
     from .star import write_star
     from .tomo_io import write_relion_tilt_series
     os.makedirs(folder, exist_ok=True)
     p = os.path.join(folder, "particles.star")
+    tomos = relion_tomograms(src, project)
+    tables, left, warn, tomos = relion_placed(src, tables, tomos)
+    if warn and notes is not None:
+        notes.append(warn)
     write_star(p, {"particles": relion_particle_rows(src, tables, filaments)},
-               comments=relion_frame_comments(src, tables))
+               comments=relion_frame_comments(src, tables) + left)
     if all(s.get("aligned") for s in src.series):
-        t = write_relion_tilt_series(project, src, folder, tomograms=relion_tomograms(src, project))
+        t = write_relion_tilt_series(project, src, folder, tomograms=tomos, warns=notes)
         pathmap.replace(t, os.path.join(folder, "tomograms.star"))
         write_star(os.path.join(folder, "optimisation_set.star"),
                    {"optimisation_set": pairs(dict(rlnTomoParticlesFile=os.path.abspath(p),
@@ -4174,8 +4242,8 @@ def reflag(project, job, log=None) -> dict:
         if s.mode != "spheres":
             row["candidates"] = int(len(tables[ts]["x_a"]))
         ser["pick_stats"] = row
-    save_picks(project, job, src, tables, spheres or None,         # (series by series: a reader never finds a
-               only=set(tables) if os.path.isdir(os.path.join(job.path, "picks")) else None)   # table emptied)
+    relion_notes = save_picks(project, job, src, tables, spheres or None,   # (series by series: a reader never finds
+                              only=set(tables) if os.path.isdir(os.path.join(job.path, "picks")) else None)  # a table emptied)
     if per_uid:
         save_halves_record(job, record, tables, {t: src.series[t]["name"] for t in tables})
     summ = dict(project.summary_of(job))
@@ -4186,6 +4254,7 @@ def reflag(project, job, log=None) -> dict:
     summ["threshold"] = s.threshold
     if per_uid:
         summ[HALVES_KEY] = True
+    relion_warn(job, relion_notes, summ, log)
     project.write_summary(job, summ)
     if log and n_moved:
         log(f"[{job.name}] {n_moved:,} picks kept the half set they had (laid again with another split)")
@@ -4210,16 +4279,64 @@ def rethreshold(project, picks, threshold: float, label: str = ""):
     fil = picks.params.get("mode") in FILAMENT_MODES
     extra = tuple(sorted({c for t in allp.values() for c in t if c not in PICK_COLUMNS}
                          & set(EXTRA_DTYPES)))      # (TomoHandPick's columns: kept, with their dtypes)
-    save_picks(project, new, src, allp, load_spheres(project, picks), filaments=fil, extra=extra)
-    if picks.params.get("mode") == "spheres":       # spheres above the new threshold, particles laid on them again
-        project.write_summary(new, dict(project.summary_of(picks), rethreshold_of=picks.id))
+    sph = picks.params.get("mode") == "spheres"      # (its lines are reflag's: spheres kept, particles laid again)
+    above = {t: int(np.sum(c["keep"])) for t, c in allp.items()}
+    # the edge margin again only where the picker put it into keep: filament_net stores segments past it with keep
+    # False (tomo_filnet: _inside on the segments). The other modes store no such candidate (template / blob /
+    # learned drop them, the filament tracer never seeds or follows past it) or never applied it (star)
+    margin = float(picks.params.get("margin_a") or 0.0) if picks.params.get("mode") == "filament_net" else 0.0
+    for t, c in (allp.items() if margin > 0 else ()):
+        ext = _extent(src.series[t])
+        if ext and len(c["x_a"]):
+            c["keep"] = np.asarray(c["keep"], bool) & _inside(ext, margin)(np.c_[c["x_a"], c["y_a"], c["z_a"]])
+    old = (project.summary_of(picks) or {}).get("series")        # (TomoHandPick's summary: a count, no lines)
+    old = {r.get("name"): r for r in old if isinstance(r, dict)} if isinstance(old, list) else {}
+    per = [] if sph else _rethreshold_rows(src, allp, threshold, fil, old, above)
+    relion_notes = save_picks(project, new, src, allp, load_spheres(project, picks), filaments=fil, extra=extra)
+    if sph:       # spheres above the new threshold, particles laid on them again
+        summ = dict(project.summary_of(picks), rethreshold_of=picks.id)
+        relion_warn(new, relion_notes, summ)
+        project.write_summary(new, summ)
         reflag(project, new)                         # (finished only once its tables and summary are final)
         project.set_status(new, "finished", dict(project.summary_of(new)))
         return project.job(new.id)
     summ = dict(project.summary_of(picks))
-    summ.update(picks=int(sum(int(np.sum(c["keep"])) for c in allp.values())), rethreshold_of=picks.id)
+    summ.update(picks=int(sum(int(np.sum(c["keep"])) for c in allp.values())), rethreshold_of=picks.id,
+                threshold=float(threshold))
+    if per:                                          # this job's own lines: picks and threshold per series
+        if not isinstance(summ.get("series"), int):
+            summ["series"] = per[:50]
+        summ["picks_per_tomogram"] = {r["name"]: r["picks"] for r in per}
     if fil:                                          # whole filaments: every segment carries its filament's score
         summ["filaments"] = int(sum(len(np.unique(np.asarray(c["sphere"])[np.asarray(c["keep"], bool)]))
                                     for c in allp.values()))
+    relion_warn(new, relion_notes, summ)
     project.set_status(new, "finished", summ)
     return new
+
+
+def _rethreshold_rows(src, tables: dict, threshold: float, filaments: bool, old: dict | None = None,
+                      above: dict | None = None) -> list:
+    """The series' lines (pick_stats, the summary's series) of a rethreshold job: the picked job's lines with this
+    job's picks, threshold and candidates (filament modes: the filaments kept). Set on src's series; a series the
+    picked job had neither a line nor candidates for gets none. old: the picked job's summary lines by series name,
+    for a series without a record of its own; above: candidates at or above the threshold per series, before the
+    edge margin."""
+    per = []
+    for ts, ser in enumerate(src.series):
+        c = tables.get(ts)
+        base = ser.get("pick_stats") or (old or {}).get(ser["name"])
+        if c is None and not base:
+            continue
+        row = dict(base or {}, name=ser["name"])
+        keep = np.asarray(c["keep"], bool) if c is not None else np.zeros(0, bool)
+        row.update(picks=int(keep.sum()), threshold=round(float(threshold), 4))
+        if c is not None:
+            row["candidates"] = int(len(c["x_a"]))
+        if "above_threshold" in row:
+            row["above_threshold"] = int((above or {}).get(ts, keep.sum()))
+        if filaments and c is not None:
+            row["filaments"] = int(len(np.unique(np.asarray(c["sphere"])[keep])))
+        ser["pick_stats"] = row
+        per.append(row)
+    return per

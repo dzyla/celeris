@@ -59,6 +59,12 @@ def _two_d(project: Project, j) -> tuple | None:
 
 def template_jobs(project: Project) -> list[dict]:
     """The jobs Pick can take templates from, newest first."""
+    from .jobinputs_core import one_registry
+    with one_registry():                          # (holds() of every job built the registry again each time)
+        return _template_jobs(project)
+
+
+def _template_jobs(project: Project) -> list[dict]:
     from .jobinputs import holds
     out = []
     df = project.jobs()

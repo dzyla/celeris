@@ -1,4 +1,4 @@
-# ModelMorph along a simulated hinge through particles and Modes3D (release 0.4.2)
+# ModelMorph along a simulated hinge through particles and Modes3D
 
 Question: when the frames of a motion come from particle images through Modes3D and ModeMaps, rather than from maps of
 the true states, how much of a known domain rotation does ModelMorph (*Model along a motion*) recover, and does the
@@ -6,8 +6,8 @@ model keep its geometry? Two kinds of frames are compared on the same simulated 
 series along the mode that follows the rotation, and a path through the mean mode coordinates of five bins of the
 rotation angle.
 
-Code: commit 13ac9d43c, in release 0.4.2 (`celeris/modelmorph.py` and `scripts/modelmorph_eval.py` are the same in
-both; the later changes of 0.4.2 to the Modes3D solver files add subtomogram (tilt-stack) inputs and summary keys and do
+Code: commit 13ac9d43c (`celeris/modelmorph.py` and `scripts/modelmorph_eval.py` are the same in
+it and in the later release build; the later changes to the Modes3D solver files add subtomogram (tilt-stack) inputs and summary keys and do
 not change the single-particle path used here). Script: `scripts/modelmorph_eval.py chain`. Data file:
 records/data/modelmorph-path.json (arguments, per-frame values of both arms, the Modes3D scores).
 
@@ -92,7 +92,7 @@ Reading:
 
 ## How to rerun
 
-At release 0.4.2, on one GPU with at least 24 GB:
+At commit 13ac9d43c, on one GPU with at least 24 GB:
 
 ```bash
 curl -O https://files.rcsb.org/download/6CVM.cif
@@ -101,3 +101,18 @@ python scripts/modelmorph_eval.py chain --model 6CVM.cif --out <run dir> --filte
 
 The script writes `<run dir>/chain.json` (the `results` part of the data file) and the project with the Modes3D,
 ModeMaps and ModelMorph jobs under `<run dir>/project`, and prints one line per arm.
+
+## Repeat at 1cfcef747 (records/data/modelmorph-path-044.json)
+
+The same command at 1cfcef747 (0.4.4; campaign row 93, cluster job 96960, one RTX A5000 of a shared cluster node, 1,003 s for
+the whole run: Modes3D 296 s, each ModelMorph job 340 s). Modes3D: half-set |cc| 0.980 / 0.886 / 0.441, r(z, theta)
+-0.978 / 0.006 / 0.099; mode 3 is below the 0.5 of a reproducible mode in this run.
+
+| Arm | True theta, first -> last frame (span) | Fitted theta, first -> last frame (span) | Moving body found (angle) | C-alpha rmsd, chain / domain 5 | Warnings |
+|---|---|---|---|---|---|
+| Binned path | 1.5 -> 13.5° (12.0°) | 2.4 -> 9.5° (7.1°) | 296 residues: A:543-548, A:732-1022 (6.80°) | 0.93-1.78 Å / 0.98-3.05 Å | frames move along mode 3, which does not reproduce between the half sets |
+| Series along mode 1 | 13.6 -> 1.3° (12.3°) | 8.7 -> 2.5° (6.2°) | 290 residues: A:733-1022 (6.26°) | 0.94-1.82 Å / 1.03-3.15 Å | none |
+
+The run at bd66951354 (one RTX 4500 Ada) reproduced the table above it to the digit; this run differs in mode 3's
+half-set agreement and in the fitted angles. Between the two commits ModelMorph's map-weight trials changed
+(9a7f4ba59: the weight is chosen continuously near the last frame's); the card changed too.

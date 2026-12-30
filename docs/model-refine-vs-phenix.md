@@ -1,11 +1,14 @@
 # RefineModel against phenix.real_space_refine: an early comparison
 
-**Superseded.** This page records an early comparison, made before several defaults of RefineModel changed. It no longer
-describes the program in three respects: RefineModel uses the conformation-dependent library for backbone angles and
-bonds by default (setting `cdl`), its B factors are bounded at 999 Å² (`b_max`; 300 Å² here), and its morph (`morph`
-auto) moves a model's domains and chains as rigid bodies before the refinement, which here it could not. The current
-comparison with Phenix, on a random draw of 36 EMDB / PDB pairs, is [model-refine-benchmark.md](model-refine-benchmark.md);
-the method is described on the wiki page RefineModel (docs/wiki/refinemodel.md).
+**A development comparison with settings other than the job's defaults.** This page records an early development
+comparison. Its RefineModel settings differ from the RefineModel job's defaults in several respects, among them: the
+job takes backbone angle and bond targets from the conformation-dependent library (setting `cdl`; here geostd's fixed
+targets), bounds the B factors at 999 Å² (`b_max`; 300 Å² here), fits per-atom B factors (`adp_atom`), limits the
+weight trials' angle deviation to 0.7°, and moves a model's domains and chains as rigid bodies before the refinement
+(`morph` auto; not used here). Its numbers describe those settings. The comparisons of RefineModel at its
+defaults with Phenix and Servalcat in the Celeris 0.4.4 manuscript (Supplementary Note 5) are summarised at the top of
+[model-refine-benchmark.md](model-refine-benchmark.md); the method is described on the wiki page RefineModel
+(docs/wiki/refinemodel.md). The record of this comparison is this page.
 
 Same start files for both programs. Evaluated only by `phenix.molprobity` (`keep_hydrogens=False`, so its clashscore is
 all-atom), `phenix.map_model_cc` (CC_mask), the Q-score of Celeris's model report and the Cα (P for RNA) RMSD to the
@@ -90,7 +93,7 @@ Bold: Celeris is worse at the printed precision. Bonds and angles are not bolded
 **Failures**
 
 - **Phenix refused spike_p1.0** (`Sorry: Unable to determine the linking chiral atoms`, a glycan in the perturbed start). Celeris ran, and Phenix accepted the Celeris output. The perturbation is artificial, so this is a fragile case rather than a fair verdict on Phenix.
-- **slc_af, both failed:** Cα 6.46 (Celeris) and 6.43 Å (Phenix), another conformation. Neither program moves it without a domain split; slc_afsplit reaches 1.82 and 1.81 Å. RefineModel did not then split a model into domains by the map (its morph does now: see the note at the top).
+- **slc_af, both failed:** Cα 6.46 (Celeris) and 6.43 Å (Phenix), another conformation. Neither program moves it without a domain split; slc_afsplit reaches 1.82 and 1.81 Å. The settings of this comparison did not split a model into domains by the map (the job's `morph` does: see the note at the top).
 - **inx6_af, both poor:** 1.76 and 1.88 Å.
 - **Ramachandran outliers on INX-6:** 1.05 - 1.41 % against Phenix's 0.00 - 0.04 %.
 
@@ -98,7 +101,7 @@ Bold: Celeris is worse at the printed precision. Bonds and angles are not bolded
 
 **Bond and angle targets.** With geostd values, the rmsds of the deposited 8S4U and 6CVM starts computed by Celeris equal MolProbity's (0.006 / 0.99 vs 0.006 / 0.98; 0.011 / 1.24 vs 0.012 / 1.25), and refined models read 0.005 - 0.008 Å / 0.92 - 1.18° in MolProbity (targets from the CCD gave 0.014 - 0.019 Å and about 2°).
 A smaller gap remains. On spike_dep, Phenix's model reads angles 0.68° in MolProbity but 1.16 against plain geostd targets for protein, the same as Celeris's (1.15). So Phenix and MolProbity seem to share targets that differ from geostd's, possibly conformation-dependent ones.
-Phenix's code was not read, so that cause is an inference. Celeris had no conformation-dependent library then (it has since: see the note at the top).
+Phenix's code was not read, so that cause is an inference. These runs used no conformation-dependent library (the job's default `cdl` does: see the note at the top).
 
 **Nucleic acids and glycans**, by leaving their library entries out (`no_library`: those residues restrained only to their own input geometry, links gone). Bonds and angles per kind are against the library.
 
@@ -185,34 +188,36 @@ Work minus free is smaller than Phenix's in all 6. This is partly because Celeri
 | trpv1_p1.0 | 34 / 598 | **0.736 / 0.792** | **0.305 / 0.321** | **0.86 / 0.85** | 97.5 / 93.8 | **0.35 / 0.17** | 0.25 / 3.50 | 4.3 / 18.1 | 0.0059 / 0.0049 | 1.01 / 1.05 | 1.32 / 2.58 | 299 / 1000 |
 | trpv1_p2.0 | 52 / 628 | **0.725 / 0.771** | **0.289 / 0.298** | 1.50 / 1.52 | 97.6 / 93.9 | **0.48 / 0.09** | 0.10 / 3.04 | 4.7 / 17.7 | 0.0059 / 0.0040 | 1.01 / 1.04 | 1.32 / 2.52 | 299 / 1002 |
 
-TRPV1's CC_mask gap (94 %) is the B bound: the same coordinates with B allowed to 1000 read CC_mask 0.788 against Phenix's 0.789 (Phenix's B reaches 1000 there, Celeris's stopped at its bound of 300 then; the bound is 999 now).
+TRPV1's CC_mask gap (94 %) is the B bound: the same coordinates with B allowed to 1000 read CC_mask 0.788 against Phenix's 0.789 (Phenix's B reaches 1000 there, Celeris's stopped at the bound of 300 used here; the job's default `b_max` is 999).
 Aldolase perturbed: 0.61 vs 0.44 Å and Q 92 % show the same convergence gap as the held-out high-resolution cases.
 
 ## The clashscore Celeris reports against phenix.clashscore
 
 The clash columns above are MolProbity's. ModelValidate, the RefineModel page and the model editor report the clashscore of `modelh` (hydrogens by Reduce's rules, contacts by Probe's). Phenix 2.1-6048 (Reduce 4.16.250520, Probe 2.26.021123) was run on the same files with `phenix.clashscore` defaults.
 
-- **160 deposited cryo-EM entries** (1.5 - 4.5 Å, ≤ 60,000 atoms; `scripts/hydrogen_check.py select` strata): the two clashscores at 2 decimals are within 0.01 for 115 entries and within 0.1 for 155. The largest difference is 0.54 (7LQE: the GMA residue's chemical component entry differs from Reduce's dictionary). The mean absolute difference is 0.017 (0.068 before Reduce's placement plans, its plan arithmetic and its rules for alternate conformers were followed). Of Probe's 44,414 clash pairs, 44 are not in the Celeris list, and the Celeris list has 78 that Probe's does not; the lists are identical for 100 entries. The remaining differences are hydroxyl / NH3+ orientations and His tautomers that Reduce's search chooses otherwise, plus hydrogen counts that differ on 8 entries (most on the ligands K1F and ABU and the GMA above).
-- **RefineModel outputs** (`modelrefine.refine_model` on the CPU, written as PDB):
+- **Against phenix.molprobity 2.1 on 1,050 released cryo-EM models** (at most 6 Å and 150,000 atoms; 600 drawn at random
+  and 150 each with nucleic acid, glycans or a metal, fixed seed; record
+  [hydrogen-check-em.json](../records/data/hydrogen-check-em.json)): with each program's own hydrogens the clashscore
+  differs from Phenix's by +0.004 ± 0.125 (r 0.9999; within 0.5 for 99.2 % of the models, largest difference 1.87); on
+  Reduce's hydrogens the two clash lists share 474,168 pairs, with 40 pairs only in the Celeris list and 16 only in
+  Phenix's.
+- **On the 19 entries of the model benchmark** ([model-benchmark](../records/benchmarks/model-benchmark.md)),
+  ModelValidate's clashscore agreed with MolProbity's within tolerance on all 19 (largest difference 0.11; the Celeris
+  0.4.4 manuscript, Supplementary Note 20).
+- **Against `phenix.clashscore`** on a further 160 deposited cryo-EM entries (1.5 - 4.5 Å; `scripts/hydrogen_check.py
+  select` strata) and on RefineModel's outputs for 3J5P, 5VY5 and 6CVM chain A, the remaining differences were hydroxyl
+  and NH3+ orientations and His tautomers that Reduce's search chooses otherwise, and hydrogen counts on a few ligands.
 
-| Model, map | Atoms (Celeris / Phenix) | Clashscore Celeris | phenix.clashscore | Pairs differing |
-|---|---|---|---|---|
-| 3J5P, EMD-5778 (3.4 Å) | 37,075 / 37,075 | 5.56 | 5.58 | 1 (a Ser OG - O pair: the Ser H orientation) |
-| 5VY5, EMD-8743 (2.6 Å) | 21,064 / 21,064 | 2.52 | 2.52 | 0 |
-| 6CVM chain A, EMD-7770 (1.9 Å) | 16,035 / 16,035 | 2.49 | 2.56 | 1 (a Tyr OH - Asp OD1 pair: the Tyr H orientation) |
-
-- **Time** (one CPU thread, `modelh.for_report` = placement + contacts, 8 entries of 3,258 - 55,195 heavy atoms): 4.8 s per 10,000 heavy atoms, against 4.4 s before those rules (+11 %). The editor's all-atom view (`editor_near`: residues within 16 Å of the centre, 520 - 950 heavy atoms) takes 0.30 s median and 0.54 s at most, against 0.25 s and 0.36 s before.
-
-## What is not validated
+## What these runs did not validate
 
 - Only NAG-ASN, BETA1-4 and disulfide links and RNA were exercised on real maps. **DNA, O-links, alpha links, sialic acid, fucose, modified residues were not** (library entries exist; the tests check that they load). No DNA case was run.
-- Ligands with no library entry only keep their input geometry (PTQ in bgallig). Missing from geostd: 1MG, T6A, MAL, TRE, SUC, GTP, GDP, GSP, CMP, DGT, HEM, HEC, B12; link ACE_C-N. These get the same fallback, so a cofactor is not chemically restrained.
+- In these runs a ligand with no library entry kept only its input geometry (PTQ in bgallig), and the geostd library used here had no entry for 1MG, T6A, MAL, TRE, SUC, GTP, GDP, GSP, CMP, DGT, HEM, HEC, B12 or the link ACE_C-N. The RefineModel job restrains such a residue to a dictionary supplied with the job (`ligand_restraints`) or to the ideal geometry of its PDB Chemical Component Dictionary entry when that entry is available and at least half of its heavy atoms carry the entry's atom names, and otherwise to its input geometry (wiki page RefineModel).
 - Sugar quality was judged only by bonds and angles against the library: no check of ring conformations (Cremer-Pople puckering) or of anomeric configuration and linkage chemistry. RNA by bonds, angles and delta range: no RNA suite or MolProbity pucker numbers.
 - The contact and Ramachandran counts of `restraints.validate` are the refinement's own: its contact count (`contact_score_riding`: pairs of heavy atoms and riding hydrogens overlapping by 0.4 Å or more with the restraints' radii, per 1000 positions) is not a clashscore. On 11 deposited models it read a median 1.23 times MolProbity's clashscore (r 0.993; 6.27 for 1CRN, whose clashscore is 0.00), and in the runs above it read 0 where MolProbity read 2-4. It guides the weight trials only, as a difference between trials of one model. Judge by MolProbity.
-- No NCS or symmetry restraints: copies are refined independently. No hydrogens written, input hydrogens dropped. Waters and ions are only tethered to their input positions, with no coordination chemistry.
+- No NCS or symmetry restraints: copies were refined independently (the job's `ncs` and `symmetry` settings are off by default; [model-refine-ncs.md](model-refine-ncs.md)). No hydrogens written, input hydrogens dropped. Waters and ions are only tethered to their input positions, with no coordination chemistry.
 - The numbers above call the refinement function directly, not through the RefineModel job.
 - Only NVIDIA cards.
 
-## Library provenance
+## Library provenance (these runs)
 
-`celeris/restraint_data/` (1.2 MB), no dependency at run time: geostd (commit f4d21cc, BSD-style LBNL) and Top8000 grids from rlabduke/reference_data (commit 5ee6875, CC-BY-4.0), with `SOURCES.json` and both licences. Nothing was taken from the Phenix install.
+`celeris/restraint_data/`, no dependency at run time: geostd (BSD-style LBNL; upstream revision f4d21cc) and Top8000 grids from rlabduke/reference_data (CC-BY-4.0; upstream revision 5ee6875), with `SOURCES.json` and both licences. Nothing was taken from the Phenix install.

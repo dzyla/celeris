@@ -1,0 +1,1356 @@
+{
+ "record": "preprocess-motion-ctf (0.4.4 run)",
+ "code": {
+  "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+  "release": "0.4.4"
+ },
+ "hardware": "NVIDIA RTX A5000 (24 GB) of a cluster node shared with other jobs; one run (times not comparable with the record's idle timing)",
+ "lsf_job": 96957,
+ "section3_vs_cryosparc": [
+  "20 micrographs matched (cryoSPARC 20, Celeris 20) from exposures_ctf_estimated.cs (cryoSPARC's CTF estimates)",
+  "mean defocus, Celeris - cryoSPARC: median +1 A, median |d| 10 A, max |d| 28 A (defocus 12363-21642 A)",
+  "astigmatism: Celeris median 186 A, cryoSPARC 192 A; |difference| median 16 A",
+  "CTF fit resolution (each program's own estimate): Celeris median 3.54 A (3.38-4.00), cryoSPARC 3.17 A (2.64-3.79)"
+ ],
+ "section2_reconstruction_resolution_a": {
+  "cs": 3.4654119154986214,
+  "p0": 3.592195278260766,
+  "p0_reg": 3.5489158170769013,
+  "p5": 3.8254547119140625,
+  "p5_reg": 3.3096630653638517
+ },
+ "section5_ctf": {
+  "arguments": {
+   "case": "SPA_A",
+   "cmd": "run",
+   "more": [],
+   "project": "<private>",
+   "job": "2",
+   "refine_job": "11",
+   "arms": "celeris,ctffind4",
+   "halves": true,
+   "jobs": 8,
+   "limit": 0,
+   "ctffind4": "<private>",
+   "ctffind5": "ctffind5"
+  },
+  "micrographs": {
+   "20170629_00021_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 10867.2744140625,
+      "defocus_v": 10565.4833984375,
+      "defocus_angle": 75.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 10853.642578125,
+      "defocus_v": 10599.115234375,
+      "defocus_angle": 78.0,
+      "fit_res_a": 4.903972743751222
+     },
+     "even": {
+      "defocus_u": 10887.2744140625,
+      "defocus_v": 10585.4833984375,
+      "defocus_angle": 82.0,
+      "fit_res_a": 5.149973681918106
+     },
+     "odd": {
+      "defocus_u": 10813.642578125,
+      "defocus_v": 10619.115234375,
+      "defocus_angle": 76.0,
+      "fit_res_a": 4.901621302300265
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 10848.226562,
+      "defocus_v": 10579.09082,
+      "defocus_angle": 79.680595,
+      "fit_res_a": 5.120357
+     },
+     "even": {
+      "defocus_u": 10791.927734,
+      "defocus_v": 10659.568359,
+      "defocus_angle": 93.034865,
+      "fit_res_a": 5.658508
+     },
+     "odd": {
+      "defocus_u": 10786.013672,
+      "defocus_v": 10589.578125,
+      "defocus_angle": 77.410042,
+      "fit_res_a": 5.362251
+     }
+    }
+   },
+   "20170629_00022_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 9821.8564453125,
+      "defocus_v": 9587.3642578125,
+      "defocus_angle": 79.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 9850.4794921875,
+      "defocus_v": 9598.7412109375,
+      "defocus_angle": 77.0,
+      "fit_res_a": 3.725280487310762
+     },
+     "even": {
+      "defocus_u": 9841.8564453125,
+      "defocus_v": 9627.3642578125,
+      "defocus_angle": 76.0,
+      "fit_res_a": 4.280403671765089
+     },
+     "odd": {
+      "defocus_u": 9890.4794921875,
+      "defocus_v": 9598.7412109375,
+      "defocus_angle": 75.0,
+      "fit_res_a": 4.136682821718694
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 9822.648438,
+      "defocus_v": 9606.335938,
+      "defocus_angle": 80.1386,
+      "fit_res_a": 3.772895
+     },
+     "even": {
+      "defocus_u": 9795.914062,
+      "defocus_v": 9643.696289,
+      "defocus_angle": 92.835532,
+      "fit_res_a": 4.23219
+     },
+     "odd": {
+      "defocus_u": 9883.929688,
+      "defocus_v": 9512.5,
+      "defocus_angle": 81.204335,
+      "fit_res_a": 4.472445
+     }
+    }
+   },
+   "20170629_00023_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 10675.8603515625,
+      "defocus_v": 10360.3173828125,
+      "defocus_angle": 71.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 10675.8603515625,
+      "defocus_v": 10360.3173828125,
+      "defocus_angle": 73.0,
+      "fit_res_a": 3.571656264381741
+     },
+     "even": {
+      "defocus_u": 10715.8603515625,
+      "defocus_v": 10340.3173828125,
+      "defocus_angle": 77.0,
+      "fit_res_a": 4.149480925905334
+     },
+     "odd": {
+      "defocus_u": 10708.451171875,
+      "defocus_v": 10392.908203125,
+      "defocus_angle": 75.0,
+      "fit_res_a": 4.1519436690181974
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 10713.168945,
+      "defocus_v": 10342.819336,
+      "defocus_angle": 71.572936,
+      "fit_res_a": 3.303456
+     },
+     "even": {
+      "defocus_u": 10708.623047,
+      "defocus_v": 10331.033203,
+      "defocus_angle": 81.779116,
+      "fit_res_a": 3.939192
+     },
+     "odd": {
+      "defocus_u": 10737.615234,
+      "defocus_v": 10316.0625,
+      "defocus_angle": 69.558713,
+      "fit_res_a": 4.113213
+     }
+    }
+   },
+   "20170629_00024_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 11663.2890625,
+      "defocus_v": 11373.51953125,
+      "defocus_angle": 75.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 11643.2890625,
+      "defocus_v": 11373.51953125,
+      "defocus_angle": 80.0,
+      "fit_res_a": 3.5670245784934282
+     },
+     "even": {
+      "defocus_u": 11660.73046875,
+      "defocus_v": 11356.078125,
+      "defocus_angle": 79.0,
+      "fit_res_a": 4.201038916045716
+     },
+     "odd": {
+      "defocus_u": 11639.5947265625,
+      "defocus_v": 11407.5634765625,
+      "defocus_angle": 78.0,
+      "fit_res_a": 4.204075593968288
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 11657.026367,
+      "defocus_v": 11352.739258,
+      "defocus_angle": 75.949495,
+      "fit_res_a": 3.620454
+     },
+     "even": {
+      "defocus_u": 11676.333984,
+      "defocus_v": 11316.474609,
+      "defocus_angle": 75.606073,
+      "fit_res_a": 3.909122
+     },
+     "odd": {
+      "defocus_u": 11648.05957,
+      "defocus_v": 11349.413086,
+      "defocus_angle": 78.346263,
+      "fit_res_a": 3.710833
+     }
+    }
+   },
+   "20170629_00025_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 10655.8603515625,
+      "defocus_v": 10360.3173828125,
+      "defocus_angle": 77.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 10655.8603515625,
+      "defocus_v": 10380.3173828125,
+      "defocus_angle": 78.0,
+      "fit_res_a": 3.6676810944121305
+     },
+     "even": {
+      "defocus_u": 10675.8603515625,
+      "defocus_v": 10400.3173828125,
+      "defocus_angle": 76.0,
+      "fit_res_a": 4.149332250261331
+     },
+     "odd": {
+      "defocus_u": 10655.8603515625,
+      "defocus_v": 10320.3173828125,
+      "defocus_angle": 79.0,
+      "fit_res_a": 4.636783443119618
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 10674.886719,
+      "defocus_v": 10364.398438,
+      "defocus_angle": 76.421284,
+      "fit_res_a": 3.753141
+     },
+     "even": {
+      "defocus_u": 10671.356445,
+      "defocus_v": 10387.685547,
+      "defocus_angle": 78.429885,
+      "fit_res_a": 3.737919
+     },
+     "odd": {
+      "defocus_u": 10674.172852,
+      "defocus_v": 10311.258789,
+      "defocus_angle": 74.801962,
+      "fit_res_a": 4.016431
+     }
+    }
+   },
+   "20170629_00026_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 8356.2470703125,
+      "defocus_v": 8066.98291015625,
+      "defocus_angle": 76.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 8376.2470703125,
+      "defocus_v": 8066.98291015625,
+      "defocus_angle": 78.0,
+      "fit_res_a": 3.2070347416880356
+     },
+     "even": {
+      "defocus_u": 8376.2470703125,
+      "defocus_v": 8066.98291015625,
+      "defocus_angle": 78.0,
+      "fit_res_a": 4.265675969670009
+     },
+     "odd": {
+      "defocus_u": 8396.2470703125,
+      "defocus_v": 8046.98291015625,
+      "defocus_angle": 75.0,
+      "fit_res_a": 4.265375269275728
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 8381.192383,
+      "defocus_v": 8054.139648,
+      "defocus_angle": 76.366547,
+      "fit_res_a": 3.303456
+     },
+     "even": {
+      "defocus_u": 8382.74707,
+      "defocus_v": 8053.883789,
+      "defocus_angle": 75.808131,
+      "fit_res_a": 3.593649
+     },
+     "odd": {
+      "defocus_u": 8317.254883,
+      "defocus_v": 8102.793457,
+      "defocus_angle": 72.81868,
+      "fit_res_a": 3.765404
+     }
+    }
+   },
+   "20170629_00027_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 9145.8623046875,
+      "defocus_v": 8836.1318359375,
+      "defocus_angle": 77.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 9150.8173828125,
+      "defocus_v": 8831.1767578125,
+      "defocus_angle": 76.0,
+      "fit_res_a": 3.2798704012221336
+     },
+     "even": {
+      "defocus_u": 9170.8173828125,
+      "defocus_v": 8831.1767578125,
+      "defocus_angle": 75.0,
+      "fit_res_a": 4.279077999185638
+     },
+     "odd": {
+      "defocus_u": 9150.8173828125,
+      "defocus_v": 8881.0869140625,
+      "defocus_angle": 76.0,
+      "fit_res_a": 4.283110634402658
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 9155.994141,
+      "defocus_v": 8820.810547,
+      "defocus_angle": 76.436761,
+      "fit_res_a": 3.303456
+     },
+     "even": {
+      "defocus_u": 9180.671875,
+      "defocus_v": 8784.598633,
+      "defocus_angle": 72.064183,
+      "fit_res_a": 3.697437
+     },
+     "odd": {
+      "defocus_u": 9127.976562,
+      "defocus_v": 8816.71582,
+      "defocus_angle": 74.789791,
+      "fit_res_a": 3.939192
+     }
+    }
+   },
+   "20170629_00028_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 10115.048828125,
+      "defocus_v": 9834.6015625,
+      "defocus_angle": 78.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 10145.123046875,
+      "defocus_v": 9824.67578125,
+      "defocus_angle": 79.0,
+      "fit_res_a": 3.228778436245541
+     },
+     "even": {
+      "defocus_u": 10165.123046875,
+      "defocus_v": 9844.67578125,
+      "defocus_angle": 80.0,
+      "fit_res_a": 4.1801403768261745
+     },
+     "odd": {
+      "defocus_u": 10115.048828125,
+      "defocus_v": 9854.6015625,
+      "defocus_angle": 75.0,
+      "fit_res_a": 4.175815903068653
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 10141.416992,
+      "defocus_v": 9803.510742,
+      "defocus_angle": 76.255187,
+      "fit_res_a": 3.303456
+     },
+     "even": {
+      "defocus_u": 10125.410156,
+      "defocus_v": 9847.535156,
+      "defocus_angle": 78.113142,
+      "fit_res_a": 3.697437
+     },
+     "odd": {
+      "defocus_u": 10138.365234,
+      "defocus_v": 9846.245117,
+      "defocus_angle": 74.935957,
+      "fit_res_a": 3.710833
+     }
+    }
+   },
+   "20170629_00029_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 8294.3271484375,
+      "defocus_v": 7988.2744140625,
+      "defocus_angle": 80.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 8273.5703125,
+      "defocus_v": 7967.5185546875,
+      "defocus_angle": 80.0,
+      "fit_res_a": 3.3774858230245446
+     },
+     "even": {
+      "defocus_u": 8273.5703125,
+      "defocus_v": 7967.5185546875,
+      "defocus_angle": 77.0,
+      "fit_res_a": 4.237482196489766
+     },
+     "odd": {
+      "defocus_u": 8273.5703125,
+      "defocus_v": 8009.03125,
+      "defocus_angle": 77.0,
+      "fit_res_a": 4.243619890602936
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 8290.404297,
+      "defocus_v": 7982.939453,
+      "defocus_angle": 79.338806,
+      "fit_res_a": 3.334186
+     },
+     "even": {
+      "defocus_u": 8308.117188,
+      "defocus_v": 8000.802734,
+      "defocus_angle": 78.390127,
+      "fit_res_a": 3.835917
+     },
+     "odd": {
+      "defocus_u": 8260.958008,
+      "defocus_v": 7989.298828,
+      "defocus_angle": 75.813704,
+      "fit_res_a": 3.644804
+     }
+    }
+   },
+   "20170629_00030_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 9145.8623046875,
+      "defocus_v": 8856.1318359375,
+      "defocus_angle": 78.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 9165.8623046875,
+      "defocus_v": 8836.1318359375,
+      "defocus_angle": 77.0,
+      "fit_res_a": 3.371416777368171
+     },
+     "even": {
+      "defocus_u": 9145.8623046875,
+      "defocus_v": 8836.1318359375,
+      "defocus_angle": 74.0,
+      "fit_res_a": 4.276690666439446
+     },
+     "odd": {
+      "defocus_u": 9150.8173828125,
+      "defocus_v": 8851.1767578125,
+      "defocus_angle": 78.0,
+      "fit_res_a": 4.279222426377803
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 9141.969727,
+      "defocus_v": 8855.125,
+      "defocus_angle": 80.574776,
+      "fit_res_a": 3.349766
+     },
+     "even": {
+      "defocus_u": 9158.869141,
+      "defocus_v": 8866.90332,
+      "defocus_angle": 80.481852,
+      "fit_res_a": 3.581084
+     },
+     "odd": {
+      "defocus_u": 9142.192383,
+      "defocus_v": 8861.391602,
+      "defocus_angle": 75.35016,
+      "fit_res_a": 3.606303
+     }
+    }
+   },
+   "20170629_00031_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 10095.048828125,
+      "defocus_v": 9834.6015625,
+      "defocus_angle": 74.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 10115.048828125,
+      "defocus_v": 9834.6015625,
+      "defocus_angle": 76.0,
+      "fit_res_a": 3.303014030177999
+     },
+     "even": {
+      "defocus_u": 10115.048828125,
+      "defocus_v": 9834.6015625,
+      "defocus_angle": 73.0,
+      "fit_res_a": 4.174125512376131
+     },
+     "odd": {
+      "defocus_u": 10115.048828125,
+      "defocus_v": 9874.75,
+      "defocus_angle": 77.0,
+      "fit_res_a": 4.178266451993675
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 10106.884766,
+      "defocus_v": 9823.897461,
+      "defocus_angle": 75.016778,
+      "fit_res_a": 3.381368
+     },
+     "even": {
+      "defocus_u": 10124.073242,
+      "defocus_v": 9827.418945,
+      "defocus_angle": 73.744717,
+      "fit_res_a": 3.606303
+     },
+     "odd": {
+      "defocus_u": 10162.415039,
+      "defocus_v": 9842.68457,
+      "defocus_angle": 72.936651,
+      "fit_res_a": 3.724327
+     }
+    }
+   },
+   "20170629_00035_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 9286.57421875,
+      "defocus_v": 8943.390625,
+      "defocus_angle": 78.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 9286.57421875,
+      "defocus_v": 8943.390625,
+      "defocus_angle": 76.0,
+      "fit_res_a": 3.221659257991576
+     },
+     "even": {
+      "defocus_u": 9280.7275390625,
+      "defocus_v": 8985.6552734375,
+      "defocus_angle": 77.0,
+      "fit_res_a": 4.15126929985544
+     },
+     "odd": {
+      "defocus_u": 9286.572265625,
+      "defocus_v": 8959.810546875,
+      "defocus_angle": 74.0,
+      "fit_res_a": 4.1504926449394155
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 9288.776367,
+      "defocus_v": 8972.047852,
+      "defocus_angle": 71.749701,
+      "fit_res_a": 3.200223
+     },
+     "even": {
+      "defocus_u": 9296.744141,
+      "defocus_v": 8970.529297,
+      "defocus_angle": 75.152002,
+      "fit_res_a": 3.519553
+     },
+     "odd": {
+      "defocus_u": 9311.507812,
+      "defocus_v": 8979.719727,
+      "defocus_angle": 68.157691,
+      "fit_res_a": 3.724327
+     }
+    }
+   },
+   "20170629_00036_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 10065.943359375,
+      "defocus_v": 9748.427734375,
+      "defocus_angle": 74.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 10065.943359375,
+      "defocus_v": 9768.427734375,
+      "defocus_angle": 76.0,
+      "fit_res_a": 3.2926244672324625
+     },
+     "even": {
+      "defocus_u": 10085.943359375,
+      "defocus_v": 9768.427734375,
+      "defocus_angle": 75.0,
+      "fit_res_a": 4.165334989298727
+     },
+     "odd": {
+      "defocus_u": 10065.943359375,
+      "defocus_v": 9748.427734375,
+      "defocus_angle": 78.0,
+      "fit_res_a": 4.161922017476447
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 10017.797852,
+      "defocus_v": 9765.112305,
+      "defocus_angle": 77.013741,
+      "fit_res_a": 3.200223
+     },
+     "even": {
+      "defocus_u": 10018.046875,
+      "defocus_v": 9725.638672,
+      "defocus_angle": 78.176233,
+      "fit_res_a": 3.724327
+     },
+     "odd": {
+      "defocus_u": 10018.241211,
+      "defocus_v": 9781.826172,
+      "defocus_angle": 82.22051,
+      "fit_res_a": 3.556215
+     }
+    }
+   },
+   "20170629_00037_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 11014.5478515625,
+      "defocus_v": 10709.5849609375,
+      "defocus_angle": 75.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 11008.7080078125,
+      "defocus_v": 10703.7451171875,
+      "defocus_angle": 74.0,
+      "fit_res_a": 3.3053035105048485
+     },
+     "even": {
+      "defocus_u": 10994.5478515625,
+      "defocus_v": 10737.9052734375,
+      "defocus_angle": 71.0,
+      "fit_res_a": 4.213733679507775
+     },
+     "odd": {
+      "defocus_u": 11028.7080078125,
+      "defocus_v": 10723.7451171875,
+      "defocus_angle": 75.0,
+      "fit_res_a": 4.215821938453065
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 11042.157227,
+      "defocus_v": 10744.166016,
+      "defocus_angle": 82.363104,
+      "fit_res_a": 3.116739
+     },
+     "even": {
+      "defocus_u": 11073.703125,
+      "defocus_v": 10780.885742,
+      "defocus_angle": 80.303748,
+      "fit_res_a": 4.613468
+     },
+     "odd": {
+      "defocus_u": 10990.577148,
+      "defocus_v": 10778.735352,
+      "defocus_angle": 71.618411,
+      "fit_res_a": 3.894258
+     }
+    }
+   },
+   "20170629_00039_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 10115.048828125,
+      "defocus_v": 9834.6015625,
+      "defocus_angle": 76.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 10135.048828125,
+      "defocus_v": 9834.6015625,
+      "defocus_angle": 76.0,
+      "fit_res_a": 3.3047417213026717
+     },
+     "even": {
+      "defocus_u": 10135.048828125,
+      "defocus_v": 9834.6015625,
+      "defocus_angle": 73.0,
+      "fit_res_a": 4.17587208478279
+     },
+     "odd": {
+      "defocus_u": 10135.048828125,
+      "defocus_v": 9834.6015625,
+      "defocus_angle": 80.0,
+      "fit_res_a": 4.1758352425166905
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 10119.230469,
+      "defocus_v": 9817.428711,
+      "defocus_angle": 75.255528,
+      "fit_res_a": 3.365493
+     },
+     "even": {
+      "defocus_u": 10150.726562,
+      "defocus_v": 9825.830078,
+      "defocus_angle": 70.279161,
+      "fit_res_a": 3.581084
+     },
+     "odd": {
+      "defocus_u": 10090.270508,
+      "defocus_v": 9849.589844,
+      "defocus_angle": 86.645558,
+      "fit_res_a": 3.657821
+     }
+    }
+   },
+   "20170629_00040_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 11122.865234375,
+      "defocus_v": 10794.701171875,
+      "defocus_angle": 74.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 11117.55859375,
+      "defocus_v": 10809.39453125,
+      "defocus_angle": 77.0,
+      "fit_res_a": 3.3965071458410407
+     },
+     "even": {
+      "defocus_u": 11102.8642578125,
+      "defocus_v": 10844.0888671875,
+      "defocus_angle": 76.0,
+      "fit_res_a": 4.235307496312166
+     },
+     "odd": {
+      "defocus_u": 11102.8642578125,
+      "defocus_v": 10844.0888671875,
+      "defocus_angle": 72.0,
+      "fit_res_a": 4.235588512125976
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 11122.250977,
+      "defocus_v": 10814.887695,
+      "defocus_angle": 74.937657,
+      "fit_res_a": 3.0375
+     },
+     "even": {
+      "defocus_u": 11122.426758,
+      "defocus_v": 10820.155273,
+      "defocus_angle": 70.840207,
+      "fit_res_a": 3.779299
+     },
+     "odd": {
+      "defocus_u": 11095.841797,
+      "defocus_v": 10859.72168,
+      "defocus_angle": 72.709657,
+      "fit_res_a": 3.737919
+     }
+    }
+   },
+   "20170629_00042_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 10115.048828125,
+      "defocus_v": 9794.6015625,
+      "defocus_angle": 76.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 10115.048828125,
+      "defocus_v": 9814.6015625,
+      "defocus_angle": 76.0,
+      "fit_res_a": 3.3014415235691046
+     },
+     "even": {
+      "defocus_u": 10115.048828125,
+      "defocus_v": 9814.6015625,
+      "defocus_angle": 78.0,
+      "fit_res_a": 4.172114414048225
+     },
+     "odd": {
+      "defocus_u": 10095.048828125,
+      "defocus_v": 9814.6015625,
+      "defocus_angle": 75.0,
+      "fit_res_a": 4.169972075976402
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 10093.120117,
+      "defocus_v": 9800.323242,
+      "defocus_angle": 72.898723,
+      "fit_res_a": 3.479854
+     },
+     "even": {
+      "defocus_u": 10111.589844,
+      "defocus_v": 9801.243164,
+      "defocus_angle": 75.446855,
+      "fit_res_a": 3.531689
+     },
+     "odd": {
+      "defocus_u": 10097.415039,
+      "defocus_v": 9737.300781,
+      "defocus_angle": 75.370125,
+      "fit_res_a": 3.779299
+     }
+    }
+   },
+   "20170629_00043_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 11102.865234375,
+      "defocus_v": 10814.701171875,
+      "defocus_angle": 73.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 11102.865234375,
+      "defocus_v": 10814.701171875,
+      "defocus_angle": 73.0,
+      "fit_res_a": 3.5593715692464034
+     },
+     "even": {
+      "defocus_u": 11102.865234375,
+      "defocus_v": 10814.701171875,
+      "defocus_angle": 73.0,
+      "fit_res_a": 4.232422635393929
+     },
+     "odd": {
+      "defocus_u": 11088.1708984375,
+      "defocus_v": 10829.3955078125,
+      "defocus_angle": 71.0,
+      "fit_res_a": 4.2325391730339765
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 11118.557617,
+      "defocus_v": 10804.895508,
+      "defocus_angle": 75.455037,
+      "fit_res_a": 3.479854
+     },
+     "even": {
+      "defocus_u": 11126.298828,
+      "defocus_v": 10822.743164,
+      "defocus_angle": 74.340023,
+      "fit_res_a": 3.606303
+     },
+     "odd": {
+      "defocus_u": 11121.816406,
+      "defocus_v": 10791.404297,
+      "defocus_angle": 77.702088,
+      "fit_res_a": 3.54391
+     }
+    }
+   },
+   "20170629_00044_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 11470.623046875,
+      "defocus_v": 11132.662109375,
+      "defocus_angle": 74.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 11470.623046875,
+      "defocus_v": 11152.662109375,
+      "defocus_angle": 73.0,
+      "fit_res_a": 3.37879956195884
+     },
+     "even": {
+      "defocus_u": 11470.623046875,
+      "defocus_v": 11172.662109375,
+      "defocus_angle": 78.0,
+      "fit_res_a": 4.165172243197817
+     },
+     "odd": {
+      "defocus_u": 11490.076171875,
+      "defocus_v": 11128.787109375,
+      "defocus_angle": 71.0,
+      "fit_res_a": 4.162689881300778
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 11421.536133,
+      "defocus_v": 11196.211914,
+      "defocus_angle": 74.280224,
+      "fit_res_a": 3.413571
+     },
+     "even": {
+      "defocus_u": 11401.443359,
+      "defocus_v": 11162.494141,
+      "defocus_angle": 80.893186,
+      "fit_res_a": 3.985175
+     },
+     "odd": {
+      "defocus_u": 11430.492188,
+      "defocus_v": 11187.735352,
+      "defocus_angle": 66.061158,
+      "fit_res_a": 3.737919
+     }
+    }
+   },
+   "20170629_00045_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 12107.3857421875,
+      "defocus_v": 11808.4267578125,
+      "defocus_angle": 68.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 12107.125,
+      "defocus_v": 11808.6875,
+      "defocus_angle": 66.0,
+      "fit_res_a": 3.339804123435713
+     },
+     "even": {
+      "defocus_u": 12107.125,
+      "defocus_v": 11788.6875,
+      "defocus_angle": 65.0,
+      "fit_res_a": 4.1534674895335755
+     },
+     "odd": {
+      "defocus_u": 12127.3857421875,
+      "defocus_v": 11828.4267578125,
+      "defocus_angle": 69.0,
+      "fit_res_a": 4.158914864788487
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 12109.311523,
+      "defocus_v": 11821.797852,
+      "defocus_angle": 69.218037,
+      "fit_res_a": 3.288303
+     },
+     "even": {
+      "defocus_u": 12066.204102,
+      "defocus_v": 11834.174805,
+      "defocus_angle": 55.113618,
+      "fit_res_a": 4.267458
+     },
+     "odd": {
+      "defocus_u": 12063.765625,
+      "defocus_v": 12063.764648,
+      "defocus_angle": 114.183124,
+      "fit_res_a": 4.1975
+     }
+    }
+   },
+   "20170629_00046_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 13052.025390625,
+      "defocus_v": 12793.568359375,
+      "defocus_angle": 71.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 13052.025390625,
+      "defocus_v": 12793.568359375,
+      "defocus_angle": 71.0,
+      "fit_res_a": 3.5514467794914206
+     },
+     "even": {
+      "defocus_u": 13032.025390625,
+      "defocus_v": 12773.568359375,
+      "defocus_angle": 76.0,
+      "fit_res_a": 4.45875640343497
+     },
+     "odd": {
+      "defocus_u": 13032.0244140625,
+      "defocus_v": 12813.5693359375,
+      "defocus_angle": 67.0,
+      "fit_res_a": 4.202484046860134
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 13060.933594,
+      "defocus_v": 12727.543945,
+      "defocus_angle": 72.95023,
+      "fit_res_a": 3.531281
+     },
+     "even": {
+      "defocus_u": 13044.984375,
+      "defocus_v": 12771.78418,
+      "defocus_angle": 74.91701,
+      "fit_res_a": 3.821604
+     },
+     "odd": {
+      "defocus_u": 13136.298828,
+      "defocus_v": 12736.370117,
+      "defocus_angle": 68.626775,
+      "fit_res_a": 4.064246
+     }
+    }
+   },
+   "20170629_00047_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 11490.076171875,
+      "defocus_v": 11188.787109375,
+      "defocus_angle": 76.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 11490.076171875,
+      "defocus_v": 11188.787109375,
+      "defocus_angle": 74.0,
+      "fit_res_a": 3.458366007157135
+     },
+     "even": {
+      "defocus_u": 11473.1953125,
+      "defocus_v": 11205.66796875,
+      "defocus_angle": 72.0,
+      "fit_res_a": 4.16887529796759
+     },
+     "odd": {
+      "defocus_u": 11490.0771484375,
+      "defocus_v": 11202.5498046875,
+      "defocus_angle": 73.0,
+      "fit_res_a": 4.17032665861499
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 11496.087891,
+      "defocus_v": 11197.728516,
+      "defocus_angle": 73.545358,
+      "fit_res_a": 3.365493
+     },
+     "even": {
+      "defocus_u": 11504.383789,
+      "defocus_v": 11255.830078,
+      "defocus_angle": 67.400694,
+      "fit_res_a": 3.864868
+     },
+     "odd": {
+      "defocus_u": 11533.424805,
+      "defocus_v": 11104.700195,
+      "defocus_angle": 77.787827,
+      "fit_res_a": 3.807398
+     }
+    }
+   },
+   "20170629_00048_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 12185.95703125,
+      "defocus_v": 11884.64453125,
+      "defocus_angle": 74.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 12185.95703125,
+      "defocus_v": 11884.64453125,
+      "defocus_angle": 74.0,
+      "fit_res_a": 3.3509343673168344
+     },
+     "even": {
+      "defocus_u": 12166.28515625,
+      "defocus_v": 11904.97265625,
+      "defocus_angle": 79.0,
+      "fit_res_a": 4.169411086971938
+     },
+     "odd": {
+      "defocus_u": 12186.28515625,
+      "defocus_v": 11844.31640625,
+      "defocus_angle": 76.0,
+      "fit_res_a": 4.165779399024175
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 12155.477539,
+      "defocus_v": 11880.114258,
+      "defocus_angle": 76.519529,
+      "fit_res_a": 3.171903
+     },
+     "even": {
+      "defocus_u": 12163.666992,
+      "defocus_v": 11892.869141,
+      "defocus_angle": 77.499668,
+      "fit_res_a": 3.737919
+     },
+     "odd": {
+      "defocus_u": 12227.305664,
+      "defocus_v": 11804.048828,
+      "defocus_angle": 78.949717,
+      "fit_res_a": 3.835917
+     }
+    }
+   },
+   "20170629_00049_frameImage": {
+    "celeris_job": {
+     "micrograph": {
+      "defocus_u": 13096.6396484375,
+      "defocus_v": 12818.1826171875,
+      "defocus_angle": 72.0
+     }
+    },
+    "celeris": {
+     "micrograph": {
+      "defocus_u": 13116.6396484375,
+      "defocus_v": 12818.1826171875,
+      "defocus_angle": 74.0,
+      "fit_res_a": 3.419516534159916
+     },
+     "even": {
+      "defocus_u": 13096.6396484375,
+      "defocus_v": 12838.1826171875,
+      "defocus_angle": 72.0,
+      "fit_res_a": 4.103080880617072
+     },
+     "odd": {
+      "defocus_u": 13116.6396484375,
+      "defocus_v": 12838.1826171875,
+      "defocus_angle": 71.0,
+      "fit_res_a": 4.104474179854634
+     }
+    },
+    "ctffind4": {
+     "micrograph": {
+      "defocus_u": 13114.746094,
+      "defocus_v": 12807.973633,
+      "defocus_angle": 74.479488,
+      "fit_res_a": 3.243665
+     },
+     "even": {
+      "defocus_u": 13114.998047,
+      "defocus_v": 12856.005859,
+      "defocus_angle": 74.570405,
+      "fit_res_a": 3.710833
+     },
+     "odd": {
+      "defocus_u": 13112.132812,
+      "defocus_v": 12815.556641,
+      "defocus_angle": 71.122198,
+      "fit_res_a": 3.909122
+     }
+    }
+   }
+  },
+  "reference": {
+   "20170629_00021_frameImage": {
+    "defocus": 10814.44140625,
+    "particles": 224,
+    "delta_median": 98.06266021728516
+   },
+   "20170629_00022_frameImage": {
+    "defocus": 9735.7392578125,
+    "particles": 199,
+    "delta_median": 31.129255294799805
+   },
+   "20170629_00023_frameImage": {
+    "defocus": 10524.92919921875,
+    "particles": 192,
+    "delta_median": 6.84061861038208
+   },
+   "20170629_00024_frameImage": {
+    "defocus": 11529.87841796875,
+    "particles": 168,
+    "delta_median": 11.474365234375
+   },
+   "20170629_00025_frameImage": {
+    "defocus": 10535.91455078125,
+    "particles": 194,
+    "delta_median": 27.826078414916992
+   },
+   "20170629_00026_frameImage": {
+    "defocus": 8236.077880859375,
+    "particles": 277,
+    "delta_median": 24.462684631347656
+   },
+   "20170629_00027_frameImage": {
+    "defocus": 9010.8076171875,
+    "particles": 234,
+    "delta_median": 19.81047821044922
+   },
+   "20170629_00028_frameImage": {
+    "defocus": 10002.07861328125,
+    "particles": 246,
+    "delta_median": 27.253101348876953
+   },
+   "20170629_00029_frameImage": {
+    "defocus": 8153.323486328125,
+    "particles": 231,
+    "delta_median": 12.022839546203613
+   },
+   "20170629_00030_frameImage": {
+    "defocus": 9011.90234375,
+    "particles": 285,
+    "delta_median": 10.905104637145996
+   },
+   "20170629_00031_frameImage": {
+    "defocus": 9993.6083984375,
+    "particles": 281,
+    "delta_median": 28.78342056274414
+   },
+   "20170629_00035_frameImage": {
+    "defocus": 9136.4130859375,
+    "particles": 181,
+    "delta_median": 21.430864334106445
+   },
+   "20170629_00036_frameImage": {
+    "defocus": 9919.4990234375,
+    "particles": 200,
+    "delta_median": 12.313467025756836
+   },
+   "20170629_00037_frameImage": {
+    "defocus": 10890.4716796875,
+    "particles": 169,
+    "delta_median": 28.405517578125
+   },
+   "20170629_00039_frameImage": {
+    "defocus": 9986.6279296875,
+    "particles": 201,
+    "delta_median": 11.802519798278809
+   },
+   "20170629_00040_frameImage": {
+    "defocus": 10986.40380859375,
+    "particles": 250,
+    "delta_median": 27.620731353759766
+   },
+   "20170629_00042_frameImage": {
+    "defocus": 9979.1708984375,
+    "particles": 275,
+    "delta_median": 24.345842361450195
+   },
+   "20170629_00043_frameImage": {
+    "defocus": 10982.64111328125,
+    "particles": 318,
+    "delta_median": 23.85748291015625
+   },
+   "20170629_00044_frameImage": {
+    "defocus": 11327.65283203125,
+    "particles": 200,
+    "delta_median": 26.01020050048828
+   },
+   "20170629_00045_frameImage": {
+    "defocus": 11973.99462890625,
+    "particles": 192,
+    "delta_median": 16.088342666625977
+   },
+   "20170629_00046_frameImage": {
+    "defocus": 12942.4990234375,
+    "particles": 219,
+    "delta_median": 19.70252227783203
+   },
+   "20170629_00047_frameImage": {
+    "defocus": 11362.1103515625,
+    "particles": 168,
+    "delta_median": 22.67850685119629
+   },
+   "20170629_00048_frameImage": {
+    "defocus": 12056.82666015625,
+    "particles": 206,
+    "delta_median": 21.525619506835938
+   },
+   "20170629_00049_frameImage": {
+    "defocus": 12982.1103515625,
+    "particles": 228,
+    "delta_median": 24.69910430908203
+   }
+  }
+ },
+ "section5_table": "## s5_ctf.json\n| arm | n | median |arm - reference| | p90 | > 300 A | precision (even / odd) median | even / odd mean vs reference |\n|---|---|---|---|---|---|---|\n| celeris | 24 | 18 | 30 | 0.00 | 10 | 14 |\n| celeris_job | 24 | 23 | 29 | 0.00 | - | - |\n| ctffind4 | 24 | 20 | 37 | 0.00 | 15 | 19 |\n\nreference: 24 micrographs, 5338 particles; median |CtfRefine move| per micrograph 23 A (its start: celeris_job)\n",
+ "section5_chain_log": [
+  "[c5] ImportMovies: 3.1 s (job 0.5 s) 24 movies load 15.4 gpu {2: 0.0} foreign []",
+  "[c5] MotionCtf: 81.2 s (job 80.4 s) 24 mics load 15.47 gpu {2: 3.64} foreign []",
+  "[c5] Pick: 29.0 s (job 26.1 s) 10,225 picks load 16.76 gpu {2: 0.54} foreign []",
+  "[c5] Extract binned: 20.6 s (job 18.0 s) 10,225 ptcls \u00b7 96 px load 15.82 gpu {2: 1.11} foreign []",
+  "[c5] Class2D K50: 104.6 s (job 102.5 s) 10,225 ptcls \u00b7 K40 load 14.56 gpu {2: 2.79} foreign []",
+  "[c5] Select auto: 11.0 s (job 10.0 s) 5,981 kept load 13.92 gpu {2: 0.34} foreign []",
+  "[c5] InitialModel D2: 248.4 s (job 247.2 s) 7.23 \u00c5 D2 \u00b7 \u26a0 load 15.65 gpu {2: 5.18} foreign []",
+  "[c5] Extract re-centred: 23.7 s (job 21.6 s) 5,338 ptcls \u00b7 256 px load 13.48 gpu {2: 1.04} foreign []",
+  "[c5] Refine3D 1: 88.6 s (job 86.3 s) 2.92 \u00c5 D2 load 14.22 gpu {2: 5.98} foreign []",
+  "[c5] CtfRefine: 67.3 s (job 65.0 s) 5,338 ptcls \u00b7 |\u0394df| 25 \u00c5 load 11.24 gpu {2: 4.53} foreign []",
+  "[c5] Refine3D 2: 79.3 s (job 75.5 s) 2.90 \u00c5 D2 load 19.83 gpu {2: 4.96} foreign []",
+  "[c5] Polish: 85.4 s (job 81.9 s) 5,337 ptcls \u00b7 256 px load 24.44 gpu {2: 4.96} foreign []",
+  "[c5] Refine3D 3: 77.2 s (job 74.8 s) 2.84 \u00c5 D2 load 23.97 gpu {2: 3.96} foreign []",
+  "[c5] Sharpen: 28.6 s (job 27.1 s) 2.84 \u00c5 \u00b7 B -55 \u00b7 \u26a0 load 26.25 gpu {2: 0.39} foreign []",
+  "[c5] done 960.2 s"
+ ]
+}

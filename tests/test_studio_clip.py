@@ -325,10 +325,17 @@ def test_studio_controls_run_the_clip_commands(tmp_path):
             dist0 = pg.evaluate(f"() => {st}.scene.viewer.state.dist")
             pg.evaluate(clear)
             pg.keyboard.down("Shift")
-            for _ in range(3):
-                pg.mouse.wheel(0, 100)
-            gauge = pg.evaluate("() => { const g = document.getElementById('clgauge'); return !!g && !g.hidden; }")
-            live = pg.evaluate(f"() => {st}.scene.model.state.clip_front_a")
+            # (the three notches are ONE burst: sent by the page itself, as the 350 ms rest between real wheel events is
+            # shorter than a slow machine's gap between separate input round trips, which split the burst into two commands;
+            # 40 ms apart, each in a turn of its own, so a rest shorter than a wheel's notches still fails here - the next
+            # notch's timer is due before the rest's, however late the page runs them)
+            gauge, live = pg.evaluate("""async ([x, y]) => { const c = document.querySelector('#vp canvas');
+                for (let i = 0; i < 3; i++) { if (i) await new Promise(r => setTimeout(r, 40));
+                  c.dispatchEvent(new WheelEvent('wheel', {deltaY: 100, shiftKey: true, bubbles: true,
+                                                           cancelable: true, clientX: x, clientY: y})); }
+                const g = document.getElementById('clgauge');      // (read in the last notch's turn: the gauge goes when the wheel rests)
+                return [!!g && !g.hidden, window.celerisStudio.scene.model.state.clip_front_a]; }""",
+                                      [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2])
             pg.keyboard.up("Shift")
             pg.wait_for_function(f"() => {st}.spec().clip.front_a !== -1.5", timeout=10000)
             pg.wait_for_function(idle)

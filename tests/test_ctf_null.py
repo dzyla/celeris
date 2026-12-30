@@ -180,3 +180,35 @@ def test_null_halves_must_agree_in_astigmatism(monkeypatch):
     halves = iter([(20000.0, 10000.0, 10.0), (20000.0, 10000.0, 190.0)])
     r = pp.ctf_null(mic, APIX, OPT, fit, df_range=DF_RANGE)
     assert r["passed"] and r["rings_apart"] < 1e-6, r
+
+
+def test_micrograph_smaller_than_the_tile():
+    """A heavily binned movie (a K2 at bin 8: 464 x 480 px; a 2k camera at bin 5) is smaller than the 512 px spectrum
+    tile: power_spectrum's unfold raised and the MotionCtf job failed. The fit runs on the largest tile that fits, the
+    null test (512 px tiles) is not measured, and an image under the smallest tile is refused with a ValueError (the
+    movie skipped, said why)."""
+    a = 4.24                                                    # 0.53 A super-resolution pixel at bin 8
+    mic = micrograph(3, n=480, rings=True, defocus=25000.0, astig=600.0, bfac=200.0, apix=a, contrast=1.0)
+    fit = pp.estimate_ctf(mic, a, OPT, res_hi=10.0, df_range=DF_RANGE)
+    assert abs(0.5 * (fit.defocus_u + fit.defocus_v) - 25000.0) < 500.0, (fit.defocus_u, fit.defocus_v)
+    assert pp.ctf_null(mic, a, OPT, fit, res_hi=10.0, df_range=DF_RANGE) is None
+    with pytest.raises(ValueError, match="smaller than"):
+        pp.estimate_ctf(micrograph(4, n=100), a, OPT, res_hi=10.0, df_range=DF_RANGE)
+
+
+def test_small_tile_and_empty_band_are_refused():
+    """Below 256 px a single tile's fit was trusted wrongly (128 px at 4.24 A/px, contrast 0.1: 14,115 A for 25,000 A,
+    no failure verdict; the measured limit: preprocess.CTF_TILE_MIN). And a pixel whose Nyquist lies beyond the fit
+    band's low end (16 A/px: 32 A, band from 30 A) left the band empty: RuntimeError, the whole MotionCtf job failed.
+    Both are ValueErrors now - the movie is skipped with the reason."""
+    a = 4.24
+    with pytest.raises(ValueError, match="smaller than the 256 px"):
+        pp.estimate_ctf(micrograph(5, n=200, rings=True, defocus=25000.0, apix=a, contrast=0.1), a, OPT,
+                        df_range=DF_RANGE)
+    with pytest.raises(ValueError, match="spectrum shells"):
+        pp.estimate_ctf(micrograph(6, n=256, rings=True, defocus=25000.0, apix=16.0), 16.0, OPT, df_range=DF_RANGE)
+    with pytest.raises(ValueError, match="spectrum shells"):
+        pp.estimate_ctf(micrograph(6, n=512, rings=True, defocus=25000.0, apix=16.0), 16.0, OPT, df_range=DF_RANGE)
+    with pytest.raises(ValueError, match="at least 256 px"):              # (an explicit smaller tile too)
+        pp.estimate_ctf(micrograph(7, n=128, rings=True, defocus=25000.0, apix=a, contrast=0.1), a, OPT,
+                        df_range=DF_RANGE, tile=128)

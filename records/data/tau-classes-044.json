@@ -1,0 +1,2432 @@
+{
+ "benchmark": "tau-classes-044",
+ "code": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+ "source": "Table S1 row 76 rerun (bundle EXTRA row 76, scripts tau_class3d_rerun.py: a helical Refine3D from EMD-0259 on the deposited EMPIAR-10230 segments, then Class3D K 2 at its poses, seeds 0-2, scored against the deposited PHF / SF lists), cluster job 96791, one RTX A5000 (node load 14 at the start), 1,046 s",
+ "note": "Class labels of a two-class run are arbitrary: best_mapping takes, per seed, the assignment of the two classes to PHF / SF that puts more filaments in their deposited class (seed 1 came out with the labels swapped).",
+ "best_mapping": [
+  {
+   "tag": "rerun_c3d_s0",
+   "mapping": "as_out",
+   "filaments_right": 0.5606,
+   "filaments_balanced": 0.6814,
+   "PHF": 0.447,
+   "SF": 0.9158,
+   "segments_right": 0.5635,
+   "r": [
+    0.866,
+    0.866
+   ],
+   "verdicts": [
+    "reproduced",
+    "reproduced"
+   ],
+   "wall_s": 270.5
+  },
+  {
+   "tag": "rerun_c3d_s1",
+   "mapping": "swapped",
+   "filaments_right": 0.5614,
+   "filaments_balanced": 0.6836,
+   "PHF": 0.4464,
+   "SF": 0.9208,
+   "segments_right": 0.5645,
+   "r": [
+    0.868,
+    0.868
+   ],
+   "verdicts": [
+    "reproduced",
+    "reproduced"
+   ],
+   "wall_s": 263.2
+  },
+  {
+   "tag": "rerun_c3d_s2",
+   "mapping": "as_out",
+   "filaments_right": 0.5642,
+   "filaments_balanced": 0.6844,
+   "PHF": 0.4512,
+   "SF": 0.9175,
+   "segments_right": 0.5674,
+   "r": [
+    0.869,
+    0.869
+   ],
+   "verdicts": [
+    "reproduced",
+    "reproduced"
+   ],
+   "wall_s": 252.9
+  }
+ ],
+ "refine": {
+  "job": 29,
+  "status": "finished",
+  "wall_s": 226.4,
+  "resolution_a": 6.34
+ },
+ "arguments": {
+  "case": "t1",
+  "cmd": "score",
+  "root": "<private>",
+  "tag": [
+   "rerun_c3d_s0",
+   "rerun_c3d_s1",
+   "rerun_c3d_s2"
+  ]
+ },
+ "runs": [
+  {
+   "tag": "rerun_c3d_s0",
+   "align_rule": "class3d",
+   "seed": 0,
+   "classes": "filament",
+   "wall_s": 270.5,
+   "settings": {},
+   "attrs": [],
+   "poses_from_job": null,
+   "start_classes": null,
+   "segments": 71310,
+   "segments_right": 0.5635,
+   "segments_balanced": 0.7007,
+   "segments_per_list": {
+    "PHF": 0.4573,
+    "SF": 0.9442
+   },
+   "filaments": 2501,
+   "filaments_right": 0.5606,
+   "filaments_balanced": 0.6814,
+   "filaments_mixed": 0,
+   "class_sizes": [
+    26363,
+    44947
+   ],
+   "class_resolution_a": [
+    5.54,
+    7.96
+   ],
+   "as_out": {
+    "filaments_right": 0.5606,
+    "filaments_per_list": {
+     "PHF": 0.447,
+     "SF": 0.9158
+    },
+    "filaments_balanced": 0.6814,
+    "segments_right": 0.5635
+   },
+   "swapped": {
+    "filaments_right": 0.4394,
+    "filaments_per_list": {
+     "PHF": 0.553,
+     "SF": 0.0842
+    },
+    "filaments_balanced": 0.3186,
+    "segments_right": 0.4365
+   },
+   "summary": {
+    "particles": 71310,
+    "rows": 71310,
+    "duplicates_removed": 15,
+    "envelope_a": 225.0,
+    "duplicate_distance_a": 14.1,
+    "sym": "C1",
+    "sym_expand": null,
+    "res_a": 8.0,
+    "reg_t": 4.0,
+    "mask": null,
+    "subtract": false,
+    "init": "variability",
+    "soft": false,
+    "class_priors": "auto",
+    "priors_equal": false,
+    "reproducibility": {
+     "pairs": [
+      {
+       "cls": 2,
+       "r": 0.866,
+       "share_half1": 0.642,
+       "share_half2": 0.7418,
+       "verdict": "reproduced"
+      },
+      {
+       "cls": 1,
+       "r": 0.866,
+       "share_half1": 0.358,
+       "share_half2": 0.2582,
+       "verdict": "reproduced"
+      }
+     ],
+     "reproduced": 2,
+     "classes_half1": 2,
+     "classes_half2": 2,
+     "weak": 0,
+     "null_rms": null,
+     "one_difference": true,
+     "classes": [
+      {
+       "cls": 1,
+       "r": 0.866,
+       "share_half1": 0.358,
+       "share_half2": 0.2582,
+       "verdict": "reproduced"
+      },
+      {
+       "cls": 2,
+       "r": 0.866,
+       "share_half1": 0.642,
+       "share_half2": 0.7418,
+       "verdict": "reproduced"
+      }
+     ],
+     "seconds": 120.3
+    },
+    "helical": {
+     "rise_a": 5.253,
+     "twist_deg": -1.0999999999999943,
+     "sym": "C1",
+     "outer_diameter_a": 180.0,
+     "z_percentage": 0.3,
+     "unit": "filament",
+     "overlap": 11.01,
+     "filaments": 2501
+    },
+    "start_mixture": {
+     "weights": [
+      0.2693,
+      0.7307
+     ],
+     "loglik_gain": 384.0,
+     "delta_bic": 633.8,
+     "noise_share": 2.003
+    },
+    "apix": 1.725,
+    "box": 180,
+    "box_iter": 90,
+    "iterations": 11,
+    "converged": true,
+    "median_max_posterior": 0.984,
+    "seconds": 268.1,
+    "seconds_load": 6.6,
+    "history": [
+     {
+      "it": 1,
+      "pops": [
+       6637,
+       64673
+      ],
+      "weights": [
+       6637.0,
+       64673.0
+      ],
+      "changed": 1.0,
+      "max_posterior": 0.9667,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.57
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 54.2,
+      "cv_loglik": 461322287.6
+     },
+     {
+      "it": 2,
+      "pops": [
+       8819,
+       62491
+      ],
+      "weights": [
+       8819.0,
+       62491.0
+      ],
+      "changed": 0.0682,
+      "max_posterior": 0.9609,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 59.8,
+      "cv_loglik": 461345893.4
+     },
+     {
+      "it": 3,
+      "pops": [
+       11886,
+       59424
+      ],
+      "weights": [
+       11886.0,
+       59424.0
+      ],
+      "changed": 0.0455,
+      "max_posterior": 0.9557,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 65.1,
+      "cv_loglik": 461365636.6
+     },
+     {
+      "it": 4,
+      "pops": [
+       15142,
+       56168
+      ],
+      "weights": [
+       15142.0,
+       56168.0
+      ],
+      "changed": 0.0457,
+      "max_posterior": 0.9504,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 70.6,
+      "cv_loglik": 461344998.1
+     },
+     {
+      "it": 5,
+      "pops": [
+       17907,
+       53403
+      ],
+      "weights": [
+       17907.0,
+       53403.0
+      ],
+      "changed": 0.0388,
+      "max_posterior": 0.943,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 75.9,
+      "cv_loglik": 461341325.0
+     },
+     {
+      "it": 6,
+      "pops": [
+       20130,
+       51180
+      ],
+      "weights": [
+       20130.0,
+       51180.0
+      ],
+      "changed": 0.0312,
+      "max_posterior": 0.9369,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 81.5,
+      "cv_loglik": 461341050.8
+     },
+     {
+      "it": 7,
+      "pops": [
+       21889,
+       49421
+      ],
+      "weights": [
+       21889.0,
+       49421.0
+      ],
+      "changed": 0.0247,
+      "max_posterior": 0.9319,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 87.1,
+      "cv_loglik": 461342535.6
+     },
+     {
+      "it": 8,
+      "pops": [
+       23319,
+       47991
+      ],
+      "weights": [
+       23319.0,
+       47991.0
+      ],
+      "changed": 0.0201,
+      "max_posterior": 0.9279,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 92.7,
+      "cv_loglik": 461344096.1
+     },
+     {
+      "it": 9,
+      "pops": [
+       24516,
+       46794
+      ],
+      "weights": [
+       24516.0,
+       46794.0
+      ],
+      "changed": 0.0168,
+      "max_posterior": 0.9252,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 98.0,
+      "cv_loglik": 461344227.2
+     },
+     {
+      "it": 10,
+      "pops": [
+       25530,
+       45780
+      ],
+      "weights": [
+       25530.0,
+       45780.0
+      ],
+      "changed": 0.0142,
+      "max_posterior": 0.9228,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 111.4,
+      "cv_loglik": 461344639.0
+     },
+     {
+      "it": 11,
+      "pops": [
+       26216,
+       45094
+      ],
+      "weights": [
+       26216.0,
+       45094.0
+      ],
+      "changed": 0.0096,
+      "max_posterior": 0.9206,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 115.5,
+      "cv_loglik": 461346200.4
+     }
+    ],
+    "figures": [
+     "j030_class01_fsc_directional.png",
+     "j030_class02_fsc_directional.png",
+     "j030_fsc.png",
+     "j030_map_views.png",
+     "j030_map_views_masked.png",
+     "j030_progress.png",
+     "j030_views_classes.png"
+    ],
+    "warnings": [
+     "class 2: the corrected FSC rises again past its 0.143 crossing (5-shell mean 0.20 at 6.75 A): the half maps correlate there beyond what phase randomisation removes (a mask edge across density or a sharp one, or content both half maps were given): the resolution is read from the curve before the rise (fsc_guard) - compare the spherical and unmasked curves, or use a softer mask that follows the density",
+     "Class 2's FSC crossing at 7.96 A lies inside the band both half maps shared from their start (6.52 A and coarser), so it shows nothing finer than 8.00 A; refine from independent half maps or a coarser start to measure it."
+    ],
+    "classes": 2,
+    "class_table": [
+     {
+      "cls": 1,
+      "particles": 26363,
+      "share": 0.3697,
+      "weight": 27280.8,
+      "confident": 18719,
+      "max_posterior_hist": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       1448,
+       1676,
+       1936,
+       2584,
+       18719
+      ],
+      "resolution_a": 5.54,
+      "resolution_sphere_a": 6.34,
+      "resolution_solvent_mask_a": 5.54,
+      "resolution_unmasked_a": 6.337,
+      "resolution_spherical_a": 6.337,
+      "resolution_loose_a": 6.337,
+      "resolution_tight_a": 5.545,
+      "resolution_regularised_a": 5.447,
+      "resolution_mask_core_a": 5.353,
+      "resolution_mask_edge_a": 11.5,
+      "mask_edge": {
+       "measured": true,
+       "warn": false,
+       "ratio": 0.465,
+       "shells_apart": -31,
+       "resolution_core_a": 5.353,
+       "resolution_edge_a": 11.5
+      },
+      "sphericity": 0.636,
+      "cfar": 0.012,
+      "directional_res_a": [
+       4.793,
+       22.368
+      ],
+      "band_edge": {
+       "reported_shell": 56,
+       "crossing_shell": 56,
+       "crossing_a": 5.545,
+       "censored": null,
+       "bound_shell": null,
+       "crossing_robust_shell": 56,
+       "bridged": []
+      },
+      "reproducibility_r": 0.866,
+      "reproducibility": "reproduced",
+      "scf": 0.468,
+      "map": "<run dir>/jobs/030_class3d_rerun_tau_c3d_s0/maps/j030_class01_map.mrc"
+     },
+     {
+      "cls": 2,
+      "particles": 44947,
+      "share": 0.6303,
+      "weight": 44029.2,
+      "confident": 34219,
+      "max_posterior_hist": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       1480,
+       1816,
+       2789,
+       4643,
+       34219
+      ],
+      "resolution_a": 7.96,
+      "resolution_sphere_a": 7.96,
+      "resolution_solvent_mask_a": 7.96,
+      "resolution_unmasked_a": 7.962,
+      "resolution_spherical_a": 7.962,
+      "resolution_loose_a": 7.962,
+      "resolution_tight_a": 7.962,
+      "resolution_regularised_a": 7.763,
+      "resolution_mask_core_a": 7.962,
+      "resolution_mask_edge_a": 19.406,
+      "mask_edge": {
+       "measured": true,
+       "warn": false,
+       "ratio": 0.41,
+       "shells_apart": -23,
+       "resolution_core_a": 7.962,
+       "resolution_edge_a": 19.406
+      },
+      "sphericity": 0.623,
+      "cfar": 0.012,
+      "directional_res_a": [
+       4.971,
+       23.894
+      ],
+      "band_edge": {
+       "reported_shell": 39,
+       "crossing_shell": 39,
+       "crossing_a": 7.962,
+       "censored": null,
+       "bound_shell": null,
+       "crossing_robust_shell": 39,
+       "bridged": []
+      },
+      "reproducibility_r": 0.866,
+      "reproducibility": "reproduced",
+      "scf": 0.517,
+      "map": "<run dir>/jobs/030_class3d_rerun_tau_c3d_s0/maps/j030_class02_map.mrc",
+      "resolution_in_shared_band": {
+       "measured_a": 7.96,
+       "limit_a": 6.52,
+       "start_a": 8.0,
+       "reported_a": 8.0
+      }
+     }
+    ],
+    "best_resolution_a": 5.54,
+    "class_history": [
+     {
+      "it": 1,
+      "pops": [
+       6637,
+       64673
+      ],
+      "share": [
+       0.0931,
+       0.9069
+      ],
+      "res": [
+       6.9,
+       7.57
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 2,
+      "pops": [
+       8819,
+       62491
+      ],
+      "share": [
+       0.1237,
+       0.8763
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 3,
+      "pops": [
+       11886,
+       59424
+      ],
+      "share": [
+       0.1667,
+       0.8333
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 4,
+      "pops": [
+       15142,
+       56168
+      ],
+      "share": [
+       0.2123,
+       0.7877
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 5,
+      "pops": [
+       17907,
+       53403
+      ],
+      "share": [
+       0.2511,
+       0.7489
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 6,
+      "pops": [
+       20130,
+       51180
+      ],
+      "share": [
+       0.2823,
+       0.7177
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 7,
+      "pops": [
+       21889,
+       49421
+      ],
+      "share": [
+       0.307,
+       0.693
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 8,
+      "pops": [
+       23319,
+       47991
+      ],
+      "share": [
+       0.327,
+       0.673
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 9,
+      "pops": [
+       24516,
+       46794
+      ],
+      "share": [
+       0.3438,
+       0.6562
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 10,
+      "pops": [
+       25530,
+       45780
+      ],
+      "share": [
+       0.358,
+       0.642
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 11,
+      "pops": [
+       26216,
+       45094
+      ],
+      "share": [
+       0.3676,
+       0.6324
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     }
+    ],
+    "fsc_shared_band": {
+     "limit_a": 6.5184018893918525,
+     "start_a": 8.0,
+     "source": "start"
+    },
+    "solvent_mask": {
+     "class1": {
+      "kind": "auto",
+      "density_outside": 0.0,
+      "density_outside_first": 0.0,
+      "box_share": 0.2491,
+      "pieces": 1,
+      "limit": 0.02,
+      "lowpass_a": 8.32,
+      "threshold_sigma": 5.0,
+      "steps": []
+     },
+     "class2": {
+      "kind": "auto",
+      "density_outside": 0.0,
+      "density_outside_first": 0.0,
+      "box_share": 0.2689,
+      "pieces": 1,
+      "limit": 0.02,
+      "lowpass_a": 11.94,
+      "threshold_sigma": 5.0,
+      "steps": []
+     }
+    },
+    "validation": {
+     "version": 5,
+     "status": "unknown",
+     "summary": "FSC is selection-dependent: both half sets were assigned to classes against one pooled reference per class, to 8 A, so the class's final half maps are not independent of that choice; refine the selected class independently (from another reference or without poses: a new lineage).",
+     "reasons": [
+      {
+       "code": "selection_dependent",
+       "status": "unknown",
+       "text": "FSC is selection-dependent: both half sets were assigned to classes against one pooled reference per class, to 8 A, so the class's final half maps are not independent of that choice; refine the selected class independently (from another reference or without poses: a new lineage).",
+       "halves_only": true
+      },
+      {
+       "code": "filament_traced_twice",
+       "status": "note",
+       "text": "12 segments (0.0%) lie within a step of a filament of the other half set running beside them (axes within 15 deg): one filament traced twice would put the same pixels in both half maps (a bundle of filaments a step apart, or a shallow crossing, would not)."
+      }
+     ],
+     "checks": [
+      {
+       "code": "filament_crossings",
+       "text": "75 segments (0.1%) lie within a step of a filament of the other half set where the two cross (axes 15 deg or more apart): their shared pixels land at other 3D positions in the two half maps"
+      },
+      {
+       "code": "one_half_per_image",
+       "text": "every image in one half set"
+      },
+      {
+       "code": "one_half_per_filament",
+       "text": "every filament (2,501) in one half set"
+      },
+      {
+       "code": "one_half_per_touching_group",
+       "text": "filaments that touch (segments closer than half a step) in one half set"
+      },
+      {
+       "code": "one_half_per_collinear_group",
+       "text": "collinear pieces of one filament (a gap shorter than the box) in one half set"
+      },
+      {
+       "code": "no_near_duplicates",
+       "text": "no particle of the other half set within 14.1 \u00c5 of a particle on its micrograph, as picked or after alignment"
+      },
+      {
+       "code": "independent_beyond_shared",
+       "text": "references shared only to 8.0 \u00c5; the FSC crossing at 5.54 \u00c5 is finer - the curve stays above 0.143 for 17 shells past that band (at least 6 required); the band-edge check crosses at shell 56 (56.0 reported)"
+      }
+     ],
+     "split": "kept",
+     "scope": "selection_dependent",
+     "start": {
+      "kind": "same_particles",
+      "job": "029_refine3d_rerun_tau_refine",
+      "particles_in_map": 71310,
+      "map_of": "029_refine3d_rerun_tau_refine"
+     },
+     "shared_reference_a": 8.0,
+     "shared": [
+      {
+       "limit_a": 20.84,
+       "what": "lineage of 029_refine3d_rerun_tau_refine"
+      },
+      {
+       "limit_a": 8.0,
+       "what": "both halves assigned to classes against one pooled reference"
+      }
+     ],
+     "helical_lock": null,
+     "parent": {
+      "job": "029_refine3d_rerun_tau_refine",
+      "kind": "record",
+      "status": "unknown",
+      "inherited": true,
+      "halves_reused": false
+     },
+     "lineage": "029_refine3d_rerun_tau_refine"
+    }
+   }
+  },
+  {
+   "tag": "rerun_c3d_s1",
+   "align_rule": "class3d",
+   "seed": 1,
+   "classes": "filament",
+   "wall_s": 263.2,
+   "settings": {},
+   "attrs": [],
+   "poses_from_job": null,
+   "start_classes": null,
+   "segments": 71310,
+   "segments_right": 0.4355,
+   "segments_balanced": 0.2968,
+   "segments_per_list": {
+    "PHF": 0.5431,
+    "SF": 0.0504
+   },
+   "filaments": 2501,
+   "filaments_right": 0.4386,
+   "filaments_balanced": 0.3164,
+   "filaments_mixed": 0,
+   "class_sizes": [
+    45052,
+    26258
+   ],
+   "class_resolution_a": [
+    7.96,
+    5.54
+   ],
+   "as_out": {
+    "filaments_right": 0.4386,
+    "filaments_per_list": {
+     "PHF": 0.5536,
+     "SF": 0.0792
+    },
+    "filaments_balanced": 0.3164,
+    "segments_right": 0.4355
+   },
+   "swapped": {
+    "filaments_right": 0.5614,
+    "filaments_per_list": {
+     "PHF": 0.4464,
+     "SF": 0.9208
+    },
+    "filaments_balanced": 0.6836,
+    "segments_right": 0.5645
+   },
+   "summary": {
+    "particles": 71310,
+    "rows": 71310,
+    "duplicates_removed": 15,
+    "envelope_a": 225.0,
+    "duplicate_distance_a": 14.1,
+    "sym": "C1",
+    "sym_expand": null,
+    "res_a": 8.0,
+    "reg_t": 4.0,
+    "mask": null,
+    "subtract": false,
+    "init": "variability",
+    "soft": false,
+    "class_priors": "auto",
+    "priors_equal": false,
+    "reproducibility": {
+     "pairs": [
+      {
+       "cls": 1,
+       "r": 0.868,
+       "share_half1": 0.6595,
+       "share_half2": 0.739,
+       "verdict": "reproduced"
+      },
+      {
+       "cls": 2,
+       "r": 0.868,
+       "share_half1": 0.3405,
+       "share_half2": 0.261,
+       "verdict": "reproduced"
+      }
+     ],
+     "reproduced": 2,
+     "classes_half1": 2,
+     "classes_half2": 2,
+     "weak": 0,
+     "null_rms": null,
+     "one_difference": true,
+     "classes": [
+      {
+       "cls": 1,
+       "r": 0.868,
+       "share_half1": 0.6595,
+       "share_half2": 0.739,
+       "verdict": "reproduced"
+      },
+      {
+       "cls": 2,
+       "r": 0.868,
+       "share_half1": 0.3405,
+       "share_half2": 0.261,
+       "verdict": "reproduced"
+      }
+     ],
+     "seconds": 121.9
+    },
+    "helical": {
+     "rise_a": 5.253,
+     "twist_deg": -1.0999999999999943,
+     "sym": "C1",
+     "outer_diameter_a": 180.0,
+     "z_percentage": 0.3,
+     "unit": "filament",
+     "overlap": 11.01,
+     "filaments": 2501
+    },
+    "start_mixture": {
+     "weights": [
+      0.7287,
+      0.2713
+     ],
+     "loglik_gain": 385.9,
+     "delta_bic": 637.7,
+     "noise_share": 2.06
+    },
+    "apix": 1.725,
+    "box": 180,
+    "box_iter": 90,
+    "iterations": 11,
+    "converged": true,
+    "median_max_posterior": 0.984,
+    "seconds": 257.7,
+    "seconds_load": 7.0,
+    "history": [
+     {
+      "it": 1,
+      "pops": [
+       64807,
+       6503
+      ],
+      "weights": [
+       64807.0,
+       6503.0
+      ],
+      "changed": 1.0,
+      "max_posterior": 0.9668,
+      "T": 1.0,
+      "res": [
+       7.57,
+       6.9
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 53.4,
+      "cv_loglik": 461323359.4
+     },
+     {
+      "it": 2,
+      "pops": [
+       62722,
+       8588
+      ],
+      "weights": [
+       62722.0,
+       8588.0
+      ],
+      "changed": 0.0665,
+      "max_posterior": 0.9609,
+      "T": 1.0,
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 58.6,
+      "cv_loglik": 461346654.4
+     },
+     {
+      "it": 3,
+      "pops": [
+       59762,
+       11548
+      ],
+      "weights": [
+       59762.0,
+       11548.0
+      ],
+      "changed": 0.0423,
+      "max_posterior": 0.9565,
+      "T": 1.0,
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 63.9,
+      "cv_loglik": 461367059.3
+     },
+     {
+      "it": 4,
+      "pops": [
+       56367,
+       14943
+      ],
+      "weights": [
+       56367.0,
+       14943.0
+      ],
+      "changed": 0.0476,
+      "max_posterior": 0.951,
+      "T": 1.0,
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 69.2,
+      "cv_loglik": 461345541.8
+     },
+     {
+      "it": 5,
+      "pops": [
+       53462,
+       17848
+      ],
+      "weights": [
+       53462.0,
+       17848.0
+      ],
+      "changed": 0.0407,
+      "max_posterior": 0.9435,
+      "T": 1.0,
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 74.5,
+      "cv_loglik": 461341892.0
+     },
+     {
+      "it": 6,
+      "pops": [
+       51366,
+       19944
+      ],
+      "weights": [
+       51366.0,
+       19944.0
+      ],
+      "changed": 0.0294,
+      "max_posterior": 0.9372,
+      "T": 1.0,
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 79.7,
+      "cv_loglik": 461341243.5
+     },
+     {
+      "it": 7,
+      "pops": [
+       49462,
+       21848
+      ],
+      "weights": [
+       49462.0,
+       21848.0
+      ],
+      "changed": 0.0267,
+      "max_posterior": 0.9322,
+      "T": 1.0,
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 85.1,
+      "cv_loglik": 461342390.1
+     },
+     {
+      "it": 8,
+      "pops": [
+       47984,
+       23326
+      ],
+      "weights": [
+       47984.0,
+       23326.0
+      ],
+      "changed": 0.0207,
+      "max_posterior": 0.928,
+      "T": 1.0,
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 90.2,
+      "cv_loglik": 461344322.8
+     },
+     {
+      "it": 9,
+      "pops": [
+       46783,
+       24527
+      ],
+      "weights": [
+       46783.0,
+       24527.0
+      ],
+      "changed": 0.0168,
+      "max_posterior": 0.9255,
+      "T": 1.0,
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 95.3,
+      "cv_loglik": 461344574.7
+     },
+     {
+      "it": 10,
+      "pops": [
+       45793,
+       25517
+      ],
+      "weights": [
+       45793.0,
+       25517.0
+      ],
+      "changed": 0.0139,
+      "max_posterior": 0.9233,
+      "T": 1.0,
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 100.4,
+      "cv_loglik": 461345142.5
+     },
+     {
+      "it": 11,
+      "pops": [
+       45264,
+       26046
+      ],
+      "weights": [
+       45264.0,
+       26046.0
+      ],
+      "changed": 0.0074,
+      "max_posterior": 0.9209,
+      "T": 1.0,
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 104.2,
+      "cv_loglik": 461346475.5
+     }
+    ],
+    "figures": [
+     "j031_class01_fsc_directional.png",
+     "j031_class02_fsc_directional.png",
+     "j031_fsc.png",
+     "j031_map_views.png",
+     "j031_map_views_masked.png",
+     "j031_progress.png",
+     "j031_views_classes.png"
+    ],
+    "warnings": [
+     "class 1: the corrected FSC rises again past its 0.143 crossing (5-shell mean 0.19 at 6.75 A): the half maps correlate there beyond what phase randomisation removes (a mask edge across density or a sharp one, or content both half maps were given): the resolution is read from the curve before the rise (fsc_guard) - compare the spherical and unmasked curves, or use a softer mask that follows the density",
+     "Class 1's FSC crossing at 7.96 A lies inside the band both half maps shared from their start (6.52 A and coarser), so it shows nothing finer than 8.00 A; refine from independent half maps or a coarser start to measure it."
+    ],
+    "classes": 2,
+    "class_table": [
+     {
+      "cls": 1,
+      "particles": 45052,
+      "share": 0.6318,
+      "weight": 44080.3,
+      "confident": 34155,
+      "max_posterior_hist": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       1593,
+       1781,
+       2747,
+       4776,
+       34155
+      ],
+      "resolution_a": 7.96,
+      "resolution_sphere_a": 7.96,
+      "resolution_solvent_mask_a": 7.96,
+      "resolution_unmasked_a": 7.962,
+      "resolution_spherical_a": 7.962,
+      "resolution_loose_a": 7.962,
+      "resolution_tight_a": 7.962,
+      "resolution_regularised_a": 7.763,
+      "resolution_mask_core_a": 7.962,
+      "resolution_mask_edge_a": 19.406,
+      "mask_edge": {
+       "measured": true,
+       "warn": false,
+       "ratio": 0.41,
+       "shells_apart": -23,
+       "resolution_core_a": 7.962,
+       "resolution_edge_a": 19.406
+      },
+      "sphericity": 0.624,
+      "cfar": 0.012,
+      "directional_res_a": [
+       4.978,
+       23.892
+      ],
+      "band_edge": {
+       "reported_shell": 39,
+       "crossing_shell": 39,
+       "crossing_a": 7.962,
+       "censored": null,
+       "bound_shell": null,
+       "crossing_robust_shell": 39,
+       "bridged": []
+      },
+      "reproducibility_r": 0.868,
+      "reproducibility": "reproduced",
+      "scf": 0.507,
+      "map": "<run dir>/jobs/031_class3d_rerun_tau_c3d_s1/maps/j031_class01_map.mrc",
+      "resolution_in_shared_band": {
+       "measured_a": 7.96,
+       "limit_a": 6.52,
+       "start_a": 8.0,
+       "reported_a": 8.0
+      }
+     },
+     {
+      "cls": 2,
+      "particles": 26258,
+      "share": 0.3682,
+      "weight": 27229.7,
+      "confident": 18666,
+      "max_posterior_hist": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       1457,
+       1601,
+       2026,
+       2508,
+       18666
+      ],
+      "resolution_a": 5.54,
+      "resolution_sphere_a": 6.34,
+      "resolution_solvent_mask_a": 5.54,
+      "resolution_unmasked_a": 6.337,
+      "resolution_spherical_a": 6.337,
+      "resolution_loose_a": 6.337,
+      "resolution_tight_a": 5.545,
+      "resolution_regularised_a": 5.447,
+      "resolution_mask_core_a": 5.353,
+      "resolution_mask_edge_a": 11.5,
+      "mask_edge": {
+       "measured": true,
+       "warn": false,
+       "ratio": 0.465,
+       "shells_apart": -31,
+       "resolution_core_a": 5.353,
+       "resolution_edge_a": 11.5
+      },
+      "sphericity": 0.636,
+      "cfar": 0.012,
+      "directional_res_a": [
+       4.776,
+       22.229
+      ],
+      "band_edge": {
+       "reported_shell": 56,
+       "crossing_shell": 56,
+       "crossing_a": 5.545,
+       "censored": null,
+       "bound_shell": null,
+       "crossing_robust_shell": 56,
+       "bridged": []
+      },
+      "reproducibility_r": 0.868,
+      "reproducibility": "reproduced",
+      "scf": 0.471,
+      "map": "<run dir>/jobs/031_class3d_rerun_tau_c3d_s1/maps/j031_class02_map.mrc"
+     }
+    ],
+    "best_resolution_a": 5.54,
+    "class_history": [
+     {
+      "it": 1,
+      "pops": [
+       64807,
+       6503
+      ],
+      "share": [
+       0.9088,
+       0.0912
+      ],
+      "res": [
+       7.57,
+       6.9
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 2,
+      "pops": [
+       62722,
+       8588
+      ],
+      "share": [
+       0.8796,
+       0.1204
+      ],
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 3,
+      "pops": [
+       59762,
+       11548
+      ],
+      "share": [
+       0.8381,
+       0.1619
+      ],
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 4,
+      "pops": [
+       56367,
+       14943
+      ],
+      "share": [
+       0.7905,
+       0.2095
+      ],
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 5,
+      "pops": [
+       53462,
+       17848
+      ],
+      "share": [
+       0.7497,
+       0.2503
+      ],
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 6,
+      "pops": [
+       51366,
+       19944
+      ],
+      "share": [
+       0.7203,
+       0.2797
+      ],
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 7,
+      "pops": [
+       49462,
+       21848
+      ],
+      "share": [
+       0.6936,
+       0.3064
+      ],
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 8,
+      "pops": [
+       47984,
+       23326
+      ],
+      "share": [
+       0.6729,
+       0.3271
+      ],
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 9,
+      "pops": [
+       46783,
+       24527
+      ],
+      "share": [
+       0.6561,
+       0.3439
+      ],
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 10,
+      "pops": [
+       45793,
+       25517
+      ],
+      "share": [
+       0.6422,
+       0.3578
+      ],
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 11,
+      "pops": [
+       45264,
+       26046
+      ],
+      "share": [
+       0.6347,
+       0.3653
+      ],
+      "res": [
+       7.76,
+       6.9
+      ],
+      "res_limit_a": 6.9
+     }
+    ],
+    "fsc_shared_band": {
+     "limit_a": 6.5184018893918525,
+     "start_a": 8.0,
+     "source": "start"
+    },
+    "solvent_mask": {
+     "class1": {
+      "kind": "auto",
+      "density_outside": 0.0,
+      "density_outside_first": 0.0,
+      "box_share": 0.2693,
+      "pieces": 1,
+      "limit": 0.02,
+      "lowpass_a": 11.94,
+      "threshold_sigma": 5.0,
+      "steps": []
+     },
+     "class2": {
+      "kind": "auto",
+      "density_outside": 0.0,
+      "density_outside_first": 0.0,
+      "box_share": 0.2491,
+      "pieces": 1,
+      "limit": 0.02,
+      "lowpass_a": 8.32,
+      "threshold_sigma": 5.0,
+      "steps": []
+     }
+    },
+    "validation": {
+     "version": 5,
+     "status": "unknown",
+     "summary": "FSC is selection-dependent: both half sets were assigned to classes against one pooled reference per class, to 8 A, so the class's final half maps are not independent of that choice; refine the selected class independently (from another reference or without poses: a new lineage).",
+     "reasons": [
+      {
+       "code": "selection_dependent",
+       "status": "unknown",
+       "text": "FSC is selection-dependent: both half sets were assigned to classes against one pooled reference per class, to 8 A, so the class's final half maps are not independent of that choice; refine the selected class independently (from another reference or without poses: a new lineage).",
+       "halves_only": true
+      },
+      {
+       "code": "filament_traced_twice",
+       "status": "note",
+       "text": "12 segments (0.0%) lie within a step of a filament of the other half set running beside them (axes within 15 deg): one filament traced twice would put the same pixels in both half maps (a bundle of filaments a step apart, or a shallow crossing, would not)."
+      }
+     ],
+     "checks": [
+      {
+       "code": "filament_crossings",
+       "text": "75 segments (0.1%) lie within a step of a filament of the other half set where the two cross (axes 15 deg or more apart): their shared pixels land at other 3D positions in the two half maps"
+      },
+      {
+       "code": "one_half_per_image",
+       "text": "every image in one half set"
+      },
+      {
+       "code": "one_half_per_filament",
+       "text": "every filament (2,501) in one half set"
+      },
+      {
+       "code": "one_half_per_touching_group",
+       "text": "filaments that touch (segments closer than half a step) in one half set"
+      },
+      {
+       "code": "one_half_per_collinear_group",
+       "text": "collinear pieces of one filament (a gap shorter than the box) in one half set"
+      },
+      {
+       "code": "no_near_duplicates",
+       "text": "no particle of the other half set within 14.1 \u00c5 of a particle on its micrograph, as picked or after alignment"
+      },
+      {
+       "code": "independent_beyond_shared",
+       "text": "references shared only to 8.0 \u00c5; the FSC crossing at 5.54 \u00c5 is finer - the curve stays above 0.143 for 17 shells past that band (at least 6 required); the band-edge check crosses at shell 56 (56.0 reported)"
+      }
+     ],
+     "split": "kept",
+     "scope": "selection_dependent",
+     "start": {
+      "kind": "same_particles",
+      "job": "029_refine3d_rerun_tau_refine",
+      "particles_in_map": 71310,
+      "map_of": "029_refine3d_rerun_tau_refine"
+     },
+     "shared_reference_a": 8.0,
+     "shared": [
+      {
+       "limit_a": 20.84,
+       "what": "lineage of 029_refine3d_rerun_tau_refine"
+      },
+      {
+       "limit_a": 8.0,
+       "what": "both halves assigned to classes against one pooled reference"
+      }
+     ],
+     "helical_lock": null,
+     "parent": {
+      "job": "029_refine3d_rerun_tau_refine",
+      "kind": "record",
+      "status": "unknown",
+      "inherited": true,
+      "halves_reused": false
+     },
+     "lineage": "029_refine3d_rerun_tau_refine"
+    }
+   }
+  },
+  {
+   "tag": "rerun_c3d_s2",
+   "align_rule": "class3d",
+   "seed": 2,
+   "classes": "filament",
+   "wall_s": 252.9,
+   "settings": {},
+   "attrs": [],
+   "poses_from_job": null,
+   "start_classes": null,
+   "segments": 71310,
+   "segments_right": 0.5674,
+   "segments_balanced": 0.7035,
+   "segments_per_list": {
+    "PHF": 0.4619,
+    "SF": 0.9451
+   },
+   "filaments": 2501,
+   "filaments_right": 0.5642,
+   "filaments_balanced": 0.6843,
+   "filaments_mixed": 0,
+   "class_sizes": [
+    26608,
+    44702
+   ],
+   "class_resolution_a": [
+    5.54,
+    7.96
+   ],
+   "as_out": {
+    "filaments_right": 0.5642,
+    "filaments_per_list": {
+     "PHF": 0.4512,
+     "SF": 0.9175
+    },
+    "filaments_balanced": 0.6844,
+    "segments_right": 0.5674
+   },
+   "swapped": {
+    "filaments_right": 0.4358,
+    "filaments_per_list": {
+     "PHF": 0.5488,
+     "SF": 0.0825
+    },
+    "filaments_balanced": 0.3156,
+    "segments_right": 0.4326
+   },
+   "summary": {
+    "particles": 71310,
+    "rows": 71310,
+    "duplicates_removed": 15,
+    "envelope_a": 225.0,
+    "duplicate_distance_a": 14.1,
+    "sym": "C1",
+    "sym_expand": null,
+    "res_a": 8.0,
+    "reg_t": 4.0,
+    "mask": null,
+    "subtract": false,
+    "init": "variability",
+    "soft": false,
+    "class_priors": "auto",
+    "priors_equal": false,
+    "reproducibility": {
+     "pairs": [
+      {
+       "cls": 2,
+       "r": 0.869,
+       "share_half1": 0.6613,
+       "share_half2": 0.7354,
+       "verdict": "reproduced"
+      },
+      {
+       "cls": 1,
+       "r": 0.869,
+       "share_half1": 0.3387,
+       "share_half2": 0.2646,
+       "verdict": "reproduced"
+      }
+     ],
+     "reproduced": 2,
+     "classes_half1": 2,
+     "classes_half2": 2,
+     "weak": 0,
+     "null_rms": null,
+     "one_difference": true,
+     "classes": [
+      {
+       "cls": 1,
+       "r": 0.869,
+       "share_half1": 0.3387,
+       "share_half2": 0.2646,
+       "verdict": "reproduced"
+      },
+      {
+       "cls": 2,
+       "r": 0.869,
+       "share_half1": 0.6613,
+       "share_half2": 0.7354,
+       "verdict": "reproduced"
+      }
+     ],
+     "seconds": 116.3
+    },
+    "helical": {
+     "rise_a": 5.253,
+     "twist_deg": -1.0999999999999943,
+     "sym": "C1",
+     "outer_diameter_a": 180.0,
+     "z_percentage": 0.3,
+     "unit": "filament",
+     "overlap": 11.01,
+     "filaments": 2501
+    },
+    "start_mixture": {
+     "weights": [
+      0.2733,
+      0.7267
+     ],
+     "loglik_gain": 410.1,
+     "delta_bic": 686.2,
+     "noise_share": 2.063
+    },
+    "apix": 1.725,
+    "box": 180,
+    "box_iter": 90,
+    "iterations": 11,
+    "converged": true,
+    "median_max_posterior": 0.982,
+    "seconds": 249.5,
+    "seconds_load": 6.0,
+    "history": [
+     {
+      "it": 1,
+      "pops": [
+       6933,
+       64377
+      ],
+      "weights": [
+       6933.0,
+       64377.0
+      ],
+      "changed": 1.0,
+      "max_posterior": 0.9659,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.57
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 52.1,
+      "cv_loglik": 461323023.6
+     },
+     {
+      "it": 2,
+      "pops": [
+       9127,
+       62183
+      ],
+      "weights": [
+       9127.0,
+       62183.0
+      ],
+      "changed": 0.0692,
+      "max_posterior": 0.9598,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 57.3,
+      "cv_loglik": 461346598.9
+     },
+     {
+      "it": 3,
+      "pops": [
+       12483,
+       58827
+      ],
+      "weights": [
+       12483.0,
+       58827.0
+      ],
+      "changed": 0.0494,
+      "max_posterior": 0.9553,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 62.5,
+      "cv_loglik": 461364828.5
+     },
+     {
+      "it": 4,
+      "pops": [
+       15538,
+       55772
+      ],
+      "weights": [
+       15538.0,
+       55772.0
+      ],
+      "changed": 0.0428,
+      "max_posterior": 0.9487,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 67.7,
+      "cv_loglik": 461344027.4
+     },
+     {
+      "it": 5,
+      "pops": [
+       18315,
+       52995
+      ],
+      "weights": [
+       18315.0,
+       52995.0
+      ],
+      "changed": 0.0389,
+      "max_posterior": 0.9416,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 72.9,
+      "cv_loglik": 461341239.3
+     },
+     {
+      "it": 6,
+      "pops": [
+       20471,
+       50839
+      ],
+      "weights": [
+       20471.0,
+       50839.0
+      ],
+      "changed": 0.0302,
+      "max_posterior": 0.9362,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 78.2,
+      "cv_loglik": 461341486.5
+     },
+     {
+      "it": 7,
+      "pops": [
+       22408,
+       48902
+      ],
+      "weights": [
+       22408.0,
+       48902.0
+      ],
+      "changed": 0.0272,
+      "max_posterior": 0.9311,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 83.4,
+      "cv_loglik": 461342213.2
+     },
+     {
+      "it": 8,
+      "pops": [
+       23800,
+       47510
+      ],
+      "weights": [
+       23800.0,
+       47510.0
+      ],
+      "changed": 0.0195,
+      "max_posterior": 0.927,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 88.6,
+      "cv_loglik": 461344303.9
+     },
+     {
+      "it": 9,
+      "pops": [
+       25089,
+       46221
+      ],
+      "weights": [
+       25089.0,
+       46221.0
+      ],
+      "changed": 0.0181,
+      "max_posterior": 0.9241,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 93.9,
+      "cv_loglik": 461344482.0
+     },
+     {
+      "it": 10,
+      "pops": [
+       25940,
+       45370
+      ],
+      "weights": [
+       25940.0,
+       45370.0
+      ],
+      "changed": 0.0119,
+      "max_posterior": 0.9219,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 99.0,
+      "cv_loglik": 461345443.6
+     },
+     {
+      "it": 11,
+      "pops": [
+       26540,
+       44770
+      ],
+      "weights": [
+       26540.0,
+       44770.0
+      ],
+      "changed": 0.0084,
+      "max_posterior": 0.9197,
+      "T": 1.0,
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9,
+      "seconds": 102.9,
+      "cv_loglik": 461346669.8
+     }
+    ],
+    "figures": [
+     "j032_class01_fsc_directional.png",
+     "j032_class02_fsc_directional.png",
+     "j032_fsc.png",
+     "j032_map_views.png",
+     "j032_map_views_masked.png",
+     "j032_progress.png",
+     "j032_views_classes.png"
+    ],
+    "warnings": [
+     "class 2: the corrected FSC rises again past its 0.143 crossing (5-shell mean 0.20 at 6.75 A): the half maps correlate there beyond what phase randomisation removes (a mask edge across density or a sharp one, or content both half maps were given): the resolution is read from the curve before the rise (fsc_guard) - compare the spherical and unmasked curves, or use a softer mask that follows the density",
+     "Class 2's FSC crossing at 7.96 A lies inside the band both half maps shared from their start (6.52 A and coarser), so it shows nothing finer than 8.00 A; refine from independent half maps or a coarser start to measure it."
+    ],
+    "classes": 2,
+    "class_table": [
+     {
+      "cls": 1,
+      "particles": 26608,
+      "share": 0.3731,
+      "weight": 27576.6,
+      "confident": 18988,
+      "max_posterior_hist": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       1582,
+       1501,
+       1940,
+       2597,
+       18988
+      ],
+      "resolution_a": 5.54,
+      "resolution_sphere_a": 6.34,
+      "resolution_solvent_mask_a": 5.54,
+      "resolution_unmasked_a": 6.337,
+      "resolution_spherical_a": 6.337,
+      "resolution_loose_a": 6.337,
+      "resolution_tight_a": 5.545,
+      "resolution_regularised_a": 5.447,
+      "resolution_mask_core_a": 5.353,
+      "resolution_mask_edge_a": 11.5,
+      "mask_edge": {
+       "measured": true,
+       "warn": false,
+       "ratio": 0.465,
+       "shells_apart": -31,
+       "resolution_core_a": 5.353,
+       "resolution_edge_a": 11.5
+      },
+      "sphericity": 0.633,
+      "cfar": 0.012,
+      "directional_res_a": [
+       4.753,
+       22.404
+      ],
+      "band_edge": {
+       "reported_shell": 56,
+       "crossing_shell": 56,
+       "crossing_a": 5.545,
+       "censored": null,
+       "bound_shell": null,
+       "crossing_robust_shell": 56,
+       "bridged": []
+      },
+      "reproducibility_r": 0.869,
+      "reproducibility": "reproduced",
+      "scf": 0.474,
+      "map": "<run dir>/jobs/032_class3d_rerun_tau_c3d_s2/maps/j032_class01_map.mrc"
+     },
+     {
+      "cls": 2,
+      "particles": 44702,
+      "share": 0.6269,
+      "weight": 43733.4,
+      "confident": 33765,
+      "max_posterior_hist": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       1634,
+       1671,
+       2892,
+       4740,
+       33765
+      ],
+      "resolution_a": 7.96,
+      "resolution_sphere_a": 7.96,
+      "resolution_solvent_mask_a": 7.96,
+      "resolution_unmasked_a": 7.962,
+      "resolution_spherical_a": 7.962,
+      "resolution_loose_a": 7.962,
+      "resolution_tight_a": 7.962,
+      "resolution_regularised_a": 7.763,
+      "resolution_mask_core_a": 7.962,
+      "resolution_mask_edge_a": 19.406,
+      "mask_edge": {
+       "measured": true,
+       "warn": false,
+       "ratio": 0.41,
+       "shells_apart": -23,
+       "resolution_core_a": 7.962,
+       "resolution_edge_a": 19.406
+      },
+      "sphericity": 0.624,
+      "cfar": 0.012,
+      "directional_res_a": [
+       4.966,
+       23.85
+      ],
+      "band_edge": {
+       "reported_shell": 39,
+       "crossing_shell": 39,
+       "crossing_a": 7.962,
+       "censored": null,
+       "bound_shell": null,
+       "crossing_robust_shell": 39,
+       "bridged": []
+      },
+      "reproducibility_r": 0.869,
+      "reproducibility": "reproduced",
+      "scf": 0.511,
+      "map": "<run dir>/jobs/032_class3d_rerun_tau_c3d_s2/maps/j032_class02_map.mrc",
+      "resolution_in_shared_band": {
+       "measured_a": 7.96,
+       "limit_a": 6.52,
+       "start_a": 8.0,
+       "reported_a": 8.0
+      }
+     }
+    ],
+    "best_resolution_a": 5.54,
+    "class_history": [
+     {
+      "it": 1,
+      "pops": [
+       6933,
+       64377
+      ],
+      "share": [
+       0.0972,
+       0.9028
+      ],
+      "res": [
+       6.9,
+       7.57
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 2,
+      "pops": [
+       9127,
+       62183
+      ],
+      "share": [
+       0.128,
+       0.872
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 3,
+      "pops": [
+       12483,
+       58827
+      ],
+      "share": [
+       0.1751,
+       0.8249
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 4,
+      "pops": [
+       15538,
+       55772
+      ],
+      "share": [
+       0.2179,
+       0.7821
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 5,
+      "pops": [
+       18315,
+       52995
+      ],
+      "share": [
+       0.2568,
+       0.7432
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 6,
+      "pops": [
+       20471,
+       50839
+      ],
+      "share": [
+       0.2871,
+       0.7129
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 7,
+      "pops": [
+       22408,
+       48902
+      ],
+      "share": [
+       0.3142,
+       0.6858
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 8,
+      "pops": [
+       23800,
+       47510
+      ],
+      "share": [
+       0.3338,
+       0.6662
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 9,
+      "pops": [
+       25089,
+       46221
+      ],
+      "share": [
+       0.3518,
+       0.6482
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 10,
+      "pops": [
+       25940,
+       45370
+      ],
+      "share": [
+       0.3638,
+       0.6362
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     },
+     {
+      "it": 11,
+      "pops": [
+       26540,
+       44770
+      ],
+      "share": [
+       0.3722,
+       0.6278
+      ],
+      "res": [
+       6.9,
+       7.76
+      ],
+      "res_limit_a": 6.9
+     }
+    ],
+    "fsc_shared_band": {
+     "limit_a": 6.5184018893918525,
+     "start_a": 8.0,
+     "source": "start"
+    },
+    "solvent_mask": {
+     "class1": {
+      "kind": "auto",
+      "density_outside": 0.0,
+      "density_outside_first": 0.0,
+      "box_share": 0.2493,
+      "pieces": 1,
+      "limit": 0.02,
+      "lowpass_a": 8.32,
+      "threshold_sigma": 5.0,
+      "steps": []
+     },
+     "class2": {
+      "kind": "auto",
+      "density_outside": 0.0,
+      "density_outside_first": 0.0,
+      "box_share": 0.269,
+      "pieces": 1,
+      "limit": 0.02,
+      "lowpass_a": 11.94,
+      "threshold_sigma": 5.0,
+      "steps": []
+     }
+    },
+    "validation": {
+     "version": 5,
+     "status": "unknown",
+     "summary": "FSC is selection-dependent: both half sets were assigned to classes against one pooled reference per class, to 8 A, so the class's final half maps are not independent of that choice; refine the selected class independently (from another reference or without poses: a new lineage).",
+     "reasons": [
+      {
+       "code": "selection_dependent",
+       "status": "unknown",
+       "text": "FSC is selection-dependent: both half sets were assigned to classes against one pooled reference per class, to 8 A, so the class's final half maps are not independent of that choice; refine the selected class independently (from another reference or without poses: a new lineage).",
+       "halves_only": true
+      },
+      {
+       "code": "filament_traced_twice",
+       "status": "note",
+       "text": "12 segments (0.0%) lie within a step of a filament of the other half set running beside them (axes within 15 deg): one filament traced twice would put the same pixels in both half maps (a bundle of filaments a step apart, or a shallow crossing, would not)."
+      }
+     ],
+     "checks": [
+      {
+       "code": "filament_crossings",
+       "text": "75 segments (0.1%) lie within a step of a filament of the other half set where the two cross (axes 15 deg or more apart): their shared pixels land at other 3D positions in the two half maps"
+      },
+      {
+       "code": "one_half_per_image",
+       "text": "every image in one half set"
+      },
+      {
+       "code": "one_half_per_filament",
+       "text": "every filament (2,501) in one half set"
+      },
+      {
+       "code": "one_half_per_touching_group",
+       "text": "filaments that touch (segments closer than half a step) in one half set"
+      },
+      {
+       "code": "one_half_per_collinear_group",
+       "text": "collinear pieces of one filament (a gap shorter than the box) in one half set"
+      },
+      {
+       "code": "no_near_duplicates",
+       "text": "no particle of the other half set within 14.1 \u00c5 of a particle on its micrograph, as picked or after alignment"
+      },
+      {
+       "code": "independent_beyond_shared",
+       "text": "references shared only to 8.0 \u00c5; the FSC crossing at 5.54 \u00c5 is finer - the curve stays above 0.143 for 17 shells past that band (at least 6 required); the band-edge check crosses at shell 56 (56.0 reported)"
+      }
+     ],
+     "split": "kept",
+     "scope": "selection_dependent",
+     "start": {
+      "kind": "same_particles",
+      "job": "029_refine3d_rerun_tau_refine",
+      "particles_in_map": 71310,
+      "map_of": "029_refine3d_rerun_tau_refine"
+     },
+     "shared_reference_a": 8.0,
+     "shared": [
+      {
+       "limit_a": 20.84,
+       "what": "lineage of 029_refine3d_rerun_tau_refine"
+      },
+      {
+       "limit_a": 8.0,
+       "what": "both halves assigned to classes against one pooled reference"
+      }
+     ],
+     "helical_lock": null,
+     "parent": {
+      "job": "029_refine3d_rerun_tau_refine",
+      "kind": "record",
+      "status": "unknown",
+      "inherited": true,
+      "halves_reused": false
+     },
+     "lineage": "029_refine3d_rerun_tau_refine"
+    }
+   }
+  }
+ ]
+}

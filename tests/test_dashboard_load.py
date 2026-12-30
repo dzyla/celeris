@@ -53,11 +53,13 @@ def test_polls_share_one_catalog_read_per_commit(dash, monkeypatch):
     p, jobs, c = dash
     assert c.get("/api/project").status_code == 200
     reads = _count(monkeypatch, Project, "jobs")
+    t0 = time.monotonic()
     for _ in range(6):                                   # six tabs' polls, nothing committed between them
         for u in ("/api/project", "/api/project/queue", f"/api/project/job?job={jobs[1].name}",
                   f"/api/project/jobcards?jobs={jobs[1].name}"):
             assert c.get(u).status_code == 200, u
-    assert len(reads) <= 2, len(reads)                   # (a reap when REAP_S has passed reads once); was >= 18
+    # (the first read, and one more for each REAP_S = 2 s the polls took - a slow machine's reaps; was >= 18)
+    assert len(reads) <= 2 + int((time.monotonic() - t0) // 2.0), len(reads)
     p.set_status(jobs[2], "failed")                      # a commit: seen by the next poll, whoever polls
     st = {j["id"]: j["status"] for j in c.get("/api/project").json()["jobs"]}
     assert st[jobs[2].id] == "failed"
@@ -124,6 +126,77 @@ def test_live_classes_revalidate_with_etag(dash):
     assert r3.status_code == 200 and r3.json()["it"] == 2
     p.set_status(j, "finished")
     assert c.get("/api/project/live", params=dict(job=j.name)).json() == {}
+
+
+def test_live_maps_revalidate_with_etag(dash):
+    """/api/project/live3d (a running 3D job's page asks every 3 s; the file changes once an iteration) answers 304
+    to its own tag, plain and compressed (the whole history was sent at every poll), and the new step when the file
+    changed."""
+    p, jobs, c = dash
+    j = p.new_job("Refine3D", {}, [], "r")
+    p.set_status(j, "running")
+    from celeris.live import live_dir
+    d_ = live_dir(j)
+    os.makedirs(d_, exist_ok=True)
+    f3 = os.path.join(d_, "live3d.json")
+    for hist, enc in (([], {}), ([dict(it=k, res=9.5) for k in range(200)], {"Accept-Encoding": "gzip"})):
+        with open(f3, "w", encoding="utf-8") as f:
+            json.dump(dict(it=1, models=2, history=hist), f)
+        r = c.get("/api/project/live3d", params=dict(job=j.name), headers=enc)
+        assert r.status_code == 200 and r.json()["it"] == 1 and len(r.json()["maps"]) == 2 and r.headers["etag"]
+        assert bool(enc) == r.headers["etag"].endswith('-gz"') and "accept-encoding" in r.headers["vary"].lower()
+        r2 = c.get("/api/project/live3d", params=dict(job=j.name), headers=dict(enc, **{"If-None-Match": r.headers["etag"]}))
+        assert r2.status_code == 304 and not r2.content and r2.headers["etag"] == r.headers["etag"]
+        later = time.time() + 5
+        with open(f3, "w", encoding="utf-8") as f:
+            json.dump(dict(it=2, models=2, history=hist), f)
+        os.utime(f3, (later, later))
+        r3 = c.get("/api/project/live3d", params=dict(job=j.name), headers=dict(enc, **{"If-None-Match": r.headers["etag"]}))
+        assert r3.status_code == 200 and r3.json()["it"] == 2
+    # the tag is of the file that was read: one replaced between a stat and the open went out with the old file's tag
+    import builtins
+    import celeris.webapp_views as wv
+
+    def replaced_then_open(path, *a, **k):
+        if str(path) == f3:
+            with builtins.open(f3 + ".new", "w", encoding="utf-8") as f:
+                json.dump(dict(it=3, models=2, history=[]), f)
+            os.replace(f3 + ".new", f3)
+        return builtins.open(path, *a, **k)
+    wv.open = replaced_then_open                     # (the module's own name: the route's open)
+    try:
+        r4 = c.get("/api/project/live3d", params=dict(job=j.name))
+    finally:
+        del wv.open
+    r5 = c.get("/api/project/live3d", params=dict(job=j.name))
+    assert r4.json()["it"] == r5.json()["it"] == 3 and r4.headers["etag"] == r5.headers["etag"]
+    p.set_status(j, "finished")
+    assert c.get("/api/project/live3d", params=dict(job=j.name)).json() == {}
+
+
+def test_live_classes_compressed_still_revalidate(dash):
+    """A live.json of 2 kB or more goes out compressed with the tag + "-gz" (webfiles.JsonGzip): sent back, that tag
+    gets a 304 too (it was compared exactly, so a running Class2D page took the ~300 kB of class images every 3 s)."""
+    p, jobs, c = dash
+    j = p.new_job("Class2D", {}, [], "cz")
+    p.set_status(j, "running")
+    with open(os.path.join(j.path, "live.json"), "w", encoding="utf-8") as f:
+        json.dump(dict(it=1, classes=["x" * 100] * 50), f)
+    r = c.get("/api/project/live", params=dict(job=j.name), headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200 and r.headers["content-encoding"] == "gzip" and r.headers["etag"].endswith('-gz"')
+    assert "accept-encoding" in r.headers["vary"].lower()
+    r2 = c.get("/api/project/live", params=dict(job=j.name),
+               headers={"If-None-Match": r.headers["etag"], "Accept-Encoding": "gzip"})
+    assert r2.status_code == 304 and not r2.content and r2.headers["etag"] == r.headers["etag"]
+    # replaced by a snapshot as long, its time kept: another answer
+    st = os.stat(os.path.join(j.path, "live.json"))
+    with open(os.path.join(j.path, "live.tmp"), "w", encoding="utf-8") as f:
+        json.dump(dict(it=2, classes=["y" * 100] * 50), f)
+    os.utime(os.path.join(j.path, "live.tmp"), ns=(st.st_atime_ns, st.st_mtime_ns))
+    os.replace(os.path.join(j.path, "live.tmp"), os.path.join(j.path, "live.json"))
+    r3 = c.get("/api/project/live", params=dict(job=j.name),
+               headers={"If-None-Match": r.headers["etag"], "Accept-Encoding": "gzip"})
+    assert r3.status_code == 200 and r3.json()["it"] == 2
 
 
 def test_monitor_looks_at_process_trees_once_per_sample(dash, monkeypatch):

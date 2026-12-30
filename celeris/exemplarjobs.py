@@ -157,7 +157,7 @@ def plan(project, j, eng, kind: str, path_rel: str, given: dict | None = None) -
     if kind == "structor":
         if fit is not None:
             raise ValueError(f"{j.name}'s model sits in the mirrored map (the fit chose the other hand): Structor builds "
-                             "in the map as it is - flip the map's hand (Volume tools) and build there")
+                             "in the map as it is - flip the map's hand (Map tools) and build there")
         user.pop("gpus", None)
         sett = dict(cls=cls, resolution_a=res)
         sett.update(user)                          # (the dialog's resolution over the editor's)

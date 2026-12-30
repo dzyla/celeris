@@ -175,7 +175,7 @@ def test_jobs_picking_extraction_exports(tmp_path):
     assert scheduler.next_job(prj) is None
     with pytest.raises(ValueError, match="no particle diameter"):
         pl.run(prj, [pw])
-    with pytest.raises(ValueError, match="names another job"):
+    with pytest.raises(ValueError, match="templates must be"):     # (another job as templates: checked as at make)
         scheduler.change_settings(prj, pw, dict(templates=pj.id))
     pw = scheduler.change_settings(prj, pw, dict(diameter_a=DIAM))
     ew = prj.job(ew.id)

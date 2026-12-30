@@ -1,0 +1,375 @@
+{
+  "record": "TomoPick mode pretrained: network B shipped as an optional picker (never the default); what it does well and badly, from the held-out records, and the GPU smoke run of the shipped job",
+  "date": "2026-12-01",
+  "decision": "network B shipped as an optional learned picker in TomoPick, not the default; what it is good and bad at stated plainly",
+  "weights": {
+    "file": "tomopicknet (in the celeris package)",
+    "bytes": 9555095,
+    "sha256": "44129a62216fbc7de024f4ea8b9b44d0b42d094e5a9de3d4f4e689bfd84c8f02",
+    "parameters": 4763304,
+    "dtype": "float16",
+    "widths": [
+      16,
+      32,
+      64,
+      128,
+      192
+    ],
+    "channels": [
+      "generic",
+      "ribosome",
+      "apo-ferritin",
+      "beta-amylase",
+      "beta-galactosidase",
+      "thyroglobulin",
+      "virus-like-particle",
+      "groel"
+    ],
+    "input_apix": 10.0,
+    "identity": "the same tensors as the network B checkpoint scored on the held-out sets (compared tensor by tensor 2026-12-01); the shipped file adds trained / data / validation, training_depositions and the validation thresholds (thresholds, threshold_note)",
+    "trained": "2026-11-28, 20,000 steps (tomopick-selection-rule-2026-11-28 chose B before any held-out set was opened)"
+  },
+  "provenance": {
+    "licence": "CC0 1.0 (CryoET Data Portal policy; NOTICE section 4a)",
+    "training_datasets": {
+      "10439": "deposition 10309 (simulated)",
+      "10440": "deposition 10310 (CZII phantom, public training runs)",
+      "10441": "deposition 10310 (simulated challenge data)",
+      "10004": "deposition 10004",
+      "10007": "deposition 10007",
+      "10008": "deposition 10008",
+      "10442": "deposition 10312",
+      "10455": "deposition 10336",
+      "10493": "deposition 10336",
+      "10494": "deposition 10336"
+    },
+    "validation_datasets": {
+      "10445": "deposition 10310 (challenge public test: thresholds)",
+      "10426": "deposition 10306"
+    },
+    "test_sets_not_trained_on": "the challenge's private test runs and the test cases' portal depositions (NOTICE 4a lists them; which case is which stays in private configuration): no training or validation dataset belongs to them (deposition ids read from the portal's GraphQL API, 2026-12-01)"
+  },
+  "scoring": "F1 one-to-one at the best threshold, a pick matching a label when the cubes of the class diameter overlap with IoU > 0.6 (TomoTwin's rule), unless stated; no references for B",
+  "good_at": {
+    "ribosomes_in_cells_generic_channel_no_references": {
+      "case_h2 70S ribosome": {
+        "B": 0.553,
+        "TomoTwin_own_workflow_5_refs": 0.581
+      },
+      "case_h3a 80S ribosome (defocus)": {
+        "B": 0.6,
+        "TomoTwin_harness_max_over_5_refs": 0.406
+      },
+      "case_h3b 80S ribosome (phase plate)": {
+        "B": 0.256,
+        "TomoTwin_harness_max_over_5_refs": 0.133
+      },
+      "source": "record tomoembed-heldout-2026-11-30, s1 (its script on branch tomo-overpick-cluster)"
+    },
+    "over_pick_recall_ribosome_class_5x_labels": {
+      "case_h2": {
+        "within_half_radius": 0.971,
+        "within_radius": 0.983
+      },
+      "source": "record tomopick-overpick-recall-2026-11-29 (script tomopick_overpick)"
+    },
+    "czii_classes_large_or_abundant": {
+      "ribosome": 0.888,
+      "apo-ferritin": 0.92,
+      "virus-like-particle": 0.947,
+      "first_place_same_runs": {
+        "ribosome": 0.913,
+        "apo-ferritin": 0.932,
+        "virus-like-particle": 0.953
+      },
+      "metric": "the challenge's F-beta 4, 364 private test runs, at the per-class validation thresholds (record tomopick-heldout-2026-11-28 criterion_1 note)",
+      "source": "records tomopick-heldout-2026-11-28 criterion_1, tomopick-czii-winners-heldout-2026-11-27"
+    }
+  },
+  "bad_at": {
+    "small_or_untrained_proteins_generic_channel": {
+      "case_h4 RuBisCO": {
+        "B": 0.155,
+        "TomoTwin_own_workflow": 0.053
+      },
+      "case_h3a fatty acid synthase": {
+        "B": 0.03,
+        "TomoTwin_harness_max": 0.048
+      },
+      "case_h4 ATP synthase": {
+        "B": 0.008,
+        "TomoTwin_own_workflow": 0.003
+      },
+      "case_h5 V-ATPase": {
+        "B": 0.0,
+        "TomoTwin_harness_mean": 0.0002
+      },
+      "note": "about 0 for both: neither picker finds these without training on them"
+    },
+    "centring": {
+      "case_h3a ribosome": {
+        "within_half_radius": 0.724,
+        "within_radius": 0.903
+      },
+      "case_h3b ribosome": {
+        "within_half_radius": 0.664,
+        "within_radius": 0.948
+      },
+      "reading": "on these sets many centres are off by about a quarter of the diameter (between half a radius and a radius from the label)",
+      "source": "record tomopick-overpick-recall-2026-11-29, ribosome class at 5x the labels"
+    },
+    "czii_private_test": {
+      "B_weighted_fbeta4": 0.732,
+      "first_place": 0.789,
+      "gap_classes_weight_2": {
+        "beta-galactosidase": [
+          0.563,
+          0.691
+        ],
+        "thyroglobulin": [
+          0.622,
+          0.673
+        ]
+      },
+      "beta-amylase_weight_0": [
+        0.342,
+        0.199
+      ],
+      "source": "record tomopick-heldout-2026-11-28, criterion_1"
+    },
+    "generic_automatic_threshold": {
+      "case_h2 one tomogram, 353 labels, centre within 150 A": {
+        "fdr_rule_picks": 298,
+        "f1_at_fdr_threshold": 0.345,
+        "best_f1": 0.439
+      },
+      "reading": "the fdr rule: the generic heatmap scores the phase-randomised copy as high as the tomogram (4,383 null against 3,709 real candidates), so it keeps too few picks; replaced as the default by the validation threshold with the over-pick floor (automatic_threshold above). The ribosome class at the fdr rule: 782 picks, F1 0.584, 0.644 best",
+      "source": "gpu_smoke below"
+    }
+  },
+  "shipped_as": {
+    "mode": "pretrained (TomoPick); default mode stays template",
+    "settings": "pretrained_class (generic | a trained class), diameter_a (needed for generic), pretrained_threshold (auto | validation | fdr | heldout), positives (optional fine-tuning, finetune_steps 500 at lr 1e-4), network (an earlier fine-tuned pretrained job of the same class), fdr_q; pick_apix / lowpass_a / highpass_a refused; finetune_steps / train_series / expected_factor refused without positives",
+    "nms": "0.6 x diameter unless min_distance_a (as measured)",
+    "summary_warning": "generic class: large abundant particles found well, smaller or untrained proteins few or none; picks generous on purpose",
+    "memory": "GPU: tomonet_multi.plan from engine.gpu_free (maps (2C+3) x 4 B a voxel + ACT_BYTES 520 x batch x window^3, measured 490-506): whole, slabs, batch 1 and smaller windows, host. Host: candidates streams slabs (no full map) when the map does not fit engine._host_available; the 10 A preparation is sized and kept as float16 on the host when large; the null copy is made only for fdr"
+  },
+  "gpu_smoke": {
+    "what": "TomoPick mode pretrained run through the job (zero-shot, classes ribosome and generic at 300 A) on one case_h2 test tomogram (the stored 10 A grid, 306 x 632 x 632, dense = bright: invert off), one RTX PRO 4000 Blackwell (24 GB) held in the GPU ledger; F1 here = centre within 150 A (one radius), one-to-one, a sanity check and not the IoU rule of the records",
+    "full_memory": {
+      "case": "case_h2",
+      "shape": [
+        306,
+        632,
+        632
+      ],
+      "labels": 353,
+      "vram_cap_gb": null,
+      "runs": {
+        "ribosome": {
+          "seconds": 25.9,
+          "peak_gb": 5.07,
+          "candidates": 812,
+          "picks": 782,
+          "threshold": 0.0219,
+          "f1_at_job_threshold_150A": 0.584,
+          "best_f1_150A": 0.644,
+          "warnings": 0
+        },
+        "generic": {
+          "seconds": 19.3,
+          "peak_gb": 5.09,
+          "candidates": 3709,
+          "picks": 298,
+          "threshold": 0.1155,
+          "f1_at_job_threshold_150A": 0.345,
+          "best_f1_150A": 0.439,
+          "warnings": 1
+        }
+      }
+    },
+    "vram_cap_3gb": {
+      "case": "case_h2",
+      "shape": [
+        306,
+        632,
+        632
+      ],
+      "labels": 353,
+      "vram_cap_gb": "3",
+      "runs": {
+        "ribosome": {
+          "seconds": 44.6,
+          "peak_gb": 4.0,
+          "candidates": 812,
+          "picks": 782,
+          "threshold": 0.0219,
+          "f1_at_job_threshold_150A": 0.584,
+          "best_f1_150A": 0.644,
+          "warnings": 0
+        },
+        "generic": {
+          "seconds": 40.9,
+          "peak_gb": 4.02,
+          "candidates": 3673,
+          "picks": 297,
+          "threshold": 0.1155,
+          "f1_at_job_threshold_150A": 0.345,
+          "best_f1_150A": 0.439,
+          "warnings": 1
+        }
+      }
+    },
+    "chunked": "with CELERIS_VRAM_GB 3 the heatmaps ran in slabs and were searched in GPU slabs: the same 812 ribosome candidates, generic 3,673 against 3,709 (the slabs' joined NMS), the same F1; 1.7-2.1x the time, peak 4.0 against 5.1 GB (the 10 A resampling and band-pass of the whole tomogram are not sized by the cap)",
+    "note": "run with the first shipped version (fdr thresholds, heatmap slabs sized without the forward's activations); the job's memory sizing and default threshold changed after it"
+  },
+  "automatic_threshold": {
+    "rule": "pretrained_threshold auto: zero-shot, the class's validation threshold; generic also keeps at least OVERPICK_PHI 0.1 x the tomogram volume / one particle's volume candidates per tomogram (the higher count); fine-tuned, the held-out rule; groel (no validation labels): fdr",
+    "validation_thresholds": {
+      "thresholds": {
+        "generic": 0.0915,
+        "ribosome": 0.0464,
+        "apo-ferritin": 0.1401,
+        "beta-amylase": 0.1103,
+        "beta-galactosidase": 0.1038,
+        "thyroglobulin": 0.1102,
+        "virus-like-particle": 0.1139
+      },
+      "how": "best F-beta 4 on validation tomograms (script tomopick_eval, score with --save-thresholds): the CZII challenge public test, 24 runs drawn with seed 0, within half the class radius, for its classes (weighted F-beta 0.703); in-cell ribosomes, 6 runs with manual labels, for ribosome and generic (scored as ribosome at 300 A; the same thresholds within 75 or 135 A); the phantom's own ribosome threshold 0.102 is not used",
+      "case_id": "case_val"
+    },
+    "overpick_floor_choice": {
+      "case": "case_val in-cell ribosomes, generic, within one radius",
+      "recall": {
+        "threshold_only": 0.824,
+        "phi_0.02": 0.827,
+        "phi_0.05": 0.877,
+        "phi_0.1": 0.926,
+        "phi_0.2": 0.941
+      },
+      "chosen": 0.1,
+      "why": "the smallest phi reaching recall 0.9 on validation; the generic score scale moves between data sets (threshold alone: 0.50 of case_h3a ribosomes within one radius)"
+    },
+    "held_out_at_auto": {
+      "scoring": "development use of the held-out cases (their earlier numbers informed design); a pick within one radius (150 A) or half a radius (75 A) of a label, one-to-one; recall and F1 one-to-one; candidates per tomogram capped at 5000 in the evaluation; best = best-F1 threshold for comparison",
+      "ribosome_class": {
+        "case_h2 70S (20 runs, 5865 labels)": {
+          "within_radius": {
+            "recall": 0.89,
+            "precision": 0.62,
+            "f1": 0.732
+          },
+          "within_half_radius": {
+            "recall": 0.88,
+            "f1": 0.729
+          },
+          "best_f1_within_radius": 0.742
+        },
+        "case_h3a 80S (10 runs)": {
+          "within_radius": {
+            "recall": 0.8,
+            "precision": 0.74,
+            "f1": 0.764
+          },
+          "within_half_radius": {
+            "recall": 0.66,
+            "f1": 0.63
+          },
+          "best_f1_within_radius": 0.768
+        },
+        "case_h3b 80S (all 10 runs)": {
+          "within_radius": {
+            "recall": 0.92,
+            "precision": 0.6,
+            "f1": 0.724
+          },
+          "within_half_radius": {
+            "recall": 0.65,
+            "f1": 0.51
+          },
+          "best_f1_within_radius": 0.859
+        },
+        "case_h3b 80S (the 7 runs under 1.3 G voxels, for comparison)": {
+          "within_radius": {
+            "recall": 0.93,
+            "precision": 0.64,
+            "f1": 0.756
+          },
+          "within_half_radius": {
+            "recall": 0.68,
+            "f1": 0.55
+          }
+        },
+        "case_h4 ribosomes (3 runs)": {
+          "within_radius": {
+            "recall": 0.78,
+            "precision": 0.24,
+            "f1": 0.365
+          },
+          "best_f1_within_radius": 0.487
+        }
+      },
+      "generic_class_with_floor": {
+        "case_h2 ribosome (d 300)": {
+          "within_radius": {
+            "recall": 0.866,
+            "precision": 0.295,
+            "f1": 0.44,
+            "picks": 17241
+          },
+          "threshold_only": {
+            "recall": 0.765,
+            "f1": 0.483
+          }
+        },
+        "case_h3a ribosome": {
+          "within_radius": {
+            "recall": 0.784,
+            "precision": 0.604,
+            "f1": 0.682,
+            "picks": 33410
+          },
+          "threshold_only": {
+            "recall": 0.467,
+            "f1": 0.597
+          }
+        },
+        "case_h3b ribosome (10 runs)": {
+          "within_radius": {
+            "recall": 0.91,
+            "precision": 0.545,
+            "f1": 0.682,
+            "picks": 42002
+          },
+          "threshold_only": {
+            "recall": 0.885,
+            "f1": 0.761
+          }
+        },
+        "case_h4 RuBisCO (d 110)": {
+          "within_radius": {
+            "recall": 0.095,
+            "precision": 0.353,
+            "f1": 0.15,
+            "picks": 27598
+          },
+          "note": "102,413 labels on 3 runs: the evaluation's 5000-candidate cap bounds recall; the job lifts its cap to the floor"
+        }
+      },
+      "compute": "RTX PRO 4000 / 6000 Blackwell through the GPU ledger; the three case_h3b tomograms of about 2.1 G voxels on a cluster node (RTX PRO 4500, 40 GB host memory limit, one channel per pass, 13 GB peak host memory each)"
+    }
+  },
+  "fine_tuning": {
+    "30_picks_generic_case_val": {
+      "finetuned_500_steps_mean_f1_135A": 0.513,
+      "zero_shot_generic": 0.538,
+      "zero_shot_ribosome_class": 0.777
+    },
+    "300_picks_case_h3b": {
+      "finetuned_f1_135A": 0.745,
+      "zero_shot": 0.858
+    },
+    "source": "records tomopick-fewshot-validation-2026-11-28, tomopick-heldout-2026-11-28 criterion_2",
+    "reading": "fine-tuning on a few dozen picks did not help; it stays an option"
+  }
+}

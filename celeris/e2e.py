@@ -23,12 +23,13 @@ import time
 
 from . import pathmap
 from .notes import NOTE, is_note
+from .jobrules import MODEL_JOBS, MOVIE_JOBS
 from .pickjobs import PICK_JOB_TYPES
 
 STAGES = (                  # (stage, job types), in processing order; a type in none of them: "Other"
     ("Movies", ("Import", "TomoImport", "ImportParticles", "ImportMicrographs")),
-    ("Motion and CTF", ("MotionCtf", "TomoMotionCtf", "Curate", "TomoAlign", "TomoReconstruct")),
-    ("Picking", ("Pick", "DeepPick", "ManualPick", "ReviewPicks", "FilamentPick", "FilamentNet", "TemplateMatch", "ImportPicks",
+    ("Motion and CTF", ("MotionCtf", "TomoMotionCtf", "Curate", "MicrographSubset", "TomoAlign", "TomoReconstruct")),
+    ("Picking", ("Pick", "DeepPick", "ManualPick", "ReviewPicks", "MergePicks", "FilamentPick", "FilamentNet", "TemplateMatch", "ImportPicks",
                  *PICK_JOB_TYPES)),
     ("Extraction", ("Extract", "TomoExtract", "Subtract", "SymExpand", "SubParticles")),
     ("2D classes", ("Class2D",)),
@@ -63,8 +64,10 @@ OUT = {"Import": ("movies", ("movies",)), "TomoImport": ("tilt series", ("series
        "MotionCtf": ("micrographs", ("micrographs",)), "ImportMicrographs": ("micrographs", ("micrographs",)),
        "TomoMotionCtf": ("tilt series", ("series", "tilt_series")),
        "Curate": ("micrographs", ("accepted", "kept", "micrographs")),
+       "MicrographSubset": ("micrographs", ("set_micrographs",)),
        "Pick": ("picks", ("picks",)), "DeepPick": ("picks", ("picks",)), "ManualPick": ("picks", ("picks",)),
-       "ReviewPicks": ("picks", ("picks",)), "TemplateMatch": ("picks", ("picks",)), "ImportPicks": ("picks", ("picks",)),
+       "ReviewPicks": ("picks", ("picks",)), "MergePicks": ("picks", ("picks",)),
+       "TemplateMatch": ("picks", ("picks",)), "ImportPicks": ("picks", ("picks",)),
        "FilamentPick": ("picks", ("segments", "picks")), "FilamentNet": ("picks", ("segments", "picks")),
        # CtfRefine: what it passes on, its table (`particles`). On a whole refinement that is every image of the
        # extraction's selection, also the duplicates the refinement left out (they keep their defocus: more out than
@@ -78,7 +81,7 @@ ENDS = ("Sharpen", "DensityModify", "Refine3D", "LocalRefine", "Reconstruct", "S
         "InitialModel", "TomoReconstructParticle", "ImportMap", "FitModel", "ModelFromSequence", "Structor", "RefineModel",
         "ModelValidate")                                   # what a route ends on when no job is marked final
 FAMILY = {"movies": "images", "micrographs": "images", "tilt series": "images", "picks": "particles", "particles": "particles"}
-MOVIE_CHAIN = ("MotionCtf", "Pick", "Extract")
+MOVIE_CHAIN = MOVIE_JOBS
 
 
 def _num(x):
@@ -158,7 +161,7 @@ def quality(job_type: str, s: dict) -> dict | None:
             return dict(v=round(v, 2), u="Å", c="CTF fit, median")
     if job_type == "Curate" and _num(s.get("rejected")) is not None:
         return dict(v=int(s["rejected"]), u="", c="micrographs rejected")
-    if job_type in ("Pick", "DeepPick", "ManualPick", "ReviewPicks", "TemplateMatch", "ImportPicks") and \
+    if job_type in ("Pick", "DeepPick", "ManualPick", "ReviewPicks", "MergePicks", "TemplateMatch", "ImportPicks") and \
             _num(s.get("picks_per_micrograph")):
         return dict(v=round(s["picks_per_micrograph"], 1), u="", c="picks per micrograph")
     if job_type in ("Extract", "TomoExtract") and _num(s.get("box")):
@@ -373,6 +376,8 @@ def overview(rows: list[dict], summaries: dict, target=None, finals=(), now: flo
                 break
         if r["type"] in ("Select", "Curate") and _num(s.get("rejected")) is not None and out is not None:
             came, came_unit = out + s["rejected"], unit       # (what this job really judged: maybe a subset of its input)
+        if r["type"] == "MicrographSubset" and _num(s.get("micrographs")) is not None:
+            came, came_unit = s["micrographs"], unit         # (the micrographs it chose from: its sets' MotionCtf job's)
         done = r["status"] == "finished"
         warns = _warnings(r, s)
         lost = done and ((out == 0) or (out is None and unit != "" and bool(s) and came not in (None, 0)
@@ -449,7 +454,7 @@ def overview(rows: list[dict], summaries: dict, target=None, finals=(), now: flo
     for j in route:
         q = j["quality"]
         if q and q.get("u") == "Å" and j["stage"] >= 6 and j["status"] == "finished" \
-                and j["type"] not in ("FitModel", "RefineModel", "ModelFromSequence", "Structor", "ModelValidate"):
+                and j["type"] not in MODEL_JOBS:
             best = dict(v=q["v"], n=j["n"], type=j["type"])     # the last on the route: the map the chain ends on
 
     def end_row(r):
@@ -468,7 +473,7 @@ def overview(rows: list[dict], summaries: dict, target=None, finals=(), now: flo
                 stages=[n for n, _ in STAGES] + ["Other"])
 
 
-MODEL_TYPES = ("FitModel", "ModelFromSequence", "Structor", "RefineModel", "ModelValidate")
+MODEL_TYPES = MODEL_JOBS
 MAP_TYPES = ("Refine3D", "LocalRefine", "Reconstruct", "Sieve", "Sharpen", "DensityModify", "InitialModel", "HeteroRefine",
              "Class3D", "TomoRefine3D", "TomoReconstructParticle", "ImportMap", "ModeMaps", "MultiBody")
 
@@ -505,6 +510,23 @@ def home_overview(rows: list[dict], summaries: dict, target=None, finals=()) -> 
     def latest(kinds):
         return next((r for r in reversed(route) if r["type"] in kinds), None)
 
+    def last_made(kinds):                            # the one no other of these kinds descends from (the micrographs that
+        hits = [r for r in route if r["type"] in kinds]     # went on), not the highest number: a set made again gets a
+        ups = {}                                     # higher one than the subset made from it
+
+        def above(i):
+            if i not in ups:
+                seen, todo = set(), list((by.get(i) or {}).get("inputs") or [])
+                while todo:
+                    k = todo.pop()
+                    if k not in seen and k in by:
+                        seen.add(k)
+                        todo += by[k].get("inputs") or []
+                ups[i] = seen
+            return ups[i]
+        ends = [r for r in hits if not any(r["id"] in above(o["id"]) for o in hits if o is not r)]
+        return max(ends, key=lambda r: r["id"]) if ends else None
+
     def summary(r):
         return summaries.get(r["id"], {}) if r else {}
 
@@ -519,7 +541,7 @@ def home_overview(rows: list[dict], summaries: dict, target=None, finals=()) -> 
             r = by.get(r["inputs"][0]) if r["inputs"] else None
         return False
 
-    mc = latest(("MotionCtf", "Curate", "ImportMicrographs"))
+    mc = last_made(("MotionCtf", "Curate", "MicrographSubset", "ImportMicrographs"))
     ts = latest(("TomoImport", "TomoMotionCtf", "TomoAlign")) if not mc else None
     ex = latest(("Extract", "TomoExtract", "Polish", "CtfRefine"))
     c2 = next((r for r in reversed(route) if r["type"] in ("Class2D", "Select") and selection_2d(by[r["id"]])), None)

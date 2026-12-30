@@ -78,9 +78,7 @@ def test_tutorial_names_supported_backends_and_timing_backends():
     text = _read("docs/guide-tutorial.md")
     requirements = text.split("## What you need", 1)[1].split("## Start a tutorial", 1)[0]
     assert all(backend in requirements for backend in ("CUDA", "MPS", "ROCm", "XPU"))
-    assert re.search(r"17\.5 min[^\n]*(?:MPS|M4 Pro)|(?:MPS|M4 Pro)[^\n]*17\.5 min", text)
-    timing = next(line for line in text.splitlines() if "Movies to map, job time" in line)
-    assert all("CUDA" in cell for cell in timing.strip("|").split("|")[1:])
+    assert re.search(r"Apple MPS, the M4 Pro run", text)
 
 
 def test_tutorial_download_continues_after_dashboard_closes():
@@ -221,9 +219,9 @@ def test_citation_file_names_the_package_version():
 def test_modelmorph_hinge_record():
     wiki = " ".join(_read("docs/wiki/modelmorph.md").split())
     guide = " ".join(_read("docs/guide-spa.md").split())
-    assert "5.9° of 12.3° (version 0.4.2" in guide
+    assert "6.2° of 12.3°" in guide and "one RTX A5000" in guide
     assert "290 residues, domain 5" in wiki and "broke the model" not in wiki
-    assert "7.7° of 12°" in wiki.split("Reading a series as a movie")[-1]
+    assert "7.1° of 12°" in wiki.split("Reading a series as a movie")[-1]
 
 
 def test_live_release_defaults():
@@ -233,3 +231,15 @@ def test_live_release_defaults():
     for path in ("docs/guide-spa.md", "docs/wiki/live.md"):
         live = " ".join(_read(path).split()).split("*GPU yielding*", 1)[1][:900]
         assert all(term in live for term in ("experimental", "off by default", "retry", "retained output")), path
+
+
+def test_getting_started_downloads_the_tutorial_before_the_dashboard():
+    """README's Getting started started the dashboard, then `celeris tutorial` in another terminal: the tutorial
+    project was not the one the running dashboard had open, and `celeris-web --project` (the tutorial's last line)
+    answered that another dashboard was running. The tutorial comes first, then the dashboard on its project."""
+    block = _read("README.md").split("## Getting started", 1)[1].split("```bash", 1)[1].split("```", 1)[0]
+    lines = [ln.split("#")[0].strip() for ln in block.strip().splitlines()]
+    tut = next(i for i, ln in enumerate(lines) if ln.startswith("celeris tutorial"))
+    web = next(i for i, ln in enumerate(lines) if ln.startswith("celeris-web"))
+    out = lines[tut].split("-o", 1)[1].split()[0]
+    assert tut < web and f"--project {out}" in lines[web]

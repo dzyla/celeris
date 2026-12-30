@@ -1,0 +1,2282 @@
+{
+  "record": "refine-scaling and large-refine-speed, rows 84 / 85 at 0.4.4",
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "card": "NVIDIA RTX PRO 4000 Blackwell (24 GB), particles and project on local NVMe",
+  "timing": {
+    "note": "idle protocol: the times the paper quotes",
+    "what": "Refine3D of the 153,345 beta-gal particles from the staged start map, arms ls (defaults, large_set on) and off (large_set off), interleaved, three runs each, one RTX PRO 4000 Blackwell (one workstation GPU), no VRAM cap",
+    "conditions": "idle window agreed with the machine's other user (2026-12-24 21:15-23:45): before each run no compute process on any GPU, no structor / train / eval process and the 1-minute load < 3 in 5 probes 60 s apart, then gate_cmd.py's 5 min of 10-s samples; load and every GPU's processes sampled every 10 s before / during / after",
+    "runs": {
+      "ls_r1": {
+        "process_s": 502.3,
+        "res_a": 2.65,
+        "res_interp_a": 2.648,
+        "large_set": true,
+        "clean": true,
+        "started": "2026-12-24 21:21:53",
+        "load1_before": [
+          0.31,
+          0.75
+        ],
+        "load1_during": [
+          1.6,
+          2.52
+        ],
+        "load1_after": [
+          0.77,
+          1.15
+        ],
+        "gpu_util_during": 89.4,
+        "processes_on_other_gpus": [
+          0,
+          0,
+          0
+        ],
+        "foreign_on_job_gpu": 0
+      },
+      "off_r1": {
+        "process_s": 522.0,
+        "res_a": 2.65,
+        "res_interp_a": 2.649,
+        "large_set": null,
+        "clean": true,
+        "started": "2026-12-24 21:41:10",
+        "load1_before": [
+          0.34,
+          0.61
+        ],
+        "load1_during": [
+          1.32,
+          2.02
+        ],
+        "load1_after": [
+          0.91,
+          1.18
+        ],
+        "gpu_util_during": 90.5,
+        "processes_on_other_gpus": [
+          0,
+          0,
+          0
+        ],
+        "foreign_on_job_gpu": 0
+      },
+      "ls_r2": {
+        "process_s": 492.8,
+        "res_a": 2.65,
+        "res_interp_a": 2.647,
+        "large_set": true,
+        "clean": true,
+        "started": "2026-12-24 22:00:47",
+        "load1_before": [
+          0.4,
+          0.59
+        ],
+        "load1_during": [
+          3.09,
+          4.15
+        ],
+        "load1_after": [
+          1.16,
+          1.93
+        ],
+        "gpu_util_during": 87.8,
+        "processes_on_other_gpus": [
+          0,
+          0,
+          0
+        ],
+        "foreign_on_job_gpu": 0
+      },
+      "off_r2": {
+        "process_s": 514.6,
+        "res_a": 2.65,
+        "res_interp_a": 2.649,
+        "large_set": null,
+        "clean": true,
+        "started": "2026-12-24 22:19:55",
+        "load1_before": [
+          0.53,
+          0.97
+        ],
+        "load1_during": [
+          1.6,
+          2.77
+        ],
+        "load1_after": [
+          0.85,
+          1.48
+        ],
+        "gpu_util_during": 92.9,
+        "processes_on_other_gpus": [
+          0,
+          0,
+          0
+        ],
+        "foreign_on_job_gpu": 0
+      },
+      "ls_r3": {
+        "process_s": 490.0,
+        "res_a": 2.65,
+        "res_interp_a": 2.648,
+        "large_set": true,
+        "clean": true,
+        "started": "2026-12-24 22:39:24",
+        "load1_before": [
+          0.35,
+          0.53
+        ],
+        "load1_during": [
+          1.81,
+          3.11
+        ],
+        "load1_after": [
+          0.86,
+          1.24
+        ],
+        "gpu_util_during": 92.3,
+        "processes_on_other_gpus": [
+          0,
+          0,
+          0
+        ],
+        "foreign_on_job_gpu": 0
+      },
+      "off_r3": {
+        "process_s": 513.1,
+        "res_a": 2.65,
+        "res_interp_a": 2.649,
+        "large_set": null,
+        "clean": true,
+        "started": "2026-12-24 22:58:29",
+        "load1_before": [
+          0.44,
+          0.61
+        ],
+        "load1_during": [
+          1.85,
+          3.56
+        ],
+        "load1_after": [
+          0.65,
+          1.2
+        ],
+        "gpu_util_during": 92.1,
+        "processes_on_other_gpus": [
+          0,
+          0,
+          0
+        ],
+        "foreign_on_job_gpu": 0
+      }
+    },
+    "times_s": {
+      "ls": [
+        490.0,
+        492.8,
+        502.3
+      ],
+      "off": [
+        513.1,
+        514.6,
+        522.0
+      ]
+    },
+    "median_s": {
+      "ls": 492.8,
+      "off": 514.6
+    },
+    "ls_saving_pct": 4.2,
+    "stages": {
+      "source": "row84_profile.py on the idle runs' logs (durations = differences of stage end times in each job's run log, s)",
+      "median_run": {
+        "ls": "b153_ls_r2",
+        "off": "b153_off_r2"
+      },
+      "runs": {
+        "b153_ls_r2": {
+          "job": "008_refine3d_b153t_ls_r2",
+          "process_s": 492.8,
+          "resolution_a": 2.65,
+          "iterations": 10,
+          "stages": [
+            {
+              "stage": "particles loaded",
+              "end_s": 16.0,
+              "dur_s": 16.0
+            },
+            {
+              "stage": "it 1: global search at 30 A (21.6 s) + local",
+              "end_s": 45.4,
+              "dur_s": 29.4
+            },
+            {
+              "stage": "it 2 with global search at 17 A (10.7 s) and rescue of all particles (16.5 s)",
+              "end_s": 81.7,
+              "dur_s": 36.3
+            },
+            {
+              "stage": "it 3",
+              "end_s": 90.8,
+              "dur_s": 9.1
+            },
+            {
+              "stage": "it 4 with rescue of all particles (23.7 s)",
+              "end_s": 126.6,
+              "dur_s": 35.8
+            },
+            {
+              "stage": "it 5",
+              "end_s": 145.6,
+              "dur_s": 19.0
+            },
+            {
+              "stage": "it 6",
+              "end_s": 175.4,
+              "dur_s": 29.8
+            },
+            {
+              "stage": "it 7",
+              "end_s": 217.6,
+              "dur_s": 42.2
+            },
+            {
+              "stage": "it 8",
+              "end_s": 260.3,
+              "dur_s": 42.7
+            },
+            {
+              "stage": "it 9",
+              "end_s": 285.9,
+              "dur_s": 25.6
+            },
+            {
+              "stage": "it 10 (soft insertion)",
+              "end_s": 332.6,
+              "dur_s": 46.7
+            },
+            {
+              "stage": "final reconstruction + FSC",
+              "end_s": 481.4,
+              "dur_s": 148.8
+            },
+            {
+              "stage": "sharpening, local resolution, outputs",
+              "end_s": 492.9,
+              "dur_s": 11.5
+            }
+          ]
+        },
+        "b153_off_r2": {
+          "job": "009_refine3d_b153t_off_r2",
+          "process_s": 514.6,
+          "resolution_a": 2.65,
+          "iterations": 10,
+          "stages": [
+            {
+              "stage": "particles loaded",
+              "end_s": 14.0,
+              "dur_s": 14.0
+            },
+            {
+              "stage": "it 1: global search at 30 A (20.1 s) + local",
+              "end_s": 42.3,
+              "dur_s": 28.3
+            },
+            {
+              "stage": "it 2 with global search at 17 A (10.7 s) and rescue of all particles (16.5 s)",
+              "end_s": 78.7,
+              "dur_s": 36.4
+            },
+            {
+              "stage": "it 3",
+              "end_s": 87.8,
+              "dur_s": 9.1
+            },
+            {
+              "stage": "it 4 with rescue of all particles (23.7 s)",
+              "end_s": 123.6,
+              "dur_s": 35.8
+            },
+            {
+              "stage": "it 5",
+              "end_s": 142.7,
+              "dur_s": 19.1
+            },
+            {
+              "stage": "it 6",
+              "end_s": 172.4,
+              "dur_s": 29.7
+            },
+            {
+              "stage": "it 7",
+              "end_s": 214.4,
+              "dur_s": 42.0
+            },
+            {
+              "stage": "it 8",
+              "end_s": 257.0,
+              "dur_s": 42.6
+            },
+            {
+              "stage": "it 9",
+              "end_s": 299.7,
+              "dur_s": 42.7
+            },
+            {
+              "stage": "it 10 (soft insertion)",
+              "end_s": 354.8,
+              "dur_s": 55.1
+            },
+            {
+              "stage": "final reconstruction + FSC",
+              "end_s": 503.4,
+              "dur_s": 148.6
+            },
+            {
+              "stage": "sharpening, local resolution, outputs",
+              "end_s": 514.7,
+              "dur_s": 11.3
+            }
+          ]
+        },
+        "b153_ls_r1": {
+          "job": "006_refine3d_b153t_ls_r1",
+          "process_s": 502.3,
+          "resolution_a": 2.65,
+          "iterations": 10,
+          "stages": [
+            {
+              "stage": "particles loaded",
+              "end_s": 20.0,
+              "dur_s": 20.0
+            },
+            {
+              "stage": "it 1: global search at 30 A (21.7 s) + local",
+              "end_s": 53.1,
+              "dur_s": 33.1
+            },
+            {
+              "stage": "it 2 with global search at 17 A (10.7 s) and rescue of all particles (16.5 s)",
+              "end_s": 89.7,
+              "dur_s": 36.6
+            },
+            {
+              "stage": "it 3",
+              "end_s": 98.7,
+              "dur_s": 9.0
+            },
+            {
+              "stage": "it 4 with rescue of all particles (23.7 s)",
+              "end_s": 134.9,
+              "dur_s": 36.2
+            },
+            {
+              "stage": "it 5",
+              "end_s": 153.9,
+              "dur_s": 19.0
+            },
+            {
+              "stage": "it 6",
+              "end_s": 183.7,
+              "dur_s": 29.8
+            },
+            {
+              "stage": "it 7",
+              "end_s": 225.7,
+              "dur_s": 42.0
+            },
+            {
+              "stage": "it 8",
+              "end_s": 268.4,
+              "dur_s": 42.7
+            },
+            {
+              "stage": "it 9",
+              "end_s": 294.0,
+              "dur_s": 25.6
+            },
+            {
+              "stage": "it 10 (soft insertion)",
+              "end_s": 340.7,
+              "dur_s": 46.7
+            },
+            {
+              "stage": "final reconstruction + FSC",
+              "end_s": 489.6,
+              "dur_s": 148.9
+            },
+            {
+              "stage": "sharpening, local resolution, outputs",
+              "end_s": 502.4,
+              "dur_s": 12.8
+            }
+          ]
+        },
+        "b153_off_r1": {
+          "job": "007_refine3d_b153t_off_r1",
+          "process_s": 522.0,
+          "resolution_a": 2.65,
+          "iterations": 10,
+          "stages": [
+            {
+              "stage": "particles loaded",
+              "end_s": 19.0,
+              "dur_s": 19.0
+            },
+            {
+              "stage": "it 1: global search at 30 A (20.7 s) + local",
+              "end_s": 49.5,
+              "dur_s": 30.5
+            },
+            {
+              "stage": "it 2 with global search at 17 A (10.7 s) and rescue of all particles (16.5 s)",
+              "end_s": 85.9,
+              "dur_s": 36.4
+            },
+            {
+              "stage": "it 3",
+              "end_s": 95.0,
+              "dur_s": 9.1
+            },
+            {
+              "stage": "it 4 with rescue of all particles (23.8 s)",
+              "end_s": 130.9,
+              "dur_s": 35.9
+            },
+            {
+              "stage": "it 5",
+              "end_s": 149.9,
+              "dur_s": 19.0
+            },
+            {
+              "stage": "it 6",
+              "end_s": 179.6,
+              "dur_s": 29.7
+            },
+            {
+              "stage": "it 7",
+              "end_s": 221.6,
+              "dur_s": 42.0
+            },
+            {
+              "stage": "it 8",
+              "end_s": 264.2,
+              "dur_s": 42.6
+            },
+            {
+              "stage": "it 9",
+              "end_s": 306.8,
+              "dur_s": 42.6
+            },
+            {
+              "stage": "it 10 (soft insertion)",
+              "end_s": 361.9,
+              "dur_s": 55.1
+            },
+            {
+              "stage": "final reconstruction + FSC",
+              "end_s": 510.5,
+              "dur_s": 148.6
+            },
+            {
+              "stage": "sharpening, local resolution, outputs",
+              "end_s": 522.1,
+              "dur_s": 11.6
+            }
+          ]
+        },
+        "b153_ls_r3": {
+          "job": "010_refine3d_b153t_ls_r3",
+          "process_s": 490.0,
+          "resolution_a": 2.65,
+          "iterations": 10,
+          "stages": [
+            {
+              "stage": "particles loaded",
+              "end_s": 16.0,
+              "dur_s": 16.0
+            },
+            {
+              "stage": "it 1: global search at 30 A (19.9 s) + local",
+              "end_s": 43.1,
+              "dur_s": 27.1
+            },
+            {
+              "stage": "it 2 with global search at 17 A (10.7 s) and rescue of all particles (16.6 s)",
+              "end_s": 79.6,
+              "dur_s": 36.5
+            },
+            {
+              "stage": "it 3",
+              "end_s": 88.7,
+              "dur_s": 9.1
+            },
+            {
+              "stage": "it 4 with rescue of all particles (23.5 s)",
+              "end_s": 124.4,
+              "dur_s": 35.7
+            },
+            {
+              "stage": "it 5",
+              "end_s": 143.4,
+              "dur_s": 19.0
+            },
+            {
+              "stage": "it 6",
+              "end_s": 173.1,
+              "dur_s": 29.7
+            },
+            {
+              "stage": "it 7",
+              "end_s": 215.1,
+              "dur_s": 42.0
+            },
+            {
+              "stage": "it 8",
+              "end_s": 257.7,
+              "dur_s": 42.6
+            },
+            {
+              "stage": "it 9",
+              "end_s": 283.3,
+              "dur_s": 25.6
+            },
+            {
+              "stage": "it 10 (soft insertion)",
+              "end_s": 329.9,
+              "dur_s": 46.6
+            },
+            {
+              "stage": "final reconstruction + FSC",
+              "end_s": 478.7,
+              "dur_s": 148.8
+            },
+            {
+              "stage": "sharpening, local resolution, outputs",
+              "end_s": 490.1,
+              "dur_s": 11.4
+            }
+          ]
+        },
+        "b153_off_r3": {
+          "job": "011_refine3d_b153t_off_r3",
+          "process_s": 513.1,
+          "resolution_a": 2.65,
+          "iterations": 10,
+          "stages": [
+            {
+              "stage": "particles loaded",
+              "end_s": 14.0,
+              "dur_s": 14.0
+            },
+            {
+              "stage": "it 1: global search at 30 A (19.9 s) + local",
+              "end_s": 40.2,
+              "dur_s": 26.2
+            },
+            {
+              "stage": "it 2 with global search at 17 A (10.7 s) and rescue of all particles (16.6 s)",
+              "end_s": 76.7,
+              "dur_s": 36.5
+            },
+            {
+              "stage": "it 3",
+              "end_s": 85.8,
+              "dur_s": 9.1
+            },
+            {
+              "stage": "it 4 with rescue of all particles (23.9 s)",
+              "end_s": 121.7,
+              "dur_s": 35.9
+            },
+            {
+              "stage": "it 5",
+              "end_s": 140.8,
+              "dur_s": 19.1
+            },
+            {
+              "stage": "it 6",
+              "end_s": 170.5,
+              "dur_s": 29.7
+            },
+            {
+              "stage": "it 7",
+              "end_s": 212.6,
+              "dur_s": 42.1
+            },
+            {
+              "stage": "it 8",
+              "end_s": 255.3,
+              "dur_s": 42.7
+            },
+            {
+              "stage": "it 9",
+              "end_s": 297.9,
+              "dur_s": 42.6
+            },
+            {
+              "stage": "it 10 (soft insertion)",
+              "end_s": 353.1,
+              "dur_s": 55.2
+            },
+            {
+              "stage": "final reconstruction + FSC",
+              "end_s": 501.8,
+              "dur_s": 148.7
+            },
+            {
+              "stage": "sharpening, local resolution, outputs",
+              "end_s": 513.2,
+              "dur_s": 11.4
+            }
+          ]
+        }
+      }
+    },
+    "profile_median_off": {
+      "job": "009_refine3d_b153t_off_r2",
+      "commit": "ecf3711c91",
+      "process_s": 514.6,
+      "clean": true,
+      "seconds": 514.6,
+      "resolution_a": 2.65,
+      "resolution_interp_a": 2.649,
+      "box": 320,
+      "iterations_run": 10,
+      "n_iter": 10,
+      "stages_end_s": [
+        {
+          "stage": "particles loaded",
+          "end_s": 14.0
+        },
+        {
+          "stage": "it 1: global search at 30 A (20.1 s) + local",
+          "end_s": 42.3,
+          "align_a": 30.0,
+          "step_deg": 5.75,
+          "passes": [
+            {
+              "kind": "start search",
+              "at_a": 30.0,
+              "s": 20.1
+            }
+          ],
+          "global_passes": 0
+        },
+        {
+          "stage": "it 2 with global search at 17 A (10.7 s) and rescue of all particles (16.5 s)",
+          "end_s": 78.7,
+          "align_a": 16.59,
+          "step_deg": 5.75,
+          "passes": [
+            {
+              "kind": "global search",
+              "at_a": 17.0,
+              "s": 10.7
+            },
+            {
+              "kind": "rescue",
+              "decided_at_a": null,
+              "particles": 153345,
+              "at_a": 30.0,
+              "s": 16.5
+            }
+          ],
+          "global_passes": 2
+        },
+        {
+          "stage": "it 3",
+          "end_s": 87.8,
+          "align_a": 10.48,
+          "step_deg": 5.75,
+          "passes": [],
+          "global_passes": 0
+        },
+        {
+          "stage": "it 4 with rescue of all particles (23.7 s)",
+          "end_s": 123.6,
+          "align_a": 7.11,
+          "step_deg": 5.75,
+          "passes": [
+            {
+              "kind": "rescue",
+              "decided_at_a": null,
+              "particles": 153345,
+              "at_a": 30.0,
+              "s": 23.7
+            }
+          ],
+          "global_passes": 1
+        },
+        {
+          "stage": "it 5",
+          "end_s": 142.7,
+          "align_a": 5.04,
+          "step_deg": 2.88,
+          "passes": [],
+          "global_passes": 0
+        },
+        {
+          "stage": "it 6",
+          "end_s": 172.4,
+          "align_a": 3.65,
+          "step_deg": 1.44,
+          "passes": [],
+          "global_passes": 0
+        },
+        {
+          "stage": "it 7",
+          "end_s": 214.4,
+          "align_a": 2.75,
+          "step_deg": 0.72,
+          "passes": [],
+          "global_passes": 0
+        },
+        {
+          "stage": "it 8",
+          "end_s": 257.0,
+          "align_a": 2.74,
+          "step_deg": 0.5,
+          "passes": [],
+          "global_passes": 0
+        },
+        {
+          "stage": "it 9",
+          "end_s": 299.7,
+          "align_a": 2.74,
+          "step_deg": 0.5,
+          "passes": [],
+          "global_passes": 0
+        },
+        {
+          "stage": "it 10 (soft insertion)",
+          "end_s": 354.8,
+          "align_a": 2.74,
+          "step_deg": 0.5,
+          "passes": [],
+          "global_passes": 0
+        },
+        {
+          "stage": "final reconstruction + FSC",
+          "end_s": 503.4
+        },
+        {
+          "stage": "sharpening, local resolution, outputs",
+          "end_s": 514.7
+        }
+      ],
+      "passes_over_all_particles": 14,
+      "passes_rule": "a pass = one alignment of every particle: the global start search, the local search of each iteration (the tenth with soft insertion), and each global search or rescue screen of every particle inside an iteration"
+    }
+  },
+  "maps": {
+    "note": "three runs per arm on the same card on a loaded machine (times not quoted); the maps and their scores, and the iteration schedule (load-independent), are from these runs",
+    "what": "Refine3D of 153,345 beta-gal particles (EMPIAR-10204, 320 px, D2) from the benchmark's ab initio map, arms ls (defaults, large_set auto) and off (large_set off), three runs each, interleaved; scored once with csbench_score.py --no-refine --dock-once with cryoSPARC homogeneous J85 (not rerun), 6CVM, band 3.2-2.6 A",
+    "conditions": "NOT idle-protocol: workstation shared with another user's jobs; the job's card idle before each run (3 probes 60 s apart), other GPUs busy with other training / evaluation jobs, 1-min load 13-23 during the runs; CELERIS_VRAM_GB=16; one RTX PRO 4000 Blackwell (24 GB, GPU 3); stacks on local NVMe. The reference run had load ~2 and (mostly) no other GPU process",
+    "runs": {
+      "b153_ls_r1": {
+        "job": "006_refine3d_b153_ls_r1",
+        "process_s": 548.9,
+        "res_a": 2.65,
+        "res_interp_a": 2.648,
+        "large_set": true,
+        "clean": true,
+        "load1_during": [
+          19.83,
+          23.77
+        ],
+        "gpu_util_mean": 83.9,
+        "processes_on_other_gpus": 3,
+        "foreign_on_job_gpu": 0
+      },
+      "b153_off_r1": {
+        "job": "007_refine3d_b153_off_r1",
+        "process_s": 564.0,
+        "res_a": 2.65,
+        "res_interp_a": 2.648,
+        "large_set": null,
+        "clean": true,
+        "load1_during": [
+          17.62,
+          22.11
+        ],
+        "gpu_util_mean": 84.8,
+        "processes_on_other_gpus": 4,
+        "foreign_on_job_gpu": 0
+      },
+      "b153_ls_r2": {
+        "job": "008_refine3d_b153_ls_r2",
+        "process_s": 510.6,
+        "res_a": 2.65,
+        "res_interp_a": 2.647,
+        "large_set": true,
+        "clean": true,
+        "load1_during": [
+          12.67,
+          18.38
+        ],
+        "gpu_util_mean": 88.1,
+        "processes_on_other_gpus": 5,
+        "foreign_on_job_gpu": 0
+      },
+      "b153_off_r2": {
+        "job": "009_refine3d_b153_off_r2",
+        "process_s": 549.6,
+        "res_a": 2.65,
+        "res_interp_a": 2.649,
+        "large_set": null,
+        "clean": true,
+        "load1_during": [
+          13.54,
+          18.03
+        ],
+        "gpu_util_mean": 86.4,
+        "processes_on_other_gpus": 6,
+        "foreign_on_job_gpu": 0
+      },
+      "b153_ls_r3": {
+        "job": "010_refine3d_b153_ls_r3",
+        "process_s": 524.0,
+        "res_a": 2.65,
+        "res_interp_a": 2.648,
+        "large_set": true,
+        "clean": true,
+        "load1_during": [
+          15.59,
+          20.69
+        ],
+        "gpu_util_mean": 85.7,
+        "processes_on_other_gpus": 3,
+        "foreign_on_job_gpu": 0
+      },
+      "b153_off_r3": {
+        "job": "011_refine3d_b153_off_r3",
+        "process_s": 570.1,
+        "res_a": 2.65,
+        "res_interp_a": 2.648,
+        "large_set": null,
+        "clean": true,
+        "load1_during": [
+          22.52,
+          25.31
+        ],
+        "gpu_util_mean": 84.9,
+        "processes_on_other_gpus": 3,
+        "foreign_on_job_gpu": 0
+      }
+    },
+    "score": {
+      "maps": {
+        "cryoSPARC homo J85": {
+          "res_0143_a": 2.691,
+          "res_0143_interp_a": 2.688,
+          "mm_model_mask": 0.547,
+          "mm_common_mask": 0.5085,
+          "dock_once_model_mask": 0.5741,
+          "dock_once_common_mask": 0.5337
+        },
+        "Celeris ls median 010_refine3d_b153_ls_r3": {
+          "res_0143_a": 2.655,
+          "res_0143_interp_a": 2.648,
+          "mm_model_mask": 0.6001,
+          "mm_common_mask": 0.571,
+          "dock_once_model_mask": 0.5962,
+          "dock_once_common_mask": 0.5673
+        },
+        "Celeris off median 007_refine3d_b153_off_r1": {
+          "res_0143_a": 2.655,
+          "res_0143_interp_a": 2.649,
+          "mm_model_mask": 0.5695,
+          "mm_common_mask": 0.542,
+          "dock_once_model_mask": 0.5966,
+          "dock_once_common_mask": 0.5679
+        }
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7298,
+        "res_a": 2.67
+      }
+    },
+    "profile": {
+      "script": "row84_profile.py (run logs of the row's Refine3D jobs)",
+      "median_run": {
+        "ls": "b153_ls_r3",
+        "off": "b153_off_r1"
+      },
+      "runs": {
+        "b153_ls_r1": {
+          "job": "006_refine3d_b153_ls_r1",
+          "commit": "ecf3711c91",
+          "process_s": 548.9,
+          "clean": true,
+          "seconds": 548.9,
+          "resolution_a": 2.65,
+          "resolution_interp_a": 2.648,
+          "box": 320,
+          "iterations_run": 10,
+          "n_iter": 10,
+          "stages_end_s": [
+            {
+              "stage": "particles loaded",
+              "end_s": 32.0,
+              "events": [
+                "[load] 153,345 rows of 153,345 images without poses, to 2.49 A, in 31.7 s"
+              ]
+            },
+            {
+              "stage": "it 1: global search at 30 A (19.9 s) + local",
+              "end_s": 60.5,
+              "align_a": 30.0,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "start search",
+                  "at_a": 30.0,
+                  "s": 19.9
+                }
+              ],
+              "events": [
+                "[load] streaming 153345 particles, box 320 -> working box 320 (1.245 A/px), spectra int8 (per-shell scales) disc |k| <= 160, 12.6 GB in pinned host RAM (square fp16 store: 31.6 GB)",
+                "[load] 1082 of 153345 particles (18s, 128 MB per s)",
+                "[load] 50905 of 153345 particles (22s, 1095 MB per s)",
+                "[load] 101034 of 153345 particles (27s, 1468 MB per s)",
+                "[load] 150078 of 153345 particles (31s, 1646 MB per s)",
+                "[load] all 153345 particles loaded in 20.9s (2 s of it waiting for the stacks to be read, 31.4 GB at 1643 MB per s)",
+                "[load] waited 20.6s for 153345 particles",
+                "[3d] reference 005_importmap_start (64 px at 4.9781 A) on the working grid (320 px at 1.2445 A), from 30.00 A",
+                "[3d] global search of 153,345 particles without poses at 30 A (5.8 deg, 45 shifts up to 30 A, the best 8 polished, box 36)",
+                "[3d] no poses: global search at 30 A (5.8 deg, 45 shifts up to 30 A, best 8 polished at 22 A) (19.9s); shift from the extraction centre median 0.0 A",
+                "[3d] annealed multi-basin marginalisation: 8 iterations ([2, 3, 4, 5, 6, 7, 8, 9]), temperatures [4.0, 3.62, 3.28, 2.97, 2.69, 2.44, 2.21, 2.0], 6 candidates, kept to the end; only if the poses are not decided at its first search, then with 14 iterations",
+                "[3d] active sets: after the first pass at the finest step each pass searches 25% of the particles first (a probe); the others follow only while the probe raises the half maps' FSC; the half maps accumulators are kept between reconstructions",
+                "[3d] per-particle scale: 5 / 50 / 95 % 0.67 / 1.00 / 1.28; its reliability k 0.00 / 0.00 / 0.00",
+                "[3d] particles it 1 of 10: align 30.00 A, step 5.75 deg, pose change median 0.00 deg (90%: 0.0), shift 1.10 A, 23% off the grid centre, pose posterior sd 0.82 steps (60.5s)"
+              ]
+            },
+            {
+              "stage": "it 2 with global search at 17 A (11.3 s) and rescue of all particles (19.2 s)",
+              "end_s": 102.2,
+              "align_a": 16.59,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "global search",
+                  "at_a": 17.0,
+                  "s": 11.3
+                },
+                {
+                  "kind": "rescue",
+                  "decided_at_a": null,
+                  "particles": 153345,
+                  "at_a": 30.0,
+                  "s": 19.2
+                }
+              ],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 3 shells up to 13.3 A (shell 30)",
+                "[3d] global search at 17 A (3.2 deg): 1.4% of particles improved, 0.9% moved to a different view (11.3s)",
+                "[3d] annealed basins at 16.6 A: in a sample of 4000 particles the median particle's best candidate holds 0.88 of its weight (T = 2; 0.86 of the way from equal weights to one pose, at least 0.2): the poses are decided - the option is off for this run (1s)",
+                "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 7163 (4.7%) fit clearly better than their pose and took the new one (28 / 55 / 71 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (19.2s; search / polish / fine done at 11 / 17 / 18s; box 56)",
+                "[3d] particles it 2 of 10: align 16.59 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.66 A, 19% off the grid centre, pose posterior sd 0.34 steps (102.2s)"
+              ]
+            },
+            {
+              "stage": "it 3",
+              "end_s": 112.8,
+              "align_a": 10.48,
+              "step_deg": 5.75,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 4 shells up to 8.8 A (shell 45)",
+                "[3d] particles it 3 of 10: align 10.48 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.65 A, 24% off the grid centre, pose posterior sd 0.17 steps (112.8s)"
+              ]
+            },
+            {
+              "stage": "it 4 with rescue of all particles (25.7 s)",
+              "end_s": 151.8,
+              "align_a": 7.11,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "rescue",
+                  "decided_at_a": null,
+                  "particles": 153345,
+                  "at_a": 30.0,
+                  "s": 25.7
+                }
+              ],
+              "events": [
+                "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 8466 (5.5%) fit clearly better than their pose and took the new one (31 / 58 / 72 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (25.7s; search / polish / fine done at 11 / 20 / 24s; box 108)",
+                "[3d] particles it 4 of 10: align 7.11 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.32 A, 11% off the grid centre, pose posterior sd 0.05 steps (151.8s)"
+              ]
+            },
+            {
+              "stage": "it 5",
+              "end_s": 172.5,
+              "align_a": 5.04,
+              "step_deg": 2.88,
+              "passes": [],
+              "events": [
+                "[3d] membrane / flexible particle check: half 1: 0 % / half 2: 0 % of the solvent mask held density without signal at 5.0 A (iteration 5; threshold 20 %, each half decides for its own reference)",
+                "[3d] particles it 5 of 10: align 5.04 A, step 2.88 deg, pose change median 2.88 deg (90%: 4.1), shift 0.32 A, 47% off the grid centre, pose posterior sd 0.26 steps (172.5s)"
+              ]
+            },
+            {
+              "stage": "it 6",
+              "end_s": 203.1,
+              "align_a": 3.65,
+              "step_deg": 1.44,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 4 shells up to 3.4 A (shell 116)",
+                "[3d] particles it 6 of 10: align 3.65 A, step 1.44 deg, pose change median 2.03 deg (90%: 2.5), shift 0.26 A, 62% off the grid centre, pose posterior sd 0.34 steps (203.1s)"
+              ]
+            },
+            {
+              "stage": "it 7",
+              "end_s": 248.6,
+              "align_a": 2.75,
+              "step_deg": 0.72,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 31 shells up to 2.5 A (shell 157)",
+                "[3d] particles it 7 of 10: align 2.75 A, step 0.72 deg, pose change median 1.02 deg (90%: 1.2), shift 0.12 A, 62% off the grid centre, pose posterior sd 0.49 steps (248.6s)"
+              ]
+            },
+            {
+              "stage": "it 8",
+              "end_s": 294.7,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 23 shells up to 2.6 A (shell 153)",
+                "[3d] particles it 8 of 10: align 2.74 A, step 0.50 deg, pose change median 0.50 deg (90%: 0.7), shift 0.05 A, 39% off the grid centre, pose posterior sd 0.61 steps (294.7s)"
+              ]
+            },
+            {
+              "stage": "it 9",
+              "end_s": 323.9,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] active sets: the kept accumulators made from 153345 particles",
+                "[3d] the alignment references agree more than their masked half maps in 22 shells up to 2.6 A (shell 153)",
+                "[3d] particles it 9 of 12: align 2.74 A, step 0.50 deg, pose change median 0.00 deg (90%: 0.0), shift 0.00 A, 9% off the grid centre, pose posterior sd 0.63 steps; active set (probe): 38912 particles searched (9% of them off the centre) (323.9s)"
+              ]
+            },
+            {
+              "stage": "it 10 (soft insertion)",
+              "end_s": 377.9,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] active sets: 38912 of 153345 particles' insertions replaced in the kept accumulators",
+                "[3d] active sets: under 15 % of the particles searched left the grid centre: the poses have converged",
+                "[3d] soft_final: the hard refinement ended after iteration 9; 1 more at step 0.5 deg with soft insertion (share 0.99 of each particle's local posterior), the last reconstruction from them",
+                "[3d] active sets: 0 of 153345 particles' insertions replaced in the kept accumulators",
+                "[3d] local regularisation: local resolution in the mask 2.9 / 3.1 / 4.1 A (5 / 50 / 95 %), 2% at the global resolution or finer, halves agree r = 0.90",
+                "[3d] the alignment references agree more than their masked half maps in 22 shells up to 2.6 A (shell 153)",
+                "[3d] soft insertion (share 0.99 of the local posterior at T = 2, at most 243 points): kept share 10 / 50 / 90 % 0.990 / 0.990 / 0.991, points 157 (rotations 25), effective points 33.7 (medians), at the cap 0.0%",
+                "[3d] per-particle scale: 5 / 50 / 95 % 0.42 / 1.00 / 1.24; its reliability k 0.93 / 0.94 / 0.95",
+                "[3d] particles it 10 of 10: align 2.74 A, step 0.50 deg, pose change median 0.03 deg (90%: 0.5), shift 0.01 A, 7% off the grid centre, pose posterior sd 0.62 steps (377.9s)"
+              ]
+            },
+            {
+              "stage": "final reconstruction + FSC",
+              "end_s": 528.0,
+              "events": [
+                "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 528.0s",
+                "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 528.0s"
+              ]
+            },
+            {
+              "stage": "sharpening, local resolution, outputs",
+              "end_s": 549.0,
+              "events": [
+                "[3d] finest step auto: 0.5 deg kept - the median pose posterior at that step was 0.63 steps wide (not below 0.4): a finer grid would resolve noise",
+                "[3d] large set (153,345 particles, large_set auto): active_set 0.25 used, 5 probe(s)"
+              ]
+            }
+          ]
+        },
+        "b153_off_r1": {
+          "job": "007_refine3d_b153_off_r1",
+          "commit": "ecf3711c91",
+          "process_s": 564.0,
+          "clean": true,
+          "seconds": 564.0,
+          "resolution_a": 2.65,
+          "resolution_interp_a": 2.648,
+          "box": 320,
+          "iterations_run": 10,
+          "n_iter": 10,
+          "stages_end_s": [
+            {
+              "stage": "particles loaded",
+              "end_s": 21.0,
+              "events": [
+                "[load] 153,345 rows of 153,345 images without poses, to 2.49 A, in 20.6 s"
+              ]
+            },
+            {
+              "stage": "it 1: global search at 30 A (24.1 s) + local",
+              "end_s": 59.4,
+              "align_a": 30.0,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "start search",
+                  "at_a": 30.0,
+                  "s": 24.1
+                }
+              ],
+              "events": [
+                "[load] streaming 153345 particles, box 320 -> working box 320 (1.245 A/px), spectra int8 (per-shell scales) disc |k| <= 160, 12.6 GB in pinned host RAM (square fp16 store: 31.6 GB)",
+                "[load] 1082 of 153345 particles (9s, 166 MB per s)",
+                "[load] 50905 of 153345 particles (13s, 1270 MB per s)",
+                "[load] 101034 of 153345 particles (17s, 1721 MB per s)",
+                "[load] 150078 of 153345 particles (20s, 1964 MB per s)",
+                "[load] all 153345 particles loaded in 16.2s (2 s of it waiting for the stacks to be read, 31.4 GB at 1949 MB per s)",
+                "[load] waited 16.3s for 153345 particles",
+                "[3d] reference 005_importmap_start (64 px at 4.9781 A) on the working grid (320 px at 1.2445 A), from 30.00 A",
+                "[3d] global search of 153,345 particles without poses at 30 A (5.8 deg, 45 shifts up to 30 A, the best 8 polished, box 36)",
+                "[3d] global search (particles without poses): 140,000 of 153,345 done, 22 s so far, ~2 s left",
+                "[3d] no poses: global search at 30 A (5.8 deg, 45 shifts up to 30 A, best 8 polished at 22 A) (24.1s); shift from the extraction centre median 0.0 A",
+                "[3d] annealed multi-basin marginalisation: 8 iterations ([2, 3, 4, 5, 6, 7, 8, 9]), temperatures [4.0, 3.62, 3.28, 2.97, 2.69, 2.44, 2.21, 2.0], 6 candidates, kept to the end; only if the poses are not decided at its first search, then with 14 iterations",
+                "[3d] per-particle scale: 5 / 50 / 95 % 0.67 / 1.00 / 1.28; its reliability k 0.00 / 0.00 / 0.00",
+                "[3d] particles it 1 of 10: align 30.00 A, step 5.75 deg, pose change median 0.00 deg (90%: 0.0), shift 1.10 A, 23% off the grid centre, pose posterior sd 0.82 steps (59.4s)"
+              ]
+            },
+            {
+              "stage": "it 2 with global search at 17 A (11.3 s) and rescue of all particles (18.6 s)",
+              "end_s": 100.6,
+              "align_a": 16.59,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "global search",
+                  "at_a": 17.0,
+                  "s": 11.3
+                },
+                {
+                  "kind": "rescue",
+                  "decided_at_a": null,
+                  "particles": 153345,
+                  "at_a": 30.0,
+                  "s": 18.6
+                }
+              ],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 3 shells up to 13.3 A (shell 30)",
+                "[3d] global search at 17 A (3.2 deg): 1.4% of particles improved, 0.9% moved to a different view (11.3s)",
+                "[3d] annealed basins at 16.6 A: in a sample of 4000 particles the median particle's best candidate holds 0.88 of its weight (T = 2; 0.86 of the way from equal weights to one pose, at least 0.2): the poses are decided - the option is off for this run (1s)",
+                "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 7164 (4.7%) fit clearly better than their pose and took the new one (28 / 55 / 71 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (18.6s; search / polish / fine done at 11 / 17 / 18s; box 56)",
+                "[3d] particles it 2 of 10: align 16.59 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.66 A, 19% off the grid centre, pose posterior sd 0.34 steps (100.6s)"
+              ]
+            },
+            {
+              "stage": "it 3",
+              "end_s": 111.5,
+              "align_a": 10.48,
+              "step_deg": 5.75,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 4 shells up to 8.8 A (shell 45)",
+                "[3d] particles it 3 of 10: align 10.48 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.65 A, 24% off the grid centre, pose posterior sd 0.17 steps (111.5s)"
+              ]
+            },
+            {
+              "stage": "it 4 with rescue of all particles (26.4 s)",
+              "end_s": 152.4,
+              "align_a": 7.11,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "rescue",
+                  "decided_at_a": null,
+                  "particles": 153345,
+                  "at_a": 30.0,
+                  "s": 26.4
+                }
+              ],
+              "events": [
+                "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 8467 (5.5%) fit clearly better than their pose and took the new one (31 / 58 / 72 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (26.4s; search / polish / fine done at 11 / 20 / 24s; box 108)",
+                "[3d] particles it 4 of 10: align 7.11 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.32 A, 11% off the grid centre, pose posterior sd 0.05 steps (152.4s)"
+              ]
+            },
+            {
+              "stage": "it 5",
+              "end_s": 174.0,
+              "align_a": 5.04,
+              "step_deg": 2.88,
+              "passes": [],
+              "events": [
+                "[3d] membrane / flexible particle check: half 1: 0 % / half 2: 0 % of the solvent mask held density without signal at 5.0 A (iteration 5; threshold 20 %, each half decides for its own reference)",
+                "[3d] particles it 5 of 10: align 5.04 A, step 2.88 deg, pose change median 2.88 deg (90%: 4.1), shift 0.32 A, 47% off the grid centre, pose posterior sd 0.26 steps (174.0s)"
+              ]
+            },
+            {
+              "stage": "it 6",
+              "end_s": 204.8,
+              "align_a": 3.65,
+              "step_deg": 1.44,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 4 shells up to 3.4 A (shell 116)",
+                "[3d] particles it 6 of 10: align 3.65 A, step 1.44 deg, pose change median 2.03 deg (90%: 2.5), shift 0.26 A, 62% off the grid centre, pose posterior sd 0.34 steps (204.8s)"
+              ]
+            },
+            {
+              "stage": "it 7",
+              "end_s": 251.4,
+              "align_a": 2.75,
+              "step_deg": 0.72,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 31 shells up to 2.5 A (shell 157)",
+                "[3d] particles it 7 of 10: align 2.75 A, step 0.72 deg, pose change median 1.02 deg (90%: 1.2), shift 0.12 A, 62% off the grid centre, pose posterior sd 0.49 steps (251.4s)"
+              ]
+            },
+            {
+              "stage": "it 8",
+              "end_s": 297.5,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 23 shells up to 2.6 A (shell 153)",
+                "[3d] particles it 8 of 10: align 2.74 A, step 0.50 deg, pose change median 0.50 deg (90%: 0.7), shift 0.05 A, 39% off the grid centre, pose posterior sd 0.61 steps (297.5s)"
+              ]
+            },
+            {
+              "stage": "it 9",
+              "end_s": 343.9,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 22 shells up to 2.6 A (shell 153)",
+                "[3d] particles it 9 of 10: align 2.74 A, step 0.50 deg, pose change median 0.03 deg (90%: 0.5), shift 0.01 A, 9% off the grid centre, pose posterior sd 0.62 steps (343.9s)"
+              ]
+            },
+            {
+              "stage": "it 10 (soft insertion)",
+              "end_s": 400.8,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] poses converged at the finest step (0.5 deg): no more iterations needed (9 of 10)",
+                "[3d] soft_final: the hard refinement ended after iteration 9; 1 more at step 0.5 deg with soft insertion (share 0.99 of each particle's local posterior), the last reconstruction from them",
+                "[3d] local regularisation: local resolution in the mask 2.9 / 3.1 / 4.1 A (5 / 50 / 95 %), 2% at the global resolution or finer, halves agree r = 0.90",
+                "[3d] the alignment references agree more than their masked half maps in 21 shells up to 2.6 A (shell 152)",
+                "[3d] soft insertion (share 0.99 of the local posterior at T = 2, at most 243 points): kept share 10 / 50 / 90 % 0.990 / 0.990 / 0.991, points 157 (rotations 25), effective points 33.4 (medians), at the cap 0.0%",
+                "[3d] per-particle scale: 5 / 50 / 95 % 0.42 / 1.00 / 1.24; its reliability k 0.93 / 0.94 / 0.95",
+                "[3d] particles it 10 of 10: align 2.74 A, step 0.50 deg, pose change median 0.00 deg (90%: 0.0), shift 0.00 A, 4% off the grid centre, pose posterior sd 0.62 steps (400.8s)"
+              ]
+            },
+            {
+              "stage": "final reconstruction + FSC",
+              "end_s": 549.7,
+              "events": [
+                "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 549.7s",
+                "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 549.7s"
+              ]
+            },
+            {
+              "stage": "sharpening, local resolution, outputs",
+              "end_s": 564.1,
+              "events": [
+                "[3d] finest step auto: 0.5 deg kept - the median pose posterior at that step was 0.62 steps wide (not below 0.4): a finer grid would resolve noise"
+              ]
+            }
+          ]
+        },
+        "b153_ls_r2": {
+          "job": "008_refine3d_b153_ls_r2",
+          "commit": "ecf3711c91",
+          "process_s": 510.6,
+          "clean": true,
+          "seconds": 510.6,
+          "resolution_a": 2.65,
+          "resolution_interp_a": 2.647,
+          "box": 320,
+          "iterations_run": 10,
+          "n_iter": 10,
+          "stages_end_s": [
+            {
+              "stage": "particles loaded",
+              "end_s": 15.0,
+              "events": [
+                "[load] 153,345 rows of 153,345 images without poses, to 2.49 A, in 15.4 s"
+              ]
+            },
+            {
+              "stage": "it 1: global search at 30 A (20.9 s) + local",
+              "end_s": 49.5,
+              "align_a": 30.0,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "start search",
+                  "at_a": 30.0,
+                  "s": 20.9
+                }
+              ],
+              "events": [
+                "[load] streaming 153345 particles, box 320 -> working box 320 (1.245 A/px), spectra int8 (per-shell scales) disc |k| <= 160, 12.6 GB in pinned host RAM (square fp16 store: 31.6 GB)",
+                "[load] 1082 of 153345 particles (4s, 558 MB per s)",
+                "[load] 50905 of 153345 particles (8s, 2277 MB per s)",
+                "[load] 101034 of 153345 particles (12s, 2442 MB per s)",
+                "[load] 150078 of 153345 particles (15s, 2594 MB per s)",
+                "[load] all 153345 particles loaded in 12.3s (2 s of it waiting for the stacks to be read, 31.4 GB at 2562 MB per s)",
+                "[load] waited 12.3s for 153345 particles",
+                "[3d] reference 005_importmap_start (64 px at 4.9781 A) on the working grid (320 px at 1.2445 A), from 30.00 A",
+                "[3d] global search of 153,345 particles without poses at 30 A (5.8 deg, 45 shifts up to 30 A, the best 8 polished, box 36)",
+                "[3d] no poses: global search at 30 A (5.8 deg, 45 shifts up to 30 A, best 8 polished at 22 A) (20.9s); shift from the extraction centre median 0.0 A",
+                "[3d] annealed multi-basin marginalisation: 8 iterations ([2, 3, 4, 5, 6, 7, 8, 9]), temperatures [4.0, 3.62, 3.28, 2.97, 2.69, 2.44, 2.21, 2.0], 6 candidates, kept to the end; only if the poses are not decided at its first search, then with 14 iterations",
+                "[3d] active sets: after the first pass at the finest step each pass searches 25% of the particles first (a probe); the others follow only while the probe raises the half maps' FSC; the half maps accumulators are kept between reconstructions",
+                "[3d] per-particle scale: 5 / 50 / 95 % 0.67 / 1.00 / 1.28; its reliability k 0.00 / 0.00 / 0.00",
+                "[3d] particles it 1 of 10: align 30.00 A, step 5.75 deg, pose change median 0.00 deg (90%: 0.0), shift 1.10 A, 23% off the grid centre, pose posterior sd 0.82 steps (49.5s)"
+              ]
+            },
+            {
+              "stage": "it 2 with global search at 17 A (10.9 s) and rescue of all particles (17.1 s)",
+              "end_s": 87.3,
+              "align_a": 16.59,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "global search",
+                  "at_a": 17.0,
+                  "s": 10.9
+                },
+                {
+                  "kind": "rescue",
+                  "decided_at_a": null,
+                  "particles": 153345,
+                  "at_a": 30.0,
+                  "s": 17.1
+                }
+              ],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 3 shells up to 13.3 A (shell 30)",
+                "[3d] global search at 17 A (3.2 deg): 1.4% of particles improved, 0.9% moved to a different view (10.9s)",
+                "[3d] annealed basins at 16.6 A: in a sample of 4000 particles the median particle's best candidate holds 0.88 of its weight (T = 2; 0.86 of the way from equal weights to one pose, at least 0.2): the poses are decided - the option is off for this run (1s)",
+                "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 7164 (4.7%) fit clearly better than their pose and took the new one (28 / 55 / 71 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (17.1s; search / polish / fine done at 10 / 15 / 16s; box 56)",
+                "[3d] particles it 2 of 10: align 16.59 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.66 A, 19% off the grid centre, pose posterior sd 0.34 steps (87.3s)"
+              ]
+            },
+            {
+              "stage": "it 3",
+              "end_s": 97.5,
+              "align_a": 10.48,
+              "step_deg": 5.75,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 4 shells up to 8.8 A (shell 45)",
+                "[3d] particles it 3 of 10: align 10.48 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.65 A, 24% off the grid centre, pose posterior sd 0.17 steps (97.5s)"
+              ]
+            },
+            {
+              "stage": "it 4 with rescue of all particles (24.8 s)",
+              "end_s": 135.0,
+              "align_a": 7.11,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "rescue",
+                  "decided_at_a": null,
+                  "particles": 153345,
+                  "at_a": 30.0,
+                  "s": 24.8
+                }
+              ],
+              "events": [
+                "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 8468 (5.5%) fit clearly better than their pose and took the new one (31 / 58 / 72 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (24.8s; search / polish / fine done at 11 / 19 / 23s; box 108)",
+                "[3d] particles it 4 of 10: align 7.11 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.32 A, 11% off the grid centre, pose posterior sd 0.05 steps (135.0s)"
+              ]
+            },
+            {
+              "stage": "it 5",
+              "end_s": 154.7,
+              "align_a": 5.04,
+              "step_deg": 2.88,
+              "passes": [],
+              "events": [
+                "[3d] membrane / flexible particle check: half 1: 0 % / half 2: 0 % of the solvent mask held density without signal at 5.0 A (iteration 5; threshold 20 %, each half decides for its own reference)",
+                "[3d] particles it 5 of 10: align 5.04 A, step 2.88 deg, pose change median 2.88 deg (90%: 4.1), shift 0.32 A, 47% off the grid centre, pose posterior sd 0.26 steps (154.7s)"
+              ]
+            },
+            {
+              "stage": "it 6",
+              "end_s": 184.0,
+              "align_a": 3.65,
+              "step_deg": 1.44,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 4 shells up to 3.4 A (shell 116)",
+                "[3d] particles it 6 of 10: align 3.65 A, step 1.44 deg, pose change median 2.03 deg (90%: 2.5), shift 0.26 A, 62% off the grid centre, pose posterior sd 0.34 steps (184.0s)"
+              ]
+            },
+            {
+              "stage": "it 7",
+              "end_s": 227.5,
+              "align_a": 2.75,
+              "step_deg": 0.72,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 31 shells up to 2.5 A (shell 157)",
+                "[3d] particles it 7 of 10: align 2.75 A, step 0.72 deg, pose change median 1.02 deg (90%: 1.2), shift 0.12 A, 62% off the grid centre, pose posterior sd 0.49 steps (227.5s)"
+              ]
+            },
+            {
+              "stage": "it 8",
+              "end_s": 272.4,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 23 shells up to 2.6 A (shell 153)",
+                "[3d] particles it 8 of 10: align 2.74 A, step 0.50 deg, pose change median 0.50 deg (90%: 0.7), shift 0.05 A, 39% off the grid centre, pose posterior sd 0.61 steps (272.4s)"
+              ]
+            },
+            {
+              "stage": "it 9",
+              "end_s": 298.7,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] active sets: the kept accumulators made from 153345 particles",
+                "[3d] the alignment references agree more than their masked half maps in 22 shells up to 2.6 A (shell 153)",
+                "[3d] particles it 9 of 12: align 2.74 A, step 0.50 deg, pose change median 0.00 deg (90%: 0.0), shift 0.00 A, 9% off the grid centre, pose posterior sd 0.63 steps; active set (probe): 38912 particles searched (9% of them off the centre) (298.7s)"
+              ]
+            },
+            {
+              "stage": "it 10 (soft insertion)",
+              "end_s": 346.8,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] active sets: 38912 of 153345 particles' insertions replaced in the kept accumulators",
+                "[3d] active sets: under 15 % of the particles searched left the grid centre: the poses have converged",
+                "[3d] soft_final: the hard refinement ended after iteration 9; 1 more at step 0.5 deg with soft insertion (share 0.99 of each particle's local posterior), the last reconstruction from them",
+                "[3d] active sets: 0 of 153345 particles' insertions replaced in the kept accumulators",
+                "[3d] local regularisation: local resolution in the mask 2.9 / 3.1 / 4.1 A (5 / 50 / 95 %), 2% at the global resolution or finer, halves agree r = 0.90",
+                "[3d] the alignment references agree more than their masked half maps in 22 shells up to 2.6 A (shell 153)",
+                "[3d] soft insertion (share 0.99 of the local posterior at T = 2, at most 243 points): kept share 10 / 50 / 90 % 0.990 / 0.990 / 0.991, points 157 (rotations 25), effective points 33.6 (medians), at the cap 0.0%",
+                "[3d] per-particle scale: 5 / 50 / 95 % 0.42 / 1.00 / 1.24; its reliability k 0.93 / 0.94 / 0.95",
+                "[3d] particles it 10 of 10: align 2.74 A, step 0.50 deg, pose change median 0.03 deg (90%: 0.5), shift 0.01 A, 7% off the grid centre, pose posterior sd 0.62 steps (346.8s)"
+              ]
+            },
+            {
+              "stage": "final reconstruction + FSC",
+              "end_s": 495.7,
+              "events": [
+                "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 495.7s",
+                "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 495.7s"
+              ]
+            },
+            {
+              "stage": "sharpening, local resolution, outputs",
+              "end_s": 510.7,
+              "events": [
+                "[3d] finest step auto: 0.5 deg kept - the median pose posterior at that step was 0.63 steps wide (not below 0.4): a finer grid would resolve noise",
+                "[3d] large set (153,345 particles, large_set auto): active_set 0.25 used, 5 probe(s)"
+              ]
+            }
+          ]
+        },
+        "b153_off_r2": {
+          "job": "009_refine3d_b153_off_r2",
+          "commit": "ecf3711c91",
+          "process_s": 549.6,
+          "clean": true,
+          "seconds": 549.6,
+          "resolution_a": 2.65,
+          "resolution_interp_a": 2.649,
+          "box": 320,
+          "iterations_run": 10,
+          "n_iter": 10,
+          "stages_end_s": [
+            {
+              "stage": "particles loaded",
+              "end_s": 20.0,
+              "events": [
+                "[load] 153,345 rows of 153,345 images without poses, to 2.49 A, in 19.5 s"
+              ]
+            },
+            {
+              "stage": "it 1: global search at 30 A (22.8 s) + local",
+              "end_s": 55.8,
+              "align_a": 30.0,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "start search",
+                  "at_a": 30.0,
+                  "s": 22.8
+                }
+              ],
+              "events": [
+                "[load] streaming 153345 particles, box 320 -> working box 320 (1.245 A/px), spectra int8 (per-shell scales) disc |k| <= 160, 12.6 GB in pinned host RAM (square fp16 store: 31.6 GB)",
+                "[load] 1082 of 153345 particles (8s, 148 MB per s)",
+                "[load] 50905 of 153345 particles (12s, 1311 MB per s)",
+                "[load] 101034 of 153345 particles (16s, 1730 MB per s)",
+                "[load] 150078 of 153345 particles (19s, 1991 MB per s)",
+                "[load] all 153345 particles loaded in 15.9s (2 s of it waiting for the stacks to be read, 31.4 GB at 1978 MB per s)",
+                "[load] waited 16.0s for 153345 particles",
+                "[3d] reference 005_importmap_start (64 px at 4.9781 A) on the working grid (320 px at 1.2445 A), from 30.00 A",
+                "[3d] global search of 153,345 particles without poses at 30 A (5.8 deg, 45 shifts up to 30 A, the best 8 polished, box 36)",
+                "[3d] global search (particles without poses): 140,000 of 153,345 done, 21 s so far, ~2 s left",
+                "[3d] no poses: global search at 30 A (5.8 deg, 45 shifts up to 30 A, best 8 polished at 22 A) (22.8s); shift from the extraction centre median 0.0 A",
+                "[3d] annealed multi-basin marginalisation: 8 iterations ([2, 3, 4, 5, 6, 7, 8, 9]), temperatures [4.0, 3.62, 3.28, 2.97, 2.69, 2.44, 2.21, 2.0], 6 candidates, kept to the end; only if the poses are not decided at its first search, then with 14 iterations",
+                "[3d] per-particle scale: 5 / 50 / 95 % 0.67 / 1.00 / 1.28; its reliability k 0.00 / 0.00 / 0.00",
+                "[3d] particles it 1 of 10: align 30.00 A, step 5.75 deg, pose change median 0.00 deg (90%: 0.0), shift 1.10 A, 23% off the grid centre, pose posterior sd 0.82 steps (55.8s)"
+              ]
+            },
+            {
+              "stage": "it 2 with global search at 17 A (11.2 s) and rescue of all particles (18.4 s)",
+              "end_s": 95.3,
+              "align_a": 16.59,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "global search",
+                  "at_a": 17.0,
+                  "s": 11.2
+                },
+                {
+                  "kind": "rescue",
+                  "decided_at_a": null,
+                  "particles": 153345,
+                  "at_a": 30.0,
+                  "s": 18.4
+                }
+              ],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 3 shells up to 13.3 A (shell 30)",
+                "[3d] global search at 17 A (3.2 deg): 1.4% of particles improved, 0.9% moved to a different view (11.2s)",
+                "[3d] annealed basins at 16.6 A: in a sample of 4000 particles the median particle's best candidate holds 0.88 of its weight (T = 2; 0.86 of the way from equal weights to one pose, at least 0.2): the poses are decided - the option is off for this run (1s)",
+                "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 7163 (4.7%) fit clearly better than their pose and took the new one (28 / 55 / 71 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (18.4s; search / polish / fine done at 11 / 17 / 18s; box 56)",
+                "[3d] particles it 2 of 10: align 16.59 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.66 A, 19% off the grid centre, pose posterior sd 0.34 steps (95.3s)"
+              ]
+            },
+            {
+              "stage": "it 3",
+              "end_s": 104.9,
+              "align_a": 10.48,
+              "step_deg": 5.75,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 4 shells up to 8.8 A (shell 45)",
+                "[3d] particles it 3 of 10: align 10.48 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.65 A, 24% off the grid centre, pose posterior sd 0.17 steps (104.9s)"
+              ]
+            },
+            {
+              "stage": "it 4 with rescue of all particles (25.6 s)",
+              "end_s": 144.2,
+              "align_a": 7.11,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "rescue",
+                  "decided_at_a": null,
+                  "particles": 153345,
+                  "at_a": 30.0,
+                  "s": 25.6
+                }
+              ],
+              "events": [
+                "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 8466 (5.5%) fit clearly better than their pose and took the new one (31 / 58 / 72 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (25.6s; search / polish / fine done at 11 / 20 / 24s; box 108)",
+                "[3d] particles it 4 of 10: align 7.11 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.32 A, 11% off the grid centre, pose posterior sd 0.05 steps (144.2s)"
+              ]
+            },
+            {
+              "stage": "it 5",
+              "end_s": 164.4,
+              "align_a": 5.04,
+              "step_deg": 2.88,
+              "passes": [],
+              "events": [
+                "[3d] membrane / flexible particle check: half 1: 0 % / half 2: 0 % of the solvent mask held density without signal at 5.0 A (iteration 5; threshold 20 %, each half decides for its own reference)",
+                "[3d] particles it 5 of 10: align 5.04 A, step 2.88 deg, pose change median 2.88 deg (90%: 4.1), shift 0.32 A, 47% off the grid centre, pose posterior sd 0.26 steps (164.4s)"
+              ]
+            },
+            {
+              "stage": "it 6",
+              "end_s": 194.3,
+              "align_a": 3.65,
+              "step_deg": 1.44,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 4 shells up to 3.4 A (shell 116)",
+                "[3d] particles it 6 of 10: align 3.65 A, step 1.44 deg, pose change median 2.03 deg (90%: 2.5), shift 0.26 A, 62% off the grid centre, pose posterior sd 0.34 steps (194.3s)"
+              ]
+            },
+            {
+              "stage": "it 7",
+              "end_s": 238.9,
+              "align_a": 2.75,
+              "step_deg": 0.72,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 31 shells up to 2.5 A (shell 157)",
+                "[3d] particles it 7 of 10: align 2.75 A, step 0.72 deg, pose change median 1.02 deg (90%: 1.2), shift 0.12 A, 62% off the grid centre, pose posterior sd 0.49 steps (238.9s)"
+              ]
+            },
+            {
+              "stage": "it 8",
+              "end_s": 283.8,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 23 shells up to 2.6 A (shell 153)",
+                "[3d] particles it 8 of 10: align 2.74 A, step 0.50 deg, pose change median 0.50 deg (90%: 0.7), shift 0.05 A, 39% off the grid centre, pose posterior sd 0.61 steps (283.8s)"
+              ]
+            },
+            {
+              "stage": "it 9",
+              "end_s": 329.3,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 22 shells up to 2.6 A (shell 153)",
+                "[3d] particles it 9 of 10: align 2.74 A, step 0.50 deg, pose change median 0.03 deg (90%: 0.5), shift 0.01 A, 9% off the grid centre, pose posterior sd 0.62 steps (329.3s)"
+              ]
+            },
+            {
+              "stage": "it 10 (soft insertion)",
+              "end_s": 387.0,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] poses converged at the finest step (0.5 deg): no more iterations needed (9 of 10)",
+                "[3d] soft_final: the hard refinement ended after iteration 9; 1 more at step 0.5 deg with soft insertion (share 0.99 of each particle's local posterior), the last reconstruction from them",
+                "[3d] local regularisation: local resolution in the mask 2.9 / 3.1 / 4.1 A (5 / 50 / 95 %), 2% at the global resolution or finer, halves agree r = 0.90",
+                "[3d] the alignment references agree more than their masked half maps in 21 shells up to 2.6 A (shell 152)",
+                "[3d] soft insertion (share 0.99 of the local posterior at T = 2, at most 243 points): kept share 10 / 50 / 90 % 0.990 / 0.990 / 0.991, points 157 (rotations 25), effective points 33.4 (medians), at the cap 0.0%",
+                "[3d] per-particle scale: 5 / 50 / 95 % 0.42 / 1.00 / 1.24; its reliability k 0.93 / 0.94 / 0.95",
+                "[3d] particles it 10 of 10: align 2.74 A, step 0.50 deg, pose change median 0.00 deg (90%: 0.0), shift 0.00 A, 4% off the grid centre, pose posterior sd 0.62 steps (387.0s)"
+              ]
+            },
+            {
+              "stage": "final reconstruction + FSC",
+              "end_s": 536.0,
+              "events": [
+                "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 536.0s",
+                "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 536.0s"
+              ]
+            },
+            {
+              "stage": "sharpening, local resolution, outputs",
+              "end_s": 549.6,
+              "events": [
+                "[3d] finest step auto: 0.5 deg kept - the median pose posterior at that step was 0.62 steps wide (not below 0.4): a finer grid would resolve noise"
+              ]
+            }
+          ]
+        },
+        "b153_ls_r3": {
+          "job": "010_refine3d_b153_ls_r3",
+          "commit": "ecf3711c91",
+          "process_s": 524.0,
+          "clean": true,
+          "seconds": 524.0,
+          "resolution_a": 2.65,
+          "resolution_interp_a": 2.648,
+          "box": 320,
+          "iterations_run": 10,
+          "n_iter": 10,
+          "stages_end_s": [
+            {
+              "stage": "particles loaded",
+              "end_s": 15.0,
+              "events": [
+                "[load] 153,345 rows of 153,345 images without poses, to 2.49 A, in 14.2 s"
+              ]
+            },
+            {
+              "stage": "it 1: global search at 30 A (21.2 s) + local",
+              "end_s": 50.9,
+              "align_a": 30.0,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "start search",
+                  "at_a": 30.0,
+                  "s": 21.2
+                }
+              ],
+              "events": [
+                "[load] streaming 153345 particles, box 320 -> working box 320 (1.245 A/px), spectra int8 (per-shell scales) disc |k| <= 160, 12.6 GB in pinned host RAM (square fp16 store: 31.6 GB)",
+                "[load] 1082 of 153345 particles (4s, 1684 MB per s)",
+                "[load] 50905 of 153345 particles (7s, 2776 MB per s)",
+                "[load] 101034 of 153345 particles (11s, 2871 MB per s)",
+                "[load] 150078 of 153345 particles (14s, 2914 MB per s)",
+                "[load] all 153345 particles loaded in 10.9s (2 s of it waiting for the stacks to be read, 31.4 GB at 2886 MB per s)",
+                "[load] waited 11.0s for 153345 particles",
+                "[3d] reference 005_importmap_start (64 px at 4.9781 A) on the working grid (320 px at 1.2445 A), from 30.00 A",
+                "[3d] global search of 153,345 particles without poses at 30 A (5.8 deg, 45 shifts up to 30 A, the best 8 polished, box 36)",
+                "[3d] no poses: global search at 30 A (5.8 deg, 45 shifts up to 30 A, best 8 polished at 22 A) (21.2s); shift from the extraction centre median 0.0 A",
+                "[3d] annealed multi-basin marginalisation: 8 iterations ([2, 3, 4, 5, 6, 7, 8, 9]), temperatures [4.0, 3.62, 3.28, 2.97, 2.69, 2.44, 2.21, 2.0], 6 candidates, kept to the end; only if the poses are not decided at its first search, then with 14 iterations",
+                "[3d] active sets: after the first pass at the finest step each pass searches 25% of the particles first (a probe); the others follow only while the probe raises the half maps' FSC; the half maps accumulators are kept between reconstructions",
+                "[3d] per-particle scale: 5 / 50 / 95 % 0.67 / 1.00 / 1.28; its reliability k 0.00 / 0.00 / 0.00",
+                "[3d] particles it 1 of 10: align 30.00 A, step 5.75 deg, pose change median 0.00 deg (90%: 0.0), shift 1.10 A, 23% off the grid centre, pose posterior sd 0.82 steps (50.9s)"
+              ]
+            },
+            {
+              "stage": "it 2 with global search at 17 A (11.1 s) and rescue of all particles (17.1 s)",
+              "end_s": 89.1,
+              "align_a": 16.59,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "global search",
+                  "at_a": 17.0,
+                  "s": 11.1
+                },
+                {
+                  "kind": "rescue",
+                  "decided_at_a": null,
+                  "particles": 153345,
+                  "at_a": 30.0,
+                  "s": 17.1
+                }
+              ],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 3 shells up to 13.3 A (shell 30)",
+                "[3d] global search at 17 A (3.2 deg): 1.4% of particles improved, 0.9% moved to a different view (11.1s)",
+                "[3d] annealed basins at 16.6 A: in a sample of 4000 particles the median particle's best candidate holds 0.88 of its weight (T = 2; 0.86 of the way from equal weights to one pose, at least 0.2): the poses are decided - the option is off for this run (1s)",
+                "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 7164 (4.7%) fit clearly better than their pose and took the new one (28 / 55 / 71 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (17.1s; search / polish / fine done at 10 / 15 / 17s; box 56)",
+                "[3d] particles it 2 of 10: align 16.59 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.66 A, 19% off the grid centre, pose posterior sd 0.34 steps (89.1s)"
+              ]
+            },
+            {
+              "stage": "it 3",
+              "end_s": 98.6,
+              "align_a": 10.48,
+              "step_deg": 5.75,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 4 shells up to 8.8 A (shell 45)",
+                "[3d] particles it 3 of 10: align 10.48 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.65 A, 24% off the grid centre, pose posterior sd 0.17 steps (98.6s)"
+              ]
+            },
+            {
+              "stage": "it 4 with rescue of all particles (24.4 s)",
+              "end_s": 135.3,
+              "align_a": 7.11,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "rescue",
+                  "decided_at_a": null,
+                  "particles": 153345,
+                  "at_a": 30.0,
+                  "s": 24.4
+                }
+              ],
+              "events": [
+                "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 8468 (5.5%) fit clearly better than their pose and took the new one (31 / 58 / 72 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (24.4s; search / polish / fine done at 11 / 19 / 23s; box 108)",
+                "[3d] particles it 4 of 10: align 7.11 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.32 A, 11% off the grid centre, pose posterior sd 0.05 steps (135.3s)"
+              ]
+            },
+            {
+              "stage": "it 5",
+              "end_s": 154.9,
+              "align_a": 5.04,
+              "step_deg": 2.88,
+              "passes": [],
+              "events": [
+                "[3d] membrane / flexible particle check: half 1: 0 % / half 2: 0 % of the solvent mask held density without signal at 5.0 A (iteration 5; threshold 20 %, each half decides for its own reference)",
+                "[3d] particles it 5 of 10: align 5.04 A, step 2.88 deg, pose change median 2.88 deg (90%: 4.1), shift 0.32 A, 47% off the grid centre, pose posterior sd 0.26 steps (154.9s)"
+              ]
+            },
+            {
+              "stage": "it 6",
+              "end_s": 185.0,
+              "align_a": 3.65,
+              "step_deg": 1.44,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 4 shells up to 3.4 A (shell 116)",
+                "[3d] particles it 6 of 10: align 3.65 A, step 1.44 deg, pose change median 2.03 deg (90%: 2.5), shift 0.26 A, 62% off the grid centre, pose posterior sd 0.34 steps (185.0s)"
+              ]
+            },
+            {
+              "stage": "it 7",
+              "end_s": 231.0,
+              "align_a": 2.75,
+              "step_deg": 0.72,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 31 shells up to 2.5 A (shell 157)",
+                "[3d] particles it 7 of 10: align 2.75 A, step 0.72 deg, pose change median 1.02 deg (90%: 1.2), shift 0.12 A, 62% off the grid centre, pose posterior sd 0.49 steps (231.0s)"
+              ]
+            },
+            {
+              "stage": "it 8",
+              "end_s": 276.5,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 23 shells up to 2.6 A (shell 153)",
+                "[3d] particles it 8 of 10: align 2.74 A, step 0.50 deg, pose change median 0.50 deg (90%: 0.7), shift 0.05 A, 39% off the grid centre, pose posterior sd 0.61 steps (276.5s)"
+              ]
+            },
+            {
+              "stage": "it 9",
+              "end_s": 303.8,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] active sets: the kept accumulators made from 153345 particles",
+                "[3d] the alignment references agree more than their masked half maps in 22 shells up to 2.6 A (shell 153)",
+                "[3d] particles it 9 of 12: align 2.74 A, step 0.50 deg, pose change median 0.00 deg (90%: 0.0), shift 0.00 A, 9% off the grid centre, pose posterior sd 0.63 steps; active set (probe): 38912 particles searched (9% of them off the centre) (303.8s)"
+              ]
+            },
+            {
+              "stage": "it 10 (soft insertion)",
+              "end_s": 354.9,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] active sets: 38912 of 153345 particles' insertions replaced in the kept accumulators",
+                "[3d] active sets: under 15 % of the particles searched left the grid centre: the poses have converged",
+                "[3d] soft_final: the hard refinement ended after iteration 9; 1 more at step 0.5 deg with soft insertion (share 0.99 of each particle's local posterior), the last reconstruction from them",
+                "[3d] active sets: 0 of 153345 particles' insertions replaced in the kept accumulators",
+                "[3d] local regularisation: local resolution in the mask 2.9 / 3.1 / 4.1 A (5 / 50 / 95 %), 2% at the global resolution or finer, halves agree r = 0.90",
+                "[3d] the alignment references agree more than their masked half maps in 22 shells up to 2.6 A (shell 153)",
+                "[3d] soft insertion (share 0.99 of the local posterior at T = 2, at most 243 points): kept share 10 / 50 / 90 % 0.990 / 0.990 / 0.991, points 157 (rotations 25), effective points 33.6 (medians), at the cap 0.0%",
+                "[3d] per-particle scale: 5 / 50 / 95 % 0.42 / 1.00 / 1.24; its reliability k 0.93 / 0.94 / 0.95",
+                "[3d] particles it 10 of 10: align 2.74 A, step 0.50 deg, pose change median 0.03 deg (90%: 0.5), shift 0.01 A, 7% off the grid centre, pose posterior sd 0.62 steps (354.9s)"
+              ]
+            },
+            {
+              "stage": "final reconstruction + FSC",
+              "end_s": 504.9,
+              "events": [
+                "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 504.9s",
+                "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 504.9s"
+              ]
+            },
+            {
+              "stage": "sharpening, local resolution, outputs",
+              "end_s": 524.2,
+              "events": [
+                "[3d] finest step auto: 0.5 deg kept - the median pose posterior at that step was 0.63 steps wide (not below 0.4): a finer grid would resolve noise",
+                "[3d] large set (153,345 particles, large_set auto): active_set 0.25 used, 5 probe(s)"
+              ]
+            }
+          ]
+        },
+        "b153_off_r3": {
+          "job": "011_refine3d_b153_off_r3",
+          "commit": "ecf3711c91",
+          "process_s": 570.1,
+          "clean": true,
+          "seconds": 570.1,
+          "resolution_a": 2.65,
+          "resolution_interp_a": 2.648,
+          "box": 320,
+          "iterations_run": 10,
+          "n_iter": 10,
+          "stages_end_s": [
+            {
+              "stage": "particles loaded",
+              "end_s": 23.0,
+              "events": [
+                "[load] 153,345 rows of 153,345 images without poses, to 2.49 A, in 22.9 s"
+              ]
+            },
+            {
+              "stage": "it 1: global search at 30 A (21.7 s) + local",
+              "end_s": 59.5,
+              "align_a": 30.0,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "start search",
+                  "at_a": 30.0,
+                  "s": 21.7
+                }
+              ],
+              "events": [
+                "[load] streaming 153345 particles, box 320 -> working box 320 (1.245 A/px), spectra int8 (per-shell scales) disc |k| <= 160, 12.6 GB in pinned host RAM (square fp16 store: 31.6 GB)",
+                "[load] 1082 of 153345 particles (8s, 224 MB per s)",
+                "[load] 50905 of 153345 particles (12s, 1364 MB per s)",
+                "[load] 101034 of 153345 particles (17s, 1631 MB per s)",
+                "[load] 150078 of 153345 particles (23s, 1701 MB per s)",
+                "[load] all 153345 particles loaded in 18.6s (3 s of it waiting for the stacks to be read, 31.4 GB at 1695 MB per s)",
+                "[load] waited 18.6s for 153345 particles",
+                "[3d] reference 005_importmap_start (64 px at 4.9781 A) on the working grid (320 px at 1.2445 A), from 30.00 A",
+                "[3d] global search of 153,345 particles without poses at 30 A (5.8 deg, 45 shifts up to 30 A, the best 8 polished, box 36)",
+                "[3d] no poses: global search at 30 A (5.8 deg, 45 shifts up to 30 A, best 8 polished at 22 A) (21.7s); shift from the extraction centre median 0.0 A",
+                "[3d] annealed multi-basin marginalisation: 8 iterations ([2, 3, 4, 5, 6, 7, 8, 9]), temperatures [4.0, 3.62, 3.28, 2.97, 2.69, 2.44, 2.21, 2.0], 6 candidates, kept to the end; only if the poses are not decided at its first search, then with 14 iterations",
+                "[3d] per-particle scale: 5 / 50 / 95 % 0.67 / 1.00 / 1.28; its reliability k 0.00 / 0.00 / 0.00",
+                "[3d] particles it 1 of 10: align 30.00 A, step 5.75 deg, pose change median 0.00 deg (90%: 0.0), shift 1.10 A, 23% off the grid centre, pose posterior sd 0.82 steps (59.5s)"
+              ]
+            },
+            {
+              "stage": "it 2 with global search at 17 A (11.5 s) and rescue of all particles (18.5 s)",
+              "end_s": 101.0,
+              "align_a": 16.59,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "global search",
+                  "at_a": 17.0,
+                  "s": 11.5
+                },
+                {
+                  "kind": "rescue",
+                  "decided_at_a": null,
+                  "particles": 153345,
+                  "at_a": 30.0,
+                  "s": 18.5
+                }
+              ],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 3 shells up to 13.3 A (shell 30)",
+                "[3d] global search at 17 A (3.2 deg): 1.4% of particles improved, 0.9% moved to a different view (11.5s)",
+                "[3d] annealed basins at 16.6 A: in a sample of 4000 particles the median particle's best candidate holds 0.88 of its weight (T = 2; 0.86 of the way from equal weights to one pose, at least 0.2): the poses are decided - the option is off for this run (1s)",
+                "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 7164 (4.7%) fit clearly better than their pose and took the new one (28 / 55 / 71 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (18.5s; search / polish / fine done at 11 / 17 / 18s; box 56)",
+                "[3d] particles it 2 of 10: align 16.59 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.66 A, 19% off the grid centre, pose posterior sd 0.34 steps (101.0s)"
+              ]
+            },
+            {
+              "stage": "it 3",
+              "end_s": 111.8,
+              "align_a": 10.48,
+              "step_deg": 5.75,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 4 shells up to 8.8 A (shell 45)",
+                "[3d] particles it 3 of 10: align 10.48 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.65 A, 24% off the grid centre, pose posterior sd 0.17 steps (111.8s)"
+              ]
+            },
+            {
+              "stage": "it 4 with rescue of all particles (26.4 s)",
+              "end_s": 152.8,
+              "align_a": 7.11,
+              "step_deg": 5.75,
+              "passes": [
+                {
+                  "kind": "rescue",
+                  "decided_at_a": null,
+                  "particles": 153345,
+                  "at_a": 30.0,
+                  "s": 26.4
+                }
+              ],
+              "events": [
+                "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 8467 (5.5%) fit clearly better than their pose and took the new one (31 / 58 / 72 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (26.4s; search / polish / fine done at 11 / 20 / 24s; box 108)",
+                "[3d] particles it 4 of 10: align 7.11 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.32 A, 11% off the grid centre, pose posterior sd 0.05 steps (152.8s)"
+              ]
+            },
+            {
+              "stage": "it 5",
+              "end_s": 174.3,
+              "align_a": 5.04,
+              "step_deg": 2.88,
+              "passes": [],
+              "events": [
+                "[3d] membrane / flexible particle check: half 1: 0 % / half 2: 0 % of the solvent mask held density without signal at 5.0 A (iteration 5; threshold 20 %, each half decides for its own reference)",
+                "[3d] particles it 5 of 10: align 5.04 A, step 2.88 deg, pose change median 2.88 deg (90%: 4.1), shift 0.32 A, 47% off the grid centre, pose posterior sd 0.26 steps (174.3s)"
+              ]
+            },
+            {
+              "stage": "it 6",
+              "end_s": 205.9,
+              "align_a": 3.65,
+              "step_deg": 1.44,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 12 shells up to 3.1 A (shell 127)",
+                "[3d] particles it 6 of 10: align 3.65 A, step 1.44 deg, pose change median 2.03 deg (90%: 2.5), shift 0.26 A, 62% off the grid centre, pose posterior sd 0.34 steps (205.9s)"
+              ]
+            },
+            {
+              "stage": "it 7",
+              "end_s": 251.3,
+              "align_a": 2.75,
+              "step_deg": 0.72,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 30 shells up to 2.5 A (shell 157)",
+                "[3d] particles it 7 of 10: align 2.75 A, step 0.72 deg, pose change median 1.02 deg (90%: 1.2), shift 0.12 A, 62% off the grid centre, pose posterior sd 0.49 steps (251.3s)"
+              ]
+            },
+            {
+              "stage": "it 8",
+              "end_s": 297.5,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 23 shells up to 2.6 A (shell 153)",
+                "[3d] particles it 8 of 10: align 2.74 A, step 0.50 deg, pose change median 0.50 deg (90%: 0.7), shift 0.05 A, 39% off the grid centre, pose posterior sd 0.61 steps (297.5s)"
+              ]
+            },
+            {
+              "stage": "it 9",
+              "end_s": 344.8,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] the alignment references agree more than their masked half maps in 22 shells up to 2.6 A (shell 153)",
+                "[3d] particles it 9 of 10: align 2.74 A, step 0.50 deg, pose change median 0.03 deg (90%: 0.5), shift 0.01 A, 9% off the grid centre, pose posterior sd 0.62 steps (344.8s)"
+              ]
+            },
+            {
+              "stage": "it 10 (soft insertion)",
+              "end_s": 405.1,
+              "align_a": 2.74,
+              "step_deg": 0.5,
+              "passes": [],
+              "events": [
+                "[3d] poses converged at the finest step (0.5 deg): no more iterations needed (9 of 10)",
+                "[3d] soft_final: the hard refinement ended after iteration 9; 1 more at step 0.5 deg with soft insertion (share 0.99 of each particle's local posterior), the last reconstruction from them",
+                "[3d] local regularisation: local resolution in the mask 2.9 / 3.1 / 4.1 A (5 / 50 / 95 %), 2% at the global resolution or finer, halves agree r = 0.90",
+                "[3d] the alignment references agree more than their masked half maps in 21 shells up to 2.6 A (shell 152)",
+                "[3d] soft insertion (share 0.99 of the local posterior at T = 2, at most 243 points): kept share 10 / 50 / 90 % 0.990 / 0.990 / 0.991, points 157 (rotations 25), effective points 33.4 (medians), at the cap 0.0%",
+                "[3d] per-particle scale: 5 / 50 / 95 % 0.42 / 1.00 / 1.24; its reliability k 0.93 / 0.94 / 0.95",
+                "[3d] particles it 10 of 10: align 2.74 A, step 0.50 deg, pose change median 0.00 deg (90%: 0.0), shift 0.00 A, 4% off the grid centre, pose posterior sd 0.62 steps (405.1s)"
+              ]
+            },
+            {
+              "stage": "final reconstruction + FSC",
+              "end_s": 554.3,
+              "events": [
+                "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 554.3s",
+                "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 554.3s"
+              ]
+            },
+            {
+              "stage": "sharpening, local resolution, outputs",
+              "end_s": 570.2,
+              "events": [
+                "[3d] finest step auto: 0.5 deg kept - the median pose posterior at that step was 0.62 steps wide (not below 0.4): a finer grid would resolve noise"
+              ]
+            }
+          ]
+        }
+      },
+      "celeris_153k": {
+        "job": "010_refine3d_b153_ls_r3",
+        "commit": "ecf3711c91",
+        "process_s": 524.0,
+        "clean": true,
+        "seconds": 524.0,
+        "resolution_a": 2.65,
+        "resolution_interp_a": 2.648,
+        "box": 320,
+        "iterations_run": 10,
+        "n_iter": 10,
+        "stages_end_s": [
+          {
+            "stage": "particles loaded",
+            "end_s": 15.0,
+            "events": [
+              "[load] 153,345 rows of 153,345 images without poses, to 2.49 A, in 14.2 s"
+            ]
+          },
+          {
+            "stage": "it 1: global search at 30 A (21.2 s) + local",
+            "end_s": 50.9,
+            "align_a": 30.0,
+            "step_deg": 5.75,
+            "passes": [
+              {
+                "kind": "start search",
+                "at_a": 30.0,
+                "s": 21.2
+              }
+            ],
+            "events": [
+              "[load] streaming 153345 particles, box 320 -> working box 320 (1.245 A/px), spectra int8 (per-shell scales) disc |k| <= 160, 12.6 GB in pinned host RAM (square fp16 store: 31.6 GB)",
+              "[load] 1082 of 153345 particles (4s, 1684 MB per s)",
+              "[load] 50905 of 153345 particles (7s, 2776 MB per s)",
+              "[load] 101034 of 153345 particles (11s, 2871 MB per s)",
+              "[load] 150078 of 153345 particles (14s, 2914 MB per s)",
+              "[load] all 153345 particles loaded in 10.9s (2 s of it waiting for the stacks to be read, 31.4 GB at 2886 MB per s)",
+              "[load] waited 11.0s for 153345 particles",
+              "[3d] reference 005_importmap_start (64 px at 4.9781 A) on the working grid (320 px at 1.2445 A), from 30.00 A",
+              "[3d] global search of 153,345 particles without poses at 30 A (5.8 deg, 45 shifts up to 30 A, the best 8 polished, box 36)",
+              "[3d] no poses: global search at 30 A (5.8 deg, 45 shifts up to 30 A, best 8 polished at 22 A) (21.2s); shift from the extraction centre median 0.0 A",
+              "[3d] annealed multi-basin marginalisation: 8 iterations ([2, 3, 4, 5, 6, 7, 8, 9]), temperatures [4.0, 3.62, 3.28, 2.97, 2.69, 2.44, 2.21, 2.0], 6 candidates, kept to the end; only if the poses are not decided at its first search, then with 14 iterations",
+              "[3d] active sets: after the first pass at the finest step each pass searches 25% of the particles first (a probe); the others follow only while the probe raises the half maps' FSC; the half maps accumulators are kept between reconstructions",
+              "[3d] per-particle scale: 5 / 50 / 95 % 0.67 / 1.00 / 1.28; its reliability k 0.00 / 0.00 / 0.00",
+              "[3d] particles it 1 of 10: align 30.00 A, step 5.75 deg, pose change median 0.00 deg (90%: 0.0), shift 1.10 A, 23% off the grid centre, pose posterior sd 0.82 steps (50.9s)"
+            ]
+          },
+          {
+            "stage": "it 2 with global search at 17 A (11.1 s) and rescue of all particles (17.1 s)",
+            "end_s": 89.1,
+            "align_a": 16.59,
+            "step_deg": 5.75,
+            "passes": [
+              {
+                "kind": "global search",
+                "at_a": 17.0,
+                "s": 11.1
+              },
+              {
+                "kind": "rescue",
+                "decided_at_a": null,
+                "particles": 153345,
+                "at_a": 30.0,
+                "s": 17.1
+              }
+            ],
+            "events": [
+              "[3d] the alignment references agree more than their masked half maps in 3 shells up to 13.3 A (shell 30)",
+              "[3d] global search at 17 A (3.2 deg): 1.4% of particles improved, 0.9% moved to a different view (11.1s)",
+              "[3d] annealed basins at 16.6 A: in a sample of 4000 particles the median particle's best candidate holds 0.88 of its weight (T = 2; 0.86 of the way from equal weights to one pose, at least 0.2): the poses are decided - the option is off for this run (1s)",
+              "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 7164 (4.7%) fit clearly better than their pose and took the new one (28 / 55 / 71 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (17.1s; search / polish / fine done at 10 / 15 / 17s; box 56)",
+              "[3d] particles it 2 of 10: align 16.59 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.66 A, 19% off the grid centre, pose posterior sd 0.34 steps (89.1s)"
+            ]
+          },
+          {
+            "stage": "it 3",
+            "end_s": 98.6,
+            "align_a": 10.48,
+            "step_deg": 5.75,
+            "passes": [],
+            "events": [
+              "[3d] the alignment references agree more than their masked half maps in 4 shells up to 8.8 A (shell 45)",
+              "[3d] particles it 3 of 10: align 10.48 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.65 A, 24% off the grid centre, pose posterior sd 0.17 steps (98.6s)"
+            ]
+          },
+          {
+            "stage": "it 4 with rescue of all particles (24.4 s)",
+            "end_s": 135.3,
+            "align_a": 7.11,
+            "step_deg": 5.75,
+            "passes": [
+              {
+                "kind": "rescue",
+                "decided_at_a": null,
+                "particles": 153345,
+                "at_a": 30.0,
+                "s": 24.4
+              }
+            ],
+            "events": [
+              "[3d] rescue: all 153345 particles screened over all orientations at 30 A with shifts +-30 A, best 16 polished; 8468 (5.5%) fit clearly better than their pose and took the new one (31 / 58 / 72 % of them among the worst-fitting 10 / 30 / 50 %), the rest kept theirs (24.4s; search / polish / fine done at 11 / 19 / 23s; box 108)",
+              "[3d] particles it 4 of 10: align 7.11 A, step 5.75 deg, pose change median 0.00 deg (90%: 5.8), shift 0.32 A, 11% off the grid centre, pose posterior sd 0.05 steps (135.3s)"
+            ]
+          },
+          {
+            "stage": "it 5",
+            "end_s": 154.9,
+            "align_a": 5.04,
+            "step_deg": 2.88,
+            "passes": [],
+            "events": [
+              "[3d] membrane / flexible particle check: half 1: 0 % / half 2: 0 % of the solvent mask held density without signal at 5.0 A (iteration 5; threshold 20 %, each half decides for its own reference)",
+              "[3d] particles it 5 of 10: align 5.04 A, step 2.88 deg, pose change median 2.88 deg (90%: 4.1), shift 0.32 A, 47% off the grid centre, pose posterior sd 0.26 steps (154.9s)"
+            ]
+          },
+          {
+            "stage": "it 6",
+            "end_s": 185.0,
+            "align_a": 3.65,
+            "step_deg": 1.44,
+            "passes": [],
+            "events": [
+              "[3d] the alignment references agree more than their masked half maps in 4 shells up to 3.4 A (shell 116)",
+              "[3d] particles it 6 of 10: align 3.65 A, step 1.44 deg, pose change median 2.03 deg (90%: 2.5), shift 0.26 A, 62% off the grid centre, pose posterior sd 0.34 steps (185.0s)"
+            ]
+          },
+          {
+            "stage": "it 7",
+            "end_s": 231.0,
+            "align_a": 2.75,
+            "step_deg": 0.72,
+            "passes": [],
+            "events": [
+              "[3d] the alignment references agree more than their masked half maps in 31 shells up to 2.5 A (shell 157)",
+              "[3d] particles it 7 of 10: align 2.75 A, step 0.72 deg, pose change median 1.02 deg (90%: 1.2), shift 0.12 A, 62% off the grid centre, pose posterior sd 0.49 steps (231.0s)"
+            ]
+          },
+          {
+            "stage": "it 8",
+            "end_s": 276.5,
+            "align_a": 2.74,
+            "step_deg": 0.5,
+            "passes": [],
+            "events": [
+              "[3d] the alignment references agree more than their masked half maps in 23 shells up to 2.6 A (shell 153)",
+              "[3d] particles it 8 of 10: align 2.74 A, step 0.50 deg, pose change median 0.50 deg (90%: 0.7), shift 0.05 A, 39% off the grid centre, pose posterior sd 0.61 steps (276.5s)"
+            ]
+          },
+          {
+            "stage": "it 9",
+            "end_s": 303.8,
+            "align_a": 2.74,
+            "step_deg": 0.5,
+            "passes": [],
+            "events": [
+              "[3d] active sets: the kept accumulators made from 153345 particles",
+              "[3d] the alignment references agree more than their masked half maps in 22 shells up to 2.6 A (shell 153)",
+              "[3d] particles it 9 of 12: align 2.74 A, step 0.50 deg, pose change median 0.00 deg (90%: 0.0), shift 0.00 A, 9% off the grid centre, pose posterior sd 0.63 steps; active set (probe): 38912 particles searched (9% of them off the centre) (303.8s)"
+            ]
+          },
+          {
+            "stage": "it 10 (soft insertion)",
+            "end_s": 354.9,
+            "align_a": 2.74,
+            "step_deg": 0.5,
+            "passes": [],
+            "events": [
+              "[3d] active sets: 38912 of 153345 particles' insertions replaced in the kept accumulators",
+              "[3d] active sets: under 15 % of the particles searched left the grid centre: the poses have converged",
+              "[3d] soft_final: the hard refinement ended after iteration 9; 1 more at step 0.5 deg with soft insertion (share 0.99 of each particle's local posterior), the last reconstruction from them",
+              "[3d] active sets: 0 of 153345 particles' insertions replaced in the kept accumulators",
+              "[3d] local regularisation: local resolution in the mask 2.9 / 3.1 / 4.1 A (5 / 50 / 95 %), 2% at the global resolution or finer, halves agree r = 0.90",
+              "[3d] the alignment references agree more than their masked half maps in 22 shells up to 2.6 A (shell 153)",
+              "[3d] soft insertion (share 0.99 of the local posterior at T = 2, at most 243 points): kept share 10 / 50 / 90 % 0.990 / 0.990 / 0.991, points 157 (rotations 25), effective points 33.6 (medians), at the cap 0.0%",
+              "[3d] per-particle scale: 5 / 50 / 95 % 0.42 / 1.00 / 1.24; its reliability k 0.93 / 0.94 / 0.95",
+              "[3d] particles it 10 of 10: align 2.74 A, step 0.50 deg, pose change median 0.03 deg (90%: 0.5), shift 0.01 A, 7% off the grid centre, pose posterior sd 0.62 steps (354.9s)"
+            ]
+          },
+          {
+            "stage": "final reconstruction + FSC",
+            "end_s": 504.9,
+            "events": [
+              "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 504.9s",
+              "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.7 A (unmasked 3.0 A), 504.9s"
+            ]
+          },
+          {
+            "stage": "sharpening, local resolution, outputs",
+            "end_s": 524.2,
+            "events": [
+              "[3d] finest step auto: 0.5 deg kept - the median pose posterior at that step was 0.63 steps wide (not below 0.4): a finer grid would resolve noise",
+              "[3d] large set (153,345 particles, large_set auto): active_set 0.25 used, 5 probe(s)"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "cryosparc_reference": {
+    "job": "J85 homogeneous refinement (record refine-scaling; not rerun)",
+    "seconds": 373.8
+  }
+}

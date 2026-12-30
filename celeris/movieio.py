@@ -43,6 +43,54 @@ LOCAL_FUSE = {"fuse.ntfs-3g", "fuse.mergerfs", "fuse.exfat"}     # (fuse file sy
 _kind_cache: dict = {}
 
 
+COMPRESSION = {".bz2": "bz2", ".gz": "gzip", ".xz": "lzma"}     # suffix -> the standard-library module reading it
+COMPRESSED = tuple(COMPRESSION)              # (preprocess.MOVIE_COMPRESSION)
+
+
+def packed_header(path: str) -> dict:
+    """Frames (MRC only: a TIFF / EER's page count needs the whole file decompressed), size and dtype of a compressed
+    movie (x.tif.bz2, x.eer.gz, x.mrc.xz) from the start of its decompressed stream; {} for a plain or unreadable
+    one. The readers of plain headers (jobview._header, tifffile / mrcfile on the path) gave nothing for these: a
+    compressed movie had no frame size for the gain estimate's groups (gainest._header_key) or Import's page."""
+    import importlib
+    low = str(path).lower()
+    suf = next((x for x in COMPRESSED if low.endswith(x)), None)
+    if suf is None:
+        return {}
+    inner = low[: -len(suf)]
+    try:
+        with importlib.import_module(COMPRESSION[suf]).open(path, "rb") as f:
+            if inner.endswith((".tif", ".tiff", ".eer")):
+                import tifffile
+                with tifffile.TiffFile(f) as t:          # (the first page only: forward reads of the stream)
+                    pg = t.pages[0]
+                    return dict(ny=int(pg.shape[0]), nx=int(pg.shape[1]), dtype=str(pg.dtype),
+                                compression=str(getattr(pg.compression, "name", pg.compression)))
+            if inner.endswith((".mrc", ".mrcs")):
+                h = f.read(1024)
+                if len(h) < 1024:
+                    return {}
+                end = ">" if h[212] == 0x11 else "<"            # (MACHST: 0x11 big endian, else little)
+                nx, ny, nz, mode = np.frombuffer(h[:16], end + "i4")
+                apix = float(np.frombuffer(h[40:44], end + "f4")[0]) / max(1, int(np.frombuffer(h[28:32], end + "i4")[0]))
+                return dict(frames=int(nz), nx=int(nx), ny=int(ny), apix=round(apix, 4) or None, mode=int(mode))
+    except Exception:                                 # noqa: BLE001 - shown as unknown
+        pass
+    return {}
+
+
+def is_eer(path) -> bool:
+    """An EER movie by its name, compressed or not (x.eer, x.eer.bz2 / .gz / .xz: read_movie reads both). A test of
+    the plain suffix took a compressed EER for a movie of frames: its fractions were held to the job's first movie's
+    count (a movie one fraction shorter refused as truncated) and its dose judged per frame."""
+    low = str(path).lower()
+    for suf in COMPRESSED:
+        if low.endswith(suf):
+            low = low[: -len(suf)]
+            break
+    return low.endswith(".eer")
+
+
 def _mounts() -> list:
     """(mount point, fs type, source) of /proc/self/mounts, longest mount point first (of mounts on one point, the
     last mounted: autofs under its NFS mount)."""
@@ -369,10 +417,13 @@ class _DiskReader:
     def __init__(self, key):
         import queue
         self.key, self.q = key, queue.Queue()
+        self.busy = 0.0                                   # seconds spent reading, files read (stats())
+        self.files = 0
         self.t = threading.Thread(target=self._run, daemon=True, name=f"movie-reader-{key}")
         self.t.start()
 
     def _run(self):
+        import time
         while True:
             job = self.q.get()
             if job is None:
@@ -380,10 +431,18 @@ class _DiskReader:
             path, fut, make = job
             if not fut.set_running_or_notify_cancel():
                 continue
+            t0 = time.perf_counter()
             try:
                 fut.set_result(make(path))
             except BaseException as e:                    # noqa: BLE001 - handed to whoever waits for this file
                 fut.set_exception(e)
+            finally:
+                self.busy += time.perf_counter() - t0
+                self.files += 1
+
+    def stats(self) -> tuple:
+        """(seconds spent reading, files read) since this reader started."""
+        return self.busy, self.files
 
     def submit(self, path: str, make) -> Future:
         fut: Future = Future()
@@ -500,8 +559,48 @@ class Fetching:
         self._pool = pool if callable(pool) and not hasattr(pool, "submit") else (lambda: pool)
         self.decode_fn, self.setting = decode_fn, setting
         self._reads: set = set()
+        self._ahead: dict = {}                           # path -> (read future, bytes): read ahead, not asked for yet
+        self._ahead_bytes = 0
         self._lock = threading.Lock()
         self.closed = False
+
+    def read_ahead(self, paths, budget: float, setting: str | None = None) -> int:
+        """Queue whole-file reads of the movies that come after the ones asked for (paths, in the order they will be
+        asked), on their disk's reader, while the files read ahead and not yet asked for hold at most `budget` bytes:
+        the disk keeps reading the next files while the decoders and the GPU loop are busy (a decoded movie is 2 - 5x
+        its file, so the raw files are the cheap place to buffer). Sequential mode only; the bytes are the same ones
+        submit() would read (setting: the job's movie_read). Returns the files queued now."""
+        n = 0
+        for path in paths:
+            path = pathmap.native(path)
+            if self.closed:
+                break
+            with self._lock:
+                if path in self._ahead:
+                    continue
+                room = budget - self._ahead_bytes
+            if not self.sequential(path, setting):
+                continue
+            try:
+                size = file_size(pathmap.located(path, "movie"))
+            except OSError:                              # (read when asked: its error goes to that movie)
+                continue
+            if size > room:
+                break
+            with self._lock:
+                self._ahead[path] = (disk_reader(path).submit(path, read_shared), size)
+                self._ahead_bytes += size
+            n += 1
+        return n
+
+    def _claim(self, path: str):
+        """The read-ahead future of path (None if it was not read ahead)."""
+        with self._lock:
+            got = self._ahead.pop(path, None)
+            if got is None:
+                return None
+            self._ahead_bytes -= got[1]
+            return got[0]
 
     def sequential(self, path: str, setting: str | None = None) -> bool:
         """setting: the job's movie_read ("auto" or none: this reader's own setting)."""
@@ -522,7 +621,7 @@ class Fetching:
         if self.closed:
             out.cancel()
             return out
-        rf = disk_reader(path).submit(path, read_shared)
+        rf = self._claim(path) or disk_reader(path).submit(path, read_shared)
         with self._lock:
             self._reads.add(rf)
 
@@ -571,5 +670,28 @@ class Fetching:
         self.closed = True
         with self._lock:
             reads = list(self._reads)
+            ahead = [f for f, _ in self._ahead.values()]
+            self._ahead.clear()
+            self._ahead_bytes = 0
         for f in reads:
             f.cancel()
+        for f in ahead:                                  # read ahead and never asked for: their blocks freed
+            if not f.cancel():
+                f.add_done_callback(_free_read)
+
+    def drop_ahead(self, keep=()) -> None:
+        """Forget the files read ahead that are not in keep (their blocks freed): the order of the movies changed."""
+        keep = {pathmap.native(p) for p in keep}
+        with self._lock:
+            gone = [p for p in self._ahead if p not in keep]
+            fs = [self._ahead.pop(p) for p in gone]
+            self._ahead_bytes -= sum(b for _, b in fs)
+        for f, _ in fs:
+            if not f.cancel():
+                f.add_done_callback(_free_read)
+
+
+def _free_read(f):
+    """A read_shared future's block freed (it ended with one)."""
+    if not f.cancelled() and f.exception() is None:
+        free(f.result()[0])

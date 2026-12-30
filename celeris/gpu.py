@@ -57,16 +57,41 @@ def _env_kind() -> str:
 @functools.cache
 def _backend() -> str:
     env = _env_kind()
-    if env:
-        return env
     with _BACKEND_LOCK:
-        return _find_backend()
+        b = env or _find_backend()
+    if b == "xpu":      # a machine with an NVIDIA driver too: Triton counts two active drivers and refuses to compile
+        os.environ.setdefault("TRITON_DEFAULT_BACKEND", "intel")
+    return b
+
+
+# PyTorch's bundled MAGMA has no kernels for NVIDIA cards below compute capability 8.0 (Turing: RTX 2080 Ti, TITAN
+# RTX, T4): a batched LU / inverse of 24 x 24 or larger raised "no kernel image" and then illegal memory accesses
+# (torch 2.12 + cu130; HelicalScan's and ModeMaps' batched inverses failed on every such card). cuSOLVER runs them
+# (same results to 2e-6; on a Blackwell card it was also 1.5 - 2x faster than the default, which is left unchanged
+# there).
+MAGMA_MIN_CC = (8, 0)
+
+
+def _linalg_library():
+    """On a machine with an NVIDIA card below MAGMA_MIN_CC, PyTorch's linear algebra goes through cuSOLVER. Runs when
+    CUDA starts (torch.cuda._lazy_call), so choosing the backend starts nothing."""
+    if getattr(torch.version, "hip", None):
+        return
+    try:
+        caps = [tuple(torch.cuda.get_device_capability(i)) for i in range(torch.cuda.device_count())]
+    except Exception:                                   # noqa: BLE001 - a card that cannot be asked changes nothing
+        return
+    if caps and min(caps) < MAGMA_MIN_CC:
+        torch.backends.cuda.preferred_linalg_library("cusolver")
 
 
 def _find_backend() -> str:
     settle_slices()
     _TOUCHED.append("cuda")
     if torch.cuda.is_available():
+        lazy = getattr(torch.cuda, "_lazy_call", None)
+        if lazy is not None:
+            lazy(_linalg_library)
         return "cuda"
     if hasattr(torch, "xpu") and torch.xpu.is_available():
         _TOUCHED.append("xpu")
@@ -163,6 +188,41 @@ def _mod(dev=None):
 
 def is_gpu(dev) -> bool:
     return _tdev(dev).type in ("cuda", "xpu", "mps")
+
+
+_REPEATABLE = [0, None, threading.Lock()]       # callers inside repeatable(), the setting before the first, its lock
+
+
+@contextlib.contextmanager
+def repeatable():
+    """Work whose result must be the same from one run to the next on one machine (a model refinement: its weight
+    trials and rotamer decisions are thresholds on the minimised coordinates). A GPU's sums over repeated indices -
+    the gradient of x[index], index_add - are added in an order that differs between processes, and an L-BFGS
+    carries that last bit into the third decimal of the coordinates; inside this block torch's order-fixed kernels
+    are used (torch.use_deterministic_algorithms, warn_only: an operation without one runs as before). The setting is
+    the process's: it is held while any caller is inside and put back by the last.
+    Only with CELERIS_REPEATABLE=1: the fixed order is another rounding, so a refinement at a threshold can land on
+    its other side (2 of 9 development entries chose another weight), and it costs 0 - 25 % of a refinement's time
+    on a mid-range card (the sums' indices are sorted at every evaluation)."""
+    if os.environ.get("CELERIS_REPEATABLE", "0") != "1":        # (off unless asked for: see below)
+        yield
+        return
+    lock = _REPEATABLE[2]
+    with lock:
+        if _REPEATABLE[0] == 0:
+            import warnings
+            _REPEATABLE[1] = (torch.are_deterministic_algorithms_enabled(),
+                              torch.is_deterministic_algorithms_warn_only_enabled())
+            warnings.filterwarnings("ignore", message=".*does not have a deterministic implementation.*")
+            torch.use_deterministic_algorithms(True, warn_only=True)
+        _REPEATABLE[0] += 1
+    try:
+        yield
+    finally:
+        with lock:
+            _REPEATABLE[0] -= 1
+            if _REPEATABLE[0] == 0:
+                torch.use_deterministic_algorithms(_REPEATABLE[1][0], warn_only=_REPEATABLE[1][1])
 
 
 # Unified memory can leave tens of GiB free while the GPU also drives the display. Bound a batch's estimated
@@ -304,13 +364,14 @@ def qr(a: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
 
 def adaptive_avg_pool(x: torch.Tensor, size) -> torch.Tensor:
     """F.adaptive_avg_pool2d / 3d (by size's length: an int or a 2-tuple is 2D, a 3-tuple 3D). MPS refuses sizes the
-    input's do not divide ("input sizes must be divisible by output sizes"): there on the CPU, the result moved back."""
+    input's do not divide ("input sizes must be divisible by output sizes") and has no 3D one at all (torch 2.15:
+    aten::_adaptive_avg_pool3d not implemented): there on the CPU, the result moved back."""
     import torch.nn.functional as F
     nd = 3 if (not isinstance(size, int) and len(size) == 3) else 2
     f = F.adaptive_avg_pool3d if nd == 3 else F.adaptive_avg_pool2d
     if x.device.type == "mps":
         out = (size,) * nd if isinstance(size, int) else tuple(size)
-        if any(o is not None and s % o for s, o in zip(x.shape[-nd:], out)):
+        if nd == 3 or any(o is not None and s % o for s, o in zip(x.shape[-nd:], out)):
             return f(x.cpu(), size).to(x.device)
     return f(x, size)
 
@@ -458,12 +519,16 @@ def uuid(i: int) -> str | None:
     """This process's GPU i by its UUID (whatever CUDA_DEVICE_ORDER / CUDA_VISIBLE_DEVICES did to the numbering), None
     where the backend does not say. A MIG slice: its MIG- UUID (the backend reports its card's, which slices share).
     AMD (ROCm): GPU-<unique id>, the form of gpulock's table (amdgpu.py) and of ROCR / HIP_VISIBLE_DEVICES (torch
-    reports the 16 hex characters' codes as a UUID: MI100 0x3e149e482e8af11d -> 33653134-3965-3438-...)."""
+    reports the 16 hex characters' codes as a UUID: MI100 0x3e149e482e8af11d -> 33653134-3965-3438-...). Intel (XPU):
+    Level Zero's UUID as xpu-smi and gpulock's table (intelgpu.py) spell it (torch has its bytes the other way round)."""
     try:
         u = getattr(_mod().get_device_properties(i), "uuid", None)
         if u and kind() == "cuda" and getattr(torch.version, "hip", None):
             from . import amdgpu
             return amdgpu.torch_uuid(u) or str(u)
+        if u and kind() == "xpu":
+            from . import intelgpu
+            return intelgpu.torch_uuid(u) or str(u)
         if u and "MIG" in _mod().get_device_name(i):
             from . import gpulock
             return gpulock.slice_of(i, str(u)) or str(u)
@@ -637,6 +702,15 @@ def _smi_rows() -> list[dict]:
         return []
 
 
+def exclusive_gpus(table: list[dict] | None = None) -> set[int]:
+    """The GPUs (nvidia-smi numbers, as the queue numbers them) in exclusive-process compute mode: CUDA lets one process
+    at a time use such a card, so a second job there fails "CUDA-capable device(s) is/are busy or unavailable" (the
+    GPU queues of many clusters). Read from nvidia-smi (gpulock.gpu_table, its compute_mode), without starting the
+    backend; an empty set when it cannot tell."""
+    rows = _smi_rows() if table is None else table
+    return {int(r["index"]) for r in rows if r.get("exclusive")}
+
+
 def machine_count(table: list[dict] | None = None) -> int:
     """count() of the GPUs this process may see, in a host process without starting the backend: nvidia-smi's (those
     CUDA_VISIBLE_DEVICES names), else `probe`'s; CELERIS_DEVICE=cpu 1 as count(). Elsewhere count()."""
@@ -645,8 +719,9 @@ def machine_count(table: list[dict] | None = None) -> int:
     if _env_kind() == "cpu":
         return 1
     rows = _smi_rows() if table is None else table
+    from . import gpulock
+    rows = gpulock.own_rows(rows)               # (a worker environment's GPUs are another environment's: envs.py)
     if rows:
-        from . import gpulock
         vis = gpulock.visible_indices(rows)
         return len(vis) if vis is not None else len(rows)
     return len(probe()["gpus"])
@@ -661,7 +736,56 @@ def machine_kind(table: list[dict] | None = None) -> str:
     if env:
         return env
     rows = _smi_rows() if table is None else table
-    return "cuda" if rows else probe()["kind"]
+    from . import gpulock
+    own = gpulock.own_rows(rows)
+    if own:
+        return "xpu" if any(r.get("vendor") == "intel" for r in own) else "cuda"
+    return probe()["kind"]
+
+
+def nvidia_ours() -> bool:
+    """Whether nvidia-smi's cards are this installation's GPUs. False when its PyTorch says it cannot use them: an XPU
+    build (version "+xpu", or CELERIS_DEVICE=xpu) or a ROCm build (torch.version.hip). On a computer that also has an
+    NVIDIA card such an installation listed that card as its queue's GPU 0 - name, memory and ledger slot - while its
+    jobs ran on the Intel or AMD one; its GPUs are then the backend's (probe), as on a computer without nvidia-smi. No
+    GPU backend is started."""
+    if _env_kind() == "xpu":
+        return False
+    return not ("+xpu" in str(getattr(torch, "__version__", "")) or getattr(torch.version, "hip", None))
+
+
+def cuda_build() -> bool:
+    """Whether this installation's PyTorch is an NVIDIA CUDA build (not ROCm, XPU or CPU-only): the amdgpu driver's
+    cards are then not its GPUs, whatever nvidia-smi answers. No GPU backend is started."""
+    return bool(getattr(torch.version, "cuda", None)) and not getattr(torch.version, "hip", None) and _env_kind() != "xpu"
+
+
+def cpu_install() -> bool:
+    """Whether this installation runs every job on the processor: CELERIS_DEVICE=cpu, or a PyTorch with no GPU backend
+    built in (a CPU-only wheel: no CUDA, ROCm or XPU, no Apple MPS). The machine's GPUs are then not its GPUs: the
+    dashboard shows no GPU meters and no GPU-sharing settings. No GPU backend is started."""
+    env = _env_kind()
+    if env:
+        return env == "cpu"
+    if cuda_build() or getattr(torch.version, "hip", None) or "+xpu" in str(getattr(torch, "__version__", "")):
+        return False
+    try:
+        mps = getattr(torch.backends, "mps", None)
+        if sys.platform == "darwin" and mps is not None and mps.is_built():
+            return False
+    except Exception:                            # noqa: BLE001 - cannot tell: not a CPU install
+        return False
+    return True
+
+
+def intel_ours() -> bool:
+    """Whether the machine's Intel GPUs are this installation's: CELERIS_DEVICE=xpu, or (unset) an XPU build of PyTorch.
+    gpulock then lists them (intelgpu.py) where nvidia-smi and the amdgpu driver list nothing of its own. No GPU
+    backend is started."""
+    env = _env_kind()
+    if env:
+        return env == "xpu"
+    return "+xpu" in str(getattr(torch, "__version__", "")) and not getattr(torch.version, "hip", None)
 
 
 def present() -> bool:
@@ -695,24 +819,49 @@ def _read_int(path: str) -> int | None:
     return int(t) if t.isdigit() else None
 
 
-def _stat_value(path: str, key: str) -> int:
+def _stat_values(path: str) -> dict:
+    """The key -> integer lines of a cgroup memory.stat file ({} when unreadable)."""
+    out = {}
     try:
         with open(path, encoding="utf-8") as f:
             for line in f:
                 k, _, v = line.partition(" ")
-                if k == key:
-                    return int(v)
-    except (OSError, ValueError):
+                try:
+                    out[k] = int(v)
+                except ValueError:
+                    pass
+    except OSError:
         pass
-    return 0
+    return out
+
+
+FILE_KEEP_B = 1 << 30           # page cache a cgroup keeps for its working files (libraries, the file being read) and
+                                # is not counted as free: at most this, or 1/32 of the limit when that is smaller
+
+
+def cgroup_used(limit: int, usage: int | None, stat: dict, v1: bool = False) -> int:
+    """Bytes of a cgroup's memory that the kernel cannot drop: its usage less the clean page cache on the file LRU lists
+    (active + inactive file pages, less dirty / under writeback ones, less FILE_KEEP_B), never below its anonymous +
+    shared memory (pinned host memory is shared memory). Page cache counts against memory.current until it is
+    reclaimed under the limit: a tomography job that had read 84 GB of movies under a 46 GB limit held 5 GB resident
+    and refused a 2.8 GB tomogram with 2.4 GB "available" when active file pages counted as used. v1: the total_*
+    keys of memory.stat (this cgroup and its children)."""
+    p = "total_" if v1 else ""
+    g = lambda k: max(0, int(stat.get(p + k, 0)))
+    clean = max(0, g("active_file") + g("inactive_file") - g("dirty" if v1 else "file_dirty")
+                - g("writeback" if v1 else "file_writeback"))
+    keep = min(FILE_KEEP_B, max(0, int(limit)) // 32)
+    floor = g("rss" if v1 else "anon") + g("shmem")
+    return max(floor, max(0, int(usage or 0)) - max(0, clean - keep))
 
 
 def cgroup_memory(proc_cgroup: str = "/proc/self/cgroup", root: str = "/sys/fs/cgroup") -> tuple[int, int] | None:
     """(available, limit) bytes under the tightest memory limit of this process's cgroup and its ancestors (cgroup v2
-    memory.max, v1 memory.limit_in_bytes), or None without a limit. available = limit - (usage - inactive file pages,
-    which the kernel reclaims before it kills). A job under systemd-run -p MemoryMax, Slurm / LSF / PBS cgroups or a
-    container sees the machine's MemAvailable in /proc/meminfo: sizing a cache from it (Polish cache_gb -1 took a third
-    of a 122 GB workstation inside a 28 GB service) gets the job killed by the out-of-memory killer."""
+    memory.max, v1 memory.limit_in_bytes), or None without a limit. available = limit - cgroup_used (the usage less
+    the clean page cache, which the kernel reclaims before it kills). A job under systemd-run -p MemoryMax, Slurm /
+    LSF / PBS cgroups or a container sees the machine's MemAvailable in /proc/meminfo: sizing a cache from it (Polish
+    cache_gb -1 took a third of a 122 GB workstation inside a 28 GB service) gets the job killed by the out-of-memory
+    killer."""
     try:
         with open(proc_cgroup, encoding="utf-8") as f:
             lines = [ln.rstrip("\n").split(":", 2) for ln in f if ln.strip()]
@@ -720,11 +869,11 @@ def cgroup_memory(proc_cgroup: str = "/proc/self/cgroup", root: str = "/sys/fs/c
         return None
     best = None
 
-    def take(limit, usage, inactive):
+    def take(limit, usage, stat_path, v1):
         nonlocal best
         if limit is None or limit <= 0 or limit >= 1 << 60:
             return
-        avail = max(0, limit - max(0, (usage or 0) - inactive))
+        avail = max(0, limit - cgroup_used(limit, usage, _stat_values(stat_path), v1))
         if best is None or avail < best[0]:
             best = (avail, limit)
 
@@ -744,12 +893,46 @@ def cgroup_memory(proc_cgroup: str = "/proc/self/cgroup", root: str = "/sys/fs/c
             d = os.path.join(base, *segs[:i])
             if ctrl == "":
                 take(_read_int(os.path.join(d, "memory.max")), _read_int(os.path.join(d, "memory.current")),
-                     _stat_value(os.path.join(d, "memory.stat"), "inactive_file"))
+                     os.path.join(d, "memory.stat"), False)
             else:
                 take(_read_int(os.path.join(d, "memory.limit_in_bytes")),
-                     _read_int(os.path.join(d, "memory.usage_in_bytes")),
-                     _stat_value(os.path.join(d, "memory.stat"), "total_inactive_file"))
+                     _read_int(os.path.join(d, "memory.usage_in_bytes")), os.path.join(d, "memory.stat"), True)
     return best
+
+
+def requested_memory(env=None) -> int | None:
+    """Bytes of host memory this process was given by its batch job's request, or None: CELERIS_HOST_GB (a cluster
+    lane's job script exports its memory request, lanes.values; a script of one's own may set it), else Slurm's
+    SLURM_MEM_PER_NODE or SLURM_MEM_PER_CPU x SLURM_CPUS_ON_NODE (MB). A batch system that enforces no memory cgroup
+    (LSF without one: memory.limit_in_bytes unlimited under -M and rusage[mem]) leaves /proc/meminfo and the cgroup
+    saying the whole node, and a job sized from that takes the node's memory, not its request."""
+    env = os.environ if env is None else env
+
+    def num(k):
+        try:
+            v = float(str(env.get(k) or "").strip())
+        except ValueError:
+            return None
+        return v if 0 < v < float("inf") else None
+    gb = num("CELERIS_HOST_GB")
+    if gb is not None:
+        return int(gb * (1 << 30))
+    mb = num("SLURM_MEM_PER_NODE")
+    if mb is None and num("SLURM_MEM_PER_CPU") is not None:
+        mb = num("SLURM_MEM_PER_CPU") * (num("SLURM_CPUS_ON_NODE") or 1)
+    return int(mb * (1 << 20)) if mb is not None else None
+
+
+def _own_rss(status: str = "/proc/self/status") -> int:
+    """Resident bytes of this process (0 when unknown): what it already holds of a memory request."""
+    try:
+        with open(status, encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0
 
 
 def _ram(cgroup: bool = True) -> tuple[int, int]:
@@ -766,6 +949,9 @@ def _ram(cgroup: bool = True) -> tuple[int, int]:
         cg = cgroup_memory() if cgroup else None
         if cg is not None:
             avail, total = min(avail, cg[0]), min(total, cg[1])
+        asked = requested_memory() if cgroup else None
+        if asked is not None:                  # (a batch job without a memory cgroup: its request, less what it holds)
+            avail, total = min(avail, max(0, asked - _own_rss())), min(total, asked)
         return avail, total
     except (OSError, KeyError, ValueError):
         pass
@@ -821,6 +1007,18 @@ def total_memory(dev) -> int:
     if m is not None and hasattr(m, "get_device_properties"):
         return m.get_device_properties(_index(dev)).total_memory
     return _ram()[1]
+
+
+_STICKY = ("illegal memory access", "illegal address", "misaligned address", "unspecified launch failure",
+           "device-side assert", "illegal instruction", "an illegal", "hardware stack error")
+
+
+def device_fault(e: BaseException) -> bool:
+    """A sticky device fault (the context is lost: every later kernel fails), not a kernel that cannot be built or
+    loaded - Triton reports both as "Triton Error [CUDA]: ...", a driver too old for the PTX ("unsupported toolchain"),
+    "too many resources requested for launch" or "no kernel image" are not faults: the PyTorch path then."""
+    t = str(e).lower()
+    return any(w in t for w in _STICKY)
 
 
 _FALLBACKS: dict = {}
@@ -949,6 +1147,17 @@ def cap_bytes(dev) -> int:
     return _MPS_CAP[0] if kind() == "mps" else 0
 
 
+def mps_memory() -> tuple[int, int]:
+    """MPS: (bytes of torch's live tensors, bytes the Metal driver holds for this process). The driver's figure is the
+    one its limit counts: it also holds the allocator's cached blocks and the buffers MPSGraph keeps for itself.
+    (0, 0) where torch.mps does not report them."""
+    m = getattr(torch, "mps", None)
+    try:
+        return int(m.current_allocated_memory()), int(m.driver_allocated_memory())
+    except (AttributeError, RuntimeError):
+        return 0, 0
+
+
 def synchronize(dev=None):
     m = _mod(dev)
     if m is not None and (dev is not None or available()):
@@ -1030,6 +1239,17 @@ def free_memory(devs: list[int] | None = None) -> list[tuple[int, int, int]]:
 last_release: list[tuple[int, int, int, int]] = []     # release_between_jobs' last (index, free before, after, total)
 
 
+_BETWEEN_JOBS: list = []     # what drops a module's tensors kept across the movies / particles of one job
+
+
+def between_jobs(fn):
+    """fn() is called by release_between_jobs before the memory is given back: a module keeping tensors on a device
+    for the length of a job (preprocess: the gain and its defect mask) registers what drops them."""
+    if fn not in _BETWEEN_JOBS:
+        _BETWEEN_JOBS.append(fn)
+    return fn
+
+
 def release_between_jobs() -> list[tuple[int, int, int, int]]:
     """Between two jobs run by one process (a cluster node's chain segments, api inline / MCP runs, RefineChain's
     stages: all through scheduler.run_job), the GPU memory the finished job no longer uses but the process still holds:
@@ -1046,6 +1266,8 @@ def release_between_jobs() -> list[tuple[int, int, int, int]]:
     import gc
     devs = used_devices()
     before = {i: f for i, f, _ in free_memory(devs)}
+    for fn in list(_BETWEEN_JOBS):
+        fn()
     gc.collect()
     empty_cache()
     empty_host_cache()
@@ -1423,7 +1645,10 @@ def stream(dev):
 
 
 def current_stream(dev):
-    """dev's current stream (None on the CPU or a backend without one)."""
+    """dev's current stream (None on the CPU or a backend without one). None on MPS too, as stream(): its
+    current_stream() takes no device, and without side streams there is nothing to order against it."""
+    if kind() == "mps":
+        return None
     m = _mod(dev)
     return m.current_stream(dev) if is_gpu(dev) and m is not None and hasattr(m, "current_stream") else None
 
@@ -1433,6 +1658,15 @@ def on_stream(s):
 
 
 OutOfMemoryError = getattr(torch, "OutOfMemoryError", getattr(torch.cuda, "OutOfMemoryError", RuntimeError))
+
+
+def device_oom(e: BaseException) -> bool:
+    """Out of GPU memory: torch's OutOfMemoryError, or the plain RuntimeError MPS raises for it. torch 2.15 raises no
+    OutOfMemoryError on MPS ("MPS backend out of memory (...)"), so `except OutOfMemoryError` never sees an Apple
+    GPU's; the handlers that halve a batch or skip a step catch Exception and ask this. The same errors as
+    isinstance(e, OutOfMemoryError) on every other backend (narrower than is_oom: no MemoryError, no cuFFT /
+    cuBLAS ALLOC_FAILED)."""
+    return isinstance(e, OutOfMemoryError) or (isinstance(e, RuntimeError) and "MPS backend out of memory" in str(e))
 
 
 def release_after_oom():
@@ -1453,10 +1687,10 @@ def retry_on_oom(first, fallback, on_oom=None, catch=None):
     traceback holds its frames): TomoCtfRefine at box 512 on a 24 GB card had 20.8 GiB in use when the 2x-padded
     references failed and 23.3 GiB when the unpadded retry failed too.
     on_oom(e): called inside the handler (a log line, a record); it must not keep e. catch(e): which errors count
-    (default an OutOfMemoryError; abinitio._is_oom also takes cuFFT / cuBLAS ALLOC_FAILED); any other is raised. A
-    fallback that runs out of memory too raises its own error with the first one's message as a note (not chained:
-    a chained error would keep the first attempt's frames)."""
-    catch = catch or (lambda e_: isinstance(e_, OutOfMemoryError))
+    (default device_oom: an OutOfMemoryError, or MPS's RuntimeError for it; abinitio._is_oom also takes cuFFT /
+    cuBLAS ALLOC_FAILED); any other is raised. A fallback that runs out of memory too raises its own error with the
+    first one's message as a note (not chained: a chained error would keep the first attempt's frames)."""
+    catch = catch or device_oom
     try:
         return first()
     except Exception as e:                           # noqa: BLE001 - only out of memory (catch) is handled
@@ -1474,13 +1708,23 @@ def retry_on_oom(first, fallback, on_oom=None, catch=None):
         raise
 
 
+_OOM_NAMES = ("ALLOC_FAILED", "CUDA_ERROR_OUT_OF_MEMORY", "cudaErrorMemoryAllocation", "hipErrorOutOfMemory",
+              "OUT_OF_DEVICE_MEMORY", "OUT_OF_HOST_MEMORY")
+_OOM_PHRASE = re.compile(r"out of memory(?!\s+(?:bounds?|access))", re.I)
+
+
 def is_oom(e: BaseException) -> bool:
-    """An out-of-memory error of the GPU: the allocator's, or cuFFT / cuBLAS / cuSPARSE failing to allocate their work
-    areas (a RuntimeError naming ALLOC_FAILED)."""
-    if isinstance(e, OutOfMemoryError):
+    """A failed allocation: the allocator's OutOfMemoryError, the host's MemoryError, or a RuntimeError whose text
+    says so - "CUDA out of memory" / "HIP out of memory" / a launcher's "... out of memory", cuFFT / cuBLAS / cuSPARSE
+    ALLOC_FAILED, the drivers' CUDA_ERROR_OUT_OF_MEMORY / cudaErrorMemoryAllocation / hipErrorOutOfMemory, Intel XPU's
+    UR_RESULT_ERROR_OUT_OF_DEVICE_MEMORY / OUT_OF_HOST_MEMORY. Not a kernel fault that only mentions memory ("out of
+    memory bounds access", "illegal memory access"): such a kernel is turned off, not tried again with less."""
+    if isinstance(e, (OutOfMemoryError, MemoryError)):
         return True
+    if not isinstance(e, RuntimeError):
+        return False
     m = str(e)
-    return isinstance(e, RuntimeError) and ("ALLOC_FAILED" in m or "out of memory" in m.lower())
+    return any(k in m for k in _OOM_NAMES) or _OOM_PHRASE.search(m) is not None
 
 
 def in_batches(compute, consume, n: int, per: int, catch=is_oom) -> int:

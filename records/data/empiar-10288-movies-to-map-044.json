@@ -1,0 +1,540 @@
+{
+ "record": "empiar-10288-movies-to-map",
+ "run": "repeat at c1b648145 (0.4.4 code)",
+ "data_set": {
+  "empiar": "EMPIAR-10288",
+  "sample": "CB1-Gi complex",
+  "movies": 2756,
+  "frames": 40,
+  "deposited_map": "EMD-0339 (3.0 A)",
+  "model": "PDB 6N4B"
+ },
+ "commit": "c1b648145",
+ "lsf_job": 97645,
+ "hardware": "one cluster node: 4x NVIDIA RTX PRO 4500 Blackwell (32 GB each, driver 595.58), 64 hardware threads; torch 2.12.0+cu130",
+ "user_inputs": {
+  "acquisition": {
+   "apix": 0.86,
+   "kv": 300.0,
+   "cs_mm": 2.7,
+   "amp_contrast": 0.1,
+   "dose_total": 50.0
+  },
+  "gain": "estimate",
+  "sym": "C1",
+  "diameter_a": 100.0
+ },
+ "job_gpus": "all",
+ "mode": "batch",
+ "interventions": [
+  {
+   "stage": "pick",
+   "kind": "input",
+   "what": "particle diameter: Pick waits (status waiting) until the user gives one",
+   "detail": "given: 100.0 A (config)"
+  },
+  {
+   "stage": "select",
+   "kind": "decision",
+   "what": "Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)",
+   "detail": "branches: Select mode auto, and Live's default rule (resolution <= 10 A, share >= 0.5 %)"
+  },
+  {
+   "stage": "initialmodel_auto",
+   "kind": "input",
+   "what": "symmetry: the user's choice (never detected)",
+   "detail": "given: C1"
+  }
+ ],
+ "select": {
+  "mode": "auto",
+  "classes_kept": 30,
+  "of": 50,
+  "classes": [
+   5,
+   6,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   21,
+   22,
+   23,
+   24,
+   26,
+   27,
+   28,
+   29,
+   31,
+   32,
+   33,
+   34,
+   37,
+   38,
+   39,
+   41,
+   42,
+   44,
+   45,
+   48,
+   49,
+   50
+  ],
+  "particles": 885358,
+  "rejected": 263201,
+  "note": "chosen automatically (resolution + contrast, Otsu split widened to classes nearer the kept group; straight edges, lines, dots and classes at one detector position out)",
+  "selection_margins": {
+   "separation": 3.328,
+   "separation_needed": 3.29,
+   "score_cut": 0.133,
+   "above": 19,
+   "below": 26,
+   "score_gap": 0.502
+  },
+  "particle_size_a": 125.2
+ },
+ "stages": [
+  {
+   "stage": "import",
+   "job": 1,
+   "name": "001_import_data",
+   "type": "Import",
+   "status": "finished",
+   "seconds": 23.9,
+   "queue_wait_s": null,
+   "gpus": 0,
+   "gpu_hours": 0.0,
+   "numbers": {
+    "movies": 2756
+   },
+   "settings_given": {
+    "movies": "<private>"
+   },
+   "warnings": []
+  },
+  {
+   "stage": "motion",
+   "job": 2,
+   "name": "002_motionctf_0.86apx",
+   "type": "MotionCtf",
+   "status": "finished",
+   "seconds": 2521.1,
+   "queue_wait_s": 0.7,
+   "gpus": 4,
+   "gpu_hours": 2.8012,
+   "numbers": {
+    "micrographs": 2755,
+    "apix": 0.86
+   },
+   "settings_given": {
+    "apix": 0.86,
+    "kv": 300.0,
+    "cs_mm": 2.7,
+    "amp_contrast": 0.1,
+    "dose_total": 50.0,
+    "gain": "estimate"
+   },
+   "warnings": [
+    "the CTF fit failed on 3 of 2755 micrographs (no Thon rings agree with it, or its defocus is at a bound of the search range) - widen or move the fit band (ctf_res_lo_a / ctf_res_hi_a) and the defocus range to where the rings are, or use ctf none if there are none",
+    "the detector's fixed pattern changed during the session (frames 3710x3838 px) between CB1__00821_Feb19_13.35.33 and CB1__00835_Feb19_14.32.41 - a re-gain or a detector change: one gain is estimated for each segment (gain card)",
+    "1 movie skipped, no micrograph made (CB1__00724_Feb19_12.00.25): unreadable, or with fewer frames than the job's first movie - the run log has each reason (\"skipped ...\")",
+    "1 of 2,755 micrographs flagged and kept (CTF fit resolution over 8 Å: 1): not left out, as leaving them out was not shown to help - a limit on this page's micrograph panel leaves them out"
+   ]
+  },
+  {
+   "stage": "pick",
+   "job": 3,
+   "name": "003_pick_blob100",
+   "type": "Pick",
+   "status": "finished",
+   "seconds": 163.7,
+   "queue_wait_s": 5.4,
+   "gpus": 4,
+   "gpu_hours": 0.1819,
+   "numbers": {
+    "micrographs": 2755,
+    "picks": 1148566
+   },
+   "settings_given": {
+    "diameter_a": 100.0
+   },
+   "warnings": [
+    "520 of 2755 micrographs have no candidate above the highest peak of 4 phase-randomised copies of themselves, so their picks are not told from noise (e.g. CB1__00005_Feb18_23.34.19, CB1__00007_Feb18_23.40.59, CB1__00009_Feb18_23.43.05): look at them - an empty hole, carbon or a contaminated edge - and leave them out (Curate, ReviewPicks) if so. Their picks are kept: on real micrographs with few par"
+   ]
+  },
+  {
+   "stage": "extract",
+   "job": 4,
+   "name": "004_extract_360px_0.86apx_f16",
+   "type": "Extract",
+   "status": "finished",
+   "seconds": 1385.3,
+   "queue_wait_s": 6.4,
+   "gpus": 4,
+   "gpu_hours": 1.5392,
+   "numbers": {
+    "micrographs": 2752,
+    "particles": 1148559,
+    "box": 360,
+    "apix": 0.86
+   },
+   "settings_given": {},
+   "warnings": [
+    "2 micrographs with 7 picks were left out by the micrograph limits: change the limits on the micrograph panel (or set micrograph_limits none) and extract again to include them",
+    "2 micrographs left out by the micrograph panel's limits (ctf_fit_a <= 10 (default): 2): CB1__00459_Feb19_07.22.56, CB1__01417_Feb20_01.29.09. Change the limits on the Motion correction page's micrograph panel (or set micrograph_limits none) and extract again to include them",
+    "1 of 2,754 micrographs flagged and kept (CTF fit resolution over 8 Å: 1): not left out, as leaving them out was not shown to help - a limit on the Motion correction page's micrograph panel (then extract again) leaves them out"
+   ]
+  },
+  {
+   "stage": "class2d",
+   "job": 5,
+   "name": "005_class2d_K50_on004",
+   "type": "Class2D",
+   "status": "finished",
+   "seconds": 239.2,
+   "queue_wait_s": 3.0,
+   "gpus": 4,
+   "gpu_hours": 0.2658,
+   "numbers": {
+    "particles": 1148559,
+    "classes": 50
+   },
+   "settings_given": {},
+   "warnings": []
+  },
+  {
+   "stage": "select_auto",
+   "job": 6,
+   "name": "006_select_auto_of005",
+   "type": "Select",
+   "status": "finished",
+   "seconds": 9.3,
+   "queue_wait_s": 3.0,
+   "gpus": 0,
+   "gpu_hours": 0.0,
+   "numbers": {
+    "particles": 885358
+   },
+   "settings_given": {
+    "mode": "auto"
+   },
+   "warnings": []
+  },
+  {
+   "stage": "initialmodel_auto",
+   "job": 7,
+   "name": "007_initialmodel_C1_sgd_from006",
+   "type": "InitialModel",
+   "status": "finished",
+   "seconds": 1021.1,
+   "queue_wait_s": 1.0,
+   "gpus": 4,
+   "gpu_hours": 1.1346,
+   "numbers": {
+    "particles": 99904,
+    "resolution_a": 3.48,
+    "box": 218,
+    "apix": 1.42,
+    "particles_used": 89913,
+    "sym": "C1",
+    "start": "particles"
+   },
+   "settings_given": {
+    "sym": "C1"
+   },
+   "warnings": [
+    "note: band high on 100,000 particles: the search runs to 3.5 A (coarser where the pixel size limits it) and can take from about half an hour to several hours on one GPU. Band standard takes minutes but often gives a wrong map for particles this small.",
+    "anisotropic resolution (sphericity 0.89, cFAR 0.13; isotropic half maps at these shells read 0.99 / 0.87): 5.3 A along the worst direction vs 2.9 A along the best, the cones' FSC 12.5 x as spread as noise alone makes it - preferred orientation"
+   ]
+  },
+  {
+   "stage": "refine3d_auto",
+   "job": 9,
+   "name": "009_refine3d_C1_on006",
+   "type": "Refine3D",
+   "status": "finished",
+   "seconds": 3682.4,
+   "queue_wait_s": 1.8,
+   "gpus": 4,
+   "gpu_hours": 4.0916,
+   "numbers": {
+    "particles": 884297,
+    "resolution_a": 2.95,
+    "resolution_interp_a": 2.939,
+    "box": 360,
+    "apix": 0.86,
+    "particles_used": 884297,
+    "sym": "C1",
+    "start": "half maps"
+   },
+   "settings_given": {
+    "sym": "C1"
+   },
+   "warnings": []
+  },
+  {
+   "stage": "ctfrefine_auto_2",
+   "job": 10,
+   "name": "010_ctfrefine_defocus_on009",
+   "type": "CtfRefine",
+   "status": "finished",
+   "seconds": 1169.6,
+   "queue_wait_s": 3.2,
+   "gpus": 4,
+   "gpu_hours": 1.2996,
+   "numbers": {
+    "particles": 885358
+   },
+   "settings_given": {},
+   "warnings": []
+  },
+  {
+   "stage": "refine3d_auto_3",
+   "job": 11,
+   "name": "011_refine3d_C1_on010",
+   "type": "Refine3D",
+   "status": "finished",
+   "seconds": 1325.7,
+   "queue_wait_s": 27.5,
+   "gpus": 4,
+   "gpu_hours": 1.473,
+   "numbers": {
+    "particles": 872273,
+    "resolution_a": 2.87,
+    "resolution_interp_a": 2.85,
+    "box": 360,
+    "apix": 0.86,
+    "particles_used": 872273,
+    "sym": "C1",
+    "start": "half maps"
+   },
+   "settings_given": {
+    "sym": "C1"
+   },
+   "warnings": [
+    "anisotropic resolution (sphericity 0.97, cFAR 0.44; isotropic half maps at these shells read 0.99 / 0.92): 3.3 A along the worst direction vs 2.6 A along the best, the cones' FSC 16.6 x as spread as noise alone makes it - preferred orientation"
+   ]
+  },
+  {
+   "stage": "polish_auto_4",
+   "job": 12,
+   "name": "012_polish_310A_0.86apx_on011",
+   "type": "Polish",
+   "status": "finished",
+   "seconds": 1997.9,
+   "queue_wait_s": 3.5,
+   "gpus": 4,
+   "gpu_hours": 2.2199,
+   "numbers": {
+    "micrographs": 2750,
+    "particles": 871443,
+    "box": 360,
+    "apix": 0.8600000000000001
+   },
+   "settings_given": {},
+   "warnings": []
+  },
+  {
+   "stage": "refine3d_auto_5",
+   "job": 13,
+   "name": "013_refine3d_C1_on012",
+   "type": "Refine3D",
+   "status": "finished",
+   "seconds": 1349.5,
+   "queue_wait_s": 1.7,
+   "gpus": 4,
+   "gpu_hours": 1.4994,
+   "numbers": {
+    "particles": 870477,
+    "resolution_a": 2.84,
+    "resolution_interp_a": 2.82,
+    "box": 360,
+    "apix": 0.86,
+    "particles_used": 870477,
+    "sym": "C1",
+    "start": "half maps"
+   },
+   "settings_given": {
+    "sym": "C1"
+   },
+   "warnings": [
+    "anisotropic resolution (sphericity 0.98, cFAR 0.42; isotropic half maps at these shells read 0.99 / 0.91): 3.2 A along the worst direction vs 2.5 A along the best, the cones' FSC 17.5 x as spread as noise alone makes it - preferred orientation"
+   ]
+  }
+ ],
+ "final_refinement_extra": {
+  "duplicates_removed": 966,
+  "resolution_tight_a": 2.815,
+  "resolution_loose_a": 2.921,
+  "resolution_spherical_a": 2.977,
+  "resolution_unmasked_a": 3.07,
+  "resolution_relion_a": 2.84,
+  "resolution_interp_a": 2.82
+ },
+ "ctfrefine": {
+  "mode": "particle, shrunk to the plane",
+  "beam_tilt_mrad": 0.226,
+  "mag_anisotropy_pct": 0.291,
+  "cs_error_mm": -0.222,
+  "optics_corrected": true,
+  "optics_heldout_gain_pct": 0.2574,
+  "optics_heldout_z": 20.52,
+  "delta_abs_median_a": 28.3,
+  "defocus_verdict": "Per-particle offsets are noise (halves of the band agree r = 0.01): the micrograph planes carry the change; micrographs moved 31 A rms (well above their error, 7 A).",
+  "ctf_local_applied": "bfactor"
+ },
+ "scores": {
+  "scorer": "scripts/csbench_score.py (model 6N4B, band 4.5-3.6 A; masks from the three refinements)",
+  "band": [
+   4.5,
+   3.6
+  ],
+  "maps": {
+   "Refine3D 013": {
+    "box": 360,
+    "apix": 0.8600000143051147,
+    "final_exact_zero_frac": 0.0,
+    "res_0143_a": 2.84,
+    "res_05_a": 3.159,
+    "res_unmasked_a": 3.065,
+    "b_auto": -96.3,
+    "res_0143_interp_a": 2.818,
+    "fsc_band_mean": 0.8209,
+    "cfar": 0.429,
+    "sphericity": 0.98,
+    "dock": {
+     "cc": 0.6145,
+     "seconds": 3.4
+    },
+    "map_model_masked_05_a": 3.01,
+    "map_model_05_a": 3.33,
+    "map_model_band_mean": 0.7982,
+    "map_model_common_mask_05_a": 51.6,
+    "map_model_band_mean_common_mask": 0.7895,
+    "dock_once": {
+     "map_model_masked_05_a": 3.01,
+     "map_model_05_a": 3.33,
+     "map_model_band_mean": 0.7963,
+     "map_model_common_mask_05_a": 51.6,
+     "map_model_band_mean_common_mask": 0.7877
+    }
+   },
+   "Refine3D 009": {
+    "box": 360,
+    "apix": 0.8600000143051147,
+    "align_angle_deg": 0.0,
+    "align_shift_a": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "flipped": false,
+    "align_score": 0.9865,
+    "final_exact_zero_frac": 0.0,
+    "res_0143_a": 2.949,
+    "res_05_a": 3.294,
+    "res_unmasked_a": 3.259,
+    "b_auto": -112.1,
+    "res_0143_interp_a": 2.938,
+    "fsc_band_mean": 0.8268,
+    "cfar": 0.519,
+    "sphericity": 0.988,
+    "dock": {
+     "cc": 0.682,
+     "seconds": 3.2
+    },
+    "map_model_masked_05_a": 3.16,
+    "map_model_05_a": 3.48,
+    "map_model_band_mean": 0.7991,
+    "map_model_common_mask_05_a": 51.6,
+    "map_model_band_mean_common_mask": 0.7903,
+    "dock_once": {
+     "map_model_masked_05_a": 3.16,
+     "map_model_05_a": 3.48,
+     "map_model_band_mean": 0.7989,
+     "map_model_common_mask_05_a": 51.6,
+     "map_model_band_mean_common_mask": 0.7903
+    }
+   },
+   "Refine3D 011": {
+    "box": 360,
+    "apix": 0.8600000143051147,
+    "align_angle_deg": 0.0,
+    "align_shift_a": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "flipped": false,
+    "align_score": 0.9948,
+    "final_exact_zero_frac": 0.0,
+    "res_0143_a": 2.867,
+    "res_05_a": 3.225,
+    "res_unmasked_a": 3.159,
+    "b_auto": -102.3,
+    "res_0143_interp_a": 2.848,
+    "fsc_band_mean": 0.8168,
+    "cfar": 0.446,
+    "sphericity": 0.974,
+    "dock": {
+     "cc": 0.6448,
+     "seconds": 3.0
+    },
+    "map_model_masked_05_a": 3.07,
+    "map_model_05_a": 3.4,
+    "map_model_band_mean": 0.7978,
+    "map_model_common_mask_05_a": 51.6,
+    "map_model_band_mean_common_mask": 0.7888,
+    "dock_once": {
+     "map_model_masked_05_a": 3.07,
+     "map_model_05_a": 3.4,
+     "map_model_band_mean": 0.7979,
+     "map_model_common_mask_05_a": 51.6,
+     "map_model_band_mean_common_mask": 0.789
+    }
+   }
+  },
+  "hand_check": {
+   "cc": 0.8419,
+   "cc_other_hand": 0.269420325756073,
+   "flipped": false
+  },
+  "mask": {
+   "volume_nm3": 825.6,
+   "fraction": 0.0278
+  },
+  "b_matched": -103.6,
+  "dock_once": {
+   "into": "mean of the matched-B sharpened maps",
+   "cc": 0.6499,
+   "res_a": 2.89
+  },
+  "final": "Refine3D 013"
+ },
+ "totals": {
+  "job_seconds": 14888.7,
+  "gpu_hours": 16.506,
+  "wall_s": 14957.0,
+  "jobs": 12,
+  "failures": 0,
+  "waits": 0,
+  "wall_to_sharpened_map_h": 4.15,
+  "note": "wall_s from the start of Import to the end of the last Refine3D (job 13), which writes the sharpened map; no separate Sharpen job ran. gpu_hours = sum over jobs of seconds x GPUs held"
+ },
+ "notes": [
+  "002_motionctf_0.86apx: warning: the CTF fit failed on 3 of 2755 micrographs (no Thon rings agree with it, or its defocus is at a bound of the search range) - widen or move the fit band (ctf_res_lo_a / ctf_res_hi_a) and the defocus range to where the rings are, or use ctf none if there are none",
+  "002_motionctf_0.86apx: warning: the detector's fixed pattern changed during the session (frames 3710x3838 px) between CB1__00821_Feb19_13.35.33 and CB1__00835_Feb19_14.32.41 - a re-gain or a detector change: one gain is estimated for each segment (gain card)",
+  "002_motionctf_0.86apx: warning: 1 movie skipped, no micrograph made (CB1__00724_Feb19_12.00.25): unreadable, or with fewer frames than the job's first movie - the run log has each reason (\"skipped ...\")",
+  "002_motionctf_0.86apx: warning: 1 of 2,755 micrographs flagged and kept (CTF fit resolution over 8 Å: 1): not left out, as leaving them out was not shown to help - a limit on this page's micrograph panel leaves them out",
+  "003_pick_blob100: warning: 520 of 2755 micrographs have no candidate above the highest peak of 4 phase-randomised copies of themselves, so their picks are not told from noise (e.g. CB1__00005_Feb18_23.34.19, CB1__00007_Feb18_23.40.59, CB1__00009_Feb18_23.43.05): look at them - an empty hole, carbon or a contaminated edge - and leave them out (Curate, ReviewPicks) if so. Their picks are kept: on real micrographs with few par",
+  "004_extract_360px_0.86apx_f16: warning: 2 micrographs with 7 picks were left out by the micrograph limits: change the limits on the micrograph panel (or set micrograph_limits none) and extract again to include them",
+  "004_extract_360px_0.86apx_f16: warning: 2 micrographs left out by the micrograph panel's limits (ctf_fit_a <= 10 (default): 2): CB1__00459_Feb19_07.22.56, CB1__01417_Feb20_01.29.09. Change the limits on the Motion correction page's micrograph panel (or set micrograph_limits none) and extract again to include them",
+  "004_extract_360px_0.86apx_f16: warning: 1 of 2,754 micrographs flagged and kept (CTF fit resolution over 8 Å: 1): not left out, as leaving them out was not shown to help - a limit on the Motion correction page's micrograph panel (then extract again) leaves them out",
+  "007_initialmodel_C1_sgd_from006: warning: note: band high on 100,000 particles: the search runs to 3.5 A (coarser where the pixel size limits it) and can take from about half an hour to several hours on one GPU. Band standard takes minutes but often gives a wrong map for particles this small.",
+  "007_initialmodel_C1_sgd_from006: warning: anisotropic resolution (sphericity 0.89, cFAR 0.13; isotropic half maps at these shells read 0.99 / 0.87): 5.3 A along the worst direction vs 2.9 A along the best, the cones' FSC 12.5 x as spread as noise alone makes it - preferred orientation",
+  "011_refine3d_C1_on010: warning: anisotropic resolution (sphericity 0.97, cFAR 0.44; isotropic half maps at these shells read 0.99 / 0.92): 3.3 A along the worst direction vs 2.6 A along the best, the cones' FSC 16.6 x as spread as noise alone makes it - preferred orientation",
+  "013_refine3d_C1_on012: warning: anisotropic resolution (sphericity 0.98, cFAR 0.42; isotropic half maps at these shells read 0.99 / 0.91): 3.2 A along the worst direction vs 2.5 A along the best, the cones' FSC 17.5 x as spread as noise alone makes it - preferred orientation"
+ ]
+}

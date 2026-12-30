@@ -131,7 +131,7 @@ def tomo_registry() -> dict[str, JobSpec]:
                 tk.tomo_pick_job, tk.run_tomo_pick,
                 key=lambda s: f"{_n(s.get('picks'))} picks" + (f" · {_n(s.get('spheres'))} spheres"
                                                                 if s.get("spheres") else ""),
-                figures=("picks_*.png",)),
+                figures=("picks_*.png",), holds=("picks",)),      # (3D picks, as TomoHandPick: pickjobs.PICK_JOB_TYPES)
         JobSpec("TomoHandPick", "3D picks by hand: points (with a direction), spheres, ellipsoids, filaments and "
                 "surfaces clicked on the tomograms, sampled into particles with pose priors; and / or the candidates "
                 "of a picking job accepted, rejected, added or thresholded", thp.TomoHandPickSettings,
@@ -154,7 +154,8 @@ def tomo_registry() -> dict[str, JobSpec]:
                 te.tomo_extract_job, te.run_tomo_extract,
                 key=lambda s: f"{_n(s.get('particles'))} particles · {_n(s.get('frames_mean'), 1)} tilts · "
                               f"{_n(s.get('apix'), 2)} Å",
-                figures=("stacks.png",)),
+                figures=("stacks.png",), holds=("stacks",)),     # (tilt-stack particles: what the tomography 3D
+        # jobs, Class2D and ExportParticles take by their type lists - not single-particle "images")
         JobSpec("TomoReconstructParticle", "a map from tilt-stack particles at their poses: every tilt image "
                 "inserted with its CTF^2 x dose weight, gold-standard half maps and their FSC",
                 tf.TomoReconstructParticleSettings,

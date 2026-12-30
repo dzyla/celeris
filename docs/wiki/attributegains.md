@@ -188,43 +188,6 @@ Taking a group out of the running sums uses the same accumulators as [[particlec
 The inputs: the last refinement of the chain, optionally the refinement to `start` from, and optionally an atomic
 model job.
 
-## A worked example
-
-**Beta-galactosidase** (EMPIAR-10204, 24 micrographs, 4,604 particles, D2): a refinement (3.07 Å), CTF refinement,
-a second refinement, polishing and a third refinement (2.87 Å), all in the first refinement's mask (2.0 % of the box),
-top band 3.58-2.86 Å, 8 groups of 3 micrographs, model 6CVM.
-
-| step | corrections first | as run | map-model FSC (corrections first) |
-|---|---|---|---|
-| CTF refinement | +0.053 ± 0.008 | +0.053 ± 0.008 | +0.055 ± 0.009 |
-| first realignment | | +0.003 ± 0.003 (within noise) | |
-| polishing | +0.029 ± 0.003 | +0.030 ± 0.003 | +0.027 ± 0.002 |
-| realignment: both rounds (corrections first) / second round (as run) | +0.007 ± 0.003 | +0.003 ± 0.002 (within noise) | +0.006 ± 0.001 |
-| sum (fixed poses) | +0.089 ± 0.009 | +0.089 ± 0.009 | +0.088 ± 0.010 |
-
-The refinements' own half maps gained +0.100 in the same mask and band (0.248 to 0.347), a residual of +0.011 within
-the noise of the sum. Most of the gain is the CTF refinement's, then the polishing's; the two realignments together add
-less than a hundredth. The two orders split the total in the same way here because each correction changed the poses
-little.
-
-**T20S proteasome** (EMPIAR-10025, 20 micrographs, 10,059 particles, D7, box 288 at 1.315 Å/px): a refinement
-(3.11 Å at fixed poses), CTF refinement, a second refinement, polishing and a third refinement (2.75 Å), in the first
-refinement's mask (3.4 % of the box), top band 3.43-2.75 Å (3.44-2.75 Å as run), 8 groups of micrographs, model 6BDF.
-
-| step | corrections first | as run | map-model FSC (corrections first) |
-|---|---|---|---|
-| CTF refinement | +0.171 ± 0.013 | +0.171 ± 0.013 | +0.148 ± 0.013 |
-| first realignment | | +0.012 ± 0.004 | |
-| polishing | +0.068 ± 0.006 | +0.063 ± 0.005 | +0.036 ± 0.004 |
-| realignment: both rounds (corrections first) / second round (as run) | +0.013 ± 0.005 | +0.007 ± 0.003 | +0.011 ± 0.003 |
-| sum (fixed poses) | +0.252 ± 0.014 | +0.252 ± 0.013 | +0.195 ± 0.015 |
-
-The refinements' own half maps gained +0.251 (0.160 to 0.411): a residual of -0.001. The same chain continued without
-polishing (refinement, CTF refinement, two more refinements; its own band 3.54-2.84 Å) measured CTF refinement +0.172
-± 0.012 and realignment +0.016 ± 0.004, a sum of +0.187 ± 0.008 against +0.186 for its own half maps. On both data
-sets the CTF refinement gave most of the gain, polishing 40-55 % of the CTF refinement's gain (0.029 / 0.053 on
-beta-galactosidase, 0.068 / 0.171 on T20S), and the realignments a few hundredths at most.
-
 ## Reading the results
 
 - **The sentence and the table**: one row per step with its gain ± one standard error in the top-band mean FSC, the

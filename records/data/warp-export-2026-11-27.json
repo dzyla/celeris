@@ -1,0 +1,237 @@
+{
+  "record": "TomoExportWarp: an export read by WarpTools 2.0.0dev34 (ts_reconstruct) and MTools (create_source)",
+  "date": "2026-11-27",
+  "script": "scripts/tomo_external_eval.py (compare)",
+  "case": "case_01",
+  "case_description": "public tutorial set, two tilt series imported with their RELION 5 alignment, 2,307 picks with poses from a refinement; tomograms at 10 A",
+  "comparisons": {
+    "series_1": {
+      "perm": [
+        0,
+        1,
+        2
+      ],
+      "signs": [
+        -1,
+        1,
+        1
+      ],
+      "shift_vox": [
+        1,
+        0,
+        0
+      ],
+      "ncc": 0.3711,
+      "ncc_lowpass_40a": 0.8113,
+      "fsc": [
+        [
+          400.0,
+          0.3599
+        ],
+        [
+          200.0,
+          0.9523
+        ],
+        [
+          133.3,
+          0.9796
+        ],
+        [
+          100.0,
+          0.9652
+        ],
+        [
+          80.0,
+          0.9519
+        ],
+        [
+          66.7,
+          0.9413
+        ],
+        [
+          57.1,
+          0.9353
+        ],
+        [
+          50.0,
+          0.9295
+        ],
+        [
+          44.4,
+          0.9255
+        ],
+        [
+          40.0,
+          0.9194
+        ],
+        [
+          36.4,
+          0.9151
+        ],
+        [
+          33.3,
+          0.9131
+        ],
+        [
+          30.8,
+          0.905
+        ],
+        [
+          28.6,
+          0.8644
+        ],
+        [
+          26.7,
+          -0.5388
+        ],
+        [
+          25.0,
+          -0.8701
+        ],
+        [
+          23.5,
+          -0.8654
+        ],
+        [
+          22.2,
+          -0.8256
+        ],
+        [
+          21.1,
+          -0.6558
+        ],
+        [
+          20.0,
+          -0.1851
+        ]
+      ],
+      "arguments": {
+        "cmd": "compare",
+        "a": "<private>",
+        "b": "<private>",
+        "apix": 10.0,
+        "lowpass": 40.0,
+        "no_register": false,
+        "label": "celeris_vs_warptools_from_exported_xml",
+        "json": "<private>"
+      }
+    },
+    "series_2": {
+      "perm": [
+        0,
+        1,
+        2
+      ],
+      "signs": [
+        -1,
+        1,
+        1
+      ],
+      "shift_vox": [
+        1,
+        0,
+        0
+      ],
+      "ncc": 0.7983,
+      "ncc_lowpass_40a": 0.8491,
+      "fsc": [
+        [
+          400.0,
+          0.4055
+        ],
+        [
+          200.0,
+          0.9699
+        ],
+        [
+          133.3,
+          0.9808
+        ],
+        [
+          100.0,
+          0.965
+        ],
+        [
+          80.0,
+          0.9494
+        ],
+        [
+          66.7,
+          0.942
+        ],
+        [
+          57.1,
+          0.9363
+        ],
+        [
+          50.0,
+          0.9309
+        ],
+        [
+          44.4,
+          0.9252
+        ],
+        [
+          40.0,
+          0.9254
+        ],
+        [
+          36.4,
+          0.9217
+        ],
+        [
+          33.3,
+          0.9174
+        ],
+        [
+          30.8,
+          0.9117
+        ],
+        [
+          28.6,
+          0.9052
+        ],
+        [
+          26.7,
+          0.8956
+        ],
+        [
+          25.0,
+          0.8876
+        ],
+        [
+          23.5,
+          0.8739
+        ],
+        [
+          22.2,
+          0.8317
+        ],
+        [
+          21.1,
+          0.6608
+        ],
+        [
+          20.0,
+          0.2096
+        ]
+      ],
+      "arguments": {
+        "cmd": "compare",
+        "a": "<private>",
+        "b": "<private>",
+        "apix": 10.0,
+        "lowpass": 40.0,
+        "no_register": false,
+        "label": "celeris_vs_warptools_from_exported_xml",
+        "json": "<private>"
+      }
+    }
+  },
+  "notes": [
+    "WarpTools ts_reconstruct of the exported tilt-series XML files with the linked tilt images, against Celeris's TomoReconstruct of the same alignment (ctf none)",
+    "signs [-1, 1, 1] on (z, y, x): Warp's tomogram is the z mirror of Celeris's, as derived from Warp's sources",
+    "negative FSC beyond 27 A in one series: Warp's reconstruction is CTF-corrected, Celeris's (ctf none) is not",
+    "MTools create_source found both tilt series and hashed their tilt images; MTools create_species (with the refinement's half maps and mask) parsed particles.star and matched all 2,307 particles (it stops on unmatched ones unless --ignore_unmatched)"
+  ]
+}

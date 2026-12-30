@@ -1,0 +1,918 @@
+{
+  "EMPIAR-10028": {
+    "A": {
+      "final": 7,
+      "mm_fsc05_a": 4.094,
+      "resolution_a": 3.94,
+      "resolution_interp_a": 3.918,
+      "cc_mask": 0.8002,
+      "docking": "dock",
+      "vs_emdb_a": 3.94,
+      "mirrored": true,
+      "particles": 13747,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_A": [
+          "pad1_references"
+        ]
+      },
+      "warnings": {
+        "refine3d_A": 1,
+        "sharpen_A": 2,
+        "initialmodel_A": 1
+      },
+      "wall_s": 1183.1,
+      "ref": 4.134,
+      "Q": true,
+      "pass": true
+    },
+    "B1": {
+      "final": 10,
+      "mm_fsc05_a": 4.113,
+      "resolution_a": 3.92,
+      "resolution_interp_a": 3.901,
+      "cc_mask": 0.7999,
+      "docking": "dock",
+      "vs_emdb_a": 3.94,
+      "mirrored": true,
+      "particles": 12407,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_B1": [
+          "pad1_references"
+        ]
+      },
+      "warnings": {
+        "hetero_B1": 9,
+        "sharpen_B1": 2,
+        "refine3d_B1": 1
+      },
+      "wall_s": 1459.6,
+      "ref": 4.134,
+      "Q": true,
+      "pass": true
+    },
+    "B2": {
+      "final": 13,
+      "mm_fsc05_a": 4.1,
+      "resolution_a": 3.94,
+      "resolution_interp_a": 3.916,
+      "cc_mask": 0.8009,
+      "docking": "dock",
+      "vs_emdb_a": 3.94,
+      "mirrored": true,
+      "particles": 11675,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_B2": [
+          "pad1_references"
+        ]
+      },
+      "warnings": {
+        "refine3d_B2": 1,
+        "sharpen_B2": 2,
+        "sieve_B2": 0
+      },
+      "wall_s": 492.9,
+      "ref": 4.134,
+      "Q": true,
+      "pass": true
+    },
+    "R": {
+      "final": 18,
+      "mm_fsc05_a": 4.363,
+      "resolution_a": 4.07,
+      "resolution_interp_a": 4.058,
+      "cc_mask": 0.7835,
+      "docking": "dock",
+      "vs_emdb_a": 4.1,
+      "mirrored": false,
+      "particles": 8656,
+      "U": false,
+      "C": true,
+      "interventions": [
+        "select_R [decision] select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+      ],
+      "review": {
+        "refine3d_R": [
+          "pad1_references"
+        ]
+      },
+      "warnings": {
+        "refine3d_R": 3,
+        "initialmodel_R": 2,
+        "select_R": 0,
+        "sharpen_R": 2
+      },
+      "wall_s": 1073.5,
+      "ref": 4.134,
+      "Q": true,
+      "pass": false
+    },
+    "B3": {
+      "final": 21,
+      "mm_fsc05_a": 4.118,
+      "resolution_a": 3.92,
+      "resolution_interp_a": 3.915,
+      "cc_mask": 0.7992,
+      "docking": "dock",
+      "vs_emdb_a": 3.94,
+      "mirrored": false,
+      "particles": 12406,
+      "U": false,
+      "C": true,
+      "interventions": [
+        "select_R [decision] select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+      ],
+      "review": {
+        "refine3d_R": [
+          "pad1_references"
+        ],
+        "refine3d_B3": [
+          "pad1_references"
+        ]
+      },
+      "warnings": {
+        "refine3d_R": 3,
+        "sharpen_B3": 2,
+        "sharpen_R": 2,
+        "hetero_B3": 9,
+        "refine3d_B3": 1,
+        "initialmodel_R": 2,
+        "select_R": 0
+      },
+      "wall_s": 1458.0,
+      "ref": 4.134,
+      "Q": true,
+      "pass": false
+    },
+    "C": {
+      "final": 26,
+      "mm_fsc05_a": 4.134,
+      "resolution_a": 3.97,
+      "resolution_interp_a": 3.945,
+      "cc_mask": 0.7987,
+      "docking": "dock",
+      "vs_emdb_a": 3.97,
+      "mirrored": false,
+      "particles": 11661,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_C": [
+          "pad1_references"
+        ]
+      },
+      "warnings": {
+        "sharpen_C": 2,
+        "initialmodel_C": 1,
+        "refine3d_C": 1,
+        "select_C": 0
+      },
+      "wall_s": 1130.1,
+      "ref": 4.134,
+      "Q": true,
+      "pass": true
+    }
+  },
+  "EMPIAR-10345": {
+    "A": {
+      "final": 7,
+      "mm_fsc05_a": 13.64,
+      "resolution_a": 20.39,
+      "resolution_interp_a": 19.523,
+      "cc_mask": 0.287,
+      "docking": "fitmodel",
+      "vs_emdb_a": 48.42,
+      "mirrored": false,
+      "particles": 29472,
+      "U": true,
+      "C": false,
+      "interventions": [],
+      "review": {
+        "refine3d_A": [
+          "half_sets",
+          "class_check",
+          "mask_correlates"
+        ],
+        "initialmodel_A": [
+          "mask_correlates"
+        ]
+      },
+      "warnings": {
+        "refine3d_A": 6,
+        "sharpen_A": 4,
+        "initialmodel_A": 3
+      },
+      "wall_s": 922.7,
+      "ref": 6.054,
+      "Q": false,
+      "pass": false
+    },
+    "B1": {
+      "final": 10,
+      "mm_fsc05_a": 13.692,
+      "resolution_a": 22.79,
+      "resolution_interp_a": 22.01,
+      "cc_mask": 0.2015,
+      "docking": "fitmodel",
+      "vs_emdb_a": 48.42,
+      "mirrored": false,
+      "particles": 12915,
+      "U": true,
+      "C": false,
+      "interventions": [],
+      "review": {
+        "hetero_B1": [
+          "mask_correlates"
+        ],
+        "refine3d_B1": [
+          "mask_correlates"
+        ]
+      },
+      "warnings": {
+        "hetero_B1": 12,
+        "sharpen_B1": 3,
+        "refine3d_B1": 6
+      },
+      "wall_s": 328.2,
+      "ref": 6.054,
+      "Q": false,
+      "pass": false
+    },
+    "B2": {
+      "final": 13,
+      "mm_fsc05_a": 13.623,
+      "resolution_a": 20.39,
+      "resolution_interp_a": 19.524,
+      "cc_mask": 0.2878,
+      "docking": "fitmodel",
+      "vs_emdb_a": 48.42,
+      "mirrored": false,
+      "particles": 28812,
+      "U": true,
+      "C": false,
+      "interventions": [],
+      "review": {
+        "refine3d_B2": [
+          "half_sets",
+          "class_check",
+          "mask_correlates"
+        ]
+      },
+      "warnings": {
+        "refine3d_B2": 5,
+        "sharpen_B2": 4,
+        "sieve_B2": 5
+      },
+      "wall_s": 219.2,
+      "ref": 6.054,
+      "Q": false,
+      "pass": false
+    },
+    "R": {
+      "final": 18,
+      "mm_fsc05_a": 16.489,
+      "resolution_a": 20.39,
+      "resolution_interp_a": 19.645,
+      "cc_mask": 0.2174,
+      "docking": "fitmodel",
+      "vs_emdb_a": 38.74,
+      "mirrored": true,
+      "particles": 27798,
+      "U": false,
+      "C": false,
+      "interventions": [
+        "select_R [decision] select rule relaxed to 20.0 A: at 10.0 A it kept fewer than 3 classes"
+      ],
+      "review": {
+        "refine3d_R": [
+          "class_check",
+          "mask_correlates"
+        ],
+        "initialmodel_R": [
+          "mask_correlates"
+        ]
+      },
+      "warnings": {
+        "refine3d_R": 5,
+        "initialmodel_R": 3,
+        "select_R": 0,
+        "sharpen_R": 3
+      },
+      "wall_s": 825.6,
+      "ref": 6.054,
+      "Q": false,
+      "pass": false
+    },
+    "B3": {
+      "final": 21,
+      "mm_fsc05_a": 14.12,
+      "resolution_a": 22.79,
+      "resolution_interp_a": 21.699,
+      "cc_mask": 0.1597,
+      "docking": "fitmodel",
+      "vs_emdb_a": 43.04,
+      "mirrored": true,
+      "particles": 12955,
+      "U": false,
+      "C": false,
+      "interventions": [
+        "select_R [decision] select rule relaxed to 20.0 A: at 10.0 A it kept fewer than 3 classes"
+      ],
+      "review": {
+        "refine3d_R": [
+          "class_check",
+          "mask_correlates"
+        ],
+        "hetero_B3": [
+          "mask_correlates"
+        ],
+        "refine3d_B3": [
+          "mask_correlates"
+        ],
+        "initialmodel_R": [
+          "mask_correlates"
+        ]
+      },
+      "warnings": {
+        "refine3d_R": 5,
+        "sharpen_B3": 3,
+        "sharpen_R": 3,
+        "hetero_B3": 12,
+        "refine3d_B3": 5,
+        "initialmodel_R": 3,
+        "select_R": 0
+      },
+      "wall_s": 363.7,
+      "ref": 6.054,
+      "Q": false,
+      "pass": false
+    },
+    "C": {
+      "final": 26,
+      "mm_fsc05_a": 6.054,
+      "resolution_a": 5.1,
+      "resolution_interp_a": 5.09,
+      "cc_mask": 0.5481,
+      "docking": "dock",
+      "vs_emdb_a": 6.15,
+      "mirrored": true,
+      "particles": 12612,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_C": [
+          "class_check"
+        ]
+      },
+      "warnings": {
+        "sharpen_C": 3,
+        "initialmodel_C": 1,
+        "refine3d_C": 4,
+        "select_C": 0
+      },
+      "wall_s": 636.9,
+      "ref": 6.054,
+      "Q": true,
+      "pass": true
+    }
+  },
+  "EMPIAR-10444": {
+    "A": {
+      "final": 7,
+      "mm_fsc05_a": 7.542,
+      "resolution_a": 3.21,
+      "resolution_interp_a": 3.197,
+      "cc_mask": 0.5995,
+      "docking": "dock",
+      "vs_emdb_a": 3.43,
+      "mirrored": false,
+      "particles": 58249,
+      "U": true,
+      "C": false,
+      "interventions": [],
+      "review": {
+        "refine3d_A": [
+          "class_check"
+        ],
+        "initialmodel_A": [
+          "class_check",
+          "duplicates"
+        ]
+      },
+      "warnings": {
+        "refine3d_A": 4,
+        "sharpen_A": 1,
+        "initialmodel_A": 5
+      },
+      "wall_s": 14142.0,
+      "ref": null,
+      "Q": false,
+      "pass": false
+    },
+    "B1": {
+      "final": 10,
+      "mm_fsc05_a": 7.664,
+      "resolution_a": 3.47,
+      "resolution_interp_a": 3.465,
+      "cc_mask": 0.4388,
+      "docking": "dock",
+      "vs_emdb_a": 5.98,
+      "mirrored": false,
+      "particles": 16699,
+      "U": true,
+      "C": false,
+      "interventions": [],
+      "review": {
+        "hetero_B1": [
+          "anisotropy_unsized"
+        ],
+        "refine3d_B1": [
+          "class_check",
+          "anisotropy"
+        ]
+      },
+      "warnings": {
+        "hetero_B1": 15,
+        "sharpen_B1": 3,
+        "refine3d_B1": 3
+      },
+      "wall_s": 604.1,
+      "ref": null,
+      "Q": false,
+      "pass": false
+    },
+    "B2": {
+      "final": 13,
+      "mm_fsc05_a": 7.473,
+      "resolution_a": 3.21,
+      "resolution_interp_a": 3.185,
+      "cc_mask": 0.599,
+      "docking": "dock",
+      "vs_emdb_a": 3.4,
+      "mirrored": false,
+      "particles": 58098,
+      "U": true,
+      "C": false,
+      "interventions": [],
+      "review": {
+        "refine3d_B2": [
+          "class_check"
+        ]
+      },
+      "warnings": {
+        "refine3d_B2": 2,
+        "sharpen_B2": 1,
+        "sieve_B2": 2
+      },
+      "wall_s": 902.8,
+      "ref": null,
+      "Q": false,
+      "pass": false
+    },
+    "R": {
+      "final": 18,
+      "mm_fsc05_a": 6.397,
+      "resolution_a": 3.15,
+      "resolution_interp_a": 3.124,
+      "cc_mask": 0.6808,
+      "docking": "dock",
+      "vs_emdb_a": 3.43,
+      "mirrored": true,
+      "particles": 42215,
+      "U": true,
+      "C": false,
+      "interventions": [],
+      "review": {
+        "refine3d_R": [
+          "class_check"
+        ]
+      },
+      "warnings": {
+        "refine3d_R": 2,
+        "initialmodel_R": 2,
+        "select_R": 0,
+        "sharpen_R": 1
+      },
+      "wall_s": 4373.7,
+      "ref": null,
+      "Q": false,
+      "pass": false
+    },
+    "B3": {
+      "final": 21,
+      "mm_fsc05_a": 6.413,
+      "resolution_a": 3.25,
+      "resolution_interp_a": 3.237,
+      "cc_mask": 0.6397,
+      "docking": "dock",
+      "vs_emdb_a": 3.32,
+      "mirrored": true,
+      "particles": 23354,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_R": [
+          "class_check"
+        ],
+        "hetero_B3": [
+          "anisotropy"
+        ],
+        "refine3d_B3": [
+          "class_check",
+          "anisotropy"
+        ]
+      },
+      "warnings": {
+        "refine3d_R": 2,
+        "sharpen_B3": 1,
+        "sharpen_R": 1,
+        "hetero_B3": 11,
+        "refine3d_B3": 2,
+        "initialmodel_R": 2,
+        "select_R": 0
+      },
+      "wall_s": 726.7,
+      "ref": null,
+      "Q": true,
+      "pass": true
+    },
+    "C": {
+      "final": 25,
+      "mm_fsc05_a": 6.429,
+      "resolution_a": 3.15,
+      "resolution_interp_a": 3.126,
+      "cc_mask": 0.6211,
+      "docking": "dock",
+      "vs_emdb_a": 3.32,
+      "mirrored": true,
+      "particles": 59193,
+      "U": true,
+      "C": false,
+      "interventions": [],
+      "review": {
+        "initialmodel_C": [
+          "duplicates"
+        ],
+        "refine3d_C": [
+          "class_check"
+        ]
+      },
+      "warnings": {
+        "sharpen_C": 1,
+        "initialmodel_C": 4,
+        "refine3d_C": 4,
+        "select_C": 0
+      },
+      "wall_s": 14015.5,
+      "ref": null,
+      "Q": false,
+      "pass": false
+    }
+  },
+  "betagal": {
+    "A": {
+      "final": 7,
+      "mm_fsc05_a": 2.971,
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.922,
+      "cc_mask": 0.7713,
+      "docking": "dock",
+      "vs_emdb_a": 3.02,
+      "mirrored": true,
+      "particles": 6050,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_A": [
+          "pad1_references"
+        ]
+      },
+      "warnings": {
+        "refine3d_A": 1,
+        "sharpen_A": 2,
+        "initialmodel_A": 1
+      },
+      "wall_s": 615.1,
+      "ref": 2.997,
+      "Q": true,
+      "pass": true
+    },
+    "B1": {
+      "final": 10,
+      "mm_fsc05_a": 2.98,
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.917,
+      "cc_mask": 0.7614,
+      "docking": "dock",
+      "vs_emdb_a": 3.02,
+      "mirrored": true,
+      "particles": 5080,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_B1": [
+          "pad1_references"
+        ]
+      },
+      "warnings": {
+        "hetero_B1": 9,
+        "sharpen_B1": 2,
+        "refine3d_B1": 1
+      },
+      "wall_s": 399.3,
+      "ref": 2.997,
+      "Q": true,
+      "pass": true
+    },
+    "B2": {
+      "final": 13,
+      "mm_fsc05_a": 2.97,
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.923,
+      "cc_mask": 0.7669,
+      "docking": "dock",
+      "vs_emdb_a": 2.99,
+      "mirrored": true,
+      "particles": 5138,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_B2": [
+          "pad1_references"
+        ]
+      },
+      "warnings": {
+        "refine3d_B2": 1,
+        "sharpen_B2": 2,
+        "sieve_B2": 0
+      },
+      "wall_s": 361.4,
+      "ref": 2.997,
+      "Q": true,
+      "pass": true
+    },
+    "R": {
+      "final": 18,
+      "mm_fsc05_a": 3.273,
+      "resolution_a": 3.29,
+      "resolution_interp_a": 3.265,
+      "cc_mask": 0.6003,
+      "docking": "dock",
+      "vs_emdb_a": 3.32,
+      "mirrored": true,
+      "particles": 2175,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_R": [
+          "pad1_references"
+        ]
+      },
+      "warnings": {
+        "refine3d_R": 2,
+        "initialmodel_R": 1,
+        "select_R": 0,
+        "sharpen_R": 1
+      },
+      "wall_s": 348.0,
+      "ref": 2.997,
+      "Q": true,
+      "pass": true
+    },
+    "B3": {
+      "final": 21,
+      "mm_fsc05_a": 2.982,
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.92,
+      "cc_mask": 0.7616,
+      "docking": "dock",
+      "vs_emdb_a": 3.02,
+      "mirrored": true,
+      "particles": 5042,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_R": [
+          "pad1_references"
+        ],
+        "refine3d_B3": [
+          "pad1_references"
+        ]
+      },
+      "warnings": {
+        "refine3d_R": 2,
+        "sharpen_B3": 2,
+        "sharpen_R": 1,
+        "hetero_B3": 8,
+        "refine3d_B3": 1,
+        "initialmodel_R": 1,
+        "select_R": 0
+      },
+      "wall_s": 417.9,
+      "ref": 2.997,
+      "Q": true,
+      "pass": true
+    },
+    "C": {
+      "final": 26,
+      "mm_fsc05_a": 2.997,
+      "resolution_a": 2.97,
+      "resolution_interp_a": 2.965,
+      "cc_mask": 0.749,
+      "docking": "dock",
+      "vs_emdb_a": 3.02,
+      "mirrored": false,
+      "particles": 4790,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_C": [
+          "pad1_references"
+        ]
+      },
+      "warnings": {
+        "sharpen_C": 2,
+        "initialmodel_C": 1,
+        "refine3d_C": 1,
+        "select_C": 0
+      },
+      "wall_s": 567.2,
+      "ref": 2.997,
+      "Q": true,
+      "pass": true
+    }
+  },
+  "t20s": {
+    "A": {
+      "final": 7,
+      "mm_fsc05_a": 2.975,
+      "resolution_a": 2.94,
+      "resolution_interp_a": 2.935,
+      "cc_mask": 0.8069,
+      "docking": "dock",
+      "vs_emdb_a": 3.16,
+      "mirrored": true,
+      "particles": 12374,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {
+        "refine3d_A": [
+          "class_check"
+        ]
+      },
+      "warnings": {
+        "refine3d_A": 1,
+        "sharpen_A": 3,
+        "initialmodel_A": 1
+      },
+      "wall_s": 712.0,
+      "ref": 2.982,
+      "Q": true,
+      "pass": true
+    },
+    "B1": {
+      "final": 10,
+      "mm_fsc05_a": 3.604,
+      "resolution_a": 3.61,
+      "resolution_interp_a": 3.582,
+      "cc_mask": 0.6908,
+      "docking": "dock",
+      "vs_emdb_a": 3.83,
+      "mirrored": true,
+      "particles": 1418,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {},
+      "warnings": {
+        "hetero_B1": 13,
+        "sharpen_B1": 3,
+        "refine3d_B1": 0
+      },
+      "wall_s": 269.5,
+      "ref": 2.982,
+      "Q": false,
+      "pass": false
+    },
+    "B2": {
+      "final": 13,
+      "mm_fsc05_a": 2.96,
+      "resolution_a": 2.91,
+      "resolution_interp_a": 2.911,
+      "cc_mask": 0.814,
+      "docking": "dock",
+      "vs_emdb_a": 3.13,
+      "mirrored": true,
+      "particles": 8911,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {},
+      "warnings": {
+        "refine3d_B2": 0,
+        "sharpen_B2": 3,
+        "sieve_B2": 0
+      },
+      "wall_s": 225.4,
+      "ref": 2.982,
+      "Q": true,
+      "pass": true
+    },
+    "R": {
+      "final": 18,
+      "mm_fsc05_a": 3.099,
+      "resolution_a": 2.96,
+      "resolution_interp_a": 2.94,
+      "cc_mask": 0.8038,
+      "docking": "dock",
+      "vs_emdb_a": 3.21,
+      "mirrored": true,
+      "particles": 8642,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {},
+      "warnings": {
+        "refine3d_R": 0,
+        "initialmodel_R": 1,
+        "select_R": 0,
+        "sharpen_R": 2
+      },
+      "wall_s": 550.9,
+      "ref": 2.982,
+      "Q": true,
+      "pass": true
+    },
+    "B3": {
+      "final": 21,
+      "mm_fsc05_a": 3.333,
+      "resolution_a": 3.32,
+      "resolution_interp_a": 3.317,
+      "cc_mask": 0.756,
+      "docking": "dock",
+      "vs_emdb_a": 3.54,
+      "mirrored": true,
+      "particles": 2981,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {},
+      "warnings": {
+        "refine3d_R": 0,
+        "sharpen_B3": 1,
+        "sharpen_R": 2,
+        "hetero_B3": 7,
+        "refine3d_B3": 1,
+        "initialmodel_R": 1,
+        "select_R": 0
+      },
+      "wall_s": 275.1,
+      "ref": 2.982,
+      "Q": false,
+      "pass": false
+    },
+    "C": {
+      "final": 26,
+      "mm_fsc05_a": 2.982,
+      "resolution_a": 2.96,
+      "resolution_interp_a": 2.944,
+      "cc_mask": 0.8068,
+      "docking": "dock",
+      "vs_emdb_a": 3.18,
+      "mirrored": false,
+      "particles": 10133,
+      "U": true,
+      "C": true,
+      "interventions": [],
+      "review": {},
+      "warnings": {
+        "sharpen_C": 3,
+        "initialmodel_C": 1,
+        "refine3d_C": 1,
+        "select_C": 0
+      },
+      "wall_s": 599.4,
+      "ref": 2.982,
+      "Q": true,
+      "pass": true
+    }
+  }
+}

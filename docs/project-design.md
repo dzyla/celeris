@@ -52,8 +52,8 @@ to another job's, is never ambiguous (RELION identifies files by name). Code wri
 by extension, prefix added) and reads through `job.find(name)`; job run functions are wrapped with `@logged`
 (`project.run_log`), so each job type gets its run log without code of its own.
 
-Measured on 20 EMPIAR-10025 movies: 4.71 GB, of which 4.64 GB are micrographs and particle stacks (purgeable);
-statistics, picks and tables are a few MB.
+Nearly all of a project's disk is taken by micrographs and particle stacks (purgeable); statistics, picks and tables
+are small.
 
 Rules:
 
@@ -74,10 +74,10 @@ Rules:
 5. **Per-micrograph files keep the movie's name and its sub-directory** relative to the import root (sessions or
    grids with the same file names cannot collide; no folder of 20,000 files).
 6. **Control figures on demand**: statistics for every micrograph, figures only for the first micrograph and the
-   outliers (> 4 MAD) when a job finishes; any other is drawn when asked (`draw_figure`, MCP `job_report`): ~3 s per
-   figure in a running process (movie read, motion + CTF again, drawing), 7-18 s for the first one in a new process
-   (CUDA start-up, gain orientation check).
-   Per-micrograph figures for everything would be ~2 MB per movie (45 MB on 20 movies vs 84 KB of statistics).
+   outliers (> 4 MAD) when a job finishes; any other is drawn when asked (`draw_figure`, MCP `job_report`;
+   the movie is read and motion and CTF are computed again; the first figure in a new process also waits for the CUDA
+   start-up and the gain orientation check).
+   Per-micrograph figures for everything would take far more space than the statistics.
 7. **Writes are atomic** (temporary file + rename) and a catalog row is written only after its files exist, so a
    crash leaves either a complete output or none; a job resumes where it stopped.
 8. **Deleting moves a job and its data to `Trash/`**; it is refused while other jobs use the job.
@@ -154,7 +154,12 @@ measured below). `catalogdb.py` therefore:
   read-only, and its writes are refused with a message naming that dashboard; after 10 min without renewal the
   record is taken for stale. Processes on the dashboard's own machine (its jobs, the checksum process, API scripts,
   the MCP server, another dashboard) write normally: with the rollback journal, SQLite's locks serialise them
-  within one kernel. A second dashboard on another machine shows the read-only banner and starts nothing.
+  within one kernel. A second dashboard on another machine shows the read-only banner and starts nothing. Without a
+  dashboard the same holds through the writer lease `.catalog-writer.json` (host, user, the processes holding it,
+  renewed every 30 s): the first write of a process takes it for its machine, other processes of that machine join
+  it, and the last one to end removes it. A process on another machine is refused with a message naming the holding
+  machine and its processes; a lease without renewal for 10 min is taken over. On a BeeGFS mount whose locks are
+  local to each machine, writers on two machines corrupted the catalog without the lease.
   `CELERIS_CATALOG_LEASE=off` turns the check off. Cluster nodes never open project.db (cluster.py). A job run on
   another machine whose final status is refused this way writes it to `jNNN_run.status.json` in its job folder, and
   the serving dashboard's reaper writes it to the catalog once the run is over (runstate.py; summary key
@@ -203,17 +208,15 @@ by uid, without any re-indexing.
 Stages talk only through the project: each reads its inputs (job folders named in its parameters), writes into
 its own job, and skips movies it already has. The live runner keeps the current micrograph and picks in GPU
 memory between stages, decodes the next movies in worker processes into shared memory, and writes files and
-figures on background threads (EMPIAR-10025, 20 K2 super-resolution movies, one RTX 5090: 2.45 s per movie for
-motion, CTF, picking and extraction, decoding included).
+figures on background threads.
 
 Particle tables (picks, particles, selections, per-particle results) are sharded (`celeris/tables.py`):
 `jobs/NNN/<table>/index.json` plus `shard_00000.npz ...`, each shard holding the rows of 250 micrographs, numbers
 only, uncompressed, never rewritten; micrographs that arrive while a job runs are staged as small files and merged
 when 250 have arrived (or when the job finishes). Names, paths and CTF live once per micrograph (catalog) and are
-joined when read; a particle's key is computed from its stem and pick position. Measured, 10,000 micrographs x
-500 particles: 40 shards, 120 MB; cold read 0.12 s (NVMe); one micrograph's rows 1 ms; 5 M result rows written in
-0.5 s. The same layout read over NFS on 1 GbE takes 1.6 s, against 7.3 s for one file per micrograph (and ~2 min
-estimated on a local HDD, one seek per file). Particle stacks stay one `.mrcs` per micrograph (MBs each: the seek
+joined when read; a particle's key is computed from its stem and pick position. A table of 10,000 micrographs is 40
+shards, so a read opens 40 files instead of one per micrograph, which matters most on network file systems and hard
+disks (one seek per file). Particle stacks stay one `.mrcs` per micrograph (MBs each: the seek
 is small next to the read).
 
 ## Particle jobs (2D -> 3D -> polishing)
@@ -252,21 +255,20 @@ engine's model convention (the particle's centre is at +shift from the box centr
   found on) minus the centre in this extraction, so any pair of extractions works. Writes map.mrc
   (solvent-masked), map_nomask, mask, half maps, fsc.png, table `particles` = uid, rot, tilt, psi, shifts, fit,
   half. `global_iters` adds exhaustive orientation searches to the first iterations.
-- **HeteroRefine** (heterogeneous refinement; particles, starting poses or none, K reference maps given as job numbers
-  or `job:class`, a map may be repeated): each class starts from its reference low-passed to `res_start_a` (the first
-  scaled to the particles at their poses - without poses at those a 2,000-particle subset finds in the global search -
-  the others to its low-resolution Fourier amplitudes); without poses the global search also searches shifts; with
-  `global_search` every particle first searches all orientations in every class (references may come from
-  different ab initio runs, in different frames) and joins the class it fits best; then `refine_particles` with K
-  models refines the pose in every class each iteration and moves the particle to the best one, all classes
-  compared at the same (the worst) resolution. Writes per class `classNN_map.mrc` / `_map_nomask` / `_mask` /
-  `_half1_unfil` / `_half2_unfil` and `classNN_fsc.{json,star,xml}`; table `particles` adds `cls`. The user picks the
-  classes: `select_classes` works on it like on a Class2D job, and Refine3D takes `classes=(k, ...)` with the
-  HeteroRefine as poses and reference (the map of the particles' class). Controls on T20S (homogeneous): two copies
-  of the refined map split 48 / 52 % with equal resolution (4.35 / 4.26 Å) and views (SCF 0.84 / 0.87); the refined
-  D7 map against the C1 ab initio map (a worse map of the same particle) 54 / 46 %, and the C1 class holds a narrow
-  set of views (SCF 0.11) - a poor reference can keep the particles whose views it matches, so judge classes by
-  their maps, FSC and angular distribution, not by size alone.
+- **HeteroRefine** (heterogeneous refinement; particles and K different reference maps given as job numbers or
+  `job:class`: the user's maps or an InitialModel's classes; a map given twice is refused except for helical classes;
+  a poses input is used only by helical classes): each class starts from its reference low-passed to `res_start_a` (the first
+  scaled to the particles at the poses a 2,000-particle subset finds in the global search, the others to its
+  low-resolution Fourier amplitudes); `global_search` (off is refused except for helical classes) makes every particle
+  search all orientations and shifts in every class (references may come from different ab initio runs, in different
+  frames) and join the class it fits best; then `refine_particles` with K models refines the pose in every class each
+  iteration and moves the particle to the best one, all classes compared at the same (the worst) resolution. Writes
+  per class `classNN_map.mrc` / `_map_nomask` / `_mask` / `_half1_unfil` / `_half2_unfil` and
+  `classNN_fsc.{json,star,xml}`; table `particles` adds `cls`. The user picks the classes: `select_classes` works on
+  it like on a Class2D job, and Refine3D takes `classes=(k, ...)` with the HeteroRefine as poses and reference (the
+  map of the particles' class). A poor reference (for example a worse map of the same particle) can keep the
+  particles whose views it matches, so judge classes by their maps, FSC and angular
+  distribution, not by size alone.
 - **Class3D** (3D classification without alignment, RELION Class3D `--skip_align`; `celeris/class3d.py`, method in
   its docstring; particles, poses from a Refine3D / HeteroRefine / Class3D, optional reference = the consensus, by
   default the poses job's map): the poses stay fixed, K maps are fitted by EM over the class assignment only. Start
@@ -329,8 +331,8 @@ engine's model convention (the particle's centre is at +shift from the box centr
   each row's image index, refine_particles / classify fetch the image by index, so n images are loaded, not n x
   copies. Subtract on it subtracts per copy (the chain expansion -> subtraction; its own `sym_expand` goes through the
   same `expand_poses`, same images to 1e-3), Class3D on it = Class3D `sym_expand`. RELION export: one row per copy, the particle's rlnImageName, the expanded
-  angles, origin = -shift, rlnRandomSubset = half + 1, plus celCopy (relion_particle_symmetry_expand's layout;
-  our set C, D2: 153,832 rows, 3 s). HeteroRefine refuses it.
+  angles, origin = -shift, rlnRandomSubset = half + 1, plus celCopy (relion_particle_symmetry_expand's layout).
+  HeteroRefine refuses it.
 - **SubParticles** (`celeris/subparticles.py`, "Sub-particles (localized reconstruction)"; the idea of Ilca et al.
   2015): poses of a symmetric refinement of whole particles (Refine3D, LocalRefine, a class, Reconstruct, Sieve,
   ImportParticles with poses; expanded poses refused), the group (`group`, default the refinement's), one or more
@@ -352,20 +354,9 @@ engine's model convention (the particle's centre is at +shift from the box centr
   region's radius; `subtract` removes the rest of the map on the fly), the reference and
   the gold-standard FSC restricted to the mask, halves kept from the input. Maps and poses are written back in the
   consensus frame and box; `focus_fsc.png` compares the region's corrected masked FSC with the consensus half maps'
-  in the same mask (one randomisation shell for both, shells past a map's content left out). Synthetic two-domain
-  test (domain B turned up to 25° about a hinge): subtraction keeps B (corr 0.95 vs 0.52 before, 0.05 with A),
-  pose error of B 3.2 vs 8.4°, half-map resolution in the mask 6.7 vs 7.5 Å. Our set C (D2, 38,459 particles,
-  Refine3D D2 5.54 Å; mask: the z > 0 half of the map, one RTX PRO 4000): subtracting the other half and re-boxing
-  256 -> 176 px 24 s; local C2 refinement of the half 5.53 Å, the consensus in the same mask 5.53 Å (103 s); the same
-  without subtraction 6.03 Å (217 s); D2 expansion (153,836 images, 84 s) + local C1 refinement 5.05 Å (335 s).
-  The same half, one RTX 5090 (CELERIS_VRAM_GB=14): SymExpand D2 (6 s) + LocalRefine C1 on the original particles,
-  nothing subtracted, box 256: 5.04 Å, 172 s wall, 38,458 images loaded for 153,832 rows, GPU peak 12.3 GB, host 3.8
-  GB; Subtract D2 (95 s, 8.9 GB of stacks) + LocalRefine C1 on the re-boxed 176 px copies: 5.05 Å, 125 s wall, 153,832
-  images (9.6 GB of spectra in pinned host RAM), GPU peak 3.2 GB, host 20.6 GB. Expansion without subtraction is as
-  good here: the other subunits stay in the images but are outside the focus mask. (The consensus in the same mask
-  reads 5.53-5.73 Å: its randomisation shell is shared with the local maps'.) Synthetic C2 (two subunits, each turned
-  up to 25°): SymExpand + LocalRefine on subunit 0, no subtraction: 6.4 vs 6.86 Å in the mask, pose error 4.4 vs
-  10.2°.
+  in the same mask (one randomisation shell for both, shells past a map's content left out). After a symmetry
+  expansion without subtraction the other subunits stay in the images but lie outside the focus mask; a subtraction
+  with re-boxing gives smaller images at the cost of a stack written for every copy.
 - **Sharpen** (on any job with half maps, or one class of it; `celeris/sharpen.py`, RELION PostProcess; every Refine3D,
   HeteroRefine, Class3D and LocalRefine also sharpen their own half maps with their own mask when they finish -
   `sharpen` / `local_res` / `mtf`, on by default, files in the job, numbers under `sharpened` in its summary; a Sharpen
@@ -375,14 +366,12 @@ engine's model convention (the particle's centre is at +shift from the box centr
   Mask (`mask="auto"`, default; `masks.py`): the half maps' average and half difference low-passed to 15 Å, the
   difference (noise only, filtered the same way) sets the threshold at 5 sd (at least 5 % of the maximum), pieces
   under 5 % of the largest dropped, +3 Å, cosine edge max(8 Å, 6 px) by Euclidean distance (round outline).
-  `mask="refine"` uses the refinement's mask. Same numbers as the refinement's mask on T20S (3.10 Å, B -107 vs
-  -106) and one of our data sets (7.86 Å, B -383 vs -382), smoother outline. Shells past the half maps' content (a
+  `mask="refine"` uses the refinement's mask. Shells past the half maps' content (a
   refinement reconstructs to a little beyond its resolution) get no FSC: plotting them showed the mask leakage
   only, rising towards 0.2. `sharpened.mrc`, `sharpened_masked.mrc`,
   `postprocess.png` (four FSC curves, Guinier plot, central slices with the mask outline) and warnings: the mask
   correlating randomised maps (too tight), density beyond the mask's soft edge, a Guinier fit on few shells or
-  r^2 < 0.8, single-shell drops of the unmasked FSC. T20S: 3.05 Å, B -102 Å² (r^2 0.93) polished; 3.10 Å,
-  B -106 Å² unpolished; no warnings, 1-2 s.
+  r^2 < 0.8, single-shell drops of the unmasked FSC.
 
 **Diagnostics every 3D job writes** (`jobs.refinement_report`, `diagnostics.py`, figures in `plots3d.py`):
 `fsc.png` and the curves as `fsc.json` (all curves), `fsc.star` (RELION `data_fsc` labels) and `fsc.xml` (EMDB
@@ -401,10 +390,8 @@ views files, and `angdist.bild` (RELION's angular-distribution cylinders, per cl
 with the map in ChimeraX). Sharpen adds `fsc.{json,star,xml}`, `guinier.json` and, with `local_res` (default on), local
 resolution (`localres.py`): FSC 0.143 of the two half maps in a Hann-windowed cube (~7x the resolution, >= 20 px)
 around grid points in the mask, interpolated to every voxel -> `localres.mrc` (A), `localres_filtered.mrc` (the
-B-sharpened map low-passed at every voxel to its local resolution), `localres.png`, `localres.json`. On synthetic
-half maps with two regions of known resolution (2.69 / 5.44 Å) the estimates are within 2-3 % with that window
-(5-7 % too fine with a 16 px window). T20S (3.10 Å, Nyquist 2.85 Å): median 3.22 Å, 5-95 % 2.85-6.61 Å; core
-at Nyquist in 24 % of the mask (flagged: the map is close to Nyquist). MotionCtf / Pick / Extract jobs write
+B-sharpened map low-passed at every voxel to its local resolution), `localres.png`, `localres.json`; a map whose
+local resolution reaches Nyquist is flagged as close to Nyquist. MotionCtf / Pick / Extract jobs write
 `overview.png` (every micrograph's defocus, astigmatism, CTF fit, drift, local motion, CTF score / picks /
 particles in processing order) and `micrographs.csv`; per-micrograph figures for every movie with
 `figures="all"`.
@@ -431,11 +418,9 @@ never compared with a half map it was aligned against. **Duplicates never reach 
 whose centres on one micrograph are closer than the duplicate distance, half the picking diameter (two distinct
 particles cannot be that close; `jobs.duplicate_distance`), before the halves are split; the summary reports
 `duplicates_removed`. The picker's own minimum distance (`min_dist_frac` x diameter, between picks; 0.5 by
-default: T20S recall of the cryoSPARC refinement's refined set 90.8 % from 20,901 picks; 0.4: 97.2 % / 33,681; 0.6: 76.0 % / 12,973;
-a rule that allowed half the stated distance, 84.4 % / 17,008) lets two picks land on one elongated
-particle; they converge after alignment and are removed there. T20S with these rules: InitialModel D7 removed
-1,177 of 11,980 particles (10 %), 11.58 Å, the same as without the rule; Refine3D D7 on the re-centred extraction
-removed 50, 3.29 Å (3.10 Å solvent mask) with the inherited halves vs 3.32 / 3.13 Å with fresh random ones.
+default: T20S recall of the cryoSPARC refinement's refined set 90.8 % from 20,901 picks; 0.4: 97.2 % / 33,681; 0.6: 76.0 % / 12,973; record
+[guide-spa-runs.md](../records/benchmarks/guide-spa-runs.md)) lets two picks land on one elongated
+particle; they converge after alignment and are removed there.
 
 **Purge / rebuild / rename / delete** refuse a running job (a job records the process running it, so one left
 "running" by a process that died is recognised as not running). Only MotionCtf and Extract jobs can be purged
@@ -446,13 +431,6 @@ a micrograph's .mrc is deleted once every running / queued job reading it has re
 catalog row stays and the table `freed` marks it, so the chain, Live and a resume count it as done; a rebuild marks it
 "rebuild" (not done for the MotionCtf) and the job makes it again as itself. Extraction pixel sizes are exact (the source box is an even number of pixels:
 2.0 Å/px requested from 1.3 Å/px at box 128 is 198 x 1.3 / 128 = 2.0109 Å/px, stored as such).
-
-EMPIAR-10025 (20 movies, all jobs from movies, one RTX 5090): motion/CTF/picks/64 px extraction 56 s; Class2D K40
-45 s; Class2D K30 on the selection 18 s; ab initio 10 s (C1) / 38 s (D7); re-centred 288 px extraction 12-16 s;
-Refine3D D7 3.29 Å (3.24 Å solvent mask, 10,113 particles, 288 s). Polish 164 s; the same refinement from the same
-start on unpolished / polished particles: 3.32 / 3.24 Å (solvent mask 3.13 / 3.05 Å, unmasked 3.64 / 3.47 Å).
-C1: refined from the D7 solution 4.26 Å; from the C1 ab initio model 6.3 Å - that model is distorted (correlation
-with its own D7 average 0.62 vs 0.90 for the D7 map), so a reliable C1 ab initio is still open.
 
 ## Reviewing a project
 

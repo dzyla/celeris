@@ -371,12 +371,16 @@ function clashRows(rows) {
   if (r.clashscore) { if (!r.clash_score) r.clash_score = r.clashscore; delete r.clashscore; }
   return r;
 }
+// the work − free mean above which the report warns (modelval.work_free_limit: grows with the band's resolution)
+// the report's limit (modelval.work_free_limit: 0.06 up to 3 A, x (d / 3 A)^3 beyond), computed as there when absent
+const wfLimit = S => isNum(S.work_minus_free_limit) ? S.work_minus_free_limit
+  : 0.06 * Math.max(1, (isNum(S.work_free_band_a) && S.work_free_band_a > 0 ? S.work_free_band_a : 3) / 3) ** 3;
 function gradeOf(k, v, S) {
   if (!isNum(v)) return '';
   const res = S.resolution_a;
   switch (k) {
     case 'map_model_masked_0.5_a': return res ? grade(v <= 1.15 * res, v <= 1.4 * res) : '';
-    case 'work_minus_free_mean': return grade(v < 0.02, v < 0.05);
+    case 'work_minus_free_mean': { const lim = wfLimit(S); return grade(v <= 0.4 * lim, v <= lim); }
     case 'cc_mask': return grade(v >= 0.7, v >= 0.5);
     case 'q_mean': return isNum(S.q_expected) ? grade(v >= S.q_expected - 0.05, v >= S.q_expected - 0.15) : '';
     case 'atom_inclusion': return S.contour_source === 'EMDB recommended' || S.contour_source === 'given' ? grade(v >= 0.75, v >= 0.6) : '';
@@ -402,7 +406,7 @@ function keyRows(S, restrained) {
     r.push({label: 'Map-model FSC 0.5', v: `${num(f5)} Å`, hint: 'in the model mask; close to the map\'s resolution for a good model', g: gradeOf('map_model_masked_0.5_a', f5, S)});
     r.push({label: 'Map-model FSC 0.143', v: `${num(f1)} Å`});
   }
-  if (S.work_minus_free_mean !== undefined) r.push({label: 'FSC work − free', v: num(S.work_minus_free_mean, 3), sub: S.work_half ? `refined against half ${S.work_half}` : '', hint: 'mean over the shells to the resolution; > 0.05: overfitted to the work half', g: gradeOf('work_minus_free_mean', S.work_minus_free_mean, S)});
+  if (S.work_minus_free_mean !== undefined) r.push({label: 'FSC work − free', v: num(S.work_minus_free_mean, 3), sub: S.work_half ? `refined against half ${S.work_half}` : '', hint: `mean over the shells to ${num(S.work_free_band_a, 1)} Å; above ${num(wfLimit(S), 3)} (the limit at that resolution): overfitted to the work half`, g: gradeOf('work_minus_free_mean', S.work_minus_free_mean, S)});
   else if (S.work_free_test === 'not tested') r.push({label: 'FSC work − free', v: 'not tested', hint: 'the model was not refined against one half map alone: refined against the full map it fits both halves\' noise alike, so the difference says nothing (RefineModel use_half 1 or 2 makes the test)'});
   r.push({label: 'CC_mask', v: num(S.cc_mask, 3), hint: S.cc_mask_atom_radius != null ? `in the model's molecular mask (van der Waals radii + 1.1 Å, shrunk by 0.9 Å), model map cut at ${num(res, 1)} Å, as Afonine et al. 2018a; within ${num(S.atom_radius_a, 1)} Å of an atom: ${num(S.cc_mask_atom_radius, 3)}` : `voxels within ${num(S.atom_radius_a, 1)} Å of an atom, model map at ${num(res, 1)} Å (a job made with an earlier version: a wider region than Afonine et al. 2018a's)`, g: gradeOf('cc_mask', S.cc_mask, S)});
   r.push({label: 'CC_volume', v: num(S.cc_volume, 3), hint: 'the model map\'s strongest voxels (as many as in the mask)'});
@@ -435,7 +439,7 @@ function keyRows(S, restrained) {
 const CMPROWS = [
   ['sec', 'Fit to the map'],
   ['map_model_masked_0.5_a', 'Map-model FSC 0.5', 2, ' Å', 'in each model\'s own mask'], ['map_model_masked_0.143_a', 'Map-model FSC 0.143', 2, ' Å'],
-  ['work_minus_free_mean', 'FSC work − free', 3, '', '> 0.05: overfitted to the work half'],
+  ['work_minus_free_mean', 'FSC work − free', 3, '', 'above the limit at the resolution (the report\'s warning): overfitted to the work half'],
   ['cc_mask', 'CC_mask', 3, '', 'in the molecular mask (Afonine et al. 2018a; older jobs: voxels within the atom radius)'], ['cc_volume', 'CC_volume', 3, ''], ['cc_peaks', 'CC_peaks', 3, ''], ['cc_box', 'CC_box', 3, ''],
   ['q_mean', 'Q-score (mean)', 3, ''], ['atom_inclusion', 'Atoms inside the contour', 'p', ' %', 'at the same contour for both'], ['backbone_inclusion', 'backbone inside', 'p', ' %'],
   ['b_localres_spearman', 'B vs local resolution (ρ)', 2, ''], ['emringer_score', 'EMRinger', 2, '', 'side-chain χ1 peaks in the map (Barad 2015)'],
@@ -613,7 +617,7 @@ async function mount(st, o) {
   function kcell(x) { return `<div class="mr-kc${x.w ? ' w' : ''}"${x.hint ? ` title="${esc(x.hint)}"` : ''}><span class="l">${esc(x.label)}</span><span class="v ${x.g || ''}">${x.v}</span>${x.sub ? `<span class="s">${x.sub}</span>` : ''}${x.hint ? `<span class="h">${esc(x.hint)}</span>` : ''}</div>`; }
   const plainNumbers = () => `<div class="mr-kg">${fitRows}${keyRows(RS, refine ? j.name : RS.restrained_with_same_reference).map(x => x.sec ? `<h5>${esc(x.sec)}</h5>` : kcell(x)).join('')}</div>`;
   const frags = (frg && frg.fragments) || [];
-  const tabsOf = [...(seqm && frags.length ? [['frag', 'Fragments', frags.length]] : []), ...(fit && (sols.length || copies.length) ? [['sol', 'Solutions', sols.length || copies.length]] : []), ['check', 'To check', null], ...(editing ? [['edit', 'Edit', null]] : []), ['display', 'Display', null], ['structs', 'Structures', null], ['plots', 'Plots', null]];
+  const tabsOf = [...(seqm && frags.length ? [['frag', 'Fragments', frags.length]] : []), ...(fit && (sols.length || copies.length) ? [['sol', 'Solutions', sols.length || copies.length]] : []), ['check', 'To check', null], ...(editing ? [['edit', 'Edit', null]] : []), ...(stru && o.buildView && !o.active && window.CelerisStructorView ? [['build', 'Build stages', null]] : []), ['display', 'Display', null], ['structs', 'Structures', null], ['plots', 'Plots', null]];
   const metrics = [['qcc', 'Q · CC', 'Q-score and the residue\'s correlation (fainter)'], ['q', 'Q', 'Q-score'], ['cc', 'CC', 'the residue\'s map-model correlation'],
     ...(refine || cmp ? [['qin', refine ? 'Q input' : 'Q earlier', refine ? 'Q-score of the input model' : 'Q-score of the earlier model'], ['dq', 'ΔQ', refine ? 'refined − input' : 'this − earlier']] : [])];
   st._light = light;                                  // (for tests: the light first screen is shown)
@@ -652,6 +656,7 @@ async function mount(st, o) {
         <div class="mr-keys" title="Click a residue in the view, the strip or a list to go there; in the view drag to rotate, shift-drag to move, wheel to zoom, double-click for the whole view">${editing ? '<b>Click a residue to edit it</b>: the Edit tab opens on it, with the fix to try first (<kbd>s</kbd>) · ' : jobPage ? '<b>Editing</b>: Inspect and edit model opens Exemplar (the fix queue, the tools, building) · ' : ''}<kbd>n</kbd> <kbd>p</kbd> next / previous to check · <kbd>←</kbd> <kbd>→</kbd> <kbd>[</kbd> <kbd>]</kbd> residue · <kbd>Esc</kbd> or <kbd>⇧A</kbd> show all</div>
       </div>
       ${editing ? '<div class="mr-pane" data-pane="edit" id="mredit"><p class="muted" style="font-size:12px">loading the 3D view…</p></div>' : ''}
+      ${tabsOf.some(t => t[0] === 'build') ? '<div class="mr-pane" data-pane="build" id="mrbuild"></div>' : ''}
       <div class="mr-pane" data-pane="display"><div class="v3 mr-disp" id="mrdisp"><p class="muted" style="font-size:12px">loading the 3D view…</p></div></div>
       <div class="mr-pane" data-pane="structs" id="mrstructs"><p class="muted" style="font-size:12px">loading the 3D view…</p></div>
       <div class="mr-pane" data-pane="plots">
@@ -740,6 +745,7 @@ async function mount(st, o) {
       <div class="mrl-open${routeEx && exOK ? ' resume' : ''}">
         ${exOK ? `<button type="button" class="go${routeEx ? ' mrl-hi' : ''}" id="mrlex" title="Exemplar: the model editor, with a fix queue, preview before accepting, whole-model runs, building and deposition checks - loads the map, the model and the editing process">Open in Exemplar</button>` : ''}
         <button type="button" class="${exOK ? '' : 'go'}" id="mrlview" title="the model in its map in 3D, with the per-residue strip, To check, Display and Plots - loads the map into the page">Show model in map</button>
+        ${o.buildView && !o.active && window.CelerisStructorView ? '<button type="button" id="mrlbuildb" title="what each stage of the build found: slices with the C-alpha probability, the peaks, the links, the chains, the numbers and times">Build stages</button>' : ''}
         <span class="muted" id="mrled">${esc([what, isNum(RS.atoms) ? `${RS.atoms.toLocaleString()} atoms` : '', nres ? `${nres.toLocaleString()} residues` : '', isNum(RS.resolution_a) ? `${num(RS.resolution_a, 2)} Å` : ''].filter(Boolean).join(' · '))}</span>
         ${routeEx && exOK ? '<p class="mrl-note" id="mrlresume">Exemplar was open on this model (the address keeps it). <b>Open in Exemplar</b> resumes it: edits kept there are still there. Nothing loads before the click.</p>' : ''}
       </div>
@@ -755,7 +761,15 @@ async function mount(st, o) {
         <section class="mrl-card"><h4>Files</h4>${L.length ? `<div class="mrl-dl">${L.map(x => `<a href="${o.file(x.p)}" download${x.title ? ` title="${esc(x.title)}"` : ''}>${esc(x.lab)}<span class="why">${esc(x.why)}</span></a>`).join('')}</div>` : '<p class="muted">none</p>'}
           <p class="mr-note">Model: ${esc(RS.model || '')}<br>Map: ${esc(RS.map || rep.map || '')}</p></section>
       </div>
+      <section class="mrl-card" id="mrlbuild" hidden></section>
     </div>`;
+    const bb = st.querySelector('#mrlbuildb');
+    if (bb) bb.onclick = () => {                      // web/structorview.js: the job's structor_view/ files, mounted at the first click
+      const box = st.querySelector('#mrlbuild'), on = box.hidden;
+      box.hidden = !on; bb.classList.toggle('on', on);
+      if (on && !box.dataset.mounted) { box.dataset.mounted = '1'; window.CelerisStructorView.mount(box, {job: j, api: o.api, file: o.file, running: false}); }
+      if (on) box.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    };
     const b = st.querySelector('#mrlex'), v = st.querySelector('#mrlview');
     const warm = which => { try { if (o.warm && o.warm[which]) o.warm[which](); } catch (e) { /* the click asks itself */ } };
     if (b) {
@@ -792,11 +806,17 @@ async function mount(st, o) {
   const head = jpage && jpage.querySelector('.jhead .acts');
   const mainEl = () => document.querySelector('#main');
   let alive = true, keys = null, ro = null;
+  // what this page added outside itself and takes back when it is left (leaving: listeners on window / document, the
+  // Maps panel) - gone() runs it once, from any of the page's handlers or its watch below
+  const leaving = [];
   const gone = () => {
     if (alive && (!document.contains(st) || st._mrGen !== gen)) { alive = false; if (ex) ex.teardown(); window.removeEventListener('resize', fitSoon); if (keys) document.removeEventListener('keydown', keys); if (ro) ro.disconnect();
+      for (const fn of leaving.splice(0)) { try { fn(); } catch (e) { /* gone already */ } }
+      clearInterval(watch);
       if (document.body.classList.contains('mr-focus')) { document.body.classList.remove('mr-focus'); window.dispatchEvent(new Event('resize')); } }   // (another page: never left in focus)
     return !alive;
   };
+  const watch = setInterval(gone, 2000);          // (a page left without any of its handlers running again)
   // the classic parts: the first one after the stage (key numbers / inputs, Results, What it made, the tabs)
   const below = () => jpage && [...jpage.children].find(c => c !== st && !c.classList.contains('jhead') && !c.classList.contains('mr-below') && c.offsetParent);
   const toBelow = () => { const m = mainEl(), b = below(); if (m && b) m.scrollTo({top: m.scrollTop + b.getBoundingClientRect().top - m.getBoundingClientRect().top - 4, behavior: 'smooth'}); };
@@ -880,12 +900,27 @@ async function mount(st, o) {
       st._edSurf = 1; const on_ = st.querySelector('[data-ms].on'), m = st.querySelector('[data-ms="mesh"]');
       if (on_ && on_.dataset.ms === 'solid' && m) m.click();
     }
+    if (k === 'build' && !drawn.has('build')) {          // web/structorview.js: what each stage found (the job's structor_view/ files)
+      drawn.add('build'); window.CelerisStructorView.mount(Q('#mrbuild'), {job: j, api: o.api, file: o.file, compact: true, running: false});
+    }
     if (k === 'plots') { if (!drawn.has('plots')) { drawn.add('plots'); drawFsc(); drawCmp(); figs(); } drawRama(); resizePlots(); }
   };
   st.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
   // ------------------------------------------------------------------ plots
-  const P = window.CelerisPlots ? await window.CelerisPlots.plotly().catch(() => null) : null;
+  // Plotly (4.6 MB) is asked for here and not waited for: the page went on only once it had come and started, so
+  // the map request and the model's programs - the 3D view - began after it. A plot drawn before it has come is
+  // drawn when it comes (plotLater, each plot once)
+  let P = null;
+  const plotsWaiting = new Set();
+  const plotsCame = (window.CelerisPlots ? window.CelerisPlots.plotly().catch(() => null) : Promise.resolve(null)).then(p => {
+    P = p;
+    if (P && !gone()) for (const fn of [...plotsWaiting]) { try { fn(); } catch (e) { console.warn(e); } }
+    plotsWaiting.clear();
+    return p;
+  });
+  const plotLater = fn => { if (!P) plotsWaiting.add(fn); return !P; };
+  st._plotsCame = plotsCame;                              // (tests, measurements)
   const T = o.theme;
   const plots = [];
   let sel = -1, ov = null, goTo = null, goBack = null, levelWheel = () => {}, clipWheel = () => {}, toggleFocus = () => {};
@@ -916,6 +951,7 @@ async function mount(st, o) {
     return `${esc(R.key[i])}<br>Q ${num(R.q[i], 2)} · CC ${num(R.cc[i], 2)}${R.b ? ` · B ${num(R.b[i], 0)}` : ''}${R.localres ? ` · local ${num(R.localres[i], 1)} Å` : ''}${d && d.dq != null ? `<br>ΔQ ${d.dq >= 0 ? '+' : ''}${num(d.dq, 3)}${d.geom && d.geom.length ? ' · ' + esc(d.geom.join(', ')) : ''}` : ''}`; };
   let resPending = false;
   const drawRes = () => {
+    if (plotLater(drawRes)) return;
     const host = Q('#mrres'); if (!P || !host) return;
     // not shown (Exemplar keeps the strip in its Plots tab; plotsShown draws it): a plot nobody sees was 0.2-0.6 s of the
     // main thread at every start and every residue chosen
@@ -973,6 +1009,7 @@ async function mount(st, o) {
     drawRes();
   };
   const drawFsc = () => {
+    if (plotLater(drawFsc)) return;
     const host = Q('#mrfsc'); if (!P || !host || !rep.fsc) return;
     const box = rep.box_a, lab = {map_model_masked: 'map vs model (model mask)', map_model: 'map vs model (unmasked)', work_masked: 'work half vs model', free_masked: 'free half vs model', half1_masked: 'half 1 vs model', half2_masked: 'half 2 vs model', expected_map_model: 'expected (from the half maps)', half_maps_masked: 'half maps'};
     const tr_ = Object.entries(rep.fsc).filter(([k]) => lab[k]).map(([k, c], i) => ({type: 'scatter', mode: 'lines', name: lab[k], x: c.map((_, s) => s / box), y: c,
@@ -997,6 +1034,7 @@ async function mount(st, o) {
     ramaCls = b.dataset.rc; Q('#mrramac').querySelectorAll('[data-rc]').forEach(x => x.classList.toggle('on', x === b)); drawRama(); });
   const RAMA_CUR = {2: '#2fbf71', 1: '#f2b33d', 0: '#e5484d'};
   const drawRama = async () => {
+    if (plotLater(drawRama)) return;
     const host = Q('#mrrama'); if (!P || !host || !R.phi || !host.offsetParent) return;
     const cls = ramaCls, inCls = i => cls === 'all' || R.rama_class[i] === cls;
     const ref = await ramaRef(cls === 'all' ? 'general' : cls);
@@ -1024,6 +1062,7 @@ async function mount(st, o) {
     if (!host._mr) { host._mr = 1; host.on('plotly_click', ev => { const p = ev.points && ev.points[0]; if (p && p.customdata !== undefined) choose(+p.customdata, 'rama'); }); plots.push(host); }
   };
   const drawCmp = () => {
+    if (plotLater(drawCmp)) return;
     const host = Q('#mrcmp'); if (!P || !host || !cmp) return;
     const K = cmp.residues.key, dq = cmp.residues.dq;
     const ii = K.map((k, i) => [keyIdx.get(k), dq[i], k]).filter(x => x[0] !== undefined && x[1] != null);
@@ -1355,16 +1394,9 @@ async function mount(st, o) {
   if (!vw || !vw.head || !canvas || !document.contains(host)) return;
   if (R.b && trace.residues && GEO) trace.residues.b = trace.residues.key.map(k => { const i = keyIdx.get(k); return i === undefined ? null : R.b[i]; });
   let lastHead = null, lastIso = -1;
-  const sigmaOf = () => {                        // the map's rmsd over the shown cube, from its 8-bit values; the level in it
-    const d = vw.state.data0 || vw.state.data, hd = vw.head; if (!d || !hd) return null;
-    if (vw.state._rmsHead !== hd) {
-      const h = new Float64Array(256); for (let i = 0; i < d.length; i++) h[d[i]]++;
-      let m = 0, v = 0; for (let k = 0; k < 256; k++) m += h[k] * k; m /= d.length;
-      for (let k = 0; k < 256; k++) v += h[k] * (k - m) * (k - m);
-      vw.state._rms = Math.sqrt(v / d.length) / 255 * (hd.max - hd.min); vw.state._mean = m / 255 * (hd.max - hd.min) + hd.min; vw.state._rmsHead = hd;
-    }
-    return vw.state._rms;
-  };
+  // the map's sigma: the standard deviation of the map file (gallery.map_sd, sent in the payload's header: the whole
+  // map's float values - not the shown cube's, not the 8-bit values, the same with dust hidden); null until it is known
+  const sigmaOf = () => { const hd = vw.head; return hd && hd.sd > 0 ? hd.sd : null; };
   const showSigma = () => {
     const iso = vw.state.iso, hd = vw.head; if (iso === lastIso && hd === lastHead) return; lastIso = iso; lastHead = hd;
     const el = Q('#mvsig'), s = sigmaOf();
@@ -1404,17 +1436,22 @@ async function mount(st, o) {
       applyMk();
     };
     const jobRef = typeof j.id === 'number' ? j.id : parseInt(j.name, 10);
-    const loadMk = () => o.api('/api/project/modelmarkers?job=' + encodeURIComponent(jobRef)).then(d => { if (!gone()) { ov.setMarkers(d); drawMk(); } }).catch(() => {});
+    // (a page that was left asks for nothing and listens to nothing: its two listeners stayed, so after N model pages
+    // every autosave sent N marker requests and every key press ran N handlers)
+    const loadMk = () => { if (gone()) return; o.api('/api/project/modelmarkers?job=' + encodeURIComponent(jobRef)).then(d => { if (!gone()) { ov.setMarkers(d); drawMk(); } }).catch(() => {}); };
     applyMk(); loadMk();
-    window.addEventListener('celeris-model-autosaved', () => setTimeout(loadMk, 1500));
-    document.addEventListener('keydown', e => {
+    const onSaved = () => { if (!gone()) setTimeout(loadMk, 1500); };
+    window.addEventListener('celeris-model-autosaved', onSaved);
+    leaving.push(() => window.removeEventListener('celeris-model-autosaved', onSaved), () => document.removeEventListener('keydown', onMkKey));
+    document.addEventListener('keydown', onMkKey);
+    function onMkKey(e) {
       if (gone() || e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (e.target || {}).tagName || '';
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag) && !['range', 'checkbox', 'radio'].includes(e.target.type)) return;
       const k = {Digit1: 'cis', Digit2: 'rama', Digit3: 'rot', Digit0: 'all'}[e.code];
       if (!k || !st.offsetParent) return;
       e.preventDefault(); toggleMk(k, e.shiftKey);
-    });
+    }
   }
   st._traceOf = i => tIdx(R.key[i]) ?? -1;
   const geom = !!(ov.caps && ov.caps.geometry), soft = !!(ov.caps && ov.caps.software);
@@ -1464,7 +1501,7 @@ async function mount(st, o) {
     if (st._mapctl && st._mapctl.wheel && st._mapctl.wheel(s)) return;     // the Maps panel's chosen map is a mesh of its own
     const H = vw.head; if (!sl || !H || !(H.max > H.min)) return;
     const sg = sigmaOf() || (H.max - H.min) / 40, before = +sl.value;
-    setLevel(levelNow() + s * 0.1 * sg);                     // 0.1 rmsd a notch
+    setLevel(levelNow() + s * 0.1 * sg);                     // 0.1 rmsd a step (mvviewpick: one step per 50 px of wheel)
     if (+sl.value === before && before + s >= 0 && before + s <= 1000) { sl.value = before + s; sl.dispatchEvent(new Event('input', {bubbles: true})); }
     showLevel();
   };
@@ -1478,7 +1515,7 @@ async function mount(st, o) {
   qDen.innerHTML = `<span class="l">Density</span>${seg('ms', [['solid', 'Solid', 'a solid surface: atoms inside it are hidden'], ['transparent', 'Transparent', 'see-through: every surface along the line of sight, atoms behind them shine through'], ['mesh', 'Mesh', 'Coot\'s mesh: the isosurface\'s triangle edges, or its contours on the grid planes (Display > Density > Mesh style), within the map radius of the centre (0: everywhere)']])}<label class="mrad" title="Mesh: the map is drawn only within this distance of the view's centre (Coot's map radius); it follows the centre (middle-click, Space). 0: the whole map">Radius <input type="number" id="mmrad" min="0" max="300" step="1" value="15"> Å</label>${geom ? '<button type="button" class="mslab" id="mslab" aria-pressed="false" title="only a slab across the view (map and model): Shift + wheel moves it through, Ctrl + wheel makes it thicker / thinner (zoom: right-drag); more in Display > Cross view">Slab</button>' : ''}<span class="mgo"><input id="mgoto" type="text" placeholder="go to A 123" aria-label="go to a residue, an atom or a position" title="a residue (A 123, A:123, A:123:GLU, HOH 901, or a number in the chosen residue's chain), an atom (A123 OE1) or a position in Å (x y z), then Enter (g)"><button type="button" id="mgback" disabled title="back to where the view was before the last jump, centring or move (Backspace)">↶ Back</button><button type="button" id="mshowall" title="the whole structure again: no residue in focus, the whole map, the view framed on it (Shift+A or Home; also Esc with nothing open, or a double-click on empty space)">Show all<kbd>⇧A</kbd></button></span>`;
   if (thr) {
     const row = document.createElement('div'); row.className = 'row';
-    row.innerHTML = [1, 2, 3, 5, 8].map(k => `<button type="button" data-sg="${k}" title="${k} times the map's rmsd (over the shown cube)">${k} σ</button>`).join('');
+    row.innerHTML = [1, 2, 3, 5, 8].map(k => `<button type="button" data-sg="${k}" title="${k} times the standard deviation of the map file (the whole map)">${k} σ</button>`).join('');
     thr.appendChild(row);
     row.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => {
       const v = sigmaOf() * +b.dataset.sg, H = vw.head, x = Q('#v3l');
@@ -1754,6 +1791,7 @@ async function mount(st, o) {
   if (window.CelerisModelMap && geom && ov.setMeshLines) {
     st._mapctl = window.CelerisModelMap.attach({bar: qDen, root: st, job: j.name, api: o.api, vw, ov, sigmaOf, levelNow, setLevel, editable, editor: () => st._edit || null,
       levelNote: t => { lvNote.textContent = t; lvNote.classList.add('on'); clearTimeout(lvT); lvT = setTimeout(() => lvNote.classList.remove('on'), 1400); }});
+    { const mc = st._mapctl; leaving.push(() => mc.close(true)); }     // (its 120 ms timer and the map it holds end with the page)
   }
   // the Structures panel (web/modelstructs.js): other models beside this one, superposed or compared; this one's row drives
   // the Model controls above (Display > Model)

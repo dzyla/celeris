@@ -107,18 +107,44 @@ class UNet3D(nn.Module):
         return dict(widths=self.widths, blocks=self.blocks)
 
 
+RESIZE_BYTES = 34       # fourier_resize's peak per voxel of the larger of the two grids: 32 measured on a GPU (200 to
+                        # 900 px maps, to a finer and to a coarser grid), and a margin
+
+
 def fourier_resize(vol, shape, dev=None):
     """Exact Fourier crop / pad of a real 3D map to `shape` (values kept: scaled by the voxel-count ratio). Cropping to
     an even length: the new Nyquist bin also takes the +m/2 coefficient; padding from an even length: the old Nyquist
-    coefficient split between -n/2 and +n/2."""
+    coefficient split between -n/2 and +n/2. Each intermediate is dropped as soon as the next is made (the peak is
+    RESIZE_BYTES per voxel, not the sum of all of them)."""
     t = torch.from_numpy(np.array(vol, dtype=np.float32))
     if dev is not None:
         t = t.to(dev)
-    Fq = torch.fft.fftshift(torch.fft.fftn(t))
+    Fq = torch.fft.fftn(t)
+    del t
+    Fq = torch.fft.fftshift(Fq)
     for ax, m in enumerate(shape):
         Fq = _resize_axis(Fq, ax, int(m))
-    r = torch.fft.ifftn(torch.fft.ifftshift(Fq)).real * (np.prod(shape) / np.prod(vol.shape))
+    Fq = torch.fft.ifftshift(Fq)
+    r = torch.fft.ifftn(Fq)
+    del Fq
+    r = r.real * (np.prod(shape) / np.prod(vol.shape))
     return r.float().cpu().numpy()
+
+
+def resize_device(n_in, n_out, dev, who: str = "Structor"):
+    """Where a map of n_in voxels is resampled to n_out: dev when its free memory holds the transform, else the host;
+    refused when neither does."""
+    from . import engine, gpu
+    need = RESIZE_BYTES * max(int(n_in), int(n_out))
+    if dev is not None and gpu.is_gpu(dev):
+        if need <= engine.gpu_free(dev):
+            return dev
+        dev = None
+    free = engine._host_available()
+    if need > free:
+        raise ValueError(f"{who}: resampling the map for the detector needs {need / 2 ** 30:.0f} GB of memory and "
+                         f"{free / 2 ** 30:.0f} GB are free: crop the map to the molecule or bin it first")
+    return dev
 
 
 def _resize_axis(Fq, ax, m):
@@ -152,11 +178,15 @@ def normalise(vol):
 def prepare(vol, voxel_xyz, dev=None):
     """A (z, y, x) map with voxel sizes (x, y, z) A -> the detector's input (normalised, on the ~SPACING A grid) and
     its spacing per axis (z, y, x). Voxel 0 stays at the same place (A): positions read on the new grid are in the
-    frame of the map's voxel 0."""
+    frame of the map's voxel 0. A map whose transform the device's free memory does not hold is resampled on the host
+    (resize_device)."""
     vs = voxel_xyz
     shape = tuple(max(8, int(round(n * v / SPACING))) for n, v in zip(vol.shape, (vs[2], vs[1], vs[0])))
     sp = np.array([vol.shape[0] * vs[2] / shape[0], vol.shape[1] * vs[1] / shape[1], vol.shape[2] * vs[0] / shape[2]])
-    v = fourier_resize(vol, shape, dev) if tuple(shape) != vol.shape else np.asarray(vol, np.float32)
+    if tuple(shape) != vol.shape:       # (on the host when the GPU's free memory does not hold the transform)
+        v = fourier_resize(vol, shape, resize_device(np.prod(vol.shape), np.prod(shape), dev))
+    else:
+        v = np.asarray(vol, np.float32)
     return normalise(v), sp
 
 
@@ -208,7 +238,7 @@ class Tiles:
         step, halo, thr = self.step, self.halo, self.thr
         c = slice(halo, TILE - halo)
         kind = torch.device(self.dev).type
-        n_out = ran = 0
+        n_out = ran = last = 0
         for k, (z, y, x) in enumerate(self.tiles):
             if keep is not None and not keep[z:z + step, y:y + step, x:x + step].any():
                 n_out += 1
@@ -238,6 +268,9 @@ class Tiles:
             ran += 1
             if on_tile is not None:
                 on_tile(k + 1, len(self.tiles))
+                last = k + 1
+        if on_tile is not None and ran and last < len(self.tiles):
+            on_tile(len(self.tiles), len(self.tiles))   # (the trailing tiles were not run: the pass is still at its end)
         if stats is not None:
             stats.update(tiles=len(self.tiles), tiles_skipped=n_out)
         return ran
@@ -287,12 +320,15 @@ class Tiles:
         return out
 
 
-def dense(vol, model, thr, dev, halo, skip=SKIP, on_tile=None, keep=None, stats=None):
+def dense(vol, model, thr, dev, halo, skip=SKIP, on_tile=None, keep=None, stats=None, hold=None):
     """C-alpha peaks of the whole (normalised) map in voxels (z, y, x): ca, score, vec (N, 5, 3), aa (N, 21), vox,
     feat (the heads' input mean-pooled over 3^3 voxels at the peak; for a stage-2 model). None without a peak.
     on_tile(i, n): called after each tile (progress). keep: a boolean map on vol's grid; a tile whose central part
-    holds no True voxel is not run (structor.Region.tiles); stats gets tiles / tiles_skipped."""
+    holds no True voxel is not run (structor.Region.tiles); stats gets tiles / tiles_skipped; hold (a dict) gets the
+    Tiles as hold["tiles"] before the first tile runs (its probability volume fills in: the job's live view)."""
     t = Tiles(vol, model, thr, dev, halo, skip)
+    if hold is not None:
+        hold["tiles"] = t
     t.run(keep=keep, on_tile=on_tile, stats=stats)
     return t.peaks()
 
@@ -312,10 +348,10 @@ def as_candidates(c, sp, model):
                 aa_prob=c["aa"][keep].astype(np.float32), feat=c["feat"][keep], vox=c["vox"][keep])
 
 
-def candidates(vol, sp, model, thr, dev, halo, on_tile=None, keep=None, stats=None):
+def candidates(vol, sp, model, thr, dev, halo, on_tile=None, keep=None, stats=None, hold=None):
     """Merged candidates (A, x y z, voxel 0 of the map at 0): ca, n, c, nxt, prv (N, 3), score, aa_prob (N, 21),
-    feat, vox. keep / stats: dense's (tiles to run)."""
-    return as_candidates(dense(vol, model, thr, dev, halo, on_tile=on_tile, keep=keep, stats=stats), sp, model)
+    feat, vox. keep / stats / hold: dense's (tiles to run, what it counted, the Tiles)."""
+    return as_candidates(dense(vol, model, thr, dev, halo, on_tile=on_tile, keep=keep, stats=stats, hold=hold), sp, model)
 
 
 # ------------------------------------------------------------------------------------------------- linker

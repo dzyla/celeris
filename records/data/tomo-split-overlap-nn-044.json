@@ -1,0 +1,14 @@
+{
+ "record": "tomo-split-overlap (neighbour distance at the release code)",
+ "arguments": {"case": "case_01", "script": "development script split_nn.py (tomo044 folder; not shipped)", "project": "<private>",
+               "job": "the record's real-data extraction at the release code (like job 112)", "diameter_a": 230.0},
+ "code": {"celeris_commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82"},
+ "hardware": "AMC login node, CPU only (2026-12-27)",
+ "particles": 20795,
+ "duplicates_removed": 551,
+ "duplicate_distance_a": 34.5,
+ "nearest_neighbour_a": {"min": 34.5, "p1": 35.8, "p5": 39.5, "p10": 43.8, "median": 68.3, "p90": 73.0},
+ "share_nearest_below_95a": 0.9942,
+ "count_nearest_below_95a": 20675,
+ "note": "Nearest neighbour of each kept particle among the kept particles of the same tilt series, by its 3D centre (TomoSet.load's X; the extraction's poses, no offset). The record's earlier text ('neighbours are 95 A or more apart') does not hold for this set: 99.4 % of the particles have a neighbour closer than 95 A (median 68.3 A)."
+}

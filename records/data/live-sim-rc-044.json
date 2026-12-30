@@ -1,0 +1,2952 @@
+{
+ "arguments": {
+  "case": "CB1-Gi EMPIAR-10288",
+  "root": "<private>",
+  "live": "<private>",
+  "scores": [
+   "<private>"
+  ]
+ },
+ "what": "a collection simulated by copying the movies into the watched folder at a constant pace (each written under a temporary name and renamed when complete), the Live page's defaults otherwise",
+ "revision": "c1b6481455aed6107cf70509ee5bce270ca67d00",
+ "hardware": [
+  "0, NVIDIA RTX PRO 4500 Blackwell, 32623 MiB",
+  "1, NVIDIA RTX PRO 4500 Blackwell, 32623 MiB",
+  "2, NVIDIA RTX PRO 4500 Blackwell, 32623 MiB",
+  "3, NVIDIA RTX PRO 4500 Blackwell, 32623 MiB"
+ ],
+ "gaps": [],
+ "config": {
+  "gain": "estimate",
+  "acquisition": {
+   "apix": 0.86,
+   "kv": 300.0,
+   "cs_mm": 2.7,
+   "amp_contrast": 0.1,
+   "dose_total": 50.0
+  },
+  "sym": "C1",
+  "diameter_a": 100.0,
+  "job_gpus": "all",
+  "post": [
+   "CtfRefine",
+   "Refine3D",
+   "Polish",
+   "Refine3D"
+  ]
+ },
+ "replay": {
+  "movies": 2756,
+  "per_min": 6.0,
+  "per_hour": 400.0,
+  "copy": "rename",
+  "first": 2,
+  "seconds": 24792
+ },
+ "movies_arrived": 2756,
+ "collection_s": 24785.6,
+ "collection_over_s": 24913,
+ "collection_finished_s": 24853,
+ "end": "refine job <job> running after the collection ended",
+ "first_output_s": {
+  "import": 10.9,
+  "motion": 246.5,
+  "pick": 247.5,
+  "extract": 248.4,
+  "2D round": 383.1,
+  "selection": 395.1,
+  "ab initio map": 2897.8,
+  "refined map": 3867.0
+ },
+ "lag": {
+  "import": {
+   "n": 2756,
+   "median_s": 36.4,
+   "p90_s": 40.5,
+   "max_s": 45.9
+  },
+  "motion": {
+   "n": 2755,
+   "median_s": 42.9,
+   "p90_s": 609.3,
+   "max_s": 2404.6
+  },
+  "pick": {
+   "n": 2752,
+   "median_s": 42.9,
+   "p90_s": 619.6,
+   "max_s": 4443.7
+  },
+  "extract": {
+   "n": 2752,
+   "median_s": 43.5,
+   "p90_s": 628.0,
+   "max_s": 4443.8
+  }
+ },
+ "lag_by_hour": {
+  "motion": {
+   "hour 1": {
+    "n": 402,
+    "median_s": 46.7,
+    "p90_s": 272.9,
+    "max_s": 465.6
+   },
+   "hour 2": {
+    "n": 399,
+    "median_s": 42.1,
+    "p90_s": 51.9,
+    "max_s": 341.0
+   },
+   "hour 3": {
+    "n": 400,
+    "median_s": 41.6,
+    "p90_s": 46.3,
+    "max_s": 50.7
+   },
+   "hour 4": {
+    "n": 400,
+    "median_s": 44.6,
+    "p90_s": 907.7,
+    "max_s": 1211.1
+   },
+   "hour 5": {
+    "n": 400,
+    "median_s": 41.7,
+    "p90_s": 46.0,
+    "max_s": 51.3
+   },
+   "hour 6": {
+    "n": 400,
+    "median_s": 41.3,
+    "p90_s": 46.2,
+    "max_s": 51.3
+   },
+   "hour 7": {
+    "n": 354,
+    "median_s": 1047.2,
+    "p90_s": 2141.7,
+    "max_s": 2404.6
+   }
+  },
+  "extract": {
+   "hour 1": {
+    "n": 402,
+    "median_s": 47.4,
+    "p90_s": 273.6,
+    "max_s": 466.5
+   },
+   "hour 2": {
+    "n": 398,
+    "median_s": 42.8,
+    "p90_s": 53.5,
+    "max_s": 341.7
+   },
+   "hour 3": {
+    "n": 400,
+    "median_s": 42.0,
+    "p90_s": 46.7,
+    "max_s": 4443.8
+   },
+   "hour 4": {
+    "n": 399,
+    "median_s": 45.0,
+    "p90_s": 908.8,
+    "max_s": 1211.3
+   },
+   "hour 5": {
+    "n": 400,
+    "median_s": 42.2,
+    "p90_s": 46.5,
+    "max_s": 51.9
+   },
+   "hour 6": {
+    "n": 399,
+    "median_s": 41.9,
+    "p90_s": 46.7,
+    "max_s": 51.9
+   },
+   "hour 7": {
+    "n": 354,
+    "median_s": 1047.5,
+    "p90_s": 2142.3,
+    "max_s": 2405.3
+   }
+  }
+ },
+ "max_backlog": {
+  "motion": {
+   "max_movies": 1513,
+   "at_s": 23642.9,
+   "collected": 2629
+  },
+  "pick": {
+   "max_movies": 1514,
+   "at_s": 23642.9,
+   "collected": 2629
+  },
+  "extract": {
+   "max_movies": 1514,
+   "at_s": 23642.9,
+   "collected": 2629
+  }
+ },
+ "after_last_movie_s": {
+  "motion": 894.7,
+  "pick": 894.6,
+  "extract": 894.9
+ },
+ "remade": {
+  "motion": 1908,
+  "pick": 1746,
+  "extract": 1904
+ },
+ "class2d_rounds": [
+  {
+   "job": "Class2D #1",
+   "round": 1,
+   "particles": 20700,
+   "extracted": 20700,
+   "seconds": 42.6,
+   "t_s": 383.1,
+   "movies_collected": 44
+  },
+  {
+   "job": "Class2D #1",
+   "round": 2,
+   "particles": 30933,
+   "extracted": 30933,
+   "seconds": 47.1,
+   "t_s": 570.4,
+   "movies_collected": 65
+  },
+  {
+   "job": "Class2D #1",
+   "round": 3,
+   "particles": 41269,
+   "extracted": 41269,
+   "seconds": 50.9,
+   "t_s": 701.5,
+   "movies_collected": 79
+  },
+  {
+   "job": "Class2D #1",
+   "round": 4,
+   "particles": 53360,
+   "extracted": 53360,
+   "seconds": 53.0,
+   "t_s": 1045.1,
+   "movies_collected": 118
+  },
+  {
+   "job": "Class2D #1",
+   "round": 5,
+   "particles": 66556,
+   "extracted": 66556,
+   "seconds": 56.6,
+   "t_s": 1102.1,
+   "movies_collected": 124
+  },
+  {
+   "job": "Class2D #1",
+   "round": 6,
+   "particles": 77240,
+   "extracted": 77240,
+   "seconds": 133.0,
+   "t_s": 1325.7,
+   "movies_collected": 149
+  },
+  {
+   "job": "Class2D #1",
+   "round": 7,
+   "particles": 87405,
+   "extracted": 87405,
+   "seconds": 141.1,
+   "t_s": 1497.2,
+   "movies_collected": 168
+  },
+  {
+   "job": "Class2D #1",
+   "round": 8,
+   "particles": 90489,
+   "extracted": 90489,
+   "seconds": 139.3,
+   "t_s": 2017.1,
+   "movies_collected": 226
+  },
+  {
+   "job": "Class2D #1",
+   "round": 9,
+   "particles": 131513,
+   "extracted": 131513,
+   "seconds": 171.2,
+   "t_s": 2189.0,
+   "movies_collected": 245
+  },
+  {
+   "job": "Class2D #1",
+   "round": 10,
+   "particles": 143071,
+   "extracted": 143071,
+   "seconds": 179.6,
+   "t_s": 2369.3,
+   "movies_collected": 265
+  },
+  {
+   "job": "Class2D #1",
+   "round": 11,
+   "particles": 155595,
+   "extracted": 155595,
+   "seconds": 186.4,
+   "t_s": 2556.3,
+   "movies_collected": 286
+  },
+  {
+   "job": "Class2D #1",
+   "round": 12,
+   "particles": 168459,
+   "extracted": 168459,
+   "seconds": 197.7,
+   "t_s": 2754.6,
+   "movies_collected": 308
+  },
+  {
+   "job": "Class2D #1",
+   "round": 13,
+   "particles": 181834,
+   "extracted": 181834,
+   "seconds": 139.7,
+   "t_s": 2895.0,
+   "movies_collected": 323
+  },
+  {
+   "job": "Class2D #1",
+   "round": 14,
+   "particles": 191152,
+   "extracted": 191152,
+   "seconds": 221.9,
+   "t_s": 3418.1,
+   "movies_collected": 381
+  },
+  {
+   "job": "Class2D #1",
+   "round": 15,
+   "particles": 224826,
+   "extracted": 224826,
+   "seconds": 178.3,
+   "t_s": 3597.3,
+   "movies_collected": 401
+  },
+  {
+   "job": "Class2D #1",
+   "round": 16,
+   "particles": 236119,
+   "extracted": 236119,
+   "seconds": 191.3,
+   "t_s": 3789.5,
+   "movies_collected": 423
+  },
+  {
+   "job": "Class2D #1",
+   "round": 17,
+   "particles": 248636,
+   "extracted": 248636,
+   "seconds": 192.1,
+   "t_s": 3982.7,
+   "movies_collected": 444
+  },
+  {
+   "job": "Class2D #1",
+   "round": 18,
+   "particles": 260799,
+   "extracted": 260799,
+   "seconds": 248.3,
+   "t_s": 4232.3,
+   "movies_collected": 472
+  },
+  {
+   "job": "Class2D #1",
+   "round": 19,
+   "particles": 276222,
+   "extracted": 276222,
+   "seconds": 191.1,
+   "t_s": 4424.7,
+   "movies_collected": 493
+  },
+  {
+   "job": "Class2D #1",
+   "round": 20,
+   "particles": 288705,
+   "extracted": 288705,
+   "seconds": 191.3,
+   "t_s": 4617.2,
+   "movies_collected": 515
+  },
+  {
+   "job": "Class2D #1",
+   "round": 21,
+   "particles": 300539,
+   "extracted": 300539,
+   "seconds": 208.1,
+   "t_s": 4826.3,
+   "movies_collected": 538
+  },
+  {
+   "job": "Class2D #1",
+   "round": 22,
+   "particles": 313294,
+   "extracted": 313294,
+   "seconds": 291.2,
+   "t_s": 5118.7,
+   "movies_collected": 570
+  },
+  {
+   "job": "Class2D #1",
+   "round": 23,
+   "particles": 331643,
+   "extracted": 331643,
+   "seconds": 227.6,
+   "t_s": 5347.4,
+   "movies_collected": 596
+  },
+  {
+   "job": "Class2D #1",
+   "round": 24,
+   "particles": 343177,
+   "extracted": 343177,
+   "seconds": 211.5,
+   "t_s": 5560.2,
+   "movies_collected": 619
+  },
+  {
+   "job": "Class2D #1",
+   "round": 25,
+   "particles": 354989,
+   "extracted": 354989,
+   "seconds": 261.0,
+   "t_s": 5822.5,
+   "movies_collected": 649
+  },
+  {
+   "job": "Class2D #1",
+   "round": 26,
+   "particles": 366164,
+   "extracted": 366164,
+   "seconds": 245.2,
+   "t_s": 6069.1,
+   "movies_collected": 676
+  },
+  {
+   "job": "Class2D #1",
+   "round": 27,
+   "particles": 379034,
+   "extracted": 379034,
+   "seconds": 310.6,
+   "t_s": 6431.1,
+   "movies_collected": 716
+  },
+  {
+   "job": "Class2D #1",
+   "round": 28,
+   "particles": 405836,
+   "extracted": 405836,
+   "seconds": 249.1,
+   "t_s": 6682.2,
+   "movies_collected": 744
+  },
+  {
+   "job": "Class2D #1",
+   "round": 29,
+   "particles": 419501,
+   "extracted": 419501,
+   "seconds": 240.2,
+   "t_s": 6924.0,
+   "movies_collected": 771
+  },
+  {
+   "job": "Class2D #1",
+   "round": 30,
+   "particles": 432049,
+   "extracted": 432049,
+   "seconds": 285.7,
+   "t_s": 7211.4,
+   "movies_collected": 803
+  },
+  {
+   "job": "Class2D #1",
+   "round": 31,
+   "particles": 445779,
+   "extracted": 445779,
+   "seconds": 311.0,
+   "t_s": 7523.9,
+   "movies_collected": 838
+  },
+  {
+   "job": "Class2D #1",
+   "round": 32,
+   "particles": 458961,
+   "extracted": 458961,
+   "seconds": 360.0,
+   "t_s": 7885.7,
+   "movies_collected": 878
+  },
+  {
+   "job": "Class2D #1",
+   "round": 33,
+   "particles": 475156,
+   "extracted": 475156,
+   "seconds": 261.5,
+   "t_s": 8149.0,
+   "movies_collected": 907
+  },
+  {
+   "job": "Class2D #1",
+   "round": 34,
+   "particles": 487047,
+   "extracted": 487047,
+   "seconds": 267.5,
+   "t_s": 8418.4,
+   "movies_collected": 937
+  },
+  {
+   "job": "Class2D #1",
+   "round": 35,
+   "particles": 498091,
+   "extracted": 498091,
+   "seconds": 269.9,
+   "t_s": 8690.0,
+   "movies_collected": 967
+  },
+  {
+   "job": "Class2D #1",
+   "round": 36,
+   "particles": 508621,
+   "extracted": 508621,
+   "seconds": 298.8,
+   "t_s": 8990.5,
+   "movies_collected": 1000
+  },
+  {
+   "job": "Class2D #1",
+   "round": 37,
+   "particles": 519984,
+   "extracted": 519984,
+   "seconds": 162.9,
+   "t_s": 9155.4,
+   "movies_collected": 1019
+  },
+  {
+   "job": "Class2D #1",
+   "round": 38,
+   "particles": 530571,
+   "extracted": 530571,
+   "seconds": 169.3,
+   "t_s": 9436.3,
+   "movies_collected": 1050
+  },
+  {
+   "job": "Class2D #1",
+   "round": 39,
+   "particles": 540645,
+   "extracted": 540645,
+   "seconds": 437.4,
+   "t_s": 10016.0,
+   "movies_collected": 1114
+  },
+  {
+   "job": "Class2D #1",
+   "round": 40,
+   "particles": 555342,
+   "extracted": 555342,
+   "seconds": 318.6,
+   "t_s": 10336.6,
+   "movies_collected": 1150
+  },
+  {
+   "job": "Class2D #1",
+   "round": 41,
+   "particles": 565825,
+   "extracted": 565825,
+   "seconds": 309.9,
+   "t_s": 10648.6,
+   "movies_collected": 1185
+  },
+  {
+   "job": "Class2D #1",
+   "round": 42,
+   "particles": 577493,
+   "extracted": 577493,
+   "seconds": 297.8,
+   "t_s": 10948.4,
+   "movies_collected": 1218
+  },
+  {
+   "job": "Class2D #1",
+   "round": 43,
+   "particles": 588897,
+   "extracted": 588897,
+   "seconds": 411.7,
+   "t_s": 11362.2,
+   "movies_collected": 1264
+  },
+  {
+   "job": "Class2D #1",
+   "round": 44,
+   "particles": 605890,
+   "extracted": 605890,
+   "seconds": 195.5,
+   "t_s": 11559.6,
+   "movies_collected": 1286
+  },
+  {
+   "job": "Class2D #1",
+   "round": 45,
+   "particles": 613700,
+   "extracted": 613700,
+   "seconds": 188.6,
+   "t_s": 12050.4,
+   "movies_collected": 1340
+  },
+  {
+   "job": "Class2D #1",
+   "round": 46,
+   "particles": 614802,
+   "extracted": 614802,
+   "seconds": 193.6,
+   "t_s": 12906.5,
+   "movies_collected": 1436
+  },
+  {
+   "job": "Class2D #1",
+   "round": 47,
+   "particles": 664617,
+   "extracted": 664617,
+   "seconds": 197.6,
+   "t_s": 13106.4,
+   "movies_collected": 1458
+  },
+  {
+   "job": "Class2D #1",
+   "round": 48,
+   "particles": 674627,
+   "extracted": 674627,
+   "seconds": 503.5,
+   "t_s": 13722.2,
+   "movies_collected": 1526
+  },
+  {
+   "job": "Class2D #1",
+   "round": 49,
+   "particles": 691409,
+   "extracted": 691409,
+   "seconds": 504.1,
+   "t_s": 14228.7,
+   "movies_collected": 1583
+  },
+  {
+   "job": "Class2D #1",
+   "round": 50,
+   "particles": 710798,
+   "extracted": 710798,
+   "seconds": 424.9,
+   "t_s": 14656.3,
+   "movies_collected": 1630
+  },
+  {
+   "job": "Class2D #1",
+   "round": 51,
+   "particles": 730307,
+   "extracted": 730307,
+   "seconds": 373.7,
+   "t_s": 15032.5,
+   "movies_collected": 1672
+  },
+  {
+   "job": "Class2D #1",
+   "round": 52,
+   "particles": 747778,
+   "extracted": 747778,
+   "seconds": 365.3,
+   "t_s": 15400.4,
+   "movies_collected": 1713
+  },
+  {
+   "job": "Class2D #1",
+   "round": 53,
+   "particles": 763213,
+   "extracted": 763213,
+   "seconds": 383.8,
+   "t_s": 15786.8,
+   "movies_collected": 1756
+  },
+  {
+   "job": "Class2D #1",
+   "round": 54,
+   "particles": 778432,
+   "extracted": 778432,
+   "seconds": 421.9,
+   "t_s": 16211.3,
+   "movies_collected": 1803
+  },
+  {
+   "job": "Class2D #1",
+   "round": 55,
+   "particles": 799756,
+   "extracted": 799756,
+   "seconds": 219.0,
+   "t_s": 16433.0,
+   "movies_collected": 1827
+  },
+  {
+   "job": "Class2D #1",
+   "round": 56,
+   "particles": 809970,
+   "extracted": 809970,
+   "seconds": 440.0,
+   "t_s": 16895.6,
+   "movies_collected": 1879
+  },
+  {
+   "job": "Class2D #1",
+   "round": 57,
+   "particles": 827810,
+   "extracted": 827810,
+   "seconds": 566.8,
+   "t_s": 17465.1,
+   "movies_collected": 1942
+  },
+  {
+   "job": "Class2D #1",
+   "round": 58,
+   "particles": 850843,
+   "extracted": 850843,
+   "seconds": 407.9,
+   "t_s": 17875.9,
+   "movies_collected": 1988
+  },
+  {
+   "job": "Class2D #1",
+   "round": 59,
+   "particles": 869378,
+   "extracted": 869378,
+   "seconds": 424.7,
+   "t_s": 18303.5,
+   "movies_collected": 2035
+  },
+  {
+   "job": "Class2D #1",
+   "round": 60,
+   "particles": 887859,
+   "extracted": 887859,
+   "seconds": 414.6,
+   "t_s": 18721.3,
+   "movies_collected": 2082
+  },
+  {
+   "job": "Class2D #1",
+   "round": 61,
+   "particles": 906623,
+   "extracted": 906623,
+   "seconds": 434.8,
+   "t_s": 19158.9,
+   "movies_collected": 2130
+  },
+  {
+   "job": "Class2D #1",
+   "round": 62,
+   "particles": 925944,
+   "extracted": 925944,
+   "seconds": 479.0,
+   "t_s": 19640.9,
+   "movies_collected": 2184
+  },
+  {
+   "job": "Class2D #1",
+   "round": 63,
+   "particles": 946978,
+   "extracted": 946978,
+   "seconds": 252.0,
+   "t_s": 19896.0,
+   "movies_collected": 2212
+  },
+  {
+   "job": "Class2D #1",
+   "round": 64,
+   "particles": 958052,
+   "extracted": 958052,
+   "seconds": 257.7,
+   "t_s": 20157.0,
+   "movies_collected": 2241
+  },
+  {
+   "job": "Class2D #1",
+   "round": 65,
+   "particles": 970201,
+   "extracted": 970201,
+   "seconds": 266.0,
+   "t_s": 20426.1,
+   "movies_collected": 2271
+  },
+  {
+   "job": "Class2D #1",
+   "round": 66,
+   "particles": 982390,
+   "extracted": 982390,
+   "seconds": 476.5,
+   "t_s": 20905.8,
+   "movies_collected": 2324
+  },
+  {
+   "job": "Class2D #1",
+   "round": 67,
+   "particles": 1002479,
+   "extracted": 1002479,
+   "seconds": 663.3,
+   "t_s": 21572.4,
+   "movies_collected": 2398
+  },
+  {
+   "job": "Class2D #1",
+   "round": 68,
+   "particles": 1028485,
+   "extracted": 1028485,
+   "seconds": 492.0,
+   "t_s": 22067.8,
+   "movies_collected": 2454
+  },
+  {
+   "job": "Class2D #1",
+   "round": 69,
+   "particles": 1048222,
+   "extracted": 1048222,
+   "seconds": 490.5,
+   "t_s": 22561.7,
+   "movies_collected": 2508
+  },
+  {
+   "job": "Class2D #1",
+   "round": 70,
+   "particles": 1066253,
+   "extracted": 1066253,
+   "seconds": 475.3,
+   "t_s": 23040.7,
+   "movies_collected": 2562
+  },
+  {
+   "job": "Class2D #1",
+   "round": 71,
+   "particles": 1083496,
+   "extracted": 1083496,
+   "seconds": 500.7,
+   "t_s": 23545.0,
+   "movies_collected": 2618
+  },
+  {
+   "job": "Class2D #1",
+   "round": 72,
+   "particles": 1083694,
+   "extracted": 1083694,
+   "seconds": 294.6,
+   "t_s": 25704.6,
+   "movies_collected": 2756
+  },
+  {
+   "job": "Class2D #1",
+   "round": 73,
+   "particles": 1150543,
+   "extracted": 1150543,
+   "seconds": 303.5,
+   "t_s": 26012.5,
+   "movies_collected": 2756
+  }
+ ],
+ "selections": [
+  {
+   "job": "Select #1",
+   "t_s": 395.1,
+   "movies_collected": 45,
+   "round": 1,
+   "mode": null,
+   "rule": null,
+   "particles": 11599,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #2",
+   "t_s": 582.3,
+   "movies_collected": 66,
+   "round": 2,
+   "mode": null,
+   "rule": null,
+   "particles": 22146,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #3",
+   "t_s": 707.1,
+   "movies_collected": 80,
+   "round": 3,
+   "mode": null,
+   "rule": null,
+   "particles": 30350,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #4",
+   "t_s": 1049.8,
+   "movies_collected": 118,
+   "round": 4,
+   "mode": null,
+   "rule": null,
+   "particles": 38067,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #5",
+   "t_s": 1113.2,
+   "movies_collected": 125,
+   "round": 5,
+   "mode": null,
+   "rule": null,
+   "particles": 50119,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #6",
+   "t_s": 1331.2,
+   "movies_collected": 149,
+   "round": 6,
+   "mode": null,
+   "rule": null,
+   "particles": 63043,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #7",
+   "t_s": 1507.7,
+   "movies_collected": 169,
+   "round": 7,
+   "mode": null,
+   "rule": null,
+   "particles": 71999,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #8",
+   "t_s": 2026.2,
+   "movies_collected": 227,
+   "round": 8,
+   "mode": null,
+   "rule": null,
+   "particles": 73698,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #9",
+   "t_s": 2192.7,
+   "movies_collected": 245,
+   "round": 9,
+   "mode": null,
+   "rule": null,
+   "particles": 106218,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #10",
+   "t_s": 2379.8,
+   "movies_collected": 266,
+   "round": 10,
+   "mode": null,
+   "rule": null,
+   "particles": 120507,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #11",
+   "t_s": 2567.0,
+   "movies_collected": 287,
+   "round": 11,
+   "mode": null,
+   "rule": null,
+   "particles": 124297,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #12",
+   "t_s": 2764.5,
+   "movies_collected": 309,
+   "round": 12,
+   "mode": null,
+   "rule": null,
+   "particles": 144768,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #13",
+   "t_s": 2900.2,
+   "movies_collected": 324,
+   "round": 13,
+   "mode": null,
+   "rule": null,
+   "particles": 161947,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #14",
+   "t_s": 3428.5,
+   "movies_collected": 382,
+   "round": 14,
+   "mode": null,
+   "rule": null,
+   "particles": 165057,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #15",
+   "t_s": 3605.5,
+   "movies_collected": 402,
+   "round": 15,
+   "mode": null,
+   "rule": null,
+   "particles": 179765,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #16",
+   "t_s": 3792.8,
+   "movies_collected": 423,
+   "round": 16,
+   "mode": null,
+   "rule": null,
+   "particles": 205747,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #17",
+   "t_s": 3990.5,
+   "movies_collected": 445,
+   "round": 17,
+   "mode": null,
+   "rule": null,
+   "particles": 215525,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #18",
+   "t_s": 4239.8,
+   "movies_collected": 473,
+   "round": 18,
+   "mode": null,
+   "rule": null,
+   "particles": 224128,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #19",
+   "t_s": 4427.1,
+   "movies_collected": 493,
+   "round": 19,
+   "mode": null,
+   "rule": null,
+   "particles": 257549,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #20",
+   "t_s": 4625.2,
+   "movies_collected": 515,
+   "round": 20,
+   "mode": null,
+   "rule": null,
+   "particles": 253324,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #21",
+   "t_s": 4833.8,
+   "movies_collected": 539,
+   "round": 21,
+   "mode": null,
+   "rule": null,
+   "particles": 278198,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #22",
+   "t_s": 5123.7,
+   "movies_collected": 571,
+   "round": 22,
+   "mode": null,
+   "rule": null,
+   "particles": 292758,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #23",
+   "t_s": 5352.2,
+   "movies_collected": 596,
+   "round": 23,
+   "mode": null,
+   "rule": null,
+   "particles": 290562,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #24",
+   "t_s": 5570.5,
+   "movies_collected": 621,
+   "round": 24,
+   "mode": null,
+   "rule": null,
+   "particles": 331356,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #25",
+   "t_s": 5830.6,
+   "movies_collected": 649,
+   "round": 25,
+   "mode": null,
+   "rule": null,
+   "particles": 330516,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #26",
+   "t_s": 6071.1,
+   "movies_collected": 676,
+   "round": 26,
+   "mode": null,
+   "rule": null,
+   "particles": 348823,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #27",
+   "t_s": 6434.3,
+   "movies_collected": 716,
+   "round": 27,
+   "mode": null,
+   "rule": null,
+   "particles": 332098,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #28",
+   "t_s": 6694.0,
+   "movies_collected": 745,
+   "round": 28,
+   "mode": null,
+   "rule": null,
+   "particles": 383398,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #29",
+   "t_s": 6933.5,
+   "movies_collected": 772,
+   "round": 29,
+   "mode": null,
+   "rule": null,
+   "particles": 390310,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #30",
+   "t_s": 7213.4,
+   "movies_collected": 803,
+   "round": 30,
+   "mode": null,
+   "rule": null,
+   "particles": 419232,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #31",
+   "t_s": 7534.8,
+   "movies_collected": 839,
+   "round": 31,
+   "mode": null,
+   "rule": null,
+   "particles": 416619,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #32",
+   "t_s": 7897.4,
+   "movies_collected": 879,
+   "round": 32,
+   "mode": null,
+   "rule": null,
+   "particles": 437860,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #33",
+   "t_s": 8157.4,
+   "movies_collected": 908,
+   "round": 33,
+   "mode": null,
+   "rule": null,
+   "particles": 469472,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #34",
+   "t_s": 8427.1,
+   "movies_collected": 938,
+   "round": 34,
+   "mode": null,
+   "rule": null,
+   "particles": 472735,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #35",
+   "t_s": 8697.7,
+   "movies_collected": 968,
+   "round": 35,
+   "mode": null,
+   "rule": null,
+   "particles": 466287,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #36",
+   "t_s": 8999.0,
+   "movies_collected": 1001,
+   "round": 36,
+   "mode": null,
+   "rule": null,
+   "particles": 480298,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #37",
+   "t_s": 9165.9,
+   "movies_collected": 1020,
+   "round": 37,
+   "mode": null,
+   "rule": null,
+   "particles": 498577,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #38",
+   "t_s": 9446.5,
+   "movies_collected": 1051,
+   "round": 38,
+   "mode": null,
+   "rule": null,
+   "particles": 510757,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #39",
+   "t_s": 10023.2,
+   "movies_collected": 1115,
+   "round": 39,
+   "mode": null,
+   "rule": null,
+   "particles": 515512,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #40",
+   "t_s": 10345.6,
+   "movies_collected": 1151,
+   "round": 40,
+   "mode": null,
+   "rule": null,
+   "particles": 542243,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #41",
+   "t_s": 10657.2,
+   "movies_collected": 1186,
+   "round": 41,
+   "mode": null,
+   "rule": null,
+   "particles": 526950,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #42",
+   "t_s": 10958.3,
+   "movies_collected": 1219,
+   "round": 42,
+   "mode": null,
+   "rule": null,
+   "particles": 552358,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #43",
+   "t_s": 11373.6,
+   "movies_collected": 1265,
+   "round": 43,
+   "mode": null,
+   "rule": null,
+   "particles": 568390,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #44",
+   "t_s": 11561.8,
+   "movies_collected": 1286,
+   "round": 44,
+   "mode": null,
+   "rule": null,
+   "particles": 576139,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #45",
+   "t_s": 12060.0,
+   "movies_collected": 1342,
+   "round": 45,
+   "mode": null,
+   "rule": null,
+   "particles": 579245,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #46",
+   "t_s": 12910.3,
+   "movies_collected": 1436,
+   "round": 46,
+   "mode": null,
+   "rule": null,
+   "particles": 601130,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #47",
+   "t_s": 13108.8,
+   "movies_collected": 1458,
+   "round": 47,
+   "mode": null,
+   "rule": null,
+   "particles": 645494,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #48",
+   "t_s": 13730.4,
+   "movies_collected": 1527,
+   "round": 48,
+   "mode": null,
+   "rule": null,
+   "particles": 648115,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #49",
+   "t_s": 14238.3,
+   "movies_collected": 1584,
+   "round": 49,
+   "mode": null,
+   "rule": null,
+   "particles": 689101,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #50",
+   "t_s": 14664.7,
+   "movies_collected": 1631,
+   "round": 50,
+   "mode": null,
+   "rule": null,
+   "particles": 677047,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #51",
+   "t_s": 15039.9,
+   "movies_collected": 1673,
+   "round": 51,
+   "mode": null,
+   "rule": null,
+   "particles": 723956,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #52",
+   "t_s": 15404.8,
+   "movies_collected": 1713,
+   "round": 52,
+   "mode": null,
+   "rule": null,
+   "particles": 721387,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #53",
+   "t_s": 15789.8,
+   "movies_collected": 1756,
+   "round": 53,
+   "mode": null,
+   "rule": null,
+   "particles": 750553,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #54",
+   "t_s": 16216.8,
+   "movies_collected": 1803,
+   "round": 54,
+   "mode": null,
+   "rule": null,
+   "particles": 763442,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #55",
+   "t_s": 16436.7,
+   "movies_collected": 1828,
+   "round": 55,
+   "mode": null,
+   "rule": null,
+   "particles": 785965,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #56",
+   "t_s": 16905.0,
+   "movies_collected": 1880,
+   "round": 56,
+   "mode": null,
+   "rule": null,
+   "particles": 801445,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #57",
+   "t_s": 17476.3,
+   "movies_collected": 1943,
+   "round": 57,
+   "mode": null,
+   "rule": null,
+   "particles": 825413,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #58",
+   "t_s": 17882.8,
+   "movies_collected": 1989,
+   "round": 58,
+   "mode": null,
+   "rule": null,
+   "particles": 828597,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #59",
+   "t_s": 18309.5,
+   "movies_collected": 2036,
+   "round": 59,
+   "mode": null,
+   "rule": null,
+   "particles": 857948,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #60",
+   "t_s": 18725.6,
+   "movies_collected": 2082,
+   "round": 60,
+   "mode": null,
+   "rule": null,
+   "particles": 880364,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #61",
+   "t_s": 19163.0,
+   "movies_collected": 2131,
+   "round": 61,
+   "mode": null,
+   "rule": null,
+   "particles": 900896,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #62",
+   "t_s": 19652.8,
+   "movies_collected": 2185,
+   "round": 62,
+   "mode": null,
+   "rule": null,
+   "particles": 915545,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #63",
+   "t_s": 19903.5,
+   "movies_collected": 2213,
+   "round": 63,
+   "mode": null,
+   "rule": null,
+   "particles": 937227,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #64",
+   "t_s": 20165.2,
+   "movies_collected": 2242,
+   "round": 64,
+   "mode": null,
+   "rule": null,
+   "particles": 939185,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #65",
+   "t_s": 20437.2,
+   "movies_collected": 2272,
+   "round": 65,
+   "mode": null,
+   "rule": null,
+   "particles": 958056,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #66",
+   "t_s": 20916.4,
+   "movies_collected": 2326,
+   "round": 66,
+   "mode": null,
+   "rule": null,
+   "particles": 968700,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #67",
+   "t_s": 21581.7,
+   "movies_collected": 2400,
+   "round": 67,
+   "mode": null,
+   "rule": null,
+   "particles": 978748,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #68",
+   "t_s": 22071.9,
+   "movies_collected": 2454,
+   "round": 68,
+   "mode": null,
+   "rule": null,
+   "particles": 1023498,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #69",
+   "t_s": 22572.6,
+   "movies_collected": 2510,
+   "round": 69,
+   "mode": null,
+   "rule": null,
+   "particles": 1042452,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #70",
+   "t_s": 23052.1,
+   "movies_collected": 2563,
+   "round": 70,
+   "mode": null,
+   "rule": null,
+   "particles": 1056928,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #71",
+   "t_s": 23554.9,
+   "movies_collected": 2619,
+   "round": 71,
+   "mode": null,
+   "rule": null,
+   "particles": 1050564,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #72",
+   "t_s": 25710.2,
+   "movies_collected": 2756,
+   "round": 72,
+   "mode": null,
+   "rule": null,
+   "particles": 1064718,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #73",
+   "t_s": 26023.4,
+   "movies_collected": 2756,
+   "round": 73,
+   "mode": null,
+   "rule": null,
+   "particles": 1144383,
+   "classes_kept": null
+  }
+ ],
+ "ab_initio": [
+  {
+   "job": "InitialModel #1",
+   "status": "finished",
+   "t_s": 2897.8,
+   "movies_collected": 324,
+   "seconds": 1781.8,
+   "particles": 49448,
+   "resolution_a": 3.69
+  }
+ ],
+ "refine_rounds": [
+  {
+   "job": "Refine3D #1",
+   "round": 1,
+   "particles": 161430,
+   "resolution_a": 3.48,
+   "seconds": 955.2,
+   "t_s": 3867.0,
+   "movies_collected": 431,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 2,
+   "particles": 201282,
+   "resolution_a": 3.4,
+   "seconds": 906.5,
+   "t_s": 4774.2,
+   "movies_collected": 532,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 3,
+   "particles": 253047,
+   "resolution_a": 3.37,
+   "seconds": 1078.4,
+   "t_s": 5853.4,
+   "movies_collected": 652,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 4,
+   "particles": 322386,
+   "resolution_a": 3.33,
+   "seconds": 1345.2,
+   "t_s": 7199.7,
+   "movies_collected": 802,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 5,
+   "particles": 408624,
+   "resolution_a": 3.29,
+   "seconds": 1724.5,
+   "t_s": 8945.2,
+   "movies_collected": 995,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 6,
+   "particles": 498890,
+   "resolution_a": 3.23,
+   "seconds": 1952.5,
+   "t_s": 11408.8,
+   "movies_collected": 1269,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 7,
+   "particles": 633483,
+   "resolution_a": 3.16,
+   "seconds": 3042.9,
+   "t_s": 16153.3,
+   "movies_collected": 1796,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 8,
+   "particles": 768629,
+   "resolution_a": 3.07,
+   "seconds": 3134.2,
+   "t_s": 19579.1,
+   "movies_collected": 2177,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 9,
+   "particles": 939227,
+   "resolution_a": 3.01,
+   "seconds": 3623.9,
+   "t_s": 24064.9,
+   "movies_collected": 2675,
+   "worse": false
+  }
+ ],
+ "refinements": {
+  "Refine3D #1": {
+   "resolution_a": 3.01,
+   "resolution_interp_a": 2.991,
+   "resolution_unmasked_a": 3.33,
+   "resolution_tight_a": 3.006,
+   "resolution_loose_a": 3.127,
+   "resolution_spherical_a": 3.294,
+   "particles": 939227,
+   "box": 256,
+   "apix": 1.2094,
+   "warnings": [
+    "From 021_refine3d_C1_on020: 5,648 particles (3.5%) have another particle of the other half set within 50 \u00c5 on their micrograph (5,648 of them only at their centres after alignment): one particle picked twice puts its noise in both half maps - the FSC is inflated.",
+    "Worked at 256 px instead of the particles' 360 px (Nyquist 2.42 A instead of 1.72 A) so that this round refined padded in the 8.9 GB of GPU memory there was to plan with beside the session's other jobs; a round with more free memory works at a larger box."
+   ],
+   "status": "cancelled",
+   "seconds": 2302.9
+  }
+ },
+ "jobs": [
+  {
+   "job": "Import #1",
+   "status": "finished",
+   "made_s": 10.8,
+   "ended_s": 24818.9,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "MotionCtf #1",
+   "status": "finished",
+   "made_s": 11.1,
+   "ended_s": 25744.9,
+   "seconds": 25696.8,
+   "retries": null,
+   "warnings": [
+    "the CTF fit failed on 4 of 2755 micrographs (no Thon rings agree with it, or its defocus is at a bound of the search range) - widen or move the fit band (ctf_res_lo_a / ctf_res_hi_a) and the defocus range to where the rings are, or use ctf none if there are none",
+    "the detector's fixed pattern changed during the session (frames 3710x3838 px) between CB1__00814_Feb19_13.28.46 and CB1__00827_Feb19_14.20.21 - a re-gain or a detector change: one gain is estimated for each segment (gain card)",
+    "1 movie skipped, no micrograph made (CB1__00724_Feb19_12.00.25): unreadable, or with fewer frames than the job's first movie - the run log has each reason (\"skipped ...\")",
+    "2 of 2,<job> micrographs flagged and kept (CTF fit resolution over 8 \u00c5: 2): not left out, as leaving them out was not shown to help - a limit on this page's micrograph panel leaves them out"
+   ],
+   "error": null
+  },
+  {
+   "job": "Pick #1",
+   "status": "finished",
+   "made_s": 11.1,
+   "ended_s": 25741.2,
+   "seconds": 25708.1,
+   "retries": null,
+   "warnings": [
+    "<job> of 2752 micrographs have no candidate above the highest peak of 4 phase-randomised copies of themselves, so their picks are not told from noise (e.g. CB1__00005_Feb18_23.34.19, CB1__00007_Feb18_23.40.59, CB1__00011_Feb18_23.45.12): look at them - an empty hole, carbon or a contaminated edge - "
+   ],
+   "error": null
+  },
+  {
+   "job": "Extract #1",
+   "status": "finished",
+   "made_s": 11.1,
+   "ended_s": 25741.2,
+   "seconds": 25710.9,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Curate #1",
+   "status": "finished",
+   "made_s": 32.0,
+   "ended_s": 25706.8,
+   "seconds": null,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Class2D #1",
+   "status": "finished",
+   "made_s": 331.5,
+   "ended_s": 26016.5,
+   "seconds": 25680.9,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #1",
+   "status": "finished",
+   "made_s": 393.4,
+   "ended_s": 395.1,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #2",
+   "status": "finished",
+   "made_s": 580.6,
+   "ended_s": 582.3,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #3",
+   "status": "finished",
+   "made_s": 705.7,
+   "ended_s": 707.1,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #4",
+   "status": "finished",
+   "made_s": 1048.1,
+   "ended_s": 1049.8,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #5",
+   "status": "finished",
+   "made_s": 1111.6,
+   "ended_s": 1113.2,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "InitialModel #1",
+   "status": "finished",
+   "made_s": 1113.2,
+   "ended_s": 2897.8,
+   "seconds": 1781.8,
+   "retries": null,
+   "warnings": [
+    "note: band high on 50,<job> particles: the search runs to 3.5 A (coarser where the pixel size limits it) and can take from about half an hour to several hours on one GPU. Band standard takes minutes but often gives a wrong map for particles this small.",
+    "the loose FSC rises again past its 0.<job> crossing (5-shell mean 0.52 at 3.97 A): the loose mask's edge crosses density (a mask around part of a particle); that curve is not corrected - read the corrected one",
+    "anisotropic resolution (sphericity 0.84, cFAR 0.13; isotropic half maps at these shells read 0.95 / 0.56): 7.1 A along the worst direction vs 3.5 A along the best, the cones' FSC 7.3 x as spread as noise alone makes it - preferred orientation",
+    "Maps made at <job> px (1.<job> A / px, Nyquist 3.07 A) instead of <job> px (Nyquist 2.84 A): the volumes at the larger box do not fit the 9.4 GB of GPU memory there was to plan with (run on a GPU with more memory, or extract with a coarser pixel size, to measure finer). The resolution can be no fine"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #6",
+   "status": "finished",
+   "made_s": 1329.5,
+   "ended_s": 1331.2,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #7",
+   "status": "finished",
+   "made_s": 1506.2,
+   "ended_s": 1507.7,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #8",
+   "status": "finished",
+   "made_s": 2024.4,
+   "ended_s": 2026.2,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #9",
+   "status": "finished",
+   "made_s": 2191.0,
+   "ended_s": 2192.7,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #10",
+   "status": "finished",
+   "made_s": 2378.4,
+   "ended_s": 2379.8,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #11",
+   "status": "finished",
+   "made_s": 2565.4,
+   "ended_s": 2567.0,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #12",
+   "status": "finished",
+   "made_s": 2762.9,
+   "ended_s": 2764.5,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #13",
+   "status": "finished",
+   "made_s": 2898.6,
+   "ended_s": 2900.2,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Refine3D #1",
+   "status": "cancelled",
+   "made_s": 2900.2,
+   "ended_s": 30311.3,
+   "seconds": 2302.9,
+   "retries": null,
+   "warnings": [
+    "From <job>: 5,<job> particles (3.5%) have another particle of the other half set within 50 \u00c5 on their micrograph (5,<job> of them only at their centres after alignment): one particle picked twice puts its noise in both half maps - the FSC is inflated.",
+    "Worked at <job> px instead of the particles' <job> px (Nyquist 2.42 A instead of 1.72 A) so that this round refined padded in the 8.9 GB of GPU memory there was to plan with beside the session's other jobs; a round with more free memory works at a larger box."
+   ],
+   "error": "stopped by the user"
+  },
+  {
+   "job": "Select #14",
+   "status": "finished",
+   "made_s": 3426.8,
+   "ended_s": 3428.5,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #15",
+   "status": "finished",
+   "made_s": 3603.8,
+   "ended_s": 3605.5,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #16",
+   "status": "finished",
+   "made_s": 3791.1,
+   "ended_s": 3792.8,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #17",
+   "status": "finished",
+   "made_s": 3988.9,
+   "ended_s": 3990.5,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #18",
+   "status": "finished",
+   "made_s": 4238.0,
+   "ended_s": 4239.8,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #19",
+   "status": "finished",
+   "made_s": 4425.5,
+   "ended_s": 4427.1,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 93.2 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #20",
+   "status": "finished",
+   "made_s": 4623.7,
+   "ended_s": 4625.2,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #21",
+   "status": "finished",
+   "made_s": 4832.1,
+   "ended_s": 4833.8,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 92.6 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #22",
+   "status": "finished",
+   "made_s": 5122.1,
+   "ended_s": 5123.7,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 93.4 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #23",
+   "status": "finished",
+   "made_s": 5350.6,
+   "ended_s": 5352.2,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #24",
+   "status": "finished",
+   "made_s": 5568.8,
+   "ended_s": 5570.5,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 96.6 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #25",
+   "status": "finished",
+   "made_s": 5828.6,
+   "ended_s": 5830.6,
+   "seconds": 0.5,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 93.1 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #26",
+   "status": "finished",
+   "made_s": 6069.6,
+   "ended_s": 6071.1,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 95.3 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #27",
+   "status": "finished",
+   "made_s": 6432.6,
+   "ended_s": 6434.3,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #28",
+   "status": "finished",
+   "made_s": 6692.4,
+   "ended_s": 6694.0,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 94.5 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #29",
+   "status": "finished",
+   "made_s": 6931.6,
+   "ended_s": 6933.5,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 93.0 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #30",
+   "status": "finished",
+   "made_s": 7211.7,
+   "ended_s": 7213.4,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 97.0 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #31",
+   "status": "finished",
+   "made_s": 7533.3,
+   "ended_s": 7534.8,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 93.5 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #32",
+   "status": "finished",
+   "made_s": 7895.8,
+   "ended_s": 7897.4,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 95.4 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #33",
+   "status": "finished",
+   "made_s": 8155.6,
+   "ended_s": 8157.4,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 98.8 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #34",
+   "status": "finished",
+   "made_s": 8425.6,
+   "ended_s": 8427.1,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 97.1 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #35",
+   "status": "finished",
+   "made_s": 8695.8,
+   "ended_s": 8697.7,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 93.6 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #36",
+   "status": "finished",
+   "made_s": 8997.3,
+   "ended_s": 8999.0,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 94.4 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #37",
+   "status": "finished",
+   "made_s": 9164.3,
+   "ended_s": 9165.9,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 95.9 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #38",
+   "status": "finished",
+   "made_s": 9444.7,
+   "ended_s": 9446.5,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 96.3 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #39",
+   "status": "finished",
+   "made_s": 10021.3,
+   "ended_s": 10023.2,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 95.4 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #40",
+   "status": "finished",
+   "made_s": 10343.8,
+   "ended_s": 10345.6,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 97.6 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #41",
+   "status": "finished",
+   "made_s": 10655.3,
+   "ended_s": 10657.2,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 93.1 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #42",
+   "status": "finished",
+   "made_s": 10956.5,
+   "ended_s": 10958.3,
+   "seconds": 0.4,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 95.6 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #43",
+   "status": "finished",
+   "made_s": 11371.4,
+   "ended_s": 11373.6,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 96.5 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #44",
+   "status": "finished",
+   "made_s": 11560.1,
+   "ended_s": 11561.8,
+   "seconds": 0.4,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 95.1 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #45",
+   "status": "finished",
+   "made_s": 12058.2,
+   "ended_s": 12060.0,
+   "seconds": 0.4,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 94.4 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #46",
+   "status": "finished",
+   "made_s": 12908.7,
+   "ended_s": 12910.3,
+   "seconds": 0.4,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 97.8 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #47",
+   "status": "finished",
+   "made_s": 13107.1,
+   "ended_s": 13108.8,
+   "seconds": 0.4,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 97.1 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #48",
+   "status": "finished",
+   "made_s": 13728.6,
+   "ended_s": 13730.4,
+   "seconds": 0.4,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 96.1 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #49",
+   "status": "finished",
+   "made_s": 14236.5,
+   "ended_s": 14238.3,
+   "seconds": 0.5,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 99.7 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #50",
+   "status": "finished",
+   "made_s": 14662.5,
+   "ended_s": 14664.7,
+   "seconds": 0.6,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 95.3 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #51",
+   "status": "finished",
+   "made_s": 15037.7,
+   "ended_s": 15039.9,
+   "seconds": 0.6,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 99.1 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #52",
+   "status": "finished",
+   "made_s": 15402.9,
+   "ended_s": 15404.8,
+   "seconds": 0.5,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 96.5 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #53",
+   "status": "finished",
+   "made_s": 15787.9,
+   "ended_s": 15789.8,
+   "seconds": 0.5,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 98.3 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #54",
+   "status": "finished",
+   "made_s": 16214.5,
+   "ended_s": 16216.8,
+   "seconds": 0.8,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 98.1 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #55",
+   "status": "finished",
+   "made_s": 16434.7,
+   "ended_s": 16436.7,
+   "seconds": 0.6,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 98.3 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #56",
+   "status": "finished",
+   "made_s": 16903.1,
+   "ended_s": 16905.0,
+   "seconds": 0.5,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 98.9 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #57",
+   "status": "finished",
+   "made_s": 17474.2,
+   "ended_s": 17476.3,
+   "seconds": 0.7,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 99.7 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #58",
+   "status": "finished",
+   "made_s": 17880.6,
+   "ended_s": 17882.8,
+   "seconds": 0.7,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 97.4 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #59",
+   "status": "finished",
+   "made_s": 18307.5,
+   "ended_s": 18309.5,
+   "seconds": 0.7,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 98.7 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #60",
+   "status": "finished",
+   "made_s": 18723.8,
+   "ended_s": 18725.6,
+   "seconds": 0.7,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 99.2 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #61",
+   "status": "finished",
+   "made_s": 19161.1,
+   "ended_s": 19163.0,
+   "seconds": 0.6,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 99.4 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #62",
+   "status": "finished",
+   "made_s": 19650.8,
+   "ended_s": 19652.8,
+   "seconds": 0.7,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 98.9 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #63",
+   "status": "finished",
+   "made_s": 19901.7,
+   "ended_s": 19903.5,
+   "seconds": 0.7,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 99.0 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #64",
+   "status": "finished",
+   "made_s": 20163.0,
+   "ended_s": 20165.2,
+   "seconds": 0.8,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 98.0 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #65",
+   "status": "finished",
+   "made_s": 20435.2,
+   "ended_s": 20437.2,
+   "seconds": 0.8,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 98.7 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #66",
+   "status": "finished",
+   "made_s": 20914.2,
+   "ended_s": 20916.4,
+   "seconds": 0.8,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 98.6 % of all <job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #67",
+   "status": "finished",
+   "made_s": 21579.8,
+   "ended_s": 21581.7,
+   "seconds": 0.9,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 97.6 % of all 1,<job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #68",
+   "status": "finished",
+   "made_s": 22069.6,
+   "ended_s": 22071.9,
+   "seconds": 0.8,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 99.5 % of all 1,<job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #69",
+   "status": "finished",
+   "made_s": 22570.3,
+   "ended_s": 22572.6,
+   "seconds": 0.9,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 99.4 % of all 1,<job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #70",
+   "status": "finished",
+   "made_s": 23049.8,
+   "ended_s": 23052.1,
+   "seconds": 1.1,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 99.1 % of all 1,<job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #71",
+   "status": "finished",
+   "made_s": 23552.8,
+   "ended_s": 23554.9,
+   "seconds": 1.0,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 97.0 % of all 1,<job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #72",
+   "status": "finished",
+   "made_s": 25707.7,
+   "ended_s": 25710.2,
+   "seconds": 1.2,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 98.2 % of all 1,<job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #73",
+   "status": "finished",
+   "made_s": 26021.4,
+   "ended_s": 26023.4,
+   "seconds": 0.9,
+   "retries": null,
+   "warnings": [
+    "the selection by the resolution rule keeps 99.5 % of all 1,<job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed"
+   ],
+   "error": null
+  }
+ ],
+ "interventions": [
+  {
+   "stage": "pick",
+   "kind": "input",
+   "what": "particle diameter (the Pick job waits without it)",
+   "t_s": 13
+  },
+  {
+   "stage": "abinitio",
+   "kind": "input",
+   "what": "symmetry (stage settings: the user's choice)",
+   "t_s": 13
+  },
+  {
+   "stage": "review",
+   "kind": "input",
+   "what": "the Unattended switch turned on (a setup choice, like the symmetry)",
+   "t_s": 14
+  }
+ ],
+ "events": [
+  {
+   "t_s": 26023.5,
+   "text": "Refine: <job> - a new round on <job> (1,<job>,<job> particles)"
+  },
+  {
+   "t_s": 26023.4,
+   "text": "Select classes: the selection by the resolution rule keeps 99.5 % of all 1,<job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (Manua"
+  },
+  {
+   "t_s": 26023.4,
+   "text": "Select classes: 49 of 50 classes of <job> round 73 (1,<job>,<job> particles)"
+  },
+  {
+   "t_s": 25741.2,
+   "text": "2D classes: the collection is over - <job> ends after a last round on what came last"
+  },
+  {
+   "t_s": 25710.2,
+   "text": "Select classes: the selection by the resolution rule keeps 98.2 % of all 1,<job>,<job> classified particles: nearly every class was kept, so most picks may not be the particle - pick again with templates from particles picked by hand (Manua"
+  },
+  {
+   "t_s": 25710.2,
+   "text": "Select classes: 46 of 50 classes of <job> round 72 (1,<job>,<job> particles)"
+  },
+  {
+   "t_s": 24880.8,
+   "text": "Import: the collection is over (Collection finished): each movie job ends once the job before it has finished and it has done everything"
+  },
+  {
+   "t_s": 24850.4,
+   "text": "Collection finished: the session ends the collection once the last movies have been taken in"
+  },
+  {
+   "t_s": 24818.9,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24808.6,
+   "text": "Import: 2 new movies"
+  },
+  {
+   "t_s": 24798.2,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24787.8,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24777.4,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24766.9,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24756.5,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24746.1,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24735.8,
+   "text": "Import: 2 new movies"
+  },
+  {
+   "t_s": 24725.5,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24715.1,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24704.8,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24694.4,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24684.0,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24673.6,
+   "text": "Import: 2 new movies"
+  },
+  {
+   "t_s": 24663.2,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24652.9,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24642.4,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24632.0,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24621.6,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24611.2,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24600.9,
+   "text": "Import: 2 new movies"
+  },
+  {
+   "t_s": 24590.5,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24580.1,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24569.8,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24559.5,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24549.1,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24538.8,
+   "text": "Import: 2 new movies"
+  },
+  {
+   "t_s": 24528.4,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24518.0,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24507.7,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 24497.3,
+   "text": "Import: 1 new movie"
+  }
+ ],
+ "notes": [],
+ "review_holds": [],
+ "review_flags": [],
+ "scores": [
+  {
+   "maps": {
+    "Live final": {
+     "box": 256,
+     "apix": 1.209375023841858,
+     "final_exact_zero_frac": 0.0,
+     "res_0143_a": 3.006,
+     "res_05_a": 3.365,
+     "res_unmasked_a": 3.329,
+     "b_auto": -120.8,
+     "res_0143_interp_a": 2.99,
+     "fsc_band_mean": 0.7979,
+     "cfar": 0.445,
+     "sphericity": 0.986,
+     "dock": {
+      "cc": 0.6491,
+      "seconds": 3.4
+     },
+     "map_model_masked_05_a": 3.19,
+     "map_model_05_a": 3.56,
+     "map_model_band_mean": 0.7718,
+     "map_model_common_mask_05_a": 51.6,
+     "map_model_band_mean_common_mask": 0.7659
+    }
+   },
+   "started": "2026-12-28 20:42:58",
+   "hand_check": {
+    "cc": 0.8423,
+    "cc_other_hand": 0.2778228521347046,
+    "flipped": true
+   },
+   "mask_from": [
+    "Live final"
+   ],
+   "mask": {
+    "volume_nm3": 822.9,
+    "fraction": 0.0277
+   },
+   "b_matched": -120.8,
+   "finished": "2026-12-28 20:43:18"
+  }
+ ],
+ "record": "live-sim-rc (repeat at c1b648145, the 0.4.4 code)",
+ "lsf_job": 97646,
+ "hardware_used": "two NVIDIA RTX PRO 4500 Blackwell (32 GB) of a four-GPU node (CUDA_VISIBLE_DEVICES 0,1); 24 CPU cores and 120 GB host memory reserved from the batch scheduler (32 GB used at most), no memory scope",
+ "harness": "the commit's own harness scripts (e2e_bench, live_replay, live_sim_record), unpatched: after the collection the session ends when the refine stage's job has finished, or when it has a map and no stage has changed for 600 s (then the jobs still running are stopped), or with the Live nodes quiet; --stall-min 60, --max-h 30, --nodes-max-min 300",
+ "session_end": {
+  "line_end_s": 30312,
+  "elapsed_s": 30313.3,
+  "end": "refine job running after the collection ended: it had a map and no stage had changed for 600 s, so the harness ended the session and stopped the refinement (status cancelled)",
+  "after_last_movie_s": 5527.7,
+  "running_round": {
+   "round": 10,
+   "particles": 1144383,
+   "started_s": 26027.0,
+   "movies_collected": 2756,
+   "note": "Live state at the end: \"running round 10 on 1,144,383 particles, since 71 min ago\"; start from the job's run log (19:30:40, first movie 12:16:53); line_end_s: the harness's end line (LIVE_END 20:42:05)"
+  },
+  "kept_map": "the refine job's kept map (job 21): round 9, the last round that finished"
+ },
+ "final_map": {
+  "round": "Refine3D #1 round 9 (the last round that finished; the job's kept map, the job stopped during round 10)",
+  "particles": 939227,
+  "movies_collected": 2675,
+  "resolution_a": 3.006,
+  "resolution_interp_a": 2.99,
+  "resolution_unmasked_a": 3.329,
+  "job_resolution_a": 3.01,
+  "job_resolution_interp_a": 2.991,
+  "job_resolution_unmasked_a": 3.33,
+  "job_resolution_tight_a": 3.006,
+  "job_resolution_loose_a": 3.127,
+  "job_resolution_spherical_a": 3.294,
+  "box": 256,
+  "apix": 1.2094,
+  "particles_box": 360,
+  "particles_apix": 0.86,
+  "working_box_note": "Worked at 256 px instead of the particles' 360 px (Nyquist 2.42 A instead of 1.72 A) so that this round refined padded in the 8.9 GB of GPU memory there was to plan with beside the session's other jobs; a round with more free memory works at a larger box.",
+  "scorer_cfar": 0.445,
+  "scorer_sphericity": 0.986,
+  "map_model_fsc05_a": 3.19,
+  "map_model_band_mean_4p5_3p6": 0.7718,
+  "map_model_unmasked_05_a": 3.56,
+  "map_model_common_mask_05_a": 51.6,
+  "map_model_band_mean_common_mask": 0.7659,
+  "hand": "mirrored (model docked into the flipped map: cc 0.84, other hand 0.28)",
+  "ended_s_after_first_movie": 24064.9,
+  "ended_s_after_last_movie": -720.7,
+  "map_model_common_mask_05_note": "The shell rule (first shell below 0.5) reads 51.6 A because of a dip at shell 7 (44 A): 0.498, vs 0.504 at 1cfcef747; the dip is also present without a mask (0.449). Past it the curve stays between 0.62 and 0.88 from 34 A to 8 A and first falls below 0.5 at shell 96 (3.26 A, as at 1cfcef747). The paper reports this mask's band mean only. LSF 98057 and 98060; curves in data file live-sim-rc-044-common-mask-fsc (2026-12-28).",
+  "map_model_common_mask_05_past_dip_a": 3.26
+ },
+ "review_flags_unattended": {
+  "flags": 9,
+  "rounds": "1-9 (keys 21:1 to 21:9)",
+  "kind": "warning (Unattended: the session goes on; no hold)",
+  "text": "021 may be wrong: the half-set check found the two half sets not independent, so the reported resolution is not a gold-standard measurement",
+  "detail": "From 021_refine3d_C1_on020: 5,648 particles (3.5%) have another particle of the other half set within 50 \u00c5 on their micrograph (5,648 of them only at their centres after alignment): one particle picked twice puts its noise in both half maps - the FSC is inflated.",
+  "near_duplicate_particles": 5648,
+  "near_duplicate_pct": 3.5,
+  "shared_reference_a": 2.96,
+  "shared_band_note": "validation record: the FSC crossing at 3.01 A is inside the band shared by the halves (3.0 A and coarser): it does not test independence; status compromised"
+ },
+ "gain_reestimates": {
+  "note": "MotionCtf estimates the gain again as the movies double (20, 40, ..., 2,560 movies, Live state snapshots of e2e_live.json); after the estimates from 1,280 and 2,560 movies its count of finished micrographs fell (1,278 -> 811 at 12,153 s; 2,558 -> 1,116 at 23,645 s): the micrographs after the re-gain were made again",
+  "remade_motion": 1908,
+  "max_backlog": {
+   "max_movies": 1513,
+   "at_s": 23642.9,
+   "collected": 2629
+  }
+ },
+ "deviations": [
+  "hardware: two RTX PRO 4500 Blackwell instead of an RTX PRO 6000 Blackwell Max-Q + an RTX PRO 4000 Blackwell",
+  "host memory: a batch-scheduler reservation of 120 GB on a 377 GB node instead of one 44 GB memory scope",
+  "session end: the harness ended the session 5,528 s after the last movie with the refinement in round 10 (map present, no stage change for 600 s) and stopped it; the protocol leaves a running refinement to finish (cap 5 h after the last movie). The scored map is round 9's, the last round that finished",
+  "the session's work folder on the node's local disk; movies read from the cluster's shared file system"
+ ],
+ "verdict": "S1 met up to the map scored: no intervention needed (the three setup inputs only; no stall, failure, review hold or out-of-memory kill); Refine3D's half-set check flagged every round as a warning. S2 met by round 9's map: masked map-model FSC 0.5 3.19 A (limit 3.26 A), band mean 4.5-3.6 A 0.7718 (limit 0.673). The refinement did not finish: the harness stopped round 10. The map came out mirrored."
+}

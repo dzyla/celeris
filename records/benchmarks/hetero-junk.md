@@ -3,9 +3,13 @@
 > CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
 
 This page holds the part of the 3D junk-sorting benchmark that the release notes cite (known issue "3D junk sorting from
-uncleaned picks"): the protocol and the results of routes (a1) and (b) at version 0.4.1, of route (a2), the 2D route, the ceiling and
+uncleaned picks"): the protocol and the results of routes (a1) and (b) at a later code version than the protocol's, of route (a2), the 2D route, the ceiling and
 the comparators. The full
 record (the diagnosis experiments and their run notes) is kept with the project's internal records.
+
+HeteroRefine since December 2026: it takes $K$ different maps, refuses one map given $K$ times, does not use input
+poses and has no `start` or `final_classes` modes. The HeteroRefine routes below that start from copies of one map, or
+from a classification at the poses, describe the versions they name, not the current job.
 
 ## Question
 
@@ -50,7 +54,7 @@ records/benchmarks/program-compare.md), two arms: (i) one good ab initio map plu
 multi-class ab initio, (ii) ab initio K 4 then heterogeneous refinement. cryoSPARC's classes were scored by its
 exported per-particle assignments against the same labels.
 
-## Results (seeds 0 and 1; routes a1 and b at version 0.4.1, a2 and c at the protocol's code; cryoSPARC seed 0)
+## Results (seeds 0 and 1; routes a1 and b with the later code named above, a2 and c at the protocol's code; cryoSPARC seed 0)
 
 P / R of the chosen class; "A": the common Refine3D finish; "mm": map-model FSC 0.5 (Å).
 
@@ -92,3 +96,36 @@ chose a junk class on j2 in both arms (P 0.03-0.04) and on j4 in arm (i) (P 0.00
 - On the stress case (j1, 11 % real) routes a1 and b keep nearly all picks (P 0.11, R 1.00; 10.3-13.6 A); the 2D route
   gives the finest map (9.6 A).
 - The documented route for cleaning picks is Class2D and Select.
+
+## Rerun at commit ecf3711c9 (data: records/data/hetero-junk.json)
+
+The same five cases, picks, labels and rule, run again at commit ecf3711c9 (<paper campaign>/bundles/ws/SN13/
+hetero_junk_044.py; one NVIDIA RTX A6000 per case on a shared workstation). Route a1 (HeteroRefine from one map given
+K times) does not run at this commit: HeteroRefine refuses one map given K times; route a3 (InitialModel with 4 classes
+in C1, then HeteroRefine from its 4 maps) takes its place. RELION's and cryoSPARC's class assignments are this record's
+(not rerun); their common final refinements ran again. P / R of the chosen class; final Refine3D resolution; mm =
+map-model FSC 0.5 (A). Seeds 0 / 1.
+
+| Case | c | ceil | a2 s0 / s1 | a3 s0 / s1 | b s0 / s1 | RELION | cryoSPARC (i) / (ii) |
+|---|---|---|---|---|---|---|---|
+| j5 (D3) | 0.39 / 0.96, 2.67 A, mm 2.79 | 2.81 A, mm 2.86 | 0.31 / 0.33, 2.85 A, mm 2.95; 0.41 / 0.46, 2.78 A, mm 2.87 | 0.39 / 0.26, 2.89 A, mm 2.97; 0.41 / 0.32, 2.91 A, mm 2.98 | 0.41 / 0.96, 2.69 A, mm 2.79; 0.41 / 0.96, 2.67 A, mm 2.78 | 0.43 / 0.52, 2.76 A, mm 2.87 | 0.41 / 0.98, 2.69 A, mm 2.78; 0.41 / 0.99, 2.69 A, mm 2.78 |
+| j3 (N1) | 0.39 / 0.71, 6.99 A, mm 7.56 | 6.71 A, mm 7.76 | 0.40 / 0.34, 6.99 A, mm 7.34; 0.40 / 0.36, 6.84 A, mm 7.21 | 0.40 / 0.27, 6.99 A, mm 7.36; 0.38 / 0.30, 6.84 A, mm 7.26 | 0.32 / 0.99, 6.99 A, mm 7.16; 0.32 / 0.98, 6.99 A, mm 6.94 | 0.41 / 0.51, 6.84 A, mm 7.23 | 0.34 / 0.64, 6.45 A, mm 6.65; 0.34 / 0.46, 6.58 A, mm 6.75 |
+| j2 (D1) | 0.06 / 0.01, 12.11 A, mm 32.3 | 5.03 A, mm 4.76 | 0.64 / 0.81, 4.72 A, mm 4.61; 0.50 / 0.70, 7.91 A, mm 7.86 | 0.60 / 0.75, 7.75 A, mm 10.1; 0.69 / 0.60, 6.05 A, mm 6.09 | 0.58 / 0.63, 8.07 A, mm 10.7; 0.30 / 0.95, 9.93 A, mm 12.4 | 0.68 / 0.64, 7.31 A, mm 9.85 | 0.56 / 0.86, 7.75 A, mm 10.1; 0.65 / 0.87, 8.8 A, mm 10.9 |
+| j4 (D2) | 0.21 / 0.78, 3.54 A, mm 21.2 | 3.39 A, mm 3.22 | 0.20 / 0.29, 7.97 A, mm 16.4; 0.23 / 0.33, 3.75 A, mm 7.81 | 0.09 / 0.42, 17.71 A, mm 40.4; 0.02 / 0.09, 18.75 A, mm 35.2 | 0.11 / 0.95, 6.93 A, mm 43.3; 0.11 / 0.96, 7.08 A, mm 23.5 | 0.22 / 0.64, 9.37 A, mm 16.6 | 0.21 / 0.99, 3.58 A, mm 12.6; 0.21 / 0.99, 3.5 A, mm 12.2 |
+| j1 (S1) | 0.24 / 0.62, 5.98 A, mm 10.7 | 8.08 A, mm 12.4 | 0.14 / 0.26, 13.58 A, mm 13.5; 0.13 / 0.22, 13.58 A, mm 13.4 | 0.13 / 0.28, 15.73 A, mm 13.7; 0.13 / 0.22, 15.73 A, mm 16.7 | 0.11 / 1.00, 8.79 A, mm 14.0; 0.11 / 1.00, 9.34 A, mm 13.6 | 0.15 / 0.40, 8.3 A, mm 13.4 | 0.16 / 0.49, 8.08 A, mm 13.2; 0.17 / 0.48, 8.08 A, mm 13.3 |
+
+j2's 2D route again kept 2,362 picks (failed). The chosen-class rule picked the class of highest precision among classes
+of >= 10 % in 10 of 10 runs of route b, 7 of 10 of a3 and 6 of 10 of a2.
+
+j4 (D2): every final refinement ran in C8 and, except the deposited picks' (refined from an InitialModel of their own),
+gave a map that disagrees with the deposited model (mm 7.81-43.3 A at half-map 3.50-18.75 A; the 2D route and both
+cryoSPARC set-ups 3.50-3.58 A with mm 12.2-21.2 A). In each of the 18 C8 frame searches of these refinements (two per
+refinement; the 2D route's refinement starts from a C8 InitialModel and runs none) the start map's correlation under the
+C8 operators (0.651-0.879) was below that under a 19 deg control turn (0.832-0.917): the start maps show no clear
+8-fold features (d2_frame_search in the data file; the scorer's own docking, with its own masks, in
+d2_docking_diagnostic as supporting evidence).
+
+Reading at this commit: on j5 and the held-out j3 route b reaches the cleaned particles' map in both seeds (j5: 17-18 %
+of the particles set aside, P 0.41 / R 0.96; j3: one class); route a3 chooses classes of P 0.38-0.41 at R 0.26-0.32 on
+these sets. On j2 the best route (a2 seed 0, P 0.64 / R 0.81) reaches 4.72 A (mm 4.61), finer than the deposited
+picks (5.03 A, mm 4.76). On j4 no route separates the junk (best precision a2 seed 1, P 0.23 / R 0.33).

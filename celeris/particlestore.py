@@ -465,9 +465,12 @@ class _ZstReader:
                 for j in range(a, z):
                     frames[j] = raw[int(lo[j] - lo[a]):int(hi[j] - lo[a])]
             per = b * b
+            inv = inv.reshape(-1)                       # the rows of each frame, grouped once (a mask per frame
+            order = np.argsort(inv, kind="stable")      # compared every row with every frame: a stack of 200,000
+            cuts = np.searchsorted(inv[order], np.arange(len(blocks) + 1))   # particles read whole, 10.2 -> 2.5 s)
             for j, fr in enumerate(frames):
                 blk = np.frombuffer(self._dec(fr, per * k), np.int8)
-                sel = np.flatnonzero(inv.reshape(-1) == j)
+                sel = order[cuts[j]:cuts[j + 1]]
                 q[sel] = blk.reshape(-1, b, b)[rows[sel] - int(blocks[j]) * k]
         t = self.table[rows]
         return Coded(q, np.ascontiguousarray(t["scale"]), np.ascontiguousarray(t["offset"]))
@@ -687,6 +690,9 @@ class Stack:
             sl = slice(0, self.n)
         else:
             rows = np.asarray(rows, np.int64).reshape(-1)
+            if len(rows) and (int(rows.min()) < 0 or int(rows.max()) >= self.n):
+                bad = int(rows.max()) if int(rows.max()) >= self.n else int(rows.min())   # (a slice past the end
+                raise IndexError(f"{self.path}: particle {bad + 1} of a stack of {self.n}")  # reads short, silently)
             sl = rows
             if len(rows) and rows[-1] - rows[0] + 1 == len(rows) and bool(np.all(np.diff(rows) == 1)):
                 sl = slice(int(rows[0]), int(rows[-1]) + 1)     # one ascending run: no fancy-index copy
@@ -989,14 +995,8 @@ class MrcCopies:
         self.used: set = set()
         self.written = self.reused = self.bytes = 0
 
-    def path(self, src: str, dest: str | None = None) -> str:
-        """The MRC file for src (written when needed); dest: that file's path (a folder-mode name of the caller's)."""
-        src = str(src)
-        if src in self.map:
-            return self.map[src]
-        if not is_compact(src):
-            self.map[src] = src
-            return src
+    def _dest(self, src: str, dest: str | None) -> str:
+        """Where src's MRC copy goes (dest: the caller's own name for it), taken so no other stack gets the name."""
         if dest is not None:
             pass
         elif self.folder is None:
@@ -1008,16 +1008,65 @@ class MrcCopies:
                 k += 1
                 dest = os.path.join(self.folder, f"{k}_{b}")
         self.used.add(dest)
-        fresh = (os.path.exists(dest) and os.path.getmtime(dest) >= os.path.getmtime(src)
-                 and _mrc_mode(dest) in ((self.dtype, "float32") if self.dtype == "float16" else (self.dtype,)))
+        return dest
+
+    def _fresh(self, src: str, dest: str) -> bool:
+        return (os.path.exists(dest) and os.path.getmtime(dest) >= os.path.getmtime(src)
+                and _mrc_mode(dest) in ((self.dtype, "float32") if self.dtype == "float16" else (self.dtype,)))
+
+    def _record(self, src: str, dest: str, fresh: bool) -> str:
         if fresh:
             self.reused += 1
         else:
-            to_mrcs(src, dest, dtype=self.dtype)
             self.written += 1
         self.bytes += os.path.getsize(dest)
         self.map[src] = dest
         return dest
+
+    def path(self, src: str, dest: str | None = None) -> str:
+        """The MRC file for src (written when needed); dest: that file's path (a folder-mode name of the caller's)."""
+        src = str(src)
+        if src in self.map:
+            return self.map[src]
+        if not is_compact(src):
+            self.map[src] = src
+            return src
+        dest = self._dest(src, dest)
+        fresh = self._fresh(src, dest)
+        if not fresh:
+            to_mrcs(src, dest, dtype=self.dtype)
+        return self._record(src, dest, fresh)
+
+    def prepare(self, srcs, dests=None, threads: int | None = None) -> None:
+        """path() of many stacks at once: the same files under the same names as path(src) called in this order, the
+        copies written by several threads (decode, float16 and the write release the interpreter lock: 9,600
+        particles of 256 px in 48 int8-zstd stacks 10.7 s one after the other, 3.5 s by 8 threads). A stack file
+        beyond BIG_BYTES is written on its own after the others (to_mrcs holds a whole stack in memory)."""
+        from concurrent.futures import ThreadPoolExecutor
+        todo, seen = [], set()
+        for i, src in enumerate(srcs):
+            src = str(src)
+            if src in self.map or src in seen or not is_compact(src):
+                continue
+            seen.add(src)
+            dest = self._dest(src, None if dests is None else dests[i])
+            todo.append((src, dest, self._fresh(src, dest)))
+        work = [(s_, d_) for s_, d_, fresh in todo if not fresh]
+        big = [w for w in work if os.path.getsize(w[0]) > self.BIG_BYTES]
+        small = [w for w in work if w not in big]
+        n = min(threads or self.THREADS, os.cpu_count() or 1, len(small))
+        if n > 1:
+            with ThreadPoolExecutor(n) as ex:
+                list(ex.map(lambda w: to_mrcs(w[0], w[1], dtype=self.dtype), small))
+        else:
+            big = small + big
+        for s_, d_ in big:
+            to_mrcs(s_, d_, dtype=self.dtype)
+        for s_, d_, fresh in todo:
+            self._record(s_, d_, fresh)
+
+    THREADS = 8                 # prepare: copies written at once
+    BIG_BYTES = 1 << 28         # prepare: a compact stack file larger than this (about 1.3 GB of float32 images) alone
 
     @property
     def files(self) -> int:
@@ -1047,7 +1096,10 @@ def image_names_as_mrc(names, folder: str | None, root: str = "", dtype: str = "
     stacks are kept as they are."""
     mc = copies if copies is not None else MrcCopies(folder, dtype)
     out = []
-    for x in (str(v) for v in names):
+    names = [str(v) for v in names]
+    files = dict.fromkeys(x.split("@", 1)[-1] for x in names)        # (each stack once, in the rows' order)
+    mc.prepare([f if not root else pathmap.join(root, f) for f in files])
+    for x in names:
         i, p = x.split("@", 1) if "@" in x else ("1", x)
         real = p if not root else pathmap.join(root, p)
         out.append(f"{i}@{mc.path(real) if is_compact(real) else p}")
@@ -1105,21 +1157,26 @@ def stack_path(job, movie: dict, fmt: str | None = None) -> str:
     return job.per_movie("Particles", movie, ext_for(fmt or job_format(job)))
 
 
-_VERSION = re.compile(r"\.w(\d+)$")
+_VERSION = re.compile(r"\.w(\d+)$", re.I)       # (case ignored: x.W2 and x.w2 are one name on some file systems)
 
 
-def stack_versions(base: str) -> list[tuple[int, str]]:
+def stack_versions(base: str, first: bool = False, taken=None) -> list[tuple[int, str]]:
     """The files of one micrograph's stack on disk, (write number, path): base itself is write 1, a stack written
     again goes to <stem>.w<k><ext> (Project.add_particles) - a new name per write, so rows read before a rewrite never
     point into the new file's images (the same-count window file times cannot see). Any extension
-    (a job's format may change)."""
+    (a job's format may change).
+    first: base is the micrograph's first-write name (stack_path), so a stem that itself ends in .w<k> (a movie named
+    so) is the stem, not a later write of the micrograph without it.
+    taken(stem): whether ANOTHER micrograph has this stem - its first write <stem><ext> is then not this one's
+    write k. Without the two, micrographs X and X.w2 of one folder were one stack's writes, and writing one removed
+    the other's file."""
     d, b = os.path.split(base)
     stem = b
     for e in (".mrcs", ".npy", ".i8z"):
         if b.endswith(e):
             stem = b[:-len(e)]
             break
-    v = re.search(r"\.w\d+$", stem)               # (a later write's name: the same micrograph's files)
+    v = None if first else _VERSION.search(stem)     # (a later write's name: the same micrograph's files)
     if v:
         stem = stem[:v.start()]
     out = []
@@ -1138,19 +1195,23 @@ def stack_versions(base: str) -> list[tuple[int, str]]:
                 out.append((1, os.path.join(d, n)))
             else:
                 m = _VERSION.fullmatch(rest)
-                if m:
+                if m and not (taken is not None and taken(stem + rest)):
                     out.append((int(m.group(1)), os.path.join(d, n)))
     return sorted(out)
 
 
-def next_stack_path(base: str) -> tuple[str, list[str]]:
-    """(the path a micrograph's stack is written to now, the older files of it): base for a first write, else
-    <stem>.w<k+1><ext> after the highest write k on disk."""
-    old = stack_versions(base)
+def next_stack_path(base: str, taken=None) -> tuple[str, list[str]]:
+    """(the path a micrograph's stack is written to now, the older files of it): base (its first-write name) for a
+    first write, else <stem>.w<k+1><ext> after the highest write k on disk. taken: stack_versions'. The new name is
+    never one another micrograph's stem takes."""
+    old = stack_versions(base, first=True, taken=taken)
     if not old:
         return base, []
-    k = max(v for v, _ in old) + 1
     ext = next(e for e in (".mrcs", ".npy", ".i8z") if base.endswith(e))
+    own = _VERSION.search(base[:-len(ext)])      # (a stem ending in .w<j>: project.stack_write reads j off its first
+    k = max(max(v for v, _ in old), int(own.group(1)) if own else 1) + 1     # write's name - the next is past it)
+    while taken is not None and taken(os.path.basename(base[:-len(ext)]) + f".w{k}"):
+        k += 1
     return base[:-len(ext)] + f".w{k}" + ext, [p for _, p in old]
 
 

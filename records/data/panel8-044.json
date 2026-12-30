@@ -1,0 +1,1016 @@
+{
+  "record": "panel8-044",
+  "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+  "study": "The 8-entry EMPIAR development panel (100 movies per entry), Celeris's default arm (Import, MotionCtf, Pick, Extract, Class2D, Select by Live's rule with the driver's lowering to 15 / 20 A, InitialModel, Refine3D, Sharpen) at the commit under the protocol of record panel-rerun-second; one RTX 4500 Ada per entry (cluster job 96727-96734; EMPIAR-10444 rerun at 44a067e5b on one RTX A5000, cluster job 97079); EMPIAR-10031 (helical) as its own bundle with the amended select rule. correct = the panel's rule (map-model FSC 0.5 at most twice the reported resolution and finer than 12 A); the text's 8-A limit is applied to it in the summary. wall_min = elapsed_s / 60, the workflow's wall time including its quick scoring. 'record' = the values of record panel-rerun-second, for comparison.",
+  "run": {
+    "drivers": [
+      "<paper campaign>/bundles/amc/R50_PANEL8/ (harness scripts/panel_run.py of the commit)",
+      "<paper campaign>/bundles/amc/R50_PANEL10031/ (branch paper/orphan-runs)"
+    ],
+    "lsf_jobs": "96727-96734; 97079 (EMPIAR-10444 at 44a067e5b); 97649 (EMPIAR-10097 at c1b648145)",
+    "card": "NVIDIA RTX 4500 Ada Generation (one per entry); EMPIAR-10444 at 44a067e5b: NVIDIA RTX A5000"
+  },
+  "entries": {
+    "10025": {
+      "row": "EMPIAR-10025 entry of the 8-entry panel, default arm (Table S1 row 14, R6 group; SN2 / SN16)",
+      "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "card": "NVIDIA RTX 4500 Ada Generation",
+      "lsf_job": "96727",
+      "movies": 100,
+      "run": {
+        "branch": "rule",
+        "final_job": 9,
+        "jobs": {
+          "initialmodel": 8,
+          "refine3d": 9,
+          "sharpen": 10
+        },
+        "resolution_a": 2.69,
+        "resolution_interp_a": 2.678,
+        "map_model_fsc05_a": 2.787,
+        "cc_mask": 0.8185,
+        "docking": "dock",
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "hand_mirrored": false,
+        "map_vs_emdb_masked_fsc05_a": 2.98,
+        "mm_band_means": {
+          "mm_8_5": 0.8675,
+          "mm_5_4": 0.9035,
+          "mm_4_3.5": 0.8623,
+          "mm_3.5_3": 0.762
+        },
+        "correct": true,
+        "micrographs_extracted": 100,
+        "particles_extracted": 57181,
+        "class2d_classes": 50,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 35,
+          "of": 50
+        },
+        "particles_refine3d": 45405,
+        "review_holds": [],
+        "interventions": [
+          {
+            "stage": "pick",
+            "kind": "input",
+            "what": "particle diameter: Pick waits until the user gives one"
+          },
+          {
+            "stage": "select",
+            "kind": "decision",
+            "what": "Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+          },
+          {
+            "stage": "initialmodel_rule",
+            "kind": "input",
+            "what": "symmetry: the user's choice (never detected)"
+          }
+        ],
+        "stage_seconds": {
+          "Import": 0.7,
+          "MotionCtf": 445.1,
+          "Pick": 52.8,
+          "Extract": 75.4,
+          "Class2D": 189.9,
+          "Select": 0.2,
+          "InitialModel": 332.9,
+          "Refine3D": 247.9,
+          "Sharpen": 44.0
+        },
+        "stage_gpu_hours": {
+          "Import": 0.0,
+          "MotionCtf": 0.1236,
+          "Pick": 0.0147,
+          "Extract": 0.0209,
+          "Class2D": 0.0527,
+          "Select": 0.0,
+          "InitialModel": 0.0925,
+          "Refine3D": 0.0689,
+          "Sharpen": 0.0
+        },
+        "totals": {
+          "job_seconds": 1388.9,
+          "gpu_hours": 0.373,
+          "wall_s": 1464.7,
+          "jobs": 9,
+          "failures": 0,
+          "waits": 0
+        },
+        "arm_wall_s": {
+          "shared": 503.0,
+          "default": 902.7
+        },
+        "score_seconds": 54.6,
+        "elapsed_s": 1465.1,
+        "finished_all": true,
+        "wall_min": 24.4
+      },
+      "record": {
+        "resolution_a": 2.69,
+        "map_model_fsc05_a": 2.788,
+        "cc_mask": 0.8187,
+        "correct": true,
+        "docking": "dock",
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 37,
+          "of": 50
+        }
+      }
+    },
+    "10216": {
+      "row": "EMPIAR-10216 entry of the 8-entry panel, default arm (Table S1 row 14, R6 group; SN2 / SN16)",
+      "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "card": "NVIDIA RTX 4500 Ada Generation",
+      "lsf_job": "96728",
+      "movies": 100,
+      "run": {
+        "branch": "rule",
+        "final_job": 9,
+        "jobs": {
+          "initialmodel": 8,
+          "refine3d": 9,
+          "sharpen": 10
+        },
+        "resolution_a": 2.11,
+        "resolution_interp_a": 2.108,
+        "map_model_fsc05_a": 2.064,
+        "cc_mask": 0.8319,
+        "docking": "dock",
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "hand_mirrored": false,
+        "map_vs_emdb_masked_fsc05_a": 2.33,
+        "mm_band_means": {
+          "mm_8_5": 0.8239,
+          "mm_5_4": 0.9308,
+          "mm_4_3.5": 0.9335,
+          "mm_3.5_3": 0.9109
+        },
+        "correct": true,
+        "micrographs_extracted": 100,
+        "particles_extracted": 26953,
+        "class2d_classes": 50,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 15,
+          "of": 50
+        },
+        "particles_refine3d": 13746,
+        "review_holds": [],
+        "interventions": [
+          {
+            "stage": "pick",
+            "kind": "input",
+            "what": "particle diameter: Pick waits until the user gives one"
+          },
+          {
+            "stage": "extract",
+            "kind": "input",
+            "what": "box: the default 576 px box (at 0.517 A/px) is over what Refine3D holds on a 24 GB card; Fourier-cropped to 512 px"
+          },
+          {
+            "stage": "select",
+            "kind": "decision",
+            "what": "Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+          },
+          {
+            "stage": "initialmodel_rule",
+            "kind": "input",
+            "what": "symmetry: the user's choice (never detected)"
+          }
+        ],
+        "stage_seconds": {
+          "Import": 0.7,
+          "MotionCtf": 411.2,
+          "Pick": 44.3,
+          "Extract": 107.8,
+          "Class2D": 103.4,
+          "Select": 0.1,
+          "InitialModel": 83.4,
+          "Refine3D": 741.6,
+          "Sharpen": 163.4
+        },
+        "stage_gpu_hours": {
+          "Import": 0.0,
+          "MotionCtf": 0.1142,
+          "Pick": 0.0123,
+          "Extract": 0.0299,
+          "Class2D": 0.0287,
+          "Select": 0.0,
+          "InitialModel": 0.0232,
+          "Refine3D": 0.206,
+          "Sharpen": 0.0
+        },
+        "totals": {
+          "job_seconds": 1655.9,
+          "gpu_hours": 0.414,
+          "wall_s": 1752.2,
+          "jobs": 9,
+          "failures": 0,
+          "waits": 0
+        },
+        "arm_wall_s": {
+          "shared": 461.3,
+          "default": 1212.5
+        },
+        "score_seconds": 72.7,
+        "elapsed_s": 1752.6,
+        "finished_all": true,
+        "wall_min": 29.2
+      },
+      "record": {
+        "resolution_a": 2.13,
+        "map_model_fsc05_a": 2.09,
+        "cc_mask": 0.8311,
+        "correct": true,
+        "docking": "dock",
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 12,
+          "of": 50
+        }
+      }
+    },
+    "10028": {
+      "row": "EMPIAR-10028 entry of the 8-entry panel, default arm (Table S1 row 14, R6 group; SN2 / SN16)",
+      "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "card": "NVIDIA RTX 4500 Ada Generation",
+      "lsf_job": "96729",
+      "movies": 100,
+      "run": {
+        "branch": "rule",
+        "final_job": 9,
+        "jobs": {
+          "initialmodel": 8,
+          "refine3d": 9,
+          "sharpen": 10
+        },
+        "resolution_a": 4.07,
+        "resolution_interp_a": 4.058,
+        "map_model_fsc05_a": 4.301,
+        "cc_mask": 0.7864,
+        "docking": "dock",
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "hand_mirrored": false,
+        "map_vs_emdb_masked_fsc05_a": 4.1,
+        "mm_band_means": {
+          "mm_8_5": 0.7001,
+          "mm_5_4": 0.5318,
+          "mm_4_3.5": 0.2976,
+          "mm_3.5_3": 0.1145
+        },
+        "correct": true,
+        "micrographs_extracted": 100,
+        "particles_extracted": 13836,
+        "class2d_classes": 50,
+        "select": {
+          "max_res_a": 15.0,
+          "classes_kept": 20,
+          "of": 50
+        },
+        "particles_refine3d": 8763,
+        "review_holds": [],
+        "interventions": [
+          {
+            "stage": "pick",
+            "kind": "input",
+            "what": "particle diameter: Pick waits until the user gives one"
+          },
+          {
+            "stage": "select",
+            "kind": "decision",
+            "what": "Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+          },
+          {
+            "stage": "select_rule",
+            "kind": "decision",
+            "what": "select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+          },
+          {
+            "stage": "initialmodel_rule",
+            "kind": "input",
+            "what": "symmetry: the user's choice (never detected)"
+          }
+        ],
+        "stage_seconds": {
+          "Import": 0.7,
+          "MotionCtf": 209.3,
+          "Pick": 65.7,
+          "Extract": 58.1,
+          "Class2D": 280.9,
+          "Select": 0.4,
+          "InitialModel": 568.4,
+          "Refine3D": 225.2,
+          "Sharpen": 87.6
+        },
+        "stage_gpu_hours": {
+          "Import": 0.0,
+          "MotionCtf": 0.0581,
+          "Pick": 0.0183,
+          "Extract": 0.0161,
+          "Class2D": 0.078,
+          "Select": 0.0,
+          "InitialModel": 0.1579,
+          "Refine3D": 0.0626,
+          "Sharpen": 0.0
+        },
+        "totals": {
+          "job_seconds": 1496.3,
+          "gpu_hours": 0.391,
+          "wall_s": 1589.9,
+          "jobs": 9,
+          "failures": 0,
+          "waits": 0
+        },
+        "arm_wall_s": {
+          "shared": 282.9,
+          "default": 1238.2
+        },
+        "score_seconds": 65.2,
+        "elapsed_s": 1590.3,
+        "finished_all": true,
+        "wall_min": 26.5
+      },
+      "record": {
+        "resolution_a": 4.19,
+        "map_model_fsc05_a": 4.456,
+        "cc_mask": 0.7721,
+        "correct": true,
+        "docking": "dock",
+        "select": {
+          "max_res_a": 15.0,
+          "classes_kept": 17,
+          "of": 50
+        }
+      }
+    },
+    "10097": {
+      "row": "EMPIAR-10097 entry of the 8-entry panel, default arm (Table S1 row 14, R6 group; SN2 / SN16)",
+      "commit": "c1b6481455aed6107cf70509ee5bce270ca67d00",
+      "card": "NVIDIA RTX 4500 Ada Generation",
+      "lsf_job": "97649",
+      "movies": 100,
+      "run": {
+        "branch": "rule",
+        "final_job": 9,
+        "jobs": {
+          "initialmodel": 8,
+          "refine3d": 9,
+          "sharpen": 10
+        },
+        "resolution_a": 3.29,
+        "resolution_interp_a": 3.277,
+        "map_model_fsc05_a": 3.403,
+        "cc_mask": 0.8524,
+        "docking": "dock",
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "hand_mirrored": false,
+        "map_vs_emdb_masked_fsc05_a": 4.3,
+        "mm_band_means": {
+          "mm_8_5": 0.7842,
+          "mm_5_4": 0.8262,
+          "mm_4_3.5": 0.669,
+          "mm_3.5_3": 0.3828
+        },
+        "correct": true,
+        "micrographs_extracted": 98,
+        "particles_extracted": 93795,
+        "class2d_classes": 50,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 21,
+          "of": 50
+        },
+        "particles_refine3d": 61142,
+        "review_holds": [],
+        "interventions": [
+          {
+            "stage": "pick",
+            "kind": "input",
+            "what": "particle diameter: Pick waits until the user gives one"
+          },
+          {
+            "stage": "select",
+            "kind": "decision",
+            "what": "Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+          },
+          {
+            "stage": "initialmodel_rule",
+            "kind": "input",
+            "what": "symmetry: the user's choice (never detected)"
+          }
+        ],
+        "stage_seconds": {
+          "Import": 0.9,
+          "MotionCtf": 1069.3,
+          "Pick": 146.5,
+          "Extract": 184.3,
+          "Class2D": 173.3,
+          "Select": 0.3,
+          "InitialModel": 385.4,
+          "Refine3D": 297.4,
+          "Sharpen": 26.4
+        },
+        "stage_gpu_hours": {
+          "Import": 0.0,
+          "MotionCtf": 0.297,
+          "Pick": 0.0407,
+          "Extract": 0.0512,
+          "Class2D": 0.0481,
+          "Select": 0.0,
+          "InitialModel": 0.1071,
+          "Refine3D": 0.0826,
+          "Sharpen": 0.0
+        },
+        "totals": {
+          "job_seconds": 2283.8,
+          "gpu_hours": 0.627,
+          "wall_s": 2390.6,
+          "jobs": 9,
+          "failures": 0,
+          "waits": 0
+        },
+        "arm_wall_s": {
+          "shared": 1229.0,
+          "default": 1090.6
+        },
+        "score_seconds": 61.7,
+        "elapsed_s": 2391.5,
+        "finished_all": true,
+        "wall_min": 39.9
+      },
+      "record": {
+        "resolution_a": 3.49,
+        "map_model_fsc05_a": 4.604,
+        "cc_mask": 0.7312,
+        "correct": true,
+        "docking": "dock",
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 26,
+          "of": 50
+        }
+      },
+      "note": "rerun at c1b648145, the release code (the gain estimate's background changed, and this entry's MotionCtf estimates its gain from the movies: the deposited references are not these movies' gain); on one RTX 4500 Ada (a cluster node) as before"
+    },
+    "10671": {
+      "row": "EMPIAR-10671 entry of the 8-entry panel, default arm (Table S1 row 14, R6 group; SN2 / SN16)",
+      "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "card": "NVIDIA RTX 4500 Ada Generation",
+      "lsf_job": "96731",
+      "movies": 100,
+      "run": {
+        "branch": "rule",
+        "final_job": 9,
+        "jobs": {
+          "initialmodel": 8,
+          "refine3d": 9,
+          "sharpen": 10
+        },
+        "resolution_a": 6.64,
+        "resolution_interp_a": 6.54,
+        "map_model_fsc05_a": 10.725,
+        "cc_mask": 0.335,
+        "docking": "fitmodel",
+        "fit_cc": 0.5047237873077393,
+        "fit_cc_other_hand": 0.30826687812805176,
+        "hand_mirrored": true,
+        "map_vs_emdb_masked_fsc05_a": 13.28,
+        "mm_band_means": {
+          "mm_8_5": 0.1734,
+          "mm_5_4": 0.1372,
+          "mm_4_3.5": 0.0204,
+          "mm_3.5_3": 0.0111
+        },
+        "correct": true,
+        "micrographs_extracted": 100,
+        "particles_extracted": 89931,
+        "class2d_classes": 50,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 9,
+          "of": 50
+        },
+        "particles_refine3d": 29858,
+        "review_holds": [],
+        "interventions": [
+          {
+            "stage": "pick",
+            "kind": "input",
+            "what": "particle diameter: Pick waits until the user gives one"
+          },
+          {
+            "stage": "select",
+            "kind": "decision",
+            "what": "Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+          },
+          {
+            "stage": "initialmodel_rule",
+            "kind": "input",
+            "what": "symmetry: the user's choice (never detected)"
+          }
+        ],
+        "stage_seconds": {
+          "Import": 1.6,
+          "MotionCtf": 363.8,
+          "Pick": 69.8,
+          "Extract": 130.9,
+          "Class2D": 71.0,
+          "Select": 0.2,
+          "InitialModel": 1098.8,
+          "Refine3D": 178.6,
+          "Sharpen": 39.4
+        },
+        "stage_gpu_hours": {
+          "Import": 0.0,
+          "MotionCtf": 0.1011,
+          "Pick": 0.0194,
+          "Extract": 0.0364,
+          "Class2D": 0.0197,
+          "Select": 0.0,
+          "InitialModel": 0.3052,
+          "Refine3D": 0.0496,
+          "Sharpen": 0.0
+        },
+        "totals": {
+          "job_seconds": 1954.1,
+          "gpu_hours": 0.531,
+          "wall_s": 2057.9,
+          "jobs": 9,
+          "failures": 0,
+          "waits": 0
+        },
+        "arm_wall_s": {
+          "shared": 447.4,
+          "default": 1534.7
+        },
+        "score_seconds": 66.2,
+        "elapsed_s": 2058.3,
+        "finished_all": true,
+        "wall_min": 34.3
+      },
+      "record": {
+        "resolution_a": 10.22,
+        "map_model_fsc05_a": 18.606,
+        "cc_mask": 0.237,
+        "correct": false,
+        "docking": "fitmodel",
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 11,
+          "of": 50
+        }
+      }
+    },
+    "10345": {
+      "row": "EMPIAR-10345 entry of the 8-entry panel, default arm (Table S1 row 14, R6 group; SN2 / SN16)",
+      "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "card": "NVIDIA RTX 4500 Ada Generation",
+      "lsf_job": "96732",
+      "movies": 100,
+      "run": {
+        "branch": "rule",
+        "final_job": 9,
+        "jobs": {
+          "initialmodel": 8,
+          "refine3d": 9,
+          "sharpen": 10
+        },
+        "resolution_a": 5.16,
+        "resolution_interp_a": 5.118,
+        "map_model_fsc05_a": 6.162,
+        "cc_mask": 0.563,
+        "docking": "dock",
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "hand_mirrored": true,
+        "map_vs_emdb_masked_fsc05_a": 6.15,
+        "mm_band_means": {
+          "mm_8_5": 0.5153,
+          "mm_5_4": 0.3075,
+          "mm_4_3.5": 0.0573,
+          "mm_3.5_3": 0.0069
+        },
+        "correct": true,
+        "micrographs_extracted": 100,
+        "particles_extracted": 35460,
+        "class2d_classes": 50,
+        "select": {
+          "max_res_a": 20.0,
+          "classes_kept": 28,
+          "of": 50
+        },
+        "particles_refine3d": 22779,
+        "review_holds": [],
+        "interventions": [
+          {
+            "stage": "pick",
+            "kind": "input",
+            "what": "particle diameter: Pick waits until the user gives one"
+          },
+          {
+            "stage": "select",
+            "kind": "decision",
+            "what": "Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+          },
+          {
+            "stage": "select_rule",
+            "kind": "decision",
+            "what": "select rule relaxed to 20.0 A: at 10.0 A it kept fewer than 3 classes"
+          },
+          {
+            "stage": "initialmodel_rule",
+            "kind": "input",
+            "what": "symmetry: the user's choice (never detected)"
+          }
+        ],
+        "stage_seconds": {
+          "Import": 1.1,
+          "MotionCtf": 507.2,
+          "Pick": 51.5,
+          "Extract": 53.2,
+          "Class2D": 41.9,
+          "Select": 0.2,
+          "InitialModel": 273.2,
+          "Refine3D": 173.5,
+          "Sharpen": 31.3
+        },
+        "stage_gpu_hours": {
+          "Import": 0.0,
+          "MotionCtf": 0.1409,
+          "Pick": 0.0143,
+          "Extract": 0.0148,
+          "Class2D": 0.0116,
+          "Select": 0.0,
+          "InitialModel": 0.0759,
+          "Refine3D": 0.0482,
+          "Sharpen": 0.0
+        },
+        "totals": {
+          "job_seconds": 1133.1,
+          "gpu_hours": 0.306,
+          "wall_s": 1214.7,
+          "jobs": 9,
+          "failures": 0,
+          "waits": 0
+        },
+        "arm_wall_s": {
+          "shared": 570.8,
+          "default": 588.5
+        },
+        "score_seconds": 51.6,
+        "elapsed_s": 1215.1,
+        "finished_all": true,
+        "wall_min": 20.3
+      },
+      "record": {
+        "resolution_a": 7.04,
+        "map_model_fsc05_a": 7.896,
+        "cc_mask": 0.4595,
+        "correct": true,
+        "docking": "dock",
+        "select": {
+          "max_res_a": 20.0,
+          "classes_kept": 25,
+          "of": 50
+        }
+      }
+    },
+    "10444": {
+      "row": "EMPIAR-10444 entry of the 8-entry panel, default arm (Table S1 row 14, R6 group; SN2 / SN16)",
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "card": "NVIDIA RTX A5000",
+      "lsf_job": "97079",
+      "movies": 100,
+      "note": "rerun at 44a067e5b, the release code (the InitialModel shift range changed for this entry's 2D selection); on one RTX A5000 (a cluster node), the other entries on one RTX 4500 Ada each. The run's own Class2D selection differed from 1cfcef747's (16 of 50 classes kept against 23); benchmark note initialmodel-runs.md has the arms on both selections",
+      "run": {
+        "branch": "rule",
+        "final_job": 9,
+        "jobs": {
+          "initialmodel": 8,
+          "refine3d": 9,
+          "sharpen": 10
+        },
+        "resolution_a": 3.36,
+        "resolution_interp_a": 3.337,
+        "map_model_fsc05_a": 7.042,
+        "cc_mask": 0.5558,
+        "docking": "dock",
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "hand_mirrored": true,
+        "map_vs_emdb_masked_fsc05_a": 37.35,
+        "mm_band_means": {
+          "mm_8_5": 0.5029,
+          "mm_5_4": 0.6065,
+          "mm_4_3.5": 0.5787,
+          "mm_3.5_3": 0.3607
+        },
+        "correct": false,
+        "micrographs_extracted": 100,
+        "particles_extracted": 84395,
+        "class2d_classes": 50,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 16,
+          "of": 50
+        },
+        "particles_refine3d": 32613,
+        "review_holds": [],
+        "interventions": [
+          {
+            "stage": "pick",
+            "kind": "input",
+            "what": "particle diameter: Pick waits until the user gives one"
+          },
+          {
+            "stage": "select",
+            "kind": "decision",
+            "what": "Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+          },
+          {
+            "stage": "initialmodel_rule",
+            "kind": "input",
+            "what": "symmetry: the user's choice (never detected)"
+          }
+        ],
+        "stage_seconds": {
+          "Import": 0.2,
+          "MotionCtf": 331.3,
+          "Pick": 102.0,
+          "Extract": 193.3,
+          "Class2D": 66.8,
+          "Select": 0.2,
+          "InitialModel": 2232.9,
+          "Refine3D": 269.7,
+          "Sharpen": 84.1
+        },
+        "stage_gpu_hours": {
+          "Import": 0.0,
+          "MotionCtf": 0.092,
+          "Pick": 0.0283,
+          "Extract": 0.0537,
+          "Class2D": 0.0186,
+          "Select": 0.0,
+          "InitialModel": 0.6203,
+          "Refine3D": 0.0749,
+          "Sharpen": 0.0
+        },
+        "totals": {
+          "job_seconds": 3280.5,
+          "gpu_hours": 0.888,
+          "wall_s": 3364.3,
+          "jobs": 9,
+          "failures": 0,
+          "waits": 0
+        },
+        "arm_wall_s": {
+          "shared": 437.9,
+          "default": 2861.7
+        },
+        "score_seconds": 56.6,
+        "elapsed_s": 3364.8,
+        "finished_all": true,
+        "dock_log": [
+          "[dock] flipped True, rotation 10.299 deg, scale 1.000, mean FSC 8-3.5 A 0.530"
+        ],
+        "review_flags": {},
+        "failures": [],
+        "wall_min": 56.1
+      },
+      "run_1cfcef747": {
+        "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+        "card": "NVIDIA RTX 4500 Ada Generation",
+        "lsf_job": "96733",
+        "run": {
+          "branch": "rule",
+          "final_job": 9,
+          "jobs": {
+            "initialmodel": 8,
+            "refine3d": 9,
+            "sharpen": 10
+          },
+          "resolution_a": 3.18,
+          "resolution_interp_a": 3.15,
+          "map_model_fsc05_a": 3.187,
+          "cc_mask": 0.6705,
+          "docking": "dock",
+          "fit_cc": null,
+          "fit_cc_other_hand": null,
+          "hand_mirrored": false,
+          "map_vs_emdb_masked_fsc05_a": 3.43,
+          "mm_band_means": {
+            "mm_8_5": 0.6173,
+            "mm_5_4": 0.7576,
+            "mm_4_3.5": 0.7343,
+            "mm_3.5_3": 0.535
+          },
+          "correct": true,
+          "micrographs_extracted": 100,
+          "particles_extracted": 84393,
+          "class2d_classes": 50,
+          "select": {
+            "max_res_a": 10.0,
+            "classes_kept": 23,
+            "of": 50
+          },
+          "particles_refine3d": 37830,
+          "review_holds": [],
+          "interventions": [
+            {
+              "stage": "pick",
+              "kind": "input",
+              "what": "particle diameter: Pick waits until the user gives one"
+            },
+            {
+              "stage": "select",
+              "kind": "decision",
+              "what": "Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+            },
+            {
+              "stage": "initialmodel_rule",
+              "kind": "input",
+              "what": "symmetry: the user's choice (never detected)"
+            }
+          ],
+          "stage_seconds": {
+            "Import": 1.1,
+            "MotionCtf": 302.7,
+            "Pick": 64.4,
+            "Extract": 146.8,
+            "Class2D": 87.7,
+            "Select": 0.2,
+            "InitialModel": 2779.2,
+            "Refine3D": 268.3,
+            "Sharpen": 58.1
+          },
+          "stage_gpu_hours": {
+            "Import": 0.0,
+            "MotionCtf": 0.0841,
+            "Pick": 0.0179,
+            "Extract": 0.0408,
+            "Class2D": 0.0244,
+            "Select": 0.0,
+            "InitialModel": 0.772,
+            "Refine3D": 0.0745,
+            "Sharpen": 0.0
+          },
+          "totals": {
+            "job_seconds": 3708.5,
+            "gpu_hours": 1.014,
+            "wall_s": 3796.4,
+            "jobs": 9,
+            "failures": 0,
+            "waits": 0
+          },
+          "arm_wall_s": {
+            "shared": 378.2,
+            "default": 3355.9
+          },
+          "score_seconds": 56.8,
+          "elapsed_s": 3796.8,
+          "finished_all": true,
+          "wall_min": 63.3
+        }
+      },
+      "record": {
+        "resolution_a": 3.32,
+        "map_model_fsc05_a": 6.689,
+        "cc_mask": 0.5773,
+        "correct": false,
+        "docking": "dock",
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 22,
+          "of": 50
+        }
+      }
+    },
+    "10031": {
+      "row": "EMPIAR-10031 entry of the 8-entry panel, default arm (Table S1 rows 9 / 14, R6 group M5; SN2)",
+      "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "card": "NVIDIA RTX 4500 Ada Generation",
+      "lsf_job": "96734",
+      "movies": 100,
+      "run": {
+        "branch": "helical",
+        "final_job": 8,
+        "resolution_a": 4.2,
+        "resolution_interp_a": 4.173,
+        "map_model_fsc05_a": 7.384,
+        "cc_mask": 0.7727,
+        "docking": "fitmodel",
+        "hand_mirrored": true,
+        "map_vs_emdb_masked_fsc05_a": 5.13,
+        "mm_band_means": {
+          "mm_8_5": 0.3534,
+          "mm_5_4": 0.1891,
+          "mm_4_3.5": 0.0723,
+          "mm_3.5_3": 0.0397
+        },
+        "correct": true,
+        "micrographs_extracted": 88,
+        "particles_extracted": 8945,
+        "class2d_classes": 35,
+        "select": {
+          "max_res_a": 20.0,
+          "classes_kept": 22,
+          "of": 35
+        },
+        "review_holds": [],
+        "interventions": [
+          {
+            "stage": "pick",
+            "kind": "input",
+            "what": "particle diameter: Pick waits until the user gives one"
+          },
+          {
+            "stage": "pick",
+            "kind": "input",
+            "what": "filament width: a filament Pick needs it"
+          },
+          {
+            "stage": "select",
+            "kind": "decision",
+            "what": "Select's default mode is 'wait': the user chooses the 2D classes"
+          },
+          {
+            "stage": "select_rule",
+            "kind": "decision",
+            "what": "select rule relaxed to 20.0 A: at 10.0 A it kept fewer than 1 classes"
+          },
+          {
+            "stage": "refine3d_helical",
+            "kind": "input",
+            "what": "helical symmetry: the user's choice (never detected)"
+          }
+        ],
+        "stage_seconds": {
+          "Import": 0.6,
+          "MotionCtf": 299.3,
+          "Pick": 159.3,
+          "Extract": 74.4,
+          "Class2D": 54.2,
+          "Select": 0.2,
+          "Refine3D": 369.3,
+          "Sharpen": 65.3
+        },
+        "stage_gpu_hours": {
+          "Import": 0.0,
+          "MotionCtf": 0.0831,
+          "Pick": 0.0443,
+          "Extract": 0.0207,
+          "Class2D": 0.0151,
+          "Select": 0.0,
+          "Refine3D": 0.1026,
+          "Sharpen": 0.0
+        },
+        "totals": {
+          "job_seconds": 1022.6,
+          "gpu_hours": 0.266,
+          "wall_s": 2194.3,
+          "jobs": 8,
+          "failures": 0,
+          "waits": 0
+        },
+        "arm_wall_s": {
+          "shared": 465.5,
+          "default": 1637.1
+        },
+        "score_seconds": 81.2,
+        "elapsed_s": 2194.8,
+        "finished_all": true,
+        "wall_min": 36.6
+      },
+      "record": {
+        "resolution_a": 4.26,
+        "map_model_fsc05_a": 7.123,
+        "cc_mask": 0.7942,
+        "correct": true,
+        "docking": "dock",
+        "select": {
+          "max_res_a": 20.0,
+          "classes_kept": 29,
+          "of": 37
+        }
+      }
+    }
+  },
+  "summary": {
+    "correct_12A": 7,
+    "correct_8A": 6,
+    "correct_12A_without_10031": 6,
+    "correct_8A_without_10031": 5,
+    "wall_min_range": [
+      20.3,
+      56.1
+    ],
+    "review_holds": 0,
+    "note": "EMPIAR-10444 from its 44a067e5b run, EMPIAR-10097 from its c1b648145 run (its gain is estimated from the movies, whose background the release code changed), the other six entries from 1cfcef747 (their code paths are those of the release commit: the InitialModel shift range changes no other entry, and they use a gain file or none)"
+  }
+}

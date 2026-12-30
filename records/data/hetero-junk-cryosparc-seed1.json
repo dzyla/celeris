@@ -1,0 +1,58 @@
+{
+ "record": "hetero-junk (Table S1 row 37, SN13): cryoSPARC v5.0.6 heterogeneous refinement, second random seed (comparator; not rerun at the release commit)",
+ "source": "benchmark note hetero-junk.md, section Results, paragraph 'In a second seed of cryoSPARC' (the record's runs; classes scored by its exported per-particle assignments against the same labels)",
+ "sets": {
+  "D1": {
+   "case": "j2",
+   "best_precision_class": {
+    "i": {
+     "precision": 0.64,
+     "recall": 0.89
+    },
+    "ii": {
+     "precision": 0.64,
+     "recall": 0.87
+    }
+   },
+   "own_rule_class": {
+    "i": {
+     "junk": true,
+     "precision": [
+      0.03,
+      0.04
+     ]
+    },
+    "ii": {
+     "junk": true,
+     "precision": [
+      0.03,
+      0.04
+     ]
+    }
+   }
+  },
+  "D2": {
+   "case": "j4",
+   "best_precision_class": {
+    "i": {
+     "precision": 0.21,
+     "recall": 0.99
+    },
+    "ii": {
+     "precision": 0.21,
+     "recall": 0.99
+    }
+   },
+   "own_rule_class": {
+    "i": {
+     "junk": true,
+     "precision": 0.007
+    },
+    "ii": {
+     "junk": false
+    }
+   }
+  }
+ },
+ "note": "values as printed in the record (two decimals; the D1 junk precision as the range of the two set-ups)"
+}

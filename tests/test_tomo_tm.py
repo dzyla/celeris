@@ -233,10 +233,17 @@ def test_searches_of_several_sizes_in_one_process(search):
     fresh = [run(tk.Tomogram(vol.to(dev), (APIX,) * 3), r) for r in refs]   # (also the warm-up of every kernel)
     tomo = tk.Tomogram(vol.to(dev), (APIX,) * 3)
     where = tomo.data.device
-    for ref, (want, t_fresh) in zip(refs, fresh):
-        got, t = run(tomo, ref)
+    def same(got, want):
         assert tomo.data.device == where
-        assert t < 3.0 * t_fresh + 2.0, (ref.shape[0], t, t_fresh)
         assert len(got[1]) == len(want[1]) > 0
         assert np.allclose(got[0], want[0], atol=1e-3) and np.allclose(got[1], want[1], rtol=1e-4, atol=1e-5)
         assert np.allclose(got[2], want[2], atol=1e-3)
+
+    for ref, (want, t_fresh) in zip(refs, fresh):
+        got, t = run(tomo, ref)
+        same(got, want)
+        if t >= 3.0 * t_fresh + 2.0:        # once more on the same Tomogram before it counts: one search timed on a
+            got, t2 = run(tomo, ref)        # shared node can stall (a CPU shard: 14.2 s vs 3.5 s fresh), the slowness
+            same(got, want)                 # looked for stays in every later search of that Tomogram
+            t = min(t, t2)
+        assert t < 3.0 * t_fresh + 2.0, (ref.shape[0], t, t_fresh)

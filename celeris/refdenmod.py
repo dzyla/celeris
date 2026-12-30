@@ -832,7 +832,7 @@ def _refine_half(y, apix, diameter_a, fixed_mask, within, var_map, strength, see
         c = gD - S01 * P / S00.clamp_min(1e-30)                       # the modified map's new information
         pos = P > 1e-6 * P[valid].abs().max().clamp_min(1e-30) if bool(valid.any()) else P > 0
         good = (valid & pos & ok_det & (gD > 0) & (q > q_in) & (q <= 1.0)
-                & (gD.abs() <= torch.sqrt(P.clamp_min(0) * S11.clamp_min(0)))
+                & (gD.abs() <= torch.sqrt(P.clamp_min(0)) * torch.sqrt(S11.clamp_min(0)))
                 & (c.abs() > policy.resolve_z * se) & torch.isfinite(q))
         if j == 0:       # the protein: the combination divided by q (signal scale 1); elsewhere the raw half
             qd = q.clamp_min(1e-3)
@@ -920,7 +920,8 @@ def window_fsc(maps, w, smooth: int = 2) -> torch.Tensor:
     del Y
     valid = torch.zeros(nsh + 1, dtype=torch.bool, device=dev)
     valid[2:nsh] = True
-    f = _smooth(c, valid, smooth) / (torch.sqrt(_smooth(p[0], valid, smooth)) * torch.sqrt(_smooth(p[1], valid, smooth))).clamp_min(1e-30)
+    f = _smooth(c, valid, smooth) / (torch.sqrt(_smooth(p[0], valid, smooth).clamp_min(0))
+                                    * torch.sqrt(_smooth(p[1], valid, smooth).clamp_min(0))).clamp_min(1e-30)
     return f.clamp(0.0, 1.0)
 
 

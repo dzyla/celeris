@@ -89,6 +89,45 @@ def test_landscape_1d_known_populations():
     assert len(L["saddles"]) == 2
 
 
+def _three_states_2d(seed, n=20000):
+    """Three states in 2D (shares 0.6 / 0.3 / 0.1), each particle measured with its own noise variance (as a latent
+    job's posterior): what reproducible_smoothing sees."""
+    rng = np.random.default_rng(seed)
+    P = np.array([0.6, 0.3, 0.1])
+    C = np.array([[0, 0], [-1.6, 0.6], [1.5, 1.0]])
+    S = np.array([0.35, 0.3, 0.3])
+    lab = rng.choice(3, n, p=P)
+    zt = C[lab] + rng.normal(0, 1, (n, 2)) * S[lab, None]
+    s2 = rng.uniform(0.05, 0.6, (n, 2))
+    v = s2 / (1 - s2)
+    zhat = zt + rng.normal(0, 1, (n, 2)) * np.sqrt(v)
+    return zhat, v, rng.permutation(n) % 2, rng.integers(0, 400, n)
+
+
+def test_states_merged_by_the_raised_smoothing_are_warned_of():
+    """With seed 2 the 10 % state's minimum in one half set lies 5.1 grid points from the full set's (tolerance 3.84):
+    the smoothing is raised until one basin is left. The result is kept, a warning says so; seeds whose halves agree
+    at the first smoothing get none (seeds 0-9 checked once: only 2 warns; two of them here, ~10 s per seed)."""
+    warned = {}
+    for seed in (0, 2, 3):
+        zhat, v, half, mic = _three_states_2d(seed)
+        L = sp.landscape(zhat, v, half, mic, n_boot=0, seed=seed, log=lambda *a, **k: None, sensitivity_check=False)
+        warned[seed] = (L.get("smoothing_note"), len(L["basins"]))
+    assert warned[2][0] and warned[2][1] == 1, warned[2]
+    assert warned[2][0].startswith("At smoothing 0 the two half sets placed the minima of the 3 states up to 5.1 "
+                                   "grid points from the full set's (allowed 3.8), so the smoothing was raised to 1, "
+                                   "where 1 state remains"), warned[2][0]
+    assert all(warned[s][0] is None and warned[s][1] == 3 for s in (0, 3)), warned
+    # the note itself: only a raised smoothing with fewer basins
+    rows = [dict(smooth=0.0, basins=[3, 3, 3], agree=False), dict(smooth=0.5, basins=[3, 3, 3], agree=True)]
+    assert sp.smoothing_merge_note(rows, 0.5) is None
+    assert sp.smoothing_merge_note(rows[:1], 0.0) is None
+    rows = [dict(smooth=0.0, basins=[3, 2, 3], agree=False, tol=3.84), dict(smooth=1.0, basins=[2, 2, 2], agree=True)]
+    assert sp.smoothing_merge_note(rows, 1.0).startswith(
+        "At smoothing 0 all the particles showed 3 states and the two half sets 2 and 3, so the smoothing was raised "
+        "to 1, where 2 states remain")
+
+
 def _two_densities():
     """Three states at fixed centres in 2D (state 1 between 2 and 3, closer to 2) and two landscapes over them that
     disagree on every dip: in the first the ridge between 1 and 2 is high and the one between 1 and 3 low, in the
@@ -1036,3 +1075,120 @@ def test_coarse_state_maps_do_not_coarsen_the_recomputed_coordinates(tmp_path):
         with pytest.raises(Stop):
             sp.state_pathway(prj, j, s_, log=lambda *a, **k: None, session=session, posed=posed)
         assert seen["max_res"] == pytest.approx(want), (s_, seen)
+
+
+def _assign_reference(zhat, var, grid, w, labels, nb):
+    """assign as it was written first: the whole (particles, points, dimensions) quadratic at once."""
+    var = np.maximum(np.maximum(var, 1e-8), (np.asarray(grid.step) ** 2)[None] / 4)
+    pts, lw, lab = grid.points(), np.log(np.maximum(w.ravel(), 1e-300)), labels.ravel()
+    on = lw > -690
+    pts, lw, lab = pts[on], lw[on], lab[on]
+    onehot = np.zeros((len(lab), nb + 1))
+    onehot[np.arange(len(lab)), np.where(lab >= 0, lab, nb)] = 1.0
+    q = -0.5 * (((zhat[:, None, :] - pts[None]) ** 2) / var[:, None, :]).sum(2) + lw[None]
+    q -= q.max(1, keepdims=True)
+    e = np.exp(q)
+    e /= e.sum(1, keepdims=True)
+    return (e @ onehot)[:, :nb]
+
+
+def test_assign_memory_follows_the_grid_not_the_dimensions(monkeypatch):
+    """Three coordinates on a 24^3 grid: the basin probabilities are the direct formula's, and the working memory is
+    two (chunk, points) arrays with the chunk sized from the point count (it held (particles, points, 3) at once)."""
+    import tracemalloc
+    rng = np.random.default_rng(3)
+    n, m, nb = 400, 24, 4
+    grid = sp.Grid(lo=np.full(3, -2.0), step=np.full(3, 4.0 / (m - 1)), n=(m, m, m))
+    w = rng.random((m, m, m)) ** 4
+    w[rng.random((m, m, m)) < 0.1] = 0.0                       # grid points without density are left out
+    labels = rng.integers(-1, nb, (m, m, m))                   # -1: points above the cap, counted to no basin
+    zhat = rng.normal(0, 1.2, (n, 3))
+    var = rng.uniform(0.0, 0.3, (n, 3)) ** 2
+    want = _assign_reference(zhat, var, grid, w, labels, nb)
+    monkeypatch.setattr(sp, "ASSIGN_CELLS", 2 ** 21, raising=False)        # 151 particles a chunk: three chunks
+    tracemalloc.start()
+    got = sp.assign(zhat, var, grid, w, labels, nb)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert got.shape == (n, nb) and np.abs(got - want).max() < 1e-12, np.abs(got - want).max()
+    assert peak < 64e6, f"{peak / 1e6:.0f} MB"                 # (2 x 2^21 x 8 = 34 MB + the points; before: > 130 MB)
+    np.testing.assert_allclose(sp.assign(zhat, var, grid, w, labels, nb, chunk=37), want, atol=1e-12)
+
+
+def test_assign_chunk_has_no_floor_and_keeps_wide_inputs(monkeypatch):
+    """More grid points than a chunk's cells: one particle at a time (a floor of 64 particles held 64 x the bound),
+    and longdouble measurements give the direct formula's longdouble numbers."""
+    import tracemalloc
+    rng = np.random.default_rng(4)
+    n, m, nb = 80, 20, 3
+    grid = sp.Grid(lo=np.full(3, -2.0), step=np.full(3, 4.0 / (m - 1)), n=(m, m, m))
+    w = rng.random((m, m, m)) ** 4 + 1e-9
+    labels = rng.integers(-1, nb, (m, m, m))
+    zhat, var = rng.normal(0, 1.2, (n, 3)), rng.uniform(0.05, 0.3, (n, 3)) ** 2
+    want = _assign_reference(zhat, var, grid, w, labels, nb)
+    monkeypatch.setattr(sp, "ASSIGN_CELLS", m ** 3 // 2)                     # fewer cells than grid points
+    tracemalloc.start()
+    got = sp.assign(zhat, var, grid, w, labels, nb)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert np.abs(got - want).max() < 1e-12
+    assert peak < 1.5e6, f"{peak / 1e6:.1f} MB"              # (points x (2 + nb + 1) x 8 = 0.4 MB; 64 a chunk: 8 MB)
+    if np.finfo(np.longdouble).eps < np.finfo(np.float64).eps:
+        zl, vl = zhat.astype(np.longdouble) + np.longdouble(1e-17), var.astype(np.longdouble)
+        wl = _assign_reference(zl, vl, grid, w, labels, nb).astype(np.float64)
+        assert np.array_equal(sp.assign(zl, vl, grid, w, labels, nb, chunk=n), wl)      # (worked in longdouble, as before)
+
+
+def test_assign_by_axis_tables_equals_the_sum_in_logarithms():
+    """assign's default path (one Gaussian table per grid axis, matrix products) gives the probabilities of the sum
+    over every grid point in logarithms (chunk given: that path), in 2D and 3D, with points of no basin, points of
+    zero density and particles outside the grid; a particle where the density underflows takes the logarithms."""
+    from celeris.statepath_grid import Grid
+    rng = np.random.default_rng(1)
+    for d, g, n in ((2, 17, 400), (3, 9, 300)):
+        grid = Grid(np.full(d, -2.0) + rng.uniform(0, .1, d), np.full(d, 4.0 / (g - 1)) * rng.uniform(.8, 1.2, d), (g,) * d)
+        w = rng.random((g,) * d) ** 6
+        w[w < 1e-4] = 0
+        w /= w.sum()
+        labels = rng.integers(-1, 3, (g,) * d)
+        zhat, var = rng.uniform(-2.6, 2.6, (n, d)), rng.uniform(1e-4, 0.6, (n, d)) ** 2
+        a = sp.assign(zhat, var, grid, w, labels, 3)
+        b = sp.assign(zhat, var, grid, w, labels, 3, chunk=50)
+        assert a.shape == (n, 3) and np.abs(a - b).max() < 1e-12
+    grid = Grid(np.array([-2.0, -2.0]), np.array([4.0 / 31, 4.0 / 31]), (32, 32))
+    w = np.full((32, 32), 1e-290)
+    w[:3] = 1.0
+    w /= w.sum()
+    labels = (np.arange(32)[:, None] > 15).astype(int) * np.ones((1, 32), int)
+    zhat, var = np.array([[1.9, 0.0], [-1.9, 0.0]]), np.full((2, 2), 1e-6)
+    done = sp._assign_separable(zhat, np.maximum(var, (grid.step ** 2)[None] / 4), grid, w, labels, 2, np.zeros((2, 2)))
+    assert done.tolist() == [False, True]            # (the first particle's density underflows as a product)
+    a = sp.assign(zhat, var, grid, w, labels, 2)
+    assert np.allclose(a, sp.assign(zhat, var, grid, w, labels, 2, chunk=1), atol=1e-12)
+    assert np.allclose(a, [[0, 1], [1, 0]], atol=1e-9)
+
+
+def test_persistence_neighbour_table_is_the_point_by_point_rule():
+    """persistence_basins reads its neighbours from one table per grid shape: the same neighbours, in the same order,
+    as _neighbours gives point by point (the order decides ties between basins of equal depth)."""
+    for shape in ((7,), (4, 5), (3, 4, 2), (1, 3)):
+        offs = sp._neighbour_offsets(shape)
+        table = sp._offset_table(shape)
+        assert len(table) == int(np.prod(shape))
+        assert all(table[p] == sp._neighbours(p, shape, offs) for p in range(len(table)))
+
+
+def test_modes_without_the_half_check_are_named_as_untested(tmp_path):
+    """A Modes3D job run with half_check off has no half |cc| per mode: StatePathway with the modes left empty must say
+    the modes were not tested (name them, or run the half check), not that none reproduces. Before, it raised "has no
+    mode that reproduces between the half sets" - a statement about a test that never ran. Named modes run."""
+    prj, mj, k, uid = _project(tmp_path / "p", n=600)
+    summ = dict(prj.summary_of(mj))
+    summ["modes"] = [dict(m, half_cc=None, status="not checked") for m in summ["modes"]]
+    prj.set_status(mj, "finished", summ)
+    mj = prj.job(mj.id)
+    with pytest.raises(ValueError, match="without the half check"):
+        sp.coordinates(prj, mj, sp.StatePathwaySettings(bootstrap=2, reconstruct=False), log=lambda *a: None)
+    C = sp.coordinates(prj, mj, sp.StatePathwaySettings(bootstrap=2, reconstruct=False, modes="1"),
+                       log=lambda *a: None)
+    assert C["modes"] == [1]

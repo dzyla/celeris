@@ -33,6 +33,7 @@ helpers from scripts/hetero_bench.py (the earlier, unmasked benchmark on true po
     hetero_testbed.py arms CASE ROOT --arms c3,c3m,... --seeds 0,1 [--halves 0] [--gpus 0]
         each arm on the refined poses (full set; with --halves the two refinement halves on their own, each with its
         own consensus map); runs/<arm>/<set>_s<seed>/ labels.npy (case order, -1 = not in the set) + run.json
+        (--rpkw JSON: research, keyword arguments added to every several-model refine_particles call; with NAME=BASE)
     hetero_testbed.py score CASE [--runs DIR]   every run folder -> score.json
     hetero_testbed.py relion CASE ARMDIR --set full|h1|h2 --seed s   RELION Class3D command (mask, --skip_align)
     hetero_testbed.py relion_read CASE RUN OUT --set S                a finished RELION run -> labels.npy + run.json
@@ -735,6 +736,158 @@ def cmd_oracle(a):
     print(a.case, json.dumps(out))
 
 
+LADDER_STEPS = (0.5, 1.0)             # deg: the rotation grid's step in the pose-marginal oracle ladder
+LADDER_SHIFT_PX = 0.5                 # its 3 x 3 shift grid's step (pixels)
+
+
+def ladder_grid(step_deg: float):
+    """The ladder's rotation neighbours: rotation vectors on {-2 .. 2}^3 x step (125 operators, identity included) and
+    the masks of its 7 (identity +- one step per axis), 27 and 125 member sets; the 3 x 3 shift grid in pixels and
+    the mask of its centre."""
+    import torch
+    g = torch.stack(torch.meshgrid(*[torch.arange(-2, 3)] * 3, indexing="ij"), -1).reshape(-1, 3)
+    v = g.double() * math.radians(step_deg)
+    K = torch.zeros(len(v), 3, 3, dtype=torch.float64)
+    K[:, 0, 1], K[:, 0, 2], K[:, 1, 2] = -v[:, 2], v[:, 1], -v[:, 0]
+    K = K - K.transpose(1, 2)
+    sets = {7: g.abs().sum(1) <= 1, 27: g.abs().amax(1) <= 1, 125: torch.ones(len(g), dtype=torch.bool)}
+    sh = torch.stack(torch.meshgrid(*[torch.arange(-1, 2)] * 2, indexing="ij"), -1).reshape(-1, 2).double()
+    return torch.linalg.matrix_exp(K), sets, sh * LADDER_SHIFT_PX, (sh == 0).all(1)
+
+
+def ladder_rows(ll, sets, centre, logp, copy="best"):
+    """Class predictions of every rung from ll [n, copies, rotations, shifts, states] (log-likelihoods up to a term
+    common to a particle's rows): the neighbours combined by the log of their mean likelihood ("mean": the class score
+    marginalised over the neighbourhood, uniform weights) or by the best one ("best": what a local search does), with
+    and without the shift grid; the copies of a symmetric particle by the best copy (as the any-copy oracle row).
+    copy "mean": the copies as a nuisance instead, each class's score the log of the mean of its copies' likelihoods
+    (Class3D relax_sum). -> {rung: predictions [n]}"""
+    import torch
+
+    def over(x):                    # [n, copies, states] -> [n, states]
+        return x.amax(1) if copy == "best" else torch.logsumexp(x, 1) - math.log(x.shape[1])
+    out = {"pose": (over(ll[:, :, ll.shape[2] // 2][:, :, centre][:, :, 0]) + logp).argmax(1)}   # the identity
+    for n_rot, keep in sets.items():
+        for shifts in (False, True):
+            x = ll[:, :, keep][:, :, :, (centre if not shifts else torch.ones_like(centre))]
+            x = x.flatten(2, 3)                                                   # [n, copies, neighbours, states]
+            tag = f"{n_rot}" + ("+shifts" if shifts else "")
+            out[f"mean {tag}"] = (over(torch.logsumexp(x, 2) - math.log(x.shape[2])) + logp).argmax(1)
+            out[f"best {tag}"] = (over(x.amax(2)) + logp).argmax(1)
+    return out
+
+
+def cmd_oracle_ladder(a):
+    """The pose-marginal oracle ladder (E2 of the HeteroRefine plan): the Bayes classifier with the TRUE maps, CTF and
+    noise spectrum to 8 A, as `oracle`, with the class likelihood taken (a) at the pose, (b) as the mean likelihood over
+    7 / 27 / 125 rotation neighbours (steps LADDER_STEPS) with and without 3 x 3 half-pixel shifts, (c) at the best
+    neighbour; around the consensus refinement's poses (and, for a symmetric particle, the best symmetry copy of them)
+    and around the true poses (the control: a neighbourhood must cost nothing where the pose is right).
+    -> printed and, with --out, a record without paths (the case folder is left as it is)."""
+    import torch
+    from celeris.abinitio import Volume, euler_to_matrix, symmetry_ops
+    from celeris.engine import Optics, ctf_2d, TWO_PI
+    import mrcfile
+    tr = jload(os.path.join(a.case, "truth.json"))
+    sim = dict(np.load(os.path.join(a.case, "sim.npz")))
+    ref = dict(np.load(os.path.join(a.case, "refined.npz")))
+    st = np.load(os.path.join(a.case, "state.npy")).astype(int)
+    dev = _dev()
+    S = len(tr["states"])
+    vols = []
+    for s in tr["states"]:
+        V = Volume(BOX, dev)
+        V.set_real(torch.as_tensor(read_mrc(os.path.join(a.case, f"{s}.mrc"))[0]))
+        vols.append(V)
+    opt = Optics(tr["kv"], tr["cs"], tr["q0"])
+    fy, fx, rr, shl, w = _shells(BOX, dev)
+    box_a = BOX * APIX
+    ph = TWO_PI / box_a
+    band = w * ((rr <= box_a / 8.0) & (rr >= 1))
+    idx = torch.nonzero(band.flatten() > 0).flatten()
+    nsh = BOX // 2 + 1
+    shc = shl.clamp_max(nsh)
+    stack = mrcfile.mmap(os.path.join(a.case, "particles.mrcs"), mode="r", permissive=True).data
+    logp = torch.log(torch.tensor(np.asarray(tr["populations"], np.float64), device=dev))
+
+    def ctf_shift(j, sx, sy):
+        p6 = torch.tensor(np.stack([sim["du"][j], sim["dv"][j], sim["da"][j], np.zeros(len(j)), np.full(len(j), B_ENV),
+                                    np.ones(len(j))], 1), device=dev, dtype=torch.float32)
+        t = torch.tensor(np.stack([sx[j], sy[j]], 1), device=dev, dtype=torch.float32)
+        e = torch.exp(-1j * ph * (fx[None, None, :] * t[:, 0, None, None] + fy[None, :, None] * t[:, 1, None, None]))
+        return ctf_2d(p6, opt, fy, fx, box_a, bfactor=True) * e * float(tr["noise_scale"])
+    # the noise spectrum from the residuals at the true poses (2,000 particles), as `oracle`
+    j0 = np.arange(2000)
+    X = torch.fft.rfft2(torch.as_tensor(np.asarray(stack[j0]), device=dev), norm="forward")
+    A0 = euler_to_matrix(torch.tensor(sim["rot"][j0]), torch.tensor(sim["tilt"][j0]), torch.tensor(sim["psi"][j0])).to(dev)
+    cs = ctf_shift(j0, sim["shift"][:, 0], sim["shift"][:, 1])
+    M = torch.stack([V.project(A0) * cs for V in vols], 1)
+    R = X - M[torch.arange(len(j0), device=dev), torch.as_tensor(st[j0], device=dev)]
+    N = torch.zeros(nsh + 1, dtype=torch.float64, device=dev)
+    C = torch.zeros(nsh + 1, dtype=torch.float64, device=dev)
+    N.index_add_(0, shc.flatten(), (w * R.abs() ** 2).sum(0).double().flatten())
+    C.index_add_(0, shc.flatten(), (w.expand_as(R) * 1.0).sum(0).double().flatten())
+    wn = (band / (N / C.clamp_min(1)).float()[shl.clamp_max(nsh - 1)]).flatten()[idx]      # band weight / noise
+    del X, M, R
+
+    ok = np.isfinite(ref["rot"])
+    rows = np.nonzero(ok)[0]
+    if a.n and a.n < len(rows):
+        rows = np.sort(np.random.default_rng(0).choice(rows, a.n, replace=False))
+    sym = CASES.get(tr.get("case"), {}).get("sym", "D2")
+    Sop = symmetry_ops(sym).double()
+    poses = dict(consensus=(ref["rot"], ref["tilt"], ref["psi"], ref["sx"], ref["sy"]),
+                 true=(sim["rot"], sim["tilt"], sim["psi"], sim["shift"][:, 0], sim["shift"][:, 1]))
+    out = dict(case=tr.get("case"), n=int(len(rows)), symmetry=sym, band_a=8.0, shift_step_px=LADDER_SHIFT_PX, rungs={})
+    for step in [float(x) for x in a.steps.split(",")]:
+        dR, sets, sh, centre = ladder_grid(step)
+        es = torch.exp(1j * ph * APIX * (fx[None, None, :] * sh[:, 0, None, None].to(dev).float()
+                                         + fy[None, :, None] * sh[:, 1, None, None].to(dev).float())
+                       ).flatten(1)[:, idx]                                   # the image shifted back by each offset
+        for key, (rot, tilt, psi, sx, sy) in poses.items():
+            for copies in ((False, True) if (key == "consensus" and len(Sop) > 1) else (False,)):
+                ops = Sop if copies else Sop[:1]
+                pred = {}
+                for i in range(0, len(rows), a.batch):
+                    j = rows[i:i + a.batch]
+                    X = torch.fft.rfft2(torch.as_tensor(np.asarray(stack[j]), device=dev), norm="forward").flatten(1)[:, idx]
+                    Xs = (X[:, None] * es[None]) * wn                                              # [b, shifts, F]
+                    cs = ctf_shift(j, sx, sy).flatten(1)[:, idx]
+                    A = euler_to_matrix(torch.tensor(rot[j]), torch.tensor(tilt[j]), torch.tensor(psi[j])).double()
+                    ll = torch.empty(len(j), len(ops), len(dR), len(sh), S, dtype=torch.float64, device=dev)
+                    for c, op in enumerate(ops):
+                        for k0 in range(0, len(dR), a.rot_chunk):
+                            d_ = dR[k0:k0 + a.rot_chunk]
+                            Ak = (d_[None] @ (A @ op)[:, None]).reshape(-1, 3, 3).float().to(dev)   # [b * k, 3, 3]
+                            for q, V in enumerate(vols):
+                                M = V.project(Ak).flatten(1)[:, idx].reshape(len(j), len(d_), -1) * cs[:, None]
+                                m2 = (wn * M.abs() ** 2).sum(-1).double()                           # [b, k]
+                                cr = torch.einsum("bsf,bkf->bks", Xs, M.conj()).real.double()       # [b, k, shifts]
+                                ll[:, c, k0:k0 + len(d_), :, q] = 2 * cr - m2[:, :, None]
+                    forms = {"": ll}
+                    if copies:      # the copy as a nuisance (mean), and the copy nearest the true orientation
+                        At = euler_to_matrix(torch.tensor(sim["rot"][j]), torch.tensor(sim["tilt"][j]),
+                                             torch.tensor(sim["psi"][j])).double()
+                        near = torch.einsum("bcij,bij->bc", A[:, None] @ ops[None], At).argmax(1).to(dev)   # largest trace
+                        forms = {", best symmetry copy": ll, ", mean over symmetry copies": ll,
+                                 ", the symmetry copy nearest the true pose": ll[torch.arange(len(j), device=dev), near][:, None]}
+                    for form, ll_ in forms.items():
+                        for name, p_ in ladder_rows(ll_, sets, centre.to(dev), logp,
+                                                    copy="mean" if form.startswith(", mean") else "best").items():
+                            pred.setdefault((form, name), []).append(p_.cpu().numpy())
+                for (form, name), p_ in pred.items():
+                    tag = f"{key} poses{form}, step {step:g} deg"
+                    p_ = np.concatenate(p_)
+                    out["rungs"][f"{tag}: {name}"] = dict(
+                        accuracy=round(float((p_ == st[rows]).mean()), 4), ari=round(ari(st[rows], p_), 4),
+                        recall=[round(float(((p_ == k) & (st[rows] == k)).sum() / max((st[rows] == k).sum(), 1)), 4)
+                                for k in range(S)])
+                    print(f"{tr.get('case')} {tag}: {name}: {json.dumps(out['rungs'][f'{tag}: {name}'])}", flush=True)
+    if a.out:        # (the case folder is not written: its files are checksummed)
+        from public_record import public_arguments
+        jsave(a.out, dict(record="hetero-e2-oracle-ladder", arguments=public_arguments(a, case=tr.get("case")), **out))
+
+
 # ----------------------------------------------------------------------------------------------- real cases
 def cmd_e10076(a):
     """The earlier benchmark's EMPIAR-10076 case (published poses; published major classes 0-4) + a focus mask: where
@@ -928,6 +1081,18 @@ def cmd_arms(a):
     n = int(tr["n"])
     mask_file = os.path.abspath(os.path.join(a.case, "mask.mrc"))
     sets = ["full"] + (["h1", "h2"] if a.halves else [])
+    rpkw = json.loads(getattr(a, "rpkw", "") or "{}")
+    if rpkw:        # (research) keyword arguments added to every several-model refine_particles call of these arms
+        from celeris import abinitio
+        orig_refine = abinitio.refine_particles
+
+        def refine_wrap(clf, idx, A, t, inits, *x, **kw):
+            if isinstance(inits, (list, tuple)) and len(inits) > 1:
+                kw.update({k_: (tuple(v_) if isinstance(v_, list) else v_) for k_, v_ in rpkw.items()})
+            return orig_refine(clf, idx, A, t, inits, *x, **kw)
+        for k_, v_ in orig_refine.__dict__.items():
+            setattr(refine_wrap, k_, v_)
+        abinitio.refine_particles = refine_wrap
     if getattr(a, "sets", ""):           # (only these sets, e.g. to run them in parallel jobs)
         sets = [x for x in a.sets.split(",") if x]
     made = {}
@@ -1034,57 +1199,10 @@ def _run_arm(prj, arm, imp, rc, mk, mask_file, K, seed, gpus, label, extra_json,
             s["sym_expand"] = "D2"
         s.update(ex)
         return prj.run("Class3D", particles=imp, poses=rc, **s, **kw), None
-    if arm in ("fhr6d", "fhr7d"):                   # fhr6 from a focused Class3D run in this project ("job:class" references): the
-        case = os.path.dirname(mask_file)  # summary can then name the start partition's own half-set check
-        tr = jload(os.path.join(case, "truth.json"))
-        sym = CASES.get(tr.get("case"), {}).get("sym", "D2") if tr.get("case") in CASES else "C1"
-        tag = label.replace(f"tb_{arm}_", f"tb_{arm}_start_")
-        c3 = _find(prj, tag, "Class3D")
-        if c3 is None:
-            cs = dict(n_classes=K, seed=seed, gpus=gpus, mask=mask_file, subtract=True)
-            if sym != "C1":
-                cs["sym_expand"] = sym
-            c3 = prj.run("Class3D", particles=imp, poses=rc, **cs, label=tag, log=False, inline=True)
-        s = dict(references=[f"{c3.id}:{k + 1}" for k in range(K)], seed=seed, gpus=gpus, global_search=False,
-                 focus_mask=mask_file, prior_deg=FHR["prior_deg"], prior_a=FHR["prior_a"],
-                 relax_sym="" if sym == "C1" else sym, **FHR_VARIANTS["fhr6"])
-        s.update(ex)
-        return prj.run("HeteroRefine", particles=imp, poses=rc, **s, **kw), c3
-    if arm == "fhr" or arm in FHR_VARIANTS:   # focused HeteroRefine (phase 2): two masks, from the masked Class3D partition
-        case = os.path.dirname(mask_file)
-        tr = jload(os.path.join(case, "truth.json"))
-        sym = CASES.get(tr.get("case"), {}).get("sym", "D2") if tr.get("case") in CASES else "C1"
-        start = "c3mx" if sym != "C1" else "c3m"
-        which = label.split("_")[-2]
-        rdir = os.path.join(case, "runs", start, f"{which}_s{seed}")
-        refs = []
-        for k in range(K):
-            p = os.path.join(rdir, f"class{k + 1:02d}.mrc")
-            if not os.path.exists(p):
-                raise SystemExit(f"no {start} class map {k + 1} for {which} seed {seed}")
-            tag = f"tb_ref_{start}_{which}_s{seed}_{k + 1}"
-            im = _find(prj, tag, "ImportMap") or prj.run("ImportMap", path=p, label=tag, log=False, inline=True)
-            refs.append(str(im.id))
-        s = dict(references=refs, seed=seed, gpus=gpus, global_search=False, focus_mask=mask_file,
-                 prior_deg=FHR["prior_deg"], prior_a=FHR["prior_a"], relax_sym="" if sym == "C1" else sym)
-        s.update(FHR_VARIANTS.get(arm, {}))
-        s.update(ex)
-        return prj.run("HeteroRefine", particles=imp, poses=rc, **s, **kw), None
-    if arm in ("hrc", "hrcm"):           # (diagnosis) from the c3m run's class maps of the same set and seed, local
-        src = _find(prj, label.replace(f"tb_{arm}_", "tb_c3m_"), "Class3D")      # search only; hrcm: focus mask too
-        if src is None:
-            raise SystemExit(f"no c3m run for {label}")
-        s = dict(references=[f"{src.id}:{k + 1}" for k in range(K)], seed=seed, gpus=gpus, global_search=False)
-        if arm == "hrcm":
-            s["mask"] = mask_file
-        s.update(ex)
-        return prj.run("HeteroRefine", particles=imp, poses=rc, **s, **kw), None
-    if arm in ("hr", "hrm"):
-        s = dict(references=[str(rc.id)] * K, seed=seed, gpus=gpus)
-        if arm == "hrm":
-            s["mask"] = mask_file
-        s.update(ex)
-        return prj.run("HeteroRefine", particles=imp, poses=rc, **s, **kw), None
+    if arm in ("fhr6d", "fhr7d", "fhr", "hrc", "hrcm", "hr", "hrm") or arm in FHR_VARIANTS:
+        raise SystemExit(f"arm {arm}: HeteroRefine from one map given K times or from the input poses (focus_mask, pose "
+                         f"priors, global_search off) is not a mode of the job (records/benchmarks/hetero-folds.md); its records "
+                         f"stay")
     if arm == "m3d":
         s = dict(n_modes=3, seed=seed, gpus=gpus)
         s.update(ex)
@@ -1496,14 +1614,23 @@ def _recorded_seed(d):
 
 
 def _replayed_verdict(sc):
-    """split_reproduced by the job's current rule (jobs.focus_split_verdict) from what the run recorded - its check
-    (pairs, note) and class sizes - so a rule change is applied to stored runs without new runs."""
-    from celeris.jobs import focus_split_verdict
+    """split_reproduced by the focused HeteroRefine's last rule (not a job mode; the rule kept
+    here, _split_verdict) from what the run recorded - its check (pairs, note) and class sizes."""
     ch = dict(sc.get("check_halves") or {})
     if not ch:
         return sc.get("split_reproduced")
     n_ = int(sc.get("n") or sum(sc.get("class_sizes") or []) or 0)
-    return focus_split_verdict(ch, list(sc.get("class_sizes") or []), max(20, int(0.005 * n_)))
+    return _split_verdict(ch, list(sc.get("class_sizes") or []), max(20, int(0.005 * n_)))
+
+
+def _split_verdict(repro, particles, min_k: int, decoys=()):
+    """None (not measured) without a check, without pairs or with symmetry registered, or when any class but a decoy
+    ended with fewer than min_k particles; else whether at least min(2, pairs) classes reproduced."""
+    if repro is None or not repro.get("pairs") or repro.get("symmetry_registered"):
+        return None
+    if [k + 1 for k, n_ in enumerate(particles) if k + 1 not in set(decoys) and n_ < min_k]:
+        return None
+    return bool(repro["reproduced"] >= min(2, len(repro["pairs"])))
 
 
 def cmd_gate(a):
@@ -1588,14 +1715,17 @@ def main(argv=None):
     p.add_argument("--case", required=True); p.add_argument("--n", type=int, default=50000); p.add_argument("--seed", type=int, default=0)
     p = sub.add_parser("consensus"); p.add_argument("case"); p.add_argument("root"); p.add_argument("--gpus", default="0")
     p = sub.add_parser("oracle"); p.add_argument("case")
+    p = sub.add_parser("oracle_ladder"); p.add_argument("case"); p.add_argument("--steps", default=",".join(str(x) for x in LADDER_STEPS))
+    p.add_argument("--n", type=int, default=0); p.add_argument("--batch", type=int, default=100)
+    p.add_argument("--rot-chunk", type=int, default=25); p.add_argument("--out", default="")
     p = sub.add_parser("e10076"); p.add_argument("src"); p.add_argument("out")
     p = sub.add_parser("e10180"); p.add_argument("star"); p.add_argument("mask"); p.add_argument("cryodrgn"); p.add_argument("out")
     p.add_argument("--zfile", required=True); p.add_argument("--box", type=int, default=160); p.add_argument("--apix", type=float, default=1.7)
     p.add_argument("--k", type=int, default=3); p.add_argument("--filtered", type=int, default=1)
-    p = sub.add_parser("arms"); p.add_argument("case"); p.add_argument("root"); p.add_argument("--arms", default="c3,c3m,c3mn,hr,hrm,m3d")
+    p = sub.add_parser("arms"); p.add_argument("case"); p.add_argument("root"); p.add_argument("--arms", default="c3,c3m,c3mn,m3d")
     p.add_argument("--seeds", default="0,1"); p.add_argument("--halves", type=int, default=0); p.add_argument("--half-seed", default="0")
     p.add_argument("--gpus", default="0"); p.add_argument("--diameter", type=float, default=0.0); p.add_argument("--extra", default="{}")
-    p.add_argument("--sets", default="")
+    p.add_argument("--sets", default=""); p.add_argument("--rpkw", default="{}")
     p = sub.add_parser("score"); p.add_argument("case"); p.add_argument("--runs", default="")
     p = sub.add_parser("relion"); p.add_argument("case"); p.add_argument("out"); p.add_argument("--set", default="full")
     p.add_argument("--seed", type=int, default=0); p.add_argument("--threads", type=int, default=12); p.add_argument("--diameter", type=float, default=0.0)
@@ -1607,7 +1737,7 @@ def main(argv=None):
     p = sub.add_parser("gate"); p.add_argument("data"); p.add_argument("--arm", default="fhr8"); p.add_argument("--out", default="")
     p.add_argument("--real-arm", default="", help="the arm read for the real case (e.g. fhr7d: its Class3D in the project)")
     a = ap.parse_args(argv)
-    dict(real=cmd_real, maps=cmd_maps, maps_c1=cmd_maps_c1, simulate=cmd_simulate, consensus=cmd_consensus, oracle=cmd_oracle, e10076=cmd_e10076,
+    dict(real=cmd_real, maps=cmd_maps, maps_c1=cmd_maps_c1, simulate=cmd_simulate, consensus=cmd_consensus, oracle=cmd_oracle, oracle_ladder=cmd_oracle_ladder, e10076=cmd_e10076,
          e10180=cmd_e10180, arms=cmd_arms, score=cmd_score, relion=cmd_relion, relion_read=cmd_relion_read,
          collect=cmd_collect, tables=cmd_tables, accept=cmd_accept, gate=cmd_gate)[a.cmd](a)
 

@@ -416,7 +416,7 @@ def test_a_refits_gain_is_read_with_its_sources_rule_and_orientation(tmp_path, m
     real_gain_for = pl.gain_for
     calls = []
 
-    def fake(path, fr, orientation=None, log=print, model=1, refind=False):
+    def fake(path, fr, orientation=None, log=print, model=1, refind=False, flip=None, owner=None):
         calls.append((path, orientation, model))
         return None, "flip x"
     from celeris import pipeline_movie  # (split: patched where used)

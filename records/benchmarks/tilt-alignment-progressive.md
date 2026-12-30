@@ -2,9 +2,9 @@
 
 Record of the comparison quoted in the preprint (supplement Table reimpl, row "Progressive tilt-series alignment"; S6
 "In development"), docs/wiki/tomoalign.md and docs/results.md. Artifact:
-`records/data/tilt-alignment-progressive.json` (arguments through
+`records/data/tilt-alignment-progressive-2026-11-14.json` (arguments through
 `scripts/public_record.public_arguments`; no paths). Nothing was rerun for this record: the per-series values are read
-from the score file of the original runs (2026-11-14 / 15).
+from the score file of the original runs (2026-11-14 / 15), which is now also in the project archive.
 
 Case ID (public data cited by the preprint): T1 = EMPIAR-11983 (FIB-milled lamellae, no gold), 48 tilt series, stacks
 at 5.47 A/px.
@@ -22,7 +22,9 @@ at 5.47 A/px.
   alignment job's settings (the contours / features engines).
 - **Code.** The progressive arms ran a Celeris working tree of 2026-11-14 19:52, between b9b44931 and 69ca5df3
   (69ca5df3 commits the engine change; the snapshot's files match neither commit exactly). The auto arm ran an earlier
-  working tree of the same day. The AreTomo2 version was not recorded.
+  working tree of the same day. The AreTomo2 version was not recorded in the run files; the one AreTomo2 build on the
+  cluster (<work dir>/software/aretomo2_src, binary built 2026-11-14 00:20 from git 01e7219 = v1.1.2-3-g01e7219,
+  unchanged since) prints "AreTomo2 version 1.1.3" (`--version`); checked 2026-12-27.
 
 ## Summary (paired over the series both arms scored)
 
@@ -92,3 +94,21 @@ Tilts per fold and AreTomo2's `-AlignZ` (px at 5.47 A) for each fold; scores are
 | TS_100 | 41 / 41 | 279 / 279 | 0.0570 | 0.0549 | 0.0566 | 0.0584 |
 | TS_101 | 41 / 41 | 232 / 232 | 0.0883 | 0.0873 | 0.0876 | 0.0862 |
 | TS_102 | 41 / 41 | 223 / 223 | 0.0856 | 0.0853 | 0.0859 | 0.0811 |
+
+## Repeat at 1cfcef747: the values the manuscript cites (records/data/tilt-alignment-split-044.json)
+
+The split held-out test of this record (its harness, folds and scorer; AreTomo2's fold alignments of this record
+re-scored) at 1cfcef747 (0.4.4): cluster job 96956, one RTX A5000 on a node shared with other jobs; bundle
+TBC-tomo3d/tomo (row100.sh). p values: Wilcoxon signed-rank, normal
+approximation (the exact values are in the data file).
+
+| Statement | Value |
+|---|---|
+| Progressive engine | aligned all 48 series (no failed fold); median 0.0479 |
+| Progressive against AreTomo2, 48 series | medians 0.0479 / 0.0479, progressive higher on 28 of 48, p 0.28 |
+| Same, the 47 series compared above (TS_046 left out) | 0.0486 / 0.0485, higher on 27 of 47, p 0.39 |
+| AreTomo2 against the automatic choice without the progressive engine | higher on 40 of 47, medians 0.0485 / 0.0427, p 1.3e-7 (TS_046 failed in that arm) |
+| AreTomo2 against the automatic choice at its defaults | higher on 35 of 48, medians 0.0479 / 0.0435, p 3.7e-5; progressive kept on 21 of 96 folds |
+
+No difference between the progressive engine and AreTomo2 is detected, as above; the automatic choice at its defaults
+stays behind AreTomo2.

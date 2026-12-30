@@ -363,13 +363,14 @@ def plan_series(ts_set, ts: int, X: np.ndarray, apix: float, shape: tuple, g: Ex
     hand = hand_of(ser, hand)
     if ser.get("ctf"):
         from .tomo_io import ctf_origin_offset
-        from .tomo_reconstruct import tilts_without_ctf
+        from .tomo_reconstruct import no_ctf_why, tilts_without_ctf
         bad = tilts_without_ctf(ts_set, rows) & vis[:, keep].any(1)     # (the tilts a kept particle is cut from)
         if bad.any() and g.ctf != "none" and g.premultiply:   # (premultiplied: NaN images. ctf none or premultiply
             #                                 off: the images do not use the CTF and are cut as before - the NaN
             #                                 defocus stays in its columns; TomoCtfRefine refuses such stacks)
             raise ValueError(f"{ser.get('name')}: {int(bad.sum())} tilts used have no CTF values (tilt angles "
-                             f"{', '.join(f'{a:g}' for a in np.asarray(ts_set.tilts['tilt_deg'])[rows][bad][:6])}): "
+                             f"{', '.join(f'{a:g}' for a in np.asarray(ts_set.tilts['tilt_deg'])[rows][bad][:6])})"
+                             f"{no_ctf_why(ts_set, rows, bad)}: "
                              f"leave them out (TomoAlign exclude) or give their defocus")
         d0 = ctf_origin_offset(ser, A, sh, hand)[:, None]      # (a strip fit's defocus: the image centre's)
         du = ts_set.column("defocus_u")[rows][:, None] + d0 + hand * depth
@@ -969,26 +970,32 @@ def _extract_one(project, job, s, g, src, pick_set, by_name, regroup, pts: int, 
     optics = Optics(ser["kv"], ser["cs_mm"], ser["amp_contrast"])
     nf = plan.vis.sum(0).astype(np.int32)
     first = np.concatenate([[0], np.cumsum(nf)[:-1]])[:n].astype(np.int64) if s.layout == "series" else np.zeros(n, np.int64)
-    series_stack = None
     gen = _next_gen(job.data_path, s.layout, name, listing)  # (a new file for a series cut again: a running round reads the old)
-    if s.layout == "series" and n:
-        p = os.path.join(job.data_path, stack_name("series", name, 0, gen))
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        series_stack = mrcfile.new_mmap(p, (int(nf.sum()), g.out_box, g.out_box),
-                                        mrc_mode=12 if s.dtype == "float16" else 2, overwrite=True)
-        series_stack.voxel_size = apix * g.bin
+    # the disk these stacks take, checked before any is written (a full disk stops every job and program on it)
+    with scratch.promise(job.data_path, stack_bytes(nf, g.out_box, s.dtype, s.layout),
+                         f"the particle stacks of {name} in {job.name}",
+                         "free space on that disk, or extract with a larger bin, a smaller crop or a lower max_dose"):
+        series_stack = None
+        if s.layout == "series" and n:
+            p = os.path.join(job.data_path, stack_name("series", name, 0, gen))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            series_stack = mrcfile.new_mmap(p, (int(nf.sum()), g.out_box, g.out_box),
+                                            mrc_mode=12 if s.dtype == "float16" else 2, overwrite=True)
+            series_stack.voxel_size = apix * g.bin
 
-    def sink(a, stacks):
-        for i, st in enumerate(stacks):
+        def sink(a, stacks):
+            for i, st in enumerate(stacks):
+                if series_stack is not None:
+                    series_stack.data[first[a + i]:first[a + i] + len(st)] = st.astype(series_stack.data.dtype)
+                else:
+                    p = os.path.join(job.data_path, stack_name("relion", name, int(kept[a + i]) + 1, gen))
+                    os.makedirs(os.path.dirname(p), exist_ok=True)
+                    project.write_mrc(p, st, apix * g.bin, s.dtype)
+        try:
+            extract_series(images, plan, optics, g, dev, sink=sink, log=log)
+        finally:
             if series_stack is not None:
-                series_stack.data[first[a + i]:first[a + i] + len(st)] = st.astype(series_stack.data.dtype)
-            else:
-                p = os.path.join(job.data_path, stack_name("relion", name, int(kept[a + i]) + 1, gen))
-                os.makedirs(os.path.dirname(p), exist_ok=True)
-                project.write_mrc(p, st, apix * g.bin, s.dtype)
-    extract_series(images, plan, optics, g, dev, sink=sink, log=log)
-    if series_stack is not None:
-        series_stack.close()
+                series_stack.close()
     del images
     if gpu.is_gpu(dev):
         gpu.empty_cache()
@@ -1027,6 +1034,43 @@ def _extract_one(project, job, s, g, src, pick_set, by_name, regroup, pts: int, 
         + f" ({time.time() - t0:.1f} s)")
     return dict(ts=ts, P=P, T=T, P_t=P_t, T_t=T_t, vis=vis, per=per, apix=apix, ish=ish is not None,
                 motion=ish is not None and mj is not None)
+
+
+def stack_bytes(nf, crop: int, dtype: str, layout: str) -> int:
+    """Disk a series' particle stacks take: every particle's frames (nf, per particle) of crop x crop pixels at dtype,
+    with an MRC header per file (one per particle for layout relion, one for the series)."""
+    nf = np.asarray(nf, np.int64)
+    per = 2 if str(dtype) == "float16" else 4
+    files = len(nf) if layout != "series" else int(len(nf) > 0)
+    return int(nf.sum()) * int(crop) * int(crop) * per + 1024 * files
+
+
+def room_warning(src, pick_set, by_name, items, g, s, job) -> str:
+    """'' unless the stacks of these picks ((series index, columns) of pick_set) could need more disk than is free
+    beyond the reserve (scratch.room): every pick in every tilt within max_dose - an upper bound (picks near the
+    edge lose tilts), so a warning; each series is refused exactly before it is written (stack_bytes)."""
+    n_img = n_part = 0
+    for pts, cols in items:
+        ts = by_name.get(pick_set.series[pts]["name"])
+        if ts is None:
+            continue
+        try:
+            rows = src.geometry(ts)[0]
+        except (KeyError, IndexError, ValueError):
+            continue
+        pre = np.asarray(src.column("pre_exposure"), np.float64)[rows]
+        n_t = int((pre <= s.max_dose).sum()) if s.max_dose > 0 else len(rows)
+        n = len(np.asarray(cols["uid"]))
+        n_img += n * n_t
+        n_part += n
+    need = n_img * g.out_box * g.out_box * (2 if str(s.dtype) == "float16" else 4) + \
+        1024 * (n_part if s.layout != "series" else len(items))
+    free = scratch.room(job.data_path)
+    if need <= free:
+        return ""
+    return (f"the stacks of {n_part:,} picks may need up to {need / 1e9:.1f} GB and {max(free, 0.0) / 1e9:.1f} GB is "
+            "free on the disk beyond its reserve: a tilt series that does not fit stops the job before it is written "
+            "- free space, or extract with a larger bin, a smaller crop or a lower max_dose")
 
 
 _FILE_SHIFTS: dict = {}
@@ -1313,6 +1357,10 @@ def _extract_pass_body(project, job, log, held) -> dict:
             with job_lock(job, "export", exclusive=True):  # (never under an export of the job)
                 shutil.rmtree(os.path.join(job.path, "relion"), ignore_errors=True)
         return {k: v for k, v in project.summary_of(job).items() if k != "live"}
+    w_room = room_warning(src, pick_set, by_name, [(t, c) for t, c in items if t not in kept], g, s, job)
+    if w_room:                                      # (each series is checked again, exactly, before it is written)
+        warnings.append(w_room)
+        log(f"[{job.name}] warning: {w_room}")
 
     def took(pts, r):
         res[pts] = r
@@ -1411,7 +1459,11 @@ def _extract_pass_body(project, job, log, held) -> dict:
         if s.layout == "series" or refused:  # no RELION star naming stacks that do not exist yet (export writes both),
             shutil.rmtree(os.path.join(job.path, "relion"), ignore_errors=True)   # nor one RELION would misread
         else:
-            write_relion_particles(project, job, src, s, g, vis_strings)
+            relion_notes = []
+            write_relion_particles(project, job, src, s, g, vis_strings, notes=relion_notes)
+            for x in relion_notes:
+                log(f"[{job.name}] warning: {x}")
+                warnings.append(x)
     try:
         from .plots_tomo_sta import stacks_figure
         tp = TomoParticles.load(project, job)
@@ -1559,15 +1611,17 @@ def _kept_series(project, job, src, pick_set, by_name, keys: dict, log=print, sh
 
 
 def write_relion_particles(project, job, src, s: TomoExtractSettings, g: ExtractGeometry, vis_strings: dict,
-                           fresh: bool = True, tp=None) -> str:
+                           fresh: bool = True, tp=None, notes: list | None = None) -> str:
     """relion/particles.star (data_general _rlnTomoSubTomosAre2DStacks 1, data_optics, data_particles),
     tomograms.star (+ tomograms/<ts>.star: the enabled tilts in the row order of rlnTomoVisibleFrames) and
-    optimisation_set.star: RELION 5 refines from the job as it refines from its own Extract job."""
+    optimisation_set.star: RELION 5 refines from the job as it refines from its own Extract job. notes: gets the
+    warning of particles left out (relion_placed) for the job's log and summary."""
     import pandas as pd
     from .star import write_star
     from .tomo_align import mic_apix
     from .tomo_io import write_relion_tilt_series
-    from .tomo_pick import filament_objects, pairs, relion_frame_comments, relion_particle_rows, relion_tomograms
+    from .tomo_pick import (filament_objects, pairs, relion_frame_comments, relion_particle_rows, relion_placed,
+                            relion_tomograms)
     folder = os.path.join(job.path, "relion")
     os.makedirs(folder, exist_ok=True)
     if tp is None:
@@ -1577,6 +1631,10 @@ def write_relion_particles(project, job, src, s: TomoExtractSettings, g: Extract
         z = {k: np.asarray(v) for k, v in tp.particles.items() if k != "ts"}
         ts = np.asarray(tp.particles["ts"], np.int32)
     tables = {int(t): {k: np.asarray(v)[ts == t] for k, v in z.items()} for t in np.unique(ts)}
+    tomos = relion_tomograms(src, project)
+    tables, left, warn, tomos = relion_placed(src, tables, tomos)       # (every particle's tomogram is in tomograms.star)
+    if warn and notes is not None:                               # (the job's log and summary warnings: the caller)
+        notes.append(warn)
     df = relion_particle_rows(src, tables, filament_objects(project, job.params.get("picks")) if
                               job.params.get("picks") else False)
     # one optics group per distinct (voltage, Cs, amplitude contrast) of the series, in series order (was the first
@@ -1611,16 +1669,17 @@ def write_relion_particles(project, job, src, s: TomoExtractSettings, g: Extract
                                 rlnImageSize=g.out_box) for (kv, cs, ac), i in groups.items()])
     p = os.path.join(folder, "particles.star")
     write_star(p, {"general": pairs(dict(rlnTomoSubTomosAre2DStacks=1)), "optics": optics, "particles": df},
-               comments=relion_frame_comments(src, tables))
+               comments=relion_frame_comments(src, tables) + left)
     hs = str(getattr(s, "hand", "auto") or "auto")
     if hs != "auto":                             # the job's hand override: RELION's rlnTomoHand of every tomogram
         import copy
         src = copy.copy(src)
         src.series = [dict(x, hand=float(hs)) for x in src.series]
     import secrets                               # (a temp name of its own: never over a tilt_series.star of the folder,
-    t = write_relion_tilt_series(project, src, folder, tomograms=relion_tomograms(src, project),   # nor another
+    t = write_relion_tilt_series(project, src, folder, tomograms=tomos,                            # nor another
                                  name=f".tomograms.{os.getpid()}.{secrets.token_hex(4)}.tmp.star",   # export's);
-                                 angles="as_read")       # the CTF the stacks were cut with (strip-frame rows marked)
+                                 angles="as_read",       # the CTF the stacks were cut with (strip-frame rows marked)
+                                 warns=notes)
     pathmap.replace(t, os.path.join(folder, "tomograms.star"))
     opt = dict(rlnTomoParticlesFile=os.path.abspath(p),
                rlnTomoTomogramsFile=os.path.join(os.path.abspath(folder), "tomograms.star"))
@@ -1632,7 +1691,7 @@ def write_relion_particles(project, job, src, s: TomoExtractSettings, g: Extract
     mot = os.path.join(folder, "motion.star")
     if fresh and os.path.exists(mot):            # (the job's own run; an export removes nothing of the job's)
         os.remove(mot)
-    if write_extraction(project, job, folder, src, shift_job):
+    if write_extraction(project, job, folder, src, shift_job, series={int(t) for t in tables}):  # (particles.star's)
         opt["rlnTomoTrajectoriesFile"] = os.path.abspath(mot)
     write_star(os.path.join(folder, "optimisation_set.star"), {"optimisation_set": pairs(opt)})
     return p
@@ -1641,8 +1700,7 @@ def write_relion_particles(project, job, src, s: TomoExtractSettings, g: Extract
 EXPORT_HOW = "an Export particles job"   # where a series job's RELION 5 files are made (also API export, MCP export_job)
 
 
-class NoRoom(ValueError):
-    """Not enough disk space for a write (one plain sentence with the size needed)."""
+NoRoom = scratch.NoRoom                 # not enough disk space for a write (one plain sentence with the size needed)
 
 
 def _relion_stack_paths(job, tp) -> list:
@@ -1771,7 +1829,8 @@ def export_relion(project, job, log=print, then=None, notes: list | None = None)
         raise ValueError(why)
     series = job.params.get("layout", "relion") == "series"
     if not series and os.path.exists(p) and then is None:     # (the job's own: written by its run)
-        _add_notes(job, export_notes(TomoParticles.load(project, job)), notes, log)
+        tp = TomoParticles.load(project, job)
+        _add_notes(job, export_notes(tp) + relion_left_out(project, tp), notes, log)
         return p
     s = settings_of(job, TomoExtractSettings)
     g = ExtractGeometry(s.bin, s.box, s.crop, s.invert, s.premultiply_ctf, s.circle_crop, getattr(s, "ctf", "fitted"))
@@ -1783,8 +1842,10 @@ def export_relion(project, job, log=print, then=None, notes: list | None = None)
         try:
             if series:
                 write_relion_stacks(project, job, log, tp=tp)
-            out = write_relion_particles(project, job, tp.ts_set, s, g, visible_frames(tp), fresh=False, tp=tp)
-            _add_notes(job, export_notes(tp), notes, log)
+            left = []
+            out = write_relion_particles(project, job, tp.ts_set, s, g, visible_frames(tp), fresh=False, tp=tp,
+                                         notes=left)
+            _add_notes(job, export_notes(tp) + left, notes, log)
             return then(tp) if then is not None else out
         finally:
             tp.release_stacks()
@@ -1795,6 +1856,16 @@ def _add_notes(job, found: list, notes: list | None, log):
         log(f"[{job.name}] {x}")
         if notes is not None and x not in notes:
             notes.append(x)
+
+
+def relion_left_out(project, tp) -> list:
+    """The warning of the particles a RELION export of tp leaves out (their tomogram size is not known: relion_placed),
+    as a list of at most one sentence: an export that hands on the job's own particles.star says it too."""
+    from .tomo_pick import relion_placed, relion_tomograms
+    ts = np.asarray(tp.particles["ts"], np.int32) if tp.n else np.zeros(0, np.int32)
+    tables = {int(t): {"x_a": np.asarray(tp.particles["x_a"])[ts == t]} for t in np.unique(ts)}
+    warn = relion_placed(tp.ts_set, tables, relion_tomograms(tp.ts_set, project))[2]
+    return [warn] if warn else []
 
 
 def export_notes(tp) -> list:

@@ -193,7 +193,8 @@ def rule_gap(project, job, rules, params: dict | None = None) -> list:
     if not need:
         return []
     tab = decoy_table(project, job)
-    have = set(tab.columns) if tab.columns else set()
+    from .tm2d import DECOY_COLUMNS                  # (no decoy candidate yet: the table has no columns, the decoys
+    have = set(tab.columns) if tab.columns else set(DECOY_COLUMNS)    # have every value of a pick once they come)
     miss = need - have
     if miss:                                         # (values rule_values makes from the job / micrograph: ice, ...)
         probe = dict(score=np.zeros(1, np.float32), movie=np.zeros(1, np.uint32), x_a=np.zeros(1, np.float32),
@@ -323,15 +324,17 @@ def job_estimate(project, job, params: dict | None = None, z: dict | None = None
 
 
 def summary_block(est: dict) -> dict:
-    """The summary's fdr keys of a job_estimate (rounded)."""
+    """The summary's fdr keys of a job_estimate (rounded; the snr cuts exact: the page counts what a cut keeps from
+    the stored snr values, and a cut rounded to 4 places kept none of the candidates at it)."""
     if not est.get("available"):
         return dict(fdr_available=False, fdr_note=est.get("note"), fdr_target=est.get("fdr"))
     r = lambda v, n=4: None if v is None else round(float(v), n)     # noqa: E731
+    cut = lambda v: None if v is None else float(v)                   # noqa: E731
     out = dict(fdr_available=True, fdr_scope=SCOPE, fdr_target=est["fdr"], fdr_estimate=r(est.get("estimate"), 5),
-               fdr_bound=r(est.get("bound"), 5), fdr_snr_cut=r(est.get("cut")), fdr_score=est.get("score", SCORE),
+               fdr_bound=r(est.get("bound"), 5), fdr_snr_cut=cut(est.get("cut")), fdr_score=est.get("score", SCORE),
                decoy_micrographs=est["decoy_micrographs"], decoy_candidates=est["decoy_candidates"],
                decoys_above_cut=est.get("decoys"), fdr_picks=est.get("picks"), fdr_pi=r(est.get("pi")),
-               fdr_levels=[dict(fdr=x["fdr"], picks=x["picks"], cut=r(x["cut"]), decoys=x["decoys"],
+               fdr_levels=[dict(fdr=x["fdr"], picks=x["picks"], cut=cut(x["cut"]), decoys=x["decoys"],
                                 estimate=r(x.get("estimate"), 5)) for x in est.get("levels") or []])
     if est.get("note"):
         out["fdr_note"] = est["note"]

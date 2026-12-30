@@ -1,0 +1,3251 @@
+{
+  "arguments": {
+    "case": "empiar10988_ts026_ts027",
+    "what": "retrain",
+    "data": "e10988",
+    "star": "<private>",
+    "annotations": "<private>",
+    "apix": 13.48,
+    "spacing": 60.0,
+    "noise": 10.0,
+    "diameter": 280.0,
+    "seed": 0,
+    "extract_bin": 4.0,
+    "extract_box": 64,
+    "thickness_membrane": 90.0,
+    "near": 60.0,
+    "segment": "",
+    "pairs": "TS_027:TS_026,TS_026:TS_027",
+    "labels": 300,
+    "decisions": 300,
+    "within": 135.0,
+    "steps": 1500,
+    "seeds": "0,1,2",
+    "thickness": 3000.0,
+    "align": "engine=progressive"
+  },
+  "tomograms": {
+    "apix": 13.48,
+    "registration": {
+      "TS_026": {
+        "ncc": 0.3113,
+        "inside": 838,
+        "total": 838
+      },
+      "TS_027": {
+        "ncc": 0.2189,
+        "inside": 1673,
+        "total": 1673
+      }
+    },
+    "source": "IMOD stacks (motion-corrected tilts), TomoAlign engine=progressive",
+    "ribosomes": {
+      "TS_026": 838,
+      "TS_027": 1673
+    }
+  },
+  "runs": [
+    {
+      "train": "TS_027",
+      "review": "TS_026",
+      "seed": 0,
+      "labels": 300,
+      "first": {},
+      "before": {
+        "heldout": {
+          "recall": 0.8544,
+          "precision": 0.1427,
+          "f1": 0.2445,
+          "tp": 716,
+          "picks": 5019,
+          "truth": 838,
+          "threshold": 0.02
+        },
+        "fdr": {
+          "recall": 0.2613,
+          "precision": 0.8141,
+          "f1": 0.3957,
+          "tp": 219,
+          "picks": 269,
+          "truth": 838,
+          "threshold": 0.1492
+        },
+        "job": {
+          "recall": 0.2613,
+          "precision": 0.8141,
+          "f1": 0.3957,
+          "tp": 219,
+          "picks": 269,
+          "truth": 838,
+          "threshold": 0.1492
+        },
+        "best": {
+          "recall": 0.5752,
+          "precision": 0.554,
+          "f1": 0.5644,
+          "tp": 482,
+          "picks": 870,
+          "truth": 838,
+          "threshold": 0.0927
+        },
+        "candidates": 5019,
+        "training": {
+          "positives": 255,
+          "negatives": 0,
+          "held_back": 45,
+          "train_seconds": 210.9,
+          "steps": 1500
+        }
+      },
+      "review_oracle": {
+        "decisions": 300,
+        "accepted": 239,
+        "rejected": 61,
+        "candidates": 5019,
+        "lowest_score_decided": 0.1439,
+        "picks": 239
+      },
+      "positives": {
+        "after": {
+          "heldout": {
+            "recall": 0.6575,
+            "precision": 0.8507,
+            "f1": 0.7417,
+            "tp": 1100,
+            "picks": 1293,
+            "truth": 1673,
+            "threshold": 0.3361
+          },
+          "fdr": {
+            "recall": 0.5445,
+            "precision": 0.8984,
+            "f1": 0.6781,
+            "tp": 911,
+            "picks": 1014,
+            "truth": 1673,
+            "threshold": 0.4119
+          },
+          "job": {
+            "recall": 0.5445,
+            "precision": 0.8984,
+            "f1": 0.6781,
+            "tp": 911,
+            "picks": 1014,
+            "truth": 1673,
+            "threshold": 0.4119
+          },
+          "best": {
+            "recall": 0.7764,
+            "precision": 0.7764,
+            "f1": 0.7764,
+            "tp": 1299,
+            "picks": 1673,
+            "truth": 1673,
+            "threshold": 0.2367
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 203,
+            "negatives": 0,
+            "held_back": 36,
+            "train_seconds": 221.6,
+            "steps": 1500
+          }
+        },
+        "on_reviewed": {
+          "heldout": {
+            "recall": 0.3735,
+            "precision": 0.747,
+            "f1": 0.498,
+            "tp": 313,
+            "picks": 419,
+            "truth": 838,
+            "threshold": 0.3361
+          },
+          "fdr": {
+            "recall": 0.2709,
+            "precision": 0.8346,
+            "f1": 0.409,
+            "tp": 227,
+            "picks": 272,
+            "truth": 838,
+            "threshold": 0.4119
+          },
+          "job": {
+            "recall": 0.2709,
+            "precision": 0.8346,
+            "f1": 0.409,
+            "tp": 227,
+            "picks": 272,
+            "truth": 838,
+            "threshold": 0.4119
+          },
+          "best": {
+            "recall": 0.5346,
+            "precision": 0.6266,
+            "f1": 0.5769,
+            "tp": 448,
+            "picks": 715,
+            "truth": 838,
+            "threshold": 0.2353
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 203,
+            "negatives": 0,
+            "held_back": 36,
+            "train_seconds": 221.6,
+            "steps": 1500
+          }
+        }
+      },
+      "positives_negatives": {
+        "after": {
+          "heldout": {
+            "recall": 0.6491,
+            "precision": 0.8653,
+            "f1": 0.7418,
+            "tp": 1086,
+            "picks": 1255,
+            "truth": 1673,
+            "threshold": 0.3145
+          },
+          "fdr": {
+            "recall": 0.6378,
+            "precision": 0.8717,
+            "f1": 0.7366,
+            "tp": 1067,
+            "picks": 1224,
+            "truth": 1673,
+            "threshold": 0.3224
+          },
+          "job": {
+            "recall": 0.6378,
+            "precision": 0.8717,
+            "f1": 0.7366,
+            "tp": 1067,
+            "picks": 1224,
+            "truth": 1673,
+            "threshold": 0.3224
+          },
+          "best": {
+            "recall": 0.7579,
+            "precision": 0.8066,
+            "f1": 0.7815,
+            "tp": 1268,
+            "picks": 1572,
+            "truth": 1673,
+            "threshold": 0.222
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 203,
+            "negatives": 61,
+            "held_back": 36,
+            "train_seconds": 210.4,
+            "steps": 1500
+          }
+        },
+        "on_reviewed": {
+          "heldout": {
+            "recall": 0.3616,
+            "precision": 0.8234,
+            "f1": 0.5025,
+            "tp": 303,
+            "picks": 368,
+            "truth": 838,
+            "threshold": 0.3145
+          },
+          "fdr": {
+            "recall": 0.3496,
+            "precision": 0.8277,
+            "f1": 0.4916,
+            "tp": 293,
+            "picks": 354,
+            "truth": 838,
+            "threshold": 0.3224
+          },
+          "job": {
+            "recall": 0.3496,
+            "precision": 0.8277,
+            "f1": 0.4916,
+            "tp": 293,
+            "picks": 354,
+            "truth": 838,
+            "threshold": 0.3224
+          },
+          "best": {
+            "recall": 0.5847,
+            "precision": 0.6005,
+            "f1": 0.5925,
+            "tp": 490,
+            "picks": 816,
+            "truth": 838,
+            "threshold": 0.1713
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 203,
+            "negatives": 61,
+            "held_back": 36,
+            "train_seconds": 210.4,
+            "steps": 1500
+          }
+        }
+      },
+      "gain_negatives": {
+        "heldout": 0.0001,
+        "best": 0.0051,
+        "fdr": 0.0585
+      }
+    },
+    {
+      "train": "TS_026",
+      "review": "TS_027",
+      "seed": 0,
+      "labels": 300,
+      "first": {},
+      "before": {
+        "heldout": {
+          "recall": 0.8727,
+          "precision": 0.292,
+          "f1": 0.4376,
+          "tp": 1460,
+          "picks": 5000,
+          "truth": 1673,
+          "threshold": 0.02
+        },
+        "fdr": {
+          "recall": 0.7651,
+          "precision": 0.6406,
+          "f1": 0.6974,
+          "tp": 1280,
+          "picks": 1998,
+          "truth": 1673,
+          "threshold": 0.1003
+        },
+        "job": {
+          "recall": 0.7651,
+          "precision": 0.6406,
+          "f1": 0.6974,
+          "tp": 1280,
+          "picks": 1998,
+          "truth": 1673,
+          "threshold": 0.1003
+        },
+        "best": {
+          "recall": 0.6952,
+          "precision": 0.7398,
+          "f1": 0.7168,
+          "tp": 1163,
+          "picks": 1572,
+          "truth": 1673,
+          "threshold": 0.1259
+        },
+        "candidates": 5000,
+        "training": {
+          "positives": 255,
+          "negatives": 0,
+          "held_back": 45,
+          "train_seconds": 209.5,
+          "steps": 1500
+        }
+      },
+      "review_oracle": {
+        "decisions": 300,
+        "accepted": 269,
+        "rejected": 31,
+        "candidates": 5000,
+        "lowest_score_decided": 0.2597,
+        "picks": 269
+      },
+      "positives": {
+        "after": {
+          "heldout": {
+            "recall": 0.2816,
+            "precision": 0.6921,
+            "f1": 0.4003,
+            "tp": 236,
+            "picks": 341,
+            "truth": 838,
+            "threshold": 0.3058
+          },
+          "fdr": {
+            "recall": 0.1217,
+            "precision": 0.7907,
+            "f1": 0.211,
+            "tp": 102,
+            "picks": 129,
+            "truth": 838,
+            "threshold": 0.401
+          },
+          "job": {
+            "recall": 0.1217,
+            "precision": 0.7907,
+            "f1": 0.211,
+            "tp": 102,
+            "picks": 129,
+            "truth": 838,
+            "threshold": 0.401
+          },
+          "best": {
+            "recall": 0.5883,
+            "precision": 0.4829,
+            "f1": 0.5304,
+            "tp": 493,
+            "picks": 1021,
+            "truth": 838,
+            "threshold": 0.1892
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 229,
+            "negatives": 0,
+            "held_back": 40,
+            "train_seconds": 210.0,
+            "steps": 1500
+          }
+        },
+        "on_reviewed": {
+          "heldout": {
+            "recall": 0.4728,
+            "precision": 0.8088,
+            "f1": 0.5968,
+            "tp": 791,
+            "picks": 978,
+            "truth": 1673,
+            "threshold": 0.3058
+          },
+          "fdr": {
+            "recall": 0.2756,
+            "precision": 0.8649,
+            "f1": 0.418,
+            "tp": 461,
+            "picks": 533,
+            "truth": 1673,
+            "threshold": 0.401
+          },
+          "job": {
+            "recall": 0.2756,
+            "precision": 0.8649,
+            "f1": 0.418,
+            "tp": 461,
+            "picks": 533,
+            "truth": 1673,
+            "threshold": 0.401
+          },
+          "best": {
+            "recall": 0.6659,
+            "precision": 0.706,
+            "f1": 0.6853,
+            "tp": 1114,
+            "picks": 1578,
+            "truth": 1673,
+            "threshold": 0.2224
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 229,
+            "negatives": 0,
+            "held_back": 40,
+            "train_seconds": 210.0,
+            "steps": 1500
+          }
+        }
+      },
+      "positives_negatives": {
+        "after": {
+          "heldout": {
+            "recall": 0.2184,
+            "precision": 0.7038,
+            "f1": 0.3333,
+            "tp": 183,
+            "picks": 260,
+            "truth": 838,
+            "threshold": 0.267
+          },
+          "fdr": {
+            "recall": 0.1492,
+            "precision": 0.7143,
+            "f1": 0.2468,
+            "tp": 125,
+            "picks": 175,
+            "truth": 838,
+            "threshold": 0.3081
+          },
+          "job": {
+            "recall": 0.1492,
+            "precision": 0.7143,
+            "f1": 0.2468,
+            "tp": 125,
+            "picks": 175,
+            "truth": 838,
+            "threshold": 0.3081
+          },
+          "best": {
+            "recall": 0.4988,
+            "precision": 0.4805,
+            "f1": 0.4895,
+            "tp": 418,
+            "picks": 870,
+            "truth": 838,
+            "threshold": 0.161
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 229,
+            "negatives": 31,
+            "held_back": 40,
+            "train_seconds": 210.9,
+            "steps": 1500
+          }
+        },
+        "on_reviewed": {
+          "heldout": {
+            "recall": 0.5027,
+            "precision": 0.8486,
+            "f1": 0.6314,
+            "tp": 841,
+            "picks": 991,
+            "truth": 1673,
+            "threshold": 0.267
+          },
+          "fdr": {
+            "recall": 0.4154,
+            "precision": 0.8854,
+            "f1": 0.5655,
+            "tp": 695,
+            "picks": 785,
+            "truth": 1673,
+            "threshold": 0.3081
+          },
+          "job": {
+            "recall": 0.4154,
+            "precision": 0.8854,
+            "f1": 0.5655,
+            "tp": 695,
+            "picks": 785,
+            "truth": 1673,
+            "threshold": 0.3081
+          },
+          "best": {
+            "recall": 0.6742,
+            "precision": 0.7387,
+            "f1": 0.705,
+            "tp": 1128,
+            "picks": 1527,
+            "truth": 1673,
+            "threshold": 0.185
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 229,
+            "negatives": 31,
+            "held_back": 40,
+            "train_seconds": 210.9,
+            "steps": 1500
+          }
+        }
+      },
+      "gain_negatives": {
+        "heldout": -0.067,
+        "best": -0.0409,
+        "fdr": 0.0358
+      }
+    },
+    {
+      "train": "TS_027",
+      "review": "TS_026",
+      "seed": 1,
+      "labels": 300,
+      "first": {},
+      "before": {
+        "heldout": {
+          "recall": 0.8592,
+          "precision": 0.1435,
+          "f1": 0.2459,
+          "tp": 720,
+          "picks": 5019,
+          "truth": 838,
+          "threshold": 0.02
+        },
+        "fdr": {
+          "recall": 0.1957,
+          "precision": 0.7523,
+          "f1": 0.3106,
+          "tp": 164,
+          "picks": 218,
+          "truth": 838,
+          "threshold": 0.1562
+        },
+        "job": {
+          "recall": 0.1957,
+          "precision": 0.7523,
+          "f1": 0.3106,
+          "tp": 164,
+          "picks": 218,
+          "truth": 838,
+          "threshold": 0.1562
+        },
+        "best": {
+          "recall": 0.5859,
+          "precision": 0.5057,
+          "f1": 0.5428,
+          "tp": 491,
+          "picks": 971,
+          "truth": 838,
+          "threshold": 0.0924
+        },
+        "candidates": 5019,
+        "training": {
+          "positives": 255,
+          "negatives": 0,
+          "held_back": 45,
+          "train_seconds": 204.6,
+          "steps": 1500
+        }
+      },
+      "review_oracle": {
+        "decisions": 300,
+        "accepted": 215,
+        "rejected": 85,
+        "candidates": 5019,
+        "lowest_score_decided": 0.1436,
+        "picks": 215
+      },
+      "positives": {
+        "after": {
+          "heldout": {
+            "recall": 0.8237,
+            "precision": 0.6606,
+            "f1": 0.7332,
+            "tp": 1378,
+            "picks": 2086,
+            "truth": 1673,
+            "threshold": 0.1405
+          },
+          "fdr": {
+            "recall": 0.4626,
+            "precision": 0.8856,
+            "f1": 0.6078,
+            "tp": 774,
+            "picks": 874,
+            "truth": 1673,
+            "threshold": 0.3897
+          },
+          "job": {
+            "recall": 0.4626,
+            "precision": 0.8856,
+            "f1": 0.6078,
+            "tp": 774,
+            "picks": 874,
+            "truth": 1673,
+            "threshold": 0.3897
+          },
+          "best": {
+            "recall": 0.7406,
+            "precision": 0.7882,
+            "f1": 0.7636,
+            "tp": 1239,
+            "picks": 1572,
+            "truth": 1673,
+            "threshold": 0.2269
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 183,
+            "negatives": 0,
+            "held_back": 32,
+            "train_seconds": 198.0,
+            "steps": 1500
+          }
+        },
+        "on_reviewed": {
+          "heldout": {
+            "recall": 0.6456,
+            "precision": 0.4861,
+            "f1": 0.5546,
+            "tp": 541,
+            "picks": 1113,
+            "truth": 838,
+            "threshold": 0.1405
+          },
+          "fdr": {
+            "recall": 0.2112,
+            "precision": 0.7832,
+            "f1": 0.3327,
+            "tp": 177,
+            "picks": 226,
+            "truth": 838,
+            "threshold": 0.3897
+          },
+          "job": {
+            "recall": 0.2112,
+            "precision": 0.7832,
+            "f1": 0.3327,
+            "tp": 177,
+            "picks": 226,
+            "truth": 838,
+            "threshold": 0.3897
+          },
+          "best": {
+            "recall": 0.5537,
+            "precision": 0.5686,
+            "f1": 0.5611,
+            "tp": 464,
+            "picks": 816,
+            "truth": 838,
+            "threshold": 0.19
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 183,
+            "negatives": 0,
+            "held_back": 32,
+            "train_seconds": 198.0,
+            "steps": 1500
+          }
+        }
+      },
+      "positives_negatives": {
+        "after": {
+          "heldout": {
+            "recall": 0.7896,
+            "precision": 0.7286,
+            "f1": 0.7579,
+            "tp": 1321,
+            "picks": 1813,
+            "truth": 1673,
+            "threshold": 0.1492
+          },
+          "fdr": {
+            "recall": 0.5356,
+            "precision": 0.8969,
+            "f1": 0.6707,
+            "tp": 896,
+            "picks": 999,
+            "truth": 1673,
+            "threshold": 0.3372
+          },
+          "job": {
+            "recall": 0.5356,
+            "precision": 0.8969,
+            "f1": 0.6707,
+            "tp": 896,
+            "picks": 999,
+            "truth": 1673,
+            "threshold": 0.3372
+          },
+          "best": {
+            "recall": 0.7484,
+            "precision": 0.7964,
+            "f1": 0.7716,
+            "tp": 1252,
+            "picks": 1572,
+            "truth": 1673,
+            "threshold": 0.1959
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 183,
+            "negatives": 85,
+            "held_back": 32,
+            "train_seconds": 200.9,
+            "steps": 1500
+          }
+        },
+        "on_reviewed": {
+          "heldout": {
+            "recall": 0.605,
+            "precision": 0.5608,
+            "f1": 0.5821,
+            "tp": 507,
+            "picks": 904,
+            "truth": 838,
+            "threshold": 0.1492
+          },
+          "fdr": {
+            "recall": 0.284,
+            "precision": 0.844,
+            "f1": 0.425,
+            "tp": 238,
+            "picks": 282,
+            "truth": 838,
+            "threshold": 0.3372
+          },
+          "job": {
+            "recall": 0.284,
+            "precision": 0.844,
+            "f1": 0.425,
+            "tp": 238,
+            "picks": 282,
+            "truth": 838,
+            "threshold": 0.3372
+          },
+          "best": {
+            "recall": 0.5656,
+            "precision": 0.6188,
+            "f1": 0.591,
+            "tp": 474,
+            "picks": 766,
+            "truth": 838,
+            "threshold": 0.1771
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 183,
+            "negatives": 85,
+            "held_back": 32,
+            "train_seconds": 200.9,
+            "steps": 1500
+          }
+        }
+      },
+      "gain_negatives": {
+        "heldout": 0.0247,
+        "best": 0.008,
+        "fdr": 0.0629
+      }
+    },
+    {
+      "train": "TS_027",
+      "review": "TS_026",
+      "seed": 2,
+      "labels": 300,
+      "first": {},
+      "before": {
+        "heldout": {
+          "recall": 0.8604,
+          "precision": 0.1437,
+          "f1": 0.2462,
+          "tp": 721,
+          "picks": 5019,
+          "truth": 838,
+          "threshold": 0.02
+        },
+        "fdr": {
+          "recall": 0.2816,
+          "precision": 0.7815,
+          "f1": 0.414,
+          "tp": 236,
+          "picks": 302,
+          "truth": 838,
+          "threshold": 0.1432
+        },
+        "job": {
+          "recall": 0.2816,
+          "precision": 0.7815,
+          "f1": 0.414,
+          "tp": 236,
+          "picks": 302,
+          "truth": 838,
+          "threshold": 0.1432
+        },
+        "best": {
+          "recall": 0.5322,
+          "precision": 0.5807,
+          "f1": 0.5554,
+          "tp": 446,
+          "picks": 768,
+          "truth": 838,
+          "threshold": 0.0983
+        },
+        "candidates": 5019,
+        "training": {
+          "positives": 255,
+          "negatives": 0,
+          "held_back": 45,
+          "train_seconds": 198.7,
+          "steps": 1500
+        }
+      },
+      "review_oracle": {
+        "decisions": 300,
+        "accepted": 234,
+        "rejected": 66,
+        "candidates": 5019,
+        "lowest_score_decided": 0.1433,
+        "picks": 234
+      },
+      "positives": {
+        "after": {
+          "heldout": {
+            "recall": 0.737,
+            "precision": 0.7789,
+            "f1": 0.7574,
+            "tp": 1233,
+            "picks": 1583,
+            "truth": 1673,
+            "threshold": 0.2847
+          },
+          "fdr": {
+            "recall": 0.4489,
+            "precision": 0.8877,
+            "f1": 0.5963,
+            "tp": 751,
+            "picks": 846,
+            "truth": 1673,
+            "threshold": 0.4675
+          },
+          "job": {
+            "recall": 0.4489,
+            "precision": 0.8877,
+            "f1": 0.5963,
+            "tp": 751,
+            "picks": 846,
+            "truth": 1673,
+            "threshold": 0.4675
+          },
+          "best": {
+            "recall": 0.7472,
+            "precision": 0.7707,
+            "f1": 0.7587,
+            "tp": 1250,
+            "picks": 1622,
+            "truth": 1673,
+            "threshold": 0.2765
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 199,
+            "negatives": 0,
+            "held_back": 35,
+            "train_seconds": 198.5,
+            "steps": 1500
+          }
+        },
+        "on_reviewed": {
+          "heldout": {
+            "recall": 0.4511,
+            "precision": 0.6136,
+            "f1": 0.5199,
+            "tp": 378,
+            "picks": 616,
+            "truth": 838,
+            "threshold": 0.2847
+          },
+          "fdr": {
+            "recall": 0.1766,
+            "precision": 0.7872,
+            "f1": 0.2885,
+            "tp": 148,
+            "picks": 188,
+            "truth": 838,
+            "threshold": 0.4675
+          },
+          "job": {
+            "recall": 0.1766,
+            "precision": 0.7872,
+            "f1": 0.2885,
+            "tp": 148,
+            "picks": 188,
+            "truth": 838,
+            "threshold": 0.4675
+          },
+          "best": {
+            "recall": 0.605,
+            "precision": 0.498,
+            "f1": 0.5463,
+            "tp": 507,
+            "picks": 1018,
+            "truth": 838,
+            "threshold": 0.1899
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 199,
+            "negatives": 0,
+            "held_back": 35,
+            "train_seconds": 198.5,
+            "steps": 1500
+          }
+        }
+      },
+      "positives_negatives": {
+        "after": {
+          "heldout": {
+            "recall": 0.7651,
+            "precision": 0.7767,
+            "f1": 0.7709,
+            "tp": 1280,
+            "picks": 1648,
+            "truth": 1673,
+            "threshold": 0.2157
+          },
+          "fdr": {
+            "recall": 0.5158,
+            "precision": 0.8934,
+            "f1": 0.654,
+            "tp": 863,
+            "picks": 966,
+            "truth": 1673,
+            "threshold": 0.3813
+          },
+          "job": {
+            "recall": 0.5158,
+            "precision": 0.8934,
+            "f1": 0.654,
+            "tp": 863,
+            "picks": 966,
+            "truth": 1673,
+            "threshold": 0.3813
+          },
+          "best": {
+            "recall": 0.7609,
+            "precision": 0.7848,
+            "f1": 0.7727,
+            "tp": 1273,
+            "picks": 1622,
+            "truth": 1673,
+            "threshold": 0.2209
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 199,
+            "negatives": 66,
+            "held_back": 35,
+            "train_seconds": 199.2,
+            "steps": 1500
+          }
+        },
+        "on_reviewed": {
+          "heldout": {
+            "recall": 0.4845,
+            "precision": 0.6527,
+            "f1": 0.5562,
+            "tp": 406,
+            "picks": 622,
+            "truth": 838,
+            "threshold": 0.2157
+          },
+          "fdr": {
+            "recall": 0.1897,
+            "precision": 0.8785,
+            "f1": 0.3121,
+            "tp": 159,
+            "picks": 181,
+            "truth": 838,
+            "threshold": 0.3813
+          },
+          "job": {
+            "recall": 0.1897,
+            "precision": 0.8785,
+            "f1": 0.3121,
+            "tp": 159,
+            "picks": 181,
+            "truth": 838,
+            "threshold": 0.3813
+          },
+          "best": {
+            "recall": 0.642,
+            "precision": 0.5285,
+            "f1": 0.5797,
+            "tp": 538,
+            "picks": 1018,
+            "truth": 838,
+            "threshold": 0.1464
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 199,
+            "negatives": 66,
+            "held_back": 35,
+            "train_seconds": 199.2,
+            "steps": 1500
+          }
+        }
+      },
+      "gain_negatives": {
+        "heldout": 0.0135,
+        "best": 0.014,
+        "fdr": 0.0577
+      }
+    },
+    {
+      "train": "TS_026",
+      "review": "TS_027",
+      "seed": 1,
+      "labels": 300,
+      "first": {},
+      "before": {
+        "heldout": {
+          "recall": 0.8948,
+          "precision": 0.2994,
+          "f1": 0.4487,
+          "tp": 1497,
+          "picks": 5000,
+          "truth": 1673,
+          "threshold": 0.02
+        },
+        "fdr": {
+          "recall": 0.8625,
+          "precision": 0.4679,
+          "f1": 0.6067,
+          "tp": 1443,
+          "picks": 3084,
+          "truth": 1673,
+          "threshold": 0.0649
+        },
+        "job": {
+          "recall": 0.8625,
+          "precision": 0.4679,
+          "f1": 0.6067,
+          "tp": 1443,
+          "picks": 3084,
+          "truth": 1673,
+          "threshold": 0.0649
+        },
+        "best": {
+          "recall": 0.7035,
+          "precision": 0.7487,
+          "f1": 0.7254,
+          "tp": 1177,
+          "picks": 1572,
+          "truth": 1673,
+          "threshold": 0.1206
+        },
+        "candidates": 5000,
+        "training": {
+          "positives": 255,
+          "negatives": 0,
+          "held_back": 45,
+          "train_seconds": 198.4,
+          "steps": 1500
+        }
+      },
+      "review_oracle": {
+        "decisions": 300,
+        "accepted": 260,
+        "rejected": 40,
+        "candidates": 5000,
+        "lowest_score_decided": 0.2286,
+        "picks": 260
+      },
+      "positives": {
+        "after": {
+          "heldout": {
+            "recall": 0.2411,
+            "precision": 0.7399,
+            "f1": 0.3636,
+            "tp": 202,
+            "picks": 273,
+            "truth": 838,
+            "threshold": 0.3349
+          },
+          "fdr": {
+            "recall": 0.2017,
+            "precision": 0.7717,
+            "f1": 0.3198,
+            "tp": 169,
+            "picks": 219,
+            "truth": 838,
+            "threshold": 0.3549
+          },
+          "job": {
+            "recall": 0.2017,
+            "precision": 0.7717,
+            "f1": 0.3198,
+            "tp": 169,
+            "picks": 219,
+            "truth": 838,
+            "threshold": 0.3549
+          },
+          "best": {
+            "recall": 0.5835,
+            "precision": 0.5621,
+            "f1": 0.5726,
+            "tp": 489,
+            "picks": 870,
+            "truth": 838,
+            "threshold": 0.1761
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 221,
+            "negatives": 0,
+            "held_back": 39,
+            "train_seconds": 198.7,
+            "steps": 1500
+          }
+        },
+        "on_reviewed": {
+          "heldout": {
+            "recall": 0.4585,
+            "precision": 0.8706,
+            "f1": 0.6006,
+            "tp": 767,
+            "picks": 881,
+            "truth": 1673,
+            "threshold": 0.3349
+          },
+          "fdr": {
+            "recall": 0.4178,
+            "precision": 0.8815,
+            "f1": 0.5669,
+            "tp": 699,
+            "picks": 793,
+            "truth": 1673,
+            "threshold": 0.3549
+          },
+          "job": {
+            "recall": 0.4178,
+            "precision": 0.8815,
+            "f1": 0.5669,
+            "tp": 699,
+            "picks": 793,
+            "truth": 1673,
+            "threshold": 0.3549
+          },
+          "best": {
+            "recall": 0.7053,
+            "precision": 0.7478,
+            "f1": 0.7259,
+            "tp": 1180,
+            "picks": 1578,
+            "truth": 1673,
+            "threshold": 0.2082
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 221,
+            "negatives": 0,
+            "held_back": 39,
+            "train_seconds": 198.7,
+            "steps": 1500
+          }
+        }
+      },
+      "positives_negatives": {
+        "after": {
+          "heldout": {
+            "recall": 0.2983,
+            "precision": 0.753,
+            "f1": 0.4274,
+            "tp": 250,
+            "picks": 332,
+            "truth": 838,
+            "threshold": 0.2334
+          },
+          "fdr": {
+            "recall": 0.2375,
+            "precision": 0.7625,
+            "f1": 0.3621,
+            "tp": 199,
+            "picks": 261,
+            "truth": 838,
+            "threshold": 0.2488
+          },
+          "job": {
+            "recall": 0.2375,
+            "precision": 0.7625,
+            "f1": 0.3621,
+            "tp": 199,
+            "picks": 261,
+            "truth": 838,
+            "threshold": 0.2488
+          },
+          "best": {
+            "recall": 0.5728,
+            "precision": 0.5517,
+            "f1": 0.5621,
+            "tp": 480,
+            "picks": 870,
+            "truth": 838,
+            "threshold": 0.1501
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 221,
+            "negatives": 40,
+            "held_back": 39,
+            "train_seconds": 199.4,
+            "steps": 1500
+          }
+        },
+        "on_reviewed": {
+          "heldout": {
+            "recall": 0.5445,
+            "precision": 0.8651,
+            "f1": 0.6684,
+            "tp": 911,
+            "picks": 1053,
+            "truth": 1673,
+            "threshold": 0.2334
+          },
+          "fdr": {
+            "recall": 0.4979,
+            "precision": 0.8704,
+            "f1": 0.6335,
+            "tp": 833,
+            "picks": 957,
+            "truth": 1673,
+            "threshold": 0.2488
+          },
+          "job": {
+            "recall": 0.4979,
+            "precision": 0.8704,
+            "f1": 0.6335,
+            "tp": 833,
+            "picks": 957,
+            "truth": 1673,
+            "threshold": 0.2488
+          },
+          "best": {
+            "recall": 0.7179,
+            "precision": 0.7611,
+            "f1": 0.7388,
+            "tp": 1201,
+            "picks": 1578,
+            "truth": 1673,
+            "threshold": 0.1663
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 221,
+            "negatives": 40,
+            "held_back": 39,
+            "train_seconds": 199.4,
+            "steps": 1500
+          }
+        }
+      },
+      "gain_negatives": {
+        "heldout": 0.0638,
+        "best": -0.0105,
+        "fdr": 0.0423
+      }
+    },
+    {
+      "train": "TS_026",
+      "review": "TS_027",
+      "seed": 2,
+      "labels": 300,
+      "first": {},
+      "before": {
+        "heldout": {
+          "recall": 0.8834,
+          "precision": 0.2956,
+          "f1": 0.443,
+          "tp": 1478,
+          "picks": 5000,
+          "truth": 1673,
+          "threshold": 0.02
+        },
+        "fdr": {
+          "recall": 0.6031,
+          "precision": 0.8436,
+          "f1": 0.7034,
+          "tp": 1009,
+          "picks": 1196,
+          "truth": 1673,
+          "threshold": 0.1348
+        },
+        "job": {
+          "recall": 0.6031,
+          "precision": 0.8436,
+          "f1": 0.7034,
+          "tp": 1009,
+          "picks": 1196,
+          "truth": 1673,
+          "threshold": 0.1348
+        },
+        "best": {
+          "recall": 0.7173,
+          "precision": 0.7634,
+          "f1": 0.7396,
+          "tp": 1200,
+          "picks": 1572,
+          "truth": 1673,
+          "threshold": 0.1095
+        },
+        "candidates": 5000,
+        "training": {
+          "positives": 255,
+          "negatives": 0,
+          "held_back": 45,
+          "train_seconds": 198.7,
+          "steps": 1500
+        }
+      },
+      "review_oracle": {
+        "decisions": 300,
+        "accepted": 284,
+        "rejected": 16,
+        "candidates": 5000,
+        "lowest_score_decided": 0.2153,
+        "picks": 284
+      },
+      "positives": {
+        "after": {
+          "heldout": {
+            "recall": 0.2005,
+            "precision": 0.7778,
+            "f1": 0.3188,
+            "tp": 168,
+            "picks": 216,
+            "truth": 838,
+            "threshold": 0.2359
+          },
+          "fdr": {
+            "recall": 0.1038,
+            "precision": 0.8131,
+            "f1": 0.1841,
+            "tp": 87,
+            "picks": 107,
+            "truth": 838,
+            "threshold": 0.2989
+          },
+          "job": {
+            "recall": 0.1038,
+            "precision": 0.8131,
+            "f1": 0.1841,
+            "tp": 87,
+            "picks": 107,
+            "truth": 838,
+            "threshold": 0.2989
+          },
+          "best": {
+            "recall": 0.5095,
+            "precision": 0.5214,
+            "f1": 0.5154,
+            "tp": 427,
+            "picks": 819,
+            "truth": 838,
+            "threshold": 0.1152
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 241,
+            "negatives": 0,
+            "held_back": 43,
+            "train_seconds": 198.4,
+            "steps": 1500
+          }
+        },
+        "on_reviewed": {
+          "heldout": {
+            "recall": 0.4399,
+            "precision": 0.8669,
+            "f1": 0.5837,
+            "tp": 736,
+            "picks": 849,
+            "truth": 1673,
+            "threshold": 0.2359
+          },
+          "fdr": {
+            "recall": 0.2875,
+            "precision": 0.8924,
+            "f1": 0.4349,
+            "tp": 481,
+            "picks": 539,
+            "truth": 1673,
+            "threshold": 0.2989
+          },
+          "job": {
+            "recall": 0.2875,
+            "precision": 0.8924,
+            "f1": 0.4349,
+            "tp": 481,
+            "picks": 539,
+            "truth": 1673,
+            "threshold": 0.2989
+          },
+          "best": {
+            "recall": 0.7298,
+            "precision": 0.7272,
+            "f1": 0.7285,
+            "tp": 1221,
+            "picks": 1679,
+            "truth": 1673,
+            "threshold": 0.1289
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 241,
+            "negatives": 0,
+            "held_back": 43,
+            "train_seconds": 198.4,
+            "steps": 1500
+          }
+        }
+      },
+      "positives_negatives": {
+        "after": {
+          "heldout": {
+            "recall": 0.1074,
+            "precision": 0.7965,
+            "f1": 0.1893,
+            "tp": 90,
+            "picks": 113,
+            "truth": 838,
+            "threshold": 0.3602
+          },
+          "fdr": {
+            "recall": 0.1348,
+            "precision": 0.8071,
+            "f1": 0.2311,
+            "tp": 113,
+            "picks": 140,
+            "truth": 838,
+            "threshold": 0.3363
+          },
+          "job": {
+            "recall": 0.1348,
+            "precision": 0.8071,
+            "f1": 0.2311,
+            "tp": 113,
+            "picks": 140,
+            "truth": 838,
+            "threshold": 0.3363
+          },
+          "best": {
+            "recall": 0.5215,
+            "precision": 0.569,
+            "f1": 0.5442,
+            "tp": 437,
+            "picks": 768,
+            "truth": 838,
+            "threshold": 0.1336
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 241,
+            "negatives": 16,
+            "held_back": 43,
+            "train_seconds": 200.1,
+            "steps": 1500
+          }
+        },
+        "on_reviewed": {
+          "heldout": {
+            "recall": 0.3676,
+            "precision": 0.9057,
+            "f1": 0.523,
+            "tp": 615,
+            "picks": 679,
+            "truth": 1673,
+            "threshold": 0.3602
+          },
+          "fdr": {
+            "recall": 0.4172,
+            "precision": 0.903,
+            "f1": 0.5707,
+            "tp": 698,
+            "picks": 773,
+            "truth": 1673,
+            "threshold": 0.3363
+          },
+          "job": {
+            "recall": 0.4172,
+            "precision": 0.903,
+            "f1": 0.5707,
+            "tp": 698,
+            "picks": 773,
+            "truth": 1673,
+            "threshold": 0.3363
+          },
+          "best": {
+            "recall": 0.7071,
+            "precision": 0.7747,
+            "f1": 0.7394,
+            "tp": 1183,
+            "picks": 1527,
+            "truth": 1673,
+            "threshold": 0.1598
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 241,
+            "negatives": 16,
+            "held_back": 43,
+            "train_seconds": 200.1,
+            "steps": 1500
+          }
+        }
+      },
+      "gain_negatives": {
+        "heldout": -0.1295,
+        "best": 0.0288,
+        "fdr": 0.047
+      }
+    }
+  ],
+  "d10": {
+    "TS_027->TS_026": {
+      "heldout": [
+        0.0001,
+        0.0247,
+        0.0135
+      ],
+      "best": [
+        0.0051,
+        0.008,
+        0.014
+      ],
+      "fdr": [
+        0.0585,
+        0.0629,
+        0.0577
+      ]
+    },
+    "TS_026->TS_027": {
+      "heldout": [
+        -0.067,
+        0.0638,
+        -0.1295
+      ],
+      "best": [
+        -0.0409,
+        -0.0105,
+        0.0288
+      ],
+      "fdr": [
+        0.0358,
+        0.0423,
+        0.047
+      ]
+    }
+  },
+  "d10_negatives_on": false,
+  "seconds": 2737.4,
+  "d10_best_rises": false,
+  "deposited_arm": {
+    "arguments": {
+      "what": "retrain",
+      "data": "e10988",
+      "star": "<private>",
+      "annotations": "<private>",
+      "apix": 13.48,
+      "spacing": 60.0,
+      "noise": 10.0,
+      "diameter": 280.0,
+      "seed": 0,
+      "extract_bin": 4.0,
+      "extract_box": 64,
+      "thickness_membrane": 90.0,
+      "near": 60.0,
+      "segment": "",
+      "pairs": "TS_027:TS_026,TS_026:TS_027",
+      "labels": 300,
+      "decisions": 300,
+      "within": 135.0,
+      "steps": 1500,
+      "seeds": "0,1,2",
+      "thickness": 3000.0,
+      "align": "engine=progressive",
+      "source": "deposited"
+    },
+    "tomograms": {
+      "apix": 13.48,
+      "source": "deposited IMOD tomograms (.rec), DeePiCt lists in their own frame",
+      "lists": {
+        "TS_026": {
+          "inside": 838,
+          "total": 838
+        },
+        "TS_027": {
+          "inside": 1673,
+          "total": 1673
+        }
+      },
+      "ribosomes": {
+        "TS_026": 838,
+        "TS_027": 1673
+      }
+    },
+    "runs": [
+      {
+        "train": "TS_026",
+        "review": "TS_027",
+        "seed": 0,
+        "labels": 300,
+        "first": {},
+        "before": {
+          "heldout": {
+            "recall": 0.9199,
+            "precision": 0.3078,
+            "f1": 0.4613,
+            "tp": 1539,
+            "picks": 5000,
+            "truth": 1673,
+            "threshold": 0.02
+          },
+          "fdr": {
+            "recall": 0.8918,
+            "precision": 0.6227,
+            "f1": 0.7333,
+            "tp": 1492,
+            "picks": 2396,
+            "truth": 1673,
+            "threshold": 0.0796
+          },
+          "job": {
+            "recall": 0.8918,
+            "precision": 0.6227,
+            "f1": 0.7333,
+            "tp": 1492,
+            "picks": 2396,
+            "truth": 1673,
+            "threshold": 0.0796
+          },
+          "best": {
+            "recall": 0.7944,
+            "precision": 0.8194,
+            "f1": 0.8067,
+            "tp": 1329,
+            "picks": 1622,
+            "truth": 1673,
+            "threshold": 0.134
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 255,
+            "negatives": 0,
+            "held_back": 45,
+            "train_seconds": 197.5,
+            "steps": 1500
+          }
+        },
+        "review_oracle": {
+          "decisions": 300,
+          "accepted": 286,
+          "rejected": 14,
+          "candidates": 5000,
+          "lowest_score_decided": 0.2785,
+          "picks": 286
+        },
+        "positives": {
+          "after": {
+            "heldout": {
+              "recall": 0.2936,
+              "precision": 0.8945,
+              "f1": 0.442,
+              "tp": 246,
+              "picks": 275,
+              "truth": 838,
+              "threshold": 0.3144
+            },
+            "fdr": {
+              "recall": 0.4403,
+              "precision": 0.8255,
+              "f1": 0.5743,
+              "tp": 369,
+              "picks": 447,
+              "truth": 838,
+              "threshold": 0.233
+            },
+            "job": {
+              "recall": 0.4403,
+              "precision": 0.8255,
+              "f1": 0.5743,
+              "tp": 369,
+              "picks": 447,
+              "truth": 838,
+              "threshold": 0.233
+            },
+            "best": {
+              "recall": 0.5883,
+              "precision": 0.6866,
+              "f1": 0.6337,
+              "tp": 493,
+              "picks": 718,
+              "truth": 838,
+              "threshold": 0.1621
+            },
+            "candidates": 5019,
+            "training": {
+              "positives": 243,
+              "negatives": 0,
+              "held_back": 43,
+              "train_seconds": 198.6,
+              "steps": 1500
+            }
+          },
+          "on_reviewed": {
+            "heldout": {
+              "recall": 0.3987,
+              "precision": 0.9075,
+              "f1": 0.554,
+              "tp": 667,
+              "picks": 735,
+              "truth": 1673,
+              "threshold": 0.3144
+            },
+            "fdr": {
+              "recall": 0.5457,
+              "precision": 0.8804,
+              "f1": 0.6738,
+              "tp": 913,
+              "picks": 1037,
+              "truth": 1673,
+              "threshold": 0.233
+            },
+            "job": {
+              "recall": 0.5457,
+              "precision": 0.8804,
+              "f1": 0.6738,
+              "tp": 913,
+              "picks": 1037,
+              "truth": 1673,
+              "threshold": 0.233
+            },
+            "best": {
+              "recall": 0.7227,
+              "precision": 0.7662,
+              "f1": 0.7438,
+              "tp": 1209,
+              "picks": 1578,
+              "truth": 1673,
+              "threshold": 0.1262
+            },
+            "candidates": 5019,
+            "training": {
+              "positives": 243,
+              "negatives": 0,
+              "held_back": 43,
+              "train_seconds": 198.6,
+              "steps": 1500
+            }
+          }
+        },
+        "positives_negatives": {
+          "after": {
+            "heldout": {
+              "recall": 0.3294,
+              "precision": 0.8875,
+              "f1": 0.4804,
+              "tp": 276,
+              "picks": 311,
+              "truth": 838,
+              "threshold": 0.2893
+            },
+            "fdr": {
+              "recall": 0.6933,
+              "precision": 0.7411,
+              "f1": 0.7164,
+              "tp": 581,
+              "picks": 784,
+              "truth": 838,
+              "threshold": 0.1429
+            },
+            "job": {
+              "recall": 0.6933,
+              "precision": 0.7411,
+              "f1": 0.7164,
+              "tp": 581,
+              "picks": 784,
+              "truth": 838,
+              "threshold": 0.1429
+            },
+            "best": {
+              "recall": 0.71,
+              "precision": 0.7265,
+              "f1": 0.7182,
+              "tp": 595,
+              "picks": 819,
+              "truth": 838,
+              "threshold": 0.1355
+            },
+            "candidates": 5019,
+            "training": {
+              "positives": 243,
+              "negatives": 14,
+              "held_back": 43,
+              "train_seconds": 198.0,
+              "steps": 1500
+            }
+          },
+          "on_reviewed": {
+            "heldout": {
+              "recall": 0.3676,
+              "precision": 0.9462,
+              "f1": 0.5295,
+              "tp": 615,
+              "picks": 650,
+              "truth": 1673,
+              "threshold": 0.2893
+            },
+            "fdr": {
+              "recall": 0.6981,
+              "precision": 0.8588,
+              "f1": 0.7702,
+              "tp": 1168,
+              "picks": 1360,
+              "truth": 1673,
+              "threshold": 0.1429
+            },
+            "job": {
+              "recall": 0.6981,
+              "precision": 0.8588,
+              "f1": 0.7702,
+              "tp": 1168,
+              "picks": 1360,
+              "truth": 1673,
+              "threshold": 0.1429
+            },
+            "best": {
+              "recall": 0.783,
+              "precision": 0.7802,
+              "f1": 0.7816,
+              "tp": 1310,
+              "picks": 1679,
+              "truth": 1673,
+              "threshold": 0.1004
+            },
+            "candidates": 5019,
+            "training": {
+              "positives": 243,
+              "negatives": 14,
+              "held_back": 43,
+              "train_seconds": 198.0,
+              "steps": 1500
+            }
+          }
+        },
+        "gain_negatives": {
+          "heldout": 0.0384,
+          "best": 0.0845,
+          "fdr": 0.1421
+        }
+      },
+      {
+        "train": "TS_026",
+        "review": "TS_027",
+        "seed": 1,
+        "labels": 300,
+        "first": {},
+        "before": {
+          "heldout": {
+            "recall": 0.9241,
+            "precision": 0.3092,
+            "f1": 0.4634,
+            "tp": 1546,
+            "picks": 5000,
+            "truth": 1673,
+            "threshold": 0.02
+          },
+          "fdr": {
+            "recall": 0.9139,
+            "precision": 0.4901,
+            "f1": 0.638,
+            "tp": 1529,
+            "picks": 3120,
+            "truth": 1673,
+            "threshold": 0.0552
+          },
+          "job": {
+            "recall": 0.9139,
+            "precision": 0.4901,
+            "f1": 0.638,
+            "tp": 1529,
+            "picks": 3120,
+            "truth": 1673,
+            "threshold": 0.0552
+          },
+          "best": {
+            "recall": 0.8279,
+            "precision": 0.8038,
+            "f1": 0.8157,
+            "tp": 1385,
+            "picks": 1723,
+            "truth": 1673,
+            "threshold": 0.1245
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 255,
+            "negatives": 0,
+            "held_back": 45,
+            "train_seconds": 82.1,
+            "steps": 1500
+          }
+        },
+        "review_oracle": {
+          "decisions": 300,
+          "accepted": 284,
+          "rejected": 16,
+          "candidates": 5000,
+          "lowest_score_decided": 0.2573,
+          "picks": 284
+        },
+        "positives": {
+          "after": {
+            "heldout": {
+              "recall": 0.2601,
+              "precision": 0.9083,
+              "f1": 0.4045,
+              "tp": 218,
+              "picks": 240,
+              "truth": 838,
+              "threshold": 0.3805
+            },
+            "fdr": {
+              "recall": 0.6193,
+              "precision": 0.7666,
+              "f1": 0.6851,
+              "tp": 519,
+              "picks": 677,
+              "truth": 838,
+              "threshold": 0.189
+            },
+            "job": {
+              "recall": 0.6193,
+              "precision": 0.7666,
+              "f1": 0.6851,
+              "tp": 519,
+              "picks": 677,
+              "truth": 838,
+              "threshold": 0.189
+            },
+            "best": {
+              "recall": 0.6623,
+              "precision": 0.7227,
+              "f1": 0.6912,
+              "tp": 555,
+              "picks": 768,
+              "truth": 838,
+              "threshold": 0.1692
+            },
+            "candidates": 5019,
+            "training": {
+              "positives": 241,
+              "negatives": 0,
+              "held_back": 43,
+              "train_seconds": 82.4,
+              "steps": 1500
+            }
+          },
+          "on_reviewed": {
+            "heldout": {
+              "recall": 0.3126,
+              "precision": 0.9273,
+              "f1": 0.4676,
+              "tp": 523,
+              "picks": 564,
+              "truth": 1673,
+              "threshold": 0.3805
+            },
+            "fdr": {
+              "recall": 0.6479,
+              "precision": 0.8529,
+              "f1": 0.7364,
+              "tp": 1084,
+              "picks": 1271,
+              "truth": 1673,
+              "threshold": 0.189
+            },
+            "job": {
+              "recall": 0.6479,
+              "precision": 0.8529,
+              "f1": 0.7364,
+              "tp": 1084,
+              "picks": 1271,
+              "truth": 1673,
+              "threshold": 0.189
+            },
+            "best": {
+              "recall": 0.7215,
+              "precision": 0.7904,
+              "f1": 0.7544,
+              "tp": 1207,
+              "picks": 1527,
+              "truth": 1673,
+              "threshold": 0.1421
+            },
+            "candidates": 5019,
+            "training": {
+              "positives": 241,
+              "negatives": 0,
+              "held_back": 43,
+              "train_seconds": 82.4,
+              "steps": 1500
+            }
+          }
+        },
+        "positives_negatives": {
+          "after": {
+            "heldout": {
+              "recall": 0.4141,
+              "precision": 0.8875,
+              "f1": 0.5647,
+              "tp": 347,
+              "picks": 391,
+              "truth": 838,
+              "threshold": 0.2434
+            },
+            "fdr": {
+              "recall": 0.7196,
+              "precision": 0.7336,
+              "f1": 0.7265,
+              "tp": 603,
+              "picks": 822,
+              "truth": 838,
+              "threshold": 0.1418
+            },
+            "job": {
+              "recall": 0.7196,
+              "precision": 0.7336,
+              "f1": 0.7265,
+              "tp": 603,
+              "picks": 822,
+              "truth": 838,
+              "threshold": 0.1418
+            },
+            "best": {
+              "recall": 0.7196,
+              "precision": 0.7363,
+              "f1": 0.7278,
+              "tp": 603,
+              "picks": 819,
+              "truth": 838,
+              "threshold": 0.1425
+            },
+            "candidates": 5019,
+            "training": {
+              "positives": 241,
+              "negatives": 16,
+              "held_back": 43,
+              "train_seconds": 82.2,
+              "steps": 1500
+            }
+          },
+          "on_reviewed": {
+            "heldout": {
+              "recall": 0.4118,
+              "precision": 0.9174,
+              "f1": 0.5685,
+              "tp": 689,
+              "picks": 751,
+              "truth": 1673,
+              "threshold": 0.2434
+            },
+            "fdr": {
+              "recall": 0.6844,
+              "precision": 0.8297,
+              "f1": 0.7501,
+              "tp": 1145,
+              "picks": 1380,
+              "truth": 1673,
+              "threshold": 0.1418
+            },
+            "job": {
+              "recall": 0.6844,
+              "precision": 0.8297,
+              "f1": 0.7501,
+              "tp": 1145,
+              "picks": 1380,
+              "truth": 1673,
+              "threshold": 0.1418
+            },
+            "best": {
+              "recall": 0.7089,
+              "precision": 0.803,
+              "f1": 0.753,
+              "tp": 1186,
+              "picks": 1477,
+              "truth": 1673,
+              "threshold": 0.1301
+            },
+            "candidates": 5019,
+            "training": {
+              "positives": 241,
+              "negatives": 16,
+              "held_back": 43,
+              "train_seconds": 82.2,
+              "steps": 1500
+            }
+          }
+        },
+        "gain_negatives": {
+          "heldout": 0.1602,
+          "best": 0.0366,
+          "fdr": 0.0414
+        }
+      },
+      {
+        "train": "TS_026",
+        "review": "TS_027",
+        "seed": 2,
+        "labels": 300,
+        "first": {},
+        "before": {
+          "heldout": {
+            "recall": 0.9247,
+            "precision": 0.3094,
+            "f1": 0.4637,
+            "tp": 1547,
+            "picks": 5000,
+            "truth": 1673,
+            "threshold": 0.02
+          },
+          "fdr": {
+            "recall": 0.9014,
+            "precision": 0.6088,
+            "f1": 0.7267,
+            "tp": 1508,
+            "picks": 2477,
+            "truth": 1673,
+            "threshold": 0.0859
+          },
+          "job": {
+            "recall": 0.9014,
+            "precision": 0.6088,
+            "f1": 0.7267,
+            "tp": 1508,
+            "picks": 2477,
+            "truth": 1673,
+            "threshold": 0.0859
+          },
+          "best": {
+            "recall": 0.8039,
+            "precision": 0.8292,
+            "f1": 0.8164,
+            "tp": 1345,
+            "picks": 1622,
+            "truth": 1673,
+            "threshold": 0.1446
+          },
+          "candidates": 5000,
+          "training": {
+            "positives": 255,
+            "negatives": 0,
+            "held_back": 45,
+            "train_seconds": 198.2,
+            "steps": 1500
+          }
+        },
+        "review_oracle": {
+          "decisions": 300,
+          "accepted": 287,
+          "rejected": 13,
+          "candidates": 5000,
+          "lowest_score_decided": 0.2601,
+          "picks": 287
+        },
+        "positives": {
+          "after": {
+            "heldout": {
+              "recall": 0.3055,
+              "precision": 0.9014,
+              "f1": 0.4563,
+              "tp": 256,
+              "picks": 284,
+              "truth": 838,
+              "threshold": 0.3307
+            },
+            "fdr": {
+              "recall": 0.5322,
+              "precision": 0.8109,
+              "f1": 0.6427,
+              "tp": 446,
+              "picks": 550,
+              "truth": 838,
+              "threshold": 0.2252
+            },
+            "job": {
+              "recall": 0.5322,
+              "precision": 0.8109,
+              "f1": 0.6427,
+              "tp": 446,
+              "picks": 550,
+              "truth": 838,
+              "threshold": 0.2252
+            },
+            "best": {
+              "recall": 0.7208,
+              "precision": 0.6943,
+              "f1": 0.7073,
+              "tp": 604,
+              "picks": 870,
+              "truth": 838,
+              "threshold": 0.1463
+            },
+            "candidates": 5019,
+            "training": {
+              "positives": 244,
+              "negatives": 0,
+              "held_back": 43,
+              "train_seconds": 198.7,
+              "steps": 1500
+            }
+          },
+          "on_reviewed": {
+            "heldout": {
+              "recall": 0.4035,
+              "precision": 0.9134,
+              "f1": 0.5597,
+              "tp": 675,
+              "picks": 739,
+              "truth": 1673,
+              "threshold": 0.3307
+            },
+            "fdr": {
+              "recall": 0.6079,
+              "precision": 0.8677,
+              "f1": 0.7149,
+              "tp": 1017,
+              "picks": 1172,
+              "truth": 1673,
+              "threshold": 0.2252
+            },
+            "job": {
+              "recall": 0.6079,
+              "precision": 0.8677,
+              "f1": 0.7149,
+              "tp": 1017,
+              "picks": 1172,
+              "truth": 1673,
+              "threshold": 0.2252
+            },
+            "best": {
+              "recall": 0.7567,
+              "precision": 0.754,
+              "f1": 0.7554,
+              "tp": 1266,
+              "picks": 1679,
+              "truth": 1673,
+              "threshold": 0.1317
+            },
+            "candidates": 5019,
+            "training": {
+              "positives": 244,
+              "negatives": 0,
+              "held_back": 43,
+              "train_seconds": 198.7,
+              "steps": 1500
+            }
+          }
+        },
+        "positives_negatives": {
+          "after": {
+            "heldout": {
+              "recall": 0.3831,
+              "precision": 0.8942,
+              "f1": 0.5363,
+              "tp": 321,
+              "picks": 359,
+              "truth": 838,
+              "threshold": 0.2935
+            },
+            "fdr": {
+              "recall": 0.722,
+              "precision": 0.746,
+              "f1": 0.7338,
+              "tp": 605,
+              "picks": 811,
+              "truth": 838,
+              "threshold": 0.1567
+            },
+            "job": {
+              "recall": 0.722,
+              "precision": 0.746,
+              "f1": 0.7338,
+              "tp": 605,
+              "picks": 811,
+              "truth": 838,
+              "threshold": 0.1567
+            },
+            "best": {
+              "recall": 0.753,
+              "precision": 0.7253,
+              "f1": 0.7389,
+              "tp": 631,
+              "picks": 870,
+              "truth": 838,
+              "threshold": 0.1454
+            },
+            "candidates": 5019,
+            "training": {
+              "positives": 244,
+              "negatives": 13,
+              "held_back": 43,
+              "train_seconds": 198.4,
+              "steps": 1500
+            }
+          },
+          "on_reviewed": {
+            "heldout": {
+              "recall": 0.358,
+              "precision": 0.9523,
+              "f1": 0.5204,
+              "tp": 599,
+              "picks": 629,
+              "truth": 1673,
+              "threshold": 0.2935
+            },
+            "fdr": {
+              "recall": 0.6617,
+              "precision": 0.8662,
+              "f1": 0.7503,
+              "tp": 1107,
+              "picks": 1278,
+              "truth": 1673,
+              "threshold": 0.1567
+            },
+            "job": {
+              "recall": 0.6617,
+              "precision": 0.8662,
+              "f1": 0.7503,
+              "tp": 1107,
+              "picks": 1278,
+              "truth": 1673,
+              "threshold": 0.1567
+            },
+            "best": {
+              "recall": 0.7346,
+              "precision": 0.8048,
+              "f1": 0.7681,
+              "tp": 1229,
+              "picks": 1527,
+              "truth": 1673,
+              "threshold": 0.1185
+            },
+            "candidates": 5019,
+            "training": {
+              "positives": 244,
+              "negatives": 13,
+              "held_back": 43,
+              "train_seconds": 198.4,
+              "steps": 1500
+            }
+          }
+        },
+        "gain_negatives": {
+          "heldout": 0.08,
+          "best": 0.0316,
+          "fdr": 0.0911
+        }
+      },
+      {
+        "train": "TS_027",
+        "review": "TS_026",
+        "seed": 0,
+        "labels": 300,
+        "first": {},
+        "before": {
+          "heldout": {
+            "recall": 0.9594,
+            "precision": 0.1602,
+            "f1": 0.2745,
+            "tp": 804,
+            "picks": 5019,
+            "truth": 838,
+            "threshold": 0.02
+          },
+          "fdr": {
+            "recall": 0.9141,
+            "precision": 0.5507,
+            "f1": 0.6873,
+            "tp": 766,
+            "picks": 1391,
+            "truth": 838,
+            "threshold": 0.0744
+          },
+          "job": {
+            "recall": 0.9141,
+            "precision": 0.5507,
+            "f1": 0.6873,
+            "tp": 766,
+            "picks": 1391,
+            "truth": 838,
+            "threshold": 0.0744
+          },
+          "best": {
+            "recall": 0.7733,
+            "precision": 0.8438,
+            "f1": 0.807,
+            "tp": 648,
+            "picks": 768,
+            "truth": 838,
+            "threshold": 0.1291
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 255,
+            "negatives": 0,
+            "held_back": 45,
+            "train_seconds": 198.6,
+            "steps": 1500
+          }
+        },
+        "review_oracle": {
+          "decisions": 300,
+          "accepted": 289,
+          "rejected": 11,
+          "candidates": 5019,
+          "lowest_score_decided": 0.1971,
+          "picks": 289
+        },
+        "positives": {
+          "after": {
+            "heldout": {
+              "recall": 0.4447,
+              "precision": 0.9265,
+              "f1": 0.601,
+              "tp": 744,
+              "picks": 803,
+              "truth": 1673,
+              "threshold": 0.3876
+            },
+            "fdr": {
+              "recall": 0.7603,
+              "precision": 0.8336,
+              "f1": 0.7952,
+              "tp": 1272,
+              "picks": 1526,
+              "truth": 1673,
+              "threshold": 0.1578
+            },
+            "job": {
+              "recall": 0.7603,
+              "precision": 0.8336,
+              "f1": 0.7952,
+              "tp": 1272,
+              "picks": 1526,
+              "truth": 1673,
+              "threshold": 0.1578
+            },
+            "best": {
+              "recall": 0.7729,
+              "precision": 0.8225,
+              "f1": 0.7969,
+              "tp": 1293,
+              "picks": 1572,
+              "truth": 1673,
+              "threshold": 0.1448
+            },
+            "candidates": 5000,
+            "training": {
+              "positives": 246,
+              "negatives": 0,
+              "held_back": 43,
+              "train_seconds": 197.6,
+              "steps": 1500
+            }
+          },
+          "on_reviewed": {
+            "heldout": {
+              "recall": 0.5203,
+              "precision": 0.9257,
+              "f1": 0.6662,
+              "tp": 436,
+              "picks": 471,
+              "truth": 838,
+              "threshold": 0.3876
+            },
+            "fdr": {
+              "recall": 0.7733,
+              "precision": 0.7491,
+              "f1": 0.761,
+              "tp": 648,
+              "picks": 865,
+              "truth": 838,
+              "threshold": 0.1578
+            },
+            "job": {
+              "recall": 0.7733,
+              "precision": 0.7491,
+              "f1": 0.761,
+              "tp": 648,
+              "picks": 865,
+              "truth": 838,
+              "threshold": 0.1578
+            },
+            "best": {
+              "recall": 0.7589,
+              "precision": 0.7794,
+              "f1": 0.769,
+              "tp": 636,
+              "picks": 816,
+              "truth": 838,
+              "threshold": 0.1749
+            },
+            "candidates": 5000,
+            "training": {
+              "positives": 246,
+              "negatives": 0,
+              "held_back": 43,
+              "train_seconds": 197.6,
+              "steps": 1500
+            }
+          }
+        },
+        "positives_negatives": {
+          "after": {
+            "heldout": {
+              "recall": 0.5547,
+              "precision": 0.8958,
+              "f1": 0.6851,
+              "tp": 928,
+              "picks": 1036,
+              "truth": 1673,
+              "threshold": 0.2671
+            },
+            "fdr": {
+              "recall": 0.7238,
+              "precision": 0.8421,
+              "f1": 0.7785,
+              "tp": 1211,
+              "picks": 1438,
+              "truth": 1673,
+              "threshold": 0.1428
+            },
+            "job": {
+              "recall": 0.7238,
+              "precision": 0.8421,
+              "f1": 0.7785,
+              "tp": 1211,
+              "picks": 1438,
+              "truth": 1673,
+              "threshold": 0.1428
+            },
+            "best": {
+              "recall": 0.7609,
+              "precision": 0.8098,
+              "f1": 0.7846,
+              "tp": 1273,
+              "picks": 1572,
+              "truth": 1673,
+              "threshold": 0.1147
+            },
+            "candidates": 5000,
+            "training": {
+              "positives": 246,
+              "negatives": 11,
+              "held_back": 43,
+              "train_seconds": 198.6,
+              "steps": 1500
+            }
+          },
+          "on_reviewed": {
+            "heldout": {
+              "recall": 0.5895,
+              "precision": 0.8933,
+              "f1": 0.7103,
+              "tp": 494,
+              "picks": 553,
+              "truth": 838,
+              "threshold": 0.2671
+            },
+            "fdr": {
+              "recall": 0.7327,
+              "precision": 0.7923,
+              "f1": 0.7613,
+              "tp": 614,
+              "picks": 775,
+              "truth": 838,
+              "threshold": 0.1428
+            },
+            "job": {
+              "recall": 0.7327,
+              "precision": 0.7923,
+              "f1": 0.7613,
+              "tp": 614,
+              "picks": 775,
+              "truth": 838,
+              "threshold": 0.1428
+            },
+            "best": {
+              "recall": 0.7291,
+              "precision": 0.7977,
+              "f1": 0.7618,
+              "tp": 611,
+              "picks": 766,
+              "truth": 838,
+              "threshold": 0.146
+            },
+            "candidates": 5000,
+            "training": {
+              "positives": 246,
+              "negatives": 11,
+              "held_back": 43,
+              "train_seconds": 198.6,
+              "steps": 1500
+            }
+          }
+        },
+        "gain_negatives": {
+          "heldout": 0.0841,
+          "best": -0.0123,
+          "fdr": -0.0167
+        }
+      },
+      {
+        "train": "TS_027",
+        "review": "TS_026",
+        "seed": 1,
+        "labels": 300,
+        "first": {},
+        "before": {
+          "heldout": {
+            "recall": 0.9642,
+            "precision": 0.161,
+            "f1": 0.2759,
+            "tp": 808,
+            "picks": 5019,
+            "truth": 838,
+            "threshold": 0.02
+          },
+          "fdr": {
+            "recall": 0.8914,
+            "precision": 0.6374,
+            "f1": 0.7433,
+            "tp": 747,
+            "picks": 1172,
+            "truth": 838,
+            "threshold": 0.0948
+          },
+          "job": {
+            "recall": 0.8914,
+            "precision": 0.6374,
+            "f1": 0.7433,
+            "tp": 747,
+            "picks": 1172,
+            "truth": 838,
+            "threshold": 0.0948
+          },
+          "best": {
+            "recall": 0.7852,
+            "precision": 0.8034,
+            "f1": 0.7942,
+            "tp": 658,
+            "picks": 819,
+            "truth": 838,
+            "threshold": 0.1276
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 255,
+            "negatives": 0,
+            "held_back": 45,
+            "train_seconds": 82.2,
+            "steps": 1500
+          }
+        },
+        "review_oracle": {
+          "decisions": 300,
+          "accepted": 291,
+          "rejected": 9,
+          "candidates": 5019,
+          "lowest_score_decided": 0.1863,
+          "picks": 291
+        },
+        "positives": {
+          "after": {
+            "heldout": {
+              "recall": 0.416,
+              "precision": 0.9134,
+              "f1": 0.5717,
+              "tp": 696,
+              "picks": 762,
+              "truth": 1673,
+              "threshold": 0.4137
+            },
+            "fdr": {
+              "recall": 0.7406,
+              "precision": 0.8119,
+              "f1": 0.7746,
+              "tp": 1239,
+              "picks": 1526,
+              "truth": 1673,
+              "threshold": 0.1453
+            },
+            "job": {
+              "recall": 0.7406,
+              "precision": 0.8119,
+              "f1": 0.7746,
+              "tp": 1239,
+              "picks": 1526,
+              "truth": 1673,
+              "threshold": 0.1453
+            },
+            "best": {
+              "recall": 0.7932,
+              "precision": 0.7702,
+              "f1": 0.7815,
+              "tp": 1327,
+              "picks": 1723,
+              "truth": 1673,
+              "threshold": 0.1057
+            },
+            "candidates": 5000,
+            "training": {
+              "positives": 247,
+              "negatives": 0,
+              "held_back": 44,
+              "train_seconds": 81.6,
+              "steps": 1500
+            }
+          },
+          "on_reviewed": {
+            "heldout": {
+              "recall": 0.4368,
+              "precision": 0.915,
+              "f1": 0.5913,
+              "tp": 366,
+              "picks": 400,
+              "truth": 838,
+              "threshold": 0.4137
+            },
+            "fdr": {
+              "recall": 0.7363,
+              "precision": 0.7276,
+              "f1": 0.7319,
+              "tp": 617,
+              "picks": 848,
+              "truth": 838,
+              "threshold": 0.1453
+            },
+            "job": {
+              "recall": 0.7363,
+              "precision": 0.7276,
+              "f1": 0.7319,
+              "tp": 617,
+              "picks": 848,
+              "truth": 838,
+              "threshold": 0.1453
+            },
+            "best": {
+              "recall": 0.7041,
+              "precision": 0.7702,
+              "f1": 0.7357,
+              "tp": 590,
+              "picks": 766,
+              "truth": 838,
+              "threshold": 0.1768
+            },
+            "candidates": 5000,
+            "training": {
+              "positives": 247,
+              "negatives": 0,
+              "held_back": 44,
+              "train_seconds": 81.6,
+              "steps": 1500
+            }
+          }
+        },
+        "positives_negatives": {
+          "after": {
+            "heldout": {
+              "recall": 0.4961,
+              "precision": 0.9012,
+              "f1": 0.6399,
+              "tp": 830,
+              "picks": 921,
+              "truth": 1673,
+              "threshold": 0.3048
+            },
+            "fdr": {
+              "recall": 0.7095,
+              "precision": 0.8147,
+              "f1": 0.7585,
+              "tp": 1187,
+              "picks": 1457,
+              "truth": 1673,
+              "threshold": 0.1392
+            },
+            "job": {
+              "recall": 0.7095,
+              "precision": 0.8147,
+              "f1": 0.7585,
+              "tp": 1187,
+              "picks": 1457,
+              "truth": 1673,
+              "threshold": 0.1392
+            },
+            "best": {
+              "recall": 0.7388,
+              "precision": 0.7863,
+              "f1": 0.7618,
+              "tp": 1236,
+              "picks": 1572,
+              "truth": 1673,
+              "threshold": 0.114
+            },
+            "candidates": 5000,
+            "training": {
+              "positives": 247,
+              "negatives": 9,
+              "held_back": 44,
+              "train_seconds": 82.5,
+              "steps": 1500
+            }
+          },
+          "on_reviewed": {
+            "heldout": {
+              "recall": 0.494,
+              "precision": 0.9159,
+              "f1": 0.6419,
+              "tp": 414,
+              "picks": 452,
+              "truth": 838,
+              "threshold": 0.3048
+            },
+            "fdr": {
+              "recall": 0.716,
+              "precision": 0.7528,
+              "f1": 0.7339,
+              "tp": 600,
+              "picks": 797,
+              "truth": 838,
+              "threshold": 0.1392
+            },
+            "job": {
+              "recall": 0.716,
+              "precision": 0.7528,
+              "f1": 0.7339,
+              "tp": 600,
+              "picks": 797,
+              "truth": 838,
+              "threshold": 0.1392
+            },
+            "best": {
+              "recall": 0.685,
+              "precision": 0.8028,
+              "f1": 0.7392,
+              "tp": 574,
+              "picks": 715,
+              "truth": 838,
+              "threshold": 0.1677
+            },
+            "candidates": 5000,
+            "training": {
+              "positives": 247,
+              "negatives": 9,
+              "held_back": 44,
+              "train_seconds": 82.5,
+              "steps": 1500
+            }
+          }
+        },
+        "gain_negatives": {
+          "heldout": 0.0682,
+          "best": -0.0197,
+          "fdr": -0.0161
+        }
+      },
+      {
+        "train": "TS_027",
+        "review": "TS_026",
+        "seed": 2,
+        "labels": 300,
+        "first": {},
+        "before": {
+          "heldout": {
+            "recall": 0.9547,
+            "precision": 0.1594,
+            "f1": 0.2732,
+            "tp": 800,
+            "picks": 5019,
+            "truth": 838,
+            "threshold": 0.02
+          },
+          "fdr": {
+            "recall": 0.8126,
+            "precision": 0.7678,
+            "f1": 0.7896,
+            "tp": 681,
+            "picks": 887,
+            "truth": 838,
+            "threshold": 0.1105
+          },
+          "job": {
+            "recall": 0.8126,
+            "precision": 0.7678,
+            "f1": 0.7896,
+            "tp": 681,
+            "picks": 887,
+            "truth": 838,
+            "threshold": 0.1105
+          },
+          "best": {
+            "recall": 0.8079,
+            "precision": 0.7782,
+            "f1": 0.7927,
+            "tp": 677,
+            "picks": 870,
+            "truth": 838,
+            "threshold": 0.1128
+          },
+          "candidates": 5019,
+          "training": {
+            "positives": 255,
+            "negatives": 0,
+            "held_back": 45,
+            "train_seconds": 199.2,
+            "steps": 1500
+          }
+        },
+        "review_oracle": {
+          "decisions": 300,
+          "accepted": 287,
+          "rejected": 13,
+          "candidates": 5019,
+          "lowest_score_decided": 0.1952,
+          "picks": 287
+        },
+        "positives": {
+          "after": {
+            "heldout": {
+              "recall": 0.5397,
+              "precision": 0.8941,
+              "f1": 0.6731,
+              "tp": 903,
+              "picks": 1010,
+              "truth": 1673,
+              "threshold": 0.2913
+            },
+            "fdr": {
+              "recall": 0.6772,
+              "precision": 0.8616,
+              "f1": 0.7584,
+              "tp": 1133,
+              "picks": 1315,
+              "truth": 1673,
+              "threshold": 0.1927
+            },
+            "job": {
+              "recall": 0.6772,
+              "precision": 0.8616,
+              "f1": 0.7584,
+              "tp": 1133,
+              "picks": 1315,
+              "truth": 1673,
+              "threshold": 0.1927
+            },
+            "best": {
+              "recall": 0.7591,
+              "precision": 0.783,
+              "f1": 0.7709,
+              "tp": 1270,
+              "picks": 1622,
+              "truth": 1673,
+              "threshold": 0.1215
+            },
+            "candidates": 5000,
+            "training": {
+              "positives": 244,
+              "negatives": 0,
+              "held_back": 43,
+              "train_seconds": 198.3,
+              "steps": 1500
+            }
+          },
+          "on_reviewed": {
+            "heldout": {
+              "recall": 0.5525,
+              "precision": 0.8973,
+              "f1": 0.6839,
+              "tp": 463,
+              "picks": 516,
+              "truth": 838,
+              "threshold": 0.2913
+            },
+            "fdr": {
+              "recall": 0.6599,
+              "precision": 0.8038,
+              "f1": 0.7248,
+              "tp": 553,
+              "picks": 688,
+              "truth": 838,
+              "threshold": 0.1927
+            },
+            "job": {
+              "recall": 0.6599,
+              "precision": 0.8038,
+              "f1": 0.7248,
+              "tp": 553,
+              "picks": 688,
+              "truth": 838,
+              "threshold": 0.1927
+            },
+            "best": {
+              "recall": 0.6993,
+              "precision": 0.765,
+              "f1": 0.7307,
+              "tp": 586,
+              "picks": 766,
+              "truth": 838,
+              "threshold": 0.1644
+            },
+            "candidates": 5000,
+            "training": {
+              "positives": 244,
+              "negatives": 0,
+              "held_back": 43,
+              "train_seconds": 198.3,
+              "steps": 1500
+            }
+          }
+        },
+        "positives_negatives": {
+          "after": {
+            "heldout": {
+              "recall": 0.4866,
+              "precision": 0.8994,
+              "f1": 0.6315,
+              "tp": 814,
+              "picks": 905,
+              "truth": 1673,
+              "threshold": 0.2895
+            },
+            "fdr": {
+              "recall": 0.6593,
+              "precision": 0.8796,
+              "f1": 0.7537,
+              "tp": 1103,
+              "picks": 1254,
+              "truth": 1673,
+              "threshold": 0.1617
+            },
+            "job": {
+              "recall": 0.6593,
+              "precision": 0.8796,
+              "f1": 0.7537,
+              "tp": 1103,
+              "picks": 1254,
+              "truth": 1673,
+              "threshold": 0.1617
+            },
+            "best": {
+              "recall": 0.7304,
+              "precision": 0.8307,
+              "f1": 0.7774,
+              "tp": 1222,
+              "picks": 1471,
+              "truth": 1673,
+              "threshold": 0.1122
+            },
+            "candidates": 5000,
+            "training": {
+              "positives": 244,
+              "negatives": 13,
+              "held_back": 43,
+              "train_seconds": 199.1,
+              "steps": 1500
+            }
+          },
+          "on_reviewed": {
+            "heldout": {
+              "recall": 0.5453,
+              "precision": 0.914,
+              "f1": 0.6831,
+              "tp": 457,
+              "picks": 500,
+              "truth": 838,
+              "threshold": 0.2895
+            },
+            "fdr": {
+              "recall": 0.6802,
+              "precision": 0.8261,
+              "f1": 0.7461,
+              "tp": 570,
+              "picks": 690,
+              "truth": 838,
+              "threshold": 0.1617
+            },
+            "job": {
+              "recall": 0.6802,
+              "precision": 0.8261,
+              "f1": 0.7461,
+              "tp": 570,
+              "picks": 690,
+              "truth": 838,
+              "threshold": 0.1617
+            },
+            "best": {
+              "recall": 0.6945,
+              "precision": 0.814,
+              "f1": 0.7495,
+              "tp": 582,
+              "picks": 715,
+              "truth": 838,
+              "threshold": 0.1533
+            },
+            "candidates": 5000,
+            "training": {
+              "positives": 244,
+              "negatives": 13,
+              "held_back": 43,
+              "train_seconds": 199.1,
+              "steps": 1500
+            }
+          }
+        },
+        "gain_negatives": {
+          "heldout": -0.0416,
+          "best": 0.0065,
+          "fdr": -0.0047
+        }
+      }
+    ],
+    "d10": {
+      "TS_026->TS_027": {
+        "heldout": [
+          0.0384,
+          0.1602,
+          0.08
+        ],
+        "best": [
+          0.0845,
+          0.0366,
+          0.0316
+        ],
+        "fdr": [
+          0.1421,
+          0.0414,
+          0.0911
+        ]
+      },
+      "TS_027->TS_026": {
+        "heldout": [
+          0.0841,
+          0.0682,
+          -0.0416
+        ],
+        "best": [
+          -0.0123,
+          -0.0197,
+          0.0065
+        ],
+        "fdr": [
+          -0.0167,
+          -0.0161,
+          -0.0047
+        ]
+      }
+    },
+    "d10_negatives_on": false,
+    "d10_best_rises": false,
+    "seconds_per_seed": [
+      1831.0,
+      795.2,
+      1833.6
+    ],
+    "d10_means": {
+      "TS_026->TS_027": {
+        "heldout": 0.0929,
+        "best": 0.0509,
+        "fdr": 0.0915
+      },
+      "TS_027->TS_026": {
+        "heldout": 0.0369,
+        "best": -0.0085,
+        "fdr": -0.0125
+      }
+    }
+  },
+  "d10_means": {
+    "TS_027->TS_026": {
+      "heldout": 0.0128,
+      "best": 0.009,
+      "fdr": 0.0597
+    },
+    "TS_026->TS_027": {
+      "heldout": -0.0442,
+      "best": -0.0075,
+      "fdr": 0.0417
+    }
+  },
+  "d10_reading": "D10 is read per seed: every seed must gain >= 0.02 in both directions. Deposited arm means pass at the held-out threshold (+0.037 / +0.093) but best F1 falls in 027->026 (-0.008) and one seed is negative (-0.042): negatives stay off."
+}

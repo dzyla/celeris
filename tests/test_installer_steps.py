@@ -45,7 +45,8 @@ def _source(tmp_path):
 
 
 CUDA = Build("cuda", "cu128", True, "")
-REL_CON = os.path.join("env", "torch-constraint.txt")     # (the constraint as uv gets it: relative to the prefix, the runner's folder)
+REL_CON = os.path.join("env", "constraints.txt")     # (as uv gets them: relative to the prefix, the runner's folder)
+PIP_CON = os.path.join("env", "torch-constraint.txt")     # (PyTorch's alone, named in pip.conf / pip.ini)
 APPLE = Build("mps", None, True, "")
 
 
@@ -155,7 +156,7 @@ def test_no_constraint_path_is_split_at_a_space(tmp_path):
     text = open(os.path.join(prefix, "env", "pip.ini" if os.name == "nt" else "pip.conf"), encoding="utf-8").read()
     url = text.split("constraint = ")[1].rstrip("\n")
     assert " " not in url and url.isascii()
-    assert os.path.samefile(urllib.request.url2pathname(urllib.parse.urlsplit(url).path), os.path.join(prefix, REL_CON))
+    assert os.path.samefile(urllib.request.url2pathname(urllib.parse.urlsplit(url).path), os.path.join(prefix, PIP_CON))
 
 
 def test_constraint_file_written_and_named_in_pip_conf(tmp_path):
@@ -492,6 +493,9 @@ class TorchRunner(FakeRunner):
         if installer._TORCH_IMPORT in cmd:
             self.calls.append((step, list(cmd)))
             return (self.installed or "Traceback ...\nModuleNotFoundError: No module named 'torch'") + "\n"
+        if installer._TORCH_BUILD in cmd:                     # (before an install)
+            self.calls.append((step, list(cmd)))
+            return (self.installed or "Traceback ...\nPackageNotFoundError: torch") + "\n"
         return super().output(cmd, step, check, timeout)
 
 

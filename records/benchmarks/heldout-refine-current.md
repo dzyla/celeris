@@ -99,6 +99,8 @@ None of the nine sets is held-out for the released defaults.
    runs record their environment in their run logs: Python 3.12.15, PyTorch 2.14.1 (CUDA 13.0). The new runs use
    Python 3.12.13, PyTorch 2.12.0 (CUDA 13.0), as stated. The import of every set and the loader's storage (int8
    spectra with per-shell scales, the same size in host memory) read the same in both run logs.
+2. (2026-12-29, after all results) E1 amendment 13: 10722's cryoSPARC NU with the deposited optics terms converted,
+   scored in this study's mask and placement; section 3.
 
 ## 2. Results
 
@@ -363,3 +365,81 @@ development (sir, rnap0):
 - Celeris vs RELION best configured: rule 1 Celeris ahead 1, RELION best configured ahead 1; rule 2 Celeris ahead 1, within the floor 1
 
 Control (earlier maps rescored against the RELION-mask addendum's record): 276 band-1 values; largest difference 0.0220; 22 above 0.002: fas RELION seed 1 docked once -0.0040; fas RELION seed 1 per map -0.0108; fas RELION seed 2 docked once -0.0039; fas RELION seed 2 per map -0.0092; fas RELION seed 3 docked once -0.0041; fas cryoSPARC seed 1 docked once +0.0023; fas cryoSPARC seed 1 per map -0.0080; fas cryoSPARC seed 2 docked once +0.0032; fas cryoSPARC seed 3 per map +0.0200; fas Celeris seed 1 docked once -0.0035; fas Celeris seed 3 docked once -0.0034; fas Celeris seed 2 docked once -0.0035; fas RELION mask Blush seed 1 docked once -0.0030; fas RELION mask Blush seed 1 per map -0.0163; fas RELION mask Blush seed 2 docked once -0.0031; fas RELION mask Blush seed 2 per map +0.0220; fas RELION mask seed 1 docked once -0.0036; fas RELION mask Blush seed 3 docked once -0.0030; fas RELION mask seed 2 docked once -0.0036; fas RELION mask seed 2 per map +0.0154; fas RELION mask seed 3 docked once -0.0037; fas RELION mask seed 3 per map +0.0094
+
+## 3. E1 amendment 13 (2026-12-29): 10722 cryoSPARC with the deposited optics converted
+
+Written after the results. E1 amendment 8 tabled cryoSPARC NU on 10722 but did not read it: cryoSPARC's Import
+Particles left the deposited optics terms at their defaults, while Celeris (ImportParticles) and RELION read them from
+the .star. Amendment 8's list of those fields (anisomag, tilt_A, trefoil_A, tetra_A) missed the even terms' isotropic
+s^4 part, which lowers the effective Cs from the deposited 2.7 mm to 0.3675 mm, and their s^2 and constant parts (a
+defocus and phase change). E1's cryoSPARC run therefore also refined with a wrong effective Cs (2.7 mm) and defocus.
+This arm was planned and run on 2026-12-28/29, after every E1, addendum and rc-044 result had been seen, so that
+cryoSPARC gets the same inputs as Celeris and RELION on this set; nothing else in the protocol changes. Data:
+records/data/heldout-cnga1-cs-optics-044.json (conversion, jobs, fits, scores, check points, control, verdicts).
+
+### Conversion
+
+The deposited optics group (300 kV, Cs 2.7 mm, 0.844 A/px) carries a magnification matrix, a beam tilt of
+(-0.134, 0.245) mrad and odd and even Zernike terms up to fourth order. Their model (Zivanov, Nakane & Scheres 2020,
+IUCrJ 7:253, doi:10.1107/S2052252520000081): the CTF phase is evaluated at q = M k (M the magnification matrix), with
+defocus, Cs and the Zernike sums at q, frequencies in 1/A and unnormalised radial polynomials; the beam tilt tau adds
+the axial coma -2 pi Cs lambda^2 |q|^2 (tau . q). Celeris's reader (celeris/optics.py: relion_import,
+even_from_relion, odd_from_relion, add_defocus) reads the terms the same way. cryoSPARC's particle fields are written
+by our own black-box measured model of them (celeris/optics.py, the comment above `CS_OPTICS` and
+`relion_row_from_cryosparc`; scripts/cryosparc_optics_blackbox.py, scripts/cryosparc_anisomag_blackbox.py, record
+records/data/cryosparc-anisomag-blackbox.json): tilt_A the coma = Cs x tilt, trefoil_A the threefold astigmatism with
+1/3, cs_mm the whole spherical aberration, tetra_A the star aberration pair (S3) then the fourfold astigmatism pair
+(A3) with 1/4, anisomag = M - I with the projection and the CTF at q = M k. Each term was written into J82's particles
+(every other field unchanged) and compared with cryoSPARC's own measurements on these data: its Global CTF Refinement
+(GCR: J410 against E1's map, J413 / J414 against J412's) and NU maps.
+
+| Deposited term | cryoSPARC field | Written (E1) | Measured in cryoSPARC on these data |
+|---|---|---|---|
+| Cs and the isotropic s^4 even term (6 z(4,0) = -279.6 rad A^4 against the Cs term (pi/2) Cs lambda^3 = 323.6 rad A^4) | cs_mm | 0.3675 mm (2.7) | NU on the set with Cs, magnification and defocus converted (J412): half-map FSC 0.143 2.86 A, as Celeris's E1 maps (E1 cryoSPARC 3.24 A); the GCR even fits print a Cs of 0.357 / 0.349 mm (not applied) |
+| magnification matrix | anisomag (M - I) | 0.018467, -0.00554, -0.00566, 0.000001 (0) | J410, fitted from zero: axis -15.7 deg (deposited -15.65 deg), off-diagonal signs as deposited, 70 % of the size after 2 iterations |
+| s^2 parts of the even terms | df1_A, df2_A, df_angle_rad of each particle | mean -74.6 A, astigmatism cos 2t -27.8 A, sin 2t +27.5 A (unchanged) | J412, as above |
+| constant of the even terms (+0.053 rad of the phase) | phase_shift_rad | -0.053 rad (0) | GCR even fits: -0.055 rad (J413, J414; not applied) |
+| beam tilt (coma; Z(3,+-1) = 0) | tilt_A | -Cs tau = (3626, -6620) A (0) | units: cryoSPARC's printed Tilt (A) over Tilt (rad) is the particles' Cs (J410: about 27,000 A per mrad, Cs 2.7 mm); sign: y component negative in every fit. Converged fit (J414, 3 iterations): (905, -4576) A, 0.62 of the length, 17.5 deg away |
+| trefoil Z(3,+-3) | trefoil_A (cos 3t, sin 3t) | 3 x coefficient / (2 pi lambda^2) = (4495, 5916) A (0) | J414: (3614, 4730) A, 0.80 of the length, direction within 0.2 deg (in 3t); a factor 1 is excluded (the fits are 2.4-2.6 x its length: J410 2.61 / 2.44, J413 2.41, J414 2.40); the factor 3 is our measured model's |
+| anisotropic s^4 even terms Z(4,+-2), Z(4,+-4) | tetra_A (S3 cos 2t, sin 2t; A3 cos 4t, sin 4t) | (296284, 114138, 191042, 75702) A (0) | J414: (73023, 16634, -54213, 24941) A: S3 pair 0.24 of the length, 8 deg away (in 2t); A3 pair 0.29, 134 deg away (in 4t) |
+| Z(1,+-1) | - | not written | a shift of 0.02-0.07 A, absorbed by the particle shifts |
+
+cryoSPARC's own converged fits of the odd and anisotropic s^4 terms are shorter than the deposited values: the coma 0.62
+of the deposited length and 17.5 deg away, the trefoil 0.80 at the same direction, the S3 and A3 pairs 0.24 and 0.29.
+The coma difference is a phase of 0.24 rad at 3.25 A and 0.47 rad at 2.6 A; the written tetra terms are 0.14-0.33 rad
+(S3) and 0.02-0.05 rad (A3) in band 1 (3.25-2.6 A). The deposited values are written, as they are the inputs Celeris
+and RELION used; the fits may be biased low, and the two are not chosen between by the held-out score.
+
+### Runs and scoring
+
+- J421 (J82 with every term above) -> NU (nonuniform_refine_new; J422 / J423 / J424) at its defaults except refine_symmetry C4
+  and random_seed 1 / 2 / 3, from J83's volume (E1's start map), as E1's arm; half maps taken as E1's driver takes
+  them. cryoSPARC v5.0.6, one run at a time on an RTX PRO 4000 Blackwell shared with other work, so run times are not
+  compared. The convention checks (J410-J414) are listed in the data file; a first build without the constant phase
+  (J415) and its NU seed 1 (J416, stopped after 3 min) are not results.
+- Check points on the way, not the arm: J412 (Cs, magnification and defocus converted; seed 1) and arm (a), the arm's
+  terms with tetra_A at zero (J417; NU J418 / J419 / J420), run before the tetra layout was taken from our measured model.
+- E1's scorer at bf89342f, run on the rc-044 rows of 10722's 9 protocol maps plus the new maps. The common mask and
+  the docked-once placement come from the 9 protocol maps only (`mask_from`); the new maps are scored in that mask and
+  with that placement, as the addendum's arms were.
+- Control: all 9 protocol maps reproduce rc-044 exactly (largest band-1 difference 0.0000, docked once and per map); mask 2029.2 nm^3 (fraction 0.1413) and docked-once cc 0.6555, as in rc-044; arm (a), scored again with the arm, gives its first values exactly (0.0000).
+
+### Result
+
+| Program | Band 1, common mask, docked once (seeds 1 / 2 / 3) | median | spread | docked per map | Band 2 | Map-model FSC 0.5 (A) | relion_postprocess common mask (A) |
+|---|---|---|---|---|---|---|---|
+| cryoSPARC NU, optics converted (this amendment) | 0.469 / 0.453 / 0.470 | 0.469 | 0.017 | 0.468 / 0.466 / 0.469 | 0.867 / 0.850 / 0.868 | 2.76 / 2.76 / 2.76 | 2.86 / 2.86 / 2.86 |
+| check point: the same with tetra at zero (arm (a)) | 0.468 / 0.452 / 0.469 | 0.468 | 0.017 | 0.467 / 0.465 / 0.468 | 0.866 / 0.850 / 0.867 | 2.76 / 2.76 / 2.76 | 2.86 / 2.86 / 2.86 |
+| check point: J412 (Cs, magnification, defocus only; seed 1) | 0.452 | 0.452 | - | 0.451 | 0.865 | 2.76 | 2.89 |
+| cryoSPARC NU (E1; terms left at their defaults) | -0.074 / -0.074 / -0.074 | -0.074 | 0.000 | -0.074 / -0.074 / -0.073 | 0.112 / 0.111 / 0.111 | 4.26 / 4.26 / 4.26 | 3.24 / 3.24 / 3.24 |
+| Celeris current (rc-044) | 0.506 / 0.506 / 0.506 | 0.506 | 0.000 | 0.514 / 0.514 / 0.513 | 0.852 / 0.852 / 0.852 | 2.73 / 2.73 / 2.73 | 2.83 / 2.83 / 2.79 |
+| RELION 5, GUI defaults (E1) | 0.391 / 0.390 / 0.392 | 0.391 | 0.002 | 0.396 / 0.392 / 0.392 | 0.827 / 0.830 / 0.833 | 2.83 / 2.79 / 2.83 | 2.96 / 2.96 / 2.96 |
+| RELION 5 mask (addendum) | 0.420 / 0.412 / 0.405 | 0.412 | 0.015 | 0.424 / 0.416 / 0.412 | 0.838 / 0.836 / 0.831 | 2.76 / 2.79 / 2.83 | 2.96 / 2.96 / 2.89 |
+| RELION 5 mask + Blush (addendum) | 0.403 / 0.392 / 0.404 | 0.403 | 0.012 | 0.442 / 0.439 / 0.434 | 0.810 / 0.799 / 0.818 | 2.86 / 2.86 / 2.83 | 2.89 / 2.93 / 2.89 |
+
+Reading (rule 1 = E1's frozen rule / rule 2 = with the 2x-seed-spread floor): Celeris current (rc-044) vs cryoSPARC optics: Celeris current ahead / Celeris current ahead (median difference +0.037 once, +0.046 per map, floor 0.033); RELION best configured (mask) vs cryoSPARC optics: cryoSPARC optics ahead / cryoSPARC optics ahead (median difference -0.057 once, -0.052 per map, floor 0.033); RELION vs cryoSPARC optics: cryoSPARC optics ahead / cryoSPARC optics ahead (median difference -0.078 once, -0.076 per map, floor 0.033); Celeris released defaults (c354d7f1) vs cryoSPARC optics: Celeris released defaults (c354d7f1) ahead / Celeris released defaults (c354d7f1) ahead (median difference +0.050 once, +0.059 per map, floor 0.033); cryoSPARC (E1) vs cryoSPARC optics: cryoSPARC optics ahead / cryoSPARC optics ahead (median difference -0.543 once, -0.542 per map, floor 0.033); check point arm (a) vs cryoSPARC optics: within the spread / within the spread (median difference -0.001 once, -0.001 per map, floor 0.035)
+
+With its inputs converted, cryoSPARC NU on 10722 has a band-1 median of 0.469 (E1: -0.074). It is ahead of RELION at GUI defaults and of the best configured RELION arm (mask) under both rules, and behind Celeris current under both rules; Celeris current's lead (+0.037 docked once, +0.046 per map) is just above the floor (0.033), which seed 2's spread sets. Seed 2 sits 0.3 deg from the docked-once placement (seeds 1 and 3: 0.2 deg) and scores 0.453 docked once and 0.466 per map (E1 amendment 11); its half-map FSC in band 1 equals seed 3's (0.233). The converted tetra terms change the median by +0.001 (arm (a): 0.468, within the spread); J412, with the odd terms, the constant and tetra at zero, scored 0.452 docked once and 0.451 per map (half-map FSC in band 1 0.215 against 0.233).
+
+For 10722 this section replaces the "not read" of the cryoSPARC pairs in section 2 and in the rc-044 summary; the
+tables of section 2 are left as they were made.

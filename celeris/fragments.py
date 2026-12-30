@@ -191,6 +191,129 @@ def read_pae(path: str) -> np.ndarray:
     return out
 
 
+def pae_tokens(path: str | None) -> list | None:
+    """A PAE file's own row labels ["chain:number", ...] (AlphaFold 3's token_chain_ids / token_res_ids, one per row),
+    or None (AlphaFold DB, AlphaFold 2, ColabFold, Boltz's .npz: rows unlabelled)."""
+    if not path or not str(path).lower().endswith(".json"):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return None
+    d = d[0] if isinstance(d, list) and d else d
+    if not isinstance(d, dict) or "token_chain_ids" not in d or "token_res_ids" not in d:
+        return None
+    ch, num = d["token_chain_ids"], d["token_res_ids"]
+    if len(ch) != len(num):
+        return None
+    return [f"{str(c).strip()}:{str(n).strip()}" for c, n in zip(ch, num)]
+
+
+# AlphaFold 3 and Boltz put a standard amino acid or nucleotide of a polymer chain on one row of the PAE matrix and a
+# ligand, ion or glycan on one row per heavy atom, in the order of the prediction's file (Abramson et al. 2024). A
+# modified residue of a polymer chain differs between them: one row per heavy atom in AlphaFold 3 and Boltz-1, except
+# AlphaFold 3's MSE (read as MET: one row); one row in Boltz-2 (TOKEN_SCHEMES: each is tried, a count that only one
+# fits decides). AlphaFold 2 / ColabFold / AlphaFold DB matrices hold the polymer residues only.
+TOKEN_ONE = frozenset(("ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE", "LEU", "LYS", "MET", "PHE",
+                       "PRO", "SER", "THR", "TRP", "TYR", "VAL", "UNK", "A", "C", "G", "U", "N", "DA", "DC", "DG", "DT",
+                       "DN"))
+TOKEN_SCHEMES = ({"modified": "atoms", "one": ("MSE",)},     # AlphaFold 3
+                 {"modified": "atoms", "one": ()},           # Boltz-1
+                 {"modified": "one", "one": ()})             # Boltz-2
+BACKBONE_ATOMS = ("CA", "P", "C1'")
+AMINO = frozenset(("ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE", "LEU", "LYS", "MET", "PHE", "PRO",
+                   "SER", "THR", "TRP", "TYR", "VAL", "UNK"))                          # a residue with one of these is part of a polymer chain
+
+
+def _residue_groups(m) -> list:
+    """The model's residues in file order: [(key "chain:number", name, kind, heavy atoms)], kind "standard" (a
+    TOKEN_ONE residue of a polymer chain), "modified" (another residue with a backbone atom in a chain that has
+    standard ones), "water" or "other" (a ligand, ion, glycan - a standard name alone in its chain included)."""
+    from .modelgeom import WATER
+    ch, num, nm = (np.asarray(x).astype(str) for x in (m.chain, m.resseq, m.resname))
+    el = np.char.upper(np.char.strip(np.asarray(getattr(m, "element", np.full(len(ch), "")), dtype=str)))
+    an = np.char.upper(np.char.strip(np.asarray(m.name).astype(str)))
+    heavy = np.where(el != "", ~np.isin(el, ("H", "D")), ~np.char.startswith(an, "H"))
+    groups = []                                       # [key, chain, name, heavy, backbone]
+    for i in range(len(ch)):
+        key = f"{ch[i].strip()}:{num[i].strip()}"
+        if not groups or key != groups[-1][0] or nm[i] != nm[i - 1]:
+            groups.append([key, ch[i].strip(), nm[i].strip().upper(), 0, False])
+        groups[-1][3] += int(heavy[i])
+        groups[-1][4] |= an[i] in BACKBONE_ATOMS
+    std = {}
+    for g in groups:                                  # standard residues per chain: a chain of them is a polymer
+        std[g[1]] = std.get(g[1], 0) + (g[2] in TOKEN_ONE and g[4])
+    out = []
+    for key, c, r, h, bb in groups:
+        kind = ("water" if r in WATER else
+                "standard" if r in TOKEN_ONE and bb and std[c] > 1 else
+                "modified" if bb and std[c] > 1 and r not in TOKEN_ONE else "other")
+        out.append((key, r, kind, h))
+    return out
+
+
+def token_rows(m) -> dict:
+    """The rows a whole prediction's PAE matrix may have, from the prediction's own file m (in file order): polymer
+    {"chain:number": row} and n_polymer - its amino acids and nucleotides one row each (AlphaFold 2, ColabFold,
+    AlphaFold DB) -; schemes [{tokens {"chain:number": first row of a polymer residue}, n_tokens}] - AlphaFold 3 /
+    Boltz rows by each of TOKEN_SCHEMES -; others: residues that are no amino acid of a polymer chain (ligands, ions,
+    glycans, nucleotides; water not counted)."""
+    g = _residue_groups(m)
+    poly = [(k, r) for k, r, kind, _h in g if kind in ("standard", "modified")]
+    polymer, seen = {}, 0
+    for k, _r in poly:
+        if k not in polymer:
+            polymer[k] = seen
+        seen += 1
+    schemes = []
+    for sc in TOKEN_SCHEMES:
+        tokens, row = {}, 0
+        for k, r, kind, h in g:
+            n = (0 if kind == "water" else 1 if kind == "standard" else
+                 (1 if sc["modified"] == "one" or r in sc["one"] else max(1, h)) if kind == "modified" else h)
+            if kind in ("standard", "modified"):
+                tokens.setdefault(k, row)
+            row += n
+        schemes.append(dict(tokens=tokens, n_tokens=row))
+    others = sum(1 for _k, r, kind, _h in g if kind == "other" or (kind == "standard" and r not in AMINO))
+    return dict(polymer=polymer, n_polymer=len(poly), schemes=schemes, others=others)
+
+
+def token_index(t: dict, n_pae: int) -> dict | None:
+    """token_rows' {"chain:number": row} of the polymer residues for a matrix of n_pae rows: the polymer residues one
+    row each when they are the matrix's rows, else the token scheme(s) whose count is n_pae when they agree; None when
+    none fits or two that fit disagree (which rows are whose is not known)."""
+    if t["n_polymer"] == n_pae:
+        return dict(t["polymer"])
+    fit = [sc["tokens"] for sc in t["schemes"] if sc["n_tokens"] == n_pae]
+    if not fit or any(f != fit[0] for f in fit[1:]):
+        return None
+    return dict(fit[0])
+
+
+def label_index(labels: list | None, n_pae: int, keys) -> dict | None:
+    """The matrix's own row labels (pae_tokens: AlphaFold 3's token_chain_ids / token_res_ids) as {"chain:number":
+    first row}, when they label every row and name at least one of keys (the residues to place: labels of another
+    numbering or other chain ids place nothing and are not used)."""
+    if labels is None or len(labels) != n_pae:
+        return None
+    out = {}
+    for k, key in enumerate(labels):
+        out.setdefault(key, k)
+    return out if any(k in out for k in keys) else None
+
+
+def prediction_index(m, n_pae: int, labels: list | None = None) -> dict | None:
+    """Each polymer residue's row of a whole prediction's PAE matrix of n_pae rows, {"chain:number": row}: the
+    matrix's own labels (label_index) when they fit, else from the prediction's own file m (token_rows /
+    token_index). None when neither fits."""
+    t = token_rows(m)
+    lab = label_index(labels, n_pae, t["polymer"])
+    return lab if lab is not None else token_index(t, n_pae)
+
+
 def confident(plddt, plddt_min: float = 70.0, min_run: int = MIN_RUN) -> np.ndarray:
     """Which residues stay: pLDDT >= plddt_min, in runs of at least min_run consecutive residues (bool per residue)."""
     p = np.asarray(plddt, np.float64)

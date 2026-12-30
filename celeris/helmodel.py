@@ -542,7 +542,7 @@ def rank(cands: list[dict], null: dict, null_by: dict | None = None) -> list[dic
     symmetrisation is within one null sd of the best and of its point group (cv_tie: symmetries of the map, a
     generator and its multiples alike) first, by the mock model's z, then the rest by cv; without half maps, by the
     mock model's z. null_by:
-    {n: null} per point group (beside a detected Cn): the sd is that of the best screw's point group."""
+    {n: null} per point group in the pool: the sd is that of the best screw's point group."""
     def mz(c):
         return c["mock_z"] if c.get("mock_z") is not None else -1e9
     cvs = [c for c in cands if _finite(c.get("cv_cc"))]

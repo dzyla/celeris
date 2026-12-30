@@ -226,7 +226,7 @@ def test_posed_particles_and_recentring_keep_filaments(chain):
     prj.set_status(qj, "finished", {})
     logs = []
     src, poses, t_start, half, n_dup, dist = jb._posed_particles(prj, qj, ex, qj, (), logs.append)
-    assert n_dup <= 0.02 * n and len(half) == n - n_dup and jb._posed_particles.filament_resplit   # (crossings)
+    assert n_dup <= 0.02 * n and len(half) == n - n_dup and src.filament_resplit   # (crossings)
     key = list(zip(src.parts["celMovie"], src.parts["rlnHelicalTubeID"]))
     for k in set(key):
         assert len({int(half[i]) for i in range(len(key)) if key[i] == k}) == 1

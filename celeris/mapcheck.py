@@ -19,7 +19,9 @@ cc(spherical average): what the map's 3D structure explains beyond its size and 
 both are close to 1 for any compact map, so the warning is judged on cc_nonradial: classes and projections less
 their rotational averages (classviews.match nonradial), the part of a class a ball cannot match. Summary
 `class_check` per job; a warning when the classes the job used, weighted by particles, fall below `CC_MIN`, or when
-`POOR_SHARE` of their particles are in classes below `CC_POOR`.
+`POOR_SHARE` of their particles are in classes below `CC_POOR`; a Refine3D map (refined=True; helical and region
+refinements have no class check) already at `POOR_SHARE_REFINED`, or when one kept class holding the refinement's own
+particles matches no projection (plain cc below `CC_CLASS_MIN`).
 
 When the comparison is not measurable it abstains: no wrong-map warning, but a note (diagnostics.NOTE, shown at
 lower severity: "the class check could not judge this map ..."; class_check `measurable` false, `not_measurable` the
@@ -61,6 +63,19 @@ CC_MIN = 0.6              # warning: the used classes' particle-weighted angular
                           # separated nothing: dropped
 CC_POOR = 0.4             # ... or POOR_SHARE of their particles in classes whose angular cc is below CC_POOR
 POOR_SHARE = 0.3
+POOR_SHARE_REFINED = 0.10 # a refinement's map (verdict refined=True): this share already, or one kept class with
+CC_CLASS_MIN = 0.4        # particles whose plain cc is below CC_CLASS_MIN. Measurable checks of refinements with a
+                          # map-model score (Live / panel sessions, supported and hand routes; correct = map-model
+                          # FSC 0.5 <= 2 x reported and <= 8 A, wrong > 12 A; record retired: no rerun script):
+                          # 0 of 13 correct (6 entries) flagged, largest correct poor share 0.055, lowest correct
+                          # class cc 0.656; 8 of 9 wrong maps reporting <= 5 A flagged, all eight on one entry (Live
+                          # sessions of a 52 kDa particle whose 2D kept junk: 2.8 - 3.0 A reported, 12.1 - 23 A against
+                          # the model); the ninth (another entry) reads clean; 20 of 40 wrong maps at any resolution.
+                          # At 0.3 none of the eight was flagged. Thirteen correct refinements bound the false-alarm
+                          # rate loosely (up to ~21 % at 95 %). No population floor: a class holding a few of the
+                          # refinement's particles (junk classes of a Refine3D on unselected particles) can raise it;
+                          # the record keeps each refinement's lowest class cc but not that class's population, so a
+                          # floor that keeps the counts above needs the checks run again on those refinements
 MAX_BOX = 128             # the map is compared on the classes' grid, Fourier-cropped to at most this box
 OUTSIDE_NOTE = 0.3        # the warning names the crowded classes and says the check cannot decide when this share of the
                           # kept classes' angular structure
@@ -203,6 +218,8 @@ def explain_kept(vol, apix: float, classes, capix: float, particles=None, kept=N
     out["classes"] = [int(i) + 1 for i in at]
     if out.get("crowded_classes"):                   # (numbered among the matched classes: the class's own number)
         out["crowded_classes"] = [int(at[i - 1]) + 1 for i in out["crowded_classes"]]
+    if out.get("kept_cc_min_class"):
+        out["kept_cc_min_class"] = int(at[out["kept_cc_min_class"] - 1]) + 1
     return out
 
 
@@ -229,6 +246,11 @@ def summarise(out: dict, particles=None, kept=None) -> dict:
             ok &= np.nan_to_num(ac) >= ANGULAR_FLOOR ** 2       # says nothing about the map: left out of the mean
         ke = float((ww[ok] * e[ok]).sum() / (ww[ok].sum() or 1.0))
         extra.update(kept_cc_expected=round(ke, 4), measurable=bool(ball_like(out) or ke >= CC_MIN))
+    pop = k & (np.asarray(w, np.float64) > 0) & np.isfinite(cc)
+    extra.update(kept_cc_min=None, kept_cc_min_class=None)
+    if pop.any():                                     # the least explained kept class with particles (plain cc)
+        i = int(np.nonzero(pop)[0][np.argmin(cc[pop])])
+        extra.update(kept_cc_min=round(float(cc[i]), 4), kept_cc_min_class=i + 1)
     return dict(out, **extra, kept=k.tolist(), particles=np.asarray(w).astype(int).tolist(),
                 kept_gain=round(float((ww * (cc - cc0)).sum() / tot), 4), kept_cc=round(float((ww * cc).sum() / tot), 4),
                 kept_cc_sphere=round(float((ww * cc0).sum() / tot), 4),
@@ -251,10 +273,11 @@ def ball_like(out: dict) -> bool:
     return float(out["ang_proj_median"]) - f < max(f, ANGULAR_FLOOR ** 2)
 
 
-def verdict(out: dict) -> str | None:
+def verdict(out: dict, refined: bool = False) -> str | None:
     """The warning for explain_classes' result (None: the map explains its classes). Judged on the classes' angular
     structure (cc_nonradial: images less their rotational averages, which a ball of the right size matches as well as
-    the right map does - the plain cc of a featureless ball was within 0.02 of the right map's on synthetic blobs)."""
+    the right map does - the plain cc of a featureless ball was within 0.02 of the right map's on synthetic blobs).
+    refined: a refinement's map, judged also by POOR_SHARE_REFINED and one kept class below CC_CLASS_MIN."""
     if out is None or out.get("measurable") is False:
         return None
     c, p = out.get("kept_cc_nonradial"), out.get("poor_share_nonradial")
@@ -262,8 +285,11 @@ def verdict(out: dict) -> str | None:
     if c is not None and c < CC_MIN:
         why.append(f"its projections reproduce little of the 2D classes' shapes (particle-weighted cc {c:.2f} after "
                    f"taking out what a ball of the particle's size matches; below {CC_MIN})")
-    if p is not None and p >= POOR_SHARE:
+    if p is not None and p >= (POOR_SHARE_REFINED if refined else POOR_SHARE):
         why.append(f"{100 * p:.0f} % of the particles are in classes that no projection matches (cc < {CC_POOR})")
+    m, mc = out.get("kept_cc_min"), out.get("kept_cc_min_class")
+    if refined and m is not None and m < CC_CLASS_MIN:
+        why.append(f"class {mc} matches no projection of the map (cc {m:.2f}, below {CC_CLASS_MIN})")
     if not why:
         return None
     o = out.get("kept_outside")
@@ -324,9 +350,18 @@ def classes_of(project, job):
     return c2, kept
 
 
-def for_job(project, job, vol, apix: float, log=print, dev=None, sym: str | None = None) -> dict | None:
+def _own_uids(project, job):
+    """The uids of a refinement's own particle table (None: it has none)."""
+    try:
+        return np.unique(np.asarray(project.table(job, "particles").read(["uid"])["uid"], np.int64))
+    except Exception:                            # noqa: BLE001 - no table of its own: the Class2D's populations
+        return None
+
+
+def for_job(project, job, vol, apix: float, log=print, dev=None, sym: str | None = None,
+            refined: bool = False) -> dict | None:
     """explain_classes for a map job against the classes of the Class2D behind it (None: none, or not measured), with
-    the warning in "warning"."""
+    the warning in "warning" (verdict; refined: a refinement's map)."""
     from .maputil import read_mrc
     try:
         c2, kept = classes_of(project, job)
@@ -334,19 +369,27 @@ def for_job(project, job, vol, apix: float, log=print, dev=None, sym: str | None
             return None
         imgs, capix = read_mrc(c2.find("classes.mrcs"))
         K = len(imgs)
-        pops = np.bincount(project.table(c2, "particles").read(["cls"])["cls"], minlength=K)[:K]
+        t2 = project.table(c2, "particles").read(["uid", "cls"] if refined else ["cls"])
+        cls = np.asarray(t2["cls"])
+        mine = False
+        if refined:                                  # a refinement: the classes of its own particles only (it may
+            own = _own_uids(project, job)            # refine a 3D class or a later selection of the 2D's particles)
+            if own is not None:
+                sub = cls[np.isin(np.asarray(t2["uid"], np.int64), own)]
+                cls, mine = (sub, True) if len(sub) else (cls, False)   # (none shared: the Class2D's populations)
+        pops = np.bincount(cls, minlength=K)[:K]
         km = np.zeros(K, bool)
-        if kept:
+        if kept and not mine:
             km[np.clip(np.asarray(kept, int) - 1, 0, K - 1)] = True
-        else:
-            km[:] = True
+        else:                                        # (its own particles: the classes holding them, in the Class2D's
+            km[:] = True                             # current labels - a Live round's Select names an older round's)
         km &= pops > 0
         if km.sum() < 1:
             return None
         sym = str(project.summary_of(job).get("sym") or job.params.get("sym") or "C1") if sym is None else sym
         out = explain_kept(vol, apix, imgs, capix, pops, km, dev=dev, sym=sym)
         out["class2d"] = c2.id
-        out["warning"] = verdict(out)
+        out["warning"] = verdict(out, refined=refined)
         nm = not_measurable(out)
         if nm:
             out["not_measurable"] = nm

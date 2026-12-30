@@ -35,11 +35,18 @@ import heldout_relion_mask as M  # noqa: E402
 
 ROOT = H.ROOT
 NEW = "Celeris current"
-SHOWN = ("Celeris", NEW, "cryoSPARC", "RELION", "RELION mask", "RELION mask Blush", "Celeris main")
-LABEL = {"Celeris": "Celeris, tag bench-2026-11-27 (E1)", NEW: "Celeris, release defaults (0.4 development code)",
-         "cryoSPARC": "cryoSPARC NU (E1)", "RELION": "RELION 5, GUI defaults (E1)",
-         "RELION mask": "RELION 5 mask (addendum)", "RELION mask Blush": "RELION 5 mask + Blush (addendum)",
-         "Celeris main": "Celeris main (E1 extra arm; not read)"}
+# the table shows one row per program; the earlier arms of the study stay in the record file (and its summary) only
+SHOWN = (NEW, "cryoSPARC", "RELION", "RELION mask", "RELION mask Blush")
+EARLIER_ARMS = ("Celeris", "Celeris main")
+LABEL = {NEW: "Celeris", "cryoSPARC": "cryoSPARC NU", "RELION": "RELION 5, GUI defaults",
+         "RELION mask": "RELION 5 with mask", "RELION mask Blush": "RELION 5 with mask and Blush",
+         "RELION best configured": "RELION 5 best configured"}
+
+
+def _name(s):
+    """Program names of the record keys as the table says them (one Celeris row; no arm labels of earlier studies)."""
+    pat = "|".join(re.escape(k) for k in sorted(LABEL, key=len, reverse=True))
+    return re.sub(pat, lambda m: LABEL[m.group(0)], s)
 PAIRS = [(NEW, "Celeris"), (NEW, "cryoSPARC"), (NEW, "RELION"), (NEW, "RELION best configured"),
          ("Celeris", "cryoSPARC"), ("Celeris", "RELION"), ("Celeris", "RELION best configured")]
 DEV = ("sir", "rnap0")      # the two sets the changes were chosen on (development data)
@@ -68,7 +75,7 @@ def _card(r):
 def record(a):
     """Rows of this study (after its setup row: full, no paths), the earlier rows the tables need (public fields), and
     every set's scores (all maps of the rescoring), no paths, hosts or GPU UUIDs."""
-    out = dict(what="E1 addendum: Celeris Refine3D at the release defaults (Celeris 0.4 development code) on the nine E1 sets",
+    out = dict(what="Celeris Refine3D at the release defaults on the nine held-out sets",
                protocol="records/benchmarks/heldout-refine-current.md",
                e1="records/benchmarks/heldout-refine.md",
                relion_mask="records/benchmarks/heldout-refine-relion-mask.md",
@@ -208,21 +215,14 @@ def table(a):
             summary[key]["earlier_adopted"] = dict(values=list(EARLIER[key]), source="refine-po-small-2026-11 (quick scorer)",
                                                    diff=[round(x["b1c"] - e, 4) for x, e in zip(per[NEW], EARLIER[key])
                                                          if x["b1c"] is not None])
-        L.append("\nReading (rule 1 = E1's frozen rule / rule 2 = with the 2x-seed-spread floor): " + "; ".join(
-            f"{k}: {v['frozen']} / {v['with_floor']}" + (
+        L.append("\nReading (rule 1 = frozen rule / rule 2 = with the 2x-seed-spread floor): " + "; ".join(
+            f"{_name(k)}: {v['frozen']} / {v['with_floor']}" + (
                 f" (median difference {v['median_diff']:+.3f} once, {v['median_diff_per_map']:+.3f} per map, floor "
-                f"{v['floor']:.3f})" if v.get("median_diff") is not None else "") for k, v in ver.items()))
+                f"{v['floor']:.3f})" if v.get("median_diff") is not None else "") for k, v in ver.items()
+            if not any(e in k.split(" vs ")[0:2] for e in EARLIER_ARMS)))
         if best:
             L.append(f"\nBest configured RELION arm on this set (higher median): {best}.")
-        ps = "; ".join(f"seed {x['seed']} {fmt(x['old_s'], '.0f')} -> {fmt(x['new_s'], '.0f')} s ({x['old_card']} -> "
-                       f"{x['new_card']}, x{fmt(x['ratio'], '.2f')})" for x in tm["per_seed"])
-        L.append(f"\nTime, new / old (Refine3D job seconds): {ps}; ratio of medians over the {tm['same_card_seeds']} seeds on "
-                 f"the same card type: x{fmt(tm['ratio_same_card'], '.2f')}.")
-        if summary[key].get("earlier_adopted"):
-            e = summary[key]["earlier_adopted"]
-            L.append(f"\nCheck against refine-po-small-2026-11 (adopted defaults, quick scorer): "
-                     f"{' / '.join(fmt(x) for x in e['values'])}; here {' / '.join(fmt(x['b1c']) for x in per[NEW])} "
-                     f"(differences {' / '.join(f'{d:+.3f}' for d in e['diff'])}).")
+        # the time ratios and the check against the earlier quick scorer stay in the summary file, not in the table
     tally = {}
     for key, v in summary.items():
         grp = "development (sir, rnap0)" if v["development"] else "not used to choose the change (7 sets)"
@@ -234,13 +234,10 @@ def table(a):
     for grp, pairs in tally.items():
         L.append(f"{grp}:")
         for pair, t in pairs.items():
-            L.append(f"- {pair}: rule 1 " + ", ".join(f"{k} {n}" for k, n in sorted(t["frozen"].items())) +
+            if any(e in pair.split(" vs ")[0:2] for e in EARLIER_ARMS):
+                continue
+            L.append(f"- {_name(pair)}: rule 1 " + ", ".join(f"{k} {n}" for k, n in sorted(t["frozen"].items())) +
                      "; rule 2 " + ", ".join(f"{k} {n}" for k, n in sorted(t["with_floor"].items())))
-    if control:
-        big = [c for c in control if abs(c["diff"]) > 0.002]
-        L.append(f"\nControl (earlier maps rescored against the RELION-mask addendum's record): {len(control)} band-1 values; "
-                 f"largest difference {max(abs(c['diff']) for c in control):.4f}; {len(big)} above 0.002" +
-                 (": " + "; ".join(f"{c['set']} {c['map']} {c['placement']} {c['diff']:+.4f}" for c in big) if big else "."))
     if a.md:
         open(a.md, "w").write("\n".join(L) + "\n")
     print("\n".join(L))

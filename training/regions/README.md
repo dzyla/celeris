@@ -26,7 +26,9 @@ The shipped `regions.pt` was also trained on micrographs of our own projects, wh
 file's data list but did not contribute (its micrographs did not load in that run); the recipe leaves it out.
 docs/training.md ("Public-data recipe") compares the public-data network with the shipped one on the same test sets.
 
-**Fetching.** Through the picker's recipe: `training/picknet/run.sh` step 1 (`fetch_cryoppp.py`, `export_sets.py`).
+**Fetching.** Through the picker's recipe: `training/picknet/run.sh` step 1 (`fetch_cryoppp.py`), plus two sets the
+current picker recipe does not use: `python training/picknet/fetch_cryoppp.py 10017 --diameter 180` and `python
+training/picknet/export_sets.py t20s --micrographs DIR` (EMPIAR-10025 micrographs; `training/picknet/README.md`).
 
 **Licence.** EMPIAR micrographs: CC0 1.0. CryoPPP coordinates, from which the labels are derived: CC BY 4.0 (Dhakal et
 al. 2023, Sci. Data 10:392); attribution in `celeris/licenses/NOTICE` (section 4a).
@@ -45,7 +47,7 @@ al. 2023, Sci. Data 10:392); attribution in `celeris/licenses/NOTICE` (section 4
 ## Running
 
 ```bash
-PICKBENCH=WORK bash training/regions/run.sh             # after training/picknet/run.sh step 1; one GPU
+PICKBENCH=WORK bash training/regions/run.sh             # after the sets of "Fetching" above; one GPU
 NET=regions PICKBENCH=WORK bash training/examples/local.sh   # the same through the examples (local, LSF, Slurm)
 ```
 
@@ -59,9 +61,10 @@ epochs): 249 s on an RTX 2080 Ti, 430 s with binning and labelling.
 ## Evaluation and shipping
 
 `regions_heldout.py cryoppp_10081 cryoppp_10345 bgal --weights regions.pt` reports, at the job's limit P(ice) 0.05, the
-share of true particles kept and of picks removed. Shipped weights: 100 % of true particles kept on all three test sets,
-0.0-0.1 % of picks removed. The public-data network kept 100 %, 100 % and 99.96 %. No separate benchmark record exists
-under `records/`.
+share of true particles kept, of picks removed where a blob-pick arm exists, and of the micrograph area marked as not
+ice. Shipped weights: 100 % of true particles kept on all three test sets and 0.0 %, 0.1 % and 0.4 % of the area marked
+as not ice. The public-data network kept 100 %, 100 % and 99.96 % and marked 0.0 %, 0.3 % and 0.8 %. These sets have no
+blob-pick arm. Record: `records/benchmarks/regions-heldout.md` (measured at 0.4.4).
 
 `train_regions.py train` writes the file in the format the package loads, with a `<out>_split.json` beside it; there
 is no separate pack step. Copying it over `celeris/regions.pt` replaces the shipped network.

@@ -4,7 +4,7 @@ Copy for the preprint reference folder: the experiment's RESULT.md, cluster path
 
 Run 2026-12-12/13 under PROTOCOL.md (this folder; written before any GPU job, its reading rule's thresholds set from a
 calibration on the template map and the deposited map before the route ran, deviations 1-10 there). Celeris
-the 0.4.0 release candidate at 0dc22d295048a8ba2a163097803d33c9727297f9. The GPU cluster, RTX 4500 Ada GPUs, one GPU per arm.
+commit 0dc22d295048a8ba2a163097803d33c9727297f9. The GPU cluster, RTX 4500 Ada GPUs, one GPU per arm.
 
 ## Verdict (section 7, applied mechanically by run/verdict.py)
 
@@ -121,9 +121,75 @@ result/verdict_tables.md, result/verdict.json, calib/ (the calibration), run/ (d
 scripts/, template/. On the GPU cluster: <project> (Celeris project; final maps jobs 031 (T1),
 032 (T2), 024 (C), TemplateMatch jobs 011 / 013, Reconstructs 025 / 027), data/ (the 504 movies, 215 GB).
 
-## Addendum (0.4.0): the ligand refined
+## Addendum: the ligand refined
 
-With 0.4.0's ligand restraints from the PDB Chemical Component Dictionary, PDB 8UD9 refined from a perturbed start into
+With the ligand restraints (of the code named above) from the PDB Chemical Component Dictionary, PDB 8UD9 refined from a perturbed start into
 T1's final map gives both TDI-8304 copies RMSZ 0.3 (bonds) / 0.75 (angles) with no outlier and ligand Q 0.60-0.61;
 without them the same refinement kept the start's distortion (bond RMSZ 17-23, bonds up to 3.4 Å). Table and protocol:
 [ligand-ccd-restraints](ligand-ccd-restraints.md).
+
+## Repeat at 1cfcef747 (superseded by the repeat at b3a7e33d5 below; its data file was replaced)
+
+The protocol above, unchanged, at 1cfcef747 (0.4.4) in one new project on the same 504 movies, on the GPU cluster:
+cluster job 96751 ran the shared steps, arm T1, the noise control, T1's scores and the ligand refinement on one RTX 4500
+Ada; cluster job 96944 ran arms T2 and C, the scores of every map and the verdict on one RTX A5000 (bundle
+LIG; scoring and verdict scripts in its run/ folder). The calibration on the
+deposited map (EMD-42148) was not repeated; the data file carries it from the first run. The route is that of
+section "Data and route": arm T1 used the apo template, and arm T2 used the same template with a 10 A sphere set to zero at each beta5 site.
+
+| Statement | Value |
+|---|---|
+| Shared steps | MotionCtf 503 micrographs of 504 movies (one unreadable) in 2,582 s; Curate (CTF better than 6 Å) kept 477 |
+| T1 picks | 36,545 on 465 of 477 micrographs (threshold z 7.57, median z 8.51); TemplateMatch 12,735 s (26.7 s per micrograph), route 13,505 s (3.75 GPU-h) |
+| T1 maps | Reconstruct at the TM poses 3.07 Å (map-model FSC 0.5 3.03 Å); first Refine3D 3.10 Å; final Refine3D 2.84 Å from 36,541 particles (map-model 2.82 Å) |
+| T1 final, rules 1, 2, 4 | Dz 2.61 / 2.65, D > 0 at every ligand atom, empty sites at most -0.19 (gaps 2.80 / 2.84); L 1.00, template -0.05 |
+| T1 at the TM poses, rules 1, 2 | Dz 2.22 / 2.22, empty sites at most -0.13 (gaps 2.35 / 2.35); L 0.97 |
+| Rule 3 | evaluated: L(T1) 1.00 >= 0.9 x L(C) 0.50 (arm C's map is poor, below) |
+| Statements | "recovered with an apo template": written in full (rules 1-4); "already at the template-matched poses": written; "with the whole active site cut out": not written - T2's cut-out residues at 1.12 of the protein's mean Q-score against 1.41 in arm C's map (rule: >= 0.9 x) |
+| T2 | 35,342 picks on 465 micrographs; TemplateMatch 15,933 s (33.4 s per micrograph), route 16,767 s (4.65 GPU-h); Reconstruct 3.07 Å, first Refine3D 3.14 Å, final 2.81 Å from 35,337 particles (map-model 2.83 Å); Dz 2.63 / 2.67 final, 2.16 / 2.19 at the TM poses; L 1.02 / 0.94 |
+| Arm C | 188,504 blob picks, Select auto kept all; InitialModel 8.01 Å (79,832 particles, 71,848 used; C2 frame check below the required score); 71,767 re-extracted; Refine3D 3.77 Å, final 3.59 Å from 71,369 particles with the warnings: anisotropic (sphericity 0.83, cFAR 0.01; 14.3 Å worst against 3.0 Å best direction) and 13 % of the particles in classes that no projection matches; 8UD9 docks in the mirrored hand, map-model FSC 0.5 7.8 Å, protein Q 0.21 (T1 final 0.57); L 0.50, Dz 0.02 / 0.06; route 3,067 s (0.85 GPU-h) |
+| Met45 (holo minus apo) | template -1.95 / -1.96; T1 TM poses +0.31 / +0.33, first Refine3D +0.23 / +0.25, final +0.66 / +0.68; T2 final +0.63 / +0.66 |
+| Cut-out residues (61) | 0.06 of the protein's mean Q in T2's template; 1.12 in T2's final map, 1.12 at its TM poses, 1.11 in T1's final map |
+| Noise control | 30 phase-randomised micrographs: 1 pick (0.033 per micrograph; z max 7.70, threshold 7.57) against 2,161 on the same micrographs; 806 s |
+| Close pairs | 2.0 % of T1's picks (392 pairs at 32-55 Å, 388 at poses > 15 deg apart) and 2.0 % of T2's (376 / 370): above the 1 % mark, reported |
+| Ligand refined (refine_eval) | RefineModel of 8UD9 from a perturbed start into T1's final map: the two TDI-8304 copies bond RMSZ 0.33 / 0.32 and angle RMSZ 0.78 / 0.70, no outlier, ligand Q 0.60 / 0.61; model CC_mask 0.906, clashscore 1.51 |
+
+Against the first run: TemplateMatch took about six times longer per micrograph (26.7 and 33.4 s against 4.4 - 4.7 s);
+the two runs used other nodes of the shared cluster, and the cause was not measured. Arm C's map now admits 8UD9 (in
+the mirrored hand) where the first run's did not, so rule 3 was evaluated; its map remains anisotropic and its jobs flag
+it, so the rule compares with a poor map. The T1 - T2 map agreement (FSC 0.5 at Nyquist in the first run) was not
+measured again.
+
+## Repeat at b3a7e33d5: the values the manuscript cites (records/data/tm2d-ligand-044.json)
+
+The template arms again at b3a7e33d5 (0.4.4 release head; TemplateMatch defaults near_misses off, expect share 0.75),
+because the 1cfcef747 TemplateMatch jobs ran the near-miss step on 161 and 145 of the 477 micrographs. One GPU job on the
+cluster (cluster job 97336, one RTX 4500 Ada for both arms), bundle LIG through bundle TM58 (lig58.sh): a copy of the
+1cfcef747 project keeps its shared steps (Import, MotionCtf, Curate) and arm C (no TemplateMatch job); arm T1, the noise
+control, arm T2, every score, the verdict and the ligand refinement were made again with the bundle's own scripts. The
+refinement was given the new T1 final map's resolution (2.87 Å; the harness default 2.84 Å was the earlier map's).
+Neither TemplateMatch job ran the near-miss step (no 'near' stage on any micrograph).
+
+| Statement | Value |
+|---|---|
+| Shared steps (reused) | MotionCtf 503 micrographs of 504 movies in 2,582 s; Curate kept 477 |
+| T1 picks | 34,090 on 465 of 477 micrographs (threshold z 7.57, median z 8.52); TemplateMatch 2,076 s (4.35 s per micrograph), route 2,808 s (0.78 GPU-h) |
+| T1 maps | Reconstruct at the TM poses 3.01 Å (map-model FSC 0.5 3.01 Å); first Refine3D 3.14 Å; final Refine3D 2.87 Å from 34,087 particles (map-model 2.84 Å) |
+| T1 final, rules 1, 2, 4 | Dz 2.60 / 2.64, D > 0 at every ligand atom, empty sites at most -0.16 (gaps 2.76 / 2.80); L 1.01, template -0.05 |
+| T1 at the TM poses, rules 1, 2 | Dz 2.15 / 2.15, empty sites at most -0.12 (gaps 2.27 / 2.28); L 0.94 |
+| Rule 3 | evaluated: L(T1) 1.01 >= 0.9 x L(C) 0.50 |
+| Statements | "recovered with an apo template": written in full (rules 1-4); "already at the template-matched poses": written; "with the whole active site cut out": not written - T2's cut-out residues at 1.12 of the protein's mean Q-score against 1.41 in arm C's map (rule: >= 0.9 x) |
+| T2 | 33,031 picks on 465 micrographs (median z 8.51); TemplateMatch 1,805 s (3.78 s per micrograph), route 2,538 s (0.70 GPU-h); Reconstruct 3.04 Å, first Refine3D 3.14 Å, final 2.84 Å from 33,028 particles (map-model 2.84 Å); Dz 2.62 / 2.65 final (empty at most -0.16), 2.12 / 2.12 at the TM poses (empty at most -0.08); L 1.02 / 0.91 |
+| Arm C (reused, rescored) | final 3.59 Å from 71,369 particles, the same warnings; 8UD9 in the mirrored hand, map-model FSC 0.5 7.8 Å, protein Q 0.21 (T1 final 0.57); L 0.50, Dz 0.02 / 0.06 |
+| Met45 (holo minus apo) | template -1.95 / -1.96; T1 TM poses -0.01 / +0.04, first Refine3D +0.19 / +0.22, final +0.60 / +0.63; T2 TM poses +0.10 / +0.12, final +0.59 / +0.63 |
+| Cut-out residues (61) | 0.06 of the protein's mean Q in T2's template; 1.12 in T2's final map, 1.12 at its TM poses, 1.11 in T1's final map |
+| Noise control | 30 phase-randomised micrographs: 1 pick (0.033 per micrograph; z max 7.70, threshold 7.57) against 2,085 on the same micrographs; 247 s |
+| Close pairs | 1.6 % of T1's picks (283 pairs at 32-55 Å, 281 at poses > 15 deg apart) and 1.5 % of T2's (262 / 261): above the 1 % mark, reported |
+| Ligand refined (refine_eval) | RefineModel of 8UD9 from a perturbed start into T1's final map: the two TDI-8304 copies bond RMSZ 0.33 / 0.33 and angle RMSZ 0.78 / 0.69, no outlier, ligand Q 0.60 / 0.61; model CC_mask 0.906, clashscore 1.61 |
+
+Against the 1cfcef747 run: TemplateMatch 6.1 and 8.8 times faster (2,076 / 1,805 s against 12,735 / 15,933 s; arm T2 then
+on an RTX A5000) and 2,455 / 2,311 fewer picks (34,090 / 33,031 against 36,545 / 35,342); final maps 2.87 / 2.84 Å against
+2.84 / 2.81 Å (map-model 2.84 / 2.84 against 2.82 / 2.83 Å); every rule and statement reads the same. At the TemplateMatch
+poses Met45 is now neutral (-0.01 / +0.04 in T1, +0.10 / +0.12 in T2, against +0.31 / +0.33 and +0.38 / +0.40); after
+refinement it is on the inhibitor-bound side as before (+0.60 / +0.63). Fig. 5a's renders and contour levels are of the
+1cfcef747 maps.

@@ -21,9 +21,11 @@ model file as studio.read_model), so a local fit from the same start gives the j
 test_studio_fit.py; the record in docs/studio.md)."""
 from __future__ import annotations
 
+import glob
 import json
 import math
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -34,6 +36,8 @@ import numpy as np
 from . import pathmap
 
 RUN_TIMEOUT_S = 900.0
+POLL_GRACE_S = 180.0      # a fit no page has asked about for this long ends itself (a hidden tab polls once a minute)
+STOP_WAIT_S = 30.0        # after a stop, how long the worker waits for the engine to come back before it exits anyway
 _runs: dict = {}
 _lock = threading.Lock()
 
@@ -98,111 +102,335 @@ def local_fit(model_full: str, transform, map_full: str, resolution_a: float = 0
 
 
 # ---------------------------------------------------------------------------------------------- the worker
-def _worker(req_path: str, out_path: str) -> int:
-    """`python -m celeris.studio_fit run REQUEST RESULT`: one local fit; '@stage text' lines and the engine's log on
-    stdout, the result (or {error}) as JSON in RESULT."""
-    with open(req_path, encoding="utf-8") as fh:
-        q = json.load(fh)
-    say = lambda s: print(s, flush=True)            # noqa: E731
-    dev = hold = None
-    try:
-        from . import gpu, modelzone
-        if q.get("device", "auto") != "cpu" and not os.environ.get("CELERIS_DEVICE", "").lower() == "cpu":
-            try:
-                dev, hold, why = modelzone._gpu_slot("Studio fit")
-                if dev is None:
-                    say(f"@stage no GPU free ({why}): fitting on the CPU")
-            except Exception as e:                  # noqa: BLE001 - the CPU always works
-                say(f"@stage no GPU ({type(e).__name__}): fitting on the CPU")
-        import torch
-        from . import modelfit
-        if dev is not None:
-            gpu.set_device(dev)                     # (default() is that GPU from now on: modelfit._dev's)
-        else:                                       # (no slot: never a GPU the ledger did not give)
-            modelfit._dev = lambda: torch.device("cpu")
-        r = local_fit(q["model"], q.get("transform"), q["map"], float(q.get("resolution") or 0.0), q.get("level"), log=say)
-    except Exception as e:                          # noqa: BLE001 - said to the page
-        r = dict(error=f"{type(e).__name__}: {e}" if not isinstance(e, ValueError) else str(e))
-    finally:
-        if hold is not None:
-            from . import gpulock
-            gpulock.release_process_holds(hold)
+class _Stopped(BaseException):
+    """Raised in the worker's main thread when the fit is to end: cancelled (SIGTERM), its page gone, too long."""
+
+
+def _write_result(out_path: str, r: dict) -> None:
     tmp = out_path + ".part"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(r, fh)
     pathmap.replace(tmp, out_path)
+
+
+def _watch(seen: str, grace_s: float, timeout_s: float, t0: float, stop, every: float = 1.0) -> str:
+    """Wait until the fit is to end -> why ('' when stop was set): the heartbeat file `seen` (touched by every status
+    request of the page, run_status) older than grace_s - the page went away, or the dashboard did and no page asks
+    any more -, or the fit running longer than timeout_s."""
+    while not stop.wait(every):
+        now = time.time()
+        if now - t0 > timeout_s:
+            return f"the fit took longer than {timeout_s:.0f} s and was stopped"
+        try:
+            age = now - os.path.getmtime(seen)
+        except OSError:                             # (removed: the run was cancelled or cleaned up)
+            age = math.inf
+        if age > grace_s:
+            return "the fit was stopped because no page asked for it any more"
+    return ""
+
+
+def _worker(req_path: str, out_path: str) -> int:
+    """`python -m celeris.studio_fit run REQUEST RESULT`: one local fit; '@stage text' lines and the engine's log on
+    stdout (the run's log file), the result (or {error}) as JSON in RESULT. The fit ends itself when no page has asked
+    for it for grace_s (the request's; _watch) or after timeout_s, and on SIGTERM (cancel): its GPU slot released."""
+    import _thread
+    import signal
+    with open(req_path, encoding="utf-8") as fh:
+        q = json.load(fh)
+    say = lambda s: print(s, flush=True)            # noqa: E731
+    why: dict = {}
+
+    def stop_now(reason: str):
+        if not why:
+            why["reason"] = reason
+            _thread.interrupt_main()
+
+    def on_term(*_):
+        why.setdefault("reason", "cancelled")
+        raise _Stopped()
+    signal.signal(signal.SIGTERM, on_term)
+    signal.signal(signal.SIGINT, signal.default_int_handler)   # (interrupt_main does nothing if SIGINT was ignored)
+    done = threading.Event()
+
+    def watcher():
+        reason = _watch(q.get("seen") or req_path + ".seen", float(q.get("grace_s") or POLL_GRACE_S),
+                        float(q.get("timeout_s") or RUN_TIMEOUT_S), time.time(), done)
+        if not reason:
+            return
+        try:
+            say(f"@stage {reason}")
+        except Exception:                           # noqa: BLE001 - (a full disk: the stop goes on)
+            pass
+        stop_now(reason)
+        if not done.wait(STOP_WAIT_S):              # (the main thread did not come back from the engine: ended here)
+            try:
+                _write_result(out_path, dict(error=reason, stopped=True))
+            finally:
+                os._exit(3)
+    threading.Thread(target=watcher, daemon=True, name="studio-fit-watch").start()
+    dev = hold = None
+    try:
+        try:
+            from . import gpu, modelzone
+            if q.get("device", "auto") != "cpu" and not os.environ.get("CELERIS_DEVICE", "").lower() == "cpu":
+                try:
+                    dev, hold, why_cpu = modelzone._gpu_slot("Studio fit")
+                    if dev is None:
+                        say(f"@stage no GPU free ({why_cpu}): fitting on the CPU")
+                except Exception as e:              # noqa: BLE001 - the CPU always works
+                    say(f"@stage no GPU ({type(e).__name__}): fitting on the CPU")
+            import torch
+            from . import modelfit
+            if dev is not None:
+                gpu.set_device(dev)                 # (default() is that GPU from now on: modelfit._dev's)
+            else:                                   # (no slot: never a GPU the ledger did not give)
+                modelfit._dev = lambda: torch.device("cpu")
+            r = local_fit(q["model"], q.get("transform"), q["map"], float(q.get("resolution") or 0.0), q.get("level"), log=say)
+        except (KeyboardInterrupt, _Stopped):
+            r = dict(error=why.get("reason") or "the fit was interrupted", stopped=True)
+        except Exception as e:                      # noqa: BLE001 - said to the page
+            r = dict(error=f"{type(e).__name__}: {e}" if not isinstance(e, ValueError) else str(e))
+        finally:
+            if hold is not None:
+                from . import gpulock
+                gpulock.release_process_holds(hold)
+    except (KeyboardInterrupt, _Stopped):           # (the stop came while the slot was being released)
+        r = dict(error=why.get("reason") or "the fit was interrupted", stopped=True)
+    done.set()
+    for _ in range(3):                              # (a stop that raced the end: the result written all the same)
+        try:
+            _write_result(out_path, r)
+            break
+        except (KeyboardInterrupt, _Stopped):
+            continue
     return 0 if "error" not in r else 1
 
 
-class Run:
-    """One local fit's worker process, followed on a thread: state starting | running | done | failed | cancelled."""
+def _main(argv: list) -> int:
+    if len(argv) == 3 and argv[0] == "run":
+        return _worker(argv[1], argv[2])
+    print("usage: python -m celeris.studio_fit run REQUEST.json RESULT.json", file=sys.stderr)
+    return 2
 
-    def __init__(self, d: str, req: dict):
-        self.id = secrets.token_hex(6)
-        self.dir = d
+
+RID = re.compile(r"^[0-9a-f]{12}$")
+FINAL = ("done", "failed", "cancelled")
+
+
+def _paths(d: str, rid: str) -> dict:
+    b = os.path.join(d, f"fit_{rid}")
+    return dict(req=b + ".json", out=b + "_result.json", log=b + ".log", seen=b + ".seen", run=b + ".run.json")
+
+
+def _alive(pid: int, start) -> bool:
+    from ._rescue import alive                       # (pid and start time: a reused pid is not the worker)
+    return bool(pid) and alive(pid, start)
+
+
+def _stale(seen: str, grace_s=None) -> bool:
+    """The heartbeat older than the worker lives without one (grace, then STOP_WAIT_S and a margin): the worker has
+    ended itself, whatever process holds its pid now (a pid without a start time - no /proc - is not trusted longer)."""
+    try:
+        age = time.time() - os.path.getmtime(seen)
+    except OSError:
+        return True
+    return age > float(grace_s or POLL_GRACE_S) + STOP_WAIT_S + 15
+
+
+def _stop_pid(pid: int, start, grace: float = 10.0) -> None:
+    """SIGTERM to the worker if it is still the process recorded, SIGKILL after grace where there is one (not on
+    Windows: its SIGTERM already ends the process). Its heartbeat is removed as well (clean), which ends it within a
+    second in any case (_watch)."""
+    import signal
+    from ._rescue import _signal
+    if not _alive(pid, start) or _signal(pid, start, signal.SIGTERM) != "sent":
+        return
+    t = time.time()
+    while time.time() - t < grace:
+        if not _alive(pid, start):
+            return
+        time.sleep(0.1)
+    if hasattr(signal, "SIGKILL"):
+        _signal(pid, start, signal.SIGKILL)
+
+
+class Run:
+    """One local fit's worker process: state starting | running | done | failed | cancelled. Everything about it is in
+    files of the cache's fits/ folder - the request, the worker's log (its stdout), the heartbeat the page's polls
+    touch, the result and the run record (pid, its start time, when it began) -, so a dashboard started again takes a
+    running or finished fit over from them (adopt). Followed on a thread: the log's '@stage' lines, the end."""
+
+    def __init__(self, d: str, rid: str, pid: int, start, t0: float, proc=None, gone: bool = False):
+        self.id, self.dir, self.pid, self.start, self.t0, self.p = rid, d, int(pid or 0), start, float(t0), proc
+        self.gone = gone                              # (adopted with a heartbeat too old: the worker has ended itself)
+        self.f = _paths(d, rid)
+        self.state, self.stage, self.lines, self.result = "starting", "starting the fitting process", [], None
+        self._pos, self._part, self._cleaned = 0, "", False
+        self._read_log()
+        threading.Thread(target=self._follow, daemon=True, name=f"studio-fit-{rid}").start()
+
+    @classmethod
+    def start(cls, d: str, req: dict, argv: list | None = None) -> "Run":
+        """A new fit's worker started (argv: the command before 'run REQUEST RESULT'; the module's by default)."""
         os.makedirs(d, exist_ok=True)
-        self.req_path = os.path.join(d, f"fit_{self.id}.json")
-        self.out_path = os.path.join(d, f"fit_{self.id}_result.json")
-        with open(self.req_path, "w", encoding="utf-8") as fh:
+        rid = secrets.token_hex(6)
+        f = _paths(d, rid)
+        req = dict(req, seen=f["seen"], grace_s=float(req.get("grace_s") or POLL_GRACE_S),
+                   timeout_s=float(req.get("timeout_s") or RUN_TIMEOUT_S))
+        with open(f["req"], "w", encoding="utf-8") as fh:
             json.dump(req, fh)
+        open(f["seen"], "w").close()
         env = dict(os.environ)
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         env["PYTHONPATH"] = here + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        self.state, self.stage, self.lines, self.result, self.t0 = "starting", "starting the fitting process", [], None, time.time()
         from .oomguard import child_env    # (the kernel's first choice when memory runs out, not the dashboard)
-        self.p = subprocess.Popen([sys.executable, "-m", "celeris.studio_fit", "run", self.req_path, self.out_path],
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=child_env(env), text=True, bufsize=1,
-                                  start_new_session=True)
-        threading.Thread(target=self._follow, daemon=True, name=f"studio-fit-{self.id}").start()
+        cmd = list(argv or [sys.executable, "-m", "celeris.studio_fit"]) + ["run", f["req"], f["out"]]
+        t0 = time.time()
+        with open(f["log"], "wb") as log:                # (a file, not a pipe: the worker outlives a dashboard restart)
+            p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=child_env(env),
+                                 start_new_session=True)
+        from ._rescue import proc_start
+        st = proc_start(p.pid)
+        tmp = f["run"] + ".part"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(dict(id=rid, pid=p.pid, start=None if st is None else st[1], t0=t0, grace_s=req["grace_s"]), fh)
+        pathmap.replace(tmp, f["run"])
+        return cls(d, rid, p.pid, None if st is None else st[1], t0, proc=p)
 
-    def _follow(self):
-        for line in self.p.stdout:
+    @classmethod
+    def adopt(cls, d: str, rid: str) -> "Run | None":
+        """A fit started by an earlier dashboard process, from its run record (None without one)."""
+        if not RID.match(str(rid or "")):
+            return None
+        f = _paths(d, rid)
+        try:
+            with open(f["run"], encoding="utf-8") as fh:
+                rec = json.load(fh)
+        except (OSError, ValueError):
+            return None
+        return cls(d, rid, int(rec.get("pid") or 0), rec.get("start"), float(rec.get("t0") or time.time()),
+                   gone=_stale(f["seen"], rec.get("grace_s")))
+
+    def _running(self) -> bool:
+        if self.p is not None:
+            return self.p.poll() is None
+        return not self.gone and _alive(self.pid, self.start)
+
+    def _read_log(self):
+        try:
+            with open(self.f["log"], "rb") as fh:
+                fh.seek(self._pos)
+                b = fh.read()
+        except OSError:
+            return
+        self._pos += len(b)
+        text = self._part + b.decode("utf-8", "replace")
+        parts = text.split("\n")
+        self._part = parts.pop()
+        for line in parts:
             line = line.rstrip()
             if not line:
                 continue
             if line.startswith("@stage "):
-                self.stage, self.state = line[7:], "running"
+                self.stage = line[7:]
+                if self.state == "starting":
+                    self.state = "running"
             self.lines = (self.lines + [line])[-40:]
-        self.p.wait()
-        if self.state == "cancelled":
-            self._clean()
+
+    def _follow(self):
+        while self.state not in FINAL and self._running():
+            self._read_log()
+            time.sleep(0.25)
+        self._read_log()
+        if self.state in FINAL:                      # (cancelled meanwhile)
             return
         try:
-            with open(self.out_path, encoding="utf-8") as fh:
-                self.result = json.load(fh)
+            with open(self.f["out"], encoding="utf-8") as fh:
+                result = json.load(fh)
         except (OSError, ValueError):
-            self.result = dict(error=f"the fitting process ended without a result (exit {self.p.returncode}): "
-                                     + " / ".join(self.lines[-3:]))
-        self.state = "failed" if "error" in self.result else "done"
-        self._clean()
+            code = self.p.returncode if self.p is not None else None
+            result = dict(error="the fitting process ended without a result"
+                                + (f" (exit {code})" if code is not None else "") + ": " + " / ".join(self.lines[-3:]))
+        self.result = result
+        self.state = "failed" if "error" in result else "done"
 
-    def _clean(self):
-        """The request and result files gone (a cancelled worker's too; its GPU slot is an flock the kernel drops)."""
-        for p in (self.req_path, self.out_path, self.out_path + ".part"):
-            try:
-                os.remove(p)
-            except OSError:
-                pass
+    def clean(self):
+        """The run's files gone (a cancelled worker's too; its GPU slot is an flock the kernel drops)."""
+        self._cleaned = True
+        for k in ("req", "out", "log", "seen", "run"):
+            for p in (self.f[k], self.f[k] + ".part"):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
 
     def cancel(self):
-        if self.p.poll() is None:
+        if self.state not in FINAL or self._running():
             self.state = "cancelled"
-            try:
-                self.p.terminate()
-                self.p.wait(10)
-            except Exception:                         # noqa: BLE001
-                self.p.kill()
-        return self.status()
+            self.clean()                              # (the heartbeat gone: the worker ends itself as well)
+            if self.p is not None:
+                if self.p.poll() is None:
+                    try:
+                        self.p.terminate()
+                        self.p.wait(10)
+                    except Exception:                 # noqa: BLE001
+                        self.p.kill()
+                        try:
+                            self.p.wait(5)
+                        except Exception:             # noqa: BLE001
+                            pass
+            elif self.pid and not self.gone:
+                _stop_pid(self.pid, self.start)
+            self.result = None
+        self.clean()
+        return self.status(touch=False)
 
-    def status(self) -> dict:
-        if self.state in ("starting", "running") and time.time() - self.t0 > RUN_TIMEOUT_S:
-            self.cancel()
-            self.state, self.result = "failed", dict(error=f"the fit took longer than {RUN_TIMEOUT_S:.0f} s: cancelled")
+    def status(self, touch: bool = True) -> dict:
+        """The run's state for the page; touch: the heartbeat renewed (the page still follows the fit)."""
+        if touch and not self._cleaned and self.state not in FINAL:
+            try:
+                os.utime(self.f["seen"])
+            except OSError:
+                pass
+        if self.state in ("starting", "running") and time.time() - self.t0 > RUN_TIMEOUT_S + STOP_WAIT_S + 30:
+            self.cancel()                             # (the worker ends itself at its timeout: this is the backstop)
+            self.state, self.result = "failed", dict(error=f"the fit took longer than {RUN_TIMEOUT_S:.0f} s and was stopped")
         return dict(id=self.id, state=self.state, stage=self.stage, seconds=round(time.time() - self.t0, 1),
                     log=self.lines[-8:], result=self.result)
 
 
-def start_local(prj, cache: str, obj: dict) -> dict:
+FIT_FILE = re.compile(r"^fit_([0-9a-f]{12})(\.json|_result\.json|\.log|\.seen|\.run\.json)(\.part)?$")
+
+
+def _sweep(d: str, older_s: float = 3600.0) -> None:
+    """Files of fits that ended more than older_s ago removed (kept until then: a page asking again after a restart
+    still gets the result): the files _paths names, of a run whose worker is gone or that has no record."""
+    now = time.time()
+    for p in glob.glob(os.path.join(d, "fit_*")):
+        try:
+            if now - os.path.getmtime(p) < older_s:
+                continue
+        except OSError:
+            continue
+        m = FIT_FILE.match(os.path.basename(p))
+        if not m or (m.group(1) in _runs and _runs[m.group(1)].state not in FINAL):
+            continue
+        f = _paths(d, m.group(1))
+        try:
+            with open(f["run"], encoding="utf-8") as fh:
+                rec = json.load(fh)
+            if _alive(int(rec.get("pid") or 0), rec.get("start")):
+                continue
+        except (OSError, ValueError):
+            pass
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+
+
+def start_local(prj, cache: str, obj: dict, argv: list | None = None) -> dict:
     """{model (project path), transform, map (project path), resolution, level} -> a Run's status (its id to poll)."""
     from . import studio
     mf, vf = studio._in(prj, str(obj.get("model") or "")), studio._in(prj, str(obj.get("map") or ""))
@@ -223,26 +451,38 @@ def start_local(prj, cache: str, obj: dict) -> dict:
     lv = obj.get("level")
     req = dict(model=mf, map=vf, transform=T, resolution=res, level=None if lv is None else float(lv),
                device=str(obj.get("device") or "auto"))
+    d = os.path.join(cache, "fits")
     with _lock:
         for k in [k for k, r in _runs.items() if r.state not in ("starting", "running") and time.time() - r.t0 > 3600]:
             _runs.pop(k, None)
-        r = Run(os.path.join(cache, "fits"), req)
+        if os.path.isdir(d):
+            _sweep(d)
+        r = Run.start(d, req, argv)
         _runs[r.id] = r
     return r.status()
 
 
-def run_status(rid: str) -> dict:
-    r = _runs.get(str(rid))
+def _run_of(rid: str, cache: str | None) -> "Run":
+    rid = str(rid)
+    with _lock:
+        r = _runs.get(rid)
+        if r is None and cache:                       # (started by an earlier dashboard process: its files)
+            r = Run.adopt(os.path.join(cache, "fits"), rid)
+            if r is not None:
+                _runs[rid] = r
     if r is None:
-        raise KeyError(f"no fit {rid!r} (the dashboard was restarted?)")
-    return r.status()
+        raise KeyError(f"no fit {rid!r}: it ended and its result was already read, or it was never started here")
+    return r
 
 
-def cancel(rid: str) -> dict:
-    r = _runs.get(str(rid))
-    if r is None:
-        raise KeyError(f"no fit {rid!r}")
-    return r.cancel()
+def run_status(rid: str, cache: str | None = None) -> dict:
+    """A fit's state (also one an earlier dashboard process started: cache, the Studio's cache folder); each call
+    renews the heartbeat that keeps the worker going (_watch)."""
+    return _run_of(rid, cache).status()
+
+
+def cancel(rid: str, cache: str | None = None) -> dict:
+    return _run_of(rid, cache).cancel()
 
 
 # ---------------------------------------------------------------------------------------------- global: a Fit model job
@@ -347,7 +587,4 @@ def candidates(prj, job, model_rel: str, frame: dict | None = None, top: int = 1
 if __name__ == "__main__":                            # pragma: no cover - the worker
     from celeris.oomguard import apply as _oom_apply
     _oom_apply()                                   # (child_env: the kernel's first choice when memory runs out)
-    if len(sys.argv) == 4 and sys.argv[1] == "run":
-        sys.exit(_worker(sys.argv[2], sys.argv[3]))
-    print("usage: python -m celeris.studio_fit run REQUEST.json RESULT.json", file=sys.stderr)
-    sys.exit(2)
+    sys.exit(_main(sys.argv[1:]))

@@ -24,7 +24,7 @@ alone, `work_half`) and FSC_free (the other half); a model overfitted to the wor
 FSC_work stays above FSC_free past the resolution. Without work_half (a model refined against the full map, or not
 known) the test is not made (`work_free_test` "not tested": such a model fits both halves' noise alike) and the half
 maps are compared with the model as half1 / half2. Expected map-vs-model FSC from the half maps: sqrt(2 FSC_half /
-(1 + FSC_half)) (the full map vs a perfect model).
+(1 + FSC_half)) (the full map vs a perfect model; FSC_half the half maps' corrected FSC in the model mask).
 
 Q-score (Pintilie et al. 2020): per atom, the map sampled on spheres of radius 0 .. 2 A about it (points closer to
 another atom within 0.9 r left out, as MapQ), its correlation (about the mean) with a Gaussian of sigma 0.4 A (the
@@ -170,6 +170,19 @@ def _element(el: str, name: str, resname: str = "", raw_name: str | None = None)
     return n[:1] or "C"
 
 
+def _elements(els, names, comps) -> list:
+    """_element of each atom (columns of equal length), once per distinct (element, name, residue)."""
+    seen = {}
+    out = []
+    add = out.append
+    for k in zip(els, names, comps):
+        e = seen.get(k)
+        if e is None:
+            e = seen[k] = _element(*k)
+        add(e)
+    return out
+
+
 def _model(rows: list) -> Model:
     if not rows:
         raise ValueError("no atoms in the model")
@@ -185,9 +198,34 @@ def read_pdb(path: str, _others: dict | None = None) -> Model:
     atoms as (number, keys, xyz) in "models" - read_model_states)."""
     rows, ss = [], []
     later, num, first_num, n_models = None, "", None, 0
+    seg = False                                         # write_pdb's chain-id remark: the segment id is the chain id
+    names = {}                                          # write_pdb's long chain ids: (columns 21-22, segment id) -> id
+    by_seg, by_rec = {}, {}                             # ... by the segment id alone, by the id of SSBOND / LINK records
+    letters = {}                                        # (its files) column 22 -> the chain ids written under it
+
+    def chain_of(ln):
+        c = ln[20:22].strip()
+        if seg or names:
+            s_ = ln[72:76].strip() if len(ln) > 72 else ""
+            full = names.get((c, s_)) or (by_seg.get(s_) if s_ else None) or (s_ or c if seg else c)
+            letters.setdefault(c, set()).add(full)
+            return full
+        return c
     with open(path, encoding="utf-8") as f:
         for ln in f:
             rec = ln[:6]
+            if rec == "REMARK" and ln.startswith(PDB_SEGID_REMARK):
+                seg = True
+                continue
+            if rec == "REMARK" and ln.startswith(PDB_CHAIN_ID_REMARK):
+                k0 = len(PDB_CHAIN_ID_REMARK)
+                full = ln[k0 + 8:].strip()
+                if full and ln[k0 + 2:k0 + 3] == " " and ln[k0 + 7:k0 + 8] == " ":
+                    rc, sg = ln[k0:k0 + 2].strip(), ln[k0 + 3:k0 + 7].strip()
+                    names[(rc, sg)] = by_rec[rc] = full
+                    if sg:
+                        by_seg[sg] = full
+                continue
             if rec.startswith("MODEL"):
                 n_models += 1                           # (MODEL without a number: its place in the file)
                 if first_num is None and rows:          # (atoms before the first MODEL record: they were model 1)
@@ -198,6 +236,7 @@ def read_pdb(path: str, _others: dict | None = None) -> Model:
                 continue
             if rec.startswith("ENDMDL"):
                 if _others is None:
+                    n_models += sum(1 for l2 in f if l2.startswith("MODEL"))   # (the others: counted, not read)
                     break                               # the first model only
                 if later is not None and later[1]:
                     _others.setdefault("models", []).append((later[0], later[1], np.asarray(later[2], np.float64)))
@@ -213,7 +252,7 @@ def read_pdb(path: str, _others: dict | None = None) -> Model:
                     later[2].append((float(ln[30:38]), float(ln[38:46]), float(ln[46:54])))
                 except ValueError:
                     continue
-                later[1].append(f"{ln[20:22].strip()}|{_pdb_resseq(ln)}|{ln[12:16].strip()}|{ln[16:17].strip()}")
+                later[1].append(f"{chain_of(ln)}|{_pdb_resseq(ln)}|{ln[12:16].strip()}|{ln[16:17].strip()}")
                 continue
             if rec == "SSBOND":                         # chain 16 (15-16: a two-character id, as write_pdb's ATOM
                 # records), number 18-21, insertion 22; the partner's at 30 (29-30), 32-35, 36
@@ -231,14 +270,20 @@ def read_pdb(path: str, _others: dict | None = None) -> Model:
             occ = float(ln[54:60]) if ln[54:60].strip() else 1.0
             b = float(ln[60:66]) if ln[60:66].strip() else 30.0
             el = _element(ln[76:78] if len(ln) > 76 else "", name, ln[17:20], ln[12:16])
-            # chain: columns 21-22 (write_pdb puts two-character ids of models with > 62 chains there, as ChimeraX
-            # does; column 21 is blank in a one-character file)
-            rows.append(((x, y, z), el, b, occ, name, ln[17:20].strip(), ln[20:22].strip(),
+            # chain: columns 21-22 (older write_pdb files put two-character ids of models with > 62 chains there, as
+            # ChimeraX does; column 21 is blank in a one-character file), or the segment id in write_pdb's files
+            rows.append(((x, y, z), el, b, occ, name, ln[17:20].strip(), chain_of(ln),
                          _pdb_resseq(ln), rec.startswith("HETATM"), alt.strip()))
     if later is not None and later[1] and _others is not None:   # (a last model without ENDMDL)
         _others.setdefault("models", []).append((later[0], later[1], np.asarray(later[2], np.float64)))
     m = _model(rows)
+    if seg or names:                                    # SSBOND chains: a column-22 id that stands for one chain is
+        one = {c: next(iter(v)) for c, v in letters.items() if len(v) == 1}     # that chain; else the id as written
+        ch_ = lambda c: by_rec.get(c) or one.get(c, c)                                  # noqa: E731
+        fix = lambda k: f"{ch_(k.split(':', 1)[0])}:{k.split(':', 1)[1]}"              # noqa: E731
+        ss = [(fix(a), fix(b)) for a, b in ss]
     m.ss = _ss_pairs(ss)
+    m.n_models = max(1, n_models)
     if _others is not None:
         _others["first"] = first_num or "1"
     return m
@@ -385,13 +430,23 @@ def struct_conn_disulfides(path: str) -> list:
 _CIF_TOKEN = re.compile(r"""'(.*?)'(?=\s|$)|"(.*?)"(?=\s|$)|(\S+)""")
 
 
-def _cif_tokens(f):
-    """The tokens of an mmCIF file (quotes and ;-delimited text fields kept as one token)."""
+def _cif_token_lines(f, back=None):
+    """The tokens of an mmCIF file line by line: (the line stripped, its tokens) - quotes and ;-delimited text fields
+    kept as one token (a text field: one line of its one token). back: lines handed back by a reader that took them
+    from the same iterator (read_cif's plain values), read first."""
     text = None
-    for ln in f:
+    it = iter(f)
+    while True:
+        if back:
+            ln = back.pop()
+        else:
+            ln = next(it, None)
+            if ln is None:
+                break
         if text is not None:
             if ln.startswith(";"):
-                yield "\n".join(text)
+                t = "\n".join(text)
+                yield t, [t]
                 text = None
             else:
                 text.append(ln.rstrip("\n"))
@@ -403,53 +458,171 @@ def _cif_tokens(f):
         if not s or s.startswith("#"):
             continue
         if "'" not in s and '"' not in s:                # most lines: no quotes (shlex was 6 of 10 s on 6YWE)
-            yield from s.split()
+            yield s, s.split()
             continue
-        for q1, q2, w in _CIF_TOKEN.findall(s):
-            yield q1 or q2 or w
+        # quoted names without spaces (a nucleotide's "O5'"): the split words with their quotes taken off; a quote
+        # that does not close its word (a value with spaces, 'a b') goes the slow way
+        ws = s.split()
+        if all(w[0] not in "'\"" or (len(w) > 1 and w[-1] == w[0]) for w in ws):
+            yield s, [w[1:-1] if w[0] in "'\"" else w for w in ws]
+            continue
+        yield s, [q1 or q2 or w for q1, q2, w in _CIF_TOKEN.findall(s)]
 
 
-def read_cif(path: str, _others: dict | None = None) -> Model:
+def _cif_tokens(f):
+    """The tokens of an mmCIF file (quotes and ;-delimited text fields kept as one token)."""
+    for _, toks in _cif_token_lines(f):
+        yield from toks
+
+
+READ_CIF_GEMMI_BYTES = 16 << 20     # a larger mmCIF file's atom_site loop is read by gemmi's parser (C++; 3J3Q,
+                                    # 2.44 M atoms: the Python tokenizer below took 25-30 s of the Studio's open), the
+                                    # same columns; smaller files, a gemmi failure or a value the two would read
+                                    # differently (_GemmiDiffers): the tokenizer
+
+
+def read_cif(path: str, _others: dict | None = None, engine: str | None = None) -> Model:
     """The _atom_site loop of an mmCIF file (first model; all alternate locations kept). _others: a dict that gets the
     first model's number ("first") and the later models' atoms (pdbx_PDB_model_num) as (number, keys, xyz) in
-    "models" (read_model_states)."""
-    toks = _cif_tokens(open(path, encoding="utf-8"))
+    "models" (read_model_states). engine: "text" (the tokenizer), "gemmi", or None (gemmi from READ_CIF_GEMMI_BYTES)."""
+    import gc
+    on = gc.isenabled()
+    gc.disable()                                    # (tens of millions of strings in lists: no cycles to find, and
+    try:                                            # the collector's passes over them were seconds of a capsid's read)
+        return _read_cif(path, _others, engine)
+    finally:
+        if on:
+            gc.enable()
+
+
+class _GemmiDiffers(ValueError):
+    """A value gemmi and the tokenizer would read differently (a text field, a carriage return, a quoted tag or
+    keyword): the tokenizer reads the file."""
+
+
+def _cif_columns_gemmi(path: str):
+    """gemmi's parse of the file: (column names, column(i) -> its values as the tokenizer gives them, rows), or None
+    (no atom_site loop - pairs of tag and value are the tokenizer's, which skips them). column raises _GemmiDiffers
+    where the two would differ."""
+    import gemmi
+    doc = gemmi.cif.read(path)
+    tab = None
+    for blk in doc:
+        t = blk.find_mmcif_category("_atom_site.")
+        if t.width() and len(t):
+            tab = t
+            break
+    if tab is None or tab.loop is None:
+        return None
+    cols = [tg[len("_atom_site."):].lower() for tg in tab.tags]
+    flat, nc, nr = tab.loop.values, tab.loop.width(), len(tab)     # (the loop's values in one list; the document
+    del doc, tab, t                                                 # is let go here)
+    q = ("'", '"')
+
+    def column(i):                                  # (quotes off, as the tokenizer's)
+        v = flat[i::nc]
+        j = "\x00".join(v)                          # (most columns hold no quote: one search in C)
+        if ";" in j or "\r" in j:
+            raise _GemmiDiffers(path)
+        if "'" not in j and '"' not in j:
+            return v
+        out = [x[1:-1] if x[:1] in q else x for x in v]
+        if any(x[:1] in q and (x[1:2] == "_" or x[1:6] in ("loop_", "data_")) for x in v):
+            raise _GemmiDiffers(path)               # (a quoted tag or keyword ended the tokenizer's loop)
+        return out
+    return cols, column, nr
+
+
+def _read_cif(path: str, _others: dict | None = None, engine: str | None = None) -> Model:
+    if engine == "gemmi" or (engine is None and os.path.getsize(path) >= READ_CIF_GEMMI_BYTES):
+        tmp = None if _others is None else {}
+        try:
+            got = _cif_columns_gemmi(path)
+            if got is None:
+                raise ValueError(f"{path}: no _atom_site loop for gemmi's engine")
+            m = _cif_model(path, *got, tmp)
+        except Exception:
+            if engine == "gemmi":
+                raise
+        else:
+            if _others is not None:
+                _others.update(tmp)
+            return m
+    return _cif_model(path, *_cif_columns_text(path), _others)
+
+
+def _cif_columns_text(path: str):
+    """The tokenizer's atom_site loop: (column names, column(i), rows)."""
     cols, vals, in_atoms = [], [], False
     header = False                                    # a loop's column names: a VALUE may read '_atom_site.Cartn_x' too
-    add = vals.append
-    for t in toks:
-        if in_atoms and not header and vals:          # the atom_site values: one test per token
-            c = t[:1]
-            if c == "_" or (c == "l" and t == "loop_") or (c == "d" and t[:5] == "data_"):
+    add, more = vals.append, vals.extend
+    stop = False
+    with open(path, encoding="utf-8") as fh:
+        it, back = iter(fh), []
+        for s, line in _cif_token_lines(it, back):
+            # the atom_site values: a whole line at once when none of its tokens can end the loop (each of those
+            # starts with _, or is loop_ / data_: a line without '_' has none) - a token at a time took 2 of a
+            # capsid's 3 minutes to open; then the next plain lines (no _, quote, comment or text field) split
+            # straight from the file, the first other one handed back
+            if in_atoms and not header and vals and "_" not in s:
+                more(line)
+                for ln in it:
+                    if "_" in ln or "'" in ln or '"' in ln or "#" in ln or ln[:1] == ";":
+                        back.append(ln)
+                        break
+                    more(ln.split())
+                continue
+            for t in line:
+                if in_atoms and not header and vals:  # the atom_site values: one test per token
+                    c = t[:1]
+                    if c == "_" or (c == "l" and t == "loop_") or (c == "d" and t[:5] == "data_"):
+                        stop = True
+                        break
+                    add(t)
+                    continue
+                if t == "loop_":
+                    if in_atoms and vals:
+                        stop = True
+                        break
+                    cols, in_atoms, header = [], False, True
+                    continue
+                header = header and t.startswith("_")
+                if header and t[:11].lower() == "_atom_site.":     # CIF names are case-insensitive (Coot / gemmi: cartn_x)
+                    cols.append(t[len("_atom_site."):].lower())
+                    in_atoms = True
+                    continue
+                header = False
+                if in_atoms:
+                    if t.startswith("_") or t.startswith("data_"):
+                        stop = True
+                        break
+                    add(t)
+            if stop:
                 break
-            add(t)
-            continue
-        if t == "loop_":
-            if in_atoms and vals:
-                break
-            cols, in_atoms, header = [], False, True
-            continue
-        header = header and t.startswith("_")
-        if header and t[:11].lower() == "_atom_site.":     # CIF names are case-insensitive (Coot / gemmi: cartn_x)
-            cols.append(t[len("_atom_site."):].lower())
-            in_atoms = True
-            continue
-        header = False
-        if in_atoms:
-            if t.startswith("_") or t.startswith("data_"):
-                break
-            add(t)
     if not cols:
         raise ValueError(f"{path}: no _atom_site loop")
     nc = len(cols)
     nr = len(vals) // nc
+    return cols, (lambda i: vals[i::nc][:nr]), nr
+
+
+def _cif_model(path: str, cols: list, column, nr: int, _others: dict | None) -> Model:
+    """The Model of an atom_site loop's columns (read_cif): the first model's atoms."""
     ci = {c: i for i, c in enumerate(cols)}
     miss = ("?", ".")
+    memo = {}
+
+    def values(i):
+        if i not in memo:
+            memo[i] = column(i)
+        return memo[i]
 
     def g(*names, default=""):                        # per row: the first of these columns with a value
-        ls = [vals[ci[n.lower()]::nc][:nr] for n in names if n.lower() in ci]
+        ls = [values(ci[n.lower()]) for n in names if n.lower() in ci]
         if not ls:
             return [default] * nr
+        if "?" not in ls[0] and "." not in ls[0]:     # (the first column has every value: it, as it is)
+            return ls[0]
         out = [default if v in miss else v for v in ls[-1]]
         for col in ls[-2::-1]:
             out = [o if v in miss else v for v, o in zip(col, out)]
@@ -476,14 +649,22 @@ def read_cif(path: str, _others: dict | None = None) -> Model:
     names = pick(g("auth_atom_id", "label_atom_id"))
     ins = pick(g("pdbx_PDB_ins_code"))
     comps = pick(g("auth_comp_id", "label_comp_id"))
-    return Model(xyz=np.stack([f64(g("Cartn_x")), f64(g("Cartn_y")), f64(g("Cartn_z"))], 1),
-                 element=np.asarray([_element(e, n, r) for e, n, r in zip(pick(g("type_symbol")), names, comps)]),
+    m = Model(xyz=np.stack([f64(g("Cartn_x")), f64(g("Cartn_y")), f64(g("Cartn_z"))], 1),
+                 element=np.asarray(_elements(pick(g("type_symbol")), names, comps)),
                  b=f64(g("B_iso_or_equiv", default="30")).astype(np.float32),
                  occ=f64(g("occupancy", default="1")).astype(np.float32), name=np.asarray(names),
                  resname=np.asarray(comps),
                  chain=np.asarray(pick(g("auth_asym_id", "label_asym_id"))),
                  resseq=np.asarray([a + b for a, b in zip(pick(g("auth_seq_id", "label_seq_id")), ins)]),
                  het=np.asarray(pick(g("group_PDB"))) == "HETATM", altloc=np.asarray(pick(g("label_alt_id"))))
+    m.n_models = len(set(mdl)) if len(keep) < nr else 1
+    return m
+
+
+def models_note(m, name: str = "the file") -> str | None:
+    """What to tell the user when a model came from a file of several models (read_model keeps the first), else None."""
+    k = int(getattr(m, "n_models", 1) or 1)
+    return f"{name} holds {k} models: the first is used, the other {k - 1} are not read" if k > 1 else None
 
 
 MODEL_GZ_MAX = 1 << 30      # bytes a gzipped model file may inflate to (read_model, read_model_states, entity_names);
@@ -645,17 +826,54 @@ def write_states(path: str, m: Model, coords, name: str = "states", names: dict 
     return path
 
 
+PDB_CHAINS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"   # the one-character chain ids
+# write_pdb's remark when segment ids (columns 73-76) carry chain ids that one column cannot hold; read_pdb then takes
+# the segment id as the chain
+PDB_SEGID_REMARK = "REMARK   1 CHAIN IDS: THE SEGMENT ID (COLUMNS 73-76) WHERE GIVEN, ELSE COLUMN 22"
+# a chain id longer than the segment id's four columns (an assembly's A-12-60), in write_pdb's own marker:
+# "<marker><columns 21-22> <segment id> <id>"
+PDB_CHAIN_ID_REMARK = "REMARK 999 CELERIS CHAIN ID "
+
+
 def _pdb_chains(chains: np.ndarray) -> dict:
-    """Chain ids that fit the PDB format's one (or two) columns: kept where they do, else letters / digits not used yet
-    (assembly copies "A-2" ...)."""
+    """{chain: (id in column 22, segment id, id of SSBOND / LINK records)}. Up to 62 chains: one-character ids in column
+    22 (an id that does not fit gets a letter / digit not used yet and, when it fits four columns, keeps itself as the
+    segment id). More than 62: the PDB format has one chain character, so a one-character id keeps itself and the others
+    take the characters not used yet, then each in turn again; every chain keeps its full id as its segment id (a number
+    when the id is longer than four characters, named by a remark) - read_pdb and PyMOL tell chains apart by the segment
+    id, readers of column 22 alone by the TER that closes each chain. Column 21 stays blank: PyMOL reads columns 18-21 as
+    the residue name. SSBOND / LINK records name a chain by an id of at most two characters (its own, else a pair not
+    used as a chain id, named by a remark)."""
     uniq = list(dict.fromkeys(str(c) for c in chains))
-    pool = [c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" if c not in uniq]
-    out = {}
+    if len(uniq) <= len(PDB_CHAINS):
+        free = [c for c in PDB_CHAINS if c not in uniq]
+        out = {}
+        for c in uniq:
+            l_ = c if len(c) <= 1 else free.pop(0)       # (a blank chain id stays blank)
+            out[c] = (l_, c if l_ != c and len(c) <= 4 else "", l_)
+        return out
+    taken = set(uniq)
+    pairs = (a + b for a in PDB_CHAINS for b in PDB_CHAINS)
+    used = {c for c in uniq if len(c) <= 4}
+    letters = [c for c in PDB_CHAINS if c not in taken] + list(PDB_CHAINS)
+    out, n, j = {}, 0, 0
     for c in uniq:
-        if len(c) <= 1 or (len(c) == 2 and len(uniq) > 62 and "-" not in c):
-            out[c] = c
+        if len(c) <= 1:
+            l_ = c
         else:
-            out[c] = pool.pop(0) if pool else c[:2]
+            l_ = letters[j % len(letters)]
+            j += 1
+        rec = c
+        if len(c) > 2:
+            rec = next(p for p in pairs if p not in taken)
+            taken.add(rec)
+        sg = c
+        if len(c) > 4:
+            while str(n) in used:
+                n += 1
+            sg = str(n)
+            used.add(sg)
+        out[c] = (l_, sg, rec)
     return out
 
 
@@ -702,49 +920,156 @@ def _remark3_restraints(restraints: str) -> list:
     return out
 
 
-def write_pdb(path: str, m: Model, restraints: str = ""):
-    """A minimal PDB (ATOM / HETATM records) of a model; what the fixed columns cannot hold is fitted to them, never
-    written past them (a shifted line is read as other numbers, or not at all): chain ids longer than the format allows
-    are renamed and residue names cut to their first three characters (the mmCIF keeps both), residue numbers past
-    9999 are hybrid-36 (hy36_encode; read_pdb decodes them), coordinates and B that are too long lose decimals.
-    restraints: the geometry restraints the model was refined with (RESTRAINTS_CDL ...), written as REMARK 3
+def _pdb_polymer_ends(m: Model) -> set:
+    """The atoms a TER follows: the last atom of each chain's polymer - its last ATOM residue and the modified residues
+    written as HETATM bonded on after it (an MSE that ends the chain: backbone names, numbered next, its N within 2.5 A
+    of the C before - or P of the O3' - in one conformer), not the ligands and waters that follow. A position is the
+    chain and number (two residue names at one number, microheterogeneity, are one)."""
+    from .modelgeom import resnum_int
+    ch = np.char.strip(np.asarray(m.chain).astype(str))
+    rs_ = np.char.strip(np.asarray(m.resseq).astype(str))
+    rn = np.char.strip(np.asarray(m.resname).astype(str))
+    nm = np.char.strip(np.asarray(m.name).astype(str))
+    het = np.asarray(m.het, bool)
+    xyz = np.asarray(m.xyz, np.float64)
+    n = len(m)
+    if not n:
+        return set()
+    new = np.ones(n, bool)
+    new[1:] = (ch[1:] != ch[:-1]) | (rs_[1:] != rs_[:-1])
+    starts = np.flatnonzero(new)
+    ends = np.append(starts[1:], n)
+    try:
+        num = resnum_int(rs_[starts])
+    except (ValueError, TypeError):
+        num = np.arange(len(starts))
+
+    def atoms(q, names):
+        return [k for k in range(starts[q], ends[q]) if nm[k] in names]
+
+    def polymer_like(q):
+        names = set(nm[starts[q]:ends[q]])
+        return rn[starts[q]] not in WATERS and ({"N", "CA", "C"} <= names or (
+            "P" in names and names & {"O3'", "O3*"} and names & {"C1'", "C1*"}))
+
+    alt = np.char.strip(np.asarray(m.altloc).astype(str))
+
+    def linked(p, q):                                    # q's backbone bonded to p's (as the restraints take it:
+        if not 0 <= num[q] - num[p] <= 1:                # numbered next, under 2.5 A, in one conformer: the same
+            return False                                 # alternate id, or a blank one shared by all)
+        for a_, b_ in (({"C"}, {"N"}), ({"O3'", "O3*"}, {"P"})):
+            i_, j_ = atoms(p, a_), atoms(q, b_)
+            if not (i_ and j_):
+                continue
+            d = np.linalg.norm(xyz[i_][:, None] - xyz[j_][None], axis=2)
+            ai, aj = alt[i_][:, None], alt[j_][None]
+            ok = (ai == aj) | (ai == "") | (aj == "")
+            if ok.any() and float(d[ok].min()) < 2.5:
+                return True
+        return False
+    out = set()
+    k = 0
+    while k < len(starts):                               # each run of one chain
+        j = k
+        while j + 1 < len(starts) and ch[starts[j + 1]] == ch[starts[k]]:
+            j += 1
+        last = None
+        for q in range(k, j + 1):
+            if not het[starts[q]:ends[q]].all():         # a position with an ATOM record
+                last = q
+        if last is None:                                 # a chain of modified residues only: from its first two
+            last = next((q for q in range(k, j) if polymer_like(q) and polymer_like(q + 1) and linked(q, q + 1)),
+                        None)                            # bonded residues
+        if last is not None:
+            while last + 1 <= j and polymer_like(last + 1) and linked(last, last + 1):
+                last += 1
+            out.add(int(ends[last] - 1))
+        k = j + 1
+    return out
+
+
+def write_pdb(path: str, m: Model, restraints: str = "", log=None) -> dict:
+    """A minimal PDB (ATOM / HETATM, TER after each chain's polymer) of a model; what the fixed columns cannot hold is
+    fitted to them, never written past them (a shifted line is read as other numbers, or not at all): chain ids in
+    column 22 (_pdb_chains: ids that do not fit are renamed, their own id kept as the segment id; more than 62 chains:
+    one character per chain, used again, and the full id as each chain's segment id; a remark tells read_pdb to take the
+    segment id as the chain), residue names cut to their first three characters (the mmCIF keeps both), atom serials past 99999 and
+    residue numbers past 9999 hybrid-36 (hy36_encode; read_pdb decodes them), coordinates and B that are too long lose
+    decimals. restraints: the geometry restraints the model was refined with (RESTRAINTS_CDL ...), written as REMARK 3
     "GEOMETRY RESTRAINTS LIBRARY" - the record validators read to measure a model against the targets it was refined
-    to (phenix.molprobity takes the conformation-dependent library only for a model whose record names "CDL")."""
+    to (phenix.molprobity takes the conformation-dependent library only for a model whose record names "CDL").
+    log: told when chain ids had to be renamed, a model has more than 62 chains, or a number is written as hybrid-36.
+    Returns {chains, renamed, many, hybrid36}."""
     cmap = _pdb_chains(m.chain)
     altloc = m.alternate_ids()
+    seg = any(sg for _l, sg, _r in cmap.values())
+    renamed = sum(1 for c, (l_, _s, _r) in cmap.items() if l_ != c)
+    many = len(cmap) > len(PDB_CHAINS)
+    rec_chain = lambda c: cmap.get(c, (c[-1:], "", c[-2:]))[2]   # noqa: E731 - SSBOND / LINK: the id of columns 21-22
+    ch = np.char.strip(np.asarray(m.chain).astype(str))
+    het = np.asarray(m.het, bool)
+    ter_after = _pdb_polymer_ends(m)
     with open(path, "w", encoding="utf-8") as f:
         for ln in _remark3_restraints(restraints):
             f.write(ln + "\n")
-        for k, (a, b, d) in enumerate(_ss_written(m)):
+        if seg:
+            f.write(PDB_SEGID_REMARK + "\n")
+        for c, (l_, sg, rc) in cmap.items():            # ids the columns cannot hold, kept by name: the record id
+            if (len(c) > 4 or rc != c and many) and len(c) <= 80 - len(PDB_CHAIN_ID_REMARK) - 8 \
+                    and not any(x.isspace() for x in c):    # (SSBOND / LINK) and the segment id
+                f.write(f"{PDB_CHAIN_ID_REMARK}{rc:>2s} {sg[:4]:<4s} {c}\n")
+        for k, (a, b, d) in enumerate(_ss_written(m), 1):
             (c1, n1), (c2, n2) = a.rsplit(":", 1), b.rsplit(":", 1)
-            f.write(f"SSBOND {(k + 1) % 1000:3d} CYS{cmap.get(c1, c1)[-2:]:>2s} {_pdb_seq(n1)}   CYS{cmap.get(c2, c2)[-2:]:>2s} "
+            r1, r2 = rec_chain(c1), rec_chain(c2)
+            f.write(f"SSBOND {k % 1000:3d} CYS{r1:>2s} {_pdb_seq(n1)}   CYS{r2:>2s} "
                     f"{_pdb_seq(n2)}{'':23s}  1555   1555 {d:5.2f}\n")
         for i, j, _kind, d in _links_written(m):             # LINK (wwPDB format 3.3: name 13-16, altLoc 17, resName
-            ln = [" "] * 78                                  # 18-20, chain 22 (21-22: a two-character id), resSeq 23-26,
-            ln[0:6] = "LINK  "                               # iCode 27; the second at 43-57; symmetry 60-65 / 67-72;
-            for a, c0 in ((i, 12), (j, 42)):                 # length 74-78)
+            rc = [rec_chain(str(m.chain[a]).strip()) for a in (i, j)]   # 18-20, chain 22 (21-22: a two-character id),
+            ln = [" "] * 78                                  # resSeq 23-26, iCode 27; the second at 43-57; symmetry
+                                                             # 60-65 / 67-72; length 74-78)
+            ln[0:6] = "LINK  "
+            for a, c0, r_ in ((i, 12, rc[0]), (j, 42, rc[1])):
                 nm_ = str(m.name[a]).strip()
                 nm_ = f" {nm_:<3s}" if len(nm_) < 4 and len(str(m.element[a]).strip()) == 1 else f"{nm_:<4s}"
-                ch_ = str(m.chain[a]).strip()
                 ln[c0:c0 + 4] = nm_[:4]
                 ln[c0 + 5:c0 + 8] = f"{str(m.resname[a]).strip()[:3]:>3s}"
-                ln[c0 + 8:c0 + 10] = f"{cmap.get(ch_, ch_)[-2:]:>2s}"
+                ln[c0 + 8:c0 + 10] = f"{r_:>2s}"
                 ln[c0 + 10:c0 + 15] = _pdb_seq(str(m.resseq[a]))
             ln[59:65] = f"{'1555':>6s}"
             ln[66:72] = f"{'1555':>6s}"
             ln[73:78] = f"{d:5.2f}"[:5]
             f.write("".join(ln) + "\n")
-        for i in range(len(m)):
-            rec = "HETATM" if m.het[i] else "ATOM  "
+        serial, hy36 = 0, False                          # hy36: a serial or residue number written as hybrid-36
+        n = len(m)
+        for i in range(n):
+            rec = "HETATM" if het[i] else "ATOM  "
             nm = str(m.name[i]).strip()
             nm = (f" {nm:<3s}" if len(nm) < 4 and len(str(m.element[i]).strip()) == 1 else f"{nm:<4s}")[:4]
             x, y, z = m.xyz[i]
-            ch = cmap.get(str(m.chain[i]), str(m.chain[i]))
-            f.write(f"{rec}{hy36_encode(i + 1, 5)} {nm}{(str(altloc[i]) or ' ')[:1]}{str(m.resname[i]).strip()[:3]:>3s}{ch[-2:]:>2s}"
-                    f"{_pdb_seq(str(m.resseq[i]))}   {_pdb_float(x, 8, 3)}{_pdb_float(y, 8, 3)}{_pdb_float(z, 8, 3)}"
-                    f"{_pdb_float(float(m.occ[i]), 6, 2)}{_pdb_float(float(m.b[i]), 6, 2)}          "
+            l_, sg, _r = cmap.get(str(m.chain[i]), (str(m.chain[i])[-1:], "", ""))
+            rn = f"{str(m.resname[i]).strip()[:3]:>3s}"
+            seq = _pdb_seq(str(m.resseq[i]))
+            serial += 1
+            hy36 = hy36 or serial > 99999 or seq[:1].isalpha()
+            f.write(f"{rec}{hy36_encode(serial, 5)} {nm}{(str(altloc[i]) or ' ')[:1]}{rn} {l_[:1]:1s}"
+                    f"{seq}   {_pdb_float(x, 8, 3)}{_pdb_float(y, 8, 3)}{_pdb_float(z, 8, 3)}"
+                    f"{_pdb_float(float(m.occ[i]), 6, 2)}{_pdb_float(float(m.b[i]), 6, 2)}      {sg[:4]:<4s}"
                     f"{str(m.element[i]).strip()[:2]:>2s}\n")
+            if i in ter_after:                                   # the chain's polymer ends here
+                serial += 1
+                hy36 = hy36 or serial > 99999
+                f.write(f"TER   {hy36_encode(serial, 5)}      {rn} {l_[:1]:1s}{seq}{'':53s}\n")
         f.write("END\n")
+    if log is not None and (renamed or many):
+        log(f"[model] {os.path.basename(str(path))}: " + (
+            "the model has more chains than the PDB format's one-character chain ids can tell apart, so each chain's "
+            "full id is written as its segment id; the mmCIF keeps the chain ids exactly" if many else
+            f"the PDB holds {len(cmap)} chains under one-character ids"
+            + (" with the original ids as segment ids" if seg else "") + "; the mmCIF keeps the original ids"))
+    if log is not None and hy36:                     # (PyMOL 3.1 reads such serials and numbers as other values)
+        log(f"[model] {os.path.basename(str(path))}: atom serials or residue numbers too large for the PDB columns are "
+            "written as hybrid-36, which PyMOL does not read; the mmCIF keeps them as plain numbers")
+    return dict(chains=len(cmap), renamed=renamed, many=many, hybrid36=hy36)
 
 
 def _num_ins(rs: str) -> tuple:
@@ -1486,13 +1811,18 @@ def trim_parked(parked, before: Model, after: Model):
 
 
 def alternate_residues(m: Model) -> int:
-    """Residues with more than one conformer."""
+    """Residues with more than one conformer: per chain position, as one_conformer_keep (PRO A / SER B at one number,
+    two residues of modelgeom.residues, are one position with two conformers)."""
     from . import modelgeom
     alt = np.char.strip(np.asarray(m.alternate_ids()).astype(str))
     if not np.any(alt != ""):
         return 0
     r = modelgeom.residues(m)
-    return int(sum(len({x for x in alt[a:b] if x}) > 1 for a, b in zip(r["start"], r["end"])))
+    pos = np.ones(len(r["start"]), bool)
+    pos[1:] = (r["chain"][1:] != r["chain"][:-1]) | (r["num"][1:] != r["num"][:-1])
+    first = np.flatnonzero(pos)
+    ends = np.append(r["start"][first[1:]], len(m))
+    return int(sum(len({x for x in alt[a:b] if x}) > 1 for a, b in zip(r["start"][first], ends)))
 
 
 # --------------------------------------------------------------------------------------------- fetching
@@ -1707,6 +2037,35 @@ def model_map(m: Model, n: int, apix: float, origin_a=(0.0, 0.0, 0.0), b_add: fl
     return vol.reshape(n, n, n)
 
 
+def model_crossing(f, box_a: float, thr: float) -> float:
+    """The resolution (A) where a map-vs-model FSC curve falls below thr: resolution_from_fsc's shell rule applied
+    after the longest run of shells (from shell 1 on) at or above thr, i.e. box_a / the last shell of that run. A dip
+    below thr at low resolution that the curve rises above again for longer is not where the model's agreement with
+    the map ends: such dips come from density in the box that the model lacks (a micelle, unmodelled parts or
+    neighbours) and from the few coefficients of the first shells, and without a mask they put the 0.5 crossing at the
+    box size (EMD-10418 / 6T9N unmasked: 0.94, 0.35, 0.55, 0.44, 0.27 at shells 1 - 5, above 0.5 from shell 6 to 56,
+    read 180.8 A; phenix.mtriage 1.21.2, whose curve is a running mean over 100 coefficients smoothed by a
+    Savitzky-Golay filter, 3.30 A). A curve that falls once is read as before; one that never reaches thr gives what
+    resolution_from_fsc gives (the box size)."""
+    c = np.asarray(f.detach().cpu().numpy() if hasattr(f, "detach") else f, dtype=float).reshape(-1)
+    best, start, run = None, None, 0
+    for i in range(1, len(c)):
+        if np.isfinite(c[i]) and c[i] >= thr:
+            start = i if run == 0 else start
+            run += 1
+            if best is None or run > best[1]:
+                best = (start, run)
+        else:
+            if np.isnan(c[i]):
+                break               # (past the content: resolution_from_fsc ends the curve there too)
+            run = 0
+    if best is None or best[0] == 1:
+        return resolution_from_fsc(c, box_a, thr)
+    c = c.copy()
+    c[1:best[0]] = c[best[0]]       # the shells before that run read as its first: only the fall after it counts
+    return resolution_from_fsc(c, box_a, thr)
+
+
 def model_mask(m: Model, n: int, apix: float, origin_a=(0.0, 0.0, 0.0), radius_a: float = 3.0,
                soft_a: float = 3.0, dev=None) -> torch.Tensor:
     """1 within radius_a of an atom, a cosine edge soft_a wide beyond (the model mask), on dev (n^3 float32). The
@@ -1887,7 +2246,7 @@ def _cc_in(x: torch.Tensor, y: torch.Tensor, w: torch.Tensor) -> float:
     sw = w.sum()
     x = x - (w * x).sum() / sw
     y = y - (w * y).sum() / sw
-    d = torch.sqrt((w * x * x).sum() * (w * y * y).sum())
+    d = torch.sqrt((w * x * x).sum()) * torch.sqrt((w * y * y).sum())
     return float((w * x * y).sum() / d) if float(d) > 0 else float("nan")
 
 
@@ -1945,7 +2304,12 @@ def validate(vol, m: Model, apix: float, half1=None, half2=None, origin_a=(0.0, 
         # (phase randomisation, as every refinement reports it), in the model mask
         from .abinitio import corrected_masked_fsc
         curves["half_maps_corrected"] = np.asarray(corrected_masked_fsc(hs[0], hs[1], mask).cpu().numpy())
-        curves["expected_map_model"] = np.sqrt(np.clip(2 * fh / (1 + fh), 0, 1))
+        # the full map's expected correlation with the truth from the half maps' FSC (Rosenthal & Henderson 2003) -
+        # the corrected curve: the uncorrected FSC in the tight model mask carries the mask's own correlation (halves
+        # band-limited at 6 A under noise: 0.95 - 0.66 past 6 A, an expected curve of 0.99 - 0.89 there; EMD-7041 / 6B3Q:
+        # its 0.5 crossing 3.61 A uncorrected, 4.35 A corrected, the deposited model's 4.04 A between them)
+        fcor = np.nan_to_num(curves["half_maps_corrected"], nan=0.0)
+        curves["expected_map_model"] = np.sqrt(np.clip(2 * fcor / (1 + fcor), 0, 1))
     heavy = int((~np.isin(np.char.upper(np.asarray(m.element).astype(str)), ("H", "D"))).sum())
     summ = dict(atoms=int(len(m)), heavy_atoms=heavy, atoms_in_box=round(frac_in, 4), box=n, apix=round(apix, 4),
                 mask_radius_a=mask_radius_a, mask_fraction=round(float(mask.mean()), 4))
@@ -1957,16 +2321,24 @@ def validate(vol, m: Model, apix: float, half1=None, half2=None, origin_a=(0.0, 
     for k, c in curves.items():
         if k in ("expected_map_model", "half_maps_corrected"):
             continue
-        summ[f"{k}_0.5_a"] = round(resolution_from_fsc(c, box_a, 0.5), 2)
-        summ[f"{k}_0.143_a"] = round(resolution_from_fsc(c, box_a, 0.143), 2)
+        cross = resolution_from_fsc if k == "half_maps_masked" else model_crossing
+        summ[f"{k}_0.5_a"] = round(cross(c, box_a, 0.5), 2)
+        summ[f"{k}_0.143_a"] = round(cross(c, box_a, 0.143), 2)
     if "half_maps_corrected" in curves:
         summ["half_maps_corrected_0.143_a"] = round(resolution_from_fsc(curves["half_maps_corrected"], box_a, 0.143), 2)
     cc = _cc_in(v, mm, mask)
     summ.update(cc_model_mask=round(cc, 4), solvent_level=round(solvent, 6))
     if "work_masked" in curves:
-        k_hi = max(1, int(box_a / max(summ["half_maps_masked_0.143_a"], 2 * apix)))
+        # the band ends at the half maps' corrected resolution: the uncorrected masked FSC of a tight model mask stays
+        # high to Nyquist (mask correlation), and averaging work - free over shells without signal shrinks it by an
+        # amount that depends on each case's box and pixel size
+        # (from the unrounded value: resolution_from_fsc gives box_a / shell, so the shell comes back exactly)
+        band_a = resolution_from_fsc(curves.get("half_maps_corrected", curves["half_maps_masked"]), box_a, 0.143)
+        k_hi = max(1, min(int(round(box_a / band_a)), int(box_a / (2 * apix))))
         d = curves["work_masked"][1:k_hi + 1] - curves["free_masked"][1:k_hi + 1]
         summ["work_minus_free_mean"] = round(float(d.mean()), 4)
+        summ["work_free_band_a"] = round(float(box_a / k_hi), 2)
+        summ["work_minus_free_limit"] = round(work_free_limit(summ["work_free_band_a"]), 4)
         summ.update(work_free_test="tested", work_half=int(work_half))
     elif half1 is not None and half2 is not None:
         summ["work_free_test"] = "not tested"
@@ -2037,13 +2409,45 @@ def atom_radius(res_a: float, b_mean: float) -> float:
     return float(np.clip(max(res_a, r[k]), 3.0, 10.0))
 
 
+NEAR_PAIRS = int(2e7)           # (atom, cube voxel) pairs per chunk of _near_chunks when memory allows
+NEAR_PAIR_BYTES = 32            # device bytes per pair at a chunk's peak (distances, flags, int64 indices, the keys and
+                                # their sort with groups); a chunk takes at most half of the free memory
+
+
+def _near_pairs(dev) -> int:
+    """(atom, cube voxel) pairs per chunk of _near_chunks on dev: NEAR_PAIRS, fewer when half the memory free there
+    (engine.gpu_free; the host's on the CPU) holds fewer (a 0.385 A/px map at an atom radius of 10 A: 149k voxels per
+    atom's cube)."""
+    from . import engine
+    free = engine.gpu_free(dev) if gpu.is_gpu(dev) else engine._host_available()
+    return int(max(1, min(NEAR_PAIRS, 0.5 * free / NEAR_PAIR_BYTES)))
+
+
+def _near_cube(p: torch.Tensor, o: torch.Tensor, n: int, r2: float):
+    """The cube about each atom p (m x 3 voxel coordinates): (lin, ok) - each cube voxel's linear index and whether it is
+    in the grid within sqrt(r2) of the atom, (m, z, y, x) each."""
+    base = torch.round(p).long()
+    f = base.float() - p                                            # (exact: |round(p) - p| <= 0.5)
+    ia = base[:, None, :] + o[None, :, None]                        # (m, L, 3) voxel per axis
+    d2 = (o.float()[None, :, None] + f[:, None, :]) ** 2            # (m, L, 3)
+    ib = (ia >= 0) & (ia < n)
+    dd = (d2[:, None, None, :, 0] + d2[:, None, :, None, 1]) + d2[:, :, None, None, 2]   # (m, z, y, x)
+    ok = dd <= r2
+    del dd
+    ok &= ib[:, :, None, None, 2] & ib[:, None, :, None, 1] & ib[:, None, None, :, 0]
+    lin = (ia[:, :, None, None, 2] * n + ia[:, None, :, None, 1]) * n + ia[:, None, None, :, 0]
+    return lin, ok
+
+
 def _near_chunks(xyz_vox: torch.Tensor, n: int, radius_vox: float, groups: torch.Tensor | None = None):
     """The work of _near_atoms chunk by chunk (memory bounded by the chunk, not the model: a 122k-atom model at an atom
-    radius of 8 A has 360M (atom, voxel) pairs). Without groups: per chunk the linear indices of the voxels within radius
-    of its atoms, each atom's own once (an atom's voxels are distinct; two atoms' may coincide). With groups (one id
-    per atom): the atoms taken in group order, a chunk never splitting a group (a group larger than a chunk is one
-    chunk), and per chunk its unique keys group * n^3 + voxel in increasing order - each chunk's pairs are the whole
-    set's for its groups, and the chunks follow each other in key order.
+    radius of 8 A has 360M (atom, voxel) pairs; a chunk's (atom, cube voxel) pairs: _near_pairs, from the free memory).
+    Without groups: per chunk the linear indices of the voxels within radius of its atoms, each atom's own once (an
+    atom's voxels are distinct; two atoms' may coincide). With groups (one id per atom): the atoms taken in group order,
+    a chunk never splitting a group smaller than a chunk, and per chunk its unique keys group * n^3 + voxel in increasing
+    order - disjoint, and the chunks follow each other in key order. A group larger than a chunk is made in pieces, its
+    voxels marked in an n^3 grid of flags and read back in slices of the grid (several chunks of that one group), so
+    that the keys are the same whatever the chunk size.
     The cube about each atom is separable: per axis the offset from the atom (offset + (round(p) - p): the same float32
     value as (round(p) + offset) - p, both one rounding of one real), squared, summed x + y + z as before, so the voxels
     are exactly the ones an (atom, offset, axis) array gave, at a fraction of its time and memory."""
@@ -2051,10 +2455,11 @@ def _near_chunks(xyz_vox: torch.Tensor, n: int, radius_vox: float, groups: torch
     h = int(math.ceil(radius_vox))
     o = torch.arange(-h, h + 1, device=dev)
     L = len(o)
-    per = max(1, int(2e7 // L ** 3))
     N = len(xyz_vox)
+    per = max(1, _near_pairs(dev) // L ** 3) if N else 1
     r2 = radius_vox ** 2
     if groups is not None:
+        groups = groups.long()                  # (keys group * n^3 + voxel: int64)
         order = torch.argsort(groups, stable=True)
         gs = groups[order]
         starts = torch.cat([torch.zeros(1, dtype=torch.long, device=dev),
@@ -2063,28 +2468,33 @@ def _near_chunks(xyz_vox: torch.Tensor, n: int, radius_vox: float, groups: torch
     while i < N:
         if groups is None:
             j = min(N, i + per)
-            sel = slice(i, j)
-        else:
-            j = i + per
-            if j >= N:
-                j = N
-            else:                                   # back to the start of the group at j; a group longer than a chunk: whole
-                k = int(np.searchsorted(starts, j, side="right")) - 1
-                j = int(starts[k]) if starts[k] > i else (int(starts[k + 1]) if k + 1 < len(starts) else N)
-            sel = order[i:j]
-        p = xyz_vox[sel]
-        base = torch.round(p).long()
-        f = base.float() - p                                            # (exact: |round(p) - p| <= 0.5)
-        ia = base[:, None, :] + o[None, :, None]                        # (m, L, 3) voxel per axis
-        d2 = (o.float()[None, :, None] + f[:, None, :]) ** 2            # (m, L, 3)
-        ib = (ia >= 0) & (ia < n)
-        dd = (d2[:, None, None, :, 0] + d2[:, None, :, None, 1]) + d2[:, :, None, None, 2]   # (m, z, y, x)
-        ok = dd <= r2
-        ok &= ib[:, :, None, None, 2] & ib[:, None, :, None, 1] & ib[:, None, None, :, 0]
-        lin = (ia[:, :, None, None, 2] * n + ia[:, None, :, None, 1]) * n + ia[:, None, None, :, 0]
-        if groups is None:
+            lin, ok = _near_cube(xyz_vox[i:j], o, n, r2)
             yield lin[ok]
+            i = j
+            continue
+        j = i + per
+        big = False
+        if j >= N:
+            j = N
+        else:                                   # back to the start of the group at j; a group longer than a chunk: whole
+            k = int(np.searchsorted(starts, j, side="right")) - 1
+            big = not starts[k] > i
+            j = int(starts[k]) if not big else (int(starts[k + 1]) if k + 1 < len(starts) else N)
+        sel = order[i:j]
+        if big:                                 # (one group: its pieces' voxels marked, read back in increasing order
+            mark = torch.zeros(n ** 3, dtype=torch.bool, device=dev)    # in slices of the grid of a chunk's size)
+            for a in range(0, len(sel), per):
+                lin, ok = _near_cube(xyz_vox[sel[a:a + per]], o, n, r2)
+                mark[lin[ok]] = True
+                del lin, ok
+            g0, step = groups[sel[0]] * (n ** 3), per * L ** 3
+            for a in range(0, n ** 3, step):
+                vx = torch.nonzero(mark[a:a + step]).flatten()
+                if len(vx):
+                    yield g0 + a + vx
+            del mark
         else:
+            lin, ok = _near_cube(xyz_vox[sel], o, n, r2)
             g = groups[sel][:, None, None, None].expand_as(lin)
             yield torch.unique(g[ok] * (n ** 3) + lin[ok])
         i = j
@@ -2095,18 +2505,47 @@ def _near_atoms(xyz_vox: torch.Tensor, n: int, radius_vox: float, groups: torch.
     groups (one id per atom) the (group, voxel) pairs, each pair once (sorted by group, then voxel)."""
     dev = xyz_vox.device
     if groups is None:
-        out = [torch.unique(v) for v in _near_chunks(xyz_vox, n, radius_vox)]
+        out, held, mark = [], 0, None           # (the chunks' voxels, marked in an n^3 grid of flags once they would
+        for v in _near_chunks(xyz_vox, n, radius_vox):      # take more memory than it)
+            if mark is None:
+                out.append(torch.unique(v))
+                held += len(out[-1])
+                if 8 * held <= n ** 3:
+                    continue
+                mark = torch.zeros(n ** 3, dtype=torch.bool, device=dev)
+                for u in out:
+                    mark[u] = True
+                out = []
+            else:
+                mark[v] = True
+        if mark is not None:
+            return torch.nonzero(mark).flatten()
         return torch.unique(torch.cat(out)) if out else torch.zeros(0, dtype=torch.long, device=dev)
     out = list(_near_chunks(xyz_vox, n, radius_vox, groups))   # (disjoint and in key order: no unique of the whole)
     allv = torch.cat(out) if out else torch.zeros(0, dtype=torch.long, device=dev)
     return allv // (n ** 3), allv % (n ** 3)
 
 
+def _near_group_cc(vf: torch.Tensor, mf: torch.Tensor, xyz_vox: torch.Tensor, n: int, radius_vox: float,
+                   groups, n_groups: int) -> np.ndarray:
+    """Pearson correlation of the flat maps vf, mf within each group's voxels (the (group, voxel) pairs of
+    _near_atoms(xyz_vox, n, radius_vox, groups)), its sums taken chunk by chunk (_near_chunks): the pairs are never all
+    held (a chain's at a fine sampling: billions of bytes). NaN for a group of fewer than 3 voxels."""
+    g = torch.as_tensor(groups, device=vf.device).long()
+    acc = None
+    for key in _near_chunks(xyz_vox, n, radius_vox, g):
+        gr, vx = key // (n ** 3), key % (n ** 3)
+        acc = _group_sums(gr, vf[vx], mf[vx], int(n_groups), acc)
+    if acc is None:
+        acc = _group_sums(torch.zeros(0, dtype=torch.long, device=vf.device), vf[:0], mf[:0], int(n_groups))
+    return _cc_of_sums(acc)
+
+
 def _pearson(x: torch.Tensor, y: torch.Tensor) -> float:
     x, y = gpu.exact(x), gpu.exact(y)                 # (float64; on the CPU for MPS)
     x = x - x.mean()
     y = y - y.mean()
-    d = torch.sqrt((x * x).sum() * (y * y).sum())
+    d = torch.sqrt((x * x).sum()) * torch.sqrt((y * y).sum())
     return float((x * y).sum() / d) if float(d) > 0 else float("nan")
 
 
@@ -2125,13 +2564,8 @@ def _cc_of_sums(acc: list) -> np.ndarray:
     c, sx, sy, sxx, syy, sxy = acc
     cov = sxy - sx * sy / c.clamp_min(1)
     vx, vy = sxx - sx * sx / c.clamp_min(1), syy - sy * sy / c.clamp_min(1)
-    cc = cov / torch.sqrt((vx * vy).clamp_min(1e-300))
+    cc = cov / (torch.sqrt(vx.clamp_min(0)) * torch.sqrt(vy.clamp_min(0))).clamp_min(1e-150)
     return torch.where(c >= 3, cc, torch.full_like(cc, float("nan"))).cpu().numpy()
-
-
-def _group_cc(g: torch.Tensor, x: torch.Tensor, y: torch.Tensor, n_groups: int) -> np.ndarray:
-    """Pearson correlation of x and y within each group (group ids g per sample)."""
-    return _cc_of_sums(_group_sums(g, x, y, n_groups))
 
 
 # van der Waals radii (A) of the molecular mask behind CC_mask: the values of the cctbx element table that
@@ -2242,11 +2676,8 @@ def map_model_cc(v: torch.Tensor, mm: torch.Tensor, xyz_vox: torch.Tensor, apix:
         u = torch.unique(torch.cat([top_m, top_v]))
         out["cc_peaks"] = _pearson(vb[u], mb[u])
     out["cc_box"] = _pearson(vb, mb)
-    dev = v.device
-    gr, vox = _near_atoms(xyz_vox, n, rv, torch.as_tensor(res_of_atom, device=dev))
-    out["residue_cc"] = _group_cc(gr, vf[vox], mf[vox], n_res)
-    gc, voxc = _near_atoms(xyz_vox, n, rv, torch.as_tensor(chain_of_atom, device=dev))
-    out["chain_cc"] = _group_cc(gc, vf[voxc], mf[voxc], n_chain)
+    out["residue_cc"] = _near_group_cc(vf, mf, xyz_vox, n, rv, res_of_atom, n_res)
+    out["chain_cc"] = _near_group_cc(vf, mf, xyz_vox, n, rv, chain_of_atom, n_chain)
     return out
 
 
@@ -2336,8 +2767,12 @@ def report(vol, m: Model, apix: float, origin_a=(0.0, 0.0, 0.0), half1=None, hal
     chain_of_atom = np.array([ch_id[str(c)] for c in m.chain.astype(str)], np.int64)
     mm_res = cc_model_map(r["model_map"], apix, cres)          # (validate's model map: model_map's default blur)
     b_mean = float(np.mean(m.b)) if len(m) else 30.0
-    cc = map_model_cc(v, mm_res, xyz_vox, apix, cres, b_mean, rr["atom_res"], chain_of_atom, nres, len(chains),
-                      element=m.element)
+    # a chain's CC: its residues' atoms without its waters (phenix.map_model_cc lists a chain's waters as a chain of
+    # their own; the row's residue count, Q and inclusion leave them out too) - the waters are one more group
+    wat_atom = np.isin(m.resname.astype(str), modelgeom.WATER)
+    cc = map_model_cc(v, mm_res, xyz_vox, apix, cres, b_mean, rr["atom_res"],
+                      np.where(wat_atom, len(chains), chain_of_atom), nres, len(chains) + 1, element=m.element)
+    cc["chain_cc"] = cc["chain_cc"][:len(chains)]
     summ.update(atom_radius_a=cc["atom_radius_a"], cc_mask_voxels=cc.get("mask_voxels"),
                 **{k: round(float(cc[k]), 4) for k in ("cc_mask", "cc_volume", "cc_peaks", "cc_box",
                                                        "cc_mask_atom_radius") if k in cc})
@@ -2368,8 +2803,11 @@ def report(vol, m: Model, apix: float, origin_a=(0.0, 0.0, 0.0), half1=None, hal
     summ.update(contour=round(lev, 5), contour_source="given" if contour is not None else "model volume",
                 atom_inclusion=round(float(inc[nw].mean()), 4) if nw.any() else None,
                 backbone_inclusion=round(float(inc[bbm & nw].mean()), 4) if (bbm & nw).any() else None)
-    inc_res = np.bincount(rr["atom_res"], weights=inc.astype(float), minlength=nres) / np.maximum(
-        np.bincount(rr["atom_res"], minlength=nres), 1)
+    # per residue: its heavy atoms, as the model's share above and as the wwPDB report's residue_inclusion (a model
+    # with hydrogens: counting them, most below the contour, read a residue far lower than the report does)
+    hv_ = ~np.isin(np.char.upper(m.element.astype(str)), ("H", "D"))
+    inc_res = np.bincount(rr["atom_res"][hv_], weights=inc[hv_].astype(float), minlength=nres) / np.maximum(
+        np.bincount(rr["atom_res"][hv_], minlength=nres), 1)
     b_res = np.bincount(rr["atom_res"], weights=m.b.astype(float), minlength=nres) / np.maximum(
         np.bincount(rr["atom_res"], minlength=nres), 1)
     lr_res = None
@@ -2404,7 +2842,10 @@ def report(vol, m: Model, apix: float, origin_a=(0.0, 0.0, 0.0), half1=None, hal
                 if ca["kind"] == "all-atom":
                     summ.update(clash_score_one_conformer=summ["clash_score"], clashes_one_conformer=summ["clashes"],
                                 clash_score=ca["score"], clashes=ca["count"], clash_atoms=ca["atoms"],
-                                clash_conformers="all")
+                                hydrogens_placed=ca["hydrogens"], clash_conformers="all")
+                    summ.pop("hydrogens_missing", None)
+                    if ca.get("hydrogens_missing"):
+                        summ["hydrogens_missing"] = ca["hydrogens_missing"]
                     geo["clash"] = dict(geo["clash"], score=ca["score"], count=ca["count"], atoms=ca["atoms"],
                                         hydrogens=ca["hydrogens"], report=dict(geo["clash"]["report"], summary=dict(
                                             ca["report"]["summary"])))
@@ -3112,7 +3553,11 @@ def resolve_model(project: Project, s, model_job=None, log=print) -> tuple[str, 
             raise ValueError(f"{project.job(model_job).name} holds no atomic model")
     else:
         p = model_source(project, s.model, getattr(s, "assembly", ""), log=log)
-    return p, read_model(p)
+    m = read_model(p)
+    note = models_note(m, os.path.basename(p))
+    if note:
+        log(f"[model] {note}")
+    return p, m
 
 
 def cc_calibrated(summ: dict):
@@ -3124,6 +3569,32 @@ def cc_calibrated(summ: dict):
     s = summ or {}
     v = s.get("cc_mask_atom_radius")
     return s.get("cc_mask") if v is None else v
+
+
+# The work - free warning's limit scales with the band's resolution d (work_free_band_a): WORK_FREE_LIMIT x
+# max(1, d / 3 A)^WORK_FREE_POWER. A refinement fits the same number of parameters to fewer Fourier coefficients at a
+# coarser d, so a well-restrained model's gap grows with d (fixed 0.05: flat B fired on 5 of 9 cases at 3.4 - 4.5 A).
+# Calibration (records/benchmarks/refinemodel-adp-shells.md, "The work - free warning"; records/data/refinemodel-adp-gap.json):
+WORK_FREE_LIMIT = 0.06
+WORK_FREE_POWER = 3.0
+
+
+def work_free_limit(band_a) -> float:
+    """The work - free mean above which the report warns, for a band ending at band_a (A): WORK_FREE_LIMIT up to 3 A,
+    growing as (band_a / 3 A)^WORK_FREE_POWER beyond."""
+    try:
+        d = float(band_a)
+    except (TypeError, ValueError):
+        d = 3.0
+    return WORK_FREE_LIMIT * max(1.0, d / 3.0) ** WORK_FREE_POWER if d > 0 else WORK_FREE_LIMIT
+
+
+def project_ccd(project, log=print):
+    """report()'s `ccd` of a job: residue name -> the PDB Chemical Component Dictionary file of the project
+    (ligandreport.ccd_file: models/ccd/<NAME>.cif, fetched once). Every job that writes a report passes it, so a ligand
+    or modified residue outside the library gets its hydrogens - and its clashes - in each of them alike."""
+    from .ligandreport import ccd_file
+    return lambda name: ccd_file(project, name, fetch=True, log=log)
 
 
 def warnings_for(summ: dict) -> list:
@@ -3138,9 +3609,15 @@ def warnings_for(summ: dict) -> list:
     if cal is not None and cal < 0.3:          # (set on the atom-radius CC: cc_calibrated)
         w.append(f"map-model correlation near the atoms {cal:.2f} (CC_mask {summ.get('cc_mask', float('nan')):.2f}): "
                  f"the model may not be placed in this map (frame, hand, pixel size?)")
-    if summ.get("work_minus_free_mean", 0) > 0.05:
-        w.append(f"FSC_work above FSC_free by {summ['work_minus_free_mean']:.3f} on average: the model follows the "
-                 f"noise of the work half (overfitting)")
+    lim = summ.get("work_minus_free_limit")
+    if lim is None and "work_minus_free_mean" in summ:
+        lim = work_free_limit(summ.get("work_free_band_a"))
+    if lim is not None and summ.get("work_minus_free_mean", 0) > lim:
+        band = summ.get("work_free_band_a")
+        to_ = f" to {band:.1f} Å" if isinstance(band, (int, float)) and band > 0 else ""
+        w.append(f"FSC_work above FSC_free by {summ['work_minus_free_mean']:.3f} on average{to_}, more than the "
+                 f"{lim:.3f} a restrained model shows at that resolution: compare refinements by the free half's FSC "
+                 f"and consider stronger restraints")
     if summ.get("rama_outliers_pct") is not None and summ["rama_outliers_pct"] > 2:
         w.append(f"{summ['rama_outliers_pct']} % Ramachandran outliers (well-refined models: < 0.5 %)")
     from .modelgeom import clash_number
@@ -3151,6 +3628,12 @@ def warnings_for(summ: dict) -> list:
         w.append(f"all-atom clashscore {cs:g} (MolProbity's definition; refined models: < 10" + (f"; {peers}" if peers else "") + ")")
     if summ.get("clash_note"):
         w.append(f"no clashscore: {summ['clash_note']}")
+    if summ.get("hydrogens_missing"):
+        names = sorted({str(k).split(":")[-1] for k in summ["hydrogens_missing"]})
+        w.append(f"no hydrogens on {len(summ['hydrogens_missing'])} residues without a dictionary "
+                 f"({', '.join(names[:8])}{', ...' if len(names) > 8 else ''}): the clashscore counts none of their "
+                 f"hydrogens' clashes; a restraint file or a network connection for the PDB's Chemical Component "
+                 f"Dictionary gives them")
     for lg in summ.get("ligand_geometry") or ():
         if lg.get("bond_outliers") or lg.get("angle_outliers"):
             w.append(f"ligand geometry {lg['residue']}: {lg['bond_outliers']} bonds / {lg['angle_outliers']} angles far "
@@ -3300,11 +3783,14 @@ def run_model_validate(project: Project, job, log=print) -> dict:
     from .voltools import _read, job_maps
     job = project.job(job)
     s = settings_of(job, ModelValidateSettings)
-    path, m = resolve_model(project, s, job.params.get("model_job"), log=log)
-    n_alt = alternate_residues(m)
-    m = one_conformer(m)                          # report and trace on the conformer validated
-    m0 = m
-    m, pred = plddt_as_b(path, m, project, None if s.model else job.params.get("model_job"))   # pLDDT as B
+    path, m_all = resolve_model(project, s, job.params.get("model_job"), log=log)
+    several = models_note(m_all, os.path.basename(path))
+    n_alt = alternate_residues(m_all)
+    m0 = m_all
+    # pLDDT as B; report() is given every conformer (its clashscore counts them all, as MolProbity's of a deposited
+    # model; the rest is scored on the conformer it validates), the trace the conformer validated
+    m_all, pred = plddt_as_b(path, m_all, project, None if s.model else job.params.get("model_job"))
+    m = one_conformer(m_all)
     jm = job_maps(project, job.params["map"], s.cls)
     vol, apix, src = jm["map"], jm["apix"], jm["source"]
     no_sharp = None                                 # use_sharpened without a sharpened map: said (was silent)
@@ -3325,7 +3811,7 @@ def run_model_validate(project: Project, job, log=print) -> dict:
         lr = lr_v if lr_v.shape == vol.shape and abs(lr_ap - apix) < 1e-3 * apix else None
     res = s.resolution_a or 0.0
     contour = s.contour if s.contour else ex["contour"]
-    h1, h2, notes = jm["half1"], jm["half2"], [no_sharp] if no_sharp else []
+    h1, h2, notes = jm["half1"], jm["half2"], [x for x in (no_sharp, several) if x]
     fit = project.job(job.params["model_job"]) if job.params.get("model_job") not in (None, "", 0) else None
     mf = mirrored_fit(project, fit) if not s.model else None   # (the fit, or the fit behind a refinement of its model)
     if mf is not None:
@@ -3341,10 +3827,9 @@ def run_model_validate(project: Project, job, log=print) -> dict:
         work_half, wh_note = inherited_work_half(project, fit, job.params["map"], s.cls)
         if wh_note:
             notes.append(wh_note)
-    from .ligandreport import ccd_file
-    r = report(vol, m, apix, origin, h1, h2, res, work_half, s.mask_radius_a, s.q_scores, lr,
+    r = report(vol, m_all, apix, origin, h1, h2, res, work_half, s.mask_radius_a, s.q_scores, lr,
                contour, s.geometry, log=log, q_interp=s.q_interp, stated_res_a=ex["resolution_a"] or 0.0,
-               ccd=lambda name: ccd_file(project, name, fetch=True, log=log), plddt=residue_plddt(m0, pred))
+               ccd=project_ccd(project, log), plddt=residue_plddt(m0, pred))
     summ = dict(r["summary"], model=pathmap.rel(path, project.root) if path.startswith(str(project.root)) else path,
                 map=pathmap.rel(src, project.root), origin_a=list(origin))
     if ex["contour"] and not s.contour:

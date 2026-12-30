@@ -1871,6 +1871,7 @@
       const ab = await r.arrayBuffer();
       if (!alive(host) || !$('#t3c')) return;
       const hd = await vw.load(ab);
+      if (!hd) return;                 // (the view was disposed - 3D left for the slices - or lost its context meanwhile)
       vw.setStyle('default'); vw.setLighting('soft');
       $('#t3i').textContent = `${hd.shape[2]} × ${hd.shape[1]} × ${hd.shape[0]} at ${hd.apix.toFixed(0)} Å, smoothed to ${hd.smooth_a} Å · ${((performance.now() - t1) / 1000).toFixed(2)} s`;
       const lv = $('#t3l'), set = x => { vw.setLevel(hd.min + x / 1000 * (hd.max - hd.min)); $('#t3lv').textContent = (x / 10).toFixed(0) + ' %'; };

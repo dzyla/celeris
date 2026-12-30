@@ -276,8 +276,10 @@ def source_of(project, job, key: str) -> str:
 
 # ------------------------------------------------------------------------------------------------ preparing a map
 def _stats(v: np.ndarray, ref: np.ndarray | None = None) -> dict:
+    from .gallery import map_sd
+    mean, sd = map_sd(v)                        # the map file's: every voxel (the viewers' sigma, gallery.map_sd)
     s = v[::2, ::2, ::2].astype(np.float64)
-    out = dict(rms=float(s.std()), mean=float(s.mean()), min=float(v.min()), max=float(v.max()))
+    out = dict(rms=sd, mean=mean, min=float(v.min()), max=float(v.max()))
     if ref is not None and ref.shape == v.shape:
         r = ref[::2, ::2, ::2].astype(np.float64)
         nz, ny, nx = s.shape                   # (any box: an ellipsoid inside it)
@@ -757,6 +759,8 @@ def read_panel(project, job) -> dict | None:
 def write_panel(project, job, panel: dict) -> dict:
     """The panel's state checked (panel_clean, strict) and written atomically; returns what was written."""
     j = _job(project, job)
+    if j.status == "deleted":                  # (a save sent as the page closed: it made data/NNN again beside the Trash)
+        raise ValueError(f"{j.name} is deleted: its maps are not kept")
     out = panel_clean(project, j, panel, strict=True)
     out["saved"] = time.time()
     p = panel_path(j)

@@ -1,0 +1,407 @@
+{
+ "what": "Numbers of the 0.4.4 supplement marked untraced (no record held them), measured again at the release commit",
+ "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+ "date": "2026-12-21",
+ "machine": "cluster job, one RTX 4500 Ada per job (CPU items on AMD EPYC 9174F)",
+ "record": "records/benchmarks/untraced-044.md",
+ "rows": [
+  {
+   "id": "SN11-DownloadEMPIAR",
+   "text_value": "14,884 of 39,687 particles on the best 1000 of 4,887 micrographs",
+   "value_044": {
+    "micrographs": 4887,
+    "particles_all": 39687,
+    "particles_kept": 14884,
+    "ctf_res_median_kept_a": 3.46,
+    "ctf_res_median_all_a": 3.63
+   },
+   "unit": "count",
+   "protocol": "celeris.empiar select, deposited_metadata, rank_movies; best_n 1000; rank_by the deposited star files of the two final classes and the micrograph CTF star file",
+   "data": "EMPIAR-10489",
+   "card": "none (CPU)",
+   "commit": "bd66951354",
+   "status": "measured",
+   "note": "identical to the text"
+  },
+  {
+   "id": "SN11-ClassAverages",
+   "text_value": 0.98,
+   "value_044": [
+    0.98,
+    0.977,
+    0.98
+   ],
+   "unit": "correlation with the true classes",
+   "protocol": "test_classavg.py::test_full_size_averages_follow_moved_centres -s",
+   "data": "simulated (3 classes, 1,800 particles)",
+   "card": "RTX 4500 Ada",
+   "lsf_job": 92551,
+   "commit": "bd66951354",
+   "status": "measured",
+   "note": "beyond binned Nyquist 0.407 / 0.416 / 0.364; shifts keep 0.937-0.943",
+   "files": [
+    "tests/test_classavg.py"
+   ]
+  },
+  {
+   "id": "SN11-SymmetryHint",
+   "text_value": "64 / 64; margins 0.89-1.00; O 0.78-0.80; C1 none",
+   "value_044": {
+    "correct": 64,
+    "trials": 64,
+    "margins_point_groups": [
+     0.887,
+     0.999
+    ],
+    "margin_O": [
+     0.782,
+     0.8
+    ],
+    "c1_largest_margins": {
+     "EMD-2660": 0.165,
+     "EMD-7335": 0.388,
+     "EMD-4141": 0.238,
+     "EMD-7535": 0.327,
+     "EMD-4411": 0.181,
+     "EMD-8922": 0.109
+    },
+    "helical_screw": [
+     0.57,
+     0.705
+    ],
+    "helical_unshifted": [
+     0.159,
+     0.183
+    ],
+    "helical_largest_margin": 0.276
+   },
+   "unit": "margin",
+   "protocol": "symhint_eval.py --res 8 --turns 3 --shift-px 4 --seed 0",
+   "data": "EMD-2984 5623 8511 5778 6344 9570 9571 8099 43286 2842 2660 7335 4141 7535 4411 8922",
+   "card": "RTX 4500 Ada",
+   "lsf_job": 92551,
+   "commit": "bd66951354",
+   "status": "measured",
+   "note": "as the text",
+   "files": [
+    "scripts/symhint_eval.py"
+   ]
+  },
+  {
+   "id": "SN19-mask-edge",
+   "text_value": {
+    "sharp_mask_alone": 0.18,
+    "sharp_masked_a": 2.71,
+    "sharp_corrected_a": 2.88,
+    "soft_mask_alone": 0.01,
+    "soft_a": 2.89
+   },
+   "value_044": {
+    "sharp_mask_alone_shell18": 0.178,
+    "sharp_mask_alone_interp_3p5": 0.171,
+    "sharp_masked_a": 2.71,
+    "sharp_corrected_a": 2.88,
+    "soft_mask_alone_shell18": 0.009,
+    "soft_mask_alone_interp_3p5": 0.004,
+    "soft_masked_a": 2.89,
+    "soft_corrected_a": 2.89,
+    "unmasked_a": 3.5
+   },
+   "unit": "A / correlation",
+   "protocol": "wiki figure mask-softness-fsc functions (refine.py) + abinitio.corrected_masked_fsc",
+   "data": "simulated half maps (BPTI model, 64 A box, 1 A/px)",
+   "card": "none (CPU)",
+   "commit": "bd66951354",
+   "status": "measured",
+   "note": "identical",
+   "files": [
+    "scripts/wiki_figures/refine.py"
+   ]
+  },
+  {
+   "id": "SN19-editor-preview",
+   "text_value": "0.14-0.48 s per change",
+   "value_044": {
+    "all": [
+     0.08,
+     0.52
+    ],
+    "slider_changes": [
+     0.08,
+     0.13
+    ],
+    "domain_marks": [
+     0.22,
+     0.52
+    ],
+    "first_preview": [
+     0.16,
+     0.22
+    ]
+   },
+   "unit": "s",
+   "protocol": "maskedit.Editor.preview, 7 changes x 3 maps x 3 repeats, caches cleared; changes chosen here (the original's were not recorded)",
+   "data": "EMD-46600, EMD-37137, EMD-44734 with deposited half maps",
+   "card": "AMD EPYC 9174F, 8 threads (CPU, as the dashboard)",
+   "lsf_job": 92551,
+   "commit": "bd66951354",
+   "status": "measured",
+   "note": "hardware and change set differ from the unrecorded original"
+  },
+  {
+   "id": "SN5-nucleic",
+   "text_value": "most deposited P found where local resolution < 3 A, few at 4-5 A; bases mostly not determined; joint refinement can move P out of density",
+   "value_044": {
+    "test10_detector_P_recall_by_lres": {
+     "<3": 0.855,
+     "3-3.5": 0.479,
+     "3.5-4": 0.321,
+     "4-5": 0.167,
+     ">5": 0.0
+    },
+    "ribosome_42495_P_recall_by_lres": {
+     "<3": 0.961,
+     "3-3.5": 0.786,
+     "3.5-4": 0.347,
+     "4-5": 0.056,
+     ">5": 0.0
+    },
+    "test10_build_noseq": {
+     "p_recall": 0.563,
+     "p_precision": 0.788,
+     "base_class": 0.607,
+     "base_type": 0.338
+    },
+    "test10_seq_refined": {
+     "p_recall": 0.548,
+     "p_precision": 0.754,
+     "maps": 9
+    },
+    "ribosome_build": {
+     "p_recall": 0.867,
+     "base_type": 0.33,
+     "after_refinement_p_recall": 0.634
+    },
+    "e2e_joint": {
+     "EMD-63345": 0.606,
+     "EMD-72368": 0.127
+    }
+   },
+   "unit": "share of deposited P within 1.5 A",
+   "protocol": "structor_nucleic p_channel.py (threshold 0.3) / build_eval.py --refine / e2e_check.py, released weights",
+   "data": "EMD-66871 52475 65611 65528 64056 71558 51668 52983 76216 72368 (test), EMD-42495 (70S); e2e EMD-63345, EMD-72368",
+   "card": "RTX 4500 Ada",
+   "lsf_job": 92574,
+   "commit": "bd66951354",
+   "status": "measured",
+   "note": "every qualitative clause holds; detector numbers identical to the 2026-12-10 / 11 run; EMD-52475 built nothing with sequences (refined arm 9 of 10 maps)",
+   "files": [
+    "<development code>/structor_nucleic/p_channel.py",
+    "<development code>/structor_nucleic/build_eval.py",
+    "<development code>/structor_nucleic/e2e_check.py"
+   ]
+  },
+  {
+   "id": "SN3-cb1-caption",
+   "text_value": "90,992 particles, masked half-map FSC 0.143 4.20 A (uncorrected)",
+   "value_044": "90,992 particles; masked uncorrected FSC 0.143 4.128 A (interp 4.063); corrected 4.13 A; unmasked 4.503 A",
+   "unit": "A",
+   "protocol": "Refine3D job defaults with local_reg False (the job default is True at this commit), C1, from the guard case's start map; slim project copy",
+   "data": "EMPIAR-10288 (90,992 particles, box 240 at 1.032 A/px; regression-guard CB1 case)",
+   "card": "NVIDIA RTX 4500 Ada Generation",
+   "commit": "bd66951354",
+   "status": "measured",
+   "note": "Refine3D from a map: redo if Refine3D defaults change. A pure-defaults run (local_reg on) gave 3.642 A masked uncorrected, 3.64 A corrected - not the caption's condition. LSF 92594 (92554 for the local_reg-on run)."
+  },
+  {
+   "id": "SN11-extract-box",
+   "text_value": "212 A box 3.03 A -> 283 A box 2.99 A (corrected FSC 0.143)",
+   "value_044": "212 A 3.03 A (interp 3.004); 283 A 2.95 A (2.942); 340 A 2.96 A (2.949)",
+   "unit": "A",
+   "protocol": "Tutorial chain (run_celeris.py steps) to Refine3D 1 (5,131 particles, 2.95 A); re-centred Extract at 0.885 A / px, boxes 240 / 320 / 384 px; Refine3D defaults D2 from Refine3D 1's poses and map",
+   "data": "EMPIAR-10204 (24 tutorial movies)",
+   "card": "NVIDIA RTX 4500 Ada Generation",
+   "commit": "bd66951354",
+   "status": "measured",
+   "note": "Same direction as the text, gain larger (283 A 2.95 vs 2.99). Refine3D from a map: redo if Refine3D defaults change. LSF 92554.",
+   "files": [
+    "scripts/speed_controlled/run_celeris.py"
+   ]
+  },
+  {
+   "id": "SN18-polish-example",
+   "text_value": "3.003 -> 2.929 (CtfRefine) -> 2.882 A (Polish), interpolated",
+   "value_044": "2.949 -> 2.852 -> 2.830 A interpolated (shell 2.955 / 2.856 / 2.832); map-model mean FSC 4-2.95 A vs 6CVM 0.7169 / 0.7490 / 0.7623, map-model FSC 0.5 3.008 / 2.958 / 2.882 A",
+   "unit": "A",
+   "protocol": "340 A box (384 px, 0.885 A / px) arm: Refine3D -> CtfRefine defaults (tilt, trefoil, mag) -> Refine3D -> Polish defaults (bayes_fit on) -> Refine3D, all D2 defaults; fixed-mask scoring with warp_eval.py score, 6CVM docked once",
+   "data": "EMPIAR-10204 (24 tutorial movies, 5,131 particles); PDB 6CVM",
+   "card": "NVIDIA RTX 4500 Ada Generation",
+   "commit": "bd66951354",
+   "status": "measured",
+   "note": "Every step finer than the text; CtfRefine step larger (-0.097 vs -0.074 A), Polish step smaller (-0.022 vs -0.047 A); each step gains against the model. Refine3D from a map: redo if Refine3D defaults change. LSF 92554, 92593.",
+   "files": [
+    "<development scripts>/warp_eval.py"
+   ]
+  },
+  {
+   "id": "SN11-TomoHandPick-centre",
+   "text_value": {
+    "median_a": 15.2,
+    "p90_a": 26
+   },
+   "value_044": {
+    "median_a": 15.23,
+    "p90_a": 25.97,
+    "p10_a": 8.94,
+    "max_a": 34.4,
+    "fitted": "47 / 47"
+   },
+   "unit": "A",
+   "protocol": "tomohandpick_eval.py spheres, defaults (apix 10, spacing 60, noise 10 A, diameter 100, seed 0)",
+   "data": "EMPIAR-10164 RELION 5 tutorial tilt series + 47 sphere annotations",
+   "card": "RTX 4500 Ada Generation (cluster node)",
+   "lsf_job": 92556,
+   "status": "measured",
+   "note": "identical to the 2026-11-21 artifact",
+   "commit": "bd66951354",
+   "files": [
+    "<development docs>/artifacts/tomohandpick-spheres-2026-11-21.json",
+    "<development scripts>/tomohandpick_eval.py",
+    "<development docs>/artifacts/tomohandpick-spheres-2026-11-21.json"
+   ]
+  },
+  {
+   "id": "SN11-TomoHandPick-radius",
+   "text_value": {
+    "median_pct": 0.5,
+    "p90_pct": 1.4
+   },
+   "value_044": {
+    "median_pct": 0.5,
+    "p90_pct": 1.4
+   },
+   "unit": "%",
+   "protocol": "as SN11-TomoHandPick-centre",
+   "data": "EMPIAR-10164",
+   "card": "RTX 4500 Ada Generation (cluster node)",
+   "lsf_job": 92556,
+   "status": "measured",
+   "note": "identical to the record",
+   "commit": "bd66951354"
+  },
+  {
+   "id": "SN11-TomoExportWarp-cc40",
+   "text_value": {
+    "TS_01": 0.81,
+    "TS_03": 0.85
+   },
+   "value_044": {
+    "TS_01": 0.682,
+    "TS_03": 0.766
+   },
+   "unit": "NCC after 40 A low-pass",
+   "protocol": "TomoImport (RELION tilt_series.star, TS_01 / TS_03) -> TomoReconstruct 10 A -> TomoPick star -> TomoExportWarp; WarpTools 2.0.0dev34 ts_reconstruct --angpix 10 --dont_invert; tomo_external_eval.py compare --apix 10 (lowpass 40)",
+   "data": "EMPIAR-10164 TS_01, TS_03",
+   "card": "RTX 4500 Ada Generation (cluster node)",
+   "lsf_job": 92556,
+   "status": "measured",
+   "note": "geometry as the record (perm identity, z sign -1, shift 1 voxel); FSC 200-31 A 0.92-0.99 (record 0.91-0.98); volumes now 518 x 500 x 300 (x y z) where the record had 500 x 518 x 300; text's cc values do not hold, cause not diagnosed",
+   "commit": "bd66951354",
+   "files": [
+    "scripts/tomo_external_eval.py"
+   ]
+  },
+  {
+   "id": "SN11-TomoExportWarp-MTools",
+   "text_value": 2307,
+   "value_044": 2307,
+   "unit": "particles matched by MTools create_species",
+   "protocol": "MTools create_population / create_source / create_species (C6, diameter 200, record's half maps and mask, ignore_unmatched off)",
+   "data": "EMPIAR-10164 TS_01 (1,561), TS_03 (746)",
+   "card": "RTX 4500 Ada Generation (cluster node)",
+   "lsf_job": 92556,
+   "status": "measured",
+   "note": "all rows carry their source hash",
+   "commit": "bd66951354"
+  },
+  {
+   "id": "SN11-MembraneSegment-TS026",
+   "text_value": {
+    "precision": 0.3,
+    "recall": 0.23
+   },
+   "value_044": {
+    "precision": 0.291,
+    "recall": 0.24,
+    "membranes": 46,
+    "factor_1": {
+     "precision": 0.005,
+     "recall": 0.508
+    },
+    "factor_2": {
+     "precision": 0.684,
+     "recall": 0.117
+    }
+   },
+   "unit": "voxel precision / recall within 20 A",
+   "protocol": "membrane_eval.py run steps (defaults: thickness 45, bridge 40, dark), one response, automatic threshold x 1 / 1.5 (default) / 2, full tomogram",
+   "data": "EMPIAR-10988 TS_026 = CryoET Data Portal dataset 10000, deposited tomogram 13.48 A, membrane annotation 114",
+   "card": "RTX 4500 Ada Generation (cluster node)",
+   "lsf_job": 92556,
+   "status": "measured",
+   "note": "text's 0.30 / 0.23 is from an unrecorded crop (commit d89b13714); the same commit's full-tomogram default 0.29 / 0.24 is reproduced exactly",
+   "commit": "bd66951354"
+  },
+  {
+   "id": "SN11-MembraneSegment-HIV",
+   "text_value": {
+    "shells_90A": "19 / 47"
+   },
+   "value_044": {
+    "shells_90A": "20 / 47",
+    "shells_45A": "0 / 47",
+    "coverage_outside_wedge_median": 0.351,
+    "membranes": 45,
+    "elsewhere": 10
+   },
+   "unit": "annotated shells recovered",
+   "protocol": "MembraneSegment thickness_a 90 (and 45) on TomoReconstruct 10 A of the tutorial tilt series; membrane_eval.py hiv vs TomoPick of the sphere annotations",
+   "data": "EMPIAR-10164 RELION 5 tutorial, 5 tomograms, 47 annotated VLPs",
+   "card": "RTX 4500 Ada Generation (cluster node)",
+   "lsf_job": 92556,
+   "status": "measured",
+   "note": "one shell more than the text; tomograms 518 x 500 x 270 voxels at 0.4.4 vs 500 x 518 x 300 in d89b13714",
+   "commit": "bd66951354",
+   "files": [
+    "<development scripts>/membrane_eval.py"
+   ]
+  },
+  {
+   "id": "SN14-hand-gradient",
+   "text_value": {
+    "slope_vs_tan": 0.6,
+    "se": 0.06
+   },
+   "value_044": {
+    "bin2": {
+     "slope_vs_tan": 0.884,
+     "se": 0.064
+    },
+    "bin1": {
+     "slope_vs_tan": 0.892,
+     "se": 0.068
+    },
+    "tilts_used": 34,
+    "hand_from_ctf": -1
+   },
+   "unit": "defocus slope regressed on tan(tilt)",
+   "protocol": "TomoImport TS_01 movies + mdoc (dose 3, hand -1), TomoMotionCtf defaults at bin 2 (tutorial workflow) and bin 1 (job default); summary slope_vs_tan",
+   "data": "EMPIAR-10164 TS_01",
+   "card": "RTX 4500 Ada Generation (cluster node)",
+   "lsf_job": 92592,
+   "status": "measured",
+   "note": "same sign (hand -1); slope larger than the text's by ~4 se - the per-tilt CTF fit changed since commit 8fbdd6c09 (2026-10-31); bin of the original run not recorded",
+   "commit": "bd66951354"
+  }
+ ]
+}

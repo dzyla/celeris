@@ -17,6 +17,7 @@ import numpy as np
 import pytest
 
 from celeris import gallery
+import volumejs
 
 JS = os.path.join(os.path.dirname(gallery.__file__), "web", "v3geom.js")
 NODE = shutil.which("node")
@@ -188,7 +189,7 @@ def test_mask_style_parsing():
     assert got[4] == dict(level=0.2, color="#000000", style="surface", opacity=0.9)
     assert got[5] == ["shell", "outline", "surface"]
     # volume.js keeps its own copy of the rule (used when v3geom.js is not loaded): the same defaults and styles
-    src = open(os.path.join(os.path.dirname(JS), "volume.js"), encoding="utf-8").read()
+    src = volumejs.source()
     assert "MASK_DEFAULT = Object.freeze({level: 0.5, color: '#ffc759', style: 'shell', opacity: 0.5})" in src
     assert "MASK_STYLES = ['shell', 'outline', 'surface']" in src
 

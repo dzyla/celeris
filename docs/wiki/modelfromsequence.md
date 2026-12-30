@@ -110,7 +110,7 @@ high $z$.
 The searches run at 1.5 times the map's resolution, between 5 and 8 Å (the map's own resolution when that is coarser).
 A coarser search loses small or helical domains that have no distinct shape at that resolution: in the 3.4 Å map of
 γ-secretase (EMD-3061), the seven-helix subunit APH-1A had no search peak at its place at 8 Å and scored $z$ = 34.7
-(the next placement 5.3) at 5 Å.
+(the next placement 5.3) at 5 Å ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelfromsequence-orders.md)).
 
 **Placement as matching pursuit** (Mallat and Zhang 1993). Each round, the single best acceptable candidate of any
 fragment is placed, and the density its atoms explain is set to the solvent level. Every other fragment's candidates are
@@ -152,13 +152,15 @@ within 3 Å C-alpha RMSD of the deposited chains; placed most-significant-first 
 the joint refinement (joint, the default), 18, with 2 wrong (both next to their places, at 3.01 and 3.86 Å RMSD). On
 *E. coli* RNA polymerase (EMD-8586, 4.4 Å; PDB 6ALH) the three orders place 10, 11 and 12 of 12, none wrong. Where every
 chain is a single rigid domain (β-galactosidase, EMD-5995, PDB 3J7H), the three orders place the same fragments and the
-whole prediction fitted rigidly is as good. The full tables, with the map-model numbers after the morph and after
-refinement, are in docs/model-from-sequence.md.
+whole prediction fitted rigidly is as good. The counts are those of the [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelfromsequence-orders.md); the
+[benchmark page](https://github.com/dzyla/celeris/blob/main/docs/model-from-sequence.md) has the full tables.
 
 ModelFromSequence is experimental. On 19 public EMDB entries of seven kinds (single-particle maps at 2.58 - 3.64 Å
-released May - August 2026, scored against their deposited models), 89 of the 100 fragments it placed were correct
-(precision 0.89), and 89 of the 115 fragment copies the deposited models hold were found (recall 0.77); on 5 of the 19 entries it
-placed nothing. Check every placed fragment against the map.
+released May - August 2026, scored against their deposited models, from the deposited sequences), 103 of the 113
+fragments it placed lay within 3 Å of a deposited chain of their entity (precision 0.91), and 103 of the 141 requested
+fragment copies were placed correctly (recall 0.73); on 4 of the 19 entries it placed nothing ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/model-benchmark.md), the repeat
+the data file records/data/model-benchmark-044.json holds). Check
+every placed fragment against the map.
 
 Two numbers of the link rule: two domains with 10 unmodelled residues between them ($g$ = 11) may have their ends up
 to $3.8 \times 11 + 4 = 45.8$ Å apart; two domains that follow each other directly ($g$ = 1), up to 7.8 Å.

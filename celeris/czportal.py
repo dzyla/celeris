@@ -320,7 +320,7 @@ PROCESSING = ("raw", "denoised", "filtered", "any")
 @dataclass
 class CZPortalSettings:
     dataset: int = 0                    # the CryoET Data Portal dataset id (e.g. 10000)
-    runs: tuple = ()                    # its runs to fetch, by name (TS_026) or id; empty: the first max_runs by name
+    runs: tuple[str, ...] = ()          # its runs to fetch, by name (TS_026) or id; empty: the first max_runs by name
     max_runs: int = 1                   # runs fetched when `runs` is empty
     tomogram: bool = True               # each run's tomogram (MRC)
     voxel_spacing: float = 0.0          # the tomogram's voxel size (Å; the nearest); 0: the portal-standard one among

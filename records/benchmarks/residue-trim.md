@@ -254,7 +254,7 @@ Reading (post hoc, not part of the pass rule): the DSR sits in the entries whose
 the deposited one (C-alpha RMSD 8.6 - 15 A: 9zkw, 9syt, 9edr, 9u9j hold 413 of the 442) - domains or chains of the
 prediction that the placement and refinement did not bring into their density. There the rule removes residues that
 are, where they sit, unsupported; the error is the placement, and a trimmed model hides it. On the other 14 entries the
-rule removed 1,033 residues with 29 DSR (2.8 %), loop recall 0.25 (the omitted loops it misses keep backbone density
+rule removed 1,033 residues with 29 DSR (2.8 %), loop recall 0.20 (the omitted loops it misses keep backbone density
 above 0.2 of the median after refinement: refinement pulls them into the edge of neighbouring density or noise).
 Trimming the start before refinement (arm before) removed more modelled residues (0.311) and gained CC_mask / Q only
 where the start was misplaced (9y2a, 9qww, 9zkw: a smaller model refines more freely). The trimmed subset's CC_mask is

@@ -120,7 +120,7 @@ def results(project, maps=None) -> list[dict]:
                      text=f"({e})")
         c.pop("holds", None)
         c.pop("status", None)
-        c.update(kind=k, kinds=[k], picture="thumb", count=_count(k, s), count_of=COUNT_OF[k])
+        c.update(kind=k, kinds=[k], picture="thumb", count=_count(k, s, t), count_of=COUNT_OF[k])
         if k == "model":
             c.update(model=_model_numbers(s))
         out.append(c)
@@ -194,6 +194,7 @@ _COUNT_KEYS = dict(micrographs=("micrographs", "accepted", "kept", "done", "n_mi
                    particles=("particles",),
                    model=("atoms", "n_atoms"),
                    tomo=("tomograms", "tilt_series", "series", "n_series"))
+_COUNT_KEYS_OF = {"MicrographSubset": ("set_micrographs",)}    # a type whose `micrographs` is not what it holds
 
 
 def _class_grid(path) -> tuple | None:
@@ -209,9 +210,9 @@ def _class_grid(path) -> tuple | None:
         return None
 
 
-def _count(kind: str, s: dict):
+def _count(kind: str, s: dict, job_type: str = ""):
     """The number a card leads with (micrographs, picks, atoms, tilt series) from the job's summary, or None."""
-    for k in _COUNT_KEYS.get(kind, ()):
+    for k in _COUNT_KEYS_OF.get(job_type) or _COUNT_KEYS.get(kind, ()):
         v = s.get(k)
         if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v:
             return int(v)
@@ -369,7 +370,7 @@ def router(project_of, view_of):
         if not p:
             if kd in ("picks", "micrographs"):         # DeepPick / Curate / ExportPicks ...: a micrograph of the movie job
                 try:                                    # behind it, as e2e.thumb gives the movie jobs (their cards showed a
-                    a = prj.ancestor(j.name, "MotionCtf")   # page of small plots, or nothing)
+                    a = prj.motion_job(j.name)          # page of small plots, or nothing; a set: its own)
                 except (KeyError, ValueError):
                     a = None
                 rel = e2e.thumb(prj.root, a.name, a.type, a.data_path) if a is not None and a.name != j.name else ""

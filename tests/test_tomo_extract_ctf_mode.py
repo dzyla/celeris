@@ -16,6 +16,8 @@
 - jobs made before the settings read as fitted / auto; TomoCtfRefine / TomoPolish refuse flip / none stacks.
 """
 
+import os
+
 import mrcfile
 import numpy as np
 import pytest
@@ -371,3 +373,58 @@ def test_cuts_are_kept_when_the_image_shifts_file_was_moved_away(tmp_path):
     reg["TomoExtract"].run(P, P.job(ej.id))
     c = TomoParticles.load(P, P.job(ej.id)).tilts
     assert np.array_equal(np.asarray(c["x_px"]), np.asarray(b["x_px"]))
+
+
+def test_class2d_refuses_images_of_tilts_without_a_defocus(tmp_path, monkeypatch):
+    """Stacks cut without premultiplication keep a tilt whose CTF fit measured no defocus (not a number in its
+    columns); the 2D source read it as 0, so with the lowest tilt failed every particle of the series was classified
+    with a defocus of 0 A. It refuses, naming the images."""
+    from celeris import tomo_class2d as tc
+    star, X, sub, part, vmap = simulate(tmp_path, noise=0.5)
+    P, reg, picks = _project(tmp_path, X, sub, part)
+    ej, _ = _extract(P, reg, picks, premultiply_ctf=False)
+    src = tc.tomo_source(P, ej.id)
+    assert src.N == len(X) and np.isfinite(src.ctf).all() and (src.ctf[:, 0] > 1000).all()
+    load = TomoParticles.load
+
+    def failed(project, job, *a, **kw):
+        tp = load(project, job, *a, **kw)
+        rows = np.concatenate(src._rows)                 # (the lowest tilt's image of every particle)
+        for c in ("defocus_u", "defocus_v"):
+            v = np.array(tp.tilts[c], np.float64)
+            v[rows[: len(rows) // 2]] = np.nan
+            tp.tilts[c] = v
+        return tp
+    monkeypatch.setattr(TomoParticles, "load", staticmethod(failed))
+    with pytest.raises(ValueError, match="have no CTF values"):
+        tc.tomo_source(P, ej.id)
+
+
+def test_the_relion_export_says_which_tilts_have_no_defocus(tmp_path):
+    """A used tilt whose CTF fit measured no defocus was written into RELION's tilt-series files as the literal nan
+    without a word (the Warp export of the same set warns). The export now gives a warning per series, and the job
+    that wrote the files (here TomoPick) carries it in its summary."""
+    from celeris.tomo_io import TiltSeriesSet, write_relion_tilt_series
+    from celeris.star import read_star
+    star, X, sub, part, vmap = simulate(tmp_path, noise=0.5)
+    P = Project(str(tmp_path / "proj"))
+    reg = tomojobs.tomo_registry()
+    j1 = tomojobs.new_job(P, "TomoImport", {}, dict(star=str(tmp_path / "rel" / "tilt_series.star")))
+    ts = TiltSeriesSet.load(P, j1)
+    t0 = ts.table(0)
+    on = np.flatnonzero(t0["enabled"].astype(bool).to_numpy())
+    rows = ts.rows(0)[on[:2]]
+    for c in ("defocus_u", "defocus_v"):
+        v = np.array(ts.tilts[c], np.float64)
+        v[rows] = np.nan
+        ts.set_column(c, v)
+    ts.save(P.job(j1.id))
+    warns = []
+    out = write_relion_tilt_series(P, TiltSeriesSet.load(P, j1), str(tmp_path / "rel_out"), warns=warns)
+    assert len(warns) == 1 and f"{ts.series[0]['name']}: 2 tilts used have no CTF values" in warns[0]
+    assert "RELION" in warns[0] and os.path.exists(out)
+    pstar = str(tmp_path / "parts.star")
+    particles_star(pstar, X, sub, part, np.arange(len(X)) % 2 + 1)
+    j2 = tomojobs.new_job(P, "TomoPick", dict(tomograms=j1.id), dict(mode="star", star=pstar))
+    summ = reg["TomoPick"].run(P, j2)
+    assert any("have no CTF values" in w for w in summ.get("warnings", ())), summ.get("warnings")

@@ -1,0 +1,132 @@
+{
+  "arguments": {
+    "case": "case_empiar11983",
+    "starts": "355 (AreTomo2 alignment start), 353 (Celeris alignment start), 12,703 / 12,702 particles at bin 2 (2.736 A/px)",
+    "chain": "TomoCtfRefine -> TomoPolish (per-particle motion at the defaults) -> TomoExtract -> TomoRefine3D with the settings of the earlier chain 297-300 (reference map empty)",
+    "scorer": "the record's score2.py: one mask, half maps as written, PDB 7K00 docked; M maps (Warp 2.0.0dev34 MCore round 4) reused and scored again"
+  },
+  "code": {
+    "celeris_commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+    "driver": "TOMO044 bundle, part row98 (row98_chain.py, row98.sh)",
+    "refused_settings_dropped": {
+      "297": {
+        "dose_bfactor_model": "'tilt'"
+      }
+    },
+    "note": "TomoCtfRefine dose_bfactor_model 'tilt' of job 297 is refused by the release code and was left at its default."
+  },
+  "hardware": "cluster job 97164, a cluster node, one RTX 4500 Ada (24 GB), shared node",
+  "chain_jobs": {
+    "refused_settings_dropped": {
+      "297": {
+        "dose_bfactor_model": "'tilt'"
+      }
+    },
+    "355": {
+      "ctf": 370,
+      "ctf_status": "finished",
+      "ctf_wall": 495.1,
+      "polish": 371,
+      "polish_status": "finished",
+      "polish_wall": 973.0,
+      "extract": 372,
+      "extract_status": "finished",
+      "extract_wall": 342.1,
+      "refine": 373,
+      "refine_status": "finished",
+      "refine_wall": 773.1
+    },
+    "353": {
+      "ctf": 374,
+      "ctf_status": "finished",
+      "ctf_wall": 593.5,
+      "polish": 375,
+      "polish_status": "finished",
+      "polish_wall": 1033.8,
+      "extract": 376,
+      "extract_status": "finished",
+      "extract_wall": 305.2,
+      "refine": 377,
+      "refine_status": "finished",
+      "refine_wall": 749.2
+    }
+  },
+  "scores": [
+    {
+      "job": "373_tomorefine3d_agent_tbc_extra_row98_from355_refine",
+      "apix": 2.736,
+      "particles": 12703,
+      "moved_a": [
+        0.24,
+        0.4,
+        -0.18
+      ],
+      "res_143": 5.594,
+      "mm_05": 8.052,
+      "res_143_relion": 5.594,
+      "fsc_12_8": 0.7702,
+      "mm_12_8": 0.6009,
+      "fscR_12_8": 0.7702,
+      "fsc_8_6": 0.4433,
+      "mm_8_6": 0.3872,
+      "fscR_8_6": 0.4486
+    },
+    {
+      "job": "377_tomorefine3d_agent_tbc_extra_row98_from353_refine",
+      "apix": 2.736,
+      "particles": 12702,
+      "moved_a": [
+        0.22,
+        0.48,
+        -0.15
+      ],
+      "res_143": 5.585,
+      "mm_05": 8.042,
+      "res_143_relion": 5.585,
+      "fsc_12_8": 0.7821,
+      "mm_12_8": 0.6003,
+      "fscR_12_8": 0.7821,
+      "fsc_8_6": 0.4596,
+      "mm_8_6": 0.3902,
+      "fscR_8_6": 0.4652
+    },
+    {
+      "job": "M_m3_286_r4",
+      "apix": 2.736,
+      "particles": null,
+      "moved_a": [
+        -0.08,
+        -0.04,
+        0.03
+      ],
+      "res_143": 5.553,
+      "mm_05": 9.178,
+      "res_143_relion": 5.553,
+      "fsc_12_8": 0.754,
+      "mm_12_8": 0.5565,
+      "fscR_12_8": 0.754,
+      "fsc_8_6": 0.432,
+      "mm_8_6": 0.342,
+      "fscR_8_6": 0.4374
+    },
+    {
+      "job": "M_m3_349_r4",
+      "apix": 2.736,
+      "particles": null,
+      "moved_a": [
+        -0.02,
+        -0.07,
+        0.02
+      ],
+      "res_143": 5.543,
+      "mm_05": 9.251,
+      "res_143_relion": 5.542,
+      "fsc_12_8": 0.7701,
+      "mm_12_8": 0.5549,
+      "fscR_12_8": 0.7701,
+      "fsc_8_6": 0.4536,
+      "mm_8_6": 0.3415,
+      "fscR_8_6": 0.4593
+    }
+  ]
+}

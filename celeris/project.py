@@ -47,6 +47,7 @@ import numpy as np
 import pandas as pd
 
 from . import catalogdb, clock, lanepaths, pathmap
+from .jobrules import PICK2D_JOB_TYPES
 from .tables import ShardedTable
 
 SCHEMA = """
@@ -95,7 +96,7 @@ def new_job_params(**kw):
 # jobs of the movie chain before an extraction (micrographs, their selections, picks): looked for in the history of the
 # extraction a particle chain ends at (Project.ancestor)
 MOVIE_CHAIN_JOBS = ("Import", "DownloadEMPIAR", "MotionCtf", "RefitCtf", "ImportMicrographs", "Curate", "BestMicrographs",
-                    "Starred", "Pick", "ManualPick", "DeepPick", "ReviewPicks", "TemplateMatch", "FilamentPick",
+                    "Starred", "MicrographSubset", "Pick", "ManualPick", "DeepPick", "ReviewPicks", "MergePicks", "TemplateMatch", "FilamentPick",
                     "FilamentNet", "ImportPicks")
 _PARTICLES_FROM: dict | None = None
 
@@ -212,11 +213,11 @@ def _unfree(c, job, movie_ids):
         pass
 
 
-JOB_TYPES = ("Import", "ImportParticles", "ImportMicrographs", "ImportPicks", "ExportPicks", "MotionCtf", "Curate", "Pick", "Extract", "Select", "Class2D", "InitialModel", "Refine3D", "HeteroRefine",
+JOB_TYPES = ("Import", "ImportParticles", "ImportMicrographs", "ImportPicks", "MergePicks", "ExportPicks", "MotionCtf", "Curate", "Pick", "Extract", "Select", "Class2D", "InitialModel", "Refine3D", "HeteroRefine",
              "Polish", "CtfRefine", "RefineChain", "AttributeGains", "Sharpen", "MaskCreate", "MapScore", "Class3D", "Subtract", "LocalRefine", "SymExpand",
-             "Modes3D", "ModeMaps", "ManualPick", "VolumeTools", "ModelValidate", "FitModel", "ModelFromSequence", "Structor", "RefineModel", "ModelMap", "Interfaces", "LigandReport", "UnexplainedDensity", "DensityModify", "HelicalSymmetry", "HelicalSearch", "HelicalIndex", "HelicalScan", "AmyloidInitialModel", "MultiBody", "DeepPick", "ReviewPicks", "FilamentPick", "FilamentNet", "TomoImport", "TomoMotionCtf", "TomoAlign", "TomoReconstruct",
+             "Modes3D", "ModeMaps", "ManualPick", "VolumeTools", "ModelValidate", "FitModel", "ModelFromSequence", "Structor", "RefineModel", "ModelMap", "Interfaces", "LigandReport", "LigandRestraints", "UnexplainedDensity", "DensityModify", "HelicalSymmetry", "HelicalSearch", "HelicalIndex", "HelicalScan", "AmyloidInitialModel", "MultiBody", "DeepPick", "ReviewPicks", "FilamentPick", "FilamentNet", "TomoImport", "TomoMotionCtf", "TomoAlign", "TomoReconstruct",
              "TemplateMatch", "TomoPick", "TomoExtract", "ImportMap", "TomoReconstructParticle",
-             "TomoRefine3D", "TomoCtfRefine", "TomoPolish", "Reconstruct", "ParticleCurve", "Sieve", "ExportParticles", "Starred", "ParticleSets",
+             "TomoRefine3D", "TomoCtfRefine", "TomoPolish", "Reconstruct", "ParticleCurve", "Sieve", "ExportParticles", "Starred", "MicrographSubset", "ParticleSets",
              "RebalanceViews", "ClassAverages", "DownloadEMPIAR", "ModelMorph", "BestMicrographs", "StatePathway",
              "Projections", "SimulateParticles", "SymmetryHint", "SubParticles", "TomoClass3D", "Denoise", "PlaceMolecules")
 UNAVAILABLE_NOTE = "This job type is not available in this version: the job and its files are kept, but it cannot run again."
@@ -236,15 +237,16 @@ def unavailable_refusal(job) -> str:
     return f"{job.name}: the {job.type} job type is not available in this version"
 SESSION_KEYS = ("live_end", "live_paused", "live_stop", "live_round", "live_rules", "live_min", "live_step",
                 "live_every_s", "live_session_stop", "live_replaced", "live_yield", "curate", "live_gate",
-                "live_gate_at", "live_regate", "review_accepted", "review_gate")   # params the Live session hands
+                "live_gate_at", "live_regate", "live_restart", "live_new_settings", "live_revisions",
+                "review_accepted", "review_gate")   # params the Live session hands
                                                  # a running job (Project.update_params keeps them; curate: a picking
                                                  # job's micrograph gate; review_*: set by the user beside the job's
                                                  # own writes - review.py)
-PER_MOVIE = dict(MotionCtf="micrographs", Pick="picks", ManualPick="picks", DeepPick="picks", ReviewPicks="picks", TemplateMatch="picks", FilamentPick="picks", FilamentNet="picks", Extract="chunks", Polish="chunks",
+PER_MOVIE = dict(MotionCtf="micrographs", Pick="picks", ManualPick="picks", DeepPick="picks", ReviewPicks="picks", MergePicks="picks", TemplateMatch="picks", FilamentPick="picks", FilamentNet="picks", Extract="chunks", Polish="chunks",
                  Subtract="chunks", SubParticles="chunks")
 RESERVATION_KEYS = ("clearing",)    # the mark of an operation on the job (Project.reserve):
                                                # every whole-parameter write keeps them as the catalog has them
-LIVE_ROUND_KEYS = ("live_cap", "live_regions", "live_invert", "live_yield_mem")   # continuous 2D's per-round subset
+LIVE_ROUND_KEYS = ("live_cap", "live_regions", "live_invert", "live_yield_mem", "live_yield_for")   # continuous 2D's per-round subset
                                  # cap and gate regions, and why it yielded (beside live_yield): set by the Live session
                                  # on a running job (livesession.py), read by it every round (jobs_class2d.py). Every
                                  # whole-parameter write keeps the catalog's value (_keep_marks). Apart from
@@ -296,8 +298,9 @@ PARTICLE_JOBS = ("Extract", "Polish", "CtfRefine", "Subtract", "SubParticles")  
                                                       # job it refined; a Subtract job's table also holds poses, and a
                                                       # symmetry-expanded one one row per (uid, copy); SubParticles: one
                                                       # row per (uid, copy), each its own image and defocus)
-SET_JOBS = ("Curate", "Starred", "BestMicrographs")     # jobs holding a set of one MotionCtf job's micrographs (params
-                                                         # micrographs = that job; curate.accepted asks each)
+SET_JOBS = ("Curate", "Starred", "BestMicrographs", "MicrographSubset")   # jobs holding a set of one MotionCtf job's
+                                                         # micrographs (params micrographs = that job; curate.accepted
+                                                         # asks each): every input that takes a micrograph set lists these
 CLASS_JOBS = ("HeteroRefine", "Class3D", "ModeMaps", "StatePathway", "SubtomoRefine")    # 3D jobs with
                                                         # several maps: classNN_map.mrc ..., table "particles" with cls
                                                         # (ModeMaps: clusters / bins along modes; SubtomoRefine: with
@@ -312,11 +315,11 @@ def is_process_alive(pid: int) -> bool:
         import ctypes
         kernel32 = ctypes.windll.kernel32
         h = kernel32.OpenProcess(0x00101000, False, int(pid))
-        if not h:
-            return False
-        try:
-            return kernel32.WaitForSingleObject(h, 0) == 0x102
-        finally:
+        if not h:                                 # ERROR_INVALID_PARAMETER: no process has this pid. Any other failure
+            return kernel32.GetLastError() != 87  # (access denied: another account's or a protected process) - it runs
+        try:                                      # WAIT_OBJECT_0: it has ended; a timeout: it runs; WAIT_FAILED: not
+            return kernel32.WaitForSingleObject(h, 0) != 0   # known - taken as running (a living dashboard was read as
+        finally:                                             # ended, and its hasher stopped)
             kernel32.CloseHandle(h)
     try:
         os.kill(int(pid), 0)
@@ -332,6 +335,8 @@ def has_classes(job) -> bool:
     particle table): the CLASS_JOBS, and an InitialModel with n_models > 1 - except one finished before that layout
     (map_1.mrc ..., no class files), which stays a single-map job (its map.mrc: the largest model). A SubtomoRefine
     has classes with nref > 1 only (multireference alignment); with one reference it is a single-map job."""
+    if job.type == "ModeMaps" and (job.params or {}).get("kind") == "kernel":
+        return False  # neighborhoods overlap and assign no class
     if job.type == "SubtomoRefine":
         return int((job.params or {}).get("nref") or 1) > 1
     if job.type in CLASS_JOBS or job.type == "TomoClass3D":     # (TomoClass3D: classes of tilt stacks, poses/ table)
@@ -500,8 +505,11 @@ def stored_picks(columns: dict, keep: np.ndarray) -> dict:
     columns float32, keep bool. A pick's uid comes from its stored position (particle_uids rounds to 0.1 A): an
     Extract cutting picks still in memory (in the Pick's own run) takes them in this form, or a position on a
     rounding edge (81 px x 1.35 A: float64 109.35000000000001 -> 109.4, float32 109.34999847 -> 109.3) gives its
-    particle another uid than every reader of the table gives the pick."""
-    out = {k: np.asarray(v).astype(np.float32) for k, v in columns.items() if k not in ("xy_a", "keep")}
+    particle another uid than every reader of the table gives the pick. auto_th (each candidate's automatic z
+    threshold) float64: the value its keep was made with (pickthreshold.threshold_for; a table made before keeps
+    float32: ShardedTable.append)."""
+    out = {k: np.asarray(v).astype(np.float64 if k == "auto_th" else np.float32) for k, v in columns.items()
+           if k not in ("xy_a", "keep")}
     out["xy_a"] = np.asarray(columns["xy_a"], np.float32).reshape(-1, 2)
     out["keep"] = np.asarray(keep, bool)
     return out
@@ -534,8 +542,8 @@ def _atomic(path: str, write):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     base, ext = os.path.splitext(path)
     tmp = f"{base}.tmp{os.getpid()}_{threading.get_ident()}{ext}"
-    write(tmp)
     try:
+        write(tmp)                  # (a write that fails - a full disk - leaves no part of a file under the temp name)
         pathmap.replace(tmp, path)
     except BaseException:
         try:
@@ -543,6 +551,21 @@ def _atomic(path: str, write):
         except OSError:
             pass
         raise
+
+
+def put_text(path: str, text: str):
+    """A result file a page or a later job may read while the job runs (again): the old file or the whole new one,
+    never a part (temp + replace in its folder)."""
+    _atomic(os.path.abspath(path), lambda t: _write_text(t, text))
+
+
+def put_json(path: str, obj, **kw):
+    """obj as JSON, as put_text (kw: json.dump's; written straight to the temporary file, not held as one string);
+    an object that cannot be written leaves the old file."""
+    def write(t):
+        with open(t, "w", encoding="utf-8") as f:
+            json.dump(obj, f, **kw)
+    _atomic(os.path.abspath(path), write)
 
 
 def _save_table(path: str, df: pd.DataFrame):
@@ -653,6 +676,14 @@ def gpu_line() -> str:
     on. nvidia-smi only (no CUDA context in a CPU job); without it (Intel, AMD) torch's names when torch is loaded."""
     if os.environ.get("CELERIS_DEVICE", "").lower() == "cpu":
         return "GPUs: none (CPU)"
+    from . import envs
+    if envs.name_here():                        # a worker environment's process: its devices by the rows it was given
+        mine = {x.strip() for x in (os.environ.get("CELERIS_GPU_MAP") or "").split(",") if x.strip()}
+        rows = [r for r in envs.rows() if str(r["index"]) in mine]
+        if rows:
+            return ("GPUs: " + "; ".join(f"{r['index']} {r['name']} ({round(r.get('total_gb') or 0)} GB)" for r in rows)
+                    + f" (environment {envs.name_here()})")
+        return f"GPUs: environment {envs.name_here()}"
     cvd = os.environ.get("CUDA_VISIBLE_DEVICES")
     if cvd is not None and not cvd.strip():
         return "GPUs: none visible (CUDA_VISIBLE_DEVICES empty)"
@@ -664,6 +695,10 @@ def gpu_line() -> str:
         rows = [[x.strip() for x in ln.split(",")] for ln in out.splitlines() if ln.count(",") >= 3]
     except (OSError, subprocess.SubprocessError):
         rows = []
+    if rows and "torch" in sys.modules:         # (an XPU / ROCm build beside an NVIDIA card: not the card it runs on)
+        from . import gpu
+        if not gpu.nvidia_ours():
+            rows = []
     if rows:
         pick = rows if want is None else [r for w in want for r in rows if w == r[0] or (len(w) > 6 and r[1].startswith(w))]
         if pick:
@@ -707,7 +742,7 @@ def _status_details(job, old: str, new: str, summary) -> dict:
         d["error"] = str(s["error"])[:1000]
     if new == "running":
         p = job.params or {}
-        d.update({k: p.get(k) for k in ("run_host", "run_pid", "run_gpus", "run_device", "lane") if p.get(k) not in (None, "")})
+        d.update({k: p.get(k) for k in ("run_host", "run_pid", "run_gpus", "run_device", "run_env", "lane") if p.get(k) not in (None, "")})
     if new == "waiting" and s.get("waiting"):
         d["waiting"] = str(s["waiting"])[:300]
     return d
@@ -941,7 +976,14 @@ class run_log:
         self.jobs, self.log, self.what = list(jobs), log, what
 
     def __enter__(self):
-        self.fh = []
+        self.fh, self.timing, self.progress, self._beat = [], False, False, False
+        try:                                        # (a full disk at the first write: __exit__ never runs, and the
+            return self._enter()                    # clock, heartbeat and handles stayed set for a process that
+        except BaseException:                       # runs more jobs - no timing or run strip for any later one)
+            self._undo()
+            raise
+
+    def _enter(self):
         for j in self.jobs:
             os.makedirs(j.path, exist_ok=True)
             self.fh.append(open(j.log_path, "a", buffering=1, encoding="utf-8"))
@@ -955,6 +997,7 @@ class run_log:
             progress.begin(os.path.join(self.jobs[0].path, "progress.json"))
         from . import runstate                      # the heartbeat another machine judges the run by (runstate.py)
         runstate.beat_start(self.jobs)
+        self._beat = True
         self._write(f"started{': ' + self.what if self.what else ''} (pid {os.getpid()} on {socket.gethostname()})")
         self._write(version_line())                 # the code that ran it (troubleshooting)
         if os.environ.get("CELERIS_CODE_MISMATCH"):  # (cluster.run_node: not the dashboard's code)
@@ -985,21 +1028,34 @@ class run_log:
         import traceback
         if self in _ACTIVE_LOGS:
             _ACTIVE_LOGS.remove(self)
-        if et is None:
-            self._write(f"finished in {time.time() - self.t0:.1f} s")
-        else:
-            self._write(f"FAILED after {time.time() - self.t0:.1f} s: {e!r}\n"
-                        + "".join(traceback.format_exception(et, e, tb)))
+        try:
+            if et is None:
+                self._write(f"finished in {time.time() - self.t0:.1f} s")
+            else:
+                self._write(f"FAILED after {time.time() - self.t0:.1f} s: {e!r}\n"
+                            + "".join(traceback.format_exception(et, e, tb)))
+        finally:                                    # (the last line not written - a full disk - is no reason to keep them)
+            self._undo()
+        return False
+
+    def _undo(self):
+        """Close the logs and give back the heartbeat, the job clock and the run strip: whatever __enter__ had set."""
+        if self in _ACTIVE_LOGS:
+            _ACTIVE_LOGS.remove(self)
         for f in self.fh:
-            f.close()
-        from . import runstate
-        runstate.beat_end(self.jobs)
+            try:
+                f.close()
+            except OSError:
+                pass
+        if self._beat:
+            from . import runstate
+            runstate.beat_end(self.jobs)
         if self.timing:
             clock.stop()
-        if getattr(self, "progress", False):
+        if self.progress:
             from . import progress
             progress.end()
-        return False
+        self._beat = self.timing = self.progress = False
 
 
 def _write_text(path: str, text: str):
@@ -1025,6 +1081,9 @@ def logged(run):
                 bridge_rule_scope(job_bridge_rule(job.params), leak=job_fsc_leakage(job.params),
                                   relion=job_fsc_relion(job.params)), \
                 fallback_scope(lg, job.id) as fb:
+            via = upstream_poses_text(project, job)      # (poses found upstream of the particles: never unsaid)
+            if via:
+                lg(f"[poses] starting from the 3D poses of {via}, matched to the particles one by one")
             try:
                 out = run(project, job, *a, log=lg, **k)
             except BaseException:
@@ -1033,8 +1092,47 @@ def logged(run):
                 raise
             if fb.computed:
                 note_fsc_fallbacks(project, job, fb, lg)
+            if via:
+                note_upstream_poses(project, job, out, via)
+            try:                                 # the frame its map and poses are in (mapframe: compared by id when
+                from . import mapframe           # poses are to start a job on a map)
+                mapframe.record(project, project.job(job.id))
+            except Exception:                    # noqa: BLE001 - derived from the settings when there is no record
+                pass
             return out
     return wrap
+
+
+def upstream_poses_text(project, job) -> str:
+    """ "TemplateMatch 088 via Class2D 092, Extract 090" when the poses a job runs with were found upstream of its
+    particles (jobinputs.poses_lineage: a selection of 2D classes of matched or refined particles), else ""."""
+    p = job.params or {}
+    try:
+        if p.get("particles") in (None, "", 0) or p.get("poses") in (None, "", 0):
+            return ""
+        from .jobinputs_core import poses_candidates
+        pj = project.job(int(str(p["particles"]).split(":")[0]))
+        want = int(str(p["poses"]).split(":")[0])    # (any poses job upstream, not only the default: the Live
+        q, path = next(((q_, p_) for q_, p_ in poses_candidates(project, pj)[0] if q_.id == want), (None, []))
+        if q is None or not path:                    # template stage names the picker's; coverage may have changed)
+            return ""
+        return f"{q.type} {q.id:03d} via " + ", ".join(f"{j.type} {j.id:03d}" for j in path)
+    except Exception:                           # noqa: BLE001 - a note, never a job's failure
+        return ""
+
+
+def note_upstream_poses(project, job, out, via: str) -> None:
+    """The summary's `poses_upstream` (the job page: "3D poses found upstream"): in the summary the run returns and
+    in the one it has written."""
+    if isinstance(out, dict):
+        out.setdefault("poses_upstream", via)
+    try:
+        job = project.job(job.id)
+        summ = project.summary_of(job)
+        if summ and summ.get("poses_upstream") != via:
+            project.write_summary(job, dict(summ, poses_upstream=via), audited=False)
+    except Exception:                           # noqa: BLE001 - the run log has the line
+        pass
 
 
 def on_job_gpu(run):
@@ -1119,15 +1217,68 @@ def note_fsc_fallbacks(project, job, fb, log=print) -> None:
 
 
 def fits_float16(data: np.ndarray) -> bool:
-    """float16 holds the data: every value below its maximum (65504) and the mean small enough that its steps
-    (~mean / 1024) stay below a fifth of the standard deviation. Raw-count micrographs do not (CryoPPP EMPIAR-10017,
-    Falcon: mean 70,867, std 2,742 - written as float16 they were 98 % inf)."""
+    """float16 holds the data: every value below its maximum (65504), the mean small enough that its steps
+    (~mean / 1024) stay below a fifth of the standard deviation, and the values not so small that they fall in its
+    subnormal range (too_small). Raw-count micrographs do not (CryoPPP EMPIAR-10017, Falcon: mean 70,867, std 2,742 -
+    written as float16 they were 98 % inf)."""
     x = np.asarray(data)
     if not np.issubdtype(x.dtype, np.floating) or x.dtype == np.float16 or not x.size:   # (no particles on a micrograph)
         return True
     v = x[::max(1, x.size // 1_000_000)] if x.ndim == 1 else x.reshape(-1)[::max(1, x.size // 1_000_000)]
     m, sd = float(np.mean(v, dtype=np.float64)), float(np.std(v, dtype=np.float64))
-    return bool(np.isfinite(x).all() and float(np.abs(x).max()) < 6.0e4 and abs(m) < 200 * max(sd, 1e-30))
+    top = float(np.abs(x).max())
+    return bool(np.isfinite(x).all() and top < 6.0e4 and abs(m) < 200 * max(sd, 1e-30) and not too_small(sd, top))
+
+
+FLOAT16_MIN_SD = 1e-5       # below float16's smallest normal value (6.1e-5) its steps are 6e-8 whatever the value
+
+
+def too_small(sd: float, top: float) -> bool:
+    """Values float16 holds only in its subnormal range, where the step is 6e-8 for every value: with a standard
+    deviation of 1e-5 the rounding error is 0.2 % of it, 1e-6: 1.7 %, 1e-7: 17 %, below 3e-8 every value is 0 (at
+    1e-4 and above: 0.02 %, float16's own). All zeros fit."""
+    return sd < FLOAT16_MIN_SD and top > 0
+
+
+NO_ATTEMPT = "\x00none"          # _attempt: the row must carry no cluster_attempt (a job never submitted to a lane)
+
+
+class Superseded(ValueError):
+    """A conditional write (set_status / set_params with _when, _attempt) found the job in another state, or in
+    another cluster submission, than the caller read: nothing was written - the caller reads again."""
+
+
+# The runs this process carries out (scheduler.run_job): (project root, job id) -> (run_pid, run_started) as the row
+# recorded them when the run began. A run's own end (finished / failed, written without _when) is written only while the
+# row still names that run: a run stopped here or marked stopped on another host can go on to its end after the job
+# was queued again and started anew - its "finished" (and its parameters and summary) then went over the new run's row.
+OWN_RUNS: dict = {}
+
+
+def own_run_key(root: str, job_id: int) -> tuple:
+    return os.path.normcase(os.path.abspath(root)), int(job_id)
+
+
+def _run_moved(project, job, status: str) -> str | None:
+    """Why this process's run of job may no longer write its end (status), or None: the row has been queued again or
+    carries another run's (run_pid, run_started) than the one this process began (OWN_RUNS)."""
+    own = OWN_RUNS.get(own_run_key(project.root, job.id))
+    if own is None or project.remote or status not in ("finished", "failed"):
+        return None
+    try:
+        with project._db() as c:
+            r = c.execute("SELECT status, params FROM jobs WHERE id=?", (job.id,)).fetchone()
+    except sqlite3.Error:                    # (unreadable now: written as before)
+        return None
+    if r is None:
+        return None
+    prm = json.loads(r[1] or "{}")
+    if r[0] in ("queued", "waiting"):
+        return f"{job.name} has been queued again since this run began: its {status} is not written"
+    if (prm.get("run_pid"), prm.get("run_started")) != tuple(own):
+        return (f"{job.name} has started another run since this one began (process {prm.get('run_pid')}): this run's "
+                f"{status} is not written")
+    return None
 
 
 class Project:
@@ -1276,16 +1427,19 @@ class Project:
                 memo.pop(self.db_path, None)
 
     @contextmanager
-    def batch(self):
+    def batch(self, summaries: bool = True):
         """with project.batch(): this thread's catalog calls share one connection until the block ends. Opening and
         closing a connection cost ~120 ms on a Windows drive through WSL (9p: the WAL index and locks), a commit on
         an open one ~4 ms - an import's ~190 catalog calls took 11 s of its 20 s there. (Not the default: a cursor
-        left unfinished in some block would hold an old read snapshot on a kept connection.)"""
+        left unfinished in some block would hold an old read snapshot on a kept connection.)
+        Inside, each summary.json is also read once (summary_of) - not with summaries=False, for a block that reads a
+        summary and writes it back while other threads or processes write summaries too (the dashboard's queue pass:
+        a summary read early in the pass, written back with one key changed, undid a Stop's summary written between)."""
         keep = getattr(_local, "keep", None)
         if keep is None:
             keep = _local.keep = {}
         keep[self.db_path] = keep.get(self.db_path, 0) + 1
-        if keep[self.db_path] == 1:
+        if keep[self.db_path] == 1 and summaries:
             _summaries_kept()[self.db_path] = {}
         try:
             yield self
@@ -1422,8 +1576,8 @@ class Project:
             raise RuntimeError(               # rows, so a job made here would never reach it and its number would be
                 f"a {type} job cannot be made on a cluster node (it would never reach the project's catalog): "   # taken
                 "run the job that makes it on the dashboard's machine")                    # again (seen on a cluster)
-        inputs = [self.job(j).id for j in inputs]
-        label = _slug(label)
+        inputs = list(dict.fromkeys(self.job(j).id for j in inputs))     # (one job given twice - the poses' refinement
+        label = _slug(label)                                             # as the mask too - is one input)
         params = dict(params or {}, **(getattr(_local, "new_job_params", None) or {}),     # (new_job_params)
                       run_pid=os.getpid(), run_host=socket.gethostname(),     # is_running
                       run_proc=proc_record(os.getpid()))
@@ -1442,6 +1596,12 @@ class Project:
                 params["particle_format"] = particlestore.project_format(self.root)
             else:
                 params["particle_format"] = particlestore.check_format(params["particle_format"])
+        if type == "MotionCtf":                 # the format its micrographs are written in (micstore.py): the same rule
+            from . import micstore
+            if params.get("micrograph_format") in (None, "", "project"):
+                params["micrograph_format"] = micstore.project_format(self.root)
+            else:
+                params["micrograph_format"] = micstore.check_format(params["micrograph_format"])
         from . import audit as _audit           # who asked for it (the logged-in user of a project with users; it runs
         params.setdefault("requested_by", _audit.requester())     # as the OS account that serves the project)
         into = getattr(_local, "make_into", None)
@@ -1600,7 +1760,8 @@ class Project:
         return self.job(int(j["id"].iloc[-1])) if len(j) else None
 
     def set_status(self, job: Job, status: str, summary: dict | None = None, pid: int | None = None,
-                   _when: tuple | None = None, _run: tuple | None = None):
+                   _when: tuple | None = None, _run: tuple | None = None, _attempt: str | None = None,
+                   _run_attempt: str | None = None, _set: dict | None = None, _remove: tuple = ()):
         """running / finished / failed / aborted; summary: the job's key numbers (summary.json). A running job
         records the process running it (is_running): this one, or `pid` (a process started for it). _when: statuses
         the job must still have (checked in the same transaction as the write): otherwise nothing is written and
@@ -1608,13 +1769,21 @@ class Project:
         the Live tick and the user) must not write "queued" over the run a queue has started since. _run
         (with _when): the (run_pid, run_started) the row must still carry - the run the caller
         judged: a status of the same name written by a run started since (a crashed run reaped and resumed) is not
-        written over.
+        written over. _attempt (with _when): the cluster submission (cluster_attempt) the row must still carry -
+        Superseded otherwise (a ValueError: the caller's read is old, it reads again); NO_ATTEMPT: the row must carry none.
+        _set / _remove (with _when): parameters written / taken out in the transaction that checks and writes the status
+        - one write transaction of its own, whether or not the calls around it are one (transaction() cannot always be).
+        _run_attempt (with _when): the run_attempt the row must still carry - the claim (scheduler._claim)
+        the caller starts the job for: a job stopped, or stopped and claimed again, since that claim is not written
+        over by the start that lost.
         One catalog transaction (transaction(): one commit, six before - parameters, status + audit entry, summary row,
         its checksum row, map catalog; each a journal synced on a network file system); JOBS.md, the results' checksum
         rows and the catalog backup after it is committed."""
         try:
             with self.transaction():
-                self._set_status(job, status, summary, pid, _when, _run)
+                self._set_status(job, status, summary, pid, _when, _run, _attempt, _set, _remove, _run_attempt)
+            if status == "finished":             # a stopped run's last iteration (lastiter.py): its results replace
+                self.after_commit(lambda: self._clear_last_iteration(job))   # it (once the status is committed)
         except catalogdb.CatalogRefused as e:    # the job's own process, its final status refused (another machine's
             from . import runstate               # dashboard serves the catalog ...): handed over to the process that
             if summary is not None:              # (as _set_status completes it: FSC fallbacks, start to finish)
@@ -1627,12 +1796,29 @@ class Project:
             if _when is not None or self.remote or not runstate.hand_over(job, status, summary, str(e)):   # serves it
                 raise
             job.status = status
+            if status == "finished":
+                self._clear_last_iteration(job)
             print(f"[project] {job.name}: the catalog refused its status {status} ({e}); handed over in "
                   f"{os.path.basename(runstate.handover_path(job))} for the dashboard that serves the project",
                   file=sys.stderr, flush=True)
 
+    @staticmethod
+    def _clear_last_iteration(job: Job) -> None:
+        from . import lastiter
+        lastiter.clear(job)
+
     def _set_status(self, job: Job, status: str, summary: dict | None, pid: int | None, _when: tuple | None,
-                    _run: tuple | None = None):
+                    _run: tuple | None = None, _attempt: str | None = None, _set: dict | None = None,
+                    _remove: tuple = (), _run_attempt: str | None = None):
+        if (_attempt is not None or _run_attempt is not None or _set or _remove) and _when is None:
+            raise TypeError("_attempt / _run_attempt / _set / _remove need _when")
+        if _when is None and OWN_RUNS:           # this process's run ending after the job moved on (OWN_RUNS)
+            moved = _run_moved(self, job, status)
+            if moved:
+                raise Superseded(moved)
+        for k in (*(_set or {}), *_remove):
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k):
+                raise ValueError(f"parameter name {k!r}")
         if summary is not None:              # the job's own FSC fallbacks so far (its logged run's scope) go in with it
             from .maputil import current_fallback_scope
             fb = current_fallback_scope()
@@ -1643,15 +1829,28 @@ class Project:
                 _begin_immediate(c)
                 r = c.execute("SELECT status FROM jobs WHERE id=?", (job.id,)).fetchone()
                 if r is None or r[0] not in _when:
-                    raise ValueError(f"{job.name} is {r[0] if r else 'gone'} now (not {' / '.join(_when)}): "
+                    raise Superseded(f"{job.name} is {r[0] if r else 'gone'} now (not {' / '.join(_when)}): "
                                      f"not set {status}")
-                if _run is not None:
+                if _attempt is not None:
                     prm = json.loads(c.execute("SELECT params FROM jobs WHERE id=?", (job.id,)).fetchone()[0] or "{}")
-                    if (prm.get("run_pid"), prm.get("run_started")) != tuple(_run):     # (in Python: a float through
-                        raise ValueError(f"{job.name} has started another run since (process "  # SQLite's parser may
-                                         f"{prm.get('run_pid')}): not set {status}")           # differ in its last bit)
+                    if prm.get("cluster_attempt") != (None if _attempt is NO_ATTEMPT else _attempt):
+                        raise Superseded(f"{job.name} has been submitted again since: not set {status}")
+                if _run is not None or _run_attempt is not None:
+                    prm = json.loads(c.execute("SELECT params FROM jobs WHERE id=?", (job.id,)).fetchone()[0] or "{}")
+                    if _run is not None and (prm.get("run_pid"), prm.get("run_started")) != tuple(_run):     # (in
+                        raise ValueError(f"{job.name} has started another run since (process "  # Python: a float through
+                                         f"{prm.get('run_pid')}): not set {status}")   # SQLite's parser may differ in
+                    if _run_attempt is not None and prm.get("run_attempt") != _run_attempt:    # its last bit)
+                        raise ValueError(f"{job.name} was stopped or claimed again since this start claimed it: "
+                                         f"not set {status}")
                 from . import audit
                 c.execute("UPDATE jobs SET status=?, updated=? WHERE id=?", (status, time.time(), job.id))
+                if _set:                             # (with the status: in this transaction or not at all)
+                    args = [x for k, v in _set.items() for x in (f"$.{k}", json.dumps(v, default=str))]
+                    c.execute(f"UPDATE jobs SET params={_json_set_sql('params', len(_set))} WHERE id=?", (*args, job.id))
+                if _remove:
+                    c.execute(f"UPDATE jobs SET params=json_remove(params, {', '.join('?' * len(_remove))}) WHERE id=?",
+                              (*[f"$.{k}" for k in _remove], job.id))
                 audit.append(c, f"job.{status}", job.id, _status_details(job, r[0], status, summary),
                              remote=self.remote)
             # the status is written (nothing else could come between); the rest as an ordinary change to the same status
@@ -1668,14 +1867,32 @@ class Project:
             # was read - the queue's run_oom_kills (set_run_pid, just after the process started), the annealing policy
             # scheduler._pin_settings writes through its own read. review_accepted None: a new run, a new result to
             # review.
-            self.set_params(job, _remove=("run_finished",), review_accepted=None, run_pid=run_pid,
-                            run_host=socket.gethostname(), run_started=now["run_started"] if keep else time.time(),
-                            run_proc=proc_record(run_pid))     # (its identity: _job_process)
+            self.set_params(job, _remove=("run_finished", "ended_at", "run_claimed"), review_accepted=None,
+                            run_pid=run_pid, run_host=socket.gethostname(), run_started=now["run_started"] if keep else time.time(),
+                            run_proc=proc_record(run_pid),     # (its identity: _job_process)
+                            **({} if pid is not None else {"run_starting": None}))   # (the job's own process has it:
+            #                                  no start is under way any more - scheduler._stop's request is for one)
+            try:                                    # the revisions of its inputs it starts on (inputver: stale wires)
+                from .inputver import record
+                record(self, self.job(job.id))
+            except Exception:                       # noqa: BLE001 - (a record only: never in a start's way)
+                pass
         elif status in ("finished", "failed", "cancelled") and job.params.get("run_started"):
             # the job page's header: started ... finished. Only this key: `job` is often the object the run started
             # with, and writing its whole parameters put back what the run had recorded since (a Pick job's chosen
             # blob_shape and shape_votes went back to "auto" at the end).
             self.set_params(job, run_finished=time.time())
+        elif status in ("failed", "cancelled"):
+            # ended without ever running (cancelled while queued, refused at its start): when - the row's `updated`
+            # moves with every parameter written after it (livesession._ended_at: a Live stage's ▶ read as a stop
+            # on the job's page made since)
+            self.set_params(job, ended_at=time.time())
+        if status == "finished" and "input_seen" not in self.job(job.id).params:
+            try:                                    # a job finished without a start through here (Project.select
+                from .inputver import record        # makes its Select running and finished itself): its inputs'
+                record(self, self.job(job.id))      # revisions as they are now
+            except Exception:                       # noqa: BLE001 - (a record only)
+                pass
         from . import audit
         if summary is not None and status == "finished" and "seconds" in summary \
                 and clock.job_seconds(job.id) is not None:
@@ -1685,6 +1902,10 @@ class Project:
         with self._db() as c:
             audit._begin(c)                         # (the status before and the entry in one transaction with it)
             r = c.execute("SELECT status FROM jobs WHERE id=?", (job.id,)).fetchone()
+            if _when is not None and r is not None and r[0] != status:
+                # (written above under its condition and changed by another process since - when the calls here are
+                # not one transaction: that later status stays, and nothing more of this one is written)
+                raise Superseded(f"{job.name} is {r[0]} now: its status {status} was written and changed since")
             c.execute("UPDATE jobs SET status=?, updated=? WHERE id=?", (status, time.time(), job.id))
             if r is not None and r[0] != status:    # a change of status (not the same status again with a summary)
                 audit.append(c, f"job.{status}", job.id, _status_details(job, r[0], status, summary), remote=self.remote)
@@ -1801,35 +2022,61 @@ class Project:
         self._write_job_json(job)
 
     def set_params(self, job: Job, _audit: tuple | None = None, _when: tuple | None = None, _remove: tuple = (),
-                   **kw):
+                   _attempt: str | None = None, **kw):
         """Only these keys of a job's parameters, in one transaction (json_set: whatever else another process wrote
         meanwhile stays); job.params is the catalog's afterwards. _audit: (action, details) of an audit entry written in
         the same transaction. _when: statuses the job must still have at the write (the first statement): otherwise
         nothing is written and ValueError says what it is now (a queue that started it since). _remove: keys taken
-        out in the same transaction (json_remove)."""
+        out in the same transaction (json_remove). _attempt: the cluster submission (cluster_attempt) the row must still
+        carry at the write, checked in the first statement as _when is - Superseded (a ValueError) otherwise."""
         job = job if isinstance(job, Job) else self.job(job)
-        if not kw:
-            return job
         for k in _remove:
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) or k in kw:
                 raise ValueError(f"parameter name {k!r} to remove")
+        if not kw and not (_remove and (_when is not None or _attempt is not None)):
+            return job
+        if not kw:                               # a conditional removal alone: one statement, its condition in it
+            cond = "" if _when is None else f" AND status IN ({', '.join('?' * len(_when))})"
+            cargs = tuple(_when or ())
+            if _attempt is NO_ATTEMPT:
+                cond += " AND json_extract(params, '$.cluster_attempt') IS NULL"
+            elif _attempt is not None:
+                cond += " AND json_extract(params, '$.cluster_attempt') = ?"
+                cargs += (str(_attempt),)
+            with self._db() as c:
+                n = c.execute(f"UPDATE jobs SET params=json_remove(params, {', '.join('?' * len(_remove))}), updated=? "
+                              f"WHERE id=?{cond}", (*[f"$.{k}" for k in _remove], time.time(), job.id, *cargs)).rowcount
+                if not n:
+                    raise Superseded(f"{job.name} changed, or was submitted again: not changed")
+                r = c.execute("SELECT params FROM jobs WHERE id=?", (job.id,)).fetchone()
+            job.params = json.loads(r[0]) if r else job.params
+            self._write_job_json(job)
+            return job
         args = []
         for k, v in kw.items():
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k):
                 raise ValueError(f"parameter name {k!r}")
             args += [f"$.{k}", json.dumps(v, default=str)]
         cond = "" if _when is None else f" AND status IN ({', '.join('?' * len(_when))})"
+        cargs = tuple(_when or ())
+        if _attempt is NO_ATTEMPT:
+            cond += " AND json_extract(params, '$.cluster_attempt') IS NULL"
+        elif _attempt is not None:
+            cond += " AND json_extract(params, '$.cluster_attempt') = ?"
+            cargs += (str(_attempt),)
         per = JSON_SET_PAIRS * JSON_SET_CALLS
         with self._db() as c:                    # (one transaction: the first statement checks _when, the rest follow)
             for i in range(0, len(kw), per):
                 m = min(per, len(kw) - i)
                 n = c.execute(f"UPDATE jobs SET params={_json_set_sql('params', m)}, updated=? "
                               f"WHERE id=?{cond if i == 0 else ''}",
-                              (*args[2 * i:2 * (i + m)], time.time(), job.id, *((_when or ()) if i == 0 else ()))
+                              (*args[2 * i:2 * (i + m)], time.time(), job.id, *(cargs if i == 0 else ()))
                               ).rowcount
-                if not n and _when is not None:
+                if not n and cond:
                     r = c.execute("SELECT status FROM jobs WHERE id=?", (job.id,)).fetchone()
-                    raise ValueError(f"{job.name} is {r[0] if r else 'gone'}: it started before this could change")
+                    raise Superseded(f"{job.name} is {r[0] if r else 'gone'}: it started before this could change"
+                                     if _attempt is None else
+                                     f"{job.name} is {r[0] if r else 'gone'}, or was submitted again: not changed")
             if _remove:
                 c.execute(f"UPDATE jobs SET params=json_remove(params, {', '.join('?' * len(_remove))}) WHERE id=?",
                           (*[f"$.{k}" for k in _remove], job.id))
@@ -1857,16 +2104,21 @@ class Project:
         self._write_job_json(job)
         return job
 
-    def set_run_pid(self, jobs, pid: int, oom_kills: int | None = None):
-        """The process running these jobs (scheduler.start, once it exists): one statement for all of them (a movie
+    def set_run_pid(self, jobs, pid: int, oom_kills: int | None = None, tokens: dict | None = None):
+        """The process running these jobs (scheduler.start, once it exists): one transaction for all of them (a movie
         chain's process tells its jobs by their common run_pid) changing that key only (the process may already be
         writing their parameters). oom_kills: the out-of-memory kills counted then (oomguard.kills: the reaper says
-        "out of memory" when the count went up while it ran)."""
+        "out of memory" when the count went up while it ran). tokens: {job id: run_attempt} - a job whose row carries
+        another claim by now (stopped and started again by another process meanwhile) keeps that start's process."""
         ids = [self.job(j).id for j in jobs]
+        tokens = tokens or {}
         with self._db() as c:                         # (run_proc with it: _job_process)
-            c.execute(f"UPDATE jobs SET params=json_set(params, '$.run_pid', ?, '$.run_oom_kills', ?, '$.run_proc', "
-                      f"json(?)) WHERE id IN ({','.join('?' * len(ids))})",
-                      (int(pid), oom_kills, json.dumps(proc_record(pid)), *ids))
+            for i in ids:
+                tok = tokens.get(i)
+                c.execute("UPDATE jobs SET params=json_set(params, '$.run_pid', ?, '$.run_oom_kills', ?, '$.run_proc', "
+                          "json(?), '$.run_child', ?) WHERE id=?" + ("" if tok is None else " AND json_extract(params, '$.run_attempt') = ?"),
+                          (int(pid), oom_kills, json.dumps(proc_record(pid)), int(pid), i,
+                           *(() if tok is None else (str(tok),))))
         for i in ids:
             self._write_job_json(self.job(i))
 
@@ -1961,6 +2213,22 @@ class Project:
                         out.append(j.name)
                     if took is not None:                # ("busy": another process claimed it, or the row moved on)
                         continue
+                    tok = j.params.get("run_attempt")
+                    if (tok and j.params.get("run_starting") == tok and "run_child" in j.params
+                            and j.params.get("run_child") is None and j.params.get("run_device") != "cluster"
+                            and j.params.get("run_host") in (None, socket.gethostname())):
+                        # claimed for a start (scheduler._claim_token) by a queue that ended before the job's process
+                        # existed (run_child: set_run_pid): nothing ran - queued again, not failed with the jobs queued
+                        # on it. Only over that claim, still under the claimer's pid: a process it did make and could
+                        # not record writes its own pid first, or finds the job queued and runs nothing.
+                        try:
+                            self.set_status(j, "queued", {k: v for k, v in self.summary_of(j).items()
+                                                          if k not in ("error", "gpu_wait")}, _when=("running",),
+                                            _run=(j.params.get("run_pid"), j.params.get("run_started")), _run_attempt=tok)
+                            out.append(j.name)
+                        except ValueError:
+                            pass
+                        continue
                     from .oomguard import explain
                     here = j.params.get("run_host") in (None, socket.gethostname())
                     oom = explain(None, j.params.get("run_oom_kills")) if here else None
@@ -1970,8 +2238,9 @@ class Project:
                     else:
                         err = "the process ended without finishing (crashed or killed)" + (f" - {oom}" if oom else "")
                     summ = dict(self.summary_of(j), error=err)
-                    try:                        # (only over a row still running: a run that ended meanwhile or a
-                        self.set_status(j, "failed", summ, _when=("running",))    # second reaper wrote first)
+                    try:                        # (only over the run read: one that ended meanwhile, a second reaper
+                        self.set_status(j, "failed", summ, _when=("running",),    # that wrote first and a run started
+                                        _run=(j.params.get("run_pid"), j.params.get("run_started")))   # since keep theirs)
                     except ValueError:
                         continue
                     out.append(j.name)
@@ -1984,8 +2253,9 @@ class Project:
                 elif j.status == "running" and self._never_started(j):
                     summ = dict(self.summary_of(j), error="its process never started (the job was marked running, then "
                                                           "its start failed): run it again")
-                    try:                        # (only over a row still running, as above: a run that ended meanwhile
-                        self.set_status(j, "failed", summ, _when=("running",))    # keeps its status)
+                    try:                        # (only over the claim read, as above: a run that ended meanwhile, or
+                        self.set_status(j, "failed", summ, _when=("running",),    # a claim made since, keeps its status)
+                                        _run_attempt=j.params.get("run_attempt") or None)
                     except ValueError:
                         continue
                     out.append(j.name)
@@ -2006,7 +2276,11 @@ class Project:
             return False
         if sched.unrecorded_child(self.root, j.id) is not None:    # started, but its pid could not be recorded: the
             return False                                           # child writes its own late
-        return time.time() - float(p.get("run_started") or time.time()) > after_s
+        if (os.path.normcase(os.path.abspath(self.root)), j.id) in getattr(sched, "_UNQUEUED", ()):
+            return True                                # made here, could not be queued (scheduler.queue_job)
+        since = max(float(p.get("run_started") or 0), float(p.get("run_claimed") or 0)) or time.time()
+        return time.time() - since > after_s       # (run_claimed: scheduler._claim_token - a resumed job keeps its last
+        #                                            run's run_started until its start writes the new one)
 
     # ------------------------------------------------------------------ final jobs (publication report)
     def final_marks(self) -> dict:
@@ -2173,9 +2447,28 @@ class Project:
                     raise
                 time.sleep(0.5)
 
+    def _input_names(self, job: Job) -> dict:
+        """{input id: its job's name} from one query (a look-up, and outside batch() a catalog connection, per input
+        before: at every status change and parameter write of a job)."""
+        ids = list(job.inputs)
+        if not ids:
+            return {}
+        if not all(isinstance(i, (int, np.integer)) and not isinstance(i, bool) for i in ids):
+            return {i: self.job(i).name for i in ids}
+        want, names = sorted({int(i) for i in ids}), {}
+        with self._db() as c:                        # (500 at a time: SQLite's limit of values in one statement)
+            for k in range(0, len(want), 500):
+                part = want[k:k + 500]
+                names.update(c.execute(f"SELECT id, name FROM jobs WHERE id IN ({','.join('?' * len(part))})",
+                                       part).fetchall())
+        for i in ids:
+            if int(i) not in names:
+                raise KeyError(f"no job {i!r}")
+        return {i: names[int(i)] for i in ids}
+
     def _write_job_json(self, job: Job):
         d = dict(id=job.id, type=job.type, name=job.name, label=job.label, status=job.status,
-                 inputs={i: self.job(i).name for i in job.inputs}, params=job.params, data=self.rel(job.data_path),
+                 inputs=self._input_names(job), params=job.params, data=self.rel(job.data_path),
                  celeris=_version(), updated=time.time())
         _atomic(os.path.join(job.path, "job.json"), lambda t: _write_text(t, json.dumps(d, indent=1, default=str)))
 
@@ -2210,6 +2503,19 @@ class Project:
                 out.append(j.name)
                 todo += j.inputs
         return out
+
+    def motion_job(self, ref) -> Job | None:
+        """The MotionCtf job whose micrographs a job shows: itself, a micrograph set job's own (SET_JOBS, params
+        micrographs - its lineage may hold another, a picks job a Micrograph subset counted), else ancestor()."""
+        j = self.job(ref)
+        if j.type == "MotionCtf":
+            return j
+        if j.type in SET_JOBS and j.params.get("micrographs") not in (None, "", 0):
+            try:
+                return self.job(int(j.params["micrographs"]))
+            except (KeyError, ValueError, LookupError):
+                return None
+        return self.ancestor(j, "MotionCtf")
 
     def ancestor(self, ref, type) -> Job | None:
         """The nearest job of this type (or of one of these types) the job descends from (or the job itself), looked
@@ -2346,6 +2652,9 @@ class Project:
                              "look at the list again")
         for j in tree:
             self._not_running(j, "deleted")
+            self._stop_settled(j, "deleted")         # (before anything moves, as the checks beside it)
+            if why := self._live_stage_use(j):       # (before anything moves: not half a tree in the Trash)
+                raise ValueError(why)
         with self._db() as c:                        # one statement: a queue pass cannot claim one of them after it
             ids = [j.id for j in tree]
             c.execute(f"UPDATE jobs SET status='cancelled', updated=? WHERE status IN ('queued', 'waiting') AND id IN "
@@ -2357,6 +2666,41 @@ class Project:
         audit.record(self, "job.tree_deleted", job, jobs=[j.name for j in tree], n=len(tree), confirmed=confirm)
         return [self.delete_job(j, force=True) for j in sorted(tree, key=lambda x: -x.id)]
 
+    def _live_stage_use(self, job) -> str | None:
+        """Why job cannot be deleted while the Live session uses it: the job of a stage that runs (its card would ask
+        for a job mid-collection, the stage's later jobs cut from a job in the Trash). Read from live.json alone."""
+        p = os.path.join(self.root, "live.json")
+        st = None
+        for f in (p, p + ".prev") if os.path.exists(p) else ():   # (a damaged live.json: the copy the session goes on
+                                                                   # from; none: no session, whatever a .prev says)
+            try:
+                with open(f, encoding="utf-8") as fh:
+                    st = (json.load(fh) or {}).get("stages") or {}
+                break
+            except (OSError, ValueError, AttributeError):
+                continue
+        if not isinstance(st, dict):
+            return None
+        for k, s in st.items():
+            if isinstance(s, dict) and s.get("job") == job.id and s.get("state") == "running":
+                return (f"{job.name} is the job of the Live session's {k} stage, which runs: stop that stage (or give "
+                        "it another job) on the Live page first")
+        return None
+
+    def _stop_settled(self, job: Job, what: str):
+        """A job stopped while it was being submitted to a cluster, whose cluster job is still looked for: what the
+        cluster holds of it is cancelled now; ValueError while that is not settled (deleted, the search ended with
+        the row and a job found later ran on, into a folder in the Trash)."""
+        from .cluster import need_ack, settle_stop, submission_unsettled
+        if what == "cleared":                         # (its last run moved away to run it again: Restart, new settings)
+            need_ack(self, job)
+        if submission_unsettled(self, job) is None:
+            return
+        try:
+            settle_stop(self, job, log=lambda *a: None)
+        except ValueError as e:
+            raise ValueError(f"{e} ({job.name} is not {what} before that)") from None
+
     def delete_job(self, ref, force: bool = False) -> str:
         """Move a job (folder and data) to Trash/. Refuses if other jobs used it, unless force (delete_tree moves a
         job with every job made from it)."""
@@ -2364,6 +2708,9 @@ class Project:
         if job.status == "deleted":                   # (a second click / tab: an empty Trash entry, a second record)
             raise ValueError(f"{job.name} is deleted already")
         self._not_running(job, "deleted")
+        if why := self._live_stage_use(job):
+            raise ValueError(why)
+        self._stop_settled(job, "deleted")
         self._clearing_seen(job, "deleted")           # (a Restart moving its last run: not deleted under it)
         deps = self.dependents(job)
         if job.type == "MotionCtf":                   # (force too: a CTF refit reads this job's micrograph files; a
@@ -2464,6 +2811,7 @@ class Project:
         flow) can run again from the start (scheduler.restart_in_place). job.json stays. Returns the Trash folder."""
         job = self.job(ref)
         self._not_running(job, "cleared")
+        self._stop_settled(job, "cleared")            # (a cluster stop still looked for, or not confirmed: not yet)
         if job.status in ("queued", "waiting"):       # (a second Restart that read it stopped: the first has queued
             raise ValueError(f"{job.name} is {job.status}: its last run is not cleared under the queue")   # it)
         if job.type == "MotionCtf":                   # its data folder holds the micrographs CTF refits read in place
@@ -2602,8 +2950,10 @@ class Project:
         for q in (os.path.join(dst, "job"), os.path.join(dst, "data")):
             note_link(self, q, job)
         os.makedirs(job.path, exist_ok=True)
+        from . import lastiter                        # a stopped run's last iteration stays beside the new run until
+        lastiter.carry(os.path.join(dst, "data"), job)    # that run keeps its own (restore_run removes the copy)
         now = self.job(job.id)                        # (its run's keys out, nothing else written: the row as read at
-        gone = [k for k in now.params if k in ("run_started", "run_finished", "run_gpus", "run_device")   # the start
+        gone = [k for k in now.params if k in ("run_started", "run_finished", "ended_at", "run_gpus", "run_device", "run_env")   # the start
                 or k.startswith("cluster_")]                                              # would undo others' writes)
         if gone:
             with self._db() as c:
@@ -2631,7 +2981,12 @@ class Project:
             if extra:
                 raise ValueError(f"{job.name}'s folder holds a run ({', '.join(sorted(extra)[:3])}): not replaced")
             fresh = os.path.join(src, f"fresh.tmp{os.getpid()}_{threading.get_ident()}")
-        if os.path.lexists(job.data_path):
+        from . import lastiter
+        carried = None                                # (clear_run's copy of an older run's last iteration: put aside,
+        if lastiter.only_carried(job):                # back if the restore fails; the run restored has its own)
+            carried = f"{os.path.normpath(job.data_path)}.carried.tmp{os.getpid()}_{threading.get_ident()}"   # (beside
+            # it: a rename on the same file system, nothing half moved)
+        elif os.path.lexists(job.data_path):
             raise ValueError(f"{job.name}'s data folder holds a run: not replaced")
         old = {}
         if os.path.isdir(os.path.join(src, "job")):
@@ -2645,6 +3000,9 @@ class Project:
         # before, the job kept the run's folders without its rows and no later restore could run
         moved = []
         try:
+            if carried is not None:
+                os.rename(job.data_path, carried)
+                moved.append((carried, job.data_path))
             if fresh is not None:
                 os.rename(job.path, fresh)
                 moved.append((fresh, job.path))
@@ -2680,9 +3038,10 @@ class Project:
                 except OSError:
                     pass
             raise
-        if fresh is not None:
-            shutil.rmtree(fresh, ignore_errors=True)
-        for key in ("run_started", "run_finished", "run_gpus", "run_device"):
+        for aside in (fresh, carried):
+            if aside is not None:
+                shutil.rmtree(aside, ignore_errors=True)
+        for key in ("run_started", "run_finished", "ended_at", "run_gpus", "run_device", "run_env"):
             if key in old and key not in job.params:
                 job.params[key] = old[key]
         self.update_params(job)
@@ -2825,8 +3184,9 @@ class Project:
             # importing the folder again after deleting its Import job does not give an empty job
             # (matched as pathmap.key compares them: a project made on WSL, imported again on Windows)
             want = {pathmap.key(p) for p in paths}
-            back = [i for i, p in c.execute("SELECT id, path FROM movies WHERE import_job IN "
-                                            "(SELECT id FROM jobs WHERE status='deleted')") if pathmap.key(p) in want]
+            back = [i for i, p in c.execute("SELECT id, path FROM movies WHERE import_job IN "    # (or of a job
+                                            "(SELECT id FROM jobs WHERE status='deleted') OR import_job NOT IN "
+                                            "(SELECT id FROM jobs)") if pathmap.key(p) in want]    # that is gone)
             if back:
                 c.execute("UPDATE movies SET import_job=? WHERE id IN (SELECT value FROM json_each(?))",
                           (job.id, json.dumps(back)))
@@ -2841,7 +3201,7 @@ class Project:
                 except ValueError:                  # (on another Windows drive than root)
                     sub = ""
                 sub = "" if sub.startswith("..") else sub
-                stem, k = movie_stem(p), 1
+                stem, k = movie_stem(p), 1          # (kept as the file is named: picks and exports match on it)
                 while (stem if k == 1 else f"{stem}_{k}") in stems:
                     k += 1
                 stem = stem if k == 1 else f"{stem}_{k}"
@@ -2880,6 +3240,15 @@ class Project:
             if jid is None:
                 return c.execute("SELECT COUNT(*) FROM movies").fetchone()[0]
             return c.execute("SELECT COUNT(*) FROM movies WHERE import_job=?", (jid,)).fetchone()[0]
+
+    def _write_like_stems(self):
+        """taken(stem) for particlestore.stack_versions: whether a movie has this stem, of the stems ending in .w<k>
+        (the name of a particle stack's later write: a stack file <stem>.w<k> is then that movie's first write, not a
+        write of <stem>'s). Case ignored, as a file system may. Asked per write: another process may import."""
+        with self._db() as c:
+            got = frozenset(s.lower() for (s,) in c.execute("SELECT stem FROM movies WHERE stem LIKE '%.w%'")
+                            if re.search(r"\.w\d+$", s or "", re.I))
+        return (lambda stem: stem.lower() in got) if got else None
 
     def movie_by_stem(self, stem: str) -> dict | None:
         """The movie row of a stem (the first, as movies()[stem] .iloc[0]), None when there is none."""
@@ -3037,8 +3406,9 @@ class Project:
         pick = xy if pick_xy_a is None else np.asarray(pick_xy_a, np.float64).reshape(-1, 2)
         uid = particle_uids(mv["fingerprint"], pick) if uid is None else np.asarray(uid, np.int64)
         from .particlestore import job_format, next_stack_path, stack_path, write_stack
-        stack, older = next_stack_path(stack_path(job, mv))   # (.mrcs, or .npy / .i8z in the job's particle_format
-        if older:                                    # "int8" / "int8-zstd"; written again: a new name, see below)
+        stack, older = next_stack_path(stack_path(job, mv), self._write_like_stems())
+        #                                            (.mrcs, or .npy / .i8z in the job's particle_format "int8" /
+        if older:                                    # "int8-zstd"; written again: a new name, see below)
             with _ADD_LOCK, self._db() as c:         # (its old chunk first: rows never meet a chunk of another write)
                 c.execute("DELETE FROM chunks WHERE job_id=? AND movie_id=?", (job.id, int(movie_id)))
         write_stack(stack, images, apix, job_format(job), dtype)    # (outside the lock: micrographs written on
@@ -3175,12 +3545,16 @@ class Project:
 
     # ------------------------------------------------------------------ selections (Select jobs)
     def select(self, source, uids, label: str = "", note: str = "", inputs=(), rejected=None, job=None,
-               summary: dict | None = None) -> Job:
+               summary: dict | None = None, before_finish=None, strict: bool = False) -> Job:
         """A Select job: a set of particle uids (e.g. the good classes of a 2D run on a binned extraction). It
         applies to any extraction of the same picks (extract with select=<this job>). rejected: the uids that were
         considered and left out, kept as the table "rejected" (selected_uids(job, rejected=True)). job: an existing
         Select job waiting for the choice (scheduler.waiting_select) to fill instead of a new one. summary: more keys
-        for its summary (rejected_of: the Select whose left-out classes this one holds)."""
+        for its summary (rejected_of: the Select whose left-out classes this one holds). before_finish(job): more files
+        of the selection (jobs.write_selected_copies' copies.npz), written before the job is finished - a job queued on
+        it the moment it finishes reads them; returns more summary keys (or None). strict: uids the particles'
+        extraction no longer holds are refused (a stopped Class2D's last iteration: lastiter.py), not written with
+        micrograph 0."""
         t0 = time.time()
         uids = np.unique(np.asarray(uids, dtype=np.int64))
         src = self.job(source)
@@ -3209,6 +3583,9 @@ class Project:
                 pos = np.searchsorted(su, u)
                 hit = pos < len(o)
                 hit[hit] = su[pos[hit]] == u[hit]
+                if strict and not hit.all():
+                    raise ValueError(f"{int((~hit).sum()):,} of the particles chosen are no longer in {ex.name} (its "
+                                     "particles changed since these classes were made): classify the particles again")
                 mv = np.zeros(len(u), np.uint32)
                 mv[hit] = p["movie"][o[pos[hit]]]       # grouped by micrograph like every particle table
                 self.table(job, name).write(dict(uid=u), mv)
@@ -3219,6 +3596,8 @@ class Project:
                 rej = np.setdiff1d(np.asarray(rejected, dtype=np.int64), uids)
                 write("rejected", rej)
                 summ["rejected"] = len(rej)
+            if before_finish is not None:
+                summ.update(before_finish(job) or {})
             summ["seconds"] = round(time.time() - t0, 1)  # (set_status: start to finish when the job clock times it)
         except BaseException as e:      # long as the dashboard runs (the reaper sees a live process; seen on a cluster)
             self.set_status(job, "failed", dict(error=f"{type(e).__name__}: {e}"))
@@ -3237,8 +3616,7 @@ class Project:
             path = os.path.join(job.path, "micrographs.npz")
             _save_table(path, self.micrographs(job).drop(columns=["meta"]))
             return path
-        name = "picks" if job.type in ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "TemplateMatch", "FilamentPick", "FilamentNet",
-                                       "ImportPicks") else "particles"
+        name = "picks" if job.type in PICK2D_JOB_TYPES else "particles"
         self.table(job, name).close()
         return os.path.join(job.path, name)
 

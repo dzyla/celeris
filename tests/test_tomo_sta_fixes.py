@@ -12,7 +12,7 @@
   in the summaries so drops do not compound unseen;
 - TomoClass3D's local pose search keeps the classes and corrects small pose errors;
 - TomoPolish frame_motion finds the movies behind tilt images imported from a RELION star;
-- TomoCtfRefine dose_bfactor fits every tilt with particles, not only those whose defocus was determined.
+- TomoCtfRefine refuses dose_bfactor (its fit would use the other half map).
 """
 
 import types
@@ -392,42 +392,26 @@ def test_frame_motion_finds_the_movies_behind_imported_tilt_images(tmp_path):
         tomo_frames.motion_source(P, j6.id, given=j1.id)
 
 
-def test_dose_bfactor_for_tilts_whose_defocus_is_not_determined(tmp_path):
-    """A fit band inside the first CTF lobe (1.5 um, 30 - 20 Å): no tilt's defocus is determined, so a job made before
-    settings version 2 fitted no B either (its B fit was gated on the defocus fit: 42 of ~1000 tilts got a B on a
-    real 10 Å data set); now every tilt with particles gets one, rising with the dose as simulated (extra B 8 Å^2
-    per e/Å^2), and the tilts keep their defocus."""
-    import test_tomo_refine as tr
-    from celeris import tomojobs
-    from celeris.tomo_io import TiltSeriesSet
-    T = len(tr.TILTS)
-    order = np.argsort(np.abs(tr.TILTS), kind="stable")
-    pre = np.empty(T)
-    pre[order] = 3.0 * np.arange(T)
-    star, X, sub, part, _ = tr.simulate(tmp_path, seed=2, noise=0.5, spacing=28, size=224,
-                                        image_bfactor={t: 8.0 * pre[t] for t in range(T) if pre[t] > 0})
-    P, reg, j3 = tr.project_with_stacks(tmp_path, X, sub, part, (np.arange(len(X)) % 2 + 1))
-    j4 = tomojobs.new_job(P, "TomoReconstructParticle", dict(stacks=j3.id), dict(sym="C1", diameter_a=150.0))
-    reg["TomoReconstructParticle"].run(P, j4)
-    out = {}
-    for v in (1, 2):
-        j5 = tomojobs.new_job(P, "TomoCtfRefine", dict(stacks=j4.id), dict(min_res_a=30.0, max_res_a=20.0,
-                                                                          min_particles=10, dose_bfactor=True))
-        if v == 1:
-            jj = P.job(j5.id)
-            for k in ("dose_bfactor_model", "defocus_envelope"):
-                jj.params.pop(k, None)
-            P.update_params(jj, settings_version=1)
-        s5 = reg["TomoCtfRefine"].run(P, j5)
-        t5 = TiltSeriesSet.load(P, j5.id)
-        assert s5["tilts_fitted"] == 0, s5
-        assert np.allclose(np.asarray(t5.tilts["ctf_refine_delta_a"]), 0.0)
-        out[v] = (np.asarray(t5.tilts["ctf_bfactor"], np.float64), s5)
-    b1, b2 = out[1][0], out[2][0]
-    assert not b1.any()
-    seen = np.asarray(TiltSeriesSet.load(P, j5.id).tilts["pre_exposure"], np.float64)
-    assert out[2][1]["bfactor_tilts"] >= 0.8 * T, out[2][1]
-    assert np.corrcoef(b2, seen)[0, 1] > 0.9, (b2, seen)
+def test_dose_bfactor_is_refused():
+    """TomoCtfRefine's per-tilt dose B-factors were fitted against the other half map (the own half map holds the
+    image's own noise): a weight of the data fitted across the halves, which the half-isolation rule forbids. The
+    setting is refused by the settings check (forms, API, MCP), by the job's make and by its run (a job whose stored
+    settings ask for it), and the form leaves it out."""
+    import pytest
+    from celeris import jobspec, tomo_ctfrefine as tcr
+    S = tcr.TomoCtfRefineSettings
+    sch = {f["name"]: f for f in jobspec.schema(S)}
+    for k, v in (("dose_bfactor", True), ("dose_bfactor_model", "ssnr"), ("dose_groups", 4)):
+        assert sch[k].get("unsupported"), k
+        with pytest.raises(ValueError, match=k):
+            jobspec.coerce(S, {k: v})
+    assert jobspec.coerce(S, {"dose_bfactor": False}) == {"dose_bfactor": False}
+    with pytest.raises(ValueError, match="other half map"):
+        tcr.tomo_ctfrefine_job(None, "j1", None, S(dose_bfactor=True))
+    job = types.SimpleNamespace(params=dict(stacks="j1", dose_bfactor=True, settings_version=S.VERSION))
+    project = types.SimpleNamespace(job=lambda j: job)
+    with pytest.raises(ValueError, match="dose_bfactor off"):
+        tcr.run_tomo_ctfrefine.__wrapped__(project, job, log=lambda *a: None)     # (the run itself, not its log)
 
 
 def _smooth_volume(b, seed=0):
@@ -694,3 +678,42 @@ def test_offset_scores_need_a_positive_power():
     acc[:, 2:] = acc[:, :2] / 2
     out, b = envelope_profile(acc, np.array([0.0, 0.05]))
     assert (out[:, 1] > 0).all(), (out[:, 1], b)
+
+
+def test_ctf_refinement_in_small_memory_chunks_gives_the_same_fit(tmp_path, monkeypatch):
+    """TomoCtfRefine with a memory budget that forces chunks of three particles (tilt cut-outs, CTFs, the defocus
+    scan's sums: tomo_ctfrefine_core.chunk_rows) fits the same defocus offsets and scales as with one chunk, to float32
+    rounding of the partial sums (a 24 GB card ran out of memory at bin 1, box 384 with every particle at once)."""
+    import test_tomo_refine as tr
+    from celeris import tomojobs, tomo_ctfrefine_core as tcc
+    from celeris.tomo_io import TiltSeriesSet
+    star, X, sub, part, _ = tr.simulate(tmp_path, seed=3, noise=0.5, spacing=28, size=224)
+    P, reg, j3 = tr.project_with_stacks(tmp_path, X, sub, part, (np.arange(len(X)) % 2 + 1))
+    j4 = tomojobs.new_job(P, "TomoReconstructParticle", dict(stacks=j3.id), dict(sym="C1", diameter_a=150.0))
+    reg["TomoReconstructParticle"].run(P, j4)
+    out, steps = [], []
+    real = tcc.chunk_rows
+    monkeypatch.setattr(tcc, "chunk_rows", lambda n, per, dev: (lambda k: (steps.append((n, k)), k)[1])(real(n, per, dev)))
+    for budget in (1e12, None):
+        steps.clear()
+        if budget is None:                       # three particles of the largest per-particle need per chunk
+            box = 64
+            per = 4.0 * (tcc.CTF_GRIDS * box * (box // 2 + 1) + tcc.OFFSET_BAND_ARRAYS * box * box)
+            budget = 2.0 * 3 * per
+        monkeypatch.setattr(tcc, "_plan_free", lambda dev, b=budget: b)
+        j5 = tomojobs.new_job(P, "TomoCtfRefine", dict(stacks=j4.id), dict(min_res_a=30.0, max_res_a=10.0,
+                                                                          min_particles=10))
+        s5 = reg["TomoCtfRefine"].run(P, j5)
+        assert steps and all((k < n) == (budget < 1e12) for n, k in steps if n > 3), steps[:5]
+        t5 = TiltSeriesSet.load(P, j5.id)
+        out.append((np.asarray(t5.tilts["ctf_refine_delta_a"], np.float64), np.asarray(t5.tilts["ctf_scale"]
+                    if "ctf_scale" in t5.tilts else np.ones(1), np.float64), s5["tilts_fitted"]))
+    (d1, c1, n1), (d2, c2, n2) = out
+    assert n1 == n2 and n1 > 0
+    # The parabola's vertex moves by up to ~0.4 Å with the order of the sums (scores 1e-6 apart on a flat top). Two grid
+    # offsets whose scores tie to float32 rounding (one tilt of 31: 387.155 and 387.155) can swap as the best one: the
+    # defocus is then the vertex of the parabola through the other three points (0.57 Å apart) and the scale is read at
+    # the other grid offset (the ratio changes by about 1e-3 a step); every other tilt's scale agrees to rounding.
+    np.testing.assert_allclose(d2, d1, atol=1.5)       # Å: the grid step is 50 Å, refined by a parabola
+    np.testing.assert_allclose(c2, c1, rtol=2e-3)
+    assert (np.abs(c2 - c1) <= 1e-5 * np.abs(c1)).mean() > 0.9

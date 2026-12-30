@@ -989,3 +989,19 @@ def test_region_crop_keeps_a_faint_lobe_beside_a_bright_one_outside():
     v[19:22, 19:22, 19:22] = 0.005
     v[15:25, 15:25, 28:38] = 1.0
     assert crop_share(torch.from_numpy(v), (0, 0, 0), 8, 1.0) == pytest.approx(1.0)
+
+
+def test_a_map_that_cannot_be_found_is_said(prj, monkeypatch):
+    """like_path: a map job whose map cannot be read (an error, not a job without a map) is told to the log - the mask
+    then goes centre on centre - and still returns None."""
+    from celeris import jobs_refine3d
+    j = prj.new_job("Class3D", {})
+    prj.set_status(j, "finished", {})
+
+    def boom(*a, **k):
+        raise KeyError("class 7")
+    monkeypatch.setattr(jobs_refine3d, "map_job", boom)
+    lines = []
+    assert jobs_refine3d.like_path(prj, f"{j.id}:7", log=lines.append) is None
+    assert len(lines) == 1 and "could not be found" in lines[0] and "centre on centre" in lines[0]
+    assert jobs_refine3d.like_path(prj, f"{j.id}:7") is None      # (no log: as before)

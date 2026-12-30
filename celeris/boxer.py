@@ -30,9 +30,20 @@ MAX_NEG = 400
 STRENGTH = 0.25
 
 
+APIX_TOL = 1e-5      # relative: the pixel size written at Train against the one read back from the templates file
+
+
 def fingerprint(templates, apix):
     a = np.asarray(templates, dtype="<f4")
     return hashlib.sha256(a.tobytes() + np.asarray([round(float(apix), 4)], dtype="<f8").tobytes()).hexdigest()
+
+
+def same_apix(written: float, read: float) -> bool:
+    """The pixel size a bundle was saved with against the templates file's. The file's header holds it as float32
+    (and as cell / grid), so it comes back ~1e-7 off: 12.70675004 A reads 12.70674992, 24.91519617 reads 24.91519737.
+    Compared exactly after rounding to 4 decimals - the fingerprint's rule - the first pair differs (12.7068 /
+    12.7067), and the model Train had just saved was refused by every Suggest and Pick all after it ("Train again")."""
+    return np.isfinite(written) and written > 0 and abs(float(written) - float(read)) <= APIX_TOL * float(written)
 
 
 def feature_maps(img, wa, score, var, rr, Fi, diameter_a, negatives=None, template_apix=None, batch=32,
@@ -236,7 +247,8 @@ def load(path, templates, apix, version):
         with np.load(path, allow_pickle=False) as z:
             meta = json.loads(str(z["metadata"]))
             if (meta["schema"] != SCHEMA or meta["version"] != version or tuple(meta["features"]) != FEATURES
-                    or meta["fingerprint"] != fingerprint(templates, apix)):
+                    or not same_apix(meta["apix"], apix)
+                    or meta["fingerprint"] != fingerprint(templates, meta["apix"])):    # (its own pixel size: same_apix)
                 return None
             model = meta["model"]
             if model is None:

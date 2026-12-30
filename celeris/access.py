@@ -31,9 +31,11 @@ who and when) instead of overwriting it.
 """
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import json
 import os
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -78,9 +80,18 @@ ROUTES: dict[tuple[str, str], Rule] = {
     ("POST", "/api/project/settings"): R("edit", what="change a job's settings"),   # an ended one (to Trash): remove
     ("POST", "/api/project/inputs"): R("edit", what="change a job's inputs"),
     ("POST", "/api/project/edit"): R("edit", what="change a job's settings or inputs"),   # an ended one: remove
+    ("POST", "/api/project/jobgraph/wire"): R("edit", what="change a job's inputs"),   # an ended one: remove (inside)
+    ("POST", "/api/project/jobgraph/draft"): R("edit", what="make a draft job"),
+    ("POST", "/api/project/jobgraph/draft/run"): R("edit", what="make a job"),
+    ("POST", "/api/project/jobgraph/draft/delete"): R("edit", what="remove a draft job"),
+    ("POST", "/api/project/jobgraph/draft/settings"): R("edit", what="change a draft job's settings"),
+    ("POST", "/api/project/jobgraph/run_to_here"): R("edit", what="make again the jobs a job needs"),
+    ("POST", "/api/project/session/template"): R("edit", what="add a Live template's nodes"),   # save: dashboard, inside
+    ("POST", "/api/project/session/branch"): R("edit", what="change a Live node (trigger, settings, start / stop)"),
     ("POST", "/api/project/cancel"): R("edit", what="cancel a job"),
     ("POST", "/api/project/review"): R("edit", what="mark a flagged result as checked, or run a held job anyway"),
     ("POST", "/api/project/review/gate"): R("edit", what="turn the project's review gate on or off"),
+    ("POST", "/api/project/session/graph"): R("edit", what="move the live graph's nodes"),
     ("POST", "/api/project/session/review"): R("edit", what="answer the live session's review"),
     ("POST", "/api/project/stop"): R("edit", what="stop a job"),
     ("POST", "/api/project/delete"): R("remove", what="delete a job"),
@@ -93,6 +104,7 @@ ROUTES: dict[tuple[str, str], Rule] = {
     ("POST", "/api/project/membranes"): R("edit", lease="threshold", what="change membrane picking values"),
     ("POST", "/api/project/beamtiltgroups"): R("edit", what="make beam-tilt groups"),
     ("POST", "/api/project/session"): R("edit", what="change the live session"),
+    ("POST", "/api/project/session/kind"): R("edit", what="change the live session's kind"),
     ("POST", "/api/project/session/pickthreshold"): R("edit", lease="threshold", what="change a threshold"),
     ("POST", "/api/project/report"): R("edit", what="write the publication report"),
     ("POST", "/api/project/upload"): R("edit", what="upload a file"),
@@ -246,6 +258,7 @@ ROUTES: dict[tuple[str, str], Rule] = {
     ("POST", "/api/project/tomo/rethreshold"): R("edit", what="change a threshold"),
     ("POST", "/api/project/placemol/save"): R("edit", what="save a molecule scene's view and re-make its exports"),
     ("POST", "/api/project/tomo/membranes/threshold"): R("edit", lease="threshold", what="change a threshold"),
+    ("POST", "/api/project/angdist/image"): R("read"),      # (draws the counts the page sends: reads and writes nothing)
     ("POST", "/api/project/valueplot/density"): R("read"),
     ("POST", "/api/project/valueplot/points"): R("read"),
     ("POST", "/api/project/valueplot/hist1d"): R("read"),
@@ -260,9 +273,12 @@ ROUTES: dict[tuple[str, str], Rule] = {
     ("POST", "/api/project/studio/scene/delete"): R("edit", what="delete a Studio scene"),
     ("POST", "/api/project/studio/script/save"): R("edit", what="save a Studio command script (studio/scripts/)"),
     ("POST", "/api/project/studio/script/delete"): R("edit", what="delete a Studio command script"),
-    ("POST", "/api/project/studio/startup/save"): R("edit", what="change the user's Studio startup script"),
-    ("POST", "/api/project/studio/themes/save"): R("edit", what="save a Studio colour theme"),
-    ("POST", "/api/project/studio/themes/delete"): R("edit", what="delete a Studio colour theme"),
+    # the startup script and the themes are the OS account's (its Celeris folder: one file for every project this
+    # dashboard serves): with a project's edit right, an editor of one project wrote the script that the Studio page of
+    # every other project and user runs at its start
+    ("POST", "/api/project/studio/startup/save"): R("dashboard", what="change the account's Studio startup script"),
+    ("POST", "/api/project/studio/themes/save"): R("dashboard", what="save a Studio colour theme of the account"),
+    ("POST", "/api/project/studio/themes/delete"): R("dashboard", what="delete a Studio colour theme of the account"),
     ("POST", "/api/project/studio/coulombic"): R("read"),
     ("POST", "/api/project/studio/align"): R("read"),
     ("POST", "/api/project/studio/analysis"): R("read"),
@@ -307,16 +323,26 @@ GET_RULES: dict[str, Rule] = {
 # The catalog's own files are served (webapp._in_project: /api/project/file and every route that takes a project path)
 # only to a role that may edit: project.db holds every job's settings with this machine's absolute paths, the rows,
 # stars and notes, in one file a script can query - more than a viewer's pages show at once, so
-# read-only users are refused it. Its backups and damaged copies (catalogdb.BACKUPS) are the same.
-CATALOG_RULE = R("edit", what="download the project's catalog (project.db or a backup of it)")
+# read-only users are refused it. Its backups and damaged copies (catalogdb.BACKUPS) are the same, and so are the
+# copies Celeris writes elsewhere (each is a full catalog a viewer could otherwise download): project.db.<anything>
+# in the root (project.db.new<pid>, staged by a repair) and every SQLite file of a job's cluster/ folder (catalog.db
+# written at submission, progress.db / partNN/progress.db published by the node, inbox.db). A copy under a name of
+# the user's own choosing (backup-catalog --to) cannot be told by its name.
+CATALOG_RULE = R("edit", what="download the project's catalog (project.db or a copy of it)")
 CATALOG_FILES = ("project.db", "project.db-wal", "project.db-shm", "project.db-journal")
 
 
 def catalog_file(rel: str) -> bool:
-    """Whether a path relative to the project's root is the catalog or one of its copies (backups/)."""
+    """Whether a path relative to the project's root is the catalog or one of its copies (backups/, project.db.*,
+    a job's cluster/ folder's .db files and their journals)."""
     parts = os.path.normpath(rel).replace("\\", "/").split("/")
     from .catalogdb import BACKUPS
-    return (len(parts) == 1 and parts[0] in CATALOG_FILES) or parts[0] == BACKUPS
+    low = [p.lower() for p in parts]                 # (case-insensitive disks: PROJECT.DB is the same file)
+    if len(parts) == 1:
+        return low[0] in CATALOG_FILES or low[0].startswith("project.db.")
+    if low[0] == BACKUPS:
+        return True
+    return low[0] == "jobs" and "cluster" in low[2:-1] and re.search(r"\.db(-wal|-shm|-journal)?$", low[-1]) is not None
 
 
 def catalog_refusal(rel: str) -> str | None:
@@ -502,6 +528,25 @@ def refuse_in_viewer(what: str):
 
 # ---------------------------------------------------------------------------------------------- the request's user
 _current: contextvars.ContextVar = contextvars.ContextVar("celeris_user", default=None)
+# what the caller of this request / call has acknowledged (a warning it was shown and confirmed): names, e.g.
+# "stop_unconfirmed" - a job whose stop on a cluster could not be confirmed runs again only with it
+_ack: contextvars.ContextVar = contextvars.ContextVar("celeris_ack", default=frozenset())
+ACK_HEADER = "x-celeris-acknowledge"
+
+
+def acknowledged(what: str) -> bool:
+    return what in _ack.get()
+
+
+@contextlib.contextmanager
+def acknowledging(*what: str):
+    """with access.acknowledging("stop_unconfirmed"): the calls inside carry that acknowledgement (the Python API's and
+    MCP's acknowledge=True; a request carries it in its X-Celeris-Acknowledge header)."""
+    tok = _ack.set(_ack.get() | frozenset(w for w in what if w))
+    try:
+        yield
+    finally:
+        _ack.reset(tok)
 
 
 def current() -> dict | None:
@@ -716,8 +761,9 @@ def loopback(host: str | None, headers: dict | None = None) -> bool:
 _header_ok: dict = {}                    # (root, name, hmac of password) -> (time, uid): a script's header login, kept 60 s
 
 
-def session_user(root: str, h: dict, now: float | None = None) -> tuple[dict | None, bool]:
-    """(user, renew) of a request's session for root: its cookie, or X-Celeris-User + X-Celeris-Password."""
+def session_user(root: str, h: dict, now: float | None = None, client: str = "") -> tuple[dict | None, bool]:
+    """(user, renew) of a request's session for root: its cookie, or X-Celeris-User + X-Celeris-Password. client: the
+    address the request came from (users.authenticate counts wrong passwords per name and address)."""
     import hashlib
     import hmac
     tok = _cookies(h).get(users.cookie_name(root))
@@ -730,12 +776,12 @@ def session_user(root: str, h: dict, now: float | None = None) -> tuple[dict | N
         k = (root, name, hmac.new(users.session_key(root), pw.encode(), hashlib.sha256).hexdigest())
         hit = _header_ok.get(k)
         if hit and time.time() - hit[0] < 60:
-            u = users.get(root, hit[1])
-            st = users.state(root)
+            st = users.state(root)                  # (the user from the list that was judged: users.user_of)
+            u = users.user_of(st, uid=hit[1])
             if u and not u.get("disabled") and int(u.get("gen") or 1) == hit[2] and not st["missing"] and (
                     not st["mismatch"] or users._recorded_owner(st, u)):
                 return u, False
-        u = users.authenticate(root, name, pw)
+        u = users.authenticate(root, name, pw, client=client)
         if u is not None:
             _header_ok[k] = (time.time(), u["id"], int(u.get("gen") or 1))
             if len(_header_ok) > 256:
@@ -803,6 +849,13 @@ class Access:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        ack = _headers(scope).get(ACK_HEADER) or ""
+        if not ack:
+            return await self._serve(scope, receive, send)
+        with acknowledging(*[w.strip() for w in ack.split(",") if re.fullmatch(r"[a-z_]{1,40}", w.strip())]):
+            return await self._serve(scope, receive, send)
+
+    async def _serve(self, scope, receive, send):
         if _names_private(scope):
             return await self._json(send, 404, "not served: the project's .celeris folder (its user list)")
         if self.ctx.view_only:
@@ -826,7 +879,9 @@ class Access:
         why = users.serve_refusal(root)
         if why:
             return await self._json(send, 403, why)
-        u, renew = await _in_thread(session_user, root, h) if h.get("x-celeris-user") else session_user(root, h)
+        peer = str((scope.get("client") or ("", 0))[0] or "")
+        u, renew = (await _in_thread(session_user, root, h, None, peer) if h.get("x-celeris-user")
+                    else session_user(root, h, client=peer))
         if u is None and h.get("x-celeris-user") and h.get("x-celeris-password"):
             await _slow()                   # (a wrong header login costs a second, one at a time: as the login form)
         if u is None:
@@ -836,6 +891,8 @@ class Access:
                 return await self._redirect(send, "/login?next=" + quote(path + (f"?{q}" if q else "")))
             st = users.state(root)
             return await self._json(send, 401, "login required: this project has users" + (
+                " (its user list belongs to another OS account than the one this dashboard runs as: no login until "
+                "that account serves it, or `celeris handover` makes it this account's)" if st.get("foreign") else
                 " (its user list was changed outside Celeris: only owners log in until one confirms it)"
                 if st["mismatch"] else ""), login=True, project=root)
         g = GET_RULES.get(path) if method in READ_METHODS else None
@@ -881,7 +938,8 @@ class Access:
         try:
             with audit.acting(login=u["name"], login_id=u["id"], role=u["role"], auth="project_user"):
                 if renew:
-                    send = _with_cookie(send, users.cookie_name(root), users.make_token(root, u, issued=_issued(h, root)))
+                    send = _with_cookie(send, users.cookie_name(root), users.make_token(root, u, issued=_issued(h, root)),
+                                        secure=scope_is_https(scope, h))
                 await self.app(scope, receive, send)
         finally:
             _current.reset(tok)
@@ -961,15 +1019,22 @@ def _replay(raw: bytes):
     return receive
 
 
-def cookie_header(name: str, value: str, max_age: int | None = None) -> bytes:
+def cookie_header(name: str, value: str, max_age: int | None = None, secure: bool = False) -> bytes:
     age = users.SESSION_DAYS * 86400 if max_age is None else max_age
-    return f"{name}={value}; Max-Age={age}; Path=/; HttpOnly; SameSite=Lax".encode("latin-1")
+    return (f"{name}={value}; Max-Age={age}; Path=/; HttpOnly; SameSite=Lax" + ("; Secure" if secure else "")).encode("latin-1")
 
 
-def _with_cookie(send, name: str, value: str):
+def scope_is_https(scope, h: dict) -> bool:
+    """Served over https (webapp_security.request_is_https, for a scope and its lower-case headers)."""
+    return scope.get("scheme") == "https" or (h.get("x-forwarded-proto") or "").split(",")[0].strip().lower() == "https"
+
+
+def _with_cookie(send, name: str, value: str, secure: bool = False):
+    """secure: the renewed cookie keeps Secure over https, as the login set it (without it the first renewal handed
+    the browser a session cookie it also sends over plain http)."""
     async def wrapped(m):
         if m["type"] == "http.response.start" and not any(
                 k.lower() == b"set-cookie" and v.startswith(name.encode() + b"=") for k, v in m.get("headers") or []):
-            m = dict(m, headers=list(m.get("headers") or []) + [(b"set-cookie", cookie_header(name, value))])
+            m = dict(m, headers=list(m.get("headers") or []) + [(b"set-cookie", cookie_header(name, value, secure=secure))])
         await send(m)
     return wrapped

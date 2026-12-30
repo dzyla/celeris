@@ -1,0 +1,46 @@
+{
+  "record": "orph-r061-simulate",
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "arguments": {
+    "case": "emd-7335",
+    "map": "<private>",
+    "work": "<private>",
+    "n": 10000,
+    "box": 120,
+    "apix": 2.0,
+    "snr": 0.05,
+    "bfactor": 50.0,
+    "shift": 3.0,
+    "ice": 0.3,
+    "scale_sd": 0.1,
+    "seed": 0,
+    "n_iter": 0
+  },
+  "particles_simulated": 10000,
+  "particles_refined": 10000,
+  "box": 120,
+  "apix": 2.0,
+  "nyquist_a": 4.0,
+  "median_err_deg": 0.7962302565574646,
+  "p90_err_deg": 1.4320929050445557,
+  "frac_err_gt_10deg": 0.0,
+  "n_err_gt_10deg": 0,
+  "common_rotation_deg": 0.09691328555345535,
+  "median_shift_err_a": 0.45675299326220253,
+  "shift_bias_a": [
+    -0.00366265959005922,
+    -0.0005051788632058787
+  ],
+  "resolution_a": 4.07,
+  "resolution_relion_a": 4.068,
+  "n_iter": null,
+  "simulate_s": 12.349065916612744,
+  "refine_s": 35.5402231621556,
+  "run": {
+    "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+    "card": "NVIDIA RTX 4500 Ada Generation",
+    "lsf_job": "96705",
+    "rerun": "Orphan item R061, script r061_simulate.py of the ORPH bundle (<paper campaign> / bundles / amc / ORPH on branch paper / orphan-runs) at the commit: SimulateParticles from EMD-7335 (10,000 particles at SNR 0.05, box 120, 2.0 A / pixel, B 50 A^2, shifts 3 A), then Refine3D C1 at the defaults from the map alone; orientation errors against the simulated truth after the best common rotation."
+  },
+  "units": "median_err_deg / p90_err_deg: angle between refined and true orientations (deg); resolution_a: corrected masked FSC 0.143; simulate_s / refine_s: wall seconds of the two jobs (card not idle-gated)"
+}

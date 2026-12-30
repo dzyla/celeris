@@ -1,0 +1,793 @@
+{
+ "script": "<development scripts>/spa044/soft (prepare.py, run_set.py, dock.py, job.sh, gather.py) + scripts/soft_insert_eval.py",
+ "commit": "44a067e5b9",
+ "celeris_commit": "44a067e5b9",
+ "what": "Refine3D soft final insertion at the release code: the standard refinement (insertion best), a repeat of it and the standard refinement followed by one soft final iteration (insertion final = soft_final 1) on the eleven real sets of record soft-insertion-2026-11-11; the four simulated sets (plain, soft final, soft every iteration).",
+ "rule": "soft final a default only if it gains beyond the repeat difference on every real set and loses on no simulated set",
+ "scoring": "map-model FSC band mean in the model's mask of the model docked ONCE (modelfit.fit_model, both hands) into the standard arm's half-map average; the same placement, hand and masks for every arm of a set; solvent_mask: in the standard arm's solvent mask",
+ "hardware": "AMC, one GPU per job (card per set below); arms of a set one after another on the same card",
+ "real": {
+  "workstation": {
+   "start": "a start map alone (global search first; the csbench start map), Refine3D defaults, pad 2; INX-6 from a previous refinement's poses and half maps after CtfRefine",
+   "sets": [
+    {
+     "name": "beta-gal 4,452",
+     "case": "bgal",
+     "empiar": null,
+     "sym": "D2",
+     "particles": 4452,
+     "band_a": [
+      3.5,
+      2.8
+     ],
+     "start": "start map alone (global search first)",
+     "fit_cc": 0.8865,
+     "fit_cc_other_hand": 0.18065902590751648,
+     "fit_flipped": false,
+     "model_mask": {
+      "plain": 0.5304,
+      "plain_repeat": 0.5305,
+      "soft_final_1": 0.5472
+     },
+     "solvent_mask": {
+      "plain": 0.4859,
+      "plain_repeat": 0.486,
+      "soft_final_1": 0.5047
+     },
+     "cc_mask": {
+      "plain": 0.838,
+      "plain_repeat": 0.838,
+      "soft_final_1": 0.8471
+     },
+     "resolution_a": {
+      "plain": 3.06,
+      "plain_repeat": 3.06,
+      "soft_final_1": 3.01
+     },
+     "job_s": {
+      "plain": 37.9,
+      "plain_repeat": 30.6,
+      "soft_final_1": 36.2
+     },
+     "card": "NVIDIA RTX PRO 4500 Blackwell",
+     "model_mask_4.0_3.2": {
+      "plain": 0.7544,
+      "plain_repeat": 0.7544,
+      "soft_final_1": 0.763
+     },
+     "gain": 0.0168,
+     "repeat_difference": 0.0001,
+     "soft_above_both": true,
+     "gain_beyond_repeat": true
+    },
+    {
+     "name": "T20S",
+     "case": "t20s",
+     "empiar": null,
+     "sym": "D7",
+     "particles": 10074,
+     "band_a": [
+      3.5,
+      3.0
+     ],
+     "start": "start map alone (global search first)",
+     "fit_cc": 0.8585,
+     "fit_cc_other_hand": 0.3216254711151123,
+     "fit_flipped": false,
+     "model_mask": {
+      "plain": 0.6219,
+      "plain_repeat": 0.6219,
+      "soft_final_1": 0.6399
+     },
+     "solvent_mask": {
+      "plain": 0.5845,
+      "plain_repeat": 0.5845,
+      "soft_final_1": 0.6053
+     },
+     "cc_mask": {
+      "plain": 0.81,
+      "plain_repeat": 0.81,
+      "soft_final_1": 0.8106
+     },
+     "resolution_a": {
+      "plain": 2.98,
+      "plain_repeat": 2.98,
+      "soft_final_1": 2.96
+     },
+     "job_s": {
+      "plain": 54.1,
+      "plain_repeat": 47.6,
+      "soft_final_1": 59.5
+     },
+     "card": "NVIDIA RTX PRO 4500 Blackwell",
+     "model_mask_4.5_3.2": {
+      "plain": 0.8209,
+      "plain_repeat": 0.8209,
+      "soft_final_1": 0.8262
+     },
+     "gain": 0.018,
+     "repeat_difference": 0.0,
+     "soft_above_both": true,
+     "gain_beyond_repeat": true
+    },
+    {
+     "name": "HCN1",
+     "case": "hcn1",
+     "empiar": null,
+     "sym": "C4",
+     "particles": 39352,
+     "band_a": [
+      4.5,
+      3.6
+     ],
+     "start": "start map alone (global search first)",
+     "fit_cc": 0.7495,
+     "fit_cc_other_hand": 0.2541123032569885,
+     "fit_flipped": false,
+     "model_mask": {
+      "plain": 0.6391,
+      "plain_repeat": 0.6391,
+      "soft_final_1": 0.6473
+     },
+     "solvent_mask": {
+      "plain": 0.5569,
+      "plain_repeat": 0.5569,
+      "soft_final_1": 0.5792
+     },
+     "cc_mask": {
+      "plain": 0.6806,
+      "plain_repeat": 0.6807,
+      "soft_final_1": 0.6986
+     },
+     "resolution_a": {
+      "plain": 3.78,
+      "plain_repeat": 3.78,
+      "soft_final_1": 3.74
+     },
+     "job_s": {
+      "plain": 100.9,
+      "plain_repeat": 85.3,
+      "soft_final_1": 107.7
+     },
+     "card": "NVIDIA RTX PRO 4500 Blackwell",
+     "model_mask_6_4.5": {
+      "plain": 0.7718,
+      "plain_repeat": 0.7717,
+      "soft_final_1": 0.7731
+     },
+     "gain": 0.0082,
+     "repeat_difference": 0.0,
+     "soft_above_both": true,
+     "gain_beyond_repeat": true
+    },
+    {
+     "name": "CB1-Gi",
+     "case": "cb1",
+     "empiar": null,
+     "sym": "C1",
+     "particles": 90992,
+     "band_a": [
+      4.5,
+      3.6
+     ],
+     "start": "start map alone (global search first)",
+     "fit_cc": 0.7888,
+     "fit_cc_other_hand": 0.2073954939842224,
+     "fit_flipped": false,
+     "model_mask": {
+      "plain": 0.5912,
+      "plain_repeat": 0.591,
+      "soft_final_1": 0.5956
+     },
+     "solvent_mask": {
+      "plain": 0.5126,
+      "plain_repeat": 0.5125,
+      "soft_final_1": 0.5231
+     },
+     "cc_mask": {
+      "plain": 0.7071,
+      "plain_repeat": 0.7073,
+      "soft_final_1": 0.741
+     },
+     "resolution_a": {
+      "plain": 3.7,
+      "plain_repeat": 3.7,
+      "soft_final_1": 3.7
+     },
+     "job_s": {
+      "plain": 177.5,
+      "plain_repeat": 145.9,
+      "soft_final_1": 204.8
+     },
+     "card": "NVIDIA RTX PRO 4500 Blackwell",
+     "model_mask_6_4.5": {
+      "plain": 0.7655,
+      "plain_repeat": 0.7658,
+      "soft_final_1": 0.7665
+     },
+     "gain": 0.0044,
+     "repeat_difference": 0.0002,
+     "soft_above_both": true,
+     "gain_beyond_repeat": true
+    },
+    {
+     "name": "INX-6",
+     "case": "inx6",
+     "empiar": null,
+     "sym": "C8",
+     "particles": 100631,
+     "band_a": [
+      4.0,
+      3.3
+     ],
+     "start": "previous refinement's poses and half maps after CtfRefine",
+     "fit_cc": 0.7897,
+     "fit_cc_other_hand": 0.24596580862998962,
+     "fit_flipped": false,
+     "model_mask": {
+      "plain": 0.4766,
+      "plain_repeat": 0.4767,
+      "soft_final_1": 0.4813
+     },
+     "solvent_mask": {
+      "plain": 0.4187,
+      "plain_repeat": 0.4188,
+      "soft_final_1": 0.4369
+     },
+     "cc_mask": {
+      "plain": 0.7777,
+      "plain_repeat": 0.7776,
+      "soft_final_1": 0.7755
+     },
+     "resolution_a": {
+      "plain": 3.48,
+      "plain_repeat": 3.48,
+      "soft_final_1": 3.48
+     },
+     "job_s": {
+      "plain": 186.4,
+      "plain_repeat": 142.2,
+      "soft_final_1": 180.8
+     },
+     "card": "NVIDIA RTX PRO 4500 Blackwell",
+     "model_mask_4.5_3.6": {
+      "plain": 0.6693,
+      "plain_repeat": 0.6694,
+      "soft_final_1": 0.6741
+     },
+     "gain": 0.0047,
+     "repeat_difference": 0.0001,
+     "soft_above_both": true,
+     "gain_beyond_repeat": true
+    },
+    {
+     "name": "beta-gal 153,345",
+     "case": "bgal153",
+     "empiar": "EMPIAR-10204",
+     "sym": "D2",
+     "particles": 153345,
+     "band_a": [
+      3.0,
+      2.6
+     ],
+     "start": "start map alone (global search first)",
+     "fit_cc": 0.9161,
+     "fit_cc_other_hand": 0.19325941801071167,
+     "fit_flipped": false,
+     "model_mask": {
+      "plain": 0.6145,
+      "plain_repeat": 0.6145,
+      "soft_final_1": 0.6398
+     },
+     "solvent_mask": {
+      "plain": 0.5603,
+      "plain_repeat": 0.5603,
+      "soft_final_1": 0.5919
+     },
+     "cc_mask": {
+      "plain": 0.9123,
+      "plain_repeat": 0.9123,
+      "soft_final_1": 0.9145
+     },
+     "resolution_a": {
+      "plain": 2.67,
+      "plain_repeat": 2.67,
+      "soft_final_1": 2.65
+     },
+     "job_s": {
+      "plain": 393.0,
+      "plain_repeat": 390.5,
+      "soft_final_1": 544.4
+     },
+     "card": "NVIDIA RTX PRO 4500 Blackwell",
+     "model_mask_3.5_2.8": {
+      "plain": 0.8184,
+      "plain_repeat": 0.8183,
+      "soft_final_1": 0.8259
+     },
+     "gain": 0.0253,
+     "repeat_difference": 0.0,
+     "soft_above_both": true,
+     "gain_beyond_repeat": true
+    }
+   ]
+  },
+  "cluster": {
+   "start": "each refinement continued from the poses and map of the project's previous refinement with that project's own settings (among them marginalize 4 and ref_denmod)",
+   "sets": [
+    {
+     "name": "TRPV1",
+     "case": "H1",
+     "empiar": "EMPIAR-10059",
+     "sym": "C4",
+     "particles": 310977,
+     "band_a": [
+      3.5,
+      2.8
+     ],
+     "start": "previous refinement (its poses and map, its own settings)",
+     "fit_cc": 0.7555,
+     "fit_cc_other_hand": 0.1461717039346695,
+     "fit_flipped": true,
+     "model_mask": {
+      "plain": 0.5558,
+      "plain_repeat": 0.5558,
+      "soft_final_1": 0.5587
+     },
+     "solvent_mask": {
+      "plain": 0.5056,
+      "plain_repeat": 0.5056,
+      "soft_final_1": 0.5191
+     },
+     "cc_mask": {
+      "plain": 0.7181,
+      "plain_repeat": 0.7181,
+      "soft_final_1": 0.7157
+     },
+     "resolution_a": {
+      "plain": 2.76,
+      "plain_repeat": 2.76,
+      "soft_final_1": 2.71
+     },
+     "job_s": {
+      "plain": 1748.8,
+      "plain_repeat": 1742.7,
+      "soft_final_1": 2260.4
+     },
+     "card": "NVIDIA RTX 4500 Ada Generation",
+     "model_mask_4.0_3.2": {
+      "plain": 0.718,
+      "plain_repeat": 0.718,
+      "soft_final_1": 0.7185
+     },
+     "gain": 0.0029,
+     "repeat_difference": 0.0,
+     "soft_above_both": true,
+     "gain_beyond_repeat": true
+    },
+    {
+     "name": "GLP-1R",
+     "case": "H2",
+     "empiar": "EMPIAR-10673",
+     "sym": "C1",
+     "particles": 29606,
+     "band_a": [
+      4.0,
+      3.2
+     ],
+     "start": "previous refinement (its poses and map, its own settings)",
+     "fit_cc": 0.692,
+     "fit_cc_other_hand": 0.17579126358032227,
+     "fit_flipped": true,
+     "model_mask": {
+      "plain": 0.3882,
+      "plain_repeat": 0.3884,
+      "soft_final_1": 0.3938
+     },
+     "solvent_mask": {
+      "plain": 0.3436,
+      "plain_repeat": 0.3437,
+      "soft_final_1": 0.3518
+     },
+     "cc_mask": {
+      "plain": 0.52,
+      "plain_repeat": 0.52,
+      "soft_final_1": 0.5481
+     },
+     "resolution_a": {
+      "plain": 3.32,
+      "plain_repeat": 3.32,
+      "soft_final_1": 3.29
+     },
+     "job_s": {
+      "plain": 250.0,
+      "plain_repeat": 256.3,
+      "soft_final_1": 305.3
+     },
+     "card": "NVIDIA RTX PRO 4500 Blackwell",
+     "model_mask_6_4.0": {
+      "plain": 0.6266,
+      "plain_repeat": 0.6265,
+      "soft_final_1": 0.6286
+     },
+     "gain": 0.0056,
+     "repeat_difference": 0.0002,
+     "soft_above_both": true,
+     "gain_beyond_repeat": true
+    },
+    {
+     "name": "PfCRT",
+     "case": "X1",
+     "empiar": "EMPIAR-10330",
+     "sym": "C1",
+     "particles": 16904,
+     "band_a": [
+      4.5,
+      3.6
+     ],
+     "start": "previous refinement (its poses and map, its own settings)",
+     "fit_cc": 0.8086,
+     "fit_cc_other_hand": 0.2612771987915039,
+     "fit_flipped": false,
+     "model_mask": {
+      "plain": 0.6437,
+      "plain_repeat": 0.6437,
+      "soft_final_1": 0.6476
+     },
+     "solvent_mask": {
+      "plain": 0.3976,
+      "plain_repeat": 0.3976,
+      "soft_final_1": 0.4146
+     },
+     "cc_mask": {
+      "plain": 0.7185,
+      "plain_repeat": 0.7185,
+      "soft_final_1": 0.7371
+     },
+     "resolution_a": {
+      "plain": 3.98,
+      "plain_repeat": 3.98,
+      "soft_final_1": 3.98
+     },
+     "job_s": {
+      "plain": 81.7,
+      "plain_repeat": 78.3,
+      "soft_final_1": 89.3
+     },
+     "card": "NVIDIA RTX PRO 4500 Blackwell",
+     "model_mask_6_4.5": {
+      "plain": 0.7676,
+      "plain_repeat": 0.7676,
+      "soft_final_1": 0.7681
+     },
+     "gain": 0.0039,
+     "repeat_difference": 0.0,
+     "soft_above_both": true,
+     "gain_beyond_repeat": true
+    },
+    {
+     "name": "Pf80S",
+     "case": "H4",
+     "empiar": "EMPIAR-10028",
+     "sym": "C1",
+     "particles": 105246,
+     "band_a": [
+      3.5,
+      2.9
+     ],
+     "start": "previous refinement (its poses and map, its own settings)",
+     "fit_cc": 0.8207,
+     "fit_cc_other_hand": 0.14682786166667938,
+     "fit_flipped": true,
+     "model_mask": {
+      "plain": 0.478,
+      "plain_repeat": 0.478,
+      "soft_final_1": 0.4802
+     },
+     "solvent_mask": {
+      "plain": 0.4469,
+      "plain_repeat": 0.4469,
+      "soft_final_1": 0.4499
+     },
+     "cc_mask": {
+      "plain": 0.8335,
+      "plain_repeat": 0.8335,
+      "soft_final_1": 0.8335
+     },
+     "resolution_a": {
+      "plain": 3.0,
+      "plain_repeat": 3.0,
+      "soft_final_1": 3.0
+     },
+     "job_s": {
+      "plain": 733.7,
+      "plain_repeat": 695.5,
+      "soft_final_1": 797.9
+     },
+     "card": "NVIDIA RTX PRO 4500 Blackwell",
+     "model_mask_4.0_3.2": {
+      "plain": 0.6281,
+      "plain_repeat": 0.6281,
+      "soft_final_1": 0.629
+     },
+     "gain": 0.0022,
+     "repeat_difference": 0.0,
+     "soft_above_both": true,
+     "gain_beyond_repeat": true
+    },
+    {
+     "name": "tri-snRNP",
+     "case": "H3",
+     "empiar": "EMPIAR-10073",
+     "sym": "C1",
+     "particles": 138899,
+     "band_a": [
+      4.5,
+      3.6
+     ],
+     "start": "previous refinement (its poses and map, its own settings)",
+     "fit_cc": 0.6541,
+     "fit_cc_other_hand": 0.1702437400817871,
+     "fit_flipped": true,
+     "model_mask": {
+      "plain": 0.2806,
+      "plain_repeat": 0.2806,
+      "soft_final_1": 0.2898
+     },
+     "solvent_mask": {
+      "plain": 0.2845,
+      "plain_repeat": 0.2845,
+      "soft_final_1": 0.2948
+     },
+     "cc_mask": {
+      "plain": 0.5909,
+      "plain_repeat": 0.591,
+      "soft_final_1": 0.6161
+     },
+     "resolution_a": {
+      "plain": 3.75,
+      "plain_repeat": 3.75,
+      "soft_final_1": 3.69
+     },
+     "job_s": {
+      "plain": 2109.6,
+      "plain_repeat": 2157.5,
+      "soft_final_1": 2399.3
+     },
+     "card": "NVIDIA RTX 4500 Ada Generation",
+     "model_mask_6_4.5": {
+      "plain": 0.5571,
+      "plain_repeat": 0.5572,
+      "soft_final_1": 0.5615
+     },
+     "gain": 0.0092,
+     "repeat_difference": 0.0,
+     "soft_above_both": true,
+     "gain_beyond_repeat": true
+    }
+   ]
+  }
+ },
+ "synthetic": {
+  "simulator": "uncert_align_sim.py: 20,000 particles + 2,000 held out, box 96 at 1.5 A; n1 / n2 / n4 noise 1 / 2 / 4 x the signal with an 8-deg flexible domain and a 250-A defocus error, n4c noise 4 without either",
+  "start": "true poses moved by |N(0, 1.5 deg)|, N(0, 1 A) shifts, a fake feature in the 15-A start map; two seeds, means",
+  "metric": "FSC with the true map at 4-3.4 A in the truth's envelope",
+  "sets": {
+   "n1": {
+    "seeds": [
+     0,
+     1
+    ],
+    "plain": 0.9932,
+    "plain_halves": 0.9855,
+    "plain_inflation": [
+     0.003,
+     0.0032
+    ],
+    "plain_per_seed": [
+     0.9933,
+     0.9932
+    ],
+    "plain_halves_per_seed": [
+     0.9855,
+     0.9855
+    ],
+    "soft_final_1": 0.9933,
+    "soft_final_1_halves": 0.9859,
+    "soft_final_1_inflation": [
+     0.003,
+     0.0032
+    ],
+    "soft_final_1_per_seed": [
+     0.9934,
+     0.9932
+    ],
+    "soft_final_1_halves_per_seed": [
+     0.9858,
+     0.9859
+    ],
+    "soft_every_iteration": 0.988,
+    "soft_every_iteration_halves": 0.9855,
+    "soft_every_iteration_inflation": [
+     0.0084,
+     0.0082
+    ],
+    "soft_every_iteration_per_seed": [
+     0.9879,
+     0.9882
+    ],
+    "soft_every_iteration_halves_per_seed": [
+     0.9853,
+     0.9858
+    ],
+    "soft_minus_plain": 0.0001
+   },
+   "n2": {
+    "seeds": [
+     0,
+     1
+    ],
+    "plain": 0.9834,
+    "plain_halves": 0.9492,
+    "plain_inflation": [
+     0.0033,
+     0.0034
+    ],
+    "plain_per_seed": [
+     0.9836,
+     0.9833
+    ],
+    "plain_halves_per_seed": [
+     0.9495,
+     0.9489
+    ],
+    "soft_final_1": 0.9839,
+    "soft_final_1_halves": 0.9513,
+    "soft_final_1_inflation": [
+     0.0035,
+     0.0035
+    ],
+    "soft_final_1_per_seed": [
+     0.984,
+     0.9838
+    ],
+    "soft_final_1_halves_per_seed": [
+     0.9517,
+     0.951
+    ],
+    "soft_every_iteration": 0.9775,
+    "soft_every_iteration_halves": 0.9504,
+    "soft_every_iteration_inflation": [
+     0.0098,
+     0.0097
+    ],
+    "soft_every_iteration_per_seed": [
+     0.9774,
+     0.9775
+    ],
+    "soft_every_iteration_halves_per_seed": [
+     0.9504,
+     0.9504
+    ],
+    "soft_minus_plain": 0.0005
+   },
+   "n4": {
+    "seeds": [
+     0,
+     1
+    ],
+    "plain": 0.9386,
+    "plain_halves": 0.8267,
+    "plain_inflation": [
+     0.0132,
+     0.0108
+    ],
+    "plain_per_seed": [
+     0.9382,
+     0.9391
+    ],
+    "plain_halves_per_seed": [
+     0.8289,
+     0.8245
+    ],
+    "soft_final_1": 0.9414,
+    "soft_final_1_halves": 0.8359,
+    "soft_final_1_inflation": [
+     0.0133,
+     0.0112
+    ],
+    "soft_final_1_per_seed": [
+     0.9408,
+     0.942
+    ],
+    "soft_final_1_halves_per_seed": [
+     0.8374,
+     0.8344
+    ],
+    "soft_every_iteration": 0.9298,
+    "soft_every_iteration_halves": 0.8311,
+    "soft_every_iteration_inflation": [
+     0.0233,
+     0.0213
+    ],
+    "soft_every_iteration_per_seed": [
+     0.9293,
+     0.9302
+    ],
+    "soft_every_iteration_halves_per_seed": [
+     0.8325,
+     0.8296
+    ],
+    "soft_minus_plain": 0.0028
+   },
+   "n4c": {
+    "seeds": [
+     0,
+     1
+    ],
+    "plain": 0.9823,
+    "plain_halves": 0.9506,
+    "plain_inflation": [
+     0.0049,
+     0.005
+    ],
+    "plain_per_seed": [
+     0.9823,
+     0.9823
+    ],
+    "plain_halves_per_seed": [
+     0.9506,
+     0.9507
+    ],
+    "soft_final_1": 0.9822,
+    "soft_final_1_halves": 0.9523,
+    "soft_final_1_inflation": [
+     0.0054,
+     0.0056
+    ],
+    "soft_final_1_per_seed": [
+     0.9823,
+     0.9822
+    ],
+    "soft_final_1_halves_per_seed": [
+     0.9522,
+     0.9524
+    ],
+    "soft_every_iteration": 0.974,
+    "soft_every_iteration_halves": 0.9507,
+    "soft_every_iteration_inflation": [
+     0.0131,
+     0.0134
+    ],
+    "soft_every_iteration_per_seed": [
+     0.974,
+     0.974
+    ],
+    "soft_every_iteration_halves_per_seed": [
+     0.9501,
+     0.9513
+    ],
+    "soft_minus_plain": -0.0001
+   }
+  }
+ },
+ "summary": {
+  "real_sets": 11,
+  "soft_above_both": 11,
+  "gain_beyond_repeat": 11,
+  "gain_range": [
+   0.0022,
+   0.0253
+  ],
+  "repeat_difference_range": [
+   0.0,
+   0.0002
+  ],
+  "synthetic_soft_minus_plain": {
+   "n1": 0.0001,
+   "n2": 0.0005,
+   "n4": 0.0028,
+   "n4c": -0.0001
+  }
+ }
+}

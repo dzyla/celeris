@@ -123,6 +123,31 @@ def test_eer_fractions_and_upsampling(tmp_path):
     assert pp.read_eer(p, grouping=100).shape == (1, *shape)  # fewer frames than a group: one fraction
 
 
+def test_eer_counted_directly_is_the_sum_of_frame_images(tmp_path, monkeypatch):
+    """read_eer counts each fraction's electrons straight into its integer image (preprocess._eer_counted:
+    imagecodecs adds to an integer out=): the same arrays, dtype and shape as decoding every frame image and summing,
+    from the file and from its bytes in memory (movieio.decode), for many / few / one fraction(s), upsampling 2 and
+    groups of more than 255 frames (uint16)."""
+    from celeris import movieio
+    rng = np.random.default_rng(5)
+    cases = [((128, 96), 50, [(12, 1), (25, 2), (100, 1), (7, 1)]), ((32, 48), 260, [(260, 1), (130, 1)])]
+    used = []
+    real = pp._eer_counted
+    for shape, n, args in cases:
+        p = str(tmp_path / f"m{n}.eer")
+        write_eer(p, _events(rng, n, shape, 0.03), shape)
+        data = movieio.read_bytes(p)
+        for g, up in args:
+            monkeypatch.setattr(pp, "_eer_counted", lambda *a, **k: used.append(real(*a, **k)) or used[-1])
+            a, b = pp.read_eer(p, g, up), movieio.decode(p, data, g, up)
+            monkeypatch.setattr(pp, "_eer_counted", lambda *a, **k: False)
+            want = pp.read_eer(p, g, up)
+            for x in (a, b):
+                assert x.dtype == want.dtype and x.shape == want.shape and np.array_equal(x, want), (n, g, up)
+            assert want.dtype == (np.uint16 if g > 255 else np.uint8)
+    assert used and all(used)                    # (the direct count ran every time)
+
+
 def test_eer_reader_matches_the_encoder_bit_for_bit():
     """imagecodecs' decoder against the encoder on long empty runs (several 127 escapes) and dense frames."""
     import imagecodecs
@@ -195,3 +220,30 @@ def test_eer_movie_motion_correction(tmp_path):
     err = np.abs((est - est.mean()) - (true - true.mean())).max()
     assert err < 0.5, (est, true)
     assert torch.isfinite(mic.sum).all()
+
+
+def test_a_motion_chain_sizes_eer_movies_by_their_fractions(tmp_path):
+    """pipeline._movie_bytes (the movie chain's memory plan: decode workers, movies read ahead) knows an EER movie's
+    decoded size - the job's fractions x upsampled frame - instead of assuming 1.2 GB (a 414-frame Falcon 4i movie in
+    10 fractions is 0.17 GB; under a 24 GB limit the chain fell to one worker)."""
+    import pandas as pd
+    from celeris import pipeline as pl
+    shape = (128, 96)
+    p = str(tmp_path / "m.eer")
+    write_eer(p, _events(np.random.default_rng(2), 50, shape, 0.03), shape)
+
+    class Prj:
+        def ancestor(self, job, kind):
+            return None
+
+        def movies(self, imp):
+            return pd.DataFrame({"path": [p]})
+
+    class Mc:
+        id, type = -4242, "MotionCtf"
+        params = dict(eer_grouping=12, eer_upsampling=2)
+    pl._movie_size.pop(Mc.id, None)
+    try:
+        assert pl._movie_bytes(Prj(), Mc()) == 4 * (2 * shape[0]) * (2 * shape[1])     # 4 fractions, uint8
+    finally:
+        pl._movie_size.pop(Mc.id, None)

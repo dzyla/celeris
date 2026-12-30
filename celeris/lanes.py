@@ -28,6 +28,7 @@ with `celeris lanes approve PROJECT`.
       gpu_locks: /var/tmp/x    # the machine's GPU ledger (gpulock.py): a local folder, or off; CELERIS_GPU_LOCKS over it
       update_check: false      # the dashboard's look for a new version (selfupdate.py); CELERIS_UPDATE_CHECK over it
       update_requests: true    # let scripts and agents update the dashboard (celeris web update); CELERIS_UPDATE_REQUESTS over it
+      update_signed: true      # an update takes only a commit whose signature this account's git trusts; CELERIS_UPDATE_SIGNED over it
     lanes:
       - name: gpu-cluster
         kind: slurm            # slurm / lsf / pbs / sge / custom
@@ -155,6 +156,8 @@ SLURM = """#!/bin/bash
 #SBATCH --mem-per-cpu={mem_per_cpu_mb}M
 #SBATCH --time={time}
 #SBATCH --output={log}
+#SBATCH --open-mode=append
+#SBATCH --no-requeue
 #SBATCH --chdir={workdir}
 #SBATCH {extra}
 # node-local scratch: many sites give each job $TMPDIR on the node's own disk; to ask for room there, remove one '#':
@@ -249,9 +252,13 @@ class LaneUnknown(LaneError):
     success without a job id): the cluster may have taken the job all the same."""
 
 
-# the kind's own command that lists a user's unfinished jobs of one name (find)
-FIND = {"slurm": 'squeue -h -o "%i" --name={name}', "lsf": 'bjobs -noheader -o "jobid" -J {name}',
-        "pbs": "qselect -N {name}"}
+# the kind's own command that lists this account's unfinished jobs of one name (find): "<id>|<name>" lines (PBS: ids).
+# This account's only - squeue --name lists every user's jobs of a name, and a job found is adopted or cancelled - and
+# every state of a job the cluster still holds (squeue alone lists pending / running / completing ones)
+_SLURM_HELD = "PENDING,RUNNING,SUSPENDED,COMPLETING,CONFIGURING,STOPPED,SPECIAL_EXIT,REQUEUED,REQUEUE_HOLD"
+FIND = {"slurm": 'squeue -h -u "$(id -un)" -t ' + _SLURM_HELD + ' -o "%i|%j" --name={name}',
+        "lsf": 'bjobs -noheader -u "$(id -un)" -o "jobid job_name delimiter=\'|\'" -J {name}',
+        "pbs": 'qselect -u "$(id -un)" -N {name}'}
 # a submit command's failure that says nothing about the job (it may be queued): the command or the login, not the
 # scheduler's refusal
 _LOST_ANSWER = re.compile(r"timed? ?out|time-out|no answer within|connection (?:closed|reset|lost|timed out|to \S+ closed)|"
@@ -1313,7 +1320,10 @@ def _num(v) -> str:
     if v in (None, ""):
         return ""
     f = float(v)
-    return str(int(f)) if f == int(f) else f"{f:g}"
+    if f == int(f):
+        return str(int(f))
+    s = f"{f:g}"                             # (never an exponent: a script's number is digits and a point - 1e-05 was
+    return s if "e" not in s.lower() else (f"{f:.12f}".rstrip("0").rstrip(".") or "0")   # refused by the form check)
 
 
 def time_s(t: str) -> float | None:
@@ -1371,6 +1381,22 @@ def _memory(lane: dict) -> dict:
     return dict(mem_gb=_num(total), mem_per_cpu_mb="")
 
 
+def _host_memory(lane: dict) -> str:
+    """The job script's line that tells the job its memory request (CELERIS_HOST_GB, gpu.requested_memory), before the
+    lane's own setup lines (which may set another): the total the script asks the scheduler for - mem_gb, or memory per
+    core x cores. Nothing when the script names no memory ({mem_gb} / {mem_per_cpu_mb} not in it) or the lane sets
+    none: the job then sizes itself from the node's memory and its cgroup, as before. Without it a job on a cluster
+    that enforces no memory cgroup sized its host memory from the whole node."""
+    if not re.search(r"(?<!\$)\{(mem_gb|mem_per_cpu_mb)\}", _raw_template(lane)):
+        return ""
+    try:
+        per = float(lane.get("mem_per_cpu_gb") or 0)
+        total = per * max(1, int(lane.get("cpus") or 0)) if per > 0 else float(lane.get("mem_gb") or 0)
+    except (TypeError, ValueError):
+        return ""
+    return f"export CELERIS_HOST_GB={_num(total)}\n" if total > 0 else ""
+
+
 def values(lane: dict, command: str, job_name: str, log: str, workdir: str) -> dict:
     """The placeholders' values for one submission."""
     return dict(command=command, job_name=re.sub(r"[^A-Za-z0-9_.-]", "_", job_name)[:60], queue=lane["queue"],  # (= job_name())
@@ -1378,30 +1404,77 @@ def values(lane: dict, command: str, job_name: str, log: str, workdir: str) -> d
                 cpus=_num(lane["cpus"]) if lane["cpus"] else "", **_memory(lane),
                 time=lane["time"], time_hm=_time_hm(lane["time"]), log=log, workdir=workdir,
                 extra="\n".join(x for x in (lane["extra"], node_flags(lane)) if x),
-                setup=SCRUB + lane["setup"], python=lane["python"], scratch=lane["scratch"],
+                setup=SCRUB + _host_memory(lane) + lane["setup"], python=lane["python"], scratch=lane["scratch"],
                 scratch_gb=_num(lane["scratch_gb"]) if lane["scratch_gb"] else "",
                 hosts=",".join(asked_hosts(lane)), hosts_sp=" ".join(asked_hosts(lane)))
 
 
 DIRECTIVE = re.compile(r"^\s*#((SBATCH|BSUB|PBS)\b|\$\s)")
+# a Slurm / LSF directive naming the job's output or error file: the scheduler fills % patterns in the whole value,
+# whichever placeholder a template builds it from ({log}, or {workdir}/name)
+# (the option anywhere on the directive's line: "#SBATCH --partition=gpu --output={workdir}/run.log" names it too)
+_OUT_FILE = re.compile(r"^\s*#+(SBATCH\b.*?(?<![\w-])(-o|-e|--output|--error)(?![\w-])"
+                       r"|BSUB\b.*?(?<![\w-])-(o|e|oo|eo)(?![\w-]))")
+_NUMBER = re.compile(r"(\d+(\.\d+)?)?")
+# the form of each value that is not a path or the lane's own shell text, as a script takes it
+_VALUE_RE = dict(queue=NAME_RE, account=NAME_RE, gpus=_NUMBER, cpus=_NUMBER, mem_gb=_NUMBER, mem_per_cpu_mb=_NUMBER,
+                 scratch_gb=_NUMBER, time=re.compile(r"((\d+-)?\d+(:\d{1,2}){0,2})?"), time_hm=re.compile(r"[\d:]*"),
+                 job_name=re.compile(r"[A-Za-z0-9_.-]*"), hosts=re.compile(r"[A-Za-z0-9_.,-]*"),
+                 hosts_sp=re.compile(r"[A-Za-z0-9_. -]*"))
+_VALUE_WHAT = dict(queue="a name of letters, digits and - _ . : @ ,", account="a name of letters, digits and - _ . : @ ,",
+                   gpus="a number", cpus="a number", mem_gb="a number", mem_per_cpu_mb="a number", scratch_gb="a number",
+                   time="hours:minutes:seconds, days-hours:minutes:seconds or minutes", time_hm="hours:minutes",
+                   job_name="letters, digits and _ . -", hosts="node names", hosts_sp="node names")
 PATHS = ("log", "workdir")            # quoted where they need it: a project path may hold spaces or quotes
 _PLAIN = re.compile(r"[^\w@%+=:,./-]").search
 
 
-def _quoted(v: str, line: str, before: str, after: str) -> str:
-    r"""A path placeholder's value for its line: as is when it needs no quoting or the template quotes it itself;
-    else in a directive double quotes (sbatch also takes backslash escapes there: \\ \" \#; bsub / qsub / SGE have
-    none, so a double quote in the path is refused), in shell text shlex.quote."""
+_PATH_OK = re.compile(r"[\w@%+=:,./ ()-]*")
+
+
+def path_problem(path: str, what: str = "path") -> str:
+    """Why a path cannot go into a cluster job's script or commands ("" when it can): it may hold letters, digits,
+    spaces and _ @ % + = : , . / - ( ) only (parentheses: common in folder names - "data (copy)" - and read by the
+    shell only outside quotes, where every placeholder is quoted; inside quotes of the template's own they are text). A submit script is shell text and its template is the user's: a path is
+    quoted for the place it lands in, but no quoting holds in every place a template can put it (a heredoc, `...`,
+    $(...) inside quotes, bash -c "{command}", sbatch "{script}"), and there a folder named a$(...), a`...` or
+    a"; ...; " ran as commands - on the node, or on this machine - as the user who submits. Such a path is refused
+    instead (a link to the project folder under another name works)."""
+    bad = sorted(set(_PATH_OK.sub("", str(path))))
+    if not bad:
+        return ""
+    shown = " ".join("line break" if c in "\r\n" else "tab" if c == "\t" else repr(c)[1:-1] if c.isprintable() else
+                     f"\\x{ord(c):02x}" for c in bad)
+    return (f"the {what} {str(path)!r} holds characters a cluster job's script cannot carry safely ({shown}): the "
+            f"script is shell text, in which these characters are read as commands or quotes. Rename the folder, or "
+            f"make a symbolic link to the project folder under a plain name (letters, digits, spaces, parentheses "
+            f"and _ @ % + = : , . / -) and open the project through the link")
+
+
+def _quote_open(text: str) -> str:
+    """The quote a piece of a script line leaves open at its end, as bash reads it: "'", '"' or "" (none)."""
+    q, k = "", 0
+    while k < len(text):
+        c = text[k]
+        if q == "'":
+            q = "" if c == "'" else q
+        elif c == "\\":
+            k += 1
+        elif c in "'\"":
+            q = "" if q == c else c if not q else q
+        k += 1
+    return q
+
+
+def _quoted(v: str, line: str, before: str, lsf: bool = False) -> str:
+    r"""A path placeholder's value for its place in a line (before: the line up to it). The path holds no shell
+    character but spaces (path_problem, checked by render): as is without one, or inside quotes of the template's own;
+    else in a directive double quotes, in shell text single quotes."""
     import shlex
-    if not v or not _PLAIN(v) or (before and before == after and before in "'\""):
+    if not v or not _PLAIN(v) or _quote_open(before):
         return v
     s = line.lstrip()
-    if s.startswith("#SBATCH") or s.startswith("##SBATCH"):
-        return '"' + re.sub(r'(["\\#])', r"\\\1", v) + '"'
     if DIRECTIVE.match(line) or s.startswith("##"):
-        if '"' in v:
-            raise LaneError(f"a double quote in the path {v!r} cannot be written in a scheduler directive: rename the "
-                            f"folder")
         return '"' + v + '"'
     return shlex.quote(v)
 
@@ -1425,9 +1498,20 @@ def render(template: str, vals: dict) -> str:
                                 f"value, or run on any node")
             continue
         multi = [n for n in names if "\n" in str(vals[n]) and n not in PATHS]
-        for n in names:                                   # (a path is one line: a break in it would start a command)
-            if n in PATHS and re.search(r"[\x00-\x1f\x7f]", str(vals[n])):
-                raise LaneError(f"a line break or control character in the path {str(vals[n])!r}: rename the folder")
+        names_out = _OUT_FILE.match(line)                 # (a directive that names the job's output / error file)
+        for n in names:                                   # (a path holds nothing the shell reads: path_problem)
+            if n in _VALUE_RE and not _VALUE_RE[n].fullmatch(str(vals[n])):
+                # a value of the lane or of one job, put where the template says - a line of shell, a quoted string, a
+                # heredoc: only the form its field has (a number, a name, a time), whatever checked it before
+                raise LaneError(f"{n}: {str(vals[n])[:60]!r} is not a value a submit script takes for it "
+                                f"({_VALUE_WHAT[n]})")
+            if n in PATHS:
+                why = path_problem(str(vals[n]))
+                if why:
+                    raise LaneError(why)
+                if (n == "log" or names_out) and re.match(r"\s*#+BSUB\b", line) and re.search(r"%[JI]", str(vals[n])):
+                    raise LaneError(f"the path {str(vals[n])!r} holds %J or %I, which LSF replaces in the name of a "
+                                    f"job's output file (the cluster log would be written elsewhere): rename the folder")
         rows = str(vals[multi[0]]).split("\n") if multi else [None]
         for r in rows:
             if multi and directive and not r.strip():
@@ -1440,7 +1524,10 @@ def render(template: str, vals: dict) -> str:
                 if multi and n == multi[0]:
                     return r
                 if n in PATHS:
-                    return _quoted(str(vals[n]), line, line[m.start() - 1:m.start()], line[m.end():m.end() + 1])
+                    v = str(vals[n])
+                    if (n == "log" or names_out) and line.lstrip().startswith(("#SBATCH", "##SBATCH")):
+                        v = v.replace("%", "%%")      # (sbatch fills %j, %x ... in --output / --error: a % of the path
+                    return _quoted(v, line, line[:m.start()])     # itself is %%, else the log went to another file)
                 return str(vals[n])
             out.append(re.sub(r"(?<!\$)\{(\w+)\}", sub, line))
     return "\n".join(out)
@@ -1586,6 +1673,12 @@ def safe_id(cid) -> str:
 def _fill(cmd: str, **kw) -> str:
     import shlex
     for k, v in kw.items():
+        if "{" + k + "}" not in cmd:                   # (only what the command uses: a login node given {script_node}
+            continue                                   # is not refused for this machine's path of the script)
+        if k in ("script", "script_node"):             # (in a command of the lane's own: sbatch "{script}" - no quoting
+            why = path_problem(str(v), "path of the submit script")     # holds there; a path with nothing to quote does)
+            if why:
+                raise LaneError(why)
         if k in ("script", "script_node", "name"):
             v = shlex.quote(str(v))
         elif k == "id":
@@ -1631,11 +1724,17 @@ def find(lane: dict, name: str) -> list[str] | None:
     if not cmd or lane.get("submit") or lane.get("status"):
         return None
     require_approved(lane)
-    code, out, err = run_cmd(_fill(cmd, name=job_name(name)), shell=lane.get("shell", ""))
+    want = job_name(name)
+    code, out, err = run_cmd(_fill(cmd, name=want), shell=lane.get("shell", ""))
     ids = []
     for ln in out.splitlines():
-        w = ln.split()
-        if w and w[0][:1].isdigit() and _ID.fullmatch(w[0]):
+        w = [x.strip() for x in ln.strip().split("|")]
+        if len(w) > 1 and w[1] != want:           # (the whole name, as submitted: never a job of a longer or cut name)
+            continue
+        w = w[0].split()
+        if w and re.fullmatch(r"\d+\+\d+", w[0]):       # (a heterogeneous Slurm job's component 123+0: the job 123)
+            w[0] = w[0].split("+")[0]
+        if w and w[0][:1].isdigit() and _ID.fullmatch(w[0]) and w[0] not in ids:
             ids.append(w[0])
     if ids:
         return ids
@@ -1656,6 +1755,18 @@ def cancel(lane: dict, cid: str) -> str:
     if code != 0:
         raise LaneError(f"the cluster did not cancel job {cid}: " + (err.strip() or out.strip() or f"exit code {code}"))
     return out.strip()
+
+
+def held_reason(lane: dict, cid: str) -> str:
+    """Why the cluster holds a job in its error state (SGE: qstat -j's "error reason" lines); "" when it cannot tell."""
+    if lane.get("kind") != "sge":
+        return ""
+    try:
+        code, out, _ = run_cmd(f"qstat -j {int(cid)}", shell=lane.get("shell", ""))
+    except (ValueError, OSError):
+        return ""
+    found = [m.group(1).strip() for m in re.finditer(r"^error reason\s*\d*:\s*(.+)$", out, re.M)] if code == 0 else []
+    return "; ".join(dict.fromkeys(found))
 
 
 def status(lane: dict, ids: list[str]) -> dict:
@@ -1694,14 +1805,16 @@ def _short(cid: str) -> str:
 def _unknown_ids(text: str) -> bool:
     """The command's answer means it does not know these jobs (not "bash: squeue: command not found": a login whose
     PATH lost the scheduler says nothing about them, and read this way every job on the lane was failed as lost)."""
-    return bool(re.search(r"invalid job id|not found|unknown job|do not exist|does not exist",
+    return bool(re.search(r"invalid job id|not found|unknown job|do not exist|does not exist|job has finished",
                           re.sub(r"command not found|no such file or directory", "", text, flags=re.I), re.I))
 
 
 # ------------------------------------------------------------------------------------------------------ parsers
 _SLURM = dict(PENDING="pending", CONFIGURING="pending", REQUEUED="pending", REQUEUE_HOLD="pending",
               REQUEUE_FED="pending", RESIZING="pending", SUSPENDED="pending", RUNNING="running", COMPLETING="running",
-              STAGE_OUT="running", SIGNALING="running", COMPLETED="done")
+              STAGE_OUT="running", SIGNALING="running", COMPLETED="done",
+              # held or stopped, not ended: read as failed, the job was failed here while the cluster kept it
+              RESV_DEL_HOLD="pending", SPECIAL_EXIT="pending", STOPPED="running")
 _WHY = dict(TIMEOUT="stopped by the cluster at its time limit", OUT_OF_MEMORY="stopped by the cluster: out of memory",
             NODE_FAIL="its node failed", CANCELLED="cancelled on the cluster", PREEMPTED="preempted by another job",
             BOOT_FAIL="its node did not start", DEADLINE="past its deadline", FAILED="failed",
@@ -1720,6 +1833,10 @@ def parse_slurm(text: str) -> dict:
         if len(p) < 2 or not p[0] or not re.match(r"^\d", p[0]):
             continue
         jid, st = p[0].split(".")[0], p[1].split()[0].upper().rstrip("+")
+        if "+" in jid:                                    # a heterogeneous job's component 123+0: the job is 123 (the
+            if not jid.endswith("+0") and jid.split("+")[0] in out:      # id sbatch printed), as its first one goes
+                continue
+            jid = jid.split("+")[0]
         if len(p) >= 4:                                   # sacct: JobID|State|ExitCode|NodeList
             where, code = p[3], p[2]
         else:                                             # squeue: JobID|State|Reason or node list
@@ -1840,7 +1957,7 @@ def parse_sge(text: str) -> dict:
             continue
         st = p[4]
         if "E" in st:
-            out[p[0]] = dict(state="failed", reason="in the cluster's error state (Eqw): see qstat -j " + p[0], raw=st)
+            out[p[0]] = dict(state="failed", reason="in the cluster's error state (Eqw)", raw=st, held=True)
             continue
         state = _SGE.get(st, "running" if "r" in st else "pending")
         where = next((x for x in p[5:] if "@" in x), "")

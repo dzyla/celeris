@@ -17,7 +17,8 @@ related by one screw operation $S$, a turn by the **twist** $\Delta\phi$ (degree
 and a move by the **rise** $\Delta z$ (Å per subunit) along it, sometimes with a point group $C_n$ or $D_n$ about the
 axis. A helical refinement imposes that symmetry and needs it as input; impose a wrong one and the map is wrong,
 however good its FSC. **HelicalSearch** (*Helical symmetry search*) takes a 3D map of a filament (a C1 refinement, an
-ab initio model, a class, a map from the EMDB) and finds its rise, twist and point group from the map alone. It lists
+ab initio model, a class, a map from the EMDB) and finds its rise and twist from the map alone, under the point group
+about the axis that the user states (`point_group`, C1 unless stated; the point group is not searched). It lists
 the candidates as *families* (a screw and its multiples), symmetrises the map with the best ones and hands rise and
 twist to a helical refinement. Helical work is experimental in Celeris: it is tested on TMV, MAVS and tau filaments.
 In the dashboard this search runs as the map search of [[helicalsymmetry]], with the same settings; the HelicalSearch
@@ -88,12 +89,10 @@ ranking:
 
 $$\mathrm{rank} = s \times \mathrm{coverage} \times \mathrm{peaks}$$
 
-**Point group.** $C_n$ about the axis shows as a high $C(360° / m, 0)$: the largest $m$ up to `cn_max` whose rotation,
-and every divisor's, correlates above $\max(0.2,\, 0.5 \times$ the strongest lattice peak$)$. A $D_n$ two-fold
-perpendicular to the axis at azimuth $\phi_0$ and height $z_0$ maps $(r, \phi, z)$ to $(r, 2\phi_0 - \phi, 2z_0 - z)$:
-the same samples *convolved* instead of correlated give the correlation for every such axis at once; a two-fold counts
-when it correlates at least $\max(0.3,\, 0.75 \times$ the strongest lattice peak$)$ (a helix of round blobs is nearly
-dihedral).
+**Point group.** The point group about the axis is the user's (`point_group`); the search does not detect it. For a
+stated $D_n$ the two-fold axes must be located: a two-fold perpendicular to the axis at azimuth $\phi_0$ and height
+$z_0$ maps $(r, \phi, z)$ to $(r, 2\phi_0 - \phi, 2z_0 - z)$, and the same samples *convolved* instead of correlated
+give the correlation for every such axis at once; the map is turned so that the best one lies on $x$ at $z = 0$.
 
 **Layer lines.** A helix's Fourier transform is non-zero only on the layer lines (Klug, Crick and Wyckoff 1958;
 Diaz et al. 2010 review their use). With
@@ -117,7 +116,7 @@ the map at its screw-equivalent positions that fall in the central `z_percentage
 
 $$\bar V(\mathbf{r}) = \frac{\sum_{k,m} w(S_{km}^{-1}\mathbf{r})\, V(S_{km}^{-1}\mathbf{r})}{\sum_{k,m} w(S_{km}^{-1}\mathbf{r})}$$
 
-where $w$ is 1 in the central slab with a 2-pixel cosine edge. The ends of a box cut from a filament hold only
+where $w$ is 1 in the central slab with an 8-pixel cosine edge. The ends of a box cut from a filament hold only
 half-covered density, so the whole box is rebuilt from its reliable middle. A screw applied as a Fourier phase ramp
 would be a circular shift that wraps the top of the filament onto its bottom, so it is not used. Each copy is exact
 along $z$ (the sub-voxel part of $k\Delta z$ as a Fourier phase on the zero-padded slab) and bicubic in the plane.
@@ -149,9 +148,8 @@ explain the map, compared with screws chosen at random?
 Two checks are reported as notes and warnings: the translation control (the best screw's rise without twist), which
 symmetrises the halves as well as the best screw when the map changes little along its axis; and screws of one pitch
 with different rises that symmetrise the halves equally well, when the helices are resolved but the subunits along
-them are not. A C1 helix with close to $n$ subunits per turn and a rise below the map's resolution along the axis can
-pass the $C_n$ test; when the point-group search detects $C_n$, the C1 search runs beside it, and a warning follows when
-a C1 screw symmetrises the half maps clearly better than every $C_n$ screw.
+them are not. A C1 helix with close to $n$ subunits per turn and a rise below the map's resolution along the axis
+resembles a $C_n$ helix in such a map, which is one reason why the point group is stated and not read from the map.
 
 ## A worked example: tobacco mosaic virus
 
@@ -165,8 +163,8 @@ TMV (EMPIAR-13339) has 49 subunits in three turns: a rise of 1.399 Å and a twis
   generator's 0.20 but peaks 0.73 against 1.00. Coverage and peaks put the generator first.
 - **A helical refinement's map** (right-handed) gave 1.3995 Å / 22.0363°, its own refined values. The nominal 1.408 Å
   differs by the pixel-size calibration: the map's pixel size sets the rise.
-- **A C1 map at 7.65 Å** (3.74 Å per pixel) does not resolve the 1.4 Å rise: on ten such maps neither stage found the
-  lattice, and the translation control warned on seven. The coarse-to-fine route below handles this case.
+- **A C1 map refined to 8 Å** does not resolve the 1.4 Å rise: on the map of the helical workflow below the direct
+  search returned 1.856 Å / 29.18°, a wrong rise. The coarse-to-fine route below handles this case.
 
 ## The algorithm
 
@@ -183,7 +181,7 @@ TMV (EMPIAR-13339) has 49 subunits in three turns: a rise of 1.399 Å and a twis
    centre is used.
 2. **Correlation** $C(\Delta\phi, \Delta z)$ for radii `inner_radius_a` to `outer_radius_a` (outer 0: where the radial
    density profile falls below 10 % of its peak, plus 5 Å), over the central `z_fraction` of the box.
-3. **Point group** from $C(360°/m, 0)$, unless `point_group` is given; the twist window is then cut to $\pm 180° / n$.
+3. **Point group**: the stated `point_group` ($C_n$ or $D_n$); the twist window is cut to $\pm 180° / n$.
 4. **Candidates**: the local maxima of the one-step score over the window, each refined by a continuation
    $K = 2, 4, 8, \ldots$; and the sub-multiples $(\Delta z / m,\, (\Delta\phi + 360° j / n) / m)$ of the best of those
    and of the strongest correlation peaks, because on a C1 map the one-step score peaks at lattice points, not at the
@@ -214,7 +212,7 @@ With an index, auto reads the index first: for a C1 map coarser than 10 Å it re
 with the index's three leading lattices as trials ([[refine3d]]); otherwise it refines the best screw directly when
 that screw is one of the index's lattices, takes it as the coarse operator when it is $k > 1$ times one of them, and
 takes the coarse operator from the map's strongest peak when it is on none. `then_refine` lattice always takes the
-lattice start (it needs the index input). On TMV, from a C1 refinement to 7.65 Å, the coarse operator taken
+lattice start (it needs the index input). On TMV, from a C1 refinement limited to 8 Å, the coarse operator taken
 from the map was 22.41 Å / $-7.56°$, $16 g$ within 0.04°; of 253 fine candidates the search chose 1.399 Å / 22.05°,
 and the helical refinement ended at 1.3998 Å / 22.036°. MAVS (EMPIAR-10031, 11,711 segments, C1 maps at 14.9 Å, where
 the search found nothing helical) went the lattice way: from the index's 5.02 Å / 101.3° the refinement reached
@@ -267,8 +265,7 @@ The coarse operator taken from the map, and the choice among its fine candidates
 | `cls` | 0 | When the map input has classes: the class (1-based); 0: the class with most particles. |
 | `rise_min_a`, `rise_max_a` | 1, 30 | The rise window (Å per subunit). Rises below half a pixel are not searched (resample the map finer); the top is capped at 75 % of the map's usable length. A window that excludes the generator returns a multiple, and the coverage warning says so. |
 | `twist_min_deg`, `twist_max_deg` | $-180$, 180 | The twist window (°; > 0 right-handed). Under $C_n$ it is cut to $\pm 180/n$. |
-| `point_group` | search | search: $C_n$ (up to `cn_max`) and $D_n$ from the map; or the known one (C1, Cn, Dn). |
-| `cn_max` | 12 | The largest $C_n$ tried by the search. |
+| `point_group` | C1 | The point group about the axis, as the user states it (C1, Cn, Dn); it is not searched. |
 | `axis` | auto | auto: the axis is found and put on z (ab initio, C1 refinements); z: the map's z axis through the centre (helical refinements, EMDB maps). |
 | `inner_radius_a`, `outer_radius_a` | 0, 0 | The radii used (Å); leave out an empty lumen or a decoration. Outer 0: from the radial density profile. |
 | `z_fraction` | 0.9 | The central part of the box along the axis that the search uses. |
@@ -304,15 +301,12 @@ The coarse operator taken from the map, and the choice among its fine candidates
   halves stay independent, but the whole box is rebuilt from its central part and no mask is applied. It is an
   indication, not the refinement's resolution.
 
-How often the right screw comes first:
-
-| Maps | Right screw first |
-|---|---|
-| Simulated helices of Gaussian blobs (rise 22 Å, twist 60°; C1 and C3; with and without a groove; both hands; tilted axis; SNR ∞, 1, 0.3, 0.1; two noise seeds; 80 cases) | 73 (second stage), 67 (first stage). Both failed on every noisy C3 map with a tilted axis (6 cases) and on the tilted C1 map at SNR 0.1. |
-| The same over three more lattices (16.5 Å / $-77.5°$; the MAVS lattice, 5.06 Å / $-101.2°$; C2 8.8 Å / 34.6°; 200 cases) | 186 (second stage), 175 (first stage) |
-| MAVS helical refinements (EMPIAR-10031; four maps at box 160 and 288) and the deposited EMD-6428, with `axis` z | second stage: the generator first on all five (mock z 9.4 to 12.2 against 6.3 to 9.1 for $2g$) |
-| TMV helical refinement (EMPIAR-13339) and the deposited EMD-55006, with `axis` z | second stage: the generator first on both (z 14.6 and 9.9 against 9.8 and 7.2) |
-| TMV C1 maps at 7.65 Å (ten) | neither stage (the lattice is not resolved; use coarse to fine) |
+How often the right screw comes first: on simulated helices of Gaussian blobs (several lattices, C1, C2 and C3, both
+hands, tilted axes, a range of noise levels) the second stage put the right screw first more often than the first
+stage, and both failed most often on noisy maps with a tilted axis and a point group. On helical refinements of MAVS
+(EMPIAR-10031) and TMV (EMPIAR-13339) and on their deposited maps (EMD-6428, EMD-55006), with `axis` z, the second
+stage put the generator first. On C1 maps of TMV refined to 8 Å, which do not resolve the rise, neither stage found
+it: use coarse to fine.
 
 ## Pitfalls
 

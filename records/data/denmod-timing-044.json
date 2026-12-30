@@ -1,0 +1,722 @@
+{
+ "record": "DensityModify wall time per entry on the eight held-out entries of denmod-heldout-2 (SN19 timing sentence, short.tex 'Other capabilities'), release commit, one free card",
+ "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+ "script": "<development scripts>/spa044/dmtime/time_dm.py (job.sh, submit.sh)",
+ "primary": "97172",
+ "phenix": {
+  "source": "denmod-heldout-2.json seconds.phenix_wall (resolve_cryo_em 2.1-6048 runs of the record, AMD EPYC 9174F nodes, nproc 8; another machine than the GPU node, not re-timed)",
+  "wall_s": {
+   "h2_101": 182.2,
+   "h2_104": 226.1,
+   "h2_202": 72.8,
+   "h2_205": 48.6,
+   "h2_302": 55.8,
+   "h2_303": 46.5,
+   "h2_306": 21.7,
+   "h2_509": 63.7
+  },
+  "median": 59.75,
+  "min": 21.7,
+  "max": 226.1,
+  "median_ci": {
+   "n": 8,
+   "median": 59.75,
+   "unit": "s",
+   "level": 0.95,
+   "headline": "hettmansperger_sheather",
+   "order_statistics": {
+    "lower": 21.7,
+    "upper": 226.1,
+    "k": 1,
+    "coverage": 0.9922,
+    "next_narrower": {
+     "lower": 46.5,
+     "upper": 182.2,
+     "coverage": 0.9297
+    }
+   },
+   "hettmansperger_sheather": {
+    "lower": 27.37,
+    "upper": 216.06,
+    "lambda_": 0.7712
+   },
+   "bootstrap_percentile": {
+    "lower": 46.5,
+    "upper": 182.2,
+    "resamples": 100000,
+    "seed": 0
+   }
+  }
+ },
+ "runs": {
+  "97172": {
+   "record": "DensityModify wall time per entry, record denmod-heldout-2's eight held-out entries",
+   "script": "<development scripts>/spa044/dmtime/time_dm.py",
+   "arguments": {
+    "config": "<private>",
+    "record": "<private>",
+    "repeats": 3
+   },
+   "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+   "card": "NVIDIA RTX 4500 Ada Generation",
+   "settings": "DensityModifySettings() defaults",
+   "warm_up": {
+    "case": "h2_306",
+    "seconds": 2.6,
+    "wall": 2.61
+   },
+   "passes": [
+    {
+     "h2_101": {
+      "seconds": 13.93,
+      "box": 280,
+      "prior": "library",
+      "candidates": [
+       5.24,
+       4.42,
+       4.05
+      ]
+     },
+     "h2_104": {
+      "seconds": 28.61,
+      "box": 360,
+      "prior": "library",
+      "candidates": [
+       10.5,
+       8.92,
+       8.59
+      ]
+     },
+     "h2_202": {
+      "seconds": 14.89,
+      "box": 288,
+      "prior": "library",
+      "candidates": [
+       5.65,
+       4.59,
+       4.42
+      ]
+     },
+     "h2_205": {
+      "seconds": 8.74,
+      "box": 240,
+      "prior": "library",
+      "candidates": [
+       3.37,
+       2.59,
+       2.62
+      ]
+     },
+     "h2_302": {
+      "seconds": 7.27,
+      "box": 224,
+      "prior": "library",
+      "candidates": [
+       3.02,
+       2.12,
+       2.01
+      ]
+     },
+     "h2_303": {
+      "seconds": 10.63,
+      "box": 256,
+      "prior": "library",
+      "candidates": [
+       4.13,
+       3.2,
+       3.12
+      ]
+     },
+     "h2_306": {
+      "seconds": 1.51,
+      "box": 144,
+      "prior": "library",
+      "candidates": [
+       0.6,
+       0.47,
+       0.43
+      ]
+     },
+     "h2_509": {
+      "seconds": 10.48,
+      "box": 256,
+      "prior": "library",
+      "candidates": [
+       3.98,
+       3.19,
+       3.12
+      ]
+     }
+    },
+    {
+     "h2_101": {
+      "seconds": 13.58,
+      "box": 280,
+      "prior": "library",
+      "candidates": [
+       4.96,
+       4.13,
+       4.23
+      ]
+     },
+     "h2_104": {
+      "seconds": 28.46,
+      "box": 360,
+      "prior": "library",
+      "candidates": [
+       10.45,
+       8.86,
+       8.65
+      ]
+     },
+     "h2_202": {
+      "seconds": 14.86,
+      "box": 288,
+      "prior": "library",
+      "candidates": [
+       5.51,
+       4.49,
+       4.59
+      ]
+     },
+     "h2_205": {
+      "seconds": 8.32,
+      "box": 240,
+      "prior": "library",
+      "candidates": [
+       3.09,
+       2.5,
+       2.58
+      ]
+     },
+     "h2_302": {
+      "seconds": 6.76,
+      "box": 224,
+      "prior": "library",
+      "candidates": [
+       2.47,
+       2.13,
+       2.0
+      ]
+     },
+     "h2_303": {
+      "seconds": 10.16,
+      "box": 256,
+      "prior": "library",
+      "candidates": [
+       3.79,
+       3.11,
+       3.08
+      ]
+     },
+     "h2_306": {
+      "seconds": 1.54,
+      "box": 144,
+      "prior": "library",
+      "candidates": [
+       0.61,
+       0.5,
+       0.42
+      ]
+     },
+     "h2_509": {
+      "seconds": 9.75,
+      "box": 256,
+      "prior": "library",
+      "candidates": [
+       3.59,
+       3.02,
+       2.99
+      ]
+     }
+    },
+    {
+     "h2_101": {
+      "seconds": 12.94,
+      "box": 280,
+      "prior": "library",
+      "candidates": [
+       4.77,
+       3.96,
+       3.97
+      ]
+     },
+     "h2_104": {
+      "seconds": 28.36,
+      "box": 360,
+      "prior": "library",
+      "candidates": [
+       10.37,
+       8.97,
+       8.53
+      ]
+     },
+     "h2_202": {
+      "seconds": 14.44,
+      "box": 288,
+      "prior": "library",
+      "candidates": [
+       5.38,
+       4.35,
+       4.45
+      ]
+     },
+     "h2_205": {
+      "seconds": 8.24,
+      "box": 240,
+      "prior": "library",
+      "candidates": [
+       3.08,
+       2.49,
+       2.52
+      ]
+     },
+     "h2_302": {
+      "seconds": 7.05,
+      "box": 224,
+      "prior": "library",
+      "candidates": [
+       2.75,
+       2.18,
+       2.0
+      ]
+     },
+     "h2_303": {
+      "seconds": 10.05,
+      "box": 256,
+      "prior": "library",
+      "candidates": [
+       3.7,
+       3.1,
+       3.07
+      ]
+     },
+     "h2_306": {
+      "seconds": 1.51,
+      "box": 144,
+      "prior": "library",
+      "candidates": [
+       0.61,
+       0.46,
+       0.42
+      ]
+     },
+     "h2_509": {
+      "seconds": 9.88,
+      "box": 256,
+      "prior": "library",
+      "candidates": [
+       3.61,
+       3.03,
+       3.08
+      ]
+     }
+    }
+   ],
+   "pass1": {
+    "min": 1.51,
+    "max": 28.61,
+    "median": 10.55
+   },
+   "per_entry_median": {
+    "min": 1.51,
+    "max": 28.46,
+    "median": 10.02
+   },
+   "note": "pass1 = one run per entry in sequence after one warm-up call (the record's measurement); per_entry_median = the median of each entry's passes",
+   "lsf_job": "97172",
+   "node": "RTX 4500 Ada node (4 GPUs, 64 slots)",
+   "card_mode": "exclusive_process, j_exclusive (no other process on the card; state_start / state_end / samples.tsv of the run folder)",
+   "node_other_work": "three other GPU jobs and a cryoSPARC job on the node's other cards; 1-min load 41-46",
+   "phenix_ratio_pass1": {
+    "median": 6.88,
+    "min": 4.37,
+    "max": 14.37
+   },
+   "median_ci": {
+    "method": "headline: interpolated distribution-free 95 % confidence interval of the median, Hettmansperger-Sheather (1986), field hettmansperger_sheather; checks: the exact order-statistic interval (largest k with coverage 1 - 2 P(Bin(n, 1 / 2) <= k - 1) >= 0.95: x(1)-x(8), 0.992) and the percentile bootstrap of the median (100,000 resamples, seed 0); unit = entry (n = 8, pass 1); script median_ci.py of the development scripts (not shipped)",
+    "seconds_pass1": {
+     "n": 8,
+     "median": 10.55,
+     "unit": "s",
+     "level": 0.95,
+     "headline": "hettmansperger_sheather",
+     "order_statistics": {
+      "lower": 1.51,
+      "upper": 28.61,
+      "k": 1,
+      "coverage": 0.9922,
+      "next_narrower": {
+       "lower": 7.27,
+       "upper": 14.89,
+       "coverage": 0.9297
+      }
+     },
+     "hettmansperger_sheather": {
+      "lower": 2.83,
+      "upper": 25.47,
+      "lambda_": 0.7712
+     },
+     "bootstrap_percentile": {
+      "lower": 7.27,
+      "upper": 14.89,
+      "resamples": 100000,
+      "seed": 0
+     }
+    },
+    "phenix_ratio_pass1": {
+     "n": 8,
+     "median": 6.88,
+     "unit": "x",
+     "level": 0.95,
+     "headline": "hettmansperger_sheather",
+     "order_statistics": {
+      "lower": 4.3744,
+      "upper": 14.3709,
+      "k": 1,
+      "coverage": 0.9922,
+      "next_narrower": {
+       "lower": 4.8892,
+       "upper": 13.0797,
+       "coverage": 0.9297
+      }
+     },
+     "hettmansperger_sheather": {
+      "lower": 4.49,
+      "upper": 14.08,
+      "lambda_": 0.7712
+     },
+     "bootstrap_percentile": {
+      "lower": 4.89,
+      "upper": 13.08,
+      "resamples": 100000,
+      "seed": 0
+     }
+    }
+   }
+  },
+  "97151": {
+   "record": "DensityModify wall time per entry, record denmod-heldout-2's eight held-out entries",
+   "script": "<development scripts>/spa044/dmtime/time_dm.py",
+   "arguments": {
+    "config": "<private>",
+    "record": "<private>",
+    "repeats": 3
+   },
+   "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+   "card": "NVIDIA GeForce RTX 2080 Ti",
+   "settings": "DensityModifySettings() defaults",
+   "warm_up": {
+    "case": "h2_306",
+    "seconds": 4.41,
+    "wall": 4.42
+   },
+   "passes": [
+    {
+     "h2_101": {
+      "seconds": 24.02,
+      "box": 280,
+      "prior": "library",
+      "candidates": [
+       9.28,
+       7.41,
+       7.15
+      ]
+     },
+     "h2_104": {
+      "seconds": 51.37,
+      "box": 360,
+      "prior": "library",
+      "candidates": [
+       19.21,
+       15.89,
+       15.79
+      ]
+     },
+     "h2_202": {
+      "seconds": 26.36,
+      "box": 288,
+      "prior": "library",
+      "candidates": [
+       10.02,
+       8.11,
+       7.98
+      ]
+     },
+     "h2_205": {
+      "seconds": 15.31,
+      "box": 240,
+      "prior": "library",
+      "candidates": [
+       5.99,
+       4.68,
+       4.49
+      ]
+     },
+     "h2_302": {
+      "seconds": 12.13,
+      "box": 224,
+      "prior": "library",
+      "candidates": [
+       4.62,
+       3.76,
+       3.63
+      ]
+     },
+     "h2_303": {
+      "seconds": 18.06,
+      "box": 256,
+      "prior": "library",
+      "candidates": [
+       6.86,
+       5.56,
+       5.46
+      ]
+     },
+     "h2_306": {
+      "seconds": 3.23,
+      "box": 144,
+      "prior": "library",
+      "candidates": [
+       1.25,
+       1.0,
+       0.96
+      ]
+     },
+     "h2_509": {
+      "seconds": 17.64,
+      "box": 256,
+      "prior": "library",
+      "candidates": [
+       6.75,
+       5.43,
+       5.32
+      ]
+     }
+    },
+    {
+     "h2_101": {
+      "seconds": 23.73,
+      "box": 280,
+      "prior": "library",
+      "candidates": [
+       8.82,
+       7.31,
+       7.37
+      ]
+     },
+     "h2_104": {
+      "seconds": 51.1,
+      "box": 360,
+      "prior": "library",
+      "candidates": [
+       18.88,
+       15.9,
+       15.84
+      ]
+     },
+     "h2_202": {
+      "seconds": 26.2,
+      "box": 288,
+      "prior": "library",
+      "candidates": [
+       9.95,
+       7.99,
+       8.02
+      ]
+     },
+     "h2_205": {
+      "seconds": 14.16,
+      "box": 240,
+      "prior": "library",
+      "candidates": [
+       5.34,
+       4.39,
+       4.31
+      ]
+     },
+     "h2_302": {
+      "seconds": 11.42,
+      "box": 224,
+      "prior": "library",
+      "candidates": [
+       4.25,
+       3.52,
+       3.56
+      ]
+     },
+     "h2_303": {
+      "seconds": 17.34,
+      "box": 256,
+      "prior": "library",
+      "candidates": [
+       6.5,
+       5.35,
+       5.35
+      ]
+     },
+     "h2_306": {
+      "seconds": 3.0,
+      "box": 144,
+      "prior": "library",
+      "candidates": [
+       1.13,
+       0.93,
+       0.92
+      ]
+     },
+     "h2_509": {
+      "seconds": 17.23,
+      "box": 256,
+      "prior": "library",
+      "candidates": [
+       6.45,
+       5.31,
+       5.33
+      ]
+     }
+    },
+    {
+     "h2_101": {
+      "seconds": 23.38,
+      "box": 280,
+      "prior": "library",
+      "candidates": [
+       8.77,
+       7.16,
+       7.22
+      ]
+     },
+     "h2_104": {
+      "seconds": 50.24,
+      "box": 360,
+      "prior": "library",
+      "candidates": [
+       18.72,
+       15.49,
+       15.56
+      ]
+     },
+     "h2_202": {
+      "seconds": 25.6,
+      "box": 288,
+      "prior": "library",
+      "candidates": [
+       9.6,
+       7.89,
+       7.88
+      ]
+     },
+     "h2_205": {
+      "seconds": 14.16,
+      "box": 240,
+      "prior": "library",
+      "candidates": [
+       5.32,
+       4.38,
+       4.34
+      ]
+     },
+     "h2_302": {
+      "seconds": 11.42,
+      "box": 224,
+      "prior": "library",
+      "candidates": [
+       4.29,
+       3.52,
+       3.51
+      ]
+     },
+     "h2_303": {
+      "seconds": 17.31,
+      "box": 256,
+      "prior": "library",
+      "candidates": [
+       6.48,
+       5.38,
+       5.31
+      ]
+     },
+     "h2_306": {
+      "seconds": 3.03,
+      "box": 144,
+      "prior": "library",
+      "candidates": [
+       1.13,
+       0.94,
+       0.94
+      ]
+     },
+     "h2_509": {
+      "seconds": 17.25,
+      "box": 256,
+      "prior": "library",
+      "candidates": [
+       6.49,
+       5.32,
+       5.3
+      ]
+     }
+    }
+   ],
+   "pass1": {
+    "min": 3.23,
+    "max": 51.37,
+    "median": 17.85
+   },
+   "per_entry_median": {
+    "min": 3.03,
+    "max": 51.1,
+    "median": 17.3
+   },
+   "note": "pass1 = one run per entry in sequence after one warm-up call (the record's measurement); per_entry_median = the median of each entry's passes",
+   "lsf_job": "97151",
+   "node": "4-GPU node with GeForce RTX 2080 Ti / TITAN RTX cards",
+   "card_mode": "exclusive_process, j_exclusive (no other process on the card; state_start / state_end / samples.tsv of the run folder)",
+   "node_other_work": "three other GPU jobs on the node's other cards; 1-min load 3-4",
+   "phenix_ratio_pass1": {
+    "median": 4.01,
+    "min": 2.57,
+    "max": 7.59
+   }
+  }
+ },
+ "context": {
+  "in_loop_idle_node_ecf3711c9": {
+   "lsf_job": "96881",
+   "card": "RTX 4500 Ada",
+   "node": "whole node (40 slots), no other process on any card, 1-min load ~1",
+   "seconds_default": {
+    "h2_101": 25.29,
+    "h2_104": 44.43,
+    "h2_202": 23.36,
+    "h2_205": 13.74,
+    "h2_302": 11.19,
+    "h2_303": 16.4,
+    "h2_306": 2.95,
+    "h2_509": 16.6
+   },
+   "median": 16.5,
+   "note": "R49_DM part h2 (denmod_independent.py score): each DensityModify call between that entry's scoring steps (Q-scores, omit maps); DensityModify code identical to 44a067e5b"
+  },
+  "shared_node_ecf3711c9": {
+   "lsf_job": "96523",
+   "median": 15.3,
+   "range": [
+    2.98,
+    42.65
+   ],
+   "note": "the denmod-heldout-2.json record values (shared node, 6 slots)"
+  },
+  "old_text": {
+   "median": 9.1,
+   "range": [
+    1.5,
+    24
+   ],
+   "ratio": "about 8 times",
+   "measured_at": "bd66951354, in the scoring loop"
+  }
+ },
+ "note": "time_dm.py runs the record's call (auto_mask outside the timer, density_modify with the defaults: prior auto, its three candidates counted) back to back after one warm-up call; the record's runs timed the same call inside the scoring loop, where the card idles between calls. On the same card class the in-loop run read 16.5 s (96881) and the back-to-back run 10.6 s (97172): the node load was low in the in-loop run, so the two protocols differ in more than load; which factor (card idling between calls, clocks, memory state) accounts for it was not tested."
+}

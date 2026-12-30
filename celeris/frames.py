@@ -12,7 +12,8 @@ records the frame in its summary (`frame`: kind "region", centre_a = c, world_ce
 consensus map file's coordinates: its header origin + (n // 2) apix + c) and writes every map with the header origin
 that puts it there (`stamp`: origin = world centre - (n // 2) apix for each file's own box and pixel size), so ChimeraX
 opens it on the consensus map. Jobs made on one map (Sharpen, MaskCreate, DensityModify) are in its frame (`frame_of`
-follows their input) and are stamped too. A mask is moved between frames by `move` (jobs.load_mask(frame=): the frame of the maps it
+follows their input) and are stamped too; VolumeTools records the frame itself for the operations that keep it
+(voltools.output_frame: not shift, flip_hand, a box cut about another point; align: its reference's). A mask is moved between frames by `move` (jobs.load_mask(frame=): the frame of the maps it
 goes with; RecentredFrame.mask takes it to the consensus frame, then cuts it about the region's centre): before, a mask made on a region-frame map
 was read as if it were in the consensus frame - c away from where it belongs.
 """

@@ -36,8 +36,9 @@ import threading
 
 import numpy as np
 
-PICK_TYPES = ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "TemplateMatch", "FilamentPick", "FilamentNet",
-              "ImportPicks")         # jobs with a picks table (project.consolidate)
+from .jobrules import PICK2D_JOB_TYPES
+
+PICK_TYPES = PICK2D_JOB_TYPES         # jobs with a picks table (project.consolidate)
 INDEX_DIR = ".index"
 VERSION = 2
 COVER_STEP = 250                 # micrographs read at a time by cover (one shard of each table)

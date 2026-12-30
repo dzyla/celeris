@@ -1,5 +1,5 @@
-{"objects": [{"map": {"path": "figs/j031_map.mrc"}}, {"model": {"path": "figs/refined_in_031.pdb"}}]}
-volume #1 level 0.007356 style solid color #a9d8ea
+{"objects": [{"map": {"path": "figs/j033_map.mrc"}}, {"model": {"path": "figs/refined_in_033.pdb"}}]}
+volume #1 level 0.00734 style solid color #a9d8ea
 color #2:YRE #ff8c1a
 volume #1 color zone #2:YRE radius 7
 hide #2 cartoons

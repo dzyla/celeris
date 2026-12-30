@@ -5,6 +5,7 @@
 
 """Dashboard recovery on two hosts with a shared work directory."""
 import json
+import socket
 
 import pytest
 
@@ -19,7 +20,7 @@ def _quiet(monkeypatch):
 
 @pytest.mark.parametrize("legacy_host, restore", [("other-host", False), ("this-host", True), (None, False)])
 def test_legacy_recovery_only_restores_projects_from_this_host(tmp_path, monkeypatch, legacy_host, restore):
-    monkeypatch.setattr(webapp.socket, "gethostname", lambda: "this-host")
+    monkeypatch.setattr(socket, "gethostname", lambda: "this-host")
     p = Project(str(tmp_path / "project"))
     job = p.new_job("Class2D", {}, [], "waits")
     p.set_status(job, "queued")
@@ -37,7 +38,7 @@ def test_legacy_recovery_only_restores_projects_from_this_host(tmp_path, monkeyp
 
 def test_dashboard_recovery_files_coexist_on_a_shared_home(tmp_path, monkeypatch):
     for host in ("host-a", "host-b"):
-        monkeypatch.setattr(webapp.socket, "gethostname", lambda: host)
+        monkeypatch.setattr(socket, "gethostname", lambda: host)
         webapp.create(str(tmp_path), port=8765)
         webapp.stop_background()
 

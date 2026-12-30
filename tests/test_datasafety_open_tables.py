@@ -11,7 +11,9 @@ old ones read auto_th = 0.0, and the next re-flag with an automatic threshold (U
 the P(ice) limit only) kept every candidate scoring >= 0 on the old micrographs - and wrote those zeros into the
 table for good. The same held for `region` (old micrographs read P(ice) 0: every candidate dropped under a P(ice)
 limit). A missing float column reads NaN (integers and booleans 0 / False: tables._missing), in staged
-parts, in shards and after a flush merges them, and the re-flag takes the catalog's threshold of such a micrograph.
+parts, in shards and after a flush merges them; such a micrograph has no stored automatic threshold, and the re-flag
+keeps it by the job's own automatic rule (a blob's: the score histogram's mode) - never by the catalog's threshold,
+which may be a fixed one applied since (pickthreshold module docstring).
 Readers of such columns: Project.particles gives a row without its own CTF its micrograph's, pipeline.rethreshold
 reads NaN noise_ok as no floor and makes NaN region values (as pickthreshold.keep_for / reflag), and the pages' JSON
 sends NaN as null (Starlette refuses NaN). The tests failed on the code as it was reviewed. CPU only.
@@ -33,7 +35,8 @@ def _mic(rng, n=200):
                 local_mean=np.zeros(n, np.float32), inside=np.ones(n, np.float32))
 
 
-def test_an_old_micrograph_without_auto_th_keeps_its_automatic_threshold(tmp_path):
+def test_an_old_micrograph_without_auto_th_keeps_its_own_automatic_rule(tmp_path):
+    from celeris import picking as pk
     rng = np.random.default_rng(0)
     prj = Project(str(tmp_path / "P"))
     pick = prj.new_job("Pick", dict(threshold=None, diameter_a=150.0), [], "old")
@@ -52,13 +55,12 @@ def test_an_old_micrograph_without_auto_th_keeps_its_automatic_threshold(tmp_pat
                       threshold_history=[dict(threshold=None, min_ice=0.0, rev=0)])
     with pickthreshold.lock(prj.job(pick.id)):
         pickthreshold.reflag(prj, prj.job(pick.id))          # e.g. Undo back to "automatic"
-    z = prj.table(pick, "picks").read(["keep", "auto_th"], movies=[1])
-    n_keep = int(np.sum(z["keep"]))
-    assert np.array_equal(np.asarray(z["keep"], bool), keep_old), "micrograph 1 lost its automatic threshold"
-    assert np.allclose(z["auto_th"], 0.6), z["auto_th"][:3]          # (the catalog's threshold, written for good)
-    assert n_keep <= 2 * int(keep_old.sum()), \
-        f"micrograph 1 now keeps {n_keep} of {len(keep_old)} candidates (was {int(keep_old.sum())}): its missing " \
-        f"auto_th read as {float(z['auto_th'][0])}"
+    z = prj.table(pick, "picks").read(["keep", "auto_th", "score"], movies=[1])
+    sc = np.asarray(z["score"], np.float64)
+    rule = sc >= pk.auto_threshold(sc)                     # the blob's own automatic rule (keep_for)
+    assert np.isnan(z["auto_th"]).all(), z["auto_th"][:3]            # (missing reads NaN: never 0, never written)
+    assert np.array_equal(np.asarray(z["keep"], bool), rule), \
+        f"micrograph 1 keeps {int(np.sum(z['keep']))}, its automatic rule {int(rule.sum())}"
 
 
 def test_a_column_some_parts_lack_reads_nan_for_floats_and_zero_for_integers(tmp_path):

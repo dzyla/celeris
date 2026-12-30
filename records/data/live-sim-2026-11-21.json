@@ -1,0 +1,3066 @@
+{
+ "arguments": {
+  "case": "CB1-Gi EMPIAR-10288",
+  "root": "<private>",
+  "live": "<private>",
+  "scores": [
+   "<private>",
+   "<private>",
+   "<private>"
+  ]
+ },
+ "what": "a collection simulated by copying the movies into the watched folder at a constant pace (each written under a temporary name and renamed when complete), the Live page's defaults otherwise",
+ "revision": "branch live-sim: 49725305 at the start, its fixes deployed during the run",
+ "hardware": [
+  "0, NVIDIA RTX PRO 4000 Blackwell, 24467 MiB",
+  "1, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 97887 MiB",
+  "2, NVIDIA RTX PRO 4000 Blackwell, 24467 MiB",
+  "3, NVIDIA RTX PRO 4000 Blackwell, 24467 MiB"
+ ],
+ "gaps": [
+  {
+   "resumed_s": 8701,
+   "last_snapshot_s": 6799
+  }
+ ],
+ "config": {
+  "gain": "estimate",
+  "acquisition": {
+   "apix": 0.86,
+   "kv": 300.0,
+   "cs_mm": 2.7,
+   "amp_contrast": 0.1,
+   "dose_total": 50.0
+  },
+  "sym": "C1",
+  "diameter_a": 100.0,
+  "job_gpus": "all",
+  "post": [
+   "CtfRefine",
+   "Refine3D",
+   "Polish",
+   "Refine3D"
+  ]
+ },
+ "replay": {
+  "movies": 2756,
+  "per_min": 6.0,
+  "per_hour": 400.0,
+  "copy": "rename",
+  "first": 2,
+  "seconds": 26709
+ },
+ "movies_arrived": 2756,
+ "collection_s": 26692.4,
+ "collection_over_s": 27345,
+ "end": "nothing changed for 60.0 min after the replay ended",
+ "first_output_s": {
+  "import": 5.8,
+  "motion": 244.9,
+  "pick": 245.2,
+  "extract": 247.7,
+  "2D round": 395.9,
+  "selection": 406.8,
+  "ab initio map": 1461.6,
+  "refined map": 2259.2
+ },
+ "lag": {
+  "import": {
+   "n": 2756,
+   "median_s": 36.3,
+   "p90_s": 40.4,
+   "max_s": 1980.1
+  },
+  "motion": {
+   "n": 2755,
+   "median_s": 46.8,
+   "p90_s": 856.7,
+   "max_s": 4356.2
+  },
+  "pick": {
+   "n": 2750,
+   "median_s": 46.8,
+   "p90_s": 850.1,
+   "max_s": 4341.6
+  },
+  "extract": {
+   "n": 2750,
+   "median_s": 48.0,
+   "p90_s": 857.2,
+   "max_s": 4358.1
+  }
+ },
+ "lag_by_hour": {
+  "motion": {
+   "hour 1": {
+    "n": 401,
+    "median_s": 166.3,
+    "p90_s": 758.4,
+    "max_s": 1019.7
+   },
+   "hour 2": {
+    "n": 355,
+    "median_s": 54.0,
+    "p90_s": 4104.7,
+    "max_s": 4356.2
+   },
+   "hour 3": {
+    "n": 233,
+    "median_s": 957.4,
+    "p90_s": 1648.1,
+    "max_s": 1819.8
+   },
+   "hour 4": {
+    "n": 400,
+    "median_s": 42.3,
+    "p90_s": 810.7,
+    "max_s": 1109.9
+   },
+   "hour 5": {
+    "n": 400,
+    "median_s": 44.6,
+    "p90_s": 431.3,
+    "max_s": 748.0
+   },
+   "hour 6": {
+    "n": 400,
+    "median_s": 43.9,
+    "p90_s": 49.0,
+    "max_s": 53.8
+   },
+   "hour 7": {
+    "n": 400,
+    "median_s": 43.0,
+    "p90_s": 48.2,
+    "max_s": 54.8
+   },
+   "hour 8": {
+    "n": 166,
+    "median_s": 51.1,
+    "p90_s": 376.8,
+    "max_s": 500.8
+   }
+  },
+  "extract": {
+   "hour 1": {
+    "n": 401,
+    "median_s": 168.8,
+    "p90_s": 759.8,
+    "max_s": 1021.2
+   },
+   "hour 2": {
+    "n": 354,
+    "median_s": 55.5,
+    "p90_s": 4106.6,
+    "max_s": 4358.1
+   },
+   "hour 3": {
+    "n": 232,
+    "median_s": 954.1,
+    "p90_s": 1650.2,
+    "max_s": 1820.7
+   },
+   "hour 4": {
+    "n": 400,
+    "median_s": 43.3,
+    "p90_s": 811.5,
+    "max_s": 1111.5
+   },
+   "hour 5": {
+    "n": 399,
+    "median_s": 45.8,
+    "p90_s": 427.0,
+    "max_s": 748.8
+   },
+   "hour 6": {
+    "n": 400,
+    "median_s": 45.1,
+    "p90_s": 50.1,
+    "max_s": 54.5
+   },
+   "hour 7": {
+    "n": 398,
+    "median_s": 44.0,
+    "p90_s": 49.2,
+    "max_s": 56.1
+   },
+   "hour 8": {
+    "n": 166,
+    "median_s": 52.0,
+    "p90_s": 377.5,
+    "max_s": 501.6
+   }
+  }
+ },
+ "max_backlog": {
+  "motion": {
+   "max_movies": 701,
+   "at_s": 6317.4,
+   "collected": 703
+  },
+  "pick": {
+   "max_movies": 701,
+   "at_s": 6317.4,
+   "collected": 703
+  },
+  "extract": {
+   "max_movies": 702,
+   "at_s": 6317.4,
+   "collected": 703
+  }
+ },
+ "after_last_movie_s": {
+  "motion": 46.0,
+  "pick": 45.9,
+  "extract": 46.9
+ },
+ "remade": {
+  "motion": 1189,
+  "pick": 1187,
+  "extract": 1187
+ },
+ "class2d_rounds": [
+  {
+   "job": "Class2D #1",
+   "round": 1,
+   "particles": 20523,
+   "extracted": 20523,
+   "seconds": 48.3,
+   "t_s": 395.9,
+   "movies_collected": 45
+  },
+  {
+   "job": "Class2D #1",
+   "round": 2,
+   "particles": 31469,
+   "extracted": 31469,
+   "seconds": 38.2,
+   "t_s": 625.0,
+   "movies_collected": 71
+  },
+  {
+   "job": "Class2D #1",
+   "round": 3,
+   "particles": 42139,
+   "extracted": 42139,
+   "seconds": 41.7,
+   "t_s": 676.9,
+   "movies_collected": 77
+  },
+  {
+   "job": "Class2D #1",
+   "round": 4,
+   "particles": 53139,
+   "extracted": 53139,
+   "seconds": 45.5,
+   "t_s": 803.1,
+   "movies_collected": 90
+  },
+  {
+   "job": "Class2D #1",
+   "round": 5,
+   "particles": 58718,
+   "extracted": 58718,
+   "seconds": 55.4,
+   "t_s": 1159.7,
+   "movies_collected": 130
+  },
+  {
+   "job": "Class2D #1",
+   "round": 6,
+   "particles": 74651,
+   "extracted": 74651,
+   "seconds": 52.1,
+   "t_s": 1212.2,
+   "movies_collected": 136
+  },
+  {
+   "job": "Class2D #1",
+   "round": 7,
+   "particles": 85386,
+   "extracted": 85386,
+   "seconds": 55.0,
+   "t_s": 1267.6,
+   "movies_collected": 142
+  },
+  {
+   "job": "Class2D #1",
+   "round": 8,
+   "particles": 95677,
+   "extracted": 95677,
+   "seconds": 57.0,
+   "t_s": 1385.7,
+   "movies_collected": 155
+  },
+  {
+   "job": "Class2D #1",
+   "round": 9,
+   "particles": 105821,
+   "extracted": 105821,
+   "seconds": 67.9,
+   "t_s": 1534.4,
+   "movies_collected": 172
+  },
+  {
+   "job": "Class2D #1",
+   "round": 10,
+   "particles": 107873,
+   "extracted": 107873,
+   "seconds": 54.8,
+   "t_s": 2231.7,
+   "movies_collected": 249
+  },
+  {
+   "job": "Class2D #1",
+   "round": 11,
+   "particles": 121611,
+   "extracted": 121611,
+   "seconds": 60.0,
+   "t_s": 2292.2,
+   "movies_collected": 256
+  },
+  {
+   "job": "Class2D #1",
+   "round": 12,
+   "particles": 138608,
+   "extracted": 138608,
+   "seconds": 62.5,
+   "t_s": 2355.4,
+   "movies_collected": 263
+  },
+  {
+   "job": "Class2D #1",
+   "round": 13,
+   "particles": 154863,
+   "extracted": 154863,
+   "seconds": 66.9,
+   "t_s": 2423.0,
+   "movies_collected": 271
+  },
+  {
+   "job": "Class2D #1",
+   "round": 14,
+   "particles": 170367,
+   "extracted": 170367,
+   "seconds": 74.1,
+   "t_s": 2497.8,
+   "movies_collected": 279
+  },
+  {
+   "job": "Class2D #1",
+   "round": 15,
+   "particles": 183350,
+   "extracted": 183350,
+   "seconds": 73.9,
+   "t_s": 2572.5,
+   "movies_collected": 287
+  },
+  {
+   "job": "Class2D #1",
+   "round": 16,
+   "particles": 194198,
+   "extracted": 194198,
+   "seconds": 81.8,
+   "t_s": 2725.3,
+   "movies_collected": 304
+  },
+  {
+   "job": "Class2D #1",
+   "round": 17,
+   "particles": 204588,
+   "extracted": 204588,
+   "seconds": 76.9,
+   "t_s": 2863.1,
+   "movies_collected": 319
+  },
+  {
+   "job": "Class2D #1",
+   "round": 18,
+   "particles": 214839,
+   "extracted": 214839,
+   "seconds": 79.5,
+   "t_s": 3003.6,
+   "movies_collected": 335
+  },
+  {
+   "job": "Class2D #1",
+   "round": 19,
+   "particles": 216302,
+   "extracted": 216302,
+   "seconds": 75.9,
+   "t_s": 4074.5,
+   "movies_collected": 454
+  },
+  {
+   "job": "Class2D #1",
+   "round": 20,
+   "particles": 235816,
+   "extracted": 235816,
+   "seconds": 78.6,
+   "t_s": 4154.0,
+   "movies_collected": 463
+  },
+  {
+   "job": "Class2D #1",
+   "round": 21,
+   "particles": 258961,
+   "extracted": 258961,
+   "seconds": 88.7,
+   "t_s": 4243.7,
+   "movies_collected": 473
+  },
+  {
+   "job": "Class2D #1",
+   "round": 22,
+   "particles": 280865,
+   "extracted": 280865,
+   "seconds": 91.4,
+   "t_s": 4335.9,
+   "movies_collected": 483
+  },
+  {
+   "job": "Class2D #1",
+   "round": 23,
+   "particles": 303233,
+   "extracted": 303233,
+   "seconds": 92.4,
+   "t_s": 4429.6,
+   "movies_collected": 494
+  },
+  {
+   "job": "Class2D #1",
+   "round": 24,
+   "particles": 317730,
+   "extracted": 317730,
+   "seconds": 93.0,
+   "t_s": 4523.7,
+   "movies_collected": 504
+  },
+  {
+   "job": "Class2D #1",
+   "round": 25,
+   "particles": 327902,
+   "extracted": 327902,
+   "seconds": 97.1,
+   "t_s": 4681.9,
+   "movies_collected": 522
+  },
+  {
+   "job": "Class2D #1",
+   "round": 26,
+   "particles": 337922,
+   "extracted": 337922,
+   "seconds": 95.1,
+   "t_s": 4838.6,
+   "movies_collected": 539
+  },
+  {
+   "job": "Class2D #1",
+   "round": 27,
+   "particles": 348840,
+   "extracted": 348840,
+   "seconds": 96.3,
+   "t_s": 4996.2,
+   "movies_collected": 557
+  },
+  {
+   "job": "Class2D #1",
+   "round": 28,
+   "particles": 359388,
+   "extracted": 359388,
+   "seconds": 98.7,
+   "t_s": 5156.0,
+   "movies_collected": 574
+  },
+  {
+   "job": "Class2D #1",
+   "round": 29,
+   "particles": 369714,
+   "extracted": 369714,
+   "seconds": 101.0,
+   "t_s": 5328.3,
+   "movies_collected": 594
+  },
+  {
+   "job": "Class2D #1",
+   "round": 30,
+   "particles": 380116,
+   "extracted": 380116,
+   "seconds": 109.0,
+   "t_s": 5508.7,
+   "movies_collected": 614
+  },
+  {
+   "job": "Class2D #1",
+   "round": 31,
+   "particles": 390584,
+   "extracted": 390584,
+   "seconds": 109.3,
+   "t_s": 5689.3,
+   "movies_collected": 634
+  },
+  {
+   "job": "Class2D #1",
+   "round": 32,
+   "particles": 401194,
+   "extracted": 401194,
+   "seconds": 112.6,
+   "t_s": 5893.7,
+   "movies_collected": 656
+  },
+  {
+   "job": "Class2D #1",
+   "round": 33,
+   "particles": 411700,
+   "extracted": 411700,
+   "seconds": 108.4,
+   "t_s": 6043.6,
+   "movies_collected": 673
+  },
+  {
+   "job": "Class2D #1",
+   "round": 34,
+   "particles": 413179,
+   "extracted": 413179,
+   "seconds": 282.7,
+   "t_s": 10679.1,
+   "movies_collected": 976
+  },
+  {
+   "job": "Class2D #1",
+   "round": 35,
+   "particles": 492829,
+   "extracted": 492829,
+   "seconds": 307.5,
+   "t_s": 10988.0,
+   "movies_collected": 1011
+  },
+  {
+   "job": "Class2D #1",
+   "round": 36,
+   "particles": 564543,
+   "extracted": 564543,
+   "seconds": 363.8,
+   "t_s": 11663.1,
+   "movies_collected": 1086
+  },
+  {
+   "job": "Class2D #1",
+   "round": 37,
+   "particles": 578739,
+   "extracted": 578739,
+   "seconds": 348.5,
+   "t_s": 12013.1,
+   "movies_collected": 1124
+  },
+  {
+   "job": "Class2D #1",
+   "round": 38,
+   "particles": 590935,
+   "extracted": 590935,
+   "seconds": 354.8,
+   "t_s": 12369.7,
+   "movies_collected": 1164
+  },
+  {
+   "job": "Class2D #1",
+   "round": 39,
+   "particles": 603954,
+   "extracted": 603954,
+   "seconds": 357.8,
+   "t_s": 12729.2,
+   "movies_collected": 1204
+  },
+  {
+   "job": "Class2D #1",
+   "round": 40,
+   "particles": 618515,
+   "extracted": 618515,
+   "seconds": 366.8,
+   "t_s": 13097.9,
+   "movies_collected": 1245
+  },
+  {
+   "job": "Class2D #1",
+   "round": 41,
+   "particles": 634331,
+   "extracted": 634331,
+   "seconds": 372.8,
+   "t_s": 13472.5,
+   "movies_collected": 1287
+  },
+  {
+   "job": "Class2D #1",
+   "round": 42,
+   "particles": 650801,
+   "extracted": 650801,
+   "seconds": 401.2,
+   "t_s": 13875.4,
+   "movies_collected": 1331
+  },
+  {
+   "job": "Class2D #1",
+   "round": 43,
+   "particles": 666815,
+   "extracted": 666815,
+   "seconds": 392.4,
+   "t_s": 14269.8,
+   "movies_collected": 1375
+  },
+  {
+   "job": "Class2D #1",
+   "round": 44,
+   "particles": 667535,
+   "extracted": 667535,
+   "seconds": 407.1,
+   "t_s": 15461.5,
+   "movies_collected": 1508
+  },
+  {
+   "job": "Class2D #1",
+   "round": 45,
+   "particles": 729220,
+   "extracted": 729220,
+   "seconds": 421.9,
+   "t_s": 15885.3,
+   "movies_collected": 1555
+  },
+  {
+   "job": "Class2D #1",
+   "round": 46,
+   "particles": 743756,
+   "extracted": 743756,
+   "seconds": 436.5,
+   "t_s": 16324.7,
+   "movies_collected": 1604
+  },
+  {
+   "job": "Class2D #1",
+   "round": 47,
+   "particles": 765781,
+   "extracted": 765781,
+   "seconds": 434.2,
+   "t_s": 16760.8,
+   "movies_collected": 1652
+  },
+  {
+   "job": "Class2D #1",
+   "round": 48,
+   "particles": 785927,
+   "extracted": 785927,
+   "seconds": 457.9,
+   "t_s": 17221.0,
+   "movies_collected": 1703
+  },
+  {
+   "job": "Class2D #1",
+   "round": 49,
+   "particles": 807494,
+   "extracted": 807494,
+   "seconds": 447.4,
+   "t_s": 17670.5,
+   "movies_collected": 1753
+  },
+  {
+   "job": "Class2D #1",
+   "round": 50,
+   "particles": 825700,
+   "extracted": 825700,
+   "seconds": 467.4,
+   "t_s": 18140.2,
+   "movies_collected": 1805
+  },
+  {
+   "job": "Class2D #1",
+   "round": 51,
+   "particles": 849860,
+   "extracted": 849860,
+   "seconds": 527.3,
+   "t_s": 18670.2,
+   "movies_collected": 1864
+  },
+  {
+   "job": "Class2D #1",
+   "round": 52,
+   "particles": 872843,
+   "extracted": 872843,
+   "seconds": 482.1,
+   "t_s": 19154.6,
+   "movies_collected": 1918
+  },
+  {
+   "job": "Class2D #1",
+   "round": 53,
+   "particles": 893474,
+   "extracted": 893474,
+   "seconds": 522.4,
+   "t_s": 19679.2,
+   "movies_collected": 1976
+  },
+  {
+   "job": "Class2D #1",
+   "round": 54,
+   "particles": 917633,
+   "extracted": 917633,
+   "seconds": 537.1,
+   "t_s": 20219.0,
+   "movies_collected": 2036
+  },
+  {
+   "job": "Class2D #1",
+   "round": 55,
+   "particles": 940830,
+   "extracted": 940830,
+   "seconds": 511.7,
+   "t_s": 20733.9,
+   "movies_collected": 2093
+  },
+  {
+   "job": "Class2D #1",
+   "round": 56,
+   "particles": 964805,
+   "extracted": 964805,
+   "seconds": 533.5,
+   "t_s": 21269.7,
+   "movies_collected": 2153
+  },
+  {
+   "job": "Class2D #1",
+   "round": 57,
+   "particles": 988755,
+   "extracted": 988755,
+   "seconds": 534.9,
+   "t_s": 21807.4,
+   "movies_collected": 2213
+  },
+  {
+   "job": "Class2D #1",
+   "round": 58,
+   "particles": 1013408,
+   "extracted": 1013408,
+   "seconds": 549.6,
+   "t_s": 22359.5,
+   "movies_collected": 2274
+  },
+  {
+   "job": "Class2D #1",
+   "round": 59,
+   "particles": 1040342,
+   "extracted": 1040342,
+   "seconds": 546.8,
+   "t_s": 22909.1,
+   "movies_collected": 2335
+  },
+  {
+   "job": "Class2D #1",
+   "round": 60,
+   "particles": 1064237,
+   "extracted": 1064237,
+   "seconds": 574.9,
+   "t_s": 23486.4,
+   "movies_collected": 2399
+  },
+  {
+   "job": "Class2D #1",
+   "round": 61,
+   "particles": 1087351,
+   "extracted": 1087351,
+   "seconds": 577.2,
+   "t_s": 24066.6,
+   "movies_collected": 2464
+  },
+  {
+   "job": "Class2D #1",
+   "round": 62,
+   "particles": 1110695,
+   "extracted": 1110695,
+   "seconds": 636.1,
+   "t_s": 24705.5,
+   "movies_collected": 2535
+  },
+  {
+   "job": "Class2D #1",
+   "round": 63,
+   "particles": 1133723,
+   "extracted": 1133723,
+   "seconds": 686.4,
+   "t_s": 25395.0,
+   "movies_collected": 2611
+  },
+  {
+   "job": "Class2D #1",
+   "round": 64,
+   "particles": 1162494,
+   "extracted": 1162494,
+   "seconds": 615.6,
+   "t_s": 26013.7,
+   "movies_collected": 2680
+  },
+  {
+   "job": "Class2D #1",
+   "round": 65,
+   "particles": 1185421,
+   "extracted": 1185421,
+   "seconds": 706.1,
+   "t_s": 26723.3,
+   "movies_collected": 2756
+  },
+  {
+   "job": "Class2D #1",
+   "round": 66,
+   "particles": 1207492,
+   "extracted": 1207492,
+   "seconds": 646.0,
+   "t_s": 27373.0,
+   "movies_collected": 2756
+  },
+  {
+   "job": "Class2D #1",
+   "round": 67,
+   "particles": 1208008,
+   "extracted": 1208008,
+   "seconds": 631.7,
+   "t_s": 28007.7,
+   "movies_collected": 2756
+  }
+ ],
+ "selections": [
+  {
+   "job": "Select #1",
+   "t_s": 406.8,
+   "movies_collected": 47,
+   "round": 1,
+   "mode": null,
+   "rule": null,
+   "particles": 11821,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #2",
+   "t_s": 632.5,
+   "movies_collected": 72,
+   "round": 2,
+   "mode": null,
+   "rule": null,
+   "particles": 23389,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #3",
+   "t_s": 684.7,
+   "movies_collected": 77,
+   "round": 3,
+   "mode": null,
+   "rule": null,
+   "particles": 31536,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #4",
+   "t_s": 808.8,
+   "movies_collected": 91,
+   "round": 4,
+   "mode": null,
+   "rule": null,
+   "particles": 38709,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #5",
+   "t_s": 1167.4,
+   "movies_collected": 131,
+   "round": 5,
+   "mode": null,
+   "rule": null,
+   "particles": 44513,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #6",
+   "t_s": 1221.8,
+   "movies_collected": 137,
+   "round": 6,
+   "mode": null,
+   "rule": null,
+   "particles": 55036,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #7",
+   "t_s": 1273.4,
+   "movies_collected": 143,
+   "round": 7,
+   "mode": null,
+   "rule": null,
+   "particles": 61389,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #8",
+   "t_s": 1396.3,
+   "movies_collected": 157,
+   "round": 8,
+   "mode": null,
+   "rule": null,
+   "particles": 71434,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #9",
+   "t_s": 1539.6,
+   "movies_collected": 173,
+   "round": 9,
+   "mode": null,
+   "rule": null,
+   "particles": 76887,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #10",
+   "t_s": 2239.8,
+   "movies_collected": 250,
+   "round": 10,
+   "mode": null,
+   "rule": null,
+   "particles": 78693,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #11",
+   "t_s": 2302.9,
+   "movies_collected": 257,
+   "round": 11,
+   "mode": null,
+   "rule": null,
+   "particles": 90482,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #12",
+   "t_s": 2365.8,
+   "movies_collected": 264,
+   "round": 12,
+   "mode": null,
+   "rule": null,
+   "particles": 98896,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #13",
+   "t_s": 2429.5,
+   "movies_collected": 271,
+   "round": 13,
+   "mode": null,
+   "rule": null,
+   "particles": 125753,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #14",
+   "t_s": 2502.6,
+   "movies_collected": 280,
+   "round": 14,
+   "mode": null,
+   "rule": null,
+   "particles": 139989,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #15",
+   "t_s": 2575.8,
+   "movies_collected": 288,
+   "round": 15,
+   "mode": null,
+   "rule": null,
+   "particles": 146304,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #16",
+   "t_s": 2730.7,
+   "movies_collected": 305,
+   "round": 16,
+   "mode": null,
+   "rule": null,
+   "particles": 157020,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #17",
+   "t_s": 2866.2,
+   "movies_collected": 320,
+   "round": 17,
+   "mode": null,
+   "rule": null,
+   "particles": 171993,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #18",
+   "t_s": 3010.5,
+   "movies_collected": 336,
+   "round": 18,
+   "mode": null,
+   "rule": null,
+   "particles": 190024,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #19",
+   "t_s": 4084.0,
+   "movies_collected": 455,
+   "round": 19,
+   "mode": null,
+   "rule": null,
+   "particles": 188891,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #20",
+   "t_s": 4159.8,
+   "movies_collected": 464,
+   "round": 20,
+   "mode": null,
+   "rule": null,
+   "particles": 188419,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #21",
+   "t_s": 4254.8,
+   "movies_collected": 474,
+   "round": 21,
+   "mode": null,
+   "rule": null,
+   "particles": 202407,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #22",
+   "t_s": 4337.8,
+   "movies_collected": 483,
+   "round": 22,
+   "mode": null,
+   "rule": null,
+   "particles": 231573,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #23",
+   "t_s": 4432.4,
+   "movies_collected": 494,
+   "round": 23,
+   "mode": null,
+   "rule": null,
+   "particles": 270421,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #24",
+   "t_s": 4525.9,
+   "movies_collected": 504,
+   "round": 24,
+   "mode": null,
+   "rule": null,
+   "particles": 259471,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #25",
+   "t_s": 4690.6,
+   "movies_collected": 523,
+   "round": 25,
+   "mode": null,
+   "rule": null,
+   "particles": 285591,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #26",
+   "t_s": 4845.0,
+   "movies_collected": 540,
+   "round": 26,
+   "mode": null,
+   "rule": null,
+   "particles": 291561,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #27",
+   "t_s": 4999.5,
+   "movies_collected": 557,
+   "round": 27,
+   "mode": null,
+   "rule": null,
+   "particles": 301534,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #28",
+   "t_s": 5164.8,
+   "movies_collected": 575,
+   "round": 28,
+   "mode": null,
+   "rule": null,
+   "particles": 329573,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #29",
+   "t_s": 5330.0,
+   "movies_collected": 594,
+   "round": 29,
+   "mode": null,
+   "rule": null,
+   "particles": 324593,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #30",
+   "t_s": 5515.1,
+   "movies_collected": 614,
+   "round": 30,
+   "mode": null,
+   "rule": null,
+   "particles": 328420,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #31",
+   "t_s": 5700.5,
+   "movies_collected": 635,
+   "round": 31,
+   "mode": null,
+   "rule": null,
+   "particles": 363742,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #32",
+   "t_s": 5896.2,
+   "movies_collected": 657,
+   "round": 32,
+   "mode": null,
+   "rule": null,
+   "particles": 377144,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #33",
+   "t_s": 6051.3,
+   "movies_collected": 674,
+   "round": 33,
+   "mode": null,
+   "rule": null,
+   "particles": 398933,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #34",
+   "t_s": 10688.1,
+   "movies_collected": 977,
+   "round": 34,
+   "mode": null,
+   "rule": null,
+   "particles": 368964,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #35",
+   "t_s": 10996.9,
+   "movies_collected": 1012,
+   "round": 35,
+   "mode": null,
+   "rule": null,
+   "particles": 459876,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #36",
+   "t_s": 11665.0,
+   "movies_collected": 1086,
+   "round": 36,
+   "mode": null,
+   "rule": null,
+   "particles": 551439,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #37",
+   "t_s": 12023.7,
+   "movies_collected": 1126,
+   "round": 37,
+   "mode": null,
+   "rule": null,
+   "particles": 535932,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #38",
+   "t_s": 12373.5,
+   "movies_collected": 1165,
+   "round": 38,
+   "mode": null,
+   "rule": null,
+   "particles": 565982,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #39",
+   "t_s": 12731.4,
+   "movies_collected": 1204,
+   "round": 39,
+   "mode": null,
+   "rule": null,
+   "particles": 578298,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #40",
+   "t_s": 13100.8,
+   "movies_collected": 1245,
+   "round": 40,
+   "mode": null,
+   "rule": null,
+   "particles": 581228,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #41",
+   "t_s": 13480.1,
+   "movies_collected": 1287,
+   "round": 41,
+   "mode": null,
+   "rule": null,
+   "particles": 622166,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #42",
+   "t_s": 13882.9,
+   "movies_collected": 1332,
+   "round": 42,
+   "mode": null,
+   "rule": null,
+   "particles": 613406,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #43",
+   "t_s": 14275.7,
+   "movies_collected": 1376,
+   "round": 43,
+   "mode": null,
+   "rule": null,
+   "particles": 661455,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #44",
+   "t_s": 15471.3,
+   "movies_collected": 1509,
+   "round": 44,
+   "mode": null,
+   "rule": null,
+   "particles": 636987,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #45",
+   "t_s": 15892.7,
+   "movies_collected": 1556,
+   "round": 45,
+   "mode": null,
+   "rule": null,
+   "particles": 709779,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #46",
+   "t_s": 16335.1,
+   "movies_collected": 1605,
+   "round": 46,
+   "mode": null,
+   "rule": null,
+   "particles": 705411,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #47",
+   "t_s": 16766.9,
+   "movies_collected": 1653,
+   "round": 47,
+   "mode": null,
+   "rule": null,
+   "particles": 738782,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #48",
+   "t_s": 17229.9,
+   "movies_collected": 1704,
+   "round": 48,
+   "mode": null,
+   "rule": null,
+   "particles": 763268,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #49",
+   "t_s": 17682.0,
+   "movies_collected": 1754,
+   "round": 49,
+   "mode": null,
+   "rule": null,
+   "particles": 804287,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #50",
+   "t_s": 18146.0,
+   "movies_collected": 1806,
+   "round": 50,
+   "mode": null,
+   "rule": null,
+   "particles": 819604,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #51",
+   "t_s": 18680.3,
+   "movies_collected": 1865,
+   "round": 51,
+   "mode": null,
+   "rule": null,
+   "particles": 826817,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #52",
+   "t_s": 19165.8,
+   "movies_collected": 1919,
+   "round": 52,
+   "mode": null,
+   "rule": null,
+   "particles": 825082,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #53",
+   "t_s": 19691.4,
+   "movies_collected": 1978,
+   "round": 53,
+   "mode": null,
+   "rule": null,
+   "particles": 844296,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #54",
+   "t_s": 20229.6,
+   "movies_collected": 2037,
+   "round": 54,
+   "mode": null,
+   "rule": null,
+   "particles": 846994,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #55",
+   "t_s": 20745.8,
+   "movies_collected": 2095,
+   "round": 55,
+   "mode": null,
+   "rule": null,
+   "particles": 918361,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #56",
+   "t_s": 21280.7,
+   "movies_collected": 2154,
+   "round": 56,
+   "mode": null,
+   "rule": null,
+   "particles": 950403,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #57",
+   "t_s": 21815.2,
+   "movies_collected": 2214,
+   "round": 57,
+   "mode": null,
+   "rule": null,
+   "particles": 974888,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #58",
+   "t_s": 22369.2,
+   "movies_collected": 2275,
+   "round": 58,
+   "mode": null,
+   "rule": null,
+   "particles": 970250,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #59",
+   "t_s": 22914.6,
+   "movies_collected": 2336,
+   "round": 59,
+   "mode": null,
+   "rule": null,
+   "particles": 1007022,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #60",
+   "t_s": 23491.1,
+   "movies_collected": 2400,
+   "round": 60,
+   "mode": null,
+   "rule": null,
+   "particles": 1056499,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #61",
+   "t_s": 24077.7,
+   "movies_collected": 2465,
+   "round": 61,
+   "mode": null,
+   "rule": null,
+   "particles": 1050623,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #62",
+   "t_s": 24717.1,
+   "movies_collected": 2536,
+   "round": 62,
+   "mode": null,
+   "rule": null,
+   "particles": 1101863,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #63",
+   "t_s": 25407.0,
+   "movies_collected": 2613,
+   "round": 63,
+   "mode": null,
+   "rule": null,
+   "particles": 1116039,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #64",
+   "t_s": 26019.4,
+   "movies_collected": 2681,
+   "round": 64,
+   "mode": null,
+   "rule": null,
+   "particles": 1141164,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #65",
+   "t_s": 26731.8,
+   "movies_collected": 2756,
+   "round": 65,
+   "mode": null,
+   "rule": null,
+   "particles": 1175728,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #66",
+   "t_s": 27383.8,
+   "movies_collected": 2756,
+   "round": 66,
+   "mode": null,
+   "rule": null,
+   "particles": 1202887,
+   "classes_kept": null
+  },
+  {
+   "job": "Select #67",
+   "t_s": 28015.9,
+   "movies_collected": 2756,
+   "round": 67,
+   "mode": null,
+   "rule": null,
+   "particles": 1191390,
+   "classes_kept": null
+  }
+ ],
+ "ab_initio": [
+  {
+   "job": "InitialModel #1",
+   "status": "finished",
+   "t_s": 1461.6,
+   "movies_collected": 164,
+   "seconds": 134.8,
+   "particles": 54320,
+   "resolution_a": 5.95
+  },
+  {
+   "job": "InitialModel #2",
+   "status": "finished",
+   "t_s": 26933.9,
+   "movies_collected": 2756,
+   "seconds": 171.3,
+   "particles": 99895,
+   "resolution_a": 7.74
+  }
+ ],
+ "refine_rounds": [
+  {
+   "job": "Refine3D #1",
+   "round": 1,
+   "particles": 70974,
+   "resolution_a": 3.78,
+   "seconds": 608.2,
+   "t_s": 2259.2,
+   "movies_collected": 252,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 2,
+   "particles": 90425,
+   "resolution_a": 3.6,
+   "seconds": 1019.0,
+   "t_s": 3328.6,
+   "movies_collected": 371,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 3,
+   "particles": 334,
+   "resolution_a": 9.38,
+   "seconds": 52.2,
+   "t_s": 3381.2,
+   "movies_collected": 377,
+   "worse": true
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 4,
+   "particles": 231476,
+   "resolution_a": 3.44,
+   "seconds": 1698.7,
+   "t_s": 6042.8,
+   "movies_collected": 673,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 5,
+   "particles": 2610,
+   "resolution_a": 8.6,
+   "seconds": 77.4,
+   "t_s": 9535.3,
+   "movies_collected": 849,
+   "worse": true
+  },
+  {
+   "job": "Refine3D #1",
+   "round": 6,
+   "particles": 565740,
+   "resolution_a": 3.19,
+   "seconds": 4491.7,
+   "t_s": 18199.6,
+   "movies_collected": 1812,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #3",
+   "round": 1,
+   "particles": 1173415,
+   "resolution_a": 2.95,
+   "seconds": 19393.1,
+   "t_s": 46331.8,
+   "movies_collected": 2756,
+   "worse": false
+  },
+  {
+   "job": "Refine3D #3",
+   "round": 2,
+   "particles": 1150442,
+   "resolution_a": 2.98,
+   "seconds": 8811.0,
+   "t_s": 55145.6,
+   "movies_collected": 2756,
+   "worse": true
+  }
+ ],
+ "refinements": {
+  "Refine3D #1": {
+   "resolution_a": 3.19,
+   "resolution_interp_a": 3.183,
+   "resolution_unmasked_a": 3.87,
+   "resolution_tight_a": 3.192,
+   "resolution_loose_a": 3.402,
+   "resolution_spherical_a": 3.6,
+   "particles": 565740,
+   "box": 360,
+   "apix": 0.86,
+   "warnings": [],
+   "status": "failed",
+   "seconds": 1510.3
+  },
+  "Refine3D #2": {
+   "status": "failed",
+   "seconds": null
+  },
+  "Refine3D #3": {
+   "resolution_a": 2.95,
+   "resolution_interp_a": 2.946,
+   "resolution_unmasked_a": 3.44,
+   "resolution_tight_a": 2.949,
+   "resolution_loose_a": 3.096,
+   "resolution_spherical_a": 3.259,
+   "particles": 1173415,
+   "box": 360,
+   "apix": 0.86,
+   "warnings": [
+    "anisotropic resolution (sphericity 0.86, cFAR 0.05; isotropic half maps at these shells read 0.99 / 0.89): 7.8 A along the worst direction vs 2.7 A along the best, the cones' FSC 24.1 x as spread as noise alone makes it - preferred orientation"
+   ],
+   "status": "finished",
+   "seconds": 28218.1
+  }
+ },
+ "jobs": [
+  {
+   "job": "Import #1",
+   "status": "finished",
+   "made_s": 5.8,
+   "ended_s": 26728.7,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "MotionCtf #1",
+   "status": "finished",
+   "made_s": 5.9,
+   "ended_s": 27371.6,
+   "seconds": 17907.7,
+   "retries": 8,
+   "warnings": [
+    "the CTF fit failed on 4 of 2755 micrographs (no Thon rings agree with it, or its defocus is at a bound of the search range) - widen or move the fit band (ctf_res_lo_a / ctf_res_hi_a) and the defocus range to where the rings are, or use ctf none if there are none",
+    "the detector's fixed pattern changed during the session (frames 3710x3838 px) between CB1__00814_Feb19_13.28.46 and CB1__00828_Feb19_14.21.29 - a re-gain or a detector change: one gain is estimated for each segment (gain card)"
+   ],
+   "error": null
+  },
+  {
+   "job": "Pick #1",
+   "status": "finished",
+   "made_s": 5.9,
+   "ended_s": 27371.6,
+   "seconds": 17915.8,
+   "retries": 8,
+   "warnings": [
+    "<job> of 2750 micrographs have no candidate above the highest peak of 4 phase-randomised copies of themselves, so their picks are not told from noise (e.g. CB1__00005_Feb18_23.34.19, CB1__00011_Feb18_23.45.12, CB1__00012_Feb18_23.48.46): look at them - an empty hole, carbon or a contaminated edge - "
+   ],
+   "error": null
+  },
+  {
+   "job": "Extract #1",
+   "status": "finished",
+   "made_s": 5.9,
+   "ended_s": 27371.6,
+   "seconds": 17917.9,
+   "retries": 8,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Curate #1",
+   "status": "finished",
+   "made_s": 18.8,
+   "ended_s": 26742.0,
+   "seconds": null,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Class2D #1",
+   "status": "finished",
+   "made_s": 344.5,
+   "ended_s": 28008.2,
+   "seconds": 16712.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #1",
+   "status": "finished",
+   "made_s": 405.5,
+   "ended_s": 406.8,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #2",
+   "status": "finished",
+   "made_s": 631.3,
+   "ended_s": 632.5,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #3",
+   "status": "finished",
+   "made_s": 683.2,
+   "ended_s": 684.7,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #4",
+   "status": "finished",
+   "made_s": 807.3,
+   "ended_s": 808.8,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #5",
+   "status": "finished",
+   "made_s": 1166.2,
+   "ended_s": 1167.4,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #6",
+   "status": "finished",
+   "made_s": 1220.4,
+   "ended_s": 1221.8,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "InitialModel #1",
+   "status": "finished",
+   "made_s": 1221.9,
+   "ended_s": 1461.6,
+   "seconds": 134.8,
+   "retries": null,
+   "warnings": [
+    "directional FSC not measured: too few independent Fourier samples per cone (box <job>, the mask keeps 2.9% of it) - 0% of the <job> cones hold enough independent samples near 6.2 A, each cone's FSC there is noise of +-0.11: no cFAR, sphericity or per-cone resolution",
+    "anisotropic resolution (its size not measured): the cones' FSC in 12.4 - 6.2 A is 5.6 x as spread as noise alone makes it, weakest along (0.32, -0.55, 0.77) - preferred orientation likely"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #7",
+   "status": "finished",
+   "made_s": 1272.1,
+   "ended_s": 1273.4,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #8",
+   "status": "finished",
+   "made_s": 1395.0,
+   "ended_s": 1396.3,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Refine3D #1",
+   "status": "failed",
+   "made_s": 1467.8,
+   "ended_s": 19910.0,
+   "seconds": 1510.3,
+   "retries": null,
+   "warnings": [],
+   "error": "the job's process ended (exit code -9): [3d] membrane / flexible particle check: 1.9 % of the solvent mask held density without signal at 5.4 A (iteration 2; below the 20 % threshold) | [3d] local regularisation: local resolution in the mask 5.3 / 7.5 / 10.5 A (5 / 50 / 95 %), 41% at the global reso"
+  },
+  {
+   "job": "Select #9",
+   "status": "finished",
+   "made_s": 1538.2,
+   "ended_s": 1539.6,
+   "seconds": 0.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #10",
+   "status": "finished",
+   "made_s": 2238.2,
+   "ended_s": 2239.8,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #11",
+   "status": "finished",
+   "made_s": 2301.5,
+   "ended_s": 2302.9,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #12",
+   "status": "finished",
+   "made_s": 2364.1,
+   "ended_s": 2365.8,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #13",
+   "status": "finished",
+   "made_s": 2428.0,
+   "ended_s": 2429.5,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #14",
+   "status": "finished",
+   "made_s": 2501.1,
+   "ended_s": 2502.6,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #15",
+   "status": "finished",
+   "made_s": 2574.4,
+   "ended_s": 2575.8,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #16",
+   "status": "finished",
+   "made_s": 2729.6,
+   "ended_s": 2730.7,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #17",
+   "status": "finished",
+   "made_s": 2864.9,
+   "ended_s": 2866.2,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #18",
+   "status": "finished",
+   "made_s": 3009.1,
+   "ended_s": 3010.5,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #19",
+   "status": "finished",
+   "made_s": 4082.2,
+   "ended_s": 4084.0,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #20",
+   "status": "finished",
+   "made_s": 4158.2,
+   "ended_s": 4159.8,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #21",
+   "status": "finished",
+   "made_s": 4253.2,
+   "ended_s": 4254.8,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #22",
+   "status": "finished",
+   "made_s": 4336.3,
+   "ended_s": 4337.8,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #23",
+   "status": "finished",
+   "made_s": 4430.9,
+   "ended_s": 4432.4,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #24",
+   "status": "finished",
+   "made_s": 4524.6,
+   "ended_s": 4525.9,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #25",
+   "status": "finished",
+   "made_s": 4689.4,
+   "ended_s": 4690.6,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #26",
+   "status": "finished",
+   "made_s": 4843.7,
+   "ended_s": 4845.0,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #27",
+   "status": "finished",
+   "made_s": 4998.3,
+   "ended_s": 4999.5,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #28",
+   "status": "finished",
+   "made_s": 5163.7,
+   "ended_s": 5164.8,
+   "seconds": 0.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #29",
+   "status": "finished",
+   "made_s": 5328.7,
+   "ended_s": 5330.0,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #30",
+   "status": "finished",
+   "made_s": 5513.5,
+   "ended_s": 5515.1,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #31",
+   "status": "finished",
+   "made_s": 5699.1,
+   "ended_s": 5700.5,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #32",
+   "status": "finished",
+   "made_s": 5895.0,
+   "ended_s": 5896.2,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #33",
+   "status": "finished",
+   "made_s": 6049.7,
+   "ended_s": 6051.3,
+   "seconds": 0.4,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #34",
+   "status": "finished",
+   "made_s": 10686.6,
+   "ended_s": 10688.1,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #35",
+   "status": "finished",
+   "made_s": 10995.2,
+   "ended_s": 10996.9,
+   "seconds": 0.5,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #36",
+   "status": "finished",
+   "made_s": 11663.7,
+   "ended_s": 11665.0,
+   "seconds": 0.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #37",
+   "status": "finished",
+   "made_s": 12022.0,
+   "ended_s": 12023.7,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #38",
+   "status": "finished",
+   "made_s": 12371.9,
+   "ended_s": 12373.5,
+   "seconds": 0.5,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #39",
+   "status": "finished",
+   "made_s": 12730.3,
+   "ended_s": 12731.4,
+   "seconds": 0.3,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #40",
+   "status": "finished",
+   "made_s": 13099.1,
+   "ended_s": 13100.8,
+   "seconds": 0.6,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #41",
+   "status": "finished",
+   "made_s": 13478.4,
+   "ended_s": 13480.1,
+   "seconds": 0.5,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #42",
+   "status": "finished",
+   "made_s": 13881.2,
+   "ended_s": 13882.9,
+   "seconds": 0.5,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #43",
+   "status": "finished",
+   "made_s": 14274.1,
+   "ended_s": 14275.7,
+   "seconds": 0.5,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #44",
+   "status": "finished",
+   "made_s": 15469.6,
+   "ended_s": 15471.3,
+   "seconds": 0.5,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #45",
+   "status": "finished",
+   "made_s": 15890.6,
+   "ended_s": 15892.7,
+   "seconds": 1.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #46",
+   "status": "finished",
+   "made_s": 16333.5,
+   "ended_s": 16335.1,
+   "seconds": 0.8,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #47",
+   "status": "finished",
+   "made_s": 16765.0,
+   "ended_s": 16766.9,
+   "seconds": 0.7,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #48",
+   "status": "finished",
+   "made_s": 17228.2,
+   "ended_s": 17229.9,
+   "seconds": 0.6,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #49",
+   "status": "finished",
+   "made_s": 17680.2,
+   "ended_s": 17682.0,
+   "seconds": 1.0,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #50",
+   "status": "finished",
+   "made_s": 18143.9,
+   "ended_s": 18146.0,
+   "seconds": 1.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #51",
+   "status": "finished",
+   "made_s": 18678.4,
+   "ended_s": 18680.3,
+   "seconds": 0.8,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #52",
+   "status": "finished",
+   "made_s": 19164.3,
+   "ended_s": 19165.8,
+   "seconds": 0.8,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #53",
+   "status": "finished",
+   "made_s": 19689.4,
+   "ended_s": 19691.4,
+   "seconds": 1.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Refine3D #2",
+   "status": "failed",
+   "made_s": 19917.7,
+   "ended_s": 26762.3,
+   "seconds": null,
+   "retries": null,
+   "warnings": [],
+   "error": "the process ended without finishing (crashed or killed)"
+  },
+  {
+   "job": "Select #54",
+   "status": "finished",
+   "made_s": 20227.8,
+   "ended_s": 20229.6,
+   "seconds": 0.9,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #55",
+   "status": "finished",
+   "made_s": 20744.3,
+   "ended_s": 20745.8,
+   "seconds": 0.7,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #56",
+   "status": "finished",
+   "made_s": 21278.8,
+   "ended_s": 21280.7,
+   "seconds": 0.9,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #57",
+   "status": "finished",
+   "made_s": 21813.4,
+   "ended_s": 21815.2,
+   "seconds": 1.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #58",
+   "status": "finished",
+   "made_s": 22367.5,
+   "ended_s": 22369.2,
+   "seconds": 0.8,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #59",
+   "status": "finished",
+   "made_s": 22912.5,
+   "ended_s": 22914.6,
+   "seconds": 1.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #60",
+   "status": "finished",
+   "made_s": 23489.4,
+   "ended_s": 23491.1,
+   "seconds": 0.8,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #61",
+   "status": "finished",
+   "made_s": 24076.0,
+   "ended_s": 24077.7,
+   "seconds": 1.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #62",
+   "status": "finished",
+   "made_s": 24714.9,
+   "ended_s": 24717.1,
+   "seconds": 1.5,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #63",
+   "status": "finished",
+   "made_s": 25404.7,
+   "ended_s": 25407.0,
+   "seconds": 1.2,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #64",
+   "status": "finished",
+   "made_s": 26017.1,
+   "ended_s": 26019.4,
+   "seconds": 1.1,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #65",
+   "status": "finished",
+   "made_s": 26729.4,
+   "ended_s": 26731.8,
+   "seconds": 1.5,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "InitialModel #2",
+   "status": "finished",
+   "made_s": 26762.4,
+   "ended_s": 26933.9,
+   "seconds": 171.3,
+   "retries": null,
+   "warnings": [
+    "the tight-mask FSC (6.07 A) is much finer than the corrected one (7.74 A): the mask correlates the half maps by itself (too sharp an edge, or it cuts density) - a softer or larger mask is safer",
+    "the corrected FSC rises again past its 0.<job> crossing (5-shell mean 0.19 at 6.32 A): the half maps correlate there beyond what phase randomisation removes (a mask edge across density or a sharp one, or content both half maps were given): the resolution is read from the curve before the rise (fsc_g",
+    "directional FSC not measured: too few independent Fourier samples per cone (box <job>, the mask keeps 3.0% of it) - 0% of the <job> cones hold enough independent samples near 7.7 A, each cone's FSC there is noise of +-0.19: no cFAR, sphericity or per-cone resolution",
+    "anisotropic resolution (its size not measured): the cones' FSC in 15.5 - 7.7 A is 4.9 x as spread as noise alone makes it, weakest along (0.71, -0.41, 0.57) - preferred orientation likely"
+   ],
+   "error": null
+  },
+  {
+   "job": "Refine3D #3",
+   "status": "finished",
+   "made_s": 26935.5,
+   "ended_s": 55153.8,
+   "seconds": 28218.1,
+   "retries": null,
+   "warnings": [
+    "anisotropic resolution (sphericity 0.86, cFAR 0.05; isotropic half maps at these shells read 0.99 / 0.89): 7.8 A along the worst direction vs 2.7 A along the best, the cones' FSC 24.1 x as spread as noise alone makes it - preferred orientation"
+   ],
+   "error": null
+  },
+  {
+   "job": "Select #66",
+   "status": "finished",
+   "made_s": 27382.1,
+   "ended_s": 27383.8,
+   "seconds": 0.9,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  },
+  {
+   "job": "Select #67",
+   "status": "finished",
+   "made_s": 28014.4,
+   "ended_s": 28015.9,
+   "seconds": 0.9,
+   "retries": null,
+   "warnings": [],
+   "error": null
+  }
+ ],
+ "interventions": [
+  {
+   "stage": "pick",
+   "kind": "input",
+   "what": "particle diameter (the Pick job waits without it)",
+   "t_s": 7
+  },
+  {
+   "stage": "abinitio",
+   "kind": "input",
+   "what": "symmetry (stage settings: the user's choice)",
+   "t_s": 7
+  },
+  {
+   "stage": "refine",
+   "kind": "stall",
+   "what": "stall: running, but its log has not changed for 44 min",
+   "t_s": 9457
+  },
+  {
+   "stage": "class2d",
+   "kind": "stall",
+   "what": "stall: <job> failed: the job's process ended (exit code -9): [load] 277275 / 553143 particles (994s, 1713 MB / s) | [load] 331932 / 553143 particles (997s, 1729 MB / s) | [load] 387443 / 553143 particles (1000s, 1741 MB / s) | [it   3] align  19.1A rec  19.1A box  38 / 38 rot  27 (13.3deg) trans 7x7",
+   "t_s": 31646
+  },
+  {
+   "stage": "class2d",
+   "kind": "failure",
+   "what": "the job's process ended (exit code -9): [load] 277275 / 553143 particles (994s, 1713 MB / s) | [load] 331932 / 553143 particles (997s, 1729 MB / s) | [load] 387443 / 553143 particles (1000s, 1741 MB / s) | [it   3] align  19.1A rec  19.1A box  38 / 38 rot  27 (13.3deg) trans 7x7 n=  25000 | estRes  ",
+   "t_s": 11020
+  },
+  {
+   "stage": "refine",
+   "kind": "failure",
+   "what": "the job's process ended (exit code -9): [live 3D] round 6 on <job> (<job>,<job> particles), from its best round 4 | [dup] 3 duplicate particles left out (picked or aligned centres < 50 A apart on one micrograph; best fit kept) | [dup] <job> duplicate particles without a pose left out (p",
+   "t_s": 11050
+  },
+  {
+   "stage": "refine",
+   "kind": "stall",
+   "what": "stall: <job> failed 4 times in a row, not started again: the job's process ended (exit code -9): [3d] membrane / flexible particle check: 1.9 % of the solvent mask held density without signal at 5.4 A (iteration 2; below the 20 % threshold) | [3d] local regularisation: local resolution in t",
+   "t_s": 26739
+  },
+  {
+   "stage": "refine",
+   "kind": "stall",
+   "what": "stall: <job> failed 4 times in a row, not started again: the process ended without finishing (crashed or killed) (fix it, then \u25b6 to retry)",
+   "t_s": 31646
+  },
+  {
+   "stage": "refine",
+   "kind": "failure",
+   "what": "the process ended without finishing (crashed or killed)",
+   "t_s": 26770
+  },
+  {
+   "stage": "session",
+   "kind": "stall",
+   "what": "no change in any stage for 60.0 min",
+   "t_s": 31646
+  }
+ ],
+ "events": [
+  {
+   "t_s": 28015.9,
+   "text": "Refine: <job> - a new round on <job> (1,<job>,<job> particles)"
+  },
+  {
+   "t_s": 28015.9,
+   "text": "Select classes: 47 of 50 classes of <job> round 67 (1,<job>,<job> particles)"
+  },
+  {
+   "t_s": 27383.8,
+   "text": "Select classes: 48 of 50 classes of <job> round 66 (1,<job>,<job> particles)"
+  },
+  {
+   "t_s": 27371.6,
+   "text": "2D classes: the collection is over - <job> ends after a last round on what came last"
+  },
+  {
+   "t_s": 27331.1,
+   "text": "Import: no new movie for a while - the collection counts as over: each movie job ends once the job before it has finished and it has done everything"
+  },
+  {
+   "t_s": 26935.5,
+   "text": "Refine: <job> queued on 1,<job>,<job> particles - from <job>'s poses, the particles selected since searching first"
+  },
+  {
+   "t_s": 26935.5,
+   "text": "Refine: <job> is continuous - a new round of the same job each time the selection has grown x 1.2, from its best map and poses"
+  },
+  {
+   "t_s": 26762.5,
+   "text": "Refine: <job> failed - not started again"
+  },
+  {
+   "t_s": 26762.5,
+   "text": "Ab initio: <job> queued on 1,<job>,<job> particles"
+  },
+  {
+   "t_s": 26762.5,
+   "text": "Ab initio: <job> could not refine from <job>'s map - a new ab initio on <job>"
+  },
+  {
+   "t_s": 26731.8,
+   "text": "Select classes: 46 of 50 classes of <job> round 65 (1,<job>,<job> particles)"
+  },
+  {
+   "t_s": 26728.7,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26718.4,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26708.1,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26697.9,
+   "text": "Import: 2 new movies"
+  },
+  {
+   "t_s": 26687.7,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26677.4,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26667.1,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26656.7,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26646.5,
+   "text": "Import: 2 new movies"
+  },
+  {
+   "t_s": 26636.2,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26626.0,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26615.2,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26604.4,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26593.9,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26582.9,
+   "text": "Import: 2 new movies"
+  },
+  {
+   "t_s": 26571.8,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26561.6,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26551.4,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26541.0,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26530.2,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26520.0,
+   "text": "Import: 2 new movies"
+  },
+  {
+   "t_s": 26509.9,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26499.6,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26489.1,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26478.9,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26468.1,
+   "text": "Import: 2 new movies"
+  },
+  {
+   "t_s": 26457.1,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26446.2,
+   "text": "Import: 1 new movie"
+  },
+  {
+   "t_s": 26435.5,
+   "text": "Import: 2 new movies"
+  }
+ ],
+ "notes": [
+  "the harness snapshots end at 20:45 (it read the refinement global search as no change); later times from the catalog and job records",
+  "round 4 maps scored in a run with rounds 4 and 6 and the batch maps (its own common mask); the final map scored alone (its own mask, the model docked into it): it came from a second ab initio map and aligned to the batch map with score 0.39, so the joint run docked it wrongly"
+ ],
+ "scores": [
+  {
+   "maps": {
+    "batch Refine3D <job> (final)": {
+     "box": 360,
+     "apix": 0.8600000143051147,
+     "final_exact_zero_frac": 0.0,
+     "res_0143_a": 3.44,
+     "res_05_a": 4.128,
+     "res_unmasked_a": 4.128,
+     "b_auto": -49.3,
+     "res_0143_interp_a": 3.436,
+     "fsc_band_mean": 0.4482,
+     "cfar": 0.072,
+     "sphericity": 0.863,
+     "dock": {
+      "cc": 0.6522,
+      "seconds": 17.6
+     },
+     "map_model_masked_05_a": 3.6,
+     "map_model_05_a": 51.6,
+     "map_model_band_mean": 0.6318,
+     "map_model_common_mask_05_a": 51.6,
+     "map_model_band_mean_common_mask": 0.5957,
+     "dock_once": {
+      "map_model_masked_05_a": 3.6,
+      "map_model_05_a": 61.92,
+      "map_model_band_mean": 0.6281,
+      "map_model_common_mask_05_a": 51.6,
+      "map_model_band_mean_common_mask": 0.5918
+     }
+    },
+    "batch Refine3D <job> (first)": {
+     "box": 360,
+     "apix": 0.8600000143051147,
+     "align_angle_deg": 0.538,
+     "align_shift_a": [
+      -0.09,
+      0.17,
+      0.18
+     ],
+     "flipped": false,
+     "align_score": 0.8721,
+     "final_exact_zero_frac": 0.0,
+     "res_0143_a": 3.642,
+     "res_05_a": 7.371,
+     "res_unmasked_a": 4.241,
+     "b_auto": -43.2,
+     "res_0143_interp_a": 3.615,
+     "fsc_band_mean": 0.3485,
+     "cfar": 0.028,
+     "sphericity": 0.76,
+     "dock": {
+      "cc": 0.6412,
+      "seconds": 17.7
+     },
+     "map_model_masked_05_a": 3.92,
+     "map_model_05_a": 61.92,
+     "map_model_band_mean": 0.5505,
+     "map_model_common_mask_05_a": 51.6,
+     "map_model_band_mean_common_mask": 0.5096,
+     "dock_once": {
+      "map_model_masked_05_a": 3.92,
+      "map_model_05_a": 61.92,
+      "map_model_band_mean": 0.5429,
+      "map_model_common_mask_05_a": 51.6,
+      "map_model_band_mean_common_mask": 0.5025
+     }
+    },
+    "Live round 6": {
+     "box": 360,
+     "apix": 0.8600000143051147,
+     "align_angle_deg": 5.77,
+     "align_shift_a": [
+      1.9,
+      -0.65,
+      -0.26
+     ],
+     "flipped": false,
+     "align_score": 0.841,
+     "moved": "rotated (interpolated)",
+     "final_exact_zero_frac": 0.0498,
+     "res_0143_a": 3.225,
+     "res_05_a": 3.686,
+     "res_unmasked_a": 3.87,
+     "b_auto": -116.1,
+     "res_0143_interp_a": 3.206,
+     "fsc_band_mean": 0.6778,
+     "cfar": 0.327,
+     "sphericity": 0.979,
+     "dock": {
+      "cc": 0.7473,
+      "seconds": 17.6
+     },
+     "map_model_masked_05_a": 3.37,
+     "map_model_05_a": 51.6,
+     "map_model_band_mean": 0.7361,
+     "map_model_common_mask_05_a": 51.6,
+     "map_model_band_mean_common_mask": 0.7169,
+     "dock_once": {
+      "map_model_masked_05_a": 3.37,
+      "map_model_05_a": 51.6,
+      "map_model_band_mean": 0.7311,
+      "map_model_common_mask_05_a": 51.6,
+      "map_model_band_mean_common_mask": 0.712
+     }
+    },
+    "Live final (1,<job>,<job> particles)": {
+     "box": 360,
+     "apix": 0.8600000143051147,
+     "align_angle_deg": 18.595,
+     "align_shift_a": [
+      -3.82,
+      -5.34,
+      2.89
+     ],
+     "flipped": false,
+     "align_score": 0.3938,
+     "moved": "rotated (interpolated)",
+     "final_exact_zero_frac": 0.1421,
+     "res_0143_a": 2.949,
+     "res_05_a": 3.329,
+     "res_unmasked_a": 3.44,
+     "b_auto": -103.2,
+     "res_0143_interp_a": 2.944,
+     "fsc_band_mean": 0.7162,
+     "cfar": 0.042,
+     "sphericity": 0.884,
+     "dock": {
+      "cc": 0.1391,
+      "seconds": 18.3
+     },
+     "map_model_masked_05_a": 38.7,
+     "map_model_05_a": 154.8,
+     "map_model_band_mean": 0.0602,
+     "map_model_common_mask_05_a": 103.2,
+     "map_model_band_mean_common_mask": 0.0573,
+     "dock_once": {
+      "map_model_masked_05_a": 38.7,
+      "map_model_05_a": 103.2,
+      "map_model_band_mean": -0.0051,
+      "map_model_common_mask_05_a": 154.8,
+      "map_model_band_mean_common_mask": -0.0064
+     }
+    }
+   },
+   "started": "2026-11-22 00:52:05",
+   "hand_check": {
+    "cc": 0.8062,
+    "cc_other_hand": 0.2671615779399872,
+    "flipped": true
+   },
+   "mask": {
+    "volume_nm3": 913.7,
+    "fraction": 0.0308
+   },
+   "b_matched": -78.0,
+   "dock_once": {
+    "into": "mean of the matched-B sharpened maps",
+    "cc": 0.6958,
+    "res_a": 3.31
+   },
+   "finished": "2026-11-22 00:54:52"
+  },
+  {
+   "maps": {
+    "batch Refine3D <job> (final)": {
+     "box": 360,
+     "apix": 0.8600000143051147,
+     "final_exact_zero_frac": 0.0,
+     "res_0143_a": 3.44,
+     "res_05_a": 4.128,
+     "res_unmasked_a": 4.128,
+     "b_auto": -50.5,
+     "res_0143_interp_a": 3.417,
+     "fsc_band_mean": 0.4561,
+     "cfar": 0.07,
+     "sphericity": 0.86,
+     "dock": {
+      "cc": 0.6433,
+      "seconds": 17.4
+     },
+     "map_model_masked_05_a": 3.6,
+     "map_model_05_a": 51.6,
+     "map_model_band_mean": 0.6318,
+     "map_model_common_mask_05_a": 51.6,
+     "map_model_band_mean_common_mask": 0.6,
+     "dock_once": {
+      "map_model_masked_05_a": 3.6,
+      "map_model_05_a": 61.92,
+      "map_model_band_mean": 0.629,
+      "map_model_common_mask_05_a": 51.6,
+      "map_model_band_mean_common_mask": 0.5971
+     }
+    },
+    "batch Refine3D <job> (first)": {
+     "box": 360,
+     "apix": 0.8600000143051147,
+     "align_angle_deg": 0.538,
+     "align_shift_a": [
+      -0.09,
+      0.17,
+      0.18
+     ],
+     "flipped": false,
+     "align_score": 0.8721,
+     "final_exact_zero_frac": 0.0,
+     "res_0143_a": 3.6,
+     "res_05_a": 7.371,
+     "res_unmasked_a": 4.241,
+     "b_auto": -46.8,
+     "res_0143_interp_a": 3.571,
+     "fsc_band_mean": 0.3568,
+     "cfar": 0.028,
+     "sphericity": 0.743,
+     "dock": {
+      "cc": 0.6322,
+      "seconds": 17.6
+     },
+     "map_model_masked_05_a": 3.92,
+     "map_model_05_a": 61.92,
+     "map_model_band_mean": 0.5505,
+     "map_model_common_mask_05_a": 51.6,
+     "map_model_band_mean_common_mask": 0.5149,
+     "dock_once": {
+      "map_model_masked_05_a": 3.92,
+      "map_model_05_a": 61.92,
+      "map_model_band_mean": 0.541,
+      "map_model_common_mask_05_a": 51.6,
+      "map_model_band_mean_common_mask": 0.5062
+     }
+    },
+    "Live round 4": {
+     "box": 360,
+     "apix": 0.8600000143051147,
+     "align_angle_deg": 5.866,
+     "align_shift_a": [
+      1.93,
+      -0.63,
+      -0.23
+     ],
+     "flipped": false,
+     "align_score": 0.8331,
+     "moved": "rotated (interpolated)",
+     "final_exact_zero_frac": 0.0508,
+     "res_0143_a": 3.44,
+     "res_05_a": 4.021,
+     "res_unmasked_a": 4.128,
+     "b_auto": -107.6,
+     "res_0143_interp_a": 3.415,
+     "fsc_band_mean": 0.5285,
+     "cfar": 0.301,
+     "sphericity": 0.971,
+     "dock": {
+      "cc": 0.7437,
+      "seconds": 17.2
+     },
+     "map_model_masked_05_a": 3.56,
+     "map_model_05_a": 51.6,
+     "map_model_band_mean": 0.6844,
+     "map_model_common_mask_05_a": 3.69,
+     "map_model_band_mean_common_mask": 0.6475,
+     "dock_once": {
+      "map_model_masked_05_a": 3.56,
+      "map_model_05_a": 51.6,
+      "map_model_band_mean": 0.6802,
+      "map_model_common_mask_05_a": 3.69,
+      "map_model_band_mean_common_mask": 0.6436
+     }
+    },
+    "Live round 6": {
+     "box": 360,
+     "apix": 0.8600000143051147,
+     "align_angle_deg": 5.77,
+     "align_shift_a": [
+      1.9,
+      -0.65,
+      -0.26
+     ],
+     "flipped": false,
+     "align_score": 0.841,
+     "moved": "rotated (interpolated)",
+     "final_exact_zero_frac": 0.0498,
+     "res_0143_a": 3.192,
+     "res_05_a": 3.642,
+     "res_unmasked_a": 3.822,
+     "b_auto": -122.5,
+     "res_0143_interp_a": 3.18,
+     "fsc_band_mean": 0.6886,
+     "cfar": 0.329,
+     "sphericity": 0.979,
+     "dock": {
+      "cc": 0.7461,
+      "seconds": 17.5
+     },
+     "map_model_masked_05_a": 3.37,
+     "map_model_05_a": 51.6,
+     "map_model_band_mean": 0.7339,
+     "map_model_common_mask_05_a": 51.6,
+     "map_model_band_mean_common_mask": 0.7183,
+     "dock_once": {
+      "map_model_masked_05_a": 3.37,
+      "map_model_05_a": 51.6,
+      "map_model_band_mean": 0.7302,
+      "map_model_common_mask_05_a": 51.6,
+      "map_model_band_mean_common_mask": 0.7148
+     }
+    }
+   },
+   "started": "2026-11-21 17:48:25",
+   "hand_check": {
+    "cc": 0.8062,
+    "cc_other_hand": 0.26716145873069763,
+    "flipped": true
+   },
+   "mask": {
+    "volume_nm3": 811.8,
+    "fraction": 0.0274
+   },
+   "b_matched": -81.8,
+   "dock_once": {
+    "into": "mean of the matched-B sharpened maps",
+    "cc": 0.7246,
+    "res_a": 3.42
+   },
+   "finished": "2026-11-21 17:50:55"
+  },
+  {
+   "maps": {
+    "Live final (1,<job>,<job> particles)": {
+     "box": 360,
+     "apix": 0.8600000143051147,
+     "final_exact_zero_frac": 0.0,
+     "res_0143_a": 2.949,
+     "res_05_a": 3.329,
+     "res_unmasked_a": 3.44,
+     "b_auto": -94.8,
+     "res_0143_interp_a": 2.946,
+     "fsc_band_mean": 0.7182,
+     "cfar": 0.046,
+     "sphericity": 0.873,
+     "dock": {
+      "cc": 0.5995,
+      "seconds": 17.5
+     },
+     "map_model_masked_05_a": 3.23,
+     "map_model_05_a": 51.6,
+     "map_model_band_mean": 0.6928,
+     "map_model_common_mask_05_a": 51.6,
+     "map_model_band_mean_common_mask": 0.6867
+    }
+   },
+   "started": "2026-11-22 00:57:58",
+   "hand_check": {
+    "cc": 0.7891,
+    "cc_other_hand": 0.2726828157901764,
+    "flipped": false
+   },
+   "mask": {
+    "volume_nm3": 804.3,
+    "fraction": 0.0271
+   },
+   "b_matched": -94.8,
+   "finished": "2026-11-22 00:59:10"
+  }
+ ],
+ "harness_interventions_note": "'interventions' is the harness's automatic list (setup inputs, stalls and failures the cards showed); the actions a person took are 'operator_actions'",
+ "operator_actions": [
+  {
+   "t": "13:51 - 14:23",
+   "what": "the session restarted (harness --resume, copier from movie 758)",
+   "why": "the session's 90 GB memory limit killed it: the continuous Refine3D kept the pinned store of every round"
+  },
+  {
+   "t": "14:44, 15:05",
+   "what": "the session's dashboard restarted to load fixed code; the second time as its own systemd unit (MemoryMax 70 GB)",
+   "why": "the operator's choice, to run the fixes"
+  },
+  {
+   "t": "15:47",
+   "what": "the dashboard unit's memory limit raised 70 to 85 GB",
+   "why": "2D and Refine3D killed by it (power-of-two pinned blocks; the refinement's own memory)"
+  },
+  {
+   "t": "19:31",
+   "what": "the limit raised 85 to 92 GB",
+   "why": "the refinement on 1.18M particles beside the last 2D round"
+  }
+ ],
+ "verdict": "alpha bar not met: three operator actions needed by the session (a restart after an out-of-memory kill, two memory-limit raises) and two by choice (dashboard restarts to load fixes), beyond the stand-in class choice and the symmetry; each from a defect fixed on branch live-sim",
+ "final_map": {
+  "round": "Refine3D #3 round 1",
+  "particles": 1173415,
+  "resolution_a": 2.95,
+  "resolution_interp_a": 2.944,
+  "resolution_unmasked_a": 3.44,
+  "cfar": 0.046,
+  "map_model_fsc05_a": 3.23,
+  "map_model_band_mean_4p5_3p6": 0.693,
+  "hand": "as written (cc 0.79, other hand 0.27)",
+  "ended_s_after_first_movie": 46332,
+  "note": "scored alone (own mask, model docked into it); the session's last round (1,150,442 particles after duplicates, the last 2D round's selection) came out 2.98 A, worse, and the job kept this round's map"
+ },
+ "session_end": "the continuous refinement's last round ended 55,146 s (15.3 h) after the first movie; the job then finished and every stage was done"
+}

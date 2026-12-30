@@ -94,9 +94,9 @@ verdict pools every checked tomogram's picks; tomograms that are not specific ar
   SIRT-like weighting with 30 and 10 iterations; blob diameter 280 Å, 5,000 candidates; one-to-one matches within
   140 Å), the mean F1 at the automatic threshold was 0.13 with the candidate-noise rule and 0.32 with the split on the
   5 series the rule was chosen on (0.38 at the best threshold), and 0.17 and 0.22 on the other 2 series (0.26 at the
-  best threshold). The split was lower on 5 of the 21 tomograms, by at most 0.11. It is not the default: in a sparse
-  sample most candidates are noise, and on a simulated tomogram with 10 balls in noise the split kept 496 of 2,456
-  candidates (the candidate-noise rule 85).
+  best threshold). The split was lower on 5 of the 21 tomograms, by at most 0.11
+  ([record](https://github.com/dzyla/celeris/blob/main/records/data/tomo-blob-threshold-2026-12-01.json)). It is not
+  the default: in a sparse sample most candidates are noise, and the split then keeps many of them.
 - **Search size** (`cutoff` erfc, or `tm_statistics`; the rule of Rickgauer et al. 2017, as used by Chaillet et al.
   2025): with $\mu$ and $\sigma$ the score's mean and spread over every rotation and voxel, and $N_s$ = voxels × rotations,
   the score that a Gaussian exceeds about $r$ = `fp_ratio` times in $N_s$ draws,
@@ -237,14 +237,13 @@ rays (within about 10° of a tilt plane) whose band response at the fitted radiu
 the band-passed tomogram: closed shells score near 1, the arcs of neighbouring spheres, beads and edges that the shell
 search also finds score low. Spheres are ranked by completeness, one closer than 0.6 times the larger radius to a better
 one is the same object, and `threshold` (empty: `sphere_completeness`) applies to completeness. On the five tilt series
-of the RELION 5 tutorial (HIV-1 Gag virus-like particles, RELION's own tilt series, 10 Å tomograms), against RELION's
-refined lattice, the fitted spheres found 28 of 28 lattice VLPs of the development series with 4 spheres that matched
-none, against 26 and 11 for the shell score alone, and moved the median centre error from 42 to 24 Å; on the two
-held-out series it found 13 of 18 against 14, with 2 unmatched spheres against 14 and a median centre error of 21
-against 46 Å (the lost VLP is in the series with the weakest shell contrast, where a fixed completeness cut keeps
-fewer spheres). Maps refined from the picks (two seeds each) were better on the held-out series (map-model FSC
-4.5-3.5 Å against 5L93 0.27 against 0.06) but worse on the development series (0.26 against 0.31), so it is off by
-default.
+of the RELION 5 tutorial (HIV-1 Gag virus-like particles), the fitted spheres matched fewer spheres to no lattice
+virus-like particle and placed the centres closer to RELION's refined lattice than the shell score alone, but maps
+refined from their picks were better on some series and worse on others, so it is off by default. With the defaults
+(no fitting), the sphere search of the workflow from the movies found 39 of the 46 annotated lattice spheres of these
+tomograms in each of two runs with different seeds (29 further spheres; centre error median 47.3 Å) and gave 44,122
+picks, against RELION's 36,088
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-public-2026-12.md)).
 
 **Membranes.** Each surface of a [[membranesegment]] job (its labels, `membrane_labels`) or of a [[tomohandpick]] job
 (its kept surface, sphere and ellipsoid models) is sampled at about one particle per `spacing_a`² of area (points
@@ -309,14 +308,12 @@ covered, nothing traced at the FDR) the threshold is 0.5, with a warning that gi
 reported is the share of all held-back filaments covered by a trace kept at the threshold.
 
 The trusted filaments are usually isolated ones that refined well, so filaments packed in arrays are unlabelled, and
-with $\pi$ at its floor of $10^{-4}$ the unlabelled term treats them as background: $\pi\, \bar{\ell}_P(-f)$, about
-$3 \times 10^{-4}$ against $3 \times 10^{-2}$ for $\bar{\ell}_U(-f)$, never makes the non-negative correction engage
-(below about $10^{-3}$ the prior has no effect). In a test tomogram with an array of tubes packed side by side, the
-probability map of a network trained without array filaments was near zero (0.01-0.08) on all but two of the array's
-stripes; filaments of an array drawn by hand and given as `positives` are the remedy. A second training round with the
-voxels the first network sees as possible axes left out of the background was tried and gave no gain, and so did
-adding, as positives, the parallel neighbours of trusted filaments found by a narrow line filter on the tomogram (on
-simulated arrays the narrow filter's traces lay 0.4-1.9 widths off the tube axes, on walls or between tubes).
+with $\pi$ at its floor of $10^{-4}$ the unlabelled term treats them as background: $\pi\, \bar{\ell}_P(-f)$ stays far
+below $\bar{\ell}_U(-f)$ and never makes the non-negative correction engage. Filaments of an array drawn by hand and
+given as `positives` are the remedy. A second training round with the voxels the first network sees as possible axes
+left out of the background was tried and gave no gain, and so did adding, as positives, the parallel neighbours of
+trusted filaments found by a narrow line filter on the tomogram (on simulated arrays the narrow filter's traces lay off
+the tube axes, on walls or between tubes).
 
 Two rules of the tracer handle tubes of an array that the network marks (`filament_arrays`, on by default). The direction of a filament at each voxel comes from an oriented line filter on $P$; at the
 full filament width that filter averages over the neighbouring tubes and reads an array as a sheet, so inner tubes have
@@ -331,32 +328,20 @@ lies beyond the weaker wall at the walls' own spacing (within 25 %) with a media
 wall's. A strong tube beyond the weak wall, as in an array of hollow tubes lying in one orientation (walls strong, weak,
 strong, weak), does not make the weak wall a filament: it is then a side lobe on both sides.
 
-The rules were measured on simulated probability maps: ten parallel ridges with peak values drawn uniformly from 0.5
-to 0.9, noise of standard deviation 0.03, eight maps per condition, threshold 0.15. With ridges 0.84 widths apart the
-tracer without `filament_arrays` followed 6 to 8 of the 10 ridges and with it 9 to 10; at 1.1 widths 6 to 8 against 10; at 1.4 widths 9
-to 10 against 10. With peak values down to 0.3 it followed 4 to 8 without the setting and 6 to 9 with it (the missed ridges
-peaked below the seed level; without the array test 7 to 10). With equal peak values at 1.1 widths or more both rule
-sets followed all ten; at 0.84 widths 3 without the setting and 10 with it. Hollow tubes were simulated as two wall
-ridges 0.8 widths apart with peaks 0.8 and 0.45 (three maps per case). One tube alone, a tube with a solid tube (peak
-0.8) 1 to 2 widths from its axis on either side, two tubes 1 to 1.6 widths apart with their weak walls facing or 1 to
-1.2 widths apart in one orientation, and a tube crossed by a solid tube at 30 or 60 degrees all gave the ideal number
-of filaments. Two tubes 1.6 widths apart in one orientation gave 3 traces in 3 of 8 maps with `filament_arrays`, against 2
-in all 8 without it: the outer weak wall's median score reached 0.603 of its neighbour's, just above the ratio
-of 0.6, and was kept by the side-lobe rule, which the setting leaves as it is there. The likely cause is the narrower direction filter, which raises
-the median score of a weak wall; with weak walls of peak 0.4 both rule sets gave 2 in all 8 maps. A crossing at 15
-degrees gave 3 under both rule sets. Without the array test (the distance exemption alone) a single tube gave 2
-filaments and most of these cases one too many; with a third trace accepted on either side of the pair, the arrays
-with peaks down to 0.3 gained one tube (7 to 10) but two hollow tubes 1.6 widths apart gave 3 in every map. Walls
-whose median value is at least 0.6 of the stronger wall's are traced as two filaments under both rule sets.
-
-On 25 tomograms of hollow helical tubes (outer diameter about 455 Å, filament width set to 330 Å, 21 tubes marked by
-hand), both rule sets traced the same network's saved probability maps. The precision proxy is the share of picks on
-segments that a score pass against the reference map kept, among picks on kept or rejected segments. At threshold 0.15
-both found 20 of the 21 marked tubes and the proxy rose from 0.360 to 0.397; at 0.5 the marks were 20 and 19 and the
-proxy 0.427 and 0.456; at 0.7, 19 and 19 and 0.568 and 0.590. In the packed array no tube was gained: without the setting
-two parallel traces were kept there and with it one, a weak outer trace (score 0.45) being lost. With a width of
-455 Å, the outer diameter, a retrained network found fewer marked tubes (19 against 21 at threshold 0.15) and fewer
-of the segments that refined well (0.82 against 0.98).
+The rules are checked on simulated probability maps (noise of standard deviation 0.03, threshold 0.15) by
+tests/test_tomo_filnet_arrays.py. Ten parallel ridges with peak values from 0.5 to 0.9, 0.84, 1.1 or 1.4 widths apart: with
+`filament_arrays` all ten are followed (recall above 0.9, precision above 0.95) and every trace lies within a quarter
+of the spacing of a ridge's axis; without it fewer than ten are followed at 0.84 and 1.1 widths
+(::test_packed_array_every_tube_followed). One hollow tube, its walls 0.4 or 0.5 widths from the axis with peaks 0.8
+and 0.4 or 0.45, gives one filament in each of four maps (::test_one_hollow_tube_stays_one_filament); with a solid tube
+1.4 widths from its axis on the weak wall's side, two in each of three maps (::test_hollow_tube_beside_a_solid_tube).
+Two hollow tubes in one orientation give two filaments in each of eight maps at 1.2 widths apart, and at 1.6 widths
+two or three, with three in at most three of the eight maps when the weak walls peak at 0.45: the outer weak wall's
+median score can then reach just above 0.6 of its neighbour's, and the side-lobe rule keeps it
+(::test_two_hollow_tubes_side_by_side). The test of the side-lobe rule itself (::test_side_lobe_rule_keeps_array_neighbours)
+checks that a weak trace beside a strong one is kept only with a third trace one spacing beyond it. Phase-randomised
+copies of the arrays map, scaled to a trained network's mean and spread, give at most eight short traces over four
+copies and both rule sets (::test_phase_randomised_array_gives_almost_no_filament).
 
 ### Learned particles
 
@@ -390,29 +375,15 @@ with hand-annotated ribosomes for the ribosome and generic classes). The generic
 sets, so it also keeps at least $N = 0.1\,V / (\pi d^3 / 6)$ candidates per tomogram of volume $V$, particles of
 diameter $d$ filling a tenth of it. A fine-tuned network keeps 95 % of the picks held back from fine-tuning. The false
 discovery rate rule of learned picking keeps too few generic picks: that heatmap scores phase-randomised copies as
-highly as the tomogram (one 70S test tomogram: 298 picks for 353 annotated ribosomes).
+highly as the tomogram.
 
-It was tested on cellular tomograms from depositions it was not trained on, as the depositors reconstructed them (on 12
-public tilt series reconstructed by [[tomoreconstruct]] at 10 Å, the default sirt_like weighting with 30 iterations
-instead of ramp changed the ribosome class's best F1, picks within 140 Å, by -0.037 to +0.072, mean +0.028, higher on 9
-of the 12). With a pick counted as found when the cubes of the class diameter around it and around an annotated particle
-overlap with an intersection over union above 0.6, the generic channel, with no picks given, reached F1 0.553 at the
-best threshold on 70S ribosomes (TomoTwin's own workflow with five reference particles: 0.581), and 0.600 and 0.256 on
-two sets of 80S ribosomes. At the automatic threshold, a pick counted when within one radius: the ribosome class kept
-0.89 of the 70S ribosomes and 0.80 and 0.92 of the 80S ribosomes (F1 0.73, 0.76 and 0.72, against 0.74, 0.77 and 0.86 at
-the best threshold; on a fourth set of three tomograms 0.78, F1 0.37, against 0.49); the generic class, with its
-over-pick floor, kept 0.87, 0.78 and 0.91 of them (F1 0.44, 0.68 and 0.68). These sets also informed the automatic
-threshold rule, so the numbers at the automatic threshold are development results, not an independent test. It did not
-find smaller proteins or proteins it was not trained on (F1 at the best threshold): RuBisCO 0.155 (TomoTwin 0.053; at
-the automatic threshold the generic class kept 0.10 of them), fatty acid synthase, ATP synthase and V-ATPase 0.03 or
-less, as for TomoTwin. Its centres can be off by about a quarter of the diameter: on the two 80S sets 0.72 and 0.66 of
-the ribosomes had a candidate within half a radius, but 0.90 and 0.95 within one radius. On the CZII challenge's private
-test set (364 phantom runs) its weighted F-beta 4 at the per-class thresholds set on validation runs was 0.732, against
-0.789 for the winning entry, with the gap in beta-galactosidase and thyroglobulin. Fine-tuning did not help in tests (F1
-at the best threshold, picks matched one-to-one within 135 Å): the generic class fine-tuned on 30 ribosome picks reached
-0.51 on cellular validation tomograms, against 0.54 without it, and fine-tuning on 300 picks changed F1 by +0.02 and
-0.00 on two ribosome test sets and lowered it from 0.86 to 0.75 on the third. It is therefore an option for large,
-abundant particles and not the default.
+It was tested on cellular tomograms from depositions it was not trained on. It finds large, abundant particles
+such as ribosomes, but not smaller proteins or proteins it was not trained on, and its centres can be off by about a
+quarter of the diameter. On the CZII challenge's private test set (364 phantom runs) its weighted F-beta 4 at the
+per-class thresholds set on validation runs was 0.732, against 0.789 for the winning entry, with the gap in
+beta-galactosidase and thyroglobulin ([training notes](https://github.com/dzyla/celeris/blob/main/docs/training.md)).
+Fine-tuning on a few hundred picks did not improve the F1 in tests. It is therefore an option for large, abundant
+particles and not the default.
 
 ### Imported picks and half sets
 
@@ -424,7 +395,7 @@ on the same job or as a new one. Half sets are decided when a pick is first made
 series and position, and a pick kept again after a threshold change keeps its half. Particles on one sphere and segments
 of one filament, which overlap, are kept in one half set. Without this, a threshold change on one tomogram of the RELION
 5 tutorial data (EMPIAR-10164) moved 2,611 of 10,468 particles into the other half set, and a continued refinement held
-their images in both half maps.
+their images in both half maps ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomopick-measured.md)).
 
 ## In the code
 
@@ -485,13 +456,13 @@ General and template matching:
 | `diameter_a` | 0 | Template: mask diameter (Å; 0: 0.9 × the reference's box); blob and learned: the particle's. |
 | `symmetry` | C1 | Template: the reference's point group ($C_n$ shortens the in-plane search $n$ times). |
 | `angle_step_deg` | 0 | Template: angular step (°); 0: automatic, degrees(low-pass / diameter). |
-| `search` | cascade | cascade, exhaustive, or legacy (the exhaustive scores computed directly, 3 to 6 times slower). |
+| `search` | cascade | cascade, exhaustive, or legacy (the exhaustive scores computed directly, slower). |
 | `sieve_step_deg` | 0 | Cascade: the sieve's step; 0: twice `angle_step_deg`, at most twice the step the low-pass supports. |
 | `sieve_apix` | 0 | Cascade: the sieve's voxel size (Å); 0: the mask's diameter 14 voxels across, at most half the low-pass. |
 | `site_z` | 0 | Cascade: sieve maxima this many standard deviations above its mean are refined; 0: 5. |
-| `pick_apix` | 0 | Match on the tomogram binned to this voxel size (Å; never finer than the tomogram); 0: automatic (template: 12.8 Å; spheres: shell width / 6; learned: diameter / 16; otherwise as it is); -1: the tomogram as it is. |
+| `pick_apix` | 0 | Match on the tomogram binned to this voxel size (Å; never finer than the tomogram); 0: automatic (template: 12.8 Å; spheres: shell width / 6; filament: the width / 6; learned: diameter / 16; otherwise as it is); -1: the tomogram as it is. |
 | `lowpass_a` | 0 | Low-pass of tomogram and template (Å); 0: 2.5 voxels (spheres: 2/3 of the shell width). |
-| `highpass_a` | 0 | High-pass (Å); 0: twice the diameter (spheres: 4 × the largest radius). |
+| `highpass_a` | 0 | High-pass (Å); 0: twice the diameter (spheres: 4 × the largest radius; learned: 3 × the diameter). |
 | `ctf` | on | Weight the template by the tilts' CTF and dose. |
 | `wedge` | on | Give the template the missing wedge. |
 | `invert` | on | Particles are dark in the tomogram; off for a tomogram with white particles. |
@@ -505,12 +476,12 @@ General and template matching:
 | `fp_ratio` | 1.0 | False picks expected per tomogram for the search-size and null rules. |
 | `null_rule` | count | Null cut-off: count (about `fp_ratio` false picks per tomogram) or fdr (a false discovery rate per tomogram against the null search). Every null search records the cut-offs of both. |
 | `null_fdr_q` | 0.05 | The false discovery rate of `null_rule` fdr. |
-| `tophat` | off | Also a cut-off on the white tophat of the score map (Chaillet et al. 2025). On EMPIAR-10988 (20 Å voxels) F1 0.73 → 0.13; not on the New job form. |
-| `phase_random_template` | off | Subtract the scores of a phase-randomised template (Chaillet et al. 2025). On EMPIAR-10988 best F1 0.57 vs 0.73, at 2 × the time; not on the New job form. |
+| `tophat` | off | Also a cut-off on the white tophat of the score map (Chaillet et al. 2025). Not on the New job form. |
+| `phase_random_template` | off | Subtract the scores of a phase-randomised template (Chaillet et al. 2025). Twice the time; not on the New job form. |
 | `null_tomogram` | off | A control: each tomogram phase-randomised before picking; every pick is then a false one. |
 | `specificity` | off | Template: score control templates (scrambled copies of the reference, its mirror image, the decoy) at the picks in the band above the low-pass, and warn when the reference does not lead them by more than their own spread (step 9 above). Needs a reconstructed tomogram finer than about a third of `lowpass_a`. |
 | `specificity_decoy` | (none) | Template, `specificity`: a map of another complex of about the particle's size, scored as one more control. |
-| `hand_check` | on | Template: also search with the reference's mirror image and call the tomogram's hand (step 8 above). One more search per tomogram (1.8 to 21 s at 20 Å on the TomoAlign bench, depending on the GPU). |
+| `hand_check` | on | Template: also search with the reference's mirror image and call the tomogram's hand (step 8 above). One more search per tomogram (1.8 to 21 s at 20 Å on the TomoAlign bench, depending on the GPU; [data](https://github.com/dzyla/celeris/blob/main/records/data/tomo-hand-2026-12-01.json)). |
 | `tomogram` | raw | Template, blob, spheres, filament: pick on the reconstructed tomograms (raw), or on the copies of the newest finished [[denoise]] (denoised) or [[tomodewedge]] (wedge_filled) job; a Denoise or TomoDewedge job given as the tomograms input sets it to that job's copies. Only positions come from the copy. |
 | `margin_a` | 0 | Drop picks this close to the tomogram's edges (Å). |
 | `surface` | (none) | Template: search only above the vesicles of this spheres job. |
@@ -553,13 +524,13 @@ Filaments and learned modes:
 | `filament_sheet_test` | auto | auto, full, plane (moves within 40° of the specimen plane) or off. |
 | `filament_seed_z` | 0 | Seeds' $z$; 0: 5, or 3 with `filament_bundles`. |
 | `positives` | (none) | Learned modes: the picks (or trusted filaments) to learn from. Pretrained: picks to fine-tune on (optional). |
-| `negatives` | (none) | Learned: a [[tomohandpick]] job whose rejected candidates are certain background. |
+| `negatives` | (none) | Learned and filament_net: a [[tomohandpick]] job whose rejected candidates are certain background (filament_net: one or more, comma-separated). |
 | `network` | (none) | Learned modes: pick with the network of an earlier job instead of training (pretrained: one fine-tuned on positives). |
 | `pretrained_class` | generic | Pretrained: the heatmap picked from, generic (any particle of `diameter_a`) or a class the network was trained on. |
 | `train_series` | (all) | Learned: train on these series only. |
 | `steps` | 1500 | Learned modes: training steps. |
 | `finetune_steps` | 500 | Pretrained with `positives`: fine-tuning steps. |
-| `pretrained_threshold` | auto | Pretrained: auto (the validation threshold with the generic over-pick floor; held-out when fine-tuned), validation, fdr or heldout. |
+| `pretrained_threshold` | auto | Pretrained: auto (the validation threshold with the generic over-pick floor - fdr for a class without a validation threshold -; held-out when fine-tuned), validation, fdr or heldout. |
 | `loss` | focal | Learned: focal or mse. |
 | `expected_factor` | 2.0 | Learned (and pretrained, fine-tuned): particles per training tomogram = this × its positives. |
 | `expected` | 0 | Learned: particles per training tomogram when known; 0: from `expected_factor`. |
@@ -577,18 +548,22 @@ Filaments and learned modes:
 - **The picks figure** shows slices with the picks and the score histogram with its threshold. A good template search
   has a tail of high scores standing out of a broad noise peak, as in Figure 1; when the histogram is one smooth hump the
   threshold is a guess.
-- **On the RELION 5 tutorial data** (EMPIAR-10164, HIV-1 virus-like particles, tomograms at 10 Å): spheres found 32 of
-  47 annotated particles in 0.5 s per tomogram; template matching (C6, 15°) recalled 0.25 to 0.53 of the refined
-  particle set within 30 Å, with a precision of 0.64 to 0.74 on the annotated spheres. Picks that the refinement later
+- **On the RELION 5 tutorial data** (EMPIAR-10164, HIV-1 virus-like particles, tomograms at 10 Å): template matching
+  (C6, the default cascade at 10°) recalled 0.26 to 0.73 of the refined particle set within 30 Å at its cut-off, with
+  a precision of 0.61 to 0.68 on the annotated spheres ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomo-template-matching.md)). Picks that the refinement later
   rejects are expected: template matching is a first sieve.
 - **On lamellae** (EMPIAR-10988 TS_027, *S. pombe* ribosomes, scored against the depositors' annotations, de
-  Teresa-Trueba et al. 2023, at 13.48 Å voxels and 7°): the cascade took 87 s for a best F1 of 0.751, the exhaustive
-  search 1,196 s for 0.761. On TS_026 (838 ribosomes), the erfc cut-off kept 30 picks on a denoised tomogram (F1 0.03)
-  where the null cut-off kept 605 (F1 0.59).
-- **Filaments.** On simulated tomograms (60 Å tubes, ±60° tilts, noise 8 to 16 times the filaments' image), 90 to 99 %
-  of the paths were traced within 1.5 voxels and nothing above the automatic threshold in noise. On an RPE1 stress
-  fibre (CZ cryoET Data Portal dataset 10002), with `filament_bundles` and the threshold 3.5, traces lay within 70 Å of
-  24 % of the annotated voxels: in crowded cells the score does not rank actin first.
+  Teresa-Trueba et al. 2023, at 13.48 Å voxels and 7°): the cascade took 228 s on one RTX A5000 for a best F1 of 0.751 (the threshold chosen against
+  the 1,673 annotated ribosomes, picks matched within 135 Å); the exhaustive search reached 0.761, and pytom-match-pick
+  0.14.0 0.753 (2,012 s of search on one RTX PRO 6000 Max-Q). At each program's own cut-off the cascade kept 2,103 picks
+  with F1 0.723, and pytom-match-pick 1,705 with F1 0.752. On TS_026 (838 ribosomes), the erfc cut-off kept 30 picks on a denoised tomogram (F1 0.03)
+  where the null cut-off kept 605 (F1 0.59; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomo-template-matching.md)).
+- **Filaments.** On simulated tomograms (60 Å tubes, ±60° tilts, noise 8 to 16 times the filaments' image), more than
+  90 % of the paths were traced within 1.5 voxels and nothing rose above the automatic threshold in noise (measured by
+  tests/test_tomo_filament.py::test_traces_the_phantom_filaments and ::test_nothing_in_noise_with_a_vesicle_and_blobs). On an RPE1 stress
+  fibre (CZ cryoET Data Portal dataset 10002), with `filament_bundles` and the threshold 3.5, the traces recalled 24 % of
+  the manual actin segmentation ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomopick-measured.md)):
+  in crowded cells the score does not rank actin first.
 
 ## Pitfalls
 
@@ -601,13 +576,13 @@ Filaments and learned modes:
   gradient gave the wrong hand on 5 series, all from two data sets (10004 and 10301), whose stacks need TomoImport
   `hand` +1. The hand check called 23 of the 26 tomograms of these series (deposited and TomoAlign alignments) right,
   none wrong; 3 were unclear (one misaligned tomogram, two with 77 and 180 annotated particles). The threshold of 3
-  was set on these series, so these are development numbers, not a held-out test. A template of a chiral complex is
+  was set on these series, so these are development numbers, not a held-out test
+  ([record](https://github.com/dzyla/celeris/blob/main/records/data/tomo-hand-2026-12-01.json)). A template of a chiral complex is
   needed; for a mirrored tomogram, import the tilt series again with the other `hand`.
 - **Edges, gold and membranes** raise the score of any template: look at where the top picks are before trusting the
   threshold; `margin_a`, `surface` with `local_norm`, or the learned mode with `membranes` help.
-- **A step too coarse.** Recall falls with the angular step: on EMPIAR-10164, 15° recalled 0.25 to 0.53 of the refined set across the tomograms, 10° 0.64 on TS_01.
-- **The tophat test and the scrambled template** lowered F1 on EMPIAR-10988 (0.73 to 0.13 and to 0.57), so both are
-  off.
+- **A step too coarse.** Picking falls off with a coarser angular step: on EMPIAR-10164 the best F1 per tomogram was
+  0.263 to 0.502 at 15° and 0.290 to 0.524 at 10° ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomo-template-matching.md)).
 - **The erfc rule on filtered tomograms.** Denoised, wedge-filled and SIRT-weighted tomograms have correlated noise; the
   null search (`cutoff` auto) is the rule for them.
 - **Filaments perpendicular to the tilt axis** in the specimen plane cannot be traced: their height is not in the data.

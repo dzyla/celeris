@@ -11,6 +11,7 @@ from celeris/tm2d.py (pure move); celeris.tm2d re-exports every name.
 """
 from __future__ import annotations
 
+import dataclasses
 import math
 import os
 import shutil
@@ -349,21 +350,43 @@ def whiten(mic: torch.Tensor, apix: float, work_apix: float, dark: bool = True, 
     p = Fm.real ** 2 + Fm.imag ** 2
     w = torch.ones_like(p)
     w[:, 0] = 0.5                                      # the kx = 0 column holds each frequency and its mate
-    cnt = torch.zeros(n, device=mic.device).index_add_(0, idx.reshape(-1), w.reshape(-1))
-    psd = torch.zeros(n, device=mic.device).index_add_(0, idx.reshape(-1), (p * w).reshape(-1)) / cnt.clamp_min(1e-9)
+    # shell sums in a fixed order: on a GPU index_put_(accumulate=True) (sorted sums) - index_add_'s float atomics there
+    # summed in another order every run, so the whitened image, and every score after it, differed run to run (z by
+    # ~1e-6, candidates near the cut-off came and went: 2,328 / 2,330 on one lamella image); on the CPU index_add_
+    # (sequential there; index_put_'s accumulate is the one with atomics on the CPU)
+    ii = idx.reshape(-1)
+    if mic.device.type == "mps":                       # (MPS: index_put_'s accumulate adds with atomics too - the
+        iic = ii.cpu()                                 # whitened image differed run to run: on the CPU, in order)
+
+        def shells(v):
+            return torch.zeros(n).index_add_(0, iic, v.cpu()).to(mic.device)
+    elif gpu.is_gpu(mic.device):
+        def shells(v):
+            return torch.zeros(n, device=mic.device).index_put_((ii,), v, accumulate=True)
+    else:
+        def shells(v):
+            return torch.zeros(n, device=mic.device).index_add_(0, ii, v)
+    cnt = shells(w.reshape(-1))
+    psd = shells((p * w).reshape(-1)) / cnt.clamp_min(1e-9)
     k = torch.tensor([1.0, 2.0, 3.0, 2.0, 1.0], device=mic.device) / 9
     psd = F.conv1d(F.pad(psd[None, None], (2, 2), mode="replicate"), k[None, None])[0, 0]
     curve = 1.0 / torch.sqrt(psd.clamp_min(psd[1:].max() * 1e-12))
     curve[0] = 0.0
     Fw = Fm * curve[idx]
     img = torch.fft.irfft2(Fw, s=(my, mx), norm="forward")
-    img = img / img.std().clamp_min(1e-12)
-    if dark:
-        img = -img
     x0, x1, y0, y1 = valid_bounds(mic) if bounds is None else (int(v) for v in bounds)
     s = my / ny
-    return Whitened(img, wa, dk, curve, (int(x0 * s), int(math.ceil(x1 * s)), int(y0 * s), int(math.ceil(y1 * s))),
-                    apix * nx / mx)
+    inside = (int(x0 * s), int(math.ceil(x1 * s)), int(y0 * s), int(math.ceil(y1 * s)))
+    # unit variance in the area searched: a padded border (valid_bounds: flat or repeated rows) holds little of the
+    # whitened image's variance, and scaled over the whole image the noise inside read above 1 (borders of 10 % of
+    # each side: 1.24) - every correlation, and so the snr column, with it. No border: the whole image, as before.
+    core = img[max(0, inside[2]):min(my, inside[3]), max(0, inside[0]):min(mx, inside[1])]
+    if core.numel() < 4 or core.shape == img.shape:
+        core = img
+    img = img / core.std().clamp_min(1e-12)
+    if dark:
+        img = -img
+    return Whitened(img, wa, dk, curve, inside, apix * nx / mx)
 
 
 # ---------------------------------------------------------------------------------------------- templates
@@ -426,7 +449,9 @@ class Templates:
 
     def __init__(self, vol: Volume, apix: float, res_a: float, optics: Optics, wh: Whitened, bfactor: float = 0.0):
         self.vol, self.b, self.apix, self.optics = vol, vol.b, apix, optics
-        self.res_a, self.wh, self.bfactor = res_a, wh, bfactor
+        # (a negative setting means "from the micrograph" - Search.template_b resolves it; here it is none)
+        self.res_a, self.wh, self.bfactor = res_a, wh, max(0.0, float(bfactor))
+        bfactor = self.bfactor
         dev = vol.dev
         self.fy, self.fx = freqs(self.b, dev)
         kr = torch.sqrt(self.fy[:, None] ** 2 + self.fx[None, :] ** 2) / (self.b * apix)
@@ -442,17 +467,26 @@ class Templates:
         return ctf_2d(ctf_p.to(self.vol.dev).float(), self.optics, self.fy, self.fx, self.b * self.apix,
                       bfactor=False) * self.filt
 
-    def make(self, A: torch.Tensor, C: torch.Tensor) -> torch.Tensor:
+    def make(self, A: torch.Tensor, C: torch.Tensor, dtype=None) -> torch.Tensor:
         """Real templates (n, n_df, b, b) for orientations A (n, 3, 3) and filters C (n_df, b, bh) from ctf(); made in
-        place where it can (one filter: the projections multiplied in place)."""
-        P = project(self.vol, A)
-        if C.shape[0] == 1:
-            X = P.mul_(C[0])[:, None]
+        place where it can (one filter: the projections multiplied in place). dtype (float16): returned at that
+        precision, scaled and converted in one pass - the mean is not subtracted there, the filter has no DC (filt[0,
+        0] = 0: every template's mean is zero to rounding), which saves three of the five passes over the float32
+        templates the screen stage made per site (lamella crop, RTX 4500 Ada: make 6.5 of the screen's 8.8 s)."""
+        if C.shape[0] == 1:                            # (the filter applied inside the projection kernel)
+            X = project(self.vol, A, scale=C[0])[:, None]
         else:
+            P = project(self.vol, A)
             X = P[:, None] * C[None]
-        del P
+            del P
         t = torch.fft.irfft2(X, s=(self.b, self.b), norm="forward")
         del X
+        if dtype is not None and dtype != t.dtype:
+            nrm = torch.linalg.vector_norm(t, dim=(-2, -1), keepdim=True).clamp_min_(1e-12)
+            if t.device.type == "mps":                 # (torch 2.15's MPS has no float32 / float32 -> float16 out=
+                return t.div_(nrm).to(dtype)           # kernel: "div_true_strided_half_float"; the same numbers)
+            out = torch.empty(t.shape, dtype=dtype, device=t.device)
+            return torch.div(t, nrm, out=out)
         t -= t.mean((-2, -1), keepdim=True)
         t /= t.norm(dim=(-2, -1), keepdim=True).clamp_min(1e-12)
         return t
@@ -461,6 +495,162 @@ class Templates:
         """GPU memory make() needs per orientation (projection, filtered spectra, the irfft's copy, the templates)."""
         bh = self.b // 2 + 1
         return int(self.b * bh * 8 * (1 + 2 * n_df) + n_df * self.b * self.b * 4 * 1.5)
+
+
+# ---------------------------------------------------------------------------------------------- template envelope
+# bfactor < 0 (TemplateMatchSettings): the template's B-factor from each micrograph's own power spectrum. The
+# particle's signal falls off with the data's envelope a(k) (dose, motion, detector, radiation damage) and the
+# matched filter carries that envelope: a template made as the map is (B 0) weights the high resolution too much.
+# The Thon rings measure it: E|F(k)|^2 = N(|k|) + A T(|k|) exp(-B |k|^2 / 2) CTF^2(k) on the search's working grid
+# (N a smooth background, T the template's radially averaged power - a template blurred or sharpened already gives a
+# B relative to it -, CTF^2 at the micrograph's fit), (N, A) by least squares, B by the likelihood of the power
+# (exponential) on a grid. Neither picks nor scores enter. ENV_DDF: a defocus offset first (a fit 100 - 400 A off left
+# its rings out of phase at 5 - 8 A and read as a high B); then the CTF^2 averaged over a specimen thickness t
+# (McMullan et al. 2015; ENV_T): where thickness explains the fading rings, as on lamellae and cells, the B left is
+# small or negative and the template stays as it is (B is never below 0: a template is not sharpened). No rings above
+# the background (ENV_MIN_DLL): 0. Measured (records/benchmarks/tm2d-template-envelope.md; deposited picks, Ada):
+# held-out apoferritin, 16 images, cascade recall 0.405 -> 0.519, precision 0.854 -> 0.845, 10.4 -> 15.9 s (the
+# near-miss step has more candidates), Fast search 0.192 -> 0.255 at 0.65 -> 0.70 s; panel apoferritin 0.708 -> 0.833
+# (precision 0.834 -> 0.824), a C8 channel 0.105 -> 0.138 (0.438 -> 0.393), 80S 0.986 -> 1.0; lamellae and cells B 0,
+# the same picks; false picks on phase-randomised copies 2 -> 6 of 53 (cascade), 0 -> 2 (Fast).
+ENV_RES_LO = 10.0                      # A: the fit's band starts here (below: solvent and ice contrast, not the particle's)
+ENV_RES_HI = 4.2                       # A: ... ends here (the water ring of vitreous ice lies at 3.4 - 3.9 A) or at res_a
+ENV_DDF = np.arange(-600.0, 601.0, 100.0)      # A: defocus offsets tried (thin specimen)
+ENV_B = np.arange(-100.0, 401.0, 20.0)         # A^2: the B grid (refined by a parabola)
+ENV_T = np.arange(0.0, 3001.0, 250.0)          # A: specimen thicknesses tried
+ENV_MIN_DLL = 12.0                     # log-likelihood the rings must gain over a smooth spectrum (2 dll = chi^2(1) at 1e-6)
+
+
+def template_power(vol_map: torch.Tensor, apix: float) -> tuple[torch.Tensor, float]:
+    """The template's power per Fourier shell of its own grid (float64) and the shell width (1/A)."""
+    b = vol_map.shape[0]
+    dev = gpu.exact_device(vol_map.device)
+    V = torch.fft.rfftn(vol_map.to(dev).double())
+    f = torch.fft.fftfreq(b, d=apix, device=dev).double()
+    fh = torch.fft.rfftfreq(b, d=apix, device=dev).double()
+    k = torch.sqrt(f[:, None, None] ** 2 + f[None, :, None] ** 2 + fh[None, None, :] ** 2)
+    dk = 1.0 / (b * apix)
+    i = torch.round(k / dk).long().reshape(-1)
+    n = int(i.max()) + 1
+    m = torch.full((b // 2 + 1,), 2.0, dtype=torch.float64, device=dev)     # (a half spectrum: each column but the
+    m[0] = 1.0                                                              # first and an even box's last stands
+    if b % 2 == 0:                                                          # for itself and its mate)
+        m[-1] = 1.0
+    m = m.expand(b, b, -1).reshape(-1)
+    pw = (V.real ** 2 + V.imag ** 2).reshape(-1) * m
+    cnt = torch.zeros(n, dtype=torch.float64, device=dev).index_add_(0, i, m)
+    return torch.zeros(n, dtype=torch.float64, device=dev).index_add_(0, i, pw) / cnt.clamp_min(1), dk
+
+
+def envelope_bfactor(mic: torch.Tensor, apix: float, work_apix: float, ctf: tuple, optics: Optics, tpow: tuple,
+                     res_a: float, nu: int = 128, nc: int = 16) -> dict:
+    """The template B-factor for this micrograph (the comment above): b (>= 0, what the search uses), the fitted
+    value, the defocus offset and thickness of the best model, and the log-likelihood gains of the rings over a smooth
+    spectrum (dll_rings) and of the thickness over a thin specimen (dll_t). ctf: (du, dv, angle, phase deg); tpow:
+    template_power of the search's template."""
+    du, dv, ang, ph = (float(v) for v in ctf)
+    out = dict(b=0.0, fit=None, ddf=0.0, t=0.0, dll_rings=0.0, dll_t=0.0)
+    hi = max(ENV_RES_HI, float(res_a))
+    if du + dv <= 0 or hi >= ENV_RES_LO or getattr(optics, "no_ctf", False):
+        return out
+    # the physical CTF (its rings), whatever the images' correction: phase flipping, CTF-multiplied or refocused
+    # images keep their own CTF in the search, not here
+    optics = dataclasses.replace(optics, phase_flip=False, premultiplied=False, refocus=())
+    dev = gpu.exact_device(mic.device)
+    ny, nx = mic.shape
+    wa = max(apix, work_apix)
+    my, mx = int(round(ny * apix / wa / 2)) * 2, int(round(nx * apix / wa / 2)) * 2
+    mx = min(mx, nx - nx % 2)
+    wa, wx = apix * ny / my, apix * nx / mx
+    x = mic.float()
+    Fm = crop_half(torch.fft.rfft2(x - x.mean(), norm="forward"), my, mx).to(dev)
+    fy = torch.fft.fftfreq(my, d=wa, device=dev)
+    fx = torch.fft.rfftfreq(mx, d=wx, device=dev)
+    u = fy[:, None] ** 2 + fx[None, :] ** 2
+    u0, u1 = 1.0 / ENV_RES_LO ** 2, 1.0 / hi ** 2
+    sel = (u >= u0) & (u <= u1)
+    sel[:, 0] = False                                  # the kx = 0 column holds each frequency and its mate: left out
+    us = u[sel].double()
+    ps = (Fm.real ** 2 + Fm.imag ** 2)[sel].double()
+    del Fm, x
+    if len(us) < 1000 or not float(ps.mean()) > 0:
+        return out
+    iu = ((us - u0) / (u1 - u0) * nu).long().clamp(0, nu - 1)
+    Tsh, dk = tpow
+    Tsh = Tsh.to(dev)
+    lam = optics.wavelength
+    span = u1 - u0
+    # the background's hat functions in |k|^2, two CTF periods (1 / (lambda defocus) in |k|^2) apart
+    sp = min(max(2.0 / (lam * max(1000.0, 0.5 * (du + dv))), span / 16), span / 3)
+    knots = torch.linspace(u0, u1, int(math.ceil(span / sp)) + 1, device=dev, dtype=torch.float64)
+    Bg = torch.as_tensor(ENV_B, device=dev, dtype=torch.float64)
+
+    def bins(c):
+        """Mean power, count, |k|^2 and CTF^2 per (|k|^2, CTF^2) bin."""
+        b = iu * nc + (c * nc).long().clamp(0, nc - 1)
+        nb = nu * nc
+        z = lambda v: torch.zeros(nb, dtype=torch.float64, device=dev).index_add_(0, b, v)   # noqa: E731
+        n = z(torch.ones_like(us))
+        ok = n > 0
+        n = n[ok]
+        U = z(us)[ok] / n
+        kb = torch.sqrt(U) / dk
+        j = kb.floor().long().clamp(0, len(Tsh) - 2)
+        w = (kb - j).clamp(0, 1)
+        T = Tsh[j] * (1 - w) + Tsh[j + 1] * w
+        return n, z(ps)[ok] / n, U, z(c)[ok] / n, T / T.mean().clamp_min(1e-300)
+
+    def fit(n, P, U, G):
+        """Log-likelihood of P = hats(U) @ c + A G (G: (m,) or (g, m) ring terms; A >= 0), by reweighted least squares."""
+        H = (1 - (U[:, None] - knots[None]).abs() / (knots[1] - knots[0])).clamp_min(0)
+        G = G[None] if G.dim() == 1 else G
+        X = torch.cat([H[None].expand(len(G), -1, -1), G[..., None]], 2)              # (g, m, K + 1)
+        mu = P[None].expand(len(G), -1).clone()
+        floor = max(float(P.min()), 1e-6 * float(P.mean())) * 1e-3   # (a bin of zero power: no zero weight)
+        for _ in range(4):
+            w = n[None] / mu.clamp_min(floor) ** 2
+            M = X.transpose(1, 2) @ (X * w[..., None])
+            r = X.transpose(1, 2) @ (w * P[None])[..., None]
+            M = M + torch.eye(M.shape[-1], device=dev, dtype=M.dtype) * (1e-10 * M.diagonal(dim1=1, dim2=2).mean(1))[:, None, None]
+            coef = torch.linalg.solve(M, r)[..., 0]
+            neg = coef[:, -1] < 0
+            if bool(neg.any()):                       # A < 0 is no CTF: those take the background alone
+                Mh = M[:, :-1, :-1]
+                coef = torch.where(neg[:, None], torch.cat([torch.linalg.solve(Mh, r[:, :-1])[..., 0],
+                                                            torch.zeros_like(coef[:, -1:])], 1), coef)
+            mu = (X @ coef[..., None])[..., 0].clamp_min(floor)
+        return -(n[None] * (torch.log(mu) + P[None] / mu)).sum(1)
+
+    rows = torch.tensor([[du + d, dv + d, ang, ph, 0.0, 1.0] for d in ENV_DDF], dtype=torch.float32, device=dev)
+    best = None
+    for i in range(len(rows)):
+        c = (ctf_2d(rows[i:i + 1], optics, fy, fx, 1.0, bfactor=False)[0][sel].double() ** 2)
+        n, P, U, C, T = bins(c)
+        L = fit(n, P, U, T[None] * torch.exp(-Bg[:, None] * U[None] / 2) * C[None])
+        if best is None or float(L.max()) > best[0]:
+            best = (float(L.max()), i, (n, P, U, C, T))
+    n, P, U, C, T = best[2]
+    ll_thin = best[0]
+    ll0 = float(fit(n, P, U, torch.zeros_like(U))[0])
+    tg = torch.as_tensor(ENV_T, device=dev, dtype=torch.float64)
+    xi = math.pi * lam * tg[:, None] * U[None]
+    sinc = torch.where(xi > 1e-9, torch.sin(xi) / xi.clamp_min(1e-12), torch.ones_like(xi))
+    ct = 0.5 * (1 - sinc * (1 - 2 * C)[None])                                                # (t, m)
+    G = (T[None, None] * torch.exp(-Bg[:, None, None] * U[None, None] / 2) * ct[None]).reshape(-1, len(U))
+    L = fit(n, P, U, G).reshape(len(Bg), len(tg)).cpu().numpy()
+    ib, it = np.unravel_index(int(np.argmax(L)), L.shape)
+    B = float(ENV_B[ib])
+    if 0 < ib < len(ENV_B) - 1:                       # a parabola through the best B and its neighbours
+        y0, y1, y2 = L[ib - 1, it], L[ib, it], L[ib + 1, it]
+        den = y0 - 2 * y1 + y2
+        if den < 0:
+            B += float(np.clip(0.5 * (y0 - y2) / den, -1, 1)) * float(ENV_B[1] - ENV_B[0])
+    dll = float(L[ib, it]) - ll0
+    out.update(fit=round(B, 1), ddf=float(ENV_DDF[best[1]]), t=float(ENV_T[it]), dll_rings=round(dll, 1),
+               dll_t=round(float(L[ib, it]) - max(ll_thin, float(L[:, 0].max())), 1))
+    if dll >= ENV_MIN_DLL:
+        out["b"] = round(float(min(max(B, 0.0), ENV_B[-1])), 1)
+    return out
 
 
 def ctf_rows(du: float, dv: float, angle: float, dz: np.ndarray, ph: float = 0.0) -> torch.Tensor:
@@ -482,6 +672,8 @@ def ctf_rows(du: float, dv: float, angle: float, dz: np.ndarray, ph: float = 0.0
 WORK_BYTES = int(float(os.environ.get("CELERIS_TM_WORK_GB") or 4.0) * 1e9)
 _ONE_PASS = os.environ.get("CELERIS_TM_ONE_PASS", "1") != "0"
 _PLANES = os.environ.get("CELERIS_TM_PLANES", "1") != "0"   # exhaustive: planes on the micrograph's grid
+# fast / sieve with unwrapped_score: the site statistic's mean / sd from templates on the unwrapped box (PaddedBand)
+_UNWRAPPED_STATS = os.environ.get("CELERIS_TM_UNWRAPPED_STATS", "1") != "0"
 LOG_S = 180.0               # an exhaustive search logs its progress this often (hours per micrograph on a slow GPU)
 
 
@@ -1104,7 +1296,7 @@ def search_sites(wh: Whitened, tm: Templates, A: torch.Tensor, ctf0: torch.Tenso
     t0 = time.perf_counter()
     pace = gpu.Pace(dev)
     for i in range(0, len(A), chunk):
-        t = tm.make(A[i:i + chunk], C).reshape(-1, b * b).to(dt)         # row = orientation x n_df + plane
+        t = tm.make(A[i:i + chunk], C, dt).reshape(-1, b * b)            # row = orientation x n_df + plane
         for s0 in range(0, ns, blk):
             Xb = X if X is not None else _patches(img, yx[s0:s0 + blk], b, r, dt).reshape(-1, b * b)
             o0 = 0 if X is not None else s0 * nsh
@@ -1155,7 +1347,8 @@ def _slice_kernel():
             import triton.language as tl
 
             @triton.jit
-            def kern(vol, A, kx, ky, chk, out, K, G, half, pad, BLOCK: tl.constexpr):
+            def kern(vol, A, kx, ky, chk, sc, out, K, G, half, pad, BLOCK: tl.constexpr, PAIRED: tl.constexpr,
+                     SCALED: tl.constexpr):
                 t = tl.program_id(0)
                 offs = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
                 m = offs < K
@@ -1182,13 +1375,25 @@ def _slice_kernel():
                             jx = ix + dx
                             w = w_z * w_y * (wx if dx == 1 else 1.0 - wx)
                             ok = m & (jx >= 0) & (jx < G) & (jy >= 0) & (jy < G) & (jz >= 0) & (jz < G)
-                            idx = ((jz * G + jy) * G + jx) * 2
-                            re += w * tl.load(vol + idx, mask=ok, other=0.0).to(tl.float32)
-                            im += w * tl.load(vol + idx + 1, mask=ok, other=0.0).to(tl.float32)
+                            if PAIRED:                 # (re, im) fp16 as one 32-bit word: one load, the same values
+                                v = tl.load(vol + ((jz * G + jy) * G + jx), mask=ok, other=0)
+                                vr = (v & 0xFFFF).to(tl.uint16).to(tl.float16, bitcast=True)
+                                vi = ((v >> 16) & 0xFFFF).to(tl.uint16).to(tl.float16, bitcast=True)
+                                re += w * vr.to(tl.float32)
+                                im += w * vi.to(tl.float32)
+                            else:
+                                idx = ((jz * G + jy) * G + jx) * 2
+                                re += w * tl.load(vol + idx, mask=ok, other=0.0).to(tl.float32)
+                                im += w * tl.load(vol + idx + 1, mask=ok, other=0.0).to(tl.float32)
                 c = tl.load(chk + offs, mask=m, other=0.0)
                 o = (t * K + offs) * 2
-                tl.store(out + o, re * c, mask=m)
-                tl.store(out + o + 1, im * c, mask=m)
+                if SCALED:                         # (the checker's sign first, then the filter: the product's order)
+                    f = tl.load(sc + offs, mask=m, other=0.0)
+                    tl.store(out + o, (re * c) * f, mask=m)
+                    tl.store(out + o + 1, (im * c) * f, mask=m)
+                else:
+                    tl.store(out + o, re * c, mask=m)
+                    tl.store(out + o + 1, im * c, mask=m)
             _SLICE = kern
         except Exception:                            # noqa: BLE001 - no Triton: grid_sample (Volume.project)
             _SLICE = False
@@ -1218,21 +1423,33 @@ def _slice_points(vol: Volume, pts: dict, keep: torch.Tensor | None) -> tuple:
     return pts[key]
 
 
-def project(vol: Volume, A: torch.Tensor, keep: torch.Tensor | None = None) -> torch.Tensor:
+def project(vol: Volume, A: torch.Tensor, keep: torch.Tensor | None = None,
+            scale: torch.Tensor | None = None) -> torch.Tensor:
     """Volume.project (complex (n, b, b//2+1), or (n, K) at the frequencies of the boolean mask keep): on a GPU with
     Triton by _slice_kernel from an interleaved fp16 copy of the spectrum (cached on the Volume; projections within
-    ~1.5e-4 of grid_sample's; 8 A, b 96: 3.1M vs 0.37M templates/s, 3.5 A, b 240: 200k vs 55k), else grid_sample."""
+    ~1.5e-4 of grid_sample's; 8 A, b 96: 3.1M vs 0.37M templates/s, 3.5 A, b 240: 200k vs 55k), else grid_sample.
+    scale: a real filter on the same frequencies ((b, b//2+1), or (K,) with keep) the projections are multiplied by -
+    inside the kernel where it can (an even box: the same products as multiplying afterwards, one pass fewer over the
+    projections), else afterwards."""
     global _TRITON
     kern = _slice_kernel() if gpu.is_gpu(vol.dev) and _TRITON and vol.mag is None else None
     if kern is None:
-        return vol.project(A.to(vol.dev), keep)
+        P = vol.project(A.to(vol.dev), keep)
+        return P if scale is None else P.mul_(scale)
     cache = getattr(vol, "_tm_slice", None)
     if cache is None or cache[0] is not vol.ft:
         cache = (vol.ft, vol.ft.permute(1, 2, 3, 0).contiguous().to(_SLICE_DTYPE), {})
         vol._tm_slice = cache
     _, il, pts = cache
+    # fp16: each point's (re, im) read as one 32-bit word (the 8 corners' 16 loads become 8; bit-identical
+    # projections; RTX 4500 Ada, 20,000 orientations: b 96 whole half plane 9.9 -> 8.1 ms, b 120 band 11.1 -> 10.5,
+    # b 240 band unchanged - there the gathers wait for memory)
+    paired = il.dtype == torch.float16
+    src = il.view(torch.int32) if paired else il
     kx, ky, chk, _ = _slice_points(vol, pts, keep)
     K = len(kx)
+    fused = scale is not None and vol.cres is None
+    sc = scale.reshape(-1).float().contiguous() if fused else chk
     A = A.to(vol.dev).float().contiguous()
     out = torch.empty((len(A), K, 2), device=vol.dev)
     try:
@@ -1240,16 +1457,18 @@ def project(vol: Volume, A: torch.Tensor, keep: torch.Tensor | None = None) -> t
             a = A[i:i + 65535]
             BLOCK = 256
             go = gpu.launch(kern, (len(a), triton_cdiv(K, BLOCK)), out.device)
-            go(il, a, kx, ky, chk, out[i:i + len(a)], K, vol.G, vol.G // 2,
-               float(vol.pad), BLOCK=BLOCK)
+            go(src, a, kx, ky, chk, sc, out[i:i + len(a)], K, vol.G, vol.G // 2,
+               float(vol.pad), BLOCK=BLOCK, PAIRED=paired, SCALED=fused)
         P = torch.view_as_complex(out)
         if vol.cres is not None:                         # an odd box: the residual centring phase (abinitio.Volume)
             P = P * (vol.cres.reshape(-1) if keep is None else vol._masked(keep)[6])
-        return P.reshape(len(A), vol.b, vol.b // 2 + 1) if keep is None else P
+        P = P.reshape(len(A), vol.b, vol.b // 2 + 1) if keep is None else P
+        return P.mul_(scale) if scale is not None and not fused else P
     except Exception as e:                           # noqa: BLE001
         gpu.kernel_fallback("template projection (tm2d)", e)
         _TRITON = False
-        return vol.project(A.to(vol.dev), keep)
+        P = vol.project(A.to(vol.dev), keep)
+        return P if scale is None else P.mul_(scale)
 
 
 _VECTORS = None
@@ -1346,13 +1565,18 @@ class Band:
         T = T * nrm
         return torch.cat([T.real, T.imag], -1).reshape(-1, 2 * self.K).to(dtype)
 
-    def patches(self, img: torch.Tensor, yx: np.ndarray, r: int, dtype=torch.float16) -> torch.Tensor:
-        """(n_sites x (2r+1)^2, 2K) real vectors b w [Re X, Im X] of the patches at the sites + shifts (_patches' rows)."""
+    def patches(self, img: torch.Tensor, yx: np.ndarray, r: int, dtype=torch.float16,
+                work: int | None = None) -> torch.Tensor:
+        """(n_sites x (2r+1)^2, 2K) real vectors b w [Re X, Im X] of the patches at the sites + shifts (_patches' rows).
+        work: bytes the temporaries of one pass may take (the float32 patches, their spectra, the band's values
+        selected and weighted: patch_bytes per patch); None: up to ~1 GB of float32 patches per pass."""
         b = self.tm.b
         nsh = (2 * r + 1) ** 2
         out = torch.empty((len(yx) * nsh, 2 * self.K), dtype=dtype, device=img.device)
         wb = (self.w * b)[None]
         g = max(1, int(2.5e8 // (nsh * b * b)))                  # sites per pass (~1 GB of float32 patches)
+        if work is not None:
+            g = max(1, min(g, int(work // (nsh * self.patch_bytes()))))
         yt = torch.as_tensor(yx, device=img.device)
         for i in range(0, len(yx), g):
             x = _patches(img, yt[i:i + g], b, r, torch.float32).reshape(-1, b, b)
@@ -1364,6 +1588,60 @@ class Band:
             del X
         return out
 
+    def patch_bytes(self) -> int:
+        """Bytes of one patch's temporaries in patches(): float32 b x b, its rfft2 (complex64 b x (b/2 + 1)), the band's
+        values selected and weighted (2 x complex64 K)."""
+        b = self.tm.b
+        return b * b * 4 + b * (b // 2 + 1) * 8 + 2 * self.K * 8
+
+
+class _BoxB:
+    """What Templates reads of its Volume (box and device) for templates on a larger box than the Volume's."""
+
+    def __init__(self, b: int, dev):
+        self.b, self.dev = b, dev
+
+
+class PaddedBand(Band):
+    """A Band on a box B larger than the template's (tm.b): each projection is made in the template box, zero-padded
+    to B in real space and transformed there, so the CTF and the whitening filter act on B x B (unwrapped_scores'
+    template, the exhaustive mode's in a box that holds the CTF's spread) instead of wrapping around the template box.
+    Patches and correlations as Band's, on B."""
+
+    def __init__(self, tm: Templates, B: int):
+        self.vol_b, self.b0 = tm.vol, tm.b
+        tmB = Templates(_BoxB(int(B), tm.vol.dev), tm.apix, tm.res_a, tm.optics, tm.wh, tm.bfactor)
+        super().__init__(tmB)
+
+    def project(self, A: torch.Tensor) -> torch.Tensor:
+        b, B = self.b0, self.tm.b
+        o = B // 2 - b // 2
+        real = torch.fft.irfft2(project(self.vol_b, A), s=(b, b), norm="forward")
+        big = torch.zeros((len(real), B, B), device=real.device)
+        big[:, o:o + b, o:o + b] = real
+        del real
+        return torch.fft.rfft2(big, norm="forward").reshape(len(big), -1).index_select(1, self.kidx)
+
+
+_MM32 = True                                          # False: this torch has no fp16 x fp16 -> float32 product
+
+
+def _mm32(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+    """a @ b with float32 results for fp16 operands (torch.mm out_dtype): an fp16 result rounds every product to 1 /
+    2048 of its size, and cuBLAS may reduce long inner dimensions in fp16 - the same correlation came out up to 1 fp16
+    ulp (4e-3 at values ~4) different with the rows batched otherwise, on an RTX 2080 Ti and an RTX PRO 4500
+    Blackwell alike, against 7e-5 - 2e-4 with float32 results, at the same speed (inner dimension 13,000 - 30,000).
+    Other dtypes, or a torch without out_dtype: the plain product."""
+    global _MM32
+    if _MM32 and a.dtype == torch.float16 and b.dtype == torch.float16:
+        try:
+            return torch.mm(a, b, out_dtype=torch.float32)
+        except (TypeError, RuntimeError, NotImplementedError) as e:   # (no out_dtype here: the fp16 product from now on)
+            if gpu.device_oom(e):
+                raise
+            _MM32 = False
+    return a @ b
+
 
 def search_sites_f(wh: Whitened, tm: Templates, A: torch.Tensor, ctf0: torch.Tensor, yx: np.ndarray, r: int,
                    chunk: int = 2048, log=None, work: int | None = None, band: Band | None = None) -> dict:
@@ -1373,7 +1651,9 @@ def search_sites_f(wh: Whitened, tm: Templates, A: torch.Tensor, ctf0: torch.Ten
     dev = tm.vol.dev
     work = work or budget(dev)
     band = band or Band(tm)
-    dt = torch.float16 if gpu.is_gpu(dev) else torch.float32
+    # (MPS: no fp16 x fp16 -> float32 product, _mm32; fp16 results there rounded the site maxima by ~1e-2 and with the
+    # batching: float32 vectors)
+    dt = torch.float16 if gpu.is_gpu(dev) and torch.device(dev).type != "mps" else torch.float32
     es = 2 if dt == torch.float16 else 4
     K2 = 2 * band.K
     ns, nsh = len(yx), (2 * r + 1) ** 2
@@ -1386,9 +1666,10 @@ def search_sites_f(wh: Whitened, tm: Templates, A: torch.Tensor, ctf0: torch.Ten
     chunk = int(max(8, min(max(64, chunk // n_df), 0.25 * work // per_t)))      # orientations (x n_df templates)
     chunk = chunk // 64 * 64 if chunk >= 64 else chunk // 8 * 8
     yx = torch.as_tensor(yx, device=dev)
-    X = band.patches(img, yx, r, dt) if blk >= ns else None
+    pw = int(0.3 * work)                       # the patches' temporaries per pass (Band.patches; next to t and Xb)
+    X = band.patches(img, yx, r, dt, work=pw) if blk >= ns else None
     R = ns * nsh
-    rows = int(max(1024, 0.25 * work // (chunk * n_df * es + 16)))
+    rows = int(max(1024, 0.25 * work // (chunk * n_df * 4 + 16)))         # (the products in float32: _mm32)
     mxv = torch.full((R,), -1e30, device=dev)
     arg = torch.zeros(R, dtype=torch.long, device=dev)
     s1 = torch.zeros(R, device=dev, dtype=gpu.wide(dev))
@@ -1399,10 +1680,10 @@ def search_sites_f(wh: Whitened, tm: Templates, A: torch.Tensor, ctf0: torch.Ten
     for i in range(0, len(A), chunk):
         t = band.templates(A[i:i + chunk], C, dt)                         # row = orientation x n_df + plane
         for s0 in range(0, ns, blk):
-            Xb = X if X is not None else band.patches(img, yx[s0:s0 + blk], r, dt)
+            Xb = X if X is not None else band.patches(img, yx[s0:s0 + blk], r, dt, work=pw)
             o0 = 0 if X is not None else s0 * nsh
             for r0 in range(0, len(Xb), rows):
-                cc = Xb[r0:r0 + rows] @ t.T
+                cc = _mm32(Xb[r0:r0 + rows], t.T)
                 sl = slice(o0 + r0, o0 + r0 + len(cc))
                 bm, bi = cc.max(1)
                 bm = bm.float()
@@ -1442,9 +1723,12 @@ _SVD_OFF = False                                      # every launch config of t
 def _svd_max_kernel(second: bool, acc16: bool):
     """Triton kernel: for a tile of SVD_BP pixels, every trial's correlation c = A U (A: (T, Kp) coefficients, U:
     (Kp, P) basis maps, fp16) in tiles of SVD_BT trials by tensor-core dots (fp32 sums; acc16: each SVD_BK block of
-    components summed in fp16, the blocks in fp32 - 1.3x on an RTX 5090, error ~1e-3 of the noise sd), each tile's
-    best trial merged into the running max / argmax and (second) the best trial far in orientation from the best one,
-    as _reduce_kernel does per batch. The state lives in registers and is written once. None without Triton."""
+    components summed in fp16, the blocks in fp32 - 1.3x on an RTX 5090. Its error on values of sd ~1 (the scale of a
+    unit-norm template's correlation with the unit-variance image): median 5e-4, max 3e-3 at values up to 6 on an RTX
+    PRO 4500 Blackwell, about 3x that on an RTX 2080 Ti; fp32 sums within 1e-5 on both. The sieve only proposes sites,
+    each scored again exactly), each tile's best trial merged into the running max / argmax and (second) the best trial
+    far in orientation from the best one, as _reduce_kernel does per batch. The state lives in registers and is written
+    once. None without Triton."""
     key = (bool(second), bool(acc16))
     if not _TRITON or _SVD_OFF:
         return None
@@ -1483,8 +1767,8 @@ def _svd_max_kernel(second: bool, acc16: bool):
                         else:
                             acc += tl.dot(a, u)
                     acc = tl.where((offs_t < T)[:, None], acc, -3.0e38)
-                    tb = tl.max(acc, axis=0)
-                    ti = tl.argmax(acc, axis=0).to(tl.int32) + t0
+                    tb, ti = tl.max(acc, axis=0, return_indices=True)     # (one reduction: max and its first index)
+                    ti = ti.to(tl.int32) + t0
                     up = tb > best
                     if SECOND:
                         o = (ti // n_df) * 4
@@ -1840,9 +2124,8 @@ def final_picks(xy_a: np.ndarray, A: torch.Tensor, z: np.ndarray, md: float, deg
     maxima in squares of 137 A: at least 68 A apart); on image 111, 7 of its 509 were dropped by md / 2 for a better
     exhaustive detection 27 - 61 A away and 300 - 700 A deeper or higher (the full statistic at both within 0.02 of
     the cascade's z): two particles. Pairs between md / 2 and md with other orientations stay whatever their depths:
-    the 3D rule extended to md dropped such pairs 69 - 135 A apart in the image, and on the 30
-    lamella images recall of the deposited MIP peaks fell 0.923 -> 0.898 (the deposited maxima of squares of 137 A hold
-    pairs that close; refined depths are not precise enough to call them one particle). Record tm2d-depth-duplicates."""
+    the deposited maxima of squares of 137 A hold pairs that close, and refined depths are not precise enough to call
+    them one particle."""
     keep = np.zeros(len(z), bool)
     if not len(z):
         return keep
@@ -1963,7 +2246,7 @@ def screen_sites(img: torch.Tensor, tm: Templates, yx: np.ndarray, parent: torch
     for u0 in range(0, len(uniq), ub):
         u1 = min(u0 + ub, len(uniq))
         U = uniq[u0:u1]
-        T = tm.make((D[None] @ Agrid[U][:, None]).reshape(-1, 3, 3), C).reshape(len(U), J, b * b).to(dt)
+        T = tm.make((D[None] @ Agrid[U][:, None]).reshape(-1, 3, 3), C, dt).reshape(len(U), J, b * b)
         a, z = int(fc[u0]), int(fc[u1 - 1] + cn[u1 - 1])
         for q0 in range(a, z, pb):
             q1 = min(z, q0 + pb)
@@ -2180,8 +2463,14 @@ def refine_sites(wh: Whitened, tm: Templates, A0: torch.Tensor, ctf_p: torch.Ten
     n = len(A0)
     # sites per chunk: the largest evaluation is 27 orientations x 1 plane or 1 x n_df planes per site
     J = max(27, len(dz))
-    chunk = chunk or int(max(4, min(256, 0.3 * (work or budget(dev)) // (J * tm.bytes_per(1)))))
-    X = _patches(wh.image.to(dev), yx, b, 1, torch.float32)                     # (n, 9, b b)
+    work = work or budget(dev)
+    chunk = chunk or int(max(4, min(256, 0.3 * work // (J * tm.bytes_per(1)))))
+    # the sites' patches (n, 9, b b) float32: kept for every evaluation while they fit a quarter of the budget, else
+    # cut again per chunk of sites (the same values). Kept whatever their size, an exhaustive search's max_sites
+    # (5,000) sites held 8.4 GB at a box of 216 px (2.9 GB at 128) at its very end, outside the budget
+    img = wh.image.to(dev)
+    yt = torch.as_tensor(np.asarray(yx), device=dev)
+    X = _patches(img, yt, b, 1, torch.float32) if n * 9 * b * b * 4 <= 0.25 * work else None
     Cf = tm.ctf(ctf_p)                                                          # (n_df, b, bh)
     i0 = int(np.argmin(np.abs(dz)))
     ar = torch.arange(n, device=dev)
@@ -2202,7 +2491,9 @@ def refine_sites(wh: Whitened, tm: Templates, A0: torch.Tensor, ctf_p: torch.Ten
             del P
             t -= t.mean((-2, -1), keepdim=True)
             t /= t.norm(dim=(-2, -1), keepdim=True).clamp_min(1e-12)
-            cc = torch.bmm(X[s:s + m_], t.reshape(m_, J * D, b * b).transpose(1, 2))      # (m, 9, J D)
+            x = X[s:s + m_] if X is not None else _patches(img, yt[s:s + m_], b, 1, torch.float32)
+            cc = torch.bmm(x, t.reshape(m_, J * D, b * b).transpose(1, 2))                # (m, 9, J D)
+            del x, t
             out.append(cc.reshape(m_, 9, J, D).permute(0, 2, 3, 1))
         return torch.cat(out)
 

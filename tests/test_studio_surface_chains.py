@@ -117,8 +117,9 @@ def test_per_chain_surfaces_in_a_browser(tmp_path):
     url = f"http://127.0.0.1:{port}/studio?project={quote(prj.root)}"
     apply = "async (s) => { await window.celerisStudio.apply(s); }"
     cmd = "async (l) => { try { return await window.celerisStudio.command(l); } catch (e) { return 'ERROR ' + e.message; } }"
+    # (a hidden surface frame - no surface shown - is not coloured by the model: nothing of it is drawn)
     surf = ("() => { const S = window.celerisStudio.scene; return S.resolved && S.resolved.frame && S.resolved.frame.kind === 'surface'"
-            " && S.model && S.model.mapByModelState.on; }")
+            " && S.model && (S.model.mapByModelState.on || !!S.resolved.frame.hidden); }")
     v = viewspec.SPEC_VERSION
     model = {"model": {"path": "models/ab.pdb"}, "style": "surface"}
     base = {"version": v, "render_mode": "crisp", "objects": [model], "camera": {"axis": "z"}}
@@ -136,7 +137,10 @@ def test_per_chain_surfaces_in_a_browser(tmp_path):
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-            pg, fresh = (b.new_page(viewport={"width": 1200, "height": 800}) for _ in range(2))
+            # (the patches' colour thresholds below hold for a 600 x 609 px picture, which the page's bar above the view
+            # and the suggestion line under the command input leave at this window size; at 1200 x 800 the picture is
+            # 85 px lower and chain A's white surface measured 2 below its threshold - on main as well at that size)
+            pg, fresh = (b.new_page(viewport={"width": 1200, "height": 885}) for _ in range(2))
             errs = []
             for x in (pg, fresh):
                 x.on("pageerror", lambda e: errs.append(str(e)))

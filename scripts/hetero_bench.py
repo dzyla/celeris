@@ -371,7 +371,8 @@ def cmd_celeris(a):
                     label=f"hb_class3d{a.tag}_s{a.seed}", log=False, inline=True, **extra)
     elif a.arm == "hetero":
         extra = json.loads(a.extra)
-        refs = extra.pop("references", None) or [str(rc.id)] * K      # (a diagnosis: another job's class maps)
+        refs = extra.pop("references", None) or "initialmodel"   # (K different maps: HeteroRefine refuses one map K
+        #                                                            times; a diagnosis: another job's)
         poses = extra.pop("poses", None)              # "none": no poses (every particle searched); "im": the
         im = None                                     # InitialModel's of references "initialmodel"; default: the consensus
         if isinstance(refs, str) and refs.startswith("label:"):        # "label:L" = the classes of the job labelled L

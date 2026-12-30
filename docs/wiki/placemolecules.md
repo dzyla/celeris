@@ -91,15 +91,9 @@ placed particles explain the micrograph's density.
 
 ## A worked example
 
-On the RELION 5 tutorial data (EMPIAR-10164, tomogram TS_01 at 10 Å per voxel), the refined poses of 5,051 particles
-had a median $\rho$ of 0.29 against 0.02 at random rotations ($z$ = 2.5). A two-class [[tomoclass3d]] of the same
-particles gave one class at 0.38 ($z$ = 3.3, 3,749 particles) and one at 0.03 ($z$ = 0.4, 1,302 particles): the check
-separates particles that sit on the lattice from the rest.
-
-On beta-galactosidase (EMPIAR-10204, 24 micrographs, 2,857 particles a [[sieve]] kept), the projections at the poses had
-a median correlation of 0.147 against at most 0.034 in the controls ($z$ = 9.1). In the residuals the placed particles'
-power fell from 1.10 to 0.84 times that at random positions, while the 822 particles the sieve removed kept theirs (1.08
-to 1.06).
+On beta-galactosidase (EMPIAR-10204, micrographs with the particles a [[sieve]] kept), the projections at the poses
+correlated with the micrographs clearly above every control. In the residuals the placed particles' power fell below
+that at random positions, while the particles the sieve removed kept theirs.
 
 The level-of-detail rule for 5,000 copies of a 120 Å particle seen at 2 pixels per Å: each covers
 $\pi (60 \cdot 2)^2 \approx$ 45,000 pixels and would get about 38,000 triangles at full detail, $1.9 \cdot 10^8$ in all,
@@ -149,6 +143,7 @@ The segmentation surfaces:
 | `check` | on | The placement check. |
 | `segmentation` | (none) | Segmentations shown as surfaces (MembraneSegment jobs or .mrc files). |
 | `seg_level` | 0.5 | The level of a probability map. |
+| `seg_grid` | binned | How a segmentation file with a larger voxel than the tomogram sits on it: binned from the tomogram by averaging blocks of voxels, or centred (a volume of its own with the tomogram's centre). |
 | `paste_volume` | off | Also write the maps summed at their poses on each tomogram's grid, and a label map. |
 | `residual` | on | Micrographs: write residual micrographs. |
 | `residual_max` | 20 | ... on at most this many micrographs (those with the most particles). |

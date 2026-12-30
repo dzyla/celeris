@@ -832,7 +832,7 @@ def run_filament_net(project, job, s, src, dev, log) -> dict:
     from . import progress
     from .plots_tomo_sta import picks_figure
     from .tomo_filament import filament_picks
-    from .tomo_pick import _extent, _inside, load_tomogram, save_picks
+    from .tomo_pick import _extent, _inside, load_tomogram, relion_warn, save_picks
     t_all = time.time()
     names = [ser["name"] for ser in src.series]
     info, held, cache, warns, net_apix, saved, nj = {}, {}, {}, [], 0.0, {}, None
@@ -967,7 +967,7 @@ def run_filament_net(project, job, s, src, dev, log) -> dict:
     if not s.network:
         info["threshold_heldout"] = None if th_held is None else float(th_held)
         tn.save(net, job.out("tomo_filnet.pt"), **{k: v for k, v in info.items() if k not in ("widths",)})
-    save_picks(project, job, src, tables, filaments=True)
+    relion_notes = save_picks(project, job, src, tables, filaments=True)
     summ = dict(tilt_series=len(per), candidates=int(sum(p.get("candidates", 0) for p in per)),
                 picks=int(sum(p.get("picks", 0) for p in per)), filaments=n_fil, mode=s.mode, series=per[:50],
                 picks_per_tomogram={p["name"]: p.get("picks", 0) for p in per},
@@ -984,6 +984,7 @@ def run_filament_net(project, job, s, src, dev, log) -> dict:
     for wtxt in warns:
         log(f"[{job.name}] warning: {wtxt}")
         summ.setdefault("warnings", []).append(wtxt)
+    relion_warn(job, relion_notes, summ, log)
     if len(hs) and s.threshold is None and float(np.mean(hs >= th)) < 0.5:
         summ.setdefault("warnings", []).append(
             f"only {np.mean(hs >= th):.0%} of the held-back trusted filaments are kept at the threshold: the network "

@@ -233,7 +233,11 @@ def add_routes(app, *, _bad_request, _check_rev, _kick, live_wake, _prj, st, wak
         note = prj.job(j.id).params.get("lane_dropped")     # (its lane could not be kept: it runs here - said so)
         if note:
             st._log(f"[rerun] {note}")
-        return dict(job=j.name, status="queued", **({"notice": note} if note else {}))
+        back = prj.job(j.id).params.get("requeued_with")    # (failed only because this one had: queued again with it)
+        if back:
+            note = " ".join(x for x in (note, f"Queued again with it: {', '.join(back)}.") if x)
+        return dict(job=j.name, status="queued", **({"notice": note} if note else {}),
+                    **({"requeued": list(back)} if back else {}))
 
     @app.post("/api/project/resume")
     def project_resume(body: dict = Body(...)):

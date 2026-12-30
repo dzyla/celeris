@@ -5,7 +5,7 @@
 
 """Real example of local regularisation for the main-text figure (Section "Local regularisation of refinement
 references"): Celeris's local_regularise run on the two half maps of a CB1-Gi refinement made without it (EMPIAR-10288,
-Refine3D at defaults before local regularisation existed; 90,992 particles, 4.2 A), with the half maps' own FSC and
+Refine3D at its defaults with local_reg off; 90,992 particles, 4.13 A), with the half maps' own FSC and
 solvent mask. Saves central slices (three axes) of half map 1, the reference with one weight per shell, the locally
 regularised reference, the finest resolution kept per voxel and the solvent mask, as an .npz for the figure.
 

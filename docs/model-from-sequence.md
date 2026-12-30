@@ -1,7 +1,17 @@
 # Model from sequence: placement orders and validation
 
-Measurements behind *Model from sequence* (the method: docs/wiki/modelfromsequence.md). Each run takes a deposited
-EMDB map and its PDB model.
+Development measurements behind *Model from sequence* (the method: docs/wiki/modelfromsequence.md) on six EMDB entries,
+with the job's settings when these runs were made. The tests of ModelFromSequence in the Celeris 0.4.4 manuscript are
+on other entries. On the 19 EMDB entries of the model benchmark ([model-benchmark](../records/benchmarks/model-benchmark.md);
+Supplementary Note 20), 103 of the 113 fragments placed on 15 entries lay within 3 Å of a deposited chain of their
+entity (precision 0.91, against the 0.90 required by the rule fixed before the runs), and 103 of the 141 requested
+fragment copies were placed correctly (recall 0.73). From AlphaFold DB predictions of 15 of those entries, the median
+fraction of deposited residues with a Cα within 3 Å was 0.907 for ModelFromSequence followed by RefineModel and 0.795
+for Phenix's `process_predicted_model` and `dock_and_rebuild`, a median paired difference of +0.020 (95 % interval
+0.000 to +0.838): no difference was detected; Phenix wrote no model on 5 entries and ModelFromSequence placed none on 2
+(Supplementary Note 5).
+
+Each run below takes a deposited EMDB map and its PDB model.
 The deposited entities' sequences are the FASTA (one component per entity, copies = its chains in the model). The
 structure for each sequence is the best AlphaFold DB hit of the job's structure lookup (no account, no BLAST). Fragments
 use the defaults: pLDDT >= 70, PAE cutoff 5 Å, modularity resolution 0.5, domains of at least 25 residues. They are
@@ -21,16 +31,21 @@ Measures, against the deposited model:
 - **whole rigid**: each component's whole prediction (residues with pLDDT >= 70) fitted as one rigid body with
   FitModel, with copies = its chains.
 
-The runs were made on RTX PRO 4000 and RTX PRO 6000 Blackwell GPUs. The two TFIIH placements counted wrong after the joint step lie at
-3.01 and 3.86 Å RMSD (MAT1 / p62 domains next to their places).
+The runs were made on RTX PRO 4000 and RTX PRO 6000 Blackwell GPUs; they shared GPUs, so the times are upper bounds.
+The two TFIIH placements counted wrong after the joint step lie at 3.01 and 3.86 Å RMSD (MAT1 / p62 domains next to
+their places) ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelfromsequence-orders.md)).
 
 ## Orders compared
+
+The table is in the [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelfromsequence-orders.md). Its TFIIH joint row is a rerun's (the first
+run: 19 of 21 correct, res < 3 Å 0.802, 141 s); the [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelfromsequence-assign-refine.md) of the
+archived run outputs gives both runs.
 
 | entry (map, resolution) | fragments | order | correct | wrong | res < 3 Å | chains | CC_mask | Q | s |
 |---|---|---|---|---|---|---|---|---|---|
 | TFIIH core 6NMI (EMD-0452, 3.7 Å), 8 entities | 23 | sequential | 14 / 21 | 1 | 0.649 | 6 / 8 | 0.608 | 0.309 | 102 |
 | | | pursuit | 17 / 21 | 1 | 0.783 | 6 / 8 | 0.631 | 0.325 | 124 |
-| | | joint | 18 / 21 | 2 | 0.801 | 6 / 8 | 0.643 | 0.337 | 141 |
+| | | joint | 18 / 21 | 2 | 0.801 | 6 / 8 | 0.643 | 0.337 | 171 |
 | | | joint + morph | | | 0.806 | 6 / 8 | 0.650 | 0.341 | +8 |
 | | | whole rigid | | | 0.689 | 6 / 8 | 0.475 | 0.238 | 19 |
 | E. coli RNA polymerase 6ALH (EMD-8586, 4.4 Å), 4 entities, 5 chains | 11 | sequential | 10 / 12 | 0 | 0.849 | 4 / 5 | 0.657 | 0.266 | 108 |
@@ -63,7 +78,7 @@ On the two complexes with many fragments, best-first placement (pursuit) places 
 fixed largest-first order: TFIIH 17 vs 14 of 21, RNA polymerase 11 vs 10 of 12. A fixed order places a fragment wherever
 its best remaining candidate lies, even when a later and more significant fragment belongs there. The joint step
 places small domains next to their placed sequence neighbours: TFIIH +1 (two p62 pieces of 38 and 25 residues by link searches), RNA polymerase +1, γ-secretase +1 (a
-37-residue nicastrin piece), TRPV1 +2. Its joint refinement and the morph raise CC_mask on every entry. Where every
+37-residue nicastrin piece), TRPV1 +2 ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelfromsequence-assign-refine.md)). Its joint refinement and the morph raise CC_mask on every entry. Where every
 chain is a single rigid domain (β-galactosidase, the Arp2/3 subunits), the three orders place the same fragments.
 Fragments are then whole chains, and the whole prediction fitted rigidly is as good.
 
@@ -76,7 +91,7 @@ placements for all fragments by an integer programme: no overlaps, at most `copi
 fragments of one chain within reach of the residues between them (3.8 Å per residue + 10 Å), copies of a chain paired
 by a matching, weights S - `z_min`, and a confidence test (the drop of the optimum when a pick is forbidden) that undoes
 swaps and leaves sites two fragments contest within `gap_min` empty. It is experimental: on the benchmarks below it
-places no more fragments right than order joint, which stays the default.
+places no more fragments right than order joint, which stays the default ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelfromsequence-assign-refine.md)).
 
 Both orders
 ran from the same searches, kept on disk between the two runs. Columns as in the table above; *within 6 Å* and
@@ -102,9 +117,12 @@ one placement lies at about 3.0 Å C-alpha RMSD, on either side of the 3 Å cut 
 
 On five entries the two orders place the same fragments at the same places; on TFIIH one placement lies 3.0 Å from
 the deposited chain in assign and just under in joint (within 6 Å: 20 both). The assignment took 11 - 51 s per entry
-(registration of 4 - 32 candidates, the integer programme every time, no greedy fallback).
+(registration of 4 - 32 candidates, the integer programme every time, no greedy fallback)
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelfromsequence-assign-refine.md)).
 
-## Refinement after joint + morph (RefineModel at its defaults)
+## Refinement after joint + morph (RefineModel at the defaults of these runs)
+
+Values from the archived run outputs ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelfromsequence-assign-refine.md)).
 
 | entry | res < 3 Å | chains | CC_mask | Q | refinement s |
 |---|---|---|---|---|---|
@@ -117,9 +135,13 @@ the deposited chain in assign and just under in joint (within 6 Å: 20 both). Th
 The job itself, end to end on a new project (γ-secretase: FASTA into the sample, Find structures for each component,
 the job with refine on, then the queued RefineModel job): placement and report 126 s, 5 of 5 fragments, 79 % of the
 sequence. The refinement then took CC_mask 0.68 -> 0.80 and Q 0.39 -> 0.46 in 65 s, with Ramachandran outliers 0.08 ->
-0.00 %.
+0.00 %
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelfromsequence-assign-refine.md)).
 
 ## What fails
+
+The values below are in the
+[record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelfromsequence-assign-refine.md).
 
 - **Small domains with no placed neighbour.** TFIIH p62/4 (26 residues) is never searched on its own. The Arp2/3 NPF
   fragments (N-WASP, 129 and 72 residues, best z 0.6 and 1.5) are not in the map, because N-WASP is mostly disordered
@@ -132,7 +154,7 @@ sequence. The refinement then took CC_mask 0.68 -> 0.80 and Q 0.39 -> 0.46 in 65
   map with the weakest density.
 - **The search resolution.** At FitModel's 8 Å a helical membrane subunit (APH-1A, 204 residues, 7 helices) had no
   search peak at its place in the 3.4 Å γ-secretase map: z ~0 everywhere. At 5 Å its placement scored z 34.7 and the
-  next one 5.3. The searches therefore run at 1.5 x the map's resolution.
+  next one 5.3 ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelfromsequence-orders.md)). The searches therefore run at 1.5 x the map's resolution.
 - **Over-split domains.** With modularity resolution 1, APH-1A split into 4 domains and nicastrin into 3 or more. A
   26-residue piece of APH-1A was then placed 50 Å from its place at z 6.2, gap 3.8. Resolution 0.5 and the 50-residue
   limit for free placement remove these cases.

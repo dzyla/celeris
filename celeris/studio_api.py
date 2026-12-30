@@ -36,8 +36,24 @@ def _gz_json(obj):
     return JSONResponse(obj)
 
 
+_warmed, _warm_lock = [], threading.Lock()
+
+
+def _warm():
+    """The model reader (and the torch it imports), the surface helpers (scipy.spatial) and the assembly reader loaded
+    in the background when the routes are made: 6-9 s of the first scene's resolve otherwise."""
+    try:
+        from . import interfaces, modelval, molcolor, studio_symmetry  # noqa: F401
+    except Exception:                                # (only a head start: resolve imports them itself)
+        pass
+
+
 def router(project_of, view_only: bool = False, workdir: str = ""):
     """The routes, for webapp.create: project_of() -> the open project.Project (404 without one)."""
+    with _warm_lock:
+        if not _warmed:
+            _warmed.append(threading.Thread(target=_warm, daemon=True, name="studio-warm"))
+            _warmed[0].start()
     from fastapi import APIRouter, Body, Header, HTTPException
     from fastapi.responses import HTMLResponse, Response
     from . import webtasks
@@ -91,7 +107,24 @@ def router(project_of, view_only: bool = False, workdir: str = ""):
     @r.post("/api/project/studio/resolve")
     async def studio_resolve(body: dict = Body(...)):
         return await task("resolve", body, "preparing the scene",
-                          bad(lambda prj: _gz_json(studio.resolve(prj, body.get("spec", body), cache_of(prj)))))
+                          bad(lambda prj: _gz_json(studio.resolve(prj, body.get("spec", body), cache_of(prj),
+                                                                  binary=bool(body.get("binary")) and "spec" in body))))
+
+    @r.get("/api/project/studio/trace")
+    def studio_trace(key: str, accept_encoding: str = Header("")):
+        """One model object's trace (studio.pack_trace, gzipped) by the key a binary resolve gave: made once, kept in
+        the Studio's cache; the same key is always the same bytes."""
+        p = studio.trace_file(cache_of(project_of()), key)
+        if p is None:
+            raise HTTPException(404, "no such trace (resolve the scene first)")
+        with open(p, "rb") as fh:
+            data = fh.read()
+        hdr = {"Cache-Control": "private, max-age=86400"}
+        if "gzip" in (accept_encoding or "").lower():
+            hdr["Content-Encoding"] = "gzip"
+        else:
+            data = gzip.decompress(data)
+        return Response(data, media_type="application/octet-stream", headers=hdr)
 
     @r.get("/api/project/studio/membranes")
     def studio_membranes(placement: str, job: str, unit: str, lod: int = 0, smooth: int = 0):
@@ -113,14 +146,17 @@ def router(project_of, view_only: bool = False, workdir: str = ""):
         from . import gallery
         prj = project_of()
         p = studio.surface_file(cache_of(prj), key)
-        if p is None:
+        empty = None if p is not None else studio.empty_file(cache_of(prj), key)    # (no surface shown: the grid alone)
+        if p is None and empty is None:
             raise HTTPException(404, "no such surface (resolve the scene first)")
+        p = p or empty
         size = max(48, min(int(size), 384))
         k = (p, os.path.getmtime(p), size)
         with plock:
             data = payloads.get(k)
         if data is None:
-            data = gzip.compress(gallery.volume_payload(p, size, None, False, False, None, crop=False), 1)
+            data = gzip.compress(studio.empty_payload(p, size) if empty else
+                                 gallery.volume_payload(p, size, None, False, False, None, crop=False), 1)
             with plock:
                 payloads[k] = data
                 while len(payloads) > 6:

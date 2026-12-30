@@ -1,0 +1,876 @@
+{
+ "record": "renders-044",
+ "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+ "date": "2026-12-27",
+ "what": "Figure renders of the 0.4.4 manuscripts made from runs at accepted commits: per panel the input run, the render command, the renderer and its version, and the contour levels the captions print. Studio renders use the Celeris Studio of the release code (44a067e5b) in headless Chromium; close-ups use UCSF ChimeraX offscreen (OSMesa, CPU).",
+ "machine": "workstation (CPU; Studio path tracing on one RTX PRO 4000 Blackwell)",
+ "panels": {
+  "fig1a": {
+   "input_run": {
+    "record": "live-13508-044",
+    "runs": [
+     "ws:live13508-44a067e5b",
+     "amc:97087"
+    ],
+    "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+    "jobs": {
+     "micrograph": "MotionCtf 002",
+     "picks": "Pick 003, Extract 004",
+     "classes": "Class2D 006, Select 009",
+     "map": "Refine3D 011, sharpened (j011_sharpened.mrc)",
+     "fitted_7a4m": "model leg FitModel 002 j002_fitted.cif",
+     "model": "model leg Structor 003, RefineModel 004 j004_fitted.cif"
+    }
+   },
+   "files": [
+    "records/figures/fig1/micrograph.png",
+    "power_spectrum.png",
+    "particles.png",
+    "<run dir>/particles_picks.json",
+    "classes.png",
+    "map.png",
+    "model.png",
+    "<run dir>/sources.json"
+   ],
+   "thumbnails": {
+    "command": "<render dir>/$ python <manuscript sources>/short/figscripts/prep_fig1_thumbs.py <copy of the session>",
+    "micrograph": "250123_SF0431_00016_1-16",
+    "picks_used": 47,
+    "pick_diameter_a": 130,
+    "classes_shown": [
+     45,
+     43,
+     20,
+     24
+    ],
+    "finest_class_resolution_a": 5.8
+   },
+   "map": {
+    "command": "<render dir>/$ python <manuscript sources>/short/figscripts/studio_shoot.py <view server of studio_serve.py> <project> map.json (Chromium inside bwrap with only GPU 2's device node), then trimmed and resized to 1200 px",
+    "studio_commands": [
+     "graphics preset matte",
+     "camera ortho",
+     "<Studio session>/$ open uploads/apof_j011_sharpened.mrc",
+     "open uploads / apof_model.cif",
+     "hide #2 models",
+     "color #2 #1F9BC0",
+     "color #2 / B,D,F,H,J,L,N,P,R,T,V,X #6FC0DA",
+     "color #2 / D #E5A22E",
+     "volume #1 sdLevel 3 colorBy model modelRadius 3 size 384",
+     "view camera rotation -0.339851,-0.820473,0.424708,0.175920 center 164.736,164.736,164.736 shift 0,0 distance 164.88"
+    ],
+    "width": 2400,
+    "samples": 384,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2), Celeris Studio at 44a067e5b",
+    "trace_ms": 14137,
+    "contour": {
+     "level": 0.015607,
+     "map_rms": 0.005199,
+     "sd_full_map": 0.005199,
+     "level_sd": 3.0,
+     "rule": "Studio sdLevel 3, the setting of the earlier render (its level was 2.24 sd of its own full map)"
+    },
+    "camera": "the earlier render's camera turned by the O operator taking the earlier 7A4M placement onto FitModel 002's (fig1a_frames.py); view down a 3-fold axis; chain D amber at the same place",
+    "o_operator": [
+     [
+      -0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -0.0,
+      -0.0,
+      -1.0
+     ]
+    ],
+    "placements_rms_a": 0.0007,
+    "amber_chain_7a4m": "D",
+    "structor_chain_on_D": "J"
+   },
+   "model": {
+    "command": "<render dir>/$ python <manuscript sources>/short/figscripts/fig1a_model_tile.py j011_sharpened.mrc j004_fitted.cif J:167-172 4.0 model --camera camera_model.json --chimerax chimerax-daily",
+    "chimerax": "1.13.dev202608121955",
+    "residues": "chain J Ala167-Asp172 (7A4M chain D Ala166-Asp171)",
+    "zone_a": 2.0,
+    "contour": {
+     "level": 0.020796,
+     "sd_full_map": 0.005199,
+     "level_sd": 4.0
+    },
+    "heavy_atoms_inside": {
+     "ALA167": 1.0,
+     "GLU168": 1.0,
+     "TYR169": 1.0,
+     "LEU170": 1.0,
+     "PHE171": 1.0,
+     "ASP172": 1.0
+    },
+    "camera": {
+     "matrix": [
+      [
+       0.07855573030594719,
+       0.9758992558465185,
+       -0.20359297523282965,
+       77.10975195414528
+      ],
+      [
+       0.7736942106104251,
+       0.06910623063501302,
+       0.6297790109988303,
+       291.17318302795815
+      ],
+      [
+       0.6286705506527326,
+       -0.20699163604269633,
+       -0.7496184159205134,
+       6.039033686968708
+      ]
+     ],
+     "field_width": 19.646,
+     "chain": "J"
+    },
+    "local_superposition_rms_a": 0.101
+   }
+  },
+  "fig5": [
+   {
+    "panel": "5a overview",
+    "file": "records/figures/fig5/renders/S4/ov.png",
+    "input_run": {
+     "manifest_run_ids": [
+      "amc:97336",
+      "amc:96751"
+     ],
+     "record": "records/data/tm2d-ligand-044.json",
+     "commit": "b3a7e33d57ca85359c32adf0f5e515d2a9a6d32e",
+     "jobs": [
+      "033_refine3d_C2_on032",
+      "refine / refined_p1.0.pdb (RefineModel of 8UD9 into job 033, p1.0 start)"
+     ]
+    },
+    "inputs": [
+     "<project>/jobs/033_refine3d_C2_on032/maps/j033_map.mrc",
+     "refine / refined_p1.0.pdb"
+    ],
+    "render_command": "<render dir>/$ flock gpu2.lock ./bw.sh python drive.py URL STUDIO_PROJECT OUT ov6.cxc (drive.py / serve.py: the headless Studio driver of the render bundle; bw.sh: bwrap --bind / / --dev /dev --dev-bind /dev/nvidia3 (the render GPU) + nvidiactl/uvm/modeset + /dev/dri/card1,renderD128, /proc/driver/nvidia/gpus limited to <bus id>); labels: ov4_loc.cxc -> prep_fig5_locate.py",
+    "renderer": "Celeris Studio (code at 44a067e5b, celeris.render.serve view-only server) in headless Chromium 149.0.7827.55 (playwright 1.61.0), WebGL renderer 'ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2)', driver 615.71.09; workstation GPU 2 only (bubblewrap sandbox exposing only its device nodes)",
+    "contours": {
+     "level": 0.00734,
+     "level_sd_box": 3.796,
+     "level_sd_nonzero": 1.289,
+     "how": "0.45 x the map's mean (trilinear) at the polymer atoms of 8UD9 placed as one rigid body (fig5_place_contours.py)"
+    },
+    "values": {
+     "refined_resolution_a": 2.87,
+     "record_field": "scores.maps.a_T1_final.resolution_a",
+     "particles": 34087
+    }
+   },
+   {
+    "panel": "5a template close-up",
+    "file": "records/figures/fig5/renders/S4/apo.png",
+    "input_run": {
+     "manifest_run_ids": [
+      "amc:97336",
+      "amc:96751"
+     ],
+     "record": "records/data/tm2d-ligand-044.json",
+     "commit": "b3a7e33d57ca85359c32adf0f5e515d2a9a6d32e",
+     "jobs": [
+      "027_modelmap_apo_4R3O_c2z_3A"
+     ]
+    },
+    "inputs": [
+     "<project>/jobs/027_modelmap_apo_4R3O_c2z_3A/maps/j027_map.mrc",
+     "template / apo_4R3O_c2z.pdb",
+     "template / holo_8UD9_on_template.pdb"
+    ],
+    "render_command": "<render dir>/$ flock gpu2.lock ./bw.sh python drive.py URL STUDIO_PROJECT OUT apo5.cxc (drive.py / serve.py: the headless Studio driver of the render bundle; bw.sh: bwrap --bind / / --dev /dev --dev-bind /dev/nvidia3 (the render GPU) + nvidiactl/uvm/modeset + /dev/dri/card1,renderD128, /proc/driver/nvidia/gpus limited to <bus id>); labels: apo4_loc.cxc -> fig5_label_anchors.py FIGS LOC OUT",
+    "renderer": "Celeris Studio (code at 44a067e5b, celeris.render.serve view-only server) in headless Chromium 149.0.7827.55 (playwright 1.61.0), WebGL renderer 'ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2)', driver 615.71.09; workstation GPU 2 only (bubblewrap sandbox exposing only its device nodes)",
+    "contours": {
+     "level": 0.143129,
+     "level_sd_box": 3.228,
+     "how": "0.55 x the map's mean at the protein atoms of 8UD9 on the template frame (= 0.45 level x 0.55 of 0.45)"
+    },
+    "values": {
+     "contour_multiple": 0.55,
+     "contour_sd": 3.2
+    }
+   },
+   {
+    "panel": "5a close-up at the cascade's final poses",
+    "file": "records/figures/fig5/renders/S4/tm.png",
+    "input_run": {
+     "manifest_run_ids": [
+      "amc:97336",
+      "amc:96751"
+     ],
+     "record": "records/data/tm2d-ligand-044.json",
+     "commit": "b3a7e33d57ca85359c32adf0f5e515d2a9a6d32e",
+     "jobs": [
+      "028_templatematch_fast_3.5A_C2",
+      "030_reconstruct_C2_from028"
+     ]
+    },
+    "inputs": [
+     "<project>/jobs/030_reconstruct_C2_from028/maps/j030_map.mrc",
+     "holo_in_j030.pdb (8UD9 placed by fig5_place_contours.py)"
+    ],
+    "render_command": "<render dir>/$ python <manuscript sources>/short/figscripts/fig5_place_contours.py --holo holo_8UD9_on_template.pdb --template-map j027_map.mrc --fit j030_map.mrc:holo_in_j030.pdb --fit j033_map.mrc:holo_in_j033.pdb --affine j030_map.mrc:sites_a0_T1_reconstruct.json --affine j033_map.mrc:sites_a_T1_final.json --out contours.json; flock gpu2.lock ./bw.sh python drive.py URL STUDIO_PROJECT OUT tm6.cxc (drive.py / serve.py: the headless Studio driver of the render bundle; bw.sh: bwrap --bind / / --dev /dev --dev-bind /dev/nvidia3 (the render GPU) + nvidiactl/uvm/modeset + /dev/dri/card1,renderD128, /proc/driver/nvidia/gpus limited to <bus id>); labels: tm6_loc.cxc -> fig5_label_anchors.py FIGS LOC OUT",
+    "renderer": "Celeris Studio (code at 44a067e5b, celeris.render.serve view-only server) in headless Chromium 149.0.7827.55 (playwright 1.61.0), WebGL renderer 'ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2)', driver 615.71.09; workstation GPU 2 only (bubblewrap sandbox exposing only its device nodes)",
+    "contours": {
+     "level": 0.008408,
+     "level_sd_box": 4.547,
+     "how": "0.55 x the map's mean at the protein atoms of the placed 8UD9"
+    },
+    "values": {
+     "global_resolution_a": 3.01,
+     "record_field": "scores.maps.a0_T1_reconstruct.resolution_a",
+     "particles": 34090,
+     "particles_field": "scores.maps.a0_T1_reconstruct.particles",
+     "contour_multiple": 0.55,
+     "contour_sd": 4.5,
+     "placement": {
+      "rotation_deg_from_box_centred": 0.003930554691830911,
+      "shift_a_from_box_centred": 0.08066684972686074,
+      "rotvec_deg": [
+       -0.0,
+       0.0023,
+       0.0032
+      ],
+      "shift_a": [
+       -0.0361,
+       -0.0702,
+       0.0165
+      ],
+      "box_centre_a": 149.0399932861328,
+      "mean_at_atoms_box_centred": 0.015269666910171509,
+      "mean_at_atoms_fitted": 0.01528707705438137
+     },
+     "record_docking_vs_this": {
+      "scale": [
+       1.002,
+       1.002,
+       1.002
+      ],
+      "rotation_deg_between": 0.24682520262496413,
+      "atom_rms_a": 0.3120807147374149,
+      "atom_max_a": 0.5683282079254581,
+      "mean_at_atoms_record": 0.015101604163646698
+     }
+    }
+   },
+   {
+    "panel": "5d",
+    "file": "records/figures/fig5/renders/d3d/d3d.png",
+    "input_run": {
+     "manifest_run_id": "office:r17-44a067e5b",
+     "record": "records/data/tm2d-audit-044.json",
+     "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+     "jobs": [
+      "run_real / 113_Sep12_19.20.31_197_1.npz (the run's output)",
+      "figure project: 004_templatematch_fast_3.5A_C1 (reproduction at 44a067e5b), 005_placemolecules_on4"
+     ]
+    },
+    "inputs": [
+     "image 113_Sep12_19.20.31_197_1.mrc (benchmark set r17-tm-lamella-11544)",
+     "template j003_map.mrc of the audit meta",
+     "run_real 113 npz"
+    ],
+    "render_command": "<render dir>/$ CUDA_VISIBLE_DEVICES=<GPU 2 UUID> python <manuscript sources>/short/figscripts/prep_fig5_d3d.py proj_d3d 113_Sep12_19.20.31_197_1.mrc j003_map.mrc audit044_113.npz (default CTF du 4872.88 dv 4298.97 angle 5 = the audit meta); flock gpu2.lock ./bw.sh python <manuscript sources>/short/figscripts/fig5_d3d_render.py proj_d3d 5 d3d_out --level 0.000612586 --smooth 30 --level-note '...'",
+    "renderer": "Celeris placement renderer (celeris.placerender, code at 44a067e5b), Chromium 149.0.7827.55, 'ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2)', path traced 512 samples, 2400 x 1600",
+    "contours": {
+     "level": 0.000612586,
+     "level_sd": 2.6,
+     "how": "template j003 low-passed to 30 A at the level enclosing 70 % of the volume of its default surface (0.0003307); unchanged (same template)"
+    },
+    "values": {
+     "picks": 245,
+     "picks_field": "eval_real.per_image[stem 113].picks / run_real",
+     "tilt_above_plane_deg": 28,
+     "placement_check": {
+      "r_at_poses": 0.102,
+      "particles": 215,
+      "mirrored": 0.001,
+      "transposed": 0.003,
+      "other_hand": 0.003,
+      "random_rotation": -0.0,
+      "z": 8.9
+     },
+     "reproduction": "244 of 245 picks identical (position < 0.0002 A); one 0.22 A / 0.62 deg / 6.6 A defocus offset; z within 1e-4"
+    }
+   },
+   {
+    "panel": "5d 2D fallback (not drawn with --d3d)",
+    "file": ["records/figures/fig5/micrograph_113.png", "records/figures/fig5/picks_113.json"],
+    "input_run": {
+     "record": "records/data/tm2d-audit-044.json",
+     "commit": "44a067e5b"
+    },
+    "inputs": [
+     "<run dir>/113_Sep12_19.20.31_197_1.mrc",
+     "run_real 113 npz"
+    ],
+    "render_command": "prep_fig5.py MICROGRAPH NPZ --stem 113 --lowpass 40 (output dir redirected to staging)",
+    "renderer": "numpy / PIL (second workstation CPU)",
+    "contours": null,
+    "values": {
+     "n_picks": 245,
+     "micrograph_png": "byte-identical to the earlier one (same image)"
+    }
+   }
+  ],
+  "fig1b": [
+   {
+    "panel": "Fig. 1b cell pilus",
+    "file": "records/figures/fig1b/pilus.png",
+    "input_run": {
+     "manifest_run": "amc:96784",
+     "record": "records/data/pilus-vs-emd60902-044.json",
+     "commit": "1cfcef747",
+     "jobs": "EMPIAR-13411 helical Refine3D 071 (071_refine3d_rr50_of070)"
+    },
+    "inputs": {
+     "map": "EMPIAR-13411 helical Refine3D 071 (071_refine3d_rr50_of070), sharpened (j071_sharpened.mrc)",
+     "model": "PDB 9IUF chain J",
+     "displayed_map": "<run dir>/pilusx_j071_sharpened.mrc",
+     "studio_model": "pilusx_model.cif"
+    },
+    "render_command": {
+     "fit": "fit_job.sh / fit044.py W pilus13411 (FitModel global search, both hands, celeris 44a067e5b; workstation RTX PRO 4000 Blackwell (GPU 2)); recentre_pilus.py W",
+     "prep": "prep_job.sh W CODE pilus",
+     "whole": "<render dir>/$ mkjobs.py (cells.json entry r1_pilusx) -> render.sh jobs/r1_pilusx.json (shoot.py; commands: graphics preset matte | camera ortho | open uploads/pilusx_j071_sharpened.mrc | open uploads/pilusx_model.cif | hide #2 models | color #2/A,D,G,J,M,P,S,V,Y,b,e,h,k,n,q,t,w,z,2,5,8 #1F9BC0 | color #2/B,E,H,K,N,Q,T,W,Z,c,f,i,l,o,r,u,x,0,3,6 #6FC0DA | color #2/C,F,I,L,O,R,U,X,a,d,g,j,m,p,s,v,y,1,4,7 #127A9C | color #2/e #E5A22E | volume #1 level 0.0207958 color #E6E1DA colorBy model modelRadius 3 smooth false size 384 | view camera rotation -0.291618,-0.644112,-0.633924,0.313398 center 39.760,78.411,249.792 shift 0,0 distance 255.81)",
+     "closeup": "<render dir>/$ PYTHONPATH=<44a067e5b checkout> python lens_cx.py <W>/studio_prj/uploads pilus13411 j071_sharpened.mrc U:143-147 5.0 pilus_c.png --radius 2.0 --up 2 --trans 0.6 --dust 3 --ref_model <first gallery uploads>/pilus13411_model.cif",
+     "tile": "python cell.py r1_pilusx.png pilus_c.png pilus.png --fill"
+    },
+    "renderer": {
+     "whole": "Celeris Studio at 44a067e5b (celeris.render.serve), headless Chromium (Playwright, ANGLE over EGL): ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2); path traced, 384 samples, 2400 x 2400 px",
+     "closeup": "UCSF ChimeraX version: 1.13.dev202608121955 (2026-08-12), offscreen OSMesa"
+    },
+    "contours": {
+     "whole": {
+      "level": 0.0207958,
+      "sd_of_full_map": 3.2,
+      "sd_map": "<run dir>/pilus13411_j071_sharpened.mrc",
+      "rule": "the first gallery's printed sd times the sd of the new (displayed) full map; not adjusted (checked visually)"
+     },
+     "closeup": {
+      "level": 0.0324936,
+      "sd_of_full_map": 5.0,
+      "sd": 0.0064987,
+      "map": "<run dir>/pilus13411_j071_sharpened.mrc",
+      "rule": "the first gallery's printed sd, not adjusted",
+      "atoms_inside": {
+       "TRP143": 1.0,
+       "GLU144": 0.56,
+       "TYR145": 1.0,
+       "VAL146": 1.0,
+       "ALA147": 1.0
+      }
+     }
+    },
+    "values": {
+     "resolution_a": 2.03,
+     "resolution_interp_a": 2.031,
+     "particles": "809,282 segments",
+     "symmetry": "helical (rise 8.00184 A, twist 94.57602 deg, summary.json helical; halves 8.00229 / 8.00139 A, 94.57597 / 94.57607 deg)",
+     "whole_contour_sd": 3.2,
+     "display_map": null,
+     "closeup_contour_sd": 5.0,
+     "fitmodel_cc": 0.7,
+     "fitmodel_cc_exact": 0.6989,
+     "cc_other_hand": 0.1094,
+     "mirrored": false,
+     "fit_confidence": "ambiguous (16 screw-equivalent placements; filament re-indexed about the subunit nearest the box centre, recentred_by -10 rises)",
+     "residues": "chain U Trp143-Ala147",
+     "label": "2.03 Å"
+    },
+    "camera": "view camera rotation -0.291618,-0.644112,-0.633924,0.313398 center 39.760,78.411,249.792 shift 0,0 distance 255.81",
+    "camera_note": "first gallery's camera carried over by camxf.py (Kabsch between the old and new placement of the model)"
+   },
+   {
+    "panel": "Fig. 1b cell mevf",
+    "file": "records/figures/fig1b/mevf.png",
+    "input_run": {
+     "manifest_run": "zl:mevf-r3d-c569a561f",
+     "record": "records/figures/fig1b/sources.json (mevf.png)",
+     "commit": "c569a561f",
+     "jobs": "MeV F-Fab 77 (our own data) Refine3D 180 (180_refine3d_agent_mevf_c569) in a copy of the project: job 151's own settings (particles of Polish 150; poses, reference and mask of Refine3D 149; sym C3 as stated), every other setting at the defaults of c569a561f"
+    },
+    "inputs": {
+     "map": "Refine3D 180, sharpened (j180_sharpened.mrc)",
+     "model": "PDB 8UT2",
+     "displayed_map": "mevf_j180_sharpened.mrc (mirrored: the hand the fitted model takes)",
+     "studio_model": "mevf_model.cif"
+    },
+    "render_command": {
+     "fit": "fit_job.sh / fit044.py W mevf (FitModel global search, both hands, celeris 44a067e5b; a cluster node RTX A5000 (LSF 97320))",
+     "prep": "prep_job.sh W CODE mevf",
+     "whole": "<render dir>/$ mkjobs.py (cells.json entry r1_mevf) -> render.sh jobs/r1_mevf.json (shoot.py; commands: graphics preset matte | camera ortho | open uploads/mevf_j180_sharpened.mrc | open uploads/mevf_model.cif | hide #2 models | color #2/A,B #1F9BC0 | color #2/C,D #6FC0DA | color #2/E,F #127A9C | color #2/H,J,L #E5A22E | color #2/G,I,K #F0C978 | color #2/M,N,O,P,Q,R #BFE3EF | volume #1 level 0.0142595 color #BFE3EF colorBy model modelRadius 3 smooth false size 384 | view camera rotation -0.354246,0.611972,-0.611972,0.354246 center 177.303,165.392,164.147 shift 0,0 distance 195.51)",
+     "closeup": "<render dir>/$ PYTHONPATH=<44a067e5b checkout> python lens_cx.py <W>/studio_prj/uploads mevf j180_sharpened.mrc H:104-108 7.0 mevf_c.png --radius 2.0 --up 2 --trans 0.6 --dust 3 --ref_model <first gallery uploads>/mevf_model.cif",
+     "tile": "python cell.py r1_mevf.png mevf_c.png mevf.png"
+    },
+    "renderer": {
+     "whole": "Celeris Studio at 44a067e5b (celeris.render.serve), headless Chromium (Playwright, ANGLE over EGL): ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2); path traced, 384 samples, 2400 x 2400 px",
+     "closeup": "UCSF ChimeraX version: 1.13.dev202608121955 (2026-08-12), offscreen OSMesa"
+    },
+    "contours": {
+     "whole": {
+      "level": 0.0142595,
+      "sd_of_full_map": 3.3,
+      "sd_map": "<run dir>/mevf_j180_sharpened.mrc",
+      "rule": "the first gallery's printed sd times the sd of the new (displayed) full map; not adjusted (checked visually)"
+     },
+     "closeup": {
+      "level": 0.0302473,
+      "sd_of_full_map": 7.0,
+      "sd": 0.004321,
+      "map": "<run dir>/mevf_j180_sharpened.mrc",
+      "rule": "the first gallery's printed sd, not adjusted",
+      "atoms_inside": {
+       "PRO104": 1.0,
+       "TYR105": 0.92,
+       "TRP106": 0.93,
+       "TYR107": 1.0,
+       "PHE108": 0.91
+      }
+     }
+    },
+    "values": {
+     "resolution_a": 2.6,
+     "resolution_interp_a": 2.581,
+     "resolution_relion_a": 2.599,
+     "particles": "91,428",
+     "symmetry": "C3",
+     "whole_contour_sd": 3.3,
+     "display_map": null,
+     "closeup_contour_sd": 7.0,
+     "fitmodel_cc": 0.77,
+     "fitmodel_cc_exact": 0.7656,
+     "cc_other_hand": 0.0822,
+     "mirrored": true,
+     "fit_confidence": "unique (z 30.6)",
+     "residues": "Fab 77 heavy chain (chain H) Pro104-Phe108",
+     "label": "2.60 Å",
+     "refine_seconds": 544.2
+    },
+    "camera": "view camera rotation -0.354246,0.611972,-0.611972,0.354246 center 177.303,165.392,164.147 shift 0,0 distance 195.51",
+    "camera_note": "first gallery's camera carried over by camxf.py (Kabsch between the old and new placement of the model: the same placement, turn 0.0 deg, r.m.s.d. 0.001 A)"
+   },
+   {
+    "panel": "Fig. 1b cell hiv",
+    "file": "records/figures/fig1b/hiv.png",
+    "input_run": {
+     "manifest_run": "amc:STA-ecf3711c9",
+     "record": ["records/data/sta-tutorial-arms-044.json", "records/data/sta-relion-postprocess-044.json"],
+     "commit": "ecf3711c9",
+     "jobs": "arm A_cdef_s0, TomoRefine3D 017 (017_tomorefine3d_C6_on016)"
+    },
+    "inputs": {
+     "map": "arm A_cdef_s0, TomoRefine3D 017 (017_tomorefine3d_C6_on016), sharpened (j017_sharpened.mrc)",
+     "model": "PDB 5L93 assembly 1",
+     "displayed_map": "<run dir>/hiv_j017_sharpened.mrc",
+     "studio_model": "hiv_model.cif"
+    },
+    "render_command": {
+     "fit": "fit_job.sh / fit044.py W hiv (FitModel global search, both hands, celeris 44a067e5b; workstation RTX PRO 4000 Blackwell (GPU 2))",
+     "prep": "prep_job.sh W CODE hiv",
+     "whole": "<render dir>/$ mkjobs.py (cells.json entry r2_hiv) -> render.sh jobs/r2_hiv.json (shoot.py; commands: graphics preset matte | camera ortho | open uploads/hiv_j017_sharpened.mrc | open uploads/hiv_model.cif | hide #2 models | color #2 #BFE3EF | color #2/D,J,P #1F9BC0 | color #2/G,M #6FC0DA | color #2/A #E5A22E | volume #1 level 0.0373619 color #BFE3EF colorBy model modelRadius 3 smooth false size 384 | view camera rotation -0.000006,0.000000,-0.743075,0.669208 center 151.195,151.195,175.534 shift 0,0 distance 233.51)",
+     "closeup": "<render dir>/$ PYTHONPATH=<44a067e5b checkout> python lens_cx.py <W>/studio_prj/uploads hiv j017_sharpened.mrc A:261-265 2.0 hiv_c.png --radius 2.0 --up 2 --trans 0.6 --dust 3 --ref_model <first gallery uploads>/hiv_model.cif",
+     "tile": "python cell.py r2_hiv.png hiv_c.png hiv.png --dust 0.01"
+    },
+    "renderer": {
+     "whole": "Celeris Studio at 44a067e5b (celeris.render.serve), headless Chromium (Playwright, ANGLE over EGL): ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2); path traced, 384 samples, 2400 x 2400 px",
+     "closeup": "UCSF ChimeraX version: 1.13.dev202608121955 (2026-08-12), offscreen OSMesa"
+    },
+    "contours": {
+     "whole": {
+      "level": 0.0373619,
+      "sd_of_full_map": 3.3,
+      "sd_map": "<run dir>/hiv_j017_sharpened.mrc",
+      "rule": "the first gallery's printed sd times the sd of the new (displayed) full map; not adjusted (checked visually)"
+     },
+     "closeup": {
+      "level": 0.0226436,
+      "sd_of_full_map": 2.0,
+      "sd": 0.0113218,
+      "map": "<run dir>/hiv_j017_sharpened.mrc",
+      "rule": "the first gallery's printed sd, not adjusted",
+      "atoms_inside": {
+       "ILE261": 0.88,
+       "TYR262": 0.83,
+       "LYS263": 0.78,
+       "ARG264": 0.82,
+       "TRP265": 0.93
+      }
+     }
+    },
+    "values": {
+     "resolution_a": 3.73,
+     "resolution_interp_a": 3.699,
+     "particles": "28,808",
+     "symmetry": "C6",
+     "whole_contour_sd": 3.3,
+     "display_map": null,
+     "closeup_contour_sd": 2.0,
+     "fitmodel_cc": 0.76,
+     "fitmodel_cc_exact": 0.7552,
+     "cc_other_hand": 0.1561,
+     "mirrored": false,
+     "fit_confidence": "probable (z 49.7)",
+     "residues": "CA Ile129-Trp133 = Gag 261-265, chain A",
+     "label": "3.73 Å"
+    },
+    "camera": "view camera rotation -0.000006,0.000000,-0.743075,0.669208 center 151.195,151.195,175.534 shift 0,0 distance 233.51",
+    "camera_note": "distance x 224 of 192 (new box 224 px vs 192): the whole lattice disc in the frame as in the first gallery"
+   },
+   {
+    "panel": "Fig. 1b cell cb1",
+    "file": "records/figures/fig1b/cb1.png",
+    "input_run": {
+     "manifest_run": "amc:96725",
+     "record": "records/data/empiar-10288-movies-to-map-044.json",
+     "commit": "1cfcef747",
+     "jobs": "Refine3D 013 (013_refine3d_C1_on012); its sharpened map"
+    },
+    "inputs": {
+     "map": "Refine3D 013 (013_refine3d_C1_on012); its sharpened map -> j013_sharpened.mrc (mirrored copy: flip_hand, the mirrored map fits)",
+     "model": "PDB 6N4B",
+     "displayed_map": "<run dir>/cb1m_comp3.mrc",
+     "studio_model": "cb1m_model.cif"
+    },
+    "render_command": {
+     "fit": "fit_job.sh / fit044.py W cb1 (FitModel global search, both hands, celeris 44a067e5b; workstation RTX PRO 4000 Blackwell (GPU 2))",
+     "prep": "prep_job.sh W CODE cb1",
+     "whole": "<render dir>/$ mkjobs.py (cells.json entry r1_cb1) -> render.sh jobs/r1_cb1.json (shoot.py; commands: graphics preset matte | camera ortho | open uploads/cb1m_comp3.mrc | open uploads/cb1m_model.cif | hide #2 models | color #2/A #1F9BC0 | color #2/B #6FC0DA | color #2/C #127A9C | color #2/E #BFE3EF | color #2/M #E6E1DA | color #2/D #E5A22E | volume #1 level 0.0047496 color #BFE3EF colorBy model modelRadius 3 dust true smooth false size 384 | view camera rotation -0.435183,0.147244,0.375293,0.805040 center 148.005,151.978,161.020 shift 0,0 distance 158.19)",
+     "closeup": "<render dir>/$ PYTHONPATH=<44a067e5b checkout> python lens_cx.py <W>/studio_prj/uploads cb1 j013_sharpened.mrc D:275-279 4.5 cb1_c.png --radius 2.0 --up 2 --trans 0.6 --dust 3 --ref_model <first gallery uploads>/cb1_model.cif --spin x,-35",
+     "tile": "python cell.py r1_cb1.png cb1_c.png cb1.png"
+    },
+    "renderer": {
+     "whole": "Celeris Studio at 44a067e5b (celeris.render.serve), headless Chromium (Playwright, ANGLE over EGL): ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2); path traced, 384 samples, 2400 x 2400 px",
+     "closeup": "UCSF ChimeraX version: 1.13.dev202608121955 (2026-08-12), offscreen OSMesa"
+    },
+    "contours": {
+     "whole": {
+      "level": 0.0047496,
+      "sd_of_full_map": 4.0,
+      "sd_map": "<run dir>/cb1m_comp3.mrc",
+      "rule": "the first gallery's printed sd times the sd of the new (displayed) full map; not adjusted (checked visually)"
+     },
+     "closeup": {
+      "level": 0.0084558,
+      "sd_of_full_map": 4.5,
+      "sd": 0.0018791,
+      "map": "<run dir>/cb1_j013_sharpened.mrc",
+      "rule": "the first gallery's printed sd, not adjusted",
+      "atoms_inside": {
+       "TYR275": 0.92,
+       "LEU276": 0.62,
+       "MET277": 1.0,
+       "PHE278": 0.73,
+       "TRP279": 0.93
+      }
+     }
+    },
+    "values": {
+     "resolution_a": 2.84,
+     "resolution_interp_a": 2.819,
+     "particles": "826,891",
+     "symmetry": "C1",
+     "whole_contour_sd": 4.0,
+     "display_map": "composite: sharpened map low-passed 3.8 A, B 20 A^2 within 4-8 A of the protein model; low-passed 8 A x1.2 near micelle pseudo-atoms (density > 2.7743 sd)",
+     "closeup_contour_sd": 4.5,
+     "fitmodel_cc": 0.64,
+     "fitmodel_cc_exact": 0.6371,
+     "cc_other_hand": 0.1084,
+     "mirrored": true,
+     "fit_confidence": "unique (z 23.5)",
+     "residues": "CB1 (6N4B chain R) Tyr275-Trp279",
+     "label": "2.84 Å"
+    },
+    "camera": "view camera rotation -0.435183,0.147244,0.375293,0.805040 center 148.005,151.978,161.020 shift 0,0 distance 158.19",
+    "camera_note": "first gallery's camera carried over by camxf.py (Kabsch between the old and new placement of the model)"
+   },
+   {
+    "panel": "Fig. 1b cell t20s",
+    "file": "records/figures/fig1b/t20s.png",
+    "input_run": {
+     "manifest_run": "amc:96727",
+     "record": "records/data/panel8-044.json (entry 10025)",
+     "commit": "1cfcef747",
+     "jobs": "Refine3D 009 (009_refine3d_D7_on006), default arm from 100 movies"
+    },
+    "inputs": {
+     "map": "Refine3D 009 (009_refine3d_D7_on006), default arm from 100 movies, sharpened (j009_sharpened.mrc)",
+     "model": "PDB 3J9I",
+     "displayed_map": "<run dir>/t20s_j009_sharpened.mrc",
+     "studio_model": "t20s_model.cif"
+    },
+    "render_command": {
+     "fit": "fit_job.sh / fit044.py W t20s (FitModel global search, both hands, celeris 44a067e5b; a cluster node RTX PRO 4500 Blackwell (LSF 97245))",
+     "prep": "prep_job.sh W CODE t20s",
+     "whole": "<render dir>/$ mkjobs.py (cells.json entry r1_t20s) -> render.sh jobs/r1_t20s.json (shoot.py; commands: graphics preset matte | camera ortho | open uploads/t20s_j009_sharpened.mrc | open uploads/t20s_model.cif | hide #2 models | color #2/A,E,I,M,Q,U,Y,C,G,K,O,S,W,a #6FC0DA | color #2/F,J,N,R,V,Z #1F9BC0 | color #2/D,H,L,P,T,X,b #127A9C | color #2/B #E5A22E | volume #1 level 0.0492747 color #E6E1DA colorBy model modelRadius 3 smooth false size 384 | view camera rotation -0.706308,0.033722,-0.033722,0.706296 center 189.988,189.360,189.149 shift 0,0 distance 190.64)",
+     "closeup": "<render dir>/$ PYTHONPATH=<44a067e5b checkout> python lens_cx.py <W>/studio_prj/uploads t20s j009_sharpened.mrc B:109-113 4.0 t20s_c.png --radius 2.0 --up 2 --trans 0.6 --dust 3 --ref_model <first gallery uploads>/t20s_model.cif",
+     "tile": "python cell.py r1_t20s.png t20s_c.png t20s.png"
+    },
+    "renderer": {
+     "whole": "Celeris Studio at 44a067e5b (celeris.render.serve), headless Chromium (Playwright, ANGLE over EGL): ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2); path traced, 384 samples, 2400 x 2400 px",
+     "closeup": "UCSF ChimeraX version: 1.13.dev202608121955 (2026-08-12), offscreen OSMesa"
+    },
+    "contours": {
+     "whole": {
+      "level": 0.0492747,
+      "sd_of_full_map": 6.5,
+      "sd_map": "<run dir>/t20s_j009_sharpened.mrc",
+      "rule": "the first gallery's printed sd times the sd of the new (displayed) full map; not adjusted (checked visually)"
+     },
+     "closeup": {
+      "level": 0.0303229,
+      "sd_of_full_map": 4.0,
+      "sd": 0.0075807,
+      "map": "<run dir>/t20s_j009_sharpened.mrc",
+      "rule": "the first gallery's printed sd, not adjusted",
+      "atoms_inside": {
+       "HIS109": 1.0,
+       "VAL110": 0.86,
+       "PHE111": 1.0,
+       "SER112": 0.83,
+       "ILE113": 1.0
+      }
+     }
+    },
+    "values": {
+     "resolution_a": 2.69,
+     "resolution_interp_a": 2.678,
+     "particles": "45,405",
+     "symmetry": "D7",
+     "whole_contour_sd": 6.5,
+     "display_map": null,
+     "closeup_contour_sd": 4.0,
+     "fitmodel_cc": 0.68,
+     "fitmodel_cc_exact": 0.6783,
+     "cc_other_hand": 0.1938,
+     "mirrored": false,
+     "fit_confidence": "unique (z 56.3)",
+     "residues": "beta subunit (chain B) His109-Ile113",
+     "label": "2.69 Å"
+    },
+    "camera": "view camera rotation -0.706308,0.033722,-0.033722,0.706296 center 189.988,189.360,189.149 shift 0,0 distance 190.64",
+    "camera_note": "first gallery's camera carried over by camxf.py (Kabsch between the old and new placement of the model)"
+   },
+   {
+    "panel": "Fig. 1b cell bgal",
+    "file": "records/figures/fig1b/bgal.png",
+    "input_run": {
+     "manifest_run": "zl:zl87-ecf3711c9",
+     "record": "records/data/packed-store-bgal-044.json (case r153)",
+     "commit": "ecf3711c9",
+     "jobs": "Refine3D 013 (013_refine3d_ps_pk8, default 8-bit store)"
+    },
+    "inputs": {
+     "map": "Refine3D 013 (013_refine3d_ps_pk8, default 8-bit store), sharpened (j013_sharpened.mrc)",
+     "model": "PDB 6CVM",
+     "displayed_map": "<run dir>/bgal_j013_sharpened.mrc",
+     "studio_model": "bgal_model.cif"
+    },
+    "render_command": {
+     "fit": "fit_job.sh / fit044.py W bgal (FitModel global search, both hands, celeris 44a067e5b; a cluster node RTX PRO 4500 Blackwell (LSF 97245))",
+     "prep": "prep_job.sh W CODE bgal",
+     "whole": "<render dir>/$ mkjobs.py (cells.json entry r1_bgal) -> render.sh jobs/r1_bgal.json (shoot.py; commands: graphics preset matte | camera ortho | open uploads/bgal_j013_sharpened.mrc | open uploads/bgal_model.cif | hide #2 models | color #2/B #1F9BC0 | color #2/C #6FC0DA | color #2/D #127A9C | color #2/A #E5A22E | volume #1 level 0.0334998 color #E6E1DA colorBy model modelRadius 3 smooth false size 384 | view camera rotation -0.499924,0.501977,-0.498026,0.500066 center 198.843,199.410,199.120 shift 0,0 distance 167.66)",
+     "closeup": "<render dir>/$ PYTHONPATH=<44a067e5b checkout> python lens_cx.py <W>/studio_prj/uploads bgal j013_sharpened.mrc A:149-153 5.5 bgal_c.png --radius 2.0 --up 2 --trans 0.6 --dust 3 --ref_model <first gallery uploads>/bgal_model.cif",
+     "tile": "python cell.py r1_bgal.png bgal_c.png bgal.png"
+    },
+    "renderer": {
+     "whole": "Celeris Studio at 44a067e5b (celeris.render.serve), headless Chromium (Playwright, ANGLE over EGL): ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2); path traced, 384 samples, 2400 x 2400 px",
+     "closeup": "UCSF ChimeraX version: 1.13.dev202608121955 (2026-08-12), offscreen OSMesa"
+    },
+    "contours": {
+     "whole": {
+      "level": 0.0334998,
+      "sd_of_full_map": 4.7,
+      "sd_map": "<run dir>/bgal_j013_sharpened.mrc",
+      "rule": "the first gallery's printed sd times the sd of the new (displayed) full map; not adjusted (checked visually)"
+     },
+     "closeup": {
+      "level": 0.0392018,
+      "sd_of_full_map": 5.5,
+      "sd": 0.0071276,
+      "map": "<run dir>/bgal_j013_sharpened.mrc",
+      "rule": "the first gallery's printed sd, not adjusted",
+      "atoms_inside": {
+       "ALA149": 1.0,
+       "PHE150": 1.0,
+       "HIS151": 1.0,
+       "LEU152": 1.0,
+       "TRP153": 1.0
+      }
+     }
+    },
+    "values": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.648,
+     "particles": "153,345",
+     "symmetry": "D2",
+     "whole_contour_sd": 4.7,
+     "display_map": null,
+     "closeup_contour_sd": 5.5,
+     "fitmodel_cc": 0.74,
+     "fitmodel_cc_exact": 0.7386,
+     "cc_other_hand": 0.1415,
+     "mirrored": false,
+     "fit_confidence": "unique (z 24.8)",
+     "residues": "chain A Ala149-Trp153",
+     "label": "2.65 Å"
+    },
+    "camera": "view camera rotation -0.499924,0.501977,-0.498026,0.500066 center 198.843,199.410,199.120 shift 0,0 distance 167.66",
+    "camera_note": "first gallery's camera carried over by camxf.py (Kabsch between the old and new placement of the model)"
+   },
+   {
+    "panel": "Fig. 1b cell trpv1",
+    "file": "records/figures/fig1b/trpv1.png",
+    "input_run": {
+     "manifest_run": "amc:96601",
+     "record": "records/data/localreg-heldout-rc-044.json (case H1, arm on, seed 0)",
+     "commit": "ecf3711c9",
+     "jobs": "Refine3D 104 (104_refine3d_lrc_on_s0)"
+    },
+    "inputs": {
+     "map": "Refine3D 104 (104_refine3d_lrc_on_s0) -> j104_sharpened.mrc (mirrored copy: flip_hand, the mirrored map fits)",
+     "model": "PDB 5IRX",
+     "displayed_map": "<run dir>/trpv1_lp35b20.mrc",
+     "studio_model": "trpv1_model.cif"
+    },
+    "render_command": {
+     "fit": "fit_job.sh / fit044.py W trpv1 (FitModel global search, both hands, celeris 44a067e5b; a cluster node RTX PRO 4500 Blackwell (LSF 97245))",
+     "prep": "prep_job.sh W CODE trpv1",
+     "whole": "<render dir>/$ mkjobs.py (cells.json entry r1_trpv1) -> render.sh jobs/r1_trpv1.json (shoot.py; commands: graphics preset matte | camera ortho | open uploads/trpv1_lp35b20.mrc | open uploads/trpv1_model.cif | hide #2 models | color #2/A,C #1F9BC0 | color #2/B #6FC0DA | color #2/E,F #127A9C | color #2/D #E5A22E | volume #1 level 0.0122107 color #BFE3EF colorBy model modelRadius 3 dust true smooth false size 384 | view camera rotation 0.270291,0.653411,0.653407,0.270288 center 175.012,175.023,175.155 shift 0,0 distance 133.63)",
+     "closeup": "<render dir>/$ PYTHONPATH=<44a067e5b checkout> python lens_cx.py <W>/studio_prj/uploads trpv1 j104_sharpened.mrc D:515-521 8.0 trpv1_c.png --radius 2.0 --up 2 --trans 0.6 --dust 3 --ref_model <first gallery uploads>/trpv1_model.cif",
+     "tile": "python cell.py r1_trpv1.png trpv1_c.png trpv1.png"
+    },
+    "renderer": {
+     "whole": "Celeris Studio at 44a067e5b (celeris.render.serve), headless Chromium (Playwright, ANGLE over EGL): ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2); path traced, 384 samples, 2400 x 2400 px",
+     "closeup": "UCSF ChimeraX version: 1.13.dev202608121955 (2026-08-12), offscreen OSMesa"
+    },
+    "contours": {
+     "whole": {
+      "level": 0.0122107,
+      "sd_of_full_map": 5.5,
+      "sd_map": "<run dir>/trpv1_lp35b20.mrc",
+      "rule": "the first gallery's printed sd times the sd of the new (displayed) full map; not adjusted (checked visually)"
+     },
+     "closeup": {
+      "level": 0.0271399,
+      "sd_of_full_map": 8.0,
+      "sd": 0.0033925,
+      "map": "<run dir>/trpv1_j104_sharpened.mrc",
+      "rule": "the first gallery's printed sd, not adjusted",
+      "atoms_inside": {
+       "LEU515": 0.88,
+       "PHE516": 1.0,
+       "PHE517": 1.0,
+       "VAL518": 1.0,
+       "GLN519": 1.0,
+       "SER520": 1.0,
+       "LEU521": 0.88
+      }
+     }
+    },
+    "values": {
+     "resolution_a": 2.8,
+     "resolution_interp_a": 2.781,
+     "particles": "311,298",
+     "symmetry": "C4",
+     "whole_contour_sd": 5.5,
+     "display_map": "low-pass 3.5 A, B 20 A^2",
+     "closeup_contour_sd": 8.0,
+     "fitmodel_cc": 0.73,
+     "fitmodel_cc_exact": 0.7256,
+     "cc_other_hand": 0.0997,
+     "mirrored": true,
+     "fit_confidence": "unique (z 33.0)",
+     "residues": "subunit D Leu515-Leu521",
+     "label": "2.80 Å"
+    },
+    "camera": "view camera rotation 0.270291,0.653411,0.653407,0.270288 center 175.012,175.023,175.155 shift 0,0 distance 133.63",
+    "camera_note": "first gallery's camera carried over by camxf.py (Kabsch between the old and new placement of the model)"
+   },
+   {
+    "panel": "Fig. 1b cell pf80s",
+    "file": "records/figures/fig1b/pf80s.png",
+    "input_run": {
+     "manifest_run": "amc:96601",
+     "record": "records/data/localreg-heldout-rc-044.json (case H4, arm on, seed 0)",
+     "commit": "ecf3711c9",
+     "jobs": "Refine3D 094 (094_refine3d_lrc_on_s0)"
+    },
+    "inputs": {
+     "map": "Refine3D 094 (094_refine3d_lrc_on_s0) -> j094_sharpened.mrc (mirrored copy: flip_hand, the mirrored map fits)",
+     "model": "PDB 3J79 + 3J7A",
+     "displayed_map": "<run dir>/pf80s_lp35.mrc",
+     "studio_model": "pf80s_model.cif"
+    },
+    "render_command": {
+     "fit": "fit_job.sh / fit044.py W pf80s (FitModel global search, both hands, celeris 44a067e5b; a cluster node RTX PRO 4500 Blackwell (LSF 97245))",
+     "prep": "prep_job.sh W CODE pf80s",
+     "whole": "<render dir>/$ mkjobs.py (cells.json entry r1_pf80s) -> render.sh jobs/r1_pf80s.json (shoot.py; commands: graphics preset matte | camera ortho | open uploads/pf80s_lp35.mrc | open uploads/pf80s_model.cif | hide #2 models | color #2/D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,a,b,c,d,e,f,g,h,i #127A9C | color #2/sB,sC,sD,sE,sF,sG,sH,sI,sJ,sK,sL,sM,sN,sO,sP,sQ,sR,sS,sT,sU,sV,sW,sX,sY,sZ,s1,s2,s3,s4,s5,s6 #1F9BC0 | color #2/A,B,C #BFE3EF | color #2/sA,s7 #6FC0DA | color #2/B #E5A22E | volume #1 level 0.0362944 color #BFE3EF colorBy model modelRadius 3 dust true smooth false size 384 | view camera rotation 0.030600,-0.706464,-0.706414,0.030851 center 240.329,237.360,245.121 shift 0,0 distance 343.96)",
+     "closeup": "<render dir>/$ PYTHONPATH=<44a067e5b checkout> python lens_cx.py <W>/studio_prj/uploads pf80s j094_sharpened.mrc B:115-118 4.0 pf80s_c.png --radius 2.0 --up 2 --trans 0.6 --dust 3 --ref_model <first gallery uploads>/pf80s_model.cif",
+     "tile": "python cell.py r1_pf80s.png pf80s_c.png pf80s.png"
+    },
+    "renderer": {
+     "whole": "Celeris Studio at 44a067e5b (celeris.render.serve), headless Chromium (Playwright, ANGLE over EGL): ANGLE (NVIDIA Corporation, NVIDIA RTX PRO 4000 Blackwell / PCIe / SSE2, OpenGL ES 3.2); path traced, 384 samples, 2400 x 2400 px",
+     "closeup": "UCSF ChimeraX version: 1.13.dev202608121955 (2026-08-12), offscreen OSMesa"
+    },
+    "contours": {
+     "whole": {
+      "level": 0.0362944,
+      "sd_of_full_map": 4.0,
+      "sd_map": "<run dir>/pf80s_lp35.mrc",
+      "rule": "the first gallery's printed sd times the sd of the new (displayed) full map; not adjusted (checked visually)"
+     },
+     "closeup": {
+      "level": 0.0448478,
+      "sd_of_full_map": 4.0,
+      "sd": 0.0112119,
+      "map": "<run dir>/pf80s_j094_sharpened.mrc",
+      "rule": "the first gallery's printed sd, not adjusted",
+      "atoms_inside": {
+       "G115": 0.91,
+       "U116": 0.9,
+       "C117": 1.0,
+       "A118": 0.95
+      }
+     }
+    },
+    "values": {
+     "resolution_a": 3.11,
+     "resolution_interp_a": 3.107,
+     "particles": "105,246 (deposited)",
+     "symmetry": "C1",
+     "whole_contour_sd": 4.0,
+     "display_map": "low-pass 3.5 A, B 0",
+     "closeup_contour_sd": 4.0,
+     "fitmodel_cc": 0.78,
+     "fitmodel_cc_exact": 0.7805,
+     "cc_other_hand": 0.1136,
+     "mirrored": true,
+     "fit_confidence": "unique (z 27.5)",
+     "residues": "5.8S rRNA G115-A118",
+     "label": "3.11 Å"
+    },
+    "camera": "view camera rotation 0.030600,-0.706464,-0.706414,0.030851 center 240.329,237.360,245.121 shift 0,0 distance 343.96",
+    "camera_note": "first gallery's camera carried over by camxf.py (Kabsch between the old and new placement of the model)"
+   },
+   {
+    "panel": "Fig. 1b cell mevf",
+    "file": "records/figures/fig1b/mevf.png",
+    "input_run": null,
+    "note": "our own MeV F-Fab 77 set: no run at an accepted commit; the tile and its values are those of the earlier map (sources.json mevf.png, class C)"
+   }
+  ]
+ }
+}

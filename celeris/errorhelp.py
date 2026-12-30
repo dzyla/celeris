@@ -20,6 +20,20 @@ def error_text(e: BaseException) -> str:
     return s
 
 
+def error_kind(e: BaseException) -> str | None:
+    """The kind an exception (or the one it was raised from) names itself (class attribute error_kind), for readers
+    that act on a failure by rule and not by its words: "stale_images" = the particle images were written again under
+    the job (sources.StackChanged, importparticles.StaleRound). None: no kind."""
+    seen = set()
+    while e is not None and id(e) not in seen:
+        seen.add(id(e))
+        k = getattr(type(e), "error_kind", None)
+        if isinstance(k, str) and k:
+            return k
+        e = e.__cause__ or (None if e.__suppress_context__ else e.__context__)
+    return None
+
+
 def request_text(e: BaseException) -> str:
     """A dashboard request's error as the page shows it: a KeyError of a bare name (a column, key or file a job's data
     should hold: "'slice'", "'score'", "'filament_step_a'") says what is missing; other errors as they are. A
@@ -47,7 +61,7 @@ def hint(e: BaseException) -> str:
     from . import gpu
     for x in _chain(e):
         msg = str(x).lower()
-        if isinstance(x, gpu.OutOfMemoryError) or ("out of memory" in msg and "cuda" in msg):
+        if gpu.device_oom(x) or ("out of memory" in msg and "cuda" in msg):
             # (plain words: the job page puts the job type's own form labels in their place - dash.js failHint)
             return ("The GPU ran out of memory. Run it alone on a GPU with more free memory (Jobs per GPU 1), or "
                     "make the job smaller: a coarser resolution limit, a smaller box, or padding 1 for 3D refinements "
@@ -71,11 +85,12 @@ def hint(e: BaseException) -> str:
 
 def exit_hint(code: int | None) -> str:
     """A job process that ended without recording why: killed by a signal (negative code, or 128 + signal from a
-    shell). SIGKILL is most often the kernel's out-of-memory killer (or a cluster's memory limit)."""
+    shell). SIGKILL is the kernel's out-of-memory killer (the error then says out of memory: oomguard.explain, from
+    the kill count) or a kill sent by a user, an administrator, the batch system or another program."""
     sig = -code if code is not None and code < 0 else code - 128 if code is not None and 128 < code < 160 else None
     if sig == 9:
-        return ("Its process was killed (SIGKILL) - most often because the computer or the cluster job ran out of RAM. "
-                "Run it with fewer jobs beside it, ask the cluster for more memory, or make the job smaller.")
+        return ("Its process was killed (SIGKILL): when the error says out of memory, run it with fewer jobs beside "
+                "it, with more memory or as a smaller job, and otherwise start it again.")
     if sig == 11:
         return "Its process crashed (segmentation fault): restart it; if it happens again, report it with the run log."
     return ""

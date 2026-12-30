@@ -53,7 +53,6 @@ import time
 from collections import Counter, defaultdict
 
 import numpy as np
-import torch
 from scipy.spatial import cKDTree
 from scipy.special import erf
 
@@ -395,6 +394,16 @@ class Atoms:
         out &= ~np.isin(self.rname, list(WATERS))
         return out
 
+    def _kind(self, poly: np.ndarray) -> str:
+        """Ligand (no polymer residue among the atoms), NucleicAcid or Protein: by which of the two the listed
+        residues mostly are, so a modified nucleotide the table does not hold (a tRNA's wybutosine) leaves an RNA an
+        RNA."""
+        if not poly.any():
+            return "Ligand"
+        names = self.rname[np.unique(self.res_of[poly])]
+        n_nuc, n_aa = int(np.isin(names, list(NUCLEIC_ACIDS)).sum()), int(np.isin(names, list(AMINO_ACIDS)).sum())
+        return "NucleicAcid" if n_nuc > n_aa else "Protein"
+
     def _molecules(self, ligands: str):
         mol = np.full(self.n, -1, int)
         mols = []
@@ -403,8 +412,7 @@ class Atoms:
             use = (lab != "") & self.heavy & ~self.water
             for name in dict.fromkeys(lab[use].tolist()):
                 sel = use & (lab == name)
-                names = set(self.res[sel & self.polymer].tolist())
-                kind = ("Ligand" if not names else "NucleicAcid" if not names - NUCLEIC_ACIDS else "Protein")
+                kind = self._kind(sel & self.polymer)
                 mol[sel] = len(mols)
                 mols.append(dict(id=len(mols), label=name, chain=name, kind=kind, ccd="", seq=""))
             self.mol, self.molecules = mol, mols
@@ -416,14 +424,12 @@ class Atoms:
             lig = inch & ~self.polymer
             if ligands == "merge":
                 if inch.any():
-                    names = set(self.res[poly].tolist())
-                    kind = ("Ligand" if not names else "NucleicAcid" if not names - NUCLEIC_ACIDS else "Protein")
+                    kind = self._kind(poly)
                     mol[inch] = len(mols)
                     mols.append(dict(id=len(mols), label=ch, chain=ch, kind=kind, ccd="", seq=""))
                 continue
             if poly.any():
-                names = set(self.res[poly].tolist())
-                kind = "NucleicAcid" if names & NUCLEIC_ACIDS and not names - NUCLEIC_ACIDS else "Protein"
+                kind = self._kind(poly)
                 mol[poly] = len(mols)
                 mols.append(dict(id=len(mols), label=ch, chain=ch, kind=kind, ccd="", seq=""))
             if ligands == "none" or not lig.any():
@@ -540,6 +546,7 @@ def sphere_points(n: int) -> np.ndarray:
 
 
 def _device(dev):
+    import torch                                    # (here, not at import: the Studio reads radii without torch)
     from . import gpu
     if dev is not None:
         return torch.device(dev)
@@ -552,6 +559,7 @@ def surfaces(A: Atoms, probe: float = 1.4, n_points: int = 480, dev=None, chunk:
     each atom by each other molecule: pairs (atom, molecule, buried A^2) where > 0. A point of atom i is accessible
     in molecule set S when no atom of S other than i lies within r_j + probe of it, so for every point the occluding
     molecules are recorded once and each set is read from them."""
+    import torch
     idx = np.flatnonzero(A.mol >= 0)
     n = len(idx)
     out_alone, out_all = np.zeros(A.n), np.zeros(A.n)
@@ -599,30 +607,40 @@ def surfaces(A: Atoms, probe: float = 1.4, n_points: int = 480, dev=None, chunk:
     Rt = torch.as_tensor(R + probe, dtype=dt, device=dev)
     nbt = torch.as_tensor(nb, device=dev)
     slt = torch.as_tensor(slots, device=dev)
-    if not chunk:
-        chunk = max(16, int(4e7 // (n_points * K * (12 if exact else 6))))
     n_alone = torch.zeros(n, dtype=torch.int64, device=dev)
     n_all = torch.zeros(n, dtype=torch.int64, device=dev)
     n_pair = torch.zeros((n, S), dtype=torch.int64, device=dev)
-    for a0 in range(0, n, chunk):
-        a1 = min(n, a0 + chunk)
-        c, r = Xt[a0:a1], Rt[a0:a1]
-        nbk = nbt[a0:a1]
+    # atoms in the order of their neighbour counts, so a chunk is padded to its own largest count and not the model's
+    # (a buried atom has about twice the neighbours of the average one): the same tests per atom, fewer padded ones
+    order = torch.as_tensor(np.argsort(cnt, kind="stable"), device=dev)
+    cnt_sorted = np.sort(cnt, kind="stable")
+    a0 = 0
+    while a0 < n:
+        step = chunk or max(16, int(4e7 // (n_points * K * (12 if exact else 6))))
+        kc = max(1, int(cnt_sorted[min(n, a0 + step) - 1]))
+        if not chunk:                              # the fewer neighbours, the more atoms at once
+            step = max(16, int(4e7 // (n_points * kc * (12 if exact else 6))))
+            kc = max(1, int(cnt_sorted[min(n, a0 + step) - 1]))
+        a1 = min(n, a0 + step)
+        sel = order[a0:a1]
+        c, r = Xt[sel], Rt[sel]
+        nbk = nbt[sel, :kc]
         ok = nbk >= 0
         nbc = Xt[nbk.clamp(min=0)] - c[:, None]                              # (B, K, 3) neighbours about the atom
         rr = torch.where(ok, Rt[nbk.clamp(min=0)] ** 2, torch.zeros((), dtype=dt, device=dev))     # padding: never hits
         pts = r[:, None, None] * unit[None]                                  # (B, P, 3) about the atom
         d2 = (pts * pts).sum(-1)[..., None] + (nbc * nbc).sum(-1)[:, None, :] - 2 * torch.bmm(pts, nbc.transpose(1, 2))
         hit = (d2 < rr[:, None, :]).to(dt)                                  # (B, P, K)
-        oh = torch.zeros((a1 - a0, K, S), dtype=dt, device=dev)
-        sl = slt[a0:a1]
+        oh = torch.zeros((a1 - a0, kc, S), dtype=dt, device=dev)
+        sl = slt[sel, :kc]
         oh.scatter_(2, sl.clamp(min=0)[..., None], ok[..., None].to(dt))
         occ = torch.bmm(hit, oh) > 0                                         # (B, P, S): occluded by slot s
         free = ~occ[..., 0]
-        n_alone[a0:a1] = free.sum(1)
-        n_all[a0:a1] = (free & ~occ[..., 1:].any(-1)).sum(1) if S > 1 else free.sum(1)
+        n_alone[sel] = free.sum(1)
+        n_all[sel] = (free & ~occ[..., 1:].any(-1)).sum(1) if S > 1 else free.sum(1)
         if S > 1:
-            n_pair[a0:a1, 1:] = (free[..., None] & occ[..., 1:]).sum(1)
+            n_pair[sel, 1:] = (free[..., None] & occ[..., 1:]).sum(1)
+        a0 = a1
     full = 4 * np.pi * (R + probe) ** 2 / n_points
     out_alone[idx] = n_alone.cpu().numpy() * full
     out_all[idx] = n_all.cpu().numpy() * full
@@ -919,6 +937,9 @@ def analyze(m, ligands: str = "separate", probe: float = 1.4, n_points: int = 48
         for a, b, dd in zip(i[o], j[o], d[o]):
             con[(int(mol[a]), int(mol[b]))].append((int(a), int(b), float(dd)))
     bonds = _Bonds(A)
+    ring_atoms = {}                                # residue (chain, number, name) -> its atoms, ring residues only
+    for a in np.flatnonzero(np.isin(A.res, list(RING_GROUPS)) & (mol >= 0)):
+        ring_atoms.setdefault((A.chain[a], A.seq[a], A.res[a]), []).append(int(a))
     rkey = np.char.add(np.char.add(np.char.add(A.chain, ":"), A.seq), np.char.add(":", A.res))
     out = []
     for pair in sorted(set(bur) | set(con)):
@@ -961,7 +982,9 @@ def analyze(m, ligands: str = "separate", probe: float = 1.4, n_points: int = 48
                                      bsa=float(b.sum()), dg=float((A.sigma[ids] * b).sum())))
         # interaction classes, per atom pair and per residue pair
         hbset = {(min(a, b), max(a, b)) for a, b, f in zip(ci, cj, fl) if "hbond" in f}
-        rings = _Rings(A, np.flatnonzero((mol == k1) | (mol == k2)))
+        # rings of the residues in contact only (no other is asked for), from the two molecules' atoms as before
+        rkeys = {(A.chain[a], A.seq[a], A.res[a]) for a in ci + cj if A.res[a] in RING_GROUPS}
+        rings = _Rings(A, [a for rk in sorted(rkeys) for a in ring_atoms.get(rk, ()) if mol[a] == k1 or mol[a] == k2])
         cls = [classify_pair(A, rings, a, b, dd, (min(a, b), max(a, b)) in hbset) for a, b, dd in cc]
         pop = dict(Counter(cls))
         rp = {}

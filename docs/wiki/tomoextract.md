@@ -176,8 +176,7 @@ The half sets:
 - **Scale**: the amplitude scale is 1 when the tilt series has none, as in RELION; no cos(tilt) factor is applied.
 - **Re-extraction**: with a [[tomorefine]] job as picks, the job cuts again at the refined positions $X - M_s o$ and
   poses, for example at a finer binning; with a [[tomoctfrefine]] job as tilts, it cuts with the corrected defocus,
-  shifts and warp. On EMPIAR-10164, cutting again at a refinement's local shifts gave 3.81 Å, against 3.84 Å without
-  them.
+  shifts and warp.
 - **Half sets**: the summary gives both halves' particle counts (`halves`) and warns when the smaller is less than half
   the larger, naming the most unequal series.
 - **Dropped particles**: when the picks come from a refinement with `drop_frac`, the summary counts its left-out

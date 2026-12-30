@@ -88,7 +88,7 @@ def test_stage_changed_during_a_tick_stays_changed(tmp_path, monkeypatch):
     def user_pauses(*a, **k):                               # the user, on the page, while the tick works
         L.set_stage(p, "abinitio", state="paused")
         return real(*a, **k)
-    monkeypatch.setattr(L, "_new_movies", user_pauses)
+    monkeypatch.setattr(L.ticker, "_new_movies", user_pauses)
     did = L.tick(p)
     assert did                                              # it did something (and saved live.json)
     d = L.load(p)

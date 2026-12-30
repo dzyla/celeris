@@ -110,7 +110,7 @@ FOCAL = re.compile(r"(?<![\d.])1\.8(?![\d])")
 
 
 def patch(route):
-    """volume.js / placescene.js as served, with the camera's focal constant 1.8 replaced (--focal)."""
+    """volume.js (every file of it: vol*.js) / placescene.js as served, with the camera's focal constant 1.8 replaced (--focal)."""
     r = route.fetch()
     body = r.text()
     n = len(FOCAL.findall(body))
@@ -126,7 +126,7 @@ with rd._playwright()() as pw:
     pg = b.new_page(viewport={"width": a.width, "height": a.height}, device_scale_factor=1)
     pg.set_default_timeout(a.timeout * 1000)
     if abs(a.focal - 1.8) > 1e-9:
-        pg.route(re.compile(r".*/(volume|placescene)\.js(\?.*)?$"), patch)
+        pg.route(re.compile(r".*/(vol[a-z]*|placescene)\.js(\?.*)?$"), patch)
     if a.plane_lowpass or a.plane_size:
         def plane(route):
             u = route.request.url

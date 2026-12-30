@@ -370,14 +370,23 @@ def weak_moves(summary) -> list:
     """[(centre shift (x, y, z) A, rotation or None), ...]: what a refinement with a weak frame (weak_frame, its own
     symmetry_frame only - never an inherited one) did to its start map, mask and poses: both centre shifts (first pass
     and retry: both precede the turn), the retry's turn, then a requested relaxation's turn. [] for any other job."""
+    return frame_moves(summary) if (summary or {}).get("symmetry_frame") and weak_frame(summary) else []
+
+
+def frame_moves(summary) -> list:
+    """weak_moves' list for any refinement that searched its own symmetry frame, weak or not: the centre shifts and
+    the turn its start map and a given mask took into the frame (its own symmetry_frame record; first pass, or retry
+    after the C1 iterations), then a requested relaxation's turn (sym_relax turns the map and mask with or without a
+    frame search of its own). [] when nothing moved them. A continuation with the same given mask replays them
+    (jobs_refine3d._fixed_mask: summary mask_transforms)."""
     f = (summary or {}).get("symmetry_frame")
-    if not f or not weak_frame(summary):
-        return []
-    shift = sum((np.asarray((p.get("centre") or {}).get("applied_a", [0, 0, 0]), np.float64)
-                 for p in (f, f.get("after_c1") or {})))
-    turn = None if f.get("kept_frame") else f.get("rotation")
-    moves = [(shift.tolist(), turn)] if np.any(shift) or turn is not None else []
-    if relaxed := (summary.get("sym_relax") or {}).get("frame"):
+    moves = []
+    if f:
+        shift = sum((np.asarray((p.get("centre") or {}).get("applied_a", [0, 0, 0]), np.float64)
+                     for p in (f, f.get("after_c1") or {})))
+        turn = None if f.get("kept_frame") else f.get("rotation")
+        moves = [(shift.tolist(), turn)] if np.any(shift) or turn is not None else []
+    if relaxed := ((summary or {}).get("sym_relax") or {}).get("frame"):
         moves.append(([0.0, 0.0, 0.0], np.asarray(relaxed["rotation"]).T.tolist()))
     return moves
 

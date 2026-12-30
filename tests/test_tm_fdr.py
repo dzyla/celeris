@@ -10,6 +10,8 @@ carrying the decoys, and jobs made before (version 6, no threshold_by) keeping t
 
     CELERIS_DEVICE=cpu pytest -q tests/test_tm_fdr.py
 """
+import sys
+
 import numpy as np
 import pytest
 
@@ -326,6 +328,28 @@ def test_a_rule_reads_the_decoys_values_too(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="decoys have no such value"):
         monkeypatch.setattr(tmfdr, "rule_gap", lambda *a, **k: ["something"])
         pt.set_threshold(prj, prj.job(j.id), None, rules=["defocus_u >= 11000"])
+
+
+def test_decoys_keep_the_poses_of_their_search(tmp_path, monkeypatch):
+    """A decoy candidate's rot / tilt / psi are its search's, as a pick's are: the run passed the decoy search on
+    without them, every decoy was stored at 0 / 0 / 0, and a rule on a pose angle (tilt 60..120: side views) was
+    applied to the picks alone - no decoy passed it, so the estimate fell to 0 decoys whatever the picks were."""
+    real = _res
+
+    def posed(xy, z, cc):
+        r = real(xy, z, cc)
+        n = len(r["z"])
+        r.update(rot=np.full(n, 33.0), tilt=np.full(n, 77.0), psi=np.full(n, -120.0))
+        return r
+    monkeypatch.setattr(sys.modules[__name__], "_res", posed)
+    prj, j, mids, decoys, _ = _run(tmp_path, monkeypatch, dict(threshold_by="fdr", fdr=0.1, decoy_share=0.5))
+    dz = prj.table(j, "decoys").read()
+    assert len(dz["score"]) == 4
+    for c, v in (("rot", 33.0), ("tilt", 77.0), ("psi", -120.0)):
+        assert np.allclose(dz[c], v), (c, dz[c])
+    pt.set_threshold(prj, j, None, rules=["tilt 60..120"])
+    est = tmfdr.job_estimate(prj, prj.job(j.id))
+    assert est["decoy_candidates"] == 4                 # (the decoys pass the pose rule as the picks do)
 
 
 def test_decoys_searched_over_the_same_area_and_counted_by_it(tmp_path, monkeypatch):

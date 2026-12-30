@@ -468,3 +468,44 @@ def test_strict_duplicates_before_the_half_split(P, monkeypatch):
     assert info["duplicates_removed"] == N // 2 and src.N == N // 2
     sc = jobs._pick_scores(prj, P["ex"], src.parts["celUid"].to_numpy(np.int64))
     assert (np.asarray(sc) % 2 == 1).all()          # 1, 3, 5 ...: of each pair the higher score
+
+
+def _subset_per_group_oracle(rows, og, s, rng):
+    """The per-group limits as they were written (one pass over every row per group): what a seed must still give."""
+    from celeris.particlesets import _choose
+    keep = np.ones(len(rows), bool)
+    for lim, grp in ((s.per_optics_group, og), (s.per_micrograph, rows["movie_id"].to_numpy(np.int64))):
+        if lim > 0:
+            for g in np.unique(grp[keep]):
+                i = np.flatnonzero(keep & (grp == g))
+                if len(i) > lim:
+                    keep[np.setdiff1d(i, _choose(rng, i, lim))] = False
+    return keep
+
+
+def test_per_group_limits_are_one_pass_with_the_same_draws():
+    """per_micrograph / per_optics_group: the rows a seed keeps are the ones the per-group loop kept, and the limit
+    over many micrographs is one sorted pass (it compared every row once per micrograph: minutes at millions)."""
+    import time
+    import pandas as pd
+    from celeris.particlesets import ParticleSetsSettings, _subset
+    for seed in range(6):
+        r0 = np.random.default_rng(100 + seed)
+        n = int(r0.integers(0, 3000))
+        rows = pd.DataFrame(dict(movie_id=r0.integers(-3, 60, n) * 10 ** int(r0.integers(0, 10))))
+        og = r0.integers(0, 4, n)
+        s = ParticleSetsSettings(particles=("1",), per_micrograph=int(r0.integers(0, 40)),
+                                 per_optics_group=int(r0.integers(0, 2)) * int(r0.integers(1, 900)))
+        keep, out = _subset(rows, og, s, np.random.default_rng(seed))
+        want = _subset_per_group_oracle(rows, og, s, np.random.default_rng(seed))
+        assert np.array_equal(keep, want), seed
+        assert sum(out.values()) == n - int(keep.sum())
+    r0 = np.random.default_rng(0)
+    n, n_mic = 600_000, 60_000
+    rows = pd.DataFrame(dict(movie_id=r0.integers(0, n_mic, n)))
+    s = ParticleSetsSettings(particles=("1",), per_micrograph=8)
+    t0 = time.perf_counter()
+    keep, out = _subset(rows, np.zeros(n, np.int64), s, np.random.default_rng(1))
+    dt = time.perf_counter() - t0
+    assert int(np.bincount(rows["movie_id"].to_numpy()[keep]).max()) == 8 and out["per_micrograph"] == n - keep.sum()
+    assert dt < 10, f"{dt:.1f} s"            # (the loop over micrographs: about 60,000 x 0.4 ms)

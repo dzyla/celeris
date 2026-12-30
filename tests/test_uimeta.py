@@ -136,7 +136,7 @@ def test_hidden_settings():
             d = sch[n]["default"]
             other = (not d) if isinstance(d, bool) else (d + 1 if isinstance(d, (int, float)) else d)
             jobspec.coerce(SPECS[t].settings, {n: other})          # still a setting the API may give
-    assert out["Refine3D"]["settings"] and not any(s["level"] == "hidden" for s in out["Class2D"]["settings"])
+    assert out["Refine3D"]["settings"] and not any(s["level"] == "hidden" for s in out["Class3D"]["settings"])
     import os
     web = os.path.join(os.path.dirname(uimeta.__file__), "web")
     dash = open(os.path.join(web, "dash.js"), encoding="utf-8").read()
@@ -181,6 +181,11 @@ def test_maturity_levels():
     assert all(d["maturity"] in uimeta.LEVELS and d["maturity_why"] for d in out.values())
     exp = {t for t, d in out.items() if d["maturity"] == "experimental"}
     assert {"FitModel", "TomoRefine3D", "HelicalSearch", "MultiBody"} <= exp
+    # StatePathway: experimental until its noise model and calibration are measured; the job's
+    # summary, its wiki page and the guide say so too
+    assert "StatePathway" in exp
+    from celeris import statepath
+    assert "not yet calibrated" in statepath.EXPERIMENTAL_NOTE
     assert out["RefineModel"]["maturity"] == "alpha" and out["ModelValidate"]["maturity"] == "alpha"
     assert out["Refine3D"]["maturity"] == "alpha" and out["Class2D"]["maturity"] == "alpha"
     assert uimeta.maturity("NoSuchType")[0] == "experimental" and out["PlaceMolecules"]["maturity_why"].startswith("Tomography")

@@ -70,7 +70,7 @@ OWN_STACKS = ("Extract", "Polish", "Subtract", "SubParticles", "TomoExtract")   
 #                                                         own files (a Select / ParticleSets / CtfRefine on the fly
 #                                                         reads another job's stacks)
 TABLE_ONLY = ("Select", "ParticleSets", "RebalanceViews", "SymExpand", "ExportPicks", "Starred", "Curate",
-              "BestMicrographs", "ReviewPicks", "FilamentPick", "ImportPicks")   # jobs that read their inputs' tables only
+              "BestMicrographs", "MicrographSubset", "ReviewPicks", "MergePicks", "FilamentPick", "ImportPicks")   # jobs that read their inputs' tables only
 MIC_READERS = ("Pick", "DeepPick", "TemplateMatch", "FilamentNet", "Extract", "ManualPick", "Denoise",   # read micrographs
                "TomoAlign", "TomoReconstruct", "TomoExtract", "TomoCtfRefine", "TomoPolish")        # / tilt images
 STACK_PARAMS = dict(CtfRefine="refine", Polish="refine", Sieve="refine", RefineChain="refine", AttributeGains="refine")   # an input other than
@@ -1245,6 +1245,8 @@ def run_again(prj, ref, chain: bool = False, confirm: bool = False, as_new: bool
                 rows = _job_rows(prj, k)
                 k.params.pop("cleared", None)
                 k.params["rerun_after_clear"] = rec
+                k.params["results_rev"] = int(k.params.get("results_rev") or 0) + 1   # (inputver: made again - the
+                k.params.pop("input_seen", None)                                       # jobs made from it are stale)
                 prj.update_params(k)
                 undo.append(("params", k.id, old))
                 dst = prj.clear_run(k, reason="run again after clear", reserved=held)

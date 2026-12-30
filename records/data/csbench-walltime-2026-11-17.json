@@ -1,0 +1,583 @@
+{
+ "arguments": {
+  "rows": "<private>",
+  "cs_project": "<private>"
+ },
+ "date": "2026-11-17",
+ "script": "scripts csbench_walltime",
+ "boundaries": {
+  "outer": "request to outputs written: cryoSPARC queued_at -> completed_at; Celeris catalog created (the harness made the job once its inputs had finished) -> run_finished (status finished, every output written)",
+  "process": "the job's process start to finished: cryoSPARC started_at -> completed_at; Celeris run_started (set when the scheduler starts the job's process, so imports count) -> run_finished. These are the times the benchmark page and the preprint used: Celeris summary seconds is replaced by this interval at the status change (project.set_status with clock.job_seconds, commit 5443bdc and later); every job with a surviving record has seconds = run_finished - run_started within 0.1 s",
+  "internal": "Celeris only, from the run log: Class2D '[done] N iterations in X s'; Refine3D / InitialModel from the 'particles loaded' line to the 'final resolution' line (1 s resolution); leaves out process start, reading the particles, the final FSC, sharpening, local resolution and writing"
+ },
+ "harness_wall_s": "not recovered: csbench.jsonl lived in the original benchmark project folders, which are no longer on the benchmark workstation or any other machine searched; copies of three projects (catalog, job records, run logs; no maps) and one project with maps (REF-3) remain, and the catalog's creation time gives the same outer boundary",
+ "rows": [
+  {
+   "row": "C2D-1",
+   "used_in": [
+    "figure"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J61",
+      "type": "class_2D_new",
+      "status": "completed",
+      "outer_s": 125.8,
+      "process_s": 123.4,
+      "after_running_s": 120.6,
+      "queue_to_start_s": 2.5
+     }
+    ],
+    "outer_s": 125.8,
+    "process_s": 123.4
+   },
+   "celeris": {
+    "jobs": [
+     {
+      "job": "009",
+      "type": "Class2D",
+      "status": "finished",
+      "outer_s": 28.0,
+      "process_s": 25.7,
+      "summary_seconds": 25.7,
+      "created_to_start_s": 2.3,
+      "internal_s": 23.4,
+      "internal_from": "Class2D [done] line",
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": [
+       0
+      ]
+     }
+    ],
+    "outer_s": 28.0,
+    "process_s": 25.7,
+    "internal_s": 23.4,
+    "missing": null
+   }
+  },
+  {
+   "row": "C2D-2",
+   "used_in": [
+    "figure"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J98",
+      "type": "class_2D_new",
+      "status": "completed",
+      "outer_s": 139.4,
+      "process_s": 136.4,
+      "after_running_s": 133.8,
+      "queue_to_start_s": 3.0
+     }
+    ],
+    "outer_s": 139.4,
+    "process_s": 136.4
+   },
+   "celeris": {
+    "jobs": [
+     {
+      "job": "010",
+      "type": "Class2D",
+      "status": "finished",
+      "outer_s": 90.1,
+      "process_s": 90.0,
+      "summary_seconds": 90.1,
+      "created_to_start_s": 0.0,
+      "internal_s": 87.2,
+      "internal_from": "Class2D [done] line",
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": [
+       2
+      ]
+     }
+    ],
+    "outer_s": 90.1,
+    "process_s": 90.0,
+    "internal_s": 87.2,
+    "missing": null
+   }
+  },
+  {
+   "row": "C2D-3",
+   "used_in": [
+    "figure"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J100",
+      "type": "class_2D_new",
+      "status": "completed",
+      "outer_s": 134.5,
+      "process_s": 132.4,
+      "after_running_s": 129.8,
+      "queue_to_start_s": 2.1
+     }
+    ],
+    "outer_s": 134.5,
+    "process_s": 132.4
+   },
+   "celeris": {
+    "jobs": [
+     {
+      "job": "009",
+      "type": "Class2D",
+      "status": "finished",
+      "outer_s": 146.8,
+      "process_s": 146.8,
+      "summary_seconds": 146.8,
+      "created_to_start_s": 0.0,
+      "internal_s": 144.3,
+      "internal_from": "Class2D [done] line",
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": [
+       2
+      ]
+     }
+    ],
+    "outer_s": 146.8,
+    "process_s": 146.8,
+    "internal_s": 144.3,
+    "missing": null
+   }
+  },
+  {
+   "row": "C2D-4",
+   "used_in": [
+    "figure"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J82",
+      "type": "class_2D_new",
+      "status": "completed",
+      "outer_s": 434.4,
+      "process_s": 431.6,
+      "after_running_s": 429.0,
+      "queue_to_start_s": 2.7
+     }
+    ],
+    "outer_s": 434.4,
+    "process_s": 431.6
+   },
+   "celeris": {
+    "jobs": [],
+    "outer_s": null,
+    "process_s": null,
+    "internal_s": null,
+    "missing": null,
+    "unrecorded": "Celeris Class2D 005 of that project: its project folder (catalog, job record, run log) is no longer on the benchmark workstation or any copy; the record gives 430 s summary seconds"
+   }
+  },
+  {
+   "row": "AB-1",
+   "used_in": [
+    "figure"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J66",
+      "type": "homo_abinit",
+      "status": "completed",
+      "outer_s": 196.9,
+      "process_s": 193.8,
+      "after_running_s": 191.4,
+      "queue_to_start_s": 3.0
+     }
+    ],
+    "outer_s": 196.9,
+    "process_s": 193.8
+   },
+   "celeris": {
+    "jobs": [
+     {
+      "job": "009",
+      "type": "Class2D",
+      "status": "finished",
+      "outer_s": 28.0,
+      "process_s": 25.7,
+      "summary_seconds": 25.7,
+      "created_to_start_s": 2.3,
+      "internal_s": 23.4,
+      "internal_from": "Class2D [done] line",
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": [
+       0
+      ]
+     },
+     {
+      "job": "010",
+      "type": "InitialModel",
+      "status": "finished",
+      "outer_s": 20.7,
+      "process_s": 20.5,
+      "summary_seconds": 20.5,
+      "created_to_start_s": 0.2,
+      "internal_s": 15.0,
+      "internal_from": "log: particles loaded -> final resolution (1 s resolution)",
+      "resolution_a": 6.26,
+      "resolution_interp_a": null,
+      "gpu": [
+       0
+      ]
+     }
+    ],
+    "outer_s": 48.7,
+    "process_s": 46.2,
+    "internal_s": 38.4,
+    "missing": null
+   }
+  },
+  {
+   "row": "AB-2",
+   "used_in": [
+    "figure"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J99",
+      "type": "homo_abinit",
+      "status": "completed",
+      "outer_s": 220.3,
+      "process_s": 218.0,
+      "after_running_s": 215.4,
+      "queue_to_start_s": 2.3
+     }
+    ],
+    "outer_s": 220.3,
+    "process_s": 218.0
+   },
+   "celeris": {
+    "jobs": [
+     {
+      "job": "010",
+      "type": "Class2D",
+      "status": "finished",
+      "outer_s": 90.1,
+      "process_s": 90.0,
+      "summary_seconds": 90.1,
+      "created_to_start_s": 0.0,
+      "internal_s": 87.2,
+      "internal_from": "Class2D [done] line",
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": [
+       2
+      ]
+     },
+     {
+      "job": "011",
+      "type": "InitialModel",
+      "status": "finished",
+      "outer_s": 101.3,
+      "process_s": 100.2,
+      "summary_seconds": 100.2,
+      "created_to_start_s": 1.2,
+      "internal_s": 92.0,
+      "internal_from": "log: particles loaded -> final resolution (1 s resolution)",
+      "resolution_a": 6.31,
+      "resolution_interp_a": null,
+      "gpu": [
+       2
+      ]
+     }
+    ],
+    "outer_s": 191.4,
+    "process_s": 190.2,
+    "internal_s": 179.2,
+    "missing": null
+   }
+  },
+  {
+   "row": "REF-1",
+   "used_in": [
+    "table3",
+    "figure"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J59",
+      "type": "nonuniform_refine_new",
+      "status": "completed",
+      "outer_s": 198.1,
+      "process_s": 195.8,
+      "after_running_s": 191.5,
+      "queue_to_start_s": 2.3
+     }
+    ],
+    "outer_s": 198.1,
+    "process_s": 195.8
+   },
+   "celeris": {
+    "jobs": [
+     {
+      "job": "016",
+      "type": "Refine3D",
+      "status": "finished",
+      "outer_s": 30.1,
+      "process_s": 28.9,
+      "summary_seconds": 28.9,
+      "created_to_start_s": 1.2,
+      "internal_s": 23.0,
+      "internal_from": "log: particles loaded -> final resolution (1 s resolution)",
+      "resolution_a": 2.98,
+      "resolution_interp_a": 2.974,
+      "gpu": [
+       2
+      ]
+     }
+    ],
+    "outer_s": 30.1,
+    "process_s": 28.9,
+    "internal_s": 23.0,
+    "missing": null
+   }
+  },
+  {
+   "row": "REF-2",
+   "used_in": [
+    "table3",
+    "figure"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J77",
+      "type": "nonuniform_refine_new",
+      "status": "completed",
+      "outer_s": 345.1,
+      "process_s": 342.1,
+      "after_running_s": 338.3,
+      "queue_to_start_s": 3.0
+     }
+    ],
+    "outer_s": 345.1,
+    "process_s": 342.1
+   },
+   "celeris": {
+    "jobs": [
+     {
+      "job": "008",
+      "type": "Refine3D",
+      "status": "finished",
+      "outer_s": 163.2,
+      "process_s": 163.1,
+      "summary_seconds": 163.1,
+      "created_to_start_s": 0.2,
+      "internal_s": 155.0,
+      "internal_from": "log: particles loaded -> final resolution (1 s resolution)",
+      "resolution_a": 2.96,
+      "resolution_interp_a": 2.949,
+      "gpu": [
+       0
+      ]
+     }
+    ],
+    "outer_s": 163.2,
+    "process_s": 163.1,
+    "internal_s": 155.0,
+    "missing": null
+   }
+  },
+  {
+   "row": "REF-3",
+   "used_in": [
+    "table3",
+    "figure"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J41",
+      "type": "nonuniform_refine_new",
+      "status": "completed",
+      "outer_s": 433.8,
+      "process_s": 431.0,
+      "after_running_s": 419.1,
+      "queue_to_start_s": 2.9
+     }
+    ],
+    "outer_s": 433.8,
+    "process_s": 431.0
+   },
+   "celeris": {
+    "jobs": [
+     {
+      "job": "077",
+      "type": "Refine3D",
+      "status": "finished",
+      "outer_s": 183.3,
+      "process_s": 183.2,
+      "summary_seconds": 183.2,
+      "created_to_start_s": 0.1,
+      "internal_s": 174.0,
+      "internal_from": "log: particles loaded -> final resolution (1 s resolution)",
+      "resolution_a": 3.74,
+      "resolution_interp_a": 3.713,
+      "gpu": [
+       0
+      ]
+     }
+    ],
+    "outer_s": 183.3,
+    "process_s": 183.2,
+    "internal_s": 174.0,
+    "missing": null
+   }
+  },
+  {
+   "row": "REF-4",
+   "used_in": [
+    "table3",
+    "figure"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J79",
+      "type": "nonuniform_refine_new",
+      "status": "completed",
+      "outer_s": 315.3,
+      "process_s": 312.2,
+      "after_running_s": 308.1,
+      "queue_to_start_s": 3.1
+     }
+    ],
+    "outer_s": 315.3,
+    "process_s": 312.2
+   },
+   "celeris": {
+    "jobs": [
+     {
+      "job": "050",
+      "type": "Refine3D",
+      "status": "finished",
+      "outer_s": 323.7,
+      "process_s": 323.6,
+      "summary_seconds": 323.6,
+      "created_to_start_s": 0.1,
+      "internal_s": 309.0,
+      "internal_from": "log: particles loaded -> final resolution (1 s resolution)",
+      "resolution_a": 3.81,
+      "resolution_interp_a": 3.785,
+      "gpu": [
+       2
+      ]
+     }
+    ],
+    "outer_s": 323.7,
+    "process_s": 323.6,
+    "internal_s": 309.0,
+    "missing": null
+   }
+  },
+  {
+   "row": "REF-5",
+   "used_in": [
+    "table3",
+    "figure"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J85",
+      "type": "homo_refine_new",
+      "status": "completed",
+      "outer_s": 376.7,
+      "process_s": 373.8,
+      "after_running_s": 368.9,
+      "queue_to_start_s": 2.9
+     }
+    ],
+    "outer_s": 376.7,
+    "process_s": 373.8
+   },
+   "celeris": {
+    "jobs": [],
+    "outer_s": null,
+    "process_s": null,
+    "internal_s": null,
+    "missing": null,
+    "unrecorded": "Celeris Refine3D 006 of that project: project folder gone (see the 348k row); the record gives 1707 s summary seconds"
+   }
+  },
+  {
+   "row": "REF-5-NU",
+   "used_in": [
+    "table3"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J83",
+      "type": "nonuniform_refine_new",
+      "status": "completed",
+      "outer_s": 1459.3,
+      "process_s": 1456.4,
+      "after_running_s": 1452.6,
+      "queue_to_start_s": 3.0
+     }
+    ],
+    "outer_s": 1459.3,
+    "process_s": 1456.4
+   },
+   "celeris": {
+    "jobs": [],
+    "outer_s": null,
+    "process_s": null,
+    "internal_s": null,
+    "missing": null
+   }
+  },
+  {
+   "row": "MC-1",
+   "used_in": [
+    "figure"
+   ],
+   "cryosparc": {
+    "jobs": [
+     {
+      "job": "J91",
+      "type": "patch_motion_correction_multi",
+      "status": "completed",
+      "outer_s": 184.4,
+      "process_s": 181.3,
+      "after_running_s": 177.6,
+      "queue_to_start_s": 3.2
+     },
+     {
+      "job": "J97",
+      "type": "patch_ctf_estimation_multi",
+      "status": "completed",
+      "outer_s": 59.1,
+      "process_s": 54.1,
+      "after_running_s": 50.7,
+      "queue_to_start_s": 5.0
+     }
+    ],
+    "outer_s": 243.5,
+    "process_s": 235.4
+   },
+   "celeris": {
+    "jobs": [],
+    "outer_s": null,
+    "process_s": null,
+    "internal_s": null,
+    "missing": null,
+    "unrecorded": "Celeris Import + MotionCtf: project folder gone; the record gives 78 s for MotionCtf"
+   }
+  }
+ ],
+ "anonymised": "row labels replaced by the manuscript's row IDs and job labels dropped (2026-11-17); numbers unchanged"
+}

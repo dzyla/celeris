@@ -327,7 +327,7 @@ def screw_check(v: torch.Tensor, mask: torch.Tensor, axis, n_phi: int = 180) -> 
         B = f[max(0, -dz):nz - max(0, dz)]
         FA, FB = torch.fft.rfft(A, dim=-1), torch.fft.rfft(B, dim=-1)
         num = torch.fft.irfft((FA.conj() * FB).sum((0, 1)), n=n_phi)          # sum A(phi) B(phi + t)
-        den = torch.sqrt((A * A).sum() * (B * B).sum()).clamp_min(1e-12)
+        den = (torch.sqrt((A * A).sum()) * torch.sqrt((B * B).sum())).clamp_min(1e-12)
         c = num / den
         if dz == 0:
             zero = c.clone()

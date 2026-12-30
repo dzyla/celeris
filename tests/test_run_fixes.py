@@ -197,11 +197,9 @@ def test_a_stopped_job_runs_again_as_itself(tmp_path):
     p.set_status(p.job(r.id), "cancelled", {})
     p.set_status(p.job(after.id), "finished", {})
     assert "used what" in scheduler.replace_refusal(p, p.job(r.id))
-    try:
-        scheduler.change_settings(p, r.id, dict(sym="C1"))
-        assert False, "changed in place a job another job used"
-    except ValueError as e:
-        assert "new job" in str(e)
+    c = scheduler.change_settings(p, r.id, dict(sym="C1"))      # (new settings: a new job, as edit_job makes one)
+    assert c.id != r.id and c.params["sym"] == "C1" and p.job(r.id).params["sym"] == "D2"
+    assert p.job(r.id).status == "cancelled"
     new = scheduler.queue_rerun(p, r.id)
     assert new.id != r.id and p.job(r.id).status == "cancelled"
     # a movie job resumes, never cleared

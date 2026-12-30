@@ -50,9 +50,16 @@ def load_model(path, dev=None):
     ck = torch.load(path, map_location="cpu", weights_only=False)
     if "detector" in ck:
         ck = ck["detector"]
-    m = N.UNet3D(**ck["config"])
+    cfg = dict(ck["config"])
+    m = N.ResUNet3D(**cfg) if cfg.get("cond") else N.UNet3D(**cfg)
     m.load_state_dict({k: v.float() for k, v in ck["state"].items()})
     return m.to(device(dev)).eval()
+
+
+def set_res(model, res):
+    """The map's resolution for a detector that takes it (net.ResUNet3D); any other detector: nothing."""
+    if getattr(model, "cond", False):
+        model.res = float(res)
 
 
 def normalise(vol):

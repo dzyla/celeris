@@ -14,8 +14,8 @@ network (every fetch mocked):
     - fragments: pLDDT trimming, the PAE domain split of a synthetic three-domain matrix (greedy modularity; the
       same partition as networkx's when it is installed); a model put on a query with a mismatch mutated;
     - placement: a two-domain map whose domains moved apart (a hinge the prediction does not have) - every order
-      places both domains (C-alpha RMSD < 1.5 A); joint links them into one chain; a third fragment that is not in the
-      map stays unplaced;
+      places both domains (C-alpha RMSD < 1.5 A); joint links them into one chain (the longer searches - a third
+      fragment not in the map, the hand, a C3 map's copies - are in tests/test_seqmodel_search.py);
     - the job on a small project: fitted.cif, fragments.json / .csv, the report, the table's statuses.
 
     pytest -q tests/test_seqmodel.py
@@ -492,85 +492,6 @@ def test_two_domain_placement(two_domains, order):
         assert all("cc_final" in p for p in r["placements"])
 
 
-def test_absent_fragment_stays_out(two_domains):
-    stray = _globule(70, 77, 12.0, start=1, chain="X")
-    _, frags = _frags_of(two_domains, extra=stray)
-    r = ff.place_fragments(frags, two_domains["vol"], APIX, 5.0, order="pursuit", check_hand=False, hand=False,
-                           log=lambda *a: None)
-    keys = {p["key"] for p in r["placements"]}
-    assert keys == {"P/1", "P/2"} and [u["key"] for u in r["unplaced"]] == ["X/1"], \
-        [(p["key"], round(p["z"], 2), p["gap"]) for p in r["placements"]]
-
-
-def test_hand_is_found(two_domains):
-    from celeris.voltools import flip_hand
-    _, frags = _frags_of(two_domains)
-    v = flip_hand(torch.as_tensor(two_domains["vol"])).numpy()
-    lines = []
-    r = ff.place_fragments(frags, v, APIX, 5.0, order="pursuit", check_hand=True, log=lines.append)
-    assert r["hand_flipped"] and r["hand_z"][True] > r["hand_z"][False]
-    assert len(r["placements"]) == 2
-    # every search of the first pass logged with its count (2 fragments x 2 hands; the pool reuses the hand's)
-    searched = [x for x in lines if x.startswith("[fragments] search ")]
-    assert [x.split(":")[0] for x in searched] == [f"[fragments] search {k} of 4" for k in range(1, 5)]
-    assert sum("mirrored map" in x for x in searched) == 2
-
-
-@pytest.fixture(scope="module")
-def c3_pairs():
-    """A C3 map (axis z through the centre voxel) of three copies of a pair of touching domains (an Fv's two chains)."""
-    from celeris.abinitio import symmetry_ops
-    ctr = (N // 2) * APIX
-    A = _globule(90, 31, 12.0, chain="A")
-    B = _globule(80, 32, 11.0, chain="B")
-    A = mv.moved(A, np.eye(3), np.array([ctr + 24.0, ctr, ctr + 4.0]) - A.xyz.mean(0))
-    B = mv.moved(B, np.eye(3), np.array([ctr + 26.0, ctr + 22.0, ctr - 3.0]) - B.xyz.mean(0))
-    c = np.full(3, ctr)
-    ops = symmetry_ops("C3").double().numpy()
-    truth = mf._concat([mv.moved(x, S, c - S @ c) for S in ops for x in (A, B)])
-    v = mf.lowpass(mv.model_map(truth, N, APIX), APIX, 5.0)
-    g = torch.Generator(device=v.device).manual_seed(7)
-    vol = (v + 0.3 * v.std() * torch.randn(v.shape, generator=g, device=v.device)).cpu().numpy()
-    frags = []
-    for k, m in enumerate((A, B)):
-        R = mf.quat_to_matrix(torch.as_tensor(np.random.default_rng(40 + k).normal(size=(1, 4)))).numpy()[0]
-        frags.append(dict(name=f"{'AB'[k]}/1", key=f"{'AB'[k]}/1", comp=k, copies=1, n_res=len(m.xyz) // 5,
-                          model=mv.moved(m, R, np.array([3.0, -5.0, 2.0]))))
-    return dict(vol=vol, frags=frags)
-
-
-def test_symmetry_mates_are_copies_not_rivals(c3_pairs):
-    """One copy asked for in a C3 map: the fragment's three symmetry-equivalent sites gave it no gap over its 'rivals'
-    (gap ~0 < gap_min) and nothing was placed. With the map's point group, mates are copies: placed, the second domain
-    next to the first, and the two missing copies named."""
-    q = lambda *a: None                                                   # noqa: E731
-    r0 = ff.place_fragments(c3_pairs["frags"], c3_pairs["vol"], APIX, 5.0, order="joint", hand=False, log=q)
-    assert not r0["placements"]
-    lines = []
-    r = ff.place_fragments(c3_pairs["frags"], c3_pairs["vol"], APIX, 5.0, order="joint", hand=False, sym="C3",
-                           log=lines.append)
-    assert sorted(p["key"] for p in r["placements"]) == ["A/1", "B/1"] and r["sym"] == "C3"
-    a, b = r["placements"]
-    assert ff._min_dist(a["ca"], b["ca"]) < 8.0                         # one protomer's pair, not two protomers'
-    assert len(r["sym_notes"]) == 2 and all("copies=3" in x for x in r["sym_notes"])
-    r3 = ff.place_fragments([dict(f, copies=3) for f in c3_pairs["frags"]], c3_pairs["vol"], APIX, 5.0,
-                            order="joint", hand=False, sym="C3", log=q)
-    assert len(r3["placements"]) == 6 and not r3["sym_notes"]
-    ra = ff.place_fragments(c3_pairs["frags"], c3_pairs["vol"], APIX, 5.0, order="assign", hand=False, sym="C3", log=q)
-    assert sorted(p["key"] for p in ra["placements"]) == ["A/1", "B/1"]   # (the choice's confidence: mates no rivals)
-
-
-def test_a_point_group_the_map_does_not_hold_is_named(c3_pairs):
-    """A stated point group the map does not hold (D2 on a C3 map) is dropped to C1 as before, and now said: the result
-    carries the stated and the used point group and a note (the job's warnings; it was only a log line)."""
-    q = lambda *a: None                                                   # noqa: E731
-    r = ff.place_fragments(c3_pairs["frags"], c3_pairs["vol"], APIX, 5.0, order="joint", hand=False, sym="D2", log=q)
-    assert r["sym"] is None and r["sym_stated"] == "D2" and r["sym_refused"] is not None
-    assert r["sym_notes"] and "does not hold D2" in r["sym_notes"][0]
-    r3 = ff.place_fragments(c3_pairs["frags"], c3_pairs["vol"], APIX, 5.0, order="joint", hand=False, sym="C3", log=q)
-    assert r3["sym"] == "C3" and r3["sym_refused"] is None and not any("does not hold" in x for x in r3["sym_notes"])
-
-
 def test_chain_labels_of_unlinked_pieces():
     """Pieces of a one-copy component that the sequence links do not join stay one chain with the component's own id,
     and a free chain id never takes another component's own id (an unplaced subunit's letter stayed free and a second
@@ -633,6 +554,41 @@ def test_one_bad_structure_does_not_stop_the_others(tmp_path, two_domains):
     frags, recs = smd.fragments_of(comps, smd.ModelFromSequenceSettings(plddt_min=0), log=lambda *a: None)
     assert len(frags) == 2 and all(f["comp"] == 0 for f in frags)
     assert "error" not in recs[0] and "does not match" in recs[1]["error"]
+
+
+def test_pae_rows_of_a_prediction_with_a_ligand_first(tmp_path):
+    """An AlphaFold 3 / Boltz prediction of one protein (120 residues, two domains 1-60 / 61-120) whose file starts
+    with a 6-atom ligand: its PAE matrix has a row per ligand atom first (126 rows). The domains must come from rows 6-125
+    (the split at 60 / 61); by the residues' place among the polymer residues (as before) every residue read the row 6
+    before its own, and the split moved to 66 / 67. With the matrix's own row labels (AlphaFold 3's token_chain_ids /
+    token_res_ids) the same; a file that lacks the ligand its matrix has rows for: domains from the structure, said."""
+    from celeris import seqmodel as smd
+    rng = np.random.default_rng(7)
+    seq = "".join(rng.choice(list("ACDEFGHIKLMNPQRSTVWY"), 120))
+    prot = _globule(120, 3, 18.0, chain="A")
+    prot.resname = np.array([fg.THREE[seq[int(x) - 1]] for x in prot.resseq])
+    lig = mv._model([((30.0 + k, 0.0, 0.0), "C", 90.0, 1.0, f"C{k + 1}", "LIG", "B", "1", True, "") for k in range(6)]
+                    + [((30.0, 1.0, 0.0), "H", 90.0, 1.0, "H1", "LIG", "B", "1", True, "")])
+    P = _pae_blocks((6, 60, 60), seed=4)
+    cases = {"count": (mf._concat([lig, prot]), {"pae": P.round(2).tolist()}),
+             "labels": (mf._concat([lig, prot]), {"pae": P.round(2).tolist(), "token_chain_ids": ["B"] * 6 + ["A"] * 120,
+                                                  "token_res_ids": [1] * 6 + list(range(1, 121))}),
+             "lacks": (prot, {"pae": P.round(2).tolist()})}
+    for name, (m, d) in cases.items():
+        mv.write_cif(str(tmp_path / f"{name}.cif"), m)
+        with open(tmp_path / f"{name}_pae.json", "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        src = dict(id=f"{name}.cif", kind="file", cif=str(tmp_path / f"{name}.cif"), pae=str(tmp_path / f"{name}_pae.json"),
+                   chain="", how="given")
+        said = []
+        frags, recs = smd.fragments_of([dict(name="P", sequence=seq, source=src)],
+                                       smd.ModelFromSequenceSettings(plddt_min=0, min_residues=10), log=said.append)
+        assert "error" not in recs[0], (name, recs[0])
+        if name == "lacks":
+            assert recs[0]["domains"] == "structure" and any("cannot be matched" in x for x in said)
+            continue
+        assert recs[0]["domains"] == "pae", name
+        assert sorted((int(f["residues"].min()), int(f["residues"].max())) for f in frags) == [(1, 60), (61, 120)], name
 
 
 def test_written_model_is_not_read_as_a_prediction(tmp_path):
@@ -757,3 +713,32 @@ def test_a_prediction_without_its_pae_file_says_plddt_was_not_used(tmp_path, two
                                                                  check_hand=False))
     s = jobs.registry()["ModelFromSequence"].run(p, j, log=lambda *a: None)
     assert any("pLDDT was not used" in w and "plddt_min 70" in w for w in s["warnings"]), s["warnings"]
+
+
+def test_refine_is_not_queued_with_a_guessed_resolution(tmp_path, two_domains, monkeypatch):
+    """A map without a resolution and no resolution_a: the job builds at an assumed 4 A, but the Refine model in map
+    job it queued got that 4 A as its stated resolution (RefineModel refuses such a map without one). Now none is
+    queued and a warning says why; with the map's resolution, the queued job gets that."""
+    from celeris import abinitio as ab
+    from celeris import jobs
+    from celeris.project import Project
+    monkeypatch.setattr(mf, "morph_into_map", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("skipped")))
+    p = Project(str(tmp_path / "prj"))
+    jobs_made = {}
+    for res in (0, 5.0):
+        rj = p.new_job("Refine3D", dict(sym="C1"), [], f"map{res:g}")
+        for nm in ("map.mrc", "map_nomask.mrc"):
+            ab._save_mrc(rj.out(nm), torch.as_tensor(two_domains["vol"]), APIX)
+        p.set_status(rj, "finished", dict(box=N, apix=APIX, **({"resolution_a": res} if res else {})))
+        jobs_made[res] = rj
+    mv.write_cif(p.abs("pred.cif"), two_domains["pred"])
+    sm.save(p, dict(name="two domains", components=[dict(name="P", sequence=two_domains["seq"], copies=1,
+                                                         structure="pred.cif")]))
+    j = jobs.new_job(p, "ModelFromSequence", {"map": jobs_made[0].id}, dict(refine=True, validate=False,
+                                                                            check_hand=False, plddt_min=0))
+    s = jobs.registry()["ModelFromSequence"].run(p, j, log=lambda *a: None)
+    assert "refine_job" not in s and any("no resolution" in w for w in s["warnings"]), s["warnings"]
+    j = jobs.new_job(p, "ModelFromSequence", {"map": jobs_made[5.0].id}, dict(refine=True, validate=False,
+                                                                              check_hand=False, plddt_min=0))
+    s = jobs.registry()["ModelFromSequence"].run(p, j, log=lambda *a: None)
+    assert p.job(s["refine_job"]).params["resolution_a"] == 5.0

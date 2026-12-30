@@ -302,8 +302,10 @@ def issue_text(s: dict, e: dict | None, table: list[dict], log_tail: str) -> str
         out.append(f"| {t['case']} | {fmt(t['metric'])} | {fmt(t['value'])} | {fmt(t['baseline'])} | "
                    f"{fmt(t['delta_baseline'])} | {fmt(t['previous'])} | {fmt(t['delta_previous'])} | "
                    f"{t['verdict']} | {fmt(t['seconds'])} |")
-    out += ["", "Tolerance: the case's `tolerance` (band-mean map-model FSC; repeats agree within 0.0006). A regression "
-            "that is an intended change is accepted with `regression_guard.py accept` on the guard machine.", ""]
+    out += ["", "Tolerance: the case's `tolerance` (band-mean map-model FSC; each case's repeat spread is in "
+            "scripts/regression_guard.py's docstring, and a case with `repeats` is judged on the mean of its runs). A "
+            "regression that is an intended change is accepted with `regression_guard.py accept` on the guard machine.",
+            ""]
     if log_tail:
         out += ["Last lines of the guard's log:", "```", log_tail, "```"]
     if s.get("test"):

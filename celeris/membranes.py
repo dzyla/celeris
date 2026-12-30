@@ -628,7 +628,8 @@ class MembraneSegmentSettings:
     thickness_a: float = 45.0           # membrane thickness (Å): a lipid bilayer is 40-50 Å thick at a binned
                                         # tomogram's resolution; the Hessian scales follow it. A membrane with a
                                         # protein layer on it is thicker: HIV VLPs (bilayer + Gag, ~90 Å dark band)
-                                        # 1 of 47 shells found at 45 Å, 19 of 47 at 90 Å
+                                        # 0 of 47 shells found at 45 Å, 20 of 47 at 90 Å
+                                        # (records/benchmarks/untraced-rel-044.md)
     scales: tuple = (0.7, 1.0, 1.4)     # Hessian scales, as factors of thickness_a / 2 (the scale at which a sheet
                                         # of that width answers best); the best scale is kept per voxel
     polarity: str = "dark"              # dark: membranes darker than the solvent (Celeris, RELION and IMOD

@@ -34,8 +34,18 @@ from mcp.server.mcpserver import Image, MCPServer
 
 from .session import Session
 
+def _version() -> str:
+    """This installation's version for the client's server list (celeris.__version__; '' when it cannot be read)."""
+    try:
+        import celeris
+        return str(celeris.__version__)
+    except Exception:                            # noqa: BLE001 - a label, never a reason not to start
+        return ""
+
+
 server = MCPServer(
     name="celeris",
+    version=_version(),                          # (without it the client's server list showed an empty version)
     instructions=(
         "Fast GPU 2D classification of cryo-EM particles (RELION .star, cryoSPARC .cs/.csg, or .mrcs). "
         "Load a dataset once, then classify / isac / show_classes / select_good / assign / export. "
@@ -125,7 +135,7 @@ def classify(name: str, n_classes: int = 50, seeds: int = 1, on: str = "all", se
     on: 'all' or a particle set of an earlier result, e.g. 'run1:good', 'run1:bad', 'run1:ambiguous'.
     search: alignment-search settings by name, as the Class2D job's (max_shift_a, max_trans_half, trans_div,
     max_offset_a, precenter_a, psi_step_min, psi_step_max, psi_factor, march_margin, hard_pose auto / on / off,
-    trans_far_a);
+    trans_far_a, align both / rotation / shift / shift_membrane);
     they stay for later runs of this session."""
     from .jobs import HARD_POSE, SEARCH_KEYS, Class2DSettings, class2d_search
     from .jobspec import coerce
@@ -392,15 +402,34 @@ def _background_job(job, fn, prj):
 
 
 @server.tool()
-def job_types() -> str:
-    """Every particle job type this version can run: what it does, its inputs (and the job types each accepts), its
-    settings (kind, default, help) and `when` (use_when / skip_when / before / after / pitfalls: job_help gives one
-    type's in full). new_job makes any of them; the specific tools (classify_job, refine3d, ...) are shortcuts for the
-    common settings."""
+def job_types(job_type: str = "") -> str:
+    """The job types this version can run. job_type "": every type in short - type, name, what it does, its inputs
+    (and the job types each accepts), how many settings it has and `use_when` (job_help gives one type's guidance in
+    full). job_type given (a type, e.g. "Refine3D", or its Python method name): that type in full - inputs, every
+    setting with its kind, default, level and help, figures, what its result holds, and `when`. new_job makes any of
+    them; the specific tools (classify_job, refine3d, ...) are shortcuts for the common settings."""
+    from . import uimeta
+    from .api import _registry, _spec_of
     from .jobguide import when
-    from .jobs import registry
     from .jobspec import describe
-    return _js([dict(describe(sp), when=when(t)) for t, sp in registry().items()])
+    if str(job_type).strip():
+        try:
+            sp = _spec_of(job_type)
+        except ValueError:
+            return _js(dict(error=f"unknown job type {job_type!r}: job_types() lists them"))
+        d = uimeta.annotate([describe(sp)])[0]       # the forms' help (the code's own comment is not sent: it holds
+        for f in d["settings"]:                      # the evidence of a default, which is for the wiki and records)
+            f.pop("code_help", None)
+        return _js(dict(d, when=when(sp.type)))
+    out = []
+    for t, sp in _registry().items():                # (the movie jobs too: new_job makes them)
+        d = describe(sp)
+        w = when(t) or {}
+        out.append(dict(type=t, name=uimeta.display_name(t), title=d["title"],
+                        inputs=[dict(name=i["name"], types=i.get("types", []), optional=bool(i.get("optional")))
+                                for i in d["inputs"]],
+                        settings=len(d["settings"]), use_when=w.get("use_when", "")))
+    return _jsc(out)
 
 
 @server.tool()
@@ -416,6 +445,12 @@ def job_help(job_type: str) -> str:
     from .jobguide import when
     from .jobpresets import BUILTIN, when_of
     from .mdpage import guide_links
+    if when(job_type) is None and job_type not in uimeta.TYPES:      # "refine3d", "motion_ctf", the plain name: the
+        try:                                                         # type, as the Python API reads them
+            from .api import _spec_of
+            job_type = _spec_of(job_type).type if str(job_type).strip() else job_type
+        except ValueError:
+            pass
     w = when(job_type)
     if w is None and job_type not in uimeta.TYPES:
         return _js(dict(error=f"unknown job type {job_type!r}: job_types lists them"))
@@ -552,7 +587,9 @@ def new_job(job_type: str, inputs: dict, settings: dict | None = None, label: st
             resources: dict | None = None, preset: str = "", each: bool = False) -> str:
     """Make and run (in the background; job_status / job_report) a job of any type listed by job_types, e.g.
     new_job("Sharpen", {"refine": "14"}, {"mask": "auto", "local_res": true}). Settings not given take their
-    defaults; unknown inputs or settings are an error. Symmetry is the user's choice, never guessed. A particles
+    defaults; unknown inputs or settings are an error. Symmetry is the user's choice, never guessed: sym not given
+    starts with the symmetry of the refinement the inputs come from (said in the answer's symmetry; C1 after a
+    SymExpand, none from a helical refinement). A particles
     input also takes a list of finished particle jobs with the same box and pixel size, e.g. {"particles": ["12", "15"]}:
     they are joined first (a ParticleSets job, each particle once; poses kept when all come from one job).
     lane: a compute lane's name (compute_lanes) to submit it to that cluster instead of running it here; resources:
@@ -572,6 +609,13 @@ def new_job(job_type: str, inputs: dict, settings: dict | None = None, label: st
         from .jobpresets import apply
         inputs, settings, used = apply(prj, job_type, preset, inputs, settings)
         notes = used["notes"] + [f"left out: {x}" for x in used["problems"]]
+    from .jobinputs import with_input_symmetry
+    sym_note = ""
+    try:                                             # sym not given: the refinement's the inputs come from (each:
+        if not each:                                 # every job its own, jobeach.plan)
+            settings, sym_note = with_input_symmetry(prj, job_type, inputs or {}, settings)
+    except (KeyError, ValueError, TypeError):        # (inputs the job's own make refuses in its words below)
+        pass
     if isinstance(lane, dict):                       # {"name": ..., "hosts": [...], ...}: the lane and its resources
         resources = {**{k: v for k, v in lane.items() if k != "name"}, **(resources or {})}
         lane = str(lane.get("name") or "")
@@ -590,7 +634,7 @@ def new_job(job_type: str, inputs: dict, settings: dict | None = None, label: st
                         each=[dict(job=j.name, status=j.status, **(dict(lane=j.params.get("lane"),
                                                                         cluster_id=j.params.get("cluster_id"))
                                                                    if on_lane else {})) for j in made],
-                        **({"preset_notes": notes} if notes is not None else {})))
+                        **({"preset_notes": notes} if notes is not None else {}), **({"symmetry": sym_note} if sym_note else {})))
     from .livesession import queue_user_job, running_live_extract
     on_lane = bool(lane and lane != "local")
     if on_lane or job_type == "Class2D" and running_live_extract(prj, inputs):
@@ -603,7 +647,7 @@ def new_job(job_type: str, inputs: dict, settings: dict | None = None, label: st
             submit_ready(prj)                              # now, if its inputs have finished (else at the next check)
         j = prj.job(j.id)
         return _js(dict(job=j.name, status=j.status, lane=j.params.get("lane"), cluster_id=j.params.get("cluster_id"),
-                        **({"preset_notes": notes} if notes is not None else {})))
+                        **({"preset_notes": notes} if notes is not None else {}), **({"symmetry": sym_note} if sym_note else {})))
     from . import audit
     with audit.making(preset=preset):
         j = _new(prj, job_type, inputs, settings or {}, label)
@@ -615,7 +659,7 @@ def new_job(job_type: str, inputs: dict, settings: dict | None = None, label: st
             from .scheduler import run_job
             _background_job(j, lambda: run_job(prj, j.id, log=lambda *a: None, auto_select=False), prj)
         j = prj.job(j.id)
-        return _js(dict(job=j.name, params=j.params, **({"preset_notes": notes} if notes is not None else {})))
+        return _js(dict(job=j.name, params=j.params, **({"preset_notes": notes} if notes is not None else {}), **({"symmetry": sym_note} if sym_note else {})))
 
     def work():
         from .gpulock import release_process_holds
@@ -630,7 +674,7 @@ def new_job(job_type: str, inputs: dict, settings: dict | None = None, label: st
             if hold is not None:
                 release_process_holds(hold)
     _background_job(j, work, prj)
-    return _js(dict(job=j.name, params=j.params, **({"preset_notes": notes} if notes is not None else {})))
+    return _js(dict(job=j.name, params=j.params, **({"preset_notes": notes} if notes is not None else {}), **({"symmetry": sym_note} if sym_note else {})))
 
 
 @server.tool()
@@ -1078,6 +1122,28 @@ def set_pick_threshold(picks_job: str, threshold: float | None = None, min_ice: 
 
 
 @server.tool()
+def live_session() -> str:
+    """The open project's Live session in brief: the collection's state (collecting / paused / finishing / over), each
+    stage's state, job and what it waits for (a stall: the session waits for you), and the newest events."""
+    from . import livesession
+    st = livesession.status(_p())
+    keep = ("stage", "name", "state", "job", "job_status", "why", "stall", "error", "done")
+    return _js(dict(collection=st.get("collection"), stages=[{k: s.get(k) for k in keep} for s in st.get("stages") or []],
+                    events=(st.get("events") or [])[:15]))
+
+
+@server.tool()
+def live_collection_finished(finished: bool = True) -> str:
+    """Tell the open project's Live session that the collection is finished (the Live page's Collection finished):
+    once the last movies are taken in, 2D runs its last round, the selection becomes final and ab initio and the
+    refinement run on it, also below their particle minimum (min_final). finished False takes it back. A pause
+    without new movies never ends the collection by itself before the import stage's end_after_s."""
+    from . import livesession
+    st = livesession.collection_finished(_p(), bool(finished))
+    return _js(dict(collection=st.get("collection")))
+
+
+@server.tool()
 def job_status(job: str = "") -> str:
     """Progress of background jobs (or one), with each job's status and key numbers (jobs on cluster lanes: their
     cluster job id and queue state too). One job: also its review state - needs_review with one reason per check that
@@ -1161,7 +1227,12 @@ def job_report(job: str, movies: list[str] | None = None, max_figures: int = 3) 
         if movies:
             mi = prj.micrographs(mc)
             ids = mi["movie_id"][mi["stem"].isin(movies)].tolist()[:max_figures]
-            figs = [draw_figure(prj, j, i) for i in ids]
+            from .preprocess import drop_kept_gains, kept_gains
+            before = kept_gains()                    # (a job running in this process keeps its gain)
+            try:
+                figs = [draw_figure(prj, j, i) for i in ids]
+            finally:                                 # (outside a job's run: the gain these figures put on the device)
+                drop_kept_gains(but=before)
         else:
             figs = sorted(f for f in glob.glob(os.path.join(j.path, "figures", "movies", "*.png"))
                           + glob.glob(os.path.join(j.path, "figures", "*_*.png"))      # older jobs: flat
@@ -1262,7 +1333,10 @@ def _job_value(r, name: str, cls: int):
                              f"an MCP reply reads: the Python API's JobResult.map() reads it")
         return jd.as_data(r.map(cls=c))
     if name.startswith("figure:"):
-        return jd.thin_figure(r.figure_data(name[len("figure:"):]))
+        fd = jd.thin_figure(r.figure_data(name[len("figure:"):]))
+        if isinstance(fd, dict) and fd.get("png"):       # (the picture by its place in the project, as job_figure:
+            fd = dict(fd, png=_p().rel(fd["png"]))       # no reply names a path outside it)
+        return fd
     return jd.as_data(r.read(name, max_bytes=MCP_READ_BYTES))
 
 
@@ -1463,7 +1537,8 @@ def place_molecules(particles: list, maps: list | None = None, tomograms: str = 
     tomograms: a Reconstruct tomograms job (default: the particles' lineage's). settings: levels, colors, split_classes,
     kept_only, series (a number N: the N micrographs / tilt series with the most copies, default 20; names; "all"),
     max_per_unit, check, paste_volume, gpus ("cpu" default, "auto": a GPU) (job_types lists them). micrographs: single
-    particles, a Curate / Starred / Best micrographs job whose micrographs alone are used. The answer is the job's name;
+    particles, a Curate / Starred / Best micrographs / Micrograph subset job whose micrographs
+    alone are used. The answer is the job's name;
     molecules_scene / render_molecules / molecules_movie use it once it has finished (job_status)."""
     inputs = {"particles": [str(x) for x in particles]}
     if tomograms:
@@ -1671,15 +1746,18 @@ def rebuild_job(job: str) -> str:
 
 
 @server.tool()
-def resume_job(job: str) -> str:
+def resume_job(job: str, acknowledge: bool = False) -> str:
     """Resume a failed or stopped MotionCtf / Pick / Extract / TemplateMatch job: the same job (number, settings),
     every micrograph / particle stack it made kept, its last ones checked and made again when cut short, and the jobs
     that ended with it (its movie chain, jobs that ran beside it, jobs queued on it) queued again with it. It is
-    started here from the queue (as a dashboard would; job_status follows it)."""
-    from . import api
+    started here from the queue (as a dashboard would; job_status follows it). acknowledge: for a job whose stop on a
+    cluster could not be confirmed (its error names the cluster job to look for) - true states that the cluster was
+    checked; without it such a job is refused with that warning."""
+    from . import access, api
     from .scheduler import resume_job as _resume
     prj = _p()
-    j = _resume(prj, job, log=lambda *a: None)
+    with access.acknowledging("stop_unconfirmed" if acknowledge else ""):
+        j = _resume(prj, job, log=lambda *a: None)
     started = []
     try:                                              # start it now (claimed atomically: a dashboard on the same
         started = [x.name for x in api.Project(prj.root)._drive(j)]     # queue never starts it twice)
@@ -1690,7 +1768,7 @@ def resume_job(job: str) -> str:
 
 
 @server.tool()
-def finalize_job(job: str, chain: bool = True, dry_run: bool = False) -> str:
+def finalize_job(job: str, chain: bool = True, dry_run: bool = False, acknowledge: bool = False) -> str:
     """Finalize a stopped or failed MotionCtf / Pick / DeepPick / FilamentNet / TemplateMatch / Extract job with what it
     has done (the dashboard's "Finalize with what is done"): its last outputs are checked (cut-short or missing ones
     dropped, not made again), its end-of-run step runs on what it has (tables, summary, figures, exports), and it is
@@ -1698,13 +1776,15 @@ def finalize_job(job: str, chain: bool = True, dry_run: bool = False) -> str:
     inputs are finalized first (chain=False: refused instead). Refused while it runs or its process ends, when it made
     nothing, when an input still runs, or for the job of a running Live session's stage. dry_run: what it would do (done of
     total, what it drops, the inputs it finalizes first), nothing changed. A finalized job resumes (resume_job) only
-    while no started job used it."""
+    while no started job used it. acknowledge: as resume_job's (a stop on a cluster that could not be confirmed)."""
+    from . import access
     from .finalize import chain_of, finalize_job as _finalize, plan
     prj = _p()
     if dry_run:
         return _js(plan(prj, job))
     ups, _ = chain_of(prj, prj.job(job))
-    j = _finalize(prj, job, chain=chain, log=lambda *a: None)
+    with access.acknowledging("stop_unconfirmed" if acknowledge else ""):
+        j = _finalize(prj, job, chain=chain, log=lambda *a: None)
     return _js(dict(job=j.name, status=j.status, finalized=prj.summary_of(j).get("finalized"),
                     chain=[u.name for u in ups]))
 

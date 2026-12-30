@@ -1,10 +1,11 @@
-# Refine3D controls at the 0.4.0 release candidate: parts A and B of refine-controls repeated at d69c56e0b
+# Refine3D controls: parts A and B of refine-controls repeated with one code version
+
+Measured at commit d69c56e0b; the code this measurement runs is identical at the 0.4.4 release commit (checked by diff of the modules it calls).
 
 > CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
 
 Repeat of the Celeris runs of records/benchmarks/refine-controls.md (amendment 7's run set, labels `rf_*`, code
-c354d7f1) with one code version, the 0.4.0 release candidate d69c56e0b009a0b13e8ae11ebfa6706830f0d465 (the 0.4.0 release
-candidate's refinement code), label prefix `rx`. Protocol, arms, seeds, starts, conditions, replaced stacks, project
+c354d7f1) with one code version, commit d69c56e0b009a0b13e8ae11ebfa6706830f0d465, label prefix `rx`. Protocol, arms, seeds, starts, conditions, replaced stacks, project
 copies, fixed masks, scorer and reading rules are those of refine-controls.md and its amendments, unchanged; the harness
 is scripts/refine_controls.py at d69c56e0b (identical in function to the one used for `rf_*`: only comments and the
 `relion` subcommand's queue options differ). The other programs (cryoSPARC v5.0.6 NU and homogeneous refinement,
@@ -45,7 +46,7 @@ Every run of a group on one host, one GPU per run (the group's runs side by side
 
 Times are not a measure of this protocol and are not reported here (they are in the task logs).
 
-## Final results at the release candidate (runs `rx_*`, d69c56e0b; the protocol's reading)
+## Final results (runs `rx_*`, d69c56e0b; the protocol's reading)
 
 Every run, measurement and score finished; no run failed (runs interrupted by the host moves below were run again from
 the start and the interrupted jobs, never finished, are not read: the harness reads the newest finished job of a label).
@@ -380,6 +381,93 @@ frozen-code runs (`rf_*`).
   14.78 (14.38), `rd` 16.12 (16.63) Å, H4 `on` / `off` 14.19 (14.62) Å, H5 `on` 12.86 (15.65), `off` 10.29 (10.59) Å; every
   pass / fail unchanged except H1 `rd` structure (c) (now within) and the conditional H1 insertion-"best" arm, whose
   structure curve no longer passes (b) and (c).
+
+## Repeat at ecf3711c9 (runs `qecf371_*`, rerun campaign bundle R3R4; the protocol's reading)
+
+The run set of the section above repeated at commit ecf3711c914684011a2e6d34d3b124bfb5891be9 (= the release code for
+Refine3D; release_runs.tsv header), label prefix `qecf371`, 127 rows; the ref_denmod arm `rd` of every case is part of
+the run set. Other programs: their recorded maps, scored again. Data: records/data/refine-controls-rc-044.json. The
+tables below are read from that file.
+
+#### Part A: pass or the failed criteria
+
+| Case | Arm | A1 phase-randomised | A2 pure noise: resolution (start, reported, A) | A2 pure noise |
+|---|---|---|---|---|
+| H1 | on | pass | 9.40, 8.14 | fail (a) |
+| H1 | off | pass | 9.40, 9.46 | pass |
+| H1 | rd | pass | 9.40, 8.34 | fail (a, b) |
+| H1 | on_best | - | 9.40, 8.34 | fail (a) |
+| H1 | onmap | - | 30.00, 20.59 | fail (a, b, c) |
+| H2 | on | pass | 8.00, 12.26 | pass |
+| H2 | off | pass | 8.00, 12.75 | pass |
+| H2 | rd | pass | 8.00, 11.80 | pass |
+| H2 | onmap | - | 30.00, 22.77 | fail (a, b, c) |
+| H3 | on | pass | 8.00, 16.63 | pass |
+| H3 | off | pass | 8.00, 15.20 | pass |
+| H3 | rd | pass | 8.00, 14.38 | pass |
+| H3 | onmap | - | 30.00, 23.13 | fail (a, b, c) |
+| H4 | on | pass | 8.00, 15.56 | pass |
+| H4 | off | pass | 8.00, 12.06 | pass |
+| H4 | rd | pass | 8.00, 16.08 | pass |
+| H4 | onmap | - | 30.00, 22.97 | fail (a, b, c) |
+| H5 | on | pass | 8.70, 15.00 | fail (b) |
+| H5 | off | pass | 8.70, 13.33 | fail (b) |
+| H5 | rd | pass | 8.70, 360.00 | fail (b) |
+| H5 | on_best | - | 8.70, 15.65 | fail (b, c) |
+| H5 | onmap | - | 30.00, 60.00 | fail (b) |
+| E1-sir | on | fail (c) | 30.00, 22.25 | fail (a, b, c) |
+| E1-sir | off | pass | 30.00, 22.25 | fail (a, b, c) |
+| E1-sir | rd | pass | 30.00, 16.32 | fail (a, b, c) |
+| E1-sir | on_best | pass | 30.00, 22.25 | fail (a, b, c) |
+| E1-sir | on_norescue | pass | 30.00, 22.25 | fail (a, b, c) |
+| E1-cnga1 | on | fail (c) | 30.00, 20.26 | fail (a, b) |
+| E1-cnga1 | off | pass | 30.00, 20.26 | fail (a, b) |
+| E1-cnga1 | rd | pass | 30.00, 20.26 | fail (a, b, c) |
+| E1-cnga1 | on_best | - | 30.00, 20.26 | fail (a, b) |
+| E1-cnga1 | on_norescue | - | 30.00, 20.26 | fail (a, b) |
+
+A1: 19 of 21 runs of on / off / rd pass; the defaults (`on`) pass on five of seven sets (SiR and CNGA1 fail (c) only:
+2 of 80 and 2 of 60 shells above 3 sigma_k). A2: 10 of 21 pass; the defaults on three of seven (H2, H3, H4).
+
+Half-set record (`validation.status` of each run in the data file): "unknown" on every pure-noise run except the four
+H1 runs from poses (`on`, `off`, `rd`, `on_best`: "verified", shared reference 11.5 Å) and H5 `onmap` ("compromised",
+reported 60.00 Å, shared reference 21.43 Å). The section above (`rx_*`) read "unknown" on H5 `onmap`, at 45.00 Å.
+
+#### Part B: readings (floor max(2 x larger spread, 0.004))
+
+| Case | Comparison | D (fixed placement) | floor | reading | own placement: reading (D) |
+|---|---|---|---|---|---|
+| H1 | qecf371_onmap vs NU | -0.021 | 0.027 | within the floor | within the floor (-0.021) |
+| H1 | qecf371_onmap vs Blush | +0.034 | 0.019 | ahead | ahead (+0.029) |
+| H1 | qecf371_onmap vs SIDESPLITTER | +0.059 | 0.006 | ahead | ahead (+0.069) |
+| H1 | qecf371_onmap vs qecf371_offmap | +0.046 | 0.007 | ahead | ahead (+0.052) |
+| H1 | qecf371_on vs qecf371_off | +0.034 | 0.004 | ahead | ahead (+0.034) |
+| H1 | qecf371_on vs qecf371_onmap | +0.026 | 0.006 | ahead | ahead (+0.014) |
+| H2 | qecf371_onmap vs NU | -0.044 | 0.018 | behind | behind (-0.062) |
+| H2 | qecf371_onmap vs Blush | +0.135 | 0.183 | within the floor | behind (-0.097) |
+| H2 | qecf371_onmap vs SIDESPLITTER | -0.002 | 0.022 | within the floor | behind (-0.022) |
+| H2 | qecf371_onmap vs qecf371_offmap | +0.137 | 0.016 | ahead | ahead (+0.133) |
+| H2 | qecf371_on vs qecf371_off | +0.097 | 0.006 | ahead | ahead (+0.091) |
+| H2 | qecf371_on vs qecf371_onmap | -0.005 | 0.013 | within the floor | within the floor (-0.009) |
+| H3 | qecf371_onmap vs NU | +0.015 | 0.004 | ahead | behind (-0.016) |
+| H3 | qecf371_onmap vs Blush | +0.200 | 0.018 | ahead | behind (-0.022) |
+| H3 | qecf371_onmap vs SIDESPLITTER | +0.096 | 0.012 | ahead | within the floor (-0.007) |
+| H3 | qecf371_onmap vs qecf371_offmap | +0.037 | 0.004 | ahead | behind (-0.006) |
+| H3 | qecf371_on vs qecf371_off | +0.037 | 0.004 | ahead | ahead (+0.033) |
+| H3 | qecf371_on vs qecf371_onmap | +0.002 | 0.004 | within the floor | ahead (+0.039) |
+| H4 | qecf371_onmap vs NU | +0.008 | 0.004 | ahead | ahead (+0.019) |
+| H4 | qecf371_onmap vs Blush | +0.245 | 0.047 | ahead | ahead (+0.036) |
+| H4 | qecf371_onmap vs SIDESPLITTER | +0.222 | 0.027 | ahead | ahead (+0.059) |
+| H4 | qecf371_onmap vs qecf371_offmap | +0.011 | 0.004 | ahead | ahead (+0.012) |
+| H4 | qecf371_on vs qecf371_off | +0.012 | 0.004 | ahead | ahead (+0.012) |
+| H4 | qecf371_on vs qecf371_onmap | +0.020 | 0.004 | ahead | within the floor (-0.002) |
+| H5 | qecf371_onmap vs NU | -0.026 | 0.032 | within the floor | within the floor (-0.026) |
+| H5 | qecf371_onmap vs Blush | -0.002 | 0.986 | within the floor | within the floor (-0.002) |
+| H5 | qecf371_onmap vs SIDESPLITTER | +0.507 | 0.032 | ahead | ahead (+0.508) |
+| H5 | qecf371_onmap vs qecf371_offmap | -0.001 | 0.032 | within the floor | within the floor (-0.001) |
+| H5 | qecf371_on vs qecf371_off | +0.020 | 0.035 | within the floor | within the floor (+0.020) |
+| H5 | qecf371_on vs qecf371_onmap | +0.004 | 0.035 | within the floor | within the floor (+0.004) |
+
 
 ## Deviations
 

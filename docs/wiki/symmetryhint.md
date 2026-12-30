@@ -71,7 +71,8 @@ map gets no suggestion.
 ## A worked example
 
 Sixteen EMDB maps at the default 8 Å, each as deposited and after three random turns with shifts of up to 4 voxels
-(64 trials, all right). Every map with a point group had it ranked first and suggested in all four trials, with
+(64 trials, all right; scripts/symhint_eval.py,
+[record](https://github.com/dzyla/celeris/blob/main/records/data/symhint-eval-2026-11.json)). Every map with a point group had it ranked first and suggested in all four trials, with
 margins of 0.89 to 1.00: β-galactosidase EMD-2984 (D2), the T20S proteasome EMD-5623 (D7), HCN1 EMD-8511 and TRPV1
 EMD-5778 (C4), the glycine receptor EMD-6344 (C5), the INX-6 hemichannel EMD-9570 (C8), the INX-6 channel EMD-9571
 (D8) and the adeno-associated virus 2 capsid EMD-8099 (I); their subgroups held too. Apoferritin refined without

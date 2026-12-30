@@ -25,7 +25,7 @@ the session's project (webapp.create; the queue runs there, so Save on the page 
 project) and opened in the browser at /project#<job>. --job opens a job of an existing project the same way.
 
 export writes the edited model as it is now (the accepted edits of the edited job replayed: modelzone.open_engine)
-and its validation into SESSION/export/ (or --out): model.cif, model.pdb, the report scored on the same map, resolution
+and its validation into SESSION/export/ (or --out): <stem>.cif, <stem>.pdb (modelzone.export_stem), the report scored on the same map, resolution
 and contour (a RefineModel job of the edits, as Save makes, or of the model as it is with the full report - all-atom
 contacts included - when it has none; report.json, residues.csv) and the job report
 (validation_report.html, or .pdf with --format pdf: jobreport.export), plus export.json with the key numbers.
@@ -44,7 +44,8 @@ from . import pathmap
 SESSION_FILE = "session.json"
 VERSION = 1
 KEY_NUMBERS = ("cc_mask", "q_mean", "q_expected", "rama_favoured_pct", "rama_outliers_pct", "rotamer_outliers_pct",
-               "clash_score", "clash_kind", "bond_rmsd", "angle_rmsd", "map_model_masked_0.5_a", "work_minus_free_mean", "atoms", "residues")
+               "clash_score", "clash_kind", "bond_rmsd", "angle_rmsd", "map_model_masked_0.5_a", "work_minus_free_mean",
+               "work_minus_free_limit", "atoms", "residues")
 
 
 def _say(*a):
@@ -156,7 +157,7 @@ def start(map_path: str, model: str, half1: str = "", half2: str = "", resolutio
     if inputs["chains"] or given_drop:                     # the chosen chains: the session's own copy of the model
         mpath = _chains_file(root, mpath, inputs["chains"], given_drop, log)
     if not _finished(prj, J.get("scored")):
-        log(f"scoring {os.path.basename(mpath)} in the map (the full validation report; not refined)")
+        log(f"scoring {os.path.basename(mpath)} in the map (the quick validation report; not refined)")
         r = prj.refine_model(map=J["map"], model=mpath, score_only=True, all_atom=False, resolution_a=inputs["resolution"], rotamers=False,
                              adp=False, build_side_chains=False, morph="off", inline=True, log=False, label="model")
         J["scored"] = r.name
@@ -305,7 +306,7 @@ def export(root: str, out: str = "", fmt: str = "html", log=_say) -> dict:
     if key := taken.get("export_key"):
         from .scheduler import _claim, run_job
         log(f"scoring the edited model ({edits} edits)" if edits else "scoring the model with the full report")
-        if _claim(prj.store, rep_job):              # the dashboard may have already taken the queued job
+        if _claim(prj.store, rep_job, inline=True):             # the dashboard may have already taken the queued job
             run_job(prj.store, rep_job.id, log=lambda *a: None)
         else:
             t0 = time.time()
@@ -418,7 +419,7 @@ def _check_job(root: str, job: str):
     j = Project(root).job(int(job) if str(job).isdigit() else job)
     if j.type not in EDIT_JOBS or j.status != "finished":
         raise SystemExit(f"exemplar: {j.name} is a {j.type} job ({j.status}): a finished Refine model in map, Fit model "
-                         "into map or Model from sequence job opens here")
+                         "into map, Model from sequence or Structor job opens here")
     return j
 
 

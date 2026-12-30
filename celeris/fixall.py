@@ -207,7 +207,7 @@ def snapshot(eng) -> dict:
                 sigma_scale=getattr(eng, "sigma_scale", 1.0), n=int(eng.T.n), nres=int(eng.nres),
                 restr=eng.restr.to_json(), pins=set(eng.pins), target=tgt if other else None,
                 level=eng.level if other else None, tvol=eng.tvol if other else None,
-                job_name=getattr(eng, "job_name", ""), root=getattr(eng, "root", ""))
+                job_name=getattr(eng, "job_name", ""), root=getattr(eng, "root", ""), weights=getattr(eng, "weights", None))
 
 
 def make_copy(eng, device=None, log=lambda *a: None, snap: dict | None = None):
@@ -234,6 +234,8 @@ def make_copy(eng, device=None, log=lambda *a: None, snap: dict | None = None):
         C.tvol = S["tvol"].to(C.dev)
         C.target = dict(S["target"])
     C.job_name, C.root = S["job_name"], S["root"]
+    if S.get("weights"):
+        C.weights = dict(S["weights"])
     return C
 
 

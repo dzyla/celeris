@@ -15,7 +15,8 @@ subject to geometry limits; the longer run is validated again and can fall back 
 Backbone angles and bonds follow each residue's phi / psi (CDL, restraints.cdl_update); the last level's map is blurred
 less (FINAL_BLUR). Side chains: shortlisted library proposals are relaxed and ranked with the same energy as the
 incumbent; a move also needs density support. Peptides next to non-favoured residues are tried turned (peptide_flips).
-ADP: one B per residue (log-B smoothing over covalent links, bounded by B_MAX), by correlation with the differentiable model
+ADP: one B per residue (log-B smoothing over covalent links, bounded by B_MAX) and a penalised deviation of each atom's log B
+from its residue's (adp_atom; the job's default 30, refine_model's 0), by correlation with the differentiable model
 map. No hydrogens are written: they ride, for the energy and the clash count only.
 
 Measured against Phenix (real_space_refine) on a random EMDB / PDB draw: docs/model-refine-benchmark.md (the earlier
@@ -49,7 +50,8 @@ B_NEAR = 0.9
 Z = {"C": 6, "N": 7, "O": 8, "S": 16, "SE": 34, "P": 15, "H": 1, "F": 9, "CL": 17, "MG": 12, "ZN": 30, "CA": 20, "NA": 11,
      "K": 19, "FE": 26, "MN": 25, "CU": 29, "BR": 35, "I": 53, "NI": 28, "CO": 27, "CD": 48, "HG": 80}
 # term weights of the geometry energy; tuned only on the tuning set in scripts/modelrefine_vs_phenix.py
-WEIGHTS = dict(bond=1.0, angle=1.0, torsion=1.0, chiral=1.0, plane=1.0, nonbonded=1.0, rama=4.0, rotamer=1.0, cbeta=1.0, tether=1.0)
+WEIGHTS = dict(bond=1.0, angle=1.0, torsion=1.0, chiral=1.0, plane=1.0, nonbonded=1.0, rama=4.0, rotamer=1.0, cbeta=1.0, tether=1.0,
+               rotamer_grid=0.0)
 NB_SIGMA, NB_MARGIN = 0.05, 0.15     # contact term ((r0 - margin - d)+ / sigma)^2
 NB_MARGIN_H = None                   # the margin of pairs with a riding H (None: NB_MARGIN)
 NB_ACTIVE_CPU = True                 # Energy._nonbonded: on the CPU only the touching pairs carry a gradient (same energy)
@@ -79,7 +81,9 @@ RAMA_LOSS = 1.0                      # favoured % a weight trial may lose agains
 WEIGHT_GRID = (3.0, 10.0, 20.0, 30.0, 45.0, 60.0)
 LEVEL_ITERS = None       # main L-BFGS iterations per level (2r, 1.4r, r); None: refine_model's iters at every level
 LEVEL_TOL = None         # stop a level's main L-BFGS when a round of REFRESH iterations moves the atoms less (rms, A)
-NEAR = (0.5, 0.7, 1.0, 1.4, 2.0)      # the trials of later blur levels, x the level before's weight
+NEAR = (0.5, 0.7, 1.0, 1.4, 2.0)      # the trials of later blur levels, x the level before's weight (WEIGHT_CONTINUOUS
+                                      # off; on: the window 0.5 - 2 x on a fixed ladder, _near_grid)
+LADDER_BASE, LADDER_STEP = 10.0, math.sqrt(2.0)   # _near_grid's ladder: 10 x 2^(i/2) (= NEAR x 10 or 20, to 1 %)
 
 
 # ------------------------------------------------------------------------------------------------- the map
@@ -89,20 +93,38 @@ FINAL_BLUR = None     # refine_model's default for the last level (None: BLUR; R
                       # perturbed starts), ground-truth Q +0.002, clash score -0.2
 
 
-class MapLevel:
-    """The map (optionally low-passed), on <= 0.7 A voxels, in a box around the model, z-scored at the atoms."""
+LEVEL_PAD_A, LEVEL_MAX_BOX = 14.0, 512      # MapLevel's defaults: padding around the model (A), most voxels an axis
 
-    def __init__(self, v, apix, origin, res, x_ref, dev, pad_a=14.0, max_voxel=0.7, max_box=512, blur=None):
+
+def level_crop(x_lo, x_hi, o, apix, n_xyz, pad_a=LEVEL_PAD_A):
+    """The voxel box (lo, hi: (3,) long, x y z, hi exclusive) of a map of n_xyz voxels at origin o (float32 tensors)
+    that a MapLevel around the points' corners x_lo .. x_hi (A) is cut to."""
+    lo = torch.floor((x_lo - pad_a - o) / apix).long().clamp_min(0)
+    hi = torch.ceil((x_hi + pad_a - o) / apix).long()
+    return lo, torch.min(hi, torch.as_tensor(n_xyz, device=hi.device, dtype=hi.dtype))
+
+
+class MapLevel:
+    """The map (optionally low-passed), on <= 0.7 A voxels, in a box around the model, z-scored at the atoms.
+    stats (bg, sd): the z-scoring of an earlier level of the same map, kept by a level built again over another box
+    (the model editor's, when atoms are placed past the first box: ZoneEngine.cover) so the map weight keeps its
+    meaning; x_ref then only gives the box."""
+
+    def __init__(self, v, apix, origin, res, x_ref, dev, pad_a=LEVEL_PAD_A, max_voxel=0.7, max_box=LEVEL_MAX_BOX, blur=None,
+                 stats=None):
         self.res = res
         self.blur = BLUR if blur is None else float(blur)
         self.sigma = self.blur * res if res > 0 else 0.0
         self.self_term = None          # MapSelf: the model's own density at its atoms (refine_model sets it)
-        t = torch.as_tensor(np.asarray(v), device=dev, dtype=torch.float32)
+        t = v.to(device=dev, dtype=torch.float32) if torch.is_tensor(v) else \
+            torch.as_tensor(np.asarray(v), device=dev, dtype=torch.float32)
         o = torch.as_tensor(np.asarray(origin, np.float32), device=dev)
-        lo = torch.floor((x_ref.min(0).values - pad_a - o) / apix).long().clamp_min(0)
         nz, ny, nx = t.shape
-        hi = torch.ceil((x_ref.max(0).values + pad_a - o) / apix).long()
-        hi = torch.min(hi, torch.tensor([nx, ny, nz], device=dev))
+        lo, hi = level_crop(x_ref.min(0).values, x_ref.max(0).values, o, apix, (nx, ny, nz), pad_a)
+        # the sides (x, y, z) where the box was cut inside the map: past them the level reads its border value
+        self.pad_a = float(pad_a)
+        self.cut_lo = (lo > 0).cpu().numpy()
+        self.cut_hi = (hi < torch.tensor([nx, ny, nz], device=dev)).cpu().numpy()
         c = t[int(lo[2]):int(hi[2]), int(lo[1]):int(hi[1]), int(lo[0]):int(hi[0])]
         self.o = o + lo.to(o.dtype) * apix
         shp = c.shape
@@ -136,11 +158,25 @@ class MapLevel:
         del f, c
         self.size = torch.tensor([out[2], out[1], out[0]], device=dev, dtype=torch.float32)
         V = t2[None, None]
-        vals = self._sample(V, x_ref)
-        bg = float(t2.flatten()[::7].median())
-        sd = float((vals - bg).std()) + 1e-6
+        if stats is None:
+            vals = self._sample(V, x_ref)
+            bg = float(t2.flatten()[::7].median())
+            sd = float((vals - bg).std()) + 1e-6
+        else:
+            bg, sd = float(stats[0]), float(stats[1])
+        self.bg, self.sd = bg, sd
         self.V = (V - bg) / sd
         self.apix2 = float(ap2)
+        self.lo_a = self.o.cpu().numpy().astype(np.float64)                       # the box's corners (A, xyz)
+        self.hi_a = self.lo_a + ((self.size - 1) * self.ap).cpu().numpy().astype(np.float64)
+
+    def short_of(self, lo, hi, edge_a: float = 0.0) -> bool:
+        """True when the box lo .. hi (A, (3,) xyz) comes within edge_a of a side where the level was cut inside the
+        map (or lies past it): the map there is not in the level. Never for a side that is the map's own edge."""
+        if getattr(self, "lo_a", None) is None:                   # (a cut of a level: MapLevel.local)
+            return False
+        lo, hi = np.asarray(lo, np.float64), np.asarray(hi, np.float64)
+        return bool(((lo - edge_a < self.lo_a) & self.cut_lo).any() or ((hi + edge_a > self.hi_a) & self.cut_hi).any())
 
     def _sample(self, V, x):
         g = ((x - self.o) / self.ap / (self.size - 1) * 2 - 1).reshape(1, 1, 1, -1, 3)
@@ -173,6 +209,27 @@ class MapLevel:
         out.size = torch.tensor([x1 - x0, y1 - y0, z1 - z0], device=dev, dtype=torch.float32)
         return out
 
+
+    def local_many(self, lo, hi):
+        """local() for many boxes lo, hi ((J, 3) A, xyz) on the CPU with one copy from the level's device:
+        (buffer, offsets (J + 1,), origins (J, 3), sizes (J, 3) x y z) - box j is buffer[offsets[j]:offsets[j + 1]]
+        as (z, y, x), the voxels local(lo[j], hi[j]) cuts (zonebatch.score_many: a GPU slice and copy per side chain
+        was a host sync each)."""
+        dev = self.o.device
+        lo = torch.as_tensor(np.asarray(lo, np.float32), device=dev)
+        hi = torch.as_tensor(np.asarray(hi, np.float32), device=dev)
+        n = self.size.long()
+        i1 = torch.ceil((hi - self.o) / self.ap).long() + 2
+        i1 = torch.maximum(torch.minimum(i1, n), torch.full_like(n, 2))
+        i0 = torch.floor((lo - self.o) / self.ap).long().clamp_min(0)
+        i0 = torch.minimum(i0, i1 - 2)
+        o = (self.o + i0.to(self.o.dtype) * self.ap).cpu()
+        b0, b1 = i0.tolist(), i1.tolist()
+        V = self.V[0, 0]
+        buf = torch.cat([V[z0:z1, y0:y1, x0:x1].reshape(-1) for (x0, y0, z0), (x1, y1, z1) in zip(b0, b1)]).cpu()
+        size = (i1 - i0).cpu()
+        offs = torch.cat([torch.zeros(1, dtype=torch.long), torch.cumsum(size.prod(1), 0)])
+        return buf, offs, o, size.to(torch.float32)
 
 # MapLevel.rho on the CPU: grid_sample's 3D CPU kernel runs one thread per batch item (a batch of 1 here: one thread)
 # and its backward fills a zero gradient of the whole map (88 MB for a 46k-atom model) at every evaluation; this
@@ -419,6 +476,8 @@ class Energy:
         if len(T.tether):
             self.x_tether = torch.as_tensor(T.x0[T.tether], device=dev)
         self.ref = None
+        self.ncs = None                         # NCS restraints (ncsrestraints.NCSTerm; refine_model's ncs setting)
+        self.sym = None                         # strict symmetry (ncsrestraints.SymmetryTie): copies generated from the reference
         self.extra = None                       # distance restraints (modelrestr.Restraints.for_sub): (i, j, d0, sigma, w, alpha)
         self.w_ref = float(w_reference)
         if reference is not None and w_reference > 0 and len(T.ca):
@@ -513,8 +572,8 @@ class Energy:
         """Each term's energy at x. groups (g, G): g a long group index per heavy atom (-1: none), G groups - each term
         is then a (G,) tensor, every restraint and contact counted in the group of its atoms (the largest index among
         them; groups that share no term: rotamer_search_batched's residues, each its own)."""
-        from .restraints import dihedral, ride
-        xh = ride(self.tt, x)
+        from .restraints import dihedral
+        xh = self.ride(x)
         if self.check_contacts or self.contact_xh is None:
             self.ensure_contacts(x, xh)
         t, w = self.tt, self.w
@@ -571,21 +630,34 @@ class Energy:
             gr = torch.full((t.rot_n,), -1, dtype=torch.long, device=x.device).scatter_reduce(
                 0, t.rot_slot // 4, gh[t.rot_atoms].amax(1), "amax")
             e["rotamer"] = S(rotamer_energy(t, x, per=True), gr) * w["rotamer"]
+        if w.get("rotamer_grid", 0.0) > 0 and getattr(t, "rot_n", 0):
+            if groups is None:
+                e["rotamer_grid"] = rotamer_grid_energy(t, x) * w["rotamer_grid"]
+            else:
+                gq = torch.full((t.rot_n,), -1, dtype=torch.long, device=x.device).scatter_reduce(
+                    0, t.rot_slot // 4, gh[t.rot_atoms].amax(1), "amax")
+                e["rotamer_grid"] = S(rotamer_grid_energy(t, x, per=True), gq) * w["rotamer_grid"]
         if len(t.cbeta):
             from .restraints import cbeta_deviation
             e["cbeta"] = S((cbeta_deviation(t, x) / CBETA_SIGMA) ** 2, t.cbeta) * w["cbeta"]
         if self.x_tether is not None:
             e["tether"] = S((((x[t.tether] - self.x_tether) / TETHER_SIGMA) ** 2).sum(1), gh[t.tether] if groups is not None else t.tether) * w["tether"]
         if self.pairs is not None and len(self.pairs):
+            wr = self.ride_weights(x)
             if groups is None:
-                e["nonbonded"] = self._nonbonded(xh)
+                e["nonbonded"] = self._nonbonded(xh, wr)
             else:
                 p = self.pairs
                 dd = norm3(xh[p[:, 0]] - xh[p[:, 1]]).clamp_min(1e-2)
-                e["nonbonded"] = S((F.relu(self.r0m - dd) / NB_SIGMA) ** 2, p) * self.w["nonbonded"]
+                v = (F.relu(self.r0m - dd) / NB_SIGMA) ** 2
+                if wr is not None:
+                    v = v * (wr[p[:, 0]] * wr[p[:, 1]])
+                e["nonbonded"] = S(v, p) * self.w["nonbonded"]
         if self.ref is not None:
             a, b, d0 = self.ref
             e["reference"] = self.w_ref * S(((x[a] - x[b]).norm(dim=1) - d0) ** 2, torch.stack([a, b], 1))
+        if self.ncs is not None and groups is None:
+            e["ncs"] = self.ncs.energy(x) * w.get("ncs", 1.0)
         if self.extra is not None:              # w r^2 / (1 + r^2 / alpha^2), r = (d - d0) / sigma; alpha 0: harmonic
             i, j, d0, s, wx, al = self.extra
             r2 = (((x[i] - x[j]).norm(dim=1) - d0) / s) ** 2
@@ -595,10 +667,22 @@ class Energy:
     def geom(self, x):
         return sum(self.terms(x).values())
 
-    def _nonbonded(self, xh):
-        """The contact term over the list's pairs. On the CPU with a gradient wanted, only the pairs inside their contact
-        distance now (the others give exactly 0 and a zero gradient) go through autograd: the backward of ~1 M gathered
-        pairs (46k-atom model + riding H) was a third of an evaluation, and few of them touch."""
+    def ride(self, x):
+        """The heavy atoms with their ridden hydrogens (restraints.ride; zonebatch's union of zones places only the
+        hydrogens that a moving atom moves)."""
+        from .restraints import ride
+        return ride(self.tt, x)
+
+    def ride_weights(self, x):
+        """restraints.ride_weights: the contact weight of each ridden H whose placement is near-singular (None: all 1)."""
+        from .restraints import ride_weights
+        return ride_weights(self.tt, x)
+
+    def _nonbonded(self, xh, wr=None):
+        """The contact term over the list's pairs (wr: ride_weights, each pair weighted by its atoms' product). On the CPU
+        with a gradient wanted, only the pairs inside their contact distance now (the others give exactly 0 and a zero
+        gradient) go through autograd: the backward of ~1 M gathered pairs (46k-atom model + riding H) was a third of an
+        evaluation, and few of them touch."""
         p, r0m = self.pairs, self.r0m
         if NB_ACTIVE_CPU and xh.device.type == "cpu" and xh.requires_grad:
             with torch.no_grad():
@@ -606,7 +690,10 @@ class Energy:
             p, r0m = p[k], r0m[k]
         xp = take(xh, p)
         dd = norm3(xp[:, 0] - xp[:, 1]).clamp_min(1e-2)
-        return ((F.relu(r0m - dd) / NB_SIGMA) ** 2).sum() * self.w["nonbonded"]
+        v = (F.relu(r0m - dd) / NB_SIGMA) ** 2
+        if wr is not None:
+            v = v * (wr[p[:, 0]] * wr[p[:, 1]])
+        return v.sum() * self.w["nonbonded"]
 
     def some_terms(self, x: torch.Tensor, names=("nonbonded", "reference")) -> dict:
         """Only these terms, as terms() computes them: a rigid-body stage (modelmorph.rigid_pieces) changes nothing
@@ -619,7 +706,7 @@ class Energy:
             if self.check_contacts or self.contact_xh is None:
                 self.ensure_contacts(x, xh)
             if self.pairs is not None and len(self.pairs):
-                e["nonbonded"] = self._nonbonded(xh)
+                e["nonbonded"] = self._nonbonded(xh, self.ride_weights(x))
         if "reference" in names and self.ref is not None:
             a, b, d0 = self.ref
             e["reference"] = self.w_ref * (((x[a] - x[b]).norm(dim=1) - d0) ** 2).sum()
@@ -667,6 +754,82 @@ def rotamer_energy(t, x: torch.Tensor, per: bool = False) -> torch.Tensor:
     return v if per else v.sum()
 
 
+_ROT_GRID = {}
+_BITS4 = None
+
+
+def _rot_grid_all(dev):
+    """Every Top8000 rotamer grid's table in one flat tensor on dev, made once: -ln(percentile) less -ln(ROT_GRID_FLAT),
+    0 where the percentile is above ROT_GRID_FLAT, smoothed ROT_GRID_SIGMA cells (wrapped) so that the lookup has a
+    gradient into the allowed region; and per residue type (offset, sizes and strides on 4 axes - 1 for an axis the grid
+    lacks -, lower edge and span in degrees). 3.6 M values."""
+    from scipy.ndimage import gaussian_filter
+    from .restraints import grids
+    ck = (ROT_GRID_FLAT, ROT_GRID_SIGMA, str(dev))
+    if ck not in _ROT_GRID:
+        g = grids()
+        flat, types, n0 = [], {}, 0
+        for name, key in g["rota_map"].items():
+            lo, hi, G = g["rota_" + key]
+            L = np.minimum(np.log(np.clip(G, 1e-6, 1.0)), math.log(ROT_GRID_FLAT))
+            if ROT_GRID_SIGMA > 0:
+                L = gaussian_filter(L, ROT_GRID_SIGMA, mode="wrap")
+            E = (math.log(ROT_GRID_FLAT) - L).clip(min=0).astype(np.float32)
+            d = E.ndim
+            size = list(E.shape) + [1] * (4 - d)
+            types[name] = (n0, size, [int(np.prod(size[i + 1:])) for i in range(4)],
+                           list(np.asarray(lo, float)[:d]) + [0.0] * (4 - d), list((np.asarray(hi, float) - np.asarray(lo, float))[:d]) + [360.0] * (4 - d))
+            flat.append(E.reshape(-1))
+            n0 += E.size
+        flat.append(np.zeros(1, np.float32))          # a type without a grid: this one cell of zero
+        types[None] = (n0, [1] * 4, [1] * 4, [0.0] * 4, [360.0] * 4)
+        _ROT_GRID[ck] = (torch.as_tensor(np.concatenate(flat), device=dev, dtype=torch.float32), types)
+    return _ROT_GRID[ck]
+
+
+def _rot_grid_table(t, dev):
+    """rotamer_grid_energy's per-residue lookup data (rotamer_energy's order: t.chi's types in turn), made once per
+    Tensors: the flat table (_rot_grid_all) and per residue its type's offset, sizes, strides, lower edge and span."""
+    key = (ROT_GRID_FLAT, ROT_GRID_SIGMA, str(dev))
+    c = getattr(t, "_rot_grid", None)
+    if c is not None and c[0] == key:
+        return c[1]
+    flat, types = _rot_grid_all(dev)
+    rows = [[], [], [], [], []]
+    for name, (atoms, *_r) in t.chi.items():
+        q = types.get(name, types[None])
+        for i, v in enumerate(q):
+            rows[i].append(np.tile(np.asarray(v), (atoms.shape[0], 1)) if i else np.full(atoms.shape[0], v))
+    off, sz, st = (torch.as_tensor(np.concatenate(r), device=dev) for r in rows[:3])
+    lo, sp = (torch.as_tensor(np.concatenate(r), device=dev, dtype=torch.float32) for r in rows[3:])
+    tab = (flat, off, sz, st, lo, sp)
+    t._rot_grid = (key, tab)
+    return tab
+
+
+def rotamer_grid_energy(t, x: torch.Tensor, per: bool = False) -> torch.Tensor:
+    """The rotamer-outlier term: per residue -ln(Top8000 percentile) above -ln(ROT_GRID_FLAT) (_rot_grid_all), a multilinear
+    lookup at cell centres wrapped on every axis (restraints._interp_periodic, every residue type in one batch). The
+    mixture of rotamer_energy is flat far from every rotamer; this term is not, so an outlier is pulled to the nearest
+    allowed region while the map holds it."""
+    from .restraints import dihedral
+    global _BITS4
+    if not getattr(t, "rot_n", 0):
+        return x.new_zeros(())
+    chi = x.new_zeros(t.rot_n * 4).index_put((t.rot_slot,), dihedral(take(x, t.rot_atoms))).reshape(t.rot_n, 4)
+    tab, off, sz, st, lo, sp = _rot_grid_table(t, x.device)
+    if _BITS4 is None or _BITS4.device != x.device:
+        _BITS4 = torch.tensor([[(c >> k) & 1 for k in range(4)] for c in range(16)], device=x.device)
+    u = ((chi * (180.0 / math.pi) - lo) % sp) / (sp / sz) - 0.5
+    i0 = torch.floor(u)
+    f = torch.where(sz > 1, u - i0, torch.zeros_like(u))
+    i0 = i0.long() % sz
+    idx = off[:, None] + (((i0[:, None, :] + _BITS4[None]) % sz[:, None, :]) * st[:, None, :]).sum(-1)    # (R, 16)
+    w = torch.where(_BITS4[None].bool(), f[:, None, :], 1 - f[:, None, :]).prod(-1)
+    v = (tab[idx] * w).sum(-1)
+    return v if per else v.sum()
+
+
 HISTORY = 30            # L-BFGS history
 
 
@@ -675,7 +838,11 @@ def lbfgs(energy: Energy, x0, level, w_map, iters, log=None, tol=None) -> torch.
     a MapSelf); the neighbour lists checked every REFRESH iterations. tol (A): also stop when a round of REFRESH
     iterations moved the atoms less than this (rms), after at least min(iters, 2 x REFRESH) iterations; iters is then
     the cap. energy.last_optimization["rounds"]: (iterations, objective, rms shift) per round."""
-    x = torch.as_tensor(x0, device=energy.dev, dtype=torch.float32).clone().requires_grad_(True)
+    x = torch.as_tensor(x0, device=energy.dev, dtype=torch.float32).clone()
+    sym = getattr(energy, "sym", None)               # strict symmetry: the variables are the reference copies' atoms, the
+    if sym is not None:                              # tied copies are generated from them at every evaluation
+        x = sym.expand(x)
+    x = x.requires_grad_(True)
     opt = torch.optim.LBFGS([x], lr=1.0, max_iter=min(REFRESH, max(1, iters)), max_eval=2 * REFRESH, history_size=HISTORY, line_search_fn="strong_wolfe",
                             tolerance_grad=1e-3, tolerance_change=1e-6)
     zs = energy.zs
@@ -685,9 +852,10 @@ def lbfgs(energy: Energy, x0, level, w_map, iters, log=None, tol=None) -> torch.
         nonlocal evals
         evals += 1
         opt.zero_grad()
-        e = energy.geom(x)
+        xe = x if sym is None else sym.expand(x)
+        e = energy.geom(xe)
         if level is not None and w_map > 0:
-            e = e - w_map * map_objective(level, zs, x)
+            e = e - w_map * map_objective(level, zs, xe)
         e.backward()
         return e
     done, retries, reason = 0, 0, "iteration limit"
@@ -713,11 +881,32 @@ def lbfgs(energy: Energy, x0, level, w_map, iters, log=None, tol=None) -> torch.
     terminal = float(closure().detach())
     energy.last_optimization = dict(iterations=done, evaluations=evals, energy=terminal,
                                     gradient_max=float(x.grad.abs().max()), stop=reason, rounds=rounds)
-    return x.detach()
+    return x.detach() if sym is None else sym.expand(x.detach())
+
+
+def stalled(opt: dict) -> bool:
+    """An L-BFGS call (its last_optimization) that ended on failed steps without moving the atoms in any round. Two of
+    about 60 half-map refinements in one benchmark run ended so at every weight trial and level with no message (bonds 0.013 A
+    after the morph, the start's), and refined normally when run again: a transient failure, cause not found."""
+    return str(opt.get("stop", "")).endswith("restored checkpoint") and not any(r[2] > 0 for r in opt.get("rounds") or [])
+
+
+def stall_warning(history) -> str | None:
+    """The summary warning for the blur levels of a refinement's history whose optimisation could not move the atoms
+    (stalled(): the level kept the model it started from), or None when every level moved them."""
+    at = [float(h["res"]) for h in history or () if h.get("stalled")]
+    if not at:
+        return None
+    where = ", ".join(f"{a:.2f}" for a in at[:-1]) + (" and " if len(at) > 1 else "") + f"{at[-1]:.2f}"
+    return (f"at {where} A the atoms could not be moved (every optimisation step failed), so the model was not refined "
+            f"at {'these levels' if len(at) > 1 else 'this level'}: run the job again")
 
 
 def _check(energy, x, level=None):
     """The contact (and self-density) lists checked at x."""
+    sym = getattr(energy, "sym", None)
+    if sym is not None:                              # (the tied copies as the evaluation sees them)
+        x = sym.expand(x.detach())
     if hasattr(energy, "ensure_contacts"):
         energy.ensure_contacts(x.detach())
     st = getattr(level, "self_term", None)
@@ -726,6 +915,7 @@ def _check(energy, x, level=None):
 
 
 def _lbfgs_rounds(energy, x, closure, opt, iters, done, reason, retries, best, best_e, level=None, tol=None, rounds=None):
+    error = None                            # the last exception a step raised (in the stop reason)
     while done < iters:
         opt.param_groups[0]["max_iter"] = min(REFRESH, iters - done)
         before = opt.state[x].get("n_iter", 0)
@@ -736,8 +926,10 @@ def _lbfgs_rounds(energy, x, closure, opt, iters, done, reason, retries, best, b
             _check(energy, x, level)
             e = float(closure().detach())  # step() returns its initial loss
             finite = math.isfinite(e) and bool(torch.isfinite(x.grad).all())
-        except (RuntimeError, ValueError):
-            finite = False
+        except (RuntimeError, ValueError) as err:
+            if gpu.is_oom(err):             # (not a numerical failure: retrying smaller steps cannot help, and the level
+                raise                       # would silently end at its start)
+            finite, error = False, f"{type(err).__name__}: {err}"[:200]
         used = opt.state[x].get("n_iter", before) - before
         done += used
         if not finite:
@@ -745,7 +937,8 @@ def _lbfgs_rounds(energy, x, closure, opt, iters, done, reason, retries, best, b
                 x.copy_(best)
             retries += 1
             if retries > 2:
-                reason = "non-finite trial; restored checkpoint"
+                reason = ("non-finite trial; restored checkpoint" if error is None
+                          else f"a step failed ({error}); restored checkpoint")
                 break
             opt = torch.optim.LBFGS([x], lr=0.5 ** retries, max_iter=min(REFRESH, max(1, iters - done)),
                                     max_eval=2 * REFRESH, history_size=HISTORY, line_search_fn="strong_wolfe", tolerance_grad=1e-3, tolerance_change=1e-6)
@@ -755,7 +948,12 @@ def _lbfgs_rounds(energy, x, closure, opt, iters, done, reason, retries, best, b
         shift = None
         if rounds is not None or tol:
             with torch.no_grad():
-                shift = float(((x.detach() - x_before) ** 2).sum(1).mean().sqrt())
+                moved = getattr(energy, "sym", None)
+                if moved is not None:                       # (the tied copies cannot move: they would dilute the shift)
+                    k = moved.free_rows(len(x))
+                    shift = float(((x.detach()[k] - x_before[k]) ** 2).sum(1).mean().sqrt())
+                else:
+                    shift = float(((x.detach() - x_before) ** 2).sum(1).mean().sqrt())
             if rounds is not None:
                 rounds.append((int(done), round(e, 2), round(shift, 5)))
         if float(x.grad.abs().max()) <= 1e-3:
@@ -774,7 +972,24 @@ def _lbfgs_rounds(energy, x, closure, opt, iters, done, reason, retries, best, b
 ROT_MARGIN = 0.25                    # refine_model's rotamer search: a non-outlier's density gain to move (z)
 ROT_TOP_K = 2                        # shortlisted poses relaxed per residue
 ROT_RELAX = 8                        # L-BFGS iterations relaxing each
+ROT_EARLY_LEVEL = 1                  # the search also runs, before that level's weight, at this blur level (index; None: only
+                                     # at the last): turned side chains are found while the map is still blurred and the
+                                     # model has not settled into a neighbour's density (16 half-map cases, deposited models
+                                     # with 526 side chains turned 120 deg about chi1: restored 31.6 -> 43.7 %, 3.5 A and
+                                     # finer, side chains of Q >= 0.6 kept 96.0 -> 95.7 %; level 0: 40 %, both: no more)
+ROT_GRID_FLAT = 0.005                # rotamer_grid_energy (RefineModel rotamer_outlier_weight): -ln(Top8000 percentile)
+ROT_GRID_SIGMA = 1.0                 # below this percentile (outliers: under 0.003), the grid smoothed this many cells.
+                                     # Flat 0.005 against 0.02 (weight 5, 11 development entries): the same outliers
+                                     # removed (-1.71 points, full map), full-map Q -0.0010 against -0.0037
+
+
 ROTAMER_SHELL_ON_CPU = True         # score_rotamer_candidates on the CPU when the refinement runs on a GPU
+ZONE_BATCH = os.environ.get("CELERIS_ZONE_BATCH", "1") != "0"    # the rotamer search's and the peptide flips' zones scored
+                                     # many at a time (zonebatch.score_many; _Many): the same decisions, in a
+                                     # fraction of the time (TRPV1 3J5P in EMD-5778, 18,636 atoms, RTX 5090: the two
+                                     # searches and the flips 61 of a refinement's 94 s)
+ZONE_WAVE = 128                      # zones in one union (each ~400 atoms + their hydrogens per candidate)
+ZONE_REACH_A = 7.0                   # a zone: whole residues within this of the moving atoms and their candidates
 SHELL_THREADS = 2                    # torch's CPU threads while refine_model scores shells there: their few hundred atoms
                                      # gain nothing from more (the protein fragment's 43 flips: 13.6 s on 1, 12.4 s on 4),
                                      # and torch's default, every core of a shared node, made them several times slower
@@ -1085,7 +1300,7 @@ def rotamer_search(energy: Energy, x, level, only_outliers=False, margin=0.25, o
     st = getattr(level, "self_term", None)
     X = torch.as_tensor(x, device=energy.dev, dtype=torch.float32).clone()
     moved, tried = 0, 0
-    tree = None                                      # (cKDTree, host coordinates) of X for score_rotamer_candidates
+    many = _Many(energy, level, w_map, relax_iters)
     for I, cand, s_all, gain, is_out in _rotamer_scan(energy, X, level, residues, env_skip, batch):
         B, K = s_all.shape
         tried += B
@@ -1100,42 +1315,125 @@ def rotamer_search(energy: Energy, x, level, only_outliers=False, margin=0.25, o
             consider &= is_out
         if rebuild:
             consider = torch.ones_like(consider)
+        jobs, rows = [], []
+        Ic = I.detach().cpu().numpy()
         for row in torch.nonzero(consider, as_tuple=True)[0].tolist():
             pick = s_all[row].topk(min(top_k, K)).indices
-            side_idx = I[row, 3:].detach().cpu().numpy()
+            side_idx = Ic[row, 3:]
             proposals = torch.cat([X[I[row, 3:]][None], cand[row, pick]], 0)
             movable = getattr(energy, "movable", np.ones(T.n, bool))[side_idx]
             if not movable.any():
                 continue
             side_idx = side_idx[movable]
-            proposals = proposals[:, torch.as_tensor(movable, device=energy.dev)]
-            if tree is None:
-                from scipy.spatial import cKDTree
-                xn = X.detach().cpu().numpy()
-                tree = (cKDTree(xn), xn)
-            if st is not None:
-                es, qs, data = score_rotamer_candidates(energy, X, level, side_idx, proposals, w_map, relax_iters, tree, data=True)
-                gains = data - data[0]
-            else:
-                es, qs = score_rotamer_candidates(energy, X, level, side_idx, proposals, w_map, relax_iters, tree)
-                weights_side = energy.zs[torch.as_tensor(side_idx, device=energy.dev)]
-                with torch.no_grad():
-                    rho = level.rho(qs.reshape(-1, 3)).reshape(len(qs), -1)
-                    data = (rho * weights_side).sum(1) / weights_side.sum().clamp_min(1e-6)
-                    gains = (data - data[0]).cpu().numpy()
+            jobs.append((side_idx, proposals[:, torch.as_tensor(movable, device=energy.dev)]))
+            rows.append(row)
+
+        def decide(k, es, qs, data):
             # Priors alone do not justify moving a supported conformation.
             # A rare outlier may remain flagged rather than lose density.
-            threshold = -outlier_slack - 1e-6 if bool(is_out[row]) else margin
+            gains = data - data[0]
+            threshold = -outlier_slack - 1e-6 if bool(is_out[rows[k]]) else margin
             valid = np.isfinite(es) & (es < es[0] - 1e-4) & (gains > threshold)
             if rebuild:                         # a just-built side chain: the best relaxed library pose
                 valid = np.isfinite(es)
                 valid[0] = False
-            if valid.any():
-                best = int(np.argmin(np.where(valid, es, np.inf)))
-                X[torch.as_tensor(side_idx, device=energy.dev)] = qs[best]
-                moved += 1
-                tree = None                         # the shells of later residues see the move
+            return qs[int(np.argmin(np.where(valid, es, np.inf)))] if valid.any() else None
+        moved += many.run(X, jobs, decide, data=st is not None)
     return X, dict(moved=moved, tried=tried)
+
+
+class _Many:
+    """Residues decided one after another, each against the model as the ones before it left it, with the comparisons
+    of all of them made at once (zonebatch.score_many) where no earlier decision can reach: jobs [(moving atoms,
+    candidates)] are scored against X together; they are then decided in order, and a job whose zone an accepted move
+    entered (an atom of a moved residue in it, or a moved atom now within its reach) is scored again against the
+    model as it is then, with every other job still waiting. The decisions are those of scoring each job alone in
+    order (score_rotamer_candidates; a MapSelf level, a zone energy on a GPU and CELERIS_ZONE_BATCH=0 still do that)."""
+
+    def __init__(self, energy, level, w_map, relax_iters, **kw):
+        self.energy, self.level, self.w_map, self.relax_iters, self.kw = energy, level, w_map, relax_iters, kw
+        self.batched = ZONE_BATCH and getattr(level, "self_term", None) is None \
+            and (ROTAMER_SHELL_ON_CPU or not gpu.is_gpu(energy.dev))
+        self.zi = None
+
+    def _score(self, X, jobs, tree, data):
+        e = self.energy
+        if self.batched and len(jobs):
+            from . import zonebatch
+            if self.zi is None:
+                self.zi = zonebatch.ZoneIndex(e.T)
+            try:
+                return [r for k in range(0, len(jobs), ZONE_WAVE)
+                        for r in zonebatch.score_many(e, X, self.level, jobs[k:k + ZONE_WAVE], self.w_map, self.relax_iters,
+                                                      tree, zi=self.zi, **self.kw)]
+            except (RuntimeError, ValueError):          # (as a zone alone: its own recovery decides)
+                pass
+        out = []
+        for side, cand in jobs:
+            r = score_rotamer_candidates(e, X, self.level, side, cand, self.w_map, self.relax_iters, tree, data=True, **self.kw) \
+                if data or self.kw else score_rotamer_candidates(e, X, self.level, side, cand, self.w_map, self.relax_iters, tree)
+            if len(r) == 2:                             # (the candidates' density, as the search without a MapSelf read it)
+                es, qs = r
+                zs = e.zs[torch.as_tensor(side, device=e.dev)]
+                with torch.no_grad():
+                    rho = self.level.rho(qs.reshape(-1, 3)).reshape(len(qs), -1)
+                    r = (es, qs, ((rho * zs).sum(1) / zs.sum().clamp_min(1e-6)).cpu().numpy())
+            out.append(r)
+        return out
+
+    def run(self, X, jobs, decide, data=False) -> int:
+        """Decides jobs in order, X changed in place by the accepted ones: decide(k, energies, relaxed, density) -> the
+        coordinates to take for job k's moving atoms, or None. A job is (moving atoms, candidates), or a function of X
+        that makes them (candidates made from the coordinates: made again when the job is scored again; None: no job
+        as the model is now, asked again at its turn). Returns the number accepted."""
+        from scipy.spatial import cKDTree
+        from .zonebatch import zone_residues
+        T = self.energy.T
+        extra = None if self.energy.extra is None else tuple(q.detach().cpu().numpy() for q in self.energy.extra[:2])
+        res, reach, n, done, moved = {}, {}, len(jobs), 0, 0
+        while done < n:
+            xn = X.detach().cpu().numpy()
+            tree = (cKDTree(xn), xn)
+            todo = [k for k in range(done, n) if k not in res]
+            made = [jobs[k](X) if callable(jobs[k]) else jobs[k] for k in todo]
+            for k, job in zip(todo, made):
+                if job is None:                         # (nothing to compare as the model is now: asked again at its turn)
+                    res[k] = None
+            todo, made = [k for k, job in zip(todo, made) if job is not None], [job for job in made if job is not None]
+            for k, job, r in zip(todo, made, self._score(X, made, tree, data)):
+                q = np.concatenate([xn[job[0]], job[1].detach().cpu().numpy().reshape(-1, 3)])
+                c = q.mean(0)
+                res[k] = (job, r)
+                reach[k] = (q, c, float(np.sqrt(((q - c) ** 2).sum(1).max())), set(zone_residues(T, tree[0], q, job[0], extra).tolist()))
+            while done < n and done in res:
+                k = done
+                if res[k] is None:
+                    del res[k]
+                    if jobs[k](X) is None:
+                        done += 1
+                        continue
+                    break                               # (an earlier move made it a job: scored now)
+                (side, cand), r = res.pop(k)
+                reach.pop(k)
+                take_ = decide(k, *r)
+                done += 1
+                if take_ is None:
+                    continue
+                X[torch.as_tensor(side, device=X.device)] = take_
+                moved += 1
+                # the later jobs this move can reach (its residue in their zone, or a moved atom now within their
+                # zone's reach): scored again, against the model as it is then
+                new = take_.detach().cpu().numpy().reshape(-1, 3).astype(np.float64)
+                cn_, mres = new.mean(0), set(np.unique(T.atom_res[side]).tolist())
+                rn = float(np.sqrt(((new - cn_) ** 2).sum(1).max()))
+                for j in list(reach):
+                    q, c, rq, zres = reach[j]
+                    hit = bool(mres & zres)
+                    if not hit and float(np.sqrt(((c - cn_) ** 2).sum())) <= rq + rn + ZONE_REACH_A + 1e-3:
+                        hit = float(((q[:, None] - new[None]) ** 2).sum(-1).min()) <= (ZONE_REACH_A + 1e-3) ** 2
+                    if hit:
+                        del res[j], reach[j]
+        return moved
 
 
 BATCH_RELAX_FACTOR = 2      # rotamer_search_batched: L-BFGS iterations of a joint relaxation = this x relax_iters (one
@@ -1378,35 +1676,44 @@ def peptide_flips(energy: Energy, x, level, w_map, select=None, margin=None, min
             continue
         cand.append((ri, rj, int(ca_i), int(c_i), int(o_i), int(n_j), int(ca_j)))
     tried, flipped, keys = 0, 0, []
-    tree = None
+    jobs, info = [], []
     for ri, rj, ca_i, c_i, o_i, n_j, ca_j in cand:
-        with torch.no_grad():
-            om = float(dihedral(X[[ca_i, c_i, n_j, ca_j]][None])[0]) * 180 / math.pi
-        if abs(om) < 90:
-            continue                                     # cis
         move = np.unique(np.r_[list(T.res_atoms[ri].values()), list(T.res_atoms[rj].values())]).astype(np.int64)
         move = move[move < T.n]
         movable = getattr(energy, "movable", None)
         if movable is not None and not np.asarray(movable)[move].all():
             continue
-        with torch.no_grad():
-            P = X[torch.as_tensor(move, device=X.device)]
-            o, u = X[ca_i], F.normalize(X[ca_j] - X[ca_i], dim=0)
-            Q = P.clone()
-            sel = torch.as_tensor(np.isin(move, (c_i, o_i, n_j)), device=X.device)
-            Q[sel] = _rot(P[sel], o, u, torch.full((int(sel.sum()),), math.pi, device=X.device))
-        if tree is None:
-            xn = X.detach().cpu().numpy()
-            tree = (cKDTree(xn), xn)
-        es, qs, data = score_rotamer_candidates(energy, X, level, move, torch.stack([P, Q]), w_map, relax_iters, tree,
-                                                relax_first=True, max_move=1.5, data=True, reject_unrelaxed=True)
+        jobs.append(move)
+        info.append((ri, ca_i, c_i, o_i, n_j, ca_j))
+
+    def turned(k):
+        """Peptide k as it is and turned, from the coordinates now (a peptide whose neighbour was flipped is scored
+        again from what that left)."""
+        def make(X):
+            move, (ri, ca_i, c_i, o_i, n_j, ca_j) = jobs[k], info[k]
+            with torch.no_grad():
+                om = float(dihedral(X[[ca_i, c_i, n_j, ca_j]][None])[0]) * 180 / math.pi
+                if abs(om) < 90:
+                    return None                         # cis
+                P = X[torch.as_tensor(move, device=X.device)]
+                o, u = X[ca_i], F.normalize(X[ca_j] - X[ca_i], dim=0)
+                Q = P.clone()
+                sel = torch.as_tensor(np.isin(move, (c_i, o_i, n_j)), device=X.device)
+                Q[sel] = _rot(P[sel], o, u, torch.full((int(sel.sum()),), math.pi, device=X.device))
+            return move, torch.stack([P, Q])
+        return make
+
+    def decide(k, es, qs, data):
+        nonlocal tried
         tried += 1
         if np.isfinite(es[:2]).all() and es[1] < es[0] - margin and data[1] - data[0] > min_gain:
-            X[torch.as_tensor(move, device=X.device)] = qs[1]
-            flipped += 1
-            tree = None
+            ri = info[k][0]
             ch, rs = T.model.chain[T.res_atoms[ri]["CA"]], T.model.resseq[T.res_atoms[ri]["CA"]]
             keys.append(f"{str(ch).strip()}:{str(rs).strip()}")
+            return qs[1]
+        return None
+    many = _Many(energy, level, w_map, relax_iters, relax_first=True, max_move=1.5, reject_unrelaxed=True)
+    flipped = many.run(X, [turned(k) for k in range(len(jobs))], decide, data=True)
     if log:
         log(f"[refine] peptide flips: {flipped} of {tried} tried ({len(cand)} candidates, {select})")
     return X, dict(tried=tried, flipped=flipped, candidates=len(cand), residues=keys[:200])
@@ -1475,6 +1782,8 @@ def adp_bound(u, b_init: float = B_INIT, b_max: float | None = None):
     b_init at u = 0 (the logistic is centred so; it was centred at sqrt(B_MIN B_MAX), so every residue started at
     190 A^2 instead of 60)."""
     b_max = B_MAX if b_max is None else float(b_max)
+    if b_init >= b_max:                             # a bound at or under the usual start (b_max 50 on a fine map): the
+        b_init = 0.5 * (B_MIN + b_max)              # start is the middle of the range (q >= 1 has no logistic centre)
     q = (b_init - B_MIN) / (b_max - B_MIN)
     c = math.log(b_init) - math.log(q / (1 - q)) / 1.2
     return B_MIN + (b_max - B_MIN) * torch.sigmoid((math.log(b_init) + u - c) * 1.2)
@@ -1500,13 +1809,143 @@ def adp_observed(v, apix, res):
     return observed, band
 
 
-def refine_adp(T, x, v, apix, origin, dev, res=0.0, iters=30, smooth=0.05, log=print, b_max=None) -> np.ndarray:
+ADP_SHELLS = ("flat", "whiten", "fsc")
+
+
+def adp_shell_weights(observed, band, apix, how, model=None):
+    """Fourier-shell weights of the B fit inside its band: (observed, band) with both multiplied by them (refine_adp
+    filters the model's density by the returned band, so the map and the model carry the same weights). flat: none (the
+    correlation is dominated by the strong low-resolution shells); whiten: 1 / the map's rms amplitude in the shell, so
+    every shell up to the resolution counts alike; fsc: that x sqrt(FSC) of the starting model's density (model, same
+    grid) against the map, clipped at 0 - shells where model and map do not agree count less. Shell 0 gets weight 0."""
+    if how in ("", "flat", None):
+        return observed, band
+    if how not in ADP_SHELLS:
+        raise ValueError(f"adp_shells {how!r}: one of {', '.join(ADP_SHELLS)}")
+    shape, dev = observed.shape, observed.device
+    kz, ky = torch.fft.fftfreq(shape[0], apix, device=dev), torch.fft.fftfreq(shape[1], apix, device=dev)
+    kx = torch.fft.rfftfreq(shape[2], apix, device=dev)
+    k = torch.sqrt(kz[:, None, None] ** 2 + ky[None, :, None] ** 2 + kx[None, None, :] ** 2)
+    sh = torch.round(k * max(shape) * apix).long()
+    n = int(sh.max()) + 1
+    f = torch.fft.rfftn(observed)
+    inb = (band > 0).reshape(-1)
+    shf = sh.reshape(-1)[inb]
+    wd = gpu.wide(dev)                      # (float32 on MPS)
+    p_obs = torch.zeros(n, device=dev, dtype=wd).index_add_(0, shf, (f.abs() ** 2).reshape(-1)[inb].to(wd))
+    cnt = torch.zeros(n, device=dev, dtype=wd).index_add_(0, shf, torch.ones_like(shf, dtype=wd))
+    w = torch.where(cnt > 0, 1.0 / torch.sqrt(p_obs / cnt.clamp_min(1) + 1e-30), torch.zeros_like(p_obs))
+    if how == "fsc":
+        if model is None:
+            raise ValueError("adp_shells fsc needs the starting model's density")
+        g = torch.fft.rfftn(model)
+        num = torch.zeros(n, device=dev, dtype=wd).index_add_(0, shf, (f * g.conj()).real.reshape(-1)[inb].to(wd))
+        p_mod = torch.zeros(n, device=dev, dtype=wd).index_add_(0, shf, (g.abs() ** 2).reshape(-1)[inb].to(wd))
+        fsc = num / (torch.sqrt(p_obs) * torch.sqrt(p_mod) + 1e-30)
+        w = w * torch.sqrt(fsc.clamp_min(0.0))
+    w[0] = 0.0
+    wv = w.to(band.dtype)[sh] * band
+    return torch.fft.irfftn(f * wv, s=shape), wv
+
+
+MAIN_CHAIN = ("N", "CA", "C", "O", "OXT")
+
+
+def adp_pairs(T, x, cutoff=5.0, width=2.5):
+    """Atom pairs whose B is pulled together: covalently bonded and spatial neighbours within `cutoff` A, main-chain with
+    main-chain and side-chain with side-chain only (a side chain's B is kept apart from the backbone's), weight
+    exp(-(d / width)^2) by distance. Returns (i, j, w) arrays."""
+    from scipy.spatial import cKDTree
+    n = len(x)
+    x = np.asarray(x, np.float64)
+    nm = getattr(T, "names", None)
+    mc = np.isin(np.char.strip(np.asarray(nm[:n]).astype(str)), MAIN_CHAIN) if nm is not None else np.ones(n, bool)
+    pr = cKDTree(x).query_pairs(cutoff, output_type="ndarray")
+    if not len(pr):
+        return np.zeros(0, int), np.zeros(0, int), np.zeros(0)
+    same_res = np.asarray(T.atom_res)[pr[:, 0]] == np.asarray(T.atom_res)[pr[:, 1]]
+    keep = (mc[pr[:, 0]] == mc[pr[:, 1]]) & ~(same_res & (np.linalg.norm(x[pr[:, 0]] - x[pr[:, 1]], axis=1) > 3.0))
+    pr = pr[keep]
+    d = np.linalg.norm(x[pr[:, 0]] - x[pr[:, 1]], axis=1)
+    return pr[:, 0], pr[:, 1], np.exp(-(d / width) ** 2)
+
+
+def adp_groups(T, length):
+    """Residue ranges of `length` consecutive residues of one chain (a group's B is shared, each residue deviates a little):
+    the group number of every residue of the Topology."""
+    ar = np.asarray(T.atom_res)[:getattr(T, "n", len(T.atom_res))]
+    first = np.unique(ar, return_index=True)[1]
+    mdl = getattr(T, "model", None)
+    ch = np.asarray(mdl.chain).astype(str)[first] if mdl is not None else np.zeros(len(first), str)
+    g = np.zeros(len(first), int)
+    gi, k = 0, 0
+    for i in range(len(first)):
+        if i and (ch[i] != ch[i - 1] or k >= length):
+            gi += 1
+            k = 0
+        g[i] = gi
+        k += 1
+    return g
+
+
+def adp_report(T, B) -> dict:
+    """B sanity for the summary: the atoms' B against their residue's mean B and the B range inside residues."""
+    ar = np.asarray(T.atom_res)[:getattr(T, "n", len(T.atom_res))]
+    B = np.asarray(B, np.float64)[:len(ar)]
+    _, inv = np.unique(ar, return_inverse=True)
+    mean = np.bincount(inv, weights=B) / np.bincount(inv)
+    dev = np.abs(np.log(B / mean[inv]))
+    hi = np.full(len(mean), -np.inf)
+    lo = np.full(len(mean), np.inf)
+    np.maximum.at(hi, inv, B)
+    np.minimum.at(lo, inv, B)
+    rng = hi / lo
+    return dict(atom_dev_median=round(float(np.median(dev)), 3), atom_dev_p95=round(float(np.percentile(dev, 95)), 3),
+                residue_range_ratio_median=round(float(np.median(rng)), 2), residue_range_ratio_p95=round(float(np.percentile(rng, 95)), 2),
+                residues_range_above_3=int((rng > 3).sum()), b_min=round(float(B.min()), 1), b_max_used=round(float(B.max()), 1))
+
+
+def check_adp(s, who: str = "Refine model in map") -> None:
+    """The B settings' refusals, at make: a value refine_adp would silently not use, a bound it cannot fit under."""
+    atom = float(getattr(s, "adp_atom", 0.0) or 0.0)
+    nb, slope, fold = (float(getattr(s, k, 0.0) or 0.0) for k in ("adp_neighbour", "adp_slope", "adp_dev_fold"))
+    if not float(getattr(s, "b_max", B_MAX)) > B_MIN:
+        raise ValueError(f"{who}: b_max {getattr(s, 'b_max', B_MAX)!r} - the B factors' upper bound (A^2), above their lower "
+                         f"bound of {B_MIN:g}")
+    if atom < 0 or nb < 0 or int(getattr(s, "adp_group", 0) or 0) < 0 or float(getattr(s, "adp_group_pen", 30.0)) < 0:
+        raise ValueError(f"{who}: adp_atom, adp_neighbour, adp_group and adp_group_pen are 0 (off) or more")
+    if fold and fold <= 1:
+        raise ValueError(f"{who}: adp_dev_fold {fold:g} - a factor above 1 (1.5: an atom's B within 1.5 times its residue's), "
+                         "or 0 for no limit")
+    if str(getattr(s, "adp_shells", "flat") or "flat") not in ADP_SHELLS:
+        raise ValueError(f"{who}: adp_shells is one of {', '.join(ADP_SHELLS)}")
+    if atom == 0 and (nb or slope or fold):
+        raise ValueError(f"{who}: adp_neighbour, adp_slope and adp_dev_fold act on the B per atom: set adp_atom above 0, or "
+                         "leave them at 0")
+
+
+def adp_opts_of(s) -> dict:
+    """refine_adp's options from a job's settings."""
+    return dict(neighbour=getattr(s, "adp_neighbour", 0.0), group=getattr(s, "adp_group", 0), group_pen=getattr(s, "adp_group_pen", 30.0),
+                slope=getattr(s, "adp_slope", 0.0), dev_fold=getattr(s, "adp_dev_fold", 0.0),
+                shells=getattr(s, "adp_shells", "flat"))
+
+
+ADP_ATOM = 0.0       # per-atom B on top of the residue's: weight of the penalty on the atoms' log-B deviations from their residue's (0: one B per residue)
+
+
+def refine_adp(T, x, v, apix, origin, dev, res=0.0, iters=30, smooth=0.05, log=print, b_max=None, atom=None, opts=None, report=None) -> np.ndarray:
     """One B per residue, B_MIN <= B <= B_MAX, covalently linked residues smoothed in log B, maximising the correlation with the map
     within 2.5 A of the atoms (cropped to the model), both low-passed at res when given. Returns B per atom of the Topology,
     on the map's scale: _splat widens every atom by b_add = 10 apix^2 (sampling), so the map is blurred by the same
     exp(-b_add s^2 / 4) before the fit - without it the B written was low by b_add (10 A^2 at 1 A/px, 22.5 at 1.5;
-    checked on a model of known B)."""
+    checked on a model of known B).
+    opts (all off by default): neighbour = weight of the pull of bonded / spatial neighbours' atom B together (adp_pairs);
+    group = residues per group B (adp_groups) with group_pen the penalty on a residue's deviation from its group's; slope =
+    the atom penalty x (res / 3 A)^slope (stronger at lower resolution); dev_fold = the largest factor between an atom's B
+    and its residue's; shells = the Fourier-shell weights of the fit (adp_shell_weights: flat, whiten, fsc)."""
     from . import modelval as mv
+    opts = opts or {}
     xd = torch.as_tensor(np.asarray(x), device=dev, dtype=torch.float32)
     o0 = torch.as_tensor(np.asarray(origin, np.float32), device=dev)
     V0 = torch.as_tensor(np.asarray(v), device=dev, dtype=torch.float32)
@@ -1521,6 +1960,13 @@ def refine_adp(T, x, v, apix, origin, dev, res=0.0, iters=30, smooth=0.05, log=p
     occ = np.asarray(T.model.occ) if getattr(T, "model", None) is not None else np.ones(len(x))
     a_t, b_t = torch.as_tensor(a * occ[:, None], device=dev, dtype=torch.float32), torch.as_tensor(bb, device=dev, dtype=torch.float32)
     V, band = adp_observed(V, apix, res)
+    shells = str(opts.get("shells", "flat") or "flat")
+    if shells != "flat":                    # the starting model's density (B_INIT everywhere) for the fsc weights
+        with torch.no_grad():
+            y0 = _splat(xd, torch.full((len(xd),), B_INIT, device=dev), a_t, b_t, shape, apix, origin_c) \
+                if shells == "fsc" else None
+        V, band = adp_shell_weights(V, band, apix, shells, model=y0)
+        del y0
     edges = adp_edges(T, dev)
     with torch.no_grad():
         p = (xd - origin_c) / apix
@@ -1536,13 +1982,49 @@ def refine_adp(T, x, v, apix, origin, dev, res=0.0, iters=30, smooth=0.05, log=p
     res_of = torch.as_tensor(T.atom_res, device=dev)
     nres = int(res_of.max()) + 1
     u = torch.full((nres,), 0.0, device=dev, requires_grad=True)     # B = adp_bound(u): B_INIT at u = 0
+    atom = ADP_ATOM if atom is None else float(atom)
+    slope = float(opts.get("slope", 0.0) or 0.0)
+    if atom > 0 and slope and res > 0:
+        atom = atom * (res / 3.0) ** slope
+    nb_w = float(opts.get("neighbour", 0.0) or 0.0)
+    glen = int(opts.get("group", 0) or 0)
+    gpen = float(opts.get("group_pen", 30.0))
+    dev_fold = float(opts.get("dev_fold", 0.0) or 0.0)
+    d = torch.zeros(len(res_of), device=dev, requires_grad=atom > 0)   # per-atom deviation of log B from the residue's
+    pi = None
+    if atom > 0 and nb_w > 0:
+        i_, j_, w_ = adp_pairs(T, x)
+        if len(i_):
+            pi = (torch.as_tensor(i_, device=dev), torch.as_tensor(j_, device=dev), torch.as_tensor(w_, device=dev, dtype=torch.float32))
+    gres = None
+    if glen > 0:
+        gres = torch.as_tensor(adp_groups(T, glen), device=dev)
+        if len(gres) != nres:
+            raise ValueError("group B needs consecutive residue numbers in the topology")
+        ug = torch.zeros(int(gres.max()) + 1, device=dev, requires_grad=True)
+        ue = torch.zeros(nres, device=dev, requires_grad=True)
+
+    def u_res():
+        return ug[gres] + ue if gres is not None else u
 
     def B_of(u_):
         return adp_bound(u_, b_max=b_max)
-    opt = torch.optim.LBFGS([u], lr=1.0, max_iter=iters, history_size=20, line_search_fn="strong_wolfe")
+
+    def d_of():
+        if dev_fold > 1:
+            c = math.log(dev_fold)
+            return c * torch.tanh(d / c)
+        return d
+
+    def B_atoms():
+        if atom > 0:
+            return adp_bound(u_res()[res_of] + d_of(), b_max=b_max)
+        return B_of(u_res())[res_of]
+    params = ([ug, ue] if gres is not None else [u]) + ([d] if atom > 0 else [])
+    opt = torch.optim.LBFGS(params, lr=1.0, max_iter=iters * (3 if atom > 0 else 1), history_size=20, line_search_fn="strong_wolfe")
 
     def cc():
-        y = _splat(xd, B_of(u)[res_of], a_t, b_t, shape, apix, origin_c)
+        y = _splat(xd, B_atoms(), a_t, b_t, shape, apix, origin_c)
         if band is not None:
             y = torch.fft.irfftn(torch.fft.rfftn(y) * band, s=shape)
         y = y[M]
@@ -1553,55 +2035,262 @@ def refine_adp(T, x, v, apix, origin, dev, res=0.0, iters=30, smooth=0.05, log=p
         opt.zero_grad()
         lb = -cc() * 1000
         if len(edges):
-            log_b = B_of(u).log()
+            log_b = B_of(u_res()).log()
             lb = lb + smooth * ((log_b[edges[:, 0]] - log_b[edges[:, 1]]) ** 2).mean()
+        if gres is not None:
+            lb = lb + gpen * (ue ** 2).mean()
+        if atom > 0:
+            lb = lb + atom * (d_of() ** 2).mean()
+        if pi is not None:
+            la = B_atoms().log()
+            lb = lb + nb_w * (pi[2] * (la[pi[0]] - la[pi[1]]) ** 2).sum() / pi[2].sum()
         lb.backward()
         return lb
     c0 = float(cc().detach())
     opt.step(closure)
     c1 = float(cc().detach())
-    B = B_of(u).detach()[res_of].cpu().numpy()
+    B = B_atoms().detach().cpu().numpy()
     log(f"[adp] correlation in the model mask {c0:.4f} -> {c1:.4f}; B {B.min():.1f} .. {B.max():.1f} (mean {B.mean():.1f})")
+    if report is not None:
+        report.update(adp_report(T, B))
     return B
 
 
 # ------------------------------------------------------------------------------------------------- whole model
-def _pick_weight(energy, x, level, grid, targets, iters, start, log):
-    """Best trial map fit meeting geometry targets relative to the smallest
-    weight's relaxed result; if none is feasible, choose the least violation.
-    Keep its coordinates and actual optimizer diagnostics as a checkpoint.
-    """
-    best, best_v, best_rho, trace, base = grid[0], 1e18, -math.inf, [], None
+WEIGHT_CONTINUOUS = True             # _pick_weight: the weight continuous in the trials' numbers (False: the best trial
+                                     # itself - a threshold on the minimised coordinates, so the last bit of a GPU sum
+                                     # moved a level's weight by a whole grid step: 3J5P 20 or 28, 5VY5 28 or 20 from one
+                                     # run to the next on unchanged code)
+WEIGHT_BAND = 0.01                   # a trial that keeps its rms limits by less than this margin (in the limits' units:
+                                     # 0.007 deg of a 0.7 deg angle limit, 0.0001 A of a 0.01 A bond limit) counts in
+                                     # part, from fully at this margin to not at all on the limit: the weight moves
+                                     # between that trial and the one below in proportion. Elsewhere the weight is the
+                                     # best trial's, as before; it is never above it. Trial margins differ from one run
+                                     # to the next by 0.002 (median; 90th percentile 0.011) on the development panel.
+                                     # A band on both sides of the limit (0.02) and interpolating every level to where
+                                     # the trials meet the limits raised weights and angles where a trial sat just over
+                                     # a limit in every run (records/benchmarks/refinemodel-weight-continuous.md)
+
+
+def _trial_excess(g, base, targets):
+    """A weight trial's excess over each geometry limit, in that limit's unit (> 0: exceeded). The limits are relative
+    to the smallest weight's result: a target that even the smallest weight misses after these few iterations is not
+    the weight's doing."""
     tb, ta = targets["bond"], targets["angle"]
+    return ((g["bond_rmsd"] - max(tb, base["bond_rmsd"] * 1.1)) / tb,
+            (g["angle_rmsd"] - max(ta, base["angle_rmsd"] * 1.05)) / ta,
+            (base["rama_favoured_pct"] - g["rama_favoured_pct"] - targets["rama_loss"]) / 1.0,
+            (g["rama_outliers_pct"] - base["rama_outliers_pct"] - 0.2) / 0.5,
+            (g["contact_score_riding"] - base["contact_score_riding"] - 2.0) / 5.0,
+            (g["rotamer_outliers_pct"] - base["rotamer_outliers_pct"] - 1.0) / 3.0)
+
+
+def _soft_largest(u, m, counts=None, band=None, reach=None):
+    """u: the trials' log weights (ascending), m: their margins on the rms limits (the larger excess of bonds and angles;
+    <= 0: kept), counts: their margins on the count limits (Ramachandran, rotamers, contacts; > 0: a trial out). The
+    log weight of the largest trial within the limits, with a trial counted in part when it keeps its rms limits by
+    less than `band` (share 1 at -band, 0 at the limit and over it, linear between): u[0] + the sum over intervals of
+    the interval's length x the largest share of a trial above it. Equal to the largest trial within the limits when
+    no rms margin is in (-band, 0); never above it; continuous in the rms numbers (one crossing its limit moves the
+    result by a share of one interval, not a whole one). The counts move by whole residues, so they stay a step: a
+    trial over one is out."""
+    band = WEIGHT_BAND if band is None else band
+    m = np.asarray(m, np.float64)
+    f = np.where(np.isfinite(m), np.clip(-m / band, 0.0, 1.0), 0.0)   # a trial without finite numbers is out
+    if counts is not None:
+        c = np.asarray(counts, np.float64)
+        f = np.where(np.isfinite(c) & (c <= 0), f, 0.0)
+    if reach is not None:                                      # (a trial's share scaled by how far the window reaches it)
+        f = f * np.asarray(reach, np.float64)
+    above = np.maximum.accumulate(f[::-1])[::-1]               # above[j] = the largest share among trials j ..
+    return float(u[0] + np.sum(np.diff(u) * above[1:]))
+
+
+def _fit_peak(u, rho, ok):
+    """The log weight at which a free map's fit peaks among the trials within the limits (ok), as the discrete rule takes it:
+    +inf when the largest of them fits best (the weight is then the limits'), else that best trial's log weight - never
+    above the discrete rule's choice. No trial within the limits: +inf (the limits decide)."""
+    idx = [i for i in range(len(rho)) if ok[i] and np.isfinite(rho[i])]
+    if not idx:
+        return math.inf
+    j = max(idx, key=lambda i: rho[i])
+    return math.inf if j == idx[-1] else float(u[j])
+
+
+def _between(u, gs, t):
+    """The trials' geometry numbers (dicts gs at log weights u) linear in log weight at t (the end trials' outside)."""
+    i = int(np.clip(np.searchsorted(u, t) - 1, 0, len(u) - 2)) if len(u) > 1 else 0
+    if len(u) == 1 or t <= u[0]:
+        return dict(gs[0]) if t <= u[0] else dict(gs[-1])
+    if t >= u[-1]:
+        return dict(gs[-1])
+    f = (t - u[i]) / (u[i + 1] - u[i])
+    return {k: (1 - f) * float(v) + f * float(gs[i + 1][k]) if isinstance(v, (int, float, np.floating)) else v for k, v in gs[i].items()}
+
+
+def _near_grid(last_w):
+    """The trials of a later blur level around the last level's weight last_w, and their window (lo, hi). Continuous
+    (WEIGHT_CONTINUOUS): lo = 0.5 last_w itself - the discrete rule's lowest trial, so the limits are relative to the same
+    trial in both rules - then the points of a fixed ladder (LADDER_BASE x LADDER_STEP^i) above lo up to the last below one
+    ladder step past hi = 2 last_w; _pick_weight weighs a trial past hi down to nothing over that step. Only lo moves
+    with last_w, so a ladder point enters or leaves at lo with an interval of length zero and the weight is continuous in
+    last_w. (On a grid that moves with last_w, the largest trial within the limits is a sawtooth of last_w: 3J5P's last
+    level took 20 or 24.5 as the level before took 20 or 17.5.) Otherwise last_w x NEAR, no window."""
+    if not WEIGHT_CONTINUOUS or not (math.isfinite(last_w) and NEAR[0] * last_w > 0 and math.isfinite(LADDER_STEP * NEAR[-1] * last_w)):
+        return tuple(last_w * f for f in NEAR), None
+    lo, hi = NEAR[0] * last_w, NEAR[-1] * last_w
+    h, u0 = math.log(LADDER_STEP), math.log(LADDER_BASE)
+    i_lo = math.floor((math.log(lo) - u0) / h + 1e-9) + 1
+    i_hi = math.ceil((math.log(hi) + h - u0) / h - 1e-9) - 1
+    pts = [float(LADDER_BASE * LADDER_STEP ** i) for i in range(i_lo, i_hi + 1)]
+    return (float(lo),) + tuple(p for p in pts if p > lo * (1 + 1e-9)), (lo, hi)
+
+
+def _best_trial(grid, ws, rhos, gs, ys, opts, targets, energy, rows=True):
+    """The discrete rule on collected trials (ascending ws, the grid's own values): limits relative to the first trial, the
+    least violation, among equal ones the best map fit; energy.weight_checkpoint = that trial. Returns (best, trace,
+    violations); with rows=False no trace rows."""
+    best, best_v, best_rho, trace, base, vs = grid[0], 1e18, -math.inf, [], None, []
+    for w, rho, g, y, o in zip(ws, rhos, gs, ys, opts):
+        base = base or g
+        # a target that even the smallest weight misses after these few iterations is not the weight's doing
+        v = sum(max(0.0, e) for e in _trial_excess(g, base, targets))   # (one formula with the continuous rule's)
+        vs.append(v)
+        if rows:
+            trace.append(dict(w=w, map=round(rho, 3), bond=round(g["bond_rmsd"], 4), angle=round(g["angle_rmsd"], 2), rama_fav=round(g["rama_favoured_pct"], 1),
+                              rama_out=round(g["rama_outliers_pct"], 2), rot_out=round(g["rotamer_outliers_pct"], 2),
+                              clash=round(g["contact_score_riding"], 1), violation=round(v, 3)))
+        if v < best_v - 1e-9 or (abs(v - best_v) <= 1e-9 and rho > best_rho):
+            best, best_v, best_rho = w, v, rho
+            energy.weight_checkpoint = (y.clone(), w, g, o)
+    return best, trace, vs
+
+
+def _finite_trial(g, rho):
+    return math.isfinite(rho) and all(math.isfinite(float(v)) for v in g.values() if isinstance(v, (int, float, np.floating)))
+
+
+def _pick_weight(energy, x, level, grid, targets, iters, start, log, window=None):
+    """The level's map weight from short whole-model trials at the grid's weights. Each trial's geometry is compared with
+    limits relative to the smallest weight's result (_trial_excess). The best trial is the best map fit among those
+    meeting the limits (if none, the least violation); the map refined against fits better at every larger weight, so
+    that is the largest trial within the limits (_best_trial, the discrete rule; WEIGHT_CONTINUOUS off: exactly that).
+    Continuous: a trial keeping its rms limits by less than WEIGHT_BAND counts in part (_soft_largest), so a tiny change
+    of the trials' numbers moves the weight by a tiny amount; with a free map, no further than its best fit among the
+    trials within the limits (_fit_peak); never above the discrete rule's choice on the same trials. window (lo, hi;
+    _near_grid, whose lowest trial is lo): a trial past hi counts less over one ladder step. A trial with a non-finite
+    number is out (the limits are then relative to the lowest finite trial, the discrete rule's choice taken among the finite
+    trials). energy.weight_checkpoint = (coordinates, weight, geometry, optimisation) of the largest trial within the
+    limits at or below the chosen weight, as the level's fallback (always set); the geometry check after the level's
+    refinement takes its limits from that trial's own geometry, as the discrete rule does from its chosen trial's - so the
+    fallback always passes its own check. A grid with a weight <= 0 takes the discrete rule."""
+    for k in ("weight_checkpoint", "weight_reference"):
+        if hasattr(energy, k):
+            delattr(energy, k)
+    energy.weight_choice = None
+    gw, ws, rhos, gs, ys, opts = [], [], [], [], [], []
+    w_grid = energy.w.get("rotamer_grid", 0.0)
     for w in sorted(grid):
-        y = lbfgs(energy, x, level, w, iters)
+        energy.w["rotamer_grid"] = 0.0      # the rotamer-outlier term stays out of the trials: with it the smallest
+                                            # weight's few outliers made the others' count a loss (weight 5, 11 development
+                                            # entries: 2 fell from 19.6 to 14; full-map Q -0.0018 median, without: -0.0006)
+        try:
+            y = lbfgs(energy, x, level, w, iters)
+        finally:
+            energy.w["rotamer_grid"] = w_grid
         g = validate_geostd(energy.tt, y) if TRIAL_GEOSTD else validate_fast(energy.tt, y)
         with torch.no_grad():
             rho = float(map_objective(level, energy.zs, y)) / max(1, len(y))
             free = getattr(level, "free", None)     # cross-validated: rank by the map the refinement does not see
             if free is not None:
                 rho = float((energy.zs * free.rho(y)).sum()) / max(1, len(y))
-        base = base or g
-        # a target that even the smallest weight misses after these few iterations is not the weight's doing
-        v = (max(0.0, g["bond_rmsd"] - max(tb, base["bond_rmsd"] * 1.1)) / tb + max(0.0, g["angle_rmsd"] - max(ta, base["angle_rmsd"] * 1.05)) / ta
-             + max(0.0, base["rama_favoured_pct"] - g["rama_favoured_pct"] - targets["rama_loss"]) / 1.0
-             + max(0.0, g["rama_outliers_pct"] - base["rama_outliers_pct"] - 0.2) / 0.5
-             + max(0.0, g["contact_score_riding"] - base["contact_score_riding"] - 2.0) / 5.0
-             + max(0.0, g["rotamer_outliers_pct"] - base["rotamer_outliers_pct"] - 1.0) / 3.0)
-        trace.append(dict(w=w, map=round(rho, 3), bond=round(g["bond_rmsd"], 4), angle=round(g["angle_rmsd"], 2), rama_fav=round(g["rama_favoured_pct"], 1),
-                          rama_out=round(g["rama_outliers_pct"], 2), rot_out=round(g["rotamer_outliers_pct"], 2),
-                          clash=round(g["contact_score_riding"], 1), violation=round(v, 3)))
-        if v < best_v - 1e-9 or (abs(v - best_v) <= 1e-9 and rho > best_rho):
-            best, best_v, best_rho = w, v, rho
-            energy.weight_checkpoint = (y.clone(), w, g, dict(energy.last_optimization))
-    return best, trace
+        gw.append(w), ws.append(float(w)), rhos.append(rho), gs.append(g), ys.append(y), opts.append(dict(energy.last_optimization))
+    fin = [_finite_trial(g, r) for g, r in zip(gs, rhos)]
+    if not WEIGHT_CONTINUOUS or len(ws) < 2 or not any(fin) or min(ws) <= 0:
+        best, trace, _v = _best_trial(grid, gw, rhos, gs, ys, opts, targets, energy)
+        if not hasattr(energy, "weight_checkpoint"):          # (every violation infinite: the lowest trial)
+            energy.weight_checkpoint = (ys[0].clone(), gw[0], gs[0], opts[0])
+        return best, trace
+    f_idx = [i for i in range(len(ws)) if fin[i]]
+    # the discrete rule among the finite trials: the cap (never above it); also its trial is the fallback if nothing else
+    best, _t, _v = _best_trial([ws[f_idx[0]]], [ws[i] for i in f_idx], [rhos[i] for i in f_idx], [gs[i] for i in f_idx],
+                               [ys[i] for i in f_idx], [opts[i] for i in f_idx], targets, energy, rows=False)
+    base, inf = gs[f_idx[0]], math.inf
+    u = np.log(ws)
+    ms, mcs, trace = [], [], []
+    for i, (w, rho, g) in enumerate(zip(ws, rhos, gs)):
+        if fin[i]:
+            ex = _trial_excess(g, base, targets)
+            v, m, mc = sum(max(0.0, e) for e in ex), max(ex[:2]), max(ex[2:])
+        else:
+            v, m, mc = inf, inf, inf
+        ms.append(m), mcs.append(mc)
+        r = lambda q, n: round(float(q), n) if math.isfinite(float(q)) else None
+        trace.append(dict(w=w, map=r(rho, 3), bond=r(g["bond_rmsd"], 4), angle=r(g["angle_rmsd"], 2), rama_fav=r(g["rama_favoured_pct"], 1),
+                          rama_out=r(g["rama_outliers_pct"], 2), rot_out=r(g["rotamer_outliers_pct"], 2), clash=r(g["contact_score_riding"], 1),
+                          violation=r(v, 3), margin=r(m, 4), counts=r(mc, 4)))
+    reach = None
+    if window is not None:                          # a trial past the window's top counts less, to nothing one step on
+        reach = np.clip((math.log(window[1]) + math.log(LADDER_STEP) - u) / math.log(LADDER_STEP), 0.0, 1.0)
+    t_lim = _soft_largest(u, ms, mcs, reach=reach)
+    feasible = [ms[i] <= 0 and mcs[i] <= 0 for i in range(len(ws))]
+    # the fit to the map refined against rose with the weight in every trial set of the development panel (87 of 87);
+    # a free map's fit may peak inside the range: the best free fit among the trials within the limits, as before
+    t_peak = _fit_peak(u, np.asarray(rhos), feasible) if getattr(level, "free", None) is not None else inf
+    t = min(t_lim, t_peak, math.log(best))
+    # not below the window's floor nor the lowest finite trial (the limits' reference, within them by construction)
+    t = max(float(u[f_idx[0]]) if window is None else max(float(u[f_idx[0]]), math.log(window[0])), t)
+    j = int(np.argmin(np.abs(u - t)))
+    w = ws[j] if abs(float(u[j]) - t) <= 1e-9 else float(math.exp(t))     # on a trial: that trial's weight itself
+    ok = [i for i in f_idx if feasible[i] and ws[i] <= w * (1 + 1e-9)]
+    k = ok[-1] if ok else f_idx[0]
+    # the fallback: that trial's own coordinates, weight, geometry and optimisation; its geometry is also the reference of
+    # the level's geometry check (refine_model), as the discrete rule's chosen trial's is. (Blends of the trials around the
+    # weight jump when a trial crosses its limit and can fail the fallback's own check: not used.)
+    energy.weight_checkpoint = (ys[k].clone(), ws[k], gs[k], opts[k])
+    energy.weight_choice = dict(limits=round(math.exp(t_lim), 3), fit_peak=None if math.isinf(t_peak) else round(math.exp(t_peak), 3),
+                                old_rule=round(float(best), 3), in_band=int(sum(-WEIGHT_BAND < q <= 0 and c <= 0 for q, c in zip(ms, mcs))))
+    return w, trace
 
 
+def _untether(energy):
+    """Waters and ions untethered for a stage that may move them with their domain (the morph, the global fit, the
+    prior's rigid stage: morphfit._attach): its own minimisations (joins, shift-field cycles) pulled them back toward
+    their input places. Returns the tether to give back (_retether; restore it in a finally)."""
+    saved, energy.x_tether = energy.x_tether, None
+    return saved
+
+
+def _retether(energy, T, x_before, x, saved, moved: bool):
+    """After such a stage: when it ran (moved) and moved the waters and ions (from x_before), tethered where they are
+    now (tethered to their input places, every later minimisation pulled them back to where the domain had been);
+    else the tether as it was (a stage that accepted no move changes nothing)."""
+    energy.x_tether = saved
+    if not moved or saved is None or not len(T.tether):
+        return
+    idx = torch.as_tensor(T.tether, device=x.device)
+    if float((x[idx] - x_before[idx]).abs().max()) > 1e-4:
+        energy.x_tether = x[idx].detach().clone()
+
+
+def _repeatable(fn):
+    """fn run with the GPU's sums in a fixed order (gpu.repeatable): the same input gives the same output from one run
+    to the next on one machine."""
+    import functools
+
+    @functools.wraps(fn)
+    def run(*a, **k):
+        with gpu.repeatable():
+            return fn(*a, **k)
+    return run
+
+
+@_repeatable
 def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=None, map_weight=None, weights=None,
                  reference=None, w_reference=0.0, rotamers=True, adp=True, iters=100, trial_iters=25, weight_grid=WEIGHT_GRID,
                  targets=None, no_library=(), morph="off", morph_res=0.0, morph_domains="auto", device=None, log=print,
                  extra=None, cdl=None, flips=None, b_max=None, final_blur=None, free_map=None, disulfides="auto",
-                 prior=None, global_fit=None, on_level=None) -> dict:
+                 prior=None, global_fit=None, on_level=None, adp_atom=None, ncs=None, adp_opts=None) -> dict:
     """Refine `model` (a modelval.Model or a file) against `map` ((z, y, x) array, apix A/px, voxel = (x - origin_a) / apix) at
     `resolution` A. levels: blur resolutions (default 2r, 1.4r, r); map_weight: fixed instead of the whole-model trials;
     weights: term weights (WEIGHTS); reference (heavy-atom coordinates of the same model) + w_reference: an elastic network on
@@ -1614,6 +2303,9 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
     backbone angle and bond targets from the conformation-dependent library (default CDL); flips: the peptide-flip search
     at the last level (default FLIPS); b_max: the B bound (default B_MAX); final_blur: the last level's blur (default
     FINAL_BLUR). The RefineModel job passes its settings' values; these defaults keep other callers as they were.
+    ncs: NCS restraints and strict symmetry (ncsrestraints.py; None / off: neither, the refinement is unchanged):
+    {mode: off / auto / stated, groups: "A,B; C,D", sigma_a, cutoff_a, symmetry: off / C3 / D2 ..., rise_a, twist_deg,
+    tol_a} - the summary's `ncs` reports the groups, the copies' spread before and after, and the symmetry's ties.
     free_map: an independent map on the same grid (the other half map when refining against one): among the weight trials
     that meet the geometry limits, the one fitting it best is taken, not the largest weight. disulfides: which cysteine
     pairs are bonded (restraints.build: auto = the model's records + SG - SG < 3 A, keep = the records, off); the model
@@ -1637,7 +2329,8 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
               w_reference=w_reference, rotamers=rotamers, adp=adp, iters=iters, trial_iters=trial_iters,
               weight_grid=weight_grid, targets=targets, no_library=no_library, morph=morph, morph_res=morph_res,
               morph_domains=morph_domains, device=device, extra=extra, cdl=cdl, flips=flips, b_max=b_max,
-              final_blur=final_blur, free_map=free_map, disulfides=disulfides, prior=prior, on_level=on_level)
+              final_blur=final_blur, free_map=free_map, disulfides=disulfides, prior=prior, on_level=on_level, adp_atom=adp_atom, adp_opts=adp_opts,
+              ncs=ncs)
     if rs.ccd_lookup() is None:                        # (called without a job: ligands the library lacks from the PDB CCD,
         from . import ligandcif as lc                  # cached in this account's cache folder - ligandcif.ccd_monomer)
         with rs.using_ccd(lambda n: lc.ccd_monomer(None, n, fetch=True, log=log)):
@@ -1665,6 +2358,8 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
     res = float(resolution)
     T = rs.build(model, no_library=no_library, disulfides=disulfides, log=log)
     log(f"[refine] {rs.describe(T)}")
+    if rs.restraint_sources(T):
+        log(f"[restraints] {rs.restraint_sources(T)}")
     energy = Energy(T, dev, weights, reference, w_reference)
     if extra is not None:
         energy.extra = extra(T, T.x0, dev) if callable(extra) else extra
@@ -1672,6 +2367,19 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
             energy.extra = tuple(torch.as_tensor(q, device=dev) for q in energy.extra)
             log(f"[refine] {len(energy.extra[0]):,} extra distance restraints")
     x = torch.as_tensor(T.x0, device=dev)
+    ncs_state, fix = None, (lambda v: v)
+    if ncs and (str(ncs.get("mode", "off")).lower() != "off" or str(ncs.get("symmetry", "off") or "off").lower() != "off"):
+        from . import ncsrestraints as nr
+        n_xyz = np.asarray(tuple(np.shape(map))[::-1], np.float64)
+        ncs_state = nr.setup(mv.subset(T.model, np.arange(T.n)), np.asarray(T.x0[:T.n], np.float64), ncs,
+                             np.asarray(origin_a, np.float64) + (n_xyz // 2) * float(apix), dev, log=log,
+                             density=(map, float(apix), origin_a))
+        energy.ncs = ncs_state["term"]
+        if ncs_state["tie"] is not None and ncs_state["tie"].ties:
+            energy.sym = ncs_state["tie"]
+            fix = energy.sym.expand
+        ncs_state["tied"] = set(ncs_state["record"].get("symmetry", {}).get("tied_chains", ())) if ncs_state["tie"] is not None else None
+        ncs_state["start"] = nr.NCSTerm(ncs_state["groups"], dev).spread(x[:T.n]) if ncs_state["groups"] else []
     cdl = CDL if cdl is None else bool(cdl)
     flips = FLIPS if flips is None else bool(flips)
     b_max = B_MAX if b_max is None else float(b_max)
@@ -1693,7 +2401,12 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
     global_rec = None
     if global_fit and str((global_fit or {}).get("mode", "on")).lower() != "off":
         from . import globalfit
-        x, global_rec = globalfit.setup(energy, T, x, global_fit, map, apix, origin_a, res, prior=prior, log=log)
+        x0_, held = x, _untether(energy)
+        try:
+            x, global_rec = globalfit.setup(energy, T, x, global_fit, map, apix, origin_a, res, prior=prior, log=log)
+        finally:
+            energy.x_tether = held
+        _retether(energy, T, x0_, x, held, bool(global_rec.get("kept")))
         if global_rec.get("kept"):
             x = lbfgs(energy, x, None, 0.0, trial_iters)          # the joins mended before the trials
         if gpu.is_gpu(dev):
@@ -1701,7 +2414,12 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
     pstate = None
     if prior:
         from . import modelprior
-        x, pstate = modelprior.setup(energy, T, x, prior, map, apix, origin_a, res, log=log)
+        x0_, held = x, _untether(energy)                # (its rigid stage moves waters and ions with their domain)
+        try:
+            x, pstate = modelprior.setup(energy, T, x, prior, map, apix, origin_a, res, log=log)
+        finally:
+            energy.x_tether = held
+        _retether(energy, T, x0_, x, held, bool((pstate.get("record") or {}).get("rigid")))
         if pstate["scaled"] is not None:                # the restraints met before the trials: relaxed into them
             x = lbfgs(energy, x, None, 0.0, trial_iters)
         if gpu.is_gpu(dev):
@@ -1710,9 +2428,16 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
     if morph and str(morph).lower() not in ("off", "false", "0", "no"):
         from . import morphfit
         x_before = x.clone()
-        x, morph_rec = morphfit.morph_model(energy, x, map, apix, origin_a, res, morph_res, morph_domains,
-                                            "on" if str(morph).lower() in ("on", "true", "1", "yes") else "auto", T=T, log=log)
-        if morph_rec.get("ran") and not morph_rec.get("undone"):
+        held = _untether(energy)
+        try:
+            x, morph_rec = morphfit.morph_model(energy, x, map, apix, origin_a, res, morph_res, morph_domains,
+                                                "on" if str(morph).lower() in ("on", "true", "1", "yes") else "auto", T=T,
+                                                log=log)
+        finally:
+            energy.x_tether = held
+        moved = bool(morph_rec.get("ran") and not morph_rec.get("undone"))
+        _retether(energy, T, x_before, x, held, moved)
+        if moved:
             x_morph = x.clone()
             x = lbfgs(energy, x, None, 0.0, trial_iters)          # the links between bodies mended before the trials
         if gpu.is_gpu(dev):
@@ -1732,6 +2457,11 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
         lv = dict(res=round(lres, 3))
         if level.self_term is not None:
             lv["self"] = dict(width=round(level.self_term.s, 3), corr=round(level.self_term.r, 3), scale=round(level.self_term.c_model, 4))
+        if rotamers and not last and ROT_EARLY_LEVEL is not None and k == ROT_EARLY_LEVEL:
+            with _cpu_threads(SHELL_THREADS):
+                x, st = rotamer_search(energy, x, level, w_map=last_w, margin=ROT_MARGIN, top_k=ROT_TOP_K, relax_iters=ROT_RELAX)
+            lv["rotamers_early"] = st
+            log(f"[refine] rotamer search at {lres:.2f} A: {st['moved']} of {st['tried']} moved")
         if rotamers and last:
             with _cpu_threads(SHELL_THREADS):
                 x, st = rotamer_search(energy, x, level, w_map=last_w, margin=ROT_MARGIN, top_k=ROT_TOP_K, relax_iters=ROT_RELAX)
@@ -1748,12 +2478,18 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
             w = float(map_weight)
         else:
             # the whole grid at the first level; after that around the last level's weight
-            grid = weight_grid if k == 0 else tuple(last_w * f for f in NEAR)
-            w, tr = _pick_weight(energy, x, level, grid, t_map, trial_iters, start, log)
+            grid, window = (weight_grid, None) if k == 0 else _near_grid(last_w)
+            w, tr = _pick_weight(energy, x, level, grid, t_map, trial_iters, start, log, window=window)
             lv["trials"] = tr
-            log(f"[refine] level {lres:.2f} A: weight {w} (" + "; ".join(f"{q['w']:.3g}: b {q['bond']} a {q['angle']} f {q['rama_fav']} r {q['rama_out']} rot {q['rot_out']} c {q['clash']}" for q in tr) + ")")
+            if getattr(energy, "weight_choice", None):
+                lv["weight_choice"] = energy.weight_choice
+            log(f"[refine] level {lres:.2f} A: weight {(f'{w:.4g}' if WEIGHT_CONTINUOUS else w)} (" + "; ".join(f"{q['w']:.3g}: b {q['bond']} a {q['angle']} f {q['rama_fav']} r {q['rama_out']} rot {q['rot_out']} c {q['clash']}" for q in tr) + ")")
         x = lbfgs(energy, x, level, w, it_k, tol=LEVEL_TOL)
         lv["rounds"] = energy.last_optimization.get("rounds")
+        if stalled(energy.last_optimization):
+            lv["stalled"] = True
+            log(f"[refine] warning: at {lres:.2f} A the atoms could not be moved ({energy.last_optimization['stop']}), so "
+                "this level kept its starting model; run the job again")
         if rotamers and last:
             with _cpu_threads(SHELL_THREADS):
                 x2, st = rotamer_search(energy, x, level, only_outliers=True, w_map=w, margin=ROT_MARGIN, top_k=ROT_TOP_K, relax_iters=ROT_RELAX)
@@ -1774,7 +2510,7 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
                         and q["rotamer_outliers_pct"] <= cg["rotamer_outliers_pct"] + 1.0
                         and q["contact_score_riding"] <= cg["contact_score_riding"] + 2.0)
             if not feasible(g):
-                choices = [(checkpoint, cw, cg, co)]
+                choices = [(checkpoint, cw, energy.weight_checkpoint[2], co)]
                 for factor in (0.7, 0.49):
                     y = lbfgs(energy, x, level, w * factor, max(25, it_k // 2), tol=LEVEL_TOL)
                     gy = validate_geostd(energy.tt, y) if TRIAL_GEOSTD else validate_fast(energy.tt, y)
@@ -1797,13 +2533,22 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
                 log(f"[refine] on_level: {type(e).__name__}: {e}")
         if gpu.is_gpu(dev):
             gpu.synchronize(dev)
+    x = fix(x)
     if gpu.is_gpu(dev):
         gpu.empty_cache()
     t_coord = time.perf_counter() - t0
     xn = x.detach().cpu().numpy().astype(np.float64)
     B = None
     if adp:
-        B = refine_adp(T, xn, map, apix, origin_a, dev, res=res, log=log, b_max=b_max)
+        adp_rep = {}
+        B = refine_adp(T, xn, map, apix, origin_a, dev, res=res, log=log, b_max=b_max, atom=adp_atom, opts=adp_opts, report=adp_rep)
+        if ncs_state is not None and ncs_state["groups"]:
+            from . import ncsrestraints as nr
+            ncs_state["b_free"] = nr.b_spread(ncs_state["groups"], np.asarray(B, np.float64), ncs_state["tied"])
+            if energy.sym is not None:                  # (strict symmetry: a copy is the reference's image, so its B is the reference's)
+                B = energy.sym.share(np.asarray(B, np.float64))
+                ncs_state["b_final"] = nr.b_spread(ncs_state["groups"], np.asarray(B, np.float64), ncs_state["tied"])
+                adp_rep = adp_report(T, B)              # (the B written)
     m = mv.subset(T.model, np.arange(T.n))
     m.xyz = xn.copy()
     m.ss = list(T.ss)                               # the disulfides bonded (written as struct_conn / SSBOND)
@@ -1830,8 +2575,9 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
                 log(f"[morph] the per-chain CC could not be computed: {type(e).__name__}: {e}")
     summ = dict(atoms=int(T.n), riding_hydrogens=int(T.n_h), residues=len(T.res_name), links=T.links,
                 self_restrained=sorted(set(T.self_restrained)), dropped_input_hydrogens=int(len(model) - len(T.keep)),
+                ccd_restrained=sorted(set(str(q) for q in getattr(T, "ccd_restrained", ()))),
                 disulfides=ss_summary(T, model, xn),
-                start=start, final=final, map_weight=last_w, seconds_coordinates=round(t_coord, 1), seconds=round(time.perf_counter() - t0, 1),
+                start=start, final=final, map_weight=last_w if not WEIGHT_CONTINUOUS or last_w is None or map_weight is not None else round(float(last_w), 3), seconds_coordinates=round(t_coord, 1), seconds=round(time.perf_counter() - t0, 1),
                 restraints="cdl" if getattr(energy.tt, "cdl", None) is not None else "geostd", b_max=b_max, final_blur=final_blur if final_blur is not None else BLUR)
     if final_cdl is not None:                       # what the restraints and the weight trials saw
         summ["start_cdl"] = {k: start_cdl[k] for k in ("bond_rmsd", "angle_rmsd")}
@@ -1845,6 +2591,7 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
             summ["peptide_flips"]["skipped"] = fl["skipped"]
     if B is not None:                               # residues at the B bound contribute little to the model map: count them
         summ["b_bound"] = b_bound(T, B, b_max, log=log)
+        summ["b_spread"] = adp_rep
     if energy.extra is not None:
         n_prior = len(pstate["scaled"].w0) if pstate is not None and pstate["scaled"] is not None else 0
         if int(len(energy.extra[0])) > n_prior:
@@ -1853,7 +2600,21 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
         summ["global_fit"] = global_rec
     if morph_rec is not None:
         summ["morph"] = morph_rec
+    if ncs_state is not None:
+        from . import ncsrestraints as nr
+        rec = ncs_state["record"]
+        if ncs_state["groups"]:
+            rec["spread_start"] = ncs_state["start"]
+            if "b_free" in ncs_state:
+                rec["b_copies"] = dict(fitted=ncs_state["b_free"], shared=ncs_state.get("b_final"))
+            rec["spread_final"] = nr.NCSTerm(ncs_state["groups"], dev).spread(x[:T.n])
+        rec["ladder_start"] = nr.ladder_stats(T.model, np.asarray(T.x0[:T.n], np.float64))
+        rec["ladder_final"] = nr.ladder_stats(T.model, xn)
+        summ["ncs"] = rec
     out = dict(model=m, summary=summ, history=hist, topology=T, parked=None)
+    if ncs_state is not None and energy.sym is not None:    # (a later B fit of the same atoms shares it too: side_chain_stage)
+        out["symmetry_tie"] = dict(tie=energy.sym, groups=ncs_state["groups"], tied=ncs_state["tied"],
+                                   atoms=(m.chain.astype(str), m.resseq.astype(str), m.name.astype(str)))
     if pstate is not None:
         from . import modelprior
         dv = modelprior.deviation(pstate, T.x0, xn)
@@ -1884,7 +2645,7 @@ class RefineModelSettings:
     map_path: str = ""              # an .mrc file instead of the map input (absolute, or relative to the project)
     resolution_a: float = 0.0       # the map's resolution; 0: the map job's (a job that has none needs it)
     use_half: int = 0               # refine against half map 1 or 2 (overfitting test: the other is FSC_free); 0: the full map
-    rotamers: bool = True           # rotamer search against the map and neighbours at the last blur level
+    rotamers: bool = True           # rotamer search against the map and neighbours at the second and the last blur level
     peptide_flips: bool = True      # peptide-flip search at the last blur level: a peptide next to a residue off the
                                     # Ramachandran-favoured region is turned 180 deg when the refinement energy prefers it
     cdl: bool = True                # backbone angle and bond targets that follow each residue's phi / psi (the
@@ -1893,7 +2654,46 @@ class RefineModelSettings:
     final_blur: float = 0.15        # the last blur level's Gaussian, x the resolution (earlier levels 0.225)
     restraint_sigma_scale: float = 1.0  # the library's own entries' sigmas x this (1.0: the measured spread;
                                         # restraints.set_sigma_scale; jobs before version 7: 1.5)
-    adp: bool = True                # one B per residue (bounded, smooth), after the coordinates
+
+    # rama_weight 8 removed the last outliers but over-idealised the backbone: Rama-Z above 2 on 17 of 23 held-out models
+    # (above 3 on 6), for a lower free Q and CC (refinemodel-geometry-pareto.md; docs/wiki/refinemodel.md)
+    rama_weight: float = 4.0        # the weight of the Ramachandran term (WEIGHTS["rama"], the other callers', is 4 too);
+                                    # a higher weight removes the last outliers but makes the backbone more regular than
+                                    # real structures are
+
+    # rotamer_outlier_weight 5 on 11 development entries (records/benchmarks/refinemodel-rotamers.md): rotamer outliers
+    # -1.58 points (full map, p start) and -0.87 (half map 1, n), lower on 21 of 22 (one equal); MolProbity -0.21; but
+    # full-map Q -0.003 to -0.007 (4 of 11) and free-half FSC -0.0003 to -0.0012 (5 of 11) where the map weight was the
+    # same, where an unchanged repeat moves them <= 0.001 / 0.0003: off by default
+    rotamer_outlier_weight: float = 0.0  # the weight of a term that pulls rotamer outliers to the nearest allowed
+                                         # conformation (0: none); fewer outliers at a small cost in map fit
+
+    adp: bool = True                # B factors after the coordinates: one per residue (bounded, smooth), each atom's
+                                    # allowed to differ from it by adp_atom
+    adp_atom: float = 30.0          # B per atom: each atom's log B may differ from its residue's, penalty weight of that
+                                    # difference (0: one B per residue; 30 - 100 puts a side chain's B apart from its backbone's)
+
+    # adp_neighbour 0 with adp_shells flat (records/benchmarks/refinemodel-adp-shells.md "flat shells and
+    # no neighbour pull as the job default"): 34 paired row-67 model-benchmark runs (19 entries, starts half1_af and p1.0,
+    # Phenix scoring) against fsc + neighbour 30: CC_mask full 0.859 vs 0.832 (+0.021, 28 up / 6 down), work - free 0.037 vs
+    # 0.066 (-0.019, 14 of 15 half-map cases lower), free FSC 0.648 vs 0.640 (paired -0.011, 4 up / 11 down), median B 63 vs
+    # 103 A^2, MolProbity 1.025 vs 1.02; the earlier record (flat, 0, before the geometry changes) 0.861 / 0.0375 / 0.644 /
+    # MolProbity 1.14, clash 2.58 vs 1.82: the map fit of the earlier default, the geometry gain kept, the smaller gap.
+    # (Neighbour 30 on fsc, B refitted on fixed coordinates: free FSC +0.002, 10 of 25 held-out cases up.)
+    adp_neighbour: float = 0.0      # weight of the pull of bonded and nearby atoms' B together (main chain with main chain, side chain
+                                    # with side chain, by distance; acts on the B per atom, adp_atom above 0); 0: off
+    adp_group: int = 0              # residues per group B (consecutive residues of a chain share one B, each deviates a little); 0: off
+    adp_group_pen: float = 30.0     # the penalty on a residue's deviation from its group's B
+    adp_slope: float = 0.0          # the B-per-atom penalty x (resolution / 3 A)^slope: stronger at lower resolution; 0: the same
+    adp_dev_fold: float = 0.0       # the largest factor between an atom's B and its residue's (above 1, e.g. 1.5); 0: none
+
+    # adp_shells flat (same measurement as adp_neighbour above). fsc vs flat with B refitted on fixed
+    # coordinates: free FSC 16 cases 2.6 - 3.6 A +0.009, 9 cases 3.4 - 4.5 A +0.043, but the work - free gap
+    # larger (0.044 -> 0.077) and, in full refinements, CC_mask against the full map lower (row 67: 0.832 vs 0.859 flat)
+    # with the median B 103 vs 63 A^2; whiten no better than fsc on the 5 development cases
+    adp_shells: str = "flat"        # how the B fit weighs the map's resolution shells: flat (as they come: the strong low-resolution
+                                    # shells dominate), whiten (every shell up to the resolution alike), fsc (whiten x the starting
+                                    # model's agreement with the map per shell)
     morph: str = "auto"             # before the refinement, pull parts of the model that sit outside their density into it:
                                     # rigid bodies (domains, chains), then a smooth shift field, at the morph resolution
                                     # (morphfit.py); auto: when a first pass finds such parts; on; off
@@ -1902,7 +2702,7 @@ class RefineModelSettings:
                                     # chains, domains, none (the shift field alone)
     map_weight: float = 0.0         # the map's weight; 0: whole-model trials to the geometry targets, per blur level
     target_bonds_a: float = 0.010   # the trials' limit on rms bonds (A)
-    target_angles_deg: float = 0.8  # the trials' limit on rms angles (degrees; TARGET_ANGLE)
+    target_angles_deg: float = 0.7  # the trials' limit on rms angles (degrees; TARGET_ANGLE is 0.8 for the other callers)
     validate: bool = True           # the full model-vs-map report of the refined model
     q_scores: bool = True           # report: Q-scores per atom and residue
     edits: str = ""                 # a model file saved from a Refine model page's edits (Refine zone, Tug, Anneal): written
@@ -1920,13 +2720,19 @@ class RefineModelSettings:
                                     # reached 4.7 A); 0: no limit
     side_chain_sequence: str = ""   # the sequence (FASTA; ">A" headers name chains) that says what UNK residues and
                                     # poly-Ala runs are; empty: the sample's sequences (Project > Sample), else they are left
+    finalize: bool = False          # after the refinement, a complete, consistent model (modelfinalize.py): residues whose atoms do
+                                    # not match their name (a proline without its ring, a Lys cut at CB) are named by the
+                                    # sequence or called from the map, every side chain of that type is built and fitted
+                                    # wherever the local resolution allows (no acceptance test), what cannot be built is
+                                    # named by the atoms present (ALA / UNK), OXT and atom order set; finalize.csv lists it
     truncate: str = "off"           # after refining (and building): off; cb: side chains removed past CB; ca: a CA trace
     truncate_res_a: float = 0.0     # truncate only residues whose local resolution is coarser than this (A); 0: every one
     ligand_restraints: str = ""     # restraint dictionaries (monomer-library mmCIF from AceDRG, eLBOW, Grade or Exemplar's
                                     # RDKit ones; project files, comma-separated) for ligands the restraint library lacks or
                                     # that replace its entry of that code; copied into the job's folder. The dictionaries of
                                     # the job it starts from (model_job) are used too. Empty: none (a ligand the library
-                                    # lacks is restrained to its own input geometry)
+                                    # lacks takes the ideal geometry of its PDB CCD entry, or its own input geometry when
+                                    # that entry cannot be read or its atom names do not match)
     disulfides: str = "auto"        # cysteine pairs bonded (disulfide.py): auto = the model's records (mmCIF struct_conn /
                                     # PDB SSBOND) + pairs with SG - SG < 3 A; keep = the records only; off = none. The
                                     # refined model is written with the bonded ones. auto: 6KFH in EMD-9973 (16 pairs) and
@@ -1951,10 +2757,37 @@ class RefineModelSettings:
                                     # transport between the model's residues and the map's densest region, at 12, 8 and
                                     # 6 A, from several starts; the start whose model map correlates best with the map is
                                     # kept when it beats the model as given; the model as given is refined too and the
-                                    # refined model that fits the map better is kept (about twice the time; globalfit.py).
+                                    # refined model that fits the map better is kept (about three times the time;
+                                    # median 3.04 on ten EMDB maps: records/data/globalfit-test.json; globalfit.py).
                                     # on; off
     global_starts: int = 8          # global_fit's starts: the model as given and random turns (<= 12 deg) and shifts
                                     # (<= 3 A) of every domain
+    ncs: str = "off"                # restrain copies of a chain to each other (ncsrestraints.py): auto = the chains found to
+                                    # be copies by sequence and structure; stated = the groups of ncs_groups only; off.
+                                    # Each copy is fitted onto the group's reference by the best rigid operator (refitted
+                                    # during the refinement) and its atoms are pulled to the group's mean; where a copy
+                                    # differs by more than ncs_cutoff_a the restraint stops growing and the map decides
+    ncs_groups: str = ""            # copies you state: "A,B,C; D,E" (groups split by ;), a residue range limits a chain:
+                                    # "A:10-80,B:10-80". With ncs auto, chains named here are grouped as stated and the
+                                    # others are found
+    ncs_sigma_a: float = 0.2        # the spread of copies expected where the map agrees, from the group's mean (A)
+    ncs_cutoff_a: float = 1.0       # beyond this deviation an atom's NCS restraint stops growing (A): a loop or rotamer that
+                                    # really differs is left to the map
+    symmetry: str = "off"           # the map's symmetry, stated by you, as strict symmetry: the copies of a group (found as
+                                    # for ncs auto) are generated from its reference copy by the operators of this point
+                                    # group (C3, D2, ...; about the map's centre, as the reconstruction's axes) and the
+                                    # helical screw below, so they are identical by construction; the whole assembly's
+                                    # contacts (clashes between layers) stay in the energy. map: the symmetry and the
+                                    # helical rise / twist of the map's own job (never guessed from the map); C1 with a
+                                    # rise and twist: a helix alone; off
+    helical_rise_a: float = 0.0     # symmetry: the rise per subunit along z (A; 4.7 - 4.9 for a cross-beta fibril); 0: none
+    helical_twist_deg: float = 0.0  # symmetry: the twist per subunit (deg; as the map's refinement reports it)
+    symmetry_tol_a: float = 6.0     # a copy is tied only if a stated operator reproduces it within this C-alpha rms (A; a
+                                    # chain one register off the others is 4.7 - 4.8 A from its place);
+                                    # the others stay free and are named in the summary
+    symmetry_fit: bool = False      # symmetry: fit the screw (rise, twist, axis) or the point group's operators from the model's own
+                                    # copies before refining and tie with the fitted ones; the stated values stay the start and the summary
+                                    # names both; refused when the copies follow no one symmetry
 
     @classmethod
     def migrate(cls, params: dict, from_version: int) -> dict:
@@ -1998,18 +2831,59 @@ def check_truncate(level, limit_a: float = 0.0, build: bool = False, who: str = 
     return lv
 
 
-def refine_model_job(project: Project, map_in, model_job=None, s: RefineModelSettings = None, label: str = "") -> Job:
+def ncs_options(s, tg: dict, mirrored: bool = False) -> dict | None:
+    """refine_model's `ncs` from a job's settings (None: both off). symmetry map: the map job's symmetry and helical screw (as
+    the user stated them to that job; a helical map's point group about its axis, tg["helical_sym"]), the twist's sign
+    turned when the model is refined in the mirrored map."""
+    mode = str(getattr(s, "ncs", "off") or "off").lower()
+    sym = str(getattr(s, "symmetry", "off") or "off").strip()
+    rise, twist = float(getattr(s, "helical_rise_a", 0) or 0), float(getattr(s, "helical_twist_deg", 0) or 0)
+    if sym.lower() == "map":
+        sym = str((tg or {}).get("sym") or "C1").upper()
+        hel = (tg or {}).get("helical")
+        if hel:
+            rise, twist = float(hel[0]), float(hel[1]) * (-1 if mirrored else 1)
+            if sym == "C1" and (tg or {}).get("helical_sym"):      # (a helical refinement's sym stays C1: the point group
+                sym = str(tg["helical_sym"]).upper()               # about its axis is its helical_sym)
+        if sym == "C1" and not rise:
+            raise ValueError("symmetry map: the map's job holds no symmetry or helical screw (state it with symmetry and "
+                             "helical_rise_a / helical_twist_deg, or leave it off)")
+    if mode == "off" and sym.lower() == "off":
+        return None
+    return dict(mode=mode, groups=str(getattr(s, "ncs_groups", "") or ""), sigma_a=float(s.ncs_sigma_a), cutoff_a=float(s.ncs_cutoff_a),
+                symmetry=sym, rise_a=rise, twist_deg=twist, tol_a=float(s.symmetry_tol_a),
+                fit=bool(getattr(s, "symmetry_fit", False)))
+
+
+def refine_model_job(project: Project, map_in, model_job=None, ligand_job=None, s: RefineModelSettings = None, label: str = "") -> Job:
     from .modelval import is_pdb_id, model_file
     if isinstance(model_job, RefineModelSettings):
-        s, model_job, label = model_job, None, s if isinstance(s, str) else label
+        s, model_job, ligand_job, label = model_job, None, None, ligand_job if isinstance(ligand_job, str) else label
+    elif isinstance(ligand_job, RefineModelSettings):          # (the older call: map, model job, settings, label)
+        s, ligand_job, label = ligand_job, None, s if isinstance(s, str) else label
     s = s or RefineModelSettings()
     if not s.model and model_job in (None, "", 0):
         raise ValueError("Refine model in map: give the model (a PDB id or a .pdb / .cif file) or a job holding one")
     if s.use_half not in (0, 1, 2):
         raise ValueError(f"use_half {s.use_half}: 0 (the full map), 1 or 2")
-    check_truncate(s.truncate, s.truncate_res_a, getattr(s, "build_side_chains", False), "Refine model in map")
+    check_truncate(s.truncate, s.truncate_res_a, getattr(s, "build_side_chains", False) or getattr(s, "finalize", False), "Refine model in map")
     if str(getattr(s, "disulfides", "auto") or "auto").lower() not in ("auto", "keep", "off"):
         raise ValueError(f"Refine model in map: disulfides {s.disulfides!r} - auto, keep or off")
+    check_adp(s)
+    if not float(getattr(s, "rama_weight", 0.0)) >= 0:       # (a negative weight rewards outliers; nan too)
+        raise ValueError(f"Refine model in map: rama_weight {s.rama_weight!r} - a weight of 0 (no Ramachandran term) or more")
+    if not float(getattr(s, "rotamer_outlier_weight", 0.0)) >= 0:
+        raise ValueError(f"Refine model in map: rotamer_outlier_weight {s.rotamer_outlier_weight!r} - a weight of 0 (none) or more")
+    from . import ncsrestraints
+    try:
+        ncsrestraints.check_settings(getattr(s, "ncs", "off"), getattr(s, "ncs_groups", ""), float(getattr(s, "ncs_sigma_a", 0.2)),
+                                     float(getattr(s, "ncs_cutoff_a", 1.0)),
+                                     getattr(s, "symmetry", "off"),
+                                     float(getattr(s, "helical_rise_a", 0)), float(getattr(s, "helical_twist_deg", 0)),
+                                     float(getattr(s, "symmetry_tol_a", 6.0)), "Refine model in map",
+                                     bool(getattr(s, "symmetry_fit", False)))
+    except ValueError as e:
+        raise ValueError(str(e)) from None
     from . import modelprior
     try:
         modelprior.mode_of(s)
@@ -2043,6 +2917,16 @@ def refine_model_job(project: Project, map_in, model_job=None, s: RefineModelSet
         params["model_job"] = fj.id
         if fj.id not in [x.id for x in ins]:
             ins.append(fj)
+    if ligand_job not in (None, "", 0, []):
+        lids = []
+        for ref in (ligand_job if isinstance(ligand_job, (list, tuple)) else [ligand_job]):
+            lj = project.job(ref)
+            if lj.type != "LigandRestraints":
+                raise ValueError(f"Refine model in map: {lj.name} is a {lj.type}; ligand_job takes Ligand restraints jobs")
+            lids.append(lj.id)
+            if lj.id not in [x.id for x in ins]:
+                ins.append(lj)
+        params["ligand_job"] = lids
     m = s.model.strip()
     tag = (m.upper() if is_pdb_id(m) else os.path.splitext(os.path.basename(m))[0]) if m else f"model{params.get('model_job', 0):03d}"
     return project.new_job("RefineModel", params, ins, label or (tag + (f"_in{params['map']:03d}" if "map" in params else "")))
@@ -2152,6 +3036,7 @@ def _setup(project: Project, job: Job, s: RefineModelSettings, log=print, chains
 
 # ------------------------------------------------------------------------------------------------- the input model's report
 INPUT_FILES = ("report_input.json", "residues_input.csv", "compare_input.json")
+REPORT_FILES = ("report.json", "residues.csv")      # (what a report that failed part-way may have left)
 # the restraints' own numbers (restraints.validate: riding hydrogens in the contacts) beside the report's
 RESTRAINT_KEYS = (("bond_rmsd", "bond_rmsd", 4), ("angle_rmsd", "angle_rmsd", 2),
                   ("clash_score_riding", "contact_score_riding", 2))
@@ -2206,6 +3091,30 @@ def improvement_line(cmp: dict) -> str:
     return ", ".join(out)
 
 
+def _report_failed(summ: dict, warnings: list, part: str, e: BaseException, what: str, then: str):
+    """A report of a finished refinement that failed (part: report / input_report): one warning, and the summary's
+    validation_failed [{part, error}]. The error's frames are let go and the GPU cache emptied, so that what follows
+    has the memory back."""
+    summ.setdefault("validation_failed", []).append(dict(part=part, error=f"{type(e).__name__}: {e}"[:500]))
+    warnings.append(f"{what} could not be made ({type(e).__name__}), so {then}")
+    e.__traceback__ = None
+    try:
+        gpu.empty_cache()
+    except Exception:                           # noqa: BLE001 - after a device error the cache stays as it is
+        pass
+
+
+def _drop(job: Job, names):
+    """Remove the job's files of these names, if any (a report that failed part-way)."""
+    for nm in names:
+        f = job.find(nm)
+        if f:
+            try:
+                os.remove(f)
+            except OSError:
+                pass
+
+
 def _unchanged(model, refined) -> bool:
     """The job's model is its input as given (heavy atoms: the same atoms in the same order, coordinates, B and
     occupancy): a job of edits with none (Exemplar's scored model: RefineModel edits = the model itself)."""
@@ -2242,7 +3151,7 @@ def write_input_report(project: Project, X: dict, s: RefineModelSettings, refine
         contour = (refined.get("summary") or {}).get("contour", tg["contour"])
         rep = mv.report(X["vol"], input_model(X["model"]), X["apix"], tg["origin"], X["h1"], X["h2"], X["res"],
                         s.use_half, 3.0, s.q_scores, tg["localres"], contour, True, log=log, plddt=X.get("plddt"),
-                        all_atom=getattr(s, "all_atom", True))
+                        all_atom=getattr(s, "all_atom", True), ccd=mv.project_ccd(project, log))
         rep["summary"].update(_restraint_numbers(start))
         rep["summary"]["contour_source"] = "the refined model's"
         payload = mv._jsonable(mv.report_payload(project, rep, X["path"], X["src"], X["apix"]))
@@ -2420,7 +3329,17 @@ def _run_refine_model(project: Project, job, log=print, ligand_restraints=None) 
     log(f"[refine] {os.path.basename(path)}: {len(model):,} atoms, map {tg['name']} at {apix:.4f} A/px, {res} A"
         + (f", half map {s.use_half}" if s.use_half else ""))
     as_given = bool(s.edits) or bool(getattr(s, "score_only", False))     # scored as it is, not refined
-    build = bool(getattr(s, "build_side_chains", False)) and not as_given
+    build = (bool(getattr(s, "build_side_chains", False)) or bool(getattr(s, "finalize", False))) and not as_given
+    renamed = []
+    if not as_given:                             # (the parked conformers keep their names, so their residues do)
+        from .modelbuild import pdb_pair_names
+        P = X["parked"]["model"] if X.get("parked") is not None else None
+        model, renamed = pdb_pair_names(model, zip(P.chain, P.resseq) if P is not None else ())
+        if renamed:
+            # Keep X["model"] as read for the input report. Only the working copy is refined.
+            log(f"[refine] {len(renamed)} residues had two like atoms under each other's name (Leu CD1 / CD2, Val CG1 / CG2, "
+                f"Arg NH1 / NH2, OP1 / OP2): exchanged to the PDB's naming ({', '.join(renamed[:8])}"
+                f"{', ...' if len(renamed) > 8 else ''})")
     if as_given:
         if str(getattr(s, "prior", "off") or "off").lower() != "off":
             log("[prior] the model is scored as given (edits / score_only): no refinement, no prior")
@@ -2441,7 +3360,10 @@ def _run_refine_model(project: Project, job, log=print, ligand_restraints=None) 
                          cdl=getattr(s, "cdl", False), flips=getattr(s, "peptide_flips", False),
                          b_max=getattr(s, "b_max", B_MAX), final_blur=getattr(s, "final_blur", None),
                          disulfides=getattr(s, "disulfides", "auto") or "auto", prior=prior,
-                         global_fit=_global_opts(s))
+                         global_fit=_global_opts(s), adp_atom=getattr(s, "adp_atom", None), adp_opts=adp_opts_of(s),
+                         weights=dict(rama=float(getattr(s, "rama_weight", WEIGHTS["rama"])),
+                                      rotamer_grid=float(getattr(s, "rotamer_outlier_weight", 0.0))),
+                         ncs=ncs_options(s, tg, any("mirrored map" in w for w in warnings)))
     refined = r["model"]
     ss_bonded = list(r["topology"].ss)
     side = None
@@ -2471,7 +3393,7 @@ def _run_refine_model(project: Project, job, log=print, ligand_restraints=None) 
         log(f"[refine] {mv.parked_note(parked, unparked)}")
     restr = restraints_record(r.get("summary", {}).get("restraints"), as_given)
     mv.write_cif(job.out("fitted.cif"), refined, name=job.name, names=names, restraints=restr, resolution=res)
-    mv.write_pdb(job.out("fitted.pdb"), refined, restraints=restr)
+    mv.write_pdb(job.out("fitted.pdb"), refined, restraints=restr, log=log)
     with open(job.out("refinement.json"), "w", encoding="utf-8") as f:
         json.dump(mv._jsonable(dict(history=r["history"], start=r["summary"]["start"], final=r["summary"]["final"])), f)
     sr = r["summary"]
@@ -2479,15 +3401,22 @@ def _run_refine_model(project: Project, job, log=print, ligand_restraints=None) 
     summ = dict(model=pathmap.rel(path, project.root) if str(path).startswith(str(project.root)) else path,
                 map=pathmap.rel(src, project.root) if str(src).startswith(str(project.root)) else src,
                 atoms=sr["atoms"], riding_hydrogens=sr["riding_hydrogens"], residues=sr["residues"], links=sr["links"],
-                self_restrained=sr["self_restrained"], map_weight=sr["map_weight"], refine_seconds=sr["seconds"],
+                self_restrained=sr["self_restrained"], ccd_restrained=sr.get("ccd_restrained") or [],
+                map_weight=sr["map_weight"], refine_seconds=sr["seconds"],
                 start_geometry=sr["start"], final_geometry=fin, bond_rmsd=round(fin["bond_rmsd"], 4), angle_rmsd=round(fin["angle_rmsd"], 2),
                 rama_favoured_pct=round(fin["rama_favoured_pct"], 2), rama_outliers_pct=round(fin["rama_outliers_pct"], 2),
                 clash_score_riding=round(fin["contact_score_riding"], 2),
                 use_half=s.use_half, origin_a=[float(x) for x in tg["origin"]], apix=round(apix, 5), box=int(tg["map"].shape[0]),
                 restraints=sr.get("restraints", "geostd"), geometry_against="geostd")
-    for k in ("final_cdl", "peptide_flips", "b_bound", "b_max", "final_blur", "disulfides"):
+    for k in ("final_cdl", "peptide_flips", "b_bound", "b_spread", "b_max", "final_blur", "disulfides", "ncs"):
         if k in sr:
             summ[k] = sr[k]
+    stall = stall_warning(r.get("history"))            # (levels the optimiser could not move: refine_model's lv["stalled"])
+    if stall:
+        summ["stalled_levels"] = [float(h["res"]) for h in r["history"] if h.get("stalled")]
+        warnings.append(stall)
+    if renamed:
+        summ["atom_names_exchanged"] = dict(residues=len(renamed), listed=renamed[:50])
     if unparked is not None:                     # the other alternate conformers: written back / dropped / truncated
         summ["alternate_conformers"] = unparked
         if unparked.get("dropped"):
@@ -2498,24 +3427,48 @@ def _run_refine_model(project: Project, job, log=print, ligand_restraints=None) 
                         "weak or misplaced parts there add little to CC_mask - read Q and the per-residue scores")
     if sr["self_restrained"]:
         warnings.append(f"no library entry for {', '.join(str(x) for x in sr['self_restrained'])}: restrained to their input geometry")
+    payload = None
     if s.validate:
-        rep = mv.report(vol, refined, apix, tg["origin"], h1, h2, res, s.use_half, 3.0, s.q_scores, tg["localres"], tg["contour"], True,
-                        log=log, plddt=X.get("plddt"), all_atom=getattr(s, "all_atom", True))
-        rs_ = rep["summary"]
-        summ.update({k: v for k, v in rs_.items() if k not in summ and k != "seconds"})
-        warnings += [w for w in mv.warnings_for(rs_) if "Fit model" not in w]
-        payload = mv.write_report(project, job, rep, job.out("fitted.cif"), src, apix, tg["origin"], f"{job.name} - {os.path.basename(path)}")
-        mv.write_trace(job.out("model_trace.json"), refined, apix, tg["origin"], pathmap.rel(src, project.root) if str(src).startswith(str(project.root)) else src, rep)
+        # the model is written: a report that fails (out of memory on a fine map) leaves the job finished with the
+        # model, says which report failed and records it in the summary (validation_failed)
+        try:
+            rep = mv.report(vol, refined, apix, tg["origin"], h1, h2, res, s.use_half, 3.0, s.q_scores, tg["localres"], tg["contour"], True,
+                            log=log, plddt=X.get("plddt"), all_atom=getattr(s, "all_atom", True),
+                            ccd=mv.project_ccd(project, log))
+            rs_ = rep["summary"]
+            numbers = {k: v for k, v in rs_.items() if k not in summ and k != "seconds"}
+            said = [w for w in mv.warnings_for(rs_) if "Fit model" not in w]
+            payload = mv.write_report(project, job, rep, job.out("fitted.cif"), src, apix, tg["origin"], f"{job.name} - {os.path.basename(path)}")
+            summ.update(numbers)                # (the report's numbers once its files are written)
+            warnings += said
+        except Exception as e:                  # noqa: BLE001 - the refinement finished: its model stays
+            payload = None
+            _drop(job, REPORT_FILES)
+            _report_failed(summ, warnings, "report", e, "the refined model's validation report",
+                           "the model was written without it: run ModelValidate on it")
+        if payload is not None:
+            try:
+                mv.write_trace(job.out("model_trace.json"), refined, apix, tg["origin"], pathmap.rel(src, project.root) if str(src).startswith(str(project.root)) else src, rep)
+            except Exception as e:              # noqa: BLE001 - the model and its report are written
+                _drop(job, ("model_trace.json",))
+                _report_failed(summ, warnings, "trace", e, "the model trace of the refined model",
+                               "the model and its report were written without it")
+    if payload is not None:
         # the input model scored the same way: input and refined side by side (the page's Numbers, the job list's line);
         # a job of edits whose model is its input unchanged (Exemplar's scored model) reuses the report it just made
         same = as_given and _unchanged(X["model"], refined)
-        got = write_input_report(project, X, s, mv._jsonable(payload), sr["start"], fin, job.out, log=log,
-                                 same=mv._jsonable(payload) if same else None)
-        summ.update(input=got["input"], improvement=got["improvement"])
+        try:
+            got = write_input_report(project, X, s, mv._jsonable(payload), sr["start"], fin, job.out, log=log,
+                                     same=mv._jsonable(payload) if same else None)
+            summ.update(input=got["input"], improvement=got["improvement"])
+        except Exception as e:                  # noqa: BLE001 - the refined model and its report are written
+            _drop(job, INPUT_FILES)             # (no partial file for prior_report or the page to read)
+            _report_failed(summ, warnings, "input_report", e, "the input model's report",
+                           "the refined model and its report were written without the comparison")
     else:
         summ["rotamer_outliers_pct"] = round(fin["rotamer_outliers_pct"], 2)
     if r.get("prior_rows") is not None:
-        summ["prior"] = prior_report(job, r, mv._jsonable(payload) if s.validate else None, log=log)
+        summ["prior"] = prior_report(job, r, mv._jsonable(payload) if payload is not None else None, log=log)
     if X.get("plddt_b"):
         summ["predicted_b"] = X["plddt_b"]
     if X.get("chain_support"):
@@ -2608,13 +3561,25 @@ def side_chain_stage(project: Project, job: Job, s: RefineModelSettings, X: dict
     names = sc.identities(refined, s.side_chain_sequence, smp)
     if names:
         log(f"[sidechains] {len(names)} residues named by the sequence (UNK / poly-Ala)")
-    if s.use_half:
+    if getattr(s, "finalize", False):
+        from . import modelfinalize as mfin
+        fo = mfin.finalize(refined, X["vol"], X["apix"], tg["origin"], X["res"], X["h1"], X["h2"], localres=tg["localres"],
+                           sequence=s.side_chain_sequence, sample=smp, map_weight=r["summary"].get("map_weight") or 30.0,
+                           max_res=s.side_chain_max_res_a, use_half=int(s.use_half or 0), cdl=getattr(s, "cdl", False),
+                           log=log)
+        out = dict(model=fo["model"], table=fo["side_table"] or [], summary=dict(fo["side_chains"] or {}))
+        out["summary"]["finalize"] = fo["summary"]
+        mfin.write_csv(job.out("finalize.csv"), fo["table"])
+        with open(job.out("finalize.json"), "w", encoding="utf-8") as f:
+            json.dump(mv._jsonable(dict(summary=fo["summary"], residues=fo["table"], before=fo["before"], after=fo["after"])), f)
+    elif s.use_half:
         # refined against one half map: the other must stay free (the report's FSC_free) - built, tested and polished
         # on the work half alone, in-sample
         work = X["h1"] if s.use_half == 1 else X["h2"]
         out = sc.build_side_chains(refined, work, X["apix"], tg["origin"], X["res"], localres=tg["localres"],
                                    map_weight=r["summary"].get("map_weight") or 30.0, names=names, log=log,
-                                   rule=dict(max_res=s.side_chain_max_res_a), cdl=getattr(s, "cdl", False))
+                                   rule=dict(max_res=s.side_chain_max_res_a), cdl=getattr(s, "cdl", False),
+                                   in_sample=f"half map {s.use_half} alone, the other kept free for the report")
         out["summary"]["test"] = f"half map {s.use_half} (the refinement's; the other half kept free)"
     else:
         out = sc.build_side_chains(refined, X["vol"], X["apix"], tg["origin"], X["res"], X["h1"], X["h2"],
@@ -2623,16 +3588,35 @@ def side_chain_stage(project: Project, job: Job, s: RefineModelSettings, X: dict
                                    rule=dict(max_res=s.side_chain_max_res_a), cdl=getattr(s, "cdl", False))
     m = out["model"]
     dev = mv._dev()
-    T = rs.build(m)
+    T = rs.build(m, disulfides=getattr(s, "disulfides", "auto") or "auto")   # (the job's setting, as refine_model ran)
     if s.adp:
+        adp_rep = {}
         target = X["vol"] if not s.use_half else (X["h1"] if s.use_half == 1 else X["h2"])
         b_max = getattr(s, "b_max", B_MAX)
-        Bs = refine_adp(T, np.asarray(T.x0, np.float64), target, X["apix"], tg["origin"], dev, res=X["res"], log=log, b_max=b_max)
+        Bs = refine_adp(T, np.asarray(T.x0, np.float64), target, X["apix"], tg["origin"], dev, res=X["res"], log=log, b_max=b_max, atom=getattr(s, "adp_atom", None),
+                       opts=adp_opts_of(s), report=adp_rep)
+        st = r.get("symmetry_tie")
+        if st is not None:                       # strict symmetry: the copies' B (refine_model ran adp off)
+            same = len(Bs) == len(st["atoms"][0]) and all(np.array_equal(np.asarray(a).astype(str)[:T.n], b) for a, b in
+                                                           zip((T.model.chain, T.model.resseq, T.model.name), st["atoms"]))
+            if same:                             # the atoms the copies were tied with (no side chain built): one B, as
+                from . import ncsrestraints as nr   # refine_model gives them
+                fitted = nr.b_spread(st["groups"], np.asarray(Bs, np.float64), st["tied"])
+                Bs = st["tie"].share(np.asarray(Bs, np.float64))
+                adp_rep = adp_report(T, Bs)      # (the B written, as refine_model reports it)
+                if isinstance(r["summary"].get("ncs"), dict):
+                    r["summary"]["ncs"]["b_copies"] = dict(fitted=fitted, shared=nr.b_spread(st["groups"], Bs, st["tied"]))
+            else:
+                log("[refine] the model's atoms changed after the copies were tied (side chains built, or alternate conformers "
+                    "written back), so each copy has its own B here; turn build_side_chains off to keep the copies identical "
+                    "and give them one B.")
         m.b = np.asarray(Bs, np.float32)
         r["summary"]["b_bound"] = b_bound(T, np.asarray(Bs), b_max, log=log)   # the B the job writes (refine_model ran adp off)
+        r["summary"]["b_spread"] = adp_rep
     r["summary"].update(final=validate_fast(rated(rs.Tensors(T, dev), T.x0), torch.as_tensor(T.x0, device=dev)), atoms=int(T.n),
                         riding_hydrogens=int(T.n_h))
-    sc.write_csv(job.out("side_chains.csv"), out["table"])
+    if out["table"]:
+        sc.write_csv(job.out("side_chains.csv"), out["table"])
     with open(job.out("side_chains.json"), "w", encoding="utf-8") as f:
         json.dump(mv._jsonable(dict(summary=out["summary"], residues=out["table"])), f)
     summ = dict(out["summary"])
@@ -2699,12 +3683,13 @@ def edited_result(project: Project, job: Job, s: RefineModelSettings, source, lo
     log(f"[refine] edited model from {edited['edited_from']}: {edited['edits']} edits, {edited['atoms_moved']} atoms moved "
         f"(at most {edited['moved_max_a']} A), {edited['atoms_added']} added, {edited['atoms_removed']} removed; not refined")
     m.ss = list(T.ss)
+    disulfides = ss_summary(T, m, T.x0)        # (the topology's atoms: before the other conformers are back among them)
     if parked_e is not None:
         m = mv.unpark(m, parked_e)
         m.ss = list(T.ss)
     summ = dict(atoms=int(T.n), riding_hydrogens=int(T.n_h), residues=len(T.res_name), links=T.links,
                 self_restrained=sorted(set(T.self_restrained)), dropped_input_hydrogens=0, start=start, final=final,
-                disulfides=ss_summary(T, m, np.asarray(m.xyz, np.float64)),
+                disulfides=disulfides,
                 map_weight=w, seconds_coordinates=0.0, seconds=round(time.perf_counter() - t0, 1), edited=edited)
     return dict(model=m, summary=summ, history=[], topology=T)
 
@@ -2750,7 +3735,10 @@ def spec():
                    "PDB entries), nucleic acids, glycans and their links, Top8000 Ramachandran and rotamers, riding hydrogens in the contacts, blur cascade, "
                    "whole-model map weight, one bounded B per residue; then the model-vs-map report", RefineModelSettings,
                    (Input("map", (), optional=True, kind="map", doc="the map the model is refined against (or map_path)"),
-                    Input("model_job", MODEL_JOBS, optional=True, require=("model",), doc="a job holding the model (a fit); or the model setting")),
+                    Input("model_job", MODEL_JOBS, optional=True, require=("model",), doc="a job holding the model (a fit); or the model setting"),
+                    Input("ligand_job", ("LigandRestraints",), optional=True, many=True, exact=True,
+                          doc="Ligand restraints jobs: their dictionaries restrain the model's ligands of the same code "
+                              "(in place of the library's entry of that code, if any)")),
                    refine_model_job, run_refine_model, key=key,
                    figures=("model_fsc.png", "residue_scores.png", "ramachandran.png"), holds=("model",))
 

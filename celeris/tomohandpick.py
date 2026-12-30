@@ -758,7 +758,7 @@ def _finish(project: Project, job, log=print) -> dict:
     from scipy.spatial import cKDTree
     from .tomo_filament import filament_halves
     from .tomo_io import TiltSeriesSet
-    from .tomo_pick import PICK_COLUMNS, picks_table, save_picks
+    from .tomo_pick import PICK_COLUMNS, picks_table, relion_warn, save_picks
     job = project.job(job)
     _ensure_spheres(project, job)
     if not job.params.get("confirmed"):
@@ -848,7 +848,7 @@ def _finish(project: Project, job, log=print) -> dict:
     if picks == 0:
         raise ValueError(f"{job.name}: nothing to write - no model has particles and no candidate "
                          "is kept")
-    save_picks(project, job, src, tables, extra=EXTRA)
+    relion_notes = save_picks(project, job, src, tables, extra=EXTRA)
     n_cand, cand_kept, cand_rej = n_cand + sph_n, cand_kept + sph_kept, cand_rej + sph_rej
     summ = dict(picks=picks, models=kinds, outside=outside, too_close=near, candidates=n_cand,
                 candidates_kept=cand_kept, candidates_rejected=cand_rej,
@@ -864,6 +864,7 @@ def _finish(project: Project, job, log=print) -> dict:
            if n_cand else "")
         + (f"; {outside:,} samples outside the tomograms" if outside else "")
         + (f"; {near:,} closer than {s.min_distance_a:g} Å to an earlier model's" if near else ""))
+    relion_warn(job, relion_notes, summ, log)
     project.set_status(job, "finished", summ)
     return summ
 

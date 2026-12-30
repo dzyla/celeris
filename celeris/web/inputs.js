@@ -224,6 +224,15 @@ function wireSel(t, i, fixed) {
 function eachValue(t) {
   return t.inputs.some(i => { const el = $('#in_' + i.name); return !!(el && el.dataset.each === '1' && joined(i, el.value)); });
 }
+// the settings a new job is sent with: with one job per class / input, a symmetry not given (typed, chosen, copied
+// with the job, a preset's: dataset.given) is left out, so each job takes its own input refinement's (jobeach.plan,
+// jobinputs.with_input_symmetry), as the API and MCP do; the field shows one value for all of them
+function formSettingsToSend(t, settings) {
+  const f = $('#f_sym');
+  if (!('sym' in settings) || !f || f.dataset.given || !eachValue(t)) return settings;
+  const {sym, ...rest} = settings;
+  return rest;
+}
 function setInput(t, i, ref) {
   const el = $('#in_' + i.name);
   el.value = ref;
@@ -712,8 +721,11 @@ function modelChoosers(t) {
 
 // ---------------------------------------------------------------------------------------------- wiring a form
 // the selects of poses and plain job inputs list jobs by type: prune them to the jobs the input takes (the server's
-// candidates = jobinputs.input_refusal, make's own rule), so what the form offers is what can be made
-function pruneSelects(t) {
+// candidates = jobinputs.input_refusal, make's own rule), so what the form offers is what can be made. A job the form
+// was opened with (a copy's or an edit's input, params) that the input cannot take is not replaced by the next job in
+// the list: nothing is chosen, and the select says so (a TomoExtract copied from a Select it refuses took the TomoPick
+// behind it, every particle, unseen)
+function pruneSelects(t, params = {}) {
   t.inputs.filter(i => !chosenByCards(i)).forEach(i => {
     const el = $('#in_' + i.name);
     if (!el || el.tagName !== 'SELECT') return;
@@ -723,6 +735,12 @@ function pruneSelects(t) {
       [...el.querySelectorAll('option')].forEach(o => { if (o.value && o.value !== 'none' && !ok.has(o.value)) o.remove(); });
       el.querySelectorAll('optgroup').forEach(g => { if (!g.querySelector('option')) g.remove(); });
       if (!el.querySelector('option')) el.innerHTML = '<option value="">no such job yet</option>';
+      const given = params[i.name] != null && was !== '' && +String(params[i.name]).split(':')[0] === +String(was).split(':')[0];
+      const keeps = typeof liveStream !== 'undefined' && liveStream;   // (a running Live stream's Save keeps its inputs)
+      if (was && el.value !== was && given && i.kind !== 'poses' && !keeps) {   // (poses: '' is "from the particles job")
+        el.insertAdjacentHTML('afterbegin', `<option value="" data-refused="1" data-ref="${esc(was)}">${esc(refTitle(was))} cannot be used here: choose another job</option>`);
+        el.value = '';
+      }
       if (el.value !== was) el.dispatchEvent(new Event('change', {bubbles: true}));
     });
   });
@@ -771,7 +789,7 @@ function wireInputs(t, params, edit, fixed) {
     fb.addEventListener('input', clearCard); fb.addEventListener('change', clearCard);
     el.addEventListener('change', () => { if (el.value && pairFilled(fb)) { fb.value = fb.tagName === 'SELECT' ? '0' : ''; fb.dispatchEvent(new Event('input', {bubbles: true})); } });
   });
-  if (!fixed) pruneSelects(t);
+  if (!fixed) pruneSelects(t, params || {});
   maskChoosers(t);
   modelChoosers(t);
   if (typeof templateChoosers === 'function') templateChoosers(t);   // templatepick.js: Pick's templates
@@ -821,6 +839,11 @@ function wireInputs(t, params, edit, fixed) {
   if ($('#f_start') && parts.some(i => i.join && i.kind === 'job')) $('#f_start').addEventListener('change', note);   // (InitialModel: classes or particles)
   if (!edit && !fixed) {
     t.inputs.forEach(i => { const el = $('#in_' + i.name); if (el) el.addEventListener('change', () => { contextSettings(t); symChip(t); }); });
+    const fsym = $('#f_sym');                // a symmetry the form was opened with (a copy, a suggestion's) or you set
+    if (fsym) {                              // is yours: the input refinement's never replaces it (contextSettings)
+      if (params && params.sym !== undefined) fsym.dataset.given = '1';
+      ['input', 'change'].forEach(ev => fsym.addEventListener(ev, e => { if (e.isTrusted) fsym.dataset.given = '1'; }));
+    }
     contextSettings(t); symChip(t);      // (the chip also when the context request fails: a form missing a required input)
     setTimeout(() => symChip(t), 1500);  // (and after the form's own hooks redraw its rows: LocalRefine's fulcrum, presets)
     ['resolution_a', 'map_path', 'source'].forEach(nm => { const el = $('#f_' + nm);
@@ -840,6 +863,8 @@ function wireInputs(t, params, edit, fixed) {
         const v = r.inputs[i.name], el = $('#in_' + i.name);
         if (v == null || !el || touched.has(i.name) || String(el.value) === String(v)) return;
         if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === String(v))) return;
+        if (el.tagName === 'SELECT' && el.selectedOptions[0] && el.selectedOptions[0].dataset.refused) return;   // (the
+        // job the form came with cannot be used: the user chooses another, prefill does not)
         if (FILE_PAIRS.some(([a, b]) => a === i.name && $('#f_' + b) && String($('#f_' + b).value || '').trim())) return;   // its file is given
         el.value = String(v); moved = true;
         if (chosenByCards(i) && !i.many) {
@@ -850,6 +875,7 @@ function wireInputs(t, params, edit, fixed) {
       });
       refreshRequirements(t);
       note();
+      if (moved) { contextSettings(t); symChip(t); }   // (inputs set here fire no change: their context again)
       if (moved && $('#fnote') && !$('#fnote').dataset.pre) { $('#fnote').dataset.pre = 1; }
     }).catch(() => note());
   } else note();
@@ -863,15 +889,18 @@ async function contextSettings(t) {
   try { r = await api('/api/project/context', {type: t.type, inputs: ins}); } catch (e) { return; }
   if (n !== ctxSeq) return;
   const set = (r && r.settings) || {}, done = [], why = (r && r.why) || {};
+  const hx = $('#f_helical_rise_a'), hxIn = $('#in_helix') || $('#f_helix');   // (a helical job: its own helical
+  if ((r && r.from_sym || []).includes('sym') && ((hx && String(hx.value).split(/[\s,;]+/).some(x => parseFloat(x) > 0))
+      || (hxIn && !['', '0', 'none'].includes(String(hxIn.value || '').trim())))) delete set.sym;   // parameters, no point group)
   t.settings.forEach(f => {
     const el = $('#f_' + f.name); if (!el) return;
     const cur = String(f.kind === 'bool' ? el.checked : el.value), was = el.dataset.ctx;
     const atDefault = was !== undefined ? cur === was : cur === String(f.default ?? '') || (cur === '' && !f.default);   // (Pick's size shows 0 as empty)
-    if (f.name in set && atDefault) {
+    if (f.name in set && atDefault && !(f.name === 'sym' && el.dataset.given)) {   // (a symmetry of yours stays)
       if (typeof presetSetField === 'function') presetSetField(t.type, f, set[f.name]);
       if (why[f.name] && why[f.name] !== 'stain') el.dispatchEvent(new Event('input', {bubbles: true}));   // (Extract's box, Pick's note redraw)
       el.dataset.ctx = String(f.kind === 'bool' ? el.checked : el.value); done.push(f.name);
-    } else if (!(f.name in set) && was !== undefined && cur === was) {    // other inputs: back to the default
+    } else if (!(f.name in set) && was !== undefined && cur === was && !(f.name === 'sym' && el.dataset.given)) {   // other inputs: back to the default
       if (typeof presetSetField === 'function') presetSetField(t.type, f, f.default);
       delete el.dataset.ctx;
       const row = el.closest('.fr'); if (row) row.classList.remove('ctxchg');
@@ -879,8 +908,10 @@ async function contextSettings(t) {
   });
   const fromEmp = (r && r.from_empiar) || [], fromHx = (r && r.from_helix) || [];   // (empiar.form_defaults: values EMPIAR / EMDB state, to check; a helix input's chosen symmetry)
   const fromJob = (r && r.from_job) || [];           // (ctfrefit.form_defaults: a CTF refit starts from its source's)
+  const fromSym = (r && r.from_sym) || [];           // (jobinputs.input_symmetry: the refinement's own symmetry)
   done.forEach(nm => { const row = $('#f_' + nm) && $('#f_' + nm).closest('.fr');
     if (row && fromJob.includes(nm)) { row.title = 'as in ' + why[nm]; return; }   // (not marked: the source's values)
+    if (row && fromSym.includes(nm)) { row.title = why[nm]; return; }              // (said beside the field: symChip)
     if (row) { row.classList.add('ctxchg'); row.classList.toggle('smpctx', !!why[nm] && why[nm] !== 'stain' && !fromEmp.includes(nm) && !fromHx.includes(nm));
       row.classList.toggle('empctx', fromEmp.includes(nm)); row.classList.toggle('hxctx', fromHx.includes(nm));
       if (fromEmp.includes(nm) || fromHx.includes(nm)) row.title = 'from ' + why[nm]; } });   // (label tag: stain / sample / EMPIAR)
@@ -894,22 +925,23 @@ async function contextSettings(t) {
   // stain.defaults and the project's sample (sample.form_defaults: the particle size) each name what they set
   const lab = nm => (t.settings.find(f => f.name === nm) || {}).label || nm;
   const stain = done.filter(nm => (why[nm] || 'stain') === 'stain'), emp = done.filter(nm => fromEmp.includes(nm)),
-    job = done.filter(nm => fromJob.includes(nm)),
-    smp = done.filter(nm => why[nm] && why[nm] !== 'stain' && !emp.includes(nm) && !fromHx.includes(nm) && !job.includes(nm));
+    job = done.filter(nm => fromJob.includes(nm)), symd = done.filter(nm => fromSym.includes(nm)),
+    smp = done.filter(nm => why[nm] && why[nm] !== 'stain' && !emp.includes(nm) && !fromHx.includes(nm) && !job.includes(nm) && !symd.includes(nm));
+  if (box && !done.some(nm => !symd.includes(nm))) { box.textContent = ''; ctxLast = {type: t.type, t, r}; symChip(t); resolutionMark(t); return; }
   if (box) box.textContent = [stain.length ? `Negative-stain defaults from ${r.source}: ${stain.map(lab).join(', ')}.` : '',
     smp.length ? `From the sample (${r.sample_source || 'Project > Sample'}): ${smp.map(nm => `${lab(nm)} = ${why[nm]}`).join(', ')}.` : '',
     fromHx.length ? `From ${r.helix_source} (the symmetry chosen there): ${fromHx.map(nm => `${lab(nm)} ${set[nm]}`).join(', ')}; the twist's sign (the hand) may be changed.` : '',
     emp.length ? `From ${r.empiar_source}, as the depositors state them - check them against the paper: ` + [...new Set(emp.map(nm => why[nm]))].map(src =>
       `${emp.filter(nm => why[nm] === src).map(nm => nm === 'gain' ? lab(nm) : `${lab(nm)} ${(r.settings || {})[nm]}`).join(', ')} (${src})`).join('; ') + '.' : '',
     job.length ? `The CTF settings ${r.job_source} ran with: change the ones to fit differently (motion correction is kept, no movie is read).` : '']
-    .filter(Boolean).join(' ') + (done.length > job.length ? ' (marked; change them as you like)' : '');
+    .filter(Boolean).join(' ') + (done.length > job.length + symd.length ? ' (marked; change them as you like)' : '');
   ctxLast = {type: t.type, t, r};
   symChip(t);
   resolutionMark(t);
 }
-// The symmetry the chosen input job ran in, as a chip beside the form's Symmetry field: "059 was refined in O · use O".
-// The user's own earlier choice, shown and nothing more: the field keeps its value until the chip is clicked (symmetry
-// is never detected or filled in by Celeris). From the poses job (an empty poses select: the particles job), else the
+// The symmetry the chosen input job ran in, beside the form's Symmetry field. A new job starts with it (the context's
+// from_sym, jobinputs.input_symmetry: "from job 059"); a value you set stays, and an input changed
+// after that offers its job's as a chip: "059 was refined in O · use O" (the user's own earlier choice, never detected). From the poses job (an empty poses select: the particles job), else the
 // particles, reference or map input; a selection of a refinement (Select of Class3D, a ParticleSets) leads to the job it
 // came from (up to 4 steps through jobs that hold poses or a map).
 const SYM_INPUTS = ['poses', 'particles', 'reference', 'reference_map', 'map', 'consensus'];
@@ -918,6 +950,7 @@ const SYM_VERB = {Refine3D: 'was refined in', LocalRefine: 'was refined in', Het
 function symSource(ref) {
   let x = ref ? jobOf(ref) : null;
   for (let k = 0; x && k < 4; k++) {
+    if (x.type === 'SymExpand') return {stop: true};   // (its group is the expansion's: the expanded poses are C1)
     const sym = String(((x.summary || {}).sym) || '').trim();
     if (sym) return {x, sym};
     const holds = (types[x.type] || {}).holds || [];
@@ -939,15 +972,29 @@ function symChip(t) {
     src = symSource(refOf(n));
     if (src) break;
   }
+  if (src && src.stop) src = null;               // (expanded poses: no group to offer, not even a reference's)
   const same = src && src.sym.toUpperCase() === String(f.value || '').trim().toUpperCase();
+  const r = ctxLast && ctxLast.t === t ? ctxLast.r || {} : {};
+  const val = String(f.value || '').trim().toUpperCase();
+  const filled = (r.from_sym || []).includes('sym') && !f.dataset.given && f.dataset.ctx !== undefined
+    && String(f.dataset.ctx).toUpperCase() === val && val === String((r.settings || {}).sym || '').toUpperCase();
+  if (filled) {                                  // (filled from the input refinement: said, nothing to click)
+    if (chip && chip.tagName === 'BUTTON') { chip.remove(); chip = null; }
+    if (!chip) { chip = document.createElement('span'); chip.id = 'symchip'; chip.className = 'muted symchip'; f.insertAdjacentElement('afterend', chip);
+      f.addEventListener('input', () => symChip(t)); }
+    chip.hidden = false; chip.onclick = null; delete chip.dataset.sym;
+    chip.textContent = `from job ${r.sym_source}`; chip.title = (r.why || {}).sym || '';
+    return;
+  }
   if (!src || same) { if (chip) chip.hidden = true; return; }
+  if (chip && chip.tagName !== 'BUTTON') { chip.remove(); chip = null; }
   if (!chip) {
     chip = document.createElement('button');
     chip.type = 'button'; chip.id = 'symchip'; chip.className = 'quiet symchip';
     f.insertAdjacentElement('afterend', chip);
     f.addEventListener('input', () => symChip(t));
     chip.onclick = () => {
-      f.value = chip.dataset.sym;
+      f.value = chip.dataset.sym; f.dataset.given = '1';   // (chosen: yours from now on)
       f.dispatchEvent(new Event('input', {bubbles: true})); f.dispatchEvent(new Event('change', {bubbles: true}));
       chip.hidden = true;
     };
@@ -1032,10 +1079,12 @@ function inputValues(t, settings) {
 
 // ---------------------------------------------------------------------------------------------- next steps
 const suggestCache = new Map();
-async function suggestionsFor(job) {
+// limit: how many the server sends (its default 6; the job page asks for more: its short menu is picked from them by
+// each row's `menu` place, jobrules.COMMON_NEXT)
+async function suggestionsFor(job, limit = 6) {
   if (!Object.keys(types).length) await loadTypes();         // (the home page may be drawn before the job types)
-  const k = PROJECT + '|' + job.name + '|' + job.status + '|' + (job.updated || '');
-  if (!suggestCache.has(k)) suggestCache.set(k, api('/api/project/suggest?job=' + encodeURIComponent(job.name)).catch(() => { suggestCache.delete(k); return []; }));
+  const k = PROJECT + '|' + job.name + '|' + job.status + '|' + (job.updated || '') + '|' + limit;
+  if (!suggestCache.has(k)) suggestCache.set(k, api('/api/project/suggest?job=' + encodeURIComponent(job.name) + (limit !== 6 ? '&limit=' + limit : '')).catch(() => { suggestCache.delete(k); return []; }));
   return suggestCache.get(k);
 }
 function suggestionCards(sug) {
@@ -1053,6 +1102,7 @@ function openSuggestion(s, from) {                   // (a suggestion with a tit
   if (s.type === 'workflow') return CelerisWorkflows.applyPage(s.workflow, {inputs: s.inputs, settings: s.settings});
   const own = {...(s.settings || {})};
   if (s.preset) (s.preset_keys || []).forEach(k => { delete own[k]; });
+  (s.auto_keys || []).forEach(k => { delete own[k]; });   // (filled from the inputs: the form's context does it again)
   jobForm(s.type, {...own, ...(s.inputs || {}), __from: from.id, ...(s.title ? {__title: s.title, __why: s.why} : {}),
                    ...(s.preset ? {__preset: s.preset, __preset_own: own} : {})});
 }

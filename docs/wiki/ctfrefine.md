@@ -10,8 +10,7 @@ Now that a good map exists, the program knows what each particle should look lik
 every particle until picture and map match best. In the same way it can detect small faults of the microscope, such as
 a beam that was not perfectly straight. A fault is corrected only when particles left out of its fit confirm it, and
 each particle's focus is pulled toward its micrograph's value as far as it is poorly measured, so the step can be tried
-after a refinement at any resolution (on MAVS filaments, EMPIAR-10031, a refinement at 4.38 Å reached 4.14 Å after
-it). It is followed by another refinement with the corrected values.
+after a refinement at any resolution. It is followed by another refinement with the corrected values.
 
 ## The problem
 
@@ -85,7 +84,15 @@ $$\phi_{even} = e_3 u^4 + u^4 (e_4 \cos 2\theta + e_5 \sin 2\theta) + u^4 (e_6 \
 
 The $u^3 \cos\theta$, $u^3 \sin\theta$ pair is the coma of a beam tilt $\tau$, whose phase is
 $2\pi C_s \lambda^2 s^2 (s \cdot \tau)$ with $\tau$ in radians, $C_s$ and $\lambda$ in Å; the tilt reported in mrad is
-therefore $\tau_x = 1000\, o_2 / (2\pi C_s \lambda^2 s_{max}^3)$. At $C_s = 0$ there is no coma and no tilt to
+therefore $\tau_x = 1000\, o_2 / (2\pi C_s \lambda^2 s_{max}^3)$. RELION's `rlnBeamTiltX` / `rlnBeamTiltY` for the
+same images have the opposite sign: the export writes $-\tau$, the import reads $-$`rlnBeamTiltX`, and a beam tilt given
+with a RELION file appears in the tables of this job with the sign changed. On 5,678 particles of EMPIAR-10204 from 24 micrographs, this job found
+a beam tilt of 0.061 mrad and a magnification anisotropy of 0.358 % (held-out $z$ 14.7), and RELION 5.0.1's
+CtfRefine on the same particles 0.108 mrad and 0.42 %; after the correction, Refine3D reached 2.86 Å against 2.90 Å,
+with a map-model FSC 0.5 against PDB 6CVM of 2.841 against 2.966 Å
+([record](https://github.com/dzyla/celeris/blob/main/records/data/tierc-r52-optics.json)). The two estimators
+weight the frequencies differently (this job each pixel by its noise, RELION by the FSC), so a tilt of this size is
+not determined to better than a fraction of a milliradian by such data. At $C_s = 0$ there is no coma and no tilt to
 report. The $\cos 3\theta$ pair is trefoil; $e_3$ is a $C_s$ error, the $\cos 2\theta$ pair
 fourth-order astigmatism and the $\cos 4\theta$ pair tetrafoil. Terms in $u$ (a shift) and $u^2$ (defocus and
 astigmatism) are fitted as nuisances and never applied. The odd terms are fitted per **exposure group**, because beam
@@ -99,9 +106,20 @@ $$z = \frac{\bar{\delta}}{\mathrm{SE}(\bar{\delta})}$$
 
 with the standard error clustered by micrograph (the particles of one micrograph share its ice and its defocus error).
 By default $z$ is read as Student's $t$ on (micrographs − 1) degrees of freedom, and the optics are applied when its
-one-sided p value is at most that of a normal $z$ of `optics_min_z` (3, p = 0.00135). A fit to noise scores worse on
-held-out particles: on simulated particles without aberrations, $z$ ranged from −5.2 to +0.2 in 27 fits, while the
-in-sample score rose by 0.002 to 0.03 %.
+one-sided p value is at most that of a normal $z$ of `optics_min_z` (3, p = 0.00135). A fit to noise does not pass on
+held-out particles: on simulated particles without aberrations the in-sample score still rises, while $z$ stays below 3
+and the optics are not applied (measured by tests/test_optics_heldout.py::test_noise_fit_is_not_applied).
+
+**Coarse fit bands.** A fitted term of radial order $n$ (3 for beam tilt and trefoil, 5 with `odd_zernike` 5, 4 or 6
+for the even families, 2 for the magnification, whose CTF error is the defocus term times twice the anisotropy) is
+fitted up to the band's fine end $d_{hi}$ and applied at every finer resolution, where its phase and the error of its
+fit grow as $(d_{hi} / d)^n$. The optics act at high resolution: at 300 kV and Cs 2.7 mm a beam tilt of 0.1-1 mrad
+shifts the phase by 0.24-2.4 rad at 3 Å and by 27 times less at 9 Å. When $(d_{hi} / d_0)^n$, with $d_0$ = 3 Å, exceeds 27 for any family
+that would be applied, the fit is reported and not applied, whatever the held-out test says: beam tilt and trefoil need
+a band that ends at 9 Å or finer, the magnification 15.5 Å. On a held-out data set whose starting map reached 12.9 Å
+(case H5 of the [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/ctfrefine-vs-others.md)), a fit
+in the band 20-12.9 Å passed the held-out test at $z$ 15.8, and the applied correction took the map-model FSC at
+3.7-3.2 Å from 0.072 to 0.000; such a fit is refused (the summary's `optics.band_guard` says why).
 
 **The Ewald sphere.** A projection is the central plane of the map's spectrum only for a thin specimen; the curved
 Ewald sphere and the sign of its curvature are explained on [[reconstruct]]. With `ewald` +1 or −1 every fit here
@@ -116,21 +134,16 @@ subtract from the reconstruction instead of adding to it (Figure 1).
 
 {{figure ctfrefine-defocus-error "A defocus error of 100 Å at 300 kV (Cs 2.7 mm, amplitude contrast 0.1). Top: the CTF at 1.00 µm and at 1.01 µm defocus, from `celeris.engine.ctf_2d`; the rings drift apart with resolution. Bottom: the phase error $\pi \lambda \Delta f s^2$, 0.17 rad at 6 Å and 0.69 rad at 3 Å."}}
 
-Measured on public data (CtfRefine with optics after a Refine3D, then Refine3D again): beta-galactosidase (EMPIAR-10204)
-passed the held-out test at $z$ 14 and refined from 2.97 to 2.90 Å; HCN1 (EMPIAR-10081) passed at $z$ 20 and CB1-Gi
-(EMPIAR-10288) at $z$ 14. A second round on the same particles raised the in-sample fit by less than 0.1 % on all three.
-
 **Is the per-particle defocus real?** If the particles' own defocus differs from the plane, both halves of the band see
 it, so the split-band correlation over particles
 
 $$r = \mathrm{corr}_i\left(a_i - \mathrm{plane}_i,\; b_i - \mathrm{plane}_i\right)$$
 
 of the offsets $a_i$, $b_i$ fitted on the two ring sets is positive; if the scatter about the plane is noise, $r$ is
-near 0. Simulated particles without any per-particle spread, at noise 10 times the signal, read $r$ = −0.01. Beside
+near 0. Simulated particles without any per-particle spread, at noise 10 times the signal, read $r$ near 0 (below 0.1 in
+absolute value; measured by tests/test_ctf_local.py::test_defocus_verdict_without_a_particle_spread). Beside
 $r$ the job reports the micrographs' change (rms of their median offsets) against its own standard error, and the mean
-score gain of the applied offsets over none. On beta-galactosidase (EMPIAR-10204, 4,277 particles) a first CtfRefine
-moved the micrographs by 30 Å rms (error 3 Å) with a score gain of $1.3 \times 10^{-3}$; after it and a Polish, a
-second round moved them by 8 Å rms with $1.1 \times 10^{-4}$.
+score gain of the applied offsets over none.
 
 ## The algorithm
 
@@ -155,7 +168,7 @@ second round moved them by 8 Å rms with $1.1 \times 10^{-4}$.
    when it gains over flat, the other sign loses against flat, and the two signs are at least 3 standard errors of the
    band-mean FSC apart (a sign chosen at random gains nothing on average, so the difference between the signs is the
    test). Refine3D and Reconstruct with `ewald` auto use the stored sign.
-8. Local terms (`astigmatism`, `phase_shift`, `bfactor`; off by default): per micrograph, the CTF phase and envelope get
+8. Local terms (`astigmatism`, `phase_shift` and `bfactor`; only `bfactor` is on by default): per micrograph, the CTF phase and envelope get
    $\pi \lambda s^2 (\Delta D + a_1 \cos 2\phi + a_2 \sin 2\phi) + p$ and $e^{-B s^2 / 4}$, fitted by
    Levenberg-Marquardt steps on the profiled likelihood of the micrograph's particles. Each family is fitted on one half
    set of every micrograph and scored on the other, both ways, and applied when the held-out gain per micrograph passes
@@ -210,12 +223,12 @@ The composition of corrections down a chain of CtfRefine jobs, and the image cor
 | `step_a` | 25 | The coarse grid step (Å); a fine grid of step/10 and a parabola follow. |
 | `res_lo_a` | 20 | The fit band starts at this resolution (Å). |
 | `res_hi_a` | 0 | The fit band ends here (Å); 0 = the refinement's resolution (sphere-masked FSC 0.143). |
-| `shrink` | on | Pull each offset toward its micrograph's plane by how well it is measured. Without it, offsets of INX-6 (EMPIAR-10291) scattered 174 Å about their planes and the refined map lost 0.04 Å (3.61 to 3.65 Å). |
+| `shrink` | on | Pull each offset toward its micrograph's plane by how well it is measured. Without it, offsets far from the plane that are poorly measured are kept as fitted. |
 | `plane` | off | Use the plane alone, for few or small particles per micrograph. |
 | `fit_tilt` | on | Fit beam tilt (axial coma) per exposure group. |
 | `fit_trefoil` | on | Fit trefoil per exposure group. |
 | `fit_mag` | on | Fit the anisotropic magnification. |
-| `fit_spherical` | off | Fit a spherical aberration error. Off because it was measured on one data set only: the three even families together refined beta-galactosidase (EMPIAR-10204) from 2.917 to 2.905 Å. |
+| `fit_spherical` | off | Fit a spherical aberration error. |
 | `fit_astig4` | off | Fit fourth-order astigmatism. |
 | `fit_tetrafoil` | off | Fit tetrafoil. |
 | `odd_zernike` | 3 | Highest radial order of the odd terms: 3 = coma and trefoil; 5 adds the fifth-order terms (RELION's maximum Zernike order). |
@@ -224,31 +237,32 @@ The composition of corrections down a chain of CtfRefine jobs, and the image cor
 | `optics_min_z` | 3 | The least held-out gain, in standard errors. |
 | `optics_heldout_test` | t | How that $z$ is read: t = Student's $t$ on (micrographs − 1) degrees of freedom; normal = against the normal distribution, which with few micrographs passes noise more often than its nominal rate. |
 | `optics_min_gain_pct` | 0.1 | The in-sample gain (%) that `optics_apply` threshold requires. |
-| `optics_images` | on_the_fly | on_the_fly: nothing written, jobs downstream correct the images as they load them; stacks: corrected images written (beta-galactosidase, 5,143 particles: the same map, 2.915 against 2.917 Å, and 2.08 GB written). |
+| `optics_images` | on_the_fly | on_the_fly: nothing written, jobs downstream correct the images as they load them; stacks: corrected images written. |
 | `exposure_groups` | 0 | 0 = exposure groups from the movies' beam and image shifts (EPU .xml, SerialEM .mdoc); N = N groups by k-means of the shifts. |
-| `groups_from` | auto | Where the exposure groups come from: the particles' own optics groups, else their Import job's groups, else the beam shifts; or only one of particles / import / epu_name / beam_shift; one = a single group. |
+| `groups_from` | auto | Where the exposure groups come from: the particles' own optics groups, else their Import job's groups, else the EPU file names, else the beam shifts (`exposure_groups` above 0: that many clusters of the beam shifts directly); or only one of particles / import / epu_name / beam_shift; one = a single group. |
 | `given_tilt` | start | A beam tilt given with the particles: start = the odd fit starts from it; apply = applied as given; ignore. |
 | `optics_particles` | 20000 | Particles used for the optics fits, drawn at random. |
 | `reset_tilt`, `reset_trefoil`, `reset_spherical`, `reset_astig4`, `reset_tetrafoil`, `reset_mag` | off | Drop that family of earlier corrections (earlier CtfRefine jobs, an import's RELION optics) before fitting, here and downstream; images whose stacks carry it are corrected back first. |
 | `ewald_check` | on | Reconstruct flat, +1 and −1 at the refinement's poses and store the Ewald sphere sign that passes the test (ewald_fsc.png). |
-| `ewald` | off | The fits' image model: off = flat; +1 / −1 = the two signs of the Ewald sphere; auto = the refinement's sign, else a stored check's, else this job's own check before the fits. Off by default: on beta-galactosidase, fitting on the sphere gained 0.001 in map-model FSC over a flat fit reconstructed with the same sign. |
+| `ewald` | off | The fits' image model: off = flat; +1 / −1 = the two signs of the Ewald sphere; auto = the refinement's sign, else a stored check's, else this job's own check before the fits. |
 | `astigmatism` | off | off / micrograph / particle: refine the astigmatism, each level behind its held-out test, into `defocus_u` / `defocus_v` / `defocus_angle`. |
-| `phase_shift` | off | off / micrograph / particle: refine a phase plate's phase shift (degrees). Keep it off without a phase plate: it then absorbs a mismatch of the amplitude contrast (beta-galactosidase, no plate, passed at $z$ 9.4 with −2.0° and no gain in the map). |
-| `bfactor` | off | off / micrograph: a B-factor and a scale per micrograph relative to the median one, each behind its held-out test, into `ctf_bfactor` (Å²) and `ctf_scale`. Off by default: HCN1 gained (map-model FSC 0.5825 to 0.5863 after Refine3D), beta-galactosidase did not. |
-| `image_window` | auto | The images the fits read: particle = in the particle mask; box = in the box-edge window the 3D jobs use; auto = box when a local term is on. The particle mask cuts the CTF-delocalised signal in proportion to the defocus, which a B-factor fit then mistakes for a real one. |
+| `phase_shift` | off | off / micrograph / particle: refine a phase plate's phase shift (degrees). Keep it off without a phase plate: it then absorbs a mismatch of the amplitude contrast. |
+| `bfactor` | micrograph | off / micrograph: a B-factor and a scale per micrograph relative to the median one, each behind its held-out test, into `ctf_bfactor` (Å²) and `ctf_scale`; with it on, the fits read the box-edge window (`image_window` auto). Against the particle window without a B-factor, at fixed poses: simulated particles cut from larger images (case synC), FSC against the true map at 4-3 Å 0.518 to 0.593; development case b1, map-model FSC at 4-3 Å 0.6331 to 0.6343; held-out case H5, 0.5200 to 0.5296 at 3.7-3.2 Å ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/ctfrefine-vs-others.md)). |
+| `image_window` | auto | The images the fits read: particle = in the particle mask; box = in the box-edge window the 3D jobs use; auto = box when a local term is on, except for the re-centred images of a Subtract job (a box cut to the region), which auto reads in the particle mask. The particle mask cuts the CTF-delocalised signal in proportion to the defocus, which a B-factor fit then mistakes for a real one. In a simulated two-domain case re-centred into a 28-pixel box (3 Å/px, defocus 0.9-2.4 µm), the box-edge window put every per-particle defocus search at the edge of its range, against 26 % in the particle mask. |
 | `cls` | 0 | For a refinement with classes: the class (1-based) whose particles and half maps are used. The job then passes on only that class's particles it fitted; on symmetry copies a particle belongs to the class of its best-fitting copy and goes on once. |
 | `batch` | 256 | Particles per GPU batch (fewer if memory is short). |
 | `gpus` | auto | The GPUs to use. |
 | `scratch` | auto | Copy the particle stacks to the scratch disk first. |
 
-**Presets.** *Default* (defocus and optics); *Defocus only (fast)* (no optics fits); *Report even aberrations*
+**Presets.** *Default* (defocus, optics and the B-factor per micrograph); *Defocus only (fast)* (no optics fits, no
+B-factor); *Report even aberrations*
 (the three even families on); *Fit every measured term* (every optics family, `astigmatism` micrograph and `ewald`
-auto, each applied only when it passes its held-out test; not the per-particle astigmatism, refused on both measured
-data sets, nor `bfactor`, which one data set gained from and the other lost; phase shift off); *Wide defocus search* (±6000 Å
+auto, each applied only when it passes its held-out test, with the default `bfactor`; not the per-particle
+astigmatism, refused on both measured data sets; phase shift off); *Wide defocus search* (±6000 Å
 in steps of 50 Å, with the band from 25 Å, for micrographs whose CTF fits are far off; run the default range after the next
-refinement). A preset that also sets `astigmatism` particle and `bfactor`
-micrograph (*Fit everything*) is not offered; on simulated particles with a planted per-micrograph astigmatism and B-factor that preset applied both
-(astigmatism rms error 158 to 35 Å), and on particles with nothing planted it applied nothing.
+refinement). A preset that also sets `astigmatism` particle (*Fit everything*) is not offered; the built-in preset that fits every measured term finds and applies a planted per-micrograph astigmatism on simulated
+particles, and applies nothing on particles with nothing planted (measured by
+tests/test_ctf_local.py::test_fit_everything_preset and ::test_fit_everything_preset_nothing_planted).
 
 ## Reading the results
 
@@ -284,7 +298,14 @@ band near the resolution, or a map-model FSC; a 0.143 number read by the shell r
 - **A flipped hand.** The Ewald sign belongs to the map's hand; after the hand of the map is flipped, check the sign
   again.
 - **A second round.** It usually finds little (in-sample gains under 0.1 % on the three data sets above); one round
-  after each large improvement of the map is enough.
+  after each large improvement of the map is enough. One round under-recovers the odd aberrations, because its
+  reference is reconstructed from the aberrated images. A second round against a reference made with the first
+  round's correction recovers more (opt-in): a Reconstruct job of the first CtfRefine's particles at the
+  refinement's poses, then a CtfRefine with that Reconstruct as its refinement. Measured at fixed poses: on simulated
+  case synC the coma phase error at 3 Å fell from 0.458 to 0.280 rad and the FSC against the true map at 4-3 Å rose
+  from 0.593 to 0.609; on development case b1g the map-model FSC at 3.5-2.8 Å rose from 0.5248 to 0.5275; on
+  held-out case H5 it was 0.5296 before and 0.5291 after (the second round's optics did not pass the held-out test
+  there) ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/ctfrefine-vs-others.md)).
 
 ## References
 

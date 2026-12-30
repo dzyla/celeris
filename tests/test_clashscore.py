@@ -15,7 +15,7 @@ import json
 import os
 import shutil
 import subprocess
-from dataclasses import replace
+from dataclasses import fields, replace
 
 import numpy as np
 import pytest
@@ -47,6 +47,59 @@ def _model(rows):
     return mv.Model(xyz=np.asarray([r[4] for r in rows], float), element=np.asarray([r[3] for r in rows]), b=np.full(n, 20.0),
                     occ=np.ones(n), name=np.asarray([r[0] for r in rows]), resname=np.asarray([r[1] for r in rows]),
                     chain=np.asarray(["A"] * n), resseq=np.asarray([str(r[2]) for r in rows]), het=np.asarray([False] * n))
+
+
+def _with_ethanol(m):
+    """m plus one ethanol (EOH: not in the restraint library) 6 A outside it."""
+    c = m.xyz.mean(0)
+    far = m.xyz[np.argmax(np.linalg.norm(m.xyz - c, axis=1))]
+    o = far + 6.0 * (far - c) / np.linalg.norm(far - c)
+    lig = _model([("C1", "EOH", 900, "C", o), ("C2", "EOH", 900, "C", o + [1.51, 0.0, 0.0]), ("O", "EOH", 900, "O", o + [-0.5, 1.33, 0.0])])
+    lig.het[:] = True
+    for mm in (m, lig):
+        mm.alternate_ids()
+    return mv.Model(**{f.name: np.concatenate([getattr(m, f.name), getattr(lig, f.name)]) for f in fields(m)
+                       if f.name not in ("ss", "links")})
+
+
+def test_a_residue_without_a_dictionary_is_named_and_gets_its_hydrogens_from_the_ccd():
+    """A ligand outside the library has no hydrogens - and none of their clashes - unless its CCD file is given: the
+    summary names the residue (hydrogens_missing) and the report warns; with the file (models/ccd/EOH.cif of a
+    project: modelval.project_ccd) its six hydrogens are placed and nothing is missing. 1EHZ (wybutosine, M2G): 9.63
+    without the files, 12.71 with them - phenix.clashscore 1.21.2's 12.71."""
+    m = _with_ethanol(_heavy("frag_protein.pdb"))
+    s0 = mg.geometry(m)["summary"]
+    assert s0["hydrogens_missing"] == ["A:900:EOH"]
+    w = mv.warnings_for(dict(s0))
+    assert any("no hydrogens on 1 residues without a dictionary (EOH)" in x for x in w), w
+    s1 = mg.geometry(m, ccd=lambda name: os.path.join(DATA, f"{name}.cif") if name == "EOH" else None)["summary"]
+    assert "hydrogens_missing" not in s1 and s1["hydrogens_placed"] == s0["hydrogens_placed"] + 6
+    assert s1["clash_atoms"] == s0["clash_atoms"] + 6
+    assert not any("without a dictionary" in x for x in mv.warnings_for(dict(s1)))
+
+
+def test_every_job_report_is_given_the_projects_dictionaries():
+    """RefineModel, FitModel, Structor, ModelFromSequence and the structures report call modelval.report with the
+    project's CCD lookup, as ModelValidate does: without it the same model read a lower clashscore in their reports
+    than in ModelValidate's (ligand and modified-residue hydrogens were left out without a word)."""
+    import ast
+    import celeris
+    root = os.path.dirname(celeris.__file__)
+    seen = 0
+    for mod in ("modelrefine", "modelfit", "structor", "seqmodel", "modelstructs", "modelval"):
+        tree = ast.parse(open(os.path.join(root, f"{mod}.py")).read())
+        for fn in ast.walk(tree):
+            if not isinstance(fn, ast.FunctionDef) or "project" not in [a.arg for a in fn.args.args]:
+                continue
+            for c in ast.walk(fn):
+                f = getattr(c, "func", None)
+                named = (isinstance(f, ast.Attribute) and f.attr == "report" and getattr(f.value, "id", "") == "mv") or \
+                    (mod == "modelval" and isinstance(f, ast.Name) and f.id == "report")
+                if isinstance(c, ast.Call) and named \
+                        and len(c.args) >= 13:
+                    seen += 1
+                    assert any(k.arg == "ccd" for k in c.keywords), f"{mod}.{fn.name} line {c.lineno}: report() without ccd="
+    assert seen >= 7, seen
 
 
 def test_the_clash_score_is_molprobitys_clashscore():
@@ -148,6 +201,19 @@ def test_every_conformer_counts_in_a_deposited_models_clashscore():
     """A model with alternate conformers: the report's clash_score counts every conformer (MolProbity's way: the wwPDB
     reports'), the residue table the conformer validated; the one-conformer score is kept beside it."""
     from test_modelrefine import APIX, RES, SILENT, synth
+    m, both = _with_conformers()
+    v, o = synth(m)
+    S = mv.report(v, both, APIX, o, res_a=RES, log=SILENT)["summary"]
+    want = mg.clashes(both, mg.residues(both))
+    one = mv.one_conformer(both)
+    assert want["kind"] == "all-atom"
+    assert S["clash_conformers"] == "all" and S["clash_score"] == S["clashscore"] == want["score"]
+    assert S["clash_score_one_conformer"] == mg.clashes(one, mg.residues(one))["score"]
+    assert S["clash_atoms"] == want["atoms"] > mg.clashes(one, mg.residues(one))["atoms"]
+
+
+def _with_conformers():
+    """(model, the model with one residue's side chain in two conformers A / B)."""
     m = _crowded(_heavy("frag_protein.pdb"), 0.2)
     rn, nm = m.resname.astype(str), np.char.strip(m.name.astype(str))
     key = np.char.add(m.chain.astype(str), np.char.strip(m.resseq.astype(str)))
@@ -161,14 +227,28 @@ def test_every_conformer_counts_in_a_deposited_models_clashscore():
     order = np.argsort(np.r_[np.arange(len(a)), side + 0.5], kind="stable")
     both = mv.subset(mv.concat([a, b]) if hasattr(mv, "concat") else _concat(a, b), order)
     assert mv.alternate_residues(both) == 1
+    return m, both
+
+
+def test_model_validate_counts_every_conformer(tmp_path):
+    """The ModelValidate job's clashscore counts every conformer, as report() does for refinements and fits: the job
+    reduced the model to one conformer before report(), so its all-conformer branch never ran."""
+    from celeris import abinitio as ab
+    from celeris import jobs
+    from celeris.project import Project
+    from test_modelrefine import APIX, RES, SILENT, synth
+    m, both = _with_conformers()
     v, o = synth(m)
-    S = mv.report(v, both, APIX, o, res_a=RES, log=SILENT)["summary"]
-    want = mg.clashes(both, mg.residues(both))
-    one = mv.one_conformer(both)
-    assert want["kind"] == "all-atom"
-    assert S["clash_conformers"] == "all" and S["clash_score"] == S["clashscore"] == want["score"]
-    assert S["clash_score_one_conformer"] == mg.clashes(one, mg.residues(one))["score"]
-    assert S["clash_atoms"] == want["atoms"] > mg.clashes(one, mg.residues(one))["atoms"]
+    p = Project(str(tmp_path / "prj"))
+    rj = p.new_job("Refine3D", dict(sym="C1"), [], "map")
+    for nm in ("map.mrc", "map_nomask.mrc"):
+        ab._save_mrc(rj.out(nm), torch.as_tensor(v), APIX)
+    p.set_status(rj, "finished", dict(resolution_a=RES, box=v.shape[0], apix=APIX))
+    mv.write_cif(p.abs("alt.cif"), replace(both, xyz=both.xyz - o))
+    j = jobs.new_job(p, "ModelValidate", {"map": rj.id}, dict(model="alt.cif"))
+    S = jobs.registry()["ModelValidate"].run(p, j, log=SILENT)
+    assert S["alternate_conformers"] == 1 and S["clash_conformers"] == "all"
+    assert "clash_score_one_conformer" in S
 
 
 def _concat(a, b):
@@ -280,3 +360,17 @@ def test_clash_percentile_is_the_same_in_the_page():
         assert text == mg.clash_percentile_text(v, res), (v, res)
         S = dict(clash_score=v, clash_kind="all-atom", resolution_a=res)
         assert probs == [p["text"] for p in mg.model_problems(S) if p["kind"] == "clash_score"], (v, res)
+
+
+def test_a_point_of_microheterogeneity_counts_as_alternate_conformers():
+    """SER in conformer A and PRO in conformer B at one residue number (two residues of modelgeom.residues, one label
+    each): one residue with two conformers - counted as none, the all-conformer clashscore never ran for it."""
+    rows = []
+    for nm, el, x in (("N", "N", 0.0), ("CA", "C", 1.46), ("C", "C", 2.0), ("O", "O", 3.2), ("CB", "C", 1.9)):
+        rows.append(((x, 0.0, 0.0), el, 30.0, 0.6, nm, "SER", "A", "7", False, "A"))
+    rows.append(((1.9, 1.4, 0.0), "O", 30.0, 0.6, "OG", "SER", "A", "7", False, "A"))
+    for nm, el, x in (("N", "N", 0.0), ("CA", "C", 1.46), ("C", "C", 2.0), ("O", "O", 3.2), ("CB", "C", 1.9)):
+        rows.append(((x, 0.3, 0.3), el, 30.0, 0.4, nm, "PRO", "A", "7", False, "B"))
+    m = mv._model(rows)
+    assert mv.alternate_residues(m) == 1
+    assert mv.alternate_residues(mv.one_conformer(m)) == 0

@@ -47,7 +47,7 @@ Notes:
 - The local-resolution colours are those of the job's localres map on the drawn surface; the colour bar range is the
   caption's.
 
-## Re-render with the rt-quality tracer (2026-11-17, main 9f08fcf5)
+## Re-render with the rt-quality tracer (2026-11-17, main 9f08fcf5), after feedback
 
 Every panel was re-made so that the molecule is named from the thumbnail: colours by the fitted model's chains
 (`map_by_model`, radius 3 A: each surface point takes its nearest atom's chain colour; density with no atom within 3 A
@@ -71,14 +71,14 @@ modelgeom.js CHAIN replaced in the page, as bgal2_shot.py).
 
 - The figure's caption numbers must come from this table (a check found 90,959 / 10,063 / 4.26 A in the caption against
   other runs in the tables: these five panels are the jobs above).
-- cb1: the sharpened map; at 4 sigma the sharpened map's micelle breaks into fragments that read as
+- cb1: the sharpened map was asked for; at 4 sigma the sharpened map's micelle breaks into fragments that read as
   protein, while on the unsharpened map the micelle is one pale belt and the receptor's seven helices separate. Compared
   at 3, 4 and 5 sigma: 3 sigma hides the receptor in the micelle, 5 sigma removes the micelle.
 - hiv: the disc mask is a figure mask only (the map multiplied by a smooth radial weight about the box's z axis = the
   six-fold axis); the deposited lattice beyond the neighbours is cut by it, not by the box.
 - sta_hiv_map.png (figure sta_hiv, panel b) = the hiv panel (same render, traced 1024 samples).
 
-## Fourth version (2026-11-17): sharpened maps, smoothing off, a close-up per panel
+## Fourth version (2026-11-17, feedback: "very blurry, no details"): sharpened maps, smoothing off, a close-up per panel
 
 Every map is a sharpened map, the viewer's smoothing is off (spec `"smooth": false`; the page reports smooth_a 0 for
 every render, now printed by viewshot.py), and each panel is the overview above a close-up of the same map from the same

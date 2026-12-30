@@ -455,9 +455,24 @@ def _method(project: Project, m: Job, src: Job) -> tuple[str, str]:
     lin = {x.type for x in _jobs_of(project, src)}
     if src.type.startswith("Tomo") or any(t.startswith("TomoExtract") for t in lin):
         return "SUBTOMOGRAM AVERAGING", None
-    if _num(src.params.get("helical_rise_a")):
+    from .helparams import rise_given               # (one value, or one per class: HeteroRefine's helical classes)
+    if rise_given(src.params):
         return "HELICAL", "FILAMENT"
     return "SINGLE PARTICLE", "PARTICLE"
+
+
+def _helix_of(m: Job, src: Job, ss: dict) -> tuple:
+    """(rise A, twist deg, point group about the axis) of a helical entry's map: the refined values of its summary's
+    helical record, else the settings - of the map's class for a job with classes (HeteroRefine: one per class; a
+    Sharpen / DensityModify map: its cls; the job's own map: the class with most particles, as _map_files takes)."""
+    from .helparams import class_value, summary_record
+    from .jobinputs import map_class
+    k = map_class(src, int(m.params.get("cls") or 0) if m.id != src.id else 0, ss)
+    hel = summary_record(ss, k)
+    rise = _num(hel.get("rise_a")) or _num(class_value(src.params, "helical_rise_a", k))
+    twist = _num(hel.get("twist_deg")) if _num(hel.get("twist_deg")) is not None else \
+        _num(class_value(src.params, "helical_twist_deg", k))
+    return rise, twist, str(hel.get("sym") or class_value(src.params, "helical_sym", k) or "C1")
 
 
 def _software(block: Block, jobs: list[Job], version: str, ipid: int = 1):
@@ -613,7 +628,7 @@ def emdb_block(project: Project, m: Job, model: Job | None, finals_ids: list[int
         if ctf == "fit" else "")
     b.row("em_ctf_correction", dict(type=f"{J(mc)} ctf = {ctf}", details=J(mc)), id=1, em_image_processing_id=1,
           type=ctf_type, details=ctf_details or None)
-    pk = _first(jobs, ("Pick", "DeepPick", "TemplateMatch", "ManualPick", "ReviewPicks", "FilamentPick", "FilamentNet",
+    pk = _first(jobs, ("Pick", "DeepPick", "TemplateMatch", "ManualPick", "ReviewPicks", "MergePicks", "FilamentPick", "FilamentNet",
                              "ImportPicks"), last=False)
     ex = _first(jobs, ("Extract", "ImportParticles"), last=False)
     if pk is not None or ex is not None:
@@ -642,13 +657,11 @@ def emdb_block(project: Project, m: Job, model: Job | None, finals_ids: list[int
               type="MAXIMUM LIKELIHOOD" if marg > 0 else "PROJECTION MATCHING",
               details=f"Celeris {J(src)}: local search against each half set's own reference"
                       + (f", each particle at its {int(marg)} best poses weighted by posterior" if marg > 0 else ""))
-    hel = ss.get("helical") if isinstance(ss.get("helical"), dict) else {}
     if method == "HELICAL":
-        rise = _num(hel.get("rise_a")) or _num(src.params.get("helical_rise_a"))
-        twist = _num(hel.get("twist_deg")) if _num(hel.get("twist_deg")) is not None else _num(src.params.get("helical_twist_deg"))
+        rise, twist, hsym = _helix_of(m, src, ss)
         b.row("em_helical_entity", dict(axial_symmetry=J(src), angular_rotation_per_subunit=J(src),
                                         axial_rise_per_subunit=J(src)),
-              id=1, image_processing_id=1, axial_symmetry=_sym_parts(hel.get("sym") or src.params.get("helical_sym") or "C1"),
+              id=1, image_processing_id=1, axial_symmetry=_sym_parts(hsym),
               angular_rotation_per_subunit=round(twist, 4) if twist is not None else None,
               axial_rise_per_subunit=round(rise, 4) if rise else None)
     sym = ss.get("sym") or src.params.get("sym") or ""
@@ -1291,8 +1304,8 @@ def write(project: Project, finals: list | None = None, out_dir: str | None = No
         f.write(readme_text(project, entries_out, rows, todo, emp))
     written.append(readme)
     try:
-        with open(cache_p, "w", encoding="utf-8") as f:
-            json.dump(cache, f)
+        from .project import put_json
+        put_json(cache_p, cache)
     except OSError:
         pass
     return dict(dir=out_dir, files=written, rows=rows, todo=todo, entries=entries_out,

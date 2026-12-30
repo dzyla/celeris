@@ -1132,11 +1132,11 @@ def test_a_passwordless_dashboard_needs_a_known_peer_for_account_routes(tmp_path
     c = TestClient(webapp.create(str(tmp_path / "w")), client=("127.0.0.1", 50000))
     cases = ((None, 403), (os.getuid() + 1, 403)) if hasattr(os, "getuid") else ((None, 403),)   # (Windows: never known)
     for uid, code in cases:
-        monkeypatch.setattr(webapp, "peer_uid", lambda *a, uid=uid: uid)
+        monkeypatch.setattr("celeris.webapp_security.peer_uid", lambda *a, uid=uid: uid)
         assert c.get("/api/dashboards").status_code == code, uid
         assert c.post("/api/dashboards/stop", json=dict(pid=1, port=1)).status_code == code, uid
     if hasattr(os, "getuid"):
-        monkeypatch.setattr(webapp, "peer_uid", lambda *a: os.getuid())
+        monkeypatch.setattr("celeris.webapp_security.peer_uid", lambda *a: os.getuid())
         assert c.get("/api/dashboards").status_code == 200
 
 

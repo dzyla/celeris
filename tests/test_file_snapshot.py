@@ -209,3 +209,30 @@ def test_themed_figures_are_replaced_not_rewritten(tmp_path):
     assert out.read_bytes()[:4] == b"\x89PNG"
     assert any(b == str(out) for a, b in seen)
     assert sorted(os.listdir(out.parent)) == ["line.plot.json", "line.png"]
+
+
+def test_snapshot_answers_304_and_gzips_text(tmp_path):
+    """A revisit with the file's ETag gets 304 and no body (a model page's report.json, figures: sent whole at every
+    visit before); a text file read whole goes gzip-compressed to a browser that takes it, under its own ETag; a
+    picture is sent as it is."""
+    import gzip
+    p = tmp_path / "report.json"
+    data = (b'{"residue": "ALA", "score": 0.5}, ' * 2000)
+    p.write_bytes(data)
+    app = Starlette(routes=[Route("/f", lambda req: filesend.SnapshotFileResponse(str(p), media_type="application/json"))])
+    app.add_middleware(_Pass)
+    status, hdr, body = _drive(app, "/f", str(p))
+    assert status == 200 and body == data and "content-encoding" not in hdr and hdr["vary"] == "Accept-Encoding"
+    status, hz, bz = _drive(app, "/f", str(p), headers=[("Accept-Encoding", "gzip, deflate")])
+    assert status == 200 and hz["content-encoding"] == "gzip" and gzip.decompress(bz) == data
+    assert len(bz) < len(data) / 10 and int(hz["content-length"]) == len(bz) and hz["etag"] != hdr["etag"]
+    status, h304, b304 = _drive(app, "/f", str(p), headers=[("If-None-Match", hdr["etag"])])
+    assert status == 304 and b304 == b"" and h304["etag"] == hdr["etag"]
+    status, _, b = _drive(app, "/f", str(p), headers=[("Accept-Encoding", "gzip"), ("If-None-Match", 'W/' + hz["etag"])])
+    assert status == 304 and b == b""
+    status, _, b = _drive(app, "/f", str(p), headers=[("If-None-Match", '"other"')])
+    assert status == 200 and b == data
+    png = tmp_path / "fig.png"
+    png.write_bytes(os.urandom(20000))
+    status, hp, _ = _drive(_app(filesend.SnapshotFileResponse, str(png)), "/f", str(png), headers=[("Accept-Encoding", "gzip")])
+    assert status == 200 and "content-encoding" not in hp

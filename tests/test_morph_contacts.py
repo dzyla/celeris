@@ -210,11 +210,15 @@ def _client(prj):
 
 
 class _Popen:
-    """morphcontacts.start's process, recorded instead of started (the test runs the worker, mc._main, itself)."""
+    """morphcontacts.start's process, recorded instead of started (the test runs the worker, mc._main, itself). Any
+    other process (a GPU listing by a thread another test left running in this worker) starts as usual: patched for the
+    whole process, it was counted as the computation's (len(calls) 2 under xdist)."""
     def __init__(self, calls):
-        self.calls = calls
+        self.calls, self.real = calls, mc.subprocess.Popen
 
     def __call__(self, args, **kw):
+        if "celeris.morphcontacts" not in [str(a) for a in args]:
+            return self.real(args, **kw)
         self.calls.append(list(args))
         return type("P", (), {"pid": os.getpid(), "wait": lambda self: 0})()
 

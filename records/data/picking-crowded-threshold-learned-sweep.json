@@ -1,0 +1,2343 @@
+{
+ "arguments": {
+  "what": "sweep",
+  "rules": "own,occ_gate",
+  "seeds": "0,1,2"
+ },
+ "results": {
+  "pk_d1": {
+   "own": {
+    "recall": 0.7633,
+    "precision": 0.6418,
+    "picks": 29488,
+    "n_truth": 24794,
+    "hits": 18925,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "median_cap": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "occ_all": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "occ_gate": {
+    "recall": 0.7851,
+    "precision": 0.6261,
+    "picks": 31092,
+    "n_truth": 24794,
+    "hits": 19467,
+    "micrographs_changed": 17,
+    "added_precision": 0.338
+   },
+   "occ_gate_g12": {
+    "recall": 0.7722,
+    "precision": 0.6372,
+    "picks": 30049,
+    "n_truth": 24794,
+    "hits": 19146,
+    "micrographs_changed": 11,
+    "added_precision": 0.394
+   },
+   "tk1.5": {
+    "recall": 0.7933,
+    "precision": 0.6222,
+    "picks": 31612,
+    "n_truth": 24794,
+    "hits": 19670,
+    "micrographs_changed": 19,
+    "added_precision": 0.351
+   },
+   "tk2": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "tk3": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "tphi1": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "tphi1.2": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "dpk1.5": {
+    "recall": 0.7941,
+    "precision": 0.6204,
+    "picks": 31735,
+    "n_truth": 24794,
+    "hits": 19688,
+    "micrographs_changed": 19,
+    "added_precision": 0.34
+   },
+   "dpk2": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "dpk3": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "dp4k1.5": {
+    "recall": 0.7939,
+    "precision": 0.621,
+    "picks": 31697,
+    "n_truth": 24794,
+    "hits": 19683,
+    "micrographs_changed": 19,
+    "added_precision": 0.343
+   },
+   "dp4k2": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "dp4k3": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "dpk2t5": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "dpk3t5": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "dpphi1": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "dpphi1.2": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "dp4phi1": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "dpphi1f": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "occ_free": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "hits": 19689,
+    "micrographs_changed": 19,
+    "added_precision": 0.338
+   },
+   "door3": {
+    "recall": 0.7903,
+    "precision": 0.6416,
+    "picks": 30537,
+    "n_truth": 24794,
+    "hits": 19594,
+    "micrographs_changed": 19,
+    "added_precision": 0.638
+   },
+   "door5": {
+    "recall": 0.7891,
+    "precision": 0.6455,
+    "picks": 30312,
+    "n_truth": 24794,
+    "hits": 19565,
+    "micrographs_changed": 19,
+    "added_precision": 0.777
+   },
+   "door7": {
+    "recall": 0.7836,
+    "precision": 0.6456,
+    "picks": 30091,
+    "n_truth": 24794,
+    "hits": 19428,
+    "micrographs_changed": 18,
+    "added_precision": 0.834
+   },
+   "door3_4": {
+    "recall": 0.7901,
+    "precision": 0.6432,
+    "picks": 30456,
+    "n_truth": 24794,
+    "hits": 19590,
+    "micrographs_changed": 19,
+    "added_precision": 0.687
+   },
+   "door5_4": {
+    "recall": 0.7868,
+    "precision": 0.6457,
+    "picks": 30212,
+    "n_truth": 24794,
+    "hits": 19507,
+    "micrographs_changed": 19,
+    "added_precision": 0.804
+   },
+   "door7_4": {
+    "recall": 0.7753,
+    "precision": 0.6443,
+    "picks": 29834,
+    "n_truth": 24794,
+    "hits": 19222,
+    "micrographs_changed": 18,
+    "added_precision": 0.858
+   },
+   "door5nf": {
+    "recall": 0.8201,
+    "precision": 0.6477,
+    "picks": 31392,
+    "n_truth": 24794,
+    "hits": 20334,
+    "micrographs_changed": 42,
+    "added_precision": 0.74
+   },
+   "door5_4nf": {
+    "recall": 0.8148,
+    "precision": 0.6492,
+    "picks": 31122,
+    "n_truth": 24794,
+    "hits": 20203,
+    "micrographs_changed": 42,
+    "added_precision": 0.782
+   },
+   "door5r15": {
+    "recall": 0.78,
+    "precision": 0.6448,
+    "picks": 29992,
+    "n_truth": 24794,
+    "hits": 19339,
+    "micrographs_changed": 19,
+    "added_precision": 0.821
+   },
+   "door5_4r15": {
+    "recall": 0.778,
+    "precision": 0.6449,
+    "picks": 29912,
+    "n_truth": 24794,
+    "hits": 19289,
+    "micrographs_changed": 19,
+    "added_precision": 0.858
+   },
+   "door5_4g3": {
+    "recall": 0.7868,
+    "precision": 0.6457,
+    "picks": 30212,
+    "n_truth": 24794,
+    "hits": 19507,
+    "micrographs_changed": 19,
+    "added_precision": 0.804
+   },
+   "door5_4g4": {
+    "recall": 0.7868,
+    "precision": 0.6457,
+    "picks": 30212,
+    "n_truth": 24794,
+    "hits": 19507,
+    "micrographs_changed": 19,
+    "added_precision": 0.804
+   },
+   "door5_4g5": {
+    "recall": 0.7868,
+    "precision": 0.6457,
+    "picks": 30212,
+    "n_truth": 24794,
+    "hits": 19507,
+    "micrographs_changed": 19,
+    "added_precision": 0.804
+   },
+   "door5_4nfg4": {
+    "recall": 0.8148,
+    "precision": 0.6492,
+    "picks": 31122,
+    "n_truth": 24794,
+    "hits": 20203,
+    "micrographs_changed": 42,
+    "added_precision": 0.782
+   },
+   "door5_4b25": {
+    "recall": 0.7815,
+    "precision": 0.6451,
+    "picks": 30035,
+    "n_truth": 24794,
+    "hits": 19376,
+    "micrographs_changed": 19,
+    "added_precision": 0.824
+   },
+   "door5_4b5": {
+    "recall": 0.7863,
+    "precision": 0.6456,
+    "picks": 30198,
+    "n_truth": 24794,
+    "hits": 19495,
+    "micrographs_changed": 19,
+    "added_precision": 0.803
+   },
+   "door5_4b25g4": {
+    "recall": 0.7815,
+    "precision": 0.6451,
+    "picks": 30035,
+    "n_truth": 24794,
+    "hits": 19376,
+    "micrographs_changed": 19,
+    "added_precision": 0.824
+   },
+   "door5_4b5g4": {
+    "recall": 0.7863,
+    "precision": 0.6456,
+    "picks": 30198,
+    "n_truth": 24794,
+    "hits": 19495,
+    "micrographs_changed": 19,
+    "added_precision": 0.803
+   },
+   "door7_4g4": {
+    "recall": 0.771,
+    "precision": 0.6434,
+    "picks": 29711,
+    "n_truth": 24794,
+    "hits": 19115,
+    "micrographs_changed": 8,
+    "added_precision": 0.852
+   },
+   "door7_4b5g4": {
+    "recall": 0.771,
+    "precision": 0.6434,
+    "picks": 29711,
+    "n_truth": 24794,
+    "hits": 19115,
+    "micrographs_changed": 8,
+    "added_precision": 0.852
+   }
+  },
+  "pk_d2": {
+   "own": {
+    "recall": 0.6544,
+    "precision": 0.4179,
+    "picks": 4027,
+    "n_truth": 2572,
+    "hits": 1683,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "median_cap": {
+    "recall": 0.6983,
+    "precision": 0.3767,
+    "picks": 4768,
+    "n_truth": 2572,
+    "hits": 1796,
+    "micrographs_changed": 7,
+    "added_precision": 0.152
+   },
+   "occ_all": {
+    "recall": 0.7247,
+    "precision": 0.2962,
+    "picks": 6292,
+    "n_truth": 2572,
+    "hits": 1864,
+    "micrographs_changed": 13,
+    "added_precision": 0.08
+   },
+   "occ_gate": {
+    "recall": 0.6544,
+    "precision": 0.4179,
+    "picks": 4027,
+    "n_truth": 2572,
+    "hits": 1683,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "occ_gate_g12": {
+    "recall": 0.6544,
+    "precision": 0.4179,
+    "picks": 4027,
+    "n_truth": 2572,
+    "hits": 1683,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "tk1.5": {
+    "recall": 0.6851,
+    "precision": 0.3977,
+    "picks": 4430,
+    "n_truth": 2572,
+    "hits": 1762,
+    "micrographs_changed": 5,
+    "added_precision": 0.196
+   },
+   "tk2": {
+    "recall": 0.7173,
+    "precision": 0.3547,
+    "picks": 5201,
+    "n_truth": 2572,
+    "hits": 1845,
+    "micrographs_changed": 13,
+    "added_precision": 0.138
+   },
+   "tk3": {
+    "recall": 0.7694,
+    "precision": 0.285,
+    "picks": 6943,
+    "n_truth": 2572,
+    "hits": 1979,
+    "micrographs_changed": 14,
+    "added_precision": 0.102
+   },
+   "tphi1": {
+    "recall": 0.7815,
+    "precision": 0.2546,
+    "picks": 7896,
+    "n_truth": 2572,
+    "hits": 2010,
+    "micrographs_changed": 14,
+    "added_precision": 0.085
+   },
+   "tphi1.2": {
+    "recall": 0.7834,
+    "precision": 0.2519,
+    "picks": 8000,
+    "n_truth": 2572,
+    "hits": 2015,
+    "micrographs_changed": 14,
+    "added_precision": 0.084
+   },
+   "dpk1.5": {
+    "recall": 0.776,
+    "precision": 0.2551,
+    "picks": 7825,
+    "n_truth": 2572,
+    "hits": 1996,
+    "micrographs_changed": 14,
+    "added_precision": 0.082
+   },
+   "dpk2": {
+    "recall": 0.7784,
+    "precision": 0.2524,
+    "picks": 7931,
+    "n_truth": 2572,
+    "hits": 2002,
+    "micrographs_changed": 14,
+    "added_precision": 0.082
+   },
+   "dpk3": {
+    "recall": 0.7846,
+    "precision": 0.2496,
+    "picks": 8085,
+    "n_truth": 2572,
+    "hits": 2018,
+    "micrographs_changed": 14,
+    "added_precision": 0.083
+   },
+   "dp4k1.5": {
+    "recall": 0.7691,
+    "precision": 0.2637,
+    "picks": 7500,
+    "n_truth": 2572,
+    "hits": 1978,
+    "micrographs_changed": 14,
+    "added_precision": 0.085
+   },
+   "dp4k2": {
+    "recall": 0.7753,
+    "precision": 0.2543,
+    "picks": 7841,
+    "n_truth": 2572,
+    "hits": 1994,
+    "micrographs_changed": 14,
+    "added_precision": 0.082
+   },
+   "dp4k3": {
+    "recall": 0.7803,
+    "precision": 0.2525,
+    "picks": 7950,
+    "n_truth": 2572,
+    "hits": 2007,
+    "micrographs_changed": 14,
+    "added_precision": 0.083
+   },
+   "dpk2t5": {
+    "recall": 0.7593,
+    "precision": 0.2764,
+    "picks": 7067,
+    "n_truth": 2572,
+    "hits": 1953,
+    "micrographs_changed": 14,
+    "added_precision": 0.089
+   },
+   "dpk3t5": {
+    "recall": 0.7733,
+    "precision": 0.2607,
+    "picks": 7628,
+    "n_truth": 2572,
+    "hits": 1989,
+    "micrographs_changed": 14,
+    "added_precision": 0.085
+   },
+   "dpphi1": {
+    "recall": 0.7873,
+    "precision": 0.2446,
+    "picks": 8279,
+    "n_truth": 2572,
+    "hits": 2025,
+    "micrographs_changed": 14,
+    "added_precision": 0.08
+   },
+   "dpphi1.2": {
+    "recall": 0.7873,
+    "precision": 0.2446,
+    "picks": 8279,
+    "n_truth": 2572,
+    "hits": 2025,
+    "micrographs_changed": 14,
+    "added_precision": 0.08
+   },
+   "dp4phi1": {
+    "recall": 0.7873,
+    "precision": 0.2446,
+    "picks": 8279,
+    "n_truth": 2572,
+    "hits": 2025,
+    "micrographs_changed": 14,
+    "added_precision": 0.08
+   },
+   "dpphi1f": {
+    "recall": 0.7873,
+    "precision": 0.2446,
+    "picks": 8279,
+    "n_truth": 2572,
+    "hits": 2025,
+    "micrographs_changed": 14,
+    "added_precision": 0.08
+   },
+   "occ_free": {
+    "recall": 0.722,
+    "precision": 0.2966,
+    "picks": 6260,
+    "n_truth": 2572,
+    "hits": 1857,
+    "micrographs_changed": 13,
+    "added_precision": 0.078
+   },
+   "door3": {
+    "recall": 0.7465,
+    "precision": 0.3574,
+    "picks": 5372,
+    "n_truth": 2572,
+    "hits": 1920,
+    "micrographs_changed": 14,
+    "added_precision": 0.176
+   },
+   "door5": {
+    "recall": 0.7263,
+    "precision": 0.3983,
+    "picks": 4690,
+    "n_truth": 2572,
+    "hits": 1868,
+    "micrographs_changed": 14,
+    "added_precision": 0.279
+   },
+   "door7": {
+    "recall": 0.6936,
+    "precision": 0.4212,
+    "picks": 4236,
+    "n_truth": 2572,
+    "hits": 1784,
+    "micrographs_changed": 14,
+    "added_precision": 0.483
+   },
+   "door3_4": {
+    "recall": 0.7403,
+    "precision": 0.3739,
+    "picks": 5092,
+    "n_truth": 2572,
+    "hits": 1904,
+    "micrographs_changed": 14,
+    "added_precision": 0.208
+   },
+   "door5_4": {
+    "recall": 0.7049,
+    "precision": 0.4137,
+    "picks": 4382,
+    "n_truth": 2572,
+    "hits": 1813,
+    "micrographs_changed": 14,
+    "added_precision": 0.366
+   },
+   "door7_4": {
+    "recall": 0.6719,
+    "precision": 0.4219,
+    "picks": 4096,
+    "n_truth": 2572,
+    "hits": 1728,
+    "micrographs_changed": 12,
+    "added_precision": 0.652
+   },
+   "door5nf": {
+    "recall": 0.7317,
+    "precision": 0.3972,
+    "picks": 4738,
+    "n_truth": 2572,
+    "hits": 1882,
+    "micrographs_changed": 14,
+    "added_precision": 0.28
+   },
+   "door5_4nf": {
+    "recall": 0.708,
+    "precision": 0.4139,
+    "picks": 4400,
+    "n_truth": 2572,
+    "hits": 1821,
+    "micrographs_changed": 14,
+    "added_precision": 0.37
+   },
+   "door5r15": {
+    "recall": 0.7103,
+    "precision": 0.4091,
+    "picks": 4466,
+    "n_truth": 2572,
+    "hits": 1827,
+    "micrographs_changed": 14,
+    "added_precision": 0.328
+   },
+   "door5_4r15": {
+    "recall": 0.696,
+    "precision": 0.4186,
+    "picks": 4276,
+    "n_truth": 2572,
+    "hits": 1790,
+    "micrographs_changed": 14,
+    "added_precision": 0.43
+   },
+   "door5_4g3": {
+    "recall": 0.7037,
+    "precision": 0.4136,
+    "picks": 4376,
+    "n_truth": 2572,
+    "hits": 1810,
+    "micrographs_changed": 13,
+    "added_precision": 0.364
+   },
+   "door5_4g4": {
+    "recall": 0.6956,
+    "precision": 0.4142,
+    "picks": 4319,
+    "n_truth": 2572,
+    "hits": 1789,
+    "micrographs_changed": 10,
+    "added_precision": 0.363
+   },
+   "door5_4g5": {
+    "recall": 0.6893,
+    "precision": 0.4136,
+    "picks": 4287,
+    "n_truth": 2572,
+    "hits": 1773,
+    "micrographs_changed": 9,
+    "added_precision": 0.346
+   },
+   "door5_4nfg4": {
+    "recall": 0.6983,
+    "precision": 0.4144,
+    "picks": 4334,
+    "n_truth": 2572,
+    "hits": 1796,
+    "micrographs_changed": 10,
+    "added_precision": 0.368
+   },
+   "door5_4b25": {
+    "recall": 0.6796,
+    "precision": 0.4164,
+    "picks": 4198,
+    "n_truth": 2572,
+    "hits": 1748,
+    "micrographs_changed": 14,
+    "added_precision": 0.38
+   },
+   "door5_4b5": {
+    "recall": 0.6967,
+    "precision": 0.4168,
+    "picks": 4299,
+    "n_truth": 2572,
+    "hits": 1792,
+    "micrographs_changed": 14,
+    "added_precision": 0.401
+   },
+   "door5_4b25g4": {
+    "recall": 0.6777,
+    "precision": 0.4161,
+    "picks": 4189,
+    "n_truth": 2572,
+    "hits": 1743,
+    "micrographs_changed": 10,
+    "added_precision": 0.37
+   },
+   "door5_4b5g4": {
+    "recall": 0.6909,
+    "precision": 0.416,
+    "picks": 4272,
+    "n_truth": 2572,
+    "hits": 1777,
+    "micrographs_changed": 10,
+    "added_precision": 0.384
+   },
+   "door7_4g4": {
+    "recall": 0.6567,
+    "precision": 0.4185,
+    "picks": 4036,
+    "n_truth": 2572,
+    "hits": 1689,
+    "micrographs_changed": 1,
+    "added_precision": 0.667
+   },
+   "door7_4b5g4": {
+    "recall": 0.6567,
+    "precision": 0.4185,
+    "picks": 4036,
+    "n_truth": 2572,
+    "hits": 1689,
+    "micrographs_changed": 1,
+    "added_precision": 0.667
+   }
+  },
+  "pk_d3": {
+   "own": {
+    "recall": 0.7415,
+    "precision": 0.4315,
+    "picks": 3875,
+    "n_truth": 2255,
+    "hits": 1672,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "median_cap": {
+    "recall": 0.7827,
+    "precision": 0.3363,
+    "picks": 5249,
+    "n_truth": 2255,
+    "hits": 1765,
+    "micrographs_changed": 24,
+    "added_precision": 0.068
+   },
+   "occ_all": {
+    "recall": 0.7823,
+    "precision": 0.3683,
+    "picks": 4790,
+    "n_truth": 2255,
+    "hits": 1764,
+    "micrographs_changed": 24,
+    "added_precision": 0.101
+   },
+   "occ_gate": {
+    "recall": 0.7415,
+    "precision": 0.4315,
+    "picks": 3875,
+    "n_truth": 2255,
+    "hits": 1672,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "occ_gate_g12": {
+    "recall": 0.7415,
+    "precision": 0.4315,
+    "picks": 3875,
+    "n_truth": 2255,
+    "hits": 1672,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "tk1.5": {
+    "recall": 0.753,
+    "precision": 0.4288,
+    "picks": 3960,
+    "n_truth": 2255,
+    "hits": 1698,
+    "micrographs_changed": 6,
+    "added_precision": 0.306
+   },
+   "tk2": {
+    "recall": 0.7601,
+    "precision": 0.4258,
+    "picks": 4025,
+    "n_truth": 2255,
+    "hits": 1714,
+    "micrographs_changed": 10,
+    "added_precision": 0.28
+   },
+   "tk3": {
+    "recall": 0.7681,
+    "precision": 0.4061,
+    "picks": 4265,
+    "n_truth": 2255,
+    "hits": 1732,
+    "micrographs_changed": 22,
+    "added_precision": 0.154
+   },
+   "tphi1": {
+    "recall": 0.7521,
+    "precision": 0.4256,
+    "picks": 3985,
+    "n_truth": 2255,
+    "hits": 1696,
+    "micrographs_changed": 14,
+    "added_precision": 0.218
+   },
+   "tphi1.2": {
+    "recall": 0.7565,
+    "precision": 0.4259,
+    "picks": 4006,
+    "n_truth": 2255,
+    "hits": 1706,
+    "micrographs_changed": 15,
+    "added_precision": 0.26
+   },
+   "dpk1.5": {
+    "recall": 0.8035,
+    "precision": 0.3086,
+    "picks": 5871,
+    "n_truth": 2255,
+    "hits": 1812,
+    "micrographs_changed": 32,
+    "added_precision": 0.07
+   },
+   "dpk2": {
+    "recall": 0.804,
+    "precision": 0.3023,
+    "picks": 5997,
+    "n_truth": 2255,
+    "hits": 1813,
+    "micrographs_changed": 34,
+    "added_precision": 0.066
+   },
+   "dpk3": {
+    "recall": 0.804,
+    "precision": 0.3003,
+    "picks": 6038,
+    "n_truth": 2255,
+    "hits": 1813,
+    "micrographs_changed": 34,
+    "added_precision": 0.065
+   },
+   "dp4k1.5": {
+    "recall": 0.8031,
+    "precision": 0.3163,
+    "picks": 5726,
+    "n_truth": 2255,
+    "hits": 1811,
+    "micrographs_changed": 33,
+    "added_precision": 0.075
+   },
+   "dp4k2": {
+    "recall": 0.804,
+    "precision": 0.3047,
+    "picks": 5951,
+    "n_truth": 2255,
+    "hits": 1813,
+    "micrographs_changed": 34,
+    "added_precision": 0.068
+   },
+   "dp4k3": {
+    "recall": 0.804,
+    "precision": 0.2997,
+    "picks": 6049,
+    "n_truth": 2255,
+    "hits": 1813,
+    "micrographs_changed": 34,
+    "added_precision": 0.065
+   },
+   "dpk2t5": {
+    "recall": 0.804,
+    "precision": 0.3085,
+    "picks": 5877,
+    "n_truth": 2255,
+    "hits": 1813,
+    "micrographs_changed": 33,
+    "added_precision": 0.07
+   },
+   "dpk3t5": {
+    "recall": 0.804,
+    "precision": 0.3022,
+    "picks": 5999,
+    "n_truth": 2255,
+    "hits": 1813,
+    "micrographs_changed": 34,
+    "added_precision": 0.066
+   },
+   "dpphi1": {
+    "recall": 0.804,
+    "precision": 0.2998,
+    "picks": 6048,
+    "n_truth": 2255,
+    "hits": 1813,
+    "micrographs_changed": 34,
+    "added_precision": 0.065
+   },
+   "dpphi1.2": {
+    "recall": 0.804,
+    "precision": 0.2997,
+    "picks": 6049,
+    "n_truth": 2255,
+    "hits": 1813,
+    "micrographs_changed": 34,
+    "added_precision": 0.065
+   },
+   "dp4phi1": {
+    "recall": 0.8027,
+    "precision": 0.311,
+    "picks": 5820,
+    "n_truth": 2255,
+    "hits": 1810,
+    "micrographs_changed": 33,
+    "added_precision": 0.071
+   },
+   "dpphi1f": {
+    "recall": 0.804,
+    "precision": 0.2997,
+    "picks": 6049,
+    "n_truth": 2255,
+    "hits": 1813,
+    "micrographs_changed": 34,
+    "added_precision": 0.065
+   },
+   "occ_free": {
+    "recall": 0.7761,
+    "precision": 0.3797,
+    "picks": 4609,
+    "n_truth": 2255,
+    "hits": 1750,
+    "micrographs_changed": 22,
+    "added_precision": 0.106
+   },
+   "door3": {
+    "recall": 0.7894,
+    "precision": 0.3616,
+    "picks": 4923,
+    "n_truth": 2255,
+    "hits": 1780,
+    "micrographs_changed": 32,
+    "added_precision": 0.103
+   },
+   "door5": {
+    "recall": 0.7871,
+    "precision": 0.3738,
+    "picks": 4749,
+    "n_truth": 2255,
+    "hits": 1775,
+    "micrographs_changed": 30,
+    "added_precision": 0.118
+   },
+   "door7": {
+    "recall": 0.7818,
+    "precision": 0.3927,
+    "picks": 4489,
+    "n_truth": 2255,
+    "hits": 1763,
+    "micrographs_changed": 27,
+    "added_precision": 0.148
+   },
+   "door3_4": {
+    "recall": 0.7889,
+    "precision": 0.3683,
+    "picks": 4830,
+    "n_truth": 2255,
+    "hits": 1779,
+    "micrographs_changed": 31,
+    "added_precision": 0.112
+   },
+   "door5_4": {
+    "recall": 0.7836,
+    "precision": 0.3909,
+    "picks": 4520,
+    "n_truth": 2255,
+    "hits": 1767,
+    "micrographs_changed": 28,
+    "added_precision": 0.147
+   },
+   "door7_4": {
+    "recall": 0.7685,
+    "precision": 0.4172,
+    "picks": 4154,
+    "n_truth": 2255,
+    "hits": 1733,
+    "micrographs_changed": 24,
+    "added_precision": 0.219
+   },
+   "door5nf": {
+    "recall": 0.8404,
+    "precision": 0.3723,
+    "picks": 5090,
+    "n_truth": 2255,
+    "hits": 1895,
+    "micrographs_changed": 48,
+    "added_precision": 0.184
+   },
+   "door5_4nf": {
+    "recall": 0.831,
+    "precision": 0.3919,
+    "picks": 4782,
+    "n_truth": 2255,
+    "hits": 1874,
+    "micrographs_changed": 46,
+    "added_precision": 0.223
+   },
+   "door5r15": {
+    "recall": 0.7783,
+    "precision": 0.3858,
+    "picks": 4549,
+    "n_truth": 2255,
+    "hits": 1755,
+    "micrographs_changed": 29,
+    "added_precision": 0.123
+   },
+   "door5_4r15": {
+    "recall": 0.7787,
+    "precision": 0.4013,
+    "picks": 4376,
+    "n_truth": 2255,
+    "hits": 1756,
+    "micrographs_changed": 28,
+    "added_precision": 0.168
+   },
+   "door5_4g3": {
+    "recall": 0.7836,
+    "precision": 0.3916,
+    "picks": 4512,
+    "n_truth": 2255,
+    "hits": 1767,
+    "micrographs_changed": 26,
+    "added_precision": 0.149
+   },
+   "door5_4g4": {
+    "recall": 0.7836,
+    "precision": 0.3918,
+    "picks": 4510,
+    "n_truth": 2255,
+    "hits": 1767,
+    "micrographs_changed": 25,
+    "added_precision": 0.15
+   },
+   "door5_4g5": {
+    "recall": 0.7827,
+    "precision": 0.3931,
+    "picks": 4490,
+    "n_truth": 2255,
+    "hits": 1765,
+    "micrographs_changed": 23,
+    "added_precision": 0.151
+   },
+   "door5_4nfg4": {
+    "recall": 0.8306,
+    "precision": 0.3928,
+    "picks": 4768,
+    "n_truth": 2255,
+    "hits": 1873,
+    "micrographs_changed": 43,
+    "added_precision": 0.225
+   },
+   "door5_4b25": {
+    "recall": 0.7539,
+    "precision": 0.415,
+    "picks": 4096,
+    "n_truth": 2255,
+    "hits": 1700,
+    "micrographs_changed": 26,
+    "added_precision": 0.127
+   },
+   "door5_4b5": {
+    "recall": 0.7676,
+    "precision": 0.4045,
+    "picks": 4279,
+    "n_truth": 2255,
+    "hits": 1731,
+    "micrographs_changed": 28,
+    "added_precision": 0.146
+   },
+   "door5_4b25g4": {
+    "recall": 0.7539,
+    "precision": 0.4151,
+    "picks": 4095,
+    "n_truth": 2255,
+    "hits": 1700,
+    "micrographs_changed": 25,
+    "added_precision": 0.127
+   },
+   "door5_4b5g4": {
+    "recall": 0.7676,
+    "precision": 0.4054,
+    "picks": 4270,
+    "n_truth": 2255,
+    "hits": 1731,
+    "micrographs_changed": 25,
+    "added_precision": 0.149
+   },
+   "door7_4g4": {
+    "recall": 0.7663,
+    "precision": 0.4215,
+    "picks": 4100,
+    "n_truth": 2255,
+    "hits": 1728,
+    "micrographs_changed": 16,
+    "added_precision": 0.249
+   },
+   "door7_4b5g4": {
+    "recall": 0.7583,
+    "precision": 0.4245,
+    "picks": 4028,
+    "n_truth": 2255,
+    "hits": 1710,
+    "micrographs_changed": 16,
+    "added_precision": 0.248
+   }
+  },
+  "pk_h2": {
+   "own": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47176,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "median_cap": {
+    "recall": 0.9313,
+    "precision": 0.3809,
+    "picks": 47848,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 10,
+    "added_precision": 0.006
+   },
+   "occ_all": {
+    "recall": 0.9313,
+    "precision": 0.3809,
+    "picks": 47848,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 10,
+    "added_precision": 0.006
+   },
+   "occ_gate": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47176,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "occ_gate_g12": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47176,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "tk1.5": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47176,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "tk2": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47176,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "tk3": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47176,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "tphi1": {
+    "recall": 0.9311,
+    "precision": 0.3861,
+    "picks": 47197,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 6,
+    "added_precision": 0.0
+   },
+   "tphi1.2": {
+    "recall": 0.9311,
+    "precision": 0.3861,
+    "picks": 47201,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 7,
+    "added_precision": 0.0
+   },
+   "dpk1.5": {
+    "recall": 0.9311,
+    "precision": 0.3835,
+    "picks": 47515,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 7,
+    "added_precision": 0.0
+   },
+   "dpk2": {
+    "recall": 0.9313,
+    "precision": 0.3827,
+    "picks": 47624,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 10,
+    "added_precision": 0.009
+   },
+   "dpk3": {
+    "recall": 0.9313,
+    "precision": 0.3818,
+    "picks": 47740,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 10,
+    "added_precision": 0.007
+   },
+   "dp4k1.5": {
+    "recall": 0.9311,
+    "precision": 0.3849,
+    "picks": 47343,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 3,
+    "added_precision": 0.0
+   },
+   "dp4k2": {
+    "recall": 0.9312,
+    "precision": 0.3837,
+    "picks": 47503,
+    "n_truth": 19572,
+    "hits": 18225,
+    "micrographs_changed": 7,
+    "added_precision": 0.006
+   },
+   "dp4k3": {
+    "recall": 0.9313,
+    "precision": 0.3824,
+    "picks": 47665,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 10,
+    "added_precision": 0.008
+   },
+   "dpk2t5": {
+    "recall": 0.9311,
+    "precision": 0.3852,
+    "picks": 47304,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 5,
+    "added_precision": 0.0
+   },
+   "dpk3t5": {
+    "recall": 0.9313,
+    "precision": 0.3824,
+    "picks": 47662,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 10,
+    "added_precision": 0.008
+   },
+   "dpphi1": {
+    "recall": 0.9313,
+    "precision": 0.3826,
+    "picks": 47642,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 10,
+    "added_precision": 0.009
+   },
+   "dpphi1.2": {
+    "recall": 0.9313,
+    "precision": 0.3809,
+    "picks": 47848,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 10,
+    "added_precision": 0.006
+   },
+   "dp4phi1": {
+    "recall": 0.9313,
+    "precision": 0.3828,
+    "picks": 47612,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 10,
+    "added_precision": 0.009
+   },
+   "dpphi1f": {
+    "recall": 0.9313,
+    "precision": 0.3826,
+    "picks": 47638,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 9,
+    "added_precision": 0.009
+   },
+   "occ_free": {
+    "recall": 0.9313,
+    "precision": 0.3809,
+    "picks": 47848,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 10,
+    "added_precision": 0.006
+   },
+   "door3": {
+    "recall": 0.9313,
+    "precision": 0.3855,
+    "picks": 47281,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 10,
+    "added_precision": 0.038
+   },
+   "door5": {
+    "recall": 0.9313,
+    "precision": 0.386,
+    "picks": 47217,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 9,
+    "added_precision": 0.098
+   },
+   "door7": {
+    "recall": 0.9312,
+    "precision": 0.3862,
+    "picks": 47186,
+    "n_truth": 19572,
+    "hits": 18225,
+    "micrographs_changed": 7,
+    "added_precision": 0.2
+   },
+   "door3_4": {
+    "recall": 0.9313,
+    "precision": 0.3859,
+    "picks": 47237,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 9,
+    "added_precision": 0.066
+   },
+   "door5_4": {
+    "recall": 0.9312,
+    "precision": 0.3862,
+    "picks": 47189,
+    "n_truth": 19572,
+    "hits": 18225,
+    "micrographs_changed": 8,
+    "added_precision": 0.154
+   },
+   "door7_4": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47177,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 1,
+    "added_precision": 0.0
+   },
+   "door5nf": {
+    "recall": 0.9353,
+    "precision": 0.3816,
+    "picks": 47967,
+    "n_truth": 19572,
+    "hits": 18306,
+    "micrographs_changed": 138,
+    "added_precision": 0.105
+   },
+   "door5_4nf": {
+    "recall": 0.9344,
+    "precision": 0.3859,
+    "picks": 47397,
+    "n_truth": 19572,
+    "hits": 18289,
+    "micrographs_changed": 89,
+    "added_precision": 0.299
+   },
+   "door5r15": {
+    "recall": 0.9313,
+    "precision": 0.3861,
+    "picks": 47214,
+    "n_truth": 19572,
+    "hits": 18227,
+    "micrographs_changed": 9,
+    "added_precision": 0.105
+   },
+   "door5_4r15": {
+    "recall": 0.9312,
+    "precision": 0.3862,
+    "picks": 47187,
+    "n_truth": 19572,
+    "hits": 18225,
+    "micrographs_changed": 8,
+    "added_precision": 0.182
+   },
+   "door5_4g3": {
+    "recall": 0.9312,
+    "precision": 0.3863,
+    "picks": 47182,
+    "n_truth": 19572,
+    "hits": 18225,
+    "micrographs_changed": 5,
+    "added_precision": 0.333
+   },
+   "door5_4g4": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47177,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 1,
+    "added_precision": 0.0
+   },
+   "door5_4g5": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47176,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "door5_4nfg4": {
+    "recall": 0.9342,
+    "precision": 0.386,
+    "picks": 47372,
+    "n_truth": 19572,
+    "hits": 18284,
+    "micrographs_changed": 76,
+    "added_precision": 0.311
+   },
+   "door5_4b25": {
+    "recall": 0.9312,
+    "precision": 0.3862,
+    "picks": 47187,
+    "n_truth": 19572,
+    "hits": 18225,
+    "micrographs_changed": 8,
+    "added_precision": 0.182
+   },
+   "door5_4b5": {
+    "recall": 0.9312,
+    "precision": 0.3862,
+    "picks": 47189,
+    "n_truth": 19572,
+    "hits": 18225,
+    "micrographs_changed": 8,
+    "added_precision": 0.154
+   },
+   "door5_4b25g4": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47177,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 1,
+    "added_precision": 0.0
+   },
+   "door5_4b5g4": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47177,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 1,
+    "added_precision": 0.0
+   },
+   "door7_4g4": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47176,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "door7_4b5g4": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47176,
+    "n_truth": 19572,
+    "hits": 18223,
+    "micrographs_changed": 0,
+    "added_precision": null
+   }
+  },
+  "pk_h3c": {
+   "own": {
+    "recall": 0.8039,
+    "precision": 0.2552,
+    "picks": 24794,
+    "n_truth": 7870,
+    "hits": 6327,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "median_cap": {
+    "recall": 0.8144,
+    "precision": 0.2223,
+    "picks": 28836,
+    "n_truth": 7870,
+    "hits": 6409,
+    "micrographs_changed": 73,
+    "added_precision": 0.02
+   },
+   "occ_all": {
+    "recall": 0.8264,
+    "precision": 0.1991,
+    "picks": 32672,
+    "n_truth": 7870,
+    "hits": 6504,
+    "micrographs_changed": 130,
+    "added_precision": 0.022
+   },
+   "occ_gate": {
+    "recall": 0.8055,
+    "precision": 0.2525,
+    "picks": 25108,
+    "n_truth": 7870,
+    "hits": 6339,
+    "micrographs_changed": 14,
+    "added_precision": 0.038
+   },
+   "occ_gate_g12": {
+    "recall": 0.8039,
+    "precision": 0.2552,
+    "picks": 24794,
+    "n_truth": 7870,
+    "hits": 6327,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "tk1.5": {
+    "recall": 0.8051,
+    "precision": 0.2551,
+    "picks": 24835,
+    "n_truth": 7870,
+    "hits": 6336,
+    "micrographs_changed": 1,
+    "added_precision": 0.22
+   },
+   "tk2": {
+    "recall": 0.8056,
+    "precision": 0.2548,
+    "picks": 24879,
+    "n_truth": 7870,
+    "hits": 6340,
+    "micrographs_changed": 5,
+    "added_precision": 0.153
+   },
+   "tk3": {
+    "recall": 0.8141,
+    "precision": 0.2464,
+    "picks": 26004,
+    "n_truth": 7870,
+    "hits": 6407,
+    "micrographs_changed": 54,
+    "added_precision": 0.066
+   },
+   "tphi1": {
+    "recall": 0.8119,
+    "precision": 0.2446,
+    "picks": 26121,
+    "n_truth": 7870,
+    "hits": 6390,
+    "micrographs_changed": 127,
+    "added_precision": 0.047
+   },
+   "tphi1.2": {
+    "recall": 0.8155,
+    "precision": 0.2395,
+    "picks": 26793,
+    "n_truth": 7870,
+    "hits": 6418,
+    "micrographs_changed": 128,
+    "added_precision": 0.046
+   },
+   "dpk1.5": {
+    "recall": 0.8184,
+    "precision": 0.2222,
+    "picks": 28982,
+    "n_truth": 7870,
+    "hits": 6441,
+    "micrographs_changed": 81,
+    "added_precision": 0.027
+   },
+   "dpk2": {
+    "recall": 0.831,
+    "precision": 0.1947,
+    "picks": 33592,
+    "n_truth": 7870,
+    "hits": 6540,
+    "micrographs_changed": 128,
+    "added_precision": 0.024
+   },
+   "dpk3": {
+    "recall": 0.8399,
+    "precision": 0.1679,
+    "picks": 39360,
+    "n_truth": 7870,
+    "hits": 6610,
+    "micrographs_changed": 141,
+    "added_precision": 0.019
+   },
+   "dp4k1.5": {
+    "recall": 0.8113,
+    "precision": 0.2399,
+    "picks": 26616,
+    "n_truth": 7870,
+    "hits": 6385,
+    "micrographs_changed": 54,
+    "added_precision": 0.032
+   },
+   "dp4k2": {
+    "recall": 0.8255,
+    "precision": 0.2163,
+    "picks": 30043,
+    "n_truth": 7870,
+    "hits": 6497,
+    "micrographs_changed": 108,
+    "added_precision": 0.032
+   },
+   "dp4k3": {
+    "recall": 0.8357,
+    "precision": 0.1815,
+    "picks": 36232,
+    "n_truth": 7870,
+    "hits": 6577,
+    "micrographs_changed": 137,
+    "added_precision": 0.022
+   },
+   "dpk2t5": {
+    "recall": 0.8098,
+    "precision": 0.244,
+    "picks": 26121,
+    "n_truth": 7870,
+    "hits": 6373,
+    "micrographs_changed": 53,
+    "added_precision": 0.035
+   },
+   "dpk3t5": {
+    "recall": 0.8224,
+    "precision": 0.2155,
+    "picks": 30037,
+    "n_truth": 7870,
+    "hits": 6472,
+    "micrographs_changed": 96,
+    "added_precision": 0.028
+   },
+   "dpphi1": {
+    "recall": 0.8365,
+    "precision": 0.1704,
+    "picks": 38625,
+    "n_truth": 7870,
+    "hits": 6583,
+    "micrographs_changed": 139,
+    "added_precision": 0.019
+   },
+   "dpphi1.2": {
+    "recall": 0.8405,
+    "precision": 0.1627,
+    "picks": 40649,
+    "n_truth": 7870,
+    "hits": 6615,
+    "micrographs_changed": 140,
+    "added_precision": 0.018
+   },
+   "dp4phi1": {
+    "recall": 0.8297,
+    "precision": 0.187,
+    "picks": 34917,
+    "n_truth": 7870,
+    "hits": 6530,
+    "micrographs_changed": 136,
+    "added_precision": 0.02
+   },
+   "dpphi1f": {
+    "recall": 0.8363,
+    "precision": 0.1707,
+    "picks": 38568,
+    "n_truth": 7870,
+    "hits": 6582,
+    "micrographs_changed": 128,
+    "added_precision": 0.019
+   },
+   "occ_free": {
+    "recall": 0.8258,
+    "precision": 0.2004,
+    "picks": 32429,
+    "n_truth": 7870,
+    "hits": 6499,
+    "micrographs_changed": 104,
+    "added_precision": 0.023
+   },
+   "door3": {
+    "recall": 0.8294,
+    "precision": 0.2403,
+    "picks": 27157,
+    "n_truth": 7870,
+    "hits": 6527,
+    "micrographs_changed": 138,
+    "added_precision": 0.085
+   },
+   "door5": {
+    "recall": 0.8212,
+    "precision": 0.2527,
+    "picks": 25580,
+    "n_truth": 7870,
+    "hits": 6463,
+    "micrographs_changed": 132,
+    "added_precision": 0.173
+   },
+   "door7": {
+    "recall": 0.8111,
+    "precision": 0.255,
+    "picks": 25032,
+    "n_truth": 7870,
+    "hits": 6383,
+    "micrographs_changed": 93,
+    "added_precision": 0.235
+   },
+   "door3_4": {
+    "recall": 0.8268,
+    "precision": 0.2469,
+    "picks": 26351,
+    "n_truth": 7870,
+    "hits": 6507,
+    "micrographs_changed": 136,
+    "added_precision": 0.116
+   },
+   "door5_4": {
+    "recall": 0.8158,
+    "precision": 0.2551,
+    "picks": 25170,
+    "n_truth": 7870,
+    "hits": 6420,
+    "micrographs_changed": 113,
+    "added_precision": 0.247
+   },
+   "door7_4": {
+    "recall": 0.8065,
+    "precision": 0.2553,
+    "picks": 24865,
+    "n_truth": 7870,
+    "hits": 6347,
+    "micrographs_changed": 43,
+    "added_precision": 0.282
+   },
+   "door5nf": {
+    "recall": 0.8294,
+    "precision": 0.2518,
+    "picks": 25919,
+    "n_truth": 7870,
+    "hits": 6527,
+    "micrographs_changed": 143,
+    "added_precision": 0.178
+   },
+   "door5_4nf": {
+    "recall": 0.8216,
+    "precision": 0.2553,
+    "picks": 25325,
+    "n_truth": 7870,
+    "hits": 6466,
+    "micrographs_changed": 127,
+    "added_precision": 0.262
+   },
+   "door5r15": {
+    "recall": 0.8146,
+    "precision": 0.2533,
+    "picks": 25307,
+    "n_truth": 7870,
+    "hits": 6411,
+    "micrographs_changed": 126,
+    "added_precision": 0.164
+   },
+   "door5_4r15": {
+    "recall": 0.8117,
+    "precision": 0.2553,
+    "picks": 25021,
+    "n_truth": 7870,
+    "hits": 6388,
+    "micrographs_changed": 97,
+    "added_precision": 0.269
+   },
+   "door5_4g3": {
+    "recall": 0.8093,
+    "precision": 0.2551,
+    "picks": 24963,
+    "n_truth": 7870,
+    "hits": 6369,
+    "micrographs_changed": 36,
+    "added_precision": 0.249
+   },
+   "door5_4g4": {
+    "recall": 0.8055,
+    "precision": 0.2552,
+    "picks": 24842,
+    "n_truth": 7870,
+    "hits": 6339,
+    "micrographs_changed": 8,
+    "added_precision": 0.25
+   },
+   "door5_4g5": {
+    "recall": 0.8039,
+    "precision": 0.2552,
+    "picks": 24794,
+    "n_truth": 7870,
+    "hits": 6327,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "door5_4nfg4": {
+    "recall": 0.806,
+    "precision": 0.2551,
+    "picks": 24860,
+    "n_truth": 7870,
+    "hits": 6343,
+    "micrographs_changed": 8,
+    "added_precision": 0.242
+   },
+   "door5_4b25": {
+    "recall": 0.8126,
+    "precision": 0.2552,
+    "picks": 25056,
+    "n_truth": 7870,
+    "hits": 6395,
+    "micrographs_changed": 101,
+    "added_precision": 0.26
+   },
+   "door5_4b5": {
+    "recall": 0.8154,
+    "precision": 0.2552,
+    "picks": 25141,
+    "n_truth": 7870,
+    "hits": 6417,
+    "micrographs_changed": 110,
+    "added_precision": 0.259
+   },
+   "door5_4b25g4": {
+    "recall": 0.8047,
+    "precision": 0.2551,
+    "picks": 24821,
+    "n_truth": 7870,
+    "hits": 6333,
+    "micrographs_changed": 8,
+    "added_precision": 0.222
+   },
+   "door5_4b5g4": {
+    "recall": 0.8052,
+    "precision": 0.2551,
+    "picks": 24838,
+    "n_truth": 7870,
+    "hits": 6337,
+    "micrographs_changed": 8,
+    "added_precision": 0.227
+   },
+   "door7_4g4": {
+    "recall": 0.8039,
+    "precision": 0.2552,
+    "picks": 24794,
+    "n_truth": 7870,
+    "hits": 6327,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "door7_4b5g4": {
+    "recall": 0.8039,
+    "precision": 0.2552,
+    "picks": 24794,
+    "n_truth": 7870,
+    "hits": 6327,
+    "micrographs_changed": 0,
+    "added_precision": null
+   }
+  },
+  "pk_h4": {
+   "own": {
+    "recall": 0.7558,
+    "precision": 0.4561,
+    "picks": 11113,
+    "n_truth": 6707,
+    "hits": 5069,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "median_cap": {
+    "recall": 0.7869,
+    "precision": 0.3656,
+    "picks": 14437,
+    "n_truth": 6707,
+    "hits": 5278,
+    "micrographs_changed": 72,
+    "added_precision": 0.063
+   },
+   "occ_all": {
+    "recall": 0.7899,
+    "precision": 0.3995,
+    "picks": 13260,
+    "n_truth": 6707,
+    "hits": 5298,
+    "micrographs_changed": 72,
+    "added_precision": 0.107
+   },
+   "occ_gate": {
+    "recall": 0.7619,
+    "precision": 0.4497,
+    "picks": 11363,
+    "n_truth": 6707,
+    "hits": 5110,
+    "micrographs_changed": 6,
+    "added_precision": 0.164
+   },
+   "occ_gate_g12": {
+    "recall": 0.7558,
+    "precision": 0.4561,
+    "picks": 11113,
+    "n_truth": 6707,
+    "hits": 5069,
+    "micrographs_changed": 0,
+    "added_precision": null
+   },
+   "tk1.5": {
+    "recall": 0.7635,
+    "precision": 0.4523,
+    "picks": 11323,
+    "n_truth": 6707,
+    "hits": 5121,
+    "micrographs_changed": 26,
+    "added_precision": 0.248
+   },
+   "tk2": {
+    "recall": 0.775,
+    "precision": 0.4439,
+    "picks": 11709,
+    "n_truth": 6707,
+    "hits": 5198,
+    "micrographs_changed": 46,
+    "added_precision": 0.216
+   },
+   "tk3": {
+    "recall": 0.7889,
+    "precision": 0.4243,
+    "picks": 12469,
+    "n_truth": 6707,
+    "hits": 5291,
+    "micrographs_changed": 69,
+    "added_precision": 0.164
+   },
+   "tphi1": {
+    "recall": 0.7767,
+    "precision": 0.4355,
+    "picks": 11960,
+    "n_truth": 6707,
+    "hits": 5209,
+    "micrographs_changed": 52,
+    "added_precision": 0.165
+   },
+   "tphi1.2": {
+    "recall": 0.7786,
+    "precision": 0.4292,
+    "picks": 12167,
+    "n_truth": 6707,
+    "hits": 5222,
+    "micrographs_changed": 55,
+    "added_precision": 0.145
+   },
+   "dpk1.5": {
+    "recall": 0.8032,
+    "precision": 0.3523,
+    "picks": 15292,
+    "n_truth": 6707,
+    "hits": 5387,
+    "micrographs_changed": 91,
+    "added_precision": 0.076
+   },
+   "dpk2": {
+    "recall": 0.8039,
+    "precision": 0.3441,
+    "picks": 15671,
+    "n_truth": 6707,
+    "hits": 5392,
+    "micrographs_changed": 94,
+    "added_precision": 0.071
+   },
+   "dpk3": {
+    "recall": 0.805,
+    "precision": 0.3385,
+    "picks": 15952,
+    "n_truth": 6707,
+    "hits": 5399,
+    "micrographs_changed": 96,
+    "added_precision": 0.068
+   },
+   "dp4k1.5": {
+    "recall": 0.7999,
+    "precision": 0.3652,
+    "picks": 14689,
+    "n_truth": 6707,
+    "hits": 5365,
+    "micrographs_changed": 91,
+    "added_precision": 0.083
+   },
+   "dp4k2": {
+    "recall": 0.8023,
+    "precision": 0.3546,
+    "picks": 15173,
+    "n_truth": 6707,
+    "hits": 5381,
+    "micrographs_changed": 92,
+    "added_precision": 0.077
+   },
+   "dp4k3": {
+    "recall": 0.8036,
+    "precision": 0.3456,
+    "picks": 15598,
+    "n_truth": 6707,
+    "hits": 5390,
+    "micrographs_changed": 95,
+    "added_precision": 0.072
+   },
+   "dpk2t5": {
+    "recall": 0.8013,
+    "precision": 0.3617,
+    "picks": 14858,
+    "n_truth": 6707,
+    "hits": 5374,
+    "micrographs_changed": 89,
+    "added_precision": 0.081
+   },
+   "dpk3t5": {
+    "recall": 0.8027,
+    "precision": 0.3502,
+    "picks": 15374,
+    "n_truth": 6707,
+    "hits": 5384,
+    "micrographs_changed": 94,
+    "added_precision": 0.074
+   },
+   "dpphi1": {
+    "recall": 0.8027,
+    "precision": 0.348,
+    "picks": 15470,
+    "n_truth": 6707,
+    "hits": 5384,
+    "micrographs_changed": 88,
+    "added_precision": 0.072
+   },
+   "dpphi1.2": {
+    "recall": 0.8036,
+    "precision": 0.3428,
+    "picks": 15724,
+    "n_truth": 6707,
+    "hits": 5390,
+    "micrographs_changed": 92,
+    "added_precision": 0.07
+   },
+   "dp4phi1": {
+    "recall": 0.7995,
+    "precision": 0.3656,
+    "picks": 14665,
+    "n_truth": 6707,
+    "hits": 5362,
+    "micrographs_changed": 83,
+    "added_precision": 0.082
+   },
+   "dpphi1f": {
+    "recall": 0.8027,
+    "precision": 0.3482,
+    "picks": 15464,
+    "n_truth": 6707,
+    "hits": 5384,
+    "micrographs_changed": 87,
+    "added_precision": 0.072
+   },
+   "occ_free": {
+    "recall": 0.7884,
+    "precision": 0.4026,
+    "picks": 13136,
+    "n_truth": 6707,
+    "hits": 5288,
+    "micrographs_changed": 71,
+    "added_precision": 0.108
+   },
+   "door3": {
+    "recall": 0.7953,
+    "precision": 0.4045,
+    "picks": 13187,
+    "n_truth": 6707,
+    "hits": 5334,
+    "micrographs_changed": 92,
+    "added_precision": 0.128
+   },
+   "door5": {
+    "recall": 0.7926,
+    "precision": 0.4179,
+    "picks": 12721,
+    "n_truth": 6707,
+    "hits": 5316,
+    "micrographs_changed": 87,
+    "added_precision": 0.154
+   },
+   "door7": {
+    "recall": 0.7851,
+    "precision": 0.4328,
+    "picks": 12168,
+    "n_truth": 6707,
+    "hits": 5266,
+    "micrographs_changed": 75,
+    "added_precision": 0.187
+   },
+   "door3_4": {
+    "recall": 0.7942,
+    "precision": 0.4117,
+    "picks": 12938,
+    "n_truth": 6707,
+    "hits": 5327,
+    "micrographs_changed": 90,
+    "added_precision": 0.141
+   },
+   "door5_4": {
+    "recall": 0.7865,
+    "precision": 0.4309,
+    "picks": 12243,
+    "n_truth": 6707,
+    "hits": 5275,
+    "micrographs_changed": 83,
+    "added_precision": 0.182
+   },
+   "door7_4": {
+    "recall": 0.7749,
+    "precision": 0.4459,
+    "picks": 11655,
+    "n_truth": 6707,
+    "hits": 5197,
+    "micrographs_changed": 59,
+    "added_precision": 0.236
+   },
+   "door5nf": {
+    "recall": 0.8409,
+    "precision": 0.4168,
+    "picks": 13533,
+    "n_truth": 6707,
+    "hits": 5640,
+    "micrographs_changed": 140,
+    "added_precision": 0.236
+   },
+   "door5_4nf": {
+    "recall": 0.8285,
+    "precision": 0.4324,
+    "picks": 12852,
+    "n_truth": 6707,
+    "hits": 5557,
+    "micrographs_changed": 135,
+    "added_precision": 0.281
+   },
+   "door5r15": {
+    "recall": 0.7859,
+    "precision": 0.4279,
+    "picks": 12319,
+    "n_truth": 6707,
+    "hits": 5271,
+    "micrographs_changed": 84,
+    "added_precision": 0.167
+   },
+   "door5_4r15": {
+    "recall": 0.7825,
+    "precision": 0.4381,
+    "picks": 11979,
+    "n_truth": 6707,
+    "hits": 5248,
+    "micrographs_changed": 81,
+    "added_precision": 0.207
+   },
+   "door5_4g3": {
+    "recall": 0.7832,
+    "precision": 0.4333,
+    "picks": 12124,
+    "n_truth": 6707,
+    "hits": 5253,
+    "micrographs_changed": 66,
+    "added_precision": 0.182
+   },
+   "door5_4g4": {
+    "recall": 0.7829,
+    "precision": 0.4334,
+    "picks": 12115,
+    "n_truth": 6707,
+    "hits": 5251,
+    "micrographs_changed": 62,
+    "added_precision": 0.182
+   },
+   "door5_4g5": {
+    "recall": 0.7801,
+    "precision": 0.4337,
+    "picks": 12065,
+    "n_truth": 6707,
+    "hits": 5232,
+    "micrographs_changed": 52,
+    "added_precision": 0.171
+   },
+   "door5_4nfg4": {
+    "recall": 0.8239,
+    "precision": 0.4356,
+    "picks": 12686,
+    "n_truth": 6707,
+    "hits": 5526,
+    "micrographs_changed": 113,
+    "added_precision": 0.291
+   },
+   "door5_4b25": {
+    "recall": 0.7731,
+    "precision": 0.4473,
+    "picks": 11591,
+    "n_truth": 6707,
+    "hits": 5185,
+    "micrographs_changed": 73,
+    "added_precision": 0.243
+   },
+   "door5_4b5": {
+    "recall": 0.7802,
+    "precision": 0.4395,
+    "picks": 11906,
+    "n_truth": 6707,
+    "hits": 5233,
+    "micrographs_changed": 81,
+    "added_precision": 0.207
+   },
+   "door5_4b25g4": {
+    "recall": 0.772,
+    "precision": 0.448,
+    "picks": 11557,
+    "n_truth": 6707,
+    "hits": 5178,
+    "micrographs_changed": 57,
+    "added_precision": 0.245
+   },
+   "door5_4b5g4": {
+    "recall": 0.7784,
+    "precision": 0.4406,
+    "picks": 11850,
+    "n_truth": 6707,
+    "hits": 5221,
+    "micrographs_changed": 62,
+    "added_precision": 0.206
+   },
+   "door7_4g4": {
+    "recall": 0.771,
+    "precision": 0.4475,
+    "picks": 11556,
+    "n_truth": 6707,
+    "hits": 5171,
+    "micrographs_changed": 34,
+    "added_precision": 0.23
+   },
+   "door7_4b5g4": {
+    "recall": 0.7695,
+    "precision": 0.4495,
+    "picks": 11481,
+    "n_truth": 6707,
+    "hits": 5161,
+    "micrographs_changed": 33,
+    "added_precision": 0.25
+   }
+  }
+ }
+}

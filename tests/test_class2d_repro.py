@@ -486,7 +486,7 @@ def test_dashboard_load_stops_the_previous_load(images, tmp_path, monkeypatch):
         def __init__(self, *a, **kw):
             super().__init__(*a, **kw)
             apps.append(self)
-    monkeypatch.setattr(webapp, "App", App)
+    monkeypatch.setattr("celeris.webapp_settings.App", App)
     from celeris import session as session_mod
     monkeypatch.setattr(session_mod, "Session", _FakeSession)     # create() imports it from there
     c = TestClient(webapp.create(str(tmp_path / "web")))

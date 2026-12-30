@@ -1,11 +1,11 @@
 # Helical half-map independence: null controls (experiment C2, 2026-11-17)
 
 Post-fix status (2026-11-27): the SPA control (beta-gal 4,452 Refine3D) predate the 2026-11-25 refinement mask fix
-(1767a42a); not rerun (record postfix-rerun, section J).
+(1767a42a); not rerun (record postfix-rerun-2026-11-27, section J).
 
 Question: does helical Refine3D keep the half maps independent over every shell, the joined start (`helical_lock_iters`
 8 at `helical_lock_res_a` 12 A) included? Script `scripts/helical_null_control.py`; record
-`records/data/helical-null.json`. Code: `celeris` at 2397d412. Nothing tuned, no default changed.
+`records/data/helical-null-2026-11-17.json`. Code: `celeris` at 2397d412. Nothing tuned, no default changed.
 Curve = the job's reported one: corrected (phase-randomised) FSC in the helical FSC mask (`fscset.fsc_set`,
 `helical=True`), RELION's 0.143 rule.
 
@@ -39,7 +39,7 @@ Corrected FSC past 8 A + 2 shells (shells 22-64, 7.0-2.4 A; 3 seeds; mean of mea
   -0.1 / -0.3 in the refinements (the randomised curve 0.01-0.03 above the masked one), not in "independent".
 - The masked curve without the correction reads 0.85 at 7.3 A falling to 0.2 at 6.1 A in refinements and in
   "independent" alike (the FSC mask spreads the in-band signal): only the corrected curve is a null test past an edge.
-- Lock 0 from a cylinder never refined past 15-38 A (as in our notes); its half maps end at 7.7 A in 2 of 3 band runs.
+- Lock 0 from a cylinder never refined past 15-38 A (as in helical.md); its half maps end at 7.7 A in 2 of 3 band runs.
 - Joined band (noise data). The shared start / lock band is what the halves share by design; the half-set record states
   it as `align_limit_a` of the start (map: 10.4 A here) or `finest_align_a` of the lock (8.67 A here, recorded in
   `lock_record`; finer than the declared 12 A). On pure noise the correlation runs past that recorded limit: first
@@ -54,10 +54,10 @@ Corrected FSC past 8 A + 2 shells (shells 22-64, 7.0-2.4 A; 3 seeds; mean of mea
 Project copy; particle stacks replaced by `randomise` copies (Chen et al. 2013 noise substitution: phases past the
 cut replaced by white-noise phases, amplitudes kept; checked on one stack: correlation 1.000 below, -0.004 past).
 
-- `case_01`: 13,163 segments, box 360 at 0.9136 A/px, phases randomised past 4 A, seeds 0-2; Refine3D with the
+- `case_01`: 13,125 segments (`particles` of every case_01 run in the data file), box 360 at 0.9136 A/px, phases randomised past 4 A, seeds 0-2; Refine3D with the
   settings of the 2.18 A refinement it copies (map start, poses / reference of the preceding refinement, lock n/a),
   control = the same job on the original stacks.
-- `case_02`: 13,186 segments, box 180 at 1.8272 A/px, phases randomised past 8 A, seeds 10-12; Refine3D defaults from a
+- `case_02`: 13,186 segments (13,163 in the refinement: `particles` of the case_02 run in the data file), box 180 at 1.8272 A/px, phases randomised past 8 A, seeds 10-12; Refine3D defaults from a
   featureless cylinder (lock 8 at 12 A, 3 starts), rise 1.399 A / twist -22.0356 deg; control on the original stacks.
 
 Corrected FSC per shell past the randomisation edge (the job's own `data/jNNN_fsc.json`):
@@ -134,7 +134,7 @@ twist, the job's FSC mask):
 - Phase randomisation before the screw as the correction's baseline (Chen et al. 2013 order) is not a fix by itself
   in the FSC mask: pad 1 leaves 0.06-0.17, pad 2 over-corrects to -0.09 .. -0.22 (n_rand 2-4).
 
-Questions checked in the code:
+Questions:
 - Joined lock band: in joined iterations the halves' whole spectra are averaged (`mft_ = 0.5 (ft0 + ft1)`, abinitio
   ~4250), `fscs` is None (no FSC weighting) and res = lock_res_a; the references are then low-passed only at the
   alignment shell `align_shell(box, 12 A)` = 1.15 box / 12 + 3 shells (8.67 A at 154 A, 9.53 A at 329 A), and the
@@ -267,7 +267,7 @@ python CODE/scripts/helical_null_control.py edge PRJ_s/jobs/NNN_refine3d_null_hr
        --condition randomised --seed s --out OUT/edge_hr_s.json      # also the 8 A cylinder job (--cut 8) and job 090
 relion_postprocess --i half1.mrc --i2 half2.mrc --mask mask.mrc --angpix 1 --o pp --adhoc_bfac 0
 python CODE/scripts/helical_null_control.py collect OUT/syn/part_*.json OUT/nullband.json OUT/part_*.json \
-       OUT/fc/part_*.json OUT/edge_*.json --out records/data/helical-null.json
+       OUT/fc/part_*.json OUT/edge_*.json --out records/data/helical-null-2026-11-17.json
 ```
 
 Diagnostics outside the script (one-off, on the seed 0 fixed-pose halves; numbers in "Root cause"): the screw
@@ -296,3 +296,18 @@ MAVS helical refinements, half maps read-only: job 013 reported 3.183 A (shell 9
 shell, under the 2-shell warning; job 015 3.323 A both ways (shell 91). Real helical maps (TMV 2.178 A both ways, pilus
 2.074 vs 2.06 A, MAVS) agree within one shell. Command: `scripts/helical_null_control.py edge` on the job's half maps
 and helical FSC mask (as for TMV above).
+
+## Repeat at 1cfcef747: the values the manuscript cites (records/data/helical-null-044.json)
+
+Row 72 of the campaign at 1cfcef747 (0.4.4): cluster job 96789 on a node with RTX 4500 Ada cards (bundle
+TBC-maps, row72.sh mode full; collector row72_records.py). Ran: synthetic
+filaments (seeds 0-2, band and noise, every start), the binned TMV case_02 randomised past 8 Å (cylinder with the lock,
+seed 10, and its band-edge check), β-galactosidase case_03 randomised past 4 Å (seeds 20-22) and its control.
+Not run: case_01 (TMV at 0.91 Å/px randomised past 4 Å) - the maps its refinements start from were no longer on disk;
+its values (Fig. S19a and the text beside it) remain those of the first run above.
+
+| Statement | Value |
+|---|---|
+| Synthetic, signal to 8 Å, corrected FSC from two shells past the cut | mean -0.0009 (from a map) and -0.0006 (cylinder with the lock); highest shell 0.135 and 0.083; none above 0.143 (three seeds each) |
+| case_02, binned TMV, phases randomised past 8 Å, cylinder with the lock | reported 7.31 Å; band-edge check 7.65 Å, two shells coarser (warning) |
+| case_03, β-galactosidase, phases randomised past 4 Å | reported 4.03 Å (the last shell before the cut) in 3 of 3 runs; no shell past the cut above 0.143 (highest 0.053); control on the original images 3.01 Å |

@@ -61,18 +61,31 @@ def test_scan_c1():
     assert hit["rank"] == 1
     assert any("hand" in w for w in out["warnings"])
     # the hand: the score of twist and -twist is the same by construction
-    sc = hsc.Scorer(prep, cn_max=1)
+    sc = hsc.Scorer(prep)
     q = sc.score(np.array([12.0, 12.0]), np.array([77.7, -77.7]), 1)
     assert abs(q["score"][0] - q["score"][1]) < 1e-5
 
 
-def test_scan_c3_point_group_search():
+def test_the_score_does_not_depend_on_the_images_scale():
+    """The correlation's denominator is sqrt(p1) sqrt(p2): images of a large scale (powers whose product is past
+    float32) score as the same images at unit scale. sqrt(p1 p2) overflowed there and every score was 0."""
+    prep = hsc.prepare(_classes(12.0, 77.7, 1, n=4), np.arange(4, 0, -1) * 100.0, APIX, res_a=8.0)
+    rise, twist = np.array([12.0, 11.0, 13.5]), np.array([77.7, 70.0, 95.0])
+    q = hsc.Scorer(prep).score(rise, twist, 1)
+    big = hsc.Scorer(dict(prep, img=prep["img"] * np.float32(1e11))).score(rise, twist, 1)
+    assert np.isfinite(big["score"]).all() and q["score"][0] > 0.2
+    assert np.allclose(big["score"], q["score"], atol=2e-3)
+
+
+def test_scan_c3_stated_point_group():
     prep = hsc.prepare(_classes(12.0, 30.0, 3), np.arange(12, 0, -1) * 100.0, APIX, res_a=8.0)
-    s = hsc.ScanSettings(rise_min_a=9, rise_max_a=15, twist_min_deg=20, twist_max_deg=45, point_group="search",
-                         cn_max=3)
+    s = hsc.ScanSettings(rise_min_a=9, rise_max_a=15, twist_min_deg=20, twist_max_deg=45, point_group="C3")
     out = hsc.scan(prep, s, log=lambda *a: None)
+    assert {c["cn"] for c in out["candidates"]} == {3}        # the stated group alone
+    with pytest.raises(ValueError, match="not searched"):
+        hsc.scan(prep, hsc.ScanSettings(rise_min_a=9, rise_max_a=15, point_group="search"), log=lambda *a: None)
     _truth_ok(out["candidates"], 12.0, 30.0, 3)
-    sc = hsc.Scorer(prep, cn_max=3)                 # Cn against C1 at the truth: the point group is seen
+    sc = hsc.Scorer(prep)                 # Cn against C1 at the truth: the point group is seen
     c3, c1 = sc.score(np.array([12.0]), np.array([30.0]), 3), sc.score(np.array([12.0]), np.array([30.0]), 1)
     assert c3["score"][0] > c1["score"][0] + 2 * c3["se"][0]
 
@@ -147,3 +160,41 @@ def test_job_proposes_then_the_user_chooses(P):
                      dict(helical_start="lattice"))                 # (the page's "Refine3D (lattice start)")
     assert r.params["helical_rise_a"] == best["rise_a"] and r.params["helical_twist_deg"] == best["twist_deg"]
     prj.set_status(r, "cancelled")
+
+
+def test_edge_settings_are_refused_before_the_scan_and_many_classes_prepare(tmp_path):
+    """More than 100 classes of one size: none holds 1 % of the segments, the largest are scored (prepare failed on
+    an empty set, 'cannot convert float NaN to integer'). n_keep 0 / max_scored 0 / a negative radius are refused
+    when the job is made and before the scan scores (n_keep 0 failed in the last step, after the whole scan)."""
+    a = _classes(12.0, 77.7, 1, n=2)
+    big = np.concatenate([a] * 64)
+    prep = hsc.prepare(big, np.full(128, 100.0), APIX, res_a=8.0, max_classes=4)
+    assert prep["img"].shape[0] == 4
+    prep = hsc.prepare(a, np.array([5.0, 3.0]), APIX, res_a=8.0)
+    base = dict(rise_min_a=11, rise_max_a=13, twist_min_deg=70, twist_max_deg=85, point_group="C1")
+    for bad in (dict(n_keep=0), dict(max_scored=0)):
+        with pytest.raises(ValueError, match="at least 1"):
+            hsc.scan(prep, hsc.ScanSettings(**base, **bad), log=lambda *x: None)
+    with pytest.raises(ValueError, match="radius_a"):
+        hsc.check_counts(20, 20000, -5.0)
+    for bad in (-5.0, float("nan")):                 # where the scan is prepared: the value was clamped there
+        with pytest.raises(ValueError, match="radius_a"):
+            hsc.prepare(a, np.array([5.0, 3.0]), APIX, res_a=8.0, radius_a=bad)
+    from celeris.helscanjob import HelicalScanSettings, helical_scan_job
+    for bad, word in ((dict(n_keep=0), "n_keep"), (dict(max_scored=0), "max_scored"), (dict(radius_a=-1.0), "radius_a")):
+        with pytest.raises(ValueError, match=word):
+            helical_scan_job(None, 5, HelicalScanSettings(**bad))
+
+
+def test_every_setting_of_the_index_and_the_scan_is_read():
+    """A field of helindex.IndexSettings / helscan.ScanSettings that nothing reads never takes effect (res_a and
+    n_train were such; Scorer took a cn_max it did not use): each is read as an attribute in its module."""
+    import dataclasses
+    import inspect
+    import re
+    from celeris import helindex as hi
+    for mod, cls in ((hi, hi.IndexSettings), (hsc, hsc.ScanSettings)):
+        src = inspect.getsource(mod)
+        for f in dataclasses.fields(cls):
+            assert re.search(rf"\bs\.{f.name}\b|getattr\(s, \"{f.name}\"", src), f"{cls.__name__}.{f.name} is never read"
+    assert "cn_max" not in inspect.signature(hsc.Scorer.__init__).parameters

@@ -156,8 +156,67 @@ def test_ideal_residues_name_like_atoms_as_the_pdb(name, tmp_path, monkeypatch):
         json.dump({name: dict(names=names, els=els, x=bad.tolist(), e=e)}, f)
     d = mb.ideal(name)
     assert _pair_names_right(name, d)
-    for u, v in ((a, b), (names[0], names[1])):                              # its shape is the same
-        assert abs(np.linalg.norm(d[u] - d[v]) - np.linalg.norm(x[names.index(u)] - x[names.index(v)])) < 1e-3
+    # Dot products of the three bonds fix their lengths (diagonal) and all three angles.
+    centre, neighbour = ("CZ", "NE") if name == "ARG" else PAIR_NAMES.get(name, mb.PHOSPHATE_NAMES)[:2]
+
+    def bond_products(pos):
+        bonds = np.array([pos[k] - pos[centre] for k in (neighbour, a, b)])
+        return bonds @ bonds.T
+
+    np.testing.assert_allclose(bond_products(d), bond_products(dict(zip(names, x))), atol=1e-3)
+
+
+@pytest.mark.parametrize("terminal,legacy", [(False, True), (True, False), (True, True)])
+def test_phosphate_pair_names(terminal, legacy):
+    """RNA fragment and a 5' DNA phosphate (opposite hand), with either spelling of the oxygen names."""
+    if terminal:
+        d = mb.ideal("DA")
+        names = ["P", "O5'", "OP1", "OP2", "OP3"]
+        m = mb._make(names, list("POOOO"), [d[a] for a in names], "DA", "A", 1, 30)
+    else:
+        rna = frag("rna")
+        m = mv.subset(rna, np.flatnonzero(rna.resseq == rna.resseq[0]))
+    i, j = (np.flatnonzero(m.name == a)[0] for a in ("OP1", "OP2"))
+    if legacy:
+        aliases = {"O5'": "O5*", "OP1": "O1P", "OP2": "O2P", "OP3": "O3P"}
+        m.name = np.array([aliases.get(a, a) for a in m.name])
+    assert mb.pdb_pair_names(m)[1] == []
+    before = m.xyz.copy()
+    m.xyz[[i, j]] = m.xyz[[j, i]]
+    out, changed = mb.pdb_pair_names(m)
+    assert len(changed) == 1
+    np.testing.assert_array_equal(out.xyz, before)
+    np.testing.assert_array_equal(out.name, m.name)
+
+
+def test_pair_names_of_a_model_are_put_right():
+    """Residues with the like atoms' names exchanged come back as they were; the rest, and a residue with alternate
+    conformers or on the skip list, stay as they are."""
+    from celeris.modelzone import cat_models
+    parts = []
+    for i, name in enumerate(("LEU", "VAL", "ARG", "A", "ALA", "LEU", "LEU")):
+        d = mb.ideal(name)
+        at = [a for a in d if not a.startswith("_")]
+        parts.append(mb._make(at, [d["_elements"][a] for a in at], np.array([d[a] for a in at]) + 12.0 * i, name, "A", i + 1, 30.0))
+    good = cat_models(parts)
+    good.b = np.arange(len(good), dtype=float)
+    assert mb.pdb_pair_names(good) == (good, [])
+    bad = mv.subset(good, np.arange(len(good)))
+    nm, rs = bad.name.astype(str), bad.resseq.astype(str)
+    for r, a, b in (("1", "CD1", "CD2"), ("2", "CG1", "CG2"), ("3", "NH1", "NH2"), ("4", "OP1", "OP2"), ("6", "CD1", "CD2"),
+                    ("7", "CD1", "CD2")):
+        i, j = (np.flatnonzero((rs == r) & (nm == k))[0] for k in (a, b))
+        for v in (bad.xyz, bad.b):
+            v[[i, j]] = v[[j, i]]
+    bad.altloc = np.where((rs == "6") & (nm == "CA"), "A", "")
+    before = bad.xyz.copy()
+    out, changed = mb.pdb_pair_names(bad, skip=[("A", "7")])
+    assert changed == ["A:1 LEU", "A:2 VAL", "A:3 ARG", "A:4 A"]
+    k = np.isin(rs, ("1", "2", "3", "4", "5"))
+    assert np.array_equal(out.xyz[k], good.xyz[k]) and np.array_equal(out.b[k], good.b[k])
+    assert np.array_equal(out.xyz[~k], before[~k]) and np.array_equal(bad.xyz, before)      # the input is not touched
+    bad.links = [["A:3:NH1", "A:5:CB", "covale", 1.5]]
+    assert mb.pdb_pair_names(bad, skip=[("A", "7")])[1] == ["A:1 LEU", "A:2 VAL", "A:4 A"]
 
 
 def test_mutate_undo_redo_and_saved_state_exact(prot, tmp_path):
@@ -1089,7 +1148,7 @@ def test_place_dna_duplex_into_its_density(prot, tmp_path):
 def test_covalent_ligand_on_a_serine(prot, tmp_path):
     """Place ligand with a bond (op place_ligand link=[residue, OG, S]): phenylmethanesulfonyl (PMS, CCD only) on a
     serine's OG - its leaving O3S dropped - placed from the bond alone into the map of an earlier placement: atoms within
-    1 A of it, and after refinement the S - OG bond restrained (restraints' covalent link) at 1.71 +- 0.15 A."""
+    1 A of it, and after refinement the S - OG bond restrained (restraints' covalent link) at 1.58 +- 0.08 A."""
     from celeris import modelligand as ml
     m0, v0, o0 = prot
     prj = SimpleNamespace(root=os.path.join(os.path.dirname(__file__), "data"))
@@ -1120,7 +1179,8 @@ def test_covalent_ligand_on_a_serine(prot, tmp_path):
     assert np.median(dd) < 0.8 and dd.max() < 1.3, np.round(np.sort(dd), 2)
     og = eng.T.res_atoms[r]["OG"]
     assert (min(og, at["S"]), max(og, at["S"])) in {tuple(b) for b in np.asarray(eng.T.bonds).tolist()}
-    assert abs(np.linalg.norm(eng.x[at["S"]] - eng.x[og]) - 1.71) < 0.15
+    assert abs(np.linalg.norm(d["new"].xyz[list(np.asarray(d["new"].name).astype(str)).index("S")] - eng0.x[og]) - 1.58) < 0.02
+    assert abs(np.linalg.norm(eng.x[at["S"]] - eng.x[og]) - 1.58) < 0.08   # (a sulfonate ester's S - O; 1.71: radii sum)
 
 
 def test_reference_overlay_superposes_by_sequence(prot, tmp_path):

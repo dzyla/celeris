@@ -21,6 +21,18 @@ defaults (dynamic solvent mask, per-particle scale, sub-pixel shifts, rescue sea
     0.8) never looks. Each half's reference is masked by its own map's mask
     (abinitio.REF_MASK_SOFT_RES) and the corrected FSC randomises again from the unmasked 0.143 crossing
     (abinitio.LEAK_TH): 14.9 A (local_reg 14.8 A), unmasked 15.5 A.
+    Each refinement runs, and its number is read, as in Refine3D for a start from one map: inside the band both halves
+    share from the start (maputil.shared_band_scope, validation.align_limit_a of the start: 10.5 A here; Refine3D sets
+    it before it refines, refine_particles called directly opens none), where abinitio.leak_dip leaves no dip of the
+    second correction out. The same maps read without it (reported_noband: the rule outside such a job) must still be
+    coarser than the band. Without a shared band in either the refinement or the final FSC reading the ref_denmod arm
+    at seed 0 read 12.26 - 12.30 A in 14 of 100 in-process repeats on an RTX PRO 6000 and 10 of 60 on an RTX PRO
+    4000: second-correction curve 0.113 / 0.168 / 0.146 at shells 11 - 13, a dip at shell 11 left out, against 0.113
+    / 0.168 / 0.1425 (no dip, 14.65 - 14.92 A) in the others - GPU run-to-run differences decided the third decimal.
+    The band in the final reading alone: 14.65 - 14.92 A in all 160; in the refinement too: 14.59 - 14.92 A in all
+    160 (100 + 60).
+    Seed 0 is not the arm's worst case: over seeds 1 - 240 with the band, ref_denmod read finer than 14 A on 31, no
+    prior on 9 (13.6 - 14.0 A, all inside the band; records/benchmarks/fsc-dip-in-start-band.md).
     Not covered here, and not passing this criterion (measured with the same harness, box 64, seeds 0-3,
     corrected masked FSC 0.143 of pure noise from the 15 A start; all inside the band the half-set record declares
     shared for a start from one map, validation.align_limit_a = 10.5 A here): a FIXED mask, shared by both references
@@ -50,9 +62,9 @@ import numpy as np
 import pytest
 import torch
 
-from celeris import abinitio as ab, gpu
+from celeris import abinitio as ab, gpu, validation as vl
 from celeris.engine import Optics, ctf_2d, freqs, ft_resize
-from celeris.maputil import kgrid3
+from celeris.maputil import kgrid3, shared_band_scope
 
 pytestmark = pytest.mark.skipif(not gpu.count(), reason="needs a GPU (or CELERIS_DEVICE=cpu)")
 
@@ -121,10 +133,11 @@ def _cross(c, th, b=B):
 
 
 def _run(noise, signal=True, perturb=3.0, res_start=15.0, b=B, n=N, seed=0, phantom=0, spread=5.5, align_circle=0.0,
-         **kw):
+         band=True, **kw):
     """One refinement of n simulated particles at box b (B, N: the GPU tests; tests/test_refine_honesty_cpu.py runs a
     smaller case); seed > 0: other poses, noise and start errors (seed 0: the seeds every test was measured with);
-    phantom > 0: another lumpy map (_particle's seed); spread: the phantom's blob spread (px), its size in the box."""
+    phantom > 0: another lumpy map (_particle's seed); spread: the phantom's blob spread (px), its size in the box;
+    band: refine and measure inside the band both halves share from the start, as Refine3D does (False: none)."""
     B, N = b, n
     dev = gpu.default()
     truth = _particle(B, seed=phantom, spread=spread).to(dev)
@@ -165,16 +178,23 @@ def _run(noise, signal=True, perturb=3.0, res_start=15.0, b=B, n=N, seed=0, phan
     opts = dict(n_iter=10, res_start=res_start, box=B, solvent_mask="auto", particle_scale=True, subpixel=True,
                 rescue_frac=1.0, rescue_at=(2, 4), rescue_shift=30.0, rescue_res=30.0, rescue_topk=16)
     opts.update(kw)
-    _, Af, _, _, _, _, vols = ab.refine_particles(clf, torch.arange(N), A0, t0, [start], log=lambda *a: None, **opts)
-    h1, h2 = vols[0][0].real(), vols[0][1].real()
-    mk = ab.refine_particles.last_mask
-    mk = ab.fsc_sphere(B, clf.p.diameter_a, APIX, dev) if mk is None else mk
+    # (Refine3D runs a refinement from one map inside the band both halves share from its start - the loop's FSCs and
+    # the final one alike, abinitio.leak_dip; reported_noband: the same maps read without it - module docstring)
+    band_a = vl.align_limit_a(box_a, res_start, B)
+    with shared_band_scope(box_a, band_a if band else None):
+        _, Af, _, _, _, _, vols = ab.refine_particles(clf, torch.arange(N), A0, t0, [start], log=lambda *a: None,
+                                                      **opts)
+        h1, h2 = vols[0][0].real(), vols[0][1].real()
+        mk = ab.refine_particles.last_mask
+        mk = ab.fsc_sphere(B, clf.p.diameter_a, APIX, dev) if mk is None else mk
+        f_job = ab.corrected_masked_fsc(h1, h2, mk)
     avg = 0.5 * (h1 + h2)
     tr = A.transpose(1, 2) @ Af.cpu()
     err = torch.rad2deg(torch.arccos(((tr.diagonal(dim1=-2, dim2=-1).sum(-1) - 1) / 2).clamp(-1, 1)))
     start_err = torch.rad2deg(torch.arccos((((A.transpose(1, 2) @ A0).diagonal(dim1=-2, dim2=-1).sum(-1) - 1) / 2
                                             ).clamp(-1, 1)))
-    return dict(reported=_cross(ab.corrected_masked_fsc(h1, h2, mk).cpu().numpy(), 0.143, B),
+    return dict(reported=_cross(f_job.cpu().numpy(), 0.143, B),
+                reported_noband=_cross(ab.corrected_masked_fsc(h1, h2, mk).cpu().numpy(), 0.143, B), band_a=band_a,
                 true=_cross(_fsc(avg * mk, truth * mk), 0.5, B),
                 unmasked=_cross(_fsc(h1, h2), 0.143, B), unmasked_true=_cross(_fsc(avg, truth), 0.5, B),
                 pose=float(err.median()), pose_start=float(start_err.median()))
@@ -195,13 +215,19 @@ def test_poses_come_back_at_high_snr():
 
 def test_noise_without_a_solvent_mask_reports_nothing_past_the_start():
     r = _run(6.0, signal=False, solvent_mask=None)
-    assert r["reported"] > 15.0, r
+    assert r["reported"] > 15.0 and r["reported_noband"] > r["band_a"], r
+
+
+def _noise_reads_nothing_past_the_start(r, bound=14.0) -> bool:
+    """Pure noise reads nothing past its start: the reported and unmasked crossings coarser than bound, and the reading
+    without the shared band (reported_noband) coarser than that band (band_a)."""
+    return r["reported"] > bound and r["unmasked"] > bound and r["reported_noband"] > r["band_a"]
 
 
 @pytest.mark.parametrize("local_reg", [False, True])
 def test_noise_with_the_dynamic_mask_reports_nothing_past_the_start(local_reg):
     r = _run(6.0, signal=False, local_reg=local_reg)
-    assert r["reported"] > 14.0 and r["unmasked"] > 14.0, r
+    assert _noise_reads_nothing_past_the_start(r), r
 
 
 def test_noise_from_a_coarse_start_aligns_no_finer_than_its_band():
@@ -319,9 +345,9 @@ def test_prior_off_distribution_signal_is_reported_as_it_is(arm, phantom):
                                  "external"])
 def test_prior_noise_reports_nothing_past_the_start(arm):
     r = _run(6.0, signal=False, solvent_mask=None, **prior_kwargs(arm, 0.75 * B * APIX))
-    assert r["reported"] > 15.0, r
+    assert r["reported"] > 15.0 and r["reported_noband"] > r["band_a"], r
     r = _run(6.0, signal=False, **prior_kwargs(arm, 0.75 * B * APIX))
-    assert r["reported"] > 14.0 and r["unmasked"] > 14.0, r
+    assert _noise_reads_nothing_past_the_start(r), r
 
 
 

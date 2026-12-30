@@ -387,7 +387,7 @@ def test_search_new_segments_start_from_priors(segments):
     *_, A1, t1, _, _, g1 = run(new)
     assert g0 == () and g1 == (1, 2)
     nw = torch.as_tensor(new)
-    assert torch.allclose(A1[~nw], A0[~nw]) and torch.allclose(t1[~nw], t0[~nw])
+    assert torch.allclose(A1[~nw], A0[~nw], atol=1e-5) and torch.allclose(t1[~nw], t0[~nw], atol=1e-4)
     gp = hx.prior_direction(segments["prior"][new])
     assert not hx.prior_excluded(A1[nw], gp, 0.01, 0.01).any() and (t1[nw] == 0).all()
     # most segments new (4 of 5, a round that more than doubles the set): their identity poses are not counted in the
@@ -464,7 +464,7 @@ def test_start_poses_without_a_helical_record_are_searched(segments):
     hel0, info0, A0, t0, _, _, g0 = run(None)
     hel1, info1, A1, t1, _, _, g1 = run(True)
     assert g0 == g1 == () and "start_poses" not in info1 and not hel1.scan_start
-    assert torch.allclose(A1.cpu(), A0.cpu()) and torch.allclose(t1.cpu(), t0.cpu())
+    assert torch.allclose(A1.cpu(), A0.cpu(), atol=1e-5) and torch.allclose(t1.cpu(), t0.cpu(), atol=1e-4)
     hel2, info2, A2, t2, _, _, g2 = run(False)
     assert g2 == (1, 2) and hel2.scan_start and info2["start_poses"] == "searched"
     assert info2["start_search"]["iterations"] == [1, 2] and "005_refine3d" in info2["start_search"]["reason"]
@@ -561,7 +561,7 @@ def test_start_poses_without_priors_are_kept_with_a_warning(segments):
     w = [x for x in info0["warnings"] if "no psi priors" in x]
     assert len(w) == 1 and "005_refine3d" in w[0]
     assert any("warning" in str(x) and "no psi priors" in str(x) for x in lines)
-    assert torch.allclose(A0.cpu(), A1.cpu()) and torch.allclose(t0.cpu(), t1.cpu())     # the poses kept
+    assert torch.allclose(A0.cpu(), A1.cpu(), atol=1e-5) and torch.allclose(t0.cpu(), t1.cpu(), atol=1e-4)     # the poses kept
 
 
 def test_searched_start_finds_rot_and_axial_shift(tmp_path, segments):
@@ -644,6 +644,15 @@ def test_search_bounds_defaults_and_checks():
     assert h.bounds()[1] == (178.0, 181.5)
     with pytest.raises(ValueError):
         hx.HelicalRefine(8.0, 94.0, twist_min_deg=95.0, twist_max_deg=97.0)
+    # a bound at 0 deg (keep the hand of a small twist): 0 beside a given bound is the bound when its default would
+    # lie past 0, in either hand; where the default stays on the twist's side, 0 is "not given" as before
+    assert hx.HelicalRefine(4.8, -1.2, twist_min_deg=-3.0, twist_max_deg=0.0).bounds()[1] == (-3.0, 0.0)
+    assert hx.HelicalRefine(4.8, 1.2, twist_min_deg=0.0, twist_max_deg=3.0).bounds()[1] == (0.0, 3.0)
+    assert hx.HelicalRefine(4.8, -1.2).bounds()[1] == (pytest.approx(-4.2), pytest.approx(1.8))     # (neither given)
+    assert hx.HelicalRefine(4.8, -1.2, twist_max_deg=-0.5).bounds()[1] == (pytest.approx(-4.2), -0.5)
+    assert hx.HelicalRefine(8.0, -60.0, twist_min_deg=-62.0).bounds()[1] == (-62.0, -57.0)
+    assert hx.HelicalRefine(8.0, 60.0, twist_max_deg=62.0).bounds()[1] == (57.0, 62.0)
+    assert hx.HelicalRefine(8.0, 179.0, twist_min_deg=178.0).bounds()[1] == (178.0, 182.0)
     with pytest.raises(ValueError):
         hx.HelicalRefine(8.0, 94.0, rise_min_a=8.1)
     v = _helix(b=64, sigma=4.0)

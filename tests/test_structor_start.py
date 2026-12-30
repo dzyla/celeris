@@ -27,7 +27,7 @@ from celeris import structor_start as ss
 from celeris import structor_trace as tr
 
 from test_modelrefine import APIX, RES, SILENT, synth
-from test_structor import _seq, _truth, candidates_of, tiny_weights
+from test_structor import _residues, _seq, _truth, candidates_of, tiny_weights
 
 torch.set_num_threads(2)
 
@@ -1054,6 +1054,8 @@ def test_plain_mode_unchanged(tmp_path):
                  side_chains=True, log=SILENT)
     st = {k: x for k, x in r["stats"].items() if k != "seconds"}
     assert "start" not in st
+    # (counts of the unplaced composition rule, added after the baseline: build keeps every piece by default)
+    assert (st.pop("residues_beyond_composition"), st.pop("composition_residues")) == (0, None)
     assert st == PLAIN["stats"]
     assert _h(r["trace"], 4) == PLAIN["trace"] and _h(r["built"], 4) == PLAIN["built"]
     assert hashlib.sha1(json.dumps(r["rows"], sort_keys=True).encode()).hexdigest()[:16] == PLAIN["rows"]
@@ -1064,6 +1066,13 @@ def test_plain_mode_unchanged(tmp_path):
     # CPU the result is the same at 1, 4 and 16 threads and run to run
     assert np.allclose(X.sum(0), PLAIN["sums"], atol=0.05 * len(X) ** 0.5)
     assert abs((X ** 2).sum() - PLAIN["sq"]) < 0.1 * PLAIN["sq"] ** 0.5
+    # Coordinate sums survive an exchange of CD1 and CD2. Check both refined Leu by name.
+    ca, keys, atoms = _residues(r["refined"])
+    leu = [key for i, key in zip(ca, keys) if r["refined"].resname[i] == "LEU"]
+    assert len(leu) == 2
+    for key in leu:
+        cg, cb, cd1, cd2 = (atoms[key][a] for a in ("CG", "CB", "CD1", "CD2"))
+        assert np.dot(cb - cg, np.cross(cd1 - cg, cd2 - cg)) < -1.5, key
     # the start model's settings without a start model: the same coordinates to the last bit (in this process; across
     # CPUs the refinement differs in the last digits, hence the tolerance above - on one CPU the baseline implementation
     # without the start model and this code gave bit-identical trace, built and refined models, records/benchmarks/structor-start.md)

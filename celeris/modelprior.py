@@ -163,27 +163,94 @@ def parse_pae_setting(text: str, root: str = "") -> list:
     return out
 
 
-def pae_rows(res: dict, n_pae: int, chain: str | None = None) -> np.ndarray:
+def prediction_rows(m) -> dict:
+    """The rows of a whole prediction's matrix, from the prediction's own model m: rows {"chain:number": row} (its
+    protein residues in file order, one row each: AlphaFold DB, ColabFold, AlphaFold 3 protein chains as written),
+    names {"chain:number": residue name}, offsets {chain: first row by residue number} (each chain numbered from 1, in
+    file order, taking as many rows as its largest number), total (their rows) and tokens (fragments.token_rows: the
+    rows of an AlphaFold 3 / Boltz matrix, whose ligands, ions, glycans and nucleotides have rows too). The
+    model refined may hold some of its residues only (RefineModel chains / drop_chains, a FitModel of one chain, a
+    trimmed tail): they are found by chain and number (insertion code included)."""
+    from .fragments import token_rows
+    from .modelgeom import residues, resnum_int
+    r = residues(m)
+    prot = r["kind"] == "protein"
+    keys = [f"{str(c).strip()}:{str(n).strip()}" for c, n in zip(r["chain"][prot], r["num"][prot])]
+    names = dict(zip(keys, [str(x).strip() for x in r["name"][prot]]))
+    num = resnum_int(r["num"])
+    offsets, off = {}, 0
+    for c in dict.fromkeys(r["chain"][prot].tolist()):
+        offsets[str(c).strip()] = off
+        off += int(num[prot & (r["chain"] == c)].max())
+    rows = {k: i for i, k in enumerate(dict.fromkeys(keys))}
+    return dict(rows=rows, names=names, offsets=offsets, total=off, tokens=token_rows(m))
+
+
+def pae_rows(res: dict, n_pae: int, chain: str | None = None, pred: dict | None = None,
+             labels: list | None = None) -> np.ndarray:
     """Each protein residue's row of a PAE matrix (-1: not in it). chain: the matrix is that chain's alone (rows =
-    residue number - 1). Else the whole prediction's: the model's protein residues in file order when their count is
-    the matrix's, otherwise by residue number - each chain numbered from 1 and the chains in file order, a chain
-    taking as many rows as its largest residue number (a prediction as written: AlphaFold DB, ColabFold, AlphaFold 3)."""
+    residue number - 1). Else the whole prediction's: labels (fragments.pae_tokens - the matrix's own row labels,
+    AlphaFold 3) when they label every row, each residue's first row with its chain and number. pred (prediction_rows of
+    the prediction's file): when the prediction has one protein residue per row, or its AlphaFold 3 / Boltz tokens
+    (ligands, ions, nucleotides, modified residues: rows of their own, wherever they are in the file) are the matrix's
+    rows, each residue's row there by chain and number (a residue the prediction lacks - built later - has none);
+    otherwise by residue number with the prediction's chains (offsets). Without pred, the model's own: its protein
+    residues in file order when their count is the matrix's, else by residue number with its chains. By residue
+    number, several chains whose rows do not add up to the matrix (a chain left out, a trimmed tail before the last
+    chain, rows of nucleic acids or ligands), or a prediction holding other molecules whose rows are not the matrix's,
+    are refused: they were put on another molecule's rows."""
     from .modelgeom import resnum_int
     prot = res["protein"]
     rows = np.full(len(prot), -1, int)
     num = resnum_int(res["num"])
+    ch = np.array([str(c).strip() for c in res["chain"]])
+    keyed = False
+    free = np.zeros(len(prot), bool)                     # residues that may have no row (the prediction lacks them)
+    from .fragments import label_index, token_index
+    tok = (pred or {}).get("tokens") or {}
+    keys = [f"{c}:{str(n).strip()}" for c, n in zip(ch, res["num"])]
+    index = None
+    if chain is None:
+        index = label_index(labels, n_pae, [k for k, p in zip(keys, prot) if p])
+        if index is None and pred is not None:
+            index = pred["rows"] if len(pred["rows"]) == n_pae else token_index(tok, n_pae) if tok else None
     if chain is not None:
         sel = prot & (res["chain"] == chain)
         rows[sel] = num[sel] - 1
-    elif int(prot.sum()) == n_pae:
+    elif index is not None:
+        rows[prot] = [index.get(k, -1) for k, p in zip(keys, prot) if p]
+        keyed = True
+        if prot.any() and not (rows[prot] >= 0).any():
+            raise ValueError(f"the PAE matrix ({n_pae} rows) names none of the model's residues: give one file per "
+                             f"chain (prior_pae A=..., B=...)")
+    elif pred is None and int(prot.sum()) == n_pae:
         rows[prot] = np.arange(n_pae)
     else:
-        off = 0
-        for c in dict.fromkeys(res["chain"][prot].tolist()):
-            sel = prot & (res["chain"] == c)
-            rows[sel] = off + num[sel] - 1
-            off += int(num[sel].max())
-    bad = (rows >= n_pae) | ((rows < 0) & prot & ((res["chain"] == chain) if chain is not None else True))
+        if pred is not None:
+            offsets, off = pred["offsets"], pred["total"]
+        else:
+            offsets, off = {}, 0
+            for c in dict.fromkeys(ch[prot].tolist()):
+                offsets[c] = off
+                off += int(num[prot & (ch == c)].max())
+        others = bool(tok) and tok["others"] > 0          # (rows of other molecules: where they are is not known)
+        if (len(offsets) > 1 or others) and off != n_pae:
+            raise ValueError(f"the PAE matrix ({n_pae} rows) does not match the prediction's chains (their residue "
+                             f"numbers take {off} rows): give one file per chain (prior_pae A=..., B=...)")
+        inpred = np.array([pred is None or f"{c}:{str(n).strip()}" in pred["names"] for c, n in zip(ch, res["num"])], bool)
+        free = prot & ~inpred                            # built after the prediction: no row (B0: not A3's)
+        starts = sorted(offsets.values())
+        for c in dict.fromkeys(ch[prot].tolist()):
+            if c not in offsets:
+                free |= prot & (ch == c)
+                continue
+            sel = prot & (ch == c) & inpred
+            lo = offsets[c]
+            hi = next((o for o in starts if o > lo), max(off, n_pae))
+            r_ = lo + num[sel] - 1
+            rows[sel] = np.where((r_ >= lo) & (r_ < hi), r_, -1)   # a number outside its chain's rows: no other's row
+    bad = (rows >= n_pae) | ((rows < 0) & prot & ((res["chain"] == chain) if chain is not None else ~free if not keyed
+                                                  else False))
     if bad.any():
         raise ValueError(f"the PAE matrix ({n_pae} residues) does not match the model's residue numbers"
                          + (f" (chain {chain})" if chain else "") + ": give one file per chain (prior_pae A=..., B=...)")
@@ -213,18 +280,22 @@ class Confidence:
         return out
 
 
-def confidence(T, plddt: dict | None, pae: list | None = None, source: str = "") -> Confidence:
-    """Confidence of topology T's residues: plddt {"chain:number": value}; pae [(chain or None, matrix or path)]."""
+def confidence(T, plddt: dict | None, pae: list | None = None, source: str = "", pred: dict | None = None) -> Confidence:
+    """Confidence of topology T's residues: plddt {"chain:number": value}; pae [(chain or None, matrix or path)];
+    pred: prediction_rows of the prediction's file (a whole matrix: its rows by chain and number)."""
     res = residues(T)
     pl = plddt_of(res, plddt)
     mats = []
     for ch, P in pae or []:
+        labels = None
         if isinstance(P, str):
+            from .fragments import pae_tokens
+            labels = pae_tokens(P) if ch is None else None
             P = read_pae(P)
         P = np.asarray(P, np.float32)
         if P.ndim != 2 or P.shape[0] != P.shape[1]:
             raise ValueError(f"a PAE matrix must be square, not {P.shape}")
-        mats.append((pae_rows(res, len(P), ch), P))
+        mats.append((pae_rows(res, len(P), ch, pred if ch is None else None, labels), P))
     return Confidence(res, pl, mats, source)
 
 
@@ -243,7 +314,8 @@ def plddt_error(plddt) -> np.ndarray:
 
 def restraints(T, x_pred, conf: Confidence, weight: float = 1.0, labels=None) -> dict:
     """The prior's distance restraints on the C-alphas (module docstring): {i, j (atom indices), d0, sigma, w, alpha
-    (arrays), per_residue (count per residue), pairs, dropped_pae, residues_free}. labels (domains per residue): without
+    (arrays), per_residue (count per residue), pairs, dropped_pae (pairs over the PAE cutoff), no_pae (pairs no PAE
+    matrix holds, with a PAE; across chains or domains, without one), residues_free}. labels (domains per residue): without
     a PAE, pairs only within a domain (a pair across a hinge would hold the arrangement the rigid stage changes)."""
     from scipy.spatial import cKDTree
     res = conf.res
@@ -252,7 +324,7 @@ def restraints(T, x_pred, conf: Confidence, weight: float = 1.0, labels=None) ->
     use = np.flatnonzero(res["protein"] & (f > 0))
     n_res = len(res["idx"])
     empty = dict(i=np.zeros(0, np.int64), j=np.zeros(0, np.int64), d0=np.zeros(0), sigma=np.zeros(0), w=np.zeros(0),
-                 alpha=np.zeros(0), per_residue=np.zeros(n_res, int), pairs=0, dropped_pae=0,
+                 alpha=np.zeros(0), per_residue=np.zeros(n_res, int), pairs=0, dropped_pae=0, no_pae=0,
                  residues_free=int((res["protein"] & (f <= 0)).sum()))
     if len(use) < 2:
         return empty
@@ -275,14 +347,15 @@ def restraints(T, x_pred, conf: Confidence, weight: float = 1.0, labels=None) ->
         ok = (res["chain"][a] == res["chain"][b]) & (s <= PAE_MAX)
         if labels is not None:
             ok &= np.asarray(labels)[a] == np.asarray(labels)[b]
-    dropped = int((~ok).sum())
+    over = int((np.isfinite(s) & (s > PAE_MAX)).sum())
+    no_pae = int((~ok).sum()) - over
     a, b, s = a[ok], b[ok], s[ok]
     ia, ib = res["idx"][a], res["idx"][b]
     d0 = np.linalg.norm(x[ia] - x[ib], axis=1)
     w = float(WEIGHT * weight) * np.minimum(f[a], f[b])
     per = np.bincount(a, minlength=n_res) + np.bincount(b, minlength=n_res)
     return dict(i=ia.astype(np.int64), j=ib.astype(np.int64), d0=d0, sigma=np.maximum(s, SIGMA_MIN), w=w,
-                alpha=np.full(len(a), ALPHA), per_residue=per, pairs=int(len(a)), dropped_pae=dropped,
+                alpha=np.full(len(a), ALPHA), per_residue=per, pairs=int(len(a)), dropped_pae=over, no_pae=no_pae,
                 residues_free=empty["residues_free"])
 
 
@@ -442,13 +515,43 @@ def rigid_stage(energy, x: torch.Tensor, v, apix: float, origin, res_a: float, l
 
 
 # ------------------------------------------------------------------------------------------------- refine_model's part
+def prior_confidence(T, prior: dict, log=print) -> Confidence:
+    """confidence() of a job's prior dict (job_prior). A PAE the job found beside the model (not named by prior_pae)
+    whose rows do not fit the model's protein residues is left out with a log line - a prediction with ligands,
+    nucleic acids or glycans has rows a model file cannot place; a named one that does not fit is refused. Files given
+    per chain (A=a.json): refused when none of the chains named is in the model, and a chain of the model without a file
+    is named in the log (restraints() restrains no pair that no matrix holds)."""
+    named = [c for c, _ in prior.get("pae") or [] if c is not None]
+    if named:                                       # one file per chain: which of the model's chains they are
+        res = residues(T)
+        have = list(dict.fromkeys(str(c) for c in res["chain"][res["protein"]]))
+        absent = [c for c in named if c not in have]
+        if absent and len(absent) == len(named):    # (no pair would have a matrix: the prior would restrain nothing)
+            raise ValueError(f"prior_pae: the model has no chain {', '.join(absent)} (its protein chains: "
+                             f"{', '.join(have)})")
+        if absent:
+            log(f"[prior] prior_pae names chain {', '.join(absent)}, which the model refined does not hold: not used")
+        bare = [c for c in have if c not in named]
+        if bare:
+            log(f"[prior] chain {', '.join(bare)} has no PAE file, so no pair in or with it is restrained: give prior_pae "
+                "a file for each chain, or none (pair errors then come from the pLDDT, within domains)")
+    try:
+        return confidence(T, prior.get("plddt"), prior.get("pae"), prior.get("source", ""), prior.get("pae_index"))
+    except ValueError:
+        if prior.get("pae_given", True) or not prior.get("pae"):
+            raise
+    log("[prior] the PAE file found beside the model does not fit its protein residues (it may hold other molecules): "
+        "pair errors from the pLDDT, within domains")
+    return confidence(T, prior.get("plddt"), None, prior.get("source", ""))
+
+
 def setup(energy, T, x: torch.Tensor, prior: dict, v, apix: float, origin, res_a: float, log=print) -> tuple:
     """refine_model's prior stage on the geometry-relaxed x: the rigid stage (prior["rigid"], default on), then the
     restraints at the prediction's own distances (T.x0) unless prior["mode"] is "rigid". prior: {plddt: {"chain:number":
     value}, pae: [(chain or None, matrix or path)], mode, weight, rigid}. Returns (x, state) - state["scaled"] (a
     Scaled or None) sets the restraints' weight per level, state["record"] the summary."""
     t0 = time.perf_counter()
-    conf = prior.get("confidence") or confidence(T, prior.get("plddt"), prior.get("pae"), prior.get("source", ""))
+    conf = prior.get("confidence") or prior_confidence(T, prior, log)
     mode = str(prior.get("mode", "prediction"))
     lab, method = domains(conf, T.x0)
     rec = dict(mode=mode, source=conf.source or prior.get("source", ""), pae=bool(conf.has_pae), domain_method=method,
@@ -464,13 +567,15 @@ def setup(energy, T, x: torch.Tensor, prior: dict, v, apix: float, origin, res_a
     if mode != "rigid":
         r = restraints(T, T.x0, conf, float(prior.get("weight", 1.0)), labels=lab)
         per = r["per_residue"]
-        rec.update(restraints=r["pairs"], dropped_pae=r["dropped_pae"], residues_free=r["residues_free"],
+        rec.update(restraints=r["pairs"], dropped_pae=r["dropped_pae"], no_pae=r["no_pae"], residues_free=r["residues_free"],
                    weight=float(WEIGHT * float(prior.get("weight", 1.0))), schedule=list(SCHEDULE), pae_max=PAE_MAX, d_max=D_MAX)
         if r["pairs"]:
             scaled = Scaled(energy, as_extra(r, x.device))
             scaled.set(SCHEDULE[0])
         log(f"[prior] {r['pairs']:,} C-alpha distance restraints (PAE <= {PAE_MAX:g} A, within {D_MAX:g} A; "
-            f"{r['dropped_pae']:,} pairs over the PAE cutoff dropped), weight {rec['weight']:g} x {', '.join(f'{q:g}' for q in SCHEDULE)} "
+            f"{r['dropped_pae']:,} pairs over the PAE cutoff dropped"
+            + (f", {r['no_pae']:,} pairs {'that no PAE matrix holds' if conf.has_pae else 'across chains or domains'} left out"
+               if r["no_pae"] else "") + f"), weight {rec['weight']:g} x {', '.join(f'{q:g}' for q in SCHEDULE)} "
             "by blur level")
     rec["seconds"] = round(time.perf_counter() - t0, 1)
     return x, dict(scaled=scaled, record=rec, labels=lab, confidence=conf, per_residue=per)
@@ -560,32 +665,66 @@ def write_table(path: str, rows: list):
 
 
 # ------------------------------------------------------------------------------------------------- the job's inputs
-def find_pae(project, s, path: str, model_job=None) -> list:
+def _upstream_model(project, model_job) -> str | None:
+    """The model file the job line started from (up model_job to the job with a `model` setting), when on disk."""
+    if project is None or model_job in (None, "", 0):
+        return None
+    from . import modelval as mv
+    job = project.job(model_job)
+    for _ in range(12):
+        if job is None:
+            return None
+        spec = str((job.params or {}).get("model") or "").strip()
+        if spec:
+            return mv._cached_source(project, spec, (job.params or {}).get("assembly", ""))
+        nxt = (job.params or {}).get("model_job")
+        job = project.job(nxt) if nxt not in (None, "", 0) else None
+    return None
+
+
+def _placed_copies(project, model_job) -> bool:
+    """Whether a FitModel job up the job line placed several copies (its chains renamed A, B, ... - copies of one
+    predicted chain would take other chains' PAE rows, identical sequences too)."""
+    if project is None or model_job in (None, "", 0):
+        return False
+    job = project.job(model_job)
+    for _ in range(12):
+        if job is None:
+            return False
+        if getattr(job, "type", "") == "FitModel":
+            try:
+                with open(job.out("transform.json"), encoding="utf-8") as f:
+                    if len(json.load(f).get("copies") or []) > 1:
+                        return True
+            except (OSError, ValueError):
+                pass
+        if str((job.params or {}).get("model") or "").strip():
+            return False
+        nxt = (job.params or {}).get("model_job")
+        job = project.job(nxt) if nxt not in (None, "", 0) else None
+    return False
+
+
+def find_pae(project, s, path: str, model_job=None, with_source: bool = False):
     """The PAE of a RefineModel job's model: the prior_pae setting, else a file the predictor wrote beside the model
     (pae_candidates), else beside the file the job line started from (a FitModel of a prediction: its model setting's
-    file). [(chain or None, path)] or []."""
+    file). [(chain or None, path)] or []; with_source: (that list, the model file the PAE belongs to - the file it was
+    found beside; for prior_pae the file the job line started from, else path)."""
     root = str(getattr(project, "root", "") or "")
     given = parse_pae_setting(getattr(s, "prior_pae", "") or "", root)
     if given:
         for _c, p in given:
             if not os.path.isfile(p):
                 raise ValueError(f"prior_pae: {p} is not a file")
-        return given
+        return (given, _upstream_model(project, model_job) or path) if with_source else given
     found = pae_candidates(path) if path else []
-    if not found and project is not None and model_job not in (None, "", 0):
-        from . import modelval as mv
-        job = project.job(model_job)
-        for _ in range(12):
-            if job is None:
-                break
-            spec = str((job.params or {}).get("model") or "").strip()
-            if spec:
-                src = mv._cached_source(project, spec, (job.params or {}).get("assembly", ""))
-                found = pae_candidates(src) if src else []
-                break
-            nxt = (job.params or {}).get("model_job")
-            job = project.job(nxt) if nxt not in (None, "", 0) else None
-    return [(None, found[0])] if found else []
+    source = path
+    if not found:
+        src = _upstream_model(project, model_job)
+        found = pae_candidates(src) if src else []
+        source = src if found else path
+    out = [(None, found[0])] if found else []
+    return (out, source) if with_source else out
 
 
 def job_prior(project, s, X: dict, model_job=None, log=print) -> dict | None:
@@ -604,14 +743,31 @@ def job_prior(project, s, X: dict, model_job=None, log=print) -> dict | None:
         given = mv.read_model(X["path"]) if X.get("path") else X["model"]
         plddt = plddt_from_b(given)
         source = "the B column, read as pLDDT (prior prediction)"
-    pae = find_pae(project, s, X.get("path") or "", model_job)
+    if str(getattr(s, "model", "") or "").strip():      # a model file named: the job line above is not its source
+        model_job = None
+    pae, pae_model = find_pae(project, s, X.get("path") or "", model_job, with_source=True)
     if pae:
         log("[prior] PAE: " + ", ".join(f"{c + ' ' if c else ''}{os.path.basename(p)}" for c, p in pae))
     else:
         log("[prior] no PAE file found beside the model (prior_pae names one): pair errors from the pLDDT, within domains")
+    index = None
+    if any(c is None for c, _ in pae) and pae_model:   # a whole prediction's matrix: its rows from the prediction's
+        from . import modelval as mv                     # file (the model refined may be some of its residues)
+        from .modelgeom import residues
+        index = prediction_rows(mv.read_model(pae_model))
+        r = residues(X["model"] if X.get("model") is not None else mv.read_model(X["path"]))   # (the chains refined)
+        prot = r["kind"] == "protein"
+        names = index["names"]
+        other = [k for k, n in zip((f"{str(c).strip()}:{str(q).strip()}" for c, q in zip(r["chain"][prot], r["num"][prot])),
+                                   r["name"][prot]) if k in names and names[k] != str(n).strip()]
+        if other or _placed_copies(project, model_job):  # (a FitModel copy renamed to another chain's id: that
+            log("[prior] the PAE's residues are not the model's (its chains renamed or another sequence): pair errors "
+                "from the pLDDT, within domains")        # chain's rows would be used)
+            pae, index = [(c, p) for c, p in pae if c is not None], None
     return dict(mode="rigid" if mode == "rigid" else "prediction", plddt=plddt, pae=pae, source=source,
-                weight=float(getattr(s, "prior_weight", 1.0) or 1.0), rigid=True,
-                pae_files=[(c, os.path.basename(p)) for c, p in pae])
+                weight=float(getattr(s, "prior_weight", 1.0) or 1.0), rigid=True, pae_index=index,
+                pae_files=[(c, os.path.basename(p)) for c, p in pae],
+                pae_given=bool(str(getattr(s, "prior_pae", "") or "").strip()))
 
 
 def fetch_pae(record: dict, dst: str, get_bytes=None, timeout: float = 60.0, log=print) -> str | None:
@@ -644,4 +800,4 @@ def fetch_pae(record: dict, dst: str, get_bytes=None, timeout: float = 60.0, log
 
 
 __all__ = ["MODES", "mode_of", "confidence", "restraints", "domains", "rigid_stage", "setup", "deviation", "table",
-           "write_table", "find_pae", "job_prior", "pae_candidates", "fetch_pae", "read_pae", "Confidence", "Scaled"]
+           "write_table", "find_pae", "prediction_rows", "job_prior", "pae_candidates", "fetch_pae", "read_pae", "Confidence", "Scaled"]

@@ -411,10 +411,12 @@ def test_copy_settings_copies_the_effective_settings():
 
 
 def test_an_initial_model_copied_from_a_selection_takes_its_effective_settings():
-    """dash.js: the copy of an InitialModel made from a Select goes through formParams (j.settings over j.params)."""
+    """dash.js: the copy of an InitialModel made from a Select goes through formParams (j.settings over j.params), by
+    copyParams (formParams without poses the job found for itself)."""
     with open(os.path.join(os.path.dirname(dn.__file__), "web", "dash.js"), encoding="utf-8") as f:
         js = f.read()
-    assert "{...formParams(j), class2d: j.params.select}" in js and "{...j.params, class2d: j.params.select}" not in js
+    assert "{...copyParams(j), class2d: j.params.select}" in js and "{...j.params, class2d: j.params.select}" not in js
+    assert "const p = formParams(j);" in js[js.index("function copyParams(j)"):][:200]
 
 
 @pytest.mark.skipif(NODE is None, reason="needs node")

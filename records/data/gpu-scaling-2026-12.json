@@ -1,0 +1,3674 @@
+{
+ "reference": "RTX 5090",
+ "results": {
+  "RTX A6000": {
+   "motionctf_E": {
+    "median_s": 42.2,
+    "runs_s": [
+     42.1,
+     42.2,
+     42.3
+    ],
+    "n": 3,
+    "spread": 0.0047,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 49.6
+   },
+   "class2d_A": {
+    "median_s": 74.9,
+    "runs_s": [
+     74.7,
+     74.9,
+     74.9
+    ],
+    "n": 3,
+    "spread": 0.0027,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 87.5
+   },
+   "class2d_B": {
+    "median_s": 19.2,
+    "runs_s": [
+     19.2,
+     19.2,
+     19.3
+    ],
+    "n": 3,
+    "spread": 0.0052,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 99.0
+   },
+   "initmodel_B": {
+    "median_s": 142.4,
+    "runs_s": [
+     142.3,
+     142.4,
+     142.4
+    ],
+    "n": 3,
+    "spread": 0.0007,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 13.17,
+    "gpu_util_mean": 95.2
+   },
+   "refine_A": {
+    "median_s": 434.0,
+    "runs_s": [
+     432.1,
+     434.0,
+     434.4
+    ],
+    "n": 3,
+    "spread": 0.0053,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.682
+    },
+    "peak_reserved_gib": 16.44,
+    "gpu_util_mean": 97.0
+   },
+   "refine_C": {
+    "median_s": 2789.3,
+    "runs_s": [
+     2788.8,
+     2789.3,
+     2789.6
+    ],
+    "n": 3,
+    "spread": 0.0003,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 19.42,
+    "gpu_util_mean": 98.6
+   }
+  },
+  "RTX 4500 Ada": {
+   "motionctf_E": {
+    "median_s": 49.1,
+    "runs_s": [
+     45.7,
+     49.1,
+     52.8
+    ],
+    "n": 3,
+    "spread": 0.1446,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 70.2
+   },
+   "class2d_A": {
+    "median_s": 103.5,
+    "runs_s": [
+     102.1,
+     103.5,
+     112.8
+    ],
+    "n": 3,
+    "spread": 0.1034,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 85.1
+   },
+   "class2d_B": {
+    "median_s": 27.6,
+    "runs_s": [
+     26.7,
+     27.6,
+     30.2
+    ],
+    "n": 3,
+    "spread": 0.1268,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 88.8
+   },
+   "initmodel_B": {
+    "median_s": 216.4,
+    "runs_s": [
+     192.8,
+     216.4,
+     247.4
+    ],
+    "n": 3,
+    "spread": 0.2523,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 9.52,
+    "gpu_util_mean": 82.5
+   },
+   "refine_A": {
+    "median_s": 368.9,
+    "runs_s": [
+     354.9,
+     368.9,
+     425.5
+    ],
+    "n": 3,
+    "spread": 0.1914,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.687
+    },
+    "peak_reserved_gib": 9.73,
+    "gpu_util_mean": 88.6
+   },
+   "refine_C": {
+    "median_s": 2165.1,
+    "runs_s": [
+     2055.3,
+     2165.1,
+     2235.8
+    ],
+    "n": 3,
+    "spread": 0.0834,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 13.39,
+    "gpu_util_mean": 89.2
+   }
+  },
+  "RTX A5000": {
+   "motionctf_E": {
+    "median_s": 57.6,
+    "runs_s": [
+     55.9,
+     57.6,
+     57.7
+    ],
+    "n": 3,
+    "spread": 0.0313,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 42.5
+   },
+   "class2d_A": {
+    "median_s": 97.4,
+    "runs_s": [
+     94.8,
+     97.4,
+     97.9
+    ],
+    "n": 3,
+    "spread": 0.0318,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 76.5
+   },
+   "class2d_B": {
+    "median_s": 25.7,
+    "runs_s": [
+     24.9,
+     25.7,
+     26.0
+    ],
+    "n": 3,
+    "spread": 0.0428,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 70.3
+   },
+   "initmodel_B": {
+    "median_s": 178.3,
+    "runs_s": [
+     177.6,
+     178.3,
+     178.3
+    ],
+    "n": 3,
+    "spread": 0.0039,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 9.52,
+    "gpu_util_mean": 86.4
+   },
+   "refine_A": {
+    "median_s": 465.7,
+    "runs_s": [
+     464.5,
+     465.7,
+     466.6
+    ],
+    "n": 3,
+    "spread": 0.0045,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.697
+    },
+    "peak_reserved_gib": 9.73,
+    "gpu_util_mean": 91.9
+   },
+   "refine_C": {
+    "median_s": 2869.9,
+    "runs_s": [
+     2868.3,
+     2869.9,
+     2935.5
+    ],
+    "n": 3,
+    "spread": 0.0234,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 13.39,
+    "gpu_util_mean": 96.0
+   }
+  },
+  "RTX PRO 4500 Blackwell": {
+   "motionctf_E": {
+    "median_s": 35.9,
+    "runs_s": [
+     35.5,
+     35.9,
+     36.5
+    ],
+    "n": 3,
+    "spread": 0.0279,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 28.4
+   },
+   "class2d_A": {
+    "median_s": 66.7,
+    "runs_s": [
+     66.7,
+     66.7,
+     67.2
+    ],
+    "n": 3,
+    "spread": 0.0075,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 82.2
+   },
+   "class2d_B": {
+    "median_s": 17.3,
+    "runs_s": [
+     17.3,
+     17.3,
+     17.4
+    ],
+    "n": 3,
+    "spread": 0.0058,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 75.7
+   },
+   "initmodel_B": {
+    "median_s": 114.4,
+    "runs_s": [
+     114.4,
+     114.4,
+     114.6
+    ],
+    "n": 3,
+    "spread": 0.0017,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 11.37,
+    "gpu_util_mean": 86.4
+   },
+   "refine_A": {
+    "median_s": 180.7,
+    "runs_s": [
+     180.4,
+     180.7,
+     182.6
+    ],
+    "n": 3,
+    "spread": 0.0122,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.682
+    },
+    "peak_reserved_gib": 11.72,
+    "gpu_util_mean": 79.9
+   },
+   "refine_C": {
+    "median_s": 1037.6,
+    "runs_s": [
+     1036.4,
+     1037.6,
+     1041.6
+    ],
+    "n": 3,
+    "spread": 0.005,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 15.77,
+    "gpu_util_mean": 92.0
+   }
+  },
+  "AMD Instinct MI100": {
+   "motionctf_E": {
+    "median_s": 339.9,
+    "runs_s": [
+     250.9,
+     339.9,
+     415.7
+    ],
+    "n": 3,
+    "spread": 0.4848,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 4.48,
+    "gpu_util_mean": 42.5
+   },
+   "class2d_A": {
+    "median_s": 154.4,
+    "runs_s": [
+     149.8,
+     154.4,
+     266.9
+    ],
+    "n": 3,
+    "spread": 0.7584,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 5.04,
+    "gpu_util_mean": 44.1
+   },
+   "class2d_B": {
+    "median_s": 132.9,
+    "runs_s": [
+     77.5,
+     132.9,
+     180.3
+    ],
+    "n": 3,
+    "spread": 0.7735,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.62,
+    "gpu_util_mean": 7.4
+   },
+   "initmodel_B": {
+    "median_s": 262.1,
+    "runs_s": [
+     253.9,
+     262.1,
+     318.1
+    ],
+    "n": 3,
+    "spread": 0.2449,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 10.71,
+    "gpu_util_mean": 50.0
+   },
+   "refine_A": {
+    "median_s": 1473.4,
+    "runs_s": [
+     1389.7,
+     1473.4,
+     1583.8
+    ],
+    "n": 3,
+    "spread": 0.1317,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.673
+    },
+    "peak_reserved_gib": 10.99,
+    "gpu_util_mean": 84.5
+   },
+   "refine_C": {
+    "median_s": 10253.1,
+    "runs_s": [
+     10226.6,
+     10253.1,
+     10265.6
+    ],
+    "n": 3,
+    "spread": 0.0038,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 12.16,
+    "gpu_util_mean": 87.1
+   }
+  },
+  "A100 80GB": {
+   "motionctf_E": {
+    "median_s": 66.8,
+    "runs_s": [
+     66.1,
+     66.8,
+     67.3
+    ],
+    "n": 3,
+    "spread": 0.018,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 4.5
+   },
+   "class2d_A": {
+    "median_s": 64.1,
+    "runs_s": [
+     63.7,
+     64.1,
+     64.4
+    ],
+    "n": 3,
+    "spread": 0.0109,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 71.8
+   },
+   "class2d_B": {
+    "median_s": 16.7,
+    "runs_s": [
+     16.6,
+     16.7,
+     16.7
+    ],
+    "n": 3,
+    "spread": 0.006,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 72.5
+   },
+   "initmodel_B": {
+    "median_s": 112.7,
+    "runs_s": [
+     111.6,
+     112.7,
+     112.9
+    ],
+    "n": 3,
+    "spread": 0.0115,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 13.17,
+    "gpu_util_mean": 85.0
+   },
+   "refine_A": {
+    "median_s": 220.7,
+    "runs_s": [
+     219.4,
+     220.7,
+     222.3
+    ],
+    "n": 3,
+    "spread": 0.0131,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.697
+    },
+    "peak_reserved_gib": 26.22,
+    "gpu_util_mean": 86.3
+   },
+   "refine_C": {
+    "median_s": 1239.2,
+    "runs_s": [
+     1236.0,
+     1239.2,
+     1239.7
+    ],
+    "n": 3,
+    "spread": 0.003,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.652
+    },
+    "peak_reserved_gib": 28.72,
+    "gpu_util_mean": 93.9
+   }
+  },
+  "B200": {
+   "motionctf_E": {
+    "median_s": 32.2,
+    "runs_s": [
+     32.2,
+     32.2,
+     39.5
+    ],
+    "n": 3,
+    "spread": 0.2267,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 20.3
+   },
+   "class2d_A": {
+    "median_s": 29.7,
+    "runs_s": [
+     29.4,
+     29.7,
+     30.2
+    ],
+    "n": 3,
+    "spread": 0.0269,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 86.2
+   },
+   "class2d_B": {
+    "median_s": 9.1,
+    "runs_s": [
+     8.9,
+     9.1,
+     9.1
+    ],
+    "n": 3,
+    "spread": 0.022,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 49.0
+   },
+   "initmodel_B": {
+    "median_s": 43.2,
+    "runs_s": [
+     42.6,
+     43.2,
+     43.3
+    ],
+    "n": 3,
+    "spread": 0.0162,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 13.17,
+    "gpu_util_mean": 64.6
+   },
+   "refine_A": {
+    "median_s": 97.4,
+    "runs_s": [
+     97.3,
+     97.4,
+     99.4
+    ],
+    "n": 3,
+    "spread": 0.0216,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.687
+    },
+    "peak_reserved_gib": 34.83,
+    "gpu_util_mean": 77.9
+   },
+   "refine_C": {
+    "median_s": 538.6,
+    "runs_s": [
+     538.0,
+     538.6,
+     539.6
+    ],
+    "n": 3,
+    "spread": 0.003,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 59.88,
+    "gpu_util_mean": 93.6
+   }
+  },
+  "H100": {
+   "motionctf_E": {
+    "median_s": 68.9,
+    "runs_s": [
+     67.9,
+     68.9,
+     69.1
+    ],
+    "n": 3,
+    "spread": 0.0174,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.4,
+    "gpu_util_mean": 18.5
+   },
+   "class2d_A": {
+    "median_s": 42.9,
+    "runs_s": [
+     42.1,
+     42.9,
+     43.3
+    ],
+    "n": 3,
+    "spread": 0.028,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.34,
+    "gpu_util_mean": 58.2
+   },
+   "class2d_B": {
+    "median_s": 12.0,
+    "runs_s": [
+     11.8,
+     12.0,
+     12.1
+    ],
+    "n": 3,
+    "spread": 0.025,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.43,
+    "gpu_util_mean": 92.0
+   },
+   "initmodel_B": {
+    "median_s": 61.6,
+    "runs_s": [
+     60.5,
+     61.6,
+     62.4
+    ],
+    "n": 3,
+    "spread": 0.0308,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 13.19,
+    "gpu_util_mean": 65.8
+   },
+   "refine_A": {
+    "median_s": 135.3,
+    "runs_s": [
+     134.8,
+     135.3,
+     137.0
+    ],
+    "n": 3,
+    "spread": 0.0163,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.68
+    },
+    "peak_reserved_gib": 26.12,
+    "gpu_util_mean": 80.6
+   },
+   "refine_C": {
+    "median_s": 657.9,
+    "runs_s": [
+     656.5,
+     657.9,
+     660.7
+    ],
+    "n": 3,
+    "spread": 0.0064,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.652
+    },
+    "peak_reserved_gib": 28.28,
+    "gpu_util_mean": 88.8
+   }
+  },
+  "H200": {
+   "motionctf_E": {
+    "median_s": 50.0,
+    "runs_s": [
+     49.6,
+     50.0,
+     50.2
+    ],
+    "n": 3,
+    "spread": 0.012,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.4,
+    "gpu_util_mean": 19.3
+   },
+   "class2d_A": {
+    "median_s": 38.7,
+    "runs_s": [
+     38.4,
+     38.7,
+     39.1
+    ],
+    "n": 3,
+    "spread": 0.0181,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.34,
+    "gpu_util_mean": 60.7
+   },
+   "class2d_B": {
+    "median_s": 11.4,
+    "runs_s": [
+     10.8,
+     11.4,
+     12.3
+    ],
+    "n": 3,
+    "spread": 0.1316,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.43,
+    "gpu_util_mean": 93.0
+   },
+   "initmodel_B": {
+    "median_s": 53.2,
+    "runs_s": [
+     53.2,
+     53.2,
+     53.8
+    ],
+    "n": 3,
+    "spread": 0.0113,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 13.19,
+    "gpu_util_mean": 62.7
+   },
+   "refine_A": {
+    "median_s": 119.3,
+    "runs_s": [
+     116.7,
+     119.3,
+     120.7
+    ],
+    "n": 3,
+    "spread": 0.0335,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.695
+    },
+    "peak_reserved_gib": 34.95,
+    "gpu_util_mean": 79.5
+   },
+   "refine_C": {
+    "median_s": 597.1,
+    "runs_s": [
+     596.6,
+     597.1,
+     597.2
+    ],
+    "n": 3,
+    "spread": 0.001,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 47.4,
+    "gpu_util_mean": 87.9
+   }
+  },
+  "L40S": {
+   "motionctf_E": {
+    "median_s": 72.5,
+    "runs_s": [
+     72.0,
+     72.5,
+     72.6
+    ],
+    "n": 3,
+    "spread": 0.0083,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 17.6
+   },
+   "class2d_A": {
+    "median_s": 59.1,
+    "runs_s": [
+     58.9,
+     59.1,
+     59.3
+    ],
+    "n": 3,
+    "spread": 0.0068,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 62.1
+   },
+   "class2d_B": {
+    "median_s": 17.2,
+    "runs_s": [
+     17.0,
+     17.2,
+     17.5
+    ],
+    "n": 3,
+    "spread": 0.0291,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 75.0
+   },
+   "initmodel_B": {
+    "median_s": 111.7,
+    "runs_s": [
+     111.6,
+     111.7,
+     112.3
+    ],
+    "n": 3,
+    "spread": 0.0063,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 13.17,
+    "gpu_util_mean": 78.5
+   },
+   "refine_A": {
+    "median_s": 194.0,
+    "runs_s": [
+     193.2,
+     194.0,
+     200.2
+    ],
+    "n": 3,
+    "spread": 0.0361,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.68
+    },
+    "peak_reserved_gib": 15.46,
+    "gpu_util_mean": 78.6
+   },
+   "refine_C": {
+    "median_s": 1063.4,
+    "runs_s": [
+     1059.5,
+     1063.4,
+     1075.9
+    ],
+    "n": 3,
+    "spread": 0.0154,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 18.6,
+    "gpu_util_mean": 90.2
+   }
+  },
+  "B70": {
+   "motionctf_E": {
+    "median_s": 106.3,
+    "runs_s": [
+     106.3
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.59,
+    "gpu_util_mean": null
+   },
+   "class2d_A": {
+    "median_s": 91.2,
+    "runs_s": [
+     91.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.64,
+    "gpu_util_mean": null
+   },
+   "class2d_B": {
+    "median_s": 28.5,
+    "runs_s": [
+     28.5
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.7,
+    "gpu_util_mean": null
+   },
+   "initmodel_B": {
+    "median_s": 147.9,
+    "runs_s": [
+     147.9
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 8.09,
+    "gpu_util_mean": null
+   },
+   "refine_A": {
+    "median_s": 353.7,
+    "runs_s": [
+     353.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.695
+    },
+    "peak_reserved_gib": 7.54,
+    "gpu_util_mean": null
+   },
+   "refine_C": {
+    "median_s": 2653.6,
+    "runs_s": [
+     2653.6
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 10.61,
+    "gpu_util_mean": null
+   }
+  },
+  "RTX 5090": {
+   "motionctf_E": {
+    "median_s": 23.1,
+    "runs_s": [
+     22.8,
+     23.1,
+     25.3
+    ],
+    "n": 3,
+    "spread": 0.1082,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 28.2
+   },
+   "class2d_A": {
+    "median_s": 31.6,
+    "runs_s": [
+     31.6,
+     31.6,
+     34.3
+    ],
+    "n": 3,
+    "spread": 0.0854,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 73.7
+   },
+   "class2d_B": {
+    "median_s": 10.1,
+    "runs_s": [
+     9.9,
+     10.1,
+     10.5
+    ],
+    "n": 3,
+    "spread": 0.0594,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 49.5
+   },
+   "initmodel_B": {
+    "median_s": 55.6,
+    "runs_s": [
+     55.1,
+     55.6,
+     56.1
+    ],
+    "n": 3,
+    "spread": 0.018,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 7.7,
+    "gpu_util_mean": 79.5
+   },
+   "refine_A": {
+    "median_s": 101.0,
+    "runs_s": [
+     100.9,
+     101.0,
+     101.3
+    ],
+    "n": 3,
+    "spread": 0.004,
+    "output": {
+     "resolution_a": 3.74,
+     "resolution_interp_a": 3.7
+    },
+    "peak_reserved_gib": 7.6,
+    "gpu_util_mean": 81.2
+   },
+   "refine_C": {
+    "median_s": 591.2,
+    "runs_s": [
+     589.6,
+     591.2,
+     591.8
+    ],
+    "n": 3,
+    "spread": 0.0037,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 10.93,
+    "gpu_util_mean": 93.0
+   }
+  },
+  "A10": {
+   "motionctf_E": {
+    "median_s": 55.3,
+    "runs_s": [
+     55.3
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 63.2
+   },
+   "class2d_A": {
+    "median_s": 109.9,
+    "runs_s": [
+     109.9
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 88.1
+   },
+   "class2d_B": {
+    "median_s": 27.7,
+    "runs_s": [
+     27.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 98.6
+   },
+   "initmodel_B": {
+    "median_s": 206.0,
+    "runs_s": [
+     206.0
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 9.52,
+    "gpu_util_mean": 95.2
+   },
+   "refine_A": {
+    "median_s": 551.2,
+    "runs_s": [
+     551.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.68
+    },
+    "peak_reserved_gib": 9.24,
+    "gpu_util_mean": 93.1
+   },
+   "refine_C": {
+    "median_s": 3343.3,
+    "runs_s": [
+     3343.3
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 13.66,
+    "gpu_util_mean": 95.3
+   }
+  },
+  "A100 PCIe 40GB": {
+   "motionctf_E": {
+    "median_s": 42.0,
+    "runs_s": [
+     42.0
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 21.0
+   },
+   "class2d_A": {
+    "median_s": 65.7,
+    "runs_s": [
+     65.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 84.6
+   },
+   "class2d_B": {
+    "median_s": 16.7,
+    "runs_s": [
+     16.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 74.5
+   },
+   "initmodel_B": {
+    "median_s": 120.2,
+    "runs_s": [
+     120.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 13.17,
+    "gpu_util_mean": 88.4
+   },
+   "refine_A": {
+    "median_s": 238.4,
+    "runs_s": [
+     238.4
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.687
+    },
+    "peak_reserved_gib": 13.94,
+    "gpu_util_mean": 85.8
+   },
+   "refine_C": {
+    "median_s": 1308.8,
+    "runs_s": [
+     1308.8
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 17.25,
+    "gpu_util_mean": 93.3
+   }
+  },
+  "GB10": {
+   "motionctf_E": {
+    "median_s": 71.5,
+    "runs_s": [
+     70.6,
+     71.5,
+     72.1
+    ],
+    "n": 3,
+    "spread": 0.021,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.13,
+    "gpu_util_mean": 59.8
+   },
+   "class2d_A": {
+    "median_s": 194.5,
+    "runs_s": [
+     193.2,
+     194.5,
+     201.9
+    ],
+    "n": 3,
+    "spread": 0.0447,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.01,
+    "gpu_util_mean": 90.5
+   },
+   "class2d_B": {
+    "median_s": 52.6,
+    "runs_s": [
+     51.7,
+     52.6,
+     52.8
+    ],
+    "n": 3,
+    "spread": 0.0209,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.15,
+    "gpu_util_mean": 91.9
+   },
+   "initmodel_B": {
+    "median_s": 289.5,
+    "runs_s": [
+     289.1,
+     289.5,
+     291.2
+    ],
+    "n": 3,
+    "spread": 0.0073,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 12.88,
+    "gpu_util_mean": 92.7
+   },
+   "refine_A": {
+    "median_s": 568.1,
+    "runs_s": [
+     567.6,
+     568.1,
+     569.5
+    ],
+    "n": 3,
+    "spread": 0.0033,
+    "output": {
+     "resolution_a": 3.74,
+     "resolution_interp_a": 3.699
+    },
+    "peak_reserved_gib": 18.78,
+    "gpu_util_mean": 92.0
+   },
+   "refine_C": {
+    "median_s": 4160.8,
+    "runs_s": [
+     3717.3,
+     4604.3
+    ],
+    "n": 2,
+    "spread": 0.2132,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 19.21,
+    "gpu_util_mean": 93.1
+   }
+  },
+  "L4": {
+   "motionctf_E": {
+    "median_s": 74.0,
+    "runs_s": [
+     74.0
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 47.3
+   },
+   "class2d_A": {
+    "median_s": 156.0,
+    "runs_s": [
+     156.0
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 91.2
+   },
+   "class2d_B": {
+    "median_s": 40.7,
+    "runs_s": [
+     40.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 96.6
+   },
+   "initmodel_B": {
+    "median_s": 302.4,
+    "runs_s": [
+     302.4
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 9.52,
+    "gpu_util_mean": 92.1
+   },
+   "refine_A": {
+    "median_s": 558.3,
+    "runs_s": [
+     558.3
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.68
+    },
+    "peak_reserved_gib": 9.26,
+    "gpu_util_mean": 88.8
+   },
+   "refine_C": {
+    "median_s": 3248.5,
+    "runs_s": [
+     3248.5
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 13.66,
+    "gpu_util_mean": 92.3
+   }
+  },
+  "RTX 3090": {
+   "motionctf_E": {
+    "median_s": 45.6,
+    "runs_s": [
+     45.3,
+     45.6,
+     45.7
+    ],
+    "n": 3,
+    "spread": 0.0088,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 55.3
+   },
+   "class2d_A": {
+    "median_s": 74.6,
+    "runs_s": [
+     74.3,
+     74.6,
+     74.6
+    ],
+    "n": 3,
+    "spread": 0.004,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 87.5
+   },
+   "class2d_B": {
+    "median_s": 20.7,
+    "runs_s": [
+     20.6,
+     20.7,
+     20.7
+    ],
+    "n": 3,
+    "spread": 0.0048,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 75.8
+   },
+   "initmodel_B": {
+    "median_s": 138.1,
+    "runs_s": [
+     138.0,
+     138.1,
+     139.0
+    ],
+    "n": 3,
+    "spread": 0.0072,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 9.52,
+    "gpu_util_mean": 89.5
+   },
+   "refine_A": {
+    "median_s": 428.9,
+    "runs_s": [
+     428.2,
+     428.9,
+     429.1
+    ],
+    "n": 3,
+    "spread": 0.0021,
+    "output": {
+     "resolution_a": 3.74,
+     "resolution_interp_a": 3.7
+    },
+    "peak_reserved_gib": 9.71,
+    "gpu_util_mean": 94.6
+   },
+   "refine_C": {
+    "median_s": 2705.8,
+    "runs_s": [
+     2701.4,
+     2705.8,
+     2763.0
+    ],
+    "n": 3,
+    "spread": 0.0228,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 13.91,
+    "gpu_util_mean": 95.8
+   }
+  },
+  "RTX 3090 Ti": {
+   "motionctf_E": {
+    "median_s": 30.7,
+    "runs_s": [
+     30.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 77.5
+   },
+   "class2d_A": {
+    "median_s": 58.1,
+    "runs_s": [
+     58.1
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 89.2
+   },
+   "class2d_B": {
+    "median_s": 15.2,
+    "runs_s": [
+     15.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 66.7
+   },
+   "initmodel_B": {
+    "median_s": 112.9,
+    "runs_s": [
+     112.9
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 9.52,
+    "gpu_util_mean": 94.3
+   },
+   "refine_A": {
+    "median_s": 380.6,
+    "runs_s": [
+     380.6
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.68
+    },
+    "peak_reserved_gib": 9.07,
+    "gpu_util_mean": 97.4
+   }
+  },
+  "RTX 4000 Ada": {
+   "motionctf_E": {
+    "median_s": 62.4,
+    "runs_s": [
+     62.4
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 76.0
+   },
+   "class2d_A": {
+    "median_s": 129.8,
+    "runs_s": [
+     129.8
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 89.0
+   },
+   "class2d_B": {
+    "median_s": 31.8,
+    "runs_s": [
+     31.8
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 98.5
+   },
+   "initmodel_B": {
+    "median_s": 243.4,
+    "runs_s": [
+     243.4
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 8.95,
+    "gpu_util_mean": 94.1
+   },
+   "refine_A": {
+    "median_s": 503.1,
+    "runs_s": [
+     503.1
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.687
+    },
+    "peak_reserved_gib": 8.89,
+    "gpu_util_mean": 91.2
+   },
+   "refine_C": {
+    "median_s": 2908.6,
+    "runs_s": [
+     2908.6
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 11.96,
+    "gpu_util_mean": 95.1
+   }
+  },
+  "RTX 4060 Ti": {
+   "motionctf_E": {
+    "median_s": 92.6,
+    "runs_s": [
+     88.7,
+     92.6,
+     133.8
+    ],
+    "n": 3,
+    "spread": 0.487,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 48.8
+   },
+   "class2d_A": {
+    "median_s": 164.1,
+    "runs_s": [
+     160.6,
+     164.1,
+     188.1
+    ],
+    "n": 3,
+    "spread": 0.1676,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 83.8
+   },
+   "class2d_B": {
+    "median_s": 39.8,
+    "runs_s": [
+     39.7,
+     39.8,
+     44.9
+    ],
+    "n": 3,
+    "spread": 0.1307,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 86.2
+   },
+   "initmodel_B": {
+    "median_s": 304.0,
+    "runs_s": [
+     301.8,
+     304.0,
+     326.2
+    ],
+    "n": 3,
+    "spread": 0.0803,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 7.58,
+    "gpu_util_mean": 92.8
+   },
+   "refine_A": {
+    "median_s": 603.6,
+    "runs_s": [
+     602.5,
+     603.6,
+     634.7
+    ],
+    "n": 3,
+    "spread": 0.0533,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.687
+    },
+    "peak_reserved_gib": 7.46,
+    "gpu_util_mean": 89.5
+   },
+   "refine_C": {
+    "median_s": 3567.1,
+    "runs_s": [
+     3524.1,
+     3567.1,
+     3616.6
+    ],
+    "n": 3,
+    "spread": 0.0259,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.652
+    },
+    "peak_reserved_gib": 10.59,
+    "gpu_util_mean": 91.6
+   }
+  },
+  "RTX 4070 Ti Super": {
+   "motionctf_E": {
+    "median_s": 32.8,
+    "runs_s": [
+     32.8
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 52.1
+   },
+   "class2d_A": {
+    "median_s": 65.2,
+    "runs_s": [
+     65.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 91.5
+   },
+   "class2d_B": {
+    "median_s": 17.5,
+    "runs_s": [
+     17.5
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 97.7
+   },
+   "initmodel_B": {
+    "median_s": 131.5,
+    "runs_s": [
+     131.5
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 7.54,
+    "gpu_util_mean": 97.0
+   },
+   "refine_A": {
+    "median_s": 285.0,
+    "runs_s": [
+     285.0
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.687
+    },
+    "peak_reserved_gib": 7.64,
+    "gpu_util_mean": 94.8
+   },
+   "refine_C": {
+    "median_s": 1671.9,
+    "runs_s": [
+     1671.9
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 10.57,
+    "gpu_util_mean": 97.7
+   }
+  },
+  "RTX 4090": {
+   "motionctf_E": {
+    "median_s": 49.9,
+    "runs_s": [
+     49.1,
+     49.9,
+     50.2
+    ],
+    "n": 3,
+    "spread": 0.022,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 18.4
+   },
+   "class2d_A": {
+    "median_s": 52.9,
+    "runs_s": [
+     52.8,
+     52.9,
+     53.0
+    ],
+    "n": 3,
+    "spread": 0.0038,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 70.3
+   },
+   "class2d_B": {
+    "median_s": 14.6,
+    "runs_s": [
+     14.6,
+     14.6,
+     14.6
+    ],
+    "n": 3,
+    "spread": 0.0,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 65.3
+   },
+   "initmodel_B": {
+    "median_s": 95.1,
+    "runs_s": [
+     94.0,
+     95.1,
+     96.2
+    ],
+    "n": 3,
+    "spread": 0.0231,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 9.52,
+    "gpu_util_mean": 84.6
+   },
+   "refine_A": {
+    "median_s": 211.8,
+    "runs_s": [
+     211.7,
+     211.8,
+     212.3
+    ],
+    "n": 3,
+    "spread": 0.0028,
+    "output": {
+     "resolution_a": 3.74,
+     "resolution_interp_a": 3.699
+    },
+    "peak_reserved_gib": 9.67,
+    "gpu_util_mean": 79.6
+   },
+   "refine_C": {
+    "median_s": 1170.4,
+    "runs_s": [
+     1165.5,
+     1170.4,
+     1175.6
+    ],
+    "n": 3,
+    "spread": 0.0086,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.652
+    },
+    "peak_reserved_gib": 13.93,
+    "gpu_util_mean": 88.0
+   }
+  },
+  "RTX 5000 Ada": {
+   "motionctf_E": {
+    "median_s": 52.2,
+    "runs_s": [
+     52.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 47.6
+   },
+   "class2d_A": {
+    "median_s": 79.0,
+    "runs_s": [
+     79.0
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 76.9
+   },
+   "class2d_B": {
+    "median_s": 20.1,
+    "runs_s": [
+     20.1
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 87.2
+   },
+   "initmodel_B": {
+    "median_s": 143.2,
+    "runs_s": [
+     143.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 11.41,
+    "gpu_util_mean": 84.6
+   },
+   "refine_A": {
+    "median_s": 257.3,
+    "runs_s": [
+     257.3
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.74,
+     "resolution_interp_a": 3.699
+    },
+    "peak_reserved_gib": 11.74,
+    "gpu_util_mean": 74.0
+   },
+   "refine_C": {
+    "median_s": 1344.6,
+    "runs_s": [
+     1344.6
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 15.73,
+    "gpu_util_mean": 89.5
+   }
+  },
+  "RTX 5060 Ti 16GB": {
+   "motionctf_E": {
+    "median_s": 46.2,
+    "runs_s": [
+     46.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 71.0
+   },
+   "class2d_A": {
+    "median_s": 121.6,
+    "runs_s": [
+     121.6
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 90.3
+   },
+   "class2d_B": {
+    "median_s": 29.1,
+    "runs_s": [
+     29.1
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 97.8
+   },
+   "initmodel_B": {
+    "median_s": 198.7,
+    "runs_s": [
+     198.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 7.51,
+    "gpu_util_mean": 96.3
+   },
+   "refine_A": {
+    "median_s": 347.7,
+    "runs_s": [
+     347.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.682
+    },
+    "peak_reserved_gib": 7.43,
+    "gpu_util_mean": 92.4
+   },
+   "refine_C": {
+    "median_s": 2158.1,
+    "runs_s": [
+     2158.1
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 10.57,
+    "gpu_util_mean": 96.4
+   }
+  },
+  "RTX 5070 Ti": {
+   "motionctf_E": {
+    "median_s": 46.4,
+    "runs_s": [
+     46.4
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 31.9
+   },
+   "class2d_A": {
+    "median_s": 69.2,
+    "runs_s": [
+     69.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 89.1
+   },
+   "class2d_B": {
+    "median_s": 27.1,
+    "runs_s": [
+     27.1
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 57.0
+   },
+   "initmodel_B": {
+    "median_s": 110.0,
+    "runs_s": [
+     110.0
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 7.49,
+    "gpu_util_mean": 88.5
+   },
+   "refine_A": {
+    "median_s": 208.2,
+    "runs_s": [
+     208.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.687
+    },
+    "peak_reserved_gib": 7.41,
+    "gpu_util_mean": 87.4
+   },
+   "refine_C": {
+    "median_s": 1181.2,
+    "runs_s": [
+     1181.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 10.57,
+    "gpu_util_mean": 91.6
+   }
+  },
+  "RTX 5080": {
+   "motionctf_E": {
+    "median_s": 52.1,
+    "runs_s": [
+     52.1
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 36.2
+   },
+   "class2d_A": {
+    "median_s": 66.0,
+    "runs_s": [
+     66.0
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 72.2
+   },
+   "class2d_B": {
+    "median_s": 16.7,
+    "runs_s": [
+     16.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 73.0
+   },
+   "initmodel_B": {
+    "median_s": 103.1,
+    "runs_s": [
+     103.1
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 7.47,
+    "gpu_util_mean": 85.0
+   },
+   "refine_A": {
+    "median_s": 209.7,
+    "runs_s": [
+     209.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.696
+    },
+    "peak_reserved_gib": 7.38,
+    "gpu_util_mean": 66.9
+   },
+   "refine_C": {
+    "median_s": 1071.4,
+    "runs_s": [
+     1071.4
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 10.55,
+    "gpu_util_mean": 86.2
+   }
+  },
+  "RTX 6000 Ada": {
+   "motionctf_E": {
+    "median_s": 46.5,
+    "runs_s": [
+     46.5
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 26.3
+   },
+   "class2d_A": {
+    "median_s": 52.6,
+    "runs_s": [
+     52.6
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 71.6
+   },
+   "class2d_B": {
+    "median_s": 14.6,
+    "runs_s": [
+     14.6
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 98.3
+   },
+   "initmodel_B": {
+    "median_s": 112.8,
+    "runs_s": [
+     112.8
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 13.17,
+    "gpu_util_mean": 74.5
+   },
+   "refine_A": {
+    "median_s": 228.5,
+    "runs_s": [
+     228.5
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.694
+    },
+    "peak_reserved_gib": 16.38,
+    "gpu_util_mean": 72.8
+   },
+   "refine_C": {
+    "median_s": 1151.6,
+    "runs_s": [
+     1151.6
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.652
+    },
+    "peak_reserved_gib": 19.5,
+    "gpu_util_mean": 82.0
+   }
+  },
+  "Tesla P100 16GB": {
+   "motionctf_E": {
+    "median_s": 72.5,
+    "runs_s": [
+     72.5
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 46.9
+   },
+   "class2d_A": {
+    "median_s": 147.2,
+    "runs_s": [
+     147.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 95.8
+   },
+   "class2d_B": {
+    "median_s": 48.5,
+    "runs_s": [
+     48.5
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 89.5
+   },
+   "initmodel_B": {
+    "median_s": 244.8,
+    "runs_s": [
+     244.8
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 7.62,
+    "gpu_util_mean": 91.6
+   },
+   "refine_A": {
+    "median_s": 1003.1,
+    "runs_s": [
+     1003.1
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.689
+    },
+    "peak_reserved_gib": 7.48,
+    "gpu_util_mean": 95.7
+   },
+   "refine_C": {
+    "median_s": 6241.2,
+    "runs_s": [
+     6241.2
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 11.1,
+    "gpu_util_mean": 97.1
+   }
+  },
+  "Tesla T4": {
+   "motionctf_E": {
+    "median_s": 226.7,
+    "runs_s": [
+     226.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 100.0
+   },
+   "class2d_A": {
+    "median_s": 478.6,
+    "runs_s": [
+     478.6
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 100.0
+   },
+   "class2d_B": {
+    "median_s": 138.7,
+    "runs_s": [
+     138.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 100.0
+   },
+   "initmodel_B": {
+    "median_s": 937.9,
+    "runs_s": [
+     937.9
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 6.37,
+    "gpu_util_mean": 100.0
+   },
+   "refine_A": {
+    "median_s": 3134.7,
+    "runs_s": [
+     3134.7
+    ],
+    "n": 1,
+    "spread": null,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.687
+    },
+    "peak_reserved_gib": 6.06,
+    "gpu_util_mean": 100.0
+   }
+  },
+  "V100 32GB": {
+   "motionctf_E": {
+    "median_s": 61.4,
+    "runs_s": [
+     60.1,
+     61.4,
+     65.3
+    ],
+    "n": 3,
+    "spread": 0.0847,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 47.4
+   },
+   "class2d_A": {
+    "median_s": 86.8,
+    "runs_s": [
+     86.6,
+     86.8,
+     87.6
+    ],
+    "n": 3,
+    "spread": 0.0115,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 84.2
+   },
+   "class2d_B": {
+    "median_s": 23.7,
+    "runs_s": [
+     23.6,
+     23.7,
+     23.7
+    ],
+    "n": 3,
+    "spread": 0.0042,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 95.6
+   },
+   "initmodel_B": {
+    "median_s": 151.2,
+    "runs_s": [
+     150.9,
+     151.2,
+     151.4
+    ],
+    "n": 3,
+    "spread": 0.0033,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 11.47,
+    "gpu_util_mean": 85.5
+   },
+   "refine_A": {
+    "median_s": 692.2,
+    "runs_s": [
+     688.0,
+     692.2,
+     694.7
+    ],
+    "n": 3,
+    "spread": 0.0097,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.687
+    },
+    "peak_reserved_gib": 11.8,
+    "gpu_util_mean": 94.1
+   },
+   "refine_C": {
+    "median_s": 4573.5,
+    "runs_s": [
+     4572.9,
+     4573.5,
+     4575.5
+    ],
+    "n": 3,
+    "spread": 0.0006,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.652
+    },
+    "peak_reserved_gib": 15.71,
+    "gpu_util_mean": 96.0
+   }
+  },
+  "RTX PRO 4000": {
+   "motionctf_E": {
+    "median_s": 41.0,
+    "runs_s": [
+     38.6,
+     41.0,
+     44.2
+    ],
+    "n": 3,
+    "spread": 0.1366,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.36,
+    "gpu_util_mean": 43.4
+   },
+   "class2d_A": {
+    "median_s": 87.5,
+    "runs_s": [
+     86.3,
+     87.5,
+     89.4
+    ],
+    "n": 3,
+    "spread": 0.0354,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 92.0
+   },
+   "class2d_B": {
+    "median_s": 29.6,
+    "runs_s": [
+     28.3,
+     29.6,
+     31.6
+    ],
+    "n": 3,
+    "spread": 0.1115,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 66.0
+   },
+   "initmodel_B": {
+    "median_s": 152.9,
+    "runs_s": [
+     152.3,
+     152.9,
+     155.4
+    ],
+    "n": 3,
+    "spread": 0.0203,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 9.52,
+    "gpu_util_mean": 83.4
+   },
+   "refine_A": {
+    "median_s": 249.0,
+    "runs_s": [
+     248.9,
+     249.0,
+     249.1
+    ],
+    "n": 3,
+    "spread": 0.0008,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.683
+    },
+    "peak_reserved_gib": 9.67,
+    "gpu_util_mean": 84.6
+   },
+   "refine_C": {
+    "median_s": 1376.1,
+    "runs_s": [
+     1373.8,
+     1376.1,
+     1380.0
+    ],
+    "n": 3,
+    "spread": 0.0045,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 13.93,
+    "gpu_util_mean": 96.5
+   }
+  },
+  "RTX PRO 6000 Max-Q": {
+   "motionctf_E": {
+    "median_s": 31.6,
+    "runs_s": [
+     28.8,
+     31.6,
+     32.1
+    ],
+    "n": 3,
+    "spread": 0.1044,
+    "output": {
+     "micrographs": 24
+    },
+    "peak_reserved_gib": 3.6,
+    "gpu_util_mean": 37.8
+   },
+   "class2d_A": {
+    "median_s": 38.9,
+    "runs_s": [
+     37.4,
+     38.9,
+     39.5
+    ],
+    "n": 3,
+    "spread": 0.054,
+    "output": {
+     "classes": 50
+    },
+    "peak_reserved_gib": 4.32,
+    "gpu_util_mean": 81.1
+   },
+   "class2d_B": {
+    "median_s": 19.0,
+    "runs_s": [
+     17.6,
+     19.0,
+     19.3
+    ],
+    "n": 3,
+    "spread": 0.0895,
+    "output": {
+     "classes": 17
+    },
+    "peak_reserved_gib": 2.41,
+    "gpu_util_mean": 33.0
+   },
+   "initmodel_B": {
+    "median_s": 70.7,
+    "runs_s": [
+     69.9,
+     70.7,
+     71.2
+    ],
+    "n": 3,
+    "spread": 0.0184,
+    "output": {
+     "resolution_a": 5.69
+    },
+    "peak_reserved_gib": 13.17,
+    "gpu_util_mean": 85.4
+   },
+   "refine_A": {
+    "median_s": 118.8,
+    "runs_s": [
+     118.5,
+     118.8,
+     119.1
+    ],
+    "n": 3,
+    "spread": 0.0051,
+    "output": {
+     "resolution_a": 3.7,
+     "resolution_interp_a": 3.682
+    },
+    "peak_reserved_gib": 26.57,
+    "gpu_util_mean": 75.4
+   },
+   "refine_C": {
+    "median_s": 632.3,
+    "runs_s": [
+     628.3,
+     632.3,
+     632.9
+    ],
+    "n": 3,
+    "spread": 0.0073,
+    "output": {
+     "resolution_a": 2.65,
+     "resolution_interp_a": 2.651
+    },
+    "peak_reserved_gib": 33.3,
+    "gpu_util_mean": 92.9
+   }
+  }
+ },
+ "machines": {
+  "RTX A6000": {
+   "card": "RTX A6000",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA RTX A6000",
+   "driver": "590.48.01",
+   "gpu_mem_mib": "49140",
+   "power_limit_w": "300.00",
+   "sm_clock_max_mhz": "2100",
+   "gpus_on_machine": 4,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "64",
+   "model_name": "AMD Ryzen Threadripper PRO 5975WX 32-Cores",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 504,
+   "data_fs": "ext4",
+   "data_disk": [
+    "nvme"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": true,
+   "host_gb": 64.0
+  },
+  "RTX 4500 Ada": {
+   "card": "RTX 4500 Ada",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA RTX 4500 Ada Generation",
+   "driver": "595.58.03",
+   "gpu_mem_mib": "24570",
+   "power_limit_w": "210.00",
+   "sm_clock_max_mhz": "3105",
+   "gpus_on_machine": 4,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "64",
+   "threads_per_core": "2",
+   "sockets": "2",
+   "model_name": "AMD EPYC 9174F 16-Core Processor",
+   "ram_gib": 377,
+   "data_fs": "ext4",
+   "data_disk": [
+    "ssd"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX A5000": {
+   "card": "RTX A5000",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA RTX A5000",
+   "driver": "595.58.03",
+   "gpu_mem_mib": "24564",
+   "power_limit_w": "230.00",
+   "sm_clock_max_mhz": "2100",
+   "gpus_on_machine": 4,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "64",
+   "threads_per_core": "2",
+   "sockets": "2",
+   "model_name": "Intel(R) Xeon(R) Gold 6226R CPU @ 2.90GHz",
+   "ram_gib": 376,
+   "data_fs": "xfs",
+   "data_disk": [
+    "ssd"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX PRO 4500 Blackwell": {
+   "card": "RTX PRO 4500 Blackwell",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA RTX PRO 4500 Blackwell",
+   "driver": "595.58.03",
+   "gpu_mem_mib": "32623",
+   "power_limit_w": "200.00",
+   "sm_clock_max_mhz": "3090",
+   "gpus_on_machine": 4,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "64",
+   "threads_per_core": "2",
+   "sockets": "2",
+   "model_name": "AMD EPYC 9174F 16-Core Processor",
+   "ram_gib": 377,
+   "data_fs": "ext4",
+   "data_disk": [
+    "ssd"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "AMD Instinct MI100": {
+   "card": "AMD Instinct MI100",
+   "python": "3.12.16",
+   "arch": "x86_64",
+   "gpu": "AMD Instinct MI100",
+   "driver": "amdgpu 6.12.12",
+   "gfx": "gfx908",
+   "gpu_mem_mib": "32752",
+   "power_limit_w": "290.0",
+   "gpus_on_machine": 1,
+   "backend": "rocm",
+   "torch": "2.13.0+rocm7.1",
+   "cuda": null,
+   "triton": "3.7.1",
+   "cudnn": 3005001,
+   "hip": "7.1.52802",
+   "cpus": "64",
+   "threads_per_core": "1",
+   "sockets": "2",
+   "model_name": "AMD EPYC 7543 32-Core Processor",
+   "ram_gib": 251,
+   "data_fs": "ext4",
+   "data_disk": [
+    "ssd"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "A100 80GB": {
+   "card": "A100 80GB",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA A100-SXM4-80GB",
+   "driver": "620.70.10",
+   "gpu_mem_mib": "81920",
+   "power_limit_w": "400.00",
+   "sm_clock_max_mhz": "1410",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "32",
+   "model_name": "unknown",
+   "threads_per_core": "1",
+   "sockets": "1",
+   "ram_gib": 1280,
+   "data_fs": "overlay",
+   "data_disk": [
+    "none"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "B200": {
+   "card": "B200",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA B200",
+   "driver": "620.70.10",
+   "gpu_mem_mib": "183359",
+   "power_limit_w": "1000.00",
+   "sm_clock_max_mhz": "1965",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "32",
+   "model_name": "unknown",
+   "threads_per_core": "1",
+   "sockets": "1",
+   "ram_gib": 1280,
+   "data_fs": "overlay",
+   "data_disk": [
+    "none"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "H100": {
+   "card": "H100",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "driver": "620.70.10",
+   "gpu_mem_mib": "81559",
+   "power_limit_w": "700.00",
+   "sm_clock_max_mhz": "1980",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "32",
+   "model_name": "unknown",
+   "threads_per_core": "1",
+   "sockets": "1",
+   "ram_gib": 1280,
+   "data_fs": "overlay",
+   "data_disk": [
+    "none"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "H200": {
+   "card": "H200",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA H200",
+   "driver": "620.70.10",
+   "gpu_mem_mib": "143771",
+   "power_limit_w": "700.00",
+   "sm_clock_max_mhz": "1980",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "32",
+   "model_name": "unknown",
+   "threads_per_core": "1",
+   "sockets": "1",
+   "ram_gib": 1280,
+   "data_fs": "overlay",
+   "data_disk": [
+    "none"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "L40S": {
+   "card": "L40S",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA L40S",
+   "driver": "620.70.10",
+   "gpu_mem_mib": "46068",
+   "power_limit_w": "350.00",
+   "sm_clock_max_mhz": "2520",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "32",
+   "model_name": "unknown",
+   "threads_per_core": "1",
+   "sockets": "1",
+   "ram_gib": 1280,
+   "data_fs": "overlay",
+   "data_disk": [
+    "none"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "B70": {
+   "card": "B70",
+   "gpu": "Intel(R) Arc(TM) Pro B70 Graphics",
+   "arch": "x86_64",
+   "python": "3.12.13",
+   "torch": "2.16.0+xpu",
+   "triton": "3.9.1",
+   "gpu_mem_mib": 32656,
+   "gpus_on_machine": 1,
+   "cpus": "32",
+   "model_name": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+   "ram_gib": 123,
+   "commit": "352114b3603c1b4c55a9d66cf84507b6e93b73ab",
+   "driver": "xe (Linux 7.0)",
+   "gate": "office B70 gate",
+   "host_gb": 64
+  },
+  "RTX 5090": {
+   "card": "RTX 5090",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA GeForce RTX 5090",
+   "driver": "620.73.04",
+   "gpu_mem_mib": "32607",
+   "power_limit_w": "475.00",
+   "sm_clock_max_mhz": "3105",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "32",
+   "model_name": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 123,
+   "data_fs": "ext4",
+   "data_disk": [
+    "nvme"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": true,
+   "host_gb": 64.0
+  },
+  "A10": {
+   "card": "A10",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA A10",
+   "driver": "595.91.07",
+   "gpu_mem_mib": "23028",
+   "power_limit_w": "150.00",
+   "sm_clock_max_mhz": "1695",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "96",
+   "model_name": "Intel(R) Xeon(R) Gold 6342 CPU @ 2.80GHz",
+   "threads_per_core": "2",
+   "sockets": "2",
+   "ram_gib": 251,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "A100 PCIe 40GB": {
+   "card": "A100 PCIe 40GB",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA A100-PCIE-40GB",
+   "driver": "610.57.04",
+   "gpu_mem_mib": "40960",
+   "power_limit_w": "250.00",
+   "sm_clock_max_mhz": "1410",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "24",
+   "model_name": "AMD EPYC 7543P 32-Core Processor",
+   "threads_per_core": "1",
+   "sockets": "1",
+   "ram_gib": 165,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "GB10": {
+   "card": "GB10",
+   "python": "3.12.13",
+   "arch": "aarch64",
+   "gpu": "NVIDIA GB10",
+   "driver": "580.178.04",
+   "gpu_mem_mib": "[N / A]",
+   "power_limit_w": "[N / A]",
+   "sm_clock_max_mhz": "3003",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu130",
+   "cuda": "13.0",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "20",
+   "model_name": "Cortex-A725",
+   "threads_per_core": "1",
+   "sockets": "1",
+   "ram_gib": 122,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "L4": {
+   "card": "L4",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA L4",
+   "driver": "595.91.07",
+   "gpu_mem_mib": "23034",
+   "power_limit_w": "72.00",
+   "sm_clock_max_mhz": "2040",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "128",
+   "model_name": "AMD EPYC 7702 64-Core Processor",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 173,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX 3090": {
+   "card": "RTX 3090",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA GeForce RTX 3090",
+   "driver": "580.173.02",
+   "gpu_mem_mib": "24576",
+   "power_limit_w": "280.00",
+   "sm_clock_max_mhz": "2115",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "56",
+   "model_name": "Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz",
+   "threads_per_core": "2",
+   "sockets": "2",
+   "ram_gib": 126,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX 3090 Ti": {
+   "card": "RTX 3090 Ti",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA GeForce RTX 3090 Ti",
+   "driver": "595.91.07",
+   "gpu_mem_mib": "24564",
+   "power_limit_w": "400.00",
+   "sm_clock_max_mhz": "2100",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "32",
+   "model_name": "AMD Ryzen 9 9950X 16-Core Processor",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 123,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX 4000 Ada": {
+   "card": "RTX 4000 Ada",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA RTX 4000 Ada Generation",
+   "driver": "595.112.07",
+   "gpu_mem_mib": "20475",
+   "power_limit_w": "130.00",
+   "sm_clock_max_mhz": "3105",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "64",
+   "model_name": "AMD EPYC 7502P 32-Core Processor",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 252,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX 4060 Ti": {
+   "card": "RTX 4060 Ti",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA GeForce RTX 4060 Ti",
+   "driver": "610.57.04",
+   "gpu_mem_mib": "16380",
+   "power_limit_w": "165.00",
+   "sm_clock_max_mhz": "3120",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "80",
+   "model_name": "Intel(R) Xeon(R) CPU E5-2673 v4 @ 2.30GHz",
+   "threads_per_core": "2",
+   "sockets": "2",
+   "ram_gib": 378,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX 4070 Ti Super": {
+   "card": "RTX 4070 Ti Super",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER",
+   "driver": "620.73.04",
+   "gpu_mem_mib": "16376",
+   "power_limit_w": "275.00",
+   "sm_clock_max_mhz": "3150",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "20",
+   "model_name": "12th Gen Intel(R) Core(TM) i7-12700K",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 63,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX 4090": {
+   "card": "RTX 4090",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA GeForce RTX 4090",
+   "driver": "610.57.04",
+   "gpu_mem_mib": "24564",
+   "power_limit_w": "350.00",
+   "sm_clock_max_mhz": "3120",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "96",
+   "model_name": "AMD EPYC 7K62 48-Core Processor",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 252,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX 5000 Ada": {
+   "card": "RTX 5000 Ada",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA RTX 5000 Ada Generation",
+   "driver": "580.196.07",
+   "gpu_mem_mib": "32760",
+   "power_limit_w": "220.00",
+   "sm_clock_max_mhz": "3105",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "48",
+   "model_name": "AMD EPYC 7402P 24-Core Processor",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 252,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX 5060 Ti 16GB": {
+   "card": "RTX 5060 Ti 16GB",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA GeForce RTX 5060 Ti",
+   "driver": "580.196.07",
+   "gpu_mem_mib": "16311",
+   "power_limit_w": "180.00",
+   "sm_clock_max_mhz": "3090",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "20",
+   "model_name": "13th Gen Intel(R) Core(TM) i5-13600K",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 31,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX 5070 Ti": {
+   "card": "RTX 5070 Ti",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA GeForce RTX 5070 Ti",
+   "driver": "620.73.04",
+   "gpu_mem_mib": "16303",
+   "power_limit_w": "270.00",
+   "sm_clock_max_mhz": "3105",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "24",
+   "model_name": "AMD Ryzen 9 5900X 12-Core Processor",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 63,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX 5080": {
+   "card": "RTX 5080",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA GeForce RTX 5080",
+   "driver": "610.57.04",
+   "gpu_mem_mib": "16303",
+   "power_limit_w": "360.00",
+   "sm_clock_max_mhz": "3180",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "64",
+   "model_name": "AMD EPYC 7532 32-Core Processor",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 126,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX 6000 Ada": {
+   "card": "RTX 6000 Ada",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA RTX 6000 Ada Generation",
+   "driver": "615.71.09",
+   "gpu_mem_mib": "49140",
+   "power_limit_w": "300.00",
+   "sm_clock_max_mhz": "3105",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "256",
+   "model_name": "AMD EPYC 7713 64-Core Processor",
+   "threads_per_core": "2",
+   "sockets": "2",
+   "ram_gib": 504,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "Tesla P100 16GB": {
+   "card": "Tesla P100 16GB",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "Tesla P100-SXM2-16GB",
+   "driver": "535.230.02",
+   "gpu_mem_mib": "16384",
+   "power_limit_w": "300.00",
+   "sm_clock_max_mhz": "1480",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu126",
+   "cuda": "12.6",
+   "triton": "3.6.0",
+   "cudnn": 91002,
+   "cpus": "32",
+   "model_name": "Intel(R) Xeon(R) Gold 6134 CPU @ 3.20GHz",
+   "threads_per_core": "2",
+   "sockets": "2",
+   "ram_gib": 156,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "Tesla T4": {
+   "card": "Tesla T4",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "Tesla T4",
+   "driver": "580.178.04",
+   "gpu_mem_mib": "15360",
+   "power_limit_w": "70.00",
+   "sm_clock_max_mhz": "1590",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "56",
+   "model_name": "Intel(R) Xeon(R) Gold 6132 CPU @ 2.60GHz",
+   "threads_per_core": "2",
+   "sockets": "2",
+   "ram_gib": 189,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "V100 32GB": {
+   "card": "V100 32GB",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "Tesla V100-SXM2-32GB",
+   "driver": "580.126.09",
+   "gpu_mem_mib": "32768",
+   "power_limit_w": "300.00",
+   "sm_clock_max_mhz": "1530",
+   "gpus_on_machine": 1,
+   "torch": "2.11.0+cu126",
+   "cuda": "12.6",
+   "triton": "3.6.0",
+   "cudnn": 91002,
+   "cpus": "64",
+   "model_name": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz",
+   "threads_per_core": "2",
+   "sockets": "2",
+   "ram_gib": 377,
+   "data_fs": "overlay",
+   "data_disk": [
+    "overlay"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": false,
+   "host_gb": 64.0
+  },
+  "RTX PRO 4000": {
+   "card": "RTX PRO 4000",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+   "driver": "615.71.09",
+   "gpu_mem_mib": "24467",
+   "power_limit_w": "145.00",
+   "sm_clock_max_mhz": "3090",
+   "gpus_on_machine": 4,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "32",
+   "model_name": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 123,
+   "data_fs": "ext4",
+   "data_disk": [
+    "nvme"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": true,
+   "host_gb": 64.0
+  },
+  "RTX PRO 6000 Max-Q": {
+   "card": "RTX PRO 6000 Max-Q",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+   "driver": "615.71.09",
+   "gpu_mem_mib": "97887",
+   "power_limit_w": "300.00",
+   "sm_clock_max_mhz": "3090",
+   "gpus_on_machine": 4,
+   "torch": "2.11.0+cu128",
+   "cuda": "12.8",
+   "triton": "3.6.0",
+   "cudnn": 91900,
+   "cpus": "32",
+   "model_name": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 123,
+   "data_fs": "ext4",
+   "data_disk": [
+    "nvme"
+   ],
+   "commit": "bd66951354c7ea7eca40089f23f981f889342ad8",
+   "gate": true,
+   "host_gb": 64.0
+  }
+ }
+}

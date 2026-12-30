@@ -46,13 +46,15 @@ def _to_grid(c: torch.Tensor, capix: float, b: int, apix: float) -> torch.Tensor
     from .engine import ft_resize
     bc = c.shape[-1]
     nb = max(2, int(round(bc * capix / apix)))
-    if nb != bc:
-        c = torch.fft.irfft2(ft_resize(torch.fft.rfft2(c), nb), s=(nb, nb))
-    if nb > b:
-        o = (nb - b) // 2
+    if nb != bc:                        # resized about the centre pixel bc // 2 (a resize keeps pixel 0 in place)
+        c = torch.roll(c, (-(bc // 2), -(bc // 2)), (-2, -1))
+        c = torch.roll(torch.fft.irfft2(ft_resize(torch.fft.rfft2(c), nb), s=(nb, nb)), (nb // 2, nb // 2), (-2, -1))
+    if nb > b:                          # the centre pixel nb // 2 at b // 2 (any parity of nb and b)
+        o = nb // 2 - b // 2
         c = c[:, o:o + b, o:o + b]
     elif nb < b:
-        c = F.pad(c, [(b - nb) // 2, b - nb - (b - nb) // 2] * 2)
+        o = b // 2 - nb // 2
+        c = F.pad(c, [o, b - nb - o] * 2)
     return c
 
 

@@ -12,7 +12,7 @@ Ramachandran: six Top8000 classes and periodic percentile interpolation, shared 
 
 Bonds and angles: the backbone and C-beta (N-CA, CA-C, C-O, C-N peptide, CA-CB; N-CA-C, CA-C-O, CA-C-N, O-C-N,
 C-N-CA, N-CA-CB, C-CA-CB) against Engh & Huber (2006; International Tables Vol. F, 18.3), Gly and Pro with their own
-values; an outlier deviates by more than 4 sigma (MolProbity's threshold). Side-chain bonds beyond C-beta are not
+values where the table above has them (a proline after a cis peptide: its own C-N-CA); an outlier deviates by more than 4 sigma (MolProbity's threshold). Side-chain bonds beyond C-beta are not
 checked.
 
 Clashes: MolProbity's all-atom clashscore (`clashes`: hydrogens placed as Reduce places them, contacts by Probe's
@@ -65,6 +65,9 @@ ANGLES = {"N-CA-C": (111.0, 2.7), "CA-C-O": (120.1, 2.1), "CA-C-N": (117.2, 2.2)
           "C-N-CA": (121.7, 2.5), "N-CA-CB": (110.6, 1.8), "C-CA-CB": (110.1, 1.9)}
 ANGLES_GLY = {"N-CA-C": (113.1, 2.5)}
 ANGLES_PRO = {"C-N-CA": (119.3, 1.5), "N-CA-C": (112.1, 2.6), "N-CA-CB": (103.3, 1.2)}
+# C-N-CA of a proline after a cis peptide (Engh & Huber's cis-proline value; |omega| < 90 deg, rama_class's rule): the
+# trans value above read 35 of 39 cis-prolines of X-ray entries at <= 1.6 A as angle outliers (their mean 127.4 deg)
+ANGLE_CIS_PRO = (127.0, 2.4)
 OUTLIER_SIGMA = 4.0
 
 VDW = {"H": 1.10, "C": 1.70, "N": 1.55, "O": 1.52, "S": 1.80, "P": 1.80, "SE": 1.90, "F": 1.47, "CL": 1.75}
@@ -300,43 +303,37 @@ def rama_z(model, terms: dict | None = None) -> dict:
 
 # --------------------------------------------------------------------------------------------- side chains
 CBETA_OUTLIER_A = 0.25                      # MolProbity's C-beta deviation outlier (Lovell et al. 2003)
-_CB_IDEAL = {}
+# Lovell et al. 2003's ideal C-beta, per residue class: (CA-CB in A, C-CA-CB, dihedral N-C-CA-CB, N-CA-CB, dihedral
+# C-N-CA-CB, in deg) - the values MolProbity's cbetadev builds from
+CB_IDEAL = {"ALA": (1.536, 110.1, 122.9, 110.6, -122.6), "PRO": (1.530, 112.2, 115.1, 103.0, -120.7),
+            "VAL": (1.540, 109.1, 123.4, 111.5, -122.0), "THR": (1.540, 109.1, 123.4, 111.5, -122.0),
+            "ILE": (1.540, 109.1, 123.4, 111.5, -122.0)}
+CB_IDEAL_GENERAL = (1.530, 110.1, 122.8, 110.5, -122.6)
 
 
-def _cb_ideal(name: str) -> tuple:
-    """(N-CA-CB, C-CA-CB angles in deg, CA-CB bond in A) of a residue type from its library monomer (ALA's if none)."""
-    if name not in _CB_IDEAL:
-        from .restraints import library
-        mons = library()["monomers"]
-        mon = mons.get(name) or mons["ALA"]
-        if "CB" not in mon["atoms"]:
-            mon = mons["ALA"]
-        at = mon["atoms"]
-        ang = {frozenset((at[a], at[c])): v for a, b, c, v, *_ in mon["angles"] if at[b] == "CA"}
-        bnd = {frozenset((at[a], at[b])): v for a, b, v, *_ in mon["bonds"]}
-        _CB_IDEAL[name] = (ang[frozenset(("N", "CB"))], ang[frozenset(("C", "CB"))], bnd[frozenset(("CA", "CB"))])
-    return _CB_IDEAL[name]
+def _placed(a, b, c, bond, angle, torsion) -> np.ndarray:
+    """The points d (k x 3) with |c d| = bond, angle b-c-d and dihedral a-b-c-d (per-row values, deg)."""
+    bc = c - b
+    bc = bc / np.linalg.norm(bc, axis=1, keepdims=True)
+    n = np.cross(b - a, bc)
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    m = np.cross(n, bc)
+    th, t = np.radians(angle)[:, None], np.radians(torsion)[:, None]
+    return c + bond[:, None] * (-np.cos(th) * bc + np.sin(th) * np.cos(t) * m + np.sin(th) * np.sin(t) * n)
 
 
-def cbeta_ideal(n, ca, c, a_n, a_c, d) -> np.ndarray:
-    """The ideal C-beta of L-amino acids from N, CA, C (k x 3): the point at d from CA making the angles a_n = N-CA-CB
-    and a_c = C-CA-CB (deg, per residue type from the restraint library), on the side of the N-CA-C plane L residues have. The two
-    angles and the bond fix it (Lovell et al. 2003 average two constructions from ideal angles and torsions instead):
-    deposited 5VY5 median deviation 0.025 A this way vs 0.074 A from the N-C bisector at a tetrahedral angle."""
-    u = n - ca
-    u = u / np.linalg.norm(u, axis=1, keepdims=True)
-    v = c - ca
-    v = v / np.linalg.norm(v, axis=1, keepdims=True)
-    w = np.cross(u, v)
-    w /= np.linalg.norm(w, axis=1, keepdims=True)
-    cuv = (u * v).sum(1)
-    ca_, cc_ = np.cos(np.radians(a_n)), np.cos(np.radians(a_c))
-    det = 1 - cuv ** 2                      # e = p u + q v + r w with e.u = cos a_n, e.v = cos a_c, |e| = 1
-    p = (ca_ - cuv * cc_) / det
-    q = (cc_ - cuv * ca_) / det
-    e_in = p[:, None] * u + q[:, None] * v
-    r = np.sqrt(np.clip(1 - (e_in ** 2).sum(1), 0, None))
-    return ca + d[:, None] * (e_in + r[:, None] * w)
+def cbeta_ideal(n, ca, c, names) -> np.ndarray:
+    """The ideal C-beta of L-amino acids from N, CA, C (k x 3) as Lovell et al. 2003 build it, and MolProbity with them:
+    the mean of the position built from C (angle C-CA-CB, dihedral N-C-CA-CB) and the one built from N (angle N-CA-CB,
+    dihedral C-N-CA-CB) with the class's ideal values (CB_IDEAL: Ala, Pro, the beta-branched Val / Thr / Ile, the
+    rest), put at the ideal CA-CB distance. A distorted N-CA-C angle or a CB on the wrong side moves the modelled CB
+    off it. On 15,699 residues of five deposited models the deviations are phenix.cbetadev's to 0.0005 A (its printed
+    precision), the outlier counts the same."""
+    ide = np.array([CB_IDEAL.get(str(x), CB_IDEAL_GENERAL) for x in names], float).reshape(-1, 5)
+    d = ide[:, 0]
+    mid = (_placed(n, c, ca, d, ide[:, 1], ide[:, 2]) + _placed(c, n, ca, d, ide[:, 3], ide[:, 4])) / 2
+    v = mid - ca
+    return ca + v * (d / np.maximum(np.linalg.norm(v, axis=1), 1e-9))[:, None]
 
 
 def cbeta_deviations(T, x) -> tuple[np.ndarray, np.ndarray]:
@@ -347,10 +344,8 @@ def cbeta_deviations(T, x) -> tuple[np.ndarray, np.ndarray]:
         return np.zeros(0, int), np.zeros(0)
     cb = np.asarray(T.cbeta, int)
     x = np.asarray(x, float)
-    names = T.model.resname.astype(str)[cb[:, 1]]
-    ide = np.array([_cb_ideal(AA_EXTRA.get(nm, nm)) for nm in names], float)
-    dev = np.linalg.norm(x[cb[:, 3]] - cbeta_ideal(x[cb[:, 0]], x[cb[:, 1]], x[cb[:, 2]], ide[:, 0], ide[:, 1], ide[:, 2]),
-                         axis=1)
+    names = [AA_EXTRA.get(nm, nm) for nm in T.model.resname.astype(str)[cb[:, 1]]]
+    dev = np.linalg.norm(x[cb[:, 3]] - cbeta_ideal(x[cb[:, 0]], x[cb[:, 1]], x[cb[:, 2]], names), axis=1)
     return cb[:, 1], dev
 
 
@@ -512,6 +507,9 @@ def bond_geometry(m, r, bb) -> dict:
             ang = _angle(*(X[A[a][j + o]] for a, o in pts))
             names = r["name"][j + 1] if key == "C-N-CA" else r["name"][j]
             ide = _ideal(ANGLES, {}, ANGLES_PRO if key == "C-N-CA" else {}, names, key)
+            if key == "C-N-CA":
+                cis_pro = (np.abs(bb["omega"][j]) < 90) & (np.array([AA_EXTRA.get(x, x) for x in names.astype(str)]) == "PRO")
+                ide[cis_pro] = ANGLE_CIS_PRO
             z = (ang - ide[:, 0]) / ide[:, 1]
             na += len(j)
             na_out += int((np.abs(z) > OUTLIER_SIGMA).sum())
@@ -681,7 +679,8 @@ def clashes(m, r, ccd=None, kind: str = "all-atom") -> dict:
         return dict(pairs=np.column_stack([ij, cl[:, 2]]) if len(cl) else np.zeros((0, 3)), names=names,
                     per_residue=_per_residue(ar, ij, nres), count=int(len(cl)), score=round(float(c["clashscore"]), 2),
                     atoms=int(c["n_atoms"]), atoms_per_residue=np.bincount(ar[src[counted]], minlength=nres),
-                    hydrogens=int(a["summary"]["hydrogens_placed"]), kind="all-atom", report=a)
+                    hydrogens=int(a["summary"]["hydrogens_placed"]), kind="all-atom", report=a,
+                    hydrogens_missing=list(a["summary"].get("hydrogens_missing") or ()))
     except Exception as ex:                      # noqa: BLE001 - a model the hydrogens cannot be placed on: the quick rule, said so
         h = heavy_contacts(m, r)
         h["note"] = f"hydrogens could not be placed ({type(ex).__name__}: {ex}): heavy-atom contacts only, not a clashscore"
@@ -850,6 +849,9 @@ def geometry(m, clash: str = "all-atom", ccd=None) -> dict:
                 angle_rmsd_bb=None if bg["angle_rmsd"] is None else round(bg["angle_rmsd"], 2),
                 clashes=cl["count"], clash_score=cl["score"], clash_kind=cl["kind"],
                 **({"clash_atoms": cl["atoms"]} if cl.get("atoms") is not None else {}),
+                **({"hydrogens_placed": cl["hydrogens"]} if cl.get("hydrogens") is not None else {}),
+                # residues that got no hydrogens (no library or CCD entry): their hydrogens' clashes are not counted
+                **({"hydrogens_missing": cl["hydrogens_missing"]} if cl.get("hydrogens_missing") else {}),
                 **({"clash_note": cl["note"]} if cl.get("note") else {}),
                 cis_peptides=int(((cis == 1) & ~nxt_pro).sum()), cis_pro=int(((cis == 1) & nxt_pro).sum()),
                 twisted_peptides=int((cis == 2).sum()),
@@ -886,7 +888,7 @@ PROBLEMS = (
     ("bond", "Bond", "bond lengths more than 4 σ from Engh & Huber (backbone, Cβ); counted bond by bond", False),
     ("angle", "Angle", "bond angles more than 4 σ from Engh & Huber (backbone, Cβ); counted angle by angle", False),
     ("disulfide", "Disulfide", "cysteine pairs that can close a disulfide but are not bonded (SG-SG ≤ 4.5 Å, Cβ-Cβ ≤ 5 Å, both χ1 able to reach it), or recorded as one and now apart", False),
-    ("ssgeom", "SS geometry", "disulfides with SG-SG more than 0.1 Å from 2.03 Å, a Cβ-SG-SG angle more than 16° from 104°, or |χ3| below 40°", False),
+    ("ssgeom", "SS geometry", "disulfides with SG-SG more than 0.1 Å from 2.05 Å, a Cβ-SG-SG angle more than 16° from 103.5°, or |χ3| below 40°", False),
     ("pucker", "Pucker", "RNA nucleotides whose sugar pucker (δ) disagrees with the distance of the 3′ phosphate from the glycosidic bond (≥ 2.9 Å: C3′-endo, below: C2′-endo; MolProbity, Chen et al. 2010)", False),
     ("clash", "Clash", "residues with a clash: two atoms overlapping by 0.4 Å or more (MolProbity's all-atom rule, hydrogens placed)", False),
     ("water", "Water", "waters nearer than 2.2 Å to an N / O or 2.8 Å to a C / S of another residue: inside that residue's density, not a water there", False),

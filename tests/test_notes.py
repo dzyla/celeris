@@ -90,6 +90,9 @@ def test_key_lines_use_warn_mark():
     base = dict(resolution_input_a=3.1, resolution_a=2.9)
     assert denmod.key(dict(base, warnings=[NOTE + NOTE_TEXT])) == "3.1 → 2.9 Å"
     assert denmod.key(dict(base, warnings=[WARN, NOTE + NOTE_TEXT])) == "3.1 → 2.9 Å · ⚠"
+    # the delivered map cut at the input's resolution: the key says so beside the modified halves' number
+    assert denmod.key(dict(base, warnings=[], map_lowpass_a=3.1)) == "3.1 → 2.9 Å · map.mrc 3.1 Å"
+    assert denmod.key(dict(base, warnings=[], map_lowpass_a=2.9)) == "3.1 → 2.9 Å"
     import inspect
     for mod in (classavg, voltools):                 # (no own ⚠ test left in their key functions)
         assert 'if s.get("warnings") else' not in inspect.getsource(mod)

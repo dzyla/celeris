@@ -23,6 +23,7 @@ from celeris import jobs as J
 from celeris import livesession as L
 from celeris import pipeline as pl
 from celeris import scheduler
+from celeris.jobs_class2d import CLASS2D_ITERATIONS
 from celeris.project import Project
 
 
@@ -207,7 +208,18 @@ def test_live_pause_and_stop_one_job(tmp_path, fast, monkeypatch):
     scheduler.stop(p, p.job(pk.id))
     assert p.job(pk.id).params.get("live_stop") and p.job(mc.id).status == "running"
     _wait(lambda: p.job(pk.id).status == "cancelled", what="the stopped Pick ending")
-    assert p.job(mc.id).status == "running" and p.job(ex.id).status == "running"
+    _wait(lambda: p.job(ex.id).status == "cancelled" and p.summary_of(p.job(ex.id)).get("error") ==
+          f"stopped with {pk.name}", what="its Extract leaving the process with it")   # (not the user: started again)
+    assert p.job(mc.id).status == "running"
+    assert p.job(ex.id).params.get("live_released") and not p.job(ex.id).params.get("live_stop")
+    n = len(fake.calls)
+    (folder / "m10.tif").write_bytes(rng.bytes(2048))
+    p.import_movies([str(folder / "m10.tif")], job=imp, live=True)
+    _wait(lambda: _done(p, mc) == 4, what="Motion on the next movie")
+    time.sleep(0.4)
+    # the micrograph its Pick has not picked is not extracted (MotionCtf + Extract as one run cut it with no picks:
+    # no particles, done for good)
+    assert all("Extract" not in types for types, _ in fake.calls[n:]) and _done(p, ex) == 3
     stop.set()
     th.join(JOIN_S)
     assert not th.is_alive()
@@ -378,10 +390,11 @@ def test_live_class2d_rounds_in_one_job(tmp_path, monkeypatch):
     class Ses:
         def __init__(self, src):
             self.src = src
-            self.clf = type("C", (), {"class_images": lambda s: f"classes after {len(calls)}"})()
+            self.clf = type("C", (), {"class_images": lambda s: f"classes after {len(calls)}",
+                                      "p": type("P", (), {"n_iter": 25})()})()
 
         def classify(self, name, K, seeds, init_from):
-            calls.append(dict(n=self.src.N, init=init_from, seeds=seeds))
+            calls.append(dict(n=self.src.N, init=init_from, seeds=seeds, n_iter=self.clf.p.n_iter))
 
     from celeris import jobs_class2d  # (split: patched where used)
     for _mod in (J, jobs_class2d):
@@ -411,6 +424,7 @@ def test_live_class2d_rounds_in_one_job(tmp_path, monkeypatch):
     _wait(lambda: len(calls) == 1 or "error" in out or len(logs) > 3, what="round 1")
     assert "error" not in out and calls, (out, logs)
     assert calls[0]["init"] is None and calls[0]["n"] == 60
+    assert calls[0]["n_iter"] == CLASS2D_ITERATIONS                    # a Live round iterates as a Class2D job does
     _wait(lambda: p.summary_of(p.job(c2.id)).get("round") == 1, what="round 1's summary")
     _more(p, imp, folder, rng, fake, (mc, pk, ex), "m5.tif")                            # +30 particles
     _wait(lambda: len(calls) == 2, what="round 2")
@@ -795,6 +809,11 @@ def test_stop_then_play_of_one_stage_of_a_shared_chain_resumes_it(tmp_path, fast
         assert p.job(j.id).params.get("live_stop")
         _wait(lambda: p.job(j.id).status == "cancelled", what="the stopped job ending in the chain's process")
         others = [o for o in (mc, pk, ex) if o.id != j.id]
+        with_it = []
+        if stage == "pick":                           # (its Extract leaves the process with it: MotionCtf + Extract
+            _wait(lambda: p.job(ex.id).status == "cancelled" and "stopped with" in         # as one run would cut
+                  p.summary_of(p.job(ex.id)).get("error", ""), what="the Extract stopped with its Pick")   # unpicked
+            others, with_it = [mc], [ex]
         assert all(p.job(o.id).status == "running" for o in others)       # the chain's process goes on with them
         assert th.is_alive() and proc.poll() is None
         if how == "page":
@@ -811,10 +830,20 @@ def test_stop_then_play_of_one_stage_of_a_shared_chain_resumes_it(tmp_path, fast
         assert all(p.job(o.id).status == "running" for o in others)
         # the queue starts it in a process of its own (claimed alone: the old process keeps the other two)
         assert [c.id for c in scheduler.movie_chain(p, rj, claimed_only=True)] == [j.id]
-        p.set_status(p.job(j.id), "running", {})
+        again = [j]
+        if with_it:                                   # the Extract stopped with its Pick: started again by the
+            for _ in range(3):                        # session (never "stopped on its page"), one chain with it
+                if p.job(ex.id).status == "queued":
+                    break
+                L.tick(p)
+            assert L.load(p)["stages"]["extract"]["state"] == "running" and p.job(ex.id).status == "queued"
+            assert [c.id for c in scheduler.movie_chain(p, rj)] == [pk.id, ex.id]
+            again = [pk, ex]
+        for a in again:
+            p.set_status(p.job(a.id), "running", {})
         out2 = {}
-        th2 = threading.Thread(target=lambda: out2.update(pl._live(p, [p.job(j.id)], lambda *a: None, stop)),
-                               daemon=True)
+        th2 = threading.Thread(target=lambda: out2.update(pl._live(p, [p.job(a.id) for a in again],
+                                                                   lambda *a_: None, stop)), daemon=True)
         th2.start()
         (folder / "m9.tif").write_bytes(rng.bytes(2048))
         p.import_movies([str(folder / "m9.tif")], job=imp, live=True)
@@ -823,6 +852,95 @@ def test_stop_then_play_of_one_stage_of_a_shared_chain_resumes_it(tmp_path, fast
         th.join(JOIN_S)
         th2.join(JOIN_S)
         assert not th.is_alive() and not th2.is_alive()
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+def _user_stop_finish(project, job, status="finished"):
+    """pipeline.finish as the tests need it: a job with live_stop ends "stopped by the user" (finish's last write)."""
+    return project.set_status(project.job(job.id), status, dict(project.summary_of(job), status=status, **(
+        dict(error="stopped by the user") if project.job(job.id).params.get("live_stop") else {})))
+
+
+@pytest.mark.parametrize("how", ["stage", "page"])
+def test_an_extract_stopped_with_its_pick_waits_without_a_slot_while_the_pick_is_stopped(tmp_path, fast, monkeypatch,
+                                                                                         how):
+    """A Pick stopped out of the chain's process takes its Extract with it ("stopped with"). While the Pick stays
+    stopped the session does not start that Extract alone: queued, it took a GPU slot to wait for picks, and the Pick,
+    given ▶, then waited for a slot. ▶ on the Pick starts both again."""
+    import socket
+    monkeypatch.setattr(pl, "finish", _user_stop_finish)
+    p, imp, folder, rng = _project(tmp_path)
+    mc, pk, ex = _chain(p, imp, live=False)
+    for k, j in (("import", imp), ("motion", mc), ("pick", pk), ("extract", ex)):
+        L.set_stage(p, k, job=j.id, state="running")
+    fake = _FakeRun(p)
+    proc = _chain_process(p)
+    try:
+        th, stop, out = _start_live(p, (mc, pk, ex), fake, monkeypatch)
+        t0 = time.time()
+        for j in (mc, pk, ex):
+            p.update_params(p.job(j.id), run_pid=proc.pid, run_host=socket.gethostname(), run_started=t0)
+        _wait(lambda: _done(p, ex) == 2, what="the first movies")
+        if how == "stage":
+            L.set_stage(p, "pick", state="stopped")
+        else:
+            scheduler.stop(p, p.job(pk.id))
+        _wait(lambda: p.job(ex.id).status == "cancelled" and
+              p.summary_of(p.job(ex.id)).get("error") == f"stopped with {pk.name}", what="the Extract stopped with it")
+        for _ in range(3):
+            L.tick(p)
+        assert p.job(pk.id).status == "cancelled"
+        s = L.load(p)["stages"]["extract"]
+        assert p.job(ex.id).status == "cancelled", s.get("why")       # not queued alone (a GPU slot held for nothing)
+        assert pk.name in str(s.get("why") or "")
+        time.sleep(0.01)
+        L.set_stage(p, "pick", state="running")                         # ▶ on the Pick: both again, one chain
+        for _ in range(3):
+            L.tick(p)
+            if p.job(ex.id).status == "queued":
+                break
+        assert p.job(pk.id).status == "queued" and p.job(ex.id).status == "queued"
+        assert [c.id for c in scheduler.movie_chain(p, p.job(pk.id))] == [pk.id, ex.id]
+        stop.set()
+        th.join(JOIN_S)
+        assert not th.is_alive()
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+def test_a_user_stop_of_the_extract_while_its_pick_is_ending_is_kept(tmp_path, fast, monkeypatch):
+    """The user stops the Extract while the chain's process is ending its stopped Pick (a Pick's table takes seconds
+    to close). The Extract ends "stopped by the user", never "stopped with" the Pick: that reads as resumable, and the
+    session started an Extract the user had stopped."""
+    import socket
+    p, imp, folder, rng = _project(tmp_path)
+    mc, pk, ex = _chain(p, imp)
+    fake = _FakeRun(p)
+    proc = _chain_process(p)
+    stopped = []
+
+    def finish(project, job, status="finished"):
+        if job.id == pk.id and status == "cancelled" and not stopped:   # the user's Stop on the Extract meanwhile
+            stopped.append(scheduler.stop(project, project.job(ex.id)))
+        return _user_stop_finish(project, job, status)
+    monkeypatch.setattr(pl, "finish", finish)
+    try:
+        th, stop, out = _start_live(p, (mc, pk, ex), fake, monkeypatch)
+        for j in (mc, pk, ex):
+            p.update_params(p.job(j.id), run_pid=proc.pid, run_host=socket.gethostname(), run_started=time.time())
+        _wait(lambda: _done(p, ex) == 2, what="the first movies")
+        scheduler.stop(p, p.job(pk.id))
+        _wait(lambda: p.job(ex.id).status == "cancelled", what="the Extract ending")
+        time.sleep(0.5)                                               # (a few passes: nothing writes over it)
+        assert stopped and p.job(ex.id).params.get("live_stop")
+        assert p.summary_of(p.job(ex.id)).get("error") == "stopped by the user"
+        assert p.job(mc.id).status == "running"
+        stop.set()
+        th.join(JOIN_S)
+        assert not th.is_alive()
     finally:
         proc.kill()
         proc.wait()
@@ -950,3 +1068,47 @@ def test_batch_reads_each_summary_once(tmp_path):
     assert p.summary_of(j) == dict(a=4)                         # outside a batch: always read
     with p.batch():
         assert p.summary_of(j) == dict(a=4)
+
+
+def test_a_refinements_round_is_its_selection_and_particle_job():
+    """A confirmed re-extraction of the same selection is a new round (livesession.refine._round_done); the kept
+    history holds the best round however many rounds ran (jobs_refine3d._history)."""
+    from celeris import jobs_refine3d as R
+    done = L.refine._round_done
+    assert done([dict(select=5, source=5)], dict(select=5, particles=5))
+    assert not done([dict(select=5, source=5)], dict(select=5, particles=9))     # (the re-extraction: new round)
+    assert done([dict(select=5)], dict(select=5, particles=9))                   # (recorded before rounds kept it)
+    assert not done([dict(select=4, source=4)], dict(select=5))
+    assert not done([], dict(select=5))
+    rounds = [dict(round=i) for i in range(1, 61)]
+    h = R._history(rounds, rounds[0])
+    assert h[0] is rounds[0] and len(h) == 51 and h[-1]["round"] == 60
+    assert R._history(rounds, rounds[-1]) == rounds[-50:]
+    assert R._nrounds(R._history(rounds, rounds[0])) == 60
+
+
+def test_the_half_set_record_is_replaced_whole(tmp_path, monkeypatch):
+    """halves.npz (the half of every particle a continuous refinement ever refined) is written beside and renamed: a
+    stop during the write leaves the record of the round before, readable, not a truncated zip in its place."""
+    from celeris import jobs_refine3d as jr
+    f = str(tmp_path / "halves.npz")
+    jr._save_halves(f, uid=np.arange(4), half=np.array([0, 1, 0, 1]))
+    assert sorted(os.listdir(tmp_path)) == ["halves.npz"]
+    real = np.savez
+
+    def killed(path, **cols):                       # the process stopped part-way through the file
+        real(path, **cols)
+        size = os.path.getsize(path)
+        with open(path, "r+b") as fh:
+            fh.truncate(size // 2)
+        raise KeyboardInterrupt
+    monkeypatch.setattr(np, "savez", killed)
+    with pytest.raises(KeyboardInterrupt):
+        jr._save_halves(f, uid=np.arange(9), half=np.arange(9) % 2)
+    monkeypatch.setattr(np, "savez", real)
+    with np.load(f) as z:
+        assert z["uid"].tolist() == [0, 1, 2, 3] and z["half"].tolist() == [0, 1, 0, 1]
+    jr._save_halves(f, uid=np.arange(9), half=np.arange(9) % 2)     # (a part left by the stop is written over)
+    with np.load(f) as z:
+        assert len(z["uid"]) == 9
+    assert sorted(os.listdir(tmp_path)) == ["halves.npz"]

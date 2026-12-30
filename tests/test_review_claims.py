@@ -43,3 +43,35 @@ def test_voltage_factors_are_the_ones_the_text_quotes():
     for kv, v in got.items():
         if kv != 300:
             assert f"{v:.3f} at {kv}" in doc, (kv, v)
+
+
+def _read(*parts):
+    with open(os.path.join(HERE, "..", *parts), encoding="utf-8") as f:
+        return f.read()
+
+
+def test_localreg_docstring_quotes_numbers_of_its_record():
+    """localreg.py's module text quoted map-model numbers against the removed fold filter (0.545 -> 0.561, 0.654 ->
+    0.670) that docs/local-regularisation.md no longer gives; every number it quotes must be in that record's table."""
+    import re
+    from celeris import localreg
+    doc = localreg.__doc__
+    para = doc[doc.index("Measured ("):]
+    nums = re.findall(r"\b0\.\d{3}\b", para)
+    assert len(nums) >= 6, nums
+    record = _read("docs", "local-regularisation.md")
+    assert [n for n in nums if n not in record] == []
+    assert "(nu)" not in doc and "time of nu" not in doc
+
+
+def test_shift_range_text_claims_only_what_its_record_measured():
+    """The wiki and the guide said a quarter of the mask as InitialModel's shift range made the streptavidin maps right
+    (EMPIAR-10335); the record they cite measured the defaults (C1 route, high band and the shift range together)
+    against the direct route in the standard band, on EMPIAR-10335 and EMPIAR-10641."""
+    record = _read("records", "benchmarks", "initialmodel-runs.md")
+    assert "EMPIAR-10335 and EMPIAR-10641" in record
+    for text in (_read("docs", "wiki", "initialmodel.md"), _read("docs", "guide-spa.md")):
+        assert "with a quarter it was right" not in text and "with a quarter the map was right" not in text
+        i = text.index("the shift range's own share was not measured separately")
+        said = text[i - 500:i]
+        assert "EMPIAR-10335 and EMPIAR-10641" in said and "high band" in said

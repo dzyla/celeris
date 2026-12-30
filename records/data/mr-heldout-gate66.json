@@ -1,0 +1,1033 @@
+{
+  "record": "MR rows (model refinement held-out benchmark: E4 matched geometry, SN5 sets, Servalcat) rerun at gate66 against the values in the manuscript text",
+  "note": "R9 (E4 matched geometry), SN5 (36-entry sets A-C) and the Servalcat comparison rerun at 2f49dd1b7 with the harness and scorer of the 1cfcef747 run; Structor rows are not RefineModel jobs and were not rerun. 'paper' = the value in the manuscript text, 'rerun' = gate66. Not a manuscript edit.",
+  "commit": "2f49dd1b733477054cc0e8422728fe3a201b335c",
+  "rows": [
+    {
+      "where": "main; SN5",
+      "label": "defaults: n entries",
+      "paper": 16,
+      "rerun": 16,
+      "difference": 0,
+      "within_noise": "yes",
+      "rule": "n"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: free FSC, median paired difference (Celeris - Phenix)",
+      "paper": 0.041,
+      "rerun": 0.0656,
+      "difference": 0.024600000000000004,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: free FSC, interval lower",
+      "paper": 0.024,
+      "rerun": 0.0485,
+      "difference": 0.0245,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: free FSC, interval upper",
+      "paper": 0.081,
+      "rerun": 0.1142,
+      "difference": 0.03319999999999999,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: free FSC, Celeris higher (entries)",
+      "paper": 16,
+      "rerun": 16,
+      "difference": 0,
+      "within_noise": "yes",
+      "rule": "count"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: median angle deviation, Celeris (deg)",
+      "paper": 0.86,
+      "rerun": 0.78,
+      "difference": -0.07999999999999996,
+      "within_noise": "no",
+      "rule": "angle"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: median angle deviation, Phenix (deg)",
+      "paper": 0.83,
+      "rerun": 0.825,
+      "difference": -0.0050000000000000044,
+      "within_noise": "yes",
+      "rule": "angle"
+    },
+    {
+      "where": "Methods; SN5",
+      "label": "defaults: median bond deviation, Celeris (A)",
+      "paper": 0.0047,
+      "rerun": 0.0039,
+      "difference": -0.0008000000000000004,
+      "within_noise": "no",
+      "rule": "bond"
+    },
+    {
+      "where": "Methods; SN5",
+      "label": "defaults: median bond deviation, Phenix (A)",
+      "paper": 0.0037,
+      "rerun": 0.0037,
+      "difference": 0.0,
+      "within_noise": "yes",
+      "rule": "bond"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: clashscore, Celeris",
+      "paper": 3.2,
+      "rerun": 1.945,
+      "difference": -1.2550000000000001,
+      "within_noise": "no",
+      "rule": "clash"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: clashscore, Phenix",
+      "paper": 9.9,
+      "rerun": 9.875,
+      "difference": -0.025000000000000355,
+      "within_noise": "yes",
+      "rule": "clash"
+    },
+    {
+      "where": "SN5",
+      "label": "defaults: MolProbity score, Celeris",
+      "paper": 1.19,
+      "rerun": 0.955,
+      "difference": -0.235,
+      "within_noise": "no",
+      "rule": "mp"
+    },
+    {
+      "where": "SN5",
+      "label": "defaults: MolProbity score, Phenix",
+      "paper": 1.9,
+      "rerun": 1.895,
+      "difference": -0.004999999999999893,
+      "within_noise": "yes",
+      "rule": "mp"
+    },
+    {
+      "where": "SN5",
+      "label": "defaults: Rama-Z, Celeris",
+      "paper": -0.34,
+      "rerun": 0.37,
+      "difference": 0.71,
+      "within_noise": "no",
+      "rule": "rz"
+    },
+    {
+      "where": "SN5",
+      "label": "defaults: Rama-Z, Phenix",
+      "paper": 0.43,
+      "rerun": 0.43,
+      "difference": 0.0,
+      "within_noise": "yes",
+      "rule": "rz"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: work minus free FSC, difference (Celeris larger)",
+      "paper": 0.006,
+      "rerun": 0.0216,
+      "difference": 0.015600000000000001,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: free CC_mask, difference",
+      "paper": 0.027,
+      "rerun": 0.0669,
+      "difference": 0.039900000000000005,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: free CC_mask, Celeris higher (of 16)",
+      "paper": 14,
+      "rerun": 16,
+      "difference": 2,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: free Q, difference",
+      "paper": 0.023,
+      "rerun": 0.017,
+      "difference": -0.005999999999999998,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "main; SN5",
+      "label": "defaults: free Q, Celeris higher (of 16)",
+      "paper": 16,
+      "rerun": 14,
+      "difference": -2,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "main; SN5",
+      "label": "matched geometry: n entries matched",
+      "paper": 15,
+      "rerun": 15,
+      "difference": 0,
+      "within_noise": "yes",
+      "rule": "n"
+    },
+    {
+      "where": "main; SN5",
+      "label": "matched: free FSC, median paired difference",
+      "paper": 0.021,
+      "rerun": 0.0516,
+      "difference": 0.0306,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "main; SN5",
+      "label": "matched: free FSC, interval lower",
+      "paper": 0.011,
+      "rerun": 0.0327,
+      "difference": 0.0217,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "main; SN5",
+      "label": "matched: free FSC, interval upper",
+      "paper": 0.079,
+      "rerun": 0.0987,
+      "difference": 0.019699999999999995,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "main; SN5",
+      "label": "matched: free FSC, Celeris higher",
+      "paper": 12,
+      "rerun": 15,
+      "difference": 3,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "main; SN5",
+      "label": "matched: free FSC, Celeris lower",
+      "paper": 3,
+      "rerun": 0,
+      "difference": -3,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "SN5",
+      "label": "matched: median bond, Celeris (A)",
+      "paper": 0.0031,
+      "rerun": 0.0031,
+      "difference": 0.0,
+      "within_noise": "yes",
+      "rule": "bond"
+    },
+    {
+      "where": "SN5",
+      "label": "matched: median angle, Celeris (deg)",
+      "paper": 0.8,
+      "rerun": 0.85,
+      "difference": 0.04999999999999993,
+      "within_noise": "yes",
+      "rule": "angle"
+    },
+    {
+      "where": "SN5",
+      "label": "matched: median angle, Phenix (deg)",
+      "paper": 0.82,
+      "rerun": 0.82,
+      "difference": 0.0,
+      "within_noise": "yes",
+      "rule": "angle"
+    },
+    {
+      "where": "SN5",
+      "label": "matched: MolProbity score, Celeris",
+      "paper": 1.05,
+      "rerun": 0.95,
+      "difference": -0.10000000000000009,
+      "within_noise": "yes",
+      "rule": "mp"
+    },
+    {
+      "where": "SN5",
+      "label": "matched: MolProbity score, Phenix",
+      "paper": 1.86,
+      "rerun": 1.86,
+      "difference": 0.0,
+      "within_noise": "yes",
+      "rule": "mp"
+    },
+    {
+      "where": "SN5",
+      "label": "matched: work minus free FSC, difference",
+      "paper": -0.001,
+      "rerun": 0.0175,
+      "difference": 0.018500000000000003,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5",
+      "label": "tolerances doubled: n entries matched",
+      "paper": 16,
+      "rerun": 16,
+      "difference": 0,
+      "within_noise": "yes",
+      "rule": "n"
+    },
+    {
+      "where": "SN5",
+      "label": "tolerances doubled: free FSC, difference",
+      "paper": 0.019,
+      "rerun": 0.0561,
+      "difference": 0.037099999999999994,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5",
+      "label": "tolerances doubled: free FSC, Celeris higher",
+      "paper": 13,
+      "rerun": 16,
+      "difference": 3,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "main; SN5",
+      "label": "time per run, Celeris at defaults (s; GPU of the run, not comparable)",
+      "paper": 152,
+      "rerun": 95.15,
+      "difference": -56.849999999999994,
+      "within_noise": "not compared (other machine)",
+      "rule": "time"
+    },
+    {
+      "where": "main; SN5",
+      "label": "time per run, Phenix (s; from the record, not rerun)",
+      "paper": 248,
+      "rerun": 248.1,
+      "difference": 0.09999999999999432,
+      "within_noise": "not compared (other machine)",
+      "rule": "time"
+    },
+    {
+      "where": "main; SN5",
+      "label": "predicted: share within 3 A, Celeris (ModelFromSequence + RefineModel)",
+      "paper": 0.907,
+      "rerun": 0.9069,
+      "difference": -9.999999999998899e-05,
+      "within_noise": "yes",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5",
+      "label": "predicted: share within 3 A, Phenix",
+      "paper": 0.795,
+      "rerun": 0.795,
+      "difference": 0.0,
+      "within_noise": "yes",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5",
+      "label": "predicted: median paired difference",
+      "paper": 0.02,
+      "rerun": 0.0203,
+      "difference": 0.0002999999999999982,
+      "within_noise": "yes",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5",
+      "label": "predicted: interval lower",
+      "paper": 0.0,
+      "rerun": 0.0,
+      "difference": 0.0,
+      "within_noise": "yes",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5",
+      "label": "predicted: interval upper",
+      "paper": 0.842,
+      "rerun": 0.8376,
+      "difference": -0.0043999999999999595,
+      "within_noise": "yes",
+      "rule": "ci"
+    },
+    {
+      "where": "main; SN5",
+      "label": "predicted: n entries",
+      "paper": 15,
+      "rerun": 15,
+      "difference": 0,
+      "within_noise": "yes",
+      "rule": "n"
+    },
+    {
+      "where": "main; SN5 Servalcat",
+      "label": "Servalcat defaults: fsc_h2, difference (Celeris - Servalcat)",
+      "paper": -0.03,
+      "rerun": -0.0034,
+      "difference": 0.0266,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: fsc_h2, interval lower",
+      "paper": -0.039,
+      "rerun": -0.0112,
+      "difference": 0.0278,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: fsc_h2, interval upper",
+      "paper": -0.023,
+      "rerun": 0.0073,
+      "difference": 0.0303,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: fsc_h2, Celeris higher (of 16)",
+      "paper": 3,
+      "rerun": 7,
+      "difference": 4,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "main; SN5 Servalcat",
+      "label": "Servalcat defaults: fsc_work_minus_free, difference (Celeris - Servalcat)",
+      "paper": -0.031,
+      "rerun": -0.0138,
+      "difference": 0.0172,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: fsc_work_minus_free, interval lower",
+      "paper": -0.038,
+      "rerun": -0.0153,
+      "difference": 0.022699999999999998,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: fsc_work_minus_free, interval upper",
+      "paper": -0.026,
+      "rerun": -0.009,
+      "difference": 0.017,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: fsc_work_minus_free, Celeris higher (of 16)",
+      "paper": 0,
+      "rerun": 1,
+      "difference": 1,
+      "within_noise": "yes",
+      "rule": "count"
+    },
+    {
+      "where": "main; SN5 Servalcat",
+      "label": "Servalcat defaults: cc_mask_h2, difference (Celeris - Servalcat)",
+      "paper": -0.014,
+      "rerun": 0.0173,
+      "difference": 0.0313,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: cc_mask_h2, interval lower",
+      "paper": -0.021,
+      "rerun": 0.0076,
+      "difference": 0.0286,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: cc_mask_h2, interval upper",
+      "paper": 0.017,
+      "rerun": 0.0547,
+      "difference": 0.0377,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: cc_mask_h2, Celeris higher (of 16)",
+      "paper": 6,
+      "rerun": 15,
+      "difference": 9,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "main; SN5 Servalcat",
+      "label": "Servalcat defaults: q_h2, difference (Celeris - Servalcat)",
+      "paper": -0.01,
+      "rerun": -0.0138,
+      "difference": -0.0037999999999999996,
+      "within_noise": "yes",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: q_h2, interval lower",
+      "paper": -0.014,
+      "rerun": -0.0196,
+      "difference": -0.005599999999999999,
+      "within_noise": "yes",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: q_h2, interval upper",
+      "paper": 0.001,
+      "rerun": -0.0025,
+      "difference": -0.0035,
+      "within_noise": "yes",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: q_h2, Celeris higher (of 16)",
+      "paper": 5,
+      "rerun": 4,
+      "difference": -1,
+      "within_noise": "yes",
+      "rule": "count"
+    },
+    {
+      "where": "main; SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: fsc_h2, difference (Celeris - Servalcat)",
+      "paper": -0.026,
+      "rerun": -0.0002,
+      "difference": 0.0258,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: fsc_h2, interval lower",
+      "paper": -0.032,
+      "rerun": -0.0064,
+      "difference": 0.0256,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: fsc_h2, interval upper",
+      "paper": -0.016,
+      "rerun": 0.0085,
+      "difference": 0.0245,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: fsc_h2, Celeris higher (of 16)",
+      "paper": 3,
+      "rerun": 8,
+      "difference": 5,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "main; SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: fsc_work_minus_free, difference (Celeris - Servalcat)",
+      "paper": -0.025,
+      "rerun": -0.0044,
+      "difference": 0.0206,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: fsc_work_minus_free, interval lower",
+      "paper": -0.029,
+      "rerun": -0.0075,
+      "difference": 0.021500000000000002,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: fsc_work_minus_free, interval upper",
+      "paper": -0.017,
+      "rerun": 0.0031,
+      "difference": 0.0201,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: fsc_work_minus_free, Celeris higher (of 16)",
+      "paper": 0,
+      "rerun": 6,
+      "difference": 6,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "main; SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: cc_mask_h2, difference (Celeris - Servalcat)",
+      "paper": -0.001,
+      "rerun": 0.0213,
+      "difference": 0.0223,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: cc_mask_h2, interval lower",
+      "paper": -0.016,
+      "rerun": 0.0101,
+      "difference": 0.026099999999999998,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: cc_mask_h2, interval upper",
+      "paper": 0.019,
+      "rerun": 0.0649,
+      "difference": 0.045899999999999996,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: cc_mask_h2, Celeris higher (of 16)",
+      "paper": 8,
+      "rerun": 15,
+      "difference": 7,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "main; SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: q_h2, difference (Celeris - Servalcat)",
+      "paper": -0.001,
+      "rerun": 0.0031,
+      "difference": 0.0040999999999999995,
+      "within_noise": "yes",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: q_h2, interval lower",
+      "paper": -0.003,
+      "rerun": -0.0029,
+      "difference": 0.00010000000000000026,
+      "within_noise": "yes",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: q_h2, interval upper",
+      "paper": 0.011,
+      "rerun": 0.0111,
+      "difference": 0.00010000000000000113,
+      "within_noise": "yes",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat at Servalcat's geometry: q_h2, Celeris higher (of 16)",
+      "paper": 8,
+      "rerun": 10,
+      "difference": 2,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: bond, Celeris median",
+      "paper": 0.0047,
+      "rerun": 0.0039,
+      "difference": -0.0008000000000000004,
+      "within_noise": "no",
+      "rule": "bond"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: angle, Celeris median",
+      "paper": 0.85,
+      "rerun": 0.78,
+      "difference": -0.06999999999999995,
+      "within_noise": "no",
+      "rule": "angle"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: clash, Celeris median",
+      "paper": 3.3,
+      "rerun": 1.89,
+      "difference": -1.41,
+      "within_noise": "no",
+      "rule": "clash"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat defaults: molprobity, Celeris median",
+      "paper": 1.2,
+      "rerun": 0.955,
+      "difference": -0.245,
+      "within_noise": "no",
+      "rule": "mp"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat servalcat_geometry: bond, Celeris median",
+      "paper": 0.0113,
+      "rerun": 0.0124,
+      "difference": 0.0011000000000000003,
+      "within_noise": "no",
+      "rule": "bond"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat servalcat_geometry: angle, Celeris median",
+      "paper": 1.47,
+      "rerun": 1.565,
+      "difference": 0.09499999999999997,
+      "within_noise": "no",
+      "rule": "angle"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat servalcat_geometry: clash, Celeris median",
+      "paper": 7.3,
+      "rerun": 7.56,
+      "difference": 0.2599999999999998,
+      "within_noise": "yes",
+      "rule": "clash"
+    },
+    {
+      "where": "SN5 Servalcat",
+      "label": "Servalcat servalcat_geometry: molprobity, Celeris median",
+      "paper": 2.32,
+      "rerun": 2.33,
+      "difference": 0.010000000000000231,
+      "within_noise": "yes",
+      "rule": "mp"
+    },
+    {
+      "where": "SN5",
+      "label": "36 entries, set A (AlphaFold DB starts, half 1): free FSC difference",
+      "paper": 0.044,
+      "rerun": 0.09359999999999999,
+      "difference": 0.04959999999999999,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5",
+      "label": "set A (AlphaFold DB starts, half 1): interval lower",
+      "paper": 0.027,
+      "rerun": 0.05679999999999996,
+      "difference": 0.029799999999999962,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5",
+      "label": "set A (AlphaFold DB starts, half 1): interval upper",
+      "paper": 0.069,
+      "rerun": 0.1264,
+      "difference": 0.05740000000000001,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5",
+      "label": "set A (AlphaFold DB starts, half 1): Celeris higher / lower",
+      "paper": 27,
+      "rerun": 31,
+      "difference": 4,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "SN5",
+      "label": "36 entries, set B (deposited / perturbed, half 1): free FSC difference",
+      "paper": 0.018,
+      "rerun": 0.046849999999999975,
+      "difference": 0.028849999999999976,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5",
+      "label": "set B (deposited / perturbed, half 1): interval lower",
+      "paper": 0.011,
+      "rerun": 0.03660000000000008,
+      "difference": 0.025600000000000078,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5",
+      "label": "set B (deposited / perturbed, half 1): interval upper",
+      "paper": 0.03,
+      "rerun": 0.05890000000000006,
+      "difference": 0.028900000000000065,
+      "within_noise": "no",
+      "rule": "ci"
+    },
+    {
+      "where": "SN5",
+      "label": "set B (deposited / perturbed, half 1): Celeris higher / lower",
+      "paper": 51,
+      "rerun": 62,
+      "difference": 11,
+      "within_noise": "no",
+      "rule": "count"
+    },
+    {
+      "where": "SN5",
+      "label": "set A: Celeris free FSC median",
+      "paper": 0.555,
+      "rerun": 0.5868,
+      "difference": 0.03179999999999994,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5",
+      "label": "set A: Phenix free FSC median (from the record)",
+      "paper": 0.49,
+      "rerun": 0.4905,
+      "difference": 0.0005000000000000004,
+      "within_noise": "yes",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5",
+      "label": "set A: runs",
+      "paper": 32,
+      "rerun": 32,
+      "difference": 0,
+      "within_noise": "yes",
+      "rule": "n"
+    },
+    {
+      "where": "SN5",
+      "label": "set C: CC_mask (full map) difference",
+      "paper": 0.029,
+      "rerun": 0.07974999999999993,
+      "difference": 0.050749999999999934,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5",
+      "label": "set A: work minus free FSC difference",
+      "paper": 0.005,
+      "rerun": 0.03005,
+      "difference": 0.02505,
+      "within_noise": "no",
+      "rule": "fsc"
+    },
+    {
+      "where": "SN5",
+      "label": "set A: MolProbity score difference",
+      "paper": -0.57,
+      "rerun": -0.74,
+      "difference": -0.17000000000000004,
+      "within_noise": "no",
+      "rule": "mp"
+    },
+    {
+      "where": "SN5",
+      "label": "set B: MolProbity score difference",
+      "paper": -0.63,
+      "rerun": -0.8450000000000001,
+      "difference": -0.21500000000000008,
+      "within_noise": "no",
+      "rule": "mp"
+    },
+    {
+      "where": "SN5",
+      "label": "set C: MolProbity score difference",
+      "paper": -0.53,
+      "rerun": -0.7399999999999999,
+      "difference": -0.20999999999999985,
+      "within_noise": "no",
+      "rule": "mp"
+    },
+    {
+      "where": "SN5",
+      "label": "set A: median bond, Celeris (A)",
+      "paper": 0.0044,
+      "rerun": 0.00385,
+      "difference": -0.0005500000000000001,
+      "within_noise": "no",
+      "rule": "bond"
+    },
+    {
+      "where": "SN5",
+      "label": "set A: median angle, Celeris (deg)",
+      "paper": 0.87,
+      "rerun": 0.785,
+      "difference": -0.08499999999999996,
+      "within_noise": "no",
+      "rule": "angle"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "sequence coverage, any copy, Structor (pooled, 40 maps)",
+      "paper": 0.661,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "sequence coverage, any copy, ModelAngelo",
+      "paper": 0.661,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "share of deposited residues with a C-alpha within 3 A, Structor",
+      "paper": 0.81,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "same, ModelAngelo",
+      "paper": 0.677,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "CC_mask, Structor (own mask, mean over 40 maps)",
+      "paper": 0.791,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "CC_mask, ModelAngelo as written",
+      "paper": 0.628,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "MolProbity score, Structor (mean)",
+      "paper": 1.69,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "mp"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "MolProbity score, ModelAngelo as written",
+      "paper": 3.54,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "mp"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "CC_mask, ModelAngelo refined by Celeris (own mask)",
+      "paper": 0.776,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "MolProbity score, ModelAngelo refined",
+      "paper": 1.19,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "mp"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "CC_mask difference in the common mask (Structor - ModelAngelo refined)",
+      "paper": 0.088,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "mean Q-score difference (Structor - ModelAngelo refined)",
+      "paper": 0.037,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "frac"
+    },
+    {
+      "where": "main; SN5 Structor",
+      "label": "C-alpha lDDT, Structor (sequence-free arm, pooled)",
+      "paper": 0.679,
+      "rerun": null,
+      "difference": null,
+      "within_noise": "not run",
+      "rule": "frac"
+    }
+  ]
+}

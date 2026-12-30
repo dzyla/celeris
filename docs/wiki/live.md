@@ -19,7 +19,14 @@ each match. It can show a map sooner, but the search itself favours features in 
    the Pick card shows the latest searched micrograph with picks, the number of micrographs searched, total picks,
    picks per micrograph and the threshold. A picker waiting for new micrographs has caught up with its input.
 4. [[extract]] cuts out the particles as picks become available. A micrograph with no kept picks counts as searched
-   and contributes no particles to a round.
+   and contributes no particles to a round. Without a saved box (`box_px`), the particles are kept at the
+   micrographs' pixel size when a 3D refinement of them fits the session's smallest GPU with 2× padding; otherwise
+   they are Fourier-cropped to the largest box that fits, and the job's log says so. The same rule applies to the
+   refinement's re-extraction and to Extract nodes. A saved box sets the pixel size yourself. While movies are
+   still being processed, the session's other jobs share the GPU with the continuous refinement; a refinement round
+   then works at a smaller box (Fourier-cropped as it loads) so that it still runs with 2× padding in the memory that is
+   free, but never at a Nyquist coarser than 0.8 times the resolution of the map it starts from. A round that finds
+   no other job on its GPU uses the whole card.
 
 ### Sharing a GPU
 
@@ -66,6 +73,16 @@ If the disk fills up, refinement waits while reconstruction can retry. An idle r
 for reconstruction and resume from its best round. If the final reconstruction fails permanently, refinement
 finishes with its best completed round. The failed reconstruction remains visible on its own card.
 
+### The end of the collection
+
+Some steps happen once, at the end of the collection: 2D classification runs a last round on every particle, the
+selection of that round is final, ab initio starts on it even below its usual particle count, and the refinement runs
+its last round on the whole box. *Collection finished* in the page header marks that end. Once no new movie has
+arrived for one minute after it was pressed, those steps start. A pause without new movies only marks the session
+as paused (after 10 minutes by default), and nothing is made final. A dewar fill or a grid exchange therefore does not
+start ab initio on the small selection of that moment. If nobody presses the button, the collection counts as over
+after 60 minutes without a new movie. A movie that arrives later takes the end back, and the session goes on.
+
 ## In the code
 
 The session counts completed micrographs and sums the kept picks or extracted particles from the job's catalog
@@ -81,6 +98,10 @@ rows. A round can start before the input job writes its final summary.
 | *Reconstruct* timing | `step` counts additional extracted particles. `every_s` is the interval in seconds for a smaller increase. |
 | *Reconstruct* scores | `min_fit` requires a matching score $z$ at least this high. Zero adds no score cut. This leaves the picker's threshold unchanged. |
 | *Reconstruct* defocus and symmetry | `pose_defocus` uses each pick's fitted defocus when enabled. The map inherits the picker's `sym` unless you specify a different symmetry. |
+| *Paused after (s)* | No new movie for this long marks the session as paused. Nothing is made final. |
+| *Over without Finished after (s)* | No new movie for this long, without *Collection finished*, ends the collection. |
+| *Webhook* | An http or https address to which each new notification (a choice waited for, the session's end, a failure) is sent once as JSON. None by default: the dashboard banner and browser notifications need no outside service. |
+| *Relax to 15, 20 Å if too few pass* | When fewer classes than ab initio needs pass the resolution rule's limit (10 Å by default), that round's limit is relaxed to 15 Å, then 20 Å. The event and the Select job record the limit that passed (`live_rule_res_a`). On by default. |
 | *GPU yielding* | This experimental option lets idle Live stages release their slots between passes. It is off by default. |
 | *Jobs per GPU* | Live calculates a share from the available GPUs and memory. A value chosen on the Live page overrides that calculation. An individual job's explicit value takes precedence. |
 
@@ -88,7 +109,7 @@ rows. A round can start before the input job writes its final summary.
 
 Check the preview alongside the counts. A high pick count concentrated at an ice edge has a different cause from
 the same count spread across the sample. Open the Pick card to inspect the full micrograph and adjust the threshold.
-The [single-particle guide](/docs/guide-spa#live-mode) explains when to repeat extraction.
+The [single-particle guide](../guide-spa.md#live-mode) explains when to repeat extraction.
 
 **Template bias** arises because the same template guides the selection and orientation of particles in both
 halves of the data. A feature in the template can therefore appear in both half maps. The warning on the card

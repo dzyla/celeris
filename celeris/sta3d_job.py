@@ -575,14 +575,22 @@ def ctf_check(project, sj, s):
 
 def series_tilt_ctf(ts, i: int):
     """sta3d.TiltCTF of tilt series i of the set ts (its enabled tilts' geometry, CTF fits, pre-exposure, scale, hand,
-    optics). ctf3d reads a tilt's defocus as the tomogram origin's (defocus of X = U_t + hand x [A X]_z), so a strip
-    fit recorded as the image centre's (tomo_io.CTF_AT_MODEL, `ctf_at`) is carried there (ctf_origin_offset), as
-    TomoExtract and TomoCtfRefine read it; a series without the record is read as it is."""
+    optics; a tilt without CTF values is refused, as TomoReconstruct and TomoExtract refuse it). ctf3d reads a tilt's
+    defocus as the tomogram origin's (defocus of X = U_t + hand x [A X]_z), so a strip fit recorded as the image
+    centre's (tomo_io.CTF_AT_MODEL, `ctf_at`) is carried there (ctf_origin_offset), as TomoExtract and TomoCtfRefine
+    read it; a series without the record is read as it is."""
     from .sta3d import TiltCTF
     from .tomo_extract import ctf_scale
     from .tomo_io import ctf_origin_offset
+    from .tomo_reconstruct import no_ctf_why, tilts_without_ctf
     ser = ts.series[i]
     rows, A, sh = ts.geometry(i)
+    bad = tilts_without_ctf(ts, rows)           # (one NaN defocus made the whole 3D CTF of every particle NaN)
+    if bad.any():
+        raise ValueError(f"{ser.get('name')}: {int(bad.sum())} tilts have no CTF values (tilt angles "
+                         f"{', '.join(f'{a:g}' for a in np.asarray(ts.tilts['tilt_deg'])[rows][bad][:6])})"
+                         f"{no_ctf_why(ts, rows, bad)}: leave "
+                         f"them out (TomoAlign exclude), give their defocus, or set ctf_model off")
     df = np.stack([ts.column("defocus_u")[rows], ts.column("defocus_v")[rows],
                    ts.column("defocus_angle")[rows]], 1).astype(np.float64)
     df[:, :2] += ctf_origin_offset(ser, A, sh)[:, None]

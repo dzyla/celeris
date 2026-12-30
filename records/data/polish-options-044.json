@@ -1,0 +1,403 @@
+{
+ "script": "R55 bundle r55.py (<paper campaign> / bundles / amc / R55) + <development scripts> / spa044 / s55",
+ "what": "Polish options against the default (tracks) from rebuilt starts: Polish, Reconstruct at the Polish job's poses (fixed) and Refine3D from the start's poses, each scored against the deposited model; RefineChain round 1 as the comparator of the joint fit",
+ "sets": {
+  "betagal": {
+   "commit": "44a067e5b9",
+   "band_a": [
+    4.0,
+    2.95
+   ],
+   "arms": {
+    "start": {
+     "mm_mean": 0.7266,
+     "mm_05_a": 3.001,
+     "half_143_a": 2.911,
+     "reported_a": 2.93,
+     "particles": 5337
+    },
+    "nopolish_refine": {
+     "mm_mean": 0.7264,
+     "mm_05_a": 3.001,
+     "half_143_a": 2.912,
+     "reported_a": 2.93,
+     "particles": 5336
+    },
+    "chain1_refine": {
+     "mm_mean": 0.7708,
+     "mm_05_a": 2.88,
+     "half_143_a": 2.826,
+     "reported_a": 2.82,
+     "particles": 5336
+    },
+    "tracks_fixed": {
+     "mm_mean": 0.7353,
+     "mm_05_a": 2.988,
+     "half_143_a": 2.912,
+     "reported_a": 2.93,
+     "particles": 5336
+    },
+    "tracks_refine": {
+     "mm_mean": 0.7452,
+     "mm_05_a": 2.976,
+     "half_143_a": 2.893,
+     "reported_a": 2.91,
+     "particles": 5336
+    },
+    "bayesian_fixed": {
+     "mm_mean": 0.7365,
+     "mm_05_a": 2.988,
+     "half_143_a": 2.914,
+     "reported_a": 2.93,
+     "particles": 5336
+    },
+    "bayesian_refine": {
+     "mm_mean": 0.7459,
+     "mm_05_a": 2.978,
+     "half_143_a": 2.895,
+     "reported_a": 2.91,
+     "particles": 5336
+    },
+    "warp_fixed": {
+     "mm_mean": 0.7352,
+     "mm_05_a": 2.988,
+     "half_143_a": 2.909,
+     "reported_a": 2.91,
+     "particles": 5336
+    },
+    "warp_refine": {
+     "mm_mean": 0.7453,
+     "mm_05_a": 2.976,
+     "half_143_a": 2.891,
+     "reported_a": 2.91,
+     "particles": 5336
+    },
+    "field_fixed": {
+     "mm_mean": 0.731,
+     "mm_05_a": 2.995,
+     "half_143_a": 2.913,
+     "reported_a": 2.93,
+     "particles": 5336
+    },
+    "field_refine": {
+     "mm_mean": 0.7393,
+     "mm_05_a": 2.987,
+     "half_143_a": 2.896,
+     "reported_a": 2.91,
+     "particles": 5336
+    },
+    "joint_fixed": {
+     "mm_mean": 0.7591,
+     "mm_05_a": 2.933,
+     "half_143_a": 2.857,
+     "reported_a": 2.87,
+     "particles": 5336
+    },
+    "joint_fixed_own": {
+     "mm_mean": 0.7583,
+     "mm_05_a": 2.925,
+     "half_143_a": 2.858,
+     "reported_a": 2.87,
+     "particles": 5336
+    },
+    "joint_refine": {
+     "mm_mean": 0.7693,
+     "mm_05_a": 2.89,
+     "half_143_a": 2.847,
+     "reported_a": 2.87,
+     "particles": 5336
+    },
+    "joint_refine_own": {
+     "mm_mean": 0.7682,
+     "mm_05_a": 2.889,
+     "half_143_a": 2.848,
+     "reported_a": 2.87,
+     "particles": 5336
+    }
+   },
+   "polish_s": {
+    "tracks": 112.6,
+    "bayesian": 331.0,
+    "warp": 160.0,
+    "field": 155.8,
+    "joint": 282.6
+   },
+   "left_out_nats": {
+    "none_0": 0,
+    "none_0.125": -786,
+    "none_0.25": 556,
+    "none_0.5": 1231,
+    "none_1": -570,
+    "none_2": -3448,
+    "field_0": 2458,
+    "field_0.125": 954,
+    "field_0.25": 1302,
+    "field_0.5": 1224,
+    "field_1": -756,
+    "field_2": -3686
+   },
+   "field_halves_r": {
+    "median": 0.706,
+    "n": 24,
+    "min": 0.29,
+    "max": 0.91
+   },
+   "field_recovery_err_median_a": [
+    0.148,
+    0.164
+   ],
+   "select_kept_particles": 5981,
+   "bayesian_time_ratio": 2.94
+  },
+  "t20s": {
+   "commit": "44a067e5b9",
+   "band_a": [
+    4.5,
+    3.2
+   ],
+   "arms": {
+    "start": {
+     "mm_mean": 0.8369,
+     "mm_05_a": 2.926,
+     "half_143_a": 2.794,
+     "reported_a": 2.81,
+     "particles": 9123
+    },
+    "nopolish_refine": {
+     "mm_mean": 0.8372,
+     "mm_05_a": 2.93,
+     "half_143_a": 2.796,
+     "reported_a": 2.81,
+     "particles": 9122
+    },
+    "chain1_refine": {
+     "mm_mean": 0.8449,
+     "mm_05_a": 2.865,
+     "half_143_a": 2.726,
+     "reported_a": 2.74,
+     "particles": 9122
+    },
+    "tracks_fixed": {
+     "mm_mean": 0.8407,
+     "mm_05_a": 2.924,
+     "half_143_a": 2.735,
+     "reported_a": 2.74,
+     "particles": 9122
+    },
+    "tracks_refine": {
+     "mm_mean": 0.845,
+     "mm_05_a": 2.867,
+     "half_143_a": 2.733,
+     "reported_a": 2.74,
+     "particles": 9122
+    },
+    "warp_fixed": {
+     "mm_mean": 0.8404,
+     "mm_05_a": 2.929,
+     "half_143_a": 2.735,
+     "reported_a": 2.74,
+     "particles": 9122
+    },
+    "warp_refine": {
+     "mm_mean": 0.8447,
+     "mm_05_a": 2.868,
+     "half_143_a": 2.735,
+     "reported_a": 2.74,
+     "particles": 9122
+    },
+    "field_fixed": {
+     "mm_mean": 0.8393,
+     "mm_05_a": 2.912,
+     "half_143_a": 2.766,
+     "reported_a": 2.74,
+     "particles": 9122
+    },
+    "field_refine": {
+     "mm_mean": 0.8441,
+     "mm_05_a": 2.868,
+     "half_143_a": 2.732,
+     "reported_a": 2.74,
+     "particles": 9122
+    },
+    "joint_fixed": {
+     "mm_mean": 0.8448,
+     "mm_05_a": 2.866,
+     "half_143_a": 2.701,
+     "reported_a": 2.71,
+     "particles": 9122
+    },
+    "joint_fixed_own": {
+     "mm_mean": 0.8444,
+     "mm_05_a": 2.866,
+     "half_143_a": 2.726,
+     "reported_a": 2.74,
+     "particles": 9122
+    },
+    "joint_refine": {
+     "mm_mean": 0.8491,
+     "mm_05_a": 2.844,
+     "half_143_a": 2.684,
+     "reported_a": 2.69,
+     "particles": 9122
+    },
+    "joint_refine_own": {
+     "mm_mean": 0.8487,
+     "mm_05_a": 2.847,
+     "half_143_a": 2.685,
+     "reported_a": 2.69,
+     "particles": 9122
+    }
+   },
+   "polish_s": {
+    "tracks": 96.9,
+    "warp": 120.6,
+    "field": 111.1,
+    "joint": 172.0
+   },
+   "left_out_nats": {
+    "none_0": 0,
+    "none_0.125": -1942,
+    "none_0.25": -590,
+    "none_0.5": 1178,
+    "none_1": -1960,
+    "none_2": -7616,
+    "field_0": 1852,
+    "field_0.125": -619,
+    "field_0.25": -213,
+    "field_0.5": 891,
+    "field_1": -2296,
+    "field_2": -7960
+   },
+   "field_halves_r": {
+    "median": 0.604,
+    "n": 20,
+    "min": 0.36,
+    "max": 0.89
+   },
+   "field_recovery_err_median_a": [
+    0.125,
+    0.136
+   ],
+   "select_kept_particles": 10411
+  },
+  "apo": {
+   "commit": "1cfcef7475",
+   "band_a": [
+    2.2,
+    2.0
+   ],
+   "arms": {
+    "start": {
+     "mm_mean": 0.7036,
+     "mm_05_a": 1.972,
+     "half_143_a": 1.941,
+     "reported_a": 1.95,
+     "particles": 15514
+    },
+    "dfoff_fixed": {
+     "mm_mean": 0.7357,
+     "mm_05_a": 1.942,
+     "half_143_a": 1.912,
+     "reported_a": 1.95,
+     "particles": 15514
+    },
+    "dfoff_refine": {
+     "mm_mean": 0.7377,
+     "mm_05_a": 1.94,
+     "half_143_a": 1.906,
+     "reported_a": 1.95,
+     "particles": 15514
+    },
+    "dfplane_fixed": {
+     "mm_mean": 0.7351,
+     "mm_05_a": 1.943,
+     "half_143_a": 1.912,
+     "reported_a": 1.95,
+     "particles": 15514
+    },
+    "dfplane_refine": {
+     "mm_mean": 0.7372,
+     "mm_05_a": 1.94,
+     "half_143_a": 1.908,
+     "reported_a": 1.95,
+     "particles": 15514
+    }
+   },
+   "polish_s": {
+    "dfoff": 2136.3,
+    "dfplane": 2460.4
+   },
+   "defocus_surfaces": {
+    "on": 73,
+    "of": 190,
+    "median_abs_change_a": 97.7
+   }
+  }
+ },
+ "text_values": {
+  "note": "values as quoted in Supplementary Note 18 'Options measured and not made defaults' (S55); EMPIAR-10204 and T20S at 44a067e5b9, apoferritin at 1cfcef7475 (class A)",
+  "start_particles": {
+   "betagal": 5337,
+   "t20s": 9123
+  },
+  "bayesian_vs_tracks_refine_betagal": [
+   0.7459,
+   0.7452
+  ],
+  "bayesian_time_ratio": 2.94,
+  "apo_defocus_surface": {
+   "on": 73,
+   "of": 190,
+   "median_abs_change_a": 97.7
+  },
+  "apo_with_without": [
+   0.7372,
+   0.7377
+  ],
+  "field_halves_r_median": {
+   "betagal": 0.706,
+   "t20s": 0.604
+  },
+  "field_recovery_err_max_a": {
+   "betagal": 0.164,
+   "t20s": 0.136
+  },
+  "left_out_field0_vs_tracks_prior1": {
+   "betagal": [
+    2458,
+    -570
+   ],
+   "t20s": [
+    1852,
+    -1960
+   ]
+  },
+  "warp_vs_tracks_refine": {
+   "betagal": [
+    0.7453,
+    0.7452
+   ],
+   "t20s": [
+    0.8447,
+    0.845
+   ]
+  },
+  "field_alone_refine_betagal": 0.7393,
+  "joint_vs_chain1_fixed_t20s": [
+   0.8448,
+   0.8449
+  ],
+  "joint_refine_vs_chain1": {
+   "t20s": [
+    0.8491,
+    0.8449,
+    0.0042
+   ],
+   "betagal": [
+    0.7693,
+    0.7708,
+    -0.0015
+   ]
+  }
+ }
+}

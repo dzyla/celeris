@@ -59,9 +59,9 @@ HINGE_RUN = 8                   # ... between runs of at least this many residue
 JUMP_RATIO = 4.0                # a step between frames this many times the median step: warned as a jump (cross-fade)
 PIECE_RES = 40                  # pieces(): compact pieces of ~ this many residues
 RIGID_LEVELS = (2, 4)           # the rigid stage's structural domains: 2, then 4 bodies in the first frame, 2 after it
-                                # (beta-gal domain 5, 7.5 deg jump into the first frame at 6 A: 2-4 6.75 deg, 2 alone
-                                # 5.28, 4 alone 6.36; 4 bodies in every later small step bent the static part 1.41 A,
-                                # 2 bodies there 0.88 A, the angles the same)
+                                # (scripts/modelmorph_eval.py maps, simulated 7.5 deg turn, middle frame, 6 A, no
+                                # noise, from the unturned model: 2-4 5.55 deg, 2 alone 5.55, 4 alone 2.53, no rigid
+                                # stage 2.52; docs/wiki/modelmorph.md)
 MIN_BODY_RES = 200              # StatePathway's rigid levels: no finer level than bodies of this many residues on average
                                 # (small bodies follow a linear mode's cross-fade instead of the domains' motion)
 RIGID_ENM = 0.1                 # the network's weight in the rigid stage (keeps bodies from sliding into each other)
@@ -902,9 +902,9 @@ def morph(model, frames: list, res_a: float, anchor: int = 0, w_elastic: float =
             level = mr.MapLevel(v, apix, origin, lres, x, dev)
             h["map_level_s"] = round(h.get("map_level_s", 0.0) + time.perf_counter() - t_l, 2)
             if w is None or (src < 0 and map_weight is None):
-                grid = tuple(weight_grid or mr.WEIGHT_GRID) if last is None else tuple(last * q for q in mr.NEAR)
+                grid, window = (tuple(weight_grid or mr.WEIGHT_GRID), None) if last is None else mr._near_grid(last)
                 stage(f, f"map weight: {len(grid)} trials at {lres:.1f} A")
-                last, tr = mr._pick_weight(energy, x, level, grid, t_map, trial_iters, None, None)
+                last, tr = mr._pick_weight(energy, x, level, grid, t_map, trial_iters, None, None, window=window)
                 h.setdefault("trials", []).append(dict(res=round(lres, 2), weight=last, trials=tr))
                 if k == len(levels) - 1:
                     w = last
@@ -1461,7 +1461,11 @@ def write_models_pdb(path: str, models: list):
         for mi, m in enumerate(models):
             write_pdb(tmp, m)
             with open(tmp, encoding="utf-8") as g:
-                body = [ln for ln in g if not ln.startswith("END")]
+                lines = [ln for ln in g if not ln.startswith("END")]
+            head = ("REMARK", "SSBOND", "LINK  ")       # (the file's records: once, before the first model)
+            if mi == 0:
+                f.write("".join(ln for ln in lines if ln.startswith(head)))
+            body = [ln for ln in lines if not ln.startswith(head)]
             f.write(f"MODEL     {mi + 1:4d}\n" + "".join(body) + "ENDMDL\n")
         f.write("END\n")
     if os.path.exists(tmp):
@@ -1635,9 +1639,9 @@ class ModelMorphSettings:
                                     # their halves agree) of the modes the frames move along (moved_modes), for bins
                                     # the coarsest bin's FSC resolution
     elastic_weight: float = 1.0     # weight of the elastic network (0: none; larger: the model bends less). On the
-                                    # synthetic rigid hinge 0 - 10 gave the same angles; 10 bent the static part least
-                                    # (6 A noisy: rmsd 0.81 vs 1.04 A at 0), a stiff model there by construction: real
-                                    # motions bend more, so 1 stays
+                                    # simulated 15 deg hinge (scripts/modelmorph_eval.py maps, 6 A, no noise, from the
+                                    # unturned model) 0 - 10 recovered 14.79 - 12.78 deg: a stiffer network lags;
+                                    # docs/wiki/modelmorph.md
     elastic_to: str = "fit"         # the network's distances: "fit" (the frame's rigid-body fit: bodies keep their
                                     # shape; with the rigid stage off or undone in a frame, the frame's start - a fit as
                                     # one body changes no distance - so "previous"), "start" (the input model) or

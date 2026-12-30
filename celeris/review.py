@@ -27,6 +27,9 @@ half-set record) - CHECKS lists each one's marker, tests/test_review_gate.py pin
     start_disagree                jobs.start_check_warning: the class route and the particle route gave other maps
     duplicates                    jobs.duplicates_warning: many particles were duplicates
     small_selection               autoselect.small_selection_message: an automatic selection kept few particles
+    pad1_references               refinecore.pad1_summary (summary `padding` pad 1): this job's references were made
+                                  without padding (pad 2 did not fit the GPU, or the pad setting); its half-set record
+                                  is capped at unknown (validation.pad1_reasons) and the resolution can be overstated
 
 Marked as checked (the page's "Mark as checked", accept() / use_anyway()): job param `review_accepted` {codes, t};
 audit review.accepted. The badge goes; it covers the reasons it was given for: a reason that appears later flags the
@@ -34,7 +37,7 @@ result again. A run of the job again clears it (Project.set_status running).
 
 Gate (hold(); only when the project's gate is on): a queued job whose inputs have finished is held while an input is
 flagged and not marked as checked - scheduler.next_job and api._drive skip it and its summary's `review_hold` says why
-(note_hold). Off by default (project_gate); with it on, a job's own param review_gate false lets that job run
+(note_hold). The rule is held_back(), which the Live session's nodes follow for what they take (livebranch._source). Off by default (project_gate); with it on, a job's own param review_gate false lets that job run
 (override, audit review.overridden). A held job is never failed, changed or cancelled; nothing about the flagged result
 changes."""
 from __future__ import annotations
@@ -66,6 +69,7 @@ CHECKS = {
                        re.compile(rf"correlation {_N} after alignment")),
     "duplicates": ("particles were duplicates (centres <",
                    re.compile(rf"{_I} of {_I} particles were duplicates \(centres < (\d+) A apart\)")),
+    "partial_classes": ("when it stopped before finishing: check them", None),     # (lastiter.partial_warning)
     "small_selection": (" % of the classified particles (",
                         re.compile(rf"the (automatic selection|selection by the .+?) keeps {_N} % of the classified "
                                    rf"particles \({_I} of {_I}\)")),
@@ -74,6 +78,7 @@ _ABOUT = re.compile(r"^(class \d+|model \d+): ", re.I)
 _WORST = re.compile(rf"{_N} A along the worst(?: direction)? vs {_N} A along the best")
 _CC = re.compile(rf"particle-weighted cc {_N}")
 _POOR = re.compile(r"(\d+) % of the particles are in classes that no projection matches")
+_CLASS = re.compile(r"class (\d+) matches no projection of the map \(cc (-?[\d.]+)")
 
 
 def _first_sentence(s: str) -> str:
@@ -104,10 +109,12 @@ def _sentence(code: str, w: str, pre: str) -> str:
                 "mask correlates the half maps by itself, so the map may be wrong or its resolution overstated: check "
                 "it against the 2D class averages or a known structure, or refine with a softer, larger mask.")
     if code == "class_check":
-        cc, poor = _CC.search(w), _POOR.search(w)
+        cc, poor, one = _CC.search(w), _POOR.search(w), _CLASS.search(w)
         what = "; ".join(x for x in (f"particle-weighted cc {cc.group(1)}" if cc else "",
                                      f"{poor.group(1)} % of the particles in classes no projection matches" if poor
-                                     else "") if x)
+                                     else "",
+                                     f"class {one.group(1)} matches no projection, cc {one.group(2)}" if one else "")
+                         if x)
         return (f"{pre}The map's projections match the 2D classes poorly" + (f" ({what})" if what else "") + ", so the "
                 "map may be wrong: choose the 2D classes again (centred views of the whole particle, every view) or "
                 "start InitialModel from the particles.")
@@ -123,6 +130,9 @@ def _sentence(code: str, w: str, pre: str) -> str:
         return (f"{pre}{m.group(1)} of {m.group(2)} particles were duplicates (centres closer than {m.group(3)} Å), so "
                 "the picks may be too dense and the resolution can look fine on a wrong map: pick again with a larger "
                 "diameter or spacing, or check the map against a known one.")
+    if code == "partial_classes":
+        return (f"{pre}These classes are a stopped Class2D's last iteration, not its finished result: check them, or "
+                "classify these particles again.")
     if code == "small_selection" and m:
         who = "The selection by the automatic rule" if m.group(1) == "automatic selection" else f"The {m.group(1)}"
         return (f"{pre}{who} keeps {m.group(2)} % of the classified particles ({m.group(3)} of {m.group(4)}), so "
@@ -159,6 +169,36 @@ def decoy_classes(job_type: str, summary: dict) -> set:
 DECOY_SKIP = ("mask_correlates",)       # the checks that are no reason for a decoy class (decoy_classes)
 
 
+PAD1 = "pad1_references"
+
+
+def pad1_reason(summary: dict) -> dict | None:
+    """The review reason of a job that refined without padding (its own summary `padding` pad 1, refinecore.pad1_summary;
+    a record carried from a parent does not count: the text is about this job's references), else None."""
+    pad = summary.get("padding") if isinstance(summary, dict) else None
+    if not isinstance(pad, dict) or pad.get("pad") != 1:
+        return None
+    # (the six unattended Live sessions of the RC panel's three hard entries all ended at pad 1 with the record
+    # "unknown: pad-1 references" and no review reason; two of them reported 2.9 A maps 13 A from the model -
+    # records/benchmarks/e2-unattended-panel-rc.md; whether pad 1 caused the wrong maps was not tested)
+    if pad.get("how") == "given":
+        text = ("The references were computed without padding because the pad setting asked for it, so the half maps "
+                "can share content and the resolution may be overestimated: set pad to 0 (automatic) or 2 and refine "
+                "again.")
+    else:
+        box = f" {pad['box']} px" if pad.get("box") else ""
+        gb = f" ({pad['gpu_gb']:g} GB)" if pad.get("gpu_gb") else ""
+        text = (f"The references were computed without padding because padding the{box} box would not fit in GPU "
+                f"memory{gb}, "
+                "so the half maps can share content and the resolution may be overestimated: refine with a coarser "
+                "max_res_a (a smaller working box), particles extracted at a coarser pixel size, or a GPU with more "
+                "memory.")
+    from . import validation as vl
+    detail = next((w for w in summary.get("warnings") or () if str(w).startswith("Refined without padding")),
+                  vl.PAD1_TEXT)
+    return dict(code=PAD1, text=text, detail=str(detail))
+
+
 def reasons(job_type: str, summary: dict) -> list[dict]:
     """The review reasons of a job's summary: [] when no check tripped (or the type is not reviewed). A HeteroRefine
     decoy class's mask_correlates warning is left out (decoy_classes, DECOY_SKIP): it stays among the job's warnings."""
@@ -187,6 +227,9 @@ def reasons(job_type: str, summary: dict) -> list[dict]:
             out.append(dict(code=code, text=_sentence(code, w, pre), detail=w, **({"about": pre[:-2]} if pre else {})))
             seen.add(w)
             break
+    p1 = pad1_reason(summary)
+    if p1 is not None:
+        out.append(p1)
     return out
 
 
@@ -275,24 +318,89 @@ def job_gate(job) -> bool:
     return (job.params or {}).get("review_gate", True) is not False
 
 
+def result_key(job, summary: dict) -> str:
+    """A result as review sees it: the job, and for a continuous refinement (Live) its best round - a later round is
+    a new result, flagged or not on its own."""
+    rnd = ((summary or {}).get("live") or {}).get("best_round")
+    return f"{job.id}:{rnd}" if rnd else str(job.id)
+
+
+def reason_codes(rs) -> list:
+    """The codes of review reasons as a mark as checked records them (code:about)."""
+    return sorted({f"{r.get('code')}:{r.get('about', '')}" for r in rs or ()})
+
+
+def _run_of(job, key: str):
+    """The run a result is of: a finished result's run (run_started - a run of the job again is a new result, as Mark
+    as checked is cleared by one); None for a continuous refinement's round (its key names the round, which a restart
+    after a GPU yield keeps)."""
+    return None if ":" in str(key) else (job.params or {}).get("run_started")
+
+
+def continue_record(job, rs, key: str) -> dict:
+    """What the Live session records when it goes on with a flagged result (live.json review.continued[key]): the
+    reasons it went on with and the run they were of."""
+    return dict(codes=reason_codes(rs), run=_run_of(job, key))
+
+
+def went_on_with(job, rs, rec, key: str) -> bool:
+    """Whether a continue record (continue_record) covers this result now: the same run and no reason come since."""
+    return isinstance(rec, dict) and rec.get("run") == _run_of(job, key) and \
+        set(reason_codes(rs)) <= set(rec.get("codes") or ())
+
+
+def current_reasons(project, job, summary: dict | None = None) -> list:
+    """A result's review reasons now: a finished job's as stored on it, a running one's from its summary."""
+    s = project.summary_of(job) if summary is None else summary
+    if job.status == "finished":
+        return list((s.get("review") or {}).get("reasons") or ())
+    return reasons(job.type, s)
+
+
+def held_back(project, job, summary: dict | None = None, continued: dict | None = None) -> list:
+    """The review reasons for which nothing may be made from this result while the project's gate is on, [] when none:
+    the one rule for a queued job's inputs (hold) and for what the Live session's nodes take (livebranch._source). A
+    finished result of REVIEW_TYPES flagged and not marked as checked; a continuous refinement's best round while the
+    job runs, or holds that round queued again / stopped (GPU yielding), from the warnings its rounds wrote.
+    continued: {result_key: continue_record} the Live session went on with (its continue, live.json
+    review.continued): such a result holds nothing back unless a reason has come since or the job has run again (a new
+    reason or run needs review again, as with Mark as checked)."""
+    if job.type not in REVIEW_TYPES:
+        return []
+    s = project.summary_of(job) if summary is None else summary
+    if job.status == "finished":
+        if not needs_review(project, job, s):
+            return []
+        rs = list((s.get("review") or {}).get("reasons") or []) or [dict(code="flagged", text="a check flagged it")]
+    elif job.status in ("running", "queued", "waiting", "cancelled") and (s.get("live") or {}).get("best_round"):
+        rs = reasons(job.type, s)
+    else:
+        return []
+    k = result_key(job, s)
+    if rs and isinstance(continued, dict) and went_on_with(job, rs, continued.get(k), k):
+        return []
+    return rs
+
+
 def hold(project, job, gate: bool | None = None) -> dict | None:
-    """{text, jobs: [ids]} when the queued job must wait for review of an input, else None (gate off for the project
-    - the default - or the job, or every input checked / not flagged). gate: the project's gate as read once for a whole
-    pass of the queue (None: read here)."""
+    """{text, jobs: [ids]} when the queued job must wait for review of an input (held_back), else None (gate off for
+    the project - the default - or the job, or every input checked / not flagged). gate: the project's gate as read
+    once for a whole pass of the queue (None: read here)."""
     if not job_gate(job) or not (project_gate(project) if gate is None else gate):
         return None
-    flagged = []
+    flagged, rs = [], []
     for i in job.inputs:
         try:
             src = project.job(int(i))
         except (KeyError, ValueError, LookupError):
             continue
-        if src.type in REVIEW_TYPES and needs_review(project, src):
+        why = held_back(project, src)
+        if why:
             flagged.append(src)
+            rs = rs or why
     if not flagged:
         return None
     first = flagged[0]
-    rs = (project.summary_of(first).get("review") or {}).get("reasons") or []
     names = " and ".join(j.name for j in flagged)
     text = (f"Held until you review {names}: " + (rs[0]["text"].rstrip(".") if rs else "a check flagged it")
             + (f" (and {len(rs) - 1} more)" if len(rs) > 1 else "")
@@ -354,10 +462,16 @@ def override(project, job, on: bool = False, note: str = "") -> dict:
 def set_gate(project, on: bool) -> bool:
     """The project's review gate on (jobs made from a flagged result wait until it is marked as checked) or off (the
     default: flags are warnings). Written to project.json review_gate; recorded (audit review.gate_changed)."""
+    import os
+    from contextlib import nullcontext
     from . import audit
     from .scratch import _write_project_json
-    was = project_gate(project)
-    _write_project_json(project.root, lambda d: d.update(review_gate=bool(on)))
+    from .livesession import _locked, path as live_path
+    # (under the Live session's lock when there is one: a node's round is made under it after its last look at the
+    # gate, livebranch._review_recheck - the switch comes before that look or after the round, never between)
+    with _locked(project) if os.path.exists(live_path(project)) else nullcontext():
+        was = project_gate(project)
+        _write_project_json(project.root, lambda d: d.update(review_gate=bool(on)))
     if was != bool(on):
         audit.record(project, "review.gate_changed", None, gate="on" if on else "off")
     return bool(on)

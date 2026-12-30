@@ -22,6 +22,49 @@
     if (!el.getAttribute('aria-label') && !el.getAttribute('aria-labelledby')) el.setAttribute('aria-label', name);
     el.querySelectorAll('canvas').forEach(c => c.setAttribute('aria-hidden', 'true'));
   }
+  // Figures whose div left the page: Plotly keeps a window resize handler per responsive figure until the figure is
+  // purged, so a div replaced by innerHTML (a page switch, a running 3D job's side plots made again at every update:
+  // three to five a step) stayed in memory with its data, and a scattergl figure with its WebGL context. Every div a
+  // figure is drawn into is remembered; sweep() purges those no longer in the document - seen out of it twice,
+  // SWEEP_MS apart, so a div held out of the page for a moment keeps its figure. It runs every SWEEP_MS while any
+  // figure is remembered (a few elements looked at), from the first figure drawn.
+  // the WebGL contexts a figure's regl instances hold (Plotly: _fullLayout._glcanvas, a selection whose data carry
+  // .regl once the canvas has a context); never a context made here
+  function heldContexts(gd) {
+    const out = [];
+    try {
+      const sel = gd && gd._fullLayout && gd._fullLayout._glcanvas, data = sel && typeof sel.data === 'function' ? sel.data() : [];
+      for (const d of data || []) { const g = d && d.regl && d.regl._gl; if (g && !out.includes(g)) out.push(g); }
+    } catch (e) { /* no GL layers */ }
+    // a 3D scene's (scatter3d, surface: _fullLayout[scene]._scene.glplot.gl): purge disposes the scene and keeps its
+    // context - one left on a canvas off the page at every visit of a page with a 3D figure
+    try {
+      const fl = gd && gd._fullLayout, ids = (fl && fl._subplots && fl._subplots.gl3d) || [];
+      for (const id of ids) { const sc = fl[id] && fl[id]._scene, g = sc && sc.glplot && sc.glplot.gl; if (g && !out.includes(g)) out.push(g); }
+    } catch (e) { /* no 3D scene */ }
+    return out;
+  }
+  const DRAWN = new Set(), SWEEP_MS = 2000;
+  let sweepT = 0;
+  function sweep(now = Date.now()) {
+    sweepT = 0;
+    let again = false, n = 0;
+    for (const el of DRAWN) {
+      if (el.isConnected) { el._cfGone = 0; continue; }
+      if (!el._cfGone) { el._cfGone = now; again = true; }
+      else if (now - el._cfGone >= SWEEP_MS) { DRAWN.delete(el); el._cfGone = 0; release(el); n++; }
+      else again = true;
+    }
+    // (while any figure is remembered: a div can leave the page with no figure drawn after it and no page change
+    // the dashboard sees - a tab's pane replaced - and stayed until the next of either)
+    if (again || DRAWN.size) sweepSoon();
+    return n;
+  }
+  function sweepSoon() {
+    if (sweepT) return;
+    sweepT = setTimeout(sweep, SWEEP_MS + 50);
+    if (sweepT && sweepT.unref) sweepT.unref();      // (node, the tests: a waiting sweep keeps no process running)
+  }
   function followWidth(P) {
     if (!P || P._celerisFollow || typeof ResizeObserver !== 'function') return P;
     P._celerisFollow = true;
@@ -40,6 +83,7 @@
         const lay = rest.length >= 2 ? rest[1] : (obj ? obj.layout : null);
         const out = f.call(this, gd, ...rest);
         const el = typeof gd === 'string' ? document.getElementById(gd) : gd;
+        if (el && typeof el === 'object') { DRAWN.add(el); el._cfGone = 0; sweepSoon(); }
         if (el && cfg && cfg.responsive && !el._cfWatched) { el._cfWatched = true; ro.observe(el); }
         // a responsive plot draws into a container of height 100 %: a div whose height comes from its content (a grid
         // cell, a card with a min-height) then took its min-height and cut the figure's foot (the micrograph panel's
@@ -59,8 +103,16 @@
       };
     }
     P._celerisRelease = gd => {
+      DRAWN.delete(gd);
       clearTimeout(gd._cfT); ro.unobserve(gd); gd._cfWatched = false;
+      // (a scattergl figure's WebGL contexts: purge frees their objects and keeps the contexts until the garbage
+      // collector finds the canvases - a browser holds about 16, the 3D view's among them)
+      // Only the contexts Plotly holds (heldContexts): asking a canvas for one makes it where there is none - the
+      // pick canvas of a scattergl figure has none - and a context made at the browser's limit takes a shown 3D
+      // view's away
+      const gls = heldContexts(gd);
       try { P.purge(gd); } catch (e) { /* nothing drawn */ }
+      for (const g of gls) { try { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { /* gone */ } }
       gd.style.minHeight = '';
     };
     return P;
@@ -102,12 +154,15 @@
     if (l.x[0] === 0 && l.x[1] === 1 && l.y[0] === l.y[1] && l.y[0] != null) return 'y';
     return null;
   }
-  // a number as read in a hover box: whole numbers with thousands separators, others with four figures
+  // a number as read in a hover box: whole numbers with thousands separators, others with four figures. (One formatter
+  // for the page: toLocaleString per point made a formatter each time - 5.5 us against 0.19 us; a Modes3D page's
+  // heatmaps froze the page 3.3 s at every visit)
+  const WHOLE = new Intl.NumberFormat('en-US', {maximumFractionDigits: 0});
   function num(v) {
     if (v == null || !isFinite(v)) return 'not measured';
     const a = Math.abs(v);
     if (a >= 1e7 || (a > 0 && a < 1e-4)) return v.toExponential(3).replace(/\.?0+e/, 'e').replace('e+', 'e');
-    if (a >= 1000 || Number.isInteger(v)) return Math.round(v).toLocaleString('en-US');
+    if (a >= 1000 || Number.isInteger(v)) return WHOLE.format(Math.round(v));
     return String(+v.toPrecision(4));
   }
   // an axis for hover: its name and unit from its label ("resolution (Å)"), and how a position reads on it. An axis of
@@ -579,5 +634,5 @@
   // saved picture has every mark, so the pages show that one (python -m celeris.redraw draws some of them again)
   const OLDMARKS = /(^|_)(latent|variance|multibody|gain_estimate|overlay|check|baited\w*|picks(_.*)?)$/;
   const lacksMarks = (spec, path) => !(spec.version >= 2) && OLDMARKS.test(String(path).split('/').pop().replace(/^j\d+_/, '').replace(/(\.plot\.json|\.png)$/, ''));
-  window.CelerisPlots = {render, build, plotly, split, board, release, limitOf, lacksMarks, words};
+  window.CelerisPlots = {render, build, plotly, split, board, release, sweep, sweepSoon, heldContexts, drawn: () => DRAWN.size, limitOf, lacksMarks, words};
 })();

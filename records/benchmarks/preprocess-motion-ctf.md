@@ -1,7 +1,5 @@
 # Movie motion correction and per-micrograph CTF against cryoSPARC, RELION 5 and CTFFIND (EMPIAR-10025, EMPIAR-10204)
 
-> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
-
 This page holds the measurements behind two rows of the capability chart, "Motion correction (local, dose-weighted)"
 and "CTF estimation". It collects the values itself (no data file): the comparison of Celeris MotionCtf with
 cryoSPARC on EMPIAR-10025 (sections 1-3), the β-galactosidase chain from movies against RELION 5 (section 4) and a
@@ -100,6 +98,25 @@ job started from the MotionCtf values, so the reference leans towards them by up
 
 Agreement with the particle reference is on par; the Celeris fits are about twice as precise on the even / odd sums.
 
+## 6. Repeat of sections 2 and 3 at the 0.4.4 release candidate (commit bd66951354)
+
+Sections 2 and 3 were run again with the same scripts, data and cryoSPARC reference (its Patch CTF
+fits, micrographs and refinement reused). MotionCtf's gain check found that no orientation of the entry's gain reference describes the
+movies' fixed pattern, and the gain was not applied in any Celeris arm (on these movies the reference adds fixed
+pattern: record gain-vs-relion). Section 3: one MotionCtf job on the 20 movies (bin 2, dose as cryoSPARC's import),
+timed on the process boundary on an idle RTX PRO 4000 Blackwell (load 0.55 at the start). Section 2: half-map FSC
+0.143 of the 10,000 cryoSPARC-refined particles reconstructed at cryoSPARC's poses (D7, box 208 at 1.4162 Å/px).
+
+| Quantity | Result |
+|---|---|
+| Micrographs matched by name | 20 |
+| Mean defocus, Celeris - cryoSPARC, per micrograph | median +1 Å, median absolute 10 Å, largest 28 Å |
+| Astigmatism | median 186 Å (Celeris) vs 192 Å (cryoSPARC); median absolute difference 16 Å |
+| MotionCtf time, 20 movies | 77.3 s (idle RTX PRO 4000 Blackwell) |
+| Reconstruction from cryoSPARC's micrographs | 3.47 Å (3.465) |
+| Celeris whole-frame, as extracted / registered | 3.59 Å (3.592) / 3.55 Å (3.549) |
+| Celeris patch 5 x 5, as extracted / registered | 3.83 Å (3.825) / 3.31 Å |
+
 ## Reading for the capability chart
 
 - Motion correction, graded "match" against cryoSPARC and RELION 5: on EMPIAR-10025 the reconstruction from Celeris
@@ -118,4 +135,27 @@ Agreement with the particle reference is on par; the Celeris fits are about twic
   was not repeated on current code.
 - The cryoSPARC version of the section 1-2 reference is not recorded.
 - Defocus agreement with cryoSPARC says the two estimators agree, not which is closer to the truth; per-tilt CTF on
-  simulated tilt series with known defocus is in [tomo-ctf-align](tomo-ctf-align.md).
+  simulated tilt series with known defocus is in [tomo-ctf-align-2026-12](tomo-ctf-align-2026-12.md).
+
+## 7. Repeat of sections 2, 3 and 5 at 1cfcef747 (0.4.4; records/data/preprocess-motion-ctf-044.json)
+
+Campaign row 39, cluster job 96957, RTX A5000 GPUs of a cluster node shared with other jobs (no timing is read from this
+run; the section-3 time above stays the idle measurement). Sections 2 and 3: same scripts, data and cryoSPARC
+reference as section 6. Section 5: the chain from movies run again at this commit (MotionCtf, picking, Class2D,
+InitialModel, Refine3D, CtfRefine; the reference is the new CtfRefine job's per-micrograph median particle defocus, 24
+micrographs, 5,338 particles, median move from MotionCtf 23 Å); arms Celeris on the dose-weighted micrographs, MotionCtf's
+own fit and CTFFIND 4.1.14 (box 512, 30-5 Å, step 500 Å). CTFFIND 5.0.2 was not run here; its section-5 values belong to
+the earlier run with that run's micrographs and reference.
+
+| Quantity | Result |
+|---|---|
+| Section 3: mean defocus, Celeris - cryoSPARC (20 micrographs) | median +1 Å, median absolute 10 Å, largest 28 Å (unchanged) |
+| Section 3: astigmatism | 186 Å vs 192 Å; median absolute difference 16 Å (unchanged) |
+| Section 2: cryoSPARC's micrographs / whole frame / whole frame registered / patch 5 x 5 / patch registered | 3.47 / 3.59 / 3.55 / 3.83 / 3.31 Å (unchanged) |
+| Section 5: median \|arm - reference\| / 90th percentile, Celeris (dose-weighted) | 18 / 30 Å (section 5: 19 / 33) |
+| Section 5: MotionCtf's own fit | 23 / 29 Å (23 / 27) |
+| Section 5: CTFFIND 4.1.14 | 20 / 37 Å (22 / 38) |
+| Section 5: even / odd precision \|even - odd\| / √2, median: Celeris / CTFFIND 4.1.14 | 10 / 15 Å (7 / 16) |
+
+No fit of either program was more than 300 Å from the reference. Celeris's fits are about 1.5 times as repeatable as
+CTFFIND 4's on the even / odd sums in this run (twice in section 5).

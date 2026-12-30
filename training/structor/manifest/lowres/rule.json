@@ -1,0 +1,99 @@
+{
+ "description": "How manifest/lowres/split.json was made: training/structor/fetch.py list --res_lo 4.4 --res_hi 8.0 --quality, then lowres --shipped manifest/split_ext.json --n_test 30 --n_val 15 --min_incl 0.4 (run 2026-12-19). A low-resolution extension of Structor's training data, for arms trained later; the shipped weights never saw these maps. The EMDB search and the RCSB cluster file change, so split.json is the record.",
+ "source": {
+  "entries": "EMDB search API, one query per release year 2014-2026: singleParticle, resolution 4.4-8.0 A, fitted_pdbs present, with the validation fields (average_qscore, overall_atom_inclusion, average_ccc, map_model_resolution_fsc_0143, modelling_refinement_protocol); 2,675 rows",
+  "clusters": "RCSB clusters-by-entity-30.txt"
+ },
+ "filters": [
+  "exactly one fitted PDB entry",
+  "map size at most 250,000 kB",
+  "resolution in (4.5, 8.0] A (the shipped lists end at 4.5 A inclusive)",
+  "the PDB entry has an entity in the RCSB 30 % clusters",
+  "not in any shipped list (manifest/split_ext.json)",
+  "EMDB atom inclusion reported and at least 0.4 (model atoms inside the author's contour; 97 % of entries report it)",
+  "after download: model-map correlation cc >= 0.5 (fetch.py check) and the preprocessing fit gate (mean density at C-alphas >= 0.25)"
+ ],
+ "bins_A": [
+  [
+   4.5,
+   5.5
+  ],
+  [
+   5.5,
+   6.5
+  ],
+  [
+   6.5,
+   8.0
+  ]
+ ],
+ "selection": {
+  "shuffle": "random.Random(0)",
+  "test": {
+   "released": "from 2025-06-01",
+   "per_bin": 10,
+   "excludes": "every 30 % cluster of every shipped list (train, train_ext, val, test); one entry per cluster"
+  },
+  "val": {
+   "released": "2024",
+   "per_bin": 5,
+   "excludes": "the clusters of the shipped lists and of the low-resolution test; one entry per cluster"
+  },
+  "train": {
+   "released": "before 2024-01-01",
+   "excludes": "clusters of the shipped val and test and of the low-resolution val and test",
+   "cap": "at most 3 entries per cluster within this list (shipped training entries are not counted)",
+   "order": "resolution bins round robin"
+  }
+ },
+ "counts": {
+  "train": {
+   "4.5-5.5": 262,
+   "5.5-6.5": 136,
+   "6.5-8.0": 145
+  },
+  "val": {
+   "4.5-5.5": 5,
+   "5.5-6.5": 4,
+   "6.5-8.0": 5
+  },
+  "test": {
+   "4.5-5.5": 10,
+   "5.5-6.5": 10,
+   "6.5-8.0": 10
+  }
+ },
+ "totals": {
+  "train": 543,
+  "val": 14,
+  "test": 30
+ },
+ "pool_before_clusters_and_dates": {
+  "4.5-5.5": {
+   "found": 1034,
+   "map<=250MB": 751,
+   "pre2024": 520,
+   "2024": 72,
+   "from_2025-06": 112
+  },
+  "5.5-6.5": {
+   "found": 530,
+   "map<=250MB": 387,
+   "pre2024": 281,
+   "2024": 37,
+   "from_2025-06": 50
+  },
+  "6.5-8.0": {
+   "found": 596,
+   "map<=250MB": 446,
+   "pre2024": 345,
+   "2024": 34,
+   "from_2025-06": 53
+  }
+ },
+ "sealed": {
+  "test_sha256": "a28693fcdd03c292cadd669bf6745d9f39c29d0487ea3b58a6630953472736a8",
+  "val_sha256": "ed29ea0b721ed0e8c5800d2b6f37a83108c9cbf0e01219049bcac60f170f0acb",
+  "note": "test_sealed.json and val_sealed.json are never used to choose a checkpoint, threshold, augmentation or arm; only the final comparison reads test_sealed.json, once per arm. val_sealed.json picks checkpoints."
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "record": "live-13508-model-gate56",
+ "commit": "c569a561f1ea0bddb732558b8fc941846ebf29b5",
+ "date": "2026-12-28",
+ "what": "M11 / Fig. 1a model leg at gate56 (c569a561f: RefineModel job defaults adp_shells flat, adp_neighbour 0): RefineModel at its defaults on the same ImportMap (the 44a067e5b Live session's final Refine3D map, sym O) and Structor (mouse FTH1 x 24, O) jobs as the 44a067e5b leg of record live-13508-044 (the leg's project copied); C-alpha r.m.s.d. of the refined 24-mer to the PDB 7A4M assembly after one superposition and phenix.molprobity 1.21.2 (keep_hydrogens=False), the leg's own functions (live13508_post.py)",
+ "hardware": "cluster job 97583 (agent:g56b_calib_m11), one NVIDIA RTX A5000",
+ "settings_changed_vs_44a067e5b": {
+  "adp_neighbour": [
+   30.0,
+   0.0
+  ],
+  "adp_shells": [
+   "fsc",
+   "flat"
+  ]
+ },
+ "refinemodel_seconds": 195.3,
+ "model_leg": {
+  "ca_rmsd_to_7a4m_a": 0.227,
+  "ca_pairs": 4126,
+  "sequence_identity": 1.0,
+  "refinemodel_cc_mask": 0.86,
+  "refinemodel_q_score": 0.851,
+  "molprobity_score": 0.58,
+  "clashscore": 0.21,
+  "ramachandran_favoured_pct": 98.6,
+  "ramachandran_outliers_pct": 0.48,
+  "rotamer_outliers_pct": 0.0
+ },
+ "not_in_this_record": "the Live run, InitialModel, Refine3D and FitModel numbers: record live-13508-044 (44a067e5b)"
+}

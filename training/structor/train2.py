@@ -269,6 +269,35 @@ def attach_snr(maps, dirs):
     return out
 
 
+def graph_sampler(maps, whole_share, lowres_ids, lowres_share=None, excluded=()):
+    """Shares are fractions of all steps. None preserves the original ordering and random stream."""
+    names = {c["name"] for c in maps}
+    overlap = names.intersection(excluded)
+    if overlap:
+        raise ValueError(f"graph caches overlap detector or held-out entries: {sorted(overlap)[:5]}")
+    whole = [c for c in maps if c["whole"]]
+    prep = [c for c in maps if not c["whole"]]
+    missing = lowres_ids - {c["name"] for c in prep}
+    if missing:
+        raise ValueError(f"missing {len(missing)} low-resolution graph caches after filtering: {sorted(missing)[:5]}")
+    coarse = [c for c in prep if c["name"] in lowres_ids]
+    if lowres_share is not None:
+        prep = [c for c in prep if c["name"] not in lowres_ids]
+    share = 0.0 if lowres_share is None else lowres_share
+    if not (0 <= whole_share <= 1 and 0 <= share <= 1 and whole_share + share <= 1):
+        raise ValueError("whole and low-resolution shares must be nonnegative and sum to at most one")
+    if (whole_share and not whole) or (share and not coarse) or (whole_share + share < 1 and not prep):
+        raise ValueError("requested graph share has an empty pool")
+    print(f"{len(whole)} whole maps, {len(prep)} prep crops, {len(coarse)} low-resolution maps, "
+          f"whole share {whole_share}, low-resolution share {lowres_share} (None = mixed in prep)", flush=True)
+
+    def sample(rng):
+        draw = rng.random()
+        pool = whole if draw < whole_share else coarse if draw < whole_share + share else prep
+        return pool[rng.integers(len(pool))]
+    return sample
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("train")
@@ -289,6 +318,8 @@ def main():
     ap.add_argument("--env", action="store_true", help="experiment (not used for structor-w2): N / CA / C / CB "
                     "pair-distance edge features")
     ap.add_argument("--whole_share", type=float, default=0.35, help="share of steps on whole-map training caches")
+    ap.add_argument("--arm_split", help="arm split.json for checking detector exclusions and lowres_s2 coverage")
+    ap.add_argument("--lowres_share", type=float, help="explicit fraction of all steps on lowres_s2 (default mixed)")
     ap.add_argument("--passes", type=int, default=2)
     ap.add_argument("--layers", type=int, default=3)
     ap.add_argument("--every", type=int, default=500)
@@ -323,12 +354,18 @@ def main():
     elif a.snr_channel:
         raise SystemExit("--snr_channel needs --snr")
     print(f"{len(tr)} train maps, {len(va)} val maps loaded in {time.time() - t0:.0f} s", flush=True)
-    whole = [c for c in tr if c["whole"]]
-    prep = [c for c in tr if not c["whole"]]
-    if (a.whole_share > 0 and not whole) or (a.whole_share < 1 and not prep):
-        raise SystemExit(f"{len(whole)} whole-map / {len(prep)} prep-crop training maps: share {a.whole_share} "
-                         "cannot be met")
-    print(f"{len(whole)} whole-map and {len(prep)} prep-crop training maps; whole-map share {a.whole_share}", flush=True)
+    reserved = set()
+    excluded = {c["name"] for c in va}
+    if a.arm_split:
+        with open(a.arm_split) as f:
+            split = json.load(f)
+        reserved = {e["emdb"] for e in split["lowres_s2"]}
+        excluded.update(e["emdb"] for k in ("train", "lowres_det", "ext_det", "val", "test") for e in split.get(k, []))
+        if not reserved <= {e["emdb"] for e in split["train_ext"]}:
+            raise ValueError("lowres_s2 incomplete in train_ext, regenerate the arm data in a fresh directory")
+    elif a.lowres_share is not None:
+        ap.error("--lowres_share requires --arm_split")
+    sample = graph_sampler(tr, a.whole_share, reserved, a.lowres_share, excluded)
     nfeat = tr[0]["feat"].shape[1]
     model = G.Stage2(d=a.d, layers=a.layers, dens=a.dens, feat=a.feat, passes=a.passes, nfeat=nfeat, edens=a.edens,
                      ipa=a.ipa, snr=a.snr_channel, env=a.env).to(dev)
@@ -340,7 +377,7 @@ def main():
     agg = []
     for step in range(1, a.steps + 1):
         model.train()
-        c = whole[rng.integers(len(whole))] if rng.random() < a.whole_share else prep[rng.integers(len(prep))]
+        c = sample(rng)
         sel, core = crop(c, rng)
         outs = run(model, c, sel, dev)
         loss, st = loss_fn(c, sel, torch.as_tensor(core, device=dev), outs, dev)
@@ -362,8 +399,17 @@ def main():
                     sel = np.arange(len(cv["ca"]))
                     if len(sel) == 0:
                         continue
-                    o = run(model, cv, sel, dev)
-                    vs.append(loss_fn(cv, sel, torch.ones(len(sel), dtype=torch.bool, device=dev), o, dev)[1])
+                    try:
+                        o = run(model, cv, sel, dev)
+                        vs.append(loss_fn(cv, sel, torch.ones(len(sel), dtype=torch.bool, device=dev), o, dev)[1])
+                    except torch.OutOfMemoryError:     # a map with very many candidates: one fixed crop of it instead
+                        o = None
+                        torch.cuda.empty_cache()
+                        sel, core = crop(cv, np.random.default_rng(0))
+                        print("validation map", cv["name"], "does not fit the card whole:", len(sel), "of", len(cv["ca"]),
+                              "candidates, one fixed crop", flush=True)
+                        o = run(model, cv, sel, dev)
+                        vs.append(loss_fn(cv, sel, torch.as_tensor(core, device=dev), o, dev)[1])
             last = f"{a.passes - 1}"
             vl = float(np.mean([sum(W[q] * v[q + last] for q in W) for v in vs]))
             row = dict(step=step, min=round((time.time() - t0) / 60, 1), val=vl,

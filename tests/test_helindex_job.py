@@ -96,7 +96,7 @@ def hi(P):
     so each runs alone too (-k)."""
     prj = P["prj"]
     j = jobs.new_job(prj, "HelicalIndex", {"map": P["rh"].id, "segments": P["fc2"].id},
-                     dict(axis="z", azimuths=24, cn_max=4))
+                     dict(axis="z", azimuths=24, point_group="C3"))
     assert "helix" not in jobinputs.holds(prj, j)
     s = jobs.registry()["HelicalIndex"].run(prj, j, log=lambda *a: None)
     P["hi"] = prj.job(j.id)
@@ -120,7 +120,7 @@ def test_index_a_map_and_segments(P, hi):
 def test_map_axis_found(P):
     """The default axis "auto" (the density's principal axis put on z) on the phantom: the truth ranks as with "z"."""
     prj = P["prj"]
-    j = jobs.new_job(prj, "HelicalIndex", {"map": P["rh"].id}, dict(azimuths=24, cn_max=4))
+    j = jobs.new_job(prj, "HelicalIndex", {"map": P["rh"].id}, dict(azimuths=24, point_group="C3"))
     s = jobs.registry()["HelicalIndex"].run(prj, j, log=lambda *a: None)
     r = _rank(s["candidates"], "map")
     assert r is not None and r <= 3, s["candidates"]
@@ -249,3 +249,53 @@ def test_a_choice_clears_the_nothing_chosen_warning(tmp_path, kind):
     out = hj.choose(prj, j.id, 4.75, -1.0, "C1")
     s = prj.summary_of(prj.job(j.id))
     assert out["chosen"]["rise_a"] == 4.75 and s["warnings"] == ["other"], s
+
+
+def test_a_typed_hand_reaches_a_per_class_consumer(tmp_path):
+    """A helix input on a job whose helical settings are one per class (HeteroRefine): a twist typed with the other
+    hand keeps it - as one value (coerce's (-94,)), as a text list and per class, a class left at 0 taking the held
+    twist in its place. One typed value lost its sign (the held +94 was refined: the mirrored screw)."""
+    from dataclasses import dataclass
+    from types import SimpleNamespace as NS
+    with open(tmp_path / "summary.json", "w", encoding="utf-8") as fh:
+        json.dump(dict(chosen=dict(rise_a=8.0, twist_deg=94.0, sym="C1")), fh)
+    job = NS(type="HelicalIndex", status="finished", path=str(tmp_path), id=7, name="007_HelicalIndex")
+    prj = NS(job=lambda r: job)
+
+    @dataclass
+    class Per:
+        helical_rise_a: tuple = ()
+
+    @dataclass
+    class One:
+        helical_rise_a: float = 0.0
+    per, one = NS(type="HeteroRefine", settings=Per), NS(type="Refine3D", settings=One)
+
+    def twist(spec, v):
+        return hj.fill_settings(prj, spec, 7, dict(helical_twist_deg=v))[1]["helical_twist_deg"]
+    assert twist(one, -94.0) == -94.0
+    assert twist(per, (-94.0,)) == (-94.0,)
+    assert twist(per, "-94") == (-94.0,)
+    assert twist(per, "-94,-94") == (-94.0, -94.0)
+    assert twist(per, (-94.0, -94.0)) == (-94.0, -94.0)
+    assert twist(per, [94.0, 0, -94.0]) == (94.0, 94.0, -94.0)
+    assert twist(per, ()) == (94.0,) and twist(per, (0.0, 0.0)) == (94.0,) and twist(per, None) == (94.0,)
+    with pytest.raises(ValueError, match="several values"):
+        twist(per, (94.0, 30.0))
+    # one rule for an empty entry where the values are compared and where the hands are restored: -0.0 counted as a
+    # second value ("several values") and a trailing comma made a second class
+    assert twist(per, (-94.0, -0.0)) == (-94.0, 94.0)
+    assert twist(per, "-94, -0.0, 0e0") == (-94.0, 94.0, 94.0)
+    assert twist(per, "-94,") == (-94.0,) and twist(per, "-94;;") == (-94.0,)
+    assert twist(per, "-94,,94") == (-94.0, 94.0, 94.0)
+    assert twist(per, (-0.0,)) == (94.0,) and twist(per, "0,") == (94.0,)
+    # a list keeps its positions: a blank last entry is a class left empty (it takes the held twist), not dropped
+    assert twist(per, [-94.0, ""]) == (-94.0, 94.0) and twist(per, (-94.0, None)) == (-94.0, 94.0)
+    with pytest.raises(ValueError, match="not a list of numbers"):
+        twist(per, "94,abc")
+    # the job type whose helical settings are one per class
+    from celeris import jobs
+    het = jobs.registry()["HeteroRefine"]
+    out = hj.fill_settings(prj, het, 7, dict(helical_twist_deg="-94,0,", helical_rise_a="8,"))[1]
+    assert out["helical_twist_deg"] == (-94.0, 94.0) and out["helical_rise_a"] == (8.0,)
+    assert out["helical_sym"] == ("C1",)

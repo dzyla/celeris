@@ -1,0 +1,407 @@
+{
+  "script": "<development scripts>/subtract_eval.py",
+  "arguments": {
+    "case": "MP1",
+    "project": "<private>",
+    "particles": 1,
+    "start": 5,
+    "model": "<private>",
+    "receptor": "R",
+    "micelle_level": 0.12,
+    "micelle_reach": 24.0,
+    "micelle_edge": 5.0,
+    "micelle_gap": 2.0,
+    "k2d": 50,
+    "gpu": "2",
+    "relion": "",
+    "relion_np": 16,
+    "diameter": 200.0,
+    "relion_mem_gb": 40.0,
+    "relion_cap_gb": 28.0,
+    "stage": "score",
+    "tag": "",
+    "format": "project",
+    "compare": []
+  },
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "masks": {
+    "level": 0.0021,
+    "micelle_volume_nm3": 204.1,
+    "protein_volume_nm3": 282.0,
+    "receptor_volume_nm3": 74.6,
+    "micelle_in_protein_mask": 0.0146,
+    "micelle_share_of_map_power": 0.2511
+  },
+  "jobs": {
+    "cons": {
+      "type": "Refine3D",
+      "seconds": 781.3,
+      "resolution_a": 3.64,
+      "resolution_interp_a": 3.6,
+      "particles": 90992,
+      "model": {
+        "protein": {
+          "mm_band_8_4p5": 0.7632,
+          "mm_band_4p5_3p6": 0.6342,
+          "half_map_res_a": 3.54
+        },
+        "receptor": {
+          "mm_band_8_4p5": 0.5158,
+          "mm_band_4p5_3p6": 0.3905,
+          "half_map_res_a": 4.13
+        }
+      }
+    },
+    "sub_rm": {
+      "type": "Subtract",
+      "seconds": 170.6,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "particles": 90992,
+      "images": 90992,
+      "rows": null,
+      "scale_median": 0.9967,
+      "scale_p05_p95": [
+        0.9123,
+        1.0839
+      ],
+      "scale_spread_sd": 0.0947,
+      "fit_cc_median": 0.0606,
+      "mask_marks": "remove",
+      "mask_edge_a": 4.3,
+      "model_box": 480,
+      "images_per_s": 573.5,
+      "gpu_peak_gb": 3.54,
+      "host_peak_rss_gb": 2.54,
+      "reverted": null,
+      "frame_centre_a": null,
+      "recentring_undone_a_median": null
+    },
+    "sub_rm_pad1": {
+      "type": "Subtract",
+      "seconds": 168.6,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "particles": 90992,
+      "images": 90992,
+      "rows": null,
+      "scale_median": 0.9963,
+      "scale_p05_p95": [
+        0.912,
+        1.0834
+      ],
+      "scale_spread_sd": 0.0945,
+      "fit_cc_median": 0.0605,
+      "mask_marks": "remove",
+      "mask_edge_a": 4.3,
+      "model_box": 240,
+      "images_per_s": 585.7,
+      "gpu_peak_gb": 2.15,
+      "host_peak_rss_gb": 2.22,
+      "reverted": null,
+      "frame_centre_a": null,
+      "recentring_undone_a_median": null
+    },
+    "arm_orig": {
+      "type": "Refine3D",
+      "seconds": 538.9,
+      "resolution_a": 3.64,
+      "resolution_interp_a": 3.595,
+      "particles": 90982,
+      "model": {
+        "protein": {
+          "mm_band_8_4p5": 0.7769,
+          "mm_band_4p5_3p6": 0.6576,
+          "half_map_res_a": 3.54
+        },
+        "receptor": {
+          "mm_band_8_4p5": 0.5275,
+          "mm_band_4p5_3p6": 0.3953,
+          "half_map_res_a": 4.13
+        }
+      }
+    },
+    "arm_sub": {
+      "type": "Refine3D",
+      "seconds": 669.2,
+      "resolution_a": 3.54,
+      "resolution_interp_a": 3.492,
+      "particles": 90982,
+      "model": {
+        "protein": {
+          "mm_band_8_4p5": 0.7729,
+          "mm_band_4p5_3p6": 0.6592,
+          "half_map_res_a": 3.49
+        },
+        "receptor": {
+          "mm_band_8_4p5": 0.5237,
+          "mm_band_4p5_3p6": 0.37,
+          "half_map_res_a": 4.13
+        }
+      }
+    },
+    "arm_sub_pad1": {
+      "type": "Refine3D",
+      "seconds": 578.6,
+      "resolution_a": 3.54,
+      "resolution_interp_a": 3.492,
+      "particles": 90982,
+      "model": {
+        "protein": {
+          "mm_band_8_4p5": 0.773,
+          "mm_band_4p5_3p6": 0.6593,
+          "half_map_res_a": 3.49
+        },
+        "receptor": {
+          "mm_band_8_4p5": 0.5258,
+          "mm_band_4p5_3p6": 0.3735,
+          "half_map_res_a": 4.13
+        }
+      }
+    },
+    "rv_sub": {
+      "type": "Subtract",
+      "seconds": 11.9,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "particles": 90992,
+      "images": 90992,
+      "rows": 90992,
+      "scale_median": null,
+      "scale_p05_p95": null,
+      "scale_spread_sd": null,
+      "fit_cc_median": null,
+      "mask_marks": null,
+      "mask_edge_a": null,
+      "model_box": null,
+      "images_per_s": null,
+      "gpu_peak_gb": null,
+      "host_peak_rss_gb": null,
+      "reverted": true,
+      "frame_centre_a": null,
+      "recentring_undone_a_median": 0.0
+    },
+    "rec_cons": {
+      "type": "Reconstruct",
+      "seconds": 80.0,
+      "resolution_a": 3.7,
+      "resolution_interp_a": 3.654,
+      "particles": 90982,
+      "model": {
+        "protein": {
+          "mm_band_8_4p5": 0.7667,
+          "mm_band_4p5_3p6": 0.6379,
+          "half_map_res_a": 3.54
+        },
+        "receptor": {
+          "mm_band_8_4p5": 0.5211,
+          "mm_band_4p5_3p6": 0.3837,
+          "half_map_res_a": 4.35
+        }
+      }
+    },
+    "rec_rv": {
+      "type": "Reconstruct",
+      "seconds": 58.4,
+      "resolution_a": 3.7,
+      "resolution_interp_a": 3.654,
+      "particles": 90982,
+      "model": {
+        "protein": {
+          "mm_band_8_4p5": 0.7667,
+          "mm_band_4p5_3p6": 0.6379,
+          "half_map_res_a": 3.54
+        },
+        "receptor": {
+          "mm_band_8_4p5": 0.5211,
+          "mm_band_4p5_3p6": 0.3837,
+          "half_map_res_a": 4.35
+        }
+      }
+    },
+    "sub_rm_rc": {
+      "type": "Subtract",
+      "seconds": 127.4,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "particles": 90992,
+      "images": 90992,
+      "rows": null,
+      "scale_median": 0.9967,
+      "scale_p05_p95": [
+        0.9123,
+        1.0839
+      ],
+      "scale_spread_sd": 0.0947,
+      "fit_cc_median": 0.0606,
+      "mask_marks": "remove",
+      "mask_edge_a": 4.3,
+      "model_box": 480,
+      "images_per_s": 788.7,
+      "gpu_peak_gb": 3.54,
+      "host_peak_rss_gb": 2.53,
+      "reverted": null,
+      "frame_centre_a": null,
+      "recentring_undone_a_median": null
+    },
+    "rv_rc": {
+      "type": "Subtract",
+      "seconds": 11.6,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "particles": 90992,
+      "images": 90992,
+      "rows": 90992,
+      "scale_median": null,
+      "scale_p05_p95": null,
+      "scale_spread_sd": null,
+      "fit_cc_median": null,
+      "mask_marks": null,
+      "mask_edge_a": null,
+      "model_box": null,
+      "images_per_s": null,
+      "gpu_peak_gb": null,
+      "host_peak_rss_gb": null,
+      "reverted": true,
+      "frame_centre_a": null,
+      "recentring_undone_a_median": 14.32
+    },
+    "rec_rv_rc": {
+      "type": "Reconstruct",
+      "seconds": 61.1,
+      "resolution_a": 3.7,
+      "resolution_interp_a": 3.654,
+      "particles": 90982,
+      "model": {
+        "protein": {
+          "mm_band_8_4p5": 0.7667,
+          "mm_band_4p5_3p6": 0.6379,
+          "half_map_res_a": 3.54
+        },
+        "receptor": {
+          "mm_band_8_4p5": 0.5211,
+          "mm_band_4p5_3p6": 0.3837,
+          "half_map_res_a": 4.35
+        }
+      }
+    },
+    "rv_arm": {
+      "type": "Subtract",
+      "seconds": 11.5,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "particles": 90982,
+      "images": 90982,
+      "rows": 90982,
+      "scale_median": null,
+      "scale_p05_p95": null,
+      "scale_spread_sd": null,
+      "fit_cc_median": null,
+      "mask_marks": null,
+      "mask_edge_a": null,
+      "model_box": null,
+      "images_per_s": null,
+      "gpu_peak_gb": null,
+      "host_peak_rss_gb": null,
+      "reverted": true,
+      "frame_centre_a": null,
+      "recentring_undone_a_median": 0.0
+    },
+    "arm_rv": {
+      "type": "Refine3D",
+      "seconds": 556.3,
+      "resolution_a": 3.59,
+      "resolution_interp_a": 3.572,
+      "particles": 90968,
+      "model": {
+        "protein": {
+          "mm_band_8_4p5": 0.777,
+          "mm_band_4p5_3p6": 0.6638,
+          "half_map_res_a": 3.54
+        },
+        "receptor": {
+          "mm_band_8_4p5": 0.5242,
+          "mm_band_4p5_3p6": 0.3895,
+          "half_map_res_a": 4.2
+        }
+      }
+    },
+    "c2d_orig": {
+      "type": "Class2D",
+      "seconds": 151.4,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "particles": 90992,
+      "classes_1pct": 49,
+      "res_a_median": 7.7,
+      "res_a_weighted": 7.59
+    },
+    "c2d_sub": {
+      "type": "Class2D",
+      "seconds": 188.2,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "particles": 90992,
+      "classes_1pct": 45,
+      "res_a_median": 7.7,
+      "res_a_weighted": 7.63
+    }
+  },
+  "image_statistics": {
+    "original": {
+      "bg_mean": 0.0093,
+      "bg_sd": 0.9994,
+      "sd": 1.0003
+    },
+    "subtracted": {
+      "bg_mean": 0.0092,
+      "bg_sd": 0.9994,
+      "sd": 1.0001
+    }
+  },
+  "revert_round_trip": {
+    "rec_rv": {
+      "max_abs_diff_half1_of_peak": 1.3584384760179091e-05
+    },
+    "rec_rv_rc": {
+      "max_abs_diff_half1_of_peak": 5.3123178076930344e-05
+    }
+  },
+  "run": {
+    "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+    "card": "NVIDIA RTX 4500 Ada Generation",
+    "lsf_job": "96521",
+    "started": "2026-12-24 14:56:49"
+  },
+  "speed": [
+    {
+      "tag": "r49a",
+      "format": "project",
+      "seconds": 149.5,
+      "images_per_s": 661.3,
+      "timing_s": {
+        "fits": 12.2,
+        "read_wait": 2.6,
+        "compute": 38.2,
+        "write_wait": 84.2
+      },
+      "gpu_peak_gb": 3.54,
+      "host_peak_rss_gb": 2.56
+    },
+    {
+      "tag": "r49b",
+      "format": "project",
+      "seconds": 159.6,
+      "images_per_s": 618.1,
+      "timing_s": {
+        "fits": 12.6,
+        "read_wait": 2.9,
+        "compute": 39.7,
+        "write_wait": 91.6
+      },
+      "gpu_peak_gb": 3.54,
+      "host_peak_rss_gb": 2.21
+    }
+  ],
+  "speed_note": "two timed Subtract runs of the 90,992 particles (micelle removed, model box 480) on the run's card; the project's files on the cluster's shared file system (timing_s.write_wait = waiting for the writes)"
+}

@@ -242,6 +242,7 @@ def run_case(a) -> dict:
     from celeris import api, exemplar, gpu, gpulock
     from celeris import modelval as mv
     from celeris.modeledit_api import ModelEditor
+    from celeris.modelbuild import AMINO
     t0 = time.time()
     m0 = mv.read_model(a.model)
     m1 = mv.one_conformer(m0)
@@ -269,6 +270,10 @@ def run_case(a) -> dict:
             keys = [(ch, str(k)) for k in range(lo, hi + 1)]
             base_n = len(ed.eng.history)
             ckeys, seq = chain_sequence(ed, ch)
+            # the chain's amino acids only: ions and glycans filed under a protein chain's ID read as X, which Build
+            # missing parts refuses and Build here answers with the network's types
+            aa = [i for i, k in enumerate(ckeys) if str(truth_rn.get(k, "")).strip() in AMINO]
+            ckeys, seq = [ckeys[i] for i in aa], "".join(seq[i] for i in aa)
             pos = {k: i for i, k in enumerate(ckeys)}
             seg = "".join(seq[pos[k]] for k in keys)
             rr = [ed.residue(f"{ch}:{k}") for k in range(lo, hi + 1)]

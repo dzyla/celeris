@@ -117,11 +117,31 @@ class RandomStart:
     extra_rounds: int = 0           # after the schedule up to this many more rounds at the last resolution; with
                                     # split_a only while the halves' FSC 0.143 resolution still improves (stop rule) ...
     patience: int = 10              # ... by STOP_GAIN within this many rounds
+    max_shifts: int = 0             # > 0: every shift grid of the projection matching, the placement and the held-out fit
+                                    # holds about this many offsets at most (its step made coarser; the coarse-to-fine
+                                    # levels refine the shift about the poses kept). 0: the grid's own step (measured: see
+                                    # InitialModelSettings.sgd_shift_a)
+    local_shift_a: float = 0.0      # > 0 with a fold stage (band high): every particle's shift found once in the fold
+                                    # stage's map (CENTRE_RES, the whole shift range), then each round searches shifts
+                                    # only this far (A) about the particle's last shift (the grid of the round's step),
+                                    # and a round's best shift becomes the particle's. 0: the whole range every round
+    stop_sums: bool = False         # with sums and extra_rounds: the extra rounds stop when the half sets' maps (decayed
+                                    # sums, as logged) no longer improve their FSC 0.143 by STOP_GAIN within `patience`
+                                    # rounds - split_a's stop rule on the one map's half sums. Off: every extra round
     n_starts: int = 1               # > 1: that many random starts, combined as `choose` says
+    start_agree: float = 0.0        # > 0 with n_starts > 2 and choose "agreement" in a C1 job: after two starts, if their maps agree
+                                    # (cc at AGREE_RES_A, both hands, aligned) at least this much the remaining starts are not run
+                                    # and the mean of the two is the result; below it every start runs. A third start is the
+                                    # only way to leave out a start that found another fold: with it off, two agreeing starts
+                                    # are taken as right, so a pair that agrees on the same wrong fold goes through. 0: all
     choose: str = "agreement"       # n_starts > 1 in a C1 job: "agreement" - the starts compared with each other
                                     # (_agreement_choice: the medoid and the starts agreeing with it, averaged), the
                                     # held-out fit recorded only; "fit" - the start the held-out particles fit best (the
-                                    # only rule in a job with a group above C1, and in older jobs).
+                                    # only rule where the job's group is above C1: the direct route's C1 stage, T / O / I,
+                                    # the symmetry fallback; and in older jobs). The C1 run of InitialModel's
+                                    # c1_then_global route (the default for Cn / Dn) is a C1 job here: run_c1_then_global
+                                    # calls run_particles with sym C1, so its starts are combined by agreement (the
+                                    # 0dfdfc066 panel measured the route so; fit in that run was not measured).
                                     # EMPIAR-10671, 7 runs of 3 starts with the truth map known: the fit picked the best
                                     # start 0 of 16 times (mean truth cc 0.772), the agreement medoid 0.810, the agreed
                                     # starts' mean 0.818, the best start 0.815. Groups above C1 keep the fit: there wrong
@@ -268,6 +288,11 @@ def round_res(f: float, res_start: float, res_end: float, rs: RandomStart) -> fl
 
 
 BANDS = ("standard", "high")
+BAND_HIGH_MASK_A = 180.0    # InitialModel band "auto": "high" when the mask diameter is at most this (A; 1.25 x the
+                            # particle size of an Extract: about 145 A across the particle). The ab initio panel's sets
+                            # where band high found the fold and the standard band did not have masks of 75-179 A
+                            # (EMPIAR-10641 / 10335 streptavidin, 10671, 10728, 11673, 10444), and 11675 (179 A) stayed
+                            # right; per set: jobs_initial.InitialModelSettings.band
 HIGH_RES = (5.0, 3.5)       # InitialModel band "high": the start's first / last resolution (A) - Kim, Li and Clarke 2025
                             # (cryoSPARC's high-resolution ab initio): 5 -> 2.3-3 A for 29-39 kDa particles
 HIGH_COARSEST = 8.0         # ... a sgd_res_start_a / sgd_res_end_a of 0 or coarser than this is the standard band's
@@ -281,7 +306,7 @@ HIGH_PLACE = 1.0            # ... every particle placed at the last resolution x
                             # 4 A after the placement moved 0.4-1 % of the particles, the same maps
 HIGH_PLACE_HYP = 5e4        # ... placement's orientations per particle (the standard band's 2e4: 9.1 deg at 80 A)
 HIGH_SUMS = 0.9             # ... the running map from decayed Fourier sums (RandomStart.sums), not the running average
-HIGH_C2F = dict(coarse=1.0, screen_keep=8, final_step=1.7, screen_shift=0.5, coarse_from=0.8)
+HIGH_C2F = dict(coarse=1.0, screen_keep=8, final_step=1.7, screen_shift=0.7, coarse_from=0.8)
                             # ... poses coarse to fine (RandomStart.coarse) in the start's last fifth and in the
                             # placement. The whole route (3 starts, scripts/abinitio_small_eval.py --stage full),
                             # FSC 0.143 with the truth per seed: PKA s01 random starts (seeds 0-4) 3.1 / 3.2 / 3.2 /
@@ -320,6 +345,29 @@ FOLD_RES = 10.0             # ... the fold stage's last resolution (A; the stand
                             # s (3.1 / 3.2 / 3.1 / 3.4 / 3.1 A, 93-94 % from random blobs). s13w (SNR 0.003): 0 of 3
                             # (8.9-9.5 A, poses 1-4 %): the fold stage itself does not find the fold there (its map's
                             # cc with the truth 0.83-0.85 at 10 A vs 0.90 on s12w), nor does the standard band (0 of 3)
+HIGH_LOCAL_SHIFT = 8.0      # ... RandomStart.local_shift_a and stop_sums (band high's defaults): the rounds search 8 A about each particle's
+                            # own shift (found once in the fold stage's map) and the extra rounds stop on the half sums. 15 paired
+                            # runs on 8 sets (EMPIAR-10335, 10641 x 4 particle sets, 10671, 10728r, 11673, 11675), same code
+                            # and cards: 13 right runs vs 13 without, InitialModel 19,485 s vs 113,976 s (5.8x; 11673 1,565 / 1,725
+                            # vs 22,345 / 22,328 s, 11675 2,231 vs 18,890 s, 10671 1,720 vs 15,317 s); one run worse (10641 picks
+                            # of a second picker 0.33 vs 0.64), one better (0.69 vs 0.62)
+                            # ... screen_shift 0.7 (against 0.5: about 33 instead of 69 shifts in the last rounds and the placement; patience
+                            # 5, 5 sets x 2 seeds, every right run kept: 10335 390 / 388 vs 482 / 504 s, 10641 444 / 444 vs 627 / 626,
+                            # 10641rc2d 1,281 / 1,315 vs 1,757 / 1,708, 11673 1,044 / 1,139 vs 1,363 / 1,331, 11675 1,621 / 1,800 vs
+                            # 1,946 / 2,170). 1.0 (about 21 shifts) lost 10641rc2d s0 (0.45 vs 0.69), 0.6 lost its s1 (0.61, line 0.63)
+HIGH_PATIENCE = 5           # ... RandomStart.patience (band high's default, was 10): the extra rounds stop when the half sums' FSC has not
+                            # improved by 0.5 % in this many rounds. 15 paired runs, same nodes as the runs with 10 (9 sets, 2
+                            # seeds; every right run kept, resolution within 0.1-0.4 A, 10728r s1 4.72 vs 4.37 A, 11673 s0 8.1 vs 8.6 A):
+                            # InitialModel 8-28 % shorter (10335 482 / 504 vs 535 / 549 s, 10728r 1,920 / 1,976 vs 2,432 / 2,729 s,
+                            # 12700 2,204 vs 3,062 s)
+HIGH_MAX_SHIFTS = 450       # ... every shift grid holds about this many offsets at most (RandomStart.max_shifts; its step
+                            # made coarser, the coarse-to-fine levels refine the shift): with the shift range from the
+                            # particles' 2D offsets (jobs_initial.auto_shift_a) a 3.5 A round searched 1,313 (EMPIAR-11675,
+                            # 37 A) to 1,741 (11673, 41 A) offsets per orientation. Capped, paired on one card each: right
+                            # runs kept on 10335 (2 / 2, same time: 169 offsets), 10728a (2 / 2, same time: 293), 11675
+                            # (0.910 vs 0.908 at 4.4 A, 18,890 vs 48,608 s), 11673 (0.84 at 7.3 A, 22,345 s; uncapped
+                            # not finished after 14 h), 10671 (0.51 / 0.55 vs 0.53 / 0.54, 15,317 / 15,345 vs 17,535 / 17,510 s);
+                            # 12700 wrong either way (0.305 both, 17,621 vs 35,590 s)
 HIGH_ALIGN_CIRCLE = 0.0     # ... the job aligns with the loader's box-edge window alone, no alignment circle
                             # (Classifier2D.align_circle; band_align_circle): the circle (1.5 x the particle radius)
                             # cuts the CTF-delocalised 3.5-5 A signal of a small particle. Synthetic PKA without the
@@ -358,7 +406,10 @@ def band_settings(band: str, rs: RandomStart, apix: float = 0.0) -> tuple:
     fold = dataclasses.replace(rs, res_start=rs.res_start if rs.res_start >= HIGH_COARSEST else 0.0,
                                res_end=rs.res_end if rs.res_end >= HIGH_COARSEST else FOLD_RES, fold=None)
     rs = dataclasses.replace(rs, res_start=r0, res_end=r1, freq_linear=True, place_res=place, place_hyp=HIGH_PLACE_HYP,
-                             sums=HIGH_SUMS, extra_rounds=HIGH_EXTRA, fold=fold, **HIGH_C2F)
+                             sums=HIGH_SUMS, extra_rounds=HIGH_EXTRA, fold=fold, max_shifts=rs.max_shifts or HIGH_MAX_SHIFTS,
+                             local_shift_a=rs.local_shift_a or HIGH_LOCAL_SHIFT, stop_sums=True,
+                             patience=HIGH_PATIENCE,
+                             **HIGH_C2F)
     return rs, dict(res_start=place, global_iters=0), r1 / HIGH_LOAD
 
 
@@ -386,8 +437,21 @@ def random_blobs(b: int, radius_px: float, seed: int, dev, n: int = 40) -> torch
     return v
 
 
-def shift_grid(radius_a: float, step_a: float) -> torch.Tensor:
-    """(S, 2) offsets (A) on a square grid of this step within this radius, the centre included."""
+def shift_step(radius_a: float, step_a: float, max_n: int = 0) -> float:
+    """The step shift_grid uses: step_a, or with max_n > 0 the coarser step at which the disc of radius_a holds about
+    max_n offsets (RandomStart.max_shifts). A search refining shifts about the grid's points starts from this step."""
+    radius_a = max(float(radius_a), float(step_a))
+    if max_n and math.pi * (radius_a / step_a) ** 2 > max_n:
+        return radius_a * math.sqrt(math.pi / max_n)
+    return float(step_a)
+
+
+def shift_grid(radius_a: float, step_a: float, max_n: int = 0) -> torch.Tensor:
+    """(S, 2) offsets (A) on a square grid of this step within this radius (at least one step: a range under one step
+    searched the centre alone - EMPIAR-10335, 11 A against a 12 A step), the centre included. max_n > 0: the step made
+    coarser so the disc holds about that many offsets at most (shift_step)."""
+    radius_a = max(float(radius_a), float(step_a))
+    step_a = shift_step(radius_a, step_a, max_n)
     n = max(0, int(radius_a / max(step_a, 1e-3)))
     r = torch.arange(-n, n + 1, dtype=torch.float32) * step_a
     y, x = torch.meshgrid(r, r, indexing="ij")
@@ -477,17 +541,17 @@ def _shift_offset(Ab: torch.Tensor, tb: torch.Tensor, w: torch.Tensor, sym: str)
         return torch.zeros(3, device=Ab.device)
     k = w.argmax(1)
     rows = torch.arange(len(k), device=Ab.device)
-    M = Ab[rows, k][:, :2, :].double()                          # (n, 2, 3)
-    t = tb[rows, k].double()                                    # (n, 2) A
-    wt = w[rows, k].double()
+    M = gpu.exact(Ab[rows, k][:, :2, :])                        # (n, 2, 3); float64 (on the CPU for MPS)
+    t = gpu.exact(tb[rows, k])                                  # (n, 2) A
+    wt = gpu.exact(w[rows, k])
     if s != "C1":
         m = M[..., 2:]                                          # the z column only
         den = (wt[:, None] * m[..., 0] ** 2).sum()
         dz = -(wt[:, None] * m[..., 0] * t).sum() / den.clamp_min(1e-12)
-        return torch.stack([torch.zeros_like(dz), torch.zeros_like(dz), dz]).float()
+        return torch.stack([torch.zeros_like(dz), torch.zeros_like(dz), dz]).float().to(Ab.device)
     H = torch.einsum("n,nij,nik->jk", wt, M, M)
     g = torch.einsum("n,nij,ni->j", wt, M, t)
-    return (-torch.linalg.solve(H + 1e-9 * torch.eye(3, device=H.device, dtype=H.dtype), g)).float()
+    return (-torch.linalg.solve(H + 1e-9 * torch.eye(3, device=H.device, dtype=H.dtype), g)).float().to(Ab.device)
 
 
 def _roll_running(V: ab.Volume, d_px: torch.Tensor):
@@ -555,23 +619,26 @@ def _polish(clf, j: torch.Tensor, V: ab.Volume, Ab: torch.Tensor, tb: torch.Tens
 
 
 def _search_c2f(clf, j: torch.Tensor, V: ab.Volume, res: float, sigma2: torch.Tensor, rs: RandomStart, r_s: float,
-                ops: torch.Tensor, topk: int, max_hyp: float, unit: torch.Tensor | None = None, ori_prior=None, dev=None):
+                ops: torch.Tensor, topk: int, max_hyp: float, unit: torch.Tensor | None = None, ori_prior=None, dev=None,
+                t_base: torch.Tensor | None = None):
     """RandomStart.coarse: poses of particles j in map V (on dev), coarse to fine. The whole grid at the band to
     rs.coarse x res (abinitio.global_search, profiled contrast scale, shifts of a third of that band about the box
     centre), the best rs.screen_keep distinct poses kept; then levels on the band to res (fastsearch._level, same
     objective): each kept pose's 26 neighbouring rotations at half the step x 3 x 3 shifts at half the shift step,
-    the best distinct ones kept, until the step is at or below rs.final_step. Returns (A (n, topk, 3, 3), ll (n, topk),
-    t (n, topk, 2)), best first, as global_search topk."""
+    the best distinct ones kept, until the step is at or below rs.final_step. t_base (n, 2) A: the shifts searched about
+    (RandomStart.local_shift_a; None: the box centre). Returns (A (n, topk, 3, 3), ll (n, topk), t (n, topk, 2)), best
+    first, as global_search topk."""
     from . import fastsearch as fs
     dev = dev or clf.dev
     b, box_a, diam = V.b, clf.box_a, clf.p.diameter_a
     n = len(j)
     res_c = res * rs.coarse
     step = ab.global_step(res_c, diam, max_hyp=max_hyp, n_ops=1 if unit is None else len(unit))
-    g = res_c * rs.screen_shift
+    g = shift_step(r_s, res_c * rs.screen_shift, rs.max_shifts)    # (the levels below halve the step the grid used)
     sh = shift_grid(r_s, g)
     ks = max(int(rs.screen_keep), topk)
-    A0, ll0, _, t0 = ab.global_search(clf, j, torch.eye(3).expand(n, 3, 3), torch.zeros(n, 2), [V, V],
+    A0, ll0, _, t0 = ab.global_search(clf, j, torch.eye(3).expand(n, 3, 3),
+                                      torch.zeros(n, 2) if t_base is None else t_base, [V, V],
                                       torch.zeros(n, dtype=torch.long), res_c, step, sigma2=sigma2.to(dev), box=b,
                                       topk=2 * ks, shifts=sh, scaled=True, ops=unit, ori_prior=ori_prior, dev=dev,
                                       log=lambda *a: None)
@@ -705,6 +772,26 @@ def half_maps(S: list, b: int, dev, res: float, box_a: float, reg: float = 0.05)
     return out
 
 
+CENTRE_RES = 10.0       # RandomStart.local_shift_a: the resolution (A) every particle's shift is found at in the fold
+CENTRE_HYP = 2e4        # stage's map (its last, FOLD_RES), over this many orientations (9.1 deg at 80 A as the
+                        # standard band's placement) and the whole shift range at a third of CENTRE_RES
+
+
+def _centres(clf, idx: torch.Tensor, V: ab.Volume, sigma2: torch.Tensor, r_s: float, rs: RandomStart) -> torch.Tensor:
+    """RandomStart.local_shift_a: every particle's shift (A) in map V - one search over CENTRE_HYP orientations and the
+    whole shift range (r_s) at CENTRE_RES. Returns (len(idx), 2) on the host, in idx's order."""
+    step = ab.global_step(CENTRE_RES, clf.p.diameter_a, max_hyp=CENTRE_HYP)
+    sh = shift_grid(r_s, CENTRE_RES / 3, rs.max_shifts)
+    out = []
+    for i in range(0, len(idx), 1000):
+        jj = idx[i:i + 1000]
+        r_ = ab.global_search(clf, jj, torch.eye(3).expand(len(jj), 3, 3), torch.zeros(len(jj), 2), [V, V],
+                              torch.zeros(len(jj), dtype=torch.long), CENTRE_RES, step, sigma2=sigma2, box=V.b, topk=1,
+                              shifts=sh, scaled=True, log=lambda *a: None)
+        out.append(r_[3].reshape(len(jj), 2).float().cpu())
+    return torch.cat(out)
+
+
 def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | None = None, seed: int = 0,
                     init: ab.Volume | None = None, rounds: int | None = None, tag: str = "", log=print) -> ab.Volume:
     """The projection-matching rounds on particles idx: from a random map, or from init (at its final resolution, a further stage of
@@ -723,7 +810,7 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
     fold_v = None
     if rs.fold is not None and init is None and not rs.init_map:     # the fold at low resolution first (band high)
         import dataclasses
-        frs = dataclasses.replace(rs.fold, split_a=rs.split_a, fold=None, overridden=True,
+        frs = dataclasses.replace(rs.fold, split_a=rs.split_a, fold=None, overridden=True, max_shifts=rs.max_shifts,
                                   trace=rs.trace or rs.fold.trace)
         fv = sgd_from_random(clf, idx, sym, frs, seed, tag=f"{tag} fold", log=log)
         fold_v = tuple(fv.halves) if rs.split_a > 0 and getattr(fv, "halves", None) is not None else (fv,)
@@ -755,6 +842,13 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
     sigma2 = _noise_model(clf, idx, bs, g)
     r_s = rs.shift_a or 0.1 * diam
     vp = ViewPrior(ops, rs.view_prior) if rs.view_prior > 0 else None
+    cen = None                                        # rs.local_shift_a: each particle's shift (A) by global index
+    if rs.local_shift_a > 0 and fold_v is not None and init is None and rs.split_a <= 0:   # (not with halves: a shift found in one half's map would carry into the other)
+        t_c = time.time()
+        cen = torch.zeros(int(idx.max()) + 1, 2)
+        cen[idx] = _centres(clf, idx, V, sigma2, r_s, rs)
+        log(f"[3d] projection matching{tag}: every particle's shift found in the fold stage's map ({len(idx):,} particles, "
+            f"{time.time() - t_c:.0f} s); the rounds search {rs.local_shift_a:g} A about it")
     S = None                                          # rs.sums: the decayed Fourier sums, one per half set
     gold = rs.split_a > 0                             # gold-standard halves: one running map per half set
     if gold and init is not None and isinstance(init, (tuple, list)):
@@ -786,20 +880,22 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
             cuts = (0, int((hj == 0).sum()), nb)
         else:
             cuts = (0, nb)
-        sh = shift_grid(r_s, rs.shift_step * res if rs.shift_step > 0 else max(res / 3, 2 * apix))
+        r_r = r_s if cen is None else rs.local_shift_a                 # (the radius searched; about cen with it)
+        t_b = torch.zeros(nb, 2) if cen is None else cen[j]
+        sh = shift_grid(r_r, rs.shift_step * res if rs.shift_step > 0 else max(res / 3, 2 * apix), rs.max_shifts)
         prior = vp if vp is not None and vp.active else None
         c2f = rs.coarse > 0 and f >= rs.coarse_from
         if c2f:                                       # (the screen's grid and shifts: the log's, _polish's)
             step = ab.global_step(res * rs.coarse, diam, max_hyp=rs.max_hyp, n_ops=1 if unit is None else len(unit))
-            sh = shift_grid(r_s, res * rs.coarse * rs.screen_shift)
+            sh = shift_grid(r_r, res * rs.coarse * rs.screen_shift, rs.max_shifts)
         parts = []
         for h, (lo, hi) in enumerate(zip(cuts[:-1], cuts[1:]) if gold else [(0, nb)]):
             jj = j[lo:hi]
             if c2f:
-                Ab_, ll_, tb_ = _search_c2f(clf, jj, Vh[h], res, sigma2, rs, r_s, ops, max(1, rs.topk), rs.max_hyp,
-                                            unit=unit, ori_prior=prior)
+                Ab_, ll_, tb_ = _search_c2f(clf, jj, Vh[h], res, sigma2, rs, r_r, ops, max(1, rs.topk), rs.max_hyp,
+                                            unit=unit, ori_prior=prior, t_base=None if cen is None else t_b[lo:hi])
             else:
-                Ab_, ll_, _, tb_ = ab.global_search(clf, jj, torch.eye(3).expand(len(jj), 3, 3), torch.zeros(len(jj), 2),
+                Ab_, ll_, _, tb_ = ab.global_search(clf, jj, torch.eye(3).expand(len(jj), 3, 3), t_b[lo:hi],
                                                     [Vh[h], Vh[h]], torch.zeros(len(jj), dtype=torch.long), res, step,
                                                     sigma2=sigma2, box=bs, topk=rs.topk, shifts=sh, scaled=True, ops=unit,
                                                     log=lambda *a: None, ori_prior=prior)
@@ -811,6 +907,8 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
         Ab, ll, tb = (torch.cat([p_[q] for p_ in parts]) for q in range(3)) if len(parts) > 1 else parts[0]
         del parts
         w = torch.softmax(ll, 1)
+        if cen is not None:                           # (the best pose's shift: the particle's centre from now on)
+            cen[j] = tb[torch.arange(nb, device=tb.device), ll.argmax(1)].float().cpu().clamp(-r_s, r_s)   # (never past the range)
         if vp is not None and it >= rs.view_prior_from * rounds:
             vp.update(Ab, w)
         if rs.drop > 0 and it >= rounds // 4:        # (once the map has some structure to fit)
@@ -871,6 +969,14 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
                     best_q, best_it = q_, it
                 elif it - best_it >= rs.patience:
                     stop_at = it
+        elif rs.stop_sums and S is not None and len(S) == 2 and rs.extra_rounds > 0 and it >= rounds - 1:
+            hs = half_maps(S, bs, dev, res, box_a)   # (the one map's half sums: the same rule as the halves')
+            _, q_ = _halves_res(hs[0], hs[1], box_a)
+            del hs
+            if q_ < best_q * (1 - STOP_GAIN):
+                best_q, best_it = q_, it
+            elif it - best_it >= rs.patience:
+                stop_at = it
         ab._live("sgd", it + 1, total, [V], [res], apix)
         if rs.trace and (it % 20 == 0 or it == total - 1 or stop_at is not None):
             log(f"[3d] projection matching{tag} round {it + 1}: {res:.1f} A, cc with {os.path.basename(rs.trace)} {_trace_cc(V, rs.trace, apix):.3f}")
@@ -881,7 +987,7 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
                 + (f", halves' FSC 0.143 at {q_:.2f} A" if q_ is not None else "")
                 + f" ({since(t0):.0f}s)")
         if stop_at is not None:
-            log(f"[3d] projection matching{tag}: the halves' FSC no better by {STOP_GAIN * 100:g} % in {rs.patience} rounds: stopped "
+            log(f"[3d] projection matching{tag}: the half sets' FSC no better by {STOP_GAIN * 100:g} % in {rs.patience} rounds: stopped "
                 f"after round {it + 1} ({it + 1 - rounds} after the schedule)")
             break
     if gold:
@@ -908,7 +1014,7 @@ def _place(clf, idx: torch.Tensor, V: ab.Volume, rs: RandomStart, log=print, sym
     unit = ab.symmetry_ops(sym).to(clf.dev) if rs.sym_search and sym.upper() != "C1" else None    # (rs.sym_search)
     unit = unit if unit is not None and len(unit) > 1 else None
     step = ab.global_step(res_a, clf.p.diameter_a, max_hyp=rs.place_hyp, n_ops=1 if unit is None else len(unit))
-    sh = shift_grid(rs.shift_a or 0.1 * clf.p.diameter_a, res_a / 2.2)
+    sh = shift_grid(rs.shift_a or 0.1 * clf.p.diameter_a, res_a / 2.2, rs.max_shifts)
     n = len(idx)
     g = torch.Generator().manual_seed(5)
     sigma2 = _noise_model(clf, idx, V.b, g)
@@ -916,15 +1022,22 @@ def _place(clf, idx: torch.Tensor, V: ab.Volume, rs: RandomStart, log=print, sym
     if rs.coarse > 0:
         ops = ab.symmetry_ops(sym)
         r_s = rs.shift_a or 0.1 * clf.p.diameter_a
+        cen = None
+        if rs.local_shift_a > 0:                     # (each particle's shift in this map first; then about it only)
+            cen = _centres(clf, idx, V, sigma2, r_s, rs)
+            log(f"[3d] placement: every particle's shift found in the map at {CENTRE_RES:g} A ({since(t0):.0f}s); "
+                f"searched {rs.local_shift_a:g} A about it")
+            r_s = rs.local_shift_a
 
         def work(lo, hi, d):
             A_, ll_, t_ = _search_c2f(clf, idx[lo:hi], V.on(d), res_a, sigma2, rs, r_s, ops, 1, rs.place_hyp,
-                                      unit=None if unit is None else unit.to(d), dev=d)
+                                      unit=None if unit is None else unit.to(d), dev=d,
+                                      t_base=None if cen is None else cen[lo:hi])
             return A_[:, 0], ll_[:, 0], t_[:, 0]
         A, ll, t = ab._cat_to(ab.on_devices(clf, n, work), clf.dev)
         step = ab.global_step(res_a * rs.coarse, clf.p.diameter_a, max_hyp=rs.place_hyp,
                               n_ops=1 if unit is None else len(unit))
-        sh = shift_grid(r_s, res_a * rs.coarse * rs.screen_shift)
+        sh = shift_grid(r_s, res_a * rs.coarse * rs.screen_shift, rs.max_shifts)
         log(f"[3d] placement coarse to fine: the grid at {res_a * rs.coarse:.1f} A, {rs.screen_keep} poses kept, levels "
             f"to {rs.final_step:g} deg at {res_a:.1f} A")
     else:
@@ -945,7 +1058,7 @@ def _heldout_fit(clf, idx: torch.Tensor, V: ab.Volume, rs: RandomStart, views: d
     sigma2 = _noise_model(clf, idx, V.b, torch.Generator().manual_seed(5))
     A, ll, _, _ = ab.global_search(clf, idx, torch.eye(3).expand(n, 3, 3), torch.zeros(n, 2), [V, V],
                                    torch.zeros(n, dtype=torch.long), res_a, ab.global_step(res_a, clf.p.diameter_a, max_hyp=2e4),
-                                   sigma2=sigma2, box=V.b, shifts=shift_grid(rs.shift_a or 0.1 * clf.p.diameter_a, res_a / 2.2),
+                                   sigma2=sigma2, box=V.b, shifts=shift_grid(rs.shift_a or 0.1 * clf.p.diameter_a, res_a / 2.2, rs.max_shifts),
                                    scaled=True, log=lambda *a: None)
     if views is not None:
         try:
@@ -959,7 +1072,9 @@ def _best_of_starts(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: int
                     group: str | None = None, split: tuple | None = None) -> ab.Volume:
     """One projection-matching run, or rs.n_starts of them: with the job's group C1 (group: the group the job's settings impose on the
     projection matching - its sym, or the relax_from group - as given, never one found; sym itself is C1 also in the C1 stage of a
-    symmetric run) and rs.choose "agreement" the starts compared with each other (_agreement_choice), otherwise the one
+    symmetric run; the C1 run of run_c1_then_global is called with C1 and counts as C1) and rs.choose "agreement" the
+    starts compared with each other (_agreement_choice: each start's whole map, trained on the same particles, against
+    the other starts' maps - no half set or half map is compared), otherwise the one
     held-out particles fit best (a wrong start's map fits them worse). In a group above C1 wrong starts agree with each
     other: EMPIAR-10216 (O), two of three starts the same wrong map (cc 0.958 with each other), the right one left; the
     held-out fit chose it.
@@ -1019,6 +1134,18 @@ def _best_of_starts(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: int
         if fit > best_fit:
             best, best_fit = V, fit
             rec["chosen"] = k + 1
+        if keep_all and rs.start_agree > 0 and k == 1 and rs.n_starts > 2:
+            try:
+                cc = _agree_align(clf.box_a / Vs[0].b)(Vs[1].real().float(), Vs[0].real().float())[0]
+            except Exception:                              # noqa: BLE001 - not compared: every start runs
+                cc = -1.0
+            rec["pair_agreement"] = round(cc, 4)
+            if cc >= rs.start_agree:
+                log(f"[3d] the first two starts agree (cc {cc:.3f} >= {rs.start_agree:g}): the other {rs.n_starts - 2} "
+                    f"start{'s' if rs.n_starts > 3 else ''} not run")
+                rec["executed"] = 2
+                del V
+                break
         del V                                              # a fit-only choice keeps the best map so far, no other: the
                                                            # symmetry fallback's memory budget counts one (FALLBACK_VOL_BYTES)
     if rs.save_starts:
@@ -1050,27 +1177,38 @@ AGREE_RES_A = 15.0      # the starts are compared (and aligned) at this resoluti
 AGREE_OUTLIER = 0.05    # a start whose cc with the medoid is this far below the medoid's mean agreement is left out
 
 
+def _agree_align(apix: float):
+    """align(mov, ref) -> (score, mov aligned onto ref, or None) for the starts' comparison: voltools.align_maps at
+    AGREE_RES_A, both hands."""
+    from .voltools import align_maps
+
+    def align(mov, ref):
+        r = align_maps(mov, ref, apix, check_hand=True, res_a=AGREE_RES_A, log=lambda *a: None)
+        return float(r["score"]), r.get("aligned")
+    return align
+
+
 def _agreement_choice(Vs: list, apix: float, log=print, align=None, mean: bool = True) -> tuple:
     """The starts compared with each other: every pair aligned (both hands, AGREE_RES_A; voltools.align_maps, or
     align(mov, ref) -> (score, aligned map)), each start's agreement = its mean cc with the others, the medoid = the
     start that agrees most. Kept: the medoid and every start whose cc with it is within AGREE_OUTLIER of the medoid's
     agreement (a start that found another fold agrees with nobody - EMPIAR-10671: wrong starts 0.77-0.78 against the
-    medoid, right ones 0.84-0.95). Returned: the mean of the kept starts, each aligned onto the medoid (hand included)
-    and put on its scale by least squares; with 2 starts both (agreement cannot rank two). mean=False: the medoid
+    medoid, right ones 0.84-0.95). Returned: the mean of the kept starts, each aligned onto the medoid (hand included;
+    a start the pairs already aligned onto it is not aligned again) and put on its scale by least squares; with 2
+    starts both (agreement cannot rank two). mean=False: the medoid
     alone (RandomStart.split_a: each start's gold-standard halves are its own, and a mean of starts would mix them).
     C1 jobs only (_best_of_starts). -> (Volume, record)"""
     import itertools
     if align is None:
-        from .voltools import align_maps
-
-        def align(mov, ref):
-            r = align_maps(mov, ref, apix, check_hand=True, res_a=AGREE_RES_A, log=lambda *a: None)
-            return float(r["score"]), torch.as_tensor(r["aligned"])
+        align = _agree_align(apix)
     k = len(Vs)
     maps = [V.real().float() for V in Vs]
     P = np.eye(k)
+    onto = {}                                       # (i, j), i < j: start i aligned onto start j, reused for the mean
     for i, j in itertools.combinations(range(k), 2):
-        P[i, j] = P[j, i] = align(maps[i], maps[j])[0]
+        sc, a = align(maps[i], maps[j])
+        P[i, j] = P[j, i] = sc
+        onto[i, j] = torch.as_tensor(a).cpu()       # (host: up to k (k - 1) / 2 maps)
     agree = (P.sum(1) - 1) / max(k - 1, 1)
     med = int(np.argmax(agree))
     if k >= 3:
@@ -1092,7 +1230,8 @@ def _agreement_choice(Vs: list, apix: float, log=print, align=None, mean: bool =
     for i in keep:
         if i == med:
             continue
-        a = align(maps[i], ref)[1].to(ref.device).float()
+        a = onto[i, med] if (i, med) in onto else align(maps[i], ref)[1]     # (a pair aligned i onto the medoid:
+        a = torch.as_tensor(a).to(ref.device).float()                       # the same alignment, not searched again)
         acc += float((a * ref).sum() / (a * a).sum().clamp_min(1e-30)) * a      # onto the medoid's scale
     acc /= len(keep)
     V = Vs[med]
@@ -1370,12 +1509,14 @@ def _save_start(V: ab.Volume, box_a: float, outdir: str, log=print):
 
 
 def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: RandomStart | None = None, idx=None,
-                  dedup=None, log=print, src=None, half_of=None) -> dict:
+                  dedup=None, log=print, src=None, half_of=None, init=None) -> dict:
     """Ab initio from the loaded particles (all, or the host indices idx) without a 2D run: minibatch projection matching from a random start, then every
     particle placed in the map, then abinitio.run's refinement and outputs (summary["start"] = "particles"). With
     n_models > 1 and seeds "independent" every model has its own random start. dedup(centres shift t (n, 2) A, fit (n,),
     idx) -> boolean mask of the particles kept: applied to the picked centres before the projection matching (its held-out draws and
-    gold-standard halves) and again to the placed centres before the half split. half_of: abinitio.run's."""
+    gold-standard halves) and again to the placed centres before the half split. half_of: abinitio.run's.
+    init (a real map on its own box; one model): no projection matching - every particle is placed in this map (all
+    orientations and shifts, prm.sym imposed) and the refinement goes on from there (run_c1_then_global's second stage)."""
     prm = abinit_overrides(prm or ab.AbinitioParams())
     from .jobs_initial import seeds_refusal
     seeds_refusal(prm.seeds)                        # (seeds joint: refused, never run as another route)
@@ -1390,9 +1531,14 @@ def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: Ra
     relaxed = prm.relax_from.upper() if prm.relax_from and prm.sym.upper() == "C1" else ""
     sym = relaxed or prm.sym
     res0, res1 = schedule(clf.p.diameter_a, clf.box_a / clf.bmax, rs)
-    log(f"[3d] ab initio from {len(idx):,} particles without 2D classes ({sym}): random start, {rs.rounds} projection-matching rounds of "
-        f"{rs.batch_start} to {rs.batch_end} particles, {round(res0, 1):g} -> {round(res1, 1):g} A"
-        f"{' in equal frequency steps' if rs.freq_linear else ''}; the hand of the map is arbitrary")
+    if init is not None and M > 1:
+        raise ValueError("run_particles: a given start map (init) is for one model")
+    if init is not None:
+        log(f"[3d] {len(idx):,} particles placed in the given start map ({sym} imposed), then refined")
+    else:
+        log(f"[3d] ab initio from {len(idx):,} particles without 2D classes ({sym}): random start, {rs.rounds} projection-matching "
+            f"rounds of {rs.batch_start} to {rs.batch_end} particles, {round(res0, 1):g} -> {round(res1, 1):g} A"
+            f"{' in equal frequency steps' if rs.freq_linear else ''}; the hand of the map is arbitrary")
     t0 = time.perf_counter()
     independent = M > 1 and prm.seeds == "independent" and not relaxed
     _best_of_starts.last = None
@@ -1403,7 +1549,7 @@ def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: Ra
         vols, A, t, z = _independent_models(clf, idx, M, sym, rs, prm.seed, prm.seed_rounds, log=log)
         fit = None
     else:
-        gold = rs.split_a > 0
+        gold = rs.split_a > 0 and init is None      # (a given start map has no gold-standard halves)
         if dedup is not None:                       # duplicate picks out first (by the picked centres): one in the
             # held-out set that chooses among starts and the other in training would share their noise, as would one
             # in each gold-standard half
@@ -1414,7 +1560,8 @@ def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: Ra
             half_of = _gold_split(half_of, idx)     # one split for the projection matching, the placement and the refinement
             clf._sgd_half_of = half_of
         try:
-            vols = [_symmetric_start(clf, idx, sym, rs, prm.seed, log=log)]
+            vols = [_symmetric_start(clf, idx, sym, rs, prm.seed, log=log) if init is None
+                    else _init_volume(clf, init, rs)]
         finally:
             clf._sgd_half_of = None
         _save_start(vols[0], clf.box_a, outdir, log)
@@ -1448,8 +1595,11 @@ def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: Ra
     tz = t if t.dim() == 2 else t[torch.arange(n), z]
     result = SimpleNamespace(pops=np.ones(3), images=np.zeros((3, 8, 8), np.float32), labels=np.arange(n) % 3, idx=idx.numpy(),
                              psi=np.zeros(n, np.float32), offsets=tz.numpy())
-    starts = _best_of_starts.last or dict(requested=int(rs.n_starts), executed=1, selection=False, holdout=0, fits=[],
-                                          reason=f"{M} maps, seeds {prm.seeds}: every map grown once")
+    starts = _best_of_starts.last or (
+        dict(requested=0, executed=0, selection=False, holdout=0, fits=[], reason="a given start map: no projection matching")
+        if init is not None else
+        dict(requested=int(rs.n_starts), executed=1, selection=False, holdout=0, fits=[],
+             reason=f"{M} maps, seeds {prm.seeds}: every map grown once"))
     fb_ = starts.get("sym_fallback") or {}
     if fb_.get("kept") == "fallback" and fb_.get("res_end_a"):     # the map kept is the fallback's: its projection matching ran on its own,
         res1 = min(res1, float(fb_["res_end_a"]))                   # finer schedule (FALLBACK_RES), not the job's
@@ -1461,3 +1611,149 @@ def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: Ra
                  seconds=time.perf_counter() - t0, views=lambda A_, t_, sel: view_averages(clf, idx[sel], A_[sel], t_[sel]),
                  halves=halves)
     return ab.run(clf, result, outdir, prm, classes=None, log=log, src=src, start=start, half_of=half_of)
+
+
+def _init_volume(clf, init, rs: RandomStart) -> ab.Volume:
+    """A given real map (any box) as the start's Volume on the projection matching's small box (_sgd_box), in projection units
+    ((b / b0)^2, as abinitio's rebox)."""
+    v = torch.as_tensor(np.asarray(init, np.float32) if not torch.is_tensor(init) else init).float()
+    bs = _sgd_box(clf, schedule(clf.p.diameter_a, clf.box_a / clf.bmax, rs)[1])
+    V = ab.Volume(bs, clf.dev)
+    V.set_real(ab._to_box(v.to(clf.dev), bs, clf.dev) * (bs / v.shape[0]) ** 2)
+    return V
+
+
+# ---------------------------------------------------------------------------------------------------------- symmetry route
+SYM_ROUTES = ("auto", "direct", "c1_then_global")
+C1_STAGE_DIR = "c1_stage"   # run_c1_then_global: the C1 ab initio's files (its map.mrc, symmetrized.mrc, summary.json), a
+                            # subfolder of the job (not indexed as one of the job's maps: mapcatalog reads maps/)
+ROUTE_FRAME_RES = 12.0      # ... the resolution symalign looks for the group's axes in the C1 map at (as the panel's arm C)
+ROUTE_MIN_GAP = 0.02        # ... the axes hold for the route only when each beats its control (symalign.holds) by at least this
+                            # much in correlation and the control is not a cylinder's (symalign.cylindrical): a featureless
+                            # shell scores ~1.000 at every angle and passed holds' relative margin (C4 / D2 shells, control
+                            # 0.9997). On the ab initio panel every C1 map whose axes held had gaps of 0.034 (10444, C8) to
+                            # 0.44; the direct route's symmetry test uses the same 0.02 (SYM_SHOWN_MARGIN)
+
+
+def route_frame_holds(info: dict) -> bool:
+    """Whether a sym_frame record's axes hold for run_c1_then_global: symalign.holds, a control that is not a
+    cylinder's, and every axis (the n-fold, a Dn's perpendicular 2-fold) at least ROUTE_MIN_GAP above its control."""
+    from . import symalign
+    if not info.get("scores") or not symalign.holds(info) or symalign.cylindrical(info):
+        return False
+    r = symalign._raw(info)
+    for a, c in ((r.get("n_fold"), r.get("control")), (r.get("two_fold"), r.get("two_fold_median"))):
+        if a is None or c is None or a != a or c != c:
+            continue
+        if float(a) - float(c) < ROUTE_MIN_GAP:
+            return False
+    return True
+
+
+def framed_group(sym: str) -> bool:
+    """Whether symalign finds the frame of sym in a map: Cn / Dn with n >= 2 (not C1, T, O, I)."""
+    from . import symalign
+    try:
+        kind, n = symalign.parse(str(sym))
+    except ValueError:
+        return False
+    return n >= 2
+
+
+def sym_route_of(route: str, sym: str, n_models: int = 1, start: str = "particles") -> str:
+    """InitialModelSettings.sym_route for this job: "direct" or "c1_then_global". auto = c1_then_global for a Cn / Dn group
+    (n >= 2) on the particle start with one model, direct otherwise (C1; T / O / I, whose frames symalign does not find;
+    the class start; several models). A route asked for by name where it cannot run is refused (ValueError)."""
+    r = str(route or "auto").lower()
+    if r not in SYM_ROUTES:
+        raise ValueError(f"sym_route {route!r}: auto, direct or c1_then_global")
+    can = framed_group(sym) and int(n_models) <= 1 and str(start) == "particles"
+    if r == "auto":
+        return "c1_then_global" if can else "direct"
+    if r == "c1_then_global" and not can:
+        why = (f"{sym}: its frame is found only for Cn / Dn (n >= 2)" if not framed_group(sym) else
+               "it is for one model (n_models 1)" if int(n_models) > 1 else "it is for the particle start (start particles)")
+        raise ValueError(f"sym_route c1_then_global: {why}; use sym_route direct")
+    return r
+
+
+def run_c1_then_global(clf, outdir: str, prm: ab.AbinitioParams, rs: RandomStart, rs_c1: RandomStart | None = None,
+                       dedup=None, log=print, src=None, half_of=None, direct_if_weak: bool = False) -> dict:
+    """InitialModel sym_route c1_then_global (a Cn / Dn group, one model): the whole ab initio in C1 first (run_particles in
+    C1, its files in outdir/C1_STAGE_DIR), then the group's frame found in that C1 map (symalign.sym_frame at
+    ROUTE_FRAME_RES), the map turned into it and symmetrised (voltools.symmetrize_map), and every particle searched over
+    all orientations and shifts against that map with the group imposed, then refined in the group (run_particles with
+    init: the band's placement and refinement). The C1 stage's poses are not carried over: the second stage searches
+    afresh. A frame that does not hold (symalign.holds) is still used - the group the user stated is imposed in the best
+    frame found - and the summary warns. direct_if_weak (sym_route auto): when the frame does not hold, the second stage is
+    the direct route instead (run_particles with the group from a random start: the projection matching's C1 stage, its
+    map in the group's frame, the projection matching continued with the group; on the C1 stage's particles) - a C1
+    map without the group's axes is a poor start for the search (streptavidin re-centred picks, EMPIAR-10641: the C1 run's
+    map 0.39 against the deposited map, the search from it 0.50, the direct route right on one of two seeds). Summary:
+    run_particles' of the second stage, seconds_total of both, and sym_route = {route (the one that made the map),
+    frame scores, holds, symmetrised cc per operator, stage times, the C1 stage's resolution}."""
+    import dataclasses
+
+    from . import symalign, voltools
+    from .maputil import read_mrc, write_mrc
+    sym = str(prm.sym).upper()
+    c1dir = os.path.join(outdir, C1_STAGE_DIR)
+    os.makedirs(c1dir, exist_ok=True)
+    log(f"[3d] {sym} by the route c1_then_global: the ab initio in C1 first, then its map put in the {sym} frame and "
+        f"symmetrised, and every particle searched over all orientations in it with {sym} imposed")
+    t0 = time.perf_counter()
+    s1 = run_particles(clf, c1dir, dataclasses.replace(prm, sym="C1"), rs_c1 or rs, dedup=dedup, log=log,
+                       half_of=half_of)
+    t_c1 = time.perf_counter() - t0
+    with np.load(os.path.join(c1dir, "poses.npz")) as f_:
+        idx = torch.as_tensor(np.asarray(f_["idx"], np.int64))
+    os.remove(os.path.join(c1dir, "poses.npz"))             # (the C1 poses are not used again; the map is)
+    v1, apix1 = read_mrc(os.path.join(c1dir, "map.mrc"))
+    v1 = np.asarray(v1, np.float32)
+    # the group's axes through the box centre first (symalign.symmetry_centre, as Refine3D's symmetry check): a C1 map
+    # centred off its symmetry centre loses its 2-folds in the frame search (a D2 map moved by 4 voxels failed)
+    c_sym, c_info = symalign.symmetry_centre(v1, float(apix1), sym, res_a=ROUTE_FRAME_RES, log=log)
+    centre_a = None
+    if c_info.get("moved"):
+        v1t, c_a = symalign.move_to_centre(torch.as_tensor(v1), c_sym, float(apix1))
+        v1 = np.asarray(v1t.float().cpu() if torch.is_tensor(v1t) else v1t, np.float32)
+        centre_a = [round(float(x), 2) for x in (c_a.tolist() if torch.is_tensor(c_a) else c_a)]
+        log(f"[3d] the C1 map's {sym} symmetry centre was {centre_a} A from the box centre: the map moved there before "
+            f"its axes were looked for")
+    R, info = symalign.sym_frame(v1, float(apix1), sym, res_a=ROUTE_FRAME_RES, log=log)
+    ok = route_frame_holds(info)
+    vf, _ = symalign.apply_frame(v1, torch.eye(3)[None], R)
+    vs, ccs = voltools.symmetrize_map(vf.float().cpu(), sym)
+    vs = vs.float().cpu()
+    write_mrc(os.path.join(c1dir, "symmetrized.mrc"), vs.numpy(), float(apix1))
+    log(f"[3d] the C1 map in the {sym} frame ({'axes hold' if ok else 'axes do NOT hold'}: "
+        + ", ".join(f"{k} {v}" for k, v in (info.get("scores") or {}).items())
+        + f"); symmetrised, operator cc {', '.join(f'{c:.3f}' for c in ccs[1:])}")
+    t1 = time.perf_counter()
+    direct = direct_if_weak and not ok
+    if direct:
+        log(f"[3d] the {sym} axes do not hold in the C1 map: the map is made by the direct route instead (the projection "
+            f"matching from a random start with {sym} imposed after its C1 stage), on the same {len(idx):,} particles")
+        summ = run_particles(clf, outdir, prm, rs, idx=idx, dedup=dedup, log=log, src=src, half_of=half_of)
+    else:
+        summ = run_particles(clf, outdir, prm, rs, idx=idx, dedup=dedup, log=log, src=src, half_of=half_of, init=vs)
+    t_g = time.perf_counter() - t1
+    failed = [] if ok else (symalign.failed_axes(info) or ["a margin of " + str(ROUTE_MIN_GAP) + " over the controls"])
+    route = dict(route="direct" if direct else "c1_then_global", c1_stage=True, frame_res_a=ROUTE_FRAME_RES, frame_holds=ok,
+                 frame_scores=info.get("scores") or {}, frame_failed=failed,
+                 frame_rotation_deg=info.get("rotation_deg"), frame_notes=list(info.get("warnings") or []),
+                 symmetry_centre_a=centre_a, symmetrized_cc=[round(float(c), 4) for c in ccs],
+                 c1_resolution_a=s1.get("resolution_a"), c1_particles=s1.get("particles"),
+                 c1_starts=s1.get("starts"), c1_map=os.path.join(C1_STAGE_DIR, "map.mrc"),
+                 symmetrized_map=os.path.join(C1_STAGE_DIR, "symmetrized.mrc"),
+                 seconds_c1=round(t_c1, 1), seconds_group=round(t_g, 1))
+    if not ok:
+        how = (f"{sym} was imposed by the direct route (the projection matching continued with {sym})" if direct else
+               f"{sym} was imposed in the best frame found")
+        route["warning"] = (f"the C1 map does not show the {sym} you chose clearly (symmetry axes "
+                            f"{', '.join(failed) or 'not found'}): {how}. Check the map: the particle may not have this "
+                            f"symmetry, or junk in the particles smears the C1 map")
+        log(f"[3d] warning: {route['warning']}")
+    summ["sym_route"] = route
+    summ["seconds_total"] = round(float(summ.get("seconds_total") or 0) + t_c1, 1)
+    return summ

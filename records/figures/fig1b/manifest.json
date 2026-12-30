@@ -1,0 +1,42 @@
+[
+ {
+  "file": "pilus.png",
+  "name": "Type IVb pilus",
+  "value": "2.03 Å"
+ },
+ {
+  "file": "mevf.png",
+  "name": "MeV F–Fab 77",
+  "value": "2.60 Å"
+ },
+ {
+  "file": "t20s.png",
+  "name": "T20S proteasome",
+  "value": "2.69 Å"
+ },
+ {
+  "file": "bgal.png",
+  "name": "β-galactosidase",
+  "value": "2.65 Å"
+ },
+ {
+  "file": "trpv1.png",
+  "name": "TRPV1",
+  "value": "2.80 Å"
+ },
+ {
+  "file": "cb1.png",
+  "name": "CB1–Gi",
+  "value": "2.84 Å"
+ },
+ {
+  "file": "pf80s.png",
+  "name": "*P. falciparum* 80S",
+  "value": "3.11 Å"
+ },
+ {
+  "file": "hiv.png",
+  "name": "HIV-1 CA",
+  "value": "3.73 Å"
+ }
+]

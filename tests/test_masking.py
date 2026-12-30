@@ -349,3 +349,43 @@ def test_model_files_keeps_a_peak_mask_and_warns(tmp_path):
     written, _ = read_mrc(str(tmp_path / "mask.mrc"))
     assert torch.allclose(torch.as_tensor(written), cut.float(), atol=1e-5)
     assert rc.headline_resolution(9.0, True, rec, 20.0) == 9.0
+
+
+def test_soft_edge_is_where_the_settings_put_it_on_a_coarse_map():
+    """make_mask builds the soft edge on a grid fine enough for it: on a coarse map the working grid's voxel (a
+    quarter of the low-pass) is larger than the whole edge, and the mask already fell off inside the thresholded
+    surface (low-pass 22.5 A, extend 3 / soft 6: the 0.95 level 2.9 A inside, the 0.5 level at +2.8 A for +6 set;
+    low-pass 45 A: extend 10 gave the 0.95 level at -1.8 A). A working voxel within half of soft_a is left as it was."""
+    import math
+    import numpy as np
+    import torch
+    from celeris import masking as mk
+
+    def levels(n, apix, lp, ext, soft):
+        g = torch.arange(n).float()
+        c = (n // 2 + 0.37, n // 2 - 0.21, n // 2 + 0.13)
+        z, y, x = torch.meshgrid(g, g, g, indexing="ij")
+        d = torch.sqrt((z - c[0]) ** 2 + (y - c[1]) ** 2 + (x - c[2]) ** 2) * apix
+        radius = 0.23 * n * apix
+        m, info, _ = mk.make_mask((d <= radius).float(), apix, lowpass_a=lp, threshold=0.5, extend_a=ext, soft_a=soft)
+        dd, v = d.reshape(-1).numpy(), m.reshape(-1).numpy()
+        edges = np.linspace(0, dd.max(), int(dd.max() / (0.25 * apix)))
+        i = np.digitize(dd, edges)
+        p = (np.bincount(i, v, len(edges) + 1) / np.maximum(np.bincount(i, minlength=len(edges) + 1), 1))[1:-1]
+        r = 0.5 * (edges[1:] + edges[:-1])[:len(p)]
+
+        def cross(level):
+            j = np.where((p[:-1] >= level) & (p[1:] < level))[0][-1]
+            return r[j] + (p[j] - level) / (p[j] - p[j + 1]) * (r[j + 1] - r[j]) - radius
+        return cross(0.95), cross(0.5), info
+    hi, mid, info = levels(128, 2.0, 22.5, 3.0, 6.0)             # working voxel 5.6 A > soft_a / 2
+    assert 128 * 2.0 / info["working_grid"] > 3.0
+    assert hi > 1.0 and abs(mid - 6.0) < 1.5, (hi, mid)
+    wide = levels(144, 5.0, 45.0, 10.0, 6.0)[0]                  # extend_a acts on a 45 A map (voxel 5 A)
+    assert wide > 4.0, wide
+    core = np.zeros((32, 32, 32), bool)
+    core[10:20, 10:20, 10:20] = True
+    same, vox = mk.edge_grid(core, 2.9, 128, 1.0, 6.0)           # voxel within soft_a / 2: the working grid
+    assert same is core and vox == 2.9
+    fine, vox = mk.edge_grid(core, 8.0, 128, 2.0, 6.0)
+    assert fine.shape[0] == 128 and math.isclose(vox, 2.0) and fine.any()

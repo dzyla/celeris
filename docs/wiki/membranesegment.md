@@ -121,7 +121,8 @@ direction in the $xz$ plane is uniform over 180°, so 60° / 180° = one third o
 labels cannot cover (more than the two 30° caps about the beam, which hold only 13 %).
 
 The thickness has to match what the tomogram shows. On the RELION 5 tutorial data (EMPIAR-10164, HIV-1 virus-like
-particles, whose membrane carries the Gag lattice), `thickness_a` 45 Å found 1 of 47 annotated shells and 90 Å found 19.
+particles, whose membrane carries the Gag lattice), `thickness_a` 45 Å found none of the 47 annotated shells and 90 Å
+found 20 ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/untraced-rel-044.md)).
 
 ## The algorithm
 
@@ -182,12 +183,12 @@ along a lamella's surface or the edge of a carbon hole is real density of that s
 
 ## Pitfalls
 
-- **The wrong thickness.** A thickness far from what the tomogram shows finds little (1 of 47 shells at 45 Å on
-  EMPIAR-10164, 19 at 90 Å). Measure the membrane in a slice first.
+- **The wrong thickness.** A thickness far from what the tomogram shows finds little (none of 47 shells at 45 Å on
+  EMPIAR-10164, 20 at 90 Å). Measure the membrane in a slice first.
 - **Expecting closed vesicles.** Caps that face the beam are missing from the data; the job does not close them.
 - **Trusting the automatic threshold as a false-discovery rate.** The phase-randomised copy is a noise-only reference.
   On EMPIAR-10988 TS_026 (CryoET Data Portal dataset 10000, membrane annotation 114), the threshold factors 1, 1.5 and 2
-  gave a voxel precision of 0.03, 0.30 and 0.73 at a recall of 0.51, 0.23 and 0.12; the factor 1.5 was chosen on that
+  gave a voxel precision of 0.03, 0.29 and 0.73 at a recall of 0.51, 0.24 and 0.12 ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/untraced-rel-044.md)); the factor 1.5 was chosen on that
   tomogram and on EMPIAR-10164, so these numbers are not a held-out evaluation.
 - **Low-contrast membranes.** At the defaults, 29 % of the labels on TS_026 lay within 20 Å of an annotated membrane and
   24 % of the annotation within 20 Å of a label; most missed membranes have low contrast in the tomogram itself. A

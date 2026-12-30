@@ -1,0 +1,156 @@
+{
+ "what": "TemplateMatch: whole-image exhaustive search vs the default cascade, same image, template, orientations, defocus planes, whitening and statistics",
+ "data": "EMPIAR-11544",
+ "commit": "44a067e5b",
+ "radius_a": 20.0,
+ "deposited_min_z": 7.85,
+ "arguments": {
+  "mip": "<private>",
+  "tuned": "105,111,138",
+  "radius": 20.0,
+  "mip_z": 7.85,
+  "gpu": [
+   "case_113=NVIDIA GeForce RTX 5090"
+  ],
+  "commit": "44a067e5b"
+ },
+ "images": [
+  {
+   "case": "case_113",
+   "tuning_image": false,
+   "gpu": "NVIDIA GeForce RTX 5090",
+   "threshold_exhaustive": 7.724,
+   "threshold_cascade": 7.724,
+   "exhaustive_seconds": 44168.0,
+   "cascade_seconds": 15.5,
+   "exhaustive_trials": 20592000,
+   "exhaustive_pixels": 8645742,
+   "exhaustive_detections": 247,
+   "cascade_picks": 245,
+   "deposited_maxima": 236,
+   "cascade_recall_of_exhaustive": 0.9798,
+   "cascade_matched": 242,
+   "missed_by_cascade_exhaustive_z": [
+    8.15999984741211,
+    7.800000190734863,
+    7.75,
+    7.739999771118164,
+    7.739999771118164
+   ],
+   "recall_by_exhaustive_z_above_threshold": {
+    "0-0.5": [
+     81,
+     0.938
+    ],
+    "0.5-1": [
+     67,
+     1.0
+    ],
+    "1-2": [
+     75,
+     1.0
+    ],
+    "2-99": [
+     24,
+     1.0
+    ]
+   },
+   "cascade_not_in_exhaustive": 3,
+   "cascade_not_in_exhaustive_z": [
+    8.100000381469727,
+    7.840000152587891,
+    7.739999771118164
+   ],
+   "z_diff_matched_detections": {
+    "n": 242,
+    "median": 0.001,
+    "p5": -0.049,
+    "p95": 0.056,
+    "min": -0.097,
+    "max": 0.156
+   },
+   "z_diff_matched_tail": [],
+   "matched_distance_a": {
+    "n": 242,
+    "median": 0.1,
+    "p5": 0.023,
+    "p95": 0.683,
+    "min": 0.007,
+    "max": 2.511
+   },
+   "greedy_matcher": {
+    "cascade_matched": 242,
+    "cascade_not_in_exhaustive": 3
+   },
+   "z_diff_candidates_5A": {
+    "all": {
+     "n": 1104,
+     "median": 0.001,
+     "p5": -0.055,
+     "p95": 0.065,
+     "min": -1.508,
+     "max": 0.829
+    },
+    "exh_z_5-7": {
+     "n": 740,
+     "median": 0.0,
+     "p5": -0.056,
+     "p95": 0.074,
+     "min": -0.769,
+     "max": 0.829
+    },
+    "exh_z_7-8": {
+     "n": 169,
+     "median": 0.002,
+     "p5": -0.055,
+     "p95": 0.047,
+     "min": -1.508,
+     "max": 0.786
+    },
+    "exh_z_8-99": {
+     "n": 195,
+     "median": 0.001,
+     "p5": -0.045,
+     "p95": 0.055,
+     "min": -0.069,
+     "max": 0.116
+    }
+   },
+   "zmap_at_cascade_picks": {
+    "cascade_minus_zmap": {
+     "n": 245,
+     "median": 0.001,
+     "p5": -0.05,
+     "p95": 0.061,
+     "min": -0.098,
+     "max": 2.148
+    },
+    "picks_below_exhaustive_threshold": 3,
+    "unmatched_picks_below_exhaustive_threshold": 3,
+    "unmatched_picks_zmap": [
+     7.320000171661377,
+     5.690000057220459,
+     6.239999771118164
+    ]
+   },
+   "zmap_frame_check_detection_minus_map": {
+    "n": 247,
+    "median": -0.0,
+    "p5": -0.003,
+    "p95": 0.003,
+    "min": -0.004,
+    "max": 0.004
+   },
+   "zmap_mean_sd": [
+    5.15,
+    0.255
+   ],
+   "exhaustive_recall_of_deposited": 0.8559,
+   "exhaustive_not_at_deposited": 45,
+   "exhaustive_recall_of_deposited_greedy_matcher": 0.8559,
+   "cascade_recall_of_deposited": 0.8475,
+   "cascade_not_at_deposited": 45,
+   "cascade_recall_of_deposited_greedy_matcher": 0.8475
+  }
+ ]
+}

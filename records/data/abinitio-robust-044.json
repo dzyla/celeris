@@ -1,0 +1,3991 @@
+{
+  "record": "abinitio-robust-044",
+  "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+  "study": "Row 88: the held-out test of record abinitio-robust rerun at the commit. 17 cases (anonymous case IDs as in the record) x arms P (start 'particles', the default) and N (start 'classes' + start_check, the start chosen on development data in the record) x seeds 0 / 1: InitialModel, then Refine3D from it, both scored by map-model FSC against the deposited model (panel scoring; hand_mirrored = the better hand). Correct = Refine3D map-model FSC 0.5 <= 2 x reported resolution and <= 12 A (the record's rule). Arm N rerun at 44a067e5b (its 2D classes are each case copy's existing Class2D / Select, an input: no Class2D runs in the test); arm P from ecf3711c9.",
+  "scripts": "scripts/abinitio_robust_dev.py (run / runrefine / score; bundle <development scripts>/spa044/s88)",
+  "run": {
+    "P": {
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+      "cards": "NVIDIA RTX PRO 4500 Blackwell / RTX 4500 Ada (one job per case)",
+      "lsf_jobs": "96582-96598",
+      "host_load": "shared nodes, not idle: the seconds are not timings"
+    },
+    "N": {
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "cards": "NVIDIA RTX PRO 4500 Blackwell (97161, 97209, 97210) / NVIDIA TITAN RTX (97207) / NVIDIA GeForce RTX 2080 Ti (97208)",
+      "lsf_jobs": "97161 (bgal; stopped by its owner during t20s, before any t20s job was made), 97207-97210 (agent:spa_s88_g1-g4: the other 16 cases, t20s again in 97210)",
+      "bundle": "<development scripts>/spa044/s88/job.sh at f328e7a38 (submit.sh with S88_CASES / S88_TAG)",
+      "inputs": "each case copy's existing Class2D / Select (InitialModel input), copied fresh at the commit with data linked",
+      "host_load": "shared nodes, not idle: the seconds are not timings"
+    }
+  },
+  "runs": [
+    {
+      "case": "10025",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 26,
+      "refine3d_job": 28,
+      "initialmodel_seconds": 330,
+      "refine3d_seconds": 242,
+      "start_choice": "mean of starts 1, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.74,
+        "mm_fsc05_a": 5.738,
+        "cc_mask": 0.7585,
+        "hand_mirrored": true,
+        "mm_8_5": 0.6797,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 2.69,
+        "mm_fsc05_a": 2.784,
+        "cc_mask": 0.8188,
+        "hand_mirrored": true,
+        "mm_8_5": 0.8677,
+        "mm_5_4": 0.9038,
+        "mm_4_3.5": 0.8629,
+        "mm_3.5_3": 0.7621
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10025",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 27,
+      "refine3d_job": 29,
+      "initialmodel_seconds": 297,
+      "refine3d_seconds": 235,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.74,
+        "mm_fsc05_a": 5.738,
+        "cc_mask": 0.7569,
+        "hand_mirrored": true,
+        "mm_8_5": 0.6767,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 2.69,
+        "mm_fsc05_a": 2.781,
+        "cc_mask": 0.821,
+        "hand_mirrored": true,
+        "mm_8_5": 0.87,
+        "mm_5_4": 0.9076,
+        "mm_4_3.5": 0.8682,
+        "mm_3.5_3": 0.7678
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10028",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 26,
+      "refine3d_job": 28,
+      "initialmodel_seconds": 553,
+      "refine3d_seconds": 212,
+      "start_choice": "mean of starts 1, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.91,
+        "mm_fsc05_a": 5.966,
+        "cc_mask": 0.818,
+        "hand_mirrored": true,
+        "mm_8_5": 0.6299,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 4.16,
+        "mm_fsc05_a": 4.417,
+        "cc_mask": 0.779,
+        "hand_mirrored": true,
+        "mm_8_5": 0.6849,
+        "mm_5_4": 0.5067,
+        "mm_4_3.5": 0.2772,
+        "mm_3.5_3": 0.1006
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10028",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 27,
+      "refine3d_job": 29,
+      "initialmodel_seconds": 547,
+      "refine3d_seconds": 196,
+      "start_choice": "mean of starts 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.91,
+        "mm_fsc05_a": 5.968,
+        "cc_mask": 0.8169,
+        "hand_mirrored": false,
+        "mm_8_5": 0.6272,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 4.16,
+        "mm_fsc05_a": 4.423,
+        "cc_mask": 0.7788,
+        "hand_mirrored": false,
+        "mm_8_5": 0.6833,
+        "mm_5_4": 0.5047,
+        "mm_4_3.5": 0.2757,
+        "mm_3.5_3": 0.1007
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10097",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 23,
+      "refine3d_job": 25,
+      "initialmodel_seconds": 339,
+      "refine3d_seconds": 262,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.78,
+        "mm_fsc05_a": 6.149,
+        "cc_mask": 0.8249,
+        "hand_mirrored": false,
+        "mm_8_5": 0.5585,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 3.35,
+        "mm_fsc05_a": 3.548,
+        "cc_mask": 0.8123,
+        "hand_mirrored": false,
+        "mm_8_5": 0.704,
+        "mm_5_4": 0.6973,
+        "mm_4_3.5": 0.58,
+        "mm_3.5_3": 0.3167
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10097",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 24,
+      "refine3d_job": 26,
+      "initialmodel_seconds": 309,
+      "refine3d_seconds": 242,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.78,
+        "mm_fsc05_a": 5.828,
+        "cc_mask": 0.8375,
+        "hand_mirrored": true,
+        "mm_8_5": 0.638,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 3.26,
+        "mm_fsc05_a": 3.359,
+        "cc_mask": 0.8475,
+        "hand_mirrored": true,
+        "mm_8_5": 0.7751,
+        "mm_5_4": 0.8012,
+        "mm_4_3.5": 0.6618,
+        "mm_3.5_3": 0.3912
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10216",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 26,
+      "refine3d_job": 28,
+      "initialmodel_seconds": 109,
+      "refine3d_seconds": 633,
+      "start_choice": 2,
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.8,
+        "mm_fsc05_a": 5.715,
+        "cc_mask": 0.7491,
+        "hand_mirrored": false,
+        "mm_8_5": 0.6333,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 2.13,
+        "mm_fsc05_a": 2.125,
+        "cc_mask": 0.8309,
+        "hand_mirrored": false,
+        "mm_8_5": 0.8259,
+        "mm_5_4": 0.931,
+        "mm_4_3.5": 0.9347,
+        "mm_3.5_3": 0.9031
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10216",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 27,
+      "refine3d_job": 29,
+      "initialmodel_seconds": 99,
+      "refine3d_seconds": 635,
+      "start_choice": 2,
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.8,
+        "mm_fsc05_a": 5.718,
+        "cc_mask": 0.749,
+        "hand_mirrored": false,
+        "mm_8_5": 0.6327,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 2.12,
+        "mm_fsc05_a": 2.128,
+        "cc_mask": 0.8308,
+        "hand_mirrored": false,
+        "mm_8_5": 0.8259,
+        "mm_5_4": 0.9309,
+        "mm_4_3.5": 0.9344,
+        "mm_3.5_3": 0.9034
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10345",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 26,
+      "refine3d_job": 28,
+      "initialmodel_seconds": 401,
+      "refine3d_seconds": 110,
+      "start_choice": "mean of starts 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 19.37,
+        "mm_fsc05_a": 24.405,
+        "cc_mask": 0.3517,
+        "hand_mirrored": false,
+        "mm_8_5": -0.0443,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 19.37,
+        "mm_fsc05_a": 22.379,
+        "cc_mask": 0.1975,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0533,
+        "mm_5_4": -0.0064,
+        "mm_4_3.5": 0.0004,
+        "mm_3.5_3": 0.004
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10345",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 27,
+      "refine3d_job": 29,
+      "initialmodel_seconds": 410,
+      "refine3d_seconds": 110,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 16.84,
+        "mm_fsc05_a": 14.678,
+        "cc_mask": 0.4141,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0095,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 19.37,
+        "mm_fsc05_a": 13.408,
+        "cc_mask": 0.2417,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0633,
+        "mm_5_4": -0.0119,
+        "mm_4_3.5": 0.0231,
+        "mm_3.5_3": 0.0035
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10444",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 26,
+      "refine3d_job": 28,
+      "initialmodel_seconds": 1711,
+      "refine3d_seconds": 214,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 3.71,
+        "mm_fsc05_a": 6.921,
+        "cc_mask": 0.5664,
+        "hand_mirrored": true,
+        "mm_8_5": 0.5188,
+        "mm_5_4": 0.5794,
+        "mm_4_3.5": 0.485,
+        "mm_3.5_3": 0.271
+      },
+      "refine3d": {
+        "resolution_a": 3.43,
+        "mm_fsc05_a": 6.573,
+        "cc_mask": 0.571,
+        "hand_mirrored": true,
+        "mm_8_5": 0.5622,
+        "mm_5_4": 0.6818,
+        "mm_4_3.5": 0.6271,
+        "mm_3.5_3": 0.43
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10444",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 27,
+      "refine3d_job": 29,
+      "initialmodel_seconds": 1718,
+      "refine3d_seconds": 215,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 3.75,
+        "mm_fsc05_a": 7.76,
+        "cc_mask": 0.5131,
+        "hand_mirrored": true,
+        "mm_8_5": 0.3987,
+        "mm_5_4": 0.4008,
+        "mm_4_3.5": 0.3547,
+        "mm_3.5_3": 0.2036
+      },
+      "refine3d": {
+        "resolution_a": 3.32,
+        "mm_fsc05_a": 6.971,
+        "cc_mask": 0.5344,
+        "hand_mirrored": true,
+        "mm_8_5": 0.4864,
+        "mm_5_4": 0.5514,
+        "mm_4_3.5": 0.5027,
+        "mm_3.5_3": 0.3256
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10671",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 25,
+      "refine3d_job": 27,
+      "initialmodel_seconds": 1578,
+      "refine3d_seconds": 241,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 4.6,
+        "mm_fsc05_a": 13.214,
+        "cc_mask": 0.3619,
+        "hand_mirrored": true,
+        "mm_8_5": 0.1368,
+        "mm_5_4": 0.1098,
+        "mm_4_3.5": 0.0525,
+        "mm_3.5_3": 0.0314
+      },
+      "refine3d": {
+        "resolution_a": 7.86,
+        "mm_fsc05_a": 13.348,
+        "cc_mask": 0.3026,
+        "hand_mirrored": true,
+        "mm_8_5": 0.143,
+        "mm_5_4": 0.0961,
+        "mm_4_3.5": 0.0576,
+        "mm_3.5_3": 0.0216
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10671",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 26,
+      "refine3d_job": 28,
+      "initialmodel_seconds": 1487,
+      "refine3d_seconds": 228,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 4.53,
+        "mm_fsc05_a": 36.062,
+        "cc_mask": 0.2322,
+        "hand_mirrored": true,
+        "mm_8_5": 0.0382,
+        "mm_5_4": -0.0095,
+        "mm_4_3.5": 0.0256,
+        "mm_3.5_3": 0.0017
+      },
+      "refine3d": {
+        "resolution_a": 6.36,
+        "mm_fsc05_a": 33.816,
+        "cc_mask": 0.2249,
+        "hand_mirrored": true,
+        "mm_8_5": 0.0532,
+        "mm_5_4": -0.0153,
+        "mm_4_3.5": -0.0073,
+        "mm_3.5_3": 0.0132
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10728a",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 30,
+      "refine3d_job": 32,
+      "initialmodel_seconds": 1975,
+      "refine3d_seconds": 324,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 4.13,
+        "mm_fsc05_a": 31.206,
+        "cc_mask": 0.2455,
+        "hand_mirrored": false,
+        "mm_8_5": 0.012,
+        "mm_5_4": 0.0027,
+        "mm_4_3.5": 0.0229,
+        "mm_3.5_3": -0.0087
+      },
+      "refine3d": {
+        "resolution_a": 4.13,
+        "mm_fsc05_a": 30.794,
+        "cc_mask": 0.2384,
+        "hand_mirrored": false,
+        "mm_8_5": -0.0043,
+        "mm_5_4": -0.0014,
+        "mm_4_3.5": 0.0041,
+        "mm_3.5_3": -0.0083
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10728a",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 31,
+      "refine3d_job": 33,
+      "initialmodel_seconds": 2135,
+      "refine3d_seconds": 302,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 4.08,
+        "mm_fsc05_a": 34.578,
+        "cc_mask": 0.2349,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0006,
+        "mm_5_4": 0.0125,
+        "mm_4_3.5": 0.001,
+        "mm_3.5_3": 0.0056
+      },
+      "refine3d": {
+        "resolution_a": 4.13,
+        "mm_fsc05_a": 32.976,
+        "cc_mask": 0.2442,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0073,
+        "mm_5_4": 0.0382,
+        "mm_4_3.5": 0.0227,
+        "mm_3.5_3": 0.0037
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10728r",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 27,
+      "refine3d_job": 29,
+      "initialmodel_seconds": 2145,
+      "refine3d_seconds": 331,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 4.08,
+        "mm_fsc05_a": 29.703,
+        "cc_mask": 0.2374,
+        "hand_mirrored": false,
+        "mm_8_5": 0.0221,
+        "mm_5_4": -0.0067,
+        "mm_4_3.5": 0.0325,
+        "mm_3.5_3": -0.0011
+      },
+      "refine3d": {
+        "resolution_a": 4.25,
+        "mm_fsc05_a": 29.401,
+        "cc_mask": 0.2295,
+        "hand_mirrored": false,
+        "mm_8_5": 0.012,
+        "mm_5_4": 0.0163,
+        "mm_4_3.5": 0.0094,
+        "mm_3.5_3": -0.0116
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10728r",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 28,
+      "refine3d_job": 30,
+      "initialmodel_seconds": 2032,
+      "refine3d_seconds": 293,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 4.08,
+        "mm_fsc05_a": 34.414,
+        "cc_mask": 0.2224,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0039,
+        "mm_5_4": 0.0086,
+        "mm_4_3.5": -0.0011,
+        "mm_3.5_3": -0.0001
+      },
+      "refine3d": {
+        "resolution_a": 5.12,
+        "mm_fsc05_a": 29.597,
+        "cc_mask": 0.2346,
+        "hand_mirrored": false,
+        "mm_8_5": -0.0393,
+        "mm_5_4": 0.0192,
+        "mm_4_3.5": 0.0255,
+        "mm_3.5_3": 0.0075
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "11675r",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 24,
+      "refine3d_job": 26,
+      "initialmodel_seconds": 1748,
+      "refine3d_seconds": 270,
+      "start_choice": "mean of starts 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 4.86,
+        "mm_fsc05_a": 7.604,
+        "cc_mask": 0.7064,
+        "hand_mirrored": false,
+        "mm_8_5": 0.3703,
+        "mm_5_4": 0.2387,
+        "mm_4_3.5": 0.0819,
+        "mm_3.5_3": 0.0312
+      },
+      "refine3d": {
+        "resolution_a": 4.26,
+        "mm_fsc05_a": 6.472,
+        "cc_mask": 0.6477,
+        "hand_mirrored": false,
+        "mm_8_5": 0.492,
+        "mm_5_4": 0.3953,
+        "mm_4_3.5": 0.1318,
+        "mm_3.5_3": 0.0719
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "11675r",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 25,
+      "refine3d_job": 27,
+      "initialmodel_seconds": 1954,
+      "refine3d_seconds": 271,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.02,
+        "mm_fsc05_a": 7.259,
+        "cc_mask": 0.7229,
+        "hand_mirrored": true,
+        "mm_8_5": 0.4282,
+        "mm_5_4": 0.2872,
+        "mm_4_3.5": 0.0783,
+        "mm_3.5_3": 0.0286
+      },
+      "refine3d": {
+        "resolution_a": 4.38,
+        "mm_fsc05_a": 6.2,
+        "cc_mask": 0.6599,
+        "hand_mirrored": true,
+        "mm_8_5": 0.5023,
+        "mm_5_4": 0.388,
+        "mm_4_3.5": 0.1385,
+        "mm_3.5_3": 0.0652
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "11884a",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 18,
+      "refine3d_job": 20,
+      "initialmodel_seconds": 251,
+      "refine3d_seconds": 178,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 18.32,
+        "mm_fsc05_a": 31.499,
+        "cc_mask": 0.2118,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0157,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 18.32,
+        "mm_fsc05_a": 32.794,
+        "cc_mask": 0.0327,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0322,
+        "mm_5_4": 0.0028,
+        "mm_4_3.5": 0.0081,
+        "mm_3.5_3": 0.0028
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "11884a",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 19,
+      "refine3d_job": 21,
+      "initialmodel_seconds": 266,
+      "refine3d_seconds": 170,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 18.32,
+        "mm_fsc05_a": 33.438,
+        "cc_mask": 0.163,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0011,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 17.41,
+        "mm_fsc05_a": 32.416,
+        "cc_mask": 0.028,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0275,
+        "mm_5_4": 0.0015,
+        "mm_4_3.5": 0.0039,
+        "mm_3.5_3": 0.0064
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "12034",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 19,
+      "refine3d_job": 21,
+      "initialmodel_seconds": 1167,
+      "refine3d_seconds": 271,
+      "start_choice": 2,
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 9.49,
+        "mm_fsc05_a": 31.752,
+        "cc_mask": 0.3592,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0198,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 8.89,
+        "mm_fsc05_a": 29.288,
+        "cc_mask": 0.2347,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0494,
+        "mm_5_4": 0.0132,
+        "mm_4_3.5": 0.0287,
+        "mm_3.5_3": 0.0017
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "12034",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 20,
+      "refine3d_job": 22,
+      "initialmodel_seconds": 320,
+      "refine3d_seconds": 228,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 18.16,
+        "mm_fsc05_a": 15.69,
+        "cc_mask": 0.4278,
+        "hand_mirrored": true,
+        "mm_8_5": 0.0036,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 10.99,
+        "mm_fsc05_a": 15.3,
+        "cc_mask": 0.2563,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0347,
+        "mm_5_4": -0.0075,
+        "mm_4_3.5": 0.0255,
+        "mm_3.5_3": -0.0061
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "12620a",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 16,
+      "refine3d_job": 18,
+      "initialmodel_seconds": 243,
+      "refine3d_seconds": 357,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 13.21,
+        "mm_fsc05_a": 47.862,
+        "cc_mask": 0.2752,
+        "hand_mirrored": false,
+        "mm_8_5": 0.0449,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 15.73,
+        "mm_fsc05_a": 28.601,
+        "cc_mask": 0.1682,
+        "hand_mirrored": false,
+        "mm_8_5": -0.0838,
+        "mm_5_4": -0.0003,
+        "mm_4_3.5": 0.0086,
+        "mm_3.5_3": -0.0058
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "12620a",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 17,
+      "refine3d_job": 19,
+      "initialmodel_seconds": 216,
+      "refine3d_seconds": 357,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 13.76,
+        "mm_fsc05_a": 24.843,
+        "cc_mask": 0.3226,
+        "hand_mirrored": true,
+        "mm_8_5": -0.068,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 13.76,
+        "mm_fsc05_a": 26.227,
+        "cc_mask": 0.1308,
+        "hand_mirrored": true,
+        "mm_8_5": -0.061,
+        "mm_5_4": -0.0224,
+        "mm_4_3.5": 0.0167,
+        "mm_3.5_3": -0.0
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "12916",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 23,
+      "refine3d_job": 25,
+      "initialmodel_seconds": 314,
+      "refine3d_seconds": 200,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 8.37,
+        "mm_fsc05_a": 18.189,
+        "cc_mask": 0.3417,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0105,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 7.85,
+        "mm_fsc05_a": 15.082,
+        "cc_mask": 0.1968,
+        "hand_mirrored": true,
+        "mm_8_5": -0.0059,
+        "mm_5_4": -0.0098,
+        "mm_4_3.5": 0.0158,
+        "mm_3.5_3": 0.0078
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "12916",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 24,
+      "refine3d_job": 26,
+      "initialmodel_seconds": 281,
+      "refine3d_seconds": 195,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 8.37,
+        "mm_fsc05_a": 10.857,
+        "cc_mask": 0.5273,
+        "hand_mirrored": false,
+        "mm_8_5": 0.1415,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 6.31,
+        "mm_fsc05_a": 9.117,
+        "cc_mask": 0.365,
+        "hand_mirrored": false,
+        "mm_8_5": 0.2681,
+        "mm_5_4": 0.1282,
+        "mm_4_3.5": 0.0295,
+        "mm_3.5_3": 0.013
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "bgal",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 99,
+      "refine3d_job": 101,
+      "initialmodel_seconds": 149,
+      "refine3d_seconds": 56,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.69,
+        "mm_fsc05_a": 5.689,
+        "cc_mask": 0.8365,
+        "hand_mirrored": false,
+        "mm_8_5": 0.771,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 3.03,
+        "mm_fsc05_a": 3.006,
+        "cc_mask": 0.8535,
+        "hand_mirrored": false,
+        "mm_8_5": 0.8903,
+        "mm_5_4": 0.9158,
+        "mm_4_3.5": 0.8325,
+        "mm_3.5_3": 0.6354
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "bgal",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 100,
+      "refine3d_job": 102,
+      "initialmodel_seconds": 157,
+      "refine3d_seconds": 50,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.69,
+        "mm_fsc05_a": 5.689,
+        "cc_mask": 0.8371,
+        "hand_mirrored": true,
+        "mm_8_5": 0.7726,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 3.03,
+        "mm_fsc05_a": 3.005,
+        "cc_mask": 0.8531,
+        "hand_mirrored": true,
+        "mm_8_5": 0.8895,
+        "mm_5_4": 0.9154,
+        "mm_4_3.5": 0.8325,
+        "mm_3.5_3": 0.6358
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "hcn1",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 269,
+      "refine3d_job": 271,
+      "initialmodel_seconds": 260,
+      "refine3d_seconds": 192,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.94,
+        "mm_fsc05_a": 6.038,
+        "cc_mask": 0.7464,
+        "hand_mirrored": true,
+        "mm_8_5": 0.6009,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 3.83,
+        "mm_fsc05_a": 3.748,
+        "cc_mask": 0.7228,
+        "hand_mirrored": true,
+        "mm_8_5": 0.761,
+        "mm_5_4": 0.7607,
+        "mm_4_3.5": 0.4763,
+        "mm_3.5_3": 0.1639
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "hcn1",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 270,
+      "refine3d_job": 272,
+      "initialmodel_seconds": 243,
+      "refine3d_seconds": 182,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.94,
+        "mm_fsc05_a": 5.975,
+        "cc_mask": 0.758,
+        "hand_mirrored": true,
+        "mm_8_5": 0.63,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 3.87,
+        "mm_fsc05_a": 3.757,
+        "cc_mask": 0.7277,
+        "hand_mirrored": true,
+        "mm_8_5": 0.761,
+        "mm_5_4": 0.7644,
+        "mm_4_3.5": 0.4606,
+        "mm_3.5_3": 0.1556
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "t20s",
+      "arm": "P",
+      "seed": 0,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 62,
+      "refine3d_job": 64,
+      "initialmodel_seconds": 283,
+      "refine3d_seconds": 110,
+      "start_choice": "mean of starts 1, 2, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.83,
+        "mm_fsc05_a": 5.974,
+        "cc_mask": 0.6906,
+        "hand_mirrored": true,
+        "mm_8_5": 0.5747,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 3.1,
+        "mm_fsc05_a": 3.364,
+        "cc_mask": 0.6325,
+        "hand_mirrored": true,
+        "mm_8_5": 0.7665,
+        "mm_5_4": 0.7474,
+        "mm_4_3.5": 0.6238,
+        "mm_3.5_3": 0.3997
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "t20s",
+      "arm": "P",
+      "seed": 1,
+      "settings": {
+        "start": "particles"
+      },
+      "initialmodel_job": 63,
+      "refine3d_job": 65,
+      "initialmodel_seconds": 275,
+      "refine3d_seconds": 104,
+      "start_choice": "mean of starts 1, 3",
+      "start_check": null,
+      "initialmodel": {
+        "resolution_a": 5.83,
+        "mm_fsc05_a": 5.972,
+        "cc_mask": 0.691,
+        "hand_mirrored": true,
+        "mm_8_5": 0.5759,
+        "mm_5_4": null,
+        "mm_4_3.5": null,
+        "mm_3.5_3": null
+      },
+      "refine3d": {
+        "resolution_a": 3.1,
+        "mm_fsc05_a": 3.321,
+        "cc_mask": 0.6418,
+        "hand_mirrored": true,
+        "mm_8_5": 0.7761,
+        "mm_5_4": 0.7648,
+        "mm_4_3.5": 0.6446,
+        "mm_3.5_3": 0.4169
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9"
+    },
+    {
+      "case": "10025",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 26,
+      "refine3d_job": 28,
+      "initialmodel_seconds": 326,
+      "refine3d_seconds": 146,
+      "start_check": {
+        "fit_classes": 0.32642,
+        "fit_particles": 0.34862,
+        "band_a": 12.0,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 274.4,
+        "map_agreement": 0.9776,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            45.0377,
+            44.9806,
+            44.7331
+          ],
+          "views": [
+            {
+              "occupied": 0.54,
+              "top10_share": 0.501
+            },
+            {
+              "occupied": 0.588,
+              "top10_share": 0.453
+            },
+            {
+              "occupied": 0.596,
+              "top10_share": 0.428
+            }
+          ],
+          "chosen": 1,
+          "fit_choice": 1,
+          "rule": "held-out fit"
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.74,
+        "mm_fsc05_a": 5.738,
+        "cc_mask": 0.7567,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 2.69,
+        "mm_fsc05_a": 2.783,
+        "cc_mask": 0.8208,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "10025",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 27,
+      "refine3d_job": 29,
+      "initialmodel_seconds": 323,
+      "refine3d_seconds": 131,
+      "start_check": {
+        "fit_classes": 0.32587,
+        "fit_particles": 0.34888,
+        "band_a": 12.0,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 275.0,
+        "map_agreement": 0.9767,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            45.0494,
+            44.2429,
+            45.216
+          ],
+          "views": [
+            {
+              "occupied": 0.53,
+              "top10_share": 0.496
+            },
+            {
+              "occupied": 0.487,
+              "top10_share": 0.564
+            },
+            {
+              "occupied": 0.574,
+              "top10_share": 0.463
+            }
+          ],
+          "chosen": 3,
+          "fit_choice": 3,
+          "rule": "held-out fit"
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.74,
+        "mm_fsc05_a": 5.738,
+        "cc_mask": 0.7567,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 2.69,
+        "mm_fsc05_a": 2.781,
+        "cc_mask": 0.8208,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "10028",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 26,
+      "refine3d_job": 28,
+      "initialmodel_seconds": 412,
+      "refine3d_seconds": 216,
+      "start_check": {
+        "fit_classes": 0.30076,
+        "fit_particles": 0.32025,
+        "band_a": 12.0,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 354.3,
+        "map_agreement": 0.8693,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            61.9219,
+            62.0306,
+            61.7381
+          ],
+          "views": [
+            {
+              "occupied": 0.339,
+              "top10_share": 0.664
+            },
+            {
+              "occupied": 0.312,
+              "top10_share": 0.672
+            },
+            {
+              "occupied": 0.32,
+              "top10_share": 0.67
+            }
+          ],
+          "chosen": "mean of starts 1, 2, 3",
+          "fit_choice": 2,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.9505,
+                0.9502
+              ],
+              [
+                0.9505,
+                1.0,
+                0.9509
+              ],
+              [
+                0.9502,
+                0.9509,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.9504,
+              0.9507,
+              0.9506
+            ],
+            "medoid": 2,
+            "kept": [
+              1,
+              2,
+              3
+            ],
+            "left_out": [],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.91,
+        "mm_fsc05_a": 5.947,
+        "cc_mask": 0.8184,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 4.19,
+        "mm_fsc05_a": 4.419,
+        "cc_mask": 0.7825,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "10028",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 27,
+      "refine3d_job": 29,
+      "initialmodel_seconds": 407,
+      "refine3d_seconds": 201,
+      "start_check": {
+        "fit_classes": 0.32197,
+        "fit_particles": 0.3061,
+        "band_a": 12.0,
+        "chosen": "classes",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 352.1,
+        "map_agreement": 0.8915,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            41.2011,
+            52.3184,
+            61.4447
+          ],
+          "views": [
+            {
+              "occupied": 0.186,
+              "top10_share": 0.896
+            },
+            {
+              "occupied": 0.266,
+              "top10_share": 0.775
+            },
+            {
+              "occupied": 0.329,
+              "top10_share": 0.688
+            }
+          ],
+          "chosen": "mean of starts 2, 3",
+          "fit_choice": 3,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.7132,
+                0.6772
+              ],
+              [
+                0.7132,
+                1.0,
+                0.8384
+              ],
+              [
+                0.6772,
+                0.8384,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.6952,
+              0.7758,
+              0.7578
+            ],
+            "medoid": 2,
+            "kept": [
+              2,
+              3
+            ],
+            "left_out": [
+              1
+            ],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.91,
+        "mm_fsc05_a": 5.955,
+        "cc_mask": 0.8184,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 4.16,
+        "mm_fsc05_a": 4.419,
+        "cc_mask": 0.7829,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "10097",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 23,
+      "refine3d_job": 25,
+      "initialmodel_seconds": 829,
+      "refine3d_seconds": 599,
+      "start_check": {
+        "fit_classes": 0.33305,
+        "fit_particles": 0.33175,
+        "band_a": 12.0,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 5000,
+        "seconds": 672.7,
+        "map_agreement": 0.9434,
+        "class_cc_classes": 0.9024,
+        "class_cc_particles": 0.8989,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            29.0286,
+            29.5392,
+            28.4616
+          ],
+          "views": [
+            {
+              "occupied": 0.678,
+              "top10_share": 0.445
+            },
+            {
+              "occupied": 0.671,
+              "top10_share": 0.401
+            },
+            {
+              "occupied": 0.673,
+              "top10_share": 0.454
+            }
+          ],
+          "chosen": 2,
+          "fit_choice": 2,
+          "rule": "held-out fit"
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.78,
+        "mm_fsc05_a": 5.782,
+        "cc_mask": 0.8298,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 3.26,
+        "mm_fsc05_a": 3.397,
+        "cc_mask": 0.8425,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "10097",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 24,
+      "refine3d_job": 26,
+      "initialmodel_seconds": 833,
+      "refine3d_seconds": 587,
+      "start_check": {
+        "fit_classes": 0.33208,
+        "fit_particles": 0.33137,
+        "band_a": 12.0,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 5000,
+        "seconds": 674.9,
+        "map_agreement": 0.9444,
+        "class_cc_classes": 0.9025,
+        "class_cc_particles": 0.8997,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            29.7962,
+            29.0138,
+            29.7862
+          ],
+          "views": [
+            {
+              "occupied": 0.668,
+              "top10_share": 0.383
+            },
+            {
+              "occupied": 0.673,
+              "top10_share": 0.454
+            },
+            {
+              "occupied": 0.666,
+              "top10_share": 0.402
+            }
+          ],
+          "chosen": 1,
+          "fit_choice": 1,
+          "rule": "held-out fit"
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.78,
+        "mm_fsc05_a": 5.81,
+        "cc_mask": 0.8309,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 3.22,
+        "mm_fsc05_a": 3.396,
+        "cc_mask": 0.8408,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "10216",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 26,
+      "refine3d_job": 28,
+      "initialmodel_seconds": 185,
+      "refine3d_seconds": 369,
+      "start_check": {
+        "fit_classes": 0.26825,
+        "fit_particles": 0.29178,
+        "band_a": 12.0,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 153.9,
+        "map_agreement": 0.8535,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            43.789,
+            35.2611,
+            25.6102
+          ],
+          "views": [
+            {
+              "occupied": 1.0,
+              "top10_share": 0.178
+            },
+            {
+              "occupied": 1.0,
+              "top10_share": 0.156
+            },
+            {
+              "occupied": 0.404,
+              "top10_share": 0.671
+            }
+          ],
+          "chosen": 1,
+          "fit_choice": 1,
+          "rule": "held-out fit"
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.8,
+        "mm_fsc05_a": 5.727,
+        "cc_mask": 0.7456,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 2.13,
+        "mm_fsc05_a": 2.134,
+        "cc_mask": 0.8306,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "10216",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 27,
+      "refine3d_job": 29,
+      "initialmodel_seconds": 181,
+      "refine3d_seconds": 345,
+      "start_check": {
+        "fit_classes": 0.28359,
+        "fit_particles": 0.27433,
+        "band_a": 12.0,
+        "chosen": "classes",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 153.2,
+        "map_agreement": 0.8573,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            35.3837,
+            36.1507,
+            35.5872
+          ],
+          "views": [
+            {
+              "occupied": 1.0,
+              "top10_share": 0.215
+            },
+            {
+              "occupied": 1.0,
+              "top10_share": 0.182
+            },
+            {
+              "occupied": 1.0,
+              "top10_share": 0.169
+            }
+          ],
+          "chosen": 2,
+          "fit_choice": 2,
+          "rule": "held-out fit"
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.8,
+        "mm_fsc05_a": 5.719,
+        "cc_mask": 0.7513,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 2.13,
+        "mm_fsc05_a": 2.119,
+        "cc_mask": 0.8302,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "10345",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 26,
+      "refine3d_job": 28,
+      "initialmodel_seconds": 1254,
+      "refine3d_seconds": 183,
+      "start_check": {
+        "fit_classes": 0.25658,
+        "fit_particles": 0.27211,
+        "band_a": 17.6,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 1174.8,
+        "map_agreement": 0.4716,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            27.2594,
+            28.6161,
+            27.7098
+          ],
+          "views": [
+            {
+              "occupied": 0.901,
+              "top10_share": 0.237
+            },
+            {
+              "occupied": 0.889,
+              "top10_share": 0.254
+            },
+            {
+              "occupied": 0.877,
+              "top10_share": 0.248
+            }
+          ],
+          "chosen": "mean of starts 1, 2, 3",
+          "fit_choice": 2,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.6178,
+                0.6657
+              ],
+              [
+                0.6178,
+                1.0,
+                0.734
+              ],
+              [
+                0.6657,
+                0.734,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.6418,
+              0.6759,
+              0.6999
+            ],
+            "medoid": 3,
+            "kept": [
+              1,
+              2,
+              3
+            ],
+            "left_out": [],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 16.14,
+        "mm_fsc05_a": 23.934,
+        "cc_mask": 0.3967,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 18.45,
+        "mm_fsc05_a": 21.933,
+        "cc_mask": 0.2193,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "10345",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 27,
+      "refine3d_job": 29,
+      "initialmodel_seconds": 1285,
+      "refine3d_seconds": 230,
+      "start_check": {
+        "fit_classes": 0.25875,
+        "fit_particles": 0.30187,
+        "band_a": 17.6,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 1189.1,
+        "map_agreement": 0.5123,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            30.7112,
+            30.2938,
+            27.0425
+          ],
+          "views": [
+            {
+              "occupied": 0.915,
+              "top10_share": 0.23
+            },
+            {
+              "occupied": 0.893,
+              "top10_share": 0.214
+            },
+            {
+              "occupied": 0.886,
+              "top10_share": 0.259
+            }
+          ],
+          "chosen": "mean of starts 1, 2",
+          "fit_choice": 1,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.9213,
+                0.7122
+              ],
+              [
+                0.9213,
+                1.0,
+                0.6905
+              ],
+              [
+                0.7122,
+                0.6905,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.8168,
+              0.8059,
+              0.7014
+            ],
+            "medoid": 1,
+            "kept": [
+              1,
+              2
+            ],
+            "left_out": [
+              3
+            ],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 9.22,
+        "mm_fsc05_a": 8.344,
+        "cc_mask": 0.7344,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 6.15,
+        "mm_fsc05_a": 6.81,
+        "cc_mask": 0.5468,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "10444",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 26,
+      "refine3d_job": 28,
+      "initialmodel_seconds": 252,
+      "refine3d_seconds": 196,
+      "start_check": {
+        "fit_classes": 0.3687,
+        "fit_particles": 0.35636,
+        "band_a": 12.0,
+        "chosen": "classes",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 211.8,
+        "map_agreement": 0.6633,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            38.0107,
+            38.5023,
+            38.1002
+          ],
+          "views": [
+            {
+              "occupied": 0.712,
+              "top10_share": 0.408
+            },
+            {
+              "occupied": 0.707,
+              "top10_share": 0.415
+            },
+            {
+              "occupied": 0.758,
+              "top10_share": 0.38
+            }
+          ],
+          "chosen": 2,
+          "fit_choice": 2,
+          "rule": "held-out fit",
+          "frame_warning": "C8 frame check on the C1 intermediate. The primary axis scored 0.934 against a control of 0.94, below the required 0.955. C8 was imposed in the selected frame for this trial. Compare with another ab initio start or refine in C1."
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 6.78,
+        "mm_fsc05_a": 25.473,
+        "cc_mask": 0.2774,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 3.71,
+        "mm_fsc05_a": 25.814,
+        "cc_mask": 0.1488,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "10444",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 27,
+      "refine3d_job": 29,
+      "initialmodel_seconds": 246,
+      "refine3d_seconds": 201,
+      "start_check": {
+        "fit_classes": 0.3674,
+        "fit_particles": 0.35189,
+        "band_a": 12.0,
+        "chosen": "classes",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 211.1,
+        "map_agreement": 0.6274,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            38.8316,
+            39.3773,
+            38.8698
+          ],
+          "views": [
+            {
+              "occupied": 0.741,
+              "top10_share": 0.408
+            },
+            {
+              "occupied": 0.622,
+              "top10_share": 0.531
+            },
+            {
+              "occupied": 0.671,
+              "top10_share": 0.476
+            }
+          ],
+          "chosen": 2,
+          "fit_choice": 2,
+          "rule": "held-out fit",
+          "frame_warning": "C8 frame check on the C1 intermediate. The primary axis scored 0.931 against a control of 0.942, below the required 0.956. C8 was imposed in the selected frame for this trial. Compare with another ab initio start or refine in C1."
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 6.78,
+        "mm_fsc05_a": 25.672,
+        "cc_mask": 0.279,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 3.62,
+        "mm_fsc05_a": 96.245,
+        "cc_mask": 0.1796,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "10671",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 25,
+      "refine3d_job": 27,
+      "initialmodel_seconds": 122,
+      "refine3d_seconds": 149,
+      "start_check": {
+        "fit_classes": 0.41953,
+        "fit_particles": 0.40268,
+        "band_a": 16.6,
+        "chosen": "classes",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 80.4,
+        "map_agreement": 0.5767,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            35.3252,
+            35.3574,
+            35.6605
+          ],
+          "views": [
+            {
+              "occupied": 0.596,
+              "top10_share": 0.435
+            },
+            {
+              "occupied": 0.569,
+              "top10_share": 0.476
+            },
+            {
+              "occupied": 0.637,
+              "top10_share": 0.426
+            }
+          ],
+          "chosen": "mean of starts 1, 2, 3",
+          "fit_choice": 3,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.8242,
+                0.8878
+              ],
+              [
+                0.8242,
+                1.0,
+                0.8906
+              ],
+              [
+                0.8878,
+                0.8906,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.856,
+              0.8574,
+              0.8892
+            ],
+            "medoid": 3,
+            "kept": [
+              1,
+              2,
+              3
+            ],
+            "left_out": [],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 12.99,
+        "mm_fsc05_a": 16.828,
+        "cc_mask": 0.4111,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 12.99,
+        "mm_fsc05_a": 35.419,
+        "cc_mask": 0.1407,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "10671",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 26,
+      "refine3d_job": 28,
+      "initialmodel_seconds": 112,
+      "refine3d_seconds": 138,
+      "start_check": {
+        "fit_classes": 0.41951,
+        "fit_particles": 0.40308,
+        "band_a": 16.6,
+        "chosen": "classes",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 75.8,
+        "map_agreement": 0.5582,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            35.709,
+            35.7075,
+            35.8277
+          ],
+          "views": [
+            {
+              "occupied": 0.615,
+              "top10_share": 0.426
+            },
+            {
+              "occupied": 0.625,
+              "top10_share": 0.408
+            },
+            {
+              "occupied": 0.586,
+              "top10_share": 0.424
+            }
+          ],
+          "chosen": "mean of starts 1, 2, 3",
+          "fit_choice": 3,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.8674,
+                0.9116
+              ],
+              [
+                0.8674,
+                1.0,
+                0.9113
+              ],
+              [
+                0.9116,
+                0.9113,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.8895,
+              0.8893,
+              0.9114
+            ],
+            "medoid": 3,
+            "kept": [
+              1,
+              2,
+              3
+            ],
+            "left_out": [],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 12.45,
+        "mm_fsc05_a": 16.963,
+        "cc_mask": 0.4142,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 17.58,
+        "mm_fsc05_a": 35.082,
+        "cc_mask": 0.1425,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "10728a",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 30,
+      "refine3d_job": 32,
+      "initialmodel_seconds": 400,
+      "refine3d_seconds": 306,
+      "start_check": {
+        "fit_classes": 0.37469,
+        "fit_particles": 0.37525,
+        "band_a": 15.9,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 5000,
+        "seconds": 223.0,
+        "map_agreement": 0.7017,
+        "class_cc_classes": 0.7887,
+        "class_cc_particles": 0.7632,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            34.4527,
+            34.2766,
+            33.9713
+          ],
+          "views": [
+            {
+              "occupied": 0.939,
+              "top10_share": 0.233
+            },
+            {
+              "occupied": 0.898,
+              "top10_share": 0.226
+            },
+            {
+              "occupied": 0.903,
+              "top10_share": 0.237
+            }
+          ],
+          "chosen": "mean of starts 1, 2, 3",
+          "fit_choice": 1,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.7848,
+                0.8337
+              ],
+              [
+                0.7848,
+                1.0,
+                0.773
+              ],
+              [
+                0.8337,
+                0.773,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.8093,
+              0.7789,
+              0.8034
+            ],
+            "medoid": 1,
+            "kept": [
+              1,
+              2,
+              3
+            ],
+            "left_out": [],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 11.61,
+        "mm_fsc05_a": 27.227,
+        "cc_mask": 0.3839,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 9.74,
+        "mm_fsc05_a": 26.065,
+        "cc_mask": 0.2281,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "10728a",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 31,
+      "refine3d_job": 33,
+      "initialmodel_seconds": 402,
+      "refine3d_seconds": 312,
+      "start_check": {
+        "fit_classes": 0.37426,
+        "fit_particles": 0.37662,
+        "band_a": 15.9,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 5000,
+        "seconds": 223.0,
+        "map_agreement": 0.6764,
+        "class_cc_classes": 0.7867,
+        "class_cc_particles": 0.759,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            34.1597,
+            33.9441,
+            34.029
+          ],
+          "views": [
+            {
+              "occupied": 0.91,
+              "top10_share": 0.22
+            },
+            {
+              "occupied": 0.92,
+              "top10_share": 0.229
+            },
+            {
+              "occupied": 0.92,
+              "top10_share": 0.223
+            }
+          ],
+          "chosen": "mean of starts 1, 2, 3",
+          "fit_choice": 1,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.8118,
+                0.8321
+              ],
+              [
+                0.8118,
+                1.0,
+                0.8107
+              ],
+              [
+                0.8321,
+                0.8107,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.8219,
+              0.8112,
+              0.8214
+            ],
+            "medoid": 1,
+            "kept": [
+              1,
+              2,
+              3
+            ],
+            "left_out": [],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 10.06,
+        "mm_fsc05_a": 31.7,
+        "cc_mask": 0.3892,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 9.43,
+        "mm_fsc05_a": 17.227,
+        "cc_mask": 0.2576,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "10728r",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 27,
+      "refine3d_job": 29,
+      "initialmodel_seconds": 407,
+      "refine3d_seconds": 339,
+      "start_check": {
+        "fit_classes": 0.37736,
+        "fit_particles": 0.37926,
+        "band_a": 15.9,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 5000,
+        "seconds": 243.1,
+        "map_agreement": 0.6737,
+        "class_cc_classes": 0.7791,
+        "class_cc_particles": 0.7327,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            34.2857,
+            34.1406,
+            33.8049
+          ],
+          "views": [
+            {
+              "occupied": 0.886,
+              "top10_share": 0.254
+            },
+            {
+              "occupied": 0.891,
+              "top10_share": 0.238
+            },
+            {
+              "occupied": 0.906,
+              "top10_share": 0.25
+            }
+          ],
+          "chosen": "mean of starts 1, 2, 3",
+          "fit_choice": 1,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.8112,
+                0.8249
+              ],
+              [
+                0.8112,
+                1.0,
+                0.7954
+              ],
+              [
+                0.8249,
+                0.7954,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.818,
+              0.8033,
+              0.8101
+            ],
+            "medoid": 1,
+            "kept": [
+              1,
+              2,
+              3
+            ],
+            "left_out": [],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 10.41,
+        "mm_fsc05_a": 20.509,
+        "cc_mask": 0.4082,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 8.16,
+        "mm_fsc05_a": 14.117,
+        "cc_mask": 0.2784,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "10728r",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 28,
+      "refine3d_job": 30,
+      "initialmodel_seconds": 376,
+      "refine3d_seconds": 286,
+      "start_check": {
+        "fit_classes": 0.37732,
+        "fit_particles": 0.3811,
+        "band_a": 15.9,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 5000,
+        "seconds": 210.6,
+        "map_agreement": 0.7104,
+        "class_cc_classes": 0.8135,
+        "class_cc_particles": 0.7608,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            34.3997,
+            34.5334,
+            34.6069
+          ],
+          "views": [
+            {
+              "occupied": 0.877,
+              "top10_share": 0.249
+            },
+            {
+              "occupied": 0.91,
+              "top10_share": 0.23
+            },
+            {
+              "occupied": 0.886,
+              "top10_share": 0.254
+            }
+          ],
+          "chosen": "mean of starts 1, 2, 3",
+          "fit_choice": 3,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.7742,
+                0.8376
+              ],
+              [
+                0.7742,
+                1.0,
+                0.8155
+              ],
+              [
+                0.8376,
+                0.8155,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.8059,
+              0.7949,
+              0.8266
+            ],
+            "medoid": 3,
+            "kept": [
+              1,
+              2,
+              3
+            ],
+            "left_out": [],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 9.74,
+        "mm_fsc05_a": 16.473,
+        "cc_mask": 0.4309,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 8.62,
+        "mm_fsc05_a": 13.013,
+        "cc_mask": 0.3111,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "11675r",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 24,
+      "refine3d_job": 26,
+      "initialmodel_seconds": 194,
+      "refine3d_seconds": 155,
+      "start_check": {
+        "fit_classes": 0.31646,
+        "fit_particles": 0.31956,
+        "band_a": 14.8,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 5000,
+        "seconds": 155.2,
+        "map_agreement": 0.4389,
+        "class_cc_classes": 0.8273,
+        "class_cc_particles": 0.7865,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            27.4289,
+            27.8841,
+            26.8964
+          ],
+          "views": [
+            {
+              "occupied": 0.678,
+              "top10_share": 0.436
+            },
+            {
+              "occupied": 0.695,
+              "top10_share": 0.398
+            },
+            {
+              "occupied": 0.76,
+              "top10_share": 0.43
+            }
+          ],
+          "chosen": "mean of starts 1, 2, 3",
+          "fit_choice": 2,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.9064,
+                0.8232
+              ],
+              [
+                0.9064,
+                1.0,
+                0.8293
+              ],
+              [
+                0.8232,
+                0.8293,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.8648,
+              0.8679,
+              0.8262
+            ],
+            "medoid": 2,
+            "kept": [
+              1,
+              2,
+              3
+            ],
+            "left_out": [],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 11.96,
+        "mm_fsc05_a": 13.187,
+        "cc_mask": 0.5059,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 9.43,
+        "mm_fsc05_a": 12.837,
+        "cc_mask": 0.2894,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "11675r",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 25,
+      "refine3d_job": 27,
+      "initialmodel_seconds": 188,
+      "refine3d_seconds": 138,
+      "start_check": {
+        "fit_classes": 0.31689,
+        "fit_particles": 0.31976,
+        "band_a": 14.8,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 5000,
+        "seconds": 154.5,
+        "map_agreement": 0.5131,
+        "class_cc_classes": 0.8061,
+        "class_cc_particles": 0.7373,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            27.656,
+            26.9019,
+            27.513
+          ],
+          "views": [
+            {
+              "occupied": 0.685,
+              "top10_share": 0.41
+            },
+            {
+              "occupied": 0.768,
+              "top10_share": 0.444
+            },
+            {
+              "occupied": 0.722,
+              "top10_share": 0.402
+            }
+          ],
+          "chosen": "mean of starts 1, 3",
+          "fit_choice": 1,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.7319,
+                0.8994
+              ],
+              [
+                0.7319,
+                1.0,
+                0.7273
+              ],
+              [
+                0.8994,
+                0.7273,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.8156,
+              0.7296,
+              0.8134
+            ],
+            "medoid": 1,
+            "kept": [
+              1,
+              3
+            ],
+            "left_out": [
+              2
+            ],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 11.52,
+        "mm_fsc05_a": 22.574,
+        "cc_mask": 0.4632,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 9.15,
+        "mm_fsc05_a": 20.736,
+        "cc_mask": 0.2555,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "11884a",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 18,
+      "refine3d_job": 20,
+      "initialmodel_seconds": 448,
+      "refine3d_seconds": 174,
+      "start_check": {
+        "fit_classes": 0.2818,
+        "fit_particles": 0.28985,
+        "band_a": 16.6,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 402.0,
+        "map_agreement": 0.416,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            26.583,
+            26.6859,
+            26.6207
+          ],
+          "views": [
+            {
+              "occupied": 0.884,
+              "top10_share": 0.259
+            },
+            {
+              "occupied": 0.891,
+              "top10_share": 0.245
+            },
+            {
+              "occupied": 0.862,
+              "top10_share": 0.282
+            }
+          ],
+          "chosen": "mean of starts 1, 2, 3",
+          "fit_choice": 2,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.5916,
+                0.4991
+              ],
+              [
+                0.5916,
+                1.0,
+                0.6695
+              ],
+              [
+                0.4991,
+                0.6695,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.5454,
+              0.6305,
+              0.5843
+            ],
+            "medoid": 2,
+            "kept": [
+              1,
+              2,
+              3
+            ],
+            "left_out": [],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 18.32,
+        "mm_fsc05_a": 48.002,
+        "cc_mask": 0.1823,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 17.41,
+        "mm_fsc05_a": 48.249,
+        "cc_mask": 0.0423,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "11884a",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 19,
+      "refine3d_job": 21,
+      "initialmodel_seconds": 496,
+      "refine3d_seconds": 148,
+      "start_check": {
+        "fit_classes": 0.292,
+        "fit_particles": 0.29759,
+        "band_a": 17.4,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 5000,
+        "seconds": 455.6,
+        "map_agreement": 0.4918,
+        "class_cc_classes": 0.6477,
+        "class_cc_particles": 0.554,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            26.8683,
+            26.8065,
+            26.9004
+          ],
+          "views": [
+            {
+              "occupied": 0.886,
+              "top10_share": 0.268
+            },
+            {
+              "occupied": 0.877,
+              "top10_share": 0.26
+            },
+            {
+              "occupied": 0.889,
+              "top10_share": 0.257
+            }
+          ],
+          "chosen": "mean of starts 1, 2, 3",
+          "fit_choice": 3,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.6119,
+                0.5323
+              ],
+              [
+                0.6119,
+                1.0,
+                0.687
+              ],
+              [
+                0.5323,
+                0.687,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.5721,
+              0.6494,
+              0.6097
+            ],
+            "medoid": 2,
+            "kept": [
+              1,
+              2,
+              3
+            ],
+            "left_out": [],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 18.32,
+        "mm_fsc05_a": 30.199,
+        "cc_mask": 0.1791,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 17.41,
+        "mm_fsc05_a": 30.174,
+        "cc_mask": 0.0332,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "12034",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 19,
+      "refine3d_job": 21,
+      "initialmodel_seconds": 874,
+      "refine3d_seconds": 402,
+      "start_check": {
+        "fit_classes": 0.20886,
+        "fit_particles": 0.22125,
+        "band_a": 16.1,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 777.0,
+        "map_agreement": 0.5127,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            25.4677,
+            25.2417,
+            25.4079
+          ],
+          "views": [
+            {
+              "occupied": 0.852,
+              "top10_share": 0.327
+            },
+            {
+              "occupied": 0.831,
+              "top10_share": 0.379
+            },
+            {
+              "occupied": 0.84,
+              "top10_share": 0.371
+            }
+          ],
+          "chosen": 1,
+          "fit_choice": 1,
+          "rule": "held-out fit",
+          "frame_warning": "C2 frame check on the C1 intermediate. The primary axis scored 0.651 against a control of 0.652, below the required 0.739. C2 was imposed in the selected frame for this trial. Compare with another ab initio start or refine in C1."
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 11.6,
+        "mm_fsc05_a": 15.795,
+        "cc_mask": 0.4679,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 8.52,
+        "mm_fsc05_a": 15.297,
+        "cc_mask": 0.2774,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "12034",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 20,
+      "refine3d_job": 22,
+      "initialmodel_seconds": 867,
+      "refine3d_seconds": 401,
+      "start_check": {
+        "fit_classes": 0.21168,
+        "fit_particles": 0.22495,
+        "band_a": 16.1,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 774.4,
+        "map_agreement": 0.5364,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            25.0991,
+            25.3824,
+            25.2019
+          ],
+          "views": [
+            {
+              "occupied": 0.833,
+              "top10_share": 0.352
+            },
+            {
+              "occupied": 0.855,
+              "top10_share": 0.361
+            },
+            {
+              "occupied": 0.845,
+              "top10_share": 0.358
+            }
+          ],
+          "chosen": 2,
+          "fit_choice": 2,
+          "rule": "held-out fit",
+          "frame_warning": "C2 frame check on the C1 intermediate. The primary axis scored 0.664 against a control of 0.584, below the required 0.688. C2 was imposed in the selected frame for this trial. Compare with another ab initio start or refine in C1."
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 11.93,
+        "mm_fsc05_a": 24.864,
+        "cc_mask": 0.3549,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 8.35,
+        "mm_fsc05_a": 23.063,
+        "cc_mask": 0.2194,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "12620a",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 16,
+      "refine3d_job": 18,
+      "initialmodel_seconds": 388,
+      "refine3d_seconds": 414,
+      "start_check": {
+        "fit_classes": 0.25495,
+        "fit_particles": 0.27255,
+        "band_a": 17.4,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 265.8,
+        "map_agreement": 0.5272,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            21.1412,
+            21.2149,
+            21.127
+          ],
+          "views": [
+            {
+              "occupied": 0.91,
+              "top10_share": 0.242
+            },
+            {
+              "occupied": 0.903,
+              "top10_share": 0.22
+            },
+            {
+              "occupied": 0.937,
+              "top10_share": 0.218
+            }
+          ],
+          "chosen": "mean of starts 1, 2, 3",
+          "fit_choice": 2,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.6451,
+                0.6831
+              ],
+              [
+                0.6451,
+                1.0,
+                0.6445
+              ],
+              [
+                0.6831,
+                0.6445,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.6641,
+              0.6448,
+              0.6638
+            ],
+            "medoid": 1,
+            "kept": [
+              1,
+              2,
+              3
+            ],
+            "left_out": [],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2, 3"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 12.23,
+        "mm_fsc05_a": 27.54,
+        "cc_mask": 0.306,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 14.36,
+        "mm_fsc05_a": 26.989,
+        "cc_mask": 0.1907,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "12620a",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 17,
+      "refine3d_job": 19,
+      "initialmodel_seconds": 346,
+      "refine3d_seconds": 404,
+      "start_check": {
+        "fit_classes": 0.25518,
+        "fit_particles": 0.27497,
+        "band_a": 17.4,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 229.3,
+        "map_agreement": 0.5309,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            21.2975,
+            21.033,
+            21.0221
+          ],
+          "views": [
+            {
+              "occupied": 0.915,
+              "top10_share": 0.234
+            },
+            {
+              "occupied": 0.92,
+              "top10_share": 0.228
+            },
+            {
+              "occupied": 0.908,
+              "top10_share": 0.221
+            }
+          ],
+          "chosen": "mean of starts 1, 2",
+          "fit_choice": 1,
+          "rule": "agreement",
+          "agreement": {
+            "pairs": [
+              [
+                1.0,
+                0.6925,
+                0.1885
+              ],
+              [
+                0.6925,
+                1.0,
+                0.5747
+              ],
+              [
+                0.1885,
+                0.5747,
+                1.0
+              ]
+            ],
+            "agreement": [
+              0.4405,
+              0.6336,
+              0.3816
+            ],
+            "medoid": 2,
+            "kept": [
+              1,
+              2
+            ],
+            "left_out": [
+              3
+            ],
+            "outlier": 0.05,
+            "res_a": 15.0,
+            "chosen": "mean of starts 1, 2"
+          }
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 13.21,
+        "mm_fsc05_a": 24.669,
+        "cc_mask": 0.3043,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 13.76,
+        "mm_fsc05_a": 22.657,
+        "cc_mask": 0.1455,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "12916",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 23,
+      "refine3d_job": 25,
+      "initialmodel_seconds": 194,
+      "refine3d_seconds": 124,
+      "start_check": {
+        "fit_classes": 0.26488,
+        "fit_particles": 0.27498,
+        "band_a": 14.8,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 147.2,
+        "map_agreement": 0.7027,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            27.9097,
+            27.7625,
+            27.5301
+          ],
+          "views": [
+            {
+              "occupied": 0.823,
+              "top10_share": 0.367
+            },
+            {
+              "occupied": 0.814,
+              "top10_share": 0.403
+            },
+            {
+              "occupied": 0.809,
+              "top10_share": 0.403
+            }
+          ],
+          "chosen": 1,
+          "fit_choice": 1,
+          "rule": "held-out fit"
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 9.62,
+        "mm_fsc05_a": 23.463,
+        "cc_mask": 0.2984,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 6.64,
+        "mm_fsc05_a": 23.495,
+        "cc_mask": 0.1843,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "12916",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 24,
+      "refine3d_job": 26,
+      "initialmodel_seconds": 187,
+      "refine3d_seconds": 119,
+      "start_check": {
+        "fit_classes": 0.27451,
+        "fit_particles": 0.28398,
+        "band_a": 15.4,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 146.5,
+        "map_agreement": 0.6797,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            27.1815,
+            26.4851,
+            27.2754
+          ],
+          "views": [
+            {
+              "occupied": 0.826,
+              "top10_share": 0.437
+            },
+            {
+              "occupied": 0.809,
+              "top10_share": 0.396
+            },
+            {
+              "occupied": 0.855,
+              "top10_share": 0.317
+            }
+          ],
+          "chosen": 3,
+          "fit_choice": 3,
+          "rule": "held-out fit"
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 8.95,
+        "mm_fsc05_a": 12.584,
+        "cc_mask": 0.4491,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 7.55,
+        "mm_fsc05_a": 11.608,
+        "cc_mask": 0.2763,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "bgal",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 99,
+      "refine3d_job": 101,
+      "initialmodel_seconds": 97,
+      "refine3d_seconds": 59,
+      "start_check": {
+        "fit_classes": 0.37432,
+        "fit_particles": 0.37923,
+        "band_a": 12.0,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 4452,
+        "seconds": 58.3,
+        "map_agreement": 0.983,
+        "class_cc_classes": 0.9528,
+        "class_cc_particles": 0.9512,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            39.3436,
+            39.5223,
+            39.4208
+          ],
+          "views": [
+            {
+              "occupied": 0.794,
+              "top10_share": 0.289
+            },
+            {
+              "occupied": 0.746,
+              "top10_share": 0.317
+            },
+            {
+              "occupied": 0.792,
+              "top10_share": 0.312
+            }
+          ],
+          "chosen": 2,
+          "fit_choice": 2,
+          "rule": "held-out fit"
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.79,
+        "mm_fsc05_a": 5.689,
+        "cc_mask": 0.8381,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 3.01,
+        "mm_fsc05_a": 3.006,
+        "cc_mask": 0.8526,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "bgal",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 100,
+      "refine3d_job": 102,
+      "initialmodel_seconds": 80,
+      "refine3d_seconds": 41,
+      "start_check": {
+        "fit_classes": 0.37425,
+        "fit_particles": 0.37925,
+        "band_a": 12.0,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 4452,
+        "seconds": 57.9,
+        "map_agreement": 0.9832,
+        "class_cc_classes": 0.9531,
+        "class_cc_particles": 0.9515,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            39.0806,
+            39.5135,
+            39.318
+          ],
+          "views": [
+            {
+              "occupied": 0.782,
+              "top10_share": 0.305
+            },
+            {
+              "occupied": 0.755,
+              "top10_share": 0.345
+            },
+            {
+              "occupied": 0.765,
+              "top10_share": 0.326
+            }
+          ],
+          "chosen": 2,
+          "fit_choice": 2,
+          "rule": "held-out fit"
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.79,
+        "mm_fsc05_a": 5.689,
+        "cc_mask": 0.8385,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 3.01,
+        "mm_fsc05_a": 3.004,
+        "cc_mask": 0.8532,
+        "hand_mirrored": true
+      }
+    },
+    {
+      "case": "hcn1",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 269,
+      "refine3d_job": 271,
+      "initialmodel_seconds": 386,
+      "refine3d_seconds": 401,
+      "start_check": {
+        "fit_classes": 0.33213,
+        "fit_particles": 0.33023,
+        "band_a": 12.0,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 5000,
+        "seconds": 241.7,
+        "map_agreement": 0.9591,
+        "class_cc_classes": 0.9497,
+        "class_cc_particles": 0.9486,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            30.4834,
+            30.4519,
+            30.5279
+          ],
+          "views": [
+            {
+              "occupied": 0.906,
+              "top10_share": 0.222
+            },
+            {
+              "occupied": 0.898,
+              "top10_share": 0.221
+            },
+            {
+              "occupied": 0.91,
+              "top10_share": 0.216
+            }
+          ],
+          "chosen": 3,
+          "fit_choice": 3,
+          "rule": "held-out fit"
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.84,
+        "mm_fsc05_a": 5.929,
+        "cc_mask": 0.7501,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 3.92,
+        "mm_fsc05_a": 3.72,
+        "cc_mask": 0.7217,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "hcn1",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 270,
+      "refine3d_job": 272,
+      "initialmodel_seconds": 371,
+      "refine3d_seconds": 641,
+      "start_check": {
+        "fit_classes": 0.33137,
+        "fit_particles": 0.32921,
+        "band_a": 12.0,
+        "chosen": "classes",
+        "chosen_by": "2D classes (the fits tie)",
+        "particles": 5000,
+        "seconds": 242.9,
+        "map_agreement": 0.9564,
+        "class_cc_classes": 0.9491,
+        "class_cc_particles": 0.9488,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            28.3012,
+            30.3342,
+            30.3985
+          ],
+          "views": [
+            {
+              "occupied": 0.656,
+              "top10_share": 0.359
+            },
+            {
+              "occupied": 0.901,
+              "top10_share": 0.227
+            },
+            {
+              "occupied": 0.908,
+              "top10_share": 0.228
+            }
+          ],
+          "chosen": 3,
+          "fit_choice": 3,
+          "rule": "held-out fit"
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.94,
+        "mm_fsc05_a": 5.929,
+        "cc_mask": 0.7499,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 3.74,
+        "mm_fsc05_a": 3.66,
+        "cc_mask": 0.7035,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "t20s",
+      "arm": "N",
+      "seed": 0,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 62,
+      "refine3d_job": 64,
+      "initialmodel_seconds": 201,
+      "refine3d_seconds": 69,
+      "start_check": {
+        "fit_classes": 0.26911,
+        "fit_particles": 0.33599,
+        "band_a": 12.0,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 161.6,
+        "map_agreement": 0.3609,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            40.9519,
+            40.9251,
+            40.615
+          ],
+          "views": [
+            {
+              "occupied": 0.477,
+              "top10_share": 0.573
+            },
+            {
+              "occupied": 0.361,
+              "top10_share": 0.722
+            },
+            {
+              "occupied": 0.327,
+              "top10_share": 0.764
+            }
+          ],
+          "chosen": 1,
+          "fit_choice": 1,
+          "rule": "held-out fit",
+          "frame_warning": "D7 frame check on the C1 intermediate. The primary axis scored 0.826 against a control of 0.791, below the required 0.843. The perpendicular 2-fold scored 0.926 against a median of 0.664. D7 was imposed in the selected frame for this trial. Compare with another ab initio start or refine in C1."
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.83,
+        "mm_fsc05_a": 5.976,
+        "cc_mask": 0.6909,
+        "hand_mirrored": false
+      },
+      "refine3d": {
+        "resolution_a": 3.1,
+        "mm_fsc05_a": 3.367,
+        "cc_mask": 0.6324,
+        "hand_mirrored": false
+      }
+    },
+    {
+      "case": "t20s",
+      "arm": "N",
+      "seed": 1,
+      "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+      "settings": {
+        "start": "classes",
+        "start_check": true
+      },
+      "initialmodel_job": 63,
+      "refine3d_job": 65,
+      "initialmodel_seconds": 196,
+      "refine3d_seconds": 61,
+      "start_check": {
+        "fit_classes": 0.26916,
+        "fit_particles": 0.33709,
+        "band_a": 12.0,
+        "chosen": "particles",
+        "chosen_by": "particles' fit",
+        "particles": 5000,
+        "seconds": 161.1,
+        "map_agreement": 0.3583,
+        "starts": {
+          "requested": 3,
+          "executed": 3,
+          "selection": true,
+          "holdout": 2000,
+          "fits": [
+            40.8044,
+            39.6976,
+            40.4889
+          ],
+          "views": [
+            {
+              "occupied": 0.402,
+              "top10_share": 0.697
+            },
+            {
+              "occupied": 0.37,
+              "top10_share": 0.653
+            },
+            {
+              "occupied": 0.438,
+              "top10_share": 0.548
+            }
+          ],
+          "chosen": 1,
+          "fit_choice": 1,
+          "rule": "held-out fit",
+          "frame_warning": "D7 frame check on the C1 intermediate. The primary axis scored 0.802 against a control of 0.773, below the required 0.83. The perpendicular 2-fold scored 0.896 against a median of 0.666. D7 was imposed in the selected frame for this trial. Compare with another ab initio start or refine in C1."
+        }
+      },
+      "initialmodel": {
+        "resolution_a": 5.83,
+        "mm_fsc05_a": 5.974,
+        "cc_mask": 0.6909,
+        "hand_mirrored": true
+      },
+      "refine3d": {
+        "resolution_a": 3.1,
+        "mm_fsc05_a": 3.366,
+        "cc_mask": 0.6323,
+        "hand_mirrored": true
+      }
+    }
+  ],
+  "summary": {
+    "correct_P": 18,
+    "correct_N": 16,
+    "runs_P": 34,
+    "runs_N": 34,
+    "cases_all_four": 7,
+    "cases_none": 6,
+    "cases_P_failed_both": [
+      "10345",
+      "10671",
+      "10728a",
+      "10728r",
+      "11884a",
+      "12034",
+      "12620a"
+    ],
+    "missing_N": [],
+    "cases_P_failed_both_N_rescued": [
+      "10345"
+    ]
+  }
+}

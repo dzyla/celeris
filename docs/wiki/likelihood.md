@@ -156,8 +156,7 @@ local search ([[refine3d]]). Refine3D's default insertion (`insertion` final, wh
 these hard poses until the refinement has converged and then makes its final map from one iteration of soft
 insertion; LocalRefine and the other refinements insert each particle at its best pose unless set otherwise.
 `marginalize` $n$ inserts each particle at its best $n$ local poses instead, weighted
-by their posteriors; 4 poses moved the corrected FSC crossing of beta-galactosidase (EMPIAR-10204) from 3.030 to 3.020 Å
-at box 240 and from 2.987 to 2.963 Å at box 320, and left INX-6 (EMPIAR-10291) unchanged, at 1.4 times the time.
+by their posteriors, at a higher cost in time.
 `soft_mass` $q$ keeps, for each particle, the fewest local poses that hold the share $q$ of its local posterior;
 `soft_final` $N$ keeps hard poses until the refinement has converged and then runs $N$ more iterations with that soft
 support, so the final map is the soft one while the search that led to it is unchanged. These forms integrate over the
@@ -191,7 +190,7 @@ $w = 1/\sigma^2$ times the half-plane weights), `z` its products with every shif
 posteriors, `numer` and `dm2` the M-step sums (the CTF² accumulated on a 2× oversampled grid so that it can be rotated
 back accurately), and `sumx2` the data for the noise update.
 
-{{code celeris.engine.Classifier2D._batch}}
+{{code celeris.engine.Classifier2D._batch_all}}
 
 The scoring the 3D searches share: the image times its CTF and shift ramp, weighted by the inverse noise and the
 half-plane weight (`X`), against the projections `P`; `pw` is the half power term, and every shift is scored in one

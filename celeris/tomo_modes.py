@@ -388,7 +388,7 @@ def tomo_mode_maps(project, job, s, v, vs, vsum, K, sel_modes, log=print, t0=Non
     extra, edges, g = {}, None, None
     if s.kind == "clusters":
         md.clusters_refusal(n, s, v.name)
-        g = md.gmm(Z[:, np.asarray(sel_modes) - 1], s.n_clusters, seed=s.seed)
+        g = md.cluster_coordinates(lat, row, sel_modes, s.n_clusters, s.seed, s.deconvolve, log=log)
         labels, ng = g["labels"], s.n_clusters
         extra = {f"prob_{k + 1}": g["probs"][:, k].astype(np.float32) for k in range(ng)}
         names = [f"cluster {k + 1}" for k in range(ng)]

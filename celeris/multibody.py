@@ -66,7 +66,6 @@ and 7.5 GB at 256 (two bodies: 7.2 / 15 GB); a lower max_res_a gives a smaller w
 """
 from __future__ import annotations
 
-import json
 import math
 import time
 from dataclasses import dataclass, field
@@ -79,7 +78,7 @@ from . import gpu
 from .jobspec import params_of, settings_of
 from .maputil import resolution_from_fsc
 from .refinecore import RefineCore
-from .project import Job, Project, logged
+from .project import Job, Project, logged, put_json
 
 
 # --------------------------------------------------------------------------------------------- geometry
@@ -965,7 +964,11 @@ def multibody_refine(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, h
             estep.marg = None           # rebuild the bodies at them - the reconstruction and subtraction alone)
         psd_, neff_ = estep.post_sd, estep.neff
         if learn:                       # a Gaussian of 3 turn / 2 shift components: variance = second moment / 3, / 2
-            sig_a = torch.minimum(torch.sqrt(estep.m2[0] / 3).clamp_min(PRIOR_MIN_DEG), cap_a)
+            # (+ step^2 / 12: a turn found on a grid of that step lies anywhere within half a step of its grid
+            # point. Without it a motion smaller than the first step left every particle on the centre point, the
+            # width fell to PRIOR_MIN_DEG at once and the finer steps that could have resolved the motion cost ~5 nats
+            # each: a +-4 deg hinge at a 5 deg first step came back 30 times too small.)
+            sig_a = torch.minimum(learned_width_deg(estep.m2[0], step), cap_a)
             sig_s = torch.minimum(torch.sqrt(estep.m2[1] / 2).clamp_min(0.25 * apix), cap_s)
         if particle_scale:
             pscale = estep.scale
@@ -1207,7 +1210,7 @@ def motion_reliability(r: MultiBodyResult, pca: dict, K: int) -> list | None:
     for k in range(K):
         v = gpu.exact(pca["components"][k])
         sa, sb = Xa @ v, Xb @ v
-        den = float(torch.sqrt((sa * sa).sum() * (sb * sb).sum()))
+        den = float(torch.sqrt((sa * sa).sum()) * torch.sqrt((sb * sb).sum()))
         out.append(float((sa * sb).sum()) / den if den > 0 else 0.0)
     return out
 
@@ -1404,6 +1407,30 @@ def multibody_job(project: Project, particles, poses, latent=None, s: MultiBodyS
                            label or f"{len(s.body_masks)}bodies_on{q.id:03d}")
 
 
+def learned_width_deg(m2: torch.Tensor, step: float) -> torch.Tensor:
+    """The learned prior width (deg) on a body's turn from the posterior second moment m2 of its three components
+    found on a search grid of this step: sqrt(m2 / 3 + step^2 / 12), at least PRIOR_MIN_DEG. The second term is the
+    variance of a turn anywhere within half a step of its grid point."""
+    return torch.sqrt(m2 / 3 + float(step) ** 2 / 12).clamp_min(PRIOR_MIN_DEG)
+
+
+def prior_floor_warnings(history: list, reverted, prior: str) -> list:
+    """One sentence per body that kept its own poses while its learned prior on the turn ended at its least width
+    after a first search step several times wider: a motion smaller than that step shows as a correlated but too
+    small turn (a +-4 deg hinge at a 5 deg first step), which the held-out rule accepts and the split-frequency
+    check calls reproducible."""
+    if prior != "learned" or not history or not history[-1].get("prior_deg"):
+        return []
+    step0 = float(history[0].get("step_deg") or 0.0)
+    out = []
+    for k, w in enumerate(history[-1]["prior_deg"]):
+        if k not in (reverted or []) and float(w) <= PRIOR_MIN_DEG + 0.01 and step0 >= 2.0:
+            out.append(f"body {k + 1}: the learned prior on its turn ended at its least width ({PRIOR_MIN_DEG:g} deg) "
+                       f"after a first search step of {step0:g} deg, so a motion smaller than that step may not be "
+                       f"resolved - set step_deg to about the motion expected, or prior to fixed")
+    return out
+
+
 @logged
 def run_multibody(project: Project, job, log=print) -> dict:
     from . import abinitio as ab
@@ -1468,6 +1495,7 @@ def run_multibody(project: Project, job, log=print) -> dict:
                             device=clf.dev, log=log)
         body_fsc.append(dict(body=k + 1, **class_numbers(rep)))
         set_warn += [f"body {k + 1}: {w}" for w in rep.get("warnings", [])]
+    set_warn += prior_floor_warnings(r.history, r.reverted, s.prior)
     cons = 0.5 * (r.consensus[0] + r.consensus[1])
     ab._save_mrc(job.out("consensus_map.mrc"), cons, apix)            # the start: whole particle at the consensus poses
     # composite: the bodies' masked maps added, the consensus where the masks leave room (1 - sum M). Not
@@ -1568,10 +1596,10 @@ def run_multibody(project: Project, job, log=print) -> dict:
     vl.attach(project, job, summ, log=log, resolution_a=min(r.res) if len(r.res) else None, box_a=box_a, qj=qj, pj=pj,
               src=src, half=half, history=vh, own_half_start=True,
               start=vl.start_info(project, kind="own_half_maps"), extra=extra)
-    with open(job.out("motions.json"), "w", encoding="utf-8") as f:
-        json.dump(dict(features=pca["names"], share=summ["motion_share"], components=summ["motion_components"],
-                       sd=[round(float(x), 4) for x in pca["sd"][:K]], split_r=summ["motion_split_r"],
-                       status=summ["motion_status"]), f)
+    put_json(job.out("motions.json"),
+             dict(features=pca["names"], share=summ["motion_share"], components=summ["motion_components"],
+                  sd=[round(float(x), 4) for x in pca["sd"][:K]], split_r=summ["motion_split_r"],
+                  status=summ["motion_status"]))
     if ref_prior is not None:
         summ["ref_denmod"] = ref_prior.history
         from .refdenmod import old_job_note

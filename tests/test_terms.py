@@ -166,3 +166,23 @@ def test_the_checking_browsers_acknowledgement_is_the_pages_key():
     js = (Path(terms.__file__).parent / "web" / "terms.js").read_text(encoding="utf-8")
     assert re.search(r"const KEY = '([^']+)'", js).group(1) == terms.BROWSER_KEY
     assert json.dumps(terms.VERSION) in terms.browser_seen() and json.dumps(terms.BROWSER_KEY) in terms.browser_seen()
+
+
+def test_the_command_line_reminder_is_shown_once(monkeypatch, tmp_path):
+    """Every `celeris ...` command printed the 11-line reminder, also after the installer or a dashboard start had
+    recorded the acknowledgement. Now: the whole text at the first command of these terms, one line at later ones,
+    nothing once acknowledged."""
+    monkeypatch.setenv("CELERIS_CONFIG_DIR", str(tmp_path))
+    monkeypatch.delenv(terms.ACCEPT_ENV, raising=False)
+
+    def shown():
+        terms.remind.done = False
+        out = io.StringIO()
+        terms.remind(out=out)
+        return out.getvalue()
+    first, later = shown(), shown()
+    assert "no warranty" in first and later.count("\n") == 1 and terms.COMMERCIAL_URL in later
+    terms.acknowledge(True, out=io.StringIO())
+    assert shown() == ""
+    monkeypatch.setattr(terms, "VERSION", "later terms")    # changed terms: the whole text again
+    assert "no warranty" in shown()

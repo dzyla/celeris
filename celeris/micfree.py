@@ -42,9 +42,12 @@ import json
 import os
 import time
 
+from . import micstore
+from .project import SET_JOBS
+
 PER_MOVIE_READERS = {"Pick": "picks", "DeepPick": "picks", "FilamentNet": "picks", "TemplateMatch": "picks",
                      "Extract": "chunks"}
-NO_FILES = ("MotionCtf", "Curate", "Starred", "BestMicrographs", "Polish", "CtfRefine")
+NO_FILES = ("MotionCtf",) + SET_JOBS + ("Polish", "CtfRefine")
 ACTIVE = ("running", "queued", "waiting")
 STOPPED = ("failed", "cancelled")             # a stopped / failed picking or Extract job that made something resumes
                                               # where it stopped (scheduler.RESUMABLE; a Live stage's job at its ▶ or
@@ -307,6 +310,11 @@ def free(project, mc, n: int | None = None, previews: bool = True, by: str = "us
                 os.remove(path)
                 done += 1
                 b += sz
+                try:                               # its compact copy (micstore.py) goes with it: freed means gone
+                    b += os.path.getsize(micstore.cache_path(path))
+                    os.remove(micstore.cache_path(path))
+                except OSError:
+                    pass
             except OSError as e:
                 undo.append(m)
                 failed.append(dict(stem=stem, error=str(e)))

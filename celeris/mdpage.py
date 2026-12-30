@@ -27,8 +27,9 @@ _SPA, _HX, _STA, _SH = "guide-spa", "guide-helical", "guide-sta", "guide-shared"
 GUIDE_FOR = {
     "Import": f"{_SPA}#import-movies", "DownloadEMPIAR": f"{_SH}#download-from-empiar", "MotionCtf": f"{_SPA}#motion-correction-and-ctf",
     "RefitCtf": f"{_SPA}#refit-the-ctf-only",
-    "Curate": f"{_SPA}#curate-micrographs", "Denoise": f"{_SPA}#denoise-micrographs-for-the-eye", "Starred": f"{_SH}#starred-micrographs", "Pick": f"{_SPA}#pick-particles", "ManualPick": f"{_SPA}#pick-particles",
+    "Curate": f"{_SPA}#curate-micrographs", "Denoise": f"{_SPA}#denoise-micrographs-for-the-eye", "Starred": f"{_SH}#starred-micrographs", "MicrographSubset": f"{_SPA}#micrograph-subsets", "Pick": f"{_SPA}#pick-particles", "ManualPick": f"{_SPA}#pick-particles",
     "DeepPick": f"{_SPA}#pick-particles", "ReviewPicks": f"{_SPA}#pick-particles",
+    "MergePicks": f"{_SPA}#merge-two-pickers",
     "ImportPicks": f"{_SPA}#import-particle-locations-from-another-program",
     "TemplateMatch": f"{_SPA}#pick-particles", "FilamentPick": f"{_HX}#by-hand-or-learned-filamentpick-filamentnet",
     "FilamentNet": f"{_HX}#by-hand-or-learned-filamentpick-filamentnet", "Extract": f"{_SPA}#extract-binned-for-2d",
@@ -60,6 +61,7 @@ GUIDE_FOR = {
     "SimulateParticles": f"{_SH}#simulated-particles",
     "Interfaces": f"{_SH}#atomic-models-interfaces",
     "LigandReport": f"{_SH}#atomic-models-ligand-reports",
+    "LigandRestraints": f"{_SH}#atomic-models-ligand-restraints",
     "UnexplainedDensity": f"{_SH}#atomic-models-unexplained-density",
     "TomoImport": f"{_STA}#import-tilt-series", "TomoMotionCtf": f"{_STA}#motion-correction-and-ctf-of-the-tilts",
     "TomoAlign": f"{_STA}#align-the-tilt-series", "TomoReconstruct": f"{_STA}#reconstruct-tomograms",
@@ -80,7 +82,8 @@ GUIDE_FOR = {
 }
 HELICAL = {"Refine3D": f"{_HX}#helical-refinement-with-pose-refinement", "Pick": f"{_HX}#automatic-tracing-pick",
            "Extract": f"{_HX}#extract-segments", "Class2D": f"{_HX}#2d-classification",
-           "CtfRefine": f"{_HX}#high-resolution-re-extract-ctf-refinement-refinement-again"}
+           "CtfRefine": f"{_HX}#high-resolution-re-extract-ctf-refinement-refinement-again",
+           "HeteroRefine": f"{_HX}#helical-3d-classification", "Class3D": f"{_HX}#helical-3d-classification"}
 
 
 def guide_links(job_type: str) -> dict:
@@ -157,8 +160,17 @@ def safe_url(u: str) -> bool:
 
 
 def _href(h: str) -> str:
-    m = re.fullmatch(r"(?:\.?/)?(?:docs/)?(\w[\w-]*)\.md(#.*)?", h)
-    return f"/docs/{m.group(1)}{m.group(2) or ''}" if m and m.group(1) in DOCS else h
+    """A document link as the dashboard serves it. The files link each other by relative paths, so that they also work
+    where the files are read directly (the repository on GitHub): guide-spa.md -> /docs/guide-spa, wiki/fsc.md ->
+    /docs/wiki/fsc (a guide's link to a wiki page), ../guide-spa.md -> /docs/guide-spa (a wiki page's link to a
+    guide). Other links are kept."""
+    m = re.fullmatch(r"(?:\.?/)?(?:docs/)?(?:\.\./)?(\w[\w-]*)\.md(#.*)?", h)
+    if m and m.group(1) in DOCS:
+        return f"/docs/{m.group(1)}{m.group(2) or ''}"
+    m = re.fullmatch(r"(?:\.?/)?(?:docs/)?wiki/(\w[\w-]*)\.md(#.*)?", h)
+    if m and doc_file(f"wiki/{m.group(1)}.md"):
+        return f"/docs/wiki/{m.group(1)}{m.group(2) or ''}"
+    return h
 
 
 def _slug(t: str) -> str:

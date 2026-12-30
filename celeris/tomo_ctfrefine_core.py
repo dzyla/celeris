@@ -48,15 +48,20 @@ def _base_tilts(project, job, S):
     return base
 
 
-def _save(project, job, base, log=print):
+def _save(project, job, base, log=print) -> list:
+    """The corrected set saved, and its relion/ files; returns the RELION export's warnings (logged here) for the
+    job's summary."""
     from .tomo_io import write_relion_tilt_series
+    warns = []
     base.save(job)
     base.source = job.id            # (the frame of its angles judged as this job holds them: its own refits too)
     try:
         from .tomo_pick import relion_tomograms
         folder = os.path.join(job.path, "relion")
         os.makedirs(folder, exist_ok=True)
-        t = write_relion_tilt_series(project, base, folder, tomograms=relion_tomograms(base, project))
+        t = write_relion_tilt_series(project, base, folder, tomograms=relion_tomograms(base, project), warns=warns)
+        for w in warns:
+            log(f"[{job.name}] warning: {w}")
         pathmap.replace(t, os.path.join(folder, "tomograms.star"))
         if "warp_n" in base.tilts and np.any(np.asarray(base.tilts["warp_n"]) > 0):
             # the warp is not in RELION's deformation model (other knots): only its mean is in each tilt's shift; the
@@ -66,6 +71,7 @@ def _save(project, job, base, log=print):
                 "TomoExtract cuts from this job carry it, per particle, in their relion/motion.star")
     except Exception as e:                                       # noqa: BLE001 - RELION files are a convenience
         log(f"[{job.name}] relion/tomograms.star not written: {e!r}")
+    return warns
 
 
 def parabola(y: np.ndarray, j: int) -> float:
@@ -118,6 +124,38 @@ def half_indicator(half: np.ndarray) -> np.ndarray | None:
     return h1 if 0 < h1.sum() < len(h1) else None
 
 
+CTF_GRIDS = 10              # float32 grids per particle that ctf_2d holds at its peak (df, the astigmatism's cosine,
+                            # chi and their temporaries, the sine, the result): the full half-plane grid, not the band
+OFFSET_BAND_ARRAYS = 12     # float32 band arrays per particle that offset_sums' terms hold at once (complex products,
+                            # their real parts, the half-set products, the var column)
+
+
+def _plan_free(dev) -> float:
+    """Bytes the per-tilt fits may plan for on dev: engine.gpu_free on a GPU (CELERIS_VRAM_GB included), 8 GB on the
+    CPU (as the polishing warp's batches)."""
+    from .engine import gpu_free
+    return float(gpu_free(dev)) if gpu.is_gpu(dev) else 8e9
+
+
+def chunk_rows(n: int, per_row: float, dev) -> int:
+    """Particles per chunk so that chunk x per_row bytes stays within half of what the device may still plan for
+    (the tilt's resident spectra and projections are already allocated); at least 1, at most n."""
+    return max(1, min(int(n), int(0.5 * _plan_free(dev) // max(1.0, float(per_row)))))
+
+
+def ctf_band(p: torch.Tensor, optics, fy: torch.Tensor, fx: torch.Tensor, box_a: float, band: torch.Tensor):
+    """ctf_2d(p, ...)[:, band] built in chunks of particles sized from the device's free memory: ctf_2d makes CTF_GRIDS
+    full half-plane grids per particle before the band is cut (a bin-1, box-384 tilt with a few thousand particles
+    asked for 1.9 GB more than a 24 GB card had). The CTF is computed per particle, element by element, so the chunks
+    give the same values to the bit."""
+    n, nb = len(p), int(band.sum())
+    step = chunk_rows(n, 4.0 * (CTF_GRIDS * len(fy) * len(fx) + nb), p.device)
+    if step >= n:
+        return ctf_2d(p, optics, fy, fx, box_a, bfactor=None)[:, band]
+    parts = [ctf_2d(p[i:i + step], optics, fy, fx, box_a, bfactor=None)[:, band] for i in range(0, n, step)]
+    return torch.cat(parts, 0)
+
+
 def offset_sums(x: torch.Tensor, mm: torch.Tensor, isig: torch.Tensor, h1: torch.Tensor, p: torch.Tensor, optics,
                 fy: torch.Tensor, fx: torch.Tensor, box_a: float, band: torch.Tensor, dw: torch.Tensor,
                 deltas: np.ndarray, shb: torch.Tensor | None = None, ns: int = 0, mo: torch.Tensor | None = None,
@@ -131,7 +169,10 @@ def offset_sums(x: torch.Tensor, mm: torch.Tensor, isig: torch.Tensor, h1: torch
     zeros fall where the reference is noisiest); cw (F,): a weight on C's terms, the references' own filter (their
     FSC weight), so that C and P weigh each frequency alike (signal_power "halves"). var: two more columns (D, 6),
     V(d) = sum |w_d mm cw|^2 / s2 of all and of h1 = 1 - twice the noise variance of C(d) (offset_check's z): with mo
-    it holds the reference's noise as P(d) does not (V = P without mo)."""
+    it holds the reference's noise as P(d) does not (V = P without mo).
+    The particles are taken in chunks sized from the device's free memory (chunk_rows); with one chunk (the tilt
+    fits) the sums are the unchunked ones to the bit, with several they differ by float32 rounding of the partial
+    sums (added in float64)."""
     xm = x.conj() * mm * isig
     if cw is not None:
         xm = xm * cw
@@ -140,28 +181,33 @@ def offset_sums(x: torch.Tensor, mm: torch.Tensor, isig: torch.Tensor, h1: torch
     nc = 6 if var else 4
     wd = gpu.wide(x)                    # (float64; float32 on MPS, which has none)
     acc = torch.zeros((len(deltas), nc) + ((ns,) if shb is not None else ()), dtype=wd, device=x.device)
+    n, nb = len(p), int(band.sum())
+    step = chunk_rows(n, 4.0 * (CTF_GRIDS * len(fy) * len(fx) + OFFSET_BAND_ARRAYS * nb), x.device)
     for j, dlt in enumerate(deltas):
         q = p.clone()
         q[:, 0] += float(dlt)
         q[:, 1] += float(dlt)
-        w = ctf_2d(q, optics, fy, fx, box_a, bfactor=None)[:, band] * dw
-        if shb is not None:
-            a_ = (xm * w).real
-            b_ = m2 * w * w
-            vs = (a_.sum(0), b_.sum(0), (a_ * h1[:, None]).sum(0), (b_ * h1[:, None]).sum(0))
+        for i0 in range(0, n, step):
+            sl = slice(i0, i0 + step)
+            w = ctf_2d(q[sl], optics, fy, fx, box_a, bfactor=None)[:, band] * dw
+            xm_, m2_, h1_ = xm[sl], m2[sl], h1[sl]
+            if shb is not None:
+                a_ = (xm_ * w).real
+                b_ = m2_ * w * w
+                vs = (a_.sum(0), b_.sum(0), (a_ * h1_[:, None]).sum(0), (b_ * h1_[:, None]).sum(0))
+                if var:
+                    c_ = v2[sl] * w * w
+                    vs = vs + (c_.sum(0), (c_ * h1_[:, None]).sum(0))
+                for i, v in enumerate(vs):
+                    acc[j, i] += torch.zeros(ns, dtype=wd, device=x.device).index_add_(0, shb, v.to(wd))
+                continue
+            a_ = (xm_ * w).real.sum(1)
+            b_ = (m2_ * w * w).sum(1)
+            vs = [a_.sum(), b_.sum(), (a_ * h1_).sum(), (b_ * h1_).sum()]
             if var:
-                c_ = v2 * w * w
-                vs = vs + (c_.sum(0), (c_ * h1[:, None]).sum(0))
-            for i, v in enumerate(vs):
-                acc[j, i] = torch.zeros(ns, dtype=wd, device=x.device).index_add_(0, shb, v.to(wd))
-            continue
-        a_ = (xm * w).real.sum(1)
-        b_ = (m2 * w * w).sum(1)
-        vs = [a_.sum(), b_.sum(), (a_ * h1).sum(), (b_ * h1).sum()]
-        if var:
-            c_ = (v2 * w * w).sum(1)
-            vs += [c_.sum(), (c_ * h1).sum()]
-        acc[j] = torch.stack(vs).to(wd)
+                c_ = (v2[sl] * w * w).sum(1)
+                vs += [c_.sum(), (c_ * h1_).sum()]
+            acc[j] += torch.stack(vs).to(wd)
     return acc.cpu().double().numpy()
 
 
@@ -343,7 +389,7 @@ def tilt_shifts(project, job, s, S, rj, refs, band, box: int, bin_: float, box_a
     def fit(c, r, x, mm, p, dose, info):
         isig = _noise(x, c["shb"], ns)
         op = S.optics_of(info["ts"])
-        w = ctf_2d(p, op, c["fy"], c["fx"], box_a, bfactor=None)[:, c["band"]] * \
+        w = ctf_band(p, op, c["fy"], c["fx"], box_a, c["band"]) * \
             dose_weight(c["kb"], torch.tensor([dose], device=c["dev"]), op.voltage_kv)[0]
         t, z = tilt_shift(x, w * mm, isig, c["bix"], box, win, box_a / box)
         return t if z >= NUISANCE_Z else np.zeros(2)
@@ -435,9 +481,13 @@ def tilt_particles(project, job, S, refs, box: int, bin_: float, band: torch.Ten
             else:
                 with mrcfile.open(img_set.file(project, ts, "micrograph", r), permissive=True) as m:
                     im = torch.as_tensor(np.array(m.data, np.float32), device=dev)
-                x = extract_tilt(im, xy_t, apix, g)
+                # cut and transformed in chunks sized from the free memory: the whole tilt's boxes and their
+                # spectra at bin 1, box 384 are several GB before the band is kept
+                ob = int(g.out_box)
+                step = chunk_rows(len(xy_t), 4.0 * 3 * ob * ob + 8.0 * int(band.sum()), dev)
+                x = torch.cat([torch.fft.rfft2(extract_tilt(im, xy_t[i:i + step], apix, g), norm="forward")[:, band]
+                               for i in range(0, max(len(xy_t), 1), step)], 0)
                 del im
-                x = torch.fft.rfft2(x, norm="forward")[:, band]
             C = torch.as_tensor(A[t], dtype=torch.float32, device=dev) @ (S.Ms[seen] @ S.Mp[seen]).to(dev)
             mm = torch.empty_like(x) if torch.is_tensor(x) else \
                 torch.empty((len(seen), int(band.sum())), dtype=torch.complex64, device=dev)
@@ -516,7 +566,7 @@ def recut_references(project, job, s, S, rj, band, box: int, bin_: float, box_a:
     for r, x, _, p, dose, _a, info in tilt_particles(project, job, S, None, box, bin_, band, dev, s.min_particles, log,
                                                     ctf_set=ctf_set, local_shifts=s.local_shifts):
         op = S.optics_of(info["ts"])
-        w = ctf_2d(p, op, fy, fx, box_a, bfactor=None)[:, band] * dose_weight(kb, torch.tensor([dose], device=dev),
+        w = ctf_band(p, op, fy, fx, box_a, band) * dose_weight(kb, torch.tensor([dose], device=dev),
                                                                            op.voltage_kv)[0]
         half = S.half[info["seen"]].numpy()
         step = max(1, int(RECUT_CHUNK_BYTES // (box * bh * 12)))     # (complex64 X + float32 W per image)

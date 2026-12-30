@@ -1,4 +1,5 @@
-# Test files that no CI list (tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt, tests/ci_browser.txt) runs, one per line:
+# Test files that no CI list (tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt, tests/ci_browser.txt,
+# tests/ci_browser_local.txt) runs, one per line:
 # `test_x.py  reason`. tests/test_ci_coverage.py fails when a tests/test_*.py file is in neither a list nor this file.
 # Reasons: gpu (meant for a GPU), slow (on the CI's CPU), needs data, browser, fails on CPU: <what>.
 # Times: CELERIS_DEVICE=cpu, 2 threads, 8 files at once on a workstation (2026-11-25).
@@ -9,6 +10,7 @@ test_ctf_ewald.py  slow: passes on CPU in 104 s
 test_engine.py  slow, gpu: 2D engine end to end; passes on CPU in 410 s
 test_filament_pick.py  slow: passes on CPU in 82 s
 test_manualpick.py  slow: passes on CPU in 68 s
+test_manualpick_page.py  slow, browser: the picker page against a running dashboard that trains and picks on the CPU
 test_mapscore.py  slow, gpu: passes on CPU in 548 s
 test_modes_frames.py  slow: passes on CPU in 125 s
 test_polish_doming.py  slow: passes on CPU in 74 s
@@ -50,3 +52,8 @@ test_tomo_auto_box.py  slow: phantom refinements, passes on CPU in 77 s with 8 f
 test_tomo_volume_warp.py  slow: two TomoPolish job tests, passes on CPU in 225-438 s
 test_tomo_pick_hand_tm.py  gpu (template searches on planted chiral particles; slow on the CPU)
 test_slabproj.py  gpu: Triton kernels (the CPU wheels carry no Triton; on a CPU with Triton the interpreter runs them)
+test_hetero_shared_pose.py  slow: several-model refinements of a synthetic two-state set on the CPU, ~3 min (research arguments)
+test_modelfinalize_calls.py  slow: 20 types placed per residue on the CPU (about 100 s on a 48-core host, several minutes on a busy one)
+test_fitmodel_zbest_is_the_best_grid_score.py  gpu: minutes on CPU (as test_modelfit.py)
+test_fitmodel_cascade_small_region.py  gpu: minutes on CPU (as test_modelfit.py)
+test_fitmodel_cascade_asym_unit.py  gpu: minutes on CPU (as test_modelfit.py)

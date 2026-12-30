@@ -352,11 +352,10 @@ def test_live_restart_reads_best_files_after_interrupted_round(tmp_path, monkeyp
     jr._live_refine3d(p, p.job(j.id), log=lambda *_: None)
 
 
-@pytest.mark.parametrize("check", [pytest.param("shared_band", marks=pytest.mark.xfail(strict=True, reason=(
-    "pre-existing and outside the weak-frame case: newcomers' merged-map search is not in the "
-    "validation record"))), "frame_warning"])
+@pytest.mark.parametrize("check", ["shared_band", "frame_warning"])
 def test_live_new_job_continuation_records_its_start(tmp_path, monkeypatch, check):
-    """A same-group continuation has both half maps, but newcomers also see the merged map."""
+    """A same-group continuation starts each half from its own half map; its newcomers are searched against their own
+    half set's half map (not the merged map, which the validation record would not say)."""
     from test_refine_maps_review import _imported
     p, poses, images = _imported(tmp_path, "new")
     tab = p.table(poses, "particles").read()
@@ -390,8 +389,9 @@ def test_live_new_job_continuation_records_its_start(tmp_path, monkeypatch, chec
     assert {h for uid, h in zip(results["uid"], results["half"]) if uid in added} == {0, 1}
     if check == "frame_warning":
         assert any("0.575" in w for w in out.get("warnings", [])), out.get("warnings")
-    elif seen == [(10, True)]:
-        assert out["validation"]["shared_reference_a"] is not None, out["validation"]
+    else:                   # (one search per half set, on that half's map: nothing shared to record)
+        assert len(seen) == 2 and sum(n for n, _ in seen) == 10, seen
+        assert out["newcomer_search"]["reference"] == "each half set's own half map", out.get("newcomer_search")
 
 
 def test_attribution_uses_the_same_physical_mask_as_chain(tmp_path, monkeypatch):

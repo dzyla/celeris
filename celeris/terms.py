@@ -11,7 +11,8 @@ organisations and commercial use need a separate commercial licence from the uni
 (COMMERCIAL). The LICENSE file is what binds; the texts here summarise it for the console, the dashboard and the
 documents, and must be changed together with it (VERSION names the terms a user acknowledged).
 
-    terms.remind()                      a program that starts (cli, mcp server): the reminder on stderr, never blocks
+    terms.remind()                      a program that starts (cli, mcp server): the reminder on stderr, never blocks;
+                                        nothing once acknowledged, the whole text once per terms before that
     terms.acknowledge(flag)             the dashboard: the reminder, then the acknowledgement - `--accept-license`, the
                                         environment (ACCEPT_ENV), or "yes" typed at the terminal; without one of them
                                         the dashboard does not start (SystemExit 2)
@@ -67,12 +68,32 @@ def _wrap(s: str, width: int = 78) -> str:
 
 
 def remind(out=None):
-    """The reminder on stderr (a program that starts and must not wait: the command line, the MCP server). Once per
-    process."""
+    """The reminder on stderr (a program that starts and must not wait: the command line, the MCP server), once per
+    process. Nothing when this user acknowledged the present terms (kept: the installer, a dashboard start); before
+    that, the whole reminder at the first command of these terms and one line at later ones (each command printed
+    the 11 lines, pushing its own first lines off a small terminal)."""
     if getattr(remind, "done", False):
         return
     remind.done = True
-    print(reminder(), file=out or sys.stderr, flush=True)
+    if kept() is not None:
+        return
+    out = out or sys.stderr
+    seen = _reminded_path()
+    try:
+        with open(seen, encoding="utf-8") as fh:
+            shown = fh.read().strip() == VERSION
+    except OSError:
+        shown = False
+    if shown:
+        print(f"Celeris: {LICENCE} (noncommercial use; commercial licences: {COMMERCIAL_URL})", file=out, flush=True)
+        return
+    print(reminder(), file=out, flush=True)
+    try:                                            # (best effort: a folder that cannot be written shows it again)
+        os.makedirs(os.path.dirname(seen), exist_ok=True)
+        with open(seen, "w", encoding="utf-8") as fh:
+            fh.write(VERSION)
+    except OSError:
+        pass
 
 
 RESTART_ENV = "CELERIS_WEB_RESTART"     # = selfupdate.RESTART_ENV (not imported: terms.py stays import-light)
@@ -116,6 +137,12 @@ def record(how: str):
 def _path() -> str:
     from .webauth import config_dir
     return os.path.join(config_dir(), "licence_acknowledged.json")
+
+
+def _reminded_path() -> str:
+    """Where remind() notes the terms whose whole reminder this user was shown (not an acknowledgement)."""
+    from .webauth import config_dir
+    return os.path.join(config_dir(), "licence_reminded")
 
 
 def kept() -> dict | None:

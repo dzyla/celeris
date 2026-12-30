@@ -11,14 +11,17 @@ import os
 
 NETWORK_FS = ("nfs", "nfs4", "cifs", "smb3", "smbfs", "9p", "lustre", "gpfs", "beegfs", "fhgfs", "ceph", "glusterfs",
               "afs", "ocfs2", "gfs2", "vboxsf", "virtiofs", "drvfs", "panfs", "wekafs", "cvfs", "dvs", "orangefs",
-              "pvfs2", "webdav", "afpfs")
+              "pvfs2", "webdav", "afpfs", "prl_fs", "vmhgfs", "ncpfs", "coda", "acfs")   # (prl_fs / vmhgfs: a virtual
+#                                                       machine's shared folders, Parallels / VMware)
 
 
 def fs_type(path: str) -> str:
     """The file system type of the mount holding path (the longest mount point in /proc/self/mountinfo; of mounts on
     the same point the last listed, the one on top: an automounted NFS share is listed after its autofs trigger); ""
-    when it cannot be told (no /proc: macOS, Windows)."""
+    when it cannot be told. Without /proc: macOS / BSD read `mount`, Windows the drive's type."""
     best, fs = -1, ""
+    if os.name == "nt":                              # a mapped network drive or a UNC share: SMB
+        return _fs_type_windows(path)
     path = os.path.realpath(path)
     try:
         with open("/proc/self/mountinfo", encoding="utf-8") as f:
@@ -30,6 +33,20 @@ def fs_type(path: str) -> str:
     except (OSError, ValueError, IndexError):
         return _fs_type_mount(path)                  # (no /proc: macOS / BSD - a lane's SMB share there)
     return fs
+
+
+def _fs_type_windows(path: str) -> str:
+    """"cifs" for a path on a network share (a UNC path, or a drive letter Windows reports as DRIVE_REMOTE), ""
+    otherwise."""
+    import ntpath
+    drive = ntpath.splitdrive(ntpath.abspath(path) if os.name == "nt" else path)[0]
+    if drive.startswith(("\\\\", "//")):
+        return "cifs"
+    try:
+        import ctypes
+        return "cifs" if drive and ctypes.windll.kernel32.GetDriveTypeW(drive + "\\") == 4 else ""   # DRIVE_REMOTE
+    except (AttributeError, OSError):
+        return ""
 
 
 def _fs_type_mount(path: str) -> str:

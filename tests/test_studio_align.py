@@ -125,17 +125,155 @@ def test_dockq_of_a_two_chain_complex(tmp_path):
 
 
 def test_without_pdb_align_rmsd_only(monkeypatch):
-    """No pdb_align: superpose.py's sequence pairing and one fit - the same RMSD (identical sequences), the metrics
-    RMSD alone, and the note says so; modes it cannot do are refused."""
+    """No pdb_align: superpose.py's sequence pairing and one iterative fit on the matched core - RMSD 1.085 A over the
+    112 C-alphas of the core (the domains that close left out), 8.234 A over all 214 after that fit - the metrics RMSD
+    alone, and the note says so; modes it cannot do are refused."""
     monkeypatch.setattr(studio_align, "have_pdb_align", lambda: False)
     studio_align._cache.clear()
     r = studio_align.compare(OPEN, CLOSED)
-    assert [m["name"] for m in r["metrics"]] == ["RMSD"] and r["metrics"][0]["value"] == pytest.approx(7.131, abs=2e-3)
+    assert [m["name"] for m in r["metrics"]] == ["RMSD"] and r["metrics"][0]["value"] == pytest.approx(1.085, abs=2e-3)
+    by = r["metrics"][0]["normalised_by"]
+    assert by.startswith("112 of 214 sequence-paired") and "8.234 Å over all 214 pairs" in by, by
     assert r["engine"]["name"] == "superpose" and "RMSD only" in r["notes"][0]
     assert r["chain_mapping"][0]["identity"] == 100.0 and r["chain_mapping"][0]["n"] == 214
     assert len(r["per_residue"]["ref"]["deviation"]) == 214
+    assert np.sqrt(np.mean(np.square(r["per_residue"]["ref"]["deviation"]))) == pytest.approx(8.234, abs=2e-3)
     with pytest.raises(ValueError, match="needs pdb_align"):
         studio_align.compare(OPEN, CLOSED, {"mode": "flexible"})
+    studio_align._cache.clear()
+
+
+# ---------------------------------------------------------------------------------------------- copies of one chain
+LID = range(122, 160)                                   # adenylate kinase's LID domain
+
+
+def _rz(deg):
+    a = np.radians(deg)
+    return np.array([[np.cos(a), -np.sin(a), 0.0], [np.sin(a), np.cos(a), 0.0], [0.0, 0.0, 1.0]])
+
+
+def _ca_xyz(path):
+    rows = [ln for ln in open(path, encoding="utf-8") if ln.startswith("ATOM")]
+    return rows, np.array([[float(ln[30:38]), float(ln[38:46]), float(ln[46:54])] for ln in rows])
+
+
+def _complex(path, parts):
+    """parts: [(chain id, source C-alpha PDB, function of the source's coordinates)] -> one PDB, chains in that order."""
+    out, k = [], 1
+    for ch, src, f in parts:
+        rows, X = _ca_xyz(src)
+        for ln, x in zip(rows, f(X)):
+            out.append(f"{ln[:6]}{k:5d}{ln[11:21]}{ch}{ln[22:30]}{x[0]:8.3f}{x[1]:8.3f}{x[2]:8.3f}{ln[54:].rstrip()}")
+            k += 1
+        out.append("TER")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(out + ["END"]) + "\n")
+    return path
+
+
+def _trimers(tmp_path, angles=(0.0, 120.0, 240.0), names=("A", "B", "C"), order=(2, 1, 0)):
+    """A homotrimer of adenylate kinase (chain k turned by angles[k] about z, 30 A out) and the same trimer with the LID
+    domain of copy 1 moved 10 A (one copy changes shape, as a spike's RBD comes up), the whole moved by a rigid motion;
+    the mobile's copies written in `order` under `names` (copy k named names[k])."""
+    rows, Xo = _ca_xyz(OPEN)
+    c = Xo.mean(axis=0)
+    lid = np.array([int(ln[22:26]) in LID for ln in rows])
+    G = _rz(37.0) @ np.array([[1.0, 0.0, 0.0], [0.0, np.cos(0.6), -np.sin(0.6)], [0.0, np.sin(0.6), np.cos(0.6)]])
+    g = np.array([5.0, -8.0, 12.0])
+    place = lambda k: (lambda X: (X - c + [30.0, 0.0, 0.0]) @ _rz(angles[k]).T)                    # noqa: E731
+    ref = _complex(str(tmp_path / "ref.pdb"), [(ch, OPEN, place(k)) for k, ch in enumerate("ABC")])
+    shape = {0: place(0), 1: lambda X: place(1)(X + np.outer(lid, [0.0, 0.0, 10.0])), 2: place(2)}
+    mob = _complex(str(tmp_path / "mob.pdb"),
+                   [(names[k], OPEN, (lambda f: lambda X: f(X) @ G.T + g)(shape[k])) for k in order])
+    return ref, mob, int(lid.sum())
+
+
+def test_copies_of_a_symmetric_trimer_paired_by_the_fit(tmp_path, monkeypatch):
+    """No pdb_align, a symmetric homotrimer whose mobile lists its chains C, B, A and one copy changed shape: the copies
+    are paired A-A, B-B, C-C (identity ties every pairing; the fit tells them apart, and a symmetric complex keeps the
+    chains' own names), the core fits to < 0.01 A, and the note says the pairing came from the fit. (Paired greedily on
+    identity, as before, it was A-C, B-B, C-A: tens of A.)"""
+    monkeypatch.setattr(studio_align, "have_pdb_align", lambda: False)
+    studio_align._cache.clear()
+    ref, mob, n_lid = _trimers(tmp_path)
+    r = studio_align.compare(ref, mob)
+    assert [(m["ref"], m["mob"]) for m in r["chain_mapping"]] == [("A", "A"), ("B", "B"), ("C", "C")]
+    assert r["metrics"][0]["value"] < 0.01 and "copies of the same chain were paired by the fit" in r["notes"][1]
+    by = r["metrics"][0]["normalised_by"]
+    assert by.startswith(f"{3 * 214 - n_lid} of {3 * 214} sequence-paired"), by              # (the moved LID left out)
+    m = {x["ref"]: x for x in r["chain_mapping"]}
+    assert m["A"]["rmsd"] < 0.01 and m["C"]["rmsd"] < 0.01 and m["B"]["rmsd"] > 3      # (the copy that changed)
+    studio_align._cache.clear()
+
+
+def test_copies_paired_by_geometry_not_by_name(tmp_path, monkeypatch):
+    """An asymmetric arrangement of three copies (0, 110, 250 deg) whose mobile names them Z, X, Y and lists them in
+    another order: the reference's A, B, C go to the copies at their places (A-Z, B-X, C-Y), not to the names."""
+    monkeypatch.setattr(studio_align, "have_pdb_align", lambda: False)
+    studio_align._cache.clear()
+    ref, mob, _ = _trimers(tmp_path, angles=(0.0, 110.0, 250.0), names=("Z", "X", "Y"), order=(1, 2, 0))
+    r = studio_align.compare(ref, mob)
+    assert [(m["ref"], m["mob"]) for m in r["chain_mapping"]] == [("A", "Z"), ("B", "X"), ("C", "Y")]
+    assert r["metrics"][0]["value"] < 0.01
+    studio_align._cache.clear()
+
+
+def test_many_copies_paired_through_an_anchor():
+    """Seven copies (more pairings than MAX_PLANS: one plan per partner of an anchor chain, the rest by its fit), placed
+    irregularly and renamed in a shuffled order: every copy finds its place."""
+    from celeris import superpose
+    keys, seq, X = superpose.residues(studio.read_model(OPEN), np.arange(len(studio.read_model(OPEN))))
+    c = X.mean(axis=0)
+    angles = [0.0, 47.0, 101.0, 160.0, 205.0, 262.0, 311.0]
+    ref = {ch: (keys, seq, (X - c + [40.0, 0.0, 0.0]) @ _rz(a).T) for ch, a in zip("ABCDEFG", angles)}
+    G, g = _rz(-63.0), np.array([3.0, 1.0, -4.0])
+    names = dict(zip("ABCDEFG", "QWERTYU"))
+    mob = {names[ch]: (k, s_, x @ G.T + g) for ch, (k, s_, x) in ref.items()}
+    mob = dict(sorted(mob.items()))                     # (another order than the reference's)
+    r = superpose.match_chains(ref, mob)
+    assert [(a, b) for a, b, _ in r["plan"]] == [(ch, names[ch]) for ch in "ABCDEFG"]
+    assert r["rmsd"] < 1e-3 and r["tied"] and r["n"] == r["n_pairs"] == 7 * 214
+    assert r["tried"] < 40                              # (not 7! = 5040)
+
+
+def test_two_reference_copies_for_one_mobile_copy():
+    """Two copies in the reference and one in the mobile model, beside a chain of another sequence (D, renamed Y): the
+    two reference copies tie by sequence for the mobile copy X, and the fit with D gives it to B, the copy at its place;
+    no reference chain is paired twice."""
+    from celeris import superpose
+    m = studio.read_model(OPEN)
+    keys, seq, X = superpose.residues(m, np.arange(len(m)))
+    c = X.mean(axis=0)
+    W = np.random.default_rng(0).normal(size=(60, 3)) * 8.0 + [0.0, 45.0, 0.0]
+    dk = [("D", str(k)) for k in range(60)]
+    ref = {"A": (keys, seq, (X - c + [30.0, 0.0, 0.0]) @ _rz(0.0).T), "B": (keys, seq, (X - c + [30.0, 0.0, 0.0]) @ _rz(140.0).T),
+           "D": (dk, "W" * 60, W)}
+    G, g = _rz(25.0), np.array([1.0, 2.0, 3.0])
+    mob = {"X": (keys, seq, ref["B"][2] @ G.T + g), "Y": (dk, "W" * 60, W @ G.T + g)}
+    r = superpose.match_chains(ref, mob)
+    assert [(a, b) for a, b, _ in r["plan"]] == [("B", "X"), ("D", "Y")] and r["tied"] and r["rmsd"] < 1e-3
+
+
+@needs_pdb_align
+def test_pdb_align_copies_of_a_trimer_paired_by_the_fit(tmp_path):
+    """With pdb_align: the symmetric trimer listed C, B, A and the renamed asymmetric one are compared on all three
+    copies at the same places - pdb_align's own pairing and fit when they agree with the fit's (its least-squares fit,
+    which the moved LID pulls by under 1.5 A), else (crossed copies, or one chain pair fitted alone) the fit's pairing
+    and the model moved by its core fit (exact here)."""
+    studio_align._cache.clear()
+    for kw, want in (({}, {("A", "A"), ("B", "B"), ("C", "C")}),
+                     (dict(angles=(0.0, 110.0, 250.0), names=("Z", "X", "Y"), order=(1, 2, 0)), {("A", "Z"), ("B", "X"), ("C", "Y")})):
+        d = tmp_path / str(len(kw))
+        d.mkdir()
+        ref, mob, _ = _trimers(d, **kw)
+        r = studio_align.compare(ref, mob)
+        got = {(m["ref"], m["mob"]) for m in r["chain_mapping"]}
+        assert got == want, (got, r["notes"])
+        dev = np.asarray(r["per_residue"]["ref"]["deviation"])
+        repaired = any("paired by the fit" in n for n in r["notes"])
+        assert np.median(dev) < (0.01 if repaired else 1.5), (np.median(dev), r["notes"])
+        if repaired:
+            assert r["metrics"][0]["value"] < 0.01 and "not the core fit drawn" in r["metrics"][2]["normalised_by"]
     studio_align._cache.clear()
 
 
@@ -445,7 +583,8 @@ def test_align_in_the_browser(tmp_path):
             msg = pg.evaluate("async () => window.celerisStudio.command('align #2 to #1 color true')")
             pg.wait_for_function(idle, timeout=120000)
             after = pg.evaluate(gap)
-            assert "RMSD" in msg and before > 20 and after == pytest.approx(7.13, abs=0.05)
+            # (pdb_align: its fit over all 214 pairs; without it the core fit, 8.23 A over all pairs)
+            assert "RMSD" in msg and before > 20 and after == pytest.approx(7.13 if PDB_ALIGN else 8.234, abs=0.05)
             key = pg.evaluate("() => window.celerisStudio.scene.legend")
             assert any(k["title"] == "Cα deviation" for k in key)
             pg.click('.tabs button[data-t="cmp"]')
@@ -475,3 +614,96 @@ def test_align_in_the_browser(tmp_path):
             b.close()
     finally:
         stop()
+
+
+@pytest.mark.skipif(not _chromium(), reason="needs playwright and its Chromium")
+def test_compare_tab_offers_two_different_models(tmp_path):
+    """The Compare tab shown while one model is open, then a second one opened: it offers Move #2 onto #1 (it offered
+    #1 onto #1); after align #1 to #2 it shows that alignment's pair; a model picked by hand stays picked, and picking
+    the reference's model as the mobile one moves the reference to another model."""
+    from test_studio import _serve
+    from playwright.sync_api import sync_playwright
+    from urllib.parse import quote
+    prj = _project(tmp_path)
+    port, stop = _serve(prj, tmp_path)
+    idle = ("() => window.celerisStudio && window.celerisStudio.drawn > 0 && !window.celerisStudio.busy"
+            " && window.celerisStudio.scene.viewer && window.celerisStudio.scene.viewer.head")
+    pair = "() => [document.querySelector('#almob').value, document.querySelector('#alref').value]"
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+            pg = b.new_page(viewport={"width": 1300, "height": 800})
+            errs = []
+            pg.on("pageerror", lambda e: errs.append(str(e)))
+            pg.goto(f"http://127.0.0.1:{port}/studio?project={quote(prj.root)}&load=models/adk_4ake_a_ca.pdb")
+            pg.wait_for_function(idle, timeout=120000)
+            pg.click('.tabs button[data-t="cmp"]')
+            assert pg.evaluate(pair) == ["0", "0"] and pg.is_disabled("#alrun")          # (one model: nothing to align)
+            pg.evaluate("async () => window.celerisStudio.command('open models/adk_1ake_a_ca.pdb')")
+            pg.wait_for_function(idle, timeout=120000)
+            pg.wait_for_function("() => document.querySelectorAll('#almob option').length === 2", timeout=60000)
+            assert pg.evaluate(pair) == ["1", "0"] and not pg.is_disabled("#alrun")
+            pg.evaluate("async () => window.celerisStudio.command('align #1 to #2')")
+            pg.wait_for_function(idle, timeout=120000)
+            assert pg.evaluate(pair) == ["0", "1"]
+            pg.select_option("#almob", "1")                                             # (onto #2 as well: #2 is taken)
+            assert pg.evaluate(pair) == ["1", "0"]
+            pg.evaluate("async () => window.celerisStudio.command('color #1 red')")
+            pg.wait_for_function(idle, timeout=120000)
+            assert pg.evaluate(pair) == ["1", "0"]                                      # (picked by hand: kept)
+            assert not errs, errs
+            b.close()
+    finally:
+        stop()
+
+
+class _Seen(Exception):
+    pass
+
+
+def _fake_pdb_align(seen):
+    import types
+
+    class Aligner:
+        def add_reference(self, path, chains=None):
+            seen.append((path, chains))
+
+        def add_mobile(self, path, chains=None):
+            seen.append((path, chains))
+
+        def align(self, mode=None):
+            raise _Seen()
+    return types.SimpleNamespace(PDBAligner=Aligner, __version__="test")
+
+
+def test_a_negative_residue_range_is_aligned_without_pdb_align(monkeypatch):
+    """A selection starting in a tag numbered below 1 (A:-5-100): pdb_align refuses the range, so the comparison is
+    superpose.py's (sequence-guided, RMSD) and says so, rather than failing."""
+    import sys
+    seen = []
+    monkeypatch.setitem(sys.modules, "pdb_align", _fake_pdb_align(seen))
+    monkeypatch.setattr(studio_align, "have_pdb_align", lambda: True)
+    r = studio_align.compare(OPEN, CLOSED, dict(ref_chains="A:-5-100", mob_chains="A:-5-100"))
+    assert not seen and r["engine"]["name"] == "superpose" and "negative" in r["engine"]["note"]
+    assert r["metrics"][0]["name"] == "RMSD" and " of 100 sequence-paired" in r["metrics"][0]["normalised_by"]   # 1-100 only
+    lst = studio_align.compare(OPEN, CLOSED, dict(ref_chains=["A:-5-100"], mob_chains=["A:-5-100"]))
+    assert lst["metrics"][0]["value"] == r["metrics"][0]["value"]
+    with pytest.raises(ValueError, match="negative"):
+        studio_align.compare(OPEN, CLOSED, dict(ref_chains="A:-5-100", mob_chains="A:-5-100", mode="flexible"))
+
+
+def test_pdb_align_reads_a_renamed_chain_under_celeris_id(tmp_path, monkeypatch):
+    """A PDB written by write_pdb with chain A-2 (column 22 'A' + segment id 'A-2'): gemmi, under pdb_align, reads the
+    chain as 'A', while the Studio's selection says A-2. The aligner gets the model as mmCIF with the chain A-2."""
+    import sys
+    from celeris import modelval as mv
+    m = studio.read_model(OPEN)
+    m.chain = np.full(len(m), "A-2")
+    p = str(tmp_path / "copy.pdb")
+    mv.write_pdb(p, m)
+    seen = []
+    monkeypatch.setitem(sys.modules, "pdb_align", _fake_pdb_align(seen))
+    monkeypatch.setattr(studio_align, "have_pdb_align", lambda: True)
+    with pytest.raises(_Seen):
+        studio_align.compare(p, CLOSED, dict(ref_chains="A-2", mob_chains="A"))
+    assert seen[0][1] == ["A-2"] and seen[0][0].endswith(".cif") and seen[1][0] == CLOSED

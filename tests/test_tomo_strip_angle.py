@@ -77,7 +77,8 @@ def test_tilt_page_draws_the_ctf_in_the_spectrums_frame():
 def test_arriving_tilt_cache_refits_records_without_the_angle_model():
     """A TiltCache record written before CTF_ANGLE_MODEL 2 (its angle in the strip's frame) is not used: the tilt is
     fitted again (_cached_fit None); one with the model, fitted along this axis over this range, is."""
-    vals = dict(defocus_u=21000.0, defocus_v=19000.0, defocus_angle=12.0, ctf_fit_res_a=8.0, ctf_score=0.3)
+    vals = dict(defocus_u=21000.0, defocus_v=19000.0, defocus_angle=12.0, ctf_fit_res_a=8.0, ctf_score=0.3,
+                ctf_failed=0.0)                      # (a record without the fit's verdict is fitted again too)
     rec = dict(ctf=dict(psi=-12.0, range=[5000.0, 60000.0], values=vals))
     assert tp._cached_fit(rec, -12.0, (5000.0, 60000.0)) is None
     rec["ctf"]["angle_model"] = tp.CTF_ANGLE_MODEL
@@ -386,7 +387,9 @@ def _old_motion_job(tmp_path, monkeypatch):
     P = Project(str(tmp_path / "prj"))
     imp = new_job(P, "TomoImport", {}, dict(stacks=str(_stacks(tmp_path)), tilt_axis_deg=-12.0, dose_per_tilt=3.0))
     run_tomo_import(P, imp, log=lambda *a: None)
-    m = new_job(P, "TomoMotionCtf", dict(tilts=imp.id), QUICK)
+    # (20 A/px: a search to 10 um keeps a CTF zero inside the 50 - 40 A band, so the job is not refused; the fit
+    #  itself is the stand-in above)
+    m = new_job(P, "TomoMotionCtf", dict(tilts=imp.id), dict(QUICK, df_max_a=100000.0))
     tp.run_tomo_motion(P, m, log=lambda *a: None)
     s = TiltSeriesSet.load(P, m)
     strip = strip_fitted(s.tilts["tilt_deg"], 64 * 20.0, 1200.0)

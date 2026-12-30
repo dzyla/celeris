@@ -210,21 +210,23 @@ def start_scale(a: float, z: float, sign: int = 1, log=print) -> tuple[float, st
 
 
 def scale_to_data(S: TomoSet, vol: torch.Tensor, b: int, res_a: float, dev, sigma2=None, n_part: int = 300,
-                  stats: dict | None = None) -> float:
+                  stats: dict | None = None, parts=None) -> float:
     """Least-squares scale a of a reference map against the images at the current poses (data ~ a x the map's
     projections), over the band 1 .. res_a: a < 0 means the map has the other contrast. stats: filled with z = a over
     its standard error from the particles' spread - at poses that say nothing yet (picks on spheres, any in-plane
-    angle) a's sign is a coin toss."""
+    angle) a's sign is a coin toss. parts: the particles (indices) it is measured on - a half map's own half set's
+    (refine: a start of two half maps); None: all."""
     V = ab.Volume(b, dev, pad=2)
     V.set_real(vol.to(dev))
     fy, fx = freqs(b, dev)
     kr = torch.sqrt(fy[:, None] ** 2 + fx[None, :] ** 2)
     band = (kr >= 1) & (kr <= S.box_a / res_a)
-    isig = 1.0 if sigma2 is None else (1.0 / sigma2[torch.round(kr[band]).long()])
-    ph = TWO_PI / S.box_a
+    isig = ab.half_plane_weight(fx, band) * (1.0 if sigma2 is None else (1.0 / sigma2[torch.round(kr[band]).long()]))
+    ph = TWO_PI / S.box_a            # (the kx = 0 column half: each frequency of the plane once in both sums)
     num = den = 0.0
     nums = []
-    for p in np.linspace(0, S.n - 1, min(S.n, n_part)).astype(np.int64):
+    sel = np.arange(S.n) if parts is None else np.asarray(parts, np.int64)
+    for p in sel[np.linspace(0, len(sel) - 1, min(len(sel), n_part)).astype(np.int64)]:
         i0, i1 = int(S.start[p]), int(S.start[p + 1])
         x = S.spectra(i0, i1, dev, b)[:, band]
         w = S.weights(i0, i1, dev, b)[:, band]
@@ -456,7 +458,8 @@ GLOBAL_BATCH_ROTATIONS = 2048     # rotations a particle batch of the global sea
 GLOBAL_WINDOW = True              # the global search's correlation on the origins' window only (False: the whole FFT)
 
 
-FINAL_TO_NYQUIST = True  # refine(): the last reconstruction inserts every shell to Nyquist (False: the iterations' band,
+FINAL_TO_NYQUIST = True  # refine(): the last reconstruction inserts every shell to one Fourier pixel below Nyquist,
+# b / 2 - 1 (False: the iterations' band,
 # 1.3 x the resolution + 6 shells, as before - the half maps then hold nothing past it). Empty shells are not noise: the
 # box crop of the padded reconstruction and the gridding correction leak the halves' shared in-band signal into them,
 # the same in both halves and in every map of the same object, so half1_unfil / half2_unfil read an unmasked FSC that
@@ -697,10 +700,22 @@ def helical_wrap(Mp: torch.Tensor, off: torch.Tensor, off0: torch.Tensor, half: 
     o <- o - k rise a, Mp <- Mp Rz(k twist) (a = Mp e_z; each half with its own (rise, twist)). Returns (Mp, off, k)."""
     from .helical import _rz
     a = Mp[:, :, 2]
-    rise = torch.tensor([float(halves_sym[int(h)][0]) for h in half], dtype=off.dtype)
-    twist = torch.tensor([float(halves_sym[int(h)][1]) for h in half], dtype=off.dtype)
+    # (one lookup by half set: a Python loop over every particle was 0.58 s an iteration at 300,000 particles)
+    hv = torch.as_tensor(half).long().cpu()
+    rise = torch.tensor([float(r_) for r_, _ in halves_sym], dtype=off.dtype)[hv]
+    twist = torch.tensor([float(w_) for _, w_ in halves_sym], dtype=off.dtype)[hv]
     k = torch.round(((off - off0) * a).sum(1) / rise)
     return Mp @ _rz(k * twist).to(Mp.dtype), off - (k * rise)[:, None] * a, k
+
+
+def record_symmetry(halves_sym) -> tuple[float, float]:
+    """The (rise, twist) a helical refinement's record states beside the halves' own: between the two (the twists on
+    the circle, helical.mean_symmetry - the plain mean of 179.95 and -179.75 deg is 0.1 deg, a screw nobody refined);
+    one entry: it."""
+    from .helical import mean_symmetry
+    hs = [(float(r_), float(w_)) for r_, w_ in halves_sym]
+    r, w = mean_symmetry(hs) if len(hs) == 2 else hs[0]
+    return float(r), float(w)
 
 
 def helical_impose(vols, hel, apix: float, search: bool = False, joined: bool = False, final: bool = False,

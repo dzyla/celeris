@@ -21,9 +21,10 @@ import torch
 from . import abinitio as ab, scratch
 from . import gpu
 from .engine import TWO_PI, Optics, ctf_2d, freqs, gpu_free
+from .jobrules import TOMO_POSE_TABLE_JOBS
 
 
-POSE_JOBS = ("TomoRefine3D", "TomoReconstructParticle", "TomoClass3D")   # jobs with a poses/ table (and their extraction's images)
+POSE_JOBS = TOMO_POSE_TABLE_JOBS     # jobs with a poses/ table (and their extraction's images)
 MAP_JOBS = POSE_JOBS + ("Refine3D", "InitialModel", "LocalRefine", "HeteroRefine", "Class3D", "Sharpen",
                         "VolumeTools", "MaskCreate")
 

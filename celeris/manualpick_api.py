@@ -23,7 +23,11 @@
     POST /api/project/manualpick/settings            {job, diameter_a?, templates?}: at any time but while Pick all
                                                      runs (a new size drops the templates: train again)
     GET  /api/project/manualpick/templates.png?job=&k=  the templates side by side (white protein), or template k
-    POST /api/project/manualpick/run                 {job}: Pick all, through the queue
+    POST /api/project/manualpick/run                 {job, picks_from?, repick_mine?}: the job into the queue.
+                                                     picks_from "manual": the user's picks alone (no training, no
+                                                     templates, no GPU); "both": Pick all with the templates, the
+                                                     user's picks kept and the learned picks added on their
+                                                     micrographs too (repick_mine false: not there)
 
 The micrograph image itself is the dashboard's /api/project/micraw.png (micview.raw_png: binned to <= 1024 px).
 Training and suggestions run in the dashboard process, on the CPU (it starts no GPU backend: gpu.host_only; a
@@ -103,7 +107,9 @@ def router(project_of, scope=None):
         s = mp.settings(j)
         tr = st.get("train")
         return _clean(dict(job=j.name, status=j.status, settings=dict(diameter_a=s.diameter_a, dark=s.dark,
-                           templates=s.templates, suggest=s.suggest, min_dist_frac=s.min_dist_frac),
+                           templates=s.templates, suggest=s.suggest, min_dist_frac=s.min_dist_frac,
+                           picks_from=s.picks_from, repick_mine=s.repick_mine, match_frac=mp.MATCH,
+                           own_frac=mp.own_radius(s) / s.diameter_a if s.diameter_a > 0 else 0.5),
                            mics=rows, threshold=st.get("threshold"), power_lo=st.get("power_lo"),
                            power_hi=st.get("power_hi", mp.MAX_STD), zone_dark=st.get("zone_dark", mp.ZONE_DARK),
                            zone_mean=st.get("zone_mean", mp.ZONE_MEAN),
@@ -127,20 +133,27 @@ def router(project_of, scope=None):
         st = mp.load_state(j)
         m = st["mics"].get(str(int(row.movie_id)), {})
         ny, nx = int(row.ny), int(row.nx)
-        out = None
-        if m.get("state") != "reviewed" and os.path.isdir(os.path.join(j.path, "picks")):
-            try:                                     # after Pick all: what the run picked here
+        out = added = None
+        if os.path.isdir(os.path.join(j.path, "picks")):
+            try:                                     # after a run: what it picked here
                 p = prj.picks(j, int(row.movie_id))
-                if len(p["xy_a"]):
-                    out = np.round(np.asarray(p["xy_a"])[np.asarray(p["keep"], bool)], 1).tolist()
+                kept = np.asarray(p["keep"], bool)
+                if m.get("state") != "reviewed":
+                    if len(p["xy_a"]):               # [x, y, source]: 0 the trained picker's, 1 / 2 the user's
+                        src = np.asarray(p["source"])[kept] if "source" in p else np.zeros(int(kept.sum()))
+                        out = [[x, y, int(c)] for (x, y), c in
+                               zip(np.round(np.asarray(p["xy_a"])[kept], 1).tolist(), src)]
+                elif "source" in p:                  # a reviewed micrograph: the learned picks added to the user's
+                    added = np.round(np.asarray(p["xy_a"])[kept & (np.asarray(p["source"]) == 0)], 1).tolist()
             except Exception:                        # noqa: BLE001 - not picked (yet)
-                out = None
+                out = added = None
         sg = mp.suggestions(prj, j, row) if m.get("state") == "suggested" else None
         return _clean(dict(stem=row.stem, movie_id=int(row.movie_id), apix=float(row.apix), shape=[ny, nx],
                            bin=max(1, int(math.ceil(max(ny, nx) / 1024))),       # micview.raw_png's binning
                            picks=m.get("picks", []), rejected=m.get("rejected", []), state=m.get("state", ""),
                            zones=m.get("zones", []),
                            suggest=sg, version=int(st.get("version", 0)) if mp.has_templates(j) else 0, output=out,
+                           added=added,
                            defocus_a=_num(0.5 * (row.defocus_u + row.defocus_v)) if row.defocus_u is not None
                            else None))
 
@@ -149,7 +162,7 @@ def router(project_of, scope=None):
         prj, j = job_of(body.get("job"))
         try:
             m = mp.set_picks(prj, j, os.path.basename(body["stem"]), body.get("picks"), body.get("rejected"),
-                             body.get("state"), body.get("zones"))
+                             body.get("state"), body.get("zones"), order=(body.get("page"), body.get("seq")))
         except (ValueError, KeyError) as e:
             raise HTTPException(400, str(e))
         return dict(stem=body["stem"], picks=len(m["picks"]), state=m["state"])
@@ -223,7 +236,9 @@ def router(project_of, scope=None):
     def run(body: dict = Body(...)):
         prj, j = job_of(body.get("job"))
         try:
-            j = mp.queue_run(prj, j)
+            # picks_from "manual": the user's picks alone; "both": Pick all with the templates (None: the setting)
+            rm = body.get("repick_mine")
+            j = mp.queue_run(prj, j, body.get("picks_from") or None, None if rm is None else bool(rm))
         except ValueError as e:
             raise HTTPException(400, str(e))
         return dict(job=j.name, status=j.status)

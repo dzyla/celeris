@@ -209,7 +209,7 @@ def test_owner_sequence_swapping_pickers(tmp_path, monkeypatch):
     cards say what each stage waits for, and the GPU pin never names a GPU without room."""
     stopped = []
     _fake_stop(monkeypatch, stopped)
-    monkeypatch.setattr(L, "_room", lambda g, share: False)          # the MotionCtf's GPU is full (as in that session: share 1)
+    monkeypatch.setattr(L.gpus, "_room", lambda g, share: False)          # the MotionCtf's GPU is full (as in that session: share 1)
     p, imp, mc, folder, rng = _project(tmp_path, 4)
     with p._db() as c:                                   # imported an hour ago: "no new movie for a while"
         c.execute("UPDATE movies SET added=?", (time.time() - 3600,))
@@ -225,9 +225,9 @@ def test_owner_sequence_swapping_pickers(tmp_path, monkeypatch):
     L.set_stage(p, "extract", job=ex.id, state="running")
     assert p.job(gen.id).params.get("live")
     did = L.tick(p)
-    assert sum("collection counts as over" in t for t in did) == 1, did
+    assert sum("the collection is over" in t for t in did) == 1, did
     L.tick(p)
-    assert sum("collection counts as over" in e["text"] for e in L.load(p)["events"]) == 1   # once, not per job
+    assert sum("the collection is over" in e["text"] for e in L.load(p)["events"]) == 1   # once, not per job
     assert not any("ends once it has done what came" in e["text"] for e in L.load(p)["events"])
     assert "ordinary job" in _rows(p)["motion"]["why"]
     # the DeepPick runs, picks two micrographs, the Extract extracts them
@@ -356,13 +356,13 @@ def test_gpu_pin_only_where_there_is_room(tmp_path, monkeypatch):
     slot for it in the ledger (a MotionCtf held GPU 1 alone, and a DeepPick and an Extract would wait for it for
     hours); a queued job pinned to a GPU without room, waiting for it, may go anywhere."""
     p, imp, mc, folder, rng = _project(tmp_path)
-    monkeypatch.setattr(L, "gpu_share", lambda project=None: dict(movies=3, class2d=None, three_d=None))
+    monkeypatch.setattr(L.gpus, "gpu_share", lambda project=None: dict(movies=3, class2d=None, three_d=None))
     _running(p, mc, run_gpus=[1], live=True)
     pk = scheduler.queue_job(p, "Pick", dict(micrographs=mc.id), dict(diameter_a=150.0, figures="none"))
     p.set_status(p.job(pk.id), "cancelled", {})
-    monkeypatch.setattr(L, "_room", lambda g, share: True)
+    monkeypatch.setattr(L.gpus, "_room", lambda g, share: True)
     assert L._chain_gpu(p, p.job(pk.id)) == "1"
-    monkeypatch.setattr(L, "_room", lambda g, share: False)
+    monkeypatch.setattr(L.gpus, "_room", lambda g, share: False)
     assert L._chain_gpu(p, p.job(pk.id)) == ""
     p.update_params(p.job(pk.id), gpus="1", live_gpus=True)
     p.set_status(p.job(pk.id), "queued", dict(gpu_wait="GPU 1: project x job 002"))

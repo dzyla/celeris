@@ -264,8 +264,12 @@ def test_old_style_params(P):
     old = prj.new_job("Refine3D", dict(particles=ex.id, poses=r3.id, reference=r3.id, sym="C1", classes=[]), [ex, r3])
     new, _ = jobs.rerun(prj, old.id)
     assert (new.params["particles"], new.params["poses"], new.params["reference"]) == (ex.id, r3.id, r3.id)
-    q = scheduler.queue_rerun(prj, P["het"].id)                                      # references kept in the settings
-    assert q.params["references"] == [str(r3.id)] * 3
+    with pytest.raises(ValueError, match="make an InitialModel"):                    # one map K times: refused now
+        scheduler.queue_rerun(prj, P["het"].id)
+    h2 = prj.new_job("HeteroRefine", dict(particles=P["sel"].id, poses=r3.id, references=[str(r3.id), "decoy", "decoy"]),
+                     [P["sel"], r3], "het2")
+    q = scheduler.queue_rerun(prj, h2.id)                                            # references kept in the settings
+    assert q.params["references"] == [str(r3.id), "decoy", "decoy"]
     lab = jobs.new_job(prj, "Refine3D", {"particles": ex.id, "poses": r3.id}, label="agent_x")
     assert scheduler.queue_rerun(prj, lab.id).label == "agent_x"                     # run again: the label stays
 
@@ -304,7 +308,7 @@ def test_many_inputs_round_trip(P):
     assert [i.name for i in jobspec.make_inputs(spec)] == ["particles", "poses"]
     j0 = jobs.new_job(prj, "HeteroRefine", {"particles": P["sel"].id, "references": [r3.id, "decoy"]})
     assert j0.params.get("poses") in (None, "", "none")    # a 2D selection brings no poses: the global search finds them
-    with pytest.raises(ValueError, match="turn global_search on"):
+    with pytest.raises(ValueError, match="global_search off"):
         jobs.new_job(prj, "HeteroRefine", {"particles": P["sel"].id, "references": [r3.id, "decoy"]},
                      {"global_search": False})
     j = jobs.new_job(prj, "HeteroRefine", {"particles": r3.id, "references": f"{r3.id}, {het.id}:2, decoy"})
@@ -490,6 +494,10 @@ def test_next_no_ctfrefine_on_refocused_particles(P):
     nx = ji.suggest_next(prj, r.id, limit=20)
     assert "CtfRefine" not in [x["type"] for x in nx]
     assert "Polish" in [x["type"] for x in nx]                     # (Polish takes refocused particles)
+    # (its text says what the default Polish fits: tracks, not the Bayesian model - motion "tracks" is the default)
+    from celeris.polish import PolishSettings
+    why = next(x["why"] for x in nx if x["type"] == "Polish")
+    assert PolishSettings().motion == "tracks" and "track" in why and "Bayesian" not in why, why
 
 
 @pytest.mark.parametrize("between", ["Subtract", "SubParticles"])
@@ -922,6 +930,7 @@ def test_next_after_a_symmetric_refinement_is_the_symmetry_route(P):
     nx = ji.suggest_next(prj, e.id, limit=40)
     assert nx[0]["type"] == "LocalRefine" and nx[0]["inputs"] == {"particles": e.id, "mask": m.id}
     assert nx[0]["settings"]["sym"] == "C1"
+    assert all(x["menu"] is None for x in nx[1:] if x["type"] == "LocalRefine" and not x.get("title"))   # (one name once)
     lr = [x for x in ji.suggest_next(prj, m.id, limit=40) if x["type"] == "LocalRefine" and x["inputs"].get("particles") == e.id]
     assert lr, "a mask of the consensus offers the local refinement of the expansion's copies"
     from celeris.subtract import LocalRefineSettings, local_refine_job
@@ -1024,6 +1033,7 @@ def test_partner_at_one_site_next(P):
     rc = [x for x in ji.suggest_next(prj, w.id, limit=40) if x["type"] == "Reconstruct"]
     assert rc and rc[0]["inputs"] == {"particles": sel.id, "poses": w.id}
     assert rc[0]["settings"]["align_classes"] == "C4" and rc[0]["settings"]["sym"] == "C1"
+    assert rc[0]["menu"] == 1                       # (asked for by the classes: first in the page's short menu)
     from celeris.reconstruct import ReconstructSettings, reconstruct_job
     reconstruct_job(prj, sel.id, w.id, None, ReconstructSettings(align_classes="C4"))     # makes
     with pytest.raises(ValueError, match="align_classes"):
@@ -1078,7 +1088,9 @@ def test_the_whole_particle_map_behind_local_refinements(P):
                                                                                       k.id, k.id]
     for mod, fn in ((subtract, "run_local_refine"), (subtract, "_rows"), (subtract, "run_subtract"),
                     (class3d, "run_class3d"), (subparticles, "subparticles_job")):
-        assert "whole_map_job" in inspect.getsource(getattr(mod, fn)), (mod.__name__, fn)
+        src = inspect.getsource(getattr(mod, fn))       # (Subtract: through subtraction_map_job, which calls it)
+        assert "whole_map_job" in src or "subtraction_map_job" in src, (mod.__name__, fn)
+    assert "whole_map_job" in inspect.getsource(subtract.subtraction_map_job)
     assert "whole_map_job" in inspect.getsource(modes)
 
 
@@ -1169,29 +1181,178 @@ def test_log_notices_reach_the_summary():
     k = class2d_k(cs, 1234)
     assert k == 12 and fewer_classes_warning(cs, 1234, k).startswith("12 classes instead of the 50 asked: 1,234")
 
-    from celeris.jobs_hetero import final_classes_warning
-    w = final_classes_warning(["drop_frac", "mask 12"])
-    assert "Keep the start classes at the end" in w and "Discard worst-fitting fraction" in w and "a set mask (12)" in w
-
 
 def test_hetero_refine_takes_particles_without_poses(P):
     """2D-selected particles (a Select of 2D classes: no 3D poses) and K reference maps make a HeteroRefine whose
     poses are none - every particle's pose and class from the global search (heterogeneous refinement as cryoSPARC's);
-    "none" chosen on the form too. With global_search off there is nothing to start from: refused with that reason.
-    Start classes (a classification at the input poses) need poses."""
+    "none" chosen on the form too. global_search off is refused, and so is one map given K times."""
     prj, sel, r3, het = P["prj"], P["sel"], P["r3"], P["het"]
     refs = [f"{het.id}:1", f"{het.id}:2"]
     j = jobs.new_job(prj, "HeteroRefine", {"particles": sel.id, "references": refs})
     assert j.params["particles"] == sel.id and j.params["poses"] is None
     j = jobs.new_job(prj, "HeteroRefine", {"particles": sel.id, "poses": "none", "references": refs})
     assert j.params["poses"] is None
-    j = jobs.new_job(prj, "HeteroRefine", {"particles": r3.id, "poses": "none", "references": [str(r3.id)] * 2})
+    j = jobs.new_job(prj, "HeteroRefine", {"particles": r3.id, "poses": "none", "references": refs})
     assert (j.params["particles"], j.params["poses"]) == (sel.id, None)    # a refinement's images, its poses not taken
-    with pytest.raises(ValueError, match="turn global_search on"):
+    with pytest.raises(ValueError, match="global_search off"):
         jobs.new_job(prj, "HeteroRefine", {"particles": sel.id, "references": refs}, {"global_search": False})
-    with pytest.raises(ValueError, match="start classes: needs poses"):
-        jobs.new_job(prj, "HeteroRefine", {"particles": sel.id, "references": [str(r3.id)] * 2}, {"start": "classes"})
+    with pytest.raises(ValueError, match="make an InitialModel"):
+        jobs.new_job(prj, "HeteroRefine", {"particles": sel.id, "references": [str(r3.id)] * 2})
     # the form's poses input offers "none" for HeteroRefine (an optional poses input)
     from celeris.jobs import registry
     pin = next(i for i in registry()["HeteroRefine"].inputs if i.name == "poses")
     assert pin.optional and "global search" in pin.doc
+
+
+def test_held_halves_follow_files_added_in_the_maps_folder(tmp_path):
+    """_optional_held's memo of a finished job: a half map added to or removed from maps/ is seen at once (the key held
+    only the job folder's time, which a file in a subfolder does not change)."""
+    import os
+    import types
+    from celeris import jobinputs_core as jc
+    d = tmp_path / "jobs" / "005_VolumeTools"
+    (d / "maps").mkdir(parents=True)
+    job = types.SimpleNamespace(root=str(tmp_path), id=5, status="finished", type="VolumeTools", path=str(d), params={},
+                                find=lambda n: str(d / "maps" / n) if (d / "maps" / n).exists() else None)
+    assert jc._optional_held(job, "halves") is False
+    for n in ("half1_unfil.mrc", "half2_unfil.mrc"):
+        (d / "maps" / n).write_bytes(b"x")
+    os.utime(d / "maps", ns=(1, 10 ** 18))                  # (a folder time that surely moved)
+    assert jc._optional_held(job, "halves") is True
+    (d / "maps" / "half2_unfil.mrc").unlink()
+    os.utime(d / "maps", ns=(1, 2 * 10 ** 18))
+    assert jc._optional_held(job, "halves") is False
+
+
+# ------------------------------------------------------------------------------ the job page's short "more" menu
+def _menu_rows(nx):
+    """The rows of the job page's short menu (`menu` 1, 2, ...), in menu order."""
+    return sorted((x for x in nx[1:] if x["menu"] is not None), key=lambda x: x["menu"])
+
+
+def _d2_refinement(P):
+    """A finished 3.2 A D2 refinement, sharpened (the menu of the screenshot the owner sent: a symmetric map)."""
+    prj, sel = P["prj"], P["sel"]
+    r4 = prj.new_job("Refine3D", jobspec.params_of(jobs.Refine3DSettings(sym="D2")) | dict(particles=sel.id), [sel], "d2")
+    prj.table(r4, "particles").write(_poses(50, np.random.default_rng(2)), np.ones(50, np.uint32))
+    _maps(r4)
+    prj.set_status(r4, "finished", dict(resolution_a=3.2, sym="D2", particles=50, box=24, apix=2.0,
+                                        fsc_solvent=[1.0] * 13, sharpened={"b": -50}))
+    return r4
+
+
+def test_next_menu_is_the_counted_short_list(P):
+    """Each suggestion's place in the job page's short menu (`menu`, jobinputs.COMMON_NEXT): the first row is the Next
+    button (0); after a refinement another refinement, density modification, CTF refinement, polishing, a local
+    refinement (no mask yet: chosen or made in the form) and 3D classes, in the counted order; rare steps (symmetry
+    expansion, sub-particles, sieve, best micrographs, export) and the mask (the page's own Make a mask... button) are
+    not in it, but stay suggestions; the rows keep the rules' order (the API's)."""
+    prj = P["prj"]
+    for r, chain in ((_refinement_on(prj, {}, 3.0, "menu"), True), (_d2_refinement(P), False)):
+        nx = ji.suggest_next(prj, r.id, limit=20)
+        assert nx[0]["menu"] == 0 and all("lift" not in x for x in nx)
+        menu = _menu_rows(nx)
+        assert [x["menu"] for x in menu] == list(range(1, len(menu) + 1)) and len(menu) <= ji.MENU_MAX
+        kinds = [x["type"] for x in menu]
+        shown = {nx[0]["type"], *kinds}
+        want = {"Refine3D", "DensityModify", "Class3D"} | ({"CtfRefine", "Polish", "LocalRefine"} if chain
+                                                          else {"LocalRefine"})
+        assert want <= shown, (want - shown, kinds)
+        plain = [x["type"] for x in menu if not x.get("warn") and x["type"] != "Extract"]   # (a finer extraction: lifted)
+        assert plain == sorted(plain, key=ji.COMMON_NEXT["Refine3D"].index), plain
+        assert {"SymExpand", "SubParticles", "MaskCreate", "ExportParticles", "BestMicrographs", "Sieve"}.isdisjoint(kinds)
+        lr = next(x for x in menu if x["type"] == "LocalRefine")
+        assert lr["inputs"] == {"particles": r.id}                         # (no mask of this map yet)
+    assert {"SymExpand", "MaskCreate"} <= {x["type"] for x in nx}           # still suggested (API, New job page)
+    c2 = ji.suggest_next(prj, P["c2"].id, limit=20)                         # 2D classes: Select, then ab initio only
+    assert c2[0]["type"] == "Select" and [x["type"] for x in _menu_rows(c2)] == ["InitialModel"]
+    assert any(x["type"] == "ExportParticles" and x["menu"] is None for x in c2)
+
+
+def test_next_menu_table_names_job_types():
+    """COMMON_NEXT names registered job types only, each once per list."""
+    reg = ji._reg()                                  # (movie job types too: suggest_next's registry)
+    for t, nxt in ji.COMMON_NEXT.items():
+        assert t in reg and len(set(nxt)) == len(nxt), t
+        assert all(x in reg for x in nxt), (t, [x for x in nxt if x not in reg])
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="needs node")
+def test_next_menu_html_is_names_only(P):
+    """The job page draws the short menu from the served rows (dash.js nextSteps): names only - no reason text, no
+    paragraph - in the rows' menu order, without the step that has its own button (Make a mask...), and last Other job
+    types...; the page foot shows the same names."""
+    import re
+    import shutil
+    import subprocess
+    from pathlib import Path
+    prj = P["prj"]
+    from celeris.uimeta import TYPES
+    names = {t: re.sub(r"\s*\([^)]*\)\s*$", "", TYPES.get(t, {}).get("name", t)) for t in ji._reg()}
+    label = lambda x: (re.sub("^" + x["type"] + "(?=,|$)", names[x["type"]], x["title"]) if x.get("title")
+                       else names[x["type"]])
+    dash = (Path(__file__).resolve().parents[1] / "celeris" / "web" / "dash.js").read_text(encoding="utf-8")
+    code = dash[dash.index("const NEXT_LIMIT ="):dash.index("// a multi-class 3D job's classes")]
+    served = {t: {"inputs": [{"types": list(i.types)} for i in sp.inputs]} for t, sp in ji._reg().items()}
+    taken = {x for d in served.values() for i in d["inputs"] for x in i["types"]}
+    for job, mask_button in ((_d2_refinement(P), True), (P["c2"], False)):
+        rows = ji.suggest_next(prj, job.id, limit=20)
+        if mask_button:                             # (a mask row placed in the menu: the page's own button wins)
+            next(x for x in rows if x["type"] == "MaskCreate")["menu"] = 1
+        menu_rows = [x for x in _menu_rows(rows) if not (mask_button and x["type"] == "MaskCreate")]
+        script = ("(async () => {\nconst esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\"/g, '&quot;');"
+                  f"const NAMES = {json.dumps(names)}, ROWS = {json.dumps(rows)}, types = {json.dumps(served)};"
+                  "const jobTypeName = t => NAMES[t] || t, icon = t => '<i class=\"ico\"></i>', shownSuggestion = () => true;"
+                  f"let current = {json.dumps(job.name)}, pageGen = 0; const jobs = [], PROJECT = '/p';"   # (pageGen: the page's
+                  # generation, declared outside the slice - nextSteps draws only the page it was asked for)
+                  "const els = {}, $ = s => els[s] || (els[s] = {innerHTML: '', hidden: true, querySelectorAll: () => []});"
+                  f"const document = {{querySelector: s => s === '.jhead #me-act' && {json.dumps(mask_button)} ? {{}} : null}};"
+                  "const suggestionsFor = async () => JSON.parse(JSON.stringify(ROWS)), openSuggestion = () => {}, jobPicker = () => {};\n"
+                  + code +
+                  f"\nawait nextSteps({{name: {json.dumps(job.name)}, status: 'finished', type: {json.dumps(job.type)}}});"
+                  "return {slot: $('#nextslot').innerHTML, foot: $('#jnext').innerHTML};"
+                  "\n})().then(x => console.log(JSON.stringify(x)), e => { console.error(e); process.exitCode = 1; });")
+        r = subprocess.run([shutil.which("node"), "-"], input=script, capture_output=True, text=True, timeout=20, encoding="utf-8")
+        assert r.returncode == 0, r.stderr
+        out = json.loads(r.stdout)
+        menu = out["slot"][out["slot"].index('class="menu-list"'):]
+        labels = [re.sub(r"<[^>]+>", "", b).strip() for b in re.findall(r"<button[^>]*>(.*?)</button>", menu)]
+        assert labels[-1] == "Other job types…" and len(labels) == len(menu_rows) + 1, labels
+        assert labels[:-1] == [label(x) for x in menu_rows]               # in the rows' menu order
+        assert all(len(t) <= 40 for t in labels), labels
+        for html in (out["slot"].split('id="nextj"')[1].split("</button>", 1)[1], out["foot"]):
+            assert 'class="why"' not in html and "jtb" not in html
+            assert not any(x["why"][:30] in html for x in rows), html      # no reason text: names only
+        if mask_button:
+            assert "Create mask" not in menu and "MaskCreate" not in menu
+        foot = [re.sub(r"<[^>]+>", "", b).strip() for b in re.findall(r'<span class="jtn">(.*?)</span></button>', out["foot"])]
+        assert foot[1:-1] == labels[:-1] and foot[-1] == "Other job types…"
+    # a job no job type takes as an input (a download: its next steps take its files): no Other job types...
+    lone = next(t for t in served if t not in taken)
+    script = script.replace(f"type: {json.dumps(job.type)}}});", f"type: {json.dumps(lone)}}});")
+    r = subprocess.run([shutil.which("node"), "-"], input=script, capture_output=True, text=True, timeout=20, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert "Other job types" not in out["slot"] and "Other job types" not in out["foot"], lone
+
+
+def test_a_chooser_builds_the_job_registry_once(P, monkeypatch):
+    """The particles chooser (candidates: input_refusal / card / the frame checks per job) and Pick's template list
+    (template_jobs: holds per job) and the job page's Next suggestions (suggest_next: the frame check of every job
+    made from it) asked jobs.registry() again for every job - a build is a few ms, so a few hundred jobs took seconds
+    per chooser (330 jobs: 6.0 s, 0.9 s, 0.15 - 0.27 s). One build per call now, and the same cards."""
+    from celeris import picktemplates
+    prj = P["prj"]
+    before = (ji.candidates(prj, "Refine3D", "particles"), picktemplates.template_jobs(prj))
+    real, calls = jobs.registry, []
+    monkeypatch.setattr(jobs, "registry", lambda: calls.append(1) or real())
+    for fn in (lambda: ji.candidates(prj, "Refine3D", "particles"), lambda: picktemplates.template_jobs(prj),
+               lambda: ji.suggest_next(prj, P["ex"].id)):
+        calls.clear()
+        fn()
+        assert len(calls) == 1
+    assert (ji.candidates(prj, "Refine3D", "particles"), picktemplates.template_jobs(prj)) == before
+    calls.clear()                                   # nothing kept between calls: a changed registry is read
+    ji._reg()
+    ji._reg()
+    assert len(calls) == 2

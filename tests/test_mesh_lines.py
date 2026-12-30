@@ -20,6 +20,9 @@ import subprocess
 import numpy as np
 import pytest
 
+import jsparts
+import volumejs
+
 # the path tracer on screen on SwiftShader (a software renderer traces exports only unless a page opts in: volume.js screenOff)
 TRACE_ON_SCREEN = "window.celerisTraceSoftware = 'on';"
 
@@ -30,7 +33,7 @@ def test_model_view_frees_its_buffers():
     """Every buffer modelview.js makes is deleted by dispose (the whole map's lines, bAutoS - up to 2 M segments, 48 MB -
     were left to the garbage collector)."""
     import re
-    src = open(os.path.join(WEB, "modelview.js"), encoding="utf-8").read()
+    src = jsparts.source("modelview.js")
     made = set(re.findall(r"(\w+) = gl\.createBuffer\(\)", src))
     disp = src[src.index("      dispose() {"):]
     disp = disp[:disp.index("\n      },\n")]
@@ -58,7 +61,7 @@ def test_segments_land_on_the_shown_grid():
            "  mfor: [V.meshFor({src: d, iso: 0.5, shp: String(sh)}, d, 0.5, sh), V.meshFor({src: d, iso: 0.5, shp: String(sh)}, d.slice(), 0.5, sh),"
            "    V.meshFor({src: d, iso: 0.5, shp: String(sh)}, d, 0.6, sh), V.meshFor({src: d, iso: 0.5, shp: String(sh)}, d, 0.5, [19, 18, 17]),"
            "    V.meshFor({data: d, iso: 0.5, shape: String(sh)}, d, 0.5, sh), V.meshFor({src: null, iso: 0.5, shp: String(sh)}, d, 0.5, sh)]}));")
-    p = subprocess.run(["node", "-e", src, os.path.join(WEB, "volume.js"), os.path.join(WEB, "mapmesh.js")],
+    p = subprocess.run(["node", "-e", src, volumejs.bundle(), os.path.join(WEB, "mapmesh.js")],
                        capture_output=True, text=True, timeout=60, encoding="utf-8")
     assert p.returncode == 0, p.stderr
     out = json.loads(p.stdout)
@@ -713,7 +716,13 @@ def test_mesh_automatic_by_cells_on_the_model_page(tmp_path):
             pg.wait_for_function(f"() => {ST} && {ST}._overlay && {ST}._viewer && {ST}._viewer.head && {ST}._ex", timeout=120000)
             if pg.query_selector("#terms-ok"):
                 pg.click("#terms-ok")
-            pg.wait_for_function(f"() => !!{MC} && {MC}.loaded", timeout=60000)
+            try:
+                # (the Maps panel is ready after the server lists the page's maps; the browser's software GL and the server share
+                # a hosted runner's two cores, as the waits above, so this one has their room too)
+                pg.wait_for_function(f"() => !!{MC} && {MC}.loaded", timeout=180000)
+            except Exception as e:                      # noqa: BLE001 - say what the page and the server did
+                pytest.fail(f"the Maps panel never loaded: {e}; page errors {errs}; server log "
+                            + open(tmp_path / "exemplar.log", encoding="utf-8").read()[-1500:])
 
             def setv(sel, val, ev):
                 pg.evaluate("([s, v, e]) => { const el = document.querySelector(s); if (el.type === 'checkbox') el.checked = v; else el.value = v;"

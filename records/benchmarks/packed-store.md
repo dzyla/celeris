@@ -4,7 +4,7 @@ Post-fix status (2026-11-27): the Refine3D pairs (resolutions, map-model) predat
 (1767a42a); not rerun (record postfix-rerun, section J). Its Celeris times were not re-measured on current code.
 
 Why: the preprint (Methods, "packed store") quotes int8 vs 16-bit Refine3D pairs (beta-gal 4,604: 2.892 / 2.893 A;
-153k: 2.668 / 2.669 A; in-house 88k: 3.923 / 3.920 A; 2.5-2.7x less host memory, 153k 31.6 -> 12.6 GB; 2 and 13 %
+153k: 2.668 / 2.669 A; our own 88k set: 3.923 / 3.920 A; 2.5-2.7x less host memory, 153k 31.6 -> 12.6 GB; 2 and 13 %
 less time). The only source was the comment at `jobs.STORE_BITS_3D` (and commit aa0ce576); no runs identified, no record
 (our notes). This file is that record, measured again.
 Record: records/data/packed-store.json. Script: scripts/packed_store_bench.py.
@@ -44,7 +44,7 @@ Sets:
   particles and different preprocessing.
 - **r153.** The 153,345 beta-gal particles at 320 px, 1.2445 A/px, D2 (refine-scaling.md, same case ID). Refine3D
   starts from the Celeris ab initio map. Model 6CVM, band 3.5-2.8 A.
-- **ih88 (in-house, anonymous ID).** 88,065 particles, box 360, 1.6 A/px, C1. Refine3D defaults with the inputs of the
+- **ih88 (our own set, anonymous ID).** 88,065 particles, box 360, 1.6 A/px, C1. Refine3D defaults with the inputs of the
   source refinement (its CtfRefine particles, the selection's poses and its map). That source refinement ran with
   non-default settings (marginalize 4, NU, ref_denmod), so these default runs do not repeat its 3.92 A. The model is
   the project's own refined model, built into a map of these same particles: it is NOT independent of them. Band
@@ -113,3 +113,16 @@ Time:
     under load (no ratio).
   - The baseline in all of this is the square fp16 store, not a packed 16-bit store; the packed fp16 disc gives the
     same maps at 79 % of the square store's size.
+
+## Row 87 at 0.4.4 (ecf3711c9; records/data/packed-store-bgal-044.json): the EMPIAR-10204 values the paper cites
+
+scripts/packed_store_bench.py, arms ps_sq / ps_pk16 / ps_pk8 / ps_sq2 / ps_pk8b, one RTX PRO 4000 Blackwell with
+CELERIS_VRAM_GB=16, the card idle before each run, other GPUs busy and the host load not controlled (r153: 1-min load
+9 - 19, stacks read at ~204 MB/s, 141 - 145 s of each run waiting for them). Times not quoted.
+
+- r153 (153,345 particles, 320 px, D2): every arm 2.65 A in 10 iterations (interpolated sq 2.649 / sq2 2.650, pk8 2.648 /
+  pk8b 2.647); map-model band 3.5 - 2.8 A against 6CVM 0.8349 / 0.8349 (sq / sq2), 0.8348 / 0.8349 (pk8 / pk8b), FSC 0.5
+  2.646 - 2.647 A; correlation with ps_sq's map 0.99998 (pk8), 0.999981 (pk8b); store 12.6 GB (8-bit) / 24.9 GB (disc
+  float16) / 31.6 GB (square); peak RSS 40.4 / 40.5 GB (square), 31.4 (pk16), 20.3 / 20.6 GB (8-bit).
+- bgal450 (5,105 particles, 450 px): every arm 2.93 A in 7 iterations (2.917 - 2.918), map-model 0.5708 (pk16 0.5706),
+  correlation 0.99979 (8-bit); the 8-bit store (0.8 GB) kept on the GPU.

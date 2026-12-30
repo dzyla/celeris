@@ -1,0 +1,3 @@
+{"case": "l01", "arm": "sub", "job": 14, "label": "r49h_l_sub", "seconds": 598.4, "resolution_a": 4.19, "resolution_interp_a": 4.169, "particles": 3000, "sub_particles": 180000, "rows": 180000, "max_particles": 3000, "subp": {}}
+{"case": "l01", "arm": "sub", "job": 15, "label": "r49h_l_sub_height_defocusFalse", "seconds": 526.4, "resolution_a": 4.41, "resolution_interp_a": 4.337, "particles": 3000, "sub_particles": 180000, "rows": 180000, "max_particles": 3000, "subp": {"height_defocus": false}}
+{"case": "l01", "arm": "sub", "job": 16, "label": "r49h_l_sub_height_sign-1", "seconds": 331.3, "resolution_a": 5.03, "resolution_interp_a": 5.017, "particles": 3000, "sub_particles": 180000, "rows": 180000, "max_particles": 3000, "subp": {"height_sign": -1}}

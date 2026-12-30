@@ -21,6 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "fonts", "AtkinsonHyperlegibleNext.ttf")
 DST = os.path.join(HERE, "fonts", "CelerisFigureSans.ttf")
 DST_BOLD = os.path.join(HERE, "fonts", "CelerisFigureSans-Bold.ttf")
+SRC_ITALIC = os.path.join(HERE, "fonts", "AtkinsonHyperlegibleNext-Italic.ttf")    # the family's italic (Google Fonts)
+DST_ITALIC = os.path.join(HERE, "fonts", "CelerisFigureSans-Italic.ttf")
 STEMS = {400: (91, 74), 700: None}   # side and top / bottom stroke widths of the zero; None: measured from the slashed one
 
 
@@ -85,10 +87,11 @@ def rename(font, bold=False):
             rec.string = t2
 
 
-def build(weight, dst):
-    f = TTFont(SRC)
+def build(weight, dst, src=SRC):
+    f = TTFont(src)
     s = instancer.instantiateVariableFont(f, {"wght": weight}, updateFontNames=True)
-    plain_zero(s)
+    if src == SRC:
+        plain_zero(s)
     rename(s)
     s["OS/2"].usWeightClass = weight
     s.save(dst)
@@ -98,3 +101,4 @@ def build(weight, dst):
 if __name__ == "__main__":
     build(400, DST)
     build(700, DST_BOLD)
+    build(400, DST_ITALIC, SRC_ITALIC)    # species names; its zero keeps the slash (no digits are set in italics)

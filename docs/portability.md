@@ -17,7 +17,7 @@ continuous integration (CI) checks the three systems.
 | GPU ledger across processes and projects (`gpulock.py`, docs/gpu-locks.md) | yes | yes | off: each dashboard's own queue |
 | Scratch staging of particle stacks (`scratch.py`, docs/scratch.md) | yes | yes | off: stacks are read in place |
 | Cross-process locks of a project (clearing, Live session tick, pick thresholds, users, records, hashing) | `flock` | `flock` | `LockFileEx` (`flocks.py`) |
-| Network file system detection (catalog journal mode, GPU ledger folder) | `/proc/self/mountinfo` | not detected | not detected |
+| Network file system detection (catalog journal mode, GPU ledger folder) | `/proc/self/mountinfo` | `mount` | mapped network drives and UNC shares (`GetDriveTypeW`) |
 | Resource monitor: CPU load | `/proc/stat` | Mach host CPU ticks | `GetSystemTimes` |
 | Resource monitor: memory, disk | yes | yes | yes |
 | Resource monitor: processes of each job | `/proc` | `ps` | `CreateToolhelp32Snapshot`, `GetProcessTimes` (`winproc.py`) |
@@ -81,7 +81,7 @@ a Blackwell GPU of compute capability 12.1 sharing 121.7 GB of memory with them)
 25.10 (PyTorch 2.9.0a0, Triton 3.4.0, CUDA 13.0, driver 580.178.04). PyTorch's own CUDA 13.0 build for 64-bit ARM
 (2.14.1+cu130, Triton 3.8.0; 2.11.0+cu130) also ran on the GPU there; the
 CUDA 12.8 build does not (its runtime compiler does not know compute capability 12.1), and the installer requires a
-CUDA 13 build, with driver 580 or newer, for that GPU. The installer now chooses the CUDA 13.2 build (2.15.0+cu132),
+CUDA 13 build, with driver 580 or newer, for that GPU. The installer chooses the CUDA 13.2 build (2.15.0+cu132),
 whose aarch64 wheel holds the same GPU architectures as 2.14.1+cu130 (sm_80 to sm_120, sm_110 included); it has not
 yet run on a GB10. Four points
 differ from a workstation with a separate GPU card, and Celeris handles each:
@@ -113,10 +113,12 @@ map-model FSC 0.5 against 6CVM 2.86-2.87 Å and 2.98 Å. The two machines refine
 on the GB10, 4,907 on the RTX PRO 4000 from identical micrographs): in these runs the blob picker's noise reference was
 drawn with the GPU's random number generator, whose numbers for a fixed seed depend on the GPU model. Seeded random
 numbers are drawn on the processor and moved to the GPU, so the picks do not depend on the GPU model
-(tests/test_device_rng.py). On six jobs of the GPU comparison (`scripts/gpu_scaling_bench.py`: the same data,
-settings and commit as on eleven other GPUs, but one timed run per job instead of three, and PyTorch's CUDA 13.0 build
-instead of the CUDA 12.8 build, which does not run on this GPU) the GB10 ran at 0.42-0.65 times the speed of the RTX
-PRO 4000, with the same maps (refine_C 2.67 Å).
+(tests/test_device_rng.py) (data [arm64-gb10.json](../records/data/arm64-gb10.json)). On the six jobs of the GPU
+comparison of the Celeris 0.4.4 manuscript (Supplementary Note 7; `scripts/gpu_scaling_bench.py`, the same data,
+settings and commit as on the other set-ups, with PyTorch's CUDA 13.0 build, since the CUDA 12.8 build does not run on
+this GPU), the GB10 took 1.7-3.0 times as long as one RTX PRO 4000 Blackwell (Refine3D of 153,345 β-galactosidase
+particles 4,160.8 s, median of two timed runs, against 1,376.1 s) and gave the same results (that refinement 2.65 Å;
+data [gpu-scaling-2026-12.json](../records/data/gpu-scaling-2026-12.json)).
 
 ## Why these features are POSIX-only
 
@@ -170,6 +172,17 @@ and the GPU ledger tests (`tests/fake_gpu/`, a shell `nvidia-smi`) run on Linux 
 locks work with `fcntl`, `pwd`, `grp`, `resource` and `termios` made unimportable (as on Windows), `os.kill(pid, 0)`
 (a termination on Windows) is used only behind the Windows branch of `project.is_process_alive`, `torch.cuda` is named
 only in `gpu.py`, MPS devices send float64 work to the CPU, and symbolic links fall back to a copy when refused.
+
+## RDKit (restraints for new ligands)
+
+RDKit (BSD 3-Clause) is installed with Celeris and makes the restraints of the **Ligand restraints** job and of Exemplar's
+SMILES / SDF / MOL2 entries. The release installer and `pip install celeris` take it from PyPI, where RDKit publishes
+binary wheels for Python 3.12 (the only Python Celeris supports) on Linux x86-64 and ARM, Windows x86-64 and macOS
+(Apple silicon: 2026.9.3; Intel: 2025.9.3); no compiler is involved. It is imported only inside the functions that make a
+restraint, never by `import celeris`, so the dashboard starts as fast as before. The installed size grows by about 80 MB (a download of 25 - 31 MB). A ligand
+that is a CCD entry or a dictionary file needs no RDKit. `tests/test_rdkit_default.py` (in the CPU list that the
+Windows and macOS jobs run) checks the declaration, the lazy import and a SMILES-to-dictionary round trip under a folder with a
+non-ASCII name.
 
 ## Exports written on Windows
 

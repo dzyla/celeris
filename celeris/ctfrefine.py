@@ -22,7 +22,6 @@ uses the plane instead of the per-particle values (less noise for small particle
 """
 from __future__ import annotations
 
-import json
 import math
 import time
 from dataclasses import dataclass, replace
@@ -32,7 +31,7 @@ import numpy as np
 import torch
 
 from . import scratch
-from .project import PARTICLE_JOBS, Job, Project, logged
+from .project import PARTICLE_JOBS, Job, Project, logged, put_json
 
 
 @dataclass
@@ -40,7 +39,8 @@ class CtfRefineSettings:
     range_a: float = 1500.0         # defocus offsets searched: -range..+range (A)
     step_a: float = 25.0            # coarse grid step (A); then a fine grid of step/10 around the best, then a parabola
     res_lo_a: float = 20.0          # band used: from this resolution ...
-    res_hi_a: float = 0.0           # ... to this one (0: the refinement's resolution, sphere-masked FSC 0.143)
+    res_hi_a: float = 0.0           # ... to this one (0: the refinement's resolution_a - its headline,
+                                    # the corrected FSC 0.143 in its mask)
     plane: bool = False             # use the per-micrograph plane fit of the offsets instead of the per-particle values
     shrink: bool = True             # per-particle offsets pulled toward their micrograph's plane by how well each is
                                     # measured (the sharpness of its score peak; empirical Bayes): raw per-particle
@@ -74,7 +74,9 @@ class CtfRefineSettings:
                                     # 0.591 -> 0.600, CB1 0.11 % / z 14 0.370 -> 0.380; TMV's second round 0.026 % /
                                     # z 2.97 (not applied) was neutral applied (6SAE 0.648 -> 0.647, 2.3-2.0 A 0.346
                                     # -> 0.351). Simulated particles without aberrations: z -5.2 .. +0.2 in 27 fits,
-                                    # though the in-sample fit rose 0.002-0.03 %
+                                    # though the in-sample fit rose 0.002-0.03 %. Under either rule, optics fitted in
+                                    # a band that ends far coarser than where they act are reported only
+                                    # (coarse_band: coarser than 9 A for beam tilt and trefoil)
     optics_min_z: float = 3.0       # heldout: the least held-out gain, in standard errors (one-sided p ~0.001)
     optics_heldout_test: str = "t"  # heldout: how that z is read. t = Student's t on (micrographs - 1) degrees of
                                     # freedom (CR2 cluster error): applied when its one-sided p is at most the normal p
@@ -86,10 +88,7 @@ class CtfRefineSettings:
                                     # fit by this much (%; beta-gal 0.4 %); not used by heldout
     fit_spherical: bool = False     # fit the spherical aberration error (the u^4 term). The even aberrations change the CTF, not the image: applied in the
                                     # CTF of every job downstream with optics_images on_the_fly, reported only with
-                                    # stacks. All three together, beta-gal (CtfRefine on a Refine3D,
-                                    # then Refine3D): 2.917 -> 2.905 A interpolated, mean FSC 4-2.95 A 0.4561 -> 0.4632,
-                                    # map-model (6CVM) 0.7461 -> 0.7500; after Polish -> Refine3D 2.882 -> 2.874 A,
-                                    # 0.5017 -> 0.5055, 0.7677 -> 0.7697. Off by default: measured on one data set only
+                                    # stacks. Off by default
     fit_astig4: bool = False        # fit 4th-order astigmatism (Zernike Z(4, +-2); the
                                     # anisotropic magnification is fit_mag): as fit_spherical
     fit_tetrafoil: bool = False     # fit tetrafoil (4-fold astigmatism): as fit_spherical
@@ -117,11 +116,7 @@ class CtfRefineSettings:
                                     # job's table points at its input's stacks and every job reading the particles
                                     # corrects the images as it loads them (engine loader; export.job_source,
                                     # polish.pending_optics) and puts the even aberrations into the CTF; stacks = the
-                                    # images corrected into this job's own stacks (a copy of every particle). Beta-gal
-                                    # (5,143 particles at box 450, CtfRefine on a Refine3D, then Refine3D): stacks 2.915 A
-                                    # interpolated, mean FSC 4-2.95 A 0.4566, map-model 0.7464, 2.08 GB written; on the
-                                    # fly 2.917 A, 0.4561, 0.7461, nothing written; loading the same (4.0 vs 3.7 s);
-                                    # Polish of either -> Refine3D 2.879 / 2.882 A, 0.5020 / 0.5017, 0.7680 / 0.7677
+                                    # images corrected into this job's own stacks (a copy of every particle)
     exposure_groups: int = 0        # beam-tilt groups: 0 = from the movies' beam / image shifts (EPU .xml, SerialEM .mdoc;
                                     # one group without them), N = N groups by k-means of those shifts
     groups_from: str = "auto"       # where the exposure groups come from (beamtilt.particle_groups): auto = the
@@ -178,22 +173,28 @@ class CtfRefineSettings:
                                     # Without a phase plate keep it off: beta-gal (no plate) passed at z 9.4 with
                                     # -2.0 deg (absorbs an amplitude-contrast / defocus mismatch; map +0.0002), HCN1
                                     # was refused (z -6.2)
-    bfactor: str = "off"            # B-factor and scale per micrograph (rlnCtfBfactor /
+    bfactor: str = "micrograph"     # B-factor and scale per micrograph (rlnCtfBfactor /
                                     # rlnCtfScalefactor): off / micrograph. The B (relative to the median micrograph)
                                     # and the scale (relative to the median) each applied when it passes its held-out
                                     # test (half sets); columns ctf_bfactor (A^2) and ctf_scale, which the CTF of every
-                                    # job downstream reads (engine.ctf_2d) and the exports write
+                                    # job downstream reads (engine.ctf_2d) and the exports write. With it on the fits
+                                    # read the box-edge window (image_window auto)
                                     # Measured (map-model FSC mean in the band; arms from one CtfRefine
                                     # base, then Reconstruct at fixed poses / Refine3D): HCN1 39k (5U6O 4.5-3.6 A) B z
                                     # 18.4, scale z 10.7, fixed poses 0.6020 -> 0.6072, refined 0.5825 -> 0.5863;
-                                    # beta-gal 4.6k (6CVM 3.5-2.8 A) z 11.8 but map 0.5725 -> 0.5754 fixed, 0.5821 ->
-                                    # 0.5833 refined, both below the particle-window default (0.5756 / 0.5854). Off by
-                                    # default: the two data sets disagree. astigmatism on the same runs: beta-gal micrograph
+                                    # beta-gal 4.6k (6CVM 3.5-2.8 A) z 11.8, map 0.5725 -> 0.5754 fixed, 0.5821 ->
+                                    # 0.5833 refined over the box window alone, against the particle window's
+                                    # 0.5756 / 0.5854 (-0.0002 / -0.0021). The default against the particle window without
+                                    # B (records/benchmarks/ctfrefine-vs-others.md, fixed
+                                    # poses): synthetic synC (B planted by the box's lost delocalised signal) truth FSC
+                                    # 4-3 A 0.518 -> 0.593; b1 (24-movie beta-gal, development) map-model 4-3 A 0.6331
+                                    # -> 0.6343; held-out H5 3.7-3.2 A 0.5200 -> 0.5296 (B z 4.5 applied, scale z 1.4
+                                    # not); never negative. astigmatism on the HCN1 / beta-gal runs: beta-gal micrograph
                                     # z 3.5 (+0.0015 refined), particle refused (z -11); HCN1 refused (z -13.9)
     image_window: str = "auto"      # the images the fits read: particle = in the particle mask,
                                     # box = in the box-edge window the 3D jobs reconstruct from (engine image_mask_a -1),
                                     # auto = box when a local term (astigmatism / phase_shift / bfactor) is on, else
-                                    # particle. The particle mask cuts the CTF-delocalised signal in proportion to the
+                                    # particle (and particle for a re-centring Subtract's images: image_window()). The particle mask cuts the CTF-delocalised signal in proportion to the
                                     # defocus: simulated particles without any B-factor (48 A particle, 75 A mask, 9,000 -
                                     # 16,000 A defocus, 3 A) gave per-micrograph B-factors of -90 .. +80 A^2 that passed
                                     # their held-out test (z 13.6) in the particle mask
@@ -392,9 +393,10 @@ def _micrograph_planes(ctr: np.ndarray, mov: np.ndarray, delta: np.ndarray, at_e
     fin = np.isfinite(ctr).all(1)
     plane = np.zeros_like(delta)
     per = []
-    for m in np.unique(mov):
-        on = mov == m
-        sel = np.flatnonzero(on & ~at_edge & fin)
+    from .jobs_sources import rows_by
+    good = ~at_edge & fin
+    for m, on in zip(*rows_by(mov)):                # (on: the micrograph's rows, one sort for all of them)
+        sel = on[good[on]]
         if len(sel) >= 8:
             c0 = ctr[sel].mean(0)
             coef, pred = _plane_fit((ctr[sel] - c0) / 1e4, delta[sel])
@@ -405,8 +407,7 @@ def _micrograph_planes(ctr: np.ndarray, mov: np.ndarray, delta: np.ndarray, at_e
                             tilt_a_per_um=[float(coef[1]), float(coef[2])],
                             scatter_a=float(1.4826 * np.median(np.abs(r - np.median(r))))))
         else:                                       # (the trusted, positioned offsets only - those the fit takes;
-            ok = on & ~at_edge & fin                # none: no change)
-            plane[on] = np.median(delta[ok]) if ok.any() else 0.0
+            plane[on] = np.median(delta[sel]) if len(sel) else 0.0      # none: no change)
     return plane, per, int((~fin).sum())
 
 
@@ -479,13 +480,16 @@ def local_asked(s) -> bool:
     return any(str(getattr(s, k) or "off").lower() not in ("off", "none") for k in LOCAL_SETTINGS)
 
 
-def image_window(s) -> bool:
+def image_window(s, recentred: bool = False) -> bool:
     """Whether the job reads its images in the box-edge window (image_window box, or auto with a local term on)
-    instead of the particle mask."""
+    instead of the particle mask. recentred: the images are a re-centring Subtract's (box cut to the region), which
+    auto reads in the particle mask - in the box-edge window every per-particle defocus search of a simulated
+    two-domain case (28 px box at 3 A/px, defocus 0.9 - 2.4 um) ended at the search edge, 26 % in the particle mask
+    (tests/test_subtract.py test_ctf_refine_of_recentred_images_projects_the_region)."""
     v = str(getattr(s, "image_window", "auto") or "auto").lower()
     if v not in ("auto", "box", "particle"):
         raise ValueError(f"image_window {v!r}: auto, box or particle")
-    return v == "box" or (v == "auto" and local_asked(s))
+    return v == "box" or (v == "auto" and local_asked(s) and not recentred)
 
 
 def _pixel_halves(fx, fy, box_a: float, window_a: float):
@@ -524,8 +528,8 @@ def _local_columns(project: Project, ex, tab: dict, hit, umov, loc: dict, lp: di
     from .ctflocal import astig_columns, per_micrograph
     from .export import _column_from
     tu = np.asarray(tab["uid"], np.int64)
-    mi = {int(m): k for k, m in enumerate(umov)}
-    km = np.array([mi.get(int(m), -1) for m in np.asarray(tab["movie"])], np.int64)
+    from .jobs_sources import lookup
+    km = lookup(np.asarray(umov, np.int64), np.arange(len(umov), dtype=np.int64), np.asarray(tab["movie"], np.int64), -1)
     pm = per_micrograph(loc, len(umov))
     v = {}
     for k, dflt in (("defocus", 0.0), ("astig_c", 0.0), ("astig_s", 0.0), ("phase", 0.0), ("bfactor", 0.0), ("scale", 1.0)):
@@ -648,10 +652,22 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
     row = r_[has] if cp_img is not None else o[pos[has]]
     src.path = f"{project.root}#{ex.id:03d}#{job.id:03d}"
     t0 = time.perf_counter()
-    window = image_window(s)
+    from .jobs import _image_source
+    from .subtract import _recentring
+    from .jobrules import CTF_CHAIN_JOBS
+    img, seen = _image_source(project, project.job(job.params.get("select") or ex)), set()
+    while img is not None and img.type in CTF_CHAIN_JOBS and img.id not in seen:     # (a CtfRefine of a CtfRefine ...:
+        seen.add(img.id)                                                          # the images it was given)
+        nxt = (img.params or {}).get("particles")
+        img = _image_source(project, project.job(nxt)) if nxt not in (None, "", 0) else None
+    tight = _recentring(project, img)
+    window = image_window(s, recentred=tight)
     if window:
         log("[ctf] images read in the box-edge window (image_window), as the 3D jobs read them: the particle mask would "
             "cut the CTF-delocalised high-resolution signal the local terms measure")
+    elif tight and local_asked(s) and str(s.image_window).lower() == "auto":
+        log("[ctf] images read in the particle mask (image_window auto): they are re-centred images in a box cut to "
+            "the region, where the box-edge window misleads the defocus search")
     ses, _ = _session(project, job, src, 0.0, max(res_hi * 0.95, 2 * src.apix), s.gpus, log,
                       **({"image_mask_a": -1.0} if window else {}))
     clf = ses.clf
@@ -700,7 +716,8 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
     s2 = (fyb ** 2 + fxb ** 2) / box_a ** 2                                    # (F,) 1/A^2
     ang = torch.atan2(fyb, fxb)
     shell = torch.round(kr[band]).long()
-    herm = torch.where(fxb > 0, 2.0, 1.0)                                       # rfft half plane: count twice
+    from .engine import half_weights        # rfft half plane: each column twice, kx = 0 and an even box's Nyquist once
+    herm = 2.0 * half_weights(b, dev)[fxb.round().long()]
     o_ = clf.optics
     lam, cs = o_.wavelength, o_.cs_mm * 1e7
     k3 = math.atan(o_.q0 / math.sqrt(1 - o_.q0 ** 2))
@@ -724,7 +741,7 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
         zeta = e_sign * clf.optics.wavelength * (fy[:, None] ** 2 + fx[None, :] ** 2) / (2.0 * box_a)
     log(f"[ctf] fits on the {'Ewald sphere (' + ew_label(e_sign) + ')' if e_sign else 'flat (projection) CTF'}: {e_why}")
     ofit, groups, odd_ph, M_t, o_gain, corrected, report = None, np.zeros(n, np.int64), None, None, 0.0, False, None
-    ginfo = None
+    ginfo = band_guard = None
     odd_f, even_f = s.odd_families(), s.even_families()
     if odd_f or s.fit_mag or even_f or s.given_tilt == "apply":
         from .beamtilt import particle_groups
@@ -738,10 +755,21 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
             ofit = masked(ofit, [f for f in ODD_FAMILIES if f not in odd_f])
         if not s.fit_mag:
             ofit.mag = np.eye(2).tolist()
-        applies = tilt_on or s.fit_mag or (bool(even_f) and s.optics_images == "on_the_fly")
+        even_on = bool(even_f) and s.optics_images == "on_the_fly"
+        applies = tilt_on or s.fit_mag or even_on
         corrected, why = applies and _apply_rule(s, o_gain, held), ""
         if applies:
             why = _rule_text(s, o_gain, held, corrected)
+            # (only fitted families: a beam tilt applied as given is not extrapolated from this band)
+            from .optics import even_order, odd_order
+            band_guard = coarse_band(res_hi, s, [] if apply_given else odd_f, even_f if even_on else [], s.fit_mag,
+                                     odd_n=odd_order(len(ofit.odd[0])) if len(ofit.odd) else 0,
+                                     even_n=even_order(len(ofit.even)))
+            if band_guard is not None:
+                band_guard["passed_rule"] = bool(corrected)
+                corrected = False
+                why = f"{why}; {coarse_band_text(band_guard)}"
+                log(f"[ctf] {coarse_band_text(band_guard)}")
             log(f"[ctf] {why}: " + ("the images are corrected" if corrected else "reported, images not corrected"))
     on_fly = bool(corrected and s.optics_images == "on_the_fly")
     if corrected:                       # the defocus search under the optics the images will be corrected for
@@ -832,7 +860,8 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
     def noise_terms(i, j):
         _, _, _, chi0, env, x, Pm = batch_terms(i, j)
         m_ = model_of(Pm, chi0, env)
-        a = (x.conj() * m_).real.sum(1, keepdim=True) / (m_.abs() ** 2).sum(1, keepdim=True).clamp_min(1e-20)   # scale
+        a = (((x.conj() * m_).real * herm).sum(1, keepdim=True)                                   # scale (whole plane)
+             / ((m_.abs() ** 2) * herm).sum(1, keepdim=True).clamp_min(1e-20))
         return ((x - a * m_).abs() ** 2 * herm).sum(0), len(x)
 
     def add_noise(r):
@@ -1058,8 +1087,9 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
                 ctf_delta_a=d_all, ctf_cc_gain=gain)
     pend = _pending(project, ex, reset)     # optics the input's images get as they are read (an earlier on-the-fly job)
     if corrected:                           # each row's group: its own (a refined particle), else its movie's
-        mg = dict(zip(np.unique(mov).tolist(), [int(g) for g in _movie_groups(groups, mov)]))
-        og = np.array([mg.get(int(m), 0) for m in tab["movie"]], np.int16)
+        from .jobs_sources import lookup
+        og = lookup(np.unique(mov), np.asarray(_movie_groups(groups, mov), np.int64),
+                    np.asarray(tab["movie"], np.int64), 0).astype(np.int16)
         og[hit] = np.asarray(groups, np.int16)
         cols["optics_group"] = og
     # (on the fly the defocus stays in the frame of the input's stacks: D + delta, delta measured in the frame of the
@@ -1108,9 +1138,13 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
                               even_applied=bool(on_fly and np.abs(np.asarray(ofit.even[3:])).max() > 0),
                               fitted=odd_f + even_f + (["mag"] if s.fit_mag else []), reset=sorted(reset),
                               odd_zernike=int(s.odd_zernike), even_zernike=int(s.even_zernike))
+        if band_guard is not None:
+            summ["optics"]["band_guard"] = band_guard
+            summ["warnings"] = list(summ.get("warnings") or []) + [coarse_band_text(band_guard)]
         if ginfo is not None:
             summ["optics"].update(group_names=[str(x) for x in ginfo["names"]], groups_from=ginfo["source"],
-                                  given_tilt=("applied" if s.given_tilt == "apply" else "start") if given else "none")
+                                  given_tilt=(("applied" if corrected else "not applied") if s.given_tilt == "apply"
+                                              else "start") if given else "none")
         rep, maps = report
         ev_on = bool(summ["optics"]["even_applied"])
         rep["applied"] = dict(tilt=bool(corrected and ("tilt" in odd_f or apply_given)),
@@ -1121,8 +1155,7 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
         summ["optics"]["aberrations"] = rep
         _aberrations_figure(job.out("aberrations.png"), maps, rep, f"{job.name} · {rep['n_particles']:,} particles · "
                             f"band to {rep['res_a']:.2f} Å")
-        with open(job.out("optics.json"), "w", encoding="utf-8") as f:
-            json.dump(summ["optics"], f, indent=1)
+        put_json(job.out("optics.json"), summ["optics"], indent=1)
         summ.update(optics_numbers(summ["optics"]))
     if e_rep is not None:
         summ["ewald"] = e_rep
@@ -1134,10 +1167,9 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
         summ["ctf_local"] = loc["report"]
         summ.update(_local_numbers(loc["report"]))
         try:
-            with open(job.out("ctf_local.json"), "w", encoding="utf-8") as f:
-                json.dump(dict(loc["report"], per_micrograph=[
-                    dict(movie=int(m), **{k: round(float(v[i]), 4) for k, v in loc["per_mic"].items()})
-                    for i, m in enumerate(umov) if loc["has"][i]]), f, indent=1)
+            put_json(job.out("ctf_local.json"), dict(loc["report"], per_micrograph=[
+                dict(movie=int(m), **{k: round(float(v[i]), 4) for k, v in loc["per_mic"].items()})
+                for i, m in enumerate(umov) if loc["has"][i]]), indent=1)
             cl.figure(job.out("ctf_local.png"), loc, f"{job.name} · {len(use):,} particles in {len(umov):,} micrographs")
         except Exception as e:              # noqa: BLE001 - a report, never the job's result
             log(f"[ctf] local CTF terms' figure not written: {e}")
@@ -1232,6 +1264,47 @@ def _apply_rule(s: CtfRefineSettings, gain: float, held: dict | None) -> bool:
     return held.get("p") is not None and held["p"] <= normal_p(s.optics_min_z)
 
 
+# The coarse-band guard: optics fitted in a band that ends far coarser than where they act are reported, not applied.
+# A term of radial order n fitted up to the band's fine end res_hi is applied at every finer resolution, where its
+# phase (and the error of its fit) grows as (res_hi / d)^n. The odd and even aberrations act at high resolution: a beam
+# tilt of 0.1-1 mrad (300 kV, Cs 2.7 mm) is a coma phase of 0.24-2.4 rad at 3 A and 27 x less at 9 A, so a fit that
+# ends at 9 A or coarser has measured something else (a start of 12.9 A, band 20-12.9 A, passed its held-out test at
+# z 15.8 with a large odd phase and took the map-model FSC at 3.7-3.2 A from 0.072 to 0.000; RELION's CtfRefine on the
+# same start did the same: records/benchmarks/ctfrefine-vs-others.md, case H5). Refused when (res_hi / OPTICS_ACT_A)^n
+# exceeds OPTICS_MAX_GROWTH for any family that would be applied: band ends of 9 A for coma / trefoil (order 3), 5.8 A
+# with odd_zernike 5, 6.8 / 5.2 A for the even families (order 4 / 6), 15.6 A for the magnification (order 2: its CTF
+# error is the defocus term's 2 x anisotropy).
+OPTICS_ACT_A = 3.0
+OPTICS_MAX_GROWTH = 27.0
+
+
+def coarse_band(res_hi: float, s: CtfRefineSettings, odd: list, even: list, mag: bool, odd_n: int = 0,
+                even_n: int = 0) -> dict | None:
+    """The coarse-band guard (OPTICS_ACT_A, OPTICS_MAX_GROWTH): None when the band's fine end res_hi (A) is fine enough
+    for every family that would be applied (odd / even: the fitted families applied, mag: the magnification), else a
+    record: res_hi_a, act_a, max_growth, growth per family, the families refused and the band end each would need
+    (rounded down to 0.1 A: a band ending there passes). odd_n / even_n: the radial orders of the fitted coefficient
+    vectors when higher than the settings' (an even phase carried from an earlier job's 6th-order fit is refitted at
+    its length: optics.pad_coef does not truncate)."""
+    no, ne = max(int(s.odd_zernike), int(odd_n or 0)), max(int(s.even_zernike), int(even_n or 0))
+    orders = {**{f: no for f in odd}, **{f: ne for f in even}, **({"mag": 2} if mag else {})}
+    growth = {f: (float(res_hi) / OPTICS_ACT_A) ** n for f, n in orders.items()}
+    refused = [f for f, g in growth.items() if g > OPTICS_MAX_GROWTH]
+    if not refused:
+        return None
+    need = {f: math.floor(10 * OPTICS_ACT_A * OPTICS_MAX_GROWTH ** (1 / orders[f]) + 1e-6) / 10 for f in refused}
+    return dict(res_hi_a=round(float(res_hi), 2), act_a=OPTICS_ACT_A, max_growth=OPTICS_MAX_GROWTH,
+                growth={f: round(g, 1) for f, g in growth.items()}, refused=refused, band_end_needed_a=need)
+
+
+def coarse_band_text(g: dict) -> str:
+    """The guard's log line / summary warning: what was done and what the user can do."""
+    need = min(g["band_end_needed_a"].values())
+    return (f"the fit band ends at {g['res_hi_a']:g} A, too coarse for the optics fitted "
+            f"({', '.join(g['refused'])}), which act at finer resolutions: they are reported and the images are not "
+            f"corrected; refine the map to {need:g} A or finer before fitting them")
+
+
 def _rule_text(s: CtfRefineSettings, gain: float, held: dict | None, corrected: bool) -> str:
     if s.optics_apply == "threshold":
         return (f"the optics raise the fit by {gain * 100:.3f}% ({'>=' if corrected else '<'} "
@@ -1252,8 +1325,7 @@ def _rule_text(s: CtfRefineSettings, gain: float, held: dict | None, corrected: 
 
 def _movie_groups(groups, mov):
     """The exposure group of each movie (np.unique order) from the particles' groups."""
-    um = np.unique(mov)
-    return [groups[np.flatnonzero(mov == m)[0]] for m in um]
+    return [groups[i] for i in np.unique(mov, return_index=True)[1]]        # (each movie's first particle)
 
 
 def _given_odd(ginfo: dict, optics, s_max: float):
@@ -1442,8 +1514,8 @@ def _write_corrected(project: Project, job, ex, tab, fit, group: np.ndarray, log
     # images' worth per image at once (spectra, phase, moments); halved on an out-of-memory error (optics.batched)
     from .optics import batch_rows, batched
     rows_b = batch_rows(dev, 10 * box * box * 4, batch)
-    for m in np.unique(tm):
-        rows = np.flatnonzero(tm == m)
+    from .jobs_sources import rows_by
+    for m, rows in zip(*rows_by(tm)):
         imgs = read_rows(stack, sl, sign, rows, box, lambda st: scratch.local_path(project.abs(st)))
 
         def work(i, j):
@@ -1584,9 +1656,10 @@ def _draw(path, use, delta, plane, mov, per, gain, title_):
     note(a, f"median {np.median(delta):+.0f} Å\n|offset| median {np.median(np.abs(delta)):.0f} Å", "upper right")
     grid_y(a)
     a = ax[1]
-    ms = np.unique(mov)
+    from .jobs_sources import rows_by
+    ms, on = rows_by(mov)
     for i, m in enumerate(ms):
-        d = delta[mov == m]
+        d = delta[on[i]]
         lo, med, hi = np.percentile(d, [25, 50, 75])
         a.plot([i, i], [lo, hi], color=T.series[0], lw=3, alpha=0.6)
         a.plot([i], [med], "o", color=T.series[0], ms=5)

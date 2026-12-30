@@ -305,3 +305,34 @@ def test_page_clashes_and_secondary_match_the_worker(case):
     t0["xyz"] = m.xyz.reshape(-1).tolist()
     ss_js = _node("return Array.from(G.secondary(D));", t0)
     assert list(map(int, ss_py)) == ss_js and (np.asarray(ss_js) > 0).any()
+
+
+def test_the_editor_uses_the_jobs_ramachandran_weight(case, tmp_path):
+    """An editor opened on a RefineModel job refines its zones with the job's rama_weight (the job's default, or the
+    value the job was made with), not the energy's own 4 - as it does the job's cdl, b_max and sigma factor - and a copy
+    for Fix all and the rotamer scoring's energy have it too."""
+    from celeris import fixall, modeltools
+    from celeris import modelrefine as mr
+    from celeris.project import Project
+    m, v, o = case
+    p = Project(str(tmp_path / "prj"))
+    y = mv.subset(m, np.arange(len(m)))
+    y.xyz = m.xyz - o
+    rj = _map_job(p, v)
+    mv.write_cif(p.abs("start.cif"), y)
+    j = jobs.new_job(p, "RefineModel", {"map": rj.id}, dict(model="start.cif", rotamers=False, adp=False, rama_weight=2.0,
+                                                            peptide_flips=False, build_side_chains=False))
+    jobs.registry()["RefineModel"].run(p, j, log=SILENT)
+    for want in (2.0, mr.RefineModelSettings().rama_weight):
+        j = p.job(j.id)
+        eng = mz.open_engine(p, j, device=torch.device("cpu"), log=SILENT)
+        z = eng.select([int(eng.nres // 2)], None, 10.0)
+        assert eng.sub(z).E.w["rama"] == want
+        assert fixall.make_copy(eng, device="cpu").sub(z).E.w["rama"] == want
+        assert modeltools._scoring_energy(eng).w["rama"] == want
+        if want == 2.0:                                            # the saved edits' job reopens with the parent's weight
+            assert mz._handle(p, j, eng, "delete_residues", {"residues": [int(eng.nres - 1)]})["edits"] == 1
+            assert mz.save_as_job(p, j, eng, "edited").params["rama_weight"] == 2.0
+        p.set_params(j, _remove=("rama_weight",), model="start.cif")   # (no setting: the default)
+        assert "rama_weight" not in p.job(j.id).params
+    assert engine(case).sub(z).E.w["rama"] == mr.WEIGHTS["rama"]   # an engine of no job: the energy's own

@@ -1,0 +1,1061 @@
+{
+  "record": "symmetry-tools-044",
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "study": "Row 65 (record symmetry-tools; SN 19) at the commit: symmetry expansion and LocalRefine on four rigid assemblies (m2: s01 HCN1 EMPIAR-10081 C4, s02 beta-gal EMPIAR-10204 D2, s03 T20S EMPIAR-10025 D7, s04 INX-6 EMPIAR-10291 C8; arms consensus Refine3D, recon = Reconstruct of the expanded copies at the consensus poses, LocalRefine 1 deg / 1 A (set as 1.001) and at the defaults for expanded copies, 0.5 deg / 0.5 A; map-model FSC of one subunit in its model mask, mm_<lo>_<hi> = mean over that band in A); symmetry relaxation on EMPIAR-10204 (m1b: D2 / relaxed / C1), on 16,000 simulated HCN1 particles with one subunit's C-terminal domain deleted (m1: C4 vs C4 + sym_relax; consistency = share of particles in the right copy, empty_site_ratio = density left at the deleted site) and on a simulated icosahedral shell with one portal (m1ico: 4,000 particles, relax to C5 via C1, relax_iters 6 and 12 x seeds 4-7; vertex_consistency = share at the right vertex); TRPV5 EMPIAR-10256 (m16: consensus, relaxation, copies classification in one site's mask with equal priors and its half-set check)",
+  "scripts": "the record's drivers (row65_drivers of the TBC-maps bundle, labels prefixed tb65_)",
+  "run": {
+    "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+    "card": "NVIDIA RTX 4500 Ada Generation",
+    "lsf_job": "96603"
+  },
+  "not_rerun": "the RELION 4.0.2 / cryoSPARC v5.0.6 comparator arms, the HCN1 damaged-copy route, the TRPV5 classes turned onto one site, the LocalRefine paragraph's HCN1 / INX-6 / ref_denmod numbers",
+  "m2": [
+    {
+      "case": "s02",
+      "arm": "consensus",
+      "job": 126,
+      "type": "Refine3D",
+      "seconds": 56.9,
+      "job_seconds": 55.3,
+      "resolution_a": 3.01,
+      "mm_fsc05_a": 3.028,
+      "mm_3.5_2.8": 0.5499,
+      "mm_4_3.2": 0.7621
+    },
+    {
+      "case": "s02",
+      "arm": "recon",
+      "job": 129,
+      "type": "Reconstruct",
+      "seconds": 16.3,
+      "job_seconds": 15.4,
+      "resolution_a": 3.06,
+      "mm_fsc05_a": 3.057,
+      "mm_3.5_2.8": 0.5319,
+      "mm_4_3.2": 0.7526
+    },
+    {
+      "case": "s02",
+      "arm": "exp_prior_angle_deg1.001_prior_shift_a1.001",
+      "job": 130,
+      "type": "LocalRefine",
+      "seconds": 71.3,
+      "job_seconds": 70.1,
+      "resolution_a": 3.09,
+      "mm_fsc05_a": 3.083,
+      "mm_3.5_2.8": 0.5142,
+      "mm_4_3.2": 0.7325
+    },
+    {
+      "case": "s02",
+      "arm": "exp",
+      "job": 131,
+      "type": "LocalRefine",
+      "seconds": 70.1,
+      "job_seconds": 69.0,
+      "resolution_a": 3.06,
+      "mm_fsc05_a": 3.053,
+      "mm_3.5_2.8": 0.5327,
+      "mm_4_3.2": 0.7477
+    },
+    {
+      "case": "s01",
+      "arm": "consensus",
+      "job": 302,
+      "type": "Refine3D",
+      "seconds": 210.2,
+      "job_seconds": 207.1,
+      "resolution_a": 3.74,
+      "mm_fsc05_a": 3.621,
+      "mm_4.5_3.6": 0.595,
+      "mm_6_4.5": 0.7247
+    },
+    {
+      "case": "s01",
+      "arm": "recon",
+      "job": 305,
+      "type": "Reconstruct",
+      "seconds": 38.5,
+      "job_seconds": 37.1,
+      "resolution_a": 3.78,
+      "mm_fsc05_a": 3.744,
+      "mm_4.5_3.6": 0.5676,
+      "mm_6_4.5": 0.7093
+    },
+    {
+      "case": "s01",
+      "arm": "exp_prior_angle_deg1.001_prior_shift_a1.001",
+      "job": 306,
+      "type": "LocalRefine",
+      "seconds": 285.7,
+      "job_seconds": 283.4,
+      "resolution_a": 3.66,
+      "mm_fsc05_a": 3.736,
+      "mm_4.5_3.6": 0.5516,
+      "mm_6_4.5": 0.6826
+    },
+    {
+      "case": "s01",
+      "arm": "exp",
+      "job": 307,
+      "type": "LocalRefine",
+      "seconds": 271.9,
+      "job_seconds": 269.2,
+      "resolution_a": 3.66,
+      "mm_fsc05_a": 3.869,
+      "mm_4.5_3.6": 0.5333,
+      "mm_6_4.5": 0.6967
+    },
+    {
+      "case": "s03",
+      "arm": "consensus",
+      "job": 46,
+      "type": "Refine3D",
+      "seconds": 100.2,
+      "job_seconds": 97.9,
+      "resolution_a": 2.96,
+      "mm_fsc05_a": 2.995,
+      "mm_3.5_3": 0.662,
+      "mm_4.5_3.2": 0.8323
+    },
+    {
+      "case": "s03",
+      "arm": "recon",
+      "job": 49,
+      "type": "Reconstruct",
+      "seconds": 37.6,
+      "job_seconds": 36.9,
+      "resolution_a": 2.96,
+      "mm_fsc05_a": 3.025,
+      "mm_3.5_3": 0.6472,
+      "mm_4.5_3.2": 0.8276
+    },
+    {
+      "case": "s03",
+      "arm": "exp_prior_angle_deg1.001_prior_shift_a1.001",
+      "job": 50,
+      "type": "LocalRefine",
+      "seconds": 364.1,
+      "job_seconds": 362.3,
+      "resolution_a": 3.05,
+      "mm_fsc05_a": 3.107,
+      "mm_3.5_3": 0.5903,
+      "mm_4.5_3.2": 0.798
+    },
+    {
+      "case": "s03",
+      "arm": "exp",
+      "job": 51,
+      "type": "LocalRefine",
+      "seconds": 327.9,
+      "job_seconds": 326.6,
+      "resolution_a": 2.96,
+      "mm_fsc05_a": 3.049,
+      "mm_3.5_3": 0.6359,
+      "mm_4.5_3.2": 0.8233
+    },
+    {
+      "case": "s04",
+      "arm": "consensus",
+      "job": 55,
+      "type": "Refine3D",
+      "seconds": 348.9,
+      "job_seconds": 346.1,
+      "resolution_a": 3.48,
+      "mm_fsc05_a": 3.57,
+      "mm_4.5_3.6": 0.6779,
+      "mm_6_4.5": 0.8085
+    },
+    {
+      "case": "s04",
+      "arm": "recon",
+      "job": 58,
+      "type": "Reconstruct",
+      "seconds": 129.9,
+      "job_seconds": 129.1,
+      "resolution_a": 3.48,
+      "mm_fsc05_a": 3.576,
+      "mm_4.5_3.6": 0.6736,
+      "mm_6_4.5": 0.8072
+    },
+    {
+      "case": "s04",
+      "arm": "exp_prior_angle_deg1.001_prior_shift_a1.001",
+      "job": 59,
+      "type": "LocalRefine",
+      "seconds": 1025.5,
+      "job_seconds": 1021.6,
+      "resolution_a": 3.94,
+      "mm_fsc05_a": 3.667,
+      "mm_4.5_3.6": 0.6282,
+      "mm_6_4.5": 0.7911
+    },
+    {
+      "case": "s04",
+      "arm": "exp",
+      "job": 60,
+      "type": "LocalRefine",
+      "seconds": 907.1,
+      "job_seconds": 901.6,
+      "resolution_a": 3.89,
+      "mm_fsc05_a": 3.587,
+      "mm_4.5_3.6": 0.6717,
+      "mm_6_4.5": 0.8073
+    }
+  ],
+  "m1b": [
+    {
+      "case": "s02",
+      "arm": "sym",
+      "job": 132,
+      "seconds": 44.7,
+      "job_seconds": 43.0,
+      "resolution_a": 3.01,
+      "sym": "D2",
+      "mm_fsc05_a": 3.023,
+      "sym_relax": null,
+      "mm_3.5_2.8": 0.5447,
+      "mm_4_3.2": 0.7676
+    },
+    {
+      "case": "s02",
+      "arm": "relax",
+      "job": 133,
+      "seconds": 65.2,
+      "job_seconds": 64.1,
+      "resolution_a": 3.46,
+      "sym": "C1",
+      "mm_fsc05_a": 3.476,
+      "sym_relax": {
+        "sym_from": "D2",
+        "sym": "C1",
+        "copies": 4,
+        "iterations": 6,
+        "frame": null,
+        "located": null,
+        "symmetric_resolution_a": 3.03,
+        "seconds": 31.6,
+        "asymmetry": {
+          "r": 0.0,
+          "in_copy": 0.0,
+          "control": -0.0,
+          "r_finer": -0.001,
+          "band_a": [
+            318.6,
+            3.43
+          ],
+          "registration_a": 8.0,
+          "independent": true
+        }
+      },
+      "mm_3.5_2.8": 0.2969,
+      "mm_4_3.2": 0.5425
+    },
+    {
+      "case": "s02",
+      "arm": "c1",
+      "job": 134,
+      "seconds": 39.0,
+      "job_seconds": 37.7,
+      "resolution_a": 3.43,
+      "sym": "C1",
+      "mm_fsc05_a": 3.464,
+      "sym_relax": null,
+      "mm_3.5_2.8": 0.3091,
+      "mm_4_3.2": 0.5511
+    }
+  ],
+  "m1": [
+    {
+      "case": "m1",
+      "arm": "c4",
+      "job": 5,
+      "seconds": 42.7,
+      "consistency": 0.2573,
+      "frame": 1,
+      "frame_cc": 0.9934,
+      "empty_site_ratio": 1.002,
+      "resolution_a": 4.44,
+      "mm_fsc05_a": 4.31,
+      "sym_relax": null,
+      "mm_8_5": 0.9382,
+      "mm_12_8": 0.9884
+    },
+    {
+      "case": "m1",
+      "arm": "relax",
+      "job": 6,
+      "seconds": 54.7,
+      "consistency": 1.0,
+      "frame": 2,
+      "frame_cc": 0.9985,
+      "empty_site_ratio": 0.134,
+      "resolution_a": 4.82,
+      "mm_fsc05_a": 4.66,
+      "sym_relax": {
+        "sym_from": "C4",
+        "sym": "C1",
+        "copies": 4,
+        "iterations": 6,
+        "frame": null,
+        "located": null,
+        "symmetric_resolution_a": 4.44,
+        "seconds": 23.4,
+        "asymmetry": {
+          "r": 0.962,
+          "in_copy": 0.722,
+          "control": -0.24,
+          "r_finer": 0.015,
+          "band_a": [
+            332.8,
+            4.75
+          ],
+          "registration_a": 10.0,
+          "independent": true
+        }
+      },
+      "mm_8_5": 0.9003,
+      "mm_12_8": 0.9972
+    }
+  ],
+  "m1ico": [
+    {
+      "case": "m1ico",
+      "group": "I",
+      "portal_amp": 1.5,
+      "noise": 2.0,
+      "arm": "c5",
+      "job": 5,
+      "seconds": 18.2,
+      "vertex_consistency": 0.9983,
+      "portal_over_other_vertices": 115.42,
+      "portal_over_shell": 0.78,
+      "frame_cc": 0.9863,
+      "resolution_a": 18.29,
+      "sym": "C5",
+      "sym_relax": {
+        "sym_from": "I",
+        "sym": "C5",
+        "copies": 12,
+        "iterations": 6,
+        "frame": {
+          "axis": [
+            0.0,
+            -0.85065,
+            0.52573
+          ],
+          "rotation": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.525731,
+              0.850651
+            ],
+            [
+              0.0,
+              -0.850651,
+              0.525731
+            ]
+          ]
+        },
+        "located": {
+          "iterations": 3,
+          "copies": 60,
+          "axis": [
+            -0.0,
+            -0.85065,
+            0.52573
+          ],
+          "score": 2.511
+        },
+        "symmetric_resolution_a": 14.77,
+        "seconds": 5.2,
+        "asymmetry": {
+          "r": 1.089,
+          "in_copy": 0.998,
+          "control": -0.091,
+          "r_finer": null,
+          "band_a": [
+            384.0,
+            16.7
+          ],
+          "registration_a": 16.0,
+          "independent": false
+        }
+      }
+    },
+    {
+      "case": "m1ico",
+      "group": "I",
+      "portal_amp": 1.5,
+      "noise": 2.0,
+      "arm": "c5",
+      "job": 5,
+      "seconds": 20.6,
+      "vertex_consistency": 0.9985,
+      "portal_over_other_vertices": 96304946.14,
+      "portal_over_shell": 0.56,
+      "frame_cc": 0.9881,
+      "resolution_a": 18.29,
+      "sym": "C5",
+      "sym_relax": {
+        "sym_from": "I",
+        "sym": "C5",
+        "copies": 12,
+        "iterations": 6,
+        "frame": {
+          "axis": [
+            0.85065,
+            0.52573,
+            0.0
+          ],
+          "rotation": [
+            [
+              0.276393,
+              -0.447214,
+              -0.850651
+            ],
+            [
+              -0.447214,
+              0.723607,
+              -0.525731
+            ],
+            [
+              0.850651,
+              0.525731,
+              0.0
+            ]
+          ]
+        },
+        "located": {
+          "iterations": 3,
+          "copies": 60,
+          "axis": [
+            0.85065,
+            0.52573,
+            0.0
+          ],
+          "score": 1.21
+        },
+        "symmetric_resolution_a": 16.0,
+        "seconds": 5.4,
+        "asymmetry": {
+          "r": 1.088,
+          "in_copy": 0.997,
+          "control": -0.09,
+          "r_finer": null,
+          "band_a": [
+            384.0,
+            16.7
+          ],
+          "registration_a": 16.0,
+          "independent": false
+        }
+      }
+    },
+    {
+      "case": "m1ico",
+      "group": "I",
+      "portal_amp": 1.5,
+      "noise": 2.0,
+      "arm": "c5",
+      "job": 5,
+      "seconds": 18.8,
+      "vertex_consistency": 0.4985,
+      "portal_over_other_vertices": 17.59,
+      "portal_over_shell": 0.3,
+      "frame_cc": 0.9596,
+      "resolution_a": 18.29,
+      "sym": "C5",
+      "sym_relax": {
+        "sym_from": "I",
+        "sym": "C5",
+        "copies": 12,
+        "iterations": 6,
+        "frame": {
+          "axis": [
+            0.52573,
+            0.0,
+            0.85065
+          ],
+          "rotation": [
+            [
+              0.850651,
+              0.0,
+              -0.525731
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.525731,
+              0.0,
+              0.850651
+            ]
+          ]
+        },
+        "located": {
+          "iterations": 3,
+          "copies": 60,
+          "axis": [
+            0.52573,
+            0.0,
+            0.85065
+          ],
+          "score": 1.018
+        },
+        "symmetric_resolution_a": 14.77,
+        "seconds": 5.2,
+        "asymmetry": {
+          "r": -0.15,
+          "in_copy": -0.137,
+          "control": 0.012,
+          "r_finer": null,
+          "band_a": [
+            384.0,
+            16.7
+          ],
+          "registration_a": 16.0,
+          "independent": false
+        }
+      }
+    },
+    {
+      "case": "m1ico",
+      "group": "I",
+      "portal_amp": 1.5,
+      "noise": 2.0,
+      "arm": "c5",
+      "job": 5,
+      "seconds": 17.6,
+      "vertex_consistency": 0.9975,
+      "portal_over_other_vertices": 179.89,
+      "portal_over_shell": 0.728,
+      "frame_cc": 0.9862,
+      "resolution_a": 17.45,
+      "sym": "C5",
+      "sym_relax": {
+        "sym_from": "I",
+        "sym": "C5",
+        "copies": 12,
+        "iterations": 6,
+        "frame": {
+          "axis": [
+            0.85065,
+            -0.52573,
+            0.0
+          ],
+          "rotation": [
+            [
+              0.276393,
+              0.447214,
+              -0.850651
+            ],
+            [
+              0.447214,
+              0.723607,
+              0.525731
+            ],
+            [
+              0.850651,
+              -0.525731,
+              0.0
+            ]
+          ]
+        },
+        "located": {
+          "iterations": 3,
+          "copies": 60,
+          "axis": [
+            0.85065,
+            -0.52573,
+            0.0
+          ],
+          "score": 2.181
+        },
+        "symmetric_resolution_a": 15.36,
+        "seconds": 5.3,
+        "asymmetry": {
+          "r": 1.089,
+          "in_copy": 0.998,
+          "control": -0.091,
+          "r_finer": null,
+          "band_a": [
+            384.0,
+            16.7
+          ],
+          "registration_a": 16.0,
+          "independent": false
+        }
+      }
+    },
+    {
+      "case": "m1ico",
+      "group": "I",
+      "portal_amp": 1.5,
+      "noise": 2.0,
+      "arm": "c5",
+      "job": 5,
+      "seconds": 23.6,
+      "vertex_consistency": 0.9983,
+      "portal_over_other_vertices": 114.52,
+      "portal_over_shell": 0.781,
+      "frame_cc": 0.9862,
+      "resolution_a": 18.29,
+      "sym": "C5",
+      "sym_relax": {
+        "sym_from": "I",
+        "sym": "C5",
+        "copies": 12,
+        "iterations": 12,
+        "frame": {
+          "axis": [
+            0.0,
+            -0.85065,
+            0.52573
+          ],
+          "rotation": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.525731,
+              0.850651
+            ],
+            [
+              0.0,
+              -0.850651,
+              0.525731
+            ]
+          ]
+        },
+        "located": {
+          "iterations": 6,
+          "copies": 60,
+          "axis": [
+            -0.0,
+            -0.85065,
+            0.52573
+          ],
+          "score": 2.432
+        },
+        "symmetric_resolution_a": 14.77,
+        "seconds": 9.3,
+        "asymmetry": {
+          "r": 1.089,
+          "in_copy": 0.998,
+          "control": -0.091,
+          "r_finer": null,
+          "band_a": [
+            384.0,
+            16.7
+          ],
+          "registration_a": 16.0,
+          "independent": false
+        }
+      }
+    },
+    {
+      "case": "m1ico",
+      "group": "I",
+      "portal_amp": 1.5,
+      "noise": 2.0,
+      "arm": "c5",
+      "job": 5,
+      "seconds": 21.9,
+      "vertex_consistency": 0.9983,
+      "portal_over_other_vertices": 95678156.7,
+      "portal_over_shell": 0.557,
+      "frame_cc": 0.988,
+      "resolution_a": 18.29,
+      "sym": "C5",
+      "sym_relax": {
+        "sym_from": "I",
+        "sym": "C5",
+        "copies": 12,
+        "iterations": 12,
+        "frame": {
+          "axis": [
+            0.85065,
+            -0.52573,
+            0.0
+          ],
+          "rotation": [
+            [
+              0.276393,
+              0.447214,
+              -0.850651
+            ],
+            [
+              0.447214,
+              0.723607,
+              0.525731
+            ],
+            [
+              0.850651,
+              -0.525731,
+              0.0
+            ]
+          ]
+        },
+        "located": {
+          "iterations": 6,
+          "copies": 60,
+          "axis": [
+            0.85065,
+            -0.52573,
+            0.0
+          ],
+          "score": 1.698
+        },
+        "symmetric_resolution_a": 16.0,
+        "seconds": 9.1,
+        "asymmetry": {
+          "r": 1.088,
+          "in_copy": 0.997,
+          "control": -0.091,
+          "r_finer": null,
+          "band_a": [
+            384.0,
+            17.45
+          ],
+          "registration_a": 16.0,
+          "independent": false
+        }
+      }
+    },
+    {
+      "case": "m1ico",
+      "group": "I",
+      "portal_amp": 1.5,
+      "noise": 2.0,
+      "arm": "c5",
+      "job": 5,
+      "seconds": 20.9,
+      "vertex_consistency": 0.1807,
+      "portal_over_other_vertices": 3.32,
+      "portal_over_shell": 0.14,
+      "frame_cc": 0.78,
+      "resolution_a": 17.45,
+      "sym": "C5",
+      "sym_relax": {
+        "sym_from": "I",
+        "sym": "C5",
+        "copies": 12,
+        "iterations": 12,
+        "frame": {
+          "axis": [
+            0.85065,
+            -0.52573,
+            0.0
+          ],
+          "rotation": [
+            [
+              0.276393,
+              0.447214,
+              -0.850651
+            ],
+            [
+              0.447214,
+              0.723607,
+              0.525731
+            ],
+            [
+              0.850651,
+              -0.525731,
+              0.0
+            ]
+          ]
+        },
+        "located": {
+          "iterations": 6,
+          "copies": 60,
+          "axis": [
+            0.85065,
+            -0.52573,
+            0.0
+          ],
+          "score": 1.666
+        },
+        "symmetric_resolution_a": 14.77,
+        "seconds": 9.1,
+        "asymmetry": {
+          "r": 1.049,
+          "in_copy": 0.962,
+          "control": -0.086,
+          "r_finer": null,
+          "band_a": [
+            384.0,
+            16.7
+          ],
+          "registration_a": 16.0,
+          "independent": false
+        }
+      }
+    },
+    {
+      "case": "m1ico",
+      "group": "I",
+      "portal_amp": 1.5,
+      "noise": 2.0,
+      "arm": "c5",
+      "job": 5,
+      "seconds": 21.3,
+      "vertex_consistency": 0.9995,
+      "portal_over_other_vertices": 193.76,
+      "portal_over_shell": 0.729,
+      "frame_cc": 0.9861,
+      "resolution_a": 17.45,
+      "sym": "C5",
+      "sym_relax": {
+        "sym_from": "I",
+        "sym": "C5",
+        "copies": 12,
+        "iterations": 12,
+        "frame": {
+          "axis": [
+            0.85065,
+            -0.52573,
+            0.0
+          ],
+          "rotation": [
+            [
+              0.276393,
+              0.447214,
+              -0.850651
+            ],
+            [
+              0.447214,
+              0.723607,
+              0.525731
+            ],
+            [
+              0.850651,
+              -0.525731,
+              0.0
+            ]
+          ]
+        },
+        "located": {
+          "iterations": 6,
+          "copies": 60,
+          "axis": [
+            0.85065,
+            -0.52573,
+            0.0
+          ],
+          "score": 2.141
+        },
+        "symmetric_resolution_a": 15.36,
+        "seconds": 9.1,
+        "asymmetry": {
+          "r": 1.089,
+          "in_copy": 0.998,
+          "control": -0.091,
+          "r_finer": null,
+          "band_a": [
+            384.0,
+            16.7
+          ],
+          "registration_a": 16.0,
+          "independent": false
+        }
+      }
+    }
+  ],
+  "m16": [
+    {
+      "step": "relax10",
+      "job": 93,
+      "resolution_a": 9.35,
+      "asymmetry": {
+        "r": 0.244,
+        "in_copy": 0.183,
+        "control": -0.061,
+        "r_finer": null,
+        "band_a": [
+          271.1,
+          9.94
+        ],
+        "registration_a": 8.0,
+        "independent": false
+      },
+      "cam_density": 0.5729
+    },
+    {
+      "step": "cls4_default",
+      "job": 95,
+      "classes": [
+        {
+          "cls": 1,
+          "particles": 532,
+          "share": 0.0081,
+          "resolution_a": 7.97,
+          "cam_density_per_site": [
+            0.2997,
+            0.5828,
+            0.8745,
+            0.4988
+          ]
+        },
+        {
+          "cls": 2,
+          "particles": 11296,
+          "share": 0.1714,
+          "resolution_a": 3.77,
+          "cam_density_per_site": [
+            0.3717,
+            0.3724,
+            0.3309,
+            1.0266
+          ]
+        },
+        {
+          "cls": 3,
+          "particles": 42494,
+          "share": 0.6446,
+          "resolution_a": 3.43,
+          "cam_density_per_site": [
+            0.6296,
+            0.4288,
+            0.6143,
+            0.422
+          ]
+        },
+        {
+          "cls": 4,
+          "particles": 11600,
+          "share": 0.176,
+          "resolution_a": 3.71,
+          "cam_density_per_site": [
+            0.3121,
+            1.0166,
+            0.3837,
+            0.3802
+          ]
+        }
+      ]
+    },
+    {
+      "step": "cls",
+      "job": 98,
+      "classes": [
+        {
+          "cls": 1,
+          "copies": 61394,
+          "share": 0.2328,
+          "resolution_a": 3.39,
+          "cam_density": 0.3892
+        },
+        {
+          "cls": 2,
+          "copies": 66521,
+          "share": 0.2523,
+          "resolution_a": 3.39,
+          "cam_density": 0.3525
+        },
+        {
+          "cls": 3,
+          "copies": 64362,
+          "share": 0.2441,
+          "resolution_a": 3.39,
+          "cam_density": 0.3429
+        },
+        {
+          "cls": 4,
+          "copies": 71411,
+          "share": 0.2708,
+          "resolution_a": 3.39,
+          "cam_density": 0.9633
+        }
+      ],
+      "reproducibility": {
+        "pairs": [
+          {
+            "cls": 4,
+            "r": 0.794,
+            "share_half1": 0.2754,
+            "share_half2": 0.2705,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.752,
+            "share_half1": 0.2473,
+            "share_half2": 0.2484,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 3,
+            "r": 0.736,
+            "share_half1": 0.2444,
+            "share_half2": 0.2464,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 1,
+            "r": 0.674,
+            "share_half1": 0.2329,
+            "share_half2": 0.2347,
+            "verdict": "reproduced"
+          }
+        ],
+        "reproduced": 4,
+        "classes_half1": 4,
+        "classes_half2": 4,
+        "weak": 0,
+        "null_rms": null,
+        "one_difference": false,
+        "classes": [
+          {
+            "cls": 1,
+            "r": 0.674,
+            "share_half1": 0.2329,
+            "share_half2": 0.2347,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 2,
+            "r": 0.752,
+            "share_half1": 0.2473,
+            "share_half2": 0.2484,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 3,
+            "r": 0.736,
+            "share_half1": 0.2444,
+            "share_half2": 0.2464,
+            "verdict": "reproduced"
+          },
+          {
+            "cls": 4,
+            "r": 0.794,
+            "share_half1": 0.2754,
+            "share_half2": 0.2705,
+            "verdict": "reproduced"
+          }
+        ],
+        "seconds": 87.0,
+        "subtraction": "halves"
+      }
+    },
+    {
+      "step": "recon",
+      "job": 100,
+      "cls": 4,
+      "resolution_a": 3.39,
+      "cam_density": 0.9568,
+      "copies": 71411
+    }
+  ]
+}

@@ -419,7 +419,7 @@ def axial_consistency(images, apix_img: float, A: np.ndarray, shifts: np.ndarray
     for t in range(T):
         o = (tot - F[t]) / (T - 1)
         num = (F[t] * o.conj()).real.sum(-1)
-        den = torch.sqrt((F[t].abs() ** 2).sum(-1) * (o.abs() ** 2).sum(-1)).clamp_min(1e-20)
+        den = (torch.sqrt((F[t].abs() ** 2).sum(-1)) * torch.sqrt((o.abs() ** 2).sum(-1))).clamp_min(1e-20)
         cc[t] = (num / den).cpu().numpy()
         x = torch.fft.fftshift(torch.fft.irfft(F[t] * o.conj(), n=L, dim=-1), dim=-1)
         part = x[:, L // 2 - lim:L // 2 + lim + 1]
@@ -437,6 +437,88 @@ def axial_consistency(images, apix_img: float, A: np.ndarray, shifts: np.ndarray
                 turn_rms_deg=round(float(np.sqrt(np.mean(turn ** 2))), 3),
                 per_tilt_cc=[round(float(x), 4) for x in cc.mean(1)], per_tilt_offset_a=[round(float(x), 2) for x in mo],
                 per_tilt_turn_deg=[round(float(x), 3) for x in turn])
+
+
+AXIS_CL_SPAN_DEG = 4.0                   # axis_by_common_line: the tilt-axis angles tried, this far either side of the start
+AXIS_CL_STEP_DEG = 0.5                   # ... on this grid, each peak then placed by a parabola through its neighbours
+AXIS_CL_BAND_A = AXIAL_BAND_A            # ... the profiles' band (Å)
+AXIS_CL_ADOPT_DEG = 0.4                  # tomo_engines: a common-line axis this far from the landmarks' is adopted (nearer:
+                                         # the landmarks' kept; turns of 0.26 / 0.38 deg on 13069 TS5 / TS10 lowered
+                                         # their registration onto the deposited tomograms by 0.009 each, a 0.35 deg
+                                         # turn on the simulated SIM_L1 helped, 6.3 -> 5.5 A: not consistent below 0.4;
+                                         # adopted turns 0.45 - 1.42 deg all helped) ...
+AXIS_CL_AGREE_DEG = 0.5                  # ... when the two halves of the field along the axis put it within this of each
+                                         # other (two independent estimates; real series: within 0.02 - 0.26 deg on 5
+                                         # series of 2 entries; simulated 2600 A fields with 450 blobs 340 A thick: the
+                                         # peak 0.1 - 0.8 deg off, the halves apart by up to 2 deg)
+
+
+def _peak(grid: np.ndarray, sc: np.ndarray) -> tuple[float, bool]:
+    """(grid value of the maximum moved by a parabola through its neighbours, interior)."""
+    k = int(np.argmax(sc))
+    d = float(grid[k])
+    interior = 0 < k < len(grid) - 1
+    if interior:
+        a, b, c = sc[k - 1], sc[k], sc[k + 1]
+        den = a - 2 * b + c
+        if den < 0:
+            d += float(np.clip(0.5 * (a - c) / den, -0.5, 0.5)) * float(grid[1] - grid[0])
+    return d, interior
+
+
+def axis_by_common_line(ims, apix: float, z_rot: np.ndarray, y_tilt: np.ndarray, shifts: np.ndarray,
+                        tilt_deg: np.ndarray, span_deg: float = AXIS_CL_SPAN_DEG,
+                        step_deg: float = AXIS_CL_STEP_DEG, band=None) -> dict:
+    """The tilt-axis angle at which the aligned images' common line agrees best (axial_consistency's score), with the
+    shifts and per-tilt angles held (z_rot (T,) all turned by the same angle). Every image row along the right axis
+    integrates one plane of the specimen; along an axis turned by d a point at x across it moves along the axis by
+    d x cos(theta), differently in each tilt, and the profiles stop agreeing (EMPIAR-11969 one series: score 0.49 at
+    -2 deg, 0.64 at the peak; the score with the shifts held matched the one with the shifts matched again at each angle
+    to 0.001). The same score on each half of the profiles (the two halves of the field along the axis) gives two
+    independent peaks: their difference is the estimate's precision. ims: tomo_quality.prepared at apix. Returns psi
+    (the mean z_rot at the peak), turn_deg (from the start), the scores at the start and at the peak, interior (the peak
+    inside the span), halves_deg (the halves' turns), agree (both interior, within AXIS_CL_AGREE_DEG) and the grid."""
+    z_rot = np.asarray(z_rot, np.float64)
+    y_tilt = np.asarray(y_tilt, np.float64)
+    from .tomo_io import tilt_matrices
+    T = len(z_rot)
+    n = int(round(span_deg / step_deg))
+    grid = np.arange(-n, n + 1) * float(step_deg)
+    lo, hi = band or AXIS_CL_BAND_A
+    dev = ims[0].device
+
+    def scores(d):
+        """The leave-one-out profile correlation (axial_consistency's) on the whole profiles and on each half."""
+        A = tilt_matrices(np.zeros(T), y_tilt, z_rot + d)
+        prof = axial_profiles(ims, apix, A, shifts)                          # (T, S, L)
+        L = prof.shape[-1]
+        k = torch.fft.rfftfreq(L, d=apix, device=dev)
+        k2 = k ** 2 * 2 * math.pi ** 2
+        flt = torch.exp(-k2 * (0.1874 * hi) ** 2) * (1 - torch.exp(-k2 * (0.1874 * lo) ** 2))
+        out = []
+        for part in (slice(0, L), slice(0, L // 2), slice(L // 2, L)):
+            x = torch.zeros_like(prof)
+            m = part.stop - part.start
+            x[..., part] = prof[..., part] * torch.hann_window(m, periodic=False, device=dev) ** 0.5
+            F = torch.fft.rfft(x, dim=-1) * flt
+            o = (F.sum(0, keepdim=True) - F) / (T - 1)
+            num = (F * o.conj()).real.sum(-1)
+            den = (torch.sqrt((F.abs() ** 2).sum(-1)) * torch.sqrt((o.abs() ** 2).sum(-1))).clamp_min(1e-20)
+            out.append(float((num / den).mean()))
+        return out
+
+    sc = np.array([scores(d) for d in grid])                                  # (grid, 3)
+    d, interior = _peak(grid, sc[:, 0])
+    best = scores(d)[0] if d != grid[int(np.argmax(sc[:, 0]))] else float(sc[:, 0].max())
+    if best < sc[:, 0].max():                         # the parabola's vertex scored lower than the grid point: keep that
+        d, best = float(grid[int(np.argmax(sc[:, 0]))]), float(sc[:, 0].max())
+    h1, i1 = _peak(grid, sc[:, 1])
+    h2, i2 = _peak(grid, sc[:, 2])
+    return dict(psi=round(float(np.mean(z_rot) + d), 3), turn_deg=round(d, 3), score=round(best, 4),
+                score_start=round(float(sc[n, 0]), 4), interior=bool(interior),
+                halves_deg=[round(h1, 3), round(h2, 3)],
+                agree=bool(i1 and i2 and abs(h1 - h2) <= AXIS_CL_AGREE_DEG),
+                grid=[[round(float(g), 2)] + [round(float(x), 4) for x in v] for g, v in zip(grid, sc)])
 
 
 # --------------------------------------------------------------------------------------------- all of them

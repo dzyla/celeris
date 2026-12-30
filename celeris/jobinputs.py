@@ -31,29 +31,32 @@ import re
 import numpy as np
 
 from .project import SET_JOBS, Job, Project, class_table, has_classes
+from .jobrules import COMMON_NEXT, EXPORT_AFTER, FOLLOW  # noqa: F401
 from .jobinputs_core import (  # noqa: F401
     HOLDS, MASK_WRITERS, MASK_FILES, OPTIONAL_HOLDS, KIND_ONLY, AFTER_RUN, PARTICLES_FROM, KIND_HOLDS, NAME_KINDS,
-    ALIGNMENT_ORDER, _EXPANDED_SHARED, REFUSED, _TM_REFINE, _SUB_REFINE, _STATE_REFINE, _VT_REFINE, _t, _LATENT_REFINE,
+    _EXPANDED_SHARED, REFUSED, _TM_REFINE, _SUB_REFINE, _STATE_REFINE, _VT_REFINE, _t, _LATENT_REFINE,
     PICK_POSES_TAKEN, POSE_TYPES_ALL, REFUSED_POSES, refused, Cached, with_holds, fill, _reg, type_holds, holds,
     polish_poses, pathway_poses, _POLISH_POSES, _optional_held, need, HOLD_WORDS, KIND_WORDS, SELECTION_TYPES, TOMO_3D, TOMO_PORT,
     SUBTOMO_3D, SUBTOMO_PORT, _no, holds_text, _lacks, _check_traces, _check_segments, _check_chain_end,
     _check_chain_start, _check_tomo_export, _check_placed, _check_frames, _check_class2d_source, _check_select_source,
     _check_alignment, _check_tilt_link, _check_tomogram_copy, STATE_CHECKS, _a, _instead, PREMULTIPLIED_READERS,
     _premultiply_refusal, input_refusal, LEGACY_REFERENCE_KEYS, REFERENCE_SETTINGS, _REF_KEYS, reference_keys,
-    names_job, parse_ref, subset_ref, ref_list, images_of, poses_of, DRAW_FIXED, ab_drew, _im_class_filter,
+    names_job, parse_ref, subset_ref, ref_list, images_of, poses_of, _own_poses, poses_lineage, poses_inherited, poses_via_text, no_poses_text,
+    POSES_FROM, POSES_INHERITED, poses_candidates, poses_coverage, poses_classes, poses_ranked, POSES_COVER_MIN, DRAW_FIXED, ab_drew, _im_class_filter,
     _drawn_fixed, drawn_uids, model_input_scope, drawn_from, drawn_select, make_drawn, refinement_behind, resolve_particles, join_list,
     _fields, _truthy, _class_list, _f, resolution, _geometry, _ang, _empty, _uids, _filaments, selection_origin
 )
 from .jobinputs_apply import (  # noqa: F401
-    _many_ref, class_fields_of, KEEPS_CLASSES, separate_frames, frames_text, pooled_models, apply, CLASS_FIELDS,
-    EXCLUSIVE, _MASK_WORDS, _label, class_count, classes_2d, check_class_range, _ref_job, _setting_job, check_made
+    _many_ref, class_fields_of, inherited_start_left, upstream_start, start_maps, start_frames, same_frame, pose_source, KEEPS_CLASSES, separate_frames, frames_text, pooled_models, pooled_frames, apply, CLASS_FIELDS,
+    EXCLUSIVE, _MASK_WORDS, _label, class_count, classes_2d, check_class_range, _ref_job, _setting_job, check_made,
+    CLASS_HELIX_TYPES, class_helix
 )
 from .jobinputs_join import (  # noqa: F401
     JOIN_JOB_INPUTS, joinable, _geom_text, validate_connections, plan_join, _same_join, make_join, undo_join,
     DEFAULT_MAP, MAP_NAMES, MASKED_NAMES, map_class, map_paths, local_resolution_path, map_file
 )
 from .jobinputs_cards import (  # noqa: F401
-    card, _copies, best_class, card_text, candidates, resolve_text, TOMO_POSE_JOBS, _tomo_used, count, family, TIERS,
+    card, _copies, best_class, card_text, candidates, inherited_poses_note, resolve_text, TOMO_POSE_JOBS, _tomo_used, count, family, TIERS,
     recentred_on, newest_alignment, _special, _job_no, _copies_route, _route_class3d, _route_expand, _group_order,
     _route_sites, _route_final, POSELESS, newest_images, prefill
 )
@@ -95,7 +98,7 @@ def _finer_extract(project, j, s: dict, res, add):
     add("Extract", {"picks": ex.params["picks"]},
         f"{_ang(res)} is the particles' Nyquist ({pa:.3g} Å/px): extract them again, re-centred, at "
         + (f"{target:.3g} Å/px" if target else f"the micrographs' {mic:.3g} Å/px") + " to refine further",
-        settings=settings)
+        settings=settings, lift=True)
 
 
 def _image_history(project, j, reg) -> set:
@@ -114,27 +117,150 @@ def _image_history(project, j, reg) -> set:
     return out
 
 
+# a job on a refinement starts with that refinement's symmetry: the user's own stated point group
+# carried forward, never detected. Read from the inputs that carry the poses first (the point group the particles'
+# poses were refined in), from a reference / map only when none of those says
+SYM_POSE_KEYS = ("poses", "refine", "particles", "stacks", "start", "class3d", "modes3d", "latent", "variability",
+                 "consensus")
+SYM_MAP_KEYS = ("reference", "reference_map", "references", "map", "maps")
+SYM_NOT_PREFILLED = ("ImportParticles", "ImportMap")    # (their sym states what the imported data are)
+_POINT_GROUP = re.compile(r"(C\d+|D\d+|T|O|I\d?)")
+
+
+def _helical(settings: dict) -> bool:
+    """A helical rise given (a number, or one per class as HeteroRefine takes it) or a helix job named."""
+    v = (settings or {}).get("helical_rise_a")
+    try:
+        if any(float(x or 0) > 0 for x in (v if isinstance(v, (list, tuple)) else [v])):
+            return True
+    except (TypeError, ValueError):
+        pass
+    return str((settings or {}).get("helix") or "").strip() not in ("", "0", "none")
+
+
+def _symmetry_behind(project, j, reg) -> dict | None:
+    """The symmetry the job j (an input) was made in: dict(sym, job, why) - the point group a job records for its maps
+    and poses (symalign.applied_sym: a refinement, classification, ab initio, reconstruction, sub-particles' local
+    group, an import's stated one ...), C1 for symmetry-expanded poses (SymExpand, a Subtract that expanded: already
+    expanded), dict(sym=None, helical=True) for a helical refinement (its own helical parameters); followed through
+    jobs that only pass poses or a map on (Select, ParticleSets, Polish, CtfRefine, Sharpen, a VolumeTools that did not
+    symmetrize ...: up to 5 steps); None when none says."""
+    from .symalign import applied_sym
+    for _ in range(6):
+        p = j.params or {}
+        if j.type == "SymExpand":
+            return dict(sym="C1", job=j.id, why=f"{j.name} expanded the poses by "
+                        f"{str(p.get('sym') or '').upper() or 'its group'}: C1")
+        if j.type == "Subtract" and str(p.get("sym_expand") or "C1").upper() != "C1":
+            return dict(sym="C1", job=j.id, why=f"{j.name} expanded the poses by {str(p['sym_expand']).upper()}: C1")
+        if _helical(p):
+            return dict(sym=None, helical=True, job=j.id, why=f"{j.name} is a helical refinement")
+        if j.type != "VolumeTools" or str(p.get("operation") or "") == "symmetrize":
+            sym = applied_sym(project, j, "")
+            if _POINT_GROUP.fullmatch(sym):
+                return dict(sym=sym, job=j.id, why=f"{j.name} ran in {sym}")
+        q = poses_of(project, j, reg)
+        if q is None or q.id == j.id:
+            q = None
+            nxt = p.get("map") if j.type == "VolumeTools" else p.get("poses")
+            if nxt in (None, "", 0) or str(nxt) == str(j.id):
+                h = holds(project, j, reg)
+                if not (h & {"poses", "map"} or j.type in ("Select", "ParticleSets")) or not j.inputs:
+                    return None
+                nxt = j.inputs[0]
+            try:
+                q = project.job(parse_ref(nxt)[0] if isinstance(nxt, str) else nxt)
+            except (KeyError, ValueError, TypeError):
+                return None
+        if q.id == j.id:
+            return None
+        j = q
+    return None
+
+
+def input_symmetry(project, job_type: str, inputs: dict, reg=None) -> dict | None:
+    """The symmetry a new job of this type starts with from its inputs: dict(sym, job, why) - that of the refinement
+    (classification, ab initio, reconstruction) its poses come from (_symmetry_behind over SYM_POSE_KEYS), else its
+    reference or map's (SYM_MAP_KEYS); inputs of one kind that disagree, a helical input or a helix: none. None too for
+    a type without a `sym` setting or one whose sym states something else (SYM_NOT_PREFILLED), or when no input says."""
+    reg = reg if reg is not None else _reg()
+    spec = reg.get(job_type)
+    if spec is None or job_type in SYM_NOT_PREFILLED or "sym" not in _fields(spec):
+        return None
+    ins = inputs or {}
+    if str(ins.get("helix") or "").strip() not in ("", "0", "none"):
+        return None                              # (a helix's own symmetry: jobworkflows.helix_context)
+    for keys in (SYM_POSE_KEYS, SYM_MAP_KEYS):
+        found = []
+        for k in keys:
+            v = ins.get(k)
+            refs = v if isinstance(v, list) else join_list(v) or [v]
+            for ref in refs:
+                if ref in (None, "", 0, "0", "none"):
+                    continue
+                try:
+                    r = _symmetry_behind(project, project.job(parse_ref(ref)[0]), reg)
+                except (KeyError, ValueError, TypeError):
+                    continue
+                if r is not None:
+                    found.append(r)
+        if any(r.get("helical") for r in found):
+            return None
+        if found:
+            return found[0] if len({r["sym"] for r in found}) == 1 else None
+    return None
+
+
+def with_input_symmetry(project, job_type: str, inputs: dict, settings: dict | None, reg=None) -> tuple:
+    """(settings, note): settings with `sym` from the inputs (input_symmetry) when they do not state one - an explicit
+    value is never changed, nor filled for a helical job (helical_rise_a or a helix given: _helical); note: one plain
+    line saying where it came from, or ""."""
+    settings = dict(settings or {})
+    if str(settings.get("sym") or "").strip() or _helical(settings):
+        return settings, ""
+    r = input_symmetry(project, job_type, inputs or {}, reg)
+    if r is None:
+        return settings, ""
+    settings["sym"] = r["sym"]
+    return settings, f"symmetry {r['sym']} from job {r['job']:03d} ({r['why']})"
+
+
 def _sym_from(project, inputs: dict, reg) -> str:
-    """The point group of the job a refinement's poses (or reference) come from: its own setting, through Polish /
-    CtfRefine / Select to the refinement behind them. "" when none says (C1 stays the form's default)."""
+    """The point group of the job a refinement's poses (or reference) come from (_symmetry_behind): "" when none says
+    (C1 stays the form's default)."""
     for k in ("poses", "reference", "particles"):
         ref = inputs.get(k)
         if ref in (None, "", 0):
             continue
         try:
-            j = project.job(parse_ref(ref)[0])
-            for _ in range(4):
-                from .symalign import applied_sym
-                sym = applied_sym(project, j, "")
-                if sym:
-                    return sym
-                q = poses_of(project, j, reg)
-                if q is None or q.id == j.id:
-                    break
-                j = q
+            r = _symmetry_behind(project, project.job(parse_ref(ref)[0]), reg)
         except (KeyError, ValueError, TypeError):
             continue
+        if r is not None:
+            return r["sym"] or ""                # (a helical refinement: none)
     return ""
+
+
+def _next_upstream_poses(project, j, add, reg, only: tuple = ()):
+    """Next steps at the 3D poses found upstream of a particle job without poses of its own (poses_lineage: an
+    Extract of template matches, a Select of 2D classes of matched or refined particles): refine from them, or a map
+    at them as they are. only: poses jobs of these types. Returns the poses job the steps were added for."""
+    try:
+        q, path, _ = poses_lineage(project, j, reg)
+    except (KeyError, ValueError):
+        return None
+    if q is None or not path or q.status != "finished" or (only and q.type not in only):
+        return None
+    tm = q.type == "TemplateMatch"
+    what = f"the template-matching poses of TemplateMatch {q.id:03d}" if tm else f"the poses of {q.type} {q.id:03d}"
+    st = {"sym": str(q.params.get("sym") or "C1").upper()} if tm else {}
+    if q.type in reg["Refine3D"].inputs[1].types:
+        add("Refine3D", {"particles": j.id, "poses": q.id}, f"refine from {what}", settings=st,
+            title="Refine3D, template-matching poses" if tm else "")
+    if q.type in reg["Reconstruct"].inputs[1].types:
+        add("Reconstruct", {"particles": j.id, "poses": q.id},
+            f"a map at {what} as they are, no refinement: do the poses hold?", settings=st)
+    return q
 
 
 def filament_inputs(project, inputs: dict) -> str:
@@ -159,104 +285,37 @@ def _micrographs_of(project: Project, job):
     return int(pid) if pid not in (None, "", 0) else None
 
 
-# The plain next steps of a job type: the job goes in as one input of the next type, always, in this order, after
-# whatever suggest_next's own rules add (those depend on the result: resolution, warnings, what exists already).
-# Inputs: "." = this job, another string = this job's parameter of that name (one of its own inputs); a step with an
-# input missing is left out.
-FOLLOW = {
-    "Curate": (("Pick", {"micrographs": "."}, "pick the micrographs this curation kept"),
-               ("DeepPick", {"micrographs": "."}, "pick the kept micrographs with the general learned model, nothing "
-                                                   "to train: give the particle diameter"),
-               ("ManualPick", {"micrographs": "."}, "pick a few of the kept micrographs by hand to train a picker on")),
-    "ReviewPicks": (("Extract", {"picks": "."}, "cut the reviewed picks out of the micrographs"),),
-    "ImportPicks": (("Extract", {"picks": "."}, "cut the imported picks out of the micrographs"),
-                    ("ReviewPicks", {"picks": "."}, "go through the imported picks on the micrographs by hand first")),
-    "RebalanceViews": (("Reconstruct", {"particles": "select"}, "a map from the rebalanced particles at their poses: "
-                                                                 "compare its cFAR and resolution with the full set's"),
-                       ("Refine3D", {"particles": "select"}, "refine the rebalanced particles")),
-    "SymExpand": (("LocalRefine", {"particles": "."}, "focused refinement of every symmetry copy (add a mask)"),
-                  ("Class3D", {"particles": "."}, "3D classes of every symmetry copy"),
-                  ("Subtract", {"particles": "."}, "subtract per symmetry copy (add a mask)")),
-    "Subtract": (("LocalRefine", {"particles": "."}, "refine the subtracted region (add its mask)"),
-                 ("Class3D", {"particles": "."}, "3D classes of the subtracted region")),
-    "SubParticles": (("Class3D", {"particles": "."}, "3D classes of the sub-particles in C1: a part that breaks the "
-                                                     "symmetry (a unique vertex, a partly occupied site)"),
-                     ("Refine3D", {"particles": "."}, "refine the sub-particles (C1, or their own local symmetry) from "
-                                                      "their poses, each half set from its own half map"),
-                     ("LocalRefine", {"particles": "."}, "focused refinement of the sub-particles (add a mask of their "
-                                                         "map)"),
-                     ("Sharpen", {"refine": "."}, "sharpen the localized reconstruction and measure its local "
-                                                  "resolution")),
-    "DensityModify": (("FitModel", {"map": "."}, "fit an atomic model (a PDB id or file) into the modified map"),
-                      ("ModelValidate", {"map": "."}, "compare an atomic model with the modified map (FSC, Q-scores)"),
-                      ("MaskCreate", {"map": "."}, "a mask from the modified map")),
-    "Modes3D": (("ModeMaps", {"modes3d": "."}, "maps along the modes, or classes of the particles' coordinates"),
-                ("ModelMorph", {"frames": "."}, "an atomic model along a mode (fitted into each frame of its series)"),
-                ("StatePathway", {"latent": "."}, "the free-energy landscape along the reproducible modes: states, "
-                                                  "barriers, the path between them, maps and models per state")),
-    "TomoImport": (("TomoMotionCtf", {"tilts": "."}, "motion correction and CTF of the tilt images"),),
-    "TomoMotionCtf": (("TomoAlign", {"tilts": "."}, "align the tilt series"),),
-    "TomoAlign": (("TomoReconstruct", {"tilts": "."}, "reconstruct the tomograms"),),
-    "TomoReconstruct": (("TomoPick", {"tomograms": "."}, "pick the particles in the tomograms (template matching, "
-                                                         "spheres, blobs)"),
-                        ("MembraneSegment", {"tomograms": "."}, "find the membranes in the tomograms"),
-                        ("TomoDewedge", {"tomograms": "."}, "fill the missing wedge and denoise (for looking and "
-                                                            "segmentation)"),
-                        ("TomoHandPick", {"tomograms": "."}, "pick by hand or review candidates: points, spheres, "
-                                                             "filaments and surfaces clicked on the tomograms")),
-    "TomoPick": (("TomoExtract", {"picks": "."}, "cut each pick out of the tilt series as a stack of 2D tilt images"),
-                 ("TomoCropSubvolumes", {"picks": "."}, "cut each pick out of the tomogram as a 3D subtomogram (for "
-                                                        "alignment and averaging in 3D, SubtomoRefine)"),
-                 ("TomoHandPick", {"candidates": "."}, "review the candidates by hand: accept, reject or add picks")),
-    "TomoHandPick": (("TomoExtract", {"picks": "."}, "cut each pick out of the tilt series as a stack of 2D tilt images"),
-                     ("TomoCropSubvolumes", {"picks": "."}, "cut each pick out of the tomogram as a 3D subtomogram "
-                                                            "(for alignment and averaging in 3D, SubtomoRefine)")),
-    "DownloadCZPortal": (("TomoCropSubvolumes", {"picks": "."}, "cut the annotated particles out of the tomograms "
-                                                              "as 3D subtomograms"),),
-    "TomoImportDynamo": (("TomoCropSubvolumes", {"picks": "."}, "cut the particles out of the tomograms as 3D "
-                                                                 "subtomograms with their missing wedges"),
-                         ("TomoExportDynamo", {"picks": "."}, "write the table again (with its other columns) for "
-                                                              "Dynamo"),),
-    "TomoCropSubvolumes": (("SubtomoRefine", {"subvolumes": "."}, "align and average the subtomograms in rounds, "
-                                                                   "with a gold standard (Castaño-Díez et al. 2012)"),),
-    "SubtomoRefine": (("TomoExtract", {"picks": "."}, "cut the particles again as 2D tilt stacks at the refined "
-                                                       "positions and poses (then Refine in tomograms)"),
-                      ("TomoCropSubvolumes", {"picks": "."}, "cut the subtomograms again at the refined positions "
-                                                             "(e.g. less binning) for another subtomogram averaging"),
-                      ("MaskCreate", {"map": "."}, "a solvent or focus mask from the average"),
-                      ("TomoExportDynamo", {"picks": "."}, "the refined table, tomogram list, data folder and "
-                                                           "average as Dynamo files")),
-    "TomoExtract": (("TomoReconstructParticle", {"stacks": "."}, "a first map at the picks' poses, with half maps"),
-                    ("Class2D", {"particles": "."}, "2D classes of the particles (each its tilt image nearest 0 deg): "
-                                                    "drop junk picks before refinement"),
-                    ("TomoRefine3D", {"stacks": "."}, "subtomogram refinement of the particles' poses (give a "
-                                                      "reference)")),
-    "TomoReconstructParticle": (("TomoRefine3D", {"stacks": "."}, "refine the particles' poses from this map"),
-                                ("Sharpen", {"refine": "."}, "sharpen the map and measure its local resolution")),
-    "TomoRefine3D": (("TomoCtfRefine", {"stacks": "."}, "per-tilt defocus and scale against these half maps"),
-                     ("TomoPolish", {"stacks": "."}, "per-tilt shift corrections against these half maps"),
-                     ("TomoExtract", {"picks": "."}, "cut the particles again at their refined positions (e.g. finer "
-                                                     "binning)"),
-                     ("Sharpen", {"refine": "."}, "sharpen the map and measure its local resolution"),
-                     ("TomoClass3D", {"stacks": "."}, "3D classes of the refined particles at their poses")),
-    "TomoClass3D": (("TomoRefine3D", {"stacks": "."}, "refine the classes you keep (Classes)"),),
-    "TomoCtfRefine": (("TomoPolish", {"stacks": "stacks", "tilts": "."}, "per-tilt shift corrections of the "
-                                                                          "CTF-refined tilt series"),
-                      ("TomoExtract", {"picks": "stacks", "tilts": "."}, "extract again from the corrected tilt "
-                                                                          "series"),
-                      ("TomoReconstruct", {"tilts": "."}, "tomograms phase-flipped at the corrected defocus, to look "
-                                                          "at and pick on", {"ctf": "flip"})),
-    "TomoPolish": (("TomoExtract", {"picks": "stacks", "tilts": "."}, "extract again from the polished tilt series "
-                                                                       "(e.g. at bin 1)"),
-                   ("TomoReconstruct", {"tilts": "."}, "tomograms with the polished tilt alignment (shifts, image "
-                                                       "warp; set ctf flip or deconv to use its defocus), to look at "
-                                                       "and pick on")),
-}
-# the job types whose particles ExportParticles writes: it is their last suggestion, never the only one (a job with no
-# other next step, e.g. the rejected half of a 2D selection, gets none)
-EXPORT_AFTER = ("Extract", "Polish", "CtfRefine", "Subtract", "SubParticles", "Select", "SymExpand", "Class2D", "InitialModel",
-                "Refine3D", "HeteroRefine", "Class3D", "LocalRefine", "Reconstruct", "Sieve", "ImportParticles", "ModeMaps",
-                "ParticleSets", "TomoRefine3D")
+# What follows a job type (FOLLOW: the plain next steps, EXPORT_AFTER: ExportParticles last, COMMON_NEXT: the
+# short menu's order) is the rule book's (jobrules).
+MENU_MAX = 8                                        # the short menu's length (its last entry: Other job types...)
+
+
+def _menu(t: str, rows: list) -> list:
+    """Each suggestion's place in the job page's short menu, as "menu": the first row is the Next button (0); then
+    1, 2, ... for warnings, workflows and the steps the job's result asks for (`lift`), then the types of
+    COMMON_NEXT[t] in its order (within a type the plain row first, then the rules' order); None = not in the short
+    menu, or a row named as one before it (type and title: the page shows names only). A type without an entry: every
+    row in the rules' order."""
+    common = COMMON_NEXT.get(t)
+    keys, seen = [], set()
+    for n, x in enumerate(rows):
+        lift = x.pop("lift", False)
+        name = (x["type"], x.get("title", ""), x.get("workflow", ""))
+        if name in seen:                            # (two rows one name: the first, the rules' more specific one)
+            continue
+        seen.add(name)
+        if not n:
+            continue
+        if x.get("warn") or lift or x["type"] == "workflow":
+            keys.append(((0, 0, False, n), n))
+        elif common is None:
+            keys.append(((1, 0, False, n), n))
+        elif x["type"] in common:                   # (within a type the plain row before its variants: titled)
+            keys.append(((1, common.index(x["type"]), bool(x.get("title")), n), n))
+    place = {n: k + 1 for k, (_, n) in enumerate(sorted(keys)[:MENU_MAX])}
+    for n, x in enumerate(rows):
+        x["menu"] = 0 if not n else place.get(n)
+    return rows
 
 
 def _tomo_latent(project, ref) -> bool:
@@ -310,8 +369,12 @@ def _selection_2d(project, j, src, add, reg):
         add("Refine3D", {"particles": j.id, "poses": a.id},
             f"refine the kept particles from their poses in {a.type} {a.id:03d}" + (f" ({_ang(ra)})" if ra else ""))
     else:
+        try:                                        # 3D poses found upstream (poses_lineage): suggest_next offers a
+            up = poses_of(project, j, reg)          # refinement and a map from them (_next_upstream_poses), not a
+        except (KeyError, ValueError):              # global search "no poses yet"
+            up = None
         maps = [r for r in project.rows.itertuples() if r.status == "finished" and "map" in type_holds(r.type, reg)
-                and r.type not in ("Sharpen",)]
+                and r.type not in ("Sharpen",)] if up is None else []
         if maps:
             m = max(maps, key=lambda r: r.id)
             add("Refine3D", {"particles": j.id, "reference": int(m.id)},
@@ -323,7 +386,7 @@ def _selection_2d(project, j, src, add, reg):
         add("DeepPick", {"micrographs": mic or picker.params.get("micrographs"), "positives": j.id},
             f"retrain the learned picker {picker.name} on these good particles, the rejected classes (and those "
             "rejected in its earlier rounds) as what to avoid, then pick again: one round per selection of yours",
-            title=RETRAIN_TITLE)                     # (trained-picker experiments: +0.01 - +0.14 AP, cleaner picks)
+            title=RETRAIN_TITLE, lift=True)          # (trained-picker experiments: +0.01 - +0.14 AP, cleaner picks)
     elif mic is not None:
         add("DeepPick", {"micrographs": mic, "positives": j.id}, "pick again with a network fine-tuned in about a "
             "minute on these good particles (the rejected classes teach it what to avoid): usually many more good "
@@ -478,10 +541,18 @@ def _helical_symmetry_next(project, j, s: dict, add, reg):
 
 def suggest_next(project: Project, ref, summaries: dict | None = None, limit: int = 6) -> list[dict]:
     """The usual next jobs after a job, from what its result is (resolution, warnings, what exists already), each
-    with the inputs to start from and one plain line why: [dict(type, inputs, settings, why, warn?, title?, preset?)].
-    The first is the job page's Next button. A row with `preset` carries that built-in preset's values in its settings
+    with the inputs to start from and one plain line why: [dict(type, inputs, settings, why, warn?, title?, preset?,
+    menu, auto_keys?)]. The first is the job page's Next button; `menu` is a row's place in the page's short menu beside it
+    (_menu: COMMON_NEXT, the next job types in the order they are run; None = not in it). auto_keys: settings filled from the inputs (sym: with_input_symmetry), not the
+    suggestion's own choice. A row with `preset` carries that built-in preset's values in its settings
     (HIGHRES_CTF / HIGHRES_REFINE: the form opens on them). A row with type "workflow" names a workflow (`workflow`; jobworkflows.apply): its
     inputs are the workflow's slots, its settings per workflow job key."""
+    from .jobinputs_core import one_registry
+    with one_registry():                             # (the frame checks of each job made from it asked it again)
+        return _suggest_next(project, ref, summaries, limit)
+
+
+def _suggest_next(project: Project, ref, summaries: dict | None, limit: int) -> list[dict]:
     from .symalign import applied_sym                # (every branch below that proposes a refinement reads it)
     reg = _reg()
     project = Cached(project, summaries)
@@ -509,7 +580,7 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
                     continue
         return False
 
-    def add(t, inputs=None, why="", settings=None, warn=False, title="", preset=""):
+    def add(t, inputs=None, why="", settings=None, warn=False, title="", preset="", lift=False):
         # (one suggestion per type and inputs; one with a built-in preset stands beside the plain one)
         if t in reg and all(x["type"] != t or x["inputs"] != (inputs or {}) or x.get("preset", "") != preset
                             for x in out) and not refused_here(t, inputs):
@@ -523,12 +594,15 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
                     return
             if t == "StatePathway" and _tomo_latent(project, (inputs or {}).get("latent")):
                 settings.setdefault("reconstruct", False)     # (its make refuses reconstruct on tilt stacks)
-            if t in ("Refine3D", "Reconstruct") and "sym" not in settings:
-                sym = _sym_from(project, inputs or {}, reg)
-                if sym:                              # the symmetry of the map the poses come from (a D2 ab initio
-                    settings["sym"] = sym            # map was refined in C1 by whoever kept the form's default)
+            auto = []
+            if "sym" not in settings:               # the symmetry of the refinement the inputs come from (a D2 ab
+                settings, sn = with_input_symmetry(project, t, inputs or {}, settings, reg)   # initio map was refined
+                auto = ["sym"] if sn else []        # in C1 by whoever kept the form's default; so is every
+                #   job on a refinement. auto_keys: filled from the inputs, not the suggestion's own - a form, draft or
+                #   run_next fills them again from the inputs it ends up with, under a preset's)
             out.append(dict(type=t, inputs=inputs or {}, settings=settings, why=why, warn=warn,
-                            **({"title": title} if title else {}),
+                            **({"title": title} if title else {}), **({"lift": True} if lift else {}),
+                            **({"auto_keys": auto} if auto else {}),
                             # (preset_keys: the settings holding the preset's own values - the form applies the preset
                             # itself, so it stays the job's preset; the rest are the suggestion's own values)
                             **({"preset": preset, "preset_keys": sorted(k for k in pv if settings.get(k) == pv[k])}
@@ -559,6 +633,8 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
     elif t in ("MotionCtf",):
         add("Pick", {"micrographs": j.id}, "find the particles on the micrographs (blob, or templates later)")
         add("Curate", {"micrographs": j.id}, "leave out micrographs with a poor CTF fit, much drift or thick ice")
+        add("MicrographSubset", {"sets": [str(j.id)]}, "a subset of the micrographs: by their statistics, their picks, "
+            "at random, or combined with other micrograph sets")
         add("DeepPick", {"micrographs": j.id}, "pick with the general learned model, nothing to train: give the particle "
             "diameter")
         add("ManualPick", {"micrographs": j.id}, "pick a few micrographs by hand to train a picker on")
@@ -566,7 +642,7 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         if s.get("phase_plate_hint") or given_phase(j.params):     # (failed fits that a phase shift fits:
             add("RefitCtf", {"micrographs": j.id}, "fit the CTF again with each micrograph's phase-plate shift "   # a hint;
                 "(phase_plate fit): motion correction is kept, no movie is read",    # imported shifts: refit only so)
-                settings={"phase_plate": "fit"})
+                settings={"phase_plate": "fit"}, lift=True)
         else:
             add("RefitCtf", {"micrographs": j.id}, "fit the CTF again with other settings (fit band, defocus range, "
                 "Cs, local defocus, junk masking): motion correction is kept, no movie is read")
@@ -587,7 +663,7 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         elif j.params.get("positives") or j.params.get("network"):
             add("FilamentNet", {"micrographs": j.params.get("micrographs")}, "trace other micrographs (new ones, "
                 "another session's) with this job's trained network: nothing is trained again; on the Live page, "
-                "choose this job for the pick stage", settings={"network": j.id})
+                "choose this job for the pick stage", settings={"network": j.id}, title="FilamentNet, other micrographs")
     elif t == "FilamentPick":
         add("Extract", {"picks": j.id}, "cut the filament segments out of the micrographs")
         add("FilamentNet", {"micrographs": j.params.get("micrographs"), "positives": j.id},
@@ -597,16 +673,16 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         if sels:                                    # its picks were extracted, classified and selected: retrain it
             add("DeepPick", {"micrographs": j.params.get("micrographs"), "positives": sels[0].id},
                 f"retrain this picker on {sels[0].name}'s good 2D classes, the rejected ones (and those rejected in "
-                "earlier rounds) as what to avoid, then pick again", title=RETRAIN_TITLE)
+                "earlier rounds) as what to avoid, then pick again", title=RETRAIN_TITLE, lift=True)
         add("Extract", {"picks": j.id}, "cut the picked particles out of the micrographs")
         add("ReviewPicks", {"picks": j.id}, "go through the picks by hand first: remove junk, add what was missed")
         if t == "DeepPick" and (j.params.get("positives") or j.params.get("network")):
             add("DeepPick", {"micrographs": j.params.get("micrographs")}, "pick other micrographs (new ones, another "
                 "session's) with this job's trained network: nothing is trained again; on the Live page, choose this "
-                "job for the pick stage", settings={"network": j.id})
+                "job for the pick stage", settings={"network": j.id}, title="DeepPick, other micrographs")
         if _from_elsewhere(project, j):             # micrographs imported from cryoSPARC / RELION: picks back there
             add("ExportPicks", {"picks": j.id}, "the picks as particle locations for cryoSPARC / RELION, to extract "
-                "them there from the micrographs they came from")
+                "them there from the micrographs they came from", lift=True)
     elif t == "Reconstruct":                        # a map at given poses: refine from them, or post-process it
         add("Refine3D", {"particles": j.id}, "refine from these poses (each half set from its own half map)",
             settings={"sym": str(j.params.get("sym") or "C1").upper()})
@@ -622,17 +698,7 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         a = newest_alignment(project, img, reg=reg) if img is not None else None
         if t == "Extract":
             a = recentred_on(project, j, a, reg["Refine3D"].inputs[1].types, reg)
-            try:
-                tm = project.job(j.params["picks"]) if j.params.get("picks") not in (None, "", 0) else None
-            except KeyError:
-                tm = None
-            if tm is not None and tm.type == "TemplateMatch" and tm.status == "finished":
-                add("Refine3D", {"particles": j.id, "poses": tm.id},       # template matches carry 3D poses
-                    f"refine from the template-matching poses of TemplateMatch {tm.id:03d}",
-                    settings={"sym": str(tm.params.get("sym") or "C1").upper()})
-                add("Reconstruct", {"particles": j.id, "poses": tm.id},
-                    f"a map at the template-matching poses of TemplateMatch {tm.id:03d} as they are, no refinement: "
-                    f"do the poses hold?", settings={"sym": str(tm.params.get("sym") or "C1").upper()})
+            tm = _next_upstream_poses(project, j, add, reg, only=("TemplateMatch",))   # template matches carry 3D poses
         mk_route = _copies_route(project, j) if t == "CtfRefine" else None
         if t in ("Polish", "CtfRefine"):
             if mk_route is not None:                # the expansion route: its copies again, refined defocus
@@ -690,7 +756,7 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         if _segments_of(project, j):
             add("HelicalSymmetry", {"segments": j.id}, "these are filament segments: candidate helical symmetries "
                 "(rise, twist, point group) from the layer lines of their power spectra and a scan of the class "
-                "averages, and choose one")
+                "averages, and choose one", lift=True)
         add("InitialModel", {"class2d": j.id}, "an ab initio 3D map from these 2D classes")
     elif t == "Select" and j.params.get("rejected_of"):      # the left-out half of a 2D selection: the user's to use,
         return []                                            # never a suggestion (not even Export)
@@ -698,6 +764,7 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         src = selection_origin(project, j)
         if src is not None and src.type == "Class2D":
             _selection_2d(project, j, src, add, reg)
+            _next_upstream_poses(project, j, add, reg)      # views kept in 2D of particles that have 3D poses
         elif src is not None and "poses" in holds(project, src, reg) and _copies_route(project, j) is not None:
             mk_ = _copies_route(project, j)
             _route_final(project, j, mk_, add, f"the local refinement of the kept copies in mask {mk_:03d}, from the "
@@ -758,7 +825,7 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         _finer_extract(project, j, s, res, add)
         if _filaments(project, j) and not j.params.get("helical_rise_a"):
             add("HelicalSymmetry", {"map": j.id}, "these are filament segments: find the map's helical symmetry "
-                                                  "(rise, twist) for a helical refinement")
+                                                  "(rise, twist) for a helical refinement", lift=True)
         if has_classes(j):
             add("Select", {"source": j.id}, "keep the good ab initio classes")
             hs = {"references": [f"{j.id}:{c['cls']}" for c in class_table(s)]} if class_table(s) else {}
@@ -769,7 +836,7 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         if separate_frames(project, j)[0] and class_table(s):   # models in frames of their own: one at a time
             k = best_class(s)
             add("Refine3D", {"particles": f"{j.id}:{k}"}, f"refine model {k} with gold-standard halves (the models "
-                "were built independently, each in its own frame: refine them one at a time)")
+                "were built independently, each in its own frame: refine them one at a time)", title=f"Refine3D, model {k}")
         if ab_drew(project, j) and drawn_uids(project, j, reg) is not None:   # it drew max_particles at random: all
             n_in = int(s.get("particles_input") or 0)                         # of its input refined (make_drawn)
             add("Refine3D", {"particles": j.id}, "refine the ab initio map with gold-standard halves: every particle "
@@ -804,13 +871,13 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         if (t == "Refine3D" and not float(j.params.get("helical_rise_a") or 0) and "HelicalSearch" not in sub
                 and "HelicalSymmetry" not in sub and _filaments(project, j)):
             add("HelicalSymmetry", {"map": j.id}, "these are filament segments: find the map's helical symmetry "
-                                                  "(rise, twist) for a helical refinement")
+                                                  "(rise, twist) for a helical refinement", lift=True)
         if t == "Refine3D" and j.status == "finished":     # a helical refinement that refined rise and twist: the
             from .helindexjob import refined_of, helix_text    # next refinement takes that symmetry (helix input)
             h_ = refined_of(s)
             if h_ is not None:
                 add("Refine3D", {"particles": j.id, "helix": j.id}, f"refine again with the symmetry this job refined "
-                    f"({helix_text(h_)}), from its poses")
+                    f"({helix_text(h_)}), from its poses", title="Refine3D, refined helix", lift=True)
         dm = bool(res and res <= 4.5 and "DensityModify" not in sub and t == "Refine3D")
         if dm and polished and ctfd:                # the usual chain is done: the final map
             add("DensityModify", {"maps": j.id}, f"density modification of the {_ang(res)} half maps: a clearer map "
@@ -831,7 +898,7 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         lim = POLISH_SUGGEST_A                      # advice only (Polish is not refused for resolution by default)
         if (refinable and res and res <= lim and "Polish" not in sub and not polished
                 and t == "Refine3D"):
-            add("Polish", {"refine": j.id}, "per-particle motion and dose weights (Bayesian polishing)"
+            add("Polish", {"refine": j.id}, "a motion track per particle and per-frame dose weights"
                 + (", now that the CTF is refined" if ctfd else f" against {at}"))
         if ctf_next:                                # the high-resolution route (HIGHRES_CTF, then HIGHRES_REFINE); on
             # CTF-refined particles it is the second round itself (its preset holds the defaults' fits and more: one
@@ -885,9 +952,12 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
             add("BestMicrographs", {"particles": j.id}, "which micrographs gave these particles: the best n with the "
                                                         "resolution they reach, the features of good micrographs, and "
                                                         "the ones to purge")
+        if not masks and mk_route is None:          # (last: the rows above keep their places within a short limit)
+            add("LocalRefine", {"particles": j.id}, "refine one region on its own: choose its mask in the form, or "
+                                                    "make one there")
     elif t == "Sieve":                              # the kept particles: refine them; the map as it is
         add("Refine3D", {"particles": j.id}, "refine the kept particles from these poses (each half set from its own "
-                                             "half map)", settings={"sym": applied_sym(project, j)})
+                                             "half map)")       # (sym: the Sieve's, with_input_symmetry below)
         if j.status == "finished":                  # the same and Sharpen as one workflow (type "workflow", named);
             from .jobworkflows import SIEVE_TAIL, UNATTENDED     # first after the unattended workflow's own Sieve
             out.insert(0 if j.params.get("workflow") == UNATTENDED else len(out), dict(
@@ -900,13 +970,20 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
             add("CtfRefine", {"refine": j.id}, "refine the kept particles' defocus against these half maps")
     elif t in ("HeteroRefine", "Class3D", "ModeMaps", "StatePathway"):
         k = best_class(s)
-        add("Select", {"source": j.id}, "keep the good classes (click them in the gallery)")
+        if t != "ModeMaps" or s.get("kind") != "kernel":
+            add("Select", {"source": j.id}, "keep the good classes (click them in the gallery)")
         mk_route = _copies_route(project, j) if t == "Class3D" else None
         if k and mk_route is None:
             row = next(c for c in class_table(s) if int(c["cls"]) == k)
-            add("Refine3D", {"particles": f"{j.id}:{k}"},
+            hx_ = class_helix(project, "Refine3D", f"{j.id}:{k}")    # a helical class (HeteroRefine): its screw goes on
+            # (helix 0: the screw is given - a form would otherwise preselect the newest job holding a helix, whose
+            # values fill or conflict with these)
+            add("Refine3D", {"particles": f"{j.id}:{k}", **({"helix": 0} if hx_ else {})},
                 f"refine class {k} on its own ({row.get('particles', 0):,} particles"
-                + (f", {_ang(resolution(s, k))}" if resolution(s, k) else "") + ")")
+                + (f", {_ang(resolution(s, k))}" if resolution(s, k) else "")
+                + (f"; helical {hx_['helical_rise_a']:g} Å / {hx_['helical_twist_deg']:g}°"
+                   + (f" {hx_['helical_sym']}" if hx_["helical_sym"] != "C1" else "") if hx_ else "") + ")",
+                settings=hx_ or None)
             if _ctf_refinable(project, j):          # (any resolution, as after a refinement)
                 add("CtfRefine", {"refine": f"{j.id}:{k}"}, f"per-particle defocus of class {k}'s particles against "
                                                             f"its half maps ({CTF_TESTED})")
@@ -986,7 +1063,7 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
             if ex_:
                 add("LocalRefine", {"particles": int(ex_[-1].id), "mask": j.id},
                     f"refine the masked subunit in every symmetry copy of SymExpand {int(ex_[-1].id):03d} (C1)",
-                    settings={"sym": "C1"})
+                    settings={"sym": "C1"}, title="LocalRefine, every symmetry copy")
     elif t in ("ImportMap", "VolumeTools"):         # a map with no particles of its own
         if t == "ImportMap" and "model" in holds(project, j, reg):     # a PDB entry's map and model
             add("RefineModel", {"map": j.id, "model_job": j.id}, "refine the entry's model against its map (GPU, "
@@ -1060,7 +1137,8 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         else:
             add("Refine3D", {"particles": j.id}, "refine them against a map (choose the reference)")
         if j.params.get("subsets"):
-            add("Class2D", {"particles": f"{j.id}:1"}, "sort subset 1 into 2D classes (job:k names subset k)")
+            add("Class2D", {"particles": f"{j.id}:1"}, "sort subset 1 into 2D classes (job:k names subset k)",
+                title="Class2D, subset 1")
     elif t in ("Extract", "Select") and not j.params.get("rejected_of") and "ParticleSets" in reg:
         out = out[:limit - 2]
         add("ParticleSets", {"particles": [str(j.id)]}, "join them with other particles, filter them by their values, "
@@ -1069,7 +1147,7 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         out = out[:limit - 1]               # (a last suggestion, always listed)
         add("ExportParticles", {"particles": j.id}, "these particles as RELION 5 files (tilt stacks), with the import "
             "commands" if t == "TomoRefine3D" else "these particles as RELION / cryoSPARC files, with the import commands")
-    return out[:limit]
+    return _menu(t, out[:limit])
 
 
 # ------------------------------------------------------------------------------------------------ map resolution

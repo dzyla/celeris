@@ -18,6 +18,7 @@ from celeris import abinitio as ab
 
 def test_late_rescue_constants():
     assert ab.LATE_RESCUE_RES == 12.0 and ab.LATE_RESCUE_SHIFT == 6.0
+    assert ab.LATE_RESCUE_STEP_SCALE == 1.25
     import inspect
     sig = inspect.signature(ab.refine_particles).parameters
     assert sig["late_rescue"].default == () and sig["late_rescue_frac"].default == 1.0
@@ -105,3 +106,27 @@ def test_late_rescue_runs_and_brings_back_poses():
     assert any("rescue (late, decided at" in str(m) for m in msgs), msgs
     before, after = _deg(A0[:bad], A[:bad]), _deg(A_[:bad].float(), A[:bad])
     assert float((after < 10).float().mean()) > float((before < 10).float().mean()) + 0.5, (before, after)
+
+
+def test_late_rescue_wide_search_takes_the_coarser_step(monkeypatch):
+    """The late rescue's wide search runs on LATE_RESCUE_STEP_SCALE x the global step (its candidates are polished and
+    decided again); the early rescues keep the global step."""
+    from test_noise_start import _Loaded, _simulate, _rotations
+    n, bad = 80, 12
+    x, ctf_p, optics, A, v, _ = _simulate(n=n, signal=1.0, noise=0.5)
+    A0 = A.clone()
+    A0[:bad] = _rotations(bad, seed=98)
+    steps, real = [], ab.global_search_multi
+
+    def spy(clf, idx, A_, t_, refs, half, res_a, step_deg, *a, **k):
+        steps.append((k.get("topk", 1), step_deg))
+        return real(clf, idx, A_, t_, refs, half, res_a, step_deg, *a, **k)
+    monkeypatch.setattr(ab, "global_step", lambda *a, **k: 9.0)
+    monkeypatch.setattr(ab, "global_search_multi", spy)
+    msgs = []
+    ab.refine_particles(_Loaded(x, ctf_p, optics), torch.arange(n), A0.clone(), torch.zeros(n, 2), [v], n_iter=3,
+                        res_start=15.0, step_start=3.0, step_min=1.5, sym="C1", rescue_frac=0.5, rescue_at=(2,),
+                        rescue_topk=4, late_rescue=(3,), late_rescue_frac=0.25, log=msgs.append)
+    assert any("rescue (late, decided at" in str(m) for m in msgs), msgs
+    wide = [s for k, s in steps if k > 1]
+    assert wide == [9.0, 9.0 * ab.LATE_RESCUE_STEP_SCALE], steps      # the early rescue's, then the late one's

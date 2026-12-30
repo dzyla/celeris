@@ -76,6 +76,31 @@ def _particle_a(project, j) -> float | None:
     return None
 
 
+COVER_CIRCLES = 0.4     # boxes covering more than this share of the job's median micrograph: circles of the particle
+
+
+def draw_auto(project: Project, j, raw: int, particle_a, box_a: float | None = None) -> dict:
+    """How the page draws the particles of EVERY micrograph of the job when the user leaves it on auto: {"mode":
+    "circles" (of the particle size) or "boxes" (as cut), "cover": the share of a micrograph its boxes cover, the
+    median over the job's extracted micrographs}. Circles when the boxes would hide the micrograph (cover >
+    COVER_CIRCLES) and the particle size is known. One answer per job - decided per micrograph, a crowded micrograph
+    showed circles and the next one squares. raw: the job's box in micrograph pixels (src_box_of); box_a (imported
+    particles, whose box is known in A): each micrograph's box from its OWN pixel size, so micrographs of several
+    pixel sizes give one answer whichever of them is shown. One catalog query, no table read."""
+    with project._db() as c:
+        rows = c.execute("SELECT c.n, m.nx, m.ny, m.apix FROM chunks c JOIN micrographs m ON m.movie_id = c.movie_id "
+                         "AND m.job_id = ? WHERE c.job_id = ? AND c.n > 0",
+                         (int(j.params.get("micrographs") or -1), j.id)).fetchall()
+    cover = []
+    for n, nx, ny, apix in rows:
+        side = int(round(float(box_a) / float(apix))) if box_a and apix else raw      # (the box as it is drawn)
+        if nx and ny:
+            cover.append(n * side * side / (nx * ny))
+    med = float(np.median(cover)) if cover else None
+    circles = med is not None and med > COVER_CIRCLES and bool(particle_a)
+    return dict(mode="circles" if circles else "boxes", cover=None if med is None else round(med, 3))
+
+
 def preview_bin(nx: int, ny: int, size: int = PREVIEW_SIZE) -> int:
     """micview._bin's factor: the preview's pixel = this many micrograph pixels."""
     return max(1, int(math.ceil(max(nx, ny) / size)))
@@ -110,7 +135,8 @@ def extracted(project: Project, job, stem: str, dropped: bool = False) -> dict:
     """One micrograph of an Extract job: {extracted (its chunk is in the catalog), n, xy (A, box centres), pick (A,
     the picks they were cut for: re-centred jobs only), dxy_a (A, shift from the pick), uid (strings: int64), score,
     defocus_a (per particle, when the table has it), raw_box (micrograph px), box (saved px), out_apix, apix (the
-    micrograph's), shape [ny, nx], preview_bin, recentred}. dropped: also the picks of this micrograph that were not
+    micrograph's), shape [ny, nx], preview_bin, recentred, draw_auto / cover_job (draw_auto: the job's one automatic
+    way of drawing, the same on every micrograph)}. dropped: also the picks of this micrograph that were not
     extracted, each with its reason - re-centred jobs: "duplicate" (within the de-duplication distance of a better
     particle) or "edge" (its aligned centre left the micrograph); other jobs: "not selected" (not in the job's
     Select) or "not extracted"."""
@@ -124,6 +150,7 @@ def extracted(project: Project, job, stem: str, dropped: bool = False) -> dict:
         raw = int(src_box_of(project, j))
     except (KeyError, ValueError, TypeError):
         raw = int(ch[1]) if ch else int(j.params.get("box") or 0)
+    raw_job = raw                                     # (raw below: the box on THIS micrograph)
     out = dict(job=j.name, stem=stem, movie_id=mid, extracted=ch is not None, n=0, xy=[], raw_box=raw,
                box=int(ch[1]) if ch else j.params.get("box"), out_apix=float(ch[2]) if ch else j.params.get("out_apix"),
                recentred=bool(j.params.get("recenter")), particle_a=_particle_a(project, j))
@@ -139,6 +166,9 @@ def extracted(project: Project, job, stem: str, dropped: bool = False) -> dict:
     else:                                             # imported particles on stand-in micrographs: no pixel grid
         apix = float(j.params.get("out_apix") or 0) * (int(j.params.get("box") or 1)) / max(raw, 1)
         out.update(apix=apix or None, shape=None, preview_bin=None)
+    imp = float(j.params.get("box_a_used") or 0) if j.params.get("imported") else 0.0
+    da = draw_auto(project, j, raw_job, out["particle_a"], imp or None)   # the job's, not this micrograph's: all alike
+    out.update(draw_auto=da["mode"], cover_job=da["cover"])
     if ch is None:                                    # not extracted (yet): nothing of it is read
         if dropped:
             out["dropped"] = []

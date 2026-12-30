@@ -133,6 +133,99 @@ def test_species_maps_hand_defocus_and_rerun(tmp_path):
     assert np.array_equal(wx.mirror_z(wx.mirror_z(v)), v)
 
 
+def test_strip_fit_defocus_with_a_z_offset_matches_the_relion_export(tmp_path):
+    """A series whose defocus is the image centre's (ctf_at image_centre: a strip fit) in a tomogram with a z offset:
+    Warp's per-tilt defocus is the tomogram centre's, U + ctf_origin_offset(the series' own shifts) + hand x A[2,2] x
+    z0 - the value the RELION 5 export writes. The shifts moved to z0 were passed (up to 158 A off at 54 deg here)."""
+    from celeris.star import read_star
+    from celeris.tomo_io import ctf_origin_offset, write_relion_tilt_series
+    from celeris.tomo_pick import relion_tomograms
+    P, pk, ts, X, M = _project(tmp_path)
+    ser = ts.series[0]
+    ser["hand"], ser["ctf"], ser["ctf_at"] = -1, True, "image_centre"
+    T = len(ts.tilts["ts"])
+    for c, v in (("defocus_u", 30000.0), ("defocus_v", 29000.0), ("defocus_angle", 10.0), ("ctf_fit_res_a", 8.0)):
+        ts.set_column(c, np.full(T, v))
+    ts.save(pk)
+    j = tomojobs.new_job(P, "TomoExportWarp", dict(picks=pk.id), {})
+    tomojobs.tomo_registry()["TomoExportWarp"].run(P, j)
+    al = te.read_warp(os.path.join(P.job(j).path, "warp", "warp_tiltseries", "TS_8.xml"))
+    r, A, s = ts.geometry(0, enabled_only=False)
+    en = np.asarray(ts.tilts["enabled"])[r].astype(bool)
+    want = 30000.0 + ctf_origin_offset(ser, A, s) + -1.0 * A[:, 2, 2] * 140.0
+    assert np.abs(ctf_origin_offset(ser, A, s)[en]).max() > 20.0             # (the case has an offset to carry)
+    assert np.allclose(al.defocus[en, 0], want[en], atol=0.5)
+    folder = str(tmp_path / "rel")
+    write_relion_tilt_series(P, ts, folder, tomograms=relion_tomograms(ts, P), angles="as_read")
+    d = next(iter(read_star(os.path.join(folder, "tilt_series", "TS_8.star")).values()))
+    assert np.allclose(d["rlnDefocusU"].to_numpy(float), al.defocus[en, 0], atol=0.5)
+
+
+def test_the_ctf_position_override_reaches_the_relion_export(tmp_path, monkeypatch):
+    """CELERIS_TOMO_CTF_AT=image_centre on a series recorded without ctf_at (evaluations): the engine and the Warp
+    export carry the defocus to the tomogram centre; the RELION 5 export asked the record alone and wrote it as is."""
+    from celeris.star import read_star
+    from celeris.tomo_io import ctf_origin_offset, write_relion_tilt_series
+    from celeris.tomo_pick import relion_tomograms
+    P, pk, ts, X, M = _project(tmp_path)
+    ser = ts.series[0]
+    ser["hand"], ser["ctf"] = -1, True
+    ser.pop("ctf_at", None)
+    T = len(ts.tilts["ts"])
+    for c, v in (("defocus_u", 30000.0), ("defocus_v", 29000.0), ("defocus_angle", 10.0), ("ctf_fit_res_a", 8.0)):
+        ts.set_column(c, np.full(T, v))
+    r, A, s = ts.geometry(0, enabled_only=False)
+    en = np.asarray(ts.tilts["enabled"])[r].astype(bool)
+
+    def star_u(name):
+        folder = str(tmp_path / name)
+        write_relion_tilt_series(P, ts, folder, tomograms=relion_tomograms(ts, P), angles="as_read")
+        d = next(iter(read_star(os.path.join(folder, "tilt_series", "TS_8.star")).values()))
+        return d["rlnDefocusU"].to_numpy(float)
+    monkeypatch.delenv("CELERIS_TOMO_CTF_AT", raising=False)          # (the baseline: the record alone)
+    plain = star_u("plain")
+    monkeypatch.setenv("CELERIS_TOMO_CTF_AT", "image_centre")
+    d0 = ctf_origin_offset(ser, A, s)[en]
+    assert np.abs(d0).max() > 20.0
+    assert np.allclose(star_u("over") - plain, d0, atol=0.5)
+
+
+def test_every_file_of_the_export_is_written_whole(tmp_path, monkeypatch):
+    """Each regular file of warp/ (settings, manifest, tilt-series XML, tomostar, particles, the stack's slices, the
+    species maps) arrives by a rename of a finished temporary file, so Warp or a reader during an export never opens
+    one being written; no temporary file is left."""
+    import json
+
+    import mrcfile
+
+    from celeris import pathmap
+    from celeris import warp_export as wx
+    P, pk, ts, X, M = _project(tmp_path)
+    os.makedirs(os.path.join(P.job(pk).path, "maps"), exist_ok=True)
+    for nm in ("j002_half1_unfil.mrc", "j002_half2_unfil.mrc"):
+        with mrcfile.new(os.path.join(P.job(pk).path, "maps", nm)) as m:
+            m.set_data(np.zeros((8, 8, 8), np.float32))
+            m.voxel_size = 4.0
+    renamed, real = set(), pathmap.replace
+
+    def replace(src, dst):
+        assert os.path.getsize(src) > 0
+        renamed.add(os.path.abspath(dst))
+        real(src, dst)
+    monkeypatch.setattr(pathmap, "replace", replace)
+    j = tomojobs.new_job(P, "TomoExportWarp", dict(picks=pk.id), {})
+    tomojobs.tomo_registry()["TomoExportWarp"].run(P, j)
+    out = os.path.join(P.job(j).path, "warp")
+    with open(os.path.join(out, wx.MANIFEST), encoding="utf-8") as fh:
+        files = json.load(fh) + [wx.MANIFEST]
+    regular = [os.path.join(out, f) for f in files if not os.path.islink(os.path.join(out, f))]
+    assert len(regular) >= 6 and any(f.endswith(".xml") for f in regular) and any(f.endswith(".settings") for f in regular)
+    assert any(f.endswith(".mrc") for f in regular)
+    missing = [os.path.relpath(f, out) for f in regular if os.path.abspath(f) not in renamed]
+    assert not missing, missing
+    assert not [f for _, _, fs in os.walk(out) for f in fs if ".tmp" in f]
+
+
 def test_mirror_z_keeps_the_centre_voxel_of_odd_and_even_boxes():
     """The z mirror is about the centre voxel n // 2: a plane one voxel above it lands one voxel below it, for an
     even box and for an odd one (an odd crop is a supported box; the roll that an even box needs moved an odd one a

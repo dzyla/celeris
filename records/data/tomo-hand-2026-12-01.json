@@ -1,0 +1,811 @@
+{
+  "record": "tomo-hand",
+  "date": "2026-12-01",
+  "finding": "The defocus-gradient vote (TomoMotionCtf, imported stacks, hand -1) gives the wrong hand on 5 of 13 TomoAlign bench series (case_07, case_08, case_12, case_13, case_15), set by the data set (one data set: 4 of its 5 series, the fifth kept the nominal axis only because its gradient was weak; another: 1 of 1); the gradient is strong there (z -8 to -23 at the nominal axis), so no threshold fixes it: those stacks need TomoImport hand +1 (equivalently, they are stored mirrored). Not a sign convention tied to the axis angle (right final axes 84.7, 175, 177, -96, -100), not the camera (a Falcon 4i data set turned and right: its deposited tomogram is the mirror).",
+  "hand_check": {
+    "rule": "TomoPick hand_check: the reference's mirror searched too; 100 best sites of each, paired best score within half a diameter, t >= 3 mirror, <= -3 reference",
+    "evidence": "development only: HAND_T 3 and HAND_TOP 100 were set on this bench; no held-out series. The truth: 16 tomograms from template vs mirror best F1 against the annotations (the same templates), 4 from STA reference vs mirror, 6 from the data set's decisive series",
+    "tomograms": 26,
+    "right": 23,
+    "wrong": 0,
+    "unclear": 3,
+    "unclear_cases": "case_04 auto (misaligned: template F1 0.319), case_12 auto (t 2.54, 180 annotations), case_14 deposited (t -2.36, 77 annotations)",
+    "seconds_per_tomogram": "the mirror search at 20 A: 1.8-7.1 on an RTX PRO 6000 (second run); 4.5-21 on RTX PRO 4000s (first run)",
+    "first_run": "the mirror was a plain array flip, a voxel off the box centre: the same 23 / 0 / 3 (t per tomogram in hand_check_first_run); on planted particles of a reference with a mirror plane that flip read t -1.9 to -3.2 (a false call), the centred mirror |t| <= 1.3 (the planted-particle GPU test of hand_check)"
+  },
+  "protocol": {
+    "what": "sirt_like 30 tomograms at 10 A of the deposited alignment and of TomoAlign auto on the same tilt images (the TomoAlign bench layout); template matching at 20 A with EMD-3228 (EMD-11650 for case_04, case_09) and its z mirror (second run: the mirror through the box centre, the rotation centre: mirror_reference); best F1 against the annotations (140 A, one-to-one); hand_check by the picker template_hand",
+    "scripts": [
+      "scripts/tomo_align_bench.py (layout)",
+      "scripts/tomo_pick_weighting.py (--pickers template_hand)"
+    ]
+  },
+  "cases": {
+    "case_01": {
+      "camera": "K2",
+      "nominal_axis_deg": 84.7,
+      "final_axis_deg": 84.7,
+      "gradient_z_at_nominal": 25.9,
+      "gradient_turned_axis": false,
+      "truth": {
+        "deposited": "reference",
+        "auto": "reference",
+        "source": "template vs mirror best F1 (|z| >= 2)"
+      },
+      "gradient_vote_right": true,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.604,
+          "mirror": 0.5643,
+          "z": 2.3,
+          "n": 834
+        },
+        "auto": {
+          "reference": 0.6206,
+          "mirror": 0.5631,
+          "z": 3.4,
+          "n": 838
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -5.84,
+          "sites": 153,
+          "mirror_higher": 0.379,
+          "mean_difference": -0.02771,
+          "reference_top": 0.62451,
+          "mirror_top": 0.6026,
+          "seconds": 6.8
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -7.21,
+          "sites": 156,
+          "mirror_higher": 0.385,
+          "mean_difference": -0.03402,
+          "reference_top": 0.6349,
+          "mirror_top": 0.60514,
+          "seconds": 6.9
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -6.61
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -6.52
+        }
+      }
+    },
+    "case_02": {
+      "camera": "K2",
+      "nominal_axis_deg": 84.7,
+      "final_axis_deg": 84.7,
+      "gradient_z_at_nominal": 11.9,
+      "gradient_turned_axis": false,
+      "truth": {
+        "deposited": "reference",
+        "auto": "reference",
+        "source": "template vs mirror best F1 (|z| >= 2)"
+      },
+      "gradient_vote_right": true,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.8403,
+          "mirror": 0.7912,
+          "z": 7.0,
+          "n": 3382
+        },
+        "auto": {
+          "reference": 0.846,
+          "mirror": 0.7966,
+          "z": 7.1,
+          "n": 3376
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -21.78,
+          "sites": 186,
+          "mirror_higher": 0.059,
+          "mean_difference": -0.09667,
+          "reference_top": 0.68558,
+          "mirror_top": 0.58099,
+          "seconds": 6.9
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -20.95,
+          "sites": 180,
+          "mirror_higher": 0.072,
+          "mean_difference": -0.09732,
+          "reference_top": 0.68801,
+          "mirror_top": 0.58228,
+          "seconds": 7.0
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -21.12
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -20.92
+        }
+      }
+    },
+    "case_04": {
+      "camera": "K2",
+      "nominal_axis_deg": 175.0,
+      "final_axis_deg": 175.0,
+      "gradient_z_at_nominal": 18.9,
+      "gradient_turned_axis": false,
+      "truth": {
+        "deposited": "reference",
+        "auto": "reference",
+        "source": "template vs mirror best F1 (|z| >= 2)"
+      },
+      "gradient_vote_right": true,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.7347,
+          "mirror": 0.5181,
+          "z": 19.9,
+          "n": 2108
+        },
+        "auto": {
+          "reference": 0.3191,
+          "mirror": 0.3062,
+          "z": 1.2,
+          "n": 1940
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -14.27,
+          "sites": 174,
+          "mirror_higher": 0.167,
+          "mean_difference": -0.07314,
+          "reference_top": 0.63829,
+          "mirror_top": 0.55918,
+          "seconds": 7.0
+        },
+        "auto": {
+          "verdict": "unclear",
+          "t": -2.03,
+          "sites": 177,
+          "mirror_higher": 0.446,
+          "mean_difference": -0.0092,
+          "reference_top": 0.534,
+          "mirror_top": 0.52174,
+          "seconds": 7.1
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -11.93
+        },
+        "auto": {
+          "verdict": "unclear",
+          "t": -2.25
+        }
+      }
+    },
+    "case_05": {
+      "camera": "K3",
+      "nominal_axis_deg": 177.0,
+      "final_axis_deg": 177.0,
+      "gradient_z_at_nominal": 9.7,
+      "gradient_turned_axis": false,
+      "truth": {
+        "deposited": "reference",
+        "auto": "reference",
+        "source": "template vs mirror best F1 (|z| >= 2)"
+      },
+      "gradient_vote_right": true,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.7165,
+          "mirror": 0.5637,
+          "z": 6.4,
+          "n": 438
+        },
+        "auto": {
+          "reference": 0.732,
+          "mirror": 0.5803,
+          "z": 6.4,
+          "n": 437
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -17.82,
+          "sites": 156,
+          "mirror_higher": 0.071,
+          "mean_difference": -0.10098,
+          "reference_top": 0.60524,
+          "mirror_top": 0.49212,
+          "seconds": 5.2
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -23.34,
+          "sites": 159,
+          "mirror_higher": 0.038,
+          "mean_difference": -0.11647,
+          "reference_top": 0.61945,
+          "mirror_top": 0.4913,
+          "seconds": 5.2
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -20.52
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -21.17
+        }
+      }
+    },
+    "case_07": {
+      "camera": "Falcon 4i",
+      "nominal_axis_deg": -84.2,
+      "final_axis_deg": 95.8,
+      "gradient_z_at_nominal": -8.2,
+      "gradient_turned_axis": true,
+      "truth": {
+        "deposited": "reference",
+        "auto": "mirror",
+        "source": "template vs mirror best F1 (|z| >= 2)"
+      },
+      "gradient_vote_right": false,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.6175,
+          "mirror": 0.5577,
+          "z": 3.2,
+          "n": 727
+        },
+        "auto": {
+          "reference": 0.5645,
+          "mirror": 0.6117,
+          "z": -2.6,
+          "n": 727
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -22.09,
+          "sites": 175,
+          "mirror_higher": 0.051,
+          "mean_difference": -0.08647,
+          "reference_top": 0.59013,
+          "mirror_top": 0.49609,
+          "seconds": 2.9
+        },
+        "auto": {
+          "verdict": "mirror",
+          "t": 20.11,
+          "sites": 174,
+          "mirror_higher": 0.937,
+          "mean_difference": 0.08441,
+          "reference_top": 0.50059,
+          "mirror_top": 0.59249,
+          "seconds": 2.9
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -18.44
+        },
+        "auto": {
+          "verdict": "mirror",
+          "t": 17.99
+        }
+      }
+    },
+    "case_08": {
+      "camera": "Falcon 4",
+      "nominal_axis_deg": -85.0,
+      "final_axis_deg": 95.0,
+      "gradient_z_at_nominal": -13.1,
+      "gradient_turned_axis": true,
+      "truth": {
+        "deposited": "reference",
+        "auto": "mirror",
+        "source": "template vs mirror best F1 (|z| >= 2)"
+      },
+      "gradient_vote_right": false,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.7065,
+          "mirror": 0.6258,
+          "z": 3.5,
+          "n": 451
+        },
+        "auto": {
+          "reference": 0.5919,
+          "mirror": 0.685,
+          "z": -3.9,
+          "n": 420
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -22.15,
+          "sites": 161,
+          "mirror_higher": 0.056,
+          "mean_difference": -0.08965,
+          "reference_top": 0.61314,
+          "mirror_top": 0.51922,
+          "seconds": 2.9
+        },
+        "auto": {
+          "verdict": "mirror",
+          "t": 21.43,
+          "sites": 159,
+          "mirror_higher": 0.931,
+          "mean_difference": 0.08328,
+          "reference_top": 0.51424,
+          "mirror_top": 0.60491,
+          "seconds": 2.9
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -21.81
+        },
+        "auto": {
+          "verdict": "mirror",
+          "t": 19.54
+        }
+      }
+    },
+    "case_09": {
+      "camera": "Falcon 4i",
+      "nominal_axis_deg": 80.0,
+      "final_axis_deg": -100.0,
+      "gradient_z_at_nominal": -61.9,
+      "gradient_turned_axis": true,
+      "truth": {
+        "deposited": "mirror",
+        "auto": "reference",
+        "source": "STA reference vs mirror (tomo-align-bench-2026-11-28)"
+      },
+      "gradient_vote_right": true,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.2424,
+          "mirror": 0.2816,
+          "z": -1.5,
+          "n": 286
+        },
+        "auto": {
+          "reference": 0.2968,
+          "mirror": 0.2828,
+          "z": 0.5,
+          "n": 285
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "mirror",
+          "t": 12.41,
+          "sites": 154,
+          "mirror_higher": 0.864,
+          "mean_difference": 0.06379,
+          "reference_top": 0.60128,
+          "mirror_top": 0.67279,
+          "seconds": 1.8
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -12.77,
+          "sites": 152,
+          "mirror_higher": 0.145,
+          "mean_difference": -0.05956,
+          "reference_top": 0.6627,
+          "mirror_top": 0.59744,
+          "seconds": 1.8
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "mirror",
+          "t": 10.73
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -11.59
+        }
+      }
+    },
+    "case_10": {
+      "camera": "Falcon 4i",
+      "nominal_axis_deg": -96.0,
+      "final_axis_deg": -96.0,
+      "gradient_z_at_nominal": 4.7,
+      "gradient_turned_axis": false,
+      "truth": {
+        "deposited": "reference",
+        "auto": "reference",
+        "source": "STA reference vs mirror (tomo-align-bench-2026-11-28)"
+      },
+      "gradient_vote_right": true,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.7337,
+          "mirror": 0.6667,
+          "z": 1.2,
+          "n": 72
+        },
+        "auto": {
+          "reference": 0.7381,
+          "mirror": 0.6429,
+          "z": 1.7,
+          "n": 72
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -10.1,
+          "sites": 122,
+          "mirror_higher": 0.197,
+          "mean_difference": -0.06091,
+          "reference_top": 0.59342,
+          "mirror_top": 0.52324,
+          "seconds": 1.8
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -13.14,
+          "sites": 119,
+          "mirror_higher": 0.134,
+          "mean_difference": -0.07459,
+          "reference_top": 0.60876,
+          "mirror_top": 0.52574,
+          "seconds": 1.8
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -12.3
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -11.49
+        }
+      }
+    },
+    "case_11": {
+      "camera": "K2",
+      "nominal_axis_deg": 84.7,
+      "final_axis_deg": 84.7,
+      "gradient_z_at_nominal": 37.6,
+      "gradient_turned_axis": false,
+      "truth": {
+        "deposited": "reference",
+        "auto": "reference",
+        "source": "template vs mirror best F1 (|z| >= 2)"
+      },
+      "gradient_vote_right": true,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.7069,
+          "mirror": 0.6404,
+          "z": 5.6,
+          "n": 1641
+        },
+        "auto": {
+          "reference": 0.7065,
+          "mirror": 0.6452,
+          "z": 5.2,
+          "n": 1673
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -12.76,
+          "sites": 163,
+          "mirror_higher": 0.184,
+          "mean_difference": -0.05887,
+          "reference_top": 0.62554,
+          "mirror_top": 0.55932,
+          "seconds": 6.9
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -9.63,
+          "sites": 175,
+          "mirror_higher": 0.251,
+          "mean_difference": -0.04809,
+          "reference_top": 0.61546,
+          "mirror_top": 0.55633,
+          "seconds": 6.9
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -13.17
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -11.6
+        }
+      }
+    },
+    "case_12": {
+      "camera": "Falcon 4i",
+      "nominal_axis_deg": -84.2,
+      "final_axis_deg": 95.8,
+      "gradient_z_at_nominal": -9.4,
+      "gradient_turned_axis": true,
+      "truth": {
+        "deposited": "reference",
+        "auto": "mirror",
+        "source": "data set: the decisive series of the same data set"
+      },
+      "gradient_vote_right": false,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.4042,
+          "mirror": 0.3661,
+          "z": 1.0,
+          "n": 180
+        },
+        "auto": {
+          "reference": 0.3298,
+          "mirror": 0.3423,
+          "z": -0.4,
+          "n": 180
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -3.52,
+          "sites": 149,
+          "mirror_higher": 0.403,
+          "mean_difference": -0.01297,
+          "reference_top": 0.46979,
+          "mirror_top": 0.45306,
+          "seconds": 2.8
+        },
+        "auto": {
+          "verdict": "unclear",
+          "t": 2.54,
+          "sites": 153,
+          "mirror_higher": 0.588,
+          "mean_difference": 0.0102,
+          "reference_top": 0.46892,
+          "mirror_top": 0.48443,
+          "seconds": 2.8
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -4.1
+        },
+        "auto": {
+          "verdict": "unclear",
+          "t": 2.98
+        }
+      }
+    },
+    "case_13": {
+      "camera": "Falcon 4i",
+      "nominal_axis_deg": -84.2,
+      "final_axis_deg": 95.8,
+      "gradient_z_at_nominal": -8.8,
+      "gradient_turned_axis": true,
+      "truth": {
+        "deposited": "reference",
+        "auto": "mirror",
+        "source": "template vs mirror best F1 (|z| >= 2)"
+      },
+      "gradient_vote_right": false,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.5604,
+          "mirror": 0.4678,
+          "z": 3.8,
+          "n": 424
+        },
+        "auto": {
+          "reference": 0.4476,
+          "mirror": 0.51,
+          "z": -2.6,
+          "n": 424
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -11.46,
+          "sites": 161,
+          "mirror_higher": 0.193,
+          "mean_difference": -0.04709,
+          "reference_top": 0.52317,
+          "mirror_top": 0.4688,
+          "seconds": 2.9
+        },
+        "auto": {
+          "verdict": "mirror",
+          "t": 9.2,
+          "sites": 171,
+          "mirror_higher": 0.731,
+          "mean_difference": 0.04055,
+          "reference_top": 0.46219,
+          "mirror_top": 0.51216,
+          "seconds": 2.9
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -9.59
+        },
+        "auto": {
+          "verdict": "mirror",
+          "t": 8.78
+        }
+      }
+    },
+    "case_14": {
+      "camera": "Falcon 4i",
+      "nominal_axis_deg": -84.2,
+      "final_axis_deg": -84.2,
+      "gradient_z_at_nominal": -2.6,
+      "gradient_turned_axis": false,
+      "truth": {
+        "deposited": "reference",
+        "auto": "reference",
+        "source": "data set: the decisive series of the same data set"
+      },
+      "gradient_vote_right": true,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.3407,
+          "mirror": 0.2988,
+          "z": 0.8,
+          "n": 77
+        },
+        "auto": {
+          "reference": 0.3503,
+          "mirror": 0.32,
+          "z": 0.5,
+          "n": 71
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "unclear",
+          "t": -2.36,
+          "sites": 139,
+          "mirror_higher": 0.439,
+          "mean_difference": -0.00764,
+          "reference_top": 0.51976,
+          "mirror_top": 0.5085,
+          "seconds": 2.8
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -4.28,
+          "sites": 135,
+          "mirror_higher": 0.385,
+          "mean_difference": -0.01603,
+          "reference_top": 0.5283,
+          "mirror_top": 0.51179,
+          "seconds": 2.8
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "unclear",
+          "t": -1.42
+        },
+        "auto": {
+          "verdict": "reference",
+          "t": -3.82
+        }
+      }
+    },
+    "case_15": {
+      "camera": "Falcon 4i",
+      "nominal_axis_deg": -84.2,
+      "final_axis_deg": 95.8,
+      "gradient_z_at_nominal": -22.5,
+      "gradient_turned_axis": true,
+      "truth": {
+        "deposited": "reference",
+        "auto": "mirror",
+        "source": "data set: the decisive series of the same data set"
+      },
+      "gradient_vote_right": false,
+      "template_f1": {
+        "deposited": {
+          "reference": 0.5845,
+          "mirror": 0.5149,
+          "z": 1.9,
+          "n": 195
+        },
+        "auto": {
+          "reference": 0.5079,
+          "mirror": 0.5793,
+          "z": -2.0,
+          "n": 195
+        }
+      },
+      "hand_check": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -11.68,
+          "sites": 153,
+          "mirror_higher": 0.157,
+          "mean_difference": -0.05242,
+          "reference_top": 0.53096,
+          "mirror_top": 0.46959,
+          "seconds": 2.9
+        },
+        "auto": {
+          "verdict": "mirror",
+          "t": 10.0,
+          "sites": 150,
+          "mirror_higher": 0.847,
+          "mean_difference": 0.05435,
+          "reference_top": 0.47401,
+          "mirror_top": 0.54137,
+          "seconds": 2.9
+        }
+      },
+      "hand_check_first_run": {
+        "deposited": {
+          "verdict": "reference",
+          "t": -10.6
+        },
+        "auto": {
+          "verdict": "mirror",
+          "t": 10.54
+        }
+      }
+    }
+  },
+  "override_test": {
+    "case": "case_07",
+    "what": "TomoImport hand +1 -> TomoMotionCtf (bin 2) -> TomoAlign auto -> TomoReconstruct (defaults: sirt_like 30, 10 A) -> TomoPick template (hand_check default on)",
+    "tomomotionctf": {
+      "axis": "as the mdoc (-84.2 deg)",
+      "hand_z": 7.58,
+      "warnings": []
+    },
+    "hand_check": {
+      "verdict": "reference",
+      "t": -18.64,
+      "sites": 176,
+      "seconds": 7.3
+    },
+    "with_hand_minus1": {
+      "axis": "the mdoc's + 180 deg (95.8)",
+      "hand_check_auto_arm": "mirror, t 17.99"
+    }
+  }
+}

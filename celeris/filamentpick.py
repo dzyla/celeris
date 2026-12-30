@@ -30,14 +30,14 @@ import math
 import os
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
 from . import pathmap
 from . import filament as fl
 from .jobspec import params_of, settings_of
-from .project import Job, Project, logged
+from .project import SET_JOBS, Job, Project, logged
 
 TRACE_TYPES = ("Pick", "FilamentNet", "FilamentPick", "ReviewPicks")     # inputs with filament segments
 INHERIT = ("micrographs", "dark", "curate")
@@ -50,6 +50,9 @@ class FilamentPickSettings:
                                         # of helical rises); 0: the traces job's, or half the width
     threshold: float | None = None      # the traces' filaments kept from this score on (each micrograph's own can be
                                         # set on the page); empty: the traces job's own picks
+    curate: int = 0                     # a micrograph set job (SET_JOBS): only its micrographs are shown and
+                                        # picked, and an Extract of this job reads only those (set by choosing that job
+                                        # as the micrographs input); 0: the traces job's, else every micrograph
 
 
 UI = dict(
@@ -60,7 +63,9 @@ UI = dict(
     needs="Motion-corrected micrographs; optionally a job with traced filaments to start from.",
     typical="To pick a few filaments for training learned filament picking, to clean up automatic traces, or to pick "
             "a dataset with few filaments by hand. Then extract from this job.",
-    inputs={"micrographs": dict(label="Micrographs", help="The motion-corrected, CTF-fitted micrographs."),
+    inputs={"micrographs": dict(label="Micrographs", help="The motion-corrected, CTF-fitted micrographs: all of a "
+                                "Motion & CTF job, those a Curate job kept, the starred ones or a Best micrographs "
+                                "set. An Extract of this job then reads only those."),
             "traces": dict(label="Start from traced filaments", help="Optional: a job with filaments already traced "
                                                                     "(Pick in filament mode, learned filament picking, "
                                                                     "or another hand-picking job).")},
@@ -70,6 +75,10 @@ UI = dict(
         "filament_step_a": dict(label="Distance between segments (Å)", help="How far apart the boxes are along each "
                                 "filament, usually a whole number of helical rises. 0: that of the traced filaments' "
                                 "job, or half the width.", level="basic", section=""),
+        "curate": dict(label="Only these micrographs", help="A micrograph set (Curate, Starred, Best micrographs or "
+                       "Micrograph subset): only its micrographs are shown and picked, and an Extract of this job "
+                       "reads only those. Set by choosing that job as the micrographs. 0: the traced filaments' job's, else all.", level="advanced",
+                       section="Micrographs", job_types=SET_JOBS),
         "threshold": dict(label="Starting score threshold", help="Keep traced filaments scoring at least this when "
                           "you start. Empty: the traced job's own picks. You can change it on the page.",
                           level="basic", section=""),
@@ -102,16 +111,21 @@ def filamentpick_job(project: Project, micrographs=None, traces=None, s: Filamen
             raise ValueError("Pick filaments by hand needs micrographs (or a job with traced filaments)")
         micrographs = tj.params["micrographs"]
     mj = project.job(micrographs)
-    if mj.type == "Curate":
+    if mj.type in SET_JOBS:                                   # a micrograph set (jobinputs.apply stores these as
+        s = replace(s, curate=mj.id)                          # curate already): its micrographs only
         mj = project.job(mj.params["micrographs"])
     w, st = _width_step(project, s, tj)
     params = dict(params_of(s), filament_width_a=w, filament_step_a=st, diameter_a=w, micrographs=mj.id,
                   traces=tj.id if tj is not None else 0, dark=bool(tj.params.get("dark", True)) if tj else True)
-    if tj is not None and tj.params.get("curate"):
+    if not s.curate and tj is not None and tj.params.get("curate"):
         params["curate"] = tj.params["curate"]
-    j = project.new_job("FilamentPick", params, [mj] + ([tj] if tj is not None else []),
+    cj = project.job(params["curate"]) if params.get("curate") else None
+    if cj is not None and int(cj.params.get("micrographs") or -1) != mj.id:     # (a set of another job's micrographs
+        refuse(f"curate {cj.name} is a set of other micrographs than {mj.name}: give a set of {mj.name}'s "  # keeps
+               f"micrographs, or leave curate empty")                                                     # none)
+    j = project.new_job("FilamentPick", params, [mj] + ([tj] if tj is not None else []) + ([cj] if cj is not None else []),
                         label or (f"of{tj.id:03d}" if tj is not None else "hand"))
-    if mj.status == "finished" and (tj is None or tj.status == "finished"):
+    if mj.status == "finished" and all(x is None or x.status == "finished" for x in (tj, cj)):
         project.set_status(j, "waiting", dict(waiting="draw the filaments on the micrographs"))
     return project.job(j.id)
 

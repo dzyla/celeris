@@ -1,0 +1,4309 @@
+{
+ "record": "variability-jobs (0.4.4 run)",
+ "description": "Campaign row 93: Modes3D (covariance) on simulated scenes, the metadata check of modes on simulated sets and with shuffled metadata, StatePathway on three simulated states, ModelMorph on maps along a simulated hinge and through particles (the last also in modelmorph-path-044)",
+ "code": {
+  "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+  "release": "0.4.4",
+  "scripts": "covmodes_eval.py, modecheck_eval.py, statepath_eval.py, modelmorph_eval.py (commands in the campaign bundle TBC-tomo3d het, row93.sh)"
+ },
+ "hardware": "one NVIDIA RTX A5000 (24 GB) of a cluster node shared with other jobs; PyTorch 2.12.0 (CUDA 13.0 build); one run",
+ "lsf_job": 96960,
+ "steps": {
+  "covmodes_small": {
+   "rc": 0,
+   "seconds": 67
+  },
+  "covmodes_easy": {
+   "rc": 0,
+   "seconds": 49
+  },
+  "covmodes_hard": {
+   "rc": 0,
+   "seconds": 163
+  },
+  "modecheck_syn": {
+   "rc": 0,
+   "seconds": 154
+  },
+  "modecheck_syn_b5000": {
+   "rc": 0,
+   "seconds": 69
+  },
+  "modecheck_null": {
+   "rc": 0,
+   "seconds": 1737
+  },
+  "statepath": {
+   "rc": 0,
+   "seconds": 99
+  },
+  "modelmorph_maps": {
+   "rc": 0,
+   "seconds": 1431
+  },
+  "modelmorph_chain": {
+   "rc": 0,
+   "seconds": 1003
+  }
+ },
+ "covmodes_small": {
+  "settings": {
+   "scenes": "cont,states,noise,c5",
+   "methods": "covariance",
+   "modes": 3,
+   "filter": 12.0,
+   "iters": "12",
+   "n": 20000,
+   "snr": 0.1,
+   "box": 64,
+   "halves": false,
+   "cov": "",
+   "tag": ""
+  },
+  "cont/covariance": {
+   "seconds": 20.7,
+   "peak_gb": 1.46,
+   "sd_rel": [
+    0.2215,
+    0.1132,
+    0.0585
+   ],
+   "z_sd": [
+    1.022,
+    0.983,
+    0.813
+   ],
+   "steps": 20,
+   "r_z1_u": 0.9817,
+   "r_z2_u2": 0.9407,
+   "loglik_train": 4672.53,
+   "loglik_heldout": 4643.8,
+   "half_cc": [
+    0.9636,
+    0.8598,
+    0.0094
+   ],
+   "var_captured": 0.9525,
+   "truth_overlap": 0.7879,
+   "sd_rel_truth": [
+    0.23,
+    0.116,
+    0.0432
+   ]
+  },
+  "states/covariance": {
+   "seconds": 1.7,
+   "peak_gb": 1.51,
+   "sd_rel": [
+    0.3053,
+    0.0511,
+    0.0505
+   ],
+   "z_sd": [
+    0.993,
+    0.653,
+    0.668
+   ],
+   "steps": 10,
+   "mixture_acc": 1.0,
+   "loglik_train": 4673.46,
+   "loglik_heldout": 4648.19,
+   "half_cc": [
+    0.9817,
+    0.3023,
+    0.3026
+   ],
+   "var_captured": 0.9868,
+   "truth_overlap": 0.4934,
+   "sd_rel_truth": [
+    0.3212,
+    0.0
+   ]
+  },
+  "noise/covariance": {
+   "seconds": 1.0,
+   "peak_gb": 1.55,
+   "sd_rel": [
+    0.0373,
+    0.0372,
+    0.0371
+   ],
+   "z_sd": [
+    0.809,
+    0.81,
+    0.812
+   ],
+   "steps": 4,
+   "loglik_train": 4677.47,
+   "loglik_heldout": 4652.53,
+   "half_cc": [
+    0.0277,
+    0.0237,
+    0.0094
+   ]
+  },
+  "c5/covariance": {
+   "seconds": 5.5,
+   "peak_gb": 1.47,
+   "sd_rel": [
+    0.2541,
+    0.1343,
+    0.0475
+   ],
+   "z_sd": [
+    1.015,
+    0.99,
+    0.912
+   ],
+   "steps": 22,
+   "r_z1_u": 0.9819,
+   "r_z2_u2": 0.9678
+  }
+ },
+ "covmodes_easy": {
+  "settings": {
+   "scenes": "easy",
+   "methods": "covariance",
+   "modes": 3,
+   "filter": 10.0,
+   "iters": "12",
+   "n": 20000,
+   "snr": 0.1,
+   "box": 64,
+   "halves": true,
+   "cov": "",
+   "tag": ""
+  },
+  "easy_n20000_snr0.1_K3/covariance": {
+   "ari": 0.9666,
+   "purity": 0.989,
+   "knn_state_acc": 0.9884,
+   "motion_r2": 0.8494,
+   "map_cc_mean": 0.9898,
+   "map_dcc_mean": 0.9348,
+   "map_fsc05_mean_a": 19.69,
+   "var_captured": 0.8966,
+   "truth_overlap": 0.7685,
+   "sd_rel_truth": [
+    0.2489,
+    0.1426,
+    0.061
+   ],
+   "seconds": 12.7,
+   "peak_gb": 2.59,
+   "steps": 16,
+   "sd_rel": [
+    0.2309,
+    0.141,
+    0.0836
+   ],
+   "loglik_train": 4792.43,
+   "loglik_heldout": 4784.57,
+   "half_cc": [
+    0.9446,
+    0.8304,
+    0.1152
+   ]
+  }
+ },
+ "covmodes_hard": {
+  "settings": {
+   "scenes": "hard",
+   "methods": "covariance",
+   "modes": 8,
+   "filter": 10.0,
+   "iters": "12",
+   "n": 50000,
+   "snr": 0.05,
+   "box": 64,
+   "halves": true,
+   "cov": "",
+   "tag": ""
+  },
+  "hard_n50000_snr0.05_K8/covariance": {
+   "ari": 0.282,
+   "purity": 0.4483,
+   "knn_state_acc": 0.9572,
+   "motion_r2": 0.9383,
+   "map_cc_mean": 0.9833,
+   "map_dcc_mean": 0.942,
+   "map_fsc05_mean_a": 19.69,
+   "var_captured": 0.8951,
+   "truth_overlap": 0.7308,
+   "sd_rel_truth": [
+    0.2352,
+    0.2202,
+    0.2084,
+    0.1642,
+    0.1139,
+    0.1037,
+    0.0689,
+    0.0419
+   ],
+   "seconds": 43.3,
+   "peak_gb": 4.05,
+   "steps": 16,
+   "sd_rel": [
+    0.2148,
+    0.2126,
+    0.196,
+    0.1536,
+    0.1205,
+    0.109,
+    0.0866,
+    0.0822
+   ],
+   "loglik_train": 3930.12,
+   "loglik_heldout": 3924.69,
+   "half_cc": [
+    0.7368,
+    0.757,
+    0.8997,
+    0.8559,
+    0.6625,
+    0.6275,
+    0.3071,
+    0.0281
+   ]
+  }
+ },
+ "modecheck_synthetic": [
+  {
+   "case": "a",
+   "seed": 0,
+   "n": 20000,
+   "seconds_solve": 14.6,
+   "truth_abs_r": {
+    "u": [
+     0.983,
+     0.01,
+     0.17
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "clear",
+     "verdict": "no association found (largest: the viewing direction, 0.2 % of its variance)"
+    },
+    {
+     "name": "mode 2",
+     "level": "note",
+     "verdict": "no artefact link; follows the contrast scale (23 % of its variance): a real motion changes it too (the scale is fitted against the mean map)"
+    },
+    {
+     "name": "mode 3",
+     "level": "clear",
+     "verdict": "no association found (largest: the micrograph, 0.0 % of its variance)"
+    }
+   ],
+   "sd_rel": [
+    0.2206,
+    0.1084,
+    0.0443
+   ]
+  },
+  {
+   "case": "b1",
+   "seed": 0,
+   "n": 20000,
+   "seconds_solve": 5.1,
+   "truth_abs_r": {
+    "u": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     0.776,
+     0.019,
+     0.01
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "artefact",
+     "verdict": "tracks defocus: r = -0.78, 49 % of its variance - part of it is likely an artefact; also the micrograph (59 %), the contrast scale (between micrographs) (49 %)"
+    },
+    {
+     "name": "mode 2",
+     "level": "clear",
+     "verdict": "no association found (largest: defocus, 0.1 % of its variance)"
+    },
+    {
+     "name": "mode 3",
+     "level": "clear",
+     "verdict": "no association found (largest: the tilt angle, 0.0 % of its variance)"
+    }
+   ],
+   "sd_rel": [
+    0.0336,
+    0.0181,
+    0.0176
+   ]
+  },
+  {
+   "case": "b2",
+   "seed": 0,
+   "n": 20000,
+   "seconds_solve": 6.6,
+   "truth_abs_r": {
+    "u": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "capw": [
+     0.939,
+     0.024,
+     0.045
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "artefact",
+     "verdict": "tracks the viewing direction: 72 % of its variance - likely an artefact; also the tilt angle (68 %), the contrast scale (12 %)"
+    },
+    {
+     "name": "mode 2",
+     "level": "artefact",
+     "verdict": "tracks the viewing direction: 28 % of its variance - part of it is likely an artefact"
+    },
+    {
+     "name": "mode 3",
+     "level": "artefact",
+     "verdict": "tracks the viewing direction: 26 % of its variance - part of it is likely an artefact"
+    }
+   ],
+   "sd_rel": [
+    0.0979,
+    0.0249,
+    0.0232
+   ]
+  },
+  {
+   "case": "c1",
+   "seed": 0,
+   "n": 20000,
+   "seconds_solve": 10.6,
+   "truth_abs_r": {
+    "u": [
+     0.984,
+     0.01,
+     0.099
+    ],
+    "B": [
+     0.005,
+     0.004,
+     0.012
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "clear",
+     "verdict": "no association found (largest: the viewing direction, 0.2 % of its variance)"
+    },
+    {
+     "name": "mode 2",
+     "level": "note",
+     "verdict": "no artefact link; follows the contrast scale (within micrographs) (23 % of its variance): a real motion changes it too (the scale is fitted against the mean map)"
+    },
+    {
+     "name": "mode 3",
+     "level": "clear",
+     "verdict": "no association found (largest: the contrast scale (within micrographs), 0.0 % of its variance)"
+    }
+   ],
+   "sd_rel": [
+    0.2156,
+    0.1013,
+    0.0409
+   ]
+  },
+  {
+   "case": "c2",
+   "seed": 0,
+   "n": 20000,
+   "seconds_solve": 10.0,
+   "truth_abs_r": {
+    "u": [
+     0.973,
+     0.008,
+     0.007
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "capw": [
+     0.005,
+     0.013,
+     0.946
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "clear",
+     "verdict": "no association found (largest: the viewing direction, 0.4 % of its variance)"
+    },
+    {
+     "name": "mode 2",
+     "level": "note",
+     "verdict": "no artefact link; follows the contrast scale (18 % of its variance): a real motion changes it too (the scale is fitted against the mean map)"
+    },
+    {
+     "name": "mode 3",
+     "level": "artefact",
+     "verdict": "tracks the viewing direction: 73 % of its variance - likely an artefact; also the tilt angle (68 %), the contrast scale (7 %)"
+    }
+   ],
+   "sd_rel": [
+    0.2183,
+    0.1077,
+    0.1018
+   ]
+  },
+  {
+   "case": "a",
+   "seed": 1,
+   "n": 20000,
+   "seconds_solve": 9.1,
+   "truth_abs_r": {
+    "u": [
+     0.983,
+     0.005,
+     0.162
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "clear",
+     "verdict": "no association found (largest: the viewing direction, 0.2 % of its variance)"
+    },
+    {
+     "name": "mode 2",
+     "level": "note",
+     "verdict": "no artefact link; follows the contrast scale (23 % of its variance): a real motion changes it too (the scale is fitted against the mean map)"
+    },
+    {
+     "name": "mode 3",
+     "level": "clear",
+     "verdict": "no association found (largest: the viewing direction, 0.1 % of its variance)"
+    }
+   ],
+   "sd_rel": [
+    0.2206,
+    0.1087,
+    0.0442
+   ]
+  },
+  {
+   "case": "b1",
+   "seed": 1,
+   "n": 20000,
+   "seconds_solve": 5.0,
+   "truth_abs_r": {
+    "u": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     0.822,
+     0.011,
+     0.006
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "artefact",
+     "verdict": "tracks defocus: r = -0.83, 55 % of its variance - likely an artefact; also the micrograph (65 %), the contrast scale (between micrographs) (55 %)"
+    },
+    {
+     "name": "mode 2",
+     "level": "clear",
+     "verdict": "no association found (largest: the micrograph, 0.1 % of its variance)"
+    },
+    {
+     "name": "mode 3",
+     "level": "clear",
+     "verdict": "no association found (largest: the micrograph, 0.1 % of its variance)"
+    }
+   ],
+   "sd_rel": [
+    0.0363,
+    0.0176,
+    0.0171
+   ]
+  },
+  {
+   "case": "b2",
+   "seed": 1,
+   "n": 20000,
+   "seconds_solve": 6.9,
+   "truth_abs_r": {
+    "u": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "capw": [
+     0.94,
+     0.039,
+     0.046
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "artefact",
+     "verdict": "tracks the viewing direction: 72 % of its variance - likely an artefact; also the tilt angle (68 %), the contrast scale (12 %)"
+    },
+    {
+     "name": "mode 2",
+     "level": "artefact",
+     "verdict": "tracks the viewing direction: 27 % of its variance - part of it is likely an artefact"
+    },
+    {
+     "name": "mode 3",
+     "level": "artefact",
+     "verdict": "tracks the viewing direction: 26 % of its variance - part of it is likely an artefact; also the tilt angle (4 %)"
+    }
+   ],
+   "sd_rel": [
+    0.0967,
+    0.0246,
+    0.0241
+   ]
+  },
+  {
+   "case": "c1",
+   "seed": 1,
+   "n": 20000,
+   "seconds_solve": 10.2,
+   "truth_abs_r": {
+    "u": [
+     0.984,
+     0.002,
+     0.096
+    ],
+    "B": [
+     0.003,
+     0.019,
+     0.111
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "clear",
+     "verdict": "no association found (largest: the viewing direction, 0.2 % of its variance)"
+    },
+    {
+     "name": "mode 2",
+     "level": "note",
+     "verdict": "no artefact link; follows the contrast scale (within micrographs) (22 % of its variance): a real motion changes it too (the scale is fitted against the mean map)"
+    },
+    {
+     "name": "mode 3",
+     "level": "clear",
+     "verdict": "no association found (largest: the micrograph, 1.3 % of its variance)"
+    }
+   ],
+   "sd_rel": [
+    0.2158,
+    0.1019,
+    0.042
+   ]
+  },
+  {
+   "case": "c2",
+   "seed": 1,
+   "n": 20000,
+   "seconds_solve": 9.9,
+   "truth_abs_r": {
+    "u": [
+     0.972,
+     0.006,
+     0.008
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "capw": [
+     0.016,
+     0.1,
+     0.937
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "clear",
+     "verdict": "no association found (largest: the viewing direction, 0.4 % of its variance)"
+    },
+    {
+     "name": "mode 2",
+     "level": "note",
+     "verdict": "no artefact link; follows the contrast scale (14 % of its variance): a real motion changes it too (the scale is fitted against the mean map)"
+    },
+    {
+     "name": "mode 3",
+     "level": "artefact",
+     "verdict": "tracks the viewing direction: 71 % of its variance - likely an artefact; also the tilt angle (67 %), the contrast scale (12 %)"
+    }
+   ],
+   "sd_rel": [
+    0.2184,
+    0.1077,
+    0.1012
+   ]
+  },
+  {
+   "case": "a",
+   "seed": 2,
+   "n": 20000,
+   "seconds_solve": 10.9,
+   "truth_abs_r": {
+    "u": [
+     0.983,
+     0.005,
+     0.147
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "clear",
+     "verdict": "no association found (largest: the contrast scale, 0.0 % of its variance)"
+    },
+    {
+     "name": "mode 2",
+     "level": "note",
+     "verdict": "no artefact link; follows the contrast scale (23 % of its variance): a real motion changes it too (the scale is fitted against the mean map)"
+    },
+    {
+     "name": "mode 3",
+     "level": "clear",
+     "verdict": "no association found (largest: pose confidence (fit), 0.1 % of its variance)"
+    }
+   ],
+   "sd_rel": [
+    0.2193,
+    0.1082,
+    0.0445
+   ]
+  },
+  {
+   "case": "b1",
+   "seed": 2,
+   "n": 20000,
+   "seconds_solve": 5.0,
+   "truth_abs_r": {
+    "u": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     0.812,
+     0.018,
+     0.006
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "artefact",
+     "verdict": "tracks defocus: r = +0.82, 53 % of its variance - likely an artefact; also the micrograph (64 %), the contrast scale (between micrographs) (53 %)"
+    },
+    {
+     "name": "mode 2",
+     "level": "clear",
+     "verdict": "no association found (largest: the contrast scale (between micrographs), 0.1 % of its variance)"
+    },
+    {
+     "name": "mode 3",
+     "level": "clear",
+     "verdict": "no association found (largest: the contrast scale (within micrographs), 0.0 % of its variance)"
+    }
+   ],
+   "sd_rel": [
+    0.035,
+    0.017,
+    0.017
+   ]
+  },
+  {
+   "case": "b2",
+   "seed": 2,
+   "n": 20000,
+   "seconds_solve": 6.6,
+   "truth_abs_r": {
+    "u": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "capw": [
+     0.941,
+     0.028,
+     0.079
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "artefact",
+     "verdict": "tracks the viewing direction: 71 % of its variance - likely an artefact; also the tilt angle (67 %), the contrast scale (11 %)"
+    },
+    {
+     "name": "mode 2",
+     "level": "artefact",
+     "verdict": "tracks the viewing direction: 28 % of its variance - part of it is likely an artefact"
+    },
+    {
+     "name": "mode 3",
+     "level": "artefact",
+     "verdict": "tracks the viewing direction: 25 % of its variance - part of it is likely an artefact; also the tilt angle (4 %)"
+    }
+   ],
+   "sd_rel": [
+    0.0976,
+    0.0243,
+    0.0234
+   ]
+  },
+  {
+   "case": "c1",
+   "seed": 2,
+   "n": 20000,
+   "seconds_solve": 10.7,
+   "truth_abs_r": {
+    "u": [
+     0.984,
+     0.001,
+     0.115
+    ],
+    "B": [
+     0.0,
+     0.022,
+     0.003
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "clear",
+     "verdict": "no association found (largest: the micrograph, 0.0 % of its variance)"
+    },
+    {
+     "name": "mode 2",
+     "level": "note",
+     "verdict": "no artefact link; follows the contrast scale (within micrographs) (23 % of its variance): a real motion changes it too (the scale is fitted against the mean map)"
+    },
+    {
+     "name": "mode 3",
+     "level": "clear",
+     "verdict": "no association found (largest: pose confidence (fit), 0.1 % of its variance)"
+    }
+   ],
+   "sd_rel": [
+    0.215,
+    0.102,
+    0.0416
+   ]
+  },
+  {
+   "case": "c2",
+   "seed": 2,
+   "n": 20000,
+   "seconds_solve": 10.1,
+   "truth_abs_r": {
+    "u": [
+     0.972,
+     0.005,
+     0.003
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "capw": [
+     0.006,
+     0.137,
+     0.932
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "clear",
+     "verdict": "no association found (largest: the contrast scale, 0.1 % of its variance)"
+    },
+    {
+     "name": "mode 2",
+     "level": "note",
+     "verdict": "no artefact link; follows the contrast scale (13 % of its variance): a real motion changes it too (the scale is fitted against the mean map)"
+    },
+    {
+     "name": "mode 3",
+     "level": "artefact",
+     "verdict": "tracks the viewing direction: 71 % of its variance - likely an artefact; also the tilt angle (67 %), the contrast scale (15 %)"
+    }
+   ],
+   "sd_rel": [
+    0.217,
+    0.1072,
+    0.1012
+   ]
+  }
+ ],
+ "modecheck_synthetic_b5000": [
+  {
+   "case": "b1",
+   "seed": 0,
+   "n": 20000,
+   "seconds_solve": 11.6,
+   "truth_abs_r": {
+    "u": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     0.955,
+     0.002,
+     0.02
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "artefact",
+     "verdict": "tracks defocus: r = -0.96, 73 % of its variance - likely an artefact; also the micrograph (88 %), the contrast scale (between micrographs) (73 %)"
+    },
+    {
+     "name": "mode 2",
+     "level": "clear",
+     "verdict": "no association found (largest: the viewing direction, 0.1 % of its variance)"
+    },
+    {
+     "name": "mode 3",
+     "level": "clear",
+     "verdict": "no association found (largest: the viewing direction, 0.2 % of its variance)"
+    }
+   ],
+   "sd_rel": [
+    0.0684,
+    0.0175,
+    0.0167
+   ]
+  },
+  {
+   "case": "c1",
+   "seed": 0,
+   "n": 20000,
+   "seconds_solve": 11.1,
+   "truth_abs_r": {
+    "u": [
+     0.979,
+     0.016,
+     0.009
+    ],
+    "B": [
+     0.017,
+     0.092,
+     0.945
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "clear",
+     "verdict": "no association found (largest: the viewing direction, 0.2 % of its variance)"
+    },
+    {
+     "name": "mode 2",
+     "level": "note",
+     "verdict": "no artefact link; follows the contrast scale (within micrographs) (22 % of its variance): a real motion changes it too (the scale is fitted against the mean map)"
+    },
+    {
+     "name": "mode 3",
+     "level": "artefact",
+     "verdict": "tracks defocus: r = -0.95, 71 % of its variance - likely an artefact; also the micrograph (86 %), the contrast scale (between micrographs) (71 %)"
+    }
+   ],
+   "sd_rel": [
+    0.2077,
+    0.0932,
+    0.0703
+   ]
+  },
+  {
+   "case": "b1",
+   "seed": 1,
+   "n": 20000,
+   "seconds_solve": 5.5,
+   "truth_abs_r": {
+    "u": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     0.962,
+     0.016,
+     0.03
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "artefact",
+     "verdict": "tracks defocus: r = -0.96, 73 % of its variance - likely an artefact; also the micrograph (87 %), the contrast scale (between micrographs) (73 %)"
+    },
+    {
+     "name": "mode 2",
+     "level": "clear",
+     "verdict": "no association found (largest: the viewing direction, 0.3 % of its variance)"
+    },
+    {
+     "name": "mode 3",
+     "level": "clear",
+     "verdict": "no association found (largest: the contrast scale (within micrographs), 0.1 % of its variance)"
+    }
+   ],
+   "sd_rel": [
+    0.0747,
+    0.0167,
+    0.0162
+   ]
+  },
+  {
+   "case": "c1",
+   "seed": 1,
+   "n": 20000,
+   "seconds_solve": 10.2,
+   "truth_abs_r": {
+    "u": [
+     0.978,
+     0.005,
+     0.022
+    ],
+    "B": [
+     0.012,
+     0.148,
+     0.949
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "clear",
+     "verdict": "no association found (largest: the viewing direction, 0.3 % of its variance)"
+    },
+    {
+     "name": "mode 2",
+     "level": "check",
+     "verdict": "partly tracks the micrograph: 3 % of its variance - check; also the contrast scale (within micrographs) (22 %)"
+    },
+    {
+     "name": "mode 3",
+     "level": "artefact",
+     "verdict": "tracks defocus: r = -0.95, 71 % of its variance - likely an artefact; also the micrograph (85 %), the contrast scale (between micrographs) (71 %)"
+    }
+   ],
+   "sd_rel": [
+    0.2083,
+    0.0942,
+    0.076
+   ]
+  },
+  {
+   "case": "b1",
+   "seed": 2,
+   "n": 20000,
+   "seconds_solve": 5.7,
+   "truth_abs_r": {
+    "u": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     0.96,
+     0.018,
+     0.021
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "artefact",
+     "verdict": "tracks defocus: r = +0.96, 73 % of its variance - likely an artefact; also the micrograph (88 %), the contrast scale (between micrographs) (73 %)"
+    },
+    {
+     "name": "mode 2",
+     "level": "clear",
+     "verdict": "no association found (largest: the micrograph, 0.2 % of its variance)"
+    },
+    {
+     "name": "mode 3",
+     "level": "clear",
+     "verdict": "no association found (largest: the pick score, 0.1 % of its variance)"
+    }
+   ],
+   "sd_rel": [
+    0.0718,
+    0.0164,
+    0.016
+   ]
+  },
+  {
+   "case": "c1",
+   "seed": 2,
+   "n": 20000,
+   "seconds_solve": 11.6,
+   "truth_abs_r": {
+    "u": [
+     0.978,
+     0.001,
+     0.008
+    ],
+    "B": [
+     0.013,
+     0.105,
+     0.95
+    ],
+    "capw": [
+     null,
+     null,
+     null
+    ]
+   },
+   "modes": [
+    {
+     "name": "mode 1",
+     "level": "clear",
+     "verdict": "no association found (largest: the micrograph, 0.1 % of its variance)"
+    },
+    {
+     "name": "mode 2",
+     "level": "note",
+     "verdict": "no artefact link; follows the contrast scale (within micrographs) (22 % of its variance): a real motion changes it too (the scale is fitted against the mean map)"
+    },
+    {
+     "name": "mode 3",
+     "level": "artefact",
+     "verdict": "tracks defocus: r = -0.95, 72 % of its variance - likely an artefact; also the micrograph (86 %), the contrast scale (between micrographs) (72 %)"
+    }
+   ],
+   "sd_rel": [
+    0.2075,
+    0.0954,
+    0.0719
+   ]
+  }
+ ],
+ "modecheck_null": {
+  "a_0_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0033,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0029,
+   "largest_eps2_max": 0.0042,
+   "seconds": 62.0
+  },
+  "a_0_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0067,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0027,
+   "largest_eps2_max": 0.0047,
+   "seconds": 121.2
+  },
+  "b1_0_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0031,
+   "largest_eps2_max": 0.004,
+   "seconds": 63.4
+  },
+  "b1_0_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.01,
+   "modes_flagged": 0.0011,
+   "levels": {
+    "artefact": 1,
+    "check": 0,
+    "note": 0,
+    "clear": 899
+   },
+   "largest_eps2_p95": 0.0992,
+   "largest_eps2_max": 0.194,
+   "seconds": 116.9
+  },
+  "b2_0_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0067,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0029,
+   "largest_eps2_max": 0.0046,
+   "seconds": 53.4
+  },
+  "b2_0_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0033,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0028,
+   "largest_eps2_max": 0.0048,
+   "seconds": 106.7
+  },
+  "c1_0_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.003,
+   "largest_eps2_max": 0.0041,
+   "seconds": 60.7
+  },
+  "c1_0_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0067,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0028,
+   "largest_eps2_max": 0.0045,
+   "seconds": 115.4
+  },
+  "c2_0_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0033,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0031,
+   "largest_eps2_max": 0.0043,
+   "seconds": 52.5
+  },
+  "c2_0_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.01,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0032,
+   "largest_eps2_max": 0.0049,
+   "seconds": 104.5
+  },
+  "a_1_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0033,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0028,
+   "largest_eps2_max": 0.0047,
+   "seconds": 52.1
+  },
+  "a_1_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0133,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0027,
+   "largest_eps2_max": 0.0047,
+   "seconds": 103.4
+  },
+  "b1_1_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0067,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0026,
+   "largest_eps2_max": 0.005,
+   "seconds": 57.5
+  },
+  "b1_1_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0133,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0985,
+   "largest_eps2_max": 0.1339,
+   "seconds": 112.5
+  },
+  "b2_1_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.01,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0027,
+   "largest_eps2_max": 0.0048,
+   "seconds": 62.2
+  },
+  "b2_1_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0067,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0027,
+   "largest_eps2_max": 0.0051,
+   "seconds": 119.6
+  },
+  "c1_1_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0033,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0026,
+   "largest_eps2_max": 0.0048,
+   "seconds": 62.7
+  },
+  "c1_1_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0133,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0028,
+   "largest_eps2_max": 0.0045,
+   "seconds": 120.6
+  },
+  "c2_1_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0133,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0029,
+   "largest_eps2_max": 0.0049,
+   "seconds": 58.7
+  },
+  "c2_1_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0167,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0028,
+   "largest_eps2_max": 0.0054,
+   "seconds": 122.8
+  },
+  "a_2_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0033,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0028,
+   "largest_eps2_max": 0.0045,
+   "seconds": 60.2
+  },
+  "a_2_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0067,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0028,
+   "largest_eps2_max": 0.0042,
+   "seconds": 120.6
+  },
+  "b1_2_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0033,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0031,
+   "largest_eps2_max": 0.0044,
+   "seconds": 68.1
+  },
+  "b1_2_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0977,
+   "largest_eps2_max": 0.1779,
+   "seconds": 127.1
+  },
+  "b2_2_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.01,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0031,
+   "largest_eps2_max": 0.0044,
+   "seconds": 57.3
+  },
+  "b2_2_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0033,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0027,
+   "largest_eps2_max": 0.004,
+   "seconds": 114.8
+  },
+  "c1_2_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0067,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0029,
+   "largest_eps2_max": 0.0044,
+   "seconds": 61.4
+  },
+  "c1_2_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0067,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0028,
+   "largest_eps2_max": 0.0043,
+   "seconds": 115.2
+  },
+  "c2_2_full": {
+   "how": "full",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0027,
+   "largest_eps2_max": 0.0046,
+   "seconds": 53.6
+  },
+  "c2_2_mic": {
+   "how": "mic",
+   "runs": 300,
+   "modes": 900,
+   "any_test_significant": 0.0067,
+   "modes_flagged": 0.0,
+   "levels": {
+    "artefact": 0,
+    "check": 0,
+    "note": 0,
+    "clear": 900
+   },
+   "largest_eps2_p95": 0.0028,
+   "largest_eps2_max": 0.0041,
+   "seconds": 107.2
+  }
+ },
+ "statepath_log": [
+  "solved in 32 s: halves |cc| [0.9891, 0.9458, 0.3321], r(z, u) [-0.98, -0.15, -0.08], r(z, b) [nan, nan, nan]",
+  "[eval] simulated 20,000 particles in 37 s; drawn populations [0.5986 0.3011 0.1003]; halves |cc| [0.9891, 0.9458, 0.3321]",
+  "[eval] 2D (reproducible modes): 3 states, route ['B', 'A', 'C'] (34 s)",
+  "[eval] 1D (mode 1): 3 states, route ['B', 'A', 'C'] (9 s)",
+  "[eval] 1D, no deconvolution: 3 states, route ['B', 'A', 'C'] (3 s)",
+  "[eval] 1D, anchored: B first: 3 states, route ['B', 'A', 'C'] (8 s)"
+ ],
+ "statepath": [
+  {
+   "n": 20000,
+   "drawn": [
+    0.5986,
+    0.3011,
+    0.1003
+   ],
+   "half_cc": [
+    0.9891,
+    0.9458,
+    0.3321
+   ],
+   "truth": "A u=0 (pop 0.6), B u=-0.6 (0.3), C u=+0.6 (0.1); order B - A - C",
+   "2D (reproducible modes)": {
+    "states": [
+     {
+      "state": 1,
+      "true_state": "A",
+      "population": 0.6033,
+      "population_err": 0.0035,
+      "true_population": 0.5986,
+      "dG_kT": -0.0,
+      "dG_err_kT": 0.0,
+      "true_dG_kT": -0.0,
+      "core": 11887,
+      "core_purity": 0.9889,
+      "resolution_a": 17.07
+     },
+     {
+      "state": 2,
+      "true_state": "B",
+      "population": 0.2969,
+      "population_err": 0.0036,
+      "true_population": 0.3011,
+      "dG_kT": 0.709,
+      "dG_err_kT": 0.017,
+      "true_dG_kT": 0.687,
+      "core": 5798,
+      "core_purity": 0.994,
+      "resolution_a": 17.07
+     },
+     {
+      "state": 3,
+      "true_state": "C",
+      "population": 0.0982,
+      "population_err": 0.0026,
+      "true_population": 0.1003,
+      "dG_kT": 1.816,
+      "dG_err_kT": 0.029,
+      "true_dG_kT": 1.786,
+      "core": 1880,
+      "core_purity": 0.992,
+      "resolution_a": 18.29
+     }
+    ],
+    "route": [
+     "B",
+     "A",
+     "C"
+    ],
+    "directed": false,
+    "reason": "no anchor: the order of the states along the route is known, its direction is not (an equilibrium ensemble has no arrow of time)",
+    "saddles": [
+     {
+      "between": "A-B",
+      "barriers_kT": [
+       2.913,
+       2.085
+      ],
+      "errors_kT": [
+       0.122,
+       0.124
+      ]
+     },
+     {
+      "between": "A-C",
+      "barriers_kT": [
+       3.933,
+       1.913
+      ],
+      "errors_kT": [
+       0.179,
+       0.23
+      ]
+     }
+    ],
+    "smoothing": 0.5,
+    "dims": 2,
+    "noise_source": "posterior (stored by the Modes3D job)",
+    "observed_barriers": [
+     {
+      "a": 1,
+      "b": 2,
+      "barrier_from_a_kT": 2.643,
+      "barrier_from_b_kT": 1.929
+     },
+     {
+      "a": 1,
+      "b": 3,
+      "barrier_from_a_kT": 3.403,
+      "barrier_from_b_kT": 1.481
+     }
+    ],
+    "seconds": 34.1
+   },
+   "1D (mode 1)": {
+    "states": [
+     {
+      "state": 1,
+      "true_state": "A",
+      "population": 0.6005,
+      "population_err": 0.0036,
+      "true_population": 0.5986,
+      "dG_kT": -0.0,
+      "dG_err_kT": 0.0,
+      "true_dG_kT": -0.0,
+      "core": 11718,
+      "core_purity": 0.9908,
+      "resolution_a": 17.07
+     },
+     {
+      "state": 2,
+      "true_state": "B",
+      "population": 0.2976,
+      "population_err": 0.004,
+      "true_population": 0.3011,
+      "dG_kT": 0.702,
+      "dG_err_kT": 0.018,
+      "true_dG_kT": 0.687,
+      "core": 5799,
+      "core_purity": 0.9938,
+      "resolution_a": 17.07
+     },
+     {
+      "state": 3,
+      "true_state": "C",
+      "population": 0.1019,
+      "population_err": 0.0023,
+      "true_population": 0.1003,
+      "dG_kT": 1.774,
+      "dG_err_kT": 0.025,
+      "true_dG_kT": 1.786,
+      "core": 1861,
+      "core_purity": 0.9769,
+      "resolution_a": 18.29
+     }
+    ],
+    "route": [
+     "B",
+     "A",
+     "C"
+    ],
+    "directed": false,
+    "reason": "no anchor: the order of the states along the route is known, its direction is not (an equilibrium ensemble has no arrow of time)",
+    "saddles": [
+     {
+      "between": "A-B",
+      "barriers_kT": [
+       2.757,
+       2.469
+      ],
+      "errors_kT": [
+       0.13,
+       0.125
+      ]
+     },
+     {
+      "between": "A-C",
+      "barriers_kT": [
+       2.747,
+       1.937
+      ],
+      "errors_kT": [
+       0.372,
+       0.355
+      ]
+     }
+    ],
+    "smoothing": 1.0,
+    "dims": 1,
+    "noise_source": "posterior (stored by the Modes3D job)",
+    "observed_barriers": [
+     {
+      "a": 1,
+      "b": 2,
+      "barrier_from_a_kT": 2.337,
+      "barrier_from_b_kT": 1.915
+     },
+     {
+      "a": 1,
+      "b": 3,
+      "barrier_from_a_kT": 2.13,
+      "barrier_from_b_kT": 1.039
+     }
+    ],
+    "seconds": 9.3
+   },
+   "1D, no deconvolution": {
+    "states": [
+     {
+      "state": 1,
+      "true_state": "A",
+      "population": 0.5989,
+      "population_err": 0.0046,
+      "true_population": 0.5986,
+      "dG_kT": -0.0,
+      "dG_err_kT": 0.0,
+      "true_dG_kT": -0.0,
+      "core": 11958,
+      "core_purity": 0.9828,
+      "resolution_a": null
+     },
+     {
+      "state": 2,
+      "true_state": "B",
+      "population": 0.2969,
+      "population_err": 0.0042,
+      "true_population": 0.3011,
+      "dG_kT": 0.702,
+      "dG_err_kT": 0.021,
+      "true_dG_kT": 0.687,
+      "core": 5929,
+      "core_purity": 0.988,
+      "resolution_a": null
+     },
+     {
+      "state": 3,
+      "true_state": "C",
+      "population": 0.1042,
+      "population_err": 0.0023,
+      "true_population": 0.1003,
+      "dG_kT": 1.749,
+      "dG_err_kT": 0.026,
+      "true_dG_kT": 1.786,
+      "core": 2070,
+      "core_purity": 0.9357,
+      "resolution_a": null
+     }
+    ],
+    "route": [
+     "B",
+     "A",
+     "C"
+    ],
+    "directed": false,
+    "reason": "no anchor: the order of the states along the route is known, its direction is not (an equilibrium ensemble has no arrow of time)",
+    "saddles": [
+     {
+      "between": "A-B",
+      "barriers_kT": [
+       2.299,
+       1.878
+      ],
+      "errors_kT": [
+       0.068,
+       0.064
+      ]
+     },
+     {
+      "between": "A-C",
+      "barriers_kT": [
+       2.059,
+       0.967
+      ],
+      "errors_kT": [
+       0.156,
+       0.165
+      ]
+     }
+    ],
+    "smoothing": 1.5,
+    "dims": 1,
+    "noise_source": "posterior (stored by the Modes3D job)",
+    "observed_barriers": [
+     {
+      "a": 1,
+      "b": 2,
+      "barrier_from_a_kT": 2.298,
+      "barrier_from_b_kT": 1.877
+     },
+     {
+      "a": 1,
+      "b": 3,
+      "barrier_from_a_kT": 2.058,
+      "barrier_from_b_kT": 0.964
+     }
+    ],
+    "seconds": 2.5
+   },
+   "1D, anchored: B first": {
+    "states": [
+     {
+      "state": 1,
+      "true_state": "A",
+      "population": 0.6005,
+      "population_err": 0.0036,
+      "true_population": 0.5986,
+      "dG_kT": -0.0,
+      "dG_err_kT": 0.0,
+      "true_dG_kT": -0.0,
+      "core": 11718,
+      "core_purity": 0.9908,
+      "resolution_a": null
+     },
+     {
+      "state": 2,
+      "true_state": "B",
+      "population": 0.2976,
+      "population_err": 0.004,
+      "true_population": 0.3011,
+      "dG_kT": 0.702,
+      "dG_err_kT": 0.018,
+      "true_dG_kT": 0.687,
+      "core": 5799,
+      "core_purity": 0.9938,
+      "resolution_a": null
+     },
+     {
+      "state": 3,
+      "true_state": "C",
+      "population": 0.1019,
+      "population_err": 0.0023,
+      "true_population": 0.1003,
+      "dG_kT": 1.774,
+      "dG_err_kT": 0.025,
+      "true_dG_kT": 1.786,
+      "core": 1861,
+      "core_purity": 0.9769,
+      "resolution_a": null
+     }
+    ],
+    "route": [
+     "B",
+     "A",
+     "C"
+    ],
+    "directed": true,
+    "reason": "direction from the user's anchor: state 2 comes first",
+    "saddles": [
+     {
+      "between": "A-B",
+      "barriers_kT": [
+       2.757,
+       2.469
+      ],
+      "errors_kT": [
+       0.13,
+       0.125
+      ]
+     },
+     {
+      "between": "A-C",
+      "barriers_kT": [
+       2.747,
+       1.937
+      ],
+      "errors_kT": [
+       0.372,
+       0.355
+      ]
+     }
+    ],
+    "smoothing": 1.0,
+    "dims": 1,
+    "noise_source": "posterior (stored by the Modes3D job)",
+    "observed_barriers": [
+     {
+      "a": 1,
+      "b": 2,
+      "barrier_from_a_kT": 2.337,
+      "barrier_from_b_kT": 1.915
+     },
+     {
+      "a": 1,
+      "b": 3,
+      "barrier_from_a_kT": 2.13,
+      "barrier_from_b_kT": 1.039
+     }
+    ],
+    "seconds": 8.4
+   }
+  }
+ ],
+ "modelmorph_maps_log": [
+  "8193 atoms, domain 5 286 residues, axis [0.008, 0.899, 0.439] (43 new contacts); start rmsd to theta 15: 4.778 A (domain 5 9.022), idealised truth's angle 15.02",
+  "res 4.0 noise 0.0 w 1.0 fit start anchor bodies 2,4: rmsd [0.28, 0.24, 0.23, 0.23, 0.22, 0.2, 0.22, 0.22, 0.22, 0.22, 0.22] | d5 [0.28, 0.23, 0.23, 0.23, 0.23, 0.2, 0.22, 0.22, 0.22, 0.23, 0.22] | theta fit [0.11, 1.49, 2.99, 4.53, 6.07, 7.53, 9.07, 10.54, 12.08, 13.58, 15.06] | bent d5 max 0.28 rest 0.27 | domains 2 agree 0.9873 | hinge near 4 else 0 | CC 0.975-0.984 | 154.2 s",
+  "res 4.0 noise 0.0 w 1.0 fit start zero bodies 2,4: rmsd [0.29, 0.25, 0.24, 0.24, 0.25, 0.29, 0.27, 0.25, 0.26, 0.26, 0.25] | d5 [0.29, 0.26, 0.26, 0.27, 0.28, 0.31, 0.28, 0.25, 0.25, 0.26, 0.24] | theta fit [0.16, 1.62, 3.13, 4.6, 6.07, 7.31, 8.89, 10.45, 11.97, 13.49, 14.99] | bent d5 max 0.29 rest 0.28 | domains 2 agree 0.9892 | hinge near 4 else 0 | CC 0.975-0.982 | 177.7 s",
+  "res 4.0 noise 2.0 w 1.0 fit start anchor bodies 2,4: rmsd [0.62, 0.58, 0.58, 0.57, 0.58, 0.57, 0.58, 0.61, 0.61, 0.6, 0.6] | d5 [0.63, 0.61, 0.63, 0.58, 0.6, 0.54, 0.55, 0.63, 0.62, 0.64, 0.64] | theta fit [0.34, 1.42, 3.36, 5.07, 6.39, 7.46, 8.99, 10.73, 11.71, 13.39, 14.7] | bent d5 max 0.62 rest 0.61 | domains 2 agree 0.9892 | hinge near 5 else 0 | CC 0.489-0.506 | 176.1 s",
+  "res 4.0 noise 2.0 w 1.0 fit start zero bodies 2,4: rmsd [0.68, 0.62, 0.62, 0.58, 0.59, 0.68, 0.71, 0.72, 0.74, 0.74, 0.78] | d5 [0.81, 0.74, 0.71, 0.61, 0.61, 0.73, 0.79, 0.7, 0.8, 0.88, 0.94] | theta fit [1.17, 2.23, 3.92, 5.14, 6.18, 6.68, 8.02, 9.95, 11.05, 12.54, 13.65] | bent d5 max 0.77 rest 0.70 | domains 2 agree 0.9922 | hinge near 5 else 0 | CC 0.480-0.501 | 173.0 s",
+  "res 8.0 noise 0.0 w 1.0 fit start anchor bodies 2,4: rmsd [0.98, 0.97, 1.01, 0.89, 0.87, 0.7, 0.84, 0.89, 0.92, 0.94, 0.95] | d5 [1.05, 1.08, 1.25, 0.94, 0.99, 0.69, 0.92, 0.98, 1.02, 1.03, 1.04] | theta fit [1.04, 2.09, 2.76, 5.34, 5.96, 7.56, 8.93, 10.33, 11.83, 13.31, 14.77] | bent d5 max 0.93 rest 0.93 | domains 2 agree 0.9922 | hinge near 4 else 0 | CC 0.934-0.959 | 178.7 s",
+  "res 8.0 noise 0.0 w 1.0 fit start zero bodies 2,4: rmsd [1.0, 0.99, 0.97, 0.98, 1.08, 1.42, 1.39, 1.34, 1.39, 1.35, 1.42] | d5 [1.0, 0.99, 0.97, 1.02, 1.36, 2.22, 1.81, 1.84, 1.58, 1.7, 1.48] | theta fit [0.88, 2.03, 3.08, 3.86, 4.14, 3.71, 6.58, 7.59, 10.07, 10.96, 13.37] | bent d5 max 1.05 rest 1.38 | domains 3 agree 0.9863 | hinge near 2 else 9 | CC 0.913-0.941 | 165.4 s",
+  "res 8.0 noise 2.0 w 1.0 fit start anchor bodies 2,4: rmsd [1.94, 1.66, 1.14, 1.19, 1.38, 1.03, 1.25, 1.38, 1.33, 1.24, 1.27] | d5 [2.9, 2.12, 1.14, 1.33, 1.89, 0.84, 1.61, 1.65, 1.37, 1.22, 1.24] | theta fit [2.38, 5.5, 5.22, 6.1, 7.23, 7.95, 6.65, 10.46, 10.98, 13.31, 15.54] | bent d5 max 1.09 rest 1.12 | domains 2 agree 0.9922 | hinge near 0 else 0 | CC 0.449-0.507 | 165.3 s",
+  "res 8.0 noise 2.0 w 1.0 fit start zero bodies 2,4: rmsd [2.46, 1.71, 1.91, 1.72, 2.23, 2.1, 2.17, 2.04, 2.33, 2.12, 2.44] | d5 [2.56, 1.77, 2.18, 1.76, 2.84, 2.44, 3.27, 2.68, 2.61, 2.18, 2.28] | theta fit [1.69, 2.87, 3.33, 5.08, 5.3, 4.99, 5.08, 7.37, 9.14, 11.37, 13.97] | bent d5 max 1.25 rest 2.38 | domains 3 agree 0.9853 | hinge near 0 else 2 | CC 0.455-0.507 | 164.7 s"
+ ],
+ "modelmorph_maps": {
+  "model": "6cvm.cif",
+  "atoms": 8193,
+  "residues": 1021,
+  "d5_residues": 286,
+  "theta": [
+   0.0,
+   1.5,
+   3.0,
+   4.5,
+   6.0,
+   7.5,
+   9.0,
+   10.5,
+   12.0,
+   13.5,
+   15.0
+  ],
+  "arms": [
+   {
+    "frames": [
+     {
+      "theta": 0.0,
+      "theta_true": 0.0,
+      "rmsd": 0.277,
+      "rmsd_d5": 0.281,
+      "rmsd_rest": 0.275,
+      "bent_rest": 0.274,
+      "bent_d5": 0.277,
+      "theta_fit": 0.11,
+      "axis_err": null
+     },
+     {
+      "theta": 1.5,
+      "theta_true": 1.49,
+      "rmsd": 0.235,
+      "rmsd_d5": 0.234,
+      "rmsd_rest": 0.236,
+      "bent_rest": 0.235,
+      "bent_d5": 0.233,
+      "theta_fit": 1.49,
+      "axis_err": 2.2
+     },
+     {
+      "theta": 3.0,
+      "theta_true": 2.98,
+      "rmsd": 0.233,
+      "rmsd_d5": 0.232,
+      "rmsd_rest": 0.233,
+      "bent_rest": 0.232,
+      "bent_d5": 0.232,
+      "theta_fit": 2.99,
+      "axis_err": 1.2
+     },
+     {
+      "theta": 4.5,
+      "theta_true": 4.49,
+      "rmsd": 0.233,
+      "rmsd_d5": 0.234,
+      "rmsd_rest": 0.232,
+      "bent_rest": 0.231,
+      "bent_d5": 0.233,
+      "theta_fit": 4.53,
+      "axis_err": 1.0
+     },
+     {
+      "theta": 6.0,
+      "theta_true": 6.02,
+      "rmsd": 0.223,
+      "rmsd_d5": 0.231,
+      "rmsd_rest": 0.22,
+      "bent_rest": 0.219,
+      "bent_d5": 0.229,
+      "theta_fit": 6.07,
+      "axis_err": 0.6
+     },
+     {
+      "theta": 7.5,
+      "theta_true": 7.5,
+      "rmsd": 0.198,
+      "rmsd_d5": 0.205,
+      "rmsd_rest": 0.196,
+      "bent_rest": 0.195,
+      "bent_d5": 0.205,
+      "theta_fit": 7.53,
+      "axis_err": 0.1
+     },
+     {
+      "theta": 9.0,
+      "theta_true": 9.0,
+      "rmsd": 0.215,
+      "rmsd_d5": 0.224,
+      "rmsd_rest": 0.211,
+      "bent_rest": 0.211,
+      "bent_d5": 0.221,
+      "theta_fit": 9.07,
+      "axis_err": 0.4
+     },
+     {
+      "theta": 10.5,
+      "theta_true": 10.51,
+      "rmsd": 0.217,
+      "rmsd_d5": 0.224,
+      "rmsd_rest": 0.215,
+      "bent_rest": 0.214,
+      "bent_d5": 0.223,
+      "theta_fit": 10.54,
+      "axis_err": 0.3
+     },
+     {
+      "theta": 12.0,
+      "theta_true": 12.02,
+      "rmsd": 0.218,
+      "rmsd_d5": 0.225,
+      "rmsd_rest": 0.215,
+      "bent_rest": 0.215,
+      "bent_d5": 0.223,
+      "theta_fit": 12.08,
+      "axis_err": 0.1
+     },
+     {
+      "theta": 13.5,
+      "theta_true": 13.52,
+      "rmsd": 0.223,
+      "rmsd_d5": 0.231,
+      "rmsd_rest": 0.22,
+      "bent_rest": 0.22,
+      "bent_d5": 0.23,
+      "theta_fit": 13.58,
+      "axis_err": 0.1
+     },
+     {
+      "theta": 15.0,
+      "theta_true": 15.02,
+      "rmsd": 0.22,
+      "rmsd_d5": 0.222,
+      "rmsd_rest": 0.219,
+      "bent_rest": 0.218,
+      "bent_d5": 0.22,
+      "theta_fit": 15.06,
+      "axis_err": 0.3
+     }
+    ],
+    "domains": 2,
+    "domain_agreement": 0.9873,
+    "hinge_near_truth": 4,
+    "hinge_elsewhere": 0,
+    "boundary_residues": 116,
+    "hinges": [
+     "A:732-735"
+    ],
+    "boundaries": [
+     "A:503-508",
+     "A:538-553",
+     "A:572-574",
+     "A:579",
+     "A:583-588",
+     "A:598-608",
+     "A:614-623",
+     "A:657-662",
+     "A:695-697",
+     "A:717-721",
+     "A:729-734",
+     "A:789-791"
+    ],
+    "body_angle": [
+     0.09,
+     14.28
+    ],
+    "weight": 14.142135623730951,
+    "seconds": 154.2,
+    "elastic_pairs": 9447,
+    "bond_rmsd": 0.0025,
+    "clash": 0.0,
+    "rigid_stage": [
+     [
+      -124.72,
+      0.67,
+      false
+     ],
+     [
+      535.11,
+      1.1,
+      true
+     ],
+     [
+      549.53,
+      1.13,
+      true
+     ],
+     [
+      548.01,
+      1.17,
+      true
+     ],
+     [
+      546.95,
+      1.13,
+      true
+     ],
+     [
+      547.71,
+      1.12,
+      true
+     ],
+     [
+      549.19,
+      0.76,
+      true
+     ],
+     [
+      577.52,
+      0.68,
+      true
+     ],
+     [
+      572.52,
+      0.68,
+      true
+     ],
+     [
+      536.54,
+      0.54,
+      true
+     ],
+     [
+      495.38,
+      0.59,
+      true
+     ]
+    ],
+    "rigid_undone": 1,
+    "rigid_link_max_a": 1.17,
+    "iterations": 4600,
+    "map_level_s": 1.3,
+    "hbonds_kept": [
+     1.0,
+     0.9853,
+     0.9853,
+     0.9853,
+     0.9927,
+     0.9963,
+     0.9927,
+     0.9927,
+     0.9963,
+     1.0,
+     1.0
+    ],
+    "rama_outliers": 0.1,
+    "cc_mask": [
+     0.9749,
+     0.9814,
+     0.9818,
+     0.9817,
+     0.9818,
+     0.9843,
+     0.9835,
+     0.983,
+     0.9831,
+     0.983,
+     0.9833
+    ],
+    "rama_z": [
+     2.85,
+     3.0,
+     2.99,
+     3.15,
+     3.13,
+     3.09,
+     3.14,
+     3.17,
+     3.18,
+     3.17,
+     3.17
+    ],
+    "res": 4.0,
+    "noise": 0.0,
+    "w": 1.0,
+    "to": "fit",
+    "start": "anchor",
+    "rigid": [
+     2,
+     4
+    ],
+    "coarse_steps": true,
+    "link_sigma": 0.25,
+    "link_max": Infinity,
+    "check": true
+   },
+   {
+    "frames": [
+     {
+      "theta": 0.0,
+      "theta_true": 0.0,
+      "rmsd": 0.286,
+      "rmsd_d5": 0.293,
+      "rmsd_rest": 0.283,
+      "bent_rest": 0.282,
+      "bent_d5": 0.286,
+      "theta_fit": 0.16,
+      "axis_err": null
+     },
+     {
+      "theta": 1.5,
+      "theta_true": 1.49,
+      "rmsd": 0.247,
+      "rmsd_d5": 0.26,
+      "rmsd_rest": 0.242,
+      "bent_rest": 0.241,
+      "bent_d5": 0.253,
+      "theta_fit": 1.62,
+      "axis_err": 3.2
+     },
+     {
+      "theta": 3.0,
+      "theta_true": 2.98,
+      "rmsd": 0.245,
+      "rmsd_d5": 0.263,
+      "rmsd_rest": 0.238,
+      "bent_rest": 0.237,
+      "bent_d5": 0.256,
+      "theta_fit": 3.13,
+      "axis_err": 1.2
+     },
+     {
+      "theta": 4.5,
+      "theta_true": 4.49,
+      "rmsd": 0.244,
+      "rmsd_d5": 0.268,
+      "rmsd_rest": 0.235,
+      "bent_rest": 0.234,
+      "bent_d5": 0.263,
+      "theta_fit": 4.6,
+      "axis_err": 1.0
+     },
+     {
+      "theta": 6.0,
+      "theta_true": 6.02,
+      "rmsd": 0.25,
+      "rmsd_d5": 0.276,
+      "rmsd_rest": 0.239,
+      "bent_rest": 0.238,
+      "bent_d5": 0.275,
+      "theta_fit": 6.07,
+      "axis_err": 0.6
+     },
+     {
+      "theta": 7.5,
+      "theta_true": 7.5,
+      "rmsd": 0.292,
+      "rmsd_d5": 0.308,
+      "rmsd_rest": 0.286,
+      "bent_rest": 0.284,
+      "bent_d5": 0.293,
+      "theta_fit": 7.31,
+      "axis_err": 0.3
+     },
+     {
+      "theta": 9.0,
+      "theta_true": 9.0,
+      "rmsd": 0.268,
+      "rmsd_d5": 0.284,
+      "rmsd_rest": 0.261,
+      "bent_rest": 0.259,
+      "bent_d5": 0.275,
+      "theta_fit": 8.89,
+      "axis_err": 0.5
+     },
+     {
+      "theta": 10.5,
+      "theta_true": 10.51,
+      "rmsd": 0.253,
+      "rmsd_d5": 0.251,
+      "rmsd_rest": 0.253,
+      "bent_rest": 0.252,
+      "bent_d5": 0.247,
+      "theta_fit": 10.45,
+      "axis_err": 0.5
+     },
+     {
+      "theta": 12.0,
+      "theta_true": 12.02,
+      "rmsd": 0.257,
+      "rmsd_d5": 0.249,
+      "rmsd_rest": 0.259,
+      "bent_rest": 0.257,
+      "bent_d5": 0.246,
+      "theta_fit": 11.97,
+      "axis_err": 0.3
+     },
+     {
+      "theta": 13.5,
+      "theta_true": 13.52,
+      "rmsd": 0.264,
+      "rmsd_d5": 0.256,
+      "rmsd_rest": 0.266,
+      "bent_rest": 0.264,
+      "bent_d5": 0.251,
+      "theta_fit": 13.49,
+      "axis_err": 0.3
+     },
+     {
+      "theta": 15.0,
+      "theta_true": 15.02,
+      "rmsd": 0.249,
+      "rmsd_d5": 0.239,
+      "rmsd_rest": 0.252,
+      "bent_rest": 0.251,
+      "bent_d5": 0.235,
+      "theta_fit": 14.99,
+      "axis_err": 0.3
+     }
+    ],
+    "domains": 2,
+    "domain_agreement": 0.9892,
+    "hinge_near_truth": 4,
+    "hinge_elsewhere": 0,
+    "boundary_residues": 122,
+    "hinges": [
+     "A:732-735"
+    ],
+    "boundaries": [
+     "A:503-508",
+     "A:538-554",
+     "A:572-574",
+     "A:579",
+     "A:583-588",
+     "A:598-608",
+     "A:614-623",
+     "A:657-662",
+     "A:695-697",
+     "A:717-721",
+     "A:729-734",
+     "A:789-791"
+    ],
+    "body_angle": [
+     0.13,
+     14.45
+    ],
+    "weight": 15.827660102173875,
+    "seconds": 177.7,
+    "elastic_pairs": 9752,
+    "bond_rmsd": 0.0028,
+    "clash": 0.0,
+    "rigid_stage": [
+     [
+      1486.78,
+      3.61,
+      true
+     ],
+     [
+      244.96,
+      0.87,
+      true
+     ],
+     [
+      265.46,
+      0.85,
+      true
+     ],
+     [
+      261.45,
+      0.86,
+      true
+     ],
+     [
+      259.84,
+      0.86,
+      true
+     ],
+     [
+      266.83,
+      0.81,
+      true
+     ],
+     [
+      276.81,
+      0.74,
+      true
+     ],
+     [
+      268.53,
+      0.69,
+      true
+     ],
+     [
+      292.89,
+      0.75,
+      true
+     ],
+     [
+      247.81,
+      0.75,
+      true
+     ],
+     [
+      221.14,
+      0.75,
+      true
+     ]
+    ],
+    "rigid_undone": 0,
+    "rigid_link_max_a": 3.61,
+    "iterations": 4600,
+    "map_level_s": 0.5,
+    "hbonds_kept": [
+     0.9797,
+     0.9628,
+     0.9662,
+     0.9662,
+     0.9662,
+     0.9662,
+     0.9628,
+     0.9696,
+     0.9696,
+     0.9696,
+     0.9662
+    ],
+    "rama_outliers": 0.2,
+    "cc_mask": [
+     0.9748,
+     0.9812,
+     0.9815,
+     0.981,
+     0.9806,
+     0.978,
+     0.9794,
+     0.98,
+     0.9799,
+     0.9794,
+     0.9806
+    ],
+    "rama_z": [
+     2.45,
+     2.92,
+     2.9,
+     3.0,
+     2.85,
+     2.9,
+     2.82,
+     2.92,
+     2.98,
+     2.97,
+     2.97
+    ],
+    "res": 4.0,
+    "noise": 0.0,
+    "w": 1.0,
+    "to": "fit",
+    "start": "zero",
+    "rigid": [
+     2,
+     4
+    ],
+    "coarse_steps": true,
+    "link_sigma": 0.25,
+    "link_max": Infinity,
+    "check": true
+   },
+   {
+    "frames": [
+     {
+      "theta": 0.0,
+      "theta_true": 0.0,
+      "rmsd": 0.625,
+      "rmsd_d5": 0.633,
+      "rmsd_rest": 0.621,
+      "bent_rest": 0.609,
+      "bent_d5": 0.616,
+      "theta_fit": 0.34,
+      "axis_err": null
+     },
+     {
+      "theta": 1.5,
+      "theta_true": 1.49,
+      "rmsd": 0.578,
+      "rmsd_d5": 0.614,
+      "rmsd_rest": 0.564,
+      "bent_rest": 0.551,
+      "bent_d5": 0.56,
+      "theta_fit": 1.42,
+      "axis_err": 29.0
+     },
+     {
+      "theta": 3.0,
+      "theta_true": 2.98,
+      "rmsd": 0.584,
+      "rmsd_d5": 0.627,
+      "rmsd_rest": 0.566,
+      "bent_rest": 0.561,
+      "bent_d5": 0.603,
+      "theta_fit": 3.36,
+      "axis_err": 4.8
+     },
+     {
+      "theta": 4.5,
+      "theta_true": 4.49,
+      "rmsd": 0.566,
+      "rmsd_d5": 0.579,
+      "rmsd_rest": 0.561,
+      "bent_rest": 0.554,
+      "bent_d5": 0.563,
+      "theta_fit": 5.07,
+      "axis_err": 2.6
+     },
+     {
+      "theta": 6.0,
+      "theta_true": 6.02,
+      "rmsd": 0.584,
+      "rmsd_d5": 0.597,
+      "rmsd_rest": 0.579,
+      "bent_rest": 0.566,
+      "bent_d5": 0.569,
+      "theta_fit": 6.39,
+      "axis_err": 1.8
+     },
+     {
+      "theta": 7.5,
+      "theta_true": 7.5,
+      "rmsd": 0.574,
+      "rmsd_d5": 0.537,
+      "rmsd_rest": 0.587,
+      "bent_rest": 0.58,
+      "bent_d5": 0.52,
+      "theta_fit": 7.46,
+      "axis_err": 3.1
+     },
+     {
+      "theta": 9.0,
+      "theta_true": 9.0,
+      "rmsd": 0.582,
+      "rmsd_d5": 0.553,
+      "rmsd_rest": 0.592,
+      "bent_rest": 0.587,
+      "bent_d5": 0.54,
+      "theta_fit": 8.99,
+      "axis_err": 1.3
+     },
+     {
+      "theta": 10.5,
+      "theta_true": 10.51,
+      "rmsd": 0.61,
+      "rmsd_d5": 0.633,
+      "rmsd_rest": 0.601,
+      "bent_rest": 0.589,
+      "bent_d5": 0.589,
+      "theta_fit": 10.73,
+      "axis_err": 1.9
+     },
+     {
+      "theta": 12.0,
+      "theta_true": 12.02,
+      "rmsd": 0.614,
+      "rmsd_d5": 0.624,
+      "rmsd_rest": 0.61,
+      "bent_rest": 0.598,
+      "bent_d5": 0.601,
+      "theta_fit": 11.71,
+      "axis_err": 1.9
+     },
+     {
+      "theta": 13.5,
+      "theta_true": 13.52,
+      "rmsd": 0.595,
+      "rmsd_d5": 0.638,
+      "rmsd_rest": 0.578,
+      "bent_rest": 0.569,
+      "bent_d5": 0.589,
+      "theta_fit": 13.39,
+      "axis_err": 3.9
+     },
+     {
+      "theta": 15.0,
+      "theta_true": 15.02,
+      "rmsd": 0.603,
+      "rmsd_d5": 0.639,
+      "rmsd_rest": 0.588,
+      "bent_rest": 0.575,
+      "bent_d5": 0.614,
+      "theta_fit": 14.7,
+      "axis_err": 1.6
+     }
+    ],
+    "domains": 2,
+    "domain_agreement": 0.9892,
+    "hinge_near_truth": 5,
+    "hinge_elsewhere": 0,
+    "boundary_residues": 121,
+    "hinges": [
+     "A:731-736"
+    ],
+    "boundaries": [
+     "A:503-508",
+     "A:538-553",
+     "A:572-574",
+     "A:579",
+     "A:583-588",
+     "A:591",
+     "A:598-608",
+     "A:614-623",
+     "A:657-662",
+     "A:695-697",
+     "A:717-721",
+     "A:729-734"
+    ],
+    "body_angle": [
+     0.53,
+     13.79
+    ],
+    "weight": 10.0,
+    "seconds": 176.1,
+    "elastic_pairs": 9447,
+    "bond_rmsd": 0.0017,
+    "clash": 0.0,
+    "rigid_stage": [
+     [
+      -26.89,
+      0.45,
+      false
+     ],
+     [
+      181.42,
+      1.14,
+      true
+     ],
+     [
+      228.52,
+      1.07,
+      true
+     ],
+     [
+      208.09,
+      1.21,
+      true
+     ],
+     [
+      138.8,
+      0.71,
+      true
+     ],
+     [
+      195.3,
+      1.17,
+      true
+     ],
+     [
+      144.18,
+      0.9,
+      true
+     ],
+     [
+      197.74,
+      0.35,
+      true
+     ],
+     [
+      215.49,
+      0.55,
+      true
+     ],
+     [
+      207.84,
+      0.43,
+      true
+     ],
+     [
+      128.02,
+      0.27,
+      true
+     ]
+    ],
+    "rigid_undone": 1,
+    "rigid_link_max_a": 1.21,
+    "iterations": 4600,
+    "map_level_s": 1.2,
+    "hbonds_kept": [
+     0.967,
+     0.9634,
+     0.956,
+     0.9341,
+     0.9487,
+     0.9048,
+     0.9304,
+     0.9414,
+     0.9524,
+     0.9487,
+     0.956
+    ],
+    "rama_outliers": 0.1,
+    "cc_mask": [
+     0.4902,
+     0.4945,
+     0.4997,
+     0.4972,
+     0.5035,
+     0.5062,
+     0.491,
+     0.4893,
+     0.4993,
+     0.4971,
+     0.4997
+    ],
+    "rama_z": [
+     1.75,
+     2.11,
+     1.87,
+     1.64,
+     1.54,
+     1.59,
+     1.97,
+     2.1,
+     2.18,
+     2.2,
+     2.35
+    ],
+    "res": 4.0,
+    "noise": 2.0,
+    "w": 1.0,
+    "to": "fit",
+    "start": "anchor",
+    "rigid": [
+     2,
+     4
+    ],
+    "coarse_steps": true,
+    "link_sigma": 0.25,
+    "link_max": Infinity,
+    "check": true
+   },
+   {
+    "frames": [
+     {
+      "theta": 0.0,
+      "theta_true": 0.0,
+      "rmsd": 0.685,
+      "rmsd_d5": 0.814,
+      "rmsd_rest": 0.628,
+      "bent_rest": 0.617,
+      "bent_d5": 0.667,
+      "theta_fit": 1.17,
+      "axis_err": null
+     },
+     {
+      "theta": 1.5,
+      "theta_true": 1.49,
+      "rmsd": 0.622,
+      "rmsd_d5": 0.744,
+      "rmsd_rest": 0.567,
+      "bent_rest": 0.544,
+      "bent_d5": 0.611,
+      "theta_fit": 2.23,
+      "axis_err": 12.7
+     },
+     {
+      "theta": 3.0,
+      "theta_true": 2.98,
+      "rmsd": 0.62,
+      "rmsd_d5": 0.706,
+      "rmsd_rest": 0.583,
+      "bent_rest": 0.576,
+      "bent_d5": 0.614,
+      "theta_fit": 3.92,
+      "axis_err": 2.9
+     },
+     {
+      "theta": 4.5,
+      "theta_true": 4.49,
+      "rmsd": 0.581,
+      "rmsd_d5": 0.608,
+      "rmsd_rest": 0.57,
+      "bent_rest": 0.566,
+      "bent_d5": 0.549,
+      "theta_fit": 5.14,
+      "axis_err": 3.9
+     },
+     {
+      "theta": 6.0,
+      "theta_true": 6.02,
+      "rmsd": 0.589,
+      "rmsd_d5": 0.611,
+      "rmsd_rest": 0.58,
+      "bent_rest": 0.564,
+      "bent_d5": 0.591,
+      "theta_fit": 6.18,
+      "axis_err": 2.2
+     },
+     {
+      "theta": 7.5,
+      "theta_true": 7.5,
+      "rmsd": 0.685,
+      "rmsd_d5": 0.731,
+      "rmsd_rest": 0.666,
+      "bent_rest": 0.636,
+      "bent_d5": 0.605,
+      "theta_fit": 6.68,
+      "axis_err": 6.6
+     },
+     {
+      "theta": 9.0,
+      "theta_true": 9.0,
+      "rmsd": 0.714,
+      "rmsd_d5": 0.788,
+      "rmsd_rest": 0.683,
+      "bent_rest": 0.662,
+      "bent_d5": 0.655,
+      "theta_fit": 8.02,
+      "axis_err": 2.5
+     },
+     {
+      "theta": 10.5,
+      "theta_true": 10.51,
+      "rmsd": 0.721,
+      "rmsd_d5": 0.696,
+      "rmsd_rest": 0.73,
+      "bent_rest": 0.697,
+      "bent_d5": 0.647,
+      "theta_fit": 9.95,
+      "axis_err": 3.5
+     },
+     {
+      "theta": 12.0,
+      "theta_true": 12.02,
+      "rmsd": 0.739,
+      "rmsd_d5": 0.801,
+      "rmsd_rest": 0.713,
+      "bent_rest": 0.69,
+      "bent_d5": 0.692,
+      "theta_fit": 11.05,
+      "axis_err": 1.3
+     },
+     {
+      "theta": 13.5,
+      "theta_true": 13.52,
+      "rmsd": 0.743,
+      "rmsd_d5": 0.878,
+      "rmsd_rest": 0.683,
+      "bent_rest": 0.658,
+      "bent_d5": 0.733,
+      "theta_fit": 12.54,
+      "axis_err": 4.5
+     },
+     {
+      "theta": 15.0,
+      "theta_true": 15.02,
+      "rmsd": 0.78,
+      "rmsd_d5": 0.94,
+      "rmsd_rest": 0.708,
+      "bent_rest": 0.685,
+      "bent_d5": 0.772,
+      "theta_fit": 13.65,
+      "axis_err": 1.8
+     }
+    ],
+    "domains": 2,
+    "domain_agreement": 0.9922,
+    "hinge_near_truth": 5,
+    "hinge_elsewhere": 0,
+    "boundary_residues": 119,
+    "hinges": [
+     "A:731-736"
+    ],
+    "boundaries": [
+     "A:503-505",
+     "A:508",
+     "A:538-551",
+     "A:572-574",
+     "A:579",
+     "A:583-588",
+     "A:591",
+     "A:598-608",
+     "A:614-623",
+     "A:657-662",
+     "A:695-697",
+     "A:717-721"
+    ],
+    "body_angle": [
+     0.41,
+     12.45
+    ],
+    "weight": 10.0,
+    "seconds": 173.0,
+    "elastic_pairs": 9752,
+    "bond_rmsd": 0.0016,
+    "clash": 0.0,
+    "rigid_stage": [
+     [
+      794.06,
+      4.04,
+      true
+     ],
+     [
+      124.88,
+      0.98,
+      true
+     ],
+     [
+      167.74,
+      1.05,
+      true
+     ],
+     [
+      123.29,
+      0.73,
+      true
+     ],
+     [
+      76.63,
+      0.63,
+      true
+     ],
+     [
+      53.17,
+      0.74,
+      true
+     ],
+     [
+      98.09,
+      0.55,
+      true
+     ],
+     [
+      72.3,
+      0.84,
+      true
+     ],
+     [
+      158.58,
+      0.98,
+      true
+     ],
+     [
+      89.73,
+      0.81,
+      true
+     ],
+     [
+      51.26,
+      0.47,
+      true
+     ]
+    ],
+    "rigid_undone": 0,
+    "rigid_link_max_a": 4.04,
+    "iterations": 4600,
+    "map_level_s": 0.7,
+    "hbonds_kept": [
+     0.9324,
+     0.9291,
+     0.9155,
+     0.9122,
+     0.9257,
+     0.902,
+     0.9155,
+     0.9088,
+     0.9122,
+     0.9189,
+     0.9223
+    ],
+    "rama_outliers": 0.2,
+    "cc_mask": [
+     0.4868,
+     0.4904,
+     0.4996,
+     0.4965,
+     0.5015,
+     0.4933,
+     0.4843,
+     0.4805,
+     0.4947,
+     0.4912,
+     0.4909
+    ],
+    "rama_z": [
+     1.62,
+     2.02,
+     2.12,
+     1.7,
+     1.8,
+     1.55,
+     1.66,
+     1.91,
+     2.07,
+     2.17,
+     2.15
+    ],
+    "res": 4.0,
+    "noise": 2.0,
+    "w": 1.0,
+    "to": "fit",
+    "start": "zero",
+    "rigid": [
+     2,
+     4
+    ],
+    "coarse_steps": true,
+    "link_sigma": 0.25,
+    "link_max": Infinity,
+    "check": true
+   },
+   {
+    "frames": [
+     {
+      "theta": 0.0,
+      "theta_true": 0.0,
+      "rmsd": 0.977,
+      "rmsd_d5": 1.054,
+      "rmsd_rest": 0.946,
+      "bent_rest": 0.928,
+      "bent_d5": 0.916,
+      "theta_fit": 1.04,
+      "axis_err": null
+     },
+     {
+      "theta": 1.5,
+      "theta_true": 1.49,
+      "rmsd": 0.971,
+      "rmsd_d5": 1.081,
+      "rmsd_rest": 0.925,
+      "bent_rest": 0.903,
+      "bent_d5": 0.923,
+      "theta_fit": 2.09,
+      "axis_err": 5.5
+     },
+     {
+      "theta": 3.0,
+      "theta_true": 2.98,
+      "rmsd": 1.011,
+      "rmsd_d5": 1.251,
+      "rmsd_rest": 0.9,
+      "bent_rest": 0.87,
+      "bent_d5": 0.891,
+      "theta_fit": 2.76,
+      "axis_err": 4.6
+     },
+     {
+      "theta": 4.5,
+      "theta_true": 4.49,
+      "rmsd": 0.887,
+      "rmsd_d5": 0.944,
+      "rmsd_rest": 0.863,
+      "bent_rest": 0.851,
+      "bent_d5": 0.847,
+      "theta_fit": 5.34,
+      "axis_err": 0.9
+     },
+     {
+      "theta": 6.0,
+      "theta_true": 6.02,
+      "rmsd": 0.866,
+      "rmsd_d5": 0.992,
+      "rmsd_rest": 0.812,
+      "bent_rest": 0.793,
+      "bent_d5": 0.796,
+      "theta_fit": 5.96,
+      "axis_err": 2.2
+     },
+     {
+      "theta": 7.5,
+      "theta_true": 7.5,
+      "rmsd": 0.696,
+      "rmsd_d5": 0.69,
+      "rmsd_rest": 0.699,
+      "bent_rest": 0.697,
+      "bent_d5": 0.68,
+      "theta_fit": 7.56,
+      "axis_err": 0.3
+     },
+     {
+      "theta": 9.0,
+      "theta_true": 9.0,
+      "rmsd": 0.843,
+      "rmsd_d5": 0.919,
+      "rmsd_rest": 0.811,
+      "bent_rest": 0.799,
+      "bent_d5": 0.805,
+      "theta_fit": 8.93,
+      "axis_err": 3.2
+     },
+     {
+      "theta": 10.5,
+      "theta_true": 10.51,
+      "rmsd": 0.894,
+      "rmsd_d5": 0.985,
+      "rmsd_rest": 0.856,
+      "bent_rest": 0.845,
+      "bent_d5": 0.865,
+      "theta_fit": 10.33,
+      "axis_err": 4.2
+     },
+     {
+      "theta": 12.0,
+      "theta_true": 12.02,
+      "rmsd": 0.925,
+      "rmsd_d5": 1.016,
+      "rmsd_rest": 0.887,
+      "bent_rest": 0.876,
+      "bent_d5": 0.897,
+      "theta_fit": 11.83,
+      "axis_err": 4.5
+     },
+     {
+      "theta": 13.5,
+      "theta_true": 13.52,
+      "rmsd": 0.944,
+      "rmsd_d5": 1.034,
+      "rmsd_rest": 0.906,
+      "bent_rest": 0.896,
+      "bent_d5": 0.917,
+      "theta_fit": 13.31,
+      "axis_err": 4.9
+     },
+     {
+      "theta": 15.0,
+      "theta_true": 15.02,
+      "rmsd": 0.954,
+      "rmsd_d5": 1.044,
+      "rmsd_rest": 0.917,
+      "bent_rest": 0.908,
+      "bent_d5": 0.929,
+      "theta_fit": 14.77,
+      "axis_err": 4.7
+     }
+    ],
+    "domains": 2,
+    "domain_agreement": 0.9922,
+    "hinge_near_truth": 4,
+    "hinge_elsewhere": 0,
+    "boundary_residues": 117,
+    "hinges": [
+     "A:732-735"
+    ],
+    "boundaries": [
+     "A:502-508",
+     "A:538-554",
+     "A:574",
+     "A:579",
+     "A:583-588",
+     "A:598-604",
+     "A:608",
+     "A:614-623",
+     "A:657-662",
+     "A:695-697",
+     "A:717-721",
+     "A:729-734"
+    ],
+    "body_angle": [
+     0.17,
+     13.43
+    ],
+    "weight": 9.389736923075716,
+    "seconds": 178.7,
+    "elastic_pairs": 9447,
+    "bond_rmsd": 0.0019,
+    "clash": 0.0,
+    "rigid_stage": [
+     [
+      -36.96,
+      2.98,
+      false
+     ],
+     [
+      67.98,
+      0.91,
+      true
+     ],
+     [
+      117.16,
+      0.91,
+      true
+     ],
+     [
+      121.39,
+      0.99,
+      true
+     ],
+     [
+      122.26,
+      1.01,
+      true
+     ],
+     [
+      121.49,
+      1.03,
+      true
+     ],
+     [
+      54.45,
+      0.58,
+      true
+     ],
+     [
+      -2.21,
+      1.4,
+      false
+     ],
+     [
+      87.68,
+      2.27,
+      true
+     ],
+     [
+      -97.13,
+      2.14,
+      false
+     ],
+     [
+      -7.09,
+      3.02,
+      false
+     ]
+    ],
+    "rigid_undone": 4,
+    "rigid_link_max_a": 3.02,
+    "iterations": 4600,
+    "map_level_s": 1.8,
+    "hbonds_kept": [
+     0.9963,
+     0.9963,
+     0.9963,
+     0.9963,
+     0.9927,
+     0.9963,
+     0.989,
+     0.9927,
+     0.9927,
+     0.9927,
+     0.9927
+    ],
+    "rama_outliers": 0.2,
+    "cc_mask": [
+     0.9341,
+     0.9345,
+     0.9355,
+     0.9426,
+     0.9472,
+     0.959,
+     0.9474,
+     0.9426,
+     0.9393,
+     0.9375,
+     0.9366
+    ],
+    "rama_z": [
+     1.39,
+     1.47,
+     1.59,
+     1.67,
+     1.71,
+     1.75,
+     1.74,
+     1.58,
+     1.58,
+     1.47,
+     1.36
+    ],
+    "res": 8.0,
+    "noise": 0.0,
+    "w": 1.0,
+    "to": "fit",
+    "start": "anchor",
+    "rigid": [
+     2,
+     4
+    ],
+    "coarse_steps": true,
+    "link_sigma": 0.25,
+    "link_max": Infinity,
+    "check": true
+   },
+   {
+    "frames": [
+     {
+      "theta": 0.0,
+      "theta_true": 0.0,
+      "rmsd": 1.001,
+      "rmsd_d5": 1.002,
+      "rmsd_rest": 1.0,
+      "bent_rest": 0.988,
+      "bent_d5": 0.893,
+      "theta_fit": 0.88,
+      "axis_err": null
+     },
+     {
+      "theta": 1.5,
+      "theta_true": 1.49,
+      "rmsd": 0.989,
+      "rmsd_d5": 0.989,
+      "rmsd_rest": 0.988,
+      "bent_rest": 0.978,
+      "bent_d5": 0.897,
+      "theta_fit": 2.03,
+      "axis_err": 6.5
+     },
+     {
+      "theta": 3.0,
+      "theta_true": 2.98,
+      "rmsd": 0.971,
+      "rmsd_d5": 0.969,
+      "rmsd_rest": 0.972,
+      "bent_rest": 0.963,
+      "bent_d5": 0.891,
+      "theta_fit": 3.08,
+      "axis_err": 5.0
+     },
+     {
+      "theta": 4.5,
+      "theta_true": 4.49,
+      "rmsd": 0.976,
+      "rmsd_d5": 1.019,
+      "rmsd_rest": 0.958,
+      "bent_rest": 0.945,
+      "bent_d5": 0.885,
+      "theta_fit": 3.86,
+      "axis_err": 5.8
+     },
+     {
+      "theta": 6.0,
+      "theta_true": 6.02,
+      "rmsd": 1.08,
+      "rmsd_d5": 1.356,
+      "rmsd_rest": 0.952,
+      "bent_rest": 0.926,
+      "bent_d5": 0.899,
+      "theta_fit": 4.14,
+      "axis_err": 8.2
+     },
+     {
+      "theta": 7.5,
+      "theta_true": 7.5,
+      "rmsd": 1.425,
+      "rmsd_d5": 2.224,
+      "rmsd_rest": 0.948,
+      "bent_rest": 0.886,
+      "bent_d5": 0.875,
+      "theta_fit": 3.71,
+      "axis_err": 12.1
+     },
+     {
+      "theta": 9.0,
+      "theta_true": 9.0,
+      "rmsd": 1.386,
+      "rmsd_d5": 1.806,
+      "rmsd_rest": 1.183,
+      "bent_rest": 1.151,
+      "bent_d5": 0.97,
+      "theta_fit": 6.58,
+      "axis_err": 9.0
+     },
+     {
+      "theta": 10.5,
+      "theta_true": 10.51,
+      "rmsd": 1.339,
+      "rmsd_d5": 1.84,
+      "rmsd_rest": 1.083,
+      "bent_rest": 1.066,
+      "bent_d5": 1.034,
+      "theta_fit": 7.59,
+      "axis_err": 6.4
+     },
+     {
+      "theta": 12.0,
+      "theta_true": 12.02,
+      "rmsd": 1.388,
+      "rmsd_d5": 1.583,
+      "rmsd_rest": 1.303,
+      "bent_rest": 1.28,
+      "bent_d5": 1.023,
+      "theta_fit": 10.07,
+      "axis_err": 5.6
+     },
+     {
+      "theta": 13.5,
+      "theta_true": 13.52,
+      "rmsd": 1.351,
+      "rmsd_d5": 1.696,
+      "rmsd_rest": 1.19,
+      "bent_rest": 1.173,
+      "bent_d5": 1.055,
+      "theta_fit": 10.96,
+      "axis_err": 4.5
+     },
+     {
+      "theta": 15.0,
+      "theta_true": 15.02,
+      "rmsd": 1.422,
+      "rmsd_d5": 1.48,
+      "rmsd_rest": 1.398,
+      "bent_rest": 1.375,
+      "bent_d5": 1.024,
+      "theta_fit": 13.37,
+      "axis_err": 4.4
+     }
+    ],
+    "domains": 3,
+    "domain_agreement": 0.9863,
+    "hinge_near_truth": 2,
+    "hinge_elsewhere": 9,
+    "boundary_residues": 165,
+    "hinges": [
+     "A:614-622",
+     "A:733-734"
+    ],
+    "boundaries": [
+     "A:302-305",
+     "A:347-354",
+     "A:377-385",
+     "A:405",
+     "A:503-508",
+     "A:538-557",
+     "A:564",
+     "A:567-574",
+     "A:579",
+     "A:583-588",
+     "A:591",
+     "A:598-608"
+    ],
+    "body_angle": [
+     0.49,
+     12.2,
+     4.5
+    ],
+    "weight": 10.0,
+    "seconds": 165.4,
+    "elastic_pairs": 9752,
+    "bond_rmsd": 0.0019,
+    "clash": 0.0,
+    "rigid_stage": [
+     [
+      327.48,
+      2.94,
+      true
+     ],
+     [
+      28.27,
+      1.43,
+      true
+     ],
+     [
+      -25.46,
+      1.27,
+      false
+     ],
+     [
+      12.7,
+      1.42,
+      true
+     ],
+     [
+      -39.34,
+      1.26,
+      false
+     ],
+     [
+      2.74,
+      1.35,
+      true
+     ],
+     [
+      -137.56,
+      1.7,
+      false
+     ],
+     [
+      -110.96,
+      2.0,
+      false
+     ],
+     [
+      -54.1,
+      2.21,
+      false
+     ],
+     [
+      -31.05,
+      2.34,
+      false
+     ],
+     [
+      -9.62,
+      2.46,
+      false
+     ]
+    ],
+    "rigid_undone": 7,
+    "rigid_link_max_a": 2.94,
+    "iterations": 4600,
+    "map_level_s": 0.6,
+    "hbonds_kept": [
+     0.9797,
+     0.9831,
+     0.9831,
+     0.9831,
+     0.9831,
+     0.9797,
+     0.9831,
+     0.9865,
+     0.9831,
+     0.9797,
+     0.9764
+    ],
+    "rama_outliers": 0.2,
+    "cc_mask": [
+     0.9332,
+     0.9335,
+     0.9367,
+     0.9405,
+     0.9384,
+     0.913,
+     0.9224,
+     0.925,
+     0.9231,
+     0.9228,
+     0.9193
+    ],
+    "rama_z": [
+     1.35,
+     1.36,
+     1.35,
+     1.36,
+     1.41,
+     1.4,
+     1.23,
+     1.31,
+     1.16,
+     1.3,
+     1.18
+    ],
+    "res": 8.0,
+    "noise": 0.0,
+    "w": 1.0,
+    "to": "fit",
+    "start": "zero",
+    "rigid": [
+     2,
+     4
+    ],
+    "coarse_steps": true,
+    "link_sigma": 0.25,
+    "link_max": Infinity,
+    "check": true
+   },
+   {
+    "frames": [
+     {
+      "theta": 0.0,
+      "theta_true": 0.0,
+      "rmsd": 1.944,
+      "rmsd_d5": 2.903,
+      "rmsd_rest": 1.404,
+      "bent_rest": 1.12,
+      "bent_d5": 1.095,
+      "theta_fit": 2.38,
+      "axis_err": null
+     },
+     {
+      "theta": 1.5,
+      "theta_true": 1.49,
+      "rmsd": 1.661,
+      "rmsd_d5": 2.118,
+      "rmsd_rest": 1.445,
+      "bent_rest": 1.102,
+      "bent_d5": 0.954,
+      "theta_fit": 5.5,
+      "axis_err": 50.3
+     },
+     {
+      "theta": 3.0,
+      "theta_true": 2.98,
+      "rmsd": 1.143,
+      "rmsd_d5": 1.139,
+      "rmsd_rest": 1.145,
+      "bent_rest": 1.025,
+      "bent_d5": 0.893,
+      "theta_fit": 5.22,
+      "axis_err": 5.4
+     },
+     {
+      "theta": 4.5,
+      "theta_true": 4.49,
+      "rmsd": 1.193,
+      "rmsd_d5": 1.333,
+      "rmsd_rest": 1.134,
+      "bent_rest": 0.956,
+      "bent_d5": 0.912,
+      "theta_fit": 6.1,
+      "axis_err": 9.3
+     },
+     {
+      "theta": 6.0,
+      "theta_true": 6.02,
+      "rmsd": 1.383,
+      "rmsd_d5": 1.894,
+      "rmsd_rest": 1.123,
+      "bent_rest": 1.028,
+      "bent_d5": 0.796,
+      "theta_fit": 7.23,
+      "axis_err": 10.7
+     },
+     {
+      "theta": 7.5,
+      "theta_true": 7.5,
+      "rmsd": 1.035,
+      "rmsd_d5": 0.838,
+      "rmsd_rest": 1.102,
+      "bent_rest": 1.025,
+      "bent_d5": 0.773,
+      "theta_fit": 7.95,
+      "axis_err": 2.0
+     },
+     {
+      "theta": 9.0,
+      "theta_true": 9.0,
+      "rmsd": 1.251,
+      "rmsd_d5": 1.612,
+      "rmsd_rest": 1.078,
+      "bent_rest": 0.979,
+      "bent_d5": 0.91,
+      "theta_fit": 6.65,
+      "axis_err": 9.8
+     },
+     {
+      "theta": 10.5,
+      "theta_true": 10.51,
+      "rmsd": 1.382,
+      "rmsd_d5": 1.648,
+      "rmsd_rest": 1.264,
+      "bent_rest": 1.031,
+      "bent_d5": 0.929,
+      "theta_fit": 10.46,
+      "axis_err": 15.4
+     },
+     {
+      "theta": 12.0,
+      "theta_true": 12.02,
+      "rmsd": 1.327,
+      "rmsd_d5": 1.37,
+      "rmsd_rest": 1.31,
+      "bent_rest": 1.022,
+      "bent_d5": 0.95,
+      "theta_fit": 10.98,
+      "axis_err": 14.7
+     },
+     {
+      "theta": 13.5,
+      "theta_true": 13.52,
+      "rmsd": 1.237,
+      "rmsd_d5": 1.222,
+      "rmsd_rest": 1.243,
+      "bent_rest": 1.047,
+      "bent_d5": 0.883,
+      "theta_fit": 13.31,
+      "axis_err": 15.3
+     },
+     {
+      "theta": 15.0,
+      "theta_true": 15.02,
+      "rmsd": 1.274,
+      "rmsd_d5": 1.242,
+      "rmsd_rest": 1.286,
+      "bent_rest": 1.057,
+      "bent_d5": 0.99,
+      "theta_fit": 15.54,
+      "axis_err": 3.3
+     }
+    ],
+    "domains": 2,
+    "domain_agreement": 0.9922,
+    "hinge_near_truth": 0,
+    "hinge_elsewhere": 0,
+    "boundary_residues": 150,
+    "hinges": [],
+    "boundaries": [
+     "A:103",
+     "A:502-510",
+     "A:537-550",
+     "A:567-568",
+     "A:572-576",
+     "A:579",
+     "A:583-588",
+     "A:591",
+     "A:596-623",
+     "A:655-662",
+     "A:692-699",
+     "A:717-720"
+    ],
+    "body_angle": [
+     0.93,
+     16.38
+    ],
+    "weight": 12.345808459513188,
+    "seconds": 165.3,
+    "elastic_pairs": 9447,
+    "bond_rmsd": 0.0017,
+    "clash": 0.0,
+    "rigid_stage": [
+     [
+      -14.8,
+      5.47,
+      false
+     ],
+     [
+      35.63,
+      1.02,
+      true
+     ],
+     [
+      100.09,
+      1.25,
+      true
+     ],
+     [
+      230.84,
+      2.95,
+      true
+     ],
+     [
+      72.92,
+      1.64,
+      true
+     ],
+     [
+      96.57,
+      2.36,
+      true
+     ],
+     [
+      33.5,
+      1.57,
+      true
+     ],
+     [
+      64.4,
+      0.65,
+      true
+     ],
+     [
+      -88.83,
+      5.49,
+      false
+     ],
+     [
+      25.63,
+      2.69,
+      true
+     ],
+     [
+      175.57,
+      2.2,
+      true
+     ]
+    ],
+    "rigid_undone": 2,
+    "rigid_link_max_a": 5.49,
+    "iterations": 4600,
+    "map_level_s": 1.7,
+    "hbonds_kept": [
+     0.956,
+     0.9597,
+     0.9744,
+     0.978,
+     0.978,
+     0.9634,
+     0.9634,
+     0.9634,
+     0.9597,
+     0.967,
+     0.956
+    ],
+    "rama_outliers": 0.29,
+    "cc_mask": [
+     0.4931,
+     0.4486,
+     0.4837,
+     0.474,
+     0.4911,
+     0.5066,
+     0.4678,
+     0.4836,
+     0.4906,
+     0.4631,
+     0.4826
+    ],
+    "rama_z": [
+     1.48,
+     1.33,
+     1.52,
+     1.23,
+     1.65,
+     1.36,
+     1.18,
+     1.73,
+     1.41,
+     1.52,
+     1.64
+    ],
+    "res": 8.0,
+    "noise": 2.0,
+    "w": 1.0,
+    "to": "fit",
+    "start": "anchor",
+    "rigid": [
+     2,
+     4
+    ],
+    "coarse_steps": true,
+    "link_sigma": 0.25,
+    "link_max": Infinity,
+    "check": true
+   },
+   {
+    "frames": [
+     {
+      "theta": 0.0,
+      "theta_true": 0.0,
+      "rmsd": 2.456,
+      "rmsd_d5": 2.555,
+      "rmsd_rest": 2.416,
+      "bent_rest": 1.949,
+      "bent_d5": 0.997,
+      "theta_fit": 1.69,
+      "axis_err": null
+     },
+     {
+      "theta": 1.5,
+      "theta_true": 1.49,
+      "rmsd": 1.708,
+      "rmsd_d5": 1.766,
+      "rmsd_rest": 1.685,
+      "bent_rest": 1.65,
+      "bent_d5": 0.978,
+      "theta_fit": 2.87,
+      "axis_err": 10.1
+     },
+     {
+      "theta": 3.0,
+      "theta_true": 2.98,
+      "rmsd": 1.914,
+      "rmsd_d5": 2.181,
+      "rmsd_rest": 1.8,
+      "bent_rest": 1.747,
+      "bent_d5": 0.903,
+      "theta_fit": 3.33,
+      "axis_err": 25.1
+     },
+     {
+      "theta": 4.5,
+      "theta_true": 4.49,
+      "rmsd": 1.72,
+      "rmsd_d5": 1.759,
+      "rmsd_rest": 1.705,
+      "bent_rest": 1.578,
+      "bent_d5": 0.982,
+      "theta_fit": 5.08,
+      "axis_err": 5.5
+     },
+     {
+      "theta": 6.0,
+      "theta_true": 6.02,
+      "rmsd": 2.226,
+      "rmsd_d5": 2.841,
+      "rmsd_rest": 1.934,
+      "bent_rest": 1.864,
+      "bent_d5": 0.892,
+      "theta_fit": 5.3,
+      "axis_err": 21.1
+     },
+     {
+      "theta": 7.5,
+      "theta_true": 7.5,
+      "rmsd": 2.099,
+      "rmsd_d5": 2.435,
+      "rmsd_rest": 1.952,
+      "bent_rest": 1.364,
+      "bent_d5": 0.765,
+      "theta_fit": 4.99,
+      "axis_err": 5.4
+     },
+     {
+      "theta": 9.0,
+      "theta_true": 9.0,
+      "rmsd": 2.166,
+      "rmsd_d5": 3.27,
+      "rmsd_rest": 1.535,
+      "bent_rest": 1.474,
+      "bent_d5": 1.022,
+      "theta_fit": 5.08,
+      "axis_err": 34.1
+     },
+     {
+      "theta": 10.5,
+      "theta_true": 10.51,
+      "rmsd": 2.038,
+      "rmsd_d5": 2.681,
+      "rmsd_rest": 1.724,
+      "bent_rest": 1.541,
+      "bent_d5": 1.107,
+      "theta_fit": 7.37,
+      "axis_err": 17.5
+     },
+     {
+      "theta": 12.0,
+      "theta_true": 12.02,
+      "rmsd": 2.333,
+      "rmsd_d5": 2.613,
+      "rmsd_rest": 2.214,
+      "bent_rest": 1.941,
+      "bent_d5": 1.227,
+      "theta_fit": 9.14,
+      "axis_err": 19.4
+     },
+     {
+      "theta": 13.5,
+      "theta_true": 13.52,
+      "rmsd": 2.124,
+      "rmsd_d5": 2.179,
+      "rmsd_rest": 2.102,
+      "bent_rest": 1.982,
+      "bent_d5": 1.124,
+      "theta_fit": 11.37,
+      "axis_err": 13.0
+     },
+     {
+      "theta": 15.0,
+      "theta_true": 15.02,
+      "rmsd": 2.439,
+      "rmsd_d5": 2.278,
+      "rmsd_rest": 2.499,
+      "bent_rest": 2.382,
+      "bent_d5": 1.254,
+      "theta_fit": 13.97,
+      "axis_err": 5.9
+     }
+    ],
+    "domains": 3,
+    "domain_agreement": 0.9853,
+    "hinge_near_truth": 0,
+    "hinge_elsewhere": 2,
+    "boundary_residues": 198,
+    "hinges": [
+     "A:613-614"
+    ],
+    "boundaries": [
+     "A:103",
+     "A:299-305",
+     "A:346-354",
+     "A:375-386",
+     "A:405",
+     "A:502-510",
+     "A:537-557",
+     "A:564-569",
+     "A:572-574",
+     "A:579",
+     "A:583-591",
+     "A:598-608"
+    ],
+    "body_angle": [
+     2.22,
+     11.24,
+     5.12
+    ],
+    "weight": 14.142135623730951,
+    "seconds": 164.7,
+    "elastic_pairs": 9752,
+    "bond_rmsd": 0.0019,
+    "clash": 0.0,
+    "rigid_stage": [
+     [
+      324.46,
+      3.44,
+      true
+     ],
+     [
+      137.23,
+      2.87,
+      true
+     ],
+     [
+      80.51,
+      1.29,
+      true
+     ],
+     [
+      157.19,
+      2.66,
+      true
+     ],
+     [
+      121.8,
+      1.68,
+      true
+     ],
+     [
+      86.4,
+      3.01,
+      true
+     ],
+     [
+      91.62,
+      2.56,
+      true
+     ],
+     [
+      59.36,
+      0.56,
+      true
+     ],
+     [
+      28.52,
+      1.99,
+      true
+     ],
+     [
+      -44.04,
+      2.15,
+      false
+     ],
+     [
+      128.79,
+      2.13,
+      true
+     ]
+    ],
+    "rigid_undone": 1,
+    "rigid_link_max_a": 3.44,
+    "iterations": 4600,
+    "map_level_s": 1.6,
+    "hbonds_kept": [
+     0.9257,
+     0.9358,
+     0.9459,
+     0.9358,
+     0.9223,
+     0.9324,
+     0.9122,
+     0.9155,
+     0.9054,
+     0.902,
+     0.8649
+    ],
+    "rama_outliers": 0.39,
+    "cc_mask": [
+     0.5073,
+     0.4788,
+     0.4721,
+     0.4862,
+     0.4805,
+     0.4973,
+     0.4545,
+     0.4575,
+     0.4891,
+     0.4596,
+     0.4723
+    ],
+    "rama_z": [
+     0.87,
+     0.57,
+     0.36,
+     0.5,
+     1.08,
+     0.94,
+     0.52,
+     0.53,
+     0.74,
+     0.7,
+     0.78
+    ],
+    "res": 8.0,
+    "noise": 2.0,
+    "w": 1.0,
+    "to": "fit",
+    "start": "zero",
+    "rigid": [
+     2,
+     4
+    ],
+    "coarse_steps": true,
+    "link_sigma": 0.25,
+    "link_max": Infinity,
+    "check": true
+   }
+  ],
+  "axis": [
+   0.007732421580585447,
+   0.8985758994968094,
+   0.43875
+  ],
+  "start_rmsd_15": {
+   "theta": 15.0,
+   "theta_true": 15.02,
+   "rmsd": 4.778,
+   "rmsd_d5": 9.022,
+   "rmsd_rest": 0.197,
+   "bent_rest": 0.197,
+   "bent_d5": 0.198,
+   "theta_fit": 0.0,
+   "axis_err": null
+  }
+ },
+ "modecheck_null_summary": {
+  "sets": 30,
+  "modes": 27000,
+  "modes_flagged": 1,
+  "any_test_significant_min": 0.0,
+  "any_test_significant_max": 0.0167
+ }
+}

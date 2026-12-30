@@ -1,0 +1,792 @@
+{
+  "arguments": {
+    "case": "case_A_ts45_ts54",
+    "script": "<private>",
+    "picks": "C-same s0 refined annotation picks of TS_45 / TS_54 in RELION's alignment frame (6,988), half sets seed 0 / 1",
+    "extract_preset": "Bin 1 for high resolution",
+    "refine_preset": "Bin 1 from a bin-2 refinement",
+    "sym": "C6",
+    "diameter_a": 230,
+    "start": "C-same s0 bin-2 map",
+    "scorer": "<private>"
+  },
+  "code": {
+    "celeris_commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+    "arms": "aln_base = TomoAlign defaults at the release (retrack off) on RELION's CTF; aln_cand = Celeris CTF (TomoMotionCtf, no movies) + TomoAlign retrack on; ctf_strip / ctf_series = TomoMotionCtf ctf_method strip / series on RELION's alignment; ctf_relion = RELION's tilt series as imported"
+  },
+  "hardware": "cluster job 97162 (ctf arms: one RTX 2080 Ti) and 97163 (aln arms: one RTX PRO 4500 Blackwell), shared nodes",
+  "summary": {
+    "ctf_relion": {
+      "map_model_mean_8_5": [
+        0.4025,
+        0.398
+      ],
+      "mean": 0.4002,
+      "spread": 0.0045,
+      "delta_vs_ctf_relion": 0.0,
+      "job_resolution_a": [
+        7.01,
+        6.65
+      ],
+      "scorer_fsc0143_a": [
+        5.578,
+        5.618
+      ],
+      "map_model_fsc05_a": [
+        7.119,
+        7.109
+      ],
+      "particles": [
+        6988,
+        6988
+      ]
+    },
+    "ctf_strip": {
+      "map_model_mean_8_5": [
+        0.3576,
+        0.3733
+      ],
+      "mean": 0.3654,
+      "spread": 0.0157,
+      "delta_vs_ctf_relion": -0.0348,
+      "job_resolution_a": [
+        7.2,
+        7.01
+      ],
+      "scorer_fsc0143_a": [
+        5.657,
+        5.909
+      ],
+      "map_model_fsc05_a": [
+        7.151,
+        7.107
+      ],
+      "particles": [
+        6988,
+        6988
+      ]
+    },
+    "ctf_series": {
+      "map_model_mean_8_5": [
+        0.3721,
+        0.3863
+      ],
+      "mean": 0.3792,
+      "spread": 0.0142,
+      "delta_vs_ctf_relion": -0.0211,
+      "job_resolution_a": [
+        7.01,
+        6.82
+      ],
+      "scorer_fsc0143_a": [
+        5.664,
+        5.64
+      ],
+      "map_model_fsc05_a": [
+        7.141,
+        7.064
+      ],
+      "particles": [
+        6988,
+        6988
+      ]
+    },
+    "aln_base": {
+      "map_model_mean_8_5": [
+        0.4618,
+        0.4897
+      ],
+      "mean": 0.4758,
+      "spread": 0.0279,
+      "delta_vs_ctf_relion": 0.0755,
+      "job_resolution_a": [
+        6.32,
+        5.63
+      ],
+      "scorer_fsc0143_a": [
+        4.647,
+        4.553
+      ],
+      "map_model_fsc05_a": [
+        7.019,
+        6.275
+      ],
+      "particles": [
+        6988,
+        6988
+      ]
+    },
+    "aln_cand": {
+      "map_model_mean_8_5": [
+        0.477,
+        0.5122
+      ],
+      "mean": 0.4946,
+      "spread": 0.0352,
+      "delta_vs_ctf_relion": 0.0943,
+      "job_resolution_a": [
+        6.32,
+        5.89
+      ],
+      "scorer_fsc0143_a": [
+        4.829,
+        4.705
+      ],
+      "map_model_fsc05_a": [
+        6.537,
+        6.307
+      ],
+      "particles": [
+        6988,
+        6988
+      ]
+    }
+  },
+  "arms": {
+    "ctf_relion": {
+      "jobs": {
+        "arm": "ctf_relion",
+        "tilts": 1,
+        "seeds": {
+          "0": {
+            "pick": 3,
+            "extract": 4,
+            "refine": 5,
+            "status": "finished",
+            "resolution_a": 7.01,
+            "particles": 6988
+          },
+          "1": {
+            "pick": 6,
+            "extract": 7,
+            "refine": 8,
+            "status": "finished",
+            "resolution_a": 6.65,
+            "particles": 6988
+          }
+        },
+        "seconds": 1134
+      },
+      "score": {
+        "apix": 1.350000023841858,
+        "box": 192,
+        "arms": [
+          {
+            "arm": "ctf_relion_s0",
+            "in_place": {
+              "i143": 5.538,
+              "shell143": 5.635,
+              "fsc_45_35": 0.007,
+              "bridge_would_fire": false
+            },
+            "global_placement": {
+              "shift_a": [
+                -2.71,
+                -3.29,
+                -6.18
+              ],
+              "angle_deg": 128.292,
+              "ncc_local": 0.3939,
+              "ncc_global": 0.433,
+              "ncc_axis_sweep": 0.4063,
+              "used": "global",
+              "axis_sweep_angle_deg": 0.0,
+              "axis_sweep_dz_a": -7.5
+            },
+            "framed": {
+              "i143": 5.578,
+              "shell143": 5.635,
+              "fsc_45_35": -0.0012,
+              "bridge_would_fire": false
+            },
+            "moved_to_frame_a": [
+              2.25,
+              3.72,
+              -0.31
+            ],
+            "moved_to_frame_deg": 9.307,
+            "model": {
+              "fsc05": 7.119,
+              "fsc_45_35": 0.0681,
+              "fsc_6_4": 0.2149,
+              "fsc_8-5": 0.4025,
+              "fsc_8-6": 0.4799,
+              "fsc_6-4.5": 0.2598
+            },
+            "moved_to_dock_a": [
+              2.25,
+              3.72,
+              -0.31
+            ],
+            "moved_to_dock_deg": 9.307
+          },
+          {
+            "arm": "ctf_relion_s1",
+            "in_place": {
+              "i143": 5.563,
+              "shell143": 5.635,
+              "fsc_45_35": -0.0141,
+              "bridge_would_fire": false
+            },
+            "global_placement": {
+              "shift_a": [
+                -3.38,
+                -2.99,
+                -6.02
+              ],
+              "angle_deg": 128.279,
+              "ncc_local": 0.3916,
+              "ncc_global": 0.4339,
+              "ncc_axis_sweep": 0.4055,
+              "used": "global",
+              "axis_sweep_angle_deg": 0.0,
+              "axis_sweep_dz_a": -7.5
+            },
+            "framed": {
+              "i143": 5.618,
+              "shell143": 5.635,
+              "fsc_45_35": -0.01,
+              "bridge_would_fire": false
+            },
+            "moved_to_frame_a": [
+              3.0,
+              3.48,
+              -0.42
+            ],
+            "moved_to_frame_deg": 9.178,
+            "model": {
+              "fsc05": 7.109,
+              "fsc_45_35": 0.048,
+              "fsc_6_4": 0.206,
+              "fsc_8-5": 0.398,
+              "fsc_8-6": 0.4775,
+              "fsc_6-4.5": 0.2558
+            },
+            "moved_to_dock_a": [
+              3.0,
+              3.48,
+              -0.42
+            ],
+            "moved_to_dock_deg": 9.178
+          }
+        ]
+      }
+    },
+    "ctf_strip": {
+      "jobs": {
+        "arm": "ctf_strip",
+        "tilts": 2,
+        "seeds": {
+          "0": {
+            "pick": 4,
+            "extract": 5,
+            "refine": 6,
+            "status": "finished",
+            "resolution_a": 7.2,
+            "particles": 6988
+          },
+          "1": {
+            "pick": 7,
+            "extract": 8,
+            "refine": 9,
+            "status": "finished",
+            "resolution_a": 7.01,
+            "particles": 6988
+          }
+        },
+        "seconds": 1186
+      },
+      "score": {
+        "apix": 1.350000023841858,
+        "box": 192,
+        "arms": [
+          {
+            "arm": "ctf_strip_s0",
+            "in_place": {
+              "i143": 5.628,
+              "shell143": 5.635,
+              "fsc_45_35": 0.0004,
+              "bridge_would_fire": false
+            },
+            "global_placement": {
+              "shift_a": [
+                -3.31,
+                -3.4,
+                -5.94
+              ],
+              "angle_deg": 128.279,
+              "ncc_local": 0.3632,
+              "ncc_global": 0.4021,
+              "ncc_axis_sweep": 0.3765,
+              "used": "global",
+              "axis_sweep_angle_deg": 0.0,
+              "axis_sweep_dz_a": -7.5
+            },
+            "framed": {
+              "i143": 5.657,
+              "shell143": 5.76,
+              "fsc_45_35": -0.0042,
+              "bridge_would_fire": false
+            },
+            "moved_to_frame_a": [
+              2.85,
+              3.9,
+              -0.44
+            ],
+            "moved_to_frame_deg": 9.077,
+            "model": {
+              "fsc05": 7.151,
+              "fsc_45_35": 0.0149,
+              "fsc_6_4": 0.14,
+              "fsc_8-5": 0.3576,
+              "fsc_8-6": 0.4564,
+              "fsc_6-4.5": 0.1863
+            },
+            "moved_to_dock_a": [
+              2.85,
+              3.9,
+              -0.44
+            ],
+            "moved_to_dock_deg": 9.077
+          },
+          {
+            "arm": "ctf_strip_s1",
+            "in_place": {
+              "i143": 6.042,
+              "shell143": 6.171,
+              "fsc_45_35": -0.0045,
+              "bridge_would_fire": false
+            },
+            "global_placement": {
+              "shift_a": [
+                -3.12,
+                -3.38,
+                -6.06
+              ],
+              "angle_deg": 128.279,
+              "ncc_local": 0.3587,
+              "ncc_global": 0.3967,
+              "ncc_axis_sweep": 0.3728,
+              "used": "global",
+              "axis_sweep_angle_deg": 0.0,
+              "axis_sweep_dz_a": -7.5
+            },
+            "framed": {
+              "i143": 5.909,
+              "shell143": 6.028,
+              "fsc_45_35": -0.0033,
+              "bridge_would_fire": false
+            },
+            "moved_to_frame_a": [
+              2.6,
+              3.83,
+              -0.34
+            ],
+            "moved_to_frame_deg": 9.097,
+            "model": {
+              "fsc05": 7.107,
+              "fsc_45_35": -0.0026,
+              "fsc_6_4": 0.1424,
+              "fsc_8-5": 0.3733,
+              "fsc_8-6": 0.4638,
+              "fsc_6-4.5": 0.1975
+            },
+            "moved_to_dock_a": [
+              2.6,
+              3.83,
+              -0.34
+            ],
+            "moved_to_dock_deg": 9.097
+          }
+        ]
+      }
+    },
+    "ctf_series": {
+      "jobs": {
+        "arm": "ctf_series",
+        "tilts": 2,
+        "seeds": {
+          "0": {
+            "pick": 4,
+            "extract": 5,
+            "refine": 6,
+            "status": "finished",
+            "resolution_a": 7.01,
+            "particles": 6988
+          },
+          "1": {
+            "pick": 7,
+            "extract": 8,
+            "refine": 9,
+            "status": "finished",
+            "resolution_a": 6.82,
+            "particles": 6988
+          }
+        },
+        "seconds": 1297
+      },
+      "score": {
+        "apix": 1.350000023841858,
+        "box": 192,
+        "arms": [
+          {
+            "arm": "ctf_series_s0",
+            "in_place": {
+              "i143": 5.639,
+              "shell143": 5.76,
+              "fsc_45_35": -0.0038,
+              "bridge_would_fire": false
+            },
+            "global_placement": {
+              "shift_a": [
+                -3.02,
+                -3.49,
+                -6.06
+              ],
+              "angle_deg": 128.282,
+              "ncc_local": 0.3706,
+              "ncc_global": 0.4106,
+              "ncc_axis_sweep": 0.3841,
+              "used": "global",
+              "axis_sweep_angle_deg": 0.0,
+              "axis_sweep_dz_a": -7.5
+            },
+            "framed": {
+              "i143": 5.664,
+              "shell143": 5.76,
+              "fsc_45_35": -0.012,
+              "bridge_would_fire": false
+            },
+            "moved_to_frame_a": [
+              2.53,
+              3.94,
+              -0.35
+            ],
+            "moved_to_frame_deg": 9.08,
+            "model": {
+              "fsc05": 7.141,
+              "fsc_45_35": 0.0286,
+              "fsc_6_4": 0.1624,
+              "fsc_8-5": 0.3721,
+              "fsc_8-6": 0.4619,
+              "fsc_6-4.5": 0.2102
+            },
+            "moved_to_dock_a": [
+              2.53,
+              3.94,
+              -0.35
+            ],
+            "moved_to_dock_deg": 9.08
+          },
+          {
+            "arm": "ctf_series_s1",
+            "in_place": {
+              "i143": 5.986,
+              "shell143": 6.028,
+              "fsc_45_35": 0.0027,
+              "bridge_would_fire": false
+            },
+            "global_placement": {
+              "shift_a": [
+                -2.71,
+                -3.29,
+                -6.18
+              ],
+              "angle_deg": 128.287,
+              "ncc_local": 0.3692,
+              "ncc_global": 0.4076,
+              "ncc_axis_sweep": 0.383,
+              "used": "global",
+              "axis_sweep_angle_deg": 0.0,
+              "axis_sweep_dz_a": -7.5
+            },
+            "framed": {
+              "i143": 5.64,
+              "shell143": 5.76,
+              "fsc_45_35": 0.004,
+              "bridge_would_fire": false
+            },
+            "moved_to_frame_a": [
+              2.26,
+              3.72,
+              -0.25
+            ],
+            "moved_to_frame_deg": 9.211,
+            "model": {
+              "fsc05": 7.064,
+              "fsc_45_35": 0.0124,
+              "fsc_6_4": 0.1585,
+              "fsc_8-5": 0.3863,
+              "fsc_8-6": 0.4763,
+              "fsc_6-4.5": 0.2127
+            },
+            "moved_to_dock_a": [
+              2.26,
+              3.72,
+              -0.25
+            ],
+            "moved_to_dock_deg": 9.211
+          }
+        ]
+      }
+    },
+    "aln_base": {
+      "jobs": {
+        "arm": "aln_base",
+        "tilts": 2,
+        "seeds": {
+          "0": {
+            "pick": 4,
+            "extract": 5,
+            "refine": 6,
+            "status": "finished",
+            "resolution_a": 6.32,
+            "particles": 6988
+          },
+          "1": {
+            "pick": 7,
+            "extract": 8,
+            "refine": 9,
+            "status": "finished",
+            "resolution_a": 5.63,
+            "particles": 6988
+          }
+        },
+        "seconds": 876
+      },
+      "score": {
+        "apix": 1.350000023841858,
+        "box": 192,
+        "arms": [
+          {
+            "arm": "aln_base_s0",
+            "in_place": {
+              "i143": 4.648,
+              "shell143": 4.713,
+              "fsc_45_35": 0.0349,
+              "bridge_would_fire": false
+            },
+            "global_placement": {
+              "shift_a": [
+                -3.44,
+                -1.65,
+                -6.38
+              ],
+              "angle_deg": 111.184,
+              "ncc_local": 0.4634,
+              "ncc_global": 0.4903,
+              "ncc_axis_sweep": 0.4705,
+              "used": "global",
+              "axis_sweep_angle_deg": 0.0,
+              "axis_sweep_dz_a": -7.5
+            },
+            "framed": {
+              "i143": 4.647,
+              "shell143": 4.713,
+              "fsc_45_35": 0.0282,
+              "bridge_would_fire": false
+            },
+            "moved_to_frame_a": [
+              3.26,
+              2.26,
+              -0.12
+            ],
+            "moved_to_frame_deg": 9.927,
+            "model": {
+              "fsc05": 7.019,
+              "fsc_45_35": 0.1221,
+              "fsc_6_4": 0.3197,
+              "fsc_8-5": 0.4618,
+              "fsc_8-6": 0.5143,
+              "fsc_6-4.5": 0.3738
+            },
+            "moved_to_dock_a": [
+              3.26,
+              2.26,
+              -0.12
+            ],
+            "moved_to_dock_deg": 9.927
+          },
+          {
+            "arm": "aln_base_s1",
+            "in_place": {
+              "i143": 4.553,
+              "shell143": 4.629,
+              "fsc_45_35": 0.0391,
+              "bridge_would_fire": false
+            },
+            "global_placement": {
+              "shift_a": [
+                -3.08,
+                -3.1,
+                -6.03
+              ],
+              "angle_deg": 128.285,
+              "ncc_local": 0.4804,
+              "ncc_global": 0.514,
+              "ncc_axis_sweep": 0.4919,
+              "used": "global",
+              "axis_sweep_angle_deg": 0.0,
+              "axis_sweep_dz_a": -7.5
+            },
+            "framed": {
+              "i143": 4.553,
+              "shell143": 4.629,
+              "fsc_45_35": 0.0382,
+              "bridge_would_fire": false
+            },
+            "moved_to_frame_a": [
+              2.6,
+              3.59,
+              -0.31
+            ],
+            "moved_to_frame_deg": 9.283,
+            "model": {
+              "fsc05": 6.275,
+              "fsc_45_35": 0.1409,
+              "fsc_6_4": 0.3552,
+              "fsc_8-5": 0.4897,
+              "fsc_8-6": 0.5436,
+              "fsc_6-4.5": 0.4144
+            },
+            "moved_to_dock_a": [
+              2.6,
+              3.59,
+              -0.31
+            ],
+            "moved_to_dock_deg": 9.283
+          }
+        ]
+      }
+    },
+    "aln_cand": {
+      "jobs": {
+        "arm": "aln_cand",
+        "tilts": 3,
+        "seeds": {
+          "0": {
+            "pick": 5,
+            "extract": 6,
+            "refine": 7,
+            "status": "finished",
+            "resolution_a": 6.32,
+            "particles": 6988
+          },
+          "1": {
+            "pick": 8,
+            "extract": 9,
+            "refine": 10,
+            "status": "finished",
+            "resolution_a": 5.89,
+            "particles": 6988
+          }
+        },
+        "seconds": 711
+      },
+      "score": {
+        "apix": 1.350000023841858,
+        "box": 192,
+        "arms": [
+          {
+            "arm": "aln_cand_s0",
+            "in_place": {
+              "i143": 4.731,
+              "shell143": 4.8,
+              "fsc_45_35": 0.0373,
+              "bridge_would_fire": false
+            },
+            "global_placement": {
+              "shift_a": [
+                -2.41,
+                -2.4,
+                -6.25
+              ],
+              "angle_deg": 128.313,
+              "ncc_local": 0.4588,
+              "ncc_global": 0.488,
+              "ncc_axis_sweep": 0.4671,
+              "used": "global",
+              "axis_sweep_angle_deg": 0.0,
+              "axis_sweep_dz_a": -7.5
+            },
+            "framed": {
+              "i143": 4.829,
+              "shell143": 4.891,
+              "fsc_45_35": 0.0353,
+              "bridge_would_fire": false
+            },
+            "moved_to_frame_a": [
+              2.13,
+              2.92,
+              -0.26
+            ],
+            "moved_to_frame_deg": 9.594,
+            "model": {
+              "fsc05": 6.537,
+              "fsc_45_35": 0.1218,
+              "fsc_6_4": 0.3258,
+              "fsc_8-5": 0.477,
+              "fsc_8-6": 0.531,
+              "fsc_6-4.5": 0.3845
+            },
+            "moved_to_dock_a": [
+              2.13,
+              2.92,
+              -0.26
+            ],
+            "moved_to_dock_deg": 9.594
+          },
+          {
+            "arm": "aln_cand_s1",
+            "in_place": {
+              "i143": 4.715,
+              "shell143": 4.8,
+              "fsc_45_35": 0.0245,
+              "bridge_would_fire": false
+            },
+            "global_placement": {
+              "shift_a": [
+                4.38,
+                -1.51,
+                -6.17
+              ],
+              "angle_deg": 9.049,
+              "ncc_local": 0.4739,
+              "ncc_global": 0.5085,
+              "ncc_axis_sweep": 0.4838,
+              "used": "global",
+              "axis_sweep_angle_deg": 0.0,
+              "axis_sweep_dz_a": -7.5
+            },
+            "framed": {
+              "i143": 4.705,
+              "shell143": 4.713,
+              "fsc_45_35": 0.0247,
+              "bridge_would_fire": false
+            },
+            "moved_to_frame_a": [
+              -4.64,
+              0.79,
+              -0.16
+            ],
+            "moved_to_frame_deg": 9.931,
+            "model": {
+              "fsc05": 6.307,
+              "fsc_45_35": 0.132,
+              "fsc_6_4": 0.3664,
+              "fsc_8-5": 0.5122,
+              "fsc_8-6": 0.5553,
+              "fsc_6-4.5": 0.4322
+            },
+            "moved_to_dock_a": [
+              -4.64,
+              0.79,
+              -0.16
+            ],
+            "moved_to_dock_deg": 9.931
+          }
+        ]
+      }
+    }
+  }
+}

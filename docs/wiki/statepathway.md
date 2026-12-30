@@ -2,6 +2,12 @@
 
 ## In plain words
 
+**Experimental.** The populations, free energies and barriers of this job are not yet calibrated. On two or three
+coordinates (the default takes up to three reproducible modes) the measurement noise is modelled axis by axis,
+whereas the noise of one particle's coordinates is correlated between the modes; and the rate of false states and
+the coverage of the error bars have not been measured on sets with known populations. Until both are measured, read
+the states and barriers as leads and check a state with a 3D classification at fixed poses ([[class3d]]).
+
 A protein at work changes between several shapes. If you know the shape of each of many thousand particles, you can
 count how many are in each one. Shapes that are comfortable for the protein are common, and those on the way between
 them are rare.
@@ -107,8 +113,8 @@ Figure 1 runs the job's landscape function on 20,000 simulated one-dimensional c
 35 %, each particle measured with noise whose standard deviation is drawn between 0.25 and 0.8 of the prior's. The
 free energy of the raw measurements shows dips of 0.86 and 0.36 $k_BT$; the deconvolved one shows 2.13 and 1.70
 $k_BT$, near the true landscape (2.55 $k_BT$ at the saddle from the deeper side), and the states' populations come out
-as 64.7 ± 0.5 % and 35.3 ± 0.5 % against the 65.1 / 34.9 % drawn. A histogram-based reading would have called the
-second state's dip insignificant.
+as 64.7 ± 0.5 % and 35.3 ± 0.5 % against the 65.1 / 34.9 % drawn (computed by scripts/wiki_figures/hetero.py, figure
+statepathway-deconvolution). A histogram-based reading would have called the second state's dip insignificant.
 
 {{figure statepathway-deconvolution "Deconvolution of the measurement noise, computed with `celeris.statepath.landscape` on 20,000 simulated particles in two states. a: the true and the measured coordinates. b: the free energy of the true density (dashed), of the measurements (orange) and after deconvolution (green, with its bootstrap standard deviation as a band), with the states the job finds and their populations."}}
 
@@ -258,7 +264,7 @@ The boundaries every replica draws for itself, and the direction from the anchor
 | `bootstrap` | 50 | Bootstrap rounds over micrographs. |
 | `core_probability` | 0.8 | A particle belongs to a state's core (its reconstruction and table class) at this probability of the basin or more. |
 | `temperature_k` | 277 | The sample's temperature before plunging (K); used only for kcal/mol. |
-| `reconstruct` | on | Gold-standard reconstruction of each state's core particles. |
+| `reconstruct` | on | Gold-standard reconstruction of each state's core particles. Refused for a Modes3D job over subtomogram particles (tilt stacks): set it off there; a state's map from its tilt stacks: a Select of its class, then TomoReconstructParticle. |
 | `state_res_a` | 0 | Resolution limit of those reconstructions (Å; 0: twice the particles' pixel size). |
 | `sym` | C1 | Symmetry of the reconstructions. |
 | `model` | (none) | An atomic model for the states: a PDB ID or a .pdb / .cif file; empty: the model input's, or none. |
@@ -316,11 +322,10 @@ number; "How to read this page" (folded) explains the quantities below.
   part of the way. On a simulated linear model of PDB 6CVM with a domain turned by 0, 7.5 and 15° (8 Å; the mean = the
   7.5° map, one mode = the difference of the end states' maps; 30,000 particles' coordinates in three states with
   their noise, no images), the job found the populations of the 0, 7.5 and 15° states (29.7 ± 0.3, 60.2 ± 0.2 and
-  10.1 ± 0.2 % against 29.8, 60.1 and 10.1 % drawn), and the states' models reached 5.5, 5.5 and 8.6° from the
-  linear-mode maps: the 0° state's model stayed with the middle state's. Fitted into the true maps of the three states,
-  from the unturned model and beginning with the middle map, the models reached 2.5, 5.8 and 10.3°; from the middle
-  map's true model, 1.0, 7.6 and 14.1°. A linear mode represents a rotation only to first order. Read the models'
-  domain angles as approximate, and larger turns as underestimated (version 0.4.1, one RTX 4500 Ada GPU).
+  10.1 ± 0.2 % against 29.8, 60.1 and 10.1 % drawn), and the states' models reached 3.2, 3.0 and 6.9° from the
+  linear-mode maps: the 0° state's model stayed with the middle state's (scripts/statepath_eval.py, mode model). A
+  linear mode represents a rotation only to first order. Read the models'
+  domain angles as approximate, and larger turns as underestimated.
 - **A series moves more than the states**: a Modes3D series spans $-2$ to $+2$ standard deviations of a mode, which
   can be farther than the distance between the states.
 - **Selection-dependent maps**: the state cores come from coordinates fitted on both half sets together, so their

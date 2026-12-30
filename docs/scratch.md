@@ -52,7 +52,7 @@ are not cached.
 ## How it works
 
 - **Keys.** Copies are stored as `<dir>/celeris-<uid>/files/<project>/<NNN_job folder>/<key>_<file name>` (files
-  outside a job folder under `outside/<folder>`; flat copies made by an older version are still used). The key is a hash
+  outside a job folder under `outside/<folder>`). The key is a hash
   of the real path, size and modification time. A changed file therefore receives a new key and is never served from an
   outdated copy, and the same file reached through a link (a mirrored project) shares one copy. A copy is used only if
   its size matches that of the file.

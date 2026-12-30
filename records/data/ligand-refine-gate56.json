@@ -1,0 +1,280 @@
+{
+ "record": "ligand refinement in the template-route map (M33 / row 31) at gate56",
+ "note": "refine_eval of the LIG bundle at gate56 c569a561f on the final map of the 1cfcef747 route project: modelrefine.refine_model called directly (not the RefineModel job), which the job-default change does not reach; repeated as a check.",
+ "celeris_commit": "c569a561f1ea0bddb732558b8fc941846ebf29b5",
+ "gate56": {
+  "holo_docked.pdb": {
+   "summary": {
+    "q_mean": 0.5626,
+    "cc_mask_voxels": 1278887,
+    "cc_mask": 0.8409,
+    "cc_mask_atom_radius": 0.8427,
+    "rama_favoured_pct": 98.28,
+    "rama_outliers_pct": 0.0,
+    "bond_rmsd_bb": 0.0052,
+    "angle_rmsd_bb": 1.1,
+    "clashscore": 2.07,
+    "clashscore_clashes": 202,
+    "clashscore_atoms": 97481
+   },
+   "yre_residues": [
+    {
+     "chain": "L",
+     "q": 0.5606,
+     "cc": 0.8007
+    },
+    {
+     "chain": "Z",
+     "q": 0.5706,
+     "cc": 0.8019
+    }
+   ],
+   "yre_geometry": [
+    {
+     "residue": "L:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 1.22,
+     "angle_rmsz": 1.82,
+     "bond_outliers": 0,
+     "angle_outliers": 2,
+     "worst": [
+      "C40-C39-N38 118 deg (ideal 109)",
+      "C16-C17-C18 121 deg (ideal 110)"
+     ]
+    },
+    {
+     "residue": "Z:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 1.0,
+     "angle_rmsz": 1.58,
+     "bond_outliers": 0,
+     "angle_outliers": 1,
+     "worst": [
+      "C16-C17-C18 121 deg (ideal 110)"
+     ]
+    }
+   ]
+  },
+  "refined_p1.0.pdb": {
+   "summary": {
+    "q_mean": 0.5742,
+    "cc_mask_voxels": 1282781,
+    "cc_mask": 0.906,
+    "cc_mask_atom_radius": 0.9009,
+    "rama_favoured_pct": 99.07,
+    "rama_outliers_pct": 0.02,
+    "bond_rmsd_bb": 0.0052,
+    "angle_rmsd_bb": 0.98,
+    "clashscore": 1.53,
+    "clashscore_clashes": 149,
+    "clashscore_atoms": 97479
+   },
+   "yre_residues": [
+    {
+     "chain": "L",
+     "q": 0.5592,
+     "cc": 0.857
+    },
+    {
+     "chain": "Z",
+     "q": 0.6085,
+     "cc": 0.8469
+    }
+   ],
+   "yre_geometry": [
+    {
+     "residue": "L:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 0.33,
+     "angle_rmsz": 0.98,
+     "bond_outliers": 0,
+     "angle_outliers": 0,
+     "worst": []
+    },
+    {
+     "residue": "Z:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 0.33,
+     "angle_rmsz": 0.68,
+     "bond_outliers": 0,
+     "angle_outliers": 0,
+     "worst": []
+    }
+   ]
+  },
+  "start_p1.0.pdb": {
+   "summary": {
+    "q_mean": 0.4231,
+    "cc_mask_voxels": 1284280,
+    "cc_mask": 0.6747,
+    "cc_mask_atom_radius": 0.6818,
+    "rama_favoured_pct": 81.29,
+    "rama_outliers_pct": 5.79,
+    "bond_rmsd_bb": 0.2149,
+    "angle_rmsd_bb": 13.34,
+    "clashscore": 303.88,
+    "clashscore_clashes": 29213,
+    "clashscore_atoms": 96133
+   },
+   "yre_residues": [
+    {
+     "chain": "L",
+     "q": 0.3289,
+     "cc": 0.5272
+    },
+    {
+     "chain": "Z",
+     "q": 0.4841,
+     "cc": 0.6476
+    }
+   ],
+   "yre_geometry": [
+    {
+     "residue": "L:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 12.4,
+     "angle_rmsz": 6.71,
+     "bond_outliers": 33,
+     "angle_outliers": 34,
+     "worst": [
+      "C39-C40 2.12 A (ideal 1.53)",
+      "C36-C37 2.04 A (ideal 1.53)",
+      "C17-C18 1.97 A (ideal 1.51)"
+     ]
+    },
+    {
+     "residue": "Z:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 12.63,
+     "angle_rmsz": 8.06,
+     "bond_outliers": 35,
+     "angle_outliers": 34,
+     "worst": [
+      "C27-C28 0.73 A (ideal 1.38)",
+      "C17-C18 0.97 A (ideal 1.51)",
+      "C04-C05 0.99 A (ideal 1.51)"
+     ]
+    }
+   ]
+  },
+  "refined_deposited.pdb": {
+   "summary": {
+    "q_mean": 0.5766,
+    "cc_mask_voxels": 1282931,
+    "cc_mask": 0.9068,
+    "cc_mask_atom_radius": 0.9016,
+    "rama_favoured_pct": 99.31,
+    "rama_outliers_pct": 0.02,
+    "bond_rmsd_bb": 0.0053,
+    "angle_rmsd_bb": 0.98,
+    "clashscore": 1.56,
+    "clashscore_clashes": 152,
+    "clashscore_atoms": 97481
+   },
+   "yre_residues": [
+    {
+     "chain": "L",
+     "q": 0.603,
+     "cc": 0.8624
+    },
+    {
+     "chain": "Z",
+     "q": 0.6015,
+     "cc": 0.8558
+    }
+   ],
+   "yre_geometry": [
+    {
+     "residue": "L:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 0.34,
+     "angle_rmsz": 0.76,
+     "bond_outliers": 0,
+     "angle_outliers": 0,
+     "worst": []
+    },
+    {
+     "residue": "Z:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 0.31,
+     "angle_rmsz": 0.72,
+     "bond_outliers": 0,
+     "angle_outliers": 0,
+     "worst": []
+    }
+   ]
+  },
+  "start_deposited.pdb": {
+   "summary": {
+    "q_mean": 0.5626,
+    "cc_mask_voxels": 1278887,
+    "cc_mask": 0.8409,
+    "cc_mask_atom_radius": 0.8427,
+    "rama_favoured_pct": 98.28,
+    "rama_outliers_pct": 0.0,
+    "bond_rmsd_bb": 0.0052,
+    "angle_rmsd_bb": 1.1,
+    "clashscore": 2.07,
+    "clashscore_clashes": 202,
+    "clashscore_atoms": 97481
+   },
+   "yre_residues": [
+    {
+     "chain": "L",
+     "q": 0.5606,
+     "cc": 0.8007
+    },
+    {
+     "chain": "Z",
+     "q": 0.5706,
+     "cc": 0.8019
+    }
+   ],
+   "yre_geometry": [
+    {
+     "residue": "L:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 1.22,
+     "angle_rmsz": 1.82,
+     "bond_outliers": 0,
+     "angle_outliers": 2,
+     "worst": [
+      "C40-C39-N38 118 deg (ideal 109)",
+      "C16-C17-C18 121 deg (ideal 110)"
+     ]
+    },
+    {
+     "residue": "Z:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 1.0,
+     "angle_rmsz": 1.58,
+     "bond_outliers": 0,
+     "angle_outliers": 1,
+     "worst": [
+      "C16-C17-C18 121 deg (ideal 110)"
+     ]
+    }
+   ]
+  }
+ }
+}

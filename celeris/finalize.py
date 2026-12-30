@@ -30,12 +30,12 @@ from __future__ import annotations
 
 import time
 
-from .project import Job, Project
+from .project import SET_JOBS, Job, Project
 
 FINALIZABLE = ("MotionCtf", "Pick", "DeepPick", "FilamentNet", "TemplateMatch", "Extract")
 PICKERS_OWN_END = ("DeepPick", "FilamentNet", "TemplateMatch")   # not pipeline.finish: their run functions end them
 UNIT = dict(MotionCtf="movies")                                   # the others: micrographs
-GATES = ("Curate", "Starred", "BestMicrographs")   # an input that only chose the micrographs (a Live panel's Curate may
+GATES = SET_JOBS   # an input that only chose the micrographs (a Live panel's Curate may
                                                    # stay waiting / running): the job's outputs do not depend on its state
 
 
@@ -343,7 +343,7 @@ def _finish_picker(project: Project, j: Job, when: tuple):
             summ["threshold"] = _median_or_none(tab["threshold"])
         recs = list(records_rebuilt(project, j).values())
         for key, name in (("depth_spread_a", "depth_spread_median_a"), ("ice_tilt_deg", "ice_tilt_median_deg"),
-                          ("dz_median_a", "dz_median_of_micrographs_a")):
+                          ("dz_median_a", "dz_median_of_micrographs_a"), ("template_b", "template_b_median")):
             v = [r[key] for r in recs if r.get(key) is not None]
             summ[name] = round(float(np.median(v)), 2 if key == "ice_tilt_deg" else 1) if v else None
         if fdr_est is not None:

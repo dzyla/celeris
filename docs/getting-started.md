@@ -38,7 +38,7 @@ equivalent). The address 127.0.0.1 avoids a delay in resolving
 
 A job is created with *New job*; its form groups the settings by purpose, offers presets with the measurement behind
 each, and links to the job's section of the user guide. *Project → Tutorials…* downloads a public data set
-(β-galactosidase, 3.2 GB, or the T20S proteasome, 43.5 GB) and queues the standard jobs from movies to a map
+(β-galactosidase, 6.4 GB, or the T20S proteasome, 43.5 GB) and queues the standard jobs from movies to a map
 ([tutorial guide](guide-tutorial.md)); the job type *Download from EMPIAR* fetches an EMPIAR entry or a subset of
 its movies ([guide](guide-shared.md#download-from-empiar)). The map and structure viewers have a *Rendering*
 panel: rendering modes (Fast: one light, Soft occlusion - the default -, Crisp, Manuscript: soft, outlines on white, Path

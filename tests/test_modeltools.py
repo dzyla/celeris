@@ -79,11 +79,15 @@ def test_live_runs_follows_a_pull_settles_and_undo_is_exact(case):
     p0 = eng.live.xyz[k].copy()
     eng.live.grab(ca)
     tgt = (p0 + np.array([2.0, 0.0, 0.0]) - eng.origin) / eng.apix
-    for _ in range(40):
+    # (pulled until it follows, at most 10 s: the refinement runs on its own thread, and a machine busy with other
+    # tests made fewer rounds in a fixed 0.6 s - 0.24 A once)
+    end = time.monotonic() + 10.0
+    while True:
         f = eng.live_frame(0, 0, tgt)
         time.sleep(0.01)
-    time.sleep(0.2)
-    pulled = float(np.linalg.norm(eng.live.xyz[k] - p0))
+        pulled = float(np.linalg.norm(eng.live.xyz[k] - p0))
+        if pulled > 0.4 or time.monotonic() > end:
+            break
     assert f["pulling"] and pulled > 0.4, pulled
     eng.live.release()
     settle(eng)

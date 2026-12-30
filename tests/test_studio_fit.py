@@ -279,3 +279,135 @@ def test_move_and_fit_in_a_browser(case, monkeypatch):
             b.close()
     finally:
         srv.should_exit = True
+
+
+# ---------------------------------------------------------------------------------------------- the worker's life
+STAND_IN = """
+import sys, time
+from celeris import studio_fit as sf
+def slow(model, transform, map_full, resolution=0.0, level=None, log=print):
+    log("@stage fitting (stand-in)")
+    t = time.time()
+    while time.time() - t < {wait}:
+        time.sleep(0.05)
+    return dict(transform=[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], cc=0.5)
+sf.local_fit = slow
+sys.exit(sf._main(sys.argv[1:]))
+"""
+
+
+def _stand_in(tmp_path, wait: float) -> list:
+    """A worker command whose fit is a stand-in that takes `wait` seconds (the real worker's code around it)."""
+    import sys
+    p = tmp_path / f"stand_in_{int(wait * 10)}.py"
+    p.write_text(STAND_IN.format(wait=float(wait)))
+    return [sys.executable, str(p)]
+
+
+def _start(tmp_path, wait, grace=30.0):
+    cache = str(tmp_path / "cache")
+    r = sf.Run.start(os.path.join(cache, "fits"), dict(model="m.pdb", map="v.mrc", device="cpu", grace_s=grace),
+                     _stand_in(tmp_path, wait))
+    sf._runs[r.id] = r
+    return r, cache
+
+
+def _until(fn, timeout=120.0, every=0.2):
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        v = fn()
+        if v:
+            return v
+        time.sleep(every)
+    return None
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the worker's signals and pid checks are tested on POSIX")
+def test_a_fit_no_page_asks_about_ends_itself(tmp_path, monkeypatch):
+    """A dropped poll: a fit whose page stops asking ends itself after the grace time (not after its 60 s fit), with
+    the reason as its result; one that is asked about keeps going to its result."""
+    monkeypatch.setenv("CELERIS_DEVICE", "cpu")
+    r, cache = _start(tmp_path, wait=60, grace=3)
+    assert _until(lambda: sf.run_status(r.id, cache)["state"] == "running", timeout=120)
+    t0 = time.time()                                              # (the page goes away: no more polls)
+    assert r.p.wait(timeout=60) is not None
+    assert time.time() - t0 < 30
+    st = _until(lambda: (lambda s: s if s["state"] in sf.FINAL else None)(r.status(touch=False)), timeout=10)
+    assert st["state"] == "failed" and "no page asked" in st["result"]["error"] and st["result"]["stopped"]
+    assert sf.run_status(r.id, cache)["state"] == "failed"         # (asked again - after a restart too: the same end)
+    sf._sweep(os.path.join(cache, "fits"), older_s=0)
+    assert not os.listdir(os.path.join(cache, "fits"))            # (an ended run's files: swept)
+    r2, cache2 = _start(tmp_path, wait=6, grace=3)
+    st = _until(lambda: (lambda s: s if s["state"] in sf.FINAL else None)(sf.run_status(r2.id, cache2)), timeout=120, every=0.5)
+    assert st["state"] == "done" and st["result"]["cc"] == 0.5, st
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the worker's signals and pid checks are tested on POSIX")
+def test_a_fit_survives_a_dashboard_restart(tmp_path, monkeypatch):
+    """The dashboard forgets its runs (a restart): a running fit is taken over from its files (state, stage, then its
+    result); one that ended meanwhile gives its result; a cancel reaches a taken-over worker; an unknown id is a
+    KeyError (404)."""
+    monkeypatch.setenv("CELERIS_DEVICE", "cpu")
+    r, cache = _start(tmp_path, wait=8)
+    assert _until(lambda: sf.run_status(r.id, cache)["state"] == "running", timeout=120)
+    sf._runs.clear()                                              # (the dashboard started again)
+    st = sf.run_status(r.id, cache)
+    assert st["state"] == "running" and "stand-in" in st["stage"] and sf._runs[r.id] is not r
+    st = _until(lambda: (lambda s: s if s["state"] in sf.FINAL else None)(sf.run_status(r.id, cache)), timeout=120, every=0.5)
+    assert st["state"] == "done" and st["result"]["cc"] == 0.5
+    r, cache = _start(tmp_path, wait=1)                           # (it ended while no dashboard was there)
+    r.p.wait(timeout=120)
+    sf._runs.clear()
+    st = _until(lambda: (lambda s: s if s["state"] in sf.FINAL else None)(sf.run_status(r.id, cache)), timeout=30)
+    assert st["state"] == "done" and st["result"]["cc"] == 0.5
+    r, cache = _start(tmp_path, wait=60)
+    assert _until(lambda: sf.run_status(r.id, cache)["state"] == "running", timeout=120)
+    sf._runs.clear()
+    st = sf.cancel(r.id, cache)
+    assert st["state"] == "cancelled" and st["result"] is None
+    assert r.p.wait(timeout=30) is not None
+    r, cache = _start(tmp_path, wait=60)                          # (a record whose heartbeat is long stale: ended)
+    assert _until(lambda: sf.run_status(r.id, cache)["state"] == "running", timeout=120)
+    sf._runs.clear()
+    old = time.time() - 3600
+    os.utime(sf._paths(os.path.join(cache, "fits"), r.id)["seen"], (old, old))
+    a = sf.Run.adopt(os.path.join(cache, "fits"), r.id)
+    assert a.gone and not a._running()
+    assert r.p.wait(timeout=30) is not None                       # (and the worker did end itself: its heartbeat)
+    with pytest.raises(KeyError):
+        sf.run_status("0123456789ab", cache)
+    with pytest.raises(KeyError):
+        sf.run_status("../../x", cache)
+
+
+def test_the_page_asks_again_while_the_dashboard_restarts():
+    """studiofit.js: a status request that fails (the dashboard restarting) is asked again, and the fit's result still
+    moves the model; a fit the server does not know ends the command at once."""
+    r = node("""
+      const F = require('./studiofit.js'), C = require('./studiocmd.js');
+      F.register(C);
+      let sp = {objects: [{type: 'model', source: {path: 'm.pdb'}}, {type: 'map', source: {path: 'v.mrc'}}], reps: [], graphics: {}};
+      let fails = 0, mode = 'restart', polls = 0;
+      const T = [1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3];
+      const page = {spec: () => sp, resolved: () => ({objects: [{path: 'm.pdb'}, {path: 'v.mrc'}]}), levelOf: () => null,
+        change: async fn => { const n = JSON.parse(JSON.stringify(sp)); const m = fn(n); sp = n; return m; },
+        api: async (path, body) => {
+          if (path.endsWith('/studio/fit')) return {id: 'abcdef012345', state: 'starting'};
+          polls++;
+          if (mode === 'gone') throw new Error("'no fit abcdef012345: it ended and its result was already read'");
+          if (fails < 2) { fails++; throw new TypeError('Failed to fetch'); }
+          return {state: 'done', stage: '', seconds: 1, result: {transform: T, cc: 0.9, mean_value: 1, inside: null, shift_a: 1, rotation_deg: 0, seconds: 1, device: 'cpu'}};
+        }};
+      F.mount(page);
+      const ctx = {spec: () => JSON.parse(JSON.stringify(sp)), objects: () => sp.objects.map(o => ({type: o.type})), change: page.change};
+      const run = async l => { try { return await C.run(l, ctx); } catch (e) { return 'ERROR ' + e.message; } };
+      (async () => {
+        const out = {};
+        out.done = await run('fitmap #1 in #2');
+        out.t = sp.objects[0].transform; out.polls = polls;
+        mode = 'gone'; polls = 0;
+        out.gone = await run('fitmap #1 in #2'); out.polls2 = polls;
+        console.log(JSON.stringify(out));
+      })();""")
+    assert "correlation 0.9" in r["done"] and r["t"] == [1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3] and r["polls"] == 3, r
+    assert r["gone"].startswith("ERROR") and "no fit" in r["gone"] and r["polls2"] == 1, r

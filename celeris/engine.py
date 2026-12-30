@@ -56,12 +56,114 @@ def release_cache():
         gpu.empty_host_cache()      # (pinned host blocks of freed stores: a job's later, larger store pins anew)
 
 
-def gpu_share(total: int) -> int | None:
+def gpu_share(total: int, dev=None) -> int | None:
     """This job's budget (bytes) on a GPU of `total` bytes when the GPU's slots are shared (gpulock.py, CELERIS_GPU_SHARE
     = the jobs_per_gpu it started under): the card less the headroom, divided among them. None when it has the GPU alone:
-    no limit but what the card has free."""
+    no limit but what the card has free - also a shared GPU on which this process is found alone before its step
+    (dev given; elastic_share)."""
     n = int(os.environ.get("CELERIS_GPU_SHARE") or 1)
-    return None if n <= 1 else int((total - max(int(0.1 * total), int(1.5e9))) / n)
+    if n <= 1 or (dev is not None and _ALONE.get(_dev_number(dev))):
+        return None
+    return int((total - _headroom(total)) / n)
+
+
+def _headroom(total: int) -> int:
+    """The part of a GPU of `total` bytes that gpu_free never plans for: 10 % of the card, at least 1.5 GB."""
+    return max(int(0.1 * total), int(1.5e9))
+
+
+def planned_free(total: int) -> int:
+    """gpu_free as a job will find it alone on an idle GPU of `total` bytes, before it holds anything there: the card
+    less the headroom, capped by CELERIS_VRAM_GB. For a job that has not started yet (livesession's binned extraction:
+    the GPU its refinements will run on); a running job asks gpu_free."""
+    free = max(0, total - _headroom(total))
+    cap = os.environ.get("CELERIS_VRAM_GB")
+    if cap:
+        free = min(free, max(0, int(float(cap) * 1e9)))
+    return int(free)
+
+
+_ALONE: dict = {}                # GPU number in this process -> True during a step taken alone on that shared GPU
+_SAID_ALONE: dict = {}           # (elastic_share -> elastic_release) / what elastic_share last said of it
+ELASTIC_TABLE_AGE_S = 3.0        # elastic_share's reading of the GPU's processes (nvidia-smi) is at most this old
+
+
+def _dev_number(dev) -> int:
+    i = gpu._index(dev).index
+    return 0 if i is None else int(i)
+
+
+def card_alone(dev, max_age: float = ELASTIC_TABLE_AGE_S) -> bool | None:
+    """True: no other process uses GPU dev now - none of nvidia-smi's compute processes there is another than this one
+    and its children, and (with the machine's GPU ledger) no other job holds one of its slots; False: another does;
+    None: it cannot be told (no nvidia-smi or no process listed - WSL -, this process not among the listed ones - a
+    container, CUDA MPS -, a MIG slice, AMD, Intel - its rows list only this user's processes -, the CPU)."""
+    try:
+        if not gpu.is_gpu(dev) or gpu.kind() == "mps":
+            return None
+        from . import gpulock
+        from .monitor import _children, proc_tree
+        u = gpu.uuid(_dev_number(dev))
+        key = lambda x: str(x or "").lower().removeprefix("gpu-")      # noqa: E731 - (torch's UUID has no "GPU-")
+        if not u or key(u).startswith("mig-"):
+            return None
+        table = gpulock.gpu_table(max_age=max_age)
+        row = next((r for r in table if key(r.get("uuid")) == key(u)), None)
+        if not row or row.get("vendor") in ("amd", "intel") or not row.get("procs"):
+            return None
+        mine = set(proc_tree(os.getpid(), _children()))
+        pids = {p.get("pid") for p in row["procs"]}
+        if not mine & pids:
+            return None
+        if pids - mine:
+            return False
+        led = gpulock.ledger()
+        if led is not None:
+            snap = led.snapshot(table=table, indices=[row["index"]])
+            if any(g["index"] == row["index"] and int(g.get("used") or 0) > 1 for g in snap["gpus"]):
+                return False                     # (a job given a slot whose process has not started yet)
+        return True
+    except Exception:            # noqa: BLE001 - (a reading for a memory limit: none when it cannot be had)
+        return None
+
+
+def elastic_share(dev, log=print) -> bool:
+    """A job on a shared GPU (CELERIS_GPU_SHARE > 1: a Live session's jobs on one card) that works in steps - the movie
+    chain, one movie at a time - calls this before each step: alone on the card (card_alone) it may use the whole card
+    (less the headroom) for that step (the limit lifted: cap_memory), else its share (gpu_share). On one 24 GB card the
+    third of a Live session (7.06 GiB) cut the first T20S super-resolution movie's gain check short (out of memory at
+    a 436 MiB allocation with 16.4 GiB of the card free) four times, and the session stopped. True: alone now. Each
+    such step ends with elastic_release, which puts the share back: between steps (Pick and Extract of the chain, a
+    later job in this process) the job has its share, and a job that starts during a step finds the card at the
+    share again at the step's end (nvidia-smi lists a new process only once it has a CUDA context: a step's time,
+    seconds, is the window in which the two can use more than the card)."""
+    if int(os.environ.get("CELERIS_GPU_SHARE") or 1) <= 1 or not gpu.is_gpu(dev):
+        return False
+    i = _dev_number(dev)
+    alone, was = card_alone(dev) is True, bool(_SAID_ALONE.get(i))
+    _ALONE[i] = alone
+    cap_memory(dev)                      # (also when shared: what the neighbours use now, not at the last step)
+    if alone != was:
+        _SAID_ALONE[i] = alone
+        total = gpu.total_memory(dev)
+        share = (total - _headroom(total)) / int(os.environ.get("CELERIS_GPU_SHARE") or 1)
+        log(f"[memory] alone on GPU {i}: it may use the whole card until another job starts there" if alone else
+            f"[memory] another job uses GPU {i} now: back to this job's share, {share / 2 ** 30:.1f} GiB")
+    return alone
+
+
+def elastic_release(dev):
+    """After a step of elastic_share's taken alone: back to the job's share (the limit, cap_memory) and the cached
+    blocks above it go back to the card, so a job that starts before the next step plans with them."""
+    i = _dev_number(dev) if gpu.is_gpu(dev) else None
+    if i is None or not _ALONE.get(i):
+        return
+    _ALONE[i] = False
+    n = int(os.environ.get("CELERIS_GPU_SHARE") or 1)
+    total = gpu.total_memory(dev)
+    if n > 1 and gpu.memory_reserved(dev) > (total - _headroom(total)) / n:
+        release_cache()
+    cap_memory(dev)
 
 
 def cap_memory(dev, floor: float = 0.0):
@@ -74,7 +176,7 @@ def cap_memory(dev, floor: float = 0.0):
     if not gpu.is_gpu(dev):
         return
     total = gpu.total_memory(dev)
-    head = max(int(0.1 * total), int(1.5e9))
+    head = _headroom(total)
     used_by_others = total - gpu.mem_get_info(dev)[0] - gpu.memory_reserved(dev)
     limit = total - head - max(0, used_by_others)
     if floor > 0:
@@ -82,7 +184,7 @@ def cap_memory(dev, floor: float = 0.0):
     cap = os.environ.get("CELERIS_VRAM_GB")
     if cap:
         limit = min(limit, int(float(cap) * 1e9))
-    share = gpu_share(total)
+    share = gpu_share(total, dev)
     if share is not None:
         limit = min(limit, share)
     gpu.set_memory_fraction(max(0.2 if share is None else min(0.2, share / total), limit / total), dev)
@@ -102,6 +204,26 @@ def fit_working_box(b: int, per_b3: float, fixed_gb: float, free: float, smalles
     return b
 
 
+# Apple GPUs (MPS): the share of this process's limit (cap_bytes) planned for the memory the Metal driver holds beside
+# torch's live tensors (the allocator's cached blocks, MPSGraph's own buffers). It is taken once work starts, after a
+# job has planned: _plan_free counted only what the driver held at that moment (near zero), so a Class2D on a 24 GB Mac
+# chose 1182 images per loader step (box 450) and ran out of memory with "other allocations" 5.17 GiB under a
+# 13.02 GiB limit; Refine3D planned with 10.2 GB under 11.78 GiB and failed at its smallest footprint with 5.17 GiB
+# held by the driver; a Class2D under 6.61 GiB failed with 2.87 GiB of it (public issue, EMPIAR-10204 tutorial, M3
+# 24 GB: 40 / 44 / 43 % of the limit).
+MPS_DRIVER_FRAC = 0.40
+MPS_LOAD_CAP = 512       # Apple GPUs: at most this many images per loader step (load_step's cap; 2048 elsewhere)
+
+
+PASS_MIN_BATCH = 4       # Classifier2D's pass: out of GPU memory, its batches are halved down to this (_batch_budget's
+                         # smallest), then the error is raised
+
+
+def load_cap(dev) -> int:
+    """load_step's cap on images per GPU step for dev: MPS_LOAD_CAP on an Apple GPU, else load_step's 2048."""
+    return MPS_LOAD_CAP if gpu.is_mps(dev) else 2048
+
+
 def gpu_free(dev) -> int:
     """Memory (bytes) this process may still plan to use on dev: what the device has free, less a headroom of 10 % of
     the card (at least 1.5 GB) that is never planned for (the display, other programs, allocations that are not
@@ -113,16 +235,17 @@ def gpu_free(dev) -> int:
 
 def _plan_free(dev, free: int, total: int) -> int:
     """gpu_free of a device with `free` of its `total` bytes free."""
-    free = max(0, free - max(int(0.1 * total), int(1.5e9)))
+    free = max(0, free - _headroom(total))
     cap = gpu.cap_bytes(dev)
-    if cap:                      # MPS: within this process's own limit, less what the Metal driver holds already (its
-        # buffers and caches, ~5 GB in a refinement, are outside torch's allocator: a box-450 Refine3D planned from free
-        # unified memory asked for 10.7 + 4.7 GB under a 14.6 GB cap on a 24 GB Mac)
-        free = min(free, max(0, int(0.9 * cap) - gpu.memory_reserved(dev)))
+    if cap:                      # MPS only (cap_bytes is 0 on every other backend): within this process's own limit,
+        # less torch's live tensors and the share the Metal driver takes beside them (MPS_DRIVER_FRAC)
+        used, driver = gpu.mps_memory()
+        other = max(driver - used, int(MPS_DRIVER_FRAC * cap))
+        free = min(free, max(0, int(0.9 * cap) - used - other))
     cap = os.environ.get("CELERIS_VRAM_GB")
     if cap:
         free = min(free, max(0, int(float(cap) * 1e9) - gpu.memory_reserved(dev)))
-    share = gpu_share(total)
+    share = gpu_share(total, dev)
     if share is not None:
         free = min(free, max(0, share - gpu.memory_reserved(dev)))
     return int(free)
@@ -150,7 +273,8 @@ def gpu_others(dev) -> tuple[float, list[str]]:
     lists them (gpulock.gpu_table): compute processes with at least gpulock.FOREIGN_MIN_GB, not desktop programs, not
     this process or its children. (0, []) where that cannot be told: no nvidia-smi or no process listed (WSL), this
     process not among the listed ones (another PID namespace - a container - or CUDA MPS: its own memory would read as
-    another's), a MIG slice (card-level rows may be a sibling slice's), AMD (sysfs rows), the CPU, unified memory."""
+    another's), a MIG slice (card-level rows may be a sibling slice's), AMD (sysfs rows), Intel (only this user's
+    processes listed), the CPU, unified memory."""
     try:
         if not gpu.is_gpu(dev) or gpu.kind() == "mps":
             return 0.0, []
@@ -162,7 +286,7 @@ def gpu_others(dev) -> tuple[float, list[str]]:
         if not u or key(u).startswith("mig-"):
             return 0.0, []
         row = next((r for r in gpulock.gpu_table(max_age=0) if key(r.get("uuid")) == key(u)), None)
-        if not row or row.get("vendor") == "amd" or not row.get("procs"):
+        if not row or row.get("vendor") in ("amd", "intel") or not row.get("procs"):
             return 0.0, []
         mine = set(proc_tree(os.getpid(), _children()))
         if not mine & {p.get("pid") for p in row["procs"]}:
@@ -202,6 +326,46 @@ def gpu_memory_wait_s() -> float:
     except ValueError:
         return GPU_MEMORY_WAIT_S
     return max(0.0, w) if math.isfinite(w) else GPU_MEMORY_WAIT_S
+
+
+def pad2_box(b0: int, b3: float, gb: float, free: float, box_a: float, min_a: float = 0.0) -> tuple[int, bool]:
+    """A Live round's working box (Params.fit_pad2_b3): b0, else the largest FFT-friendly even box below it (nice_box),
+    whose padded refinement b3 x b^3 + gb GB fits free (bytes), not below the box whose Nyquist is min_a (A; 0: 64 px),
+    tried last - (box, True); none down to there
+    -> (that floor box, False): the round keeps the loader's pad-1 box. Fourier-cropping a round below the reference's
+    resolution would throw away what it starts from; above it a padded map is the better one (pad-1 references are
+    the ones the review flags)."""
+    lo = 64
+    if min_a > 0:
+        lo = max(lo, int(math.ceil(2 * box_a / min_a / 2.0)) * 2)
+    b = int(b0) - (int(b0) % 2)
+    lo = min(lo, b)
+    while b > lo and pad2_need(b, b3, gb) >= free:
+        b -= 2
+        while b > lo and not nice_box(b):                    # (FFT-friendly boxes only, down to the floor)
+            b -= 2
+    return b, pad2_need(b, b3, gb) < free                    # (strict, as abinitio.refine_pad)
+
+
+def pad2_need(b: int, b3: float, gb: float) -> float:
+    """The bytes a Live round's padded refinement plans for at working box b (pad2_box; the extraction's plan,
+    pipeline_jobs.live_refine_box): b3 x b^3 + gb GB (jobs_sources.live_pad2_footprint)."""
+    return b3 * float(b) ** 3 + gb * 1e9
+
+
+def nice_box(b: int) -> bool:
+    """An even box with no prime factor but 2, 3 and 5, 3 and 5 at most squared (picking.NICE's rule: the extraction's
+    boxes, pipeline_jobs.EVEN_BOXES)."""
+    if b < 2 or b % 2:
+        return False
+    for p in (3, 5):
+        k = 0
+        while b % p == 0:
+            b //= p
+            k += 1
+        if k > 2:
+            return False
+    return b & (b - 1) == 0
 
 
 def box_for_memory(b0: int, need, read, alone, *, smallest: int, dev, what: str, box_a: float, hint: str = "",
@@ -258,6 +422,45 @@ def box_for_memory(b0: int, need, read, alone, *, smallest: int, dev, what: str,
         f"the programs using the GPU, or run the job on another GPU) and run it again{hint}.")
 
 
+def half_weights(b: int, device) -> torch.Tensor:
+    """Weight (b//2+1,) of each column of a half spectrum in a sum over the whole spectrum, per Friedel pair: a
+    column that holds both mates of its pairs counts half. That is kx = 0 and, for an even box only, the Nyquist
+    column kx = b/2 (-b/2 is the same frequency); the last column of an odd box, kx = (b-1)/2, has its mates at
+    -(b-1)/2 outside the half spectrum and counts whole."""
+    hw = torch.ones(b // 2 + 1, device=device)
+    hw[0] = 0.5
+    if b % 2 == 0:
+        hw[-1] = 0.5
+    return hw
+
+
+def add_from(dst: torch.Tensor, src: torch.Tensor, step_bytes: float | None = None) -> torch.Tensor:
+    """dst += src, src on any device, at most step_bytes (REDUCE_BYTES) of it on dst's device at a time. A pass's
+    per-rotation accumulators are summed on the master GPU this way: src.to(dst.device) made a whole copy beside the
+    master's own (K 200, 45 rotations, box 256: 4.7 GB more than the 7.1 GB the batch was sized for, and no smaller
+    batch avoids it). Slices along the first dimension; the same sums."""
+    if src.ndim == 0 or (step_bytes is None and src.device == dst.device):
+        return dst.add_(src.to(dst.device))
+    row = max(1, src[0].numel() * src.element_size())
+    n = max(1, int((REDUCE_BYTES if step_bytes is None else step_bytes) / row))
+    for i in range(0, len(src), n):
+        dst[i:i + n] += src[i:i + n].to(dst.device)
+    return dst
+
+
+def add_matmul(dst: torch.Tensor, a: torch.Tensor, b: torch.Tensor, step_bytes: float | None = None) -> torch.Tensor:
+    """dst += (a @ b).float(), the product made MATMUL_BYTES (step_bytes) of rows at a time. The soft-pose M-step's
+    per-rotation second-moment sum (references x oversampled pixels): made whole, the product and its float32 form
+    were 1.5 x that accumulator beside it in every batch (K 200, 45 rotations, box 256: 2.2 + 4.4 GiB), which the
+    batch size did not count and could not avoid. The chunk depends on the pixel count only, so a run repeats to the
+    bit; against the whole product the last bits of a GEMM may differ."""
+    row = b.shape[1] * (a.element_size() + 4)
+    n = max(1, int((MATMUL_BYTES if step_bytes is None else step_bytes) / row))
+    for i in range(0, len(a), n):
+        dst[i:i + n] += (a[i:i + n] @ b).float()
+    return dst
+
+
 def freqs(b: int, device) -> tuple[torch.Tensor, torch.Tensor]:
     """Signed row frequencies (b,) and column frequencies (b//2+1,), in cycles/box."""
     fy = torch.fft.fftfreq(b, d=1.0 / b, device=device)
@@ -297,6 +500,26 @@ def rot_grid(angles_deg: torch.Tensor, b_out: int, b_in: int) -> torch.Tensor:
     return torch.stack([u, v], dim=-1)
 
 
+FINISH_BYTES = 2e9     # Classifier2D.iterate finish / _rotate_back (soft poses): working memory of one chunk of
+                       # references / classes while a half set's per-rotation sums are reduced
+MATMUL_BYTES = 0.25e9  # add_matmul: bytes of one row chunk of the product (its own dtype + the float32 form)
+REDUCE_BYTES = 0.25e9  # add_from: bytes of another GPU's accumulator on the master at a time while a pass is summed
+REFS_BYTES = 0.5e9    # Classifier2D.iterate: working memory of one class chunk while the rotated references are built
+                      # (rotated images and a copy, the transform, its squared amplitudes: 8 b^2 + 28 b bh bytes a
+                      # reference; the chunks' spectra are the same numbers as the whole set's)
+COARSE_BYTES = 0.4e9  # Classifier2D._coarse_scores: bytes of one class chunk's first product (complex). The chunk was
+                      # sized by ctx["mc"] (the soft-pose M-step's array, on the reconstruction box): 3 classes where 8
+                      # fit. Class2D K 50 on 39k particles, 25 iterations on a 96 GB card, where the pass is limited by
+                      # kernel launches: 39.2 / 40.9 -> 36.7 / 36.9 s; no change on a 24 GB card (80.7 / 82.7 s)
+FINE_REFS_BYTES = 1.5e9  # Classifier2D._fine_refs: the fine stage's references as one table of the pass (every class at
+                         # every coarse angle + fine offset) when it is at most this (and FINE_REFS_SHARE of each GPU's
+                         # free memory); larger, or more table rows than the pass has pairs: built per pair as before.
+                         # CELERIS_FINE_REFS_GB overrides the limit (benchmarks; 0: always per pair)
+FINE_REFS_SHARE = 0.1
+FINE_REFS_ROOM = 0.9          # ... past those, the table is still made when it fits in this share of the slowest GPU's
+FINE_REFS_PLANNED_BYTES = 8e9  # free memory less what the batch size plans for (_batch_budget plans 0.75 of it) and is
+                               # at most this (iterate, after the batch size: the run's numbers do not change)
+REFINE_BYTES = 0.4e9  # Classifier2D._batch_refine: the pair temporaries of one particle chunk (~24 J b_al^2 bytes a pair)
 AVERAGE_BYTES = 96    # Classifier2D.average: device bytes per particle per bm^2 at the peak - measured 74 for the
                       # shifted spectra, the 2x real image, the rotation grid and the rotated image (bm 160 - 400, 16 / 64
                       # particles, CUDA), plus the decoded images and the CTF terms. A fixed 512 at bm 320 (3.9 GB) asked
@@ -780,10 +1003,15 @@ def keeps_auto_modes(fn):
     return run
 
 
+ALIGN_MODES = ("both", "rotation", "shift", "shift_membrane")
+
+
 def resolve_search(p) -> None:
     """The automatic alignment-search limits of Params p, in place: max_offset_a < 0 -> diameter / 4, then
     precenter_a < 0 -> 0.15 x diameter (at most max_offset_a), trans_far_a < 0 -> TRANS_FAR_AUTO x diameter.
     Done when a Classifier2D is made, and by Session.classify when it is given new values."""
+    if p.align not in ALIGN_MODES:
+        raise ValueError(f"align {p.align!r}: {', '.join(ALIGN_MODES)}")
     if p.max_offset_a < 0:
         p.max_offset_a = p.diameter_a / 4
     if p.trans_far_a < 0:
@@ -834,6 +1062,13 @@ class Params:
     fit_box_gb: float = 0.0         # self.box_capped) until fit_box_b3 x bm^3 + fit_box_gb GB fit in 90 % of the master GPU's
                                     # free memory - a refinement's smallest footprint (pad 1). EMPIAR-10216 at 0.517 A/px
                                     # gave a 640 px box (Nyquist 1.03 A) and Refine3D ran out of memory on a 24 GB card
+    fit_pad2_b3: float = 0.0        # a Live continuous refinement's round (jobs.session_3d): the working box is lowered
+    fit_pad2_gb: float = 0.0        # first until fit_pad2_b3 x bm^3 + fit_pad2_gb GB - its refinement PADDED (pad 2) plus
+    fit_pad2_min_a: float = 0.0     # the particle store - fit 90 % of the GPU memory free now (what the session's other
+                                    # running jobs leave), not below the box whose Nyquist is fit_pad2_min_a (0.8 x the
+                                    # round's reference resolution); no padded box down to there -> the pad-1 box below,
+                                    # said in the log. During the collection a 24 GB A5000 had 6.8 GB free for a round
+                                    # whose binned 384 px box fits pad 2 on the whole card: pad 1 at 364 px (pad2_box)
     nyquist_margin: float = 1.1     # max_res_a is at least this x Nyquist: 2D never classifies at Nyquist (the last shells
                                     # only carry interpolation/aliasing artefacts); 3D refinements use 1.0 (their FSC
                                     # decides; beta-gal at 3.1 A was capped by 2.2 x 1.24 A/px = 2.7 A). With bicubic
@@ -857,6 +1092,11 @@ class Params:
     max_shift_a: float = 16.0       # local translation search radius around previous offset
     max_trans_half: int = 4         # cap on translation grid half-width (4 -> 9 x 9 positions)
     max_offset_a: float = -1.0      # cap on accumulated offset (-1 = diameter / 4)
+    align: str = "both"             # what is aligned: both (in-plane angle and shift), rotation (shifts fixed at zero: every
+                                    # particle stays at its pick; no shift grid, no pre-centring, classes not re-centred),
+                                    # shift (the in-plane angle fixed at 0: one angle instead of every one), shift_membrane
+                                    # (the angle fixed at the one that turns the particle's membrane normal up, source column
+                                    # celMembraneNormalDeg; to the nearest angle of the search grid)
     trans_far_a: float = 0.0        # > 0: a sparse outer ring of shifts besides the local grid - every 2nd step beyond
                                     # it out to this distance (A) from each particle's offset - so that every class,
                                     # not only the one that set the offset, can reach the particle's best shift for it.
@@ -1034,7 +1274,7 @@ class Params:
                                     # overrides (benchmarks)
     store_res_a: float = 0.0        # packed store: in memory only the frequencies to this resolution (A), the rest of
                                     # the disc in a disk-backed file (spill_dirs) that fetches past it read (the last
-                                    # reconstruction to Nyquist); 0 = all in memory unless it does not fit in host RAM:
+                                    # reconstruction to b / 2 - 1); 0 = all in memory unless it does not fit in host RAM:
                                     # then the largest prefix that does (CELERIS_STORE_RES_A)
     store_mem_gb: float = 0.0       # packed store in host RAM: at most this many GB in memory, the rest of the disc in
                                     # the disk tier (0: as much as fits). Live's continuous refinement: LIVE_STORE_MEM_GB
@@ -1236,8 +1476,20 @@ def load_step(B: int, free_bytes: int, cap: int = 2048, floor: int = 32) -> int:
     rfft2 beside a 24 GB store on a 32 GB card: out of memory, the Class2D failed. The floor (with nothing free to plan
     for) stays within gpu_free's headroom of 1.5 GB: 32 images up to box ~990, fewer above (box 1200: 21)."""
     per = B * B * 4 * LOAD_TEMP
-    floor = max(1, min(floor, int(1.5e9) // max(per, 1)))
-    return int(max(floor, min(cap, free_bytes // max(per, 1))))
+    return int(max(load_floor(B, floor), min(cap, free_bytes // max(per, 1))))
+
+
+def load_floor(B: int, floor: int = 32) -> int:
+    """load_step's floor for box B: floor images, fewer where LOAD_TEMP of them would not fit gpu_free's 1.5 GB
+    headroom (at least 1). The loader's out-of-memory retry halves its step down to this, not below."""
+    return max(1, min(floor, int(1.5e9) // max(B * B * 4 * LOAD_TEMP, 1)))
+
+
+def _load_retry(dev) -> bool:
+    """Whether the loader does a group again after out of memory on dev (Classifier2D group_fit): on a GPU, where the
+    images it blanks in place are its own device copies. On the CPU they can be the reader's arrays themselves (a
+    float32 step from one array is not copied): a group done again would no longer see the images it blanked."""
+    return gpu.is_gpu(dev)
 
 
 def _grouped(chunks, n: int):
@@ -1309,7 +1561,9 @@ def put_rows(dst: torch.Tensor, rows, src: torch.Tensor):
     of a copy to pageable memory and a CPU scatter - a project's particle table lists each micrograph's particles in a
     run. Otherwise (or for short runs) an ordinary indexed assignment."""
     r = np.asarray(torch.as_tensor(rows).cpu().numpy(), np.int64)
-    if dst.device.type == "cpu" and src.device.type != "cpu" and dst.is_pinned() and len(r):
+    # (not from MPS: a copy into a pinned buffer at an offset that is not a multiple of 4 bytes stops at PyTorch's
+    # "Unaligned blit request" assert there - int8 spectra rows of an odd coefficient count)
+    if dst.device.type == "cpu" and src.device.type not in ("cpu", "mps") and dst.is_pinned() and len(r):
         cut = np.flatnonzero(np.diff(r) != 1) + 1
         if len(cut) + 1 <= max(1, len(r) // 8):
             for a, z in zip(np.r_[0, cut], np.r_[cut, len(r)]):
@@ -1436,17 +1690,41 @@ class Classifier2D:
         # working (maximum) box: Nyquist at max_res, even, never above the input box
         bmax = int(math.ceil(2 * self.box_a / prm.max_res_a / 2.0)) * 2 + 4
         self.bmax = min(B, bmax + (bmax % 2))
+        # box_capped (loaded box, working box, GB to plan with, cause): cause "padded_round" (a Live round cropped to
+        # refine padded beside the session's other jobs), "in_use" (the loader's cap: memory held now) or "gpu" (the
+        # loader's cap, no larger box on the card alone) - refinecore.box_capped_summary, jobs_refine3d._round_cropped
         self.box_capped = None
+        if prm.fit_pad2_b3 > 0 and gpu.is_gpu(self.dev):  # (a Live round: the box its padded refinement fits now)
+            b0 = self.bmax
+            free2 = 0.9 * gpu_free(self.dev)
+            b2, fits = pad2_box(b0, prm.fit_pad2_b3, prm.fit_pad2_gb, free2, self.box_a, prm.fit_pad2_min_a)
+            if fits and b2 < b0:
+                self.bmax = b2
+                prm.max_res_a = 2 * self.box_a / b2
+                self.box_capped = (b0, b2, round(free2 / 1e9, 1), "padded_round")
+                log(f"[load] working box {b2} px instead of {b0} (Nyquist {prm.max_res_a:.2f} A instead of "
+                    f"{2 * self.box_a / b0:.2f} A) so that this round's refinement runs padded in the "
+                    f"{free2 / 1e9:.1f} GB of GPU memory there is to plan with now; a later round with more free "
+                    f"memory works at a larger box")
+            elif not fits:
+                log(f"[load] even at {b2} px (Nyquist {2 * self.box_a / b2:.2f} A) this round's refinement does not fit "
+                    f"padded in the {free2 / 1e9:.1f} GB of GPU memory there is to plan with now: it refines without "
+                    f"padding (pad 1) and is flagged; a later round with more free memory refines padded")
         if prm.fit_box_b3 > 0 and gpu.is_gpu(self.dev):   # (3D: the box the GPU can hold at its smallest footprint)
             b0, dev_ = self.bmax, self.dev
+            need = lambda b: prm.fit_box_b3 * float(b) ** 3 + prm.fit_box_gb * 1e9     # noqa: E731
             # (memory other programs hold is waited for, then refused: box_for_memory)
             self.bmax, free = box_for_memory(
-                b0, lambda b: prm.fit_box_b3 * float(b) ** 3 + prm.fit_box_gb * 1e9, lambda: 0.9 * gpu_free(dev_),
+                b0, need, lambda: 0.9 * gpu_free(dev_),
                 lambda f: 0.9 * gpu_free_alone(dev_, f / 0.9), smallest=64, dev=dev_,
                 what="the particles' working box", box_a=self.box_a, log=log)
             if self.bmax < b0:
                 prm.max_res_a = 2 * self.box_a / self.bmax
-                self.box_capped = (b0, self.bmax, round(free / 1e9, 1))
+                loaded = self.box_capped[0] if self.box_capped else b0     # (the box before a Live round's crop)
+                alone = fit_working_box(loaded, prm.fit_box_b3, prm.fit_box_gb,   # (the card to itself: no larger)
+                                        0.9 * planned_free(gpu.total_memory(dev_)))
+                card = alone <= self.bmax
+                self.box_capped = (loaded, self.bmax, round(free / 1e9, 1), "gpu" if card else "in_use")
                 log(f"[load] GPU memory: {free / 1e9:.1f} GB to plan with -> working box {self.bmax} px instead of {b0} "
                     f"(Nyquist {prm.max_res_a:.2f} A instead of {2 * self.box_a / b0:.2f} A): a 3D refinement's volumes at "
                     f"{b0} px would not fit (max_res_a / box_px can only lower it further; a GPU with more free memory "
@@ -1495,6 +1773,20 @@ class Classifier2D:
             self.psi_period = 360.0
             log(f"[2d] in-plane angles within {prm.membrane_psi_sigma_deg:g} deg (sigma) of the membrane's normal "
                 f"pointing up: outside up")
+        self.membrane_normal = (torch.as_tensor(np.array(parts["celMembraneNormalDeg"].to_numpy(np.float64)), dtype=torch.float32)
+                                if parts is not None and "celMembraneNormalDeg" in parts else None)
+        if prm.align in ("shift", "shift_membrane"):
+            if self.psi_target is not None:
+                raise ValueError(f"align {prm.align} fixes the in-plane angle: it cannot be combined with a filament or "
+                                 "membrane_psi_sigma_deg prior on it - use align both or rotation, or no prior")
+            if prm.align == "shift_membrane":
+                if self.membrane_normal is None:
+                    raise ValueError("align shift_membrane: these particles have no membrane normals (pick them with "
+                                     "Pick membrane, then Extract)")
+                nn = int(torch.isnan(self.membrane_normal).sum())
+                if nn:
+                    log(f"[warn] align shift_membrane: {nn} of {len(self.membrane_normal)} particles have no membrane "
+                        "normal; their in-plane angle is fixed at 0")
         self._load(source)
         self.offsets = torch.zeros(self.N, 2)  # (x, y) in A, model shift t
         self.psi = torch.zeros(self.N)
@@ -1505,6 +1797,12 @@ class Classifier2D:
         self.seen = torch.zeros(self.N, dtype=torch.bool)
         self._polarity_done = False
         self.stop_requested = False  # set from another thread: finish the current iteration, then return
+        # a job's record of its last iteration (lastiter.py): with keep_iteration_state set, iterate leaves each
+        # completed iteration's per-particle state (active rows, class -1 unvisited, psi, offsets, maxprob) in
+        # iteration_state (with a host copy of its classes), which the job's snapshot thread writes to disk; ~13 MB for 355k
+        # particles and K 50
+        self.keep_iteration_state = False
+        self.iteration_state = None
         self.stopped = False
         self.init_images = None  # optional (k, bmax, bmax) starting classes for the next run()
         self.notch = None        # (bmax, bmax//2+1) 0/1 mask of fixed-frame artefact pixels
@@ -1514,6 +1812,9 @@ class Classifier2D:
         """Restrict classification to host indices `active` (None = all) and reset the run state.
         The loaded spectra are shared, so repeated runs on subsets (deep2D rounds) cost no I/O."""
         p = self.p
+        if p.align in ("shift", "shift_membrane") and self.psi_target is not None:   # (a mode given after loading -
+            raise ValueError(f"align {p.align} fixes the in-plane angle: it cannot be combined with a filament or "
+                             "membrane_psi_sigma_deg prior on it - use align both or rotation, or no prior")   # Session.classify)
         self.active = torch.arange(self.N) if active is None else torch.as_tensor(np.asarray(active), dtype=torch.long)
         self.active_mask = torch.zeros(self.N, dtype=torch.bool)
         self.active_mask[self.active] = True
@@ -1536,6 +1837,7 @@ class Classifier2D:
         self._last_nbad, self._bad_logged = 0, False
         self._small_visits = torch.zeros(p.n_classes, dtype=torch.long)
         self._signal_cache = {}
+        self._signal_failed = -10 ** 9                # (a failed check defers the next one within this run only)
         self._signal_deferred = False
         self.rare_diagnostics = []
         self._last_protected = 0
@@ -1803,16 +2105,17 @@ class Classifier2D:
                 waits = _Waited(_grouped(source.chunks(shuffle_seed=self.p.seed, **kw16), LOAD_GROUP))
                 rate = _LoadRate(source)
                 lp = _LoadProf(dev)
-                step = load_step(B, gpu_free(dev)) if gpu.is_gpu(dev) else 2048
+                step = load_step(B, gpu_free(dev), cap=load_cap(dev)) if gpu.is_gpu(dev) else 2048
                 if step < 2048:
                     self.log(f"[load] {step} images per GPU step (box {B}, from the free GPU memory)")
                 def group(seq, rows, imgs, dev, stream, step, lp, mask, bg, W):
                     """One group of images (number seq in the reader's order) through the loader on dev: to the
-                    device, optics, normalisation, FFT, store, published."""
+                    device, optics, normalisation, FFT, store. Returns the images it blanked with their warnings, which
+                    publish commits (group_fit may do the group again before that)."""
                     pk = self._packed
                     rows_t = torch.as_tensor(rows, device=self.data.device) if pk is None else None
                     lp("other")
-                    lost = 0
+                    lost, blanked = 0, []
                     for i, x in zip(range(0, len(rows), step), _on_device(imgs, dev, step)):
                         if stop.is_set():
                             raise _LoadStopped()
@@ -1821,9 +2124,9 @@ class Classifier2D:
                         bad = ~torch.isfinite(x).flatten(1).all(1)
                         if bool(bad.any()):  # one NaN image turns every class average into NaN: blank it, count it
                             x[bad] = 0.0
-                            self.nonfinite.append(torch.as_tensor(rows[i:i + step])[bad.cpu()])
-                            self.log(f"[load] warning: {int(bad.sum())} particle images with NaN / inf values, "
-                                     f"set to zero (the micrographs they were cut from are broken)")
+                            blanked.append((torch.as_tensor(rows[i:i + step])[bad.cpu()],
+                                            f"[load] warning: {int(bad.sum())} particle images with NaN / inf values, "
+                                            f"set to zero (the micrographs they were cut from are broken)"))
                         if fix is not None:
                             g_ = fix_g[torch.as_tensor(rows[i:i + step])]
                             x = torch.cat([correct_images(x[k:k + 256], fix, src_box_a, g_[k:k + 256])
@@ -1839,10 +2142,10 @@ class Classifier2D:
                             blank = x.flatten(1).abs().amax(1) > NORM_MAX   # (a stack's own units do not matter)
                             if bool(blank.any()):
                                 x[blank] = 0.0
-                                self.nonfinite.append(torch.as_tensor(rows[i:i + step])[blank.cpu()])
-                                self.log(f"[load] warning: {int(blank.sum())} particle images with values beyond "
-                                         f"{NORM_MAX:g} background sd after normalisation (corrupt values in the stack "
-                                         f"or a (nearly) constant background), set to zero")
+                                blanked.append((torch.as_tensor(rows[i:i + step])[blank.cpu()],
+                                                f"[load] warning: {int(blank.sum())} particle images with values beyond "
+                                                f"{NORM_MAX:g} background sd after normalisation (corrupt values in the stack "
+                                                f"or a (nearly) constant background), set to zero"))
                         if rf is not None:
                             rr_ = self.ctf_p[torch.as_tensor(rows[i:i + step])].to(dev)
                             ft = torch.cat([refocus_images(x[k:k + 256], rr_[k:k + 256], rf["src"], self.apix_full,
@@ -1858,9 +2161,9 @@ class Classifier2D:
                             lp("store")
                             if not bool(ok.all()):
                                 bad = (~ok).cpu()
-                                self.nonfinite.append(torch.as_tensor(rows[i:i + step])[bad])
-                                self.log(f"[load] warning: {int(bad.sum())} particle images too large for the store "
-                                         f"after normalisation (a blank background?), set to zero")
+                                blanked.append((torch.as_tensor(rows[i:i + step])[bad],
+                                                f"[load] warning: {int(bad.sum())} particle images too large for the store "
+                                                f"after normalisation (a blank background?), set to zero"))
                             continue
                         if self.half:
                             ft = torch.view_as_real(ft * self.store_scale).half()
@@ -1870,9 +2173,9 @@ class Classifier2D:
                             bad = ~torch.isfinite(ft).flatten(1).all(1)
                             if bool(bad.any()):
                                 ft[bad] = 0.0
-                                self.nonfinite.append(torch.as_tensor(rows[i:i + step])[bad.cpu()])
-                                self.log(f"[load] warning: {int(bad.sum())} particle images too large for float16 "
-                                         f"after normalisation (a blank background?), set to zero")
+                                blanked.append((torch.as_tensor(rows[i:i + step])[bad.cpu()],
+                                                f"[load] warning: {int(bad.sum())} particle images too large for float16 "
+                                                f"after normalisation (a blank background?), set to zero"))
                         if self._spill is None:
                             put_rows(self.data, rows[i:i + step], ft)
                         else:
@@ -1881,6 +2184,13 @@ class Classifier2D:
                     _check_arrived(lost, len(rows), dev)
                     if stream is not None:
                         stream.synchronize()  # rows are only published once their spectra are written
+                    return blanked
+
+                def publish(seq, rows, blanked):
+                    """A loaded group's blanked images and warnings committed, its rows published (never retried)."""
+                    for rows_b, msg in blanked:
+                        self.nonfinite.append(rows_b)
+                        self.log(msg)
                     with self._load_lock:
                         self._loaded[seq] = torch.as_tensor(rows)
                         self._row_loaded[torch.as_tensor(rows)] = True
@@ -1890,11 +2200,32 @@ class Classifier2D:
                                      f"({since(self._load_t0):.0f}s{rate.text()})")
                             next_log[0] += max(50_000, self.N // 10)
 
+                def group_fit(seq, rows, imgs, dev, stream, step, *rest):
+                    """group(); out of GPU memory, the group done again with half the images per step (its images
+                    are still on the host, its rows not published yet), down to load_floor(B); at the floor the error
+                    is raised. Returns the step it ended with. No cache release here: other threads (the
+                    classification, the other GPUs' loaders) may be computing; the allocator gives its cached blocks
+                    back itself before it reports out of memory, and the failed step's tensors are freed when the
+                    except block ends."""
+                    while True:
+                        try:
+                            blanked = group(seq, rows, imgs, dev, stream, step, *rest)
+                            break
+                        except Exception as e:           # noqa: BLE001 - only out of memory is retried
+                            if not (gpu.is_oom(e) and _load_retry(dev)) or step <= load_floor(B):
+                                raise
+                        new = max(step // 2, load_floor(B))
+                        self.log(f"[load] out of GPU memory at {step} images per GPU step: loading again with {new}")
+                        step = new
+                    publish(seq, rows, blanked)
+                    return step
+
                 if len(extra) == 0:
                     for seq, (rows, imgs) in enumerate(waits):
                         if stop.is_set():
                             raise _LoadStopped()
-                        group(seq, rows, imgs, dev, stream, step, lp, mask, bg, None if rf is None else rf["W"].to(dev))
+                        step = group_fit(seq, rows, imgs, dev, stream, step, lp, mask, bg,
+                                         None if rf is None else rf["W"].to(dev))
                 else:
                     # the job's other GPUs load too (packed store only: every worker writes its own rows): a thread per
                     # GPU takes the next group. On-the-fly optics (a fitted magnification: ~45 FFTs per image) made the
@@ -1903,11 +2234,11 @@ class Classifier2D:
                         def run(take):
                             st = gpu.stream(d)
                             with gpu.use(d), gpu.on_stream(st):
-                                sp = load_step(B, gpu_free(d))
+                                sp = load_step(B, gpu_free(d), cap=load_cap(d))
                                 m_, b_ = mask.to(d), bg.to(d)
                                 w_ = None if rf is None else rf["W"].to(d)
                                 while (g_ := take()) is not None:
-                                    group(g_[0], g_[1], g_[2], d, st, sp, _LoadProf(d), m_, b_, w_)
+                                    sp = group_fit(g_[0], g_[1], g_[2], d, st, sp, _LoadProf(d), m_, b_, w_)
                         return run
 
                     self.log(f"[load] {1 + len(extra)} GPUs load the images")
@@ -2228,7 +2559,7 @@ class Classifier2D:
         b = min(self.bmax, int(math.ceil(klim_rec)) * 2 + 4)
         klim = self.box_a / res
         step = float(np.clip(p.psi_factor * math.degrees(res / p.diameter_a), p.psi_step_min, p.psi_step_max))
-        n_rot = int(math.ceil(360.0 / step))
+        n_rot = 1 if p.align == "shift" else int(math.ceil(360.0 / step))   # shift: the one angle 0
         tstep = res / p.trans_div
         # local search around the previous offset, at most 9 x 9 positions: at high resolution the step is fine and
         # +-max_shift would mean 11 x 11 or more (cost ~ nt^2); larger offsets still accumulate over iterations
@@ -2240,15 +2571,17 @@ class Classifier2D:
                                                         # left the unvisited ones with their old scores
         if full and it > p.n_iter - p.n_full_iter and it > 0:
             nt = min(nt, 2)  # every particle already has an offset from the previous full pass: refine locally
+        if p.align == "rotation":
+            nt = 0
         n_sub = self.Na if full else min(self.Na, p.batch_per_class * p.n_classes)
         tgrid = torch.arange(-nt, nt + 1, device=self.dev, dtype=torch.float32) * tstep
-        if p.trans_far_a > 0:   # sparse outer ring: every 2nd step beyond the local grid, out to trans_far_a (none
+        if p.trans_far_a > 0 and p.align != "rotation":   # sparse outer ring: every 2nd step beyond the local grid, out to trans_far_a (none
             # when the local grid already reaches it: a 12 A ring on a 7.5 A step - arange(4, 3, 2) raised)
             far = torch.arange(nt + 2, max(nt + 2, int(math.ceil(p.trans_far_a / tstep - 1e-6)) + 1), 2,
                                device=self.dev, dtype=torch.float32)
             tgrid = torch.cat([-far.flip(0) * tstep, tgrid, far * tstep])
         return dict(**why, polish=polish, res=res, klim=klim, b_al=b_al, res_rec=res_rec, klim_rec=klim_rec, b=b, n_rot=n_rot, psi=torch.arange(n_rot, device=self.dev) * (360.0 / n_rot),
-                    tgrid=tgrid, tstep=tstep, temp=temp, n_sub=n_sub)
+                    tgrid=tgrid, tstep=tstep, temp=temp, n_sub=n_sub, rot_fixed=p.align == "shift_membrane")
 
     # ------------------------------------------------------- initialisation
     def _template_count(self) -> int | None:
@@ -2334,20 +2667,21 @@ class Classifier2D:
         self.S_numh = self.S_denh = None
 
     # --------------------------------------------------------- references
-    def _make_refs(self, b: int, psi: torch.Tensor, klim: float, classes=None) -> torch.Tensor:
-        """Rotated class spectra, layout (b, M, bh) with m = k * R + r."""
-        K, R = self.p.n_classes, len(psi)
-        up = upsample2(ft_resize(self.classes if classes is None else classes, b), b)  # (K, 2b, 2b)
+    def _make_refs(self, b: int, psi: torch.Tensor, klim: float, classes=None, k0: int = 0, k1: int | None = None) -> torch.Tensor:
+        """Rotated spectra of classes k0:k1 (all by default): ((k1 - k0) R, b, bh), m = k * R + r."""
+        R = len(psi)
+        cl = (self.classes if classes is None else classes)[k0:k1]
+        up = upsample2(ft_resize(cl, b), b)                                            # (k, 2b, 2b)
         grid = rot_grid(psi, b, 2 * b)
-        out = torch.empty((R, K, b, b), device=self.dev)
+        out = torch.empty((R, len(cl), b, b), device=self.dev)
         for r0 in range(0, R, 64):
             g = grid[r0:r0 + 64]
             out[r0:r0 + 64] = F.grid_sample(up[None].expand(len(g), -1, -1, -1), g, mode=self.p.ref_interp,
                                             padding_mode="zeros", align_corners=False)
-        ft = torch.fft.rfft2(out.transpose(0, 1).reshape(K * R, b, b), norm="forward")
+        ft = torch.fft.rfft2(out.transpose(0, 1).reshape(len(cl) * R, b, b), norm="forward")
+        del out
         fy, fx = freqs(b, self.dev)
-        ft = ft * (fy[:, None] ** 2 + fx[None, :] ** 2 <= klim ** 2)
-        return ft.permute(1, 0, 2).contiguous()
+        return ft.mul_(fy[:, None] ** 2 + fx[None, :] ** 2 <= klim ** 2)
 
     # ------------------------------------------------------------ iterate
     def iterate(self, it: int):
@@ -2355,7 +2689,7 @@ class Classifier2D:
         s = self._iter_settings(it)
         refine = (p.local_refine and p.hard_pose and not (p.preserve_rare and p.particle_scale) and not s["polish"]
                   and not getattr(self, "_null_global", False) and s["n_rot"] >= 16
-                  and p.refine_split >= 2)
+                  and p.refine_split >= 2 and not s["rot_fixed"])
         if refine:  # coarse global stage at twice the angular step; the fine stage covers +-1 coarse step
             R_c = int(math.ceil(s["n_rot"] / 2))
             s["n_rot"], s["psi"] = R_c, torch.arange(R_c, device=self.dev) * (360.0 / R_c)
@@ -2371,8 +2705,7 @@ class Classifier2D:
         kr_a = torch.sqrt(fy_a[:, None] ** 2 + fx_a[None, :] ** 2)
         fmask_a = ((kr_a <= klim) & (kr_a > 0)).float()                # alignment support
         shell_a = torch.round(kr_a).long().clamp_(max=self.nsh - 1)
-        hw = torch.ones(bh_a, device=self.dev)
-        hw[0] = hw[-1] = 0.5
+        hw = half_weights(b_al, self.dev)
         rows_a = (fy_a.long() % self.bmax)                   # alignment-box frequencies on the bmax grid
         if self.notch is not None:  # zeroed artefact pixels carry no data: leave them out of the likelihood
             fmask_a = fmask_a * self.notch.to(self.dev)[rows_a][:, :bh_a]
@@ -2382,27 +2715,47 @@ class Classifier2D:
             noise = self.sigma2_emp[shell_a]
         w8 = fmask_a * hw[None, :] / (noise * self._sigma_factor(it)).clamp_min(1e-30)  # (b_al, bh_a)
 
-        if self.classes_h is not None:  # one reference set per half-set
-            refs_h = torch.stack([self._make_refs(b_al, s["psi"], klim, self.classes_h[h]) for h in (0, 1)])
-        else:
-            refs_h = self._make_refs(b_al, s["psi"], klim)[None]        # (H, b_al, M, bh_a) complex
+        # Rotated references, ONE layout on the device: (H, bh_a, M, b_al), x columns outside (H = 2: one set per
+        # half set). The E-step's products run over y inside and x outside (_batch): the half spectrum has b_al rows
+        # but only bh_a columns, so the batched product's inner dimension is b_al instead of bh_a and the second
+        # product and the intermediate between them are half the size. Whoever needs rows outside takes a view
+        # (finish, _batch_refine_rare); a second stored layout was 8 bytes a reference point more, on every GPU.
+        # Built a few classes at a time (REFS_BYTES) straight into place: the rotated images, their transform and
+        # its copies are 4 x the finished spectra, and made for a whole half set at once they, not the pass, were
+        # the peak (K 200, 90 rotations, box 256: 19 GB beside what was built already).
+        sets = self.classes_h if self.classes_h is not None else [None]
+        H = len(sets)
+        refs_x = torch.empty((H, bh_a, M, b_al), dtype=torch.complex64, device=self.dev)
+        r2w = torch.empty((H, M, b_al * bh_a), device=self.dev)
+        kc = max(1, int(REFS_BYTES / (R * b_al * (8 * b_al + 28 * bh_a))))
+        for h, cl in enumerate(sets):
+            for k0 in range(0, K, kc):
+                ft = self._make_refs(b_al, s["psi"], klim, cl, k0, k0 + kc)        # (k R, b_al, bh_a)
+                m0, m1 = k0 * R, k0 * R + len(ft)
+                r2w[h, m0:m1] = (ft.abs() ** 2).reshape(len(ft), -1)        # (XPU's rfft2: a transposed layout)
+                refs_x[h, :, m0:m1] = ft.permute(2, 0, 1)
+                del ft
+        if s["rot_fixed"]:
+            self._fixed_psi_set()
         tg = s["tgrid"]
         T1 = len(tg)
         ph = TWO_PI / self.box_a
         ang = ph * fy[:, None] * tg[None, :]
-        ctx = dict(refs=refs_h, r2w=(refs_h.abs() ** 2).permute(0, 2, 1, 3).reshape(len(refs_h), M, -1), w8=w8, tg=tg, psi=s["psi"],
-                   Ex=torch.exp(-1j * ph * fx_a[:, None] * tg[None, :]).to(torch.complex64),   # (bh_a, T1)
-                   EyT=torch.exp(-1j * ph * tg[:, None] * fy_a[None, :]).to(torch.complex64),  # (T1, b_al)
+        ctx = dict(refs_x=refs_x, r2w=r2w, w8=w8, tg=tg, psi=s["psi"],
+                   ExT=torch.exp(-1j * ph * tg[:, None] * fx_a[None, :]).to(torch.complex64),  # (T1, bh_a)
+                   Ey=torch.exp(-1j * ph * fy_a[:, None] * tg[None, :]).to(torch.complex64),   # (b_al, T1)
                    Exr=torch.exp(-1j * ph * fx[:, None] * tg[None, :]).to(torch.complex64),    # (bh, T1) M-step
                    E2=torch.cat([torch.cos(ang), torch.sin(ang)], 0).to(self._mdt),           # (2b, T1): conj(Ey)
                    logprior=torch.log(self.prior.clamp_min(1e-8)).repeat_interleave(R),       # (M,)
                    b=b, b_al=b_al, R=R, M=M, T1=T1, temp=s["temp"],
                    lock_class=s["polish"] or getattr(self, "_null_lock_class", False),
-                   by_evidence=p.class_by_evidence or p.junk_classes > 0)
+                   by_evidence=p.class_by_evidence or p.junk_classes > 0, rot_fixed=s["rot_fixed"])
         if refine:
             S = p.refine_split
             st = (float(tg[1] - tg[0]) if T1 > 1 else s["res"] / p.trans_div) if not p.trans_far_a > 0 else s["tstep"]
             sg = torch.tensor([-1.0, -0.5, 0.0, 0.5, 1.0], device=self.dev) * st      # fine shifts around the coarse one
+            if p.align == "rotation":
+                sg = torch.zeros(1, device=self.dev)            # no shifts: only the angle is refined
             cls_h = self.classes_h if self.classes_h is not None else self.classes[None]
             ctx.update(refine=True, C=max(1, min(p.refine_classes, K)),
                        Cmax=max(1, min(max(p.refine_classes, p.refine_classes_max) if p.preserve_rare else p.refine_classes, K)),
@@ -2411,7 +2764,11 @@ class Classifier2D:
                        kmask_a=((kr_a <= klim).float()), logprior_k=torch.log(self.prior.clamp_min(1e-8)),
                        Exf=torch.exp(-1j * ph * fx_a[:, None] * sg[None, :]).to(torch.complex64),   # (bh_a, S)
                        EyfT=torch.exp(-1j * ph * sg[:, None] * fy_a[None, :]).to(torch.complex64))  # (S, b_al)
-        if p.precenter_a > 0:  # rotationally averaged mean class, noise-weighted (no half-plane weights: irfft2)
+            fine = self._fine_refs(ctx["up_al"], s["psi"], ctx["dpsi"], b_al, ctx["kmask_a"], s["n_sub"] * ctx["C"])
+            if fine is not None:           # (the oversampled class images are then read here only)
+                ctx["fine"] = fine
+                del ctx["up_al"]
+        if p.precenter_a > 0 and p.align != "rotation":  # rotationally averaged mean class, noise-weighted (no half-plane weights: irfft2)
             mc_ = ft_resize(self.classes, b_al).mean(0).real
             rad = _iadd(torch.zeros(self.nsh, device=self.dev), 0, shell_a.flatten(), mc_.flatten())
             cnt = _iadd(torch.zeros(self.nsh, device=self.dev), 0, shell_a.flatten(), torch.ones_like(mc_).flatten())
@@ -2426,8 +2783,31 @@ class Classifier2D:
             idx_all = self.active
             if not getattr(self, "_null_running", False):
                 self._pool_target = self.N      # later subsets (another run on these spectra) draw from all of them
-        bn = p.batch_size if p.batch_size > 0 else self._batch_budget(b, b_al, M, T1, len(refs_h))
+        bn = p.batch_size if p.batch_size > 0 else self._batch_budget(
+            b, b_al, M, T1, H, refine, sum(v.numel() * v.element_size() for v in ctx.values() if torch.is_tensor(v)))
+        cap_ = getattr(self, "_batch_cap", None)     # (a pass that ran out of GPU memory before: its smaller batches)
+        if cap_ is not None:
+            bn = min(bn, cap_)
         ctx["mc"] = max(16, int(0.4e9 / (b * bn * T1 * 8)))  # reference chunk for the GEMMs
+        plan = getattr(self, "_last_plan", None) if p.batch_size <= 0 else None
+        if refine and "up_al" in ctx and plan is not None:
+            # the fine stage's table past the limits above, made now if it fits beside what the batch size plans for:
+            # the batch size is the one it is without the table, so the run is the same to the bit (the table holds
+            # the per-pair references' numbers). Class2D K 50, 105k particles, box 116 (90 coarse angles, J 9: 2.2 GB,
+            # over FINE_REFS_BYTES and a tenth of a 24 GB card's free memory): per pair, the references' rotation
+            # grids, samples and transforms were about a quarter of every pass; RTX 4500 Ada 11.4 -> 7.7 s an
+            # iteration of 25,000. With a reference set per half set and both halves past it, a table per half set,
+            # made by _run_pass for the half it is on (a pass does one half after the other)
+            room = min(FINE_REFS_PLANNED_BYTES, FINE_REFS_ROOM * plan[1] - plan[0])
+            H_ = len(ctx["up_al"])
+            args = (s["psi"], ctx["dpsi"], b_al, ctx["kmask_a"])
+            fine = self._fine_refs(ctx["up_al"], *args, s["n_sub"] * ctx["C"], room=room)
+            if fine is not None:
+                ctx["fine"] = fine
+                del ctx["up_al"]
+            elif H_ > 1:
+                up_, n_half = ctx["up_al"], s["n_sub"] * ctx["C"] // H_
+                ctx["fine_half"] = lambda h: self._fine_refs(up_[h:h + 1], *args, n_half, room=room)
         old_cls = _take(self.cls, idx_all)                       # (copies)
         old_psi, old_off = _take(self.psi, idx_all), _take(self.offsets, idx_all)
         seen_before = _take(self.seen, idx_all)
@@ -2440,14 +2820,36 @@ class Classifier2D:
             nr, dm2 = tot.pop("numer"), tot.pop("dm2")
             numer = torch.complex(nr[..., :bh], nr[..., bh:])
             del nr
-            refs_m = refs_h[min(h, len(refs_h) - 1)].permute(1, 0, 2)
-            dm1 = ft_resize(dm2.view(M, 2 * b, b + 1)[:, ::2, ::2], b_al)               # (M, b_al, bh_a)
-            cross = (refs_m * torch.conj(ft_resize(numer.permute(1, 0, 2), b_al))).real.sum(0)
-            r = (refs_m.abs() ** 2 * dm1).sum(0) - 2 * cross
-            del dm1, cross
+            refs_m = refs_x[min(h, H - 1)].permute(1, 2, 0)                             # (M, b_al, bh_a), a view
+            # FINISH_BYTES of references at a time (one chunk for most runs: the numbers of the whole sum): whole,
+            # the products were several times the references beside the accumulators (K 200, 45 rotations, box 256)
+            r, ms = None, max(1, int(FINISH_BYTES / (b_al * bh_a * 40)))
+            for m0 in range(0, M, ms):
+                m1 = min(M, m0 + ms)
+                dm1 = ft_resize(dm2.view(M, 2 * b, b + 1)[m0:m1, ::2, ::2], b_al)       # (m, b_al, bh_a)
+                cross = (refs_m[m0:m1] * torch.conj(ft_resize(numer[:, m0:m1].permute(1, 0, 2), b_al))).real.sum(0)
+                rc = (refs_m[m0:m1].abs() ** 2 * dm1).sum(0) - 2 * cross
+                r = rc if r is None else r + rc
+                del dm1, cross, rc
             return r, self._rotate_back(numer, dm2, s["psi"], b)
 
-        halves, sumx2, pop = self._run_pass(idx_all, ctx, bn, finish)
+        while True:
+            try:
+                halves, sumx2, pop = self._run_pass(idx_all, ctx, bn, finish)
+                break
+            except Exception as e:                   # noqa: BLE001 - only out of GPU memory is retried
+                if not gpu.is_oom(e) or bn <= PASS_MIN_BATCH:
+                    raise
+            # out of GPU memory in the pass (after the except block: its tensors are freed with its frames): the poses
+            # it changed put back, then the pass done again with half the particles per batch - this iteration's and
+            # the later ones' (_batch_cap). Nothing after the pass has run yet in this iteration
+            for t_, v_ in ((self.cls, old_cls), (self.psi, old_psi), (self.offsets, old_off)):
+                _put(t_, idx_all, v_)
+            gpu.release_after_oom()
+            bn = self._batch_cap = max(PASS_MIN_BATCH, bn // 2)
+            ctx["mc"] = max(16, int(0.4e9 / (b * bn * T1 * 8)))
+            self.log(f"[mem] out of GPU memory in iteration {it + 1}: its pass is done again with {bn} particles per "
+                     f"batch")
         if self._last_nbad > 0.5 * n_sub:
             # a pass in which most likelihoods are non-finite carries no information; rebuilding the classes from it
             # would leave K identical empty classes that never separate again (a negative-stain set seed 2, it 36). Keep the state.
@@ -2456,7 +2858,7 @@ class Classifier2D:
             fin = lambda t: "ok" if bool(torch.isfinite(t).all()) else f"{int((~torch.isfinite(t)).sum())} non-finite"
             self.log(f"[warn] it {it + 1}: {self._last_nbad} of {n_sub} particles had non-finite likelihoods; "
                      f"classes and poses kept from the previous iteration (classes {fin(self.classes)}, "
-                     f"refs {fin(ctx['refs'])}, weights {fin(w8)}, prior {fin(ctx['logprior'])}, "
+                     f"refs {fin(refs_x)}, weights {fin(w8)}, prior {fin(ctx['logprior'])}, "
                      f"offsets {fin(old_off)}, noise min {float(self.noise2d.min()):.3g})")
             badk = ~torch.isfinite(self.classes).flatten(1).all(1)
             if badk.any():  # a non-finite class would poison every later pass too: replace it by the mean class
@@ -2480,7 +2882,7 @@ class Classifier2D:
         old = self.noise2d[rows_a][:, :bh_a]
         ok = (fmask_a > 0) & (res2 > 0)
         self.noise2d[rows_a, :bh_a] = torch.where(ok, lam_s * old + (1 - lam_s) * res2, old)
-        del refs_h, ctx
+        del refs_x, r2w, ctx
 
         # ---- reconstruction from (running) sufficient statistics in the class frame
         (num0, den0), (num1, den1) = halves[0][1], halves[1][1]
@@ -2566,7 +2968,7 @@ class Classifier2D:
             nb = int((~torch.isfinite(ft)).flatten(1).any(1).sum())
             self.log(f"[warn] it {it + 1}: non-finite values in {nb} class(es) zeroed")
             ft = torch.nan_to_num(ft, nan=0.0, posinf=0.0, neginf=0.0)
-        classes, shifts = self._postprocess(ft, b, center=p.center_classes)
+        classes, shifts = self._postprocess(ft, b, center=p.center_classes and p.align != "rotation")
         held = self._held_now(it)
         if held:                            # held starting classes: the seed itself, not re-centred, at the amplitude
             shifts[:held] = 0               # its particles support (_held_classes)
@@ -2581,11 +2983,11 @@ class Classifier2D:
                 if low.any():
                     fth[low] = ft_resize(self.classes_h[h][low], b)
                 fth = self._decoys(fth, b)
-                hs.append(self._postprocess(fth, b, center=p.center_classes, shifts=shifts)[0])
+                hs.append(self._postprocess(fth, b, center=p.center_classes and p.align != "rotation", shifts=shifts)[0])
             self.classes_h = ft_resize(torch.stack(hs), self.bmax)
             if held:
                 self.classes_h[:, :held] = self.classes[:held]
-        if p.center_classes:  # keep running statistics and particles consistent with re-centred classes
+        if p.center_classes and p.align != "rotation":  # keep running statistics and particles consistent with re-centred classes
             fyb, fxb = freqs(bm, self.dev)
             ramp_c = torch.exp(1j * TWO_PI / self.box_a * (
                 fxb[None, None, :] * shifts[:, 0, None, None] + fyb[None, :, None] * shifts[:, 1, None, None]))
@@ -2635,11 +3037,21 @@ class Classifier2D:
             info.update(protected=self._last_protected, rare_changed=rare_changed, posterior_scope="all_classes")
         if getattr(self, "_null_running", False):
             return  # diagnostic passes must not publish temporary progress/classes
-        self.history.append(info)
-        self.pop_live = pop.detach().float().cpu()    # class sizes of this iteration (dashboard live view)
+        # the host copies first, then the progress that makes a snapshot thread read them (history, pop_live)
+        if self.keep_iteration_state:                 # (lastiter.py; a new dict each time: the reader takes it whole)
+            rows = self.active.numpy()
+            cls = self.cls.numpy()[rows].astype(np.int16)
+            cls[~self.seen.numpy()[rows]] = -1
+            self.iteration_state = dict(it=it + 1, n_iter=int(p.n_iter), res=float(s["res"]), rows=rows.copy(),
+                                        cls=cls, psi=self.psi.numpy()[rows].copy(),
+                                        offsets=self.offsets.numpy()[rows].copy(),
+                                        maxprob=self.maxprob.numpy()[rows].copy(),
+                                        classes=self.classes.detach().cpu().clone())   # (the classes of this state)
         if gpu.kind() == "mps":                       # (class_images from another thread reads this host copy: MPS
             self.classes_live = self.classes.detach().cpu()   # kernels launched from a second thread segfaulted)
             self._live_thread = threading.get_ident()
+        self.history.append(info)
+        self.pop_live = pop.detach().float().cpu()    # class sizes of this iteration (dashboard live view)
         if it == 0 or it == p.n_iter - 1:              # what the job actually searched (Class2D's search settings)
             self.log(f"[search] it {it + 1}: {search_text(p, s, R, refine)}")
         self.log(f"[it {it + 1:3d}] align {s['res']:5.1f}A rec {s['res_rec']:5.1f}A box {b_al:3d}/{b:3d} rot {R:3d} ({360 / R:4.1f}deg) "
@@ -2668,6 +3080,19 @@ class Classifier2D:
         par = self._half(idx_all.numpy())
         for h in (0, 1):
             g = _take(idx_all, par == h)
+            if ctx.get("rot_fixed"):   # batches of particles with near angles: each searches only those
+                g = g[torch.argsort(self._fixed_psi[torch.as_tensor(g)], stable=True)]
+            make = ctx.get("fine_half")
+            if make is not None:            # the fine stage's table of this half set (iterate), the last one's freed
+                had = ctx.get("fine") is not None
+                ctx["fine"] = None
+                for cd in c_dev.values():
+                    cd["fine"] = None
+                if had:
+                    release_cache()
+                ctx["fine"] = make(h) if len(g) else None        # (None: past the limits - built per pair)
+                for d_, cd in c_dev.items():
+                    cd["fine"] = None if ctx["fine"] is None else ctx["fine"].to(d_)
             lock = threading.Lock()
             batches = [g[i:i + bn] for i in range(0, len(g), bn)]
             queue = iter(range(len(batches)))
@@ -2688,7 +3113,8 @@ class Classifier2D:
                         acc = dict(numer=torch.zeros((b, M, 2 * bh), device=dev),
                                    dm2=torch.zeros((M, 2 * b * (b + 1)), device=dev))
                     acc.update(sumx2=torch.zeros((c["b_al"], c["b_al"] // 2 + 1), device=dev),
-                               pop=torch.zeros(self.p.n_classes, device=dev), enc=torch.zeros((), device=dev),
+                               pop=torch.zeros(self.p.n_classes, device=dev, dtype=gpu.wide(dev)),   # (counts: wide)
+                               enc=torch.zeros((), device=dev),
                                nbad=torch.zeros((), device=dev))
                     while True:
                         with lock:
@@ -2709,37 +3135,51 @@ class Classifier2D:
             for k in accs[0]:  # sum on the master, freeing each GPU's copy as it is added
                 tot[k] = accs[0][k].to(self.dev)
                 for a in accs[1:]:
-                    tot[k] += a[k].to(self.dev)
+                    add_from(tot[k], a[k])
                     a[k] = None
             del accs
+            tot["pop"] = tot["pop"].float()         # (summed wide per batch and device: float32 counts stop at 2^24)
             out.append(finish(h, tot))
             stats.append(tot)
         self._last_enc = float(stats[0]["enc"] + stats[1]["enc"]) / max(len(idx_all), 1)
         self._last_nbad = int(stats[0]["nbad"] + stats[1]["nbad"])
         return out, stats[0]["sumx2"] + stats[1]["sumx2"], stats[0]["pop"] + stats[1]["pop"]
 
-    def _batch_budget(self, b, b_al, M, T1, H) -> int:
+    def _batch_budget(self, b, b_al, M, T1, H, refine=False, ctx_bytes=None) -> int:
         """Particles per batch that fit the GPU memory that is actually free (the slowest-to-fit GPU decides).
-        Fixed per pass: one half-set's per-rotation accumulators and the rotated references; per particle: the
-        posterior tensor (T x M x T, plus a working copy) and a few spectra. Windows/WSL drivers do not fail when
-        memory runs out but swap to system RAM (several times slower), so the budget leaves headroom."""
+        Fixed per pass: one half-set's accumulators (per rotation; with the local fine stage, refine, per class: its
+        sums are in the class frame) and the rotated references; per particle: the posterior tensor (T x M x T, plus
+        a working copy) and a few spectra. Windows/WSL drivers do not fail when memory runs out but swap to system RAM
+        (several times slower), so the budget leaves headroom."""
+        self._last_plan = None
         bh, bh_a = b // 2 + 1, b_al // 2 + 1
-        fixed = 4 * (b * M * 2 * bh + M * 2 * b * (b + 1))         # numer + dm2 (one half-set)
-        fixed += H * M * b_al * bh_a * 12                          # rotated references (complex) + |ref|^2
+        if refine:
+            fixed = 4 * self.p.n_classes * b * (b + bh)            # num + den (one half-set, class frame)
+        else:
+            fixed = 4 * (b * M * 2 * bh + M * 2 * b * (b + 1))     # numer + dm2 (one half-set)
+        # what every GPU holds for the pass: the context iterate built (ctx_bytes: the rotated references, complex,
+        # and |ref|^2, 12 bytes a point, and with the fine stage the oversampled class images up_al, ...)
+        refs = H * M * b_al * bh_a * 12 if ctx_bytes is None else ctx_bytes
         per = 3 * 4 * M * T1 * T1 + 40 * (2 * b) * (b + 1) * 8     # posterior + copies, spectra / ramps / CTFs
         free = []
-        for d in self.devs:
+        for i, d in enumerate(self.devs):
             if not gpu.is_gpu(d):
                 return int(np.clip(0.4e9 / (M * T1 * T1 * 4), 4, 1024))
             release_cache()  # cached blocks of the previous (smaller-box) iteration
             with gpu.use(d):
                 release_cache()
-            free.append(gpu_free(d))
+            # memory left for the pass once the device holds the context: devs[0] holds it already (iterate
+            # builds it before it asks for the batch size, so its free memory is net of it), the other GPUs
+            # get their copies in _run_pass. Taken off the master's free memory a second time, a K 200 pass on a
+            # 24 GB card (9.5 GB of references) was sized as if 9.5 GB less were free and warned of a shortage
+            free.append(gpu_free(d) - (refs if i else 0))
         avail = 0.75 * min(free) - fixed
         bn = int(np.clip(min(avail / per, 0.4e9 / (M * T1 * T1 * 4)), 4, 1024))
         need = fixed + bn * per
+        self._last_plan = (need, min(free))         # (what the pass plans for and the slowest GPU's free memory)
         if need > 0.9 * min(free) and not getattr(self, "_mem_warned", False):
             self._mem_warned = True
+            need, free = need + refs, [f + refs for f in free]          # (reported with the references on both sides)
             self.log(f"[mem] warning: this iteration needs ~{need / 1e9:.1f} GB but only {min(free) / 1e9:.1f} GB "
                      f"of GPU memory is free; expect a slowdown (or an out-of-memory error). Fewer classes, a lower "
                      f"max resolution or more GPUs reduce it.")
@@ -2784,23 +3224,25 @@ class Classifier2D:
         return torch.where(torch.isnan(tgt)[:, None], torch.zeros_like(lp), lp)
 
     def _coarse_scores(self, c, refs, z, d, lp=None):
-        """Exhaustive hard-pose scores, reduced one class chunk at a time.
+        """Exhaustive hard-pose scores, reduced one class chunk at a time. refs (bh_a, K R, b_al) and
+        z (bh_a, b_al, n T1) = q Ey: the batched product sums over y for each x column, c["ExT"] (T1, bh_a) then
+        over x (_batch's E-step).
 
         Local refinement needs only a score and best pose per (class, particle).
         Keeping the full (Ty, K*R, n, Tx) likelihood and its class-major copy
         alive during refinement wastes memory and bandwidth. Each chunk contains
         complete classes so pose indices and first-maximum tie handling stay the same.
         """
-        K, R, T1, b_al = self.p.n_classes, c["R"], c["T1"], c["b_al"]
+        K, R, T1, bh_a = self.p.n_classes, c["R"], c["T1"], refs.shape[0]
         n = d.shape[0]
-        kc = max(1, c["mc"] // R)
+        kc = max(1, int(COARSE_BYTES / (bh_a * n * T1 * 8)) // R)       # classes per chunk: its (bh_a, kc R, n T1) product
         scores = d.new_empty((K, n))
         poses = torch.empty((K, n), dtype=torch.long, device=d.device)
         for k0 in range(0, K, kc):
             k1 = min(K, k0 + kc)
             m0, m1 = k0 * R, k1 * R
             a = torch.matmul(refs[:, m0:m1], z)
-            ll = torch.matmul(c["EyT"], a.view(b_al, -1)).real.reshape(T1, m1 - m0, n, T1)
+            ll = torch.matmul(c["ExT"], a.view(bh_a, -1)).real.reshape(T1, m1 - m0, n, T1)     # [tx, m, n, ty]
             del a
             if self.p.particle_scale:
                 ll = ll.clamp_min(0).square().div_(d[:, m0:m1].T.clamp_min(1e-30)[None, :, :, None])
@@ -2811,20 +3253,81 @@ class Classifier2D:
                 ll.view(T1, k1 - k0, R, n, T1).add_(lp.T[None, None, :, :, None])
             if c["temp"] != 1.0:
                 ll.div_(c["temp"])
-            llv = ll.view(T1, k1 - k0, R, n, T1).permute(1, 3, 2, 0, 4).reshape(k1 - k0, n, -1)
+            llv = ll.view(T1, k1 - k0, R, n, T1).permute(1, 3, 2, 4, 0).reshape(k1 - k0, n, -1)   # (.., r, ty, tx)
             mx, arg = llv.max(-1)
             scores[k0:k1] = torch.logsumexp(llv, -1) if c["by_evidence"] else mx
             poses[k0:k1] = arg
             del ll, llv
         return scores, poses
 
+    def _fine_refs(self, up_al, psi, dpsi, b_al, kmask, n_pairs, room=None):
+        """The local fine stage's references as one table of the pass: (H, K R, J, b_al, bh_a) complex64, row k R + r
+        holding class k at psi[r] + dpsi (J fine angles), from the oversampled class images up_al (H, K, 2 b_al,
+        2 b_al), bilinear, masked by kmask - what _batch_refine builds for every (particle, class) pair of every
+        batch (a rotation grid, a resampled image and a transform per pair and fine angle: 18 a particle with 2
+        classes and 9 angles) depends only on the class, its coarse angle and the fine offset. None (built per pair)
+        when the table is past FINE_REFS_BYTES or FINE_REFS_SHARE of a GPU's free memory, or has more rows than the
+        pass has pairs (n_pairs). The same angles (psi[r] + dpsi[j], as the pair's), grids, samples and transforms as
+        per pair: on the CPU the same bits (CUDA: the same Class2D results). room: bytes the table may take instead of
+        those limits (iterate, after the batch size: what the GPUs have beside the batches' plan)."""
+        H, K = up_al.shape[:2]
+        R, J, bh_a = len(psi), len(dpsi), b_al // 2 + 1
+        nbytes = H * K * R * J * b_al * bh_a * 8
+        cap = os.environ.get("CELERIS_FINE_REFS_GB", "")            # (benchmarks: GB instead of FINE_REFS_BYTES; 0: per pair)
+        if K * R > n_pairs or nbytes > (float(cap) * 1e9 if cap else FINE_REFS_BYTES if room is None else room):
+            return None
+        if room is None and any(gpu.is_gpu(d) and nbytes > FINE_REFS_SHARE * gpu_free(d) for d in self.devs):
+            return None
+        ang = (psi[:, None] + dpsi[None]).reshape(-1)                       # (R J,), as the pair's psi_c + dpsi
+        out = torch.empty((H, K * R, J, b_al, bh_a), dtype=torch.complex64, device=self.dev)
+        na = 64                                                             # angles a step (as _make_refs)
+        kc = max(1, int(REFS_BYTES / (na * b_al * (8 * b_al + 16 * bh_a))))
+        for a0 in range(0, R * J, na):
+            grid = rot_grid(ang[a0:a0 + na], b_al, 2 * b_al)                # (a, b_al, b_al, 2)
+            for h in range(H):
+                for k0 in range(0, K, kc):
+                    u = up_al[h, k0:k0 + kc]
+                    img = F.grid_sample(u[None].expand(len(grid), -1, -1, -1), grid, mode="bilinear",
+                                        padding_mode="zeros", align_corners=False)          # (a, k, b_al, b_al)
+                    ft = (torch.fft.rfft2(img, norm="forward") * kmask).to(torch.complex64)
+                    out[h, k0 * R:(k0 + len(u)) * R].view(len(u), R * J, b_al, bh_a)[:, a0:a0 + na] = ft.transpose(0, 1)
+                    del img, ft
+        return out
+
+    def _fixed_psi_set(self):
+        """Params.align shift_membrane: each particle's fixed in-plane angle (deg, class frame: its membrane normal turned
+        up, as membrane_psi_sigma_deg's target; 0 where the normal is missing)."""
+        if self.membrane_normal is None:
+            raise ValueError("align shift_membrane: these particles have no membrane normals (pick them with Pick "
+                             "membrane, then Extract)")
+        self._fixed_psi = torch.nan_to_num(torch.remainder(self.membrane_normal + 90.0, 360.0), nan=0.0)
+
     def _batch(self, dev, c, idx, acc):
+        """One batch of one half set. With Params.align shift_membrane the batch searches only the rotations its
+        particles are fixed at (the grid angle nearest each one's membrane normal), not every one."""
+        if not c.get("rot_fixed"):
+            return self._batch_all(dev, c, idx, acc)
+        K, R = self.p.n_classes, c["R"]
+        tgt = self._fixed_psi[torch.as_tensor(idx)]
+        r_own = (torch.round(tgt / (360.0 / R)).long() % R).to(dev)
+        rs = torch.unique(r_own)
+        Rn = len(rs)
+        sel = (torch.arange(K, device=dev)[:, None] * R + rs[None, :]).reshape(-1)
+        c2 = dict(c, R=Rn, M=K * Rn, refs_x=c["refs_x"][:, :, sel], r2w=c["r2w"][:, sel], logprior=c["logprior"][sel],
+                  psi=c["psi"][rs], rot_allow=rs[None, :] == r_own[:, None])
+        loc = dict(acc, numer=acc["numer"].new_zeros((acc["numer"].shape[0], K * Rn, acc["numer"].shape[2])),
+                   dm2=acc["dm2"].new_zeros((K * Rn, acc["dm2"].shape[1])))
+        self._batch_all(dev, c2, idx, loc)
+        acc["numer"][:, sel] += loc["numer"]
+        acc["dm2"][sel] += loc["dm2"]
+
+    def _batch_all(self, dev, c, idx, acc):
         p, K = self.p, self.p.n_classes
         b, b_al, R, M, T1, mc = c["b"], c["b_al"], c["R"], c["M"], c["T1"], c["mc"]
         bh, bh_a = b // 2 + 1, b_al // 2 + 1
-        hset = int(self._half(np.asarray([int(idx[0])]))[0]) if c["refs"].shape[0] == 2 else 0   # half-pure batches
-        refs, r2w = c["refs"][hset], c["r2w"][hset]
-        w8, tg, Ex, EyT, E2 = c["w8"], c["tg"], c["Ex"], c["EyT"], c["E2"]
+        hset = int(self._half(np.asarray([int(idx[0])]))[0]) if c["refs_x"].shape[0] == 2 else 0   # half-pure batches
+        refs, r2w = c["refs_x"][hset], c["r2w"][hset]
+        w8, tg, ExT, Ey, E2 = c["w8"], c["tg"], c["ExT"], c["Ey"], c["E2"]
         fy, fx = freqs(b, dev)
         fy_a, fx_a = freqs(b_al, dev)
         fy2, fx2 = freqs(2 * b, dev)
@@ -2845,20 +3348,25 @@ class Classifier2D:
         def ramp(fy_, fx_):
             return torch.exp(-1j * ph * (fy_[None, :, None] * t0[:, 1, None, None]
                                          + fx_[None, None, :] * t0[:, 0, None, None]))
-        ramp0, ramp0_a = ramp(fy, fx), ramp(fy_a, fx_a)
+        ramp0_a = ramp(fy_a, fx_a)
         q = torch.conj(x_a) * ctf_a * w8 * ramp0_a                                   # (n, b_al, bh_a)
-        # ---- E-step: CC[ty, m, n, tx] = Re sum_f q R_m Ex Ey  (two fp32 complex GEMMs)
-        z = (q[..., None] * Ex[None, None]).permute(1, 2, 0, 3).reshape(b_al, bh_a, n * T1)
+        # ---- E-step: CC[ty, m, n, tx] = Re sum_f q R_m Ex Ey  (two fp32 complex GEMMs: over y for each x column,
+        # then over x. The other order - over x for each y row - is the same sum with an inner dimension of bh_a
+        # and a second product and intermediate twice the size: the pair took 1.4-1.55x the time, boxes 28-96)
+        z = (q[..., None] * Ey[None, :, None, :]).permute(2, 1, 0, 3).reshape(bh_a, b_al, n * T1)
         d = ((ctf_a * ctf_a) * w8).reshape(n, -1) @ r2w.T                       # (n, M)
         lp = self._psi_logprior(idx, c["psi"], dev)                              # (n, R) or None
+        if c.get("rot_allow") is not None:                                       # each particle at its own angle only
+            la = torch.zeros(c["rot_allow"].shape, device=dev).masked_fill_(~c["rot_allow"], float("-inf"))
+            lp = la if lp is None else lp + la
         if c.get("refine"):
             mx, arg = self._coarse_scores(c, refs, z, d, lp)
         else:
             ll = torch.empty((T1, M, n, T1), device=dev)
             for m0 in range(0, M, mc):
                 m1 = min(M, m0 + mc)
-                a = torch.matmul(refs[:, m0:m1], z)                                  # (b_al, mc, n*T1)
-                ll[:, m0:m1] = torch.matmul(EyT, a.view(b_al, -1)).real.view(T1, m1 - m0, n, T1)
+                a = torch.matmul(refs[:, m0:m1], z)                                  # (bh_a, mc, n*T1)
+                ll[:, m0:m1] = torch.matmul(ExT, a.view(bh_a, -1)).real.view(T1, m1 - m0, n, T1).permute(3, 1, 2, 0)
                 del a
             if p.particle_scale:
                 # max_a 2a CC - a^2 d = CC^2/d at a = CC/d (varying particle contrast).
@@ -2891,7 +3399,7 @@ class Classifier2D:
                 if c.get("refine"):
                     x = torch.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0)
             if c.get("refine"):
-                del z, q, d, ramp0, ramp0_a
+                del z, q, d, ramp0_a
                 return self._batch_refine(dev, c, idx, acc, x, x_a, ctf, ctf_a, ctfp, t0, mx, arg, badn, hset)
             cpost = torch.exp(mx - lse[None])                                          # class posterior (K, n)
             cpost[:, badn] = 0.0
@@ -2932,7 +3440,10 @@ class Classifier2D:
 
         # ---- M-step accumulation (exact marginalisation, transposed GEMMs).
         # Averaging only, so fp16 tensor cores with fp32 accumulation (rel. error ~5e-4 << noise).
-        y = ctf * x * torch.conj(ramp0) * self.store_scale                                  # aligned to t0, O(1) scale
+        # (the reconstruction box's ramp is made here: the local fine stage - most passes - returned above and
+        # shifts each particle by its own fine offset, so a ramp made before the E-step was n b bh complex
+        # exponentials a batch that nothing read)
+        y = ctf * x * torch.conj(ramp(fy, fx)) * self.store_scale                           # aligned to t0, O(1) scale
         wnm = wts.sum((0, 3))                                                         # (M, n)
         cp = wnm.view(K, R, n).sum(1)                                                 # class posterior (K, n)
         self._store(idx, bm_ // R, c["psi"][bm_ % R],
@@ -2951,9 +3462,9 @@ class Classifier2D:
             h = (E2 @ wts[:, m0:m1].reshape(T1, -1).to(self._mdt)).view(2, b, m1 - m0, n * T1)  # sum over ty
             numer[:, m0:m1] += (torch.bmm(h[0], g1) + torch.bmm(h[1], g2)).float() / self.store_scale
             del h
-        acc["dm2"] += (wnm.to(self._mdt) @ c2all.reshape(n, -1).to(self._mdt)).float()
+        add_matmul(acc["dm2"], wnm.to(self._mdt), c2all.reshape(n, -1).to(self._mdt))
         acc["sumx2"] += x2.sum(0)
-        acc["pop"] += wnm.view(K, R, n).sum((1, 2))
+        acc["pop"] += wnm.view(K, R, n).sum((1, 2)).to(acc["pop"].dtype)
 
 
     def _batch_refine(self, dev, c, idx, acc, x, x_a, ctf, ctf_a, ctfp, t0, mx, arg, badn, hset, chunk=None):
@@ -2969,14 +3480,18 @@ class Classifier2D:
         tg, dpsi, sg, w8 = c["tg"], c["dpsi"], c["sg"], c["w8"]
         J, S = len(dpsi), len(sg)
         if chunk is None:
-            chunk = max(96, int(0.4e9 / (C * 24 * J * b_al * b_al)))
+            chunk = max(96, int(REFINE_BYTES / (C * 24 * J * b_al * b_al)))
         ph = TWO_PI / self.box_a
         fy, fx = freqs(b, dev)
         fy_a, fx_a = freqs(b_al, dev)
         r_, rest = arg // (T1 * T1), arg % (T1 * T1)
         ty_, tx_ = rest // T1, rest % T1
         n = len(idx)
-        up = c["up_al"][min(hset, len(c["up_al"]) - 1)]
+        fine = c.get("fine")            # (the fine references of the pass as a table, else built per pair from up)
+        if fine is not None:
+            fine = fine[min(hset, len(fine) - 1)]
+        else:
+            up = c["up_al"][min(hset, len(c["up_al"]) - 1)]
         cp_all = torch.zeros((K, n), device=dev)
         best_cls = torch.zeros(n, dtype=torch.long, device=dev)
         best_psi = torch.zeros(n, device=dev)
@@ -2995,11 +3510,14 @@ class Classifier2D:
             psi_c = c["psi"][r_[kp, g]]
             # references of class k at psi_c + dpsi (built per pair, like _make_refs)
             ang = (psi_c[:, None] + dpsi[None]).reshape(-1)
-            grid = rot_grid(ang, b_al, 2 * b_al).view(P, J * b_al, b_al, 2)
-            img = F.grid_sample(up[kp][:, None], grid, mode="bilinear", padding_mode="zeros",
-                                align_corners=False)              # (bilinear: Params.ref_interp)
-            Rf = (torch.fft.rfft2(img.view(P, J, b_al, b_al), norm="forward") * c["kmask_a"]).to(torch.complex64)
-            del img, grid
+            if fine is not None:        # the pass's table (_fine_refs): class k at its coarse angle, the J fine ones
+                Rf = fine[kp * c["R"] + r_[kp, g]]
+            else:
+                grid = rot_grid(ang, b_al, 2 * b_al).view(P, J * b_al, b_al, 2)
+                img = F.grid_sample(up[kp][:, None], grid, mode="bilinear", padding_mode="zeros",
+                                    align_corners=False)              # (bilinear: Params.ref_interp)
+                Rf = (torch.fft.rfft2(img.view(P, J, b_al, b_al), norm="forward") * c["kmask_a"]).to(torch.complex64)
+                del img, grid
             xa, ca = x_a[g], ctf_a[g]
             ramp_c = torch.exp(-1j * ph * (fy_a[None, :, None] * tc[:, 1, None, None] + fx_a[None, None, :] * tc[:, 0, None, None]))
             q = torch.conj(xa) * ca * w8 * ramp_c                                     # (P, b_al, bh_a)
@@ -3010,8 +3528,8 @@ class Classifier2D:
             else:
                 ll = 2 * cc - d[..., None, None]
             ll = ll + c["logprior_k"][kp][:, None, None, None]
-            lpj = self._psi_logprior(idx[g.cpu()] if torch.is_tensor(idx) else np.asarray(idx)[g.cpu().numpy()],
-                                     ang.view(P, J), dev, pair=True)
+            lpj = None if self.psi_target is None else self._psi_logprior(      # (g.cpu() waits for the GPU)
+                idx[g.cpu()] if torch.is_tensor(idx) else np.asarray(idx)[g.cpu().numpy()], ang.view(P, J), dev, pair=True)
             if lpj is not None:
                 ll = ll + lpj[:, :, None, None]
             if c["temp"] != 1.0:
@@ -3050,7 +3568,7 @@ class Classifier2D:
             _iadd(acc["num"], 0, kp, rim * wp[:, None, None])
             c2 = self._ctf(ctfp[g], fy, fx, self.box_a, ang_offset_deg=psi_f) ** 2
             _iadd(acc["den"], 0, kp, c2 * wp[:, None, None])
-            _iadd(acc["pop"], 0, kp, wp)
+            _iadd(acc["pop"], 0, kp, wp.to(acc["pop"].dtype))
             del y, rim, c2
         # ---- per-particle bookkeeping
         x2 = x_a.abs() ** 2
@@ -3074,15 +3592,19 @@ class Classifier2D:
         tg, dpsi, sg, w8 = c["tg"], c["dpsi"], c["sg"], c["w8"]
         J, S = len(dpsi), len(sg)
         if chunk is None:
-            chunk = max(16, int(0.4e9 / (Cmax * 24 * J * b_al * b_al)))
+            chunk = max(16, int(REFINE_BYTES / (Cmax * 24 * J * b_al * b_al)))
         ph = TWO_PI / self.box_a
         fy, fx = freqs(b, dev)
         fy_a, fx_a = freqs(b_al, dev)
         r_, rest = arg // (T1 * T1), arg % (T1 * T1)
         ty_, tx_ = rest // T1, rest % T1
         n = len(idx)
-        up = c["up_al"][min(hset, len(c["up_al"]) - 1)]
-        coarse_refs = c["refs"][hset].permute(1, 0, 2)  # (K*R, b_al, bh_al), a view
+        fine = c.get("fine")            # (the fine references of the pass as a table, else built per pair from up)
+        if fine is not None:
+            fine = fine[min(hset, len(fine) - 1)]
+        else:
+            up = c["up_al"][min(hset, len(c["up_al"]) - 1)]
+        coarse_refs = c["refs_x"][hset].permute(1, 2, 0)  # (K*R, b_al, bh_al), a view
         cp_all = torch.zeros((K, n), device=dev)
         best_cls = torch.zeros(n, dtype=torch.long, device=dev)
         best_psi = torch.zeros(n, device=dev)
@@ -3105,19 +3627,22 @@ class Classifier2D:
             psi_c = c["psi"][r_[kp, g]]
             # references of class k at psi_c + dpsi (built per pair, like _make_refs)
             ang = (psi_c[:, None] + dpsi[None]).reshape(-1)
-            grid = rot_grid(ang, b_al, 2 * b_al).view(P, J * b_al, b_al, 2)
-            img = F.grid_sample(up[kp][:, None], grid, mode="bilinear", padding_mode="zeros",
-                                align_corners=False)              # (bilinear: Params.ref_interp)
-            Rf = (torch.fft.rfft2(img.view(P, J, b_al, b_al), norm="forward") * c["kmask_a"]).to(torch.complex64)
-            del img, grid
+            if fine is not None:        # the pass's table (_fine_refs): class k at its coarse angle, the J fine ones
+                Rf = fine[kp * c["R"] + r_[kp, g]]
+            else:
+                grid = rot_grid(ang, b_al, 2 * b_al).view(P, J * b_al, b_al, 2)
+                img = F.grid_sample(up[kp][:, None], grid, mode="bilinear", padding_mode="zeros",
+                                    align_corners=False)              # (bilinear: Params.ref_interp)
+                Rf = (torch.fft.rfft2(img.view(P, J, b_al, b_al), norm="forward") * c["kmask_a"]).to(torch.complex64)
+                del img, grid
             xa, ca = x_a[g], ctf_a[g]
             ramp_c = torch.exp(-1j * ph * (fy_a[None, :, None] * tc[:, 1, None, None] + fx_a[None, None, :] * tc[:, 0, None, None]))
             q = torch.conj(xa) * ca * w8 * ramp_c                                     # (P, b_al, bh_a)
             cc = (c["EyfT"] @ ((q[:, None] * Rf) @ c["Exf"])).real                      # (P, J, S[y], S[x])
             d = ((ca * ca * w8)[:, None] * Rf.abs() ** 2).sum((-2, -1))                # (P, J)
             ll = 2 * cc - d[..., None, None] + c["logprior_k"][kp][:, None, None, None]
-            lpj = self._psi_logprior(idx[g.cpu()] if torch.is_tensor(idx) else np.asarray(idx)[g.cpu().numpy()],
-                                     ang.view(P, J), dev, pair=True)
+            lpj = None if self.psi_target is None else self._psi_logprior(      # (g.cpu() waits for the GPU)
+                idx[g.cpu()] if torch.is_tensor(idx) else np.asarray(idx)[g.cpu().numpy()], ang.view(P, J), dev, pair=True)
             if lpj is not None:
                 ll = ll + lpj[:, :, None, None]
             if c["temp"] != 1.0:
@@ -3185,7 +3710,7 @@ class Classifier2D:
                 _iadd(acc["num"], 0, k, rim * wt[:, None, None])
                 c2 = self._ctf(ctfp[gpart], fy, fx, self.box_a, ang_offset_deg=ps) ** 2
                 _iadd(acc["den"], 0, k, c2 * wt[:, None, None])
-                _iadd(acc["pop"], 0, k, wt)
+                _iadd(acc["pop"], 0, k, wt.to(acc["pop"].dtype))
         # ---- per-particle bookkeeping
         x2 = x_a.abs() ** 2
         sw, _ = torch.sort(cp_all.T, dim=1, descending=True)
@@ -3216,13 +3741,20 @@ class Classifier2D:
         den_full = torch.zeros((K, b, b), device=self.dev)
         numer = numer.permute(1, 0, 2).reshape(K, R, b, bh)
         dm2 = dm2.view(K, R, 2 * b, b + 1)
+        # 16 rotations of FINISH_BYTES of classes at a time (all classes for most runs): the oversampled images of
+        # 16 rotations of every class were 16 K (2b)^2 x 4 bytes, twice, beside the accumulators (K 200, box 256: 3.4 GB)
+        kc = max(1, int(FINISH_BYTES / (16 * (2 * b) ** 2 * 12)))
         for r0 in range(0, R, 16):
             r1 = min(R, r0 + 16)
             g = rot_grid(-psi[r0:r1], b, 2 * b)
-            up = upsample2(numer[:, r0:r1].transpose(0, 1), b)                       # (r, K, 2b, 2b)
-            num_real += F.grid_sample(up, g, mode="bilinear", align_corners=False).sum(0)
-            dfull = half_to_full_centered(dm2[:, r0:r1].transpose(0, 1), 2 * b)       # (r, K, 2b, 2b)
-            den_full += F.grid_sample(dfull, g, mode="bilinear", align_corners=False).sum(0)
+            for k0 in range(0, K, kc):
+                k1 = min(K, k0 + kc)
+                up = upsample2(numer[k0:k1, r0:r1].transpose(0, 1), b)                    # (r, k, 2b, 2b)
+                num_real[k0:k1] += F.grid_sample(up, g, mode="bilinear", align_corners=False).sum(0)
+                del up
+                dfull = half_to_full_centered(dm2[k0:k1, r0:r1].transpose(0, 1), 2 * b)    # (r, k, 2b, 2b)
+                den_full[k0:k1] += F.grid_sample(dfull, g, mode="bilinear", align_corners=False).sum(0)
+                del dfull
         num_k = torch.fft.rfft2(num_real, norm="forward")
         den_k = torch.fft.ifftshift(den_full, dim=(-2, -1))[..., :bh]
         return num_k, den_k
@@ -3348,8 +3880,7 @@ class Classifier2D:
         chk = torch.polar(torch.ones_like(kr), -2 * math.pi * (fy[:, None] + fx[None, :]) * (b // 2) / b)
         sh = torch.round(kr).long()
         nb = int(sh.max()) + 1
-        w = torch.ones_like(kr)
-        w[:, 1:-1] = 2.0  # half plane: the inner columns stand for two pixels of the full plane
+        w = (2 * half_weights(b, self.dev))[None, :].expand_as(kr)  # pixels of the full plane a half-plane one stands for
         d = (ft[-J:] * chk.conj()).real
         num = _iadd(torch.zeros((J, nb), device=self.dev), 1, sh.flatten(), (d * w).reshape(J, -1))
         den = _iadd(torch.zeros(nb, device=self.dev), 0, sh.flatten(), w.flatten())
@@ -3803,12 +4334,14 @@ class Classifier2D:
         img = img * soft_circle(bm, self.radius_a / self.apix_max, 3.0, dev)
         return img.cpu().numpy().astype(np.float32)
 
-    def class_images(self) -> np.ndarray:
-        """The class averages in real space. On MPS from a thread other than the classifier's: from the host copy of
-        the last iteration (a dashboard snapshot thread's irfft2 on the device crashed the process)."""
-        ft = self.classes
+    def class_images(self, ft=None) -> np.ndarray:
+        """The class averages in real space (ft: class spectra to use instead, e.g. iteration_state's host copy). On MPS
+        from a thread other than the classifier's: from the host copy of the last iteration (a dashboard snapshot
+        thread's irfft2 on the device crashed the process)."""
         live = getattr(self, "classes_live", None)
-        if live is not None and threading.get_ident() != getattr(self, "_live_thread", None):
-            ft = live
+        if ft is None:
+            ft = self.classes
+            if live is not None and threading.get_ident() != getattr(self, "_live_thread", None):
+                ft = live
         img = torch.fft.irfft2(ft, s=(self.bmax, self.bmax), norm="forward")
         return img.cpu().numpy().astype(np.float32)

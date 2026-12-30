@@ -246,6 +246,268 @@ def _class3d_masked_data() -> dict:
                 example_a=imgs[~state][0], example_b=imgs[state][0])
 
 
+# ---- Class3D on a small simulated set, with the program's projection, reconstruction and reference filter
+_C3 = dict(b=32, apix=6.0, res_a=16.0, n=3000, noise=1.0, shares=(0.5, 0.3, 0.2), K=3, n_iter=20, reg_t=4.0)
+
+
+def _c3_states() -> list:
+    """Three maps (b^3): a core of twelve blobs with a small domain, without it, and with the domain in another place."""
+    b, g = _C3["b"], rng(7)
+    core = [tuple(g.uniform(-5, 5, 3)) + (g.uniform(1.4, 2.2), g.uniform(0.6, 1.2)) for _ in range(12)]
+    domain = [(8.0, 2.0, 1.0, 1.6, 1.0), (9.0, -1.0, -1.0, 1.5, 0.9), (7.0, 4.0, -1.5, 1.4, 0.8)]
+    moved = [(y, x, z, s, a) for x, y, z, s, a in domain]
+    r = torch.arange(b, dtype=torch.float32) - b // 2
+    z, y, x = torch.meshgrid(r, r, r, indexing="ij")
+    return [sum(a * torch.exp(-((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) / (2 * s * s)) for cx, cy, cz, s, a in bl)
+            for bl in (core + domain, core, core + moved)]
+
+
+def _c3_particles(maps, shares, n, seed):
+    """Spectra (n, b, b // 2 + 1) of projections of maps at uniform random orientations with white noise (no CTF, no
+    shifts), their orientations, states and alternating half sets."""
+    from celeris import abinitio as ab
+    b, g = _C3["b"], torch.Generator().manual_seed(seed)
+    state = torch.multinomial(torch.tensor(shares), n, True, generator=g)
+    rot, psi = torch.rand(n, generator=g) * 360 - 180, torch.rand(n, generator=g) * 360 - 180
+    A = ab.euler_to_matrix(rot, torch.rad2deg(torch.arccos(torch.rand(n, generator=g) * 2 - 1)), psi)
+    X = torch.empty((n, b, b // 2 + 1), dtype=torch.complex64)
+    for k, m in enumerate(maps):
+        V = ab.Volume(b, torch.device("cpu"))
+        V.set_real(m)
+        X[state == k] = V.project(A[state == k])
+    sd = float(torch.fft.irfft2(X, s=(b, b), norm="forward").std())
+    X = X + _C3["noise"] * sd * torch.fft.rfft2(torch.randn((n, b, b), generator=g), norm="forward")
+    return X, A, state, torch.arange(n) % 2
+
+
+def _c3_classify(X, A, half, K, seed):
+    """The classification loop of celeris.class3d.classify at fixed poses, from random subsets, written out for a small
+    set in memory: the E-step's log-likelihood over the band with the noise per shell and the half-plane weight, class
+    priors, the temperature of a random start, hard assignments once it is 1; the M-step's two half maps per class
+    (Volume.insert, _regularise_solve) and their average filtered by class3d._ssnr_filter as the reference. Returns the
+    per-iteration record, the class maps in the sphere and the last references."""
+    from types import SimpleNamespace
+    from celeris import abinitio as ab, class3d as c3
+    from celeris.engine import freqs
+    b, dev, n = _C3["b"], torch.device("cpu"), len(X)
+    g = torch.Generator().manual_seed(seed)
+    fy, fx = freqs(b, dev)
+    kr = torch.sqrt(fy[:, None] ** 2 + fx[None, :] ** 2)
+    band = (kr >= 1) & (kr <= b * _C3["apix"] / _C3["res_a"])
+    shb = torch.round(kr[band]).long()
+    nsh = int(shb.max()) + 1
+    hwb = ab.half_plane_weight(fx, band)
+    sph = ab.sphere_mask(b, b / 2 - 3, 3.0, dev)
+    one = torch.ones((1, b, b // 2 + 1))
+
+    def mstep(W):
+        refs, halves = [], []
+        for k in range(K):
+            hv = []
+            for h in (0, 1):
+                v = ab.Volume(b, dev, spectrum=False)
+                sel = torch.nonzero((half == h) & (W[:, k] > 1e-3)).squeeze(1)
+                if len(sel):
+                    w = W[sel, k][:, None, None]
+                    v.insert(X[sel] * w, one.expand(len(sel), -1, -1) * w, A[sel], kmax=b / 2 - 1)
+                ab._regularise_solve(v, 0.02)
+                hv.append(v)
+            fk = ab.fsc_maps(hv[0].real() * sph, hv[1].real() * sph)
+            r = ab.Volume(b, dev, ft=0.5 * (hv[0].ft + hv[1].ft))
+            r.filter_shells(c3._ssnr_filter(fk, _C3["reg_t"]))
+            ab._real_space_constraints(r, sph, positive=False, center=False)
+            refs.append(r)
+            halves.append(hv)
+        return refs, halves
+
+    def estep(refs, sigma2, pi):
+        ll, best, r2 = torch.zeros((n, K)), torch.full((n,), -math.inf), torch.zeros((n, int(band.sum())))
+        isig = (1.0 / sigma2[shb] if sigma2 is not None else torch.ones(len(shb))) * hwb
+        for k in range(K):
+            d = (X[:, band] - refs[k].project(A, band)).abs() ** 2
+            ll[:, k] = -(d * isig).sum(1)
+            upd = ll[:, k] + torch.log(pi[k]) > best
+            best[upd] = (ll[:, k] + torch.log(pi[k]))[upd]
+            r2[upd] = d[upd]
+        s2 = torch.zeros(nsh).index_add_(0, shb, r2.sum(0)) / torch.bincount(shb, minlength=nsh).clamp_min(1) / n
+        return ll, s2.clamp_min(1e-20)
+    W = torch.nn.functional.one_hot(torch.randint(0, K, (n,), generator=g), K).float()
+    pi = torch.full((K,), 1.0 / K)
+    refs, halves = mstep(W)
+    _, sigma2 = estep(refs, None, pi)
+    T0, z_prev, hist = None, None, []
+    for it in range(1, _C3["n_iter"] + 1):
+        ll, sigma2 = estep(refs, sigma2, pi)
+        if T0 is None:
+            top2 = ll.topk(2, dim=1).values
+            T0 = max(1.0, float((top2[:, 0] - top2[:, 1]).median()) / 0.4)
+        T = T0 ** (1 - min(1.0, (it - 1) / max(1.0, _C3["n_iter"] / 2)))
+        post = torch.softmax(ll / T + torch.log(pi)[None], 1)
+        z = (ll + torch.log(pi)[None]).argmax(1)
+        W = post if T > 1 + 1e-6 else torch.nn.functional.one_hot(z, K).float()
+        hist.append(dict(T=T, ll=ll, post=post, z=z, W=W, pi=pi))
+        pi = W.mean(0) + 1e-4 / K
+        pi = pi / pi.sum()
+        moved = 1.0 if z_prev is None else float((z != z_prev).float().mean())
+        z_prev = z
+        if moved < 0.005 and T <= 1 + 1e-6 and it >= 3:
+            break
+        refs, halves = mstep(W)
+    return SimpleNamespace(z=z, hist=hist, refs=refs, sph=sph, band=band,
+                           maps=[0.5 * (h[0].real() + h[1].real()) * sph for h in halves])
+
+
+def _c3_match(z, state, K):
+    """perm[class] = the state it holds most of (one-to-one), and the share of particles in their state's class."""
+    from scipy.optimize import linear_sum_assignment
+    C = np.zeros((K, K))
+    np.add.at(C, (np.asarray(z), np.asarray(state)), 1)
+    r, c = linear_sum_assignment(-C)
+    return c, float(C[r, c].sum() / len(z))
+
+
+@functools.lru_cache(maxsize=1)
+def _c3_run() -> dict:
+    """One classification of the three-state set, its classes renumbered to their states, and one particle to follow:
+    of the smallest state, in its state's class at the end with a margin near the median of those, and seen from a
+    direction in which the three references differ most."""
+    torch.manual_seed(0)
+    K = _C3["K"]
+    X, A, state, half = _c3_particles(_c3_states(), _C3["shares"], _C3["n"], 4)
+    r = _c3_classify(X, A, half, K, 2)       # (start 0 of the seven starts 0 - 6 ended with two states mixed)
+    perm, acc = _c3_match(r.z, state, K)
+    inv = np.argsort(perm)                                # inv[state] = class
+    ll_last = r.hist[-1]["ll"][:, inv]
+    ok = torch.nonzero((state == 2) & (torch.as_tensor(perm)[r.z] == 2)).squeeze(1)
+    margin = ll_last[ok, 2] - ll_last[ok][:, :2].max(1).values
+    near = ok[torch.argsort(margin)[len(ok) // 4:3 * len(ok) // 4]]            # the middle half of the margins
+    b = _C3["b"]
+    views = torch.stack([r.refs[k].project(A[near], r.band) for k in inv])       # (K, m, P)
+    apart = torch.stack([(views[p] - views[q]).abs().pow(2).sum(1) for p, q in ((0, 1), (0, 2), (1, 2))]).min(0).values
+    i = int(near[apart.argmax()])
+    lp = (r.band.float()[None] * torch.stack([X[i]] + [r.refs[k].project(A[i:i + 1])[0] for k in inv]))
+    img = torch.fft.irfft2(lp, s=(b, b), norm="forward").numpy()
+    it_acc = [_c3_match(h["z"], state, K)[1] for h in r.hist]
+    print(f"  class3d-estep: {len(r.hist)} iterations, {acc * 100:.1f} % of the particles in the class of their state; "
+          f"particle {i}: final log-likelihoods less the best {np.round((ll_last[i] - ll_last[i].max()).numpy(), 1)}")
+    return dict(img=img, T=[h["T"] for h in r.hist], ll=np.stack([h["ll"][i, inv].numpy() for h in r.hist]),
+                W=np.stack([h["W"][i, inv].numpy() for h in r.hist]), post=np.stack([h["post"][i, inv].numpy() for h in r.hist]),
+                pops=np.stack([np.bincount(perm[h["z"].numpy()], minlength=K) / len(state) for h in r.hist]), acc=it_acc)
+
+
+@figure("class3d-estep", pages=("class3d",), ext="png")
+@plotstyle.themed
+def class3d_estep(path):
+    """One particle through the E-step of a 3D classification with three classes, iteration by iteration, and what
+    that does to all particles."""
+    d = _c3_run()
+    K, its = _C3["K"], np.arange(1, len(d["T"]) + 1)
+    cols = T.series[:3]
+    fig = plotstyle.plt.figure(figsize=(7.2, 4.9))
+    top = fig.add_gridspec(1, 4, left=0.015, right=0.985, top=0.925, bottom=0.6, wspace=0.06)
+    lim = np.abs(d["img"][1:]).max()
+    final = d["ll"][-1] - d["ll"][-1].max()
+    for j in range(4):
+        ax = fig.add_subplot(top[j])
+        sd = 3.5 * d["img"][0].std()
+        ax.imshow(d["img"][j], cmap=plotstyle.GRAY, vmin=-sd if j == 0 else -0.25 * lim, vmax=sd if j == 0 else lim)
+        plotstyle.image_axes(ax)
+        if j == 0:
+            ax.set_title("a  one particle image", fontsize=9, loc="left")
+        else:
+            ax.set_title(f"class {j}, same view", fontsize=9, loc="left", color=cols[j - 1])
+            ax.text(0.5, -0.04, f"$\\ell - \\ell_{{best}}$ = {final[j - 1]:.1f}".replace("-0.0", "0.0").replace("-", "−"),
+                    transform=ax.transAxes, ha="center", va="top", fontsize=9)
+    bot = fig.add_gridspec(1, 3, left=0.085, right=0.985, top=0.445, bottom=0.105, wspace=0.42)
+    print(f"  class3d-estep: temperature {d['T'][0]:.2f} at iteration 1, 1 from iteration "
+          f"{int(np.sum(np.asarray(d['T']) > 1 + 1e-6)) + 1}; weights at iteration 1 {np.round(d['W'][0], 2)}")
+    a1, a2, a3 = (fig.add_subplot(bot[j]) for j in range(3))
+    for k in range(K):
+        a1.plot(its, d["ll"][:, k] - d["ll"].max(1), color=cols[k], lw=1.5, marker="o", ms=3)
+        a2.plot(its, d["W"][:, k], color=cols[k], lw=1.5, marker="o", ms=3, label=f"class {k + 1}")
+        a3.plot(its, d["pops"][:, k], color=cols[k], lw=1.5)
+        a3.axhline(_C3["shares"][k], color=cols[k], lw=0.8, ls=":")
+    a3.plot(its, d["acc"], color=T.ink2, lw=1.2, ls="--", label="in the class\nof their state")
+    a1.set_title("b  its score for each class", fontsize=9, loc="left")
+    a1.set_ylabel("log-likelihood less the best")
+    a2.set_title("c  its weight in each class map", fontsize=9, loc="left")
+    a2.set_ylabel("weight")
+    a2.set_ylim(-0.04, 1.04)
+    a3.set_title("d  all particles", fontsize=9, loc="left")
+    a3.set_ylabel("share of the particles")
+    a3.set_ylim(0, 1.02)
+    common.legend(a2, loc="center right", fontsize=8)
+    common.legend(a3, loc="lower right", bbox_to_anchor=(1.02, 0.56), fontsize=8)
+    for ax in (a1, a2, a3):
+        ax.set_xlabel("iteration")
+        ax.set_xlim(0.5, len(its) + 0.5)
+        ax.set_xticks([t for t in its if t == 1 or t % 3 == 0])
+    save(fig, path)
+
+
+@functools.lru_cache(maxsize=1)
+def _c3_halves() -> dict:
+    """The half-set check on the three-state set and on a set of one state: each half classified on its own, the class
+    maps less the half's mean (class3d.half_class_r: the correlation of every pair), matched by the Hungarian rule."""
+    from scipy.optimize import linear_sum_assignment
+    from celeris import class3d as c3
+    from celeris.maputil import kgrid3
+    K, b, out = _C3["K"], _C3["b"], {}
+    box_a = b * _C3["apix"]
+    lowpass = (kgrid3(b, torch.device("cpu")) <= box_a / _C3["res_a"]).float()
+    for name, maps, shares, seed in (("states", _c3_states(), _C3["shares"], 4), ("one", _c3_states()[:1], (1.0,), 5)):
+        torch.manual_seed(0)
+        X, A, _, half = _c3_particles(maps, shares, _C3["n"], seed)
+        runs = []
+        for h in (0, 1):
+            sel = torch.nonzero(half == h).squeeze(1)
+            r = _c3_classify(X[sel], A[sel], torch.arange(len(sel)) % 2, K, 1000 + h)
+            cnt = torch.bincount(r.z, minlength=K).float()
+            runs.append((r, cnt / cnt.sum(), [k for k in range(K) if cnt[k] >= max(c3.REPRO_MIN_ROWS, 0.005 * len(sel))]))
+        C, _ = c3.half_class_r(runs, box_a, _C3["res_a"], b, runs[0][0].sph)
+        ii, jj = linear_sum_assignment(-C)
+        order = np.argsort([-float(runs[0][1][runs[0][2][i]]) for i in ii])
+        diffs = []
+        for (r, w, live), sel in zip(runs, (ii, jj)):
+            mean = sum(float(w[k]) * r.maps[k] for k in live) / sum(float(w[k]) for k in live)
+            diffs.append([torch.fft.irfftn(torch.fft.rfftn(r.maps[live[c]] - mean) * lowpass, s=(b, b, b)).sum(0).numpy()
+                          for c in sel[order]])
+        out[name] = dict(diffs=diffs, r=[float(C[ii[o], jj[o]]) for o in order],
+                         shares=[[float(runs[0][1][runs[0][2][ii[o]]]), float(runs[1][1][runs[1][2][jj[o]]])] for o in order])
+        print(f"  class3d-halves ({name}): r {np.round(out[name]['r'], 3)}, shares {np.round(out[name]['shares'], 2).tolist()}")
+    return out
+
+
+@figure("class3d-halves", pages=("class3d",), ext="png")
+@plotstyle.themed
+def class3d_halves(path):
+    """The half-set check: each half set classified on its own; the class differences come back for three states and
+    not for one."""
+    from celeris import class3d as c3
+    d = _c3_halves()
+    K = _C3["K"]
+    fig = plotstyle.plt.figure(figsize=(7.2, 3.35))
+    for g, (name, title) in enumerate((("states", "three states"), ("one", "one state, three classes asked for"))):
+        gs = fig.add_gridspec(2, K, left=0.075 + 0.49 * g, right=0.5 + 0.49 * g, top=0.83, bottom=0.11, wspace=0.05,
+                              hspace=0.07)
+        lim = 1.3 * max(np.abs(v).max() for v in d[name]["diffs"][0] + d[name]["diffs"][1])   # (the ends of the colour map are dark)
+        fig.text(0.075 + 0.49 * g, 0.955, f"{'ab'[g]}  {title}", fontsize=9, ha="left", va="center")
+        for h in (0, 1):
+            for k in range(K):
+                ax = fig.add_subplot(gs[h, k])
+                ax.imshow(d[name]["diffs"][h][k], cmap=T.diverging_cmap, vmin=-lim, vmax=lim)
+                plotstyle.image_axes(ax)
+                if k == 0:
+                    ax.set_ylabel(f"half set {h + 1}", fontsize=8.5)
+                if h == 0:
+                    r = d[name]["r"][k]
+                    ax.set_title(f"r = {r:.2f}".replace("-", "−"), fontsize=9,
+                                 color=T.ink if r >= c3.REPRO_MIN else T.ink2)
+                else:
+                    ax.set_xlabel(f"{d[name]['shares'][k][0] * 100:.0f} / {d[name]['shares'][k][1] * 100:.0f} %", fontsize=8)
+    save(fig, path)
+
+
 @figure("multibody-overlap", pages=("multibody",))
 @plotstyle.themed
 def multibody_overlap(path):

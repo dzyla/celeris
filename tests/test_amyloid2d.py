@@ -20,6 +20,8 @@
 
     pytest -q tests/test_amyloid2d.py
 """
+import os
+
 import numpy as np
 import pytest
 import torch
@@ -294,3 +296,277 @@ def test_job_writes_the_map_a_refinement_takes(data, tmp_path):
     assert list(prj.job(j3.id).params["use_classes"]) == [2, 5]          # (kept: not a poses input's class setting)
     with pytest.raises(ValueError):                      # a search needs >= 4 classes for its two halves
         jobs.new_job(prj, "AmyloidInitialModel", {"class2d": cj.id}, dict(use_classes=(2, 5)))
+
+
+# ------------------------------------------------------------------------------ the out-of-the-box path
+def _twisted_classes(twist, K=10, noise=0.3, seed=5):
+    """_classes with another twist (a short crossover: A-beta 40 turns 2.4 deg per rise)."""
+    from celeris.volproj import project_map
+    S = _section()
+    V = am.helix_map(S, APIX, twist, RISE, BOX, APIX, dev="cpu")
+    rng = np.random.default_rng(seed)
+    eul = np.stack([rng.uniform(0, 360, K), np.full(K, 90.0), rng.uniform(-2, 2, K) + 180.0 * rng.integers(0, 2, K)], 1)
+    ims = project_map(V, eul, APIX, dev="cpu")
+    return ims + rng.normal(0, noise * float(ims.std()), ims.shape).astype(np.float32)
+
+
+def test_crossover_search_grows_past_its_range():
+    """A crossover of 356 A (twist -2.4 deg) with the search range 380 - 600 A: the best lies at the range's edge, so the
+    range grows downward until the best lies inside it (a user need not know the range of their filament)."""
+    ims = _twisted_classes(-2.4)
+    turned, _ = am.straighten(ims, np.ones(len(ims)))
+    s = am.AmyloidSettings(diameter_a=140.0, seeds=2, n_iter=10, res_a=16.0, res_start_a=24.0, shift_a=16.0,
+                           crossover_min_a=380.0, crossover_max_a=600.0, crossover_step_a=50.0, search_seeds=2)
+    r = am.initial_model(turned, np.ones(len(ims)), APIX, s, dev="cpu", log=None)
+    xs = [q["crossover_a"] for q in r["search"]]
+    assert min(xs) < 380.0, "the range did not grow"
+    assert r["crossover_a"] == pytest.approx(356.0, rel=0.15), (r["crossover_a"], xs)
+
+
+def test_amyloid_settings_are_checked():
+    from celeris import jobs
+    from celeris.project import Project
+    import tempfile
+    prj = Project(tempfile.mkdtemp() + "/p")
+    ims = _twisted_classes(-1.1)
+    cj = _class2d(prj, ims, np.full(len(ims), 30))
+    with pytest.raises(ValueError, match="protofilaments"):
+        jobs.new_job(prj, "AmyloidInitialModel", {"class2d": cj.id}, dict(protofilaments=3, crossover_a=777.0))
+    with pytest.raises(ValueError, match="particles input"):
+        jobs.new_job(prj, "AmyloidInitialModel", {"class2d": cj.id}, dict(then_refine="helical", crossover_a=777.0))
+    with pytest.raises(ValueError, match="then_refine"):
+        jobs.new_job(prj, "AmyloidInitialModel", {"class2d": cj.id}, dict(then_refine="maybe", crossover_a=777.0))
+
+
+class _StubProject:
+    """Just what filament_width_of / queue_then read of a project: jobs by id with params, and the job table."""
+    def __init__(self, jobs):
+        self._jobs = jobs
+        self.queued = []
+
+    def job(self, ref):
+        from types import SimpleNamespace
+        if ref not in self._jobs:
+            raise KeyError(ref)
+        j = self._jobs[ref]
+        return SimpleNamespace(id=ref, name=f"{ref:03d}_x", **j)
+
+    def jobs(self):
+        import pandas as pd
+        return pd.DataFrame(dict(id=[], params=[], status=[]))
+
+
+def test_tube_width_follows_the_picks_filament_width():
+    from celeris import jobs_class2d as jc
+    prj = _StubProject({1: dict(params=dict(filament_width_a=100.0), type="Pick"),
+                        2: dict(params=dict(picks=1), type="Extract"),
+                        3: dict(params=dict(particles=2), type="Select"),
+                        4: dict(params=dict(), type="Extract")})
+    assert jc.filament_width_of(prj, 3) == 100.0
+    assert jc.filament_width_of(prj, 4) == 0.0
+    assert jc.filament_width_of(prj, 99) == 0.0
+    with pytest.raises(ValueError, match="helical_tube_a -1"):
+        jc.class2d_job(prj, 4, jc.Class2DSettings(helical_tube_a=-1.0))
+
+
+def test_then_refine_queues_one_or_two_refinements_and_a_sharpen(monkeypatch):
+    from types import SimpleNamespace
+    from celeris import scheduler
+    prj = _StubProject({7: dict(params=dict(particles=5), type="AmyloidInitialModel")})
+    made_ = []
+
+    def fake_queue(project, typ, inputs, settings, label, params=None, queue=True, made=None):
+        made_.append((typ, inputs, settings, label, params))
+        jid = 10 + len(made_)
+        project._jobs[jid] = dict(params=dict(), type=typ)
+        j = SimpleNamespace(id=jid, name=label)
+        if made is not None:
+            made.append(j)
+        return j
+
+    monkeypatch.setattr(scheduler, "queue_job", fake_queue)
+    monkeypatch.setattr(scheduler, "queue_made", lambda project, j: None)
+    summ = dict(rise_a=4.75, twist_deg=-0.4545, refine=dict(helical_rise_a=4.75, helical_twist_deg=-0.4545,
+                                                            helical_outer_a=120.0), pseudo_21=dict(rise_a=2.375,
+                                                                                              twist_deg=179.7727))
+    job = prj.job(7)
+    out = am.queue_then(prj, job, SimpleNamespace(protofilaments=2), summ, log=lambda *a: None)
+    assert [m[0] for m in made_] == ["Refine3D", "Refine3D", "Sharpen"] and out["kind"] == "two"
+    assert made_[0][1] == {"particles": 5, "poses": "none", "reference": 7}
+    assert made_[0][2]["helical_search"] is False and "helical_outer_a" not in made_[0][2]
+    assert made_[1][2]["helical_rise_a"] == 2.375 and made_[1][1]["poses"] == made_[1][1]["particles"] == 11
+    assert made_[2][1] == {"refine": 12}
+    made_.clear()
+    out = am.queue_then(prj, job, SimpleNamespace(protofilaments=1), summ, log=lambda *a: None)
+    assert [m[0] for m in made_] == ["Refine3D", "Sharpen"] and out["kind"] == "one"
+
+
+def test_then_refine_is_all_or_none_on_a_project(tmp_path, monkeypatch):
+    """On a project: the set is queued whole; when its last job cannot be made the ones before go to the Trash, so
+    the job run again queues the whole set (a refinement left behind without its Sharpen made it queue nothing, 'made
+    by this job before'); a set that is there is not queued twice."""
+    import json
+    import sys
+    from types import SimpleNamespace
+    sys.path.insert(0, os.path.dirname(__file__))
+    import fidelity_project as fp
+    from celeris import scheduler
+    P = fp.build_all(str(tmp_path / "p"))
+    prj, aj = P["prj"], P["J"]["AmyloidInitialModel"]
+    prj.update_params(aj, particles=P["ex"].id)
+    aj = prj.job(aj.id)
+    summ = dict(rise_a=4.75, twist_deg=-1.1, refine=dict(helical_rise_a=4.75, helical_twist_deg=-1.1,
+                                                         helical_outer_a=120.0),
+                pseudo_21=dict(rise_a=2.375, twist_deg=179.45))
+    two = SimpleNamespace(protofilaments=2)
+
+    def theirs():
+        return [(r.type, r.status) for r in prj.jobs().itertuples()
+                if json.loads(r.params or "{}").get("helical_from") == aj.id and r.status != "deleted"]
+    real, n = scheduler.queue_job, [0]
+
+    def no_sharpen(*a, **k):
+        n[0] += 1
+        if n[0] == 3:
+            raise ValueError("no Sharpen today")
+        return real(*a, **k)
+    monkeypatch.setattr(scheduler, "queue_job", no_sharpen)
+    with pytest.raises(ValueError, match="no Sharpen today"):
+        am.queue_then(prj, aj, two, summ, log=lambda *a: None)
+    assert theirs() == []                                              # (both refinements taken back)
+    monkeypatch.setattr(scheduler, "queue_job", real)
+    out = am.queue_then(prj, aj, two, summ, log=lambda *a: None)
+    assert out["kind"] == "two" and theirs() == [("Refine3D", "queued"), ("Refine3D", "queued"), ("Sharpen", "queued")]
+    r1, r2, sh = (prj.job(i) for i in out["jobs"])
+    assert r1.params["reference"] == aj.id and r1.params["helical_twist_deg"] == -1.1
+    assert r2.params["poses"] == r1.id and r2.params["helical_rise_a"] == 2.375 and sh.params["refine"] == r2.id
+    assert am.queue_then(prj, aj, two, summ, log=lambda *a: None)["kind"] == "already" and len(theirs()) == 3
+
+
+@pytest.mark.parametrize("twist,resolved", [(-0.0001, False), (-2.4, True)])
+def test_crossover_beats_the_null_only_on_classes_that_turn(twist, resolved):
+    """Classes of a straight ribbon fit no better with a twist than the same classes with their Fourier phases
+    randomised (the null keeps the smoothness along the axis that any model partly explains); the classes of a
+    filament that turns fit better with its crossover by more than am.NULL_SD sd of the scores."""
+    ims = _twisted_classes(twist)
+    turned, _ = am.straighten(ims, np.ones(len(ims)))
+    s = am.AmyloidSettings(diameter_a=140.0, seeds=2, n_iter=10, res_a=16.0, res_start_a=24.0, shift_a=16.0,
+                           crossover_min_a=300.0, crossover_max_a=800.0, crossover_step_a=100.0, search_seeds=2)
+    r = am.initial_model(turned, np.ones(len(ims)), APIX, s, dev="cpu", log=None)
+    top, margin, null = am.beats_null(r)    # (the best scored again from other starts, against the spread of both)
+    assert r["null"]["kind"] == am.NULL_KIND == "phase"
+    assert top == r["null"]["best_again"] and null == r["null"]["score"] and (top - null > margin) == resolved
+
+
+def test_the_null_keeps_the_smoothness_along_the_axis():
+    """shuffle: the rows in another order (smoothness along the axis gone); shift: the columns moved along the axis
+    by their own amounts; phase: the power spectrum of every class kept. Each keeps the pixel values' distribution
+    (shuffle, shift) or the spectrum (phase) and takes the turning out."""
+    rng = np.random.default_rng(0)
+    rows = np.cumsum(rng.normal(size=(3, 64, 32)), axis=1).astype(np.float32)         # smooth along the axis
+    d = lambda x: np.abs(np.diff(x, axis=1)).mean()
+    sh = am.null_rows(rows, np.random.default_rng(1), "shuffle")
+    assert np.allclose(np.sort(sh[0, :, 0]), np.sort(rows[0, :, 0]))
+    assert d(sh) > 2 * d(rows)                                          # (the shuffle roughens the axis)
+    for kind in ("shift", "phase"):
+        x = am.null_rows(rows, np.random.default_rng(1), kind)
+        assert x.shape == rows.shape and not np.allclose(x, rows) and d(x) < 1.8 * d(rows)
+    ph = am.null_rows(rows, np.random.default_rng(1), "phase")
+    assert np.abs(np.fft.rfft2(ph[0])).sum() == pytest.approx(np.abs(np.fft.rfft2(rows[0])).sum(), rel=0.1)   # (approximately: kx = 0 is not Hermitian)
+    with pytest.raises(ValueError):
+        am.null_rows(rows, rng, "no such null")
+
+
+def test_the_null_is_compared_with_the_best_scored_again():
+    """The search's best is the largest of many scores: a lucky 0.29 of a straight ribbon that scores 0.01 again is not
+    above the null's 0.02; a turning filament's 0.79 stays."""
+    search = [dict(crossover_a=400.0, score=0.10), dict(crossover_a=500.0, score=0.285)]
+    lucky = dict(search=search, search_sd=0.095, null=dict(score=0.023, sd=0.138, best_again=0.007))
+    top, margin, null = am.beats_null(lucky)
+    assert top == 0.007 and margin == pytest.approx(am.NULL_SD * np.hypot(0.095, 0.138)) and not top - null > margin
+    turning = dict(search=search, search_sd=0.014, null=dict(score=0.129, sd=0.009, best_again=0.791))
+    top, margin, null = am.beats_null(turning)
+    assert top - null > margin
+    old = dict(search=search, search_sd=0.05, null=dict(score=0.1, sd=0.0))       # (a result without the second score)
+    assert am.beats_null(old) == (0.285, pytest.approx(am.NULL_SD * 0.05), 0.1)
+    many = dict(search=search, search_sd=0.0, null=dict(score=0.1, sd=0.0, best_again=0.5,
+                                                         kinds={"shuffle": dict(score=0.0, sd=0.1)}))
+    assert am.beats_null(many, "shuffle") == (0.5, pytest.approx(am.NULL_SD * 0.1), 0.0)
+
+
+def test_an_unconvincing_crossover_warns_and_still_queues_the_refinement():
+    """run_amyloid queues the refinement whatever the null says (flags warn, never hold) and words no verdict (a source check; the queueing itself is in the then_refine tests)."""
+    import inspect
+    src = inspect.getsource(am.run_amyloid)
+    assert "unresolved" in src and "and unresolved" not in src and "was not queued: the crossover" not in src
+    assert "not a measurement" not in src
+
+
+def test_long_boxes_beyond_1024_px_are_allowed_for_a_typed_raw_box():
+    from celeris import pipeline as pl
+    assert pl.nice_box(1200, long=True) == 1200 and pl.nice_box(900, long=True) == 900
+    assert pl.nice_box(5000, long=True) == 2048 and pl.nice_box(1300) == 1024      # (only a typed raw box may be long)
+    assert pl.EVEN_BOXES[-1] == 1024                 # (the automatic box stays within 1,024 px)
+
+
+def test_amyloid_workflows_carry_the_preset_pixel_boxes():
+    """The Extract presets of the amyloid workflows give their boxes in Å; the workflow resolves them at make."""
+    from celeris import jobworkflows as wf
+    names = {w["name"]: w for w in wf.BUILTIN}
+    first = wf.check(names[wf.AMYLOID_2D])
+    assert not first["broken"] and first["problems"] == []
+    ext = [j for j in first["jobs"] if j["type"] == "Extract"]
+    assert len(ext) == 2 and all(j.get("preset_extract") for j in ext), ext
+    assert {j["preset_extract"]["saved_apix"] for j in ext} == {4.0, 1.8}
+    second = wf.check(names[wf.AMYLOID_3D])
+    assert not second["broken"] and second["problems"] == []
+    assert any(j["type"] == "AmyloidInitialModel" for j in second["jobs"])
+
+
+def test_tube_width_given_after_the_job_was_made_and_the_longest_box(tmp_path):
+    """helical_tube_a -1 written by Change settings on a queued Class2D stayed -1 (the engine reads a negative band as
+    no band): the run turns it into the width, as making the job does. And a preset length longer than any box at the
+    micrographs' pixel size takes the longest box and says so (it fell back to 1,024 px: 614 of 1,300 A at 0.6 A/px)."""
+    import sys
+    sys.path.insert(0, os.path.dirname(__file__))
+    import fidelity_project as fp
+    from celeris import jobpresets as jp, jobs_class2d as jc, scheduler
+    P = fp.build(str(tmp_path / "p"))
+    prj, mc, pk, ex = P["prj"], P["mc"], P["pk"], P["ex"]
+    pre = jp.get("Extract", "Amyloid segments in long boxes", prj)
+    got = {}
+    for apix in (1.04, 0.6):
+        prj.update_params(mc, apix=apix)
+        _, st, used = jp.apply(prj, "Extract", pre, {"picks": pk.id}, {})
+        got[apix] = (st["raw_box"], used["notes"])
+    assert got[1.04][0] == 1280 and not any("longest" in x for x in got[1.04][1])
+    assert got[0.6][0] == 2048 and any("longest box is used, 1229" in x for x in got[0.6][1]), got[0.6]
+    prj.update_params(mc, apix=1.0)
+    prj.update_params(pk, filament_width_a=100.0)
+    cj = scheduler.queue_job(prj, "Class2D", {"particles": ex.id}, {"n_classes": 4})
+    cj = scheduler.change_settings(prj, cj.id, {"helical_tube_a": -1})
+    assert prj.job(cj.id).params["helical_tube_a"] == -1.0                 # (as Change settings writes it)
+    lines = []
+    with pytest.raises(Exception):                 # (this project's extraction holds no images: the run ends there,
+        jc.run_class2d(prj, cj.id, log=lines.append)                       # after it has read its settings)
+    assert prj.job(cj.id).params["helical_tube_a"] == 130.0 and any("band 130 A wide" in x for x in lines), lines
+
+
+def test_amyloid_particles_are_the_segments_images(tmp_path):
+    """The particles input takes the Extract of the segments or a Select of it (an exact particles input): the chooser
+    does not offer an alignment of them, and one given is refused with the reason before the job is made - a refinement
+    chained after a CtfRefine was offered and then refused at make (the connection audit's hole)."""
+    import sys
+    sys.path.insert(0, os.path.dirname(__file__))
+    import fidelity_project as fp
+    from celeris import jobinputs, jobs
+    P = fp.build_all(str(tmp_path / "p"))
+    prj, J = P["prj"], P["J"]
+    spec = jobinputs._reg()["AmyloidInitialModel"]
+    i = [x for x in spec.inputs if x.name == "particles"][0]
+    assert i.kind == "particles" and set(i.types) == {"Extract", "Select"}
+    for t in ("Refine3D", "CtfRefine"):
+        with pytest.raises(ValueError, match="segments to refine"):
+            jobs.new_job(prj, "AmyloidInitialModel", {"class2d": P["c2"].id, "particles": J[t].id},
+                         dict(crossover_a=777.0))
+    assert jobinputs.input_refusal(prj, spec, i, prj.job(P["ex"].id)) is None

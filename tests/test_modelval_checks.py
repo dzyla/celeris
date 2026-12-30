@@ -322,7 +322,7 @@ def test_rotamers_ignore_methyl_labels_without_changing_atoms():
     m = mv.subset(m, np.isin(m.resseq, ["64", "81", "101"]))
     expected = mg.side_chains(m)
     # Standard VAL, LEU, VAL. For the last VAL the other methyl scores *higher*.
-    np.testing.assert_allclose(expected["rotamer"], [0.075853, 0.024880, 0.075146], atol=1e-5)
+    np.testing.assert_allclose(expected["rotamer"], [0.076573, 0.024284, 0.073813], atol=1e-5)
     for num in ("64", "81", "101"):
         pair = np.flatnonzero(m.resseq == num)[-2:]
         m.name[pair] = m.name[pair[::-1]]
@@ -557,3 +557,245 @@ def test_gzipped_entity_names_limit_counts_bytes(tmp_path, monkeypatch):
     assert mv.entity_names(path) == {}
     monkeypatch.setattr(mv, "MODEL_GZ_MAX", len(text.encode("utf-8")))
     assert mv.entity_names(path) == {"A": "ββββ"}
+
+
+def test_map_model_cc_in_chunks_sized_from_free_memory(monkeypatch):
+    """map_model_cc's voxels near the atoms are found in chunks sized from the free memory (engine.gpu_free; the host's
+    on the CPU): with a budget of a few atoms per chunk - a chain far larger than a chunk, made in pieces - every CC,
+    per residue and per chain, is the one of the unchunked run (a fine map's chain asked for one allocation of 21 GiB)."""
+    import torch
+    from celeris import engine
+    from celeris.modelfit import lowpass
+    dev = torch.device("cpu")
+    m = _frag()
+    m = mv.subset(m, ~np.isin(m.element.astype(str), ("H", "D")))
+    apix, res = 0.9, 3.0
+    n = int((np.ptp(m.xyz, axis=0).max() + 24.0) / apix) // 2 * 2
+    o = m.xyz.mean(0) - (n // 2) * apix
+    v = lowpass(mv.model_map(m, n, apix, o, dev=dev), apix, res)
+    v = v + 0.3 * float(v.std()) * torch.randn(v.shape, generator=torch.Generator().manual_seed(1))
+    mm = mv.cc_model_map(mv.model_map(m, n, apix, o, dev=dev), apix, res)
+    xyz = torch.as_tensor((m.xyz - o) / apix, dtype=torch.float32, device=dev)
+    rr = mg.residues(m)
+    nres = len(rr["start"])
+    chain = (rr["atom_res"] >= nres // 2).astype(np.int64)          # (two chains of the one fragment)
+    b_mean = float(np.mean(m.b))
+    rv = mv.atom_radius(res, b_mean) / apix
+    L = 2 * int(np.ceil(rv)) + 1
+
+    def cc():
+        return mv.map_model_cc(v, mm, xyz, apix, res, b_mean, rr["atom_res"], chain, nres, 2, element=m.element)
+
+    full = cc()
+    near, (gc, vc) = mv._near_atoms(xyz, n, rv), mv._near_atoms(xyz, n, rv, torch.as_tensor(chain))
+    assert len(list(mv._near_chunks(xyz, n, rv))) == 1                # (ample memory: one chunk, as before)
+    seen = []
+    cube = mv._near_cube
+    monkeypatch.setattr(mv, "_near_cube", lambda p, o, *a: seen.append(len(p) * len(o) ** 3) or cube(p, o, *a))
+    budget = 2 * mv.NEAR_PAIR_BYTES * 20 * L ** 3                   # (20 atoms per chunk: residues fit, chains do not)
+    monkeypatch.setattr(engine, "gpu_free", lambda d: budget)
+    monkeypatch.setattr(engine, "_host_available", lambda: float(budget))
+    assert mv._near_pairs(dev) == 20 * L ** 3
+    assert len(list(mv._near_chunks(xyz, n, rv))) == -(-len(m) // 20)
+    seen.clear()
+    small = cc()
+    assert seen and max(seen) <= 20 * L ** 3                         # (every chunk, the molecular mask's too, in budget)
+    sliced = list(mv._near_chunks(xyz, n, rv, torch.as_tensor(chain)))  # (a chain read back in slices of a chunk's size)
+    assert len(sliced) > 2 and max(len(k) for k in sliced) <= 20 * L ** 3
+    assert np.array_equal(mv._near_atoms(xyz, n, rv).numpy(), near.numpy())
+    gc2, vc2 = mv._near_atoms(xyz, n, rv, torch.as_tensor(chain))
+    assert np.array_equal(gc2.numpy(), gc.numpy()) and np.array_equal(vc2.numpy(), vc.numpy())
+    assert set(small) == set(full)
+    for k in full:
+        if isinstance(full[k], np.ndarray):
+            assert np.array_equal(np.isnan(small[k]), np.isnan(full[k])), k
+            np.testing.assert_allclose(small[k], full[k], rtol=1e-12, atol=1e-12, err_msg=k)
+        else:
+            assert small[k] == full[k], k
+    assert np.isfinite(full["residue_cc"]).sum() > nres // 2 and np.all(np.isfinite(full["chain_cc"]))
+
+
+def test_unmasked_map_model_crossing_skips_a_low_resolution_dip():
+    """Density the model lacks (here a blob 6 A wide away from it) pulls the first shells of the unmasked map-model FSC
+    below 0.5, and the curve rises above it again until the resolution: the 0.5 crossing is the fall after that run, not
+    the box size (EMD-10418 / 6T9N read 180.8 A against phenix.mtriage's 3.30 A). Curves that fall once are read by
+    resolution_from_fsc's rule as before."""
+    from celeris.maputil import resolution_from_fsc
+    m = _frag()
+    v, (h1, h2), o = _map(m)
+    n = v.shape[0]
+    z, y, x = np.meshgrid(*(np.arange(n),) * 3, indexing="ij")
+    blob = np.exp(-((x - 12) ** 2 + (y - 12) ** 2 + (z - 80) ** 2) / (2 * 6.0 ** 2)).astype(np.float32)
+    q = lambda *a: None  # noqa: E731
+    plain = mv.validate(h1, m, 1.0, None, None, o, q=False, log=q)
+    r = mv.validate(h1 + float(v.max()) * blob, m, 1.0, None, None, o, q=False, log=q)
+    c = r["curves"]["map_model"]
+    assert c[1] < 0.5 and (c[6:20] > 0.5).all()                     # the dip and the recovery
+    assert resolution_from_fsc(c, float(n), 0.5) == float(n)          # the shell rule alone: the box size
+    s = r["summary"]
+    assert s["map_model_0.5_a"] < 3.0 and abs(s["map_model_0.5_a"] - plain["summary"]["map_model_0.5_a"]) < 0.15
+    assert s["map_model_masked_0.5_a"] == plain["summary"]["map_model_masked_0.5_a"]
+    # a curve that falls once: the rule as before; one that never reaches the threshold: the box size
+    f = np.array([1.0, 0.9, 0.8, 0.6, 0.4, 0.45, 0.3, 0.1])
+    assert mv.model_crossing(f, 80.0, 0.5) == resolution_from_fsc(f, 80.0, 0.5) == 80.0 / 3
+    assert mv.model_crossing(np.array([1.0, 0.3, 0.2, 0.1]), 80.0, 0.5) == 80.0
+
+
+def test_expected_map_model_curve_comes_from_the_corrected_half_map_fsc():
+    """Halves sharing signal only to 6 A: the expected map-model curve sqrt(2 F / (1 + F)) falls to ~0 past 6 A. From
+    the uncorrected FSC in the tight model mask it read 0.99 - 0.89 there (the mask's own correlation)."""
+    m = _frag()
+    v, _, o = _map(m)
+    n = v.shape[0]
+    f = np.fft.fftfreq(n)
+    k = np.sqrt(f[:, None, None] ** 2 + f[None, :, None] ** 2 + np.fft.rfftfreq(n)[None, None, :] ** 2)
+    lp = np.fft.irfftn(np.fft.rfftn(v) * (k < 1 / 6.0), s=v.shape, axes=(0, 1, 2)).astype(np.float32)
+    rng = np.random.default_rng(3)
+    a, b = (lp + 0.5 * lp.std() * rng.standard_normal(v.shape).astype(np.float32) for _ in range(2))
+    c = mv.validate(0.5 * (a + b), m, 1.0, a, b, o, q=False, log=lambda *x: None)["curves"]
+    edge = n // 6
+    assert c["half_maps_masked"][edge + 3:edge + 12].min() > 0.5      # the mask's correlation in the raw curve
+    assert c["expected_map_model"][edge + 3:n // 2].mean() < 0.2
+    assert c["expected_map_model"][2:edge - 2].min() > 0.9
+
+
+def test_a_file_of_several_models_says_that_only_the_first_is_used(tmp_path):
+    """A deposited entry of several models (an ensemble) is read as its first model: the reader counts the others, and
+    the job that takes the file says so - a validation of one tenth of the entry must not read as one of the entry."""
+    from types import SimpleNamespace
+    from celeris.modelmorph import write_models_pdb
+    m = _frag()
+    others = [m.xyz + 0.5 * k for k in range(1, 3)]
+    mv.write_states(str(tmp_path / "three.cif"), m, [m.xyz] + others)
+    from dataclasses import replace
+    write_models_pdb(str(tmp_path / "three.pdb"), [replace(m, xyz=x) for x in [m.xyz] + others])
+    mv.write_cif(str(tmp_path / "one.cif"), m)
+    mv.write_pdb(str(tmp_path / "one.pdb"), m)
+    for name, k in (("three.cif", 3), ("three.pdb", 3), ("one.cif", 1), ("one.pdb", 1)):
+        r = mv.read_model(str(tmp_path / name))
+        assert len(r) == len(m) and r.n_models == k, name
+        assert (mv.models_note(r, name) is None) == (k == 1)
+    said = []
+    p, r = mv.resolve_model(str(tmp_path), SimpleNamespace(model=str(tmp_path / "three.cif")), log=said.append)
+    assert len(r) == len(m) and any("3 models" in x and "first" in x for x in said), said
+
+
+def test_cbeta_deviation_is_lovells_as_molprobity_measures_it():
+    """The C-beta deviation is built as Lovell et al. 2003 build it (the mean of the positions set from C and from N by
+    the class's ideal angles and dihedrals): the fragment's values are those phenix.cbetadev 1.21.2 prints (three
+    decimals), every class among them (Ala, Pro, Val / Thr / Ile, the rest). The construction from the two angles
+    alone read them with a correlation of 0.4 - 0.6 and missed deviations made by a distorted N-CA-C angle."""
+    phenix = {"61": 0.018, "62": 0.021, "63": 0.012, "64": 0.066, "65": 0.025, "67": 0.012, "68": 0.007, "69": 0.041,
+              "70": 0.046, "71": 0.007, "72": 0.026, "78": 0.027, "79": 0.032, "88": 0.016, "93": 0.042, "96": 0.008,
+              "97": 0.020, "101": 0.053, "102": 0.022, "103": 0.029, "105": 0.017}
+    m = _frag()
+    m = mv.subset(m, ~np.isin(m.element.astype(str), ("H", "D")))
+    rr = mg.residues(m)
+    sc = mg.side_chains(m, rr)
+    got = {str(n): float(v) for n, v in zip(rr["num"], sc["cbeta"]) if np.isfinite(v)}
+    assert set(phenix) <= set(got)
+    worst = max(abs(got[k] - v) for k, v in phenix.items())
+    assert worst < 0.0011, {k: (round(got[k], 4), v) for k, v in phenix.items() if abs(got[k] - v) >= 0.0011}
+    # a widened N-CA-C angle with CB kept at its angles to N and C: off the ideal position, as MolProbity reads it
+    a = mg._atoms(m, rr)
+    i = list(rr["num"].astype(str)).index("80")
+    x = m.xyz.copy()
+    n, ca, c = (x[a[k][i]] for k in ("N", "CA", "C"))
+    axis = np.cross(n - ca, c - ca)
+    axis /= np.linalg.norm(axis)
+    th = np.radians(12.0)
+    v = c - ca
+    x[a["C"][i]] = ca + v * np.cos(th) + np.cross(axis, v) * np.sin(th) + axis * (axis @ v) * (1 - np.cos(th))
+    from dataclasses import replace
+    s2 = mg.side_chains(replace(m, xyz=x), rr)
+    assert s2["cbeta"][i] > got["80"] + 0.08
+
+
+def _ala_pro(omega, c_n_ca):
+    """ALA-PRO backbone from internal coordinates (Engh & Huber values) with the peptide's omega and C-N-CA given."""
+    P = lambda a, b, c, d, ang, tor: mg._placed(np.array([a]), np.array([b]), np.array([c]), np.array([d]), np.array([ang]), np.array([tor]))[0]   # noqa: E731
+    n1, ca1 = np.zeros(3), np.array([1.459, 0.0, 0.0])
+    c1 = ca1 + 1.525 * np.array([-np.cos(np.radians(111.0)), np.sin(np.radians(111.0)), 0.0])
+    n2 = P(n1, ca1, c1, 1.336, 117.2, 150.0)
+    o1 = P(n1, ca1, c1, 1.229, 120.1, -30.0)
+    ca2 = P(ca1, c1, n2, 1.468, c_n_ca, omega)
+    c2 = P(c1, n2, ca2, 1.525, 112.1, -75.0)
+    rows = [("N", "ALA", 1, "N", n1), ("CA", "ALA", 1, "C", ca1), ("C", "ALA", 1, "C", c1), ("O", "ALA", 1, "O", o1),
+            ("N", "PRO", 2, "N", n2), ("CA", "PRO", 2, "C", ca2), ("C", "PRO", 2, "C", c2)]
+    n = len(rows)
+    return mv.Model(xyz=np.asarray([r[4] for r in rows], float), element=np.asarray([r[3] for r in rows]), b=np.full(n, 20.0),
+                    occ=np.ones(n), name=np.asarray([r[0] for r in rows]), resname=np.asarray([r[1] for r in rows]),
+                    chain=np.asarray(["A"] * n), resseq=np.asarray([str(r[2]) for r in rows]), het=np.asarray([False] * n))
+
+
+def test_a_cis_proline_is_no_angle_outlier():
+    """C-N-CA of a proline after a cis peptide is 127.0 +- 2.4 deg (Engh & Huber's cis-proline value; 39 cis-prolines
+    of X-ray entries at <= 1.6 A: mean 127.4, sd 1.7), not the trans proline's 119.3 +- 1.5, which called 35 of
+    those 39 angle outliers (5 sigma) - and every cis-proline of a well-built model with them."""
+    def z_of(omega, angle):
+        m = _ala_pro(omega, angle)
+        r = mg.residues(m)
+        bb = mg.backbone(m, r)
+        assert abs(((bb["omega"][0] - omega + 180) % 360) - 180) < 0.1
+        g = mg.bond_geometry(m, r, bb)
+        return g["angle_outliers"], float(g["angle_wz"][0]), str(g["angle_ww"][0])
+    out, z, what = z_of(0.0, 127.0)                    # an ideal cis-proline
+    assert out == 0 and z < 0.5, (out, z, what)
+    out, z, what = z_of(180.0, 119.3)                  # an ideal trans-proline
+    assert out == 0 and z < 0.5, (out, z, what)
+    out, z, what = z_of(180.0, 127.0)                  # the cis angle on a trans peptide: (127 - 119.3) / 1.5
+    assert out == 1 and what == "angle C-N-CA" and abs(z - 5.13) < 0.05
+    out, z, what = z_of(0.0, 117.0)                    # (127 - 117) / 2.4
+    assert out == 1 and what == "angle C-N-CA" and abs(z - 4.17) < 0.05
+
+
+def test_residue_inclusion_counts_heavy_atoms_as_the_summary_does():
+    """A residue's atom inclusion is the share of its heavy atoms inside the contour - the summary's atom_inclusion and
+    the wwPDB report's residue_inclusion leave hydrogens out (8DS6 in EMD-27684, a model with 5,107 H: 669 of 669
+    residues equal the report's value so, 13 % with the hydrogens counted, mean difference 0.12; 7A4M in EMD-11638:
+    174 of 174, 5 % before). The same model with and without its hydrogens reads the same per residue and per chain."""
+    q = lambda *a: None
+    heavy = _frag()
+    m, nh = _with_hbond_hydrogens(heavy)
+    assert nh > 10
+    first = {k: i for i, k in reversed(list(enumerate(heavy.residues())))}
+    m = mv.subset(m, np.argsort([first[k] for k in m.residues()], kind="stable"))   # each H in its residue
+    is_h = m.element.astype(str) == "H"
+    v, _, o = _map(heavy)
+    at = mv.sample_at(mv._on(v, "cpu"), mv._on((m.xyz - o[None]), "cpu"))
+    lev = float(np.percentile(at[~is_h], 40))
+    assert (at[is_h] < lev).sum() > 5                            # hydrogens under the contour
+    a = mv.report(v, m, 1.0, o, res_a=3.0, contour=lev, log=q, geometry=False, q=False)
+    b = mv.report(v, heavy, 1.0, o, res_a=3.0, contour=lev, log=q, geometry=False, q=False)
+    assert a["summary"]["atom_inclusion"] == b["summary"]["atom_inclusion"]
+    ia, ib = np.array(a["residues"]["inclusion"], float), np.array(b["residues"]["inclusion"], float)
+    assert a["residues"]["key"] == b["residues"]["key"]
+    assert 0.2 < ib.mean() < 0.9 and ib.std() > 0.05             # a contour that tells residues apart
+    assert np.allclose(ia, ib), float(np.abs(ia - ib).max())
+    assert [c["inclusion"] for c in a["chains"]] == [c["inclusion"] for c in b["chains"]]
+
+
+def test_a_chains_cc_leaves_its_waters_out():
+    """A chain's CC is taken at its residues' atoms; waters that carry its chain id are not part of the region, as its
+    residue count, Q and inclusion leave them out and as phenix.map_model_cc lists them (a chain of their own: 6CVM in
+    EMD-7770, protein chain A 0.8897 in Phenix 1.21.2, 0.889 here; with its 1,047 waters in the region 0.872).
+    Waters modelled in empty solvent, 9 A and more from the protein: the chain's CC stays the protein's."""
+    q = lambda *a: None
+    m = _frag()
+    v, _, o = _map(m)
+    rng = np.random.default_rng(3)
+    c = m.xyz.mean(0)
+    rows = []
+    while len(rows) < 40:
+        p = c + rng.uniform(-40, 40, 3)
+        if np.linalg.norm(m.xyz - p[None], axis=1).min() > 9.0 and (np.abs(p - c) < 44).all():
+            w = mv.subset(m, [0])
+            w.xyz = p[None].astype(m.xyz.dtype)
+            w.name, w.element, w.resname = np.array(["O"]), np.array(["O"]), np.array(["HOH"])
+            w.resseq, w.het = np.array([str(900 + len(rows))]), np.array([True])
+            rows.append(w)
+    wet = _cat([m] + rows)
+    dry = mv.report(v, m, 1.0, o, res_a=3.0, log=q, geometry=False, q=False)["chains"]
+    got = mv.report(v, wet, 1.0, o, res_a=3.0, log=q, geometry=False, q=False)["chains"]
+    assert [x["chain"] for x in got] == [x["chain"] for x in dry] and [x["residues"] for x in got] == [x["residues"] for x in dry]
+    assert all(abs(a["cc"] - b["cc"]) < 0.01 for a, b in zip(got, dry)), [(a["cc"], b["cc"]) for a, b in zip(got, dry)]

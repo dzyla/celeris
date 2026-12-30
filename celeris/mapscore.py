@@ -11,20 +11,18 @@ without its structure (phases random beyond `decoy_res_a`). A particle "fits" wh
 score beats the controls' quantile `q` (a share 1 - q of structureless images passes by chance): high-contrast junk
 (carbon edges, ice) correlates with any object of the right size, a particle more with the map than with the decoy.
 
-At single-particle SNR a single score separates poorly (our D2 set at 16 A: 34 % of 2D-selected particles vs 2.5 % of
-the "honeycomb" classes above the 99th percentile of controls), so the job also reports, per 2D class of the
-particles' Class2D job, the share that fits with its binomial interval: a class of real particles sits far above the
-chance rate, a noise-attractor class at it - an objective class selection where class-average scores against map
-projections are fooled by round, textured averages. Measured with the map score alone (before the decoy):
-our D2 set (152,932 template picks, Class2D K100 vs the D2 map at
-20 A, 6 min on one RTX PRO 4000): particles in the classes selected by class-average scores fit at 28.6 %, the rest
-at 2.7 %; classes such as two at 84 % and 70 % fit had been left out. One of our data sets (198k particles, the whole stack, against
-its own ab initio map): particles of clean 2D classes fit at 40 %, of noisy ones at 15 %; the class proposal keeps
-97 % of the clean particles and removes 81 % of the noisy ones (3D classification at fixed poses: 80 % / 56 %).
+At single-particle SNR a single score separates poorly (on a test set, 2D-selected particles and the particles of
+"honeycomb" classes overlapped widely), so the job also reports, per 2D class of the particles' Class2D job, the share
+that fits with its binomial interval: a class of real particles sits far above the chance rate, a noise-attractor class
+at it - an objective class selection where class-average scores against map projections are fooled by round, textured
+averages. On development sets, classes left out by class-average scores but well above the chance rate were found
+this way, and the class proposal kept most clean particles and removed most noisy ones.
 Decisions stay the user's: the job proposes, Select decides.
 
 At 16-20 A the score tells particle-like density of the right size from empty ice / noise, not one protein from
-another (synthetic: 95 % of particles, 0 % of noise, 36 % of another globular object of the same size fit).
+another (synthetic particles, noise and another globular object of the same size, scored at 16 A:
+tests/test_mapscore.py::test_mapscore_separates_particles_from_junk asserts that more than half of the particles fit,
+fewer than 5 % of the noise images, and of the other object less than half the particles' rate).
 
 A selection tool: every particle gets z (its score in robust standard deviations of the controls, from their median),
 p_control (the share of controls scoring at least as high: the false-positive rate of a threshold there) and p_real
@@ -34,17 +32,9 @@ kept / removed overall, per micrograph and per 2D class, particle images either 
 keep() makes the Select job (the kept or the removed particles) that Refine3D / Class2D / Extract take. A Select
 queued on a MapScore job (mode auto, or auto_select) keeps the particles above the default threshold.
 
-Measured (Refine3D with the same settings, corrected FSC in one common mask: 0.143 interpolated / mean FSC over a
-band). On sets already cleaned by 2D selection the low scorers are the weakest particles, not empty ice: INX-6, 99,618
-re-extracted particles vs its own 3.6 A map, default threshold keeps 85 %: all 3.65 A / 0.465 (4.5-3.5 A), kept 84,634
-3.68 / 0.467, random 84,634 3.67 / 0.464; the 14,984 removed refine to 4.25 A / 0.335 (6-4 A) vs 3.97 / 0.591 for
-14,984 random ones; at 1 % of controls (67,517 kept) 3.70 / 0.445 vs random 67,517 3.76 / 0.396. beta-gal (4,317
-vs its 3.1 A map, 92 % kept): all 3.03 / 0.406 (4-3 A); kept 3,955 3.07 / 0.393 vs three random 3,955 3.07-3.09 /
-0.385-0.391; 1 % (3,601) 3.06 / 0.377 vs random 3.10-3.14 / 0.363-0.365. So removing them keeps the resolution with
-fewer particles (and beats a random subset of the same size) but has not improved on keeping all - the gain is where
-junk is real (2D classes kept by mistake, ice / carbon): on the whole INX-6 stack (230,472, Class2D K80) the
-default threshold keeps 68 % of the user's 2D selection and 12.5 % of what the user rejected; the 21 proposed classes
-are all among the user's 25 (precision 1.00, recall 0.89 of the particles).
+On sets already cleaned by 2D selection the low scorers are the weakest particles, not empty ice: removing them kept
+the resolution with fewer particles but did not improve on keeping all; the gain is where junk is real (2D classes
+kept by mistake, ice / carbon). Judge a selection against a random subset of the same size refined the same way.
 
     ms = mapscore_job(project, particles=45, map_job=53, s=MapScoreSettings())
     run_mapscore(project, ms)
@@ -90,8 +80,9 @@ class MapScoreSettings:
                                     # much more it correlates with the map than with the decoy (0: by the map score
                                     # alone). Carbon edges / ice blobs correlate with any envelope of the right size:
                                     # on a test set scored by the map score alone, edge classes topped the list; scored
-                                    # against the decoy (40-120 A, best at 60-80 A) they fell below the protein views.
-                                    # Synthetic (test_mapscore): 40 A 6 %, 60 A 35 %, 80 A 48 %, 120 A 25 %
+                                    # against the decoy they fell below the protein views (tests/test_mapscore.py::
+                                    # test_decoy_rejects_junk_blobs: with the decoy, blobs fit at under 2 %, particles
+                                    # at over 30 %)
     propose_over_chance: float = 10.0   # propose a 2D class when the lower 95 % bound of its share that fits exceeds
                                     # this x the chance rate ...
     propose_relative: float = 0.4   # ... and this x the median share of the 10 best classes (>= 100 particles): the

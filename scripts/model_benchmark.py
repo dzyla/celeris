@@ -487,7 +487,13 @@ def refine(a):
                             warnings=s.get("warnings") or [], summary={k: s.get(k) for k in (
                                 "cc_mask", "q_mean", "work_minus_free_mean", "morph", "side_chains", "b_bound", "map_weight",
                                 "self_restrained", "rama_outliers_pct", "rotamer_outliers_pct", "clashscore", "atoms", "residues",
-                                "free_half_used", "chain_support") if k in s})
+                                "free_half_used", "chain_support", "stalled_levels") if k in s})
+                if "stalled_levels" not in info["summary"]:   # (a job whose summary predates the field: its history's flags)
+                    try:
+                        hist = json.load(open(r.file("refinement.json"), encoding="utf-8")).get("history") or []
+                        info["summary"]["stalled_levels"] = [h["res"] for h in hist if h.get("stalled")]
+                    except Exception:                                   # noqa: BLE001 - no record: nothing known
+                        pass
             json.dump(info, open(rec_p, "w"), indent=1, default=str)
             print(case, info.get("error") or f"{info.get('seconds')} s, {len(info.get('warnings') or [])} warning(s)", flush=True)
 
@@ -808,6 +814,9 @@ def arm_a(a, L) -> dict:
                     row[lab]["seconds"] = r.get("seconds")
                 if lab == "ours" and r is not None:
                     row["ours_warnings"] = r.get("warnings") or []
+                    # the job's own record of blur levels whose optimisation could not move the atoms (summary
+                    # stalled_levels): such a run is the unrefined start at those levels, listed in `stalled`
+                    row["ours_stalled"] = list((r.get("summary") or {}).get("stalled_levels") or [])
             rows.append(row)
     for e in L["entries"]:
         pid = e["pdb"]
@@ -840,6 +849,8 @@ def arm_a(a, L) -> dict:
                 if d0 is not None and d1 is not None and d1 < d0 - DROP_WARN:
                     v["worse_than_start"] = True
                     v["warned"] = bool(r.get("ours_warnings"))
+            if r.get("ours_stalled"):
+                v["stalled"] = r["ours_stalled"]
             out[st] = v
         per.append(out)
     den = [p for p in per if p[p["primary"]]["verdict"] != "excluded"]
@@ -852,6 +863,7 @@ def arm_a(a, L) -> dict:
     return dict(runs=rows, per_entry=per, primary=dict(passed=npass, of=len(den), rule="pass on >= 2/3",
                                                         met=bool(den) and npass >= 2 * len(den) / 3), by_start=summ,
                 silent=[dict(entry=p["entry"], start=st) for p in per for st in STARTS if p[st].get("worse_than_start") and not p[st].get("warned")],
+                stalled=[dict(entry=p["entry"], start=st, levels=p[st]["stalled"]) for p in per for st in STARTS if p[st].get("stalled")],
                 paired=_paired(rows))
 
 
@@ -1030,7 +1042,9 @@ def markdown(rec) -> str:
                f"(rule: >= 2/3; met: {A['primary']['met']}). By start: " +
                "; ".join(f"{k} {v['passed']} / {v['of']}" for k, v in A["by_start"].items()) +
                f". Runs worse than their start without a warning: {len(A['silent'])}" +
-               (" (" + ", ".join(f"{x['entry'].upper()} {x['start']}" for x in A["silent"]) + ")" if A["silent"] else "") + ".\n")
+               (" (" + ", ".join(f"{x['entry'].upper()} {x['start']}" for x in A["silent"]) + ")" if A["silent"] else "") +
+               f". Runs whose refinement could not move the atoms at a level (stalled): {len(A.get('stalled') or [])}" +
+               (" (" + ", ".join(f"{x['entry'].upper()} {x['start']}" for x in A["stalled"]) + ")" if A.get("stalled") else "") + ".\n")
     out.append("| Run | Program | Reason |\n|---|---|---|")
     for r in A["runs"]:
         for lab, nm in (("ours", "Celeris"), ("phenix", "Phenix")):

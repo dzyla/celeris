@@ -109,7 +109,7 @@ def _kinds() -> dict:
     return dict(
         movies=("Import",),
         micrographs=("MotionCtf",),
-        picks=("Pick", "ManualPick", "DeepPick", "ReviewPicks", "FilamentPick", "FilamentNet", "ImportPicks"),
+        picks=("Pick", "ManualPick", "DeepPick", "ReviewPicks", "MergePicks", "FilamentPick", "FilamentNet", "ImportPicks"),
         particles=tuple(jb._PARTICLES) + ("ImportParticles",),
         poses=tuple(jb._POSES_CLS) + tuple(jb._IMPORTED),
         classes2d=("Class2D",),
@@ -122,6 +122,7 @@ def _kinds() -> dict:
     )
 
 
+_RUN_OPTIONS = ("wait", "inline", "label", "log", "timeout", "lane", "jobs_per_gpu", "gpu_busy_ok", "follow")
 KINDS = ("movies", "micrographs", "picks", "particles", "poses", "classes2d", "map", "refinement", "mask",
          "tilt_series", "tomograms")
 DONE_BAD = ("failed", "cancelled", "deleted")
@@ -444,7 +445,17 @@ class Project:
         from .jobs import check_job
         try:
             spec = _spec_of(job_type)
+            gpus = kwargs.pop("gpus", None)      # run()'s own options: taken as run takes them (gpus: the job's
+            for k in _RUN_OPTIONS:               # setting where it has one), not refused as unknown settings
+                kwargs.pop(k, None)
             ins, st = self._split(spec, inputs, settings, kwargs, preset=preset)
+            if gpus is not None:
+                g = ",".join(str(int(x)) for x in gpus) if isinstance(gpus, (list, tuple)) else str(gpus)
+                if "gpus" in {f.name for f in dataclasses.fields(spec.settings)}:
+                    st.setdefault("gpus", g)
+                else:
+                    from .jobspec import gpus_value
+                    gpus_value(g)
             if preset:
                 from .jobpresets import apply as _apply_preset
                 ins, st, _ = _apply_preset(self.store, spec.type, preset, ins, st)
@@ -474,7 +485,8 @@ class Project:
     def next(self, ref, limit: int = 6) -> list[dict]:
         """The usual next jobs after a job (the job page's Next button first, jobinputs.suggest_next): dicts with
         type, inputs, settings and why (one plain line). Run one with prj.run(s["type"], s["inputs"], s["settings"])
-        or JobResult.run_next(); a row of type "workflow" with prj.apply_workflow(s["workflow"], s["inputs"],
+        or JobResult.run_next() (a row may leave an input to choose, e.g. a LocalRefine's mask: add it to the
+        inputs); a row of type "workflow" with prj.apply_workflow(s["workflow"], s["inputs"],
         s["settings"])."""
         from .jobinputs import suggest_next
         return suggest_next(self.store, _ids(self.store, ref), None, limit)
@@ -584,7 +596,8 @@ class Project:
         particle jobs (particles=[12, 15], same box and pixel size) takes their join (a ParticleSets job made and run
         first: jobinputs.make_join). Settings are checked and converted by
         jobspec.coerce (an unknown name is an error); a setting naming a job (e.g. Sharpen mask) also takes a
-        JobResult.
+        JobResult. sym not given: the symmetry of the refinement (classification, ab initio, reconstruction) the inputs
+        come from, said in the log (jobinputs.input_symmetry; C1 after a SymExpand, none from a helical refinement).
 
         Queued (default): the job goes into the project's queue (scheduler.queue_job) exactly as from the dashboard,
         and runs in its own process when its inputs have finished and a GPU is free. wait=True waits for it (raising
@@ -619,7 +632,7 @@ class Project:
                 raise ValueError("Live 2D uses the queue. Use inline=False and wait=False.")
             for v in ins.values():                       # its inputs first (queued ones run from the queue)
                 for jid in (v if isinstance(v, list) else [v]):
-                    if isinstance(jid, (int, np.integer)):
+                    if isinstance(jid, (int, np.integer)) and int(jid) > 0:     # (0: an optional input left empty)
                         dep = JobResult(self, int(jid))
                         if dep.status != "finished":
                             dep.wait(timeout=timeout, log=log)
@@ -645,10 +658,11 @@ class Project:
             res.wait(timeout=timeout, log=log)
         return res
 
-    def _run_args(self, spec, inputs, settings, kwargs, gpus, preset, log) -> tuple:
+    def _run_args(self, spec, inputs, settings, kwargs, gpus, preset, log, sym: bool = True) -> tuple:
         """run's and run_each's inputs and settings (keyword arguments split), gpus given here (the job's gpus setting
         when it has one, else returned as the queue's parameter) and the preset under the settings given, its notes
-        printed: (inputs, settings, gpus parameter or None)."""
+        printed: (inputs, settings, gpus parameter or None). sym: the inputs' symmetry when not given (run_each: each
+        job its own, jobeach.plan)."""
         ins, settings = self._split(spec, inputs, settings, kwargs, preset=preset)
         fields = {f.name for f in dataclasses.fields(spec.settings)}
         gpu_param = None
@@ -657,6 +671,8 @@ class Project:
             if "gpus" in fields:
                 settings.setdefault("gpus", g)
             else:
+                from .jobspec import gpus_value
+                gpus_value(g)                        # (refused here, not by a failed job when its turn comes)
                 gpu_param = g
         if preset:                                   # only the settings it names, never over the ones given here
             from .jobpresets import apply as _apply_preset
@@ -665,6 +681,10 @@ class Project:
             for m in used["notes"] + [f"left out: {x}" for x in used["problems"]]:
                 if pr:
                     pr(f"[preset {used['name']}] {m}")
+        from .jobinputs import with_input_symmetry
+        settings, note = with_input_symmetry(self.store, spec.type, ins, settings) if sym else (settings, "")
+        if note and (pr := _printer(log)):                    # (not given: the refinement's)
+            pr(f"[{spec.type}] {note}")
         return ins, settings, gpu_param
 
     def run_each(self, job_type, inputs: dict | None = None, settings: dict | None = None, *, wait: bool = False,
@@ -679,7 +699,7 @@ class Project:
         (no inline). Returns their JobResults (wait=True waits for each in turn)."""
         from .jobeach import queue_each
         spec = _spec_of(job_type)
-        ins, settings, gpu_param = self._run_args(spec, inputs, settings, kwargs, gpus, preset, log)
+        ins, settings, gpu_param = self._run_args(spec, inputs, settings, kwargs, gpus, preset, log, sym=False)
         own = _queue_params(gpu_param, jobs_per_gpu, gpu_busy_ok, follow)
         from . import audit as _audit
         with _audit.making(preset=preset):
@@ -701,9 +721,9 @@ class Project:
         queue does. A job is claimed in the catalog (queued -> running in one statement) before it is started, so two
         scripts driving one project never start a job twice. Returns the jobs started."""
         from . import gpu
-        from .cluster import lane_of, submit
+        from .cluster import lane_of, quota_room, submit
         from .clearing import marked_ids
-        from .scheduler import (DONE_OK, light, input_status, live_ready, beside, can_ever_start, claim_job, cleared_hold, gpus_in_use,
+        from .scheduler import (DONE_OK, cpu_only, light, input_status, live_ready, beside, can_ever_start, claim_job, cleared_hold, gpus_in_use,
                                 machine_jobs_per_gpu, missing_live_snapshot, queue_gpus, start, tidy_tickets)
         from .review import check_queued, project_gate
         st = self.store
@@ -737,8 +757,9 @@ class Project:
             bad = [] if live else [i for i in j.inputs if status.get(i, "deleted") in DONE_BAD]
             if bad:                                      # as scheduler.next_job
                 names = ", ".join(st.job(i).name for i in bad if i in status)
-                st.set_status(j, "failed", dict(error=f"input {names or bad} did not finish"))
-                status[jid] = "failed"
+                from .scheduler import _fail_queued        # (only while still queued: scheduler.next_job)
+                if _fail_queued(st, j, dict(error=f"input {names or bad} did not finish")):
+                    status[jid] = "failed"
                 continue
             ready = live or all(status.get(i) in DONE_OK for i in j.inputs) or beside(st, j, status) is not None
             if not ready:
@@ -746,26 +767,30 @@ class Project:
             if not live and all(status.get(i) in DONE_OK for i in j.inputs) and not check_queued(st, j, gate):
                 continue                                 # an input flagged, gate on: held (review.py, as next_job)
             if lane_of(j) is not None:                   # a cluster lane: submitted (no GPU of this machine)
+                if not quota_room(st, j):                # (a Live session's jobs elsewhere: its quota's cluster_jobs)
+                    continue
                 started += submit(st, j)
                 jobs = st.jobs(include_deleted=True)
                 status = input_status(st, jobs)        # (a stopped movie job that kept micrographs: finished)
                 continue
             try:
                 use = gpus_in_use(st, n_gpus)
-                got = claim_job(st, j, n_gpus, per=machine_jobs_per_gpu(1)) if can_ever_start(j, use) else None
+                cpu = cpu_only(j) and not light(j)       # (a long LigandRestraints list: not light, yet never on a GPU -
+                #                                          it takes no GPU slot and waits for none, as next_job's CPU pass)
+                got = claim_job(st, j, n_gpus, per=machine_jobs_per_gpu(1)) if not cpu and can_ever_start(j, use) else None
             except TimeoutError:                         # the GPU ledger's gate held elsewhere (gpulock.GATE_WAIT_S):
                 continue                                 # not now - the next pass; it failed the user's wait() before
             except ValueError as e:                      # a gpus setting this queue can never give (as next_job)
-                st.set_status(j, "failed", dict(st.summary_of(j), error=str(e)))
-                status[jid] = "failed"
+                from .scheduler import _fail_queued        # (another queue may have started it since the read)
+                if _fail_queued(st, j, dict(st.summary_of(j), error=str(e))):
+                    status[jid] = "failed"
                 continue
             g = got.gpus if got is not None else None
-            if got is None and not light(j):
+            if got is None and not light(j) and not cpu:
                 continue                                 # no free GPU: it waits (the queue will run it)
             try:
-                with st._db() as c:                      # claim it: nobody else starts it now
-                    n = c.execute("UPDATE jobs SET status='running', updated=? WHERE id=? AND status='queued'",
-                                  (time.time(), jid)).rowcount
+                from .scheduler import _claim            # claim it: nobody else starts it now (its run_attempt:
+                n = 1 if _claim(st, j) else 0            # a stop before its process exists is not written over)
             except BaseException:                        # (e.g. "database is locked"): the GPU slot is given back -
                 if got is not None:                      # held, every dashboard on the machine saw that GPU busy
                     got.release()                        # until this process ended
@@ -958,10 +983,11 @@ class Project:
                        lane=None, preview: bool = False, log=True, **slots):
         """Queue every job of a workflow (cel.workflows()) on this project: inputs = {slot: job} (or the slots as
         keywords: particles=12), a JobResult / number / name / "job:class"; settings = {job key | type | "*": {setting:
-        value}} over the workflow's values (e.g. {"*": {"sym": "D2"}}); label: a prefix of the jobs' labels; lane:
-        where they run (None: this machine). Each job is made as by hand (jobs.new_job: the context's stain defaults
-        and the sample's sizes under the values) and queued on the ones before it; none is queued unless all could
-        be made. preview=True: the plan only (settings per job and where each comes from, what is missing). Returns
+        value}} over the workflow's values (e.g. {"*": {"sym": "D2"}}), "rounds": n for a workflow with a repeated
+        block (its jobs of round r keyed <key>_r; a block key's settings reach every round); label: a prefix of the
+        jobs' labels; lane: where they run (None: this machine). Each job is made as by hand (jobs.new_job: the
+        context's stain defaults and the sample's sizes under the values) and queued on the ones before it; none is
+        queued unless all could be made. preview=True: the plan only (settings per job and where each comes from, what is missing). Returns
         {key: JobResult} in the workflow's order (wait on the last one: it starts the others)."""
         from .jobworkflows import apply, plan
         ins = {k: _ids(self.store, v) for k, v in dict(inputs or {}, **slots).items()}
@@ -1219,7 +1245,7 @@ _MAP_NAMES = {"map": ("map.mrc", "map_nomask.mrc", "composite_map.mrc"), "nomask
               "sharpened_masked": ("sharpened_masked.mrc",), "localres_filtered": ("localres_filtered.mrc",),
               "sharpened_local": ("sharpened_local.mrc",), "half1": ("half1_unfil.mrc", "half1.mrc"), "half2": ("half2_unfil.mrc", "half2.mrc"),
               "composite": ("composite_map.mrc",), "consensus": ("consensus_map.mrc",), "mean": ("mean.mrc",)}
-_PICK_JOBS = ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "FilamentPick", "FilamentNet", "TemplateMatch",
+_PICK_JOBS = ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "MergePicks", "FilamentPick", "FilamentNet", "TemplateMatch",
               "ImportPicks")
 
 
@@ -1413,7 +1439,9 @@ class JobResult:
             pick = nx[int(which)]
         if pick["type"] == "workflow":
             return self._run_workflow_row(pick, kwargs)
-        return self.project.run(pick["type"], dict(pick.get("inputs") or {}), dict(pick.get("settings") or {}), **kwargs)
+        st = {k: v for k, v in (pick.get("settings") or {}).items() if k not in (pick.get("auto_keys") or ())}
+        return self.project.run(pick["type"], dict(pick.get("inputs") or {}), st, **kwargs)   # (auto_keys: filled
+        #   again by run from the inputs, under a preset given here - jobinputs.with_input_symmetry)
 
     def _run_workflow_row(self, pick: dict, kwargs: dict) -> "JobResult":
         """run_next of a workflow row: run control taken out, the rest settings ("*") of the jobs that have them."""
@@ -1532,10 +1560,9 @@ class JobResult:
                 return
             j = st.job(self.id)
             if j.status == "running" and not self._handed_over(j):
-                from .oomguard import explain
+                from .oomguard import explain, process_end
                 oom = explain(proc.returncode, j.params.get("run_oom_kills"))
-                self._fail(j, (f"{oom} (exit code {proc.returncode})" if oom else
-                               f"the job's process ended (exit code {proc.returncode})") + ": "
+                self._fail(j, process_end(proc.returncode, oom, j.params.get("run_oom_kills")) + ": "
                            + " | ".join(self._tail(5).splitlines()))
             return
         if j.status == "running" and not st.is_running(j):
@@ -1601,13 +1628,17 @@ class JobResult:
             cancel(self._store, self.id)
         return self
 
-    def rerun(self) -> "JobResult":
+    def rerun(self, acknowledge: bool = False) -> "JobResult":
         """The same job again through the queue (scheduler.queue_rerun: a stopped / failed particle job that nothing
         used runs again as itself - same number, its last run's files to the project's Trash -, another particle job
         is copied with its inputs and settings; a movie job carries on with new movies; a failed / stopped movie job
-        resumes). Returns the queued job (wait() it)."""
+        resumes). Returns the queued job (wait() it). acknowledge: for a job whose stop on a cluster could not be
+        confirmed (its error says so, with the cluster job to look for) - True states that the cluster was checked;
+        without it such a job is refused with that warning."""
+        from . import access
         from .scheduler import queue_rerun
-        return JobResult(self.project, queue_rerun(self._store, self.id).id)
+        with access.acknowledging("stop_unconfirmed" if acknowledge else ""):
+            return JobResult(self.project, queue_rerun(self._store, self.id).id)
 
     def clear(self, confirm: int | None = None, delete: bool = False) -> dict:
         """This job's heavy files cleared to free disk space (Project.clear); it stays, marked cleared."""
@@ -1627,20 +1658,25 @@ class JobResult:
         from . import clearing
         return clearing.info(self._job) or None
 
-    def resume(self) -> "JobResult":
+    def resume(self, acknowledge: bool = False) -> "JobResult":
         """A failed or stopped MotionCtf / Pick / Extract / TemplateMatch job resumed (scheduler.resume_job): the same
         job, what it did kept, its last outputs checked and made again if cut short, the jobs that ended with it queued
-        again too. Returns it, queued (wait() it)."""
+        again too. Returns it, queued (wait() it). acknowledge: as rerun's (a stop on a cluster that could not be
+        confirmed)."""
+        from . import access
         from .scheduler import resume_job
-        return JobResult(self.project, resume_job(self._store, self.id).id)
+        with access.acknowledging("stop_unconfirmed" if acknowledge else ""):
+            return JobResult(self.project, resume_job(self._store, self.id).id)
 
-    def finalize(self, chain: bool = True) -> "JobResult":
+    def finalize(self, chain: bool = True, acknowledge: bool = False) -> "JobResult":
         """A stopped or failed MotionCtf / Pick / DeepPick / FilamentNet / TemplateMatch / Extract job finalized with
         what it has done (finalize.finalize_job): its last outputs checked (cut-short ones dropped), its end-of-run step
         on what it has, finished with a `finalized` record and warning; stopped inputs first (chain False: refused).
-        finalize_plan() says what it would do. Returns it, finished."""
+        finalize_plan() says what it would do. Returns it, finished. acknowledge: as rerun's."""
+        from . import access
         from .finalize import finalize_job
-        return JobResult(self.project, finalize_job(self._store, self.id, chain=chain, log=lambda *a: None).id)
+        with access.acknowledging("stop_unconfirmed" if acknowledge else ""):
+            return JobResult(self.project, finalize_job(self._store, self.id, chain=chain, log=lambda *a: None).id)
 
     def finalize_plan(self) -> dict:
         """What finalize() would do, changing nothing: can / why, done of total, outputs it drops, inputs first."""
@@ -2058,19 +2094,22 @@ class JobResult:
 
     def classes(self, load: bool = True, sort: str | None = None):
         """2D (Class2D, a Select of one, ClassAverages): Classes2D(images (K, b, b), apix, table of cls / particles ...;
-        a Class2D's with its predicted quality: quality, quality_judged, quality_why). 3D (HeteroRefine, Class3D,
-        ModeMaps, InitialModel with several models): a DataFrame of the class table (cls, particles, share, resolution
+        a Class2D's with its predicted quality: quality, quality_judged, quality_why; and the class facts
+        signal_nats, near_pick_share, edge_r2 - classevidence.py, empty for a job without them). 3D (HeteroRefine,
+        Class3D, ModeMaps, InitialModel with several models): a DataFrame of the class table (cls, particles, share, resolution
         ...) with the maps in columns map / apix when load=True (else map_path). sort: the table's rows by "size"
-        (largest first), "number", "resolution" (finest first) or "quality" (highest predicted quality first; a
-        Class2D); None: as stored."""
+        (largest first), "number", "resolution" (finest first), "quality" (highest predicted quality first; a
+        Class2D), "signal" (highest signal first), "neighbours" (lowest share of particles with a neighbouring pick
+        first) or "edge" (lowest straight-edge fit first); None: as stored."""
         k = self._classes(load)
         if sort is None:
             return k
         t = k.table if isinstance(k, Classes2D) else k
         by = {"size": ("particles", False), "number": ("cls", True), "quality": ("quality", False),
+              "signal": ("signal_nats", False), "neighbours": ("near_pick_share", True), "edge": ("edge_r2", True),
               "resolution": ("res_a" if "res_a" in t else "resolution_a", True)}.get(sort)
         if by is None:
-            raise ValueError(f"sort {sort!r}: one of size, number, resolution, quality")
+            raise ValueError(f"sort {sort!r}: one of size, number, resolution, quality, signal, neighbours, edge")
         if by[0] not in t:
             raise NotAvailable(f"{self.name}'s classes have no {by[0]} to sort by")
         t = t.sort_values(by[0], ascending=by[1], na_position="last", kind="stable").reset_index(drop=True)
@@ -2091,6 +2130,25 @@ class JobResult:
                 if "particles" in table:
                     table["particles"] = table["particles"].fillna(0).astype(int)
             return Classes2D(imgs, apix, table)
+        from .jobs_class2d import live_classes
+        snap = live_classes(j) if self.type == "Class2D" else None
+        if snap is not None:                     # a continuous Class2D: its newest kept round, one file (the job's
+            cls = snap["cls"]                    # table, images and summary are a round apart while one is written);
+            imgs = snap["images"]                # select(classes, round=table.round) takes that round's labels
+            counts = np.bincount(cls[cls >= 0], minlength=len(imgs))[:len(imgs)]
+            table = pd.DataFrame(dict(cls=np.arange(1, len(imgs) + 1), particles=counts, round=int(snap["round"])))
+            rows = {int(r["cls"]): r for r in snap["table"] if isinstance(r, dict) and "cls" in r}
+            table["res_a"] = [(rows.get(int(c)) or {}).get("res_a") for c in table["cls"]]
+            q = {}                               # (scores: of the job's own classes - none on another round)
+            if int(snap["round"]) == int(self.summary.get("round") or 0):
+                from . import classquality
+                try:
+                    q = classquality.by_class(classquality.for_job(self._store, j))
+                except Exception:                     # noqa: BLE001 - the table comes without the scores
+                    q = {}
+            for key, f in (("quality", "score"), ("quality_judged", "judged"), ("quality_why", "why")):
+                table[key] = [(q.get(int(c)) or {}).get(f) for c in table["cls"]]
+            return Classes2D(imgs, snap["apix"], table)
         if self.type == "Class2D" or (self.type == "Select" and j.find("selected_classes.mrcs")):
             p = j.find("classes.mrcs") if self.type == "Class2D" else j.find("selected_classes.mrcs")
             if p is None:
@@ -2112,6 +2170,10 @@ class JobResult:
                 table["quality"] = [(q.get(int(c)) or {}).get("score") for c in table["cls"]]
                 table["quality_judged"] = [(q.get(int(c)) or {}).get("judged") for c in table["cls"]]
                 table["quality_why"] = [(q.get(int(c)) or {}).get("why") for c in table["cls"]]
+                from . import classevidence
+                ev = classevidence.read(j)            # the kept facts only (an older job has none: columns empty)
+                for f in ("signal_nats", "near_pick_share", "edge_r2"):
+                    table[f] = pd.to_numeric([(ev.get(int(c)) or {}).get(f) for c in table["cls"]])
             else:
                 table = pd.DataFrame(dict(cls=list(j.params.get("classes") or range(1, len(imgs) + 1))[:len(imgs)]))
             return Classes2D(imgs, apix, table)
@@ -2132,11 +2194,21 @@ class JobResult:
                            f"InitialModel with n_models > 1)"
                            + (f"; its map files open by name with .map(name): {', '.join(maps)}" if maps else ""))
 
-    def select(self, classes, note: str = "") -> "JobResult":
-        """Keep these classes (1-based) of a classification: a new Select job, or the choice a waiting Select job
-        waits for (scheduler.complete_select). Returns the Select job."""
+    def select(self, classes, note: str = "", round: int | None = None) -> "JobResult":
+        """Keep these classes (1-based) of a classification: the choice a waiting Select job waits for - called on
+        that job, or on the classification a queued chain's Select waits on (the tutorial's) - else a new Select job
+        (scheduler.complete_select). round: a continuous Class2D's round the classes were read from
+        (classes().table["round"]; None: its newest kept round - a newer one may have been kept since). Returns the
+        Select job."""
         from .scheduler import complete_select
-        return JobResult(self.project, complete_select(self._store, self.id, [int(c) for c in classes], note).id)
+        try:
+            made = complete_select(self._store, self.id, [int(c) for c in classes], note, round=round)
+        except KeyError as e:                            # (a job whose particles carry no class: it was KeyError 'cls')
+            if e.args and e.args[0] in ("cls", "source"):
+                raise NotAvailable(f"{self.name} ({self.type}) has no classes to choose from: select() is for a "
+                                   "classification (Class2D, a waiting Select job)") from None
+            raise
+        return JobResult(self.project, made.id)
 
     # ---------------------------------------------------------------- particles, micrographs, picks
     def particles(self, mrc_dir: str = "", precision: str = "float16") -> pd.DataFrame:
@@ -2211,13 +2283,14 @@ class JobResult:
     def micrographs(self) -> pd.DataFrame:
         """One row per micrograph (a MotionCtf job's, or those of the MotionCtf job a job descends from): movie_id,
         stem, path (relative to the project), apix, ny, nx, defocus_u / defocus_v / defocus_angle (A, deg),
-        ctf_fit_res (A), meta (JSON: motion, CTF details), movie_path. A Curate or Starred job adds accepted."""
-        mc = self._job if self.type == "MotionCtf" else self._store.ancestor(self._job, "MotionCtf")
+        ctf_fit_res (A), meta (JSON: motion, CTF details), movie_path. A micrograph set job (Curate, Starred, Best
+        micrographs, Micrograph subset: its own MotionCtf job's micrographs) adds accepted."""
+        from .project import SET_JOBS
+        mc = self._store.motion_job(self._job)        # (a set job: its own MotionCtf job, not the lineage's nearest)
         if mc is None:
             raise NotAvailable(f"{self.name} ({self.type}) has no micrographs")
         df = self._store.micrographs(mc)
         df["mic_path"] = [self._store.abs(p) for p in df["path"]]
-        from .project import SET_JOBS
         if self.type in SET_JOBS:
             from .curate import accepted
             df["accepted"] = [accepted(self._store, self._job, int(m)) for m in df["movie_id"]]
@@ -2311,6 +2384,14 @@ def _joinable(spec, i) -> bool:
         return False
 
 
+def _follows(spec) -> bool:
+    """Whether a job of this type may start beside a running input by `follow` (scheduler.follow_types: one of the
+    types it may follow is a type one of its inputs takes). The generated method then has follow= and says so."""
+    from .scheduler import follow_types
+    beside = set(follow_types(spec.type))
+    return any(beside & set(getattr(i, "types", ()) or ()) for i in spec.inputs)
+
+
 def _doc(spec) -> str:
     from .jobspec import schema
     from .uimeta import TYPES
@@ -2342,8 +2423,10 @@ def _doc(spec) -> str:
     for f in schema(spec.settings):
         e = fm.get(f["name"], {})
         d = f["default"]
-        lines.append(f"    {f['name']} ({f['kind']}, default {d!r}): {f['help']}"
-                     + (f" [{e['label']}: {e['help']}]" if e.get("help") and e.get("help") != f["help"] else ""))
+        # the form's help where it has one (uimeta), with its label; the field's code comment - which also records
+        # the measurements behind a default - only for a setting the form does not describe
+        lines.append(f"    {f['name']} ({f['kind']}, default {d!r}): "
+                     + (f"{e['label'] + ': ' if e.get('label') else ''}{e['help']}" if e.get("help") else f["help"]))
     from .jobpresets import BUILTIN
     pre = [p for p in BUILTIN if p["type"] == spec.type]
     if pre:
@@ -2358,7 +2441,7 @@ def _doc(spec) -> str:
                   "\"extra\", \"hosts\"}: submitted to that cluster - docs/clusters.md), jobs_per_gpu (0: the machine's) and gpu_busy_ok (docs/gpu-locks.md), preset (a settings preset's name, "
                   "cel.presets(): its settings under the ones given - docs/presets.md)"
                   + (", follow=False (True: start beside its running input, on what it has made so far, and end "
-                     "after it)" if spec.type in ("Pick", "Curate", "Extract") else "") + ".",
+                     "after it)" if _follows(spec) else "") + ".",
               "", "Returns a JobResult" + (f" (main figures: {', '.join(spec.figures)})." if spec.figures else ".")]
     return "\n".join(lines)
 
@@ -2386,7 +2469,7 @@ def _make_method(spec):
         params.append(P(f["name"], P.KEYWORD_ONLY, default=d))
     ctl = dict(wait=True, inline=False, label="", log=True, timeout=None, lane=None, preset=None, jobs_per_gpu=0,
                gpu_busy_ok=False)
-    if spec.type in ("Pick", "DeepPick", "FilamentNet", "Curate", "Extract", "Denoise", "RefitCtf"):     # scheduler.FOLLOWS: may start beside a running input
+    if _follows(spec):                               # scheduler.FOLLOWS: may start beside a running input
         ctl["follow"] = False
     if "gpus" not in fields:
         ctl["gpus"] = "auto"
@@ -2473,14 +2556,17 @@ def delete_preset(job_type, name: str, *, scope: str = "user", project=None):
 # ---------------------------------------------------------------------------------------------------- workflows
 def workflows(project=None) -> pd.DataFrame:
     """Workflows (docs/workflows.md): saved sets of jobs - name, scope (builtin / user / project), description, jobs
-    (their keys and types in order), inputs (the slots it needs), problems (what of a saved one no longer applies).
-    project: also that project's. prj.apply_workflow(name, ...) queues one."""
+    (their keys and types in order, a repeated block once), inputs (the slots it needs), repeat (the repeated block's
+    keys and default rounds, settings {"rounds": n} - its jobs of round r keyed <key>_r -, or None), problems (what of
+    a saved one no longer applies). project: also that project's. prj.apply_workflow(name, ...) queues one."""
     from .jobworkflows import load
     rows = [dict(name=w["name"], scope=w["scope"], description=w["description"],
                  jobs=[f"{j['key']} ({j['type']})" for j in w["jobs"]], inputs=[s["name"] for s in w["slots"]],
+                 repeat=(dict(keys=w["repeat"]["keys"], rounds=w["repeat"]["rounds"], max=w["repeat"]["max"])
+                         if w.get("repeat") else None),
                  problems=w["problems"] + [f"{j['key']}: {x}" for j in w["jobs"] for x in j["problems"]])
             for w in load(_store_of(project))]
-    return pd.DataFrame(rows, columns=["name", "scope", "description", "jobs", "inputs", "problems"])
+    return pd.DataFrame(rows, columns=["name", "scope", "description", "jobs", "inputs", "repeat", "problems"])
 
 
 def save_workflow(workflow: dict, name: str | None = None, description: str | None = None, *, scope: str = "user",
@@ -2762,8 +2848,8 @@ def fit_model(model, volume, apix: float, resolution_a: float = 0.0, origin_a=(0
     """An atomic model (read_model's, a file or a PDB id) fitted into a map as a rigid body (modelfit.fit_model: global
     search over rotations x FFT translations, local refinement, both hands, copies of a subunit).
     origin_a: the map's origin (x, y, z A; a model in the map's frame has voxel = (x - origin) / apix). kw: search
-    ("global" / "local"), search_res_a, angular_step_deg, check_hand, sym, region (a mask), per_chain, refine_scale,
-    helical (rise_a, twist_deg), copies (1, n or "auto": that many copies refined together, chains renamed), starts
+    ("global" / "local"), search_res_a, angular_step_deg, cascade ("auto" / "on" / "off": the global search coarse to
+    fine), check_hand, sym, region (a mask), per_chain, refine_scale, helical (rise_a, twist_deg), copies (1, n or "auto": that many copies refined together, chains renamed), starts
     (placements to refine instead of searching). Returns a dict: model (placed: every copy), R, d (x_map = R x + d,
     the first copy), cc, cc_other_hand, hand_flipped, copies, solutions, confidence, timings."""
     from .modelfit import fit_model as _f

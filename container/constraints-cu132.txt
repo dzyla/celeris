@@ -67,6 +67,7 @@ pyparsing==3.3.3
 python-dateutil==4.0.0
 python-multipart==0.0.34
 PyYAML==6.0.4
+rdkit==2026.9.3
 referencing==0.37.0
 rpds-py==2026.9.1
 scipy==1.18.1

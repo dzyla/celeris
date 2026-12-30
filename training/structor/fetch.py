@@ -12,6 +12,13 @@
                                               # full map outside the prep box (whole-box negatives; aux_one)
     python fetch.py extend OUT [--cap 3]      # split.json "train_ext": more training entries (second stage of
                                               # structor-w2; manifest/split_ext.json holds that list)
+    python fetch.py list OUT --res_lo 4.4 --res_hi 8.0 --quality    # the low-resolution search (entries.csv with the
+                                              # EMDB validation fields: map-model FSC, Q-score, CCC, refinement protocol)
+    python fetch.py check OUT [--split train]  # OUT/check.json: model-map correlation of each prepared entry (the
+                                              # low-resolution filter keeps cc >= 0.5)
+    python fetch.py lowres OUT --shipped manifest/split_ext.json     # low-resolution split (4.5-8.0 A): split.json
+                                              # train / val / test, disjoint from the shipped lists' clusters
+                                              # (manifest/lowres/ holds the lists)
 
 The EMDB search and the RCSB cluster file change as entries are released, so `list` + `split` run today give another
 split; manifest/split.json holds the one the released weights were trained and tested on (copy it to OUT/split.json
@@ -59,6 +66,10 @@ API = "https://www.ebi.ac.uk/emdb/api/search/"
 PCTS = (50, 90, 95, 99, 99.5, 99.9, 99.95, 99.99)   # of the full resampled map (raw values), stored for renormalising
 NORM_Q = 99.99         # = data.NORM_Q (the network's normalisation; the stored vol is in its units, vol_q)
 BINS = [(2.0, 2.5), (2.5, 3.0), (3.0, 3.5), (3.5, 4.0), (4.0, 4.5)]
+LOW_BINS = [(4.5, 5.5), (5.5, 6.5), (6.5, 8.0)]       # `lowres`: (lo, hi]; the shipped lists end at 4.5 inclusive
+QUALITY_FIELDS = ("average_qscore_value,map_model_resolution_fsc_0143_value,map_model_resolution_fsc_05_value,"
+                  "average_ccc_value,overall_atom_inclusion_value,modelling_refinement_protocol,modelling_software,"
+                  "model_to_map_value")
 
 
 def _get(url, tries=4, timeout=120):
@@ -72,14 +83,15 @@ def _get(url, tries=4, timeout=120):
             time.sleep(3 * (k + 1))
 
 
-def cmd_list(out):
+def cmd_list(out, res_lo=2.0, res_hi=4.5, quality=False):
     os.makedirs(out, exist_ok=True)
     rows = []
+    fl = "emdb_id,resolution,fitted_pdbs,release_date,map_size_kb" + ("," + QUALITY_FIELDS if quality else "")
     for y in range(2014, 2027):
-        q = ('structure_determination_method:"singleParticle" AND resolution:[2.0 TO 4.5] AND fitted_pdbs:[* TO *] '
+        q = ('structure_determination_method:"singleParticle" AND '
+             f'resolution:[{res_lo} TO {res_hi}] AND fitted_pdbs:[* TO *] '
              f'AND release_date:[{y}-01-01T00:00:00Z TO {y}-12-31T23:59:59Z]')
-        url = API + urllib.parse.quote(q) + "?" + urllib.parse.urlencode(
-            dict(rows=100000, fl="emdb_id,resolution,fitted_pdbs,release_date,map_size_kb", wt="csv"))
+        url = API + urllib.parse.quote(q) + "?" + urllib.parse.urlencode(dict(rows=100000, fl=fl, wt="csv"))
         txt = _get(url, timeout=600).decode()
         r = list(csv.DictReader(io.StringIO(txt)))
         print(y, len(r), flush=True)
@@ -194,6 +206,105 @@ def cmd_extend(out, cap=3, seed=0):
     sp["train_ext"] = ext
     json.dump(sp, open(os.path.join(out, "split.json"), "w"), indent=1)
     print("train_ext", len(ext), {f"{b[0]}-{b[1]}": sum(1 for e in ext if b[0] <= e["res"] < b[1]) for b in BINS})
+
+
+def _num(x):
+    try:
+        return float(x)
+    except ValueError:
+        return x[:60]
+
+
+def _lowres_pool(out, shipped, cl):
+    """Entries of OUT/entries.csv that pass the rule (one fitted PDB entry, map <= MAX_KB, a clustered protein entity)
+    in LOW_BINS and are not in a shipped list, with the quality fields kept."""
+    sh = json.load(open(shipped))
+    have = {e["emdb"] for k in sh for e in sh[k]}
+    pool = []
+    for r in csv.DictReader(open(os.path.join(out, "entries.csv"))):
+        pdbs = [p for p in r["fitted_pdbs"].replace(";", ",").split(",") if p.strip()]
+        try:
+            kb, res = float(r["map_size_kb"] or 1e12), float(r["resolution"])
+        except ValueError:
+            continue
+        b = next((b for b in LOW_BINS if b[0] < res <= b[1]), None)
+        if b is None or r["emdb_id"] in have or len(pdbs) != 1 or kb > MAX_KB:
+            continue
+        pdb = pdbs[0].strip().lower()
+        if pdb not in cl:
+            continue
+        e = dict(emdb=r["emdb_id"], pdb=pdb, res=res, date=r["release_date"][:10], kb=kb)
+        for k in QUALITY_FIELDS.split(","):
+            if r.get(k):
+                e[k.replace("_value", "")] = _num(r[k])
+        pool.append(dict(e, cl=cl[pdb]))
+    return sh, pool
+
+
+def cmd_lowres(out, shipped, n_test=24, n_val=12, cap=3, seed=0, min_q=None, min_fsc=None, min_incl=None):
+    """Low-resolution split (maps 4.5 < res <= 8.0 A, bins LOW_BINS) as split.json train / val / test (with the quality
+    fields), same rule as `split` / `extend`. Test: from 2025-06-01, clusters disjoint from every cluster of the shipped
+    lists (train, train_ext, val, test); val: 2024, disjoint from those and from test; train: before 2024, at most `cap`
+    per cluster within this split, disjoint from the shipped val / test and this split's val / test; ordered by bin,
+    round robin. Test and val: per bin, shuffled order, one entry per cluster. `min_q` (Q-score at least) / `min_fsc`
+    (map-model FSC 0.143 resolution at most this x the map's resolution) / `min_incl` (EMDB atom inclusion at least) drop
+    entries before picking."""
+    cl = _clusters(out)
+    sh, pool = _lowres_pool(out, shipped, cl)
+    shipped_cl, held_cl = set(), set()
+    for k in sh:
+        for e in sh[k]:
+            shipped_cl |= cl.get(e["pdb"], set())
+            if k in ("val", "test"):
+                held_cl |= cl.get(e["pdb"], set())
+
+    def ok(e):
+        if min_incl is not None and not (isinstance(e.get("overall_atom_inclusion"), float)
+                                         and e["overall_atom_inclusion"] >= min_incl):
+            return False
+        if min_q is not None and not (isinstance(e.get("average_qscore"), float) and e["average_qscore"] >= min_q):
+            return False
+        if min_fsc is not None:
+            f = e.get("map_model_resolution_fsc_0143")
+            if not (isinstance(f, float) and f <= min_fsc * e["res"]):
+                return False
+        return True
+    pool = [e for e in pool if ok(e)]
+    random.Random(seed).shuffle(pool)
+
+    def per_bin(entries, n, banned):
+        got, used = [], set(banned)
+        for lo, hi in LOW_BINS:
+            k = 0
+            for e in entries:
+                if k >= n:
+                    break
+                if lo < e["res"] <= hi and not e["cl"] & used:
+                    got.append(e)
+                    used |= e["cl"]
+                    k += 1
+        return got, used
+    test, used = per_bin([e for e in pool if e["date"] >= "2025-06-01"], n_test // len(LOW_BINS), shipped_cl)
+    val, used = per_bin([e for e in pool if "2024-01-01" <= e["date"] < "2025-01-01"], n_val // len(LOW_BINS), used)
+    banned = held_cl | {c for e in test + val for c in e["cl"]}
+    per = {}
+    bins = {b: [] for b in LOW_BINS}
+    for e in pool:
+        if e["date"] >= "2024-01-01" or e["cl"] & banned or any(per.get(c, 0) >= cap for c in e["cl"]):
+            continue
+        for c in e["cl"]:
+            per[c] = per.get(c, 0) + 1
+        bins[next(b for b in LOW_BINS if b[0] < e["res"] <= b[1])].append(e)
+    train = []
+    while any(bins.values()):
+        for b in LOW_BINS:
+            if bins[b]:
+                train.append(bins[b].pop(0))
+    js = {k: [{x: v for x, v in e.items() if x != "cl"} for e in L] for k, L in
+          (("train", train), ("val", val), ("test", test))}
+    json.dump(js, open(os.path.join(out, "split.json"), "w"), indent=1)
+    cnt = {k: {f"{b[0]}-{b[1]}": sum(1 for e in L if b[0] < e["res"] <= b[1]) for b in LOW_BINS} for k, L in js.items()}
+    print(cnt, {k: len(v) for k, v in js.items()}, "pool", len(pool))
 
 
 # ---------------------------------------------------------------- preprocessing
@@ -550,6 +661,38 @@ def cmd_aux(out, which="train", workers=6):
             log.flush()
 
 
+def model_map_cc(prep_path, res):
+    """Model-map consistency of one prep file: the correlation of the stored crop with a map simulated from the deposited
+    model's heavy atoms (one unit per atom on the voxel grid, Gaussian sigma 0.225 x `res`, EMAN's convention), and the
+    median normalised density at the C-alphas. The low-resolution filter (`check`) keeps entries with cc >= 0.5."""
+    from scipy.ndimage import gaussian_filter
+    z = np.load(prep_path)
+    v = z["vol"].astype(np.float32)
+    g = np.zeros(v.shape, np.float32)
+    q = np.rint(z["heavy"]).astype(int)
+    ok = np.all((q >= 0) & (q < v.shape), axis=1)
+    np.add.at(g, tuple(q[ok].T), 1.0)
+    sim = gaussian_filter(g, 0.225 * res / float(np.mean(z["spacing"])))
+    cc = float(np.corrcoef(sim.ravel(), v.ravel())[0, 1])
+    qc = np.rint(z["ca"]).astype(int)
+    okc = np.all((qc >= 0) & (qc < v.shape), axis=1)
+    dens = float(np.median(v[tuple(qc[okc].T)])) if okc.any() else float("nan")
+    return dict(cc=round(cc, 3), ca_density=round(dens, 3), fit=round(float(z["fit"]), 3))
+
+
+def cmd_check(out, which="all"):
+    """OUT/check.json: model_map_cc of every prepared entry of the split (the low-resolution quality filter)."""
+    sp = json.load(open(os.path.join(out, "split.json")))
+    keys = list(sp) if which == "all" else which.split(",")
+    res = {}
+    for e in [e for k in keys for e in sp[k]]:
+        p = os.path.join(out, "prep", f"{e['emdb']}.npz")
+        if os.path.exists(p):
+            res[e["emdb"]] = model_map_cc(p, e["res"])
+            print(e["emdb"], e["res"], res[e["emdb"]], flush=True)
+    json.dump(res, open(os.path.join(out, "check.json"), "w"), indent=1)
+
+
 def cmd_get(out, which="all", workers=6, keep_raw=False):
     sp = json.load(open(os.path.join(out, "split.json")))
     os.makedirs(os.path.join(out, "prep"), exist_ok=True)
@@ -573,7 +716,19 @@ def cmd_get(out, which="all", workers=6, keep_raw=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["list", "split", "extend", "get", "aux"])
+    ap.add_argument("cmd", choices=["list", "split", "extend", "get", "aux", "lowres", "check"])
+    ap.add_argument("--res_lo", type=float, default=2.0, help="list: lowest resolution searched (A)")
+    ap.add_argument("--res_hi", type=float, default=4.5, help="list: highest resolution searched (A)")
+    ap.add_argument("--quality", action="store_true", help="list: keep the EMDB map-model validation fields")
+    ap.add_argument("--shipped", default=None, help="lowres: the shipped split (manifest/split_ext.json)")
+    ap.add_argument("--n_test", type=int, default=24)
+    ap.add_argument("--n_val", type=int, default=12)
+    ap.add_argument("--min_q", type=float, default=None, help="lowres: drop entries with a Q-score below this")
+    ap.add_argument("--min_incl", type=float, default=None,
+                    help="lowres: drop entries whose EMDB atom inclusion (fraction of model atoms inside the contour) is "
+                         "below this or not reported")
+    ap.add_argument("--min_fsc", type=float, default=None,
+                    help="lowres: drop entries whose map-model FSC 0.143 resolution exceeds this x the map's")
     ap.add_argument("--cap", type=int, default=3, help="extend: at most this many training entries per cluster")
     ap.add_argument("out")
     ap.add_argument("--train", type=int, default=650)
@@ -582,7 +737,11 @@ def main(argv=None):
     ap.add_argument("--keep_raw", action="store_true", help="get: keep the training entries' raw maps")
     a = ap.parse_args(argv)
     if a.cmd == "list":
-        cmd_list(a.out)
+        cmd_list(a.out, a.res_lo, a.res_hi, a.quality)
+    elif a.cmd == "check":
+        cmd_check(a.out, a.split)
+    elif a.cmd == "lowres":
+        cmd_lowres(a.out, a.shipped, a.n_test, a.n_val, min_q=a.min_q, min_fsc=a.min_fsc, min_incl=a.min_incl)
     elif a.cmd == "split":
         cmd_split(a.out, a.train)
     elif a.cmd == "extend":

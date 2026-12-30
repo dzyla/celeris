@@ -332,8 +332,8 @@ def ebi_blast(seq: str, email: str, database: str = "afdb", hits: int = 10, post
         res = get(f"{EBI_BLAST}/result/{jid}/json", None)
         if path:
             os.makedirs(cache, exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(res, f)
+            from .project import put_json     # (a cache another request reads: never a part)
+            put_json(path, res)
     out = []
     for h in (res or {}).get("hits") or []:
         raw = " ".join(str(h.get(k, "")) for k in ("hit_acc", "hit_id", "hit_desc"))

@@ -140,6 +140,36 @@ def test_recipe_lines_and_spec():
 
 
 @pytest.mark.skipif(NODE is None, reason="needs node")
+def test_site_off_puts_the_view_back():
+    """With the named views (studiomovie.js on the page): the recipe's first line keeps the view before the site
+    ('.fit': the export framed the scene - the site's export fit false is put back); a site drawn again keeps the first
+    one's; off goes back to it and deletes it after the site's own removals."""
+    got = _node(CTX + """
+      globalThis.CelerisStudioMovie = {};
+      const back = [];
+      C.extend('view named', {of: 'view', hidden: true,
+        claims: a => ['name', 'delete'].includes(String(a[0])) || Object.hasOwn(sp.views || {}, a[0]),
+        run: async (a, cx) => {
+          if (a[0] === 'name') return cx.change(s => { s.views = Object.assign({}, s.views, {[a[1]]: {distance: 1}}); return 'view saved'; });
+          if (a[0] === 'delete') return cx.change(s => { const v = Object.assign({}, s.views); delete v[a[1]]; s.views = v; return 'view deleted'; });
+          back.push(a[0]); return 'view ' + a[0]; }});
+      const a = await run('ligand site');
+      const v1 = Object.keys(sp.views || {});
+      const b = await run('ligand site /E:355 within 4');
+      const v2 = Object.keys(sp.views || {});
+      const c = await run('ligand site off'), v3 = sp.views, fit = (sp.export || {}).fit;
+      globalThis.CelerisStudioMovie = {mode: 'play'};          // (a movie playing: its own camera - no view kept)
+      const d = await run('ligand site');
+      return {a, b, c, d, v1, v2, v3, back, fit};""")
+    assert got["a"][1] == "ok" and got["a"][3][0] == "view name before-ligand-site.fit" and got["a"][3][1:] == LINES, got["a"]
+    assert got["v1"] == ["before-ligand-site.fit"]
+    assert got["b"][1] == "ok" and not any(x.startswith("view name") for x in got["b"][3]) and got["v2"] == ["before-ligand-site.fit"]
+    assert got["c"][1] == "ok" and got["c"][3][-3:] == ["view before-ligand-site.fit", "view delete before-ligand-site.fit", "export fit true"], got["c"]
+    assert got["v3"] == {} and got["back"] == ["before-ligand-site.fit"] and got["fit"] is True
+    assert got["d"][1] == "ok" and got["d"][3] == LINES, got["d"]
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
 def test_options_and_refusals():
     """contacts false (labels on the H-bonds), coulombic surface, glycans asked for, several ligands (select add), a
     map (its zone about the ligand), a slab where the clip command has no around; refusals: a residue that is no
@@ -240,7 +270,7 @@ def test_ligand_site_in_a_browser(tmp_path):
     while not srv.started:
         time.sleep(0.05)
     idle = "() => window.celerisStudio && window.celerisStudio.drawn > 0 && !window.celerisStudio.busy && window.celerisStudio.scene.model"
-    strip = lambda s: {k: v for k, v in s.items() if k != "camera"}        # noqa: E731
+    strip = lambda s: {k: v for k, v in s.items() if k not in ("camera", "views")}        # noqa: E731  (views: the camera kept before the site)
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
@@ -263,10 +293,11 @@ def test_ligand_site_in_a_browser(tmp_path):
             settle()
             assert log("in")[-1] == "ligand site /E:355 within 5"
             btn = log("tr")
-            assert btn[0] == "select /E:355" and btn[-1] == "select clear" and len(btn) == 14, btn
+            # (the view before the site kept first: ligand site off goes back to it)
+            assert btn[0] == "view name before-ligand-site.fit" and btn[1] == "select /E:355" and btn[-1] == "select clear" and len(btn) == 15, btn
             # centred on the site (numpy's centre of its atoms), then the planes at its extent along the view, 2 A out
-            assert btn[7].startswith("view center ") and np.abs(np.array([float(v) for v in btn[7].split()[2].split(",")]) - _centre()).max() < 0.02, (btn[7], _centre())
-            assert btn[8:10] == ["clip around sel pad 2", "view sel"], btn
+            assert btn[8].startswith("view center ") and np.abs(np.array([float(v) for v in btn[8].split()[2].split(",")]) - _centre()).max() < 0.02, (btn[8], _centre())
+            assert btn[9:11] == ["clip around sel pad 2", "view sel"], btn
             s1 = strip(spec())
             # the pocket: the residues the page selected within 5 A, the ATP subtracted = numpy's
             pocket = next(e for e in s1["reps"] if e.get("name") == "ligand site: pocket")["select"]

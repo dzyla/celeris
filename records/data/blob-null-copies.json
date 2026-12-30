@@ -3,7 +3,7 @@
  "date": "2026-12-01",
  "script": "blob_null_copies_eval in scripts (timing: blob_null_copies_time)",
  "protocol": "Picking benchmark sets (first <= 60 micrographs with reference particles, binned to <= 4 A per pixel). Per set, number of pooled copies K and draw s (20 draws): a Pick job's automatic blob (shape voted on the first 8 micrographs with every shape, then every micrograph with it; noise floor 0.3, min_score 1.75; kept past the job's filters: inside, region map >= 0.05, local std <= 2, |local mean| <= 3). Arm one_seed_for_all_micrographs: copy k drawn with seed 1000 s + k for every micrograph (s = 0, K = 1 is the behaviour before this change). Arm seed_per_micrograph: seed crc32(micrograph name) + 1000 s + k (the new default, K = 8). Precision / recall / F1 against the reference particles within half the diameter, one-to-one greedy matching. picks_half_range = (max - min) / 2 / median over the draws; picks_cv = sd / mean; threshold_sd_median = the median over micrographs of each micrograph's threshold sd over the draws.",
- "sets_note": "EMPIAR-10204 beta-galactosidase tutorial (reference: RELION tutorial particles); C-<EMPIAR ID>: CryoPPP curated sets (C-10345c: rescaled to 1.345 A per pixel); ih1: an in-house set (anonymous).",
+ "sets_note": "EMPIAR-10204 beta-galactosidase tutorial (reference: RELION tutorial particles); C-<EMPIAR ID>: CryoPPP curated sets (C-10345c: rescaled to 1.345 A per pixel); ih1: one of our own sets (anonymous).",
  "arguments": {
   "sets_dir": "<private>",
   "names": [

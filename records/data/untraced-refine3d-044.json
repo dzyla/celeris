@@ -1,0 +1,310 @@
+{
+  "record": "untraced-044 (Refine3D items measured again at the final commit: SN 3 CB1, SN 11 Extract box, SN 18 Polish example)",
+  "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+  "card": "NVIDIA RTX 4500 Ada Generation",
+  "lsf_job": 96772,
+  "slots": 6,
+  "start": "2026-12-24T21:27:40-07:00",
+  "end": "2026-12-24T21:53:11-07:00",
+  "node": "shared cluster node (times not under the idle protocol)",
+  "driver": "<paper campaign>/bundles/amc/R50_UNTR/job.sh (harness chain.py = <development scripts>/untraced044/spa/chain.py)",
+  "SN3_cb1": {
+    "job": "112_refine3d_cb1_refine_defaults_lroff",
+    "particles": 90992,
+    "tight_shell_a": 4.128,
+    "tight_interp_a": 4.07,
+    "corrected_a": 4.13,
+    "corrected_interp_a": 4.065,
+    "loose_a": 4.27,
+    "unmasked_a": 4.503,
+    "seconds": 380.4,
+    "local_reg": false
+  },
+  "SN11_extract": {
+    "arms": {
+      "240": {
+        "job": "012_refine3d_Refine3D_240px",
+        "resolution_a": 3.03,
+        "interp_a": 3.001,
+        "particles": 5132,
+        "seconds": 41.0,
+        "box_a": 212.4
+      },
+      "320": {
+        "job": "014_refine3d_Refine3D_320px",
+        "resolution_a": 2.95,
+        "interp_a": 2.942,
+        "particles": 5132,
+        "seconds": 72.6,
+        "box_a": 283.2
+      },
+      "384": {
+        "job": "016_refine3d_Refine3D_384px",
+        "resolution_a": 2.96,
+        "interp_a": 2.952,
+        "particles": 5132,
+        "seconds": 112.3,
+        "box_a": 339.8
+      }
+    },
+    "refine3d_1_a": 2.95,
+    "particles": 5132
+  },
+  "SN18_polish": {
+    "interp": [
+      2.952,
+      2.848,
+      2.829
+    ],
+    "shell": [
+      2.955,
+      2.856,
+      2.832
+    ],
+    "mm_mean": [
+      0.7167,
+      0.7495,
+      0.7628
+    ],
+    "mm_05_a": [
+      3.008,
+      2.958,
+      2.879
+    ],
+    "half_143_a": [
+      2.951,
+      2.848,
+      2.83
+    ],
+    "seconds": {
+      "CtfRefine_384": 55.2,
+      "Polish_384": 66.3,
+      "Refine3D_384px": 112.3,
+      "Refine3D_384_ctf": 123.4,
+      "Refine3D_384_polish": 117.2
+    }
+  },
+  "SN18_scores": [
+    {
+      "job": "016_refine3d_Refine3D_384px",
+      "half_mean": 0.4618,
+      "half_mean_masked": 0.4723,
+      "half_143_a": 2.951,
+      "half_05_a": 3.596,
+      "mm_mean": 0.7167,
+      "mm_05_a": 3.008,
+      "mm_143_a": 2.555,
+      "model_shift_a": 0.0,
+      "mm_mean_h1": 0.6189,
+      "mm_mean_h2": 0.6241,
+      "reported_a": 2.96,
+      "seconds": 4.7
+    },
+    {
+      "job": "018_refine3d_Refine3D_384_ctf",
+      "half_mean": 0.5091,
+      "half_mean_masked": 0.5195,
+      "half_143_a": 2.848,
+      "half_05_a": 3.589,
+      "mm_mean": 0.7495,
+      "mm_05_a": 2.958,
+      "mm_143_a": 2.401,
+      "model_shift_a": 0.0,
+      "mm_mean_h1": 0.6555,
+      "mm_mean_h2": 0.6613,
+      "reported_a": 2.86,
+      "seconds": 2.5
+    },
+    {
+      "job": "020_refine3d_Refine3D_384_polish",
+      "half_mean": 0.5335,
+      "half_mean_masked": 0.5451,
+      "half_143_a": 2.83,
+      "half_05_a": 3.484,
+      "mm_mean": 0.7628,
+      "mm_05_a": 2.879,
+      "mm_143_a": 2.311,
+      "model_shift_a": 0.0,
+      "mm_mean_h1": 0.6729,
+      "mm_mean_h2": 0.6771,
+      "reported_a": 2.83,
+      "seconds": 2.5
+    }
+  ],
+  "fig_s3_npz": "cb1_lroff_lrex.npz (figure script localreg_example.py on SN3_cb1's half maps and mask)",
+  "chain": {
+    "ImportMovies": {
+      "job": "001_import_ImportMovies",
+      "seconds": 0.3,
+      "particles": null,
+      "resolution_a": null
+    },
+    "MotionCtf": {
+      "job": "002_motionctf_MotionCtf",
+      "seconds": 54.4,
+      "particles": null,
+      "resolution_a": null
+    },
+    "Pick": {
+      "job": "003_pick_Pick",
+      "seconds": 8.9,
+      "particles": null,
+      "resolution_a": null
+    },
+    "Extract_binned": {
+      "job": "004_extract_Extract_binned",
+      "seconds": 7.0,
+      "particles": 10225,
+      "resolution_a": null
+    },
+    "Class2D_K50": {
+      "job": "005_class2d_Class2D_K50",
+      "seconds": 95.6,
+      "particles": 10225,
+      "resolution_a": null
+    },
+    "Select_auto": {
+      "job": "006_select_Select_auto",
+      "seconds": 1.0,
+      "particles": 5747,
+      "resolution_a": null
+    },
+    "InitialModel_D2": {
+      "job": "008_initialmodel_InitialModel_D2",
+      "seconds": 191.9,
+      "particles": 5704,
+      "resolution_a": 7.23
+    },
+    "Extract_recentred": {
+      "job": "009_extract_Extract_recentred",
+      "seconds": 9.0,
+      "particles": 5132,
+      "resolution_a": null
+    },
+    "Refine3D_1": {
+      "job": "010_refine3d_Refine3D_1",
+      "seconds": 50.4,
+      "particles": 5132,
+      "resolution_a": 2.95
+    },
+    "Extract_240px": {
+      "job": "011_extract_Extract_240px",
+      "seconds": 8.4,
+      "particles": 5132,
+      "resolution_a": null
+    },
+    "Refine3D_240px": {
+      "job": "012_refine3d_Refine3D_240px",
+      "seconds": 41.0,
+      "particles": 5132,
+      "resolution_a": 3.03
+    },
+    "Extract_320px": {
+      "job": "013_extract_Extract_320px",
+      "seconds": 10.6,
+      "particles": 5132,
+      "resolution_a": null
+    },
+    "Refine3D_320px": {
+      "job": "014_refine3d_Refine3D_320px",
+      "seconds": 72.6,
+      "particles": 5132,
+      "resolution_a": 2.95
+    },
+    "Extract_384px": {
+      "job": "015_extract_Extract_384px",
+      "seconds": 12.4,
+      "particles": 5132,
+      "resolution_a": null
+    },
+    "Refine3D_384px": {
+      "job": "016_refine3d_Refine3D_384px",
+      "seconds": 112.3,
+      "particles": 5132,
+      "resolution_a": 2.96
+    },
+    "CtfRefine_384": {
+      "job": "017_ctfrefine_CtfRefine_384",
+      "seconds": 55.2,
+      "particles": 5132,
+      "resolution_a": null
+    },
+    "Refine3D_384_ctf": {
+      "job": "018_refine3d_Refine3D_384_ctf",
+      "seconds": 123.4,
+      "particles": 5132,
+      "resolution_a": 2.86
+    },
+    "Polish_384": {
+      "job": "019_polish_Polish_384",
+      "seconds": 66.3,
+      "particles": 5132,
+      "resolution_a": null
+    },
+    "Refine3D_384_polish": {
+      "job": "020_refine3d_Refine3D_384_polish",
+      "seconds": 117.2,
+      "particles": 5132,
+      "resolution_a": 2.83
+    }
+  },
+  "record_values": {
+    "source": "records/benchmarks/untraced-044.md (+ records/data/untraced-044.json (bd66951354, RTX 4500 Ada, AMC))",
+    "SN3_cb1": {
+      "particles": 90992,
+      "tight_shell_a": 4.128,
+      "tight_interp_a": 4.063,
+      "corrected_a": 4.13,
+      "corrected_interp_a": 4.065,
+      "loose_a": 4.27,
+      "unmasked_a": 4.503,
+      "seconds": 639.2
+    },
+    "SN11_extract": {
+      "240": {
+        "box_a": 212,
+        "resolution_a": 3.03,
+        "interp_a": 3.004
+      },
+      "320": {
+        "box_a": 283,
+        "resolution_a": 2.95,
+        "interp_a": 2.942
+      },
+      "384": {
+        "box_a": 340,
+        "resolution_a": 2.96,
+        "interp_a": 2.949
+      },
+      "particles": 5131,
+      "refine3d_1_a": 2.95
+    },
+    "SN18_polish": {
+      "interp": [
+        2.949,
+        2.852,
+        2.83
+      ],
+      "shell": [
+        2.955,
+        2.856,
+        2.832
+      ],
+      "mm_mean": [
+        0.7169,
+        0.749,
+        0.7623
+      ],
+      "mm_05_a": [
+        3.008,
+        2.958,
+        2.882
+      ],
+      "half_143_a": [
+        2.949,
+        2.852,
+        2.832
+      ]
+    }
+  }
+}

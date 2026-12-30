@@ -1,0 +1,4740 @@
+{
+  "arguments": {
+    "cmd": "report",
+    "rows": [
+      "<private>",
+      "<private>"
+    ],
+    "json": "<private>"
+  },
+  "protocol": "an internal note, not part of the release",
+  "verdicts": [
+    {
+      "set": "10028",
+      "picker": "blob",
+      "ap_raw": 0.895,
+      "ap_dn": 0.8776,
+      "ap_raw_seeds": [
+        0.895
+      ],
+      "ap_dn_seeds": [
+        0.8786,
+        0.8765
+      ],
+      "diff": -0.0174,
+      "spread": 0.01,
+      "verdict": "worse",
+      "kept_p_raw": 0.7647,
+      "kept_p_dn": 0.823,
+      "kept_r_raw": 0.994,
+      "kept_r_dn": 0.9354,
+      "centre_d_raw": 0.0885,
+      "centre_d_dn": 0.093,
+      "ap_nofilter_raw": 0.8932,
+      "ap_nofilter_dn": 0.8851,
+      "nofilter_pr_raw": [
+        0.7618,
+        0.994
+      ],
+      "nofilter_pr_dn": [
+        0.8165,
+        0.9599
+      ],
+      "slope_dn": [
+        [
+          0.577,
+          0.785
+        ],
+        [
+          0.613,
+          0.795
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.428,
+          0.437
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.8753,
+          "good_recall": 0.9724,
+          "particles": 6960
+        },
+        "blob_dn0": {
+          "good_share": 0.9356,
+          "good_recall": 0.9225,
+          "particles": 6105
+        }
+      }
+    },
+    {
+      "set": "10028",
+      "picker": "general",
+      "ap_raw": 0.9139,
+      "ap_dn": 0.8844,
+      "ap_raw_seeds": [
+        0.9139
+      ],
+      "ap_dn_seeds": [
+        0.8812,
+        0.8876
+      ],
+      "diff": -0.0295,
+      "spread": 0.01,
+      "verdict": "worse",
+      "kept_p_raw": 0.7957,
+      "kept_p_dn": 0.8444,
+      "kept_r_raw": 0.9968,
+      "kept_r_dn": 0.9171,
+      "centre_d_raw": 0.0816,
+      "centre_d_dn": 0.0865,
+      "ap_nofilter_raw": 0.9139,
+      "ap_nofilter_dn": 0.8846,
+      "nofilter_pr_raw": [
+        0.7957,
+        0.9968
+      ],
+      "nofilter_pr_dn": [
+        0.844,
+        0.9172
+      ],
+      "slope_dn": [
+        [
+          0.424,
+          0.568
+        ],
+        [
+          0.422,
+          0.55
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.445,
+          0.663
+        ]
+      ],
+      "two_d": {
+        "general_raw": {
+          "good_share": 0.9241,
+          "good_recall": 0.978,
+          "particles": 6707
+        },
+        "general_dn0": {
+          "good_share": 0.9565,
+          "good_recall": 0.9115,
+          "particles": 5863
+        }
+      }
+    },
+    {
+      "set": "10028",
+      "picker": "retrained",
+      "ap_raw": 0.8966,
+      "ap_dn": 0.9047,
+      "ap_raw_seeds": [
+        0.8956,
+        0.8976
+      ],
+      "ap_dn_seeds": [
+        0.9064,
+        0.903
+      ],
+      "diff": 0.0081,
+      "spread": 0.01,
+      "verdict": "within",
+      "kept_p_raw": 0.8433,
+      "kept_p_dn": 0.8553,
+      "kept_r_raw": 0.93,
+      "kept_r_dn": 0.9129,
+      "centre_d_raw": 0.0972,
+      "centre_d_dn": 0.1028,
+      "ap_nofilter_raw": 0.8966,
+      "ap_nofilter_dn": 0.9047,
+      "nofilter_pr_raw": [
+        0.8433,
+        0.93
+      ],
+      "nofilter_pr_dn": [
+        0.8546,
+        0.9129
+      ],
+      "slope_dn": [
+        [
+          0.48,
+          0.628
+        ],
+        [
+          0.465,
+          0.152
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.472,
+          0.766
+        ],
+        [
+          0.642,
+          0.664
+        ]
+      ]
+    },
+    {
+      "set": "10028",
+      "picker": "blob_fix",
+      "ap_raw": 0.895,
+      "ap_dn": 0.8865,
+      "ap_raw_seeds": [
+        0.895
+      ],
+      "ap_dn_seeds": [
+        0.8865
+      ],
+      "diff": -0.0085,
+      "spread": 0.01,
+      "verdict": "within",
+      "kept_p_raw": 0.7647,
+      "kept_p_dn": 0.8209,
+      "kept_r_raw": 0.994,
+      "kept_r_dn": 0.9554,
+      "centre_d_raw": 0.0885,
+      "centre_d_dn": 0.0938,
+      "ap_nofilter_raw": 0.8932,
+      "ap_nofilter_dn": 0.8849,
+      "nofilter_pr_raw": [
+        0.7618,
+        0.994
+      ],
+      "nofilter_pr_dn": [
+        0.8162,
+        0.9589
+      ],
+      "slope_dn": [
+        [
+          0.64,
+          0.838
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.428,
+          0.437
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.8753,
+          "good_recall": 0.9724,
+          "particles": 6960
+        },
+        "blob_fix": {
+          "good_share": 0.9072,
+          "good_recall": 0.9264,
+          "particles": 6231
+        }
+      }
+    },
+    {
+      "set": "10028",
+      "picker": "blob_fix_nf0",
+      "ap_raw": 0.895,
+      "ap_dn": 0.8865,
+      "ap_raw_seeds": [
+        0.895
+      ],
+      "ap_dn_seeds": [
+        0.8865
+      ],
+      "diff": -0.0085,
+      "spread": 0.01,
+      "verdict": "within",
+      "kept_p_raw": 0.7647,
+      "kept_p_dn": 0.8165,
+      "kept_r_raw": 0.994,
+      "kept_r_dn": 0.9589,
+      "centre_d_raw": 0.0885,
+      "centre_d_dn": 0.0938,
+      "ap_nofilter_raw": 0.8932,
+      "ap_nofilter_dn": 0.8849,
+      "nofilter_pr_raw": [
+        0.7618,
+        0.994
+      ],
+      "nofilter_pr_dn": [
+        0.8162,
+        0.9589
+      ],
+      "slope_dn": [
+        [
+          0.688,
+          0.793
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.428,
+          0.437
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.8753,
+          "good_recall": 0.9724,
+          "particles": 6960
+        }
+      }
+    },
+    {
+      "set": "10028",
+      "picker": "general_fix",
+      "ap_raw": 0.9139,
+      "ap_dn": 0.8878,
+      "ap_raw_seeds": [
+        0.9139
+      ],
+      "ap_dn_seeds": [
+        0.8878
+      ],
+      "diff": -0.0261,
+      "spread": 0.01,
+      "verdict": "worse",
+      "kept_p_raw": 0.7957,
+      "kept_p_dn": 0.8456,
+      "kept_r_raw": 0.9968,
+      "kept_r_dn": 0.9111,
+      "centre_d_raw": 0.0816,
+      "centre_d_dn": 0.0866,
+      "ap_nofilter_raw": 0.9139,
+      "ap_nofilter_dn": 0.8878,
+      "nofilter_pr_raw": [
+        0.7957,
+        0.9968
+      ],
+      "nofilter_pr_dn": [
+        0.8456,
+        0.9111
+      ],
+      "slope_dn": [
+        [
+          0.422,
+          0.55
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.445,
+          0.663
+        ]
+      ],
+      "two_d": {
+        "general_raw": {
+          "good_share": 0.9241,
+          "good_recall": 0.978,
+          "particles": 6707
+        }
+      }
+    },
+    {
+      "set": "10216",
+      "picker": "blob",
+      "ap_raw": 0.8913,
+      "ap_dn": 0.9522,
+      "ap_raw_seeds": [
+        0.8913
+      ],
+      "ap_dn_seeds": [
+        0.9576,
+        0.9467
+      ],
+      "diff": 0.0609,
+      "spread": 0.0109,
+      "verdict": "better",
+      "kept_p_raw": 0.6465,
+      "kept_p_dn": 0.9547,
+      "kept_r_raw": 0.9144,
+      "kept_r_dn": 0.915,
+      "centre_d_raw": 0.0287,
+      "centre_d_dn": 0.0382,
+      "ap_nofilter_raw": 0.8913,
+      "ap_nofilter_dn": 0.9527,
+      "nofilter_pr_raw": [
+        0.6266,
+        0.9178
+      ],
+      "nofilter_pr_dn": [
+        0.9522,
+        0.9183
+      ],
+      "slope_dn": [
+        [
+          0.48,
+          0.613
+        ],
+        [
+          0.3,
+          0.281
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.027,
+          -0.244
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.648,
+          "good_recall": 0.8796,
+          "particles": 13976
+        },
+        "blob_dn0": {
+          "good_share": 1.0,
+          "good_recall": 0.9219,
+          "particles": 9474
+        }
+      }
+    },
+    {
+      "set": "10216",
+      "picker": "general",
+      "ap_raw": 0.9664,
+      "ap_dn": 0.9311,
+      "ap_raw_seeds": [
+        0.9664
+      ],
+      "ap_dn_seeds": [
+        0.9332,
+        0.929
+      ],
+      "diff": -0.0353,
+      "spread": 0.01,
+      "verdict": "worse",
+      "kept_p_raw": 0.9532,
+      "kept_p_dn": 0.9651,
+      "kept_r_raw": 0.9761,
+      "kept_r_dn": 0.9284,
+      "centre_d_raw": 0.0401,
+      "centre_d_dn": 0.0373,
+      "ap_nofilter_raw": 0.9664,
+      "ap_nofilter_dn": 0.9313,
+      "nofilter_pr_raw": [
+        0.9532,
+        0.9761
+      ],
+      "nofilter_pr_dn": [
+        0.9651,
+        0.9284
+      ],
+      "slope_dn": [
+        [
+          0.253,
+          0.592
+        ],
+        [
+          0.224,
+          0.585
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.009,
+          -0.197
+        ]
+      ],
+      "two_d": {
+        "general_raw": {
+          "good_share": 0.9927,
+          "good_recall": 0.9729,
+          "particles": 10120
+        },
+        "general_dn0": {
+          "good_share": 1.0,
+          "good_recall": 0.933,
+          "particles": 9553
+        }
+      }
+    },
+    {
+      "set": "10216",
+      "picker": "retrained",
+      "ap_raw": 0.9635,
+      "ap_dn": 0.9523,
+      "ap_raw_seeds": [
+        0.9643,
+        0.9627
+      ],
+      "ap_dn_seeds": [
+        0.9552,
+        0.9494
+      ],
+      "diff": -0.0112,
+      "spread": 0.01,
+      "verdict": "worse",
+      "kept_p_raw": 0.9315,
+      "kept_p_dn": 0.924,
+      "kept_r_raw": 0.9466,
+      "kept_r_dn": 0.9488,
+      "centre_d_raw": 0.0746,
+      "centre_d_dn": 0.0664,
+      "ap_nofilter_raw": 0.9635,
+      "ap_nofilter_dn": 0.9525,
+      "nofilter_pr_raw": [
+        0.9315,
+        0.9466
+      ],
+      "nofilter_pr_dn": [
+        0.9239,
+        0.949
+      ],
+      "slope_dn": [
+        [
+          0.303,
+          -0.017
+        ],
+        [
+          0.474,
+          0.186
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.104,
+          -0.062
+        ],
+        [
+          0.115,
+          -0.122
+        ]
+      ]
+    },
+    {
+      "set": "10216",
+      "picker": "blob_fix",
+      "ap_raw": 0.8913,
+      "ap_dn": 0.9474,
+      "ap_raw_seeds": [
+        0.8913
+      ],
+      "ap_dn_seeds": [
+        0.9474
+      ],
+      "diff": 0.0561,
+      "spread": 0.0109,
+      "verdict": "better",
+      "kept_p_raw": 0.6465,
+      "kept_p_dn": 0.9477,
+      "kept_r_raw": 0.9144,
+      "kept_r_dn": 0.9089,
+      "centre_d_raw": 0.0287,
+      "centre_d_dn": 0.0311,
+      "ap_nofilter_raw": 0.8913,
+      "ap_nofilter_dn": 0.9474,
+      "nofilter_pr_raw": [
+        0.6266,
+        0.9178
+      ],
+      "nofilter_pr_dn": [
+        0.9439,
+        0.9117
+      ],
+      "slope_dn": [
+        [
+          0.297,
+          0.276
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.027,
+          -0.244
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.648,
+          "good_recall": 0.8796,
+          "particles": 13976
+        },
+        "blob_fix": {
+          "good_share": 0.9835,
+          "good_recall": 0.9086,
+          "particles": 9478
+        }
+      }
+    },
+    {
+      "set": "10216",
+      "picker": "blob_fix_nf0",
+      "ap_raw": 0.8913,
+      "ap_dn": 0.9474,
+      "ap_raw_seeds": [
+        0.8913
+      ],
+      "ap_dn_seeds": [
+        0.9474
+      ],
+      "diff": 0.0561,
+      "spread": 0.0109,
+      "verdict": "better",
+      "kept_p_raw": 0.6465,
+      "kept_p_dn": 0.9439,
+      "kept_r_raw": 0.9144,
+      "kept_r_dn": 0.9117,
+      "centre_d_raw": 0.0287,
+      "centre_d_dn": 0.0311,
+      "ap_nofilter_raw": 0.8913,
+      "ap_nofilter_dn": 0.9474,
+      "nofilter_pr_raw": [
+        0.6266,
+        0.9178
+      ],
+      "nofilter_pr_dn": [
+        0.9439,
+        0.9117
+      ],
+      "slope_dn": [
+        [
+          0.295,
+          0.298
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.027,
+          -0.244
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.648,
+          "good_recall": 0.8796,
+          "particles": 13976
+        }
+      }
+    },
+    {
+      "set": "10216",
+      "picker": "general_fix",
+      "ap_raw": 0.9664,
+      "ap_dn": 0.9292,
+      "ap_raw_seeds": [
+        0.9664
+      ],
+      "ap_dn_seeds": [
+        0.9292
+      ],
+      "diff": -0.0372,
+      "spread": 0.01,
+      "verdict": "worse",
+      "kept_p_raw": 0.9532,
+      "kept_p_dn": 0.9652,
+      "kept_r_raw": 0.9761,
+      "kept_r_dn": 0.9239,
+      "centre_d_raw": 0.0401,
+      "centre_d_dn": 0.0374,
+      "ap_nofilter_raw": 0.9664,
+      "ap_nofilter_dn": 0.9292,
+      "nofilter_pr_raw": [
+        0.9532,
+        0.9761
+      ],
+      "nofilter_pr_dn": [
+        0.9652,
+        0.9239
+      ],
+      "slope_dn": [
+        [
+          0.223,
+          0.583
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.009,
+          -0.197
+        ]
+      ],
+      "two_d": {
+        "general_raw": {
+          "good_share": 0.9927,
+          "good_recall": 0.9729,
+          "particles": 10120
+        }
+      }
+    },
+    {
+      "set": "10345",
+      "picker": "blob",
+      "ap_raw": 0.6737,
+      "ap_dn": 0.1225,
+      "ap_raw_seeds": [
+        0.6737
+      ],
+      "ap_dn_seeds": [
+        0.1115,
+        0.1335
+      ],
+      "diff": -0.5512,
+      "spread": 0.022,
+      "verdict": "worse",
+      "kept_p_raw": 0.3115,
+      "kept_p_dn": 0.4544,
+      "kept_r_raw": 0.9335,
+      "kept_r_dn": 0.1566,
+      "centre_d_raw": 0.0684,
+      "centre_d_dn": 0.096,
+      "ap_nofilter_raw": 0.6693,
+      "ap_nofilter_dn": 0.6808,
+      "nofilter_pr_raw": [
+        0.2989,
+        0.9356
+      ],
+      "nofilter_pr_dn": [
+        0.4628,
+        0.8934
+      ],
+      "slope_dn": [
+        [
+          -0.85,
+          1.815
+        ],
+        [
+          -0.9,
+          2.158
+        ]
+      ],
+      "slope_raw": [
+        [
+          -0.386,
+          1.265
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.4325,
+          "good_recall": 0.7713,
+          "particles": 17439
+        },
+        "blob_dn0": {
+          "good_share": 0.6648,
+          "good_recall": 0.1186,
+          "particles": 2145
+        }
+      }
+    },
+    {
+      "set": "10345",
+      "picker": "general",
+      "ap_raw": 0.5834,
+      "ap_dn": 0.1441,
+      "ap_raw_seeds": [
+        0.5834
+      ],
+      "ap_dn_seeds": [
+        0.1289,
+        0.1593
+      ],
+      "diff": -0.4393,
+      "spread": 0.0304,
+      "verdict": "worse",
+      "kept_p_raw": 0.2806,
+      "kept_p_dn": 0.3765,
+      "kept_r_raw": 0.9509,
+      "kept_r_dn": 0.1997,
+      "centre_d_raw": 0.1332,
+      "centre_d_dn": 0.1451,
+      "ap_nofilter_raw": 0.5834,
+      "ap_nofilter_dn": 0.2605,
+      "nofilter_pr_raw": [
+        0.2805,
+        0.9509
+      ],
+      "nofilter_pr_dn": [
+        0.4108,
+        0.2399
+      ],
+      "slope_dn": [
+        [
+          -0.069,
+          1.258
+        ],
+        [
+          -0.032,
+          1.044
+        ]
+      ],
+      "slope_raw": [
+        [
+          -0.5,
+          1.577
+        ]
+      ],
+      "two_d": {
+        "general_raw": {
+          "good_share": 0.4128,
+          "good_recall": 0.7923,
+          "particles": 19724
+        },
+        "general_dn0": {
+          "good_share": 0.5069,
+          "good_recall": 0.1368,
+          "particles": 2914
+        }
+      }
+    },
+    {
+      "set": "10345",
+      "picker": "retrained",
+      "ap_raw": 0.19,
+      "ap_dn": 0.1353,
+      "ap_raw_seeds": [
+        0.211,
+        0.1691
+      ],
+      "ap_dn_seeds": [
+        0.1172,
+        0.1534
+      ],
+      "diff": -0.0547,
+      "spread": 0.0419,
+      "verdict": "worse",
+      "kept_p_raw": 0.0875,
+      "kept_p_dn": 0.1842,
+      "kept_r_raw": 0.0189,
+      "kept_r_dn": 0.0006,
+      "centre_d_raw": 0.2597,
+      "centre_d_dn": NaN,
+      "ap_nofilter_raw": 0.19,
+      "ap_nofilter_dn": 0.3729,
+      "nofilter_pr_raw": [
+        0.0875,
+        0.0189
+      ],
+      "nofilter_pr_dn": [
+        0.0846,
+        0.0181
+      ],
+      "slope_dn": [
+        [
+          NaN,
+          NaN
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "slope_raw": [
+        [
+          -1.202,
+          -1.214
+        ],
+        [
+          -0.059,
+          -3.079
+        ]
+      ]
+    },
+    {
+      "set": "10345",
+      "picker": "blob_fix",
+      "ap_raw": 0.6737,
+      "ap_dn": 0.6745,
+      "ap_raw_seeds": [
+        0.6737
+      ],
+      "ap_dn_seeds": [
+        0.6745
+      ],
+      "diff": 0.0008,
+      "spread": 0.022,
+      "verdict": "within",
+      "kept_p_raw": 0.3115,
+      "kept_p_dn": 0.5345,
+      "kept_r_raw": 0.9335,
+      "kept_r_dn": 0.8167,
+      "centre_d_raw": 0.0684,
+      "centre_d_dn": 0.0799,
+      "ap_nofilter_raw": 0.6693,
+      "ap_nofilter_dn": 0.6726,
+      "nofilter_pr_raw": [
+        0.2989,
+        0.9356
+      ],
+      "nofilter_pr_dn": [
+        0.4614,
+        0.8799
+      ],
+      "slope_dn": [
+        [
+          -0.624,
+          1.596
+        ]
+      ],
+      "slope_raw": [
+        [
+          -0.386,
+          1.265
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.4325,
+          "good_recall": 0.7713,
+          "particles": 17439
+        },
+        "blob_fix": {
+          "good_share": 0.7825,
+          "good_recall": 0.7634,
+          "particles": 8893
+        }
+      }
+    },
+    {
+      "set": "10345",
+      "picker": "blob_fix_nf0",
+      "ap_raw": 0.6737,
+      "ap_dn": 0.6745,
+      "ap_raw_seeds": [
+        0.6737
+      ],
+      "ap_dn_seeds": [
+        0.6745
+      ],
+      "diff": 0.0008,
+      "spread": 0.022,
+      "verdict": "within",
+      "kept_p_raw": 0.3115,
+      "kept_p_dn": 0.4625,
+      "kept_r_raw": 0.9335,
+      "kept_r_dn": 0.8794,
+      "centre_d_raw": 0.0684,
+      "centre_d_dn": 0.0825,
+      "ap_nofilter_raw": 0.6693,
+      "ap_nofilter_dn": 0.6726,
+      "nofilter_pr_raw": [
+        0.2989,
+        0.9356
+      ],
+      "nofilter_pr_dn": [
+        0.4614,
+        0.8799
+      ],
+      "slope_dn": [
+        [
+          -0.64,
+          1.515
+        ]
+      ],
+      "slope_raw": [
+        [
+          -0.386,
+          1.265
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.4325,
+          "good_recall": 0.7713,
+          "particles": 17439
+        }
+      }
+    },
+    {
+      "set": "10345",
+      "picker": "general_fix",
+      "ap_raw": 0.5834,
+      "ap_dn": 0.272,
+      "ap_raw_seeds": [
+        0.5834
+      ],
+      "ap_dn_seeds": [
+        0.272
+      ],
+      "diff": -0.3114,
+      "spread": 0.0304,
+      "verdict": "worse",
+      "kept_p_raw": 0.2806,
+      "kept_p_dn": 0.4183,
+      "kept_r_raw": 0.9509,
+      "kept_r_dn": 0.2548,
+      "centre_d_raw": 0.1332,
+      "centre_d_dn": 0.1497,
+      "ap_nofilter_raw": 0.5834,
+      "ap_nofilter_dn": 0.272,
+      "nofilter_pr_raw": [
+        0.2805,
+        0.9509
+      ],
+      "nofilter_pr_dn": [
+        0.4183,
+        0.2548
+      ],
+      "slope_dn": [
+        [
+          -0.194,
+          1.367
+        ]
+      ],
+      "slope_raw": [
+        [
+          -0.5,
+          1.577
+        ]
+      ],
+      "two_d": {
+        "general_raw": {
+          "good_share": 0.4128,
+          "good_recall": 0.7923,
+          "particles": 19724
+        }
+      }
+    },
+    {
+      "set": "10444",
+      "picker": "blob",
+      "ap_raw": 0.2851,
+      "ap_dn": 0.3005,
+      "ap_raw_seeds": [
+        0.2851
+      ],
+      "ap_dn_seeds": [
+        0.3033,
+        0.2978
+      ],
+      "diff": 0.0154,
+      "spread": 0.01,
+      "verdict": "better",
+      "kept_p_raw": 0.0991,
+      "kept_p_dn": 0.135,
+      "kept_r_raw": 0.9971,
+      "kept_r_dn": 0.9925,
+      "centre_d_raw": 0.0412,
+      "centre_d_dn": 0.0348,
+      "ap_nofilter_raw": 0.285,
+      "ap_nofilter_dn": 0.2943,
+      "nofilter_pr_raw": [
+        0.0962,
+        0.9971
+      ],
+      "nofilter_pr_dn": [
+        0.1229,
+        0.9955
+      ],
+      "slope_dn": [
+        [
+          0.107,
+          -0.075
+        ],
+        [
+          0.108,
+          -0.074
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.166,
+          -0.032
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.2408,
+          "good_recall": 0.8506,
+          "particles": 42205
+        },
+        "blob_dn0": {
+          "good_share": 0.3381,
+          "good_recall": 0.8625,
+          "particles": 30877
+        }
+      }
+    },
+    {
+      "set": "10444",
+      "picker": "general",
+      "ap_raw": 0.2979,
+      "ap_dn": 0.2316,
+      "ap_raw_seeds": [
+        0.2979
+      ],
+      "ap_dn_seeds": [
+        0.2293,
+        0.2338
+      ],
+      "diff": -0.0663,
+      "spread": 0.01,
+      "verdict": "worse",
+      "kept_p_raw": 0.1538,
+      "kept_p_dn": 0.1694,
+      "kept_r_raw": 0.999,
+      "kept_r_dn": 0.9954,
+      "centre_d_raw": 0.0494,
+      "centre_d_dn": 0.0817,
+      "ap_nofilter_raw": 0.2979,
+      "ap_nofilter_dn": 0.2317,
+      "nofilter_pr_raw": [
+        0.1538,
+        0.999
+      ],
+      "nofilter_pr_dn": [
+        0.1694,
+        0.9961
+      ],
+      "slope_dn": [
+        [
+          0.034,
+          -0.069
+        ],
+        [
+          0.043,
+          -0.081
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.083,
+          -0.203
+        ]
+      ],
+      "two_d": {
+        "general_raw": {
+          "good_share": 0.3732,
+          "good_recall": 0.851,
+          "particles": 27256
+        },
+        "general_dn0": {
+          "good_share": 0.4286,
+          "good_recall": 0.8806,
+          "particles": 24840
+        }
+      }
+    },
+    {
+      "set": "10444",
+      "picker": "retrained",
+      "ap_raw": 0.2607,
+      "ap_dn": 0.2571,
+      "ap_raw_seeds": [
+        0.2598,
+        0.2617
+      ],
+      "ap_dn_seeds": [
+        0.2581,
+        0.256
+      ],
+      "diff": -0.0037,
+      "spread": 0.01,
+      "verdict": "within",
+      "kept_p_raw": 0.218,
+      "kept_p_dn": 0.22,
+      "kept_r_raw": 0.9711,
+      "kept_r_dn": 0.9505,
+      "centre_d_raw": 0.098,
+      "centre_d_dn": 0.0975,
+      "ap_nofilter_raw": 0.2607,
+      "ap_nofilter_dn": 0.258,
+      "nofilter_pr_raw": [
+        0.218,
+        0.9711
+      ],
+      "nofilter_pr_dn": [
+        0.2199,
+        0.951
+      ],
+      "slope_dn": [
+        [
+          0.129,
+          0.25
+        ],
+        [
+          0.308,
+          0.124
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.215,
+          0.152
+        ],
+        [
+          0.309,
+          0.128
+        ]
+      ]
+    },
+    {
+      "set": "10444",
+      "picker": "blob_fix",
+      "ap_raw": 0.2851,
+      "ap_dn": 0.2917,
+      "ap_raw_seeds": [
+        0.2851
+      ],
+      "ap_dn_seeds": [
+        0.2917
+      ],
+      "diff": 0.0066,
+      "spread": 0.01,
+      "verdict": "within",
+      "kept_p_raw": 0.0991,
+      "kept_p_dn": 0.1349,
+      "kept_r_raw": 0.9971,
+      "kept_r_dn": 0.9936,
+      "centre_d_raw": 0.0412,
+      "centre_d_dn": 0.0347,
+      "ap_nofilter_raw": 0.285,
+      "ap_nofilter_dn": 0.2917,
+      "nofilter_pr_raw": [
+        0.0962,
+        0.9971
+      ],
+      "nofilter_pr_dn": [
+        0.1233,
+        0.9952
+      ],
+      "slope_dn": [
+        [
+          0.108,
+          -0.077
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.166,
+          -0.032
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.2408,
+          "good_recall": 0.8506,
+          "particles": 42205
+        },
+        "blob_fix": {
+          "good_share": 0.3569,
+          "good_recall": 0.8847,
+          "particles": 30907
+        }
+      }
+    },
+    {
+      "set": "10444",
+      "picker": "blob_fix_nf0",
+      "ap_raw": 0.2851,
+      "ap_dn": 0.2917,
+      "ap_raw_seeds": [
+        0.2851
+      ],
+      "ap_dn_seeds": [
+        0.2917
+      ],
+      "diff": 0.0066,
+      "spread": 0.01,
+      "verdict": "within",
+      "kept_p_raw": 0.0991,
+      "kept_p_dn": 0.1233,
+      "kept_r_raw": 0.9971,
+      "kept_r_dn": 0.9952,
+      "centre_d_raw": 0.0412,
+      "centre_d_dn": 0.0348,
+      "ap_nofilter_raw": 0.285,
+      "ap_nofilter_dn": 0.2917,
+      "nofilter_pr_raw": [
+        0.0962,
+        0.9971
+      ],
+      "nofilter_pr_dn": [
+        0.1233,
+        0.9952
+      ],
+      "slope_dn": [
+        [
+          0.107,
+          -0.079
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.166,
+          -0.032
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.2408,
+          "good_recall": 0.8506,
+          "particles": 42205
+        }
+      }
+    },
+    {
+      "set": "10444",
+      "picker": "general_fix",
+      "ap_raw": 0.2979,
+      "ap_dn": 0.2339,
+      "ap_raw_seeds": [
+        0.2979
+      ],
+      "ap_dn_seeds": [
+        0.2339
+      ],
+      "diff": -0.064,
+      "spread": 0.01,
+      "verdict": "worse",
+      "kept_p_raw": 0.1538,
+      "kept_p_dn": 0.1707,
+      "kept_r_raw": 0.999,
+      "kept_r_dn": 0.9964,
+      "centre_d_raw": 0.0494,
+      "centre_d_dn": 0.0815,
+      "ap_nofilter_raw": 0.2979,
+      "ap_nofilter_dn": 0.2339,
+      "nofilter_pr_raw": [
+        0.1538,
+        0.999
+      ],
+      "nofilter_pr_dn": [
+        0.1707,
+        0.9964
+      ],
+      "slope_dn": [
+        [
+          0.044,
+          -0.084
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.083,
+          -0.203
+        ]
+      ],
+      "two_d": {
+        "general_raw": {
+          "good_share": 0.3732,
+          "good_recall": 0.851,
+          "particles": 27256
+        }
+      }
+    },
+    {
+      "set": "10671",
+      "picker": "blob",
+      "ap_raw": 0.1524,
+      "ap_dn": 0.1862,
+      "ap_raw_seeds": [
+        0.1524
+      ],
+      "ap_dn_seeds": [
+        0.1863,
+        0.1861
+      ],
+      "diff": 0.0338,
+      "spread": 0.01,
+      "verdict": "better",
+      "kept_p_raw": 0.1241,
+      "kept_p_dn": 0.1288,
+      "kept_r_raw": 0.8786,
+      "kept_r_dn": 0.9515,
+      "centre_d_raw": 0.0942,
+      "centre_d_dn": 0.077,
+      "ap_nofilter_raw": 0.1523,
+      "ap_nofilter_dn": 0.1841,
+      "nofilter_pr_raw": [
+        0.124,
+        0.8786
+      ],
+      "nofilter_pr_dn": [
+        0.1281,
+        0.9529
+      ],
+      "slope_dn": [
+        [
+          0.051,
+          0.16
+        ],
+        [
+          0.085,
+          0.19
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.064,
+          0.102
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.4309,
+          "good_recall": 0.6622,
+          "particles": 44317
+        },
+        "blob_dn0": {
+          "good_share": 0.3703,
+          "good_recall": 0.6218,
+          "particles": 46332
+        }
+      }
+    },
+    {
+      "set": "10671",
+      "picker": "general",
+      "ap_raw": 0.1778,
+      "ap_dn": 0.2155,
+      "ap_raw_seeds": [
+        0.1778
+      ],
+      "ap_dn_seeds": [
+        0.2158,
+        0.2151
+      ],
+      "diff": 0.0376,
+      "spread": 0.01,
+      "verdict": "better",
+      "kept_p_raw": 0.1033,
+      "kept_p_dn": 0.1116,
+      "kept_r_raw": 0.9896,
+      "kept_r_dn": 0.979,
+      "centre_d_raw": 0.0691,
+      "centre_d_dn": 0.0806,
+      "ap_nofilter_raw": 0.1778,
+      "ap_nofilter_dn": 0.2155,
+      "nofilter_pr_raw": [
+        0.1033,
+        0.9896
+      ],
+      "nofilter_pr_dn": [
+        0.1116,
+        0.979
+      ],
+      "slope_dn": [
+        [
+          0.071,
+          -0.049
+        ],
+        [
+          0.082,
+          -0.023
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.102,
+          0.056
+        ]
+      ],
+      "two_d": {
+        "general_raw": {
+          "good_share": 0.2653,
+          "good_recall": 0.5939,
+          "particles": 59962
+        },
+        "general_dn0": {
+          "good_share": 0.3146,
+          "good_recall": 0.6178,
+          "particles": 54697
+        }
+      }
+    },
+    {
+      "set": "10671",
+      "picker": "retrained",
+      "ap_raw": 0.2143,
+      "ap_dn": 0.2693,
+      "ap_raw_seeds": [
+        0.2147,
+        0.214
+      ],
+      "ap_dn_seeds": [
+        0.2725,
+        0.2662
+      ],
+      "diff": 0.055,
+      "spread": 0.01,
+      "verdict": "better",
+      "kept_p_raw": 0.1279,
+      "kept_p_dn": 0.1504,
+      "kept_r_raw": 0.9269,
+      "kept_r_dn": 0.91,
+      "centre_d_raw": 0.0868,
+      "centre_d_dn": 0.1039,
+      "ap_nofilter_raw": 0.2143,
+      "ap_nofilter_dn": 0.2693,
+      "nofilter_pr_raw": [
+        0.1279,
+        0.9269
+      ],
+      "nofilter_pr_dn": [
+        0.1504,
+        0.91
+      ],
+      "slope_dn": [
+        [
+          -0.012,
+          0.212
+        ],
+        [
+          0.049,
+          0.176
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.099,
+          0.208
+        ],
+        [
+          0.079,
+          0.047
+        ]
+      ]
+    },
+    {
+      "set": "10671",
+      "picker": "blob_fix",
+      "ap_raw": 0.1524,
+      "ap_dn": 0.1841,
+      "ap_raw_seeds": [
+        0.1524
+      ],
+      "ap_dn_seeds": [
+        0.1841
+      ],
+      "diff": 0.0317,
+      "spread": 0.01,
+      "verdict": "better",
+      "kept_p_raw": 0.1241,
+      "kept_p_dn": 0.129,
+      "kept_r_raw": 0.8786,
+      "kept_r_dn": 0.9522,
+      "centre_d_raw": 0.0942,
+      "centre_d_dn": 0.0767,
+      "ap_nofilter_raw": 0.1523,
+      "ap_nofilter_dn": 0.1841,
+      "nofilter_pr_raw": [
+        0.124,
+        0.8786
+      ],
+      "nofilter_pr_dn": [
+        0.1286,
+        0.9537
+      ],
+      "slope_dn": [
+        [
+          0.086,
+          0.191
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.064,
+          0.102
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.4309,
+          "good_recall": 0.6622,
+          "particles": 44317
+        },
+        "blob_fix": {
+          "good_share": 0.4063,
+          "good_recall": 0.645,
+          "particles": 46186
+        }
+      }
+    },
+    {
+      "set": "10671",
+      "picker": "blob_fix_nf0",
+      "ap_raw": 0.1524,
+      "ap_dn": 0.1841,
+      "ap_raw_seeds": [
+        0.1524
+      ],
+      "ap_dn_seeds": [
+        0.1841
+      ],
+      "diff": 0.0317,
+      "spread": 0.01,
+      "verdict": "better",
+      "kept_p_raw": 0.1241,
+      "kept_p_dn": 0.1287,
+      "kept_r_raw": 0.8786,
+      "kept_r_dn": 0.9537,
+      "centre_d_raw": 0.0942,
+      "centre_d_dn": 0.0767,
+      "ap_nofilter_raw": 0.1523,
+      "ap_nofilter_dn": 0.1841,
+      "nofilter_pr_raw": [
+        0.124,
+        0.8786
+      ],
+      "nofilter_pr_dn": [
+        0.1286,
+        0.9537
+      ],
+      "slope_dn": [
+        [
+          0.086,
+          0.191
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.064,
+          0.102
+        ]
+      ],
+      "two_d": {
+        "blob_raw": {
+          "good_share": 0.4309,
+          "good_recall": 0.6622,
+          "particles": 44317
+        }
+      }
+    },
+    {
+      "set": "10671",
+      "picker": "general_fix",
+      "ap_raw": 0.1778,
+      "ap_dn": 0.2151,
+      "ap_raw_seeds": [
+        0.1778
+      ],
+      "ap_dn_seeds": [
+        0.2151
+      ],
+      "diff": 0.0373,
+      "spread": 0.01,
+      "verdict": "better",
+      "kept_p_raw": 0.1033,
+      "kept_p_dn": 0.1113,
+      "kept_r_raw": 0.9896,
+      "kept_r_dn": 0.9789,
+      "centre_d_raw": 0.0691,
+      "centre_d_dn": 0.0802,
+      "ap_nofilter_raw": 0.1778,
+      "ap_nofilter_dn": 0.2151,
+      "nofilter_pr_raw": [
+        0.1033,
+        0.9896
+      ],
+      "nofilter_pr_dn": [
+        0.1113,
+        0.9789
+      ],
+      "slope_dn": [
+        [
+          0.083,
+          -0.022
+        ]
+      ],
+      "slope_raw": [
+        [
+          0.102,
+          0.056
+        ]
+      ],
+      "two_d": {
+        "general_raw": {
+          "good_share": 0.2653,
+          "good_recall": 0.5939,
+          "particles": 59962
+        }
+      }
+    }
+  ],
+  "acceptance": {
+    "blob": {
+      "sets": 5,
+      "better": 3,
+      "worse": 2,
+      "passes": false,
+      "fails": [
+        "10028 AP -0.017 (spread 0.010)",
+        "10028 kept recall 0.994 -> 0.935",
+        "10028 2D good recall 0.972 -> 0.922",
+        "10345 AP -0.551 (spread 0.022)",
+        "10345 kept recall 0.933 -> 0.157",
+        "10345 2D good recall 0.771 -> 0.119",
+        "10671 2D good share 0.431 -> 0.370",
+        "10671 2D good recall 0.662 -> 0.622"
+      ]
+    },
+    "blob_fix": {
+      "sets": 5,
+      "better": 2,
+      "worse": 0,
+      "passes": false,
+      "fails": [
+        "10028 kept recall 0.994 -> 0.955",
+        "10028 2D good recall 0.972 -> 0.926",
+        "10345 kept recall 0.933 -> 0.817",
+        "AP better on 2 of 5 sets (< 3)"
+      ]
+    },
+    "blob_fix_nf0": {
+      "sets": 5,
+      "better": 2,
+      "worse": 0,
+      "passes": false,
+      "fails": [
+        "10028 kept recall 0.994 -> 0.959",
+        "10345 kept recall 0.933 -> 0.879",
+        "AP better on 2 of 5 sets (< 3)"
+      ]
+    },
+    "general": {
+      "sets": 5,
+      "better": 1,
+      "worse": 4,
+      "passes": false,
+      "fails": [
+        "10028 AP -0.029 (spread 0.010)",
+        "10028 kept recall 0.997 -> 0.917",
+        "10028 2D good recall 0.978 -> 0.911",
+        "10216 AP -0.035 (spread 0.010)",
+        "10216 kept recall 0.976 -> 0.928",
+        "10216 2D good recall 0.973 -> 0.933",
+        "10345 AP -0.439 (spread 0.030)",
+        "10345 kept recall 0.951 -> 0.200",
+        "10345 2D good recall 0.792 -> 0.137",
+        "10444 AP -0.066 (spread 0.010)",
+        "AP better on 1 of 5 sets (< 3)"
+      ]
+    },
+    "general_fix": {
+      "sets": 5,
+      "better": 1,
+      "worse": 4,
+      "passes": false,
+      "fails": [
+        "10028 AP -0.026 (spread 0.010)",
+        "10028 kept recall 0.997 -> 0.911",
+        "10216 AP -0.037 (spread 0.010)",
+        "10216 kept recall 0.976 -> 0.924",
+        "10345 AP -0.311 (spread 0.030)",
+        "10345 kept recall 0.951 -> 0.255",
+        "10444 AP -0.064 (spread 0.010)",
+        "AP better on 1 of 5 sets (< 3)"
+      ]
+    },
+    "retrained": {
+      "sets": 5,
+      "better": 1,
+      "worse": 2,
+      "passes": false,
+      "fails": [
+        "10216 AP -0.011 (spread 0.010)",
+        "10345 AP -0.055 (spread 0.042)",
+        "10444 kept recall 0.971 -> 0.951",
+        "AP better on 1 of 5 sets (< 3)"
+      ]
+    }
+  },
+  "rows": [
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "blob_raw",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 6960,
+        "deposited": 5354,
+        "precision_h": 0.7647,
+        "recall_h": 0.994,
+        "precision_q": 0.7626,
+        "recall_q": 0.9914
+      },
+      "centring": {
+        "pairs": 5322,
+        "dx_a": 0.0,
+        "dy_a": 0.0,
+        "dist_a": 24.78,
+        "dist_d": 0.0885,
+        "slope_x_per_1000a": 0.428,
+        "slope_y_per_1000a": 0.437
+      },
+      "ap": 0.895,
+      "ap_nofilter": 0.8932,
+      "kept_nofilter": {
+        "ours": 6986,
+        "deposited": 5354,
+        "precision_h": 0.7618,
+        "recall_h": 0.994,
+        "precision_q": 0.7598,
+        "recall_q": 0.9914
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 6960,
+        "cut": 0.4587,
+        "good_classes": 38,
+        "good_share": 0.8753,
+        "good_precision": 0.8546,
+        "good_recall": 0.9724
+      },
+      "extracted": {
+        "ours": 6960,
+        "deposited": 5354,
+        "precision_h": 0.7647,
+        "recall_h": 0.994,
+        "precision_q": 0.7626,
+        "recall_q": 0.9914
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "general_raw",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 6707,
+        "deposited": 5354,
+        "precision_h": 0.7957,
+        "recall_h": 0.9968,
+        "precision_q": 0.7942,
+        "recall_q": 0.995
+      },
+      "centring": {
+        "pairs": 5337,
+        "dx_a": -0.14,
+        "dy_a": 2.64,
+        "dist_a": 22.86,
+        "dist_d": 0.0816,
+        "slope_x_per_1000a": 0.445,
+        "slope_y_per_1000a": 0.663
+      },
+      "ap": 0.9139,
+      "ap_nofilter": 0.9139,
+      "kept_nofilter": {
+        "ours": 6707,
+        "deposited": 5354,
+        "precision_h": 0.7957,
+        "recall_h": 0.9968,
+        "precision_q": 0.7942,
+        "recall_q": 0.995
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 6707,
+        "cut": 0.4587,
+        "good_classes": 43,
+        "good_share": 0.9241,
+        "good_precision": 0.8448,
+        "good_recall": 0.978
+      },
+      "extracted": {
+        "ours": 6707,
+        "deposited": 5354,
+        "precision_h": 0.7957,
+        "recall_h": 0.9968,
+        "precision_q": 0.7942,
+        "recall_q": 0.995
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "retrained_raw_s0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 5880,
+        "deposited": 5354,
+        "precision_h": 0.8439,
+        "recall_h": 0.9268,
+        "precision_q": 0.841,
+        "recall_q": 0.9236
+      },
+      "centring": {
+        "pairs": 4962,
+        "dx_a": 0.86,
+        "dy_a": 3.13,
+        "dist_a": 27.51,
+        "dist_d": 0.0982,
+        "slope_x_per_1000a": 0.472,
+        "slope_y_per_1000a": 0.766
+      },
+      "ap": 0.8956,
+      "ap_nofilter": 0.8956,
+      "kept_nofilter": {
+        "ours": 5880,
+        "deposited": 5354,
+        "precision_h": 0.8439,
+        "recall_h": 0.9268,
+        "precision_q": 0.841,
+        "recall_q": 0.9236
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "retrained_raw_s1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 5929,
+        "deposited": 5354,
+        "precision_h": 0.8426,
+        "recall_h": 0.9331,
+        "precision_q": 0.8386,
+        "recall_q": 0.9287
+      },
+      "centring": {
+        "pairs": 4996,
+        "dx_a": -1.39,
+        "dy_a": -4.38,
+        "dist_a": 26.91,
+        "dist_d": 0.0961,
+        "slope_x_per_1000a": 0.642,
+        "slope_y_per_1000a": 0.664
+      },
+      "ap": 0.8976,
+      "ap_nofilter": 0.8976,
+      "kept_nofilter": {
+        "ours": 5929,
+        "deposited": 5354,
+        "precision_h": 0.8426,
+        "recall_h": 0.9331,
+        "precision_q": 0.8386,
+        "recall_q": 0.9287
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "blob_dn0",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 6105,
+        "deposited": 5354,
+        "precision_h": 0.8226,
+        "recall_h": 0.938,
+        "precision_q": 0.8182,
+        "recall_q": 0.9329
+      },
+      "centring": {
+        "pairs": 5022,
+        "dx_a": -0.22,
+        "dy_a": -0.17,
+        "dist_a": 25.86,
+        "dist_d": 0.0924,
+        "slope_x_per_1000a": 0.577,
+        "slope_y_per_1000a": 0.785
+      },
+      "ap": 0.8786,
+      "ap_nofilter": 0.8854,
+      "kept_nofilter": {
+        "ours": 6300,
+        "deposited": 5354,
+        "precision_h": 0.8167,
+        "recall_h": 0.961,
+        "precision_q": 0.8124,
+        "recall_q": 0.9559
+      },
+      "two_d": {
+        "classes": 47,
+        "particles": 6105,
+        "cut": 0.4587,
+        "good_classes": 41,
+        "good_share": 0.9356,
+        "good_precision": 0.8647,
+        "good_recall": 0.9225
+      },
+      "extracted": {
+        "ours": 6105,
+        "deposited": 5354,
+        "precision_h": 0.8226,
+        "recall_h": 0.938,
+        "precision_q": 0.8182,
+        "recall_q": 0.9329
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "general_dn0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 5863,
+        "deposited": 5354,
+        "precision_h": 0.8429,
+        "recall_h": 0.923,
+        "precision_q": 0.8388,
+        "recall_q": 0.9186
+      },
+      "centring": {
+        "pairs": 4942,
+        "dx_a": -6.3,
+        "dy_a": -0.24,
+        "dist_a": 24.22,
+        "dist_d": 0.0865,
+        "slope_x_per_1000a": 0.424,
+        "slope_y_per_1000a": 0.568
+      },
+      "ap": 0.8812,
+      "ap_nofilter": 0.8814,
+      "kept_nofilter": {
+        "ours": 5867,
+        "deposited": 5354,
+        "precision_h": 0.8425,
+        "recall_h": 0.9232,
+        "precision_q": 0.8384,
+        "recall_q": 0.9188
+      },
+      "two_d": {
+        "classes": 45,
+        "particles": 5863,
+        "cut": 0.4587,
+        "good_classes": 41,
+        "good_share": 0.9565,
+        "good_precision": 0.8702,
+        "good_recall": 0.9115
+      },
+      "extracted": {
+        "ours": 5863,
+        "deposited": 5354,
+        "precision_h": 0.8429,
+        "recall_h": 0.923,
+        "precision_q": 0.8388,
+        "recall_q": 0.9186
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "retrained_dn0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 5819,
+        "deposited": 5354,
+        "precision_h": 0.8498,
+        "recall_h": 0.9236,
+        "precision_q": 0.8445,
+        "recall_q": 0.9178
+      },
+      "centring": {
+        "pairs": 4945,
+        "dx_a": 4.0,
+        "dy_a": -1.7,
+        "dist_a": 27.94,
+        "dist_d": 0.0998,
+        "slope_x_per_1000a": 0.48,
+        "slope_y_per_1000a": 0.628
+      },
+      "ap": 0.9064,
+      "ap_nofilter": 0.9065,
+      "kept_nofilter": {
+        "ours": 5824,
+        "deposited": 5354,
+        "precision_h": 0.8491,
+        "recall_h": 0.9236,
+        "precision_q": 0.8438,
+        "recall_q": 0.9178
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "blob_dn1",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 6066,
+        "deposited": 5354,
+        "precision_h": 0.8233,
+        "recall_h": 0.9328,
+        "precision_q": 0.8177,
+        "recall_q": 0.9264
+      },
+      "centring": {
+        "pairs": 4994,
+        "dx_a": -1.05,
+        "dy_a": -0.09,
+        "dist_a": 26.2,
+        "dist_d": 0.0936,
+        "slope_x_per_1000a": 0.613,
+        "slope_y_per_1000a": 0.795
+      },
+      "ap": 0.8765,
+      "ap_nofilter": 0.8849,
+      "kept_nofilter": {
+        "ours": 6290,
+        "deposited": 5354,
+        "precision_h": 0.8162,
+        "recall_h": 0.9589,
+        "precision_q": 0.8107,
+        "recall_q": 0.9524
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "general_dn1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 5766,
+        "deposited": 5354,
+        "precision_h": 0.846,
+        "recall_h": 0.9111,
+        "precision_q": 0.841,
+        "recall_q": 0.9057
+      },
+      "centring": {
+        "pairs": 4878,
+        "dx_a": -6.67,
+        "dy_a": -1.28,
+        "dist_a": 24.24,
+        "dist_d": 0.0866,
+        "slope_x_per_1000a": 0.422,
+        "slope_y_per_1000a": 0.55
+      },
+      "ap": 0.8876,
+      "ap_nofilter": 0.8878,
+      "kept_nofilter": {
+        "ours": 5769,
+        "deposited": 5354,
+        "precision_h": 0.8456,
+        "recall_h": 0.9111,
+        "precision_q": 0.8405,
+        "recall_q": 0.9057
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "retrained_dn1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 5613,
+        "deposited": 5354,
+        "precision_h": 0.8607,
+        "recall_h": 0.9023,
+        "precision_q": 0.8557,
+        "recall_q": 0.8971
+      },
+      "centring": {
+        "pairs": 4831,
+        "dx_a": -0.84,
+        "dy_a": -2.4,
+        "dist_a": 29.61,
+        "dist_d": 0.1058,
+        "slope_x_per_1000a": 0.465,
+        "slope_y_per_1000a": 0.152
+      },
+      "ap": 0.903,
+      "ap_nofilter": 0.903,
+      "kept_nofilter": {
+        "ours": 5617,
+        "deposited": 5354,
+        "precision_h": 0.8601,
+        "recall_h": 0.9023,
+        "precision_q": 0.8551,
+        "recall_q": 0.8971
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "blob_fix",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 6231,
+        "deposited": 5354,
+        "precision_h": 0.8209,
+        "recall_h": 0.9554,
+        "precision_q": 0.8154,
+        "recall_q": 0.949
+      },
+      "centring": {
+        "pairs": 5115,
+        "dx_a": -1.05,
+        "dy_a": -0.15,
+        "dist_a": 26.26,
+        "dist_d": 0.0938,
+        "slope_x_per_1000a": 0.64,
+        "slope_y_per_1000a": 0.838
+      },
+      "ap": 0.8865,
+      "ap_nofilter": 0.8849,
+      "kept_nofilter": {
+        "ours": 6290,
+        "deposited": 5354,
+        "precision_h": 0.8162,
+        "recall_h": 0.9589,
+        "precision_q": 0.8107,
+        "recall_q": 0.9524
+      },
+      "two_d": {
+        "classes": 48,
+        "particles": 6231,
+        "cut": 0.4587,
+        "good_classes": 40,
+        "good_share": 0.9072,
+        "good_precision": 0.8774,
+        "good_recall": 0.9264
+      },
+      "extracted": {
+        "ours": 6231,
+        "deposited": 5354,
+        "precision_h": 0.8209,
+        "recall_h": 0.9554,
+        "precision_q": 0.8154,
+        "recall_q": 0.949
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "blob_fix_nf0",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 6288,
+        "deposited": 5354,
+        "precision_h": 0.8165,
+        "recall_h": 0.9589,
+        "precision_q": 0.8109,
+        "recall_q": 0.9524
+      },
+      "centring": {
+        "pairs": 5134,
+        "dx_a": -1.03,
+        "dy_a": -0.21,
+        "dist_a": 26.27,
+        "dist_d": 0.0938,
+        "slope_x_per_1000a": 0.688,
+        "slope_y_per_1000a": 0.793
+      },
+      "ap": 0.8865,
+      "ap_nofilter": 0.8849,
+      "kept_nofilter": {
+        "ours": 6290,
+        "deposited": 5354,
+        "precision_h": 0.8162,
+        "recall_h": 0.9589,
+        "precision_q": 0.8107,
+        "recall_q": 0.9524
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10028",
+      "arm": "general_fix",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5354,
+      "trained_excluded": 50,
+      "diameter_a": 280.0,
+      "kept": {
+        "ours": 5769,
+        "deposited": 5354,
+        "precision_h": 0.8456,
+        "recall_h": 0.9111,
+        "precision_q": 0.8405,
+        "recall_q": 0.9057
+      },
+      "centring": {
+        "pairs": 4878,
+        "dx_a": -6.67,
+        "dy_a": -1.28,
+        "dist_a": 24.24,
+        "dist_d": 0.0866,
+        "slope_x_per_1000a": 0.422,
+        "slope_y_per_1000a": 0.55
+      },
+      "ap": 0.8878,
+      "ap_nofilter": 0.8878,
+      "kept_nofilter": {
+        "ours": 5769,
+        "deposited": 5354,
+        "precision_h": 0.8456,
+        "recall_h": 0.9111,
+        "precision_q": 0.8405,
+        "recall_q": 0.9057
+      }
+    },
+    {
+      "kind": "denoise",
+      "set": "10028",
+      "seed": "s0",
+      "summary": {
+        "denoised": 100,
+        "gain_db": 8.41,
+        "training": {
+          "items": 48,
+          "held_out": 2,
+          "steps": 20000,
+          "seconds": 268.1
+        }
+      }
+    },
+    {
+      "kind": "denoise",
+      "set": "10028",
+      "seed": "s1",
+      "summary": {
+        "denoised": 100,
+        "gain_db": 8.41,
+        "training": {
+          "items": 48,
+          "held_out": 2,
+          "steps": 20000,
+          "seconds": 267.7
+        }
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "blob_raw",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 13976,
+        "deposited": 9882,
+        "precision_h": 0.6465,
+        "recall_h": 0.9144,
+        "precision_q": 0.6241,
+        "recall_q": 0.8827
+      },
+      "centring": {
+        "pairs": 9036,
+        "dx_a": 0.0,
+        "dy_a": 0.0,
+        "dist_a": 3.73,
+        "dist_d": 0.0287,
+        "slope_x_per_1000a": 0.027,
+        "slope_y_per_1000a": -0.244
+      },
+      "ap": 0.8913,
+      "ap_nofilter": 0.8913,
+      "kept_nofilter": {
+        "ours": 14476,
+        "deposited": 9882,
+        "precision_h": 0.6266,
+        "recall_h": 0.9178,
+        "precision_q": 0.6047,
+        "recall_q": 0.8858
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 13976,
+        "cut": 0.4844,
+        "good_classes": 29,
+        "good_share": 0.648,
+        "good_precision": 0.9598,
+        "good_recall": 0.8796
+      },
+      "extracted": {
+        "ours": 13976,
+        "deposited": 9882,
+        "precision_h": 0.6465,
+        "recall_h": 0.9144,
+        "precision_q": 0.6241,
+        "recall_q": 0.8827
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "general_raw",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 10120,
+        "deposited": 9882,
+        "precision_h": 0.9532,
+        "recall_h": 0.9761,
+        "precision_q": 0.9481,
+        "recall_q": 0.971
+      },
+      "centring": {
+        "pairs": 9646,
+        "dx_a": 1.93,
+        "dy_a": 0.65,
+        "dist_a": 5.21,
+        "dist_d": 0.0401,
+        "slope_x_per_1000a": 0.009,
+        "slope_y_per_1000a": -0.197
+      },
+      "ap": 0.9664,
+      "ap_nofilter": 0.9664,
+      "kept_nofilter": {
+        "ours": 10120,
+        "deposited": 9882,
+        "precision_h": 0.9532,
+        "recall_h": 0.9761,
+        "precision_q": 0.9481,
+        "recall_q": 0.971
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 10120,
+        "cut": 0.4844,
+        "good_classes": 49,
+        "good_share": 0.9927,
+        "good_precision": 0.957,
+        "good_recall": 0.9729
+      },
+      "extracted": {
+        "ours": 10120,
+        "deposited": 9882,
+        "precision_h": 0.9532,
+        "recall_h": 0.9761,
+        "precision_q": 0.9481,
+        "recall_q": 0.971
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "retrained_raw_s0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 10185,
+        "deposited": 9882,
+        "precision_h": 0.9288,
+        "recall_h": 0.9573,
+        "precision_q": 0.9282,
+        "recall_q": 0.9567
+      },
+      "centring": {
+        "pairs": 9460,
+        "dx_a": -0.44,
+        "dy_a": -1.64,
+        "dist_a": 9.29,
+        "dist_d": 0.0715,
+        "slope_x_per_1000a": 0.104,
+        "slope_y_per_1000a": -0.062
+      },
+      "ap": 0.9643,
+      "ap_nofilter": 0.9643,
+      "kept_nofilter": {
+        "ours": 10185,
+        "deposited": 9882,
+        "precision_h": 0.9288,
+        "recall_h": 0.9573,
+        "precision_q": 0.9282,
+        "recall_q": 0.9567
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "retrained_raw_s1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 9899,
+        "deposited": 9882,
+        "precision_h": 0.9343,
+        "recall_h": 0.9359,
+        "precision_q": 0.9339,
+        "recall_q": 0.9355
+      },
+      "centring": {
+        "pairs": 9249,
+        "dx_a": 2.7,
+        "dy_a": 1.63,
+        "dist_a": 10.11,
+        "dist_d": 0.0778,
+        "slope_x_per_1000a": 0.115,
+        "slope_y_per_1000a": -0.122
+      },
+      "ap": 0.9627,
+      "ap_nofilter": 0.9627,
+      "kept_nofilter": {
+        "ours": 9899,
+        "deposited": 9882,
+        "precision_h": 0.9343,
+        "recall_h": 0.9359,
+        "precision_q": 0.9339,
+        "recall_q": 0.9355
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "blob_dn0",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 9474,
+        "deposited": 9882,
+        "precision_h": 0.9616,
+        "recall_h": 0.9219,
+        "precision_q": 0.9605,
+        "recall_q": 0.9209
+      },
+      "centring": {
+        "pairs": 9110,
+        "dx_a": -0.0,
+        "dy_a": 0.01,
+        "dist_a": 5.92,
+        "dist_d": 0.0455,
+        "slope_x_per_1000a": 0.48,
+        "slope_y_per_1000a": 0.613
+      },
+      "ap": 0.9576,
+      "ap_nofilter": 0.958,
+      "kept_nofilter": {
+        "ours": 9517,
+        "deposited": 9882,
+        "precision_h": 0.9605,
+        "recall_h": 0.925,
+        "precision_q": 0.9592,
+        "recall_q": 0.9238
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 9474,
+        "cut": 0.4844,
+        "good_classes": 50,
+        "good_share": 1.0,
+        "good_precision": 0.9616,
+        "good_recall": 0.9219
+      },
+      "extracted": {
+        "ours": 9474,
+        "deposited": 9882,
+        "precision_h": 0.9616,
+        "recall_h": 0.9219,
+        "precision_q": 0.9605,
+        "recall_q": 0.9209
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "general_dn0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 9553,
+        "deposited": 9882,
+        "precision_h": 0.9651,
+        "recall_h": 0.933,
+        "precision_q": 0.9645,
+        "recall_q": 0.9324
+      },
+      "centring": {
+        "pairs": 9220,
+        "dx_a": 0.5,
+        "dy_a": -1.39,
+        "dist_a": 4.82,
+        "dist_d": 0.0371,
+        "slope_x_per_1000a": 0.253,
+        "slope_y_per_1000a": 0.592
+      },
+      "ap": 0.9332,
+      "ap_nofilter": 0.9333,
+      "kept_nofilter": {
+        "ours": 9553,
+        "deposited": 9882,
+        "precision_h": 0.9651,
+        "recall_h": 0.933,
+        "precision_q": 0.9645,
+        "recall_q": 0.9324
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 9553,
+        "cut": 0.4844,
+        "good_classes": 50,
+        "good_share": 1.0,
+        "good_precision": 0.9651,
+        "good_recall": 0.933
+      },
+      "extracted": {
+        "ours": 9553,
+        "deposited": 9882,
+        "precision_h": 0.9651,
+        "recall_h": 0.933,
+        "precision_q": 0.9645,
+        "recall_q": 0.9324
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "retrained_dn0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 10142,
+        "deposited": 9882,
+        "precision_h": 0.9286,
+        "recall_h": 0.953,
+        "precision_q": 0.9276,
+        "recall_q": 0.952
+      },
+      "centring": {
+        "pairs": 9418,
+        "dx_a": -1.64,
+        "dy_a": -1.81,
+        "dist_a": 8.07,
+        "dist_d": 0.0621,
+        "slope_x_per_1000a": 0.303,
+        "slope_y_per_1000a": -0.017
+      },
+      "ap": 0.9552,
+      "ap_nofilter": 0.9553,
+      "kept_nofilter": {
+        "ours": 10143,
+        "deposited": 9882,
+        "precision_h": 0.9285,
+        "recall_h": 0.953,
+        "precision_q": 0.9275,
+        "recall_q": 0.952
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "blob_dn1",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 9467,
+        "deposited": 9882,
+        "precision_h": 0.9478,
+        "recall_h": 0.908,
+        "precision_q": 0.9471,
+        "recall_q": 0.9073
+      },
+      "centring": {
+        "pairs": 8973,
+        "dx_a": 0.17,
+        "dy_a": -0.16,
+        "dist_a": 4.04,
+        "dist_d": 0.031,
+        "slope_x_per_1000a": 0.3,
+        "slope_y_per_1000a": 0.281
+      },
+      "ap": 0.9467,
+      "ap_nofilter": 0.9474,
+      "kept_nofilter": {
+        "ours": 9544,
+        "deposited": 9882,
+        "precision_h": 0.9439,
+        "recall_h": 0.9117,
+        "precision_q": 0.9431,
+        "recall_q": 0.9108
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "general_dn1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 9458,
+        "deposited": 9882,
+        "precision_h": 0.9652,
+        "recall_h": 0.9238,
+        "precision_q": 0.9646,
+        "recall_q": 0.9232
+      },
+      "centring": {
+        "pairs": 9129,
+        "dx_a": 0.55,
+        "dy_a": -1.45,
+        "dist_a": 4.87,
+        "dist_d": 0.0374,
+        "slope_x_per_1000a": 0.224,
+        "slope_y_per_1000a": 0.585
+      },
+      "ap": 0.929,
+      "ap_nofilter": 0.9292,
+      "kept_nofilter": {
+        "ours": 9459,
+        "deposited": 9882,
+        "precision_h": 0.9652,
+        "recall_h": 0.9239,
+        "precision_q": 0.9646,
+        "recall_q": 0.9233
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "retrained_dn1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 10156,
+        "deposited": 9882,
+        "precision_h": 0.9193,
+        "recall_h": 0.9447,
+        "precision_q": 0.9188,
+        "recall_q": 0.9442
+      },
+      "centring": {
+        "pairs": 9336,
+        "dx_a": -0.48,
+        "dy_a": -0.95,
+        "dist_a": 9.19,
+        "dist_d": 0.0707,
+        "slope_x_per_1000a": 0.474,
+        "slope_y_per_1000a": 0.186
+      },
+      "ap": 0.9494,
+      "ap_nofilter": 0.9497,
+      "kept_nofilter": {
+        "ours": 10159,
+        "deposited": 9882,
+        "precision_h": 0.9192,
+        "recall_h": 0.945,
+        "precision_q": 0.9186,
+        "recall_q": 0.9443
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "blob_fix",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 9478,
+        "deposited": 9882,
+        "precision_h": 0.9477,
+        "recall_h": 0.9089,
+        "precision_q": 0.9469,
+        "recall_q": 0.9082
+      },
+      "centring": {
+        "pairs": 8982,
+        "dx_a": 0.17,
+        "dy_a": -0.16,
+        "dist_a": 4.04,
+        "dist_d": 0.0311,
+        "slope_x_per_1000a": 0.297,
+        "slope_y_per_1000a": 0.276
+      },
+      "ap": 0.9474,
+      "ap_nofilter": 0.9474,
+      "kept_nofilter": {
+        "ours": 9544,
+        "deposited": 9882,
+        "precision_h": 0.9439,
+        "recall_h": 0.9117,
+        "precision_q": 0.9431,
+        "recall_q": 0.9108
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 9478,
+        "cut": 0.4844,
+        "good_classes": 49,
+        "good_share": 0.9835,
+        "good_precision": 0.9632,
+        "good_recall": 0.9086
+      },
+      "extracted": {
+        "ours": 9478,
+        "deposited": 9882,
+        "precision_h": 0.9477,
+        "recall_h": 0.9089,
+        "precision_q": 0.9469,
+        "recall_q": 0.9082
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "blob_fix_nf0",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 9544,
+        "deposited": 9882,
+        "precision_h": 0.9439,
+        "recall_h": 0.9117,
+        "precision_q": 0.9431,
+        "recall_q": 0.9108
+      },
+      "centring": {
+        "pairs": 9009,
+        "dx_a": 0.17,
+        "dy_a": -0.16,
+        "dist_a": 4.04,
+        "dist_d": 0.0311,
+        "slope_x_per_1000a": 0.295,
+        "slope_y_per_1000a": 0.298
+      },
+      "ap": 0.9474,
+      "ap_nofilter": 0.9474,
+      "kept_nofilter": {
+        "ours": 9544,
+        "deposited": 9882,
+        "precision_h": 0.9439,
+        "recall_h": 0.9117,
+        "precision_q": 0.9431,
+        "recall_q": 0.9108
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10216",
+      "arm": "general_fix",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 9882,
+      "trained_excluded": 50,
+      "diameter_a": 130.0,
+      "kept": {
+        "ours": 9459,
+        "deposited": 9882,
+        "precision_h": 0.9652,
+        "recall_h": 0.9239,
+        "precision_q": 0.9646,
+        "recall_q": 0.9233
+      },
+      "centring": {
+        "pairs": 9130,
+        "dx_a": 0.55,
+        "dy_a": -1.45,
+        "dist_a": 4.87,
+        "dist_d": 0.0374,
+        "slope_x_per_1000a": 0.223,
+        "slope_y_per_1000a": 0.583
+      },
+      "ap": 0.9292,
+      "ap_nofilter": 0.9292,
+      "kept_nofilter": {
+        "ours": 9459,
+        "deposited": 9882,
+        "precision_h": 0.9652,
+        "recall_h": 0.9239,
+        "precision_q": 0.9646,
+        "recall_q": 0.9233
+      }
+    },
+    {
+      "kind": "denoise",
+      "set": "10216",
+      "seed": "s0",
+      "summary": {
+        "denoised": 100,
+        "gain_db": 10.49,
+        "training": {
+          "items": 48,
+          "held_out": 2,
+          "steps": 18322,
+          "seconds": 244.8
+        }
+      }
+    },
+    {
+      "kind": "denoise",
+      "set": "10216",
+      "seed": "s1",
+      "summary": {
+        "denoised": 100,
+        "gain_db": 10.49,
+        "training": {
+          "items": 48,
+          "held_out": 2,
+          "steps": 18878,
+          "seconds": 253.0
+        }
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "blob_raw",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 17439,
+        "deposited": 5820,
+        "precision_h": 0.3115,
+        "recall_h": 0.9335,
+        "precision_q": 0.2978,
+        "recall_q": 0.8924
+      },
+      "centring": {
+        "pairs": 5433,
+        "dx_a": 0.18,
+        "dy_a": 0.23,
+        "dist_a": 10.26,
+        "dist_d": 0.0684,
+        "slope_x_per_1000a": -0.386,
+        "slope_y_per_1000a": 1.265
+      },
+      "ap": 0.6737,
+      "ap_nofilter": 0.6693,
+      "kept_nofilter": {
+        "ours": 18214,
+        "deposited": 5820,
+        "precision_h": 0.2989,
+        "recall_h": 0.9356,
+        "precision_q": 0.2858,
+        "recall_q": 0.8943
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 17439,
+        "cut": 0.3533,
+        "good_classes": 20,
+        "good_share": 0.4325,
+        "good_precision": 0.5952,
+        "good_recall": 0.7713
+      },
+      "extracted": {
+        "ours": 17439,
+        "deposited": 5820,
+        "precision_h": 0.3115,
+        "recall_h": 0.9335,
+        "precision_q": 0.2978,
+        "recall_q": 0.8924
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "general_raw",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 19724,
+        "deposited": 5820,
+        "precision_h": 0.2806,
+        "recall_h": 0.9509,
+        "precision_q": 0.2315,
+        "recall_q": 0.7847
+      },
+      "centring": {
+        "pairs": 5534,
+        "dx_a": -2.01,
+        "dy_a": 0.35,
+        "dist_a": 19.98,
+        "dist_d": 0.1332,
+        "slope_x_per_1000a": -0.5,
+        "slope_y_per_1000a": 1.577
+      },
+      "ap": 0.5834,
+      "ap_nofilter": 0.5834,
+      "kept_nofilter": {
+        "ours": 19726,
+        "deposited": 5820,
+        "precision_h": 0.2805,
+        "recall_h": 0.9509,
+        "precision_q": 0.2315,
+        "recall_q": 0.7847
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 19724,
+        "cut": 0.3533,
+        "good_classes": 21,
+        "good_share": 0.4128,
+        "good_precision": 0.5663,
+        "good_recall": 0.7923
+      },
+      "extracted": {
+        "ours": 19724,
+        "deposited": 5820,
+        "precision_h": 0.2806,
+        "recall_h": 0.9509,
+        "precision_q": 0.2315,
+        "recall_q": 0.7847
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "retrained_raw_s0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 1278,
+        "deposited": 5820,
+        "precision_h": 0.1025,
+        "recall_h": 0.0225,
+        "precision_q": 0.0493,
+        "recall_q": 0.0108
+      },
+      "centring": {
+        "pairs": 131,
+        "dx_a": 1.13,
+        "dy_a": 0.13,
+        "dist_a": 38.38,
+        "dist_d": 0.2558,
+        "slope_x_per_1000a": -1.202,
+        "slope_y_per_1000a": -1.214
+      },
+      "ap": 0.211,
+      "ap_nofilter": 0.211,
+      "kept_nofilter": {
+        "ours": 1278,
+        "deposited": 5820,
+        "precision_h": 0.1025,
+        "recall_h": 0.0225,
+        "precision_q": 0.0493,
+        "recall_q": 0.0108
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "retrained_raw_s1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 1228,
+        "deposited": 5820,
+        "precision_h": 0.0725,
+        "recall_h": 0.0153,
+        "precision_q": 0.0358,
+        "recall_q": 0.0076
+      },
+      "centring": {
+        "pairs": 89,
+        "dx_a": -6.91,
+        "dy_a": 0.49,
+        "dist_a": 39.52,
+        "dist_d": 0.2635,
+        "slope_x_per_1000a": -0.059,
+        "slope_y_per_1000a": -3.079
+      },
+      "ap": 0.1691,
+      "ap_nofilter": 0.1691,
+      "kept_nofilter": {
+        "ours": 1228,
+        "deposited": 5820,
+        "precision_h": 0.0725,
+        "recall_h": 0.0153,
+        "precision_q": 0.0358,
+        "recall_q": 0.0076
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "blob_dn0",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 2145,
+        "deposited": 5820,
+        "precision_h": 0.421,
+        "recall_h": 0.1552,
+        "precision_q": 0.3786,
+        "recall_q": 0.1395
+      },
+      "centring": {
+        "pairs": 903,
+        "dx_a": 1.16,
+        "dy_a": 0.69,
+        "dist_a": 13.75,
+        "dist_d": 0.0917,
+        "slope_x_per_1000a": -0.85,
+        "slope_y_per_1000a": 1.815
+      },
+      "ap": 0.1115,
+      "ap_nofilter": 0.689,
+      "kept_nofilter": {
+        "ours": 11369,
+        "deposited": 5820,
+        "precision_h": 0.4642,
+        "recall_h": 0.9069,
+        "precision_q": 0.4268,
+        "recall_q": 0.8337
+      },
+      "two_d": {
+        "classes": 13,
+        "particles": 2145,
+        "cut": 0.3533,
+        "good_classes": 9,
+        "good_share": 0.6648,
+        "good_precision": 0.4839,
+        "good_recall": 0.1186
+      },
+      "extracted": {
+        "ours": 2145,
+        "deposited": 5820,
+        "precision_h": 0.421,
+        "recall_h": 0.1552,
+        "precision_q": 0.3786,
+        "recall_q": 0.1395
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "general_dn0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 2914,
+        "deposited": 5820,
+        "precision_h": 0.3648,
+        "recall_h": 0.1826,
+        "precision_q": 0.302,
+        "recall_q": 0.1512
+      },
+      "centring": {
+        "pairs": 1063,
+        "dx_a": -6.36,
+        "dy_a": -1.36,
+        "dist_a": 21.35,
+        "dist_d": 0.1424,
+        "slope_x_per_1000a": -0.069,
+        "slope_y_per_1000a": 1.258
+      },
+      "ap": 0.1289,
+      "ap_nofilter": 0.2489,
+      "kept_nofilter": {
+        "ours": 3249,
+        "deposited": 5820,
+        "precision_h": 0.4032,
+        "recall_h": 0.2251,
+        "precision_q": 0.3324,
+        "recall_q": 0.1856
+      },
+      "two_d": {
+        "classes": 20,
+        "particles": 2914,
+        "cut": 0.3533,
+        "good_classes": 9,
+        "good_share": 0.5069,
+        "good_precision": 0.5389,
+        "good_recall": 0.1368
+      },
+      "extracted": {
+        "ours": 2914,
+        "deposited": 5820,
+        "precision_h": 0.3648,
+        "recall_h": 0.1826,
+        "precision_q": 0.302,
+        "recall_q": 0.1512
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "retrained_dn0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 19,
+        "deposited": 5820,
+        "precision_h": 0.3684,
+        "recall_h": 0.0012,
+        "precision_q": 0.2105,
+        "recall_q": 0.0007
+      },
+      "centring": {
+        "pairs": 7,
+        "dx_a": -15.35,
+        "dy_a": -4.83,
+        "dist_a": 20.31,
+        "dist_d": 0.1354,
+        "slope_x_per_1000a": NaN,
+        "slope_y_per_1000a": NaN
+      },
+      "ap": 0.1172,
+      "ap_nofilter": 0.3603,
+      "kept_nofilter": {
+        "ours": 1258,
+        "deposited": 5820,
+        "precision_h": 0.1065,
+        "recall_h": 0.023,
+        "precision_q": 0.0541,
+        "recall_q": 0.0117
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "blob_dn1",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 1884,
+        "deposited": 5820,
+        "precision_h": 0.4878,
+        "recall_h": 0.1579,
+        "precision_q": 0.4257,
+        "recall_q": 0.1378
+      },
+      "centring": {
+        "pairs": 919,
+        "dx_a": -0.07,
+        "dy_a": 1.08,
+        "dist_a": 15.06,
+        "dist_d": 0.1004,
+        "slope_x_per_1000a": -0.9,
+        "slope_y_per_1000a": 2.158
+      },
+      "ap": 0.1335,
+      "ap_nofilter": 0.6726,
+      "kept_nofilter": {
+        "ours": 11099,
+        "deposited": 5820,
+        "precision_h": 0.4614,
+        "recall_h": 0.8799,
+        "precision_q": 0.4192,
+        "recall_q": 0.7995
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "general_dn1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 3250,
+        "deposited": 5820,
+        "precision_h": 0.3883,
+        "recall_h": 0.2168,
+        "precision_q": 0.3182,
+        "recall_q": 0.1777
+      },
+      "centring": {
+        "pairs": 1262,
+        "dx_a": -5.99,
+        "dy_a": -1.18,
+        "dist_a": 22.16,
+        "dist_d": 0.1478,
+        "slope_x_per_1000a": -0.032,
+        "slope_y_per_1000a": 1.044
+      },
+      "ap": 0.1593,
+      "ap_nofilter": 0.272,
+      "kept_nofilter": {
+        "ours": 3545,
+        "deposited": 5820,
+        "precision_h": 0.4183,
+        "recall_h": 0.2548,
+        "precision_q": 0.3405,
+        "recall_q": 0.2074
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "retrained_dn1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 2,
+        "deposited": 5820,
+        "precision_h": 0.0,
+        "recall_h": 0.0,
+        "precision_q": 0.0,
+        "recall_q": 0.0
+      },
+      "centring": {
+        "pairs": 0
+      },
+      "ap": 0.1534,
+      "ap_nofilter": 0.3854,
+      "kept_nofilter": {
+        "ours": 1214,
+        "deposited": 5820,
+        "precision_h": 0.0626,
+        "recall_h": 0.0131,
+        "precision_q": 0.0173,
+        "recall_q": 0.0036
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "blob_fix",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 8893,
+        "deposited": 5820,
+        "precision_h": 0.5345,
+        "recall_h": 0.8167,
+        "precision_q": 0.4904,
+        "recall_q": 0.7493
+      },
+      "centring": {
+        "pairs": 4753,
+        "dx_a": 0.02,
+        "dy_a": 0.55,
+        "dist_a": 11.99,
+        "dist_d": 0.0799,
+        "slope_x_per_1000a": -0.624,
+        "slope_y_per_1000a": 1.596
+      },
+      "ap": 0.6745,
+      "ap_nofilter": 0.6726,
+      "kept_nofilter": {
+        "ours": 11099,
+        "deposited": 5820,
+        "precision_h": 0.4614,
+        "recall_h": 0.8799,
+        "precision_q": 0.4192,
+        "recall_q": 0.7995
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 8893,
+        "cut": 0.3533,
+        "good_classes": 37,
+        "good_share": 0.7825,
+        "good_precision": 0.6385,
+        "good_recall": 0.7634
+      },
+      "extracted": {
+        "ours": 8893,
+        "deposited": 5820,
+        "precision_h": 0.5345,
+        "recall_h": 0.8167,
+        "precision_q": 0.4904,
+        "recall_q": 0.7493
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "blob_fix_nf0",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 11067,
+        "deposited": 5820,
+        "precision_h": 0.4625,
+        "recall_h": 0.8794,
+        "precision_q": 0.4202,
+        "recall_q": 0.799
+      },
+      "centring": {
+        "pairs": 5118,
+        "dx_a": 0.06,
+        "dy_a": 0.53,
+        "dist_a": 12.37,
+        "dist_d": 0.0825,
+        "slope_x_per_1000a": -0.64,
+        "slope_y_per_1000a": 1.515
+      },
+      "ap": 0.6745,
+      "ap_nofilter": 0.6726,
+      "kept_nofilter": {
+        "ours": 11099,
+        "deposited": 5820,
+        "precision_h": 0.4614,
+        "recall_h": 0.8799,
+        "precision_q": 0.4192,
+        "recall_q": 0.7995
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10345",
+      "arm": "general_fix",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 5820,
+      "trained_excluded": 50,
+      "diameter_a": 150.0,
+      "kept": {
+        "ours": 3545,
+        "deposited": 5820,
+        "precision_h": 0.4183,
+        "recall_h": 0.2548,
+        "precision_q": 0.3405,
+        "recall_q": 0.2074
+      },
+      "centring": {
+        "pairs": 1483,
+        "dx_a": -5.98,
+        "dy_a": -0.77,
+        "dist_a": 22.46,
+        "dist_d": 0.1497,
+        "slope_x_per_1000a": -0.194,
+        "slope_y_per_1000a": 1.367
+      },
+      "ap": 0.272,
+      "ap_nofilter": 0.272,
+      "kept_nofilter": {
+        "ours": 3545,
+        "deposited": 5820,
+        "precision_h": 0.4183,
+        "recall_h": 0.2548,
+        "precision_q": 0.3405,
+        "recall_q": 0.2074
+      }
+    },
+    {
+      "kind": "denoise",
+      "set": "10345",
+      "seed": "s0",
+      "summary": {
+        "denoised": 100,
+        "gain_db": 14.1,
+        "training": {
+          "items": 48,
+          "held_out": 2,
+          "steps": 20000,
+          "seconds": 267.0
+        }
+      }
+    },
+    {
+      "kind": "denoise",
+      "set": "10345",
+      "seed": "s1",
+      "summary": {
+        "denoised": 100,
+        "gain_db": 14.09,
+        "training": {
+          "items": 48,
+          "held_out": 2,
+          "steps": 19018,
+          "seconds": 252.5
+        }
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "blob_raw",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 42205,
+        "deposited": 4196,
+        "precision_h": 0.0991,
+        "recall_h": 0.9971,
+        "precision_q": 0.0985,
+        "recall_q": 0.9905
+      },
+      "centring": {
+        "pairs": 4184,
+        "dx_a": 0.0,
+        "dy_a": 0.0,
+        "dist_a": 4.53,
+        "dist_d": 0.0412,
+        "slope_x_per_1000a": 0.166,
+        "slope_y_per_1000a": -0.032
+      },
+      "ap": 0.2851,
+      "ap_nofilter": 0.285,
+      "kept_nofilter": {
+        "ours": 43504,
+        "deposited": 4196,
+        "precision_h": 0.0962,
+        "recall_h": 0.9971,
+        "precision_q": 0.0955,
+        "recall_q": 0.9905
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 42205,
+        "cut": 0.1848,
+        "good_classes": 8,
+        "good_share": 0.2408,
+        "good_precision": 0.3511,
+        "good_recall": 0.8506
+      },
+      "extracted": {
+        "ours": 42205,
+        "deposited": 4196,
+        "precision_h": 0.0991,
+        "recall_h": 0.9971,
+        "precision_q": 0.0985,
+        "recall_q": 0.9905
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "general_raw",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 27256,
+        "deposited": 4196,
+        "precision_h": 0.1538,
+        "recall_h": 0.999,
+        "precision_q": 0.1534,
+        "recall_q": 0.9962
+      },
+      "centring": {
+        "pairs": 4192,
+        "dx_a": -0.31,
+        "dy_a": -0.02,
+        "dist_a": 5.43,
+        "dist_d": 0.0494,
+        "slope_x_per_1000a": 0.083,
+        "slope_y_per_1000a": -0.203
+      },
+      "ap": 0.2979,
+      "ap_nofilter": 0.2979,
+      "kept_nofilter": {
+        "ours": 27256,
+        "deposited": 4196,
+        "precision_h": 0.1538,
+        "recall_h": 0.999,
+        "precision_q": 0.1534,
+        "recall_q": 0.9962
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 27256,
+        "cut": 0.1848,
+        "good_classes": 15,
+        "good_share": 0.3732,
+        "good_precision": 0.3511,
+        "good_recall": 0.851
+      },
+      "extracted": {
+        "ours": 27256,
+        "deposited": 4196,
+        "precision_h": 0.1538,
+        "recall_h": 0.999,
+        "precision_q": 0.1534,
+        "recall_q": 0.9962
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "retrained_raw_s0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 18807,
+        "deposited": 4196,
+        "precision_h": 0.2166,
+        "recall_h": 0.9709,
+        "precision_q": 0.2162,
+        "recall_q": 0.9693
+      },
+      "centring": {
+        "pairs": 4074,
+        "dx_a": -0.12,
+        "dy_a": 0.63,
+        "dist_a": 10.66,
+        "dist_d": 0.0969,
+        "slope_x_per_1000a": 0.215,
+        "slope_y_per_1000a": 0.152
+      },
+      "ap": 0.2598,
+      "ap_nofilter": 0.2598,
+      "kept_nofilter": {
+        "ours": 18807,
+        "deposited": 4196,
+        "precision_h": 0.2166,
+        "recall_h": 0.9709,
+        "precision_q": 0.2162,
+        "recall_q": 0.9693
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "retrained_raw_s1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 18568,
+        "deposited": 4196,
+        "precision_h": 0.2195,
+        "recall_h": 0.9714,
+        "precision_q": 0.2193,
+        "recall_q": 0.9704
+      },
+      "centring": {
+        "pairs": 4076,
+        "dx_a": -0.7,
+        "dy_a": -0.99,
+        "dist_a": 10.89,
+        "dist_d": 0.099,
+        "slope_x_per_1000a": 0.309,
+        "slope_y_per_1000a": 0.128
+      },
+      "ap": 0.2617,
+      "ap_nofilter": 0.2617,
+      "kept_nofilter": {
+        "ours": 18568,
+        "deposited": 4196,
+        "precision_h": 0.2195,
+        "recall_h": 0.9714,
+        "precision_q": 0.2193,
+        "recall_q": 0.9704
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "blob_dn0",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 30877,
+        "deposited": 4196,
+        "precision_h": 0.135,
+        "recall_h": 0.9933,
+        "precision_q": 0.1349,
+        "recall_q": 0.9929
+      },
+      "centring": {
+        "pairs": 4168,
+        "dx_a": -0.18,
+        "dy_a": 0.07,
+        "dist_a": 3.84,
+        "dist_d": 0.0349,
+        "slope_x_per_1000a": 0.107,
+        "slope_y_per_1000a": -0.075
+      },
+      "ap": 0.3033,
+      "ap_nofilter": 0.2969,
+      "kept_nofilter": {
+        "ours": 34099,
+        "deposited": 4196,
+        "precision_h": 0.1226,
+        "recall_h": 0.9959,
+        "precision_q": 0.1225,
+        "recall_q": 0.9955
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 30877,
+        "cut": 0.1848,
+        "good_classes": 13,
+        "good_share": 0.3381,
+        "good_precision": 0.3467,
+        "good_recall": 0.8625
+      },
+      "extracted": {
+        "ours": 30877,
+        "deposited": 4196,
+        "precision_h": 0.135,
+        "recall_h": 0.9933,
+        "precision_q": 0.1349,
+        "recall_q": 0.9929
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "general_dn0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 24840,
+        "deposited": 4196,
+        "precision_h": 0.1681,
+        "recall_h": 0.9952,
+        "precision_q": 0.1653,
+        "recall_q": 0.9788
+      },
+      "centring": {
+        "pairs": 4176,
+        "dx_a": -0.46,
+        "dy_a": 1.71,
+        "dist_a": 8.98,
+        "dist_d": 0.0817,
+        "slope_x_per_1000a": 0.034,
+        "slope_y_per_1000a": -0.069
+      },
+      "ap": 0.2293,
+      "ap_nofilter": 0.2295,
+      "kept_nofilter": {
+        "ours": 24854,
+        "deposited": 4196,
+        "precision_h": 0.1681,
+        "recall_h": 0.9959,
+        "precision_q": 0.1654,
+        "recall_q": 0.9795
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 24840,
+        "cut": 0.1848,
+        "good_classes": 18,
+        "good_share": 0.4286,
+        "good_precision": 0.347,
+        "good_recall": 0.8806
+      },
+      "extracted": {
+        "ours": 24840,
+        "deposited": 4196,
+        "precision_h": 0.1681,
+        "recall_h": 0.9952,
+        "precision_q": 0.1653,
+        "recall_q": 0.9788
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "retrained_dn0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 18393,
+        "deposited": 4196,
+        "precision_h": 0.2177,
+        "recall_h": 0.9545,
+        "precision_q": 0.2175,
+        "recall_q": 0.9533
+      },
+      "centring": {
+        "pairs": 4005,
+        "dx_a": -1.07,
+        "dy_a": -0.68,
+        "dist_a": 11.05,
+        "dist_d": 0.1005,
+        "slope_x_per_1000a": 0.129,
+        "slope_y_per_1000a": 0.25
+      },
+      "ap": 0.2581,
+      "ap_nofilter": 0.2589,
+      "kept_nofilter": {
+        "ours": 18411,
+        "deposited": 4196,
+        "precision_h": 0.2176,
+        "recall_h": 0.955,
+        "precision_q": 0.2174,
+        "recall_q": 0.9538
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "blob_dn1",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 30856,
+        "deposited": 4196,
+        "precision_h": 0.1349,
+        "recall_h": 0.9917,
+        "precision_q": 0.1348,
+        "recall_q": 0.9909
+      },
+      "centring": {
+        "pairs": 4161,
+        "dx_a": 0.04,
+        "dy_a": 0.18,
+        "dist_a": 3.83,
+        "dist_d": 0.0348,
+        "slope_x_per_1000a": 0.108,
+        "slope_y_per_1000a": -0.074
+      },
+      "ap": 0.2978,
+      "ap_nofilter": 0.2917,
+      "kept_nofilter": {
+        "ours": 33898,
+        "deposited": 4196,
+        "precision_h": 0.1232,
+        "recall_h": 0.9952,
+        "precision_q": 0.1231,
+        "recall_q": 0.9945
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "general_dn1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 24478,
+        "deposited": 4196,
+        "precision_h": 0.1707,
+        "recall_h": 0.9957,
+        "precision_q": 0.1678,
+        "recall_q": 0.9788
+      },
+      "centring": {
+        "pairs": 4178,
+        "dx_a": -0.3,
+        "dy_a": 1.48,
+        "dist_a": 8.98,
+        "dist_d": 0.0816,
+        "slope_x_per_1000a": 0.043,
+        "slope_y_per_1000a": -0.081
+      },
+      "ap": 0.2338,
+      "ap_nofilter": 0.2339,
+      "kept_nofilter": {
+        "ours": 24496,
+        "deposited": 4196,
+        "precision_h": 0.1707,
+        "recall_h": 0.9964,
+        "precision_q": 0.1678,
+        "recall_q": 0.9795
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "retrained_dn1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 17855,
+        "deposited": 4196,
+        "precision_h": 0.2224,
+        "recall_h": 0.9464,
+        "precision_q": 0.2222,
+        "recall_q": 0.9457
+      },
+      "centring": {
+        "pairs": 3971,
+        "dx_a": 0.13,
+        "dy_a": -1.03,
+        "dist_a": 10.39,
+        "dist_d": 0.0944,
+        "slope_x_per_1000a": 0.308,
+        "slope_y_per_1000a": 0.124
+      },
+      "ap": 0.256,
+      "ap_nofilter": 0.257,
+      "kept_nofilter": {
+        "ours": 17880,
+        "deposited": 4196,
+        "precision_h": 0.2223,
+        "recall_h": 0.9471,
+        "precision_q": 0.2221,
+        "recall_q": 0.9464
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "blob_fix",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 30907,
+        "deposited": 4196,
+        "precision_h": 0.1349,
+        "recall_h": 0.9936,
+        "precision_q": 0.1348,
+        "recall_q": 0.9929
+      },
+      "centring": {
+        "pairs": 4169,
+        "dx_a": 0.04,
+        "dy_a": 0.18,
+        "dist_a": 3.82,
+        "dist_d": 0.0347,
+        "slope_x_per_1000a": 0.108,
+        "slope_y_per_1000a": -0.077
+      },
+      "ap": 0.2917,
+      "ap_nofilter": 0.2917,
+      "kept_nofilter": {
+        "ours": 33882,
+        "deposited": 4196,
+        "precision_h": 0.1233,
+        "recall_h": 0.9952,
+        "precision_q": 0.1232,
+        "recall_q": 0.9945
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 30907,
+        "cut": 0.1848,
+        "good_classes": 13,
+        "good_share": 0.3569,
+        "good_precision": 0.3365,
+        "good_recall": 0.8847
+      },
+      "extracted": {
+        "ours": 30907,
+        "deposited": 4196,
+        "precision_h": 0.1349,
+        "recall_h": 0.9936,
+        "precision_q": 0.1348,
+        "recall_q": 0.9929
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "blob_fix_nf0",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 33879,
+        "deposited": 4196,
+        "precision_h": 0.1233,
+        "recall_h": 0.9952,
+        "precision_q": 0.1232,
+        "recall_q": 0.9945
+      },
+      "centring": {
+        "pairs": 4176,
+        "dx_a": 0.04,
+        "dy_a": 0.19,
+        "dist_a": 3.82,
+        "dist_d": 0.0348,
+        "slope_x_per_1000a": 0.107,
+        "slope_y_per_1000a": -0.079
+      },
+      "ap": 0.2917,
+      "ap_nofilter": 0.2917,
+      "kept_nofilter": {
+        "ours": 33882,
+        "deposited": 4196,
+        "precision_h": 0.1233,
+        "recall_h": 0.9952,
+        "precision_q": 0.1232,
+        "recall_q": 0.9945
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10444",
+      "arm": "general_fix",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 4196,
+      "trained_excluded": 50,
+      "diameter_a": 110.0,
+      "kept": {
+        "ours": 24495,
+        "deposited": 4196,
+        "precision_h": 0.1707,
+        "recall_h": 0.9964,
+        "precision_q": 0.1678,
+        "recall_q": 0.9795
+      },
+      "centring": {
+        "pairs": 4181,
+        "dx_a": -0.33,
+        "dy_a": 1.48,
+        "dist_a": 8.97,
+        "dist_d": 0.0815,
+        "slope_x_per_1000a": 0.044,
+        "slope_y_per_1000a": -0.084
+      },
+      "ap": 0.2339,
+      "ap_nofilter": 0.2339,
+      "kept_nofilter": {
+        "ours": 24495,
+        "deposited": 4196,
+        "precision_h": 0.1707,
+        "recall_h": 0.9964,
+        "precision_q": 0.1678,
+        "recall_q": 0.9795
+      }
+    },
+    {
+      "kind": "denoise",
+      "set": "10444",
+      "seed": "s0",
+      "summary": {
+        "denoised": 100,
+        "gain_db": 8.95,
+        "training": {
+          "items": 48,
+          "held_out": 2,
+          "steps": 13867,
+          "seconds": 227.7
+        }
+      }
+    },
+    {
+      "kind": "denoise",
+      "set": "10444",
+      "seed": "s1",
+      "summary": {
+        "denoised": 100,
+        "gain_db": 8.95,
+        "training": {
+          "items": 48,
+          "held_out": 2,
+          "steps": 13659,
+          "seconds": 237.2
+        }
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "blob_raw",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 44317,
+        "deposited": 6259,
+        "precision_h": 0.1241,
+        "recall_h": 0.8786,
+        "precision_q": 0.1194,
+        "recall_q": 0.8455
+      },
+      "centring": {
+        "pairs": 5499,
+        "dx_a": 0.05,
+        "dy_a": -0.16,
+        "dist_a": 9.42,
+        "dist_d": 0.0942,
+        "slope_x_per_1000a": 0.064,
+        "slope_y_per_1000a": 0.102
+      },
+      "ap": 0.1524,
+      "ap_nofilter": 0.1523,
+      "kept_nofilter": {
+        "ours": 44340,
+        "deposited": 6259,
+        "precision_h": 0.124,
+        "recall_h": 0.8786,
+        "precision_q": 0.1194,
+        "recall_q": 0.8455
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 44317,
+        "cut": 0.131,
+        "good_classes": 11,
+        "good_share": 0.4309,
+        "good_precision": 0.2171,
+        "good_recall": 0.6622
+      },
+      "extracted": {
+        "ours": 44317,
+        "deposited": 6259,
+        "precision_h": 0.1241,
+        "recall_h": 0.8786,
+        "precision_q": 0.1194,
+        "recall_q": 0.8455
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "general_raw",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 59962,
+        "deposited": 6259,
+        "precision_h": 0.1033,
+        "recall_h": 0.9896,
+        "precision_q": 0.1017,
+        "recall_q": 0.9744
+      },
+      "centring": {
+        "pairs": 6194,
+        "dx_a": -0.6,
+        "dy_a": 1.1,
+        "dist_a": 6.91,
+        "dist_d": 0.0691,
+        "slope_x_per_1000a": 0.102,
+        "slope_y_per_1000a": 0.056
+      },
+      "ap": 0.1778,
+      "ap_nofilter": 0.1778,
+      "kept_nofilter": {
+        "ours": 59962,
+        "deposited": 6259,
+        "precision_h": 0.1033,
+        "recall_h": 0.9896,
+        "precision_q": 0.1017,
+        "recall_q": 0.9744
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 59962,
+        "cut": 0.131,
+        "good_classes": 7,
+        "good_share": 0.2653,
+        "good_precision": 0.2336,
+        "good_recall": 0.5939
+      },
+      "extracted": {
+        "ours": 59962,
+        "deposited": 6259,
+        "precision_h": 0.1033,
+        "recall_h": 0.9896,
+        "precision_q": 0.1017,
+        "recall_q": 0.9744
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "retrained_raw_s0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 45095,
+        "deposited": 6259,
+        "precision_h": 0.1285,
+        "recall_h": 0.9259,
+        "precision_q": 0.1269,
+        "recall_q": 0.9144
+      },
+      "centring": {
+        "pairs": 5795,
+        "dx_a": 0.01,
+        "dy_a": 0.59,
+        "dist_a": 8.6,
+        "dist_d": 0.086,
+        "slope_x_per_1000a": 0.099,
+        "slope_y_per_1000a": 0.208
+      },
+      "ap": 0.2147,
+      "ap_nofilter": 0.2147,
+      "kept_nofilter": {
+        "ours": 45095,
+        "deposited": 6259,
+        "precision_h": 0.1285,
+        "recall_h": 0.9259,
+        "precision_q": 0.1269,
+        "recall_q": 0.9144
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "retrained_raw_s1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 45627,
+        "deposited": 6259,
+        "precision_h": 0.1273,
+        "recall_h": 0.9279,
+        "precision_q": 0.1255,
+        "recall_q": 0.9147
+      },
+      "centring": {
+        "pairs": 5808,
+        "dx_a": 1.88,
+        "dy_a": 0.26,
+        "dist_a": 8.76,
+        "dist_d": 0.0876,
+        "slope_x_per_1000a": 0.079,
+        "slope_y_per_1000a": 0.047
+      },
+      "ap": 0.214,
+      "ap_nofilter": 0.214,
+      "kept_nofilter": {
+        "ours": 45627,
+        "deposited": 6259,
+        "precision_h": 0.1273,
+        "recall_h": 0.9279,
+        "precision_q": 0.1255,
+        "recall_q": 0.9147
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "blob_dn0",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 46332,
+        "deposited": 6259,
+        "precision_h": 0.1284,
+        "recall_h": 0.9506,
+        "precision_q": 0.1271,
+        "recall_q": 0.9406
+      },
+      "centring": {
+        "pairs": 5950,
+        "dx_a": -0.36,
+        "dy_a": 0.07,
+        "dist_a": 7.72,
+        "dist_d": 0.0772,
+        "slope_x_per_1000a": 0.051,
+        "slope_y_per_1000a": 0.16
+      },
+      "ap": 0.1863,
+      "ap_nofilter": 0.1841,
+      "kept_nofilter": {
+        "ours": 46668,
+        "deposited": 6259,
+        "precision_h": 0.1277,
+        "recall_h": 0.9522,
+        "precision_q": 0.1264,
+        "recall_q": 0.9422
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 46332,
+        "cut": 0.131,
+        "good_classes": 8,
+        "good_share": 0.3703,
+        "good_precision": 0.2269,
+        "good_recall": 0.6218
+      },
+      "extracted": {
+        "ours": 46332,
+        "deposited": 6259,
+        "precision_h": 0.1284,
+        "recall_h": 0.9506,
+        "precision_q": 0.1271,
+        "recall_q": 0.9406
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "general_dn0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 54697,
+        "deposited": 6259,
+        "precision_h": 0.112,
+        "recall_h": 0.9791,
+        "precision_q": 0.1105,
+        "recall_q": 0.9655
+      },
+      "centring": {
+        "pairs": 6128,
+        "dx_a": -3.51,
+        "dy_a": 2.34,
+        "dist_a": 8.11,
+        "dist_d": 0.0811,
+        "slope_x_per_1000a": 0.071,
+        "slope_y_per_1000a": -0.049
+      },
+      "ap": 0.2158,
+      "ap_nofilter": 0.2158,
+      "kept_nofilter": {
+        "ours": 54731,
+        "deposited": 6259,
+        "precision_h": 0.112,
+        "recall_h": 0.9791,
+        "precision_q": 0.1104,
+        "recall_q": 0.9655
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 54697,
+        "cut": 0.131,
+        "good_classes": 9,
+        "good_share": 0.3146,
+        "good_precision": 0.2247,
+        "good_recall": 0.6178
+      },
+      "extracted": {
+        "ours": 54697,
+        "deposited": 6259,
+        "precision_h": 0.112,
+        "recall_h": 0.9791,
+        "precision_q": 0.1105,
+        "recall_q": 0.9655
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "retrained_dn0",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 37936,
+        "deposited": 6259,
+        "precision_h": 0.1502,
+        "recall_h": 0.9102,
+        "precision_q": 0.1479,
+        "recall_q": 0.8963
+      },
+      "centring": {
+        "pairs": 5697,
+        "dx_a": 0.26,
+        "dy_a": -0.01,
+        "dist_a": 10.25,
+        "dist_d": 0.1025,
+        "slope_x_per_1000a": -0.012,
+        "slope_y_per_1000a": 0.212
+      },
+      "ap": 0.2725,
+      "ap_nofilter": 0.2725,
+      "kept_nofilter": {
+        "ours": 37944,
+        "deposited": 6259,
+        "precision_h": 0.1501,
+        "recall_h": 0.9102,
+        "precision_q": 0.1478,
+        "recall_q": 0.8963
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "blob_dn1",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 46089,
+        "deposited": 6259,
+        "precision_h": 0.1293,
+        "recall_h": 0.9524,
+        "precision_q": 0.1281,
+        "recall_q": 0.9436
+      },
+      "centring": {
+        "pairs": 5961,
+        "dx_a": -0.24,
+        "dy_a": 0.09,
+        "dist_a": 7.67,
+        "dist_d": 0.0767,
+        "slope_x_per_1000a": 0.085,
+        "slope_y_per_1000a": 0.19
+      },
+      "ap": 0.1861,
+      "ap_nofilter": 0.1841,
+      "kept_nofilter": {
+        "ours": 46399,
+        "deposited": 6259,
+        "precision_h": 0.1286,
+        "recall_h": 0.9537,
+        "precision_q": 0.1274,
+        "recall_q": 0.9446
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "general_dn1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 55043,
+        "deposited": 6259,
+        "precision_h": 0.1113,
+        "recall_h": 0.9789,
+        "precision_q": 0.1099,
+        "recall_q": 0.9666
+      },
+      "centring": {
+        "pairs": 6127,
+        "dx_a": -3.66,
+        "dy_a": 2.19,
+        "dist_a": 8.02,
+        "dist_d": 0.0802,
+        "slope_x_per_1000a": 0.082,
+        "slope_y_per_1000a": -0.023
+      },
+      "ap": 0.2151,
+      "ap_nofilter": 0.2151,
+      "kept_nofilter": {
+        "ours": 55075,
+        "deposited": 6259,
+        "precision_h": 0.1112,
+        "recall_h": 0.9789,
+        "precision_q": 0.1099,
+        "recall_q": 0.9666
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "retrained_dn1",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 37810,
+        "deposited": 6259,
+        "precision_h": 0.1506,
+        "recall_h": 0.9097,
+        "precision_q": 0.1478,
+        "recall_q": 0.893
+      },
+      "centring": {
+        "pairs": 5694,
+        "dx_a": 0.23,
+        "dy_a": -0.05,
+        "dist_a": 10.54,
+        "dist_d": 0.1054,
+        "slope_x_per_1000a": 0.049,
+        "slope_y_per_1000a": 0.176
+      },
+      "ap": 0.2662,
+      "ap_nofilter": 0.2662,
+      "kept_nofilter": {
+        "ours": 37813,
+        "deposited": 6259,
+        "precision_h": 0.1506,
+        "recall_h": 0.9097,
+        "precision_q": 0.1478,
+        "recall_q": 0.893
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "blob_fix",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 46186,
+        "deposited": 6259,
+        "precision_h": 0.129,
+        "recall_h": 0.9522,
+        "precision_q": 0.1279,
+        "recall_q": 0.9434
+      },
+      "centring": {
+        "pairs": 5960,
+        "dx_a": -0.24,
+        "dy_a": 0.09,
+        "dist_a": 7.67,
+        "dist_d": 0.0767,
+        "slope_x_per_1000a": 0.086,
+        "slope_y_per_1000a": 0.191
+      },
+      "ap": 0.1841,
+      "ap_nofilter": 0.1841,
+      "kept_nofilter": {
+        "ours": 46399,
+        "deposited": 6259,
+        "precision_h": 0.1286,
+        "recall_h": 0.9537,
+        "precision_q": 0.1274,
+        "recall_q": 0.9446
+      },
+      "two_d": {
+        "classes": 50,
+        "particles": 46186,
+        "cut": 0.131,
+        "good_classes": 12,
+        "good_share": 0.4063,
+        "good_precision": 0.2151,
+        "good_recall": 0.645
+      },
+      "extracted": {
+        "ours": 46186,
+        "deposited": 6259,
+        "precision_h": 0.129,
+        "recall_h": 0.9522,
+        "precision_q": 0.1279,
+        "recall_q": 0.9434
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "blob_fix_nf0",
+      "type": "Pick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 46397,
+        "deposited": 6259,
+        "precision_h": 0.1287,
+        "recall_h": 0.9537,
+        "precision_q": 0.1274,
+        "recall_q": 0.9446
+      },
+      "centring": {
+        "pairs": 5969,
+        "dx_a": -0.23,
+        "dy_a": 0.09,
+        "dist_a": 7.67,
+        "dist_d": 0.0767,
+        "slope_x_per_1000a": 0.086,
+        "slope_y_per_1000a": 0.191
+      },
+      "ap": 0.1841,
+      "ap_nofilter": 0.1841,
+      "kept_nofilter": {
+        "ours": 46399,
+        "deposited": 6259,
+        "precision_h": 0.1286,
+        "recall_h": 0.9537,
+        "precision_q": 0.1274,
+        "recall_q": 0.9446
+      }
+    },
+    {
+      "kind": "arm",
+      "set": "10671",
+      "arm": "general_fix",
+      "type": "DeepPick",
+      "eval_micrographs": 50,
+      "deposited": 6259,
+      "trained_excluded": 50,
+      "diameter_a": 100.0,
+      "kept": {
+        "ours": 55073,
+        "deposited": 6259,
+        "precision_h": 0.1113,
+        "recall_h": 0.9789,
+        "precision_q": 0.1099,
+        "recall_q": 0.9666
+      },
+      "centring": {
+        "pairs": 6127,
+        "dx_a": -3.65,
+        "dy_a": 2.18,
+        "dist_a": 8.02,
+        "dist_d": 0.0802,
+        "slope_x_per_1000a": 0.083,
+        "slope_y_per_1000a": -0.022
+      },
+      "ap": 0.2151,
+      "ap_nofilter": 0.2151,
+      "kept_nofilter": {
+        "ours": 55073,
+        "deposited": 6259,
+        "precision_h": 0.1113,
+        "recall_h": 0.9789,
+        "precision_q": 0.1099,
+        "recall_q": 0.9666
+      }
+    },
+    {
+      "kind": "denoise",
+      "set": "10671",
+      "seed": "s0",
+      "summary": {
+        "denoised": 100,
+        "gain_db": 10.12,
+        "training": {
+          "items": 48,
+          "held_out": 2,
+          "steps": 17166,
+          "seconds": 274.9
+        }
+      }
+    },
+    {
+      "kind": "denoise",
+      "set": "10671",
+      "seed": "s1",
+      "summary": {
+        "denoised": 100,
+        "gain_db": 10.11,
+        "training": {
+          "items": 48,
+          "held_out": 2,
+          "steps": 14058,
+          "seconds": 245.0
+        }
+      }
+    },
+    {
+      "kind": "tomo",
+      "status": {
+        "denoise": "finished",
+        "pick": "finished",
+        "extract": "finished"
+      },
+      "picks": {
+        "raw": 43399,
+        "dn": 40295
+      },
+      "spheres": {
+        "raw": 73,
+        "dn": 70,
+        "matched_200a": 63,
+        "centre_median_a": 7.1,
+        "radius_diff_median_a": 0.0
+      },
+      "extract": {
+        "raw": 36896,
+        "dn": 34640
+      }
+    }
+  ]
+}

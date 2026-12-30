@@ -40,7 +40,7 @@ FIX = dict(fill=("Fill side chain", "k", "the missing side-chain atoms from the 
            reg=("Regularize", "", "the sphere around it, geometry only (no map)"),
            delw=("Delete water", "", "the water removed (one edit: Undo brings it back)"),
            tug=("Tug", "u", "tug mode: drag an atom into the density (the zone refines around it)"),
-           ssform=("Form disulfide", "Shift+S", "the cysteine and its partner bonded (SG-SG 2.03 Å, Cβ-SG-SG 104°, χ3 ±90°), the SG atoms put where they reach, then refined with their neighbours until Accept"))
+           ssform=("Form disulfide", "Shift+S", "the cysteine and its partner bonded (SG-SG 2.05 Å, Cβ-SG-SG 103.5°, χ3 ±90°), the SG atoms put where they reach, then refined with their neighbours until Accept"))
 
 
 # (problem kind, fix, the reason shown with it): the first rule whose kind is open gives the fix to try first (key s), the

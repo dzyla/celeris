@@ -48,7 +48,7 @@ import numpy as np
 from . import pathmap
 from .project import Job, Project
 
-LIVE = dict(membrane_threshold=1.0, membrane_min_length_a=300.0, membrane_offset_a=0.0, membrane_step_a=0.0,
+LIVE = dict(membrane_threshold=1.0, membrane_min_length_a=300.0, membrane_offset_a=75.0, membrane_step_a=0.0,
             membrane_min_a=0.0, membrane_max_a=0.0, membrane_undecided="drop")   # values a micrograph may have its own of
 MODES_LIVE = ("trace", "avoid", "outside", "inside")    # the mode changes among these on the job (blob candidates kept)
 TRACE_KEYS = ("membrane_bilayer_a", "dark", "diameter_a")    # change the trace / candidates: a new Pick job
@@ -175,7 +175,7 @@ def mic_columns(project: Project, job: Job, params: dict, movie_id: int, z: dict
         if "region" in z:
             from .regionview import compact_of, ice_values
             out["region"] = ice_values(compact_of(project, job, stem), xy, 0.5 * diameter).astype(np.float32)
-        out["auto_th"] = np.full(n, float(score.min()) - 1.0 if n else np.nan, np.float32)
+        out["auto_th"] = np.full(n, float(score.min()) - 1.0 if n else np.nan, np.float64)
         out["auto_of_ok"] = np.zeros(n, np.float32)
         for k in z:                                  # any other stored column (zeros: as a staged file lacking it)
             if k not in out and k != "keep":
@@ -191,11 +191,11 @@ def mic_columns(project: Project, job: Job, params: dict, movie_id: int, z: dict
             ok = keep_for(job, dict(params, threshold=-np.inf, max_std=np.inf, max_mean=np.inf, upper_threshold=None),
                           out, None)[0]
             auto = float(pk.auto_threshold(np.asarray(out["score"])[ok])) if ok.any() else float("nan")
-            out["auto_th"] = np.full(n0, auto, np.float32)
+            out["auto_th"] = np.full(n0, auto, np.float64)
     n = len(out["score"])
     out["mrev"] = np.full(n, rev(params), np.float32)
-    return {k: (np.asarray(x, np.float32) if k not in ("xy_a",) else np.asarray(x, np.float32).reshape(-1, 2))
-            for k, x in out.items()}
+    return {k: (np.asarray(x, np.float64) if k == "auto_th" else np.asarray(x, np.float32) if k != "xy_a"
+                else np.asarray(x, np.float32).reshape(-1, 2)) for k, x in out.items()}     # (auto_th: project.stored_picks)
 
 
 def _segments(movie):
@@ -242,14 +242,14 @@ def reapply(project: Project, job, log=None, progress=None) -> dict:
     n_m = int(len(rows))
     project.set_params(job, membrane_applied=dict(rev=r, n=n_m, t=round(time.time(), 1)))
     if log and todo:
-        log(f"membranes {_text(job_values(p))}: {done} micrograph{'s' if done != 1 else ''} picked again from the "
+        log(f"membranes {_text(job_values(p), mode(p))}: {done} micrograph{'s' if done != 1 else ''} picked again from the "
             f"stored curves")
     return dict(micrographs=n_m, changed=done)
 
 
-def _text(v: dict) -> str:
-    return (f"threshold {v['membrane_threshold']:g}, length >= {v['membrane_min_length_a']:g} A, offset "
-            f"{v['membrane_offset_a']:+g} A")
+def _text(v: dict, md: str = "") -> str:
+    off = f", offset {v['membrane_offset_a']:+g} A" if md == "along" else ""
+    return f"threshold {v['membrane_threshold']:g}, length >= {v['membrane_min_length_a']:g} A{off}"
 
 
 def summary_numbers(project: Project, job: Job):

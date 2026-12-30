@@ -1,0 +1,133 @@
+{
+ "record": "tm2d-heldout, showcase Parts 1 (EMPIAR-10644 / -10646): TemplateMatch on every movie, movies to map",
+ "commit": "b3a7e33d57ca85359c32adf0f5e515d2a9a6d32e",
+ "run": {
+  "harness": "the paper campaign's queue harness running the tm2d_showcase chain, and its scorer",
+  "gpu": "one NVIDIA RTX PRO 4000 Blackwell (24 GB), lab workstation",
+  "start": "2026-12-27T18:13:34-07:00",
+  "end": "2026-12-28T00:30:04-07:00",
+  "chain_wall_s": {
+   "EMPIAR-10644": 12601,
+   "EMPIAR-10646": 9989
+  }
+ },
+ "chain": "movies -> MotionCtf -> TemplateMatch (fast, defaults; template = the deposited model without its ligand, Mg2+ and waters) -> Extract -> Reconstruct at the TemplateMatch poses -> Refine3D -> FitModel / ModelValidate of the deposited model -> LigandReport; the deposited map scored by the same jobs (its half maps through Sharpen)",
+ "entries": {
+  "bgal_petg": {
+   "empiar": "EMPIAR-10644",
+   "ligand": "PETG",
+   "deposited_map": "EMD-10574",
+   "motionctf": {
+    "micrographs": 546,
+    "ctf_failed": null,
+    "seconds": 6702.9
+   },
+   "templatematch": {
+    "micrographs": 546,
+    "picks": 66895,
+    "threshold": 7.384,
+    "seconds_per_micrograph": 2.15,
+    "seconds": 1286.9
+   },
+   "extract": {
+    "particles": 66895,
+    "micrographs": 524
+   },
+   "reconstruct": {
+    "particles": 66895,
+    "duplicates_removed": 0,
+    "resolution_a": 2.42,
+    "resolution_interp_a": 2.414
+   },
+   "refine3d": {
+    "particles": 66895,
+    "resolution_a": 2.39,
+    "resolution_interp_a": 2.378,
+    "seconds": 751.3
+   },
+   "modelvalidate_ours": {
+    "map_model_masked_0.5_a": 2.4,
+    "q_mean": 0.6416
+   },
+   "modelvalidate_deposited_map": {
+    "map_model_masked_0.5_a": 2.23,
+    "q_mean": 0.7296,
+    "resolution_a": 2.23
+   },
+   "ligands_ours": {
+    "ligands": 4,
+    "supported": 4,
+    "ambiguous": 0,
+    "not_supported": 0
+   },
+   "ligands_ours_sharp": {
+    "ligands": 4,
+    "supported": 4,
+    "ambiguous": 0,
+    "not_supported": 0
+   },
+   "ligands_deposited": {
+    "ligands": 4,
+    "supported": 4
+   }
+  },
+  "bgal_ribose": {
+   "empiar": "EMPIAR-10646",
+   "ligand": "L-ribose",
+   "deposited_map": "EMD-10564",
+   "motionctf": {
+    "micrographs": 517,
+    "ctf_failed": null,
+    "seconds": 6077.1
+   },
+   "templatematch": {
+    "micrographs": 517,
+    "picks": 59883,
+    "threshold": 7.384,
+    "seconds_per_micrograph": 1.25,
+    "seconds": 731.0
+   },
+   "extract": {
+    "particles": 59882,
+    "micrographs": 484
+   },
+   "reconstruct": {
+    "particles": 59882,
+    "duplicates_removed": 0,
+    "resolution_a": 2.46,
+    "resolution_interp_a": 2.456
+   },
+   "refine3d": {
+    "particles": 59882,
+    "resolution_a": 2.43,
+    "resolution_interp_a": 2.423,
+    "seconds": 693.9
+   },
+   "modelvalidate_ours": {
+    "map_model_masked_0.5_a": 2.43,
+    "q_mean": 0.6324
+   },
+   "modelvalidate_deposited_map": {
+    "map_model_masked_0.5_a": 2.33,
+    "q_mean": 0.7069,
+    "resolution_a": 2.35
+   },
+   "ligands_ours": {
+    "ligands": 4,
+    "supported": 4,
+    "ambiguous": 0,
+    "not_supported": 0
+   },
+   "ligands_ours_sharp": {
+    "ligands": 4,
+    "supported": 4,
+    "ambiguous": 0,
+    "not_supported": 0
+   },
+   "ligands_deposited": {
+    "ligands": 4,
+    "supported": 4
+   }
+  }
+ }
+}

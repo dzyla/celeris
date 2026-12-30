@@ -63,7 +63,7 @@ read worse (on beta-galactosidase, EMPIAR-10204, about 0.3 Å at 250 particles; 
 to 10,000 particles). Comparing best-first and random at the same count is fair, since both carry the same optimism,
 but an absolute number for a small set is not a promise.
 
-**Features.** For each micrograph feature (ice, water ring, CTF fit, defocus, astigmatism, CTF tilt, drift, drift in
+**Features.** For each micrograph feature (ice, water ring, CTF fit, CTF fit score, defocus, astigmatism, CTF tilt, drift, drift in
 the first four frames, local motion, mean pick score, P(ice) of the picks, acquisition order, and groups: exposure
 group, grid square, shot position in the hole) the job measures how much of the yield the feature predicts on
 *held-out* micrographs: quantile bins fitted on 4 of 5 folds, scored on the fifth, as

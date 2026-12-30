@@ -5,7 +5,7 @@
  "script": "scripts / particle_format_bench.py (file)",
  "public_source": "commit ab2510b6: its design notes (not in the repository); records / data / particle-store-round2.json (file)",
  "hardware": {
-  "inhouse": "AMD Ryzen Threadripper PRO 9955WX (16 cores), 122 GB memory, 4 TB PCIe NVMe drive, single 20 TB 7,200 rpm SATA hard disk; in-house C3 on an RTX PRO 4000 Blackwell (24 GB), in-house C2 on an RTX PRO 6000 Blackwell Max-Q (96 GB); cold reads on an RTX PRO 4000 Blackwell; cards shared with other jobs at times (times are from each job's start)",
+  "inhouse": "AMD Ryzen Threadripper PRO 9955WX (16 cores), 122 GB memory, 4 TB PCIe NVMe drive, single 20 TB 7,200 rpm SATA hard disk; our C3 set on an RTX PRO 4000 Blackwell (24 GB), our C2 set on an RTX PRO 6000 Blackwell Max-Q (96 GB); cold reads on an RTX PRO 4000 Blackwell; cards shared with other jobs at times (times are from each job's start)",
   "public": "see the design study's record"
  },
  "widened_steps": {
@@ -2124,8 +2124,8 @@
   },
   {
    "key": "inhouse_c2",
-   "short": "in-house C2",
-   "name": "in-house set, C2, 462,697 particles (duplicates removed from 520,393), 300 px at 1.13 A / px, uncurated extraction, poses of an earlier refinement",
+   "short": "our C2 set",
+   "name": "our own set, C2, 462,697 particles (duplicates removed from 520,393), 300 px at 1.13 A / px, uncurated extraction, poses of an earlier refinement",
    "band_a": [
     4.2,
     3.5
@@ -5457,8 +5457,8 @@
   },
   {
    "key": "inhouse_c3",
-   "short": "in-house C3",
-   "name": "in-house set, C3, 138,852 polished particles, 464 px at 0.88 A / px, poses of an earlier refinement",
+   "short": "our C3 set",
+   "name": "our own set, C3, 138,852 polished particles, 464 px at 0.88 A / px, poses of an earlier refinement",
    "band_a": [
     3.6,
     3.0
@@ -8174,7 +8174,7 @@
  ],
  "cold_loads": [
   {
-   "short": "in-house C2, hard disk",
+   "short": "our C2 set, hard disk",
    "where": "single hard disk",
    "seconds": {
     "float16": 485.7,
@@ -8195,7 +8195,7 @@
    }
   },
   {
-   "short": "in-house C3, hard disk",
+   "short": "our C3 set, hard disk",
    "where": "single hard disk",
    "seconds": {
     "float16": 349.3,
@@ -8234,7 +8234,7 @@
  ],
  "cold_loads_nvme": [
   {
-   "short": "in-house C2, NVMe",
+   "short": "our C2 set, NVMe",
    "where": "local NVMe",
    "seconds": {
     "float16": 25.1,
@@ -8255,7 +8255,7 @@
    }
   },
   {
-   "short": "in-house C3, NVMe",
+   "short": "our C3 set, NVMe",
    "where": "local NVMe",
    "seconds": {
     "float16": 15.9,

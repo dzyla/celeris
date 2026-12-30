@@ -42,14 +42,18 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from celeris import gallery, molmap                        # noqa: E402
+from celeris import gallery, molmap, webfiles              # noqa: E402
 from celeris import modelval as mv                         # noqa: E402
 from celeris.maputil import write_mrc                      # noqa: E402
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(gallery.__file__)), "web")
+VOLUME_JS = webfiles.VOLUME_JS                             # the 3D viewer's script: its files, in loading order
+VOLUME_TAGS = "".join(f'<script src="{n}"></script>' for n in VOLUME_JS)
+MODELVIEW_JS = webfiles.MODELVIEW_JS                       # the map + model view's script: its files, in loading order
+MODELVIEW_TAGS = "".join(f'<script src="{n}"></script>' for n in MODELVIEW_JS)
 PAGE = """<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#000}#w{position:relative;width:800px;height:800px}
 #w canvas{position:absolute;inset:0;width:100%;height:100%;display:block}</style><div id="w"><canvas id="c"></canvas></div>
-<script src="volume.js"></script><script src="sugars.js"></script><script src="modelgeom.js"></script><script src="modelview.js"></script>"""
+""" + VOLUME_TAGS + """<script src="sugars.js"></script><script src="modelgeom.js"></script>""" + MODELVIEW_TAGS
 SETUP = """async ([url, trace]) => {
   const c = document.getElementById('c');
   window.V = window.CelerisVolume.create(c);
@@ -177,13 +181,17 @@ def depth_scene(pg, base, tmp, res, shots):
         picture(pg)
         pg.evaluate("""async (a) => { for (let k = 1; k <= 12; k++) { O.moveAtoms([1], [a[0] + 0.4 * k, a[1] - 0.3 * k, a[2]]);
           await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } }""", list(atoms[1]))
+        # a stream drawn at a reduced motion level (a software renderer's ladder) settles at level 0 in picture()'s sharp
+        # frame, which is then drawn whole (another level, other composite keys): kept and full pictures are compared at
+        # the stream's level, held by forceCoarse (level 3)
+        pin = pg.evaluate("() => { const r = V.state.motionLevel > 0; if (r) V.state.forceCoarse = true; return r; }")
         kept_img = picture(pg)
         kept = pg.evaluate("() => O.stats.kept_tiles")
         pg.evaluate("() => { O.keepPixels = false; }")
         full = picture(pg)
-        pg.evaluate("() => { O.keepPixels = true; }")
+        pg.evaluate("() => { O.keepPixels = true; V.state.forceCoarse = false; }")
         dmax = float(np.abs(kept_img - full).max())
-        res.check(f"{surf}: kept pixels after atoms moved = a full redraw", kept > 0 and dmax == 0, f"kept tiles {kept}, largest difference {dmax:.0f}")
+        res.check(f"{surf}: kept pixels after atoms moved = a full redraw", kept > 0 and dmax == 0, f"kept tiles {kept}, largest difference {dmax:.0f}" + (" (at the stream's motion level)" if pin else ""))
         pg.evaluate("(a) => O.moveAtoms([1], a)", list(atoms[1]))
     # clipping: the plane through the centre
     pg.evaluate("() => { O.setSurface('transparent'); O.set({clip: 'slab', clip_depth_a: 0, clip_thick_a: 4}); }")
@@ -302,7 +310,9 @@ def context_scene(pg, base, tmp, res, shots):
         return pg.evaluate("(i) => { const s = O.screenOf(i), rc = document.getElementById('c').getBoundingClientRect(); return O.pickAt(rc.left + s.x, rc.top + s.y); }", i)
 
     def view(mode, ctx="faint"):
-        pg.evaluate("([m, c, q, mid]) => { O.set({mode: m, context: c}); O.focus(7, {animate: false, fly: false}); V.state.q = q; O.centreAt(mid, {span_a: 11, animate: false}); }",
+        # centred first with nothing chosen, then residue 8 chosen with the camera staying: centreAt moves the active area
+        # to the view's centre when a residue is chosen (modelview.js areaNow), which is not the zone 7-9 checked here
+        pg.evaluate("([m, c, q, mid]) => { O.set({mode: m, context: c}); O.unfocus(); V.state.q = q; O.centreAt(mid, {span_a: 11, animate: false}); O.focus(7, {animate: false, fly: false}); }",
                     [mode, ctx, q, mid.tolist()])
 
     def ids_along(pts, k=81):
@@ -449,7 +459,7 @@ def main():
     tmp = tempfile.mkdtemp(prefix="modelview_check_")
     with open(os.path.join(tmp, "index.html"), "w") as f:
         f.write(PAGE)
-    for fn in ("volume.js", "sugars.js", "modelgeom.js", "modelview.js"):
+    for fn in (*VOLUME_JS, "sugars.js", "modelgeom.js", *MODELVIEW_JS):
         shutil.copy(os.path.join(WEB, fn), tmp)
     os.symlink(tmp, os.path.join(tmp, "d"))
 

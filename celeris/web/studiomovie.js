@@ -382,13 +382,15 @@
     state.recording = false;
     state.mode = 'render'; state.abort = new AbortController(); render();
     const signal = state.abort.signal, t0 = performance.now(), times = [];
-    let sink = null, cleanup = null;
+    let sink = null, cleanup = null, reused = 0;
     try {
+      if (!state.start) state.start = await P.snapshotState();
       cleanup = await P.frameBegin({width: W, height: H, trace: s.trace});
-      sink = await openSink(Object.assign({}, s, {name, width: W, height: H}));
+      sink = await openSink(Object.assign({}, s, {name, width: W, height: H, key: renderKey(s, W, H)}));
       const traced = tracing();
       let nTraced = 0, why = '';
       const n = await playFrames({signal, onFrame: async (f, total) => {
+        if (sink.have && sink.have.has(f)) { reused++; return; }   // (on the server from an earlier render of this movie)
         const t1 = performance.now();
         const url = await P.frameShot({width: W, height: H, samples: traced ? s.samples : 0, supersample: s.supersample, signal});
         const le = traced && P.lastExport ? P.lastExport() : null;      // (the tracer's own record: a frame it could not trace)
@@ -401,20 +403,35 @@
       const out = await sink.finish();
       const per = times.reduce((a, b) => a + b, 0) / Math.max(1, times.length);
       // (traced: what the tracer says it did - asked for, a frame it could not trace was drawn interactively)
-      const known = traced && P.lastExport, all = traced && (!known || nTraced === n);
+      const known = traced && P.lastExport, all = traced && (!known || nTraced === n - reused);   // (reused: as rendered before)
       state.last = Object.assign(out, {frames: n, width: W, height: H, fps: s.fps, traced: all, traced_frames: known ? nTraced : (traced ? n : 0),
         samples: all ? s.samples : 0, reason: all ? '' : why, ms_per_frame: Math.round(per), seconds: +((performance.now() - t0) / 1000).toFixed(1),
         renderer: P.viewer().software ? 'software' : 'gpu'});
-      const how = all ? `path traced ${s.samples} samples a frame` : traced ? `path traced ${nTraced} of ${n} frames, the others by the interactive renderer (${why})` : 'interactive renderer';
-      return `${out.file} (${n} frames, ${W} × ${H}, ${how}, ${Math.round(per)} ms a frame; ${out.how})`;
+      state.last.reused = reused;
+      const how = all ? `path traced ${s.samples} samples a frame` : traced ? `path traced ${nTraced} of ${n - reused} frames, the others by the interactive renderer (${why})` : 'interactive renderer';
+      const re = reused ? `, ${reused} frames reused from an earlier render of this movie` : '';
+      return `${out.file} (${n} frames${re}, ${W} × ${H}, ${how}${times.length ? `, ${Math.round(per)} ms a frame` : ''}; ${out.how})`;
     } catch (e) {
-      if (sink && sink.cancel) await sink.cancel();
+      // (stopped: the frames go; a failure: a server's frames stay for the next movie encode, which uses them)
+      if (sink && sink.cancel && (e.name === 'AbortError' || !sink.keeps)) await sink.cancel();
       if (e.name === 'AbortError') return 'movie rendering stopped';
+      if (sink && sink.keeps && !/kept on the server/.test(String(e.message))) {   // (a failed encode: marked by the server)
+        await sink.keep(e.message);
+        throw new Error(`${e.message}; the frames rendered so far are kept on the server, and movie encode with the same settings goes on from them`);
+      }
       throw e;
     } finally {
       if (cleanup) await cleanup();
       state.mode = 'idle'; state.abort = null; state.progress = null; render();
     }
+  }
+  // a render's key: what decides its frames' pixels (the start, the script, the size, the tracing, the page's frameKey) - the server reopens
+  // the kept frames of a render with the same key (studio_movie.open_movie). FNV-1a, two seeds: 16 hex digits.
+  function renderKey(s, W, H) {
+    const t = JSON.stringify({start: state.start, script: state.script, W, H, trace: s.trace ?? null, samples: s.samples, supersample: s.supersample,
+      frame: P.frameKey ? P.frameKey() : null});      // (what else the page's frames take: the export background)
+    const h = seed => { let x = seed >>> 0; for (let i = 0; i < t.length; i++) { x ^= t.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } return x.toString(16).padStart(8, '0'); };
+    return h(2166136261) + h(0x9747b28c);
   }
   // where the frames go: the server's encoder (ffmpeg), else the browser's (WebCodecs, MediaRecorder), else a binding
   // (cel.render's headless page: window.celerisMovieFrame)
@@ -426,9 +443,10 @@
     try { enc = await P.api('/api/project/studio/movie/encoder'); } catch (e) { enc = null; }
     const want = String(s.format || 'mp4').toLowerCase();
     if (enc && enc.encoder && enc.writable && (want === 'mp4' || want === 'webm')) {
-      const {id} = await P.api('/api/project/studio/movie/begin', {});
+      const b = await P.api('/api/project/studio/movie/begin', s.key ? {key: s.key} : {}), id = b.id;
       const ups = [];
       return {
+        keeps: true, have: new Set(b.have || []),
         async add(f, url) {
           const blob = await (await fetch(url)).blob();
           const p = fetch(P.url(`/api/project/studio/movie/frame?id=${encodeURIComponent(id)}&i=${f}`), {method: 'POST', body: blob, headers: {'Content-Type': 'image/png'}})
@@ -441,6 +459,7 @@
           return {file: r.path, url: r.url, bytes: r.bytes, how: `encoded on the server: ${r.encoder} (${r.codec})`, encoder: r.encoder, codec: r.codec};
         },
         cancel: () => P.api('/api/project/studio/movie/cancel', {id}).catch(() => {}),
+        keep: why => P.api('/api/project/studio/movie/cancel', {id, keep: String(why || 'the render stopped').slice(0, 600)}).catch(() => {}),
       };
     }
     return browserSink(s, enc);

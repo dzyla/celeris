@@ -212,6 +212,8 @@ def write_outputs(project, job, S: TomoSet, out: dict, sym: str, diameter_a: flo
         except Exception as e:                                   # noqa: BLE001 - a figure only
             log(f"[tomo 3d] particle_scale.png not made: {e!r}")
     relion = save_poses(project, job, S, fit, used=used, log=log, extra=extra)
+    if isinstance(relion, dict) and relion.get("warning"):       # (logged by _finish_relion: the summary's too)
+        report.setdefault("warnings", []).append(relion["warning"])
     d_close = float(getattr(S, "duplicate_distance", 0.0) or 0.0) or CROSS_HALF_FRAC * (diameter_a or 0.8 * box_a)
     close = cross_half_close(refined_positions(S), S.ts, S.half.numpy(), d_close)
     report["cross_half_close"] = dict(distance_a=round(d_close, 1), particles=int(close.sum()),
@@ -413,6 +415,9 @@ def write_relion(project, job, S: TomoSet, ang: np.ndarray, o: np.ndarray, used:
              for i, (t, nr) in enumerate(zip(S.ts, np.asarray(S.tp.particles["number"])[S.index]))}
     k = np.array([names.get(str(v), -1) for v in df["rlnTomoParticleName"]])
     ok = k >= 0
+    found = np.zeros(S.n, bool)
+    found[k[ok]] = True
+    absent = int((used & ~found).sum())          # (used here, not in the extraction's star: relion_placed left them out)
     ok[ok] = used[k[ok]]
     df = df[ok].copy()
     k = k[ok]
@@ -421,12 +426,15 @@ def write_relion(project, job, S: TomoSet, ang: np.ndarray, o: np.ndarray, used:
                  ("rlnRandomSubset", S.half.numpy()[k] + 1)):
         df[c] = v
     return _finish_relion(project, job, src, d, df, np.asarray(S.tp.particles["uid"])[S.index][k], np.asarray(S.ts)[k],
-                          S.tp.ts_set, int((~used).sum()), bool((S.ishift != 0).any()), log)
+                          S.tp.ts_set, int((~used).sum()), bool((S.ishift != 0).any()), log, absent)
 
 
-def _finish_relion(project, job, src, d, df, uids, ts_of, ts_set, left_out: int, ishift_any: bool, log) -> dict:
+def _finish_relion(project, job, src, d, df, uids, ts_of, ts_set, left_out: int, ishift_any: bool, log,
+                   absent: int = 0) -> dict:
     """The pose job's relion/ from its rows of the extraction's particles star (df, posed): particles.star,
-    tomograms.star (+ tilt_series/) copied from the extraction's export src, motion.star, optimisation_set.star."""
+    tomograms.star (+ tilt_series/) copied from the extraction's export src, motion.star, optimisation_set.star.
+    absent: particles this job used that the extraction's star does not hold (their tomogram size was not known:
+    tomo_pick.relion_placed) - counted in the result's not_in_export and its warning, not in left_out."""
     import shutil
     from .star import write_star
     from .tomo_pick import pairs
@@ -455,6 +463,12 @@ def _finish_relion(project, job, src, d, df, uids, ts_of, ts_set, left_out: int,
         opt["rlnTomoTrajectoriesFile"] = os.path.abspath(motion)
     write_star(os.path.join(folder, "optimisation_set.star"), {"optimisation_set": pairs(opt)})
     out = dict(particles=int(len(df)), left_out=int(left_out), motion=project.rel(motion) if motion else None)
+    if absent:
+        out["not_in_export"] = int(absent)
+        out["warning"] = (f"{absent:,} particle{'s' if absent != 1 else ''} of this job are not in relion/particles.star: "
+                          "the extraction's RELION export left them out (the size of their tomograms is not known). "
+                          "Reconstruct a tomogram of those tilt series and extract again to export them")
+        log(f"[{job.name}] warning: {out['warning']}")
     if motion and ishift_any:
         out["note"] = ("relion/motion.star holds this job's per-image shifts; the particle stacks it names were cut "
                        "without them: re-extract (relion_tomo_subtomo with relion/optimisation_set.star, or a "
@@ -484,6 +498,7 @@ def _relion_from_poses(project, job, tp, log) -> str:
     rows = [pose.get(uid_of.get(str(nm), ("", -1)), -1) for nm in df["rlnTomoParticleName"]]
     rows = np.asarray(rows, np.int64)
     keep = rows >= 0
+    absent = int(len(pose) - len(set(rows[keep].tolist())))    # (used poses the extraction's star does not hold)
     df = df[keep].copy()
     r = rows[keep]
     for c, k in (("rlnAngleRot", "rot"), ("rlnAngleTilt", "tilt"), ("rlnAnglePsi", "psi"),
@@ -495,7 +510,7 @@ def _relion_from_poses(project, job, tp, log) -> str:
     keys = [(ex_index[uid_of[str(nm)][0]], uid_of[str(nm)][1]) for nm in df["rlnTomoParticleName"]]
     ish = os.path.isdir(os.path.join(job.path, "ishifts"))
     _finish_relion(project, job, src, d, df, [u for _, u in keys], [t for t, _ in keys], tp.ts_set,
-                   int(len(q["uid"]) - used.sum()), ish, log)
+                   int(len(q["uid"]) - used.sum()), ish, log, absent)
     return os.path.join(job.path, "relion", "particles.star")
 
 

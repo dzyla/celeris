@@ -155,7 +155,12 @@ def prepare(avgs, counts, apix: float, res_a: float = 8.0, radius_a: float = 0.0
     a = np.asarray(avgs, np.float64)
     counts = np.asarray(counts, np.float64)
     K, b, _ = a.shape
-    keep = [int(i) for i in np.argsort(-counts, kind="stable") if counts[i] >= min_share * counts.sum()][:max_classes]
+    order = [int(i) for i in np.argsort(-counts, kind="stable")]
+    keep = [i for i in order if counts[i] >= min_share * counts.sum()][:max_classes]
+    if not keep:            # more than 1 / min_share classes of about one size: none holds the share - the largest
+        keep = order[:max_classes]
+    if not keep:
+        raise ValueError("helical scan: no class average to score")
     a, counts = a[keep], counts[keep]
     # working grid: Nyquist at res_a (never finer than the averages), even box
     apw = max(float(apix), 0.5 * float(res_a))
@@ -179,6 +184,8 @@ def prepare(avgs, counts, apix: float, res_a: float = 8.0, radius_a: float = 0.0
     off0 = axis_offset(mean)
     off = np.full(len(a), off0 if abs(off0) >= 0.25 else 0.0)
     a = _fshift_cols(a, -off)
+    if not float(radius_a or 0) >= 0:           # (clamped to 3 pixels below: scan() never saw the value given)
+        raise ValueError("radius_a: the filament's outer radius in A (0: from the picking's filament width)")
     rad = float(radius_a) or float(np.median([filament_radius(im, apw) for im in a]))
     rad = min(max(rad, 3 * apw), 0.48 * bw * apw)
     half = min(bw // 2 - 1, int(math.ceil(1.15 * rad / apw)) + 2)
@@ -252,7 +259,7 @@ class Scorer:
     predict, 1 - sum |r|^2 / sum |y|^2 over the rows each view holds and the rows' Fourier radii; a candidate's score
     is the mean over the classes, its error their standard error. A view is never predicted from its own pixels."""
 
-    def __init__(self, prep: dict, cn_max: int = 6, dev=None, max_views: int = 24, noise: float = 0.1, log=None):
+    def __init__(self, prep: dict, dev=None, max_views: int = 24, noise: float = 0.1, log=None):
         self.p = prep
         self.dev = dev or gpu.default()
         self.log = log or (lambda *a: None)
@@ -375,7 +382,7 @@ class Scorer:
             # predictions vanish where the noise is (wide view spacing) would be scored on the clean radii alone
             num = (sc * (torch.conj(y) * yh).real).sum((1, 3))                  # (C, nk)
             py = (sc * y.abs() ** 2).sum((1, 3))
-            den = torch.sqrt(py * (sc * yh.abs() ** 2).sum((1, 3)))
+            den = torch.sqrt(py) * torch.sqrt((sc * yh.abs() ** 2).sum((1, 3)))     # (sqrt(p1) sqrt(p2), float32)
             ck = num / den.clamp_min(1e-12)
             wk = py.mean(0, keepdim=True)
             out[:, c] = ((ck * wk).sum(1) / wk.sum(1).clamp_min(1e-12)).cpu().numpy()
@@ -457,9 +464,7 @@ class ScanSettings:
     rise_max_a: float = 20.0
     twist_min_deg: float = 0.0
     twist_max_deg: float = 180.0
-    point_group: str = "search"       # search (C1 .. cn_max) or one group
-    cn_max: int = 6
-    n_train: int = 4
+    point_group: str = "C1"           # the stated point group about the axis (never searched)
     max_scored: int = 20000           # per point group: above this, the layer lines pick which grid points are scored
     n_keep: int = 20                  # candidates listed
     tie_se: float = 2.0
@@ -537,15 +542,28 @@ def annotate(cands: list[dict], per_class: np.ndarray, tie_se: float = 2.0) -> l
 EXPLAIN_SHARE = 0.6      # a lattice scored explains at least this share of the best share of the observed lines
 
 
+def check_counts(n_keep, max_scored, radius_a=0.0) -> None:
+    """Refuses a scan that could list or score nothing (when the job is made, and before the scan scores: n_keep 0
+    failed in the last step, after every grid point was scored) and a negative filament radius."""
+    if int(n_keep) < 1:
+        raise ValueError("n_keep: at least 1 candidate is listed")
+    if int(max_scored) < 1:
+        raise ValueError("max_scored: at least 1 grid point is scored per point group")
+    if float(radius_a or 0) < 0:
+        raise ValueError("radius_a: the filament's outer radius in A (0: from the picking's filament width)")
+
+
 def scan(prep: dict, s: ScanSettings, lines=None, dk: float = 0.0, dev=None, log=print) -> dict:
     """Stage 1 over the whole range: per point group the grid (module docstring), filtered by the layer lines when it
     is larger than s.max_scored, scored on held-out class averages; the best local maxima refined on grids three times
     finer and listed with their ambiguities. lines / dk: helindex.observed_lines of the segments' sum of power spectra
-    (optional: without them every grid point is scored, however many)."""
+    (optional: without them every grid point is scored, and a point group whose grid holds more than s.max_scored
+    points is refused - there is nothing to choose among them by)."""
     from .helindex import point_groups, score_lattices, IndexSettings
+    check_counts(s.n_keep, s.max_scored, prep.get("radius_a", 0.0))
     t0 = time.perf_counter()
-    groups = point_groups(IndexSettings(point_group=s.point_group, cn_max=s.cn_max))
-    sc = Scorer(prep, cn_max=max(groups), dev=dev, log=log)
+    groups = point_groups(IndexSettings(point_group=s.point_group))
+    sc = Scorer(prep, dev=dev, log=log)
     L, r, d = float(prep["length_a"]), float(prep["radius_a"]), float(prep["res_a"])
     log(f"[helscan] {sc.K} class averages, "
         f"{prep['box']} px at {prep['apix']:.2f} A (length used {L:.0f} A, radius {r:.0f} A), {sc.max_views} views at most")

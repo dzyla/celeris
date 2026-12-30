@@ -137,5 +137,17 @@
     return {on: '', scope: '', how: 'custom', changed: diffs};
   }
 
-  return {same, plan, startOf, withSpecial, pasteValues, status};
+  // the symmetry field's mark (inputs.js dataset.given: '1' yours - typed, chosen, copied -, 'preset' the preset's,
+  // '' following the inputs) after a preset layer: a preset that writes it marks it 'preset' and keeps the mark it had
+  // (before); one that leaves it - Undo, another preset, its write skipped because the value was the same - gives the
+  // mark back, as does a value put back by plan (restored). untouched: the field still holds the last preset's value,
+  // even typed again - plan counts it as the preset's (its base kept), and so does its mark. -> {given, before}
+  function symGiven(given, before, mine, restored, untouched) {
+    given = untouched ? 'preset' : given || ''; before = before || '';
+    if ((mine || []).includes('sym')) return {given: 'preset', before: given === 'preset' ? before : given};
+    if (given === 'preset' || (restored || []).includes('sym')) return {given: before, before: ''};
+    return {given, before: ''};
+  }
+
+  return {same, plan, startOf, withSpecial, pasteValues, status, symGiven};
 });

@@ -1,0 +1,1303 @@
+{
+  "date": "2026-12-27",
+  "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+  "hardware": "one RTX 4500 Ada (24 GB) of a 4-GPU cluster node, GPU in shared mode, other jobs on the node; 6 CPU slots (cluster job 97153)",
+  "script": "<development scripts>/local_sharpen_eval.py",
+  "arguments": {
+    "config": "<private>",
+    "record": "<private>",
+    "only": null,
+    "arm": null,
+    "no_model_mode": false,
+    "external_only": false,
+    "allow_arms_on_held_out": false
+  },
+  "harness": "<development scripts>/spa044/sharpen/job.sh, gather_sharpen.py",
+  "protocol": "rerun at the commit of record local-sharpen-2026-11-27's protocol on its eleven cases (01-05 development, 06-08 held-out round 1 then seen, 09-11 held-out round 2), the same half maps, masks and scoring models; Celeris arms (global, localfilter, local_model_free, local_model) run at the commit; external maps of the record's runs rescored at the commit: Phenix 2.1-6048 map_sharpening local_sharpen=True sharpen_all_maps=False resolution=<global r>, half maps (local) and half maps + model model_sharpen=True (local_model); LocScale 2.4.1 default model-free (network) and -mm with the model's map. Model-based maps used the scoring model. round1_first_version of the old record is not reproduced (a development state).",
+  "not_reproduced": "round1_first_version of local-sharpen-2026-11-27 (the first frozen version on cases 06-08: the case_07 failure, local fits -382 A^2 against the global -133 A^2, low band -0.075) describes a development state before the centring fix; no released code runs it, so it is not part of this record",
+  "cases": [
+    {
+      "id": "case_01",
+      "development": true,
+      "role": "development",
+      "box": 256,
+      "apix": 1.2445,
+      "resolution_a": 3.034,
+      "b_global": -60.6,
+      "localres_median_a": 3.03,
+      "flexible_residues": 1021,
+      "flexible_threshold_a": 2.93,
+      "residues": 8298,
+      "local_b": {
+        "b_fit_median": -42.8,
+        "b_centre": -47.7,
+        "mode": "model_free",
+        "bands": 9,
+        "lo_a": 10.0,
+        "window": 1.5,
+        "ref_b": 0.0,
+        "b_local_p05": -62.6,
+        "b_local_median": -47.7,
+        "b_local_p95": -34.4
+      },
+      "seconds": {
+        "local_model_free": 0.5,
+        "local_model": 0.56
+      },
+      "total_seconds": 6.3,
+      "scores": {
+        "global": {
+          "fsc_low": 0.8896,
+          "fsc_mid": 0.856,
+          "fsc_high": 0.612,
+          "fsc_3.5_2.8": 0.4183,
+          "q_mean": 0.5341,
+          "q_flex": 0.5138,
+          "emringer": 4.868,
+          "cc_mask": 0.7551,
+          "cc_flex": 0.7335
+        },
+        "localfilter": {
+          "fsc_low": 0.892,
+          "fsc_mid": 0.8638,
+          "fsc_high": 0.6488,
+          "fsc_3.5_2.8": 0.5669,
+          "q_mean": 0.5429,
+          "q_flex": 0.521,
+          "emringer": 4.69,
+          "cc_mask": 0.757,
+          "cc_flex": 0.7529
+        },
+        "local_model_free": {
+          "fsc_low": 0.8909,
+          "fsc_mid": 0.8572,
+          "fsc_high": 0.6385,
+          "fsc_3.5_2.8": 0.5601,
+          "q_mean": 0.5376,
+          "q_flex": 0.5193,
+          "emringer": 4.686,
+          "cc_mask": 0.8083,
+          "cc_flex": 0.8056
+        },
+        "local_model": {
+          "fsc_low": 0.8915,
+          "fsc_mid": 0.8624,
+          "fsc_high": 0.6508,
+          "fsc_3.5_2.8": 0.5732,
+          "q_mean": 0.5,
+          "q_flex": 0.5019,
+          "emringer": 4.662,
+          "cc_mask": 0.8839,
+          "cc_flex": 0.8856
+        },
+        "locscale_free": {
+          "fsc_low": 0.8968,
+          "fsc_mid": 0.8507,
+          "fsc_high": 0.6096,
+          "fsc_3.5_2.8": 0.5294,
+          "q_mean": 0.4436,
+          "q_flex": 0.4847,
+          "emringer": 4.224,
+          "cc_mask": 0.8951,
+          "cc_flex": 0.8967
+        },
+        "locscale_model": {
+          "fsc_low": 0.8582,
+          "fsc_mid": 0.8428,
+          "fsc_high": 0.6346,
+          "fsc_3.5_2.8": 0.565,
+          "q_mean": 0.4524,
+          "q_flex": 0.4341,
+          "emringer": 4.307,
+          "cc_mask": 0.788,
+          "cc_flex": 0.7704
+        },
+        "phenix_local": {
+          "fsc_low": 0.8874,
+          "fsc_mid": 0.857,
+          "fsc_high": 0.6367,
+          "fsc_3.5_2.8": 0.5541,
+          "q_mean": 0.5199,
+          "q_flex": 0.5102,
+          "emringer": 4.675,
+          "cc_mask": 0.8417,
+          "cc_flex": 0.8464
+        },
+        "phenix_local_model": {
+          "fsc_low": 0.8878,
+          "fsc_mid": 0.8558,
+          "fsc_high": 0.6202,
+          "fsc_3.5_2.8": 0.5353,
+          "q_mean": 0.5446,
+          "q_flex": 0.5163,
+          "emringer": 4.742,
+          "cc_mask": 0.6571,
+          "cc_flex": 0.617
+        }
+      },
+      "kind": "soluble D2, 3.0 A"
+    },
+    {
+      "id": "case_02",
+      "development": true,
+      "role": "development",
+      "box": 288,
+      "apix": 1.315,
+      "resolution_a": 2.959,
+      "b_global": -87.7,
+      "localres_median_a": 2.99,
+      "flexible_residues": 1477,
+      "flexible_threshold_a": 2.95,
+      "residues": 6636,
+      "local_b": {
+        "b_fit_median": -80.3,
+        "b_centre": -74.8,
+        "mode": "model_free",
+        "bands": 9,
+        "lo_a": 10.0,
+        "window": 1.5,
+        "ref_b": 0.0,
+        "b_local_p05": -89.0,
+        "b_local_median": -74.8,
+        "b_local_p95": -65.4
+      },
+      "seconds": {
+        "local_model_free": 0.74,
+        "local_model": 0.9
+      },
+      "total_seconds": 7.4,
+      "scores": {
+        "global": {
+          "fsc_low": 0.8875,
+          "fsc_mid": 0.8598,
+          "fsc_high": 0.5801,
+          "fsc_3.5_3": 0.6339,
+          "q_mean": 0.5553,
+          "q_flex": 0.4613,
+          "emringer": 2.765,
+          "cc_mask": 0.819,
+          "cc_flex": 0.7647
+        },
+        "localfilter": {
+          "fsc_low": 0.8882,
+          "fsc_mid": 0.8647,
+          "fsc_high": 0.617,
+          "fsc_3.5_3": 0.6601,
+          "q_mean": 0.5658,
+          "q_flex": 0.4871,
+          "emringer": 2.563,
+          "cc_mask": 0.8217,
+          "cc_flex": 0.7937
+        },
+        "local_model_free": {
+          "fsc_low": 0.8892,
+          "fsc_mid": 0.8618,
+          "fsc_high": 0.6111,
+          "fsc_3.5_3": 0.6533,
+          "q_mean": 0.5642,
+          "q_flex": 0.4871,
+          "emringer": 2.589,
+          "cc_mask": 0.8485,
+          "cc_flex": 0.8308
+        },
+        "local_model": {
+          "fsc_low": 0.8873,
+          "fsc_mid": 0.8634,
+          "fsc_high": 0.6243,
+          "fsc_3.5_3": 0.6652,
+          "q_mean": 0.5602,
+          "q_flex": 0.4848,
+          "emringer": 2.734,
+          "cc_mask": 0.865,
+          "cc_flex": 0.856
+        },
+        "locscale_free": {
+          "fsc_low": 0.8872,
+          "fsc_mid": 0.8312,
+          "fsc_high": 0.5558,
+          "fsc_3.5_3": 0.5975,
+          "q_mean": 0.4892,
+          "q_flex": 0.4413,
+          "emringer": 3.151,
+          "cc_mask": 0.85,
+          "cc_flex": 0.853
+        },
+        "locscale_model": {
+          "fsc_low": 0.889,
+          "fsc_mid": 0.8653,
+          "fsc_high": 0.6644,
+          "fsc_3.5_3": 0.6959,
+          "q_mean": 0.5228,
+          "q_flex": 0.4334,
+          "emringer": 2.768,
+          "cc_mask": 0.8712,
+          "cc_flex": 0.8522
+        },
+        "phenix_local": {
+          "fsc_low": 0.8645,
+          "fsc_mid": 0.8336,
+          "fsc_high": 0.5851,
+          "fsc_3.5_3": 0.6292,
+          "q_mean": 0.5456,
+          "q_flex": 0.446,
+          "emringer": 2.26,
+          "cc_mask": 0.7753,
+          "cc_flex": 0.6715
+        },
+        "phenix_local_model": {
+          "fsc_low": 0.8877,
+          "fsc_mid": 0.8583,
+          "fsc_high": 0.5909,
+          "fsc_3.5_3": 0.6373,
+          "q_mean": 0.5591,
+          "q_flex": 0.4698,
+          "emringer": 2.733,
+          "cc_mask": 0.8095,
+          "cc_flex": 0.7497
+        }
+      },
+      "kind": "soluble D7, 3.0 A"
+    },
+    {
+      "id": "case_03",
+      "development": true,
+      "role": "development",
+      "box": 256,
+      "apix": 1.3,
+      "resolution_a": 3.782,
+      "b_global": -90.8,
+      "localres_median_a": 5.9,
+      "flexible_residues": 482,
+      "flexible_threshold_a": 3.65,
+      "residues": 1928,
+      "local_b": {
+        "b_fit_median": -185.3,
+        "b_centre": -77.1,
+        "mode": "model_free",
+        "bands": 8,
+        "lo_a": 10.0,
+        "window": 1.5,
+        "ref_b": 0.0,
+        "b_local_p05": -100.3,
+        "b_local_median": -77.1,
+        "b_local_p95": -53.9
+      },
+      "seconds": {
+        "local_model_free": 0.45,
+        "local_model": 0.5
+      },
+      "total_seconds": 4.1,
+      "scores": {
+        "global": {
+          "fsc_low": 0.7902,
+          "fsc_mid": 0.8233,
+          "fsc_high": 0.7007,
+          "fsc_4.5_3.6": 0.6235,
+          "q_mean": 0.4129,
+          "q_flex": 0.331,
+          "emringer": 2.829,
+          "cc_mask": 0.5349,
+          "cc_flex": 0.6434
+        },
+        "localfilter": {
+          "fsc_low": 0.7903,
+          "fsc_mid": 0.8256,
+          "fsc_high": 0.7245,
+          "fsc_4.5_3.6": 0.701,
+          "q_mean": 0.421,
+          "q_flex": 0.3378,
+          "emringer": 2.88,
+          "cc_mask": 0.5329,
+          "cc_flex": 0.6562
+        },
+        "local_model_free": {
+          "fsc_low": 0.7845,
+          "fsc_mid": 0.8258,
+          "fsc_high": 0.7367,
+          "fsc_4.5_3.6": 0.7195,
+          "q_mean": 0.4169,
+          "q_flex": 0.3381,
+          "emringer": 3.021,
+          "cc_mask": 0.6281,
+          "cc_flex": 0.7403
+        },
+        "local_model": {
+          "fsc_low": 0.7759,
+          "fsc_mid": 0.8179,
+          "fsc_high": 0.721,
+          "fsc_4.5_3.6": 0.7016,
+          "q_mean": 0.3925,
+          "q_flex": 0.3275,
+          "emringer": 2.866,
+          "cc_mask": 0.7144,
+          "cc_flex": 0.7876
+        },
+        "locscale_free": {
+          "fsc_low": 0.7802,
+          "fsc_mid": 0.8177,
+          "fsc_high": 0.7155,
+          "fsc_4.5_3.6": 0.6987,
+          "q_mean": 0.4007,
+          "q_flex": 0.3252,
+          "emringer": 2.489,
+          "cc_mask": 0.6848,
+          "cc_flex": 0.6981
+        },
+        "locscale_model": {
+          "fsc_low": 0.7835,
+          "fsc_mid": 0.7903,
+          "fsc_high": 0.5429,
+          "fsc_4.5_3.6": 0.5258,
+          "q_mean": 0.3583,
+          "q_flex": 0.3037,
+          "emringer": 1.194,
+          "cc_mask": 0.7685,
+          "cc_flex": 0.8144
+        },
+        "phenix_local": {
+          "fsc_low": 0.3911,
+          "fsc_mid": 0.5704,
+          "fsc_high": 0.6332,
+          "fsc_4.5_3.6": 0.6145,
+          "q_mean": 0.3689,
+          "q_flex": 0.2761,
+          "emringer": 0.365,
+          "cc_mask": 0.1681,
+          "cc_flex": 0.2482
+        },
+        "phenix_local_model": {
+          "fsc_low": 0.7889,
+          "fsc_mid": 0.8163,
+          "fsc_high": 0.7107,
+          "fsc_4.5_3.6": 0.6908,
+          "q_mean": 0.4233,
+          "q_flex": 0.3167,
+          "emringer": 2.957,
+          "cc_mask": 0.5244,
+          "cc_flex": 0.6115
+        }
+      },
+      "kind": "membrane C4, 3.8 A"
+    },
+    {
+      "id": "case_04",
+      "development": true,
+      "role": "development",
+      "box": 240,
+      "apix": 1.032,
+      "resolution_a": 3.81,
+      "b_global": -75.4,
+      "localres_median_a": 5.4,
+      "flexible_residues": 280,
+      "flexible_threshold_a": 3.84,
+      "residues": 1124,
+      "local_b": {
+        "b_fit_median": -122.4,
+        "b_centre": -61.7,
+        "mode": "model_free",
+        "bands": 8,
+        "lo_a": 10.0,
+        "window": 1.5,
+        "ref_b": 0.0,
+        "b_local_p05": -85.3,
+        "b_local_median": -61.7,
+        "b_local_p95": -38.2
+      },
+      "seconds": {
+        "local_model_free": 0.36,
+        "local_model": 0.4
+      },
+      "total_seconds": 3.8,
+      "scores": {
+        "global": {
+          "fsc_low": 0.7348,
+          "fsc_mid": 0.7752,
+          "fsc_high": 0.6307,
+          "fsc_4.5_3.6": 0.5498,
+          "q_mean": 0.425,
+          "q_flex": 0.2948,
+          "emringer": 2.649,
+          "cc_mask": 0.7053,
+          "cc_flex": 0.6609
+        },
+        "localfilter": {
+          "fsc_low": 0.7365,
+          "fsc_mid": 0.7769,
+          "fsc_high": 0.6531,
+          "fsc_4.5_3.6": 0.6244,
+          "q_mean": 0.4329,
+          "q_flex": 0.3067,
+          "emringer": 2.592,
+          "cc_mask": 0.705,
+          "cc_flex": 0.6792
+        },
+        "local_model_free": {
+          "fsc_low": 0.7315,
+          "fsc_mid": 0.7745,
+          "fsc_high": 0.6525,
+          "fsc_4.5_3.6": 0.627,
+          "q_mean": 0.4304,
+          "q_flex": 0.306,
+          "emringer": 2.736,
+          "cc_mask": 0.762,
+          "cc_flex": 0.7171
+        },
+        "local_model": {
+          "fsc_low": 0.7303,
+          "fsc_mid": 0.7742,
+          "fsc_high": 0.6488,
+          "fsc_4.5_3.6": 0.6208,
+          "q_mean": 0.4205,
+          "q_flex": 0.3015,
+          "emringer": 2.812,
+          "cc_mask": 0.7952,
+          "cc_flex": 0.7309
+        },
+        "locscale_free": {
+          "fsc_low": 0.7311,
+          "fsc_mid": 0.7744,
+          "fsc_high": 0.6408,
+          "fsc_4.5_3.6": 0.6129,
+          "q_mean": 0.4117,
+          "q_flex": 0.2885,
+          "emringer": 2.625,
+          "cc_mask": 0.7935,
+          "cc_flex": 0.704
+        },
+        "locscale_model": {
+          "fsc_low": 0.6844,
+          "fsc_mid": 0.7774,
+          "fsc_high": 0.6371,
+          "fsc_4.5_3.6": 0.6112,
+          "q_mean": 0.3016,
+          "q_flex": 0.0895,
+          "emringer": 2.676,
+          "cc_mask": 0.6595,
+          "cc_flex": 0.4945
+        },
+        "phenix_local": {
+          "fsc_low": 0.3805,
+          "fsc_mid": 0.5201,
+          "fsc_high": 0.5693,
+          "fsc_4.5_3.6": 0.5512,
+          "q_mean": 0.3768,
+          "q_flex": 0.2355,
+          "emringer": 0.214,
+          "cc_mask": 0.329,
+          "cc_flex": 0.3703
+        },
+        "phenix_local_model": {
+          "fsc_low": 0.6884,
+          "fsc_mid": 0.7628,
+          "fsc_high": 0.6505,
+          "fsc_4.5_3.6": 0.6269,
+          "q_mean": 0.4143,
+          "q_flex": 0.2607,
+          "emringer": 2.343,
+          "cc_mask": 0.5235,
+          "cc_flex": 0.3835
+        }
+      },
+      "kind": "membrane receptor-G protein complex, 3.8 A"
+    },
+    {
+      "id": "case_05",
+      "development": true,
+      "role": "development",
+      "box": 240,
+      "apix": 1.232,
+      "resolution_a": 3.479,
+      "b_global": -145.7,
+      "localres_median_a": 3.92,
+      "flexible_residues": 636,
+      "flexible_threshold_a": 3.11,
+      "residues": 2544,
+      "local_b": {
+        "b_fit_median": -141.0,
+        "b_centre": -132.2,
+        "mode": "model_free",
+        "bands": 9,
+        "lo_a": 10.0,
+        "window": 1.5,
+        "ref_b": 0.0,
+        "b_local_p05": -151.9,
+        "b_local_median": -132.2,
+        "b_local_p95": -112.6
+      },
+      "seconds": {
+        "local_model_free": 0.4,
+        "local_model": 0.45
+      },
+      "total_seconds": 3.4,
+      "scores": {
+        "global": {
+          "fsc_low": 0.7762,
+          "fsc_mid": 0.8021,
+          "fsc_high": 0.5439,
+          "fsc_4.5_3.6": 0.6743,
+          "q_mean": 0.4765,
+          "q_flex": 0.4041,
+          "emringer": 2.609,
+          "cc_mask": 0.7055,
+          "cc_flex": 0.6709
+        },
+        "localfilter": {
+          "fsc_low": 0.7767,
+          "fsc_mid": 0.8021,
+          "fsc_high": 0.5512,
+          "fsc_4.5_3.6": 0.6749,
+          "q_mean": 0.4777,
+          "q_flex": 0.4017,
+          "emringer": 2.498,
+          "cc_mask": 0.7033,
+          "cc_flex": 0.6687
+        },
+        "local_model_free": {
+          "fsc_low": 0.7744,
+          "fsc_mid": 0.8073,
+          "fsc_high": 0.5554,
+          "fsc_4.5_3.6": 0.6815,
+          "q_mean": 0.4801,
+          "q_flex": 0.4072,
+          "emringer": 2.36,
+          "cc_mask": 0.76,
+          "cc_flex": 0.7267
+        },
+        "local_model": {
+          "fsc_low": 0.7732,
+          "fsc_mid": 0.8164,
+          "fsc_high": 0.5827,
+          "fsc_4.5_3.6": 0.7036,
+          "q_mean": 0.4734,
+          "q_flex": 0.4083,
+          "emringer": 2.602,
+          "cc_mask": 0.8102,
+          "cc_flex": 0.7766
+        },
+        "locscale_free": {
+          "fsc_low": 0.7673,
+          "fsc_mid": 0.7852,
+          "fsc_high": 0.5515,
+          "fsc_4.5_3.6": 0.6612,
+          "q_mean": 0.4482,
+          "q_flex": 0.3832,
+          "emringer": 2.257,
+          "cc_mask": 0.8226,
+          "cc_flex": 0.7867
+        },
+        "locscale_model": {
+          "fsc_low": 0.7829,
+          "fsc_mid": 0.8109,
+          "fsc_high": 0.5929,
+          "fsc_4.5_3.6": 0.6956,
+          "q_mean": 0.4571,
+          "q_flex": 0.3889,
+          "emringer": 2.397,
+          "cc_mask": 0.8394,
+          "cc_flex": 0.8023
+        },
+        "phenix_local": {
+          "fsc_low": 0.7494,
+          "fsc_mid": 0.8095,
+          "fsc_high": 0.5564,
+          "fsc_4.5_3.6": 0.6841,
+          "q_mean": 0.4539,
+          "q_flex": 0.3711,
+          "emringer": 2.265,
+          "cc_mask": 0.71,
+          "cc_flex": 0.687
+        },
+        "phenix_local_model": {
+          "fsc_low": 0.7769,
+          "fsc_mid": 0.8098,
+          "fsc_high": 0.557,
+          "fsc_4.5_3.6": 0.685,
+          "q_mean": 0.4784,
+          "q_flex": 0.4007,
+          "emringer": 2.436,
+          "cc_mask": 0.683,
+          "cc_flex": 0.6433
+        }
+      },
+      "kind": "membrane C8, 3.5 A"
+    },
+    {
+      "id": "case_06",
+      "development": false,
+      "role": "held-out round 1 (seen after its first run)",
+      "box": 300,
+      "apix": 0.924,
+      "resolution_a": 2.166,
+      "b_global": -41.9,
+      "localres_median_a": 2.17,
+      "flexible_residues": 339,
+      "flexible_threshold_a": 2.13,
+      "residues": 1380,
+      "local_b": {
+        "b_fit_median": -32.0,
+        "b_centre": -30.4,
+        "mode": "model_free",
+        "bands": 11,
+        "lo_a": 10.0,
+        "window": 1.5,
+        "ref_b": 0.0,
+        "b_local_p05": -38.0,
+        "b_local_median": -30.4,
+        "b_local_p95": -22.8
+      },
+      "seconds": {
+        "local_model_free": 1.04,
+        "local_model": 1.13
+      },
+      "total_seconds": 7.0,
+      "scores": {
+        "global": {
+          "fsc_low": 0.8545,
+          "fsc_mid": 0.6755,
+          "fsc_high": 0.3583,
+          "q_mean": 0.6413,
+          "q_flex": 0.5598,
+          "emringer": 4.061,
+          "cc_mask": 0.6458,
+          "cc_flex": 0.5945
+        },
+        "localfilter": {
+          "fsc_low": 0.8548,
+          "fsc_mid": 0.6777,
+          "fsc_high": 0.3683,
+          "q_mean": 0.6424,
+          "q_flex": 0.5614,
+          "emringer": 4.081,
+          "cc_mask": 0.6406,
+          "cc_flex": 0.5944
+        },
+        "local_model_free": {
+          "fsc_low": 0.8537,
+          "fsc_mid": 0.6675,
+          "fsc_high": 0.3521,
+          "q_mean": 0.6466,
+          "q_flex": 0.577,
+          "emringer": 4.123,
+          "cc_mask": 0.7284,
+          "cc_flex": 0.6916
+        },
+        "local_model": {
+          "fsc_low": 0.8564,
+          "fsc_mid": 0.685,
+          "fsc_high": 0.3774,
+          "q_mean": 0.6362,
+          "q_flex": 0.5778,
+          "emringer": 3.93,
+          "cc_mask": 0.8227,
+          "cc_flex": 0.8012
+        },
+        "locscale_free": {
+          "fsc_low": 0.8545,
+          "fsc_mid": 0.6287,
+          "fsc_high": 0.3463,
+          "q_mean": 0.5629,
+          "q_flex": 0.514,
+          "emringer": 3.84,
+          "cc_mask": 0.86,
+          "cc_flex": 0.8597
+        },
+        "locscale_model": {
+          "fsc_low": 0.8691,
+          "fsc_mid": 0.7471,
+          "fsc_high": 0.5638,
+          "q_mean": 0.6093,
+          "q_flex": 0.51,
+          "emringer": 4.053,
+          "cc_mask": 0.826,
+          "cc_flex": 0.7928
+        },
+        "phenix_local": {
+          "fsc_low": 0.8542,
+          "fsc_mid": 0.6916,
+          "fsc_high": 0.3981,
+          "q_mean": 0.6428,
+          "q_flex": 0.5793,
+          "emringer": 3.968,
+          "cc_mask": 0.8158,
+          "cc_flex": 0.8014
+        },
+        "phenix_local_model": {
+          "fsc_low": 0.8549,
+          "fsc_mid": 0.6817,
+          "fsc_high": 0.3788,
+          "q_mean": 0.6493,
+          "q_flex": 0.5786,
+          "emringer": 4.285,
+          "cc_mask": 0.7242,
+          "cc_flex": 0.6847
+        }
+      },
+      "kind": "soluble trimer, 2.2 A"
+    },
+    {
+      "id": "case_07",
+      "development": false,
+      "role": "held-out round 1 (seen after its first run)",
+      "box": 200,
+      "apix": 1.06,
+      "resolution_a": 3.926,
+      "b_global": -133.3,
+      "localres_median_a": 4.58,
+      "flexible_residues": 215,
+      "flexible_threshold_a": 3.56,
+      "residues": 864,
+      "local_b": {
+        "b_fit_median": -238.4,
+        "b_centre": -119.6,
+        "mode": "model_free",
+        "bands": 8,
+        "lo_a": 10.0,
+        "window": 1.5,
+        "ref_b": 0.0,
+        "b_local_p05": -144.6,
+        "b_local_median": -119.6,
+        "b_local_p95": -94.6
+      },
+      "seconds": {
+        "local_model_free": 0.16,
+        "local_model": 0.2
+      },
+      "total_seconds": 2.5,
+      "scores": {
+        "global": {
+          "fsc_low": 0.6048,
+          "fsc_mid": 0.6408,
+          "fsc_high": 0.5446,
+          "q_mean": 0.3551,
+          "q_flex": 0.2725,
+          "emringer": 0.664,
+          "cc_mask": 0.6281,
+          "cc_flex": 0.6098
+        },
+        "localfilter": {
+          "fsc_low": 0.6059,
+          "fsc_mid": 0.6427,
+          "fsc_high": 0.5662,
+          "q_mean": 0.363,
+          "q_flex": 0.2761,
+          "emringer": 1.038,
+          "cc_mask": 0.6267,
+          "cc_flex": 0.6168
+        },
+        "local_model_free": {
+          "fsc_low": 0.6058,
+          "fsc_mid": 0.6456,
+          "fsc_high": 0.5662,
+          "q_mean": 0.361,
+          "q_flex": 0.2794,
+          "emringer": 0.788,
+          "cc_mask": 0.6631,
+          "cc_flex": 0.6637
+        },
+        "local_model": {
+          "fsc_low": 0.6058,
+          "fsc_mid": 0.6435,
+          "fsc_high": 0.5668,
+          "q_mean": 0.3653,
+          "q_flex": 0.2747,
+          "emringer": 0.927,
+          "cc_mask": 0.6284,
+          "cc_flex": 0.6235
+        },
+        "locscale_free": {
+          "fsc_low": 0.5586,
+          "fsc_mid": 0.5838,
+          "fsc_high": 0.4659,
+          "q_mean": 0.2538,
+          "q_flex": 0.2363,
+          "emringer": 0.573,
+          "cc_mask": 0.6784,
+          "cc_flex": 0.6934
+        },
+        "locscale_model": {
+          "fsc_low": 0.5724,
+          "fsc_mid": 0.6206,
+          "fsc_high": 0.5549,
+          "q_mean": 0.2792,
+          "q_flex": 0.2227,
+          "emringer": 0.835,
+          "cc_mask": 0.681,
+          "cc_flex": 0.6832
+        },
+        "phenix_local": {
+          "fsc_low": 0.5299,
+          "fsc_mid": 0.6126,
+          "fsc_high": 0.5639,
+          "q_mean": 0.3455,
+          "q_flex": 0.2548,
+          "emringer": 0.51,
+          "cc_mask": 0.5823,
+          "cc_flex": 0.5542
+        },
+        "phenix_local_model": {
+          "fsc_low": 0.5596,
+          "fsc_mid": 0.6094,
+          "fsc_high": 0.5549,
+          "q_mean": 0.3616,
+          "q_flex": 0.254,
+          "emringer": 1.412,
+          "cc_mask": 0.5436,
+          "cc_flex": 0.514
+        }
+      },
+      "kind": "membrane receptor-G protein complex, 3.9 A"
+    },
+    {
+      "id": "case_08",
+      "development": false,
+      "role": "held-out round 1 (seen after its first run)",
+      "box": 300,
+      "apix": 1.66,
+      "resolution_a": 4.116,
+      "b_global": -59.4,
+      "localres_median_a": 8.39,
+      "flexible_residues": 217,
+      "flexible_threshold_a": 3.65,
+      "residues": 870,
+      "local_b": {
+        "b_fit_median": -127.4,
+        "b_centre": -45.6,
+        "mode": "model_free",
+        "bands": 8,
+        "lo_a": 10.0,
+        "window": 1.5,
+        "ref_b": 0.0,
+        "b_local_p05": -73.0,
+        "b_local_median": -45.6,
+        "b_local_p95": -18.1
+      },
+      "seconds": {
+        "local_model_free": 0.78,
+        "local_model": 0.84
+      },
+      "total_seconds": 5.9,
+      "scores": {
+        "global": {
+          "fsc_low": 0.6546,
+          "fsc_mid": 0.7688,
+          "fsc_high": 0.622,
+          "q_mean": 0.4018,
+          "q_flex": 0.3097,
+          "emringer": 0.939,
+          "cc_mask": 0.784,
+          "cc_flex": 0.7774
+        },
+        "localfilter": {
+          "fsc_low": 0.6531,
+          "fsc_mid": 0.7688,
+          "fsc_high": 0.6268,
+          "q_mean": 0.4018,
+          "q_flex": 0.3011,
+          "emringer": 0.951,
+          "cc_mask": 0.784,
+          "cc_flex": 0.7793
+        },
+        "local_model_free": {
+          "fsc_low": 0.6544,
+          "fsc_mid": 0.7677,
+          "fsc_high": 0.6243,
+          "q_mean": 0.3984,
+          "q_flex": 0.3003,
+          "emringer": 1.003,
+          "cc_mask": 0.8203,
+          "cc_flex": 0.8093
+        },
+        "local_model": {
+          "fsc_low": 0.6545,
+          "fsc_mid": 0.7683,
+          "fsc_high": 0.625,
+          "q_mean": 0.3999,
+          "q_flex": 0.3019,
+          "emringer": 1.067,
+          "cc_mask": 0.8159,
+          "cc_flex": 0.8064
+        },
+        "locscale_free": {
+          "fsc_low": 0.6472,
+          "fsc_mid": 0.7702,
+          "fsc_high": 0.6309,
+          "q_mean": 0.4018,
+          "q_flex": 0.3053,
+          "emringer": 0.728,
+          "cc_mask": 0.8156,
+          "cc_flex": 0.7841
+        },
+        "locscale_model": {
+          "fsc_low": 0.6695,
+          "fsc_mid": 0.7801,
+          "fsc_high": 0.6407,
+          "q_mean": 0.3997,
+          "q_flex": 0.3053,
+          "emringer": 0.551,
+          "cc_mask": 0.8281,
+          "cc_flex": 0.8086
+        },
+        "phenix_local": {
+          "fsc_low": 0.6449,
+          "fsc_mid": 0.76,
+          "fsc_high": 0.6223,
+          "q_mean": 0.4,
+          "q_flex": 0.3044,
+          "emringer": 0.721,
+          "cc_mask": 0.8091,
+          "cc_flex": 0.8012
+        },
+        "phenix_local_model": {
+          "fsc_low": 0.66,
+          "fsc_mid": 0.7723,
+          "fsc_high": 0.6265,
+          "q_mean": 0.4022,
+          "q_flex": 0.3002,
+          "emringer": 1.068,
+          "cc_mask": 0.6554,
+          "cc_flex": 0.631
+        }
+      },
+      "kind": "soluble, focused refinement, 4.1 A"
+    },
+    {
+      "id": "case_09",
+      "development": false,
+      "role": "held-out round 2",
+      "box": 300,
+      "apix": 1.32,
+      "resolution_a": 3.246,
+      "b_global": -83.7,
+      "localres_median_a": 3.76,
+      "flexible_residues": 338,
+      "flexible_threshold_a": 2.98,
+      "residues": 1368,
+      "local_b": {
+        "b_fit_median": -91.7,
+        "b_centre": -70.5,
+        "mode": "model_free",
+        "bands": 9,
+        "lo_a": 10.0,
+        "window": 1.5,
+        "ref_b": 0.0,
+        "b_local_p05": -87.6,
+        "b_local_median": -70.5,
+        "b_local_p95": -53.4
+      },
+      "seconds": {
+        "local_model_free": 0.84,
+        "local_model": 0.93
+      },
+      "total_seconds": 5.4,
+      "scores": {
+        "global": {
+          "fsc_low": 0.8474,
+          "fsc_mid": 0.8703,
+          "fsc_high": 0.6576,
+          "q_mean": 0.5493,
+          "q_flex": 0.5137,
+          "emringer": 3.26,
+          "cc_mask": 0.7734,
+          "cc_flex": 0.7538
+        },
+        "localfilter": {
+          "fsc_low": 0.8475,
+          "fsc_mid": 0.8709,
+          "fsc_high": 0.6671,
+          "q_mean": 0.554,
+          "q_flex": 0.5154,
+          "emringer": 3.231,
+          "cc_mask": 0.7701,
+          "cc_flex": 0.7519
+        },
+        "local_model_free": {
+          "fsc_low": 0.8468,
+          "fsc_mid": 0.8708,
+          "fsc_high": 0.6695,
+          "q_mean": 0.5473,
+          "q_flex": 0.5088,
+          "emringer": 3.296,
+          "cc_mask": 0.8356,
+          "cc_flex": 0.827
+        },
+        "local_model": {
+          "fsc_low": 0.8477,
+          "fsc_mid": 0.875,
+          "fsc_high": 0.6773,
+          "q_mean": 0.522,
+          "q_flex": 0.484,
+          "emringer": 3.243,
+          "cc_mask": 0.8762,
+          "cc_flex": 0.872
+        },
+        "locscale_free": {
+          "fsc_low": 0.8563,
+          "fsc_mid": 0.8663,
+          "fsc_high": 0.6579,
+          "q_mean": 0.5136,
+          "q_flex": 0.4743,
+          "emringer": 3.192,
+          "cc_mask": 0.8894,
+          "cc_flex": 0.8827
+        },
+        "locscale_model": {
+          "fsc_low": 0.8606,
+          "fsc_mid": 0.8745,
+          "fsc_high": 0.6479,
+          "q_mean": 0.5211,
+          "q_flex": 0.4743,
+          "emringer": 3.07,
+          "cc_mask": 0.8855,
+          "cc_flex": 0.8769
+        },
+        "phenix_local": {
+          "fsc_low": 0.8463,
+          "fsc_mid": 0.8727,
+          "fsc_high": 0.6717,
+          "q_mean": 0.555,
+          "q_flex": 0.5073,
+          "emringer": 3.183,
+          "cc_mask": 0.8048,
+          "cc_flex": 0.7971
+        },
+        "phenix_local_model": {
+          "fsc_low": 0.8486,
+          "fsc_mid": 0.8708,
+          "fsc_high": 0.6667,
+          "q_mean": 0.5574,
+          "q_flex": 0.5139,
+          "emringer": 3.181,
+          "cc_mask": 0.7033,
+          "cc_flex": 0.6713
+        }
+      },
+      "kind": "membrane, 3.2 A"
+    },
+    {
+      "id": "case_10",
+      "development": false,
+      "role": "held-out round 2",
+      "box": 256,
+      "apix": 0.83,
+      "resolution_a": 3.863,
+      "b_global": -174.9,
+      "localres_median_a": 5.25,
+      "flexible_residues": 106,
+      "flexible_threshold_a": 3.47,
+      "residues": 425,
+      "local_b": {
+        "b_fit_median": -331.9,
+        "b_centre": -161.2,
+        "mode": "model_free",
+        "bands": 8,
+        "lo_a": 10.0,
+        "window": 1.5,
+        "ref_b": 0.0,
+        "b_local_p05": -185.4,
+        "b_local_median": -161.2,
+        "b_local_p95": -137.0
+      },
+      "seconds": {
+        "local_model_free": 0.46,
+        "local_model": 0.51
+      },
+      "total_seconds": 4.4,
+      "scores": {
+        "global": {
+          "fsc_low": 0.6229,
+          "fsc_mid": 0.7368,
+          "fsc_high": 0.6267,
+          "q_mean": 0.3995,
+          "q_flex": 0.3266,
+          "emringer": 2.371,
+          "cc_mask": 0.6242,
+          "cc_flex": 0.6493
+        },
+        "localfilter": {
+          "fsc_low": 0.6238,
+          "fsc_mid": 0.7376,
+          "fsc_high": 0.6438,
+          "q_mean": 0.4056,
+          "q_flex": 0.3274,
+          "emringer": 2.835,
+          "cc_mask": 0.6201,
+          "cc_flex": 0.6484
+        },
+        "local_model_free": {
+          "fsc_low": 0.6181,
+          "fsc_mid": 0.7331,
+          "fsc_high": 0.6401,
+          "q_mean": 0.3992,
+          "q_flex": 0.319,
+          "emringer": 2.871,
+          "cc_mask": 0.6847,
+          "cc_flex": 0.7085
+        },
+        "local_model": {
+          "fsc_low": 0.6241,
+          "fsc_mid": 0.737,
+          "fsc_high": 0.6435,
+          "q_mean": 0.408,
+          "q_flex": 0.3276,
+          "emringer": 2.594,
+          "cc_mask": 0.6129,
+          "cc_flex": 0.6581
+        },
+        "locscale_free": {
+          "fsc_low": 0.6019,
+          "fsc_mid": 0.7034,
+          "fsc_high": 0.5999,
+          "q_mean": 0.3238,
+          "q_flex": 0.2792,
+          "emringer": 2.319,
+          "cc_mask": 0.756,
+          "cc_flex": 0.7498
+        },
+        "locscale_model": {
+          "fsc_low": 0.6151,
+          "fsc_mid": 0.7206,
+          "fsc_high": 0.6213,
+          "q_mean": 0.3346,
+          "q_flex": 0.2783,
+          "emringer": 2.431,
+          "cc_mask": 0.7798,
+          "cc_flex": 0.7726
+        },
+        "phenix_local": {
+          "fsc_low": 0.342,
+          "fsc_mid": 0.5802,
+          "fsc_high": 0.591,
+          "q_mean": 0.3139,
+          "q_flex": 0.235,
+          "emringer": -0.748,
+          "cc_mask": 0.447,
+          "cc_flex": 0.4384
+        },
+        "phenix_local_model": {
+          "fsc_low": 0.621,
+          "fsc_mid": 0.7345,
+          "fsc_high": 0.6469,
+          "q_mean": 0.3939,
+          "q_flex": 0.2944,
+          "emringer": 2.791,
+          "cc_mask": 0.568,
+          "cc_flex": 0.5743
+        }
+      },
+      "kind": "membrane transporter, 3.9 A"
+    },
+    {
+      "id": "case_11",
+      "development": false,
+      "role": "held-out round 2",
+      "box": 190,
+      "apix": 1.217,
+      "resolution_a": 4.817,
+      "b_global": -341.2,
+      "localres_median_a": 6.39,
+      "flexible_residues": 120,
+      "flexible_threshold_a": 4.46,
+      "residues": 483,
+      "local_b": {
+        "b_fit_median": -378.1,
+        "b_centre": -327.0,
+        "mode": "model_free",
+        "bands": 7,
+        "lo_a": 10.0,
+        "window": 1.5,
+        "ref_b": 0.0,
+        "b_local_p05": -338.4,
+        "b_local_median": -327.0,
+        "b_local_p95": -289.3
+      },
+      "seconds": {
+        "local_model_free": 0.11,
+        "local_model": 0.13
+      },
+      "total_seconds": 1.8,
+      "scores": {
+        "global": {
+          "fsc_low": 0.6697,
+          "fsc_mid": 0.5971,
+          "fsc_high": 0.4122,
+          "q_mean": 0.2282,
+          "q_flex": 0.1864,
+          "emringer": -0.092,
+          "cc_mask": 0.6438,
+          "cc_flex": 0.7005
+        },
+        "localfilter": {
+          "fsc_low": 0.6709,
+          "fsc_mid": 0.5991,
+          "fsc_high": 0.44,
+          "q_mean": 0.2488,
+          "q_flex": 0.2024,
+          "emringer": -0.159,
+          "cc_mask": 0.6164,
+          "cc_flex": 0.6894
+        },
+        "local_model_free": {
+          "fsc_low": 0.6747,
+          "fsc_mid": 0.594,
+          "fsc_high": 0.4293,
+          "q_mean": 0.2573,
+          "q_flex": 0.2156,
+          "emringer": -0.329,
+          "cc_mask": 0.7472,
+          "cc_flex": 0.805
+        },
+        "local_model": {
+          "fsc_low": 0.6726,
+          "fsc_mid": 0.5878,
+          "fsc_high": 0.4099,
+          "q_mean": 0.2416,
+          "q_flex": 0.2172,
+          "emringer": -0.329,
+          "cc_mask": 0.8165,
+          "cc_flex": 0.8478
+        },
+        "locscale_free": {
+          "fsc_low": 0.6658,
+          "fsc_mid": 0.569,
+          "fsc_high": 0.3788,
+          "q_mean": 0.2305,
+          "q_flex": 0.2135,
+          "emringer": -0.687,
+          "cc_mask": 0.8423,
+          "cc_flex": 0.8532
+        },
+        "locscale_model": {
+          "fsc_low": 0.68,
+          "fsc_mid": 0.5738,
+          "fsc_high": 0.3661,
+          "q_mean": 0.2351,
+          "q_flex": 0.2146,
+          "emringer": 0.504,
+          "cc_mask": 0.8704,
+          "cc_flex": 0.886
+        },
+        "phenix_local": {
+          "fsc_low": 0.5466,
+          "fsc_mid": 0.4408,
+          "fsc_high": 0.296,
+          "q_mean": 0.2386,
+          "q_flex": 0.2142,
+          "emringer": -0.318,
+          "cc_mask": 0.5443,
+          "cc_flex": 0.6431
+        },
+        "phenix_local_model": {
+          "fsc_low": 0.4388,
+          "fsc_mid": 0.4025,
+          "fsc_high": 0.276,
+          "q_mean": 0.2409,
+          "q_flex": 0.1944,
+          "emringer": -0.493,
+          "cc_mask": 0.4284,
+          "cc_flex": 0.4299
+        }
+      },
+      "kind": "soluble complex with flexible linkers, 4.8 A"
+    }
+  ]
+}

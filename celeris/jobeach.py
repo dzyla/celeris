@@ -77,14 +77,20 @@ def _spec(job_type: str):
 
 def plan(project: Project, job_type: str, inputs: dict, settings: dict | None = None, label: str = "") -> list[dict]:
     """The jobs `queue_each` would make, each checked as jobs.check_job checks a job (nothing written): a list of
-    dict(ref, label, inputs, ok, error)."""
+    dict(ref, label, inputs, settings, ok, error) - settings: the given ones, with each job's own input symmetry where
+    they state none (jobinputs.with_input_symmetry: classes of a C2 and of a D2 refinement, each its own)."""
+    from .jobinputs import with_input_symmetry
     from .jobs import check_job
     name, refs = each_input(_spec(job_type), inputs)
     out = []
     for r in refs:
         ins = {**inputs, name: r}
-        c = check_job(project, job_type, ins, dict(settings or {}))
-        out.append(dict(ref=r, label=_label(project, label, r), inputs=ins, ok=c["ok"], error=c["error"]))
+        try:
+            st, _ = with_input_symmetry(project, job_type, ins, settings)
+        except (KeyError, ValueError, TypeError):    # (the input refused below, in check_job's words)
+            st = dict(settings or {})
+        c = check_job(project, job_type, ins, dict(st))
+        out.append(dict(ref=r, label=_label(project, label, r), inputs=ins, settings=st, ok=c["ok"], error=c["error"]))
     return out
 
 
@@ -152,7 +158,7 @@ def queue_each(project: Project, job_type: str, inputs: dict, settings: dict | N
             for k, x in enumerate(p):
                 ref = x["ref"]
                 own = k in streams
-                queue_job(project, job_type, x["inputs"], dict(settings or {}, **({"stream": True} if own else {})),
+                queue_job(project, job_type, x["inputs"], dict(x["settings"], **({"stream": True} if own else {})),
                           x["label"], lane=lane, params=extra if own else params, queue=False, made=made)
             step = "queueing"
             for j, x in zip(list(made), p):

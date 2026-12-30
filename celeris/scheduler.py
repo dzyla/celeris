@@ -59,11 +59,11 @@ import sys
 import threading
 import time
 
-from . import lanes, pathmap
-from .project import SET_JOBS, Job, Project, has_classes, proc_record
+from . import envs, lanes, pathmap
+from .jobrules import MOVIE_JOBS
+from .project import SET_JOBS, Job, Project, Superseded, has_classes, proc_record
 
 AUTO_SELECT = ("Class2D", "HeteroRefine", "Class3D")    # and an InitialModel with several classes (has_classes)
-MOVIE_JOBS = ("MotionCtf", "Pick", "Extract")
 ONE_GPU = ("PlaceMolecules", "ImportMicrographs", "ManualPick", "FilamentNet", "DensityModify", "MapScore", "ParticleCurve", "AttributeGains", "Sieve", "RefineModel", "Structor", "ModelMorph", "StatePathway", "BestMicrographs", "Projections", "SimulateParticles", "SymmetryHint", "Denoise", "TomoDewedge", "TomoCropSubvolumes", "SubtomoRefine",
            "AmyloidInitialModel")          # jobs that use one GPU (AmyloidInitialModel: gpu.default()): given all
                                            # free ones, MotionCtf (5,040 movies) and Polish (4,768) kept the others
@@ -82,7 +82,7 @@ DONE_BAD = ("failed", "cancelled", "deleted")
 # Its catalog table holds a row only for a finished micrograph, so what a later job reads is whole; Resume goes on
 # from there (jobs that took it meanwhile keep the micrographs they had).
 KEPT_WHEN_STOPPED = {"MotionCtf": "micrographs", "Pick": "picks", "DeepPick": "picks", "FilamentNet": "picks",
-                     "TemplateMatch": "picks", "Extract": "chunks"}
+                     "TemplateMatch": "picks", "MergePicks": "picks", "Extract": "chunks"}
 
 
 def stopped_kept(project: Project, jobs=None) -> set:
@@ -148,13 +148,21 @@ def input_status(project: Project, jobs=None) -> dict:
 # Curate judges what is there and the micrographs that come later by its limits, curate.accepted)
 FOLLOWS = {"TemplateMatch": ("MotionCtf",), "Pick": ("MotionCtf",), "DeepPick": ("MotionCtf",),
            "FilamentNet": ("MotionCtf",), "Curate": ("MotionCtf",),
-           "Extract": ("Pick", "DeepPick", "TemplateMatch", "FilamentNet"), "Class2D": ("Extract",),
+           "Extract": ("Pick", "DeepPick", "TemplateMatch", "FilamentNet", "MergePicks"), "Class2D": ("Extract",),
+           "MergePicks": ("Pick", "DeepPick"),
            "Denoise": ("MotionCtf", "TomoReconstruct"),
            "MotionCtf": ("MotionCtf",), "RefitCtf": ("MotionCtf",)}   # (MotionCtf: a CTF refit, params refit_from,
 # beside its running source - ctfrefit.py; RefitCtf: the form type that makes it, queue_job keeps its follow)
 FOLLOW_MIN = {"Curate": 20}     # micrographs its running input must have made first (Curate: its automatic limits need
                                 # some; 1 for the others)
-RESUMABLE = ("MotionCtf", "Pick", "DeepPick", "FilamentNet", "Extract", "TemplateMatch", "Denoise",   # jobs that skip the
+def follow_types(job_type: str) -> tuple:
+    """The input types a job of this type may start beside by its `follow` param (the forms' tick, the job page's
+    Start beside: queue_job, change_follow); () for the others. Class2D starts beside its Extract by its `stream`
+    setting, not by `follow`. Served with the job types (uimeta.annotate `follows`), which the pages read."""
+    return () if job_type == "Class2D" else tuple(FOLLOWS.get(job_type, ()))
+
+
+RESUMABLE = ("MotionCtf", "Pick", "DeepPick", "FilamentNet", "Extract", "TemplateMatch", "MergePicks", "Denoise",   # jobs that skip the
              "DownloadEMPIAR", "TomoDewedge")      # micrographs they have: resume_job (and the files it has: empiar.py, .part / .part.json)
 RESTART_COPY = tuple(dict.fromkeys(RESUMABLE + MOVIE_JOBS + ("Import", "ManualPick")))   # never run again as
 # themselves from the start (replace_refusal: they resume, or Pick all again): new inputs make a new job; the job types
@@ -194,7 +202,7 @@ def queue_job(project: Project, job_type: str, inputs: dict, settings: dict | No
     from .jobs import new_job
     lv = check_queueable(project, job_type, lane, settings)       # (before the job is made: a bad lane makes none)
     if params and "follow" in params:            # start beside a running input: only types that can follow one
-        params = {k: v for k, v in params.items() if k != "follow" or (job_type in FOLLOWS and job_type != "Class2D")}
+        params = {k: v for k, v in params.items() if k != "follow" or follow_types(job_type)}
         if "follow" in params:
             params["follow"] = bool(params["follow"])
     with project.batch():                       # (one catalog connection: jobs.new_job)
@@ -204,12 +212,27 @@ def queue_job(project: Project, job_type: str, inputs: dict, settings: dict | No
             made.append(j)
         from .webtasks import say
         say("queueing it")
-        with project.transaction():             # its parameters and status: one commit
-            if lv is not None or params:
-                project.update_params(j, **({"lane": lv} if lv is not None else {}), **(params or {}))
-            if queue:
-                queue_made(project, j)
+        try:
+            with project.transaction():         # its parameters and status: one commit
+                if lv is not None or params:
+                    project.update_params(j, **({"lane": lv} if lv is not None else {}), **(params or {}))
+                if queue:
+                    queue_made(project, j)
+        except BaseException as e:              # made, not queued, and no caller takes it back (made): its row is
+            if made is None:                    # "running" under this process - for as long as this process lives
+                _UNQUEUED.add(_here_key(project, j.id))     # (Project._never_started: the reaper fails it)
+                try:
+                    project.set_status(project.job(j.id), "failed", dict(
+                        error=f"The job was made but could not be queued ({type(e).__name__}: {e}): run it again."),
+                        _when=("running",))
+                    _UNQUEUED.discard(_here_key(project, j.id))
+                except Exception:               # noqa: BLE001 - (the catalog still refuses: the reaper's turn)
+                    pass
+            raise
     return j
+
+
+_UNQUEUED: set = set()                          # (project root, job id) queue_job made and could neither queue nor fail
 
 
 def queue_made(project: Project, j: Job) -> None:
@@ -305,7 +328,11 @@ def replace_refusal(project: Project, j: Job) -> str | None:
         return why
     if j.status not in ("failed", "cancelled"):
         return f"{j.name} is {j.status}: only a stopped or failed job runs again as itself"
-    from .cluster import unsettled
+    from .cluster import submission_unsettled, unsettled
+    if submission_unsettled(project, j) is not None:
+        return (f"{j.name} was stopped while it was being submitted to the cluster: the cluster is still asked for a "
+                "job of that submission, which is cancelled when found (a few minutes at most) - its folder is not "
+                "cleared and it is not run again before that")
     if unsettled(j):
         return (f"{j.name} was marked failed while its cluster job {j.params.get('cluster_id')} was not over: it may "
                 "still run there and write into its folder, so it is followed again (in a few seconds it shows how it "
@@ -357,10 +384,46 @@ def restart_in_place(project: Project, ref, log=print, queue: bool = True) -> Jo
     with project.reserve(j, "restarted") as held:    # (cleared and queued under one reservation: no Change settings,
         dst = project.clear_run(j, reason="restart in place", reserved=held)      # second Restart or delete between)
         log(f"[restart] {j.name}: the last run's files are in {project.rel(dst)}")
+        from .inputver import remade
+        remade(project, project.job(j.id))       # (its results made again: the jobs made from it see a newer input)
         j = project.job(j.id)
         if queue:                                # (change_settings queues it after its new settings are written)
             project.set_status(j, "queued", _when=("failed", "cancelled"))     # (not over a run started since)
+            back = requeue_blocked(project, project.job(j.id), log)
+            project.update_params(project.job(j.id), requeued_with=back or None)     # (the job page says which)
     return project.job(j.id)
+
+
+def requeue_blocked(project: Project, j: Job, log=print) -> list[str]:
+    """The jobs that failed only because j had ("input <j> did not finish", written by the queue while they were
+    queued on it), and theirs in turn: queued again, as they were - same job, settings and inputs; j runs again. A job
+    that failed in its own run, was stopped, has been edited into a new job or is not run by this version stays as it
+    is. Returns their names. Without this, every job queued behind a failed job would stay failed, to be run again one
+    by one."""
+    out, todo = [], [j]
+    rows = project.jobs()
+    failed = [int(r.id) for r in rows[rows["status"] == "failed"].itertuples()]
+    while todo:
+        k = todo.pop()
+        for cid in failed:
+            c = project.job(cid)
+            if c.status != "failed" or k.id not in c.inputs or c.name in out or c.params.get("replaced_by"):
+                continue
+            summ = project.summary_of(c)
+            err = str(summ.get("error") or "")
+            if not (err.startswith("input ") and "did not finish" in err and k.name in err):
+                continue                         # (its own failure: not this one's doing)
+            if retired_refusal(project, c):
+                continue
+            try:                                 # (still failed for that reason: one run again meanwhile stays)
+                project.set_status(c, "queued", {x: v for x, v in summ.items() if x != "error"}, _when=("failed",))
+            except ValueError:
+                continue
+            out.append(c.name)
+            todo.append(c)
+    if out:
+        log(f"[restart] {j.name} runs again: {', '.join(out)} queued again with it")
+    return out
 
 
 def queue_rerun(project: Project, ref, queue: bool = True) -> Job:
@@ -407,6 +470,7 @@ def queue_rerun(project: Project, ref, queue: bool = True) -> Job:
                          else unavailable_refusal(old))
     j = spec.make(project, *input_refs(spec, old.params), settings_as_stored(old, spec.settings),
                   old.label)                                   # the user's label stays
+    _carry_named_poses(project, old, j, (j.params or {}).get("poses") == old.params.get("poses"))
     from .maputil import job_bridge_rule, job_fsc_leakage, job_fsc_relion   # the FSC bridge rule it ran
     from .jobspec import retired_carry
     project.update_params(j, fsc_bridge_rule=job_bridge_rule(old.params),     # with (not a setting: settings_of drops
@@ -647,7 +711,7 @@ def change_follow(project: Project, job, follow: bool) -> Job:
     j = project.job(job)
     if j.status not in ("queued", "waiting"):
         raise ValueError(f"{j.name} is {j.status}: only a job that has not started can change this")
-    if j.type not in FOLLOWS or j.type == "Class2D" or (j.type == "MotionCtf" and not j.params.get("refit_from")):
+    if not follow_types(j.type) or (j.type == "MotionCtf" and not j.params.get("refit_from")):
         raise ValueError(f"{j.type} jobs do not start beside a running input" + (" (Class2D: its stream setting)"
                                                                                   if j.type == "Class2D" else
                                                                                   " (only a CTF refit does)"
@@ -691,7 +755,7 @@ def beside(project: Project, j: Job, status: dict | None = None) -> Job | None:
     run = [project.job(i) for i in j.inputs if status.get(i) == "running"]
     if not run or any(u.type not in ups for u in run):
         return None
-    if not j.params.get("live"):
+    if not j.params.get("live") and j.type not in CPU_JOBS:   # (a CPU job holds no GPU: a Live pick stage's merge)
         # An ordinary follower cannot yield. It could strand the Live chain
         # when the dashboard allows more slots than Live, or when streaming
         # Class2D borrows an Extract slot. Include already-running followers.
@@ -713,6 +777,27 @@ def beside(project: Project, j: Job, status: dict | None = None) -> Job | None:
     return run[0]
 
 
+def _waiting_select_of(project: Project, src: Job) -> Job | None:
+    """The oldest Select job of a queued chain (waiting_select: a workflow's, the tutorial's) that waits for a choice of
+    `src`'s classes, or None. A Live session's waiting Select (live_hand) is not one: a choice made on the 2D page
+    is the session's choice and its waiting Select is cancelled (livesession). A chain's Select made as a job (the
+    tutorial's, a workflow's: mode "wait", no "waiting" parameter) waits as waiting_select's does; one made by
+    waiting_select comes first (a Select of mode "wait" made earlier on its own does not take the chain's choice). A
+    MapScore's waiting Select waits for a threshold on its page, not for classes."""
+    made_as_job = None
+    for r in project.jobs("Select").itertuples():
+        if r.status == "waiting":
+            k = project.job(int(r.id))
+            kp = k.params or {}
+            if kp.get("source") != src.id or kp.get("live_hand") or kp.get("source_round"):
+                continue
+            if kp.get("waiting"):
+                return k
+            if made_as_job is None and kp.get("mode") == "wait" and src.type != "MapScore":
+                made_as_job = k
+    return made_as_job
+
+
 def waiting_select(project: Project, source) -> Job:
     """A Select job of `source`'s classes that waits for the user's choice."""
     src = project.job(source)
@@ -723,53 +808,67 @@ def waiting_select(project: Project, source) -> Job:
 
 
 def complete_select(project: Project, job, classes: list[int], note: str = "", round: int | None = None) -> Job:
-    """The user's choice for a waiting Select job (or a new Select job on a classification job). round: the round of a
-    continuous (Live) Class2D whose gallery the choice was made on - refused when the job has finished another round
-    since (its classes are numbered anew each round: class 3 of round 5 is not class 3 of round 6) - unless that round
-    is kept (jobs.keep_live_round) and the Live session carries choices forward (its select stage's carry option; a
-    Class2D of no session counts as carry on): then the choice is applied to the round it was made on and moved to the
-    newest round by its particles (livesession.vote_classes: a class is kept when most of its particles were chosen).
-    The Select records chosen_round / chosen_classes / moved_to_round / moved_classes / moved_how, its own data folder
-    keeps the chosen round's kept / left-out uids (moved_voters.npz: the voters of a later carry, livesession), and the
-    returned job's params say it, for the page to show. In Live a 2D round can come every 1-2 minutes (EMPIAR-10671:
-    80-120 s at 10,000 particles a step), shorter than a person takes to look at 50 classes: four choices in a row were
-    refused there."""
+    """The user's choice for a waiting Select job (or a new Select job on a classification job). A continuous (Live)
+    Class2D's classes are numbered anew each round (class 3 of round 5 is not class 3 of round 6), and its particle
+    table, class images and summary are written one after the other: for seconds they are a round apart. So a choice
+    on it is applied to a kept round's labels (jobs.keep_live_round: one file per round, written whole, with the
+    class images the gallery shows from it), never to the table being written. round: the round the gallery showed
+    (its file; None: the newest kept). The newest kept round: taken as it is. An older kept round, when the Live
+    session carries choices forward (its select stage's carry option; a Class2D of no session counts as carry on): the
+    choice is applied to that round's labels and moved to the newest kept round by its particles
+    (livesession.vote_classes on that round's labels: a class is kept when most of its particles were chosen); with
+    carry off, or a round no longer kept, refused. The Select records chosen_round / chosen_classes / moved_to_round /
+    moved_classes / moved_how and source_round (the round whose labels it holds), its own data folder keeps the chosen
+    round's kept / left-out uids (moved_voters.npz: the voters of a later carry, livesession), and the returned job's
+    params say it, for the page to show. In Live a 2D round can come every 1-2 minutes (EMPIAR-10671: 80-120 s at
+    10,000 particles a step), shorter than a person takes to look at 50 classes: four choices in a row were refused
+    there before choices were moved."""
     from .jobs import live_round_table, newest_live_round, select_classes
     j = project.job(job)
-    src = project.job(j.params["source"]) if j.type == "Select" else j
+    if j.type != "Select":                          # a choice on a classification a Select job waits on (a chain's,
+        j = _waiting_select_of(project, j) or j     # the tutorial's): that job gets it - a new Select left the chain
+    src = project.job(j.params["source"]) if j.type == "Select" else j      # waiting behind the one nobody filled
     moved = voters = None
-    if round is not None and src.type == "Class2D":
-        now = max(int(project.summary_of(src).get("round") or 0), newest_live_round(src))   # (the table may be ahead)
-        if now and now != int(round):
-            from .livesession import carry_on, vote_classes
-            old = live_round_table(src, int(round)) if int(round) < now else None
-            again = (f"{src.name} finished round {now} while you chose (you saw round {int(round)}); its classes are "
-                     "numbered anew each round - look at the gallery again and choose")
-            if old is None:
-                raise ValueError(again)
-            if carry_on(project, src) is False:
+    at = None                                       # the kept round the selection reads
+    newest = newest_live_round(src) if src.type == "Class2D" else 0
+    if newest:
+        rnd = newest if round is None else int(round)
+        old = live_round_table(src, rnd)
+        again = (f"{src.name} finished round {newest} while you chose (you saw round {rnd}); its classes are "
+                 "numbered anew each round - look at the gallery again and choose")
+        if old is None:
+            raise ValueError(again if rnd < newest else f"{src.name} round {rnd} is not kept: look at the gallery "
+                                                        "again and choose")
+        at = rnd
+        if rnd < newest:                            # (a round kept while you chose: newest is read once - its file is
+            from .livesession import carry_on, vote_classes          # written whole, so the move and the selection
+            if carry_on(project, src) is False:                       # read the same labels)
                 raise ValueError(again + " (Carry my choice is off for this session: each round is chosen by you)")
             import numpy as np
             uid, cls = old
             chosen = sorted({int(k) for k in classes})
             pick = np.isin(cls, np.asarray(chosen, np.int64) - 1)
-            new, how = vote_classes(project, src, uid[pick], uid[~pick])
+            new, how = vote_classes(project, src, uid[pick], uid[~pick], round=newest)
             if not new:
-                raise ValueError(f"{src.name} finished round {now} while you chose (you saw round {int(round)}), "
+                raise ValueError(f"{src.name} finished round {newest} while you chose (you saw round {rnd}), "
                                  "and no class of the new round holds mostly the particles you chose: choose again")
-            moved = dict(chosen_round=int(round), chosen_classes=chosen, moved_to_round=now,
+            moved = dict(chosen_round=rnd, chosen_classes=chosen, moved_to_round=newest,
                          moved_classes=[int(k) for k in new], moved_how=how)
             voters = (uid[pick], uid[~pick])
-            note = ((note + " - ") if note else "") + (f"chosen on round {int(round)} (classes {chosen}), moved to round "
-                                                       f"{now} by their particles: classes {moved['moved_classes']} "
+            note = ((note + " - ") if note else "") + (f"chosen on round {rnd} (classes {chosen}), moved to round "
+                                                       f"{newest} by their particles: classes {moved['moved_classes']} "
                                                        f"({how})")
-            classes = new
+            classes, at = new, newest
+    elif round is not None and src.type == "Class2D" and int(project.summary_of(src).get("round") or 0) not in (
+            0, int(round)):                         # (a continuous Class2D with no round kept: the summary's round)
+        raise ValueError(f"{src.name} finished round {int(project.summary_of(src).get('round'))} while you chose "
+                         f"(you saw round {int(round)}); look at the gallery again and choose")
     if j.type == "Select":
         if j.status != "waiting":
             raise ValueError(f"{j.name} is {j.status}, not waiting for a choice")
-        out = select_classes(project, j.params["source"], classes, note=note, job=j)
+        out = select_classes(project, j.params["source"], classes, note=note, job=j, round=at)
     else:
-        out = select_classes(project, j, classes, note=note)
+        out = select_classes(project, j, classes, note=note, round=at)
     if moved:
         import numpy as np
         os.makedirs(out.data_path, exist_ok=True)
@@ -783,16 +882,61 @@ def complete_select(project: Project, job, classes: list[int], note: str = "", r
 _KEEP = object()                                 # (edit_job / _remake: where the job runs stays)
 REMAKE_KEEPS = ("follow", "live", "stream", "workflow", "workflow_key")   # params (not settings) a job made again
                                                                           # on new inputs keeps, with every live_* one
+REMAKE_DROPS = ("live_pose", "live_pose_job", "live_final", "live_final_stopped", "live_base")   # ... but these, when
+# its particles or poses come from another job (source_changed): which refinement round / finished refinement a Live
+# node's round took and the node's numbers after it (livebranch) - they were true of the old particles and poses; on
+# new ones the round would count as the node's run on a result it did not take. Another reference or mask: kept
+ROUND_SOURCE_KINDS = ("particles", "poses")      # (livebranch.POSE_KINDS: the inputs a refinement round stands behind)
 
 
-def _named_jobs(project: Project, v) -> set:
+def source_changed(p: dict) -> bool:
+    """An edit's plan (_input_plan) gives the job other particles or poses."""
+    return any(p["now"].get(i.name) != p["want"].get(i.name) for i in p["spec"].inputs if i.kind in ROUND_SOURCE_KINDS)
+
+
+def kept_marks(params: dict, moved: bool) -> dict:
+    """The parameters (not settings) a job made again keeps of the one it is made from: what follows it and the Live
+    session's marks; with other particles or poses (moved) not the round it took (REMAKE_DROPS). One rule for a queued
+    job made again under a new number (_remake) and a stopped / failed one run again (_carry_run_params)."""
+    return {k: v for k, v in (params or {}).items()
+            if k in REMAKE_KEEPS or (k.startswith("live_") and not (moved and k in REMAKE_DROPS))}
+
+
+def round_job_refusal(j: Job, values: dict | None = None) -> str | None:
+    """A continuous refinement's round kept as a job for the Live nodes (its poses: an ImportParticles job, its map
+    and half maps: an ImportMap job) is not changed: the nodes' jobs take it as that round, and a refinement on it
+    starts each half set from the half map its poses were refined against. values: settings a form sends - refused
+    only when one differs from the job's (where it runs is not its contents: the form's lane goes through)."""
+    p = j.params or {}
+    if not (p.get("live_map_round") or p.get("live_pose_round")):
+        return None
+    if values is not None:
+        from dataclasses import asdict
+        from .jobs import registry
+        from .jobspec import coerce, settings_as_stored
+        spec = registry()[j.type]
+        old = asdict(settings_as_stored(j, spec.settings))
+        if all(old.get(k) == v for k, v in coerce(spec.settings, values).items()):
+            return None
+    return (f"{j.name} is a refinement round kept for the Live nodes: its settings and inputs stay as they are "
+            f"(make a new import to use other files)")
+
+
+def _named_jobs(project: Project, v, missing: bool = False) -> set:
     """The ids of the jobs a setting's value names (jobinputs.parse_ref words: 12, "12", "12:3", "012_name", one of
-    "12, 15", a list); a word that names no job (auto, static, halves, a path) none."""
+    "12, 15", a list); a word that names no job (auto, static, halves, a path) none. missing: a job number that no
+    job of the project has counts too (as minus the number)."""
     import re
     from .jobinputs import parse_ref
     if isinstance(v, bool) or v is None:
         return set()
-    words = list(v) if isinstance(v, (list, tuple)) else re.split(r"[\s,;]+", v) if isinstance(v, str) else [v]
+    if isinstance(v, str):                      # items by commas; one with a path separator is a file path (a space
+        words = []                              # in it is not a word list: "/data/run 12 mask.mrc" names no job 12)
+        for item in re.split(r"[,;\n]+", v):
+            if "/" not in item and "\\" not in item:
+                words += item.split()
+    else:
+        words = list(v) if isinstance(v, (list, tuple)) else [v]
     out = set()
     for w in words:
         if isinstance(w, bool) or w in ("", None, 0, "0"):
@@ -808,6 +952,8 @@ def _named_jobs(project: Project, v) -> set:
         try:
             out.add(project.job(int(jr)).id)
         except (KeyError, ValueError, TypeError):
+            if missing and isinstance(jr, int) and not isinstance(jr, bool) and jr > 0:
+                out.add(-jr)
             continue
     return out
 
@@ -890,6 +1036,13 @@ def _settings_checks(project: Project, j, type_: str, s) -> None:
         raise ValueError(why)
     if type_ == "Pick":
         pl.check_pick(s)
+        from .pipeline_jobs import diameter_refusal, pick_size
+        try:
+            mics = project.job(int(j.params.get("micrographs") or 0)) if j is not None else None
+        except (KeyError, ValueError, LookupError, TypeError):
+            mics = None
+        if mics is not None and (why := diameter_refusal(project, mics, pick_size(s))):
+            raise ValueError(why)
     elif type_ == "MotionCtf":
         from .pipeline_jobs import check_motion
         from .pipeline_settings import legacy_phase
@@ -959,14 +1112,98 @@ def _settings_checks(project: Project, j, type_: str, s) -> None:
     elif type_ == "DownloadEMPIAR":
         from .empiar import dest_for
         dest_for(project, s)
+    from .modelrefine import RefineModelSettings, check_adp
+    if isinstance(s, RefineModelSettings):      # (the B-fit options the job would not use: refused as at make)
+        check_adp(s)
+
+
+# _settings_checks branches that read the job (its inputs, its stored settings): not run for a job not yet made
+_CHECKS_NEED_JOB = ("Pick", "MotionCtf", "Class3D", "ExportParticles", "TomoRefine3D", "Subtract", "DownloadEMPIAR")
+
+
+def make_settings_refusal(project: Project, type_: str, s) -> None:
+    """_settings_checks for a job that is not made yet (jobs.check_job): the refusals a type's make gives from the
+    settings alone, raised in make's words. Types whose check reads the job itself are left to make."""
+    if type_ not in _CHECKS_NEED_JOB:
+        _settings_checks(project, None, type_, s)
+
+
+def _reference_settings(type_: str) -> set:
+    """The settings of a job type that name another job: those the form draws as a job choice (uimeta job_types: a
+    mask, templates, a network, a selection) and the free-text ones (jobinputs.REFERENCE_SETTINGS)."""
+    from .jobinputs import REFERENCE_SETTINGS
+    from .uimeta import TYPES
+    return ({k for k, f in TYPES.get(type_, {}).get("fields", {}).items() if f.get("job_types")}
+            | set(REFERENCE_SETTINGS.get(type_, ())))
+
+
+def _moved_references(project: Project, j: Job, values: dict | None) -> dict:
+    """{setting: [now, new]} of the job-naming settings (_reference_settings) that `values` point at another job
+    than the one the job names now: a mask set to a MaskCreate job, or moved from one to another. One cleared, a mode
+    word (auto, static) or a file path names no job and is not among them. Such a change is a change of the job's
+    inputs (edit_job): its make checks the job named and puts it among the job's inputs, so the queue runs the job
+    after it. Values no setting takes are left to the caller's own checks."""
+    from .jobs import registry
+    from .jobspec import coerce, settings_as_stored
+    from .moviejobs import movie_registry
+    if not values:
+        return {}
+    made = _as_made(j)
+    spec = registry().get(made.type) or movie_registry().get(made.type)
+    refs = _reference_settings(made.type) & set(values) if spec is not None else set()
+    if not refs:
+        return {}
+    try:
+        given = coerce(spec.settings, {k: values[k] for k in refs})
+    except (ValueError, TypeError):             # (refused in the caller's words, with every other value)
+        return {}
+    if j.type == "Extract":
+        from . import pipeline as pl
+        old = pl.extract_settings(project, j)
+    else:
+        old = settings_as_stored(made, spec.settings)
+    return moved_between(project, made.type, old, given)
+
+
+def moved_between(project: Project, type_: str, old, given: dict) -> dict:
+    """{setting: [now, new]} of the job-naming settings of a job type (_reference_settings) that the values `given`
+    (coerced) point at another job than `old` (its settings) does - the one rule edit_job and the Live stream editor
+    (livestream.preview) share. A number no job has counts (refused as at make, never stored); cleared, a mode word or
+    a file path names no job and is not among them."""
+    out = {}
+    for k in sorted(_reference_settings(type_) & set(given)):
+        new = _named_jobs(project, given[k], missing=True)
+        if new and new != _named_jobs(project, getattr(old, k, None), missing=True):
+            out[k] = [getattr(old, k, None), given[k]]
+    return out
+
+
+def moved_refusal(project: Project, moved: dict) -> str:
+    """Why settings moved to other jobs (moved_between) cannot be taken where no make checks them now (a Live node's
+    next rounds): a number no job has, a job in the Trash. "" when none."""
+    for k, (_, v) in moved.items():
+        for i in sorted(_named_jobs(project, v, missing=True)):
+            if i < 0:
+                return f"{k}: there is no job {-i} in this project"
+            if project.job(i).status == "deleted":
+                return f"{k}: {project.job(i).name} is in the Trash"
+    return ""
 
 
 def change_settings(project: Project, job, values: dict) -> Job:
     """New settings for a job that has not started (queued, or waiting for the user - e.g. a Pick job without a
     particle size, made before the micrographs could be seen), or for a stopped / failed one, which then runs again as
-    itself (restart_in_place: same number, the last run's files to Trash). Settings that name another job (templates,
-    a selection, ...) change the job's inputs: make a new job for those. A waiting Pick job that now has a size is
-    queued; a default label follows the new settings."""
+    itself (restart_in_place: same number, the last run's files to Trash). A setting pointed at another job (a mask,
+    templates, a selection, ...) changes the job's inputs: the change goes through edit_job, as new inputs do (a job
+    that has not started is made again under a new number, a stopped / failed one runs again as itself where it may)
+    - the job returned is the one that runs. A stopped / failed job another job used: the settings go to a new job, the
+    old one stays (edit_job's rule, one for every entry point). A waiting Pick job that now has a size is queued; a
+    default label follows the new settings."""
+    return edit_job(project, job, settings=values)
+
+
+def _change_settings(project: Project, job, values: dict) -> Job:
+    """change_settings for values that point no job-naming setting at another job."""
     from dataclasses import asdict, replace
     from .jobs import registry
     from .jobspec import coerce, settings_as_stored
@@ -974,9 +1211,13 @@ def change_settings(project: Project, job, values: dict) -> Job:
     from .uimeta import TYPES
     from . import pipeline as pl
     j = project.job(job)
+    if round_job_refusal(j):                    # (a kept refinement round: nothing of it changes)
+        if why := round_job_refusal(j, values or {}):
+            raise ValueError(why)
+        return j
     ended = j.status in ("failed", "cancelled")
     if ended and (why := replace_refusal(project, j)):
-        raise ValueError(f"{why}: its settings change in a new job (Change settings… makes one)")
+        raise ValueError(f"{why}: its settings change in a new job (the job page's Edit and restart… or Duplicate with changes… makes one)")
     if not ended and (j.status not in ("queued", "waiting") or (j.type == "Select" and j.status != "queued")):
         raise ValueError(f"{j.name} is {j.status}: only the settings of a queued or waiting job can be changed")
     made = _as_made(j)                          # (a CTF refit: its own form's settings, written against its source)
@@ -997,20 +1238,24 @@ def change_settings(project: Project, job, values: dict) -> Job:
     if made.type == "Structor":
         from .jobinputs_apply import check_exclusive
         check_exclusive(spec, new, made.params)
+    if made.type == "MicrographSubset":             # (its make's checks; the sets are its inputs: a new job for others)
+        if [str(x) for x in new.sets] != [str(x) for x in old.sets]:
+            raise ValueError("sets names other jobs: make a new job for that")
+        from .micsubset import resolve
+        resolve(project, j.params.get("picks") or None, new)
     if made.type == "ReviewPicks" and j.find("review.json") and new.threshold != old.threshold:
         raise ValueError(f"{j.name}'s review has started (review.json): its threshold is set on the review page, which "
                          "this setting no longer changes")
-    from .jobinputs import REFERENCE_SETTINGS
-    refs = {k for k, f in TYPES.get(made.type, {}).get("fields", {}).items() if f.get("job_types")}
-    refs |= {k for k in REFERENCE_SETTINGS.get(made.type, ()) if hasattr(new, k)}
+    refs = {k for k in _reference_settings(made.type) if hasattr(new, k)}
     no_job = lambda v: v in (None, "", 0, "0", "none")      # (the form sends 0 for "none" of a job field)
     for k in refs:                              # no job before and after: the stored value stays (a TomoPick's surfaces
         if no_job(getattr(new, k)) and no_job(getattr(old, k)):     # "" came back "0": refused as "names another job")
             new = replace(new, **{k: getattr(old, k)})
     named = lambda v: _named_jobs(project, v)  # (the jobs a value names: auto / static / a path / halves name none)
     moved = [k for k in refs if named(getattr(new, k)) and named(getattr(new, k)) != named(getattr(old, k))]
-    if moved:                                   # (cleared, or a mode word: allowed - not pointed at another job)
-        raise ValueError(f"{', '.join(moved)} names another job: make a new job for that")
+    if moved:                                   # (only past edit_job's own routing: a caller of _change_settings)
+        raise ValueError(f"{', '.join(moved)} names another job, which changes {j.name}'s inputs: use Change settings "
+                         "or inputs… (scheduler.edit_job), which makes the job again with it")
     cleared = set().union(*[named(getattr(old, k)) - named(getattr(new, k)) for k in refs]) if refs else set()
     if j.type == "TomoPick":                    # made on a Denoise / TomoDewedge job: its input says which copies (a
         from .tomo_pick import tomogram_after_change        # value the form sent is ignored, as at make)
@@ -1142,6 +1387,8 @@ def _change_settings_now(project: Project, j, spec, made, refit, old, new, dn_fi
         keep = dict(gate_defaults=gv) if gv is not None else {}
         if "raw_box" in diff and j.params.get("live_auto_raw_box"):   # a raw box changed by the user is typed, also
             keep["live_auto_raw_box"] = 0                              # one back at the Live session's carried value
+        if "box_px" in diff and j.params.get("live_auto_box_px"):     # (so is a saved box)
+            keep["live_auto_box_px"] = 0
         project.update_params(j, settings_version=pl.ExtractSettings.VERSION,     # (vals: settings as migrated)
                               ctf_from=own_ctf.id if own_ctf is not None else 0,
                               **keep, **pl.extract_box(project, project.job(j.params["picks"]), new) or dict(box=0))
@@ -1264,7 +1511,7 @@ def _implicit_particles(project: Project, was: Job, now: Job, pid, ins: list) ->
     return new_pid, [new_pid if i == pj.id else i for i in ins]
 
 
-def _repoint_plan(project: Project, job: Job, old: int, new: int, old_pick=None) -> tuple:
+def _repoint_plan(project: Project, job: Job, old: int, new: int, old_pick=None, moves: dict | None = None) -> tuple:
     """A queued job's input `old` becomes `new` (its inputs list and the parameters naming it), computed and not
     written: (job id, inputs, parameters) for _repoint_apply. Everything that can fail is here (what its make function
     derived from the job replaced, an Extract's box from the new Pick job's micrographs), so _remake does it before the
@@ -1279,6 +1526,12 @@ def _repoint_plan(project: Project, job: Job, old: int, new: int, old_pick=None)
             and now.params.get("particles"):     # particles and poses both came from the job replaced (jobinputs.apply)
         ins = [now.params["particles"] if i == params["particles"] else i for i in ins]
         params["particles"] = now.params["particles"]
+    if str(params.get("poses")).split(":")[0] == str(old):
+        params.pop("poses_named", None)          # (poses of another job now: checked again at its run)
+    elif params.get("particles") == old and params.get("poses") not in (None, "", 0) \
+            and not params.get("poses_named"):
+        params["poses_carried"] = True           # (poses found for the particles replaced: checked at its run, also
+        #                                          when no longer upstream of the new ones)
     for k in list(params):
         if k in names and isinstance(params[k], int) and params[k] == old:
             params[k] = new
@@ -1287,6 +1540,32 @@ def _repoint_plan(project: Project, job: Job, old: int, new: int, old_pick=None)
                          for r in params[k]]
         elif k in free or (k in names and isinstance(params[k], (str, list, tuple))):   # a mask "12", init_refs,
             params[k] = _repoint_words(params[k], old, new)                             # positives "12, 15"
+    # what the job's make function derived from the job replaced (the old job, in the Trash, must not stay in them)
+    if moves and job.id in moves:                     # a micrograph subset following a set made again (_set_moves)
+        params["micrographs"] = moves[job.id]
+    if was.type in SET_JOBS and str(params.get("curate")) == str(new) and _int_job(params.get("micrographs")) \
+            and _int_job(params["micrographs"]) != _int_job(now.params.get("micrographs")):   # (also a job queued on
+        to = _int_job(now.params.get("micrographs"))                                         # the set while it was
+        raise ValueError(f"{job.name} takes {was.name} as its micrograph set on the micrographs of "     # made again)
+                         f"{project.job(_int_job(params['micrographs'])).name}; made again it holds "
+                         + (f"those of {project.job(to).name}" if to else "no micrographs")
+                         + f": change {job.name} first, or make a new set")
+    if job.type == "MicrographSubset" and not (moves and job.id in moves):   # (one queued while the set was made
+        from .micsubset import _ref, motion_of                                # again: _set_moves did not see it)
+
+        def after(x):
+            if x.id == new:
+                return new if now.type == "MotionCtf" else _int_job(now.params.get("micrographs"))
+            m = motion_of(project, x)
+            m = m.id if m is not None else None
+            return new if was.type == "MotionCtf" and m == old and x.status in ("queued", "waiting") else m
+        try:
+            ms = {after(project.job(_ref(r))) for r in params.get("sets") or []}
+        except (KeyError, ValueError, LookupError):
+            ms = set()
+        if ms and (None in ms or len(ms) != 1 or ms != {_int_job(params.get("micrographs"))}):
+            raise ValueError(f"{job.name}'s sets would not hold the micrographs it was made on after {was.name} is "
+                             "made again: make a new set")
     # what the job's make function derived from the job replaced (the old job, in the Trash, must not stay in them)
     if job.type == "Extract" and params.get("picks") == new:
         params["micrographs"] = now.params["micrographs"]
@@ -1312,15 +1591,104 @@ def _repoint_plan(project: Project, job: Job, old: int, new: int, old_pick=None)
     return job.id, ins, params
 
 
-def _repoint_apply(project: Project, plans) -> None:
+def _int_job(v) -> int | None:
+    """A job number from a parameter (an ImportMicrographs job's micrographs is a path: None)."""
+    try:
+        return int(v) if v not in (None, "", 0) and not isinstance(v, bool) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _set_moves(project: Project, old: Job, new: Job) -> dict:
+    """Job `old` made again as `new` (change_inputs): {Micrograph subset job id: the MotionCtf job it will hold
+    micrographs of} for the subsets that have not started and follow it (a set made on other micrographs; a subset of
+    such a subset, any depth), computed before anything is written. Refused (ValueError) when a subset would combine
+    micrographs of two MotionCtf jobs, or a job that has not started takes a following set as its micrograph set
+    (curate) on other micrographs - it would judge those by another job's movie numbers. A MotionCtf job made again:
+    the jobs queued on it are repointed in the same change (their micrographs follow; nothing moves here)."""
+    from .micsubset import _ref, motion_of
+    if old.type != "MotionCtf" and old.type not in SET_JOBS:
+        return {}
+    live = {}
+    for r in project.jobs().itertuples():
+        if r.status in ("queued", "waiting") and int(r.id) not in (old.id, new.id):
+            live[int(r.id)] = project.job(int(r.id))
+    base = {old.id: new.id} if old.type == "MotionCtf" else {}
+    to = new.id if old.type == "MotionCtf" else _int_job(new.params.get("micrographs"))
+    moves: dict = {}
+
+    def now_of(x: Job):                               # its MotionCtf job before the change
+        m = motion_of(project, x)
+        return m.id if m is not None else None
+
+    def after(x: Job):                                # ... and after it
+        if x.id == old.id:
+            return to
+        if x.id in moves:
+            return moves[x.id]
+        m = now_of(x)
+        return base.get(m, m) if x.id in live else m
+
+    def refs(k: Job) -> list:
+        try:
+            return [project.job(_ref(r)) for r in k.params.get("sets") or []]
+        except (KeyError, ValueError, LookupError):
+            return []
+    subsets = [k for k in live.values() if k.type == "MicrographSubset"]
+
+    def touched(rs):
+        return any(x.id == old.id or x.id in moves or (x.id in live and now_of(x) in base) for x in rs)
+    for _ in range(len(subsets) + 1):                # to a fixed point first (a set made later than the subset made
+        changed = False                              # from it: met after it in number order), then judged
+        for k in subsets:
+            rs = refs(k)
+            ms = {after(x) for x in rs} if touched(rs) else set()
+            if len(ms) != 1 or None in ms:
+                continue
+            m = ms.pop()
+            cur = _int_job(k.params.get("micrographs"))
+            if m != base.get(cur, cur) and moves.get(k.id) != m:
+                moves[k.id] = m
+                changed = True
+        if not changed:
+            break
+    for k in subsets:
+        rs = refs(k)
+        ms = {after(x) for x in rs} if touched(rs) else {0}
+        if None in ms:
+            bad = next(x for x in rs if after(x) is None)
+            raise ValueError(f"{k.name} combines {bad.name}, which would hold no micrographs after this change: "
+                             "make a new set")
+        if len(ms) != 1:
+            raise ValueError(f"{k.name} would combine micrographs of more than one Motion & CTF job after this "
+                             "change (" + ", ".join(f"{x.name}" for x in rs) + "): make a new set")
+    following = dict(moves)
+    if old.type in SET_JOBS and to != _int_job(old.params.get("micrographs")):
+        following[old.id] = to                        # (None: it would hold no micrographs)
+    for k in live.values():                           # the jobs taking a following set as their micrograph set
+        c, km = _int_job(k.params.get("curate")), _int_job(k.params.get("micrographs"))
+        if c in following and km is not None and base.get(km, km) != following[c]:
+            f = following[c]
+            raise ValueError(f"{k.name} takes {project.job(c).name} as its micrograph set on the micrographs of "
+                             f"{project.job(km).name}; with this change {project.job(c).name} would hold "
+                             + (f"those of {project.job(f).name}" if f else "no micrographs")
+                             + f": change {k.name} first, or make a new set")
+    return moves
+
+
+def _repoint_apply(project: Project, plans, check=None) -> None:
     """The plans of _repoint_plan written into the catalog: every job's inputs and parameters in one transaction (all
-    repointed or none). Their job.json files: _write_job_files."""
+    repointed or none). Their job.json files: _write_job_files. check: called under the write lock before anything is
+    written (raises to refuse: nothing written) - what the plans were made from, asked again where no job can be
+    queued meanwhile."""
     import json as _json
-    if not plans:
+    if not plans and check is None:
         return
     from .project import _begin_immediate, _keep_marks
     with project._db() as c:
         _begin_immediate(c)                    # (the rows read under the write lock: the plans were made from older reads)
+        if check is not None:
+            check()
         for jid, ins, params in plans:
             r = c.execute("SELECT params FROM jobs WHERE id=?", (jid,)).fetchone()
             params = _keep_marks(dict(params), _json.loads(r[0] or "{}") if r else {})   # (a Delete's reservation of
@@ -1384,26 +1752,41 @@ def change_inputs(project: Project, job, inputs: dict) -> Job:
     return _remake(project, p, when_reset(p["spec"].type, p["spec"].settings, p["settings"]), p["label"])
 
 
-def _input_plan(project: Project, job, inputs: dict, ended: bool = False) -> dict:
+def _input_plan(project: Project, job, inputs: dict, ended: bool = False, copy: bool = False,
+                moved: dict | None = None, whole: bool = False) -> dict:
     """What change_inputs would make, nothing written: dict(old_job, j - the job as its form sees it, _as_made -, spec,
     now / want - its inputs before and after, normalised -, old - its settings as they are -, settings - those the job
     is made again with: class fields of a changed input cleared, a changed helix holder's values to be filled again,
     curate of other micrographs cleared -, label). Refusals (a job that started, its own input, a cycle) raise.
-    ended: a stopped / failed job is planned too (edit_job runs it again with the new inputs)."""
+    ended: a stopped / failed job is planned too (edit_job runs it again with the new inputs). copy: any job, planned
+    as a new job made from it with these inputs (the Jobs graph's draft copy, jobgraph.wire): its status not asked.
+    moved: the job-naming settings pointed at another job (_moved_references), the plan's `moved`. whole (and with
+    moved): the job is planned whole also with the inputs it has (a job type without inputs too) - edit_job makes it
+    again with new settings (a default label then follows them, as with new inputs)."""
+    whole = whole or bool(moved)
     from .jobs import registry
     from .moviejobs import movie_registry
     from dataclasses import asdict
     j = project.job(job)
-    if not (ended and j.status in ("failed", "cancelled")) and (
+    if not copy and (why := round_job_refusal(j)):
+        raise ValueError(why)
+    if not copy and not (ended and j.status in ("failed", "cancelled")) and (
             j.status not in ("queued", "waiting") or (j.type == "Select" and j.status != "queued")):
         raise ValueError(f"{j.name} is {j.status}: only the inputs of a job that has not started (or of a stopped or "
                          "failed one, run again) can change")
+    from . import livequota              # (a stage's job without the live mark too - an ab initio job, a round: made
+    if not copy and j.id in livequota.stage_job_ids(project):   # again under a new number, the stage kept the old one)
+        raise ValueError(f"{j.name} is a Live session's job: its inputs follow the session - change them there, or "
+                         "end the stage and make a new job")
     if (j.params or {}).get("live"):     # (a Live stage's job: the session names it by its number - restart_in_place too)
+        if moved and not inputs:
+            raise ValueError(f"{j.name} is a Live session's job: {', '.join(moved)} set to another job changes its "
+                             "inputs - change it on the Live page (the stage's or node's ⚙): a new job takes it")
         raise ValueError(f"{j.name} is a Live session's job: its inputs follow the session - change them there, or "
                          "end the stage and make a new job")
     old_job, j = j, _as_made(j)          # (a CTF refit: made again by its own form, not as a MotionCtf of movies)
     spec = registry().get(j.type) or movie_registry().get(j.type)
-    if spec is None or not spec.inputs:
+    if spec is None or not (spec.inputs or whole):
         raise ValueError(f"{j.type} jobs have no inputs to change")
     from .jobinputs import join_list, parse_ref, ref_list
 
@@ -1438,15 +1821,22 @@ def _input_plan(project: Project, job, inputs: dict, ended: bool = False) -> dic
             if has_classes(src):
                 now[i.name] = f"{src.id}:{','.join(str(int(k)) for k in j.params['classes'])}"
     want = {i.name: (norm(i, inputs[i.name]) if i.name in inputs else now[i.name]) for i in spec.inputs}
-    if want == now:
+    if want == now and not whole:
         return dict(old_job=old_job, j=j, spec=spec, now=now, want=want, settings=None, label=j.label)
     ids = [int(str(v).split(":")[0]) for v in want.values() if v not in (None, "none") and not isinstance(v, list)]
-    if j.id in ids:
+    # the jobs a setting is moved to are inputs too: a MaskCreate made on this job as its mask would wait for it
+    ids += sorted(i for k in (moved or {}) for i in _named_jobs(project, moved[k][1]) if i > 0)
+    if j.id in ids and not copy:                  # (a copy may read the job it copies)
         raise ValueError(f"{j.name} cannot be its own input")
-    for i in ids + [int(str(r).split(":")[0]) for v in want.values() if isinstance(v, list) for r in v
-                    if str(r).split(":")[0].isdigit()]:
+    for i in [] if copy else ids + [int(str(r).split(":")[0]) for v in want.values() if isinstance(v, list) for r in v
+                                    if str(r).split(":")[0].isdigit()]:     # (a copy is a new job: no loop)
         if j.name in project.lineage(i):      # each would wait for the other, queued for ever
-            raise ValueError(f"{project.job(i).name} is queued on {j.name}: it cannot be its input")
+            d = project.job(i)
+            if d.status in ("queued", "waiting"):
+                raise ValueError(f"{d.name} is queued on {j.name}: it cannot be its input")
+            raise ValueError(f"{d.name} was made from {j.name}'s earlier output: {j.name} cannot take it as an "
+                             f"input in its place - make a new job with these inputs and settings (Duplicate with "
+                             f"changes…)")
     settings = {k: v for k, v in asdict(settings_as_stored(j, spec.settings)).items()}
     old = dict(settings)
     from .jobinputs import class_fields_of
@@ -1479,8 +1869,9 @@ def _input_plan(project: Project, job, inputs: dict, ended: bool = False) -> dic
         from .tomo_pick import COPY_JOBS                   # input: its copies' kind goes with the old input (a copy job
         if project.job(int(str(want["tomograms"]).split(":")[0])).type not in COPY_JOBS:   # sets its own again)
             settings["tomogram"] = "raw"
-    if settings.get("curate") and "micrographs" in inputs and project.job(want["micrographs"]).type not in SET_JOBS:
-        settings["curate"] = 0                        # all micrographs of the job now chosen
+    if settings.get("curate") and "micrographs" in inputs and want.get("micrographs") != now.get("micrographs"):
+        settings["curate"] = 0                        # all micrographs of the new job chosen; a set (SET_JOBS) brings
+        #                                               its own (jobinputs.apply; the old one's would conflict); none: none
     label = j.label                                   # a default label naming an old input ("on004"): made anew
     if any(f"{int(str(v).split(':')[0]):03d}" in (label or "") for v in now.values()
            if v not in (None, "", 0, "none") and not isinstance(v, list)):
@@ -1490,7 +1881,8 @@ def _input_plan(project: Project, job, inputs: dict, ended: bool = False) -> dic
         from .tomo_pick import default_label          # _dw): made again for the new input; the user's own stays
         if label == default_label(project, j):
             label = ""
-    return dict(old_job=old_job, j=j, spec=spec, now=now, want=want, old=old, settings=settings, label=label)
+    return dict(old_job=old_job, j=j, spec=spec, now=now, want=want, old=old, settings=settings, label=label,
+                moved=dict(moved or {}))
 
 
 def _make_edited_job(project: Project, p: dict, settings: dict, label: str, lane) -> Job:
@@ -1503,7 +1895,33 @@ def _make_edited_job(project: Project, p: dict, settings: dict, label: str, lane
         from .cluster import lane_of
         with _making_on_lane(lane_of(j) if lane is _KEEP else lane):
             return new_job(project, j.type, inputs, settings, label)
-    return new_job(project, j.type, inputs, settings, label)
+    from .jobs import poses_carried
+    with poses_carried(carries_found_poses(j, p["want"], p["now"])):
+        nj = new_job(project, j.type, inputs, settings, label)
+    _carry_named_poses(project, j, nj, p["want"].get("poses") == p["now"].get("poses"))
+    return nj
+
+
+def carries_found_poses(old: Job, want: dict, now: dict) -> bool:
+    """Whether a job made again from old's inputs (an edit, a graph copy) keeps poses old found for itself (not named
+    by the user, jobinputs.POSES_NAMED) unchanged: then made under jobs.poses_carried, checked at its run."""
+    from .jobinputs_apply import POSES_NAMED, _truthy
+    return want.get("poses") not in (None, "", 0, "none") and want.get("poses") == now.get("poses") \
+        and not _truthy((old.params or {}).get(POSES_NAMED, False))
+
+
+def _carry_named_poses(project: Project, old: Job, nj: Job, same: bool) -> None:
+    """A job made again with its poses input as it was (an edit of another input, a rerun): named by the user only if
+    the old job's were (jobinputs.POSES_NAMED) - poses found upstream and stored stay checked when it runs."""
+    from .jobinputs_apply import POSES_CARRIED, POSES_NAMED, _truthy
+    if not same or "poses" not in (nj.params or {}):
+        return
+    named = _truthy((old.params or {}).get(POSES_NAMED, False))
+    carried = not named and (old.params or {}).get("poses") not in (None, "", 0) and (
+        _truthy((old.params or {}).get(POSES_CARRIED, False)) or _truthy(nj.params.get(POSES_CARRIED, False)))
+    want = {POSES_NAMED: named, POSES_CARRIED: carried}
+    if any(v != _truthy(nj.params.get(k, False)) for k, v in want.items()):
+        project.update_params(nj, **want)
 
 
 def _remake(project: Project, p: dict, settings: dict, label: str, lane=_KEEP, gpu: dict | None = None,
@@ -1520,6 +1938,14 @@ def _remake(project: Project, p: dict, settings: dict, label: str, lane=_KEEP, g
     still queued on it show why they wait."""
     from . import audit
     old_job, j, now, want = p["old_job"], p["j"], p["now"], p["want"]
+    # a job queued again whose last run another job used (a Pick run again with an Extract finished on its picks):
+    # made again under a new number, the old one would go to the Trash under them
+    used = [d for d in (project.job(i) for i in project.dependents(old_job)) if d.status in ("running", "finished")
+            or resumes_from(d)]
+    if used:
+        raise ValueError(f"{', '.join(f'{d.name} ({d.status})' for d in used)} used what {j.name} made: it cannot be "
+                         f"made again under a new number - make a new job with these inputs and settings (Duplicate "
+                         f"with changes…)")
     ids = project.jobs()["id"]
     top = int(ids.astype(int).max()) if len(ids) else 0
     n = _make_edited_job(project, p, settings, label, lane)
@@ -1538,7 +1964,7 @@ def _remake(project: Project, p: dict, settings: dict, label: str, lane=_KEEP, g
         lane = j.params.get("lane") if lane is _KEEP else lane
         if lane:                                       # where it runs (a parameter, not a setting) stays
             project.update_params(n, lane=lane)
-        marks = {k: v for k, v in (old_job.params or {}).items() if k in REMAKE_KEEPS or k.startswith("live_")}
+        marks = kept_marks(old_job.params, source_changed(p))
         if marks:                                      # what follows it and the Live session's marks stay with it
             project.update_params(n, **marks)
         gp = dict({k: j.params[k] for k in GPU_PARAMS if k in j.params}, **{k: v for k, v in (gpu or {}).items()
@@ -1550,13 +1976,20 @@ def _remake(project: Project, p: dict, settings: dict, label: str, lane=_KEEP, g
         if j.type == "Pick" and p.get("old"):          # its Extract jobs' automatic particle size: from the new size
             from .pipeline import PickSettings
             old_pick = PickSettings(**p["old"])
+        moves = _set_moves(project, project.job(j.id), project.job(n.id))   # (subsets following a set made again)
         plans = []                                     # the jobs queued on it take the new one (an Extract names its
         for r in project.jobs().itertuples():          # Pick job's micrographs, an InitialModel its Select job's
             k = project.job(int(r.id))                 # classification: not its inputs)
             if k.id != n.id and k.status in ("queued", "waiting") and (
                     j.id in k.inputs or j.id in (k.params.get("micrographs"), k.params.get("class2d"))):
-                plans.append(_repoint_plan(project, k, j.id, n.id, old_pick=old_pick))
-        why = dict(project.summary_of(old_job), error=f"replaced by {n.name} (new inputs)")
+                plans.append(_repoint_plan(project, k, j.id, n.id, old_pick=old_pick, moves=moves))
+        have = {q[0] for q in plans}                   # subsets following through another subset: their micrographs
+        for sid, m in moves.items():
+            if sid not in have:
+                k = project.job(sid)
+                plans.append((k.id, list(k.inputs), dict(k.params, micrographs=m)))
+        what = "new inputs" if want != now or not p.get("moved") else f"{', '.join(p['moved'])} set to another job"
+        why = dict(project.summary_of(old_job), error=f"replaced by {n.name} ({what})")
         if not _unqueue(project, old_job, why):        # the queue started it meanwhile (its folder into the Trash would
             raise ValueError(f"{j.name} is {project.job(j.id).status}: it started before its inputs could change")
     except BaseException as e:                         # (end its run, with the new one queued beside it)
@@ -1582,19 +2015,45 @@ def _remake(project: Project, p: dict, settings: dict, label: str, lane=_KEEP, g
     before = len(problems)
 
     def repoint():                                     # the jobs on it listed again now it is out of the queue: one
-        have = {q[0] for q in plans}                   # queued on it after the first list (another tab, the Live
-        for r in project.jobs().itertuples():          # session) would wait on a job in the Trash
+        with project.transaction():                    # queued on it after the first list (another tab, the Live
+            _repoint_locked()                          # session) would wait on a job in the Trash. Under the
+        #                                                catalog's write lock from the check to the write: no job is
+        #                                                queued between them (one made from a read before - its
+        #                                                micrographs then - is refused when it runs: pipeline._takes)
+
+    def _repoint_locked():
+        have = {q[0] for q in plans}
+        later = _set_moves(project, project.job(j.id), project.job(n.id))   # the subsets following it and the jobs
+        #                                                taking them as their micrograph set checked again with them
+        #                                                (refused: the old job stays, cancelled - why they wait)
+        for r in project.jobs().itertuples():
             k = project.job(int(r.id))
             if k.id not in have and k.id != n.id and k.status in ("queued", "waiting") and (
                     j.id in k.inputs or j.id in (k.params.get("micrographs"), k.params.get("class2d"))):
-                plans.append(_repoint_plan(project, k, j.id, n.id, old_pick=old_pick))
-        _repoint_apply(project, plans)
+                plans.append(_repoint_plan(project, k, j.id, n.id, old_pick=old_pick, moves=later))
+        have = {q[0] for q in plans}
+        for sid, m in later.items():                   # (a subset made meanwhile, following through another)
+            if sid not in have:
+                k = project.job(sid)
+                plans.append((k.id, list(k.inputs), dict(k.params, micrographs=m)))
+
+        def same():                                    # under the write lock (also where transaction() could not
+            if _set_moves(project, project.job(j.id), project.job(n.id)) != later:   # hold one): nothing queued since
+                raise ValueError(f"the jobs made from {j.name} changed while it was made again: change it again")
+        _repoint_apply(project, plans, check=same)
     step("repoint the jobs queued on it", repoint)
     repointed = len(problems) == before
+
+    def drafts():                                      # the Jobs graph's drafts on it follow it too (jobgraph.py)
+        from .jobgraph import repoint_drafts
+        repoint_drafts(project, j.id, n.id)
+    if repointed:
+        step("repoint the drafts made on it", drafts)
+        repointed = len(problems) == before           # (not moved: the old job stays, cancelled, as below)
     if repointed:
         step("write the repointed jobs' job.json", lambda: _write_job_files(project, plans))
     if not repointed:                                  # (the old job stays, cancelled: why the jobs on it wait;
-        why = dict(why, error=f"replaced by {n.name} (new inputs); the jobs queued on it could not be moved to it: "
+        why = dict(why, error=f"replaced by {n.name} ({what}); the jobs queued on it could not be moved to it: "
                               f"{problems[-1]}")       # never run again: replaced_refusal)
         step("mark the old job replaced", lambda: project.update_params(project.job(old_job.id), replaced_by=n.id))
     step("cancel the old job", lambda: project.set_status(project.job(old_job.id), "cancelled", why))
@@ -1609,10 +2068,29 @@ def _remake(project: Project, p: dict, settings: dict, label: str, lane=_KEEP, g
         step("note the problems on the new job", warn)
     try:
         audit.record(project, "job.inputs_changed", n, replaces=j.name, before=now, after=want,
+                     **({"settings": p["moved"]} if p.get("moved") else {}),
                      **({"problems": problems} if problems else {}))
     except Exception as e:                             # noqa: BLE001
         print(f"[edit] {j.name} -> {n.name}: audit entry failed: {e!r} (problems: {problems})", flush=True)
     return project.job(n.id)
+
+
+def _setting_inputs(project: Project, j: Job, settings: dict | None, inputs: dict | None) -> dict:
+    """An input stored as a setting of the same name (jobspec Input.setting: HeteroRefine's references) given among
+    the settings and pointed at other jobs: {name: value}, to go as the input it is (it was written in place, the job's
+    inputs left as they were). One the inputs also give is theirs."""
+    from .jobs import registry
+    from .moviejobs import movie_registry
+    made = _as_made(j)
+    spec = registry().get(made.type) or movie_registry().get(made.type)
+    if spec is None or not settings:
+        return {}
+    out = {}
+    for i in spec.inputs:
+        if i.setting and i.name in settings and i.name not in (inputs or {}) and \
+                _named_jobs(project, settings[i.name]) != _named_jobs(project, j.params.get(i.name)):
+            out[i.name] = settings[i.name]
+    return out
 
 
 def edit_job(project: Project, job, inputs: dict | None = None, settings: dict | None = None, lane=_KEEP,
@@ -1634,16 +2112,35 @@ def edit_job(project: Project, job, inputs: dict | None = None, settings: dict |
     gpu_share = gpu_options(gpu_share) or None        # (checked before anything changes)
     with HOLD:
         j = project.job(job)
-        p = _input_plan(project, j.id, inputs, ended=True) if inputs else None
+        inputs = dict(inputs or {}, **_setting_inputs(project, j, settings, inputs))
+        if inputs and round_job_refusal(j) and all(str(j.params.get(k) or "") == str(v or "") for k, v in inputs.items()):
+            inputs = None                            # (a kept refinement round, its inputs as they are: where it runs
+                                                     # may change, nothing of it)
+        # a job-naming setting pointed at another job (a mask set to a MaskCreate job): as new inputs - the job is
+        # made again with it, checked as at make (it was refused "names another job: make a new job for that" on the
+        # form that offered the choice). A job that started says so in change_settings' words
+        moved = _moved_references(project, j, settings) if j.status in ("queued", "waiting", "failed",
+                                                                        "cancelled") else {}
+        # a stopped / failed job another job used runs again as a new job (_restart_with_inputs): that one may read
+        # a job made from the old one's output (a MaskCreate on its maps as its mask) - no loop
+        copies = j.status in ("failed", "cancelled") and _runs_as_copy(project, j)
+        p = _input_plan(project, j.id, inputs, ended=True, moved=moved, copy=copies) if inputs else None
         if p is None or p["want"] == p["now"]:
-            if lane is not _KEEP:                    # (before a stopped / failed job is restarted in place)
-                check_queueable(project, j.type, lane, dict(j.params, **(settings or {})))
-            j = change_settings(project, j.id, settings or {})
-            if lane is not _KEEP:
-                j = change_lane(project, j.id, lane)
-            if gpu_share:
-                j = change_gpu_params(project, j.id, gpu_share)
-            return j
+            # a stopped / failed job that cannot run again as itself because a job used what it made: its new
+            # settings go to a new job, the old one stays - what the form's note says, and what new inputs did (it
+            # was refused "its settings change in a new job"). Job types that resume keep their own form (a copy)
+            copy = (not moved and settings and j.status in ("failed", "cancelled") and not (j.params or {}).get("live")
+                    and j.type not in RESTART_COPY and replace_refusal(project, j) is not None)
+            if not moved and not copy:
+                if lane is not _KEEP:                # (before a stopped / failed job is restarted in place)
+                    check_queueable(project, j.type, lane, dict(j.params, **(settings or {})))
+                j = _change_settings(project, j.id, settings or {})
+                if lane is not _KEEP:
+                    j = change_lane(project, j.id, lane)
+                if gpu_share:
+                    j = change_gpu_params(project, j.id, gpu_share)
+                return j
+            p = _input_plan(project, j.id, inputs or {}, ended=True, moved=moved, whole=True, copy=copies)
         spec, made = p["spec"], p["j"]
         form = coerce(spec.settings, settings or {})
         want = {k: v for k, v in p["want"].items() if v is not None}
@@ -1657,10 +2154,8 @@ def edit_job(project: Project, job, inputs: dict | None = None, settings: dict |
         for k in refs:                              # settings naming a job: the inputs say them (an input's own
             if k in ins or same(form[k], p["settings"].get(k)) or same(form[k], resolved.get(k)):    # setting too)
                 form.pop(k)
-            elif not _named_jobs(project, form[k]):     # cleared, a mode word or a file path: names no job - the form's
-                continue                                # value is used (as change_settings: a mask taken out was refused)
-            else:
-                raise ValueError(f"{k} names another job: make a new job for that")
+            # else the form's value is used: cleared, a mode word, a file path, or another job (checked below as at
+            # make - a job that holds no mask, templates, ... is refused in make's words, and nothing is made)
         from .jobspec import when_reset             # (the form's values merged first, then what the merged mode switches
         merged = when_reset(made.type, spec.settings, dict(p["settings"], **form), keep=form)    # off: its default)
         label = p["label"]
@@ -1670,12 +2165,25 @@ def edit_job(project: Project, job, inputs: dict | None = None, settings: dict |
         if auto is not None and label and label == auto(spec.settings(**p["old"])):
             label = auto(spec.settings(**merged))   # a default label follows the new settings
         lv = check_queueable(project, made.type, lane, merged) if lane is not _KEEP else _KEEP
+        if p["want"] == p["now"]:                   # make's refusals that read the settings (a helical rise with a mask
+            _settings_checks(project, p["old_job"], made.type,      # job), before a stopped job's last run is cleared
+                             spec.settings(**coerce(spec.settings, merged)))
         ok = check_job(project, made.type, want, merged)
         if not ok["ok"]:
             raise ValueError(ok["error"])
         if p["old_job"].status in ("failed", "cancelled"):
             return _restart_with_inputs(project, p, merged, label, lane=lv, gpu=gpu_share, notes=notes)
         return _remake(project, p, merged, label, lane=lv, gpu=gpu_share, problems=problems)
+
+
+def _runs_as_copy(project: Project, old: Job) -> bool:
+    """Whether a stopped / failed job made again by an edit becomes a new job (_restart_with_inputs: a job used its
+    outputs, or its type resumes) rather than raising or running as itself."""
+    from .cluster import unsettled
+    if replace_refusal(project, old) is None:
+        return False
+    return not (replaced_refusal(project, old) or unsettled(old) or (old.params or {}).get("live")
+                or _process_ending(project, old))
 
 
 def _restart_with_inputs(project: Project, p: dict, settings: dict, label: str, lane=_KEEP,
@@ -1690,9 +2198,17 @@ def _restart_with_inputs(project: Project, p: dict, settings: dict, label: str, 
     from .cluster import unsettled
     old = project.job(p["old_job"].id)
     why = replace_refusal(project, old)
-    derived = _derived_from(project, old, p["want"]) if why is None else []
+    kept = {f"setting {k}": settings[k] for k in _reference_settings(p["j"].type) if k in (settings or {})}
+    derived = _derived_from(project, old, dict(p["want"], **kept)) if why is None else []   # (a mask kept: both use it)
     if why is None and not derived:
-        return _remake_in_place(project, p, settings, label, lane=lane, gpu=gpu)
+        n = _remake_in_place(project, p, settings, label, lane=lane, gpu=gpu)
+        if p.get("moved"):                     # (make_into's entry lists inputs and parameters: the settings moved too)
+            from . import audit
+            try:
+                audit.record(project, "job.settings_changed", n, changed=p["moved"], restarted=True)
+            except Exception as e:             # noqa: BLE001
+                print(f"[edit] {n.name}: audit entry failed: {e!r}", flush=True)
+        return n
     if derived:          # (they keep the old job, as they were made; the new one has nothing after it)
         why = (f"{', '.join(d.name for d in derived)} took values from {old.name}'s inputs: it runs as a new job with "
                f"the new inputs, they stay on {old.name}")
@@ -1701,7 +2217,7 @@ def _restart_with_inputs(project: Project, p: dict, settings: dict, label: str, 
         raise ValueError(why)
     from . import audit
     n = _make_edited_job(project, p, settings, label, lane)
-    _carry_run_params(project, old, n, lane, gpu)
+    _carry_run_params(project, old, n, lane, gpu, moved=source_changed(p))
     _keep_fsc_leakage(project, project.job(n.id), old.params)  # (as queue_rerun's copy)
     if project.job(n.id).status not in ("finished", "waiting"):
         project.set_status(project.job(n.id), "queued")
@@ -1709,7 +2225,7 @@ def _restart_with_inputs(project: Project, p: dict, settings: dict, label: str, 
         notes.append(f"a new job, not {old.name} run again: {why}")
     try:
         audit.record(project, "job.inputs_changed", n, copy_of=old.name, before=p["now"], after=p["want"],
-                     why=why)
+                     why=why, **({"settings": p["moved"]} if p.get("moved") else {}))
     except Exception as e:                             # noqa: BLE001
         print(f"[edit] {old.name} -> {n.name}: audit entry failed: {e!r}", flush=True)
     return project.job(n.id)
@@ -1725,15 +2241,15 @@ def _keep_fsc_leakage(project: Project, n: Job, old_params: dict | None) -> None
 
 
 def _carry_run_params(project: Project, old: Job, n: Job, lane=_KEEP, gpu: dict | None = None,
-                      params: dict | None = None) -> None:
+                      params: dict | None = None, moved: bool = False) -> None:
     """Where a job made again from `old` runs (lane: the old one's by default), its GPU parameters (the old ones, then
-    `gpu`) and the marks that follow it (REMAKE_KEEPS, live_*), as _remake gives them. params: the old job's parameters
-    (default: as the catalog has them now)."""
+    `gpu`) and the marks that follow it (kept_marks; moved: it has other particles or poses - source_changed), as
+    _remake gives them. params: the old job's parameters (default: as the catalog has them now)."""
     op = dict(old.params if params is None else params)
     lane = op.get("lane") if lane is _KEEP else lane
     if lane:
         project.update_params(project.job(n.id), lane=lane)
-    marks = {k: v for k, v in op.items() if k in REMAKE_KEEPS or k.startswith("live_")}
+    marks = kept_marks(op, moved)
     if marks:
         project.update_params(project.job(n.id), **marks)
     gp = dict({k: op[k] for k in GPU_PARAMS if k in op}, **{k: v for k, v in (gpu or {}).items() if k in GPU_PARAMS})
@@ -1773,7 +2289,7 @@ def _remake_now(project: Project, p: dict, settings: dict, label: str, lane=_KEE
             n = _make_edited_job(project, p, settings, label, lane)
         if not rec["used"] or n.id != old.id:
             raise RuntimeError(f"{old.name} was not made again as itself ({n.name} was made)")
-        _carry_run_params(project, old, n, lane, gpu, params=snap[2])
+        _carry_run_params(project, old, n, lane, gpu, params=snap[2], moved=source_changed(p))
         # the rules its numbers follow and the format of its stacks stay the job's own, as queue_rerun's copy keeps
         # them (new_job took today's): they depend on no input, and one job number reads one way in every run
         from .maputil import job_bridge_rule, job_fsc_leakage, job_fsc_relion
@@ -1781,6 +2297,8 @@ def _remake_now(project: Project, p: dict, settings: dict, label: str, lane=_KEE
                     fsc_relion=job_fsc_relion(snap[2]))
         if snap[2].get("particle_format") and "particle_format" not in (settings or {}):
             keep["particle_format"] = snap[2]["particle_format"]
+        if snap[2].get("micrograph_format") and "micrograph_format" not in (settings or {}):
+            keep["micrograph_format"] = snap[2]["micrograph_format"]
         project.update_params(project.job(n.id), **keep)
         n = project.job(n.id)
         if n.status not in ("finished", "waiting"):
@@ -1877,10 +2395,17 @@ def cancel(project: Project, job) -> Job:
     if j.status == "cancelled" and j.params.get("live_yield"):
         return _stop_yielded(project, j)
     why = dict(project.summary_of(j), error="cancelled")
-    if j.status not in ("queued", "waiting") or not _unqueue(project, j, why):
+    try:
+        # one catalog transaction: the status (only while still queued / waiting, read under the write lock), its audit
+        # entry, when it ended and its reason. In two steps (the status, then the rest) a Live tick between them read a
+        # cancelled job with no reason and no time - a stop it had to resume - and the second write then put
+        # "cancelled" over the run it had queued or started.
+        if j.status not in ("queued", "waiting"):
+            raise ValueError("not queued")
+        project.set_status(j, "cancelled", why, _when=("queued", "waiting"))
+    except ValueError:
         j = project.job(j.id)           # (started since it was read: a running job marked cancelled failed the jobs
-        raise ValueError(f"{j.name} is {j.status}: only queued or waiting jobs can be cancelled")   # queued on it)
-    project.set_status(j, "cancelled", why)
+        raise ValueError(f"{j.name} is {j.status}: only queued or waiting jobs can be cancelled") from None   # queued on it)
     return j
 
 
@@ -1892,13 +2417,13 @@ def streaming(j: Job) -> bool:
 
 # quick jobs on one map that run on the CPU beside a running GPU job (seconds: Sharpen with local resolution at box
 # 240 took 9 s), so they do not wait for a refinement, nor take GPU memory it planned on
-LIGHT_JOBS = ("Sharpen", "MaskCreate", "Select", "Curate", "ReviewPicks", "FilamentPick", "ImportMap", "ExportParticles", "ExportPicks",
-              "ImportPicks", "Starred",
-              "ParticleSets", "RebalanceViews", "DownloadEMPIAR", "DownloadCZPortal", "Interfaces", "LigandReport", "ImportParticles", "PlaceMolecules",
+LIGHT_JOBS = ("Sharpen", "MaskCreate", "Select", "Curate", "ReviewPicks", "MergePicks", "FilamentPick", "ImportMap", "ExportParticles", "ExportPicks",
+              "ImportPicks", "Starred", "MicrographSubset",
+              "ParticleSets", "RebalanceViews", "DownloadEMPIAR", "DownloadCZPortal", "Interfaces", "LigandReport", "LigandRestraints", "ImportParticles", "PlaceMolecules",
               "TomoImportDynamo", "TomoExportDynamo", "TomoExportWarp", "TomoHandPick")   # (Select / Curate / ReviewPicks: seconds,
                                                                           # or straight to waiting)
-CPU_JOBS = ("Select", "Curate", "ReviewPicks", "ImportMap", "ExportParticles", "ExportPicks", "ImportPicks", "Starred", "ParticleSets", "RebalanceViews",
-            "DownloadEMPIAR", "DownloadCZPortal", "Interfaces", "LigandReport", "ImportParticles", "PlaceMolecules",
+CPU_JOBS = ("Select", "Curate", "ReviewPicks", "MergePicks", "ImportMap", "ExportParticles", "ExportPicks", "ImportPicks", "Starred", "MicrographSubset", "ParticleSets", "RebalanceViews",
+            "DownloadEMPIAR", "DownloadCZPortal", "Interfaces", "LigandReport", "LigandRestraints", "ImportParticles", "PlaceMolecules",
             "TomoImportDynamo", "TomoExportDynamo", "TomoExportWarp", "TomoHandPick")   # never on a GPU: the queue starts them on
                                                               # the CPU even with a GPU free (an ImportMap fetching an
                                                               # EMDB entry for minutes held the only GPU, a TemplateMatch
@@ -1918,15 +2443,40 @@ def wants_gpu(j: Job) -> bool:
 def _table_only(j: Job) -> bool:
     """A job that does a table's work only (reads tables, writes one and a figure, no image, no GPU): a Subtract
     reverting to the original particles, a SymExpand (it waited for a GPU claim behind GPU jobs),
-    a Best micrographs job that ranks without measuring (measure off: no reconstruction)."""
+    a Best micrographs job that ranks without measuring (measure off: no reconstruction), a ManualPick that returns
+    the hand picks alone (picks_from manual: no templates, no micrograph read)."""
     p = j.params or {}
     return (j.type == "Subtract" and bool(p.get("revert"))) or j.type == "SymExpand" \
-        or (j.type == "BestMicrographs" and p.get("measure", True) is False)
+        or (j.type == "BestMicrographs" and p.get("measure", True) is False) \
+        or (j.type == "ManualPick" and p.get("picks_from") == "manual")     # (the hand picks alone: nothing matched)
+
+
+# LigandRestraints embeds each SMILES / SDF compound `conformers` times (ETKDG + MMFF94, about 0.1 - 0.5 s per embedding
+# for a drug-sized molecule on one core): up to this many embeddings (20 compounds x the default 10) it is a light job
+# beside the GPU jobs; a longer list is an ordinary CPU job (no GPU, but it waits its turn like any CPU job and does
+# not start beside a running one as a seconds-long job would)
+LIGAND_LIGHT_EMBEDDINGS = 200
+
+
+def ligand_embeddings(j: Job) -> int:
+    """Embeddings a LigandRestraints job makes: its SMILES / file compounds x conformers (a CCD entry makes none)."""
+    p = j.params or {}
+    try:
+        from .ligandrestraints import parse_compounds, source_kind
+        n = sum(1 for _c, src in parse_compounds(p.get("compounds", "")) if source_kind(src)[0] != "ccd")
+        return n * max(1, int(p.get("conformers", 10) or 10))
+    except (ValueError, TypeError, ImportError):
+        return 0
+
+
+def _long_ligand_list(j: Job) -> bool:
+    return j.type == "LigandRestraints" and ligand_embeddings(j) > LIGAND_LIGHT_EMBEDDINGS
 
 
 def light(j: Job) -> bool:
-    """Runs on the CPU beside GPU jobs (LIGHT_JOBS, less a GPU_OPTIONAL job given a GPU; a reverting Subtract)."""
-    return (j.type in LIGHT_JOBS and not wants_gpu(j)) or _table_only(j)
+    """Runs on the CPU beside GPU jobs (LIGHT_JOBS, less a GPU_OPTIONAL job given a GPU and a LigandRestraints list of
+    more than LIGAND_LIGHT_EMBEDDINGS embeddings; a reverting Subtract)."""
+    return (j.type in LIGHT_JOBS and not wants_gpu(j) and not _long_ligand_list(j)) or _table_only(j)
 
 
 def cpu_only(j: Job) -> bool:
@@ -2093,13 +2643,13 @@ def next_job(project: Project, stream_only: bool = False, light_only: bool = Fal
         if where is not None and (lane_of(j) is not None) != (where == "cluster"):
             continue
         if streaming(j) and beside(project, j, status) is not None:
-            if light_only and lanes.user_clusters() and not queue_gpus():
-                continue  # the dashboard's CPU pass cannot take this GPU stream
+            if light_only and not light(j):
+                continue  # the dashboard's CPU pass cannot take this GPU stream (refused its GPU: it waits)
             if claim is not None and not claim(j):
                 continue
             return j
-        if light_only and not light(j):
-            continue
+        if light_only and not light(j) and not (accept is not None and cpu_only(j)):
+            continue                 # (the CPU pass takes any CPU job: a long LigandRestraints list is not light but never needs a GPU)
         done = live or all(status.get(i) in DONE_OK for i in j.inputs)
         # A template refinement still needs review of its finished map when the project gate is on.
         if done and (not live or j.params.get("live_tm_extract")) and not check_queued(project, j, gate):
@@ -2164,6 +2714,9 @@ def run_job(project: Project, job, log=print, auto_select: bool = True, chain=No
         return _run_job(project, job, log, auto_select, chain, keys)
     finally:
         _RUNNING_HERE.difference_update(keys)
+        from .project import OWN_RUNS
+        for k in keys:                            # (_here_key and own_run_key: the same (root, id) key)
+            OWN_RUNS.pop(k, None)
         try:                    # what the job's objects still hold on the GPU goes before the next job of this process
             if "torch" in sys.modules:      # plans its memory (cluster chain segments, api inline, MCP): gpu.py
                 from . import gpu           # (no torch imported: nothing held, and none imported for it)
@@ -2267,6 +2820,19 @@ def _run_job_held(project, j, chain, log, auto_select, hold):
     from .jobs import registry
     apply_share()
     from . import audit
+    summaries = {}
+    if _FROM_QUEUE:                               # started for a claim: only while the rows still carry it (a Stop that
+        tokens = _started_for()                   # came while the queue was starting this process marks the job, and
+        for c in list(chain):                     # this run must not write "running" over it)
+            summaries[c.id] = {k: v for k, v in project.summary_of(c).items() if k not in _RUN_NOTES}
+            try:
+                project.set_status(c, "running", summaries[c.id], _when=("running",), _run_attempt=tokens.get(c.id))
+                if tokens.get(c.id) and project.job(c.id).params.get("stop_requested") == tokens[c.id]:
+                    raise ValueError("stop requested")
+            except ValueError:
+                if c.id == j.id:
+                    raise StoppedBeforeRun(f"{j.name} was stopped while it was being started: not run") from None
+                chain.remove(c)                   # (a chain member stopped meanwhile: the others run without it)
     env = audit.run_environment(j)                # (job.started: where and on what code it runs)
     _pin_settings(project, chain)                 # (before this run records its code)
     for c in chain:
@@ -2274,9 +2840,12 @@ def _run_job_held(project, j, chain, log, auto_select, hold):
         audit.record(project, "job.started", cj, **env, params={k: v for k, v in cj.params.items()
                                                                   if k not in ("run_pid", "run_host", "run_proc")})
     for c in chain:                               # an error from an earlier attempt no longer applies (nor an input it
-        project.set_status(c, "running", {k: v for k, v in project.summary_of(c).items()     # followed then: pipeline.
-                                          if k not in ("error", "gpu_wait", "follows", "follows_done",  # _follow notes
-                                                       "follows_total", "follows_status")})            # it again)
+        if c.id not in summaries:                 # followed then: pipeline._follow notes it again)
+            project.set_status(c, "running", {k: v for k, v in project.summary_of(c).items() if k not in _RUN_NOTES})
+    from .project import OWN_RUNS, own_run_key
+    for c in chain:                               # the run this process carries out: its end is written only while the
+        cp = project.job(c.id).params             # row still names it (Project._run_moved)
+        OWN_RUNS[own_run_key(project.root, c.id)] = (cp.get("run_pid"), cp.get("run_started"))
     live = any(project.job(c.id).params.get("live") for c in chain)    # this run obeys the Live session (pause, end,
     for c in chain:                               # stop): one the session took over while it ran as an ordinary job,
         project.set_params(c, run_live=live)      # not (livesession._status says so; pipeline.run: live as it starts)
@@ -2307,11 +2876,16 @@ def _run_job_held(project, j, chain, log, auto_select, hold):
                         continued=f"ended between rounds near the cluster job's time limit ({n} time"
                                   f"{'s' if n > 1 else ''}): one new submission goes on with it"))
             raise
-        why = dict(error=error_text(e), **({"hint": h} if (h := hint(e)) else {}))
+        from .errorhelp import error_kind         # (what kind of failure, for who reads it by rule: a Live node)
+        why = dict(error=error_text(e), error_kind=error_kind(e), **({"hint": h} if (h := hint(e)) else {}))
         for c in chain:
             c = project.job(c.id)                 # (as it is now: what the job has written to its parameters stays)
             if c.status == "running":
-                project.set_status(c, "failed", dict(project.summary_of(c), **why))
+                try:
+                    project.set_status(c, "failed", {k: v for k, v in dict(project.summary_of(c), **why).items()
+                                                     if not (k == "error_kind" and v is None)})
+                except Superseded as e2:          # (another run of it since: that run's row stays as it is)
+                    log(f"[queue] {e2}")
         raise
     finally:
         if hold is not None:
@@ -2332,6 +2906,22 @@ def _run_job_held(project, j, chain, log, auto_select, hold):
             and not _has_select(project, j):
         waiting_select(project, j)
     return j
+
+
+_RUN_NOTES = ("error", "error_kind", "gpu_wait", "follows", "follows_done", "follows_total", "follows_status")
+
+
+class StoppedBeforeRun(ValueError):
+    """The job's process, started by a queue, found its job stopped since the claim it was started for: it runs
+    nothing and writes nothing."""
+
+
+def _started_for() -> dict:
+    """{job id: run_attempt} this process was started for (start() passes it: RUN_ATTEMPT_ENV)."""
+    try:
+        return {int(k): v for k, v in json.loads(os.environ.get(RUN_ATTEMPT_ENV) or "{}").items()}
+    except (ValueError, TypeError, AttributeError):
+        return {}
 
 
 OWN_PID_WAIT_S = 30.0
@@ -2415,6 +3005,20 @@ def _nvidia_index(ids: tuple) -> list[int] | None:
 
 
 def queue_gpus() -> list[int]:
+    """_queue_gpus_main's GPUs and, when envs.yaml names worker environments (envs.py), their slots (1000 * k + i) - unless
+    CELERIS_QUEUE_GPUS / CELERIS_GPUS lists the GPUs itself (it may name those slots too)."""
+    return _with_env_slots(_queue_gpus_main())
+
+
+def _with_env_slots(gs: list[int]) -> list[int]:
+    """gs (the main environment's GPUs) and the slots of the environments that answer now."""
+    if not envs.configured() or (os.environ.get("CELERIS_QUEUE_GPUS") or os.environ.get("CELERIS_GPUS") or "").strip():
+        return gs
+    from .gpulock import gpu_table
+    return [g for g in gs if g < envs.STRIDE] + sorted(r["index"] for r in gpu_table() if r.get("env"))
+
+
+def _queue_gpus_main() -> list[int]:
     """The GPUs (nvidia-smi numbers) the local queue places jobs on: CELERIS_QUEUE_GPUS / CELERIS_GPUS (e.g. "0,2,3":
     a shared machine whose other GPUs are someone else's; UUIDs or their prefixes too, as CUDA_VISIBLE_DEVICES), else
     the GPUs this process was given in CUDA_VISIBLE_DEVICES (numbers or UUIDs: the dashboard started on GPUs 0, 2, 3
@@ -2454,11 +3058,14 @@ def queue_gpus() -> list[int]:
         got = _nvidia_index(tuple(ids))
         if got is not None:
             return got
-    from .gpulock import gpu_table
-    table = gpu_table()
-    if any(r.get("parent_uuid") or r.get("vendor") == "amd" for r in table):  # MIG: the slices it may use, of which
-        # CUDA would show it one; AMD: the GPUs this process may use (amdgpu.table: no GPU context needed)
-        return [r["index"] for r in table]
+    from .gpulock import gpu_table, own_rows
+    table = own_rows(gpu_table())
+    if any(r.get("parent_uuid") or r.get("vendor") in ("amd", "intel") for r in table):  # MIG: the slices it may use,
+        # of which CUDA would show it one; AMD / Intel: the GPUs this process may use (amdgpu / intelgpu.table: no GPU
+        # context needed; Intel: those ZE_AFFINITY_MASK names, when it is set)
+        from .gpulock import visible_indices
+        vis = visible_indices(table) if any(r.get("vendor") == "intel" for r in table) else None
+        return [r["index"] for r in table if vis is None or r["index"] in vis]
     from . import gpu
     return list(range(max(1, gpu.machine_count(table))))     # (the dashboard: nvidia-smi's, no GPU context of its own)
 
@@ -2481,10 +3088,12 @@ class QueueGpuList:
         if not self.with_smi and gpu_table():
             _nvidia_index.cache_clear()          # (its answer without nvidia-smi, None, was kept)
             self.gpus, self.with_smi = queue_gpus(), True
+        if envs.configured():                    # (a worker environment that answers later, or no longer: its slots)
+            self.gpus = _with_env_slots(self.gpus)
         return self.gpus
 
 
-def gpus_in_use(project: Project, gpus) -> dict[int, int]:
+def gpus_in_use(project: Project, gpus, slotted=()) -> dict[int, int]:
     """Job processes on each GPU of gpus (nvidia-smi numbers; an int n: GPUs 0 .. n-1). A running job that did not
     record its GPUs - started by an older dashboard or a script - counts on all of them. A movie chain's jobs share
     one process: counted once. A job stopped (or just finished, failed) whose process has not ended yet still holds
@@ -2504,6 +3113,9 @@ def gpus_in_use(project: Project, gpus) -> dict[int, int]:
     jobs = project.jobs()
     for r in jobs[jobs["status"] == "running"].itertuples():
         j = project.job(int(r.id))
+        if not j.params.get("run_gpus") and int(r.id) in slotted:
+            continue                           # (an inline job holding its own slots: the ledger says where it runs;
+            #                                    counted on every GPU, its project's ticket kept free cards nobody took)
         if j.params.get("run_device") not in ("cpu", "cluster") and j.params.get("run_host") == socket.gethostname() \
                 and project.is_running(j):     # (cluster, another machine: their GPUs; asked first - no file reads)
             add(j.params)
@@ -2682,6 +3294,8 @@ def _cuda_uuid_mask() -> list[str]:
 
 def _auto_gpu_pool(job: Job, pool, table=None):
     """Skip cards known to be incompatible. An install under a visibility mask only probes the cards it sees."""
+    if envs.configured():                         # (worker environments: not where envs.yaml keeps this type away)
+        pool = [g for g in pool if envs.allowed(job.type, g)]
     blocked_uuid = _auto_cuda_rule(job) if pool else None
     if blocked_uuid is None:
         return pool
@@ -2701,27 +3315,33 @@ def _auto_gpu_pool(job: Job, pool, table=None):
 
 
 def place(job: Job, use: dict[int, int], per_gpu: int = 1, others_waiting: bool | int = False,
-          free_gb=None, *, eligible=None) -> list[int] | None:
+          free_gb=None, *, eligible=None, exclusive=()) -> list[int] | None:
     """The GPUs to start a job on now, or None: its own (a list in its gpus setting) when each has room; else job_count's
     number of free ones, the idle first, then the most free memory, or None until that many are free; "all" takes the
     idle GPUs but one for each other ready job (others_waiting a count; True: just one). A GPU has room while it runs
     fewer than per_gpu jobs (per_gpu > 1: sharing, and only with free_gb(g) >= 4 GB when the GPU already runs a job).
-    For auto placement the installer can restrict the eligible GPUs. claim_job reads that list before the ledger gate."""
+    For auto placement the installer can restrict the eligible GPUs. claim_job reads that list before the ledger gate.
+    exclusive: GPUs in exclusive-process mode (gpu.exclusive_gpus): one job each, whatever per_gpu says (a second process
+    there fails "busy or unavailable")."""
     def room(g):
         n = use.get(g, 0)
-        return n == 0 or (n < per_gpu and (free_gb is None or free_gb(g) >= 4.0))
+        return n == 0 or (g not in exclusive and n < per_gpu and (free_gb is None or free_gb(g) >= 4.0))
     want = job_gpus(job)
     if want is not None:
         return want if all(g in use and room(g) for g in want) else None
     if eligible is None:
         eligible = _auto_gpu_pool(job, use)
     free = [g for g in sorted(use) if g in eligible and room(g)]
-    free.sort(key=lambda g: (use[g], -(free_gb(g) if free_gb is not None else 0.0)))
+    free.sort(key=lambda g: (use[g], envs.order_of(g), -(free_gb(g) if free_gb is not None else 0.0)))
     if not free:
         return None
     k = job_count(job)
+    groups = {}                                # one environment's GPUs only (a torch build is CUDA or XPU, not both)
+    for g in free:
+        groups.setdefault(envs.order_of(g), []).append(g)
     if k is not None:
-        return free[:k] if len(free) >= k else None
+        return next((grp[:k] for grp in groups.values() if len(grp) >= k), None)
+    free = next(iter(groups.values()))
     if others_waiting is True or use[free[0]] > 0:
         return free[:1]
     idle = [g for g in free if use[g] == 0]
@@ -2736,9 +3356,12 @@ def can_ever_start(job: Job, use: dict[int, int]) -> bool:
     if not use and (light(job) or lanes.user_clusters()):
         return True                            # (a queue without GPUs, CUDA_VISIBLE_DEVICES=-1: the CPU takes it)
     want = job_gpus(job)
+    if want is not None:
+        envs.one_env(want)
     if want is not None and not all(g in use for g in want):
+        why = " ".join(envs.problems()) if any(g >= envs.STRIDE for g in want) and envs.configured() else ""
         raise ValueError(f"it asks for GPU {','.join(map(str, want))}; the queue here has GPU "
-                         f"{','.join(map(str, sorted(use)))}: change its gpus setting")
+                         f"{','.join(map(str, sorted(use)))}: change its gpus setting" + (f". {why}" if why else ""))
     k = None if want is not None else job_count(job)
     if k is not None and k > len(use):
         raise ValueError(f"it asks for {k} GPUs; the queue here has {len(use)}: change its gpus setting")
@@ -2764,14 +3387,17 @@ def gpu_inventory(n_gpus) -> list[dict]:
     """The GPUs the queue places jobs on (queue_gpus's list; an int n: 0 .. n-1; nvidia-smi numbers), with name, memory and use from
     nvidia-smi (the dashboard does not open a CUDA context of its own); names from the GPU backend otherwise."""
     rows = {}
-    from .gpulock import gpu_table
-    table = gpu_table()
-    if any(r.get("parent_uuid") or r.get("vendor") == "amd" for r in table):  # MIG: slices, with their own memory (no
-        # utilisation on a slice); AMD: the amdgpu driver's files (amdgpu.table)
+    from .gpulock import gpu_table, own_rows
+    all_rows = gpu_table()
+    table = own_rows(all_rows)
+    if any(r.get("parent_uuid") or r.get("vendor") in ("amd", "intel") for r in table):  # MIG: slices, with their own
+        # memory (no utilisation on a slice); AMD: the amdgpu driver's files (amdgpu.table); Intel: intelgpu.table
         rows = {r["index"]: dict(name=r["name"], total_gb=r["total_gb"], free_gb=r["free_gb"], util=r.get("util"))
-                for r in table}
+                for r in table if r.get("vendor") != "intel" or r["total_gb"] is not None}   # (Intel without xpu-smi:
+                                                                                             # the backend's, below)
     try:
-        if rows:
+        from . import gpu as _gpu
+        if rows or not _gpu.nvidia_ours():            # (an XPU / ROCm build: the backend's names below)
             raise ValueError
         out = subprocess.run(["nvidia-smi", "--query-gpu=index,name,memory.total,memory.free,utilization.gpu",
                               "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=5).stdout
@@ -2783,6 +3409,8 @@ def gpu_inventory(n_gpus) -> list[dict]:
                                        free_gb=(f(p[3]) or 0) / 1024 if f(p[3]) is not None else None, util=f(p[4]))
     except (OSError, subprocess.SubprocessError, ValueError):
         pass
+    rows.update({r["index"]: dict(name=f"{r['name']} ({r['env']})", total_gb=r["total_gb"], free_gb=r["free_gb"],
+                                  util=None, env=r["env"]) for r in all_rows if r.get("env")})
     out = []
     for g in (range(n_gpus) if isinstance(n_gpus, int) else n_gpus):
         r = rows.get(g)
@@ -2808,9 +3436,16 @@ def free_gb_nvidia(g: int) -> float:
     cannot tell."""
     from .gpulock import gpu_table
     table = gpu_table()
+    if any(r["index"] == g and r.get("env") for r in table):             # a worker environment's GPU: its own probe
+        return next((r["free_gb"] for r in table if r["index"] == g and r["free_gb"] is not None), 99.0)
     if any(r.get("parent_uuid") or r.get("vendor") == "amd" for r in table):  # MIG: the slice's, not its card's
         return next((r["free_gb"] for r in table if r["index"] == g and r["free_gb"] is not None), 99.0)
+    if any(r["index"] == g and r.get("vendor") == "intel" and r["free_gb"] is not None for r in table):
+        return next(r["free_gb"] for r in table if r["index"] == g)     # (xpu-smi's; without it the backend's, below)
     try:
+        from . import gpu as _gpu
+        if not _gpu.nvidia_ours():                    # (an XPU / ROCm build: the backend's answer below)
+            raise ValueError
         out = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits", "-i", str(g)],
                              capture_output=True, text=True, timeout=5).stdout
         return float(out.strip().splitlines()[0]) / 1024
@@ -2906,13 +3541,35 @@ def one_slice(gpus: list[int] | None, table: list[dict] | None = None) -> list[i
     return gpus[:1] if any(is_slice(g, table) for g in gpus) else gpus
 
 
-def catalog_gpu_use(project: Project, pool, also=()):
-    """Count the same served projects for placement and Live's check of a refused slot."""
-    catalog = gpus_in_use(project, pool)
+def catalog_gpu_use(project: Project, pool, also=(), led=None):
+    """Count the same served projects for placement and Live's check of a refused slot. led: the machine's ledger -
+    a running job without run_gpus that holds slots there is counted by its slots, not on every GPU."""
+    slotted = (lambda p: led.jobs_with_slots(p.root)) if led is not None else (lambda p: ())
+    catalog = gpus_in_use(project, pool, slotted(project))
     for p in also:
-        for g, n in gpus_in_use(p, pool).items():
+        for g, n in gpus_in_use(p, pool, slotted(p)).items():
             catalog[g] = catalog.get(g, 0) + n
     return catalog
+
+
+def place_in_quota(job: Job, use: dict, limit: int, others, free_gb, pool, trim, table=None,
+                   exclusive=()) -> list[int] | None:
+    """place() trimmed to a Live session's GPU quota (livequota.capper). When the plain placement takes more new cards
+    than the quota has room for, the placements on the session's own cards plus each set of `room` other cards are
+    tried too: a held card with a free slot can do where place() chose idle ones."""
+    g = trim(one_slice(place(job, use, limit, others, free_gb, eligible=pool, exclusive=exclusive), table))
+    held = getattr(trim, "held", None)
+    if g is not None or not held:
+        return g
+    import itertools
+    cards = pool if pool is not None else _auto_gpu_pool(job, use)
+    mine, new = [x for x in cards if x in held], [x for x in cards if x not in held]
+    for extra in [()] + list(itertools.combinations(new, min(trim.room, len(new)))):
+        g = trim(one_slice(place(job, use, limit, others, free_gb, eligible=mine + list(extra), exclusive=exclusive),
+                           table))
+        if g is not None:
+            return g
+    return None
 
 
 def claim_job(project: Project, job: Job, pool: list[int], others: int = 0, per: int = 1, also=()) -> Placed | None:
@@ -2922,16 +3579,26 @@ def claim_job(project: Project, job: Job, pool: list[int], others: int = 0, per:
     that gets none waits for no one: the CPU takes it. Without the ledger (off): place() on the catalog alone, as ever,
     per = the dashboard's own jobs per GPU; also: other projects whose running jobs count too (the dashboard's other
     served projects, the ledger off). A streaming Class2D goes where its running extraction runs."""
-    from . import gpulock
+    from . import gpulock, livequota
     if (job.type in GPU_OPTIONAL and not wants_gpu(job)) or _table_only(job):
         return None                            # (gpus "cpu" or a revert: the CPU takes it)
+    narrowed, why = livequota.narrow(project, job, pool)   # (a Live session's job: within the session's GPU quota)
+    quota_cut = narrowed != list(pool)
+    pool = narrowed
+    if why:
+        if not light(job):
+            note_wait(project, job, why)
+        if (led := gpulock.ledger()) is not None:   # (its ticket of an earlier pass kept freed cards for it)
+            led.drop_ticket(gpulock.job_key(project.root, job.id))
+        return None
+    trim = livequota.capper(project, job)
     if not pool and lanes.user_clusters():
         if not light(job):
             note_wait(project, job, "this machine has no GPU: choose a cluster lane under Run on")
         return None
     led = gpulock.ledger()
     stream = streaming(job) and beside(project, job) is not None
-    catalog = catalog_gpu_use(project, pool, also)
+    catalog = catalog_gpu_use(project, pool, also) if led is None else catalog_gpu_use(project, pool, also, led=led)
     if led is None:                            # (a job's own jobs_per_gpu: a Live session's jobs sharing one GPU)
         limit = job_limit(job, per)
         free = {}
@@ -2941,15 +3608,27 @@ def claim_job(project: Project, job: Job, pool: list[int], others: int = 0, per:
                 free[i] = free_gb_nvidia(i)
             return free[i]
 
-        g = one_slice(place(job, catalog, limit, others, free_gb))
+        from . import gpu
+        excl = gpu.exclusive_gpus()            # (one process per GPU there: a streaming Class2D waits for its turn too -
+        if stream and excl and any(project.job(u).status == "running" and   # beside an input on such a GPU, or one
+                                   set(project.job(u).params.get("run_gpus") or excl) & excl      # whose GPUs are
+                                   for u in job.inputs):                                           # not known)
+            stream = False
+        g = place_in_quota(job, catalog, limit, others, free_gb, None, trim, exclusive=excl)
+        if stream and excl and g is None:      # (placed nowhere it would start with every GPU visible: an occupied
+            stream = False                     # exclusive one among them)
         if not stream and not light(job):
             reason = ""
             if g is None:
                 cards = job_gpus(job) or sorted(catalog)
-                reason = ", ".join(f"GPU {i}: {catalog.get(i, 0)} of {limit} slots used" +
+                reason = ", ".join((f"GPU {i}: in exclusive-process mode, one job at a time ({catalog.get(i, 0)} "
+                                    "running)" if i in excl and catalog.get(i, 0) else
+                                    f"GPU {i}: {catalog.get(i, 0)} of {limit} slots used") +
                                    (f" ({free[i]:.1f} GB free, need 4 GB)" if i in free and free[i] < 4 else "")
                                    for i in cards) or "no GPU available"
             note_wait(project, job, reason)
+        if g and excl and set(g) <= excl:
+            limit = 1                          # (alone on its cards: their whole memory, CELERIS_GPU_SHARE unset)
         return Placed(g, limit=limit) if g is not None or stream else None
     limit = job_limit(job, led.settings()["jobs_per_gpu"])
     # the GPU table read now, outside the gate: choose() runs under it, and an expired cache there ran nvidia-smi (up to
@@ -2989,15 +3668,22 @@ def claim_job(project: Project, job: Job, pool: list[int], others: int = 0, per:
         if on:
             if selectors and not set(on) <= known:
                 return None
+            if quota_cut and not set(on) <= set(pool):   # (the session's GPU quota has lost its extraction's card)
+                if not light(job):
+                    note_wait(project, job, "session GPU quota: its extraction runs on GPU "
+                                            f"{','.join(map(str, sorted(set(on))))}, outside the quota")
+                return None
             hold, why = led.claim(key, info, sorted(set(on)), None, 1, force=sorted(set(on)), table=tbl)
+            if hold is None and why and not light(job):      # (its extraction's GPU in exclusive-process mode)
+                note_wait(project, job, why)
             return Placed(hold.gpus, _mark_backend(hold, tbl)) if hold is not None else None
 
     pool = _auto_gpu_pool(job, pool, tbl)
 
     def choose(use, free_gb, later):
         merged = {g: max(n, catalog.get(g, 0)) for g, n in use.items()}
-        return one_slice(place(job, merged, limit, int(others) + int(later), lambda g: free_gb.get(g, 99.0),
-                               eligible=pool), tbl)
+        return place_in_quota(job, merged, limit, int(others) + int(later), lambda g: free_gb.get(g, 99.0), pool,
+                              trim, tbl)
     hold, why = led.claim(key, info, pool, choose, limit, want=want, busy_ok=bool(job.params.get("gpu_busy_ok")),
                           ticket=not light(job), table=tbl)
     if hold is None:
@@ -3142,14 +3828,101 @@ def apply_share():
             cap_memory(gpu.device(i))
 
 
-def _claim(project: Project, job: Job) -> bool:
+def _claim(project: Project, job: Job, inline: bool = False) -> bool:
     """queued -> running in one statement, this process as the job's: of two queues on one project (a second dashboard,
-    a script's wait) one gets it, and a job cancelled meanwhile stays cancelled."""
+    a script's wait) one gets it, and a job cancelled meanwhile stays cancelled. The claim's token: _claim_token.
+    inline: the caller runs the job itself (run_job in this process), no process is started for it."""
+    return _claim_token(project, job, starting=not inline) is not None
+
+
+def _claim_token(project: Project, job: Job, starting: bool = True) -> str | None:
+    """_claim, returning the claim's run_attempt (a token written with it; None: not claimed): the start that follows
+    writes only while the row still carries it (_start, Project.set_status _run_attempt), so a Stop between the claim and
+    the process - which marks the job cancelled, there being no process to end - is not written over by the start it
+    raced. starting: a process is being started for it (run_starting = the token, until the row carries that process's
+    number): what a Stop from another process reads (_stop: it asks the starting process to end what it makes,
+    stop_requested)."""
+    import uuid
+    token = uuid.uuid4().hex
+    now = time.time()
+    # run_claimed: when (Project._never_started counts from it - a job queued again with its last run's run_started,
+    # resume_job, read to the reaper as a start that failed long ago between the claim and the start's status write;
+    # run_started itself stays the last run's until the start: a claim stopped before it is no run). The start's
+    # status write (Project.set_status "running") takes it out again.
     with project._db() as c:
-        return c.execute("UPDATE jobs SET status='running', updated=?, params=json_set(params, '$.run_pid', ?, "
-                         "'$.run_host', ?, '$.run_proc', json(?)) WHERE id=? AND status='queued'",
-                         (time.time(), os.getpid(), socket.gethostname(),
-                          json.dumps(proc_record(os.getpid())), job.id)).rowcount == 1
+        got = c.execute("UPDATE jobs SET status='running', updated=?, params=json_set(params, '$.run_pid', ?, "
+                        "'$.run_host', ?, '$.run_proc', json(?), '$.run_attempt', ?, '$.run_starting', json(?), "
+                        "'$.run_claimed', ?, '$.run_child', json('null')) WHERE id=? AND status='queued'",
+                        (now, os.getpid(), socket.gethostname(), json.dumps(proc_record(os.getpid())), token,
+                         json.dumps(token if starting else None), now, job.id)).rowcount == 1
+    return token if got else None
+
+
+RUN_ATTEMPT_ENV = "CELERIS_RUN_ATTEMPT"     # {job id: run_attempt} of the jobs a process was started for (start -> main)
+
+
+def _stop_asked(project: Project, job_id: int, token) -> bool:
+    """A Stop reached this job since the claim `token` (from this or another process: the row is no longer that
+    claim's running job, or carries the request, stop_requested)."""
+    if not token:
+        return False
+    now_ = project.job(job_id)
+    return now_.params.get("stop_requested") == token or now_.params.get("run_attempt") != token or (
+        now_.status == "cancelled")
+
+
+def _end_stopped_child(project: Project, j: Job, chain, tokens, proc, grace: float = 15.0) -> bool:
+    """The process start() has just made, ended when its job was stopped while it was being started (a Stop from
+    another dashboard: it finds no process of the job's to signal, marks the row and leaves the request - _stop). The
+    other jobs of the chain still marked for this start are stopped with it. True: ended."""
+    try:
+        if not _stop_asked(project, j.id, tokens.get(j.id)):
+            return False
+    except Exception:                            # noqa: BLE001 - (not readable now: the job's own first write refuses)
+        return False
+    for c in chain:
+        if c.id == j.id or not tokens.get(c.id):
+            continue
+        try:
+            project.set_status(project.job(c.id), "cancelled", dict(project.summary_of(c), error=f"stopped with {j.name}"),
+                               _when=("running",), _run_attempt=tokens[c.id])
+        except Exception:                        # noqa: BLE001 - (stopped itself, or another run's by now)
+            pass
+    print(f"[queue] {j.name} was stopped while it was being started: its process {proc.pid} is ended", flush=True)
+    term = getattr(signal, "SIGTERM")
+
+    def send(sig):
+        try:
+            if sys.platform != "win32" and hasattr(os, "killpg"):
+                os.killpg(proc.pid, sig)         # (its own process group: start_new_session)
+            else:
+                proc.terminate() if sig == term else proc.kill()
+        except (ProcessLookupError, OSError):
+            pass
+
+    def finish():
+        try:
+            proc.wait(timeout=grace)
+        except Exception:                        # noqa: BLE001
+            send(getattr(signal, "SIGKILL", term))
+    if proc.poll() is None:
+        send(term)
+        threading.Thread(target=finish, daemon=True, name=f"stop-started-{j.id}").start()
+    return True
+
+
+_STARTING: dict = {}                        # (project root, job id) -> Event: start() is between its claim's check and
+_STARTING_LOCK = threading.Lock()           # the job's process being known here (stop() waits for it: _wait_started)
+START_WAIT_S = 20.0
+
+
+def _wait_started(project: Project, job_id: int, timeout: float | None = None) -> bool:
+    """Waits while this process is starting the job (start(): claimed, its process not made or not known yet). A stop
+    in that window had no process to end: it marked the job cancelled and the start went on. True: no start is under
+    way (any more); False: still starting after `timeout` (START_WAIT_S)."""
+    with _STARTING_LOCK:
+        ev = _STARTING.get(_here_key(project, job_id))
+    return ev is None or ev.wait(START_WAIT_S if timeout is None else timeout)
 
 
 def safe_path_env(env: dict) -> dict:
@@ -3212,10 +3985,18 @@ def _start(project, job, auto_select, device, gpus, claimed, hold, celeris, pope
         env["PYTHONPATH"] = os.pathsep.join([pkg] + [p for p in [env.get("PYTHONPATH")] if p])
     if device:                                  # e.g. "cpu": a light job beside a running GPU job (gpu.kind)
         env["CELERIS_DEVICE"] = device
-    if gpus is not None:                         # the job sees only the GPUs it was given; its own gpus setting
+    foreign = None                               # a worker environment (envs.py): its interpreter and visibility variables
+    if gpus is not None and gpus and envs.configured():
+        from .gpulock import gpu_table as _all_rows
+        foreign = envs.launch(list(gpus), _all_rows())
+    if foreign is not None:
+        env.update(foreign["env"])
+        for k in foreign["drop"]:
+            env.pop(k, None)
+    elif gpus is not None:                       # the job sees only the GPUs it was given; its own gpus setting
         env["CELERIS_GPU_MAP"] = ",".join(str(g) for g in gpus)
-        from .gpulock import cuda_ids, gpu_table
-        table = gpu_table()
+        from .gpulock import cuda_ids, gpu_table, own_rows
+        table = own_rows(gpu_table())
         selectors = _cuda_uuid_mask() if gpus and queue_positional() else []   # (an explicit numeric override: physical)
         if table and not _held_on_mask(hold, gpus, selectors):    # (a hold claimed on the mask's numbers while
             selectors = []                                         # nvidia-smi did not answer keeps them)
@@ -3245,6 +4026,9 @@ def _start(project, job, auto_select, device, gpus, claimed, hold, celeris, pope
             env["HIP_VISIBLE_DEVICES"] = env["CUDA_VISIBLE_DEVICES"]   # CUDA_VISIBLE_DEVICES, and both count among
             env.pop("ROCR_VISIBLE_DEVICES", None)                     # ROCR_VISIBLE_DEVICES' GPUs: the queue's
             # numbers are the machine's (amdgpu.table; ROCR's choice was applied by queue_gpus)
+        if gpus and any(r.get("vendor") == "intel" for r in table):  # Intel (XPU): the queue's numbers: PCI order
+            env["ZE_ENABLE_PCI_ID_DEVICE_ORDER"] = "1"      # (intelgpu.table); Level Zero shows the job only its own,
+            env["ZE_AFFINITY_MASK"] = ",".join(str(g) for g in gpus)   # numbered from 0 (gpu.local: CELERIS_GPU_MAP)
     from .lanes import local_env
     env.update(local_env(project))               # the scratch disk in effect (scratch.config), unless env says it
     env.pop("CELERIS_GPU_HELD", None)            # (a queue driven from under a hold: the hold is not its jobs')
@@ -3261,23 +4045,68 @@ def _start(project, job, auto_select, device, gpus, claimed, hold, celeris, pope
         elif hold is None:
             env["CELERIS_GPU_SHARE"] = str(share)
     safe_path_env(env)
-    cmd = [job_python(env), "-u", "-m", "celeris.scheduler", project.root, str(j.id)]
+    cmd = [foreign["python"] if foreign else job_python(env), "-u", "-m", "celeris.scheduler", project.root, str(j.id)]
     if not auto_select:
         cmd.append("--no-auto-select")
     # a movie chain runs its queued Pick / Extract too: none starts alone. The jobs are marked running before the
     # process exists, with this process as theirs until its own is known: it reads them as they stay (marked after it
     # started, its own first write of their parameters could drop run_gpus, and its chain could differ from ours)
     chain = movie_chain(project, j) if j.type in MOVIE_JOBS else [j]
-    if not claimed and not _claim(project, j):
-        raise ValueError(f"{j.name} is {project.job(j.id).status}, no longer queued: not started")
-    chain = [c for c in chain if c.id == j.id or _claim(project, c)]
+    tokens = {}
+    if claimed:                                  # (claimed by the queue, claim_job: its token as the row has it now)
+        now_ = project.job(j.id)
+        if now_.status != "running" or now_.params.get("run_pid") != os.getpid():
+            raise ValueError(f"{j.name} is {now_.status}, stopped since the queue took it: not started")
+        tokens[j.id] = now_.params.get("run_attempt")
+    else:
+        tokens[j.id] = _claim_token(project, j)
+        if not tokens[j.id]:
+            raise ValueError(f"{j.name} is {project.job(j.id).status}, no longer queued: not started")
+    for c in chain:
+        if c.id != j.id:
+            tokens[c.id] = _claim_token(project, c)
+    chain = [c for c in chain if c.id == j.id or tokens.get(c.id)]
     out = None
+    events = {}
+    with _STARTING_LOCK:                         # (stop() waits for the process from here: _wait_started)
+        for c in chain:
+            events[_here_key(project, c.id)] = _STARTING[_here_key(project, c.id)] = threading.Event()
+    env[RUN_ATTEMPT_ENV] = json.dumps({str(c.id): tokens[c.id] for c in chain if tokens.get(c.id)})
+    try:
+        return _start_claimed(project, j, chain, tokens, cmd, env, device, gpus, hold, popen, foreign, out)
+    finally:
+        with _STARTING_LOCK:
+            for k, ev in events.items():
+                if _STARTING.get(k) is ev:
+                    _STARTING.pop(k)
+                ev.set()
+
+
+def _start_claimed(project, j, chain, tokens, cmd, env, device, gpus, hold, popen, foreign, out):
+    started = []                                 # (the jobs this start marked: what a failure puts back in the queue)
+    claimed = [c for c in chain if tokens.get(c.id)]   # (and those it claimed: a head stopped before it was marked left
+    #                                                    its claimed Pick / Extract "running" under this process)
     try:                                         # anything failing before the process exists puts the chain back in the
-        for c in chain:                          # queue (a file write refused here left a job "running" with no process)
+        for c in list(chain):                    # queue (a file write refused here left a job "running" with no process)
             for k in [k for k in c.params if k.startswith("cluster_")]:    # a previous run on a cluster lane
                 c.params.pop(k)
-            project.update_params(c, run_gpus=list(gpus) if gpus is not None else None, run_device=device or "")
-            project.set_status(c, "running", pid=os.getpid())
+            c.params.pop("run_env", None)        # (a previous run's environment)
+            try:                                 # only while the row is still this claim's (stopped since: cancelled,
+                project.set_status(c, "running", pid=os.getpid(), _when=("running",),      # and it stays so)
+                                   _run_attempt=tokens.get(c.id) if tokens.get(c.id) else None)
+                if not tokens.get(c.id) and project.job(c.id).params.get("run_pid") != os.getpid():
+                    raise ValueError(f"{c.name} was taken by another process")
+            except ValueError:
+                if c.id == j.id:
+                    raise ValueError(f"{j.name} is {project.job(j.id).status}, stopped while it was being started: "
+                                     "not started") from None
+                chain.remove(c)                  # (a chain member stopped meanwhile: the others start without it)
+                continue
+            started.append(c)
+            project.set_params(c, run_gpus=list(gpus) if gpus is not None else None, run_device=device or "",
+                               _when=("running",), **({"run_env": foreign["name"]} if foreign else {}))
+            # (these keys only: the whole parameters from this start's read put back a claim and a stop request
+            # written since by another process)
             summ = project.summary_of(c)
             if "gpu_wait" in summ:               # (the card's reason, not this run's: run_job's own write may come late)
                 project.write_summary(c, {k: v for k, v in summ.items() if k != "gpu_wait"})
@@ -3295,8 +4124,13 @@ def _start(project, job, auto_select, device, gpus, claimed, hold, celeris, pope
         proc = subprocess.Popen(cmd, env=child_env(env, adj=adj_for(j.type)),   # dashboard; the movie chain last)
                                 start_new_session=True, **popen)               # own process group: stop() ends all
     except BaseException:
-        for c in chain:                          # not started: back in the queue
-            project.set_status(project.job(c.id), "queued")
+        back = started + [c for c in claimed if c not in started]
+        for c in back:                           # not started: back in the queue (one stopped since stays stopped)
+            try:
+                project.set_status(project.job(c.id), "queued", _when=("running",),
+                                   _run_attempt=tokens.get(c.id) if tokens.get(c.id) else None)
+            except ValueError:
+                pass
         raise
     finally:
         if out is not None:
@@ -3316,7 +4150,8 @@ def _start(project, job, auto_select, device, gpus, claimed, hold, celeris, pope
         try:
             from .oomguard import kills
             kills_then = kills()
-            project.set_run_pid(chain, proc.pid, oom_kills=kills_then)   # (the reaper's "out of memory": kills since then)
+            project.set_run_pid(chain, proc.pid, oom_kills=kills_then,   # (the reaper's "out of memory": kills since
+                                tokens=tokens)                           # then; a job claimed again since: not ours)
         except Exception as e:                   # noqa: BLE001
             with _UNRECORDED_LOCK:               # alive for the reaper, resume and stop until its pid is recorded
                 for c in chain:
@@ -3324,6 +4159,7 @@ def _start(project, job, auto_select, device, gpus, claimed, hold, celeris, pope
             print(f"[queue] {', '.join(c.name for c in chain)}: started as process {proc.pid}, which records its own "
                   f"pid; recording it here failed: {e!r} (tried again in {RECORD_RETRY_S:g} s)", flush=True)
             _record_later(project, chain, proc, kills_then)
+        _end_stopped_child(project, j, chain, tokens, proc)   # (a Stop from another process during this start)
     except BaseException as e:
         e.started_pid = proc.pid
         raise
@@ -3335,10 +4171,29 @@ def process_log(job: Job) -> str:
     return os.path.join(job.path, f"j{job.id:03d}_process.log")
 
 
+class _StartingNow(Exception):
+    """stop() met a job this process is starting: it waits for the start and stops what it made."""
+
+
 def stop(project: Project, job, grace: float = 15.0) -> Job:
     """End a suspension or stop a running job. Its process and its children get SIGTERM, SIGKILL after `grace`
     seconds. The job becomes cancelled ("stopped by the user"). Only processes on this host, and
-    not the dashboard / an MCP server itself (a job run inside it cannot be stopped without stopping that)."""
+    not the dashboard / an MCP server itself (a job run inside it cannot be stopped without stopping that).
+    A job this process is starting at that moment (claimed, its process not made yet) is stopped once the start is
+    over - the process it made, or the mark alone when it made none (the start itself refuses a job stopped since
+    its claim: _start)."""
+    jid = project.job(job).id
+    for _ in range(3):
+        if not _wait_started(project, jid):
+            break
+        try:
+            return _stop(project, jid, grace)
+        except _StartingNow:
+            continue
+    raise ValueError(f"{project.job(jid).name} is being started: stop it again in a moment")
+
+
+def _stop(project: Project, job, grace: float = 15.0) -> Job:
     j = project.job(job)
     if j.status == "cancelled" and j.params.get("live_yield"):
         return _stop_yielded(project, j)
@@ -3409,7 +4264,12 @@ def stop(project: Project, job, grace: float = 15.0) -> Job:
         try:
             mark_stopped("stopped by the user; its process had never started (the job was marked running, then its start failed)")
         except ValueError:                       # (no longer running: left as it is now)
-            pass
+            now_ = project.job(j.id)
+            with _STARTING_LOCK:
+                starting = _here_key(project, j.id) in _STARTING
+            if now_.status == "running" and (starting or unrecorded_child(project.root, j.id) is not None
+                                             or now_.params.get("run_pid") != os.getpid()):
+                raise _StartingNow() from None   # (its start went on meanwhile: stopped as what it has become)
         return project.job(j.id)
     try:
         with open(f"/proc/{pid}/cmdline", "rb") as f:
@@ -3426,6 +4286,19 @@ def stop(project: Project, job, grace: float = 15.0) -> Job:
             cmdline = subprocess.check_output(["ps", "-p", str(pid), "-o", "command="], text=True)
         except Exception:
             cmdline = ""
+    token = j.params.get("run_attempt")
+    if token and j.params.get("run_starting") == token and "celeris.scheduler" not in cmdline:
+        # another process (a second dashboard, a script's wait) is starting the job: run_pid names that queue until
+        # the job's own process exists, so there is nothing of the job's to signal. Marked stopped under the claim it
+        # is started for, with the request (stop_requested): the start refuses its own write, or ends the process it
+        # has made (_end_stopped_child), and that process refuses its first write (_run_job_held)
+        try:
+            with project.transaction():
+                if mark_stopped("stopped by the user"):
+                    project.set_params(j, stop_requested=token)
+        except ValueError:                       # (the row moved on: the job's process is known by now, or it ended)
+            raise _StartingNow() from None
+        return project.job(j.id)
     if "mcp" in cmdline and "celeris.scheduler" not in cmdline:
         raise ValueError(f"{j.name} runs inside the MCP server (process {pid}): stop it from there")   # (scheduler: the
     alive = project.is_running(j) or child is not None                # project's own path may have "mcp" in it)
@@ -3479,7 +4352,11 @@ def stop(project: Project, job, grace: float = 15.0) -> Job:
             o = project.job(int(r.id))
             if (o.params.get("run_pid") == pid and o.params.get("run_host") == host) or (
                     child is not None and unrecorded_child(project.root, o.id) is child):
-                project.set_status(o, "cancelled", dict(project.summary_of(o), error=f"stopped with {j.name}"))
+                try:                            # (only over the run read: a member that finished meanwhile stays
+                    project.set_status(o, "cancelled", dict(project.summary_of(o), error=f"stopped with {j.name}"),
+                                       _when=("running",), _run=(o.params.get("run_pid"), o.params.get("run_started")))
+                except ValueError:              # finished, and the jobs queued on it run)
+                    pass
 
     def finish():
         from .project import is_process_alive

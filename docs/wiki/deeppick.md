@@ -43,8 +43,9 @@ threshold set from particles held back from training).
 general model's training scale, phase-flipped with its CTF ([[ctf]]), inverted for dark particles, high-passed beyond
 four diameters, and normalised by its median and robust standard deviation (1.4826 times the median absolute
 deviation), clipped to ±8. Unlike Pick, there is no low-pass: the network uses the detail. The general model's best
-scale differs by data set, so when it runs as it is it scores the micrograph at 16, 20, 24 and 28 pixels per
-diameter and averages the four probability maps (`multiscale` auto).
+scale differs by data set, so when it runs as it is it scores the micrograph at 20, 24, 28, 34 and 40 pixels per
+diameter and averages the five probability maps (`multiscale` auto). The larger scales help where the stated diameter
+is larger than the particle appears; a trained network scores at 16, 20, 24 and 28 when `multiscale` is on.
 
 **Network.** A U-Net (Ronneberger et al. 2015) with residual blocks and group normalisation, widths 32, 48, 64, 96 and
 128 channels, four poolings: a receptive field of about 180 pixels, 7.5 diameters. It gives one logit $f(x)$ per pixel;
@@ -78,7 +79,9 @@ The unlabelled pixels are background mixed with unlabelled particles; subtractin
 particles' share from the background term, and the max keeps that estimate from going negative (when it would, the
 step descends on minus it instead). The known negatives add their term $E_n[\ell(-f)]$ at full weight (in $L$ it has weight one half). $\pi$ per training micrograph is
 `expected_per_micrograph` times the pixels of one positive disk over the micrograph's usable pixels. The general model
-was trained with $R_{pu}$.
+was trained with neither: with a GE-binomial criterion after Bepler et al. (2019), the cross-entropy of the labelled
+pixels plus a term that keeps the predicted number of particles among the unlabelled pixels near the class prior
+([training notes](https://github.com/dzyla/celeris/blob/main/docs/training.md)).
 
 The two losses fail in opposite directions. With a few hundred labelled particles nnPU is better, because bce calls
 the many unlabelled particles background. With every particle labelled bce is better, because $\pi$ then counts
@@ -102,48 +105,60 @@ advice to give `expected_per_micrograph`.
 
 **Threshold.** With positives: the probability that 95 % of the held-back positives reach (each at its best value
 within $0.2 D$), at most 0.5 when no negatives were given (the background then also scores high), and within 0.02 to
-0.95. For the general model as it is: 0.3.
+0.95. For the general model as it is: 0.15 (the best F1 on five development data sets, [training notes](https://github.com/dzyla/celeris/blob/main/docs/training.md)).
 
 ## A worked example
 
 Figure 1 runs the shipped general model on the simulated micrograph of the [[pick]] page (150 different random
-particles of 160 Å at 2 Å per pixel, 1.5 µm defocus, per-pixel signal-to-noise ratio 0.01). At the threshold of 0.3 it keeps 169
-picks, 141 of them on a particle: precision 0.83 and recall 0.94, against 0.54 and 0.98 for the blob picker on the same
-micrograph. The probabilities of the candidates on particles and on background overlap only between about 0.25 and
-0.35. These are simulated particles with smooth, compact domains; on real data the comparison depends on the data set
+particles of 160 Å at 2 Å per pixel, 1.5 µm defocus, per-pixel signal-to-noise ratio 0.01). At the threshold of 0.15 it keeps 244
+picks, 150 of them on a particle: precision 0.61 and recall 1.00, against 0.54 and 0.98 for the blob picker on the same
+micrograph (computed by scripts/wiki_figures/movies.py, figures deeppick-score and pick-threshold); at 0.3 it would keep
+95 picks, all on a particle (recall 0.63). Candidates on particles score 0.21 to 0.44 and those on background 0.03 to
+0.19 (5th and 95th percentiles); the full ranges overlap (on particles from 0.17, on background up to 0.28). The
+threshold was chosen by the best F1 on five real development data sets, not on this simulation. These are simulated particles with smooth, compact domains; on real data the comparison depends on the data set
 (next section).
 
-{{figure deeppick-score "The general model on a simulated micrograph (one quarter of the field shown). Left: the network's input, binned to 24 pixels per particle diameter, phase-flipped and normalised. Middle: the probability map, averaged over four scales, with the picks at the threshold 0.3, coloured by whether a true particle lies within half a diameter. Right: the probability at every candidate peak, on a particle or not. Computed with `celeris.picknet.score_map_multi`."}}
+{{figure deeppick-score "The general model on a simulated micrograph (one quarter of the field shown). Left: the network's input, binned to 24 pixels per particle diameter, phase-flipped and normalised. Middle: the probability map, averaged over five scales (shown from 0 to 0.6), with the picks at the threshold 0.15, coloured by whether a true particle lies within half a diameter. Right: the probability at every candidate peak, on a particle or not (the lowest background bins run off the top). Computed with `celeris.picknet.score_map_multi`."}}
 
 ## How well the general model picks
 
-On 100 micrographs of each of seven public data sets, with the stated particle diameter and every other setting at its
-default, the general model's kept picks were matched one to one to the deposited particle coordinates within half a
-diameter (the deposited sets are the authors' final selections, so precision is a lower bound). The region filter
-ran with its ice limit alone, without the junk rule of [[pick]]. Precision / recall, general model against the blob
-picker:
+**Test entries.** On eight public test entries, scored by the average precision (AP) of all candidates against the
+curated particles of the odd-numbered micrographs (match within 0.25 diameters), the general network at its defaults
+reached a mean AP of 0.428, against 0.339 for crYOLO 1.9.9's general model and 0.289 for Topaz 0.3.21's pretrained
+model, all on the same binned micrographs; the same training recipe with two other seeds gave 0.433 and 0.430. The
+network's loss was chosen on these entries, and its other settings on five further development entries
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/picknet-general-044b.md)):
 
-| Data set | DeepPick, general model | Pick, automatic blob |
-|---|---|---|
-| EMPIAR-10025, T20S proteasome | 0.37 / 0.97 | 0.37 / 0.79 |
-| EMPIAR-10216, apoferritin | 0.95 / 0.98 | 0.65 / 0.91 |
-| EMPIAR-10028, 80S ribosome | 0.82 / 1.00 | 0.78 / 0.99 |
-| EMPIAR-10097, haemagglutinin, grids tilted 40° | 0.30 / 0.86 | 0.34 / 0.96 |
-| EMPIAR-10671, CGRP receptor in a micelle | 0.10 / 0.99 | 0.12 / 0.90 |
-| EMPIAR-10345, integrin with Fabs | 0.30 / 0.95 | 0.29 / 0.95 |
-| EMPIAR-10444, CALHM1 | 0.15 / 1.00 | 0.10 / 0.99 |
+| Picker | β-gal | 10081 | 10345 | 10947 | 10669 | 10387 | 10532 | 10184 | Mean |
+|---|---|---|---|---|---|---|---|---|---|
+| DeepPick, general network | 0.687 | 0.698 | 0.473 | 0.376 | 0.220 | 0.323 | 0.416 | 0.230 | 0.428 |
+| crYOLO 1.9.9, general model | 0.751 | 0.739 | 0.308 | 0.075 | 0.352 | 0.065 | 0.224 | 0.196 | 0.339 |
+| Topaz 0.3.21, pretrained | 0.463 | 0.574 | 0.441 | 0.086 | 0.231 | 0.189 | 0.239 | 0.088 | 0.289 |
 
-The general model is the better first choice for crowded, large or symmetric particles: it finds far more of the T20S
-particles at the same precision, and on apoferritin few of its picks are false; after Extract and a 2D
-classification with 50 classes, 0.99 of its apoferritin particles were in good classes, against 0.65 of the blob's.
-It is weak on two kinds of data. On the tilted collection (EMPIAR-10097) it misses particles on every micrograph: its
-candidates reach a recall of 0.89 at most, so no threshold recovers them, and none of the inference variants tried
-(no phase flip, one scale, a different diameter) reached the blob's recall at a usable precision. On the small
-receptor in a micelle (EMPIAR-10671) it keeps more picks than the blob at a lower precision, and its 2D classes held
-0.31 of the picks in good classes against 0.42 for the blob's. Neither picker gave a correct map from the first route
-on EMPIAR-10671 or EMPIAR-10345. It is also about twice as fast as the blob picker with its random-phase copies (0.25
-to 0.43 s against 0.59 to 0.80 s per micrograph). Training on your own particles changes these numbers; the trained
+crYOLO's general model was trained on β-galactosidase and EMPIAR-10081 data.
+
+**Seven picking sets.** On the seven sets of the picking comparison (five public EMPIAR entries and two sets of one
+of our own samples; only one of them in the network's training data), the general network's AP was 0.740, 0.572, 0.557,
+0.684, 0.701, 0.472 and 0.549, and after one Class2D run and a fixed class-selection rule it recovered 0.73 to 0.88 of
+the reference particles on four sets and 0.54 on the fifth, without any training labels. Retrained on the selected
+classes, DeepPick had a higher AP on two of the sets (0.790 against 0.740 and 0.737 against 0.701) and a lower one on
+the other five. The general network took 0.13 to 0.59 s per micrograph on one RTX PRO 4000 Blackwell GPU, including the
+start of its process ([[pick]];
+[record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/picking-vs-cryosparc.md)).
+
+The general model is weaker on tilted collections, where it misses particles, and on small particles in detergent,
+where it keeps many picks of low precision (below). Training on your own particles changes these numbers; the trained
 network is what to use once good 2D classes exist.
+
+**On denoised micrographs.** The general model was trained on raw micrographs. With `pick_on` denoised it picks the
+copies of a [[denoise]] job, and there it is often far worse: in a comparison on five EMPIAR data sets (Celeris's
+general denoising network fine-tuned on each set; average precision of all candidates within half a diameter of the
+deposited particles, on micrographs the denoiser did not train on), the general model at its default settings
+gave 0.605 on the raw micrographs of EMPIAR-10345 and 0.041 on their denoised copies, was lower on the denoised copies
+on four of the five data sets and level on EMPIAR-10216 (0.934 and 0.933)
+([data](https://github.com/dzyla/celeris/blob/main/records/data/denoise-pick-044b.json)).
+A job that runs the general model on denoised copies therefore says so in its run log and its warnings; it still
+picks. Pick on the raw micrographs, or give good particles so that a network is trained on the images it picks.
 
 ## The algorithm
 
@@ -170,14 +185,15 @@ negatives too: a clean round's 2D classes reject few particles, and without the 
 average precision. Earlier rounds are carried only when their particles lie on the same micrographs (the same motion
 correction job, or one that read the movies the same way, with `flip_y` and the pixel size unchanged); a round that
 does not qualify is left out, and the summary says why (`negatives_skipped`). Choose the classes for a retrain
-yourself: Select's automatic mode agreed with classes judged against the deposited particles on only 0.70 of the
-classes on HCN1 (EMPIAR-10081), too little to train on. A retrain starts a new network (`start` auto);
-fine-tuning the picker's network (`start` picker) trains in about half the time and was slightly worse.
+yourself: Select's automatic mode is not reliable enough to train on. A retrain starts a new network (`start` auto);
+fine-tuning the picker's network (`start` picker) trains for half the steps (1,500 against 3,000) and was slightly
+worse ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-spa-runs.md)).
 
 **Which particles a retrain trains on** (`retrain_route`, with `start` auto). *selection* (the default) trains a new
 network on the kept classes, with the rejected classes as negatives. *kept_top* fine-tunes the general model (1,500
 steps at a learning rate of $10^{-4}$) on the kept classes at or better than their median class resolution, leaving
-out the particles the picker scored below 0.5; the rejected classes are the negatives and the other kept classes are
+out the particles the picker scored below 0.5 (below 0.2 when the picker ran the general model as it is, whose
+probabilities are lower); the rejected classes are the negatives and the other kept classes are
 unlabelled. *top* runs the same fine-tuning on the classes at or better than the median resolution of all classes
 holding at least 0.5 % of the particles, kept or not, so that classes you rejected can become positives. *top* helped
 most where the general model is weak, but it overrides your class choice; *kept_top* was not better on every set it was
@@ -234,16 +250,16 @@ The particles rejected in a picker's earlier rounds, carried as negatives into a
 | `retrain_route` | selection | A retrain from a 2D selection with `start` auto: selection, kept_top or top (above). |
 | `carry_negatives` | on | A retrain keeps the particles rejected in the picker's earlier rounds as negatives. |
 | `network` | 0 | An earlier DeepPick job whose network is used as it is: no training, its threshold and diameter. |
-| `threshold` | empty | Empty: automatic (95 % of the held-back positives kept, or 0.3 for the general model). Changeable on the Pick page without picking again. |
-| `multiscale` | auto | auto: the general model as it is scores at 16, 20, 24 and 28 pixels per diameter and averages (about three times the scoring time); on: also a trained network; off: one scale. |
-| `min_dist_frac` | 0.5 | Picks closer than this times the diameter keep only the best. |
+| `threshold` | empty | Empty: automatic (95 % of the held-back positives kept, or 0.15 for the general model). Changeable on the Pick page without picking again. |
+| `multiscale` | auto | auto: the general model as it is scores at 20, 24, 28, 34 and 40 pixels per diameter and averages (0.20 s per micrograph on an NVIDIA RTX PRO 4000 Blackwell, against 0.09 s at four scales and 0.03 s at one); on: also a trained network, at 16, 20, 24 and 28; off: one scale. |
+| `min_dist_frac` | auto | Picks closer than this times the diameter keep only the best. Auto: 0.35 for the general model as it is, 0.5 for a trained network. |
 | `max_std`, `max_mean` | 2, 3 | Contamination filters, as Pick's. |
 | `region_filter` | on | Leave out candidates off pickable ice and picks on junk, as Pick's. |
 | `pick_on_carbon` | off | Keep picks on the carbon film beyond a hole edge, for a sample that adsorbs to the film, as Pick's. |
 | `dark` | on | Particles darker than the background (cryo-EM); off for negative stain. |
 | `seed` | 0 | The training's random choices: the same seed gives the same picker. |
 | `curate` | 0 | A Curate job: only the micrographs it accepts are picked (and extracted). |
-| `pick_on` | raw | raw: the motion-corrected micrographs; denoised: the copies of the newest finished [[denoise]] job, for training and picking, fixed when the job is made; positions on the raw micrographs, Extract from them ([[pick]]). |
+| `pick_on` | raw | raw: the motion-corrected micrographs; denoised: the copies of the newest finished [[denoise]] job, for training and picking, fixed when the job is made; positions on the raw micrographs, Extract from them ([[pick]]). Denoised is not offered on the form (the network picks worse on denoised micrographs); API / MCP only. The general model on denoised copies adds a warning to the job (above). |
 | `gpus` | auto | GPUs: training on the first, picking shared among all. |
 
 ## Reading the results
@@ -261,10 +277,10 @@ The particles rejected in a picker's earlier rounds, carried as negatives into a
 - **Training without negatives.** A network trained only on positives cannot tell junk that resembles particles from
   particles, and its threshold is capped at 0.5. A Select of 2D classes is the best training set: its rejected classes
   become negatives.
-- **Tilted collections** (EMPIAR-10097 above): the general model misses particles. Use the blob picker, or train on
+- **Tilted collections** (grids tilted by tens of degrees): the general model can miss particles. Use the blob picker, or train on
   the blob picks' good classes.
-- **Small particles in detergent or nanodiscs** (EMPIAR-10671 above): the general model keeps many picks of low
-  precision. Raise the threshold (0.5 kept 2D quality there), or train on your particles.
+- **Small particles in detergent or nanodiscs**: the general model can keep many picks of low
+  precision. Raise the threshold, or train on your particles.
 - **A wrong diameter** changes the binning, and with it what the network sees; give the short dimension, as for Pick.
 - **Retraining on a careless selection** teaches the network the mistakes: keep only classes you would refine.
 

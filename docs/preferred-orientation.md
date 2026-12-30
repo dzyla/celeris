@@ -46,6 +46,8 @@ No real preferred-orientation set was run.
 | RebalanceViews p60 | 1,028 | 0.485 | 0.930 | 0.136 | 0.765 / 0.768 | not measured |
 | random, same size | 1,179 / 1,028 | 0.400 / 0.371 | 0.872 / 0.860 | 0.24 / 0.26 | 0.674 / 0.716, 0.669 / 0.696 | not measured |
 
+Data: [rebalanceviews-044.json](../records/data/rebalanceviews-044.json) (one RTX 4500 Ada).
+
 The table uses cFAR as cryoSPARC defines it (r^2-weighted area to each cone's 0.143 crossing,
 `diagnostics.cfar_of`), and images without the 3D loader's box-edge window, which the loader leaves out when the box
 is under 1.8 x the particle (here 192 / 140 Å = 1.37 x). With the window every map was closer to the truth: cc 0.968 / 0.963 / 0.960 / 0.953 / 0.947 / 0.899 / 0.889 in the
@@ -139,7 +141,7 @@ when no direction is clearly worse or the worse ones are not one cone (90 % with
 
 A per-voxel low-pass at the nearest directional-FSC cone's resolution (a hard nearest-cone assignment), weighted by
 that cone's FSC, instead of the global FSC weighting and cut-off. Neutral to worse against the truth, and worse the
-stronger the sharpening: pref NMSE 0.0110 -> 0.0119 at B -100, 0.0157 -> 0.0181 at B -300 (cone set 0.0853 ->
+stronger the sharpening: pref NMSE 0.0116 -> 0.0124 at B -100, 0.0166 -> 0.0186 at B -300 (rebalanceviews-044; cone set 0.0853 ->
 0.0856, 0.0891 -> 0.0902), with 0.1-0.3 % of the map's power let through past the reported resolution (0 for the
 plain filter). Sharpen's default is the plain global sharpening.
 

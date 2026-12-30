@@ -682,7 +682,7 @@ def _scoring_energy(eng):
     from . import modelrefine as mr
     c = getattr(eng, "_score_energy", None)
     if c is None or c[0] is not eng.T:
-        c = (eng.T, mr.Energy(eng.T, eng.dev))
+        c = (eng.T, mr.Energy(eng.T, eng.dev, weights=getattr(eng, "weights", None)))
         eng._score_energy = c
     if getattr(eng, "cdl", False):                  # the shells' backbone targets = the zones' (a CDL job's) at the
         from . import restraints as rs              # present coordinates (ZoneEngine.geometry's rule)

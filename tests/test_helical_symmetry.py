@@ -241,3 +241,35 @@ def test_symmetrize_rows_equals_the_full_map_in_its_rows(b, sym, rise, twist):
     x, y = x - x.mean(), y - y.mean()
     ref = float((x * y).sum() / (x.norm() * y.norm()))
     assert abs(hx.symmetry_cc(v, apix, rise, twist, sym, zp) - ref) < 1e-6
+
+
+def test_refine_symmetry_keeps_to_its_window_on_a_map_smooth_along_z():
+    """refine_symmetry's first grid has a step of the lag-0 peak's width / K / 3. On a map whose correlation along z
+    barely falls (subunits unresolved along the axis, the density faded towards the box's ends) that step was five
+    times the window, so the first grid was rise +- step and the finer levels searched +- 3 steps about it: a 4.75 A
+    rise "refined within 2 %" came back 2.43 A (the caller's bounds, where given, were the only limit). The first
+    step is FIRST_STEP_WINDOWS windows at most (two: a step of up to two windows is an ordinary short box at low
+    resolution, whose grid stays as it was), so the result stays within ten windows of the start."""
+    b, apix, rise, twist = 96, 2.0, 4.75, -1.1
+    dev = gpu.default()
+    pts = hx.helix_points(rise, twist, np.array([[30.0, 0, 0], [22.0, 6.0, 2.0]]), (-b * apix / 2, b * apix / 2))
+    v = hx.points_to_map(pts, b, apix, 3.0, dev=dev)
+    c = torch.arange(b, dtype=torch.float32, device=dev) - b // 2
+    Z, Y, X = torch.meshgrid(c, c, c, indexing="ij")
+    env = hx._cosine_edge(torch.sqrt(X * X + Y * Y + Z * Z), 0.35 * b - 4, 0.35 * b + 4)
+    g = torch.Generator().manual_seed(0)
+    m = v * env + 0.3 * float(v.std()) * torch.randn(v.shape, generator=g).to(dev)
+    cc = hx.CylindricalCorrelation(m, apix, 0.0, 40.0, 0.9)
+    start, frac = rise * 1.005, 0.02
+    assert cc.width_z_a / cc.k_max(start) / 3 > frac * start          # the case: a step wider than the window
+    r = hx.refine_symmetry(None, apix, start, twist + 0.3, cc=cc, rise_frac=frac, twist_range_deg=1.0)
+    # (one first step, the second level's 3 steps and the third's 3 / 5 about the best: 4.6 steps of <= 2 windows)
+    reach = 5 * hx.FIRST_STEP_WINDOWS
+    assert abs(r["rise_a"] - start) <= reach * frac * start, r
+    assert abs(r["twist_deg"] - (twist + 0.3)) <= reach * 1.0, r
+    assert 4.6 * cc.width_z_a / cc.k_max(start) / 3 > 2 * reach * frac * start   # (unlimited: twice as far and more)
+    # a resolved lattice (first step far inside the window) is searched as before
+    cc2 = hx.CylindricalCorrelation(v, apix, 0.0, 40.0, 0.9)
+    assert cc2.width_z_a / cc2.k_max(start) / 3 < frac * start
+    r2 = hx.refine_symmetry(None, apix, start, twist + 0.3, cc=cc2, rise_frac=frac, twist_range_deg=1.0)
+    assert abs(r2["rise_a"] - rise) < 0.02 and abs(r2["twist_deg"] - twist) < 0.02, r2

@@ -160,6 +160,178 @@ def test_fsc_lessons_and_the_programs_rule():
     assert d["shared"][0] is None and d["shared"][1] < 80
 
 
+PHASES = ("(() => { const w = D.fscWorld(MODEL), n = 256, H = D.halves(w, {particles: D.PPART, mask: 'none', shared: false}).maps, dist = D.outline(w);"
+          " const run = (grow, edge, o = {}) => { const r = D.maskCorrection({halves: H, mask: D.edgeMask(dist, grow, edge), n, noise: D.phaseNoise(o.seed || 1, n * n), draws: o.draws || 4, kr: o.kr ?? null, second: o.second ?? true});"
+          " return {un: r.un, masked: r.masked, rand: r.rand, first: r.first, corrected: r.corrected, second: r.second, kr: r.kr, kl: r.kl, below: r.below, flagged: r.flagged, skipped: r.skipped}; };")
+
+
+@needs_node
+def test_mask_correction_is_the_formula_and_the_pages_numbers():
+    """fsc.md, "The correction step by step": the corrected curve is the formula with Celeris' rules (k_r where the
+    unmasked FSC falls below 0.8, the masked FSC kept through k_r, the lower value of the second correction from k_l),
+    and the numbers the page gives for the figure's states."""
+    from celeris.abinitio import randomise_from
+    from celeris.maputil import resolution_from_fsc
+    import torch
+    d = node(PHASES + " return {start: run(-3, 0), loose: run(8, 10), one: [1, 2, 3].map(seed => run(-3, 0, {seed, draws: 1}).corrected),"
+             " many: [4, 16].flatMap(draws => [1, 2, 3].map(seed => run(-3, 0, {seed, draws}).corrected)), tight: run(-8, 0, {kr: 50}),"
+             " moved: [30, 55].map(kr => run(-3, 0, {kr}).rand), alone: run(-3, 0, {second: false}), hard: run(-8, 0, {kr: 6}), next: run(-3, 0, {kr: 65})}; })()")
+    box = 256 * 1.2
+    res = lambda c: round(resolution_from_fsc(np.array(c), box), 1)
+    s = d["start"]
+    un, m, r, first, c, second = (np.array(s[k]) for k in ("un", "masked", "rand", "first", "corrected", "second"))
+    k_r, k_l = s["kr"], s["kl"]
+    assert k_r == randomise_from(torch.tensor(un)) == 42 and k_l == 66 and un[k_l] < 0.143 <= un[k_r + 1:k_l].min()
+    assert (round(box / k_r, 1), round(box / k_l, 1)) == (7.3, 4.7)
+    assert np.allclose(first[:k_r + 1], m[:k_r + 1]) and np.allclose(first[k_r + 1:], (m - r)[k_r + 1:] / (1 - r[k_r + 1:]))
+    assert np.allclose(c[:k_l], first[:k_l]) and s["flagged"] is None
+    low = np.minimum(first, second)
+    low[s["skipped"]] = first[s["skipped"]]
+    assert np.allclose(c[k_l:], low[k_l:]) and (second < first)[k_l:].sum() > 20
+    assert np.allclose(d["alone"]["corrected"], first)
+    # the numbers of the page
+    assert np.round(r[k_r + 1:k_r + 3], 2).tolist() == [0.80, 0.77] and np.round(m[k_r + 1:k_r + 3], 2).tolist() == [0.94, 0.91]
+    assert np.round(first[k_r + 1:k_r + 3], 2).tolist() == [0.72, 0.60]
+    assert np.round(1 / (1 - r[k_r + 1:k_r + 3]), 1).tolist() == [4.9, 4.3] and (1 / (1 - r[k_r + 20:])).max() < 2
+    assert (res(un), res(m), res(c)) == (4.7, 3.7, 4.2)
+    loose = d["loose"]
+    assert max(loose["rand"][loose["kr"] + 1:]) < 0.07 and res(loose["masked"]) == res(loose["corrected"]) == 4.1
+    assert [res(x) for x in d["one"]] == [4.7, 4.2, 4.2] and {res(x) for x in d["many"]} == {4.2}
+    t = d["tight"]
+    assert t["flagged"] is not None and t["flagged"][0] == 51 and np.allclose(t["corrected"], t["un"])
+    assert [round(t[k][51], 2) for k in ("masked", "rand", "first")] == [0.78, 0.80, -0.11]
+    assert t["flagged"] == [51, 54] and (round(box / 51, 1), round(box / 54, 1)) == (6.0, 5.7)      # the run right after k_r
+    assert min(t["rand"][51:55]) >= 0.66 > t["rand"][55]
+    # the page's account of the step and the climb: the gap widens while the factor falls, and their product rises
+    gap, factor = m - r, 1 / np.maximum(1 - r, 1e-6)
+    assert round(m[k_r], 2) == 0.96 and np.round(gap[[43, 44, 51]], 2).tolist() == [0.15, 0.14, 0.33]
+    assert np.round(factor[[44, 51]], 1).tolist() == [4.3, 2.3] and np.round(first[[44, 51]], 2).tolist() == [0.60, 0.76]
+    assert np.round(r[[44, 51]], 2).tolist() == [0.77, 0.57] and np.round(m[[44, 51]], 2).tolist() == [0.91, 0.90]
+    assert np.allclose(1 - first[k_r + 1:], (1 - m[k_r + 1:]) * factor[k_r + 1:]) and np.round(1 - m[[44, 51]], 2).tolist() == [0.09, 0.10]
+    assert int(np.argmax(factor[k_r + 1:])) + k_r + 1 == 47 and round(factor[47], 1) == 5.3 and round(box / 47, 1) == 6.5
+    assert (round(first[67], 2), round(second[67], 2), round(c[67], 2), round(box / 67, 1)) == (0.41, 0.27, 0.27, 4.6)
+    # a hard mask far inside the outline, random phases from 51 Å: the factor's true size, and no flag
+    h = d["hard"]
+    hf = 1 / np.maximum(1 - np.array(h["rand"]), 1e-6)
+    assert h["kr"] == 6 and round(box / 6) == 51 and int(np.argmax(hf[7:])) + 7 == 9 and round(hf[9]) == 109 and round(h["rand"][9], 3) == 0.991
+    assert round(box / 9) == 34 and h["flagged"] is None and 0.94 < min(h["first"][7:12]) and max(h["first"][7:12]) < 0.97
+    # k_l is searched after k_r, and the second correction needs k_l > k_r + 1
+    assert s["below"] == k_l and d["next"]["kr"] == 65 and d["next"]["below"] == 66 and d["next"]["kl"] is None and d["next"]["second"] is None
+    for kr, rand in zip((30, 55), d["moved"]):          # the randomised curve's peak follows k_r
+        assert rand[kr + 1] > 0.5 and max(rand[kr + 40:]) < rand[kr + 1] - 0.2
+
+
+@needs_node
+@pytest.mark.parametrize("radius, edge, draws", [(9.0, 3.0, 4), (6.0, 2.0, 1), (4.5, 0.0, 2), (2.5, 0.0, 4)])
+def test_mask_correction_is_the_programs(tmp_path, radius, edge, draws):
+    """The figure's correction on the shells of a small map, with the program's random phases, gives the curves of
+    celeris.abinitio.corrected_masked_fsc (the weights of the whole spectrum, the one-shell rule of the second
+    correction), the unmasked curve of a mask too tight to correct included."""
+    import torch
+    from celeris import abinitio
+    n = 32
+    g = torch.Generator().manual_seed(5)
+    x = torch.arange(n, dtype=torch.float64) - n // 2
+    z, y, xx = torch.meshgrid(x, x, x, indexing="ij")
+    truth = torch.zeros(n, n, n, dtype=torch.float64)
+    for c in (torch.rand(40, 3, generator=g, dtype=torch.float64) - 0.5) * 12:
+        truth += torch.exp(-((z - c[0]) ** 2 + (y - c[1]) ** 2 + (xx - c[2]) ** 2) / (2 * 0.9 ** 2))
+    h1, h2 = (truth + 0.25 * torch.randn(n, n, n, generator=g, dtype=torch.float64) for _ in range(2))
+    rr = torch.sqrt(z ** 2 + y ** 2 + xx ** 2)
+    mask = torch.where(rr <= radius, 1.0, torch.where(rr >= radius + edge, 0.0, 0.5 * (1 + torch.cos(torch.pi * (rr - radius) / max(edge, 1e-9))))).double()
+    info = {}
+    want = abinitio.corrected_masked_fsc(h1, h2, mask, seed=3, parts=True, n_rand=draws, weight="full", leakage=1, note=False, info=info)
+    f, f_m, f_r, f_un, k_r = (v.numpy() if torch.is_tensor(v) else v for v in want)
+    noise = abinitio.phase_noise((n, n, n), 3, 2 * draws)
+    data = tmp_path / "maps.json"
+    data.write_text(json.dumps({"h": [h1.reshape(-1).tolist(), h2.reshape(-1).tolist()], "mask": mask.reshape(-1).tolist(),
+                                "noise": [v.double().reshape(-1).tolist() for v in noise]}))
+    got = node(f"(() => {{ const d = JSON.parse(fs.readFileSync({json.dumps(str(data))}, 'utf8'));"
+               f" const r = D.maskCorrection({{halves: d.h, mask: d.mask, n: {n}, dim: 3, noise: i => d.noise[i], draws: {draws}}});"
+               " return {un: r.un, masked: r.masked, rand: r.rand, corrected: r.corrected, kr: r.kr, kl: r.kl, flagged: r.flagged}; })()")
+    assert got["kr"] == k_r and len(got["un"]) == len(f) == n // 2 + 1
+    for name, ours in (("un", f_un), ("masked", f_m), ("rand", f_r), ("corrected", f)):
+        assert np.abs(np.array(got[name]) - ours).max() < 2e-5, name
+    flagged = got["flagged"] is not None                # (the smallest mask: too tight to correct)
+    assert flagged == (info.get("source") == "unmasked") and flagged == (radius == 2.5)
+    assert got["kl"] == info.get("leak_k")
+
+
+def test_phase_randomisation_figure_draws_in_a_browser(tmp_path):
+    """The figure of fsc.md starts in headless Chromium in both colour schemes: every picture is drawn, the sentence does
+    the arithmetic of the curves and says which rule gives the corrected curve at the ring (k_r, the second correction),
+    the step and the climb past k_r are marked beside the plot of the correction's factor with their texts on the page at
+    every width, the factor's plot holds its true value, and a mask preset changes the curves and takes the marks away."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        pytest.skip("needs playwright")
+    page = wiki.page("fsc").replace('src="/web/', f'src="file://{WEB}/')
+    assert 'data-demo="phase-randomisation"' in page
+    (tmp_path / "fsc.html").write_text(page, encoding="utf-8")
+    with sync_playwright() as p:
+        try:
+            browser = p.chromium.launch()
+        except Exception as e:                           # no Chromium installed
+            pytest.skip(f"needs playwright's Chromium: {e}")
+        try:
+            move = ("([label, v]) => { const i = document.querySelector(`#demo-phase-randomisation input[type=range][aria-label=\"${label}\"]`);"
+                    " i.value = v; i.dispatchEvent(new Event('input', {bubbles: true})); }")
+            for scheme, width in (("dark", 1000), ("light", 1000), ("light", 560)):
+                pg = browser.new_page(viewport=dict(width=width, height=900), color_scheme=scheme)
+                errors = []
+                pg.on("pageerror", lambda e: errors.append(str(e)))
+                pg.goto(f"file://{tmp_path}/fsc.html")
+                f = pg.locator("#demo-phase-randomisation")
+                f.scroll_into_view_if_needed()
+                pg.wait_for_function("document.querySelector('#demo-phase-randomisation .dsay')?.textContent.includes('First correction')", timeout=60000)
+                # drawn: every canvas holds more than one colour
+                drawn = f.evaluate("f => [...f.querySelectorAll('canvas')].map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data,"
+                                   " s = new Set(); for (let i = 0; i < d.length; i += 4 * 97) s.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2] | d[i + 3] * 16777216); return s.size; })")
+                assert len(drawn) == 10 and min(drawn) > 3, drawn
+                said = f.locator(".dsay").text_content()
+                assert "(0.92 − 0.74) / (1 − 0.74) = 0.69" in said, said
+                assert "corrected: 4.2 Å" in f.locator(".dkey").text_content()
+                plots = f.locator("canvas.dplot")
+                assert plots.count() == 2 and plots.nth(0).get_attribute("data-notes") == "step climb"
+                # the marks' texts are on the page whether the plot draws them (a wide page: for screen readers only) or not
+                marks = f.locator(".dstep", has_text="Marked on the plot")
+                assert marks.count() == 1 and "(1) the step" in marks.text_content() and "(2) the climb back" in marks.text_content()
+                assert marks.get_attribute("hidden") is None and ("dsr" in marks.get_attribute("class").split()) == (width == 1000)
+                assert marks.evaluate("e => getComputedStyle(e).display") != "none"
+                assert 4 < float(plots.nth(1).get_attribute("data-top")) < 7          # (the factor's peak, right past k_r)
+                assert "×3.8 at 6.7 Å" in f.text_content()
+                plots.nth(1).scroll_into_view_if_needed()
+                box = plots.nth(1).bounding_box()                 # a click on the factor's plot chooses the ring in both
+                pg.mouse.click(box["x"] + 46 + (box["width"] - 60) * 43 / 128, box["y"] + 40)
+                pg.wait_for_function("document.querySelector('#demo-phase-randomisation').textContent.includes('×4.9 at 7.1 Å')", timeout=60000)
+                assert "= 0.72" in f.locator(".dsay").text_content()
+                say = lambda: " ".join(f.locator(".dsay").text_content().split())
+                pg.evaluate(move, ["Ring looked at", 42])        # k_r: random phases, the masked FSC kept
+                pg.wait_for_function("document.querySelector('#demo-phase-randomisation .dsay').textContent.includes('the first ring with random phases')", timeout=60000)
+                assert "keeps the FSC in the mask through this ring, 0.96" in say() and "applied from the next ring on" in say()
+                assert "no correction at 7.3 Å" in f.text_content()
+                pg.evaluate(move, ["Ring looked at", 67])        # past k_l: the second correction's lower value
+                pg.wait_for_function("document.querySelector('#demo-phase-randomisation .dsay').textContent.includes('second correction')", timeout=60000)
+                assert "= 0.41" in say() and "reads 0.27 here, and the lower value is kept: 0.27" in say()
+                pg.evaluate(move, ["Phases random from", 65])    # k_l would be k_r + 1
+                pg.wait_for_function("document.querySelector('#demo-phase-randomisation .dsay').textContent.includes('There is no second correction')", timeout=60000)
+                pg.evaluate(move, ["Mask edge, from the protein", -8])
+                pg.evaluate(move, ["Phases random from", 6])
+                pg.evaluate(move, ["Ring looked at", 9])         # the factor is not capped
+                pg.wait_for_function("document.querySelector('#demo-phase-randomisation').textContent.includes('×109 at 34.1 Å')", timeout=60000)
+                assert 105 < float(plots.nth(1).get_attribute("data-top")) < 115 and "×109" in plots.nth(1).get_attribute("aria-label")
+                assert "multiplies every small difference by 109" in say()
+                f.locator("button", has_text="by the rule").click()
+                f.get_by_role("button", name="Loose and soft").click()
+                pg.wait_for_function("document.querySelector('#demo-phase-randomisation .dkey').textContent.includes('corrected: 4.1')", timeout=60000)
+                assert plots.nth(0).get_attribute("data-notes") == "" and float(plots.nth(1).get_attribute("data-top")) < 1.1
+                assert not errors, errors
+                pg.close()
+        finally:
+            browser.close()
+
+
 @needs_node
 def test_waves():
     """The broad and the fine waves add up to the picture; the outline (40 Å) is in less than 1 % of the waves."""
@@ -323,6 +495,28 @@ def test_a_moving_part_must_be_large_enough():
     large, small, noisy, held = node(f"[['both', 4, true], ['rbd', 4, true], ['rbd', 8, true], ['rbd', 4, false]].map({run})")
     assert large[0] > 0.97 and 0.6 < small[0] < 0.8 and noisy[0] < 0.5 and held[0] < held[1] + 0.05
     assert max(abs(x[2]) for x in (large, small, noisy)) < 2 and abs(held[2]) > 10      # nothing subtracted: all arms off by the same angle
+
+
+@needs_node
+def test_modes_are_the_covariance_start_and_coordinates():
+    """modes3d.md: the figure's operator is the start operator of the covariance fit (second moments without their diagonal),
+    its coordinates are the fit's ridge solve, and a mode reproduces between the halves only when something moves."""
+    import torch
+    from celeris import covmodes
+    rho, x, y, z = node("(() => { const g = D.random(3), rho = Array.from({length: 5}, () => Array.from({length: 12}, () => D.random(1) && 2 * g() - 1)), x = (v => v.map(q => q / Math.hypot(...v)))(Array.from({length: 12}, () => 2 * g() - 1));"
+                        " return [rho, x, Array.from(D.modeOperator(rho, x)), rho.map(r => D.modeCoordinate(r, x, 1.7))]; })()")
+    R, X = torch.tensor(rho, dtype=torch.float64), torch.tensor(x, dtype=torch.float64)
+    T = covmodes.target(R, torch.zeros_like(R), torch.ones_like(R))                 # no scale: T = rho rho^T
+    grad = covmodes.plain_grad(X[None, None].expand(len(R), 1, -1), T, power=True)[2]
+    assert np.allclose(-grad.sum((0, 1)).numpy(), y, atol=1e-9)
+    Bt = 1.7 * X[None, None].expand(len(R), 1, -1)                                  # the rows of the mode sd x u (u a unit picture), B^T (m, K, 2P)
+    Sig = torch.linalg.inv(torch.eye(1, dtype=torch.float64) + Bt @ Bt.transpose(1, 2))
+    assert np.allclose((Sig @ (Bt @ R[:, :, None]))[:, 0, 0].numpy(), [q[0] for q in z], atol=1e-9)
+    assert np.allclose(Sig[:, 0, 0].numpy(), [q[1] for q in z], atol=1e-12)
+    run = "kind => { const W = new D.MovingSpike(SPIKE, {kind}); return [W.halfCc, W.follows(), W.near(-2).angle, W.near(2).angle, W.s]; }"
+    moves, still = node(f"['moves', 'still'].map({run})")
+    assert moves[0] > 0.85 and abs(moves[1]) > 0.9 and abs(moves[3] - moves[2]) > 25      # the pictures at the two ends: arms 25 deg apart
+    assert still[0] < 0.5 and still[4] > 0                                               # noise gives a mode too; it does not come back
 
 
 @needs_node

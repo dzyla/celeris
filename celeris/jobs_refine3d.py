@@ -10,6 +10,7 @@ celeris.jobs re-exports every name.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import json
 import math
 import os
@@ -25,9 +26,11 @@ import torch
 from . import gpu
 from . import validation as vl
 from .engine import release_cache
+from . import maputil
 from .maputil import read_mrc
 from .refinecore import RefineCore, engine_args
 from .jobspec import params_of, settings_of
+from .jobrules import REFINEMENT_JOBS
 from .project import CLASS_JOBS, PARTICLE_JOBS, Job, Project, has_classes, logged
 from .jobs_sources import (
     _centres, _pick_scores, _write_results, class_check, duplicate_distance, duplicates_warning, filament_groups,
@@ -54,8 +57,8 @@ class Refine3DSettings(RefineCore):
                                     # 9: sym_relax / relax_iters / relax_to replace relax_sym (every job:
                                     # no older jobs exist at release)
                                     # 10: search_res_elements (older jobs: 0, the 30 A search - migrate)
-                                    # 11: insertion "final" and late_rescue_auto (late rescues at 5, 7 from a
-                                    # map alone) by default (every job: no older jobs exist at release)
+                                    # 11: insertion "final" by default; late_rescue_auto (late rescues at 5, 7 from
+                                    # a map alone) opt-in (every job: no older jobs exist at release)
                                     # 12: within-half ref_denmod (refdenmod: the estimator that combined each half against the other is gone; jobs made
                                     # before run the within-half one and say so in their summary, ref_denmod_note)
     UNSUPPORTED: ClassVar[dict] = {"relax_sym": "Refine3D relaxes its own symmetry: sym_relax (with relax_to, "
@@ -213,8 +216,11 @@ class Refine3DSettings(RefineCore):
                                     # CB1 0.428 -> 0.450, uniform 0.366 -> 0.380 (CC_mask 0.791 -> 0.771); beta-gal 153k D2
                                     # 0.8411 -> 0.8406 (converged; 36 min per rescue at frac 1). 12 A is used for its lower cost.
     late_rescue_frac: float = 1.0   # ... share of the worst-fitting particles each late rescue searches (0: none)
-    late_rescue_auto: bool = True   # late_rescue_iters empty and a start from a map alone (no poses job, not helical):
-                                    # late rescues at MAP_START_LATE_RESCUE (5, 7); refinements from poses have none
+    late_rescue_auto: bool = False  # on: late_rescue_iters empty and a start from a map alone (no poses job, not
+                                    # helical) runs late rescues at MAP_START_LATE_RESCUE (5, 7); refinements from poses
+                                    # have none. Off by default (owner): they add a median +0.006 map-model FSC (min
+                                    # +0.001; the soft final iteration +0.014) at 1.4-3.1x the job's time - 153k
+                                    # beta-gal on an RTX PRO 4000 Blackwell 1,392 s vs cryoSPARC 374 s with them
     rescue_topk: int = 16           # ... > 1: keep this many distinct best (orientation, shift) hypotheses of the search,
                                     # polish each at ~12 A, the best 3 at ~8 A (the likelihood picks the right pose of a
                                     # misassigned particle more often at 10 A than on the coarse grid);
@@ -235,14 +241,21 @@ class Refine3DSettings(RefineCore):
     #                                 the particle (the window is flat to 0.85 of the box radius and not centred on
     #                                 the particle). Not helical, not with ewald
     membrane: str = "auto"          # a micelle, nanodisc or flexible domain: "auto" measures it in the run - the first
-                                    # iteration finer than MEMBRANE_AT_A (6 A) with a solvent mask, the share of the
-                                    # mask whose signal fraction (localreg: the mean local gain of the bands between 2 x
-                                    # res and res, each half alone) is below 0.25; at or above MEMBRANE_THRESHOLD (20 %)
-                                    # the rest of the run takes MEMBRANE_APPLY (local_reg_mask_floor 0.6,
-                                    # align_res_factor 2: Membrane or flexible's alignment settings) - "on": from the
-                                    # start, "off": never. Only settings left at their defaults change (a value the user
-                                    # set wins); the summary's `membrane` says what was measured and decided. Measured
-                                    # (five public data sets, defaults with local_reg; share at the
+                                    # iteration finer than MEMBRANE_AT_A (6 A) with a solvent mask, in EACH HALF's own
+                                    # map the share of the mask whose signal fraction (localreg.half_evidence: the mean
+                                    # local gain of the bands between 2 x res and res) is below 0.25; a half at or above
+                                    # MEMBRANE_THRESHOLD (20 %) takes, for itself alone, local_reg_mask_floor 0.6 (the
+                                    # graded alignment mask of its reference) and align_res_factor 2 (its particles
+                                    # searched, and inserted, in the wider band) for the rest of the run - the other
+                                    # half's map never enters that decision.
+                                    # When the halves decide differently each half keeps its own band (the local search
+                                    # then runs once per half: about twice its time). "on" sets both from the start,
+                                    # "off" neither. Only settings left at their defaults change (a value the user set
+                                    # wins); without local_reg the band alone; the summary's `membrane` says what each
+                                    # half measured and decided. The numbers below were measured with one decision
+                                    # from the two halves' averaged fractions (where both halves detect, as on these
+                                    # five sets, the per-half rule gives the same settings).
+                                    # Measured (five public data sets, defaults with local_reg; share at the
                                     # decision): HCN1 27.5 % at 5.5 A, CB1 29.9 % at 5.6 A, INX-6 (nanodisc) 30.3 % at
                                     # 5.4 A - detected; beta-gal 2.6 % at 4.6 A, T20S 0.0 % at 5.1 A - not (soluble
                                     # maps stayed <= 16.4 % at every iteration to 3 A, the membrane ones rose to
@@ -335,8 +348,9 @@ class Refine3DSettings(RefineCore):
     helical_rise_min_a: float = 0.0     # ... the rise search's bounds for the whole run (A)
     helical_rise_max_a: float = 0.0     # 0: the start's rise -3 % / +3 % (helical.BOUND_RISE_FRAC)
     helical_twist_min_deg: float = 0.0  # ... the twist search's bounds (deg); both
-    helical_twist_max_deg: float = 0.0  # 0: the start's twist -3 / +3 deg (helical.BOUND_TWIST_DEG). A result on a bound
-                                    # is warned about: the optimum may be beyond it
+    helical_twist_max_deg: float = 0.0  # 0: the start's twist -3 / +3 deg (helical.BOUND_TWIST_DEG). One at 0 beside a
+                                    # given one: its default, but never past 0 deg (0 is then the bound: the twist
+                                    # keeps its hand). A result on a bound is warned about: the optimum may be beyond it
     helical_tilt_range_deg: float = 15.0    # ... tilt within 90 +- this
     helical_psi_range_deg: float = 10.0     # ... the filament's direction within this of its traced direction (psi prior)
     helical_shift_a: float = 5.0    # ... shift across the axis within this of the start (A); along it, +-rise / 2
@@ -344,11 +358,12 @@ class Refine3DSettings(RefineCore):
                                     # symmetry correlation and its poses moved with it; "lattice": no reference - a
                                     # cylinder carrying the helical lattice (helical.lattice_map), every segment
                                     # searched within the priors in iterations 1 .. max(global_iters, 5,
-                                    # helical_lock_iters + 2): 10 at the defaults (TMV, 11.6k segments: EMD
-                                    # FSC 0.84 at 4 A, as from the C1 map, 161 s); "cylinder": the same from a
-                                    # featureless cylinder, the halves joined at first (helical_lock_iters): no map
-                                    # goes in. MAVS (26,667 segments): 30 A without the join, 4.09 A with it, EMD-6428
-                                    # score 0.61 (lattice 0.60; other hand 0.30)
+                                    # helical_lock_iters + 2): 10 at the defaults (TMV, 19,105 segments: EMD-55006
+                                    # FSC 0.984 / 0.979 at 4 A for the two hands, as from the C1 poses 0.986 - 0.988);
+                                    # "cylinder": the same from a featureless cylinder, the halves joined at first
+                                    # (helical_lock_iters): no map goes in (TMV 0.989 / 0.985; without the join 29.9 A;
+                                    # records/benchmarks/tierc-r74-helical-starts.md). MAVS (91,845 segments): 3.88 A
+                                    # from the cylinder (records/benchmarks/helical-rerun.md)
     helical_lock_iters: int = 8     # ... from a cylinder or the lattice: the first iterations both halves align to their
                                     # mean (12 A: 1622 s; 8 A: the same map, 4236 s); independent from
                                     # then on. 0 = independent from the start. Lattice
@@ -511,7 +526,7 @@ def _noise_groups(src, img, mode: str, log=print):
 # Refine3D `membrane`: the settings a micelle / nanodisc / flexible particle gets (each only where the job left its
 # own setting at the default), and the auto decision's rule (abinitio.refine_particles membrane_auto, localreg
 # membrane_evidence). Numbers at Refine3DSettings.membrane.
-MEMBRANE_APPLY = dict(mask_floor=0.6, align_factor=2.0)
+MEMBRANE_APPLY = dict(mask_floor=0.6, align_factor=2.0)     # "on": both halves; "auto": each half that detects
 MEMBRANE_AT_A = 6.0             # the decision: the first iteration finer than this with a solvent mask
 MEMBRANE_KEY = "low_signal_pct"     # ... the share of the mask whose signal fraction is below 0.25
 MEMBRANE_THRESHOLD = 20.0       # ... at or above this (%): detected
@@ -520,8 +535,10 @@ MEMBRANE_THRESHOLD = 20.0       # ... at or above this (%): detected
 def membrane_args(s, core_args: dict, helical: bool = False) -> tuple:
     """(refine_particles' membrane_auto or None, the summary record) for a Refine3D's `membrane` setting; "on" puts
     the membrane settings into core_args at once. Each of MEMBRANE_APPLY only where the job's own setting is its
-    default (local_reg_mask_floor 1, align_res_factor 1): a value the user set wins. The graded mask acts through the
-    local regularisation (Refine3D's default): with local_reg off only the alignment band changes.
+    default (local_reg_mask_floor 1, align_res_factor 1): a value the user set wins. "on": the floor and the band for
+    both halves (with local_reg off only the band acts). "auto": each half decides from its own map and takes the floor
+    (and membrane_mask_band; with local_reg) and the wider band for itself alone - its own reference, alignment band and
+    reconstruction band.
     CELERIS_MEMBRANE_PROBE=1: measure and log every iteration, apply nothing (scripts)."""
     mode = str(getattr(s, "membrane", "off") or "off").strip().lower()
     if mode not in ("auto", "on", "off"):
@@ -557,11 +574,31 @@ def membrane_args(s, core_args: dict, helical: bool = False) -> tuple:
         if "align_factor" in apply:
             core_args["align_factor"] = apply["align_factor"]
         return None, dict(rec, detected=None, applied=apply, why="membrane on: the user's choice")
+    # auto: each half decides from its own map and applies the decision to itself only - its graded alignment mask
+    # (local_reg's) and its alignment / reconstruction band (refine_particles: each half searched and inserted in its
+    # own band). Without local_reg no graded mask is made: the band alone.
+    if not core_args.get("local_reg") and ("mask_floor" in apply or "mask_band" in apply):
+        apply = {k: v for k, v in apply.items() if k not in ("mask_floor", "mask_band")}
+        rec["mask_floor_unused"] = "local_reg off: no graded alignment mask is made"
+        if not apply:
+            return None, dict(rec, detected=None, why="local_reg off and align_res_factor set in this job: nothing "
+                                                      "for the membrane check to change")
     auto = dict(at_a=MEMBRANE_AT_A, key=MEMBRANE_KEY, threshold=MEMBRANE_THRESHOLD, apply=apply)
     if int(os.environ.get("CELERIS_MEMBRANE_SETTLE") or 0) > 0:  # (research) in an annealed run the graded mask waits for
         auto["settle"] = int(os.environ["CELERIS_MEMBRANE_SETTLE"])     # the last annealed iteration, and this many
         auto["settle_mask"] = os.environ.get("CELERIS_MEMBRANE_SETTLE_MASK", "1") != "0"    # follow (0: without it)
     return auto, rec
+
+
+def local_reg_used(s, mem_rec: dict) -> dict:
+    """The local regularisation settings the run used, for its summary: the job's, with what membrane applied (auto,
+    one half detected: the floor of each half - the job's own where that half did not detect)."""
+    app_ = mem_rec.get("applied") or {}
+    used = dict(local_reg_opts(s), **{k_: app_[k_] for k_ in ("mask_floor", "mask_band") if k_ in app_})
+    if mem_rec.get("detected_halves") and "mask_floor" in app_ and not all(mem_rec["detected_halves"]):
+        used["mask_floor"] = [float(app_["mask_floor"]) if d_ else float(local_reg_opts(s)["mask_floor"])
+                              for d_ in mem_rec["detected_halves"]]
+    return used
 
 
 def mask_band_record(rec: dict, n_graded) -> dict:
@@ -878,8 +915,9 @@ def turned_symmetric(m: torch.Tensor, R: torch.Tensor, ops: torch.Tensor) -> tor
     r = torch.arange(b, device=dev, dtype=torch.float32) - b // 2
     out = torch.zeros_like(m)
     mm = m[None, None].float()
-    for S in ops.to(dev):
-        M = (R.to(dev).double() @ S.double()).float()
+    Rh = R.detach().cpu().double()                   # (3 x 3 products in float64 on the host - none on MPS -, then to
+    for S in ops.detach().cpu().double():            # the map's device; R and ops may come from any device)
+        M = (Rh @ S).float().to(dev)
         Mt = M.T
         for z0 in range(0, b, 32):
             z1 = min(b, z0 + 32)
@@ -1025,7 +1063,9 @@ def check_refine3d(s: Refine3DSettings) -> None:
     regulariser_refusal(s)
     relax_refusal(s)
     from .jobspec import refuse
-    if s.helical_rise_a > 0:
+    from .helical import z_percentage_refusal
+    if s.helical_rise_a > 0:                # (a job without a helix does not use it: its value is not judged)
+        z_percentage_refusal(s.helical_z_percentage)
         helical_mask_refusal(s.mask)
     if s.helical_rise_a > 0 and s.noise_start:          # (run_refine3d refused it after loading the particles)
         refuse("noise_start reads the background outside the particle; a filament has none (helical "
@@ -1188,7 +1228,7 @@ def pose_particles(project: Project, qj: Job) -> Job:
     return project.aligned_particles(qj)
 
 
-REFINEMENT_JOBS = ("Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "InitialModel", "Reconstruct", "Sieve")   # CtfRefine / Polish take
+# REFINEMENT_JOBS (jobrules, re-exported by jobs): the refinements CtfRefine / Polish take
 
 
 def refinement_input(project: Project, rj: Job, cls: int = 0, what: str = "") -> Job:
@@ -1205,6 +1245,19 @@ def refinement_input(project: Project, rj: Job, cls: int = 0, what: str = "") ->
     return images_of(project, rj)
 
 
+def upstream_check(project: Project, job: Job, pj: Job, qj: Job, uids, pose_uids, classes=(),
+                   expanded: bool = False) -> None:
+    """Poses found upstream of the particles (not named by the user: jobs._mark_named_poses) are checked again as the
+    job runs, the jobs before it having run: coverage per particle - uids of the particles read against every uid with
+    a pose, before any class or copy choice - and frame (jobinputs_apply.upstream_poses_refusal)."""
+    from .jobinputs_apply import upstream_poses_refusal
+    u = np.unique(np.asarray(uids, np.int64))
+    kept = int(np.isin(u, np.unique(np.asarray(pose_uids, np.int64))).sum())
+    why = upstream_poses_refusal(project, job, pj, qj, kept, len(u), classes, expanded)
+    if why:
+        raise ValueError(why)
+
+
 def _posed_particles(project: Project, job: Job, pj: Job, qj: Job, classes=(), log=print, expand: bool = False,
                      with_img: bool = False):
     """The particles of particle job pj that have poses in job qj (optionally only those in these 1-based classes of a
@@ -1219,6 +1272,7 @@ def _posed_particles(project: Project, job: Job, pj: Job, qj: Job, classes=(), l
     # its own worst-fitting share. Taking only the "used" ones compounded: InitialModel -> Refine3D -> Refine3D
     # (polished) -> Refine3D (CTF-refined) kept 4,317 -> 3,885 -> 3,496 -> 3,146 of beta-gal's particles.
     poses = project.table(qj, "particles").read()
+    pose_uids = np.asarray(poses["uid"], np.int64)      # (every particle with a pose: coverage, upstream_check)
     if classes and "cls" not in poses:
         # a class number left in the settings (copied from an earlier job) for poses without classes: it names
         # nothing, so every particle is used (Modes3D jobs on a Refine3D's poses failed here before)
@@ -1237,18 +1291,39 @@ def _posed_particles(project: Project, job: Job, pj: Job, qj: Job, classes=(), l
         log(f"[3d] {pj.name} holds {len(kept_[0]):,} symmetry copies of {len(np.unique(kept_[0])):,} particles: "
             f"{int(sel.sum()):,} of the {len(sel):,} pose rows of {qj.name}")
         poses = {k: np.asarray(v)[sel] for k, v in poses.items()}
-    from .jobinputs import KEEPS_CLASSES, _truthy, frames_text, pooled_models, separate_frames
+    from .jobinputs import KEEPS_CLASSES, _truthy, frames_text, pooled_frames, pooled_models, separate_frames
     M_, im_ = separate_frames(project, qj)
-    hl_ = job.type == "HeteroRefine" and not _truthy((getattr(job, "params", None) or {}).get("global_search", True))
-    if M_ and (job.type not in KEEPS_CLASSES or hl_):   # (jobinputs.apply refuses it; a job made before, a script)
-        used_ = pooled_models(project, pj, qj, tuple(classes))
-        if len(used_) > 1:
+    jp_ = getattr(job, "params", None) or {}
+    hl_ = job.type == "HeteroRefine" and not _truthy(jp_.get("global_search", True))
+    from .jobinputs_apply import local_frames_differ
+    if M_ and hl_ and local_frames_differ(project, im_, pooled_models(project, pj, im_ if qj.type == "Subtract" else qj,
+                                                                      tuple(classes)), jp_.get("references")):
+        raise ValueError(f"HeteroRefine with global_search off keeps each particle's pose for every reference, but the "
+                         + (f"models of {im_.name} were built independently, each in its own frame and hand"
+                            if im_.type == "InitialModel" else f"classes of {im_.name} are each in a frame of their own")
+                         + ": turn global_search on, or refine each class alone")
+    if M_ and job.type not in KEEPS_CLASSES:   # (jobinputs.apply refuses
+        #                                                     it; a job made before, a script)
+        used_ = pooled_models(project, pj, im_ if qj.type == "Subtract" else qj, tuple(classes))
+        if pooled_frames(project, im_, used_):
             raise ValueError(f"{job.type} cannot take the poses of {qj.name}: " + frames_text(im_, used_))
     src = particle_source(project, pj)
+    from .jobrules import pose_round
+    if pose_round(qj):
+        # a refinement round kept as a job: its particle images as they were when it was kept. Checked AFTER the
+        # particle rows were read: a stack written again before that read shows here, one written again after it is
+        # refused when its file is read (the rows name the write: sources StackChanged)
+        from .importparticles import StaleRound, pose_round_refusal
+        why = pose_round_refusal(project, qj)
+        if why:
+            raise StaleRound(why)
     uid = src.parts["celUid"].to_numpy(np.int64)
     cp = src.parts["celCopy"].to_numpy(np.int64) if "celCopy" in src.parts else None
     if qj.type == "TemplateMatch" and "x_a" in poses:   # (a job made before its uids were hashed as Extract's)
         poses["uid"] = template_match_uids(project, poses, uid)
+        pose_uids = np.asarray(poses["uid"], np.int64)
+    upstream_check(project, job, pj, qj, uid, pose_uids, classes, expanded=bool(
+        "copy" in poses and (np.asarray(poses["copy"]) > 0).any()))
     if qj.type == "TemplateMatch":                      # (newer jobs write one pick per uid, older ones may not)
         d_ = len(poses["uid"]) - len(np.unique(np.asarray(poses["uid"], np.int64)))
         if d_:
@@ -1270,6 +1345,9 @@ def _posed_particles(project: Project, job: Job, pj: Job, qj: Job, classes=(), l
         ok = hi > lo
         if not ok.any():
             raise ValueError(f"none of the particles of {pj.name} have poses in {qj.name}")
+        if not ok.all():
+            log(f"[3d] {int(ok.sum()):,} of the {len(ok):,} particles of {pj.name} have poses in {qj.name}: the "
+                f"other {int((~ok).sum()):,} are left out")
         src.subset(np.flatnonzero(ok))
         lo, cnt = lo[ok], (hi - lo)[ok]
         img = np.repeat(np.arange(len(lo)), cnt)
@@ -1279,6 +1357,9 @@ def _posed_particles(project: Project, job: Job, pj: Job, qj: Job, classes=(), l
         ok = rows >= 0
         if not ok.any():
             raise ValueError(f"none of the particles of {pj.name} have poses in {qj.name}")
+        if not ok.all() and pj.id != qj.id:
+            log(f"[3d] {int(ok.sum()):,} of the {len(ok):,} particles of {pj.name} have poses in {qj.name}: the "
+                f"other {int((~ok).sum()):,} are left out")
         src.subset(np.flatnonzero(ok))
         row = rows[ok]
         cp = None if cp is None else cp[ok]
@@ -1326,23 +1407,47 @@ def _posed_particles(project: Project, job: Job, pj: Job, qj: Job, classes=(), l
         img = np.searchsorted(kept_img, img)
     # filaments' halves after the duplicates went (the one rule before any half split): a duplicate trace touching
     # two filaments would otherwise have joined them into one half-set group
-    half, _posed_particles.filament_resplit = filament_halves(src, img, half, log)
+    half, resplit = filament_halves(src, img, half, log)
     rule = "kept" if had_half else "no_halves"
-    if _posed_particles.filament_resplit:
+    if resplit:
         rule = "filament_redone"
+    elif had_half and vl.remade_halves(project.summary_of(qj), qj.type, bool(qj.params.get("revert"))):
+        # the SymExpand made its halves again (by filament, or at random), or a Subtract carries such halves: they are
+        # not those of the refinement whose half maps it names (map_job), so nothing starts from those half maps and the
+        # record says how they were made
+        resplit, rule = True, vl.remade_halves(project.summary_of(qj), qj.type, bool(qj.params.get("revert")))
     if half is not None and len(np.unique(half)) < 2:    # (a half map with nothing in it: no FSC, Class3D's start failed)
         log(f"[3d] warning: all these particles are in one half set of {qj.name}: split again at random; the two new "
             f"halves share a reference in the poses' history, so an FSC at these poses can read too fine")
         rule = "one_half"
-        # not left to each job's split of its rows: one filament, or the copies of one image, stay in one half
-        half, redone = filament_halves(src, img, None, log=lambda *a: None)
-        _posed_particles.filament_resplit = bool(redone) or half is not None
-        if half is None and len(np.unique(img)) < len(img):
-            half = (torch.randperm(src.N, generator=torch.Generator().manual_seed(1)) % 2).numpy()[img]
+        # not left to each job's split of its rows: one filament, or the copies of one image / one uid, stay in one half
+        half, _ = one_half_split(src, img, np.asarray(poses["uid"][row], np.int64))
+        resplit = True              # (made again whichever way: nothing starts from the poses' half maps)
     _posed_particles.half_history = dict(rule=rule, poses_job=qj.name)
+    # (on the source this call made, not on the function: a later job in the same process - inline jobs, tests - read
+    # an earlier job's resplit and started from no half maps; half_maps_start(resplit=) takes it)
+    src.filament_resplit = bool(resplit)
     src.path = f"{project.root}#{pj.id:03d}#{job.id:03d}"
     out = (src, {k: v[row] for k, v in poses.items()}, t_start, half, n_dup, dist)
     return out + (img,) if expand or with_img else out      # with_img: each row's image index also without expand
+
+
+def one_half_split(src, img, uid=None) -> tuple:
+    """New halves for poses whose rows are all in one half set (_posed_particles' rule "one_half"), not left to each
+    job's split of its rows: one filament (filament_halves), or the copies of one particle - rows of one image (img:
+    each row's source image) or of one uid (uid: each row's particle; symmetry-expanded images of their own, as a
+    Subtract of expanded poses writes) - stay in one half; other particles: None (each job splits them). Returns
+    (halves or None, resplit): resplit is True whenever halves were drawn here, so half_maps_start hands over no half
+    maps of the poses' refinement (its halves are of another split: a new half would start from a map that holds the
+    other half's particles)."""
+    half, redone = filament_halves(src, img, None, log=lambda *a: None)
+    g = torch.Generator().manual_seed(1)
+    if half is None and uid is not None and len(np.unique(uid)) < len(np.unique(img)):
+        _, inv = np.unique(np.asarray(uid), return_inverse=True)
+        half = (torch.randperm(int(inv.max()) + 1, generator=g) % 2).numpy()[inv]
+    elif half is None and len(np.unique(img)) < len(img):
+        half = (torch.randperm(src.N, generator=g) % 2).numpy()[np.asarray(img)]
+    return half, bool(redone) or half is not None
 
 
 def uid_half(uid) -> np.ndarray:
@@ -1404,7 +1509,7 @@ def known_halves_of(project: Project, pj, uids, half, known, dist: float, log=pr
     return half, ok
 
 
-def filament_new_halves(src, img, half, free, log=print):
+def filament_new_halves(src, img, half, free, log=print, with_keep: bool = False):
     """Halves of the rows whose half is not fixed yet (free: a continuous refinement's newcomers, search_new) when they
     are filament segments: uid_half per segment would put one filament in both halves. A segment joins its filament's
     half when a fixed row of that filament has one (an earlier round's; a filament found split keeps its majority); a
@@ -1412,9 +1517,11 @@ def filament_new_halves(src, img, half, free, log=print):
     pair: the same half every round, never by order of arrival). Filaments that touch, and collinear pieces of one
     filament within a box length (filament.split_groups: the groups a new split keeps together), count as one. Other
     particles, or nothing free: the halves as given. img: the source image of each row. (A continuous refinement's
-    rounds: filament_round_halves instead.)"""
+    rounds: filament_round_halves instead.) with_keep: also return keep (n,) - False for the newcomers of a group
+    whose fixed rows lie in both halves (two fixed pieces joined only through newcomers: whatever half the newcomers
+    took, the group would be in both); left out, the fixed pieces are their own groups again."""
     if half is None or "rlnHelicalTubeID" not in src.parts or not np.any(free):
-        return half
+        return (half, np.ones(len(img), bool)) if with_keep else half
     from .filament import split_groups
     img = np.asarray(img, np.int64)
     mv = src.parts["celMovie"].to_numpy(np.int64)[img]
@@ -1438,7 +1545,16 @@ def filament_new_halves(src, img, half, free, log=print):
     n_fil = len(np.unique(inv_g[free]))
     half[free] = h[free]
     log(f"[3d] {int(free.sum()):,} new segments of {n_fil:,} filaments: each in its filament's half set")
-    return half
+    if not with_keep:
+        return half
+    ng = int(inv_g.max()) + 1
+    lo, hi = np.full(ng, 2), np.full(ng, -1)
+    np.minimum.at(lo, inv_g[~free], half[~free])
+    np.maximum.at(hi, inv_g[~free], half[~free])
+    keep = ~(free & ((lo != hi) & (hi >= 0))[inv_g])
+    if not keep.all():
+        log(f"[3d] {int((~keep).sum()):,} new segments left out: they join filament pieces of both half sets")
+    return half, keep
 
 
 def _mix64(x) -> np.ndarray:
@@ -1592,6 +1708,27 @@ def particle_tubes(project: Project, particle_job, uids) -> np.ndarray:
     return out
 
 
+def _grown_rows(v, rows, new):
+    """v's rows at rows, put where new is False in a table of len(new) rows (zeros where new)."""
+    v = np.asarray(v)
+    out = np.zeros((len(new),) + v.shape[1:], v.dtype)
+    out[~new] = v[rows]
+    return out
+
+
+def unposed_rows(poses: dict, rows, new, uid) -> dict:
+    """The pose columns with rows for the newcomers (new: zero pose and shift, their uid); a newcomer has no class yet
+    (cls -1: refinecore.largest_class leaves it out - a zero would count it in class 1 and could choose the wrong class
+    map of a multi-class reference)."""
+    out = {k: _grown_rows(v, rows, new) for k, v in poses.items()}
+    if "uid" in out:
+        out["uid"][new] = np.asarray(uid)[new]
+    if "cls" in out and (np.issubdtype(out["cls"].dtype, np.signedinteger) or
+                         np.issubdtype(out["cls"].dtype, np.floating)):
+        out["cls"][new] = -1
+    return out
+
+
 def _with_unposed(project: Project, job: Job, pj: Job, qj: Job, src, poses: dict, t_start, half, log=print):
     """Refine3D / HeteroRefine search_new: the particles of pj that have no pose at all in qj join the posed ones
     (_posed_particles' rows; duplicates it left out stay out; duplicates of them - picked or aligned centres - left out:
@@ -1636,14 +1773,8 @@ def _with_unposed(project: Project, job: Job, pj: Job, qj: Job, src, poses: dict
     rows = order[np.searchsorted(posed[order], u_all[keep][~new])]       # posed row of each old particle, in order
     n = len(keep)
 
-    def grow(v):
-        v = np.asarray(v)
-        out = np.zeros((n,) + v.shape[1:], v.dtype)
-        out[~new] = v[rows]
-        return out
-    poses = {k: grow(v) for k, v in poses.items()}
-    if "uid" in poses:
-        poses["uid"][new] = u_all[keep][new]
+    grow = functools.partial(_grown_rows, rows=rows, new=new)
+    poses = unposed_rows(poses, rows, new, u_all[keep])
     t_start = grow(t_start)
     if half is not None:
         half = grow(half)
@@ -1712,10 +1843,11 @@ def map_centre_a(path: str) -> np.ndarray:
     return o + np.array([n // 2 for n in xyz], float) * ap
 
 
-def like_path(project: Project, like) -> str | None:
+def like_path(project: Project, like, log=None) -> str | None:
     """The map file a mask goes with: a map file's path (.mrc / .map / .ccp4), or a job (its map: jobinputs.map_paths of
     map_job's job, else its first half map; "job:class" - class_like - that class's map, else the largest class's);
-    None when there is none."""
+    None when there is none. log: told when the map could not be found for an error (the mask then goes centre on
+    centre)."""
     if like is None:
         return None
     try:
@@ -1731,7 +1863,10 @@ def like_path(project: Project, like) -> str | None:
             mp = map_paths(j, cls, project)
             p = mp.get("map") or mp.get("half1")
         return p if p and os.path.isfile(p) else None
-    except Exception:                       # noqa: BLE001 - no map: the mask is placed centre on centre, as before
+    except Exception as e:                  # noqa: BLE001 - no map: the mask is placed centre on centre, as before (said)
+        if log is not None:
+            log(f"[mask] the map the mask goes with ({like}) could not be found ({type(e).__name__}: {e}): the mask is "
+                f"placed centre on centre")
         return None
 
 
@@ -1882,7 +2017,7 @@ def load_mask(project: Project, ref: str, b: int, apix: float, frame=False, like
     if m.ndim != 3:
         raise ValueError(f"mask {os.path.basename(path)}: not a 3D map (shape {tuple(m.shape)})")
     shift, src = np.zeros(3), ref                 # src: whose frame the placed mask is in (frames.frame_of)
-    lp = like_path(project, like)
+    lp = like_path(project, like, log=log)
     if lp is not None:
         from .maputil import mrc_origin
         mo = np.asarray(mrc_origin(path, ap), np.float64)
@@ -2017,6 +2152,14 @@ def parse_climb_settle(value: str):
 
 CLIMB_SETTLE = parse_climb_settle(os.environ.get("CELERIS_CLIMB_SETTLE", ""))
 MASK_MODES = ("auto", "static", "none")
+MASK_WORDS = MASK_MODES + ("dynamic", "sphere", "off", "")     # (solvent_mask_arg's words that name no mask job / file)
+
+
+def given_mask(v) -> str:
+    """A mask setting that names a mask (a MaskCreate job / .mrc), stripped; "" for a mode word (MASK_WORDS: auto,
+    dynamic, static, none, sphere, off) or nothing."""
+    m = str(v or "").strip()
+    return "" if m.lower() in MASK_WORDS else m
 
 
 def helix_jobs(project: Project, ref) -> list:
@@ -2033,9 +2176,11 @@ def helix_jobs(project: Project, ref) -> list:
 
 
 def mask_jobs(project: Project, mask) -> list:
-    """The MaskCreate job a mask setting names (a job number / name), as a list to add to a job's inputs - so the
-    queue runs the job after its mask exists (a Sharpen queued with mask=<a queued MaskCreate> started beside it
-    and failed reading a mask not yet written); [] for auto / static / none / an .mrc path."""
+    """The job a mask setting names (a job number / name: a MaskCreate job, or a job that wrote the mask it used -
+    jobinputs.validate_connections checks that it holds one), as a list to add to a job's inputs - so the queue runs
+    the job after its mask exists (a Sharpen queued with mask=<a queued MaskCreate> started beside it and failed
+    reading a mask not yet written; a refinement given a queued refinement's mask the same); [] for auto / static /
+    none / an .mrc path, or a job in the Trash."""
     m = str(mask or "").strip()
     if not m or m.lower() in ("auto", "dynamic", "static", "none", "sphere", "off", "refine", "halves") or m.endswith(".mrc"):
         return []
@@ -2043,7 +2188,7 @@ def mask_jobs(project: Project, mask) -> list:
         j = project.job(int(m) if m.isdigit() else m)
     except (KeyError, ValueError):
         return []
-    return [j] if j.type == "MaskCreate" else []
+    return [] if j.status == "deleted" else [j]
 
 
 def class_like(rj, cls: int = 0):
@@ -2067,6 +2212,7 @@ def _fixed_mask(project, ref, b, apix, like, frame=False, log=None, moves=None):
     applied to it (symalign.weak_moves), and those its own parents applied - are they replayed on this grid, so the
     mask stays in the parent's map frame. Every other case is load_mask as before. moves: extended with the steps."""
     m = torch.as_tensor(load_mask(project, ref, b, apix, frame=frame, like=like, log=log))
+    like = _mask_frame_job(project, like)   # (a Sharpen / DensityModify map: its refinement's frame and record)
     if getattr(like, "type", None) not in ("Refine3D", "Reconstruct"):
         return m
     try:                                    # (dev never read the parent's summary here: an unreadable one is
@@ -2074,7 +2220,7 @@ def _fixed_mask(project, ref, b, apix, like, frame=False, log=None, moves=None):
     except Exception:       # noqa: BLE001
         steps = []
     old = str(like.params.get("mask") or "").strip()
-    if not steps or not old or old.lower() in MASK_MODES + ("sphere",):
+    if not steps or not given_mask(old):
         return m
     try:                                    # (the same mask by any spelling: job id, job name or file)
         same = os.path.realpath(mask_file(project, old)[0]) == os.path.realpath(mask_file(project, ref)[0])
@@ -2088,6 +2234,40 @@ def _fixed_mask(project, ref, b, apix, like, frame=False, log=None, moves=None):
     if moves is not None:
         moves.extend(steps)
     return move_volume(m, apix, steps).clamp(0, 1)
+
+
+def header_held(moves, k: int, shift) -> list:
+    """mask_transforms (moves) of a region-frame refinement started without poses whose symmetry centring (shift, x y z
+    A) went into its frame record, which sets every written map's header origin: a continuation's load_mask places
+    the mask against that map by the record - by its coordinates, or moved into the frame (frames.move) - before the
+    moves are replayed, so the record's shift is taken back first, (-shift, no turn), and every move then replays as
+    the job made it (its parents' turns, moves[:k], come before its own centring). Unchanged when the job's own frame
+    move (moves[k], symalign.frame_moves' first entry) shifted nothing."""
+    out = [tuple(m) for m in moves]
+    if k < len(out) and np.any(np.asarray(out[k][0], np.float64)):
+        back = np.round(-np.asarray(shift, np.float64), 3) + 0.0
+        out.insert(0, (back.tolist(), None))
+    return out
+
+
+def _mask_frame_job(project, like, depth: int = 6):
+    """The refinement (or Reconstruct) behind a map job whose map keeps its frame (frames.FOLLOWERS: a Sharpen or
+    DensityModify of it, and so on), else like itself: _fixed_mask reads that job's mask and mask_transforms."""
+    from .frames import FOLLOWERS
+    from .jobinputs import parse_ref
+    j = like
+    for _ in range(depth):
+        key = FOLLOWERS.get(getattr(j, "type", None))
+        v = (j.params or {}).get(key) if key else None
+        if isinstance(v, (list, tuple)):
+            v = v[0] if v else None
+        if v in (None, "", 0):
+            return j
+        try:
+            j = project.job(parse_ref(v)[0])
+        except Exception:       # noqa: BLE001 - a job that cannot be read: the map job itself (no moves)
+            return like
+    return j
 
 
 _WEAK_BEHIND = {"Sharpen": "refine", "DensityModify": "maps", "VolumeTools": "map", "Polish": "refine"}
@@ -2201,6 +2381,31 @@ def map_job(project: Project, ref) -> Job:
     raise ValueError(f"{project.job(ref).name}: the poses jobs behind it go round in a circle")
 
 
+def label_job(project: Project, ref) -> Job:
+    """The job whose class numbers a poses job's cls column holds: map_job, then back through the jobs that carry
+    their input's labels without having classes of their own (a Reconstruct of chosen classes keeps its poses job's
+    cls) to the one that made them. A job behind it that is no longer in the project (deleted), or a chain that
+    goes round: the trace stops at the last job found - its saved labels are what there is, as before the trace."""
+    try:
+        j = map_job(project, ref)
+    except (KeyError, ValueError):
+        return project.job(ref)
+    seen = {j.id}
+    for _ in range(64):
+        nxt = (j.params or {}).get("poses") if j.type == "Reconstruct" else None
+        if nxt in (None, "", 0):
+            return j
+        try:
+            k = map_job(project, nxt.split(":")[0] if isinstance(nxt, str) else nxt)     # ("job:class": the job)
+        except (KeyError, ValueError):
+            return j
+        if k.id in seen:
+            return j
+        seen.add(k.id)
+        j = k
+    return j
+
+
 def whole_map_job(project: Project, ref) -> Job:
     """The job whose map holds the whole particle behind a poses or reference job: map_job, then back through the jobs
     whose maps hold one region only or no map (LocalRefine: its region; Select / CtfRefine / Polish: none) to the
@@ -2309,33 +2514,120 @@ def refinement_halves(rj: Job, cls: int = 0, start: bool = False):
     return h1, h2, apix
 
 
-HALF_START_JOBS = ("Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "InitialModel", "Reconstruct", "Sieve",
-                   "SubParticles")
+HALF_START_JOBS = REFINEMENT_JOBS + ("SubParticles",)
 
 
-def half_maps_start(project: Project, rj: Job | None, qj: Job | None, half, cls: int = 0, load: bool = True):
+def map_digest(path: str) -> str:
+    """A digest of a map file: its box, its pixel size (the scale the voxels are read at) and its voxels as float32 -
+    not the rest of its header (a copy written again holds the same map). Read a slab at a time through a memory map:
+    a 512^3 half map is hashed without a second copy of it in memory."""
+    import hashlib
+    import mrcfile
+    h = hashlib.sha1()
+    from . import pathmap
+    with mrcfile.mmap(pathmap.native(path), mode="r", permissive=True) as m:
+        v = m.data
+        ap = [float(m.voxel_size[k]) for k in ("x", "y", "z")]     # (as stored: 2.00001 and 2.00004 differ)
+        axes = [int(m.header[k]) for k in ("mapc", "mapr", "maps")]
+        h.update(repr((tuple(int(n) for n in v.shape), ap, axes)).encode())
+        step = max(1, (32 << 20) // max(1, int(np.prod(v.shape[1:])) * 4)) if v.ndim > 1 else len(v)
+        for i in range(0, v.shape[0], step):
+            h.update(memoryview(np.ascontiguousarray(v[i:i + step], dtype="<f4")).cast("B"))
+    return h.hexdigest()
+
+
+def round_pair(rj: Job | None, qj: Job | None, project: Project | None = None) -> bool:
+    """A continuous refinement's round kept as two jobs for a Live node that runs during the collection (livebranch):
+    qj its particle table with the poses (an ImportParticles job, param live_pose_round) and rj the same round's map
+    with its two half maps (an ImportMap job, param live_map_round) - the half maps those poses were refined with.
+    With a project the contents are checked too, not only the round's name: the two half maps the map job holds and
+    the pose table are the ones the round was kept with (params live_halves / live_table: their digests) - a map job
+    whose files were exchanged since, or a table written again, is not the round."""
+    from .jobrules import MAP_ROUND, POSE_ROUND
+    if rj is None or qj is None or rj.type != MAP_ROUND or qj.type != POSE_ROUND:
+        return False
+    key = (qj.params or {}).get("live_pose_round")
+    if not key or (rj.params or {}).get("live_map_round") != key:
+        return False
+    if project is None:
+        return True
+    from .importparticles import table_digest
+    want_h, want_t = (rj.params or {}).get("live_halves"), (qj.params or {}).get("live_table")
+    if not (isinstance(want_h, (list, tuple)) and len(want_h) == 2 and want_t):
+        return False
+    try:
+        paths = half_map_files(rj)
+        if None in paths or [map_digest(x) for x in paths] != list(want_h):
+            return False
+        return table_digest(project.table(qj, "particles").read()) == want_t
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def half_maps_start(project: Project, rj: Job | None, qj: Job | None, half, cls: int = 0, load: bool = True,
+                    resplit: bool = False):
     """The reference's two unfiltered half maps ((h1, h2), apix) when each half set of a continued refinement can start
     from its own: the poses carry half sets (table column half) and come from the refinement whose half maps those
-    are (the same job, or a Subtract / SymExpand job of it), so each particle meets only the half map it was aligned
+    are (the same job, a Subtract / SymExpand job of it, or the two jobs a continuous refinement's round is kept as:
+    round_pair), so each particle meets only the half map it was aligned
     against (a Reconstruct with local_reg: its regularised half maps, start_half_files). Else None: both halves start from one
     map, the gold standard then holding only beyond the start resolution (a refinement continued from its own merged
-    map aligned both halves against it to ~7 A). load=False: their paths only. Also None when the halves were made again by filament (filament_halves): the reference's half maps
-    are of another split."""
-    if rj is None or qj is None or half is None or rj.type not in HALF_START_JOBS or map_job(project, qj).id != rj.id:
+    map aligned both halves against it to ~7 A). load=False: their paths only. Also None when the halves were made again by filament (resplit: the
+    source's filament_resplit, set by _posed_particles): the reference's half maps are of another split."""
+    if rj is None or qj is None or half is None:
+        return None
+    from .jobrules import map_round
+    pair_files = half_map_files(rj) if map_round(rj) else None
+    seen = _file_ids(pair_files) if pair_files else None      # (before round_pair reads them: compared after the load)
+    pair = round_pair(rj, qj, project)
+    if not pair and (rj.type not in HALF_START_JOBS or map_job(project, qj).id != rj.id):
         return None
     qj_ = project.job(qj)               # a revert whose poses carry another split than its map's: one start map
     if qj_.type == "Subtract" and qj_.params.get("revert") and not project.summary_of(qj_).get("halves_match_map"):
         return None
-    if getattr(_posed_particles, "filament_resplit", False):
+    if resplit:
         return None
     paths = list(start_half_files(rj, cls))
     if None in paths or not load:
         return None if None in paths else paths
     h1, h2, apix = refinement_halves(rj, cls, start=True)
+    if pair and (seen is None or _file_ids(pair_files) != seen):
+        # a half map replaced while it was checked or read (the digest read the old file through its memory map, the
+        # load the new one): not the round's - refused, never started from unchecked half maps
+        raise ValueError(f"{rj.name}: its half maps were replaced while they were checked: run it again")
     out = [h1, h2]
     if not all(np.isfinite(h).all() and h.std() > 0 for h in out):
         return None
     return tuple(out), apix
+
+
+def _file_ids(paths) -> list | None:
+    """(device, inode, size, mtime_ns) of each file: the same tuple, the same file unchanged; None if one is gone."""
+    from . import pathmap
+    try:
+        return [(s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns) for s in (pathmap.stat(x) for x in paths)]
+    except (OSError, TypeError):
+        return None
+
+
+def map_search_shifts(r: float, res0: float) -> torch.Tensor:
+    """_search_from_map's shifts (m, 2) A around the extraction centre: the grid of step res0 / 4 within r. A range
+    under one step (r < res0 / 4: a particle diameter under 75 A at the 30 A start, or a small global_shift_a) is
+    searched at its own length, one step each way - it gave the single shift (0, 0) before, so no shift was searched
+    at all while a slightly larger particle had +- res0 / 4."""
+    gs = res0 / 4
+    k = int(r // gs)
+    if k == 0 and r > 0:
+        k, gs = 1, float(r)
+    g1 = torch.arange(-k, k + 1, dtype=torch.float32) * gs
+    sh = torch.stack(torch.meshgrid(g1, g1, indexing="xy"), -1).reshape(-1, 2)
+    return sh[sh.norm(dim=1) <= r + 1e-3]
+
+
+def _map_shift_step(sh: torch.Tensor, res0: float) -> float:
+    """The step of map_search_shifts' grid: res0 / 4, or the range itself when that is shorter."""
+    m = float(sh.abs().max()) if len(sh) > 1 else res0 / 4
+    return m if m < res0 / 4 * (1 - 1e-6) else res0 / 4
 
 
 MAP_SEARCH_CHUNK = 20000     # _search_from_map's particles per global-search call: a step of its progress (time left)
@@ -2344,7 +2636,7 @@ MAP_SEARCH_CHUNK = 20000     # _search_from_map's particles per global-search ca
 def _search_from_map(clf, idx, t, vol: torch.Tensor, b: int, res0: float, s: Refine3DSettings, log=print,
                      sigma2=None, check_sign: bool = True):
     """A start without poses: every particle searches all orientations and, around its extraction centre, shifts
-    (up to s.global_shift_a, step res0 / 4) against the map low-passed to res0. The map's scale to the particles comes
+    (up to s.global_shift_a, step res0 / 4: map_search_shifts) against the map low-passed to res0. The map's scale to the particles comes
     from a subset first: from random poses (an underestimate: the search then mostly correlates), then twice at the
     poses the subset finds. s.limit_tilt_deg: only views in its band are searched (the grid's rows outside left out,
     the candidates' polishing scores the rest at -inf). Returns (A (n, 3, 3), t (n, 2) A, the map scaled to the
@@ -2359,10 +2651,7 @@ def _search_from_map(clf, idx, t, vol: torch.Tensor, b: int, res0: float, s: Ref
     ops = ab.symmetry_ops(s.sym) if ab.SYM_GLOBAL and ab.symmetry_ops(s.sym).shape[0] > 1 else None
     step = ab.global_step(res0, diam, n_ops=1 if ops is None else len(ops))
     r = s.global_shift_a or 0.1 * diam
-    k = int(r // (res0 / 4))
-    g1 = torch.arange(-k, k + 1, dtype=torch.float32) * (res0 / 4)
-    sh = torch.stack(torch.meshgrid(g1, g1, indexing="xy"), -1).reshape(-1, 2)
-    sh = sh[sh.norm(dim=1) <= r + 1e-3]
+    sh = map_search_shifts(r, res0)
     half = torch.arange(n) % 2                                  # one reference for both: the halves are not used
 
     def ref(scale):
@@ -2435,6 +2724,29 @@ def _search_from_map(clf, idx, t, vol: torch.Tensor, b: int, res0: float, s: Ref
     return A.cpu(), t_new, vol * scale
 
 
+def _search_newcomers(clf, idx, t, half, vol, halves, b: int, res: float, s: Refine3DSettings, log=print,
+                      sigma2=None):
+    """search_new: the poses of the particles without one (idx, starting shifts t, their half sets half) by
+    _search_from_map. halves (the two half maps each half set starts from: start "half maps"): each particle searched
+    against its own half set's map only, so nothing of the other half reaches a half before its first iteration and the
+    record's own half start stays true; None: against the one start map vol (the band both halves then share is the
+    start's, recorded already: res >= res_start_a). Returns (A (n, 3, 3), t (n, 2), what they were searched against)."""
+    if halves is None or half is None:
+        A_n, t_n, _ = _search_from_map(clf, idx, t, vol, b, res, s, log, sigma2=sigma2, check_sign=False)
+        return A_n.float().cpu(), t_n.float().cpu(), "the start map"
+    half = np.asarray(half, np.int64)
+    A_n, t_n = torch.empty(len(idx), 3, 3), torch.empty(len(idx), 2)
+    for h_ in (0, 1):
+        rows = np.flatnonzero(half == h_)
+        if not len(rows):
+            continue
+        r_ = torch.as_tensor(rows)
+        a_, tt_, _ = _search_from_map(clf, idx[r_], t[r_], halves[h_], b, res, s, log, sigma2=sigma2,
+                                      check_sign=False)
+        A_n[r_], t_n[r_] = a_.float().cpu(), tt_.float().cpu()
+    return A_n, t_n, "each half set's own half map"
+
+
 def _map_start_candidates(clf, idx, t, vol, b, res0, step, sh, ops, half, K, refs0, bs, sigma2, log, tilt_limit=0.0):
     # (tilt_limit: a number or a viewlimit.ViewLimit)
     """_search_from_map's search keeping the K best distinct (orientation, shift) hypotheses per particle, each
@@ -2444,7 +2756,7 @@ def _map_start_candidates(clf, idx, t, vol, b, res0, step, sh, ops, half, K, ref
     from .validation import align_limit_a
     dev, box_a, n = clf.dev, clf.box_a, len(idx)
     ops_all = ops.to(dev) if ops is not None else torch.eye(3, device=dev)[None]
-    gs = res0 / 4                                                # the shift grid's step (_search_from_map)
+    gs = _map_shift_step(sh, res0)                               # the shift grid's step (_search_from_map)
     res_p = align_limit_a(box_a, res0)
     bp = min(b, int(math.ceil(2 * box_a / res_p / 2)) * 2 + 8)
     Vp = ab.Volume(bp, dev)
@@ -2589,8 +2901,82 @@ def run_refine3d(project: Project, job, log=print) -> dict:
     if job.params.get("live"):                     # continuous (Live session): rounds until the session ends it
         summ = _live_refine3d(project, job, log)
     else:
-        summ = _refine3d_round(project, job, log)
+        summ = _refine3d_fitting(project, job, log)
     project.set_status(job, "finished", summ)
+    return summ
+
+
+SHRINK_BOX = 0.9        # _refine3d_fitting: each new working box at most this share of the last one (even)
+
+
+def box_res_a(b: int, box_a: float) -> float:
+    """The max_res_a at which a 3D job loads its particles at working box b (session_3d: nyquist_margin 1, the engine's
+    box 2 ceil(box_a / max_res_a) + 4), a hair coarser so that rounding cannot give the next even box."""
+    return 2.0 * box_a / (b - 4) * (1 + 1e-9)
+
+
+def smaller_box(b: int, box_a: float, res_a: float, smallest: int = 64) -> int | None:
+    """The next working box after out of memory at the smallest footprint at box b: about SHRINK_BOX x b, even, if the
+    refinement's own limit there (2.2 x its pixel size, refine_particles' resolution floor) stays finer than the
+    resolution it had reached (res_a; NaN: none yet), and not below smallest; else None."""
+    b2 = int(SHRINK_BOX * b) // 2 * 2
+    if b2 < smallest or b2 >= b or (math.isfinite(res_a) and 2.2 * box_a / b2 >= res_a):
+        return None
+    return b2
+
+
+def _oom_chain(e: BaseException) -> bool:
+    """e, or an error it was raised from, is an out-of-memory error."""
+    seen = set()
+    while e is not None and id(e) not in seen:
+        if gpu.is_oom(e):
+            return True
+        seen.add(id(e))
+        e = e.__cause__ or e.__context__
+    return False
+
+
+def _refine3d_fitting(project: Project, job: Job, log=print) -> dict:
+    """_refine3d_round; when it runs out of GPU memory at refine_particles' smallest footprint (pad 1, the particle
+    store in host RAM, the smallest back-projection batches), the refinement starts again from its inputs at a working
+    box about 10 % smaller (smaller_box: while that box's limit stays finer than the resolution reached), as with a
+    coarser max_res_a; the job's own settings are unchanged and the summary says so (memory_fallback, a warning). A
+    run that never reaches that point is _refine3d_round itself."""
+    from . import abinitio as ab
+    s, shrunk = None, []
+    while True:
+        ab.refine_particles.last_smallest_oom = None
+        pad0 = getattr(ab.refine_particles, "last_pad", None)
+        try:
+            summ = _refine3d_round(project, job, log, s=s)
+            break
+        except Exception as e:                       # noqa: BLE001 - only out of memory at the smallest footprint
+            at = getattr(ab.refine_particles, "last_smallest_oom", None)
+            if at is None or not _oom_chain(e):
+                raise
+            b2 = smaller_box(at["box"], at["box_a"], at["res_a"])
+            if b2 is None:
+                raise RuntimeError(f"Refine3D ran out of GPU memory at its smallest footprint at working box {at['box']} "
+                                   f"px; set a coarser max_res_a (Finest resolution) or close other programs that use "
+                                   f"the GPU, then run it again") from e
+        gpu.release_after_oom()          # (after the except block: the failed round's session and tensors are gone)
+        s = dataclasses.replace(s or settings_of(job, Refine3DSettings), max_res_a=box_res_a(b2, at["box_a"]))
+        log(f"[3d] out of GPU memory at the smallest footprint at working box {at['box']} px in iteration "
+            f"{at['iteration']}: the refinement starts again with a working box of at most {b2} px (Nyquist "
+            f"{2 * at['box_a'] / b2:.2f} A)")
+        shrunk.append(dict(iteration=at["iteration"], box=at["box"], new_box=b2,
+                           res_a=None if not math.isfinite(at["res_a"]) else round(at["res_a"], 2)))
+    if shrunk:
+        # (the box the refinement ran at: the loader may have lowered the one asked for to what the GPU had free)
+        pad = getattr(ab.refine_particles, "last_pad", None)
+        used = int((pad if pad is not pad0 else None) and pad.get("box") or shrunk[-1]["new_box"])
+        summ["memory_fallback"] = list(summ.get("memory_fallback") or []) + [
+            dict(iteration=x["iteration"], step=f"working box at most {x['new_box']} px", box_before=x["box"],
+                 resolution_reached_a=x["res_a"]) for x in shrunk]
+        summ.setdefault("warnings", []).append(
+            f"ran out of GPU memory at the smallest footprint and refined again from the start at working box "
+            f"{used} px instead of {shrunk[0]['box']} px (Nyquist {2 * at['box_a'] / used:.2f} A); for the full box "
+            f"free the GPU or close other programs")
     return summ
 
 
@@ -2632,13 +3018,59 @@ def _copy(a: str, b: str):
     (shutil.copytree if os.path.isdir(a) else shutil.copy2)(a, b)
 
 
-def _keep_round(job: Job, dst: str):
-    """The job folder's results (the round just written) copied to dst (replaced)."""
-    if os.path.isdir(dst):
-        shutil.rmtree(dst)
-    os.makedirs(dst)
+ROUND_MARK = ".round"                            # in a kept round's folder: its round number (livebranch._map_round)
+
+
+def _save_halves(path: str, **cols):
+    """A continuous refinement's half-set record (halves.npz: the half every particle ever refined was given) written
+    beside and renamed: a stop or kill during the write left a truncated zip in its place, which the next start could
+    not read (BadZipFile at its first round, on every restart), and removing it by hand lost the halves of the
+    particles not in the best round's table. The record of the round before stays until the new one is whole."""
+    from . import pathmap
+    tmp = path + ".tmp.npz"                 # (np.savez adds .npz to any other ending)
+    np.savez(tmp, **cols)
+    pathmap.replace(tmp, path)
+
+
+def _keep_round(job: Job, dst: str, rnd: int | None = None, rec: dict | None = None):
+    """The job folder's results (the round just written) copied to dst (replaced), whole: written beside it and
+    renamed in, with its round number (ROUND_MARK) - a reader of dst (a Live node taking the best round as a map job)
+    sees one round's files, never two rounds' mixed."""
+    new, old = dst + ".new", dst + ".old"
+    for x in (new, old):
+        if os.path.isdir(x):
+            shutil.rmtree(x)
+    os.makedirs(new)
     for f in _round_files(job):
-        _copy(os.path.join(job.path, f), os.path.join(dst, f))
+        _copy(os.path.join(job.path, f), os.path.join(new, f))
+    if rec is not None:                          # (the round's record and summary: a stop before the job's summary
+        with open(os.path.join(new, ROUND_MARK + ".json"), "w") as fh:   # names it - _kept_record)
+            fh.write(json.dumps(rec, default=str))
+    if rnd is not None:
+        with open(os.path.join(new, ROUND_MARK), "w") as fh:
+            fh.write(str(int(rnd)))
+    if os.path.isdir(dst):
+        os.rename(dst, old)
+    os.rename(new, dst)
+    if os.path.isdir(old):
+        shutil.rmtree(old)
+
+
+def _kept(dst: str) -> str:
+    """A kept round's folder, also when a crash came between _keep_round's two renames (only .old there)."""
+    if not os.path.isdir(dst) and os.path.isdir(dst + ".old"):
+        os.rename(dst + ".old", dst)
+    return dst
+
+
+def _kept_record(dst: str) -> dict | None:
+    """The record _keep_round left with a kept round ({rec, summ}), or None."""
+    try:
+        with open(os.path.join(dst, ROUND_MARK + ".json")) as fh:
+            x = json.load(fh)
+        return x if isinstance(x, dict) and isinstance(x.get("rec"), dict) else None
+    except (OSError, ValueError):
+        return None
 
 
 def _put_back(job: Job, src: str):
@@ -2648,8 +3080,118 @@ def _put_back(job: Job, src: str):
             p = os.path.join(job.path, f)
             shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
     for f in os.listdir(src):
-        if f != "summary.json":
+        if f not in ("summary.json", ROUND_MARK, ROUND_MARK + ".json"):
             _copy(os.path.join(src, f), os.path.join(job.path, f))
+
+
+def _nrounds(rounds: list) -> int:
+    """Rounds done: the highest round number (the kept history holds the last 50 and the best)."""
+    return max((int(r.get("round") or 0) for r in rounds), default=0)
+
+
+def _history(rounds: list, best) -> list:
+    """The rounds a continuous refinement keeps in its summary: the last 50 and its best (going on after a restart
+    needs the best's record; the round numbers go on from the highest)."""
+    last = rounds[-50:]
+    return ([best] if best is not None and best not in last else []) + last
+
+
+def _needs_full_round(P: dict, sel, best: dict | None, done: bool) -> bool:
+    """Whether a continuous refinement runs one more round on its selection now: the session has ended it (live_end:
+    the collection is over) and its best round - the job's map - had its working box cropped to fit the GPU
+    (box_capped: a round during the collection, jobs_sources.live_round_fit) - once, on the whole box (no crop after
+    live_end), at whatever padding that box fits now. Such a round replaces a cropped best whatever its resolution:
+    the session's final map is never the crop."""
+    return bool(P.get("live_end") and sel and best is not None and best.get("cropped") and not done)
+
+
+def _round_cropped(summ: dict) -> bool:
+    """Whether a continuous refinement's round worked at a box lowered for the GPU memory it had then (summary
+    box_capped: the Live round's padded crop, or the loader's cap while other jobs held memory) - a box a later round
+    may get whole (_needs_full_round). Not a box the GPU cannot hold even alone (cause gpu): every round has that one."""
+    cap = summ.get("box_capped")
+    return bool(cap) and not (isinstance(cap, dict) and cap.get("cause") == "gpu")
+
+
+def _final_done(rounds: list, best: dict | None) -> bool:
+    """Whether a continuous refinement's full-box round after the collection (_needs_full_round) ran for its best
+    round now: a round marked final at or after the best one. A cropped round that became the best later (the
+    collection went on after a live_end) needs its own."""
+    b = int((best or {}).get("round") or 0)
+    return any(r.get("final") and int(r.get("round") or 0) >= b for r in rounds)
+
+
+def _takes_best(best: dict | None, rec: dict) -> bool:
+    """Whether a continuous refinement's round rec becomes its best (the job's map): the first, one at least as fine
+    (resolution_a), and the full-box round after the collection (rec final, _needs_full_round) over a cropped best."""
+    res = rec.get("resolution_a")
+    if best is None or (res is not None and (best.get("resolution_a") is None or res <= best["resolution_a"])):
+        return True
+    return bool(rec.get("final") and best.get("cropped") and not rec.get("cropped"))
+
+
+def _round_alone(project: Project, log) -> list:
+    """Before a Live round: on each GPU of this process that is shared (CELERIS_GPU_SHARE > 1: the session's share,
+    kept by a refinement started during the collection), engine.elastic_share - alone on the card now (no other
+    process, no other ledger slot: card_alone) the round may plan with the whole card, else with its share; the
+    loader then measures gpu_free (jobs_sources.live_round_fit). The GPUs it was taken on, for _round_shared."""
+    from . import gpu
+    from .engine import elastic_share
+    if not gpu.available() or int(os.environ.get("CELERIS_GPU_SHARE") or 1) <= 1 or not _collection_over(project):
+        return []
+    got = []
+    try:
+        for i in gpu.usable():                   # (the GPUs this job holds: the round's)
+            d = gpu.device(i)
+            if elastic_share(d, log):
+                got.append(d)
+    except Exception:                            # noqa: BLE001 - (a reading for a memory limit: the share kept)
+        _round_shared(got)
+        return []
+    return got
+
+
+def _collection_over(project: Project) -> bool:
+    """The session's collection is over (livesession.gpus._movies_over: no movie job runs or waits): only then does a
+    round borrow the whole card - during the collection the session's own jobs start on it at any time."""
+    try:
+        from .livesession.gpus import _movies_over
+        return bool(_movies_over(project))
+    except Exception:                            # noqa: BLE001 - (no session state: not over)
+        return False
+
+
+def _round_shared(devs) -> None:
+    """After a Live round: back to the share on the GPUs _round_alone took whole (engine.elastic_release), each
+    tried."""
+    from .engine import elastic_release
+    for d in devs:
+        try:
+            elastic_release(d)
+        except Exception:                        # noqa: BLE001 - (the next round's elastic_share sets it again)
+            pass
+
+
+def _round_reference_res(project: Project, best: dict | None, inputs) -> float:
+    """The resolution (A) a Live round starts from: its best round's, else the first of its reference / poses jobs'
+    summary resolution_a (a multi-class InitialModel: best_resolution_a) that is a finite positive number; 0.0 when
+    none is (jobs_sources.live_round_fit: no floor but the loader's 64 px)."""
+    def ok(v):
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            return 0.0
+        return v if math.isfinite(v) and v > 0 else 0.0
+    if best and ok(best.get("resolution_a")):
+        return ok(best["resolution_a"])
+    for x in inputs:
+        if x is None:
+            continue
+        summ = project.summary_of(x)
+        r = ok(summ.get("resolution_a")) or ok(summ.get("best_resolution_a"))
+        if r:
+            return r
+    return 0.0
 
 
 def _live_refine3d(project: Project, job: Job, log=print) -> dict:
@@ -2669,14 +3211,32 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
     halves_file = os.path.join(keep, "halves.npz")
     rounds: list = []
     best, best_summ, done_sel, noted, short_since = None, None, None, None, None
+    final_done = False                           # (the full-box round after the collection, _needs_full_round, ran)
+    skipped = None                               # (selection, particle job) of a round skipped: its particles failed
+    done_src = None                              # (the round's particle job: a re-extraction of the same selection -
+    #                                              a confirmed box - is a new round)
     changed = 0                                  # rounds in a row whose stacks were written again while read
     prev = project.summary_of(job).get("live") or {}
-    if prev.get("history") and os.path.isdir(os.path.join(keep, "best")):   # started again as itself (a cluster job
+    if prev.get("history") and os.path.isdir(_kept(os.path.join(keep, "best"))):   # started again as itself (a cluster job
         rounds = [dict(r) for r in prev["history"]]                         # that reached its time limit, a crash):
         b = int(prev.get("best_round") or 0)                                # on from its best round, the rounds it
         best = next((r for r in rounds if int(r.get("round") or 0) == b), None)   # did counted, not done again
+        kr = _kept_record(os.path.join(keep, "best"))
+        if best is None and kr and int(kr["rec"].get("round") or 0) == b:   # (the best fallen out of a 50-round
+            best = dict(kr["rec"])                                          # history: its kept record)
+            rounds = sorted([*rounds, best], key=lambda r: int(r.get("round") or 0))
+        if not (kr and int(kr["rec"].get("round") or 0) > b and isinstance(kr.get("summ"), dict)):
+            kr = None
+        if kr:                                   # (kept as the best, stopped before the summary named it: its
+            b = int(kr["rec"]["round"])          # files are the job's and the best's - recorded now)
+            rounds = [r for r in rounds if int(r.get("round") or 0) < b] + [dict(kr["rec"])]
+            best = rounds[-1]
+            project.write_summary(job, dict({k: v for k, v in kr["summ"].items() if k != "live"},
+                                            live=dict(prev, round=b, best_round=b, rounds=_nrounds(rounds),
+                                                      history=_history(rounds, best))))
+            log(f"[live 3D] round {b} was kept as the best round before the job stopped: recorded now")
         if best is not None:
-            best_summ = {k: v for k, v in project.summary_of(job).items() if k != "live"}
+            best_summ = {k: v for k, v in (kr["summ"] if kr else project.summary_of(job)).items() if k != "live"}
             # A job saved before source_round kept the warning only in the general warnings list.
             if frame := weak_frame(best_summ):
                 frame.setdefault("source_round", b)
@@ -2685,14 +3245,20 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
                     from .symalign import frame_warning
                     frame["warning"] = frame_warning(retry, frame["sym"], after_c1=True)
             done_sel = rounds[-1].get("select")
-            log(f"[live 3D] going on from round {len(rounds)} (best: round {b}, {best.get('resolution_a')} A)")
+            done_src = rounds[-1].get("source")
+            if done_src is None:                 # (a history written before rounds kept their particle job: the
+                lr0 = project.job(job.id).params.get("live_round") or {}    # assignment of that selection is the
+                if lr0.get("select") == done_sel:                            # one it did)
+                    done_src = int(lr0.get("particles") or done_sel)
+            final_done = _final_done(rounds, best)   # (its full-box round after the collection ran)
+            log(f"[live 3D] going on from round {_nrounds(rounds)} (best: round {b}, {best.get('resolution_a')} A)")
         else:
             rounds = []
 
     def note(state, **kw):
         sm = project.summary_of(job)
         old = sm.get("live") or {}
-        lv = dict(old, state=state, rounds=len(rounds), **kw)
+        lv = dict(old, state=state, rounds=_nrounds(rounds), **kw)
         if old.get("state") != state:
             lv["since"] = time.time()
         if lv != old:
@@ -2702,11 +3268,16 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
         P = jp.params
         lr = P.get("live_round") or {}
         sel = lr.get("select")
-        if sel and sel != done_sel:
-            pj = project.job(int(lr.get("particles") or sel))
+        src = int(lr.get("particles") or sel) if sel else None
+        final_round = _needs_full_round(P, sel, best, final_done)
+        if sel and (sel != done_sel or (done_src is not None and src != done_src) or
+                    (final_round and (sel, src) != skipped)):
+            pj = project.job(src)
             if pj.status in ("failed", "cancelled"):
                 log(f"[live 3D] {pj.name} {pj.status}: this round is skipped")
-                done_sel = sel
+                done_sel, done_src = sel, src
+                skipped = (sel, src)             # (the full-box round on these particles is not asked again: other
+                time.sleep(LIVE_3D_POLL_S)       # particles for it are a new round; else the job ends with its best)
                 continue
             if pj.status != "finished":
                 if noted != ("particles", pj.id):
@@ -2719,6 +3290,17 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
                 note("paused")
                 time.sleep(LIVE_3D_POLL_S)
                 continue
+            if best is not None:                    # (the round starts from the best round: with the review gate
+                from .livereview import own_round_held          # on, not from one flagged and not yet checked or
+                held = own_round_held(project, jp)              # continued - asked here, not a tick later)
+                if held:
+                    if noted != ("review", best["round"]):
+                        log(f"[live 3D] round {best['round']} needs review ({held[0].get('text', '').rstrip('.')}): "
+                            "the next round waits until it is continued on the Live page or the gate is off")
+                        noted = ("review", best["round"])
+                    note("waiting", why=f"round {best['round']} needs review")
+                    time.sleep(LIVE_3D_POLL_S)
+                    continue
             n_sel = int(lr.get("n") or 0)
             if n_sel and not P.get("live_end"):     # most of the selection's images gone meanwhile (their micrographs
                 since = short_since[1] if short_since and short_since[0] == pj.id else None   # made again: a new
@@ -2735,7 +3317,7 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
             short_since = None
             from .cluster import check_time
             check_time()                             # (on a cluster node near its time limit: not another round)
-            rnd = len(rounds) + 1
+            rnd = max((int(r.get("round") or 0) for r in rounds), default=0) + 1   # (the history keeps 50 + the best)
             s = settings_of(jp, Refine3DSettings)
             if best is None:                       # its own inputs: the ab initio job's or an earlier refinement's
                 qj, rj = (project.job(P[k]) if P.get(k) not in (None, "", 0) else None for k in ("poses", "reference"))
@@ -2757,8 +3339,17 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
                         np.full(len(u_), -1, np.int64), np.full(len(u_), np.nan), np.full(len(u_), np.nan))) + (
                         z["tkey"] if "tkey" in z else np.full(len(u_), -1, np.int64),)
             t_r = time.time()
+            from .importparticles import images_time
+            try:                                   # the round's start on the clock of its particle stacks' times (the
+                began = images_time(project, src or pj)     # catalog's, written by the extraction): what a Live node
+            except (KeyError, ValueError, LookupError):     # compares a stack's time with (livebranch._pose_round) -
+                began = None                                # not this host's clock, which may step back
             if jp.params.get("live_store_mem_gb") != LIVE_STORE_MEM_GB:
                 project.update_params(jp, live_store_mem_gb=LIVE_STORE_MEM_GB)
+                jp = project.job(job.id)
+            ref_res = _round_reference_res(project, best, (rj, qj))   # (its padded working box keeps Nyquist finer:
+            if jp.params.get("live_ref_res_a") != ref_res:                 # jobs_sources.live_round_fit)
+                project.update_params(jp, live_ref_res_a=ref_res)
                 jp = project.job(job.id)
             release_cache()                        # (and what the last round's left once collected)
             note("refining", round=rnd, particles=n_sel)
@@ -2766,6 +3357,7 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
                 + (f"its best round {best['round']}" if best else (qj.name if qj else rj.name if rj else "?")))
             # (no directional FSC in a round: on a GPU the session's other jobs fill it ran on the CPU, 3 min after a
             # 40 s refinement in the replay; the last round has it, and the best round gets it when the job ends)
+            devs = _round_alone(project, log)      # (alone on a shared card after the collection: the whole card)
             try:
                 summ = _refine3d_round(project, jp, log, s, (pj, qj, rj), known_halves=known,
                                        directional=bool(P.get("live_end")))
@@ -2783,11 +3375,21 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
                     f"{LIVE_STACK_RETRIES})")
                 time.sleep(LIVE_3D_POLL_S)
                 continue
+            finally:
+                _round_shared(devs)
             release_cache()                        # this round's particle store (pinned host memory) given back: each
                                                    # round pins one of its own size (gpu.empty_host_cache)
             res = summ.get("resolution_a")
-            rec = dict(round=rnd, select=sel, particles=summ.get("particles"), resolution_a=res,
-                       seconds=round(time.time() - t_r, 1), t=round(time.time(), 1))
+            cap = summ.get("box_capped")         # (a round asked as the full-box one that the loader still cropped
+            if final_round and isinstance(cap, dict) and cap.get("cause") == "padded_round":   # - live_end set back
+                final_round = False              # while it started - is an ordinary round: the next live_end asks again)
+            rec = dict(round=rnd, select=sel, source=src, particles=summ.get("particles"), resolution_a=res,
+                       seconds=round(time.time() - t_r, 1), t=round(time.time(), 1),
+                       **({"began": began} if began is not None else {}),
+                       **({"cropped": True} if _round_cropped(summ) else {}),
+                       **({"final": True} if final_round else {}))
+            if final_round:
+                final_done = True
             # A same-group continuation skips the search. Keep its evidence with the winning lineage,
             # without applying the transform again or inheriting other warnings from an earlier round.
             if summ.get("symmetry_frame"):         # (a round that searched: its own record; only a weak one is
@@ -2803,6 +3405,14 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
             elif (im := (best_summ or {}).get("initial_model_frame")) and not summ.get("initial_model_frame"):
                 summ["initial_model_frame"] = im   # (the ab initio start's weak frame: its warning, display only)
                 summ["warnings"] = [f"From {im['source_job']}. {im['warning']}", *summ.get("warnings", [])]
+            # the round that turned or moved the start into the symmetry frame, kept by every later round that went on
+            # from it without a search: the job's maps are not in its input's frame (mapframe._turned)
+            from .mapframe import symmetry_moved
+            relax_ = summ.get("sym_relax") if isinstance(summ.get("sym_relax"), dict) else {}
+            if symmetry_moved(summ.get("symmetry_frame")) or relax_.get("frame"):    # (a relaxation turned too)
+                summ["frame_turned"] = rnd
+            elif (best_summ or {}).get("frame_turned") and best is not None:
+                summ["frame_turned"] = best_summ["frame_turned"]
             try:
                 tab = project.table(jp, "particles").read()
                 u, h = np.asarray(tab["uid"], np.int64), np.asarray(tab["half"], np.int64)
@@ -2821,15 +3431,17 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
                     xy = np.concatenate([np.stack([kx, ky], 1), xy[extra]])
                     tk = np.concatenate([kt, tk[extra]])
                 o = np.argsort(u)
-                np.savez(halves_file, uid=u[o], half=h[o], movie=mv[o], x_a=xy[o, 0], y_a=xy[o, 1], tkey=tk[o])
+                _save_halves(halves_file, uid=u[o], half=h[o], movie=mv[o], x_a=xy[o, 0], y_a=xy[o, 1], tkey=tk[o])
             except (KeyError, OSError) as e:       # (a table without halves: nothing to keep)
                 log(f"[live 3D] halves not recorded ({type(e).__name__}: {e})")
-            better = best is None or (res is not None and (best["resolution_a"] is None or res <= best["resolution_a"]))
+            better = _takes_best(best, rec)
             if better:
                 best, best_summ = rec, summ
+                if rec.get("cropped") and not final_round:     # (the collection went on after the full-box round:
+                    final_done = False                         # a cropped best gets its own at the next live_end)
                 if jp.params.get("particles") != pj.id:     # (the images its poses are on, for the next round)
                     project.update_params(jp, particles=pj.id)
-                _keep_round(jp, os.path.join(keep, "best"))
+                _keep_round(jp, os.path.join(keep, "best"), rnd, dict(rec=rec, summ=summ))
             else:
                 rec["worse"] = True
                 _keep_round(jp, os.path.join(keep, f"r{rnd:02d}"))
@@ -2837,14 +3449,14 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
                 log(f"[live 3D] round {rnd}: {res} A, worse than round {best['round']} ({best['resolution_a']} A): "
                     f"its results are in data/{job.id:03d}/live/r{rnd:02d}; the job keeps round {best['round']}'s")
             rounds.append(rec)
-            done_sel = sel
+            done_sel, done_src = sel, src
             out = dict(best_summ)
             if isinstance(out.get("validation"), dict):
                 out["validation"] = dict(out["validation"], live_halves=dict(
                     rule="a particle keeps the half set of its first round; one joining later gets uid_half(uid)",
-                    rounds=len(rounds)))
-            out["live"] = dict(state="waiting", rounds=len(rounds), round=best["round"], best_round=best["round"],
-                               round_t=time.time(), since=time.time(), history=rounds[-50:])
+                    rounds=_nrounds(rounds)))
+            out["live"] = dict(state="waiting", rounds=_nrounds(rounds), round=best["round"], best_round=best["round"],
+                               round_t=time.time(), since=time.time(), history=_history(rounds, best))
             project.write_summary(job, out)
             continue
         if P.get("live_end"):
@@ -2988,6 +3600,7 @@ def anneal_arg(s) -> dict | None:
     return a
 
 
+@maputil.shared_band_job
 def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings | None = None, inputs=None,
                     known_halves=None, directional: bool = True) -> dict:
     """One refinement: the job's results written, its summary returned (not written). inputs: (particles, poses,
@@ -3011,12 +3624,14 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     src, poses, t_start, half, n_dup, dist, img, new = L.src, L.poses, L.t_start, L.half, L.n_dup, L.dist, L.img, L.new
     vh = L.history
     max_res = L.max_res_a
+    resplit_ = bool(L.resplit) and qj is not None       # halves made again at qj's poses: a coarse common start
     ses, clf, info = L.ses, L.clf, L.info
     dev, b, box_a = clf.dev, clf.bmax, clf.box_a
     A = ab.euler_to_matrix(torch.as_tensor(poses["rot"]), torch.as_tensor(poses["tilt"]),
                            torch.as_tensor(poses["psi"])).float() if qj is not None else torch.eye(3).repeat(len(img), 1, 1)
     t = torch.as_tensor(t_start).float()
-    R0 = rc.reference(project, rj, s, poses, len(t_start), posed=qj is not None, log=log)   # (the common start stage)
+    R0 = rc.reference(project, rj, s, poses, len(t_start), posed=qj is not None, log=log,
+                      poses_job=qj)                 # (the common start stage)
     ref_cls, ref, ref_apix, r_ref = R0.cls, R0.map, R0.apix, R0.res_a
     helical = s.helical_rise_a > 0
     if helical and s.noise_start:   # a filament crosses the "background": it would count as noise
@@ -3076,6 +3691,11 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
         vol = None
     else:
         res0 = rc.start_res(s, R0)
+        if resplit_ and rc.resplit_start_res(res0) > res0:
+            # (the new halves' poses were aligned against references holding both: from a coarse common start only)
+            log(f"[3d] the half sets were made again at {qj.name}'s poses: both halves start from one map at "
+                f"{rc.resplit_start_res(res0):g} A, not {res0:.1f} A")
+            res0 = rc.resplit_start_res(res0)
         r_search = None if helical or qj is not None else rc.search_start_res(
             s, R0, clf.p.diameter_a, size_known=bool(s.diameter_a) or bool(getattr(src, "mask_diameter_known", False)))
         if r_search is not None:
@@ -3095,7 +3715,7 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
         for w_ in () if helical else reference_size_check(ref, ref_apix, clf.p.diameter_a, float(src.apix)):
             log(f"[3d] warning: {w_}")
             ref_warnings.append(w_)
-    hm = None if s.reference_map or cylinder else half_maps_start(project, rj, qj, half, ref_cls)
+    hm = None if s.reference_map or cylinder else half_maps_start(project, rj, qj, half, ref_cls, resplit=L.resplit)
     halves0 = None if hm is None else [map_to_box(h, hm[1], b, box_a / b) if rf is None
                                        else rf.map(h, hm[1], frame=None if rj is None else frame_of(project, rj))
                                        for h in hm[0]]
@@ -3154,6 +3774,7 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     settle_from = 1                                     # MAP_START_SETTLE for a start from a map alone
     ann_arg = anneal_arg(s)                             # (map_start_anneal for a start from a map alone)
     hel = hel_info = seed_starts = None
+    new_search = None                                   # (search_new: the summary's newcomer_search record)
     if helical:
         hel, hel_info, A, t, vol, halves0, g_at = _helical_start(project, pj, src, img, clf, s, A, t, vol, halves0,
                                                                   qj is not None, cylinder, log, new=new,
@@ -3181,9 +3802,13 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
         if not s.noise_start or s.noise_model != "residual":
             return None
         return ab.noise_spectrum(clf, idx, None if half is None else torch.as_tensor(half), box=b, log=log)[0]
+    if resplit_ and torch.is_tensor(vol) and halves0 is None and not cylinder:
+        # (the halves made again: the common start itself low-passed at res0, not only the first iteration's band)
+        from .voltools import filter_map
+        vol = filter_map(vol, box_a / b, res_a=float(res0)).to(vol.device)
     if helical:                                         # (a featureless start carries no sign)
         vol, halves0, _ = rc.scale_start(clf, idx, A, t, vol, b, res0, "the reference", log, ref_warnings, halves0,
-                                         sign=not cylinder)
+                                         sign=not cylinder, half=None if halves0 is None else half)
     elif qj is None:
         res0 = rc.runtime_search_res(res0, box_a, "the start search at res_start_a", log, ref_warnings)
         A, t, vol = _search_from_map(clf, idx, t, vol, b, res0, s_search, log, sigma2=noise0())
@@ -3200,17 +3825,26 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
             inew = torch.as_tensor(np.flatnonzero(new))   # then comes from every particle at its pose)
             res_new = rc.runtime_search_res(max(res0, glob_res or 12.0), box_a, "the search of the particles without a "
                                             "pose (res_start_a, global_res_a)", log, ref_warnings)
-            A_n, t_n, _ = _search_from_map(clf, idx[inew], t[inew], vol, b, res_new, s_search, log, sigma2=noise0(),
-                                           check_sign=False)
-            A[inew], t[inew] = A_n.float().cpu(), t_n.float().cpu()
+            own_halves = halves0 is not None and getattr(ab, "HALF_STARTS", False)     # (start = "half maps" below)
+            A_n, t_n, new_ref = _search_newcomers(clf, idx[inew], t[inew], None if half is None else
+                                                  np.asarray(half)[np.flatnonzero(new)], vol,
+                                                  halves0 if own_halves else None, b, res_new, s_search, log,
+                                                  sigma2=noise0())
+            A[inew], t[inew] = A_n, t_n
+            new_search = dict(particles=int(new.sum()), res_a=round(float(res_new), 2), reference=new_ref)
             log(f"[3d] {int(new.sum()):,} particles without poses in {qj.name} searched all orientations at "
-                f"{res_new:.0f} A; {int((~new).sum()):,} start from their poses")
+                f"{res_new:.0f} A against {new_ref}; {int((~new).sum()):,} start from their poses")
         # (a negative scale: dark protein, or poses that do not belong to this reference)
-        vol, halves0, _ = rc.scale_start(clf, idx, A, t, vol, b, res0, log=log, warnings=ref_warnings, halves=halves0)
+        vol, halves0, _ = rc.scale_start(clf, idx, A, t, vol, b, res0, log=log, warnings=ref_warnings, halves=halves0,
+                                         half=None if halves0 is None else half)
     init = vol.to(dev)                                # the real map (a padded Volume at box 512 would be 8.6 GB)
     start = "ab initio from the particles" if from_particles else "one map"
     if halves0 is not None and getattr(ab, "HALF_STARTS", False):
         start = rc.half_start(rj, ref_cls, res0, log)
+    # (the band the halves share by construction - from one map: the start's; from an earlier refinement's or Live
+    # round's halves: carried from it - for abinitio.leak_dip and the reporting rule)
+    band = rc.set_shared_band(rc.job_band(start, res0, box_a, b, *((project.summary_of(rj.id), rj.name)
+                                                                  if start == "half maps" else ())), box_a)
     t0 = time.perf_counter()
     A_start = A.clone()
     if not helical:         # the 3D sphere holds the start map's density, not only the 2D particle mask's diameter
@@ -3378,7 +4012,6 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     else:
         fsc_sol = ab.corrected_masked_fsc(h1, h2, smask)
         fsc_unm = ab.fsc_maps(h1, h2)
-    fsc_msk = ab.fsc_maps(h1 * smask, h2 * smask)
     fit, used, half_used = eo.score, eo.used, eo.half
     _write_results(project, job, src, img, rc.pose_columns(job, s, A, t, eo, poses, src, box_a))
     # (from the curve before a rise past its crossing: fscset.rise_guard - the same shell under RELION's rule)
@@ -3389,8 +4022,10 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
             f" {s.helical_sym}" if s.helical_sym.upper() != "C1" else "") if hel is not None else sym_used)
     report = refinement_report(job, tag, sym_used, box_a, apix, A_start, A, t, fit, used,
                                ab.refine_particles.last_history,
-                               fsc=dict(corrected=fsc_sol, unmasked=fsc_unm, masked=fsc_msk,
-                                        sphere_masked=sphere_fsc(h1, h2, ab.mask_diameter(clf), apix)),
+                               # (with the half maps the report makes its own FSC set - tight, loose, soft sphere,
+                               # unmasked - and reads none of the caller's curves: the uncorrected masked FSC and
+                               # a second soft-sphere correction were computed here and dropped)
+                               fsc=dict(corrected=fsc_sol, unmasked=fsc_unm),
                                resolution_a=res_sol, maps=[rc.masked_view(maps[0], eo.nomask[0] if eo.nomask else None,
                                                                          smask, mask_rec).cpu().numpy()],
                                masks=[smask.cpu().numpy()], nomask=[eo.nomask[0] if eo.nomask else None],
@@ -3433,9 +4068,8 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
             reg_summ["ref_denmod_note"] = old_job_note(job)
             log(f"[3d] {reg_summ['ref_denmod_note']}")
     if getattr(s, "local_reg", False):
-        reg_summ["local_reg"] = local_reg_summary(job, ab.refine_particles, apix, dict(
-            local_reg_opts(s), **{k_: mem_rec["applied"][k_] for k_ in ("mask_floor", "mask_band")
-                                  if k_ in (mem_rec.get("applied") or {})}))
+        lr_used_ = local_reg_used(s, mem_rec)
+        reg_summ["local_reg"] = local_reg_summary(job, ab.refine_particles, apix, lr_used_)
     reg_summ["membrane"] = mem_rec
     ls_ = large_set_summary(s, len(idx), ab.refine_particles, log)
     if ls_ is not None:
@@ -3463,12 +4097,15 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
                 apix=round(apix, 4), box=b, res_start_a=round(res0, 1), start=start, seconds=round(seconds, 1), **report,
                 fsc_solvent=[round(float(x), 4) for x in fsc_sol.cpu()], map=project.rel(job.find("map.mrc")), **reg_summ,
                 **({"noise_start": noise_info} if noise_info else {}),
+                **({"newcomer_search": new_search} if new_search else {}),
                 **({"sharpened": sharp} if sharp else {}), **({"helical": hel_info} if hel is not None else {}),
                 **({"region_centre_a": [round(float(x), 2) for x in rf.c_xyz]} if rf is not None else {}), **e_summ)
-    if torch.is_tensor(sm) and str(s.mask).strip().lower() != "static":   # (a given mask: what a weak symmetry check
-        from .symalign import weak_moves                                   # here and in its parents moved it by, for
-        mask_moves.extend(weak_moves(summ))                                # a continuation with the same mask)
-        if mask_moves:
+    own_k = 0
+    if torch.is_tensor(sm) and str(s.mask).strip().lower() != "static":   # (a given mask: what the symmetry frame
+        from .symalign import frame_moves                                  # search here - weak or not - and its
+        own_k = len(mask_moves)                                            # parents moved it by, for a continuation
+        mask_moves.extend(frame_moves(summ))
+        if mask_moves:                                                     # with the same mask)
             summ["mask_transforms"] = mask_moves
     if not helical and start_sym == s.sym.upper():   # (the reference job's record, else the poses job's)
         _inherit_weak_frame(project, [x for x in (None if s.reference_map else rj,
@@ -3477,6 +4114,9 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     rs_ = rc.ref_shared_summary(box_a)
     if rs_:
         summ["ref_shared"] = rs_
+    if band:
+        summ[rc.BAND_KEY] = band
+    rc.start_band_note(summ, res_sol, band, log=log)     # (the crossing the job's pages show: solvent mask, corrected)
     solvent_mask_summary(summ, mask_rec)
     rc.close_summary(summ, eo, apix)
     rc.box_capped_summary(summ, *capped)
@@ -3495,21 +4135,25 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
             for key in ("centre_a", "world_centre_a"):
                 if fr_.get(key) is not None:
                     fr_[key] = np.round(np.asarray(fr_[key]) + shift, 3).tolist()
+            if summ.get("mask_transforms"):     # (the frame record - every map's header origin - holds the centring:
+                summ["mask_transforms"] = header_held(summ["mask_transforms"], own_k, shift)   # see header_held)
     if fr_:                 # a region's frame: every map written with the header origin that puts it on the consensus
         summ["frame"] = fr_
         log(f"[3d] maps in the region's frame (centre {fr_['centre_a']} A from the consensus box centre): header origin "
             f"set on {stamp(job, fr_)} files, so they open on the consensus map")
     if hel is None and rf is None:                  # (a helix or a region: their classes are not views of this map)
-        class_check(project, job, summ, "map.mrc", log=log)
+        class_check(project, job, summ, "map.mrc", log=log, refined=True)
     if getattr(ab.refine_particles, "last_anneal", None):    # (anneal_iters) what each search / kept iteration did
         summ["anneal"] = [dict(r) for r in ab.refine_particles.last_anneal]
     note_blanked(n_blank, summ)
     vl.attach(project, job, summ, log=log, resolution_a=res_sol, box_a=box_a, qj=qj, pj=pj, src=src, img=img,
               half=half_used, history=vh, fresh=qj is None or cylinder, own_half_start=own_,
               lock=dict(hel.lock_record) if hel is not None and hel.lock_record else None,
-              start=vl.start_info(project, None if s.reference_map else rj, src, s.reference_map,
-                                  ("own_half_maps" + ("_regularised" if regularised_halves(rj, ref_cls) else ""))
-                                  if own_ else (hstart or ("abinitio_same_particles" if from_particles else ""))),
+              start=dict(vl.start_info(project, None if s.reference_map else rj, src, s.reference_map,
+                                       ("own_half_maps" + ("_regularised" if regularised_halves(rj, ref_cls) else ""))
+                                       if own_ else (hstart or ("abinitio_same_particles" if from_particles else ""))),
+                         **({"common_start_a": round(float(res0), 1)} if resplit_ and not own_ and not cylinder
+                            else {})),
               shared=rc.half_start_record(start, res0, box_a, b)["shared"],
               # a cylinder start is about the map, not the halves: they align to their mean only in the joined
               # iterations (lock: a shared band like any shared start), so it is a note carried to the children
@@ -3576,14 +4220,19 @@ Z_STEPS_MIN = 3     # helical Refine3D warns when helical_z_percentage x the box
                     # operator k x rise, or a long rise in a short box)
 
 
-def z_steps_warning(z_percentage: float, box_a: float, rise_a: float) -> list[str]:
-    """[a warning] when the central z_percentage of a box_a box holds fewer than Z_STEPS_MIN rises, else []."""
+def z_steps_warning(z_percentage: float, box_a: float, rise_a: float, box_px: int = 0) -> list[str]:
+    """[a warning] when the central z_percentage of a box_a box holds fewer than Z_STEPS_MIN rises, else []. A larger
+    helical_z_percentage is advised only when one that holds them is accepted (below 1, and with box_px within
+    helical.z_percentage_max of that box): else the advice named a value the job then refused."""
     span = float(z_percentage) * float(box_a)
     if rise_a <= 0 or span >= Z_STEPS_MIN * rise_a:
         return []
+    from .helical import z_percentage_max
+    need = math.ceil(100 * Z_STEPS_MIN * rise_a / float(box_a)) / 100
+    larger = f"helical_z_percentage {need:.2f} or more, " if need <= (z_percentage_max(box_px) if box_px else 0.99) else ""
     return [f"the central {100 * z_percentage:.0f} % of the box ({span:.0f} A) holds {span / rise_a:.1f} rise steps "
-            f"of {rise_a:.2f} A (fewer than {Z_STEPS_MIN}): the screw is imposed from too short a piece - a larger "
-            f"helical_z_percentage, a longer box, or a finer (smaller k) operator"]
+            f"of {rise_a:.2f} A (fewer than {Z_STEPS_MIN}): the screw is imposed from too short a piece - {larger}"
+            f"a longer box, or a finer (smaller k) operator"]
 
 
 def _helical_start(project: Project, pj: Job, src, img, clf, s: Refine3DSettings, A, t, vol, halves0, have_poses: bool,
@@ -3607,7 +4256,7 @@ def _helical_start(project: Project, pj: Job, src, img, clf, s: Refine3DSettings
     if "rlnHelicalTubeID" in parts:
         key = np.stack([parts["celMovie"].to_numpy(np.int64)[img], parts["rlnHelicalTubeID"].to_numpy(np.int64)[img]], 1)
         fil = np.unique(key, axis=0, return_inverse=True)[1].reshape(-1)
-    pick = None if project is None or pj is None else project.ancestor(pj, ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "TemplateMatch", "FilamentPick",
+    pick = None if project is None or pj is None else project.ancestor(pj, ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "MergePicks", "TemplateMatch", "FilamentPick",
                                  "FilamentNet"))
     fw = float(pick.params.get("filament_width_a") or 0) if pick is not None else 0.0
     step_a = (float(pick.params.get("filament_step_a") or 0) or 0.5 * fw) if fw > 0 else 0.0   # (the picking's: a
@@ -3627,7 +4276,7 @@ def _helical_start(project: Project, pj: Job, src, img, clf, s: Refine3DSettings
                            rise_max_a=float(getattr(s, "helical_rise_max_a", 0) or 0),
                            twist_min_deg=float(getattr(s, "helical_twist_min_deg", 0) or 0),
                            twist_max_deg=float(getattr(s, "helical_twist_max_deg", 0) or 0))
-    zwarn = z_steps_warning(s.helical_z_percentage, box_a, s.helical_rise_a)
+    zwarn = z_steps_warning(s.helical_z_percentage, box_a, s.helical_rise_a, b)
     for w_ in zwarn:
         log(f"[helical] warning: {w_}")
     info = dict(outer_diameter_a=round(outer_d, 1), z_percentage=s.helical_z_percentage, sym=s.helical_sym,
@@ -3833,6 +4482,12 @@ def helical_origin(project: Project, qj: Job | None) -> Job | None:
     if j is None or j.id in seen:
         return None
     groups = [g for g in groups if g != "C1"]
+    from .jobrules import pose_round
+    if pose_round(j):
+        try:                            # a continuous refinement's round kept as a job (livebranch): its poses are
+            j = project.job(int(str(j.params["live_pose_round"]).split(":")[0]))   # that refinement's, not imported
+        except (KeyError, ValueError, LookupError):                               # ones - helical only when it was
+            return None
     if j.type == "ImportParticles":
         return None if groups else j
     if not _rise_given(j) and "helical" not in (project.summary_of(j) or {}):
@@ -4019,9 +4674,11 @@ def _helical_trials(project: Project, pj: Job, src, img, clf, s: Refine3DSetting
             res0 = sc.res_start_a or 20.0
             vol, _h, _ = rc.scale_start(clf, idx, A, t, vol, b, res0, "the reference", quiet, None, None, sign=False)
             core = engine_args(sc, src=src, img=img_t, log=quiet, limit_tilt=0.0)
-            maps, A, t, z, fscs, res, vols = ab.refine_particles(
-                clf, idx, A, t, [vol.to(clf.dev)], **core, res_start=res0, global_at=tuple(g_at),
-                global_res=sc.global_res_a, box=b, half=half_t, helical=hel, log=quiet)
+            # (each trial's halves start from one map: its own band, abinitio.leak_dip)
+            with maputil.shared_band_scope(clf.box_a, vl.align_limit_a(clf.box_a, res0, b)):
+                maps, A, t, z, fscs, res, vols = ab.refine_particles(
+                    clf, idx, A, t, [vol.to(clf.dev)], **core, res_start=res0, global_at=tuple(g_at),
+                    global_res=sc.global_res_a, box=b, half=half_t, helical=hel, log=quiet)
             eo = rc.engine_out()
             hs = _helical_summary(hel)
             h1, h2 = vols[0][0].real(), vols[0][1].real()

@@ -117,8 +117,11 @@ def sim(tmp_path_factory):
     truth = np.sort(uid[cls[best, np.arange(N)] == CLS - 1])    # the particles whose best copy is in class CLS
     from celeris import class3d
     from celeris import jobspec
+    ref = prj.new_job("ImportMap", {}, [], "start")             # (one start map: the classes share its frame, so
+    prj.set_status(ref, "finished", {})                         # their poses may be pooled - mapframe)
     c3 = prj.new_job("Class3D", jobspec.params_of(class3d.Class3DSettings()) | dict(particles=ex.id, n_classes=2,
-                                                                                   sym="C1"), [ex], "copies")
+                                                                                   sym="C1", reference=ref.id),
+                     [ex, ref], "copies")
     rows = dict(uid=np.r_[uid, uid], copy=np.r_[np.zeros(N), np.ones(N)].astype(np.int16), rot=np.r_[rr, rr],
                 tilt=np.r_[tt_, tt_], psi=np.r_[pp_, pp_], shift_x_a=np.r_[t[:, 0].numpy(), t[:, 0].numpy()],
                 shift_y_a=np.r_[t[:, 1].numpy(), t[:, 1].numpy()], half=np.r_[half, half], fit=np.r_[fit[0], fit[1]],

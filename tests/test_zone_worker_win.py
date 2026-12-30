@@ -199,6 +199,11 @@ def test_an_answer_waiting_while_the_reply_thread_is_paused_in_its_read_is_kept(
 
 
 def test_a_slow_answer_is_still_received(tmp_path):
+    """An answer 3.5 s late (more than one of _wait's 2 s steps) reaches its request, within the default time-out
+    (OP_TIMEOUT_S, as the dashboard's requests have): the time-out is no measure here. With 30 s the test failed in a
+    gate's GPU shard while the node stalled: the test took 313 s, and five other tests of that shard reported around
+    it (other workers, other files) took 310 - 390 s each."""
+    from celeris import modelzone_api as mza
     code = ("import json, sys, time\n"
             "sys.stdout.write('{\"atoms\": 1}\\n'); sys.stdout.flush()\n"
             "q = json.loads(sys.stdin.readline()); time.sleep(3.5)\n"
@@ -207,7 +212,7 @@ def test_a_slow_answer_is_still_received(tmp_path):
     p = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     try:
         w = _worker(p, tmp_path)
-        out = w.call(dict(op="numbers"), timeout=30)
+        out = w.call(dict(op="numbers"), timeout=mza.OP_TIMEOUT_S)
         assert out["ok"] and out["op"] == "numbers" and w._ended is None
     finally:
         p.kill()

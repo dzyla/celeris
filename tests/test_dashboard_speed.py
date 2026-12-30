@@ -157,11 +157,12 @@ def test_one_poll_for_every_task(tmp_path, served):
 
 
 # ---------------------------------------------------------------------------------------------- model editing
-class _SlowWorker:
-    """A model-editing worker answering one request at a time, each taking `s` seconds."""
+class _HeldWorker:
+    """A model-editing worker answering one request at a time, each only once `release` is set (60 s at most): a
+    request that waited for an edit is then told by its answer coming after the release, not by a time bound."""
 
-    def __init__(self, s):
-        self.s, self.lock, self.calls, self.log_path, self.info = s, threading.Lock(), [], "w.log", {"ok": True}
+    def __init__(self):
+        self.release, self.lock, self.calls, self.log_path, self.info = threading.Event(), threading.Lock(), [], "w.log", {"ok": True}
 
     def alive(self):
         return True
@@ -172,14 +173,14 @@ class _SlowWorker:
     def call(self, q, timeout=300):
         with self.lock:
             self.calls.append(q["op"])
-            time.sleep(self.s)
+            self.release.wait(60)
             return dict(ok=True, op=q["op"], n=len(self.calls))
 
 
 def test_model_edits_wait_in_their_own_pool(tmp_path, served, monkeypatch):
     p = _project(tmp_path / "p")
     from celeris import modelzone_api
-    w = _SlowWorker(3.0)           # (a request held by an edit takes 3 s or more: the 2 s bound below tells it)
+    w = _HeldWorker()              # (no edit ends before w.release: a request held by one would wait for it)
     monkeypatch.setattr(modelzone_api, "worker", lambda prj, job, start=True: w)
     app, url = served(p.root)
     out = {}
@@ -188,7 +189,7 @@ def test_model_edits_wait_in_their_own_pool(tmp_path, served, monkeypatch):
         with httpx.Client(base_url=url, timeout=60, headers={"x-celeris-tasks": "1"}) as c:
             t0 = time.perf_counter()
             r = c.post("/api/project/modelzone/op", json=dict(job=p.jobs()["name"].iloc[0], op=op))
-            out[i] = (r.status_code, time.perf_counter() - t0, r.json())
+            out[i] = (r.status_code, time.perf_counter() - t0, r.json(), w.release.is_set())
     # five edits at once (the page's numbers, the fix queue, a refine...): each answers within a second or so
     ths = [threading.Thread(target=edit, args=(i, op)) for i, op in enumerate(["refine", "stats", "stats", "queue", "undo"])]
     for t in ths:
@@ -198,14 +199,20 @@ def test_model_edits_wait_in_their_own_pool(tmp_path, served, monkeypatch):
     t0 = time.perf_counter()
     with webtasks.unscoped("test"):
         other = webtasks.tasks().start(("test", "other"), lambda: "free", "other")
-    assert other.future.result(5) == "free" and time.perf_counter() - t0 < 0.5
-    with httpx.Client(base_url=url, timeout=30, headers={"X-Celeris-Client": "test"}) as c:
-        t0 = time.perf_counter()
-        assert c.get("/api/project").status_code == 200
-        assert time.perf_counter() - t0 < 2.0       # (a request held by an edit takes 3 s or more; 1 s failed on a loaded runner)
+    # (measured, not timed: while every edit is held, a pool they filled would not run it at all; bounds of 0.5 s, 1-2 s
+    # and 2.5 s failed on loaded machines)
+    try:
+        assert other.future.result(20) == "free", time.perf_counter() - t0
+        with httpx.Client(base_url=url, timeout=30, headers={"X-Celeris-Client": "test"}) as c:
+            assert c.get("/api/project").status_code == 200
+    except BaseException:
+        w.release.set()
+        raise
     for t in ths:
-        t.join()
-    assert all(o[0] in (200, 202) and o[1] < 2.5 for o in out.values()), out
+        t.join(40)
+    # each edit answered (a task to poll) while the worker still held every one of them
+    w.release.set()
+    assert len(out) == 5 and all(o[0] in (200, 202) and not o[3] for o in out.values()), out
     with httpx.Client(base_url=url, timeout=60, headers={"X-Celeris-Client": "test"}) as c:
         for o in out.values():
             if o[0] == 202:
@@ -304,7 +311,7 @@ def test_job_list_is_one_answer_for_every_tab(tmp_path, monkeypatch):
     built = [0]
     orig = jobspec.key_of
     monkeypatch.setattr(jobspec, "key_of", lambda *a, **k: (built.__setitem__(0, built[0] + 1), orig(*a, **k))[1])
-    monkeypatch.setattr(webapp, "JOBS_SHARE_S", 30.0)
+    monkeypatch.setattr("celeris.webapp_routes.JOBS_SHARE_S", 30.0)
     c = TestClient(webapp.create(str(tmp_path / "web"), project_dir=p.root))
     H = {"x-celeris-project": p.root, "accept-encoding": "gzip"}
     first = c.get("/api/project", headers=H)

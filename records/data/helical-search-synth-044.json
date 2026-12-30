@@ -1,0 +1,6423 @@
+{
+ "benchmark": "helical-search-synth-044",
+ "code": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+ "arguments": {
+  "protocol": "Table S1 row 75, simulated arm: the second stage of the helical map search on simulated helices of five lattices (22 A / 60 deg C1 and C3, 16.5 A / -77.5 deg, 5.06 A / -101.2 deg, 8.8 A / 34.6 deg C2), both hands, with and without a continuous groove along the 1-start helix (0.4, 0.7), SNR inf / 1 / 0.3, seed 0",
+  "inputs": "<private>"
+ },
+ "source": "bundle TBC row 75, cluster job 96790 (one GPU of a node with RTX 2080 Ti / TITAN RTX cards), 658 s",
+ "summary": {
+  "n": 60,
+  "second_stage_ok": 59,
+  "first_stage_ok": 55,
+  "failures": [
+   {
+    "case": "8.8 of 34.6 C2",
+    "hand": 1,
+    "options": {
+     "hand": 1,
+     "groove": 0.7
+    },
+    "snr": 1.0,
+    "truth_rank": 2
+   }
+  ]
+ },
+ "runs": [
+  {
+   "case": "22 of 60",
+   "hand": 1,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 9.6,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 6.2,
+     "cv_cc": 0.9998,
+     "cv_z": 5.72,
+     "mock_cc": 0.976,
+     "mock_z": 6.2
+    },
+    "best_wrong_z": 4.45,
+    "n": 12,
+    "lattice_points": 2,
+    "gap_z": 1.75,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.158,
+     "sd": 0.1319,
+     "p95": 0.478,
+     "max": 0.4905,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.2396,
+     "sd": 0.1329,
+     "p95": 0.527,
+     "max": 0.539,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [],
+   "fourier_has_truth": false,
+   "seconds_model": 5.1,
+   "seconds_per_candidate": 0.114,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "22 of 60",
+   "hand": 1,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 7.4,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 8.54,
+     "cv_cc": 0.4231,
+     "cv_z": 8.9,
+     "mock_cc": 0.521,
+     "mock_z": 8.54
+    },
+    "best_wrong_z": 6.2,
+    "n": 19,
+    "lattice_points": 2,
+    "gap_z": 2.34,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0647,
+     "sd": 0.0534,
+     "p95": 0.1938,
+     "max": 0.2263,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0582,
+     "sd": 0.041,
+     "p95": 0.1464,
+     "max": 0.1503,
+     "n": 24
+    }
+   },
+   "identity": 0.267,
+   "fourier": [
+    {
+     "rise_a": 10.981,
+     "twist_deg": 150.01,
+     "ok": false
+    },
+    {
+     "rise_a": 10.981,
+     "twist_deg": -150.01,
+     "ok": false
+    },
+    {
+     "rise_a": 10.978,
+     "twist_deg": 29.97,
+     "ok": false
+    },
+    {
+     "rise_a": 10.978,
+     "twist_deg": -29.97,
+     "ok": false
+    },
+    {
+     "rise_a": 10.896,
+     "twist_deg": 166.74,
+     "ok": false
+    },
+    {
+     "rise_a": 10.896,
+     "twist_deg": -166.74,
+     "ok": false
+    },
+    {
+     "rise_a": 10.985,
+     "twist_deg": 33.56,
+     "ok": false
+    },
+    {
+     "rise_a": 10.985,
+     "twist_deg": -33.56,
+     "ok": false
+    },
+    {
+     "rise_a": 10.978,
+     "twist_deg": 165.02,
+     "ok": false
+    },
+    {
+     "rise_a": 10.978,
+     "twist_deg": -165.02,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 4.1,
+   "seconds_per_candidate": 0.082,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "22 of 60",
+   "hand": 1,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 7.2,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 10.67,
+     "cv_cc": 0.1896,
+     "cv_z": 12.0,
+     "mock_cc": 0.3022,
+     "mock_z": 10.67
+    },
+    "best_wrong_z": 7.77,
+    "n": 17,
+    "lattice_points": 2,
+    "gap_z": 2.9,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0312,
+     "sd": 0.0254,
+     "p95": 0.0697,
+     "max": 0.1212,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0216,
+     "sd": 0.014,
+     "p95": 0.0514,
+     "max": 0.055,
+     "n": 24
+    }
+   },
+   "identity": 0.0965,
+   "fourier": [
+    {
+     "rise_a": 10.962,
+     "twist_deg": 30.6,
+     "ok": false
+    },
+    {
+     "rise_a": 10.962,
+     "twist_deg": -30.6,
+     "ok": false
+    },
+    {
+     "rise_a": 10.0,
+     "twist_deg": 5.7,
+     "ok": false
+    },
+    {
+     "rise_a": 10.0,
+     "twist_deg": -5.7,
+     "ok": false
+    },
+    {
+     "rise_a": 10.105,
+     "twist_deg": 5.76,
+     "ok": false
+    },
+    {
+     "rise_a": 10.105,
+     "twist_deg": -5.76,
+     "ok": false
+    },
+    {
+     "rise_a": 10.264,
+     "twist_deg": 5.85,
+     "ok": false
+    },
+    {
+     "rise_a": 10.264,
+     "twist_deg": -5.85,
+     "ok": false
+    },
+    {
+     "rise_a": 10.065,
+     "twist_deg": 14.29,
+     "ok": false
+    },
+    {
+     "rise_a": 10.065,
+     "twist_deg": -14.29,
+     "ok": false
+    },
+    {
+     "rise_a": 10.102,
+     "twist_deg": 28.2,
+     "ok": false
+    },
+    {
+     "rise_a": 10.102,
+     "twist_deg": -28.2,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 3.6,
+   "seconds_per_candidate": 0.085,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "22 of 60",
+   "hand": -1,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 4.8,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": -60.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": -60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 6.92,
+     "cv_cc": 0.9998,
+     "cv_z": 7.27,
+     "mock_cc": 0.976,
+     "mock_z": 6.92
+    },
+    "best_wrong_z": 4.96,
+    "n": 12,
+    "lattice_points": 2,
+    "gap_z": 1.96,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.1571,
+     "sd": 0.1184,
+     "p95": 0.4559,
+     "max": 0.4938,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.2289,
+     "sd": 0.1061,
+     "p95": 0.375,
+     "max": 0.5151,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [],
+   "fourier_has_truth": false,
+   "seconds_model": 1.9,
+   "seconds_per_candidate": 0.051,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "22 of 60",
+   "hand": -1,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 7.9,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": -60.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": -60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 8.76,
+     "cv_cc": 0.4226,
+     "cv_z": 10.97,
+     "mock_cc": 0.5223,
+     "mock_z": 8.76
+    },
+    "best_wrong_z": 6.33,
+    "n": 18,
+    "lattice_points": 2,
+    "gap_z": 2.43,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0711,
+     "sd": 0.0515,
+     "p95": 0.1836,
+     "max": 0.2219,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0651,
+     "sd": 0.0326,
+     "p95": 0.11,
+     "max": 0.137,
+     "n": 24
+    }
+   },
+   "identity": 0.2676,
+   "fourier": [
+    {
+     "rise_a": 10.973,
+     "twist_deg": 29.97,
+     "ok": false
+    },
+    {
+     "rise_a": 10.973,
+     "twist_deg": -29.97,
+     "ok": false
+    },
+    {
+     "rise_a": 10.976,
+     "twist_deg": 150.0,
+     "ok": false
+    },
+    {
+     "rise_a": 10.976,
+     "twist_deg": -150.0,
+     "ok": false
+    },
+    {
+     "rise_a": 10.931,
+     "twist_deg": 166.53,
+     "ok": false
+    },
+    {
+     "rise_a": 10.931,
+     "twist_deg": -166.53,
+     "ok": false
+    },
+    {
+     "rise_a": 10.972,
+     "twist_deg": 165.03,
+     "ok": false
+    },
+    {
+     "rise_a": 10.972,
+     "twist_deg": -165.03,
+     "ok": false
+    },
+    {
+     "rise_a": 10.983,
+     "twist_deg": 33.72,
+     "ok": false
+    },
+    {
+     "rise_a": 10.983,
+     "twist_deg": -33.72,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 4.8,
+   "seconds_per_candidate": 0.081,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "22 of 60",
+   "hand": -1,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 15.7,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": -60.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": -60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 15.03,
+     "cv_cc": 0.1877,
+     "cv_z": 14.97,
+     "mock_cc": 0.3033,
+     "mock_z": 15.03
+    },
+    "best_wrong_z": 10.79,
+    "n": 21,
+    "lattice_points": 2,
+    "gap_z": 4.24,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0268,
+     "sd": 0.0184,
+     "p95": 0.0517,
+     "max": 0.0649,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0245,
+     "sd": 0.0109,
+     "p95": 0.0423,
+     "max": 0.0438,
+     "n": 24
+    }
+   },
+   "identity": 0.0969,
+   "fourier": [
+    {
+     "rise_a": 10.983,
+     "twist_deg": 164.98,
+     "ok": false
+    },
+    {
+     "rise_a": 10.983,
+     "twist_deg": -164.98,
+     "ok": false
+    },
+    {
+     "rise_a": 10.984,
+     "twist_deg": 150.07,
+     "ok": false
+    },
+    {
+     "rise_a": 10.984,
+     "twist_deg": -150.07,
+     "ok": false
+    },
+    {
+     "rise_a": 10.983,
+     "twist_deg": 15.02,
+     "ok": false
+    },
+    {
+     "rise_a": 10.983,
+     "twist_deg": -15.02,
+     "ok": false
+    },
+    {
+     "rise_a": 10.983,
+     "twist_deg": 109.99,
+     "ok": false
+    },
+    {
+     "rise_a": 10.983,
+     "twist_deg": -109.99,
+     "ok": false
+    },
+    {
+     "rise_a": 10.978,
+     "twist_deg": 130.0,
+     "ok": false
+    },
+    {
+     "rise_a": 10.978,
+     "twist_deg": -130.0,
+     "ok": false
+    },
+    {
+     "rise_a": 10.985,
+     "twist_deg": 15.99,
+     "ok": false
+    },
+    {
+     "rise_a": 10.985,
+     "twist_deg": -15.99,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 10.5,
+   "seconds_per_candidate": 0.167,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "22 of 60",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 7.3,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 15.44,
+     "cv_cc": 0.9999,
+     "cv_z": 5.54,
+     "mock_cc": 0.9239,
+     "mock_z": 15.44
+    },
+    "best_wrong_z": 13.79,
+    "n": 11,
+    "lattice_points": 2,
+    "gap_z": 1.65,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0977,
+     "sd": 0.0535,
+     "p95": 0.2016,
+     "max": 0.2249,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.2064,
+     "sd": 0.1433,
+     "p95": 0.4864,
+     "max": 0.5223,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [],
+   "fourier_has_truth": false,
+   "seconds_model": 4.2,
+   "seconds_per_candidate": 0.115,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "22 of 60",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 12.4,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 4.99,
+     "cv_cc": 0.6374,
+     "cv_z": 4.29,
+     "mock_cc": 0.6341,
+     "mock_z": 4.99
+    },
+    "best_wrong_z": 4.57,
+    "n": 11,
+    "lattice_points": 2,
+    "gap_z": 0.42,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0867,
+     "sd": 0.1096,
+     "p95": 0.23,
+     "max": 0.5436,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1183,
+     "sd": 0.1211,
+     "p95": 0.3774,
+     "max": 0.4984,
+     "n": 24
+    }
+   },
+   "identity": 0.4794,
+   "fourier": [
+    {
+     "rise_a": 10.962,
+     "twist_deg": 29.94,
+     "ok": false
+    },
+    {
+     "rise_a": 10.962,
+     "twist_deg": -29.94,
+     "ok": false
+    },
+    {
+     "rise_a": 10.132,
+     "twist_deg": 27.68,
+     "ok": false
+    },
+    {
+     "rise_a": 10.132,
+     "twist_deg": -27.68,
+     "ok": false
+    },
+    {
+     "rise_a": 11.955,
+     "twist_deg": 32.65,
+     "ok": false
+    },
+    {
+     "rise_a": 11.955,
+     "twist_deg": -32.65,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 7.6,
+   "seconds_per_candidate": 0.198,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "22 of 60",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 12.1,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 7.49,
+     "cv_cc": 0.3667,
+     "cv_z": 4.2,
+     "mock_cc": 0.4339,
+     "mock_z": 7.49
+    },
+    "best_wrong_z": 6.79,
+    "n": 13,
+    "lattice_points": 2,
+    "gap_z": 0.7,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0482,
+     "sd": 0.0515,
+     "p95": 0.1591,
+     "max": 0.2053,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0601,
+     "sd": 0.073,
+     "p95": 0.2297,
+     "max": 0.277,
+     "n": 24
+    }
+   },
+   "identity": 0.213,
+   "fourier": [
+    {
+     "rise_a": 10.268,
+     "twist_deg": 28.1,
+     "ok": false
+    },
+    {
+     "rise_a": 10.268,
+     "twist_deg": -28.1,
+     "ok": false
+    },
+    {
+     "rise_a": 10.157,
+     "twist_deg": 27.8,
+     "ok": false
+    },
+    {
+     "rise_a": 10.157,
+     "twist_deg": -27.8,
+     "ok": false
+    },
+    {
+     "rise_a": 10.518,
+     "twist_deg": 28.79,
+     "ok": false
+    },
+    {
+     "rise_a": 10.518,
+     "twist_deg": -28.79,
+     "ok": false
+    },
+    {
+     "rise_a": 10.405,
+     "twist_deg": 28.48,
+     "ok": false
+    },
+    {
+     "rise_a": 10.405,
+     "twist_deg": -28.48,
+     "ok": false
+    },
+    {
+     "rise_a": 10.645,
+     "twist_deg": 29.14,
+     "ok": false
+    },
+    {
+     "rise_a": 10.645,
+     "twist_deg": -29.14,
+     "ok": false
+    },
+    {
+     "rise_a": 10.036,
+     "twist_deg": 27.47,
+     "ok": false
+    },
+    {
+     "rise_a": 10.036,
+     "twist_deg": -27.47,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 7.1,
+   "seconds_per_candidate": 0.168,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "22 of 60",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 9.6,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 4.82,
+     "cv_cc": 0.9999,
+     "cv_z": 3.66,
+     "mock_cc": 0.894,
+     "mock_z": 4.82
+    },
+    "best_wrong_z": 4.75,
+    "n": 15,
+    "lattice_points": 2,
+    "gap_z": 0.07,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.1058,
+     "sd": 0.1637,
+     "p95": 0.2039,
+     "max": 0.8412,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.2362,
+     "sd": 0.2086,
+     "p95": 0.5699,
+     "max": 0.8511,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 10.98,
+     "twist_deg": 30.05,
+     "ok": false
+    },
+    {
+     "rise_a": 10.98,
+     "twist_deg": -30.05,
+     "ok": false
+    },
+    {
+     "rise_a": 13.178,
+     "twist_deg": 36.05,
+     "ok": false
+    },
+    {
+     "rise_a": 13.178,
+     "twist_deg": -36.05,
+     "ok": false
+    },
+    {
+     "rise_a": 10.979,
+     "twist_deg": 149.97,
+     "ok": false
+    },
+    {
+     "rise_a": 10.979,
+     "twist_deg": -149.97,
+     "ok": false
+    },
+    {
+     "rise_a": 10.135,
+     "twist_deg": 83.08,
+     "ok": false
+    },
+    {
+     "rise_a": 10.135,
+     "twist_deg": -83.08,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 7.1,
+   "seconds_per_candidate": 0.133,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "22 of 60",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 5.2,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 17.73,
+     "cv_cc": 0.654,
+     "cv_z": 7.27,
+     "mock_cc": 0.6683,
+     "mock_z": 17.73
+    },
+    "best_wrong_z": 16.95,
+    "n": 14,
+    "lattice_points": 2,
+    "gap_z": 0.78,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0513,
+     "sd": 0.0348,
+     "p95": 0.1141,
+     "max": 0.118,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0934,
+     "sd": 0.0771,
+     "p95": 0.2272,
+     "max": 0.2488,
+     "n": 24
+    }
+   },
+   "identity": 0.4979,
+   "fourier": [
+    {
+     "rise_a": 10.136,
+     "twist_deg": 55.34,
+     "ok": false
+    },
+    {
+     "rise_a": 10.136,
+     "twist_deg": -55.34,
+     "ok": false
+    },
+    {
+     "rise_a": 11.957,
+     "twist_deg": 130.9,
+     "ok": false
+    },
+    {
+     "rise_a": 11.957,
+     "twist_deg": -130.9,
+     "ok": false
+    },
+    {
+     "rise_a": 10.222,
+     "twist_deg": 27.98,
+     "ok": false
+    },
+    {
+     "rise_a": 10.222,
+     "twist_deg": -27.98,
+     "ok": false
+    },
+    {
+     "rise_a": 10.631,
+     "twist_deg": 29.1,
+     "ok": false
+    },
+    {
+     "rise_a": 10.631,
+     "twist_deg": -29.1,
+     "ok": false
+    },
+    {
+     "rise_a": 10.379,
+     "twist_deg": 28.41,
+     "ok": false
+    },
+    {
+     "rise_a": 10.379,
+     "twist_deg": -28.41,
+     "ok": false
+    },
+    {
+     "rise_a": 10.104,
+     "twist_deg": 27.66,
+     "ok": false
+    },
+    {
+     "rise_a": 10.104,
+     "twist_deg": -27.66,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 2.4,
+   "seconds_per_candidate": 0.049,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "22 of 60",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 6.0,
+   "first": {
+    "rise_a": 11.0,
+    "twist_deg": 29.9785,
+    "ok": false,
+    "k": 0,
+    "truth_family": null
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 7.87,
+     "cv_cc": 0.3835,
+     "cv_z": 4.01,
+     "mock_cc": 0.4631,
+     "mock_z": 7.87
+    },
+    "best_wrong_z": 7.61,
+    "n": 12,
+    "lattice_points": 2,
+    "gap_z": 0.26,
+    "cv_z_ok": false,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0467,
+     "sd": 0.0529,
+     "p95": 0.18,
+     "max": 0.2035,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.062,
+     "sd": 0.0801,
+     "p95": 0.2271,
+     "max": 0.3428,
+     "n": 24
+    }
+   },
+   "identity": 0.2251,
+   "fourier": [
+    {
+     "rise_a": 10.121,
+     "twist_deg": 27.7,
+     "ok": false
+    },
+    {
+     "rise_a": 10.121,
+     "twist_deg": -27.7,
+     "ok": false
+    },
+    {
+     "rise_a": 10.493,
+     "twist_deg": 28.72,
+     "ok": false
+    },
+    {
+     "rise_a": 10.493,
+     "twist_deg": -28.72,
+     "ok": false
+    },
+    {
+     "rise_a": 10.367,
+     "twist_deg": 28.38,
+     "ok": false
+    },
+    {
+     "rise_a": 10.367,
+     "twist_deg": -28.38,
+     "ok": false
+    },
+    {
+     "rise_a": 10.62,
+     "twist_deg": 29.07,
+     "ok": false
+    },
+    {
+     "rise_a": 10.62,
+     "twist_deg": -29.07,
+     "ok": false
+    },
+    {
+     "rise_a": 10.0,
+     "twist_deg": 27.37,
+     "ok": false
+    },
+    {
+     "rise_a": 10.0,
+     "twist_deg": -27.37,
+     "ok": false
+    },
+    {
+     "rise_a": 10.244,
+     "twist_deg": 28.04,
+     "ok": false
+    },
+    {
+     "rise_a": 10.244,
+     "twist_deg": -28.04,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 2.8,
+   "seconds_per_candidate": 0.058,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "22 of 60 C3",
+   "hand": 1,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 6.8,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 6.24,
+     "cv_cc": 1.0,
+     "cv_z": 4.22,
+     "mock_cc": 0.5503,
+     "mock_z": 6.24
+    },
+    "best_wrong_z": 3.99,
+    "n": 16,
+    "lattice_points": 6,
+    "gap_z": 2.25,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.1131,
+     "sd": 0.0701,
+     "p95": 0.2184,
+     "max": 0.2255,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.268,
+     "sd": 0.1736,
+     "p95": 0.5175,
+     "max": 0.6379,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 10.985,
+     "twist_deg": 90.05,
+     "ok": false
+    },
+    {
+     "rise_a": 10.985,
+     "twist_deg": -90.05,
+     "ok": false
+    },
+    {
+     "rise_a": 10.984,
+     "twist_deg": 135.0,
+     "ok": false
+    },
+    {
+     "rise_a": 10.984,
+     "twist_deg": -135.0,
+     "ok": false
+    },
+    {
+     "rise_a": 10.984,
+     "twist_deg": 45.01,
+     "ok": false
+    },
+    {
+     "rise_a": 10.984,
+     "twist_deg": -45.01,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 4.1,
+   "seconds_per_candidate": 0.082,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "22 of 60 C3",
+   "hand": 1,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 7.1,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 8.28,
+     "cv_cc": 0.6268,
+     "cv_z": 5.24,
+     "mock_cc": 0.3961,
+     "mock_z": 8.28
+    },
+    "best_wrong_z": 5.35,
+    "n": 16,
+    "lattice_points": 6,
+    "gap_z": 2.93,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0682,
+     "sd": 0.0396,
+     "p95": 0.1231,
+     "max": 0.1536,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1352,
+     "sd": 0.0938,
+     "p95": 0.3042,
+     "max": 0.3226,
+     "n": 24
+    }
+   },
+   "identity": 0.4747,
+   "fourier": [
+    {
+     "rise_a": 10.972,
+     "twist_deg": 135.31,
+     "ok": false
+    },
+    {
+     "rise_a": 10.972,
+     "twist_deg": -135.31,
+     "ok": false
+    },
+    {
+     "rise_a": 10.961,
+     "twist_deg": 44.38,
+     "ok": false
+    },
+    {
+     "rise_a": 10.961,
+     "twist_deg": -44.38,
+     "ok": false
+    },
+    {
+     "rise_a": 11.033,
+     "twist_deg": 46.58,
+     "ok": false
+    },
+    {
+     "rise_a": 11.033,
+     "twist_deg": -46.58,
+     "ok": false
+    },
+    {
+     "rise_a": 10.929,
+     "twist_deg": 136.89,
+     "ok": false
+    },
+    {
+     "rise_a": 10.929,
+     "twist_deg": -136.89,
+     "ok": false
+    },
+    {
+     "rise_a": 10.936,
+     "twist_deg": 136.71,
+     "ok": false
+    },
+    {
+     "rise_a": 10.936,
+     "twist_deg": -136.71,
+     "ok": false
+    },
+    {
+     "rise_a": 11.081,
+     "twist_deg": 132.97,
+     "ok": false
+    },
+    {
+     "rise_a": 11.081,
+     "twist_deg": -132.97,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 3.9,
+   "seconds_per_candidate": 0.067,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "22 of 60 C3",
+   "hand": 1,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 6.1,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 12.39,
+     "cv_cc": 0.1834,
+     "cv_z": 9.6,
+     "mock_cc": 0.1722,
+     "mock_z": 12.39
+    },
+    "best_wrong_z": 8.34,
+    "n": 12,
+    "lattice_points": 6,
+    "gap_z": 4.05,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0223,
+     "sd": 0.0121,
+     "p95": 0.0432,
+     "max": 0.0465,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.026,
+     "sd": 0.0164,
+     "p95": 0.0507,
+     "max": 0.0656,
+     "n": 24
+    }
+   },
+   "identity": 0.0974,
+   "fourier": [
+    {
+     "rise_a": 10.971,
+     "twist_deg": 90.06,
+     "ok": false
+    },
+    {
+     "rise_a": 10.971,
+     "twist_deg": -90.06,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 3.1,
+   "seconds_per_candidate": 0.075,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "22 of 60 C3",
+   "hand": -1,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 5.4,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 6.49,
+     "cv_cc": 1.0,
+     "cv_z": 4.35,
+     "mock_cc": 0.5503,
+     "mock_z": 6.49
+    },
+    "best_wrong_z": 4.15,
+    "n": 16,
+    "lattice_points": 6,
+    "gap_z": 2.34,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.1128,
+     "sd": 0.0674,
+     "p95": 0.2164,
+     "max": 0.2179,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.2645,
+     "sd": 0.169,
+     "p95": 0.5154,
+     "max": 0.6379,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 10.985,
+     "twist_deg": 90.06,
+     "ok": false
+    },
+    {
+     "rise_a": 10.985,
+     "twist_deg": -90.06,
+     "ok": false
+    },
+    {
+     "rise_a": 10.984,
+     "twist_deg": 135.0,
+     "ok": false
+    },
+    {
+     "rise_a": 10.984,
+     "twist_deg": -135.0,
+     "ok": false
+    },
+    {
+     "rise_a": 10.983,
+     "twist_deg": 45.0,
+     "ok": false
+    },
+    {
+     "rise_a": 10.983,
+     "twist_deg": -45.0,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 2.8,
+   "seconds_per_candidate": 0.061,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "22 of 60 C3",
+   "hand": -1,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 13.1,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": -60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 8.96,
+     "cv_cc": 0.6301,
+     "cv_z": 6.17,
+     "mock_cc": 0.3905,
+     "mock_z": 8.96
+    },
+    "best_wrong_z": 5.93,
+    "n": 18,
+    "lattice_points": 6,
+    "gap_z": 3.03,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0633,
+     "sd": 0.0365,
+     "p95": 0.1197,
+     "max": 0.1216,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1218,
+     "sd": 0.0824,
+     "p95": 0.2615,
+     "max": 0.3234,
+     "n": 24
+    }
+   },
+   "identity": 0.4734,
+   "fourier": [
+    {
+     "rise_a": 10.97,
+     "twist_deg": 135.3,
+     "ok": false
+    },
+    {
+     "rise_a": 10.97,
+     "twist_deg": -135.3,
+     "ok": false
+    },
+    {
+     "rise_a": 11.014,
+     "twist_deg": 46.57,
+     "ok": false
+    },
+    {
+     "rise_a": 11.014,
+     "twist_deg": -46.57,
+     "ok": false
+    },
+    {
+     "rise_a": 11.057,
+     "twist_deg": 125.44,
+     "ok": false
+    },
+    {
+     "rise_a": 11.057,
+     "twist_deg": -125.44,
+     "ok": false
+    },
+    {
+     "rise_a": 10.935,
+     "twist_deg": 136.71,
+     "ok": false
+    },
+    {
+     "rise_a": 10.935,
+     "twist_deg": -136.71,
+     "ok": false
+    },
+    {
+     "rise_a": 10.928,
+     "twist_deg": 136.89,
+     "ok": false
+    },
+    {
+     "rise_a": 10.928,
+     "twist_deg": -136.89,
+     "ok": false
+    },
+    {
+     "rise_a": 11.079,
+     "twist_deg": 132.98,
+     "ok": false
+    },
+    {
+     "rise_a": 11.079,
+     "twist_deg": -132.98,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 10.3,
+   "seconds_per_candidate": 0.204,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "22 of 60 C3",
+   "hand": -1,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 13.4,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 9.83,
+     "cv_cc": 0.1835,
+     "cv_z": 10.01,
+     "mock_cc": 0.1655,
+     "mock_z": 9.83
+    },
+    "best_wrong_z": 7.04,
+    "n": 12,
+    "lattice_points": 6,
+    "gap_z": 2.79,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0211,
+     "sd": 0.0147,
+     "p95": 0.0465,
+     "max": 0.0493,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0254,
+     "sd": 0.0158,
+     "p95": 0.0486,
+     "max": 0.0663,
+     "n": 24
+    }
+   },
+   "identity": 0.0966,
+   "fourier": [
+    {
+     "rise_a": 10.966,
+     "twist_deg": 89.8,
+     "ok": false
+    },
+    {
+     "rise_a": 10.966,
+     "twist_deg": -89.8,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 8.2,
+   "seconds_per_candidate": 0.233,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "22 of 60 C3",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 12.5,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 3.91,
+     "cv_cc": 0.9999,
+     "cv_z": 2.79,
+     "mock_cc": 0.4791,
+     "mock_z": 3.91
+    },
+    "best_wrong_z": 3.22,
+    "n": 17,
+    "lattice_points": 6,
+    "gap_z": 0.69,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0996,
+     "sd": 0.097,
+     "p95": 0.3404,
+     "max": 0.3615,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.2682,
+     "sd": 0.2619,
+     "p95": 0.7409,
+     "max": 0.7832,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 10.986,
+     "twist_deg": 90.23,
+     "ok": false
+    },
+    {
+     "rise_a": 10.986,
+     "twist_deg": -90.23,
+     "ok": false
+    },
+    {
+     "rise_a": 10.982,
+     "twist_deg": 45.06,
+     "ok": false
+    },
+    {
+     "rise_a": 10.982,
+     "twist_deg": -45.06,
+     "ok": false
+    },
+    {
+     "rise_a": 10.982,
+     "twist_deg": 134.95,
+     "ok": false
+    },
+    {
+     "rise_a": 10.982,
+     "twist_deg": -134.95,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 8.7,
+   "seconds_per_candidate": 0.2,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "22 of 60 C3",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 12.0,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 180.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 6.44,
+     "cv_cc": 0.6049,
+     "cv_z": 3.63,
+     "mock_cc": 0.3134,
+     "mock_z": 6.44
+    },
+    "best_wrong_z": 4.66,
+    "n": 14,
+    "lattice_points": 4,
+    "gap_z": 1.78,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0507,
+     "sd": 0.0408,
+     "p95": 0.1174,
+     "max": 0.1734,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1142,
+     "sd": 0.1352,
+     "p95": 0.416,
+     "max": 0.4323,
+     "n": 24
+    }
+   },
+   "identity": 0.4444,
+   "fourier": [
+    {
+     "rise_a": 10.971,
+     "twist_deg": 135.31,
+     "ok": false
+    },
+    {
+     "rise_a": 10.971,
+     "twist_deg": -135.31,
+     "ok": false
+    },
+    {
+     "rise_a": 14.595,
+     "twist_deg": 0.0,
+     "ok": false
+    },
+    {
+     "rise_a": 14.595,
+     "twist_deg": 0.0,
+     "ok": false
+    },
+    {
+     "rise_a": 10.943,
+     "twist_deg": 136.7,
+     "ok": false
+    },
+    {
+     "rise_a": 10.943,
+     "twist_deg": -136.7,
+     "ok": false
+    },
+    {
+     "rise_a": 10.937,
+     "twist_deg": 136.89,
+     "ok": false
+    },
+    {
+     "rise_a": 10.937,
+     "twist_deg": -136.89,
+     "ok": false
+    },
+    {
+     "rise_a": 11.019,
+     "twist_deg": 132.92,
+     "ok": false
+    },
+    {
+     "rise_a": 11.019,
+     "twist_deg": -132.92,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 8.1,
+   "seconds_per_candidate": 0.183,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "22 of 60 C3",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 12.6,
+   "first": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 7.04,
+     "cv_cc": 0.333,
+     "cv_z": 3.91,
+     "mock_cc": 0.2132,
+     "mock_z": 7.04
+    },
+    "best_wrong_z": 5.73,
+    "n": 16,
+    "lattice_points": 4,
+    "gap_z": 1.31,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0301,
+     "sd": 0.026,
+     "p95": 0.0787,
+     "max": 0.0931,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.058,
+     "sd": 0.0703,
+     "p95": 0.2096,
+     "max": 0.2214,
+     "n": 24
+    }
+   },
+   "identity": 0.1901,
+   "fourier": [
+    {
+     "rise_a": 10.974,
+     "twist_deg": 135.04,
+     "ok": false
+    },
+    {
+     "rise_a": 10.974,
+     "twist_deg": -135.04,
+     "ok": false
+    },
+    {
+     "rise_a": 10.959,
+     "twist_deg": 179.23,
+     "ok": false
+    },
+    {
+     "rise_a": 10.959,
+     "twist_deg": -179.23,
+     "ok": false
+    },
+    {
+     "rise_a": 10.973,
+     "twist_deg": 126.02,
+     "ok": false
+    },
+    {
+     "rise_a": 10.973,
+     "twist_deg": -126.02,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 8.7,
+   "seconds_per_candidate": 0.208,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "22 of 60 C3",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 6.5,
+   "first": {
+    "rise_a": 11.0,
+    "twist_deg": -90.0,
+    "ok": false,
+    "k": 0,
+    "truth_family": 3
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 4.86,
+     "cv_cc": 0.9999,
+     "cv_z": 2.87,
+     "mock_cc": 0.4302,
+     "mock_z": 4.86
+    },
+    "best_wrong_z": 3.46,
+    "n": 17,
+    "lattice_points": 3,
+    "gap_z": 1.4,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0601,
+     "sd": 0.0761,
+     "p95": 0.1744,
+     "max": 0.3616,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.2038,
+     "sd": 0.277,
+     "p95": 0.8527,
+     "max": 0.8785,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 10.99,
+     "twist_deg": 90.19,
+     "ok": false
+    },
+    {
+     "rise_a": 10.99,
+     "twist_deg": -90.19,
+     "ok": false
+    },
+    {
+     "rise_a": 10.986,
+     "twist_deg": 45.02,
+     "ok": false
+    },
+    {
+     "rise_a": 10.986,
+     "twist_deg": -45.02,
+     "ok": false
+    },
+    {
+     "rise_a": 10.986,
+     "twist_deg": 134.98,
+     "ok": false
+    },
+    {
+     "rise_a": 10.986,
+     "twist_deg": -134.98,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 3.5,
+   "seconds_per_candidate": 0.069,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "22 of 60 C3",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 7.0,
+   "first": {
+    "rise_a": 11.0,
+    "twist_deg": -90.0,
+    "ok": false,
+    "k": 0,
+    "truth_family": null
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 5.44,
+     "cv_cc": 0.6108,
+     "cv_z": 2.93,
+     "mock_cc": 0.3126,
+     "mock_z": 5.44
+    },
+    "best_wrong_z": 4.42,
+    "n": 17,
+    "lattice_points": 3,
+    "gap_z": 1.02,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0456,
+     "sd": 0.0491,
+     "p95": 0.154,
+     "max": 0.1787,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1147,
+     "sd": 0.1692,
+     "p95": 0.4927,
+     "max": 0.5124,
+     "n": 24
+    }
+   },
+   "identity": 0.4498,
+   "fourier": [
+    {
+     "rise_a": 10.978,
+     "twist_deg": 135.06,
+     "ok": false
+    },
+    {
+     "rise_a": 10.978,
+     "twist_deg": -135.06,
+     "ok": false
+    },
+    {
+     "rise_a": 10.966,
+     "twist_deg": 179.74,
+     "ok": false
+    },
+    {
+     "rise_a": 10.966,
+     "twist_deg": -179.74,
+     "ok": false
+    },
+    {
+     "rise_a": 10.974,
+     "twist_deg": 44.95,
+     "ok": false
+    },
+    {
+     "rise_a": 10.974,
+     "twist_deg": -44.95,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 3.9,
+   "seconds_per_candidate": 0.069,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "22 of 60 C3",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 6.3,
+   "first": {
+    "rise_a": 11.0,
+    "twist_deg": 30.0,
+    "ok": false,
+    "k": 0,
+    "truth_family": null
+   },
+   "second": {
+    "rise_a": 22.0,
+    "twist_deg": 60.0,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 5.91,
+     "cv_cc": 0.3381,
+     "cv_z": 2.93,
+     "mock_cc": 0.2012,
+     "mock_z": 5.91
+    },
+    "best_wrong_z": 5.05,
+    "n": 22,
+    "lattice_points": 3,
+    "gap_z": 0.86,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0279,
+     "sd": 0.0293,
+     "p95": 0.0912,
+     "max": 0.0968,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0611,
+     "sd": 0.0944,
+     "p95": 0.2572,
+     "max": 0.276,
+     "n": 24
+    }
+   },
+   "identity": 0.1926,
+   "fourier": [
+    {
+     "rise_a": 10.97,
+     "twist_deg": 134.99,
+     "ok": false
+    },
+    {
+     "rise_a": 10.97,
+     "twist_deg": -134.99,
+     "ok": false
+    },
+    {
+     "rise_a": 10.991,
+     "twist_deg": 150.09,
+     "ok": false
+    },
+    {
+     "rise_a": 10.991,
+     "twist_deg": -150.09,
+     "ok": false
+    },
+    {
+     "rise_a": 10.972,
+     "twist_deg": 29.98,
+     "ok": false
+    },
+    {
+     "rise_a": 10.972,
+     "twist_deg": -29.98,
+     "ok": false
+    },
+    {
+     "rise_a": 10.97,
+     "twist_deg": 162.01,
+     "ok": false
+    },
+    {
+     "rise_a": 10.97,
+     "twist_deg": -162.01,
+     "ok": false
+    },
+    {
+     "rise_a": 10.962,
+     "twist_deg": 54.01,
+     "ok": false
+    },
+    {
+     "rise_a": 10.962,
+     "twist_deg": -54.01,
+     "ok": false
+    },
+    {
+     "rise_a": 10.958,
+     "twist_deg": 17.96,
+     "ok": false
+    },
+    {
+     "rise_a": 10.958,
+     "twist_deg": -17.96,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 3.4,
+   "seconds_per_candidate": 0.065,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "16.5 / -77.5",
+   "hand": 1,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 4.9,
+   "first": {
+    "rise_a": 16.5,
+    "twist_deg": -77.4992,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 16.5,
+    "twist_deg": -77.49919128417969,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 10.77,
+     "cv_cc": 0.9999,
+     "cv_z": 6.51,
+     "mock_cc": 0.9023,
+     "mock_z": 10.77
+    },
+    "best_wrong_z": 7.73,
+    "n": 12,
+    "lattice_points": 3,
+    "gap_z": 3.04,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.1088,
+     "sd": 0.0737,
+     "p95": 0.2236,
+     "max": 0.38,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.207,
+     "sd": 0.1218,
+     "p95": 0.4448,
+     "max": 0.4855,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [],
+   "fourier_has_truth": false,
+   "seconds_model": 2.6,
+   "seconds_per_candidate": 0.064,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "16.5 / -77.5",
+   "hand": 1,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 13.9,
+   "first": {
+    "rise_a": 16.5,
+    "twist_deg": -77.5,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 16.5,
+    "twist_deg": -77.5,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 10.11,
+     "cv_cc": 0.4976,
+     "cv_z": 10.57,
+     "mock_cc": 0.5755,
+     "mock_z": 10.11
+    },
+    "best_wrong_z": 7.31,
+    "n": 16,
+    "lattice_points": 3,
+    "gap_z": 2.8,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0657,
+     "sd": 0.0504,
+     "p95": 0.1803,
+     "max": 0.2216,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0587,
+     "sd": 0.0415,
+     "p95": 0.1407,
+     "max": 0.1686,
+     "n": 24
+    }
+   },
+   "identity": 0.3219,
+   "fourier": [
+    {
+     "rise_a": 9.228,
+     "twist_deg": 158.4,
+     "ok": false
+    },
+    {
+     "rise_a": 9.228,
+     "twist_deg": -158.4,
+     "ok": false
+    },
+    {
+     "rise_a": 9.159,
+     "twist_deg": 158.52,
+     "ok": false
+    },
+    {
+     "rise_a": 9.159,
+     "twist_deg": -158.52,
+     "ok": false
+    },
+    {
+     "rise_a": 9.281,
+     "twist_deg": 158.29,
+     "ok": false
+    },
+    {
+     "rise_a": 9.281,
+     "twist_deg": -158.29,
+     "ok": false
+    },
+    {
+     "rise_a": 9.151,
+     "twist_deg": 158.18,
+     "ok": false
+    },
+    {
+     "rise_a": 9.151,
+     "twist_deg": -158.18,
+     "ok": false
+    },
+    {
+     "rise_a": 10.63,
+     "twist_deg": 46.22,
+     "ok": false
+    },
+    {
+     "rise_a": 10.63,
+     "twist_deg": -46.22,
+     "ok": false
+    },
+    {
+     "rise_a": 10.452,
+     "twist_deg": 46.1,
+     "ok": false
+    },
+    {
+     "rise_a": 10.452,
+     "twist_deg": -46.1,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 10.8,
+   "seconds_per_candidate": 0.245,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "16.5 / -77.5",
+   "hand": 1,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 14.4,
+   "first": {
+    "rise_a": 16.5021,
+    "twist_deg": -77.4828,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 16.50214195251465,
+    "twist_deg": -77.4827651977539,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 12.69,
+     "cv_cc": 0.2035,
+     "cv_z": 13.69,
+     "mock_cc": 0.3096,
+     "mock_z": 12.69
+    },
+    "best_wrong_z": 9.29,
+    "n": 15,
+    "lattice_points": 3,
+    "gap_z": 3.4,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0318,
+     "sd": 0.0219,
+     "p95": 0.0732,
+     "max": 0.1017,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.02,
+     "sd": 0.0134,
+     "p95": 0.0456,
+     "max": 0.0589,
+     "n": 24
+    }
+   },
+   "identity": 0.1013,
+   "fourier": [
+    {
+     "rise_a": 8.021,
+     "twist_deg": 37.15,
+     "ok": false
+    },
+    {
+     "rise_a": 8.021,
+     "twist_deg": -37.15,
+     "ok": false
+    },
+    {
+     "rise_a": 8.085,
+     "twist_deg": 37.1,
+     "ok": false
+    },
+    {
+     "rise_a": 8.085,
+     "twist_deg": -37.1,
+     "ok": false
+    },
+    {
+     "rise_a": 8.805,
+     "twist_deg": 41.66,
+     "ok": false
+    },
+    {
+     "rise_a": 8.805,
+     "twist_deg": -41.66,
+     "ok": false
+    },
+    {
+     "rise_a": 8.949,
+     "twist_deg": 41.44,
+     "ok": false
+    },
+    {
+     "rise_a": 8.949,
+     "twist_deg": -41.44,
+     "ok": false
+    },
+    {
+     "rise_a": 8.648,
+     "twist_deg": 41.91,
+     "ok": false
+    },
+    {
+     "rise_a": 8.648,
+     "twist_deg": -41.91,
+     "ok": false
+    },
+    {
+     "rise_a": 8.869,
+     "twist_deg": 41.63,
+     "ok": false
+    },
+    {
+     "rise_a": 8.869,
+     "twist_deg": -41.63,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 9.4,
+   "seconds_per_candidate": 0.253,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "16.5 / -77.5",
+   "hand": -1,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 10.8,
+   "first": {
+    "rise_a": 16.5,
+    "twist_deg": 77.4992,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 16.5,
+    "twist_deg": 77.49919128417969,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 13.49,
+     "cv_cc": 0.9999,
+     "cv_z": 5.28,
+     "mock_cc": 0.9023,
+     "mock_z": 13.49
+    },
+    "best_wrong_z": 9.73,
+    "n": 12,
+    "lattice_points": 3,
+    "gap_z": 3.76,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0998,
+     "sd": 0.0595,
+     "p95": 0.1692,
+     "max": 0.2859,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.2291,
+     "sd": 0.1461,
+     "p95": 0.4756,
+     "max": 0.6164,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [],
+   "fourier_has_truth": false,
+   "seconds_model": 7.7,
+   "seconds_per_candidate": 0.199,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "16.5 / -77.5",
+   "hand": -1,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 15.7,
+   "first": {
+    "rise_a": 16.4992,
+    "twist_deg": 77.5,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 16.49915885925293,
+    "twist_deg": 77.5,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 10.37,
+     "cv_cc": 0.4992,
+     "cv_z": 6.58,
+     "mock_cc": 0.5712,
+     "mock_z": 10.37
+    },
+    "best_wrong_z": 7.47,
+    "n": 22,
+    "lattice_points": 3,
+    "gap_z": 2.9,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.064,
+     "sd": 0.0489,
+     "p95": 0.1712,
+     "max": 0.1925,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0757,
+     "sd": 0.0644,
+     "p95": 0.2187,
+     "max": 0.2337,
+     "n": 24
+    }
+   },
+   "identity": 0.3184,
+   "fourier": [
+    {
+     "rise_a": 8.895,
+     "twist_deg": 41.56,
+     "ok": false
+    },
+    {
+     "rise_a": 8.895,
+     "twist_deg": -41.56,
+     "ok": false
+    },
+    {
+     "rise_a": 9.257,
+     "twist_deg": 158.37,
+     "ok": false
+    },
+    {
+     "rise_a": 9.257,
+     "twist_deg": -158.37,
+     "ok": false
+    },
+    {
+     "rise_a": 10.057,
+     "twist_deg": 46.99,
+     "ok": false
+    },
+    {
+     "rise_a": 10.057,
+     "twist_deg": -46.99,
+     "ok": false
+    },
+    {
+     "rise_a": 13.58,
+     "twist_deg": 63.74,
+     "ok": false
+    },
+    {
+     "rise_a": 13.58,
+     "twist_deg": -63.74,
+     "ok": false
+    },
+    {
+     "rise_a": 11.566,
+     "twist_deg": 54.04,
+     "ok": false
+    },
+    {
+     "rise_a": 11.566,
+     "twist_deg": -54.04,
+     "ok": false
+    },
+    {
+     "rise_a": 11.508,
+     "twist_deg": 54.34,
+     "ok": false
+    },
+    {
+     "rise_a": 11.508,
+     "twist_deg": -54.34,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 10.5,
+   "seconds_per_candidate": 0.213,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "16.5 / -77.5",
+   "hand": -1,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 14.0,
+   "first": {
+    "rise_a": 16.498,
+    "twist_deg": 77.5008,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 16.498048782348633,
+    "twist_deg": 77.50080871582031,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 11.41,
+     "cv_cc": 0.2062,
+     "cv_z": 8.85,
+     "mock_cc": 0.305,
+     "mock_z": 11.41
+    },
+    "best_wrong_z": 8.16,
+    "n": 19,
+    "lattice_points": 3,
+    "gap_z": 3.25,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0288,
+     "sd": 0.0242,
+     "p95": 0.0808,
+     "max": 0.0953,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0221,
+     "sd": 0.0208,
+     "p95": 0.0688,
+     "max": 0.0778,
+     "n": 24
+    }
+   },
+   "identity": 0.0988,
+   "fourier": [
+    {
+     "rise_a": 8.86,
+     "twist_deg": 41.66,
+     "ok": false
+    },
+    {
+     "rise_a": 8.86,
+     "twist_deg": -41.66,
+     "ok": false
+    },
+    {
+     "rise_a": 8.761,
+     "twist_deg": 41.77,
+     "ok": false
+    },
+    {
+     "rise_a": 8.761,
+     "twist_deg": -41.77,
+     "ok": false
+    },
+    {
+     "rise_a": 8.967,
+     "twist_deg": 41.59,
+     "ok": false
+    },
+    {
+     "rise_a": 8.967,
+     "twist_deg": -41.59,
+     "ok": false
+    },
+    {
+     "rise_a": 10.017,
+     "twist_deg": 47.12,
+     "ok": false
+    },
+    {
+     "rise_a": 10.017,
+     "twist_deg": -47.12,
+     "ok": false
+    },
+    {
+     "rise_a": 8.001,
+     "twist_deg": 37.32,
+     "ok": false
+    },
+    {
+     "rise_a": 8.001,
+     "twist_deg": -37.32,
+     "ok": false
+    },
+    {
+     "rise_a": 12.044,
+     "twist_deg": 56.56,
+     "ok": false
+    },
+    {
+     "rise_a": 12.044,
+     "twist_deg": -56.56,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 9.2,
+   "seconds_per_candidate": 0.261,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "16.5 / -77.5",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 7.0,
+   "first": {
+    "rise_a": 16.5011,
+    "twist_deg": -77.5,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 16.501087188720703,
+    "twist_deg": -77.5,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 20.78,
+     "cv_cc": 0.9999,
+     "cv_z": 6.93,
+     "mock_cc": 0.8544,
+     "mock_z": 20.78
+    },
+    "best_wrong_z": 18.21,
+    "n": 14,
+    "lattice_points": 3,
+    "gap_z": 2.57,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0688,
+     "sd": 0.0378,
+     "p95": 0.1228,
+     "max": 0.1691,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.133,
+     "sd": 0.1251,
+     "p95": 0.3722,
+     "max": 0.383,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 8.029,
+     "twist_deg": 37.8,
+     "ok": false
+    },
+    {
+     "rise_a": 8.029,
+     "twist_deg": -37.8,
+     "ok": false
+    },
+    {
+     "rise_a": 8.219,
+     "twist_deg": 38.69,
+     "ok": false
+    },
+    {
+     "rise_a": 8.219,
+     "twist_deg": -38.69,
+     "ok": false
+    },
+    {
+     "rise_a": 8.314,
+     "twist_deg": 39.14,
+     "ok": false
+    },
+    {
+     "rise_a": 8.314,
+     "twist_deg": -39.14,
+     "ok": false
+    },
+    {
+     "rise_a": 8.04,
+     "twist_deg": 161.08,
+     "ok": false
+    },
+    {
+     "rise_a": 8.04,
+     "twist_deg": -161.08,
+     "ok": false
+    },
+    {
+     "rise_a": 9.238,
+     "twist_deg": 43.49,
+     "ok": false
+    },
+    {
+     "rise_a": 9.238,
+     "twist_deg": -43.49,
+     "ok": false
+    },
+    {
+     "rise_a": 9.112,
+     "twist_deg": 42.9,
+     "ok": false
+    },
+    {
+     "rise_a": 9.112,
+     "twist_deg": -42.9,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 4.8,
+   "seconds_per_candidate": 0.101,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "16.5 / -77.5",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 5.0,
+   "first": {
+    "rise_a": 16.5,
+    "twist_deg": -77.4976,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 16.5,
+    "twist_deg": -77.49761962890625,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 5.19,
+     "cv_cc": 0.647,
+     "cv_z": 4.7,
+     "mock_cc": 0.6283,
+     "mock_z": 5.19
+    },
+    "best_wrong_z": 4.43,
+    "n": 13,
+    "lattice_points": 3,
+    "gap_z": 0.76,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0782,
+     "sd": 0.106,
+     "p95": 0.294,
+     "max": 0.4808,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0991,
+     "sd": 0.1166,
+     "p95": 0.3797,
+     "max": 0.422,
+     "n": 24
+    }
+   },
+   "identity": 0.4787,
+   "fourier": [
+    {
+     "rise_a": 8.194,
+     "twist_deg": 38.46,
+     "ok": false
+    },
+    {
+     "rise_a": 8.194,
+     "twist_deg": -38.46,
+     "ok": false
+    },
+    {
+     "rise_a": 8.071,
+     "twist_deg": 37.88,
+     "ok": false
+    },
+    {
+     "rise_a": 8.071,
+     "twist_deg": -37.88,
+     "ok": false
+    },
+    {
+     "rise_a": 9.172,
+     "twist_deg": 43.05,
+     "ok": false
+    },
+    {
+     "rise_a": 9.172,
+     "twist_deg": -43.05,
+     "ok": false
+    },
+    {
+     "rise_a": 8.324,
+     "twist_deg": 39.07,
+     "ok": false
+    },
+    {
+     "rise_a": 8.324,
+     "twist_deg": -39.07,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 2.9,
+   "seconds_per_candidate": 0.069,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "16.5 / -77.5",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 5.2,
+   "first": {
+    "rise_a": 16.5009,
+    "twist_deg": -77.4912,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 16.50094223022461,
+    "twist_deg": -77.49119567871094,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 10.37,
+     "cv_cc": 0.3843,
+     "cv_z": 5.83,
+     "mock_cc": 0.4378,
+     "mock_z": 10.37
+    },
+    "best_wrong_z": 8.95,
+    "n": 13,
+    "lattice_points": 3,
+    "gap_z": 1.42,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0417,
+     "sd": 0.0382,
+     "p95": 0.1389,
+     "max": 0.1535,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0468,
+     "sd": 0.0579,
+     "p95": 0.1882,
+     "max": 0.2106,
+     "n": 24
+    }
+   },
+   "identity": 0.2161,
+   "fourier": [
+    {
+     "rise_a": 8.149,
+     "twist_deg": 38.25,
+     "ok": false
+    },
+    {
+     "rise_a": 8.149,
+     "twist_deg": -38.25,
+     "ok": false
+    },
+    {
+     "rise_a": 8.257,
+     "twist_deg": 38.76,
+     "ok": false
+    },
+    {
+     "rise_a": 8.257,
+     "twist_deg": -38.76,
+     "ok": false
+    },
+    {
+     "rise_a": 8.022,
+     "twist_deg": 37.66,
+     "ok": false
+    },
+    {
+     "rise_a": 8.022,
+     "twist_deg": -37.66,
+     "ok": false
+    },
+    {
+     "rise_a": 8.85,
+     "twist_deg": 41.54,
+     "ok": false
+    },
+    {
+     "rise_a": 8.85,
+     "twist_deg": -41.54,
+     "ok": false
+    },
+    {
+     "rise_a": 8.4,
+     "twist_deg": 39.43,
+     "ok": false
+    },
+    {
+     "rise_a": 8.4,
+     "twist_deg": -39.43,
+     "ok": false
+    },
+    {
+     "rise_a": 8.29,
+     "twist_deg": 38.91,
+     "ok": false
+    },
+    {
+     "rise_a": 8.29,
+     "twist_deg": -38.91,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 2.8,
+   "seconds_per_candidate": 0.067,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "16.5 / -77.5",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 4.8,
+   "first": {
+    "rise_a": 16.5,
+    "twist_deg": -77.4992,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 16.5,
+    "twist_deg": -77.4991683959961,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 23.62,
+     "cv_cc": 0.9999,
+     "cv_z": 5.64,
+     "mock_cc": 0.9077,
+     "mock_z": 23.62
+    },
+    "best_wrong_z": 22.74,
+    "n": 11,
+    "lattice_points": 3,
+    "gap_z": 0.88,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0573,
+     "sd": 0.036,
+     "p95": 0.1099,
+     "max": 0.1285,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1188,
+     "sd": 0.1561,
+     "p95": 0.4622,
+     "max": 0.473,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 8.322,
+     "twist_deg": 39.15,
+     "ok": false
+    },
+    {
+     "rise_a": 8.322,
+     "twist_deg": -39.15,
+     "ok": false
+    },
+    {
+     "rise_a": 8.134,
+     "twist_deg": 38.26,
+     "ok": false
+    },
+    {
+     "rise_a": 8.134,
+     "twist_deg": -38.26,
+     "ok": false
+    },
+    {
+     "rise_a": 8.42,
+     "twist_deg": 39.6,
+     "ok": false
+    },
+    {
+     "rise_a": 8.42,
+     "twist_deg": -39.6,
+     "ok": false
+    },
+    {
+     "rise_a": 8.607,
+     "twist_deg": 40.48,
+     "ok": false
+    },
+    {
+     "rise_a": 8.607,
+     "twist_deg": -40.48,
+     "ok": false
+    },
+    {
+     "rise_a": 8.24,
+     "twist_deg": 38.76,
+     "ok": false
+    },
+    {
+     "rise_a": 8.24,
+     "twist_deg": -38.76,
+     "ok": false
+    },
+    {
+     "rise_a": 9.075,
+     "twist_deg": 42.69,
+     "ok": false
+    },
+    {
+     "rise_a": 9.075,
+     "twist_deg": -42.69,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 2.8,
+   "seconds_per_candidate": 0.058,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "16.5 / -77.5",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 5.1,
+   "first": {
+    "rise_a": 16.5,
+    "twist_deg": -77.49,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 16.5,
+    "twist_deg": -77.48995208740234,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 20.94,
+     "cv_cc": 0.658,
+     "cv_z": 7.52,
+     "mock_cc": 0.5727,
+     "mock_z": 20.94
+    },
+    "best_wrong_z": 19.67,
+    "n": 13,
+    "lattice_points": 3,
+    "gap_z": 1.27,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0366,
+     "sd": 0.0256,
+     "p95": 0.0739,
+     "max": 0.0901,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0507,
+     "sd": 0.0808,
+     "p95": 0.2428,
+     "max": 0.2526,
+     "n": 24
+    }
+   },
+   "identity": 0.4916,
+   "fourier": [
+    {
+     "rise_a": 8.232,
+     "twist_deg": 38.67,
+     "ok": false
+    },
+    {
+     "rise_a": 8.232,
+     "twist_deg": -38.67,
+     "ok": false
+    },
+    {
+     "rise_a": 8.121,
+     "twist_deg": 38.16,
+     "ok": false
+    },
+    {
+     "rise_a": 8.121,
+     "twist_deg": -38.16,
+     "ok": false
+    },
+    {
+     "rise_a": 8.041,
+     "twist_deg": 37.78,
+     "ok": false
+    },
+    {
+     "rise_a": 8.041,
+     "twist_deg": -37.78,
+     "ok": false
+    },
+    {
+     "rise_a": 8.407,
+     "twist_deg": 39.5,
+     "ok": false
+    },
+    {
+     "rise_a": 8.407,
+     "twist_deg": -39.5,
+     "ok": false
+    },
+    {
+     "rise_a": 8.602,
+     "twist_deg": 40.41,
+     "ok": false
+    },
+    {
+     "rise_a": 8.602,
+     "twist_deg": -40.41,
+     "ok": false
+    },
+    {
+     "rise_a": 9.19,
+     "twist_deg": 43.18,
+     "ok": false
+    },
+    {
+     "rise_a": 9.19,
+     "twist_deg": -43.18,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 2.8,
+   "seconds_per_candidate": 0.061,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "16.5 / -77.5",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 12.1,
+   "first": {
+    "rise_a": 16.5,
+    "twist_deg": -77.482,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 16.5,
+    "twist_deg": -77.48202514648438,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 16.07,
+     "cv_cc": 0.3762,
+     "cv_z": 5.9,
+     "mock_cc": 0.3799,
+     "mock_z": 16.07
+    },
+    "best_wrong_z": 14.99,
+    "n": 12,
+    "lattice_points": 2,
+    "gap_z": 1.08,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0248,
+     "sd": 0.0221,
+     "p95": 0.0571,
+     "max": 0.0945,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0301,
+     "sd": 0.0587,
+     "p95": 0.1159,
+     "max": 0.2508,
+     "n": 24
+    }
+   },
+   "identity": 0.2094,
+   "fourier": [
+    {
+     "rise_a": 8.216,
+     "twist_deg": 38.56,
+     "ok": false
+    },
+    {
+     "rise_a": 8.216,
+     "twist_deg": -38.56,
+     "ok": false
+    },
+    {
+     "rise_a": 8.02,
+     "twist_deg": 37.64,
+     "ok": false
+    },
+    {
+     "rise_a": 8.02,
+     "twist_deg": -37.64,
+     "ok": false
+    },
+    {
+     "rise_a": 8.455,
+     "twist_deg": 39.68,
+     "ok": false
+    },
+    {
+     "rise_a": 8.455,
+     "twist_deg": -39.68,
+     "ok": false
+    },
+    {
+     "rise_a": 8.618,
+     "twist_deg": 40.45,
+     "ok": false
+    },
+    {
+     "rise_a": 8.618,
+     "twist_deg": -40.45,
+     "ok": false
+    },
+    {
+     "rise_a": 8.85,
+     "twist_deg": 41.53,
+     "ok": false
+    },
+    {
+     "rise_a": 8.85,
+     "twist_deg": -41.53,
+     "ok": false
+    },
+    {
+     "rise_a": 8.749,
+     "twist_deg": 41.06,
+     "ok": false
+    },
+    {
+     "rise_a": 8.749,
+     "twist_deg": -41.06,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 8.0,
+   "seconds_per_candidate": 0.211,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "5.06 / -101.2",
+   "hand": 1,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 16.1,
+   "first": {
+    "rise_a": 5.0596,
+    "twist_deg": -101.2095,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 5.059559345245361,
+    "twist_deg": -101.20948028564453,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 17.12,
+     "cv_cc": 1.0,
+     "cv_z": 5.84,
+     "mock_cc": 0.955,
+     "mock_z": 17.12
+    },
+    "best_wrong_z": 11.5,
+    "n": 19,
+    "lattice_points": 6,
+    "gap_z": 5.62,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0748,
+     "sd": 0.0514,
+     "p95": 0.1782,
+     "max": 0.1934,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.2001,
+     "sd": 0.137,
+     "p95": 0.4245,
+     "max": 0.4439,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 5.05,
+     "twist_deg": 101.19,
+     "ok": false
+    },
+    {
+     "rise_a": 5.05,
+     "twist_deg": -101.19,
+     "ok": true
+    },
+    {
+     "rise_a": 3.942,
+     "twist_deg": 78.99,
+     "ok": false
+    },
+    {
+     "rise_a": 3.942,
+     "twist_deg": -78.99,
+     "ok": false
+    },
+    {
+     "rise_a": 3.233,
+     "twist_deg": 64.78,
+     "ok": false
+    },
+    {
+     "rise_a": 3.233,
+     "twist_deg": -64.78,
+     "ok": false
+    },
+    {
+     "rise_a": 2.695,
+     "twist_deg": 137.97,
+     "ok": false
+    },
+    {
+     "rise_a": 2.695,
+     "twist_deg": -137.97,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": true,
+   "seconds_model": 11.1,
+   "seconds_per_candidate": 0.273,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "5.06 / -101.2",
+   "hand": 1,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 19.1,
+   "first": {
+    "rise_a": 5.0599,
+    "twist_deg": -101.2121,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 5.059880256652832,
+    "twist_deg": -101.21207427978516,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 18.7,
+     "cv_cc": 0.6702,
+     "cv_z": 8.4,
+     "mock_cc": 0.6914,
+     "mock_z": 18.7
+    },
+    "best_wrong_z": 12.61,
+    "n": 24,
+    "lattice_points": 6,
+    "gap_z": 6.09,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.048,
+     "sd": 0.0344,
+     "p95": 0.1203,
+     "max": 0.1252,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0922,
+     "sd": 0.0688,
+     "p95": 0.1999,
+     "max": 0.25,
+     "n": 24
+    }
+   },
+   "identity": 0.4846,
+   "fourier": [
+    {
+     "rise_a": 4.362,
+     "twist_deg": 136.25,
+     "ok": false
+    },
+    {
+     "rise_a": 4.362,
+     "twist_deg": -136.25,
+     "ok": false
+    },
+    {
+     "rise_a": 2.689,
+     "twist_deg": 137.99,
+     "ok": false
+    },
+    {
+     "rise_a": 2.689,
+     "twist_deg": -137.99,
+     "ok": false
+    },
+    {
+     "rise_a": 3.164,
+     "twist_deg": 98.84,
+     "ok": false
+    },
+    {
+     "rise_a": 3.164,
+     "twist_deg": -98.84,
+     "ok": false
+    },
+    {
+     "rise_a": 2.933,
+     "twist_deg": 150.56,
+     "ok": false
+    },
+    {
+     "rise_a": 2.933,
+     "twist_deg": -150.56,
+     "ok": false
+    },
+    {
+     "rise_a": 3.227,
+     "twist_deg": 64.78,
+     "ok": false
+    },
+    {
+     "rise_a": 3.227,
+     "twist_deg": -64.78,
+     "ok": false
+    },
+    {
+     "rise_a": 4.036,
+     "twist_deg": 81.02,
+     "ok": false
+    },
+    {
+     "rise_a": 4.036,
+     "twist_deg": -81.02,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 14.3,
+   "seconds_per_candidate": 0.272,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "5.06 / -101.2",
+   "hand": 1,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 17.1,
+   "first": {
+    "rise_a": 5.0602,
+    "twist_deg": -101.2137,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 5.060196399688721,
+    "twist_deg": -101.21373748779297,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 20.38,
+     "cv_cc": 0.4167,
+     "cv_z": 10.73,
+     "mock_cc": 0.4766,
+     "mock_z": 20.38
+    },
+    "best_wrong_z": 13.96,
+    "n": 20,
+    "lattice_points": 5,
+    "gap_z": 6.42,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0283,
+     "sd": 0.022,
+     "p95": 0.0752,
+     "max": 0.0822,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0421,
+     "sd": 0.0349,
+     "p95": 0.0987,
+     "max": 0.1305,
+     "n": 24
+    }
+   },
+   "identity": 0.2198,
+   "fourier": [
+    {
+     "rise_a": 2.936,
+     "twist_deg": 150.56,
+     "ok": false
+    },
+    {
+     "rise_a": 2.936,
+     "twist_deg": -150.56,
+     "ok": false
+    },
+    {
+     "rise_a": 3.231,
+     "twist_deg": 64.79,
+     "ok": false
+    },
+    {
+     "rise_a": 3.231,
+     "twist_deg": -64.79,
+     "ok": false
+    },
+    {
+     "rise_a": 3.167,
+     "twist_deg": 98.83,
+     "ok": false
+    },
+    {
+     "rise_a": 3.167,
+     "twist_deg": -98.83,
+     "ok": false
+    },
+    {
+     "rise_a": 2.691,
+     "twist_deg": 137.99,
+     "ok": false
+    },
+    {
+     "rise_a": 2.691,
+     "twist_deg": -137.99,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 12.7,
+   "seconds_per_candidate": 0.262,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "5.06 / -101.2",
+   "hand": -1,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 10.4,
+   "first": {
+    "rise_a": 5.0596,
+    "twist_deg": 101.2095,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 5.059559345245361,
+    "twist_deg": 101.20948028564453,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 11.94,
+     "cv_cc": 1.0,
+     "cv_z": 5.73,
+     "mock_cc": 0.955,
+     "mock_z": 11.94
+    },
+    "best_wrong_z": 7.96,
+    "n": 17,
+    "lattice_points": 6,
+    "gap_z": 3.98,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0879,
+     "sd": 0.0726,
+     "p95": 0.2511,
+     "max": 0.2608,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1886,
+     "sd": 0.1417,
+     "p95": 0.423,
+     "max": 0.5396,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 3.942,
+     "twist_deg": 78.99,
+     "ok": false
+    },
+    {
+     "rise_a": 3.942,
+     "twist_deg": -78.99,
+     "ok": false
+    },
+    {
+     "rise_a": 5.049,
+     "twist_deg": 101.19,
+     "ok": true
+    },
+    {
+     "rise_a": 5.049,
+     "twist_deg": -101.19,
+     "ok": false
+    },
+    {
+     "rise_a": 3.233,
+     "twist_deg": 64.78,
+     "ok": false
+    },
+    {
+     "rise_a": 3.233,
+     "twist_deg": -64.78,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": true,
+   "seconds_model": 6.6,
+   "seconds_per_candidate": 0.142,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "5.06 / -101.2",
+   "hand": -1,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 8.2,
+   "first": {
+    "rise_a": 5.0615,
+    "twist_deg": 101.2087,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 5.0615129470825195,
+    "twist_deg": 101.2087173461914,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 14.71,
+     "cv_cc": 0.6753,
+     "cv_z": 7.25,
+     "mock_cc": 0.6943,
+     "mock_z": 14.71
+    },
+    "best_wrong_z": 9.72,
+    "n": 20,
+    "lattice_points": 6,
+    "gap_z": 4.99,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0545,
+     "sd": 0.0435,
+     "p95": 0.1428,
+     "max": 0.1791,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0922,
+     "sd": 0.0804,
+     "p95": 0.2552,
+     "max": 0.306,
+     "n": 24
+    }
+   },
+   "identity": 0.4909,
+   "fourier": [
+    {
+     "rise_a": 3.167,
+     "twist_deg": 98.85,
+     "ok": false
+    },
+    {
+     "rise_a": 3.167,
+     "twist_deg": -98.85,
+     "ok": false
+    },
+    {
+     "rise_a": 2.692,
+     "twist_deg": 137.98,
+     "ok": false
+    },
+    {
+     "rise_a": 2.692,
+     "twist_deg": -137.98,
+     "ok": false
+    },
+    {
+     "rise_a": 2.938,
+     "twist_deg": 150.57,
+     "ok": false
+    },
+    {
+     "rise_a": 2.938,
+     "twist_deg": -150.57,
+     "ok": false
+    },
+    {
+     "rise_a": 3.232,
+     "twist_deg": 64.77,
+     "ok": false
+    },
+    {
+     "rise_a": 3.232,
+     "twist_deg": -64.77,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 4.8,
+   "seconds_per_candidate": 0.113,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "5.06 / -101.2",
+   "hand": -1,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 8.8,
+   "first": {
+    "rise_a": 5.0622,
+    "twist_deg": 101.2061,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 5.062209129333496,
+    "twist_deg": 101.2060546875,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 16.81,
+     "cv_cc": 0.4261,
+     "cv_z": 8.85,
+     "mock_cc": 0.4821,
+     "mock_z": 16.81
+    },
+    "best_wrong_z": 11.24,
+    "n": 24,
+    "lattice_points": 6,
+    "gap_z": 5.57,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0315,
+     "sd": 0.0268,
+     "p95": 0.0902,
+     "max": 0.1181,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0419,
+     "sd": 0.0434,
+     "p95": 0.1402,
+     "max": 0.1562,
+     "n": 24
+    }
+   },
+   "identity": 0.2278,
+   "fourier": [
+    {
+     "rise_a": 2.695,
+     "twist_deg": 137.98,
+     "ok": false
+    },
+    {
+     "rise_a": 2.695,
+     "twist_deg": -137.98,
+     "ok": false
+    },
+    {
+     "rise_a": 3.169,
+     "twist_deg": 98.85,
+     "ok": false
+    },
+    {
+     "rise_a": 3.169,
+     "twist_deg": -98.85,
+     "ok": false
+    },
+    {
+     "rise_a": 4.37,
+     "twist_deg": 136.27,
+     "ok": false
+    },
+    {
+     "rise_a": 4.37,
+     "twist_deg": -136.27,
+     "ok": false
+    },
+    {
+     "rise_a": 3.946,
+     "twist_deg": 78.98,
+     "ok": false
+    },
+    {
+     "rise_a": 3.946,
+     "twist_deg": -78.98,
+     "ok": false
+    },
+    {
+     "rise_a": 2.941,
+     "twist_deg": 150.57,
+     "ok": false
+    },
+    {
+     "rise_a": 2.941,
+     "twist_deg": -150.57,
+     "ok": false
+    },
+    {
+     "rise_a": 3.236,
+     "twist_deg": 64.77,
+     "ok": false
+    },
+    {
+     "rise_a": 3.236,
+     "twist_deg": -64.77,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 5.2,
+   "seconds_per_candidate": 0.108,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "5.06 / -101.2",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 17.3,
+   "first": {
+    "rise_a": 5.0599,
+    "twist_deg": -101.2114,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 5.059899806976318,
+    "twist_deg": -101.21144104003906,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 20.61,
+     "cv_cc": 1.0,
+     "cv_z": 6.75,
+     "mock_cc": 0.7783,
+     "mock_z": 20.61
+    },
+    "best_wrong_z": 16.58,
+    "n": 21,
+    "lattice_points": 6,
+    "gap_z": 4.03,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0506,
+     "sd": 0.0353,
+     "p95": 0.1206,
+     "max": 0.124,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1714,
+     "sd": 0.1228,
+     "p95": 0.3877,
+     "max": 0.4822,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 3.942,
+     "twist_deg": 79.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.942,
+     "twist_deg": -79.0,
+     "ok": false
+    },
+    {
+     "rise_a": 2.939,
+     "twist_deg": 150.57,
+     "ok": false
+    },
+    {
+     "rise_a": 2.939,
+     "twist_deg": -150.57,
+     "ok": false
+    },
+    {
+     "rise_a": 5.051,
+     "twist_deg": 101.21,
+     "ok": false
+    },
+    {
+     "rise_a": 5.051,
+     "twist_deg": -101.21,
+     "ok": true
+    },
+    {
+     "rise_a": 3.233,
+     "twist_deg": 64.78,
+     "ok": false
+    },
+    {
+     "rise_a": 3.233,
+     "twist_deg": -64.78,
+     "ok": false
+    },
+    {
+     "rise_a": 2.741,
+     "twist_deg": 54.9,
+     "ok": false
+    },
+    {
+     "rise_a": 2.741,
+     "twist_deg": -54.9,
+     "ok": false
+    },
+    {
+     "rise_a": 2.215,
+     "twist_deg": 157.82,
+     "ok": false
+    },
+    {
+     "rise_a": 2.215,
+     "twist_deg": -157.82,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": true,
+   "seconds_model": 13.0,
+   "seconds_per_candidate": 0.291,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "5.06 / -101.2",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 14.8,
+   "first": {
+    "rise_a": 5.0588,
+    "twist_deg": -101.2118,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 5.058755397796631,
+    "twist_deg": -101.21183013916016,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 25.57,
+     "cv_cc": 0.6189,
+     "cv_z": 11.31,
+     "mock_cc": 0.5456,
+     "mock_z": 25.57
+    },
+    "best_wrong_z": 20.1,
+    "n": 19,
+    "lattice_points": 5,
+    "gap_z": 5.47,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0264,
+     "sd": 0.0203,
+     "p95": 0.0593,
+     "max": 0.0747,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0613,
+     "sd": 0.0493,
+     "p95": 0.1542,
+     "max": 0.1987,
+     "n": 24
+    }
+   },
+   "identity": 0.4215,
+   "fourier": [
+    {
+     "rise_a": 3.226,
+     "twist_deg": 64.79,
+     "ok": false
+    },
+    {
+     "rise_a": 3.226,
+     "twist_deg": -64.79,
+     "ok": false
+    },
+    {
+     "rise_a": 2.932,
+     "twist_deg": 150.56,
+     "ok": false
+    },
+    {
+     "rise_a": 2.932,
+     "twist_deg": -150.56,
+     "ok": false
+    },
+    {
+     "rise_a": 3.933,
+     "twist_deg": 79.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.933,
+     "twist_deg": -79.0,
+     "ok": false
+    },
+    {
+     "rise_a": 4.034,
+     "twist_deg": 81.02,
+     "ok": false
+    },
+    {
+     "rise_a": 4.034,
+     "twist_deg": -81.02,
+     "ok": false
+    },
+    {
+     "rise_a": 4.36,
+     "twist_deg": 136.22,
+     "ok": false
+    },
+    {
+     "rise_a": 4.36,
+     "twist_deg": -136.22,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 9.6,
+   "seconds_per_candidate": 0.226,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "5.06 / -101.2",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 18.4,
+   "first": {
+    "rise_a": 5.0599,
+    "twist_deg": -101.2168,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 5.059875011444092,
+    "twist_deg": -101.216796875,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 27.09,
+     "cv_cc": 0.3644,
+     "cv_z": 17.31,
+     "mock_cc": 0.359,
+     "mock_z": 27.09
+    },
+    "best_wrong_z": 21.33,
+    "n": 19,
+    "lattice_points": 5,
+    "gap_z": 5.76,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0149,
+     "sd": 0.0127,
+     "p95": 0.0332,
+     "max": 0.0467,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0269,
+     "sd": 0.0195,
+     "p95": 0.0691,
+     "max": 0.0756,
+     "n": 24
+    }
+   },
+   "identity": 0.1781,
+   "fourier": [
+    {
+     "rise_a": 2.706,
+     "twist_deg": 138.0,
+     "ok": false
+    },
+    {
+     "rise_a": 2.706,
+     "twist_deg": -138.0,
+     "ok": false
+    },
+    {
+     "rise_a": 2.677,
+     "twist_deg": 137.96,
+     "ok": false
+    },
+    {
+     "rise_a": 2.677,
+     "twist_deg": -137.96,
+     "ok": false
+    },
+    {
+     "rise_a": 3.231,
+     "twist_deg": 64.77,
+     "ok": false
+    },
+    {
+     "rise_a": 3.231,
+     "twist_deg": -64.77,
+     "ok": false
+    },
+    {
+     "rise_a": 3.173,
+     "twist_deg": 98.84,
+     "ok": false
+    },
+    {
+     "rise_a": 3.173,
+     "twist_deg": -98.84,
+     "ok": false
+    },
+    {
+     "rise_a": 2.937,
+     "twist_deg": 150.57,
+     "ok": false
+    },
+    {
+     "rise_a": 2.937,
+     "twist_deg": -150.57,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 12.3,
+   "seconds_per_candidate": 0.25,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "5.06 / -101.2",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 15.2,
+   "first": {
+    "rise_a": 5.0599,
+    "twist_deg": -101.2104,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 5.059880256652832,
+    "twist_deg": -101.21036529541016,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 22.72,
+     "cv_cc": 1.0,
+     "cv_z": 8.43,
+     "mock_cc": 0.7685,
+     "mock_z": 22.72
+    },
+    "best_wrong_z": 20.36,
+    "n": 19,
+    "lattice_points": 3,
+    "gap_z": 2.36,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0439,
+     "sd": 0.0319,
+     "p95": 0.1061,
+     "max": 0.1224,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1787,
+     "sd": 0.0974,
+     "p95": 0.3248,
+     "max": 0.439,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 3.943,
+     "twist_deg": 78.99,
+     "ok": false
+    },
+    {
+     "rise_a": 3.943,
+     "twist_deg": -78.99,
+     "ok": false
+    },
+    {
+     "rise_a": 5.02,
+     "twist_deg": 50.25,
+     "ok": false
+    },
+    {
+     "rise_a": 5.02,
+     "twist_deg": -50.25,
+     "ok": false
+    },
+    {
+     "rise_a": 2.215,
+     "twist_deg": 157.82,
+     "ok": false
+    },
+    {
+     "rise_a": 2.215,
+     "twist_deg": -157.82,
+     "ok": false
+    },
+    {
+     "rise_a": 2.741,
+     "twist_deg": 54.89,
+     "ok": false
+    },
+    {
+     "rise_a": 2.741,
+     "twist_deg": -54.89,
+     "ok": false
+    },
+    {
+     "rise_a": 5.052,
+     "twist_deg": 101.2,
+     "ok": false
+    },
+    {
+     "rise_a": 5.052,
+     "twist_deg": -101.2,
+     "ok": true
+    },
+    {
+     "rise_a": 3.234,
+     "twist_deg": 64.78,
+     "ok": false
+    },
+    {
+     "rise_a": 3.234,
+     "twist_deg": -64.78,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": true,
+   "seconds_model": 11.2,
+   "seconds_per_candidate": 0.195,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "5.06 / -101.2",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 12.6,
+   "first": {
+    "rise_a": 5.0596,
+    "twist_deg": -101.2146,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 5.059559345245361,
+    "twist_deg": -101.21461486816406,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 31.09,
+     "cv_cc": 0.6154,
+     "cv_z": 10.75,
+     "mock_cc": 0.5336,
+     "mock_z": 31.09
+    },
+    "best_wrong_z": 27.53,
+    "n": 23,
+    "lattice_points": 5,
+    "gap_z": 3.56,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0207,
+     "sd": 0.0165,
+     "p95": 0.048,
+     "max": 0.0551,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0552,
+     "sd": 0.0521,
+     "p95": 0.1133,
+     "max": 0.2575,
+     "n": 24
+    }
+   },
+   "identity": 0.4176,
+   "fourier": [
+    {
+     "rise_a": 7.005,
+     "twist_deg": 140.6,
+     "ok": false
+    },
+    {
+     "rise_a": 7.005,
+     "twist_deg": -140.6,
+     "ok": false
+    },
+    {
+     "rise_a": 3.227,
+     "twist_deg": 64.79,
+     "ok": false
+    },
+    {
+     "rise_a": 3.227,
+     "twist_deg": -64.79,
+     "ok": false
+    },
+    {
+     "rise_a": 2.933,
+     "twist_deg": 150.56,
+     "ok": false
+    },
+    {
+     "rise_a": 2.933,
+     "twist_deg": -150.56,
+     "ok": false
+    },
+    {
+     "rise_a": 3.5,
+     "twist_deg": 70.27,
+     "ok": false
+    },
+    {
+     "rise_a": 3.5,
+     "twist_deg": -70.27,
+     "ok": false
+    },
+    {
+     "rise_a": 3.417,
+     "twist_deg": 145.69,
+     "ok": false
+    },
+    {
+     "rise_a": 3.417,
+     "twist_deg": -145.69,
+     "ok": false
+    },
+    {
+     "rise_a": 4.035,
+     "twist_deg": 81.02,
+     "ok": false
+    },
+    {
+     "rise_a": 4.035,
+     "twist_deg": -81.02,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 7.4,
+   "seconds_per_candidate": 0.161,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "5.06 / -101.2",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 9.3,
+   "first": {
+    "rise_a": 5.06,
+    "twist_deg": -101.2211,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 5.059959411621094,
+    "twist_deg": -101.22113037109375,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 37.03,
+     "cv_cc": 0.3607,
+     "cv_z": 16.56,
+     "mock_cc": 0.3558,
+     "mock_z": 37.03
+    },
+    "best_wrong_z": 32.55,
+    "n": 19,
+    "lattice_points": 5,
+    "gap_z": 4.48,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0115,
+     "sd": 0.0093,
+     "p95": 0.0259,
+     "max": 0.0315,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0229,
+     "sd": 0.0204,
+     "p95": 0.0473,
+     "max": 0.1016,
+     "n": 24
+    }
+   },
+   "identity": 0.1756,
+   "fourier": [
+    {
+     "rise_a": 2.913,
+     "twist_deg": 150.59,
+     "ok": false
+    },
+    {
+     "rise_a": 2.913,
+     "twist_deg": -150.59,
+     "ok": false
+    },
+    {
+     "rise_a": 3.233,
+     "twist_deg": 64.78,
+     "ok": false
+    },
+    {
+     "rise_a": 3.233,
+     "twist_deg": -64.78,
+     "ok": false
+    },
+    {
+     "rise_a": 2.961,
+     "twist_deg": 150.54,
+     "ok": false
+    },
+    {
+     "rise_a": 2.961,
+     "twist_deg": -150.54,
+     "ok": false
+    },
+    {
+     "rise_a": 4.364,
+     "twist_deg": 136.26,
+     "ok": false
+    },
+    {
+     "rise_a": 4.364,
+     "twist_deg": -136.26,
+     "ok": false
+    },
+    {
+     "rise_a": 2.2,
+     "twist_deg": 157.95,
+     "ok": false
+    },
+    {
+     "rise_a": 2.2,
+     "twist_deg": -157.95,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 5.3,
+   "seconds_per_candidate": 0.139,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "8.8 of 34.6 C2",
+   "hand": 1,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 7.3,
+   "first": {
+    "rise_a": 8.7976,
+    "twist_deg": 34.5996,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 8.797577857971191,
+    "twist_deg": 34.599609375,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 8.56,
+     "cv_cc": 0.9999,
+     "cv_z": 3.54,
+     "mock_cc": 0.6671,
+     "mock_z": 8.56
+    },
+    "best_wrong_z": 6.01,
+    "n": 14,
+    "lattice_points": 6,
+    "gap_z": 2.55,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0724,
+     "sd": 0.0695,
+     "p95": 0.1902,
+     "max": 0.3026,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.2023,
+     "sd": 0.2254,
+     "p95": 0.6291,
+     "max": 0.721,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 3.043,
+     "twist_deg": 168.01,
+     "ok": false
+    },
+    {
+     "rise_a": 3.043,
+     "twist_deg": -168.01,
+     "ok": false
+    },
+    {
+     "rise_a": 3.124,
+     "twist_deg": 128.2,
+     "ok": false
+    },
+    {
+     "rise_a": 3.124,
+     "twist_deg": -128.2,
+     "ok": false
+    },
+    {
+     "rise_a": 3.405,
+     "twist_deg": 166.59,
+     "ok": false
+    },
+    {
+     "rise_a": 3.405,
+     "twist_deg": -166.59,
+     "ok": false
+    },
+    {
+     "rise_a": 3.284,
+     "twist_deg": 167.07,
+     "ok": false
+    },
+    {
+     "rise_a": 3.284,
+     "twist_deg": -167.07,
+     "ok": false
+    },
+    {
+     "rise_a": 3.193,
+     "twist_deg": 167.43,
+     "ok": false
+    },
+    {
+     "rise_a": 3.193,
+     "twist_deg": -167.43,
+     "ok": false
+    },
+    {
+     "rise_a": 3.118,
+     "twist_deg": 167.72,
+     "ok": false
+    },
+    {
+     "rise_a": 3.118,
+     "twist_deg": -167.72,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 4.1,
+   "seconds_per_candidate": 0.1,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "8.8 of 34.6 C2",
+   "hand": 1,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 7.7,
+   "first": {
+    "rise_a": 8.7956,
+    "twist_deg": -145.3997,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 8.794973373413086,
+    "twist_deg": 34.59736251831055,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 9.52,
+     "cv_cc": 0.6588,
+     "cv_z": 4.8,
+     "mock_cc": 0.483,
+     "mock_z": 9.52
+    },
+    "best_wrong_z": 7.25,
+    "n": 13,
+    "lattice_points": 6,
+    "gap_z": 2.27,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0489,
+     "sd": 0.0456,
+     "p95": 0.1318,
+     "max": 0.187,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1022,
+     "sd": 0.1159,
+     "p95": 0.3397,
+     "max": 0.3689,
+     "n": 24
+    }
+   },
+   "identity": 0.4825,
+   "fourier": [
+    {
+     "rise_a": 3.048,
+     "twist_deg": 168.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.048,
+     "twist_deg": -168.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.517,
+     "twist_deg": 166.15,
+     "ok": false
+    },
+    {
+     "rise_a": 3.517,
+     "twist_deg": -166.15,
+     "ok": false
+    },
+    {
+     "rise_a": 3.003,
+     "twist_deg": 168.17,
+     "ok": false
+    },
+    {
+     "rise_a": 3.003,
+     "twist_deg": -168.17,
+     "ok": false
+    },
+    {
+     "rise_a": 3.451,
+     "twist_deg": 166.41,
+     "ok": false
+    },
+    {
+     "rise_a": 3.451,
+     "twist_deg": -166.41,
+     "ok": false
+    },
+    {
+     "rise_a": 3.432,
+     "twist_deg": 166.49,
+     "ok": false
+    },
+    {
+     "rise_a": 3.432,
+     "twist_deg": -166.49,
+     "ok": false
+    },
+    {
+     "rise_a": 3.315,
+     "twist_deg": 166.95,
+     "ok": false
+    },
+    {
+     "rise_a": 3.315,
+     "twist_deg": -166.95,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 3.8,
+   "seconds_per_candidate": 0.091,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "8.8 of 34.6 C2",
+   "hand": 1,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 16.3,
+   "first": {
+    "rise_a": 8.7942,
+    "twist_deg": -145.4011,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 8.792276382446289,
+    "twist_deg": 34.59619903564453,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 10.12,
+     "cv_cc": 0.3999,
+     "cv_z": 6.48,
+     "mock_cc": 0.3089,
+     "mock_z": 10.12
+    },
+    "best_wrong_z": 8.0,
+    "n": 14,
+    "lattice_points": 7,
+    "gap_z": 2.12,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0275,
+     "sd": 0.0278,
+     "p95": 0.0766,
+     "max": 0.1114,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0472,
+     "sd": 0.0544,
+     "p95": 0.164,
+     "max": 0.1674,
+     "n": 24
+    }
+   },
+   "identity": 0.2198,
+   "fourier": [
+    {
+     "rise_a": 3.017,
+     "twist_deg": 168.11,
+     "ok": false
+    },
+    {
+     "rise_a": 3.017,
+     "twist_deg": -168.11,
+     "ok": false
+    },
+    {
+     "rise_a": 3.036,
+     "twist_deg": 168.04,
+     "ok": false
+    },
+    {
+     "rise_a": 3.036,
+     "twist_deg": -168.04,
+     "ok": false
+    },
+    {
+     "rise_a": 3.287,
+     "twist_deg": 167.05,
+     "ok": false
+    },
+    {
+     "rise_a": 3.287,
+     "twist_deg": -167.05,
+     "ok": false
+    },
+    {
+     "rise_a": 3.448,
+     "twist_deg": 166.41,
+     "ok": false
+    },
+    {
+     "rise_a": 3.448,
+     "twist_deg": -166.41,
+     "ok": false
+    },
+    {
+     "rise_a": 3.131,
+     "twist_deg": 167.67,
+     "ok": false
+    },
+    {
+     "rise_a": 3.131,
+     "twist_deg": -167.67,
+     "ok": false
+    },
+    {
+     "rise_a": 3.339,
+     "twist_deg": 166.85,
+     "ok": false
+    },
+    {
+     "rise_a": 3.339,
+     "twist_deg": -166.85,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 10.3,
+   "seconds_per_candidate": 0.254,
+   "options": {
+    "hand": 1
+   }
+  },
+  {
+   "case": "8.8 of 34.6 C2",
+   "hand": -1,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 14.2,
+   "first": {
+    "rise_a": 8.7976,
+    "twist_deg": 145.4004,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 8.797577857971191,
+    "twist_deg": -34.599609375,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 4.97,
+     "cv_cc": 0.9999,
+     "cv_z": 3.47,
+     "mock_cc": 0.6671,
+     "mock_z": 4.97
+    },
+    "best_wrong_z": 3.42,
+    "n": 12,
+    "lattice_points": 6,
+    "gap_z": 1.55,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.102,
+     "sd": 0.1136,
+     "p95": 0.3888,
+     "max": 0.4004,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.2556,
+     "sd": 0.2143,
+     "p95": 0.6146,
+     "max": 0.649,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 3.047,
+     "twist_deg": 168.01,
+     "ok": false
+    },
+    {
+     "rise_a": 3.047,
+     "twist_deg": -168.01,
+     "ok": false
+    },
+    {
+     "rise_a": 3.515,
+     "twist_deg": 166.17,
+     "ok": false
+    },
+    {
+     "rise_a": 3.515,
+     "twist_deg": -166.17,
+     "ok": false
+    },
+    {
+     "rise_a": 3.011,
+     "twist_deg": 168.14,
+     "ok": false
+    },
+    {
+     "rise_a": 3.011,
+     "twist_deg": -168.14,
+     "ok": false
+    },
+    {
+     "rise_a": 3.74,
+     "twist_deg": 165.27,
+     "ok": false
+    },
+    {
+     "rise_a": 3.74,
+     "twist_deg": -165.27,
+     "ok": false
+    },
+    {
+     "rise_a": 3.262,
+     "twist_deg": 167.16,
+     "ok": false
+    },
+    {
+     "rise_a": 3.262,
+     "twist_deg": -167.16,
+     "ok": false
+    },
+    {
+     "rise_a": 3.228,
+     "twist_deg": 167.29,
+     "ok": false
+    },
+    {
+     "rise_a": 3.228,
+     "twist_deg": -167.29,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 9.3,
+   "seconds_per_candidate": 0.187,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "8.8 of 34.6 C2",
+   "hand": -1,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 15.6,
+   "first": {
+    "rise_a": 8.7996,
+    "twist_deg": 145.3997,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 8.802043914794922,
+    "twist_deg": -34.59869384765625,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 6.53,
+     "cv_cc": 0.6643,
+     "cv_z": 4.58,
+     "mock_cc": 0.4806,
+     "mock_z": 6.53
+    },
+    "best_wrong_z": 4.95,
+    "n": 14,
+    "lattice_points": 7,
+    "gap_z": 1.58,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0564,
+     "sd": 0.065,
+     "p95": 0.1999,
+     "max": 0.2748,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1202,
+     "sd": 0.1189,
+     "p95": 0.3498,
+     "max": 0.3588,
+     "n": 24
+    }
+   },
+   "identity": 0.4864,
+   "fourier": [
+    {
+     "rise_a": 3.051,
+     "twist_deg": 168.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.051,
+     "twist_deg": -168.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.014,
+     "twist_deg": 168.15,
+     "ok": false
+    },
+    {
+     "rise_a": 3.014,
+     "twist_deg": -168.15,
+     "ok": false
+    },
+    {
+     "rise_a": 3.34,
+     "twist_deg": 166.86,
+     "ok": false
+    },
+    {
+     "rise_a": 3.34,
+     "twist_deg": -166.86,
+     "ok": false
+    },
+    {
+     "rise_a": 3.282,
+     "twist_deg": 167.09,
+     "ok": false
+    },
+    {
+     "rise_a": 3.282,
+     "twist_deg": -167.09,
+     "ok": false
+    },
+    {
+     "rise_a": 3.126,
+     "twist_deg": 167.71,
+     "ok": false
+    },
+    {
+     "rise_a": 3.126,
+     "twist_deg": -167.71,
+     "ok": false
+    },
+    {
+     "rise_a": 3.188,
+     "twist_deg": 167.46,
+     "ok": false
+    },
+    {
+     "rise_a": 3.188,
+     "twist_deg": -167.46,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 10.5,
+   "seconds_per_candidate": 0.254,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "8.8 of 34.6 C2",
+   "hand": -1,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 16.1,
+   "first": {
+    "rise_a": 8.7987,
+    "twist_deg": 145.4021,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 8.798748016357422,
+    "twist_deg": 145.4021453857422,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 7.92,
+     "cv_cc": 0.4093,
+     "cv_z": 5.71,
+     "mock_cc": 0.3304,
+     "mock_z": 7.92
+    },
+    "best_wrong_z": 6.01,
+    "n": 14,
+    "lattice_points": 7,
+    "gap_z": 1.91,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0342,
+     "sd": 0.0374,
+     "p95": 0.1007,
+     "max": 0.166,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0577,
+     "sd": 0.0616,
+     "p95": 0.181,
+     "max": 0.1915,
+     "n": 24
+    }
+   },
+   "identity": 0.2247,
+   "fourier": [
+    {
+     "rise_a": 3.003,
+     "twist_deg": 168.18,
+     "ok": false
+    },
+    {
+     "rise_a": 3.003,
+     "twist_deg": -168.18,
+     "ok": false
+    },
+    {
+     "rise_a": 3.358,
+     "twist_deg": 166.78,
+     "ok": false
+    },
+    {
+     "rise_a": 3.358,
+     "twist_deg": -166.78,
+     "ok": false
+    },
+    {
+     "rise_a": 3.043,
+     "twist_deg": 168.02,
+     "ok": false
+    },
+    {
+     "rise_a": 3.043,
+     "twist_deg": -168.02,
+     "ok": false
+    },
+    {
+     "rise_a": 3.287,
+     "twist_deg": 167.06,
+     "ok": false
+    },
+    {
+     "rise_a": 3.287,
+     "twist_deg": -167.06,
+     "ok": false
+    },
+    {
+     "rise_a": 3.16,
+     "twist_deg": 167.56,
+     "ok": false
+    },
+    {
+     "rise_a": 3.16,
+     "twist_deg": -167.56,
+     "ok": false
+    },
+    {
+     "rise_a": 3.223,
+     "twist_deg": 167.31,
+     "ok": false
+    },
+    {
+     "rise_a": 3.223,
+     "twist_deg": -167.31,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 10.9,
+   "seconds_per_candidate": 0.263,
+   "options": {
+    "hand": -1
+   }
+  },
+  {
+   "case": "8.8 of 34.6 C2",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 9.3,
+   "first": {
+    "rise_a": 8.7976,
+    "twist_deg": 34.5991,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 8.797577857971191,
+    "twist_deg": 34.599117279052734,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 8.01,
+     "cv_cc": 1.0,
+     "cv_z": 3.95,
+     "mock_cc": 0.618,
+     "mock_z": 8.01
+    },
+    "best_wrong_z": 6.55,
+    "n": 15,
+    "lattice_points": 3,
+    "gap_z": 1.46,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0604,
+     "sd": 0.0696,
+     "p95": 0.1464,
+     "max": 0.3331,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1904,
+     "sd": 0.205,
+     "p95": 0.5751,
+     "max": 0.6553,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 3.516,
+     "twist_deg": 166.15,
+     "ok": false
+    },
+    {
+     "rise_a": 3.516,
+     "twist_deg": -166.15,
+     "ok": false
+    },
+    {
+     "rise_a": 3.047,
+     "twist_deg": 168.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.047,
+     "twist_deg": -168.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.011,
+     "twist_deg": 127.91,
+     "ok": false
+    },
+    {
+     "rise_a": 3.011,
+     "twist_deg": -127.91,
+     "ok": false
+    },
+    {
+     "rise_a": 3.163,
+     "twist_deg": 167.54,
+     "ok": false
+    },
+    {
+     "rise_a": 3.163,
+     "twist_deg": -167.54,
+     "ok": false
+    },
+    {
+     "rise_a": 3.553,
+     "twist_deg": 166.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.553,
+     "twist_deg": -166.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.288,
+     "twist_deg": 111.37,
+     "ok": false
+    },
+    {
+     "rise_a": 3.288,
+     "twist_deg": -111.37,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 5.6,
+   "seconds_per_candidate": 0.136,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "8.8 of 34.6 C2",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 8.6,
+   "first": {
+    "rise_a": 8.7976,
+    "twist_deg": -145.4022,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 8.794771194458008,
+    "twist_deg": 34.594970703125,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 7.64,
+     "cv_cc": 0.6438,
+     "cv_z": 5.18,
+     "mock_cc": 0.4357,
+     "mock_z": 7.64
+    },
+    "best_wrong_z": 6.4,
+    "n": 16,
+    "lattice_points": 3,
+    "gap_z": 1.24,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0375,
+     "sd": 0.0521,
+     "p95": 0.0969,
+     "max": 0.2509,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0768,
+     "sd": 0.1095,
+     "p95": 0.2917,
+     "max": 0.3616,
+     "n": 24
+    }
+   },
+   "identity": 0.4644,
+   "fourier": [
+    {
+     "rise_a": 3.049,
+     "twist_deg": 128.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.049,
+     "twist_deg": -128.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.012,
+     "twist_deg": 127.91,
+     "ok": false
+    },
+    {
+     "rise_a": 3.012,
+     "twist_deg": -127.91,
+     "ok": false
+    },
+    {
+     "rise_a": 3.095,
+     "twist_deg": 128.12,
+     "ok": false
+    },
+    {
+     "rise_a": 3.095,
+     "twist_deg": -128.12,
+     "ok": false
+    },
+    {
+     "rise_a": 3.14,
+     "twist_deg": 128.24,
+     "ok": false
+    },
+    {
+     "rise_a": 3.14,
+     "twist_deg": -128.24,
+     "ok": false
+    },
+    {
+     "rise_a": 3.017,
+     "twist_deg": 168.12,
+     "ok": false
+    },
+    {
+     "rise_a": 3.017,
+     "twist_deg": -168.12,
+     "ok": false
+    },
+    {
+     "rise_a": 3.0,
+     "twist_deg": 112.13,
+     "ok": false
+    },
+    {
+     "rise_a": 3.0,
+     "twist_deg": -112.13,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 4.7,
+   "seconds_per_candidate": 0.13,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "8.8 of 34.6 C2",
+   "hand": 1,
+   "groove": 0.4,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 7.4,
+   "first": {
+    "rise_a": 8.7942,
+    "twist_deg": -145.4046,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 8.794229507446289,
+    "twist_deg": 34.59449005126953,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 8.41,
+     "cv_cc": 0.3846,
+     "cv_z": 7.18,
+     "mock_cc": 0.2972,
+     "mock_z": 8.41
+    },
+    "best_wrong_z": 7.0,
+    "n": 11,
+    "lattice_points": 3,
+    "gap_z": 1.41,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.023,
+     "sd": 0.0326,
+     "p95": 0.0625,
+     "max": 0.1547,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.037,
+     "sd": 0.0484,
+     "p95": 0.1368,
+     "max": 0.1636,
+     "n": 24
+    }
+   },
+   "identity": 0.2076,
+   "fourier": [
+    {
+     "rise_a": 3.02,
+     "twist_deg": 168.1,
+     "ok": false
+    },
+    {
+     "rise_a": 3.02,
+     "twist_deg": -168.1,
+     "ok": false
+    },
+    {
+     "rise_a": 3.035,
+     "twist_deg": 168.04,
+     "ok": false
+    },
+    {
+     "rise_a": 3.035,
+     "twist_deg": -168.04,
+     "ok": false
+    },
+    {
+     "rise_a": 3.115,
+     "twist_deg": 167.73,
+     "ok": false
+    },
+    {
+     "rise_a": 3.115,
+     "twist_deg": -167.73,
+     "ok": false
+    },
+    {
+     "rise_a": 3.188,
+     "twist_deg": 167.44,
+     "ok": false
+    },
+    {
+     "rise_a": 3.188,
+     "twist_deg": -167.44,
+     "ok": false
+    },
+    {
+     "rise_a": 3.24,
+     "twist_deg": 167.24,
+     "ok": false
+    },
+    {
+     "rise_a": 3.24,
+     "twist_deg": -167.24,
+     "ok": false
+    },
+    {
+     "rise_a": 3.448,
+     "twist_deg": 166.42,
+     "ok": false
+    },
+    {
+     "rise_a": 3.448,
+     "twist_deg": -166.42,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 3.8,
+   "seconds_per_candidate": 0.11,
+   "options": {
+    "hand": 1,
+    "groove": 0.4
+   }
+  },
+  {
+   "case": "8.8 of 34.6 C2",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": "inf",
+   "seed": 0,
+   "seconds": 14.4,
+   "first": {
+    "rise_a": 8.7976,
+    "twist_deg": -145.4047,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 8.797577857971191,
+    "twist_deg": 34.59527587890625,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 7.55,
+     "cv_cc": 0.9999,
+     "cv_z": 3.9,
+     "mock_cc": 0.6026,
+     "mock_z": 7.55
+    },
+    "best_wrong_z": 7.53,
+    "n": 14,
+    "lattice_points": 2,
+    "gap_z": 0.02,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0555,
+     "sd": 0.0725,
+     "p95": 0.1257,
+     "max": 0.3559,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.1931,
+     "sd": 0.2069,
+     "p95": 0.5488,
+     "max": 0.7434,
+     "n": 24
+    }
+   },
+   "identity": 1.0,
+   "fourier": [
+    {
+     "rise_a": 3.048,
+     "twist_deg": 168.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.048,
+     "twist_deg": -168.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.517,
+     "twist_deg": 166.16,
+     "ok": false
+    },
+    {
+     "rise_a": 3.517,
+     "twist_deg": -166.16,
+     "ok": false
+    },
+    {
+     "rise_a": 3.024,
+     "twist_deg": 127.94,
+     "ok": false
+    },
+    {
+     "rise_a": 3.024,
+     "twist_deg": -127.94,
+     "ok": false
+    },
+    {
+     "rise_a": 3.147,
+     "twist_deg": 128.26,
+     "ok": false
+    },
+    {
+     "rise_a": 3.147,
+     "twist_deg": -128.26,
+     "ok": false
+    },
+    {
+     "rise_a": 3.073,
+     "twist_deg": 128.07,
+     "ok": false
+    },
+    {
+     "rise_a": 3.073,
+     "twist_deg": -128.07,
+     "ok": false
+    },
+    {
+     "rise_a": 3.106,
+     "twist_deg": 128.15,
+     "ok": false
+    },
+    {
+     "rise_a": 3.106,
+     "twist_deg": -128.15,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 10.6,
+   "seconds_per_candidate": 0.264,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "8.8 of 34.6 C2",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": 1.0,
+   "seed": 0,
+   "seconds": 16.4,
+   "first": {
+    "rise_a": 2.9334,
+    "twist_deg": -168.4643,
+    "ok": false,
+    "k": 0,
+    "truth_family": null
+   },
+   "second": {
+    "rise_a": 2.9334356784820557,
+    "twist_deg": -168.4642791748047,
+    "ok": false,
+    "k": 0,
+    "truth_rank": 2,
+    "truth": {
+     "model_z": 6.96,
+     "cv_cc": 0.6512,
+     "cv_z": 4.91,
+     "mock_cc": 0.4371,
+     "mock_z": 6.96
+    },
+    "best_wrong_z": 7.44,
+    "n": 17,
+    "lattice_points": 2,
+    "gap_z": -0.48,
+    "cv_z_ok": true,
+    "mock_z_ok": false
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0357,
+     "sd": 0.0577,
+     "p95": 0.086,
+     "max": 0.2817,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0752,
+     "sd": 0.1173,
+     "p95": 0.2806,
+     "max": 0.4025,
+     "n": 24
+    }
+   },
+   "identity": 0.4729,
+   "fourier": [
+    {
+     "rise_a": 3.047,
+     "twist_deg": 167.99,
+     "ok": false
+    },
+    {
+     "rise_a": 3.047,
+     "twist_deg": -167.99,
+     "ok": false
+    },
+    {
+     "rise_a": 3.054,
+     "twist_deg": 111.98,
+     "ok": false
+    },
+    {
+     "rise_a": 3.054,
+     "twist_deg": -111.98,
+     "ok": false
+    },
+    {
+     "rise_a": 3.085,
+     "twist_deg": 111.9,
+     "ok": false
+    },
+    {
+     "rise_a": 3.085,
+     "twist_deg": -111.9,
+     "ok": false
+    },
+    {
+     "rise_a": 3.0,
+     "twist_deg": 168.18,
+     "ok": false
+    },
+    {
+     "rise_a": 3.0,
+     "twist_deg": -168.18,
+     "ok": false
+    },
+    {
+     "rise_a": 3.085,
+     "twist_deg": 128.1,
+     "ok": false
+    },
+    {
+     "rise_a": 3.085,
+     "twist_deg": -128.1,
+     "ok": false
+    },
+    {
+     "rise_a": 3.299,
+     "twist_deg": 167.01,
+     "ok": false
+    },
+    {
+     "rise_a": 3.299,
+     "twist_deg": -167.01,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 11.1,
+   "seconds_per_candidate": 0.31,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  },
+  {
+   "case": "8.8 of 34.6 C2",
+   "hand": 1,
+   "groove": 0.7,
+   "snr": 0.3,
+   "seed": 0,
+   "seconds": 15.7,
+   "first": {
+    "rise_a": 8.795,
+    "twist_deg": -145.4075,
+    "ok": true,
+    "k": 1,
+    "truth_family": 1
+   },
+   "second": {
+    "rise_a": 8.79297924041748,
+    "twist_deg": 34.59115982055664,
+    "ok": true,
+    "k": 1,
+    "truth_rank": 1,
+    "truth": {
+     "model_z": 8.0,
+     "cv_cc": 0.3923,
+     "cv_z": 6.78,
+     "mock_cc": 0.3053,
+     "mock_z": 8.0
+    },
+    "best_wrong_z": 7.78,
+    "n": 10,
+    "lattice_points": 3,
+    "gap_z": 0.22,
+    "cv_z_ok": true,
+    "mock_z_ok": true
+   },
+   "null": {
+    "mock": {
+     "mean": 0.0204,
+     "sd": 0.0356,
+     "p95": 0.0564,
+     "max": 0.1686,
+     "n": 24
+    },
+    "cv": {
+     "mean": 0.0365,
+     "sd": 0.0525,
+     "p95": 0.1336,
+     "max": 0.1871,
+     "n": 24
+    }
+   },
+   "identity": 0.213,
+   "fourier": [
+    {
+     "rise_a": 3.043,
+     "twist_deg": 168.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.043,
+     "twist_deg": -168.0,
+     "ok": false
+    },
+    {
+     "rise_a": 3.518,
+     "twist_deg": 166.14,
+     "ok": false
+    },
+    {
+     "rise_a": 3.518,
+     "twist_deg": -166.14,
+     "ok": false
+    },
+    {
+     "rise_a": 3.013,
+     "twist_deg": 168.14,
+     "ok": false
+    },
+    {
+     "rise_a": 3.013,
+     "twist_deg": -168.14,
+     "ok": false
+    },
+    {
+     "rise_a": 3.447,
+     "twist_deg": 166.43,
+     "ok": false
+    },
+    {
+     "rise_a": 3.447,
+     "twist_deg": -166.43,
+     "ok": false
+    },
+    {
+     "rise_a": 3.332,
+     "twist_deg": 166.88,
+     "ok": false
+    },
+    {
+     "rise_a": 3.332,
+     "twist_deg": -166.88,
+     "ok": false
+    },
+    {
+     "rise_a": 3.204,
+     "twist_deg": 167.39,
+     "ok": false
+    },
+    {
+     "rise_a": 3.204,
+     "twist_deg": -167.39,
+     "ok": false
+    }
+   ],
+   "fourier_has_truth": false,
+   "seconds_model": 9.7,
+   "seconds_per_candidate": 0.226,
+   "options": {
+    "hand": 1,
+    "groove": 0.7
+   }
+  }
+ ]
+}

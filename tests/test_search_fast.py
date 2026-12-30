@@ -213,6 +213,7 @@ def test_blocked_fallback_lets_go_of_the_first_attempt(flags, monkeypatch):
     idx = torch.arange(len(A))
     grids = []
     grid = ab.global_grid
+    ab._GRID_KEPT.clear()                   # (a grid kept by an earlier search of this step: made anew here)
 
     def record(*a, **k):
         if grids:
@@ -249,3 +250,97 @@ def test_fused_poses_match_torch(flags):
         (l0, s0), (l1, s1) = res[False][k], res[True][k]
         assert torch.allclose(l0, l1, rtol=1e-4, atol=1e-4)
         assert torch.allclose(s0, s1)
+
+
+@pytest.mark.parametrize("scaled,prior,topk", [(False, False, 1), (False, True, 1), (True, False, 1), (False, False, 4),
+                                               (True, True, 4)])
+def test_best_offset_first_gives_the_subtract_first_scores(scaled, prior, topk):
+    """_global_scan_kept takes each orientation's best offset before the power term and the prior (the same for every
+    offset; what follows is monotone in the cross term, rounding included): the scores, orientations and offsets of
+    subtracting first and taking the best offset after, bit for bit."""
+    g = torch.Generator().manual_seed(3)
+    S, m, F, H, hc = 7, 11, 40, 53, 16
+    Xs = torch.complex(torch.randn(S * m, F, generator=g), torch.randn(S * m, F, generator=g))
+    C2 = torch.rand(m, F, generator=g)
+    Pk = torch.randn(2 * F, H, generator=g)
+    P2k = Pk[:F] ** 2 + Pk[F:] ** 2
+    lp = torch.randn(H, generator=g) if prior else None
+    sel = torch.arange(m)
+
+    def fresh():
+        return (torch.full((m, topk), -float("inf")), torch.zeros((m, topk), dtype=torch.long),
+                torch.zeros((m, topk), dtype=torch.long)) if topk > 1 else \
+            (torch.full((m,), -float("inf")), torch.zeros(m, dtype=torch.long), torch.zeros(m, dtype=torch.long))
+    got = fresh()
+    ab._global_scan_kept(Xs, C2, Pk, P2k, hc, S, sel, scaled, lp, topk, got if topk > 1 else None,
+                         None if topk > 1 else got)
+    ref = fresh()                                   # the order before: power term and prior on (S, m, Hc), then max
+    Xc = torch.cat([Xs.real, -Xs.imag], 1)
+    for c in range(0, H, hc):
+        c1 = min(H, c + hc)
+        pw = torch.mm(C2, P2k[:, c:c1]).mul_(0.5)
+        ll = torch.mm(Xc, Pk[:, c:c1]).view(S, m, -1)
+        ll = ll.clamp_min(0) ** 2 / (4 * pw.clamp_min(1e-30)) if scaled else ll.sub_(pw)
+        if lp is not None:
+            ll.add_(lp[c:c1])
+        ll, sb = ll.max(0)
+        if topk > 1:
+            v, k = torch.topk(torch.cat([ref[0], ll], 1), topk, dim=1)
+            hh = torch.cat([ref[1], torch.arange(c, c1).expand(m, -1)], 1)
+            ref = (v, hh.gather(1, k), torch.cat([ref[2], sb], 1).gather(1, k))
+            continue
+        v, k = ll.max(1)
+        upd = v > ref[0]
+        ref[0][upd], ref[1][upd] = v[upd], k[upd] + c
+        ref[2][upd] = sb.gather(1, k[:, None])[:, 0][upd]
+    for a, b in zip(got, ref):
+        assert torch.equal(a, b)
+
+
+@pytest.mark.parametrize("scaled,prior,S", [(False, False, 7), (False, True, 7), (True, False, 7), (False, False, 1)])
+def test_float16_candidates_rescored_give_the_float32_scan(scaled, prior, S):
+    """global_search cand16 (_scan_candidates): the float16 scan's candidates scored again in float32 at every offset -
+    the float32 scan's orientations and offsets, its scores up to summation order."""
+    g = torch.Generator().manual_seed(5)
+    m, F, H, hc, T = 9, 48, 70, 16, 8
+    Xs = torch.complex(torch.randn(S * m, F, generator=g), torch.randn(S * m, F, generator=g))
+    C2 = torch.rand(m, F, generator=g)
+    Pk = torch.randn(2 * F, H, generator=g)
+    P2k = Pk[:F] ** 2 + Pk[F:] ** 2
+    lp = torch.randn(H, generator=g) if prior else None
+    sel = torch.arange(m)
+
+    def fresh():
+        return torch.full((m,), -float("inf")), torch.zeros(m, dtype=torch.long), torch.zeros(m, dtype=torch.long)
+    ref, got = fresh(), fresh()
+    ab._global_scan_kept(Xs, C2, Pk, P2k, hc, S, sel, scaled, lp, 1, None, ref)
+    sp = Pk.abs().amax()
+    ab._global_scan_kept(Xs, C2, Pk, P2k, hc, S, sel, scaled, lp, 1, None, got, c16=((Pk / sp).half(), sp, T))
+    assert torch.equal(ref[1], got[1]) and torch.equal(ref[2], got[2])
+    assert torch.allclose(ref[0], got[0], rtol=1e-5, atol=1e-5)
+
+
+def test_one_map_for_both_halves_is_projected_once(flags, monkeypatch):
+    """global_search with the same reference for both half sets (a search from one start map) projects the grid once;
+    the results are those of two equal references."""
+    import copy
+    clf, refs, A, t, half = _case(n=13, J=1, b=16)
+    for r in refs:
+        r.projection_layout()
+    A, t = A[:, 0], t[:, 0]
+    idx = torch.arange(len(A))
+    ab.GLOBAL_KEEP_PROJ = True
+    n_proj = [0]
+    real = ab.Volume.project
+
+    def project(self, A_, *a, **k):
+        n_proj[0] += A_.reshape(-1, 3, 3).shape[0]
+        return real(self, A_, *a, **k)
+    monkeypatch.setattr(ab.Volume, "project", project)
+    one = ab.global_search(clf, idx, A, t, [refs[0], refs[0]], half, 8.0, 20.0, log=lambda *a: None)
+    n_one, n_proj[0] = n_proj[0], 0
+    two = ab.global_search(clf, idx, A, t, [refs[0], copy.deepcopy(refs[0])], half, 8.0, 20.0, log=lambda *a: None)
+    H = len(ab.global_grid(20.0, None, 0.0, "cpu", refine=True))
+    assert n_proj[0] - n_one == H
+    for a, b in zip(one, two):
+        assert torch.equal(a, b)

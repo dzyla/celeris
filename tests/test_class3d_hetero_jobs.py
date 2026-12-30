@@ -180,9 +180,8 @@ def test_hetero_refine_runs_without_poses(tmp_path, two_objects, monkeypatch):
     object and the object with a domain), every particle shifted 5 - 10 A from the box centre (the search's grid: 0,
     8 and 11.3 A): the classes are the objects, the shifts and orientations come back. Measured (2 threads, ~25 s):
     class accuracy 0.993 (all in one class 0.58), shift error median / 90 % 1.38 / 2.38 A (true shifts' median 7.9 A),
-    orientation error 3.3 / 5.8 deg; with the shift search taken out (CELERIS_HETERO_NOPOSE_SHIFT_STEP_A=100: the
-    centre only) 0.857, 1.55 / 5.94 A, 5.5 / 133 deg. Halves split as Refine3D's from a map alone, the start is
-    "references", and the half-set record counts the global search as shared with the references; the first
+    orientation error 3.3 / 5.8 deg; with the shift search taken out (CELERIS_HETERO_NOPOSE_SHIFT_STEP_A=100, which
+    then searched the centre only) 0.857, 1.55 / 5.94 A, 5.5 / 133 deg. Halves split as Refine3D's from a map alone, and the half-set record counts the global search as shared with the references; the first
     references' scales are fitted on every particle of theirs the subset's searches aligned (not a 500-particle draw)."""
     import torch
     from celeris import abinitio as ab
@@ -205,7 +204,7 @@ def test_hetero_refine_runs_without_poses(tmp_path, two_objects, monkeypatch):
     job = hetero_refine_job(prj, ex, "none", st)
     assert job.params["poses"] is None
     summ = run_hetero_refine(prj, job, log=lambda *a, **k: None)
-    assert summ["start"] == "references" and summ["start_poses"] == "global search (no poses)"
+    assert summ["start_poses"] == "global search (no poses)"
     # (scale_without_poses: 3 fits; scales_by_members: at least one per round, 2 rounds - so 5 fail without it)
     assert len(fits) >= 5 and all(n_ >= m for m, n_ in fits), fits
     p, lab, tt, At = _truth_rows(prj, prj.job(job.id), ex, labels, t, A)
@@ -229,7 +228,7 @@ def test_hetero_refine_runs_without_poses(tmp_path, two_objects, monkeypatch):
     rec = summ["validation"]
     assert "record_failed" not in {x["code"] for x in rec["reasons"]}
     assert any("global search" in str(x) for x in rec["shared"])
-    with pytest.raises(ValueError, match="global_search on"):
+    with pytest.raises(ValueError, match="global_search off"):
         hetero_refine_job(prj, ex, "none", HeteroRefineSettings(references=tuple(refs), global_search=False))
 
 
@@ -351,64 +350,10 @@ def _posed_project(tmp_path, two_objects, name):
     return prj, j, ex, refs
 
 
-@pytest.mark.parametrize("n", [60, 300])
-def test_hetero_refine_reports_final_classes_check(tmp_path, two_objects, n):
-    """Test the stored verdict and class table at the input poses, including an undersized half set."""
-    from celeris.jobs import HeteroRefineSettings, hetero_refine_job, run_hetero_refine
-    from celeris.star import read_star, write_star
-
-    d, star, maps, labels, t, A = two_objects
-    blocks = read_star(star)
-    blocks["particles"] = blocks["particles"].iloc[:n].copy()
-    path = str(d / f"particles_{n}.star")
-    write_star(path, blocks)
-    subset = d, path, maps, labels[:n], t[:n], A[:n]
-    prj, pj, ex, refs = _posed_project(tmp_path, subset, f"final_{n}")
-    st = HeteroRefineSettings(references=(refs[0], refs[0]), start="classes", start_res_a=12., n_iter=1,
-                              diameter_a=120, sharpen=False, local_res=False, scratch="off")
-    job = hetero_refine_job(prj, ex, pj.id, st)
-    run_hetero_refine(prj, job, log=lambda *a, **kw: None)
-    s = prj.summary_of(job.id)
-    assert s["final_classes"]["poses"] == "input" and s["particles"] == n
-    check = s["reproducibility"]
-    assert check["res_a"] == 12. and "split_reproduced" not in s
-    assert not any("split is not in the data" in w for w in s["warnings"])
-    if n == 60:
-        assert check["reproduced"] is None and check["note"] in s["warnings"]
-        assert all("reproducibility_r" not in r for r in s["class_table"])
-    else:
-        assert check["reproduced"] == 2, check
-        assert {r["cls"]: r["reproducibility_r"] for r in s["class_table"]} == {
-            p["cls"]: p["r"] for p in check["pairs"]}
-
-
-def test_hetero_refine_keeps_maps_after_half_check_oom(tmp_path, two_objects, monkeypatch):
-    """The final-class check is optional, even after the class maps and assignments are written."""
-    from celeris import gpu, jobs_hetero as h
-
-    def no_memory(*a, **kw):
-        raise gpu.OutOfMemoryError("simulated half-set allocation failure")
-
-    monkeypatch.setattr(h, "final_classes_check", no_memory)
-    prj, pj, ex, refs = _posed_project(tmp_path, two_objects, "check_oom")
-    st = h.HeteroRefineSettings(references=(refs[0], refs[0]), start="classes", start_res_a=12., n_iter=1,
-                               diameter_a=120, sharpen=False, local_res=False, scratch="off")
-    job = h.hetero_refine_job(prj, ex, pj.id, st)
-    h.run_hetero_refine(prj, job, log=lambda *a, **kw: None)
-    saved = prj.job(job.id)
-    assert saved.status == "finished" and all(saved.find(f"class{k:02d}_map.mrc") for k in (1, 2))
-    s = prj.summary_of(job.id)
-    check = s["reproducibility"]
-    assert check["reproduced"] is None and not check["pairs"]
-    assert "GPU memory" in check["note"] and check["note"] in s["warnings"]
-    assert not any("split is not in the data" in w for w in s["warnings"])
-
-
 def test_the_box_refusal_applies_only_when_a_global_search_runs(tmp_path, two_objects):
-    """The coarse-search refusal is for searches that run: a posed Refine3D with global_iters 0 and
-    search_new off (a stale global_res_a 200 A on the 144 A box), a posed HeteroRefine whose classes start from a 3D
-    classification (no global search: start classes, and auto with one reference twice), and a posed HeteroRefine with
-    global_search off are made; the same settings with the search on are refused."""
+    """The coarse-search refusal is for searches that run: a posed Refine3D with global_iters 0 and search_new off (a
+    stale global_res_a 200 A on the 144 A box) is made; with the search on it is refused, and so is every HeteroRefine
+    (each particle searches every map)."""
     from celeris.jobs import HeteroRefineSettings, Refine3DSettings, hetero_refine_job, refine3d_job
     prj, pj, ex, refs = _posed_project(tmp_path, two_objects, "refuse_posed")
     refine3d_job(prj, ex, pj.id, refs[0], Refine3DSettings(global_res_a=200.0))
@@ -416,41 +361,117 @@ def test_the_box_refusal_applies_only_when_a_global_search_runs(tmp_path, two_ob
         refine3d_job(prj, ex, pj.id, refs[0], Refine3DSettings(global_res_a=200.0, global_iters=2))
     with pytest.raises(ValueError, match=r"global_res_a 200 A"):
         refine3d_job(prj, ex, pj.id, refs[0], Refine3DSettings(global_res_a=200.0, search_new=True))
-    hetero_refine_job(prj, ex, pj.id, HeteroRefineSettings(references=(refs[0], refs[0]), start="classes",
-                                                           global_res_a=200.0))
-    hetero_refine_job(prj, ex, pj.id, HeteroRefineSettings(references=(refs[0], refs[0]), global_res_a=200.0))
-    hetero_refine_job(prj, ex, pj.id, HeteroRefineSettings(references=tuple(refs), global_search=False,
-                                                           global_res_a=200.0))
     with pytest.raises(ValueError, match=r"global_res_a 200 A"):
         hetero_refine_job(prj, ex, pj.id, HeteroRefineSettings(references=tuple(refs), global_res_a=200.0))
-    with pytest.raises(ValueError, match=r"global_res_a 200 A"):      # (auto: the search finds the new particles)
-        hetero_refine_job(prj, ex, pj.id, HeteroRefineSettings(references=(refs[0], refs[0]), global_res_a=200.0,
-                                                               search_new=True))
 
 
-@pytest.mark.parametrize("res_start", [100.0, 150.0])
-def test_posed_hetero_refine_scales_with_the_search_band(tmp_path, two_objects, monkeypatch, res_start):
-    """A posed HeteroRefine fitted its first reference's scale from shell 2 on: at res_start_a 100 A
-    in the 144 A box (box / res = 1.44) that band holds no frequency and the fit gave 0 - every reference zeroed. It is
-    fitted again from shell 1 (as Refine3D's start, refinecore.scale_start; never 0). At 150 A no shell is in either band
-    (the scale fit's nor the amplitude match's, 0.48 - 0.96): the scales are kept and the log says so - no NaN."""
-    from celeris import jobs_hetero
-    from celeris.jobs import HeteroRefineSettings, hetero_refine_job, run_hetero_refine
-    seen, lines = [], []
-    real = jobs_hetero._amplitude
+def test_hetero_refine_starts_from_different_maps_and_keeps_no_poses(tmp_path, two_objects):
+    """HeteroRefine starts from K different maps: one map given twice (also as "12" and "12:1") is refused with the way
+    to K maps (an InitialModel with K classes), global_search off is refused, and a poses job given to classes that are
+    not helical is accepted (the run does not use it: every particle searches every map); the modes that started from
+    the input poses (prior_deg / prior_a, focus_mask, rescue_iters) are gone."""
+    from celeris.jobs import HeteroRefineSettings, hetero_refine_job, repeated_maps
+    prj, pj, ex, refs = _posed_project(tmp_path, two_objects, "kmaps")
+    with pytest.raises(ValueError, match="make an InitialModel with 2 classes"):
+        hetero_refine_job(prj, ex, pj.id, HeteroRefineSettings(references=(refs[0], refs[0])))
+    with pytest.raises(ValueError, match="global_search off"):
+        hetero_refine_job(prj, ex, pj.id, HeteroRefineSettings(references=tuple(refs), global_search=False))
+    assert repeated_maps(("12", "12:1", "decoy", "decoy", "13")) == ["12:1"]
+    assert repeated_maps(("12:1", "12:2", "decoy", "decoy")) == []
+    job = hetero_refine_job(prj, ex, pj.id, HeteroRefineSettings(references=tuple(refs)))
+    assert job.params["poses"] == pj.id
+    hetero_refine_job(prj, ex, pj.id, HeteroRefineSettings(references=(refs[0], "decoy", "decoy")))
+    from celeris.jobspec import coerce
+    with pytest.raises(ValueError, match="input poses are not used"):
+        coerce(HeteroRefineSettings, {"prior_deg": 2.0})
+    fields = set(HeteroRefineSettings.__dataclass_fields__)
+    assert not fields & {"focus_mask", "rescue_iters", "rescue_frac", "start", "final_classes", "start_res_a"}
 
-    def spy(vol, *a, **k):
-        seen.append(float(vol.abs().max()))
-        return real(vol, *a, **k)
-    monkeypatch.setattr(jobs_hetero, "_amplitude", spy)
-    prj, pj, ex, refs = _posed_project(tmp_path, two_objects, f"hposed{res_start:g}")
-    st = HeteroRefineSettings(references=tuple(refs), n_iter=1, sharpen=False, local_res=False, diameter_a=120,
-                              scratch="off", global_search=False, res_start_a=res_start)
-    run_hetero_refine(prj, hetero_refine_job(prj, ex, pj.id, st), log=lambda *a, **k: lines.append(" ".join(map(str, a))))
-    assert seen and np.isfinite(seen[0]) and seen[0] > 0, seen
-    if res_start == 150.0:
-        assert any("had no frequency" in x and "scale kept" in x for x in lines), lines
-        assert any("amplitude" in x and "kept" in x for x in lines), lines
+
+def test_no_pose_search_shifts_a_particle_under_one_grid_step():
+    """The search without poses steps res / 2 within a tenth of the diameter. A range under one step - a 60 A particle
+    at the 15 A default - was the single shift (0, 0), so no shift was searched: it is searched at its own length each
+    way (as Refine3D's start from a map, jobs_refine3d.map_search_shifts); a range of a step or more keeps its grid."""
+    import torch
+    from celeris.jobs_hetero import no_pose_shifts
+
+    def old(res_a, d):
+        r, st = 0.1 * d, res_a / 2
+        k = int(r // st)
+        g1 = torch.arange(-k, k + 1, dtype=torch.float32) * st
+        sh = torch.stack(torch.meshgrid(g1, g1, indexing="xy"), -1).reshape(-1, 2)
+        return sh[sh.norm(dim=1) <= r + 1e-3]
+    for res_a, d in ((15.0, 75.0), (15.0, 120.0), (15.0, 300.0), (20.0, 160.0), (15.0, 0.0)):
+        assert torch.equal(no_pose_shifts(res_a, d), old(res_a, d)), (res_a, d)
+    sh = no_pose_shifts(15.0, 60.0)
+    assert sorted(map(tuple, sh.tolist())) == [(-6.0, 0.0), (0.0, -6.0), (0.0, 0.0), (0.0, 6.0), (6.0, 0.0)]
+
+
+def test_hetero_refine_counts_given_centres_beyond_the_search(tmp_path, two_objects, monkeypatch):
+    """A poses job given to a HeteroRefine (not helical) only scopes the particles: the search looks within a tenth of
+    the diameter of the extraction centre. upstream_shifts_outside counts, by uid, the particles whose aligned centre in
+    that job lies farther (aligned centre minus this extraction's centre, as Refine3D's starting shift): here the
+    imported shifts, 5 - 10 A from the box centre."""
+    from celeris.jobs import particle_source
+    from celeris.jobs_hetero import upstream_shifts_outside
+    prj, pj, ex, refs = _posed_project(tmp_path, two_objects, "reach")
+    t = two_objects[4]
+    rad = np.linalg.norm(np.asarray(t, np.float64), axis=1)
+    src = particle_source(prj, ex)
+    for reach in (4.0, 7.5, 12.0):
+        got = upstream_shifts_outside(prj, ex, prj.job(pj.id), src, reach)
+        assert got["particles"] == len(rad) and got["reach_a"] == reach, got
+        assert got["outside"] == int((rad > reach + 1e-3).sum()), (reach, got)
+        assert got["share"] == round(got["outside"] / len(rad), 4)
+    assert upstream_shifts_outside(prj, ex, prj.job(pj.id), src, 12.0)["outside"] == 0
+    # the offset is the aligned centre minus this extraction's centre: particles cut at their aligned centres (this
+    # extraction's centres moved by each pose's shift, by uid) are all inside the smallest reach; a wrong sign of the
+    # shift would put them 10 - 20 A off, shifts matched to the wrong uids up to 20 A
+    from celeris import jobs_sources as js
+    tab = prj.table(prj.job(pj.id), "particles").read()
+    sh = {int(u): (x, y) for u, x, y in zip(tab["uid"], tab["shift_x_a"], tab["shift_y_a"])}
+    real, seen = js._centres, []
+
+    def cut_at_aligned(project, job, uids, copies=None):
+        c = real(project, job, uids, copies)
+        seen.append(1)
+        if len(seen) == 1:          # (upstream_shifts_outside's first call: the centres in this extraction)
+            c = c + np.array([sh[int(u)] for u in uids], np.float64)
+        return c
+    monkeypatch.setattr(js, "_centres", cut_at_aligned)
+    got = upstream_shifts_outside(prj, ex, prj.job(pj.id), src, 0.5)
+    assert got["outside"] == 0 and got["max_a"] < 0.01 and got["particles"] == len(rad), got
+    monkeypatch.setattr(js, "_centres", real)
+    # a subset of the particles: only theirs are counted, by uid
+    keep = np.arange(0, src.N, 3)
+    u_keep = src.parts["celUid"].to_numpy(np.int64)[keep]
+    src.subset(keep)
+    got = upstream_shifts_outside(prj, ex, prj.job(pj.id), src, 7.5)
+    r_keep = np.hypot(*np.array([sh[int(u)] for u in u_keep], np.float64).T)
+    assert got["particles"] == len(keep) and got["outside"] == int((r_keep > 7.5 + 1e-3).sum()), got
+
+
+def test_symmetry_copies_searched_without_poses_are_said():
+    """HeteroRefine on symmetry-expanded particles: every copy is a particle of its own in the search (the poses that
+    relate the copies are not used); the job says so, and that copies sharing an image repeat one search. Rows without
+    copies (or all copy 0) say nothing."""
+    import pandas as pd
+    from celeris.jobs_hetero import copies_warning
+
+    class Src:
+        def __init__(self, parts):
+            self.parts = parts
+    assert copies_warning(Src(pd.DataFrame(dict(celUid=[1, 2]))), np.arange(2), "x") is None
+    assert copies_warning(Src(pd.DataFrame(dict(celUid=[1, 2], celCopy=[0, 0]))), np.arange(2), "x") is None
+    # an expanded Subtract: each copy an image of its own
+    own = pd.DataFrame(dict(celUid=[1, 1, 2, 2], celCopy=[0, 1, 0, 1],
+                            rlnImageName=["1@a.mrcs", "2@a.mrcs", "3@a.mrcs", "4@a.mrcs"]))
+    w = copies_warning(Src(own), np.arange(4), "007_Subtract")
+    assert w and "007_Subtract" in w and "symmetry copies" in w and "of its own" in w and "same search" not in w
+    # copies sharing an image: the same search repeated
+    shared = own.assign(rlnImageName=["1@a.mrcs", "1@a.mrcs", "2@a.mrcs", "2@a.mrcs"])
+    assert "same search" in copies_warning(Src(shared), np.arange(4), "x")
+    assert copies_warning(Src(shared), np.array([0, 2]), "x") is None       # (only copy 0 rows: no copies)
 
 
 def test_amplitude_match_keeps_the_scale_without_a_band_or_power():
@@ -544,12 +565,11 @@ def test_posed_refine3d_start_scale_reads_shell_one(tmp_path, two_objects, monke
     assert seen and all(np.isfinite(x) and x > 0 for x in seen), seen
 
 
-@pytest.mark.parametrize("second", ["copy", "decoy"])
-def test_no_pose_references_that_follow_another_keep_its_scale(tmp_path, two_objects, monkeypatch, second):
-    """Without poses each reference is rescaled on the particles it wins (scales_by_members). Two copies of
-    one map tie on every particle: all went to the first, the second kept its scale, and in round 2 the two - now
-    differing by scale only - split the particles by contrast, their scales moving apart. A copy takes its map's
-    shared fit, and a decoy (made from the first map, matched to its amplitude) its parent's factor."""
+def test_no_pose_references_that_follow_another_keep_its_scale(tmp_path, two_objects, monkeypatch):
+    """Without poses each reference is rescaled on the particles it wins (scales_by_members). A decoy (made from
+    the first map, matched to its amplitude) takes its parent's factor (one map given twice is
+    refused)."""
+    second = "decoy"
     from celeris import jobs_hetero
     from celeris.jobs import HeteroRefineSettings, hetero_refine_job, run_hetero_refine
     totals = []
@@ -607,72 +627,21 @@ def small_class_reference(tmp_path):
     return prj, ex, ref
 
 
-def test_no_pose_class_reference_aliases_share_fit_and_get_independent_starts(small_class_reference, monkeypatch):
-    import torch
-    from celeris import abinitio as ab, jobs_hetero as hetero
-
-    class Initialised(Exception):
-        pass
-
-    fitted, starts = [], []
-    fit = hetero.scales_by_members
-
-    def observe_fit(*args, **kwargs):
-        factors = fit(*args, **kwargs)
-        fitted.extend(factors)
-        return factors
-
-    def stop_at_refinement(clf, idx, orientations, shifts, refs, **kwargs):
-        starts.extend(refs)
-        raise Initialised
-
-    monkeypatch.setattr(hetero, "scales_by_members", observe_fit)
-    monkeypatch.setattr(ab, "refine_particles", stop_at_refinement)
+def test_a_class_reference_named_twice_is_refused_however_it_is_written(small_class_reference):
+    """A job's id, its zero-padded id, its folder name, with or without ":1": one map, refused as a repeat."""
+    from celeris import jobs, jobs_hetero as hetero
     prj, ex, ref = small_class_reference
-    s = hetero.HeteroRefineSettings(references=(str(ref.id), f"{ref.name}:1"), diameter_a=30,
-                                    res_start_a=24, global_res_a=20, scratch="off")
-    with pytest.raises(Initialised):
-        hetero.run_hetero_refine(prj, hetero.hetero_refine_job(prj, ex, "none", s), log=lambda *a, **k: None)
-    assert fitted[0] == fitted[1]
-    assert not torch.allclose(starts[0], starts[1])
-
-
-def test_no_pose_hetero_focus_uses_one_frame_for_mixed_references(small_class_reference, tmp_path, monkeypatch):
-    import torch
-    from celeris import abinitio as ab, jobs_hetero as hetero
-
-    prj, ex, _ = small_class_reference
-    n, apix = 20, 2.0
-    axis = torch.arange(n) - n // 2
-    z, y, x = torch.meshgrid(axis, axis, axis, indexing="ij")
-    region = torch.exp(-(z.square() + y.square() + x.square()) / 8)
-    consensus = torch.exp(-(z.square() + y.square() + (x - 4).square()) / 8)
-    full = prj.new_job("Refine3D", {}, [ex], "consensus")
-    prj.write_mrc(full.out("map_nomask.mrc"), consensus.numpy(), apix)
-    prj.set_status(full, "finished", {})
-    crop = prj.new_job("Refine3D", {}, [ex], "region")
-    prj.write_mrc(crop.out("map_nomask.mrc"), region[4:-4, 4:-4, 4:-4].numpy(), apix, origin_a=(16, 8, 8))
-    prj.set_status(crop, "finished", dict(frame=dict(kind="region", centre_a=[8, 0, 0],
-                                                    world_centre_a=[28, 20, 20], of=full.name)))
-    focus = str(tmp_path / "focus.mrc")
-    _write_mrc(focus, consensus, apix)
-
-    class Started(Exception):
-        pass
-
-    def check_masks(clf, idx, orientations, shifts, refs, **kwargs):
-        mask = kwargs["focus"]
-        peak = mask.shape[-1] // 2 + 4
-        assert int(mask.amax(dim=(0, 1)).argmax()) == peak
-        for start in refs:
-            assert int(start.abs().amax(dim=(0, 1)).argmax()) == pytest.approx(peak, abs=1)
-        raise Started
-
-    monkeypatch.setattr(ab, "refine_particles", check_masks)
-    s = hetero.HeteroRefineSettings(references=(str(crop.id), str(full.id)), focus_mask=focus, diameter_a=30,
-                                    res_start_a=24, global_res_a=20, scratch="off")
-    with pytest.raises(Started):
-        hetero.run_hetero_refine(prj, hetero.hetero_refine_job(prj, ex, "none", s), log=lambda *a: None)
+    for second in (f"{ref.name}:1", f"{ref.id:03d}", f"{ref.id}:1"):
+        s = hetero.HeteroRefineSettings(references=(str(ref.id), second), diameter_a=30, res_start_a=24,
+                                        global_res_a=20, scratch="off")
+        with pytest.raises(ValueError, match="make an InitialModel"):
+            hetero.hetero_refine_job(prj, ex, "none", s)
+        two = [f"{ref.id}:1", second if ":" in second else f"{second}:1"]  # (a bare job of 2 classes: asked which)
+        r = jobs.check_job(prj, "HeteroRefine", {"particles": ex.id}, dict(references=two,
+                                                                         diameter_a=30, res_start_a=24,
+                                                                         global_res_a=20))
+        assert not r["ok"] and "make an InitialModel" in r["error"], r      # (check_job says what make says)
+    assert hetero.repeated_maps((str(ref.id), f"{ref.id}:2"), prj) == []
 
 
 def test_no_pose_symmetry_centring_updates_the_written_region_origin(small_class_reference, monkeypatch):
@@ -724,35 +693,13 @@ def test_no_pose_first_fit_reaches_followers_when_amplitude_band_is_empty(small_
     monkeypatch.setattr(hetero, "scale_without_poses", observe_scale)
     monkeypatch.setattr(hetero, "match_amplitudes", stop_after_matching)
     prj, ex, ref = small_class_reference
-    refs = ("decoy", str(ref.id), str(ref.id), f"{ref.id}:2")
+    refs = ("decoy", str(ref.id), f"{ref.id}:2")
     s = hetero.HeteroRefineSettings(references=refs, diameter_a=30, res_start_a=48, scratch="off")
     with pytest.raises(Matched):
         hetero.run_hetero_refine(prj, hetero.hetero_refine_job(prj, ex, "none", s), log=lambda *a, **k: None)
     assert fits[0] != pytest.approx(1)
     torch.testing.assert_close(matched[0], decoys[0] * fits[0])
-    torch.testing.assert_close(matched[2], matched[1])
-    torch.testing.assert_close(matched[3], matched[1].flip((2,)) / fits[0])
-
-
-def test_posed_hetero_refine_fits_its_start_scale_as_refine3d(tmp_path, two_objects, monkeypatch):
-    """A posed HeteroRefine scales its first reference as Refine3D's start (refinecore.scale_start): from
-    shell 2 to max(res_start_a, 10) A, from shell 1 only when that band holds nothing."""
-    from celeris import jobs as J
-    from celeris import jobs_report
-    from celeris.jobs import HeteroRefineSettings, hetero_refine_job, run_hetero_refine
-    k_lo = []
-    real = jobs_report._scale_to_data
-
-    def spy(*a, **k):
-        k_lo.append(k.get("k_lo", 2.0))
-        return real(*a, **k)
-    for mod_ in (J, jobs_report):
-        monkeypatch.setattr(mod_, "_scale_to_data", spy)
-    prj, q, ex, refs = _posed_project(tmp_path, two_objects, "posed_k2")
-    st = HeteroRefineSettings(references=tuple(refs), n_iter=1, sharpen=False, local_res=False, diameter_a=120,
-                              scratch="off", global_search=False, res_start_a=12.0)
-    run_hetero_refine(prj, hetero_refine_job(prj, ex, q, st), log=lambda *a, **k: None)
-    assert k_lo and k_lo[0] == 2.0, k_lo
+    torch.testing.assert_close(matched[2], matched[1].flip((2,)) / fits[0])
 
 
 def test_search_new_and_helical_trials_search_no_coarser_than_the_box(tmp_path, two_objects, monkeypatch):
@@ -784,6 +731,8 @@ def test_search_new_and_helical_trials_search_no_coarser_than_the_box(tmp_path, 
                         log=lambda *a, **k: None)
     assert res and max(res) <= 72.0 + 1e-6, res
     assert any("coarser than the particles' 144 A box" in w for w in summ.get("warnings", [])), summ.get("warnings")
+    # (both halves start from the one reference map here: the newcomers are searched on it, and the record says so)
+    assert summ["newcomer_search"]["reference"] == "the start map" and summ["newcomer_search"]["particles"] > 0
 
     class Stop(Exception):
         pass
@@ -902,29 +851,6 @@ def test_no_pose_hetero_on_recentred_images_places_starts_and_mask_in_their_regi
             prof = start.abs().amax(dim=(0, 1))
             assert float(prof.max()) > 0
             assert int(prof.argmax()) == pytest.approx(c + k, abs=1)
-        raise Started
-
-    monkeypatch.setattr(ab, "refine_particles", check)
-    with pytest.raises(Started):
-        hetero.run_hetero_refine(prj, hetero.hetero_refine_job(prj, ex, "none", s), log=lambda *a: None)
-
-
-def test_no_pose_hetero_on_recentred_images_runs_with_a_focus_mask(small_class_reference, tmp_path, monkeypatch):
-    """A focus mask on re-centred images without poses is placed in their region (not refused as with poses)."""
-    import torch
-    from celeris import abinitio as ab, jobs_hetero as hetero
-
-    prj, ex, s = _recentred_case(small_class_reference, tmp_path, monkeypatch)
-    s.focus_mask, s.mask = s.mask, "auto"
-
-    class Started(Exception):
-        pass
-
-    def check(clf, idx, orientations, shifts, refs, **kwargs):
-        fm = kwargs["focus"]
-        prof = fm.sum(dim=(0, 1))
-        assert float(fm.sum()) > 0
-        assert float((prof * torch.arange(len(prof))).sum() / prof.sum()) == pytest.approx(fm.shape[-1] // 2, abs=0.6)
         raise Started
 
     monkeypatch.setattr(ab, "refine_particles", check)
@@ -1052,3 +978,36 @@ def test_hetero_refine_records_ref_denmod_of_its_class_refinements(tmp_path, two
     assert recs and all(r.get("cls") in (1, 2) and r["estimator"] == "within-half (fscadd)" for r in recs), recs
     assert any(h.get("applied") for r in recs for h in r["halves"]), recs      # (a record is not a modification)
     assert "within-half" in (summ.get("ref_denmod_note") or ""), summ.get("ref_denmod_note")
+
+
+def test_a_class_merged_after_the_last_fits_gets_no_posterior(tmp_path, two_objects, monkeypatch):
+    """The engine merges a class left with fewer than max(50, 1 %) particles into the others after the E-step's fits;
+    in the last iteration its column of those fits (refine_particles.last_ll) stays finite, so a hard HeteroRefine's
+    posteriors - softmax of them - put the merged particles' largest probability on the empty class: prob_k disagreed
+    with cls and the table gave the empty class a weight and confident particles. Here the engine's state after such a
+    merge is made from a real run (class 2's particles moved to class 1, the fits kept)."""
+    from celeris import abinitio as ab
+    from celeris.jobs import HeteroRefineSettings, hetero_refine_job, run_hetero_refine
+    real = ab.refine_particles
+
+    def merged(*a, **k):
+        # (the engine writes its last_* records on the module's name, i.e. on this wrapper)
+        out = list(real(*a, **k))
+        z = out[3].clone()
+        z[z == 1] = 0                       # (what the merge does with two classes: class 2's particles to class 1)
+        out[3] = z
+        return tuple(out)
+    merged.__dict__.update(real.__dict__)   # (the attributes the engine reads before it writes them)
+    monkeypatch.setattr(ab, "refine_particles", merged)
+    prj, ex, refs = _two_object_project(tmp_path, two_objects, "hm")
+    st = HeteroRefineSettings(references=tuple(refs), n_iter=3, sharpen=False, local_res=False, diameter_a=120,
+                              scratch="off", global_res_a=16.0, res_start_a=12.0, check_halves=False)
+    job = hetero_refine_job(prj, ex, "none", st)
+    summ = run_hetero_refine(prj, job, log=lambda *a, **k: None)
+    p = prj.table(prj.job(job.id), "particles").read()
+    cls = np.asarray(p["cls"], np.int64)
+    prob = np.stack([np.asarray(p["prob_1"], float), np.asarray(p["prob_2"], float)], 1)
+    assert (cls == 0).all()
+    row2 = summ["class_table"][1]
+    assert row2["particles"] == 0 and row2["weight"] == 0 and row2["confident"] == 0, row2
+    assert (prob.argmax(1) == cls).all() and np.allclose(prob.sum(1), 1, atol=1e-5)

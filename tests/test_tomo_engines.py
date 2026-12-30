@@ -16,7 +16,7 @@ from celeris import tomo_engines as te
 from celeris import tomo_quality as tq
 from celeris.tomo_io import tilt_matrices
 
-from tomo_sim import phantom, tilt_series
+from tomo_sim import phantom, sphere, tilt_series
 
 APIX = 10.0
 TILTS = np.arange(-60, 61, 3.0)
@@ -276,3 +276,214 @@ def test_gold_with_beads_on_every_tilt_is_kept():
     three = obs[obs[:, 0] < 3]
     assert not te.gold_covers(SimpleNamespace(obs=three, used=np.ones(len(three), bool),
                                               info=dict(method="fiducials")), T_)
+
+
+def test_deform_normal_equations_equal_the_dense_design():
+    """solve_deform builds J^T W J and J^T W y from their block structure: the same matrix and vector as the dense
+    (2 n, Np) design gives (tomo_grouped._normal), with and without the per-tilt linear terms and the field, and
+    solve_deform's result with them is the dense design's (shifts, linear terms, field, points: 1e-6 A)."""
+    from celeris.tomo_grouped import _normal
+    rng = np.random.default_rng(3)
+    T, M = 9, 30
+    t = np.repeat(np.arange(T), M)[rng.random(T * M) < 0.7]
+    t[:2] = (0, T - 1)
+    n = len(t)
+    q, y, w = rng.normal(0, 800, (n, 2)), rng.normal(0, 5, (n, 2)), rng.uniform(0.2, 1, n)
+    for use_lin, nf in ((False, 0), (True, 0), (False, 6), (True, 6)):
+        B = rng.random((n, nf))
+        npt = 6 if use_lin else 2
+        Np = T * npt + 2 * nf
+        Jx, Jy = np.zeros((n, Np)), np.zeros((n, Np))
+        r_, base = np.arange(n), t * npt
+        Jx[r_, base], Jy[r_, base + 1] = 1.0, 1.0
+        if use_lin:
+            Jx[r_, base + 2], Jx[r_, base + 3] = q[:, 0], q[:, 1]
+            Jy[r_, base + 4], Jy[r_, base + 5] = q[:, 0], q[:, 1]
+        if nf:
+            Jx[:, T * npt:T * npt + nf], Jy[:, T * npt + nf:] = B, B
+        H0, g0 = _normal(np.stack([Jx, Jy], 1), w, y)
+        H, g = te._deform_normal(t, q, y, w, B, te._field_normal(B, w) if nf else None, T, use_lin)
+        assert H.shape == H0.shape and np.abs(H - H0).max() <= 1e-12 * np.abs(H0).max()
+        assert np.abs(g - g0).max() <= 1e-12 * np.abs(g0).max()
+    # the whole solve against a dense-design copy of its normal equations
+    tilt = np.linspace(-50, 50, T)
+    A2 = tilt_matrices(np.zeros(T), tilt, np.full(T, 85.0))[:, :2]
+    P = rng.uniform(-900, 900, (M, 3)) * [1, 1, 0.3]
+    m = np.tile(np.arange(M), T)
+    tt = np.repeat(np.arange(T), M)
+    u = np.einsum("nij,nj->ni", A2[tt] * (1 + 0.004 * (tt[:, None, None] - T / 2) / T), P[m]) + rng.normal(0, 2, (T * M, 2))
+    obs = np.c_[m, tt, u]
+    dose, extent = np.arange(T, dtype=float), np.array([1200.0, 1200.0])
+    new = te.solve_deform(A2, obs, M, T, dose, extent, 0.003, 10.0, iters=6)
+    orig = te._deform_normal
+
+    def dense(t, q, y, w, B, BB, T, use_lin):
+        n, nf, npt = len(t), B.shape[1], 6
+        Jx, Jy = np.zeros((n, T * npt + 2 * nf)), np.zeros((n, T * npt + 2 * nf))
+        r_, base = np.arange(n), t * npt
+        Jx[r_, base], Jy[r_, base + 1] = 1.0, 1.0
+        Jx[r_, base + 2], Jx[r_, base + 3], Jy[r_, base + 4], Jy[r_, base + 5] = q[:, 0], q[:, 1], q[:, 0], q[:, 1]
+        Jx[:, T * npt:T * npt + nf], Jy[:, T * npt + nf:] = B, B
+        return _normal(np.stack([Jx, Jy], 1), w, y)
+    te._deform_normal = dense
+    try:
+        old = te.solve_deform(A2, obs, M, T, dose, extent, 0.003, 10.0, iters=6)
+    finally:
+        te._deform_normal = orig
+    assert np.abs(new[2]).max() > 1e-4               # (the linear terms are fitted: the case is not the rigid one)
+    for a, b in zip(new, old):
+        assert np.abs(a - b).max() < 1e-6
+
+
+def test_warp_solve_equals_the_landmark_by_landmark_elimination():
+    """solve_warp eliminates the landmarks with one product for all of them: points, shifts, control values and
+    residuals are those of the elimination landmark by landmark (a (n_k, n_k, K, K) block each), to 1e-5 A."""
+    import torch
+    from celeris.tomo_align_solve import WARP_MEAN_LAM
+    rng = np.random.default_rng(5)
+    T, M, G = 11, 40, 4
+    tilt = np.linspace(-50, 50, T)
+    A2 = tilt_matrices(np.zeros(T), tilt, np.full(T, 85.0))[:, :2]
+    P = rng.uniform(-900, 900, (M, 3)) * [1, 1, 0.3]
+    sel = rng.random(T * M) < 0.8
+    m, t = np.tile(np.arange(M), T)[sel], np.repeat(np.arange(T), M)[sel]
+    m, t = np.r_[m, m[:5]], np.r_[t, t[:5]]                 # (a landmark seen twice on a tilt: both count)
+    u = np.einsum("nij,nj->ni", A2[t], P[m]) + rng.normal(0, 20, (T, 2))[t] + rng.normal(0, 2, (len(m), 2))
+    obs, w, Wf, lam, ridge = np.c_[m, t, u], rng.uniform(0.3, 1, len(m)), rng.random((len(m), G)), 0.05, 1e-6
+    Wf /= Wf.sum(1, keepdims=True)
+    new = ta.solve_warp(A2, obs, w, M, T, Wf, lam)
+
+    n, K = len(m), 2 + 2 * G                                # the elimination as it was written, landmark by landmark
+    J, B = A2[t], np.zeros((n, 2, K))
+    B[:, 0, 0] = B[:, 1, 1] = 1.0
+    B[:, 0, 2:2 + G], B[:, 1, 2 + G:] = Wf, Wf
+    wJ, wB = w[:, None, None] * J, w[:, None, None] * B
+    Hpp, gp, Hqq, gq = np.zeros((M, 3, 3)), np.zeros((M, 3)), np.zeros((T, K, K)), np.zeros((T, K))
+    np.add.at(Hpp, m, np.einsum("nai,naj->nij", wJ, J))
+    Hpp += ridge * np.eye(3)
+    np.add.at(gp, m, np.einsum("nai,na->ni", wJ, u))
+    np.add.at(Hqq, t, np.einsum("nai,naj->nij", wB, B))
+    Hqq[:, np.arange(K), np.arange(K)] += np.r_[ridge, ridge, np.full(2 * G, lam)]
+    np.add.at(gq, t, np.einsum("nai,na->ni", wB, u))
+    Hpq, Hinv = np.einsum("nai,naj->nij", wJ, B), np.linalg.inv(Hpp)
+    S = np.zeros((T, K, T, K))
+    S[np.arange(T), :, np.arange(T), :] = Hqq
+    rhs = gq.copy()
+    for k in range(M):
+        s_ = np.flatnonzero(m == k)
+        L = np.einsum("ij,njk->nik", Hinv[k], Hpq[s_])
+        np.add.at(S, (t[s_][:, None], slice(None), t[s_][None, :], slice(None)), -np.einsum("pia,qib->pqab", Hpq[s_], L))
+        np.add.at(rhs, t[s_], -np.einsum("pia,i->pa", Hpq[s_], Hinv[k] @ gp[k]))
+    for a in range(2, K):
+        S[:, a, :, a] += WARP_MEAN_LAM
+    q = torch.linalg.solve(torch.as_tensor(S.reshape(T * K, T * K)), torch.as_tensor(rhs.reshape(-1))).numpy().reshape(T, K)
+    gr = gp.copy()
+    np.add.at(gr, m, -np.einsum("nik,nk->ni", Hpq, q[t]))
+    P0 = np.einsum("mij,mj->mi", Hinv, gr)
+    r0 = np.linalg.norm(np.einsum("nij,nj->ni", J, P0[m]) + np.einsum("nak,nk->na", B, q[t]) - u, axis=1)
+    old = (P0, q[:, :2], np.stack([q[:, 2:2 + G], q[:, 2 + G:]], -1), r0)
+    for a, b in zip(new, old):
+        assert a.shape == b.shape and np.abs(a - b).max() < 1e-5
+
+
+# ---- the tilt axis from the common line (tomo_quality.axis_by_common_line; run_engines adopts it)
+@pytest.fixture(scope="module")
+def thin_series():
+    """A thin specimen (blobs within +-20 A of the middle plane) over the whole field: its common line is exact."""
+    rng = np.random.default_rng(5)
+    vol = np.zeros((20, 220, 220), np.float32)
+    for _ in range(600):
+        sphere(vol, (rng.uniform(10, 210), rng.uniform(10, 210), rng.uniform(8, 12)), rng.uniform(2, 4), 0.15)
+    sh = np.random.default_rng(3).normal(0, 40, (T, 2))
+    sh[np.argmin(np.abs(TILTS))] = 0
+    ims, A = tilt_series(vol, APIX, TILTS, PSI, sh, (260, 260), noise=1.0)
+    return list(ims), A, sh
+
+
+def test_common_line_finds_a_turned_tilt_axis(thin_series):
+    """With the true shifts and every tilt's axis turned by a degree or two, the common line of the aligned images
+    peaks at the true axis (landmarks on few short patch tracks put the axis 0.8 - 3 deg off on crowded series), both
+    halves of the field along the axis agree; at the true axis it stays within AXIS_CL_ADOPT_DEG."""
+    ims, A, sh = thin_series
+    pre = tq.prepared(ims, APIX, tq.HOLDOUT_APIX, "cpu")
+    for off in (1.5, -2.0):
+        r = tq.axis_by_common_line(pre, tq.HOLDOUT_APIX, np.full(T, PSI + off), TILTS, sh, TILTS)
+        assert r["interior"] and r["agree"] and abs(r["psi"] - PSI) < 0.25, (off, r)
+        assert r["score"] > r["score_start"], (off, r)
+    r = tq.axis_by_common_line(pre, tq.HOLDOUT_APIX, np.full(T, PSI), TILTS, sh, TILTS)
+    assert abs(r["turn_deg"]) < tq.AXIS_CL_ADOPT_DEG, r
+
+
+def test_angle_refinement_keeps_the_axis_when_it_is_not_fitted():
+    """refine_tilt_angles moves the mean of the per-tilt axis angles into psi; with keep_psi (fit_psi off, e.g. after
+    the common line set the axis) psi stays as given and the per-tilt angles keep zero mean."""
+    rng = np.random.default_rng(0)
+    M = 40
+    P = np.c_[rng.uniform(-900, 900, (M, 2)), rng.uniform(-150, 150, M)]
+    A2 = tilt_matrices(np.zeros(T), TILTS, np.full(T, PSI))[:, :2]
+    obs = np.array([[m, t, *(A2[t] @ P[m] + rng.normal(0, 1.0, 2))] for t in range(T) for m in range(M)])
+    w = np.ones(len(obs))
+    psi_kept, dpsi, _, _, _ = ta.refine_tilt_angles(obs, w, TILTS, PSI + 0.6, M, 0.25, keep_psi=True)
+    assert psi_kept == PSI + 0.6 and abs(float(np.mean(dpsi))) < 1e-9
+    psi_free, _, _, _, _ = ta.refine_tilt_angles(obs, w, TILTS, PSI + 0.6, M, 0.25)
+    assert abs(psi_free - PSI) < abs(PSI + 0.6 - PSI) - 0.1, psi_free     # (fitted: moved towards the truth)
+
+
+def test_engines_align_at_the_common_line_axis(thin_series, monkeypatch):
+    """run_engines without gold: the patches' (stubbed) axis 1.5 deg off; the common line's axis is adopted, the
+    patches align again there with the axis held (fit_psi off) and progressive aligns at it; switched off
+    (axis_common_line False) the landmarks' axis stands."""
+    ims, A, sh = thin_series
+    calls = dict(align=[], prog=[])
+
+    def res(psi, method):
+        return ta.AlignResult(psi, sh.copy(), np.zeros((0, 3)), np.zeros((0, 5)), np.zeros(0), np.zeros(0, bool),
+                              np.zeros(T), sh.copy(), dict(method=method, landmarks=0, seconds=0.0, quality={}),
+                              np.full(T, psi), TILTS.copy())
+
+    def fake_align(images, apix, tilt, psi0, s, device=None, log=None, slopes=None, hand=-1.0):
+        calls["align"].append((round(psi0, 2), s.fit_psi))
+        return res(PSI + 1.5 if s.fit_psi else psi0, "patches")
+
+    def fake_prog(images, apix, tilt, psi0, s, dev=None, log=None, base=None):
+        calls["prog"].append((round(psi0, 2), s.fit_psi, round(base.psi, 2)))
+        return res(base.psi if s.fit_psi else psi0, "progressive")
+
+    monkeypatch.setattr(ta, "bead_evidence", lambda *a, **k: dict(n_strong=1, ncc=0.6, z=2.0, blobs=3))
+    monkeypatch.setattr(ta, "align_tilt_series", fake_align)
+    monkeypatch.setattr(te, "align_by_progressive", fake_prog)
+    s = ta.TomoAlignSettings(apix=10.0, thickness_a=1000.0, auto_engines=("contours",))
+    best, table = te.run_engines(ims, APIX, TILTS, PSI + 0.3, s, "cpu", image_shape=(260, 260))
+    ax = best.info["axis_common_line"]
+    assert ax["adopted"] and abs(PSI + 1.5 + ax["turn_deg"] - PSI) < 0.25, ax
+    assert abs(ax["confirm_turn_deg"]) <= tq.AXIS_CL_AGREE_DEG, ax
+    assert len(calls["align"]) == 2 and calls["align"][1][1] is False and abs(calls["align"][1][0] - PSI) < 0.25
+    assert calls["prog"][0][1] is False and abs(calls["prog"][0][0] - PSI) < 0.25
+    assert abs(best.psi - PSI) < 0.25 and best.info["psi_from"] == "common line"
+    calls["align"].clear()
+    calls["prog"].clear()
+    best, _ = te.run_engines(ims, APIX, TILTS, PSI + 0.3, replace(s, axis_common_line=False), "cpu",
+                             image_shape=(260, 260))
+    assert len(calls["align"]) == 1 and "axis_common_line" not in best.info and abs(best.psi - PSI - 1.5) < 1e-6
+    # the two halves of the field along the axis disagree: the estimate is not precise enough, the landmarks' axis kept
+    real = tq.axis_by_common_line
+    monkeypatch.setattr(tq, "axis_by_common_line", lambda *a, **k: dict(real(*a, **k), agree=False))
+    calls["align"].clear()
+    best, _ = te.run_engines(ims, APIX, TILTS, PSI + 0.3, s, "cpu", image_shape=(260, 260))
+    assert len(calls["align"]) == 1 and not best.info["axis_common_line"]["adopted"], best.info["axis_common_line"]
+    assert abs(best.psi - PSI - 1.5) < 1e-6 and "psi_from" not in best.info
+    # adopted, but the common line of the alignment at the new axis peaks elsewhere: not confirmed, landmarks' kept
+    turns = iter([-1.5, 1.2])
+    monkeypatch.setattr(tq, "axis_by_common_line", lambda *a, **k: dict(real(*a, **k), turn_deg=next(turns), agree=True,
+                                                                          interior=True))
+    calls["align"].clear()
+    best, _ = te.run_engines(ims, APIX, TILTS, PSI + 0.3, s, "cpu", image_shape=(260, 260))
+    ax = best.info["axis_common_line"]
+    assert len(calls["align"]) == 2 and not ax["adopted"] and ax["confirm_turn_deg"] == 1.2, ax
+    assert abs(best.psi - PSI - 1.5) < 1e-6 and "psi_from" not in best.info
+    assert calls["prog"][-1][:2] == (round(PSI + 0.3, 2), True), calls["prog"]   # progressive: settings restored
+    # the scan fails (e.g. out of memory): the landmarks' alignment stands
+    monkeypatch.setattr(tq, "axis_by_common_line", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("out of memory")))
+    calls["align"].clear()
+    best, _ = te.run_engines(ims, APIX, TILTS, PSI + 0.3, s, "cpu", image_shape=(260, 260))
+    assert len(calls["align"]) == 1 and "axis_common_line" not in best.info and abs(best.psi - PSI - 1.5) < 1e-6

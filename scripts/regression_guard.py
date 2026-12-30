@@ -7,10 +7,26 @@
 and compared with its baseline, so a loss in map quality shows within an hour of the commit that caused it.
 
 Why: one change (the box-edge window in alignment) cost LocalRefine on HCN1 0.027 map-model FSC (4.5-3.6 A, 0.413
--> 0.386), and only an unrelated benchmark showed it. Repeats of the
-same job agree within 0.0006 on these sets (Refine3D plain vs plain repeat: beta-gal 0.5208 / 0.5208, T20S 0.6139 /
-0.6139, HCN1 0.5248 / 0.5254, CB1 0.4819 / 0.4814, INX-6 0.4694 / 0.4699), so the default tolerance 0.004 is far
-above the noise and far below a real regression.
+-> 0.386), and only an unrelated benchmark showed it.
+
+Noise: repeats of one job on one card are not bit-identical, and a decision near its threshold (which particles a
+late rescue moves) turns last-bit differences into a few particles (G5's iteration-7 rescue: 1078 / 1080 / 1081 in
+three runs; the logs agree line for line before it) and on some cases into a visible score difference. Seeds are fixed
+and the guard runs on one GPU; the cause is not isolated: with torch's deterministic algorithms on and the float32-
+atomic insertion kernels off (CELERIS_SPLAT_SCATTER=0: the torch path), G5 still gave 0.6079 / 0.6043. The
+spread (max - min of the case's metric) measured on one commit (guard cases in the nightly config's
+order G1-G6, one GPU per run): RTX PRO 4500 Blackwell, 6 runs each - G1 0, G2 0, G3 0.0025 (0.6925-0.6950), G4 0.0001,
+G5 0.0041 (0.6043-0.6084, sd 0.0019), G6 0.0002; RTX A5000 (the nightly card), 3 runs each and the night's run -
+G1 0, G2 0, G3 0.0005, G4 0.0002, G5 0.0007 (0.6055-0.6062), G6 0. (An older record said "repeats agree within
+0.0006": true for G1, G2, G4, G6 on both cards and for every case on the A5000, not for G3 and G5 on the Blackwell
+card.) The tolerance 0.004 is far above the noise of G1, G2, G4 and G6 and far below a real regression; on the
+Blackwell card G5's single runs spread as much as the tolerance (one run against a one-run baseline: ~7 % of nights
+would read REGRESSION on noise alone) and G3's over half of it. Such a case sets "repeats": N in CONFIG - it runs N
+times, is judged on the mean of its runs (the row keeps each run's score, their spread and jobs) and `accept` takes
+the mean as its baseline: with 3 runs and a 3-run baseline G5's false alarms there fall to ~0.5 %, while a drop of the
+mean beyond the tolerance still fails. A config on a card without a measured spread: "repeats": 3 for G3 and G5
+(about +18 min on the Blackwell card), 1 for the others. Baselines are per card (G3: 0.6931 Blackwell mean, 0.6948
+A5000).
 
     python scripts/regression_guard.py run CONFIG.json [--only NAME ...] [--keep] [--gpu 0[,1,...]] [--no-honesty]
     python scripts/regression_guard.py accept CONFIG.json [--only NAME ...]   # last run's scores become the baselines
@@ -22,9 +38,9 @@ CONFIG.json (machine-specific, not in the repository):
      "cases": [{"name": "hcn1_refine3d", "project": "/path/p/hcn1", "type": "Refine3D",
                 "inputs": {"particles": 4, "reference": 5}, "settings": {"sym": "C4", "pad": 2},
                 "model": "/path/fit_hcn1.cif", "mask_job": 90, "bands": ["4.5,3.6", "6,4.5"],
-                "metric": "mm_4.5_3.6", "tolerance": 0.004, "baseline": null, "baseline_seconds": null}]}
+                "metric": "mm_4.5_3.6", "tolerance": 0.004, "repeats": 1, "baseline": null, "baseline_seconds": null}]}
 
-Each case runs one job inline in this process (label guard_<commit>_<name>; the projects should be clones made for
+Each case runs one job (`repeats`: that many) inline in this process (label guard_<commit>_<name>; the projects should be clones made for
 the guard: jobs are added to them), scores it with scripts/soft_insert_eval.py's scorer (map-model FSC in the model's
 mask, and in the mask of `mask_job` - default the job's own - when its box matches; with `region_mask_job`, a focused refinement's
 case, map-model FSC in that mask times the model's, as scripts/localrefine_presets_eval.py: metric mm_band1, mm_band2) and appends a row to `results`: commit, case, job, seconds,
@@ -53,6 +69,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -64,7 +81,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 
-TOLERANCE = 0.004           # band-mean drop that counts as a regression (repeats agree within 0.0006)
+TOLERANCE = 0.004           # band-mean drop that counts as a regression (repeat spreads per case: the docstring)
 SLOWER = 1.5                # x baseline_seconds: noted, not a failure
 HONESTY = "honesty"         # --only name and case prefix of tests/test_refine_honesty.py's checks
 
@@ -96,12 +113,31 @@ def save(path: str, cfg: dict) -> None:
 
 def verdict(case: dict, row: dict) -> str:
     v, b = row.get(case["metric"]), case.get("baseline")
-    if v is None:
+    if v is None or not math.isfinite(float(v)):
         return "no score"
     if b is None:
         return "no baseline"
     d = v - b
     return "REGRESSION" if d < -case["tolerance"] else "better" if d > case["tolerance"] else "ok"
+
+
+def mean_row(case: dict, runs: list) -> dict:
+    """One row from a case's repeats (CONFIG "repeats"): every number all runs report replaced by their mean (the
+    verdict, `accept` and the nightly comparisons read the mean), each run's metric in "runs", their spread (max - min)
+    and the jobs; a repeat without a finite score is an error (the case FAILED). One run: its row unchanged."""
+    if len(runs) == 1:
+        return runs[0]
+    m = [r.get(case["metric"]) for r in runs]
+    if any(not isinstance(x, (int, float)) or isinstance(x, bool) or not math.isfinite(x) for x in m):
+        raise ValueError(f"a repeat of {case['name']} gave no score ({case['metric']}: {m})")
+    row = dict(runs[0])
+    for k, v in runs[0].items():
+        vals = [r.get(k) for r in runs]
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and all(
+                isinstance(x, (int, float)) and not isinstance(x, bool) for x in vals):
+            row[k] = round(sum(vals) / len(vals), 1 if k == "seconds" else 5)
+    row.update(runs=m, jobs=[r.get("job") for r in runs], spread=round(max(m) - min(m), 4))
+    return row
 
 
 def run_case(case: dict, tag: str, keep: bool, log) -> dict:
@@ -268,7 +304,14 @@ def cmd_run(a) -> int:
         print(f"[guard] {case['name']}: {case['type']} on {case['project']} ({tag})", flush=True)
         shared = SharedGpu(card)
         try:
-            row = run_case(case, tag, a.keep, lambda *x: print("[guard]", *x, flush=True))
+            n = max(1, int(case.get("repeats") or 1))
+            runs = []
+            for k in range(n):
+                runs.append(run_case(case, tag, a.keep, lambda *x: print("[guard]", *x, flush=True)))
+                if n > 1:
+                    print(f"[guard] {case['name']}: run {k + 1} of {n}: {case['metric']} {runs[-1].get(case['metric'])}",
+                          flush=True)
+            row = mean_row(case, runs)
             row["verdict"] = verdict(case, row)
             if case.get("baseline") is not None and row.get(case["metric"]) is not None:
                 row["delta"] = round(row[case["metric"]] - case["baseline"], 4)

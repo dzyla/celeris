@@ -1,0 +1,131 @@
+{
+  "record": "records/benchmarks/sta-public-2026-12.md",
+  "section": "Case A tilt-series alignment at the release code",
+  "case": "case_A_empiar10164",
+  "data": "EMPIAR-10164, the five tilt series of the RELION 5 tutorial (TS_01, TS_03, TS_43, TS_45, TS_54), movies and mdoc files",
+  "reference": "RELION 5 AlignTiltSeries of the same movies (run R of the record: RELION motion correction, IMOD fiducials 10 nm)",
+  "code_commit": "b3a7e33d57ca85359c32adf0f5e515d2a9a6d32e",
+  "lsf_job": 97348,
+  "hardware": "a cluster node, one RTX A5000 (24 GB), 2026-12-27 19:23-19:40 (LSF 97348; chain 978 s)",
+  "chain": "TomoImport (mdoc, frames, dose_per_tilt 3) -> TomoMotionCtf (bin 2) -> TomoAlign (defaults): C-def's tilt chain",
+  "arguments": {
+    "cmd": "compare",
+    "root": "<private>",
+    "relion": "<private>",
+    "series": "TS_01,TS_03,TS_43,TS_45,TS_54"
+  },
+  "jobs": {
+    "import_job": 1,
+    "motionctf_job": 2,
+    "align_job": 3
+  },
+  "chain_seconds": 978,
+  "definition": "per-tilt shift difference Celeris - RELION after the gauge (tomo_align.gauge_difference under RELION's geometry), tilts matched by nominal angle; z_rot = median over the matched tilts",
+  "alignment_celeris_vs_relion": [
+    {
+      "ts": "TS_01",
+      "tilts": 40,
+      "tilts_celeris": 40,
+      "tilts_relion": 40,
+      "shift_diff_after_gauge_rms_a": 1.63,
+      "shift_diff_after_gauge_p90_a": 2.4,
+      "shift_diff_after_gauge_max_a": 4.02,
+      "gauge_move_a": [
+        -23.1,
+        -1.9,
+        -536.6
+      ],
+      "zrot_c": 85.12,
+      "zrot_r": 85.26,
+      "ytilt_diff_rms_deg": 0.123,
+      "celeris_resid_a_mean": 2.317,
+      "celeris_engine": "gold",
+      "celeris_psi": 85.145,
+      "hand": -1
+    },
+    {
+      "ts": "TS_03",
+      "tilts": 40,
+      "tilts_celeris": 40,
+      "tilts_relion": 40,
+      "shift_diff_after_gauge_rms_a": 6.91,
+      "shift_diff_after_gauge_p90_a": 5.8,
+      "shift_diff_after_gauge_max_a": 36.18,
+      "gauge_move_a": [
+        54.9,
+        -12.3,
+        320.9
+      ],
+      "zrot_c": 85.22,
+      "zrot_r": 85.25,
+      "ytilt_diff_rms_deg": 0.039,
+      "celeris_resid_a_mean": null,
+      "celeris_engine": "sharpness@xcorr",
+      "celeris_psi": 85.224,
+      "hand": -1
+    },
+    {
+      "ts": "TS_43",
+      "tilts": 41,
+      "tilts_celeris": 41,
+      "tilts_relion": 41,
+      "shift_diff_after_gauge_rms_a": 2.28,
+      "shift_diff_after_gauge_p90_a": 2.73,
+      "shift_diff_after_gauge_max_a": 7.91,
+      "gauge_move_a": [
+        -2.9,
+        1.2,
+        75.5
+      ],
+      "zrot_c": 85.23,
+      "zrot_r": 85.18,
+      "ytilt_diff_rms_deg": 0.09,
+      "celeris_resid_a_mean": 1.617,
+      "celeris_engine": "gold",
+      "celeris_psi": 85.25,
+      "hand": -1
+    },
+    {
+      "ts": "TS_45",
+      "tilts": 41,
+      "tilts_celeris": 41,
+      "tilts_relion": 41,
+      "shift_diff_after_gauge_rms_a": 2.71,
+      "shift_diff_after_gauge_p90_a": 3.64,
+      "shift_diff_after_gauge_max_a": 7.01,
+      "gauge_move_a": [
+        -2.0,
+        4.8,
+        -234.4
+      ],
+      "zrot_c": 85.22,
+      "zrot_r": 85.0,
+      "ytilt_diff_rms_deg": 0.075,
+      "celeris_resid_a_mean": 2.962,
+      "celeris_engine": "gold",
+      "celeris_psi": 85.227,
+      "hand": -1
+    },
+    {
+      "ts": "TS_54",
+      "tilts": 41,
+      "tilts_celeris": 41,
+      "tilts_relion": 41,
+      "shift_diff_after_gauge_rms_a": 3.22,
+      "shift_diff_after_gauge_p90_a": 3.69,
+      "shift_diff_after_gauge_max_a": 13.9,
+      "gauge_move_a": [
+        -77.7,
+        1.4,
+        119.5
+      ],
+      "zrot_c": 85.35,
+      "zrot_r": 85.14,
+      "ytilt_diff_rms_deg": 0.227,
+      "celeris_resid_a_mean": 2.336,
+      "celeris_engine": "gold",
+      "celeris_psi": 85.379,
+      "hand": -1
+    }
+  ]
+}

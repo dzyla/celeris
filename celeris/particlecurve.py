@@ -625,8 +625,8 @@ def particle_curve_job(project: Project, particles, poses, s: ParticleCurveSetti
     p = project.job(particles)
     q = project.job(poses) if poses not in (None, "", 0) else default_poses(project, p)
     if q is None:
-        raise ValueError(f"Particles vs resolution needs poses: {p.name} has none (give a refinement or another job with "
-                         f"3D poses)")
+        from .reconstruct import no_poses_refusal
+        raise ValueError(no_poses_refusal(project, p, "Particles vs resolution"))
     if "poses" not in holds(project, q):
         raise ValueError(f"{q.name} holds no 3D poses")
     if q.type == "ImportParticles" and q.status == "finished" and "rot" not in project.table(q, "particles").columns:

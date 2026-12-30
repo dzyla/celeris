@@ -69,8 +69,10 @@ from . import gpu, scratch
 from .frames import frame_of
 from .jobspec import params_of, retired_note, settings_of
 from .refinecore import RefineCore, engine_args
+from . import maputil
 from .maputil import kgrid3, read_mrc
 from .project import PARTICLE_JOBS, Job, Project, class_table, has_classes, logged
+from .validation import remade_halves
 
 
 # --------------------------------------------------------------------------------------------- geometry
@@ -175,7 +177,9 @@ def _fits_float16(y: torch.Tensor) -> bool:
         return True
     smp = gpu.exact(v[::max(1, v.numel() // 1_000_000)])
     m, sd = float(smp.mean()), float(smp.std(unbiased=False))
-    return bool(torch.isfinite(v).all()) and float(v.abs().max()) < 6.0e4 and abs(m) < 200 * max(sd, 1e-30)
+    from .project import too_small
+    top = float(v.abs().max())
+    return bool(torch.isfinite(v).all()) and top < 6.0e4 and abs(m) < 200 * max(sd, 1e-30) and not too_small(sd, top)
 
 
 def padded_box(b: int, pad: float) -> int:
@@ -627,6 +631,21 @@ def _turned_deg(summ: dict) -> float:
     return deg
 
 
+def _frame_turn(project: Project, j):
+    """The rotation by which a region-frame refinement turned its map and poses into a symmetry frame (summary
+    symmetry_frame.rotation; None: its start's frame kept). A sym_relax turn is refused: its frame record is of
+    another kind."""
+    summ = project.summary_of(j) or {}
+    f = summ.get("symmetry_frame") or {}
+    rel = (summ.get("sym_relax") or {}).get("frame") if isinstance(summ.get("sym_relax"), dict) else None
+    if isinstance(rel, dict) and _turned_deg(dict(sym_relax=dict(frame=rel))) >= TURN_MIN_DEG:
+        raise ValueError(f"height_defocus: {j.name} turned its map in sym_relax inside a region's frame - the region's "
+                         f"height cannot be told from its poses; refine without height_defocus")
+    if not isinstance(f, dict) or f.get("kept_frame") is True or f.get("rotation") is None:
+        return None
+    return np.asarray(f["rotation"], np.float64)
+
+
 def turned_reference_refusal(project: Project, ref, rf, poses_job) -> str | None:
     """Why a reference in a region's frame cannot start a job at the poses that rf (a re-centring Subtract's region,
     recentred_frame) describes, or None: the refinement that made the reference turned its map, with its own poses,
@@ -945,6 +964,13 @@ def subtract_job(project: Project, particles, poses, mask, s: SubtractSettings, 
     ex = p if p.type in PARTICLE_JOBS else project.ancestor(p, PARTICLE_JOBS)
     if ex is None:
         raise ValueError(f"{p.name} holds no particles")
+    if s.subtract:              # (a poses job without a map yet is checked when the job runs)
+        try:
+            why_ = resubtraction_refusal(project, ex, subtraction_map_job(project, q))
+        except (KeyError, ValueError, OSError):
+            why_ = None
+        if why_:
+            refuse(f"Subtract: {why_}")
     from .abinitio import symmetry_ops
     symmetry_ops(s.sym_expand)                                      # a group it knows (Cn, Dn)
     if s.box and (s.box % 2 or s.box > int(ex.params.get("box", 1 << 30))):
@@ -988,6 +1014,27 @@ def subtractions_behind(project: Project, job) -> tuple[list, Job | None]:
         nxt = j.params.get("source")
         j = project.job(nxt) if nxt not in (None, "", 0) else None
     return (chain, j) if chain else ([], None)
+
+
+def resubtraction_refusal(project: Project, source, rj: Job) -> str | None:
+    """Why the map of rj cannot be subtracted from the images of the particle job source, or None: images a Subtract
+    job already subtracted from take only a map made from those same subtracted images. The map of the particles
+    before that subtraction still holds the part already removed, and subtracting it again leaves that part's
+    negative in the images (Subtract keep -> LocalRefine -> Subtract at its poses: 0.41 of the removed part's energy
+    back, correlation with it -0.99; tests/test_subtract.py)."""
+    chain, orig = subtractions_behind(project, source)
+    if not chain:
+        return None
+    try:
+        behind = [c.id for c in subtractions_behind(project, rj)[0]]
+    except (KeyError, ValueError, OSError):
+        behind = []
+    if behind == [c.id for c in chain]:
+        return None
+    return (f"the particles are {chain[0].name}'s subtracted images and the map of {rj.name} was made from the images "
+            f"before that subtraction, so its density would be subtracted a second time: choose the original "
+            f"particles" + (f" ({orig.name})" if orig is not None else "") + f" or a revert of {chain[0].name} as the "
+            f"particles")
 
 
 def expansion_group(project: Project, chain, poses_job=None) -> str:
@@ -1074,10 +1121,13 @@ def subtraction_map_job(project: Project, ref) -> Job:
 
 def revert_split_refusal(project: Project, jobs_) -> str | None:
     """A make-time form of split_refusal: a finished revert among these jobs whose poses carry another split than its
-    map's (halves_match_map false)."""
+    map's (halves_match_map false), or a SymExpand whose halves were made again (halves_match_map False: by filament
+    or at random - not those of the refinement whose map it names), or a Subtract that carries such halves."""
     for j in jobs_:
-        if j is not None and reverted(j) and j.status == "finished" \
-                and not project.summary_of(j).get("halves_match_map", False):
+        if j is None or j.status != "finished":
+            continue
+        hm = project.summary_of(j).get("halves_match_map")
+        if (reverted(j) and not hm) or remade_halves(project.summary_of(j), j.type, reverted(j)):
             return (f"{j.name}'s half sets are not those of the map its poses go with: that map's half maps cannot be "
                     f"subtracted from its particles (set subtract off)")
     return None
@@ -1136,6 +1186,11 @@ def run_revert(project: Project, job, s: SubtractSettings | None = None, log=pri
     poses = project.table(qj, "particles").read()
     pu = np.asarray(poses["uid"], np.int64)
     pc = np.asarray(poses["copy"], np.int64) if "copy" in poses else None
+    from .jobinputs_core import _uids
+    from .jobs_refine3d import upstream_check          # (poses found upstream: checked again now)
+    u_ = _uids(project, pj)
+    if u_ is not None:
+        upstream_check(project, job, pj, qj, u_, pu, expanded=bool(pc is not None and (pc > 0).any()))
     # the particles input's rows (a selection of uids or of symmetry copies): only those
     sel = np.ones(len(pu), bool)
     if pj.id != qj.id:
@@ -1293,15 +1348,21 @@ def _rows(project: Project, job: Job):
     0: not a class job), fit, copy (or None). One row per image, except for poses with several copies per particle
     (a SymExpand job): a row per copy, the image shared."""
     from .abinitio import euler_to_matrix
-    from .jobs import _centres, match_rows, polish_track_offsets, whole_map_job
+    from .jobs import _centres, match_rows, polish_track_offsets
     pj, qj = project.job(job.params["particles"]), project.job(job.params["poses"])
-    rj = whole_map_job(project, qj)
+    poses = project.table(qj, "particles").read()
+    from .jobinputs_core import _uids
+    from .jobs_refine3d import upstream_check          # (poses found upstream: checked again now)
+    u_ = _uids(project, pj)
+    if u_ is not None:
+        upstream_check(project, job, pj, qj, u_, poses["uid"],
+                       expanded=bool("copy" in poses and (np.asarray(poses["copy"]) > 0).any()))
+    rj = subtraction_map_job(project, qj)
     ex = project.job(job.params["source"])
     P = project.particles(ex)
     if pj.type not in PARTICLE_JOBS:
         uids = project.selected_uids(pj) if pj.type == "Select" else project.table(pj, "particles").read(["uid"])["uid"]
         P = P[np.isin(P["uid"].to_numpy(np.int64), np.asarray(uids, np.int64))]
-    poses = project.table(qj, "particles").read()
     if "half" not in poses:
         raise ValueError(f"{qj.name} has no half sets (made by an older version: run the refinement again)")
     from .jobs import selected_copies
@@ -1350,6 +1411,16 @@ def _rows(project: Project, job: Job):
     img = inv[img]
     ro = np.argsort(img, kind="stable")                                            # rows follow their images
     _rows.carry = {k: np.asarray(poses[k])[r][ro].astype(np.float32) for k in CARRY if k in poses}
+    # the poses the whole particle's map was made at, where the poses job's are a region's refined ones (a
+    # LocalRefine's table: anchor_* = the poses its chain started from): the model of the rest of the particle is
+    # projected at those, as LocalRefine's own subtraction (run_subtract)
+    _rows.anchor = None
+    if all(f"anchor_{k}" in poses for k in ("rot", "tilt", "psi", "shift_x_a", "shift_y_a")):
+        A_anc = euler_to_matrix(torch.as_tensor(poses["anchor_rot"][r]), torch.as_tensor(poses["anchor_tilt"][r]),
+                                torch.as_tensor(poses["anchor_psi"][r])).float()
+        d_anc = np.stack([np.asarray(poses["anchor_shift_x_a"])[r] - np.asarray(poses["shift_x_a"])[r],
+                          np.asarray(poses["anchor_shift_y_a"])[r] - np.asarray(poses["shift_y_a"])[r]], 1)
+        _rows.anchor = (A_anc[torch.as_tensor(ro)], ((c_al - c_box) + d_anc)[ro].astype(np.float32))
     return P, img[ro], A[torch.as_tensor(ro)], (c_al - c_box)[ro].astype(np.float32), \
         poses["half"][r][ro].astype(np.int64), cls[ro], fit[ro], None if copy is None else copy[ro]
 
@@ -1370,16 +1441,27 @@ def run_subtract(project: Project, job, log=print) -> dict:
     t_start = time.perf_counter()
     qj, mj = project.job(job.params["poses"]), project.job(job.params["mask"])
     why_ = revert_split_refusal(project, [qj])     # (a revert still queued when this job was made: checked now)
-    if why_:
+    if why_ and (reverted(qj) or s.subtract):     # (a resplit SymExpand: only its half maps' subtraction is refused)
         raise ValueError(why_)
     remove = s.mask_marks == "remove"
-    from .jobs import whole_map_job
-    rj = whole_map_job(project, qj)          # (the whole particle's map: a LocalRefine's holds its region only)
+    # the whole particle's map (a LocalRefine's holds its region only); for a map made from another job's half maps
+    # (a LocalRefine whose reference is a Sharpen job) the refinement behind it, as LocalRefine's own subtraction
+    rj = subtraction_map_job(project, qj)
     if s.recentre:                           # (made while that map's job was queued: its frame known now)
         why_ = nested_region_refusal(project, qj, job.name)
         if why_:
             raise ValueError(why_)
+    if s.subtract:
+        why_ = resubtraction_refusal(project, job.params["source"], rj)
+        if why_:
+            raise ValueError(f"Subtract: {why_}")
     P, img0, A0, t0_, half0, cls0, fit0, copy0 = _rows(project, job)
+    # each particle meets the half map of its own half only if the poses' halves are the split of the map subtracted
+    # (poses of a LocalRefine whose reference is a refinement that split the particles anew: checked as LocalRefine
+    # and Modes3D check it)
+    why_ = split_refusal(project, rj, P["uid"].to_numpy(np.int64)[img0], half0)
+    if why_:
+        raise ValueError(why_)
     n0 = len(P)                                           # images read (particles, or images of expanded particles)
     b = int(P["box"].iloc[0])
     apix = float(P["apix"].iloc[0])
@@ -1425,6 +1507,20 @@ def run_subtract(project: Project, job, log=print) -> dict:
     else:
         A, copy, src_i, t, half_r, cls_r, fit_r = A0, copy0, img0, t0_, half0, cls0, fit0
         carry = dict(_rows.carry)
+    # the poses of the model that is fitted and subtracted. At a LocalRefine's poses the region's refined pose is not
+    # the pose of the rest of the particle: the whole particle's map was made at the poses the chain started from, and
+    # its projection there is what the images hold outside the region (a 25 deg hinge, keep the moving body: 0.38 of
+    # the rest left at the refined poses, 0.04 at the starting ones). The region's centre, the re-centring and the
+    # poses written stay the refined ones. Removing the LocalRefine's own region is the one case the refined pose
+    # models (mask_marks remove with that job's mask).
+    A_mod, t_mod = A, t
+    own_region = remove and qj.type == "LocalRefine" and str(qj.params.get("mask")) == str(mj.id)
+    if _rows.anchor is not None and s.subtract and not own_region:
+        A_mod, t_mod = _rows.anchor
+        if S > 1:
+            A_mod, t_mod = expand_poses(A_mod, s.sym_expand)[0], t_mod[j_]
+        log(f"[subtract] the map is projected at the poses {qj.name} started from (the whole particle's), the kept "
+            f"region placed at its refined poses")
     off = np.searchsorted(src_i, np.arange(n0 + 1))                 # rows of image i: off[i]:off[i + 1]
     S_eff = int(copy.max()) + 1 if copy is not None else 1
     c_t = torch.as_tensor(c_mask, dtype=torch.float32)
@@ -1498,9 +1594,9 @@ def run_subtract(project: Project, job, log=print) -> dict:
     def models(X, ii, rr):
         """For rows rr (expanded) of the images X (of particles ii): CTF x shift x projection of the whole map and of
         the map outside the mask, each particle at its own half (and class)."""
-        A_ = A[rr].to(dev)
+        A_ = A_mod[rr].to(dev)
         ctf = ctf_2d(ctf_p[ii].to(dev), optics, fyp, fxp, bp * apix)          # (on the grid of the model's box)
-        tt = torch.as_tensor(t[rr], device=dev)
+        tt = torch.as_tensor(t_mod[rr], device=dev)
         e = torch.exp(-1j * php * (fxp[None, None, :] * tt[:, 0, None, None] + fyp[None, :, None] * tt[:, 1, None, None]))
         Mf = torch.empty((len(rr), b, b // 2 + 1), dtype=torch.complex64, device=dev)
         Mo = torch.empty_like(Mf)
@@ -1724,6 +1820,9 @@ def run_subtract(project: Project, job, log=print) -> dict:
                 timing_s={k_: round(v_, 1) for k_, v_ in tm.items()},
                 gpu_peak_gb=round(gpu.max_memory_allocated(dev) / 1e9, 2) if dev.type != "cpu" else None,
                 host_peak_rss_gb=_peak_rss_gb(), dtype=s.dtype, band_volumes=vinfo)
+    remade = remade_halves(project.summary_of(qj), qj.type, bool(qj.params.get("revert")))
+    if remade:                  # (a SymExpand whose halves were made again: its rows' halves pass on, and so does that)
+        summ.update(halves_match_map=False, split_rule=remade)
     warnings = []
     if outside > 0.01:
         warnings.append(f"for {outside * 100:.1f}% of the images the region reaches past the original box (wrapped)")
@@ -1850,9 +1949,7 @@ class LocalRefineSettings(RefineCore):
                                     # refining (in memory; as a Subtract job does, without re-centring or a new box).
                                     # Skipped for a Subtract job's particles and for symmetry-expanded rows (one image,
                                     # several copies: use a Subtract job). Without it the region's references are fitted
-                                    # to whole particles: HCN1's cytoplasmic domain fell from 4.1 to 8-10 A (in-loop
-                                    # resolution collapsing), INX-6's lower domain lost the 5.5-3.6 A band (mean FSC
-                                    # 0.30 vs 0.36 with it)
+                                    # to whole particles
     mask: str = "static"            # the focus mask during refinement: "static" (as given) or "dynamic" (made from the
                                     # region's map every iteration below 15 A, within the focus mask)
     mask_tighten: str = "off"       # with mask "dynamic": how that mask follows the resolution (as Refine3D's;
@@ -1872,9 +1969,7 @@ class LocalRefineSettings(RefineCore):
                                     # max_angle_deg cone is about it)
     local_reg: bool = True          # local regularisation of the region's references from each half's own statistics
                                     # (Refine3D local_reg, localreg.py): the noise from outside the
-                                    # particle's sphere. Alone at power 1 (bands as ref_denmod's): HCN1 0.413 -> 0.418,
-                                    # CB1 0.434 -> 0.440, beta-gal 0.495 -> 0.496; on top of the High resolution preset
-                                    # 0.476 -> 0.486, 0.482 -> 0.487, 0.543 -> 0.513
+                                    # particle's sphere
     local_reg_choose: str = "auto"  # ... its power: "fixed" (local_reg_power), "heldout" - each iteration and half the
                                     # power of 1, 4, 6, 9 under which a held-out tenth of that half's particles (left
                                     # out of its reconstructions, each image's held-out sector out of its own search) are
@@ -1889,14 +1984,8 @@ class LocalRefineSettings(RefineCore):
                                     # -> refdenmod.refine_half; the focus mask, or the half's own envelope inside it, as
                                     # the prior's protein / solvent envelope; the noise level from the two halves' FSC
                                     # in the focus region). Only the references change: the maps and their FSC are the
-                                    # images' as always. HCN1 cytoplasmic domain (C4, 5U6O, 4.5-3.6 A, 3 re-drawn half
-                                    # splits): off 0.4150, on 0.4218 (the noise level read in the focus mask, as it runs
-                                    # in both mask modes; read in the particle sphere instead: 0.4167).
-                                    # Off by default: with local_reg held-out (version 8's default) it raised every
-                                    # region (map-model FSC over neither, one half split: HCN1 +0.036, CB1 receptor
-                                    # +0.019, beta-gal half +0.027, a ribosome's small subunit +0.016; local_reg
-                                    # held-out alone, 3 random splits: +0.034 / +0.011 / +0.007 / +0.008) but read
-                                    # pure noise finer in
+                                    # images' as always. Off by default: with local_reg held-out it read pure noise
+                                    # finer in
                                     # tests/test_refine_honesty.py with local searches only (8 of 12 passed; alone 11 of
                                     # 12; local_reg held-out alone 12 of 12) - docs/wiki/localrefine.md
     ref_denmod_from_a: float = 6.0  # ... once the region's resolution is finer than this (A)
@@ -1910,7 +1999,8 @@ class LocalRefineSettings(RefineCore):
     particle_scale: bool = False    # a contrast scale per particle, fitted every iteration
     subpixel: bool = True           # shifts between the grid points (parabola peak per axis), as Refine3D
     height_defocus: bool = False    # each row's defocus moved by the region's height along the beam: defocus + (A c)_z,
-                                    # c the focus mask's centre from the box centre, A the row's pose (image = A @ map),
+                                    # c the focus mask's centre from the particle's centre (with a reference in a
+                                    # re-centred region's frame: that region's centre added), A the row's pose (image = A @ map),
                                     # as SubParticles' height_defocus (Ilca 2015). Symmetry copies then read their image
                                     # once per copy (memory and reading x the copies)
     height_sign: int = 1            # ... defocus + sign x height; -1 fits better on a map of the wrong hand (as SubParticles)
@@ -1919,7 +2009,8 @@ class LocalRefineSettings(RefineCore):
                                     # for a re-centred Subtract job)
     sharpen: bool = True            # sharpen the final half maps with the job's own mask and compute their local
                                     # resolution (as a Sharpen job with mask "refine"; no separate job needed)
-    mtf: str = ""                   # ... detector MTF (RELION .star) for the sharpening; empty: none
+    mtf: str = ""                   # ... detector MTF (RELION .star, "auto": found from the movies, "ideal") for the
+                                    # sharpening; empty: none
     ewald: str = "off"              # Ewald sphere curvature correction, as Refine3D's (ewald.py): off, +1 / -1, both (the
                                     # last reconstruction flat / +1 / -1, the best in the focus mask kept), auto (the
                                     # sign a CtfRefine behind the particles measured)
@@ -2258,7 +2349,26 @@ def _anchor_columns(A: torch.Tensor, t: torch.Tensor) -> dict:
                 anchor_shift_y_a=f32(t[:, 1].cpu()))
 
 
+def region_height(A, c_mask, frame: dict | None = None, sign: int = 1, turn=None):
+    """LocalRefine height_defocus: (each row's defocus change sign x (A c)_z, c) with c the focus mask's centre from
+    the PARTICLE's centre (x, y, z A): the mask's centre in its maps' box plus that box's own centre in the consensus
+    frame (frames.centre; a reference in a re-centred region's frame holds the region at its box centre, while the
+    images of the re-centring Subtract keep the whole particle's defocus - the mask centre alone left out the region's
+    own height). As SubParticles' height (A S v)_z, v from the particle's centre.
+    turn: the rotation R by which the reference's refinement turned its map and poses into a symmetry frame (poses
+    A R, summary symmetry_frame.rotation). The frame's centre is recorded in the axes before that turn: in the map's
+    it is R^T c, so (A R)(R^T c) is the height the unturned pose gives."""
+    from .frames import centre
+    cf = centre(frame)
+    if turn is not None:
+        cf = np.asarray(turn, np.float64).T @ cf
+    c = np.asarray(c_mask, np.float64) + cf
+    dz = (1 if int(sign) >= 0 else -1) * (torch.as_tensor(A).double() @ torch.as_tensor(c))[:, 2]
+    return dz, c
+
+
 @logged
+@maputil.shared_band_job
 def run_local_refine(project: Project, job, log=print) -> dict:
     from . import abinitio as ab
     from .engine import release_cache
@@ -2289,7 +2399,7 @@ def run_local_refine(project: Project, job, log=print) -> dict:
     apix = box_a / b
     n = len(img)
     from . import refinecore as rc
-    R0 = rc.reference(project, rj, s, poses, n, log=log)        # (the common start stage: refinecore)
+    R0 = rc.reference(project, rj, s, poses, n, log=log, poses_job=qj)      # (the common start stage: refinecore)
     ref_cls, ref, ref_apix = R0.cls, R0.map, R0.apix
     n_big = max(b, fov_box(ref.shape[0], ref_apix, apix))
     vol_big = map_to_box(ref, ref_apix, n_big, apix)
@@ -2375,16 +2485,17 @@ def run_local_refine(project: Project, job, log=print) -> dict:
         A_h = ab.euler_to_matrix(torch.as_tensor(np.asarray(poses["rot"], np.float64)),
                                  torch.as_tensor(np.asarray(poses["tilt"], np.float64)),
                                  torch.as_tensor(np.asarray(poses["psi"], np.float64))).double()
-        dz = (1 if int(s.height_sign) >= 0 else -1) * (A_h @ torch.as_tensor(np.asarray(c_mask, np.float64)))[:, 2]
+        fr_h = frame_of(project, rj)
+        dz, c_h = region_height(A_h, c_mask, fr_h, s.height_sign, _frame_turn(project, rj) if fr_h else None)
         ii = torch.as_tensor(np.asarray(img, np.int64))
         if len(torch.unique(ii)) < len(ii):
             raise RuntimeError("height_defocus: rows share images")       # (load gave each row its own)
         clf.ctf_p[ii, 0] += dz.float()
         clf.ctf_p[ii, 1] += dz.float()
-        height_rec = dict(centre_a=[round(float(x), 1) for x in c_mask], median_abs_a=round(float(dz.abs().median()), 1),
+        height_rec = dict(centre_a=[round(float(x), 1) for x in c_h], median_abs_a=round(float(dz.abs().median()), 1),
                           max_abs_a=round(float(dz.abs().max()), 1))
         log(f"[local] defocus of every row moved by the region's height along the beam (centre "
-            f"{np.linalg.norm(c_mask):.0f} A from the box centre): median |dz| {height_rec['median_abs_a']} A, "
+            f"{np.linalg.norm(c_h):.0f} A from the particle's centre): median |dz| {height_rec['median_abs_a']} A, "
             f"largest {height_rec['max_abs_a']} A")
     # the focus frame: the fulcrum is the origin; its projection is at t + (A c)_xy in each image
     t = torch.as_tensor(t_start).float() + (A @ c_xyz)[:, :2]
@@ -2401,11 +2512,19 @@ def run_local_refine(project: Project, job, log=print) -> dict:
         sc = 1.0
     init = init.to(dev)
     start = "one map"
-    if half_maps_start(project, rj, qj, half_in, ref_cls, load=False) is not None and getattr(ab, "HALF_STARTS", False):
+    if half_maps_start(project, rj, qj, half_in, ref_cls, load=False, resplit=L.resplit) is not None and getattr(ab, "HALF_STARTS", False):
         # gold standard from the first iteration: each half set aligned against its own half map of the consensus
         hh = _halves_frame(rj, ref_cls, n_big, apix, c_vox, b, start=True)
         if hh is not None:
-            init, start = tuple((h * fmask * sc).to(dev) for h in hh), rc.half_start(rj, ref_cls, res0, log, "local")
+            # each half map scaled to its own half set's particles (the merged map's scale sc came from both half sets')
+            hm_ = [h * fmask for h in hh]
+            scs_ = ([1.0, 1.0] if ho_args is not None else
+                    rc.half_scales(clf, idx, A, t, hm_, half, b, res0, "the masked half map at their poses", log,
+                                   warnings, tag="local"))
+            init, start = tuple((h * s_).to(dev) for h, s_ in zip(hm_, scs_)), rc.half_start(rj, ref_cls, res0, log,
+                                                                                            "local")
+    band = rc.set_shared_band(rc.job_band(start, res0, box_a, b, *((project.summary_of(rj.id), rj.name)
+                                                                  if start == "half maps" else ())), box_a)
     # first step: a turn that moves the region's edge by a quarter of the starting resolution (shift steps follow the
     # angular step: one step moves the edge by one shift step)
     step0 = s.step_deg or min(max(0.5, math.degrees(res0 / (4 * radius))), s.max_angle_deg / 4)
@@ -2466,13 +2585,13 @@ def run_local_refine(project: Project, job, log=print) -> dict:
     pairs = [(h1, h2)] + ([(cons[0].to(dev), cons[1].to(dev))] if cons is not None else [])
     k_r = min(_first_below(ab.fsc_maps(x * fm, y * fm), 0.95) for x, y in pairs)
     # shells past a half map's content get no FSC: the masked FSC there is the mask's leakage only (as Sharpen and
-    # fscset, which end every curve there too). refine_particles' last reconstruction reaches Nyquist, so this only
+    # fscset, which end every curve there too). refine_particles' last reconstruction reaches b / 2 - 1, so this only
     # cuts the consensus halves of an older refinement (theirs stopped at 1.3 x its resolution)
     from .sharpen import halves_content_end
     kk = kgrid3(b, dev)
 
-    def masked_fsc(x, y):
-        f = ab.corrected_masked_fsc(x, y, fm, k_r=k_r)
+    def masked_fsc(x, y, **kw):
+        f = ab.corrected_masked_fsc(x, y, fm, k_r=k_r, **kw)
         k_end = halves_content_end(x, y, kk)
         f[k_end + 1:] = float("nan")
         return f, ab.resolution_from_fsc(f[:k_end + 1], box_a)
@@ -2480,7 +2599,7 @@ def run_local_refine(project: Project, job, log=print) -> dict:
     fsc_cons, res_cons = None, float("nan")
     cons_dip = None
     if cons is not None:
-        fsc_cons, res_cons = masked_fsc(*pairs[1])
+        fsc_cons, res_cons = masked_fsc(*pairs[1], shared_k=0)     # (the consensus job's halves: not this job's band)
         from .maputil import dip_entry, dip_note        # the comparison curve's own bridge decision, said as such
         cons_dip = dip_entry(ab.fsc_info_of(fsc_cons), box_a,
                              ab.resolution_from_fsc(ab.fsc_maps(*pairs[1]), box_a))
@@ -2497,7 +2616,7 @@ def run_local_refine(project: Project, job, log=print) -> dict:
                             f"(a softer edge, or a mask that follows the density, gives a cleaner comparison)")
     del pairs
     # maps back in the consensus frame and box (FSC weights to the iterations' band, as refine_particles' own map: the
-    # half maps go on to Nyquist, noise past it)
+    # half maps go on to one Fourier pixel below Nyquist, noise past it)
     fw = torch.sqrt((2 * fsc_loc / (1 + fsc_loc)).clamp(0, 1).nan_to_num(0))
     fw[int(getattr(ab.refine_particles, "last_kband", [b])[0]) + 1:] = 0
     avg = ab.Volume(b, dev, pad=vols[0][0].pad, ft=0.5 * (vols[0][0].ft + vols[0][1].ft), pre=vols[0][0].pre,
@@ -2590,8 +2709,13 @@ def run_local_refine(project: Project, job, log=print) -> dict:
     rs_ = rc.ref_shared_summary(box_a)
     if rs_:
         summ["ref_shared"] = rs_
+    if band:
+        summ[rc.BAND_KEY] = band
+    rc.start_band_note(summ, res_loc, band, what="The region", log=log)
     from .jobs import _sharpen_job_maps
     rc.close_summary(summ, eo, apix)
+    # (the files are in the consensus box: the band in its shells)
+    maputil.shared_band_set(n_big * apix, band["limit_a"] if band else None)
     sharp = _sharpen_job_maps(project, job, s, log=log)               # with the focus mask
     if sharp:
         summ["sharpened"] = sharp

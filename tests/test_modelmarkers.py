@@ -10,7 +10,6 @@ atom indices into the trace's heavy atoms, and a side chain turned to an eclipse
 """
 import json
 import os
-import subprocess
 import types
 from dataclasses import replace
 
@@ -75,12 +74,12 @@ def test_markers_in_their_own_process_of_a_model_saved_meanwhile(tmp_path, monke
     def source(project, j):
         return "/m/current.cif", str(cache), list(stamps[min(len(calls), 1)]), True
 
-    def run(cmd, **k):
-        calls.append(cmd)
+    def run(root, job, env):
+        calls.append(job)
         cache.write_text(json.dumps(dict(n_atoms=5, cis=[], rama=[], rotamer=[], stamp=stamps[1], edited=True)), encoding="utf-8")
         return types.SimpleNamespace(returncode=0, stdout="", stderr="")
     monkeypatch.setattr(mm, "_source", source)
-    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(mm, "_measure", run)
     prj = types.SimpleNamespace(root=str(tmp_path), job=lambda ref: types.SimpleNamespace(name="037_refinemodel"))
     d = mm.for_job(prj, "037", own_process=True)
     assert d["n_atoms"] == 5 and len(calls) == 1
@@ -97,12 +96,71 @@ def test_markers_of_a_model_saved_twice_meanwhile(tmp_path, monkeypatch):
     def source(project, j):
         return "/m/current.cif", str(cache), list(stamps[min(len(calls), 1)]), True
 
-    def run(cmd, **k):
-        calls.append(cmd)
+    def run(root, job, env):
+        calls.append(job)
         cache.write_text(json.dumps(dict(n_atoms=5, cis=[], rama=[], rotamer=[], stamp=["/m/current.cif", 2.0], edited=True)), encoding="utf-8")
         return types.SimpleNamespace(returncode=0, stdout="", stderr="")
     monkeypatch.setattr(mm, "_source", source)
-    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(mm, "_measure", run)
     prj = types.SimpleNamespace(root=str(tmp_path), job=lambda ref: types.SimpleNamespace(name="037_refinemodel"))
     d = mm.for_job(prj, "037", own_process=True)
     assert d["n_atoms"] == 5 and d["stamp"][1] == 2.0
+
+
+def test_markers_helper_kept_between_requests(tmp_path):
+    """for_job(own_process=True) measures in a helper process kept between requests (a new process per request spent
+    most of its time importing torch): two jobs' markers come from the same helper, each written to its cache; the
+    helper ends when its input closes."""
+    import shutil
+    from celeris.project import Project
+    prj = Project(str(tmp_path / "p"))
+    jobs = []
+    for _ in range(2):
+        j = prj.new_job("RefineModel", {})
+        shutil.copy(os.path.join(DATA, "frag_protein.pdb"), j.out("fitted.pdb"))
+        mv.write_cif(j.out("fitted.cif"), mv.read_model(os.path.join(DATA, "frag_protein.pdb")))
+        prj.set_status(j, "finished", {})
+        jobs.append(j)
+    try:
+        a = mm.for_job(prj, jobs[0].id, own_process=True)
+        pid = mm._helper["p"].pid
+        b = mm.for_job(prj, jobs[1].id, own_process=True)
+        assert a["n_atoms"] == b["n_atoms"] > 0 and mm._helper["p"].pid == pid and mm._helper["p"].poll() is None
+        assert os.path.isfile(os.path.join(jobs[1].data_path, "model_markers.json"))
+    finally:
+        p = mm._helper["p"]
+        if p is not None:
+            p.stdin.close()
+            p.wait(timeout=30)
+            mm._helper["p"] = None
+    assert p.returncode == 0
+
+
+def test_markers_never_wait_for_a_busy_helper_and_a_stuck_one_is_ended(monkeypatch):
+    """A request while the helper measures another job goes to a process of its own (as before the helper: requests
+    never queue behind one another); a helper with no answer in time is ended and reaped, and the request raises
+    TimeoutExpired as subprocess.run did (it ran a second full-length process before)."""
+    import subprocess
+    import sys
+    ran = []
+    monkeypatch.setattr(subprocess, "run", lambda args, **k: ran.append(args) or types.SimpleNamespace(returncode=0, stdout="", stderr=""))
+    assert mm._helper_lock.acquire(blocking=False)
+    try:
+        r = mm._measure("/r", "001_RefineModel", dict(os.environ))
+    finally:
+        mm._helper_lock.release()
+    assert r.returncode == 0 and ran and ran[0][-2:] == ["/r", "001_RefineModel"]
+    # a helper that never answers
+    sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE, text=True)
+    env = dict(os.environ)
+    monkeypatch.setitem(mm._helper, "p", sleeper)
+    monkeypatch.setitem(mm._helper, "env", env)
+    monkeypatch.setattr(mm, "MEASURE_TIMEOUT_S", 0.3)
+    ran.clear()
+    try:
+        mm._measure("/r", "002_RefineModel", env)
+        raise AssertionError("no timeout")
+    except subprocess.TimeoutExpired:
+        pass
+    assert sleeper.returncode is not None and mm._helper["p"] is None and not ran

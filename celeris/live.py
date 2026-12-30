@@ -22,6 +22,10 @@ each curve at most FSC_POINTS shells - every step-th shell, 3 decimals - so the 
 a reload too; fsc_history.json in the job's data/ when the job ends); angles (abinitio._angle_hist of the step's orientations: refinement - every
 particle in its model -, projection-matching rounds - the round's particles -, class-average starts - each class weighted by its particles). The files sit in the folder live/, which Job.organize (the jobs' tidy step) leaves alone, and go when the
 job ends.
+
+Every MAPS_EVERY_S and at each new stage the writer also keeps the full-size maps as the job's last-iteration record
+(lastiter.py, data/NNN/last_iteration): unlike live/, it stays when the job fails or is killed (maps still waiting when
+it fails are written then), and goes when it finishes.
 """
 from __future__ import annotations
 
@@ -35,9 +39,11 @@ import threading
 import time
 
 import numpy as np
-from . import pathmap
+from . import lastiter, pathmap
 
 LIVE_DIR = "live"
+_HOOKS: list = []        # the live_maps hooks entered and not left in this process (abinitio.LIVE is the newest)
+_HOOKS_LOCK = threading.Lock()
 FSC_KEEP = 300           # FSC curves kept in live3d.json's fsc_history (one per refinement / classification step)
 FSC_POINTS = 300         # shells per kept curve at most (a box 600 curve keeps every 2nd shell)
 
@@ -68,8 +74,38 @@ def live_maps(project, job, every_s: float = 4.0, size: int = 128):
     hist: list = []
     last = [0.0, None]
     fsc_hist: list = []
+    # the last-iteration record (lastiter.py): full-size maps taken at most every MAPS_EVERY_S and at each new stage,
+    # held apart from the live view's snapshots (never replaced by one, never dropped at the end): written by the
+    # writer, and when the job fails, the one still waiting is written by the job's thread
+    rec = dict(t=0.0, stage=None, said=False, pending=None, seq=0, done=0)
+    rlock = threading.Lock()
+    clock = threading.Lock()                         # (taken from pending through written: the newest maps win, also
+                                                     # when the job's thread writes while a slow writer still runs)
+    lastiter.open_run(job)
     d = live_dir(job)
     ending = threading.Event()
+
+    def keep_maps():
+        with clock:
+            with rlock:
+                item, rec["pending"] = rec["pending"], None
+            if item is None or item[3] <= rec["done"]:
+                return
+            _keep_maps(*item)
+            rec["done"] = item[3]
+
+    def _keep_maps(maps, apix, head, seq):
+        try:
+            t1 = time.perf_counter()
+            if lastiter.write_3d(project, job, maps, apix, head) is not None and not rec["said"]:
+                rec["said"] = True
+                print(f"[live] {head['stage']} step {head['it']}: maps kept in "
+                      f"{project.rel(lastiter.record_dir(job))} ({time.perf_counter() - t1:.2f} s); a run "
+                      f"that stops keeps its last maps there", flush=True)
+        except Exception as e:                       # noqa: BLE001 - a record never stops a job
+            if not rec["said"]:
+                rec["said"] = True
+                print(f"[live] the last maps could not be kept on disk ({e!r}); the job goes on", flush=True)
 
     def writer():
         while True:
@@ -77,6 +113,7 @@ def live_maps(project, job, every_s: float = 4.0, size: int = 128):
             if item is None or ending.is_set():
                 return
             maps, head = item
+            keep_maps()
             try:
                 os.makedirs(d, exist_ok=True)
                 for k, m in enumerate(maps):
@@ -110,6 +147,10 @@ def live_maps(project, job, every_s: float = 4.0, size: int = 128):
         if maps is None or not due(stage, it, n_iter):
             return
         last[0], last[1] = now, stage
+        full = None
+        if (now - rec["t"] >= lastiter.MAPS_EVERY_S or stage != rec["stage"]) and not getattr(hook, "shared", False):
+            rec["t"], rec["stage"] = now, stage
+            full = [m.detach().float().cpu().clone().numpy() for m in maps]     # (a copy: the job goes on with m)
         out = []
         b = max(maps[0].shape)
         for m in maps:
@@ -128,13 +169,18 @@ def live_maps(project, job, every_s: float = 4.0, size: int = 128):
             head["fsc_history"] = list(fsc_hist)
         if angles:                                   # this step's orientations (abinitio._angle_hist)
             head["angles"] = dict(angles, it=int(it), stage=stage)
+        if full is not None:                         # (replaces an older one not yet written)
+            with rlock:
+                rec["seq"] += 1
+                rec["pending"] = (full, float(apix), head, rec["seq"])
+        item = (out, head)
         try:
-            q.put_nowait((out, head))
+            q.put_nowait(item)
         except queue.Full:                           # the writer is busy: this one replaces the snapshot waiting
             with contextlib.suppress(queue.Empty):
                 q.get_nowait()
             with contextlib.suppress(queue.Full):
-                q.put_nowait((out, head))
+                q.put_nowait(item)
 
     hook.due = due
 
@@ -146,12 +192,30 @@ def live_maps(project, job, every_s: float = 4.0, size: int = 128):
             q.put_nowait(None)
     from . import bgthreads
     th = bgthreads.start(writer, name="live3d", stop=stop)
-    abinitio.LIVE = hook
+    # abinitio.LIVE is one per process: two jobs inside live_maps at once (inline runs) would send one job's maps to
+    # the other's hook - neither keeps maps in its record while they overlap; the hook entered before comes back after
+    with _HOOKS_LOCK:
+        if _HOOKS:
+            for h in (*_HOOKS, hook):
+                h.shared = True
+        _HOOKS.append(hook)
+        abinitio.LIVE = hook
+    ok = False
     try:
         yield
+        ok = True
     finally:
-        abinitio.LIVE = None
+        with _HOOKS_LOCK:
+            with contextlib.suppress(ValueError):
+                _HOOKS.remove(hook)
+            abinitio.LIVE = _HOOKS[-1] if _HOOKS else None
+            if len(_HOOKS) == 1:                     # (alone again: its maps are its own)
+                _HOOKS[0].shared = False
         bgthreads.stop_join(th, stop, timeout=60)    # (its write under way finishes before the folder goes)
+        if ok:                                       # (finished: its results replace the record - Project.set_status)
+            rec["pending"] = None
+        else:                                        # failed: the maps still waiting are its last ones
+            keep_maps()
         if fsc_hist:                                 # the iterations' FSC curves stay with the job (its FSC card)
             with contextlib.suppress(Exception):
                 p = job.out("fsc_history.json")

@@ -1,10 +1,5 @@
 Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next)
 
-Celeris Figure Sans (CelerisFigureSans.ttf, CelerisFigureSans-Bold.ttf in this folder) is a Modified Version of
-Atkinson Hyperlegible Next (AtkinsonHyperlegibleNext.ttf, unmodified): the wght 400 and 700 instances with a plain
-zero instead of the slashed one, renamed, made by us (2026; records/figures/make_font.py). It keeps the
-copyright notice above and is licensed under the SIL Open Font License, Version 1.1, below, as the original is.
-
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 https://openfontlicense.org

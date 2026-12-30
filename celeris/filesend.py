@@ -29,6 +29,29 @@ import anyio
 from starlette.responses import FileResponse
 
 SMALL_BYTES = 16 << 20                   # read whole before the headers (figures, JSON, logs, previews)
+# Text files sent gzip-compressed (level 1) when the browser takes it and they are read whole: a model page's report.json
+# 615 kB -> 87 kB, fsc_directional.json 986 -> 120 kB, a model's .cif 1.3 MB -> 0.3 MB (pictures are compressed already)
+GZIP_MIN = 8 << 10
+GZIP_TYPES = ("application/json", "text/", "chemical/", "image/svg", "application/xml", "application/javascript")
+GZIP_EXT = (".json", ".cif", ".mmcif", ".pdb", ".ent", ".star", ".csv", ".tsv", ".txt", ".log", ".svg", ".md", ".html",
+            ".xml", ".js", ".bild", ".cxc", ".py", ".sh", ".yaml", ".yml")
+
+
+def _not_modified(scope, etag: str) -> bool:
+    """The request's If-None-Match names this ETag (webfiles.etag_matches)."""
+    from .webfiles import etag_matches
+    for k, v in scope.get("headers") or ():
+        if k == b"if-none-match":
+            return etag_matches(v, etag)
+    return False
+
+
+def _takes_gzip(scope) -> bool:
+    from .webfiles import takes_gzip
+    for k, v in scope.get("headers") or ():
+        if k == b"accept-encoding":
+            return takes_gzip(v)
+    return False
 
 
 def _read_all(fd: int) -> bytes:
@@ -77,9 +100,44 @@ class SnapshotFileResponse(FileResponse):
             if st.st_size <= SMALL_BYTES and not head_only:
                 body = await anyio.to_thread.run_sync(_read_all, fd)
             self.set_stat_headers(st)
-            self.headers["content-length"] = str(len(body) if body is not None else st.st_size)
             if "accept-ranges" in self.headers:
                 del self.headers["accept-ranges"]
+            # the ETag names the bytes (a file read whole: its hash; streamed: mtime, ctime, inode, size) - Starlette's
+            # (mtime, size) alone would let a file replaced by one as long, its time kept, answer 304 with the old data
+            import hashlib
+            if body is not None:
+                self.headers["etag"] = '"f' + hashlib.blake2b(body, digest_size=12).hexdigest() + '"'
+            else:
+                sig = f"{st.st_mtime_ns}-{st.st_ctime_ns}-{st.st_ino}-{st.st_dev}-{st.st_size}".encode()
+                self.headers["etag"] = '"s' + hashlib.blake2b(sig, digest_size=12).hexdigest() + '"'
+            # one ETag per representation (the gzip body's: the plain one's + "-gz"), as webapp's web_module
+            kind = (self.media_type or self.headers.get("content-type") or "").lower()
+            # (JSON from 2 kB, as webfiles.JsonGzip: compressed here with its tag, not by the middleware after the
+            # 304 check, which then never matched the tag it gave)
+            from .webfiles import JSON_GZIP_MIN
+            gz = (self.status_code == 200 and not head_only and body is not None
+                  and len(body) >= (JSON_GZIP_MIN if kind.startswith("application/json") else GZIP_MIN)
+                  and "content-encoding" not in self.headers and _takes_gzip(scope)
+                  and (kind.startswith(GZIP_TYPES) or os.fspath(self.path).lower().endswith(GZIP_EXT)))
+            tag = self.headers.get("etag")
+            if tag and gz:
+                tag = tag[:-1] + '-gz"' if tag.endswith('"') else tag + "-gz"
+                self.headers["etag"] = tag
+            if gz or (body is not None and (kind.startswith(GZIP_TYPES) or os.fspath(self.path).lower().endswith(GZIP_EXT))):
+                self.headers["vary"] = "Accept-Encoding"
+            # the browser has this version (a revisit of a model page: report.json, figures, plot.json): 304, no body
+            if tag and self.status_code == 200 and _not_modified(scope, tag):
+                for h in ("content-length", "content-type"):
+                    if h in self.headers:
+                        del self.headers[h]
+                await send({"type": "http.response.start", "status": 304, "headers": self.raw_headers})
+                await send({"type": "http.response.body", "body": b"", "more_body": False})
+                return
+            if gz:
+                import gzip
+                body = await anyio.to_thread.run_sync(lambda: gzip.compress(body, 1, mtime=0))
+                self.headers["content-encoding"] = "gzip"
+            self.headers["content-length"] = str(len(body) if body is not None else st.st_size)
             await send({"type": "http.response.start", "status": self.status_code, "headers": self.raw_headers})
             if head_only:
                 await send({"type": "http.response.body", "body": b"", "more_body": False})

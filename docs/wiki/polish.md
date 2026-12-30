@@ -77,7 +77,11 @@ $$a_f(s) = c(s)\, s_f\, \exp(-B_f s^2 / 4)$$
 $c(s)$ absorbs how the FSC-weighted reference differs from the data; without it, every frame's B-factor would bend to
 follow that difference. The $B_f$ are relative (a B common to all frames moves into $c(s)$), so the best frame is put
 at 0. The weight of frame $f$ is the matched filter $w_f(s) = a_f(s) / \sigma_f^2(s)$, rescaled at every frequency so
-that the weighted sum has the noise power of a plain sum. The polished particle is
+that the weighted sum has the noise power of a plain sum. The first pass cuts every frame at the motion-corrected
+position of its micrograph, before any particle track is fitted, so residual particle motion lowers the late frames'
+high-frequency signal and their $B_f$ come out larger than on aligned frames. RELION's `relion_motion_refine` measures
+its B-factors after its own alignment, so the late frames' $B_f$ of the two programs can differ on the same movies.
+The polished particle is
 
 $$Y_i(k) = \sum_f w_f(|k|)\, X_{if}(k)\, e^{2\pi i\, k \cdot d_i(\tau_f)}$$
 
@@ -106,23 +110,24 @@ when it also predicts left-out frames (odd frames from a fit to the even ones) a
 
 ## A worked example
 
-On beta-galactosidase (EMPIAR-10204, box 340 Å), a Refine3D at 3.00 Å refined to 2.93 Å after CtfRefine and to
-2.88 Å after Polish, each followed by a Refine3D (interpolated FSC 0.143, [[fsc]]). The per-frame B-factors have the usual shape: the first frame or two higher (fast initial motion), a
+On beta-galactosidase (EMPIAR-10204, box 340 Å), a refinement at 2.952 Å reached 2.848 Å after CtfRefine and 2.829 Å
+after Polish, each followed by a Refine3D (interpolated FSC 0.143, [[fsc]]; mean map-model FSC over 4-2.95 Å against
+PDB 6CVM in one mask 0.717, 0.750 and 0.763; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/untraced-044.md)). The per-frame B-factors have the usual shape: the first frame or two higher (fast initial motion), a
 minimum early in the movie, then a steady rise from radiation damage, so that at high resolution the late frames get
 almost no weight.
 
-**Options measured and left off.** On the same tutorial subset (5,126 particles, Refine3D at 3.0 Å), each Polish
+**Options measured and left off.** On the beta-galactosidase tutorial subset (EMPIAR-10204: 24 movies, 5,126 particles, Refine3D at 3.0 Å), each Polish
 followed by a Refine3D from the same poses and scored against the deposited model PDB 6CVM: the default tracks gave a
 mean map-model FSC of 0.7212 between 4 and 2.95 Å (2.979 Å), the Bayesian model 0.7231 (2.962 Å), at about twice the time; a
-small gain on one data set, so tracks stay the default. A frame warp (a smooth displacement field per micrograph,
+small gain on one data set, so tracks stay the default ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/polish-options.md)). A frame warp (a smooth displacement field per micrograph,
 Tegunov et al. 2021) was neutral on beta-galactosidase and on T20S proteasome (EMPIAR-10025): 0.7388 against 0.7390
-and 0.8546 against 0.8547. **Per-frame defocus** (`defocus_frames`) models the specimen moving along the beam during
+and 0.8546 against 0.8547 ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/polish-options.md)). **Per-frame defocus** (`defocus_frames`) models the specimen moving along the beam during
 the exposure (Brilot et al. 2012; Naydenova et al. 2020): a surface over the micrograph whose defocus changes smoothly
 over the movie, fitted per half set and kept only when left-out particles gain from it, with each frame's CTF corrected
 to the particle's defocus before the sum. On apoferritin (EMPIAR-10216, 15,514 particles at 1.95 Å) it found a median
 change of 99 Å over the movie on 73 of 190 half sets of micrographs, the two half sets' changes correlated 0.90, yet the
 map after Refine3D was unchanged (map-model FSC against PDB 7A4M 0.7468 with, 0.7475 without); beta-galactosidase
-(79,066 particles) behaved the same way. It is off by default.
+(79,066 particles) behaved the same way ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/polish-options.md)). It is off by default.
 
 ## The algorithm
 
@@ -238,9 +243,9 @@ the Gaussian prior's gradient added:
 
 - **A map that is not good enough.** Tracks and frame weights are fitted against the half maps, so they need
   high-resolution signal. A refinement continued on polished particles was better than the same refinement without
-  polishing at 3.97 - 4.47 Å (mean map-model FSC near the resolution +0.03 to +0.07 on EMPIAR-12929 and EMPIAR-12034),
+  polishing at 3.97 - 4.41 Å (mean map-model FSC near the resolution +0.033 to +0.062 on EMPIAR-12929 and EMPIAR-12034),
   and not at 6.8 - 8.9 Å (EMPIAR-12034 subsets, EMPIAR-10507, EMPIAR-11673; one map at 8.6 Å became worse in a fixed
-  mask). These gains were measured in the frequency band the tracks were fitted on. On frames of pure noise the track fit pulls each particle toward its half-set reference and reproduces that reference within the fitted band (EMPIAR-10204: map-model FSC 0.33 at 4 - 2.95 Å with no signal in the frames), so part of these gains may be reference bias. On EMPIAR-10204 at 3.0 Å, scored on shells the fit did not use, polishing gained 0.027 in map-model FSC. Polishing applies its result without a held-out test, and Polish sets no resolution limit by default
+  mask; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/polish-coarse-maps.md)). These gains were measured in the frequency band the tracks were fitted on. On frames of pure noise the track fit can pull each particle toward its half-set reference and reproduce that reference within the fitted band, so part of these gains may be reference bias. Polishing applies its result without a held-out test, and Polish sets no resolution limit by default
   (`min_resolution_a` 0). On a coarse map, improve the map first (classes, symmetry, CtfRefine), and after polishing
   compare the next refinement with the current one in the same mask; keep the polished particles only when it
   improves.

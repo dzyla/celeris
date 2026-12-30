@@ -1,0 +1,188 @@
+{
+  "benchmark": "mask-marks-044",
+  "code": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+  "arguments": {
+    "script": "<private>",
+    "inputs": "<private>",
+    "data": "EMD-46600 / PDB 9D72 (Fab chains H,L), EMD-37137 / PDB 8KDI (H,L), EMD-44734 / PDB 9BOF (C,E and G,H); deposited half maps"
+  },
+  "source": "Table S1 row 60 rerun (bundle TBC-maps row60.sh, cluster job 96958, CPU on a node with 4 x RTX A5000; 47 s); the run's three logs, parsed",
+  "columns": [
+    "iou",
+    "domain_left",
+    "rest_lost",
+    "seconds"
+  ],
+  "entries": {
+    "EMD-46600": {
+      "model": "9D72",
+      "domain_chains": "H,L",
+      "arms": {
+        "remove far": {
+          "iou": 0.548,
+          "domain_left": 0.452,
+          "rest_lost": 0.0,
+          "seconds": 0.17
+        },
+        "remove near": {
+          "iou": 0.95,
+          "domain_left": 0.042,
+          "rest_lost": 0.008,
+          "seconds": 0.19
+        },
+        "remove far + near": {
+          "iou": 0.983,
+          "domain_left": 0.008,
+          "rest_lost": 0.008,
+          "seconds": 0.31
+        },
+        "remove far + keep each": {
+          "iou": 0.548,
+          "domain_left": 0.452,
+          "rest_lost": 0.0,
+          "seconds": 0.23
+        },
+        "remove far + near + keep each": {
+          "iou": 0.978,
+          "domain_left": 0.019,
+          "rest_lost": 0.004,
+          "seconds": 0.28
+        },
+        "keep each": {
+          "iou": 0.553,
+          "domain_left": 0.447,
+          "rest_lost": 0.0,
+          "seconds": 0.49
+        },
+        "oracle: best 12 segments": {
+          "iou": 0.946,
+          "domain_left": 0.052,
+          "rest_lost": 0.002
+        },
+        "oracle: best exclude sphere": {
+          "iou": 0.967,
+          "domain_left": 0.015,
+          "rest_lost": 0.018,
+          "note": "(r 54 A)"
+        }
+      },
+      "grid": 108,
+      "voxel_a": 1.97,
+      "threshold": 0.005869
+    },
+    "EMD-37137": {
+      "model": "8KDI",
+      "domain_chains": "H,L",
+      "arms": {
+        "remove far": {
+          "iou": 0.503,
+          "domain_left": 0.0,
+          "rest_lost": 0.302,
+          "seconds": 0.34
+        },
+        "remove near": {
+          "iou": 0.503,
+          "domain_left": 0.0,
+          "rest_lost": 0.302,
+          "seconds": 0.32
+        },
+        "remove far + near": {
+          "iou": 0.503,
+          "domain_left": 0.0,
+          "rest_lost": 0.302,
+          "seconds": 0.61
+        },
+        "remove far + keep each": {
+          "iou": 0.974,
+          "domain_left": 0.02,
+          "rest_lost": 0.002,
+          "seconds": 0.49
+        },
+        "remove far + near + keep each": {
+          "iou": 0.975,
+          "domain_left": 0.019,
+          "rest_lost": 0.002,
+          "seconds": 0.76
+        },
+        "keep each": {
+          "iou": 0.0,
+          "domain_left": 1.0,
+          "rest_lost": 0.0,
+          "seconds": 0.61
+        },
+        "oracle: best 12 segments": {
+          "iou": 0.913,
+          "domain_left": 0.004,
+          "rest_lost": 0.028
+        },
+        "oracle: best exclude sphere": {
+          "iou": 0.957,
+          "domain_left": 0.029,
+          "rest_lost": 0.004,
+          "note": "(r 64 A)"
+        }
+      },
+      "grid": 106,
+      "voxel_a": 1.97,
+      "threshold": 0.002112
+    },
+    "EMD-44734": {
+      "model": "9BOF",
+      "domain_chains": "C,E; G,H",
+      "arms": {
+        "remove far": {
+          "iou": 0.909,
+          "domain_left": 0.078,
+          "rest_lost": 0.016,
+          "seconds": 0.49
+        },
+        "remove near": {
+          "iou": 0.447,
+          "domain_left": 0.539,
+          "rest_lost": 0.037,
+          "seconds": 0.39,
+          "note": "['a remove marker is on the main body, not on a domain cut off from it: ignored. Move it onto the domain, or place a keep marker on what must stay']"
+        },
+        "remove far + near": {
+          "iou": 0.89,
+          "domain_left": 0.074,
+          "rest_lost": 0.046,
+          "seconds": 0.79,
+          "note": "['a remove marker is on the main body, not on a domain cut off from it: ignored. Move it onto the domain, or place a keep marker on what must stay']"
+        },
+        "remove far + keep each": {
+          "iou": 0.911,
+          "domain_left": 0.085,
+          "rest_lost": 0.005,
+          "seconds": 0.38
+        },
+        "remove far + near + keep each": {
+          "iou": 0.847,
+          "domain_left": 0.078,
+          "rest_lost": 0.101,
+          "seconds": 0.67
+        },
+        "keep each": {
+          "iou": 0.913,
+          "domain_left": 0.047,
+          "rest_lost": 0.05,
+          "seconds": 0.74
+        },
+        "oracle: best 12 segments": {
+          "iou": 0.795,
+          "domain_left": 0.12,
+          "rest_lost": 0.123
+        },
+        "oracle: best exclude sphere": {
+          "iou": 0.533,
+          "domain_left": 0.002,
+          "rest_lost": 1.0,
+          "note": "(r 68 A)"
+        }
+      },
+      "grid": 108,
+      "voxel_a": 1.97,
+      "threshold": 0.006579
+    }
+  }
+}

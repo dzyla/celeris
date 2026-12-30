@@ -240,3 +240,39 @@ def test_fulcrum_of_a_mask_made_in_another_frame_is_moved_into_the_maps_frame(tm
     c_consensus, _ = fulcrum_centre(prj, f"mask {mj.id}", big, apix, n, apix, frame=None)
     assert np.allclose(c_as_stored, 0, atol=1e-3)
     assert np.allclose(c_consensus, [10.0, 0.0, 0.0], atol=1e-3)
+
+
+def test_height_defocus_counts_the_region_frames_own_centre():
+    """LocalRefine height_defocus with a reference in a re-centred region's frame: the mask's centre is read from the
+    region's box centre, the images keep the whole particle's defocus, so the height is ((mask centre + the frame's
+    centre) seen along the beam) - the value and sign SubParticles gives a vector there. Without a frame (a consensus
+    reference) the mask centre alone, as before."""
+    from celeris import subparticles as sp
+    from celeris.subtract import region_height
+    A = _rot(50, 3)
+    c_mask, c = np.array([3.0, -2.0, 5.0]), np.array([10.0, -20.0, 80.0])
+    frame = dict(kind="region", centre_a=c.tolist(), world_centre_a=None)
+    dz, c_h = region_height(A, c_mask, frame, 1)
+    assert np.allclose(c_h, c_mask + c)
+    want = sp.geometry(A, np.zeros((50, 2)), [c_mask + c], "C1")["height"]
+    assert np.allclose(dz.numpy(), want, atol=1e-3) and np.abs(want).max() > 40
+    assert np.allclose(dz.numpy(), (A.double().numpy() @ (c_mask + c))[:, 2], atol=1e-4)
+    assert np.allclose(region_height(A, c_mask, frame, -1)[0].numpy(), -want, atol=1e-3)
+    dz0, c0 = region_height(A, c_mask, None, 1)
+    assert np.allclose(c0, c_mask) and np.allclose(dz0.numpy(), (A.double().numpy() @ c_mask)[:, 2], atol=1e-4)
+
+
+def test_height_defocus_in_a_turned_region_frame():
+    """A region-frame refinement that turned its map and poses into a symmetry frame (poses A R) keeps the frame's
+    centre in the axes before the turn: A R applied to it gave a height the region does not have (80 A for a region
+    at x = 80 A under an identity view turned 90 deg about y). The centre goes into the map's axes first."""
+    from celeris.subtract import region_height
+    A = _rot(40, 5).double()
+    c = np.array([80.0, 0.0, 0.0])
+    frame = dict(kind="region", centre_a=c.tolist(), world_centre_a=None)
+    R = torch.tensor([[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]], dtype=torch.float64)   # 90 deg about y
+    want = (A.numpy() @ c)[:, 2]
+    dz, c_h = region_height(A @ R, np.zeros(3), frame, 1, R.numpy())
+    assert np.allclose(dz.numpy(), want, atol=1e-9) and np.allclose(c_h, R.numpy().T @ c)
+    eye = torch.eye(3, dtype=torch.float64)[None]
+    assert abs(float(region_height(eye @ R, np.zeros(3), frame, 1, R.numpy())[0][0])) < 1e-9     # (not 80)

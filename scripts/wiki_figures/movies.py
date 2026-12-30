@@ -377,8 +377,8 @@ def deeppick_score(path):
     img, truth, ctf = pick_micrograph()
     net = pn.load()
     base, wa = pn.prepare(img, 2.0, PICK_D, ctf, optics(), True)
-    p = pn.score_map_multi(net, img, 2.0, PICK_D, ctf, optics(), True, base)
-    c = pn.candidates(p, base, wa, PICK_D, 0.5)
+    p = pn.score_map_multi(net, img, 2.0, PICK_D, ctf, optics(), True, base, npxs=pn.GENERAL_SCALES)
+    c = pn.candidates(p, base, wa, PICK_D, pn.GENERAL_MIN_DIST)
     filt = (c.local_std <= 2.0) & (np.abs(c.local_mean) <= 3.0)
     hit = match(c.xy_a, truth, PICK_D / 2)
     th = pn.GENERAL_THRESHOLD
@@ -391,7 +391,8 @@ def deeppick_score(path):
     a3 = fig.add_axes([0.72, 0.2, 0.27, 0.7])
     a1.imshow(plotstyle.norm_img(base.numpy()[:n, :n], 0.5, 99.5), cmap=plotstyle.GRAY, extent=[0, lim, lim, 0],
               interpolation="none")
-    a2.imshow(p.numpy()[:n, :n], cmap=plotstyle.GRAY, vmin=0, vmax=1, extent=[0, lim, lim, 0], interpolation="none")
+    pmax = 0.6                                   # the general model's probabilities stay below ~0.5 (GE-binomial)
+    a2.imshow(p.numpy()[:n, :n], cmap=plotstyle.GRAY, vmin=0, vmax=pmax, extent=[0, lim, lim, 0], interpolation="none")
     for ax, t in ((a1, f"Input ({float(wa):.1f} Å/px)"), (a2, "Probability and picks")):
         ax.set_xlim(0, lim)
         ax.set_ylim(lim, 0)
@@ -403,15 +404,15 @@ def deeppick_score(path):
     got = match(truth, c.xy_a[k], PICK_D / 2)
     miss = truth[~got & (truth[:, 0] < lim) & (truth[:, 1] < lim)]
     _circles(a2, miss, PICK_D / 2, T.series[0], 1.6, (0, (2.5, 2)))
-    bins = np.linspace(0, 1, 26)
+    bins = np.linspace(0, pmax, 25)
     a3.hist([c.score[filt & hit], c.score[filt & ~hit]], bins, color=[T.series[0], T.series[1]], stacked=True,
             label=["on a particle", "background"])
     a3.axvline(th, color=T.ink2, lw=1.0, ls=":", label=f"threshold {th:g}")
-    a3.set_xlim(0, 1)
+    a3.set_xlim(0, pmax)
     a3.set_xlabel("probability at the peak")
     a3.set_ylabel("candidates")
     a3.set_title("Candidates", loc="left", fontsize=9.5)
-    a3.set_ylim(0, 75)
+    a3.set_ylim(0, 75)                           # (the background's lowest bins run off the top)
     common.legend(a3, loc="upper right", fontsize=8)
     from matplotlib.lines import Line2D
     hd = [Line2D([], [], marker="o", ls="", mfc="none", mec=col, ms=8, label=lab)

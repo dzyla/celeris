@@ -1,0 +1,476 @@
+{
+ "record": "empiar-10288-movies-to-map",
+ "data_set": {
+  "empiar": "EMPIAR-10288",
+  "sample": "CB1-Gi complex",
+  "movies": 2756,
+  "frames": 40,
+  "deposited_map": "EMD-0339 (3.0 A)",
+  "model": "PDB 6N4B"
+ },
+ "commit": "4e2bd8694",
+ "hardware": "one cluster node: 4x NVIDIA RTX PRO 4500 Blackwell (32 GB each, driver 595.58), 64 hardware threads (32 reserved), 377 GB RAM",
+ "user_inputs": {
+  "acquisition": {
+   "apix": 0.86,
+   "kv": 300.0,
+   "cs_mm": 2.7,
+   "amp_contrast": 0.1,
+   "dose_total": 50.0
+  },
+  "gain": "estimate",
+  "diameter_a": 120.0,
+  "sym": "C1",
+  "job_gpus": "all"
+ },
+ "select_rule": {
+  "max_res_a": 10.0,
+  "min_share": 0.005,
+  "classes_kept": 45,
+  "of": 50,
+  "classes": [
+   45,
+   37,
+   24,
+   46,
+   8,
+   36,
+   12,
+   19,
+   30,
+   43,
+   50,
+   27,
+   49,
+   18,
+   3,
+   13,
+   14,
+   42,
+   28,
+   5,
+   38,
+   2,
+   34,
+   15,
+   7,
+   47,
+   23,
+   22,
+   41,
+   21,
+   35,
+   40,
+   48,
+   44,
+   16,
+   10,
+   20,
+   17,
+   4,
+   33,
+   25,
+   29,
+   39,
+   26,
+   9
+  ]
+ },
+ "stages": [
+  {
+   "stage": "import",
+   "job": 1,
+   "type": "Import",
+   "status": "finished",
+   "seconds": 25.0,
+   "gpus": 0,
+   "gpu_hours": 0.0,
+   "numbers": {
+    "movies": 2756
+   },
+   "finished_h_after_start": 0.008
+  },
+  {
+   "stage": "motion",
+   "job": 2,
+   "type": "MotionCtf",
+   "status": "finished",
+   "seconds": 2278.0,
+   "gpus": 4,
+   "gpu_hours": 2.5311,
+   "numbers": {
+    "micrographs": 2755,
+    "apix": 0.86
+   },
+   "settings_given": {
+    "apix": 0.86,
+    "kv": 300.0,
+    "cs_mm": 2.7,
+    "amp_contrast": 0.1,
+    "dose_total": 50.0,
+    "gain": "estimate"
+   },
+   "finished_h_after_start": 0.641
+  },
+  {
+   "stage": "pick",
+   "job": 3,
+   "type": "Pick",
+   "status": "finished",
+   "seconds": 248.1,
+   "gpus": 4,
+   "gpu_hours": 0.2757,
+   "numbers": {
+    "micrographs": 2755,
+    "picks": 959203
+   },
+   "settings_given": {
+    "diameter_a": 120.0
+   },
+   "finished_h_after_start": 0.711
+  },
+  {
+   "stage": "extract",
+   "job": 4,
+   "type": "Extract",
+   "status": "finished",
+   "seconds": 1409.9,
+   "gpus": 4,
+   "gpu_hours": 1.5666,
+   "numbers": {
+    "micrographs": 2753,
+    "particles": 959201,
+    "box": 384,
+    "apix": 0.86
+   },
+   "finished_h_after_start": 1.104
+  },
+  {
+   "stage": "class2d",
+   "job": 5,
+   "type": "Class2D",
+   "status": "finished",
+   "seconds": 398.2,
+   "gpus": 4,
+   "gpu_hours": 0.4424,
+   "numbers": {
+    "particles": 959201,
+    "classes": 50
+   },
+   "finished_h_after_start": 1.215
+  },
+  {
+   "stage": "select_rule",
+   "job": 6,
+   "type": "Select",
+   "status": "finished",
+   "seconds": 0.7,
+   "gpus": 0,
+   "gpu_hours": 0.0,
+   "numbers": {
+    "particles": 950006
+   },
+   "settings_given": {
+    "classes": [
+     45,
+     37,
+     24,
+     46,
+     8,
+     36,
+     12,
+     19,
+     30,
+     43,
+     50,
+     27,
+     49,
+     18,
+     3,
+     13,
+     14,
+     42,
+     28,
+     5,
+     38,
+     2,
+     34,
+     15,
+     7,
+     47,
+     23,
+     22,
+     41,
+     21,
+     35,
+     40,
+     48,
+     44,
+     16,
+     10,
+     20,
+     17,
+     4,
+     33,
+     25,
+     29,
+     39,
+     26,
+     9
+    ],
+    "max_res_a": 10.0,
+    "min_share": 0.005
+   }
+  },
+  {
+   "stage": "initialmodel_rule",
+   "job": 8,
+   "type": "InitialModel",
+   "status": "finished",
+   "seconds": 172.8,
+   "gpus": 4,
+   "gpu_hours": 0.192,
+   "numbers": {
+    "particles": 99739,
+    "resolution_a": 8.26,
+    "box": 116,
+    "apix": 2.847,
+    "particles_used": 89765,
+    "sym": "C1",
+    "start": "particles"
+   },
+   "settings_given": {
+    "sym": "C1"
+   },
+   "finished_h_after_start": 1.266
+  },
+  {
+   "stage": "refine3d_rule",
+   "job": 9,
+   "type": "Refine3D",
+   "status": "finished",
+   "seconds": 9608.7,
+   "gpus": 4,
+   "gpu_hours": 10.6763,
+   "numbers": {
+    "particles": 946843,
+    "resolution_a": 2.92,
+    "resolution_interp_a": 2.905,
+    "box": 384,
+    "apix": 0.86,
+    "particles_used": 946843,
+    "sym": "C1",
+    "start": "half maps"
+   },
+   "settings_given": {
+    "sym": "C1"
+   },
+   "finished_h_after_start": 3.935
+  },
+  {
+   "stage": "ctfrefine_rule_2",
+   "job": 10,
+   "type": "CtfRefine",
+   "status": "finished",
+   "seconds": 1082.9,
+   "gpus": 4,
+   "gpu_hours": 1.2032,
+   "numbers": {
+    "particles": 950006
+   },
+   "finished_h_after_start": 4.242
+  },
+  {
+   "stage": "refine3d_rule_3",
+   "job": 11,
+   "type": "Refine3D",
+   "status": "finished",
+   "seconds": 2047.0,
+   "gpus": 4,
+   "gpu_hours": 2.2744,
+   "numbers": {
+    "particles": 922116,
+    "resolution_a": 2.9,
+    "resolution_interp_a": 2.874,
+    "box": 384,
+    "apix": 0.86,
+    "particles_used": 922116,
+    "sym": "C1",
+    "start": "half maps"
+   },
+   "settings_given": {
+    "sym": "C1"
+   },
+   "finished_h_after_start": 4.824
+  },
+  {
+   "stage": "polish_rule_4",
+   "job": 12,
+   "type": "Polish",
+   "status": "finished",
+   "seconds": 2594.8,
+   "gpus": 4,
+   "gpu_hours": 2.8831,
+   "numbers": {
+    "micrographs": 2750,
+    "particles": 921257,
+    "box": 384,
+    "apix": 0.86
+   },
+   "finished_h_after_start": 5.549
+  },
+  {
+   "stage": "refine3d_rule_5",
+   "job": 13,
+   "type": "Refine3D",
+   "status": "finished",
+   "seconds": 2252.7,
+   "gpus": 4,
+   "gpu_hours": 2.503,
+   "numbers": {
+    "particles": 918810,
+    "resolution_a": 2.85,
+    "resolution_interp_a": 2.837,
+    "box": 384,
+    "apix": 0.86,
+    "particles_used": 918810,
+    "sym": "C1",
+    "start": "half maps"
+   },
+   "settings_given": {
+    "sym": "C1"
+   },
+   "finished_h_after_start": 6.176
+  },
+  {
+   "stage": "sharpen_rule",
+   "job": 14,
+   "type": "Sharpen",
+   "status": "finished",
+   "seconds": 118.3,
+   "gpus": 0,
+   "gpu_hours": 0.0,
+   "numbers": {
+    "resolution_a": 2.85,
+    "resolution_interp_a": 2.837,
+    "b_factor": -90.5,
+    "box": 384,
+    "apix": 0.86
+   },
+   "finished_h_after_start": 6.209
+  }
+ ],
+ "duplicates_left_out": {
+  "Refine3D 9": 3163,
+  "Refine3D 11": 24727,
+  "Refine3D 13": 2447
+ },
+ "final_refinement_extra": {
+  "resolution_tight_a": 2.823,
+  "resolution_loose_a": 2.897,
+  "resolution_spherical_a": 2.975,
+  "cfar": 0.407,
+  "sphericity_0143": 0.978,
+  "validation": "verified"
+ },
+ "ctfrefine": {
+  "beam_tilt_mrad": 0.201,
+  "mag_anisotropy_pct": 0.259,
+  "optics_corrected": true,
+  "optics_heldout_gain_pct": 0.18,
+  "optics_heldout_z": 16.25,
+  "delta_abs_median_a": 20.6
+ },
+ "scores": {
+  "bands": [
+   [
+    8,
+    5
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    4.5,
+    3.6
+   ],
+   [
+    4,
+    3.5
+   ],
+   [
+    3.5,
+    3.0
+   ]
+  ],
+  "rows": [
+   {
+    "job": 9,
+    "type": "Refine3D",
+    "resolution_a": 2.92,
+    "resolution_interp_a": 2.905,
+    "apix": 0.86,
+    "box": 384,
+    "cc_mask": 0.7668,
+    "mm_fsc05_a": 3.166,
+    "hand_mirrored": false,
+    "dock_log": [
+     "[dock] flipped False, rotation 169.051 deg, scale 0.997, mean FSC 8-3.5 A 0.761"
+    ],
+    "mm_8_5": 0.7719,
+    "mm_5_4": 0.7966,
+    "mm_4.5_3.6": 0.7311,
+    "mm_4_3.5": 0.6757,
+    "mm_3.5_3": 0.5226,
+    "map_fsc05_a": 4.18,
+    "map_fsc0143_a": 3.63,
+    "map_fsc05_masked_a": 3.8,
+    "map_score": 0.7731,
+    "map_hand_mirrored": false,
+    "docking": "dock",
+    "branches": [
+     "rule"
+    ]
+   },
+   {
+    "job": 13,
+    "type": "Refine3D",
+    "resolution_a": 2.85,
+    "resolution_interp_a": 2.837,
+    "apix": 0.86,
+    "box": 384,
+    "cc_mask": 0.7857,
+    "mm_fsc05_a": 3.026,
+    "hand_mirrored": false,
+    "dock_log": [
+     "[dock] flipped False, rotation 169.166 deg, scale 0.998, mean FSC 8-3.5 A 0.789"
+    ],
+    "mm_8_5": 0.8016,
+    "mm_5_4": 0.831,
+    "mm_4.5_3.6": 0.7679,
+    "mm_4_3.5": 0.7126,
+    "mm_3.5_3": 0.5758,
+    "map_fsc05_a": 330.24,
+    "map_fsc0143_a": 3.63,
+    "map_fsc05_masked_a": 3.75,
+    "map_score": 0.8016,
+    "map_hand_mirrored": false,
+    "docking": "dock",
+    "branches": [
+     "rule"
+    ]
+   }
+  ]
+ },
+ "totals": {
+  "job_seconds": 22237.1,
+  "gpu_hours": 24.548,
+  "wall_to_sharpened_map_h": 6.209
+ },
+ "download": {
+  "wall_h": 4.27,
+  "bytes": 511075467706,
+  "note": "separate from processing: the movies were on disk before the run. Of the 2,756 movies, 1,760 (326 GB) came from EBI and 996 were copied over a local network from an earlier download of the entry"
+ }
+}

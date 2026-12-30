@@ -180,21 +180,15 @@ sign. RELION `rlnPhaseShift` is in degrees and cryoSPARC `ctf/phase_shift_rad` i
 
 **Simulation.** Independent noisy images of 1,024 × 1,024 pixels at 1.05 Å per pixel were generated with
 a mean defocus of 8,500 Å, astigmatism of 150 Å at 30°, 300 kV, $C_s$ of 2.7 mm and $Q_0$ of 0.10.
-The `test_motion_phase_recovery` simulation in `tests/test_phase_plate_ctf.py` uses 256-pixel
-tiles, *auto* without metadata for the zero-shift control and *fit* for the plate images.
+The simulation of `tests/test_phase_plate_ctf.py::test_motion_phase_recovery` uses 256-pixel tiles, *auto*
+without metadata for the zero-shift control and *fit* for the plate images, at input shifts of 0°, 45°, 90° and
+120°. For each, the test requires the fitted mean defocus within 50 Å of the input, the astigmatism within 50 Å and
+its angle within 10°, and the fitted shift within 5°; the zero-shift control must report no shift.
 
-| Input shift | Fitted shift | Mean defocus (Å) |
-|---:|---:|---:|
-| 0° | Fixed at 0° | 8,497.34 |
-| 45° | 45.75° | 8,490.61 |
-| 90° | 89.25° | 8,507.34 |
-| 120° | 121° | 8,487.34 |
-
-Across these simulations the largest absolute errors are 1° in phase and 12.66 Å in mean defocus.
-Closer to focus, fewer rings constrain the two parameters. In the separate
-`test_r2_near_focus_fit_has_a_better_in_range_candidate` case in `tests/test_phaseshift_review.py`,
-the CPU fit recovered 1,534 Å and 84° from an image simulated at 1,500 Å and 90°. Only two ring
-windows passed the decoy test.
+Closer to focus, fewer rings constrain the two parameters. In
+`tests/test_phaseshift_review.py::test_r2_near_focus_fit_has_a_better_in_range_candidate` (an image simulated at
+1,500 Å and 90°), the test requires only that the fit holds at least as many ring windows against decoys as the
+planted solution, not that it recovers it.
 
 **Public micrographs.** For [EMPIAR-10269](https://doi.org/10.6019/EMPIAR-10269) (streptavidin),
 the comparison uses the deposited final-refinement STAR file `run_data_23991_final_refine.star`. Sorting
@@ -202,18 +196,16 @@ the comparison uses the deposited final-refinement STAR file `run_data_23991_fin
 first gives seven images spanning the observed range. The fit uses 1.05243 Å per pixel, 300 kV,
 $C_s$ of 0.01 mm and $Q_0$ of 0.07, with the region mask and local defocus plane disabled.
 
-Across these seven images the median absolute difference from the deposited mean defocus falls from
-7,117 Å with *off* to 147 Å with *fit*. The median absolute difference from the deposited phase is
-11.6° with *fit*. On the weakest image only two ring windows hold. The fit gives 168° and 1,661 Å
-against the deposited 26.72° and 9,006 Å. The endpoint check alone cannot establish that the
-defocus is correct. These differences measure agreement with a refinement on a selected subset. They do not
+On these images *fit* agrees far more closely with the deposited defocus than *off*. On the weakest image few ring
+windows hold, and the fit lands far from the deposited defocus and phase: the endpoint check alone cannot establish
+that the defocus is correct. These differences measure agreement with a refinement on a selected subset. They do not
 estimate accuracy across the full acquisition.
 
 **All 235 micrographs.** The movies of this entry carry no acquisition file, so *auto* fits them as *off*. The stored
 micrographs at 1.053 Å per pixel were fitted by MotionCtf's CTF step with the job's defaults ($Q_0$ 0.10) and
 compared with CTFFIND 4.1.14 (phase search 0° to 180°, $Q_0$ 0.07, 30 to 3 Å) and with the per-micrograph median of
 the deposited values. A fit agrees when its mean defocus lies within 300 Å or 5 %, whichever is larger, and its total
-phase (amplitude contrast plus shift) within 15°.
+phase (amplitude contrast plus shift) within 15° ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/phase-contrast-plate-fits.md)).
 
 | Fit | Failed | Warned | Median fit resolution (Å) | Agree with CTFFIND (of 170 with fits finer than 8 Å) | Agree with the deposited values (of 205) | Of these, deposited defocus below 0.5 µm (41) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -229,8 +221,8 @@ with the deposited values on 149 micrographs, 15 of them below 0.5 µm.
 deposited defocus below 0.5 µm) were motion corrected here (1.05 Å per pixel, $Q_0$ 0.07). Without a shift 7 fits
 failed and 1 agreed with CTFFIND 4.1.14 on the same micrographs; *fit* agreed on 29. The deposited CTF table places
 21 of the close-to-focus micrographs near 2,900 Å and 130°, where the rings hold 0 or 1 window against decoys, while
-CTFFIND and *fit* both place them near 5,800 Å and 55° with 6 to 10 windows, so the deposited values were not used
-as the reference there.
+CTFFIND and *fit* both place them near 5,800 Å and 55°, so the deposited values were not used as the reference there
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/phase-contrast-plate-fits.md)).
 
 ## Pitfalls
 

@@ -10,14 +10,16 @@
     python scripts/affected_tests.py --rev C --pytest     # one line: the files, for pytest -q $(...)
 
 A test file is picked when its text (strings included: tests run scripts in subprocesses) names
-  1. a changed celeris module (celeris.x, from celeris import x, mp = x ...), or
+  1. a changed celeris module (celeris.x, from celeris import x, mp = x ...) - or the package or the forwarding
+     module it is a part of (livesession/, webapp.py's PARTS, statepath.py's `from .statepath_<part> import`) -, or
   2. a changed function / class / module-level name of it (as a word: monkeypatch.setattr(L, "_room", ...)), or
   3. with --depth 2, also a module that imports a changed one (inside functions too: most imports are there),
      when the test also names one of the changed module's public names or the importer is small in reach.
 The import graph is read from the source text (from . import x / from .x import / from celeris import x / import
 celeris.x), so imports inside functions count. Each pick says why. CI list membership (tests/ci_*.txt) is shown so
 the GPU-only files are visible. A change to many core modules picks most test files: run the full suite then.
-Changes to JavaScript or HTML pick no Python tests; run the browser list (tests/ci_browser.txt) for page changes."""
+Changes to JavaScript or HTML pick no Python tests; run the browser lists (tests/ci_browser.txt, tests/ci_browser_local.txt)
+for page changes."""
 from __future__ import annotations
 
 import argparse
@@ -47,24 +49,37 @@ def modules() -> dict:
     return out
 
 
-_FROM_DOT = re.compile(r"^\s*from\s+\.(\w[\w.]*)?\s+import\s+(\([^)]*\)|[^\n#]+)", re.M)
+_FROM_DOT = re.compile(r"^\s*from\s+(\.+)(\w[\w.]*)?\s+import\s+(\([^)]*\)|[^\n#]+)", re.M)
 _FROM_PKG = re.compile(r"\bfrom\s+celeris(?:\.(\w[\w.]*))?\s+import\s+(\([^)]*\)|[^\n#'\"]+)")
 _IMPORT_PKG = re.compile(r"\bimport\s+celeris\.(\w[\w.]*)")
 _DOTTED = re.compile(r"\bceleris\.(\w+)")
+_PARTS = re.compile(r"^PARTS\s*=\s*\(([^)]*)\)", re.M)
 
 
 def _names(blob: str) -> list:
     return [n.split(" as ")[0].strip() for n in blob.strip("()").replace("\n", " ").split(",") if n.strip()]
 
 
-def referenced(text: str, mods: set, own: str | None = None) -> set:
-    """The package modules a source text names (imports anywhere, dotted uses, strings included)."""
+def _known(name: str, mods) -> str:
+    """name, or its longest leading part that is a module (celeris.livesession.x.y -> livesession.x)."""
+    parts = name.split(".")
+    for i in range(len(parts), 0, -1):
+        if ".".join(parts[:i]) in mods:
+            return ".".join(parts[:i])
+    return parts[0]
+
+
+def referenced(text: str, mods: set, own: str | None = None, pkgs: frozenset = frozenset()) -> set:
+    """The package modules a source text names (imports anywhere, dotted uses, strings included). Relative imports
+    resolve against own's package (own itself when it is a package's __init__, in pkgs)."""
     got = set()
-    for sub, names in _FROM_DOT.findall(text) if own is not None else []:
+    here = [] if own is None else own.split(".") if own in pkgs else own.split(".")[:-1]
+    for dots, sub, names in _FROM_DOT.findall(text) if own is not None else []:
+        base = here[:len(here) - (len(dots) - 1)] if len(dots) - 1 <= len(here) else []
         if sub:
-            got.add(sub.split(".")[0] if sub not in mods else sub)
+            got.add(_known(".".join([*base, sub]), mods))
         else:
-            got.update(n for n in _names(names) if n in mods)
+            got.update(m for n in _names(names) if (m := ".".join([*base, n])) in mods)
     for sub, names in _FROM_PKG.findall(text):
         if sub:
             got.add(sub if sub in mods else sub.split(".")[0])
@@ -124,11 +139,11 @@ def changed_names(path: str, lines) -> set:
 
 def ci_lists() -> dict:
     out = defaultdict(list)
-    for f in ("ci_cpu", "ci_cpu_orchestration", "ci_browser", "ci_excluded"):
+    for f in ("ci_cpu", "ci_cpu_orchestration", "ci_browser", "ci_browser_local", "ci_excluded"):
         try:
             for line in open(os.path.join(ROOT, "tests", f + ".txt"), encoding="utf-8"):
                 p = line.split("#")[0].strip().split("::")[0]
-                if p:
+                if p and not p.startswith("--deselect") and f.replace("ci_", "") not in out[p]:
                     out[p].append(f.replace("ci_", ""))
         except OSError:
             pass
@@ -139,9 +154,10 @@ def pick(rev=None, files=None, depth: int = 1) -> dict:
     mods = modules()
     mset = set(mods)
     src = {m: open(p, encoding="utf-8", errors="replace").read() for m, p in mods.items()}
+    pkgs = frozenset(m for m, p in mods.items() if os.path.basename(p) == "__init__.py")
     importers = defaultdict(set)                       # module -> modules that import it
     for m, text in src.items():
-        for r in referenced(text, mset, own=m):
+        for r in referenced(text, mset, own=m, pkgs=pkgs):
             importers[r].add(m)
     diff = changed_lines(rev, files)
     changed = {}
@@ -157,9 +173,19 @@ def pick(rev=None, files=None, depth: int = 1) -> dict:
         if f.startswith("test_") and f.endswith(".py"):
             tests["tests/" + f] = open(os.path.join(ROOT, "tests", f), encoding="utf-8", errors="replace").read()
     why = defaultdict(list)
+    forwards = {}                                      # a module that forwards its parts' names (webapp: PARTS = (...);
+    for m, text in src.items():                        # statepath: from .statepath_grid import (...) at top level)
+        if m in pkgs:
+            continue
+        if got := _PARTS.search(text):
+            forwards[m] = {n for n in _names(got.group(1)) if n in mset}
+        if sib := {n for n in re.findall(r"^from \.(" + re.escape(m) + r"_\w+) import ", text, re.M) if n in mset}:
+            forwards[m] = forwards.get(m, set()) | sib
     for t, text in tests.items():
         refs = referenced(text, mset)
-        for m, names in changed.items():
+        refs |= {m for m in mset if any(m.startswith(p + ".") for p in refs & pkgs)}   # (a package names its parts:
+        refs |= {p for m in refs & set(forwards) for p in forwards[m]}                 # livesession forwards them; so
+        for m, names in changed.items():                                                  # does webapp, to modules)
             if m in refs:
                 why[t].append(f"names {m}")
             hit = sorted(n for n in names if re.search(r"\b" + re.escape(n) + r"\b", text))

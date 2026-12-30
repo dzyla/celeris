@@ -254,7 +254,7 @@ def _level(v: torch.Tensor, solvent: torch.Tensor) -> float:
 def _wcc(a: torch.Tensor, c: torch.Tensor, w: torch.Tensor) -> float:
     sw = w.sum().clamp_min(1e-20)
     a_, c_ = a - (a * w).sum() / sw, c - (c * w).sum() / sw
-    return float((w * a_ * c_).sum() / torch.sqrt((w * a_ * a_).sum() * (w * c_ * c_).sum()).clamp_min(1e-30))
+    return float((w * a_ * c_).sum() / (torch.sqrt((w * a_ * a_).sum()) * torch.sqrt((w * c_ * c_).sum())).clamp_min(1e-30))
 
 
 def region_numbers(omit: torch.Tensor, full: torch.Tensor, tmmap: torch.Tensor, w: torch.Tensor, solvent: torch.Tensor,
@@ -308,7 +308,7 @@ def fit_cc(vol: np.ndarray, vapix: float, xyz: np.ndarray, sym: str = "C1", res_
     mb = gaussian_filter(mm, sig)
     sup = mb > 0.1 * mb.max() if mb.max() > 0 else np.ones(mb.shape, bool)
     a, c = vb[sup] - vb[sup].mean(), mb[sup] - mb[sup].mean()   # (where the model is: a model of part of the
-    cc = float((a * c).sum() / max(np.sqrt((a * a).sum() * (c * c).sum()), 1e-30))   # template still fits)
+    cc = float((a * c).sum() / max(np.sqrt((a * a).sum()) * np.sqrt((c * c).sum()), 1e-30))   # template still fits)
     q = np.asarray(xyz, np.float64) / a2 + m // 2
     dens = map_coordinates(vb, [q[:, 2], q[:, 1], q[:, 0]], order=1, mode="constant", cval=0.0)
     return cc, dens
@@ -394,8 +394,11 @@ class Micrographs:
     """The picks' micrographs whitened at the template's pixel size, kept on the host up to CACHE_GB (whitened again
     beyond)."""
 
-    def __init__(self, project, mic_job, wa: float, dark: bool, dev):
+    def __init__(self, project, mic_job, wa: float, dark: bool, dev, search=None, records: dict | None = None):
         self.project, self.mic_job, self.wa, self.dark, self.dev = project, mic_job, wa, dark, dev
+        self.search = search                         # (tm2d.Search: each micrograph's template B-factor, bf - the
+        self.records = records or {}                 # one the TemplateMatch job recorded by stem, else measured)
+        self.bf: dict = {}
         self.cache: dict = {}
         self.bytes = 0
         self.ctf: dict = {}
@@ -408,9 +411,12 @@ class Micrographs:
             return Whitened(w.image.to(self.dev), w.apix, w.dk, w.curve.to(self.dev), w.inside, w.apix_x), ctf
         img, apix, ctf = _load_mic(self.project, self.mic_job, m)
         wh = whiten(img.to(self.dev), apix, self.wa, self.dark)
-        del img
         c = (float(ctf.defocus_u), float(ctf.defocus_v), float(ctf.angle),
              float(getattr(ctf, "phase_shift", 0.0) or 0.0))           # (refine_known: a phase plate's shift too)
+        if self.search is not None and m not in self.bf:  # the B-factor the search used on this micrograph
+            b = (self.records.get(self.project.movie(m).get("stem")) or {}).get("template_b") if self.records else None
+            self.bf[m] = float(b) if b is not None else self.search.template_b(img, apix, *c)
+        del img
         nb = wh.image.numel() * 4
         if self.bytes + nb <= CACHE_GB * 1e9:
             self.cache[m] = (Whitened(wh.image.cpu(), wh.apix, wh.dk, wh.curve.cpu(), wh.inside, wh.apix_x), c)
@@ -430,7 +436,7 @@ def refine_arm(S, vol, mics: Micrographs, movie: np.ndarray, xy: np.ndarray, A: 
     for m in np.unique(movie):
         sel = np.nonzero(movie == m)[0]
         wh, ctf = mics.get(int(m))
-        tm = Templates(vol, wh.apix, s.res_a, S.optics, wh, s.bfactor)
+        tm = Templates(vol, wh.apix, s.res_a, S.optics, wh, mics.bf.get(int(m), max(0.0, float(s.bfactor))))
         r = refine_known(wh, tm, xy[sel], A[sel], dz0[sel], S.dz, ctf, s.angle_step, s.psi_step,
                          jitter_deg=jitter_deg, seed=seed + int(m),
                          work=max(int(5e7), int(budget(S.dev) * scale)))
@@ -500,7 +506,8 @@ gpu.OutOfMemoryError (Reconstruct keeps its own map and reports the omit part fa
     else:
         dz0 = np.zeros(len(movie))
     base_ctf = (clf.ctf_p[idx].clone().float() if ctf_rows is None else ctf_rows.clone()).cpu()
-    mics = Micrographs(project, mic_job, S.wa, st.dark, dev)
+    from .tm2d import mic_records
+    mics = Micrographs(project, mic_job, S.wa, st.dark, dev, search=S, records=mic_records(qj))
     h_tm = (tm_halves[0].cpu(), tm_halves[1].cpu())
     sol = solvent.cpu()
     shell = int(round(box_a / s.omit_control_a)) if s.omit_control_a > 0 else None

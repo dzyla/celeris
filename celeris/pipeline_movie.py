@@ -23,6 +23,7 @@ from . import pathmap
 from . import gpu
 from . import curate
 from . import gainest as ge
+from . import micstore
 from . import picking as pk
 from . import pickon
 from . import regions as rg
@@ -31,7 +32,8 @@ from .engine import Optics
 from .project import Job, Project, particle_uids, stored_picks
 from .pipeline_settings import MotionSettings, junk_mode, ctf_mode, given_phase, legacy_phase, phase_mode, phase_range, PickSettings, DEDUP_PICK_HALF, optics_of, is_stain
 from .pipeline_jobs import (
-    pick_settings_of, _vote_shape, raw_features, noise_seed, pick_candidates, picks_dark, resolve_dark, src_box_of,
+    pick_settings_of, _vote_shape, raw_features, noise_seed, pick_candidates, learned_confirm, picks_dark, resolve_dark,
+    src_box_of,
     _recentred, FILAMENT_COLUMNS, MEMBRANE_COLUMNS, _dedup, _lock, membrane_mode, refocus_optics_refusal
 )
 
@@ -149,9 +151,12 @@ def _live_figure_(job: Job, figures) -> bool:
     except (TypeError, ValueError):
         return False
     if jk not in _n_live:
-        d = job.file("figures")
-        _n_live[jk] = sum(f.endswith(".png") and not f.endswith(".light.png")
+        try:                                         # (a folder that cannot be listed: none drawn now - a figure
+            d = job.file("figures")                  # never keeps a micrograph from being written)
+            _n_live[jk] = sum(f.endswith(".png") and not f.endswith(".light.png")
                               for f in (os.listdir(d) if os.path.isdir(d) else []))
+        except OSError:
+            return False
     if _n_live[jk] >= n:
         return False
     _n_live[jk] += 1
@@ -223,13 +228,175 @@ def _io(executor, fn, *args, **kw):
     return executor.submit(fn, *args, **kw) if executor else fn(*args, **kw)
 
 
+_ahead: dict = {}             # (project root, MotionCtf job id, movie id) -> Future of a micrograph read ahead
+_ahead_lock = threading.Lock()  # (read_ahead: an Extract-only chain's reader thread; taken by _load_mic on a GPU worker)
+
+
+def _ahead_key(project: Project, mic_job: Job, movie_id: int) -> tuple:
+    return os.path.abspath(project.root), int(mic_job.id), int(movie_id)
+
+
+def _file_tag(path: str) -> tuple:
+    """What tells a file made again at the same path (MotionCtf's gain remake): inode, size, modification time."""
+    st = os.stat(path)
+    return st.st_ino, st.st_size, st.st_mtime_ns
+
+
+def _read_one(project: Project, mic_job: Job, movie_id: int):
+    from .maputil import read_micrograph
+    path = project.micrograph(mic_job, movie_id)["path"]
+    tag = _file_tag(project.abs(path))               # (before the read: a file replaced during it reads again)
+    return path, tag, read_micrograph(project.abs(path))
+
+
+def read_ahead(pool, project: Project, mic_job: Job, movie_id: int) -> None:
+    """Start reading a micrograph on the pool's threads (pipeline._run, a chain without MotionCtf: several reads at
+    once on a network drive - 1 thread 129 MB/s, 8 threads 575 MB/s measured on NFS); _load_mic takes it. Nothing
+    once the pool is shut (the run ending: no read left held after its cleanup)."""
+    key = _ahead_key(project, mic_job, movie_id)
+    with _ahead_lock:
+        if key not in _ahead:
+            try:
+                _ahead[key] = pool.submit(_read_one, project, mic_job, movie_id)
+            except RuntimeError:                     # (cannot schedule new futures after shutdown)
+                pass
+
+
+def extract_reads(project: Project, job: Job, movie_id: int) -> bool:
+    """Whether the Extract job cuts a particle from this micrograph as far as is known before its picks are read: a
+    re-centring one only where an aligned particle lies (pipeline._run reads only those ahead)."""
+    if not job.params.get("recenter"):
+        return True
+    try:
+        with _lock:
+            rc = _rc_cache.get(_ck(project, job))
+            if rc is None:
+                _rc_cache.clear()
+                rc = _rc_cache[_ck(project, job)] = _recentred(project, job)
+    except Exception:                                # noqa: BLE001 - its error is the extraction's (said there)
+        return True
+    return movie_id in rc
+
+
+def drop_ahead(project: Project, mic_job: Job, movie_id: int | None = None) -> None:
+    """Forget a micrograph read ahead that was not used (its movie skipped), or all of the job's (movie_id None)."""
+    with _ahead_lock:
+        keys = ([_ahead_key(project, mic_job, movie_id)] if movie_id is not None else
+                [k for k in _ahead if k[:2] == _ahead_key(project, mic_job, 0)[:2]])
+        futs = [_ahead.pop(k) for k in keys if k in _ahead]
+    for f in futs:
+        f.cancel()
+
+
+def picks_pending(pj: Job) -> bool:
+    """A threshold or membrane change saved on the picks job's page that its stored picks (n_kept, keep) do not show
+    yet (pickthreshold.pending; membrane_applied behind membrane_rev - every picker type, whatever its membrane
+    modes)."""
+    from .pickthreshold import pending as threshold_pending
+    a = pj.params.get("membrane_applied")
+    applied = int(a.get("rev", 0)) if isinstance(a, dict) else 0
+    return threshold_pending(pj) or applied < int(pj.params.get("membrane_rev") or 0)
+
+
+_said_stored: dict = {}
+
+
+def current_picks(project: Project, pj: Job, movie_id: int, z: dict, quick: bool = False):
+    """One micrograph's stored picks z (Project.picks: xy_a, keep, threshold, candidate columns) as the picks job's
+    parameters make them now: while a threshold or membrane change saved on its page waits to be applied
+    (picks_pending), keep - and, for a membrane change, the candidates' membrane columns (mode along: the candidates)
+    - computed here from the stored candidates, as its re-flag will (pickthreshold.reflag: membranepick.mic_columns,
+    rule_values, keep_for), and nothing of the job written: an Extract cut the stored keep, the old one's. Unchanged
+    when nothing waits, for TomoPick, and for a TemplateMatch cut at its false-discovery rate (a cut of the whole job)
+    or with a membrane change (its own membrane modes): the stored keep until the job's re-flag, said once. None when
+    the computation failed (said once; the caller cuts nothing now: a later pass, or the applied change, decides), and
+    with quick when it would need a micrograph-sized map (a mode-along membrane change, a P(ice) limit on candidates
+    without region values) - the caller (_takes) then takes the micrograph and its extraction decides."""
+    if not picks_pending(pj):
+        return z
+    from .pickthreshold import _limit, _rev, _tm_fdr, keep_for, kind, rule_values
+    p = pj.params
+    a = p.get("membrane_applied")
+    mpend = (int(a.get("rev", 0)) if isinstance(a, dict) else 0) < int(p.get("membrane_rev") or 0)
+    if kind(pj) == "tomo" or (pj.type == "TemplateMatch" and (_tm_fdr(p) or mpend)):
+        key = (os.path.abspath(project.root), pj.id, _rev(p))
+        if not _said_stored.get(key):
+            _said_stored[key] = True
+            print(f"[{pj.name}] a change saved on its page is not applied yet: its picks are cut as stored until it is")
+        return z
+    try:
+        cols = {k: v for k, v in z.items() if k not in ("keep", "threshold")}
+        if mpend:
+            from .membranepick import mic_columns, mode
+            md = mode(p)
+            if md == "along" and quick:
+                return None
+            if md != "off":
+                cols = {k: v for k, v in mic_columns(project, pj, p, int(movie_id), cols).items() if k != "mrev"}
+        xy = np.asarray(cols["xy_a"], np.float64).reshape(-1, 2)
+        if not len(xy):
+            return dict(z, **cols, keep=np.zeros(0, bool))
+        if quick and _limit(pj, p) > 0 and ("region" not in cols
+                                            or not np.isfinite(np.asarray(cols["region"], np.float64)).all()):
+            return None
+        zz = rule_values(project, pj, dict({k: v for k, v in cols.items() if k != "xy_a"},
+                                           movie=np.full(len(xy), int(movie_id)), x_a=xy[:, 0], y_a=xy[:, 1]), p)
+        at = np.asarray(cols["auto_th"], np.float64) if "auto_th" in cols else np.zeros(0)
+        auto = float(at[0]) if len(at) and np.isfinite(at[0]) else None
+        first = p.get("threshold_history") or []
+        if auto is None and (first[0].get("threshold") if first else p.get("threshold")) in (None, 0, 0.0):
+            with project._db() as c:                 # (an older job that ran automatic: the catalog's, full precision
+                r = c.execute("SELECT threshold FROM picks WHERE job_id=? AND movie_id=?",    # as reflag reads it)
+                              (pj.id, int(movie_id))).fetchone()
+            auto = float(r[0]) if r and r[0] is not None and np.isfinite(float(r[0])) else None
+        keep = keep_for(pj, p, {k: v for k, v in zz.items() if k != "movie"}, auto)[0]    # (as reflag's part)
+    except Exception as e:                           # noqa: BLE001 - nothing cut now
+        key = (os.path.abspath(project.root), pj.id, _rev(p), "failed")
+        if not _said_stored.get(key):
+            _said_stored[key] = True
+            print(f"[{pj.name}] the change saved on its page could not be applied to its picks here ({e!r}): those "
+                  f"micrographs are cut once it is applied")
+        return None
+    out = stored_picks(cols, keep)
+    out["threshold"] = z.get("threshold", np.float32(np.nan))
+    return out
+
+
+def _mic_ctf(project: Project, mic_job: Job, movie_id: int):
+    """The micrograph's CTF as _load_mic gives it, without reading its image (an extraction cutting nothing there)."""
+    if movie_id in _mem:
+        return _mem[movie_id][2]
+    return _row_ctf(project.micrograph(mic_job, movie_id))
+
+
 def _load_mic(project: Project, mic_job: Job, movie_id: int):
     from .maputil import read_micrograph
     if movie_id in _mem:
         return _mem[movie_id]
-    m = project.micrograph(mic_job, movie_id)
+    with _ahead_lock:
+        fut = _ahead.pop(_ahead_key(project, mic_job, movie_id), None)
+    d = got = None
+    if fut is not None:
+        try:
+            got = fut.result()
+        except Exception:                            # noqa: BLE001 - read once more here: its error as without
+            got = None                               # the read-ahead (a freed micrograph's message)
+    m = project.micrograph(mic_job, movie_id)        # (its row after the read: a remake ended meanwhile - its CTF)
+    mpath = project.abs(m["path"])
+    if got is not None:
+        path, tag, d = got                           # (made again since - another path, or the same file
+        try:                                         # rewritten: its file now)
+            d = d if path == m["path"] and tag == _file_tag(project.abs(path)) else None
+        except OSError:
+            d = None
+    if d is None and micstore.usable(mpath):         # the compact copy (micstore.py): int8 codes to the GPU, decoded there
+        try:
+            return micstore.read_coded(mpath).torch(gpu.default()), float(m["apix"]), _row_ctf(m)
+        except Exception:                            # noqa: BLE001 - a damaged copy (zstd's errors too): the MRC, or "freed" when it is gone too
+            pass
     try:
-        d = read_micrograph(project.abs(m["path"]))  # (ny, nx): a single-section stack (1, ny, nx) read in place too
+        if d is None:
+            d = read_micrograph(mpath)  # (ny, nx): a single-section stack (1, ny, nx) read in place too
     except FileNotFoundError:                        # freed to save space (micfree.py): say so, and how to get it back
         from .micfree import Freed, missing_message
         why = missing_message(project, m["path"], m.get("stem", ""))
@@ -309,6 +476,378 @@ def _halves_binned(mic) -> tuple[np.ndarray, float]:
     return torch.stack([e, o]).cpu().numpy(), a
 
 
+# A MotionCtf run draws at its end the figures of its first micrograph and of up to 10 outliers (pipeline.finish), known
+# only then. They were made again from the movies (read, motion, CTF: 1-2 s each). The run keeps what movie_figure
+# reads instead - frame shifts, local motion, the binned image shown, the CTF fit with its profile, the even / odd
+# FRC - of the micrographs that may be asked for: the first FIG_KEEP_FIRST of the run and, after them, those
+# FIG_KEEP_MAD from the median of the micrographs so far in a value micrograph_stats judges. Over FIG_KEEP_MB the
+# ones nearest the median go. One not kept (a resumed job's earlier micrographs, another process's, an outlier only
+# by the final statistics) is made from its movie as before.
+# What is kept is tagged with the micrograph's result - the identity (inode, mtime, size) of the Stats file its catalog
+# write made (_stats_token) - and is served only while that file is the micrograph's Stats file (kept_figure): never
+# across results, whichever write came last, in this process or another. A figure file is stamped as of its result
+# (its mtime set to the Stats file's, _publish); one that is not (an earlier result's, a render that lost a race, one
+# drawn before this rule) is not current (figure_is_current) and is drawn again when asked for. Cleanup costs speed
+# only: no run owns a record.
+FIG_KEEP_FIRST = 64
+FIG_KEEP_MAD = 3.0
+FIG_KEEP_MB = 192
+FIG_ROW_BYTES = 512        # a value row in the limit (7 floats in a list with its key: ~300 B as Python objects)
+FIG_ROWS = 4096            # value rows a job's record holds (its latest micrographs: the running median's window)
+FIG_JOBS = 4               # job records held (the latest used)
+# job folder -> dict(rows={movie id: value row}, first=lowest movie id seen, kept={movie id: (mic, fit, frc, bytes,
+# Stats token)}); oldest record first
+_fig_kept: dict = {}
+_fig_defects: list = []    # tracebacks of unexpected errors while keeping or drawing a figure (tests/conftest.py fails a
+                           # test that leaves one: a defect of this code is never only a log line)
+
+
+def figure_run(jobs):
+    """A run of these jobs starts in this process (pipeline.run): what was kept for them before is dropped."""
+    for j in jobs:
+        drop_kept_figures(j)
+
+
+def end_figure_run(jobs):
+    """A run ends (pipeline.run's finally; finish() drops its job's too): what was kept for its jobs goes. A run of
+    the same job that goes on in this process draws its figures from the movies."""
+    for j in jobs:
+        drop_kept_figures(j)
+
+
+def _fig_values(stats: dict, fit) -> list:
+    """The values Project.micrograph_stats finds outliers in (or what they follow from), nan where there is none."""
+    num = lambda v: float("nan") if v is None else float(v)
+    ok = fit.score is not None and not fit.failed
+    ex = stats.get("exposure_e_a2")
+    return [num(stats.get("motion_path_a")), (fit.defocus_u + fit.defocus_v) / 2 if ok else float("nan"),
+            fit.defocus_u - fit.defocus_v if ok else float("nan"), num(fit.fit_res_a) if ok else float("nan"),
+            num(stats.get("ice_ring")), float(np.log(ex)) if ex and ex > 0 else float("nan"),
+            num(fit.phase_shift) if ok else float("nan")]
+
+
+def _fig_scores(rows: list) -> np.ndarray:
+    """Per row, its largest distance from the columns' medians in MADs (micrograph_stats' measure)."""
+    import warnings
+    v = np.asarray(rows, float)
+    with warnings.catch_warnings():                  # (a column of nan only: no such value in this job)
+        warnings.simplefilter("ignore", RuntimeWarning)
+        med = np.nanmedian(v, 0)
+        mad = np.nanmedian(np.abs(v - med), 0) * 1.4826 + 1e-9
+        return np.nan_to_num(np.nanmax(np.abs(v - med) / mad, 1), nan=0.0)
+
+
+def _fig_record(job: Job) -> dict:
+    """The job's record (under _lock), made the latest; over FIG_JOBS records the oldest goes."""
+    jk = _jk(job)
+    r = _fig_kept.pop(jk, None) or dict(rows={}, first=None, kept={})
+    _fig_kept[jk] = r
+    while len(_fig_kept) > FIG_JOBS:
+        del _fig_kept[next(iter(_fig_kept))]
+    return r
+
+
+def _fig_wanted(job: Job, movie_id: int, row: list) -> bool:
+    """Would this micrograph's figure inputs be kept: among the run's first FIG_KEEP_FIRST, or FIG_KEEP_MAD from the
+    median of the latest micrographs (its earlier values replaced). Changes nothing (_fig_commit does)."""
+    with _lock:
+        r = _fig_kept.get(_jk(job))
+        rows = dict(r["rows"]) if r is not None else {}
+    rows.pop(int(movie_id), None)
+    rows[int(movie_id)] = row
+    if len(rows) <= FIG_KEEP_FIRST:
+        return True
+    return float(_fig_scores(list(rows.values()))[-1]) > FIG_KEEP_MAD
+
+
+def _fig_total() -> int:
+    return sum(e[3] for r in _fig_kept.values() for e in r["kept"].values()) \
+        + FIG_ROW_BYTES * sum(len(r["rows"]) for r in _fig_kept.values())
+
+
+def _fig_commit(job: Job, movie_id: int, row: list | None, entry, token):
+    """The micrograph's catalog write: its value row counted (once: its latest values; None: no figure inputs for this
+    result) and its figure inputs kept (entry from _fig_inputs) as of result `token`, or what was kept of an earlier
+    result dropped. Over FIG_KEEP_MB (value rows counted) kept inputs go - older jobs' first, then the ones nearest
+    the median, a job's first micrograph last - then older jobs' records, then the oldest rows."""
+    mid = int(movie_id)
+    limit = FIG_KEEP_MB * 2 ** 20
+    with _lock:
+        r = _fig_record(job)
+        r["kept"].pop(mid, None)
+        r["rows"].pop(mid, None)
+        if row is not None:
+            r["rows"][mid] = row
+            r["first"] = mid if r["first"] is None else min(r["first"], mid)
+            while len(r["rows"]) > FIG_ROWS:
+                del r["rows"][next(iter(r["rows"]))]
+            if entry is not None and token not in (None, UNREADABLE):
+                r["kept"][mid] = (*entry, token)
+        if _fig_total() <= limit:
+            return
+        try:
+            _fig_evict(r, limit)
+        except BaseException:                        # (out of memory while evicting: the new entry is not kept)
+            r["kept"].pop(mid, None)
+            raise
+
+
+def _fig_evict(r: dict, limit: int):
+    """Under _lock, over the limit: see _fig_commit."""
+    order = []
+    for rank, rec in enumerate(_fig_kept.values()):
+        sc = dict(zip(rec["rows"], _fig_scores(list(rec["rows"].values())))) if rec["rows"] else {}
+        order += [(i == rec["first"], rank, sc.get(i, 0.0), id(rec), i) for i in rec["kept"]]
+    recs = {id(x): x for x in _fig_kept.values()}
+    for *_, rid, i in sorted(order, key=lambda o: o[:3]):
+        if _fig_total() <= 0.9 * limit:
+            return
+        del recs[rid]["kept"][i]
+    while len(_fig_kept) > 1 and _fig_total() > limit:
+        del _fig_kept[next(iter(_fig_kept))]
+    while r["rows"] and _fig_total() > limit:
+        del r["rows"][next(iter(r["rows"]))]
+
+
+def _fig_bytes(x, seen: set | None = None) -> int:
+    """Bytes held by the arrays in x: through dicts, lists, dataclasses and SimpleNamespace (a fit's profile, patch
+    and its default-band fit with a profile of its own), each allocation once - a view counts as the array it keeps
+    alive."""
+    from dataclasses import is_dataclass
+    from types import SimpleNamespace
+    seen = set() if seen is None else seen
+    if x is None or isinstance(x, (str, bytes, int, float, bool)):
+        return 0
+    if isinstance(x, np.ndarray):
+        while isinstance(x.base, np.ndarray):
+            x = x.base
+        if id(x) in seen:
+            return 0
+        seen.add(id(x))
+        return x.nbytes
+    if torch.is_tensor(x):
+        st = x.untyped_storage()
+        if st.data_ptr() in seen:
+            return 0
+        seen.add(st.data_ptr())
+        return st.nbytes()
+    if id(x) in seen:
+        return 0
+    seen.add(id(x))
+    if isinstance(x, dict):
+        return sum(_fig_bytes(v, seen) for v in x.values())
+    if isinstance(x, (list, tuple)):
+        return sum(_fig_bytes(v, seen) for v in x)
+    if (is_dataclass(x) and not isinstance(x, type)) or isinstance(x, SimpleNamespace):    # (a fit, a kept mic - not
+        return sum(_fig_bytes(v, seen) for v in vars(x).values())                         # any object: its class,
+    return 0                                                                              # module ... lead everywhere)
+
+
+def _fig_entry(mic, fit, frc_eo, shown):
+    """(mic for movie_figure, fit, FRC, bytes) of one micrograph, or None when it alone is above a quarter of
+    FIG_KEEP_MB (a display image that is not binned)."""
+    from types import SimpleNamespace
+    m = SimpleNamespace(shifts=mic.shifts, local=mic.local, apix=mic.apix, shown=shown, sum=None, sum_dw=None,
+                        halves=())
+    size = _fig_bytes((m, fit, frc_eo))
+    return None if size > FIG_KEEP_MB * 2 ** 20 / 4 else (m, fit, frc_eo, size)
+
+
+FIG_EXPECTED = (OSError, MemoryError)    # what keeping or drawing a figure may meet in the machine (and out of GPU
+                                         # memory: gpu.is_oom); anything else is a defect of this code
+
+
+def _fig_error(job: Job, mv: dict, what: str, e: BaseException, log=print) -> tuple[bool, str]:
+    """(out of memory, text) of an error keeping or drawing a figure, said: the machine's in one line, anything else
+    with its traceback, also in _fig_defects."""
+    import traceback
+    oom = gpu.is_oom(e) or isinstance(e, MemoryError)
+    if oom or isinstance(e, FIG_EXPECTED):
+        log(f"[{getattr(job, 'name', '')}] {mv.get('stem', '')}: {what} ({e!r}); its figure is made from the movie "
+            f"if asked for")
+        return oom, repr(e)
+    text = "".join(traceback.format_exception(type(e), e, e.__traceback__))
+    _fig_defects.append(text)
+    log(f"[{getattr(job, 'name', '')}] {mv.get('stem', '')}: {what}, an unexpected error:\n{text}")
+    return oom, text
+
+
+def _fig_inputs(job: Job, mv: dict, mic, fit, stats: dict, data, log=print):
+    """(value row, entry) for a micrograph's catalog write (_fig_commit): its values, and what movie_figure reads of it
+    (_fig_entry) when the run's end may ask for its figure (_fig_wanted), else None. Never the micrograph's failure
+    (a device fault is): an error gives (None, None) and is said (_fig_error)."""
+    oom = False
+    try:
+        row = _fig_values(stats, fit)
+        if not _fig_wanted(job, mv["id"], row):
+            return row, None
+        from .plots_preprocess import shown_image
+        frc_eo = pp.frc(*mic.halves, mic.apix, n_shell=120) if mic.halves else None
+        return row, _fig_entry(mic, fit, frc_eo,
+                               shown_image(torch.from_numpy(data) if data is not None else mic.sum_dw.cpu(), mic.apix))
+    except Exception as e:                           # noqa: BLE001 - said in _fig_error; the exception is not kept
+        if gpu.device_fault(e):
+            raise
+        oom = _fig_error(job, mv, "figure inputs not kept", e, log)[0]
+    # (here the exception, its traceback and the frames holding the FRC's tensors are gone: the memory can be given back)
+    if oom:
+        gpu.release_after_oom()
+    return None, None
+
+
+UNREADABLE = ("unreadable",)    # a Stats file that is there but cannot be read: no figure is current, nothing served
+
+
+def _stats_token(path: str):
+    """(inode, mtime, size) of a Stats file - which result of a micrograph it is -, None (no such file) or
+    UNREADABLE."""
+    try:
+        st = os.stat(path)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return UNREADABLE
+    return (st.st_ino, st.st_mtime_ns, st.st_size)
+
+
+def _fig_token(job: Job, mv: dict):
+    """The micrograph's result now (_stats_token of its Stats file); None: no Stats file (a job made before them)."""
+    return _stats_token(job.per_movie("Stats", mv, ".json"))
+
+
+def _fig_files(job: Job, mv: dict) -> list:
+    from . import plotstyle
+    f = job.figure(mv)
+    return sorted({f, f[:-4] + ".plot.json", *(plotstyle.variant(f, n) for n in ("dark", "light"))})
+
+
+def _ident(path: str):
+    """Which file is at path now: (inode, mtime, size), or None. A figure is saved by temp + replace: a new file."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_ino, st.st_mtime_ns, st.st_size)
+
+
+def figure_is_current(job: Job, mv: dict, path: str, token="now") -> bool:
+    """A micrograph's figure file is of its current result: stamped with its Stats file's mtime (_publish). Without a
+    Stats file (a job made before them): any figure file is; with one that cannot be read: none."""
+    token = _fig_token(job, mv) if token == "now" else token
+    if token is UNREADABLE:
+        return False
+    try:
+        f = os.stat(path).st_mtime_ns
+    except OSError:
+        return False
+    return token is None or f == token[1]
+
+
+def _remove(x: str, ident, log=print, job=None, mv=None):
+    """Remove the file at x if it is still the one with this ident (a file another render put there stays)."""
+    try:
+        if ident is not None and _ident(x) != ident:
+            return
+        os.remove(x)
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        log(f"[{getattr(job, 'name', '')}] {(mv or {}).get('stem', '')}: a figure file of another result could not "
+            f"be removed ({e!r})")
+
+
+def _stale_figure(job: Job, mv: dict, log=print):
+    """A micrograph's figure files not stamped with its current result removed (called by its catalog write after the
+    new Stats file). One that cannot be removed is said."""
+    token = _fig_token(job, mv)
+    for x in _fig_files(job, mv):
+        i = _ident(x)
+        if i is None or (token not in (None, UNREADABLE) and i[1] == token[1]):
+            continue                                 # (none, or the current result's: a render stamped it)
+        _remove(x, i, log, job, mv)
+
+
+def render_current(job: Job, mv: dict, token, draw, log=print) -> bool:
+    """draw(path) draws a micrograph's figure of result `token` (_fig_token when its inputs were taken) - into a folder
+    of its own beside the figure. If the micrograph is still that result, its files are stamped (mtime = the Stats
+    file's) and only then put in place (os.replace), and the figure's other files not stamped as current (a variant
+    or plot data of an earlier result it did not draw again) go; else, or if it fails, nothing it drew is put in place.
+    A render never touches another render's files. True: the figure (the default theme's PNG) was put in place."""
+    import shutil
+    import uuid
+    final = job.figure(mv)
+    top = os.path.dirname(final)
+    _sweep_renders(top)
+    d = os.path.join(top, f".render_{uuid.uuid4().hex[:16]}")
+    os.makedirs(d)
+    try:
+        draw(os.path.join(d, os.path.basename(final)))
+        now = _fig_token(job, mv)
+        if now != token or now is UNREADABLE:
+            return False
+        names = sorted(os.listdir(d))
+        if token is not None:
+            for n in names:
+                os.utime(os.path.join(d, n), ns=(token[1], token[1]))
+        placed = {}
+        for n in names:
+            pathmap.replace(os.path.join(d, n), os.path.join(top, n))
+            placed[n] = _ident(os.path.join(top, n))
+        if _fig_token(job, mv) != token:             # (made again while they moved in: they go again)
+            for n, i in placed.items():
+                _remove(os.path.join(top, n), i, log, job, mv)
+            return False
+        if token is not None:
+            for x in _fig_files(job, mv):
+                if os.path.basename(x) not in names and (i := _ident(x)) is not None and i[1] != token[1]:
+                    _remove(x, i, log, job, mv)
+        return os.path.basename(final) in names
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+RENDER_LEFT_S = 3600         # a render folder older than this is one a render could not remove (or was killed in)
+
+
+def _sweep_renders(top: str):
+    """Render folders left behind (a removal that failed, a process killed while it drew) removed."""
+    import shutil
+    try:
+        names = [n for n in os.listdir(top) if n.startswith(".render_")]
+    except OSError:
+        return
+    for n in names:
+        p = os.path.join(top, n)
+        try:
+            if time.time() - os.stat(p).st_mtime > RENDER_LEFT_S:
+                shutil.rmtree(p, ignore_errors=True)
+        except OSError:
+            pass
+
+
+def _render_live(job: Job, mv: dict, token, args, kw, log=print):
+    """A figure drawn while the run goes on (live sessions, figures all): never the run's failure, said if it fails."""
+    try:
+        from .plots_preprocess import movie_figure
+        render_current(job, mv, token, lambda p: movie_figure(p, *args[1:], **kw), log)
+    except Exception as e:                           # noqa: BLE001 - said in _fig_error
+        _fig_error(job, mv, "figure not drawn", e, log)
+
+
+def kept_figure(job: Job, movie_id: int, token):
+    """(mic for movie_figure, CTF fit, even / odd FRC) kept in this process of a micrograph's result `token` (its
+    _fig_token), or None."""
+    with _lock:
+        e = _fig_kept.get(_jk(job), {}).get("kept", {}).get(int(movie_id))
+        return None if e is None or token in (None, UNREADABLE) or e[4] != token else e[:3]
+
+
+def drop_kept_figures(job: Job):
+    """What was kept for the job's figures dropped (a run of it that goes on draws them from the movies)."""
+    with _lock:
+        _fig_kept.pop(_jk(job), None)
+
+
 def _cpu(mic):
     """The micrograph fields a figure needs, off the GPU (figures are drawn on another thread)."""
     import copy
@@ -319,16 +858,23 @@ def _cpu(mic):
 
 
 def gain_for(path: str, fr: np.ndarray, orientation: str | None = None, log=print, model: int = 1,
-             refind: bool = False):
+             refind: bool = False, flip=None, owner=None):
     """(gain at the frames' shape, its orientation name) for frames fr (n, ny, nx) as motion correction reads them
     (flip_y applied): the named orientation (preprocess.oriented_gain; "unmatched": no gain), or, with none, the one
     orient_gain finds on these frames with rule `model` (the job's preprocess.gain_orient_model; once per process,
     gain file, rule and frame shape). refind: a named orientation that does not fit these frames (another frame
     shape) is found again instead of an error (the job's own run reusing its recorded orientation). "": a reader of
     the movies whose job recorded none (Denoise): found on these frames as with None, recorded nowhere (it raised a
-    KeyError before)."""
+    KeyError before). flip: the job's flip_y (frames read the other way find another orientation); owner: the job
+    whose movies it is found on (another job's movies may match another orientation, or none); the cache is by the
+    gain file itself (its absolute path and mtime: a file written again is read again)."""
     orientation = orientation or None
-    key = (path, orientation, int(model), tuple(fr.shape[-2:]))
+    try:
+        fa = os.path.abspath(pathmap.located(path))  # (the file read_gain opens: a recorded path mapped here)
+        stamp = os.stat(fa).st_mtime_ns
+    except (OSError, TypeError, ValueError):
+        fa, stamp = path, None
+    key = (fa, stamp, orientation, int(model), tuple(fr.shape[-2:]), flip, bool(refind), owner)
     with _lock:                                      # (several GPU workers: one finds it, the others reuse it)
         return _gain_for(key, path, fr, orientation, log, model, refind)
 
@@ -348,7 +894,7 @@ def _gain_for(key, path, fr, orientation, log, model=1, refind=False):
             g, name = pp.orient_gain(pp.read_gain(path), fr, log=log, return_name=True, model=model)
         else:
             name = orientation
-        _gain_cache[key] = (g, name)
+        _gain_cache[key] = (pp.keep_gain(g), name)   # (read-only: frame_defects keeps it on the device, once)
     return _gain_cache[key]
 
 
@@ -367,7 +913,8 @@ def movie_gain(project: Project, job: Job, mv: dict, fr: np.ndarray, orientation
     if g == ge.ESTIMATE:
         gain, f, info = ge.movie_gain(project, job, mv, fr, log)
         return gain, "estimated", dict(info, gain_file=f)
-    gain, name = gain_for(g, fr, orientation, log, model=pp.gain_orient_model(job.params), refind=refind)
+    gain, name = gain_for(g, fr, orientation, log, model=pp.gain_orient_model(job.params), refind=refind,
+                          flip=bool(job.params.get("flip_y")), owner=_jk(job))
     return gain, name, {}
 
 
@@ -376,7 +923,7 @@ def _flush_check(project: Project, job: Job):
     if ge.gain_off(job.params.get("gain")):          # (the gain turned off: no check ran)
         return
     try:
-        kind = "" if job.params.get("gain_orientation") == pp.GAIN_UNMATCHED else job.params.get("gain") or ""
+        kind = "" if pp.gain_unmatched(job.params.get("gain_orientation")) else job.params.get("gain") or ""
         ge.check_flush(job, None, kind, _fixed_pattern_writer(project, job, kind, job.params.get("gain_orientation")))
     except Exception as e:                            # noqa: BLE001 - a check never fails the job
         print(f"[{job.name}] fixed-pattern check: {e!r}")
@@ -420,9 +967,13 @@ def window_verdict(e: dict, expected_pct: float | None = None) -> dict:
     is stored with gain "", nothing was applied) is said as such, not as "no gain reference was given". Used by
     fixed_pattern_summary and the gain card (gaincheck_api.card), so both say the same."""
     e["verdict"], e["message"] = ge.verdict(e.get("raw"), e.get("corrected"), e.get("gain") or "", expected_pct)
-    if e["message"] and e.get("orientation") == pp.GAIN_UNMATCHED:
-        e["message"] = ("the gain reference matched these movies in no orientation and was not applied; "
-                        + e["message"].replace("no gain reference was given, but the", "the"))
+    if e["message"] and pp.gain_unmatched(e.get("orientation")):
+        part = pp.partial_gain(e.get("orientation"))
+        lines = " and ".join(k for k, on in (("column", part and part[1]), ("row", part and part[2])) if on)
+        e["message"] = ("the gain reference matched these movies in no orientation and was not applied"
+                        + ("" if part is None else " (its defect pixels were replaced"
+                           + (f" and its {lines} profile applied)" if lines else ")"))
+                        + "; " + e["message"].replace("no gain reference was given, but the", "the"))
     return e
 
 
@@ -505,7 +1056,8 @@ def gain_report(project: Project, job: Job, path: str, gain: np.ndarray, name: s
     """Once per MotionCtf job and gain (file, orientation): the gain's defects (preprocess.gain_defects - what motion
     correction replaces in every frame besides the movie's own hot / dead pixels) counted, written to the job's
     data/jNNN_gain_defects.json and drawn (gain_defects.png); the job's summary reads them (gain_defects_summary). A
-    report never fails the job."""
+    gain whose correction was not applied but whose defects were (preprocess.GAIN_DEFECTS_ONLY): the gain file's own
+    defects in that orientation - the pixels replaced. A report never fails the job."""
     key = (_jk(job), path, name)
     with _lock:
         if key in _gain_reported:
@@ -518,6 +1070,8 @@ def gain_report(project: Project, job: Job, path: str, gain: np.ndarray, name: s
                 old = json.load(fh)
             if old.get("gain") == path and old.get("orientation") == name:
                 return old
+        if pp.partial_gain(name):                    # (defects only: the file's gain, not the ones / zeros applied)
+            gain = pp.oriented_gain(pp.read_gain(path), pp.partial_gain(name)[0], np.shape(gain))
         from . import progress as _prog
         with _prog.working(log, "counting the gain's defects", "[gain]"):
             mask, info = pp.gain_defects(gain, dev=gpu.default(), details=True, model=pp.gain_defect_model(job.params))
@@ -595,13 +1149,20 @@ PHASE_MIN_WINDOWS = 3       # ctf_warning: a fitted phase plate's shift with few
                             # both wrong with 1 window; no right fit flagged - consistent, too few cases to validate
 
 
-def ctf_fit_failed(fit: pp.CTFFit, res_lo: float, df_range) -> str:
+def ctf_fit_failed(fit: pp.CTFFit, res_lo: float, df_range, coarse: tuple | None = None) -> str:
     """Why a micrograph's CTF fit cannot be trusted, "" if it can: no Thon ring agrees with it (its fit resolution
     is the band's low end, where estimate_ctf reports a fit without rings), its defocus sits at a bound of the search
     range (the true one is outside it, or there is nothing to fit) or two halves of the micrograph do not reproduce it
-    (preprocess.ctf_null, fit.null). Too few Thon rings in the band is a warning only (ctf_warning)."""
+    (preprocess.ctf_null, fit.null). Too few Thon rings in the band is a warning only (ctf_warning).
+    coarse = (pixel size A, optics, the band's high-resolution end A): also when no defocus of the search range puts
+    a CTF zero inside the band (preprocess.ctf_unmeasurable: micrographs binned too far - the fit is then a number
+    set by noise, whatever its fit resolution); not asked of a fit with a phase shift (the shift moves the zeros)."""
     if fit is None or fit.score is None:
         return ""
+    if coarse is not None and getattr(fit, "phase_shift", None) is None:
+        why = pp.ctf_unmeasurable(coarse[0], coarse[1], (res_lo, coarse[2]), df_range)
+        if why:
+            return why
     if fit.fit_res_a is not None and fit.fit_res_a >= 0.99 * float(res_lo):
         return f"no Thon rings agree with the fit (fit resolution {fit.fit_res_a:.0f} A = the fit band's low end)"
     lo, hi = (float(x) for x in df_range)
@@ -644,7 +1205,7 @@ def ctf_fit_failed(fit: pp.CTFFit, res_lo: float, df_range) -> str:
 # two (FAILED_DROPPED) - what its earlier 3,000 A defocus and 8 A CTF-fit limits left out; a halves-only failure with a
 # good fit resolution and an in-range defocus was always kept, and no map measured says leaving it out helps (nor a
 # no_window one: checks warn, they do not drop)
-FAILED_DROPPED = ("rings", "bound")
+FAILED_DROPPED = ("rings", "bound", "coarse")     # ("coarse": no CTF zero inside the band for any defocus searched)
 
 
 def ctf_failed_code(why: str) -> str:
@@ -652,6 +1213,8 @@ def ctf_failed_code(why: str) -> str:
     w = str(why or "")
     if not w:
         return ""
+    if w.startswith(("the pixel is too coarse to measure defocus", "the CTF fit band is empty", "the fit band's")):
+        return "coarse"                              # (preprocess.ctf_unmeasurable's reasons)
     if w.startswith("no Thon rings"):
         return "rings"
     if "at a bound of the search" in w:
@@ -908,12 +1471,13 @@ def _fit_ctf(project: Project, job: Job, s: "MotionSettings", mv: dict, mic, ctf
                                   fit.phase_range or phase_range(job.params) or (0.0, 180.0))
 
         def judged(f):                               # ctf_fit_failed, with the fit against its null: two halves of
-            w = ctf_fit_failed(f, s.ctf_res_lo_a, df_range)     # the micrograph alone
+            coarse = (mic.apix, optics, f.band_hi or band["res_hi"])
+            w = ctf_fit_failed(f, s.ctf_res_lo_a, df_range, coarse)    # the micrograph alone
             if not w:
                 f.null = pp.ctf_null(mic.sum, mic.apix, optics, f, df_range=df_range,
                                      ice=ice if f.ice_share is not None else None, phase=f.phase_range,
                                      res_lo=band["res_lo"], res_hi=f.band_hi or band["res_hi"])
-                w = ctf_fit_failed(f, s.ctf_res_lo_a, df_range)
+                w = ctf_fit_failed(f, s.ctf_res_lo_a, df_range, coarse)
             return w
         why = judged(fit)
         base = getattr(fit, "default_band_fit", None)
@@ -966,6 +1530,22 @@ def _fit_ctf(project: Project, job: Job, s: "MotionSettings", mv: dict, mic, ctf
     return fit                                           # filtersel -; its particles get it on a tilted collection)
 
 
+def _same_length(project: Project, job: Job, path, n: int, own_run: bool) -> None:
+    """Every movie as long as the job's first (params movie_frames, written by the job's own run only): a shorter one
+    is a truncated file (an interrupted download read as 1 or 43 of 49 frames), and dose_total / its frames would be
+    wrong. Not for EER, compressed or not: its fractions follow each movie's own count of hardware frames."""
+    if pp.is_eer(path):
+        return
+    nf = job.params.get("movie_frames")
+    if not nf:
+        if own_run:
+            with _lock:
+                project.update_params(job, movie_frames=n)
+    elif n < nf:
+        raise ValueError(f"{n} frames, the job's movies have {nf}: a truncated file? (copy it again, then "
+                         "Continue with new movies)")
+
+
 def _motion(project: Project, job: Job, mv: dict, frames=None, log=print, keep_frames: bool = False, ctf: bool = True,
             gain_orientation: str | None = None, check: bool = False):
     """Gain, motion correction (and CTF) of one movie with a MotionCtf job's settings. gain_orientation None: the job's
@@ -979,15 +1559,7 @@ def _motion(project: Project, job: Job, mv: dict, frames=None, log=print, keep_f
     fr = pp.read_movie(mv["path"], **pp.eer_args(job.params)) if frames is None else frames
     if fr.ndim == 2:                                 # a micrograph: one frame, no motion to correct
         fr = fr[None]
-    if not str(mv["path"]).lower().endswith(".eer"):  # every movie as long as the job's first: a shorter one is a
-        nf = job.params.get("movie_frames")          # truncated file (an interrupted download read as 1 or 43 of
-        if not nf:                                   # 49 frames), and dose_total / its frames would be wrong
-            if gain_orientation is None:             # (only the job's own run writes its params)
-                with _lock:
-                    project.update_params(job, movie_frames=len(fr))
-        elif len(fr) < nf:
-            raise ValueError(f"{len(fr)} frames, the job's movies have {nf}: a truncated file? (copy it again, then "
-                             "Continue with new movies)")
+    _same_length(project, job, mv["path"], len(fr), gain_orientation is None)
     n_all = len(fr)
     a, b = pp.frame_window(job.params, n_all)        # first_frame / last_frame (the movie as read: all frames)
     fr = fr[a:b]
@@ -1011,14 +1583,15 @@ def _motion(project: Project, job: Job, mv: dict, frames=None, log=print, keep_f
     on_sum = None
     if check and not keep_frames and len(fr) > 1 and not ge.gain_off(s.gain):   # the job's own run: the fixed-pattern
                                                      # check (not with the gain turned off: a quick run)
-        kind = "" if name == pp.GAIN_UNMATCHED else s.gain      # (a gain file no orientation matched: none applied)
+        unmatched = pp.gain_unmatched(name)          # (a gain file no orientation matched: none applied - its defect
+        kind = "" if unmatched else s.gain           # pixels may be: the check then sees no gain, as before)
         cpm = s.dose_total * s.apix ** 2 * len(fr) / n_all if s.dose_total > 0 else None
         writer = _fixed_pattern_writer(project, job, kind, name)
 
         def on_sum(tot, hot, g):
             try:
-                ge.check_add(job, tot, hot, g, mv["id"], tuple(fr.shape[-2:]), s.bin, kind, cpm, writer,
-                             independent=not ginfo.get("gain_sampled"))
+                ge.check_add(job, tot, hot, None if unmatched else g, mv["id"], tuple(fr.shape[-2:]), s.bin, kind,
+                             cpm, writer, independent=not ginfo.get("gain_sampled"))
             except Exception as e:                   # noqa: BLE001 - a check never fails the job
                 log(f"[gain] fixed-pattern check skipped ({e!r})")
     mic = pp.motion_correct(fr, gain, s.apix, dpf, bin=s.bin, patches=patches,     # frames' dose is pre-exposure
@@ -1121,6 +1694,44 @@ def _fit_res_text(fit) -> str:
     return "CTF fit resolution not given" if r is None or not math.isfinite(float(r)) else f"CTF fit {float(r):.1f} A"
 
 
+def _new_result_figure(job: Job, mv: dict, movie_id: int, row, entry, token, live_args, figures, log=print):
+    """A micrograph's new result (Stats token `token`) is in the catalog (called by its write): what is kept for its
+    figure is this result's, figure files of other results go, and a figure to draw now is drawn (_render_live). Never
+    the write's failure: an error is said (_fig_error)."""
+    try:
+        _fig_commit(job, movie_id, row, entry, token)
+    except Exception as e:                           # noqa: BLE001 - said in _fig_error
+        _fig_error(job, mv, "figure inputs not kept", e, log)
+    try:
+        _stale_figure(job, mv, log)
+        if live_args is not None:
+            a, kw = live_args
+            if figures is not None:
+                figures.submit(_render_live, job, mv, token, a, kw, log)
+            else:
+                _render_live(job, mv, token, a, kw, log)
+    except Exception as e:                           # noqa: BLE001 - said in _fig_error
+        _fig_error(job, mv, "figure not drawn", e, log)
+
+
+def _live_args(job: Job, mv: dict, mic, fit, frc: bool, log=print):
+    """(args, kwargs) of movie_figure for a figure drawn while the run goes on, or None when they cannot be made (said,
+    _fig_error; a device fault is the micrograph's failure) - never a reason not to write the micrograph."""
+    oom = False
+    try:
+        kw = dict(title=mv["stem"])
+        if frc:
+            kw["frc_eo"] = pp.frc(*mic.halves, mic.apix, n_shell=120) if mic.halves else None
+        return (job.figure(mv), _cpu(mic), fit), kw
+    except Exception as e:                           # noqa: BLE001 - said in _fig_error
+        if gpu.device_fault(e):
+            raise
+        oom = _fig_error(job, mv, "figure not drawn", e, log)[0]
+    if oom:
+        gpu.release_after_oom()
+    return None
+
+
 def process_movie_motion(project: Project, job: Job, movie_id: int, frames: np.ndarray | None = None, log=print,
                          figures: ThreadPoolExecutor | None = None, io: ThreadPoolExecutor | None = None):
     """Gain, motion correction, dose weighting and CTF of one movie into a MotionCtf job (a CTF refit of an earlier
@@ -1169,6 +1780,10 @@ def process_movie_motion(project: Project, job: Job, movie_id: int, frames: np.n
             _mem.clear()                             # this one in the run read the file itself, as later ones do
     else:
         mpath = job.per_movie("Micrographs", mv, ".mrc")
+    live_fig = _live_figure(job, s.figures)          # its figure drawn now (after the write) or kept for the run's end
+    row, entry = _fig_inputs(job, mv, mic, fit, stats, data, log) \
+        if str(s.figures) != "none" and fit.score is not None and not live_fig else (None, None)
+    live_args = _live_args(job, mv, mic, fit, True, log) if live_fig else None
 
     def write():                                     # files first, then the catalog entry that says they exist
         if rm is not None:
@@ -1179,6 +1794,12 @@ def process_movie_motion(project: Project, job: Job, movie_id: int, frames: np.n
             used = project.write_mrc(mpath, data, mic.apix, s.dtype)
             if used != s.dtype:                      # values beyond float16 (raw-count micrographs)
                 stats["stored_dtype"] = used
+            if micstore.job_format(job) == "int8":   # the internal int8 + zstd copy beside the MRC (never the only file)
+                try:
+                    if micstore.write(mpath, data, mic.apix) is None:
+                        log(f"[{job.name}] {mv['stem']}: no compact copy (the micrograph has non-finite values)")
+                except Exception as e:               # noqa: BLE001 - a cache: never fails the micrograph
+                    log(f"[{job.name}] {mv['stem']}: compact copy not written ({e!r})")
         fitted = fit.score is not None               # ctf none: no defocus shown (the catalog keeps 0 for particles)
         st = dict(stats, movie=mv["path"], micrograph=project.rel(mpath), apix=m_apix, shape=shape,
                   defocus_u=fit.defocus_u if fitted else None, defocus_v=fit.defocus_v if fitted else None,
@@ -1192,21 +1813,18 @@ def process_movie_motion(project: Project, job: Job, movie_id: int, frames: np.n
         tmp = f"{stats_path}.tmp{os.getpid()}_{threading.get_ident()}"   # (the panel: a folder's mtime says a file
         with open(tmp, "w", encoding="utf-8") as fh:                                       # changed, micview._Stats; not named *.json)
             json.dump(st, fh)
+        token = _stats_token(tmp)                    # (this result's: a rename keeps inode and mtime)
         pathmap.replace(tmp, stats_path)
         project.add_micrograph(job, movie_id, mpath, m_apix, shape, fit, meta=stats)
         _ctf_committed(job, movie_id)
         curate.forget_pending(job, movie_id)      # (after the commit: a reader takes the pending rows first)
+        _new_result_figure(job, mv, movie_id, row, entry, token, live_args, figures, log)
     _note_ctf(job, movie_id, fit)
     curate.note_pending(job, movie_id, mv["stem"], fit, stats)   # a Curate job / the panel's limits judge it now,
     _mem_write.clear()                                              # not after the I/O thread has written it
     fut = _io(io, write)
     if fut is not None:
         _mem_write[(job.id, movie_id)] = fut
-    if _live_figure(job, s.figures):
-        from .plots_preprocess import movie_figure
-        args = (job.figure(mv), _cpu(mic), fit)
-        kw = dict(title=mv["stem"], frc_eo=pp.frc(*mic.halves, mic.apix, n_shell=120) if mic.halves else None)
-        figures.submit(movie_figure, *args, **kw) if figures else movie_figure(*args, **kw)
     log(f"[{job.name}] {mv['stem']}: "
         + ("single image (no motion), " if single else f"drift {stats['motion_path_a']:.0f} A, ")
         + ("no CTF; " if fit.score is None else f"defocus {(fit.defocus_u + fit.defocus_v) / 2:.0f} A, "
@@ -1290,20 +1908,19 @@ def process_movie_refit(project: Project, job: Job, mv: dict, frames: np.ndarray
         tmp = f"{stats_path}.tmp{os.getpid()}_{threading.get_ident()}"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(out, fh)
+        token = _stats_token(tmp)
         pathmap.replace(tmp, stats_path)
         project.add_micrograph(job, movie_id, mpath, m_apix, shape, fit, meta=stats)
         _ctf_committed(job, movie_id)
         curate.forget_pending(job, movie_id)      # (after the commit: a reader takes the pending rows first)
+        _new_result_figure(job, mv, movie_id, None, None, token, live_args, figures, log)     # (a refit keeps no inputs)
     _note_ctf(job, movie_id, fit)
     curate.note_pending(job, movie_id, mv["stem"], fit, stats)
     _mem_write.clear()
+    live_args = _live_args(job, mv, mic, fit, False, log) if _live_figure(job, s.figures) else None
     fut = _io(io, write)
     if fut is not None:
         _mem_write[(job.id, movie_id)] = fut
-    if _live_figure(job, s.figures):
-        from .plots_preprocess import movie_figure
-        args = (job.figure(mv), _cpu(mic), fit)
-        figures.submit(movie_figure, *args, title=mv["stem"]) if figures else movie_figure(*args, title=mv["stem"])
     du, dv = row.get("defocus_u"), row.get("defocus_v")
     old = (f" (was {0.5 * (float(du) + float(dv)):.0f})" if du is not None and dv is not None
            and float(du) + float(dv) > 0 else "")
@@ -1362,7 +1979,7 @@ def process_movie_pick(project: Project, job: Job, movie_id: int, log=print,
             setattr(s, k, v)
         mrev = mpk.rev(job.params)
         mm = _membranes(project, job, s, mic_job, movie_id, img, apix, ctf, rm)
-    extra = {}
+    extra, confirmed = {}, None
     if mmode == "along":
         c = _along_candidates(s, mm, img, apix, ctf, optics_of(project, mic_job))
         extra = c.saved
@@ -1371,6 +1988,7 @@ def process_movie_pick(project: Project, job: Job, movie_id: int, log=print,
                             seed=noise_seed(project.movie(movie_id)["stem"]), artefacts=pimg is img, regions=fil_rm)
         if pimg is not img and len(c.score):         # pick_on denoised: the contamination features of the raw
             c.local_std, c.local_mean = raw_features(s, img, apix, ctf, optics_of(project, mic_job), c.xy_a)
+        confirmed = learned_confirm(s, c, img, apix, ctf, optics_of(project, mic_job), regions=rm)   # (the raw one)
     if mm is not None:                               # every traced curve (membranepick changes the selection later)
         save_regions(job.per_movie("Membranes", project.movie(movie_id), ".npz"), dict(mm.full.compact(), **extra))
     if s.blob_shape == "auto" and getattr(c, "shape", ""):
@@ -1404,6 +2022,15 @@ def process_movie_pick(project: Project, job: Job, movie_id: int, log=print,
                                                 on_carbon=s.pick_on_carbon)
         ok &= cols["region"] >= s.region_min
         save_regions(job.per_movie("Regions", project.movie(movie_id), ".npz"), rm.compact())
+    if confirmed is not None:                        # automatic blob learned_confirm: candidates the learned picker
+        kept = np.zeros(len(c.score), bool)          # confirms, kept below the automatic threshold too (with it only:
+        kept[pk.select(c, c.default_threshold, s.max_std, s.max_mean, s.upper_threshold)] = True   # select, keep_for)
+        kept &= ok                                   # the agreement share: of the picks the automatic threshold keeps
+        if s.threshold is not None and getattr(c, "noise_ok", None) is not None:   # (its noise floor too, also when
+            kept &= np.asarray(c.noise_ok, bool)                                  # the job starts with a threshold)
+        c.learned_ok = pk.learned_ok(confirmed, c.score, kept, s.min_score)   # (the share is fixed here: filters
+        #                                  changed on the page later re-flag with this column, the gate not re-judged)
+        cols["learned_ok"] = c.learned_ok.astype(np.float32)
     keep = np.zeros(len(c.score), bool)
     rev = int(job.params.get("threshold_rev") or 0)  # (the page's threshold changes: pickthreshold.job_write)
     if fil:     # filaments scoring >= threshold (a segment's score is its filament's; None: filament.KEEP_Z), not
@@ -1414,9 +2041,9 @@ def process_movie_pick(project: Project, job: Job, movie_id: int, log=print,
     else:
         auto = c.default_threshold if c.default_threshold is not None else pk.auto_threshold(c.score[ok])
         th = s.threshold if s.threshold is not None else auto
-        keep[pk.select(c, th, s.max_std, s.max_mean, s.upper_threshold)] = True
+        keep[pk.select(c, th, s.max_std, s.max_mean, s.upper_threshold, learned=s.threshold is None)] = True
     keep &= ok
-    cols["auto_th"] = np.full(len(c.score), np.nan if auto is None else float(auto), np.float32)   # each micrograph's
+    cols["auto_th"] = np.full(len(c.score), np.nan if auto is None else float(auto), np.float64)   # each micrograph's
     # automatic threshold kept: a threshold set back to automatic is per micrograph again (pickthreshold.reflag)
     if c.template is not None:
         cols["template"] = c.template
@@ -1580,8 +2207,9 @@ def picks_for_extract(project: Project, pick_job: Job, movie_id: int):
     from .pickthreshold import _applied, _mrev, _rev, keep_for, rule_values
     key = (pick_job.id, movie_id)
     w = _pick_writes.pop(key, None)
-    if w is None:
-        return _mem_picks.get(key)
+    if w is None:                                    # (written in this thread: a change saved since - the caller
+        z = _mem_picks.get(key)                      # reads the table and applies it, current_picks)
+        return None if z is not None and picks_pending(project.job(pick_job.id)) else z
     f, rev0, mrev0 = w
     cur = project.job(pick_job.id)
     p = cur.params
@@ -1999,6 +2627,8 @@ def _junk(project: Project, job: Job, movie_id: int, img, apix: float, xy_a: np.
     mode = extract_junk_mode(project, job)
     if mode == "off":
         return None, {}
+    if not len(np.asarray(xy_a).reshape(-1, 2)):    # no particle cut: no map made (0.2 s a micrograph)
+        return None, dict(junk_box=np.zeros(0, np.float32), junk_dist_a=np.zeros(0, np.float32))
     p = job.params
     dark = p["dark"] if isinstance(p["dark"], bool) else resolve_dark(p["dark"], picks_dark(project, project.job(p["picks"])))
     rm = regions_for(project, project.job(p["micrographs"]), movie_id, img, apix, bool(dark))
@@ -2009,14 +2639,17 @@ def _junk(project: Project, job: Job, movie_id: int, img, apix: float, xy_a: np.
     return ((1 - rm.junk(), rm.shape_a) if mode == "on" else None), cols
 
 
-def _extract_unique(project: Project, job: Job, pick_job: Job, xy, score, k, fil=None, dist=None) -> np.ndarray:
+def _extract_unique(project: Project, job: Job, pick_job: Job, xy, score, k, fil=None, dist=None,
+                    first=None) -> np.ndarray:
     """The kept picks of one micrograph without duplicates (jobs.unique_points: of picks closer than the duplicate
     distance - Extract dedup_a, else jobs.duplicate_distance: half the picking diameter, filament segments half a step
     and only across filaments - the better score), as every job taking these particles judges them: two pickers merged,
     picks added by hand, a re-threshold. TemplateMatch picks are kept as picked: its picks closer than its spacing are
     particles at other depths (tm2d depth_sep_frac); the 3D jobs judge them by their centres in 3D (image position and
     depth, jobs.pick_depths) before their half split - unless the Extract job was given a distance (dedup_a > 0), which
-    applies to them in the image as to any picks."""
+    applies to them in the image as to any picks. first (the picks table's `manual` column: picks the user made by
+    hand or accepted): of a close pair the user's pick stays whatever the scores - a learned candidate never takes
+    the place of a pick made by hand; two picks of the user's are judged by score as any pair."""
     if int(np.count_nonzero(k)) < 2:
         return k
     if pick_job.type == "TemplateMatch" and dist is None:
@@ -2029,9 +2662,53 @@ def _extract_unique(project: Project, job: Job, pick_job: Job, xy, score, k, fil
         return k
     i = np.flatnonzero(k)
     sc = np.ones(len(i)) if score is None else np.asarray(score, np.float64)[i]
+    if first is not None:
+        sc = _hand_first(sc, np.asarray(first, np.float64)[i])
     g = None if fil is None else np.asarray(fil)[i]
     k = np.asarray(k, bool).copy()
     k[i] = unique_points(np.asarray(xy, np.float64)[i], np.zeros(len(i)), sc, float(d), group=g)
+    return k
+
+
+def _hand_first(fit, hand) -> np.ndarray:
+    """The fits the duplicate rule ranks by, the picks made by hand (hand > 0: the picks table's `manual` column)
+    above every other pick, the order among each kind kept: of a close pair the user's pick stays."""
+    fit = np.asarray(fit, np.float64).copy()
+    f = np.nan_to_num(np.asarray(hand, np.float64)) > 0
+    if f.any():
+        ok = np.isfinite(fit)
+        lo, hi = (float(fit[ok].min()), float(fit[ok].max())) if ok.any() else (0.0, 0.0)
+        fit[f & ~ok] = lo - 1.0                              # a pick of the user's without a score: before every
+        fit[f] += hi - lo + 2.0                              # other pick, after the user's picks that have one
+    return fit
+
+
+def _hand_uids(project: Project, pick_job: Job, movie_id: int) -> np.ndarray:
+    """uids of the picks of one micrograph the user made by hand or accepted (a picks table with a `manual` column: a
+    ManualPick), sorted; empty for any other picks."""
+    try:
+        if "manual" not in project.table(pick_job, "picks").columns:
+            return np.zeros(0, np.int64)
+        z = project.picks(pick_job, movie_id)
+        m = (np.nan_to_num(np.asarray(z["manual"], np.float64)) > 0) & np.asarray(z["keep"], bool)   # (kept ones)
+        return np.sort(particle_uids(project.movie(movie_id)["fingerprint"], z["xy_a"][m]).astype(np.int64))
+    except (KeyError, ValueError, OSError):
+        return np.zeros(0, np.int64)
+
+
+def _recenter_unique(xy, pick, score, on, d: float, uid, group=None, depth=None, hand=None) -> np.ndarray:
+    """A re-centring Extract's particles of one micrograph without duplicates: the 3D jobs' rule (jobs.unique_points)
+    on the picked or aligned centres closer than d, the best fit kept; segments of one filament never duplicates of
+    each other; template matching's picks with their depths, in 3D. hand: uids of the picks made by hand - where two
+    particles become one after alignment the user's pick stays, before the fit decides."""
+    from .jobs import unique_points
+    k = np.asarray(on, bool).copy()
+    i = np.flatnonzero(k)
+    fit = np.asarray(score, np.float64)[i]
+    if hand is not None and len(hand):
+        fit = _hand_first(fit, np.isin(np.asarray(uid, np.int64)[i], hand))
+    k[i] = unique_points([np.asarray(xy)[i], np.asarray(pick)[i]], np.zeros(len(i)), fit, d,
+                         group=None if group is None else np.asarray(group)[i], tie=np.asarray(uid)[i], depth=depth)
     return k
 
 
@@ -2061,6 +2738,27 @@ def _dedup_distance(project: Project, job: Job, pick_job: Job) -> float | None:
 
 
 _dedup_cache: dict = {}
+
+
+WINDOW_APIX_TOL = 0.005     # relative: a micrograph pixel this close to the job's is the job's pixel (extract_window)
+
+
+def extract_window(p: dict, apix: float) -> int | None:
+    """The window (micrograph px) an Extract job with params p cuts from a micrograph of pixel size apix: its src_box
+    where the micrograph's pixel is the one the box was made for (within WINDOW_APIX_TOL), None otherwise
+    (picking.extract then derives the window from out_apix: no src_box recorded, or a micrograph of another pixel
+    size). The job's boxes are made from the nominal pixel (movie pixel x bin, box_inputs); a micrograph records
+    apix x NY / ny (preprocess.binned_shape rounds ny to even), which is below the nominal one where ny was rounded up
+    (3838 rows at bin 2 -> 1920: 1.99896 for 2.0), and picking.source_box - a ceiling - then gave src_box + 2 px for
+    every binned box, particles 2 / src_box larger in pixel size than the out_apix their table holds."""
+    try:
+        sb, box, out = int(p.get("src_box") or 0), int(p["box"]), float(p["out_apix"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if sb < box or sb % 2 or not out > 0 or not apix > 0:
+        return None
+    nominal = out * box / sb                         # the pixel the job's boxes were made for (box_numbers)
+    return sb if abs(apix / nominal - 1) <= WINDOW_APIX_TOL else None
 
 
 def on_micrograph(xy_a, apix: float, shape) -> np.ndarray:
@@ -2096,7 +2794,7 @@ def extract_counts(project: Project, job: Job) -> dict:
                                            for m in done if m in rc and m in shapes))
     pj = project.job(p["picks"])
     t = project.table(pj, "picks")
-    cols = [c for c in ("x_a", "y_a", "score", "keep", "filament_id") if c in t.columns]
+    cols = [c for c in ("x_a", "y_a", "score", "keep", "filament_id", "manual") if c in t.columns]
     if "keep" not in cols:
         return {}
     z = t.read(cols)
@@ -2115,7 +2813,8 @@ def extract_counts(project: Project, job: Job) -> dict:
         on = k[r] & (on_micrograph(xy, shapes[m][1], shapes[m][0]) if m in shapes else True)
         n_out += int(k[r].sum() - on.sum())
         kk = _extract_unique(project, job, pj, xy, z["score"][r] if "score" in z else None, on,
-                             z["filament_id"][r] if "filament_id" in z else None)
+                             z["filament_id"][r] if "filament_id" in z else None,
+                             first=z["manual"][r] if "manual" in z else None)
         n += int(on.sum() - kk.sum())
     return dict(duplicates_removed=n, outside_micrograph=n_out)
 
@@ -2175,14 +2874,19 @@ def _normalize_segments(job: Job, imgs, psi_deg, width_px: float):
 
 def process_movie_extract(project: Project, job: Job, movie_id: int, io: ThreadPoolExecutor | None = None):
     if project.done(job, movie_id):
-        return None
+        from .pipeline import redo_ids               # (cut before it was picked, asked again: its empty chunk is
+        if int(movie_id) not in redo_ids(project, job):     # replaced by this write)
+            return None
     p = job.params
     pick_job_ = project.job(p["picks"])
     mc = project.job(p["micrographs"])
-    img, apix, ctf = _load_mic(project, mc, movie_id)
-    if p.get("membrane_subtract"):                   # the membranes' own image out first (membranes2d)
-        img = _membrane_subtracted(project, job, pick_job_, movie_id, img, apix, ctf)
     out_apix = p["out_apix"]
+
+    def load():                                      # the micrograph, only where a particle is cut (read after
+        img, apix, ctf = _load_mic(project, mc, movie_id)    # the picks: not read for none)
+        if p.get("membrane_subtract"):               # the membranes' own image out first (membranes2d)
+            img = _membrane_subtracted(project, job, pick_job_, movie_id, img, apix, ctf)
+        return img, apix, ctf
     if p.get("recenter"):                            # the aligned particles at their aligned centres
         with _lock:                                  # (several GPU workers: made once)
             rc = _rc_cache.get(_ck(project, job))     # (held here: another job's worker may empty the cache)
@@ -2190,35 +2894,35 @@ def process_movie_extract(project: Project, job: Job, movie_id: int, io: ThreadP
                 _rc_cache.clear()
                 rc = _rc_cache[_ck(project, job)] = _recentred(project, job)
         fw = float(pick_job_.params.get("filament_width_a") or 0)
-        if movie_id not in rc:
+        if movie_id not in rc:                       # none of its particles: an empty chunk, the micrograph not read
+            ctf = _mic_ctf(project, mc, movie_id)
             imgs = np.zeros((0, p["box"], p["box"]), np.float32)
             some = next(iter(rc.values()), None)
             cols = dict(score=np.zeros(0), **_local_ctf(project, mc, movie_id, np.zeros((0, 2)), ctf),
                         **_phase_columns(project, mc, movie_id, 0, ctf),
                         **{c: np.zeros(0) for c in (some[4] if some else {})},
-                        **_junk(project, job, movie_id, img, apix, np.zeros((0, 2)))[1])
+                        **_junk(project, job, movie_id, None, 0.0, np.zeros((0, 2)))[1])
             cols.update((_refocus_ctf(project, job, p, movie_id, np.zeros((0, 2)), np.zeros(0, np.int64), fit=ctf) or (None, {}))[1])
             _io(io, project.add_particles, job, movie_id, np.zeros((0, 2)), imgs, out_apix, dtype=p["dtype"],
                 uid=np.zeros(0, np.int64), pick_xy_a=np.zeros((0, 2)), columns=cols)
             return dict(particles=0)
+        img, apix, ctf = load()
         uid, xy, pick, score, extra = rc[movie_id]
         on = on_micrograph(xy, apix, img.shape)      # an aligned centre moved off the micrograph: not cut
         d, legacy = _recenter_dedup(project, job, pick_job_)
         if legacy:                                   # (jobs made before settings version 3, as they ran)
             k = _dedup(xy, score, d) & on
-        else:                                        # the 3D jobs' rule (jobs.unique_points): picked or aligned
-            from .jobs import pick_depths, unique_points     # centres closer than d, best score kept; segments of
-            k = on.copy()                            # one filament never duplicates of each other; template matching's
-            i = np.flatnonzero(k)                    # picks with their depths, in 3D
-            g = extra.get("filament_id")
-            dz = pick_depths(project, pick_job_, uid[i]) if pick_job_.type == "TemplateMatch" else None
-            k[i] = unique_points([xy[i], pick[i]], np.zeros(len(i)), score[i], d,
-                                 group=None if g is None else np.asarray(g)[i], tie=uid[i], depth=dz)
+        else:                                        # the 3D jobs' rule; a pick made by hand first (_recenter_unique)
+            from .jobs import pick_depths
+            dz = pick_depths(project, pick_job_, uid[on]) if pick_job_.type == "TemplateMatch" else None
+            k = _recenter_unique(xy, pick, score, on, d, uid, extra.get("filament_id"), dz,
+                                 _hand_uids(project, pick_job_, movie_id))
         ice, jcols = _junk(project, job, movie_id, img, apix, xy[k])
         rf = _refocus_ctf(project, job, p, movie_id, xy[k], uid[k], fit=ctf)     # (refocus: one CTF for pixels and table)
         imgs = pk.extract(img, apix, xy[k], p["box"], out_apix=out_apix if out_apix > apix * 1.001 else None,
                           dark=resolve_dark(p["dark"], picks_dark(project, pick_job_)) if not isinstance(p["dark"], bool) else p["dark"],
-                          diameter_a=pick_job_.params["diameter_a"], ice=ice, refocus=_refocus_arg(project, job, p, rf))
+                          diameter_a=pick_job_.params["diameter_a"], ice=ice, refocus=_refocus_arg(project, job, p, rf),
+                          src_box=extract_window(p, apix))
         cols = dict(score=score[k], **_local_ctf(project, mc, movie_id, xy[k], ctf),
                     **_phase_columns(project, mc, movie_id, int(k.sum()), ctf), **jcols)
         cols.update(rf[1] if rf is not None else {})
@@ -2229,10 +2933,25 @@ def process_movie_extract(project: Project, job: Job, movie_id: int, io: ThreadP
         _io(io, project.add_particles, job, movie_id, xy[k], imgs, out_apix, columns=cols,
             dtype=p["dtype"], uid=uid[k], pick_xy_a=pick[k])
         return dict(particles=int(k.sum()), duplicates=int((on & ~k).sum()), outside=int((~on).sum()))
-    z = picks_for_extract(project, pick_job_, movie_id) or project.picks(pick_job_, movie_id)
+    z = picks_for_extract(project, pick_job_, movie_id)
+    if not z:
+        from .project import PER_MOVIE
+        if PER_MOVIE.get(pick_job_.type) == "picks" and not project.done(pick_job_, movie_id):
+            # its picks job has not picked this micrograph yet (no row of its own): nothing is cut and nothing
+            # written - an empty chunk would count the micrograph as done for ever. The chain's rule leaves such a
+            # micrograph out before it comes here (pipeline._takes "not_picked"); this is the same rule at the write
+            return dict(particles=0, not_picked=True)
+        # the table's, with a change saved on its page and not applied yet applied here
+        z = current_picks(project, pick_job_, movie_id, project.picks(pick_job_, movie_id))
+        if z is None:                                # (could not be: nothing cut now, not done - a later pass or
+            return dict(particles=0, no_picks=1)     # the applied change decides)
+        if not len(z["xy_a"]) and PER_MOVIE.get(pick_job_.type) == "picks" and \
+                not project.done(pick_job_, movie_id):
+            return dict(particles=0, not_picked=True)   # (its row went between the look and the read: a picks job
+            #                                             rebuilt meanwhile - the same rule)
     k = z["keep"].copy()
-    k &= on_micrograph(z["xy_a"], apix, img.shape)    # a centre off the micrograph (ImportPicks outside "keep"): not
-                                                     # cut - its window index would leave the micrograph
+    if not k.any():                                  # no kept pick: nothing to cut - not read, no junk map, no
+        return dict(particles=0, no_picks=1)         # empty stack or chunk (_takes leaves these out: "no_picks")
     if p.get("select"):                              # only the selected particles (by uid)
         with _lock:                                  # (several GPU workers: read once)
             sk = (os.path.abspath(project.root), p["select"])
@@ -2242,12 +2961,23 @@ def process_movie_extract(project: Project, job: Job, movie_id: int, io: ThreadP
                 sel = _sel_cache[sk] = project.selected_uids(p["select"])
         uid = particle_uids(project.movie(movie_id)["fingerprint"], z["xy_a"])
         k &= np.isin(uid, sel)
-    k = _extract_unique(project, job, pick_job_, z["xy_a"], z.get("score"), k, z.get("filament_id"))
+    if k.any():
+        img, apix, ctf = load()
+        k &= on_micrograph(z["xy_a"], apix, img.shape)    # a centre off the micrograph (ImportPicks outside "keep"):
+                                                         # not cut - its window index would leave the micrograph
+    else:                                            # none of its picks selected: an empty chunk, not read
+        img, apix, ctf = None, 0.0, _mic_ctf(project, mc, movie_id)
+    k = _extract_unique(project, job, pick_job_, z["xy_a"], z.get("score"), k, z.get("filament_id"),
+                        first=z.get("manual"))
     ice, jcols = _junk(project, job, movie_id, img, apix, z["xy_a"][k])
     rf = _refocus_ctf(project, job, p, movie_id, z["xy_a"][k], fit=ctf)        # (select: the Select job's particles' own CTF)
-    imgs = pk.extract(img, apix, z["xy_a"][k], p["box"], out_apix=out_apix if out_apix > apix * 1.001 else None,
-                      dark=resolve_dark(p["dark"], picks_dark(project, pick_job_)) if not isinstance(p["dark"], bool) else p["dark"],
-                      diameter_a=pick_job_.params["diameter_a"], ice=ice, refocus=_refocus_arg(project, job, p, rf))
+    if k.any():
+        imgs = pk.extract(img, apix, z["xy_a"][k], p["box"], out_apix=out_apix if out_apix > apix * 1.001 else None,
+                          dark=resolve_dark(p["dark"], picks_dark(project, pick_job_)) if not isinstance(p["dark"], bool) else p["dark"],
+                          diameter_a=pick_job_.params["diameter_a"], ice=ice, refocus=_refocus_arg(project, job, p, rf),
+                          src_box=extract_window(p, apix))
+    else:
+        imgs = np.zeros((0, p["box"], p["box"]), np.float32)
     cols = dict(score=z["score"][k], local_std=z["local_std"][k],
                 **_local_ctf(project, mc, movie_id, z["xy_a"][k], ctf),
                 **_phase_columns(project, mc, movie_id, int(k.sum()), ctf), **jcols)
@@ -2260,7 +2990,8 @@ def process_movie_extract(project: Project, job: Job, movie_id: int, io: ThreadP
         cols.update({c: z[c][k] for c in FILAMENT_COLUMNS if c in z})
         # normalised on the background beside the tube: the box's edge ring holds the filament where it leaves the box
         w = float(pick_job_.params.get("filament_width_a") or pick_job_.params["diameter_a"])
-        imgs = _normalize_segments(job, imgs, z["psi_prior_deg"][k], w / out_apix)
+        if k.any():
+            imgs = _normalize_segments(job, imgs, z["psi_prior_deg"][k], w / out_apix)
     _io(io, project.add_particles, job, movie_id, z["xy_a"][k], imgs, out_apix, columns=cols, dtype=p["dtype"])
     return dict(particles=int(k.sum()))
 

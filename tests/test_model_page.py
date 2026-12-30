@@ -34,7 +34,7 @@ def test_page_has_its_parts():
         assert part in js, part
     for key in ("']': () => step(1)", "'[': () => step(-1)", "n: () => walk(1)", "p: () => walk(-1)", "Escape"):
         assert key in js, key
-    assert "modelreport_api" in open(os.path.join(REPO, "celeris", "webapp.py"), encoding="utf-8").read()
+    assert "modelreport_api" in open(os.path.join(REPO, "celeris", "webapp_routes.py"), encoding="utf-8").read()
     from celeris.modelreport_api import router
     assert any("/api/project/modelinput" in getattr(r, "path", "") for r in router(lambda: None).routes)
 

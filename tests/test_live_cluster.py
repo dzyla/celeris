@@ -52,7 +52,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(cluster, "PUBLISH_S", 0.5)
     monkeypatch.setattr(cluster, "SETTLE_S", 0.0)
     monkeypatch.setattr(cluster, "INBOX_S", 0.2)
-    monkeypatch.setattr(L, "CLUSTER_RAN_S", 1.0)
+    monkeypatch.setattr(L.movies, "CLUSTER_RAN_S", 1.0)
     cluster._asked.clear()
     cluster._seen.clear()
     L._sizes.clear()
@@ -187,6 +187,10 @@ def _pass(p):
     cluster.poll(p, log=lg)
 
 
+HANG_S = 900.0     # a wait on the work itself (movies, rounds): it only catches a hang - CI's runner with eight test
+                   # workers on its CPUs took longer than 60 s, then longer than 240 s, for one refinement round
+
+
 def _until(p, cond, timeout=60.0, what="", each=None):
     t0 = time.time()
     while time.time() - t0 < timeout:
@@ -229,18 +233,18 @@ def test_a_live_session_on_a_lane_is_one_submission_per_stage(tmp_path, monkeypa
     movie processed; 2D and refinement rounds while movies arrive; pause stops the motion stage's job taking new movies
     there and ▶ catches it up; the collection over ends every job and nothing more is submitted."""
     p, imp, folder, rng, (mc, pk, ex) = _session(tmp_path)
-    _until(p, lambda: _done(p, ex) == 3, what="the first movies on the node")
+    _until(p, lambda: _done(p, ex) == 3, timeout=HANG_S, what="the first movies on the node")
     assert _submissions(tmp_path) == 1                               # the movie chain, one script
     assert all(p.job(j.id).status == "running" for j in (mc, pk, ex))
     sels = []
     for i in range(37):                                              # the rest of the collection, one at a time
         _movie(p, imp, folder, rng)
-        _until(p, lambda: _done(p, ex) == len(p.movies()), what=f"movie {len(p.movies())}")
+        _until(p, lambda: _done(p, ex) == len(p.movies()), timeout=HANG_S, what=f"movie {len(p.movies())}")
         if i in (5, 20):
             sels.append(_selection(p, ex, f"sel{i}"))
             _until(p, lambda: (p.summary_of(p.job(L.load(p)["stages"]["refine"]["job"] or 0)).get("live") or {})
                    .get("rounds", 0) == len(sels) if L.load(p)["stages"]["refine"].get("job") else False,
-                   what=f"refinement round {len(sels)}")
+                   timeout=HANG_S, what=f"refinement round {len(sels)}")
         if i == 25:                                                  # pause: the node's job takes no new movies
             L.set_stage(p, "motion", state="paused")
             n = _done(p, mc)
@@ -263,11 +267,11 @@ def test_a_live_session_on_a_lane_is_one_submission_per_stage(tmp_path, monkeypa
     rows = {r["stage"]: r for r in L.status(p)["stages"]}
     assert "one cluster job on fake" in rows["motion"]["cluster"]["text"], rows["motion"]
     assert rows["class2d"]["cluster"]["merged"] >= 1                 # the node has merged inboxes
-    monkeypatch.setattr(L, "_collection_over", lambda t: True)       # the collection is over: every job ends
-    _until(p, lambda: all(p.job(j.id).status == "finished" for j in (mc, pk, ex, c2)), timeout=90,
+    monkeypatch.setattr(L.select, "_collection_over", lambda t: True)       # the collection is over: every job ends
+    _until(p, lambda: all(p.job(j.id).status == "finished" for j in (mc, pk, ex, c2)), timeout=HANG_S,
            what="the movie chain and 2D to end")
     sels.append(_selection(p, ex, "last"))
-    _until(p, lambda: p.job(rf.id).status == "finished", timeout=60, what="the refinement to end")
+    _until(p, lambda: p.job(rf.id).status == "finished", timeout=HANG_S, what="the refinement to end")
     assert all(p.done(p.job(j.id), int(m)) for j in (mc, pk, ex) for m in p.movies()["id"])   # every movie, every job
     assert _submissions(tmp_path) == 3, _records(tmp_path)
     assert (p.summary_of(p.job(rf.id)).get("live") or {}).get("rounds") == 3
@@ -280,17 +284,24 @@ def test_a_node_lost_costs_one_submission(tmp_path, monkeypatch):
     new submission, the movies they had kept, the movies after it done in the same jobs."""
     p, imp, folder, rng, (mc, pk, ex) = _session(tmp_path, refine=False)
     L.set_stage(p, "class2d", state="stopped")
-    monkeypatch.setenv("FAKE_SCHED_KILL", "NODE_FAIL:6")         # (the first submission only: unset once it is made -
-    _until(p, lambda: _submissions(tmp_path) >= 1, what="the first submission")       # a loaded machine took more than
-    monkeypatch.delenv("FAKE_SCHED_KILL")                         # the node's 6 s for the movies below, and the session's
-    _until(p, lambda: _done(p, ex) == 3, what="the first movies")  # new submission was killed too)
+    # the first submission's node fails once the test says so (a file), not after a fixed time: with "NODE_FAIL:6" a
+    # loaded machine (a cluster CPU shard at 2.5x its usual time) had not done the first movies within the 6 s, the
+    # node failed before them and the session's second submission ran out of the 60 s for them
+    fuse = tmp_path / "node_fails"
+    monkeypatch.setenv("FAKE_SCHED_KILL", f"NODE_FAIL:@{fuse}")  # (the first submission only: unset once it is made)
+    _until(p, lambda: _submissions(tmp_path) >= 1, what="the first submission")
+    monkeypatch.delenv("FAKE_SCHED_KILL")
+    _until(p, lambda: _done(p, ex) == 3, what="the first movies")
     for _ in range(3):
         _movie(p, imp, folder, rng)
         _until(p, lambda: _done(p, ex) == len(p.movies()), what="the next movie")
+    fuse.touch()                                                  # the node fails now
     _until(p, lambda: p.job(mc.id).status == "failed" or _submissions(tmp_path) > 1, timeout=60,
            what="the node to be killed")
     _until(p, lambda: _submissions(tmp_path) == 2 and p.job(mc.id).status == "running", timeout=60,
            what="the same jobs submitted again")
+    _until(p, lambda: _records(tmp_path)[0]["state"] == "NODE_FAIL", timeout=30,   # the node's loss, nothing else
+           what="the first submission ended by its node")      # (the fake scheduler writes it once its kill is done)
     for _ in range(3):
         _movie(p, imp, folder, rng)
         _until(p, lambda: _done(p, ex) == len(p.movies()), what="movies after the restart")
@@ -423,7 +434,10 @@ def test_a_node_lost_while_its_runner_starts_is_submitted_again(tmp_path, monkey
     monkeypatch.setenv("FAKE_SCHED_KILL", "NODE_FAIL:0.5")
     _until(p, lambda: _submissions(tmp_path) >= 1, what="the first submission")
     monkeypatch.delenv("FAKE_SCHED_KILL")
-    _until(p, lambda: _done(p, ex) == 3, what="the movies, after one new submission")
+    # one wait for the kill, the status query (every 5 s), the new submission, its runner's start (a Python importing
+    # celeris) and three movies: the whole test took 69 - 82 s in three gate runs, this wait at most 60 s of it, and
+    # the wait ran out on a loaded node; the count below says whether more than one new submission came
+    _until(p, lambda: _done(p, ex) == 3, timeout=180, what="the movies, after one new submission")
     assert _submissions(tmp_path) == 2, _records(tmp_path)
     assert _records(tmp_path)[0]["state"] == "NODE_FAIL"
 
@@ -651,11 +665,11 @@ def test_cluster_stream_keeps_first_round_and_a_new_one_replaces_it(login_node, 
     from celeris import api
     p, ex = login_node
     L.set_stage(p, "class2d", state="running", options=dict(min_first=100, first_after_s=180))
-    monkeypatch.setattr(L, "_quiet_s", lambda *args: 200)
+    monkeypatch.setattr(L.movies, "_quiet_s", lambda *args: 200)
     a = api.Project.from_store(p)
     c = a.queue("Class2D", particles=ex.id, stream=True, lane="hpc-gpu")
     assert p.job(c.id).params["live_min"] == 120
-    monkeypatch.setattr(L, "_quiet_s", lambda *args: 0)
+    monkeypatch.setattr(L.movies, "_quiet_s", lambda *args: 0)
     L._t_class2d(L._Tick(p, None))
     assert p.job(c.id).params["live_min"] == 120
     c2 = a.queue("Class2D", particles=ex.id, stream=True, lane="hpc-gpu")       # (⚙ on the 2D card: a new stream)
@@ -690,7 +704,7 @@ def _dash_postback(answer):
     import subprocess
     from pathlib import Path
     from test_live_previews import _node  # noqa: F401 - (skips without node)
-    js = Path(L.__file__).with_name("web").joinpath("dash.js").read_text(encoding="utf-8")
+    js = Path(L.__file__).parent.with_name("web").joinpath("dash.js").read_text(encoding="utf-8")
     snippet = js[js.index("if (liveReturn) {", js.index("if (!edit && window.CelerisDrafts) CelerisDrafts.done()")):]
     snippet = snippet[:snippet.index("await load(); return livePage(lr);")]
     src = """let liveReturn = "class2d", stage, sent = null;
@@ -760,10 +774,11 @@ def test_no_gpu_here_is_said_only_with_cluster_lanes(login_node, tmp_path, monke
     hdr = {"X-Celeris-Project": p.root}
     assert http.get("/api/project/machine", headers=hdr).json().get("no_gpu")
     assert http.get("/api/project/queue", headers=hdr).json().get("no_gpu")
-    web = Path(L.__file__).with_name("web")
+    web = Path(L.__file__).parent.with_name("web")
     pick = (web / "gpupick.js").read_text().replace("window.CelerisGpuPick = {html,", "window.CelerisGpuPick = {render, html,")
     live = (web / "live.js").read_text()
-    header = live[live.index("liveHtml($('#lgpu')"):live.index("if ($('#lyield'))")]
+    start = live.index("liveHtml($('#lgpu')")
+    header = live[start:live.index("const qbox = ", start)]            # (the GPU header's liveHtml call alone)
     out = subprocess.run([_node_bin(), "-"], text=True, capture_output=True, check=True, input="const window = {};\n" + pick + """
 for (const m of [{kind:'cpu', gpus:[], no_gpu:true}, {kind:'cpu', gpus:[]}]) {
   const box = {dataset: {multi:'1'}};
@@ -798,7 +813,7 @@ def test_without_user_lanes_live_forms_are_as_before(tmp_path, monkeypatch):
                                                        settings=dict(stream=True)))
     assert r.status_code == 200 and "live_extract" not in r.json()
     assert "no_gpu" not in http.get("/api/project/queue", headers={"X-Celeris-Project": p.root}).json()
-    web = Path(L.__file__).with_name("web")
+    web = Path(L.__file__).parent.with_name("web")
     out = subprocess.run([_node_bin(), "-"], text=True, capture_output=True, check=True, input=(web / "live.js").read_text() + """
 let liveReturn, liveTemplate;
 console.log(JSON.stringify(liveTemplateRequest('class2d', {stream: true, n_classes: 9}, {name: 'x'})));""").stdout
@@ -898,7 +913,11 @@ def test_live_gear_on_the_running_2d_job_replaces_it(gpu_host, tmp_path, monkeyp
     assert o.params.get("live_replaced") and o.status == "cancelled"     # (stopped as the session's own replacement)
     if lane == "local":
         for _ in range(100):                              # (SIGTERM to its process group)
-            if not os.path.exists(f"/proc/{pid}") or open(f"/proc/{pid}/stat").read().split()[2] == "Z":
+            try:
+                with open(f"/proc/{pid}/stat") as f:
+                    if f.read().rsplit(")", 1)[1].split()[0] == "Z":
+                        break
+            except (FileNotFoundError, ProcessLookupError):   # gone, also reaped between open and read (ESRCH)
                 break
             time.sleep(0.05)
         else:
@@ -920,7 +939,7 @@ def test_2d_gear_before_the_extraction_runs_saves_the_template(gpu_host):
     L.set_stage(p, "class2d", state="running", options=dict(min_particles=10, lane="hpc-gpu"))
     row = _form_row(p, "class2d")
     assert "particles" not in row["form"] and row["form"]["stream"] is True
-    src = (Path(L.__file__).with_name("web") / "live.js").read_text(encoding="utf-8") + """
+    src = (Path(L.__file__).parent.with_name("web") / "live.js").read_text(encoding="utf-8") + """
 let liveReturn, liveTemplate, shown;
 function jobForm(type, params, edit) { shown = {type, params, edit}; }
 const s = %s, btn = {dataset: {cfg: 'class2d'}};
@@ -983,14 +1002,14 @@ def test_class2d_edit_form_draws_no_takeover_note():
     import subprocess
     from pathlib import Path
     from test_live_previews import _node  # noqa: F401 - (skips without node)
-    dash = (Path(L.__file__).with_name("web") / "dash.js").read_text(encoding="utf-8")
-    cond = next(ln for ln in dash.splitlines() if "fwslot" in ln and "FOLLOWS[type]" in ln)
+    dash = (Path(L.__file__).parent.with_name("web") / "dash.js").read_text(encoding="utf-8")
+    cond = next(ln for ln in dash.splitlines() if "fwslot" in ln and "followsOf(type)" in ln)
     cond = cond[cond.index("${") + 2:cond.index(" ? '<div id=\"fwslot\"")]
     ff = dash[dash.index("function followForm("):dash.index("const followValue =")]
     out = []
     for edit in ("null", "'009_class2d'"):
         src = ff + """
-const FOLLOWS = {}, LANES = {lanes: [{name: 'hpc-gpu', scope: 'user'}]}, esc = String;
+const followsOf = t => null, LANES = {lanes: [{name: 'hpc-gpu', scope: 'user'}]}, esc = String;   // (Class2D follows by stream)
 const jobs = [{id: 4, type: 'Extract', live_stage: true, status: 'running'}];
 const el = {fwslot: {innerHTML: ''}, in_particles: {value: '4', addEventListener() {}},
             f_stream: {checked: true, addEventListener() {}}};
@@ -1012,9 +1031,9 @@ def test_replaced_2d_job_is_stopped_by_the_tick_when_its_stop_never_ran(gpu_host
     p, ex = gpu_host
     old = _running_2d(p, ex, "hpc-gpu")
     real = L._retire
-    monkeypatch.setattr(L, "_retire", lambda *a, **kw: None)           # (the process ended before the stop)
+    monkeypatch.setattr(L.replace, "_retire", lambda *a, **kw: None)           # (the process ended before the stop)
     new = api.Project.from_store(p).queue("Class2D", particles=ex.id, stream=True, n_classes=9, lane="hpc-gpu")
-    monkeypatch.setattr(L, "_retire", real)
+    monkeypatch.setattr(L.replace, "_retire", real)
     L._retiring.clear()                                                # (the dashboard started again)
     assert p.job(old.id).params.get("live_replaced") and p.job(old.id).status == "running"
     assert sorted(_2d_at_work(p, ex)) == sorted([old.name, new.name])
@@ -1075,7 +1094,7 @@ def test_failed_cluster_cancel_is_said_and_retried(gpu_host, monkeypatch):
     t = L._Tick(p, None)                                    # (too soon: the sweep waits RETIRE_RETRY_S)
     L._t_class2d(t)
     assert p.job(old.id).status == "running"
-    monkeypatch.setattr(L, "RETIRE_RETRY_S", 0.0)
+    monkeypatch.setattr(L.replace, "RETIRE_RETRY_S", 0.0)
     L._t_class2d(L._Tick(p, None))                          # (fails again, same reason: not said twice)
     assert sum(old.name in e["text"] for e in L.load(p)["events"]) == 1
     monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: "")
@@ -1158,8 +1177,8 @@ def _stop_warned(p, j):
 
 
 def _at_once(monkeypatch):
-    monkeypatch.setattr(L, "RETIRE_RETRY_S", 0.0)
-    monkeypatch.setattr(L, "RETIRE_BUSY_S", 0.0)
+    monkeypatch.setattr(L.replace, "RETIRE_RETRY_S", 0.0)
+    monkeypatch.setattr(L.replace, "RETIRE_BUSY_S", 0.0)
 
 
 def test_a_job_replaced_again_after_the_ticks_read_stays_listed(gpu_host, monkeypatch):
@@ -1259,7 +1278,7 @@ def test_an_error_of_the_sweep_does_not_fail_the_2d_step(gpu_host, monkeypatch):
 
     def boom(t):
         raise OSError("disk full")
-    monkeypatch.setattr(L, "_sweep_replaced", boom)
+    monkeypatch.setattr(L.replace, "_sweep_replaced", boom)
     L.set_stage(p, "class2d", state="running", options=dict(min_particles=10, lane="hpc-gpu"))
     for _ in range(2):
         _tick_2d(p)

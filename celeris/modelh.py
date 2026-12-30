@@ -58,6 +58,7 @@ import math
 
 import numpy as np
 
+from . import pathmap
 from .modelrecheck import checkpoint as _checkpoint
 
 # --------------------------------------------------------------------------------------------- Probe's atom table
@@ -1308,7 +1309,12 @@ _CCD_CACHE: dict = {}
 
 def _ccd_entry(path: str, name: str) -> dict | None:
     """A CCD entry's atoms (name -> element, ideal xyz), bonds (name pairs, order), leaving atoms."""
-    key = (path, name)
+    import os
+    try:
+        st = os.stat(path)
+        key = (path, name, st.st_mtime_ns, st.st_size)       # (a file written again is read again)
+    except OSError:
+        key = (path, name)
     if key in _CCD_CACHE:
         return _CCD_CACHE[key]
     from .ligandreport import _cif_categories
@@ -1800,6 +1806,162 @@ def pdb_precision(m):
     return replace(m, xyz=r.reshape(x.shape))
 
 
+H_CACHE_KEEP = 48                       # models' placements kept (each ~1-3 MB)
+H_CACHE_FORMAT = 1
+
+
+def _ccd_names(m) -> list:
+    """The residue names add_hydrogens may look up in the CCD (its rule, a superset: outside Reduce's standard set or
+    not in the library, not water, in Reduce's het dictionary, some residue of the name with more than one heavy atom
+    and not a lone ion) - asked once each here, so the placement can be keyed by the entries' bytes."""
+    from . import restraints as rs
+    rn = np.char.strip(np.asarray(m.resname).astype(str))
+    if not len(rn):
+        return []
+    heavy = ~np.isin(np.char.strip(np.asarray(m.element).astype(str)).astype(str), ("H", "D"))
+    ri = _res_index(m)
+    lib = rs.library()["monomers"]
+    het = reduce_het_codes()
+    out = set()
+    for name in set(rn.tolist()):
+        if name in WATER or name in _PROBE_IONS or name not in het or (name in lib and name in REDUCE_STD):
+            continue
+        sel = (rn == name) & heavy
+        if sel.any() and np.bincount(ri[sel]).max() > 1:
+            out.add(name)
+    return sorted(out)
+
+
+def _h_key(m, ccd_paths: dict) -> str:
+    """What add_hydrogens(m, ccd, index=True) depends on, hashed: every field of the model, the CCD entries it may use
+    (their bytes), the restraint library (its files, the user's registered monomers: restraints.user_key), Reduce's het
+    dictionary and the source of the code that places hydrogens (this module, restraints, modelval's Model and
+    helpers, ligandreport's CIF reader). The other measuring modules are not in it: their updates keep a placement."""
+    import dataclasses
+    import hashlib
+    import json
+    import os
+    from . import restraints as rs
+    h = hashlib.blake2b(digest_size=20)
+    h.update(f"format{H_CACHE_FORMAT}".encode())
+    here = os.path.dirname(os.path.abspath(__file__))
+    for f in ("modelh.py", "restraints.py", "modelval.py", "ligandreport.py"):
+        with open(os.path.join(here, f), "rb") as fh:
+            h.update(fh.read())
+    for f in ("monomers.json.gz", "SOURCES.json", "reduce_het_codes.txt.gz"):
+        p = os.path.join(rs._DATA, f)
+        if os.path.isfile(p):
+            with open(p, "rb") as fh:
+                h.update(hashlib.blake2b(fh.read(), digest_size=16).digest())
+        else:
+            h.update(f"no {f}".encode())
+    h.update(rs.user_key().encode())
+    for name in sorted(ccd_paths):
+        h.update(f"ccd {name}:".encode())
+        path = ccd_paths[name]
+        if path:
+            with open(path, "rb") as fh:
+                h.update(fh.read())
+    for fd in dataclasses.fields(m):
+        v = getattr(m, fd.name)
+        h.update(fd.name.encode())
+        if isinstance(v, np.ndarray):
+            if v.dtype == object:
+                raise TypeError(f"{fd.name}: object array")
+            h.update(str((v.dtype.str, v.shape)).encode())
+            h.update(np.ascontiguousarray(v).tobytes())
+        else:
+            h.update(json.dumps(v, sort_keys=True).encode())        # (ss, links: plain lists; anything else refuses)
+    return h.hexdigest()
+
+
+def _h_write(fn: str, mh, src) -> None:
+    """The placement as arrays (.npz, no pickle) and its list fields as JSON; a temporary file per writer, replaced."""
+    import dataclasses
+    import json
+    import os
+    import uuid
+    arrays, lists = {"_src": np.asarray(src)}, {}
+    for fd in dataclasses.fields(mh):
+        v = getattr(mh, fd.name)
+        if isinstance(v, np.ndarray):
+            if v.dtype == object:
+                return
+            arrays[fd.name] = v
+        else:
+            lists[fd.name] = v
+    arrays["_lists"] = np.asarray(json.dumps(lists))
+    tmp = f"{fn}.{os.getpid()}.{uuid.uuid4().hex}.tmp"
+    try:
+        with open(tmp, "wb") as fh:
+            np.savez(fh, **arrays)
+        pathmap.replace(tmp, fn)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def _h_read(fn: str, m):
+    """(model with hydrogens, source index) from _h_write's file, checked (fields, lengths, index range), or None."""
+    import dataclasses
+    import json
+    from . import modelval as mv
+    with np.load(fn, allow_pickle=False) as z:
+        src = np.asarray(z["_src"])
+        lists = json.loads(str(z["_lists"]))
+        kw = {}
+        for fd in dataclasses.fields(mv.Model):
+            if fd.name in z.files:
+                kw[fd.name] = np.asarray(z[fd.name])
+            elif fd.name in lists:
+                v = lists[fd.name]
+                if fd.name == "ss" and v is not None:
+                    v = [tuple(p) for p in v]
+                kw[fd.name] = v
+    mh = mv.Model(**kw)
+    n = len(np.asarray(mh.xyz))
+    if src.ndim != 1 or len(src) != n or src.dtype.kind not in "iu" or (n and (src.min() < 0 or src.max() >= len(m.xyz))):
+        return None
+    return mh, src
+
+
+def placed_cached(m, ccd=None):
+    """add_hydrogens(m, ccd=ccd, index=True), kept on disk (the user's Celeris folder, cache/hydrogens) by _h_key: the
+    placement is ~85 % of a model's first opening in the editor (6-11 s for 11-17k atoms) and was made again after
+    every update of any measuring module (the editor's numbers key holds them all). ccd (a function name -> path, or a
+    dict) is asked once per name here and the same answers are used for the placement."""
+    import os
+    paths = {}
+    if ccd is not None:
+        ask = ccd.get if isinstance(ccd, dict) else ccd
+        paths = {name: ask(name) for name in _ccd_names(m)}
+        fixed = dict(paths)
+        ccd = lambda name: fixed[name] if name in fixed else ask(name)      # noqa: E731
+    try:
+        from .userprojects import config_dir
+        d = os.path.join(config_dir(), "cache", "hydrogens")
+        fn = os.path.join(d, _h_key(m, paths) + ".npz")
+    except (OSError, TypeError, ValueError):     # (a field that is not plain data, a CCD file unreadable): placed as before
+        return add_hydrogens(m, ccd=ccd, index=True)
+    try:
+        got = _h_read(fn, m)
+        if got is not None:
+            os.utime(fn)
+            return got
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    got = add_hydrogens(m, ccd=ccd, index=True)
+    try:
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        _h_write(fn, *got)
+        kept = sorted((os.path.join(d, f) for f in os.listdir(d) if f.endswith(".npz")), key=os.path.getmtime)
+        for old in kept[:-H_CACHE_KEEP]:
+            os.remove(old)
+    except OSError:
+        pass
+    return got
+
+
 def for_report(m, ccd=None, log=print, top: int = 200) -> dict:
     """MolProbity's all-atom contacts of a model (one conformer, no hydrogens needed): hydrogens placed, clashes counted.
     Returns summary (clashscore, clashscore_clashes, clashscore_atoms, hydrogens_placed, hydrogens_missing: residues
@@ -1808,7 +1970,7 @@ def for_report(m, ccd=None, log=print, top: int = 200) -> dict:
     dict on it) and source (per atom of that model the atom of m it is, a hydrogen its parent's)."""
     import time
     t0 = time.perf_counter()
-    mh, src = add_hydrogens(pdb_precision(m), ccd=ccd, index=True)
+    mh, src = placed_cached(pdb_precision(m), ccd)
     mh = pdb_precision(mh)                  # (Reduce writes its hydrogens at that precision too)
     c = contacts(mh)
     keys = np.char.add(np.char.add(np.char.add(np.char.strip(np.asarray(mh.chain).astype(str)), ":"),

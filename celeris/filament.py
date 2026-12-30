@@ -338,7 +338,7 @@ def _trace(S: np.ndarray, angles: np.ndarray, seed, t_low: float, width_px: floa
            why: list | None = None, straight_tol: float = 0.0, bend_per_width: float | None = None) -> list:
     """Points (x, y) px followed from a seed (at angle a0, default its best) in both directions (see the module
     docstring). why: gets each half's stop reason and place ('edge', 'traced' - ran into a trace at a similar
-    angle -, 'low'). bend_per_width: the most the direction may change over one width (deg; the steps' own limit,
+    angle -, 'low', 'loop' - back on its own path). bend_per_width: the most the direction may change over one width (deg; the steps' own limit,
     max_bend_deg per step, is quantised by the stack's angles)."""
     na, h, w = S.shape
     kw = max(1, int(round(width_px / step_px)))
@@ -350,8 +350,17 @@ def _trace(S: np.ndarray, angles: np.ndarray, seed, t_low: float, width_px: floa
     # across: up to ACROSS x width each way per step (a filament a width away is not reached in one step)
     offs = np.linspace(-ACROSS * width_px, ACROSS * width_px, 9)
     halves = []
+    # a closed curve (a ring, a vesicle rim scored as a filament) has no edge, no earlier trace (this trace is stamped
+    # only when it ends) and no gap: the loop never ended. A trace stops when it comes back onto its own path - a
+    # cell of half a width it was in more than 4 widths of steps ago (the other half: once past the seed's first 2
+    # widths), in a similar direction ('loop') - and after max_steps whatever it meets (a spiral inside a ring of 3
+    # widths never returns onto itself)
+    own, n_own = {}, 0
+    cell = max(1.0, SAME_FRAC * width_px)
+    max_steps = int(4 * (h + w) / max(step_px, 1e-6)) + 1
     for sgn in (1.0, -1.0):
         p = np.array([x0, y0], np.float64)
+        n_half = 0
         th = math.radians(a0) + (0 if sgn > 0 else math.pi)
         pts, gap, low_run, hist = [], 0.0, [], [th]
         while True:
@@ -404,6 +413,21 @@ def _trace(S: np.ndarray, angles: np.ndarray, seed, t_low: float, width_px: floa
                     th = ref + math.copysign(lim, dth)
             hist.append(th)
             p = bp
+            n_own += 1
+            n_half += 1
+            ck = (int(p[0] // cell), int(p[1] // cell))
+            was = own.get(ck)
+            if was is None:
+                own[ck] = (n_own, math.degrees(th), sgn)
+            elif abs(((math.degrees(th) - was[1]) + 90) % 180 - 90) < SAME_DEG and \
+                    (n_own - was[0] > 4 * kw if was[2] == sgn else was[0] > 2 * kw):
+                if why is not None:
+                    why.append(("loop", p.copy()))
+                break
+            if n_half > max_steps:
+                if why is not None:
+                    why.append(("loop", p.copy()))
+                break
             if best < t_low:
                 gap += step_px
                 low_run.append(p.copy())
@@ -594,11 +618,13 @@ def seeds_3d(S: np.ndarray, width_px: float, t_seed: float, bounds) -> np.ndarra
     (the neighbouring angles, wrapping at 180 deg) scoring >= t_seed, inside bounds, strongest first: (n, 3) rows
     (angle index, y, x). Two filaments crossing at one pixel are two maxima at different angles; one filament gives
     maxima a width apart along it."""
-    St = torch.as_tensor(S, dtype=torch.float32)
+    St = np.asarray(S, np.float32)
     k = 2 * max(1, int(round(0.5 * width_px))) + 1
-    A = torch.maximum(torch.maximum(St, St.roll(1, 0)), St.roll(-1, 0))        # the neighbouring angles (wrapping)
-    pooled = torch.nn.functional.max_pool2d(A[:, None], k, 1, k // 2)[:, 0]     # (max_pool3d: 10 x slower on a CPU)
-    peak = ((St == pooled) & (St >= t_seed)).numpy()
+    A = np.maximum(np.maximum(St, np.roll(St, 1, 0)), np.roll(St, -1, 0))      # the neighbouring angles (wrapping)
+    # the window's maximum by scipy's separable filter, -inf outside the image as max_pool2d pads: the same seeds
+    # (torch's max_pool2d on the host took 2.2 of FilamentNet's 3.4 s per micrograph at k 17, max_pool3d 10 x that)
+    pooled = ndimage.maximum_filter(A, size=(1, k, k), mode="constant", cval=-np.inf)
+    peak = (St == pooled) & (St >= t_seed)
     aa, yy, xx = np.nonzero(peak)
     x0, x1, y0, y1 = bounds
     ok = (xx >= x0) & (xx <= x1) & (yy >= y0) & (yy <= y1)
@@ -1081,7 +1107,7 @@ def select(c: FilamentCandidates, threshold: float | None = None, max_std: float
     ok = np.abs(c.local_mean) <= max_mean
     th = c.default_threshold if threshold is None else threshold
     if th is not None and np.isfinite(th):
-        ok &= c.score >= th
+        ok &= np.asarray(c.score, np.float32).astype(np.float64) >= float(th)   # (float64: as keep_for re-flags)
     if max_edge is not None and c.edge is not None:
         ok &= c.edge <= max_edge
     if max_std is not None:
@@ -1316,7 +1342,13 @@ def split_groups(parts, rows=None, box_a: float = 0.0) -> tuple[np.ndarray, dict
     Returns (keys, dict(touching, collinear) - pairs joined, collinear_assessed - True when collinear pieces could be
     looked for: the columns, a box length and at least 3 track steps to scale the coordinates)."""
     import pandas as pd
-    rows = slice(None) if rows is None else np.asarray(rows, np.int64)
+    if rows is not None:
+        rows = np.asarray(rows, np.int64)
+        u, inv = np.unique(rows, return_inverse=True)
+        if len(u) < len(rows):      # an image in several rows (symmetry copies): the groups of the distinct images -
+            k, info = split_groups(parts, u, box_a)     # a copy at distance 0 is no segment step
+            return k[inv.reshape(-1)], info
+    rows = slice(None) if rows is None else rows
 
     def col(c, typ, fill):
         return pd.to_numeric(parts[c], errors="coerce").fillna(fill).to_numpy(typ)[rows]

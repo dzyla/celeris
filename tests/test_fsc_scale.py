@@ -116,3 +116,28 @@ def test_frc_and_shell_correlation():
     for s in SCALES:
         _same(frc(a * s, b * s, 1.0)[1], f0, what=f"frc x{s:g}")
         _same(shell_correlation(a * s, b * s)[1], c0, what=f"shell_correlation x{s:g}")
+
+
+def test_weighted_correlation_scale():
+    """tmomit._wcc (the omit map's weighted correlation, float32 maps): the product of the two weighted sums of squares
+    overflowed float32 for maps of large values and the correlation read 0."""
+    from celeris.tmomit import _wcc
+    g = torch.Generator().manual_seed(2)
+    a = torch.randn(32, 32, 32, generator=g)
+    c = a + 0.5 * torch.randn(32, 32, 32, generator=g)
+    w = torch.rand(32, 32, 32, generator=g)
+    r = _wcc(a, c, w)
+    assert 0.8 < r < 0.95
+    for s in (1e-12, 1e12):
+        assert _wcc(a * s, c * s, w) == pytest.approx(r, abs=1e-5), s
+
+
+def test_no_root_of_a_product_of_sums():
+    """A correlation's denominator is sqrt(p1) sqrt(p2): no module takes the root of the product of two sums."""
+    import pathlib
+    import re
+    bad = re.compile(r"sqrt\([^#]*\.sum\([^()]*\) \* \([^#]*\.sum\(|sqrt\(\s*\w+\([^#*]*\.(sum|abs)\([^#]*\)\s*\*\s*\w+\(")
+    root = pathlib.Path(ab.__file__).parent
+    hits = [f"{p.name}:{i}" for p in sorted(root.glob("*.py")) for i, ln in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+            if bad.search(ln)]
+    assert not hits, hits

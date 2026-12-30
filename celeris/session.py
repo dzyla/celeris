@@ -37,7 +37,8 @@ from .sources import open_source
 
 def history_rows(history):
     """Compact per-iteration statistics (for the dashboard charts and the saved result)."""
-    keys = ("it", "res", "est_res", "changed", "maxprob", "enc", "time", "n")
+    keys = ("it", "res", "est_res", "changed", "maxprob", "enc", "time", "n", "box", "n_rot", "n_trans")   # (box ...:
+    #                                                                     the page's time left, dash.js twoDLeft)
     rare = ("rare_changed", "protected", "reseeded")       # a run with preserve_rare (its history has rare_changed)
     def num(v):
         return (round(float(v), 4) if np.isfinite(v) else None) if isinstance(v, float) else v
@@ -293,9 +294,8 @@ class Session:
                 raise ValueError(f"{rname} has no selected classes")
             classes = r.good
         elif classes is not None:          # 1-based class numbers
-            m = np.zeros(len(r.pops), bool)
-            m[np.asarray(classes, int) - 1] = True
-            classes = m
+            from .deep2d import class_numbers_mask
+            classes = class_numbers_mask(np.ravel(classes), len(r.pops), f"'{rname}'")
         prm = ab.AbinitioParams(**params)
         out = os.path.join(self.workdir, name)
         summ = ab.run(self.clf, r, out, prm, classes=classes, log=self.log, src=self.src)
@@ -308,15 +308,8 @@ class Session:
     def select(self, name, good):
         """Mark classes (1-based) as good; all others bad."""
         r = self.results[name]
-        K = len(r.images)
-        ks = [int(k) for k in good]
-        bad = [k for k in ks if not 1 <= k <= K]     # (0 and negative numbers indexed from the end: class 0 = class K)
-        if bad:
-            raise ValueError(f"'{name}' has classes 1 to {K}: no class {', '.join(str(k) for k in bad)} "
-                             "(class numbers start at 1)")
-        g = np.zeros(K, bool)
-        g[[k - 1 for k in ks]] = True
-        r.good = g
+        from .deep2d import class_numbers_mask
+        r.good = class_numbers_mask(good, len(r.images), f"'{name}'")
         self._gallery(r)
         self._save(r)
         return self.summary(name)
@@ -421,17 +414,26 @@ class Session:
         return r.gallery_path
 
     def export(self, name, outdir, min_p=0.5, sets=("good", "ambiguous", "bad"), fmt="auto"):
-        """Write particle sets (with alignments from run 0 of `name`) as .star and/or .cs."""
+        """Write particle sets (with alignments from run 0 of `name`) as .star and/or .cs. Particles no stable group
+        took (an ISAC result's label -1) have no class or alignment and are left out (counted: unassigned_not_written)."""
         from .cli import _write_cs_particles, write_relion_particles
         r = self.results[name]
         os.makedirs(outdir, exist_ok=True)
         pos = {p: i for i, p in enumerate(r.idx)}
-        written = {}
+        written, unassigned = {}, {}
         for k, idx in self.sets(name, min_p).items():
             if k not in sets or len(idx) == 0:
                 continue
             rows = np.array([pos[p] for p in idx])
-            st = dict(idx=idx, cls=np.maximum(r.labels[rows], 0), psi=r.psi[rows], offsets=r.offsets[rows],
+            # a particle no stable group took (ISAC label -1) has no class and no alignment: RELION and cryoSPARC files
+            # have no "no class" value (it was written as class 1 at a zero pose) - left out of the files, counted
+            no_cls = r.labels[rows] < 0
+            if no_cls.any():
+                unassigned[k] = int(no_cls.sum())
+                idx, rows = idx[~no_cls], rows[~no_cls]
+                if len(idx) == 0:
+                    continue
+            st = dict(idx=idx, cls=r.labels[rows], psi=r.psi[rows], offsets=r.offsets[rows],
                       maxprob=r.maxprob[rows], nsig=np.ones(len(rows), int), loglik=r.loglik[rows])
             fn = f"{name}_{k}"
             if fmt in ("auto", "star") and (self.src.kind != "cryosparc" or fmt == "star"):
@@ -440,5 +442,7 @@ class Session:
                 _write_cs_particles(outdir, self.clf, self.src, "full", st, fn)
             written[k] = int(len(idx))
         with open(os.path.join(outdir, f"{name}_export.json"), "w", encoding="utf-8") as fh:
-            json.dump(dict(result=name, min_p=min_p, written=written, input=self.path), fh, indent=1)
-        return dict(outdir=os.path.abspath(outdir), written=written)
+            json.dump(dict(result=name, min_p=min_p, written=written, input=self.path,
+                           **({"unassigned_not_written": unassigned} if unassigned else {})), fh, indent=1)
+        return dict(outdir=os.path.abspath(outdir), written=written,
+                    **({"unassigned_not_written": unassigned} if unassigned else {}))

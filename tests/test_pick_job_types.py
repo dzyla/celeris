@@ -51,6 +51,7 @@ ALLOW = {
     "tomo_class2d.py": "the diameter of a TomoPick job",
     "tomoview.py": "per-type page logic and the threshold of a TomoPick job",
     "jobinputs.py": "SUGGEST: the next steps after a job of this type",
+    "jobrules.py": "FOLLOW: the plain next steps after a job of this type (moved from jobinputs.py)",
     "jobinputs_core.py": "per-type keys: STATE_CHECKS (a TomoPick's tomograms input) and REFERENCE_SETTINGS (moved from "
                          "jobinputs.py)",
     "jobworkflows.py": "a workflow's TomoPick step",
@@ -138,3 +139,81 @@ def test_light_modules_stay_torch_free():
                            cwd=root, capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=root))
         assert r.returncode == 0, (mod, r.stderr[-300:])
         assert r.stdout.strip() == "False", mod
+
+
+def test_rethreshold_writes_its_own_series_lines(project):
+    """Another threshold on a blob TomoPick job's candidates: the new job's summary (series, picks_per_tomogram,
+    threshold) and its tilt series' pick_stats hold its own picks and threshold (they were the picked job's), and the
+    picked job's stay."""
+    P, _, j2 = project
+    reg = tomojobs.tomo_registry()
+    j = tomojobs.new_job(P, "TomoPick", dict(tomograms=j2.id), dict(mode="blob", diameter_a=60.0, ctf=False))
+    s0 = reg["TomoPick"].run(P, j, log=lambda *a, **k: None)
+    allp = tk.load_picks(P, j, keep_only=False)[0]
+    sc = np.sort(np.asarray(allp["score"], np.float64))
+    assert len(sc) >= 3
+    k = 1 if s0["picks"] != 1 else 2                               # another number of picks than the job kept
+    th_new = float(sc[-k])
+    old_row = dict(P.summary_of(P.job(j.id))["series"][0])
+    new = tk.rethreshold(P, j, th_new)
+    s1 = P.summary_of(new)
+    assert s1["picks"] == k != s0["picks"] and s1["rethreshold_of"] == j.id
+    row = s1["series"][0]
+    assert (row["name"], row["picks"], row["candidates"]) == ("TS_v", k, len(sc)), row
+    assert row["threshold"] == round(th_new, 4) != old_row["threshold"]
+    assert s1["picks_per_tomogram"] == {"TS_v": k} and s1["threshold"] == th_new
+    assert TiltSeriesSet.load(P, new).series[0]["pick_stats"] == row
+    assert P.summary_of(P.job(j.id))["series"][0] == old_row       # the picked job: as it was
+    assert TiltSeriesSet.load(P, P.job(j.id)).series[0]["pick_stats"]["picks"] == s0["picks"]
+    from celeris import tomoview
+    assert tomoview.picks(P, P.job(new.id).name, 0)["threshold"] == round(th_new, 4)
+
+
+def test_rethreshold_keeps_lines_held_only_by_the_summary():
+    """A picked job whose series lines are only in its summary (no pick_stats on the series): a series without
+    candidates keeps its line, with the line's other numbers."""
+    from types import SimpleNamespace
+    src = SimpleNamespace(series=[dict(name="a"), dict(name="b"), dict(name="c")])
+    cols = dict(x_a=np.zeros(4), score=np.array([0.1, 0.6, 0.7, 0.9]), keep=np.array([False, True, True, True]))
+    old = {"a": dict(name="a", candidates=4, null_candidates=7, seconds=2.5, picks=4, threshold=0.05),
+           "b": dict(name="b", candidates=0, null_candidates=5, seconds=1.2, picks=0, threshold=0.05)}
+    per = tk._rethreshold_rows(src, {0: cols}, 0.5, False, old)
+    assert [r["name"] for r in per] == ["a", "b"]                   # (c: neither a line nor candidates)
+    assert per[0] == dict(name="a", candidates=4, null_candidates=7, seconds=2.5, picks=3, threshold=0.5)
+    assert per[1] == dict(name="b", candidates=0, null_candidates=5, seconds=1.2, picks=0, threshold=0.5)
+    assert src.series[1]["pick_stats"] == per[1] and "pick_stats" not in src.series[2]
+
+
+def test_rethreshold_keeps_the_edge_margin_and_the_page_reads_the_series_record(project):
+    """Candidates stored past the edge margin (filament segments are: kept False) are not brought back by another
+    threshold; the picks page reads a series' threshold from its own record when the summary does not list it (the
+    summary holds the first 50 series)."""
+    from celeris import tomoview
+    P, _, j2 = project
+    reg = tomojobs.tomo_registry()
+    j = tomojobs.new_job(P, "TomoPick", dict(tomograms=j2.id), dict(mode="blob", diameter_a=60.0, ctf=False))
+    reg["TomoPick"].run(P, j, log=lambda *a, **k: None)
+    src = TiltSeriesSet.load(P, P.job(j.id))
+    cols = tk.load_picks(P, j, keep_only=False)[0]
+    margin = 250.0
+    inside = tk._inside(tk._extent(src.series[0]), margin)(np.c_[cols["x_a"], cols["y_a"], cols["z_a"]])
+    assert 0 < inside.sum() < len(inside)
+    low = float(np.min(cols["score"])) - 1.0
+    cols["keep"] = np.asarray(cols["keep"], bool) & inside
+    # a mode whose picker never put the margin into keep (a star import's particles near an edge): all kept
+    js = P.new_job("TomoPick", dict(mode="star", diameter_a=60.0, margin_a=margin), [P.job(j2.id)], "star")
+    tk.save_picks(P, js, src, {0: cols})
+    P.set_status(js, "finished", dict(P.summary_of(P.job(j.id))))
+    assert tk.load_picks(P, tk.rethreshold(P, js, low), keep_only=False)[0]["keep"].all()
+    # filament_net stores segments past the margin with keep False: they stay left out
+    jm = P.new_job("TomoPick", dict(mode="filament_net", diameter_a=60.0, margin_a=margin), [P.job(j2.id)], "net")
+    tk.save_picks(P, jm, src, {0: cols}, filaments=True)
+    P.set_status(jm, "finished", dict(P.summary_of(P.job(j.id))))
+    new = tk.rethreshold(P, jm, low)
+    got = tk.load_picks(P, new, keep_only=False)[0]
+    assert np.array_equal(np.asarray(got["keep"], bool), inside)             # every candidate inside, none past the margin
+    row = P.summary_of(new)["series"][0]
+    assert row["picks"] == int(inside.sum()) and row.get("above_threshold", len(inside)) == len(inside)
+    summ = dict(P.summary_of(new), series=[])                                # as for a series past the 50 listed
+    P.write_summary(P.job(new.id), summ)
+    assert tomoview.picks(P, P.job(new.id).name, 0)["threshold"] == round(low, 4)

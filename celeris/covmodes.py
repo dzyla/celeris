@@ -1195,13 +1195,16 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
 
 
 def marginal_loglik(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, res: dict, filter_res_a: float,
-                    highpass_a: float = 0.0, scale: bool = True) -> np.ndarray:
+                    highpass_a: float = 0.0, scale: bool = True, diagnostics: bool = False) -> np.ndarray | dict:
     """Per particle the marginal log-likelihood of its image under a solve's linear model (res: modes.solve's or
     solve's dict - mean, basis, sd, sigma2): x = a CTF P (mu + W z) + noise, z ~ N(0, I), W = sd u, noise per shell
     res["sigma2"], a fitted against the mean's projection in the whitened metric (as solve). In whitened units, with
     the residual rho orthogonal to the mean's projection and B = Q W projected the same way:
     log p = -1/2 (|rho|^2 - b^T (I + G)^-1 b + log det(I + G)) - sum_p log(pi sigma_p^2) (b = B^T rho, G = B^T B).
-    Held-out particles (not in the solve) compare two solvers' models fairly."""
+    Held-out particles (not in the solve) compare two solvers' models fairly. diagnostics (ModeMaps kernel maps,
+    covariance_reconstruction): return a dict instead - ll (n, K + 1) the log-likelihood of every prefix of the
+    modes (column 0: the mean alone, column K: all of them, from one Cholesky factor per image), z / z_var the
+    posterior means and variances of the coordinates."""
     from .abinitio import Volume
     dev, box_a = clf.dev, clf.box_a
     b = int(res["b"])
@@ -1228,6 +1231,10 @@ def marginal_loglik(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, re
     kxp, kyp = fxb.float() * 2, fyb.float() * 2
     const = -2.0 * float(torch.log(math.pi * s2).sum()) / 2      # each complex coefficient: two halves of pi sigma^2
     out = np.zeros(len(idx))
+    if diagnostics:
+        prefix = np.empty((len(idx), K + 1))
+        codes = np.empty((len(idx), K), np.float32)
+        variances = np.empty_like(codes)
     ph = TWO_PI / box_a
     eye = torch.eye(K, device=dev)
     with torch.no_grad():
@@ -1251,6 +1258,18 @@ def marginal_loglik(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, re
             Bt = Bt - (Bt @ cn[:, :, None]) * cn[:, None, :]
             Gm = eye + Bt @ Bt.transpose(1, 2)
             bv = Bt @ rho[:, :, None]
+            if diagnostics:
+                # Leading principal Cholesky blocks are the factors of the corresponding prefixes.
+                L = torch.linalg.cholesky(Gm)
+                q = torch.linalg.solve_triangular(L, bv, upper=False)
+                gains = .5 * q[..., 0].to(gpu.wide(dev)).square() - L.diagonal(dim1=1, dim2=2).to(gpu.wide(dev)).log()
+                prefix[i:i+m, 0] = (const - .5 * rho.square().sum(1)).cpu().numpy()
+                prefix[i:i+m, 1:] = prefix[i:i+m, :1] + gains.cumsum(1).cpu().numpy()
+                codes[i:i+m] = torch.cholesky_solve(bv, L)[..., 0].cpu().numpy()
+                variances[i:i+m] = torch.cholesky_inverse(L).diagonal(dim1=1, dim2=2).cpu().numpy()
+                continue
             quad = (rho * rho).sum(1) - (bv.transpose(1, 2) @ torch.linalg.solve(Gm, bv))[:, 0, 0]
             out[i:i + m] = (-0.5 * (quad + torch.logdet(Gm)) + const).cpu().numpy()
+    if diagnostics:
+        return dict(ll=prefix, z=codes, z_var=variances)
     return out

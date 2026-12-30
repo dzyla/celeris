@@ -49,6 +49,7 @@ def test_import_relion(tmp_path):
     ex = prj.job(ex)
     assert ex.type == "Extract" and ex.params["imported"] and ex.status == "finished"
     assert ex.params["box"] == 32 and abs(ex.params["out_apix"] - 4.0) < 1e-6
+    assert ex.params["image_offsets"] is False               # (picks: no origin columns - InitialModel's shift range)
     assert prj.summary_of(ex)["inverted"]
     p = prj.particles(ex)
     assert len(p) == 60 and p["movie_id"].nunique() == 3

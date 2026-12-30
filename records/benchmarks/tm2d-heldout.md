@@ -159,6 +159,27 @@ maps through Celeris's own Sharpen).
   then 7,353 by further filters. At one expected false positive per micrograph, TemplateMatch does not detect this
   41 kDa complex on these images. This negative result was not in the preprint.
 
+### The showcase's Part 1 at b3a7e33d5 (beta-gal pair, every movie; run 2026-12-27/28)
+
+Data file: records/data/tm2d-complete-sets-044.json (the chain's step summaries and scores; no paths). The same chain
+as above (scripts/tm2d_showcase.py chain, run by the paper campaign's queue harness and scored by its scorer), Celeris b3a7e33d5 (gate58),
+defaults unless named, on one RTX PRO 4000 Blackwell (24 GB) of the lab workstation, 2026-12-27 18:13 to 2026-12-28
+00:30 (chain wall 12,601 s and 9,989 s). Part 2 (the kinase) at this commit: records tm2d-small-protein and
+tm2d-pka-200kv.
+
+| | EMPIAR-10644 (beta-gal + PETG) | EMPIAR-10646 (beta-gal + L-ribose) |
+|---|---|---|
+| micrographs | 546 | 517 |
+| TemplateMatch picks (threshold 7.384); time | 66,895; 1,287 s (2.15 s per micrograph) | 59,883; 731 s (1.25 s per micrograph) |
+| particles in Refine3D | 66,895 | 59,882 |
+| Reconstruct at TM poses / Refine3D, FSC 0.143 masked (interpolated) | 2.414 / 2.378 A | 2.456 / 2.423 A |
+| map-model FSC 0.5 masked: ours / deposited map | 2.40 / 2.23 A | 2.43 / 2.33 A |
+| Q-score mean: ours / deposited map | 0.642 / 0.730 | 0.632 / 0.707 |
+| ligand (absent from the template) in our map | 4 / 4 copies supported (PETG) | 4 / 4 supported (L-ribose) |
+
+- Our maps are 0.17 and 0.10 A behind the deposited maps by map-model FSC, with 1.3 and 1.5 times their particles.
+- The deposited maps' scores are those of the section above (the same maps and jobs).
+
 ### Held-out comparison (in progress, 2026-12-02 10:15)
 
 Partial, S only (2 of 5 micrographs with every arm; RTX 5090): cascade recall of the exhaustive detections 423 / 436 =

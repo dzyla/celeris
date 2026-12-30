@@ -248,3 +248,40 @@ def test_density_modified_input(phantom):
     plain = lr.local_regularise(better, APIX, 3.0, h=h1, mask=m, fsc=f)
     scaled = lr.local_regularise(better, APIX, 3.0, h=h1, mask=m, fsc=f, weights=w)
     assert float((scaled * m).norm()) > float((plain * m).norm())
+
+
+def test_a_band_of_the_half_itself_is_transformed_once(monkeypatch):
+    """x is h (no density-modified reference): band j of x is band j of h, so a band worked on the full grid needs
+    three inverse transforms of the box (the noise's band, the half's band, the windowed power), not four; with a
+    separate x, four. The map alone (no info) reads no noise region with the noise from the FSC."""
+    import celeris.localreg as lr
+    n, apix = 48, 2.0
+    g = torch.Generator().manual_seed(3)
+    h = torch.randn((n,) * 3, generator=g)
+    x = torch.randn((n,) * 3, generator=g)
+    r = torch.arange(n, dtype=torch.float32) - n // 2
+    mask = ((r[:, None, None] ** 2 + r[None, :, None] ** 2 + r[None, None, :] ** 2).sqrt() < 0.3 * n).float()
+    fsc = torch.linspace(0.95, 0.05, n // 2 + 1)
+    monkeypatch.setattr(lr, "CROP_BANDS", False)
+    lr.local_regularise(h, apix, 8.0, mask=mask, fsc=fsc)        # (the memo of K: its transforms not counted below)
+    calls, regions = [], []
+    real_irfftn, real_region = torch.fft.irfftn, lr.noise_region
+
+    def counted(*a, **k):
+        out = real_irfftn(*a, **k)
+        calls.append(tuple(out.shape))
+        return out
+    monkeypatch.setattr(torch.fft, "irfftn", counted)
+    monkeypatch.setattr(lr, "noise_region", lambda *a, **k: regions.append(1) or real_region(*a, **k))
+    bands = len(lr.band_centres(n, apix, n / 2)) - 1
+    own = lr.local_regularise(h, apix, 8.0, mask=mask, fsc=fsc)
+    assert calls.count((n, n, n)) == 1 + 3 * bands and not regions
+    calls.clear()
+    info = {}
+    with_info = lr.local_regularise(h, apix, 8.0, mask=mask, fsc=fsc, info=info)
+    assert regions and torch.equal(own, with_info) and len(info["bands"]) == bands
+    calls.clear()
+    lr.local_regularise(x, apix, 8.0, h=h, mask=mask, fsc=fsc)
+    assert calls.count((n, n, n)) == 1 + 4 * bands
+    # the same map as the half given as its own statistics' source
+    assert torch.equal(own, lr.local_regularise(h, apix, 8.0, h=h.clone(), mask=mask, fsc=fsc))

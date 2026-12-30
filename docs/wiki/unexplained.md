@@ -108,8 +108,8 @@ where the envelope is below 0.9, or touching the box). Counted, in this order:
 - *other*.
 
 The median distance, not the share of voxels far from the model, separates *large* from *along the model*: a domain
-deleted from a packed tetramer had its median voxel 4.4 - 4.5 Å from the remaining atoms but only 18 - 21 % of its
-voxels more than 6 Å away, no more than misfit has.
+deleted from a packed tetramer has most of its voxels near the remaining atoms, as misfit has, but its median voxel
+lies further from them.
 
 ## A worked example: pieces deleted from deposited models
 
@@ -118,33 +118,32 @@ The simplest case first. Two half maps were simulated from bovine pancreatic try
 (28 heavy atoms, 0.41 kDa at 14.5 Da per heavy atom). It finds one blob (Figure 1): 321 Å³, peak z 41.6, a mass
 estimate of 0.29 kDa, reproducible in both halves ($\mathrm{cv}_{12}$ = 89), and classed *ligand*, because it is small
 and buried and its centre lies more than 2.5 Å from the remaining atoms. Nothing else in the particle passes the
-thresholds. The class is a description of the blob's size and place, not an identification: a short deleted stretch
+thresholds (computed by `unexplained_case` in scripts/wiki_figures/models.py). The class is a description of the blob's size and place, not an identification: a short deleted stretch
 looks like a ligand in a pocket.
 
 {{figure unexplained-deleted "A deleted stretch as unexplained density. Simulated half maps of BPTI (PDB 5PTI, 3 Å, 0.7 Å per voxel); the model without residues 44 - 46. Left: the half maps' mean in the plane of the deleted residues (a 2 Å slab), with the deleted atoms (coloured; dark on the right) and the remaining atoms near the plane (grey). Right: the difference z-map in the same plane with the outline of the blob the job detected (its voxels pass `z_threshold`, `level` and the other blob tests). Computed with `celeris.unexplained.analyse`."}}
 
 On real data, pieces were deleted from deposited models and the job run at its defaults on the deposited half maps with the
-shortened model (the envelope an automatic mask). Rank is the rank among the reproducible counted blobs; mass is the
-blob's estimate against the deleted atoms' (14.5 Da per heavy atom).
+shortened model ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/unexplained-calibration.md)). Rank is the rank among the reproducible blobs; mass is the blob's estimate against the
+deleted atoms' (14.5 Da per heavy atom).
 
-| Entry (resolution) | Deleted ligand | Deleted helix | Deleted domain | Reproducible blobs, deposited model |
-|---|---|---|---|---|
-| β-galactosidase 6CVM / EMD-7770 (1.9 Å) | A:PTQ:2001, rank 3, *ligand*, 0.31 / 0.29 kDa | B:432-448, rank 2, *elongated*, 2.75 / 2.13 kDa | A:220-333, rank 1, *large*, 13.6 / 12.9 kDa | 154 (89 side chain / misfit, 65 elongated) |
-| the same, low-passed to 4 Å | rank 10, *ligand*, 0.40 / 0.29 kDa | rank 2, *elongated*, 3.22 / 2.13 kDa | rank 1, *large*, 17.1 / 12.9 kDa | 286 (151 side chain / misfit, 119 elongated) |
-| SLC19A3 with a nanobody, 8S4U / EMD-19716 (3.09 Å) | A:NAG:601, rank 16, *side chain / misfit*, 0.34 / 0.20 kDa | A:275-296, rank 2, *other*, 5.5 / 2.8 kDa | chain B (128 residues), rank 1, *large*, 25.2 / 14.2 kDa | 67 |
+| Entry (resolution) | Deleted ligand | Deleted helix | Deleted domain |
+|---|---|---|---|
+| β-galactosidase 6CVM / EMD-7770 (1.9 Å) | A:PTQ:2001, rank 3, 0.31 / 0.29 kDa | B:432-448, rank 2, 2.75 / 2.13 kDa | A:220-333, rank 1, 13.6 / 12.9 kDa |
+| the same, low-passed to 4 Å | rank 10 | rank 2 | rank 1 |
+| SLC19A3 with a nanobody, 8S4U / EMD-19716 (3.09 Å) | A:NAG:601, rank 16 | A:275-296, rank 2 | chain B (128 residues), rank 1, 25.2 / 14.2 kDa |
 
 In every case the deleted domain ranks first and the deleted helix second. The blobs ranked above the ligand at 4 Å
-are present with the complete deposited model too, in all four copies of the D2 tetramer (next to His450 / Asp403 /
-Thr400 and Trp717 / Arg699 of every chain): reproducible density the deposited model does not explain, not noise.
-Those above the 8S4U glycan are the detergent and lipid density around the transmembrane helices, which the deposited
-model of the transporter does not hold. The deleted domains' median voxel lay 4.4 - 4.5 Å (packed in the tetramer)
-and 14.7 Å (the bound nanobody) from the remaining atoms.
+are present with the complete deposited model too, in all four copies of the D2 tetramer: reproducible density the
+deposited model does not explain, not noise. Those above the 8S4U glycan are the detergent and lipid density around
+the transmembrane helices, which the deposited model of the transporter does not hold.
 
 False blobs were counted with the data's own noise. Each half map was replaced by the model's map, scaled to the map's
 power in the model mask, plus noise: half 1's noise was the half-map difference $(h_1 - h_2)/\sqrt{2}$, and half 2's
 the same noise with its phases randomised. There were no reproducible blobs on EMD-7770 at 4 Å or on EMD-19716 at
-3.09 Å; on EMD-19716, half 1 alone had 154 blobs, none confirmed by half 2. On simulated maps, a 9-atom ligand left
-out of its pocket is the first blob found, and three noise-only maps give nothing reproducible.
+3.09 Å ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/unexplained-calibration.md)). On simulated maps, a 9-atom ligand left out of its pocket is the first blob found, and three noise-only maps
+give nothing reproducible (measured by tests/test_unexplained.py::test_left_out_ligand_is_found_first and
+::test_noise_only_is_not_reproducible).
 
 ## The algorithm
 
@@ -212,7 +211,8 @@ job's own map is not the one wanted. The map job's half maps, mask and local-res
 
 Read the table from the top: the first rows hold the most unexplained density. A *large* blob away from the model is
 the case to look at in the map first: a domain, subunit or bound partner the model leaves out. Its mass is an estimate
-(the deleted domains above read 1.05 - 1.8 times their mass). *Along the model* and *side chain / misfit*
+(the deleted domains above read 1.05 - 1.8 times their mass;
+[record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/unexplained-calibration.md)). *Along the model* and *side chain / misfit*
 blobs mark where the model is incomplete or misplaced; on a model built at a lower resolution than the map they are
 numerous and real. Flagged blobs lie in the solvent or at the mask's edge: density outside a refinement mask can be
 real (a flexible part the mask leaves out) and is worth a look in the unmasked map.

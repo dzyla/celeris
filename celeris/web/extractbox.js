@@ -19,9 +19,14 @@ const XBox = (() => {
     return [...s].sort((x, y) => x - y);
   })();
   const EVEN = NICE.filter(b => b % 2 === 0);
+  const LONG = (() => {                       // pipeline.LONG_BOXES: a typed raw box may be up to 2048 px
+    const s = new Set();
+    for (let a = 1; a <= 11; a++) for (let b = 0; b < 3; b++) for (let c = 0; c < 3; c++) { const n = 2 ** a * 3 ** b * 5 ** c; if (n > 1024 && n <= 2048) s.add(n); }
+    return [...s].sort((x, y) => x - y);
+  })();
   const DEFOCUS_A = 20000;                    // pipeline.BOX_DEFOCUS_A
   const boxFor = (p, defocus, res, wl) => Math.max(1.5 * p, p + 2 * wl * defocus / res);    // picking.box_for
-  const niceBox = n => EVEN.reduce((best, b) => (Math.abs(b - n) < Math.abs(best - n) || (Math.abs(b - n) === Math.abs(best - n) && b > best)) ? b : best, EVEN[0]);
+  const niceBox = (n, long) => (long && n > 1024 ? EVEN.concat(LONG) : EVEN).reduce((best, b) => (Math.abs(b - n) < Math.abs(best - n) || (Math.abs(b - n) === Math.abs(best - n) && b > best)) ? b : best, EVEN[0]);
   const round1 = x => {                       // Python's round(x, 1): the exact value, ties (x.25, x.75) to even
     const q = x * 4;
     if (Number.isInteger(q) && q % 2 !== 0) { const lo = Math.floor(x * 10); return (lo % 2 === 0 ? lo : lo + 1) / 10; }
@@ -36,7 +41,7 @@ const XBox = (() => {
     const particle_a = s.particle_a || 1.3 * m.pick_diameter;
     if (!(particle_a > 0) && !s.raw_box) return {};
     let raw;
-    if (s.raw_box) raw = niceBox(s.raw_box);
+    if (s.raw_box) raw = niceBox(s.raw_box, true);
     else {
       raw = autoRaw(particle_a, s, m);
       if (raw === null) throw new Error(`the automatic box (${autoA(particle_a, s, m).toFixed(0)} A) is over ${EVEN[EVEN.length - 1]} px at the micrograph's ${m.mic_apix} A/px: set the raw box (px)`);

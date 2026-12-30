@@ -80,3 +80,34 @@ def test_import_micrographs_refuses_a_reversed_range(tmp_path):
 def test_wavelength_stays_physical_at_the_bounds():
     assert math.isclose(Optics(300.0, 2.7, 0.1).wavelength, 0.019687, rel_tol=1e-4)
     assert 0 < Optics(3000.0, 20.0, 0.99).wavelength < Optics(100.0, 0.0, 0.0).wavelength
+
+
+@pytest.mark.parametrize("job, values, want", [
+    ("Reconstruct", dict(classes=3), dict(classes=(3,))),                  # one number for a list: a list of one
+    ("Reconstruct", dict(classes="1,2"), dict(classes=(1, 2))),
+    ("Refine3D", dict(gpus=[0, 2]), dict(gpus="0,2")),                     # GPU numbers as a list: the stored text
+    ("Refine3D", dict(n_iter=0, wiener=0), dict(n_iter=0, wiener=0.0)),    # (0 stays possible)
+    ("LocalRefine", dict(fulcrum=[120, 120, 96]), dict(fulcrum="120,120,96")),   # a point as a list: its text
+])
+def test_coerce_takes_a_number_for_a_list_and_a_gpu_list(job, values, want):
+    from celeris import jobs, jobspec
+    assert jobspec.coerce(jobs.registry()[job].settings, values) == want
+
+
+@pytest.mark.parametrize("job, values", [
+    ("Reconstruct", dict(classes=True)), ("Reconstruct", dict(classes={"a": 1})),
+    ("Refine3D", dict(mask=[["a"]])), ("Refine3D", dict(gpus={"a": 1})),   # (was stored as its repr)
+    ("Refine3D", dict(n_iter=-5)), ("Refine3D", dict(n_local=-1)), ("Refine3D", dict(soft_max=-1)),
+    ("Refine3D", dict(wiener=-1)), ("Refine3D", dict(local_reg_window=-1)), ("Refine3D", dict(global_res_a=-1)),
+])
+def test_coerce_refuses_by_name_what_no_job_runs_with(job, values):
+    from celeris import jobs, jobspec
+    with pytest.raises(ValueError, match=next(iter(values))):
+        jobspec.coerce(jobs.registry()[job].settings, values)
+
+
+def test_a_fulcrum_given_as_a_list_is_the_point():
+    from celeris import jobs, jobspec
+    from celeris.subtract import parse_fulcrum
+    v = jobspec.coerce(jobs.registry()["LocalRefine"].settings, dict(fulcrum=[120, 120.5, 96]))["fulcrum"]
+    assert parse_fulcrum(v) == ("point", (120.0, 120.5, 96.0), "A")

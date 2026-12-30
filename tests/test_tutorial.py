@@ -234,7 +234,7 @@ def _project_with_fake_movies(tmp_path, name):
             with mrcfile.new(str(folder / f"m{i}.frames.mrc")) as m:
                 m.set_data(np.zeros((4, 16, 16), np.int8))
         else:
-            tifffile.imwrite(str(folder / f"m{i}.tiff"), np.zeros((4, 16, 16), np.uint8))
+            tifffile.imwrite(str(folder / f"m{i}{os.path.splitext(pat)[1]}"), np.zeros((4, 16, 16), np.uint8))
     return root
 
 
@@ -258,6 +258,8 @@ def test_chain_is_ordinary_jobs(tmp_path, name, sym):
     ds = tut.dataset(name)
     for k in ("apix", "kv", "cs_mm", "dose_total"):
         assert js["motion"].params[k] == ds.params[k]
+    if name == "betagal":                       # (EMPIAR-10204's 49-frame movies: the tutorial's first 24 frames)
+        assert js["motion"].params["last_frame"] == 23 and js["motion"].params["gain"].endswith("K2-gain170629.mrc")
     # plain global sharpening
     assert not js["sharpen"].params.get("mtf") and not js["sharpen"].params.get("b_factor")
     assert js["motion"].status == "queued" and js["refine"].status == "queued"

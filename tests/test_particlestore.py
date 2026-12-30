@@ -921,3 +921,171 @@ def test_mrc_stack_writer_header_statistics_in_bounded_parts(tmp_path, monkeypat
         w.close()
     with mrcfile.open(p, permissive=True) as f:
         assert np.isnan(float(f.header.dmin)) and np.isnan(float(f.header.dmax)) and np.isnan(float(f.header.rms))
+
+
+def test_rows_past_the_end_of_an_mrc_stack_are_refused(tmp_path):
+    """A run of rows past the end of an MRC stack was cut short without an error and read_rows broadcast the one
+    image that came back: the missing particle got a copy of the last real one."""
+    x = np.random.default_rng(0).normal(size=(4, 8, 8)).astype(np.float32)
+    f = str(tmp_path / "s.mrcs")
+    ps.write_stack(f, x, 1.0, "mrcs")
+    names = np.array([f] * 2, object)
+    assert np.allclose(ps.read_rows(names, np.array([2, 3])), x[2:4], atol=1e-2)
+    with pytest.raises(IndexError, match="particle 5 of a stack of 4"):
+        ps.read_rows(names, np.array([3, 4]))
+    with ps.Stack(f) as s:
+        for bad in ([4], [-1], [0, 2, 7]):
+            with pytest.raises(IndexError):
+                s.read(bad)
+
+
+def test_a_movie_named_like_a_stack_write_keeps_its_own_stack(tmp_path):
+    """Micrographs grid and grid.w2 of one folder were taken for writes of one particle stack (<stem>.w<k> names a
+    stack written again): the first write of grid's particles removed grid.w2's stack. The stem stays as the file is
+    named (picks and exports match on it); the two micrographs' files are kept apart."""
+    from celeris import pipeline as pl
+    from celeris import preprocess as pp
+    from celeris.project import Project
+    d = tmp_path / "s"
+    d.mkdir()
+    x = np.zeros((2, 8, 8), np.float32)
+    ps.write_stack(str(d / "grid.w2.i8z"), x, 1.0, "int8-zstd")              # micrograph "grid.w2", first write
+    other = {"grid.w2"}.__contains__
+    assert ps.next_stack_path(str(d / "grid.i8z"), other) == (str(d / "grid.i8z"), [])
+    assert ps.next_stack_path(str(d / "grid.w2.i8z"), other) == (str(d / "grid.w2.w3.i8z"), [str(d / "grid.w2.i8z")])
+    ps.write_stack(str(d / "grid.i8z"), x, 1.0, "int8-zstd")
+    assert ps.next_stack_path(str(d / "grid.i8z"), other) == (str(d / "grid.w3.i8z"), [str(d / "grid.i8z")])
+    assert ps.next_stack_path(str(d / "grid.w2.i8z"), other) == (str(d / "grid.w2.w3.i8z"), [str(d / "grid.w2.i8z")])
+
+    prj = Project(str(tmp_path / "prj"))
+    files = []
+    for i, n in enumerate(("grid.tif", "grid.w2.tif", "grid_w2.tif", "grid.w.tif")):
+        f = tmp_path / "raw" / n
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"m" * 512 + bytes([i]) * 64)
+        files.append(str(f))
+    imp = prj.import_movies(files)
+    mv = prj.movies().set_index("path").loc[files]
+    assert sorted(mv["stem"]) == ["grid", "grid.w", "grid.w2", "grid_w2"]          # (as the files are named)
+    mids = [int(m) for m in mv["id"]]
+    mc = pl.motion_job(prj, imp, pl.MotionSettings(apix=APIX, bin=1, dose_total=40, figures="none"))
+    for mid in mids[:2]:
+        prj.add_micrograph(mc, mid, mc.per_movie("Micrographs", prj.movie(mid), ".mrc"), APIX, (2048, 2048),
+                           pp.CTFFit(15000.0, 14000.0, 30.0, 4.0, 1.0, {}))
+    prj.set_status(mc, "finished", {})
+    ex = prj.new_job("Extract", dict(micrographs=mc.id, box=BOX, out_apix=APIX, box_a_used=BOX * APIX, particle_a=30.0,
+                                     dark=False, picks=0, dtype="float16", particle_format="int8-zstd"), [mc], "w")
+    xy = np.stack([200.0 + 60 * np.arange(PER), np.full(PER, 400.0)], 1)
+
+    def add(mid, value):
+        prj.add_particles(ex, mid, xy, np.full((PER, BOX, BOX), value, np.float32) + np.eye(BOX, dtype=np.float32),
+                          APIX, dtype="float16")
+
+    def stacks():
+        return {int(m): os.path.basename(s) for m, s in prj.particles(ex)[["movie_id", "stack"]].drop_duplicates()
+                .itertuples(index=False)}
+
+    def files_ok():
+        return all(os.path.exists(prj.abs(s)) for s in prj.particles(ex)["stack"].unique())
+    grid, gw2 = mids[0], mids[1]
+    add(gw2, 1.0)
+    add(grid, 2.0)                                           # (its first write: removed grid.w2's stack)
+    assert stacks() == {grid: "grid.i8z", gw2: "grid.w2.i8z"} and files_ok()
+    add(grid, 3.0)                                           # written again: not onto the other micrograph's name
+    assert stacks() == {grid: "grid.w3.i8z", gw2: "grid.w2.i8z"} and files_ok()
+    add(gw2, 4.0)                                            # (and its rewrite removed grid's)
+    assert stacks() == {grid: "grid.w3.i8z", gw2: "grid.w2.w3.i8z"} and files_ok()
+    add(grid, 5.0)
+    assert stacks() == {grid: "grid.w4.i8z", gw2: "grid.w2.w3.i8z"} and files_ok()
+
+
+def test_stack_versions_with_the_other_movies_stems_as_the_catalog_rebuild_asks(tmp_path):
+    """The catalog rebuild took grid.w2's stack for the newest write of grid's (no first-write name, no other stems);
+    a stem's case is ignored where another micrograph's name is tested."""
+    x = np.zeros((2, 8, 8), np.float32)
+    for n in ("grid.i8z", "grid.w2.i8z"):
+        ps.write_stack(str(tmp_path / n), x, 1.0, "int8-zstd")
+    others = {"grid.w2"}
+    assert [os.path.basename(p) for _, p in ps.stack_versions(str(tmp_path / "grid.mrcs"), first=True,
+                                                             taken=lambda s: s.lower() in others)] == ["grid.i8z"]
+    assert ps.next_stack_path(str(tmp_path / "grid.i8z"), lambda s: s.lower() in {"grid.w3"})[0].endswith("grid.w4.i8z")
+    assert ps._VERSION.search("grid.W2")
+
+
+def test_zstd_reader_groups_rows_by_frame_once(tmp_path):
+    """Rows in any order, repeated and from any part of the stack come back as the int8 reader gives them (the rows
+    of each frame are found by one grouping, not by a mask per frame)."""
+    rng = np.random.default_rng(5)
+    x = rng.normal(size=(300, 16, 16)).astype(np.float32)
+    ps.write_stack(str(tmp_path / "a.i8z"), x, 1.0, "int8-zstd")
+    ps.write_stack(str(tmp_path / "a.npy"), x, 1.0, "int8")
+    for rows in (np.arange(300), rng.permutation(300)[:120], np.array([7, 7, 3, 299, 0, 7]), np.array([], np.int64),
+                 np.arange(299, -1, -1)):
+        with ps.open_stack(str(tmp_path / "a.i8z")) as z, ps.open_stack(str(tmp_path / "a.npy")) as n:
+            a, b = z.read(rows, native16=True), n.read(rows, native16=True)
+            assert np.array_equal(a.q, b.q) and np.array_equal(a.scale, b.scale) and np.array_equal(a.offset, b.offset)
+            assert np.array_equal(z.read(rows), n.read(rows))
+
+
+def test_mrc_copies_prepared_in_threads_are_the_ones_path_gives(tmp_path, monkeypatch):
+    """MrcCopies.prepare (an export's compact stacks written as MRC by several threads) names and writes what path()
+    called stack by stack does: the same files (two stacks of one name: 2_<name>), the same images and pixel size,
+    the same counts; a copy already there is reused, a stack beyond BIG_BYTES is written after the others, and path()
+    afterwards writes nothing more."""
+    import threading
+    import mrcfile
+    rng = np.random.default_rng(3)
+    srcs = []
+    for k, sub in enumerate(("a", "b", "a/deep", "c")):
+        for name in ("m1.i8z", "m2.npy"):
+            p = tmp_path / "in" / sub / name
+            ps.write_stack(str(p), rng.normal(size=(5 + k, 16, 16)).astype(np.float32), 1.25,
+                           "int8-zstd" if name.endswith(".i8z") else "int8")
+            ps.write_meta(str(p.parent), "int8", apix=1.25, box=16)
+            srcs.append(str(p))
+    mrc = str(tmp_path / "plain.mrcs")
+    ps.write_stack(mrc, rng.normal(size=(2, 16, 16)).astype(np.float32), 1.25)
+    one, many = ps.MrcCopies(str(tmp_path / "one")), ps.MrcCopies(str(tmp_path / "many"))
+    seq = [one.path(s) for s in srcs + [mrc]]
+    used = set()
+    real = ps.to_mrcs
+    monkeypatch.setattr(ps, "to_mrcs", lambda *a, **k: (used.add(threading.get_ident()), real(*a, **k))[1])
+    monkeypatch.setattr(ps.MrcCopies, "BIG_BYTES", os.path.getsize(srcs[-1]) - 1)      # (the largest stacks: alone)
+    many.prepare(srcs + [mrc, srcs[0]])
+    assert (len(used) > 1 or (os.cpu_count() or 1) < 2) and threading.get_ident() in used    # threads; the big here
+    n_written = many.written
+    par = [many.path(s) for s in srcs + [mrc]]
+    assert many.written == n_written == one.written == len(srcs) and many.reused == one.reused == 0
+    assert [os.path.relpath(p, tmp_path / "many") for p in par[:-1]] == \
+        [os.path.relpath(p, tmp_path / "one") for p in seq[:-1]]
+    assert par[-1] == seq[-1] == mrc and many.files == one.files and many.bytes == one.bytes
+    assert sorted(os.listdir(tmp_path / "many")) == sorted(os.listdir(tmp_path / "one"))
+    assert "2_m1.mrcs" in os.listdir(tmp_path / "many")
+    for a, b in zip(seq[:-1], par[:-1]):
+        with mrcfile.open(a) as fa, mrcfile.open(b) as fb:
+            assert np.array_equal(fa.data, fb.data) and fa.data.dtype == fb.data.dtype
+            assert float(fa.voxel_size.x) == float(fb.voxel_size.x) == pytest.approx(1.25)
+    again = ps.MrcCopies(str(tmp_path / "many"))                              # copies already there: reused
+    again.prepare(srcs)
+    assert again.written == 0 and again.reused == len(srcs)
+
+
+def test_values_in_float16s_subnormal_range_are_written_float32(tmp_path):
+    """Images or maps whose values are tiny (standard deviation below 1e-5: a simulator's or another program's units)
+    lie in float16's subnormal range, where its step is 6e-8 whatever the value: written as 16-bit MRC, images of sd
+    1e-6 came back 1.7 % off and of sd 1e-7 17 % off (below 3e-8: all zero). fits_float16 says no, so write_stack and
+    Project.write_mrc store float32; ordinary values and zeros keep float16."""
+    import mrcfile
+    from celeris.project import Project, fits_float16
+    rng = np.random.default_rng(2)
+    x = rng.normal(size=(6, 32, 32)).astype(np.float32)
+    assert fits_float16(x) and fits_float16(x * 1e-3) and fits_float16(np.zeros_like(x))
+    assert not fits_float16(x * 1e-6) and not fits_float16(x * 1e-8)
+    tiny = x * np.float32(1e-6)
+    assert ps.write_stack(str(tmp_path / "t.mrcs"), tiny, 1.0, "mrcs", "float16") == "float32"
+    assert np.array_equal(ps.read_images(str(tmp_path / "t.mrcs")), tiny)
+    assert ps.write_stack(str(tmp_path / "o.mrcs"), x, 1.0, "mrcs", "float16") == "float16"
+    prj = Project(str(tmp_path / "p"))
+    assert prj.write_mrc(str(tmp_path / "m.mrc"), tiny, 1.0, "float16") == "float32"
+    with mrcfile.open(str(tmp_path / "m.mrc")) as m:
+        assert m.data.dtype == np.float32 and np.array_equal(m.data, tiny)

@@ -60,6 +60,25 @@ def test_a_stack_written_again_after_the_table_is_stack_changed(tmp_path):
     assert sum(len(r) for r, _ in src2.chunks()) == 12
 
 
+def test_a_stack_written_before_the_table_is_not_changed_when_the_clock_stepped_back(tmp_path):
+    """The wall clock stepped back between a stack's write and the read of its table (WSL: 1.4 - 2.1 s about every
+    30 s): the stack's time was past the read's and it was StackChanged. The read is dated no earlier than the
+    project catalog's last write, which came after its stacks'; a stack written after that still is."""
+    _stack(str(tmp_path / "s.mrcs"), 20)
+    t = os.stat(tmp_path / "s.mrcs").st_mtime
+    open(tmp_path / "project.db", "wb").close()                       # its rows, written after the stack
+    os.utime(tmp_path / "project.db", (t + 0.1, t + 0.1))
+    src = _source(tmp_path, 20)
+    os.utime(tmp_path / "s.mrcs", (t, t))
+    assert src.files_as_of >= t + 0.1
+    src.files_as_of = t - 3.0                                         # the read, by a clock stepped back 3 s since
+    src._as_of_catalog()
+    assert sum(len(r) for r, _ in src.chunks()) == 20                 # not changed
+    os.utime(tmp_path / "s.mrcs", (t + 10, t + 10))                  # written again after the read
+    with pytest.raises(StackChanged):
+        list(src.chunks())
+
+
 def test_rows_past_a_shrunken_stack_are_stack_changed(tmp_path, monkeypatch):
     """Rows past the end (the stack rewritten between its write and its rows - a window the file time misses)."""
     src = _source(tmp_path, 20)
@@ -93,7 +112,7 @@ def test_live_2d_round_starts_again_after_a_stack_changed(tmp_path, monkeypatch)
     class Ses:
         def __init__(self, src):
             self.src = src
-            self.clf = type("C", (), {"class_images": lambda s: "classes"})()
+            self.clf = type("C", (), {"class_images": lambda s: "classes", "p": type("P", (), {"n_iter": 25})()})()
 
         def classify(self, name, K, seeds, init_from):
             calls.append(self.src.N)

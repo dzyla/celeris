@@ -34,10 +34,40 @@ _NOT_PATHS = re.compile(r"(?<![\w/])(?:[AÅ]/(?:px|pix|pixel)|e-?/[AÅ]\^?2)(?![
                         r"PostProcess|CtfRefine|Polish|LocalRes|JoinStar|Subtract|External|MultiBody)/job\d{3}/\S*")
 
 
-def pathlike(value):
+# web addresses ("https://host/page"): in a record's results a public source, such as a price quote, not a place on a
+# machine (pathlike(web=True), as leftovers reads them); a script's argument that is one stays <private> (a dashboard
+# or service address names a host)
+_WEB = re.compile(r"\bhttps?://[^\s\"'<>()]+")
+
+
+def public_web(url):
+    """A web address of a public site: a dotted host name that is no IP address, localhost or .local name, no port, no
+    user or password, and no path in its query ("?root=/srv/x"). Any other address names a machine or a place on one."""
+    from urllib.parse import parse_qsl, urlsplit
+    try:
+        u = urlsplit(url)
+        host, port = (u.hostname or "").lower().rstrip("."), u.port     # ("localhost." is localhost)
+    except ValueError:
+        return False
+    if "[" in u.netloc or port is not None or u.username or u.password:    # an IP literal in brackets, a port, a login
+        return False
+    ipv4 = r"(?:0x[\da-f]*|\d+)(?:\.(?:0x[\da-f]*|\d+))*"           # (an IPv4 address, also written in hex: 0x7f.0.0.1)
+    if "." not in host or host.endswith((".local", ".localhost")) or re.fullmatch(ipv4, host):
+        return False
+    vals = [v for kv in parse_qsl(u.query, keep_blank_values=True) for v in kv] or [u.query]
+    data = r"\.(?:mrcs?|star|cs|csg|eer|tiff?|map|npy|h5|db)$"     # (a data file named in the query: data/run.mrc)
+    return not any(re.match(r"[/\\]|~[\w.-]*/|[A-Za-z]:[\\/]|\.\.?[/\\]", v) or re.search(data, v, re.I) for v in vals)
+
+
+def pathlike(value, web=False):
     """A path or file name; a slash with spaces either side is prose ("+1 / +2 / -3"), not a path, nor are units
-    (A/px) and RELION project-relative job paths (_NOT_PATHS)."""
-    return isinstance(value, str) and bool(_PATHLIKE.search(re.sub(r"\s/\s", " ", _NOT_PATHS.sub(" ", value))))
+    (A/px) and RELION project-relative job paths (_NOT_PATHS); with web, nor are addresses of public sites (public_web;
+    an address of a machine, with a port or with a path in its query still counts)."""
+    if not isinstance(value, str):
+        return False
+    if web:
+        value = _WEB.sub(lambda m: " " if public_web(m.group(0)) else m.group(0), value)
+    return bool(_PATHLIKE.search(re.sub(r"\s/\s", " ", _NOT_PATHS.sub(" ", value))))
 
 
 def public_arguments(args, case=None):
@@ -67,7 +97,7 @@ def leftovers(record, where=""):
     elif isinstance(record, list):
         for i, value in enumerate(record):
             found += leftovers(value, f"{where}[{i}]")
-    elif pathlike(record) and not in_repo(record) and not anonymous(record):
+    elif pathlike(record, web=True) and not in_repo(record) and not anonymous(record):
         found.append((where, record))
     return found
 
@@ -84,7 +114,23 @@ def in_repo(value):
     head, _, rest = value.partition(" ")
     if rest.startswith("("):                    # 'scripts/x.py (its subcommands)': the file named before the note
         value = head
-    return (_REPO / value).is_file()
+    try:
+        found = (_REPO / value).is_file()
+    except OSError:                             # (a sentence longer than a file name may be: no file, a leftover)
+        return False
+    return found and not export_ignored(value)
+
+
+def export_ignored(value):
+    """A repository path that a release does not ship (an export-ignore line of .gitattributes, e.g. internal/): a
+    record citing it names a file its readers do not have."""
+    for line in (_REPO / ".gitattributes").read_text(encoding="utf-8").splitlines() if (_REPO / ".gitattributes").is_file() else []:
+        parts = line.split("#", 1)[0].split()
+        if len(parts) >= 2 and "export-ignore" in parts[1:]:
+            pattern = parts[0].lstrip("/")
+            if value == pattern.rstrip("/") or (pattern.endswith("/") and value.startswith(pattern)):
+                return True
+    return False
 
 
 def anonymous(value):

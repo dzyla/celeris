@@ -1865,7 +1865,21 @@ function mount(st, c) {
   };
   // ------------------------------------------------------------------ the Maps panel (modelmap.js) in its own tab; the header says
   // which map the editor refines against (the event celeris-map-target from the panel and the editor)
-  const placeMaps = () => { const mp = Q('#mmpanel'); if (mp && mp.parentElement !== R_('#exmaps')) R_('#exmaps').appendChild(mp); };
+  // (and at its top the mesh style - the same control as Rendering > Display > Density > Mesh style, kept in step with it)
+  const meshRow = () => {
+    const host = R_('#exmaps'), src = Q('#mmst');
+    if (!host || !src) return;
+    let sel = host.querySelector('#exmst');
+    if (!sel) {
+      const row = document.createElement('div'); row.className = 'mvp-r2'; row.style.cssText = 'margin:0 0 8px';
+      row.innerHTML = `<label for="exmst" title="how the map is drawn when Density is Mesh: Triangles - every edge of the surface's triangles; Grid contours - its contours on the map's grid planes (the chicken wire, a third of the lines: faster on large regions); Automatic - triangles, grid contours when the drawn region is large">Mesh style</label><select id="exmst">${[...src.options].map(o => `<option value="${esc(o.value)}">${esc(o.text)}</option>`).join('')}</select>`;
+      host.prepend(row); sel = row.querySelector('#exmst');
+      sel.onchange = () => { src.value = sel.value; src.dispatchEvent(new Event('change')); };
+      src.addEventListener('change', () => { sel.value = src.value; });
+    }
+    sel.value = src.value;
+  };
+  const placeMaps = () => { const mp = Q('#mmpanel'); if (mp && mp.parentElement !== R_('#exmaps')) R_('#exmaps').appendChild(mp); meshRow(); };
   // (the panel's and the editor's labels differ in how they write B: the name without it, B written here)
   const tgtName = t => {
     if (!t || (t.map === 'job' && !Math.round(+t.b || 0))) return "the job's map";

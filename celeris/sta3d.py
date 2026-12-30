@@ -950,7 +950,7 @@ def match_halves(maps1: list, maps2: list, n1, n2, mask: torch.Tensor, w: torch.
             if a.shape[-3] % 2 == 0:
                 wt[-1] = 1.0
             num = float(((a.conj() * b).real * wt).sum())
-            den = math.sqrt(float((a.abs().square() * wt).sum()) * float((b.abs().square() * wt).sum()))
+            den = math.sqrt(float((a.abs().square() * wt).sum())) * math.sqrt(float((b.abs().square() * wt).sum()))
             C[i, j] = num / den if den > 0 else 0.0
     ii, jj = linear_sum_assignment(-C)
     perm = np.empty(K, np.int64)

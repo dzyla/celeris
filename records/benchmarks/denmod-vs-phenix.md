@@ -1,13 +1,42 @@
 # DensityModify vs Phenix resolve_cryo_em: CB1-Gi diagnosis and nine public EMDB entries
 
 Post-fix status (2026-11-27): the CB1-Gi rows (DensityModify on Celeris Refine3D half maps) predate the 2026-11-25
-refinement mask fix (1767a42a); not rerun (record postfix-rerun, section J).
+refinement mask fix (1767a42a); not rerun (record postfix-rerun-2026-11-27, section J).
 
 Question 1: why did Phenix resolve_cryo_em score well above DensityModify on CB1-Gi (EMPIAR-10288, band mean
 map-model FSC 0.431 vs 0.376 in the 2026-11-06 bench, `denmod.py` docstring)? Question 2: on public entries not used
 to develop either setting, how do the two compare, paired per entry? Script `scripts/denmod_vs_phenix.py` (scoring in
-its docstring); record `records/data/denmod-vs-phenix.json` (public EMDB / EMPIAR ids, no
+its docstring); record `records/data/denmod-vs-phenix-2026-11-17.json` (public EMDB / EMPIAR ids, no
 paths). Nothing in `celeris/` was changed or tuned on these data.
+
+## Rerun at commit ecf3711c9 (the values the paper cites)
+
+Record `records/data/denmod-vs-phenix-044.json`: `scripts/denmod_vs_phenix.py --config cases_all.json --arm prior=self` (the
+command of the runs below) and the DensityModify job on every entry, at commit ecf3711c9 on one NVIDIA RTX 4500 Ada (cluster job
+job 96523). Phenix resolve_cryo_em 2.1-6048 was not rerun: its outputs of the runs below (same half maps) were rescored at
+the commit; Phenix times are those runs'. `scores` holds the job's maps; `script_scores` the script's per-arm scores (from
+its log; `celeris` = DensityModify at its defaults, its map before the final filter). The input resolution is measured
+again by the script, so some entries' bands differ from the table above.
+
+| entry | res (A) | input | Celeris | Phenix | Celeris - Phenix |
+|---|---|---|---|---|---|
+| EMD-42593 | 2.17 | 0.071 | 0.310 | 0.224 | +0.086 |
+| EMD-66565 | 2.24 | 0.029 | 0.149 | 0.121 | +0.028 |
+| EMD-45780 | 3.25 | 0.262 | 0.455 | 0.416 | +0.039 |
+| EMD-43827 | 3.68 | 0.192 | 0.298 | 0.335 | -0.037 |
+| EMD-47879 | 3.21 | 0.207 | 0.351 | 0.199 | +0.152 |
+| EMD-64756 | 3.86 | 0.277 | 0.376 | 0.337 | +0.039 |
+| EMD-53561 | 3.93 | 0.250 | 0.296 | 0.359 | -0.063 |
+| EMD-73503 | 4.82 | 0.290 | 0.309 | 0.381 | -0.071 |
+| EMD-55132 | 4.12 | 0.249 | 0.315 | 0.298 | +0.017 |
+
+Celeris - Phenix over the nine entries: mean +0.0211 (95 % t interval -0.0339 to +0.0761), median
++0.0281, Celeris higher on 6, Phenix on 3. Celeris higher on the four entries finer than 3.3 A; Phenix higher on three
+of the five coarser ones (EMD-43827, EMD-53561, EMD-73503; largest difference EMD-73503).
+
+CB1-Gi (EMPIAR-10288, band 3.81-3.21 A): input 0.3193, Celeris 0.4279, Phenix 0.4601; Phenix without the
+resolution 0.3800, with dm_resolution 3.39 A 0.3808. Phases randomised past 3.81 A: Celeris 0.3092,
+Phenix 0.2161; real minus control Celeris +0.1187, Phenix +0.2440.
 
 ## Protocol (written before the EMDB runs)
 
@@ -180,7 +209,7 @@ phenix.resolve_cryo_em half_map_file_name_1=half1.mrc half_map_file_name_2=half2
 # phase-randomised CB1 control (then Phenix as above on its halves)
 PYTHONPATH=. python scripts/denmod_vs_phenix.py --randomise <H1>,<H2>,3.81,<OUT_DIR>
 # scoring (Celeris DensityModifySettings() in masks.auto_mask; CB1 diagnosis arms from the config); the record
-PYTHONPATH=. python scripts/denmod_vs_phenix.py --config <CASES_JSON> --record denmod-vs-phenix.json
+PYTHONPATH=. python scripts/denmod_vs_phenix.py --config <CASES_JSON> --record denmod-vs-phenix-2026-11-17.json
 ```
 
 The equivalent Celeris job on one pair of half maps: DensityModify with default settings (mask "auto").

@@ -226,9 +226,18 @@ def candidates(model, names: dict | None = None) -> list:
     return out
 
 
-def _cat(parts: list):
+def _cat(parts: list, model=None):
+    """The parts as one model; model: the model they were made from, whose whole-model records (disulfides, the
+    user's links: modelval.MODEL_FIELDS) the result keeps - cat_models takes them from the first part, which is a built
+    residue without them when the model's first residue was rebuilt."""
     from .modelzone import cat_models
-    return cat_models(parts)
+    out = cat_models(parts)
+    if model is not None:
+        from .modelval import MODEL_FIELDS
+        for f in MODEL_FIELDS:
+            v = getattr(model, f, None)
+            setattr(out, f, [list(x) if f == "links" else tuple(x) for x in v] if v else None)
+    return out
 
 
 def complete(model, cands: list) -> tuple:
@@ -273,7 +282,7 @@ def complete(model, cands: list) -> tuple:
         side = [j for j, a in enumerate(nm_) if a not in BACKBONE and (a != "CB" or c["target"] == "ALA")]
         rows_of[k] = (n + np.arange(len(nm_)), n + np.asarray(side, np.int64))
         n += len(nm_)
-    return _cat(parts), rows_of
+    return _cat(parts, model), rows_of
 
 
 def _keep_sites(model, full, rows_of: dict, x: np.ndarray) -> int:
@@ -474,8 +483,9 @@ def _local_refine(T, X: torch.Tensor, moving: np.ndarray, level, weight: float, 
 def build_side_chains(model, vol, apix: float, origin, res: float, half1=None, half2=None, work_half: int = 0,
                       localres=None, map_weight: float = 30.0, names: dict | None = None, residues=None,
                       device=None, log=print, rule: dict | None = None, work_device=None, cdl: bool = False,
-                      batched: bool | None = None) -> dict:
+                      batched: bool | None = None, in_sample: str = "") -> dict:
     """Build the side chains of `model`'s truncated residues where the density supports them (module docstring).
+    in_sample: without half maps, what the map is when that is not "no half maps" (the log line says it).
     vol: the full map; half1 / half2: its half maps (the test is then held out: built against work_half, default 1,
     tested on the other); localres: a local-resolution map on vol's grid; map_weight: the refinement's; names:
     identities() for UNK / poly-Ala residues; residues: only these residue indices (the editor's zone); work_device:
@@ -508,7 +518,8 @@ def build_side_chains(model, vol, apix: float, origin, res: float, half1=None, h
                           z_min=rule.get("z_min", Z_MIN), qb_margin=rule.get("qb_margin", QB_MARGIN),
                           max_res_a=rule.get("max_res", MAX_LOCAL_RES_A)))
     log(f"[sidechains] {len(cands)} truncated residues, {len(todo)} to try"
-        + (f" (built against half map {wh}, tested on half map {3 - wh})" if held else " (no half maps: tested in-sample)"))
+        + (f" (built against half map {wh}, tested on half map {3 - wh})" if held
+           else f" ({in_sample}: tested in-sample)" if in_sample else " (no half maps: tested in-sample)"))
     by_kind = {}
     for c in cands:
         by_kind[c["kind"]] = by_kind.get(c["kind"], 0) + 1
@@ -586,7 +597,7 @@ def build_side_chains(model, vol, apix: float, origin, res: float, half1=None, h
             parts.append(mv.subset(model, np.arange(r0["start"][k], r0["end"][k])))
         final_rows[k] = n + np.arange(len(parts[-1]))
         n += len(parts[-1])
-    final = _cat(parts)
+    final = _cat(parts, model)
     n_kept = sum(1 for v in kept.values() if v)
     if n_kept and held:
         T2 = rs.build(final)

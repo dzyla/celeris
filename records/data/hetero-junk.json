@@ -1,0 +1,4059 @@
+{
+ "record": "records/benchmarks/hetero-junk.md",
+ "item": "SN13, Table S1 row 37 (Fig. S11 / SN13 table)",
+ "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+ "workflow_notes": {
+  "a1": "not available at 0.4.4: HeteroRefine refuses one map given K times",
+  "a3": "InitialModel with 4 classes (C1), then HeteroRefine from its 4 maps: the start HeteroRefine's refusal of one map given 4 times asks for; takes the place of workflow a1 at 0.4.4",
+  "a2": "InitialModel with 3 classes, then HeteroRefine from them and one decoy",
+  "b": "Refine3D C1 of all picks, then Class3D (4 classes) at those poses"
+ },
+ "pairs": "(recall, precision) of the chosen class (own rule: best own half-set resolution among classes with >= 10 % of the particles); route c: the Select of the 2D workflow",
+ "comparators": "RELION and cryoSPARC classes are the record's outputs (reused), finished at this commit",
+ "sets": {
+  "S1": {
+   "case": "j1",
+   "labelled": 95427,
+   "real": 10800,
+   "share": 0.1132
+  },
+  "D1": {
+   "case": "j2",
+   "labelled": 36943,
+   "real": 9989,
+   "share": 0.2704
+  },
+  "N1": {
+   "case": "j3",
+   "labelled": 96780,
+   "real": 30142,
+   "share": 0.3114
+  },
+  "D2": {
+   "case": "j4",
+   "labelled": 86845,
+   "real": 8300,
+   "share": 0.0956
+  },
+  "D3": {
+   "case": "j5",
+   "labelled": 62510,
+   "real": 21070,
+   "share": 0.3371
+  }
+ },
+ "runs": [
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "a1",
+   "seed": 0,
+   "program": "celeris_3d",
+   "not_run": "not available at 0.4.4: HeteroRefine refuses one map given K times"
+  },
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "a1",
+   "seed": 1,
+   "program": "celeris_3d",
+   "not_run": "not available at 0.4.4: HeteroRefine refuses one map given K times"
+  },
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "a2",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 3,
+   "own_is_oracle": false,
+   "precision": 0.1442,
+   "recall": 0.261,
+   "particles": 19548,
+   "share": 0.2062,
+   "f1": 0.1858,
+   "n_classes": 4,
+   "final_particles": 19530,
+   "final_resolution_a": 13.58,
+   "mm_fsc05_a": 13.455,
+   "halfcheck": "0 of 3, r 0.20 / 0.24 / 0.24; unconfirmed",
+   "halfcheck_chosen_r": 0.244,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.1581,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 360,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 360,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 35015,
+     "share": 0.3694,
+     "precision": 0.1101,
+     "recall": 0.357,
+     "resolution_a": 17.58
+    },
+    {
+     "cls": 2,
+     "particles": 19548,
+     "share": 0.2062,
+     "precision": 0.1442,
+     "recall": 0.261,
+     "resolution_a": 15.73
+    },
+    {
+     "cls": 3,
+     "particles": 19899,
+     "share": 0.2099,
+     "precision": 0.1545,
+     "recall": 0.2846,
+     "resolution_a": 16.6
+    },
+    {
+     "cls": 4,
+     "particles": 20323,
+     "share": 0.2144,
+     "precision": 0.05,
+     "recall": 0.0941,
+     "resolution_a": 18.68
+    }
+   ]
+  },
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "a2",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 1,
+   "own_is_oracle": false,
+   "precision": 0.1313,
+   "recall": 0.2178,
+   "particles": 17915,
+   "share": 0.1889,
+   "f1": 0.1638,
+   "n_classes": 4,
+   "final_particles": 17899,
+   "final_resolution_a": 13.58,
+   "mm_fsc05_a": 13.439,
+   "halfcheck": "2 of 3, r 0.31 / 0.29 / 0.30",
+   "halfcheck_chosen_r": 0.287,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.1581,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 360,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 360,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 29326,
+     "share": 0.3093,
+     "precision": 0.1467,
+     "recall": 0.3982,
+     "resolution_a": 16.6
+    },
+    {
+     "cls": 2,
+     "particles": 17915,
+     "share": 0.1889,
+     "precision": 0.1313,
+     "recall": 0.2178,
+     "resolution_a": 14.23
+    },
+    {
+     "cls": 3,
+     "particles": 18141,
+     "share": 0.1913,
+     "precision": 0.1273,
+     "recall": 0.2139,
+     "resolution_a": 15.73
+    },
+    {
+     "cls": 4,
+     "particles": 29437,
+     "share": 0.3105,
+     "precision": 0.0614,
+     "recall": 0.1673,
+     "resolution_a": 18.68
+    }
+   ]
+  },
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "a3",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.1316,
+   "recall": 0.2784,
+   "particles": 22843,
+   "share": 0.2409,
+   "f1": 0.1787,
+   "n_classes": 4,
+   "final_particles": 22803,
+   "final_resolution_a": 15.73,
+   "mm_fsc05_a": 13.722,
+   "halfcheck": "0 of 4, r 0.22 / 0.26 / 0.24 / 0.20; unconfirmed",
+   "halfcheck_chosen_r": 0.263,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.1581,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 360,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 360,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 17926,
+     "share": 0.189,
+     "precision": 0.0688,
+     "recall": 0.1142,
+     "resolution_a": 16.6
+    },
+    {
+     "cls": 2,
+     "particles": 22843,
+     "share": 0.2409,
+     "precision": 0.1316,
+     "recall": 0.2784,
+     "resolution_a": 15.73
+    },
+    {
+     "cls": 3,
+     "particles": 13366,
+     "share": 0.1409,
+     "precision": 0.1168,
+     "recall": 0.1445,
+     "resolution_a": 16.6
+    },
+    {
+     "cls": 4,
+     "particles": 40701,
+     "share": 0.4292,
+     "precision": 0.1221,
+     "recall": 0.4601,
+     "resolution_a": 17.58
+    }
+   ]
+  },
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "a3",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 3,
+   "oracle_cls": 3,
+   "own_is_oracle": true,
+   "precision": 0.1305,
+   "recall": 0.221,
+   "particles": 18295,
+   "share": 0.1929,
+   "f1": 0.1641,
+   "n_classes": 4,
+   "final_particles": 18278,
+   "final_resolution_a": 15.73,
+   "mm_fsc05_a": 16.734,
+   "halfcheck": "not measured: no band beyond 20.0 A, the resolution the halves shared",
+   "halfcheck_chosen_r": null,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.1581,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 360,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 360,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 39387,
+     "share": 0.4153,
+     "precision": 0.1054,
+     "recall": 0.3844,
+     "resolution_a": 17.58
+    },
+    {
+     "cls": 2,
+     "particles": 20778,
+     "share": 0.2191,
+     "precision": 0.1222,
+     "recall": 0.2351,
+     "resolution_a": 17.58
+    },
+    {
+     "cls": 3,
+     "particles": 18295,
+     "share": 0.1929,
+     "precision": 0.1305,
+     "recall": 0.221,
+     "resolution_a": 15.73
+    },
+    {
+     "cls": 4,
+     "particles": 16385,
+     "share": 0.1728,
+     "precision": 0.1034,
+     "recall": 0.1569,
+     "resolution_a": 16.6
+    }
+   ]
+  },
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "b",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 1,
+   "oracle_cls": 1,
+   "own_is_oracle": true,
+   "precision": 0.1141,
+   "recall": 0.9982,
+   "particles": 94524,
+   "share": 1.0,
+   "f1": 0.2048,
+   "n_classes": 1,
+   "final_particles": 94524,
+   "final_resolution_a": 8.79,
+   "mm_fsc05_a": 14.015,
+   "halfcheck": "no pair; unconfirmed",
+   "halfcheck_chosen_r": null,
+   "class_map_job": "Class3D",
+   "class_map_box_px": 352,
+   "class_map_apix": 0.8489,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 360,
+   "class_map_gpu_gb": 45.1,
+   "final_box_px": 360,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 94524,
+     "share": 1.0,
+     "precision": 0.1141,
+     "recall": 0.9982,
+     "resolution_a": 7.66
+    }
+   ]
+  },
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "b",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.114,
+   "recall": 0.9972,
+   "particles": 94470,
+   "share": 1.0,
+   "f1": 0.2046,
+   "n_classes": 2,
+   "final_particles": 94470,
+   "final_resolution_a": 9.34,
+   "mm_fsc05_a": 13.62,
+   "halfcheck": "no pair; unconfirmed",
+   "halfcheck_chosen_r": null,
+   "class_map_job": "Class3D",
+   "class_map_box_px": 352,
+   "class_map_apix": 0.8489,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 360,
+   "class_map_gpu_gb": 45.1,
+   "final_box_px": 360,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 0,
+     "share": 0.0,
+     "precision": 0.0,
+     "recall": 0.0,
+     "resolution_a": null
+    },
+    {
+     "cls": 2,
+     "particles": 94470,
+     "share": 1.0,
+     "precision": 0.114,
+     "recall": 0.9972,
+     "resolution_a": 7.86
+    }
+   ]
+  },
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "c",
+   "seed": 0,
+   "program": "celeris_2d",
+   "own_cls": null,
+   "oracle_cls": null,
+   "own_is_oracle": null,
+   "precision": 0.2445,
+   "recall": 0.6163,
+   "particles": 27222,
+   "share": null,
+   "f1": null,
+   "n_classes": null,
+   "final_particles": 27222,
+   "final_resolution_a": 5.98,
+   "mm_fsc05_a": 10.708,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 360,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": []
+  },
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "ceil",
+   "seed": 0,
+   "program": "deposited_picks",
+   "own_cls": null,
+   "oracle_cls": null,
+   "own_is_oracle": null,
+   "precision": null,
+   "recall": null,
+   "particles": null,
+   "share": null,
+   "f1": null,
+   "n_classes": null,
+   "final_particles": 10800,
+   "final_resolution_a": 8.08,
+   "mm_fsc05_a": 12.352,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 360,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": []
+  },
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "cs_i",
+   "seed": 0,
+   "program": "cryosparc_v5.0.6_hetero_i",
+   "own_cls": 4,
+   "oracle_cls": 4,
+   "own_is_oracle": true,
+   "precision": 0.1613,
+   "recall": 0.4883,
+   "particles": 32702,
+   "share": 0.3427,
+   "f1": 0.2425,
+   "n_classes": 4,
+   "final_particles": 32702,
+   "final_resolution_a": 8.08,
+   "mm_fsc05_a": 13.227,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 360,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 15084,
+     "share": 0.1581,
+     "precision": 0.0196,
+     "recall": 0.0273,
+     "resolution_a": 11.77
+    },
+    {
+     "cls": 2,
+     "particles": 19986,
+     "share": 0.2094,
+     "precision": 0.0704,
+     "recall": 0.1303,
+     "resolution_a": 10.42
+    },
+    {
+     "cls": 3,
+     "particles": 27655,
+     "share": 0.2898,
+     "precision": 0.1383,
+     "recall": 0.3541,
+     "resolution_a": 9.41
+    },
+    {
+     "cls": 4,
+     "particles": 32702,
+     "share": 0.3427,
+     "precision": 0.1613,
+     "recall": 0.4883,
+     "resolution_a": 9.21
+    }
+   ]
+  },
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "cs_ii",
+   "seed": 0,
+   "program": "cryosparc_v5.0.6_hetero_ii",
+   "own_cls": 4,
+   "oracle_cls": 4,
+   "own_is_oracle": true,
+   "precision": 0.1722,
+   "recall": 0.476,
+   "particles": 29858,
+   "share": 0.3129,
+   "f1": 0.2529,
+   "n_classes": 4,
+   "final_particles": 29858,
+   "final_resolution_a": 8.08,
+   "mm_fsc05_a": 13.313,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 360,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 26227,
+     "share": 0.2748,
+     "precision": 0.1309,
+     "recall": 0.3178,
+     "resolution_a": 9.46
+    },
+    {
+     "cls": 2,
+     "particles": 23931,
+     "share": 0.2508,
+     "precision": 0.0769,
+     "recall": 0.1704,
+     "resolution_a": 9.76
+    },
+    {
+     "cls": 3,
+     "particles": 15411,
+     "share": 0.1615,
+     "precision": 0.0251,
+     "recall": 0.0358,
+     "resolution_a": 11.69
+    },
+    {
+     "cls": 4,
+     "particles": 29858,
+     "share": 0.3129,
+     "precision": 0.1722,
+     "recall": 0.476,
+     "resolution_a": 9.22
+    }
+   ]
+  },
+  {
+   "case": "j1",
+   "set": "S1",
+   "real_share": 0.1132,
+   "workflow": "relion",
+   "seed": 0,
+   "program": "relion_4.0.2_class3d",
+   "own_cls": 4,
+   "oracle_cls": 4,
+   "own_is_oracle": true,
+   "precision": 0.1457,
+   "recall": 0.3975,
+   "particles": 29468,
+   "share": 0.3088,
+   "f1": 0.2132,
+   "n_classes": 4,
+   "final_particles": 29468,
+   "final_resolution_a": 8.3,
+   "mm_fsc05_a": 13.392,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 360,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 21836,
+     "share": 0.2288,
+     "precision": 0.092,
+     "recall": 0.186,
+     "resolution_a": 12.449999
+    },
+    {
+     "cls": 2,
+     "particles": 22069,
+     "share": 0.2313,
+     "precision": 0.1136,
+     "recall": 0.2322,
+     "resolution_a": 12.449999
+    },
+    {
+     "cls": 3,
+     "particles": 22054,
+     "share": 0.2311,
+     "precision": 0.0902,
+     "recall": 0.1843,
+     "resolution_a": 12.449999
+    },
+    {
+     "cls": 4,
+     "particles": 29468,
+     "share": 0.3088,
+     "precision": 0.1457,
+     "recall": 0.3975,
+     "resolution_a": 11.492307
+    }
+   ]
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "a1",
+   "seed": 0,
+   "program": "celeris_3d",
+   "not_run": "not available at 0.4.4: HeteroRefine refuses one map given K times"
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "a1",
+   "seed": 1,
+   "program": "celeris_3d",
+   "not_run": "not available at 0.4.4: HeteroRefine refuses one map given K times"
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "a2",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.6431,
+   "recall": 0.8071,
+   "particles": 12536,
+   "share": 0.3471,
+   "f1": 0.7158,
+   "n_classes": 4,
+   "final_particles": 12414,
+   "final_resolution_a": 4.72,
+   "mm_fsc05_a": 4.608,
+   "halfcheck": "0 of 3, r 0.18 / 0.24 / 0.10; unconfirmed",
+   "halfcheck_chosen_r": 0.241,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.5014,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 288,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 288,
+   "final_apix": 1.345,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 7060,
+     "share": 0.1955,
+     "precision": 0.0984,
+     "recall": 0.0696,
+     "resolution_a": 16.84
+    },
+    {
+     "cls": 2,
+     "particles": 12536,
+     "share": 0.3471,
+     "precision": 0.6431,
+     "recall": 0.8071,
+     "resolution_a": 7.75
+    },
+    {
+     "cls": 3,
+     "particles": 8469,
+     "share": 0.2345,
+     "precision": 0.0692,
+     "recall": 0.0587,
+     "resolution_a": 18.45
+    },
+    {
+     "cls": 4,
+     "particles": 8049,
+     "share": 0.2229,
+     "precision": 0.0521,
+     "recall": 0.0419,
+     "resolution_a": 22.79
+    }
+   ]
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "a2",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.4977,
+   "recall": 0.6952,
+   "particles": 13951,
+   "share": 0.385,
+   "f1": 0.5801,
+   "n_classes": 4,
+   "final_particles": 13804,
+   "final_resolution_a": 7.91,
+   "mm_fsc05_a": 7.858,
+   "halfcheck": "0 of 3, r 0.11 / 0.07 / 0.04; unconfirmed",
+   "halfcheck_chosen_r": 0.068,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.5014,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 288,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 288,
+   "final_apix": 1.345,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 5913,
+     "share": 0.1632,
+     "precision": 0.1578,
+     "recall": 0.0934,
+     "resolution_a": 16.84
+    },
+    {
+     "cls": 2,
+     "particles": 13951,
+     "share": 0.385,
+     "precision": 0.4977,
+     "recall": 0.6952,
+     "resolution_a": 11.74
+    },
+    {
+     "cls": 3,
+     "particles": 9282,
+     "share": 0.2562,
+     "precision": 0.1352,
+     "recall": 0.1256,
+     "resolution_a": 22.79
+    },
+    {
+     "cls": 4,
+     "particles": 7087,
+     "share": 0.1956,
+     "precision": 0.0934,
+     "recall": 0.0663,
+     "resolution_a": 22.79
+    }
+   ]
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "a3",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 1,
+   "oracle_cls": 1,
+   "own_is_oracle": true,
+   "precision": 0.5954,
+   "recall": 0.7458,
+   "particles": 12512,
+   "share": 0.3463,
+   "f1": 0.6622,
+   "n_classes": 4,
+   "final_particles": 12415,
+   "final_resolution_a": 7.75,
+   "mm_fsc05_a": 10.091,
+   "halfcheck": "not measured: no band beyond 20.0 A, the resolution the halves shared",
+   "halfcheck_chosen_r": null,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.5014,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 288,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 288,
+   "final_apix": 1.345,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 12512,
+     "share": 0.3463,
+     "precision": 0.5954,
+     "recall": 0.7458,
+     "resolution_a": 9.93
+    },
+    {
+     "cls": 2,
+     "particles": 5681,
+     "share": 0.1572,
+     "precision": 0.1924,
+     "recall": 0.1094,
+     "resolution_a": 18.45
+    },
+    {
+     "cls": 3,
+     "particles": 8727,
+     "share": 0.2416,
+     "precision": 0.0881,
+     "recall": 0.077,
+     "resolution_a": 22.79
+    },
+    {
+     "cls": 4,
+     "particles": 9209,
+     "share": 0.2549,
+     "precision": 0.052,
+     "recall": 0.048,
+     "resolution_a": 21.52
+    }
+   ]
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "a3",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.694,
+   "recall": 0.5961,
+   "particles": 8579,
+   "share": 0.2363,
+   "f1": 0.6413,
+   "n_classes": 4,
+   "final_particles": 8534,
+   "final_resolution_a": 6.05,
+   "mm_fsc05_a": 6.085,
+   "halfcheck": "not measured: no band beyond 20.0 A, the resolution the halves shared",
+   "halfcheck_chosen_r": null,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.5014,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 288,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 288,
+   "final_apix": 1.345,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 8098,
+     "share": 0.223,
+     "precision": 0.1831,
+     "recall": 0.1485,
+     "resolution_a": 12.91
+    },
+    {
+     "cls": 2,
+     "particles": 8579,
+     "share": 0.2363,
+     "precision": 0.694,
+     "recall": 0.5961,
+     "resolution_a": 8.07
+    },
+    {
+     "cls": 3,
+     "particles": 11696,
+     "share": 0.3221,
+     "precision": 0.0947,
+     "recall": 0.1109,
+     "resolution_a": 21.52
+    },
+    {
+     "cls": 4,
+     "particles": 7940,
+     "share": 0.2187,
+     "precision": 0.1587,
+     "recall": 0.1261,
+     "resolution_a": 21.52
+    }
+   ]
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "b",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 3,
+   "oracle_cls": 3,
+   "own_is_oracle": true,
+   "precision": 0.5778,
+   "recall": 0.6253,
+   "particles": 10810,
+   "share": 0.3038,
+   "f1": 0.6006,
+   "n_classes": 3,
+   "final_particles": 10810,
+   "final_resolution_a": 8.07,
+   "mm_fsc05_a": 10.719,
+   "halfcheck": "2 of 2, r 0.57 / 0.56",
+   "halfcheck_chosen_r": null,
+   "class_map_job": "Class3D",
+   "class_map_box_px": 288,
+   "class_map_apix": 1.345,
+   "class_map_box_reduced": false,
+   "class_map_full_box_px": 288,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.345,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 23168,
+     "share": 0.6511,
+     "precision": 0.1465,
+     "recall": 0.3398,
+     "resolution_a": 16.84
+    },
+    {
+     "cls": 2,
+     "particles": 1605,
+     "share": 0.0451,
+     "precision": 0.0629,
+     "recall": 0.0101,
+     "resolution_a": 24.21
+    },
+    {
+     "cls": 3,
+     "particles": 10810,
+     "share": 0.3038,
+     "precision": 0.5778,
+     "recall": 0.6253,
+     "resolution_a": 9.01
+    }
+   ]
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "b",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 4,
+   "oracle_cls": 4,
+   "own_is_oracle": true,
+   "precision": 0.3038,
+   "recall": 0.9521,
+   "particles": 31305,
+   "share": 0.8807,
+   "f1": 0.4606,
+   "n_classes": 4,
+   "final_particles": 31305,
+   "final_resolution_a": 9.93,
+   "mm_fsc05_a": 12.403,
+   "halfcheck": "2 of 3, r -0.02 / 0.43 / 0.60",
+   "halfcheck_chosen_r": -0.021,
+   "class_map_job": "Class3D",
+   "class_map_box_px": 288,
+   "class_map_apix": 1.345,
+   "class_map_box_reduced": false,
+   "class_map_full_box_px": 288,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.345,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 2433,
+     "share": 0.0684,
+     "precision": 0.0604,
+     "recall": 0.0147,
+     "resolution_a": 24.21
+    },
+    {
+     "cls": 2,
+     "particles": 1611,
+     "share": 0.0453,
+     "precision": 0.0565,
+     "recall": 0.0091,
+     "resolution_a": 22.79
+    },
+    {
+     "cls": 3,
+     "particles": 196,
+     "share": 0.0055,
+     "precision": 0.0408,
+     "recall": 0.0008,
+     "resolution_a": 35.21
+    },
+    {
+     "cls": 4,
+     "particles": 31305,
+     "share": 0.8807,
+     "precision": 0.3038,
+     "recall": 0.9521,
+     "resolution_a": 15.49
+    }
+   ]
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "c",
+   "seed": 0,
+   "program": "celeris_2d",
+   "own_cls": null,
+   "oracle_cls": null,
+   "own_is_oracle": null,
+   "precision": 0.055,
+   "recall": 0.013,
+   "particles": 2362,
+   "share": null,
+   "f1": null,
+   "n_classes": null,
+   "final_particles": 2362,
+   "final_resolution_a": 12.11,
+   "mm_fsc05_a": 32.294,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.345,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": []
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "ceil",
+   "seed": 0,
+   "program": "deposited_picks",
+   "own_cls": null,
+   "oracle_cls": null,
+   "own_is_oracle": null,
+   "precision": null,
+   "recall": null,
+   "particles": null,
+   "share": null,
+   "f1": null,
+   "n_classes": null,
+   "final_particles": 9989,
+   "final_resolution_a": 5.03,
+   "mm_fsc05_a": 4.755,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.345,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": []
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "cs_i",
+   "seed": 0,
+   "program": "cryosparc_v5.0.6_hetero_i",
+   "own_cls": 1,
+   "oracle_cls": 1,
+   "own_is_oracle": true,
+   "precision": 0.5563,
+   "recall": 0.863,
+   "particles": 15496,
+   "share": 0.4195,
+   "f1": 0.6766,
+   "n_classes": 4,
+   "final_particles": 15496,
+   "final_resolution_a": 7.75,
+   "mm_fsc05_a": 10.122,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.345,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 15496,
+     "share": 0.4195,
+     "precision": 0.5563,
+     "recall": 0.863,
+     "resolution_a": 9.59
+    },
+    {
+     "cls": 2,
+     "particles": 10015,
+     "share": 0.2711,
+     "precision": 0.0453,
+     "recall": 0.0454,
+     "resolution_a": 14.49
+    },
+    {
+     "cls": 3,
+     "particles": 5552,
+     "share": 0.1503,
+     "precision": 0.1401,
+     "recall": 0.0779,
+     "resolution_a": 15.1
+    },
+    {
+     "cls": 4,
+     "particles": 5880,
+     "share": 0.1592,
+     "precision": 0.0231,
+     "recall": 0.0136,
+     "resolution_a": 15.05
+    }
+   ]
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "cs_ii",
+   "seed": 0,
+   "program": "cryosparc_v5.0.6_hetero_ii",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.6466,
+   "recall": 0.8697,
+   "particles": 13435,
+   "share": 0.3637,
+   "f1": 0.7417,
+   "n_classes": 4,
+   "final_particles": 13435,
+   "final_resolution_a": 8.8,
+   "mm_fsc05_a": 10.895,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.345,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 6986,
+     "share": 0.1891,
+     "precision": 0.087,
+     "recall": 0.0609,
+     "resolution_a": 10.09
+    },
+    {
+     "cls": 2,
+     "particles": 13435,
+     "share": 0.3637,
+     "precision": 0.6466,
+     "recall": 0.8697,
+     "resolution_a": 10.07
+    },
+    {
+     "cls": 3,
+     "particles": 9909,
+     "share": 0.2682,
+     "precision": 0.0306,
+     "recall": 0.0303,
+     "resolution_a": 14.86
+    },
+    {
+     "cls": 4,
+     "particles": 6613,
+     "share": 0.179,
+     "precision": 0.0591,
+     "recall": 0.0391,
+     "resolution_a": 15.18
+    }
+   ]
+  },
+  {
+   "case": "j2",
+   "set": "D1",
+   "real_share": 0.2704,
+   "workflow": "relion",
+   "seed": 0,
+   "program": "relion_4.0.2_class3d",
+   "own_cls": 4,
+   "oracle_cls": 4,
+   "own_is_oracle": true,
+   "precision": 0.6826,
+   "recall": 0.6426,
+   "particles": 9404,
+   "share": 0.2546,
+   "f1": 0.662,
+   "n_classes": 4,
+   "final_particles": 9404,
+   "final_resolution_a": 7.31,
+   "mm_fsc05_a": 9.85,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.345,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 5512,
+     "share": 0.1492,
+     "precision": 0.195,
+     "recall": 0.1076,
+     "resolution_a": 16.13997
+    },
+    {
+     "cls": 2,
+     "particles": 16551,
+     "share": 0.448,
+     "precision": 0.0363,
+     "recall": 0.0601,
+     "resolution_a": 18.44568
+    },
+    {
+     "cls": 3,
+     "particles": 5476,
+     "share": 0.1482,
+     "precision": 0.3461,
+     "recall": 0.1897,
+     "resolution_a": 20.387331
+    },
+    {
+     "cls": 4,
+     "particles": 9404,
+     "share": 0.2546,
+     "precision": 0.6826,
+     "recall": 0.6426,
+     "resolution_a": 13.357217
+    }
+   ]
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "a1",
+   "seed": 0,
+   "program": "celeris_3d",
+   "not_run": "not available at 0.4.4: HeteroRefine refuses one map given K times"
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "a1",
+   "seed": 1,
+   "program": "celeris_3d",
+   "not_run": "not available at 0.4.4: HeteroRefine refuses one map given K times"
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "a2",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.4008,
+   "recall": 0.3433,
+   "particles": 25818,
+   "share": 0.2732,
+   "f1": 0.3698,
+   "n_classes": 4,
+   "final_particles": 25788,
+   "final_resolution_a": 6.99,
+   "mm_fsc05_a": 7.341,
+   "halfcheck": "2 of 3, r 0.28 / 0.45 / 0.33",
+   "halfcheck_chosen_r": 0.449,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 256,
+   "class_map_apix": 1.31,
+   "class_map_box_reduced": false,
+   "class_map_full_box_px": 256,
+   "class_map_gpu_gb": null,
+   "final_box_px": 256,
+   "final_apix": 1.31,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 30493,
+     "share": 0.3226,
+     "precision": 0.2787,
+     "recall": 0.2819,
+     "resolution_a": 15.24
+    },
+    {
+     "cls": 2,
+     "particles": 25818,
+     "share": 0.2732,
+     "precision": 0.4008,
+     "recall": 0.3433,
+     "resolution_a": 8.18
+    },
+    {
+     "cls": 3,
+     "particles": 16089,
+     "share": 0.1702,
+     "precision": 0.3446,
+     "recall": 0.1839,
+     "resolution_a": 9.32
+    },
+    {
+     "cls": 4,
+     "particles": 22115,
+     "share": 0.234,
+     "precision": 0.2384,
+     "recall": 0.1749,
+     "resolution_a": 22.36
+    }
+   ]
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "a2",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 1,
+   "oracle_cls": 1,
+   "own_is_oracle": true,
+   "precision": 0.3951,
+   "recall": 0.3592,
+   "particles": 27400,
+   "share": 0.2903,
+   "f1": 0.3763,
+   "n_classes": 4,
+   "final_particles": 27377,
+   "final_resolution_a": 6.84,
+   "mm_fsc05_a": 7.213,
+   "halfcheck": "2 of 3, r 0.46 / 0.27 / 0.33",
+   "halfcheck_chosen_r": 0.457,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 256,
+   "class_map_apix": 1.31,
+   "class_map_box_reduced": false,
+   "class_map_full_box_px": 256,
+   "class_map_gpu_gb": null,
+   "final_box_px": 256,
+   "final_apix": 1.31,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 27400,
+     "share": 0.2903,
+     "precision": 0.3951,
+     "recall": 0.3592,
+     "resolution_a": 7.98
+    },
+    {
+     "cls": 2,
+     "particles": 28330,
+     "share": 0.3002,
+     "precision": 0.2192,
+     "recall": 0.206,
+     "resolution_a": 17.65
+    },
+    {
+     "cls": 3,
+     "particles": 15603,
+     "share": 0.1653,
+     "precision": 0.3744,
+     "recall": 0.1938,
+     "resolution_a": 8.83
+    },
+    {
+     "cls": 4,
+     "particles": 23036,
+     "share": 0.2441,
+     "precision": 0.2941,
+     "recall": 0.2247,
+     "resolution_a": 16.77
+    }
+   ]
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "a3",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 1,
+   "oracle_cls": 1,
+   "own_is_oracle": true,
+   "precision": 0.3951,
+   "recall": 0.2656,
+   "particles": 20265,
+   "share": 0.2144,
+   "f1": 0.3177,
+   "n_classes": 4,
+   "final_particles": 20236,
+   "final_resolution_a": 6.99,
+   "mm_fsc05_a": 7.364,
+   "halfcheck": "2 of 4, r 0.40 / 0.37 / 0.19 / 0.28",
+   "halfcheck_chosen_r": 0.404,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 256,
+   "class_map_apix": 1.31,
+   "class_map_box_reduced": false,
+   "class_map_full_box_px": 256,
+   "class_map_gpu_gb": null,
+   "final_box_px": 256,
+   "final_apix": 1.31,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 20265,
+     "share": 0.2144,
+     "precision": 0.3951,
+     "recall": 0.2656,
+     "resolution_a": 8.38
+    },
+    {
+     "cls": 2,
+     "particles": 19584,
+     "share": 0.2072,
+     "precision": 0.3572,
+     "recall": 0.2321,
+     "resolution_a": 8.6
+    },
+    {
+     "cls": 3,
+     "particles": 34728,
+     "share": 0.3675,
+     "precision": 0.213,
+     "recall": 0.2454,
+     "resolution_a": 22.36
+    },
+    {
+     "cls": 4,
+     "particles": 19926,
+     "share": 0.2109,
+     "precision": 0.367,
+     "recall": 0.2426,
+     "resolution_a": 9.32
+    }
+   ]
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "a3",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 1,
+   "oracle_cls": 4,
+   "own_is_oracle": false,
+   "precision": 0.3799,
+   "recall": 0.3017,
+   "particles": 23940,
+   "share": 0.2537,
+   "f1": 0.3363,
+   "n_classes": 4,
+   "final_particles": 23911,
+   "final_resolution_a": 6.84,
+   "mm_fsc05_a": 7.264,
+   "halfcheck": "2 of 4, r 0.57 / 0.23 / 0.29 / 0.33",
+   "halfcheck_chosen_r": 0.573,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 256,
+   "class_map_apix": 1.31,
+   "class_map_box_reduced": false,
+   "class_map_full_box_px": 256,
+   "class_map_gpu_gb": null,
+   "final_box_px": 256,
+   "final_apix": 1.31,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 23940,
+     "share": 0.2537,
+     "precision": 0.3799,
+     "recall": 0.3017,
+     "resolution_a": 7.8
+    },
+    {
+     "cls": 2,
+     "particles": 36684,
+     "share": 0.3887,
+     "precision": 0.2242,
+     "recall": 0.2729,
+     "resolution_a": 17.65
+    },
+    {
+     "cls": 3,
+     "particles": 17897,
+     "share": 0.1896,
+     "precision": 0.3439,
+     "recall": 0.2042,
+     "resolution_a": 9.58
+    },
+    {
+     "cls": 4,
+     "particles": 15855,
+     "share": 0.168,
+     "precision": 0.3917,
+     "recall": 0.206,
+     "resolution_a": 8.83
+    }
+   ]
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "b",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.3178,
+   "recall": 0.9851,
+   "particles": 93428,
+   "share": 0.9996,
+   "f1": 0.4806,
+   "n_classes": 2,
+   "final_particles": 93428,
+   "final_resolution_a": 6.99,
+   "mm_fsc05_a": 7.158,
+   "halfcheck": "no pair; unconfirmed",
+   "halfcheck_chosen_r": null,
+   "class_map_job": "Class3D",
+   "class_map_box_px": 256,
+   "class_map_apix": 1.31,
+   "class_map_box_reduced": false,
+   "class_map_full_box_px": 256,
+   "class_map_gpu_gb": null,
+   "final_box_px": 256,
+   "final_apix": 1.31,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 41,
+     "share": 0.0004,
+     "precision": 0.0,
+     "recall": 0.0,
+     "resolution_a": null
+    },
+    {
+     "cls": 2,
+     "particles": 93428,
+     "share": 0.9996,
+     "precision": 0.3178,
+     "recall": 0.9851,
+     "resolution_a": 8.38
+    }
+   ]
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "b",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.3182,
+   "recall": 0.9846,
+   "particles": 93277,
+   "share": 0.9993,
+   "f1": 0.481,
+   "n_classes": 3,
+   "final_particles": 93277,
+   "final_resolution_a": 6.99,
+   "mm_fsc05_a": 6.935,
+   "halfcheck": "no pair; unconfirmed",
+   "halfcheck_chosen_r": null,
+   "class_map_job": "Class3D",
+   "class_map_box_px": 256,
+   "class_map_apix": 1.31,
+   "class_map_box_reduced": false,
+   "class_map_full_box_px": 256,
+   "class_map_gpu_gb": null,
+   "final_box_px": 256,
+   "final_apix": 1.31,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 0,
+     "share": 0.0,
+     "precision": 0.0,
+     "recall": 0.0,
+     "resolution_a": null
+    },
+    {
+     "cls": 2,
+     "particles": 93277,
+     "share": 0.9993,
+     "precision": 0.3182,
+     "recall": 0.9846,
+     "resolution_a": 7.14
+    },
+    {
+     "cls": 3,
+     "particles": 62,
+     "share": 0.0007,
+     "precision": 0.0,
+     "recall": 0.0,
+     "resolution_a": null
+    }
+   ]
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "c",
+   "seed": 0,
+   "program": "celeris_2d",
+   "own_cls": null,
+   "oracle_cls": null,
+   "own_is_oracle": null,
+   "precision": 0.3938,
+   "recall": 0.706,
+   "particles": 54038,
+   "share": null,
+   "f1": null,
+   "n_classes": null,
+   "final_particles": 54038,
+   "final_resolution_a": 6.99,
+   "mm_fsc05_a": 7.56,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 256,
+   "final_apix": 1.31,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": []
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "ceil",
+   "seed": 0,
+   "program": "deposited_picks",
+   "own_cls": null,
+   "oracle_cls": null,
+   "own_is_oracle": null,
+   "precision": null,
+   "recall": null,
+   "particles": null,
+   "share": null,
+   "f1": null,
+   "n_classes": null,
+   "final_particles": 30142,
+   "final_resolution_a": 6.71,
+   "mm_fsc05_a": 7.762,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 256,
+   "final_apix": 1.31,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": []
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "cs_i",
+   "seed": 0,
+   "program": "cryosparc_v5.0.6_hetero_i",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.3435,
+   "recall": 0.6381,
+   "particles": 55994,
+   "share": 0.5786,
+   "f1": 0.4466,
+   "n_classes": 4,
+   "final_particles": 55994,
+   "final_resolution_a": 6.45,
+   "mm_fsc05_a": 6.652,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 256,
+   "final_apix": 1.31,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 24387,
+     "share": 0.252,
+     "precision": 0.3163,
+     "recall": 0.2559,
+     "resolution_a": 8.33
+    },
+    {
+     "cls": 2,
+     "particles": 55994,
+     "share": 0.5786,
+     "precision": 0.3435,
+     "recall": 0.6381,
+     "resolution_a": 7.82
+    },
+    {
+     "cls": 3,
+     "particles": 7054,
+     "share": 0.0729,
+     "precision": 0.1975,
+     "recall": 0.0462,
+     "resolution_a": 12.32
+    },
+    {
+     "cls": 4,
+     "particles": 9345,
+     "share": 0.0966,
+     "precision": 0.1928,
+     "recall": 0.0598,
+     "resolution_a": 12.22
+    }
+   ]
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "cs_ii",
+   "seed": 0,
+   "program": "cryosparc_v5.0.6_hetero_ii",
+   "own_cls": 4,
+   "oracle_cls": 2,
+   "own_is_oracle": false,
+   "precision": 0.3365,
+   "recall": 0.4621,
+   "particles": 41392,
+   "share": 0.4277,
+   "f1": 0.3895,
+   "n_classes": 4,
+   "final_particles": 41392,
+   "final_resolution_a": 6.58,
+   "mm_fsc05_a": 6.747,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 256,
+   "final_apix": 1.31,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 12007,
+     "share": 0.1241,
+     "precision": 0.2989,
+     "recall": 0.1191,
+     "resolution_a": 9.72
+    },
+    {
+     "cls": 2,
+     "particles": 27724,
+     "share": 0.2865,
+     "precision": 0.3788,
+     "recall": 0.3484,
+     "resolution_a": 8.36
+    },
+    {
+     "cls": 3,
+     "particles": 15657,
+     "share": 0.1618,
+     "precision": 0.1355,
+     "recall": 0.0704,
+     "resolution_a": 12.67
+    },
+    {
+     "cls": 4,
+     "particles": 41392,
+     "share": 0.4277,
+     "precision": 0.3365,
+     "recall": 0.4621,
+     "resolution_a": 8.1
+    }
+   ]
+  },
+  {
+   "case": "j3",
+   "set": "N1",
+   "real_share": 0.3114,
+   "workflow": "relion",
+   "seed": 0,
+   "program": "relion_4.0.2_class3d",
+   "own_cls": 1,
+   "oracle_cls": 1,
+   "own_is_oracle": true,
+   "precision": 0.4056,
+   "recall": 0.5147,
+   "particles": 38247,
+   "share": 0.3952,
+   "f1": 0.4537,
+   "n_classes": 4,
+   "final_particles": 38247,
+   "final_resolution_a": 6.84,
+   "mm_fsc05_a": 7.225,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 256,
+   "final_apix": 1.31,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 38247,
+     "share": 0.3952,
+     "precision": 0.4056,
+     "recall": 0.5147,
+     "resolution_a": 9.581728
+    },
+    {
+     "cls": 2,
+     "particles": 22472,
+     "share": 0.2322,
+     "precision": 0.2008,
+     "recall": 0.1497,
+     "resolution_a": 15.243658
+    },
+    {
+     "cls": 3,
+     "particles": 17859,
+     "share": 0.1845,
+     "precision": 0.2596,
+     "recall": 0.1538,
+     "resolution_a": 12.420758
+    },
+    {
+     "cls": 4,
+     "particles": 18202,
+     "share": 0.1881,
+     "precision": 0.3011,
+     "recall": 0.1818,
+     "resolution_a": 11.564154
+    }
+   ]
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "a1",
+   "seed": 0,
+   "program": "celeris_3d",
+   "not_run": "not available at 0.4.4: HeteroRefine refuses one map given K times"
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "a1",
+   "seed": 1,
+   "program": "celeris_3d",
+   "not_run": "not available at 0.4.4: HeteroRefine refuses one map given K times"
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "a2",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 3,
+   "oracle_cls": 3,
+   "own_is_oracle": true,
+   "precision": 0.1989,
+   "recall": 0.2912,
+   "particles": 12151,
+   "share": 0.1528,
+   "f1": 0.2364,
+   "n_classes": 4,
+   "final_particles": 12131,
+   "final_resolution_a": 7.97,
+   "mm_fsc05_a": 16.365,
+   "halfcheck": "not measured: no band beyond 20.0 A, the resolution the halves shared",
+   "halfcheck_chosen_r": null,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.2353,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 384,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 384,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 31042,
+     "share": 0.3904,
+     "precision": 0.0597,
+     "recall": 0.2234,
+     "resolution_a": 18.75
+    },
+    {
+     "cls": 2,
+     "particles": 22856,
+     "share": 0.2874,
+     "precision": 0.1222,
+     "recall": 0.3366,
+     "resolution_a": 19.92
+    },
+    {
+     "cls": 3,
+     "particles": 12151,
+     "share": 0.1528,
+     "precision": 0.1989,
+     "recall": 0.2912,
+     "resolution_a": 12.75
+    },
+    {
+     "cls": 4,
+     "particles": 13469,
+     "share": 0.1694,
+     "precision": 0.0487,
+     "recall": 0.079,
+     "resolution_a": 19.92
+    }
+   ]
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "a2",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.2335,
+   "recall": 0.3305,
+   "particles": 11747,
+   "share": 0.1462,
+   "f1": 0.2737,
+   "n_classes": 4,
+   "final_particles": 11730,
+   "final_resolution_a": 3.75,
+   "mm_fsc05_a": 7.811,
+   "halfcheck": "not measured: no band beyond 20.0 A, the resolution the halves shared",
+   "halfcheck_chosen_r": null,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.2353,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 384,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 384,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 43654,
+     "share": 0.5434,
+     "precision": 0.0879,
+     "recall": 0.4623,
+     "resolution_a": 18.75
+    },
+    {
+     "cls": 2,
+     "particles": 11747,
+     "share": 0.1462,
+     "precision": 0.2335,
+     "recall": 0.3305,
+     "resolution_a": 17.71
+    },
+    {
+     "cls": 3,
+     "particles": 4811,
+     "share": 0.0599,
+     "precision": 0.0042,
+     "recall": 0.0024,
+     "resolution_a": 12.75
+    },
+    {
+     "cls": 4,
+     "particles": 20118,
+     "share": 0.2504,
+     "precision": 0.0574,
+     "recall": 0.139,
+     "resolution_a": 19.92
+    }
+   ]
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "a3",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 3,
+   "oracle_cls": 3,
+   "own_is_oracle": true,
+   "precision": 0.0923,
+   "recall": 0.4182,
+   "particles": 37587,
+   "share": 0.474,
+   "f1": 0.1512,
+   "n_classes": 4,
+   "final_particles": 36094,
+   "final_resolution_a": 17.71,
+   "mm_fsc05_a": 40.382,
+   "halfcheck": "not measured: no band beyond 20.0 A, the resolution the halves shared",
+   "halfcheck_chosen_r": null,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.2353,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 384,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 384,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 5487,
+     "share": 0.0692,
+     "precision": 0.1052,
+     "recall": 0.0695,
+     "resolution_a": 18.75
+    },
+    {
+     "cls": 2,
+     "particles": 7540,
+     "share": 0.0951,
+     "precision": 0.195,
+     "recall": 0.1771,
+     "resolution_a": 18.75
+    },
+    {
+     "cls": 3,
+     "particles": 37587,
+     "share": 0.474,
+     "precision": 0.0923,
+     "recall": 0.4182,
+     "resolution_a": 19.92
+    },
+    {
+     "cls": 4,
+     "particles": 28691,
+     "share": 0.3618,
+     "precision": 0.075,
+     "recall": 0.2594,
+     "resolution_a": 19.92
+    }
+   ]
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "a3",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 3,
+   "oracle_cls": 4,
+   "own_is_oracle": false,
+   "precision": 0.0247,
+   "recall": 0.093,
+   "particles": 31198,
+   "share": 0.3897,
+   "f1": 0.039,
+   "n_classes": 4,
+   "final_particles": 30277,
+   "final_resolution_a": 18.75,
+   "mm_fsc05_a": 35.163,
+   "halfcheck": "not measured: no band beyond 20.0 A, the resolution the halves shared",
+   "halfcheck_chosen_r": null,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.2353,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 384,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 384,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 5134,
+     "share": 0.0641,
+     "precision": 0.0641,
+     "recall": 0.0396,
+     "resolution_a": 18.75
+    },
+    {
+     "cls": 2,
+     "particles": 3833,
+     "share": 0.0479,
+     "precision": 0.0123,
+     "recall": 0.0057,
+     "resolution_a": 18.75
+    },
+    {
+     "cls": 3,
+     "particles": 31198,
+     "share": 0.3897,
+     "precision": 0.0247,
+     "recall": 0.093,
+     "resolution_a": 18.75
+    },
+    {
+     "cls": 4,
+     "particles": 39891,
+     "share": 0.4983,
+     "precision": 0.1647,
+     "recall": 0.7917,
+     "resolution_a": 18.75
+    }
+   ]
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "b",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 1,
+   "oracle_cls": 1,
+   "own_is_oracle": true,
+   "precision": 0.1075,
+   "recall": 0.9487,
+   "particles": 73244,
+   "share": 0.9925,
+   "f1": 0.1931,
+   "n_classes": 2,
+   "final_particles": 73244,
+   "final_resolution_a": 6.93,
+   "mm_fsc05_a": 43.258,
+   "halfcheck": "2 of 2, r 0.81 / 0.81",
+   "halfcheck_chosen_r": 0.806,
+   "class_map_job": "Class3D",
+   "class_map_box_px": 352,
+   "class_map_apix": 0.9055,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 384,
+   "class_map_gpu_gb": 45.1,
+   "final_box_px": 384,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 73244,
+     "share": 0.9925,
+     "precision": 0.1075,
+     "recall": 0.9487,
+     "resolution_a": 7.08
+    },
+    {
+     "cls": 2,
+     "particles": 554,
+     "share": 0.0075,
+     "precision": 0.0036,
+     "recall": 0.0002,
+     "resolution_a": 18.75
+    }
+   ]
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "b",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.1084,
+   "recall": 0.9573,
+   "particles": 73313,
+   "share": 0.9944,
+   "f1": 0.1947,
+   "n_classes": 2,
+   "final_particles": 73313,
+   "final_resolution_a": 7.08,
+   "mm_fsc05_a": 23.535,
+   "halfcheck": "2 of 2, r 0.78 / 0.78",
+   "halfcheck_chosen_r": 0.78,
+   "class_map_job": "Class3D",
+   "class_map_box_px": 352,
+   "class_map_apix": 0.9055,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 384,
+   "class_map_gpu_gb": 45.1,
+   "final_box_px": 384,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 415,
+     "share": 0.0056,
+     "precision": 0.0024,
+     "recall": 0.0001,
+     "resolution_a": 18.75
+    },
+    {
+     "cls": 2,
+     "particles": 73313,
+     "share": 0.9944,
+     "precision": 0.1084,
+     "recall": 0.9573,
+     "resolution_a": 6.64
+    }
+   ]
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "c",
+   "seed": 0,
+   "program": "celeris_2d",
+   "own_cls": null,
+   "oracle_cls": null,
+   "own_is_oracle": null,
+   "precision": 0.2124,
+   "recall": 0.7769,
+   "particles": 30355,
+   "share": null,
+   "f1": null,
+   "n_classes": null,
+   "final_particles": 30355,
+   "final_resolution_a": 3.54,
+   "mm_fsc05_a": 21.176,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 384,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": []
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "ceil",
+   "seed": 0,
+   "program": "deposited_picks",
+   "own_cls": null,
+   "oracle_cls": null,
+   "own_is_oracle": null,
+   "precision": null,
+   "recall": null,
+   "particles": null,
+   "share": null,
+   "f1": null,
+   "n_classes": null,
+   "final_particles": 8300,
+   "final_resolution_a": 3.39,
+   "mm_fsc05_a": 3.215,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 384,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": []
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "cs_i",
+   "seed": 0,
+   "program": "cryosparc_v5.0.6_hetero_i",
+   "own_cls": 4,
+   "oracle_cls": 4,
+   "own_is_oracle": true,
+   "precision": 0.2095,
+   "recall": 0.9893,
+   "particles": 39188,
+   "share": 0.4512,
+   "f1": 0.3458,
+   "n_classes": 4,
+   "final_particles": 39188,
+   "final_resolution_a": 3.58,
+   "mm_fsc05_a": 12.598,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 384,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 20613,
+     "share": 0.2374,
+     "precision": 0.0009,
+     "recall": 0.0022,
+     "resolution_a": 10.69
+    },
+    {
+     "cls": 2,
+     "particles": 13188,
+     "share": 0.1519,
+     "precision": 0.005,
+     "recall": 0.008,
+     "resolution_a": 7.62
+    },
+    {
+     "cls": 3,
+     "particles": 13856,
+     "share": 0.1595,
+     "precision": 0.0004,
+     "recall": 0.0006,
+     "resolution_a": 12.23
+    },
+    {
+     "cls": 4,
+     "particles": 39188,
+     "share": 0.4512,
+     "precision": 0.2095,
+     "recall": 0.9893,
+     "resolution_a": 7.35
+    }
+   ]
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "cs_ii",
+   "seed": 0,
+   "program": "cryosparc_v5.0.6_hetero_ii",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.2116,
+   "recall": 0.9922,
+   "particles": 38912,
+   "share": 0.4481,
+   "f1": 0.3489,
+   "n_classes": 4,
+   "final_particles": 38912,
+   "final_resolution_a": 3.5,
+   "mm_fsc05_a": 12.164,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 384,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 9292,
+     "share": 0.107,
+     "precision": 0.0015,
+     "recall": 0.0017,
+     "resolution_a": 13.23
+    },
+    {
+     "cls": 2,
+     "particles": 38912,
+     "share": 0.4481,
+     "precision": 0.2116,
+     "recall": 0.9922,
+     "resolution_a": 7.41
+    },
+    {
+     "cls": 3,
+     "particles": 10935,
+     "share": 0.1259,
+     "precision": 0.0004,
+     "recall": 0.0005,
+     "resolution_a": 12.91
+    },
+    {
+     "cls": 4,
+     "particles": 27706,
+     "share": 0.319,
+     "precision": 0.0017,
+     "recall": 0.0057,
+     "resolution_a": 8.44
+    }
+   ]
+  },
+  {
+   "case": "j4",
+   "set": "D2",
+   "real_share": 0.0956,
+   "workflow": "relion",
+   "seed": 0,
+   "program": "relion_4.0.2_class3d",
+   "own_cls": 1,
+   "oracle_cls": 1,
+   "own_is_oracle": true,
+   "precision": 0.2174,
+   "recall": 0.6405,
+   "particles": 24447,
+   "share": 0.2815,
+   "f1": 0.3247,
+   "n_classes": 4,
+   "final_particles": 24447,
+   "final_resolution_a": 9.37,
+   "mm_fsc05_a": 16.585,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 384,
+   "final_apix": 0.83,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 24447,
+     "share": 0.2815,
+     "precision": 0.2174,
+     "recall": 0.6405,
+     "resolution_a": 10.28129
+    },
+    {
+     "cls": 2,
+     "particles": 15036,
+     "share": 0.1731,
+     "precision": 0.0339,
+     "recall": 0.0614,
+     "resolution_a": 13.28
+    },
+    {
+     "cls": 3,
+     "particles": 33945,
+     "share": 0.3909,
+     "precision": 0.0007,
+     "recall": 0.0029,
+     "resolution_a": 12.7488
+    },
+    {
+     "cls": 4,
+     "particles": 13417,
+     "share": 0.1545,
+     "precision": 0.1826,
+     "recall": 0.2952,
+     "resolution_a": 12.258462
+    }
+   ]
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "a1",
+   "seed": 0,
+   "program": "celeris_3d",
+   "not_run": "not available at 0.4.4: HeteroRefine refuses one map given K times"
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "a1",
+   "seed": 1,
+   "program": "celeris_3d",
+   "not_run": "not available at 0.4.4: HeteroRefine refuses one map given K times"
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "a2",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 1,
+   "oracle_cls": 4,
+   "own_is_oracle": false,
+   "precision": 0.3123,
+   "recall": 0.3251,
+   "particles": 21931,
+   "share": 0.3615,
+   "f1": 0.3186,
+   "n_classes": 4,
+   "final_particles": 21832,
+   "final_resolution_a": 2.85,
+   "mm_fsc05_a": 2.954,
+   "halfcheck": "0 of 3, r 0.22 / 0.20 / 0.04; unconfirmed",
+   "halfcheck_chosen_r": 0.216,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.4679,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 288,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 288,
+   "final_apix": 1.315,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 21931,
+     "share": 0.3615,
+     "precision": 0.3123,
+     "recall": 0.3251,
+     "resolution_a": 4.98
+    },
+    {
+     "cls": 2,
+     "particles": 17078,
+     "share": 0.2815,
+     "precision": 0.3743,
+     "recall": 0.3034,
+     "resolution_a": 6.01
+    },
+    {
+     "cls": 3,
+     "particles": 6407,
+     "share": 0.1056,
+     "precision": 0.0415,
+     "recall": 0.0126,
+     "resolution_a": 21.04
+    },
+    {
+     "cls": 4,
+     "particles": 15244,
+     "share": 0.2513,
+     "precision": 0.4801,
+     "recall": 0.3474,
+     "resolution_a": 6.01
+    }
+   ]
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "a2",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 1,
+   "oracle_cls": 4,
+   "own_is_oracle": false,
+   "precision": 0.4108,
+   "recall": 0.4558,
+   "particles": 23381,
+   "share": 0.3854,
+   "f1": 0.4321,
+   "n_classes": 4,
+   "final_particles": 23345,
+   "final_resolution_a": 2.78,
+   "mm_fsc05_a": 2.872,
+   "halfcheck": "0 of 3, r 0.20 / 0.14 / 0.07; unconfirmed",
+   "halfcheck_chosen_r": 0.197,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.4679,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 288,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 288,
+   "final_apix": 1.315,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 23381,
+     "share": 0.3854,
+     "precision": 0.4108,
+     "recall": 0.4558,
+     "resolution_a": 3.79
+    },
+    {
+     "cls": 2,
+     "particles": 16110,
+     "share": 0.2655,
+     "precision": 0.4003,
+     "recall": 0.3061,
+     "resolution_a": 4.21
+    },
+    {
+     "cls": 3,
+     "particles": 12579,
+     "share": 0.2073,
+     "precision": 0.0549,
+     "recall": 0.0328,
+     "resolution_a": 19.93
+    },
+    {
+     "cls": 4,
+     "particles": 8600,
+     "share": 0.1418,
+     "precision": 0.4719,
+     "recall": 0.1926,
+     "resolution_a": 4.4
+    }
+   ]
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "a3",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 2,
+   "oracle_cls": 2,
+   "own_is_oracle": true,
+   "precision": 0.3933,
+   "recall": 0.2572,
+   "particles": 13781,
+   "share": 0.2261,
+   "f1": 0.311,
+   "n_classes": 4,
+   "final_particles": 13770,
+   "final_resolution_a": 2.89,
+   "mm_fsc05_a": 2.971,
+   "halfcheck": "0 of 4, r 0.18 / 0.29 / 0.19 / 0.14; unconfirmed",
+   "halfcheck_chosen_r": 0.287,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.4679,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 288,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 288,
+   "final_apix": 1.315,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 7128,
+     "share": 0.117,
+     "precision": 0.3255,
+     "recall": 0.1101,
+     "resolution_a": 5.92
+    },
+    {
+     "cls": 2,
+     "particles": 13781,
+     "share": 0.2261,
+     "precision": 0.3933,
+     "recall": 0.2572,
+     "resolution_a": 4.35
+    },
+    {
+     "cls": 3,
+     "particles": 10404,
+     "share": 0.1707,
+     "precision": 0.3141,
+     "recall": 0.1551,
+     "resolution_a": 6.01
+    },
+    {
+     "cls": 4,
+     "particles": 29636,
+     "share": 0.4862,
+     "precision": 0.3304,
+     "recall": 0.4647,
+     "resolution_a": 7.15
+    }
+   ]
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "a3",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 1,
+   "oracle_cls": 2,
+   "own_is_oracle": false,
+   "precision": 0.4144,
+   "recall": 0.3195,
+   "particles": 16241,
+   "share": 0.2675,
+   "f1": 0.3608,
+   "n_classes": 4,
+   "final_particles": 16224,
+   "final_resolution_a": 2.91,
+   "mm_fsc05_a": 2.979,
+   "halfcheck": "2 of 4, r 0.46 / 0.45 / 0.20 / 0.12",
+   "halfcheck_chosen_r": 0.461,
+   "class_map_job": "HeteroRefine",
+   "class_map_box_px": 258,
+   "class_map_apix": 1.4679,
+   "class_map_box_reduced": true,
+   "class_map_full_box_px": 288,
+   "class_map_gpu_gb": 45.3,
+   "final_box_px": 288,
+   "final_apix": 1.315,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 16241,
+     "share": 0.2675,
+     "precision": 0.4144,
+     "recall": 0.3195,
+     "resolution_a": 4.4
+    },
+    {
+     "cls": 2,
+     "particles": 21033,
+     "share": 0.3464,
+     "precision": 0.4557,
+     "recall": 0.4549,
+     "resolution_a": 4.4
+    },
+    {
+     "cls": 3,
+     "particles": 16107,
+     "share": 0.2653,
+     "precision": 0.2134,
+     "recall": 0.1632,
+     "resolution_a": 9.71
+    },
+    {
+     "cls": 4,
+     "particles": 7340,
+     "share": 0.1209,
+     "precision": 0.1452,
+     "recall": 0.0506,
+     "resolution_a": 18.94
+    }
+   ]
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "b",
+   "seed": 0,
+   "program": "celeris_3d",
+   "own_cls": 1,
+   "oracle_cls": 1,
+   "own_is_oracle": true,
+   "precision": 0.4092,
+   "recall": 0.9586,
+   "particles": 49359,
+   "share": 0.8176,
+   "f1": 0.5736,
+   "n_classes": 4,
+   "final_particles": 49359,
+   "final_resolution_a": 2.69,
+   "mm_fsc05_a": 2.788,
+   "halfcheck": "2 of 2, r 0.75 / 0.70",
+   "halfcheck_chosen_r": 0.751,
+   "class_map_job": "Class3D",
+   "class_map_box_px": 288,
+   "class_map_apix": 1.315,
+   "class_map_box_reduced": false,
+   "class_map_full_box_px": 288,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.315,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 49359,
+     "share": 0.8176,
+     "precision": 0.4092,
+     "recall": 0.9586,
+     "resolution_a": 3.35
+    },
+    {
+     "cls": 2,
+     "particles": 8586,
+     "share": 0.1422,
+     "precision": 0.031,
+     "recall": 0.0126,
+     "resolution_a": 19.93
+    },
+    {
+     "cls": 3,
+     "particles": 2169,
+     "share": 0.0359,
+     "precision": 0.2425,
+     "recall": 0.025,
+     "resolution_a": 7.15
+    },
+    {
+     "cls": 4,
+     "particles": 253,
+     "share": 0.0042,
+     "precision": 0.0198,
+     "recall": 0.0002,
+     "resolution_a": 27.05
+    }
+   ]
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "b",
+   "seed": 1,
+   "program": "celeris_3d",
+   "own_cls": 4,
+   "oracle_cls": 4,
+   "own_is_oracle": true,
+   "precision": 0.4056,
+   "recall": 0.9648,
+   "particles": 50123,
+   "share": 0.8347,
+   "f1": 0.5711,
+   "n_classes": 4,
+   "final_particles": 50123,
+   "final_resolution_a": 2.67,
+   "mm_fsc05_a": 2.778,
+   "halfcheck": "1 of 1, r 0.68",
+   "halfcheck_chosen_r": 0.682,
+   "class_map_job": "Class3D",
+   "class_map_box_px": 288,
+   "class_map_apix": 1.315,
+   "class_map_box_reduced": false,
+   "class_map_full_box_px": 288,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.315,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 2956,
+     "share": 0.0492,
+     "precision": 0.1367,
+     "recall": 0.0192,
+     "resolution_a": 21.04
+    },
+    {
+     "cls": 2,
+     "particles": 6941,
+     "share": 0.1156,
+     "precision": 0.0354,
+     "recall": 0.0117,
+     "resolution_a": 21.04
+    },
+    {
+     "cls": 3,
+     "particles": 26,
+     "share": 0.0004,
+     "precision": 0.0,
+     "recall": 0.0,
+     "resolution_a": null
+    },
+    {
+     "cls": 4,
+     "particles": 50123,
+     "share": 0.8347,
+     "precision": 0.4056,
+     "recall": 0.9648,
+     "resolution_a": 3.44
+    }
+   ]
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "c",
+   "seed": 0,
+   "program": "celeris_2d",
+   "own_cls": null,
+   "oracle_cls": null,
+   "own_is_oracle": null,
+   "precision": 0.3914,
+   "recall": 0.9598,
+   "particles": 51664,
+   "share": null,
+   "f1": null,
+   "n_classes": null,
+   "final_particles": 51664,
+   "final_resolution_a": 2.67,
+   "mm_fsc05_a": 2.786,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.315,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": []
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "ceil",
+   "seed": 0,
+   "program": "deposited_picks",
+   "own_cls": null,
+   "oracle_cls": null,
+   "own_is_oracle": null,
+   "precision": null,
+   "recall": null,
+   "particles": null,
+   "share": null,
+   "f1": null,
+   "n_classes": null,
+   "final_particles": 21070,
+   "final_resolution_a": 2.81,
+   "mm_fsc05_a": 2.863,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.315,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": []
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "cs_i",
+   "seed": 0,
+   "program": "cryosparc_v5.0.6_hetero_i",
+   "own_cls": 1,
+   "oracle_cls": 1,
+   "own_is_oracle": true,
+   "precision": 0.4091,
+   "recall": 0.98,
+   "particles": 50470,
+   "share": 0.8074,
+   "f1": 0.5773,
+   "n_classes": 4,
+   "final_particles": 50470,
+   "final_resolution_a": 2.69,
+   "mm_fsc05_a": 2.781,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.315,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 50470,
+     "share": 0.8074,
+     "precision": 0.4091,
+     "recall": 0.98,
+     "resolution_a": 6.34
+    },
+    {
+     "cls": 2,
+     "particles": 2146,
+     "share": 0.0343,
+     "precision": 0.1235,
+     "recall": 0.0126,
+     "resolution_a": 19.21
+    },
+    {
+     "cls": 3,
+     "particles": 4314,
+     "share": 0.069,
+     "precision": 0.0148,
+     "recall": 0.003,
+     "resolution_a": 13.47
+    },
+    {
+     "cls": 4,
+     "particles": 5580,
+     "share": 0.0893,
+     "precision": 0.0165,
+     "recall": 0.0044,
+     "resolution_a": 17.97
+    }
+   ]
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "cs_ii",
+   "seed": 0,
+   "program": "cryosparc_v5.0.6_hetero_ii",
+   "own_cls": 3,
+   "oracle_cls": 3,
+   "own_is_oracle": true,
+   "precision": 0.4071,
+   "recall": 0.9877,
+   "particles": 51112,
+   "share": 0.8177,
+   "f1": 0.5766,
+   "n_classes": 4,
+   "final_particles": 51112,
+   "final_resolution_a": 2.69,
+   "mm_fsc05_a": 2.779,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.315,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 2400,
+     "share": 0.0384,
+     "precision": 0.0408,
+     "recall": 0.0047,
+     "resolution_a": 18.87
+    },
+    {
+     "cls": 2,
+     "particles": 4124,
+     "share": 0.066,
+     "precision": 0.0213,
+     "recall": 0.0042,
+     "resolution_a": 18.5
+    },
+    {
+     "cls": 3,
+     "particles": 51112,
+     "share": 0.8177,
+     "precision": 0.4071,
+     "recall": 0.9877,
+     "resolution_a": 7.03
+    },
+    {
+     "cls": 4,
+     "particles": 4874,
+     "share": 0.078,
+     "precision": 0.0152,
+     "recall": 0.0035,
+     "resolution_a": 13.51
+    }
+   ]
+  },
+  {
+   "case": "j5",
+   "set": "D3",
+   "real_share": 0.3371,
+   "workflow": "relion",
+   "seed": 0,
+   "program": "relion_4.0.2_class3d",
+   "own_cls": 1,
+   "oracle_cls": 4,
+   "own_is_oracle": false,
+   "precision": 0.4291,
+   "recall": 0.524,
+   "particles": 25727,
+   "share": 0.4116,
+   "f1": 0.4718,
+   "n_classes": 4,
+   "final_particles": 25727,
+   "final_resolution_a": 2.76,
+   "mm_fsc05_a": 2.868,
+   "halfcheck": null,
+   "halfcheck_chosen_r": null,
+   "class_map_job": null,
+   "class_map_box_px": null,
+   "class_map_apix": null,
+   "class_map_box_reduced": null,
+   "class_map_full_box_px": null,
+   "class_map_gpu_gb": null,
+   "final_box_px": 288,
+   "final_apix": 1.315,
+   "card": "NVIDIA RTX A6000, 49140 MiB",
+   "card_env": "workstation, RTX A6000 48 GB",
+   "host": "workstation",
+   "classes": [
+    {
+     "cls": 1,
+     "particles": 25727,
+     "share": 0.4116,
+     "precision": 0.4291,
+     "recall": 0.524,
+     "resolution_a": 8.416003
+    },
+    {
+     "cls": 2,
+     "particles": 8692,
+     "share": 0.139,
+     "precision": 0.0739,
+     "recall": 0.0305,
+     "resolution_a": 14.026672
+    },
+    {
+     "cls": 3,
+     "particles": 8734,
+     "share": 0.1397,
+     "precision": 0.1046,
+     "recall": 0.0434,
+     "resolution_a": 19.93264
+    },
+    {
+     "cls": 4,
+     "particles": 19357,
+     "share": 0.3097,
+     "precision": 0.4378,
+     "recall": 0.4022,
+     "resolution_a": 8.607276
+    }
+   ]
+  }
+ ],
+ "figure": {
+  "S1": {
+   "lab": "S1",
+   "case": "j1",
+   "real": 0.1132,
+   "cel": [
+    [
+     0.261,
+     0.1442
+    ],
+    [
+     0.2178,
+     0.1313
+    ],
+    [
+     0.2784,
+     0.1316
+    ],
+    [
+     0.221,
+     0.1305
+    ],
+    [
+     0.9982,
+     0.1141
+    ],
+    [
+     0.9972,
+     0.114
+    ]
+   ],
+   "cel_runs": [
+    "a2 s0",
+    "a2 s1",
+    "a3 s0",
+    "a3 s1",
+    "b s0",
+    "b s1"
+   ],
+   "two_d": [
+    [
+     0.6163,
+     0.2445
+    ]
+   ],
+   "relion": [
+    [
+     0.3975,
+     0.1457
+    ]
+   ],
+   "cs_i": [
+    [
+     0.4883,
+     0.1613
+    ]
+   ],
+   "cs_ii": [
+    [
+     0.476,
+     0.1722
+    ]
+   ]
+  },
+  "D1": {
+   "lab": "D1",
+   "case": "j2",
+   "real": 0.2704,
+   "cel": [
+    [
+     0.8071,
+     0.6431
+    ],
+    [
+     0.6952,
+     0.4977
+    ],
+    [
+     0.7458,
+     0.5954
+    ],
+    [
+     0.5961,
+     0.694
+    ],
+    [
+     0.6253,
+     0.5778
+    ],
+    [
+     0.9521,
+     0.3038
+    ]
+   ],
+   "cel_runs": [
+    "a2 s0",
+    "a2 s1",
+    "a3 s0",
+    "a3 s1",
+    "b s0",
+    "b s1"
+   ],
+   "two_d": [
+    [
+     0.013,
+     0.055
+    ]
+   ],
+   "relion": [
+    [
+     0.6426,
+     0.6826
+    ]
+   ],
+   "cs_i": [
+    [
+     0.863,
+     0.5563
+    ]
+   ],
+   "cs_ii": [
+    [
+     0.8697,
+     0.6466
+    ]
+   ]
+  },
+  "N1": {
+   "lab": "N1",
+   "case": "j3",
+   "real": 0.3114,
+   "cel": [
+    [
+     0.3433,
+     0.4008
+    ],
+    [
+     0.3592,
+     0.3951
+    ],
+    [
+     0.2656,
+     0.3951
+    ],
+    [
+     0.3017,
+     0.3799
+    ],
+    [
+     0.9851,
+     0.3178
+    ],
+    [
+     0.9846,
+     0.3182
+    ]
+   ],
+   "cel_runs": [
+    "a2 s0",
+    "a2 s1",
+    "a3 s0",
+    "a3 s1",
+    "b s0",
+    "b s1"
+   ],
+   "two_d": [
+    [
+     0.706,
+     0.3938
+    ]
+   ],
+   "relion": [
+    [
+     0.5147,
+     0.4056
+    ]
+   ],
+   "cs_i": [
+    [
+     0.6381,
+     0.3435
+    ]
+   ],
+   "cs_ii": [
+    [
+     0.4621,
+     0.3365
+    ]
+   ]
+  },
+  "D2": {
+   "lab": "D2",
+   "case": "j4",
+   "real": 0.0956,
+   "cel": [
+    [
+     0.2912,
+     0.1989
+    ],
+    [
+     0.3305,
+     0.2335
+    ],
+    [
+     0.4182,
+     0.0923
+    ],
+    [
+     0.093,
+     0.0247
+    ],
+    [
+     0.9487,
+     0.1075
+    ],
+    [
+     0.9573,
+     0.1084
+    ]
+   ],
+   "cel_runs": [
+    "a2 s0",
+    "a2 s1",
+    "a3 s0",
+    "a3 s1",
+    "b s0",
+    "b s1"
+   ],
+   "two_d": [
+    [
+     0.7769,
+     0.2124
+    ]
+   ],
+   "relion": [
+    [
+     0.6405,
+     0.2174
+    ]
+   ],
+   "cs_i": [
+    [
+     0.9893,
+     0.2095
+    ]
+   ],
+   "cs_ii": [
+    [
+     0.9922,
+     0.2116
+    ]
+   ]
+  },
+  "D3": {
+   "lab": "D3",
+   "case": "j5",
+   "real": 0.3371,
+   "cel": [
+    [
+     0.3251,
+     0.3123
+    ],
+    [
+     0.4558,
+     0.4108
+    ],
+    [
+     0.2572,
+     0.3933
+    ],
+    [
+     0.3195,
+     0.4144
+    ],
+    [
+     0.9586,
+     0.4092
+    ],
+    [
+     0.9648,
+     0.4056
+    ]
+   ],
+   "cel_runs": [
+    "a2 s0",
+    "a2 s1",
+    "a3 s0",
+    "a3 s1",
+    "b s0",
+    "b s1"
+   ],
+   "two_d": [
+    [
+     0.9598,
+     0.3914
+    ]
+   ],
+   "relion": [
+    [
+     0.524,
+     0.4291
+    ]
+   ],
+   "cs_i": [
+    [
+     0.98,
+     0.4091
+    ]
+   ],
+   "cs_ii": [
+    [
+     0.9877,
+     0.4071
+    ]
+   ]
+  }
+ },
+ "ran_on": {
+  "j1": [
+   {
+    "case": "j1",
+    "run": "pass",
+    "host": "workstation",
+    "lsf_job": "",
+    "gpu_index": "2",
+    "card_nvidia_smi": "NVIDIA RTX A6000, 49140 MiB",
+    "card_torch": "NVIDIA RTX A6000, 47.4 GiB",
+    "card_env": "workstation, RTX A6000 48 GB",
+    "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+    "seconds": 14101,
+    "rc": 0,
+    "smoke": 0
+   }
+  ],
+  "j2": [
+   {
+    "case": "j2",
+    "run": "pass",
+    "host": "workstation",
+    "lsf_job": "",
+    "gpu_index": "2",
+    "card_nvidia_smi": "NVIDIA RTX A6000, 49140 MiB",
+    "card_torch": "NVIDIA RTX A6000, 47.4 GiB",
+    "card_env": "workstation, RTX A6000 48 GB",
+    "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+    "seconds": 5151,
+    "rc": 0,
+    "smoke": 0
+   }
+  ],
+  "j3": [
+   {
+    "case": "j3",
+    "run": "pass",
+    "host": "workstation",
+    "lsf_job": "",
+    "gpu_index": "1",
+    "card_nvidia_smi": "NVIDIA RTX A6000, 49140 MiB",
+    "card_torch": "NVIDIA RTX A6000, 47.4 GiB",
+    "card_env": "workstation, RTX A6000 48 GB",
+    "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+    "seconds": 6713,
+    "rc": 0,
+    "smoke": 0
+   }
+  ],
+  "j4": [
+   {
+    "case": "j4",
+    "run": "pass",
+    "host": "workstation",
+    "lsf_job": "",
+    "gpu_index": "1",
+    "card_nvidia_smi": "NVIDIA RTX A6000, 49140 MiB",
+    "card_torch": "NVIDIA RTX A6000, 47.4 GiB",
+    "card_env": "workstation, RTX A6000 48 GB",
+    "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+    "seconds": 15585,
+    "rc": 0,
+    "smoke": 0
+   }
+  ],
+  "j5": [
+   {
+    "case": "j5",
+    "run": "pass",
+    "host": "workstation",
+    "lsf_job": "",
+    "gpu_index": "2",
+    "card_nvidia_smi": "NVIDIA RTX A6000, 49140 MiB",
+    "card_torch": "NVIDIA RTX A6000, 47.4 GiB",
+    "card_env": "workstation, RTX A6000 48 GB",
+    "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+    "seconds": 7728,
+    "rc": 0,
+    "smoke": 0
+   }
+  ]
+ },
+ "scripts": "<paper campaign>/bundles/ws/SN13/hetero_junk_044.py (setup / route / score / table; the RELION and cryoSPARC classes are the record's outputs, re-refined here)",
+ "run": {
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "card": "NVIDIA RTX A6000 (one per set; workstation, 4x RTX A6000)",
+  "host_load": "shared workstation, not idle"
+ },
+ "d2_frame_search": {
+  "note": "D2 (j4): the C8 frame search of each final Refine3D (two per refinement; the 2D workflow's refinement started from a C8 InitialModel and ran no search). c8_cc: correlation of the start map with itself turned about the found axis by the C8 operators; control_19deg_cc: the same for a 19 deg turn, which is no symmetry operation. Every final refinement ran C8.",
+  "searches": [
+   {
+    "job": 17,
+    "workflow": "b",
+    "seed": 0,
+    "axis_from_z_deg": 62.3,
+    "c8_cc": 0.703,
+    "control_19deg_cc": 0.869
+   },
+   {
+    "job": 17,
+    "workflow": "b",
+    "seed": 0,
+    "axis_from_z_deg": 43.0,
+    "c8_cc": 0.676,
+    "control_19deg_cc": 0.832
+   },
+   {
+    "job": 21,
+    "workflow": "a2",
+    "seed": 0,
+    "axis_from_z_deg": 77.6,
+    "c8_cc": 0.816,
+    "control_19deg_cc": 0.915
+   },
+   {
+    "job": 21,
+    "workflow": "a2",
+    "seed": 0,
+    "axis_from_z_deg": 78.6,
+    "c8_cc": 0.814,
+    "control_19deg_cc": 0.912
+   },
+   {
+    "job": 25,
+    "workflow": "a3",
+    "seed": 0,
+    "axis_from_z_deg": 56.7,
+    "c8_cc": 0.704,
+    "control_19deg_cc": 0.88
+   },
+   {
+    "job": 25,
+    "workflow": "a3",
+    "seed": 0,
+    "axis_from_z_deg": 57.0,
+    "c8_cc": 0.71,
+    "control_19deg_cc": 0.882
+   },
+   {
+    "job": 30,
+    "workflow": "b",
+    "seed": 1,
+    "axis_from_z_deg": 65.3,
+    "c8_cc": 0.691,
+    "control_19deg_cc": 0.862
+   },
+   {
+    "job": 30,
+    "workflow": "b",
+    "seed": 1,
+    "axis_from_z_deg": 71.7,
+    "c8_cc": 0.667,
+    "control_19deg_cc": 0.832
+   },
+   {
+    "job": 34,
+    "workflow": "a2",
+    "seed": 1,
+    "axis_from_z_deg": 31.9,
+    "c8_cc": 0.823,
+    "control_19deg_cc": 0.899
+   },
+   {
+    "job": 34,
+    "workflow": "a2",
+    "seed": 1,
+    "axis_from_z_deg": 31.6,
+    "c8_cc": 0.821,
+    "control_19deg_cc": 0.902
+   },
+   {
+    "job": 38,
+    "workflow": "a3",
+    "seed": 1,
+    "axis_from_z_deg": 80.4,
+    "c8_cc": 0.651,
+    "control_19deg_cc": 0.854
+   },
+   {
+    "job": 38,
+    "workflow": "a3",
+    "seed": 1,
+    "axis_from_z_deg": 80.4,
+    "c8_cc": 0.652,
+    "control_19deg_cc": 0.855
+   },
+   {
+    "job": 44,
+    "workflow": "relion",
+    "seed": 0,
+    "axis_from_z_deg": 63.5,
+    "c8_cc": 0.755,
+    "control_19deg_cc": 0.879
+   },
+   {
+    "job": 44,
+    "workflow": "relion",
+    "seed": 0,
+    "axis_from_z_deg": 70.0,
+    "c8_cc": 0.774,
+    "control_19deg_cc": 0.881
+   },
+   {
+    "job": 46,
+    "workflow": "cs_i",
+    "seed": 0,
+    "axis_from_z_deg": 63.5,
+    "c8_cc": 0.755,
+    "control_19deg_cc": 0.879
+   },
+   {
+    "job": 46,
+    "workflow": "cs_i",
+    "seed": 0,
+    "axis_from_z_deg": 84.2,
+    "c8_cc": 0.877,
+    "control_19deg_cc": 0.916
+   },
+   {
+    "job": 48,
+    "workflow": "cs_ii",
+    "seed": 0,
+    "axis_from_z_deg": 63.5,
+    "c8_cc": 0.755,
+    "control_19deg_cc": 0.879
+   },
+   {
+    "job": 48,
+    "workflow": "cs_ii",
+    "seed": 0,
+    "axis_from_z_deg": 84.3,
+    "c8_cc": 0.879,
+    "control_19deg_cc": 0.917
+   }
+  ]
+ },
+ "d2_docking_diagnostic": {
+  "note": "the scorer's docking of each D2 map (global rotation and both hands), with the scorer's own mask; supporting evidence only: the map-model FSC 0.5 of the runs above (mm_fsc05_a) are the reported values",
+  "rows": [
+   {
+    "job": 9,
+    "label": "refine3d_C8_on006",
+    "resolution_a": 3.54,
+    "mm_fsc05_a_scorer_mask": 21.444,
+    "cc_mask": 0.2992,
+    "mean_fsc_8_3p5": 0.218
+   },
+   {
+    "job": 11,
+    "label": "refine3d_fix1127",
+    "resolution_a": 3.43,
+    "mm_fsc05_a_scorer_mask": 21.364,
+    "cc_mask": 0.304,
+    "mean_fsc_8_3p5": 0.225
+   },
+   {
+    "job": 12,
+    "label": "refine3d_tag1127",
+    "resolution_a": 3.43,
+    "mm_fsc05_a_scorer_mask": 21.222,
+    "cc_mask": 0.3052,
+    "mean_fsc_8_3p5": 0.227
+   },
+   {
+    "job": 17,
+    "label": "refine3d_hj_b_s0_final",
+    "resolution_a": 6.93,
+    "mm_fsc05_a_scorer_mask": 76.977,
+    "cc_mask": 0.1212,
+    "mean_fsc_8_3p5": 0.001
+   },
+   {
+    "job": 21,
+    "label": "refine3d_hj_a2_s0_final",
+    "resolution_a": 7.97,
+    "mm_fsc05_a_scorer_mask": 81.264,
+    "cc_mask": 0.1978,
+    "mean_fsc_8_3p5": 0.017
+   },
+   {
+    "job": 25,
+    "label": "refine3d_hj_a3_s0_final",
+    "resolution_a": 17.71,
+    "mm_fsc05_a_scorer_mask": 89.666,
+    "cc_mask": 0.1935,
+    "mean_fsc_8_3p5": 0.006
+   },
+   {
+    "job": 30,
+    "label": "refine3d_hj_b_s1_final",
+    "resolution_a": 7.08,
+    "mm_fsc05_a_scorer_mask": 40.782,
+    "cc_mask": 0.1836,
+    "mean_fsc_8_3p5": 0.016
+   },
+   {
+    "job": 34,
+    "label": "refine3d_hj_a2_s1_final",
+    "resolution_a": 3.75,
+    "mm_fsc05_a_scorer_mask": 7.811,
+    "cc_mask": 0.3946,
+    "mean_fsc_8_3p5": 0.334
+   },
+   {
+    "job": 38,
+    "label": "refine3d_hj_a3_s1_final",
+    "resolution_a": 18.75,
+    "mm_fsc05_a_scorer_mask": 41.992,
+    "cc_mask": 0.1692,
+    "mean_fsc_8_3p5": -0.0
+   },
+   {
+    "job": 39,
+    "label": "refine3d_hj_c_s0_final",
+    "resolution_a": 3.54,
+    "mm_fsc05_a_scorer_mask": 21.194,
+    "cc_mask": 0.3436,
+    "mean_fsc_8_3p5": 0.231
+   },
+   {
+    "job": 42,
+    "label": "refine3d_hj_ceil_s0_final",
+    "resolution_a": 3.39,
+    "mm_fsc05_a_scorer_mask": 3.215,
+    "cc_mask": 0.6383,
+    "mean_fsc_8_3p5": 0.714
+   },
+   {
+    "job": 44,
+    "label": "refine3d_hj_relion_s0_final2",
+    "resolution_a": 9.37,
+    "mm_fsc05_a_scorer_mask": 36.673,
+    "cc_mask": 0.2553,
+    "mean_fsc_8_3p5": 0.013
+   },
+   {
+    "job": 46,
+    "label": "refine3d_hj_cs_i_s0_final2",
+    "resolution_a": 3.58,
+    "mm_fsc05_a_scorer_mask": 13.391,
+    "cc_mask": 0.3624,
+    "mean_fsc_8_3p5": 0.26
+   },
+   {
+    "job": 48,
+    "label": "refine3d_hj_cs_ii_s0_final2",
+    "resolution_a": 3.5,
+    "mm_fsc05_a_scorer_mask": 11.983,
+    "cc_mask": 0.3679,
+    "mean_fsc_8_3p5": 0.264
+   }
+  ]
+ }
+}

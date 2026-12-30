@@ -709,6 +709,6 @@
         ]
       }
     },
-    "sent_note": "only public files were sent: EMD-7770's map as EMDB distributes it, and Celeris's model of PDB 6CVM refined into it (em_software details without the repository URL); no in-house data"
+    "sent_note": "only public files were sent: EMD-7770's map as EMDB distributes it, and Celeris's model of PDB 6CVM refined into it (em_software details without the repository URL); none of our own unpublished data"
   }
 }

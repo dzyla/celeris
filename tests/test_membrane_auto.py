@@ -3,7 +3,7 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Refine3D membrane "auto" (jobs.membrane_args, localreg.halves_evidence): on phantoms the evidence - the share of the
+"""Refine3D membrane "auto" (jobs.membrane_args, localreg.half_evidence): on phantoms the evidence - the share of the
 solvent mask whose density has no signal at the current resolution - is above the decision threshold for an ordered
 core inside a disordered belt (a micelle) and below it for an ordered particle; the setting's modes and the rule that
 a value the user set wins. CPU, small box (~10 s).
@@ -47,10 +47,10 @@ def test_evidence_separates_a_belt_from_an_ordered_particle(seed):
     for belt in (False, True):
         h1, h2, mask = _halves(belt, seed)
         fsc = corrected_masked_fsc(h1, h2, mask)
-        out[belt] = lr.halves_evidence(h1, h2, APIX, RES, mask, fsc)
+        out[belt] = [lr.half_evidence(h, APIX, RES, mask, fsc) for h in (h1, h2)]     # each half alone
     key, thr = jobs.MEMBRANE_KEY, jobs.MEMBRANE_THRESHOLD
-    assert out[True][key] >= thr + 10, out
-    assert out[False][key] <= thr - 10, out
+    assert all(ev[key] >= thr + 10 for ev in out[True]), out
+    assert all(ev[key] <= thr - 10 for ev in out[False]), out
 
 
 def _settings(**kw):
@@ -101,14 +101,37 @@ def test_stale_membrane_options_rejected_before_coarse_sampling(key):
         ab.refine_particles(None, None, None, None, None, membrane_auto={key: True}, coarse_sample=1)
 
 
+@pytest.mark.parametrize("key", ["local_reg", "noise_model"])
+def test_auto_never_applies_a_setting_both_halves_share(key):
+    """Each half applies its own decision, so auto may switch only what acts on that half alone (its graded mask, its
+    band); the local regularisation's switch acts on both."""
+    with pytest.raises(ValueError, match=rf"per half.*{key}"):
+        ab.refine_particles(None, None, None, None, None, membrane_auto={"apply": {"mask_floor": 0.6, key: 2.0}},
+                            coarse_sample=1)
+    ab._check_membrane_auto({"apply": {"mask_floor": 0.6, "mask_band": 2.0, "align_factor": 2.0}})   # (per half)
+
+
+def test_each_half_takes_the_band_of_its_own_decision():
+    """membrane_auto's align_factor goes to the halves that detected; the other keeps its own band (and the band of
+    each half is the alignment band of that half's own factor)."""
+    mem = dict(apply=dict(mask_floor=0.6, align_factor=2.0), detected_halves=[False, True])
+    assert ab._membrane_band([1.0, 1.0], mem) == [1.0, 2.0]
+    assert ab._membrane_band([1.5, 1.5], dict(mem, detected_halves=[True, False])) == [2.0, 1.5]
+    assert ab._membrane_band([1.0, 1.0], dict(apply=dict(mask_floor=0.6), detected_halves=[True, True])) == [1.0, 1.0]
+    k1, k2 = ab._band_halves([1.0, 2.0], 200.0, 20.0, 64)
+    assert k1 == ab.align_shell(200.0, 20.0, 64) and k2 == 1.15 * 2.0 * 200.0 / 20.0 + 3 and k2 > k1
+    assert ab._band_halves([2.0, 2.0], 200.0, 20.0, 64) == [k2, k2]
+
+
 def test_modes_and_user_values_win():
     s = _settings()                                           # the default: auto
     assert s.membrane == "auto"
     c = _core(s)
     auto, rec = jobs.membrane_args(s, c)
     assert rec["mode"] == "auto"
+    # auto applies per half: each half that detects takes the graded mask and the wider band for itself
     assert auto == dict(at_a=6.0, threshold=20.0, key="low_signal_pct", apply=dict(mask_floor=0.6, align_factor=2.0))
-    assert auto["apply"] == jobs.MEMBRANE_APPLY and c["local_reg"]       # local_reg: Refine3D's default
+    assert c["local_reg"] and c.get("align_factor", 1.0) == 1.0       # local_reg: Refine3D's default
     # on: the settings at once, nothing measured
     s = _settings(membrane="on")
     c = _core(s)
@@ -135,6 +158,20 @@ def test_modes_and_user_values_win():
         jobs.membrane_args(_settings(membrane="maybe"), _core(_settings()))
 
 
+def test_summary_floor_with_a_floor_the_user_set_and_one_half_detecting():
+    """local_reg_mask_floor set in the job: auto applies only the band; with one half detecting the summary keeps the
+    job's floor (no per-half floor, no KeyError)."""
+    from celeris.jobs_refine3d import local_reg_used
+    s = _settings(local_reg_mask_floor=0.3)
+    auto, rec = jobs.membrane_args(s, _core(s))
+    assert auto["apply"] == dict(align_factor=2.0)
+    rec = dict(rec, detected=True, detected_halves=[False, True], applied=dict(auto["apply"]))
+    assert local_reg_used(s, rec)["mask_floor"] == 0.3
+    s = _settings()
+    rec = dict(detected=True, detected_halves=[False, True], applied=dict(mask_floor=0.6, align_factor=2.0))
+    assert local_reg_used(s, rec)["mask_floor"] == [1.0, 0.6]
+
+
 def test_mask_band_goes_with_the_floor_only():
     from celeris.jobs_refine3d import Refine3DSettings
     assert Refine3DSettings().membrane_mask_band == 0.0                          # off: data-dependent
@@ -155,9 +192,12 @@ def test_mask_band_goes_with_the_floor_only():
     _, rec = jobs.membrane_args(s, c)
     assert "mask_band" not in rec["applied"] and "local_reg off" in rec["mask_band_unused"]
     assert "mask_band" not in (c.get("local_reg_opts") or {})
-    s = _settings(local_reg=False, membrane_mask_band=2.0)                    # auto: the same
+    s = _settings(local_reg=False, membrane_mask_band=2.0)                    # auto: the band alone
     auto, rec = jobs.membrane_args(s, _core(s))
-    assert "mask_band" not in auto["apply"] and "mask_band_unused" in rec
+    assert auto["apply"] == dict(align_factor=2.0) and "mask_band_unused" in rec and "mask_floor_unused" in rec
+    s = _settings(local_reg=False, align_res_factor=1.5)                      # ... set by the user: nothing to apply
+    auto, rec = jobs.membrane_args(s, _core(s))
+    assert auto is None and "local_reg off" in rec["why"]
 
 
 def test_mask_band_only_with_membrane_on_or_auto():
@@ -212,9 +252,29 @@ def test_engine_decides_once_and_records_why():
         lines = []
         _membrane_decide(mem, (_Half(h1), _Half(h2)), mask, fsc, RES, N * APIX, N, N / 2 / 1.15, 0.0, 4, lines.append)
         assert mem["pending"] is False and mem["detected"] is belt and mem["iteration"] == 5
-        assert ("at or above" if belt else "below") in mem["why"] and len(lines) == 1
+        assert mem["detected_halves"] == [belt, belt] and len(mem["evidence"]) == 2      # each half's own
+        assert "half 1:" in mem["why"] and "half 2:" in mem["why"] and len(lines) == 1
         _membrane_decide(mem, (_Half(h1), _Half(h2)), mask, fsc, RES, N * APIX, N, N / 2 / 1.15, 0.0, 5, lines.append)
         assert mem["iteration"] == 5 and len(lines) == 1          # decided once: a second call changes nothing
+
+
+def test_each_half_decides_from_its_own_map(monkeypatch):
+    """One half above the threshold and one below: each half's decision is its own value's, and each half's graded
+    mask (floor, roll-off) is its own - the other keeps the run's own settings whatever this half decided. (Each half's
+    evidence from its own map alone: test_evidence_separates_a_belt_from_an_ordered_particle.)"""
+    from celeris.abinitio import _membrane_decide, _membrane_floors
+    mask = torch.ones(5)
+    a, b = torch.zeros(5), torch.ones(5)
+    monkeypatch.setattr(lr, "half_evidence", lambda x, *_, **__: dict(low_signal_pct=30.0 if x is a else 10.0))
+    for halves, want in (((a, b), [True, False]), ((b, a), [False, True])):
+        mem = dict(key=jobs.MEMBRANE_KEY, threshold=jobs.MEMBRANE_THRESHOLD,
+                   apply=dict(mask_floor=0.6, mask_band=2.0), pending=True, trace=[])
+        _membrane_decide(mem, tuple(_Half(h) for h in halves), mask, None, RES, N * APIX, N, 1, 0.0, 4, lambda *_: None)
+        assert mem["detected_halves"] == want and mem["detected"]
+        own = _membrane_floors(dict(mask_floor=0.8), mem)
+        assert own["mask_floor_halves"] == [0.6 if d else 0.8 for d in want]
+        assert own["mask_band_halves"] == [2.0 if d else 0.0 for d in want]
+        assert own["mask_floor"] == 0.8 and "mask_band" not in own      # (the run's shared settings untouched)
 
 
 def test_mask_band_recorded_from_the_engine():
@@ -255,15 +315,15 @@ def test_graded_mask_waits_only_in_an_annealed_run(monkeypatch):
 def test_threshold_is_inclusive_and_probe_only_records(monkeypatch):
     # Exactly one of five voxels has mean fraction below 0.25. The other four are on the boundary.
     mask = torch.ones(5)
-    info = [dict(signal_fraction=torch.zeros(5)), dict(signal_fraction=torch.tensor([0.4, 0.5, 0.5, 0.5, 0.5]))]
+    info = dict(signal_fraction=torch.tensor([0.2, 0.25, 0.25, 0.25, 0.25]))
     evidence = lr.membrane_evidence(info, mask, RES)
     assert evidence["low_signal_pct"] == 20.0
-    monkeypatch.setattr(lr, "halves_evidence", lambda *a, **k: evidence.copy())
+    monkeypatch.setattr(lr, "half_evidence", lambda *a, **k: evidence.copy())
     for probe in (False, True):
         mem = dict(threshold=jobs.MEMBRANE_THRESHOLD, pending=True, trace=[], probe=probe)
         for it in range(2 if probe else 1):
             ab._membrane_decide(mem, (_Half(mask), _Half(mask)), mask, None, RES, N * APIX, N, 1, 0, it, lambda *_: None)
-        assert mem["detected"] is (not probe)
+        assert mem["detected"] is (not probe) and mem["detected_halves"] == [not probe] * 2
         assert [ev["iteration"] for ev in mem["trace"]] == ([1, 2] if probe else [1])
 
 

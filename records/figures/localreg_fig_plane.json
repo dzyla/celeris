@@ -1,0 +1,10 @@
+{
+ "plane": [
+  "126.6,122.4,118.4",
+  "98.5,94.1,115.3",
+  "106.1,139.4,148.3"
+ ],
+ "bands": "7.4,4.4",
+ "size": 200,
+ "maps": "half maps, mask: j112_half1_unfil.mrc, j112_half2_unfil.mrc, j112_mask.mrc"
+}

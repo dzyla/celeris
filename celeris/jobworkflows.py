@@ -55,7 +55,7 @@ from . import pathmap
 from . import jobpresets as jp
 
 FORMAT = 1                      # the workflow format's version (each job keeps its settings version too)
-_NOT_KEPT = ("gpus", "particle_format")   # where it runs / the project's disk format (stored resolved): never baked in
+_NOT_KEPT = ("gpus", "particle_format", "micrograph_format")   # where it runs / the project's disk format (stored resolved): never baked in
 _CLASS_FIELDS = ("classes", "cls", "reference_class", "template_classes")
 _SKIP_PARAMS = ("live", "rejected_of", "child_of")    # jobs another job made or a Live session runs: not saved
 
@@ -66,6 +66,17 @@ _SKIP_PARAMS = ("live", "rejected_of", "child_of")    # jobs another job made or
 # Subtomogram averaging after picking (docs/guide-sta.md "The straight route"): RELION 5's tutorial route with a first
 # map from the picks alone (TomoRefine3D global search, RELION's Refine3D/job012), measured on its HIV-1 Gag data.
 # sym and diameter_a asked once per job that has them ("*" in an apply).
+# The last block (tilt CTF, polish, re-extraction, refinement with local motion) is repeated (TOMO_ROUNDS): each round's
+# tilt fits use the previous round's final map. Rounds 1 by default, 2 - 4 opt-in on the workflow's page (a second
+# round: +30-60 min, neutral on HIV; records/benchmarks/sta-tilt-fit-rounds.md):
+# EMPIAR-10499 (65 in-cell series, no gold; sta-public case B, replays of its C-def s0 jobs) fits the tilts of round 1
+# against the 9.3 A bin-1 map (616 tilts fitted, 417 not confirmed) and ends at 5.11 A, map-model 6-4.5 / 4.5-3.5 A
+# 0.424 / 0.093; round 2 fits them against that map (944 fitted, 95 not confirmed) and ends at 4.35 A, 0.578 / 0.299.
+# HIV-1 CA (development, its tilts fitted against a 4.1 A map in round 1): 3.480 / 3.498 A in RELION's mask, model
+# 4.5-3.5 A 0.480 / 0.490 - neutral to slightly positive. Round 3 on case B: +0.013 at 6-4.5 A.
+TOMO_ROUNDS = dict(keys=["ctf2", "polish2", "extract1b", "final"], rounds=1, max=4, carry={"refine1": "final"},
+                   doc="tilt CTF and alignment fits against the last map, re-extraction and refinement with local "
+                       "motion, repeated")
 TOMO_TAIL: list[dict] = [
     dict(key="extract6", type="TomoExtract", preset="Bin 6 for a first map", inputs=dict(picks={"job": "pick"})),
     dict(key="denovo", type="TomoRefine3D", preset="De novo from picks (bin 6)", ask=["sym", "diameter_a"],
@@ -88,6 +99,8 @@ TOMO_TAIL: list[dict] = [
          inputs=dict(stacks={"job": "extract1b"}, reference={"job": "refine1"})),
 ]
 
+AMYLOID_2D = "Amyloid movies to 2D classes"
+AMYLOID_3D = "Amyloid 2D classes to a helical map"
 UNATTENDED = "Movies to a sieve, unattended"            # its Sieve's page offers SIEVE_TAIL first (suggest_next)
 SIEVE_TAIL = "Sieved particles to a sharpened map"
 
@@ -103,6 +116,21 @@ BUILTIN: list[dict] = [
                dict(key="refine", type="Refine3D", ask=["sym"],
                     inputs=dict(particles={"job": "initial"})),
                dict(key="sharpen", type="Sharpen", inputs=dict(refine={"job": "refine"}))]),
+    dict(name="Small particle: re-centred re-extraction to ab initio",
+         description="For a small particle (a mask of 180 Å or less, about 150 kDa or less): choose the good 2D "
+                     "classes, cut their particles again from the micrographs at the micrographs' pixel size (no "
+                     "binning), each box re-centred on the particle's 2D alignment, then ab initio in the high "
+                     "resolution band and a refinement from it. You state the symmetry (it is never chosen for you). "
+                     "On streptavidin (EMPIAR-10641, 53 kDa, D2) the same picks at their picked centres gave no right "
+                     "ab initio map in 2 seeds of any setting; re-centred this way (0.8 A/px) the default ab initio "
+                     "was right on 1 of 2 seeds and the high band's direct route on 2 of 4.",
+         version=FORMAT,
+         slots=[dict(name="class2d", doc="the 2D classification of the particles (a binned extraction is fine)")],
+         jobs=[dict(key="select", type="Select", values=dict(mode="wait"), inputs=dict(source={"slot": "class2d"})),
+               dict(key="extract", type="Extract", inputs=dict(picks={"slot": "class2d"}, select={"job": "select"})),
+               dict(key="initial", type="InitialModel", values=dict(band="high"), ask=["sym"],
+                    inputs=dict(class2d={"job": "extract"})),
+               dict(key="refine", type="Refine3D", ask=["sym"], inputs=dict(particles={"job": "initial"}))]),
     dict(name="Filament segments to helical symmetry",
          description="For filament segments whose helical symmetry is not known: the layer lines of the 2D classes "
                      "indexed (a Helical symmetry job on the segments: a symmetry chosen on its page before the map "
@@ -137,6 +165,40 @@ BUILTIN: list[dict] = [
                     inputs=dict(particles={"job": "initial"})),
                dict(key="search", type="HelicalSymmetry", values=dict(then_refine="auto", map_layer_lines=False),
                     inputs=dict(map={"job": "refine_c1"}, index={"job": "index"}))]),
+    # Amyloid filaments in two workflows (docs/guide-helical.md "Amyloids"): the initial model reads the finished
+    # 2D classes when it is made, so a workflow ends at the Class2D and the second takes it as a slot
+    dict(name=AMYLOID_2D,
+         description="Amyloid filaments (tau, alpha-synuclein, amyloid-beta, transthyretin) from movies to 2D classes: "
+                     "import, motion and CTF, traced filaments of the width you give, the segments twice (long boxes "
+                     "for the initial model, boxes for the refinement) and 2D classes of the long ones, masked to the "
+                     "filament's width. You give the movies, the pixel size, voltage, spherical aberration, total "
+                     "dose, gain and the filament width. Its next step is Amyloid 2D classes to a helical map.",
+         version=FORMAT, slots=[],
+         jobs=[dict(key="import", type="Import", ask=["movies"]),
+               dict(key="motion", type="MotionCtf", ask=["apix", "kv", "cs_mm", "dose_total", "gain", "bin"],
+                    inputs=dict(movies={"job": "import"})),
+               dict(key="pick", type="Pick", preset="Filaments (traced)", ask=["filament_width_a"],
+                    inputs=dict(micrographs={"job": "motion"})),
+               dict(key="long", type="Extract", preset="Amyloid segments in long boxes",
+                    inputs=dict(picks={"job": "pick"})),
+               dict(key="segments", type="Extract", preset="Amyloid segments to refine (Nyquist ~3.6 Å)",
+                    inputs=dict(picks={"job": "pick"})),
+               dict(key="class2d", type="Class2D", preset="Amyloid segments (long boxes, tube from the filament width)",
+                    inputs=dict(particles={"job": "long"}))]),
+    dict(name=AMYLOID_3D,
+         description="The 2D classes of amyloid segments in long boxes to a helical map: the amyloid initial model "
+                     "(cross-section, crossover and twist measured from the classes you name in use_classes - the ones "
+                     "that show the filament turning, as a Select of them would give - or, left empty, from every "
+                     "class holding enough segments), then, queued by it once it has "
+                     "measured the twist, the helical refinement of the segments to refine (with the pseudo-2_1 "
+                     "screw when you state two protofilaments) and a sharpening. You give the classes, the hand and the number "
+                     "of protofilaments (the last two are never detected).",
+         version=FORMAT,
+         slots=[dict(name="class2d", doc="the 2D classification of the long segments (or a Select of its classes)"),
+                dict(name="segments", doc="the extraction of the same picks at the refinement's box", types=["Extract"])],
+         jobs=[dict(key="amyloid", type="AmyloidInitialModel", values=dict(then_refine="helical"),
+                    ask=["use_classes", "hand", "protofilaments", "crossover_a"],
+                    inputs=dict(class2d={"slot": "class2d"}, particles={"slot": "segments"}))]),
     dict(name="Movies to 2D classes",
          description="Import, motion and CTF, blob picking, extraction and 50 2D classes. You give the movies, the pixel "
                      "size and the particle diameter.",
@@ -211,11 +273,13 @@ BUILTIN: list[dict] = [
     dict(name="Tilt series to a refined map",
          description="Subtomogram averaging from tilt movies: import, motion and CTF, alignment, tomograms, sphere "
                      "picks (vesicles, virus-like particles), a first map without a reference at bin 6, refinement at "
-                     "bin 2, tilt CTF and alignment fits, two rounds at bin 1 and a last one with local motion. You "
-                     "give the mdoc files, the movies, the dose per tilt, the binning of super-resolution movies, the "
-                     "sphere radii, the particle diameter and the symmetry (it is never chosen for you). For other "
-                     "samples pick yourself and use Picks to a refined map.",
-         version=FORMAT, slots=[],
+                     "bin 2, tilt CTF and alignment fits, a refinement at bin 1, then rounds of tilt fits against the "
+                     "last map and refinement with local motion (one by default, up to four). You give the mdoc "
+                     "files, the movies, "
+                     "the dose per tilt, the binning of super-resolution movies, the sphere radii, the particle "
+                     "diameter and the symmetry (it is never chosen for you). For other samples pick yourself and use "
+                     "Picks to a refined map.",
+         version=FORMAT, slots=[], repeat=TOMO_ROUNDS,
          jobs=[dict(key="import", type="TomoImport", ask=["mdoc", "frames", "dose_per_tilt"]),
                dict(key="motion", type="TomoMotionCtf", ask=["bin"], inputs=dict(tilts={"job": "import"})),
                dict(key="align", type="TomoAlign", inputs=dict(tilts={"job": "motion"})),
@@ -227,9 +291,11 @@ BUILTIN: list[dict] = [
     dict(name="Picks to a refined map",
          description="Subtomogram averaging from 3D picks of any picking mode (spheres, template matching, learned, "
                      "blobs, RELION picks): a first map without a reference at bin 6, refinement at bin 2, tilt CTF "
-                     "and alignment fits, two rounds at bin 1 and a last one with local motion. You give the particle "
-                     "diameter and the symmetry (it is never chosen for you).",
-         version=FORMAT,
+                     "and alignment fits, a refinement at bin 1, then rounds of tilt fits against the last map and "
+                     "refinement with local motion (one by default, up to four). You give the particle diameter "
+                     "and the symmetry "
+                     "(it is never chosen for you).",
+         version=FORMAT, repeat=TOMO_ROUNDS,
          slots=[dict(name="pick", doc="the 3D picks (a Pick in tomograms job)")],
          jobs=[dict(job, inputs={k: ({"slot": "pick"} if v == {"job": "pick"} else v) for k, v in job["inputs"].items()})
                for job in TOMO_TAIL]),
@@ -296,8 +362,10 @@ def tname(job_type: str) -> str:
 def context(project, job_type: str, inputs: dict) -> dict:
     """What a new job of this type starts from because of its inputs or the project (the form's /api/project/context):
     stain.defaults (negative stain), the sample's sizes (sample.form_defaults; never symmetry), a MotionCtf's values from
-    an EMPIAR download, a CTF refit's source's CTF settings (ctfrefit.form_defaults). {settings, why {field: "stain" |
-    reason}, source, sample_source, from_empiar, empiar_source, from_helix, helix_source, from_job, job_source}."""
+    an EMPIAR download, a CTF refit's source's CTF settings (ctfrefit.form_defaults), the symmetry of the refinement
+    its inputs come from (jobinputs.input_symmetry). {settings, why {field: "stain" | reason}, source, sample_source,
+    from_empiar, empiar_source, from_helix, helix_source, from_job, job_source, from_sym, sym_source (its job's
+    number)}."""
     from .empiar import form_defaults as empiar_defaults
     from .sample import form_defaults
     from .stain import defaults
@@ -326,10 +394,20 @@ def context(project, job_type: str, inputs: dict) -> dict:
             pass
         rf = {k: v for k, v in rd["settings"].items() if k not in st["settings"] and k not in add and k not in emp}
         why.update({k: rd["why"][k] for k in rf})
-    return dict(st, settings={**st["settings"], **add, **emp, **hx, **rf}, why=why,
+    sym, sym_source = {}, ""
+    from .jobinputs import input_symmetry
+    try:                                        # a job on a refinement: that refinement's symmetry
+        sr = input_symmetry(project, job_type, inputs or {})
+    except Exception:                           # noqa: BLE001 - without it (the field keeps its default)
+        sr = None
+    if sr is not None and "sym" not in st["settings"] and "sym" not in add and "sym" not in emp and "sym" not in hx:
+        sym, sym_source = {"sym": sr["sym"]}, f"{sr['job']:03d}"
+        why["sym"] = sr["why"]
+    return dict(st, settings={**st["settings"], **add, **emp, **hx, **rf, **sym}, why=why,
                 sample_source=sd["source"] if add else "", from_empiar=sorted(emp),
                 empiar_source=ed["source"] if emp else "", from_helix=sorted(hx), helix_source=hx_source,
-                from_job=sorted(rf), job_source=rd["source"] if rf else "")
+                from_job=sorted(rf), job_source=rd["source"] if rf else "", from_sym=sorted(sym),
+                sym_source=sym_source)
 
 
 def helix_context(project, inputs: dict) -> tuple[dict, str]:
@@ -681,6 +759,7 @@ def check(w: dict, scope: str = "builtin", project=None) -> dict:
             try:
                 pr = jp.get(t, job["preset"], project)
                 job["preset_values"] = pr["values"]
+                job["preset_extract"] = {k: pr[k] for k in jp._EXTRACT_KEYS if pr.get(k)}   # (pixel boxes, resolved at make)
                 job["ask"] = list(dict.fromkeys([*pr["ask"], *job["ask"]]))
                 for k in p.get("kept_old_default") or ():   # the row's earlier default yields to its preset's own value
                     if k in pr["values"]:
@@ -802,6 +881,8 @@ def with_rounds(w: dict, rounds=None) -> dict:
             jj = copy.deepcopy(j)
             jj["key"] = nm(j["key"], r)
             jj["inputs"] = remap(j["inputs"], r)
+            if r > 1:
+                jj["round_of"] = j["key"]               # settings given for the block's key reach every round
             if r > 1 and jj.get("label"):
                 jj["label"] = f"{jj['label']}{r}"
             out.append(jj)
@@ -845,14 +926,8 @@ def _read_user() -> dict:
     return d if isinstance(d, dict) else {}
 
 
-def _write_user(d: dict):
-    import yaml
-    p = user_path()
-    os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    tmp = f"{p}.tmp{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8") as f:
-        yaml.safe_dump(d, f, sort_keys=False, allow_unicode=True)
-    pathmap.replace(tmp, p)
+def _change_user(fn):
+    return jp._change_file(user_path(), fn)
 
 
 def _rows(scope: str, project=None) -> list:
@@ -927,7 +1002,7 @@ def save(w: dict, name: str | None = None, description: str | None = None, scope
         from .jobspec import coerce, version_of
         coerce(spec.settings, dict(row.get("values") or {}))     # an unknown setting / a bad value: an error
         row.setdefault("version", version_of(spec.settings))
-        for drop in ("problems", "name", "preset_values"):
+        for drop in ("problems", "name", "preset_values", "preset_extract"):
             row.pop(drop, None)
     chk = check(w, scope, project)
     probs = chk["problems"] + [f"{j['key']}: {x}" for j in chk["jobs"] for x in j["problems"]]
@@ -937,9 +1012,8 @@ def save(w: dict, name: str | None = None, description: str | None = None, scope
                                                                               else {})) for s in chk["slots"]]
     drop = {_key(w["name"]), _key(old_name or w["name"])}
     if scope == "user":
-        d = _read_user()
-        d["workflows"] = [r for r in (d.get("workflows") or []) if _key(r.get("name", "")) not in drop] + [w]
-        _write_user(d)
+        _change_user(lambda d: d.__setitem__("workflows", [
+            r for r in (d.get("workflows") or []) if _key(r.get("name", "")) not in drop] + [w]))
     elif scope == "project":
         if project is None:
             raise ValueError("a project workflow needs the project")
@@ -963,9 +1037,7 @@ def delete(name: str, scope: str = "user", project=None):
             raise ValueError(f"no {scope} workflow {name!r}")
         d["workflows"] = keep
     if scope == "user":
-        d = _read_user()
-        cut(d)
-        _write_user(d)
+        _change_user(cut)
     else:
         jp._change_project(project, cut)
 
@@ -973,8 +1045,10 @@ def delete(name: str, scope: str = "user", project=None):
 # ------------------------------------------------------------------------------------------------- applying
 def _overrides(w: dict, settings: dict | None) -> dict:
     """{key: {setting: value}} from the caller's settings: by key, by job type when only one job has it, "*" = every
-    job whose type has the setting."""
+    job whose type has the setting. A key of a repeated block (or the type of one of its jobs) means that job in every
+    round; a round's own key (final_2) only that round's job."""
     out = {j["key"]: {} for j in w["jobs"]}
+    base = lambda j: j.get("round_of", j["key"])
     for k, vals in (settings or {}).items():
         if not isinstance(vals, dict):
             raise ValueError(f"settings[{k!r}] must be a dict of settings")
@@ -983,11 +1057,17 @@ def _overrides(w: dict, settings: dict | None) -> dict:
                 names = {f.name for f in dataclasses.fields(_spec(j["type"]).settings)}
                 out[j["key"]].update({n: v for n, v in vals.items() if n in names})
             continue
-        hits = [j["key"] for j in w["jobs"] if j["key"] == k] or [j["key"] for j in w["jobs"] if j["type"] == k]
-        if len(hits) != 1:
+        own = [j for j in w["jobs"] if j["key"] == k]
+        if own and "round_of" in own[0]:
+            out[k].update(vals)
+            continue
+        bases = list(dict.fromkeys(base(j) for j in (own or [j for j in w["jobs"] if j["type"] == k])))
+        if len(bases) != 1:
             raise ValueError(f"no job {k!r} in workflow {w['name']!r} (jobs: {', '.join(j['key'] for j in w['jobs'])})"
-                             if not hits else f"{k!r} names {len(hits)} jobs: use their keys ({', '.join(hits)})")
-        out[hits[0]].update(vals)
+                             if not bases else f"{k!r} names {len(bases)} jobs: use their keys ({', '.join(bases)})")
+        for j in w["jobs"]:
+            if base(j) == bases[0]:
+                out[j["key"]].update(vals)
     return out
 
 
@@ -1058,7 +1138,7 @@ def _merged(job: dict) -> dict:
     """The job's values over its preset's (a preset the workflow names), as one preset dict for jobpresets.apply."""
     vals = {**(job.get("preset_values") or {}), **job["values"]}
     return dict(type=job["type"], name=job["preset"] or job["key"], values=vals, special={}, ask=job["ask"],
-                problems=[])
+                problems=[], **(job.get("preset_extract") or {}))
 
 
 def plan(project, name, inputs: dict | None = None, settings: dict | None = None, label: str = "") -> dict:
@@ -1260,8 +1340,11 @@ def cli(argv) -> int:
     try:
         if a.cmd in (None, "list"):
             for w in load(prj):
+                rep = w.get("repeat")
                 print(f"{w['name']}  [{w['scope']}]  {len(w['jobs'])} jobs: {' -> '.join(j['key'] for j in w['jobs'])}"
-                      + (f"  inputs: {', '.join(s['name'] for s in w['slots'])}" if w["slots"] else ""))
+                      + (f"  inputs: {', '.join(s['name'] for s in w['slots'])}" if w["slots"] else "")
+                      + (f"  repeated: {', '.join(rep['keys'])} x {rep['rounds']} (--set rounds.n=N, 1-{rep['max']})"
+                         if rep else ""))
             return 0
         if a.cmd == "show":
             print(json.dumps(get(a.name, prj), indent=1, default=str))

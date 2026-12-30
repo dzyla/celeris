@@ -235,6 +235,15 @@ async function stageImportParticles(st, j) {
       ...(s.duplicates_dropped ? [['Repeated rows', `${n(s.duplicates_dropped)} left out (the same particle twice)`]] : [])];
     const info = done && jj.imported && jj.imported.rows ? jj.imported : null;     // importinfo.py: the same, in words
     if (info) rows.splice(0, rows.length, ...info.rows.map(([a, b]) => [a, a === 'File' ? `<span class="wrapt">${esc(b)}</span>` : esc(b)]));
+    if (p.live_pose_round) {                        // a refinement round kept for Live nodes: no file, no phases
+      st.innerHTML = `<div class="ipage">${info && info.lead ? `<p class="imlead ipsum">${esc(info.lead)}</p>` : ''}
+        <div class="hero imhero"><div class="panel"><h3>Its particle images</h3>
+          ${s.particles_job ? `<div class="ipmade"><button class="ipjob" data-job="${esc(s.particles_job)}"><b>${esc(String(s.particles_job).slice(0, 3))}</b><span class="muted">the images these poses belong to (not copied)</span></button></div>` : ''}</div>
+          <div class="panel imtab"><h3>What it holds</h3><table class="mpt imrows">${rows.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${b}</td></tr>`).join('')}</table></div></div></div>`;
+      st.querySelectorAll('.ipjob').forEach(b => { b.onclick = async () => { await load(); showJob(b.dataset.job); }; });
+      j._heroFigs = [];
+      return;
+    }
     st.innerHTML = `<div class="ipage">
       <div class="runstrip"><div class="rsteps">${steps}</div><div class="reta"><b>${sec}</b><span class="muted">${done ? 'start to finish' : failed ? 'failed' : 'so far'}</span></div></div>
       ${failed && s.error ? `<div class="warn err">${esc(s.error)}</div>` : ''}
@@ -698,7 +707,7 @@ async function homeRun(run) {
       const ctf = d.rows.map(r => r.ctf_fit_a).filter(x => x != null).sort((a, b) => a - b);
       if (ctf.length) html += `<div class="muted" style="margin-top:10px">median CTF fit so far <b style="color:var(--ink)">${ctf[Math.floor(ctf.length / 2)].toFixed(2)} Å</b></div>`;
     } else {
-      const lg = await api(`/api/project/log?job=${encodeURIComponent(j.name)}&offset=0`);
+      const lg = await api(`/api/project/log?job=${encodeURIComponent(j.name)}&tail=4000`);
       const ls = (lg.text || '').trimEnd().split('\n');
       html = `<div class="muted lastl">${esc(ls[ls.length - 1].replace(/^\S+ \S+ /, ''))}</div>`;
     }

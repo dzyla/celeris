@@ -24,9 +24,15 @@ from .tomo_refine_set import (_n_shells, _regrid_mask, backproject, fsc_sphere, 
 from .tomo_refine_terms import (_global_best, _grid_bytes, _noise_start, _note_axis, _psi_deg, _rx_ry, _tilt_deg,
     absorb_local_shifts, apply_axis, exp_rotvec_deg, FINAL_TO_NYQUIST, GLOBAL_BATCH_ROTATIONS, global_limit_a,
     global_rotations, GLOBAL_WINDOW, heldout_gain, heldout_split, helical_impose, helical_polarity, helical_wrap,
-    limit_origins, local_posterior, local_shifts, noise_update, particle_scales, particle_weights, place_axis,
+    limit_origins, local_posterior, local_shifts, noise_update, particle_scales, particle_weights, place_axis, record_symmetry,
     pose_angle_deg, psi_log_prior, rot_change, rot_log_prior, rotvec_deg, scale_to_data, spin_range, start_log_prior,
     start_scale, tilt_log_prior, tilt_motion)
+
+
+def _moved_share(moved: int, n: int) -> float:
+    """The share of the particles whose pose moved in a pass: pooled over both half sets, it only sets the common step
+    schedule (a permitted pooled statistic); one function, so the half-isolation test can replay it."""
+    return moved / max(n, 1)
 
 
 def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: float = 20.0, step_start: float = 0.0,
@@ -164,6 +170,8 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
     start_in_data_units: a map start made from these stacks (tomo_denovo's chosen start) is used at scale 1, not
     scaled by scale_to_data at the current poses (picks' poses say nothing about its scale).
     Returns dict(maps (b^3 FSC-weighted average, unmasked), halves (h1, h2) real, fsc, res, mask, history, fit,
+    fit_shells ((2, 3, shells) of the last search: per half set and shell k = box_a / k Å the sums over its images of
+    Re(x* m), |x|^2, |m|^2 at the best poses, each against its own half's reference; tomo_denovo's choice),
     A_start (n, 3, 3), b (the last working box), helical (the run's symmetry per half, polarity and wrap counts per
     iteration), centre_hold (CentreHold.record))."""
     dev = dev or gpu.default()
@@ -233,7 +241,7 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
     if heldout_from_a > 0 and step_rule != "heldout":
         raise ValueError("heldout_from_a: the held-out gain's band, used with step_rule heldout only")
     if (sigma_angle > 0 or sigma_origin_a > 0) and global_iters > 0:
-        raise ValueError("sigma_angle / sigma_origin_a: priors about the start pose, which a global search replaces")
+        raise ValueError("sigma_angle_deg / sigma_origin_a: priors about the start pose, which a global search replaces")
     if subpixel_rotation and n_local < 1:
         raise ValueError("subpixel_rotation: needs a rotation grid (n_local >= 1)")
     pose0 = S.Mp.clone() if sigma_angle > 0 else None     # the angle prior's centres: the start poses
@@ -301,11 +309,32 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
                 mft = 0.5 * (vols[0].ft + vols[1].ft)
                 vols[0].ft, vols[1].ft = mft, mft.clone()
     else:
-        maps0 = list(start) if isinstance(start, (list, tuple)) else [start, start]
+        pair = isinstance(start, (list, tuple))
+        maps0 = list(start) if pair else [start, start]
         st = {}
+        a_half = None                   # (two half maps: each half's own scale)
         if start_in_data_units:         # (reconstructions from these stacks: already the data's scale)
             a = 1.0
             contrast.update(scale=a, z=None, sign=1)
+        elif pair:
+            # each half map scaled against its own half set's particles only: one scale fitted from half 1's map on
+            # both half sets' images put half 2's images into half 1's start (tests/test_tomo_half_isolation.py)
+            hh = np.asarray(S.half.cpu())
+            a_half, zs, ws_ = [], [], []
+            for h in (0, 1):
+                st_h = {}
+                a_h, w_h = start_scale(scale_to_data(S, maps0[h], b, max(res_start, 2.5 * apix), dev, sigma2,
+                                                     stats=st_h, parts=np.nonzero(hh == h)[0]),
+                                       st_h.get("z", 0.0), reference_sign, log)
+                a_half.append(a_h)
+                zs.append(round(float(st_h.get("z", 0.0)), 2))
+                if w_h:
+                    ws_.append(f"half set {h + 1}: {w_h}")
+            a = 0.5 * (a_half[0] + a_half[1])
+            contrast["warning"] = "; ".join(ws_) or None
+            contrast.update(scale=a, z=min(zs, key=abs), sign=-1 if reference_sign < 0 else 1,
+                            half_scales=[float(f"{x:.4g}") for x in a_half], half_z=zs)
+            log(f"[tomo 3d] half maps scaled by {a_half[0]:.3g} / {a_half[1]:.3g} to their own half sets' data")
         else:
             a, contrast["warning"] = start_scale(scale_to_data(S, maps0[0], b, max(res_start, 2.5 * apix), dev,
                                                                sigma2, stats=st), st.get("z", 0.0), reference_sign, log)
@@ -323,7 +352,7 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
                          for m_ in maps0]
             del ms
         for h in (0, 1):
-            m_ = maps0[h].to(dev).float() * a
+            m_ = maps0[h].to(dev).float() * (a if a_half is None else a_half[h])
             if hel is not None:                                  # the start is screw-symmetric too
                 m_ = hx.symmetrize_helical(m_, apix, *hel.halves_sym[h], hel.sym, hel.z_percentage,
                                            dihedral_axis="find" if hel.sym.upper().startswith("D") else None)
@@ -348,6 +377,7 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
         hold.since = "settled" if hold_when_settled else "start"
     history = []
     fit = torch.zeros(n)
+    fit_shells = None
     settled = converged = False
     kmax_used = b / 2 - 1
     k_band = b / 2 - 1                  # the iterations' band (the returned map's weights stop there)
@@ -366,7 +396,7 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
         raised."""
         from . import refdenmod as rdm_
         grp_ = rdm_.group_of(torch.as_tensor(np.asarray(S.uid, dtype=np.int64))).numpy()
-        use_ = used if into is not None else used_last
+        use_ = used_last                    # (this reconstruction's particle set: set before the in-pass call too)
         base_ = np.ones(n, bool) if use_ is None else np.asarray(use_, bool)
         sw_ = {"weight": pweight} if pweight is not None else {}
         q_ = [[ab.Volume(b_, dev, pad=pad, grid_correct=grid_correct, spectrum=False) for _ in (0, 1)] for _ in (0, 1)]
@@ -426,13 +456,16 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
             vols = [ab.Volume(b, dev, pad=pad, grid_correct=grid_correct, spectrum=False) for _ in (0, 1)]
             sw_ = {"scale": pscale, "weight": pweight} if pscale is not None or pweight is not None else {}
             noise_pre = None                    # (ref_denmod) each half's combined noise groups, made in this pass
+            support_last, kmax_last, used_last = support, kmax_used, used   # (before the groups: their particle set)
             grp_want = (ref_prior is not None and getattr(ref_prior, "single_half", False) and not last
                         and getattr(ref_prior, "from_a", None) is not None
                         and res <= float(ref_prior.from_a) * ab.NOISE_GROUPS_PREDICT and ab._noise_groups_in_pass())
             if grp_want:
                 try:
                     noise_pre = noise_groups(support, kmax_used, b, into=vols if pscale is None else None)
-                except gpu.OutOfMemoryError:
+                except Exception as e:      # noqa: BLE001 - out of GPU memory only (gpu.device_oom)
+                    if not gpu.device_oom(e):
+                        raise
                     gpu.empty_cache()
                     noise_pre = None
                     for v in vols:
@@ -440,7 +473,6 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
             if noise_pre is None or pscale is not None:     # (with scales the half maps are not their groups' sum)
                 backproject(S, vols, b, kmax_used, dev, sym_ops=None if sym_after or len(ops) < 2 else ops, use=used,
                             support=support, **sw_)
-            support_last, kmax_last, used_last = support, kmax_used, used
             support = None                      # (inserted: the search builds the next one)
             for v in vols:
                 if sym_after:
@@ -450,7 +482,7 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
             joined = hel is not None and bool(hel.lock_iters) and it <= hel.lock_iters
             if hel is not None:          # before the masks and the FSC: the halves compared as symmetric maps
                 go_ = hel.search and (not hel.search_below_a or res_fsc < hel.search_below_a) and not last
-                #     (no symmetry search on the last pass's maps, noisy to Nyquist: the symmetry the iterations refined)
+                #     (no symmetry search on the last pass's maps, noisy to b / 2 - 1: the symmetry the iterations refined)
                 helical_impose(vols, hel, apix, search=go_, joined=joined, final=it == n_iter or converged, log=log)
                 history[-1].setdefault("helical", {})["halves_sym"] = [[round(float(r_), 5), round(float(w_), 5)]
                                                                        for r_, w_ in hel.halves_sym]
@@ -656,6 +688,8 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
             m_ess = torch.zeros(n)
         rp = torch.zeros(len(sigma2), device=dev)
         rc = torch.zeros(len(sigma2), device=dev)
+        fs_ = torch.zeros((2, 3, len(sigma2)), device=dev)  # per half and shell: sum Re(x* m), |x|^2, |m|^2 (fit_shells)
+        hw_fit = ab.half_plane_weight(fx, band)                 # (the kx = 0 column holds each frequency's mate too)
         if pscale is not None:              # the scale fit's sums at the best poses (particle_scales)
             sc_num, sc_den = torch.zeros(n, dtype=torch.float64), torch.zeros(n, dtype=torch.float64)
             isig_sc = isig
@@ -926,6 +960,9 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
                 xx = torch.zeros(nb, device=dev).index_add_(0, lp, (x.abs() ** 2).sum(1))
                 mm = torch.zeros(nb, device=dev).index_add_(0, lp, (mdl.abs() ** 2).sum(1))
                 fit[p0:p1] = (cc / (xx.sqrt() * mm.sqrt()).clamp_min(1e-30)).cpu()
+                fs_[h, 0].index_add_(0, shb, (x.conj() * mdl).real.sum(0) * hw_fit)    # (this half's images
+                fs_[h, 1].index_add_(0, shb, (x.abs() ** 2).sum(0) * hw_fit)           # against its own
+                fs_[h, 2].index_add_(0, shb, (mdl.abs() ** 2).sum(0) * hw_fit)         # reference)
                 if pscale is not None:          # the scale fit at the best pose, against this half's reference
                     sc_num[p0:p1] = torch.zeros(nb, device=dev).index_add_(
                         0, lp, (x.conj() * mdl0 * isig_sc).real.sum(1)).cpu().double()
@@ -1004,6 +1041,8 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
                 f"median {float(moved_u.median()):.2f} Å"
                 + (f" ({S.absorb_limited:,} cut at max_offset_a {max_offset_a:g} Å)" if S.absorb_limited else ""))
             del ccw
+        fit_shells = fs_.cpu()
+        del fs_, hw_fit
         if hel is not None:                    # origins along the axis into +-rise / 2 of their start
             S.Mp, S.off, k_w = helical_wrap(S.Mp, S.off, off0, S.half, hel.halves_sym)
             hinfo["wrapped"] = int((k_w != 0).sum())
@@ -1045,7 +1084,7 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
                 crec = hold(S, use=used, carry=(off0,))
         refs = None
         sigma2 = noise_update(sigma2, rp, rc)
-        frac = moved / max(n, 1)
+        frac = _moved_share(moved, n)
         ch = dict(change_deg=round(float(d_ang.median()), 3), change_p90_deg=round(float(d_ang.quantile(0.9)), 3),
                   shift_change_a=round(float(d_off.median()), 3), shift_change_p90_a=round(float(d_off.quantile(0.9)), 3))
         grid = (f"global search every {global_step:g}°" if glob else
@@ -1104,16 +1143,16 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
         f"({since(t0):.1f} s)")
     refine.last_used = np.ones(n, bool) if used is None else used
     if hel is not None:
+        rm_, wm_ = record_symmetry(hel.halves_sym)
         hel_rec.update(halves_sym=[[round(float(r_), 5), round(float(w_), 5)] for r_, w_ in hel.halves_sym],
-                       rise_a=round(float(np.mean([r_ for r_, _ in hel.halves_sym])), 5),
-                       twist_deg=round(float(np.mean([w_ for _, w_ in hel.halves_sym])), 5), sym=hel.sym,
+                       rise_a=round(rm_, 5), twist_deg=round(wm_, 5), sym=hel.sym,
                        z_percentage=hel.z_percentage, outer_diameter_a=round(2 * (hel.outer_a or 0.45 * box_a), 1),
                        inner_diameter_a=round(2 * hel.inner_a, 1), search=bool(hel.search),
                        at_bound=list(hel.at_bound), **({"lock": dict(hel.lock_record)} if hel.lock_record else {}),
                        **({"axis": hel.axis_record} if getattr(hel, "axis_record", None) else {}))
         hel_rec["iterations"] = [dict(it=r_["it"], **r_["helical"]) for r_ in history if r_.get("helical")]
     return dict(contrast=contrast, helical=hel_rec, helical_run=hel is not None, ref_mask=hel_ref_mask, map=mp, halves=(h1, h2), fsc=fsc, res=res, res_align=res_align, mask=cur_mask, sphere=sphere, history=history, fit=fit,
-                A_start=A_start, b=b, apix=apix, sigma2=sigma2, mask_given=isinstance(solvent_mask, torch.Tensor),
+                fit_shells=fit_shells, A_start=A_start, b=b, apix=apix, sigma2=sigma2, mask_given=isinstance(solvent_mask, torch.Tensor),
                 k_band=float(k_band), kmax_final=float(kmax_used),
                 **({"box_auto": dict(boxes=[int(r_.get("box", b)) for r_ in history],
                                      rec_boxes=[int(r_["rec_box"]) for r_ in history if "rec_box" in r_],

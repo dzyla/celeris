@@ -116,7 +116,9 @@ written into compact JSON / NumPy archives in Celeris's own layout; nothing is s
 
     monomers.json.gz (Celeris's own part)
                                           The entries of the 20 standard amino acids, MSE, SEP and PSU, the RNA
-                                          nucleotides A, C, G and U, 2MG, the ligands AMP, ADP and BCL, the polymer link
+                                          nucleotides A, C, G and U, 2MG, the ligands AMP, ADP and BCL, the detergents,
+                                          lipids and heme DMU, LDA, D10, DD9, C8E, BNG, HTG, 6OU, PGW and HEM (kept
+                                          apart from geostd's LMN, DGA and the others), the polymer link
                                           blocks (peptide TRANS / PTRANS / CIS / PCIS, phosphodiester p / rna3p / rna2p)
                                           and the modifications (COO, the sugar-pucker mods) are our
                                           own work, under the Celeris licence. Built by
@@ -199,9 +201,10 @@ initialisation, by us; no pretrained third-party weights were used, tomopicknet.
 Celeris licence. The data they were trained on:
 
     The training code, the data recipe with its accession numbers and the training / held-out split of each network are
-    in training/ (one folder per network); docs/training.md describes them. The shipped picknet.pt and regions.pt were
-    trained partly on our own data sets, which are not distributed; the recipes in training/picknet and
-    training/regions train on public data only and give comparable results (docs/training.md).
+    in training/ (one folder per network); docs/training.md describes them. The shipped regions.pt and junknet.pt were
+    trained partly on our own data sets, which are not distributed; the recipes in training/regions train on public
+    data only and give comparable results (docs/training.md). picknet.pt was trained on public data; the junk network
+    labelled its negatives on junk.
 
     celeris/tomopicknet.pt   the pretrained tomogram picker (celeris/tomonet_multi.py; TomoPick mode pretrained),
                              9.1 MB, trained by us on annotated tomograms of the CryoET Data Portal (Chan
@@ -215,12 +218,16 @@ Celeris licence. The data they were trained on:
                              its evaluation (the challenge's private test runs; portal depositions 10000, 10003, 10300,
                              10334) was used for training (training/tomopick). With
                              thanks to everyone who deposited them.
-    celeris/picknet.pt       DeepPick's general particle picker (celeris/picknet.py, a U-Net), 2.1 MB, trained by
-                             us (training/picknet) on micrographs of EMPIAR entries 10028,
-                             10075, 10077, 10093, 10005, 10240, 10289 and 10017 (CC0 1.0) with the curated particle
-                             coordinates of CryoPPP (CC BY 4.0; attribution below; training/picknet/
-                             fetch_cryoppp.py), EMPIAR-10025 (T20S proteasome, CC0 1.0), and 100 micrographs of
-                             our own data sets. The file records this list ("trained_on").
+    celeris/picknet.pt       DeepPick's general particle picker (celeris/picknet.py, a U-Net), 2.2 MB, trained by
+                             us on micrographs of EMPIAR entries 10028, 10075, 10077, 10093, 10005, 10240, 10289,
+                             10406 and 10590 (CC0 1.0) with the curated particle coordinates of CryoPPP (CC BY 4.0;
+                             attribution below; training/picknet/fetch_cryoppp.py); no data set of our own. Recipe:
+                             training/picknet/run.sh (train_net.py pretrain, seed 2, the best of seeds 0 - 2 on the
+                             development sets: SELECT_SEEDS=1); the file is one run of it, made with our development
+                             copy of that training code. Its random initial weights were not recorded: a rerun is
+                             compared with it by average precision, not weight for weight (the scores we observed
+                             are in training/picknet/README.md). Its negatives on junk were labelled by
+                             celeris/junknet.pt (below). The file records the list of entries ("trained_on").
     celeris/regions.pt       the micrograph region network (celeris/regions.py: ice, film, thick, edge, contamination),
                              383 kB, trained by us (training/regions) without hand labels (labels derived
                              from particle positions and image statistics) on micrographs of the CryoPPP entries
@@ -251,6 +258,11 @@ Celeris licence. The data they were trained on:
                              in the file. The training code, the data recipe and the lists of entries (training /
                              validation / test) are in training/structor/ (docs/training.md, "Structor"). With thanks
                              to everyone who deposited them.
+    celeris/structor_data/structor-v2-*.pt
+                             Experimental C-alpha tracing, occupancy, path, fragment and sequence scoring networks.
+                             Trained by us on public EMDB maps and their deposited PDB models (see the data sources
+                             above, training/structor/README.md and docs/training.md, "Experimental C-alpha tracing
+                             networks"). File digests are in structor-v2.sha256.
     celeris/structor_data/nucleotides.npz
                              the nucleotide conformer library of Structor's nucleic-acid step
                              (celeris/structor_nucleic.py), 14 kB: nucleotide steps (a residue and the phosphorus of
@@ -323,15 +335,18 @@ authors is implied.
 
 
 
-6. Optional dependencies (installed separately; not distributed with Celeris)
-------------------------------------------------------------------------------
+6. Dependencies under their own licence (installed with Celeris or separately; not distributed with Celeris)
+-------------------------------------------------------------------------------------------------------------
 
-    pdb_align (https://github.com/dzyla/pdb_align)   GPL-3.0-or-later; Copyright (c) 2026 Dawid Zyla. The Studio's alignments
-                                                     and their metrics use it when it is installed
-                                                     (celeris/studio_align.py imports it; the extra `align`); none of
-                                                     its code is copied into Celeris (the port in celeris/superpose.py:
-                                                     section 7).
-    ANARCI, HMMER                                    used by pdb_align for antibody CDRs when installed.
+    pdb_align (https://github.com/dzyla/pdb_align)   GPL-3.0-or-later; Copyright (c) 2026 Dawid Zyla. A default
+                                                     dependency: pyproject.toml names the source archive of one commit
+                                                     of its repository, which pip or uv fetch from GitHub when Celeris
+                                                     is installed; it stays a separate package. The Studio's and
+                                                     Exemplar's alignments and their metrics use it
+                                                     (celeris/studio_align.py imports it); none of its code is copied
+                                                     into Celeris (the port in celeris/superpose.py: section 7).
+    ANARCI, HMMER                                    optional, installed separately: used by pdb_align for antibody
+                                                     CDRs when installed.
 
 
 7. Ports of our own work
@@ -350,8 +365,8 @@ authors is implied.
                                                      the port.
                                                      celeris/superpose.py ports its sequence pairing and iterative
                                                      least-squares fit, made by us (we wrote pdb_align and hold its
-                                                     copyright), under the Celeris licence. studio_align.py calls an installed
-                                                     pdb_align (optional) and copies none of it.
+                                                     copyright), under the Celeris licence. studio_align.py calls the installed
+                                                     pdb_align (section 6) and copies none of it.
 
 8. Fonts of the website (docs/assets/fonts) - SIL Open Font License 1.1
 -------------------------------------------------------------------------
@@ -369,3 +384,6 @@ licence:
 
 Libraries Celeris depends on (PyTorch, NumPy, SciPy, FastAPI, mrcfile and others) are installed separately and come
 under their own licences; Celeris does not include their code.
+RDKit (https://www.rdkit.org, BSD 3-Clause; Copyright (c) 2006-2026 the RDKit contributors) is installed with Celeris
+as a dependency (restraints for new ligands from a SMILES / SDF / MOL2: celeris/ligandcif.py, ligandrestraints.py,
+modelligand.py); its wheel carries its own licence file and Celeris includes none of its code.

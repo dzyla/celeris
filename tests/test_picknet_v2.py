@@ -158,3 +158,11 @@ def test_the_only_positive_is_trained_on_not_held_back():
     s2, h2, n2, _ = pn.training_set(get, [1], many, {}, 60.0, None, True, seed, "cpu")
     b = np.random.default_rng(seed).random(10) < pn.HOLD_BACK
     assert n2 == int((~b).sum()) and sum(len(xy) for _, xy in h2) == int(b.sum())   # (as before when some are left)
+
+
+def test_a_trained_network_without_held_back_positives_keeps_its_own_fallback_threshold():
+    """One or two positives (none held back): a trained (BCE / nnPU) network's threshold is TRAINED_FALLBACK_THRESHOLD,
+    not the GE-trained general model's lower GENERAL_THRESHOLD."""
+    net = pn.PickNet((8, 8, 8, 8, 8))
+    assert pn.held_back_threshold(net, [], [], 120.0, "cpu", n_neg=5) == pytest.approx(pn.TRAINED_FALLBACK_THRESHOLD)
+    assert pn.TRAINED_FALLBACK_THRESHOLD == pytest.approx(0.3) and pn.GENERAL_THRESHOLD < pn.TRAINED_FALLBACK_THRESHOLD

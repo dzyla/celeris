@@ -64,7 +64,9 @@ def test_suggestion_is_the_automatic_mask(prj):
 
 def test_coarse_map_editor_and_job_agree(tmp_path):
     """A map at 20 A (coarser than 10 A): the editor's suggestion, the automatic mask and the saved Create mask job
-    all low-pass at the map's own resolution (masking.lowpass_for: 1.5 x 20 = 30 A, not the old 15 A cap) and agree."""
+    all low-pass at the map's own resolution (masking.lowpass_for: 1.5 x 20 = 30 A, not the old 15 A cap); the editor's
+    mask is the saved job's, whose soft edge is built on a finer grid than the working one (masking.edge_grid), so it
+    holds the automatic mask's full-weight core and reaches past it."""
     maskedit._editors.clear()
     p = Project(str(tmp_path / "prj20"))
     j, h1, h2 = _refinement(p)
@@ -75,7 +77,7 @@ def test_coarse_map_editor_and_job_agree(tmp_path):
     t1, t2 = torch.as_tensor(h1), torch.as_tensor(h2)
     auto = masking.auto_mask(0.5 * (t1 + t2), APIX, res_a=20.0, k_sigma=5.0, halves=(t1, t2))
     full = ed.full(sg["settings"])
-    assert float((full - auto).abs().max()) < 1e-4
+    assert int(((auto >= 0.99) & (full < 0.5)).sum()) == 0 and float(full.sum()) >= float(auto.sum())
     job = maskedit.save(p, j.id, dict(sg["settings"]), label="t20")
     jobs.registry()["MaskCreate"].run(p, job, log=lambda *a: None)
     saved, _ = read_mrc(p.job(job.id).find("mask.mrc"))

@@ -78,7 +78,7 @@ class TomoImportSettings:
     stacks: str = ""                    # instead of mdocs: tilt stacks (IMOD .st / .mrc / .mrcs, one tilt per slice), a
                                         # folder or a pattern, each with its tilt angles beside it (.rawtlt / .tlt; dose
                                         # order from a .order file or an mdoc beside it, else dose-symmetric from 0 deg)
-    names: tuple = ()                   # only these tilt series (e.g. TS_01); empty: all
+    names: tuple[str, ...] = ()         # only these tilt series (e.g. TS_01); empty: all
     apix: float = 0.0                   # movie pixel size (Å); 0: from the RELION star, or from the mdoc - its
                                         # PixelSpacing is that of SerialEM's saved (binned) image, so PixelSpacing /
                                         # Binning scaled to the movies' frame width (mdoc_movie_apix; the summary says)
@@ -92,7 +92,7 @@ class TomoImportSettings:
     kv: float = 300.0                   # acceleration voltage (kV); an mdoc that states another Voltage is refused
     cs_mm: float = 2.7                  # spherical aberration (mm)
     amp_contrast: float = 0.1           # amplitude contrast
-    exclude: tuple = ()                 # tilts left out (disabled), as "TS_01:39" (series:ZValue) or ZValue for all
+    exclude: tuple[str, ...] = ()       # tilts left out (disabled), as "TS_01:39" (series:ZValue) or ZValue for all
     alignments: str = ""                # tilt-series alignments made by another program, matched to the series by
                                         # name: a folder (searched recursively) or a pattern of AreTomo .aln, IMOD .xf
                                         # (with .tlt / .xtilt / tilt.com beside it) or Warp .xml / .tomostar files
@@ -464,6 +464,21 @@ def import_summary(ts_set: TiltSeriesSet, alignments: dict | None = None) -> dic
                     "sorted by tilt angle - right for a series collected in one sweep, wrong for a dose-symmetric or "
                     "bidirectional one whose stack was sorted afterwards (every pre-exposure, and with it the dose "
                     "weighting, would be wrong): check how it was collected")
+    unmatched = [x["name"] for x in ts_set.series if x.get("order_unmatched")]
+    if unmatched:
+        warn.append(f"{len(unmatched)} tilt series ({', '.join(unmatched[:5])}{' ...' if len(unmatched) > 5 else ''}): "
+                    "the .order file beside the stack lists other tilt angles than the stack's .tlt / .rawtlt, so it "
+                    "was not used and the acquisition order was taken from "
+                    + ("an mdoc beside it" if all(x.get("order_from") == "mdoc DateTime" for x in ts_set.series
+                                                 if x.get("order_unmatched")) else "the dose-symmetric order from 0°")
+                    + " (every pre-exposure, and with it the dose weighting, follows it): check the .order file")
+    guessed = [x["name"] for x in ts_set.series if x.get("order_from") == "dose-symmetric guess"
+               and not x.get("order_unmatched")]
+    if guessed:
+        warn.append(f"{len(guessed)} tilt series ({', '.join(guessed[:5])}{' ...' if len(guessed) > 5 else ''}): no "
+                    ".order file or mdoc beside the stack records the acquisition order, so a dose-symmetric order "
+                    "from 0° is assumed (every pre-exposure, and with it the dose weighting, follows it): give a "
+                    ".order file if the series was collected otherwise")
     for a in (alignments or {}).get("series", []):
         if a["matched"] < a["tilts"]:
             warn.append(f"{a['name']}: {a['tilts'] - a['matched']} of {a['tilts']} tilts are not in its alignment "

@@ -42,7 +42,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 # job types by group: the matrix's sections and the flow graph's node colours
 GROUPS = [
     ("Movies and micrographs", ("Import", "DownloadEMPIAR", "ImportMicrographs", "MotionCtf", "RefitCtf", "Curate",
-                                "Starred", "BestMicrographs")),
+                                "Starred", "BestMicrographs", "MicrographSubset")),
     ("Picking", ("Pick", "ManualPick", "DeepPick", "TemplateMatch", "ImportPicks", "ReviewPicks", "ExportPicks",
                  "Projections")),
     ("Particles", ("Extract", "ImportParticles", "SimulateParticles", "Select", "ParticleSets", "RebalanceViews",
@@ -65,7 +65,7 @@ GROUPS = [
 ]
 # left-to-right position of each type in the flow graph (the order a project usually runs them)
 STAGE = {
-    "Import": 0, "DownloadEMPIAR": 0, "ImportMicrographs": 0, "MotionCtf": 1, "RefitCtf": 2, "Curate": 2, "Starred": 2,
+    "Import": 0, "DownloadEMPIAR": 0, "ImportMicrographs": 0, "MotionCtf": 1, "RefitCtf": 2, "Curate": 2, "Starred": 2, "MicrographSubset": 2,
     "BestMicrographs": 12, "Pick": 3, "ManualPick": 3, "DeepPick": 3, "TemplateMatch": 3, "ImportPicks": 3,
     "FilamentPick": 3, "FilamentNet": 3, "ReviewPicks": 4, "ExportPicks": 5, "Projections": 10, "Extract": 5,
     "ImportParticles": 5, "SimulateParticles": 4, "Class2D": 6, "Select": 7, "ClassAverages": 7, "ParticleSets": 7,

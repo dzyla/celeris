@@ -42,9 +42,10 @@ from . import pathmap
 from . import gpu
 from . import picking as pk
 from . import pickon
+from .jobrules import PICK2D_JOB_TYPES
 from .jobspec import params_of, settings_of
 from .preprocess import _grid, crop_half
-from .project import Job, Project, logged, on_job_gpu
+from .project import SET_JOBS, Job, Project, logged, on_job_gpu
 
 
 @dataclass
@@ -66,7 +67,8 @@ class DeepPickSettings:
                                         # a new network on the selection's particles, its rejected classes as negatives;
                                         # kept_top - the general model fine-tuned 1,500 steps at 1e-4 on the kept classes
                                         # at or better than their median resolution, less the picks the picker scored
-                                        # below 0.5, the rejected classes as negatives (other kept classes unlabelled);
+                                        # below 0.5 (0.2 when the picker ran the general model: GENERAL_TOP_SCORE_MIN),
+                                        # the rejected classes as negatives (other kept classes unlabelled);
                                         # top - the same fine-tune on ALL the 2D classes at or better than their median
                                         # resolution (of those holding >= 0.5 % of the particles), kept or not, the
                                         # rejected classes outside them as negatives: it overrides the selection. AP
@@ -82,7 +84,9 @@ class DeepPickSettings:
                                         # session's pick stage); 0: the network of `start` and the good particles
     threshold: float | None = None      # keep candidates with probability >= this; None: automatic (with positives,
                                         # where 5 % of held-back positives fall: keeps 95 %; else picknet.GENERAL_THRESHOLD)
-    min_dist_frac: float = 0.5          # x diameter: picks closer than this keep only the best (as Pick)
+    min_dist_frac: float | None = None  # x diameter: picks closer than this keep only the best; None: automatic -
+                                        # picknet.GENERAL_MIN_DIST (0.35) for the general model as it is, 0.5 (as
+                                        # Pick) for a trained network
     max_std: float = 2.0                # contamination filters (picking.select): local standard deviation ...
     max_mean: float = 3.0               # ... and large-scale mean, in micrograph standard deviations
     pick_on_carbon: bool = False        # keep picks on the carbon film (a sample that adsorbs to it), as Pick's
@@ -93,9 +97,9 @@ class DeepPickSettings:
                                         # a Pick job's curate; 0: every micrograph
     gpus: str = "auto"                  # GPUs: "auto" (one free), "any:2", "all" or a list "0,2": training on the
                                         # first, picking shared among all (multigpu.map_devices)
-    multiscale: str = "auto"            # auto: the general model as it is (no positives) scores at four scales and
-                                        # averages them (picknet.score_map_multi: held out +.005 - .035 AP;
-                                        # ~3 x the scoring time); on: also a trained network; off: one scale
+    multiscale: str = "auto"            # auto: the general model as it is (no positives) scores at five scales
+                                        # (picknet.GENERAL_SCALES) and averages them (picknet.score_map_multi);
+                                        # on: also a trained network (picknet.SCALES); off: one scale
     pick_on: str = "raw"                # raw: the motion-corrected micrographs; denoised: the copies of the newest
                                         # finished Denoise job of these micrographs, for training and picking (as
                                         # Pick's pick_on: fixed at make - params denoise_job -, no fallback to raw,
@@ -163,9 +167,10 @@ UI = dict(
         "retrain_route": dict(label="Retrain from", help="Retraining a picker from a 2D selection of its picks (Start "
                               "from auto). selection: a new network on the kept classes, the rejected ones what to "
                               "avoid. kept_top: the model in Celeris fine-tuned on the better half of the kept classes "
-                              "by resolution, leaving out the picks the picker scored below 0.5; the rejected classes "
-                              "are what to avoid. top: the same fine-tune on the better half of all the 2D classes by "
-                              "resolution, kept or not, so classes you rejected can become good particles. The "
+                              "by resolution, leaving out the picks the picker scored below 0.5 (below 0.2 when the "
+                              "picker ran the model in Celeris untrained); the rejected classes are what to avoid. "
+                              "top: the same fine-tune on the better half of all the 2D classes by resolution, kept "
+                              "or not, so classes you rejected can become good particles. The "
                               "retrained network can pick worse than the original picker: compare its picks with "
                               "the original picker's before using them.",
                               level="advanced",
@@ -187,7 +192,8 @@ UI = dict(
                       "automatic.",
                       level="advanced", section="Training"),
         "min_dist_frac": dict(label="Minimum distance (× diameter)", help="Picks closer than this keep only the "
-                              "best one.", level="advanced", section="Picks"),
+                              "best one. Empty: automatic, 0.35 for the general model and 0.5 for a trained network.",
+                              level="advanced", section="Picks"),
         "max_std": dict(label="Max. local contrast", help="Leave out picks in regions of high local variance (carbon "
                         "edges, ice crystals), in micrograph standard deviations.", level="advanced", section="Picks"),
         "max_mean": dict(label="Max. local mean", help="Leave out picks in very dark or bright regions (thick ice, "
@@ -196,7 +202,7 @@ UI = dict(
                      "stain.", level="advanced", section="Picks"),
         "curate": dict(label="Only curated micrographs", help="A Curate micrographs job: only the micrographs it "
                        "accepts are picked (and extracted). 0: all micrographs.", level="advanced", section="Picking",
-                       job_types=("Curate", "Starred", "BestMicrographs")),
+                       job_types=SET_JOBS),
         "seed": dict(label="Random seed", help="Seed of the training's random choices.", level="advanced",
                      section="Other"),
         "expected_per_micrograph": dict(label="Expected particles per micrograph",
@@ -208,7 +214,7 @@ UI = dict(
                         "positions are placed on the raw micrographs, and Extract cuts the particles from the raw "
                         "micrographs. The model in Celeris was trained on raw micrographs.", level="advanced",
                         section="Picking", choices=[["raw", "Raw micrographs"], ["denoised", "Denoised copies"]]),
-        "multiscale": dict(label="Several scales", help="auto: the general model (no good particles given) scores the micrograph at four working scales and averages them: a few percent better picks, about three times the scoring time. on: also a trained network; off: one scale.", level="advanced",
+        "multiscale": dict(label="Several scales", help="auto: the general model (no good particles given) scores the micrograph at five working scales and averages them: better picks at several times the scoring time of one scale. on: also a trained network; off: one scale.", level="advanced",
                            section="Other", choices=[["auto", "auto"], ["on", "on"], ["off", "off"]]),
         "gpus": dict(label="GPUs", help="auto: one free GPU. Several (any:2, all, or numbers such as 0,2): training on "
                      "the first, the micrographs then picked on all of them, one worker each.", level="advanced",
@@ -269,8 +275,7 @@ def positive_positions(project: Project, job) -> dict:
     """Movie id -> (n, 2) positions (A) of a job's particles: a particle job's (Select, Extract, Class2D, Refine3D, ...:
     by uid, in the extraction they descend from) or a Pick / ManualPick job's kept picks."""
     job = project.job(job)
-    if job.type in ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "FilamentPick", "FilamentNet", "TemplateMatch",
-                    "ImportPicks"):
+    if job.type in PICK2D_JOB_TYPES:
         z = project.table(job, "picks").read(["x_a", "y_a", "keep"])
         k = z["keep"] > 0
         mv, xy = z["movie"][k], np.stack([z["x_a"][k], z["y_a"][k]], 1)
@@ -440,7 +445,10 @@ def positives_problem(project: Project, pj: Job, mj: Job, st: str | None = None)
 # ------------------------------------------------------------------------------------------------ retraining a picker
 ROUTES = ("selection", "kept_top", "top")      # DeepPickSettings.retrain_route
 TOP_SHARE_MIN = 0.005       # kept_top / top: the classes considered hold at least this share of the selection's Class2D
-TOP_SCORE_MIN = 0.5         # kept_top / top: positives the picker scored at least this (the general threshold is 0.3)
+TOP_SCORE_MIN = 0.5         # kept_top / top: positives a trained picker scored at least this (a BCE / nnPU network)
+GENERAL_TOP_SCORE_MIN = 0.2  # ... a picker that ran the general model as it is (its GE probabilities are lower: as
+                             # many development-entry candidates at 0.2 as the BCE general network kept at 0.5,
+                             # picknet.CONFIRM_THRESHOLD)
 TOP_STEPS, TOP_LR = 1500, 1e-4   # kept_top / top: the general model fine-tuned so
 
 
@@ -449,7 +457,8 @@ def top_class_labels(project: Project, pos_job, picker: Job, diam: float, route:
     the summary; or why the route cannot be taken (the selection is not one of a Class2D's classes, its classes have no
     resolution, the picker has no scores). Positives: the classes at or better than the median class resolution - of
     the kept classes (kept_top) or of all classes (top) holding >= TOP_SHARE_MIN of the particles - less the particles
-    the picker scored below TOP_SCORE_MIN (its pick within 0.25 d). Negatives: the rejected classes (top: those not
+    the picker scored below TOP_SCORE_MIN (GENERAL_TOP_SCORE_MIN for a picker running the general model; its pick
+    within 0.25 d). Negatives: the rejected classes (top: those not
     among the positives' classes). Other particles are unlabelled."""
     from scipy.spatial import cKDTree
     from .project import class_table
@@ -495,7 +504,8 @@ def top_class_labels(project: Project, pos_job, picker: Job, diam: float, route:
         if q.any():
             d, j = cKDTree(np.stack([z["x_a"][q], z["y_a"][q]], 1)).query(xy[k])
             score[k] = np.where(d <= 0.25 * diam, np.asarray(z["score"])[q][j], -1.0)
-    is_pos = in_top & (score >= TOP_SCORE_MIN)
+    smin = TOP_SCORE_MIN if reused_network(project, picker, need_weights=False)["trained"] else GENERAL_TOP_SCORE_MIN
+    is_pos = in_top & (score >= smin)
     pos, neg = {}, {}
     for m in np.unique(mov):
         k = mov == m
@@ -504,9 +514,9 @@ def top_class_labels(project: Project, pos_job, picker: Job, diam: float, route:
         if (k & is_neg).any():
             neg[int(m)] = xy[k & is_neg]
     if not pos:
-        return f"no particle of the classes {top} scored >= {TOP_SCORE_MIN} by {picker.name}"
+        return f"no particle of the classes {top} scored >= {smin} by {picker.name}"
     info = dict(positives_from=route, top_classes=top, top_median_res_a=round(med, 2),
-                dropped_low_score=int((in_top & ~is_pos).sum()))
+                dropped_low_score=int((in_top & ~is_pos).sum()), top_score_min=smin)
     return pos, neg, info
 
 
@@ -530,8 +540,7 @@ def picker_of(project: Project, pos_job) -> Job | None:
     return j if j is not None and j.type == "DeepPick" else None
 
 
-PICK_TYPES = ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "FilamentPick", "FilamentNet", "TemplateMatch",
-              "ImportPicks")
+PICK_TYPES = PICK2D_JOB_TYPES
 FRAME_APIX_TOL = 0.002      # relative: micrograph pixel sizes this close are the same pixel
 
 
@@ -765,7 +774,7 @@ def _network(project: Project, job: Job, s: DeepPickSettings, mic_job: Job, pos_
             tr0.update(info)
             lr, steps = TOP_LR, s.steps or TOP_STEPS
             log(f"[deeppick] retrain route {route}: positives from classes {info['top_classes']} (median "
-                f"{info['top_median_res_a']:g} Å), {info['dropped_low_score']:,} picks scored < {TOP_SCORE_MIN} left out")
+                f"{info['top_median_res_a']:g} Å), {info['dropped_low_score']:,} picks scored < {info['top_score_min']:g} left out")
     if route == "selection":
         pos = positive_positions(project, pos_job)
         neg = negative_positions(project, pos_job)
@@ -832,7 +841,7 @@ def _network(project: Project, job: Job, s: DeepPickSettings, mic_job: Job, pos_
 TRAIN_KEYS = ("positives", "negatives", "training_micrographs", "train_steps", "loss", "loss_why", "prior",
               "expected_used", "expected_estimated", "expected_interval", "held_back_scored", "labelled_share", "retrain_of",
               "negatives_carried", "carried_from", "negatives_skipped", "train_lr", "positives_from", "top_classes",
-              "top_median_res_a", "dropped_low_score", "route_fallback", "given_positives", "given_micrographs")
+              "top_median_res_a", "dropped_low_score", "top_score_min", "route_fallback", "given_positives", "given_micrographs")
 
 
 def _selection_training(general: bool, from_picker: bool) -> str:
@@ -856,6 +865,23 @@ def _counts(project: Project, job: Job) -> tuple[int, int, int]:
 
 
 PROGRESS_S = 15.0          # while picking: the summary's micrographs / picks counts every this many seconds
+
+# The general model as it is (no good particles) on denoised copies (pick_on denoised): warned, not refused and no
+# fallback to raw. The picking comparison of the record denoise-better (five EMPIAR sets, the default Denoise job, AP
+# of all candidates within 0.5 diameters of the deposited particles) run again with the network of 0.4.4,
+# DeepPick's general route, raw -> denoised:
+# EMPIAR-10345 .605 -> .041, 10028 .893 -> .746, 10444 .299 -> .231, 10671 .159 -> .133, 10216 level (.934 / .933);
+# lower on 4 of 5. The earlier network in the same rerun: 10345 .579 -> .251, lower on 5 of 5. A network trained on the
+# denoised copies from the same 2D selection: better on 1, worse on 2 of 5 (benchmarks/pick-on-denoised-2026-11.md).
+GENERAL_DENOISED_WARNING = ("The general model (no good particles given) was trained on raw micrographs and can pick "
+                            "far worse on denoised copies: pick on the raw micrographs (pick_on raw), or give good "
+                            "particles so that a network is trained on these images.")
+
+
+def denoised_warning(kind: str, denoised: bool) -> str:
+    """The warning of a job that runs the general model as it is (kind general: no good particles, or the `network` of
+    a job that ran it) on denoised copies; "" otherwise (raw micrographs, or a network trained on good particles)."""
+    return GENERAL_DENOISED_WARNING if denoised and kind == "general" else ""
 
 
 @logged
@@ -907,8 +933,14 @@ def run_deeppick(project: Project, job, log=print) -> dict:
         return (img, apix, ctf, mic) if raw_too else (img, apix, ctf)
     t0 = time.time()
     net, auto, diam, dark, kind, tr = _network(project, job, s, mic_job, pos_job, movies, optics, dev, log, load=load)
+    warns = [w] if (w := denoised_warning(kind, den is not None)) else []
+    if warns:                                        # (shown on the job page while it picks; kept in the final summary)
+        log(f"[deeppick] WARNING: {w}")
+        project.write_summary(job, dict(project.summary_of(job), warnings=warns))
     threshold = float(auto) if s.threshold is None else float(s.threshold)
-    upd = dict(threshold_used=threshold, threshold_auto=float(auto))
+    min_dist = float(s.min_dist_frac) if s.min_dist_frac is not None else (
+        pn.GENERAL_MIN_DIST if kind == "general" else 0.5)
+    upd = dict(threshold_used=threshold, threshold_auto=float(auto), min_dist_used=min_dist)
     if not s.diameter_a > 0 or abs(s.diameter_a - diam) > 1e-6:
         upd["diameter_a"] = diam
     project.update_params(job, **upd)
@@ -939,8 +971,10 @@ def run_deeppick(project: Project, job, log=print) -> dict:
         mic, apix, ctf, raw = load(m, raw_too=True)  # (pick_on denoised: mic the copy, raw for the region map)
         mic = mic.to(dev_)
         img, wa = pn.prepare(mic, apix, diam, ctf, optics, dark)
-        prob = pn.score_map_multi(net_, mic, apix, diam, ctf, optics, dark, img) if multi else pn.score_map(net_, img)
-        c = pn.candidates(prob, img, wa, diam, s.min_dist_frac)
+        prob = (pn.score_map_multi(net_, mic, apix, diam, ctf, optics, dark, img,
+                                   npxs=pn.GENERAL_SCALES if kind == "general" else pn.SCALES)
+                if multi else pn.score_map(net_, img))
+        c = pn.candidates(prob, img, wa, diam, min_dist)
         if den is not None and len(c.score):        # contamination features of the raw micrograph (as Pick's)
             im_r, wa_r = pn.prepare(raw.to(dev_), apix, diam, ctf, optics, dark)
             c.local_std, c.local_mean = pk.window_features(im_r, wa_r, diam, c.xy_a)
@@ -952,7 +986,7 @@ def run_deeppick(project: Project, job, log=print) -> dict:
         keep[pk.select(c, threshold, s.max_std, s.max_mean)] = True
         keep &= inside
         cols = dict(xy_a=c.xy_a, score=c.score, local_std=c.local_std, local_mean=c.local_mean, inside=inside,
-                    auto_th=np.full(len(c.score), auto, np.float32))
+                    auto_th=np.full(len(c.score), auto, np.float64))
         rm = rg.region_map(raw.to(dev_), apix, dark=dark)          # the region map for the page's overlay, always
         from .junkpicks import region_column         # (P(ice), 0 on a crystal, an edge or the carbon film: as Pick's)
         cols["region"] = region_column(rm, raw.to(dev_), apix, c.xy_a, c.score, keep, diam, dark, on_carbon=s.pick_on_carbon)
@@ -1034,6 +1068,8 @@ def run_deeppick(project: Project, job, log=print) -> dict:
                 model=kind, pick_seconds=round(time.time() - t1, 1), train_seconds=round(t1 - t0, 1), **tr)
     if error:
         summ["error"] = error
+    if warns:
+        summ["warnings"] = warns
     log(f"[deeppick] {n_keep:,} picks ({n_cand:,} candidates) on {n} micrographs ({mode}), threshold {threshold:.3f}; "
         f"train {t1 - t0:.0f} s, pick {time.time() - t1:.0f} s")
     project.set_status(job, status, summ)
@@ -1055,8 +1091,15 @@ class LiveGate:
         self.p, self.id, self.log, self.tag, self.cur, self.pl = project, job.id, log, tag, cur, pl
         self.live = bool(job.params.get("live"))
         self.g = pl.gate_of(project, [job])
+        self._refuse(job, self.g)
         self.rev = cur.revision(project, self.g)
         self.tried: dict = {}                    # a micrograph the gate left out: when it was looked at
+
+    def _refuse(self, job: Job, g):
+        """A gate holding another MotionCtf job's micrographs than the job picks (pipeline.gate_mismatch): refused."""
+        why = self.pl.gate_mismatch(self.p, [job], g) if g is not None else ""
+        if why:
+            raise ValueError(why)
 
     def accepted(self, m) -> bool:
         if self.g is None:
@@ -1071,6 +1114,7 @@ class LiveGate:
     def now(self):
         j = self.p.job(self.id)
         g = self.pl.gate_of(self.p, [j])
+        self._refuse(j, g)
         rev = self.cur.revision(self.p, g)
         if rev != self.rev:
             held = len(self.tried)

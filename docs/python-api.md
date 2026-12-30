@@ -48,7 +48,7 @@ and cancel the job.
 | `.micrographs()`, `.picks(kept=True)` | micrograph table (CTF, motion), pick candidates (TemplateMatch: z score, pose, depth and defocus of each pick) |
 | `.micrograph_values()`, `.micrograph(stem)` | the micrograph panel's values per micrograph (CTF fit, drift, ice, picks, particles); one micrograph as a binned array with the job's picks |
 | `.classes()` | 2D (Class2D, Select, ClassAverages): `(images, apix, table)`; 3D classes: class table with the maps |
-| `.select([1, 4, 7])` | keep these classes: creates a Select job (or makes the choice a waiting Select job waits for) |
+| `.select([1, 4, 7])` | keep these classes: completes the Select job a queued chain waits on for this classification's choice, else creates a Select job |
 | `.export("relion")` / `.export("cryosparc")` | `.star` / `.cs` files in the job folder (paths relative to the project); compact particle stacks are named as MRC stacks written for it: `precision="float16"` / `"float32"`, `mrc_dir=` (default `stacks_mrc/` beside the file), `keep_mrc=True` keeps them in the extraction's `data/NNN/stacks_mrc` (a cache) for later exports |
 | `.wait()`, `.stop()`, `.rerun()` | |
 
@@ -453,7 +453,7 @@ prj.render(maps=["40:1", "40:2", "40:3"], compare="tiles", out="classes.png", wi
 Maps are named by job (`"25"`, a class `"40:2"`, `{"job": "25", "which": "sharpened"}`) or by a path inside the project.
 A model job (FitModel, RefineModel, ModelValidate) is shown with the map it was placed in, at the contour of its report
 unless `level` says otherwise; a model file of the project is placed with `{"model": {"path": "models/x.cif", "map": ...}}`.
-Main keys: `level` (`"default"`, a value in map units, or `{"sigma": k}`: k times the map's rmsd over the shown cube),
+Main keys: `level` (`"default"`, a value in map units, `{"sigma": k}`: the map file's mean plus k times its standard deviation, the whole box, or `{"rms": k}`: k times its root-mean-square value about zero; ChimeraX's `sdLevel` and `rmsLevel`),
 `style` / `palette` / `colors`, `lighting` (simple, soft, full), `surface` (solid, transparent, mesh), `localres`,
 `model_mode` (ribbon, sticks, trace, off), `color_by` (chain, element, q, cc, b), `material`, `map_by_model` (the map
 coloured by the nearest atom), `camera` and `background` (shown, white, transparent).

@@ -14,7 +14,7 @@ Writes, into celeris/restraint_data/ (no runtime dependency on either repository
     monomers.json.gz   heavy-atom restraints per monomer (bonds, angles, torsions, chiral centres, planes) + the bond
                        length of each hydrogen, for geostd's ligands, sugars, nucleotides and modified residues; Top8000
                        rotamer central values (the amino acids, links and modifications: see below)
-    top8000.npz        Ramachandran and rotamer percentile grids, log-quantised to 8 bits
+    top8000.npz        Ramachandran and rotamer percentile grids, log-quantised to 16 bits
     SOURCES.json       each source's commit, licence and attribution
     LICENSE.geostd.txt, LICENSE.reference_data.txt
 
@@ -191,12 +191,50 @@ def read_grid(path: str):
     return lo, hi, grid
 
 
-def quant(v: np.ndarray) -> np.ndarray:
-    """8 bits: 0 = zero, else log10(v) over -7 .. 0."""
-    q = np.zeros(v.shape, np.uint8)
+RAMA_BITS = 16       # 8 bits (254 steps over 7 decades: 6.6 % a step) put 28 - 42 cells of a Ramachandran class on the
+                     # other side of its outlier contour (1IGT: 46 outliers, MolProbity 48); 16 bits: 0.025 % a step
+ROTA_BITS = 16       # the rotamer grids too: at 8 bits 617 of 3.6 M cells sat on the other side of the 0.3 % contour and
+                     # 14 of 15,919 residues took another label than phenix.rotalyze 1.21.2 (16 bits: 5, all from the
+                     # table version); the library is 3.8 MB (tests/test_restraints.py allows 4.0)
+
+
+def quant(v: np.ndarray, bits: int = 8) -> np.ndarray:
+    """`bits` (8 or 16) per value: 0 = zero, else log10(v) over -7 .. 0 in 2^bits - 2 steps (restraints.grids decodes
+    by the array's type)."""
+    top = 2 ** bits - 1
+    q = np.zeros(v.shape, np.uint8 if bits == 8 else np.uint16)
     m = v > 0
-    q[m] = np.clip(np.round((np.log10(np.clip(v[m], 1e-7, 1.0)) + 7) / 7 * 254) + 1, 1, 255).astype(np.uint8)
+    q[m] = np.clip(np.round((np.log10(np.clip(v[m], 1e-7, 1.0)) + 7) / 7 * (top - 1)) + 1, 1, top).astype(q.dtype)
     return q
+
+
+def write_top8000(reference: str, out: str, rama_bits: int = RAMA_BITS, rota_bits: int = ROTA_BITS):
+    """top8000.npz from reference_data's Top8000 grids."""
+    arrays, meta = {}, {}
+    t8 = os.path.join(reference, "Top8000")
+    for k, f in RAMA.items():
+        lo, hi, g = read_grid(os.path.join(t8, "Top8000_ramachandran_pct_contour_grids", f + ".data"))
+        arrays[f"rama_{k}"] = quant(g, rama_bits)
+        meta[f"rama_{k}"] = (lo, hi)
+    for k, f in RAMA_SMOOTH.items():
+        # value phi psi per line (no header), 2-degree cell centres; values are a log-like energy surface
+        v = np.loadtxt(os.path.join(t8, "Top8000_ramachandran_pct_contour_grids", f + ".data"))
+        g = np.zeros((180, 180), np.float32)
+        g[((v[:, 1] + 180) // 2).astype(int) % 180, ((v[:, 2] + 180) // 2).astype(int) % 180] = v[:, 0]
+        arrays[f"smooth_{k}"] = np.round(g * 50).clip(-32000, 32000).astype(np.int16)   # 0.02 steps
+        meta[f"smooth_{k}"] = ([-180.0, -180.0], [180.0, 180.0])
+    for f in sorted(set(ROTA.values())):
+        lo, hi, g = read_grid(os.path.join(t8, "Top8000_rotamer_pct_contour_grids", f"rota8000-{f}.data"))
+        arrays[f"rota_{f}"] = quant(g, rota_bits)
+        meta[f"rota_{f}"] = (lo, hi)
+    # (an .npz as numpy writes it, at deflate level 9 with fixed member dates: the same bytes from the same tables)
+    import io
+    import zipfile
+    with zipfile.ZipFile(os.path.join(out, "top8000.npz"), "w") as z:
+        for k, v in dict(meta=np.asarray(json.dumps(dict(meta, rota_map=ROTA))), **arrays).items():
+            buf = io.BytesIO()
+            np.save(buf, v, allow_pickle=False)
+            z.writestr(zipfile.ZipInfo(k + ".npy", date_time=(1980, 1, 1, 0, 0, 0)), buf.getvalue(), zipfile.ZIP_DEFLATED, 9)
 
 
 def commit(repo: str) -> dict:
@@ -229,11 +267,16 @@ def central_values(ref: str) -> dict:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--geostd", required=True)
+    ap.add_argument("--geostd", help="geostd checkout (not needed with --top8000-only)")
     ap.add_argument("--reference", required=True)
+    ap.add_argument("--top8000-only", action="store_true", help="write only top8000.npz from --reference")
     ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "celeris", "restraint_data"))
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
+    if a.top8000_only:
+        return write_top8000(a.reference, a.out)
+    if not a.geostd:
+        ap.error("--geostd is required")
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from make_monomer_restraints import OWN, check_library     # Celeris's own entries: never read from geostd
     old = os.path.join(a.out, "monomers.json.gz")
@@ -268,24 +311,7 @@ def main(argv=None):
     lib = dict(monomers=mons, links=links, mods=mods, rotamers=central_values(a.reference))
     with gzip.GzipFile(os.path.join(a.out, "monomers.json.gz"), "wb", mtime=0) as f:
         f.write(json.dumps(lib, separators=(",", ":")).encode())
-    arrays, meta = {}, {}
-    t8 = os.path.join(a.reference, "Top8000")
-    for k, f in RAMA.items():
-        lo, hi, g = read_grid(os.path.join(t8, "Top8000_ramachandran_pct_contour_grids", f + ".data"))
-        arrays[f"rama_{k}"] = quant(g)
-        meta[f"rama_{k}"] = (lo, hi)
-    for k, f in RAMA_SMOOTH.items():
-        # value phi psi per line (no header), 2-degree cell centres; values are a log-like energy surface
-        v = np.loadtxt(os.path.join(t8, "Top8000_ramachandran_pct_contour_grids", f + ".data"))
-        g = np.zeros((180, 180), np.float32)
-        g[((v[:, 1] + 180) // 2).astype(int) % 180, ((v[:, 2] + 180) // 2).astype(int) % 180] = v[:, 0]
-        arrays[f"smooth_{k}"] = np.round(g * 50).clip(-32000, 32000).astype(np.int16)   # 0.02 steps
-        meta[f"smooth_{k}"] = ([-180.0, -180.0], [180.0, 180.0])
-    for f in sorted(set(ROTA.values())):
-        lo, hi, g = read_grid(os.path.join(t8, "Top8000_rotamer_pct_contour_grids", f"rota8000-{f}.data"))
-        arrays[f"rota_{f}"] = quant(g)
-        meta[f"rota_{f}"] = (lo, hi)
-    np.savez_compressed(os.path.join(a.out, "top8000.npz"), meta=json.dumps(dict(meta, rota_map=ROTA)), **arrays)
+    write_top8000(a.reference, a.out)
     src = dict(
         geostd=dict(url="https://github.com/phenix-project/geostd", licence="BSD-style (LBNL), see LICENSE.geostd.txt",
                     attribution="geostd, The Regents of the University of California, through Lawrence Berkeley National Laboratory; "
@@ -296,7 +322,7 @@ def main(argv=None):
                     **commit(a.geostd)),
         reference_data=dict(url="https://github.com/rlabduke/reference_data", licence="CC-BY-4.0, see LICENSE.reference_data.txt",
                             attribution="Top8000 rotamer and Ramachandran tables, Richardson Laboratory, Duke University; Williams et al. "
-                                        "2018 (MolProbity), Hintze et al. 2016. Changes: percentile values log-quantised to 8 bits, arrays reshaped",
+                                        "2018 (MolProbity), Hintze et al. 2016. Changes: percentile values log-quantised to 16 bits, arrays reshaped",
                             **commit(a.reference)),
         command=" ".join(shlex.quote(x) for x in ["python", "scripts/build_restraints.py", "--geostd", "geostd", "--reference", "reference_data"]),
         monomers=sorted(c for c in mons if c not in OWN), missing_from_geostd=missing)

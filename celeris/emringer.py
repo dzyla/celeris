@@ -32,7 +32,8 @@ Score. Cutoffs c_i = mean + i (max - mean) / 20, i = 0 .. 19, from the mean map 
 every residue to the largest one (Phenix's cutoffs to every digit printed). At each cutoff, of the n peaks above it,
 k are rotameric: Z = (k - p n) / sqrt(p (1 - p) n), and the EMRinger score = 10 Z / sqrt(L), L = the number of
 residues scanned (independent of the cutoff), so copies of a symmetric model and map do not change it. The score is
-the largest over the cutoffs (the paper: not a Z-score for statistical use). The paper reads ~1 as a goal for a model
+the largest over the cutoffs (the paper: not a Z-score for statistical use), up to the first cutoff with no rotameric
+peak above it, where phenix.emringer ends its scan (best_cutoff). The paper reads ~1 as a goal for a model
 in a 3.2-3.5 A map and > 2 for very good models at high resolution; random side-chain directions give ~0.
 """
 from __future__ import annotations
@@ -138,6 +139,19 @@ def cutoff_scan(peak_value: np.ndarray, rotameric: np.ndarray, mean_value: float
     return dict(cutoffs=cut, n_above=n_above, n_rotameric=n_rot, z=z, scores=sc)
 
 
+def best_cutoff(sc: dict) -> int:
+    """The cutoff of a scan (cutoff_scan) with the largest score, among the cutoffs before the first one with no
+    rotameric peak above it: phenix.emringer ends its scan there (measured from its log and score on 9DG1 in
+    EMD-46821, the one pair of eleven with such a cutoff: its last cutoff has 10 peaks, 1 rotameric; the next has 7,
+    none rotameric). A cutoff with no rotameric peak scores -10 sqrt(n p / ((1 - p) L)), which rises towards 0 as the
+    peaks n above it get fewer: without the stop, a scan that is negative throughout returns the score of its single
+    highest peak (9DG1: -0.550 from 1 peak; Phenix -1.003 from 54)."""
+    s = np.asarray(sc["scores"], np.float64)
+    stop = np.flatnonzero((np.asarray(sc["n_rotameric"]) == 0) & (np.asarray(sc["n_above"]) > 0))
+    end = int(stop[0]) if len(stop) and stop[0] > 0 else len(s)
+    return int(np.nanargmax(s[:end])) if np.isfinite(s[:end]).any() else 0
+
+
 def score(vol, m, apix: float, origin_a=(0.0, 0.0, 0.0), rr: dict | None = None, n_cutoffs: int = N_CUTOFFS,
           dev=None) -> dict:
     """EMRinger of model m in map vol (n^3, arrays z y x; x (A) along the last axis, voxel = (x - origin) / apix).
@@ -167,9 +181,9 @@ def score(vol, m, apix: float, origin_a=(0.0, 0.0, 0.0), rr: dict | None = None,
     rot = is_rotameric(peak_chi)
     sc = cutoff_scan(peak_val, rot, float(vals.mean()), k, n_cutoffs)
     sp = cutoff_scan(peak_val, is_rotameric_symmetric(peak_chi), float(vals.mean()), k, n_cutoffs)
-    best = int(np.nanargmax(sc["scores"])) if np.isfinite(sc["scores"]).any() else 0
+    best = best_cutoff(sc)
     above = peak_val > sc["cutoffs"][best]
-    bp = int(np.nanargmax(sp["scores"])) if np.isfinite(sp["scores"]).any() else 0
+    bp = best_cutoff(sp)
     model_chi = np.mod(modelgeom.dihedral(xyz[sa["N"]], xyz[sa["CA"]], xyz[sa["CB"]], xyz[sa["G"]]), 360.0)
     chi_all[sa["residue"]] = peak_chi
     above_all[sa["residue"]] = above.astype(float)

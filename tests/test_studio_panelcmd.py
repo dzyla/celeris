@@ -306,7 +306,7 @@ def test_every_panel_group_logs_its_command_and_the_command_does_the_same(tmp_pa
         ("lengths", [(SET, "#dlab", False)]),
         ("colour key", [(SET, "#keypos", "top-left")]),
         ("export dpi", [(SET, "#rdpi", "600")]),
-        ("export fit", [(SET, "#rfit", False)]),
+        ("export fit", [(SET, "#rfit", True)]),
         ("ortho", [(CLICK, "#vproj")]),
         ("open from the project", [(SET, "#src", "mpath:models/bpti.pdb"), (CLICK, "#add")]),
         ("remove", [(CLICK, '[data-x="2"]')]),

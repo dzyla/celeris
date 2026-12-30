@@ -232,8 +232,10 @@ def cmd_job(a):
     prj = _open(a.root)
     imp = {k: _find(prj, f"imp_{k}", "ImportParticles") for k in "ABCD"}
     lab = f"{a.job}_{a.tag}"
-    torch.cuda.init()                                   # the peak counters exist once CUDA is up
-    torch.cuda.reset_peak_memory_stats(0)
+    from celeris import gpu as _gpu
+    dm = torch.xpu if _gpu.kind() == "xpu" else torch.cuda   # (Intel GPUs: torch.xpu's counters)
+    dm.init()                                           # the peak counters exist once the backend is up
+    dm.reset_peak_memory_stats(0)
     kw = dict(label=lab, log=False, inline=True, gpus=_gpus())
     if a.job == "class2d_A":
         r = prj.run("Class2D", particles=imp["A"], n_classes=50, **kw)
@@ -259,8 +261,8 @@ def cmd_job(a):
     row = dict(job=a.job, tag=a.tag, name=r.name, status=r.status, pid=os.getpid(),
                run_started=rs, run_finished=rf, seconds=round(rf - rs, 1) if rs and rf else None,
                summary_seconds=(r.summary or {}).get("seconds"),
-               torch_peak_allocated_gib=round(torch.cuda.max_memory_allocated(0) / 2**30, 2),
-               torch_peak_reserved_gib=round(torch.cuda.max_memory_reserved(0) / 2**30, 2))
+               torch_peak_allocated_gib=round(dm.max_memory_allocated(0) / 2**30, 2),
+               torch_peak_reserved_gib=round(dm.max_memory_reserved(0) / 2**30, 2))
     if r.status == "finished":
         try:
             row["quality"] = _quality(a.job, r, prj, a)

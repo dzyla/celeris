@@ -2,14 +2,15 @@
 
 Post-fix rerun (2026-11-27): the C6 protocol was run again at bf535b1b, after the 2026-11-25 refinement mask fix
 (1767a42a); the Results tables below are the 2026-11-17 run (407d253e) as recorded, the current values are in "Post-fix
-rerun (bf535b1b, 2026-11-27)" at the end (postfix-rerun.md). The Celeris times were not re-measured on current code.
+rerun (bf535b1b, 2026-11-27)" at the end (postfix-rerun-2026-11-27.md). The Celeris times are being re-measured on
+current code.
 
 Protocol fixed on 2026-11-17 before any run of this experiment. Nothing in it is changed after results are seen; a
 set or run that cannot be done stays listed with its reason. Why: the development numbers of Refine3D's `local_reg`
 (docs/local-regularisation.md) and of DensityModify (docs/wiki/densitymodify.md) come from the data sets that chose
 their defaults, in single runs. Code: `scripts/localreg_heldout.py` (dock, runs, scoring, record) on top of
 `scripts/soft_insert_eval.py` (`refine`, `score`: the scorer of `scripts/regression_guard.py`) and
-`scripts/denmod_eval.py`; record `records/data/localreg-heldout.json`.
+`scripts/denmod_eval.py`; record `records/data/localreg-heldout-2026-11-17.json`.
 
 ## Frozen code
 
@@ -146,7 +147,7 @@ Paths are placeholders. `<cfg>` is the private configuration (projects, job numb
 python scripts/localreg_heldout.py dock <cfg> <case>
 python scripts/localreg_heldout.py run <cfg> <case> --arms off on lr --seeds 0 1 2
 python scripts/localreg_heldout.py score <cfg> <case>
-python scripts/localreg_heldout.py collect <cfg> --out localreg-heldout.json
+python scripts/localreg_heldout.py collect <cfg> --out localreg-heldout-2026-11-17.json
 ```
 `run` calls, per job, `soft_insert_eval.py refine <project> --label lrh_<arm>_s<seed> --particles P --poses Q
 --reference R --sym S --common <case settings> --set <arm settings> --jitter 1.0,0.5,<seed>` with the arm settings
@@ -161,7 +162,7 @@ python scripts/denmod_eval.py --half1 <half1> --half2 <half2> --mask <mask> --mo
 
 ## Results
 
-Record: `records/data/localreg-heldout.json` (anonymous case IDs; per run: scores, half-map
+Record: `records/data/localreg-heldout-2026-11-17.json` (anonymous case IDs; per run: scores, half-map
 resolution, seconds, effective settings, `membrane` record; per set: paired differences and readings; DensityModify
 scores and Phenix command / timing). All 99 refinements finished (9 per case); none failed, none ended in a wrong map
 (map-model FSC 0.5 at most 5.87 Å, H2 `off` seed 1). Every seed is in every pair.
@@ -288,7 +289,7 @@ new `lrr_off_s0` as D common mask; the first D1-D5 submissions failed on the mis
 once. GPU: H1, H3, H4, X1 RTX 4500 Ada (as on 11-17), H2, H5 RTX PRO 4500 Blackwell, D1-D5 RTX A5000 (as on 11-17).
 Effective settings identical to 11-17; `membrane` auto in the same cases (H2, H3, D1, D2, D5; 3 / 3 seeds). All 99
 refinements + 9 of X1 finished, none failed; largest map-model FSC 0.5 5.89 A (H2): no wrong map. The tables above
-stay as the historical run; the values here are the current ones. Details: postfix-rerun.md (section H).
+stay as the historical run; the values here are the current ones. Details: postfix-rerun-2026-11-27.md (section H).
 
 | Case | off / on / lr, 11-17 | off / on / lr, bf535b1b | D (on - off) | s / T | Reading |
 |---|---|---|---|---|---|
@@ -324,4 +325,4 @@ Half-map FSC 0.143 in the set's common mask (A, mean of 3 seeds, off / on / lr),
 
 Not rerun: DensityModify (held-out) and the Phenix comparison (their inputs are the 11-17 `on` seed 0 maps; the new
 `lrr_on_s0` maps exist); the placement CCs (placements copied). The seconds per job (shared nodes) are not from this
-rerun; the Celeris times were not re-measured on current code.
+rerun; the Celeris times are being re-measured on current code.

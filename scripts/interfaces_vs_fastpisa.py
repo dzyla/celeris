@@ -107,14 +107,18 @@ def reference(d, ids):
                     m["buried_surface_areas"][j], m["solvation_energies"][j]]
                    for m in f.molecules for j, nm in enumerate(m.get("residue_label_comp_ids", []))
                    if m["buried_surface_areas"][j] > 0]
-            bonds = {k: sorted([[c.atom1_chain, c.atom1_seq, c.atom1_name.strip(), c.atom2_chain, c.atom2_seq,
-                                 c.atom2_name.strip()] for c in f.contacts if c.has_bond_type(k)])
+            # (residue numbers with their insertion codes, as celeris/interfaces.py holds them: without, an
+            # antibody's 100A .. 100K were one residue 100 here and every pair on them read as a disagreement)
+            bonds = {k: sorted([[c.atom1_chain, f"{c.atom1_seq}{c.atom1_icode or ''}", c.atom1_name.strip(),
+                                 c.atom2_chain, f"{c.atom2_seq}{c.atom2_icode or ''}", c.atom2_name.strip()]
+                                for c in f.contacts if c.has_bond_type(k)])
                      for k in ("hbond", "salt_bridge", "disulfide")}
             rows.append(dict(label=f.label, area=f.interface_area, dg=f.solvation_energy, p=f.p_value, css=f.css,
                              nhb=f.number_hydrogen_bonds, nsb=f.number_salt_bridges, nss=f.number_disulfide_bonds,
                              residues=res, bonds=bonds,
-                             contact_map=[[c["residue_1_chain"], c["residue_1_seq"], c["residue_2_chain"],
-                                           c["residue_2_seq"], c["dominant_interaction"]] for c in f.contact_map]))
+                             contact_map=[[c["residue_1_chain"], f"{c['residue_1_seq']}{c.get('residue_1_icode') or ''}",
+                                           c["residue_2_chain"], f"{c['residue_2_seq']}{c.get('residue_2_icode') or ''}",
+                                           c["dominant_interaction"]] for c in f.contact_map]))
         with open(os.path.join(d, f"{e}.json"), "w") as fo:
             json.dump(dict(seconds=time.time() - t0, interfaces=rows), fo)
         print(e, len(rows), "interfaces")

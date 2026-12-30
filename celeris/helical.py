@@ -218,7 +218,7 @@ def points_to_map(points: np.ndarray, b: int, apix: float, sigma_a: float = 2.0,
 
 # --------------------------------------------------------------------------- imposing the symmetry
 # symmetrize_helical builds every shell past the data from the in-band signal, the same in both half maps, unless the
-# copies are exact to Nyquist: a helical refinement's halves (EMPIAR-10031 MAVS, box 288, 1.05 A/px, data inserted to
+# copies are exact to b / 2 - 1: a helical refinement's halves (EMPIAR-10031 MAVS, box 288, 1.05 A/px, data inserted to
 # 2.4 A) had corrected FSC 0.54 at Nyquist. Two sources (scripts/helical_fsc_check.py): the slab's sharp z edge (2 px) -
 # the product map x edge is not band-limited, its sub-voxel Fourier shift aliases to |kz| ~ Nyquist - and the in-plane
 # bicubic rotation's moire (k_xy ~ Nyquist). MAVS halves' mean low-passed to 3.6 A + noise with the halves' difference
@@ -312,6 +312,20 @@ def _rot90(v: torch.Tensor, q: int) -> torch.Tensor:
     return out
 
 
+def z_percentage_max(bz: int, edge_px: float | None = None) -> float:
+    """The largest z_percentage whose central part plus its soft edge fits a box of bz px (symmetrize_helical)."""
+    return 1.0 - (SLAB_EDGE_PX if edge_px is None else float(edge_px)) / float(bz)
+
+
+def z_percentage_refusal(z, name: str = "helical_z_percentage") -> None:
+    """The make-time check of every job with the setting: a share of the box in (0, 1). 0 imposed the symmetry from
+    one rise whatever the box, 1 and more failed at the first symmetrisation (the soft edge needs room: the run
+    refuses values above z_percentage_max of its box)."""
+    if not 0.0 < float(z) < 1.0:
+        raise ValueError(f"{name} {float(z):g}: the central part of the box as a fraction, above 0 and below 1 "
+                         f"(0.3 = 30 %)")
+
+
 def symmetrize_helical(vol, apix: float, rise_a: float, twist_deg: float, sym: str = "C1", z_percentage: float = 0.3,
                        outer_a: float | None = None, inner_a: float = 0.0, soft_a: float = 5.0, log=None,
                        dihedral_axis=None, edge_px: float | None = None, oversample: int | None = None,
@@ -341,7 +355,10 @@ def symmetrize_helical(vol, apix: float, rise_a: float, twist_deg: float, sym: s
     w = SLAB_EDGE_PX if edge_px is None else float(edge_px)   # soft edge of the central slab (px)
     h = max(0.5 * z_percentage * bz, 0.5 * rise_px + w)        # half thickness: every output z gets >= 1 copy
     if 2 * h + w > bz:
-        raise ValueError(f"helical rise {rise_a} A does not fit the box ({bz} px of {apix} A)")
+        if rise_px + 3 * w > bz:                               # (one rise and its edges: no z_percentage fits)
+            raise ValueError(f"helical rise {rise_a} A does not fit the box ({bz} px of {apix} A)")
+        raise ValueError(f"helical_z_percentage {z_percentage:g}: the central part and its soft edge ({w:g} px) do "
+                         f"not fit the box ({bz} px) - at most {math.floor(100 * z_percentage_max(bz, w)) / 100:.2f} at this box")
     up = SLAB_UP if oversample is None else int(oversample)
     zc = torch.arange(bz, device=dev, dtype=torch.float32) - bz // 2
     slab_w = lambda z: _cosine_edge(z.abs(), h - w / 2, h + w / 2)   # noqa: E731 - weight of a source z (px)
@@ -950,7 +967,8 @@ class HelicalRefine:
     search_rise_frac: float = 0.02      # ... per-iteration window about the last values: rise +- this fraction, twist +-
     search_twist_deg: float = 1.0       #     search_twist_deg (coarse to fine inside it), clipped to the bounds below
     rise_min_a: float = 0.0             # ... bounds for the whole run (RELION's --helical_rise_min / _max, twist_min /
-    rise_max_a: float = 0.0             #     _max); 0: the start +- BOUND_RISE_FRAC / BOUND_TWIST_DEG
+    rise_max_a: float = 0.0             #     _max); 0: the start +- BOUND_RISE_FRAC / BOUND_TWIST_DEG (one twist
+    #                                     bound at 0 beside a given one: that default, never past 0 deg)
     twist_min_deg: float = 0.0
     twist_max_deg: float = 0.0
     at_bound: list = field(default_factory=list)     # the bounds the last AT_BOUND_LAST searches ended on (rise_min ...)
@@ -1007,6 +1025,12 @@ class HelicalRefine:
         if self.twist_min_deg or self.twist_max_deg:     # given: as unwrapped degrees about the start's twist
             lo = float(self.twist_min_deg if self.twist_min_deg else w0 - BOUND_TWIST_DEG)
             hi = float(self.twist_max_deg if self.twist_max_deg else w0 + BOUND_TWIST_DEG)
+            # 0 beside a given bound is "not given" (its default) - unless that default lies past 0 deg from the
+            # twist: then 0 is the bound (twist -1.2, bounds -3 .. 0: the search does not cross into the other hand)
+            if not self.twist_max_deg and w0 < 0 < hi:
+                hi = 0.0
+            if not self.twist_min_deg and lo < 0 < w0:
+                lo = 0.0
             sh = 360.0 * round((0.5 * (lo + hi) - w0) / 360.0)     # (bounds given about -266 for a twist of 94 ...)
             self.twist_min_deg, self.twist_max_deg = lo - sh, hi - sh
         else:
@@ -1465,6 +1489,9 @@ def subunit_spacing(rise_a: float, twist_deg: float, radius_a: float, n: int = 1
     return best
 
 
+FIRST_STEP_WINDOWS = 2.0    # refine_symmetry: its first grid's step is at most this many search windows
+
+
 def refine_symmetry(vol, apix: float, rise_a: float, twist_deg: float, sym: str = "C1", r_inner_a: float = 0.0,
                     r_outer_a: float | None = None, rise_frac: float = 0.02, twist_range_deg: float = 1.0,
                     z_fraction: float = 0.9, res_a: float | None = None, max_points: int = 2_000_000,
@@ -1487,6 +1514,12 @@ def refine_symmetry(vol, apix: float, rise_a: float, twist_deg: float, sym: str 
     s0 = float(cc.score(torch.tensor([rise_a], device=dev), torch.tensor([twist_deg], device=dev), K, n)[0])
     dr, dt = rise_frac * rise_a, twist_range_deg
     sr, st = max(cc.width_z_a / K / 3, 1e-5), max(cc.width_phi_deg / K / 3, 1e-5)
+    # the first grid's step at most FIRST_STEP_WINDOWS windows: a map smooth along z (a lag-0 peak far wider than the
+    # window x K - an amyloid-like ridge, a faded box) had its first grid at rise +- step, far outside +- rise_frac,
+    # and the finer levels then searched +- 3 steps about that (a 4.75 A rise "refined within 2 %" returned 2.43 A).
+    # A step of up to two windows is left as it is: a short box at low resolution has a peak that wide, and the grid
+    # of such a refinement is unchanged
+    sr, st = min(sr, max(FIRST_STEP_WINDOWS * dr, 1e-5)), min(st, max(FIRST_STEP_WINDOWS * dt, 1e-5))
     rise, twist = rise_a, twist_deg
     rlo, rhi = rise_bounds if rise_bounds is not None else (0.0, math.inf)
     if twist_bounds is not None:            # unwrapped about the start
@@ -1913,8 +1946,12 @@ def register_vote(ll: torch.Tensor, a0: torch.Tensor, track, filament, rise_a, k
     L = ll.cpu().double()
     jj = torch.arange(k)
     out = best.clone().cpu()
-    for f in np.unique(fil):
-        sel = torch.as_tensor(np.flatnonzero(fil == f))
+    # each filament's segments from one stable sort (ascending rows, as np.flatnonzero(fil == f) gave them: the same
+    # sums) - a scan of every segment per filament was 20,000 x 278,000 comparisons a call
+    order = np.argsort(fil, kind="stable")
+    cuts = np.flatnonzero(np.diff(fil[order])) + 1
+    for sel in np.split(order, cuts) if n else []:
+        sel = torch.as_tensor(sel)
         top, choice = -math.inf, None
         for e in (1, -1):
             u0 = torch.round((tr[sel] + e * a[sel]) / ra[sel]).long()       # the image subunit at j = 0

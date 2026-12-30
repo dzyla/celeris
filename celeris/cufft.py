@@ -198,6 +198,8 @@ def c2r_inplace(X: torch.Tensor, Ny: int, Nx: int) -> torch.Tensor:
         except Exception as e:                        # noqa: BLE001
             gpu.kernel_fallback("cuFFT 2D plans (tm2d)", e)
             _OK[X.device.index] = False
+    if not X.is_contiguous():   # Intel XPU's rfft2 returns a transposed layout: copy it to the row-major one
+        X = X.contiguous()
     v = torch.view_as_real(X).view(n, Ny, 2 * Nh)
     v[..., :Nx] = torch.fft.irfft2(X, s=(Ny, Nx), norm="forward")
     return v

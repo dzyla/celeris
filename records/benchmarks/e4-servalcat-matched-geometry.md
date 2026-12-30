@@ -7,7 +7,7 @@ pre-registration. Every case and every loss is reported. Data: `records/data/e4-
 
 - Cases: the 16 half-map cases of E4 (case IDs as in `e4-matched-geometry*.json`), the archived E4 starts (13 AlphaFold
   DB starts, 3 perturbed deposited models), refined against half map 1 and scored against half map 2.
-- Celeris 0.4.2 (version 0.4.2): RefineModel with `use_half` 1, `build_side_chains` false, `validate` false
+- Celeris (the code of the run's date; the data file records no commit): RefineModel with `use_half` 1, `build_side_chains` false, `validate` false
   (as in E4). Defaults: its own weight search. Weight scan: map weight fixed at every blur level, 30, 45, 65, 95, 140, 210.
 - Servalcat 0.4.142, CCP4 7.1 monomer library, two threads per case:
   `servalcat refine_spa_norefmac --map <half map 1> --model <start> -d <d> --monlib <monomers> -o model`, ten cycles

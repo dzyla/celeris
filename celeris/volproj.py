@@ -35,7 +35,6 @@ protein, so an inverted job is turned back; CTF-modulated projections are refuse
 """
 from __future__ import annotations
 
-import json
 import math
 import os
 import time
@@ -46,7 +45,7 @@ import torch
 
 from .jobspec import params_of, settings_of, warn_mark
 from .plotstyle import themed
-from .project import Job, Project, logged
+from .project import Job, Project, logged, put_json
 from . import pathmap
 
 MODES = ("even", "views", "list")
@@ -585,13 +584,13 @@ def run_projections(project: Project, job, log=print) -> dict:
         write_atlas(job, stack, dev=dev)
     except Exception as e:              # the page makes it again on demand
         log(f"[proj] thumbnails not written: {e}")
-    with open(job.out("projections.json"), "w", encoding="utf-8") as f:
-        json.dump(dict(version=1, n=n, box=box, apix=round(apix, 5), sym=sym, mode=s.mode, tile=TILE,
-                       per_page=PER_PAGE, cols=int(math.sqrt(PER_PAGE)), labels=labels,
-                       angles=np.round(angles, 3).tolist(), inverted=bool(s.invert), ctf=bool(s.ctf),
-                       hemisphere=bool(s.hemisphere and s.mode == "even"),
-                       ops=direction_ops(sym, bool(s.hemisphere and s.mode == "even")).round(6).tolist()
-                       if s.mode == "even" else None), f)
+    put_json(job.out("projections.json"),
+             dict(version=1, n=n, box=box, apix=round(apix, 5), sym=sym, mode=s.mode, tile=TILE,
+                  per_page=PER_PAGE, cols=int(math.sqrt(PER_PAGE)), labels=labels,
+                  angles=np.round(angles, 3).tolist(), inverted=bool(s.invert), ctf=bool(s.ctf),
+                  hemisphere=bool(s.hemisphere and s.mode == "even"),
+                  ops=direction_ops(sym, bool(s.hemisphere and s.mode == "even")).round(6).tolist()
+                  if s.mode == "even" else None))
     import mrcfile
     with mrcfile.mmap(stack, permissive=True, mode="r") as m:
         pick = np.unique(np.linspace(0, n - 1, min(n, 40)).round().astype(int))

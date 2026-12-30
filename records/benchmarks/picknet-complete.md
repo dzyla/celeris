@@ -63,3 +63,65 @@ Candidate **C9** (seed 0): mean .326 vs the shipped model's .353 (rule 1 fails);
 - What is left untested: the recipe's fixed budget. 20,000 steps of 16 crops spread over more sets gives each set
   fewer crops (sets equally weighted), so a larger pool may simply be under-trained. Steps scaled with the pool, or the
   wider network (W12), would test that. Neither was run here.
+
+## Re-measured at 0.4.4 (349fe1330f), 2026-12-28
+
+The arms of this record trained and scored again with the code of release 0.4.4 (349fe1330f): C9, C9P and P11 and the
+references L7 and L11b, seeds 0 and 1, 20,000 steps, with the sets, recipe and scoring of the Results above
+(`picknet_scaling.py train` and `score`; the training options added for the 0.4.4 network are off). Data file
+`records/data/picknet-complete-044.json` (the run's record; the network shipped at this code under `shipped_044`); the
+2026-11-20 data file is unchanged.
+
+The shipped network is not the one of the Results above. Release 0.4.4 ships a general network trained with a
+GE-binomial criterion and junk negatives on C9's nine CryoPPP sets (docs/training.md; design and held-out comparison
+in docs/picking-benchmark.md, "General model, 0.4.4"). It is scored here by this study's route (16 - 28 px per
+diameter, candidates 0.5 diameters apart), not by DeepPick's 0.4.4 general route, so its AP here differs from that
+section's. It was trained on none of the ten test sets; the column "mean of 7" keeps the definition of the Results
+above (the seven sets the earlier network never saw in any form). The earlier network was not scored again in this
+run: its row is that of the Results above, which the rerun of 2026-12-21 at bd66951354 (still shipping it) reproduced
+to the last digit.
+
+**Conditions.** One RTX PRO 4000 Blackwell, taken when that card had no process; the other GPUs of the workstation ran
+other jobs during the whole run. Training and scoring times are not under the idle protocol and are not reported;
+quality numbers only. Rule 3 of the acceptance (picking time) is read, as in the decision above, from the protocol's
+"(the same architecture)": every network here has the same architecture; no picking time was measured for it. The data
+file's kept columns are at the 0.4.4 threshold of the general route (0.15; 0.3 in the 2026-11-20 file) and are not
+comparable with that file's; AP does not depend on the threshold.
+
+AP per test set (odd micrographs); mean over the ten; mean of 7 as above; the 2026-11-20 mean of the same network in
+the last column:
+
+| network | sets / loss | h1 | h2 | h3c | h4 | f1 | f2 | t1 | t2 | t3 | t4 | mean | mean of 7 | 2026-11-20 mean |
+|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| 0.4.4 network (shipped_044) | 9 CryoPPP, GE-binomial | .773 | .737 | .365 | .673 | .293 | .161 | .251 | .246 | .116 | .210 | **.383** | .317 | - |
+| network shipped before 0.4.4 | 10, BCE | .755 | .695 | .273 | .630 | .282 | .159 | .164 | .233 | .142 | .202 | .353 | .284 | .353 |
+| L7 s0 / s1 (ref.) | 7 near-complete, BCE | .686 / .715 | .593 / .648 | .250 / .291 | .483 / .425 | .254 / .287 | .155 / .162 | .182 / .174 | .203 / .205 | .147 / .150 | .196 / .205 | .315 / .326 | .261 / .280 | .333 / .327 |
+| **C9** s0 / s1 | 9 near-complete, BCE | .711 / .704 | .596 / .560 | .193 / .203 | .596 / .569 | .266 / .267 | .150 / .103 | .198 / .187 | .169 / .172 | .112 / .122 | .203 / .189 | .319 / .308 | .248 / .243 | .326 / .320 |
+| C9P s0 / s1 | 9 near-complete, nnPU | .669 / .655 | .541 / .609 | .100 / .142 | .494 / .510 | .173 / .165 | .117 / .142 | .161 / .147 | .206 / .242 | .090 / .087 | .147 / .170 | .270 / .287 | .203 / .223 | .299 / .281 |
+| P11 s0 / s1 | 11, nnPU, per-set prior | .708 / .685 | .567 / .553 | .131 / .129 | .513 / .497 | .135 / .181 | .063 / .125 | .153 / .136 | .203 / .199 | .096 / .104 | .176 / .169 | .275 / .278 | .209 / .210 | .294 / .305 |
+| L11b s0 / s1 (ref.) | 11, BCE | .721 / .726 | .611 / .657 | .272 / .179 | .544 / .595 | .298 / .294 | .151 / .165 | .197 / .198 | .219 / .197 | .124 / .119 | .208 / .213 | .335 / .334 | .276 / .265 | .328 / .321 |
+
+Arm means (spread): C9 .314 (.012), C9P .278 (.017), P11 .276 (.003); references L7 .321 (.011), L11b .334 (.000). On
+2026-11-20: C9 .323 (.006), C9P .290 (.018), P11 .300 (.011).
+
+### Decision at 0.4.4
+
+Candidate **C9** (seed 0: mean .319). Against the network shipped in 0.4.4 (.383): rule 1 fails; rule 2 fails (losses
+over .02 on seven sets, the largest pk_h3c -.172 and pk_h2 -.141); rule 3 passes (same architecture). Against the
+network shipped before 0.4.4 (.353), the reference of the decision above: rule 1 fails; rule 2 fails (pk_h1 -.044, pk_h2
+-.099, pk_h3c -.080, pk_h4 -.034, pk_t2 -.064, pk_t3 -.030). **Not accepted**, as on 2026-11-20.
+
+### Reading at 0.4.4
+
+- **nnPU lowers AP**, as on 2026-11-20: C9P .035 below C9 (2026-11-20: .033), P11 .058 below L11b (.025).
+- **More training sets.** On the seven sets the earlier network never saw, C9 (.248 / .243) stays below L7 (.261 /
+  .280), as on 2026-11-20 (.258 / .253 against .289 / .275) and in the rerun of 2026-12-21. L11b (.276 / .265), below
+  L7 on 2026-11-20 (.255 / .260) and in the rerun of 2026-12-21 (.261 / .255 against .278 / .272), is level with it
+  here (two-seed means .270 and .270). The reading above that adding sets lowers held-out AP whatever the references
+  are holds for C9 against L7 in all three runs and for L11b against L7 in two of the three.
+- **Run-to-run variation.** The same arm, seed and sets gave ten-set means up to .029 apart between the rerun of
+  2026-12-21 and this one (C9P seed 0: .299 and .270) and single-set AP up to .094 apart (L7 seed 0 on pk_h3c). The
+  recipe's seed sets the crops drawn, not the initial weights (training/picknet/manifest.json), so every run is a new
+  draw. The largest run-to-run shift of a ten-set mean (.029) is as large as several of the arm differences above.
+- **The 0.4.4 network** reaches .383 in this study's scoring (mean of 7 .317), above every arm of this record and above
+  the network shipped before it (.353 / .284).

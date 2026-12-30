@@ -122,6 +122,10 @@ def run_symexpand(project: Project, job, log=print) -> dict:
                 psi=psi.numpy().astype(np.float32), shift_x_a=t[i, 0].astype(np.float32),
                 shift_y_a=t[i, 1].astype(np.float32), half=np.asarray(half)[i].astype(np.uint8),
                 fit=np.asarray(fit, np.float32)[i], used=np.ones(len(i), bool))
+    # the per-particle columns a Subtract job carries too (the refinement's contrast scale: a Reconstruct / Refine3D at
+    # these poses inserts with it, as at the poses of a Subtract job's own expansion), one value for a particle's copies
+    from .subtract import CARRY
+    cols.update({k: np.asarray(poses[k], np.float32)[i] for k in CARRY if k in poses})
     if "cls" in poses and has_classes(qj):
         cols["cls"] = np.asarray(poses["cls"])[i].astype(np.int16)
     parts = src.parts
@@ -136,7 +140,12 @@ def run_symexpand(project: Project, job, log=print) -> dict:
     summ = dict(particles=int(n), copies=int(S), rows=int(len(A)), sym=s.sym, poses=qj.name, particles_job=pj.name,
                 map=map_job(project, qj).name, classes=list(s.classes), duplicates_removed=n_dup,
                 duplicate_distance_a=round(dist, 1), scf_before=st0.get("scf"), scf_after=st1.get("scf"),
-                seconds=round(time.perf_counter() - t0, 1), warnings=[])
+                seconds=round(time.perf_counter() - t0, 1), warnings=[],
+                # the halves written are those of the map's refinement (map_job) - not when they were made again (by
+                # filament, or at random): then no job starts each half from that refinement's half maps
+                halves_match_map=bool(_posed_particles.half_history.get("rule") == "kept"
+                                      and not getattr(src, "filament_resplit", False)),
+                split_rule=str(_posed_particles.half_history.get("rule") or ""))
     project.set_status(job, "finished", summ)
     log(f"[symexpand] {job.name}: {n:,} particles x {S} ({s.sym}) = {len(A):,} rows, {summ['seconds']} s")
     return summ

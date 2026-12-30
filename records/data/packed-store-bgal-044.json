@@ -1,0 +1,536 @@
+{
+  "record": "packed-store, Table S1 row 87 at 0.4.4 (EMPIAR-10204: case r153, 153,345 particles, 320 px; case bgal450, 5,105 particles, 450 px)",
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "card": "one NVIDIA RTX PRO 4000 Blackwell (24 GB), CELERIS_VRAM_GB=16",
+  "conditions": "the card idle before each run; other GPUs of the machine busy with other work and the host load not controlled (r153 1-min load 9-19, stacks read at ~204 MB per s): times are not idle-protocol and are not quoted; memory, maps and scores are",
+  "arms": "ps_sq / ps_sq2: square float16 store; ps_pk16: disc float16; ps_pk8 / ps_pk8b: disc 8-bit codes with per-shell scales (the default)",
+  "score": "packed_store_bench.py: FSC 0.143 of each run, map-model FSC against PDB 6CVM docked into ps_sq's map (fx_mmm, band 3.5-2.8 A), correlation with ps_sq's map in its mask",
+  "r153": {
+    "arguments": {
+      "case": "r153",
+      "rows": "<private>",
+      "model": "<private>",
+      "band": [
+        3.5,
+        2.8
+      ],
+      "dock_into": "ps_sq"
+    },
+    "note": "",
+    "date": "2026-12-25",
+    "script": "scripts/packed_store_bench.py",
+    "runs": [
+      {
+        "label": "ps_sq",
+        "bits": 0,
+        "job": "011_refine3d_ps_sq",
+        "job_id": 11,
+        "status": "finished",
+        "wall_s": 754.1,
+        "seconds": 753.1,
+        "resolution_a": 2.65,
+        "resolution_interp_a": 2.649,
+        "particles": 153345,
+        "box": 320,
+        "iterations": 10,
+        "peak_rss_gb": 40.4,
+        "peak_sampled_rss_gb": 39.44,
+        "store": [
+          "streaming 153345 particles, box 320 -> working box 320 (1.245 A/px), spectra fp16 in pinned host RAM (31.6 GB)",
+          "all 153345 particles loaded in 154.8s (145 s of it waiting for the stacks to be read, 31.4 GB at 204 MB per s)"
+        ],
+        "load1_min": 11.38427734375,
+        "load1_max": 19.43017578125,
+        "samples": 75,
+        "samples_foreign_on_own_gpu": 0,
+        "samples_foreign_any_gpu": 75,
+        "own_gpu": [
+          3
+        ],
+        "started": 1798181713.4,
+        "score": {
+          "fsc143_a": 2.649,
+          "fsc05_a": 3.005,
+          "half_band": 0.6819,
+          "fx_mmm_fsc05_a": 2.646,
+          "fx_mmm_band": 0.8349,
+          "cc_with_first_arm_in_its_mask": 1.0,
+          "mask_a3": 1351137,
+          "iterations": 10
+        },
+        "gpu_util_own_median": 84.0,
+        "load1_samples": [
+          12.9,
+          17.8,
+          17.6,
+          19.3,
+          18.1,
+          16.1,
+          12.7,
+          13.8,
+          14.0,
+          11.4,
+          13.1,
+          12.8,
+          13.7
+        ]
+      },
+      {
+        "label": "ps_pk16",
+        "bits": 16,
+        "job": "012_refine3d_ps_pk16",
+        "job_id": 12,
+        "status": "finished",
+        "wall_s": 670.9,
+        "seconds": 669.9,
+        "resolution_a": 2.65,
+        "resolution_interp_a": 2.65,
+        "particles": 153345,
+        "box": 320,
+        "iterations": 10,
+        "peak_rss_gb": 31.35,
+        "peak_sampled_rss_gb": 30.71,
+        "store": [
+          "streaming 153345 particles, box 320 -> working box 320 (1.245 A/px), spectra fp16 disc |k| <= 160, 24.9 GB in pinned host RAM (square fp16 store: 31.6 GB)",
+          "all 153345 particles loaded in 153.4s (141 s of it waiting for the stacks to be read, 31.4 GB at 205 MB per s)"
+        ],
+        "load1_min": 11.07470703125,
+        "load1_max": 18.63818359375,
+        "samples": 67,
+        "samples_foreign_on_own_gpu": 0,
+        "samples_foreign_any_gpu": 67,
+        "own_gpu": [
+          3
+        ],
+        "started": 1798182474.7,
+        "score": {
+          "fsc143_a": 2.65,
+          "fsc05_a": 3.005,
+          "half_band": 0.6817,
+          "fx_mmm_fsc05_a": 2.646,
+          "fx_mmm_band": 0.8349,
+          "cc_with_first_arm_in_its_mask": 0.999996,
+          "mask_a3": 1350970,
+          "iterations": 10
+        },
+        "gpu_util_own_median": 92.0,
+        "load1_samples": [
+          13.6,
+          17.2,
+          18.0,
+          16.0,
+          14.7,
+          13.5,
+          13.1,
+          12.0,
+          11.7,
+          11.7,
+          12.3,
+          13.0
+        ]
+      },
+      {
+        "label": "ps_pk8",
+        "bits": 8,
+        "job": "013_refine3d_ps_pk8",
+        "job_id": 13,
+        "status": "finished",
+        "wall_s": 660.7,
+        "seconds": 659.6,
+        "resolution_a": 2.65,
+        "resolution_interp_a": 2.648,
+        "particles": 153345,
+        "box": 320,
+        "iterations": 10,
+        "peak_rss_gb": 20.31,
+        "peak_sampled_rss_gb": 19.67,
+        "store": [
+          "streaming 153345 particles, box 320 -> working box 320 (1.245 A/px), spectra int8 (per-shell scales) disc |k| <= 160, 12.6 GB in pinned host RAM (square fp16 store: 31.6 GB)",
+          "all 153345 particles loaded in 154.2s (142 s of it waiting for the stacks to be read, 31.4 GB at 204 MB per s)"
+        ],
+        "load1_min": 9.283203125,
+        "load1_max": 18.537109375,
+        "samples": 66,
+        "samples_foreign_on_own_gpu": 0,
+        "samples_foreign_any_gpu": 66,
+        "own_gpu": [
+          3
+        ],
+        "started": 1798183152.6,
+        "score": {
+          "fsc143_a": 2.648,
+          "fsc05_a": 2.985,
+          "half_band": 0.683,
+          "fx_mmm_fsc05_a": 2.646,
+          "fx_mmm_band": 0.8348,
+          "cc_with_first_arm_in_its_mask": 0.99998,
+          "mask_a3": 1351352,
+          "iterations": 10
+        },
+        "gpu_util_own_median": 91.5,
+        "load1_samples": [
+          12.9,
+          16.1,
+          17.5,
+          17.3,
+          16.4,
+          14.0,
+          13.6,
+          14.4,
+          13.0,
+          12.4,
+          11.1
+        ]
+      },
+      {
+        "label": "ps_sq2",
+        "bits": 0,
+        "job": "014_refine3d_ps_sq2",
+        "job_id": 14,
+        "status": "finished",
+        "wall_s": 709.7,
+        "seconds": 708.6,
+        "resolution_a": 2.65,
+        "resolution_interp_a": 2.65,
+        "particles": 153345,
+        "box": 320,
+        "iterations": 10,
+        "peak_rss_gb": 40.51,
+        "peak_sampled_rss_gb": 39.74,
+        "store": [
+          "streaming 153345 particles, box 320 -> working box 320 (1.245 A/px), spectra fp16 in pinned host RAM (31.6 GB)",
+          "all 153345 particles loaded in 150.9s (142 s of it waiting for the stacks to be read, 31.4 GB at 208 MB per s)"
+        ],
+        "load1_min": 8.6259765625,
+        "load1_max": 14.13134765625,
+        "samples": 71,
+        "samples_foreign_on_own_gpu": 0,
+        "samples_foreign_any_gpu": 45,
+        "own_gpu": [
+          3
+        ],
+        "started": 1798183819.5,
+        "score": {
+          "fsc143_a": 2.65,
+          "fsc05_a": 3.005,
+          "half_band": 0.6819,
+          "fx_mmm_fsc05_a": 2.646,
+          "fx_mmm_band": 0.8349,
+          "cc_with_first_arm_in_its_mask": 0.999999,
+          "mask_a3": 1351137,
+          "iterations": 10
+        },
+        "gpu_util_own_median": 79.0,
+        "load1_samples": [
+          8.9,
+          12.6,
+          12.8,
+          13.4,
+          11.2,
+          10.3,
+          10.2,
+          10.5,
+          11.8,
+          11.2,
+          11.1,
+          11.3
+        ]
+      },
+      {
+        "label": "ps_pk8b",
+        "bits": 8,
+        "job": "015_refine3d_ps_pk8b",
+        "job_id": 15,
+        "status": "finished",
+        "wall_s": 654.8,
+        "seconds": 653.7,
+        "resolution_a": 2.65,
+        "resolution_interp_a": 2.647,
+        "particles": 153345,
+        "box": 320,
+        "iterations": 10,
+        "peak_rss_gb": 20.63,
+        "peak_sampled_rss_gb": 19.99,
+        "store": [
+          "streaming 153345 particles, box 320 -> working box 320 (1.245 A/px), spectra int8 (per-shell scales) disc |k| <= 160, 12.6 GB in pinned host RAM (square fp16 store: 31.6 GB)",
+          "all 153345 particles loaded in 153.0s (141 s of it waiting for the stacks to be read, 31.4 GB at 206 MB per s)"
+        ],
+        "load1_min": 10.484375,
+        "load1_max": 17.341796875,
+        "samples": 65,
+        "samples_foreign_on_own_gpu": 0,
+        "samples_foreign_any_gpu": 65,
+        "own_gpu": [
+          3
+        ],
+        "started": 1798184534.1,
+        "score": {
+          "fsc143_a": 2.647,
+          "fsc05_a": 2.985,
+          "half_band": 0.6831,
+          "fx_mmm_fsc05_a": 2.647,
+          "fx_mmm_band": 0.8349,
+          "cc_with_first_arm_in_its_mask": 0.999981,
+          "mask_a3": 1351352,
+          "iterations": 10
+        },
+        "gpu_util_own_median": 93.0,
+        "load1_samples": [
+          10.8,
+          14.8,
+          17.0,
+          15.6,
+          13.3,
+          11.5,
+          11.7,
+          12.4,
+          12.0,
+          11.9,
+          12.5
+        ]
+      }
+    ]
+  },
+  "bgal450": {
+    "arguments": {
+      "case": "bgal450",
+      "rows": "<private>",
+      "model": "<private>",
+      "band": [
+        3.5,
+        2.8
+      ],
+      "dock_into": "ps_sq"
+    },
+    "note": "",
+    "date": "2026-12-25",
+    "script": "scripts/packed_store_bench.py",
+    "runs": [
+      {
+        "label": "ps_sq",
+        "bits": 0,
+        "job": "025_refine3d_ps_sq",
+        "job_id": 25,
+        "status": "finished",
+        "wall_s": 116.1,
+        "seconds": 114.7,
+        "resolution_a": 2.93,
+        "resolution_interp_a": 2.917,
+        "particles": 5105,
+        "box": 450,
+        "iterations": 7,
+        "peak_rss_gb": 9.69,
+        "peak_sampled_rss_gb": 9.29,
+        "store": [
+          "7.3 of 16.0 GB free GPU memory kept for the 450 px volumes and batches",
+          "streaming 5105 particles, box 450 -> working box 450 (0.885 A/px), spectra fp16 in pinned host RAM (2.1 GB)",
+          "all 5105 particles loaded in 11.1s (8 s of it waiting for the stacks to be read, 2.1 GB at 213 MB per s)"
+        ],
+        "load1_min": 1.1728515625,
+        "load1_max": 2.11376953125,
+        "samples": 12,
+        "samples_foreign_on_own_gpu": 0,
+        "samples_foreign_any_gpu": 0,
+        "own_gpu": [
+          3
+        ],
+        "started": 1798181159.9,
+        "score": {
+          "fsc143_a": 2.917,
+          "fsc05_a": 3.471,
+          "half_band": 0.251,
+          "fx_mmm_fsc05_a": 2.995,
+          "fx_mmm_band": 0.5708,
+          "cc_with_first_arm_in_its_mask": 1.0,
+          "mask_a3": 1230110,
+          "iterations": 7
+        },
+        "gpu_util_own_median": 32.0,
+        "load1_samples": [
+          1.2,
+          1.6
+        ]
+      },
+      {
+        "label": "ps_pk16",
+        "bits": 16,
+        "job": "026_refine3d_ps_pk16",
+        "job_id": 26,
+        "status": "finished",
+        "wall_s": 108.9,
+        "seconds": 107.7,
+        "resolution_a": 2.93,
+        "resolution_interp_a": 2.918,
+        "particles": 5105,
+        "box": 450,
+        "iterations": 7,
+        "peak_rss_gb": 9.69,
+        "peak_sampled_rss_gb": 8.84,
+        "store": [
+          "7.3 of 16.0 GB free GPU memory kept for the 450 px volumes and batches",
+          "streaming 5105 particles, box 450 -> working box 450 (0.885 A/px), spectra fp16 disc |k| <= 225, 1.6 GB in pinned host RAM (square fp16 store: 2.1 GB)",
+          "all 5105 particles loaded in 3.3s (0 s of it waiting for the stacks to be read, 2.1 GB at 777 MB per s)"
+        ],
+        "load1_min": 1.6240234375,
+        "load1_max": 2.17626953125,
+        "samples": 11,
+        "samples_foreign_on_own_gpu": 0,
+        "samples_foreign_any_gpu": 0,
+        "own_gpu": [
+          3
+        ],
+        "started": 1798181278.9,
+        "score": {
+          "fsc143_a": 2.918,
+          "fsc05_a": 3.471,
+          "half_band": 0.2509,
+          "fx_mmm_fsc05_a": 2.995,
+          "fx_mmm_band": 0.5706,
+          "cc_with_first_arm_in_its_mask": 0.999839,
+          "mask_a3": 1230101,
+          "iterations": 7
+        },
+        "gpu_util_own_median": 87.0,
+        "load1_samples": [
+          1.6,
+          1.6
+        ]
+      },
+      {
+        "label": "ps_pk8",
+        "bits": 8,
+        "job": "027_refine3d_ps_pk8",
+        "job_id": 27,
+        "status": "finished",
+        "wall_s": 97.3,
+        "seconds": 96.1,
+        "resolution_a": 2.93,
+        "resolution_interp_a": 2.918,
+        "particles": 5105,
+        "box": 450,
+        "iterations": 7,
+        "peak_rss_gb": 9.25,
+        "peak_sampled_rss_gb": 8.24,
+        "store": [
+          "7.3 of 16.0 GB free GPU memory kept for the 450 px volumes and batches",
+          "streaming 5105 particles, box 450 -> working box 450 (0.885 A/px), spectra int8 (per-shell scales) disc |k| <= 225, 0.8 GB on cuda:0 (square fp16 store: 2.1 GB)",
+          "all 5105 particles loaded in 1.8s (0 s of it waiting for the stacks to be read, 2.1 GB at 1171 MB per s)"
+        ],
+        "load1_min": 1.1787109375,
+        "load1_max": 1.68603515625,
+        "samples": 10,
+        "samples_foreign_on_own_gpu": 0,
+        "samples_foreign_any_gpu": 0,
+        "own_gpu": [
+          3
+        ],
+        "started": 1798181390.8,
+        "score": {
+          "fsc143_a": 2.918,
+          "fsc05_a": 3.471,
+          "half_band": 0.251,
+          "fx_mmm_fsc05_a": 2.995,
+          "fx_mmm_band": 0.5708,
+          "cc_with_first_arm_in_its_mask": 0.999785,
+          "mask_a3": 1230135,
+          "iterations": 7
+        },
+        "gpu_util_own_median": 98.5,
+        "load1_samples": [
+          1.7,
+          1.3
+        ]
+      },
+      {
+        "label": "ps_sq2",
+        "bits": 0,
+        "job": "028_refine3d_ps_sq2",
+        "job_id": 28,
+        "status": "finished",
+        "wall_s": 103.6,
+        "seconds": 102.2,
+        "resolution_a": 2.93,
+        "resolution_interp_a": 2.917,
+        "particles": 5105,
+        "box": 450,
+        "iterations": 7,
+        "peak_rss_gb": 9.66,
+        "peak_sampled_rss_gb": 8.71,
+        "store": [
+          "7.3 of 16.0 GB free GPU memory kept for the 450 px volumes and batches",
+          "streaming 5105 particles, box 450 -> working box 450 (0.885 A/px), spectra fp16 in pinned host RAM (2.1 GB)",
+          "all 5105 particles loaded in 1.0s (0 s of it waiting for the stacks to be read, 2.1 GB at 2224 MB per s)"
+        ],
+        "load1_min": 1.2314453125,
+        "load1_max": 7.69091796875,
+        "samples": 11,
+        "samples_foreign_on_own_gpu": 0,
+        "samples_foreign_any_gpu": 1,
+        "own_gpu": [
+          3
+        ],
+        "started": 1798181491.8,
+        "score": {
+          "fsc143_a": 2.917,
+          "fsc05_a": 3.471,
+          "half_band": 0.251,
+          "fx_mmm_fsc05_a": 2.995,
+          "fx_mmm_band": 0.5708,
+          "cc_with_first_arm_in_its_mask": 1.0,
+          "mask_a3": 1230110,
+          "iterations": 7
+        },
+        "gpu_util_own_median": 97.0,
+        "load1_samples": [
+          1.2,
+          4.6
+        ]
+      },
+      {
+        "label": "ps_pk8b",
+        "bits": 8,
+        "job": "029_refine3d_ps_pk8b",
+        "job_id": 29,
+        "status": "finished",
+        "wall_s": 108.5,
+        "seconds": 107.2,
+        "resolution_a": 2.93,
+        "resolution_interp_a": 2.918,
+        "particles": 5105,
+        "box": 450,
+        "iterations": 7,
+        "peak_rss_gb": 9.29,
+        "peak_sampled_rss_gb": 7.69,
+        "store": [
+          "7.3 of 16.0 GB free GPU memory kept for the 450 px volumes and batches",
+          "streaming 5105 particles, box 450 -> working box 450 (0.885 A/px), spectra int8 (per-shell scales) disc |k| <= 225, 0.8 GB on cuda:0 (square fp16 store: 2.1 GB)",
+          "all 5105 particles loaded in 1.7s (0 s of it waiting for the stacks to be read, 2.1 GB at 1242 MB per s)"
+        ],
+        "load1_min": 8.5166015625,
+        "load1_max": 12.638671875,
+        "samples": 11,
+        "samples_foreign_on_own_gpu": 0,
+        "samples_foreign_any_gpu": 11,
+        "own_gpu": [
+          3
+        ],
+        "started": 1798181601.0,
+        "score": {
+          "fsc143_a": 2.918,
+          "fsc05_a": 3.471,
+          "half_band": 0.251,
+          "fx_mmm_fsc05_a": 2.995,
+          "fx_mmm_band": 0.5708,
+          "cc_with_first_arm_in_its_mask": 0.999785,
+          "mask_a3": 1230135,
+          "iterations": 7
+        },
+        "gpu_util_own_median": 82.0,
+        "load1_samples": [
+          8.5,
+          12.0
+        ]
+      }
+    ]
+  }
+}

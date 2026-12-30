@@ -33,7 +33,7 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
-from . import gpu
+from . import gpu, scratch
 from .engine import Optics, ctf_2d, gpu_free
 from .preprocess import crop_half
 from .project import logged
@@ -205,6 +205,17 @@ def tilts_without_ctf(ts_set, rows) -> np.ndarray:
     for c in ("defocus_u", "defocus_v", "defocus_angle"):
         ok &= np.isfinite(np.asarray(ts_set.column(c), np.float64)[rows])
     return ~ok
+
+
+def no_ctf_why(ts_set, rows, bad) -> str:
+    """For the refusals that name tilts without CTF values: " (N of them: ...)" when TomoMotionCtf's fit measured
+    no defocus there (its ctf_failed column), else ""."""
+    f = np.asarray(ts_set.column("ctf_failed", default=0.0), np.float64)[np.asarray(rows, np.int64)]
+    n = int(((np.nan_to_num(f) > 0) & np.asarray(bad, bool)).sum())
+    if not n:
+        return ""
+    return (f" ({n} of them: TomoMotionCtf's fit measured no defocus there - its log and warnings say why and what "
+            "to change)")
 
 
 def tilt_range(A: np.ndarray) -> tuple[np.ndarray, float]:
@@ -498,7 +509,7 @@ class TomoReconstructSettings:
                                         # 100 closest) and picking as good as 10 (template / pretrained best F1 within
                                         # 0.032 of 10 on the 11 series with both)
     dtype: str = "float16"              # tomograms on disk: float16 (half the space) or float32
-    exclude_series: tuple = ()          # whole tilt series left out, by name or pattern (TS_046, NAV_*): shown and
+    exclude_series: tuple[str, ...] = () # whole tilt series left out, by name or pattern (TS_046, NAV_*): shown and
                                         # passed on as not aligned (no tomogram)
     gpus: str = "auto"                  # "auto": one free GPU; "any:n" / "all" / "0,2": the tilt series shared among
                                         # them, one at a time on each (multigpu.map_devices; the same tomograms)
@@ -683,7 +694,8 @@ def _reconstruct_series(project, job, s, src, i: int, filt, dev, log=print) -> d
         bad = tilts_without_ctf(src, rows)
         if bad.any():
             raise ValueError(f"{ser['name']}: ctf={s.ctf}, but {int(bad.sum())} tilts have no CTF values (tilt angles "
-                             f"{', '.join(f'{a:g}' for a in np.asarray(src.tilts['tilt_deg'])[rows][bad][:6])}): leave "
+                             f"{', '.join(f'{a:g}' for a in np.asarray(src.tilts['tilt_deg'])[rows][bad][:6])})"
+                             f"{no_ctf_why(src, rows, bad)}: leave "
                              f"them out (TomoAlign exclude), give their defocus, or set ctf none")
         ctfs = np.c_[src.column("defocus_u")[rows], src.column("defocus_v")[rows], src.column("defocus_angle")[rows]]
     optics = Optics(ser["kv"], ser["cs_mm"], ser["amp_contrast"])
@@ -704,6 +716,43 @@ def _reconstruct_series(project, job, s, src, i: int, filt, dev, log=print) -> d
     elif s.halves and split != "tilts":
         warnings.append(f"{ser['name']}: no even / odd tilt images - no half tomograms (half_split tilts makes "
                         "them from the even / odd tilts)")
+    paths = [os.path.join(job.data_path, "Tomograms", f"{ser['name']}{suf}.mrc") for _, suf, _ in kinds]
+    disk, host = tomogram_bytes(shape, s.dtype, len(kinds), paths)
+    have = _host_room()
+    if host > have:
+        raise ValueError(f"{ser['name']}: the tomogram{'s' if len(kinds) > 1 else ''} of {shape[2]} x {shape[1]} x "
+                         f"{shape[0]} voxels need about {host / 1e9:.1f} GB of memory and {have / 1e9:.1f} GB is "
+                         "available: reconstruct at a larger apix, a smaller thickness_a or size_a"
+                         + (", or with halves off" if len(kinds) > 1 else ""))
+    from . import hostmem
+    with scratch.promise(job.data_path, disk, f"the tomograms of {ser['name']} in {job.name}",
+                         "free space on that disk, or reconstruct at a larger apix, a smaller thickness_a"
+                         + (" or with halves off" if len(kinds) > 1 else "")):
+        tok = hostmem.reserve(host, f"tomograms of {ser['name']}")
+        try:
+            return _reconstruct_kinds(project, job, s, src, i, ser, rows, A, sh, apix_img, shp, shape, ctfs, optics,
+                                      z_rot, exposure, kinds, paths, filt, dev, warnings, log)
+        finally:
+            hostmem.release(tok)
+
+
+def tomogram_bytes(shape, dtype: str, n_kinds: int, paths=()) -> tuple[int, int]:
+    """(disk, host memory) bytes of a series' tomograms: n_kinds volumes of shape at dtype on disk, less the files at
+    paths they replace; in memory every volume held as float32 until the series is done, with the halves' band
+    correlation (about 11 bytes a voxel, measured) or a float16 copy for the write (2) on top."""
+    v = int(np.prod([int(x) for x in shape]))
+    per = 2 if str(dtype) == "float16" else 4
+    old = sum(os.path.getsize(p) for p in paths if os.path.isfile(p))
+    return max(0, n_kinds * (v * per + 1024) - old), v * (4 * n_kinds + (11 if n_kinds > 1 else 2))
+
+
+def _host_room() -> float:
+    from .engine import _host_available
+    return _host_available()
+
+
+def _reconstruct_kinds(project, job, s, src, i, ser, rows, A, sh, apix_img, shp, shape, ctfs, optics, z_rot, exposure,
+                       kinds, paths, filt, dev, warnings, log) -> dict:
     out = {}
     t0 = time.time()
     from . import goldmask
@@ -716,7 +765,7 @@ def _reconstruct_series(project, job, s, src, i: int, filt, dev, log=print) -> d
     warps = read_warp(src, rows)
     if not any(f is not None for f in warps):
         warps = None
-    for kind, suf, sub in kinds:
+    for (kind, suf, sub), p in zip(kinds, paths):
         k = np.arange(len(rows)) if sub is None else sub                   # (tilt split: this half's tilts)
         loaders = [goldmask.tilt_loader(project, src, i, kind, r, dev) for r in rows[k]]
         vol = reconstruct(loaders, apix_img, A[k], sh[k], shape, s.apix, z_rot[k], filt,
@@ -724,7 +773,6 @@ def _reconstruct_series(project, job, s, src, i: int, filt, dev, log=print) -> d
                           offset_a=(0.0, 0.0, s.z_offset_a), hand=float(ser.get("hand", -1)),
                           exposure=exposure[k], warps=None if warps is None else [warps[x] for x in k],
                           warp_shape=tuple(shp))
-        p = os.path.join(job.data_path, "Tomograms", f"{ser['name']}{suf}.mrc")
         os.makedirs(os.path.dirname(p), exist_ok=True)
         project.write_mrc(p, vol, s.apix, s.dtype)
         if not suf:                                  # the job page's view of it, from the values in memory (the
@@ -850,7 +898,7 @@ def _reconstruct_pass(project, job, log=print) -> dict:
     carry.stamp(src)
     src.save(job)
     live.remove()
-    write_relion_tilt_series(project, src, os.path.join(job.path, "relion"), tomograms=tomos)
+    write_relion_tilt_series(project, src, os.path.join(job.path, "relion"), tomograms=tomos, warns=warnings)
     gold = [ser["gold"] for ser in src.series if ser.get("tomogram") and ser.get("gold")]
     summ = dict(tomograms=len(per), apix=s.apix, shape=per[0]["shape"] if per else None, series=per[:50],
                 half_cc_20_60=(round(float(np.mean([p["half_cc_20_60"] for p in per])), 3)

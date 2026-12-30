@@ -567,8 +567,8 @@ def test_region_frame_follows_the_images_and_the_frame_of_the_poses(sim):
     consensus frame - also the consensus refinement's own, matched by uid (before: taken as they were, Refine3D and
     Class3D maps against B 0.11) - and not those already in the region's frame: a LocalRefine started from a Refine3D
     of the re-centred images writes its poses back in that refinement's frame, and Class3D at them moved them a second
-    time (0.10; the LocalRefine's own map 0.99). HeteroRefine, which has no region frame, refuses consensus-frame
-    poses of such images (its classes held the box's middle: 0.23 / 0.10 against B)."""
+    time (0.10; the LocalRefine's own map 0.99). HeteroRefine does not use poses of such images (every
+    particle searches every map, placed in the images' region)."""
     from celeris import jobs
     from celeris.class3d import Class3DSettings, class3d_job, run_class3d
     from celeris.subtract import LocalRefineSettings, local_refine_job, recentred_frame, run_local_refine
@@ -601,11 +601,8 @@ def test_region_frame_follows_the_images_and_the_frame_of_the_poses(sim):
     print(f"\n[test] re-centred images, map vs B to 12 A: at the consensus refinement's poses Refine3D {c_ref:.3f}, "
           f"Class3D {c_cls:.3f}; LocalRefine from the region refinement {c_loc:.3f}, Class3D at its poses {c_cls2:.3f}")
     assert min(c_ref, c_cls, c_loc, c_cls2) > 0.8, (c_ref, c_cls, c_loc, c_cls2)
-    for poses in (sj, cons):
-        hj = jobs.hetero_refine_job(prj, sj, poses, jobs.HeteroRefineSettings(references=(str(cons.id), str(cons.id)),
-                                                                             n_iter=2, global_search=False))
-        with pytest.raises(ValueError, match="re-centred on a region"):
-            jobs.run_hetero_refine(prj, hj, log=lambda *a: None)
+    for poses in (sj, cons):        # (HeteroRefine keeps no poses: every particle searches every map in the region)
+        jobs.hetero_refine_job(prj, sj, poses, jobs.HeteroRefineSettings(references=(str(cons.id), "decoy"), n_iter=2))
     assert jobs.region_frame_refusal(prj, rr, sj) is None and jobs.region_frame_refusal(prj, cons, sim["ex"]) is None
 
 
@@ -2001,3 +1998,125 @@ def test_refine_from_a_region_reference_alone_keeps_the_mask_in_its_frame(two_do
     sm, b = got["mask"].float().cpu(), int(got["box"])
     i = (sm > 0.5).nonzero().float().mean(0)                      # on the start map's region: the box centre
     assert float((i - b // 2).abs().max()) < 1.0, i.tolist()
+
+
+def test_subtract_refuses_poses_of_another_half_split(two_dom):
+    """Subtract at the poses of a LocalRefine (subtract off) whose reference is another refinement of the same
+    particles with another half split: the map subtracted is the reference's, the halves are the poses' - every
+    particle would meet the half map that holds it. Refused as LocalRefine and Modes3D refuse it (the job ran, with no
+    warning)."""
+    from celeris.maputil import read_mrc
+    from celeris.subtract import (LocalRefineSettings, SubtractSettings, local_refine_job, run_local_refine,
+                                  run_subtract, subtract_job)
+    prj, rj = two_dom["prj"], two_dom["rj"]
+    tab = prj.table(rj, "particles").read()
+    r2 = prj.new_job("Refine3D", dict(particles=two_dom["ex"].id, sym="C1"), [two_dom["ex"]], "other_split")
+    prj.table(r2, "particles").write(dict({k: v for k, v in tab.items() if k != "movie"},
+                                          half=(1 - tab["half"]).astype(np.uint8)), tab["movie"])
+    for f in ("map_nomask.mrc", "half1_unfil.mrc", "half2_unfil.mrc", "map.mrc", "mask.mrc"):
+        ab._save_mrc(r2.out(f), torch.as_tensor(read_mrc(rj.find(f))[0]), APIX2)
+    prj.set_status(r2, "finished", prj.summary_of(rj))
+    st = LocalRefineSettings(n_iter=1, drop_frac=0.0, sharpen=False, subtract=False)
+    lj = local_refine_job(prj, two_dom["ex"], rj, two_dom["masks"]["K"], r2, st, label="other_split_local")
+    run_local_refine(prj, lj, log=lambda *a: None)
+    sj = subtract_job(prj, two_dom["ex"], lj, two_dom["masks"]["K"], SubtractSettings(recentre=False))
+    with pytest.raises(ValueError, match="other half set"):
+        run_subtract(prj, sj, log=lambda *a: None)
+
+
+def test_subtract_at_a_local_refine_whose_reference_is_a_sharpen_job(two_dom):
+    """A LocalRefine whose reference is a Sharpen job of the consensus runs (its subtraction reads the half maps of
+    the refinement behind the Sharpen job); a Subtract at its poses reads the same half maps (it failed: "... has no
+    half maps")."""
+    from celeris.maputil import read_mrc
+    from celeris.subtract import (LocalRefineSettings, SubtractSettings, local_refine_job, run_local_refine,
+                                  run_subtract, subtract_job)
+    prj, rj = two_dom["prj"], two_dom["rj"]
+    sh = prj.new_job("Sharpen", dict(refine=rj.id), [rj], "sharpened")
+    ab._save_mrc(sh.out("sharpened.mrc"), torch.as_tensor(read_mrc(rj.find("map_nomask.mrc"))[0]), APIX2)
+    prj.set_status(sh, "finished", dict(resolution_a=RES2))
+    lj = local_refine_job(prj, two_dom["ex"], rj, two_dom["masks"]["K"], sh,
+                          LocalRefineSettings(n_iter=1, drop_frac=0.0, sharpen=False), label="sharpen_ref_local")
+    run_local_refine(prj, lj, log=lambda *a: None)
+    sj = subtract_job(prj, two_dom["ex"], lj, two_dom["masks"]["K"], SubtractSettings())
+    summ = run_subtract(prj, sj, log=lambda *a: None)
+    assert summ["map"] == rj.name and summ["particles"] > 0
+
+
+def test_subtract_refuses_to_subtract_twice(two_dom):
+    """Images a Subtract job already subtracted from take no second subtraction of the map made before it: the part
+    removed would come back as its negative (Subtract keep K -> LocalRefine -> Next: Subtract left 0.41 of the removed
+    part's energy, correlation -0.99, with no warning). Refused when made and when run; a map made from the subtracted
+    images themselves is taken."""
+    from celeris import jobs
+    from celeris.subtract import (LocalRefineSettings, SubtractSettings, local_refine_job, resubtraction_refusal,
+                                  run_local_refine, run_subtract, subtract_job)
+    prj, rj, ex = two_dom["prj"], two_dom["rj"], two_dom["ex"]
+    s1 = _keep_k(two_dom)
+    with pytest.raises(ValueError, match="subtracted a second time"):
+        subtract_job(prj, s1, rj, two_dom["masks"]["K"], SubtractSettings())
+    lj = local_refine_job(prj, s1, rj, two_dom["masks"]["K"], None,
+                          LocalRefineSettings(n_iter=1, drop_frac=0.0, sharpen=False), label="twice_local")
+    run_local_refine(prj, lj, log=lambda *a: None)
+    with pytest.raises(ValueError, match="subtracted a second time"):       # the Next route
+        jobs.new_job(prj, "Subtract", {"particles": lj.id, "mask": two_dom["masks"]["K"].id}, {})
+    # a job made before the rule (or with a map job still queued) is refused when it runs
+    s2 = prj.new_job("Subtract", dict(s1.params, particles=lj.id, poses=lj.id, source=s1.id), [lj], "twice")
+    with pytest.raises(ValueError, match="subtracted a second time"):
+        run_subtract(prj, s2, log=lambda *a: None)
+    why = resubtraction_refusal(prj, s1, rj)
+    assert ex.name in why and s1.name in why
+    assert resubtraction_refusal(prj, ex, rj) is None                       # never subtracted
+    r2 = prj.new_job("Refine3D", dict(particles=s1.id, sym="C1"), [s1], "of_the_subtracted")
+    assert resubtraction_refusal(prj, s1, r2) is None                       # the subtracted images' own map
+    # without subtraction (re-box only) the images are taken
+    assert subtract_job(prj, s1, rj, two_dom["masks"]["K"], SubtractSettings(subtract=False)).type == "Subtract"
+
+
+def test_subtract_at_local_refine_poses_models_the_rest_at_its_starting_poses(sim):
+    """Subtract keeping body B at the poses of a LocalRefine of B: the rest of the particle (A, rigid) is in the images
+    at the poses the LocalRefine started from, not at B's refined ones. Projected at the refined poses 0.38 of A's
+    energy stayed in the images (0.04 at the consensus poses); the rows keep the LocalRefine's poses."""
+    from celeris.subtract import (LocalRefineSettings, SubtractSettings, local_refine_job, run_local_refine,
+                                  run_subtract, subtract_job)
+    prj = sim["prj"]
+
+    def left(sj):
+        P, y = _images(prj, sj)
+        o = np.argsort(sim["uid"])
+        i = o[np.searchsorted(sim["uid"][o], P["uid"].to_numpy())]
+        kmax = BOX * APIX / 8.0
+        return _band_energy(y - sim["noise"][i] - sim["b"][i], kmax) / _band_energy(sim["a"][i], kmax)
+    s0 = subtract_job(prj, sim["ex"], sim["cons"], sim["mask"], SubtractSettings(recentre=False), label="rest_cons")
+    run_subtract(prj, s0, log=lambda *a: None)
+    lj = local_refine_job(prj, sim["ex"], sim["cons"], sim["mask"], None, LocalRefineSettings(
+        n_iter=8, drop_frac=0.0, max_angle_deg=30.0, prior_angle_deg=10.0, prior_shift_a=3.3), label="rest_local")
+    run_local_refine(prj, lj, log=lambda *a: None)
+    lines = []
+    s1 = subtract_job(prj, sim["ex"], lj, sim["mask"], SubtractSettings(recentre=False), label="rest_at_local")
+    run_subtract(prj, s1, log=lines.append)
+    a0, a1 = left(s0), left(s1)
+    assert a1 < 1.5 * a0 + 0.02, (a0, a1)
+    assert any("started from" in str(x) for x in lines)
+    t1, tl = prj.table(s1, "particles").read(), prj.table(lj, "particles").read()
+    o = np.argsort(tl["uid"])
+    j = o[np.searchsorted(tl["uid"][o], t1["uid"])]
+    for k in ("rot", "tilt", "psi"):                    # the rows carry the region's refined poses
+        assert np.allclose(t1[k], tl[k][j], atol=1e-3), k
+
+
+def test_symexpand_keeps_the_particle_scale(two_dom):
+    """SymExpand hands on the refinement's per-particle contrast scale, one value for every copy of a particle, as a
+    Subtract job's own expansion does (the column was dropped: a reconstruction at SymExpand poses inserted without
+    it)."""
+    from celeris.symexpand import SymExpandSettings, run_symexpand, symexpand_job
+    prj, rj = two_dom["prj"], two_dom["rj"]
+    src = prj.table(rj, "particles").read()
+    if "scale" not in src:
+        pytest.skip("the fixture's refinement fitted no particle scales")
+    xj = symexpand_job(prj, rj, None, SymExpandSettings(sym="C2"))
+    run_symexpand(prj, xj, log=lambda *a: None)
+    t = prj.table(xj, "particles").read()
+    assert "scale" in t
+    want = dict(zip(src["uid"], src["scale"]))
+    assert np.allclose(t["scale"], [want[u] for u in t["uid"]])

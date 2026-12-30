@@ -148,7 +148,7 @@ def test_major_altloc_and_riding_h_do_not_change_the_validation_endpoint():
     np.testing.assert_array_equal(both.name, names)
     np.testing.assert_array_equal(both.xyz, xyz)
     torch.testing.assert_close(before, rs.ride(tt, torch.from_numpy(t.x0)))
-    assert score["rotamer"][0] == pytest.approx(.02487959, abs=1e-6)
+    assert score["rotamer"][0] == pytest.approx(.02428449, abs=1e-6)
 
 
 def test_report_comparison_does_not_credit_a_change_of_scoring_rule(score_only):

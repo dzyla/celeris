@@ -328,14 +328,14 @@ async function viewer(host, o) {
     return `<div class="hsxp"><b style="color:var(--ink)">Index the layer lines</b>
       <label title="rises searched (Å per subunit)">rise <input type="number" id="hsxilo" step="0.1" min="0.1" value="${js.rise_min_a || 1}" style="width:4.5em"> – <input type="number" id="hsxihi" step="1" min="1" value="${js.rise_max_a || 30}" style="width:4.5em"> Å</label>
       <label title="the filament's outer radius: where each Bessel order can first peak (empty: the filament width of the picking, else from the class average; for a map, its radial density profile)">radius <input type="number" id="hsxirad" step="1" min="0" value="${rad}" placeholder="auto" style="width:5em"> Å</label>
-      <label title="the point groups about the axis indexed: search = every Cn up to C${js.cn_max || 6}, the best lattice of each listed below the table; or one fixed group (C1 for a C1 map): only its lattices">sym <select id="hsxipg">${pgOptions(js.point_group || 'search', js.cn_max || 6)}</select></label>
+      <label title="the point group about the axis, as you state it (C1 for a C1 map): only its lattices are indexed">sym <select id="hsxipg">${pgOptions(js.point_group || 'C1')}</select></label>
       <label title="the coarse operators listed are coarser than this (a C1 map's resolution; empty: the spectra's Nyquist)">for a map at <input type="number" id="hsxires" step="0.5" min="0" value="${js.coarse_res_a || ''}" placeholder="Å" style="width:5em"> Å</label>
       <button class="go" id="hsxigo" title="find the layer lines of this group's sum of power spectra and the helical lattices that explain them">Index</button></div>
       <div id="hsxiout" class="hsxn"></div>`;
   }
-  function pgOptions(sel, cnMax) {
-    const opts = [['search', `search C1–C${cnMax}`]].concat(Array.from({length: 12}, (_, i) => [`C${i + 1}`, `C${i + 1}${i ? '' : ' (none)'}`]));
-    if (!opts.some(o => o[0] === sel)) opts.push([sel, sel]);
+  function pgOptions(sel) {
+    const opts = Array.from({length: 12}, (_, i) => [`C${i + 1}`, `C${i + 1}${i ? '' : ' (none)'}`]);
+    if (/^[CD][1-9]\d*$/.test(sel) && !opts.some(o => o[0] === sel)) opts.push([sel, sel]);
     return opts.map(([v, t]) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(t)}</option>`).join('');
   }
   function wireIndex() {
@@ -345,7 +345,7 @@ async function viewer(host, o) {
       out.textContent = 'Indexing…'; b.disabled = true;
       try {
         const js = (hx && hx.settings) || {};
-        const r = await api(`/api/project/helspectra/index?job=${encodeURIComponent(j.name)}&tag=${encodeURIComponent(tag || '')}&group=${group}&rise_min=${+q('#hsxilo') || 1}&rise_max=${+q('#hsxihi') || 30}&radius=${+q('#hsxirad') || 0}&res=${+q('#hsxires') || 0}&point_group=${encodeURIComponent(q('#hsxipg') || 'search')}${own ? `&cn_max=${js.cn_max || 6}&consensus=${js.consensus === false ? 0 : 1}` : ''}`);
+        const r = await api(`/api/project/helspectra/index?job=${encodeURIComponent(j.name)}&tag=${encodeURIComponent(tag || '')}&group=${group}&rise_min=${+q('#hsxilo') || 1}&rise_max=${+q('#hsxihi') || 30}&radius=${+q('#hsxirad') || 0}&res=${+q('#hsxires') || 0}&point_group=${encodeURIComponent(q('#hsxipg') || 'C1')}${own ? `&consensus=${js.consensus === false ? 0 : 1}` : ''}`);
         if (alive()) showIndex(r);
       } catch (e) { out.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
       b.disabled = false;
@@ -394,8 +394,6 @@ async function viewer(host, o) {
       out.querySelectorAll('tr[data-row]').forEach(t => { const hide = b.dataset.ifl && t.dataset.sym !== b.dataset.ifl; t.hidden = hide; const s = out.querySelector(`tr[data-sub="${t.dataset.row}"]`); if (s && hide) s.hidden = true; });
     });
     out.querySelectorAll('[data-imore]').forEach(b => b.onclick = () => { const s = out.querySelector(`tr[data-sub="${b.dataset.imore}"]`); s.hidden = !s.hidden; b.textContent = s.hidden ? 'Coarse ▸' : 'Coarse ▾'; });
-    out.querySelectorAll('[data-ipg]').forEach(b => b.onclick = () => { const sel = card.querySelector('#hsxipg'); sel.value = b.dataset.ipg; card.querySelector('#hsxigo').click(); });
-    out.querySelectorAll('[data-ipgshow]').forEach(b => b.onclick = () => { const g = (r.per_group || [])[+b.dataset.ipgshow]; fill(g.rise_a, g.twist_deg); mark(b.closest('tr')); });
     out.querySelectorAll('[data-ishow]').forEach(b => b.onclick = () => { const g = fam.find(f => f.rank === +b.dataset.ishow).generator; fill(g.rise_a, g.twist_deg); mark(b.closest('tr')); });
     out.querySelectorAll('[data-ich]').forEach(b => b.onclick = () => { const g = fam.find(f => f.rank === +b.dataset.ich).generator;
       chooseRow({rise_a: g.rise_a, twist_deg: g.twist_deg, sym: g.sym, source: `${tag === 'map' ? 'map' : 'segments'} #${b.dataset.ich}`}); });
@@ -405,21 +403,10 @@ async function viewer(host, o) {
     const sb = out.querySelector('#hsxisearch'); if (sb) sb.onclick = () => o.jobForm && o.jobForm('HelicalSymmetry', {index: jidOf(j), ...(own && hx && hx.map_job ? {map: hx.map_job} : {}), map_layer_lines: false, scan: 'off', rise_min_a: +card.querySelector('#hsxilo').value || 1, rise_max_a: +card.querySelector('#hsxihi').value || 30});
   }
 
-  // the best lattice of each point group indexed (a search lists them all; one fixed group: that group alone), as a
-  // small table in the same columns as the candidates
+  // the stated point group the index ran in
   function perGroup(r) {
     const pg = r.per_group || [];
-    if (!pg.length) return '';
-    const fixed = (r.point_groups || []).length === 1;
-    if (fixed) return `<div class="muted" style="margin:.35em 0">Indexed in ${esc(pg[0].sym)} only (sym: search lists the best lattice of every group).</div>`;
-    const best = Math.max(...pg.map(g => g.explained));
-    const tie = pg.filter(g => g.explained >= best - 0.02).length > 1;
-    const tr = (g, i) => `<tr><td class="c">${symTag(g.sym)}</td><td title="${g.rise_a}">${num(g.rise_a, 3)}</td><td title="${g.twist_deg}">${num(g.twist_deg, 2)}</td><td>${num(g.pitch_a, 1)}</td>
-      <td class="l">${bar(g.explained)}</td><td>${g.missing}</td><td>${g.family ? '#' + g.family : '<span class="muted">not in the table</span>'}</td>
-      <td class="l"><div class="hixa"><button class="lv-small" data-ipgshow="${i}" title="draw this lattice's layer lines on the spectra">Show</button><button class="lv-small" data-ipg="${esc(g.sym)}" title="index again with ${esc(g.sym)} only: its lattices ranked, with their coarse operators and buttons">${esc(g.sym)} only</button></div></td></tr>`;
-    return `<div class="hixgh">Best lattice of each point group${tie ? ' <span class="muted">· several explain the lines equally: the power spectrum does not decide the symmetry, a map does</span>' : ''}</div>
-      <div class="hixw"><table class="hixt hixpg"><thead><tr><th class="c">sym</th><th>rise (Å)</th><th>|twist| (°)</th><th>pitch (Å)</th><th class="l">lines explained</th><th>missing</th><th>in table</th><th class="l"></th></tr></thead>
-      <tbody>${pg.map(tr).join('')}</tbody></table></div>`;
+    return pg.length ? `<div class="muted" style="margin:.35em 0">Indexed in ${esc(pg[0].sym)}, the point group stated.</div>` : '';
   }
 
   async function load() {

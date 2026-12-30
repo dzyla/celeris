@@ -80,8 +80,10 @@ about the centre (a step, an off-centre line) is an edge.
 """
 from __future__ import annotations
 
+import builtins
 import numpy as np
 
+from .jobrules import PICK2D_JOB_TYPES
 from .maputil import read_mrc
 from .project import Project, class_table
 
@@ -175,6 +177,45 @@ def split_classes(score: np.ndarray, res: np.ndarray, contrast: np.ndarray, n: n
     if not split:
         return np.ones(len(score), bool), sep, False
     return join_below(score, res, contrast, n, hi), sep, True
+
+
+def split_margins(score: np.ndarray, res: np.ndarray, contrast: np.ndarray, n: np.ndarray) -> dict:
+    """The numbers split_classes decided on, for the record (no decision of its own): the separation reached and the one
+    needed, the Otsu cut of the score and the class score nearest it on either side (indices into these arrays)."""
+    n = np.asarray(n, float)
+    score = np.asarray(score, float)
+    hi = _otsu(score, n)
+    sep = separation(res, contrast, n, hi)
+    out = dict(separation=round(float(sep), 3),
+               separation_needed=round(float(split_needed(n[hi].sum() / n.sum(), int(hi.sum()))), 3))
+    if hi.any() and (~hi).any():
+        lo_i = int(np.flatnonzero(~hi)[np.argmax(score[~hi])])
+        hi_i = int(np.flatnonzero(hi)[np.argmin(score[hi])])
+        out.update(score_cut=round(float((score[lo_i] + score[hi_i]) / 2), 3), above=hi_i, below=lo_i,
+                   score_gap=round(float(score[hi_i] - score[lo_i]), 3))
+    return out
+
+
+def resolution_rule_margins(rows, max_res_a: float, min_share: float) -> dict:
+    """The classes nearest the resolution rule's two limits (Live select rule resolution: res_a <= max_res_a and a share
+    >= min_share), for the record: class number, its value and its distance to the limit (positive = inside).
+    rows: the Class2D table (cls 1-based, res_a or resolution_a, particles)."""
+    tot = sum(int(r.get("particles") or 0) for r in rows) or 1
+    out = {}
+    res_d, share_d = [], []
+    for r in rows:
+        v = r.get("res_a") or r.get("resolution_a")
+        if v is not None and np.isfinite(float(v)):
+            res_d.append((abs(max_res_a - float(v)), int(r["cls"]), float(v), max_res_a - float(v)))
+        sh = int(r.get("particles") or 0) / tot
+        share_d.append((abs(sh - min_share), int(r["cls"]), sh, sh - min_share))
+    if res_d:
+        _, k, v, d = min(res_d)
+        out["nearest_resolution"] = dict(cls=k, res_a=round(v, 2), margin_a=round(d, 2))
+    if share_d:
+        _, k, v, d = min(share_d)
+        out["nearest_share"] = dict(cls=k, share=round(v, 4), margin=round(d, 4))
+    return out
 
 
 def _otsu(v: np.ndarray, w: np.ndarray) -> np.ndarray:
@@ -277,8 +318,48 @@ EDGE_R2, EDGE_HEIGHT = 0.8, 0.5
 EDGE_ODD = 0.5                  # filament segments: a straight line is an edge only when its profile is mostly odd
 
 
+# The evidence rule (auto_rule "evidence"): a class's score is
+# the sum of robust z-scores (median and MAD over the eligible classes) of what Class2D and the particle positions
+# measured - the class's signal (Class2D's signal_nats), 1 / resolution and contrast, minus the share of its
+# particles with another pick within NEAR_PICK x the diameter and its edge fit R^2 - and a class is proposed when its
+# score is at least EVIDENCE_FLOOR. Each term is shown with the class. Against the deposited particles of the
+# 7 particle entries of the EMPIAR panel (class good = its deposited match rate at least half the 90th percentile's)
+# the ranking by this score has AUC .95 against .92 for the split's score; the floor 1 is inside the plateau 0 - 1
+# of the two sets it was tuned on and was fixed before the held-out set was scored.
+EVIDENCE_FLOOR = 1.0
+EVIDENCE_MIN_SEP = 2.0          # the classes under the floor must stand apart (separation(): the split's measure) from the ones
+                                # over it; otherwise no junk group exists and every eligible class is proposed. On the 7 panel
+                                # entries the separations were 2.5 - 8.7 (any guard 0 - 2 is the same there)
+EVIDENCE_MIN_CLASSES = 3        # fewer proposed: the best-scored eligible classes up to this many (as the Live rule relaxes)
+EVIDENCE_TERMS = ("signal", "resolution", "contrast", "neighbours", "edge")
+
+
+def evidence_terms(res: np.ndarray, contrast: np.ndarray, signal, near, edge_r2: np.ndarray, ok: np.ndarray) -> dict:
+    """{term: z per class (0 where not measured)} of the evidence score: signal, resolution, contrast count for a class,
+    neighbours (picks within NEAR_PICK x the diameter) and edge against it. `signal` and `near` may be None
+    (not measured: the term is left out)."""
+    K = len(res)
+    zero = np.zeros(K)
+
+    def z(a, floor_abs):
+        """Robust z with a floor on the scale (a share of the median, at least floor_abs) and clipped to +-5, so one
+        class off a flat column (neighbour share 0 for all but one) cannot outweigh the other terms."""
+        a = np.asarray(a, float)
+        good = ok & np.isfinite(a)
+        if good.sum() < 2:
+            return zero
+        floor = max(0.05 * abs(float(np.median(a[good]))), floor_abs)
+        return np.where(np.isfinite(a), np.clip(_robust_z(np.nan_to_num(a), good, floor), -5, 5), 0.0)
+    ires = np.where(np.isfinite(res) & (res > 0), 1.0 / np.where(res > 0, res, 1.0), 0.0)
+    out = {"resolution": z(ires, 1e-6), "contrast": z(contrast, 0.05)}
+    out["signal"] = zero if signal is None else z(signal, 1.0)           # (a class without it: 0)
+    out["neighbours"] = zero if near is None else -z(near, 0.05)
+    out["edge"] = -z(edge_r2, 0.05)
+    return {t: out[t] for t in EVIDENCE_TERMS}
+
+
 def class_scores(images: np.ndarray, apix: float, diameter_a: float, particles, res_a, filament: bool = False,
-                 min_particles: int = 20, min_frac: float = 0.002) -> dict:
+                 min_particles: int = 20, min_frac: float = 0.002, rule: str = "split", signal=None, near=None) -> dict:
     """Per class: score (z of 1 / resolution + z of contrast), eligible (big enough to judge), keep (Otsu, no straight
     edge or line), edge (line R^2, amplitude) and the reason a class is left out. filament: the classes are filament
     segments (centred on their axis, a band across the whole disc): a straight line counts as an edge only when its
@@ -303,10 +384,15 @@ def class_scores(images: np.ndarray, apix: float, diameter_a: float, particles, 
     review = (n > 0) & ~ok if rare else np.zeros(K, bool)
     score = np.full(K, -np.inf)
     keep = np.zeros(K, bool)
-    sep, split = 0.0, False
+    sep, split, margins = 0.0, False, {}
     if ok.sum() >= 2:
         score = _robust_z(ires, ok, RES_MAD_FLOOR * np.median(ires[ok])) + _robust_z(contrast, ok)
         keep[ok], sep, split = split_classes(score[ok], res[ok], contrast[ok], n[ok])
+        okk = np.flatnonzero(ok)
+        margins = split_margins(score[ok], res[ok], contrast[ok], n[ok])
+        for key in ("above", "below"):                      # (class numbers, 1-based, of the whole table)
+            if key in margins:
+                margins[key] = int(okk[margins[key]]) + 1
     elif ok.sum() == 1:
         keep = ok.copy()
     r2, height, odd = edge_step(images, apix, diameter_a, odd=True)
@@ -315,12 +401,32 @@ def class_scores(images: np.ndarray, apix: float, diameter_a: float, particles, 
         edge &= odd >= EDGE_ODD
     conc = dot_concentration(images, apix, diameter_a)
     dot = conc >= DOT_CONC
+    terms, how = None, ""
+    if rule == "evidence" and ok.sum() >= 2 and not filament:
+        terms = evidence_terms(res, contrast, signal, near, r2, ok)
+        score = np.where(ok, sum(terms.values()), -np.inf)
+        keep = ok & (score >= EVIDENCE_FLOOR)
+        guard = separation(res[ok], contrast[ok], n[ok], keep[ok])
+        how = "floor"                       # (which of the three ways chose the classes: auto_classes' rule says it)
+        if guard < EVIDENCE_MIN_SEP:
+            keep, how = ok.copy(), "all"
+        if keep.sum() < min(EVIDENCE_MIN_CLASSES, ok.sum()):
+            how = "best"
+            keep = np.zeros(K, bool)
+            cand = np.where(ok & ~edge & ~dot, score, -np.inf)
+            keep[np.argsort(-cand)[:min(EVIDENCE_MIN_CLASSES, int(np.isfinite(cand).sum()))]] = True
+        sep, split = guard, False
     reason = ["" if keep[k] and not edge[k] and not dot[k] else "insufficient support: review" if review[k]
               else ("empty" if rare else "few particles") if not ok[k] else "edge" if edge[k]
               else "dot" if dot[k] else "below the split" for k in range(K)]
     keep &= ~edge & ~dot
-    return dict(score=score, eligible=ok, review=review, keep=keep, contrast=contrast, edge_r2=r2, edge_height=height, edge_odd=odd,
-                dot=conc, reason=reason, separation=round(sep, 2), split=split)
+    if terms is not None:                   # the evidence rule: the weakest term says why a class is left out
+        for k in range(K):
+            if not keep[k] and ok[k] and not edge[k] and not dot[k]:
+                w = min(terms, key=lambda t: terms[t][k])
+                reason[k] = f"evidence {score[k]:.1f} below {EVIDENCE_FLOOR:g}: weakest {w} ({terms[w][k]:+.1f})"
+    return dict(terms=terms, evidence=how, score=score, eligible=ok, review=review, keep=keep, contrast=contrast, edge_r2=r2, edge_height=height, edge_odd=odd,
+                dot=conc, reason=reason, separation=round(sep, 2), split=split, margins=margins)
 
 
 # Particles at one micrograph position in most micrographs are a detector artefact (a gain defect line or spot the
@@ -429,21 +535,70 @@ def _measured_positions(project: Project, job):
     return np.asarray(e["uid"], np.int64)[keep], np.stack([x[keep], y[keep]], 1)
 
 
-def detector_classes(project: Project, class_job, every: bool = False) -> dict:
+NEAR_PICK = 0.6                 # a pick is "near" another when closer than this x the particle diameter
+
+
+def neighbour_overlap(project: Project, c, diameter_a: float, n_classes: int, kept: dict | None = None):
+    """Per class (0-based array): the share of its particles with another particle of the job within NEAR_PICK x the
+    diameter on the same micrograph (overlapping picks: an aggregate, a carbon edge or a doubled pick; NaN for a class
+    without a particle at a measured position); None when the particles have no measured positions. kept: a
+    continuous Class2D's kept round (live_round) whose labels are judged, not the job's table (as detector_classes)."""
+    from scipy.spatial import cKDTree
+    from .classavg import _lookup
+    pos = _measured_positions(project, c)
+    if pos is None or diameter_a <= 0:
+        return None
+    if kept is not None and kept.get("movie") is not None:
+        z = dict(uid=kept["uid"], cls=kept["cls"], movie=kept["movie"])
+    else:
+        t = project.table(c, "particles")
+        if "cls" not in t.columns:
+            return None
+        z = t.read(["uid", "cls"])
+    uid0, xy0 = pos
+    row = _lookup(uid0, np.asarray(z["uid"], np.int64))
+    ok = row >= 0
+    cls, mv, xy = np.asarray(z["cls"])[ok], np.asarray(z["movie"])[ok], xy0[row[ok]]
+    close = np.zeros(len(cls), bool)
+    order = np.argsort(mv, kind="stable")           # the particles of each micrograph, grouped once (a mask per
+    for s in np.split(order, np.flatnonzero(np.diff(mv[order])) + 1):   # micrograph: 12.7 s for 3 M on 10,000, 1.7 s so)
+        if len(s) > 1:
+            close[s] = cKDTree(xy[s]).query(xy[s], k=2)[0][:, 1] < NEAR_PICK * diameter_a
+    out = np.full(n_classes, np.nan)                # (NaN: a class none of whose particles has a measured position)
+    for k in range(n_classes):
+        m = cls == k
+        if m.any():
+            out[k] = close[m].mean()
+    return out
+
+
+def detector_classes(project: Project, class_job, every: bool = False, round: int | None = None,
+                     kept: dict | None = None) -> dict:
     """{class number (1-based): fixed_position result} of a 2D classification's classes whose particles sit at one
     micrograph position across micrographs (only the flagged ones; every=True: every judged class). {} when its
     particles have no positions (an imported stack). Band half width FIXED_HALF x the particle diameter (the job's
-    mask, else its diameter_a). Only positions on a micrograph are judged (_measured_positions)."""
+    mask, else its diameter_a). Only positions on a micrograph are judged (_measured_positions). round: a continuous
+    Class2D's kept round (jobs_class2d.live_round) whose labels are judged, not its table; refused when it is no longer
+    kept. kept: that round already read (live_round) - judged as read, whatever happened to its file since."""
     from .classavg import _lookup
     c = project.job(class_job)
+    snap = kept
+    if snap is None and round is not None:
+        from .jobs_class2d import live_round
+        snap = live_round(c, int(round))
+        if snap is None:                             # (not the job's table: the next round may be writing it)
+            raise ValueError(f"{c.name} round {int(round)} is no longer kept")
     pos = _measured_positions(project, c)
     if pos is None:
         return {}
     uid0, xy0 = pos
-    t = project.table(c, "particles")
-    if "cls" not in t.columns:
-        return {}
-    z = t.read(["uid", "cls"])
+    if snap is not None and snap["movie"] is not None:
+        z = dict(uid=snap["uid"], cls=snap["cls"], movie=snap["movie"])
+    else:
+        t = project.table(c, "particles")
+        if "cls" not in t.columns:
+            return {}
+        z = t.read(["uid", "cls"])
     row = _lookup(uid0, np.asarray(z["uid"], np.int64))
     ok = row >= 0
     cls, mv, xy = np.asarray(z["cls"])[ok], np.asarray(z["movie"])[ok], xy0[row[ok]]
@@ -465,8 +620,14 @@ def detector_classes(project: Project, class_job, every: bool = False) -> dict:
 # panel today keep 26 - 84 % (10444 .26, 10216 .41, 10671 .46, 10028 .60, 10097 .65, 10345 .66, 10025 .84): no warning
 # there. A warning only - the selection stands, nothing is switched.
 SMALL_SELECTION_SHARE = 0.10
-PICKER_TYPES = ("Pick", "DeepPick", "TemplateMatch", "ManualPick", "ReviewPicks", "ImportPicks", "FilamentNet",
-                "FilamentPick")
+LARGE_SELECTION_SHARE = 0.90    # a Live selection keeping this share of the classified particles or more notes that most
+                                # picks may not be the particle. Live panel sessions (records/benchmarks/live-false-
+                                # resolution.md, last selection of each session with a map-model score): 18 sessions at
+                                # >= 0.90 (two small particles, 50 / 60 A, and one 130 A), all wrong maps; the 8 right
+                                # sessions kept 0.18 - 0.87. On the 50 A particle unattended re-picks (templates from
+                                # the session's 2D classes, DeepPick) stayed wrong; templates from hand picks gave a
+                                # right map (46 % kept)
+PICKER_TYPES = PICK2D_JOB_TYPES
 
 
 def picker_name(job, project: Project | None = None) -> str:
@@ -524,6 +685,17 @@ def small_selection_message(kept: int, total: int, picker: str = "", rule: str =
             f"set - try {other_picker(picker)} on the same micrographs and compare its 2D classes (nothing was changed)")
 
 
+def large_selection_message(kept: int, total: int, rule: str = "") -> str:
+    """'' or the note for a selection keeping >= LARGE_SELECTION_SHARE of the classified particles; rule as in
+    small_selection_message."""
+    if total <= 0 or kept / total < LARGE_SELECTION_SHARE:
+        return ""
+    who = f"the selection by the {rule}" if rule else "the automatic selection"
+    return (f"{who} keeps {100 * kept / total:.1f} % of all {total:,} classified particles: nearly every class "
+            "was kept, so most picks may not be the particle - pick again with templates from particles picked by "
+            "hand (ManualPick) and compare the 2D classes before trusting a map (nothing was changed)")
+
+
 def small_selection_warning(project: Project, class_job, kept: int, total: int, rule: str = "") -> str:
     """small_selection_message with the picker the classification's particles descend from."""
     c = project.job(class_job)
@@ -543,26 +715,85 @@ def add_warning(project: Project, job, warning: str):
         project.write_summary(project.job(j.id), sm)
 
 
-def auto_classes(project: Project, class_job) -> dict:
-    """The good classes of a finished Class2D job: {classes: 1-based numbers, particles kept, of, rule}."""
+def auto_classes_3d(project: Project, class_job, res_margin_a: float = 1.0, min_share: float = 0.05) -> dict:
+    """The classes of a finished 3D classification kept by a rule on its class table: at most res_margin_a worse than
+    the best class (corrected masked FSC 0.143, as the table reports it) and holding at least min_share of the
+    particles. {classes: 1-based numbers, particles kept, of, rule}; at least the best class (by resolution, then
+    size) is kept when any class has a resolution."""
+    from .project import class_table
+    c = project.job(class_job)
+    rows = class_table(project.summary_of(c))
+    if not rows:
+        raise ValueError(f"{c.name} reports no per-class resolution: choose its classes yourself")
+    res = lambda r: r.get("resolution_solvent_mask_a") or r.get("resolution_a")
+    tot = sum(int(r.get("particles") or 0) for r in rows) or 1
+    known = [r for r in rows if res(r)]
+    if not known:
+        raise ValueError(f"no class of {c.name} has a resolution: choose its classes yourself")
+    best = min(float(res(r)) for r in known)
+    keep = [int(r["cls"]) for r in known if float(res(r)) <= best + res_margin_a
+            and int(r.get("particles") or 0) / tot >= min_share]
+    if not keep:
+        top = min(known, key=lambda r: (float(res(r)), -int(r.get("particles") or 0)))
+        keep = [int(top["cls"])]
+    kept = sum(int(r.get("particles") or 0) for r in rows if int(r["cls"]) in keep)
+    return dict(classes=sorted(keep), particles=kept, of=tot,
+                rule=f"within {res_margin_a:g} Å of the best class ({best:.2f} Å), at least {min_share * 100:g} %")
+
+
+AUTO_RULES = ("split", "evidence")
+
+
+def auto_classes(project: Project, class_job, round: int | None = None, kept: dict | None = None,
+                 rule: str = "split") -> dict:
+    """The good classes of a finished Class2D job: {classes: 1-based numbers, particles kept, of, rule}. round: a
+    continuous Class2D's kept round (jobs_class2d.live_classes): its class images, table and labels - the job's own
+    files are a round apart while the next round is written. kept: that round already read (live_round, with its
+    class images) - judged as read, whatever happened to its file since.
+    rule "split" (the default): resolution + contrast, Otsu split; "evidence": the evidence score (EVIDENCE_FLOOR),
+    with every term of each class in `terms` ({class number: {term: z}}) and the measured facts in `facts`."""
+    if rule not in AUTO_RULES:
+        raise ValueError(f"rule {rule!r}: {' or '.join(AUTO_RULES)}")
     c = project.job(class_job)
     if c.type != "Class2D":
         raise ValueError(f"automatic selection works on 2D classes; {c.name} is a {c.type} job: choose its classes")
-    p = c.find("classes.mrcs")
-    if p is None:
-        raise ValueError(f"{c.name} has no class images")
-    imgs, apix = read_mrc(p)
     summ = project.summary_of(c)
-    tab = {int(r["cls"]): r for r in (summ.get("table") or class_table(summ))}
+    snap = kept
+    if snap is None and round is not None:
+        from .jobs_class2d import live_classes
+        snap = live_classes(c, int(round))
+        if snap is None:
+            raise ValueError(f"{c.name} round {int(round)} is no longer kept with its class images: look at the "
+                             "gallery again")
+    if snap is not None:
+        if snap["images"] is None:
+            raise ValueError(f"{c.name} round {snap['round']} is kept without its class images")
+        imgs, apix = snap["images"], snap["apix"]
+        tab = {int(r["cls"]): r for r in snap["table"]}
+    else:
+        p = c.find("classes.mrcs")
+        if p is None:
+            raise ValueError(f"{c.name} has no class images")
+        imgs, apix = read_mrc(p)
+        tab = {int(r["cls"]): r for r in (summ.get("table") or class_table(summ))}
     K = len(imgs)
     pops = np.array([float((tab.get(k + 1) or {}).get("particles") or 0) for k in range(K)])
     res = [(tab.get(k + 1) or {}).get("res_a") for k in range(K)]
     d = float(summ.get("mask_a") or c.params.get("diameter_a") or 0) or 0.8 * imgs.shape[-1] * apix   # the mask used
     from .filament import FILAMENT_JOBS, is_filament_job
+    signal = near = None
+    if rule == "evidence":
+        signal = [(tab.get(k + 1) or {}).get("signal_nats") for k in range(K)]
+        signal = None if all(v is None for v in signal) else [np.nan if v is None else float(v) for v in signal]
+        try:
+            near = neighbour_overlap(project, c, d, K, kept=snap)
+        except (OSError, ValueError, KeyError) as e:       # (a check never stops the choice)
+            print(f"[autoselect] neighbour check skipped ({e!r})")
     sc = class_scores(imgs, apix, d, pops, res, filament=is_filament_job(project.ancestor(c, FILAMENT_JOBS)),
-                      min_frac=0.0 if c.params.get("preserve_rare") else 0.002)      # (rare profile: 20 particles)
+                      min_frac=0.0 if c.params.get("preserve_rare") else 0.002,      # (rare profile: 20 particles)
+                      rule=rule, signal=signal, near=near)
     try:
-        det = detector_classes(project, c)
+        det = detector_classes(project, c, kept=snap)
     except (OSError, ValueError, KeyError) as e:     # (a check never stops the choice)
         print(f"[autoselect] detector position check skipped ({e!r})")
         det = {}
@@ -574,15 +805,33 @@ def auto_classes(project: Project, class_job) -> dict:
     if not classes:
         raise ValueError(f"no class of {c.name} stands out: choose the classes yourself")
     warn = [f"class {k}: {r['message']} - left out" for k, r in sorted(det.items())]
+    if rule == "evidence" and sc.get("terms") is None:
+        warn.append("the evidence rule needs two or more classes with enough particles and is not used on filament "
+                    "classes: the split rule was applied")
     review_classes = [int(k) + 1 for k in np.nonzero(sc["review"])[0]]
     if review_classes:
         warn.append("classes with insufficient support need review: " + ", ".join(map(str, review_classes)))
     if (summ.get("noise_null") or {}).get("all_near"):         # jobs.class_noise_null: every class at the noise null
         from .jobs import NOISE_NULL_WARNING
         warn.append(f"{c.name}: {NOISE_NULL_WARNING}")
-    return dict(classes=classes, review_classes=review_classes, particles=int(pops[sc["keep"]].sum()), of=int(pops.sum()), warnings=warn,
-                rule=("resolution + contrast, Otsu split widened to classes nearer the kept group" if sc["split"] else
+    extra = {}
+    if sc.get("terms") is not None:
+        def num(v, nd):                     # (a fact not measured for a class - no signal, a flat image: None, never NaN)
+            return builtins.round(float(v), nd) if v is not None and np.isfinite(v) else None
+        extra = dict(terms={str(k + 1): {t: builtins.round(float(v[k]), 2) for t, v in sc["terms"].items()} for k in range(K) if sc["eligible"][k]},
+                     facts={str(k + 1): dict(res_a=num(res[k], 4), signal_nats=None if signal is None else num(signal[k], 1),
+                                             near_pick_share=None if near is None else num(near[k], 3),
+                                             edge_r2=num(sc["edge_r2"][k], 2), contrast=num(sc["contrast"][k], 2))
+                            for k in range(K)})
+    decision = dict(sc.get("margins") or {}) if sc.get("terms") is None else {}
+    return dict(**extra, decision=decision, classes=classes, review_classes=review_classes, particles=int(pops[sc["keep"]].sum()), of=int(pops.sum()), warnings=warn,
+                rule=((f"evidence score (Class2D signal, resolution, contrast; neighbouring picks and edges against) at least {EVIDENCE_FLOOR:g}"
+                       if sc["evidence"] == "floor" else
+                       "evidence score: the classes under the floor do not stand apart from the rest, all classes kept"
+                       if sc["evidence"] == "all" else
+                       f"evidence score: fewer than {EVIDENCE_MIN_CLASSES} classes reach the floor {EVIDENCE_FLOOR:g}, the best-scored kept")
+                      if sc.get("terms") is not None else "resolution + contrast, Otsu split widened to classes nearer the kept group" if sc["split"] else
                       "resolution + contrast: one group (no junk group stands apart), all classes kept") +
                      "; straight edges, lines, dots and classes at one detector position out", separation=sc["separation"], scores=[
-                    None if not np.isfinite(v) else round(float(v), 2) for v in sc["score"]],
+                    None if not np.isfinite(v) else builtins.round(float(v), 2) for v in sc["score"]],
                 reasons={str(k + 1): r for k, r in enumerate(sc["reason"]) if r})

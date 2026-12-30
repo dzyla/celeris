@@ -358,10 +358,11 @@ def _fit_everything(sim, label):
 
 def test_fit_everything_preset(planted):
     """The built-in CtfRefine preset 'Fit every measured term' (was 'Fit everything') runs as one job: the planted
-    micrograph astigmatism is found and applied; the B-factor fit and the per-particle astigmatism are not in it."""
+    micrograph astigmatism and B-factor are found and applied (the B-factor fit is a default); the
+    per-particle astigmatism and the phase shift are not in it."""
     sm, t, fam = _fit_everything(planted, "agent_fit_everything")
     e_ast, e_in = _astig_error(planted, t)
-    assert fam["astigmatism"]["applied"] and "bfactor" not in fam and "phase_shift" not in fam
+    assert fam["astigmatism"]["applied"] and fam["bfactor"]["applied"] and "phase_shift" not in fam
     assert e_ast < 0.25 * e_in, (e_ast, e_in)
 
 

@@ -1,0 +1,40 @@
+{
+  "record": "particle-format-inhouse-c3-044",
+  "what": "Widened quantisation steps and the rounding's added noise of the 8-bit particle codec on the laboratory C3 set (138,852 polished particles, 464 px): the codec's int8 stacks (particlestore.write_stack) read back, every k-th of the 10,715 stacks (300 for the widened count, 12 for the added noise, 40 for the weakest shell)",
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "code_note": "the codec module (celeris / particlestore.py) is identical at ecf3711c9 and the release code b3a7e33d5",
+  "script": "pf_prep.py encode + codecstats of the gate50 workstation lane R50_PFORMAT (<paper campaign / bundles / zl / R50_PFORMAT, commit d36755a45)",
+  "date": "2026-12-24",
+  "inhouse_c3": {
+    "files_total": 10715,
+    "widened": {
+      "files": 300,
+      "particles": 4012,
+      "widened": 2307,
+      "share": 0.57502,
+      "median_ratio_widened": 1.051,
+      "p99_ratio_widened": 1.254,
+      "rule": "widened = stored int8 step > (weakest codec shell's mean power)^0.5 / 16 x 1.0001"
+    },
+    "added_noise": {
+      "files": 12,
+      "particles": 139,
+      "widened_share": 0.3885,
+      "step_over_s16_median": 1.0,
+      "step_over_s16_p99": 1.182,
+      "added_over_weakest_median": 0.000326,
+      "added_over_weakest_p99": 0.000455,
+      "worst_shell_added_over_power": 0.000328,
+      "rule": "added = step^2 / 12 per pixel; weakest = the weakest codec shell's mean power; worst shell = max over shells of the particles' mean added / shell power"
+    },
+    "weakest_over_mean": {
+      "files": 40,
+      "particles": 499,
+      "median": 0.374,
+      "p10_p90": [
+        0.356,
+        0.398
+      ]
+    }
+  }
+}

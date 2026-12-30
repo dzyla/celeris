@@ -18,7 +18,8 @@ with the axis vertical) whose defocus spread is at most `strip_spread_a`, so the
 (the image centre). The defocus plane of each tilt (patch_defocus, 3 x 3 regions) measures the defocus gradient
 perpendicular to the axis; its regression on tan(theta) is a check of the geometry (`slope_vs_tan`: about +-1;
 RELION's defocus = central defocus + hand x depth makes it positive for hand -1: `hand_from_ctf`). On the RELION 5
-tutorial's TS_01 (hand -1): +0.60 +- 0.06 - the right sign, the size diluted by the 3 x 3 regions' noisy fits.
+tutorial's TS_01 (hand -1): +0.884 +- 0.064 at bin 2 (records/benchmarks/untraced-rel-044.md) - the right sign,
+the size diluted by the 3 x 3 regions' noisy fits.
 
 The tilt axis is decided for the whole set (tomo_axis, `_AxisSet`): each finished series' evidence (axis line from its
 tilts kept at 24 A, direction from its defocus planes) is added; once the set's turn / mirror of the .mdoc's axis is
@@ -31,6 +32,8 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
+import threading
 import time
 from dataclasses import dataclass, replace
 from typing import ClassVar
@@ -69,8 +72,10 @@ class TomoMotionCtfSettings:
                                         # of it, above df_max_a too (0: the whole range); a tilt whose fit there is
                                         # untrusted is fitted again over the whole range (fit_tilt)
     df_consistency_a: float = 5000.0    # tilts whose defocus is further than this from the series' median (tilts
-                                        # within 30 deg) are fitted again within +- this of the median: a tilt image
-                                        # has little dose, and a wrong ring alias can fit as well (0: no second pass)
+                                        # within 30 deg), or whose fit measured none, are fitted again within +- this
+                                        # of the median: a tilt image has little dose, and a wrong ring alias can fit
+                                        # as well; one still without a defocus gets the median when most tilts
+                                        # have one (0: no second pass)
     strip_spread_a: float = 1200.0      # defocus spread allowed across the CTF strip (Å): its width is
                                         # strip_spread / tan(tilt), at least one 512-pixel tile
     ctf_method: str = "strip"           # strip: each tilt on its own, on a strip along the tilt axis; series: the
@@ -140,6 +145,23 @@ def tomo_motion_job(project: Project, tilts, s: TomoMotionCtfSettings, label: st
     j = project.job(tilts)
     if s.ctf not in ("fit", "keep", "none"):
         raise ValueError("ctf: fit, keep or none")
+    if s.ctf == "fit":                               # (a range from 0 or reversed: refused here, not in every fit;
+        pp.check_ctf_search((s.df_min_a, s.df_max_a), s.res_lo_a, s.res_hi_a,      # ctf keep: by ctf_pixel_check
+                            names=("df_min_a", "df_max_a", "res_lo_a"))           # when a tilt has to be fitted)
+    try:
+        src = TiltSeriesSet.load(project, j)
+    except Exception:                                # noqa: BLE001 - an input without a set yet (Live): the run checks
+        src = None
+    if src is not None:
+        # refused only when both the listed movies and those found from here refuse (a movie missing here is read as
+        # its imported image, at its own pixel; a cluster node may find movies this machine does not): the run's
+        # check, on the movies it reads, decides the rest
+        refusal = ctf_pixel_check(src, s, j.type == "TomoMotionCtf")[0]
+        if refusal and s.use_movies and j.type != "TomoMotionCtf":
+            refusal = ctf_pixel_check(src, s, False, lambda i: [bool(m) and os.path.isfile(m)
+                                                                for m in src.tilt_files(project, i, "movie")])[0]
+        if refusal:
+            raise ValueError(refusal)
     if j.type == "TomoMotionCtf":                   # CTF only, on that job's tilt images
         return project.new_job("TomoMotionCtf", dict(params_of(s), tilts=j.id, gain_orient_model=pp.GAIN_ORIENT_MODEL,
                                                            gain_defect_model=pp.GAIN_DEFECT_MODEL,
@@ -151,7 +173,10 @@ def tomo_motion_job(project: Project, tilts, s: TomoMotionCtfSettings, label: st
                            label or ("movies" if s.use_movies else "mics") + (f"_bin{s.bin:g}" if s.bin != 1 else ""))
 
 
-def strip(mic: torch.Tensor, apix: float, axis_deg: float, width_a: float, tile: int = 512) -> torch.Tensor:
+STRIP_MIN_PX = 512                       # strip: its least width (pixels)
+
+
+def strip(mic: torch.Tensor, apix: float, axis_deg: float, width_a: float, tile: int = STRIP_MIN_PX) -> torch.Tensor:
     """The micrograph resampled into a strip along the tilt axis (axis vertical): (L, w) pixels, w = width_a / apix
     (at least `tile`), L the axis chord inside the image less a margin."""
     ny, nx = mic.shape
@@ -162,6 +187,11 @@ def strip(mic: torch.Tensor, apix: float, axis_deg: float, width_a: float, tile:
     half = min(0.5 * nx / max(abs(ea[0]), 1e-6), 0.5 * ny / max(abs(ea[1]), 1e-6))
     half -= 0.5 * w * (abs(ep[0]) * abs(ea[1]) + abs(ep[1]) * abs(ea[0])) + 2
     L = int(max(tile, 2 * half))
+    if min(nx, ny) < tile:                           # an image smaller than the tile: the strip is the image's own
+        w = min(w, min(nx, ny))                      # extent, never padded up to the tile by reflections (a 128-pixel
+        half = min(0.5 * nx / max(abs(ea[0]), 1e-6), 0.5 * ny / max(abs(ea[1]), 1e-6))   # image at 60 deg was fitted
+        half -= 0.5 * w * (abs(ep[0]) * abs(ea[1]) + abs(ep[1]) * abs(ea[0])) + 2        # on 512 pixels of repeats)
+        L = int(max(2, min(tile, 2 * half)))
     r = torch.arange(L, device=mic.device, dtype=torch.float32) - L // 2
     c = torch.arange(w, device=mic.device, dtype=torch.float32) - w // 2
     R, C = torch.meshgrid(r, c, indexing="ij")
@@ -172,6 +202,36 @@ def strip(mic: torch.Tensor, apix: float, axis_deg: float, width_a: float, tile:
                                            padding_mode="reflection")[0, 0]
 
 
+CTF_TILE_MIN = 64        # the smallest power-spectrum tile a tilt's CTF is fitted on: below it the search band holds too
+                         # few Fourier pixels for the background / envelope model (8 x 8 px at 1 Å: 3 pixels in 50 - 6 Å)
+
+
+def ctf_tile(shape, tile: int = 512, tilt_deg=None, minimum: int = CTF_TILE_MIN) -> int:
+    """The power-spectrum tile of a tilt image's CTF fit: `tile`, or the largest even size the image holds (a
+    4092-pixel detector binned 8 is 511 pixels: the 512 tile raised in every whole-image fit and failed the job).
+    An image with a side under `minimum` is refused (ValueError naming its size and tilt angle): CTF_TILE_MIN for the
+    series fit (tomo_ctf), preprocess.CTF_TILE_MIN for the strip / whole-image fit (tilt_ctf: preprocess.estimate_ctf,
+    which refuses a smaller tile - its measured minimum)."""
+    side = min(int(shape[0]), int(shape[1]))
+    t = min(int(tile), (side // 2) * 2)
+    if t < int(minimum):
+        which = "" if tilt_deg is None else f" (tilt {float(tilt_deg):+g} deg)"
+        raise ValueError(f"tilt image of {int(shape[1])} x {int(shape[0])} pixels{which}: too small for a CTF fit "
+                         f"(a side of at least {int(minimum)} pixels): set ctf none, or bin the tilt images less")
+    return t
+
+
+def fit_image(mic: torch.Tensor, apix: float, tilt_deg: float, axis_deg: float, s) -> tuple[torch.Tensor, bool]:
+    """(the image a tilt's CTF is fitted on, whether it is the strip along the tilt axis): tilt_ctf's choice."""
+    on_strip = strip_fitted(tilt_deg, min(mic.shape) * apix, s.strip_spread_a)
+    whole = ctf_tile(mic.shape, tilt_deg=tilt_deg, minimum=pp.CTF_TILE_MIN)
+    img = strip(mic, apix, axis_deg, s.strip_spread_a / abs(math.tan(math.radians(tilt_deg)))) if on_strip else mic
+    if on_strip and (min(img.shape) // 2) * 2 < max(pp.CTF_TILE_MIN, whole // 2):
+        on_strip, img = False, mic                   # (a small image: its strip holds under half the whole image's
+        #                                              tile - the whole image is fitted, its angle the image's)
+    return img, on_strip
+
+
 def tilt_ctf(mic: torch.Tensor, apix: float, optics: Optics, tilt_deg: float, axis_deg: float,
              s: TomoMotionCtfSettings, df_range=None) -> pp.CTFFit:
     """Defocus at the tilt axis of a tilted image (estimate_ctf on a strip along the axis). The astigmatism angle is
@@ -180,13 +240,378 @@ def tilt_ctf(mic: torch.Tensor, apix: float, optics: Optics, tilt_deg: float, ax
     the tube set the strip-fitted tilts' angles sat ~85 deg from the reference's per-series ones (2.7 deg median once
     the axis is added), the whole-image ones at 1 deg (tomo_io.CTF_ANGLE_MODEL; older jobs' angles are turned when
     read: tomo_io.image_frame_angles). Which tilts go on a strip: tomo_io.strip_fitted."""
-    on_strip = strip_fitted(tilt_deg, min(mic.shape) * apix, s.strip_spread_a)
-    img = strip(mic, apix, axis_deg, s.strip_spread_a / abs(math.tan(math.radians(tilt_deg)))) if on_strip else mic
+    img, on_strip = fit_image(mic, apix, tilt_deg, axis_deg, s)
     fit = pp.estimate_ctf(img, apix, optics, res_lo=s.res_lo_a, res_hi=s.res_hi_a,
-                          df_range=df_range or (s.df_min_a, s.df_max_a))
+                          df_range=df_range or (s.df_min_a, s.df_max_a), tile=ctf_tile(img.shape, tilt_deg=tilt_deg, minimum=pp.CTF_TILE_MIN))
     if on_strip:
         fit = replace(fit, angle=float((fit.angle + axis_deg) % 180.0))
     return fit
+
+
+# a tilt whose fit measured no defocus (fit_tilt, _series_ctf): these columns are NaN, ctf_failed > 0 - FAILED_FIT:
+# its image does not show the CTF zero its fitted defocus puts inside the band (or the fit gave none); FAILED_PIXEL:
+# the fitted defocus puts no CTF zero inside the band, or the band is empty (the pixel too coarse for it)
+FAILED_NAN = ("defocus_u", "defocus_v", "defocus_angle", "ctf_fit_res_a", "ctf_score", "slope_perp", "slope_perp_se",
+              "slope_x", "slope_y")
+FAILED_FIT, FAILED_PIXEL = 1.0, 2.0
+
+
+def failed_kind(why: str) -> float:
+    """ctf_failed of a no_defocus reason (FAILED_FIT / FAILED_PIXEL)."""
+    return FAILED_FIT if why.startswith(("the tilt image's spectrum", "the fit gave no defocus")) else FAILED_PIXEL
+
+
+def fit_band(s, apix: float, tilt_deg: float = 0.0, series: bool = False) -> tuple[float, float]:
+    """(low-resolution end, high-resolution end) in A of the band a tilt's CTF fit reads: the strip fit's
+    (preprocess.estimate_ctf: res_hi_a, or Nyquist) or the series fit's (tomo_ctf.fit_series: 2.1 pixels at least,
+    res_hi_a / sqrt(cos tilt) at a tilt)."""
+    if not series:
+        return float(s.res_lo_a), max(float(s.res_hi_a), 2 * float(apix))
+    rh = max(float(s.res_hi_a), 2.1 * float(apix))
+    t = float(tilt_deg) if math.isfinite(float(tilt_deg)) else 0.0      # (a tilt angle missing: as untilted)
+    return float(s.res_lo_a), max(rh / math.sqrt(max(math.cos(math.radians(t)), 0.25)), 2.1 * float(apix))
+
+
+def _pixel_limits(s, apix: float, tilt_deg: float, series: bool) -> bool:
+    """Whether the pixel sets the high-resolution end of the band a tilt's fit reads (fit_band): the series fit's 2.1
+    pixels (widened with the tilt) above res_hi_a. Then a finer binning moves it, extending res_hi_a does not."""
+    return fit_band(s, apix, tilt_deg, series)[1] > fit_band(s, 1e-9, tilt_deg, series)[1] * 1.001
+
+
+def band_reason(why: str, s, apix: float, tilt_deg: float, series: bool) -> str:
+    """preprocess.ctf_unmeasurable's reason, said of the pixel when the pixel sets the band's end (_pixel_limits): an
+    empty band or no zero before its cutoff then come from the series fit's 2.1-pixel limit, which no setting of the
+    band extends (at 34.4 A/px: 72 A and more; the reason named the band and advised changing it)."""
+    if not why or not series or not _pixel_limits(s, apix, tilt_deg, series):
+        return why
+    lo, end = fit_band(s, apix, tilt_deg, series)
+    at = f"at {float(apix):.2f} A/px the series fit reads only to {end:.1f} A (2.1 pixels" + \
+         (f", widened at {abs(float(tilt_deg)):g} deg tilt)" if abs(float(tilt_deg)) > 1e-6 else ")")
+    if "band is empty" in why:
+        return f"the pixel is too coarse for the fit band: {at}, not finer than its low-resolution end {lo:g} A"
+    head = "the fit band's high-resolution cutoff leaves no CTF zero to measure defocus:"
+    if why.startswith(head):
+        return f"the pixel is too coarse to measure defocus, {at}:" + why[len(head):]
+    return why
+
+
+def _reason_kind(why: str) -> str:
+    """A reason without its numbers and band_reason's tilt clause: the series fit's band end differs per tilt, so the
+    reasons of one cause differ in their numbers only."""
+    return re.sub(r"[0-9.]+", "#", re.sub(r", widened at [^)]*\)", ")", why))
+
+
+def local_spread(s, tilt_deg: float, extent_a: float | None = None, side_a: float | None = None,
+                 series: bool = False, apix: float | None = None) -> float:
+    """How far (A) the highest defocus inside the image a tilt's CTF is fitted on lies above its centre's: half the
+    defocus range across it - tan(tilt) x its extent across the tilt axis (extent_a), or on a strip (side_a: the
+    image's shorter side, tomo_io.strip_fitted) half tan(tilt) x the strip's width: strip_spread_a / tan(tilt), at
+    least STRIP_MIN_PX pixels of apix (at 17.2 A/px and 60 deg: 7600 A, not 600). Sizes not known (before the run):
+    the strip's limit with a 1.5 : 1 image, for the series fit an 8192-pixel image - the favourable bound, so that
+    nothing measurable is refused."""
+    if not math.isfinite(float(tilt_deg)):
+        return 0.0
+    t = abs(math.tan(math.radians(float(tilt_deg))))
+    if t < 1e-6:
+        return 0.0
+    if series:
+        return 0.5 * t * float(extent_a) if extent_a else float("nan")
+    least = 0.5 * t * STRIP_MIN_PX * float(apix) if apix else 0.0         # (strip: w = max(tile, width / apix))
+    if extent_a and side_a:
+        if strip_fitted(tilt_deg, side_a, s.strip_spread_a):
+            return min(max(0.5 * float(s.strip_spread_a), least), 0.5 * t * float(side_a))
+        return 0.5 * t * float(extent_a)
+    return max(0.75 * float(s.strip_spread_a), least)
+
+
+def _across(shape, apix: float, axis_deg: float) -> float:
+    """An image's extent (A) across the tilt axis."""
+    a = math.radians(float(axis_deg))
+    return (int(shape[1]) * abs(math.cos(a)) + int(shape[0]) * abs(math.sin(a))) * float(apix)
+
+
+SEEN_MIN = 0.4                           # zero_seen: the least correlation at which a fit's only CTF zero in the band
+                                         # counts as seen. Synthetic tilt images at 17.2 A/px (512 px, band 50 - 34.4 A,
+                                         # 4 noise seeds each): 6.2 / 7 / 8 um, fits with their zero in the band 0.55 -
+                                         # 0.84; pure noise and 3.4 um (no zero in the band; fits of 5.1 - 7.7 um)
+                                         # -0.29 - 0.19. Not measured on real tilt images with one zero in the band
+
+
+SEEN_ZEROS = 3                           # zero_seen of a fit with more zeros in the band reads its first SEEN_ZEROS
+                                         # zeros only (seen_band): the right wide-retry fits below read 0.33 - 0.75 over
+                                         # the whole band, 0.36 - 0.75 over the first 3 zeros (the wrong ones' highest
+                                         # below 0.5: 0.33 either way)
+SEEN_SHELLS = 16                         # seen_band shorter than this many spectrum shells (a fine pixel, a high
+                                         # defocus): the whole band instead (zero_seen needs >= 8; a choice)
+SEEN_MIN_WIDE = 0.3                      # zero_seen: the least correlation at which a fit kept from fit_tilt's wide
+                                         # retry counts as seen. 5 real tilt series (205 tilts, Fourier-binned to
+                                         # 1.35 / 5.4 / 8.1 / 10.8 A/px, default settings; reference: a particle-based
+                                         # per-tilt defocus refinement, CTFFIND's for the 1 tilt without one):
+                                         # 84 fits kept from the wide retry; the 11 within 1500 A of the reference
+                                         # (5.4 / 8.1 A/px, mostly tilts >= 45 deg) read 0.36 - 0.75, the 73 others
+                                         # (1.4 - 4.2x the reference: the true defocus outside the nominal window, at
+                                         # 8.1 / 10.8 A/px often with no zero in the band) -0.60 - 0.33, and 0.62 (1.6x
+                                         # at 1.35 A/px). At 0.3: 69 of the 73 marked, none of the 11. Not asked of the
+                                         # window's fit kept after an untrusted retry, nor of every fit with more than
+                                         # one zero: right fits at 1.35 A/px (1.5 um, tilts >= 36 deg) read 0.01 - 0.26
+
+
+def seen_band(defocus: float, optics: Optics, lo: float, end: float, n: int = SEEN_ZEROS) -> tuple[float, float]:
+    """(lo, e) A: the part of the band (lo, end) that holds the first n CTF zeros past lo at this defocus and half a
+    period more; the whole band when it holds no more. Thon rings fade towards high resolution (envelope, astigmatism,
+    a tilted image's defocus range) while |CTF| does not: over a band of many zeros the correlation zero_seen reads
+    falls for a right fit too. (The phase is taken to rise across the band, as it does in tilt-image fit bands; where
+    it never reaches the n-th zero, the whole band.)"""
+    k, chi = _band_phase(defocus, optics, lo, end)
+    i = np.nonzero(chi >= (math.floor(chi[0] / math.pi) + n + 0.5) * math.pi)[0]
+    return (float(lo), float(end)) if not len(i) else (float(lo), float(1.0 / k[i[0]]))
+
+
+def zero_in_band(defocus: float, optics: Optics, lo: float, end: float) -> float:
+    """The resolution (A) of the first CTF zero inside the band (lo, end) A at this defocus (the first zero overall
+    lies below the band at a high defocus); NaN when the band holds none."""
+    k, chi = _band_phase(defocus, optics, lo, end)
+    i = np.nonzero(chi >= (math.floor(chi[0] / math.pi) + 1) * math.pi)[0]
+    return float(1.0 / k[i[0]]) if len(i) else float("nan")
+
+
+def _band_phase(defocus: float, optics: Optics, lo: float, end: float):
+    """(|k| 1/A, the CTF phase there) on a fine grid over the band (lo, end) A, as zero_seen computes the phase."""
+    k = np.linspace(1.0 / lo, 1.0 / end, 4096)
+    lam, cs = optics.wavelength, optics.cs_mm * 1e7
+    w = math.atan(optics.q0 / math.sqrt(1 - optics.q0 ** 2))
+    return k, math.pi * lam * defocus * k ** 2 - 0.5 * math.pi * cs * lam ** 3 * k ** 4 + w
+
+
+def zero_seen(img: torch.Tensor, apix: float, optics: Optics, defocus: float, band: tuple) -> float:
+    """Whether an image's spectrum shows the CTF zero a defocus puts inside the band (res_lo, end) A: the correlation
+    of its rotationally averaged amplitude spectrum there with |CTF| at that defocus, each less its own parabola in
+    |k| (the smooth background and envelope). For a fit with one zero in the band, where the fit-resolution estimate
+    (ring windows of two periods) cannot answer."""
+    tile = ctf_tile(img.shape)
+    ps = pp.power_spectrum(img, apix, tile).sqrt()
+    from .engine import freqs
+    fy, fx = freqs(tile, img.device)
+    box = tile * float(apix)
+    k = torch.sqrt((fy[:, None] / box) ** 2 + (fx[None, :] / box) ** 2)
+    m = (k >= 1 / band[0]) & (k <= 1 / band[1])
+    idx = torch.round(k[m] * box).long()
+    if idx.numel() < 8:
+        return 0.0
+    n = int(idx.max()) + 1
+    wd = gpu.wide(img)                       # (MPS has no float64: float32 there)
+    cnt = torch.bincount(idx, minlength=n).to(wd)
+    val = torch.bincount(idx, weights=ps[m].to(wd), minlength=n)
+    ok = (cnt > 0).cpu().numpy()
+    kk = np.arange(n)[ok] / box
+    if len(kk) < 8:
+        return 0.0
+    prof = (val / cnt.clamp(min=1)).cpu().numpy()[ok]
+    lam, cs = optics.wavelength, optics.cs_mm * 1e7
+    w = math.atan(optics.q0 / math.sqrt(1 - optics.q0 ** 2))
+    c = np.abs(np.sin(math.pi * lam * defocus * kk ** 2 - 0.5 * math.pi * cs * lam ** 3 * kk ** 4 + w))
+    x = (kk - kk.mean()) / max(np.ptp(kk), 1e-12)
+    a, b = (y - np.polyval(np.polyfit(x, y, 2), x) for y in (prof, c))
+    den = math.sqrt(float((a * a).sum())) * math.sqrt(float((b * b).sum()))
+    return float((a * b).sum() / den) if den > 0 else 0.0
+
+
+def no_defocus(apix: float, optics: Optics, s, df_range, fit: dict, tilt_deg: float = 0.0, image=None,
+               axis_deg: float = 0.0, series: bool = False, shape=None, on_strip: bool | None = None,
+               wide: bool = False) -> str:
+    """Why a tilt's fitted defocus is no measurement, "" when it is one. fit: defocus_u / defocus_v / fit_res_a.
+    - No CTF zero inside the band the fit read (fit_band), at the highest defocus inside the fitted image
+      (astigmatism's larger defocus + local_spread: a tilted image holds higher defoci than its centre's) -
+      preprocess.ctf_unmeasurable, whose reason says whether the pixel, the band's cutoff or its low end limits.
+    - One zero inside the band and no Thon ring window confirming the fit (fit resolution at the band's low end: the
+      estimate needs two ring periods) - then the image itself is asked (zero_seen on `image`, the image the fit read
+      or a function giving it): a zero it shows is a measurement (7 um at 17.2 A/px: one zero at 37.5 A), one it does
+      not show is not. shape: the tilt image's (ny, nx), for the defocus range across it; on_strip: whether `image`
+      is the strip fit_image cut (axis vertical: its width is the strip's) or the whole image - else as tilt_ctf would
+      choose (local_spread).
+    - wide: the fit of fit_tilt's wide retry (its nominal window's fit untrusted) - the image is asked whatever the
+      number of zeros in the band and the fit resolution (SEEN_MIN_WIDE): a retry over the whole range kept fits
+      several times the true defocus when that lay outside the window and had no zero in the band."""
+    rng = df_range or (s.df_min_a, s.df_max_a)
+    lo, end = fit_band(s, apix, tilt_deg, series)
+    u, v = float(fit["defocus_u"]), float(fit["defocus_v"])
+    if not (np.isfinite(u) and np.isfinite(v)):
+        return "the fit gave no defocus"
+    shape = shape if shape is not None else getattr(image, "shape", None)
+    t_ = abs(math.tan(math.radians(float(tilt_deg)))) if math.isfinite(float(tilt_deg)) else 0.0
+    if on_strip is not None and not series and shape is not None and torch.is_tensor(image):
+        spread = 0.5 * t_ * (int(image.shape[-1]) * float(apix) if on_strip else _across(shape, apix, axis_deg))
+    else:
+        spread = local_spread(s, tilt_deg, _across(shape, apix, axis_deg) if shape is not None else None,
+                              min(shape) * float(apix) if shape is not None else None, series, apix)
+    if not np.isfinite(spread):
+        spread = 0.5 * abs(math.tan(math.radians(float(tilt_deg)))) * 8192 * float(apix)
+    # (every defocus from the smaller astigmatic one to the larger + spread: a zero of either axis is one)
+    why = band_reason(pp.ctf_unmeasurable(apix, optics, (lo, s.res_hi_a), rng, min(u, v), abs(u - v) + spread, end=end),
+                      s, apix, tilt_deg, series)
+    if why:
+        return why
+    d = 0.5 * (u + v)
+    fr = fit.get("fit_res_a")
+    zeros = pp.ctf_zeros(d, optics, lo, end)
+    one = zeros <= 1 and (fr is None or not np.isfinite(fr) or fr >= 0.99 * lo)
+    if wide or one:
+        img = image() if callable(image) else image
+        if img is None:
+            return ""
+        band = seen_band(d, optics, lo, end)
+        if (1 / band[1] - 1 / lo) * ctf_tile(img.shape) * float(apix) < SEEN_SHELLS:
+            band = (lo, end)                     # (too few spectrum shells in the first zeros: the whole band)
+        r = zero_seen(img, apix, optics, d, band)
+        if r < (SEEN_MIN if one else SEEN_MIN_WIDE):
+            if zeros <= 1:
+                zero = zero_in_band(d, optics, lo, end)
+                zero = zero if np.isfinite(zero) else pp.ctf_first_zero_a(d, optics)
+                return (f"the tilt image's spectrum does not show the one CTF zero that the fitted defocus "
+                        f"{d / 1e4:.2f} um puts inside the fit band ({lo:g} - {end:.1f} A at {float(apix):.2f} A/px; "
+                        f"zero at {zero:.1f} A)")
+            return (f"the tilt image's spectrum does not show the CTF zeros that the fitted defocus {d / 1e4:.2f} um "
+                    f"puts inside the fit band ({lo:g} - {end:.1f} A at {float(apix):.2f} A/px)")
+    return ""
+
+
+def no_defocus_fix(why: str) -> str:
+    """What to do about a no_defocus reason."""
+    if why.startswith("the tilt image's spectrum"):
+        return "a finer binning puts more CTF zeros inside the band"
+    return pp.ctf_unmeasurable_fix(why)
+
+
+COARSE_WARN_A = 25000.0                  # ctf_pixel_check without a nominal defocus: a pixel that measures no defocus
+                                         # below this is a warning (tilt series are mostly taken at 2 - 6 um), a
+                                         # lower limit only a log line (a choice, not measured: 8.6 A/px measures
+                                         # from 1.5 um and would otherwise warn in every such job)
+
+
+def _angles(a, n: int = 6) -> str:
+    a = [float(x) for x in a]
+    return ", ".join(f"{x:+g}" for x in a[:n]) + (", ..." if len(a) > n else "")
+
+
+def ctf_pixel_check(src, s: "TomoMotionCtfSettings", ctf_only: bool, has_movie=None) -> tuple[str, list, list]:
+    """Before any tilt is fitted: whether the CTF fits this job will run can measure defocus
+    (preprocess.ctf_unmeasurable), tilt by tilt - each at the pixel the run uses for it (a movie read here: the
+    movies' x bin; an imported tilt image, or a CTF-only job's: its own, mic_apix), over the search and in the band
+    of the fit that the run keeps for it, and at the highest defocus its image can hold (local_spread): the strip fit
+    (fit_band; its nominal window and the range that falls back on, _df_range / _wide_range), or with ctf_method
+    series as _series_ctf - with at least 3 tilts whose series band is not empty, a tilt whose series band is empty
+    fails and the others' series fit (series band, the window of the series' median nominal defocus, no fallback)
+    replaces the strip fits; with fewer every tilt keeps its strip fit. ctf fit: every enabled tilt; ctf keep: the
+    tilts without an imported defocus.
+    (refusal, warnings, notes): the refusal when not one tilt can be measured (and none keeps an imported CTF); a
+    warning per series and kind of reason for tilts that cannot, and for tilts whose nominal defocus has no zero inside
+    the band; without a nominal defocus one line per pixel for the whole set (the lowest measurable defocus, which with
+    the series fit differs per tilt): a warning when it is above COARSE_WARN_A, else a note (the log). Reasons and
+    advice name the pixel where it sets the band's end (band_reason).
+    has_movie(i) -> per row of series i whether its movie is read here; default: the series' listed movies."""
+    if s.ctf not in ("fit", "keep"):
+        return "", [], []
+    method = _series_method(s)
+    n_fit = n_bad = kept = 0
+    first_why, warns, notes, limits, n_on = "", [], [], {}, {}
+    checked = False
+    memo = {}                                   # (many series share their tilt schemes: one computation per geometry)
+
+    def once(f, *a):
+        k = (f.__name__,) + tuple(round(x, 4) if isinstance(x, float) else x for x in a)
+        if k not in memo:
+            memo[k] = f(*a)
+        return memo[k]
+    for i, ser in enumerate(src.series):
+        rows = np.asarray(src.rows(i))
+        col = lambda name, default: (np.asarray(src.tilts[name], np.float64)[rows] if name in src.tilts
+                                     else np.full(len(rows), default))
+        tilt, nom, en = col("tilt_deg", 0.0), col("defocus_nominal_um", np.nan), col("enabled", 1.0) > 0
+        have = np.isfinite(col("defocus_u", np.nan)) & bool(ser.get("ctf"))
+        movie = list(has_movie(i)) if has_movie is not None else [bool(m) for m in ser.get("files", {}).get("movie") or []]
+        movie += [False] * (len(rows) - len(movie))
+        own = float(ser.get("mic_apix") or ser["apix"])
+        optics = Optics(ser["kv"], ser["cs_mm"], ser["amp_contrast"])
+        todo = [j for j in range(len(rows)) if en[j] and not (s.ctf == "keep" and have[j])]
+        kept += int(en.sum()) - len(todo)
+        if not checked and not (s.ctf == "keep" and have.all()):   # (a search to check only where a tilt is fitted -
+            #                                          disabled ones too: the run fits them)
+            pp.check_ctf_search((s.df_min_a, s.df_max_a), s.res_lo_a, s.res_hi_a,
+                                names=("df_min_a", "df_max_a", "res_lo_a"))
+            checked = True
+        px = {j: own if ctf_only or not (s.use_movies and movie[j]) else float(ser["apix"]) * float(s.bin) for j in todo}
+        bands = {j: fit_band(s, px[j], tilt[j], True) for j in todo} if method else {}
+        in_series = [j for j, (lo_, end_) in bands.items() if lo_ > end_]     # (tilts with a band; an empty one fails)
+        by_series = method and len(in_series) >= 3
+        rng_s = _df_range(s, float(np.nanmedian(nom[in_series])) if np.isfinite(nom[in_series]).any() else float("nan"))
+        low, whys = [], {}
+        for j in todo:
+            apix = px[j]
+            series = by_series
+            if series:                               # (the series fit's window: no fallback range)
+                bot, top = rng_s
+            else:                                    # (the nominal window, then the range it falls back on)
+                rng = _df_range(s, float(nom[j]))
+                bot, top = s.df_min_a, (_wide_range(s, rng) or rng)[1]
+            lo, end = fit_band(s, apix, tilt[j], series)
+            spread = local_spread(s, tilt[j], series=series, apix=apix)
+            if not np.isfinite(spread):              # (the series fit, image size not known yet)
+                spread = 0.5 * abs(math.tan(math.radians(tilt[j]))) * 8192 * apix if np.isfinite(tilt[j]) else 0.0
+            n_fit += 1
+            key = (optics.voltage_kv, optics.cs_mm, optics.q0)
+            unm = lambda d_, sp_, k_=key: pp.ctf_unmeasurable(apix, optics, (lo, s.res_hi_a), (bot, top), d_, sp_,
+                                                              end=end)
+            why = band_reason(once(lambda *_: unm(None, spread), "u", key, apix, lo, end, bot, top, spread), s, apix,
+                              tilt[j], series)
+            if why:
+                n_bad += 1
+                whys.setdefault(_reason_kind(why), []).append((tilt[j], why))   # one line per kind
+                first_why = first_why or why
+                continue
+            known = np.isfinite(nom[j]) and nom[j] != 0
+            if known:
+                w_ = once(lambda *_: unm(abs(nom[j]) * 1e4, spread), "n", key, apix, lo, end, bot, top, spread,
+                          float(abs(nom[j])))
+                if w_:
+                    low.append((tilt[j], abs(nom[j]), apix, band_reason(w_, s, apix, tilt[j], series)))
+                continue
+            first = once(lambda *_: pp.ctf_measurable_from_a(apix, optics, (lo, s.res_hi_a), (bot, top), end=end), "f",
+                         key, apix, lo, end, bot, top)
+            if first is not None and first > bot * 1.001:
+                limits.setdefault(round(apix, 3), []).append(
+                    (first, lo, end, end <= 2.2 * apix or _pixel_limits(s, apix, tilt[j], series), ser["name"]))
+            n_on[round(apix, 3)] = n_on.get(round(apix, 3), 0) + 1
+        for kind in whys.values():               # reasons that differ only in their numbers (the series fit's band
+            t0, why = kind[0]                    # end is per tilt) are one kind: its first tilt's reason
+            at = f" (at {t0:+g}°)" if len({w for _, w in kind}) > 1 else ""
+            warns.append(f"{ser['name']}: {len(kind)} of {int(en.sum())} tilts (tilt angles "
+                         f"{_angles([x[0] for x in kind])}) cannot be fitted and get no CTF values{at}: {why} - "
+                         f"{pp.ctf_unmeasurable_fix(why)}")
+        if low:
+            apix = low[0][2]
+            warns.append(f"{ser['name']}: {len(low)} of {int(en.sum())} tilts (tilt angles {_angles([x[0] for x in low])}"
+                         f") have a nominal defocus ({min(x[1] for x in low):.2f} - {max(x[1] for x in low):.2f} µm) "
+                         f"with no CTF zero inside the fit band at {apix:.2f} Å/px: a tilt fitted there gets no CTF "
+                         f"values - {pp.ctf_unmeasurable_fix(low[0][3])}")
+    for apix, lim in limits.items():             # one line per pixel for the whole set (the series fit's band end,
+        for out, part in ((warns, [x for x in lim if x[0] > COARSE_WARN_A]),           # and so the limit, is per tilt)
+                          (notes, [x for x in lim if x[0] <= COARSE_WARN_A])):
+            if not part:
+                continue
+            f0, f1 = min(x[0] for x in part), max(x[0] for x in part)
+            e0, e1 = min(x[2] for x in part), max(x[2] for x in part)
+            sers = sorted({x[4] for x in part})
+            below = f"{f1 / 1e4:.2f} µm" if f1 - f0 < 50 else f"{f0 / 1e4:.2f} - {f1 / 1e4:.2f} µm (by tilt)"
+            band = f"{part[0][1]:g} - {e0:.1f} Å" if e1 - e0 < 0.05 else f"{part[0][1]:g} - {e0:.1f} to {e1:.1f} Å"
+            who = sers[0] if len(sers) == 1 else f"{len(sers)} series"
+            some = "" if len(part) == n_on[apix] else f" ({len(part)} tilt{'s' if len(part) > 1 else ''})"
+            out.append(f"{who}: tilt images of {apix:.2f} Å/px{some}: a defocus below {below} has no CTF zero inside "
+                       f"the fit band ({band}) and is not measured: such tilts get no CTF values - "
+                       f"{'fit the CTF at a finer binning' if any(x[3] for x in part) else 'extend the fit band'}")
+    if n_fit and n_bad == n_fit and not kept:
+        return (f"no tilt's CTF can be fitted: {first_why} - {pp.ctf_unmeasurable_fix(first_why)}, or set ctf none (no "
+                "CTF correction downstream)"), [], []
+    return "", warns, notes
 
 
 def fit_tilt(img: torch.Tensor, apix: float, optics: Optics, tilt: float, axis: float, s: TomoMotionCtfSettings,
@@ -197,8 +622,15 @@ def fit_tilt(img: torch.Tensor, apix: float, optics: Optics, tilt: float, axis: 
     the window's bound - the true one outside it)
     is fitted again over the whole range (_wide_range) and that fit kept when it can be trusted (not with
     retry_wide off: the series-consistency refit near the series' median)."""
+    lo, end = fit_band(s, apix, tilt)
+    if not lo > end:                                 # (an empty band: nothing to fit - a tilt left out, or a set of
+        why = pp.ctf_unmeasurable(apix, optics, (lo, s.res_hi_a), df_range or (s.df_min_a, s.df_max_a))   # pixels)
+        if log:
+            log(f"tilt {tilt:+.1f}°: no defocus measured: {why} - {pp.ctf_unmeasurable_fix(why)}")
+        return dict({k: float("nan") for k in FAILED_NAN}, ctf_failed=FAILED_PIXEL)
     fit = tilt_ctf(img, apix, optics, tilt, axis, s, df_range)
     wide = _wide_range(s, df_range) if retry_wide else None
+    from_wide = False
     if wide is not None:
         from .pipeline import ctf_fit_failed
         why = ctf_fit_failed(fit, s.res_lo_a, df_range)
@@ -209,10 +641,20 @@ def fit_tilt(img: torch.Tensor, apix: float, optics: Optics, tilt: float, axis: 
                 log(f"tilt {tilt:+.1f}°: fit in {df_range[0]:.0f}-{df_range[1]:.0f} Å untrusted ({why}); over "
                     f"{wide[0]:.0f}-{wide[1]:.0f} Å: {0.5 * (f2.defocus_u + f2.defocus_v):.0f} Å, fit "
                     f"{f2.fit_res_a:.1f} Å" + (" - kept" if ok else " - not trusted either: the window's fit kept"))
-            if ok:
-                fit = f2
+            if ok:                                   # (no_defocus asks the image whether it shows its zeros)
+                fit, df_range, from_wide = f2, wide, True
+    # a defocus with no CTF zero inside the fit band (tilt images binned too far) is not a measurement: no CTF values
+    # (NaN) and ctf_failed > 0 - a reconstruction that corrects the CTF refuses the tilt instead of using the number
+    fimg, on = fit_image(img, apix, tilt, axis, s)   # (the image the fit read: its width sets the defocus range)
+    why = no_defocus(apix, optics, s, df_range, dict(defocus_u=fit.defocus_u, defocus_v=fit.defocus_v,
+                                                     fit_res_a=fit.fit_res_a), tilt, fimg, axis, shape=img.shape,
+                     on_strip=on, wide=from_wide)
+    if why:
+        if log:
+            log(f"tilt {tilt:+.1f}°: no defocus measured: {why} - {no_defocus_fix(why)}")
+        return dict({k: float("nan") for k in FAILED_NAN}, ctf_failed=failed_kind(why))
     out = dict(defocus_u=fit.defocus_u, defocus_v=fit.defocus_v, defocus_angle=fit.angle, ctf_fit_res_a=fit.fit_res_a,
-               ctf_score=fit.score)
+               ctf_score=fit.score, ctf_failed=0.0)
     if getattr(s, "sample_tilt", False):
         try:
             from . import ctfthick
@@ -276,6 +718,16 @@ def tilt_motion_correct(fr: np.ndarray, gain, apix: float, dose_per_frame: float
     fixed pattern the alignment locked onto at zero shift (tests/test_tomo_motion.py, 10 % gain spread: sum vs gain
     r 0.89 and the drift not found, 0.2 A / frame for 2.9)."""
     return pp.motion_correct(fr, gain, apix, dose_per_frame, **kw)
+
+
+def _mic_shape(path: str):
+    """(ny, nx) of a tilt image file, None when it cannot be read."""
+    import mrcfile
+    try:
+        with mrcfile.open(path, header_only=True, permissive=True) as m:
+            return int(m.header.ny), int(m.header.nx)
+    except Exception:                                # noqa: BLE001 - the size only widens a check
+        return None
 
 
 def _read_mic(path: str, dev) -> torch.Tensor:
@@ -479,14 +931,28 @@ def _series_ctf(project, job, src, ser, todo_ctf, mics, cols, s, mic_apix, optic
     if "enabled" in src.tilts:
         en = np.asarray(src.tilts["enabled"], bool)
         todo_ctf = [x for x in todo_ctf if en[x[1]]]
-    if len(todo_ctf) < 3:
+    def fail(r, tilt, why):                          # (as fit_tilt: no measurement, no CTF values)
+        cols["ctf_failed"][r] = failed_kind(why)
+        for k in FAILED_NAN:
+            if k in cols:
+                cols[k][r] = np.nan
+        log(f"[{job.name}] {ser['name']} {tilt:+5.1f}°: no defocus measured: {why} - {no_defocus_fix(why)}")
+    bands = [fit_band(s, mic_apix, x[2], True) for x in todo_ctf]
+    fits = [x for x, (lo, end) in zip(todo_ctf, bands) if lo > end]
+    if len(fits) < 3:                                # (no series fit: every tilt keeps its strip fit)
         return
+    for x, (lo, end) in zip(todo_ctf, bands):        # a tilt whose band the series fit leaves empty (its high end
+        if not lo > end:                             # grows with the tilt) takes no part and has no CTF values
+            fail(x[1], x[2], band_reason(pp.ctf_unmeasurable(mic_apix, optics, (lo, s.res_hi_a),
+                                                             (s.df_min_a, s.df_max_a), end=end), s, mic_apix, x[2], True))
+    todo_ctf = fits
     rows = [r for _, r, _, _ in todo_ctf]
     tilts = np.array([t for _, _, t, _ in todo_ctf], np.float64)
+    psi = float(ser["axis_deg"] if axis is None else axis)
     nominal = src.tilts["defocus_nominal_um"][rows].astype(np.float64)
     rng = _df_range(s, float(np.nanmedian(nominal)) if np.isfinite(nominal).any() else float("nan"))
     loaders = [(lambda p=project.abs(mics[j]): _read_mic(p, dev)) for j, _, _, _ in todo_ctf]
-    res = tomo_ctf.fit_series(loaders, mic_apix, optics, tilts, float(ser["axis_deg"] if axis is None else axis),
+    res = tomo_ctf.fit_series(loaders, mic_apix, optics, tilts, psi,
                               hand=int(ser.get("hand", -1)),
                               fit_hand=False,
                               df_range=rng, res_lo=s.res_lo_a, res_hi=s.res_hi_a,
@@ -496,39 +962,90 @@ def _series_ctf(project, job, src, ser, todo_ctf, mics, cols, s, mic_apix, optic
         cols["defocus_angle"][r], cols["ctf_fit_res_a"][r] = f["defocus_angle"], f["fit_res_a"]
         cols["ctf_score"][r] = f["score"]
         cols["ctf_from_series"][r] = 0.0
+        k = rows.index(r)
+        shape = _mic_shape(project.abs(mics[todo_ctf[k][0]]))
+        why = no_defocus(mic_apix, optics, s, rng, f, tilts[k], loaders[k], psi, series=True, shape=shape)
+        cols["ctf_failed"][r] = 0.0
+        if why:
+            fail(r, tilts[k], why)
     ser["ctf_series"] = {k: round(float(v), 3) for k, v in res.items() if k != "tilts"}
 
 
 def _consistency(project, job, src, ser, todo_ctf, mics, cols, s, mic_apix, optics, dev, log):
     """Second pass of a series' CTF: tilts far from the series' defocus fitted again near it (a ring alias fits a
     noisy tilt too); still far off and fitted only to low resolution (late, high tilts: little signal left): the
-    series' defocus is the better guess (flagged ctf_from_series, for a later per-tilt refinement)."""
+    series' defocus is the better guess (flagged ctf_from_series, for a later per-tilt refinement). The series'
+    defocus: the median of the enabled tilts within 30 deg that have one (at least 3; else no such pass).
+    Enabled tilts whose fit measured no defocus (fit_tilt: NaN, ctf_failed) are fitted again near the median of the
+    tilts that have one - those within 30 deg, else all (at least 3); one still without a defocus gets the median
+    (ctf_from_series 1, ctf_failed 0, no fit resolution or score) when at least half of the enabled tilts have a
+    defocus by then and the median has a CTF zero inside the tilt's fit band. Neither when the fits of at least half
+    of the enabled tilts put their defocus where the pixel measures none (FAILED_PIXEL). A refit that measures
+    nothing never replaces a defocus that was measured."""
     if not todo_ctf or s.df_consistency_a <= 0:
         return
+    en = np.asarray(src.tilts["enabled"], bool)
     df = 0.5 * (cols["defocus_u"] + cols["defocus_v"])
-    low = [r for _, r, t, _ in todo_ctf if abs(t) <= 30 and np.isfinite(df[r]) and src.tilts["enabled"][r]]
-    if len(low) < 3:
+    low = [r for _, r, t, _ in todo_ctf if abs(t) <= 30 and np.isfinite(df[r]) and en[r]]
+    # (few tilts within 30 deg with a defocus: the measured ones at any tilt - a real series at 8.1 A/px: the
+    # low tilts' fits landed at 1.3 - 1.9 um and were refused, 12 of 41 tilts at 2.35 - 2.52 um vs CTFFIND's 2.52
+    # at full resolution, 2 of them within 30 deg)
+    ref = low if len(low) >= 3 else [r for _, r, _, _ in todo_ctf if np.isfinite(df[r]) and en[r]]
+    if len(ref) < 3:
         return
-    med = float(np.median(df[low]))
+    far = len(low) >= 3                                  # (the far-off pass: by the low tilts only, as before)
+    med = float(np.median(df[ref]))
     rng = (max(1000.0, med - s.df_consistency_a), med + s.df_consistency_a)
+    # the failed tilts are fitted again and given the median only when most fits put their defocus where this pixel
+    # can measure one: else the series' defocus is likely too low for the pixel and its measured tilts ring aliases
+    # (the same series at 10.8 A/px: 27 of 41 fits at 1.6 - 2.3 um, below the 2.3 um this pixel measures from, 6
+    # measured at 4.8 - 7.0 um; fitted again near their median, every tilt was "measured" at 4.8 - 7.0 um)
+    on = [r for _, r, _, _ in todo_ctf if en[r]]
+    pixel = sum(1 for r in on if cols["ctf_failed"][r] == FAILED_PIXEL)
+    recover = 2 * pixel < len(on)
+    if not recover:
+        log(f"[{job.name}] {ser['name']}: most tilts' fits put their defocus where this pixel measures none, so the "
+            "tilts without a defocus are not given the series' defocus")
     for j, r, tilt, axis in todo_ctf:
-        if abs(df[r] - med) > s.df_consistency_a:
+        failed = cols["ctf_failed"][r] > 0
+        if (failed and en[r] and recover) or (far and abs(df[r] - med) > s.df_consistency_a):
             img = _read_mic(project.abs(mics[j]), dev)
             old = df[r]
-            for k, v in fit_tilt(img, mic_apix, optics, tilt, axis, s, rng, log, retry_wide=False).items():
-                cols[k][r] = v
+            f = fit_tilt(img, mic_apix, optics, tilt, axis, s, rng, log, retry_wide=False)
             del img
+            if f["ctf_failed"] > 0:                  # (no measurement near the median: a measured fit stays)
+                if not failed:
+                    log(f"[{job.name}] {ser['name']} {tilt:+5.1f}°: no defocus measured near the series median "
+                        f"{med:.0f} Å: its own fit {old:.0f} Å kept")
+                continue
+            for k, v in f.items():
+                cols[k][r] = v
             log(f"[{job.name}] {ser['name']} {tilt:+5.1f}°: defocus {old:.0f} -> "
                 f"{0.5 * (cols['defocus_u'][r] + cols['defocus_v'][r]):.0f} Å (series median {med:.0f})")
     df = 0.5 * (cols["defocus_u"] + cols["defocus_v"])
-    fr_lim = max(15.0, 1.5 * float(np.median(cols["ctf_fit_res_a"][low])))
-    for j, r, tilt, axis in todo_ctf:
-        if cols["ctf_fit_res_a"][r] > fr_lim and abs(df[r] - med) > 1500:
-            log(f"[{job.name}] {ser['name']} {tilt:+5.1f}°: CTF fit only to "
-                f"{cols['ctf_fit_res_a'][r]:.1f} Å at {df[r]:.0f} Å: the series' defocus {med:.0f} Å used")
+    if far:
+        fr_lim = max(15.0, 1.5 * float(np.median(cols["ctf_fit_res_a"][low])))
+        for j, r, tilt, axis in todo_ctf:
+            if cols["ctf_fit_res_a"][r] > fr_lim and abs(df[r] - med) > 1500:
+                log(f"[{job.name}] {ser['name']} {tilt:+5.1f}°: CTF fit only to "
+                    f"{cols['ctf_fit_res_a'][r]:.1f} Å at {df[r]:.0f} Å: the series' defocus {med:.0f} Å used")
+                cols["defocus_u"][r] = cols["defocus_v"][r] = med
+                cols["defocus_angle"][r] = 0.0
+                cols["ctf_from_series"][r] = 1.0
+    bad = [x for x in todo_ctf if en[x[1]] and cols["ctf_failed"][x[1]] > 0]
+    if not (recover and bad):
+        return
+    if 2 * (len(on) - len(bad)) < len(on):           # (most tilts without a defocus even near the median)
+        log(f"[{job.name}] {ser['name']}: most tilts measured no defocus, so the series' defocus is not given to the "
+            "others")
+        return
+    for j, r, tilt, axis in bad:
+        if pp.ctf_zeros(med, optics, *fit_band(s, mic_apix, tilt)) >= 1:
+            log(f"[{job.name}] {ser['name']} {tilt:+5.1f}°: no defocus measured: the series' defocus {med:.0f} Å used")
             cols["defocus_u"][r] = cols["defocus_v"][r] = med
             cols["defocus_angle"][r] = 0.0
             cols["ctf_from_series"][r] = 1.0
+            cols["ctf_failed"][r] = 0.0
 
 
 READ_AHEAD = 2                           # tilt movies read ahead on a thread while one is processed
@@ -558,7 +1075,16 @@ class _Writer:
 
     def put(self, path, arr, apix, dtype):
         pool, futs = self._mine()
-        futs.append(pool.submit(self.project.write_mrc, path, arr, apix, dtype))
+        futs.append(pool.submit(self._write, path, arr, apix, dtype))
+
+    def _write(self, path, arr, apix, dtype):
+        """One tilt image written after the disk check (scratch.promise: the job's other writes held too), so a full
+        disk stops the job with the size needed rather than every job and program on that disk."""
+        from . import scratch
+        need = int(np.asarray(arr).size) * (2 if dtype == "float16" else 4) + 1024
+        with scratch.promise(path, need, f"the tilt images in {os.path.dirname(path)}",
+                             "free space on that disk, or bin the movies more (bin)"):
+            return self.project.write_mrc(path, arr, apix, dtype)
 
     def call(self, fn):
         """fn once the writes queued so far (by every thread) are on disk, on a thread of its own (the job page's live
@@ -678,9 +1204,12 @@ def _cached_fit(hit: dict | None, axis: float, rng) -> dict | None:
     image-frame angles."""
     c = (hit or {}).get("ctf") or {}
     if not c or int(c.get("angle_model") or 1) != CTF_ANGLE_MODEL or abs(c["psi"] - axis) >= 1e-3 or \
-            not np.allclose(c["range"], rng):
+            not np.allclose(c["range"], rng) or "ctf_failed" not in c["values"]:     # (not judged: fitted again)
         return None
     return {k: (np.nan if v is None else v) for k, v in c["values"].items()}
+
+
+_ARRIVING_SAID: set = set()               # (job id, series) whose pixel check arriving_tilts has logged
 
 
 def arriving_tilts(project, job, log=print, now: float | None = None) -> int:
@@ -737,6 +1266,14 @@ def arriving_tilts(project, job, log=print, now: float | None = None) -> int:
             one = _concat([(ser, cols)])
             _apply_exclude(one, si.exclude)
             ser = one.series[0]
+            if (job.id, ser["name"]) not in _ARRIVING_SAID:      # said once, never refused here: the series' pass
+                _ARRIVING_SAID.add((job.id, ser["name"]))        # (or the job's making) refuses
+                try:
+                    refusal, w, _ = ctf_pixel_check(one, s, False)
+                    for m in ([f"{ser['name']}: {refusal}"] if refusal else w):
+                        log(f"[{job.name}] {m}")
+                except ValueError as e:
+                    log(f"[{job.name}] {ser['name']}: {e}")
             movies = ser["files"]["movie"]
             flip = job.params.get("frames_flipped")
             if flip is None:
@@ -877,6 +1414,13 @@ def _motion_pass(project: Project, job, log=print) -> dict:
         convention = f"the tilt images of {inp.name} as they are ({'y-flipped' if flip else 'as stored'} frames)"
     log(f"[{job.name}] {convention}")
     project.update_params(job, frames_flipped=flip, movies_read=bool(read))
+    readable = set(read)
+    refusal, coarse, notes = ctf_pixel_check(src, s, inp.type == "TomoMotionCtf",
+                                             lambda i: [m in readable for m in src.tilt_files(project, i, "movie")])
+    if refusal:                                    # (before any movie is read: every fit would be a number set by noise)
+        raise ValueError(refusal)
+    for w in coarse + notes:
+        log(f"[{job.name}] {w}")
     dev = gpu.default()
     t_start = time.time()
     n = len(src.tilts["ts"])
@@ -885,13 +1429,14 @@ def _motion_pass(project: Project, job, log=print) -> dict:
                                                         "slope_x", "slope_y", "thickness_max_a", "sample_tilt_deg",
                                                         "sample_axis_deg", "thickness_fit_a", "thickness_node_seen")}
     cols["ctf_from_series"] = np.zeros(n, np.float32)
+    cols["ctf_failed"] = np.zeros(n, np.float32)   # > 0: the fit measured no defocus (fit_tilt): no CTF values
     cols["drift_a"] = src.column("drift_a").astype(np.float32).copy()      # kept where no movie is aligned here
     if carry.done:
         cols["drift_a"] = cols["drift_a"].astype(np.float32)
         carry.copy_into(src, cols)
         _kept_model(job, src, carry.done)
     gain = None
-    warnings = []
+    warnings = list(coarse[:5])
     writer = _Writer(project)
     try:
         return _run_motion(project, job, s, src, dev, t_start, n, cols, gain, warnings, writer, log,
@@ -932,12 +1477,42 @@ def _angle_record(ser: dict, s) -> None:
         ser.pop("ctf_angle_model", None)
 
 
+_RECORDED_GAINS: dict = {}       # (gain file, its version, orientation, frame shape) -> the oriented gain (kept) or None
+_RECORDED_GAINS_LOCK = threading.Lock()
+
+
+def _recorded_gain(path, name, shape):
+    """The gain file in a recorded orientation at this frame shape (preprocess.oriented_gain; None: "unmatched", or it
+    does not fit), made once per version of the file (its absolute path, device, inode, size, mtime and change time: a
+    file replaced by another with the same mtime - cp -p - is another version), orientation and shape and handed out
+    kept (preprocess.keep_gain: the same array every time, on each device and judged once); a file that cannot be
+    stat'ed is read every time. Tilts arriving one by one ask for it per tilt: a defects-only orientation's defect map
+    and line profiles were made again each time."""
+    if name == pp.GAIN_UNMATCHED:
+        return None
+    try:
+        fa = os.path.abspath(pathmap.located(path))
+        st = os.stat(fa)
+    except (OSError, TypeError, ValueError):
+        g = pp.oriented_gain(pp.read_gain(path), name, tuple(shape))
+        return None if g is None else pp.keep_gain(g)
+    key = (fa, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns, name, tuple(shape))
+    with _RECORDED_GAINS_LOCK:
+        if key not in _RECORDED_GAINS:
+            if len(_RECORDED_GAINS) >= 4:
+                _RECORDED_GAINS.clear()
+            g = pp.oriented_gain(pp.read_gain(path), name, tuple(shape))
+            _RECORDED_GAINS[key] = None if g is None else pp.keep_gain(g)
+        return _RECORDED_GAINS[key]
+
+
 def _job_gain(project, job, s, fr, log):
-    """The job's gain at these frames: its recorded orientation (a resumed run; "unmatched": None), else the one
-    orient_gain finds with the job's rule (preprocess.gain_orient_model), recorded."""
+    """The job's gain at these frames: its recorded orientation (a resumed run, the next tilt; "unmatched": None; made
+    once per file and orientation, _recorded_gain), else the one orient_gain finds with the job's rule
+    (preprocess.gain_orient_model), recorded."""
     name = job.params.get("gain_orientation")
     if name:
-        g = pp.oriented_gain(pp.read_gain(s.gain), name, fr.shape[-2:])
+        g = _recorded_gain(s.gain, name, fr.shape[-2:])
         if g is not None or name == pp.GAIN_UNMATCHED:
             return g
     gain, name = pp.orient_gain(pp.read_gain(s.gain), fr, log=log, return_name=True,
@@ -984,6 +1559,7 @@ def _motion_series(project, job, s, src, i, nominal, fit_psi, ctf_only, cols, sh
     todo_ctf = []
     movies = [m if (s.use_movies and not ctf_only and m and os.path.isfile(m)) else ""
               for m in src.tilt_files(project, i, "movie") or [""] * len(rows)]    # (Project.abs: path_map on a node)
+    movies += [""] * (len(rows) - len(movies))   # (a series listing fewer movies than tilts: the rest as imported)
     stack = src.series_file(project, i, "stack")
     get_movie, pool = _reader(movies, s.flip_y)
     live.start(i, out)
@@ -1013,7 +1589,7 @@ def _motion_series(project, job, s, src, i, nominal, fit_psi, ctf_only, cols, sh
                 if s.gain and shared["gain"] is None and not shared["gain_tried"]:
                     with lock:
                         if shared["gain"] is None and not shared["gain_tried"]:     # (None after: no orientation
-                            shared["gain"] = _job_gain(project, job, s, fr, log)
+                            shared["gain"] = pp.keep_gain(_job_gain(project, job, s, fr, log))   # (read-only: on
                             shared["gain_tried"] = True                               # matched - not applied)
                 frames = max(1, len(fr))
                 mic = tilt_motion_correct(fr, shared["gain"], ser["apix"], float(src.tilts["dose"][r]) / frames,
@@ -1169,7 +1745,8 @@ def _run_motion(project, job, s, src, dev, t_start, n, cols, gain, warnings, wri
     if len(devs) > 1:
         log(f"[{job.name}] {len(src.series)} tilt series on {describe(devs)}, one at a time on each")
         if s.gain and not ctf_only and s.use_movies:
-            shared["gain"] = _first_gain(project, job, s, src, log)     # (the first movie's, as on one GPU)
+            shared["gain"] = pp.keep_gain(_first_gain(project, job, s, src, log))     # (the first movie's, as on one
+                                                       # GPU; read-only: kept on each device with its defect mask once)
             shared["gain_tried"] = True
 
     ulog = UnitLog(log)                            # each worker's lines name its tilt series
@@ -1191,6 +1768,17 @@ def _run_motion(project, job, s, src, dev, t_start, n, cols, gain, warnings, wri
                             changed=lambda: live.write(force=True)) if s.axis_search else None
     for k, v in cols.items():
         src.tilts[k] = v
+    for i in todo:                                 # tilts whose fit measured no defocus (fit_tilt): said per series
+        rows = src.rows(i)
+        en = np.asarray(src.tilts["enabled"], bool)[rows]
+        bad = (cols["ctf_failed"][rows] > 0) & en
+        if bad.any():
+            ang = ", ".join(f"{a:+g}" for a in np.asarray(src.tilts["tilt_deg"])[rows][bad][:6])
+            warnings.append(f"{src.series[i]['name']}: {int(bad.sum())} of {int(en.sum())} tilts have no CTF values "
+                            f"(tilt angles {ang}{', ...' if bad.sum() > 6 else ''}): their CTF fit measured no defocus "
+                            "(the reason of each is in the log); a reconstruction or extraction that corrects the "
+                            "CTF refuses these tilts")
+            log(f"[{job.name}] {warnings[-1]}")
     if carry is not None:
         carry.stamp(src)
     src.save(job)
@@ -1286,12 +1874,15 @@ def motion_summary(ts_set: TiltSeriesSet, seconds: float, warnings: list) -> dic
     n_series = int((ts_set.column("ctf_from_series", default=0.0)[en] > 0).sum())
     out = dict(tilt_series=len(ts_set), tilts=int(en.sum()),
                defocus_median_a=round(float(np.median(df[has])), 0) if has.any() else None,
-               ctf_fit_median_a=round(float(np.median(ts_set.column("ctf_fit_res_a")[has])), 2) if has.any() else None,
+               ctf_fit_median_a=(round(float(np.nanmedian(ts_set.column("ctf_fit_res_a")[has])), 2)
+                                 if np.isfinite(ts_set.column("ctf_fit_res_a")[has]).any() else None),
                drift_median_a=(round(float(np.nanmedian(ts_set.column("drift_a")[en])), 1)
                                if np.isfinite(ts_set.column("drift_a")[en]).any() else None),
-               ctf_from_series=n_series, seconds=round(seconds, 1),
+               ctf_from_series=n_series, ctf_failed_tilts=int((ts_set.column("ctf_failed", default=0.0)[en] > 0).sum()),
+               seconds=round(seconds, 1),
                warnings=warnings[:20] + ([f"{n_series} tilts fitted only to low resolution far from the series' "
-                                          "defocus: given the series' median defocus"] if n_series else []))
+                                          "defocus, or with no defocus measured, were given the series' median "
+                                          "defocus"] if n_series else []))
     out.update(gradient_check(ts_set))
     tl = ts_set.column("sample_tilt_deg", default=np.nan)
     if (en & np.isfinite(tl)).any():                 # (sample_tilt on: the sample's tilt per tilt image)

@@ -5,6 +5,7 @@
 
 """The dashboard's layout pieces (web/layout.css, the rail's grip, the micrograph list's filament counts): served and
 wired. The rendering itself is checked with scripts/dashboard_layout.py against a running dashboard (playwright)."""
+import re
 import numpy as np
 
 
@@ -60,7 +61,8 @@ def test_missing_half_set_evidence_is_neutral_and_masks_are_exempt():
     checks = source[source.index("const VALWORD ="):source.index("function wireChecks(")]
     _node_check(r"""
 const assert = require('node:assert/strict');
-const esc = x => String(x), EXTRACT_ALIGNED = [], types = {};
+const esc = x => String(x), EXTRACT_ALIGNED = [];
+const types = {Refine3D: {holds: ['poses', 'map', 'halves']}, MaskCreate: {holds: ['mask']}, ImportMap: {holds: ['map', 'halves']}};   // (the served holds: halfRecordType)
 """ + checks + r"""
 const legacy = checkItems({type:'Refine3D',summary:{}},[]);
 assert.equal(legacy.length,1); assert.equal(legacy[0].k,'info');
@@ -84,7 +86,7 @@ def test_layout_css_served_and_linked(tmp_path):
     assert "container: jp / inline-size" in css and "--rail-now" in css and "prefers-reduced-motion" in css
     assert c.get("/web/layout.py").status_code == 404 and c.get("/web/nope.css").status_code == 404
     html = c.get("/project").text
-    assert '<link rel="stylesheet" href="/web/layout.css">' in html
+    assert re.search(r'<link rel="stylesheet" href="/web/layout\.css\?v=[0-9a-f]+">', html)   # (stamped: webfiles)
     assert 'id="railgrip"' in html and 'role="separator"' in html and 'id="railfold"' in html
     js = c.get("/web/dash.js").text
     assert "function applyRail" in js and "celeris-rail-w" in js and 'id="jcards"' in js

@@ -390,10 +390,19 @@ class Editor:
         c = self._core(s, g, thr, colour)
         t1 = time.perf_counter()
         soft, dcore = mk._soften(c["core"], g.vox, s["extend_a"], s["soft_a"], dist=True)
+        # a coarse map's soft edge on the finer grid make_mask builds it on (masking.edge_grid): the saved mask's,
+        # brought to the working grid for the view and the numbers
+        core_e, vox_e = mk.edge_grid(c["core"], g.vox, self.n, self.apix, s["soft_a"])
+        fine = None
+        if core_e.shape[0] != c["core"].shape[0]:
+            fine = mk._soften(core_e, vox_e, s["extend_a"], s["soft_a"])
+            soft = mk.regrid(torch.as_tensor(fine, dtype=torch.float32), g.nb).clamp(0, 1).numpy()
         if s["invert"]:
             soft = 1.0 - soft
+            fine = None if fine is None else 1.0 - fine
         t2 = time.perf_counter()
-        out = dict(settings=s, lp_a=lp_a, grid=g, thr=thr, soft=soft, core=c["core"], labels=c["labels"], zero=c["zero"],
+        out = dict(settings=s, lp_a=lp_a, grid=g, thr=thr, soft=soft, fine=fine, core=c["core"], labels=c["labels"],
+                   zero=c["zero"],
                    dcore=dcore.astype(np.float16),
                    seg_all=c["seg_all"], info=c["info"], seconds=dict(core=t1 - t0, soften=t2 - t1))
         self._masks[key] = out
@@ -417,9 +426,10 @@ class Editor:
     def full(self, settings: dict) -> torch.Tensor:
         """The mask at the map's own grid: what the MaskCreate job writes (make_mask's interpolation)."""
         r = self.compute(settings)
-        g = r["grid"]
-        W = _weights(mk.grid_coords(self.n, g.nb), g.nb)
-        return _resample(torch.as_tensor(r["soft"]), W, W, W).clamp(0, 1)
+        v = r["fine"] if r.get("fine") is not None else r["soft"]       # (a coarse map: the edge's finer grid)
+        nb = v.shape[0]
+        W = _weights(mk.grid_coords(self.n, nb), nb)
+        return _resample(torch.as_tensor(v, dtype=torch.float32), W, W, W).clamp(0, 1)
 
     def stats(self, r: dict, level: float | None) -> dict:
         """The numbers beside the mask: volume, pieces, the shown density inside / cut, its distance to the soft

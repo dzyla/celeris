@@ -277,8 +277,13 @@ def _subset(rows: pd.DataFrame, og: np.ndarray, s: ParticleSetsSettings, rng) ->
                            ("per_micrograph", s.per_micrograph, rows["movie_id"].to_numpy(np.int64))):
         if lim > 0:
             before = int(keep.sum())
-            for g in np.unique(grp[keep]):
-                i = np.flatnonzero(keep & (grp == g))
+            # one sorted pass: the groups in np.unique's order, each one's rows ascending (a compare of every row per
+            # micrograph took minutes at millions of particles; the draws, and so a seed's subset, are the same)
+            rows_ = np.flatnonzero(keep)
+            g_ = grp[rows_]
+            order = np.argsort(g_, kind="stable")
+            g_ = g_[order]
+            for i in np.split(rows_[order], np.flatnonzero(g_[1:] != g_[:-1]) + 1):
                 if len(i) > lim:
                     keep[np.setdiff1d(i, _choose(rng, i, lim))] = False
             out[name] = before - int(keep.sum())
@@ -663,7 +668,15 @@ def run_particlesets(project: Project, job, log=print) -> dict:
     # ---- poses: kept when every input has the poses of one job
     q = [r["poses"] for r in ins]
     poses = q[0] if q[0] is not None and all(x is not None and x.id == q[0].id for x in q) else None
-    if poses is not None:
+    # poses found upstream of an input (jobinputs.poses_lineage: a selection of 2D classes of refined particles) are
+    # not this set's own: recorded as poses_inherited_from, so they stay a default start for the jobs made on it (the
+    # start-map and export guards of jobinputs.apply still apply) and never become "the poses it kept"
+    from .jobinputs import POSES_INHERITED, poses_inherited
+    upstream = poses is not None and any(poses_inherited(project, r["job"]) for r in ins)
+    if poses is not None and upstream:
+        pcls = []
+        summ["poses"] = f"none of its own; 3D poses found upstream: {poses.name}"
+    elif poses is not None:
         pcls = sorted({c for r in ins for c in r["classes"]}) if all(r["classes"] for r in ins) else []
         summ["poses"] = f"kept: {poses.name}" + (f" (classes {', '.join(map(str, pcls))})" if pcls else "")
     else:
@@ -746,7 +759,8 @@ def run_particlesets(project: Project, job, log=print) -> dict:
         if write:
             summ["stacks_written"] = int(project.summary_of(src).get("stacks") or 0)
     job = _set_inputs(project, job, [src.id] + ([poses.id] if poses is not None else []) + list(job.inputs))
-    base = dict(source=src.id, poses=poses.id if poses is not None else None, poses_classes=pcls)
+    base = dict(source=src.id, poses=poses.id if poses is not None and not upstream else None, poses_classes=pcls,
+                **{POSES_INHERITED: poses.id if upstream else None})
     project.update_params(job, **base)
     _write_uids(project, job, rows, sets)
     project.table(job, "particles").close()
@@ -762,7 +776,7 @@ def run_particlesets(project: Project, job, log=print) -> dict:
         for k, x in enumerate(subs[:12]):
             summ[f"subset_{k + 1}"] = f"{int(n[k]):,} particles ({x.name}; {job.id}:{k + 1})"
         log(f"[particlesets] {len(subs)} subsets ({s.split}): " + ", ".join(f"{int(c):,}" for c in n))
-    if poses is not None:
+    if poses is not None and not upstream:
         from .validation import carried
         v = carried(project, poses)
         if v is not None:

@@ -60,8 +60,9 @@ A particle at $v$ = (402.5, 298.5, 123.5) voxels of a 6.74 Å tomogram, exported
 nearest voxel is $c$ = (403, 299, 124) (halves round up), so $x$ = (201.75, 149.75, 62.25) and
 $d$ = (-0.25, -0.25, -0.25) pixels, and $x + d$ = (201.5, 149.5, 62.0) = $(v + 0.5)/2$, the import's starting point.
 
-On EMPIAR-10702's deposited table (19,254 rows in 5 tomograms, 35 columns, 2,198 rows with complex entries), an import
-followed by an export gave every row back identical as text in its 35 columns; columns 36 to 41 are added as zeros.
+An import followed by an export at the table's own pixel size gives every imported row back digit for digit in its
+own columns; columns 36 to 41 are added as zeros (tests/test_dynamo_export.py checks the round trip on tables with user
+columns and complex entries).
 
 ## The algorithm
 

@@ -231,7 +231,7 @@ def test_running_learned_picker_restarted_once_to_take_the_gate(tmp_path, monkey
     assert int(p.job(dp.id).params["curate"]) == g
     L.tick(p)
     assert not stopped                                       # (given just now: it may take it at its next pass)
-    monkeypatch.setattr(L, "REGATE_S", 0.0)
+    monkeypatch.setattr(L.control, "REGATE_S", 0.0)
     p.write_summary(p.job(dp.id), dict(gate_applied=g))      # it says it applies it: left alone
     L.tick(p)
     assert not stopped
@@ -270,7 +270,7 @@ def test_running_continuous_2d_restarted_between_rounds_to_take_the_gate(tmp_pat
         project.set_status(j, "cancelled", dict(project.summary_of(j), error="stopped by the user"))
         return project.job(j.id)
     monkeypatch.setattr(scheduler, "stop", stop)
-    monkeypatch.setattr(L, "REGATE_S", 0.0)
+    monkeypatch.setattr(L.control, "REGATE_S", 0.0)
     L.tick(p)
     g = L.load(p)["stages"]["micgate"]["job"]
     assert int(p.job(c2.id).params["live_gate"]) == g and p.job(c2.id).params["live_gate_at"]
@@ -423,3 +423,18 @@ def test_gate_card_flags_a_ctf_fit_between_8_and_10_a(tmp_path):
     row = _rows(p)["micgate"]
     assert row["rejected_by"] == {"ctf_fit_a": 1} and row["flagged"] == {"ctf_fit_a": 1}, row
     assert "CTF fit resolution over 8 Å: 1" in row["flag_note"], row["flag_note"]
+
+
+def test_the_gate_reaches_the_extra_pickers(tmp_path):
+    """An extra picker merged with the stage's (options also) takes the micrograph gate as the stage's job does, and
+    every micrograph again when the gate stops."""
+    from celeris import scheduler
+    p, mc, pk, ex, movies, rng = _session(tmp_path)
+    pk2 = scheduler.queue_job(p, "Pick", dict(micrographs=mc.id), dict(diameter_a=150.0, figures="none"), "second")
+    L.set_stage(p, "pick", options=dict(also=[pk2.id]))
+    did = L.tick(p)
+    g = L.load(p)["stages"]["micgate"]["job"]
+    assert int(p.job(pk.id).params["curate"]) == g and int(p.job(pk2.id).params["curate"]) == g, did
+    assert g in p.job(pk2.id).inputs
+    L.set_stage(p, "micgate", state="stopped")
+    assert int(p.job(pk2.id).params["curate"]) == 0

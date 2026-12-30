@@ -1,7 +1,7 @@
-# RefineModel vs phenix.real_space_refine at matched geometry, and from a predicted model, at the release candidate (R9)
+# RefineModel vs phenix.real_space_refine at matched geometry, and from a predicted model: the E4 protocol run a second time
 
 The E4 protocol (`e4-matched-geometry-2026-11.md`, pre-registration e4-matched-geometry-prereg-2026-11-30.json with its two
-amendments) run again with the release branch's code, the 0.4.0 release candidate d69c56e0b: every Celeris arm again, the Phenix arms
+amendments) run again with the code of commit d69c56e0b: every Celeris arm again, the Phenix arms
 (Phenix 2.1-6048) as E4 ran them. Data: `records/data/e4-matched-geometry-rc-2026-12-13.json` (the analyze record, same
 structure as E4's; cases by anonymous ID) and `records/data/e4-matched-geometry-rc-calibration-2026-12-13.json` (the calibration entry's scores).
 
@@ -9,7 +9,7 @@ structure as E4's; cases by anonymous ID) and `records/data/e4-matched-geometry-
 
 ### (a) Matched geometry, half-map arm (primary)
 
-| Reading (16 cases) | E4 (348ada74) | Release candidate (d69c56e0b) |
+| Reading (16 cases) | E4 (348ada74) | Second run (d69c56e0b) |
 |---|---|---|
 | Cases matched (protocol) | 14 of 16, every one in the cdl-off scan | **5 of 16** (4 cdl off, 1 cdl on) |
 | Verdict (pre-registered rule) | ahead: free FSC +0.019 (+0.004 to +0.086), 11 / 3 | **not decided** (11 of 16 unmatched, more than a third); on the 5: -0.006 (-0.016 to +0.308), 2 / 3 |
@@ -56,7 +56,7 @@ RMSD 0.012-0.062 A at every weight). Doubled tolerances: 6 matched, +0.015 (-0.0
 
 ### (b) From a predicted model (15 entries)
 
-| 15 entries | E4 | Release candidate |
+| 15 entries | E4 | Second run |
 |---|---|---|
 | Within 3 A, Celeris (ModelFromSequence + RefineModel) / Phenix | 0.907 / 0.795; +0.021 (0.000 to +0.828), 10 / 4, tied | 0.907 / 0.795; +0.021 (0.000 to +0.835), 10 / 4, tied |
 | Within 1 A | 0.847; +0.296 (+0.152 to +0.691), 12 / 2 | 0.844; +0.286 (+0.155 to +0.702), 12 / 2 |
@@ -86,9 +86,9 @@ of the calibration scan comes within the matching tolerances (E4: weight 5 did).
   of these cases and the calibration entry, and lowered the free FSC at the same weight by 0.013-0.023: the sigma trades
   MolProbity angles against the fit to the half map not used in refinement.
 
-## How the release-candidate run was made (R9)
+## How this run was made
 
-- Code: the 0.4.0 release candidate d69c56e0b (release branch). Harness scripts/model_matched_geometry.py and the scorer
+- Code: commit d69c56e0b. Harness scripts/model_matched_geometry.py and the scorer
   scripts/modelrefine_heldout.py at that commit; they equal the E4 run's but for comments and the `--bench-record`
   argument (the record that says which entries' half maps have the other hand, now given explicitly).
 - Inputs: the E4 run's own files, unchanged: the 19-entry list, maps and half maps, deposited models, AlphaFold DB

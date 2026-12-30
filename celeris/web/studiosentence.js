@@ -20,6 +20,7 @@
 (function (root) {
   'use strict';
   const CMDM = () => (typeof module !== 'undefined' && module.exports ? require('./studiocmd.js') : root.CelerisStudioCmd);
+  const SELM = () => (typeof module !== 'undefined' && module.exports ? require('./studiosel.js') : root.CelerisStudioSel);
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
   // ------------------------------------------------------------------ words
@@ -871,6 +872,10 @@
       case 'clear': case 'reset': {
         if (verb === 'reset' && !L.length) refuse('reset what? (reset the view, reset the lighting)');
         const out = [];
+        // (delete / erase the selection: in the command language that deletes atoms, which the Studio does not do - refused,
+        // not read as clearing the selection)
+        if (at.some(p => p.spec === 'sel') && ['delete', 'erase'].includes(String(verbWord).toLowerCase()))
+          refuse(`the Studio does not delete atoms: hide sel hides them, select clear clears the selection`);
         if (at.some(p => p.spec === 'sel')) out.push('select clear');
         if (has(L, 'labels')) out.push('label delete');
         if (has(L, 'distances')) out.push('distance delete');
@@ -1189,6 +1194,24 @@
     'residues', 'degrees', 'degree', 'around', 'about', 'pixels', 'px', 'percent', '%', 'transparent', 'opaque', 'Å', 'please', 'and',
     'into', 'model', 'models', 'map', 'me', 'it', 'only', "'s", 'then', ';', ',', 'with', 'for', 'that']);
   function startsWithVerb(text) { const T = stripPrefix(lex(text)); return !!(T.length && verbOf(T)); }
+  // the words of a precise command outside its selections (web/studiosel.js: and / or / not / of inside a selection are
+  // the selection's - select /A and /B, color within 5 of :ATP red); broken: the line ends inside a selection (select /A
+  // and, show (/A or /B: the command's refusal says why, no sentence reading of it)
+  function outsideSelections(text) {
+    const C = CMDM(), S = SELM(); if (!C || !S || !C.tokens || /;/.test(text)) return null;      // (; joins two commands: a sentence)
+    const W = C.tokens(text).slice(1), out = [];
+    for (let i = 0; i < W.length;) {
+      let p = null;
+      try { p = S.prefix(W.slice(i), {mode: 'command'}); } catch (e) { return {broken: /ends too early|no closing/.test(e.message), words: out.concat(W.slice(i))}; }
+      if (!p) { out.push(...W.slice(i)); break; }
+      out.push(...W.slice(i, i + p.start)); i += p.end;
+    }
+    return {broken: false, words: out};
+  }
+  function bySelection(text, T = stripPrefix(lex(text))) {
+    const os = outsideSelections(text), mark = w => MARK.has(String(w).toLowerCase());
+    return !!(os && (os.broken || (T.slice(1).some(t => !t.q && mark(t.w)) && !os.words.some(mark))));
+  }
   const SHAPED = {move: /^move( [xy] [-+]?(\d+\.?\d*|\.\d+)(e-?\d+)?)+$/, zoom: /^zoom [-+]?(\d+\.?\d*|\.\d+)(e-?\d+)?$/};
   function isSentence(text) {
     const T0 = lex(text), T = stripPrefix(T0);
@@ -1197,6 +1220,8 @@
     const C = CMDM(), first = T[0].w;
     const precise = C && (own(C.COMMANDS, first) || first === 'colour' || first === 'sel');
     if (!precise || T.length !== T0.length || v.n > 1) return true;
+    // (a precise command whose mark words are all inside its selections, or whose selection does not read: no sentence)
+    if (bySelection(text, T)) return false;
     // (a verb that is also a precise command of a narrow shape - move x 4 y -2, zoom 1.5 - is a sentence otherwise: move light 1 up)
     if (own(SHAPED, first)) return !SHAPED[first].test(T.map(t => t.w).join(' '));
     // (open's own words map / model - open 7A4M map, open EMD-7770 map half1 - and clip's around - clip around interface
@@ -1209,7 +1234,8 @@
     if (!isSentence(text)) {
       try { return {message: await C.run(text, ctx), commands: [text]}; }
       catch (e) {
-        if (!startsWithVerb(text)) throw e;
+        // (a line read as a command for its selections - select /A and /B - is not read again as a sentence when it fails)
+        if (!startsWithVerb(text) || e.selection || bySelection(text)) throw e;
         const p = parse(text, info);
         if (!p.commands || (p.commands.length === 1 && p.commands[0] === text)) { if (p.error && !p.unknown) throw new Error(explain(p)); throw e; }
         return runAll(p, ctx, say);

@@ -533,6 +533,8 @@ def start(eng, z: dict, weight=None, rotamers: bool = False, rigid="auto", elast
         raise ValueError("accept or reject the open edit first")
     eng.tug = None
     w = eng.weight if weight is None else float(weight)
+    if x_start is not None:                         # (a placement past the map level's box: the level built again)
+        eng.cover(x_start)
     rt = eng.route(len(z["moving"]), what)          # a chain or a big range on a GPU when one is free now
     try:
         eng.live = FlexFit(eng, z, w, rotamers=rotamers, rigid=rigid, elastic=elastic, ss=ss, what=what, route=rt,

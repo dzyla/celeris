@@ -168,7 +168,7 @@ def _export(project: Project, job, fmt: str, mc=None, notes: list | None = None)
             raise ValueError(f"cryoSPARC export is for particle and alignment jobs ({', '.join(PARTICLE_JOBS)}, "
                              f"{', '.join(ALIGNMENT_JOBS)}, SymExpand); cryoSPARC imports movies / micrographs itself")
         return _cryosparc_particles(project, job, mc)
-    raise ValueError(fmt)
+    raise ValueError(f"export format {fmt!r}: relion or cryosparc")
 
 
 ALIGNMENT_JOBS = ("Class2D", "Select", "InitialModel", "Refine3D", "HeteroRefine", "Class3D", "LocalRefine",
@@ -365,9 +365,10 @@ def _relion_micrographs(project, job, movies=None, into=None, prefix=""):
     import json
     meta = [json.loads(m) for m in mi["meta"]]
     og, opt = _group_optics(project, job, mi["movie_id"].to_numpy(np.int64))
+    # rlnAccumMotionTotal: pixels of the movie, binned or not, as RELION's own motion correction writes it (measured:
+    # a movie drifting 2 px per frame over 12 frames at 2 A/px gives 21.93 with bin 1 and bin 2; its label text says A)
     base = dict(rlnMicrographName=mi["path"], rlnOpticsGroup=og,
-                rlnAccumMotionTotal=[(m.get("motion_path_a") or 0) / (job.params["apix"] * job.params["bin"])
-                                     for m in meta])
+                rlnAccumMotionTotal=[(m.get("motion_path_a") or 0) / job.params["apix"] for m in meta])
     _star(into.out(prefix + "corrected_micrographs.star"), {"optics": opt, "micrographs": pd.DataFrame(base)})
     if str(job.params.get("ctf") or "fit") == "none":   # no CTF fitted: no micrographs_ctf.star (RELION: --ctf No)
         return into.out(prefix + "corrected_micrographs.star")
@@ -1081,6 +1082,7 @@ def _mrc_paths(project, job, paths, mc=None) -> dict:
     if mc is None:
         mc = MrcCopies(os.path.join(os.path.dirname(job.out("particles.star")), "stacks_mrc"))
     out = {}
+    mc.prepare([real[p] for p in paths])             # (the copies written by several threads; path() then names them)
     for p in paths:
         if is_compact(real[p]):
             d = mc.path(real[p])

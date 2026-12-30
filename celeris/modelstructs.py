@@ -719,7 +719,8 @@ def report_of(project, j, rel: str, log=print) -> dict:
     m = mv.one_conformer(read(p))
     res = float(S.get("resolution_a") or 0.0)
     log(f"[structs] {_rel(project, p)}: {len(m)} atoms in {map_rel} at {res:g} A")
-    r = mv.report(vol, m, apix, origin, h1, h2, res, 0, 3.0, True, None, S.get("contour"), True, log=log)
+    r = mv.report(vol, m, apix, origin, h1, h2, res, 0, 3.0, True, None, S.get("contour"), True, log=log,
+                  ccd=mv.project_ccd(project, log))
     r["summary"] = dict(r["summary"], model=_rel(project, p), map=map_rel, origin_a=origin,
                         scored_for=j.name, warnings=mv.warnings_for(r["summary"]))
     mv.write_report(project, _Out(d, j), r, p, mp, apix, origin, f"{os.path.basename(p)} in {j.name}'s map")

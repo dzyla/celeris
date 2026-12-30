@@ -56,9 +56,11 @@ def test_many_inputs_validate_settings_and_explicit_clear(project):
     ins = dict(particles=ref.id)
     with pytest.raises(ValueError, match="at least 2"):
         jobs.new_job(prj, spec.type, {**ins, "references": [ref.id]})
-    # Reusing one map for two classes is deliberate and supported.
-    j = jobs.new_job(prj, spec.type, ins, dict(references=[str(ref.id), str(ref.id)]))
-    assert j.params["references"] == [str(ref.id), str(ref.id)]
+    # One map for two classes is refused (K different maps; helical classes excepted); a map and a decoy run.
+    with pytest.raises(ValueError, match="make an InitialModel"):
+        jobs.new_job(prj, spec.type, ins, dict(references=[str(ref.id), str(ref.id)]))
+    j = jobs.new_job(prj, spec.type, ins, dict(references=[str(ref.id), "decoy"]))
+    assert j.params["references"] == [str(ref.id), "decoy"]
     with pytest.raises(ValueError, match="at least 2"):
         jobs.new_job(prj, spec.type, {**ins, "references": []}, dict(references=[ref.id, ref.id]))
     vsp = jobs.registry()["VolumeTools"]

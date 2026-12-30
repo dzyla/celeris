@@ -33,7 +33,8 @@ intensity by a few percent, while the shot noise in each pixel is of the same or
 classified or reconstructed, its position must be known. *Pick particles (automatic)* (Pick) finds candidate positions
 on every micrograph by correlating it with a simple shape, a **blob**, or with **templates** (2D class averages, or
 projections of a 3D map). *Pick by hand, then train* (ManualPick) starts from particles you click on a few
-micrographs, turns them into templates and picks the rest the same way. Both write a table of picks, the particle
+micrographs. It either returns exactly those picks, or turns them into templates and picks the rest the same way,
+keeping your picks where you made them. Both write a table of picks, the particle
 centres in Å with a score and a few features each, which [[extract]] reads. The quantity estimated is the set of
 particle centres; the hard part is the threshold, because nothing on a micrograph says where the particles end and the
 noise begins.
@@ -83,10 +84,10 @@ against the correlation map's own statistics in a disk of radius $3D$ around $x$
 
 $$z(x) = \frac{c(x) - \langle c \rangle_x}{\sqrt{\langle c^2 \rangle_x - \langle c \rangle_x^2}}$$
 
-With the same disk this raised the average precision (AP, the area under the precision-recall curve against
-published particle positions) from 0.13 to 0.16 on EMPIAR-10017, from 0.18 to 0.26 on EMPIAR-10005 and from 0.45 to
-0.48 on T20S proteasome (EMPIAR-10025). The best shape also differs by particle: T20S scores best with a ring of 0.75
-of the radius (AP 0.54, against 0.06 for a disk of 0.6), EMPIAR-10017 the reverse (disk 0.6: 0.63; ring 0.75: 0.01).
+The best shape differs by particle. Picked with each shape alone and scored against the deposited particle positions
+(recall within half a diameter), T20S proteasome (EMPIAR-10025) is found best with a ring of 0.5 of the radius
+(recall 0.89, against 0.16 for a disk of 0.4), beta-galactosidase (EMPIAR-10204) with a disk of 0.6 (0.83, against 0.09
+for a ring of 0.75) ([data](https://github.com/dzyla/celeris/blob/main/records/data/blob-shape-vote.json)).
 Six shapes are tried (disks of 1.0, 0.8, 0.6 and 0.4 of the radius, rings of 0.75 and 0.5), and the micrographs choose.
 For each shape, the peaks of the micrograph and of its random-phase copies are counted above every score level $t$:
 $R(t)$ real peaks and $N(t)$ peaks per copy. The shape's evidence on that micrograph is the largest excess of real
@@ -111,24 +112,13 @@ vote. A shape of one's own is worth trying when the picks sit beside the particl
 white noise: the same power spectrum, no particles. The picker makes 8 copies of each micrograph and pools their peaks;
 every count $N(s)$ below is per copy. Each micrograph draws its own copies, from a seed taken from its name, so the same
 micrograph gets the same copies on every run and on every GPU. With a single copy drawn from one seed for every
-micrograph, the number of picks of a job depends on the draw: over 20 draws the half range was 14.8 % on
-beta-galactosidase (EMPIAR-10204, 24 micrographs) and 14.4 % on EMPIAR-10005, and the beta-galactosidase vote chose the
-disk of 0.6 in 5 of the 20 draws instead of 0.4. Because the same random phases give nearly the same copy of every
-micrograph, one unlucky draw moves every micrograph's threshold the same way. With 8 copies per micrograph and a seed
-per micrograph, the half range was at most 2.4 % on the six benchmark sets tested (beta-galactosidase 1.9 %) and the
-vote did not change in 20 draws. Against the single copy, the F1 score against the reference particles (mean of 20
-draws) changed by 0.000 to +0.011 on five sets; on beta-galactosidase, against the single-copy draws that chose the
-same disk of 0.4, it was 0.653 against 0.659, with 4 % fewer picks. The 5 single-copy draws that chose the disk of 0.6
-had a higher F1 score on this set (0.733): the two disks are nearly tied in the vote, and 8 copies settle it on the
-disk of 0.4. The 8 copies take 9 to 27 ms per micrograph on one RTX PRO 6000 Blackwell Max-Q (micrographs binned to at
-most 4 Å per pixel; 13 to 38 ms with one copy), and the 8 voting micrographs, which try all six shapes, take about 3.3
-times as long as with one copy (110 to 323 ms each). Against one copy, a job therefore takes 9 to 27 ms longer per
-micrograph, plus 0.6 to 1.8 s for the 8 voting micrographs together.
+micrograph, the number of picks of a job depends on the draw, and because the same random phases give nearly the same
+copy of every micrograph, one unlucky draw moves every micrograph's threshold the same way; 8 copies per micrograph and
+a seed per micrograph make the counts and the shape vote reproducible. The copies add milliseconds per micrograph, and
+the 8 voting micrographs, which try all six shapes, take longer than the others.
 
 **Artefacts.** A small, very dark object such as an ice crystal or an ethane drop can carry a large share of a
-micrograph's power in the picking band: on eight beta-galactosidase tutorial micrographs (EMPIAR-10204) one crystal of
-about 50 Å each, at 41 to 55 robust standard deviations of the prepared image, held 8 to 14 % of it on 0.1 % of the
-area. A random-phase copy spreads that power over the whole image, so the copies' peaks rose and with them the
+micrograph's power in the picking band on a small share of its area. A random-phase copy spreads that power over the whole image, so the copies' peaks rose and with them the
 automatic threshold and the noise floor of every particle on the micrograph. Before the copies are made, the picker
 therefore sets such artefacts to the background of the prepared image, in the image it scores and in the one whose
 spectrum the copies take: pixels at 16 robust standard deviations or more, or whose local rms over a disk of a quarter
@@ -138,11 +128,12 @@ micrographs each) reach 11.3 and 6.1 at most. The contamination filters (`max_st
 as it is, and a micrograph without such an artefact is picked as if there were no masking. No candidate is taken on
 the masked pixels. With a dark disk of 30 Å radius (15 robust standard deviations of the micrograph) added at a random place to
 each micrograph of those six sets (24 to 100 micrographs each), the share of picks more than two diameters from it that
-changed fell from 0.15 to 0.33 to between 0.008 and 0.035 on five sets, and from 0.023 to 0.003 on the sixth. A
+changed fell from 0.15 to 0.33 to between 0.008 and 0.034 on five sets, and from 0.023 to 0.003 on the sixth. A
 fainter, larger disk (150 Å, 6 standard deviations) is masked only in part: the changed share fell from 0.02 to 0.27 to
 0.02 to 0.20. On the micrographs as they are, masking against not masking, the recall of the reference particles
 within half a diameter was the same or higher on all six sets (EMPIAR-10204: 0.876 against 0.828), the precision the
-same or up to 0.021 lower, and the F1 score differed by -0.002 to +0.005 (scripts/pick_artefact_eval.py).
+same or up to 0.021 lower, and the F1 score differed by -0.002 to +0.005 (scripts/pick_artefact_eval.py;
+[data](https://github.com/dzyla/celeris/blob/main/records/data/pick-artefact-2026-12-10.json)).
 
 **The automatic threshold.** Let $R(s)$ be the number of the micrograph's peaks with score at least $s$ and $N(s)$ the
 same count on the random-phase copies (per copy). The **ratio rule** takes the lowest score at which the copies'
@@ -164,15 +155,16 @@ floor stops a micrograph whose copy holds few peaks from keeping every candidate
 
 The threshold is generous on purpose: 2D classification removes extra junk well, but cannot recover particles that
 were never picked. On beta-galactosidase (EMPIAR-10204, the 24 movies of the RELION tutorial) the map from the excess
-rule's 5,100 picks reached 3.09 Å against 3.16 Å from the ratio rule's 3,980 picks. $\alpha$ is a ratio of peak counts,
-not a false-discovery rate: in simulations at $\alpha$ = 0.75 the share of false picks was 0.86 to 0.89 on micrographs
-of white noise and 0.05 to 0.42 with coloured noise, and 10 of 12 empty micrographs received picks.
+rule's 5,100 picks reached 3.09 Å against 3.16 Å from the ratio rule's 3,980 picks
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/pick-measurements.md#the-automatic-threshold)).
+$\alpha$ is a ratio of peak counts, not a false-discovery rate: the random-phase copy keeps the particles' power.
 
 **Picks not told from noise** (a warning only). After the threshold, the candidates are compared with the highest peak
 of each of the first 4 random-phase copies. A micrograph whose best candidate does not beat all four is flagged: with noise
 alone that happens with probability 4/5 (the micrograph's own maximum is the largest of 5 equally likely maxima with
 probability 1/5). The flag does not change the threshold; used as a threshold it removed real particles too (on
-EMPIAR-10204 up to 358 of 2,845 true picks, on 3 of 24 micrographs with about 200 particles each).
+EMPIAR-10204 up to 358 of 2,845 true picks;
+[record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/pick-measurements.md#the-automatic-threshold)).
 
 **Laplacian of Gaussian** (`blob_shape` log). The scale-normalised operator $-\sigma^2 \nabla^2 G_\sigma$ in Fourier
 space,
@@ -194,8 +186,8 @@ only). A position's score is the best normalised correlation over templates and 
 mode of the candidates' score histogram: below it noise maxima dominate.
 
 **Peaks and features.** Candidates are local maxima at least `min_dist_frac` $\times D$ apart (greedy, best first),
-with sub-pixel positions from a parabola through the score map. On T20S, 0.5 recovered 90.8 % of the particles and 0.4
-97.2 % at 1.6 times the picks. Each candidate keeps its score, its local standard deviation relative to the
+with sub-pixel positions from a parabola through the score map. On crowded micrographs a smaller `min_dist_frac`
+recovers more of the particles at the cost of more picks. Each candidate keeps its score, its local standard deviation relative to the
 micrograph's median (`max_std`: carbon edges and ice crystals vary strongly) and its mean over two diameters in
 micrograph standard deviations (`max_mean`: thick ice, carbon). Rows and columns at the border that barely differ from
 their neighbours are padding from another program's motion correction; nothing is picked there.
@@ -205,9 +197,9 @@ into five regions: ice, support film, thick ice, edge and contamination. It was 
 a disk around every published particle of the training sets (among them EMPIAR-10005, -10017, -10025, -10075, -10077,
 -10093 and -10240), the other regions are the strong tails of the local mean intensity and local variance where no
 particle is near. A candidate is dropped when its probability of ice, the maximum over half a diameter around it, is
-below `region_min` (0.05). On data sets it was not trained on (EMPIAR-10081, EMPIAR-10204, EMPIAR-10345) this limit
-alone kept 100 % of the published particles and removed 0 to 0.1 % of the picks: it asks only for some ice near a
-pick, so it keeps nearly every pick that lies on a crystal or an edge.
+below `region_min` (0.05). This limit asks only for some ice near a pick, so it keeps nearly every pick that lies on
+a crystal or an edge: on seven hand-masked test sets it removed 0.2 % of the automatic blob picks on marked junk
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/pick-measurements.md)).
 
 **Picks on junk.** What lies under the pick itself is judged by a second small U-Net, the **junk network**, learned
 from hand-drawn masks of ice crystals, contamination, aggregates, hole edges and carbon film (the MicrographCleaner
@@ -229,19 +221,55 @@ was 0.75, against 0.37 for the edge and contamination classes of the region map;
 on marked junk (0.2 % with the region limit alone) and 1.37 % of those on clean ice (most in EMPIAR-10203, about 380 Å
 particles). Two thirds of the picks on marked junk remain, mostly on small specks. Of the curated particles of eight
 picking sets not used for training, 1.10 % were left out on average, at most 3.8 % on EMPIAR-10669, where some
-particles lie on the carbon film (docs/training.md). The filter is not a filter for junk particles in ice: 2D
+particles lie on the carbon film (docs/training.md; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/pick-measurements.md)). The filter is not a filter for junk particles in ice: 2D
 classification removes those.
 
 **Membranes and filaments.** With `membrane` set, membranes (vesicles, enveloped particles) are traced first and the
 picks are placed relative to them: *trace* only records each pick's signed distance to the membrane, *avoid* drops
 picks on the bilayer, *outside* / *inside* keep picks within a distance band on one side, and *along* places candidates
-at a fixed step along each membrane, for side views of proteins standing on it. With `filament_width_a` > 0, filaments
+at a fixed step along each membrane, for side views of proteins standing on it. A round vesicle is traced as one closed
+contour from the evidence of its whole rim, also where the rim is faint or crowded with protein; for proteins on vesicles
+use *along*; `membrane_offset_a` (75 Å by default, the distance of the protein centres from the bilayer's middle for proteins
+of about 150 Å) is set to the distance of the proteins in the data, and 0 puts the candidates on the bilayer. With `filament_width_a` > 0, filaments
 are traced instead and cut into segments; [[filaments]] describes that route.
 
 **ManualPick.** Your clicked picks are cut from the prepared micrographs, centred and aligned into a few reference-free
 2D classes: these are the templates (`templates`, 4). Template picking then suggests picks on `suggest` (4) more
 micrographs for you to check. Each pick is scored by templates made from the *other half* of the picks, because
-in-sample scores are about 0.03 higher and made the threshold too strict (70 % recall against 98 %).
+in-sample scores are higher and would make the threshold too strict.
+
+The job ends in one of two ways (`picks_from`). With *manual* the output is the list of your picks and nothing else:
+no templates are made and no micrograph is read. With *both*, every micrograph is matched with the templates,
+including the micrographs you picked by hand (`repick_mine`). There the two lists are merged by one rule. Your picks
+are written at the positions you gave them. A candidate of the templates closer to one of your picks than
+`min_dist_frac` × the diameter, and never less than half the diameter, is the same particle and is left out. Half the
+diameter is the distance at which **Extract particles** and the 3D jobs treat two picks as one particle, so no
+candidate is left that could later replace your pick as its duplicate; where a larger distance is set in **Extract
+particles**, or two picks become one particle when re-centred on a refinement, a pick made by hand is kept in
+preference to a learned one. A candidate within 0.3 × the diameter of a
+suggestion you removed is left out as well. The remaining candidates above the threshold are the particles you did not click, and they are added,
+within two limits taken from your own picks on that micrograph. The templates score your picks there as they score
+every candidate, so those scores show what a particle of this micrograph looks like to the picker. A candidate is
+added only if it scores at least the 10th percentile of them (and at least the job's threshold). At most twice as many
+candidates as you picked are added, the best-scoring first; more are added only if they score at least the lower
+quartile of your picks, that is, if they look as good as most of what you clicked. The scores are those of your
+clicked picks when at least 5 of them have a candidate, otherwise those of all your picks there, otherwise those of
+the training picks. The limits apply to every micrograph that holds picks of yours, whether or not you finished
+reviewing it. The limit by number is the exception: it is not applied to a micrograph that you did not review and that
+holds fewer than 5 of your picks, because one particle added beside suggestions that were not checked does not say how
+many particles the micrograph holds (on the synthetic test micrograph of tests/test_manualpick.py, 81 particles and one
+hand pick, the limit by number removed a quarter of the particles and the score limit none). A micrograph picked by
+hand therefore cannot receive many times more picks than you made from a picker that scores its candidates lower than
+your own particles.
+
+{{code celeris.manualpick.own_limits}}
+
+{{code celeris.manualpick.cap_additions}}
+
+The `source` column of the picks table records the origin of each pick (0: templates, 1: clicked, 2: a suggestion you
+accepted).
+
+{{code celeris.manualpick.merge_picks}}
 
 The suggestions you remove act in three ways. From 3 removals they set the threshold: the score with the best
 $F_1 = 2\,\mathrm{TP} / (2\,\mathrm{TP} + \mathrm{FP} + \mathrm{FN})$ on the micrographs you checked, where picks and wrong
@@ -264,10 +292,9 @@ grown by one particle diameter, and the junk found by the junk network that the 
 contamination, edges; *Junk found by the network*, on), taken as the network outlines it. As in the pickers, the
 network's junk is not used on a micrograph where it covers most of the image or where most of the best-scoring quarter
 of the candidates lie on it. On 7 hand-masked test sets (blob picks), the zones covered 25.2 % of the picks on marked
-junk and 1.29 % of those on clean ice without the network's junk, and 44.8 % and 2.46 % with it (one set of 380 Å
-particles accounted for most of the increase on clean ice: 0.89 to 7.85 %). On 8 picking sets with curated particles,
-1.61 % of the particles lay in the zones without it and 2.04 % with it (the largest, 4.00 to 5.73 %, on a sample that
-adsorbs to the carbon film; switch the option off for such a sample). Painted zones (zone pen, `Z`) override both.
+junk and 1.29 % of those on clean ice without the network's junk, and 44.8 % and 2.46 % with it. On 8 picking sets
+with curated particles, 1.61 % of the particles lay in the zones without it and 2.04 % with it (the largest, 4.00 to
+5.73 %, on a sample that adsorbs to the carbon film; switch the option off for such a sample) ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/pick-measurements.md)). Painted zones (zone pen, `Z`) override both.
 
 ## A worked example
 
@@ -285,7 +312,9 @@ of them true (precision 0.93, recall 0.93). The excess is at most $E$ = 94.5, a 
 best 378 peaks reach down to 1.46. The lower of the two is raised to the floor of 1.75. At that threshold 271 picks are kept:
 147 of the 150 particles are found (recall 0.98) at a precision of 0.54. The right panel shows the trade-off: a
 threshold of 2.5 would give a precision of 0.92 but lose 7 % of the particles, which cannot be recovered later, while
-2D classification removes the background picks.
+2D classification removes the background picks. The micrograph, the picks and these numbers are computed by
+scripts/wiki_figures/movies.py (figures pick-blob and pick-threshold; the second shows the thresholds, $E$ and the
+kept picks' precision and recall in the figure).
 
 {{figure pick-threshold "Left: the number of peaks with a score of at least $s$ on the micrograph of Figure 1 and on its random-phase copies (per copy), their difference, and 0.75 times the micrograph's count. Dotted lines: the ratio rule's score, the score of the best $4E$ peaks, and the floor `min_score`; the automatic threshold is the lower of the first two, raised to the floor. Right: recall and precision of the kept picks against the simulated particle positions, as functions of the threshold."}}
 
@@ -295,7 +324,10 @@ Each picker was run at its defaults, with the stated particle diameter, on 100 m
 and its kept picks were matched one to one to the deposited particle coordinates within half a diameter. The deposited
 sets are the authors' final selections, so many "false" picks are real particles the authors did not keep: the
 precision is a lower bound, most of all on EMPIAR-10444 and EMPIAR-10671. The region filter ran with its ice limit
-alone, without the junk rule described above. Precision / recall:
+alone, without the junk rule described above. The DeepPick column is the general model shipped before version 0.4.4
+(threshold 0.3, four scales); the current model's average precision on held-out data sets is on the [[deeppick]] page.
+Precision / recall (blob and DeepPick:
+[data](https://github.com/dzyla/celeris/blob/main/records/data/deeppick-default-2026-11.json); LoG: [data](https://github.com/dzyla/celeris/blob/main/records/data/picking-precision-2026-11.json)):
 
 | Data set | Blob (default) | LoG | DeepPick, general model |
 |---|---|---|---|
@@ -318,7 +350,8 @@ general model of [[deeppick]] is the most precise on large or symmetric particle
 of the crowded T20S, but under-calls the tilted collection. Template picking, as run with the classes a user would keep
 from a first 2D classification, kept more picks than the blob at lower precision on EMPIAR-10345, -10671 and -10444.
 After 2D classification (Extract, then Class2D with 50 classes) the share of particles in good classes followed the
-pick precision: 0.65 (blob) against 0.99 (DeepPick) on EMPIAR-10216.
+pick precision: 0.65 (blob) against 0.99 (DeepPick) on EMPIAR-10216 (false picks and floors:
+[data](https://github.com/dzyla/celeris/blob/main/records/data/picking-precision-2026-11.json)).
 
 ## Picking on denoised micrographs
 
@@ -334,7 +367,7 @@ score scales under one threshold.
 
 Measured on five EMPIAR sets (a Denoise job trained from scratch on 48 micrographs for 300 s; scored on the 50
 micrographs it did not train on), average precision raw /
-denoised:
+denoised ([data](https://github.com/dzyla/celeris/blob/main/records/data/pick-on-denoised-2026-11.json)):
 
 | Data set | Blob | DeepPick, general model |
 |---|---|---|
@@ -350,7 +383,9 @@ automatic threshold where it gains (EMPIAR-10216: precision 0.65 to 0.95; after 
 particles in good classes 0.65 to 0.98), but it kept fewer of the deposited particles on EMPIAR-10028 (recall 0.99 to
 0.96) and EMPIAR-10345 (0.93 to 0.82). DeepPick's general model, trained on raw micrographs, picks worse on denoised
 ones on four of the five sets; a network trained on denoised micrographs from the same 2D selection gained on one set
-and lost on two. The default stays raw.
+and lost on two. The default stays raw. The table's DeepPick column is the general model shipped before version 0.4.4;
+the current one is also worse on denoised micrographs, and DeepPick warns when it runs the general model on them
+([[deeppick]], "On denoised micrographs").
 
 ## The algorithm
 
@@ -363,7 +398,8 @@ For each micrograph (on several GPUs at once when `gpus` gives several):
    micrograph's real area.
 4. Region map and each candidate's probability of ice, set to 0 where the junk network finds the pick on a crystal,
    an edge, a dark speck or the carbon film; the region map is saved for the page's overlay.
-5. Kept: score at least the threshold (`threshold`, or the micrograph's automatic one with its `noise_floor`) and at
+5. Kept: score at least the threshold (`threshold`, or the micrograph's automatic one with its `noise_floor`; with
+   `learned_confirm` also the candidates below the automatic one that the general learned picker confirms) and at
    most `upper_threshold`, local standard deviation at most `max_std`, absolute local mean at most `max_mean`,
    probability of ice at least `region_min`.
 6. Write every candidate with its columns and a keep flag. The Pick page's threshold slider and *Apply to all* change
@@ -416,11 +452,12 @@ Pick:
 | `upper_threshold` | empty | Picks scoring above this are dropped (very strong blobs: ice, aggregates). |
 | `noise_floor` | 0.3 | Automatic threshold only: a candidate's plain correlation must reach this quantile of the random-phase copies' peaks. Chosen on the seven data sets above: precision rose on every set (EMPIAR-10028 0.33 to 0.74, EMPIAR-10216 0.53 to 0.64) for at most 0.9 points of recall. 0: off. |
 | `min_score` | 1.75 | Automatic threshold only: its lowest value (z). Where the copy has few peaks (EMPIAR-10028, 280 Å ribosomes) the threshold otherwise fell to about 0. 0: off. |
+| `learned_confirm` | off | Automatic threshold of the automatic blob only: a candidate below the threshold that scores at least `min_score` is also kept where the general network of [[deeppick]] picks the same place (within a quarter diameter). Preset **Crowded micrographs (learned confirmation)**. On six test sets it kept more real particles after 2D classification on crowded, high-contrast micrographs and fewer on a sparse, low-contrast set; three of the six were in the network's training data (measured with the network shipped before version 0.4.4; the current one confirms at a score of 0.2, chosen so that it keeps about as many candidates on five development data sets as the earlier one did at 0.5) ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/picking-crowded-threshold.md)). |
 | `min_dist_frac` | 0.5 | The closest two picks may be, times `diameter_a` (crowded particles: 0.4). |
 | `max_std`, `max_mean` | 2, 3 | Contamination filters: the largest local standard deviation (relative to the micrograph's median) and the largest absolute large-scale mean (in micrograph standard deviations). |
 | `region_filter`, `region_min` | on, 0.05 | Drop candidates whose probability of ice is below `region_min`, and picks on junk (above). Off on negative stain. Filaments: no ice probability; traces are cut where they lie on contamination. |
 | `pick_on_carbon` | off | Keep picks on the carbon film beyond a hole edge, for a sample that adsorbs to the film; junk then counts only where the region map also sees a crystal or an edge. |
-| `templates` | 0 | Template picking: a Class2D or Select job (its class averages) or a Refine3D, InitialModel, HeteroRefine or Sharpen job (projections of its map). |
+| `templates` | 0 | Template picking: a Class2D, Select or ClassAverages job (its class averages), a Projections job (its projections), or a job with a map such as Refine3D, InitialModel, HeteroRefine, Class3D or Sharpen (projections of its map). |
 | `template_classes` | none | 2D templates: only these classes (1-based); HeteroRefine / Class3D: the class whose map is projected. |
 | `template_file` | empty | Templates from outside the project: an .mrcs of class averages (white protein) or an .mrc map. |
 | `template_ctf` | on | Templates multiplied by the magnitude of each micrograph's CTF. |
@@ -428,8 +465,8 @@ Pick:
 | `angle_step` | 0 | In-plane step of the templates (degrees); 0: one working pixel at the particle's edge. |
 | `membrane` | off | trace, avoid, outside, inside or along (above). |
 | `membrane_bilayer_a` | 37 | Distance between the bilayer's head-group lines (Å). |
-| `membrane_min_a`, `membrane_max_a` | 0, 0 | outside / inside: the band of distances from the membrane's middle (Å); 0: from a particle touching the membrane to one diameter further. |
-| `membrane_offset_a`, `membrane_step_a`, `membrane_undecided` | 0, 0, drop | along: the pick's offset along the membrane's outward normal, the step between picks (0: `min_dist_frac` times the diameter), and what to do where the curvature does not decide which side is outside. |
+| `membrane_min_a`, `membrane_max_a` | 0, 0 | outside / inside: the band of distances from the membrane's middle (Å); 0: from half the bilayer plus half the particle diameter (a particle touching the membrane) to half the bilayer plus one diameter. |
+| `membrane_offset_a`, `membrane_step_a`, `membrane_undecided` | 75, 0, drop | along: the pick's offset along the membrane's outward normal, the step between picks (0: `min_dist_frac` times the diameter), and what to do where the curvature does not decide which side is outside. |
 | `membrane_threshold`, `membrane_min_length_a` | 1, 300 | Membranes kept: saliency relative to the automatic membrane threshold, and the shortest length (Å). |
 | `filament_width_a`, `filament_step_a` | 0, 0 | Filament picking ([[filaments]]): the filament's diameter (Å) and the step between segments (0: half the width). |
 | `curate` | 0 | Pick only the micrographs a Curate, Starred or BestMicrographs job accepts. |
@@ -439,7 +476,9 @@ Pick:
 
 ManualPick: `diameter_a` (0: measured in the picker first), `dark` (on), `templates` (4: the templates trained from the
 picks), `suggest` (4: micrographs picked per *Suggest* for you to check), `min_dist_frac` (0.5) and `curate` (0), each
-as above.
+as above; `picks_from` (both: your picks and the picks of the picker trained on them; manual: exactly your picks, with
+no training) and `repick_mine` (on: the trained picker also adds, on the micrographs you picked, the particles you did
+not click; off: those micrographs keep exactly your picks).
 
 ## Reading the results
 
@@ -462,7 +501,8 @@ as above.
 - **A wrong diameter.** Too small, and the picker fires on domains or on the edge of each particle (two picks per
   particle); too large, and neighbouring particles merge into one pick. Measure the short dimension on a micrograph.
 - **Crowded micrographs.** Blob picks fall into the gaps between close-packed particles (EMPIAR-10216 above). Lower
-  `min_dist_frac` to 0.4, or use templates, [[deeppick]] or [[templatematch]].
+  `min_dist_frac` to 0.4, set `learned_confirm` on (preset **Crowded micrographs (learned confirmation)**), or use
+  templates, [[deeppick]] or [[templatematch]].
 - **Precision is not the goal of the first pick.** A strict threshold looks cleaner but loses particles that 2D
   classification could have kept; raise the threshold only after looking at the classes.
 - **A sample on the carbon film.** Particles that adsorb to the support film are left out as picks on carbon. Look at

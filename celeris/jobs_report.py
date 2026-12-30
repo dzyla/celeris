@@ -46,7 +46,8 @@ def _scale_to_data(clf, idx, A, t, vol: torch.Tensor, b: int, res_a: float, n: i
     ctf = ctf_2d(clf.ctf_p[j].to(dev), clf.optics, fy, fx, box_a)[:, band]
     tt = t[sel].to(dev)
     P = v.project(A[sel].to(dev), band) * ctf * torch.exp(-1j * TWO_PI / box_a * (fxb * tt[:, 0, None] + fyb * tt[:, 1, None]))
-    return float((x.conj() * P).real.sum() / (P.abs() ** 2).sum().clamp_min(1e-20))
+    from .abinitio import half_plane_scale, half_plane_weight
+    return float(half_plane_scale(x.reshape(-1), P.reshape(-1), half_plane_weight(fx, band).repeat(len(x))))
 
 
 def search_scale(clf, idx, A, t, vol: torch.Tensor, b: int, res_a: float, last: float, failed: list,
@@ -217,7 +218,8 @@ def refinement_report(job, tag: str, sym: str, box_a: float, apix: float, A_star
                       class_res=None, searched: bool = False, halves=None, corrected=None,
                       diameter_a: float | None = None, device=None,
                       log=print, directional: bool = True, limit_tilt=0.0, helical: bool = False,
-                      moved_sym: str | None = None, nomask=None, view_masks=None, fit_carried: bool = False) -> dict:
+                      moved_sym: str | None = None, nomask=None, view_masks=None, fit_carried: bool = False,
+                      class_post=None) -> dict:
     """Diagnostics every 3D refinement writes (Refine3D, HeteroRefine, LocalRefine): FSC curves (fsc.png + fsc.json /
     .star / .xml), angular distribution (views.png + views.json, angdist.bild for ChimeraX; per class with classes),
     progress per iteration (progress.png), per-particle fit / shift / orientation change (particles.png), map
@@ -281,7 +283,7 @@ def refinement_report(job, tag: str, sym: str, box_a: float, apix: float, A_star
     dg.write_angdist_bild(out_("angdist.bild"), rot, tilt, box_a, radius)
     warnings = list(stats["warnings"]) + set_warn
     plots3d.fsc_figure(out_("fsc.png"), curves, box_a, apix, tag, styles=styles)
-    plots3d.views_figure(out_("views.png"), rot, tilt, tag, stats, limit_tilt=limit_tilt)
+    plots3d.views_figure(out_("views.png"), rot, tilt, tag, stats, limit_tilt=limit_tilt, sym=sym)
     out = dict(scf=stats["scf"], view_coverage=dict(occupied=stats["occupied"], top10_share=stats["top10_share"]))
     if cls is not None:
         groups, per = [], []
@@ -289,10 +291,13 @@ def refinement_report(job, tag: str, sym: str, box_a: float, apix: float, A_star
             sel = cls == i
             if sel.sum() >= 10:
                 st = dg.angular_stats(A.cpu()[torch.as_tensor(sel)], sym)
-                groups.append((lab, rot[sel], tilt[sel], st))
+                # (class_post (N, K): a particle counts in its class's map by its probability of that class - its pose
+                # is the one refined in that class, so it is not drawn in the others')
+                groups.append((lab, rot[sel], tilt[sel], st) if class_post is None or len(class_post) != len(cls) else
+                              (lab, rot[sel], tilt[sel], st, np.asarray(class_post, np.float64)[sel, i]))
                 dg.write_angdist_bild(out_(f"class{i + 1:02d}_angdist.bild"), rot[sel], tilt[sel], box_a, radius)
                 per.append(dict(cls=i + 1, scf=st["scf"], occupied=st["occupied"]))
-        plots3d.views_grid_figure(out_("views_classes.png"), groups, tag)
+        plots3d.views_grid_figure(out_("views_classes.png"), groups, tag, sym=sym)
         out["class_views"] = per
     if history:
         plots3d.refine_history_figure(out_("progress.png"), history, tag, classes=cls is not None)

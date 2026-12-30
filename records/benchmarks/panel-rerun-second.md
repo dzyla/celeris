@@ -162,3 +162,26 @@ Open:
   leave out 9 of 100 micrographs (defocus over 4 um), with no effect on the resolution.
 - Sharpen's local-resolution step: 2.6-4.6 x longer on two entries, probably node CPU load; a repeat on an idle node
   would settle it.
+
+
+## Rerun at 1cfcef747 (0.4.4), the values the manuscript cites
+
+cluster jobs 96727-96734, one RTX 4500 Ada per entry, the protocol above (bundles <development scripts>/R50_PANEL8,
+harness scripts/panel_run.py of the commit; EMPIAR-10031 as R50_PANEL10031 on paper/orphan-runs, with the amended select
+rule: 22 of 35 classes at 20 A). Data file `records/data/panel8-044.json`. Correct (the panel's rule) on 8 of 8; under the
+manuscript's 8-A limit 7 of 8 (EMPIAR-10671 at 10.7 A is not). Review holds: 0.
+
+| Entry | reported / map-model FSC 0.5 (A) | record above | CC_mask | correct | wall min | holds |
+|---|---|---|---|---|---|---|
+| 10025 | 2.69 / 2.787 | 2.69 / 2.788 | 0.8185 | yes | 24.4 | 0 |
+| 10216 | 2.11 / 2.064 | 2.13 / 2.09 | 0.8319 | yes | 29.2 | 0 |
+| 10028 | 4.07 / 4.301 | 4.19 / 4.456 | 0.7864 | yes | 26.5 | 0 |
+| 10097 | 3.32 / 3.419 | 3.49 / 4.604 | 0.8527 | yes | 31.1 | 0 |
+| 10671 | 6.64 / 10.725 | 10.22 / 18.606 | 0.335 | yes (coarser than 8 A) | 34.3 | 0 |
+| 10345 | 5.16 / 6.162 | 7.04 / 7.896 | 0.563 | yes | 20.3 | 0 |
+| 10444 | 3.18 / 3.187 | 3.32 / 6.689 | 0.6705 | yes | 63.3 | 0 |
+| 10031 | 4.20 / 7.384 | 4.26 / 7.123 | 0.7727 | yes | 36.6 | 0 |
+
+- EMPIAR-10444 and -10671 (masks 179 and 162 A, at or under InitialModel's 180-A small-particle limit) ran InitialModel in
+  its high band: 2,779 s and 1,099 s against 329 s and 224 s above; both maps became correct by the panel's rule
+  (map-model FSC 0.5 6.69 -> 3.19 A and 18.6 -> 10.7 A).

@@ -47,8 +47,10 @@ sides ($\lambda$ the electron wavelength, [[ctf]]). At 300 kV ($\lambda$ = 0.019
 about 318 Å. The box in micrograph pixels is the next FFT-friendly even size ($2^a 3^b 5^c$). With a negative-stain job
 without CTF (`ctf` none) nothing is delocalised and the box is 1.5 $L$.
 
-The measured cost of a small box at about 3 Å: on beta-galactosidase (EMPIAR-10204) Refine3D reached 2.99 Å instead
-of 3.03 Å (corrected FSC at 0.143) when the box grew from 212 to 283 Å. On crowded micrographs a larger box was
+The measured cost of a small box at about 3 Å: on beta-galactosidase (EMPIAR-10204, 5,132 particles of the 24
+tutorial movies at 0.885 Å per pixel, Refine3D at its defaults with D2 from the same start) Refine3D reached 2.95 Å
+instead of 3.03 Å (corrected FSC at 0.143) when the box grew from 212 to 283 Å, and 2.96 Å at 340 Å
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/untraced-044.md)). On crowded micrographs a larger box was
 neutral to worse (INX-6, EMPIAR-10291, 296 to 394 Å: the neighbours came in). The automatic box is a balance; the
 Extract job warns when its box is under 1.5 times the particle.
 

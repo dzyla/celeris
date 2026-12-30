@@ -252,7 +252,7 @@ def test_hand_choice_is_carried_to_every_new_round(tmp_path, monkeypatch):
     assert g4["carried_from"] == mine.name and g4["carried_round"] == 2, g4
     assert "your choice of round 2" in str(_rows(p)["select"].get("why")), _rows(p)["select"].get("why")
     # a carry that keeps nothing: your choice is asked for (a waiting Select)
-    monkeypatch.setattr(L, "carry_choice", lambda prj, base, c: ([], "0 classes by their particles"))
+    monkeypatch.setattr(L.select, "carry_choice", lambda prj, base, c, **kw: ([], "0 classes by their particles"))
     _round(p, c2, 5)
     did = L.tick(p)
     s4 = p.job(L.load(p)["stages"]["select"]["job"])
@@ -314,6 +314,11 @@ def test_counts_say_what_was_picked_before_the_gate_left_it_out(tmp_path):
     c = _rows(p)["pick"]["counts"]
     assert (c["done"], c["passed"], c["made"], c["late"]) == (2, 3, 4, 1), c
     assert c["text"].endswith("1 picked before the gate left them out)") and f"passed by {g.name}" in c["text"], c
+    row = _rows(p)["pick"]                           # the card's headline as the counts line: 2, not the 3 picked
+    with p._db() as db:
+        kept = dict(db.execute("SELECT movie_id, n_kept FROM picks WHERE job_id=?", (pk.id,)).fetchall())
+    assert row["done"] == 2 and row["picks"] == sum(kept.values()) - kept[int(movies[3])], (row["done"], row["picks"])
+    assert "late_ids" not in c
 
 
 def _round_as(p, c2, rnd, cls):
@@ -466,8 +471,8 @@ def test_a_pause_while_the_tick_starts_continuous_2d_again_is_not_undone(tmp_pat
     def retry(t, k, j):                                          # the Pause lands here, after act()
         L.set_stage(p, "class2d", state="paused")
         return real(t, k, j)
-    monkeypatch.setattr(L, "_retry", retry)
-    monkeypatch.setattr(L, "_mem_down", lambda *a, **k: None)
+    monkeypatch.setattr(L.jobs, "_retry", retry)
+    monkeypatch.setattr(L.jobs, "_mem_down", lambda *a, **k: None)
     t = L._Tick(p, lambda *a: None)
     try:
         L._t_class2d(t)
@@ -494,3 +499,208 @@ def test_a_stage_cleared_while_the_tick_makes_its_job_gets_no_job(tmp_path):
     t.flush(always=True)
     assert L.load(p)["stages"]["class2d"].get("job") is None
     assert p.job(made.id).status == "cancelled"
+
+
+def _round_files(p, c2, rnd, cls, imgs, keep=True, summary=True):
+    """Round rnd of a continuous Class2D written as the job writes it: its particle table and classes.mrcs, then the
+    kept round (jobs.keep_live_round) and the summary; keep / summary False stop before those steps."""
+    from celeris import jobs
+    ex = p.job(int(c2.params["particles"]))
+    t = p.table(ex, "particles").read(["uid"])
+    p.table(c2, "particles").write(dict(uid=np.asarray(t["uid"]), cls=np.asarray(cls, np.int32)),
+                                   np.asarray(t["movie"], np.uint32))
+    p.write_mrc(p.job(c2.id).out("classes.mrcs"), np.asarray(imgs, np.float32), 4.0)
+    rows = [dict(cls=str(k + 1), particles=int((np.asarray(cls) == k).sum()), res_a=10.0 + rnd) for k in range(len(imgs))]
+    if keep:
+        jobs.keep_live_round(p, p.job(c2.id), rnd)
+    if summary:
+        p.write_summary(p.job(c2.id), dict(particles=len(cls), table=rows, round=rnd, live=dict(state="waiting", round=rnd)))
+
+
+def test_choice_while_the_next_round_is_written_takes_the_round_shown(tmp_path):
+    """A round writes its particle table and class images first and keeps the round / writes the summary seconds later.
+    A gallery read in that window showed round 2's images under round 1's number, and a choice read round 2's labels.
+    The gallery shows the kept round 1 (its own images, populations and number, one file); a choice on round 1 takes
+    round 1's labels, whatever the table holds; a choice on round 1 sent when round 2 is kept and round 3 is being
+    written is moved to round 2's kept labels, not to round 3's table; with a capped round's table half written (its
+    sample only) the choice still holds every particle of the chosen class."""
+    from celeris import gallery
+    p, mc, pk, ex, movies, rng = _session(tmp_path, fits=(5.0,) * 3, picked=(0, 1, 2), extracted=(0, 1, 2), gate=None)
+    uid = np.asarray(p.table(ex, "particles").read(["uid"])["uid"])
+    i = np.arange(len(uid))
+    c2 = p.new_job("Class2D", dict(particles=ex.id, live=True, stream=True), [ex], "live")
+    p.set_status(c2, "running", {})
+    A = np.stack([np.full((16, 16), v, np.float32) for v in (1.0, 2.0, 3.0)]) + rng.normal(size=(3, 16, 16)).astype(np.float32)
+    B = A[::-1].copy() * 5
+    _round_files(p, c2, 1, i % 3, A)                                # round 1: class 1 = i % 3 == 0
+    s1 = scheduler.waiting_select(p, c2)
+    r2 = np.where(i % 3 == 0, 2, np.where(i % 3 == 1, 0, 1))
+    _round_files(p, c2, 2, r2, B, keep=False, summary=False)        # round 2: table and images written, not kept
+    g = gallery.class_gallery(p, s1, sort="number")
+    assert g["round"] == 1 and [c["n"] for c in g["classes"]] == [int((i % 3 == k).sum()) for k in range(3)]
+    assert g["classes"][0]["images"] == [gallery._thumb(A[0])], "round 2's images shown as round 1's"
+    sel = scheduler.complete_select(p, s1, [1], round=1)
+    assert set(np.asarray(p.selected_uids(sel)).tolist()) == set(uid[i % 3 == 0].tolist())
+    assert sel.params["classes"] == [1] and sel.params["source_round"] == 1 and not sel.params.get("moved_to_round")
+    from celeris.maputil import read_mrc
+    assert np.allclose(read_mrc(p.job(sel.id).find("selected_classes.mrcs"))[0][0], A[0])   # round 1's class 1 image
+
+    _round_files(p, c2, 2, r2, B)                                   # round 2 kept; round 3 written, not kept
+    r3 = (i + 1) % 3
+    _round_files(p, c2, 3, r3, A, keep=False, summary=False)
+    s2 = scheduler.waiting_select(p, c2)
+    sel2 = scheduler.complete_select(p, s2, [1], round=1)           # class 1 of round 1 = class 3 of round 2
+    assert sel2.params["moved_to_round"] == 2 and sel2.params["source_round"] == 2 and sel2.params["classes"] == [3]
+    assert set(np.asarray(p.selected_uids(sel2)).tolist()) == set(uid[r2 == 2].tolist())
+
+    half = i < len(i) // 2                                          # a capped round 3: its sample's table first
+    p.table(c2, "particles").write(dict(uid=uid[half], cls=r3[half].astype(np.int32)),
+                                   np.asarray(p.table(ex, "particles").read(["uid"])["movie"], np.uint32)[half])
+    s3 = scheduler.waiting_select(p, c2)
+    sel3 = scheduler.complete_select(p, s3, [2], round=2)
+    assert set(np.asarray(p.selected_uids(sel3)).tolist()) == set(uid[r2 == 1].tolist())
+
+
+def test_class_choice_of_symmetry_copies_rejected_select_and_copies_file(tmp_path):
+    """select_classes on a Class2D of symmetry copies. Its rejected-classes Select held every particle with a copy
+    left out - also the ones the chosen Select keeps (a copy on each side) - and recorded no copies; now it holds the
+    particles with no copy kept, and their copies (copies.npz). Both Selects' copies.npz is written before the Select
+    is finished (a job queued on it the moment it finishes read no copies: every copy of a kept particle)."""
+    from celeris import jobs
+    p, mc, pk, ex, movies, rng = _session(tmp_path, fits=(5.0,) * 3, picked=(0, 1, 2), extracted=(0, 1, 2), gate=None)
+    t = p.table(ex, "particles").read(["uid"])
+    uid, mv = np.asarray(t["uid"]), np.asarray(t["movie"], np.uint32)
+    n = len(uid)
+    half = np.arange(n) < n // 2
+    c2 = p.new_job("Class2D", dict(particles=ex.id), [ex], "copies")
+    U, M = np.repeat(uid, 2), np.repeat(mv, 2)                      # two copies per particle (C2 expanded)
+    copy = np.tile([0, 1], n).astype(np.int16)
+    cls = np.where((copy == 0) & np.repeat(half, 2), 0, 1).astype(np.int16)   # first half: copy 0 in class 1
+    p.table(c2, "particles").write(dict(uid=U, cls=cls, copy=copy), M)
+    p.set_status(c2, "finished", dict(particles=2 * n, table=[dict(cls=1, particles=int((cls == 0).sum())),
+                                                             dict(cls=2, particles=int((cls == 1).sum()))]))
+    seen, real = [], p.set_status
+
+    def status(job, st, *a, **k):
+        j = p.job(job)
+        if st == "finished" and j.type == "Select":
+            seen.append(j.find("copies.npz") is not None)
+        return real(job, st, *a, **k)
+    p.set_status = status
+    sel = jobs.select_classes(p, c2, [1])
+    rj = p.job(int(p.job(sel.id).params["rejected_job"]))
+    a, b = set(p.selected_uids(sel).tolist()), set(p.selected_uids(rj).tolist())
+    assert a == set(uid[half].tolist()) and b == set(uid[~half].tolist()), (len(a), len(b), len(a & b))
+    u, c = jobs.selected_copies(p, rj)
+    assert len(u) == 2 * int((~half).sum()) and set(u.tolist()) == b
+    assert p.summary_of(sel)["copies"] == int(half.sum()) and p.summary_of(rj)["copies"] == len(u)
+    assert seen[:2] == [True, True], seen
+    assert not [f for f in os.listdir(os.path.dirname(p.job(sel.id).find("copies.npz"))) if f.endswith(".tmp")]
+
+
+def test_every_reader_of_a_running_2d_job_takes_its_kept_round(tmp_path, monkeypatch):
+    """Round 2's table and class images written, round 2 not kept yet: the Live rule's automatic choice
+    (autoselect.auto_classes round=), the Python API's classes() / select(round=), a Select's kept.png and the gallery
+    of an older kept round read round 1's file - not the job's files, which are round 2's. A job started again after
+    keeping a round its summary does not say goes on after it (its number is never written twice); a kept round removed
+    while a gallery reads it is drawn without the cache."""
+    import celeris as cel
+    from celeris import autoselect, gallery, jobs_class2d
+    p, mc, pk, ex, movies, rng = _session(tmp_path, fits=(5.0,) * 3, picked=(0, 1, 2), extracted=(0, 1, 2), gate=None)
+    uid = np.asarray(p.table(ex, "particles").read(["uid"])["uid"])
+    i = np.arange(len(uid))
+    c2 = p.new_job("Class2D", dict(particles=ex.id, live=True, stream=True), [ex], "live")
+    p.set_status(c2, "running", {})
+    A = np.stack([np.full((16, 16), v, np.float32) for v in (1.0, 2.0, 3.0)]) + rng.normal(size=(3, 16, 16)).astype(np.float32)
+    B = A[::-1].copy() * 5
+    _round_files(p, c2, 1, i % 3, A)
+    _round_files(p, c2, 2, (i + 1) % 3, B, keep=False, summary=False)
+    seen = {}
+
+    def scores(imgs, apix, d, pops, res, **kw):
+        seen["imgs"] = np.asarray(imgs)
+        raise ValueError("stop")
+    monkeypatch.setattr(autoselect, "class_scores", scores)
+    with pytest.raises(ValueError, match="stop"):
+        autoselect.auto_classes(p, c2, round=1)
+    assert np.allclose(seen["imgs"], A)
+    k = cel.open(p.root).job(c2.id).classes()
+    assert np.allclose(k.images, A) and set(k.table["round"]) == {1}
+    assert list(k.table["particles"]) == [int((i % 3 == c).sum()) for c in range(3)]
+    figs = {}
+    real = jobs_class2d._selection_figure
+    monkeypatch.setattr(jobs_class2d, "_selection_figure",
+                        lambda path, imgs, pops, ks, *a, **kw: (figs.__setitem__(os.path.basename(path), np.asarray(imgs)),
+                                                                real(path, imgs, pops, ks, *a, **kw)))
+    sel = cel.open(p.root).job(c2.id).select([2], round=1)
+    assert set(np.asarray(p.selected_uids(sel.id)).tolist()) == set(uid[i % 3 == 1].tolist())
+    assert all(np.allclose(v, A) for v in figs.values()) and figs, figs.keys()
+    _round_files(p, c2, 2, (i + 1) % 3, B, summary=False)            # kept, summary still round 1: started again
+    assert jobs_class2d.live_round_after(p.job(c2.id), 1) == 2
+    gone = str(tmp_path / "removed.npz")
+    turn, turned = gallery._one_way(gone, A, np.array([3, 2, 1]))
+    assert len(turn) == 3 and turned.shape == A.shape
+
+
+def test_auto_classes_with_and_without_a_kept_round(tmp_path, monkeypatch):
+    """auto_classes(round=) named its argument after the built-in round(), which it calls on the scores: every
+    automatic selection raised TypeError (None / an int is not callable), with or without a kept round."""
+    from celeris import autoselect
+    p, mc, pk, ex, movies, rng = _session(tmp_path, fits=(5.0,) * 3, picked=(0, 1, 2), extracted=(0, 1, 2), gate=None)
+    i = np.arange(len(p.table(ex, "particles").read(["uid"])["uid"]))
+    c2 = p.new_job("Class2D", dict(particles=ex.id, live=True, stream=True), [ex], "live")
+    p.set_status(c2, "running", {})
+    _round_files(p, c2, 1, i % 3, rng.normal(size=(3, 16, 16)).astype(np.float32))
+    monkeypatch.setattr(autoselect, "class_scores", lambda *a, **k: dict(
+        keep=np.array([True, False, True]), reason=["", "low contrast", ""], review=np.zeros(3, bool),
+        score=np.array([1.234, 0.5, np.nan]), split=True, separation=1.0))
+    for r in (None, 1):
+        a = autoselect.auto_classes(p, c2, round=r)
+        assert a["classes"] == [1, 3] and a["scores"] == [1.23, 0.5, None], (r, a)
+
+
+def test_a_kept_round_read_once_is_the_one_judged_and_drawn(tmp_path, monkeypatch):
+    """Round 2's table and class images written, round 1 kept: the gallery's Automatic button judges the round the
+    gallery shows (round=), and a kept round removed after it was read - the Live rule's, a Select's figures - is
+    judged and drawn as read; its detector check is refused, not made on the job's table (round 2's)."""
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from celeris import autoselect, jobs_class2d, webapp
+    p, mc, pk, ex, movies, rng = _session(tmp_path, fits=(5.0,) * 3, picked=(0, 1, 2), extracted=(0, 1, 2), gate=None)
+    i = np.arange(len(p.table(ex, "particles").read(["uid"])["uid"]))
+    c2 = p.new_job("Class2D", dict(particles=ex.id, live=True, stream=True), [ex], "live")
+    p.set_status(c2, "running", {})
+    A = np.stack([np.full((16, 16), v, np.float32) for v in (1.0, 2.0, 3.0)]) + rng.normal(size=(3, 16, 16)).astype(np.float32)
+    B = A[::-1].copy() * 5
+    _round_files(p, c2, 1, i % 3, A)
+    _round_files(p, c2, 2, (i + 1) % 3, B, keep=False, summary=False)
+    seen = []
+    monkeypatch.setattr(autoselect, "class_scores", lambda imgs, *a, **k: (seen.append(np.asarray(imgs)), dict(
+        keep=np.array([True, False, True]), reason=["", "", ""], review=np.zeros(3, bool),
+        score=np.array([1.0, 0.5, 1.0]), split=True, separation=1.0))[1])
+    web = TestClient(webapp.create(str(tmp_path / "web"), project_dir=p.root))
+    r = web.get("/api/project/autoselect", params={"job": c2.name, "round": 1})
+    assert r.status_code == 200 and r.json()["classes"] == [1, 3], r.text
+    assert np.allclose(seen[-1], A)
+    snap = jobs_class2d.live_round(p.job(c2.id), 1)
+    os.remove(snap["path"])                                          # evicted after it was read
+    assert autoselect.auto_classes(p, c2, kept=snap)["classes"] == [1, 3] and np.allclose(seen[-1], A)
+    with pytest.raises(ValueError, match="no longer kept"):
+        autoselect.detector_classes(p, c2, round=1)
+    sel = p.select(c2, np.asarray(p.table(ex, "particles").read(["uid"])["uid"])[i % 3 == 0], label="x")
+    p.update_params(sel, classes=[1], rejected_classes=[2, 3], source_round=1)
+    figs = {}
+    monkeypatch.setattr(jobs_class2d, "_selection_figure",
+                        lambda path, imgs, *a, **k: figs.__setitem__(os.path.basename(path), np.asarray(imgs)))
+    jobs_class2d.selection_figures(p, sel, kept=snap)
+    assert figs and all(np.allclose(v, A) for v in figs.values()), figs.keys()
+    jobs_class2d.selection_figures(p, sel, kept=dict(snap, images=None))   # a round kept without images: no TypeError
+    # a continuous Class2D with no round kept: the job's files while its summary is the round shown, as a choice is
+    c3 = p.new_job("Class2D", dict(particles=ex.id, live=True, stream=True), [ex], "live2")
+    p.set_status(c3, "running", {})
+    _round_files(p, c3, 3, i % 3, B, keep=False)
+    r = web.get("/api/project/autoselect", params={"job": c3.name, "round": 3})
+    assert r.status_code == 200 and np.allclose(seen[-1], B), r.text
+    r = web.get("/api/project/autoselect", params={"job": c3.name, "round": 2})
+    assert r.status_code == 400 and "finished round 3" in r.text, r.text

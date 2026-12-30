@@ -12,7 +12,9 @@ the 3D view or the editing process, and stays responsive; Open in Exemplar then 
 Three page loads, each in a fresh browser page, the requests and WebGL contexts counted from the navigation:
   plain    /project#NNN: the light screen (#mrlight) shows; no request to /api/project/volume (the map payload),
            /api/project/modelzone/map* (Exemplar's maps) or /api/project/modelzone/open (the editing process), and no
-           WebGL context, for --idle-s seconds;
+           WebGL context, for --idle-s seconds (the dashboard's idle warm-up of the 3D view's programs, volume.js
+           prewarm, makes its own on canvases of class v3-warmup that never enter the document, and drops them:
+           counted apart, gl_warmup);
   address  /project#NNN/exemplar (a reload, a link, Back): the same light screen with Open in Exemplar marked
            (#mrlex.mrl-hi) and the line saying the editor was open (#mrlresume), nothing heavy loaded;
   pick     on the plain load, then a click on the first To check row: the 3D page opens with that residue chosen;
@@ -35,14 +37,14 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-# WebGL contexts made by the page, and its long tasks
+# WebGL contexts made by the page (with whether their canvas was in the document then), and its long tasks
 INIT = r"""
 (() => {
-  window.__gl = 0; window.__long = [];
+  window.__glc = []; window.__long = [];
   const get = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
     const c = get.call(this, kind, ...rest);
-    if (c && /webgl/i.test(String(kind))) window.__gl++;
+    if (c && /webgl/i.test(String(kind)) && !window.__glc.some(x => x[0] === this)) window.__glc.push([this, this.isConnected]);
     return c;
   };
   try {
@@ -51,6 +53,9 @@ INIT = r"""
   } catch (e) { /* no long-task timing: times not taken */ }
 })();
 """
+# [WebGL contexts, those of the idle warm-up (volume.js prewarm: canvases of class v3-warmup, never in the document)]
+GL = ("() => { const w = window.__glc.filter(([c, was]) => c.className === 'v3-warmup' && !was && !c.isConnected).length;"
+      " return [window.__glc.length - w, w]; }")
 HEAVY = {"volume": re.compile(r"/api/project/volume\b"), "zone_map": re.compile(r"/api/project/modelzone/map"),
          "zone_open": re.compile(r"/api/project/modelzone/open\b")}
 
@@ -122,8 +127,8 @@ def run(pw, a) -> dict:
             r = responsiveness(page, a)
             if not a.measure_only:
                 page.wait_for_timeout(int(a.idle_s * 1000))
-            r.update(light_ms=light, gl=page.evaluate("() => window.__gl"), requests=dict(seen), wall_s=round(time.time() - t0, 2),
-                     errors=errs[:5])
+            gl, warm = page.evaluate(GL)
+            r.update(light_ms=light, gl=gl, gl_warmup=warm, requests=dict(seen), wall_s=round(time.time() - t0, 2), errors=errs[:5])
             if not a.measure_only:
                 if any(seen.values()):
                     probs.append(f"{name}: heavy requests before a click: {seen}")
@@ -149,7 +154,7 @@ def run(pw, a) -> dict:
                         page.wait_for_function("() => { const s = document.querySelector('#stage'); return s && s._ex && s._edit && s._edit.info; }",
                                                timeout=int(a.timeout * 1000))
                         h = page.evaluate("() => location.hash")
-                        out["open"] = dict(editor_s=round(time.time() - t1, 2), requests=dict(seen), gl=page.evaluate("() => window.__gl"),
+                        out["open"] = dict(editor_s=round(time.time() - t1, 2), requests=dict(seen), gl=page.evaluate(GL)[0],
                                            address_keeps_exemplar=h.endswith("/exemplar"))
                         if not seen["zone_open"]:
                             probs.append("open: the editing process was not asked for")

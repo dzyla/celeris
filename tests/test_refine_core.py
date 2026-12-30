@@ -19,7 +19,7 @@ from celeris.subtract import LocalRefineSettings
 JOBS = (Refine3DSettings, LocalRefineSettings, HeteroRefineSettings)
 # another value of each engine-translated core field (one the settings accept)
 OTHER = dict(sym="C2", n_iter=3, min_step_deg=0.9, n_local=2, drop_frac=0.25, limit_tilt_deg=30.0, limit_tilt_min_deg=20.0,
-             limit_tilt_max_deg=150.0, mask_tighten="edges", grid_correct=True, local_reg=None, local_reg_window=2.0,
+             limit_tilt_max_deg=160.0, mask_tighten="edges", grid_correct=True, local_reg=None, local_reg_window=2.0,
              local_reg_power=0.5, local_reg_kappa=1.0, local_reg_noise="solvent", local_reg_rho_max=5.0,
              local_reg_stats="modified", local_reg_gain="hard", local_reg_mask_floor=0.5, align_res_factor=1.5,
              ref_denmod=True, ref_denmod_from_a=5.0, ref_denmod_strength=0.5, marginalize=3, insertion="top4",
@@ -46,6 +46,16 @@ def _args(s):
     return {k: repr(v) for k, v in a.items()}
 
 
+def test_engine_arguments_compare_by_value_not_by_address():
+    """_args compares repr()s: an argument whose repr is its memory address made equal settings look different and,
+    when the allocator gave a freed object's address again, different settings look equal (limit_tilt_min_deg /
+    limit_tilt_max_deg reported as passing nothing on, on some interpreters only)."""
+    s = dataclasses.replace(Refine3DSettings(), limit_tilt_deg=30.0)
+    assert _args(s) == _args(dataclasses.replace(s))
+    assert not any(" object at 0x" in v for v in _args(s).values()), _args(s)
+    assert _args(s)["limit_tilt"] != _args(dataclasses.replace(s, limit_tilt_min_deg=20.0))["limit_tilt"]
+
+
 def test_core_is_inherited_and_declared():
     core = set(rc.CORE_FIELDS)
     assert set(rc.engine_fields()) | set(rc.DRIVER_FIELDS) == core      # every core field has one reader
@@ -68,8 +78,8 @@ def test_every_supported_core_setting_reaches_the_engine(cls):
         v = OTHER[f]
         if v is None:
             v = not getattr(base, f)
-        if f == "limit_tilt_min_deg" or f == "limit_tilt_max_deg":
-            s = dataclasses.replace(base, limit_tilt_deg=30.0, **{f: v})
+        if f == "limit_tilt_min_deg" or f == "limit_tilt_max_deg":       # (an edge other than limit_tilt_deg's own:
+            s = dataclasses.replace(base, limit_tilt_deg=30.0, **{f: v})  # 30 gives 30 and 150)
             if _args(s) == _args(dataclasses.replace(base, limit_tilt_deg=30.0)):
                 silent.append(f)
             continue
@@ -261,9 +271,15 @@ def test_one_start_and_file_stage_for_every_refinement_job(monkeypatch):
         monkeypatch.setattr(_mod, "_scale_to_data", lambda *a, **k: -2.0)
     vol, hs = torch.ones(4, 4, 4), [torch.ones(4, 4, 4), 2 * torch.ones(4, 4, 4)]
     warn, lines = [], []
-    v, h, sc = rc.scale_start(None, None, None, None, vol, 4, 8.0, log=lines.append, warnings=warn, halves=hs)
-    assert sc == -2.0 and float(v[0, 0, 0]) == -2.0 and float(h[1][0, 0, 0]) == -4.0 and float(vol[0, 0, 0]) == 1.0
-    assert len(warn) == 1 and "-2" in warn[0] and lines
+    idx, A0, t0 = torch.arange(2), torch.zeros(2, 3, 3), torch.zeros(2, 2)
+    # (two half maps: each scaled by its own half set's fit - refinecore.half_scales - and refused without half sets)
+    v, h, sc = rc.scale_start(None, idx, A0, t0, vol, 4, 8.0, log=lines.append, warnings=warn, halves=hs,
+                              half=np.array([0, 1]))
+    assert sc == -2.0 and float(v[0, 0, 0]) == -2.0 and float(h[0][0, 0, 0]) == -2.0 and float(h[1][0, 0, 0]) == -4.0
+    assert float(vol[0, 0, 0]) == 1.0
+    assert len(warn) == 3 and all("-2" in w_ for w_ in warn) and lines            # (the map, half 1, half 2)
+    with pytest.raises(ValueError, match="half set"):
+        rc.scale_start(None, idx, A0, t0, vol, 4, 8.0, halves=hs)
     warn = []
     v, h, _ = rc.scale_start(None, None, None, None, vol, 4, 8.0, warnings=warn, sign=False)
     assert h is None and not warn and np.isclose(float(v.mean()), -2.0)
@@ -285,15 +301,13 @@ def test_pose_prior_and_symmetry_copies_reach_the_engine():
     a = rc.engine_args(Refine3DSettings(), log=lambda *x: None)
     assert a["prior"] is None and "relax_ops" not in a     # (Refine3D relaxes its own sym: jobs.relaxed_pass)
     a = rc.engine_args(HeteroRefineSettings(references=("1", "2")), several=True, log=lambda *x: None)
-    assert a["prior"] is None and a["relax_ops"] is None and a["relax_iters"] == 0
-    s = HeteroRefineSettings(references=("1", "2"), global_search=False, prior_deg=2.0, prior_a=1.5, relax_sym="D2",
-                             n_iter=7)
+    assert "prior" not in a and a["relax_ops"] is None and a["relax_iters"] == 0     # (HeteroRefine: no pose priors)
+    assert {"prior_deg", "prior_a"} <= set(rc.unsupported(HeteroRefineSettings))
+    s = HeteroRefineSettings(references=("1", "2"), relax_sym="D2", n_iter=7)
     a = rc.engine_args(s, several=True, log=lambda *x: None)
-    assert a["prior"]["sigma_deg"] == 2.0 and a["prior"]["sigma_a"] == 1.5
-    assert tuple(a["prior"]["ops"].shape) == (4, 3, 3)
     assert tuple(a["relax_ops"].shape) == (4, 3, 3) and a["relax_iters"] == 8
     a = rc.engine_args(dataclasses.replace(s, relax_sym="C1"), several=True, log=lambda *x: None)
-    assert a["relax_ops"] is None and a["prior"]["ops"] is None
+    assert a["relax_ops"] is None
     assert {"prior_deg", "prior_a", "relax_sym"} <= set(rc.unsupported(LocalRefineSettings))
     assert "prior" not in rc.engine_args(LocalRefineSettings(), log=lambda *x: None)
 
@@ -416,11 +430,11 @@ def test_search_start_knows_an_imported_box_fallback_from_a_size():
 
 
 def test_refine3d_defaults_soft_final_and_late_rescues():
-    """Refine3D (only) defaults to one soft final iteration, and a start from a map alone to late rescues at iterations
-    5 and 7 over all particles; a job that sets them keeps its own
-    values."""
+    """Refine3D (only) defaults to one soft final iteration; late rescues from a map alone are opt-in
+    (late_rescue_auto off); a job that sets them keeps its own values."""
     s = Refine3DSettings()
-    assert s.insertion == "final" and tuple(s.late_rescue_iters) == () and s.late_rescue_auto and s.late_rescue_frac == 1.0
+    assert s.insertion == "final" and tuple(s.late_rescue_iters) == () and not s.late_rescue_auto
+    assert s.late_rescue_frac == 1.0
     log = lambda *x: None                                               # noqa: E731
     assert rc.engine_args(s, log=log)["soft_final"] == 1
     assert rc.engine_args(dataclasses.replace(s, insertion="best"), log=log)["soft_final"] == 0
@@ -435,7 +449,8 @@ def test_late_rescues_from_a_map_only():
     open for an iteration it never reaches); refinements from poses (continuations, chains, Live rounds) none; set
     iterations as set; share 0 or late_rescue_auto off: none."""
     from celeris import jobs
-    s = Refine3DSettings()
+    assert jobs.late_rescue_of(Refine3DSettings(), from_map=True) == ()          # opt-in
+    s = dataclasses.replace(Refine3DSettings(), late_rescue_auto=True)
     assert jobs.late_rescue_of(s, from_map=True) == jobs.MAP_START_LATE_RESCUE == (5, 7)
     assert jobs.late_rescue_of(s, from_map=False) == ()
     assert jobs.late_rescue_of(dataclasses.replace(s, n_iter=6), from_map=True) == (5,)
@@ -505,6 +520,63 @@ def test_reference_class_refuses_poses_without_any_class(monkeypatch, tmp_path):
     s.reference_map = f
     r = rc.reference(prj, rj, s, poses={"cls": np.array([-1, -1], np.int16)}, n=2, log=lambda *a: None)
     assert r.map.shape == (6, 6, 6) and r.cls == 0
+
+
+def test_reference_class_is_not_read_from_another_class_jobs_labels(monkeypatch, tmp_path):
+    """With no reference_class the class map is that of the class most particles are in - by the labels of the
+    reference job only. Poses from another job with classes carry that job's numbers: its largest class 5 gave class
+    5 of the reference (another class's map without a word, or "no map for class 5"). Refused with the setting to
+    choose; the reference's own labels (also through its symmetry expansion) and a poses job without classes of its
+    own are read as before."""
+    import types
+
+    from celeris import jobs as J
+    monkeypatch.setattr(J, "_reference_map", lambda rj, c: (np.zeros((4, 4, 4), np.float32), 1.0, c))
+
+    def job(i, typ, **params):
+        return types.SimpleNamespace(type=typ, params=params, status="finished", id=i, name=f"{i:03d}_{typ.lower()}")
+    rj, other = job(1, "Class3D"), job(2, "HeteroRefine")
+    expand, refine = job(3, "SymExpand", poses=rj), job(4, "Refine3D")
+    # a Reconstruct of chosen classes keeps its poses job's labels and has no classes of its own: the labels are
+    # those of the job behind it (also through a second Reconstruct, and a symmetry expansion)
+    rec_other, rec_own = job(5, "Reconstruct", poses=other), job(6, "Reconstruct", poses="1:5")
+    rec_chain = job(7, "Reconstruct", poses=job(8, "SymExpand", poses=rec_other))
+    by_id = {}
+
+    def find(j):                                # (a number that names no job: deleted - KeyError, as Project.job)
+        if isinstance(j, (int, str)) and str(j) not in by_id:
+            raise KeyError(f"no job {j!r}")
+        return by_id.get(str(j), j)
+    prj = types.SimpleNamespace(summary_of=lambda j: {}, job=find, abs=lambda p_: p_)
+    by_id["1"] = rj
+    # a Reconstruct whose poses job was deleted, and two that name each other: the trace stops at the Reconstruct,
+    # whose saved labels are read as before
+    rec_orphan = job(9, "Reconstruct", poses=99)
+    rec_a, rec_b = job(10, "Reconstruct", poses=11), job(11, "Reconstruct", poses=10)
+    by_id.update({"10": rec_a, "11": rec_b})
+    s = types.SimpleNamespace(reference_class=0, reference_map="", classes=(), res_start_a=0)
+    poses = {"cls": np.array([4, 4, 4, 0], np.int16)}
+
+    def ref(qj):
+        return rc.reference(prj, rj, s, poses=poses, n=4, log=lambda *a: None, poses_job=qj)
+    with pytest.raises(ValueError, match="002_heterorefine, whose class numbers are its own.*reference_class"):
+        ref(other)
+    for carrier in (rec_other, rec_chain):
+        with pytest.raises(ValueError, match="002_heterorefine, whose class numbers are its own.*reference_class"):
+            ref(carrier)
+    assert ref(rj).cls == 5 and ref(expand).cls == 5 and ref(refine).cls == 5 and ref(None).cls == 5
+    assert ref(rec_own).cls == 5
+    assert ref(rec_orphan).cls == 5 and ref(rec_a).cls == 5
+    assert J.label_job(prj, rec_orphan) is rec_orphan and J.label_job(prj, rec_a) is rec_b
+    s.reference_class = 2                       # the class chosen: the labels are not read
+    assert ref(other).cls == 2
+    s.reference_class = 0                       # an external start map replaces the class map: no class needed
+    from celeris.maputil import write_mrc
+    s.reference_map = str(tmp_path / "ext.mrc")
+    write_mrc(s.reference_map, np.ones((6, 6, 6), np.float32), 2.0)
+    r = ref(other)
+    assert r.map.shape == (6, 6, 6) and r.cls == 0
+    assert ref(rec_orphan).map.shape == (6, 6, 6)       # (never a KeyError for the deleted job with a map given)
 
 
 def test_class3d_consensus_class_from_poses_with_unassigned_rows(monkeypatch):

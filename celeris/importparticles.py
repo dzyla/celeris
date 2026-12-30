@@ -117,6 +117,114 @@ PHASES = (("read", "Reading the file"), ("check", "Checking the image files"), (
           ("write", "Writing the tables"), ("finish", "Finishing"))
 
 
+def _extraction(project: Project, job):
+    """The extraction whose particle stacks stand behind a particle job (a kept refinement round: its particle job's)."""
+    from .project import PARTICLE_JOBS
+    j = project.job(job)
+    from .jobrules import pose_round
+    if pose_round(j):
+        j = project.job(j.params["particles"])
+    ij = j if j.type in PARTICLE_JOBS else project.ancestor(j, PARTICLE_JOBS)
+    if ij is None:
+        raise ValueError(f"{j.name} has no extraction behind it")
+    return ij
+
+
+def images_time(project: Project, job) -> float:
+    """When the newest particle stack behind a particle job was written, as the catalog has it (chunks.created: the
+    writer's time, the clock of images_stamp's `newest`) - a refinement round's start (its record's `began`) on the
+    clock it is compared with: a round host whose clock steps back neither passes over a round whose images were all
+    there nor admits one whose images were written again after it began. 0 when it has none."""
+    ij = _extraction(project, job)
+    with project._db() as c:
+        r = c.execute("SELECT max(created) FROM chunks WHERE job_id=?", (ij.id,)).fetchone()
+    return float((r[0] if r else 0) or 0)
+
+
+def images_stamp(project: Project, job, movies=None, uids=None) -> dict:
+    """Which particle images stand behind a particle job now: {job (the extraction its images are in), stamp (a
+    digest of how often that job's results were made again (results_rev) and, per micrograph of `movies` (all
+    without), the stack written for it and when), newest (when the last of them was written), missing (micrographs of `movies` without a stack and
+    particles of `uids` not in the extraction's table: forgotten, to be made again)}. A micrograph made
+    again (a Live session's new gain estimate: pipeline.remake_forget) gets a new stack, and one whose picks were made
+    again new particle ids: the stamp differs."""
+    ij = _extraction(project, job)
+    with project._db() as c:
+        rows = c.execute("SELECT movie_id, stack_path, n, created FROM chunks WHERE job_id=?", (ij.id,)).fetchall()
+    keep = None if movies is None else {int(m) for m in movies}
+    rows = sorted((int(r[0]), str(r[1]), int(r[2] or 0), float(r[3] or 0)) for r in rows
+                  if keep is None or int(r[0]) in keep)
+    missing = 0 if keep is None else len(keep - {r[0] for r in rows})    # (micrographs with no stack now)
+    if uids is not None:                         # ... and particles no longer in the extraction's table
+        have = np.asarray(project.table(ij, "particles").read(["uid"])["uid"], np.int64)
+        missing += int((~np.isin(np.asarray(uids, np.int64), have)).sum())
+    h = hashlib.sha1(repr((ij.id, int((ij.params or {}).get("results_rev") or 0), rows)).encode()).hexdigest()
+    return dict(job=int(ij.id), stamp=h, newest=max((float(r[3]) for r in rows), default=0.0), missing=missing)
+
+
+class StaleRound(ValueError):
+    """A job was given a refinement round whose particle images were made again since (pose_round_refusal): not a
+    failure of the job - a Live node passes the round over (livebranch reads the failed job's summary error_kind)."""
+    error_kind = "stale_images"
+
+
+def table_digest(cols: dict) -> str:
+    """A digest of a particle table's poses and half sets (rows by uid): what a kept refinement round holds - with
+    the symmetry copy a pose belongs to and its fit (which of two overlapping particles stays), where it has them."""
+    o = np.argsort(np.asarray(cols["uid"], np.int64), kind="stable")
+    h = hashlib.sha1()
+    for k, t in (("uid", np.int64), ("rot", np.float32), ("tilt", np.float32), ("psi", np.float32),
+                 ("shift_x_a", np.float32), ("shift_y_a", np.float32), ("half", np.int64), ("copy", np.int64),
+                 ("fit", np.float32)):
+        if k in cols:
+            h.update(k.encode())
+            h.update(np.ascontiguousarray(np.asarray(cols[k])[o].astype(t)).tobytes())
+    return h.hexdigest()
+
+
+_ROUND_CHECKED: dict = {}        # (project root, round job) -> what pose_round_refusal read and checked last
+
+
+def pose_round_refusal(project: Project, qj) -> str | None:
+    """Why a continuous refinement's round kept as a job (a Live node that runs during the collection: param
+    live_pose_round, livebranch._pose_round) can no longer be run on, or None: the particle images its poses were
+    found on were made again since (param live_images: images_stamp when it was kept, over its particles'
+    micrographs). Images that cannot be checked (a table that cannot be read) raise ValueError: an error, not that
+    verdict. Its poses and half sets belong to the old images; the refinement's next round is on the new ones.
+    Asked at every tick of a Live session while a node's job on the round is queued, by every such node: the round's
+    own table (which never changes) is read once, and its particles are looked up in the extraction's table again
+    only when that table's index was written since (the stacks per micrograph are compared every time: one query)."""
+    p = qj.params or {}
+    if not p.get("live_pose_round"):
+        return None
+    was = p.get("live_images") or {}
+    stale = (f"{qj.name}: its particle images were made again after this refinement round was kept - its poses "
+             f"belong to the earlier images. The node runs on the refinement's next round")
+    key = (os.path.abspath(project.root), int(qj.id))
+    try:
+        c = _ROUND_CHECKED.get(key)
+        own = project.table(qj, "particles")._stat()
+        if c is None or c.get("own") != own:     # (its own table written since - it never is: read again)
+            cols = project.table(qj, "particles").read(columns=["uid", "movie"])
+            c = dict(movies=np.unique(cols["movie"]), table=None, missing=0, own=own)
+            while len(_ROUND_CHECKED) >= 64:     # (the rounds of a session in turn: the oldest go)
+                _ROUND_CHECKED.pop(next(iter(_ROUND_CHECKED)))
+            _ROUND_CHECKED[key] = c
+        now = images_stamp(project, qj, c["movies"])
+        if now["missing"] or any(now.get(k) != was.get(k) for k in ("job", "stamp")):
+            return stale
+        sig = project.table(project.job(now["job"]), "particles")._stat()
+        if sig is None or sig != c["table"]:     # (the extraction's table written since the last look: its particles)
+            uids = project.table(qj, "particles").read(columns=["uid"])["uid"]
+            c.update(table=sig, missing=images_stamp(project, qj, c["movies"], uids)["missing"])
+        if c["missing"]:
+            return stale
+    except (KeyError, ValueError, LookupError, OSError) as e:     # (not a verdict: an ordinary error, never "stale")
+        raise ValueError(f"{qj.name}: the particle images of this refinement round cannot be checked "
+                         f"({type(e).__name__}: {e})") from e
+    return None
+
+
 def odd_box_message(box: int, where: str) -> str:
     """Why an odd particle box is refused, and what to do instead."""
     return (f"{where}: the particle images are {box} x {box} px - an odd box cannot be imported. The particle jobs "
@@ -252,6 +360,18 @@ def _run_import(project: Project, job, log=print) -> dict:
 
 def _abspaths(names, root: str) -> np.ndarray:
     return np.array([os.path.normpath(pathmap.join(root, n)) for n in names], dtype=object)
+
+
+def offset_columns(src) -> bool:
+    """Whether the input carries alignment offsets for its images (RELION rlnOriginX / rlnOriginXAngst, cryoSPARC
+    alignments2D / alignments3D shift). Without them the images are centred where their coordinates put them (picks,
+    or an extraction re-centred on an alignment). Kept in the Extract job's params (image_offsets) for InitialModel's
+    shift range (jobs_initial.auto_shift_a)."""
+    cs = getattr(src, "cs", None)
+    if cs is not None and getattr(cs, "dtype", None) is not None and cs.dtype.names:
+        return any(f in cs.dtype.names for f in ("alignments2D/shift", "alignments3D/shift"))
+    cols = set(getattr(getattr(src, "parts", None), "columns", ()))
+    return bool(cols & {"rlnOriginX", "rlnOriginY", "rlnOriginXAngst", "rlnOriginYAngst"})
 
 
 def _micrographs(src) -> pd.DataFrame:
@@ -761,13 +881,14 @@ def _uids(fingerprints: np.ndarray, xy_a: np.ndarray) -> np.ndarray:
     return out
 
 
-def open_input(path: str, project_dir: str | None = None, apix: float = 0.0):
-    """open_source with errors a person can act on (the readers' SystemExit -> ValueError)."""
+def open_input(path: str, project_dir: str | None = None, apix: float = 0.0, no_ctf: bool = False):
+    """open_source with errors a person can act on (the readers' SystemExit -> ValueError). no_ctf: the CTF values
+    are not used (ctf none; a phase-flipped RELION star is read only so)."""
     from .sources import open_source
     if not os.path.exists(path):
         raise ValueError(f"{path}: no such file")
     try:
-        return open_source(path, project_dir, apix=apix or None)
+        return open_source(path, project_dir, no_ctf=no_ctf, apix=apix or None)
     except SystemExit as e:
         msg = str(e)
         if msg.startswith("cannot locate"):
@@ -816,7 +937,8 @@ def _import_particles(project: Project, path: str, particle_a: float = 0.0, part
         raise ValueError(f"relion_optics {relion_optics!r}: apply or keep")
     # ---------------------------------------------------------------- read the file
     prog("read", source=os.path.basename(path))
-    src = open_input(path, project_dir, apix)
+    # ctf none: a RELION star is read without its CTF (the reader refuses phase-flipped images otherwise)
+    src = open_input(path, project_dir, apix, no_ctf=ctf == "none" and path.lower().endswith(".star"))
     if not src.N:
         raise ValueError(f"{path}: no particles")
     check_even_box(src.box, path)
@@ -832,16 +954,22 @@ def _import_particles(project: Project, path: str, particle_a: float = 0.0, part
         else:
             src._mic_apix, src.mic_apix_assumed = float(micrograph_apix), False
     elif getattr(src, "mic_apix_assumed", False):
-        mic_note = (f"the star file gives no rlnMicrographPixelSize and no micrograph could be read: the coordinates "
-                    f"were taken in {src._mic_apix:.4g} A pixels (rlnMicrographOriginalPixelSize, the movies'). For "
-                    f"super-resolution movies binned in motion correction they are in larger pixels and every position "
-                    f"is too small (half for binning 2): put the micrographs where the star names them, or set "
-                    f"micrograph_apix to the micrographs' pixel size, and import again")
+        if getattr(src, "mic_apix_from", "movies") == "images":
+            what = ("the particle images' pixel size). For particles downsampled at extraction the micrographs' "
+                    "pixels are smaller and every position is too large")
+        else:
+            what = ("rlnMicrographOriginalPixelSize, the movies'). For super-resolution movies binned in motion "
+                    "correction they are in larger pixels and every position is too small (half for binning 2)")
+        mic_note = (f"the star file gives no rlnMicrographPixelSize and no micrograph with a usable pixel size could "
+                    f"be read: the coordinates were taken in {src._mic_apix:.4g} A pixels ({what}): put the "
+                    f"micrographs where the star names them, or set micrograph_apix to the micrographs' pixel size, "
+                    f"and import again")
     m = _micrographs(src)
     log(f"[import] {src.N:,} particles of {m['mic'].nunique():,} micrographs in {len(np.unique(src.file_idx)):,} image files, "
         f"box {src.box} px at {src.apix:.4g} A/px, read in {since(t0):.1f} s")
     if mode == "none":
-        log("[import] no CTF: " + ("the input has no CTF values" if src.optics.no_ctf else "its CTF values ignored")
+        log("[import] no CTF: " + ("its CTF values ignored" if getattr(src, "ctf_in_file", not src.optics.no_ctf)
+                                 else "the input has no CTF values")
             + " - every particle job uses the images as they are (CTF = 1)")
     # ---------------------------------------------------------------- check the image files
     prog("check", particles=src.N, micrographs=int(m["mic"].nunique()), files=int(len(np.unique(src.file_idx))))
@@ -864,6 +992,11 @@ def _import_particles(project: Project, path: str, particle_a: float = 0.0, part
                    f"{int(round(src.box * src.apix / particle_apix / 2)) * 2} px, below the smallest box (16 px): give "
                    f"0 to import the particles at their {src.apix:g} A/px")                           # the one asked)
     copy = bool(copy) or b_out != src.box               # binning: written as new stacks
+    if getattr(src, "mixed_sign", False):               # a file of both contrasts: its stacks have no one sign to be
+        if not copy:                                    # read in place with - the images are written as new stacks
+            log("[import] the file's particles have both contrast signs (blob/sign): the rows unlike the first are "
+                "negated and the images are written as new stacks (not read in place)")
+        copy = True
     out_apix = box_a / b_out
     # ---------------------------------------------------------------- protein contrast
     prog("contrast")
@@ -897,11 +1030,6 @@ def _import_particles(project: Project, path: str, particle_a: float = 0.0, part
         log(f"[import] warning: {mic_note}")
     if not (particle_a_in and particle_a_in > 0):        # (no particle size: the particle is taken as a share of the box)
         warns.append(no_size_warning(box_a))
-        log(f"[import] warning: {warns[-1]}")
-    if _phase_flipped(src) and mode != "none":
-        warns.append("the star file says the images are already phase-flipped (rlnCtfDataArePhaseFlipped 1): Celeris "
-                     "models the full CTF on the images, so its CTF weighting and correction will be wrong - import "
-                     "images that are not phase-flipped, or ctf none")
         log(f"[import] warning: {warns[-1]}")
     if mode != "none" and getattr(src, "optics_defaults", None):
         nm = dict(rlnVoltage="voltage 300 kV", rlnSphericalAberration="Cs 2.7 mm", rlnAmplitudeContrast="amplitude "
@@ -1007,6 +1135,7 @@ def _import_particles(project: Project, path: str, particle_a: float = 0.0, part
             mine = [r for i, r in enumerate(optics_rows) if int(r.get("rlnOpticsGroup", i + 1)) == g1]
             optics_rows = mine[:1] or optics_rows[:1]
         ex = project.new_job("Extract", dict(params_of(s), imported=True, source=path, micrographs=mc.id, picks=0,
+                                             image_offsets=offset_columns(src),
                                              # where particle_a came from: "given", or "box" (NO_SIZE_SHARE x the box)
                                              particle_a_from="given" if particle_a_in and particle_a_in > 0 else "box",
                                              src_box=src.box, box=b_out, out_apix=out_apix, box_a_used=round(box_a, 1),

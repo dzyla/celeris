@@ -321,7 +321,7 @@ def test_live_2d_round_on_segments_gets_their_priors(live_chain, monkeypatch):
 
     class Ses:
         def __init__(self, src):
-            self.clf = type("C", (), {"class_images": lambda s: None})()
+            self.clf = type("C", (), {"class_images": lambda s: None, "p": type("P", (), {"n_iter": 25})()})()
 
         def classify(self, name, K, seeds, init_from):
             pass

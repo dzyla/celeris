@@ -189,6 +189,43 @@ def test_job_end_to_end(tmp_path):
         print("job ran on the GPU")
 
 
+def test_a_level_that_could_not_move_the_atoms_warns_in_the_summary(tmp_path, monkeypatch):
+    """A blur level whose optimisation could not move the atoms (stalled(): every step failed, the checkpoint restored)
+    is a summary warning and summary stalled_levels, not only a log line; the job's coordinates are those of the same
+    run without it, bit for bit (the warning is reporting only)."""
+    from celeris.project import Project
+    from celeris import abinitio as ab
+    p = Project(str(tmp_path / "prj"))
+    m = frag("protein")
+    m = mv.subset(m, ~np.isin(m.element.astype(str), ("H", "D")))
+    v, o = synth(m, dev="cpu")
+    y = mv.subset(m, np.arange(len(m)))
+    y.xyz = m.xyz - o
+    rj = p.new_job("Refine3D", dict(sym="C1"), [], "map")
+    for nm in ("map.mrc", "map_nomask.mrc"):
+        ab._save_mrc(rj.out(nm), torch.as_tensor(v), APIX)
+    p.set_status(rj, "finished", dict(resolution_a=RES, box=v.shape[0], apix=APIX))
+    mv.write_cif(p.abs("start.cif"), perturbed(y, 0.5))
+    kw = dict(model="start.cif", rotamers=False, adp=False, validate=False)
+    j0 = jobs.new_job(p, "RefineModel", {"map": rj.id}, kw)
+    s0 = jobs.registry()["RefineModel"].run(p, j0, log=SILENT)
+    assert "stalled_levels" not in s0 and not any("could not be moved" in w for w in s0["warnings"])
+    monkeypatch.setattr(mr, "stalled", lambda opt: True)
+    j1 = jobs.new_job(p, "RefineModel", {"map": rj.id}, kw)
+    s1 = jobs.registry()["RefineModel"].run(p, j1, log=SILENT)
+    levels = [round(x, 2) for x in (2 * RES, 1.4 * RES, RES)]
+    assert [round(x, 2) for x in s1["stalled_levels"]] == levels
+    said = [w for w in s1["warnings"] if "could not be moved" in w]
+    assert said == ["at 6.00, 4.20 and 3.00 A the atoms could not be moved (every optimisation step failed), so the model "
+                    "was not refined at these levels: run the job again"]
+    assert jobs.registry()["RefineModel"].key(s1).endswith("⚠")
+    stored = p.summary_of(j1.id)
+    assert stored.get("stalled_levels") == s1["stalled_levels"] and said[0] in stored["warnings"]
+    a, b = mv.read_model(j0.find("fitted.cif")), mv.read_model(j1.find("fitted.cif"))
+    assert np.array_equal(a.xyz, b.xyz) and np.array_equal(a.b, b.b)
+    assert mr.stall_warning([dict(res=6.0), dict(res=3.0, stalled=True)]).startswith("at 3.00 A the atoms could not be moved")
+
+
 @pytest.mark.parametrize("bad", [dict(use_half=3)])
 def test_refuses_bad_settings(tmp_path, bad):
     from celeris.project import Project
@@ -255,6 +292,29 @@ def test_job_writes_input_report_and_unchanged_model_scores_the_same(tmp_path):
     assert all(d == 0 for d in got["compare"]["residues"]["dq"] if d is not None)
     assert not any(got["compare"]["residues"]["geom"]) and got["compare"]["geom_worse"] == 0
     assert json.load(open(out / "report_input.json", encoding="utf-8"))["summary"]["q_mean"] == rin["summary"]["q_mean"]
+
+
+@pytest.mark.parametrize("part", ["report", "trace", "input_report"])
+def test_failing_report_leaves_the_refinement_finished(tmp_path, monkeypatch, part):
+    """A validation report that fails after the refinement (out of memory on a fine map) does not fail the job: it
+    ends finished with its model, one warning names the report that failed, and the summary records it."""
+    from celeris import gpu
+
+    def boom(*a, **k):
+        raise gpu.OutOfMemoryError("out of memory")
+    mod, fn = dict(report=(mv, "report"), trace=(mv, "write_trace"), input_report=(mr, "write_input_report"))[part]
+    monkeypatch.setattr(mod, fn, boom)
+    p, j, s = _refined_job(tmp_path, 0.5)
+    j = p.job(j.id)
+    assert j.status == "finished" and j.find("fitted.cif") and j.find("fitted.pdb")
+    assert s["bond_rmsd"] <= 0.015 and len(mv.read_model(j.find("fitted.pdb"))) > 0
+    assert [f["part"] for f in s["validation_failed"]] == [part]
+    assert s["validation_failed"][0]["error"].startswith("OutOfMemoryError")
+    said = [w for w in s["warnings"] if "could not be made" in w]
+    assert len(said) == 1 and "OutOfMemoryError" in said[0]
+    assert bool(j.find("report.json")) == (part != "report") and bool(j.find("model_trace.json")) == (part == "input_report")
+    assert bool(j.find("report_input.json")) == ("input" in s) == (part == "trace")
+    assert ("cc_mask" in s) == (part != "report") and "rotamer_outliers_pct" in s
 
 
 def test_input_report_on_request_for_an_older_job(tmp_path):

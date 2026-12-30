@@ -421,6 +421,7 @@ class Loaded:
     """What load() hands a job. src: the particle source; poses: the rows' pose columns; t_start (n, 2) shifts (A);
     half (n,) 0 / 1 or None; img (n,) each row's image in the session (rows of symmetry copies share images);
     n_dup / dist: duplicates removed and their distance; history: how the half sets were made (the half-set record);
+    resplit: the half sets were made again by filament (jobs.half_maps_start: then no start from the half maps);
     ses, clf, info: jobs.session_3d's; max_res_a: the finest resolution loaded; seconds: the load's time."""
 
     def rotations(self):
@@ -438,6 +439,14 @@ def seeded_halves(n: int, seed: int):
     import numpy as np
     import torch
     return (torch.randperm(int(n), generator=torch.Generator().manual_seed(int(seed))) % 2).numpy().astype(np.int64)
+
+
+def _keep_rows(L, keep) -> None:
+    """Only the rows keep marks of a load's rows (poses, images, starting shifts, halves, newcomer flags)."""
+    import numpy as np
+    n0 = len(L.img)
+    L.poses = {k: (np.asarray(v)[keep] if np.ndim(v) and len(v) == n0 else v) for k, v in L.poses.items()}
+    L.img, L.t_start, L.half, L.new = L.img[keep], np.asarray(L.t_start)[keep], L.half[keep], L.new[keep]
 
 
 def load(project, job, s, pj, qj, expand: bool = False, with_img: bool = False, classes=(), log=print,
@@ -472,6 +481,7 @@ def load(project, job, s, pj, qj, expand: bool = False, with_img: bool = False, 
             L.half = seeded_halves(len(L.img), int(s.split_seed))
             log(f"[load] half sets drawn with split_seed {int(s.split_seed)}")
         L.history = None
+        L.resplit = False
     else:
         out = J._posed_particles(project, job, pj, qj, tuple(classes), log, **(
             dict(expand=True, with_img=True) if expand and with_img else
@@ -482,6 +492,7 @@ def load(project, job, s, pj, qj, expand: bool = False, with_img: bool = False, 
             L.src, L.poses, L.t_start, L.half, L.n_dup, L.dist = out
             L.img = np.arange(len(L.t_start))
         L.history = J._posed_particles.half_history
+        L.resplit = bool(getattr(L.src, "filament_resplit", False))
     L.new = np.zeros(len(L.img), bool)                  # rows without a pose: they search first (search_new)
     free = L.new.copy()
     if qj is not None and search_new and len(L.img) == L.src.N and not classes:
@@ -502,14 +513,15 @@ def load(project, job, s, pj, qj, expand: bool = False, with_img: bool = False, 
             fn[ok] = False
             free[L.new] = fn
         if known_halves is None:                        # filament segments: with their filament (a continuous
-            L.half = J.filament_new_halves(L.src, L.img, L.half, free, log)   # round: the one rule below)
+            L.half, keep = J.filament_new_halves(L.src, L.img, L.half, free, log,       # round: the one rule below)
+                                                 with_keep=True)
+            if not keep.all():                          # (newcomers joining fixed pieces of both halves: left out)
+                _keep_rows(L, keep)
     if known_halves is not None and L.half is not None and "rlnHelicalTubeID" in L.src.parts:
         fixed = ~free if len(free) == len(L.img) else np.ones(len(L.img), bool)
         L.half, keep = J.filament_round_halves(project, pj, L.src, L.img, L.half, fixed, known_halves, log)
         if not keep.all():                              # (the other half's segments of a group: out of this round)
-            n0 = len(L.img)
-            L.poses = {k: (np.asarray(v)[keep] if np.ndim(v) and len(v) == n0 else v) for k, v in L.poses.items()}
-            L.img, L.t_start, L.half, L.new = L.img[keep], np.asarray(L.t_start)[keep], L.half[keep], L.new[keep]
+            _keep_rows(L, keep)
     if own_images and len(np.unique(L.img)) < len(L.img):    # copies sharing an image: an image entry per row, so
         L.src.subset(np.asarray(L.img, np.int64))             # each row can have its own CTF (height_defocus)
         log(f"[load] {len(L.img):,} rows read as images of their own ({len(np.unique(L.img)):,} images, each once per "
@@ -561,11 +573,14 @@ def largest_class(cls) -> int:
     return int(np.bincount(cl).argmax()) + 1 if len(cl) else 0
 
 
-def reference(project, rj, s, poses=None, n: int = 0, posed: bool = True, log=print) -> Reference:
+def reference(project, rj, s, poses=None, n: int = 0, posed: bool = True, log=print, poses_job=None) -> Reference:
     """The reference of a refinement. rj: the reference job (None: an external reference_map, or none). A multi-class
     rj gives one class map: reference_class when set, else the class most of the rows come from (poses["cls"]; without
-    poses the first of the settings' classes). reference_map (a file) replaces the job's map. posed False (no poses:
-    the map is searched) trusts any reference to 30 A only."""
+    poses the first of the settings' classes). poses_job: the job the poses (and their class labels) are from - when
+    the job that made the labels (jobs.label_job: through Subtract / SymExpand, and a Reconstruct that kept its
+    input's) is another job with classes, they do not number rj's classes and reference_class must be
+    set (as Class3D's _consensus reads the labels of its own reference only). reference_map (a file) replaces the
+    job's map. posed False (no poses: the map is searched) trusts any reference to 30 A only."""
     import os
 
     import numpy as np
@@ -580,10 +595,20 @@ def reference(project, rj, s, poses=None, n: int = 0, posed: bool = True, log=pr
         elif not posed:
             r.cls = int(s.classes[0]) if getattr(s, "classes", ()) else 0
         else:                                                      # the class the particles come from (the largest)
-            r.cls = largest_class(poses["cls"] if poses is not None and "cls" in poses else np.zeros(n, int))
-            if not r.cls and not ref_file:     # (an external map replaces the class map: no class needed)
-                raise ValueError(f"none of the particles has a class of {rj.name}: choose the class map "
-                                 f"(reference_class)")
+            labels = poses is not None and "cls" in poses
+            pm = J.label_job(project, poses_job) if poses_job is not None and labels else None   # (made the labels)
+            if pm is not None and pm.id != rj.id and has_classes(pm):
+                # the labels number the poses job's classes, not the reference's: class k of one is not class k of
+                # the other (a wrong class map without a word, or "no map for class k")
+                if not ref_file:
+                    raise ValueError(f"the poses are from {pm.name}, whose class numbers are its own, and the "
+                                     f"reference {rj.name} has classes too: choose the class map (reference_class)")
+                r.cls = 0                      # (an external map replaces the class map: no class needed)
+            else:
+                r.cls = largest_class(poses["cls"] if labels else np.zeros(n, int))
+                if not r.cls and not ref_file:     # (an external map replaces the class map: no class needed)
+                    raise ValueError(f"none of the particles has a class of {rj.name}: choose the class map "
+                                     f"(reference_class)")
     if rj is not None and not ref_file:
         r.map, r.apix, _ = J._reference_map(rj, r.cls)
         rsum = project.summary_of(rj)
@@ -607,6 +632,19 @@ def reference(project, rj, s, poses=None, n: int = 0, posed: bool = True, log=pr
 def start_res(s, ref: Reference) -> float:
     """The resolution the first iteration aligns to: res_start_a, else the reference's own, never finer than 8 A."""
     return float(s.res_start_a or max(8.0, float(ref.res_a)))
+
+
+# Half sets made again at existing poses (validation.RESPLITS: filament_redone, a resplit SymExpand,
+# one_half) start both halves from one map low-passed to this, whatever the reference or res_start_a: the poses were
+# aligned against references that held both new halves, so the halves' agreement is measured from a coarse common start
+# (case t1 class 2, filament_redone from an 8 A start: corrected FSC 5.54 A, map vs the deposited map unchanged)
+RESPLIT_START_A = 18.0
+
+
+def resplit_start_res(res0: float) -> float:
+    """The first resolution of a refinement whose half sets were made again at existing poses: RESPLIT_START_A, or the
+    start when that is coarser already."""
+    return max(float(res0), RESPLIT_START_A)
 
 
 SEARCH_RES_RANGE = (8.0, 30.0)     # search_start_res: the finest and the coarsest start of a search from a map
@@ -689,12 +727,9 @@ def search_res_refusal(box_a: float | None, res_a: float, name: str, limit_facto
             f"{box_a / limit_factor:.0f} A (finer is better: the search needs several shells)")
 
 
-def scale_start(clf, idx, A, t, vol, b: int, res0: float, what: str = "the reference at their poses", log=print,
-                warnings: list | None = None, halves=None, sign: bool = True):
-    """The start map on the images' scale: (vol x sc, halves x sc or None, sc), sc = the least-squares scale of the
-    map's projections to the particles at their poses (jobs._scale_to_data, to max(res0, 10) A). A negative scale
-    (protein dark in the images, or in the map, or poses of another reference) is kept - the references then match the
-    images - and warned about (sign False: a featureless start carries no sign)."""
+def _start_fit(clf, idx, A, t, vol, b: int, res0: float, log=print) -> float:
+    """The least-squares scale of vol's projections to the particles idx at their poses (jobs._scale_to_data, to
+    max(res0, 10) A); from shell 1 when the band from shell 2 holds no frequency (the sign kept); 1 when nothing fits."""
     from . import jobs as J
     from . import jobs_report
     sc = J._scale_to_data(clf, idx, A, t, vol, b, max(res0, 10.0))
@@ -705,12 +740,59 @@ def scale_start(clf, idx, A, t, vol, b: int, res0: float, what: str = "the refer
         sc = jobs_report.search_scale(clf, idx, A, t, vol, b, max(res0, 10.0), 1.0, failed, signed=True)
         log(f"[3d] the start map's scale to the particles from shell 2 to {max(res0, 10.0):g} A had no frequency: "
             + (f"fitted from shell 1, {sc:.4g}" if not failed else "the map's own scale kept (1)"))
+    return sc
+
+
+def half_scales(clf, idx, A, t, halves, half, b: int, res0: float, what: str = "the half map at their poses",
+                log=print, warnings: list | None = None, sign: bool = True, tag: str = "3d") -> list:
+    """Each half map's scale fitted to its own half set's particles alone ([half 1, half 2]; half: each row's half
+    set, 0 / 1, as idx): a start of two half maps keeps the halves apart from the first iteration only when neither
+    half's images nor map enter the other half's start (one fit of the merged map to both half sets' particles did).
+    A half set without particles keeps its map's own scale (1); a negative fit is kept and warned about."""
+    import numpy as np
+    import torch
+    from . import jobs as J
+    hv = (half.detach().cpu() if torch.is_tensor(half) else torch.as_tensor(np.asarray(half))).long()
+    out = []
+    for h in (0, 1):
+        k = torch.nonzero(hv == h).squeeze(1)
+        if not len(k):
+            out.append(1.0)
+            continue
+        ii = idx[k.to(idx.device)] if torch.is_tensor(idx) else np.asarray(idx)[k.numpy()]
+        sc = _start_fit(clf, ii, A[k.to(A.device)], t[k.to(t.device)], halves[h], b, res0, log)
+        if sign and sc < 0:
+            w = J.NEGATIVE_FIT_WARNING.format(how=f"least-squares scale of half {h + 1}'s map ({what}) to its "
+                                                  f"particles {sc:.3g}")
+            log(f"[contrast] warning: {w}")
+            if warnings is not None:
+                warnings.append(w)
+        out.append(float(sc))
+    log(f"[{tag}] each half map scaled to its own half set's particles: {out[0]:.4g} / {out[1]:.4g}")
+    return out
+
+
+def scale_start(clf, idx, A, t, vol, b: int, res0: float, what: str = "the reference at their poses", log=print,
+                warnings: list | None = None, halves=None, sign: bool = True, half=None):
+    """The start map on the images' scale: (vol x sc, halves scaled or None, sc), sc = the least-squares scale of the
+    map's projections to the particles at their poses (jobs._scale_to_data, to max(res0, 10) A). Two half maps
+    (halves) need half, each row's half set (0 / 1, as idx): each half map is scaled by its own fit to its own half set's
+    particles (half_scales). A negative scale (protein dark in the images, or in the map, or poses of another
+    reference) is kept - the references then match the images - and warned about (sign False: a featureless start
+    carries no sign)."""
+    from . import jobs as J
+    if halves is not None and half is None:
+        raise ValueError("scale_start: two half maps need each particle's half set (half)")
+    sc = _start_fit(clf, idx, A, t, vol, b, res0, log)
     if sign and sc < 0:
         w = J.NEGATIVE_FIT_WARNING.format(how=f"least-squares scale of {what} to the particles {sc:.3g}")
         log(f"[contrast] warning: {w}")
         if warnings is not None:
             warnings.append(w)
-    return vol * sc, None if halves is None else [h * sc for h in halves], sc
+    if halves is None:
+        return vol * sc, None, sc
+    scs = half_scales(clf, idx, A, t, halves, half, b, res0, what, log, warnings, sign)
+    return vol * sc, [h_ * s_ for h_, s_ in zip(halves, scs)], sc
 
 
 def half_start(rj, cls: int, res0: float, log=print, tag: str = "3d") -> str:
@@ -912,17 +994,24 @@ def pad1_summary(summ: dict, pad: dict | None) -> dict:
 def box_capped_summary(summ: dict, cap, box_a: float = 0.0) -> dict:
     """A working box the loader lowered to fit the GPU (engine Params.fit_box_b3, jobs.session_3d): summary key
     box_capped and a warning, since the resolution can be no finer than the lowered box's Nyquist. cap: the loaded
-    Classifier2D, or its box_capped (b0, b1, GB) with its box_a (read it before the job lets the Classifier2D go:
-    Refine3D's summary had lost the warning that way)."""
+    Classifier2D, or its box_capped (b0, b1, GB[, cause]) with its box_a (read it before the job lets the Classifier2D
+    go: Refine3D's summary had lost the warning that way). cause (engine: padded_round, in_use, gpu) is kept in the
+    record; a Live round's padded crop (padded_round) has its own sentence - its volumes fit, the round was lowered to
+    refine padded beside the session's other jobs."""
     if not isinstance(cap, (tuple, list)) and cap is not None:
         cap, box_a = getattr(cap, "box_capped", None), getattr(cap, "box_a", box_a)
     if cap:
-        b0, b1, free_gb = cap
+        b0, b1, free_gb, *cause = cap
+        cause = cause[0] if cause else None
         summ["box_capped"] = dict(box=int(b0), working_box=int(b1), gpu_gb=free_gb,
-                                  nyquist_a=round(2 * box_a / b1, 3))
+                                  nyquist_a=round(2 * box_a / b1, 3), **({"cause": cause} if cause else {}))
+        said = (f"Worked at {b1} px instead of the particles' {b0} px (Nyquist {2 * box_a / b1:.2f} A instead of "
+                f"{2 * box_a / b0:.2f} A)")
         summ["warnings"] = list(summ.get("warnings") or []) + [
-            f"Worked at {b1} px instead of the particles' {b0} px (Nyquist {2 * box_a / b1:.2f} A instead of "
-            f"{2 * box_a / b0:.2f} A): this job's volumes at {b0} px do not fit the {free_gb:g} GB of GPU memory "
+            f"{said} so that this round refined padded in the {free_gb:g} GB of GPU memory there was to plan with "
+            f"beside the session's other jobs; a round with more free memory works at a larger box." if
+            cause == "padded_round" else
+            f"{said}: this job's volumes at {b0} px do not fit the {free_gb:g} GB of GPU memory "
             f"there was to plan with. Run on a GPU with more memory, or extract with a coarser pixel size, to measure "
             f"finer."]
     return summ
@@ -1000,6 +1089,127 @@ def ref_shared_summary(box_a: float) -> dict | None:
     fin = max((r["finest_shell"] for r in rows if r["finest_shell"]), default=None)
     return dict(iterations=rows, finest_shell=fin, finest_a=round(box_a / fin, 2) if fin else None,
                 z=vl.REF_SHARE_Z)
+
+
+SHARED_BY_START = "started from one map"     # (the half-set record's text of a band shared from one start)
+BAND_KEY = "fsc_shared_band"     # summary key: the band the run's FSCs used (limit_a full precision, start_a, from)
+
+
+def shared_band_limit(start: str, res0: float, box_a: float, b: int) -> float | None:
+    """The band (A) half_start_record declares shared from the start: both halves from one map - validation.align_limit_a
+    of it; each half from its own half map - None."""
+    sh = [x for x in half_start_record(start, res0, box_a, b)["shared"] if SHARED_BY_START in x[1]]
+    return min(x[0] for x in sh) if sh else None
+
+
+def job_band(start: str, res0: float, box_a: float, b: int, parent_summ: dict | None = None,
+             parent: str = "") -> dict | None:
+    """The band a refinement's two halves share by construction, for the second FSC correction's dip rule
+    (abinitio.leak_dip) and the reporting rule (start_band_reading): both halves from one map - align_limit_a of its
+    start (half_start_record's band); each half from its own half map of an earlier refinement (or an earlier Live
+    round) - that refinement's band, carried (its summary's BAND_KEY; none when it ran without one), as the half-set
+    record carries a parent's shared band. None: no band."""
+    lim = shared_band_limit(start, res0, box_a, b)
+    if lim is not None:
+        return dict(limit_a=float(lim), start_a=float(res0), source="start")
+    return carried_band(parent_summ, parent)
+
+
+def carried_band(parent_summ: dict | None, parent: str = "") -> dict | None:
+    """A finished job's band (its summary's BAND_KEY) as a job made from its half maps or poses carries it; None when
+    it ran without one."""
+    pb = (parent_summ or {}).get(BAND_KEY)
+    if isinstance(pb, dict) and pb.get("limit_a"):
+        try:
+            return dict(limit_a=float(pb["limit_a"]), start_a=float(pb["start_a"]),
+                        source=f"carried from {parent}" if parent else "carried")
+        except (TypeError, ValueError, KeyError):
+            return None
+    return None
+
+
+def poses_band(project, qj) -> dict | None:
+    """The band a map made at fixed poses carries (Reconstruct, Sieve, SubParticles, Class3D): its half maps are
+    inserted at the poses and half sets of the refinement behind the poses job qj (a Subtract's / SymExpand's: their
+    poses job's; a Polish's / CtfRefine's: their refinement's, as validation.parent_of walks), so they share what that
+    refinement's halves shared by construction - its summary's BAND_KEY. None: no band (a refinement from independent
+    half maps, a template match, an import)."""
+    if qj in (None, "", 0):
+        return None
+    try:
+        j = project.job(qj)
+        for _ in range(64):
+            if j.type in ("Subtract", "SymExpand") and j.params.get("poses") not in (None, "", 0):
+                j = project.job(j.params["poses"])
+            elif j.type in ("Polish", "CtfRefine") and j.params.get("refine") not in (None, "", 0):
+                j = project.job(j.params["refine"])
+            else:
+                break
+        return carried_band(project.summary_of(j), j.name)
+    except (KeyError, ValueError):
+        return None
+
+
+def finer_band(*bands) -> dict | None:
+    """Of several bands a job's halves share (its own start's, one carried from its poses), the one reaching furthest
+    (the smallest limit_a); None when there is none."""
+    got = [x for x in bands if x and x.get("limit_a")]
+    return min(got, key=lambda x: float(x["limit_a"])) if got else None
+
+
+def set_shared_band(band: dict | None, box_a: float) -> dict | None:
+    """The job's band (maputil.shared_band_job's scope) once its start is known; returned (the summary's BAND_KEY)."""
+    from .maputil import shared_band_set
+    shared_band_set(box_a, None if not band else band["limit_a"])
+    return band
+
+
+def start_band_reading(measured, band: dict | None):
+    """A corrected FSC crossing inside the band its halves share by construction (job_band) is not evidence of
+    resolution past the start: it reads as the coarser of the crossing and the band's start resolution. Returns
+    (reading, record) - record None outside the band, without a band or without a finite crossing; else measured_a /
+    limit_a / start_a / reported_a (start_band_note: the summary's resolution_in_shared_band and a warning; the half-set
+    record's fsc_in_shared_band judges the measured crossing against the record's own, rounded, band)."""
+    try:
+        m = float(measured)
+    except (TypeError, ValueError):
+        return measured, None
+    if not band or not (m == m) or m < float(band["limit_a"]):
+        return measured, None
+    rep = max(m, float(band["start_a"]))
+    return rep, dict(measured_a=round(m, 2), limit_a=round(float(band["limit_a"]), 2),
+                     start_a=round(float(band["start_a"]), 2), reported_a=round(rep, 2))
+
+
+def start_band_note(summ: dict, measured, band: dict | None, what: str = "The map", warnings: list | None = None,
+                    log=None) -> dict | None:
+    """The reporting rule on a finished map: when its corrected crossing (measured, unrounded) lies inside its band,
+    summ["resolution_in_shared_band"] gets start_band_reading's record and a warning says what the map shows (into
+    `warnings`, else summ's). The measured keys (resolution_a, resolution_solvent_mask_a, FSC files) are left as they
+    are: every later step (starting resolutions, CTF / polish bands, Live's round choice, map choice) reads them as
+    before; the reading is a statement about the map, not a setting. Returns the record or None."""
+    _, rec = start_band_reading(measured, band)
+    if rec is None:
+        return None
+    summ["resolution_in_shared_band"] = rec
+    w = (f"{what}'s FSC crossing at {rec['measured_a']:.2f} A lies inside the band both half maps shared from their "
+         f"start ({rec['limit_a']:.2f} A and coarser), so it shows nothing finer than {rec['reported_a']:.2f} A; "
+         f"refine from independent half maps or a coarser start to measure it.")
+    (warnings if warnings is not None else summ.setdefault("warnings", [])).append(w)
+    if log is not None:
+        log(f"[3d] {w}")
+    return rec
+
+
+def stored_shared_limit(summ: dict | None) -> float | None:
+    """The band (A) a finished job's FSCs used (its summary's BAND_KEY, full precision), for measuring its stored half
+    maps again (refreshdiag) as the job did; None for a job that ran without one (its FSCs then used the rule without
+    a band - InitialModel, jobs from before the band)."""
+    b_ = (summ or {}).get(BAND_KEY)
+    try:
+        return float(b_["limit_a"]) if isinstance(b_, dict) and b_.get("limit_a") else None
+    except (TypeError, ValueError):
+        return None
 
 
 def half_start_record(start: str, res0: float, box_a: float, b: int) -> dict:

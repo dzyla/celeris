@@ -8,15 +8,11 @@
 Each test builds a subunit's C-alphas, its copies by the group's operators about a centre, cuts them into fragments
 with known labels (the register's output), and checks that every built copy holds one true copy's residues only.
 """
-import os
-
 import numpy as np
 import pytest
 
-os.environ.setdefault("CELERIS_DEVICE", "cpu")
-
-from celeris import structor_sym as ss          # noqa: E402
-from celeris import structor_trace as tr        # noqa: E402
+from celeris import structor_sym as ss
+from celeris import structor_trace as tr
 
 C0 = np.array([60.0, 60.0, 60.0])
 

@@ -1,13 +1,11 @@
 # Refine3D on large sets: what cryoSPARC does differently, where Celeris spends its time (2026-11)
 
-> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
-
 Post-fix status (2026-11-27): the quality numbers here predate the 2026-11-25 refinement mask fix (1767a42a); the lever
 arms were not rerun, the shipped default on an RTX PRO 4000 was: "Post-fix rerun (bf535b1b, 2026-11-27)" at the end
-(postfix-rerun.md). The Celeris times were not re-measured on current code.
+(postfix-rerun-2026-11-27.md). The Celeris times are being re-measured on current code.
 
-Why: refinement of large particle sets is slower than cryoSPARC's; the question is what makes cryoSPARC faster on large
-jobs. Records: docs/benchmark-vs-cryosparc.md (matched card), records/data/refine-scaling.json (153k on the
+Why: owner, "speed up refinement on large particle sets; investigate what makes cryoSPARC do it faster for large
+jobs". Records: docs/benchmark-vs-cryosparc.md (matched card), records/data/refine-scaling-2026-11-17.json (153k on the
 RTX 5090 and the RTX PRO 4000). Branch perf/large-refine (from origin/main cba828a9).
 
 Cases (stacks copied to local NVMe on <host>; RTX 5090, card otherwise idle - one desktop process < 1 GB):
@@ -20,7 +18,7 @@ Cases (stacks copied to local NVMe on <host>; RTX 5090, card otherwise idle - on
 
 Sources: the event logs of J85 / J83 / J81 / J79 / J56 / J60 / J78 (read-only, cryosparc-tools `api.jobs.get_event_logs`),
 their job.json (records/jobs/cryosparc-P2, cryoSPARC v5.0.6: `params_spec` holds the parameters set by hand - the
-symmetry, or none -, `params` every value the run used); the cryoSPARC guide pages "Job: Homogeneous Refinement" and "Job:
+symmetry, or none -, `spec.params` every value the run used and `params_base` the job type's defaults); the cryoSPARC guide pages "Job: Homogeneous Refinement" and "Job:
 Non-Uniform Refinement"; Punjani et al. 2017 (Nat. Methods 14:290, branch-and-bound search and SGD) and 2020 (Nat.
 Methods 17:1214, NU refinement).
 
@@ -104,9 +102,9 @@ can be cut is (a) passes that do not move a particle's step forward and (b) pass
 | # | lever | what it removes | expected saving | risk |
 |---|---|---|---|---|
 | 1 | `step_snap`: the starting step on 0.5 x 2^k (5.75 -> 4.0, 9.62 -> 8.0) | the pass at 0.72° between 1.44 and 0.5 (a halving of 1.44x, not 2x) | one full-band pass, ~29 s (13 %); CB1 ends at the iteration cap, so no time, one more pass at 0.5 | coarser capture range in it 1-4 (4° against 5.75°); rescues still cover lost basins |
-| 2 | `active_set` 0.25 for large sets (exists, off) | the confirming pass at 0.5° (median change 0.03°) becomes a probe of a quarter of the particles | ~20 s (9 %) where the poses converge; nothing where every pass gains (CB1) | judged by the half maps' FSC; measured neutral on CB1 40k / the in-house C2 set (wiki) |
+| 2 | `active_set` 0.25 for large sets (exists, off) | the confirming pass at 0.5° (median change 0.03°) becomes a probe of a quarter of the particles | ~20 s (9 %) where the poses converge; nothing where every pass gains (CB1) | judged by the half maps' FSC; measured neutral on CB1 40k / our C2 set (wiki) |
 | 3 | start the start search while the stacks load | the wait for the last particles | ≤ 8.5 s (4 %) on NVMe; more on slower disks | the loader and the search share the GPU |
-| 4 | subset for iterations 1-3 (the schedule cryoSPARC's records show, section 1), the rest joining at the rescue of it 4 | two thirds of it 1-3 and of the it-2 rescue | ~20 s (9 %) | the rest get one rescue instead of two (second rescue adopts more than the first on 3 of 6 guard cases) |
+| 4 | subset for iterations 1-3 (cryoSPARC-like), the rest joining at the rescue of it 4 | two thirds of it 1-3 and of the it-2 rescue | ~20 s (9 %) | the rest get one rescue instead of two (second rescue adopts more than the first on 3 of 6 guard cases: development note "cheaper rescues") |
 | - | not levers | per-pass kernels (fused projection / insertion already; a pass costs what cryoSPARC's does), alignment band 1.15 x + 3 shells (quality), pad 1 (quality: HCN1 -0.004 to -0.013 map-model) | | |
 
 Plan: implement 1 behind a Refine3D setting (auto = sets of `LARGE_SET_MIN` 50k or more), measure 2 as it is, measure
@@ -185,7 +183,8 @@ Who gets the gain: only refinements where refine_particles allows the active set
 helical symmetry, no Ewald correction, no soft_mass, no search / view limits, no pose priors, no anti_trap. The
 built-in High resolution preset (ewald auto, when it applies the correction) and Thick particle (ewald both) and
 the helical presets do not get it; their large-set time is unchanged. The job's summary key `large_set` (mode,
-particles, active_set, used, why_not, probes) and its run log say what ran, after refine_particles' decision (the first version logged the request before that decision). Measured only on the plain default (Standard).
+particles, active_set, used, why_not, probes) and its run log say what ran, after refine_particles' decision (review
+I1: the first version logged the request before that decision). Measured only on the plain default (Standard).
 
 abinitio.py block count: the E-step's particle count under the active set is `min(n_e, n)`. The base already used
 `n` (the block's count while the arrays are swapped) there; the change is a guard for the new coarse-sample count
@@ -240,5 +239,27 @@ PRO 4000 Blackwell (manifest REF-L), one run at bf535b1b, scored with the record
 --no-refine --dock-once`, one placement) against cryoSPARC J85: FSC 0.143 2.67 (2.665) -> 2.67 (2.664) Å; map-model
 3.2-2.6 Å model / common mask 0.596 / 0.5615 -> 0.596 / 0.562; the job's own resolution 2.663 -> 2.662 Å; J85 (same
 map, new common mask) 2.69 (2.689), 0.590 / 0.549 -> 2.69 (2.691), 0.591 / 0.549. The run without large_set was not
-rerun. Times are not from this rerun: the Celeris times were not re-measured on current code; cryoSPARC's 153k
-times (374 s homogeneous) are single runs, not re-timed. Details: postfix-rerun.md (section A).
+rerun. Times are not from this rerun: the Celeris times are being re-measured on current code; cryoSPARC's 153k
+times (374 s homogeneous) are single runs, not re-timed. Details: postfix-rerun-2026-11-27.md (section A).
+
+## Rows 84 / 85 at 0.4.4 (ecf3711c9; records/data/refine-scaling-044.json): the values the paper cites
+
+Refine3D of the 153,345 particles from the staged start map, arms ls (defaults, `large_set` auto) and off (`large_set`
+off), one RTX PRO 4000 Blackwell (24 GB), particles and project on local NVMe, no VRAM cap.
+
+- Times (idle protocol: before each run no compute process on any GPU of the machine and the 1-min load < 3 in five
+  probes 60 s apart, then 5 min of 10-s samples; load and every GPU's processes sampled every 10 s; interleaved, three
+  runs each): off 522.0 / 514.6 / 513.1 s (median 514.6), ls 502.3 / 492.8 / 490.0 s (median 492.8; 4.2 % less, the mode
+  ran in every ls run). All six 2.65 A (2.647 - 2.649). Against cryoSPARC J85 (373.8 s, not rerun): 1.4 times.
+- Maps: three further runs per arm on the same card on a loaded machine (times not quoted), scored once with
+  csbench_score.py --no-refine --dock-once with J85, 6CVM, band 3.2 - 2.6 A: Celeris ls median 0.5962 / 0.5673
+  (model's mask / common mask), off median 0.5966 / 0.5679, J85 0.5741 / 0.5337.
+- Iteration schedule of these runs (load-independent): alignment limit 30, 16.6, 10.5, 7.1, 5.0, 3.65, 2.75 A, then
+  2.74 A; step 5.75, 2.88, 1.44, 0.72, 0.5 deg; ten iterations.
+- Stage seconds of the idle runs (row84_profile.py on their run logs; median off run off_r2, job 009, 514.6 s): load
+  14.0, iteration 1 (global start search 20.1 s) ends 42.3, iterations 2 / 4 with a rescue screen of every particle
+  36.4 / 35.8, iterations 6 - 9 29.7 / 42.0 / 42.6 / 42.7 (157.0 s, 30.5 %), iteration 10 (soft insertion) 55.1, final
+  reconstruction + FSC 148.6 (28.9 %), sharpening / local resolution / outputs 11.3. Passes over all particles 14: start
+  search, ten iterations, the global search at 17 A in iteration 2 (over every particle) and two rescue screens.
+  Fig. S15a is drawn from this profile.
+

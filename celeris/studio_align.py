@@ -9,12 +9,13 @@
                                                  #  chain_mapping, domains, interface, cdr, per_residue, notes, ...}
     m2 = moved(m, transform)                     # a modelval.Model at R x + t (a model object's `transform` in a scene)
 
-The engine is our pdb_align (github.com/dzyla/pdb_align, GPL-3.0-or-later; an optional dependency, `pip install
-pdb_align` or the `align` extra; imported, nothing of it is copied here) when it is importable: sequence-guided,
-sequence-free or automatic correspondence, automatic multi-chain matching, flexible multi-domain fits, RMSD, TM-score,
-GDT_TS, lDDT-CA, coverage, DockQ for complexes and per-CDR RMSD of antibodies (with ANARCI). Without it: superpose.py's
-sequence pairing (pdb_align's own scheme, ported) and one least-squares fit over every paired C-alpha - RMSD only, and
-the result says so.
+The engine is our pdb_align (github.com/dzyla/pdb_align, GPL-3.0-or-later; a default dependency, pyproject.toml;
+imported, nothing of it is copied here): sequence-guided, sequence-free or automatic correspondence, automatic
+multi-chain matching, flexible multi-domain fits, RMSD, TM-score, GDT_TS, lDDT-CA, coverage, DockQ for complexes and
+per-CDR RMSD of antibodies (with ANARCI). Copies of one chain (a homotrimer) that pdb_align pairs crosswise are paired
+again by superpose.match_chains and the model moved by that pairing's core fit (_repaired). Without pdb_align (a broken
+install): superpose.match_chains - chains paired by sequence, copies told apart by their fit - and one iterative
+least-squares fit on the matched core - RMSD only, and the result says so.
 
 Per-residue values for the Studio's colouring (studio_attr.py) are computed here from the Studio's own C-alpha
 coordinates and the transform that is drawn: the deviation |ref - (R mob + t)| (A) and lDDT-CA per residue (Mariani et al.
@@ -28,6 +29,7 @@ from __future__ import annotations
 import importlib.util
 import math
 import os
+import re
 import shutil
 import threading
 from collections import OrderedDict
@@ -48,8 +50,26 @@ def have_pdb_align() -> bool:
     return importlib.util.find_spec("pdb_align") is not None
 
 
-def engine() -> dict:
-    """{name, version, full (pdb_align: every metric), cdr (ANARCI + an HMMER hmmscan: CDR RMSD), note}."""
+NEGATIVE_RANGE_NOTE = ("a residue range with a negative number is read by superpose.py (pdb_align does not read it): "
+                       "RMSD only, from a sequence-paired least-squares fit")
+
+
+def _negative_range(opts: dict) -> bool:
+    """Whether a chain selection of opts holds a range with a negative bound (A:-5-4, A:-10--3): pdb_align refuses it."""
+    for k in ("ref_chains", "mob_chains"):
+        v = opts.get(k) or []
+        for part in (v.split(",") if isinstance(v, str) else v):
+            rng = str(part).split(":", 1)[1] if ":" in str(part) else ""
+            if re.search(r"(^|-)-\d", rng.replace(" ", "")):
+                return True
+    return False
+
+
+def engine(fallback: bool = False) -> dict:
+    """{name, version, full (pdb_align: every metric), cdr (ANARCI + an HMMER hmmscan: CDR RMSD), note}. fallback:
+    superpose.py's, for a comparison pdb_align cannot read (NEGATIVE_RANGE_NOTE)."""
+    if fallback and have_pdb_align():
+        return dict(name="superpose", version="", full=False, cdr=False, note=NEGATIVE_RANGE_NOTE)
     if have_pdb_align():
         import pdb_align
         cdr = importlib.util.find_spec("anarci") is not None and shutil.which("hmmscan") is not None
@@ -57,10 +77,8 @@ def engine() -> dict:
                     note="" if cdr else "CDR RMSD needs ANARCI and HMMER 3.3 (pip install anarci; "
                                         "conda install -c bioconda 'hmmer=3.3*')")
     return dict(name="superpose", version="", full=False, cdr=False,
-                note="pdb_align is not installed: RMSD only, from a sequence-paired least-squares fit "
-                     "(pip install git+https://github.com/dzyla/pdb_align, or the celeris[align] extra, for TM-score, "
-                     "GDT_TS, lDDT, DockQ and "
-                     "flexible fits)")
+                note="pdb_align is not installed: RMSD only, from a sequence-paired least-squares fit (Celeris installs "
+                     "pdb_align: install Celeris again for TM-score, GDT_TS, lDDT, DockQ and flexible fits)")
 
 
 # ---------------------------------------------------------------------------------------------- transforms
@@ -236,6 +254,9 @@ def compare(ref_path: str, mob_path: str, opts: dict | None = None, ref_model=No
     opts: ref_chains, mob_chains, mode (MODES), receptor / ligand (DockQ), antibody / antigen (CDR RMSD, epitope).
     states: each file's state (a multi-model file: the state shown). Cached per files, states and options (8 kept)."""
     opts = {k: v for k, v in (opts or {}).items() if v not in (None, [], "")}
+    for k in ("ref_chains", "mob_chains"):          # "A:-5-100, B": one selection per comma (a string was read by
+        if isinstance(opts.get(k), str):            # character: A, :, -, ...)
+            opts[k] = [x.strip() for x in opts[k].split(",") if x.strip()]
     mode = opts.get("mode", "auto")
     if mode not in MODES:
         raise ValueError(f"mode: one of {', '.join(MODES)}, got {mode!r}")
@@ -248,18 +269,42 @@ def compare(ref_path: str, mob_path: str, opts: dict | None = None, ref_model=No
     from . import studio
     mr = ref_model if ref_model is not None else studio.model_at(ref_path, states[0])
     mm = mob_model if mob_model is not None else studio.model_at(mob_path, states[1])
-    if have_pdb_align():
+    fallback = _negative_range(opts)
+    if have_pdb_align() and not fallback:
         import tempfile
         with tempfile.TemporaryDirectory(prefix="celeris-states-") as d:     # (pdb_align reads files: a state's own)
-            out = _with_pdb_align(_state_file(ref_path, states[0], d, "ref_"), _state_file(mob_path, states[1], d, "mob_"), opts, mr, mm, log)
+            out = _with_pdb_align(_aligner_file(_state_file(ref_path, states[0], d, "ref_"), mr, d, "ref_"),
+                                  _aligner_file(_state_file(mob_path, states[1], d, "mob_"), mm, d, "mob_"), opts, mr, mm, log)
     else:
-        out = _with_superpose(opts, mr, mm)
-    out["engine"] = engine()
+        out = _with_superpose(opts, mr, mm, fallback=fallback)
+    out["engine"] = engine(fallback)
     out["mode"] = mode
     with _lock:
         _cache[key] = out
         while len(_cache) > 8:
             _cache.popitem(last=False)
+    return out
+
+
+def _aligner_file(path: str, m, d: str, side: str) -> str:
+    """The file pdb_align reads for a model: the file itself, or - a PDB written by write_pdb whose chain ids are in the
+    segment-id columns or its remarks (a many-chain assembly, ids like A-2) - the model as mmCIF in d, so that pdb_align
+    (gemmi: columns 21-22) names the chains as Celeris does and a selection of chain A-2 finds it."""
+    import gzip
+    from . import modelval as mv
+    low = str(path).lower()
+    if not low.endswith((".pdb", ".ent", ".pdb.gz", ".ent.gz")):
+        return path
+    try:
+        with (gzip.open(path, "rt", encoding="utf-8", errors="replace") if low.endswith(".gz")
+              else open(path, encoding="utf-8", errors="replace")) as f:
+            head = [f.readline() for _ in range(200)]
+    except OSError:
+        return path
+    if not any(ln.startswith((mv.PDB_SEGID_REMARK, mv.PDB_CHAIN_ID_REMARK)) for ln in head):
+        return path
+    out = os.path.join(d, side + os.path.basename(path).split(".")[0] + ".cif")
+    mv.write_cif(out, m)
     return out
 
 
@@ -302,6 +347,31 @@ def _pairs_values(pairs, cr, cm, R, t) -> dict:
                 mob=dict(keys=[list(b) for _, b in ok], deviation=rd, lddt=rl), lddt=pooled)
 
 
+def _has_copies(chains: dict) -> bool:
+    """Whether two chains of {name: (keys, sequence, xyz)} look like copies of one chain: half or more of their 5-residue
+    words shared (a quick test before pairing chains by their fit)."""
+    words = [{q[k:k + 5] for k in range(len(q) - 4)} for _, q, _ in chains.values()]
+    for i in range(len(words)):
+        for j in range(i + 1, len(words)):
+            a, b = words[i], words[j]
+            if a and b and len(a & b) >= 0.5 * min(len(a), len(b)):
+                return True
+    return False
+
+
+def _core_by(c: dict) -> str:
+    """What a core fit's RMSD is over (superpose.match_chains)."""
+    return (f"{c['n']} of {c['n_pairs']} sequence-paired Cα pairs in the core of an iterative least-squares fit (pairs "
+            f"farther than max(2 Å, 1.5 × RMSD) left out); {c['rmsd_all']:.3f} Å over all {c['n_pairs']} pairs")
+
+
+def _chain_rmsd(pairs, pv, a: str, b: str):
+    """RMSD of the deviations drawn (pv: _pairs_values) over the residue pairs of reference chain a and mobile chain b."""
+    dev = dict(zip((tuple(k) for k in pv["ref"]["keys"]), pv["ref"]["deviation"]))
+    d = [dev[x] for x, y in pairs if x[0] == a and y[0] == b and x in dev]
+    return round(float(np.sqrt(np.mean(np.square(d)))), 3) if d else None
+
+
 def _with_pdb_align(ref_path, mob_path, opts, mr, mm, log) -> dict:
     import pdb_align
     mode = opts.get("mode", "auto")
@@ -309,9 +379,13 @@ def _with_pdb_align(ref_path, mob_path, opts, mr, mm, log) -> dict:
     al.add_reference(ref_path, chains=opts.get("ref_chains"))
     al.add_mobile(mob_path, chains=opts.get("mob_chains"))
     res = al.align(mode=MODES[mode])
+    notes = []
+    res, core = _repaired(al, res, opts, mr, mm, notes)
     s = res.summary_stats()
     R0, t0 = np.asarray(res.rotation_matrix, float), np.asarray(res.translation_vector, float)
-    notes, domains, domain_fits = [], [], []
+    if core is not None:                                 # (copies re-paired: moved by their core fit)
+        R0, t0 = np.asarray(core["R"], float), np.asarray(core["t"], float)
+    domains, domain_fits = [], []
     R, t = R0, t0
     if res.domains:
         # flexible: the mobile moved by its largest domain's fit (the domains' fits are on the first fit's frame)
@@ -350,11 +424,13 @@ def _with_pdb_align(ref_path, mob_path, opts, mr, mm, log) -> dict:
     n_al = s.get("n_aligned")
     metrics = [
         _metric("RMSD", res.rmsd, "Å", ("the per-domain fits combined in quadrature over their residues" if domains else
-                                        f"{n_al} matched Cα pairs after the least-squares fit"), 3),
+                                        f"{n_al} matched Cα pairs after the least-squares fit"), 3)
+        if core is None else _metric("RMSD", core["rmsd"], "Å", _core_by(core), 3),
         _metric("TM-score", s.get("tm_score"), "", f"the reference length, L = {L} residues"
                 + (" (the whole complex: per-chain values below)" if multi else "") + "; TM-optimal superposition", 4),
         _metric("GDT_TS", s.get("gdt_ts"), "", f"the reference selection's {L} residues (unaligned residues count as "
-                "failures); one superposition", 2),
+                "failures); one superposition" + (" (pdb_align's fit of every chain pair, not the core fit drawn)"
+                                                  if core is not None else ""), 2),
         _metric("lDDT-Cα", s.get("lddt_ca"), "", f"the {n_al} matched residues (15 Å radius, 0.5 / 1 / 2 / 4 Å; "
                 "superposition-free) - read with the coverage", 4),
         _metric("Coverage", s.get("coverage_pct"), "%", f"matched residues / the reference's {L} residues", 1),
@@ -369,6 +445,8 @@ def _with_pdb_align(ref_path, mob_path, opts, mr, mm, log) -> dict:
     tmc = s.get("tm_score_per_chain") or {}
     for p in s.get("chain_mapping") or []:
         pc = per_chain.get((str(p["ref"]), str(p["mob"]))) or {}
+        if core is not None:                             # (the per-chain RMSD after the move drawn)
+            pc = dict(pc, rmsd=_chain_rmsd(pairs, pv, str(p["ref"]), str(p["mob"])))
         mapping.append(dict(ref=str(p["ref"]), mob=str(p["mob"]), identity=p.get("identity"),
                             n=pc.get("n_residues"), rmsd=None if pc.get("rmsd") is None else round(float(pc["rmsd"]), 3),
                             tm=None if tmc.get(str(p["ref"])) is None else round(tmc[str(p["ref"])], 4)))
@@ -391,6 +469,65 @@ def _with_pdb_align(ref_path, mob_path, opts, mr, mm, log) -> dict:
     out["interface"] = _interface(ref_path, mob_path, opts, mr, mapping, notes)
     out["cdr"] = _cdr(ref_path, mob_path, opts, notes)
     return out
+
+
+def _repaired(al, res, opts, mr, mm, notes):
+    """(result, core): pdb_align's result and None, or - when it paired copies of one chain crosswise - its multi-chain
+    result built again on superpose.match_chains' pairing (strategy global: every chain pair in its metrics) and that
+    pairing's iterative core fit {R, t, rmsd, n, n_pairs, rmsd_all}, by which the mobile is moved. pdb_align pairs chains
+    by sequence identity and breaks ties by chain centroids, which cannot tell the copies of a symmetric complex apart (a
+    homotrimer's three centroids fit in every order), and may then fit one chain pair alone (its local strategy);
+    match_chains tries the pairings and judges each by the C-alpha core fit. Only mode auto with several chains on both
+    sides (pdb_align's multi-chain path) and whole chains."""
+    if opts.get("mode", "auto") != "auto" or any(":" in x for x in (opts.get("ref_chains") or []) + (opts.get("mob_chains") or [])):
+        return res, None
+    rsel = opts.get("ref_chains") or _protein_chains(mr)
+    msel = opts.get("mob_chains") or _protein_chains(mm)
+    if len(rsel) < 2 or len(msel) < 2:
+        return res, None
+    from . import superpose
+    theirs = [(str(p["ref"]), str(p["mob"])) for p in (res.summary_stats().get("chain_mapping") or [])]
+    try:
+        rr, mr_ = _chain_residues(mr, rsel), _chain_residues(mm, msel)
+        if not (_has_copies(rr) or _has_copies(mr_)):     # (no copies of a chain: nothing pdb_align could cross)
+            return res, None
+        ours = superpose.match_chains(rr, mr_)
+    except Exception:                                   # noqa: BLE001 - the check is an addition: pdb_align's result stays
+        return res, None
+    plan = [(a, b) for a, b, _ in ours["plan"]]
+    # re-paired when copies were told apart by the fit and pdb_align paired them otherwise (or fitted one pair alone,
+    # its local strategy), never when that would drop a reference chain pdb_align matched
+    if not ours["tied"] or len(plan) < 2 or not theirs or set(theirs) == set(plan) or len(plan) < len(theirs) \
+            or not {a for a, _ in theirs} <= {a for a, _ in plan}:
+        return res, None
+    try:
+        from pdb_align.chains import ChainMapping, align_multichain
+        ref_chs = al.chains_ref or list(al.ref_seqs.keys())
+        mob_chs = al.chains_mob or list(al.mob_seqs.keys())
+        ref_sel, mob_sel = al._build_selections(ref_chs, mob_chs, 0.0, 0.0)
+        used_r, used_m = {a for a, _ in plan}, {b for _, b in plan}
+        mapping = ChainMapping(pairs=[(a, b, float(i), float(i)) for a, b, i in ours["plan"]],
+                               unmatched_ref=[c for c in ref_sel.chain_order if c not in used_r],
+                               unmatched_mob=[c for c in mob_sel.chain_order if c not in used_m], refined=True)
+        try:                                            # (pdb_align's own notes on a mapping: weak identity, leftovers)
+            from pdb_align.chains import _mapping_warnings
+            mapping.warnings = _mapping_warnings(mapping, {c: al.ref_seqs[c] for c in ref_sel.chain_order if c in al.ref_seqs},
+                                                 {c: al.mob_seqs[c] for c in mob_sel.chain_order if c in al.mob_seqs})
+        except Exception:                               # noqa: BLE001 - without them the mapping stands
+            pass
+        subs = lambda sel: {c: sel.sub([i for i, r in enumerate(sel.residues) if r.chain_id == c])     # noqa: E731
+                            for c in sel.chain_order}
+        mc = align_multichain(al.ref_struct, al.mob_struct, mapping, strategy="global", atoms="CA",
+                              ref_selections=subs(ref_sel), mob_selections=subs(mob_sel))
+        out = al._multichain_to_result(mc, ref_sel, mob_sel)
+    except Exception as e:                              # noqa: BLE001 - pdb_align's own pairing stays, and the note says why
+        notes.append(f"copies of the same chain may be paired crosswise ({', '.join(f'{a}-{b}' for a, b in theirs)}); "
+                     f"pairing them by the fit failed: {e}")
+        return res, None
+    notes.append(f"copies of the same chain were paired by the fit ({ours['tried']} pairings tried; pdb_align paired "
+                 + ", ".join(f"{a}-{b}" for a, b in theirs) + "); the model is moved by the core fit of every chain pair")
+    return out, dict(R=ours["R"], t=ours["t"], rmsd=ours["rmsd"], n=ours["n"], n_pairs=ours["n_pairs"],
+                     rmsd_all=ours["rmsd_all"])
 
 
 def _protein_chains(m) -> list:
@@ -461,57 +598,55 @@ def _cdr(ref_path, mob_path, opts, notes):
                                                           "framework's superposition")
 
 
-def _with_superpose(opts, mr, mm) -> dict:
-    """Without pdb_align: chains paired by sequence (given, else each reference chain with the free mobile chain of the
-    highest identity), one least-squares fit over all paired C-alphas: RMSD only."""
+def _chain_residues(m, sels) -> dict:
+    """{selection: superpose.residues of it} for chain selections ('A', 'A:10-150'); whole chains read in one pass."""
+    from . import superpose
+    if any(":" in s for s in sels):
+        return {s: superpose.residues(m, superpose.rows_of(m, s)) for s in sels}
+    ch = np.asarray(m.chain).astype(str)
+    keys, seq, X = superpose.residues(m, np.flatnonzero(np.isin(ch, list(sels))))
+    by = np.array([k[0] for k in keys])
+    out = {}
+    for s in sels:
+        i = np.flatnonzero(by == s)
+        out[s] = ([keys[k] for k in i], "".join(seq[k] for k in i), X[i].reshape(-1, 3))
+    return out
+
+
+def _with_superpose(opts, mr, mm, fallback: bool = False) -> dict:
+    """Without pdb_align (or fallback: a selection it cannot read): chains paired by sequence - as named, else by
+    superpose.match_chains (copies of one chain, as in a homotrimer, told apart by trying their pairings and keeping
+    the lowest core RMSD) - and one iterative least-squares fit on the matched core: RMSD only."""
     from . import superpose
     if opts.get("mode", "auto") not in ("auto", "sequence"):
-        raise ValueError(f"mode {opts['mode']}: needs pdb_align (pip install git+https://github.com/dzyla/pdb_align); without it the alignment is "
-                         "sequence-guided")
+        if fallback:
+            raise ValueError(f"mode {opts['mode']}: pdb_align does not read a residue range with a negative number; "
+                             "with such a range the alignment is sequence-guided (mode auto or sequence)")
+        raise ValueError(f"mode {opts['mode']}: needs pdb_align, which is not installed (install Celeris again to get "
+                         "it); without it the alignment is sequence-guided")
     rsel = opts.get("ref_chains") or _protein_chains(mr)
     msel = opts.get("mob_chains") or _protein_chains(mm)
-    rr = {s: superpose.residues(mr, superpose.rows_of(mr, s)) for s in rsel}
-    mr_ = {s: superpose.residues(mm, superpose.rows_of(mm, s)) for s in msel}
-    pairs_of = {}
-    if opts.get("ref_chains") and opts.get("mob_chains") and len(rsel) == len(msel):
-        plan = list(zip(rsel, msel))
-    else:
-        plan, free = [], list(msel)
-        for a in rsel:
-            best, score = None, 0.0
-            for b in free:
-                p = superpose.pair_residues(rr[a][1], mr_[b][1])
-                same = sum(1 for i, j in p if rr[a][1][i] == mr_[b][1][j])
-                sc = same / max(1, min(len(rr[a][1]), len(mr_[b][1])))
-                if p and sc > score:
-                    best, score = b, sc
-                    pairs_of[(a, b)] = p
-            if best is not None and score >= 0.2:
-                plan.append((a, best))
-                free.remove(best)
-    pairs, mapping = [], []
-    for a, b in plan:
-        p = pairs_of.get((a, b)) or superpose.pair_residues(rr[a][1], mr_[b][1])
-        same = sum(1 for i, j in p if rr[a][1][i] == mr_[b][1][j])
-        pairs += [(rr[a][0][i], mr_[b][0][j]) for i, j in p]
-        mapping.append(dict(ref=a.split(":")[0], mob=b.split(":")[0], identity=round(100.0 * same / max(1, len(p)), 1),
-                            n=len(p), rmsd=None, tm=None))
+    rr, mr_ = _chain_residues(mr, rsel), _chain_residues(mm, msel)
+    given = list(zip(rsel, msel)) if opts.get("ref_chains") and opts.get("mob_chains") and len(rsel) == len(msel) else None
+    mc = superpose.match_chains(rr, mr_, plan=given)
+    pairs = mc["pairs"]
     cr = {k: X for s in rsel for k, X in zip(rr[s][0], rr[s][2])}
     cm = {k: X for s in msel for k, X in zip(mr_[s][0], mr_[s][2])}
-    pairs = [(a, b) for a, b in pairs if a in cr and b in cm]
-    if len(pairs) < 3:
-        raise ValueError(f"only {len(pairs)} residue pairs between the two models: nothing to superpose on")
-    P = np.array([cr[a] for a, _ in pairs])
-    Q = np.array([cm[b] for _, b in pairs])
-    R, t, rmsd = superpose.kabsch(P, Q)
+    R, t = mc["R"], mc["t"]
     pv = _pairs_values(pairs, cr, cm, R, t)
-    for m in mapping:
-        d = [x for (a, b), x in zip(pairs, pv["ref"]["deviation"]) if a[0] == m["ref"] and b[0] == m["mob"]]
-        m["rmsd"] = round(float(np.sqrt(np.mean(np.square(d)))), 3) if d else None
-    eng = engine()
+    mapping, dist = [], np.asarray(mc["dist"])
+    for (a, b, ident), (lo, hi) in zip(mc["plan"], mc["groups"]):
+        d = dist[lo:hi]                                  # (this selection pair's residues after the fit drawn)
+        mapping.append(dict(ref=a, mob=b, identity=ident, n=int(hi - lo),
+                            rmsd=round(float(np.sqrt(np.mean(d ** 2))), 3) if hi > lo else None, tm=None))
+    eng = engine(fallback)
+    notes = [eng["note"]]
+    if mc["tied"]:
+        notes.append(f"copies of the same chain were paired by the fit: {mc['tried']} pairings tried, the best-fitting "
+                     "one kept")
     return dict(transform=as_list(R, t), chain_mapping=mapping, domains=[], method="Sequence-guided (superpose.py)",
-                strategy="global", reason="", verdict="", quality="", warnings=[], notes=[eng["note"]],
-                metrics=[_metric("RMSD", rmsd, "Å", f"{len(pairs)} sequence-paired Cα pairs after one least-squares fit")],
+                strategy="global", reason="", verdict="", quality="", warnings=[], notes=notes,
+                metrics=[_metric("RMSD", mc["rmsd"], "Å", _core_by(mc))],
                 per_residue=dict(ref=pv["ref"], mob=pv["mob"]), interface=None, cdr=None)
 
 

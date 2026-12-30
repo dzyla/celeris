@@ -11,11 +11,13 @@ from __future__ import annotations
 
 import math
 import os
+import textwrap
 
 import numpy as np
 
 from .plotstyle import GRAY, STATUS, T, cat, label_on, grid_y, split_colours, image_axes, norm_img, note, plt, res_axis, themed, title, top, \
     warnings_text
+from . import angdist
 from .maputil import fsc_crossing, resolution_from_fsc
 
 
@@ -79,89 +81,62 @@ def fsc_figure(path: str, curves: list[tuple[str, np.ndarray]], box_a: float, ap
 
 
 def _sky(rot_deg, tilt_deg, nlon=72, nlat=36):
-    lon = np.deg2rad(((np.asarray(rot_deg) + 180) % 360) - 180)
-    lat = np.deg2rad(90 - np.asarray(tilt_deg))
-    le = np.linspace(-np.pi, np.pi, nlon + 1)
-    se = np.linspace(-1, 1, nlat + 1)                     # bins equal in sin(lat) = equal area
-    H, _, _ = np.histogram2d(lon, np.sin(lat), bins=[le, se])
-    return H, le, se
+    """Counts per equal-solid-angle bin (angdist.histogram) with the edges as the Mollweide axes take them: longitude
+    (rad) and sin(latitude) = cos(tilt)."""
+    H, le, ze = angdist.histogram(rot_deg, tilt_deg, nlon, nlat)
+    return H, np.deg2rad(le), ze
 
 
-REL_STOPS = 3            # colour range of the relative maps: 2^-3 .. 2^3 = 1/8x .. 8x the uniform count
+REL_STOPS = angdist.REL_STOPS    # colour range of the relative maps: 2^-3 .. 2^3 = 1/8x .. 8x the uniform count
 
 
 def _relative(H):
     """log2(particles per bin / the count a uniform distribution puts in every bin), clipped to +-REL_STOPS; empty
-    bins NaN (drawn hatched by _sky_axes: no views is not the same as few)."""
-    exp = max(H.sum() / H.size, 1e-9)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        r = np.where(H > 0, np.log2(np.maximum(H, 1e-30) / exp), np.nan)
-    return np.clip(r, -REL_STOPS, REL_STOPS)
+    bins NaN (drawn hatched by angdist.sky_axes: no views is not the same as few)."""
+    return angdist.values(H, "log", "uniform")
 
 
-def _sky_axes(fig, rect, H, le, se, vmax=None):
-    """Equal-area sky map of viewing directions coloured by the count relative to uniform sampling (T.views_cmap: ice
-    cyan below uniform, grey at it, amber above, lighter for more in the dark theme and darker in the light one; bins
-    without a view hatched). Not a blue / red diverging map with empty bins at its blue end: there a symmetric
-    particle's empty asymmetric-unit copies paint half the sky the loudest colour of the figure."""
-    from matplotlib.colors import Normalize
-    ax = fig.add_axes(rect, projection="mollweide")
-    ax.set_facecolor(T.surface)
-    lat = np.arcsin(se)
-    rel = _relative(H)
-    m = ax.pcolormesh(le, lat, np.ma.masked_invalid(rel).T, cmap=T.views_cmap,
-                      norm=Normalize(-REL_STOPS, REL_STOPS), shading="flat", rasterized=True)
-    ii, jj = np.nonzero(np.isnan(rel))               # no views: hatched over the background, outside the scale
-    if len(ii):
-        from matplotlib.collections import PolyCollection
-        cells = [[(le[i], lat[j]), (le[i + 1], lat[j]), (le[i + 1], lat[j + 1]), (le[i], lat[j + 1])] for i, j in zip(ii, jj)]
-        ax.add_collection(PolyCollection(cells, facecolor="none", edgecolor=T.ink3, linewidth=0, hatch="////",
-                                         rasterized=True))
-    ax.grid(True, color=T.ink3, lw=0.5, alpha=0.5)
-    ax.set_xticklabels([])
-    ax.tick_params(axis="y", labelsize=7.5, colors=T.ink3)
-    return ax, m
+def _sky_axes(fig, rect, H, le=None, se=None, label=None, ticks=True):
+    """Equal-area sky map of viewing directions coloured by the count relative to uniform sampling (angdist.sky_axes:
+    the one drawing of every job's angular distribution; T.views_cmap: ice cyan below uniform, grey at it, amber
+    above, lighter for more in the dark theme and darker in the light one; bins without a view hatched). Not a blue /
+    red diverging map with empty bins at its blue end: there a symmetric particle's empty asymmetric-unit copies paint
+    half the sky the loudest colour of the figure. label: the counts are kept for the figure's plot.json, from which
+    the page draws the map again in the colour map, scale and bin size the user chooses."""
+    return angdist.sky_axes(fig, rect, H, label=label, ticks=ticks)
 
 
 def _rel_colorbar(fig, m, rect, label="particles per bin, × uniform"):
     """The colour bar of the relative maps (1/8x .. 8x) with a hatched "none" swatch below it."""
-    from matplotlib.patches import Rectangle
-    cax = fig.add_axes(rect)
-    cb = fig.colorbar(m, cax=cax, ticks=list(range(-REL_STOPS, REL_STOPS + 1)))
-    cb.ax.set_yticklabels([("1/%d" % 2 ** -k if k < 0 else "%d" % 2 ** k) + "×" for k in range(-REL_STOPS, REL_STOPS + 1)])
-    cb.outline.set_visible(False)
-    cb.ax.tick_params(colors=T.ink3, labelsize=8)
-    cb.set_label(label, color=T.ink2, fontsize=8.5)
-    x, y, w, h = rect
-    sw = fig.add_axes([x, y - 0.075, w, 0.04], label="<colorbar>")   # (figjson: a picture, as the bar)
-    sw.add_patch(Rectangle((0, 0), 1, 1, transform=sw.transAxes, facecolor="none", edgecolor=T.ink3, lw=0.6,
-                           hatch="////"))
-    sw.set_axis_off()
-    sw.text(1.6, 0.5, "none", transform=sw.transAxes, va="center", ha="left", fontsize=8, color=T.ink3)
-    return cb
+    return angdist.colorbar(fig, m, rect, angdist.scale_of([], "log", "uniform"), label=label)
 
 
-def _busiest(H, le, se):
+def _busiest(H, le=None, se=None):
     """(rot, tilt, x uniform) of the busiest bin."""
-    i, j = np.unravel_index(int(np.argmax(H)), H.shape)
-    lon = np.rad2deg(0.5 * (le[i] + le[i + 1]))
-    lat = np.rad2deg(np.arcsin(0.5 * (se[j] + se[j + 1])))
-    return lon % 360, 90 - lat, float(H[i, j] / max(H.sum() / H.size, 1e-9))
+    return angdist.busiest(H)
+
+
+def _keep_views(fig, sym="", whole=True):
+    """The figure's maps as data for its plot.json (figjson "angdist"): the symmetry they were made with and whether
+    the figure is nothing but angular distributions (the page then draws its own in place of the figure)."""
+    fig._celeris_angdist_meta = dict(sym=str(sym or ""), whole=bool(whole))
 
 
 @themed
 def views_figure(path: str, rot_deg: np.ndarray, tilt_deg: np.ndarray, title_: str, stats: dict | None = None,
-                 counts: dict | None = None, limit_tilt=0.0):
+                 counts: dict | None = None, limit_tilt=0.0, sym: str = ""):
     """Angular distribution: viewing directions on an equal-area (Mollweide) map, longitude = rot, latitude =
     90 - tilt, each equal-area bin coloured by its count relative to a uniform distribution (cyan = fewer views,
-    grey = uniform, amber = more; empty bins hatched), with the particles per latitude band beside it (top /
+    grey = uniform, amber = more; empty bins hatched; angdist.py: the bins, the density and the drawing shared by every
+    job), with the particles per latitude band beside it (top /
     side view preference at a glance). stats (diagnostics.angular_stats) go in the subtitle. counts: a views.json's
     histogram (counts, rot_edges_deg, cos_tilt_edges: diagnostics.angular_histogram, the same bins) instead of the
     angles - an older job's figure drawn again (refreshdiag.py); rot_deg / tilt_deg are then ignored. limit_tilt: the
     refinement searched only that band of views - Refine3D limit_tilt_deg as a number, or refine_particles'
     last_search_limits record (its own edges tilt_min_deg / tilt_max_deg, the poses it moved): its edges dashed on the
     map and the latitude bars and named in the subtitle - outside them only a symmetry copy of an allowed view can
-    lie."""
+    lie. sym: the point group of the poses - the figure says that each particle is drawn at the one equivalent view it
+    has."""
     lim = _limit_edges(limit_tilt)
     if counts is not None:
         H = np.asarray(counts["counts"], float)
@@ -171,7 +146,8 @@ def views_figure(path: str, rot_deg: np.ndarray, tilt_deg: np.ndarray, title_: s
         H, le, se = _sky(rot_deg, tilt_deg)
     n_part = int(H.sum())
     fig = plt.figure(figsize=(7.4, 4.3))
-    ax, m = _sky_axes(fig, [0.06, 0.07, 0.68, 0.72], H, le, se)
+    ax, m = _sky_axes(fig, [0.06, 0.07, 0.68, 0.72], H, le, se, label=title_)
+    _keep_views(fig, sym)
     band = H.sum(0) / max(H.sum() / H.shape[1], 1e-9)          # per latitude band, x uniform (bands are equal area)
     lat = np.rad2deg(np.arcsin(0.5 * (se[1:] + se[:-1])))
     bx = fig.add_axes([0.765, 0.17, 0.09, 0.52])
@@ -192,7 +168,7 @@ def views_figure(path: str, rot_deg: np.ndarray, tilt_deg: np.ndarray, title_: s
     for sp in bx.spines.values():
         sp.set_color(T.axis)
     bx.set_facecolor(T.surface)
-    _rel_colorbar(fig, m, [0.905, 0.2, 0.016, 0.48])
+    _rel_colorbar(fig, m, [0.905, 0.2, 0.016, 0.48], label="per equal-area bin, × uniform (whole sphere)")
     s = stats or {}
     sub = [title_, f"{n_part:,} particles"]
     if "scf" in s:
@@ -204,10 +180,15 @@ def views_figure(path: str, rot_deg: np.ndarray, tilt_deg: np.ndarray, title_: s
     if lim:
         sub.insert(1, f"searched tilt {lim[1]:g}-{lim[2]:g}°" if lim[0] == "side" else
                    f"searched tilt <{lim[1]:g}° / >{lim[2]:g}°")
+    sym_txt = angdist.sym_note(sym, short=True) if not (lim and isinstance(limit_tilt, dict)) else ""
+    if sym_txt and s.get("warnings"):                 # (the bottom line is the warnings')
+        sub.append(f"{sym}: poses as given")
     title(fig, "Angular distribution", " · ".join(sub))
     r0, t0, x0 = _busiest(H, le, se)
     fig.text(0.06, 0.035, f"cyan: fewer views than uniform, amber: more, hatched: none · busiest direction rot {r0:.0f}°, "
              f"tilt {t0:.0f}° ({x0:.1f}× uniform)", fontsize=8, color=T.ink3)
+    if sym_txt and not s.get("warnings"):
+        fig.text(0.06, 0.008, sym_txt, fontsize=8, color=T.ink3)
     if lim and isinstance(limit_tilt, dict):
         mv, sym = limit_tilt.get("snapped"), limit_tilt.get("sym", "C1")
         fig.text(0.06, 0.008, "view limit (dashed)" + (f" · {mv:,} starting poses outside moved in" if mv is not None
@@ -236,27 +217,38 @@ def _limit_edges(limit):
 
 @themed
 def views_grid_figure(path: str, groups: list[tuple[str, np.ndarray, np.ndarray, dict]], title_: str,
-                      heading: str = "Angular distribution per class"):
-    """Angular distribution per class: (label, rot, tilt, stats) per panel, each relative to its own uniform count."""
+                      heading: str = "Angular distribution per class", sym: str = ""):
+    """Angular distribution per class: (label, rot, tilt, stats[, weights]) per panel, each relative to its own uniform
+    count (angdist.py's bins and drawing; the counts go to the figure's plot.json). weights: each particle's
+    probability of the panel's class - it counts that much, not 1 (a 51 % particle is not a 99 % one)."""
     n = len(groups)
     cols = min(3, n)
     rows = int(math.ceil(n / cols))
     pw, ph = 4.0, 2.45
     W = cols * pw + 1.5                                       # (+1 in: the colour bar at the right)
-    fig = plt.figure(figsize=(W, rows * ph + 0.85))
-    hs = [_sky(r, t) for _, r, t, _ in groups]
+    groups = [tuple(g) + (None,) * (5 - len(g)) for g in groups]
+    weighted = any(g[4] is not None for g in groups)
+    foot = " · ".join(x for x in ("" if angdist.sym_note(sym) else "uniform = the same number in every bin of the whole sphere",
+                                  "each particle counted by its probability of the class" if weighted else "",
+                                  angdist.sym_note(sym, short=True)) if x)
+    foot = textwrap.wrap(foot, max(40, int(W * 72 / (8 * 0.56)) - 8))
+    fig = plt.figure(figsize=(W, rows * ph + 0.85 + 0.17 * len(foot) + 0.06))
+    hs = [(lambda h: (h[0], np.deg2rad(h[1]), h[2]))(angdist.histogram(r, t, weights=w)) for _, r, t, _, w in groups]
     H0 = fig.get_figheight()
     m = None
-    for i, ((lab, r, t, st), (H, le, se)) in enumerate(zip(groups, hs)):
+    for i, ((lab, r, t, st, _w), (H, le, se)) in enumerate(zip(groups, hs)):
         rr, c = divmod(i, cols)
         x0 = (0.35 + c * pw) / W
         y0 = 1 - (0.8 + (rr + 1) * ph) / H0
-        _, m = _sky_axes(fig, [x0, y0 + 0.28 / H0, (pw - 0.35) / W, (ph - 0.5) / H0], H, le, se)
-        txt = f"{lab} · {len(np.asarray(r)):,}" + (f" · SCF {st['scf']:.2f}" if st and "scf" in st else "")
+        _, m = _sky_axes(fig, [x0, y0 + 0.28 / H0, (pw - 0.35) / W, (ph - 0.5) / H0], H, le, se, label=lab, ticks=False)
+        txt = f"{lab} · {angdist.count_text(H.sum())}" + (f" · SCF {st['scf']:.2f}" if st and "scf" in st else "")
         fig.text(x0, y0 + 0.08 / H0, txt, fontsize=8.5, color=T.ink2)
     if m is not None:
         hb = min(0.5, 1.6 / H0)
         _rel_colorbar(fig, m, [1 - 0.95 / W, 1 - (0.8 + 0.25) / H0 - hb, 0.13 / W, hb], label="× uniform")
+    for k, line in enumerate(foot):
+        fig.text(0.35 / W, (0.06 + 0.17 * (len(foot) - 1 - k)) / H0, line, fontsize=8, color=T.ink3, va="bottom")
+    _keep_views(fig, sym)
     title(fig, heading, f"{title_} · particles per equal-area bin vs uniform: cyan fewer, amber more, hatched none")
     fig.savefig(path)
     plt.close(fig)

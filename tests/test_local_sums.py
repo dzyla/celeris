@@ -51,3 +51,36 @@ def test_batched_tiles_equal_tile_by_tile(monkeypatch):
         out = pp._local_sums(R, sh_g, model, 1.2, 1.0, tile=128, pre_dose=2.0)
         assert out.shape == ref.shape
         assert torch.allclose(out, ref, atol=1e-4 * float(ref.abs().max())), float((out - ref).abs().max())
+
+
+def test_out_of_memory_in_the_fused_sums_is_raised_and_the_kernel_stays_on(monkeypatch):
+    """The kernel launch failing to allocate (Triton: a RuntimeError "Triton Error [CUDA]: out of memory") goes to the
+    caller's memory plan like any out-of-memory error: no torch sums on the same full device, the kernel not turned
+    off for the process. Another launch error still falls back to the torch sums, once."""
+    import pytest
+    from celeris import gpu, splat
+    g = torch.Generator().manual_seed(1)
+    n, ny, nx = 5, 200, 260
+    R = torch.randn(n, ny, nx, generator=g)
+    sh_g = torch.randn(n, 2, generator=g)
+    model = lambda xy, t: xy[:, None, :] * 1.5 + (t[None, :, None] - 0.5) * torch.tensor([1.0, -1.0])
+    ref = _tile_by_tile(R, sh_g, model, 1.2, 1.0, tile=128)
+    monkeypatch.setattr(splat, "enabled", lambda *a, **k: True)
+    monkeypatch.setitem(pp._TILE_FUSED, "ok", True)
+    monkeypatch.delenv("CELERIS_MOTION_FUSED", raising=False)
+    notes = []
+    monkeypatch.setattr(gpu, "kernel_fallback", lambda what, e=None: notes.append(what))
+
+    def oom(*a, **k):
+        raise RuntimeError("Triton Error [CUDA]: out of memory")
+    monkeypatch.setattr(splat, "tile_sums", oom)
+    with pytest.raises(RuntimeError, match="out of memory"):
+        pp._local_sums(R, sh_g, model, 1.2, 1.0, tile=128)
+    assert pp._TILE_FUSED["ok"] and notes == []
+
+    def broken(*a, **k):
+        raise RuntimeError("Triton Error [CUDA]: no kernel image is available for execution on the device")
+    monkeypatch.setattr(splat, "tile_sums", broken)
+    out = pp._local_sums(R, sh_g, model, 1.2, 1.0, tile=128)
+    assert not pp._TILE_FUSED["ok"] and len(notes) == 1
+    assert torch.allclose(out, ref, atol=1e-4 * float(ref.abs().max()))

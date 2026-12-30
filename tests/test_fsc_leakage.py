@@ -901,3 +901,187 @@ def test_extra_phases_paths_agree(monkeypatch):
     assert not ab._PHASES                                          # nothing kept
     for got, lo in ((cont, 8), (redraw, 8), (refill, 4), (stream, 4)):
         assert len(got) == 12 - lo and all(torch.equal(x, noise[lo + i]) for i, x in enumerate(got))
+
+
+def test_leak_dip_inside_the_shared_band_is_kept():
+    # the first-shell dip of test_leakage_correction_keeps_a_first_shell_dip: left out outside the band the halves
+    # share by construction, kept (taken as a measurement) at or below it; a band ending before k_l changes nothing
+    from celeris.maputil import shared_band_scope
+    f2 = torch.tensor([0.9, 0.5, 0.1, 0.2, 0.3, 0.1, 0.2, 0.3, 0.05, 0.02])
+    for v in (1, 2):
+        info = {}
+        assert not ab.leak_dip(f2, 2, v, shared_k=2.4, info=info).any() and info["leak_dip_in_band"] == [2]
+        assert ab.leak_dip(f2, 2, v, shared_k=1.9)[2] and ab.leak_dip(f2, 2, v, shared_k=0)[2]
+        assert ab.leak_dip(f2, 5, v, shared_k=4.0)[5] and not ab.leak_dip(f2, 5, v, shared_k=5.0)[5]
+        with shared_band_scope(10.0, 10.0 / 2.4):         # (the scope: shells <= 2.4 of a 10 A box)
+            assert not ab.leak_dip(f2, 2, v).any()
+            with shared_band_scope(10.0, None):           # (an inner scope without a band hides it)
+                assert ab.leak_dip(f2, 2, v)[2]
+        assert ab.leak_dip(f2, 2, v)[2]                   # (closed: no band)
+
+
+def test_noise_halves_read_no_finer_than_their_shared_band(monkeypatch):
+    """Pure-noise half maps of tests/test_refine_honesty.py's case (3,000 particles of white noise, box 64 at 2.5 A,
+    refined from a phantom low-passed to 15 A, local regularisation with the unbiased band noise level; seed 11 of
+    records/benchmarks/fsc-dip-in-start-band.md), Fourier-cropped to box 32 (same 160 A box; int8, one scale per map):
+    the unmasked FSC falls below 0.143 at shell 10 (16 A), inside the band both halves share from the start
+    (validation.align_limit_a: 10.5 A, shell 15.3), so the second correction randomises a shell whose shared content
+    sits in the mask; its spread into shells 11-12 is then missing from the randomised maps and the corrected curve
+    reads above 0.143 there after a value below it at shell 10. Leaving shell 10 out as a dip reads finer than 14 A
+    (RELION's shell rule) from a 15 A start; inside the band the dip is kept and the curve crosses at the start."""
+    import os
+    from celeris.maputil import resolution_from_fsc, shared_band_scope
+    from celeris.validation import align_limit_a
+    for k in [k for k in os.environ if k.startswith("CELERIS_FSC")]:     # (the released settings, no overrides)
+        monkeypatch.delenv(k)
+    z = np.load(os.path.join(os.path.dirname(__file__), "data", "fsc_dip_noise_halves.npz"))
+    h1, h2 = (torch.as_tensor(z[k]).float() * float(z["s"][i]) for i, k in enumerate(("h1", "h2")))
+    m = torch.as_tensor(z["mask"]).float() / 255.0
+    box_a, lim = 160.0, align_limit_a(160.0, 15.0, 64)
+    info0 = {}
+    f0 = ab.corrected_masked_fsc(h1, h2, m, shared_k=0, info=info0, leakage=2)    # (settings pinned: no environment)
+    assert info0["leak_k"] == 10 and info0["leak_dip"] == [10]
+    r0 = resolution_from_fsc(f0, box_a, rule="relion")
+    assert r0 < 14.0, r0                                    # (without the band: past the start)
+    info1 = {}
+    with shared_band_scope(box_a, lim):
+        f1 = ab.corrected_masked_fsc(h1, h2, m, info=info1, leakage=2)
+    assert info1["leak_dip_in_band"] == [10] and info1["leak_dip"] == []
+    r1 = resolution_from_fsc(f1, box_a, rule="relion")
+    assert r1 > 15.0, r1
+    assert torch.equal(f1[:10], f0[:10])                    # (the shells before k_l are untouched)
+
+
+def test_two_shell_dip_inside_the_shared_band_is_not_judged():
+    # version 2's two-shell dip (k_l, k_l + 1 below LEAK_TH, then two above): outside the band the null test judges it
+    # (with no null: accepted, both shells out); starting inside the band it is not judged - no judge drawn, so no
+    # curve of more draws replaces the job's own - and neither shell inside the band is left out
+    f2 = torch.tensor([0.9, 0.5, 0.1, 0.1, 0.3, 0.3, 0.1, 0.05, 0.02, 0.01])
+    assert ab.two_shell_dip(f2, 2)
+    drawn = []
+
+    def judge():
+        drawn.append(1)
+        return f2
+    info, judged = {}, []
+    d = ab.leak_dip(f2, 2, 2, shared_k=0, info=info, judge=judge, judged=judged)
+    assert d[2] and d[3] and drawn and judged and info["leak_dip_two"]["accepted"]
+    drawn.clear()
+    info, judged = {}, []
+    d = ab.leak_dip(f2, 2, 2, shared_k=3.5, info=info, judge=judge, judged=judged)
+    assert not d.any() and not drawn and not judged and info["leak_dip_two_in_band"]
+    assert "leak_dip_two" not in info
+    # (band ending at k_l: the first shell kept, not judged; the second is outside the band, the single-shell rule's)
+    info = {}
+    d = ab.leak_dip(f2, 2, 2, shared_k=2.0, info=info, judge=judge)
+    assert not d[2] and not drawn and info["leak_dip_two_in_band"]
+
+
+def test_shared_band_scope_is_this_context_only():
+    # the band is read in the context that opened it and in copies of it (abinitio.on_devices' workers), never by an
+    # unrelated thread (another run's FSCs read no band: the rule as before); set() reaches copies made before it
+    import contextvars
+    import threading
+    from celeris import maputil
+    seen = {}
+
+    def other():
+        seen["other"] = maputil.shared_band_shell()
+    with maputil.shared_band_scope(160.0, 16.0):
+        assert maputil.shared_band_shell() == 10.0
+        ctx = contextvars.copy_context()
+        th = threading.Thread(target=other)
+        th.start()
+        th.join()
+        maputil.shared_band_set(160.0, 20.0)
+        assert ctx.run(maputil.shared_band_shell) == 8.0
+    assert seen["other"] is None and maputil.shared_band_shell() is None
+    maputil.shared_band_set(160.0, 20.0)                  # (no scope open: nothing to set)
+    assert maputil.shared_band_shell() is None
+
+
+def test_job_band_follows_its_half_set_record():
+    # a job run inside maputil.shared_band_job: no band until its start is known; from one map: the band
+    # refinecore.half_start_record declares (validation.align_limit_a of the start, full precision); from an earlier
+    # refinement's (or Live round's) half maps: that run's band carried from its summary; from halves of a run without
+    # one: none. The stored band (refreshdiag) is the full-precision one, never the record's rounded text.
+    from celeris import maputil, refinecore as rc
+    from celeris.validation import align_limit_a
+    lim = align_limit_a(160.0, 18.4, 64)                  # (shell 13: 12.3077 A, rounded 12.31 in the record)
+    got = []
+
+    @maputil.shared_band_job
+    def job(start, parent=None):
+        got.append(maputil.shared_band_shell())
+        band = rc.set_shared_band(rc.job_band(start, 18.4, 160.0, 64, parent, "J1"), 160.0)
+        got.append(maputil.shared_band_shell())
+        return band
+    first = job("one map")
+    assert got[0] is None and abs(got[1] - 13.0) < 1e-9 and first["limit_a"] == lim and first["start_a"] == 18.4
+    assert rc.stored_shared_limit({rc.BAND_KEY: first}) == lim
+    got.clear()
+    carried = job("half maps", {rc.BAND_KEY: first})
+    assert abs(got[1] - 13.0) < 1e-9 and carried["limit_a"] == lim and carried["source"] == "carried from J1"
+    got.clear()
+    assert job("half maps", {"validation": {"shared": [dict(limit_a=12.31, what="both halves started from one map")]}}) \
+        is None and got == [None, None]
+    assert maputil.shared_band_shell() is None
+    assert rc.stored_shared_limit({"validation": {"shared": [[12.31, "both halves started from one map"]]}}) is None
+
+
+def test_refinement_jobs_set_their_band():
+    # the three refinement jobs run in maputil.shared_band_job and set the band (refinecore.set_shared_band), write it
+    # into their summary and read their headline by it; a helical candidate trial has its own band
+    import inspect
+    from celeris import jobs_hetero, jobs_refine3d, subtract
+    for fn in (jobs_refine3d._refine3d_round, subtract.run_local_refine, jobs_hetero.run_hetero_refine):
+        assert hasattr(fn, "__wrapped__"), fn.__name__
+        src = inspect.getsource(fn.__wrapped__)
+        assert "set_shared_band(" in src and "BAND_KEY" in src and "start_band_note(" in src, fn.__name__
+        assert "@maputil.shared_band_job" in inspect.getsource(fn), fn.__name__
+    assert "shared_band_scope(" in inspect.getsource(jobs_refine3d._helical_trials)
+
+
+def test_a_crossing_inside_the_shared_band_reads_as_the_start():
+    # refinecore.start_band_reading: a crossing inside the band the halves share by construction (here 10.5 A of a
+    # 15 A start, box 160 A at 64 px) is not evidence past the start - it reads as the coarser of the crossing and the
+    # start, flagged; a real crossing past the band, or no band (own half maps of a run without one), is unchanged
+    from celeris import refinecore as rc
+    from celeris.validation import align_limit_a
+    lim = align_limit_a(160.0, 15.0, 64)
+    band = rc.job_band("one map", 15.0, 160.0, 64)
+    r, rec = rc.start_band_reading(12.6, band)          # (the noise reading of the record)
+    assert r == 15.0 and rec == dict(measured_a=12.6, limit_a=round(lim, 2), start_a=15.0, reported_a=15.0)
+    r, rec = rc.start_band_reading(16.3, band)          # (coarser than the start: as measured)
+    assert r == 16.3 and rec["reported_a"] == 16.3
+    assert rc.start_band_reading(4.2, band) == (4.2, None)
+    assert rc.start_band_reading(lim - 0.01, band)[1] is None
+    assert rc.start_band_reading(12.6, rc.job_band("half maps", 15.0, 160.0, 64)) == (12.6, None)
+    assert rc.start_band_reading(float("nan"), band)[1] is None
+    # start_band_note: the record and a warning; the measured numbers every later step reads are left as they are
+    summ, said = dict(resolution_a=12.6), []
+    rec = rc.start_band_note(summ, 12.6, band, log=said.append)
+    assert summ["resolution_a"] == 12.6 and summ["resolution_in_shared_band"] == rec and rec["reported_a"] == 15.0
+    assert len(summ["warnings"]) == 1 and "15.00 A" in summ["warnings"][0] and len(said) == 1
+    w = []
+    assert rc.start_band_note({}, 12.6, band, warnings=w) and len(w) == 1
+    summ = dict(resolution_a=3.1)
+    assert rc.start_band_note(summ, 3.1, rc.job_band("one map", 8.0, 300.0, 256), log=said.append) is None
+    assert summ == dict(resolution_a=3.1) and len(said) == 1
+    # (the inclusive edge, unrounded: a crossing exactly at the band's limit is inside it)
+    edge = rc.job_band("one map", 18.4, 160.0, 64)
+    assert rc.start_band_reading(160.0 / 13, edge)[1] is not None
+
+
+def test_a_live_rounds_band_stays_with_its_snapshot():
+    # a Live round taken as an ImportMap carries the round's band as the job parameter live_fsc_shared_band, read with
+    # its round mark live_map_round (its FSC and summary); a job made again from it keeps both (scheduler.kept_marks,
+    # moved or not), a copy by the user keeps neither (jobs.run_again / scheduler: settings and FSC rules only)
+    import inspect
+    from celeris import importmap, scheduler
+    band = dict(limit_a=10.5, start_a=15.0, source="start")
+    p = {"live_fsc_shared_band": band, "live_map_round": "7:3", "x": 1}
+    for moved in (False, True):
+        assert scheduler.kept_marks(p, moved) == {"live_fsc_shared_band": band, "live_map_round": "7:3"}
+    src = inspect.getsource(importmap.run_import_map)
+    assert 'job.params.get("live_" + BAND_KEY) if job.params.get("live_map_round") else None' in src

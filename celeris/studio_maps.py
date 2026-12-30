@@ -722,18 +722,19 @@ def add_routes(r, task, bad, cache_of, project_of, refuse_view_only) -> None:
 
     @r.get("/api/project/studio/fit/status")
     def studio_fit_status(id: str):
+        """A local fit's state; each request keeps its worker going (a fit no page asks about ends itself)."""
         try:
-            return studio_fit.run_status(id)
+            return studio_fit.run_status(id, cache_of(project_of()))
         except KeyError as e:
-            raise HTTPException(404, str(e))
+            raise HTTPException(404, str(e.args[0] if e.args else e))
 
     @r.post("/api/project/studio/fit/cancel")
     def studio_fit_cancel(body: dict = Body(...)):
         refuse_view_only("cancelling a fit")
         try:
-            return studio_fit.cancel(str(body.get("id") or ""))
+            return studio_fit.cancel(str(body.get("id") or ""), cache_of(project_of()))
         except KeyError as e:
-            raise HTTPException(404, str(e))
+            raise HTTPException(404, str(e.args[0] if e.args else e))
 
     @r.post("/api/project/studio/fit/global")
     def studio_fit_global(body: dict = Body(...)):

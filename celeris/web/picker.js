@@ -3,12 +3,106 @@
 // Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 // terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-// The ManualPick job's picker (manualpick.py, manualpick_api.py): pick by hand, train a template picker on the picks,
-// check its suggestions on the next micrographs, then Pick all through the queue. Everything is saved as you go.
+// The ManualPick job's picker (manualpick.py, manualpick_api.py), a manual and a learned picker in one: pick by hand,
+// then either finish with those picks alone (Use my picks only: nothing trained), or train a template picker on them,
+// check its suggestions on the next micrographs and Pick all through the queue - which also adds, on the micrographs
+// picked by hand, the particles not clicked (green beside your picks). Everything is saved as you go.
 //   CelerisPicker.mount(el, {job, api, file, css, theme})   job: /api/project/job?job=NAME; api(url, body?) -> JSON
 // Renders into el; timers and the key handler end when el leaves the page.
 (function () {
 'use strict';
+// The Finish card while the job waits or has finished (pure: tests/test_manualpick.py runs it under node). Two
+// ways, both always shown: the hand picks alone, or the trained picker on every micrograph. v: {status, summary,
+// version (0: not trained), mics, nMine (your picks), nMineMics, ed (editable), repick, mineOnly (the last run's way)}
+function finishHtml(v) {
+  const sm = v.summary || {}, n = x => (+x || 0).toLocaleString(), pl = (k, w) => `${n(k)} ${w}${+k === 1 ? '' : 's'}`;
+  const last = v.status === 'finished' && sm.picks != null
+    ? `<div class="pk-note pk-last" style="margin:0 0 8px"><b style="color:var(--ink2)">The job's output now</b> (last run, ${v.mineOnly ? 'your picks only' : 'all micrographs'}): <b style="color:var(--ink)">${n(sm.picks)}</b> picks on ${n(sm.micrographs)} micrographs — ${n(sm.manual_picks)} yours`
+      + (v.mineOnly ? '' : `, ${n(sm.template_picks)} from the trained picker${sm.added_to_yours ? ` (${n(sm.added_to_yours)} of them added on micrographs you picked)` : ''}`) + `.${+sm.manual_picks !== +v.nMine ? ` You have ${pl(v.nMine, 'pick')} now: finish again to put them in the output.` : ''}</div>` : '';
+  const again = v.status === 'finished';
+  return last
+    + `<div class="pk-path" id="pk-path-mine"><h5>Manual picking</h5>
+        <button id="pk-mine" class="pk-runall pk-mine" ${v.ed && v.nMine ? '' : 'disabled'}>Use my picks only</button>
+        <div class="pk-note">${v.nMine ? `Writes the ${pl(v.nMine, 'pick')} you have now on ${pl(v.nMineMics, 'micrograph')} as the job's output, exactly.` : 'Writes exactly the picks you make by hand as the job\'s output.'} Nothing is trained and nothing is picked with templates; it needs no GPU.</div></div>
+      <div class="pk-or">or</div>
+      <div class="pk-path" id="pk-path-all"><h5>Learned picking</h5>
+        <button id="pk-run" class="pk-runall" ${v.ed && (v.version || v.nMine) ? '' : 'disabled'}>${v.version ? (again && !v.mineOnly ? 'Pick all micrographs again' : 'Pick all micrographs') : 'Train a picker on my picks'}</button>
+        ${v.version ? `<label class="tog" title="On: the trained picker also picks the micrographs you picked by hand and adds the particles you did not click. Off: those micrographs keep exactly your picks - for micrographs on which you picked every particle"><input type="checkbox" id="pk-rpm" ${v.repick ? 'checked' : ''} ${v.ed ? '' : 'disabled'}> <span>Also add the particles I did not click on the micrographs I picked</span></label>` : ''}
+        <div class="pk-note">${v.version ? `All ${n(v.mics)} micrographs are picked with the templates in the score range. Your picks are never moved or dropped, a particle you picked is not added a second time, and what you removed stays out. On a micrograph you picked, only candidates that score like your own picks there are added, and — where you reviewed it or picked at least 5 — at most twice as many as you picked unless they score clearly as well. Runs through the queue; Extract reads the output as a Pick job's.`
+          : 'Templates are made from your picks (20–50 of different views), you check the suggestions on a few micrographs, then every micrograph is picked — the ones you picked too, your picks kept.'}</div></div>`;
+}
+// A pick is its position (A, as the state file holds it: 0.1 A): the edits below find picks by it, never by an index
+// into a list that another step may have rebuilt.
+const samePick = (a, b) => Math.abs(a[0] - b[0]) < 0.06 && Math.abs(a[1] - b[1]) < 0.06;
+// A Pick all result the user starts to edit becomes the user's list (pure: tests run it under node). The picks that
+// are the user's already stay as they are - a click stays a click - and the others of the result (rows [x, y,
+// source]: 0 the trained picker's, 1 clicked, 2 accepted) join as accepted suggestions, a clicked one as clicked.
+function adoptOutput(m) {
+  const picks = m.picks.map(p => p.slice());
+  (m.output || []).forEach(q => { if (!picks.some(p => samePick(p, q))) picks.push([q[0], q[1], q[2] === 1 ? 0 : 1]); });
+  m.picks = picks; m.output = null; m.state = 'reviewed';
+}
+// One click on the micrograph (pure). m: {picks, rejected, state, output}; hit: null or [kind, position] of what is
+// under the pointer ('pick' a pick of the user's, 'out' a pick of the Pick all result, 'sug' a suggestion, 'add' a
+// learned pick the run added); at: the click (A). A Pick all result shown (state neither reviewed nor suggested)
+// becomes the user's first, on ONE list, and the pick under the pointer is then found there by its position.
+function clickEdit(m, hit, at) {
+  if (m.output && m.state !== 'reviewed' && m.state !== 'suggested') adoptOutput(m);
+  const kind = hit ? hit[0] : null, i = hit && (kind === 'pick' || kind === 'out') ? m.picks.findIndex(p => samePick(p, hit[1])) : -1;
+  if (i >= 0) {
+    const [p] = m.picks.splice(i, 1);
+    if (p[2] !== 0) m.rejected.push([p[0], p[1]]);                // a removed suggestion teaches the next training
+  } else if (kind === 'sug' || kind === 'add') {                  // (an added learned pick: removed, out of the next run)
+    m.rejected.push([hit[1][0], hit[1][1]]);
+  } else if (!hit) {
+    m.picks.push([at[0], at[1], 0]);
+    if (!m.state) m.state = 'reviewed';                           // picked by hand: kept as you pick it
+  }
+}
+// The picks' saves, one at a time (pure). mark(item): item (a micrograph's state) has edits to save - several
+// may wait at once; send(item): posts it as it is now, throws when it fails (the items not sent stay). flush()
+// waits for a save in flight, sends what changed since - again while edits are made during a save - and answers
+// true only when nothing is left unsaved: what Finish asks before it starts a run (a save still on its way, one
+// that failed, or an edit made during the last save left the run with older picks).
+function saveQueue(send) {
+  const items = new Set();
+  let running = null;
+  return {
+    mark(item) { items.add(item === undefined ? null : item); }, clear() { items.clear(); },
+    get dirty() { return items.size > 0; },
+    waiting() { return [...items]; },
+    async flush() {
+      for (;;) {
+        while (running) await running;
+        if (!items.size) return true;
+        const batch = [...items];
+        items.clear();
+        const p = (async () => {
+          for (let k = 0; k < batch.length; k++) {
+            try { await send(batch[k]); } catch (e) { batch.slice(k).forEach(x => items.add(x)); return false; }
+          }
+          return true;
+        })();
+        running = p;
+        const ok = await p;
+        if (running === p) running = null;
+        if (!ok) return false;
+      }
+    },
+  };
+}
+// Finish, in its order (pure): every pick saved, the user asked, what the run needs stored (before), every pick
+// saved AGAIN - a pick made while the question was open or the range was stored - and only then the run queued.
+// io: {save() -> saved?, ask() -> go on?, before(), post()}. Answers 'unsaved' (nothing started), 'declined' or
+// 'started'.
+async function finishRun(io) {
+  if (!(await io.save())) return 'unsaved';
+  if (!(await io.ask())) return 'declined';
+  await io.before();
+  if (!(await io.save())) return 'unsaved';
+  await io.post();
+  return 'started';
+}
 const STYLE = `
 .pk-stage { background: #000; padding: 12px 14px 14px; }
 .pk-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -57,6 +151,15 @@ const STYLE = `
 .pk-runall { background: var(--good) !important; border-color: var(--good) !important; color: #06150E !important; font-weight: 700;
   font-size: 14px; padding: 9px 12px !important; letter-spacing: .2px; }
 .pk-runall:disabled { background: var(--well) !important; border-color: var(--line) !important; color: var(--ink3) !important; }
+/* the two ways to finish, side by side in words: my picks only (outlined) or the trained picker on every micrograph */
+.pk-path { border: 1px solid var(--line); border-radius: 7px; padding: 8px 9px; }
+.pk-path h5 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--ink2); }
+.pk-path .pk-runall { width: 100%; }
+.pk-path .pk-note { margin-top: 6px; }
+.pk-path .tog { margin: 7px 0 0; font-size: 12.5px; display: flex; gap: 6px; align-items: flex-start; }
+.pk-or { text-align: center; color: var(--ink3); font-size: 12px; margin: 5px 0; }
+.pk-mine { background: transparent !important; color: var(--good) !important; }
+.pk-mine:disabled { background: transparent !important; }
 .pk-btns button { flex: 1 1 auto; }
 .pk-note { color: var(--ink2); font-size: 12px; margin-top: 6px; line-height: 1.4; }
 .pk-err { color: var(--bad); font-size: 12px; margin-top: 6px; }
@@ -131,7 +234,7 @@ function mount(el, ctx) {
         </div>
         <div class="pk-bar">
           <div class="pk-legend"><span><i style="border-color:var(--pick, #FFE600)"></i>your picks</span><span><i style="border-color:var(--pick2, #22E8FF)"></i>suggested</span>
-            <span><i style="border-color:var(--good)"></i>Pick all result</span><span style="color:var(--bad)">✕ removed suggestion</span></div>
+            <span title="what the trained picker picked in the last Pick all; beside your picks on a micrograph you picked: the particles it added there. Click one to remove it"><i style="border-color:var(--good)"></i>trained picker (last run)</span><span style="color:var(--bad)">✕ removed suggestion</span></div>
           ${window.CelerisPickStyle ? CelerisPickStyle.picks.menu('pk-ps', {label: 'Colour'}) : ''}
           <button id="pk-zone" style="margin-left:auto" title="zone pen: paint regions where nothing is picked (Z); Alt-drag frees a region; Shift + wheel: its size">Zone pen (Z)</button>
           <button id="pk-brush" title="eraser: drag over picks and suggestions to remove them all at once (E); Shift + wheel: its size">Eraser (E)</button>
@@ -202,7 +305,7 @@ function mount(el, ctx) {
   // ------------------------------------------------------------------ state
   let S = null;                  // /state
   let M = null;                  // /mic of the shown micrograph (+ local edits)
-  let idx = 0, filter = 'all', th = null, show = true, dirty = false, saveTimer = null, alive = true, pollTimer = null;
+  let idx = 0, filter = 'all', th = null, show = true, saveTimer = null, submitting = false, alive = true, pollTimer = null;
   let undo = [];
   // sizing the particle (no diameter yet, or "change size"): a circle the user places and resizes, d in A
   let sizing = null, resizeReq = false;
@@ -211,14 +314,14 @@ function mount(el, ctx) {
   let zonePen = false, zoneLast = null;
   // the eraser: a brush (diameter in particle diameters) that removes every pick / suggestion it passes over
   let brush = false, brushAt = null, brushing = false, brushN = 0;
-  const editable0 = () => S && !['queued', 'running'].includes(S.status);
+  const editable0 = () => S && !submitting && !['queued', 'running'].includes(S.status);
   const sized = () => S && S.settings.diameter_a > 0, measuring = () => editable0() && (!sized() || resizeReq);
   const key = `celeris-mp-${job}`;
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
   let lp = +(ls('celeris-lowpass') ?? 20); if (!(lp >= 0)) lp = 20;
   let mdc = null;                                          // the grey-level controls (web/micdisplay.js)
   let brushD = +(ls('celeris-mp-brush') ?? 2); if (!(brushD > 0)) brushD = 2;
-  const editable = () => S && !['queued', 'running'].includes(S.status);
+  const editable = () => S && !submitting && !['queued', 'running'].includes(S.status);
 
   // ------------------------------------------------------------------ geometry: A <-> binned image pixels
   // raw_png bins by an integer factor f (pixel i holds micrograph pixels i*f .. i*f+f-1); xy_a = micrograph pixel * apix
@@ -377,6 +480,7 @@ function mount(el, ctx) {
       PS.stroke(g, u, {color: col, mult, dash});
     };
     if (M.output && M.state !== 'reviewed' && M.state !== 'suggested') ring(M.output, css('--good'));
+    ring(addedShown(), css('--good'));                   // a micrograph you picked: what the trained picker added
     ring(visibleSuggestions(), PS.alt());
     ring(M.picks.filter(p => p[2] === 0), PS.get().color, 1.3);
     ring(M.picks.filter(p => p[2] !== 0), PS.get().color, 1.3, [5, 3]);
@@ -421,36 +525,32 @@ function mount(el, ctx) {
       picks: () => (M ? M.picks.map(p => [p[0], p[1], 1]) : []),
       onChange: () => { const c = Q('#pk-memc'); if (c) c.hidden = !MV.has(); }});
   }
+  // a reviewed micrograph after Pick all: the learned picks the run added beside yours (M.added), less those you have
+  // removed or picked over since (the run's own rules: manualpick.merge_picks)
+  const addedShown = () => {
+    if (!M || !S || M.state !== 'reviewed' || !M.added || !M.added.length) return [];
+    const d = S.settings.diameter_a, rm = (S.settings.match_frac || 0.3) * d, rp = (S.settings.own_frac || Math.max(S.settings.min_dist_frac, 0.5)) * d;
+    const near = (q, list, r) => list.some(p => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 < r * r);
+    return M.added.filter(q => !near(q, M.rejected, rm) && !near(q, M.picks, rp));
+  };
   const hitAt = (u, v) => {                                // the nearest pick / suggestion under the pointer
     const r = rImg() * 0.8, cand = [];
     M.picks.forEach((p, i) => cand.push(['pick', i, p]));
+    addedShown().forEach(q => cand.push(['add', -1, q]));
     visibleSuggestions().forEach(q => cand.push(['sug', -1, q]));
     if (M.output && M.state !== 'reviewed' && M.state !== 'suggested') M.output.forEach((q, i) => cand.push(['out', i, q]));
     let best = null, bd = r * r;
     cand.forEach(c => { const d = (toImg(c[2][0]) - u) ** 2 + (toImg(c[2][1]) - v) ** 2; if (d < bd) { bd = d; best = c; } });
     return best;
   };
-  const snapshot = () => { undo.push(JSON.stringify({picks: M.picks, rejected: M.rejected, state: M.state, zones: M.zones || []})); if (undo.length > 200) undo.shift(); };
-  const edited = () => { dirty = true; Q('#pk-saved').textContent = 'saving…'; clearTimeout(saveTimer); saveTimer = setTimeout(save, 350); refreshCounts(); draw(); };
+  const snapshot = () => { undo.push(JSON.stringify({picks: M.picks, rejected: M.rejected, state: M.state, zones: M.zones || [], output: M.output || null})); if (undo.length > 200) undo.shift(); };
+  const edited = () => { mark(); Q('#pk-saved').textContent = 'saving…'; clearTimeout(saveTimer); saveTimer = setTimeout(save, 350); refreshCounts(); draw(); };
   const onClick = (u, v) => {
     if (!editable()) return err('Pick all is running: the picks can change when it has finished.');
     if (u < 0 || v < 0 || u > view.W || v > view.H) return;
     const h = hitAt(u, v);
     snapshot();
-    if (M.output && M.state !== 'reviewed' && M.state !== 'suggested') {   // editing a Pick all result: it becomes yours
-      M.picks = M.output.map(q => [q[0], q[1], 1]); M.output = null; M.state = 'reviewed';
-      const h2 = h && h[0] === 'out' ? M.picks[h[1]] : null;
-      if (h2) { M.picks.splice(h[1], 1); M.rejected.push([h2[0], h2[1]]); return edited(); }
-    }
-    if (h && h[0] === 'pick') {
-      const [p] = M.picks.splice(h[1], 1);
-      if (p[2] !== 0) M.rejected.push([p[0], p[1]]);              // a removed suggestion teaches the next training
-    } else if (h && h[0] === 'sug') {
-      M.rejected.push([h[2][0], h[2][1]]);
-    } else {
-      M.picks.push([toA(u), toA(v), 0]);
-      if (!M.state) M.state = 'reviewed';                          // picked by hand: kept as you pick it
-    }
+    clickEdit(M, h && [h[0], h[2]], [toA(u), toA(v)]);
     hover = null; edited();
   };
   const brushR = () => rImg() * brushD;
@@ -459,9 +559,9 @@ function mount(el, ctx) {
     let n = 0;
     if (M.output && M.state !== 'reviewed' && M.state !== 'suggested') {    // a Pick all result: it becomes yours
       if (!M.output.some(inB)) return 0;
-      M.picks = M.output.map(q => [q[0], q[1], 1]); M.output = null; M.state = 'reviewed';
+      adoptOutput(M);
     }
-    const sug = visibleSuggestions().filter(inB), keep = [];
+    const sug = visibleSuggestions().concat(addedShown()).filter(inB), keep = [];
     M.picks.forEach(p => { if (inB(p)) { n++; if (p[2] !== 0) M.rejected.push([p[0], p[1]]); } else keep.push(p); });
     M.picks = keep;
     sug.forEach(q => { M.rejected.push([q[0], q[1]]); n++; });      // removed suggestions teach what to reject
@@ -487,8 +587,11 @@ function mount(el, ctx) {
   const clampD = d => Math.max(10, Math.min(5000, Math.round(d)));
   const tolImg = () => { const b = cv.getBoundingClientRect(); return 9 * (cv.width / b.width) / scale(); };
   const newSizing = () => { sizing = {c: null, d: S.settings.diameter_a || 150, mode: null}; };
+  // the canvas shows the micrograph the state (M) belongs to: not while the next one's picture still loads - a
+  // click on the picture of the last one would be a pick on the next
+  const shown = () => !!(M && img && img._stem === M.stem);
   cv.addEventListener('pointerdown', ev => {
-    if (!view) return; cv.setPointerCapture(ev.pointerId);
+    if (!view || !shown()) return; cv.setPointerCapture(ev.pointerId);
     if (measuring()) {                                   // sizing: click a centre, drag the edge, drag inside to move
       if (!M) return;
       if (!sizing) newSizing();
@@ -628,20 +731,25 @@ function mount(el, ctx) {
   // ------------------------------------------------------------------ server
   const busy = (t) => { const b = Q('#pk-busy'); b.textContent = t || ''; b.classList.toggle('on', !!t); };
   const err = (t) => { Q('#pk-err').textContent = t || ''; };
-  const save = async () => {
-    clearTimeout(saveTimer);
-    if (!dirty || !M) return;
-    dirty = false;
-    const m = M;
+  // What is saved is every micrograph that was EDITED (sq.mark(M)), not the one shown when the save runs: a click
+  // made while the next micrograph loads belongs to the one still on the canvas. Each save carries this page's id and a
+  // running number, so the server drops one that arrives after a newer one of the same page (the beacon sent when
+  // the page goes away, overtaking an autosave still on its way).
+  let saveNo = 0;
+  const pageId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const payload = m => ({job, stem: m.stem, picks: m.picks, rejected: m.rejected, state: m.state, zones: m.zones || [], page: pageId, seq: ++saveNo});
+  const mark = () => { if (M) sq.mark(M); };
+  const sq = saveQueue(async m => {                        // (saveQueue: one save at a time)
+    if (!m) return;
     try {
-      await api(BASE + '/picks', {job, stem: m.stem, picks: m.picks, rejected: m.rejected, state: m.state, zones: m.zones || []});
+      await api(BASE + '/picks', payload(m));
       if (M === m) Q('#pk-saved').textContent = 'saved';
       if (S) S.edited_after_run = S.status === 'finished';
-    } catch (e) { dirty = true; Q('#pk-saved').textContent = 'not saved: ' + e.message; }
-  };
+    } catch (e) { Q('#pk-saved').textContent = 'not saved: ' + e.message; throw e; }
+  });
+  const save = () => { clearTimeout(saveTimer); return sq.flush(); };     // true: everything is saved
   const flushBeacon = () => {                              // the page goes away: the last edits still reach the server
-    if (!dirty || !M) return;
-    try { navigator.sendBeacon(wp(BASE + '/picks'), new Blob([JSON.stringify({job, stem: M.stem, picks: M.picks, rejected: M.rejected, state: M.state, zones: M.zones || []})], {type: 'application/json'})); dirty = false; } catch (e) {}
+    try { sq.waiting().forEach(m => { if (m) navigator.sendBeacon(wp(BASE + '/picks'), new Blob([JSON.stringify(payload(m))], {type: 'application/json'})); }); sq.clear(); } catch (e) {}
   };
   const loadState = async () => {
     S = await api(`${BASE}/state?job=${enc(job)}`);
@@ -654,8 +762,7 @@ function mount(el, ctx) {
   const starH = window.CelerisStars ? CelerisStars.attach({host: Q('.pk-view'), stem: () => S && S.mics[idx] ? S.mics[idx].stem : '', job, noS: true, onChange: () => renderList()}) : null;
   const open = async (i, opts = {}) => {
     if (!S || !S.mics.length) return;
-    await save();
-    if (dirty) return;          // the save failed ("not saved: …" is shown): stay, the edit lives only in this page
+    if (!(await save())) return;   // the save failed ("not saved: …" is shown): stay, the edit lives only in this page
     idx = Math.max(0, Math.min(S.mics.length - 1, i));
     const row = S.mics[idx], seq = ++loadSeq;
     if (starH) starH.update();
@@ -696,7 +803,7 @@ function mount(el, ctx) {
     if (!S || !M) return;
     const row = S.mics[idx];
     if (row && row.stem === M.stem) { row.picks = M.picks.length; row.rejected = M.rejected.length; row.state = M.state; }
-    renderInfo(); renderKpi(); renderList(); renderNext();
+    renderInfo(); renderKpi(); renderList(); renderNext(); renderFinish();
   };
 
   // ------------------------------------------------------------------ actions
@@ -721,7 +828,7 @@ function mount(el, ctx) {
     busy(stems ? 'Picking this micrograph with the templates…' : 'Picking the next micrographs with the templates…');
     try {
       if (stems && M && M.state !== 'suggested') {                 // a reviewed micrograph: its picks stay, suggestions added
-        M.state = 'suggested'; dirty = true; await save();
+        M.state = 'suggested'; mark(); await save();
       }
       const d = await api(BASE + '/suggest', stems ? {job, stems} : {job, after: S.mics[idx].stem});
       await loadState();
@@ -732,11 +839,11 @@ function mount(el, ctx) {
     busy('');
   };
   const accept = async () => {
-    if (!M || !editable()) return;
+    if (!M || !editable() || !shown()) return;
     if (M.state === 'suggested') {
       snapshot();
       M.picks = M.picks.concat(visibleSuggestions().map(q => [q[0], q[1], 1]));
-      M.state = 'reviewed'; dirty = true; await save(); refreshCounts();
+      M.state = 'reviewed'; mark(); await save(); refreshCounts();
     }
     const n = S.mics.length;
     for (let k = 1; k <= n; k++) {                          // the next micrograph with suggestions to check
@@ -776,14 +883,36 @@ function mount(el, ctx) {
       Q('#pk-pl').value = pLo ?? 0; Q('#pk-ph').value = pHi ?? Q('#pk-ph').max; Q('#pk-zm').value = zMean ?? Q('#pk-zm').max; Q('#pk-zp').value = zPow ?? Q('#pk-zp').max;
     }
   };
-  const runAll = async () => {
-    await save(); err('');
-    const rev = S.mics.filter(r => r.state === 'reviewed').length, nOff = (S.off || []).length;
-    const msg = S.version ? `Pick all ${S.mics.length} micrographs: the ${rev} reviewed ones keep your picks exactly, the others are picked with the templates${nOff ? ` (${nOff} switched off)` : ''} at score ${(th ?? 0).toFixed(3)} and above, power ${pLo === null ? 'any' : pLo.toFixed(2)} to ${pHi === null ? 'any' : pHi.toFixed(2)}, outside the zones, keeping your picks, removals and painted zones there. It runs through the queue.`
-      : `No templates: only the micrographs you picked get picks. Finish with your picks only?`;
-    if (!confirm(msg)) return;
-    if (S.version) await setRange({}, true);
-    try { await api(BASE + '/run', {job}); } catch (e) { return err(e.message); }
+  let rpm = null;                                           // "also on the micrographs I picked", when changed here
+  const runAll = async mode => {
+    err('');                                               // (finishRun: every pick saved first, and again before the run)
+    let repick = true;
+    try {
+      const how = await finishRun({
+        save,
+        ask: async () => {
+          await loadState();
+          const mine = S.mics.filter(r => r.picks), nMine = mine.reduce((a, r) => a + r.picks, 0), nOff = (S.off || []).length;
+          const todo = S.mics.filter(r => r.state === 'suggested').length;
+          const repick_ = rpm ?? S.settings.repick_mine !== false;
+          const msg = mode === 'manual'
+            ? `Use your picks only: the job's output will be exactly your ${nMine.toLocaleString()} picks on ${mine.length} micrograph${mine.length === 1 ? '' : 's'}. Nothing is trained and nothing is picked with templates.${todo ? ` Suggestions you have not accepted (${todo} micrograph${todo === 1 ? '' : 's'} to check) are not included.` : ''}`
+            : `Pick all ${S.mics.length} micrographs with the templates${nOff ? ` (${nOff} switched off)` : ''} at score ${(th ?? 0).toFixed(3)} and above, power ${pLo === null ? 'any' : pLo.toFixed(2)} to ${pHi === null ? 'any' : pHi.toFixed(2)}, outside the zones. `
+              + (repick_ ? `On the ${mine.length} micrograph${mine.length === 1 ? '' : 's'} you picked, your picks stay as they are and the picker adds the particles you did not click; what you removed stays out.`
+                : `The micrographs you picked or reviewed keep exactly your picks.`) + ' It runs through the queue.';
+          repick = repick_;
+          return confirm(msg);
+        },
+        before: async () => { if (mode !== 'manual') await setRange({}, true); },
+        post: async () => {                                // no edit while the run is being queued: the server
+          submitting = true;                               // would refuse its save (the job runs)
+          try { await api(BASE + '/run', {job, picks_from: mode, repick_mine: repick}); } finally { submitting = false; }
+        },
+      });
+      if (how === 'unsaved') return err('Your last picks could not be saved, so nothing was started. Check the connection and try again.');
+      if (how !== 'started') return;
+    } catch (e) { return err(e.message); }
+    rpm = null;
     await loadState(); render(); poll();
   };
   const poll = () => {
@@ -800,6 +929,7 @@ function mount(el, ctx) {
   };
 
   // ------------------------------------------------------------------ panels
+  const mineOnly = () => !!S && S.settings.picks_from === 'manual';   // the last (or queued) run: the hand picks alone
   const step = () => {
     if (!S) return 0;
     if (['queued', 'running', 'finished'].includes(S.status)) return 4;
@@ -808,8 +938,9 @@ function mount(el, ctx) {
   };
   const renderSteps = () => {
     const k = step();
-    Q('#pk-steps').innerHTML = ['Pick by hand', 'Train', 'Check suggestions', 'Pick all'].map((t, i) =>
-      `<span class="pk-step ${i + 1 < k ? 'done' : i + 1 === k ? 'now' : ''}"><b>${i + 1 < k ? '✓' : i + 1}</b>${t}</span>`).join('');
+    Q('#pk-steps').innerHTML = ['Pick by hand', 'Train', 'Check suggestions', 'Finish'].map((t, i) =>
+      { const skip = k === 4 && mineOnly() && (i === 1 || i === 2);      // your picks only: nothing trained or checked
+        return `<span class="pk-step ${skip ? '' : i + 1 < k ? 'done' : i + 1 === k ? 'now' : ''}"${skip ? ' title="not used: the output is your picks only"' : ''}><b>${skip ? '–' : i + 1 < k ? '✓' : i + 1}</b>${t}</span>`; }).join('');
   };
   const renderNext = () => {
     renderSteps();
@@ -821,16 +952,19 @@ function mount(el, ctx) {
     if (measuring()) t = sized() ? `<b>Set the particle size again</b> (now ${S.settings.diameter_a} Å): click the centre of a particle and size the circle to it (panel on the right).`
       : '<b>First, set the particle size</b>: click the centre of a particle, then drag the circle\'s edge until it just encloses the particle — the magnifier on the right shows it close up. Then pick.';
     else if (sized() && S.train === null && S.version === 0 && picks >= 5 && S.mics.some(r => r.suggested)) t = `The particle size changed: <b>Train &amp; suggest (T)</b> again — your ${picks} picks stay.`;
-    else if (S.status === 'queued') t = '<b>Pick all is queued</b>: it starts when the GPU is free. The picks can change again when it has finished.';
-    else if (S.status === 'running') t = '<b>Picking all micrographs…</b> Progress on the right.';
-    else if (S.status === 'finished' && !S.edited_after_run) t = `<b>Done.</b> Green circles: what Pick all found. Make an <b>Extract</b> job from this job (New job → Extract) to cut the particles, or keep correcting and Pick all again.`;
-    else if (!picks) t = `<b>Click on particles to pick them</b> — every particle you are sure of on this micrograph. Pick <b>20–50</b> on 2–3 micrographs, then press <b>Train &amp; suggest</b>.`;
-    else if (!S.version) t = picks < 20 ? `${picks} picks on ${rev.length} micrograph${rev.length > 1 ? 's' : ''}. Pick a few more (<b>~20–50</b> in all), then <b>Train &amp; suggest (T)</b>.`
-      : `${picks} picks on ${rev.length} micrographs: press <b>Train &amp; suggest (T)</b> — templates from your picks, then the next ${S.settings.suggest} micrographs picked with them.`;
+    else if (S.status === 'queued') t = mineOnly() ? '<b>Your picks are queued</b> as the job\'s output: it takes a moment. The picks can change again when it has finished.'
+      : '<b>Pick all is queued</b>: it starts when the GPU is free. The picks can change again when it has finished.';
+    else if (S.status === 'running') t = mineOnly() ? '<b>Writing your picks…</b>' : '<b>Picking all micrographs…</b> Progress on the right.';
+    else if (S.status === 'finished' && !S.edited_after_run) t = mineOnly()
+      ? `<b>Done: the output is your ${(+(S.summary || {}).picks || 0).toLocaleString()} picks.</b> Make an <b>Extract</b> job from this job (New job → Extract) to cut the particles — or go on: pick more, or train the picker and <b>Pick all micrographs</b>.`
+      : `<b>Done.</b> Green circles: what the trained picker picked — on the micrographs you picked, the particles it added beside your picks (click one to remove it). Make an <b>Extract</b> job from this job (New job → Extract) to cut the particles, or keep correcting and Pick all again.`;
+    else if (!picks) t = `<b>Click on particles to pick them</b> — every particle you are sure of on this micrograph. Then either <b>Use my picks only</b>, or pick <b>20–50</b> on 2–3 micrographs and press <b>Train &amp; suggest</b> to have a picker find the rest.`;
+    else if (!S.version) t = picks < 20 ? `${picks} picks on ${rev.length} micrograph${rev.length > 1 ? 's' : ''}. Go on picking: <b>Use my picks only</b> finishes with exactly these; with <b>~20–50</b> in all, <b>Train &amp; suggest (T)</b> has a picker find the rest.`
+      : `${picks} picks on ${rev.length} micrographs: <b>Train &amp; suggest (T)</b> makes templates from your picks and picks the next ${S.settings.suggest} micrographs with them — or <b>Use my picks only</b> to finish with exactly these.`;
     else if (M && M.state === 'suggested') t = `<b>Check the suggestions</b>: click a wrong one to remove it, click a missed particle to add it, or move the <b>threshold</b> if many are wrong or missing. <b>Enter</b> keeps them and opens the next one${todo > 1 ? ` (${todo} to check)` : ''}.`;
     else if (todo) t = `${todo} micrograph${todo > 1 ? 's have' : ' has'} suggestions to check: press <b>Enter</b> to go there.`;
     else if (changed) t = `Your corrections are not in the templates yet: <b>Train &amp; suggest (T)</b> again — or, when the suggestions needed few corrections, <b>Pick all micrographs</b>.`;
-    else t = `All suggestions checked. <b>Suggest more (S)</b> to check a few more, or <b>Pick all micrographs</b> when they need few corrections.`;
+    else t = `All suggestions checked. <b>Suggest more (S)</b> to check a few more, or <b>Pick all micrographs</b> when they need few corrections: your picks stay, and the picker adds what you did not click.`;
     Q('#pk-next').innerHTML = `<span>${t}</span>`;            // fixed height: the micrograph must not move under the pointer
     const bn = Q('#pk-fin .pk-banner'); if (bn) bn.style.display = S.status === 'finished' && S.edited_after_run ? '' : 'none';
   };
@@ -846,21 +980,22 @@ function mount(el, ctx) {
   const renderInfo = () => {
     if (!M || !S) return;
     const sug = visibleSuggestions().length;
-    const st = M.state === 'reviewed' ? 'reviewed' : M.state === 'suggested' ? 'suggestions to check' : M.output ? 'picked by Pick all' : 'not reviewed';
+    const st = M.state === 'reviewed' ? 'picked by you' : M.state === 'suggested' ? 'suggestions to check' : M.output ? 'picked by Pick all' : 'not reviewed';
     Q('#pk-info').innerHTML = `${esc(st)} · <span style="color:var(--you)">${M.picks.length} yours</span>` + (M.state === 'suggested' ? ` · <span style="color:var(--data)">${sug} suggested</span>` : '')
       + (M.output && M.state !== 'reviewed' && M.state !== 'suggested' ? ` · <span style="color:var(--good)">${M.output.length} from Pick all</span>` : '')
+      + (addedShown().length ? ` · <span style="color:var(--good)">${addedShown().length} added by the trained picker</span>` : '')
       + (M.rejected.length ? ` · <span style="color:var(--bad)">${M.rejected.length} removed</span>` : '') + (M.defocus_a ? ` · defocus ${(M.defocus_a / 10000).toFixed(2)} µm` : '');
     Q('#pk-accept').disabled = !editable();
     Q('#pk-accept').textContent = M.state === 'suggested' ? 'Accept & next ⏎' : 'Next to check ⏎';
   };
-  const chip = r => r.state === 'reviewed' ? '<span class="pk-chip reviewed">✓ done</span>' : r.state === 'suggested' ? `<span class="pk-chip ${r.stale ? 'stale' : 'suggested'}">${r.stale ? 'old' : 'check'}</span>`
+  const chip = r => r.state === 'reviewed' ? '<span class="pk-chip reviewed" title="picked by you: your picks stay as they are">✓ yours</span>' : r.state === 'suggested' ? `<span class="pk-chip ${r.stale ? 'stale' : 'suggested'}">${r.stale ? 'old' : 'check'}</span>`
     : r.output != null ? '<span class="pk-chip output">auto</span>' : '<span class="pk-chip">–</span>';
   const renderList = () => {
     if (!S) return;
     const ok = r => filter === 'all' || (filter === 'check' && r.state === 'suggested') || (filter === 'reviewed' && r.state === 'reviewed') || (filter === 'new' && !r.state);
     const rows = S.mics.map((r, i) => [r, i]).filter(([r]) => ok(r));
     Q('#pk-lcount').textContent = `${rows.length}`;
-    Q('#pk-list').innerHTML = rows.map(([r, i]) => `<div class="pk-row ${i === idx ? 'on' : ''}" data-i="${i}" title="${esc(r.stem)}"><span class="n">${i + 1}</span><span class="st">${window.CelerisStars ? CelerisStars.mark(r.stem) : ''}${esc(r.stem)}</span>${chip(r)}<span class="n">${r.state === 'reviewed' ? r.picks : r.output ?? ''}</span></div>`).join('')
+    Q('#pk-list').innerHTML = rows.map(([r, i]) => `<div class="pk-row ${i === idx ? 'on' : ''}" data-i="${i}" title="${esc(r.stem)}"><span class="n">${i + 1}</span><span class="st">${window.CelerisStars ? CelerisStars.mark(r.stem) : ''}${esc(r.stem)}</span>${chip(r)}<span class="n" ${r.state === 'reviewed' && r.output > r.picks ? `title="${r.picks} yours + ${r.output - r.picks} added by the trained picker"` : ''}>${r.state === 'reviewed' ? r.picks + (r.output > r.picks ? ` +${r.output - r.picks}` : '') : r.output ?? ''}</span></div>`).join('')
       || '<div class="pk-note">None.</div>';
     Q('#pk-list').querySelectorAll('.pk-row').forEach(e => e.onclick = () => open(+e.dataset.i));
     const on = Q('#pk-list .pk-row.on'), L = Q('#pk-list');      // within the list only: the page must not move under the pointer
@@ -914,21 +1049,26 @@ function mount(el, ctx) {
       rangeText();
       renderHist();
     }
-    // finish
-    const rev = S.mics.filter(r => r.state === 'reviewed').length, p = S.progress || {};
+    renderFinish();
+  };
+  // finish: two ways - the hand picks alone, or the trained picker on every micrograph (also after every pick: the
+  // first one makes "Use my picks only" possible)
+  const renderFinish = () => {
+    if (!S) return;
+    const ed = editable();
+    const p = S.progress || {}, mineMics = S.mics.filter(r => r.picks), nMine = mineMics.reduce((a, r) => a + r.picks, 0);
     let f;
-    if (S.status === 'queued') f = '<div class="pk-note">Queued: it runs when the GPU is free.</div>';
-    else if (S.status === 'running') f = `<div class="pk-note">Picking: ${p.movies_done ?? 0} of ${p.movies_to_do ?? S.mics.length} micrographs…</div><div class="pk-prog"><div style="width:${100 * (p.movies_done || 0) / (p.movies_to_do || S.mics.length)}%"></div></div>`;
-    else {
-      const sm = S.summary || {};
-      f = (S.status === 'finished' && sm.picks != null ? `<div class="pk-note" style="margin:0 0 8px">Last run: <b style="color:var(--ink)">${(+sm.picks).toLocaleString()}</b> picks on ${sm.micrographs} micrographs (${sm.reviewed} reviewed, ${(+sm.manual_picks).toLocaleString()} yours) in ${sm.seconds} s.</div>` : '')
-        + `<button id="pk-run" class="pk-runall" style="width:100%" ${ed && (S.version || rev) ? '' : 'disabled'}>▶ ${S.status === 'finished' ? 'Pick all again' : S.version ? 'Pick all micrographs' : 'Finish with my picks only'}</button>
-          <div class="pk-note">${S.version ? `Every micrograph: the ${rev} reviewed keep your picks exactly, the other ${S.mics.length - rev} are picked with the templates in the score range (your picks and removals there stay). Runs through the queue; the output goes to Extract like a Pick job's.` : 'Without templates only the micrographs you picked get picks. Train first to pick the rest.'}</div>`;
-    }
+    if (S.status === 'queued') f = `<div class="pk-note">${mineOnly() ? 'Queued: your picks become the output in a moment.' : 'Queued: it runs when the GPU is free.'}</div>`;
+    else if (S.status === 'running') f = `<div class="pk-note">${mineOnly() ? 'Writing your picks' : 'Picking'}: ${p.movies_done ?? 0} of ${p.movies_to_do ?? S.mics.length} micrographs…</div><div class="pk-prog"><div style="width:${100 * (p.movies_done || 0) / (p.movies_to_do || S.mics.length)}%"></div></div>`;
+    else f = finishHtml({status: S.status, summary: S.summary || {}, version: S.version, mics: S.mics.length, nMine, nMineMics: mineMics.length,
+      ed, repick: rpm ?? S.settings.repick_mine !== false, mineOnly: mineOnly()});
     if (S.error && S.status !== 'finished') f += `<div class="pk-err">${esc(S.error)}</div>`;
-    f = `<div class="pk-banner" style="display:${S.status === 'finished' && S.edited_after_run ? '' : 'none'}">You changed picks after the last Pick all: run it again to update the job's output.</div>` + f;
-    Q('#pk-fin').innerHTML = f;
-    const rb = Q('#pk-run'); if (rb) rb.onclick = runAll;
+    f = `<div class="pk-banner" style="display:${S.status === 'finished' && S.edited_after_run ? '' : 'none'}">You changed picks after the last run: finish again to update the job's output.</div>` + f;
+    const fin = Q('#pk-fin');                               // written only when it changed: a render between the press
+    if (fin._html !== f) { fin.innerHTML = f; fin._html = f; }   // and the release of a button replaced it, the click lost
+    const rb = Q('#pk-run'); if (rb) rb.onclick = () => (S.version ? runAll('both') : train());
+    const mb = Q('#pk-mine'); if (mb) mb.onclick = () => runAll('manual');
+    const rp = Q('#pk-rpm'); if (rp) rp.onchange = () => { rpm = rp.checked; };
   };
   const renderHist = () => {
     const c = Q('#pk-hist'), tr = S && S.train;
@@ -1033,7 +1173,7 @@ function mount(el, ctx) {
   Q('#pk-filt').querySelectorAll('button').forEach(b => b.onclick = () => { filter = b.dataset.f; renderList(); });
   const undoOne = () => {
     if (!undo.length || !editable()) return;
-    const u = JSON.parse(undo.pop()); M.picks = u.picks; M.rejected = u.rejected; M.state = u.state; M.zones = u.zones || []; edited();
+    const u = JSON.parse(undo.pop()); M.picks = u.picks; M.rejected = u.rejected; M.state = u.state; M.zones = u.zones || []; if (u.output) M.output = u.output; edited();
   };
   const onKey = ev => {
     if (!check()) return;
@@ -1087,5 +1227,5 @@ function mount(el, ctx) {
   })();
   return {dispose: cleanup};
 }
-window.CelerisPicker = {mount};
+window.CelerisPicker = {mount, finishHtml, adoptOutput, clickEdit, saveQueue, finishRun};
 })();

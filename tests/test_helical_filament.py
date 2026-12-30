@@ -11,6 +11,7 @@ psi prior within a few degrees, mod 180). The psi convention is checked against 
 import numpy as np
 import pytest
 import torch
+from types import SimpleNamespace
 
 from celeris import abinitio as ab
 from celeris import filament as fl
@@ -228,3 +229,126 @@ def test_new_segments_of_a_collinear_piece_join_its_neighbours_half():
     new = J.filament_new_halves(src, np.arange(len(parts)), half, free, lambda *a: None)
     assert (new[a] == 1 - own).all()
     assert (new[free] == 1 - own).all(), "a collinear piece of a fixed filament went to the other half set"
+
+
+def test_inherited_halves_that_separate_collinear_pieces_are_made_again():
+    """Halves given by the poses' job (a refinement made before the collinear rule, an import) that keep every tube in
+    one half but put the two collinear pieces of one filament in opposite halves: their boxes overlap across the gap,
+    so the halves are made again by filament (the groups the half-set record checks), not kept. Halves that keep the
+    pieces together are kept as given."""
+    import pandas as pd
+    from types import SimpleNamespace
+    from celeris import jobs as J
+    from celeris import validation as vl
+    from celeris.filament import psi_from_direction, split_groups
+    step, px, box_px = 28.0, 2.0, 165               # A, A / px, px: a 330 A box
+    psi = float(psi_from_direction(1.0, 0.0))
+
+    def tube(mic, tid, x0, y0, n):
+        k = np.arange(n)
+        return pd.DataFrame(dict(celUid=0, celMovie=mic, rlnHelicalTubeID=tid, rlnCoordinateX=(x0 + k * step) / px,
+                                 rlnCoordinateY=y0 / px, rlnHelicalTrackLengthAngst=k * step, rlnAnglePsiPrior=psi))
+    parts = pd.concat([tube(1, 1, 0.0, 0.0, 20), tube(1, 2, 22 * step, 0.0, 20),      # one filament, a gap of 2 steps
+                       tube(1, 3, 0.0, 400.0, 30), tube(2, 1, 0.0, 0.0, 25)], ignore_index=True)
+    parts["celUid"] = np.arange(len(parts))
+    src = SimpleNamespace(parts=parts, box=box_px, apix=px)
+    img = np.arange(len(parts))
+    t = parts["celMovie"].to_numpy() * 10 + parts["rlnHelicalTubeID"].to_numpy()
+    given = np.where(t == 12, 1, 0).astype(np.int64)             # every tube in one half; tube 2 opposite tube 1
+    given[t == 13] = 1
+    assert vl.split_leaks(src, img, given)["filaments"] == 0
+    assert vl.filament_checks(src, img, given)["collinear"] == 1           # what the record counts
+    logs = []
+    half, replaced = J.filament_halves(src, img, given, logs.append)
+    assert replaced, logs
+    assert len(np.unique(half[np.isin(t, (11, 12))])) == 1
+    assert vl.filament_checks(src, img, half)["collinear"] == 0 and vl.split_leaks(src, img, half)["filaments"] == 0
+    key, _ = split_groups(parts, img, box_px * px)
+    assert np.array_equal(half, fl.half_sets(key))                       # the same split as without halves given
+    assert any("both half sets" in m for m in logs)
+    ok = np.where(np.isin(t, (11, 12)), 1, 0).astype(np.int64)            # the pieces together: kept as given
+    h2, replaced = J.filament_halves(src, img, ok, logs.append)
+    assert not replaced and h2 is ok
+
+
+def test_repeated_rows_are_grouped_as_their_images():
+    """Symmetry copies (an image in several rows) are grouped as the distinct images: a copy at distance 0 is no
+    segment step, so it neither shrinks the collinear tolerance nor hides touching filaments."""
+    import pandas as pd
+    from celeris import validation as vl
+    from celeris.filament import psi_from_direction, split_groups
+    step, px, box_a = 28.0, 2.0, 120.0             # a short box: within it no pair is 20 A off by the slope alone
+    psi = float(psi_from_direction(1.0, 0.0))
+
+    def tube(tid, x0, y0, n):
+        k = np.arange(n)
+        return pd.DataFrame(dict(celMovie=1, rlnHelicalTubeID=tid, rlnCoordinateX=(x0 + k * step) / px,
+                                 rlnCoordinateY=y0 / px, rlnHelicalTrackLengthAngst=k * step, rlnAnglePsiPrior=psi))
+    # a gap of 84 A and 20 A across: within half a step + 0.15 x 84 A (26.6 A) of the axis, not within 0.15 x 120 A
+    parts = pd.concat([tube(1, 0.0, 0.0, 20), tube(2, 19 * step + 84.0, 20.0, 20)], ignore_index=True)
+    n = len(parts)
+    k1, i1 = split_groups(parts, np.arange(n), box_a)
+    assert i1["collinear"] == 1 and len(np.unique(k1, axis=0)) == 1
+    rows = np.repeat(np.arange(n), 3)                                   # three copies of every image
+    k3, i3 = split_groups(parts, rows, box_a)
+    assert i3["collinear"] == 1 and np.array_equal(k3, k1[rows])
+    half = (parts["rlnHelicalTubeID"].to_numpy() == 2).astype(np.int64)
+    src = SimpleNamespace(parts=parts.assign(celUid=np.arange(n)), box=box_a / px, apix=px)
+    assert vl.filament_checks(src, rows, half[rows])["collinear"] == 1
+    assert vl.filament_checks(src, rows, half[rows])["segments"] == n
+
+
+def test_newcomers_bridging_fixed_pieces_of_both_halves_are_left_out():
+    """search_new: a new tube between two fixed pieces of opposite halves (farther apart than a box, so two groups
+    until it came) joins them into one group - whatever half it took, the group would be in both. Its segments are
+    left out; the fixed pieces keep their halves."""
+    import pandas as pd
+    from celeris import jobs as J
+    from celeris.filament import psi_from_direction
+    step, px, box_px = 28.0, 2.0, 165               # a 330 A box
+    psi = float(psi_from_direction(1.0, 0.0))
+
+    def tube(tid, x0, n):
+        k = np.arange(n)
+        return pd.DataFrame(dict(celMovie=1, rlnHelicalTubeID=tid, rlnCoordinateX=(x0 + k * step) / px,
+                                 rlnCoordinateY=0.0, rlnHelicalTrackLengthAngst=k * step, rlnAnglePsiPrior=psi))
+    parts = pd.concat([tube(1, 0.0, 20), tube(3, 19 * step + 400.0, 20),   # 400 A apart: two groups
+                       tube(2, 19 * step + 84.0, 6)], ignore_index=True)     # between them, collinear with both
+    src = SimpleNamespace(parts=parts, box=box_px, apix=px)
+    t = parts["rlnHelicalTubeID"].to_numpy()
+    half = np.where(t == 3, 1, 0).astype(np.int64)
+    free = t == 2
+    h, keep = J.filament_new_halves(src, np.arange(len(parts)), half.copy(), free, lambda *a: None, with_keep=True)
+    assert (keep == ~free).all()
+    assert (h[t == 1] == 0).all() and (h[t == 3] == 1).all()
+    h1 = J.filament_new_halves(src, np.arange(len(parts)), half.copy(), free, lambda *a: None)   # (the old return)
+    assert isinstance(h1, np.ndarray) and len(h1) == len(parts)
+
+
+def test_a_closed_ring_is_traced_once_and_the_tracer_returns():
+    """A tube bent into a ring (radius 3 to 8 widths): no edge, no earlier trace and no gap ever ended the trace - the
+    Pick job never returned (radius 4, 6, 8 widths without CTF), or came back with the ring several laps long as one
+    filament (radius 3: 2.3 laps). A trace stops where it meets its own path."""
+    import signal
+    n, apix, width = 1024, 2.0, 100.0
+    yy, xx = np.mgrid[:n, :n].astype(np.float64)
+    r = np.hypot(yy - n / 2, xx - n / 2) * apix
+    noise = np.random.default_rng(0).standard_normal((n, n))
+
+    def late(*a):
+        raise TimeoutError("the tracer did not return")
+    old = signal.signal(signal.SIGALRM, late)
+    try:
+        for rw in (3.0, 4.0, 6.0, 8.0):
+            prof = np.sqrt(np.clip((0.5 * width) ** 2 - (r - rw * width) ** 2, 0, None)) / (0.5 * width)
+            mic = torch.as_tensor(-prof + noise, dtype=torch.float32, device=gpu.default())
+            signal.alarm(120)
+            c = fl.filament_candidates(mic, apix, width, 44.0)
+            signal.alarm(0)
+            lens = [float(np.linalg.norm(np.diff(t[~np.isnan(t).any(1)], axis=0), axis=1).sum()) for t in c.traces]
+            circ = 2 * np.pi * rw * width
+            # (radius 3 widths, at the bend limit: the trace spirals inwards off its own path, 2.2 laps, and ends)
+            assert lens and 0.8 * circ < max(lens) < (1.6 if rw > 3 else 3.0) * circ, (rw, sorted(lens)[-3:], circ)
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)

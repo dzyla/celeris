@@ -1,0 +1,1548 @@
+{
+ "record": "multigpu-movies-polish-044",
+ "claim": "Supplementary Note 7 (supplement.tex), paragraph 'Movie processing and polishing on several GPUs' (campaign row 80; rerun marks MGPU: R4748, R4749, R4750, R4751)",
+ "commit": "c1b6481455aed6107cf70509ee5bce270ca67d00",
+ "card": "RTX A6000 x 4 (one workstation, four equal cards)",
+ "hardware": {
+  "gpus": [
+   "NVIDIA RTX A6000,  49140 MiB",
+   "NVIDIA RTX A6000,  49140 MiB",
+   "NVIDIA RTX A6000,  49140 MiB",
+   "NVIDIA RTX A6000,  49140 MiB"
+  ],
+  "cpu": "AMD Ryzen Threadripper PRO 5975WX 32-Cores",
+  "sockets": "1",
+  "cores_per_socket": "32",
+  "threads": 64,
+  "mem_gib": 504,
+  "driver": "590.48.01",
+  "torch_cuda": "2.11.0+cu128 12.8"
+ },
+ "protocol": {
+  "bundle": "campaign bundle R50_MGPU (job.sh arms and order, build_bgal24.py, gather_mgpu.py), run by one driver on the workstation instead of one LSF job",
+  "chain_arms": "MotionCtf -> Pick -> Extract (+ DeepPick) of the first 192 EMPIAR-10204 movies on 1, 2, 4, 1 (repeat), 4 (repeat) GPUs",
+  "polish_arms": "Polish of the bgal24 refinement on 1, 2, 4, 1 (repeat) GPUs with the frame cache (cache_gb -1) and on 1, 2, 4 GPUs without it (cache_gb 0); Reconstruct (D2) of each at the refinement's poses",
+  "timing_gate": "before each timed run: no compute process on any GPU of the machine and 1-min load < 3, checked every 10 s, held for at least 300 s without a break (the first run, chain g1: 30 consecutive checks over 293 s; each run's window is in gate[]); nvidia-smi + loadavg snapshot before and after each run; a run during which a compute process outside the run's own control group (its systemd scope), polled every 2 s during the run, appeared on any GPU is set aside as disturbed and repeated; GPU utilisation sampled every 2 s over the whole run step (in the Polish runs by two samplers, about every 1 s: the driver's chain-phase sampler was not stopped when the Polish phase started its own; nvidia-smi queries only)",
+  "process": "each run under nice 10 in its own systemd scope with MemoryMax 56G (56 GiB) and no swap (host rule of the workstation), OMP / MKL threads 32; movies read once before the first chain run and once before the first Polish run (page cache), as job.sh",
+  "medians": "median of the protocol's repeats per GPU count (two runs for 1 and 4 GPUs in the chain and for 1 GPU with the frame cache in Polish, one run otherwise)"
+ },
+ "deviations": [
+  "Card and machine: RTX A6000 x 4 in one workstation (the bundle's cluster node was not used); the workstation is shared, hence the strict gate before each timed run.",
+  "Memory: every run in a 56 GiB memory scope without swap (the workstation's rule). Polish's cache_gb -1 takes a third of the memory available to the run: the budget was 17.9-18.1 GiB in the probes, and the frame cuts of the first pass would take 56.1 GiB, so 7 of 24 movies (1813 of 6169 particles, 29 % of the bytes) were cached in the probes on 1, 2 and 4 GPUs alike; the timed cache-on jobs gave particles with zero difference from the probes', consistent with the same plan. Caching all of them would take a budget of 56.1 GiB, i.e. about 168 GiB available to the job.",
+  "Order: the bgal24 refinement was built (untimed, on one card) before the chain runs instead of between the chain and Polish parts; the timed arms ran in job.sh's order.",
+  "Movies: the first 192 EMPIAR-10204 movies downloaded from PDBj on the workstation (sizes checked against the server; the 24 tutorial movies and the gain also by SHA-256 against celeris.tutorial, by build_bgal24.py).",
+  "Order of the checks: the chain identity checks ran after all timed runs (the bundle runs them between the chain and Polish parts); they do not enter any time.",
+  "Warm caches: the refinement build and an untimed smoke check (16 movies on 2 GPUs; Polish on 2 GPUs on a working copy) ran before the timed arms with the same compiled-kernel caches; the two 1-GPU chain runs, first and last-but-one, differ by 0.5 s.",
+  "CPU threads: OMP / MKL threads 32 of the workstation's 64 (the bundle used the LSF slot count, 40-64).",
+  "Gate: the first timed run (chain on 1 GPU) followed 30 consecutive passing checks 10 s apart, a 293 s window; every later run followed an idle window of at least 300 s (gate[].idle_window_s)."
+ ],
+ "chain": {
+  "data": "EMPIAR-10204, the first movies in name order (20170629_00001 ...), 49 frames, gain K2-gain170629.mrc; harness settings apix 0.885, dose 1.277 e/A2 per frame, diameter 180 A, box 128 (its kV 300 and Cs 2.7 mm are fixed in the harness)",
+  "harness": "multigpu_bench.py run (internal scripts; MotionCtf -> Pick -> Extract, then DeepPick; one process per run with the first n of the four GPUs visible) and its compare checks (gather_mgpu.py chain: stacks compared as decoded images, particlestore.read_images)",
+  "timing": "chain_s = the harness's wall time of pl.run over the three jobs (bench.json); the 1- and 4-GPU runs repeated; movies read once before the first run (page cache)",
+  "median_by_gpus": {
+   "1": {
+    "runs": [
+     "g1",
+     "g1r2"
+    ],
+    "chain_s": [
+     327.4,
+     326.9
+    ],
+    "median_chain_s": 327.15,
+    "deeppick_s": [
+     26.0,
+     21.4
+    ],
+    "median_deeppick_s": 23.7
+   },
+   "2": {
+    "runs": [
+     "g2"
+    ],
+    "chain_s": [
+     179.1
+    ],
+    "median_chain_s": 179.1,
+    "deeppick_s": [
+     13.1
+    ],
+    "median_deeppick_s": 13.1
+   },
+   "4": {
+    "runs": [
+     "g4",
+     "g4r2"
+    ],
+    "chain_s": [
+     135.9,
+     133.7
+    ],
+    "median_chain_s": 134.8,
+    "deeppick_s": [
+     8.6,
+     7.9
+    ],
+    "median_deeppick_s": 8.25
+   }
+  },
+  "gpu_util_4gpu": [
+   {
+    "run": "g4",
+    "per_gpu_util_mean_pct": [
+     48.8,
+     48.0,
+     42.9,
+     37.3
+    ],
+    "mean_pct": 44.2,
+    "cpu_idle_pct": 87.3
+   },
+   {
+    "run": "g4r2",
+    "per_gpu_util_mean_pct": [
+     47.3,
+     49.9,
+     43.4,
+     47.3
+    ],
+    "mean_pct": 47.0,
+    "cpu_idle_pct": 86.9
+   }
+  ],
+  "identity": {
+   "note": "deeppick_identical compares DeepPick's pick coordinates per movie (not their keep flags); picks_identical compares Pick's coordinates and keep flags; stacks by md5 of the decoded images",
+   "runs_checked": 4,
+   "all_identical": true,
+   "per_run": {
+    "g2": {
+     "all_identical": true,
+     "micrographs_identical": 192,
+     "micrographs": 192,
+     "picks_identical": 192,
+     "stacks_identical": 192,
+     "stacks": 192,
+     "particles": 36581,
+     "particles_reference": 36581,
+     "defocus_max_abs_diff_a": 0.0,
+     "defocus_angle_max_abs_diff": 0.0,
+     "deeppick_identical": 192
+    },
+    "g4": {
+     "all_identical": true,
+     "micrographs_identical": 192,
+     "micrographs": 192,
+     "picks_identical": 192,
+     "stacks_identical": 192,
+     "stacks": 192,
+     "particles": 36581,
+     "particles_reference": 36581,
+     "defocus_max_abs_diff_a": 0.0,
+     "defocus_angle_max_abs_diff": 0.0,
+     "deeppick_identical": 192
+    },
+    "g1r2": {
+     "all_identical": true,
+     "micrographs_identical": 192,
+     "micrographs": 192,
+     "picks_identical": 192,
+     "stacks_identical": 192,
+     "stacks": 192,
+     "particles": 36581,
+     "particles_reference": 36581,
+     "defocus_max_abs_diff_a": 0.0,
+     "defocus_angle_max_abs_diff": 0.0,
+     "deeppick_identical": 192
+    },
+    "g4r2": {
+     "all_identical": true,
+     "micrographs_identical": 192,
+     "micrographs": 192,
+     "picks_identical": 192,
+     "stacks_identical": 192,
+     "stacks": 192,
+     "particles": 36581,
+     "particles_reference": 36581,
+     "defocus_max_abs_diff_a": 0.0,
+     "defocus_angle_max_abs_diff": 0.0,
+     "deeppick_identical": 192
+    }
+   }
+  },
+  "runs": [
+   {
+    "run": "g1",
+    "gpus": 1,
+    "chain_s": 327.4,
+    "deeppick_s": 26.0,
+    "movies": 192,
+    "frames": 49,
+    "names": [
+     "NVIDIA RTX A6000"
+    ],
+    "movies_per_gpu": null,
+    "micrographs": 192,
+    "particles": 36581,
+    "deeppick_picks": 61390,
+    "step_wall_s": 358,
+    "monitor": {
+     "gpu0_util_mean_pct": 73.6,
+     "cpu_idle_pct": 93.9
+    }
+   },
+   {
+    "run": "g2",
+    "gpus": 2,
+    "chain_s": 179.1,
+    "deeppick_s": 13.1,
+    "movies": 192,
+    "frames": 49,
+    "names": [
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000"
+    ],
+    "movies_per_gpu": [
+     97,
+     95
+    ],
+    "micrographs": 192,
+    "particles": 36581,
+    "deeppick_picks": 61390,
+    "micrographs_identical": 192,
+    "defocus_max_abs_diff_a": 0.0,
+    "defocus_angle_max_abs_diff": 0.0,
+    "picks_identical": 192,
+    "stacks_identical": 192,
+    "stacks": 192,
+    "particles_reference": 36581,
+    "deeppick_identical": 192,
+    "all_identical": true,
+    "step_wall_s": 197,
+    "monitor": {
+     "gpu0_util_mean_pct": 72.1,
+     "gpu1_util_mean_pct": 72.1,
+     "cpu_idle_pct": 90.6
+    }
+   },
+   {
+    "run": "g4",
+    "gpus": 4,
+    "chain_s": 135.9,
+    "deeppick_s": 8.6,
+    "movies": 192,
+    "frames": 49,
+    "names": [
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000"
+    ],
+    "movies_per_gpu": [
+     48,
+     48,
+     49,
+     47
+    ],
+    "micrographs": 192,
+    "particles": 36581,
+    "deeppick_picks": 61390,
+    "micrographs_identical": 192,
+    "defocus_max_abs_diff_a": 0.0,
+    "defocus_angle_max_abs_diff": 0.0,
+    "picks_identical": 192,
+    "stacks_identical": 192,
+    "stacks": 192,
+    "particles_reference": 36581,
+    "deeppick_identical": 192,
+    "all_identical": true,
+    "step_wall_s": 149,
+    "monitor": {
+     "gpu0_util_mean_pct": 48.8,
+     "gpu1_util_mean_pct": 48.0,
+     "gpu2_util_mean_pct": 42.9,
+     "gpu3_util_mean_pct": 37.3,
+     "cpu_idle_pct": 87.3
+    }
+   },
+   {
+    "run": "g1r2",
+    "gpus": 1,
+    "chain_s": 326.9,
+    "deeppick_s": 21.4,
+    "movies": 192,
+    "frames": 49,
+    "names": [
+     "NVIDIA RTX A6000"
+    ],
+    "movies_per_gpu": null,
+    "micrographs": 192,
+    "particles": 36581,
+    "deeppick_picks": 61390,
+    "micrographs_identical": 192,
+    "defocus_max_abs_diff_a": 0.0,
+    "defocus_angle_max_abs_diff": 0.0,
+    "picks_identical": 192,
+    "stacks_identical": 192,
+    "stacks": 192,
+    "particles_reference": 36581,
+    "deeppick_identical": 192,
+    "all_identical": true,
+    "step_wall_s": 352,
+    "monitor": {
+     "gpu0_util_mean_pct": 78.4,
+     "cpu_idle_pct": 94.0
+    }
+   },
+   {
+    "run": "g4r2",
+    "gpus": 4,
+    "chain_s": 133.7,
+    "deeppick_s": 7.9,
+    "movies": 192,
+    "frames": 49,
+    "names": [
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000"
+    ],
+    "movies_per_gpu": [
+     48,
+     48,
+     48,
+     48
+    ],
+    "micrographs": 192,
+    "particles": 36581,
+    "deeppick_picks": 61390,
+    "micrographs_identical": 192,
+    "defocus_max_abs_diff_a": 0.0,
+    "defocus_angle_max_abs_diff": 0.0,
+    "picks_identical": 192,
+    "stacks_identical": 192,
+    "stacks": 192,
+    "particles_reference": 36581,
+    "deeppick_identical": 192,
+    "all_identical": true,
+    "step_wall_s": 145,
+    "monitor": {
+     "gpu0_util_mean_pct": 47.3,
+     "gpu1_util_mean_pct": 49.9,
+     "gpu2_util_mean_pct": 43.4,
+     "gpu3_util_mean_pct": 47.3,
+     "cpu_idle_pct": 86.9
+    }
+   }
+  ]
+ },
+ "polish": {
+  "refinement": {
+   "refine_summary": {
+    "particles": 6169,
+    "resolution_a": 2.91,
+    "resolution_interp_a": 2.907,
+    "box": 450,
+    "apix": 0.885,
+    "sym": "D2",
+    "seconds": 167.9
+   },
+   "extract_summary": {
+    "particles": 6196,
+    "box": 450,
+    "apix": 0.885,
+    "micrographs": 24
+   },
+   "movies": 24,
+   "files_checked": 25,
+   "seconds": 386.0,
+   "protocol": "built by build_bgal24.py (campaign bundle R50_MGPU) at the commit under test: the beta-galactosidase chain of celeris.tutorial (DATASETS['betagal']: Import, MotionCtf preset 'Match RELION (TIFF, flip y)' on the first 24 frames, Pick 150 A, Extract 180 A) on the tutorial's 24 movies, then InitialModel D2 and Refine3D D2 of the built-in workflow '2D classes to a sharpened map' without Class2D, Select and Sharpen: every extracted particle given to InitialModel and Refine3D, whose duplicate rule left out 27 (centres < 75 A apart on one micrograph): 6,169 of 6,196 refined",
+   "stages": [
+    {
+     "stage": "import",
+     "type": "Import",
+     "job": 1,
+     "name": "001_import_bgal24_import",
+     "status": "finished",
+     "preset": null,
+     "settings": {
+      "movies": "<private>"
+     },
+     "seconds": 0.7
+    },
+    {
+     "stage": "motion",
+     "type": "MotionCtf",
+     "job": 2,
+     "name": "002_motionctf_bgal24_motion",
+     "status": "finished",
+     "preset": "Match RELION (TIFF, flip y)",
+     "settings": {
+      "apix": 0.885,
+      "kv": 200.0,
+      "cs_mm": 1.4,
+      "amp_contrast": 0.1,
+      "dose_total": 62.47500000000001,
+      "gain": "<private>",
+      "last_frame": 23
+     },
+     "seconds": 46.9
+    },
+    {
+     "stage": "pick",
+     "type": "Pick",
+     "job": 3,
+     "name": "003_pick_bgal24_pick",
+     "status": "finished",
+     "preset": null,
+     "settings": {
+      "diameter_a": 150.0
+     },
+     "seconds": 7.5
+    },
+    {
+     "stage": "extract",
+     "type": "Extract",
+     "job": 4,
+     "name": "004_extract_bgal24_extract",
+     "status": "finished",
+     "preset": null,
+     "settings": {
+      "particle_a": 180.0
+     },
+     "seconds": 9.9
+    },
+    {
+     "stage": "initial",
+     "type": "InitialModel",
+     "job": 5,
+     "name": "005_initialmodel_bgal24_initial",
+     "status": "finished",
+     "preset": null,
+     "settings": {
+      "sym": "D2"
+     },
+     "seconds": 148.9
+    },
+    {
+     "stage": "refine",
+     "type": "Refine3D",
+     "job": 6,
+     "name": "006_refine3d_bgal24_refine",
+     "status": "finished",
+     "preset": null,
+     "settings": {
+      "sym": "D2"
+     },
+     "seconds": 168.3
+    }
+   ]
+  },
+  "harness": "polish_multigpu_bench.py run / recon / compare (internal scripts); compare through gather_mgpu.py polish (stacks read with particlestore.read_images)",
+  "timing": "seconds = the Polish job's summary (seconds_weights = pass 1 and the weight fit, seconds_tracks = pass 2); wall_s = the harness's time around scheduler.run_job",
+  "median": {
+   "cache_on_g1": {
+    "jobs": [
+     "g1_cache",
+     "g1_cache_r2"
+    ],
+    "seconds": [
+     60.7,
+     60.9
+    ],
+    "median_seconds": 60.8,
+    "wall_s": [
+     61.0,
+     61.2
+    ],
+    "median_wall_s": 61.1,
+    "pass1_s": [
+     28.5,
+     28.4
+    ],
+    "pass2_s": [
+     28.6,
+     28.8
+    ]
+   },
+   "cache_on_g2": {
+    "jobs": [
+     "g2_cache"
+    ],
+    "seconds": [
+     44.1
+    ],
+    "median_seconds": 44.1,
+    "wall_s": [
+     44.3
+    ],
+    "median_wall_s": 44.3,
+    "pass1_s": [
+     22.2
+    ],
+    "pass2_s": [
+     18.1
+    ]
+   },
+   "cache_on_g4": {
+    "jobs": [
+     "g4_cache"
+    ],
+    "seconds": [
+     38.9
+    ],
+    "median_seconds": 38.9,
+    "wall_s": [
+     39.2
+    ],
+    "median_wall_s": 39.2,
+    "pass1_s": [
+     20.2
+    ],
+    "pass2_s": [
+     14.7
+    ]
+   },
+   "cache_off_g1": {
+    "jobs": [
+     "g1_nocache"
+    ],
+    "seconds": [
+     56.6
+    ],
+    "median_seconds": 56.6,
+    "wall_s": [
+     56.9
+    ],
+    "median_wall_s": 56.9,
+    "pass1_s": [
+     21.0
+    ],
+    "pass2_s": [
+     32.0
+    ]
+   },
+   "cache_off_g2": {
+    "jobs": [
+     "g2_nocache"
+    ],
+    "seconds": [
+     42.4
+    ],
+    "median_seconds": 42.4,
+    "wall_s": [
+     42.6
+    ],
+    "median_wall_s": 42.6,
+    "pass1_s": [
+     19.2
+    ],
+    "pass2_s": [
+     19.3
+    ]
+   },
+   "cache_off_g4": {
+    "jobs": [
+     "g4_nocache"
+    ],
+    "seconds": [
+     37.9
+    ],
+    "median_seconds": 37.9,
+    "wall_s": [
+     38.1
+    ],
+    "median_wall_s": 38.1,
+    "pass1_s": [
+     18.0
+    ],
+    "pass2_s": [
+     15.9
+    ]
+   }
+  },
+  "identity": {
+   "cache_on": {
+    "reference": "007_polish_g1_cache",
+    "runs": [
+     {
+      "job": "008_polish_g2_cache",
+      "bit_identical": true,
+      "same_uids": true,
+      "n": 6169,
+      "centre_max_a": 0.0,
+      "track_coef_max_a": 0.0,
+      "track_rms_max_a": 0.0,
+      "img_rel_maxdiff_max": 0.0,
+      "img_rel_maxdiff_median": 0.0,
+      "img_cc_min": 0.9999999999999998,
+      "frame_weights_rel_maxdiff": 0.0
+     },
+     {
+      "job": "009_polish_g4_cache",
+      "bit_identical": true,
+      "same_uids": true,
+      "n": 6169,
+      "centre_max_a": 0.0,
+      "track_coef_max_a": 0.0,
+      "track_rms_max_a": 0.0,
+      "img_rel_maxdiff_max": 0.0,
+      "img_rel_maxdiff_median": 0.0,
+      "img_cc_min": 0.9999999999999998,
+      "frame_weights_rel_maxdiff": 0.0
+     },
+     {
+      "job": "010_polish_g1_cache_r2",
+      "bit_identical": true,
+      "same_uids": true,
+      "n": 6169,
+      "centre_max_a": 0.0,
+      "track_coef_max_a": 0.0,
+      "track_rms_max_a": 0.0,
+      "img_rel_maxdiff_max": 0.0,
+      "img_rel_maxdiff_median": 0.0,
+      "img_cc_min": 0.9999999999999998,
+      "frame_weights_rel_maxdiff": 0.0
+     }
+    ],
+    "all_bit_identical": true,
+    "reconstructions": [
+     {
+      "recon": "014_reconstruct_of007",
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.909,
+      "map_cc": 1.0,
+      "map_rel_maxdiff": 0.0
+     },
+     {
+      "recon": "015_reconstruct_of008",
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.909,
+      "map_cc": 0.9999999999999366,
+      "map_rel_maxdiff": 1.7118209855215893e-07
+     },
+     {
+      "recon": "016_reconstruct_of009",
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.909,
+      "map_cc": 0.9999999999997135,
+      "map_rel_maxdiff": 1.7118209855215893e-07
+     },
+     {
+      "recon": "017_reconstruct_of010",
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.909,
+      "map_cc": 0.9999999999993842,
+      "map_rel_maxdiff": 1.7118209855215893e-07
+     }
+    ]
+   },
+   "cache_off": {
+    "reference": "011_polish_g1_nocache",
+    "runs": [
+     {
+      "job": "012_polish_g2_nocache",
+      "bit_identical": true,
+      "same_uids": true,
+      "n": 6169,
+      "centre_max_a": 0.0,
+      "track_coef_max_a": 0.0,
+      "track_rms_max_a": 0.0,
+      "img_rel_maxdiff_max": 0.0,
+      "img_rel_maxdiff_median": 0.0,
+      "img_cc_min": 0.9999999999999998,
+      "frame_weights_rel_maxdiff": 0.0
+     },
+     {
+      "job": "013_polish_g4_nocache",
+      "bit_identical": true,
+      "same_uids": true,
+      "n": 6169,
+      "centre_max_a": 0.0,
+      "track_coef_max_a": 0.0,
+      "track_rms_max_a": 0.0,
+      "img_rel_maxdiff_max": 0.0,
+      "img_rel_maxdiff_median": 0.0,
+      "img_cc_min": 0.9999999999999998,
+      "frame_weights_rel_maxdiff": 0.0
+     }
+    ],
+    "all_bit_identical": true,
+    "reconstructions": [
+     {
+      "recon": "018_reconstruct_of011",
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.909,
+      "map_cc": 1.0,
+      "map_rel_maxdiff": 0.0
+     },
+     {
+      "recon": "019_reconstruct_of012",
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.909,
+      "map_cc": 0.999999999987921,
+      "map_rel_maxdiff": 1.7120197827309933e-07
+     },
+     {
+      "recon": "020_reconstruct_of013",
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.909,
+      "map_cc": 1.0,
+      "map_rel_maxdiff": 1.7120197827309933e-07
+     }
+    ]
+   },
+   "cache_on_vs_off_1gpu": {
+    "reference": "007_polish_g1_cache",
+    "runs": [
+     {
+      "job": "011_polish_g1_nocache",
+      "bit_identical": false,
+      "same_uids": true,
+      "n": 6169,
+      "centre_max_a": 0.0,
+      "track_coef_max_a": 0.011478960514068604,
+      "track_rms_max_a": 0.0010732412338256836,
+      "img_rel_maxdiff_max": 0.0073540061712265015,
+      "img_rel_maxdiff_median": 0.0,
+      "img_cc_min": 0.9999819742851629,
+      "frame_weights_rel_maxdiff": 0.0
+     }
+    ],
+    "all_bit_identical": false,
+    "reconstructions": [
+     {
+      "recon": "014_reconstruct_of007",
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.909,
+      "map_cc": 1.0,
+      "map_rel_maxdiff": 0.0
+     },
+     {
+      "recon": "018_reconstruct_of011",
+      "resolution_a": 2.93,
+      "resolution_interp_a": 2.909,
+      "map_cc": 0.9999996204713213,
+      "map_rel_maxdiff": 0.0005853286556493488
+     }
+    ]
+   }
+  },
+  "runs": [
+   {
+    "job": 7,
+    "name": "007_polish_g1_cache",
+    "status": "finished",
+    "gpus": 1,
+    "names": [
+     "NVIDIA RTX A6000"
+    ],
+    "wall_s": 61.0,
+    "seconds": 60.7,
+    "seconds_weights": 28.5,
+    "seconds_tracks": 28.6,
+    "movies_per_gpu": null,
+    "particles": 6169,
+    "micrographs": 24,
+    "track_rms_a_median": 0.422,
+    "cache_gb": -1,
+    "frame_cache": true,
+    "monitor": {
+     "gpu0_util_mean_pct": 30.7,
+     "cpu_idle_pct": 91.2
+    }
+   },
+   {
+    "job": 8,
+    "name": "008_polish_g2_cache",
+    "status": "finished",
+    "gpus": 2,
+    "names": [
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000"
+    ],
+    "wall_s": 44.3,
+    "seconds": 44.1,
+    "seconds_weights": 22.2,
+    "seconds_tracks": 18.1,
+    "movies_per_gpu": [
+     12,
+     12
+    ],
+    "particles": 6169,
+    "micrographs": 24,
+    "track_rms_a_median": 0.422,
+    "cache_gb": -1,
+    "frame_cache": true,
+    "monitor": {
+     "gpu0_util_mean_pct": 24.7,
+     "gpu1_util_mean_pct": 19.7,
+     "cpu_idle_pct": 87.0
+    }
+   },
+   {
+    "job": 9,
+    "name": "009_polish_g4_cache",
+    "status": "finished",
+    "gpus": 4,
+    "names": [
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000"
+    ],
+    "wall_s": 39.2,
+    "seconds": 38.9,
+    "seconds_weights": 20.2,
+    "seconds_tracks": 14.7,
+    "movies_per_gpu": [
+     6,
+     6,
+     6,
+     6
+    ],
+    "particles": 6169,
+    "micrographs": 24,
+    "track_rms_a_median": 0.422,
+    "cache_gb": -1,
+    "frame_cache": true,
+    "monitor": {
+     "gpu0_util_mean_pct": 15.3,
+     "gpu1_util_mean_pct": 13.8,
+     "gpu2_util_mean_pct": 10.0,
+     "gpu3_util_mean_pct": 13.5,
+     "cpu_idle_pct": 83.2
+    }
+   },
+   {
+    "job": 10,
+    "name": "010_polish_g1_cache_r2",
+    "status": "finished",
+    "gpus": 1,
+    "names": [
+     "NVIDIA RTX A6000"
+    ],
+    "wall_s": 61.2,
+    "seconds": 60.9,
+    "seconds_weights": 28.4,
+    "seconds_tracks": 28.8,
+    "movies_per_gpu": null,
+    "particles": 6169,
+    "micrographs": 24,
+    "track_rms_a_median": 0.422,
+    "cache_gb": -1,
+    "frame_cache": true,
+    "monitor": {
+     "gpu0_util_mean_pct": 35.2,
+     "cpu_idle_pct": 91.0
+    }
+   },
+   {
+    "job": 11,
+    "name": "011_polish_g1_nocache",
+    "status": "finished",
+    "gpus": 1,
+    "names": [
+     "NVIDIA RTX A6000"
+    ],
+    "wall_s": 56.9,
+    "seconds": 56.6,
+    "seconds_weights": 21.0,
+    "seconds_tracks": 32.0,
+    "movies_per_gpu": null,
+    "particles": 6169,
+    "micrographs": 24,
+    "track_rms_a_median": 0.422,
+    "cache_gb": 0,
+    "frame_cache": false,
+    "monitor": {
+     "gpu0_util_mean_pct": 32.8,
+     "cpu_idle_pct": 90.3
+    }
+   },
+   {
+    "job": 12,
+    "name": "012_polish_g2_nocache",
+    "status": "finished",
+    "gpus": 2,
+    "names": [
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000"
+    ],
+    "wall_s": 42.6,
+    "seconds": 42.4,
+    "seconds_weights": 19.2,
+    "seconds_tracks": 19.3,
+    "movies_per_gpu": [
+     12,
+     12
+    ],
+    "particles": 6169,
+    "micrographs": 24,
+    "track_rms_a_median": 0.422,
+    "cache_gb": 0,
+    "frame_cache": false,
+    "monitor": {
+     "gpu0_util_mean_pct": 23.3,
+     "gpu1_util_mean_pct": 31.0,
+     "cpu_idle_pct": 86.5
+    }
+   },
+   {
+    "job": 13,
+    "name": "013_polish_g4_nocache",
+    "status": "finished",
+    "gpus": 4,
+    "names": [
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000",
+     "NVIDIA RTX A6000"
+    ],
+    "wall_s": 38.1,
+    "seconds": 37.9,
+    "seconds_weights": 18.0,
+    "seconds_tracks": 15.9,
+    "movies_per_gpu": [
+     6,
+     6,
+     6,
+     6
+    ],
+    "particles": 6169,
+    "micrographs": 24,
+    "track_rms_a_median": 0.422,
+    "cache_gb": 0,
+    "frame_cache": false,
+    "monitor": {
+     "gpu0_util_mean_pct": 19.6,
+     "gpu1_util_mean_pct": 9.8,
+     "gpu2_util_mean_pct": 27.0,
+     "gpu3_util_mean_pct": 5.4,
+     "cpu_idle_pct": 81.2
+    }
+   }
+  ],
+  "frame_cache": {
+   "what": "cache_gb -1 = a third of the host memory available to the run when Polish plans the cache (celeris.engine._host_available, within the run's 56 GiB memory scope); a movie's frame cuts are kept if they fit what is left of that budget (polish.py keep_cuts, movies in the first pass's order). probe: untimed Polish runs with the same settings on a working copy, logging the budget and each movie's cut size and whether it was kept (probe_polish.py)",
+   "memory_limit_gib": 56,
+   "probe": {
+    "g1": {
+     "gpus": 1,
+     "budget_gib": 17.91,
+     "host_available_gib": 53.73,
+     "movies_first_pass": 24,
+     "movies_cached": 7,
+     "particles_first_pass": 6169,
+     "particles_cached": 1813,
+     "frames": [
+      24
+     ],
+     "working_box": [
+      450
+     ],
+     "frames_to_cache_total_gib": 56.09,
+     "frames_cached_gib": 16.49,
+     "share_cached_bytes": 0.294,
+     "all_fitted": false
+    },
+    "g2": {
+     "gpus": 2,
+     "budget_gib": 18.11,
+     "host_available_gib": 54.32,
+     "movies_first_pass": 24,
+     "movies_cached": 7,
+     "particles_first_pass": 6169,
+     "particles_cached": 1813,
+     "frames": [
+      24
+     ],
+     "working_box": [
+      450
+     ],
+     "frames_to_cache_total_gib": 56.09,
+     "frames_cached_gib": 16.49,
+     "share_cached_bytes": 0.294,
+     "all_fitted": false
+    },
+    "g4": {
+     "gpus": 4,
+     "budget_gib": 17.88,
+     "host_available_gib": 53.65,
+     "movies_first_pass": 24,
+     "movies_cached": 7,
+     "particles_first_pass": 6169,
+     "particles_cached": 1813,
+     "frames": [
+      24
+     ],
+     "working_box": [
+      450
+     ],
+     "frames_to_cache_total_gib": 56.09,
+     "frames_cached_gib": 16.49,
+     "share_cached_bytes": 0.294,
+     "all_fitted": false
+    }
+   },
+   "probe_vs_timed": [
+    {
+     "probe_job": "007_polish_g1_probe1",
+     "reference": "007_polish_g1_cache",
+     "same_uids": true,
+     "n": 6169,
+     "centre_max_a": 0.0,
+     "track_coef_max_a": 0.0,
+     "track_rms_max_a": 0.0,
+     "img_absdiff_max": 0.0,
+     "frame_weights_absdiff_max": 0.0,
+     "bit_identical": true
+    },
+    {
+     "probe_job": "008_polish_g2_probe2",
+     "reference": "007_polish_g1_cache",
+     "same_uids": true,
+     "n": 6169,
+     "centre_max_a": 0.0,
+     "track_coef_max_a": 0.0,
+     "track_rms_max_a": 0.0,
+     "img_absdiff_max": 0.0,
+     "frame_weights_absdiff_max": 0.0,
+     "bit_identical": true
+    },
+    {
+     "probe_job": "009_polish_g4_probe4",
+     "reference": "007_polish_g1_cache",
+     "same_uids": true,
+     "n": 6169,
+     "centre_max_a": 0.0,
+     "track_coef_max_a": 0.0,
+     "track_rms_max_a": 0.0,
+     "img_absdiff_max": 0.0,
+     "frame_weights_absdiff_max": 0.0,
+     "bit_identical": true
+    }
+   ],
+   "timed_runs": "the probe jobs' particles are compared with the timed cache-on job's (probe_vs_timed, compare_probe.py): cached movies' particles differ in the last digits from movies cut again, so particles with zero difference are consistent with the timed runs having cached the same movies"
+  }
+ },
+ "gate": [
+  {
+   "step": "chain_g1",
+   "attempt": 1,
+   "gate_wait_s": 293,
+   "idle_window_s": 293,
+   "gate_rule": "30 consecutive checks 10 s apart with no compute process and 1-min load < 3 (293 s window)",
+   "before": {
+    "loadavg_1_5_15": [
+     1.13,
+     1.36,
+     2.43
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "after": {
+    "loadavg_1_5_15": [
+     5.14,
+     3.62,
+     3.12
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "disturbed": false
+  },
+  {
+   "step": "chain_g2",
+   "attempt": 1,
+   "gate_wait_s": 302,
+   "idle_window_s": 302,
+   "gate_rule": "no compute process and 1-min load < 3 held >= 300 s",
+   "before": {
+    "loadavg_1_5_15": [
+     0.44,
+     1.24,
+     2.13
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "after": {
+    "loadavg_1_5_15": [
+     5.7,
+     3.9,
+     3.03
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "disturbed": false
+  },
+  {
+   "step": "chain_g4",
+   "attempt": 1,
+   "gate_wait_s": 363,
+   "idle_window_s": 302,
+   "gate_rule": "no compute process and 1-min load < 3 held >= 300 s",
+   "before": {
+    "loadavg_1_5_15": [
+     0.86,
+     1.74,
+     2.32
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "after": {
+    "loadavg_1_5_15": [
+     7.61,
+     4.7,
+     3.38
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "disturbed": false
+  },
+  {
+   "step": "chain_g1r2",
+   "attempt": 1,
+   "gate_wait_s": 374,
+   "idle_window_s": 303,
+   "gate_rule": "no compute process and 1-min load < 3 held >= 300 s",
+   "before": {
+    "loadavg_1_5_15": [
+     0.72,
+     1.71,
+     2.41
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "after": {
+    "loadavg_1_5_15": [
+     3.09,
+     3.31,
+     2.96
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "disturbed": false
+  },
+  {
+   "step": "chain_g4r2",
+   "attempt": 1,
+   "gate_wait_s": 313,
+   "idle_window_s": 303,
+   "gate_rule": "no compute process and 1-min load < 3 held >= 300 s",
+   "before": {
+    "loadavg_1_5_15": [
+     0.34,
+     1.46,
+     2.25
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "after": {
+    "loadavg_1_5_15": [
+     6.32,
+     3.83,
+     3.04
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "disturbed": false
+  },
+  {
+   "step": "polish_g1_cache",
+   "attempt": 1,
+   "gate_wait_s": 354,
+   "idle_window_s": 303,
+   "gate_rule": "no compute process and 1-min load < 3 held >= 300 s",
+   "before": {
+    "loadavg_1_5_15": [
+     0.63,
+     1.61,
+     2.26
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "after": {
+    "loadavg_1_5_15": [
+     3.29,
+     2.22,
+     2.43
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "disturbed": false
+  },
+  {
+   "step": "polish_g2_cache",
+   "attempt": 1,
+   "gate_wait_s": 323,
+   "idle_window_s": 303,
+   "gate_rule": "no compute process and 1-min load < 3 held >= 300 s",
+   "before": {
+    "loadavg_1_5_15": [
+     0.71,
+     1.23,
+     1.92
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "after": {
+    "loadavg_1_5_15": [
+     4.68,
+     2.16,
+     2.2
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "disturbed": false
+  },
+  {
+   "step": "polish_g4_cache",
+   "attempt": 1,
+   "gate_wait_s": 333,
+   "idle_window_s": 302,
+   "gate_rule": "no compute process and 1-min load < 3 held >= 300 s",
+   "before": {
+    "loadavg_1_5_15": [
+     0.76,
+     1.16,
+     1.72
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "after": {
+    "loadavg_1_5_15": [
+     14.24,
+     5.54,
+     3.22
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "disturbed": false
+  },
+  {
+   "step": "polish_g1_cache_r2",
+   "attempt": 1,
+   "gate_wait_s": 414,
+   "idle_window_s": 302,
+   "gate_rule": "no compute process and 1-min load < 3 held >= 300 s",
+   "before": {
+    "loadavg_1_5_15": [
+     1.92,
+     2.08,
+     2.35
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "after": {
+    "loadavg_1_5_15": [
+     9.08,
+     3.96,
+     2.97
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "disturbed": false
+  },
+  {
+   "step": "polish_g1_nocache",
+   "attempt": 1,
+   "gate_wait_s": 757,
+   "idle_window_s": 303,
+   "gate_rule": "no compute process and 1-min load < 3 held >= 300 s",
+   "before": {
+    "loadavg_1_5_15": [
+     0.36,
+     1.1,
+     1.89
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "after": {
+    "loadavg_1_5_15": [
+     7.9,
+     4.03,
+     2.91
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "disturbed": false
+  },
+  {
+   "step": "polish_g2_nocache",
+   "attempt": 1,
+   "gate_wait_s": 546,
+   "idle_window_s": 303,
+   "gate_rule": "no compute process and 1-min load < 3 held >= 300 s",
+   "before": {
+    "loadavg_1_5_15": [
+     1.0,
+     1.59,
+     2.14
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "after": {
+    "loadavg_1_5_15": [
+     9.4,
+     3.64,
+     2.8
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "disturbed": false
+  },
+  {
+   "step": "polish_g4_nocache",
+   "attempt": 1,
+   "gate_wait_s": 384,
+   "idle_window_s": 303,
+   "gate_rule": "no compute process and 1-min load < 3 held >= 300 s",
+   "before": {
+    "loadavg_1_5_15": [
+     0.64,
+     1.51,
+     2.09
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "after": {
+    "loadavg_1_5_15": [
+     7.13,
+     3.1,
+     2.6
+    ],
+    "compute_apps": 0,
+    "gpus_mem_used_util": [
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %",
+     "5 MiB, 0 %"
+    ]
+   },
+   "disturbed": false
+  }
+ ],
+ "run_checks": {
+  "chain_g1": {
+   "seconds": 358,
+   "gpu_samples": 171,
+   "samples_with_all_4_gpus": 171,
+   "max_gap_s": 3,
+   "movies_with_read_time": 192,
+   "max_movie_read_s": 0.0
+  },
+  "chain_g2": {
+   "seconds": 197,
+   "gpu_samples": 94,
+   "samples_with_all_4_gpus": 94,
+   "max_gap_s": 3,
+   "movies_with_read_time": 192,
+   "max_movie_read_s": 0.0
+  },
+  "chain_g4": {
+   "seconds": 149,
+   "gpu_samples": 71,
+   "samples_with_all_4_gpus": 71,
+   "max_gap_s": 3,
+   "movies_with_read_time": 192,
+   "max_movie_read_s": 0.0
+  },
+  "chain_g1r2": {
+   "seconds": 352,
+   "gpu_samples": 167,
+   "samples_with_all_4_gpus": 167,
+   "max_gap_s": 3,
+   "movies_with_read_time": 192,
+   "max_movie_read_s": 0.0
+  },
+  "chain_g4r2": {
+   "seconds": 145,
+   "gpu_samples": 69,
+   "samples_with_all_4_gpus": 69,
+   "max_gap_s": 3,
+   "movies_with_read_time": 192,
+   "max_movie_read_s": 0.0
+  },
+  "polish_g1_cache": {
+   "seconds": 65,
+   "gpu_samples": 43,
+   "samples_with_all_4_gpus": 43,
+   "max_gap_s": 2
+  },
+  "polish_g2_cache": {
+   "seconds": 48,
+   "gpu_samples": 25,
+   "samples_with_all_4_gpus": 25,
+   "max_gap_s": 3
+  },
+  "polish_g4_cache": {
+   "seconds": 44,
+   "gpu_samples": 24,
+   "samples_with_all_4_gpus": 24,
+   "max_gap_s": 2
+  },
+  "polish_g1_cache_r2": {
+   "seconds": 65,
+   "gpu_samples": 38,
+   "samples_with_all_4_gpus": 38,
+   "max_gap_s": 2
+  },
+  "polish_g1_nocache": {
+   "seconds": 61,
+   "gpu_samples": 34,
+   "samples_with_all_4_gpus": 34,
+   "max_gap_s": 2
+  },
+  "polish_g2_nocache": {
+   "seconds": 46,
+   "gpu_samples": 32,
+   "samples_with_all_4_gpus": 32,
+   "max_gap_s": 2
+  },
+  "polish_g4_nocache": {
+   "seconds": 42,
+   "gpu_samples": 20,
+   "samples_with_all_4_gpus": 20,
+   "max_gap_s": 3
+  }
+ },
+ "disturbed_attempts": []
+}

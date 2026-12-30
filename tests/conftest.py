@@ -16,6 +16,19 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
+# Chromium keeps its single-instance socket in a profile folder under TMPDIR, and a Unix socket path holds at most 107
+# characters: with a TMPDIR longer than about 60 characters the full Chromium (CELERIS_CHROMIUM) died at launch and every
+# browser test that starts it failed. A long TMPDIR is replaced here by a short folder of this user's in /tmp, for the
+# tests and every process they start (pytest-xdist workers inherit it; with no --basetemp, tmp_path follows it too).
+if os.name == "posix" and os.path.isdir("/tmp"):
+    import tempfile
+    if len(tempfile.gettempdir()) > 56:
+        _short = f"/tmp/celeris-tests-{os.getuid()}"
+        os.makedirs(_short, mode=0o700, exist_ok=True)
+        if os.stat(_short).st_uid == os.getuid():
+            os.environ["TMPDIR"] = _short
+            tempfile.tempdir = None
+
 # under pytest-xdist the workers inherit the environment of the process that started them, with the folders below made by
 # it or set by the machine: each worker makes its own, so tests running side by side do not share a project list, presets
 # or session keys (CELERIS_TEST_WORKER: once per worker, not again in the processes its tests start)
@@ -131,6 +144,78 @@ def _stop_dashboards():
     webapp = sys.modules.get("celeris.webapp")
     if webapp is not None:
         webapp.stop_background()
+    integrity = sys.modules.get("celeris.integrity")   # (a hasher a test started: it waited for the test's "running"
+    if integrity is not None:                          # jobs as long as the session lasted)
+        integrity.stop_started()
+
+
+@pytest.fixture(autouse=True)
+def _gpu_machines_in_tests(monkeypatch):
+    """gpu.cpu_install (a PyTorch without a GPU backend, or CELERIS_DEVICE=cpu) hides the machine's GPUs from the
+    dashboard. Tests describe GPU machines with stand-in tools while they run on a CPU PyTorch or CELERIS_DEVICE=cpu:
+    they are not CPU installations unless a test says so (tests/test_monitor.py's CPU-install test)."""
+    from celeris import gpu
+    real = getattr(gpu.cpu_install, "real", gpu.cpu_install)
+
+    def cpu_install():
+        return False
+    cpu_install.real = real                        # (the function itself: tests/test_monitor.py)
+    monkeypatch.setattr(gpu, "cpu_install", cpu_install)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_xpu_smi(monkeypatch):
+    """The monitor lists a machine's Intel GPUs from xpu-smi (xpusmi.py): tests of its GPU lists describe their own machine
+    (stand-in tools), not the one they run on; tests/test_gpupanel.py puts its stand-in on PATH and clears this."""
+    monkeypatch.setenv("CELERIS_NO_XPU_SMI", "1")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_exclusive_gpus(monkeypatch):
+    """A GPU's exclusive-process mode is read from nvidia-smi's compute mode (gpulock.gpu_table -> exclusive_mode). On a
+    machine whose own GPUs are in that mode (a cluster node) the queue, ledger and Live tests ran with one job per card
+    and failed there only. Tests describe their own machine: a compute mode reads as exclusive only from
+    tests/fake_gpu's nvidia-smi on PATH (tests/test_live_one_gpu.py); tables a test writes itself are read as they are."""
+    import shutil
+    from celeris import gpulock
+    real = gpulock.exclusive_mode
+    fake = os.path.normcase(os.path.abspath(os.path.join(os.path.dirname(__file__), "fake_gpu")))
+
+    def exclusive_mode(compute_mode):
+        w = shutil.which("nvidia-smi")
+        if not w or os.path.normcase(os.path.dirname(os.path.abspath(w))) != fake:
+            return False
+        return real(compute_mode)
+    monkeypatch.setattr(gpulock, "exclusive_mode", exclusive_mode)
+
+
+@pytest.fixture(autouse=True)
+def _no_figure_input_defect():
+    """An unexpected error while a MotionCtf run keeps or draws a micrograph's figure (pipeline_movie._fig_error) is a
+    log line and the figure is made from the movie - in a job; in a test it fails the test, which passes otherwise."""
+    pm = sys.modules.get("celeris.pipeline_movie")
+    n0 = len(pm._fig_defects) if pm is not None else 0
+    yield
+    pm = sys.modules.get("celeris.pipeline_movie")
+    new = pm._fig_defects[n0:] if pm is not None else []
+    if new:
+        del pm._fig_defects[n0:]
+        pytest.fail("unexpected error while keeping or drawing a figure:\n" + new[0])
+
+
+@pytest.fixture(autouse=True)
+def _movie_stages_forgotten():
+    """A run's stages of one movie (pipeline_movie._mem: movie id -> micrograph, apix, CTF; picks, regions, writes) are
+    per thread and emptied when the run ends (pipeline._run's finally). A test calling process_movie_motion outside a
+    run left movie 1's micrograph in the main thread's _mem, and a later test's inline Extract of its own movie 1 cut
+    from that one (tests/test_manualpick.py::test_manualpick_flow 'assert 227 == 293' after
+    test_closing_figures.py::test_what_is_kept_is_of_the_result_the_catalog_ends_with). Each test ends with them empty,
+    as a run leaves them."""
+    yield
+    pm = sys.modules.get("celeris.pipeline_movie")
+    if pm is not None:
+        for d in (pm._mem, pm._mem_picks, pm._pick_writes, pm._mem_regions, pm._mem_write):
+            d.clear()
 
 
 @pytest.fixture(autouse=True)
@@ -166,6 +251,60 @@ def _gpu_backend_put_back():
     gpu._HOST[:] = host
     if gpu._backend.cache_info().currsize and gpu._backend() != cached:
         gpu._backend.cache_clear()
+
+
+# CELERIS_DEVICE changed by a test file for the rest of the process (os.environ at import, a module fixture without
+# monkeypatch) makes the later GPU tests of that worker skip or run on the CPU, depending on when the backend is decided
+# (gpu._backend, cleared by tests such as test_doctor.py): test_structor_sym.py's import-time setdefault made
+# test_volume_memory's three GPU tests skip in a GPU run, or - backend decided as CUDA before its import, decided again
+# after test_doctor - fail on the CPU (peak 0 bytes; a park that did not raise) in a full GPU shard while they passed
+# alone. Such a change now fails that file: its collection, or its last test.
+def _device_env_put_back(was):
+    """CELERIS_DEVICE back to `was` if it changed (the backend then decided again): the value it had, or ""."""
+    now = os.environ.get("CELERIS_DEVICE")
+    if now == was:
+        return ""
+    if was is None:
+        os.environ.pop("CELERIS_DEVICE", None)
+    else:
+        os.environ["CELERIS_DEVICE"] = was
+    gpu = sys.modules.get("celeris.gpu")
+    if gpu is not None:
+        gpu._backend.cache_clear()
+    return "unset" if now is None else repr(now)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_make_collect_report(collector):
+    """A test file whose import changes CELERIS_DEVICE fails its collection (an import error of its own is kept, the
+    change said beside it; a skip of its own becomes that failure, its reason in the message)."""
+    before = os.environ.get("CELERIS_DEVICE")
+    outcome = yield
+    if not isinstance(collector, pytest.Module):
+        return
+    was = _device_env_put_back(before)
+    if not was:
+        return
+    msg = (f"{collector.nodeid}: importing it set CELERIS_DEVICE to {was} for the rest of the process; set it with "
+           "monkeypatch in a test or fixture instead")
+    rep = outcome.get_result()
+    if rep.failed:
+        rep.sections.append(("CELERIS_DEVICE", msg))
+        return
+    if rep.skipped and isinstance(rep.longrepr, tuple) and len(rep.longrepr) == 3:
+        msg += f" (the file also skipped itself: {rep.longrepr[2]})"
+    rep.outcome, rep.longrepr = "failed", msg
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _device_env_kept(request):
+    """A test file that leaves CELERIS_DEVICE changed after its tests and fixtures ended fails its last test."""
+    before = os.environ.get("CELERIS_DEVICE")
+    yield
+    was = _device_env_put_back(before)
+    if was:
+        pytest.fail(f"{request.node.nodeid} left CELERIS_DEVICE at {was} for the rest of the process; set it with "
+                    "monkeypatch (pytest.MonkeyPatch.context() in a module fixture)", pytrace=False)
 
 
 @pytest.fixture(autouse=True)

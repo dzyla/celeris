@@ -36,10 +36,11 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import pathmap
+from .jobrules import PICK2D_JOB_TYPES
 from .jobspec import params_of, settings_of
 from .project import Job, Project, logged
 
-PICK_TYPES = ("Pick", "DeepPick", "ManualPick", "ReviewPicks", "FilamentNet", "FilamentPick", "ImportPicks")   # jobs with a picks table
+PICK_TYPES = tuple(t for t in PICK2D_JOB_TYPES if t != "TemplateMatch")   # jobs with a picks table to review
 INHERIT = ("micrographs", "diameter_a", "dark", "curate", "filament_width_a", "filament_step_a")   # read downstream
 
 

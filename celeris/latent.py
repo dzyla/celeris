@@ -225,14 +225,20 @@ def volume_file(project, job, z) -> str:
     the 3D viewer's payload (/api/project/latent/volume) and for opening in ChimeraX."""
     job = project.job(job)
     z = [round(float(x), 4) for x in z]
-    h = hashlib.sha1(json.dumps([job.id, z]).encode()).hexdigest()[:12]
+    prov = provider_of(job)
+    # with the header origin of the job's own maps (a region's frame): else the file opened the region's offset away
+    # from the job's mean and series. The origin is part of the file's key: a file kept from before (written with
+    # origin 0) is not served again
+    org = prov.origin(project, job) if hasattr(prov, "origin") else None
+    key = [job.id, z] + ([[round(float(x), 3) for x in org]] if org is not None else [])
+    h = hashlib.sha1(json.dumps(key).encode()).hexdigest()[:12]
     d = os.path.join(project.root, "data", f"{job.id:03d}", "latent")
     path = os.path.join(d, f"z_{h}.mrc")
     if not os.path.exists(path):
         from .maputil import write_mrc
-        v, apix = provider_of(job).volume(project, job, z)
+        v, apix = prov.volume(project, job, z)
         os.makedirs(d, exist_ok=True)
-        write_mrc(path, v, apix)
+        write_mrc(path, v, apix, origin_a=org)
         old = sorted((f for f in os.listdir(d) if f.startswith("z_") and f.endswith(".mrc")),
                      key=lambda f: os.path.getmtime(os.path.join(d, f)))
         for f in old[:max(0, len(old) - 16)]:
@@ -264,18 +270,19 @@ def select(project, job, rows=None, uids=None, label: str = "", reconstruct: boo
     if not len(chosen):
         raise ValueError("no particles chosen")
     src = prov.particles_job(project, job)
+    from .jobs_class2d import copies_file
     sel = project.select(src, chosen, label=label or f"latent{len(chosen)}_of{job.id:03d}",
                          note=note or f"{len(chosen):,} of {len(allu):,} particles chosen on the latent coordinates of "
-                                      f"{job.name}", inputs=(job,), rejected=np.setdiff1d(allu, chosen))
+                                      f"{job.name}", inputs=(job,), rejected=np.setdiff1d(allu, chosen),
+                         before_finish=None if copies is None else (lambda j: copies_file(project, j, *copies)))
     project.update_params(sel, latent_of=job.id)
     out = dict(job=sel.name, particles=int(len(chosen)), of=int(len(allu)))
     if copies is not None:
         # a latent job over symmetry-expanded rows: a point is one copy of a particle. The Select holds each chosen
         # particle once and the copies chosen beside it (jobs.write_selected_copies, as a class choice on expanded
         # copies), so a job taking it with the expanded poses - the Reconstruct below - uses these copies only.
-        # Without it every copy of a chosen particle came back, the ones in the other states too
-        from .jobs import write_selected_copies
-        write_selected_copies(project, sel, copies[0], copies[1])
+        # Without it every copy of a chosen particle came back, the ones in the other states too. (Written by
+        # project.select before the Select is finished: copies_file)
         out["copies"] = int(len(copies[0]))
     if reconstruct:
         from .scheduler import queue_job
@@ -462,6 +469,11 @@ class _Linear:
         mean, basis, sd, _, apix = self._arrays(project, job)
         z = np.asarray(list(z)[:len(sd)] + [0.0] * max(0, len(sd) - len(z)), np.float64)
         return (mean + np.tensordot(z * sd, basis, 1)).astype(np.float32), apix
+
+    def origin(self, project, job):
+        """The header origin of the job's maps (x, y, z A; modes.map_origin of the mean), None when zero."""
+        from .modes import map_origin
+        return map_origin(self.modes_job(project, job).find("mean.mrc"))
 
     def basis(self, project, job, size: int = 160) -> bytes:
         return basis_payload(*self._arrays(project, job), size=size,

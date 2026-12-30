@@ -441,9 +441,30 @@ def test_class3d_job_half_reproducibility(sim):
     assert summ["classes_ended_empty"] == ended == rp["ended_empty"], (summ.get("classes_ended_empty"), rp)
     assert any(w.startswith(f"class {ended[0]} ended ") and "no second state found in these particles" in w
                for w in summ["warnings"]), summ["warnings"]
-    assert "ended empty or under" in rp["ended_empty_note"]
+    assert "ended empty or without a consistently assigned core" in rp["ended_empty_note"]
     assert rp["pairs"] == [] and rp["reproduced"] == 0, rp
     assert rp["classes_half1"] <= 1 and rp["classes_half2"] <= 1, rp
+
+
+def test_particles_without_expanded_poses_are_counted(sim):
+    """Expanded poses that cover part of the particles: the join takes the covered ones and says how many were left
+    out (the path that grows copies dropped them without a line)."""
+    from celeris import jobs
+    prj = sim["prj"]
+    if "se" not in sim:
+        pytest.skip("needs the SymExpand job")
+    se = prj.table(sim["se"], "particles").read()
+    u = np.unique(se["uid"])
+    keep = np.isin(se["uid"], u[: len(u) // 2])
+    part = prj.new_job("SymExpand", dict(sim["se"].params), [prj.job(i) for i in sim["se"].inputs], "half_of_them")
+    prj.table(part, "particles").write({k: np.asarray(v)[keep] for k, v in se.items() if k != "movie"},
+                                       np.asarray(se["movie"])[keep])
+    prj.set_status(part, "finished", dict(prj.summary_of(sim["se"])))
+    lines = []
+    src, poses, *_ = jobs._posed_particles(prj, sim["cons"], sim["ex"], prj.job(part.id), log=lines.append, expand=True)
+    n_all = len(prj.table(sim["ex"], "particles").read(["uid"])["uid"])
+    assert src.N == len(u) // 2 < n_all
+    assert any("have poses in" in str(x) and "are left out" in str(x) for x in lines), lines
 
 
 def test_refine3d_on_symexpand(sim):

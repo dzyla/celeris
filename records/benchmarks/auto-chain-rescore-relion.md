@@ -84,7 +84,7 @@ band means are in rescore_<set>.json.
 | 10444 | A | 3.36 | 0.726 | 102.6 | 7.663 | 2.28 | fail C | pass |
 | | B1 | 3.32 | 0.789 | 6.844 | 6.844 | 2.06 | fail C | pass |
 | | B2 | 3.32 | 0.755 | 101.8 | 7.602 | 2.29 | fail C | pass |
-| | B3 | 3.36 | 0.757 | 7.587 | 7.587 | 2.26 | fail C, U | pass (flag: R's map) |
+| | B3 | 3.36 | 0.757 | 7.587 | 7.587 | 2.26 | fail C | pass |
 | | R | 3.56 | 0.740 | 102.7 | 7.721 | 2.17 | fail C | pass |
 | | C | 3.36 | 0.726 | 102.6 | 7.650 | 2.28 | fail C | pass |
 
@@ -99,7 +99,7 @@ not traced. It decides nothing (7.54 A is 2.27 x, also a pass). The table of pas
 | A | 4 / 5 (10444: C) | 5 / 5 |
 | B1 | 4 / 5 (10444: C) | 5 / 5 |
 | B2 | 4 / 5 (10444: C) | 5 / 5 |
-| B3 | 2 / 5 (10028, 10345: U; 10444: C, U) | 5 / 5, 3 sets flagged |
+| B3 | 2 / 5 (10028, 10345: U; 10444: C) | 5 / 5, 2 sets flagged |
 | R | 2 / 5 (10028: U; 10345: U, Q; 10444: C) | 5 / 5, 2 sets flagged |
 | C | 4 / 5 (10444: C) | 5 / 5 |
 
@@ -165,7 +165,7 @@ binning of super-resolution movies, particle diameter d (relion_it's "longest di
 | *Extract again* | *added* | *the selected particles, re-centred, the same 1.5 d box scaled to 1.75 A/px (Nyquist 3.5 A; 3.5-3.7 A for the five sets: 2 x the scaled pixel)* |
 | *rescale* | *added* | *the initial model to that grid (relion_image_handler, as the RELION tutorial does)* |
 | Refine3D | proc (refine3d) | 7.5 deg start, local 1.8 deg, initial low-pass 40 A, offsets 5 / 1, no solvent-flattened FSC, absolute greyscale, mask 1.1 d, the stated symmetry, *3 MPI ranks (2 workers) on one GPU, 6 threads* |
-| *MaskCreate* | *added* | *GUI defaults (low-pass 15 A, extend 3 px, soft edge 6 px), threshold 0.02; ladder 0.01, 0.005, 0.04, 0.08 when the mask is outside 0.2-50 % of the box (flag)* |
+| *MaskCreate* | *added* | *low-pass 15 A, extend 3 px, soft edge 3 px (the commands in the data files), threshold 0.02; ladder 0.01, 0.005, 0.04, 0.08 when the mask is outside 0.2-50 % of the box (flag)* |
 | *PostProcess* | *added* | *automatic B-factor, that mask; the reported resolution = its FSC 0.143* |
 
 The Scheme refines the selected particles at the small 2D box (3.5-3.75 A/px, Nyquist ~7.5 A); the added re-extraction
@@ -271,3 +271,16 @@ for Q'); "wrong" = cc8 < 0.7.
   -> Refine3D -> Sieve -> Refine3D -> Sharpen (route B2), opt-in, with the 10444-style over-reported resolution left as
   the Refine3D `anisotropy` warning. Before adding it: a second seed of B2 and B3 on 10345, since the B2 / B3 choice
   rests on one set and one run; and a decision to accept the post-hoc rule, since only it lets 10444 pass.
+
+EMPIAR-10444, route B3 (checked against the per-set run record on the cluster, `runs/10444.json` and the driver's
+`autochain_verdicts.json`): the run holds no intervention, and route R's stages, counted against B3 by amendment (2),
+hold none either; B3's U is true there. The earlier "fail C, U" / "flag: R's map" on this set was wrong and is
+corrected in the tables above and in both verdict files: B3 failed C only, and two of its sets (10028, 10345) are flagged.
+
+## Repeat at 1cfcef747 (the 0.4.4 code)
+
+The amendment-1 rule applied the same way to the six routes' maps of the repeat at 1cfcef747, with the first run's RELION
+rows (data: records/data/auto-chain-rc-044/rescore_verdicts.json; table in auto-chain-rc.md, section "Repeat at
+1cfcef747"). Route C passes all five sets; A, B1, B2, B3 and R pass four each: their maps of EMPIAR-10345 are of another
+fold (map-model FSC 0.5 read from 20 A 13.6-19.7 A, correlation with the deposited map at 8 A 0.47-0.49). EMPIAR-10444,
+route A: 7.542 A, 2.35 times the reported 3.21 A; all six 10444 maps pass (correlation 0.79-0.94).

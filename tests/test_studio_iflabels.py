@@ -148,6 +148,60 @@ def test_interface_show_and_off():
     assert "not a model" in got["e"] and got["f"] is None
 
 
+# a stand-in for the named views of studiomovie.js (view name N / view delete N / view N): the scene's views, a view
+# gone back to recorded
+NAMED = """
+globalThis.CelerisStudioMovie = {};
+const named = (sp, calls) => C.extend('view named', {of: 'view', hidden: true,
+  claims: a => ['name', 'delete'].includes(String(a[0])) || Object.hasOwn(sp.views || {}, a[0]),
+  run: async (a, cx) => {
+    if (a[0] === 'name') return cx.change(s => { s.views = Object.assign({}, s.views, {[a[1]]: {distance: 1}}); return 'view saved'; });
+    if (a[0] === 'delete') return cx.change(s => { const v = Object.assign({}, s.views); delete v[a[1]]; s.views = v; return 'view deleted'; });
+    calls.push(['back', a[0]]); return 'view ' + a[0]; }});
+"""
+
+
+@needs_node
+def test_interface_off_puts_the_view_back():
+    """With the named views (studiomovie.js on the page): interface view keeps the view before it ('.fit': the export
+    framed the scene); interface focus after it adds what it changes (no clip planes, no focus fog before it) to the
+    view kept - back to it a moment, kept again under the new name -; interface off goes back: clip off, fog off focus,
+    the view, export fit true, then off. An interface off with no view kept moves nothing."""
+    got = node(NAMED + """
+      const sp = scene(), calls = [], c = ctxOf(sp, calls);
+      named(sp, calls);
+      const said = () => { const s = calls.filter(x => x[0] === 'say').map(x => x[1]); const b = calls.filter(x => x[0] === 'back').map(x => x[1]); calls.length = 0; return [s, b]; };
+      await C.run('interface view face', c); const a = said(), v1 = Object.keys(sp.views);
+      await C.run('interface focus', c); const b = said(), v2 = Object.keys(sp.views);
+      await C.run('interface off', c); const d = said();
+      const after = {views: sp.views, clip: sp.clip || null, fog: sp.focus_fog || null, f: sp.interface};
+      sp.interface = {object: 0, a: 'A', b: 'B'};
+      await C.run('interface off', c); const e = said();
+      return {a, b, d, e, v1, v2, after, f2: sp.interface};""")
+    cam = "view camera rotation 0,0,0,1 center 10,20,30 shift 0,0 distance 100"
+    assert got["a"][0] == ["view name before-interface.fit", cam, "export fit false"] and got["v1"] == ["before-interface.fit"]
+    assert got["b"][0][:4] == ["view before-interface.fit", "view name before-interface.fit.clip.fog", "view delete before-interface.fit", cam], got["b"]
+    assert got["b"][0][-1] == "export fit false" and got["b"][1] == ["before-interface.fit"] and got["v2"] == ["before-interface.fit.clip.fog"]
+    assert got["d"][0] == ["clip off", "fog off focus", "view before-interface.fit.clip.fog", "view delete before-interface.fit.clip.fog",
+                           "export fit true", "interface off"], got["d"]
+    assert got["d"][1] == ["before-interface.fit.clip.fog"]
+    assert got["after"] == {"views": {}, "clip": None, "fog": None, "f": None}
+    assert got["e"] == [[], []] and got["f2"] is None
+
+
+@needs_node
+def test_labels_of_atoms_outside_the_picture_left_out():
+    """A label whose atom is outside the picture is not drawn (before, the layout pushed it inside: the labels of a site
+    seen up close piled up along the picture's edge); one inside is laid out as before."""
+    got = node("""
+      const g = {save() {}, restore() {}, measureText: t => ({width: 6 * t.length}), fillText() {}, strokeText() {}, beginPath() {}, moveTo() {},
+        lineTo() {}, stroke() {}, fill() {}, arc() {}, setLineDash() {}, arcTo() {}, closePath() {}};
+      const lab = (key, ax, ay) => ({key, text: key, ax, ay});
+      const boxes = F.paint(g, {labels: [lab('in', 200, 150), lab('left', -40, 150), lab('below', 200, 420), lab('edge', 399, 1)]}, {W: 400, H: 300});
+      return boxes.map(b => [b.key, b.x >= 0 && b.y >= 0 && b.x + b.w <= 400 && b.y + b.h <= 300]);""")
+    assert got == [["in", True], ["edge", True]], got
+
+
 def test_viewspec_interface_labels_round_trip():
     src = {"objects": [{"model": "models/pair.pdb"}],
            "interface": {"object": 0, "a": "A", "b": "B", "context": "hide", "side_colors": ["#4D8FF0", "#f2b33d"],
@@ -292,7 +346,9 @@ def test_interface_labels_in_a_browser(tmp_path):
             pg.evaluate(f"async () => {st}.command('interface focus')")
             pg.wait_for_function(f"() => !{st}.busy", timeout=30000)
             lines = pg.evaluate("() => [...document.querySelectorAll('#cmdlog .tr')].map(e => e.textContent.replace(/^→ /, ''))")
-            assert [x.split(" ")[0] + " " + x.split(" ")[1] for x in lines] == ["view camera", "clip front", "fog focus", "export fit"], lines
+            # (the view before interface view kept, now with the clip and the fog focus adds: interface off goes back to it)
+            assert lines[:3] == ["view before-interface.fit", "view name before-interface.fit.clip.fog", "view delete before-interface.fit"], lines
+            assert [x.split(" ")[0] + " " + x.split(" ")[1] for x in lines[3:]] == ["view camera", "clip front", "fog focus", "export fit"], lines
             sp1 = pg.evaluate(f"() => {st}.spec()")
             assert sp1["clip"]["mode"] == "planes" and sp1["focus_fog"]["center"] and sp1["export"]["fit"] is False
             pg.click('[data-t="gfx"]')

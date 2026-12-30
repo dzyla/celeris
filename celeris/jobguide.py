@@ -80,7 +80,7 @@ WHEN: dict[str, dict] = {
         "data, a wrong Cs) and the motion correction is fine; or the sample tilt of lamellae (and a bound on their "
         "thickness) should be measured afterwards (`sample_tilt`).",
         "The motion correction itself is wrong (gain, frames, dose): run **Motion correction & CTF** again. A source "
-        "with phase shifts read from cryoSPARC or RELION cannot be refitted.",
+        "with phase shifts read from cryoSPARC or RELION can be refitted only with `phase_plate` fit.",
         "A finished (or running) Motion correction & CTF job; a purged one must be rebuilt first.",
         "Compare its CTF numbers with the source's (`ctf_fit_res_a`, `defocus_a`); later jobs take it as they take "
         "the source.",
@@ -112,10 +112,23 @@ WHEN: dict[str, dict] = {
         "Stars on the micrograph pages (☆ or S).",
         "Its gallery; as `micrographs` of a picking job it restricts picking to the starred micrographs.",
         "A snapshot: stars added later need *Update* on its page."),
+    "MicrographSubset": W(
+        "Micrographs should be chosen by combining sets (curated and starred, all but the starred), by a statistic "
+        "the user names, by the picks of a job on them, or at random (a quick test of settings on a few micrographs).",
+        "One Curate job's limits and review already choose them (give that job to the picker), or the micrographs "
+        "should follow a live gate that judges new micrographs as they come (a subset is a snapshot).",
+        "One or more micrograph sets of one Motion correction & CTF job (`sets`; the Motion correction & CTF job "
+        "itself stands for all of its micrographs); a picking, Extract or Select job as `picks` for the picks limits.",
+        "`set_micrographs` and `steps` (the count after each step); give the job to a picker as its `micrographs`, "
+        "and an Extract of those picks extracts only these micrographs.",
+        "The steps run in a fixed order: sets, statistics limits, picks, random draw. A micrograph without a "
+        "statistic's value or without a row in the picks job fails that limit. Micrographs made after the run are "
+        "not in the set."),
     "Denoise": W(
         "Micrographs or tomograms are hard to see by eye: for looking, picking by eye and segmentation; positions "
         "only for pickers (`tomogram` denoised in **Pick in tomograms**, `pick_on` denoised in **Pick particles "
-        "(automatic)** and **Learned picking**), the particles then cut from the raw images.",
+        "(automatic)**; the learned picker's `pick_on` denoised is API / MCP only), the particles then cut from the "
+        "raw images.",
         "As an input to particles or reconstructions: no particle, reconstruction or refinement reads denoised "
         "images, and none should.",
         "A Motion correction & CTF job (or a Curate / Starred job of it), or a Reconstruct tomograms job with half "
@@ -143,17 +156,26 @@ WHEN: dict[str, dict] = {
         # agent-guide (one of our K3 sets): first 2D kept 22 % of blob picks; four refinements of poor classes 6.6 A
         # picking on denoised micrographs: blob AP raw -> denoised .895/.887 .891/.947 .674/.675 .285/.292
         # .152/.184 (10028 10216 10345 10444 10671), kept recall 10028 .994 -> .955, 10345 .934 -> .817
+        # learned_confirm (records/benchmarks/picking-crowded-threshold.md, follow-up): recall after 2D at precision .7
+        # pk_d1 .739 -> .763, pk_d2 .412 -> .465, pk_h4 .294 -> .308; pk_d3 .147 -> .108, pk_h3c oracle .528 -> .490
         "Poor 2D classes almost always mean poor picks: fix picking before 3D. Picks on carbon or ice edges: "
         "`region_filter` / `region_min`, or **Review picks**. The automatic threshold is strict on crowded "
-        "micrographs. `pick_on` denoised (after a finished **Denoise micrographs / tomograms** job) is an opt-in: "
+        "micrographs: `learned_confirm` (preset **Crowded micrographs (learned confirmation)**) also keeps the "
+        "candidates below it that the general learned picker picks too; it is an opt-in, worse on sparse, "
+        "low-contrast micrographs. `pick_on` denoised (after a finished **Denoise micrographs / tomograms** job) is an opt-in: "
         "fewer false picks where it gains, but lower recall on two of five test sets; it is not the default."),
     "ManualPick": W(
-        "A blob pick fails (odd shapes, crowded or dirty ice), or template picking should start without a 2D "
-        "classification.",
+        "A blob pick fails (odd shapes, crowded or dirty ice), template picking should start without a 2D "
+        "classification, or the user wants to pick every particle by hand. One job is both pickers: `picks_from` "
+        "manual returns exactly the hand picks, `picks_from` both adds the picks of the picker trained on them.",
         "A blob pick gives recognisable 2D classes: train **Learned picking** on them instead of clicking.",
-        "A Motion correction & CTF job; the user clicks 30-50 particles of different views.",
-        "The suggested picks the user checks, then the picks on every micrograph; then **Extract particles**.",
-        "The picks are the user's: an agent does not click them for the user."),
+        "A Motion correction & CTF job; the user clicks particles on its page (30-50 of different views to train).",
+        "Either the hand picks alone, or the suggested picks the user checks and then the picks on every "
+        "micrograph; then **Extract particles**.",
+        "The picks are the user's: an agent does not click them for the user. With `repick_mine` on (the default) "
+        "the trained picker also adds particles on the micrographs the user picked; the user's picks there are "
+        "never moved or dropped, removed suggestions stay out, and what is added must score like the user's own "
+        "picks on that micrograph (at most twice their number otherwise)."),
     "DeepPick": W(
         "Good particles exist on some micrographs (a Select of good 2D classes, a refinement, hand picks): a "
         "network trained on them in a few minutes picks the rest.",
@@ -165,10 +187,13 @@ WHEN: dict[str, dict] = {
         "first round.",
         # docs/picking-benchmark.md: held-out good-class recall beta-gal .89 vs Topaz trained on the same .73
         # picking on denoised micrographs: general model AP raw -> denoised lower on 4 of 5 sets (10345 .583 ->
-        # .272); retrained on denoised from the same Select better on 1, worse on 2
+        # .272); retrained on denoised from the same Select better on 1, worse on 2. The 0.4.4 general model
+        # (records/data/denoise-pick-044b.json, docs/wiki/deeppick.md "On denoised micrographs"): lower on 4 of 5,
+        # 10345 .605 -> .041, 10216 level; the job warns (deeppick.GENERAL_DENOISED_WARNING)
         "The selection it trains on is the user's choice of classes. A network trained once picks other micrographs "
-        "untrained (`network`). Keep `pick_on` raw: the general model picked worse on denoised micrographs on four of "
-        "five test sets."),
+        "untrained (`network`). Keep `pick_on` raw: the general model (no `positives`) picked far worse on denoised "
+        "micrographs on four of five test sets, and the job warns when it runs it on them; pick raw, or give "
+        "`positives` so that a network is trained on the images it picks."),
     "ReviewPicks": W(
         "The picker kept carbon edges, ice or aggregates, and the user wants to go through the micrographs.",
         "The problem is the whole threshold (move it on the Pick page) or whole micrographs by a CTF / ice limit "
@@ -176,6 +201,16 @@ WHEN: dict[str, dict] = {
         "A picking job (blob / template, learned or manual).",
         "Its picks table; then **Extract particles** from this job.",
         "It waits for the user to confirm: an agent does not confirm a review for the user."),
+    "MergePicks": W(
+        "Two pickers each find particles the other misses (a blob pick and a learned network, two template sets), and "
+        "the particles of both are wanted as one set before extraction.",
+        "One picker finds the particles (one job is simpler to judge); filament picks or template-matching picks "
+        "(not accepted).",
+        "Two or more picking jobs on the micrographs of one **Motion correction & CTF** job, each with its threshold set.",
+        "Its picks table (columns `source`, `n_sources`); then **Extract particles** from this job.",
+        "Scores of different pickers are on different scales: the default `rule` rank compares each pick's percentile "
+        "within its own job on that micrograph. `min_sources` 2 keeps only particles every picker found (fewer false "
+        "picks, fewer particles). A micrograph not yet picked by every input is left out."),
     "FilamentPick": W(
         "Filaments to pick by hand: a few to train **Learned filament picking**, or a data set with few filaments.",
         "Automatic tracing already follows the filaments (a Pick job with `filament_width_a`).",
@@ -200,8 +235,13 @@ WHEN: dict[str, dict] = {
         "Picks with z-scores, depth and poses on its page; **Reconstruct from poses** checks the poses; **Extract "
         "particles** next.",
         # TemplateMatch: omitted 20 A sphere back at 0.73 of the full map's density
+        # near_misses: apoferritin (O, 144 A, 4 micrographs) 0.73 -> 0.80 of the exhaustive detections, 4.2 -> 7.9 s per
+        # micrograph; case K1 (D2, search at 3.5 A, 30 micrographs, TITAN RTX) 7.9 -> 197 s for recall 0.9813 -> 0.9817
         "Template bias: leave a region out of the template (`omit_sphere`) and see whether its density comes back. "
-        "The template's hand must match the micrographs'."),
+        "The template's hand must match the micrographs'. Small or featureless particles missed by the default: "
+        "`near_misses` finds more (apoferritin 0.73 -> 0.80 of the exhaustive search's detections), but where the stage "
+        "scores are lowered for a symmetric particle searched at fine resolution it can multiply the search time "
+        "25-fold for almost nothing."),
     "ImportPicks": W(
         "Particles were picked or selected in another program and should be re-extracted from this project's "
         "micrographs.",
@@ -219,9 +259,11 @@ WHEN: dict[str, dict] = {
         "A picking job; for re-extraction `recenter` (an alignment of these picks) and `select`.",
         "`particles`, `apix`, `box`, `box_a`, `recenter_shift_median_a`; the box warning; then 2D classification "
         "(binned) or refinement (fine).",
-        # box size: beta-gal 212 -> 283 A box 3.03 -> 2.99 A; INX-6 296 -> 394 A neutral to worse
-        "A box under 1.5 x the particle warns: at ~3 Å a larger box helped beta-gal (EMPIAR-10204, 212 -> 283 Å box: "
-        "3.03 -> 2.99 Å) but on the crowded micrographs of INX-6 (EMPIAR-10291) it was neutral to worse."),
+        # box size: beta-gal EMPIAR-10204, 5,131 particles at 0.885 A/px, Refine3D at the defaults from one start:
+        # 212 / 283 / 340 A box 3.03 / 2.95 / 2.96 A (records/benchmarks/untraced-044.md); INX-6 296 -> 394 A neutral
+        # to worse
+        "A box under 1.5 x the particle warns: at ~3 Å a larger box helped beta-gal (EMPIAR-10204: 3.03 Å in a 212 Å "
+        "box, 2.95 Å in a 283 Å box) but on the crowded micrographs of INX-6 (EMPIAR-10291) it was neutral to worse."),
     "ImportParticles": W(
         "Particles made in RELION or cryoSPARC (or a plain stack) should continue here.",
         "The movies are here and the particles can be re-extracted from them: **Import particle locations** then "
@@ -254,7 +296,9 @@ WHEN: dict[str, dict] = {
         "One or more particle jobs with the same box and pixel size.",
         "Counts per rule and per subset on its page; the subsets are particle inputs (job:k).",
         # ParticleSets: near_duplicates warning when joined inputs overlap
-        "Joining overlapping picks warns (`near_duplicates`): duplicates in different half sets inflate the FSC."),
+        "`remove_duplicates` (on by default) removes particles picked twice, also across the joined inputs "
+        "(`duplicates_removed`); with it off, overlapping picks are warned about (`near_duplicates`): duplicates in "
+        "different half sets inflate the FSC."),
     # ---------------------------------------------------------------------------------------------------------- 2D
     "Class2D": W(
         "After extraction, to see the views and separate good particles from junk; repeated on the kept particles "
@@ -263,18 +307,21 @@ WHEN: dict[str, dict] = {
         "Another round with other settings does not rescue poor picks: pick again.",
         "An extraction (binned, preset **64 px for 2D cleanup**), a selection, or subtomogram particles.",
         "The class table (particles, res_a per class, each class's predicted quality 0-1 with its reason), "
-        "`inverted`, `mask_a` and the gallery, which can be sorted by that quality; then a **Select classes** with "
+        "`inverted`, `mask_a` and the gallery, which can be sorted by that quality or by the measured class facts "
+        "(signal, neighbouring picks, straight edge); then a **Select classes** with "
         "the user's choice.",
         # guide-spa "2D classification until clean": 57 s for 8,731 beta-gal particles
         # predicted quality (median 2 edits from the sorted gallery's
         # best cut vs 4 from the automatic Select, 66 runs we labelled)
         "The choice of classes is the user's: show the gallery and a proposed list labelled as yours. The predicted "
         "quality ranks classes, it does not choose them: a real view the user does not want scores high. On "
-        "negative stain the automatic Select does not work."),
+        "negative stain the automatic Select does not work. Particles picked along a membrane already share their "
+        "angle and their centre: `align` rotation (no shifts) or shift_membrane (angle fixed to the membrane normal) "
+        "keeps the classes on that geometry; the choice is the user's."),
     "Select": W(
         "Keep the particles of the classes the user chose in a 2D or 3D classification.",
         "No one has chosen the classes: mode auto only proposes (it is not trusted to pick good classes), and it "
-        "does not work on negative stain.",
+        "does not work on negative stain. `auto_rule` evidence lists the terms behind each class's proposal.",
         "A 2D or 3D classification (it may still be queued; the Select waits).",
         "Kept and rejected counts, `particle_size_a` (a warning when the particles are larger than the 2D mask); "
         "the rejected set is written too, for a rescue classification.",
@@ -304,7 +351,8 @@ WHEN: dict[str, dict] = {
         "A reliable map of this particle exists (start the refinement from it, low-passed), or the 2D classes "
         "still show junk (clean or pick again first).",
         "A Select (or a Class2D with its classes) or any particles. " + SYM_USER,
-        "`class_table` (share, resolution, `cfar` per model), `best_resolution_a`, the map views and warnings; then "
+        "`resolution_a` (with several models: `class_table` - share, resolution, `cfar` per model - and "
+        "`best_resolution_a`), the map views and warnings; then "
         "**3D refinement** with this job as poses.",
         # guide-spa "Ab initio 3D": particle start correct in 9 of 14 panel runs + 17 of 17; Several models 70 vs 54 %
         "The hand is arbitrary (checked later by **Fit model into map**). A resolution at Nyquist of the binned "
@@ -313,10 +361,14 @@ WHEN: dict[str, dict] = {
         "Amyloid filaments (rise ~4.75 Å, twist ~-1°): neither C1 ab initio nor a lattice start can work.",
         "Other filaments with a clear helical lattice (the C1 route, then **Helical symmetry**), or a mixture "
         "of polymorphs in one selection.",
-        "A 2D classification of long-box segments and a Select of one kind of filament; `rise_a`, `crossover_a` (or "
-        "the search range) and `hand`.",
-        "Each class beside the model's crossover image and the score; then helical **3D refinement** from it.",
-        EXPERIMENTAL + " Polymorphs side by side blur the cross-section."),
+        "A 2D classification of long-box segments (the workflows Amyloid movies to 2D classes and Amyloid 2D "
+        "classes to a helical map run the chain); `hand` and `protofilaments` (stated); `rise_a`, `crossover_a` (or "
+        "the search range) and the `particles` of the refinement with `then_refine`.",
+        "Each class beside the model's crossover image and the score; then helical **3D refinement** from it "
+        "(queued by `then_refine`).",
+        EXPERIMENTAL + " Polymorphs side by side blur the cross-section. A box shorter than about 1.5 crossovers or "
+        "a filament width stated too large (too few segments) leave the score flat: the job then says that the "
+        "classes do not show the filament turning, with both scores, and still queues the refinement."),
     "Refine3D": W(
         "Particles with a start (ab initio, an earlier refinement, a reference map) should be refined to the "
         "gold-standard map.",
@@ -332,32 +384,54 @@ WHEN: dict[str, dict] = {
         "corrected FSC averages 4 phase-randomisation draws; with one, the crossing moved 0.05-0.09 Å with the seed). "
         "Fix `pad` when comparing runs (pad 0 falls to 1 on a busy GPU). "
         "Low cFAR is preferred orientation: more particles of the same views do not fix it. "
-        "`ref_denmod` modifies each half from its own data (the earlier estimator that combined a half with the other "
-        "half's map is retired); an older job says so in its summary when it is run again."),
+        "`ref_denmod` modifies each half from its own data; the other half enters only through per-shell FSC curves. "
+        # record refine3d-micelle-mask-route (EMPIAR-10309, band-1 map-model 5.14-4.11 A vs 6GDG): defaults 0.237 /
+        # 0.251 / 0.276; membrane off + a fixed mask from the first map (15 A, 0.34 x max, 3 A + 8 A) 0.325 / 0.309;
+        # RELION 5 with a mask 0.326 / 0.325 / 0.315; the same mask with membrane auto 0.224. HCN1 with such a mask:
+        # auto 0.696, off 0.662 - so not a default
+        "A small protein in a micelle or nanodisc can lose map quality to the micelle weighting that `membrane` auto "
+        "turns on: refine once, make a mask of that map with **Create mask** (15 Å low-pass, threshold about 0.34 times the "
+        "low-passed map's maximum, 3 Å extension, 8 Å soft edge), refine again from the same start with `membrane` "
+        "off and that `mask`, and compare the two maps against an independent reference; on other membrane proteins "
+        "the weighting helps."),
     "HeteroRefine": W(
-        "Junk or several conformations should be separated with refined poses: preset **Clean with decoys (junk "
-        "removal)** or **Separate conformations**.",
-        "Poses are good and only the density varies (**3D classification** sorts at fixed poses), or the "
-        "particles are one state (more classes split noise).",
-        "Particles, their poses from a 3D job, and one reference per class (decoys added by the preset); the same map "
-        "K times starts the classes from a 3D classification at the poses (`start` auto). Particles without 3D poses "
-        "(a 2D selection; poses none) run too: every particle searches all orientations and shifts against every "
-        "reference first (`global_search` on), so the references must differ (e.g. ab initio classes, or a map with "
-        "decoys). " + SYM_USER,
+        # record hetero-folds: 50,000 simulated particles, true starting maps at 30 A, no poses - 50S / TRPV1
+        # 50/50, 80/20, 95/5 ARI 0.988 / 0.990 / 0.969; 50S / spike / TRPV1 60/30/10 0.975 (worst class F1 0.943);
+        # the same 60/30/10 set started at consensus poses 0.679 (amendment 1). Decoy presets (jobpresets record, no
+        # poses, one run each, 218 px): HCN1 map's class 21.8k of 39.4k at 6.28 A; then refined, map-model 4.5 - 3.6 A
+        # rigid 0.359 / membrane 0.687 (CB1 0.569 / 0.621)
+        "Particles hold different structures - different folds or complexes, or contaminants - and K different "
+        "starting maps exist (an **InitialModel** with K classes, or maps of the user's own); junk with one map: preset "
+        "**Clean with decoys (junk removal)**.",
+        # same record: two states of one fold at 90/10 0.973 / 0.952 / 0.821 / 0.578, 97/3 0.921 / 0.066, 95/5 0.319
+        # (Class3D's case)
+        # (simulated minority states read ARI 0.07 - 0.97 here)
+        "The structures share one fold and differ in a domain or a state (**3D classification** sorts those at the "
+        "consensus poses), or the particles are one state "
+        "(more classes split noise).",
+        "Particles (an extraction, a selection of 2D classes or a 3D job's particles) and K different maps, one per "
+        "class (decoys added by the preset); one map given K times is refused - make an **InitialModel** with K "
+        "classes first. Input poses are not used (helical classes excepted): every particle searches all "
+        "orientations and shifts against every map (`global_search`), then each class's poses are refined. " + SYM_USER,
         "The class table (particles, share, resolution, the *Half sets* column per class); then a Select of the "
         "user's classes and **3D refinement**.",
-        # guide-spa "3D classification": decoys 76 % vs 51 % in one class
-        # focused mode: its half check is unmeasured with relax_sym (the registration uses every shell)
-        "Each class has its own half-set label; the job's label is its weakest class's. Which class is good is the "
-        "user's choice. A `focus_mask` (focused multi-model refinement) is experimental: it can split even one state, "
-        "and its `split_reproduced` is a diagnostic, not a validation - with `relax_sym` it is not measured "
-        "(symmetry registered between halves)."),
+        # record hetero-folds: InitialModel K maps on the same sets - 95/5 50S / TRPV1, all 3 seeds: two 50S maps
+        # (aligned FSC 0.99 with 50S 20 - 8 A, 0.97 with each other); HeteroRefine from them ARI 0.93 / 0.00 / 0.94
+        "An InitialModel can return two maps of one structure: the classes may then split that structure and lose "
+        "the other - both jobs warn when two starting maps look alike; then run InitialModel with one more class "
+        "and give the K most different maps. Each class has its own half-set label; the job's label is its "
+        "weakest class's. Which class is good is the user's choice. A region within one fold is classified by "
+        "**3D classification** with a focus mask, not here."),
     "Class3D": W(
         "A consensus map is blurred by states: sort particles at fixed poses (preset **See the diversity (K 5, "
         "8 Å)**), or focus on one region with a mask.",
-        "The halves do not reproduce the classes (`reproducibility` near 0): the split may be noise, though a weak "
-        "real state can also read low (a simulated 10 % state read r 0.24 in record heterogeneity). A smaller class "
-        "is not a better class by itself.",
+        # a simulated 10 % state read r 0.24 (record heterogeneity); consensus poses of different folds: median error
+        # 123 - 131 deg on simulated mixtures (record hetero-folds)
+        "The halves do not reproduce the classes (`reproducibility` like the null): the split may be noise; a weak "
+        "real state reads weak (above the job's random splits) rather than reproduced. A smaller class "
+        "is not a better class by itself. Particles of different folds or complexes: their consensus poses misplace "
+        "the smaller structures - "
+        "**Multi-model refinement** from K maps sorts those.",
         "Particles with consensus poses from a refinement; a Create mask job for focused work.",
         "`reproducibility` (from `check_halves`), the class table and maps; then a Select and a refinement of the "
         "chosen class from another reference or without poses before reporting its resolution.",
@@ -372,15 +446,14 @@ WHEN: dict[str, dict] = {
         "The whole particle is rigid and well resolved: a global refinement does it. It needs a mask of the region.",
         "Particles with poses from a refinement and a focus `mask` (Create mask), `fulcrum` at the region's centre.",
         "The region's resolution in its mask and the map; combine regions with **Map tools** (composite).",
-        # guide-spa "Local and focused refinement": High resolution HCN1 0.413 -> 0.476, CB1 0.434 -> 0.482
-        "Preset **High resolution** raised the region's map-model FSC on HCN1 (EMPIAR-10081), CB1 (EMPIAR-10288) and "
-        "beta-gal (EMPIAR-10204) at ~1.4x the time. "
-        "Compare regions in the same mask."),
+        "Preset **High resolution** adds pose marginalisation, a contrast scale per particle and density-modified "
+        "references in the focus mask. Compare regions in the same mask."),
     "Reconstruct": W(
         "Poses exist and must not change: checking template-matching or imported poses, a class at the consensus "
         "poses, another symmetry / box / resolution limit.",
         "The poses should improve (**3D refinement**).",
-        "Particles with 3D poses (a refinement, a class, ab initio, TemplateMatch extractions, imported poses).",
+        "Particles with 3D poses (a refinement, a class, ab initio, TemplateMatch extractions, imported poses), or a "
+        "selection of 2D classes of such particles: the poses upstream are matched to the selected particles.",
         "`resolution_a`, the FSC set and `validation`; `compare` gives an FSC against another map on this grid.",
         "Changing `sym` here imposes the user's group on existing poses; it does not test whether that group is "
         "right."),
@@ -433,8 +506,9 @@ WHEN: dict[str, dict] = {
     # -------------------------------------------------------------------------------------- particle corrections
     "CtfRefine": W(
         # MAVS EMPIAR-10031: a CtfRefine of a 4.38 A refinement, then 4.14 A (the 4 A suggestion rule dropped)
-        "After a refinement at any resolution: per-particle defocus and the optics (beam tilt, magnification). The "
-        "optics are applied only when a held-out test supports them; each particle's defocus is pulled toward its "
+        "After a refinement at any resolution: per-particle defocus, the optics (beam tilt, magnification) and a "
+        "B-factor and scale per micrograph. The optics and the per-micrograph terms are applied only when a held-out "
+        "test supports them; each particle's defocus is pulled toward its "
         "micrograph's fitted plane as far as it is poorly measured, and the plane is applied as fitted. The "
         "high-resolution route: the **Fit every measured term** preset, then **3D refinement** with **High "
         "resolution**.",
@@ -444,11 +518,13 @@ WHEN: dict[str, dict] = {
         # ctflandscape.verdict: r < 0.05 "noise", 0.05-0.2 "weakly measured";
         # synthetic sets without per-particle spread |r| < 0.08, a real 120 A spread r > 0.3
         "`delta_abs_median_a`, `optics_fit_gain_pct`, `optics_corrected`, the *Defocus landscapes* split-band r (the "
-        "verdict calls r < 0.05 noise; simulated sets without per-particle defocus read |r| up to 0.08, so below ~0.1 "
+        "verdict calls r < 0.05 noise; simulated sets without per-particle defocus read |r| below 0.1, so below ~0.1 "
         "only the micrograph planes count); then **3D refinement** on its particles.",
-        # guide-spa: beta-gal 3.00 -> 2.93 A; INX-6 with a good patch CTF 3.61 -> 3.65 A (no gain)
-        "It does not always help: INX-6 (EMPIAR-10291) with a good patch CTF went 3.61 -> 3.65 Å. Keep it only when the next "
-        "refinement improves in the same mask."),
+        # beta-gal EMPIAR-10204, 5,131 particles in a 340 A box: Refine3D 2.952 A, after CtfRefine 2.848 A
+        # (records/benchmarks/untraced-044.md); INX-6 with a good patch CTF 3.61 -> 3.65 A (no gain; guide-spa, no
+        # record)
+        "It does not always help: a data set whose patch CTF is already good may gain little from the first round. "
+        "Keep it only when the next refinement improves in the same mask."),
     "Polish": W(
         # guide-spa (Particle polishing): EMPIAR-10204 3.0 A +0.027 map-model FSC on shells the fit did not use;
         # records/benchmarks/polish-coarse-maps.md: no gain at 6.8 - 8.9 A, 4 - 4.5 A gains scored in the fitted band
@@ -458,9 +534,11 @@ WHEN: dict[str, dict] = {
         "4 - 4.5 Å are not established (scored in the band the tracks were fitted on: records/benchmarks/polish-coarse-maps.md). "
         "Polish does not refuse such maps by default (`min_resolution_a` 0); compare the next refinement in the same "
         "mask. Also micrographs imported without movies.",
-        "A finished high-resolution refinement of whole particles whose movies were processed here.",
+        "A finished refinement of whole particles whose movies were processed here (best at 4.5 Å or finer; a coarser "
+        "one gets a warning).",
         "`track_rms_a_median`, `snr_gain_by_res_a`; then **3D refinement** on the polished particles.",
-        # guide-spa: beta-gal 2.93 -> 2.88 A at a 340 A box
+        # beta-gal EMPIAR-10204 at a 340 A box: after CtfRefine 2.848 A, after Polish 2.829 A (interpolated crossings;
+        # records/benchmarks/untraced-044.md)
         "Compare by the interpolated FSC or a mean FSC band, not the shell-quantised number."),
     "RefineChain": W(
         "Last, in place of queueing CTF refinement, polishing and refinement by hand, with movies behind the "
@@ -468,8 +546,8 @@ WHEN: dict[str, dict] = {
         "No movies (polishing is refused), or no atomic model to judge rounds by and more than one round planned.",
         "A finished high-resolution refinement.",
         "The rounds and their mean FSC in the starting mask; each stage is an ordinary job.",
-        # guide-spa RefineChain: round 1 best on the model on beta-gal and T20S
-        "Round 1 did the work on beta-gal (EMPIAR-10204) and T20S (EMPIAR-10025); later rounds lost on the model while the half-map mean rose."),
+        "The half-map FSC can rise from round to round while the map moves away from an atomic model: judge the "
+        "rounds by the map-model FSC."),
     "AttributeGains": W(
         "After CTF refinement, polishing and refinement: which step improved the map, and whether one only added "
         "noise.",
@@ -481,8 +559,7 @@ WHEN: dict[str, dict] = {
     "Modes3D": W(
         "After a consensus refinement, to see continuous flexibility at fixed poses.",
         "The poses are poor or the particles still hold junk (the modes then describe that), discrete states are "
-        "expected and **3D classification** answers the question, or the particles are subtomogram tilt stacks (not "
-        "available in this version).",
+        "expected and **3D classification** answers the question.",
         "Particles and a consensus refinement (optionally a mask).",
         "Each mode's half-set |cc| (below 0.5: noise) and the volume explorer; then **Variability maps & clusters**.",
         "Only reproducible modes mean anything; a mode can follow defocus or views (the artefact check on the page)."),
@@ -499,15 +576,21 @@ WHEN: dict[str, dict] = {
         "A Modes3D job; optionally an atomic model and a 3D classification.",
         "State populations with errors, barriers, the route (states joined by their distances in the latent space, or "
         "`route_order`) with G read along it; the direction only from `anchor_state` / `anchor_chain`.",
-        "Free energies assume the particles were in equilibrium before plunging; the job does not test it."),
+        EXPERIMENTAL + " Populations, free energies and barriers are not yet calibrated (on two or three coordinates the "
+        "noise is deconvolved axis by axis; no false-state rate or error-bar coverage is measured): read them as leads "
+        "and check states with Class3D at fixed poses. Free energies assume the particles were in equilibrium before "
+        "plunging; the job does not test it."),
     "ModelMorph": W(
         "An atomic model should be read along a reproducible motion (a path, series or bins).",
         "The motion does not reproduce, or no model fits the consensus map.",
         "A Variability maps & clusters job (or Modes3D) and a model placed in the consensus map (**Fit model into "
         "map** / **Refine model in map**).",
         "Per-frame CC_mask, displacement per residue, rigid bodies and hinges; morph.cxc for ChimeraX.",
+        # 40,000 simulated particles of a 6CVM chain A hinge (domain 5 turned 0-15 deg), Modes3D at 8 A: the series
+        # along mode 1 spanned 6.2 of 12.3 deg, the path through five bins of the true angle 7.1 of 12 deg
+        # (records/data/modelmorph-path-044.json)
         "A series along a mode can underestimate the span of a motion (its frames cross-fade between the states; "
-        "5.9 of 12.3 degrees on a simulated hinge; a path through bins read 7.7 of 12 degrees, version 0.4.2)."),
+        "6.2 of 12.3 degrees on a simulated hinge; a path through bins read 7.1 of 12 degrees)."),
     "MultiBody": W(
         "Experimental: a consensus map with one sharp and one blurred domain that moves as a rigid body.",
         "The motion is not rigid-body, or one focused **Local refinement** of the blurred part answers the question.",
@@ -561,14 +644,16 @@ WHEN: dict[str, dict] = {
         "The merged candidate list on its page (layer lines, scan, map families): the user chooses one before "
         "*Use in refinement*; a helical refinement takes it through its helix input.",
         EXPERIMENTAL + " Candidates are proposals; projections do not show the hand, and the sign of a map's twist "
-        "follows the map's hand. Covers HelicalIndex, HelicalScan and HelicalSearch (hidden; their jobs still "
+        "follows the map's hand. The point group about the axis is the user's (`point_group`, C1 unless stated): "
+        "it is not searched. Covers HelicalIndex, HelicalScan and HelicalSearch (hidden; their jobs still "
         "load)."),
     "HelicalIndex": W(
         "Only when the user asks for candidate helical symmetries from layer lines of filament segments or a map.",
         "The user already stated the helical symmetry, or the particles are not filaments.",
         "Filament segments (a 2D classification, a Select or the extraction) and / or a map of the filament.",
         "The candidate list on its page: the user chooses one; a helical refinement takes it.",
-        EXPERIMENTAL + " Candidates are proposals; a power spectrum does not show the hand. Hidden from the New job "
+        EXPERIMENTAL + " Candidates are proposals; a power spectrum does not show the hand. The point group about the "
+        "axis is the user's (`point_group`, C1 unless stated): it is not searched. Hidden from the New job "
         "list: merged into **Helical symmetry** (its existing jobs load and feed the helix input)."),
     "HelicalScan": W(
         "Only when the user asks to scan helical symmetries against the filament's 2D class averages over a range "
@@ -576,7 +661,8 @@ WHEN: dict[str, dict] = {
         "The user already stated the symmetry, or there are few side-view classes.",
         "A 2D classification of filament segments (or a Select) with several side-view classes.",
         "The ranked candidates with errors and ambiguities; the user chooses.",
-        EXPERIMENTAL + " Lattices of one pitch, the hand and multiples of a screw are listed, not decided. Hidden from "
+        EXPERIMENTAL + " Lattices of one pitch, the hand and multiples of a screw are listed, not decided. The point "
+        "group about the axis is the user's (`point_group`, C1 unless stated): it is not searched. Hidden from "
         "the New job list: merged into **Helical symmetry** (its existing jobs load and feed the helix input)."),
     "HelicalSearch": W(
         "Only when the user asks for the helical symmetry of a C1 filament map (or to check a deposited map's).",
@@ -585,7 +671,8 @@ WHEN: dict[str, dict] = {
         "A map of the filament (C1 refinement, ab initio, a class, an EMDB map).",
         "The candidate families, score landscape and symmetrised maps; the user chooses before "
         "*Use in refinement*.",
-        EXPERIMENTAL + " The sign of the twist follows the C1 map's hand. Hidden from the New job list: merged into "
+        EXPERIMENTAL + " The sign of the twist follows the C1 map's hand. The point group about the axis is the "
+        "user's (`point_group`, C1 unless stated): it is not searched. Hidden from the New job list: merged into "
         "**Helical symmetry** (its existing jobs load and feed the helix input)."),
     # local_scale / amplify / attenuate (held-out sets of the
     # localreg C6 test): amplified maps against global / local sharpening - the single-contour score of weak atoms
@@ -629,10 +716,11 @@ WHEN: dict[str, dict] = {
         "The model is already in the map's frame (go to **Refine model in map** or **Map vs model validation**).",
         "A map and a model (PDB id or file).",
         "`cc`, `cc_other_hand`, `hand_flipped`, `confidence`, the placements table; then **Refine model in map**.",
-        # records/benchmarks/model-benchmark.md: whole model right in 35 of 38 runs, hand 38 of 38; probe
-        # copies 75 of 98; 4 probe jobs placed a chain wrongly with no warning
+        # records/data/model-benchmark-044.json (fit): whole model right in 35 of 38 runs, hand 38 of 38; probe
+        # copies 75 of 98; 2 probe jobs (both on 9RHE: chain A 56 A off, an extra copy of chain C) placed a wrong copy
+        # with no warning
         EXPERIMENTAL + " On 19 EMDB entries at 2.0 - 4.5 Å (both hands each), whole models were placed right in 35 "
-        "of 38 runs, and 4 jobs placing single chains put one wrongly without a warning: look at the fit, not only "
+        "of 38 runs, and 2 jobs placing single chains put a wrong copy without a warning: look at the fit, not only "
         "the confidence."),
     "ModelFromSequence": W(
         "A starting model of a complex at 3-6 Å from its sequences, where predicted domains are good but their "
@@ -652,7 +740,9 @@ WHEN: dict[str, dict] = {
         "The C-alpha trace, the built and the refined model as separate files, the per-residue evidence "
         "(detector score, residue-type probability, threaded or guessed) and the model report.",
         EXPERIMENTAL + " Sequence-free residue names are the network's guesses; threaded registers can be wrong where "
-        "the density is weak. Check the model residue by residue (Q, the density, the sequence) before using it."),
+        "the density is weak. Check the model residue by residue (Q, the density, the sequence) before using it. "
+        "`finalize` (off by default) completes every residue and names it by its atoms; with no sequence the types it "
+        "calls from the map are not reliable (see RefineModel)."),
     "RefineModel": W(
         "A model approximately in the map (fitted, predicted, rough) should be refined against it, as a first pass "
         "before Phenix or in its place where the guide's comparison allows.",
@@ -668,8 +758,28 @@ WHEN: dict[str, dict] = {
         "4.0 - 4.8 Å; a second draw of 14 maps at 5.5 - 8.0 Å, fixed before the runs: RMSD median -0.51 Å (95 % interval -2.28 to "
         "-0.002) but FSC worse by more than a shell on 6 of 14, so off at every resolution - compare FSC / CC_mask "
         "with a run without it (guide-shared \"Atomic models: refine in a map\"). "
+        # ncs / symmetry: 9 amyloid maps and a D2 enzyme at 1.9 - 4.0 A from perturbed deposited starts, 24 paired runs:
+        # ncs auto copies 0.2 A closer, free-half FSC +0.0065 (12 of 16 runs better); symmetry (stated rise, twist, group)
+        # copies identical, C-alpha rms to the deposited model 1.66 to 0.44 A on one fibril, but CC_mask -0.10 on one where
+        # the stated screw does not reproduce the far copies. symmetry_fit, same 18 starts: against symmetry with the stated
+        # values C-alpha rms -0.025 A, CC_mask +0.005 (12 of 18 higher), against no restraints CC_mask +0.015 (14 of 18);
+        # where the stated values did not fit, 6SSX CC_mask 0.71 to 0.79 and 5OQV C-alpha rms 2.6 to 0.7 A; refused for 4
+        # of 6 starts perturbed by 3 A rms (docs/model-refine-ncs.md)
+        "`ncs` / `symmetry` (off by default; copies of a chain, fibril layers, symmetric subunits): on amyloid and symmetric "
+        "enzyme maps `ncs` brought the copies a little closer and the free-half FSC a little higher; `symmetry` (state "
+        "rise, twist and group from the map's own refinement) makes the copies identical but can lower CC_mask where the "
+        "stated screw does not reproduce the far copies - read the summary's `ncs` notes (docs/model-refine-ncs.md). "
+        "`symmetry_fit` (off; fits rise, twist and axis from the model's own copies before refining, the stated values are "
+        "the start) helps where the stated values do not fit the copies; it is refused when the copies follow no one "
+        "symmetry. "
+        "`finalize` (off by default; use it when a sequence is given or a complete, consistently named model is needed: "
+        "every residue is named by the atoms it has and every side chain is built; without a sequence the residue types "
+        "called from the map are not reliable on real maps, so only the consistency is gained; hydrogens are dropped). "
+        # finalize, poly-Ala start of a deposited model: case A (3.2 A, chain A):
+        # sequence given 100 % of names right, none given 8 % of 957 map calls (margins < 1 nat for 90 %); case B (4.1 A):
+        # 12 %; synthetic noise-free 3 A map 60 - 70 %
         "`global_fit` (off by default; a model of another state: domains moved by optimal transport onto the map, then "
-        "the better of two refinements, about 2 - 3x the time): 10 public EMDB maps at 3.3 - 6.5 Å from the other "
+        "the better of two refinements, about 3x the time): 10 public EMDB maps at 3.3 - 6.5 Å from the other "
         "state's deposited model, C-alpha RMSD median -0.05 Å (95 % interval -0.86 to +0.01), three maps 0.7 - 2.9 Å "
         "better, none worse by more than 0.03 Å, map-model FSC worse by more than a shell on 1 map."),
     "ModelValidate": W(
@@ -685,6 +795,20 @@ WHEN: dict[str, dict] = {
         "A model with ligands in the map's frame and the map job with half maps.",
         "Per-ligand verdict (supported, ambiguous, not supported) with reasons.",
         EXPERIMENTAL),
+    "LigandRestraints": W(
+        "A complex holds a compound the restraint library lacks and you have its SMILES (or a file): make the "
+        "dictionary, read what the structure leaves open, check the model's ligand, then refine with it.",
+        "The ligand is a standard residue or a library cofactor; or it is covalently bound and you need the link "
+        "to the polymer restrained as a chemical bond type (the link is held by distance only).",
+        "A SMILES (one per line, alone or after the code the model names the ligand by); a model with the ligand (a fit or a "
+        "refinement) is optional, for atom names and the check.",
+        "**Refine model in map** with this job as its Ligand restraints input; Exemplar offers the dictionaries.",
+        "A SMILES alone is named LG1, LG2, ... (the job says so); give the code to name it as the model does. The charge is the one written in the SMILES: the job lists protonation states and tautomers, it never chooses "
+        "one. The restraints come from a force-field conformer (MMFF94, UFF with a metal): a bound ligand's torsions can "
+        "differ, so read the torsion differences of the check or switch torsion restraints off. Double bonds whose "
+        "cis or trans the SMILES states, and secondary amides, are held by a dihedral (`cis_trans`); one the SMILES does "
+        "not state is only kept planar. A list of more than 200 embeddings (compounds x conformers) runs as an ordinary "
+        "CPU job. " + EXPERIMENTAL),
     "UnexplainedDensity": W(
         "After refining a model: density the model leaves out (a ligand, a subunit, an unbuilt loop) and whether "
         "both half maps hold it.",
@@ -739,12 +863,15 @@ WHEN: dict[str, dict] = {
         "The residual (Å), the chosen engine and the alignment figure per series; a warning under 8 landmarks.",
         # held-out correlation at 20 A misleads (TS_01 / TS_03 held-out).
         # Without gold, auto also runs progressive (auto_progressive, settings v4): EMPIAR-10988 TS_027 617 ribosomes
-        # bin 2 30.8 -> 23.1 A, band FSC 60-20 A 0.202 -> 0.501 (IMOD 22.3 A / 0.551); TS_026 not chosen, 21.6 A
-        # unchanged; EMPIAR-11983 split test 47 series 28 higher / 3 lower, none lower beyond 2 SE
-        # (records/benchmarks/tilt-alignment-progressive-vs-imod.md)
+        # bin 2 band FSC 60-20 A 0.501 with progressive against 0.202 without; EMPIAR-11983 split test 47 series
+        # 28 higher / 3 lower, none lower beyond 2 SE (records/benchmarks/tilt-alignment-progressive-vs-imod.md).
+        # The chain of record (964 particles on TS_027, 971 on TS_026, bin 2 at 6.74 A/px): TS_027 23.11 A for every
+        # alignment, band FSC 0.493 (TomoAlign defaults: progressive) against IMOD's 0.551 (per-view magnification) /
+        # 0.529 (rigid); TS_026 TomoAlign 21.57 A / 0.451 against IMOD's 25.88 A / 0.298 - 0.309
+        # (records/data/tilt-alignment-progressive-vs-imod-044.json)
         EXPERIMENTAL + " Do not judge alignments by held-out correlation at 20 Å (projection matching drifts "
-        "self-consistently). On a thick lamella the first alignment can stay short of IMOD's (EMPIAR-10988 TS_027: "
-        "23.1 vs 22.3 Å at bin 2): pick, then align again with `picks`."),
+        "self-consistently). On a thick lamella the first alignment can stay short of IMOD's (EMPIAR-10988 TS_027 at "
+        "bin 2: 23.11 Å for both, band FSC 60-20 Å 0.493 against 0.551): pick, then align again with `picks`."),
     "TomoReconstruct": W(
         "Tomograms for looking and picking from aligned tilt series.",
         "Particles for tilt-image refinement: they are cut from the tilt images (**Extract tilt stacks**).",
@@ -795,7 +922,8 @@ WHEN: dict[str, dict] = {
         EXPERIMENTAL),
     "TomoRefine3D": W(
         "Refine every particle's 3D pose against a map from all its tilt images, with gold-standard halves.",
-        "No first map or poses exist (reconstruct one first).",
+        "The particles have neither a first map nor poses and no global search is wanted (otherwise `global_iters` "
+        "starts de novo from the picks).",
         "Extract tilt stacks and a reference (Reconstruct subtomograms, a refinement or `reference_map`). " + SYM_USER,
         "Resolution and FSC (compare with the same mask, box and frame); then re-extract finer and refine again.",
         EXPERIMENTAL + " A half set can drift as a whole on small sets: compare poses per half. Duplicates default "
@@ -808,11 +936,11 @@ WHEN: dict[str, dict] = {
         "The refinement is coarse (little high-resolution signal per tilt).",
         "A Subtomogram refinement.",
         "The corrected tilt series; then Extract tilt stacks with it and refine again.",
-        EXPERIMENTAL + " `astigmatism` and `dose_bfactor` are off by default: on the HIV-1 CA "
-        "tutorial set (EMPIAR-10164), dose B-factors made the map worse. Turn them on only when a test on your data "
-        "shows a gain."),
+        EXPERIMENTAL + " `astigmatism` is off by default; turn it on only when a test on your data shows a gain. "
+        "Dose B-factors per tilt (`dose_bfactor`) are refused: their fit would use the other half map."),
     "TomoPolish": W(
-        "After a subtomogram refinement (and tilt CTF refinement): per-tilt shift corrections and an optional warp.",
+        "After a subtomogram refinement (and tilt CTF refinement): per-tilt shift corrections, per-particle motion (on by "
+        "default) and an optional warp.",
         "The refinement is coarse.",
         "A Subtomogram refinement and optionally the CTF-refined `tilts`.",
         "The corrected tilt series; then Extract tilt stacks and refine again.",
@@ -826,7 +954,7 @@ WHEN: dict[str, dict] = {
     "MembraneSegment": W(
         "Membranes in tomograms, to look at them or to find where membrane proteins sit.",
         "Tomograms with no membranes.",
-        "Reconstruct tomograms (or a Denoise job of them: membranes are clearer in denoised tomograms).",
+        "Reconstruct tomograms, or a Denoise or Fill the missing wedge job of them.",
         "Label maps, meshes and areas per tomogram.",
         EXPERIMENTAL + " `thickness_a` must match the membrane (a bilayer with a protein layer is thicker)."),
     "TomoDewedge": W(
@@ -859,7 +987,8 @@ WHEN: dict[str, dict] = {
     "TomoCropSubvolumes": W(
         "3D subtomograms (volumes cut from the tomograms) for 3D alignment and averaging.",
         "Refinement in the tilt images is the goal (**Extract tilt stacks**).",
-        "Picks with a tomogram (Import from Dynamo, Pick in tomograms, a refinement).",
+        "Picks with a tomogram (Import from Dynamo, Pick in tomograms, Pick by hand in tomograms, a CryoET Data Portal "
+        "download, a refinement).",
         "Counts and skipped edge particles; then **Subtomogram averaging (3D)**.",
         EXPERIMENTAL + " Box about 1.5-2x the particle."),
     "SubtomoRefine": W(
@@ -879,14 +1008,15 @@ WHEN: dict[str, dict] = {
     "TomoExportDynamo": W(
         "Continue in Dynamo from a Celeris pick or refinement.",
         "Nothing will be done in Dynamo.",
-        "A Pick in tomograms, Subtomogram refinement, Import from Dynamo or Subtomogram averaging job.",
+        "A Pick in tomograms, Pick by hand in tomograms, Subtomogram refinement, Import from Dynamo, CryoET Data Portal "
+        "download or Subtomogram averaging job.",
         "particles.tbl, tomograms.doc and the .em files.",
         EXPERIMENTAL),
     # -------------------------------------------------------------------------------------------------- utilities
     # pad numbers: tests/test_subtract.py test_model_box_past_the_edge (two-domain particle, 480 images at 1.5 A in a
     # 64 px box cut from a 256 px field, 1.2 - 2.7 um defocus, map at 3.6 A; energy share of the removed domain left).
-    # Micelle numbers: case MP1, records/data/subtract.json (Refine3D Membrane or flexible from
-    # the consensus poses; map-model mean 4.5 - 3.6 A in the model's / the receptor's mask)
+    # Micelle numbers: case MP1, 90,992 particles, records/data/subtract-044.json (arm_sub / arm_orig: Refine3D 3.54 /
+    # 3.64 A; map-model mean 4.5 - 3.6 A in the model's mask 0.659 / 0.658, in the receptor's 0.370 / 0.395)
     "Subtract": W(
         "Before focused classification or local refinement of one region: remove the rest of the particle "
         "(`mask_marks` keep). To remove one part and keep the rest - a detergent micelle, a nanodisc, a Fab - before "
@@ -903,8 +1033,8 @@ WHEN: dict[str, dict] = {
         "the particle. `pad` 1 makes the models in the particle box, where the CTF's spread wraps round the edge: on a "
         "simulated particle cut from a field 4x its box, 1.6 % of the removed domain's energy was left with `pad` 1 and "
         "0.13 % with 2 (tests/test_subtract.py). A micelle removed from a membrane complex (91k particles) made "
-        "the half-map FSC better (3.54 vs 3.64 A) but not the map against a deposited model (0.661 vs 0.662; "
-        "receptor 0.353 vs 0.388): judge by the model, or by the region's map, not by the FSC alone."),
+        "the half-map FSC better (3.54 vs 3.64 Å) but not the map against a deposited model (0.659 vs 0.658; "
+        "receptor 0.370 vs 0.395): judge by the model, or by the region's map, not by the FSC alone."),
     "SymExpand": W(
         "After a symmetric refinement, for focused work on one subunit in C1.",
         "The particle has no symmetry, or the subunits are expected to be identical.",

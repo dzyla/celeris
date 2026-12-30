@@ -473,7 +473,9 @@ def test_analysis_in_a_browser(tmp_path):
             # the roving detail: a middle click (logged), residues and bonds, Esc: the scene as it was
             run("~hbonds")
             run("analysis delete all")
-            spec1 = pg.evaluate("() => JSON.stringify(window.celerisStudio.spec())")
+            # (the scene without its selection: the selection is kept in the scene, and the clicks below select)
+            NOSEL = "() => { const s = window.celerisStudio.spec(); delete s.selection; return JSON.stringify(s); }"
+            spec1 = pg.evaluate(NOSEL)
             assert run("roving detail on radius 8").startswith("roving detail on")
             xy = pg.evaluate("""() => { const S = window.celerisStudio.scene, T = S.trace, r = S.residueOf('I:20'); let a = -1;
               for (let i = 0; i < T.n_atoms; i++) if (T.res[i] === r && T.name[i] === 'CA') a = i;
@@ -496,12 +498,12 @@ def test_analysis_in_a_browser(tmp_path):
             pg.click('[data-t="sel"]')
             pg.click("#rdbonds tr[data-b='0']")
             pg.wait_for_function("() => [...document.querySelectorAll('#cmdlog .in')].some(e => e.textContent.startsWith('› view center') || e.textContent.includes('view center'))")
-            assert pg.evaluate("() => JSON.stringify(window.celerisStudio.spec())") == spec1        # (not in the scene)
+            assert pg.evaluate(NOSEL) == spec1        # (not in the scene)
             pg.mouse.move(600, 300)
             pg.keyboard.press("Escape")
             pg.wait_for_function("() => !window.celerisStudio.scene.detailState.on", timeout=10000)
             assert any(l.startswith("› roving detail off") for l in log())
-            assert pg.evaluate("() => JSON.stringify(window.celerisStudio.spec())") == spec1
+            assert pg.evaluate(NOSEL) == spec1
             assert spec0
             assert not errs, errs
             b.close()

@@ -9,7 +9,7 @@ records/benchmarks/tm2d-audit.md reports what it measured.
 
 Images come from a meta.json (no project needed):
     {"mics": [{"stem", "path", "apix", "du", "dv", "angle"}, ...], "optics": {"voltage_kv", "cs_mm", "q0"},
-     "template": <map.mrc>, "template_apix": A, "settings": {TemplateMatchSettings fields}}
+     "template": <map.mrc>, "template_apix": A, "settings_audit": {TemplateMatchSettings fields}}
 or, with --project ROOT --mics JOB, from a project's MotionCtf job (its CTF fits).
 
     python scripts/tm2d_audit.py run   META OUT [--images all|i:j|stem,..] [--null none|phase|gauss] [--seed 0]
@@ -146,7 +146,7 @@ def settings_from(meta, sets, template_path):
         k, v = a.split("=", 1)
         t = type(getattr(s, k))
         if t is bool:
-            kw[k] = v.lower() in ("1", "true", "yes")
+            kw[k] = v.lower() in ("1", "true", "yes", "on")
         elif t is tuple:
             kw[k] = tuple(float(x) for x in v.split(",")) if v else ()
         else:
@@ -211,7 +211,7 @@ def cmd_run(a):
                    seconds=round(dt, 2), stages={x: round(y, 2) for x, y in r["seconds"].items()},
                    sites=str(r.get("n_sites")), z_top=np.sort(r["z"])[::-1][:5].round(2).tolist(),
                    n_pixels=int(r["n_pixels"]), n_trials=int(r["n_trials"]),
-                   **{k: r[k] for k in ("sieve_basis", "sieve_share") if k in r})
+                   **{k: r[k] for k in ("sieve_basis", "sieve_share", "template_b", "envelope") if k in r})
         print(json.dumps(row), flush=True)
         extra = {}
         if "zmap" in r:

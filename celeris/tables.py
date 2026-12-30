@@ -266,17 +266,23 @@ class ShardedTable:
         n = {len(v) for v in cols.values()}
         if len(n) != 1:
             raise ValueError(f"columns of different lengths: { {k: len(v) for k, v in cols.items()} }")
-        new = False
-        for k, v in cols.items():
+        change = {}                                  # (every column checked before the index changes: a refusal
+        for k, v in cols.items():                    # leaves it as it was)
             dt = np.asarray(v).dtype
             if dt.kind in "OUS":
                 raise TypeError(f"column {k}: text is not stored per particle (keep it in the micrograph table)")
             known = self.index["columns"].get(k)
             if known is None:
-                self.index["columns"][k] = dt.str
-                new = True
+                change[k] = dt.str
             elif known != dt.str:
+                kd = np.dtype(known)                 # floats of another width: parts keep their own, the index the
+                if kd.kind == "f" and dt.kind == "f":    # widest (reads concatenate to it) - auto_th float32 in tables
+                    if dt.itemsize > kd.itemsize:    # made before it was float64, float64 in every part since
+                        change[k] = dt.str
+                    continue
                 raise TypeError(f"column {k}: {dt.str}, table has {known}")
+        self.index["columns"].update(change)
+        new = bool(change)
         if new:                                      # readers of a live table see the columns before any shard
             self._save_index()
 

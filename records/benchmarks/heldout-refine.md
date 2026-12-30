@@ -221,6 +221,10 @@ what it changes):
     "ahead" only when it is ahead under both placements; otherwise "within the spread".
 12. (2026-11-30) The committed set list names files relative to their EMPIAR entry (`<EMPIAR-N>/data/...`); the
     frozen file named the same files without the prefix. The driver reads both forms.
+13. (2026-12-29, after all results) 10722: a cryoSPARC NU arm with the deposited optics terms converted into
+    cryoSPARC's particle fields (amendment 8's missing inputs, including the even terms' Cs, defocus and phase parts
+    that amendment 8's list left out): records/benchmarks/heldout-refine-current.md section 3,
+    records/data/heldout-cnga1-cs-optics-044.json.
 
 ## 2. Results
 

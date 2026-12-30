@@ -25,6 +25,8 @@ explicit ticks (positions and labels: resolution axes label 1/A positions in A),
     texts     notes in axes fractions or data coordinates; dx, dy: points beside that place (annotate)
 A panel with a mark none of these describes is kept as a picture (raster), so that no mark is missing.
 A twin axes (twinx) has "twin": the index of the panel whose x axis it shares, and "yside": "right".
+A figure with angular distributions has "angdist": {sym, whole (nothing but these maps), panels: [{label, n, counts}]},
+the particles per equal-solid-angle bin (rot x cos tilt, angdist.py) of each map.
 Large series are thinned (lines to 4,000 points, scatters to 20,000).
 """
 from __future__ import annotations
@@ -491,6 +493,9 @@ def figure_spec(fig) -> dict:
             out["panels"].append(p)
         except Exception as e:                       # noqa: BLE001 - one odd panel must not lose the others
             out["panels"].append(dict(error=f"{type(e).__name__}: {e}"))
+    maps = getattr(fig, "_celeris_angdist", None)    # angular distributions (angdist.sky_axes): the counts per
+    if maps:                                         # equal-area bin, drawn again by web/angdist.js and angdist.render
+        out["angdist"] = dict(getattr(fig, "_celeris_angdist_meta", None) or dict(sym="", whole=False), panels=list(maps))
     return out
 
 

@@ -124,8 +124,8 @@ def test_both_queues_start_jobs(tmp_path, monkeypatch):
 
     def fake_start(prj, j, **kw):                      # (the queue's own step: a job process, here none)
         prj.set_status(j, "running")
-        started.append((prj.root, j.name))
         prj.set_status(prj.job(j.id), "finished", dict(n=0))
+        started.append((prj.root, j.name))             # (after the finish: the test's wait reads the status next)
         return Done()
     monkeypatch.setattr(scheduler, "start", fake_start)
     monkeypatch.setenv("CELERIS_QUEUE_GPUS", "0")          # (no nvidia-smi: the queue's GPU list at once)
@@ -168,8 +168,8 @@ def test_a_live_session_keeps_a_project_served(tmp_path, monkeypatch):
     monkeypatch.setenv("CELERIS_PROJECT_KEEP_S", "0")
     a, b = _project(tmp_path / "a"), _project(tmp_path / "b")
     ticks = []
-    monkeypatch.setattr(livesession, "tick", lambda prj, log=print, **kw: (ticks.append(prj.root), [])[1])
-    monkeypatch.setattr(livesession, "running_stages", lambda prj: ["motion"] if prj.root == a.root else [])
+    monkeypatch.setattr(livesession.ticker, "tick", lambda prj, log=print, **kw: (ticks.append(prj.root), [])[1])
+    monkeypatch.setattr(livesession.state, "running_stages", lambda prj: ["motion"] if prj.root == a.root else [])
     for p in (a, b):
         with open(os.path.join(p.root, "live.json"), "w", encoding="utf-8") as fh:
             json.dump(dict(stages={}), fh)
@@ -278,7 +278,7 @@ def test_a_restart_brings_back_the_served_projects_with_work(tmp_path, monkeypat
     webapp.stop_background()
     with open(rec_path, "w", encoding="utf-8") as fh:              # --replace of that dashboard: its projects come back
         json.dump(dict(rec, clean=True, pid=424242), fh)
-    monkeypatch.setattr(webapp, "REPLACED", {424242})
+    monkeypatch.setattr("celeris.webapp_start.REPLACED", {424242})
     app4 = webapp.create(str(tmp_path / "web"), port=18792)
     assert set(app4.state.serving) == {b.root}
     webapp.stop_background()
@@ -417,7 +417,7 @@ def test_a_request_keeps_its_project_through_every_layer(tmp_path, monkeypatch):
         if not opened:
             opened.append(app.state.serve(b.root, recent=True))
         return real(req)
-    monkeypatch.setattr(webapp, "login_name", meanwhile)
+    monkeypatch.setattr("celeris.webapp_security.login_name", meanwhile)
     assert bare.get("/api/project").json()["root"] == a.root     # checked against A, answered for A
     assert opened == ["ok"]
     assert bare.get("/api/project").json()["root"] == b.root     # (the next request: B, opened last)
@@ -696,9 +696,12 @@ def test_a_switch_in_the_browser_asks_together_and_keeps_projects_apart(tmp_path
                 pg.evaluate("n => showJob(n)", name)
                 state = "(document.querySelector('#main .jhead .state') || {}).textContent || ''"
                 pg.wait_for_function(f"current === {json.dumps(name)} && ({state}).includes('finished')", timeout=20000)
-                asked, done = [], []
-                pg.on("request", lambda r: asked.append(r.url.split("?")[0].replace(url, "")))
-                pg.on("requestfinished", lambda r: done.append((len(asked), r.url.split("?")[0].replace(url, ""))))
+                asked, done, mine = [], [], []
+                # only the requests asked from here on: a request in flight before (a font, a poll) that ended
+                # during the switch read as "the first answer came before anything was asked"
+                pg.on("request", lambda r: (mine.append(r), asked.append(r.url.split("?")[0].replace(url, ""))))
+                pg.on("requestfinished", lambda r: done.append((len(asked), r.url.split("?")[0].replace(url, "")))
+                      if any(r is m for m in mine) else None)
                 # B never seen in this tab: A's queue (a running job made up here) is not left clickable under B
                 left = pg.evaluate("""r => { queue.running = ['009_select_a_only']; renderPulse(); renderQueue();
                     openProject(r); return [queue.running.length, document.querySelector('#pulse').textContent]; }""", b.root)
@@ -759,6 +762,35 @@ def test_a_status_handed_over_by_the_job_is_written_not_failed(tmp_path, monkeyp
     a.reap_stale()
     assert a.job(j.id).status == "finished"
     assert a.summary_of(a.job(j.id)).get("n") == 7
+
+
+def test_a_lagging_exit_watcher_does_not_fail_the_next_run(tmp_path, monkeypatch):
+    """The thread waiting for a job's process wrote "failed" over any running row of the job: when it lagged (the
+    sweep of the process's decoded movies), a run of the job started since - by the reaper's failure and a Run again
+    - was failed with the old run's exit code. It writes only over the run it started (its claim's run_attempt)."""
+    import subprocess
+    import sys
+    from celeris import movieio
+    a = _project(tmp_path / "a")
+    app = webapp.create(str(tmp_path / "web"), project_dir=a.root)
+    webapp.stop_background()
+
+    def start(prj, j, **kw):
+        p = subprocess.Popen([sys.executable, "-c", "raise SystemExit(3)"])
+        prj.set_status(j, "running", pid=p.pid, _set={"run_attempt": "first"}, _when=("queued",))
+        return p
+    monkeypatch.setattr(scheduler, "start", start)
+
+    def slow_sweep(pids=(), log=None, **kw):                  # meanwhile: failed by the reaper, run again
+        with a._db() as db:
+            db.execute("UPDATE jobs SET params=json_set(params, '$.run_attempt', 'second', '$.run_pid', ?, "
+                       "'$.run_started', ?) WHERE id=?", (os.getpid(), time.time(), j.id))
+    monkeypatch.setattr(movieio, "sweep_shared", slow_sweep)
+    j = a.new_job("Select", {}, [], "rerun")
+    a.set_status(j, "queued")
+    th = app.state.launch_served(a, a.job(j.id), device="cpu", kind="cpu")
+    th.join(60)
+    assert a.job(j.id).status == "running" and not a.summary_of(a.job(j.id)).get("error")
 
 
 def test_the_api_writes_a_handed_over_status_not_failed(tmp_path):

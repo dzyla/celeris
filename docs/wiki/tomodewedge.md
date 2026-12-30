@@ -21,10 +21,10 @@ Buchholz et al. 2019). The code is Celeris's own, written from the papers' descr
 experimental in the dashboard.
 
 The filled tomograms are for looking at, picking and segmentation. What the network puts in the missing wedge is
-a prediction learned from other parts of the same tomograms, not a measurement. No particle, extraction, refinement or
+a prediction learned from other parts of the same tomograms, not a measurement. No extraction, refinement or
 reconstruction job accepts a TomoDewedge job as its input (the job holds nothing that [[tomoextract]] or a 3D job
-takes), and nothing should be measured on its output; [[tomopick]] can search the filled tomograms for positions
-(`tomogram` wedge_filled).
+takes), and nothing should be measured on its output; [[tomopick]] can search the filled tomograms for
+positions (`tomogram` wedge_filled), and [[tomohandpick]] and [[membranesegment]] take it as their tomograms input.
 
 A tilt series covers a limited range of tilt angles, typically $\pm 50$ to $\pm 60$ degrees. By the central slice
 theorem ([[projection]]), each tilt image gives one central plane of the specimen's Fourier transform, perpendicular to
@@ -132,9 +132,9 @@ $k_x$-$k_z$ plane (Figure 1, left); at ±50° it is 44 %. A sphere imaged so is 
 (Radermacher 1988), and a membrane parallel to the specimen plane vanishes (Figure 1, right). The training input lacks
 both the tomogram's wedge and a second, rotated one, so for a random rotation it lacks up to two thirds of the
 directions; the network learns to fill the second from the target, which still has it. On a held-out strip of the RELION
-5 tutorial data (EMPIAR-10164, HIV-1 virus-like particles, TS_01 and TS_03), after 12 to 30 minutes of training, what
+5 tutorial data (EMPIAR-10164, HIV-1 virus-like particles, TS_01 and TS_03), after 15,000 training steps, what
 the network put into that second wedge correlated at 0.80 with the independent half between 320 and 128 Å; on *S. pombe*
-lamellae (EMPIAR-10988 TS_026, TS_027) at 0.03 to 0.15.
+lamellae (EMPIAR-10988 TS_026, TS_027) at 0.03 to 0.15 ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomodewedge-measured.md)).
 
 {{figure tomo-missing-wedge "Left: the beam directions of a single-axis tilt series at five tilts, and the central sections in Fourier space that 41 tilts from −60° to +60° sample, with the missing wedge. Right: an object constant along the tilt axis and its weighted back-projection from those tilts, without noise: (1) the vesicle's top and bottom and (2) a sheet parallel to the specimen plane are lost, (3) particles are elongated along z. Computed with `celeris.tomo_reconstruct.project_volume` and `reconstruct`."}}
 
@@ -203,18 +203,20 @@ the two suits a filled tomogram was not measured with the job. Extraction always
 
 ## Pitfalls
 
-- **Measuring on filled tomograms.** The filled wedge is a prediction; no particle, extraction or refinement job takes
+- **Measuring on filled tomograms.** The filled wedge is a prediction; no extraction or refinement job takes
   this job as input, and nothing should be measured on its output.
 - **Expecting better picks.** On EMPIAR-10988 TS_026 neither template matching nor the learned picker found ribosomes
-  better in filled tomograms than in Noise2Noise-denoised ones (template matching F1 0.49 against 0.62).
+  better in filled tomograms than in Noise2Noise-denoised ones (template matching best F1 0.49 against 0.62;
+  [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomodewedge-measured.md)).
 - **Halves from the even and odd tilts** share signal only at low resolution, which limits the result to it; use frame
   halves where the movies exist.
 - **Reading `halves_cc_wedge` as evidence.** Both filled halves come from one network trained on both; the held-out
   `wedge_cc` is the test.
 
-On a simulated tomogram with a known truth (balls and shells, tilts ±60° in 3° steps), the filled wedge correlated 0.6
-to 0.8 with the truth where the raw tomogram has nothing, and the filled tomogram's error was below that of
-Noise2Noise denoising.
+On a simulated tomogram with a known truth (balls and shells, tilts ±60° in 3° steps), the filled wedge correlates with
+the truth where the raw tomogram has nothing (above 0.4 between 0.02 and 0.1 cycles per voxel, above 0.3 between 0.1
+and 0.2), and the filled tomogram's error is below 0.9 times that of the raw average of the two halves (measured by
+tests/test_dewedge.py::test_dewedge_fills_the_wedge_of_a_phantom).
 
 ## References
 

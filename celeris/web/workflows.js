@@ -318,7 +318,8 @@
     const s = el.value.trim();
     if (s === '') return undefined;
     if (f.kind === 'int' || f.kind === 'float') return isNaN(+s) ? s : +s;
-    if (f.kind === 'list') return s.split(/[\s,;]+/).filter(Boolean).map(x => /^-?\d+$/.test(x) ? +x : x);
+    // (a list of names, items 'str' - exclude_series 00258 - stays text: as a number it named no series)
+    if (f.kind === 'list') return s.split(/[\s,;]+/).filter(Boolean).map(x => f.items !== 'str' && /^-?\d+$/.test(x) ? +x : x);
     return s;
   }
   const showVal = v => Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v);
@@ -349,6 +350,7 @@
       <div class="wfpage">
         <div class="vcard"><h3>Inputs <span class="muted">from this project</span></h3>${w.slots.length ? w.slots.map(slotHtml).join('') : '<p class="muted" style="margin:0">None: it starts from its own first job.</p>'}
           <h3>Jobs <span class="muted">each made as by hand, queued on the one before it</span></h3><div id="wfjobs"></div>
+          ${w.repeat ? `<div class="wfbar"><label for="wf_rounds">Rounds</label><input id="wf_rounds" type="number" min="1" max="${w.repeat.max}" step="1" value="${w.repeat.rounds}" style="width:5em"><span class="muted" style="font-size:12px">${esc(w.repeat.doc || 'repeated')}: ${esc(w.repeat.keys.join(', '))}; settings given here apply to every round</span></div>` : ''}
           <div class="wfbar"><label for="wf_label">Label prefix</label><input id="wf_label" placeholder="optional, e.g. try2"></div></div>
         <div class="vcard"><h3>Preview</h3><div class="wfgraph" id="wfgraph"></div><div class="wferr" id="wferrs"></div>
           <div class="wfbar"><button class="go" id="wfgo" disabled>Queue ${w.jobs.length} jobs</button><span class="muted" id="wfnote"></span></div></div>
@@ -371,6 +373,7 @@
         const names = [...new Set([...(j.ask || []), ...(extra[j.key] || [])])];
         names.forEach(n => { const v = readField(fOf(j.type, n), document.getElementById(`wfv_${j.key}_${n}`)); if (v !== undefined) (settings[j.key] = settings[j.key] || {})[n] = v; });
       });
+      if (w.repeat) settings.rounds = Math.round(+$('#wf_rounds').value) || w.repeat.rounds;   // the block's rounds
       return {name: w.name, inputs, settings, label: $('#wf_label').value.trim()};
     };
     const chips = (j, sets) => sets.length ? sets.map(s => `<span class="wfv ${s.src === 'given' ? 'given' : s.src.startsWith('preset') ? 'preset' : s.src.startsWith('project') || s.src === 'stain' ? 'project' : ''}" title="from ${esc(s.src)}">${esc(fOf(j.type, s.name).label || s.name)} ${esc(showVal(s.value))}</span>`).join('')
@@ -383,7 +386,7 @@
         const p = P[j.key] || {}, sets = (p.settings || []).filter(s => !(j.ask || []).includes(s.name) && !(extra[j.key] || []).includes(s.name));
         const names = [...new Set([...(j.ask || []), ...(extra[j.key] || [])])];
         const pv = Object.fromEntries((p.settings || []).map(s => [s.name, s.value]));
-        return `<div class="wfjob"><div class="h"><b>${esc(j.name || typeName(j.type))}</b><span class="k">${esc(j.key)}</span>${j.preset ? `<span class="muted" style="font-size:12px">preset ${esc(j.preset)}</span>` : ''}</div>
+        return `<div class="wfjob"><div class="h"><b>${esc(j.name || typeName(j.type))}</b><span class="k">${esc(j.key)}</span>${w.repeat && w.repeat.keys.includes(j.key) ? '<span class="muted" style="font-size:12px">every round</span>' : ''}${j.preset ? `<span class="muted" style="font-size:12px">preset ${esc(j.preset)}</span>` : ''}</div>
           ${p.inputs ? `<div class="ins">${Object.entries(p.inputs).map(([k, v]) => `${esc(k)} ← ${esc(Array.isArray(v) ? v.join(', ') : v)}`).join(' · ')}</div>` : ''}
           <div class="wfvals">${chips(j, sets)}</div>
           ${names.map(n => { const f = fOf(j.type, n), id = `wfv_${j.key}_${n}`; return `<div class="wfset ${(j.ask || []).includes(n) ? 'ask' : ''}"><label for="${id}">${esc(f.label || n)}</label>${fieldInput(f, id in keep ? (f.kind === 'bool' ? keep[id] : keep[id]) : pv[n] ?? (f.kind === 'bool' ? f.default : ''), id)}${(j.ask || []).includes(n) ? '<span></span>' : `<button type="button" class="quiet" data-rm="${esc(j.key)}:${esc(n)}" aria-label="remove">✕</button>`}</div>`; }).join('')}
@@ -422,6 +425,7 @@
       $('#wfnote').textContent = p.stain ? 'negative stain (its defaults apply). ' : '';
       if (unset.length) $('#wfnote').textContent += `Asked, at its default now: ${unset.join(', ')}.`;
       $('#wfgo').disabled = !p.ok;
+      $('#wfgo').textContent = `Queue ${p.jobs.length} jobs`;      // the rounds written out
       if (!document.querySelector('#wfjobs .wfjob')) drawJobs(p);
       else document.querySelectorAll('#wfjobs .wfjob').forEach((el, i) => {     // settings chips only (inputs kept as typed)
         const j = w.jobs[i], pj = p.jobs.find(x => x.key === j.key) || {};
@@ -434,6 +438,7 @@
     const schedule = () => { clearTimeout(timer); if (here()) timer = setTimeout(refresh, 250); };
     w.slots.forEach(s => { $('#wfs_' + CSS.escape(s.name)).onchange = schedule; });
     $('#wf_label').oninput = schedule;
+    if (w.repeat) $('#wf_rounds').oninput = schedule;
     drawJobs(null);
     Object.entries((given || {}).settings || {}).forEach(([k, sets]) => Object.entries(sets || {}).forEach(([n, v]) => {
       const el = document.getElementById(`wfv_${k}_${n}`);       // (asked settings only: a field is drawn for those)

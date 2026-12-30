@@ -14,7 +14,8 @@ measure of how well the frames were aligned), the defocus vs cryoSPARC's (median
 that micrograph in particles.cs), the FRC between our dose-weighted sum and cryoSPARC's micrograph (the same
 frames and the same shot noise: it measures how close our shifts are to cryoSPARC's, not which are better), and
 the FRC between the sums of the even and of the odd frames (independent noise: higher = better aligned signal).
-One JSON line per movie in <outdir>/eval.jsonl; control figures <outdir>/<movie>.png (motion, local motion model,
+The movies are the files of <movie dir> (.tif / .tiff / .mrc / .mrcs / .eer, also compressed) that cryoSPARC's particles or micrographs
+name (movie_files). One JSON line per movie in <outdir>/eval.jsonl; control figures <outdir>/<movie>.png (motion, local motion model,
 power spectrum and CTF fit, fit significance, even/odd FRC, dose weights) and <outdir>/summary.png (all movies vs
 cryoSPARC).
 """
@@ -22,6 +23,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import time
 
 import mrcfile
@@ -31,9 +33,41 @@ import torch
 from celeris import plots_preprocess as pl
 from celeris import preprocess as pp
 from celeris.engine import Optics
+from celeris.moviejobs import MOVIE_EXT
+from celeris.project import movie_stem
 
 
 frc = pp.frc
+
+
+# cryoSPARC's micrograph names: <uid>_<movie stem><suffix>.mrc (Patch / Full-frame Motion, Import Micrographs)
+CS_PREFIX = re.compile(r"^\d+_")
+CS_SUFFIX = re.compile(r"(_patch_aligned|_rigid_aligned|_aligned)?(_doseweighted)?$")
+
+
+def cs_movie(name: str) -> str:
+    """The movie stem a cryoSPARC micrograph name stands for: 0123_grid1.0001_patch_aligned_doseweighted.mrc ->
+    grid1.0001."""
+    stem = os.path.basename(str(name)).lstrip(">")
+    stem = stem[:-4] if stem.lower().endswith(".mrc") else stem
+    return CS_SUFFIX.sub("", CS_PREFIX.sub("", stem), count=1)
+
+
+def movie_files(folder: str, particle_mics, cs_mics: str, gain: str = "") -> list:
+    """The movies compared: files of folder with a movie extension (moviejobs.MOVIE_EXT) whose stem
+    (project.movie_stem) is the movie of a cryoSPARC micrograph (cs_movie) - a particle's in particles.cs or one in the
+    cryoSPARC micrograph folder. Anything else there (a map, the gain, our own <movie>_dw.mrc) is not one of the movies
+    asked about; a volume read as a movie stopped a run when its CTF fit refused the small sum."""
+    names = {cs_movie(m) for m in particle_mics}
+    names |= {cs_movie(f) for f in glob.glob(os.path.join(cs_mics, "*.mrc"))} if cs_mics else set()
+    skip = os.path.realpath(gain) if gain else None
+    out = []
+    for f in sorted(os.listdir(folder)):
+        p = os.path.join(folder, f)
+        if (f.lower().endswith(MOVIE_EXT) and os.path.isfile(p) and os.path.realpath(p) != skip
+                and movie_stem(f) in names):
+            out.append(p)
+    return out
 
 
 def main():
@@ -55,17 +89,20 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
     optics = Optics(a.kv, a.cs, a.amp)
-    movies = sorted(glob.glob(os.path.join(a.movies, "*.tif")) + glob.glob(os.path.join(a.movies, "*.mrc*")))
+    cs = np.load(a.particles)
+    mp = np.array([os.path.basename(p.decode().lstrip(">")) for p in cs["location/micrograph_path"]])
+    movies = movie_files(a.movies, np.unique(mp), a.cs_mics, a.gain)
+    print(f"{len(movies)} movies with cryoSPARC results in {a.movies}", flush=True)
+    if not movies:
+        return
     movies = movies[:a.n] if a.n else movies
     if a.only:
         movies = [m for m in movies if any(f in m for f in a.only.split(","))]
-    cs = np.load(a.particles)
-    mp = np.array([os.path.basename(p.decode().lstrip(">")) for p in cs["location/micrograph_path"]])
     gain0 = pp.read_gain(a.gain)
     gain = None
     out = open(os.path.join(a.outdir, "eval.jsonl"), "a")
     for path in movies:
-        stem = os.path.basename(path).split(".")[0]
+        stem = movie_stem(path)
         t0 = time.time()
         fr = pp.read_movie(path)
         t_read = time.time() - t0
@@ -94,12 +131,12 @@ def main():
                              fit_res=round(fit.fit_res_a, 2), score=round(fit.score, 3)),
                    ours_dw=dict(du=round(fdw.defocus_u), dv=round(fdw.defocus_v), fit_res=round(fdw.fit_res_a, 2),
                                 score=round(fdw.score, 3)))
-        sel = np.flatnonzero(np.array([stem in m for m in mp]))
+        sel = np.flatnonzero(np.array([cs_movie(m) == stem for m in mp]))
         if len(sel):
             row["cryosparc_particles"] = dict(n=int(len(sel)), du=round(float(np.median(cs["ctf/df1_A"][sel]))),
                                               dv=round(float(np.median(cs["ctf/df2_A"][sel]))),
                                               ang=round(float(np.degrees(np.median(cs["ctf/df_angle_rad"][sel]))) % 180, 1))
-        cm = [f for f in glob.glob(os.path.join(a.cs_mics, "*.mrc")) if stem in os.path.basename(f)]
+        cm = [f for f in glob.glob(os.path.join(a.cs_mics, "*.mrc")) if cs_movie(f) == stem]
         if cm:
             with mrcfile.open(cm[0], permissive=True) as m:
                 c = torch.as_tensor(np.asarray(m.data, dtype=np.float32), device=mic.sum.device)

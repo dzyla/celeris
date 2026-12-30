@@ -30,7 +30,7 @@ OLD_DEFAULT_PARAMS = dict(polarity=0, particle_scale=False, preserve_rare=False,
 # engine values these settings must default to (engine.Params before the change)
 ENGINE_DEFAULTS = dict(max_shift_a=16.0, max_trans_half=4, trans_div=4.0, max_offset_a=-1.0, precenter_a=0.0,
                        psi_step_min=2.0, psi_step_max=15.0, psi_factor=1.0, march_margin=0.0, hard_pose=None,
-                       trans_far_a=0.0)
+                       trans_far_a=0.0, align="both")
 SETTING_DEFAULTS = dict(ENGINE_DEFAULTS, hard_pose="auto")        # (hard_pose auto = the engine's None: its own rule)
 # balanced = the Class2D job's sampling (with trans_div 3 the CLI and the job would differ)
 OLD_SPEED_PRESETS = dict(fast=dict(psi_factor=1.5, trans_div=2.5), balanced=dict(psi_factor=1.0, trans_div=4.0))

@@ -1,13 +1,13 @@
 # Audit of 2D template matching (TemplateMatch, `celeris/tm2d.py`)
 
 Post-fix status (2026-11-27): the quoted Refine3D resolutions (beta-gal 2.92 / 3.24 A, lamellae 4.85 A) and the map used
-as a template predate the 2026-11-25 refinement mask fix (1767a42a); not rerun (record postfix-rerun, section
+as a template predate the 2026-11-25 refinement mask fix (1767a42a); not rerun (record postfix-rerun-2026-11-27, section
 J).
 
-Note. An independent check of our claims about TemplateMatch and of tm2d's
+Note, 2026-11-06 / 07. An independent check of the claims in the developer notes' (CLAUDE.md) TemplateMatch paragraph and tm2d's
 docstrings, made with new experiments rather than by reading the code. Every number below was measured for this audit
 with `scripts/tm2d_audit.py` and `scripts/tm2d_speed_ideas.py`, unless it is marked as quoted: the cascade runs on the
-code of commit 4d12864 (tm2d.py as audited), the whole-region exhaustive search with its site cap (finding 3; 209d22b; it
+code of commit 4d12864 (tm2d.py as audited), the whole-region exhaustive search with the fix of flaw 3 (209d22b; it
 changes only the end of exhaustive mode).
 
 ## Data and conditions
@@ -59,7 +59,7 @@ changes only the end of exhaustive mode).
 
 To have a reference that is neither cisTEM's nor restricted to its peaks, the top half of image 105 (rows 0-2100 of
 4092, binned 1,272 x 3,488 px; 20.6 M trials, every pixel) was searched in exhaustive mode on the idle RTX 5090 with
-the site cap of finding 3 (2.5 h; without it the run cannot finish). Compared on the rows above 2,050 A (a 175 A margin from
+the fix of flaw 3 (2.5 h; without it the run cannot finish). Compared on the rows above 2,050 A (a 175 A margin from
 the crop's edge), at the whole image's threshold 7.724:
 
 | | detections |
@@ -114,7 +114,7 @@ The exhaustive statistic's own null (a phase-randomised 1024 x 1024 px crop of i
 maxima = pixels). So the effective number of independent pixel-trials is about half the nominal one: the formula is
 conservative by a factor ~2 in false picks (~0.1 in z), which is what the cascade's null runs show too. The cascade on
 the same crop: highest z 7.22 (exhaustive 7.25), 0 picks. The z-map had 14,418 3 x 3 maxima >= min_z (5) on this
-crop - see finding 3.
+crop - see flaw 3.
 
 Unrelated structure: a template with the 60S envelope but its phases randomised beyond 15 A gives 69 picks on 10
 real images (0.6 % of the true template's), 64 of them at deposited peaks: detection rests on the < 15 A structure,
@@ -143,7 +143,7 @@ correction, so its crossings differ from the Reconstruct job's):
   pick counts four times), 5.0 A for the lamellae. Nothing survives past 3.5 A. Hence:
 - beta-gal's 3.26 A (Reconstruct of the TM poses, quoted) holds as a statement about the images, because its
   crossing lies past the band and noise contributes nothing there; the curve between 3.5 and ~3.7 A is not evidence.
-- Our lamella reconstructions (4.21 A from the sieve-mode picks, 3.82 A from the cascade's) cross
+- The lamella reconstructions quoted in the developer notes (4.21 A from the sieve-mode picks, 3.82 A from the cascade's) cross
   inside the band: their half-map FSC cannot separate the particles' signal from the template's. Past the band the
   real lamella picks keep FSC 0.075 at 3.5 A and 0.036 at 3.3 A: little. Their comparison with EMD-71068 is not
   independent of the template either (EMD-71068 and the 6Q8Y-based template are both the 60S). The omit test (the
@@ -151,7 +151,7 @@ correction, so its crossings differ from the Reconstruct job's):
   (`reconstruct.template_bias_warning`, commit 8cc8153).
 - Omit test: with the omitted beta-gal template the noise picks' map has recovery -0.18 inside the sphere (template
   0.07) while the real picks' map has 0.98: the test discriminates, as designed.
-- "FSC 0.5 vs Refine3D's map 3.24 A, past the 3.5 A search limit, so not template-shared signal" (our notes, beta-gal):
+- "FSC 0.5 vs Refine3D's map 3.24 A, past the 3.5 A search limit, so not template-shared signal" (developer notes, beta-gal):
   the reasoning is wrong - the refinement was made from largely the same particle images, so the two maps share the
   images' noise at every frequency. The half-map FSC past the band is the valid argument, and it holds.
 
@@ -183,8 +183,8 @@ correction, so its crossings differ from the Reconstruct job's):
   for a whole image. Like for like on one GPU: ~9 h against 101 s (RTX 4500 Ada, ~320x), ~4.4 h against 29 s
   (RTX 5090, ~550x). **Superseded (2026-11-18, "Whole image, exhaustive vs cascade" below):** the extrapolation by
   area is wrong - the whole image runs at 466 trials/s on the RTX 5090, not ~1,260, and took 12.3 h measured.
-- "~45 GPU h for cisTEM" is a figure quoted for cisTEM's exhaustive search at the full pixel size (1.06 A: 2.7x the
-  pixels of our 1.75 A grid) on other hardware; it is not a like-for-like comparison and was not measured here. The cascade's
+- "~45 GPU h for cisTEM" is a figure quoted for another program at the full pixel size (1.06 A: 2.7x the pixels of
+  our 1.75 A grid) on other hardware; it is not a like-for-like comparison and was not measured here. The cascade's
   speed comes from searching a subset of the trials (sieve at 8 A, 232,380 orientations, then local searches), so its
   cost is the recall it gives up against its own exhaustive statistic (sections 1, 6): 0.983 of the exhaustive detections on half of image 105.
 
@@ -227,7 +227,7 @@ density found twice; depth differences (A) 0-100: 0, 100-200: 25, 200-300: 123, 
 600-800: 152, 800-1200: 121, > 1200: 33. A 60S subunit is ~250 A across, so the 148 pairs with < 300 A between
 depths (3D centre distance < ~310 A) are physically marginal and the 25 under 200 A impossible as two particles;
 final_picks kept both of a pair when their depths differed by > depth_sep_frac x diameter = 171 A (now a 3D
-centre distance > 0.6 x diameter: finding 7). 47 of the weaker
+centre distance > 0.6 x diameter: flaw 7). 47 of the weaker
 partners lie outside the 1-99 % depth range of unpaired picks (5.5 % vs 2 % expected).
 
 ## Phase 2: faster and more sensitive
@@ -395,7 +395,7 @@ The first completed whole-image exhaustive search. Image 113 of EMPIAR-11544 (no
 20,592,000 trials, threshold 7.724), the same whitening and statistics in both modes; code e90d2248 (tm2d.py differs
 from main 57516b0 by comments only). Exhaustive with `save_zmaps`, the cascade (sieve_energy 0.98) on the same RTX 5090,
 held alone through the GPU ledger (only desktop programs on the card). Record:
-records/data/tm2d-exhaustive-whole-image.json; script scripts/tm2d_exhfull.py.
+records/data/tm2d-exhaustive-whole-image-2026-11-18.json; script scripts/tm2d_exhfull.py.
 
 | | exhaustive | cascade |
 |---|---|---|
@@ -443,7 +443,7 @@ ImportParticles of RELION's 4,452 curated particles with RELION's D2 refinement 
 Refine3D D2 from it (2.92 A) = the Celeris map used as template and the Celeris refinement's poses; EMD-7770 aligned
 onto that map (VolumeTools align, 179.4 deg, FSC 0.5 3.19 A). TemplateMatch defaults with sym D2 (threshold 7.43;
 diameter from each template, 202 / 216.5 A). Scored with scripts/tm2d_eval.py (20 A, one-to-one, the closest D2 copy).
-Record: records/data/tm2d-betagal-current.json.
+Record: records/data/tm2d-betagal-current-2026-11-18.json.
 
 | template | picks | s per micrograph (job: search) | recall of the 4,452 (Celeris / RELION centres) | median pose difference to Celeris / RELION refinement | after the best frame rotation |
 |---|---|---|---|---|---|
@@ -456,14 +456,14 @@ Record: records/data/tm2d-betagal-current.json.
   card type): 1.3-1.5 s per micrograph with the low-rank sieve (1.52 s quoted for it earlier).
 - EMD-7770's 1.07 deg is mostly a frame offset between the aligned map and the refinement (0.96 deg): 0.56 deg after it.
 
-## Findings, by severity
+## Flaws found, by severity
 
 High
 1. Resolutions of maps at TM poses quoted inside the search band. The lamella reconstructions (4.21 A from the
    sieve-mode poses, 3.82 A from the cascade's) cross FSC 0.143 inside the 3.5 A band, where noise picks alone reach
    5.0 A (beta-gal: 3.70 A). Supporting it: a Refine3D from the cascade's poses, which re-aligns against its own half
    maps, gave 4.85 A (quoted), worse than the TM-pose map. Fixed in code: Reconstruct warns (commit 8cc8153);
-   our notes corrected.
+   the developer notes corrected.
 2. "Recall of our exhaustive detections" names something that never existed: no whole-image exhaustive search of the
    lamellae was completed (all such jobs were cancelled); the reference is cisTEM's detections that our statistic
    also accepts, scored by the cascade's own last stage. The number (0.968) is a search-completeness figure against
@@ -512,13 +512,13 @@ Low
 
 - Code (done): `reconstruct.template_bias_warning` - a warning and summary key `template_band_a` when a map at
   TemplateMatch poses crosses inside the search band.
-- Code (done): final_picks' 3D centre-distance rule (finding 7, commit 056a61c); exhaustive mode's site cap (finding 3,
+- Code (done): final_picks' 3D centre-distance rule (flaw 7, commit 056a61c); exhaustive mode's site cap (flaw 3,
   commit 209d22b).
-- Code (proposed, not done): (a) the 3D-distance rule in Reconstruct's duplicate removal for TM poses (finding 8); (b) Reconstruct / the TM page: report FSC past the search band
+- Code (proposed, not done): (a) the 3D-distance rule in Reconstruct's duplicate removal for TM poses (flaw 8); (b) Reconstruct / the TM page: report FSC past the search band
   separately (the part of the curve that is the images'); (c) TemplateMatch false_positives: document that 7.6
   (empirical 1 per image) gains 1.1 points of recall over the formula's 7.72; (d) a multi-template option with
   per-template centre offsets (+4 points, section 2 h) is the largest sensitivity gain measured.
-- Docs (done): our TemplateMatch and beta-gal notes, tm2d's docstring.
+- Docs (done): the developer notes' TemplateMatch and beta-gal paragraphs, tm2d's docstring.
 - Code (done, phase 3): the low-rank sieve (`sieve_energy` 0.98, `search_svd`): 28 -> 18 s per image on an RTX 5090,
   75 -> 45 s on an RTX PRO 4000 Blackwell, the same recall; the phase-2 estimate below was right on the kernel (4.5 s
   for the sieve's products) and short on the rest of the cascade, which now dominates.

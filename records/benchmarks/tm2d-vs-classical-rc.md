@@ -1,7 +1,7 @@
-# Template route vs classical route at the 0.4.0 candidate (R13)
+# Template route vs classical route on EMPIAR-10644 (case K1, 281 movies): the protocol run a second time
 
-The protocol of records/benchmarks/tm2d-vs-classical.md (case K1, unchanged), run again on an untagged candidate build of
-version 0.4.0 (the 0.4.0 release candidate d69c56e0b). Same movies (the 281-movie subset of EMPIAR-10644 by the record's rule), same
+The protocol of records/benchmarks/tm2d-vs-classical.md (case K1, unchanged), run again with the code of
+commit d69c56e0b. Same movies (the 281-movie subset of EMPIAR-10644 by the record's rule), same
 models, template, omit region and configuration (scripts/e2e_configs/tm2dvc_k1.json, identical to the first run's), same
 machine and GPU as the first run. One timed run per arm counts: the second of two (the first was not clean by the
 protocol's rule, Deviation 1). Data file: tm2d-vs-classical-rc.json (scripts/tm2d_vs_classical.py record; paths removed).
@@ -90,9 +90,9 @@ the blob picks), so its full-size extraction and three refinement jobs took 463 
    omit, ligand and noise results agree with the run reported here (map-model FSC 0.5 2.232 / 2.312 A, omit ratios
    1.000 / 0.997, ligand 1.015 / 1.016, 1 pick on noise; files kept apart). The run reported here waited 37 min at the
    gate while the browser held 1.3-1.8 GB, and started when it held less than 1 GB; it stayed under 1 GB (607-708 MiB)
-   throughout. For a further run we allowed that one idle browser process up to 2 GB with the card otherwise
+   throughout. For a further run the owner allowed that one idle browser process up to 2 GB with the card otherwise
    idle (harness copy only, environment R13_ALLOW_GPU); it was not needed here.
-2. Hand: the harness keeps the template's hand since the first record (its Deviation 4), so arm T's maps
+2. Hand: the harness keeps the template's hand since the first record (fix/tm-hand, its Deviation 4), so arm T's maps
    are now in model E's hand and arm C's (TIFF movies in file row order) are mirrored. Every score docks model E in
    both hands, as before.
 3. Template preparation time: the first record counted 5.2 s for the template map; here 1.8 s is the wall time of a

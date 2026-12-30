@@ -71,7 +71,7 @@ Copies that put $v$ at the same place (a part on an n-fold symmetry axis, $S_k v
 sub-particle per position (`unique`): an icosahedral vertex gives 12 sub-particles per particle, not 60. They differ by
 a turn about $v$, and each sub-particle takes a random one of those n copies (`random_copy`). Poses that a refinement
 kept in one asymmetric unit, as RELION writes them, then still cover every viewing direction of the part; always
-taking the first copy covered 27 % of the directions of the vertices of EMPIAR-10455.
+taking the first copy would cover only part of them.
 
 The rest of the particle is subtracted with the scale model of [[subtract]]: the map's projection at the particle's
 pose, with the CTF, scaled to the data shell by shell and particle by particle (a per-particle scale shrunk toward the
@@ -85,17 +85,17 @@ noise.
 
 EMPIAR-10455 (human adenovirus type 26; 1,200-pixel box at 1.31 Å per pixel, RELION poses imported in I1, EMD-8471 as
 the map), one hexon as the part, 3,000 particles: 180,000 sub-particles in a 192-pixel box, subtracted. The corrected
-masked FSC of the localized reconstruction crosses 0.143 at 3.87 Å with the height correction at $s = +1$, at 4.12 Å
-without it and at 4.49 Å with $s = -1$. The hexons lie up to about 450 Å above and below the particle's centre, so
-their defocus differs from the particle's by up to about 0.045 µm, enough to matter at 4 Å. Without the subtraction
-($s = +1$) the reconstruction read the same 3.87 Å: in this box the neighbouring hexons are consistent density too, so
-the subtraction matters mainly for classification and for parts whose surroundings differ between copies.
+masked FSC of the localized reconstruction crosses 0.143 at 4.19 Å with the height correction at $s = +1$, at 4.41 Å
+without it and at 5.03 Å with $s = -1$ ([record](https://github.com/dzyla/celeris/blob/main/records/data/subparticles-m3h-044.jsonl)). The hexons lie up to about 450 Å above and below the particle's centre, so
+their defocus differs from the particle's by up to about 0.045 µm, enough to matter at 4 Å. In this box the neighbouring hexons
+are consistent density too, so the subtraction matters mainly for classification and for parts whose surroundings
+differ between copies.
 
 With all 8,636 particles of the entry that downloaded (518,160 sub-particles, 60 per particle), the localized
-reconstruction reached 3.87 Å and a C1 refinement of the sub-particles 3.40 Å. Against the deposited hexon trimer
+reconstruction reached 3.87 Å and a C1 refinement of the sub-particles 3.35 Å ([record](https://github.com/dzyla/celeris/blob/main/records/data/subparticles-m3-044.jsonl)). Against the deposited hexon trimer
 (PDB 5TX1, chains A-C, the trimer the marker points at), placed by the sub-particle geometry alone, the map-model FSC
-crosses 0.5 at 3.86 Å for the localized reconstruction (mean 0.83 at 6-4.5 Å, 0.60 at 4.5-3.6 Å) and at 3.57 Å for
-the refinement (0.84 and 0.70).
+crosses 0.5 at 3.86 Å for the localized reconstruction (mean 0.83 at 6-4.5 Å, 0.60 at 4.5-3.6 Å) and at 3.56 Å for
+the refinement (0.84 and 0.70; [record](https://github.com/dzyla/celeris/blob/main/records/data/subparticles-m3d-044.jsonl)).
 
 ## The algorithm
 

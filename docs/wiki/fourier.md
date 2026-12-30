@@ -176,8 +176,9 @@ The scaling is chosen so that the central slice of the padded spectrum *is* a pr
 `norm="forward"`, so projections and particle images can be compared without any rescaling. The cost: a complex $G^3$
 grid is $64\, b^3$ bytes (2 numbers of 4 bytes on $8 b^3$ points), 1.1 GB at box 256, 8.6 GB at box 512;
 reconstruction accumulators add more. When pad 2 does not fit, refinements fall back to pad 1 with gridding
-correction. Measured against a direct Fourier transform, below 0.9 of Nyquist at box 48, the projection error is about
-9 % at pad 1 and 2 % at pad 2, and it grows with the particle's extent in its box.
+correction. Measured against a direct Fourier transform (box 48, 24 random orientations, gridding-corrected, relative
+error per band below 0.9 of Nyquist), the projection error is 7 to 13 % at pad 1 and 1.5 to 2.7 % at pad 2
+(`scripts/projection_accuracy.py`), and it grows with the particle's extent in its box.
 
 ## In the code
 

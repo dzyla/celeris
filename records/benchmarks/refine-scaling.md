@@ -1,15 +1,14 @@
 # Refine3D at 153k particles: time, stages, map quality (2026-11-17 / 18)
 
-> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
-
 Post-fix status (2026-11-27): the Refine3D quality numbers (153k without large_set, the subsets) predate the 2026-11-25
-refinement mask fix (1767a42a); not rerun (record postfix-rerun, section J). Its Celeris times were not re-measured on current code.
+refinement mask fix (1767a42a); not rerun (record postfix-rerun-2026-11-27, section J). Its Celeris times are being
+re-measured on current code.
 
 Why: the earlier record had Celeris Refine3D defaults 1,707 s against 374 s for cryoSPARC homogeneous
 refinement on a 153,345-particle set at 320 px (case r153; one RTX PRO 4000), map-model band mean 0.541 vs 0.592. Both Celeris numbers
 are from commit 5443bdc; 1,382 commits since, among them 1b8b58e8 (fused Triton insertion / projection / local
 scoring, "Refine3D ~3x faster") and c4b5f498 (packed int8 spectra store).
-Record: records/data/refine-scaling.json.
+Record: records/data/refine-scaling-2026-11-17.json.
 
 Data: case r153 (anonymous ID; source mapping kept private), 153,345 particles (Celeris pick + extract), 320 px,
 1.2445 A/px, D2; start map = the benchmark's Celeris ab initio map (64 px); model = the case's deposited model
@@ -135,3 +134,25 @@ reconstruction resolution (this neither isolates the disagreeing particles nor m
 - A same-card sequence on the J85 card started 2026-11-18 at a 1-min load of 89 (waited 60 min for < 20): Celeris
   153k 877.8 s; later runs at load 3-10: Celeris 153k 464.7 / 484.3 s, cryoSPARC 153k (J201) 411 s, subsets.
   Superseded by the gated runs above.
+
+## Rows 84 / 85 at 0.4.4 (ecf3711c9; records/data/refine-scaling-044.json): the values the paper cites
+
+Refine3D of the 153,345 particles from the staged start map, arms ls (defaults, `large_set` auto) and off (`large_set`
+off), one RTX PRO 4000 Blackwell (24 GB), particles and project on local NVMe, no VRAM cap.
+
+- Times (idle protocol: before each run no compute process on any GPU of the machine and the 1-min load < 3 in five
+  probes 60 s apart, then 5 min of 10-s samples; load and every GPU's processes sampled every 10 s; interleaved, three
+  runs each): off 522.0 / 514.6 / 513.1 s (median 514.6), ls 502.3 / 492.8 / 490.0 s (median 492.8; 4.2 % less, the mode
+  ran in every ls run). All six 2.65 A (2.647 - 2.649). Against cryoSPARC J85 (373.8 s, not rerun): 1.4 times.
+- Maps: three further runs per arm on the same card on a loaded machine (times not quoted), scored once with
+  csbench_score.py --no-refine --dock-once with J85, 6CVM, band 3.2 - 2.6 A: Celeris ls median 0.5962 / 0.5673
+  (model's mask / common mask), off median 0.5966 / 0.5679, J85 0.5741 / 0.5337.
+- Iteration schedule of these runs (load-independent): alignment limit 30, 16.6, 10.5, 7.1, 5.0, 3.65, 2.75 A, then
+  2.74 A; step 5.75, 2.88, 1.44, 0.72, 0.5 deg; ten iterations.
+- Stage seconds of the idle runs (row84_profile.py on their run logs; median off run off_r2, job 009, 514.6 s): load
+  14.0, iteration 1 (global start search 20.1 s) ends 42.3, iterations 2 / 4 with a rescue screen of every particle
+  36.4 / 35.8, iterations 6 - 9 29.7 / 42.0 / 42.6 / 42.7 (157.0 s, 30.5 %), iteration 10 (soft insertion) 55.1, final
+  reconstruction + FSC 148.6 (28.9 %), sharpening / local resolution / outputs 11.3. Passes over all particles 14: start
+  search, ten iterations, the global search at 17 A in iteration 2 (over every particle) and two rescue screens.
+  Fig. S15a is drawn from this profile.
+

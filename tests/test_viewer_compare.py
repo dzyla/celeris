@@ -11,6 +11,7 @@ import gzip
 import json
 import os
 import struct
+import threading
 
 import numpy as np
 import pytest
@@ -19,6 +20,7 @@ from celeris import gallery
 from celeris.jobs import posterior_hist
 from celeris.maputil import read_mrc, write_mrc
 from celeris.project import Project
+import volumejs
 
 
 def _blob_map(n, centers, apix=2.0, seed=0, noise=0.02):
@@ -95,7 +97,13 @@ def test_endpoints_preview_and_compare(tmp_path):
     d = c.get("/api/project/compare", params=dict(paths="\n".join(rel), size=48, diff=1), headers=H)
     assert _parse(d.content)[0]["kind"] == "diff"
     assert c.get("/api/project/compare", params=dict(paths=rel[0]), headers=H).status_code == 400
-    vols = os.listdir(os.path.join(j.data_path, "volumes")) if os.path.isdir(os.path.join(j.data_path, "volumes")) else []
+    # the disk copies are written after the answer, on threads of their own (temp file + replace): wait for them, and
+    # read the finished files only (a listing taken while one was written named its temporary file, gone by the open)
+    for th in [t for t in threading.enumerate() if t.name == "volume-cache"]:
+        th.join(60)
+        assert not th.is_alive(), "a volume cache write still running after 60 s"
+    vols = [f for f in os.listdir(os.path.join(j.data_path, "volumes")) if f.endswith(".bin")]
+    assert vols, os.listdir(os.path.join(j.data_path, "volumes"))
     for f in vols:                                                     # cached gzip-compressed
         with open(os.path.join(j.data_path, "volumes", f), "rb") as fh:
             assert gzip.decompress(fh.read())[:4]
@@ -147,13 +155,13 @@ def _tiles_page(tmp_path, maps):
     web = os.path.join(os.path.dirname(gallery.__file__), "web")
     site = tmp_path / "site"
     site.mkdir()
-    shutil.copy(os.path.join(web, "volume.js"), site)
+    volumejs.copy_to(site)
     paths = [write_mrc(str(tmp_path / f"class{k + 1:02d}.mrc"), m, 2.0) for k, m in enumerate(maps)]
     (site / "cmp.pay").write_bytes(gallery.compare_payload(paths, 96))
     (site / "index.html").write_text(
         '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000}#w{position:relative;width:900px;'
         'height:600px}#w canvas{position:absolute;inset:0;width:100%;height:100%}</style><div id="w"><canvas id="c">'
-        '</canvas></div><script src="volume.js"></script>', encoding="utf-8")
+        '</canvas></div>' + volumejs.tags(), encoding="utf-8")
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *a, **kw):

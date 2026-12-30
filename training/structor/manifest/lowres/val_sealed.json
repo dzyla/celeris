@@ -1,0 +1,153 @@
+{
+ "val": [
+  {
+   "emdb": "EMD-19031",
+   "pdb": "8rbg",
+   "res": 4.9,
+   "date": "2024-12-11",
+   "kb": 42593.0,
+   "average_qscore": 0.208,
+   "average_ccc": 0.73,
+   "overall_atom_inclusion": 0.642,
+   "model_to_map": 1.102
+  },
+  {
+   "emdb": "EMD-39230",
+   "pdb": "8yfu",
+   "res": 4.59,
+   "date": "2024-10-09",
+   "kb": 131073.0,
+   "average_qscore": 0.259,
+   "average_ccc": 0.721,
+   "overall_atom_inclusion": 0.769,
+   "model_to_map": 0.506
+  },
+  {
+   "emdb": "EMD-45635",
+   "pdb": "9cjl",
+   "res": 5.5,
+   "date": "2024-10-02",
+   "kb": 131073.0,
+   "average_qscore": 0.128,
+   "average_ccc": 0.643,
+   "overall_atom_inclusion": 0.586,
+   "model_to_map": 0.27
+  },
+  {
+   "emdb": "EMD-16821",
+   "pdb": "8oe0",
+   "res": 4.6,
+   "date": "2024-02-07",
+   "kb": 42593.0,
+   "average_qscore": 0.208,
+   "average_ccc": 0.747,
+   "overall_atom_inclusion": 0.43,
+   "modelling_refinement_protocol": "RIGID BODY FIT",
+   "model_to_map": 1.081
+  },
+  {
+   "emdb": "EMD-35276",
+   "pdb": "8i9m",
+   "res": 5.19,
+   "date": "2024-02-14",
+   "kb": 32001.0,
+   "average_qscore": 0.143,
+   "average_ccc": 0.836,
+   "overall_atom_inclusion": 1.0
+  },
+  {
+   "emdb": "EMD-43239",
+   "pdb": "8vhj",
+   "res": 5.9,
+   "date": "2024-12-11",
+   "kb": 20354.0,
+   "average_qscore": 0.082,
+   "average_ccc": 0.719,
+   "overall_atom_inclusion": 0.766,
+   "model_to_map": 1.354
+  },
+  {
+   "emdb": "EMD-42944",
+   "pdb": "8v3b",
+   "res": 6.4,
+   "date": "2024-03-13",
+   "kb": 186625.0,
+   "average_qscore": 0.217,
+   "average_ccc": 0.704,
+   "overall_atom_inclusion": 0.843,
+   "modelling_refinement_protocol": "OTHER"
+  },
+  {
+   "emdb": "EMD-38541",
+   "pdb": "8xou",
+   "res": 5.58,
+   "date": "2024-04-10",
+   "kb": 67109.0,
+   "average_qscore": 0.152,
+   "average_ccc": 0.786,
+   "overall_atom_inclusion": 0.538
+  },
+  {
+   "emdb": "EMD-40208",
+   "pdb": "8glt",
+   "res": 6.5,
+   "date": "2024-03-27",
+   "kb": 192915.0,
+   "average_qscore": 0.213,
+   "average_ccc": 0.693,
+   "overall_atom_inclusion": 0.837,
+   "modelling_refinement_protocol": "FLEXIBLE FIT",
+   "model_to_map": 0.159
+  },
+  {
+   "emdb": "EMD-36479",
+   "pdb": "8jpg",
+   "res": 6.76,
+   "date": "2024-04-17",
+   "kb": 55297.0,
+   "average_qscore": 0.143,
+   "average_ccc": 0.786,
+   "overall_atom_inclusion": 0.968
+  },
+  {
+   "emdb": "EMD-41633",
+   "pdb": "8tuw",
+   "res": 7.9,
+   "date": "2024-03-13",
+   "kb": 186625.0,
+   "average_qscore": 0.087,
+   "average_ccc": 0.478,
+   "overall_atom_inclusion": 0.923
+  },
+  {
+   "emdb": "EMD-35866",
+   "pdb": "8izn",
+   "res": 6.67,
+   "date": "2024-04-10",
+   "kb": 67109.0,
+   "average_qscore": 0.124,
+   "average_ccc": 0.752,
+   "overall_atom_inclusion": 0.992
+  },
+  {
+   "emdb": "EMD-19853",
+   "pdb": "9eof",
+   "res": 7.7,
+   "date": "2024-06-12",
+   "kb": 67109.0,
+   "average_qscore": 0.045,
+   "average_ccc": 0.326,
+   "overall_atom_inclusion": 0.684
+  },
+  {
+   "emdb": "EMD-40573",
+   "pdb": "8sl4",
+   "res": 7.0,
+   "date": "2024-04-03",
+   "kb": 108001.0,
+   "average_qscore": 0.037,
+   "overall_atom_inclusion": 0.752,
+   "model_to_map": 0.226
+  }
+ ]
+}

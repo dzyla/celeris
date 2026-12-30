@@ -1,0 +1,268 @@
+{
+ "record": "auto-chain-rc-044 gate55 check",
+ "code_commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+ "runs_checked": "the R6 chain projects of the 1cfcef747 study (cluster jobs 96715-96719), read only",
+ "what": "for every InitialModel of every route, the shift range of the 44a067e5b rule (jobs_initial.auto_shift_a with off_centre_classes) on the job's own input (its classes, its max_particles draw by its seed, its mask diameter), against the range the job recorded (summary sgd_shift); off_centre_classes / share = the classes the new rule finds centred off their particles, whatever its condition decides; others_p90_a = the 90th percentile of the other particles' offsets, base_a = 0.1 x the mask (the rule leaves classes out only when others_p90_a <= base_a)",
+ "script": "<development scripts>/ISR044/gate55_check.py (cluster job 97177, CPU)",
+ "sets": {
+  "betagal": [
+   {
+    "job": 6,
+    "name": "006_initialmodel_D2_sgd_from005",
+    "particles": 6119,
+    "mask_a": 243.8,
+    "recorded_range_a": 40.2,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 32.1 A x 1.25, at least 0.1 x the 244 A mask",
+    "rule_044_range_a": 40.2,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 32.1 A x 1.25, at least 0.1 x the 244 A mask",
+    "off_centre_classes": 2,
+    "off_centre_particle_share": 0.0497,
+    "others_p90_a": 28.1,
+    "base_a": 24.4,
+    "changes": false
+   },
+   {
+    "job": 17,
+    "name": "017_initialmodel_D2_sgd_from015",
+    "particles": 2178,
+    "mask_a": 243.8,
+    "recorded_range_a": 33.6,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 26.9 A x 1.25, at least 0.1 x the 244 A mask",
+    "rule_044_range_a": 33.6,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 26.9 A x 1.25, at least 0.1 x the 244 A mask",
+    "off_centre_classes": 0,
+    "off_centre_particle_share": 0.0,
+    "others_p90_a": 26.9,
+    "base_a": 24.4,
+    "changes": false
+   },
+   {
+    "job": 24,
+    "name": "024_initialmodel_D2_sgd_from023",
+    "particles": 4806,
+    "mask_a": 243.8,
+    "recorded_range_a": 32.4,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 25.9 A x 1.25, at least 0.1 x the 244 A mask",
+    "rule_044_range_a": 32.4,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 25.9 A x 1.25, at least 0.1 x the 244 A mask",
+    "off_centre_classes": 0,
+    "off_centre_particle_share": 0.0,
+    "others_p90_a": 25.9,
+    "base_a": 24.4,
+    "changes": false
+   }
+  ],
+  "t20s": [
+   {
+    "job": 6,
+    "name": "006_initialmodel_D7_sgd_from005",
+    "particles": 13209,
+    "mask_a": 243.8,
+    "recorded_range_a": 53.0,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 42.4 A x 1.25, at least 0.1 x the 244 A mask",
+    "rule_044_range_a": 53.0,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 42.4 A x 1.25, at least 0.1 x the 244 A mask",
+    "off_centre_classes": 4,
+    "off_centre_particle_share": 0.0783,
+    "others_p90_a": 37.6,
+    "base_a": 24.4,
+    "changes": false
+   },
+   {
+    "job": 17,
+    "name": "017_initialmodel_D7_sgd_from015",
+    "particles": 8794,
+    "mask_a": 243.8,
+    "recorded_range_a": 42.6,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 34.1 A x 1.25, at least 0.1 x the 244 A mask",
+    "rule_044_range_a": 42.6,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 34.1 A x 1.25, at least 0.1 x the 244 A mask",
+    "off_centre_classes": 1,
+    "off_centre_particle_share": 0.0376,
+    "others_p90_a": 31.8,
+    "base_a": 24.4,
+    "changes": false
+   },
+   {
+    "job": 24,
+    "name": "024_initialmodel_D7_sgd_from023",
+    "particles": 10401,
+    "mask_a": 243.8,
+    "recorded_range_a": 47.5,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 38.0 A x 1.25, at least 0.1 x the 244 A mask",
+    "rule_044_range_a": 47.5,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 38.0 A x 1.25, at least 0.1 x the 244 A mask",
+    "off_centre_classes": 3,
+    "off_centre_particle_share": 0.0769,
+    "others_p90_a": 32.5,
+    "base_a": 24.4,
+    "changes": false
+   }
+  ],
+  "10028": [
+   {
+    "job": 6,
+    "name": "006_initialmodel_C1_sgd_from005",
+    "particles": 13836,
+    "mask_a": 455.0,
+    "recorded_range_a": 45.5,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 32.9 A x 1.25, at least 0.1 x the 455 A mask",
+    "rule_044_range_a": 45.5,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 32.9 A x 1.25, at least 0.1 x the 455 A mask",
+    "off_centre_classes": 0,
+    "off_centre_particle_share": 0.0,
+    "others_p90_a": 32.9,
+    "base_a": 45.5,
+    "changes": false
+   },
+   {
+    "job": 17,
+    "name": "017_initialmodel_C1_sgd_from015",
+    "particles": 8658,
+    "mask_a": 455.0,
+    "recorded_range_a": 45.5,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 27.9 A x 1.25, at least 0.1 x the 455 A mask",
+    "rule_044_range_a": 45.5,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 27.9 A x 1.25, at least 0.1 x the 455 A mask",
+    "off_centre_classes": 0,
+    "off_centre_particle_share": 0.0,
+    "others_p90_a": 27.9,
+    "base_a": 45.5,
+    "changes": false
+   },
+   {
+    "job": 24,
+    "name": "024_initialmodel_C1_sgd_from023",
+    "particles": 11674,
+    "mask_a": 455.0,
+    "recorded_range_a": 45.5,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 30.3 A x 1.25, at least 0.1 x the 455 A mask",
+    "rule_044_range_a": 45.5,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 30.3 A x 1.25, at least 0.1 x the 455 A mask",
+    "off_centre_classes": 0,
+    "off_centre_particle_share": 0.0,
+    "others_p90_a": 30.3,
+    "base_a": 45.5,
+    "changes": false
+   }
+  ],
+  "10345": [
+   {
+    "job": 6,
+    "name": "006_initialmodel_C1_sgd_from005",
+    "particles": 35459,
+    "mask_a": 243.8,
+    "recorded_range_a": 67.2,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 53.8 A x 1.25, at least 0.1 x the 244 A mask",
+    "rule_044_range_a": 67.2,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 53.8 A x 1.25, at least 0.1 x the 244 A mask",
+    "off_centre_classes": 14,
+    "off_centre_particle_share": 0.1768,
+    "others_p90_a": 37.2,
+    "base_a": 24.4,
+    "changes": false
+   },
+   {
+    "job": 17,
+    "name": "017_initialmodel_C1_sgd_from015",
+    "particles": 31037,
+    "mask_a": 243.8,
+    "recorded_range_a": 62.7,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 50.2 A x 1.25, at least 0.1 x the 244 A mask",
+    "rule_044_range_a": 62.7,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 50.2 A x 1.25, at least 0.1 x the 244 A mask",
+    "off_centre_classes": 9,
+    "off_centre_particle_share": 0.1463,
+    "others_p90_a": 34.9,
+    "base_a": 24.4,
+    "changes": false
+   },
+   {
+    "job": 24,
+    "name": "024_initialmodel_C1_sgd_from023",
+    "particles": 13056,
+    "mask_a": 243.8,
+    "recorded_range_a": 42.9,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 34.3 A x 1.25, at least 0.1 x the 244 A mask",
+    "rule_044_range_a": 42.9,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 34.3 A x 1.25, at least 0.1 x the 244 A mask",
+    "off_centre_classes": 0,
+    "off_centre_particle_share": 0.0,
+    "others_p90_a": 34.3,
+    "base_a": 24.4,
+    "changes": false
+   }
+  ],
+  "10444": [
+   {
+    "job": 6,
+    "name": "006_initialmodel_C8_sgd_from005",
+    "particles": 84395,
+    "mask_a": 178.8,
+    "recorded_range_a": 56.2,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 45.0 A x 1.25, at least 0.1 x the 179 A mask",
+    "rule_044_range_a": 56.2,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 45.0 A x 1.25, at least 0.1 x the 179 A mask",
+    "off_centre_classes": 14,
+    "off_centre_particle_share": 0.2432,
+    "others_p90_a": 27.3,
+    "base_a": 17.9,
+    "changes": false
+   },
+   {
+    "job": 17,
+    "name": "017_initialmodel_C8_sgd_from015",
+    "particles": 52233,
+    "mask_a": 178.8,
+    "recorded_range_a": 56.2,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 45.0 A x 1.25, at least 0.1 x the 179 A mask",
+    "rule_044_range_a": 17.9,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets without the 8 classes centred off their particles (13,014 of 52,233 particles: median offset above 0.15 x the mask, the particles mostly on one side of the class image; the other particles centred as a picker centres them): 90th percentile 12.0 A x 1.25, at least 0.1 x the 179 A mask",
+    "off_centre_classes": 8,
+    "off_centre_particle_share": 0.2492,
+    "others_p90_a": 12.0,
+    "base_a": 17.9,
+    "changes": true
+   },
+   {
+    "job": 24,
+    "name": "024_initialmodel_C8_sgd_from023",
+    "particles": 84395,
+    "mask_a": 178.8,
+    "recorded_range_a": 56.2,
+    "recorded_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 45.0 A x 1.25, at least 0.1 x the 179 A mask",
+    "rule_044_range_a": 56.2,
+    "rule_044_why": "005_class2d_K50_on004's 2D offsets: 90th percentile 45.0 A x 1.25, at least 0.1 x the 179 A mask",
+    "off_centre_classes": 14,
+    "off_centre_particle_share": 0.2432,
+    "others_p90_a": 27.3,
+    "base_a": 17.9,
+    "changes": false
+   }
+  ]
+ },
+ "summary": {
+  "betagal": {
+   "initialmodels": 3,
+   "changed": []
+  },
+  "t20s": {
+   "initialmodels": 3,
+   "changed": []
+  },
+  "10028": {
+   "initialmodels": 3,
+   "changed": []
+  },
+  "10345": {
+   "initialmodels": 3,
+   "changed": []
+  },
+  "10444": {
+   "initialmodels": 3,
+   "changed": [
+    "017_initialmodel_C8_sgd_from015"
+   ]
+  }
+ }
+}

@@ -1,0 +1,213 @@
+{
+  "flipped": false,
+  "score": 0.6865,
+  "angle_deg": 179.982,
+  "fsc05_unmasked_a": 100.26666323343913,
+  "fsc05_job_mask_a": 2.088888817363315,
+  "map": "EMPIAR-13411 helical Refine3D 071 map.mrc (2.03 A, 809,282 segments)",
+  "reference": "EMD-60902",
+  "apix": 0.7519999742507935,
+  "note": "The final helical Refine3D of the EMPIAR-13411 project (job 070 of the first run) run again at 1cfcef747 as job 071 from the same project's preceding jobs (particles 069, poses 068, reference and helix 067; these were not run again); map-to-map comparison with EMD-60902 by the scoring of record pilus-vs-emd60902 (the first run's map rescored at this commit gives the same values: record_map_rescored).",
+  "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+  "cluster_job": "96784",
+  "cards": "4 x NVIDIA RTX 4500 Ada Generation",
+  "job": {
+    "name": "071_refine3d_rr50_of070",
+    "resolution_a": 2.03,
+    "resolution_interp_a": 2.031,
+    "resolution_relion_a": 2.032,
+    "resolution_unmasked_a": 2.23,
+    "particles": 809282,
+    "particles_used": 809282,
+    "box": 400,
+    "apix": 0.752,
+    "box_source": "job 071's summary.json (box, apix) in the run folder of cluster job 96784; added to this record by edF (fill 1227), gather.py now copies them",
+    "duplicates_removed": 136,
+    "seconds": 2888.6,
+    "helical_last": {
+      "rise_a": [
+        8.00229,
+        8.00139
+      ],
+      "twist_deg": [
+        94.57597,
+        94.57607
+      ],
+      "flipped": 0,
+      "wrapped": 0.0036
+    },
+    "settings": {
+      "sym": "C1",
+      "n_iter": 10,
+      "insertion": "final",
+      "late_rescue_auto": false,
+      "late_rescue_iters": [],
+      "rescue_iters": [
+        2,
+        4
+      ],
+      "local_reg": true,
+      "ref_denmod": true,
+      "helical_rise_a": 8.00121,
+      "helical_twist_deg": 94.57538,
+      "helical_search": true,
+      "helical_lock_iters": 8,
+      "helical_start": "map",
+      "helical_z_percentage": 0.3
+    },
+    "validation_status": "unknown",
+    "band_edge_check": "the band-edge check crosses at shell 148 (148.0 reported)",
+    "log_iterations": [
+      "[3d] particles it 1 of 10: align 18.00 A, step 9.71 deg, pose change median 9.71 deg (90%: 13.7), shift 2.48 A, 74% off the grid centre, pose posterior sd 0.74 steps (599.8s)",
+      "[3d] particles it 2 of 10: align 10.74 A, step 9.71 deg, pose change median 0.03 deg (90%: 9.7), shift 2.44 A, 43% off the grid centre, pose posterior sd 0.18 steps (674.8s)",
+      "[3d] particles it 3 of 10: align 7.00 A, step 9.71 deg, pose change median 0.05 deg (90%: 9.7), shift 0.69 A, 39% off the grid centre, pose posterior sd 0.03 steps (745.9s)",
+      "[3d] particles it 4 of 10: align 4.85 A, step 9.71 deg, pose change median 0.03 deg (90%: 13.7), shift 0.38 A, 21% off the grid centre, pose posterior sd 0.00 steps (855.4s)",
+      "[3d] particles it 5 of 10: align 3.46 A, step 4.85 deg, pose change median 0.03 deg (90%: 4.9), shift 0.29 A, 18% off the grid centre, pose posterior sd 0.00 steps (1014.5s)",
+      "[3d] particles it 6 of 10: align 2.51 A, step 2.43 deg, pose change median 0.04 deg (90%: 3.4), shift 0.16 A, 32% off the grid centre, pose posterior sd 0.03 steps (1297.3s)",
+      "[3d] particles it 7 of 10: align 2.05 A, step 1.21 deg, pose change median 1.21 deg (90%: 1.7), shift 0.09 A, 42% off the grid centre, pose posterior sd 0.31 steps (1645.5s)",
+      "[3d] particles it 8 of 10: align 2.02 A, step 0.61 deg, pose change median 0.61 deg (90%: 0.9), shift 0.06 A, 55% off the grid centre, pose posterior sd 0.53 steps (1986.4s)",
+      "[3d] particles it 9 of 10: align 2.02 A, step 0.50 deg, pose change median 0.04 deg (90%: 0.7), shift 0.03 A, 30% off the grid centre, pose posterior sd 0.61 steps (2311.7s)",
+      "[3d] particles it 10 of 10: align 2.02 A, step 0.50 deg, pose change median 0.03 deg (90%: 0.5), shift 0.02 A, 20% off the grid centre, pose posterior sd 0.61 steps (2635.9s)"
+    ]
+  },
+  "half_sets": {
+    "source": "job 071's summary.json (validation record, version 5) and run log in the run folder of cluster job 96784; added to this record by fx8 (fill 1227)",
+    "status": "unknown",
+    "split": "filament_redone",
+    "summary": "Halves of 068_heterorefine_K4_hel_on063 cut filaments: made again by filament, so the new halves share references in their poses' history. Both halves started from one map low-passed to 18 Å: the resolution after this re-split at existing poses is measured from that coarse common start.",
+    "poses_from": "068_heterorefine_K4_hel_on063",
+    "filaments_in_both_halves_of_poses_job": 3763,
+    "filament_groups": 35649,
+    "filament_groups_rule": "touching filaments (segments closer than half a step; 59 pairs) and collinear pieces of one filament (gap shorter than the box; 8695 pairs) counted as one",
+    "filaments": 44403,
+    "log_resplit": "3763 of 35649 filaments were in both half sets (touching filaments and collinear pieces counted as one): halves made again by filament",
+    "halves_segments": [
+      404646,
+      404636
+    ],
+    "common_start": {
+      "map_of": "067_refine3d_helical_on063",
+      "lowpass_a": 18.0,
+      "log": "the half sets were made again at 068_heterorefine_K4_hel_on063's poses: both halves start from one map at 18 A, not 8.0 A"
+    },
+    "shared_reference_a": 2.58,
+    "shared": [
+      {
+        "limit_a": 14.82,
+        "what": "lineage of 068_heterorefine_K4_hel_on063"
+      },
+      {
+        "limit_a": 13.54,
+        "what": "both halves started from one map"
+      },
+      {
+        "limit_a": 2.58,
+        "what": "poses aligned in 068_heterorefine_K4_hel_on063"
+      }
+    ],
+    "shells_above_0143_past_shared": 31,
+    "check_independent_beyond_shared": "references shared only to 2.6 Å; the FSC crossing at 2.03 Å is finer - the curve stays above 0.143 for 31 shells past that band (at least 6 required); the band-edge check crosses at shell 148 (148.0 reported)",
+    "reasons": {
+      "filament_redone": "unknown",
+      "near_duplicates_in_both_halves": "note: 64 particles (0.0%) have another particle of the other half set within 7.5 Å on their micrograph",
+      "helical_screw_shared": "unknown",
+      "fit_under_other_split": "unknown: 063_ctfrefine_defocus_on061 fitted these particles against half maps of 061_refine3d_helical_on060"
+    }
+  },
+  "record_map_rescored": {
+    "flipped": false,
+    "score": 0.6789,
+    "angle_deg": 180.0,
+    "fsc05_unmasked_a": 100.26666323343913,
+    "fsc05_job_mask_a": 2.088888817363315,
+    "map": "EMPIAR-13411 helical Refine3D 070 map.mrc (2.06 A, 809,282 segments)",
+    "reference": "EMD-60902",
+    "apix": 0.7519999742507935
+  },
+  "first_run": {
+    "source": "records/data/pilus-vs-emd60902-rc.json (the quoted values); job 070's summary / run log on the cluster (seconds, iterations; code 3cee47f1a)",
+    "values": {
+      "flipped": false,
+      "score": 0.6789,
+      "angle_deg": 180.0,
+      "fsc05_unmasked_a": 100.26666323343913,
+      "fsc05_job_mask_a": 2.088888817363315,
+      "map": "EMPIAR-13411 helical Refine3D 070 map.mrc (2.06 A, 809,282 segments)",
+      "reference": "EMD-60902",
+      "apix": 0.7519999742507935
+    },
+    "resolution_a": 2.06,
+    "resolution_unmasked_a": 2.24,
+    "particles": 809282,
+    "particles_used": 809282,
+    "seconds": 2990.5,
+    "helical_last": {
+      "rise_a": [
+        8.0013,
+        8.0013
+      ],
+      "twist_deg": [
+        94.57415,
+        94.57426
+      ],
+      "flipped": 0,
+      "wrapped": 0.0022
+    },
+    "card": "4 x NVIDIA RTX 4500 Ada Generation (24 GB), cluster job of 8 slots",
+    "settings": {
+      "sym": "C1",
+      "n_iter": 10,
+      "insertion": "final",
+      "late_rescue_auto": null,
+      "late_rescue_iters": [],
+      "rescue_iters": [
+        2,
+        4
+      ],
+      "local_reg": true,
+      "ref_denmod": true,
+      "helical_rise_a": 8.00121,
+      "helical_twist_deg": 94.57538,
+      "helical_search": true,
+      "helical_lock_iters": 8,
+      "helical_start": "map",
+      "helical_z_percentage": 0.3
+    },
+    "log": {
+      "iterations": [
+        "[3d] particles it 1 of 10: align 8.00 A, step 4.31 deg, pose change median 0.00 deg (90%: 4.3), shift 0.43 A, 23% off the grid centre, pose posterior sd 0.82 steps (1016.0s)",
+        "[3d] particles it 2 of 10: align 5.47 A, step 2.16 deg, pose change median 0.03 deg (90%: 2.2), shift 0.20 A, 36% off the grid centre, pose posterior sd 0.28 steps (1125.3s)",
+        "[3d] particles it 3 of 10: align 3.86 A, step 1.08 deg, pose change median 0.03 deg (90%: 1.5), shift 0.28 A, 59% off the grid centre, pose posterior sd 0.30 steps (1273.3s)",
+        "[3d] particles it 4 of 10: align 2.79 A, step 0.54 deg, pose change median 0.54 deg (90%: 0.8), shift 0.19 A, 62% off the grid centre, pose posterior sd 0.50 steps (1520.9s)",
+        "[3d] particles it 5 of 10: align 2.07 A, step 0.50 deg, pose change median 0.50 deg (90%: 0.7), shift 0.06 A, 42% off the grid centre, pose posterior sd 0.52 steps (1897.6s)",
+        "[3d] particles it 6 of 10: align 2.05 A, step 0.50 deg, pose change median 0.00 deg (90%: 0.5), shift 0.01 A, 19% off the grid centre, pose posterior sd 0.53 steps (2338.4s)",
+        "[3d] particles it 7 of 10: align 2.05 A, step 0.50 deg, pose change median 0.00 deg (90%: 0.5), shift 0.00 A, 10% off the grid centre, pose posterior sd 0.53 steps (2786.6s)"
+      ],
+      "helical": [
+        "[helical] axis on z by symmetry correlation: 1.000 (this hand; 0.673 with the twist's sign reversed), 70 s",
+        "[helical] no local regularisation or rescue searches in helical refinement",
+        "[helical] rise 8.0012 A, twist 94.5754 deg, C1 about the axis, outer diameter 75 A",
+        "[helical] priors: tilt 90 +- 15 deg, psi +- 10 deg, across the axis +- 5 A; 2768 of 809282 poses moved into them",
+        "[helical] symmetry per half: rise 8.0095 / 8.0095 A, twist 94.5794 / 94.5794 deg (halves differ 0.0000 A, 0.0000 deg; searched +-2 % / +-1 deg about the last values within 7.761 - 8.241 A, 91.58 - 97.58 deg; 1.3 s)",
+        "[helical] symmetry per half: rise 8.0045 / 8.0045 A, twist 94.5766 / 94.5766 deg (halves differ 0.0000 A, 0.0000 deg; searched +-2 % / +-1 deg about the last values within 7.761 - 8.241 A, 91.58 - 97.58 deg; 0.9 s)",
+        "[helical] symmetry per half: rise 8.0023 / 8.0023 A, twist 94.5742 / 94.5766 deg (halves differ 0.0000 A, 0.0024 deg; searched +-2 % / +-1 deg about the last values within 7.761 - 8.241 A, 91.58 - 97.58 deg; 0.9 s)",
+        "[helical] symmetry per half: rise 8.0013 / 8.0013 A, twist 94.5742 / 94.5743 deg (halves differ 0.0000 A, 0.0001 deg; searched +-2 % / +-1 deg about the last values within 7.761 - 8.241 A, 91.58 - 97.58 deg; 0.9 s)",
+        "[helical] symmetry per half: rise 8.0013 / 8.0013 A, twist 94.5742 / 94.5743 deg (halves differ 0.0000 A, 0.0001 deg; searched +-2 % / +-1 deg about the last values within 7.761 - 8.241 A, 91.58 - 97.58 deg; 0.9 s)",
+        "[helical] symmetry per half: rise 8.0013 / 8.0013 A, twist 94.5742 / 94.5743 deg (halves differ 0.0000 A, 0.0001 deg; searched +-2 % / +-1 deg about the last values within 7.761 - 8.241 A, 91.58 - 97.58 deg; 0.9 s)"
+      ],
+      "final": [
+        "[3d] final resolution (FSC 0.143, solvent mask, corrected) 2.1 A (unmasked 2.2 A), 2938.2s",
+        "[fsc] map: corrected 2.06, tight 2.06, loose 2.12, spherical 2.12, unmasked 2.25 A at FSC 0.143",
+        "[validation] verified: Half sets kept apart; references shared only to 6.5 A. This says the FSC is a gold-standard one, not that the map is right."
+      ],
+      "load": [
+        "[load] all 809282 particles loaded in 780.0s (5 s of it waiting for the stacks to be read, 259.0 GB at 332 MB per s)",
+        "[load] waited 780.0s for 809282 particles"
+      ],
+      "warnings": [
+        "[sharpen] warning: 61.3 % of the low-passed density lies outside the mask: it cuts the particle. Make the mask larger (MaskCreate: extend, a lower threshold)",
+        "[sharpen] warning: local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+      ]
+    }
+  }
+}

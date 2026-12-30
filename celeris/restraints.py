@@ -80,6 +80,7 @@ def library() -> dict:
         with gzip.open(os.path.join(_DATA, "monomers.json.gz"), "rt") as f:
             lib = json.load(f)
         _dna_phosphate(lib["monomers"])
+        _purine_base(lib["monomers"])
         try:
             with open(os.path.join(_DATA, "SOURCES.json"), encoding="utf-8") as f:
                 own = json.load(f).get("celeris_monomers", {}).get("monomers", [])
@@ -159,7 +160,7 @@ def user_monomers() -> dict:
 # Context-local (contextvars): an editor engine's scope never leaks into another's or into code that runs after it.
 import contextvars as _cv
 _CCD_VAR: _cv.ContextVar = _cv.ContextVar("celeris_ccd_lookup", default=None)
-CCD_KEY = "ccd2"                      # in user_key() while a lookup is set: topologies built with CCD entries are not reused
+CCD_KEY = "ccd3"                      # in user_key() while a lookup is set: topologies built with CCD entries are not reused
                                       # without one (and the other way round); a topology also records which entries it
                                       # was built from (Topology.ccd_resolved: modelzone's cache checks them again)
 
@@ -420,6 +421,35 @@ def _dna_phosphate(mons: dict):
                 g[3:] = list(rg[k])
 
 
+# The purine of 2MG, AMP and ADP is G's / A's ring. Their entries were measured in PDB entries that carry these residues
+# (scripts/make_monomer_restraints.py sets 2mg <= 3.0 A, amp / adp <= 1.5 A), which were refined against dictionaries
+# with another ring (the CCP4 library's AMP / ADP: C4 - C5 1.49 A), so the measured ring sits between that and the real
+# one: 2MG C4 - C5 1.469 A, C5 - C4 - N3 119.1 deg; AMP 1.456, 120.7; ADP 1.435, 122.3 - where G / A, measured in RNA
+# chains <= 1.5 A, read 1.376 / 1.381 A and 128.8 / 127.0 deg (Parkinson et al. 1996: 1.379 / 1.383, 128.6 / 126.8;
+# geostd's 2MG: 1.382, 128.75). Bonds and angles among these atoms take the parent's value and sigma.
+PURINE_BASE = frozenset(("N1", "C2", "N3", "C4", "C5", "C6", "N7", "C8", "N9", "N2", "O6", "N6", "C1'"))
+PURINE_PARENT = {"2MG": "G", "AMP": "A", "ADP": "A"}
+
+
+def _purine_base(mons: dict):
+    for code, parent in PURINE_PARENT.items():
+        m, q = mons.get(code), mons.get(parent)
+        if m is None or q is None:
+            continue
+        qa, a = q["atoms"], m["atoms"]
+        qb = {frozenset((qa[b[0]], qa[b[1]])): b[2:] for b in q["bonds"]}
+        qg = {(qa[g[0]], qa[g[1]], qa[g[2]]): g[3:] for g in q["angles"]}
+        qg.update({k[::-1]: v for k, v in list(qg.items())})
+        for b in m["bonds"]:
+            k = frozenset((a[b[0]], a[b[1]]))
+            if k <= PURINE_BASE and k in qb:
+                b[2:] = list(qb[k])
+        for g in m["angles"]:
+            k = (a[g[0]], a[g[1]], a[g[2]])
+            if set(k) <= PURINE_BASE and k in qg:
+                g[3:] = list(qg[k])
+
+
 def grids() -> dict:
     """Top8000 percentile grids (float32, per residue class): {key: (lo, hi, array)}."""
     global _GRIDS
@@ -435,7 +465,8 @@ def grids() -> dict:
             if k.startswith("smooth"):
                 v = a.astype(np.float32) / 50.0
             else:
-                v = np.where(a > 0, 10.0 ** ((a.astype(np.float32) - 1) / 254 * 7 - 7), 0.0).astype(np.float32)
+                steps = float(np.iinfo(a.dtype).max - 1)        # (16 bits; a file of 8-bit values: 254 steps)
+                v = np.where(a > 0, 10.0 ** ((a.astype(np.float64) - 1) / steps * 7 - 7), 0.0).astype(np.float32)
             _GRIDS[k] = (np.asarray(lo, float), np.asarray(hi, float), v)
     return _GRIDS
 
@@ -469,6 +500,49 @@ SS_BOND, SS_ANGLE, SS_TORSION = (2.050, 0.02), (103.5, 1.8), (-85.3, 15.0, 2)
 RADII = {"C": 1.75, "N": 1.55, "O": 1.40, "S": 1.80, "SE": 1.90, "P": 1.80, "F": 1.30, "CL": 1.75, "BR": 1.95, "I": 2.15,
          "MG": 0.70, "ZN": 0.75, "CA": 1.00, "NA": 1.00, "K": 1.33, "MN": 0.65, "FE": 0.65, "CU": 0.70, "NI": 0.65, "CO": 0.65}
 R_C_SP2, R_H_POLAR, R_H_AROM, R_H_APOLAR = 1.65, 1.00, 1.00, 1.17
+# A metal ion and an atom that coordinates it (N, O, S / Se of another residue) are in contact at the coordination
+# distance, not at the radii's sum: Zn 0.75 + S 1.80 less the contact term's margin starts repelling at 2.40 A, a Zn -
+# S(Cys) bond is 2.31 A, Zn - N(His) 2.03 (repelled from 2.15), Cu - S 2.15 (from 2.35). Distances of Harding 2006
+# (Acta Cryst. D62, 678: the shortest of water / carboxylate / carbonyl O, His N, Cys S per metal); another metal or
+# pair: the radii's sum less METAL_COORD_ALLOW. pair_r0 takes the smaller of this and the radii's sum.
+METAL_COORD = {"NA": {"O": 2.38}, "MG": {"O": 2.07}, "K": {"O": 2.74}, "CA": {"O": 2.36},
+               "MN": {"O": 2.15, "N": 2.21, "S": 2.35}, "FE": {"O": 2.04, "N": 2.16, "S": 2.30},
+               "CO": {"O": 2.05, "N": 2.14, "S": 2.25}, "CU": {"O": 1.99, "N": 2.02, "S": 2.15},
+               "ZN": {"O": 1.99, "N": 2.03, "S": 2.31}}
+METAL_COORD_ALLOW = 0.25
+# The contact term repels from the contact distance less its margin (modelrefine.NB_MARGIN), so a metal's contact distance
+# is its coordination distance plus that margin: the repulsion starts at the coordination distance. At the coordination
+# distance itself (the first form of this rule) the density pulled each ion onto the onset, 0.15 A inside: row 67's zinc
+# sites (37XD, 9WQ7, 9WDW) refined to Zn - S 2.13 - 2.17 and Zn - N 1.87 - 1.90 A, Phenix's bond rmsd 0.0068 -> 0.0126.
+METAL_ONSET_MARGIN = 0.15                           # = modelrefine.NB_MARGIN (tests/test_restraints.py checks it)
+METAL_LIGAND = {"N": 0, "O": 1, "S": 2, "SE": 2}
+
+
+def metal_elements() -> dict:
+    """{element: contact radius} of the metals: RADII's, else Probe's ion radius (modelh's table)."""
+    from .modelh import _PROBE
+    return {e: RADII.get(e, r) for e, (r, _c, kind) in _PROBE.items() if kind == "M" and e not in ("SI", "TE", "SB", "GE")}
+
+
+def metal_contacts(el, n_all: int):
+    """Per atom (heavy atoms el, then hydrogens up to n_all): the row of its metal in the table (-1: not a metal), its
+    column as a coordinating atom (-1: none), and the table (metals, 3) of contact distances (METAL_COORD plus
+    METAL_ONSET_MARGIN: the contact term's repulsion starts at the coordination distance)."""
+    met = metal_elements()
+    order = sorted(met)
+    row = np.full(n_all, -1, np.int64)
+    col = np.full(n_all, -1, np.int64)
+    el = np.asarray(el).astype(str)
+    for k, e in enumerate(order):
+        row[:len(el)][el == e] = k
+    for e, c in METAL_LIGAND.items():
+        col[:len(el)][el == e] = c
+    tab = np.zeros((len(order), 3), np.float32)
+    lig_r = {0: RADII["N"], 1: RADII["O"], 2: RADII["S"]}
+    for k, e in enumerate(order):
+        for c, name in enumerate(("N", "O", "S")):
+            tab[k, c] = METAL_COORD.get(e, {}).get(name, met[e] + lig_r[c] - METAL_COORD_ALLOW) + METAL_ONSET_MARGIN
+    return row, col, tab
 COV = {"H": 0.31, "C": 0.76, "N": 0.71, "O": 0.66, "S": 1.05, "P": 1.07, "SE": 1.20, "F": 0.57, "CL": 1.02, "BR": 1.20, "I": 1.39}
 
 
@@ -525,6 +599,7 @@ class Topology:
     radius: np.ndarray = None                       # heavy + ridden hydrogens
     polar_h: np.ndarray = None
     acceptor: np.ndarray = None
+    hb_role: np.ndarray = None                      # heavy + ridden H: bit 1 H-bond donor, bit 2 acceptor (pair_r0)
     excl: np.ndarray = None                         # sorted i * N + j (i < j)
     links: dict = field(default_factory=dict)
     self_restrained: list = field(default_factory=list)
@@ -790,10 +865,40 @@ def _self_restrain(t: _Terms, x: np.ndarray, el: np.ndarray, idx: list, extra=No
 KEEP_LINK_A = 8.0                  # keep_links: a peptide link kept this far
 COV_LINK_TOL = 0.35                # a self-restrained molecule's covalent bond to another residue: within the radii's sum + this
 SP2_ANGLE_MIN = 113.0              # _self_restrain: a 2-connected atom this open (or wider) is taken as sp2
+# Bonds the radii's sum misses by 0.07 A or more (it reads P - O 1.73, S - O 1.71, an ester's C - O 1.42): single-bond
+# lengths of Allen et al. 1987 (J. Chem. Soc. Perkin Trans. 2, S1): phosphate / sulfonate esters and amides, and the
+# bond of a carbonyl carbon (an acyl-enzyme's ester, an isopeptide's amide, a thioester)
+COV_POLAR = {("O", "P"): 1.60, ("N", "P"): 1.68, ("O", "S"): 1.58, ("N", "S"): 1.63}
+COV_ACYL = {"O": 1.34, "N": 1.33, "S": 1.76}
+NUCLEOTIDE_ATOMS = frozenset(("P", "O5'", "C5'", "C4'", "C3'", "O3'", "C1'"))
 LINK_ANY_A = 1.9                   # a self-restrained residue's C - N contact with its chain neighbour taken as a bond;
 LINK_NEAR_A = 3.0                  # up to this when they are numbered next to each other (a chromophore that replaced
                                    # three residues is numbered 66 between 64 and 68; its ideal shape leaves its ends ~2.5 A
                                    # from the neighbours until refined)
+
+
+def _covalent_length(el, a: int, b: int, x, bonds: dict, d0: float) -> float:
+    """The length of a bond between atoms a and b of two residues (build's "covalent" links): COV_POLAR's for a P / S to
+    an O / N, COV_ACYL's for a carbonyl carbon (one with a terminal O within 1.33 A among `bonds`) to an O / N / S, else
+    d0 (the covalent radii's sum)."""
+    key = tuple(sorted((str(el[a]), str(el[b]))))
+    if key in COV_POLAR:
+        return COV_POLAR[key]
+    for c, o in ((a, b), (b, a)):
+        if el[c] == "C" and el[o] in COV_ACYL:
+            nb = [q if p == c else p for p, q in bonds if c in (p, q)]
+            n_of = lambda k: sum(1 for p, q in bonds if k in (p, q))               # noqa: E731
+            if any(el[k] == "O" and n_of(k) == 1 and np.linalg.norm(x[k] - x[c]) < 1.33 for k in nb):
+                return COV_ACYL[str(el[o])]
+    return d0
+
+
+def link_length(el, a: int, b: int, x, bonds) -> float:
+    """The target of a covalent bond the user makes between atoms a and b (the editor's Bond, a ligand placed with a
+    link): the covalent radii's sum, or _covalent_length's value for a P / S to an O / N and for a carbonyl carbon (an
+    isopeptide 1.33 A, not 1.47)."""
+    d0 = COV.get(str(el[a]), 0.77) + COV.get(str(el[b]), 0.77)
+    return float(_covalent_length(el, a, b, x, bonds, d0))
 
 
 def build(model, cis_limit_deg: float = 60.0, no_library=(), keep_links=(), disulfides: str = "auto", log=None) -> Topology:
@@ -854,6 +959,7 @@ def build(model, cis_limit_deg: float = 60.0, no_library=(), keep_links=(), disu
         rs.append(dict(i=i, name=name, at=at, mon=mon, kind=_kind(name, mon), s=int(s), e=int(e), alias=alias))
     T.res_name = [q["name"] for q in rs]
     T.res_kind = [q["kind"] for q in rs]
+    het_res = np.array([bool(np.all(np.asarray(m.het)[s_:e_])) for s_, e_ in zip(r["start"], r["end"])], bool)
     T.res_atoms = [q["at"] for q in rs]
     tether, nh_extra = [], {}
     sr_res = []                                 # the residue of each T.self_restrained entry
@@ -902,6 +1008,22 @@ def build(model, cis_limit_deg: float = 60.0, no_library=(), keep_links=(), disu
         _apply_link(t, lib["links"][lk], rs[a]["at"], rs[b]["at"], drop)
         links[lk] = links.get(lk, 0) + 1
 
+    def numbered_next(q):                               # residue q + 1 numbered after q: the next number, or the same
+        dn = numi[q + 1] - numi[q]                      # number with an insertion code (64 -> 64A, 64A -> 64B)
+        return dn == 1 or (dn == 0 and str(r["num"][q + 1]) != str(r["num"][q]))
+
+    def goes_on_from(q):                                # residue q's C joined on to the next residue: same chain,
+        if q + 1 >= len(rs) or chain[q] != chain[q + 1] or not 0 <= numi[q + 1] - numi[q] <= 1:   # numbered next, a
+            return False                                # residue with a CA (not an ion), its N within 4 A (one
+        nxt = rs[q + 1]                                 # without an N: any of its N atoms, a chromophore's N1)
+        cq = rs[q]["at"].get("C")
+        nq = [nxt["at"]["N"]] if "N" in nxt["at"] else [k for k in nxt["at"].values() if el[k] == "N"]
+        if cq is None or not nq or "CA" not in nxt["at"] or nxt["kind"] not in ("protein", "ligand"):
+            return False
+        return float(np.min(np.linalg.norm(x[nq] - x[cq], axis=1))) < 4.0
+    def nucleotide(q):                                  # a nucleotide of the library, or a residue the library lacks
+        return q["kind"] in ("rna", "dna") or (         # with a nucleotide's sugar-phosphate atoms (a modified base):
+            q["kind"] == "ligand" and NUCLEOTIDE_ATOMS <= set(q["at"]))   # its O3' - P bond is the phosphodiester link's
     for i in range(len(rs) - 1):
         a, b = rs[i], rs[i + 1]
         t.at(1, i)
@@ -911,7 +1033,12 @@ def build(model, cis_limit_deg: float = 60.0, no_library=(), keep_links=(), disu
         if "C" in ata and "N" in atb and "CA" in ata and "CA" in atb and a["kind"] in ("protein", "ligand") and b["kind"] in ("protein", "ligand"):
             d = np.linalg.norm(x[ata["C"]] - x[atb["N"]])
             kept = d < KEEP_LINK_A and keep_links and f"{chain[i]}:{r['num'][i]}" in keep_links
-            if d < 2.5 or (numi[i + 1] - numi[i] == 1 and (d < 4.0 or kept)):
+            # a stretched link (2.5 - 4 A) needs a chain that goes on: not after a C-terminus (OXT), not to a HETATM
+            # residue that itself goes on to nothing (a free amino acid, SAH or SAM numbered after the chain's last
+            # residue, touching it; a modified residue inside the chain, MSE, keeps its links; one ending a chain
+            # stretched keeps it only through keep_links)
+            goes_on = "OXT" not in ata and not (het_res[i + 1] and not goes_on_from(i + 1))
+            if d < 2.5 or (numbered_next(i) and ((d < 4.0 and goes_on) or kept)):
                 w = _dih(x[ata["CA"]], x[ata["C"]], x[atb["N"]], x[atb["CA"]])
                 cis = abs(float(w)) < cis_limit_deg
                 pro = b["name"] == "PRO" or (b["mon"] is not None and "CD" in b["mon"]["ix"] and "PRO" in b["name"])
@@ -920,9 +1047,9 @@ def build(model, cis_limit_deg: float = 60.0, no_library=(), keep_links=(), disu
                 pep_next[i] = i + 1
                 om.append((ata["CA"], ata["C"], atb["N"], atb["CA"]))
                 omcis.append(cis)
-        if "O3'" in ata and "P" in atb and a["kind"] in ("rna", "dna") and b["kind"] in ("rna", "dna"):
+        if "O3'" in ata and "P" in atb and nucleotide(a) and nucleotide(b):
             d = np.linalg.norm(x[ata["O3'"]] - x[atb["P"]])
-            if d < 2.6 or (numi[i + 1] - numi[i] == 1 and d < 4.0):
+            if d < 2.6 or (numbered_next(i) and d < 4.0 and a["kind"] in ("rna", "dna") and b["kind"] in ("rna", "dna")):
                 add(a.get("pucker", "p") if a["kind"] == "rna" else "p", i, i + 1)
     # a residue the library lacks (self-restrained: a chromophore's N1 / C3, a modified residue's own names; or an UNK on
     # alanine's entry whose peptide link lacks an atom, a missing CA) bonded to its
@@ -941,7 +1068,26 @@ def build(model, cis_limit_deg: float = 60.0, no_library=(), keep_links=(), disu
             continue
         D = np.linalg.norm(x[ia][:, None] - x[ib][None], axis=2)
         p_, q_ = np.unravel_index(int(np.argmin(D)), D.shape)
-        if D[p_, q_] < LINK_ANY_A or (D[p_, q_] < LINK_NEAR_A and 0 < numi[i + 1] - numi[i] <= 2):
+        # up to LINK_NEAR_A only inside a chain, the first not a C-terminus: two amino acids (backbone N, CA, C: two
+        # modified residues in a row), or a residue between library amino acids (a chromophore numbered 66 between 64
+        # and 68). Two ligands numbered one after the other (lipids, detergents), or a ligand after a chain's last
+        # residue, only touch
+        aa_like = lambda q: {"N", "CA", "C"} <= set(q["at"])                         # noqa: E731
+        lib_prot = lambda k: (0 <= k < len(rs) and chain[k] == chain[i] and rs[k]["kind"] == "protein"   # noqa: E731
+                              and not own(rs[k]))
+
+        def touches(p, q):                              # residue q follows p in the chain, numbered next, C - N close
+            if not (0 <= p < len(rs) and 0 <= q < len(rs)) or chain[p] != chain[i] or chain[q] != chain[i]:
+                return False
+            if not 0 <= numi[q] - numi[p] <= 2 or "protein" not in (rs[p]["kind"], rs[q]["kind"]):   # (184A, 184)
+                return False
+            cp = [k for k in rs[p]["at"].values() if el[k] == "C"]
+            nq = [k for k in rs[q]["at"].values() if el[k] == "N"]
+            return bool(cp and nq) and float(np.min(np.linalg.norm(x[cp][:, None] - x[nq][None], axis=2))) < LINK_NEAR_A
+        chained = (aa_like(a) and aa_like(b)) or (lib_prot(i) and lib_prot(i + 2) and touches(i + 1, i + 2)) \
+            or (lib_prot(i + 1) and lib_prot(i - 1) and touches(i - 1, i))
+        if D[p_, q_] < LINK_ANY_A or (D[p_, q_] < LINK_NEAR_A and 0 < numi[i + 1] - numi[i] <= 2 and chained
+                                      and "OXT" not in a["at"]):
             t.bond(int(ia[p_]), int(ib[q_]), 1.33, 0.02)
             links["any C-N"] = links.get("any C-N", 0) + 1
     # a molecule the library lacks bonded to another residue (a covalent inhibitor on a Ser OG / Cys SG, a group on a
@@ -956,7 +1102,7 @@ def build(model, cis_limit_deg: float = 60.0, no_library=(), keep_links=(), disu
             for k in q["at"].values():
                 res_of[k] = qi
         for qi, q in enumerate(rs):
-            if (q["mon"] is not None and not q["mon"].get("ccd")) or q["kind"] != "ligand":
+            if (q["mon"] is not None and not q["mon"].get("ccd") and not q["mon"].get("user")) or q["kind"] != "ligand":
                 continue
             for k in q["at"].values():
                 for j in tree_all.query_ball_point(x[k], 2.4):
@@ -965,10 +1111,10 @@ def build(model, cis_limit_deg: float = 60.0, no_library=(), keep_links=(), disu
                         continue
                     d0 = COV.get(el[k], 0.77) + COV.get(el[b], 0.77)
                     if np.linalg.norm(x[k] - x[b]) < d0 + COV_LINK_TOL:
-                        t.bond(int(k), b, float(d0), 0.02)
+                        t.bond(int(k), b, float(_covalent_length(el, k, b, x, t.bonds, d0)), 0.02)
                         links["covalent"] = links.get("covalent", 0) + 1
-    # the user's links between any two atoms (Model.links: the editor's Bond): a bond at its target (covalent: the radii's
-    # sum unless given; a metal site: the distance it was made at), so the pair and its neighbours are no contact either
+    # the user's links between any two atoms (Model.links: the editor's Bond): a bond at its target (covalent: link_length
+    # unless given; a metal site: the distance it was made at), so the pair and its neighbours are no contact either
     ulinks = getattr(model, "links", None) or []
     if ulinks:
         kix = {f"{str(m.chain[k]).strip()}:{str(m.resseq[k]).strip()}:{str(m.name[k]).strip()}": k for k in range(n)}
@@ -977,7 +1123,7 @@ def build(model, cis_limit_deg: float = 60.0, no_library=(), keep_links=(), disu
             if a is None or b is None or a == b:
                 continue
             kind = str(lk[2]) if len(lk) > 2 else "covale"
-            d0 = lk[3] if len(lk) > 3 and lk[3] is not None else COV.get(el[a], 0.77) + COV.get(el[b], 0.77)
+            d0 = lk[3] if len(lk) > 3 and lk[3] is not None else link_length(el, int(a), int(b), x, t.bonds)
             t.bond(int(a), int(b), float(d0), 0.02 if kind == "covale" else 0.05)
             links["user " + kind] = links.get("user " + kind, 0) + 1
     # phi / psi
@@ -1079,8 +1225,9 @@ def build(model, cis_limit_deg: float = 60.0, no_library=(), keep_links=(), disu
         keep_t = np.array([(int(b), int(c)) not in mid for _, b, c, _ in T.tors], bool)
         T.tors, T.tor_v = T.tors[keep_t], T.tor_v[keep_t]
     # C-beta
-    cb = [(q["at"]["N"], q["at"]["CA"], q["at"]["C"], q["at"]["CB"]) for q in rs
-          if q["kind"] == "protein" and all(a in q["at"] for a in ("N", "CA", "C", "CB"))]
+    cb = [(q["at"]["N"], q["at"]["CA"], q["at"]["C"], q["at"]["CB"]) for q in rs   # (the ideal C-beta is an L-amino
+          if q["kind"] == "protein" and all(a in q["at"] for a in ("N", "CA", "C", "CB"))  # acid's: none for a D one)
+          and not str((q["mon"] or {}).get("group", "")).lower().startswith("d-")]
     T.cbeta = np.asarray(cb, int).reshape(-1, 4)
     T.ca = np.asarray([q["at"]["CA"] for q in rs if q["kind"] == "protein" and "CA" in q["at"]], int)
     T.protein = np.asarray([q["kind"] == "protein" for q in rs], bool)
@@ -1103,6 +1250,7 @@ CHI_LIB_TORSIONS = True     # keep the library's torsions about side-chain chi b
 # starts), CC_mask -0.0003 / +0.0023, Q +0.002 / +0.004: the library's torsion keeps side chains in staggered wells
 # the mixture's tails do not hold, so both stay.
 RIDE_NH3 = True     # NH3+ hydrogens ride on Lys NZ and on free N-termini
+CHALCOGEN = ("O", "S", "SE")   # divalent: bonded to two heavy atoms they carry no hydrogen (_build_hydrogens)
 NH3_D = 0.89        # N-H of NH3+ (free N-terminus, Lys NZ), electron-cloud length (Deis et al. 2013)
 
 
@@ -1145,6 +1293,10 @@ def _build_hydrogens(T: Topology, rs: list, lib: dict):
                 continue                            # the tautomer / charge is not known (Reduce chooses it by H-bonds)
             if RIDE_NH3 and pa == "N" and q["kind"] == "protein" and len(nb) == 1 and k == 1:
                 k, d = 3, NH3_D                     # a free N-terminus: NH3+ (the library names one H; Lys NZ's length)
+            if e in CHALCOGEN and len(nb) >= 2:
+                continue                            # an O / S / Se with two heavy neighbours has no H: the library's
+                                                    # free form names one (a nucleotide's HO3', a sugar's hydroxyl, Cys
+                                                    # HG) that a phosphodiester, glycosidic or disulfide bond replaced
             if len(nb) == 3 and k >= 1:             # the link removed one, or one H on a tertiary centre
                 tetra.append((p, nb[0], nb[1], nb[2], d, add_h(p, polar)))
             elif len(nb) == 2 and k == 1:
@@ -1167,8 +1319,9 @@ def _build_hydrogens(T: Topology, rs: list, lib: dict):
     T.n_h = len(h_parent)
     T.h_parent = np.asarray(h_parent, int)
     rad = np.zeros(n + T.n_h, np.float32)
+    met = metal_elements()                  # (a metal RADII lacks - Cd, Hg, Sr, Li ...: its ion radius, not 1.6 A)
     for i in range(n):
-        rad[i] = RADII.get(T.el[i], 1.6)
+        rad[i] = RADII.get(T.el[i], met.get(T.el[i], 1.6))
     # carbonyl and other sp2 carbons are a little smaller
     for q in rs:
         mon = q["mon"]
@@ -1187,6 +1340,51 @@ def _build_hydrogens(T: Topology, rs: list, lib: dict):
     acc = np.zeros(n + T.n_h, bool)
     acc[:n] = np.isin(T.el, ("O", "N", "S"))
     T.acceptor = acc
+    T.hb_role = _hb_roles(T, rs, adj)
+
+
+def _hb_roles(T: Topology, rs: list, adj: list) -> np.ndarray:
+    """Per atom (heavy + ridden H, H 0): bit 1 = an H-bond donor, bit 2 = an acceptor (pair_r0's heavy-atom allowance).
+    O: an acceptor; also a donor where the monomer library gives it an H (hydroxyls, whether or not the H rides) and the
+    model has not replaced that H by a second heavy neighbour (linked O3', glycosidic O). N with a library H: a donor.
+    N without one: an acceptor with fewer than three heavy neighbours (His ring N, nucleic ring N), none in a plane or
+    with three (amide, aromatic, internal Pro N), both when sp3 with three (a tertiary amine of a ligand or a modified
+    residue: protonation unknown, the library's three angles at it summing below 345 deg). A free N-terminal Pro N
+    (two heavy neighbours): a donor (NH2+). His ND1 / NE2 (tautomer unknown), waters and residues without a library
+    entry: both. Carboxylate / phosphate O pairs that share a proton (aspartic-protease dyads) are acceptor pairs here,
+    as Reduce leaves them unprotonated."""
+    n = T.n
+    role = np.zeros(n + T.n_h, np.int8)
+    for q in rs:
+        mon, at = q["mon"], q["at"]
+        hn = {_name(pa) for pa in mon["h"]} if mon is not None else None
+        for a, k in at.items():
+            e = T.el[k]
+            if e not in ("O", "N"):
+                continue
+            if hn is None or (q["name"] == "HIS" and a in ("ND1", "NE2")):
+                role[k] = 3
+            elif e == "O":
+                role[k] = 2 | (1 if a in hn and len(adj[k]) < 2 else 0)
+            elif a in hn:
+                role[k] = 1
+            elif q["name"] == "PRO" and a == "N":
+                role[k] = 1 if len(adj[k]) < 3 else 0
+            elif len(adj[k]) < 3:
+                role[k] = 2
+            else:
+                role[k] = 3 if _sp3_n(mon, a) else 0
+    return role
+
+
+def _sp3_n(mon: dict, a: str) -> bool:
+    """An N the library builds tetrahedral: in no plane group, with three angles at it summing below 345 deg (planar
+    N: 355 - 360; the library's tertiary amines, MLY NZ and EPE N1 / N4: 330 - 334)."""
+    i = mon["ix"].get(a)
+    if i is None or any(i in (g[0] if g and isinstance(g[0], (list, tuple)) else g) for g in mon.get("planes") or ()):
+        return False
+    ang = [x[3] for x in mon.get("angles") or () if x[1] == i]
+    return len(ang) == 3 and sum(ang) < 345.0
 
 
 def _build_exclusions(T: Topology):
@@ -1289,6 +1487,15 @@ class Tensors:
         self.polar_h = torch.as_tensor(T.polar_h, device=device)
         self.acceptor = torch.as_tensor(T.acceptor, device=device)
         self.is_o_n = torch.as_tensor(np.concatenate([np.isin(T.el, ("O", "N")), np.zeros(T.n_h, bool)]), device=device)
+        row, col, tab = metal_contacts(T.el, T.n + T.n_h)
+        self.metal = None                                # (most models have none: pair_r0 skips the lookup)
+        if (row >= 0).any():
+            self.metal = (it(row), it(col), fl(tab))
+        role = getattr(T, "hb_role", None)
+        if role is None:                                 # (a topology made without roles: every N / O both, as before)
+            role = np.where(np.concatenate([np.isin(T.el, ("O", "N")), np.zeros(T.n_h, bool)]), 3, 0)
+        role = torch.as_tensor(np.asarray(role, np.int64), device=device)
+        self.hb_donor, self.hb_acceptor = (role & 1) > 0, (role & 2) > 0
         self.riding = {k: (it(v[:, :-_nh(k) - 1]) if len(v) else None, fl(v[:, -_nh(k) - 1]) if len(v) else None,
                            it(v[:, -_nh(k):]) if len(v) else None) for k, v in T.riding.items()}
         self.h_parent = it(T.h_parent)
@@ -1539,6 +1746,72 @@ def ride(tt: Tensors, x: torch.Tensor) -> torch.Tensor:
     return out.index_copy(0, idx, val)
 
 
+RIDE_FADE = 0.05    # ride_weights: a ridden H's contacts fade out where its placement is singular. Each H rides on the
+                    # unit vectors from its parent: a tertiary centre's on -(u1 + u2 + u3), a planar or CH2 parent's on
+                    # -(u1 + u2), a methyl / NH3+ / NH2 on the part of its reference bond across its axis. That vector -> 0
+                    # (a flat tertiary centre with its neighbours spread evenly; the others need a bond angle of 180 deg)
+                    # leaves the H's direction undefined, and a clashing H is drawn there: near the point its direction
+                    # swings far for a small move, so the minimiser can turn it out of the clash. A morph left a C-alpha so
+                    # (|u1 + u2 + u3| 4e-4; 9VNA half map 1 from its AlphaFold start, a RefineModel run): the HA's
+                    # contacts gave gradients of 1.6e5 that no L-BFGS step could follow in float32, and every minimisation
+                    # of the job ended without moving an atom (free FSC 0.584 against 0.716). Below RIDE_FADE of that
+                    # vector's length (normal geometry: ~1; ideal tertiary centre 1, smallest in normal runs of that job
+                    # 0.11) the H's contacts are weighted by a smoothstep in its square, 0 at the point: the energy stays
+                    # smooth there. At and above RIDE_FADE every weight is 1.0 and the energy and gradient are the
+                    # unweighted ones bit for bit. 0: off
+
+
+def _ride_rho2(tt: Tensors, x: torch.Tensor):
+    """The squared length of each ridden H row's placing vector (RIDE_FADE) and the H of each row ((rows, k) per kind)."""
+    r = tt.riding
+    rho2, rows = [], []
+
+    def unit(v):
+        return unit3(v, 1e-6)
+    if r["tetra"][0] is not None:
+        a, _d, h = r["tetra"]
+        c, x1, x2, x3 = take(x, a[:, :4]).unbind(1)
+        v = unit(x1 - c) + unit(x2 - c) + unit(x3 - c)
+        rho2.append(dot3(v, v))
+        rows.append(h.reshape(len(h), -1))
+    for k in ("planar", "ch2"):
+        if r[k][0] is not None:
+            a, _d, h = r[k]
+            c, x1, x2 = take(x, a[:, :3]).unbind(1)
+            v = unit(x1 - c) + unit(x2 - c)
+            rho2.append(dot3(v, v))
+            rows.append(h.reshape(len(h), -1))
+    for k in ("ch3", "nh2"):
+        if r[k][0] is not None:
+            a, _d, h = r[k]
+            c, nb, ref = take(x, a[:, :3]).unbind(1)
+            ax = unit(c - nb)
+            v = unit(ref - nb)
+            v = v - dot3(v, ax).unsqueeze(-1) * ax
+            rho2.append(dot3(v, v))
+            rows.append(h.reshape(len(h), -1))
+    return rho2, rows
+
+
+def ride_weights(tt: Tensors, x: torch.Tensor):
+    """Per atom (heavy atoms and ridden H, (N,)) weight of the contact term, differentiable: 1.0 for every atom but a ridden
+    H whose placing vector (RIDE_FADE) is shorter than RIDE_FADE, there w = t^2 (3 - 2 t), t = (length / RIDE_FADE)^2.
+    None (no weight: the contact term exactly as without) when every H's vector is at least that long or none rides."""
+    if RIDE_FADE <= 0 or tt.N == tt.n:
+        return None
+    with torch.no_grad():                            # (one host sync; the weights' graph only where one is below 1)
+        rho2, _rows = _ride_rho2(tt, x)
+        if not rho2 or not bool((torch.cat(rho2) < RIDE_FADE ** 2).any()):
+            return None
+    rho2, rows = _ride_rho2(tt, x)
+    t = (torch.cat(rho2) / RIDE_FADE ** 2).clamp(max=1.0)
+    w = t * t * (3 - 2 * t)
+    hs = torch.cat([q.reshape(-1) for q in rows])
+    wh = torch.cat([wq.unsqueeze(1).expand(-1, q.shape[1]).reshape(-1)
+                    for wq, q in zip(torch.split(w, [len(q) for q in rows]), rows)])
+    return torch.ones(tt.N, device=x.device, dtype=x.dtype).index_copy(0, hs, wh)
+
+
 def neighbours(tt: Tensors, xh: torch.Tensor, cutoff: float = 4.0, block: int = 16384) -> torch.Tensor:
     """Pairs (i < j) within cutoff, excluded pairs out: (P, 2), sorted. A cell list (contact_pairs): the all-pairs
     torch.cdist this was cost O(N^2) (validate() without pairs, the editor's zone numbers)."""
@@ -1673,12 +1946,22 @@ def pairs_of(tt, xh: torch.Tensor, cutoff: float, q: torch.Tensor) -> torch.Tens
 
 
 def pair_r0(tt: Tensors, p: torch.Tensor) -> torch.Tensor:
-    """Contact distance of pairs: the sum of radii, less the hydrogen-bond allowance for a polar H and an acceptor."""
+    """Contact distance of pairs: the sum of radii, less the hydrogen-bond allowance for a polar H and an acceptor, and
+    the heavy-atom allowance for an N / O pair that can H-bond (a donor and an acceptor, _hb_roles) - not a carbonyl O
+    and a carboxylate O, not two amide N; a metal and an atom that coordinates it: at most the coordination distance
+    (METAL_COORD)."""
     a, b = p[:, 0], p[:, 1]
     r0 = tt.radius[a] + tt.radius[b]
     hb = (tt.polar_h[a] & tt.acceptor[b]) | (tt.polar_h[b] & tt.acceptor[a])
-    hb_heavy = tt.is_o_n[a] & tt.is_o_n[b]
-    return r0 - 0.6 * hb.float() - 0.3 * hb_heavy.float()
+    hb_heavy = tt.is_o_n[a] & tt.is_o_n[b] & ((tt.hb_donor[a] & tt.hb_acceptor[b]) | (tt.hb_donor[b] & tt.hb_acceptor[a]))
+    r0 = r0 - 0.6 * hb.float() - 0.3 * hb_heavy.float()
+    if getattr(tt, "metal", None) is not None:           # a metal and an atom that coordinates it: METAL_COORD
+        row, col, tab = tt.metal
+        for m, x in ((a, b), (b, a)):
+            k = (row[m] >= 0) & (col[x] >= 0)
+            if bool(k.any()):
+                r0 = torch.where(k, torch.minimum(r0, tab[row[m].clamp_min(0), col[x].clamp_min(0)]), r0)
+    return r0
 
 
 def _interp_periodic(g: torch.Tensor, lo: np.ndarray, hi: np.ndarray, v: torch.Tensor) -> torch.Tensor:
@@ -1702,7 +1985,9 @@ def _interp_periodic(g: torch.Tensor, lo: np.ndarray, hi: np.ndarray, v: torch.T
     return out
 
 
-RAMA_ALLOWED = {"general": 0.0005, "ileval": 0.002, "gly": 0.002, "prepro": 0.002, "transpro": 0.002, "cispro": 0.002}
+# a residue is allowed down to this Top8000 percentile of its class and an outlier below it: MolProbity's cut-offs
+# (ramalyze: 0.05 % general, 0.2 % cis-Pro, 0.1 % the other classes)
+RAMA_ALLOWED = {"general": 0.0005, "ileval": 0.001, "gly": 0.001, "prepro": 0.001, "transpro": 0.001, "cispro": 0.002}
 RAMA_FAVOURED = 0.02
 ROT_OUTLIER = 0.003
 ROT_FAVOURED = 0.02
@@ -1987,8 +2272,22 @@ def validate(tt: Tensors, x: torch.Tensor, pairs: torch.Tensor | None = None) ->
                    rotamer_favoured_pct=float((rvals >= ROT_FAVOURED).float().mean() * 100) if len(rvals) else 0.0,
                    contacts_riding=n_clash, contact_score_riding=1000.0 * n_clash / max(1, tt.N),
                    clash_score=1000.0 * n_clash / max(1, tt.N),
-                   cbeta_outliers=int(cbeta_deviation(tt, x).gt(0.25).sum()) if len(tt.cbeta) else 0)
+                   cbeta_outliers=cbeta_outliers(tt, x))
     return out
+
+
+def cbeta_outliers(tt: Tensors, x: torch.Tensor) -> int:
+    """Residues whose C-beta lies 0.25 A or more from its ideal position, measured as the reports measure it
+    (modelgeom.cbeta_deviations: ModelValidate's number). cbeta_deviation below is the restraint's own simpler target
+    and reads more of them on deposited models (3J5P 30, 4INS 9, 1IGT 7 where MolProbity counts 0, 3, 2); it is used
+    only for tensors cut from a topology (a zone), which have no model to name the residues."""
+    if not len(tt.cbeta):
+        return 0
+    T = getattr(tt, "T", None)
+    if getattr(T, "model", None) is not None and getattr(T, "cbeta", None) is not None and len(T.cbeta) == len(tt.cbeta):
+        from . import modelgeom as mg
+        return int((mg.cbeta_deviations(T, x.detach().cpu().numpy())[1] >= 0.25).sum())
+    return int(cbeta_deviation(tt, x).ge(0.25).sum())
 
 
 def by_kind(T: Topology, x: np.ndarray) -> dict:
@@ -2031,6 +2330,28 @@ def cbeta_deviation(tt: Tensors, x: torch.Tensor) -> torch.Tensor:
     # the ideal CB points away from the N-C bisector and out of the plane; L-amino acids: 1.53 A, tetrahedral
     ideal = ca + 1.53 * (-b2 * math.cos(math.radians(54.75)) - nrm * math.sin(math.radians(54.75)))
     return norm3(cb - ideal)
+
+
+def restraint_sources(T: Topology) -> str:
+    """One run-log sentence on the residues outside the restraint library: how many of each name took the PDB CCD's ideal
+    geometry and how many their own input geometry ("" when every residue has a library entry). A name with "+": a
+    library or CCD residue whose extra atoms (not in its entry) keep their input geometry."""
+    def counts(names):
+        c = {}
+        for q in names:
+            c[str(q)] = c.get(str(q), 0) + 1
+        return ", ".join(f"{k} x{v}" for k, v in sorted(c.items()))
+    parts = []
+    own = [q for q in T.self_restrained if not str(q).endswith("+")]
+    extra = [str(q)[:-1] for q in T.self_restrained if str(q).endswith("+")]
+    if getattr(T, "ccd_restrained", None):
+        parts.append(f"from the PDB CCD's ideal geometry: {counts(T.ccd_restrained)}")
+    if own:
+        parts.append(f"on their own input geometry (bonds found by distance, angles and hands as in the input): {counts(own)}")
+    text = ("residues without a library entry restrained " + "; ".join(parts)) if parts else ""
+    if extra:
+        text += ("; " if text else "") + f"atoms not in their entry kept on their input geometry in {counts(extra)}"
+    return text
 
 
 def describe(T: Topology) -> str:

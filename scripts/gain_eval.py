@@ -102,10 +102,11 @@ def read(path, flip):
 
 
 def gain_on(path, fr, dev):
-    """(the gain oriented on these frames as a tensor, its orientation); (None, "unmatched") when MotionCtf's rule finds
-    no orientation - the movies are then read without it (no gain)."""
+    """(the gain oriented on these frames as a tensor, its orientation); (None, its name) when MotionCtf's rule does not
+    apply the gain's correction (preprocess.gain_unmatched: "unmatched", or a defects-only name - MotionCtf then
+    replaces the gain's defect pixels, and its fixed-pattern check counts that as no gain): read without it here."""
     g, name = pp.orient_gain(pp.read_gain(path), fr, log=lambda *a: None, return_name=True)
-    if g is None:
+    if g is None or pp.gain_unmatched(name):
         return None, name
     return torch.as_tensor(np.nan_to_num(g, nan=0.0), device=dev), name
 
@@ -181,7 +182,8 @@ def cmd_regain(a):
         if gA is None:
             g, name = gain_on(a.gain, fr, dev)
             if g is None:
-                raise SystemExit(f"the gain matches these movies in no orientation ({name}): nothing to re-gain")
+                raise SystemExit(f"MotionCtf does not apply this gain's pixel correction to these movies ({name}): "
+                                 f"a re-gain needs a gain that matches them - give their own gain file")
             gA = g
             rot = torch.flip(g, (0, 1))
             gB = a.mix * rot + (1 - a.mix) * g
@@ -598,7 +600,8 @@ def cmd_bench(a):
     gains, npz = {"as read": None}, {}
     if gain:
         gains["deposited gain"], res["deposited_orientation"] = gain_on(gain, fr0, dev)
-        if gains["deposited gain"] is None:          # (matched in no orientation: as read, not a gain of its own)
+        if gains["deposited gain"] is None:          # (its pixel correction not applied by MotionCtf - matched in no
+            # orientation, or its defect map alone: as read, not a gain of its own)
             del gains["deposited gain"]
     ge_sum = mc["gain estimate"].summary.get("gain_estimated") or {}
     segs = [s for g in ge_sum.get("groups", []) for s in g.get("segments", [])]
@@ -870,8 +873,10 @@ def cmd_bench2(a):
                 settings=dict(c.get("refine") or {}, reference_map=ref_map, sym=c["sym"], **G),
                 inline=True, log=False, label="ref_" + key[k])
             print(f"[bench2] {k}: {ref3[k].name} {ref3[k].summary.get('resolution_a')} A", flush=True)
-        r0 = float(ref3[first].summary["resolution_a"])
+        ref_arm = reference_arm({k: mc[k].params.get("gain_orientation") for k in arms})   # (verdicts()' reference)
+        r0 = float(ref3[ref_arm].summary["resolution_a"])
         band = (r0, 1.25 * r0)
+        res["band_reference"] = ref_arm
         by_job = {}
         if c.get("model"):
             sc = e2e_score(dict(model=c["model"], bands=c.get("bands") or [[8, 5], [5, 4], [4, 3.5], [3.5, 3.0]]),
@@ -1393,14 +1398,21 @@ def cmd_record(a):
 PART2_BANDS = [[8, 5], [5, 4], [4, 3.5], [3.5, 3.0], [3.0, 2.6], [2.6, 2.2], [2.2, 1.9]]
 
 
+def reference_arm(orientations: dict) -> str:
+    """Part 2's reference arm from each arm's MotionCtf gain orientation: the deposited gain if MotionCtf applied it,
+    else no gain (a gain matched in no orientation was not applied; a defects-only one - its defect pixels replaced,
+    its pixel correction not applied - is not the deposited gain either)."""
+    used = "deposited gain" in orientations and not pp.gain_unmatched(orientations["deposited gain"])
+    return "deposited gain" if used else "no gain"
+
+
 def verdicts(r: dict) -> dict:
     """Part 2's rule (gain-estimate.md, fixed in advance): reference arm = deposited gain if used, else no gain; r0 its
     FSC 0.143; primary band = the fixed band holding 1.25 r0 (map-model band mean with a model, else the mean corrected
     half-map FSC over r0 - 1.25 r0, which bench2 computed for every arm over the same band). An arm is as good as the
     reference when its FSC 0.143 <= r0 + 0.05 A and its primary-band mean >= the reference's - 0.01."""
     arms = r["arms_results"]
-    used = "deposited gain" in arms and arms["deposited gain"].get("gain_orientation") != pp.GAIN_UNMATCHED
-    ref = "deposited gain" if used else "no gain"    # (a gain MotionCtf matched in no orientation was not applied)
+    ref = reference_arm({k: a.get("gain_orientation") for k, a in arms.items()})
     r0 = float(arms[ref]["refine3d"]["resolution_a"])
     t = 1.25 * r0
     key = None
@@ -1409,6 +1421,10 @@ def verdicts(r: dict) -> dict:
             key = f"mm_{lo:g}_{hi:g}"
     if key is None:
         key = "mean_fsc_band"
+        band = r.get("band_a")                       # (bench2's half-map band must start at this reference's r0)
+        if band is not None and abs(float(band[0]) - r0) > 1e-6:
+            raise ValueError(f"{r.get('case')}: the half-map band {band} was measured from another arm's resolution "
+                             f"than the reference '{ref}' ({r0} A); run bench2 of this case again")
     b0 = arms[ref]["refine3d"].get(key)
     out = dict(reference=ref, r0=r0, primary=key, primary_ref=b0, arms={})
     for k, a in arms.items():

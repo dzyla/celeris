@@ -9,7 +9,7 @@ Celeris needs Python 3.12 and PyTorch 2.6 or newer. A development environment:
 
 ```bash
 conda create -n celeris python=3.12 -y && conda activate celeris
-pip install torch --index-url https://download.pytorch.org/whl/cu128   # cu126 for older drivers; CPU wheels for tests
+pip install torch --index-url https://download.pytorch.org/whl/cu132   # the build matching the GPU driver (docs/install.md); CPU wheels for tests
 pip install -e .                   # entry points celeris, celeris-web, celeris-mcp, exemplar
 pip install pytest httpx build     # tests and package builds
 ```
@@ -32,8 +32,11 @@ Prefix `PYTHONPATH=.` when the environment holds an editable install of another 
 (`.github/workflows/tests.yml`, jobs `cpu`, `cpu-orchestration`, `cpu-windows-macos`, `browser`, `installer-linux`,
 `installer`) runs only the test files of its lists, `tests/ci_cpu.txt`, `tests/ci_cpu_orchestration.txt` and
 `tests/ci_browser.txt`: a new CPU test file goes into one of those lists, or into `tests/ci_excluded.txt` with a reason
-(`tests/test_ci_coverage.py` fails otherwise). The long lists run in shards of about the same
-length (`tests/ci_shard.py`, from the seconds per file in `tests/ci_times.json`), and each shard runs its files side by
+(`tests/test_ci_coverage.py` fails otherwise). Browser tests that GitHub's hosted runners cannot run reliably or quickly (software
+rendering on 4 vCPU: a test that fails there, or takes 2.5 minutes or more, such as a path-traced export) are listed in
+`tests/ci_browser_local.txt` instead and run on our own machines; a test listed there by node id is `--deselect`ed in
+`tests/ci_browser.txt`, so each browser test runs in one of the two. The long lists run in shards of about the same
+length (`tests/ci_shard.py`, from the seconds per file in `tests/ci_times.json`; the browser list's in `tests/ci_browser_times.json`), and each shard runs its files side by
 side (`pytest -n ${CI_WORKERS:-4} --dist loadfile`, pytest-xdist; the self-hosted runner, which takes one job at a time, sets `CI_WORKERS` to 8 and runs each list as one shard): tests must not share folders, ports or environment settings. The
 Linux jobs run on pushes to main and pull requests, not again on a version tag. GPU suites are run on GPU machines outside CI.
 
@@ -102,7 +105,8 @@ This is the workflow by which changes entered the releases, and the one we ask o
    strings included, not only the module's own tests:
    `pytest -q $(python scripts/affected_tests.py --rev BASE..HEAD --pytest)`. Tests of callers are the ones most often
    missed. When the pick covers most of the test files, run the full suite. Changes to JavaScript or HTML pick no Python
-   tests; for page changes run the browser list (`tests/ci_browser.txt`). GPU suites are run on a GPU machine.
+   tests; for page changes run the browser lists (`tests/ci_browser.txt` and `tests/ci_browser_local.txt`). GPU suites
+   are run on a GPU machine.
 4. **Review before merging.** A second reviewer, human or AI-assisted, reads the diff and looks for concrete,
    reproducible failure scenarios. Each finding is either fixed, with a test, or accepted with a stated reason
    and listed as a known limitation in the release notes. A substantial fix is reviewed again. When review rounds keep

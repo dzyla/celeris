@@ -1,0 +1,437 @@
+{
+  "record": "TomoPick blob mode: automatic threshold",
+  "date": "2026-12-01",
+  "script": "scripts/tomo_pick_weighting.py",
+  "protocol": "bench-case tomograms at 10 \u00c5 from the deposited alignment (ramp, sirt_like 30 / 10 iterations), TomoPick blob (diameter 280 \u00c5, 5000 candidates), one-to-one matches to the annotated ribosomes within 140 \u00c5; F1 at the old automatic threshold (median + 4 robust sd of the lower 80 % of candidate scores), at the new one (blob_threshold: median of Otsu, a two-Gaussian crossing and median + 1 robust sd of all candidates), and the best over thresholds. The script runs TomoPick at its default rule (old) and gives the best over the candidates' scores; the new rule's F1 is the same candidates kept at or above blob_threshold's value (the picks blob_threshold split keeps: one-to-one matching is greedy by score)",
+  "rule_chosen_on": [
+    "case_01",
+    "case_02",
+    "case_07",
+    "case_12",
+    "case_13"
+  ],
+  "held_out": [
+    "case_05",
+    "case_09"
+  ],
+  "mean": {
+    "chosen_on": {
+      "best": 0.375,
+      "old": 0.133,
+      "new": 0.318
+    },
+    "held_out": {
+      "best": 0.255,
+      "old": 0.169,
+      "new": 0.219
+    }
+  },
+  "worse_than_old": [
+    "case_01 ramp",
+    "case_12 sirt30",
+    "case_12 sirt10",
+    "case_05 sirt30",
+    "case_05 sirt10"
+  ],
+  "cases": {
+    "case_01": {
+      "ramp": {
+        "best_f1": 0.369,
+        "old_auto_f1": 0.25,
+        "new_auto_f1": 0.141
+      },
+      "sirt30": {
+        "best_f1": 0.494,
+        "old_auto_f1": 0.446,
+        "new_auto_f1": 0.476
+      },
+      "sirt10": {
+        "best_f1": 0.475,
+        "old_auto_f1": 0.417,
+        "new_auto_f1": 0.466
+      }
+    },
+    "case_02": {
+      "ramp": {
+        "best_f1": 0.635,
+        "old_auto_f1": 0.077,
+        "new_auto_f1": 0.508
+      },
+      "sirt30": {
+        "best_f1": 0.668,
+        "old_auto_f1": 0.039,
+        "new_auto_f1": 0.557
+      },
+      "sirt10": {
+        "best_f1": 0.67,
+        "old_auto_f1": 0.032,
+        "new_auto_f1": 0.569
+      }
+    },
+    "case_07": {
+      "ramp": {
+        "best_f1": 0.233,
+        "old_auto_f1": 0.04,
+        "new_auto_f1": 0.203
+      },
+      "sirt30": {
+        "best_f1": 0.425,
+        "old_auto_f1": 0.034,
+        "new_auto_f1": 0.421
+      },
+      "sirt10": {
+        "best_f1": 0.432,
+        "old_auto_f1": 0.008,
+        "new_auto_f1": 0.414
+      }
+    },
+    "case_12": {
+      "ramp": {
+        "best_f1": 0.077,
+        "old_auto_f1": 0.054,
+        "new_auto_f1": 0.069
+      },
+      "sirt30": {
+        "best_f1": 0.178,
+        "old_auto_f1": 0.158,
+        "new_auto_f1": 0.121
+      },
+      "sirt10": {
+        "best_f1": 0.191,
+        "old_auto_f1": 0.146,
+        "new_auto_f1": 0.14
+      }
+    },
+    "case_13": {
+      "ramp": {
+        "best_f1": 0.134,
+        "old_auto_f1": 0.022,
+        "new_auto_f1": 0.119
+      },
+      "sirt30": {
+        "best_f1": 0.303,
+        "old_auto_f1": 0.148,
+        "new_auto_f1": 0.277
+      },
+      "sirt10": {
+        "best_f1": 0.339,
+        "old_auto_f1": 0.131,
+        "new_auto_f1": 0.291
+      }
+    },
+    "case_05": {
+      "ramp": {
+        "best_f1": 0.279,
+        "old_auto_f1": 0.206,
+        "new_auto_f1": 0.269
+      },
+      "sirt30": {
+        "best_f1": 0.39,
+        "old_auto_f1": 0.334,
+        "new_auto_f1": 0.305
+      },
+      "sirt10": {
+        "best_f1": 0.412,
+        "old_auto_f1": 0.37,
+        "new_auto_f1": 0.307
+      }
+    },
+    "case_09": {
+      "ramp": {
+        "best_f1": 0.125,
+        "old_auto_f1": 0.034,
+        "new_auto_f1": 0.122
+      },
+      "sirt30": {
+        "best_f1": 0.165,
+        "old_auto_f1": 0.042,
+        "new_auto_f1": 0.156
+      },
+      "sirt10": {
+        "best_f1": 0.161,
+        "old_auto_f1": 0.031,
+        "new_auto_f1": 0.157
+      }
+    }
+  },
+  "setting": "TomoPick blob_threshold: noise (default, unchanged) | split (blob_threshold)",
+  "not_default_why": "split overpicks a sparse sample: the simulated tomogram of test_pick_blobs_template_and_spheres (10 balls in noise) kept 496 of 2,456 candidates (noise: 85). A noise model from a phase-randomised copy (FDR) or from the candidates outside the specimen slab kept far too few on the three lift-out lamellae, case_07, case_12 and case_13 (F1 0.00-0.30 over every q tried, ramp and sirt30, where split reached 0.07-0.42), so neither tells a crowded cell from a sparse sample",
+  "tried_noise_models": {
+    "phase_randomised_fdr": {
+      "what": "blob on a phase-randomised copy; lowest threshold with null(>=t) <= q x real(>=t); F1 (picks)",
+      "results": {
+        "case_01 ramp": {
+          "best": "0.369",
+          "k4": "0.250",
+          "med3": "0.139",
+          "fdr0.05": "0.337(666)",
+          "fdr0.1": "0.364(1160)",
+          "fdr0.2": "0.350(1665)",
+          "fdr0.3": "0.326(2054)"
+        },
+        "case_01 sirt30": {
+          "best": "0.494",
+          "k4": "0.446",
+          "med3": "0.475",
+          "fdr0.05": "0.489(922)",
+          "fdr0.1": "0.489(1049)",
+          "fdr0.2": "0.483(1241)",
+          "fdr0.3": "0.479(1380)"
+        },
+        "case_02 ramp": {
+          "best": "0.635",
+          "k4": "0.077",
+          "med3": "0.506",
+          "fdr0.05": "0.456(1338)",
+          "fdr0.1": "0.520(1714)",
+          "fdr0.2": "0.581(2187)",
+          "fdr0.3": "0.609(2587)"
+        },
+        "case_02 sirt30": {
+          "best": "0.668",
+          "k4": "0.039",
+          "med3": "0.553",
+          "fdr0.05": "0.284(661)",
+          "fdr0.1": "0.369(932)",
+          "fdr0.2": "0.480(1355)",
+          "fdr0.3": "0.542(1657)"
+        },
+        "case_07 ramp": {
+          "best": "0.233",
+          "k4": "0.040",
+          "med3": "0.203",
+          "fdr0.05": "0.000(10)",
+          "fdr0.1": "0.000(11)",
+          "fdr0.2": "0.003(13)",
+          "fdr0.3": "0.016(32)"
+        },
+        "case_07 sirt30": {
+          "best": "0.425",
+          "k4": "0.034",
+          "med3": "0.421",
+          "fdr0.05": "0.003(8)",
+          "fdr0.1": "0.107(133)",
+          "fdr0.2": "0.224(356)",
+          "fdr0.3": "0.295(568)"
+        },
+        "case_12 ramp": {
+          "best": "0.077",
+          "k4": "0.054",
+          "med3": "0.069",
+          "fdr0.05": "0.000(5)",
+          "fdr0.1": "0.000(5)",
+          "fdr0.2": "0.000(10)",
+          "fdr0.3": "0.000(10)"
+        },
+        "case_12 sirt30": {
+          "best": "0.178",
+          "k4": "0.158",
+          "med3": "0.121",
+          "fdr0.05": "0.000(7)",
+          "fdr0.1": "0.000(7)",
+          "fdr0.2": "0.105(87)",
+          "fdr0.3": "0.141(131)"
+        },
+        "case_13 ramp": {
+          "best": "0.134",
+          "k4": "0.022",
+          "med3": "0.119",
+          "fdr0.05": "0.000(10)",
+          "fdr0.1": "0.000(10)",
+          "fdr0.2": "0.000(13)",
+          "fdr0.3": "0.000(13)"
+        },
+        "case_13 sirt30": {
+          "best": "0.303",
+          "k4": "0.148",
+          "med3": "0.277",
+          "fdr0.05": "0.031(32)",
+          "fdr0.1": "0.066(61)",
+          "fdr0.2": "0.145(140)",
+          "fdr0.3": "0.212(245)"
+        },
+        "case_05 ramp": {
+          "best": "0.279",
+          "k4": "0.206",
+          "med3": "0.269",
+          "fdr0.05": "0.134(131)",
+          "fdr0.1": "0.174(160)",
+          "fdr0.2": "0.204(218)",
+          "fdr0.3": "0.271(395)"
+        },
+        "case_05 sirt30": {
+          "best": "0.390",
+          "k4": "0.334",
+          "med3": "0.305",
+          "fdr0.05": "0.139(65)",
+          "fdr0.1": "0.201(100)",
+          "fdr0.2": "0.227(118)",
+          "fdr0.3": "0.258(144)"
+        },
+        "case_09 ramp": {
+          "best": "0.125",
+          "k4": "0.034",
+          "med3": "0.122",
+          "fdr0.05": "0.006(34)",
+          "fdr0.1": "0.030(47)",
+          "fdr0.2": "0.034(65)",
+          "fdr0.3": "0.033(83)"
+        },
+        "case_09 sirt30": {
+          "best": "0.165",
+          "k4": "0.042",
+          "med3": "0.156",
+          "fdr0.05": "0.018(38)",
+          "fdr0.1": "0.034(67)",
+          "fdr0.2": "0.045(111)",
+          "fdr0.3": "0.070(171)"
+        }
+      }
+    },
+    "outside_slab_fdr": {
+      "what": "candidates outside the specimen slab (tomo_engines.specimen_slab) as the null, scaled by the volume ratio; F1",
+      "results": {
+        "case_07 ramp": {
+          "best": 0.2329,
+          "k4": 0.0402,
+          "med3": 0.2027,
+          "slab0.1": 0.0,
+          "slab0.2": 0.0,
+          "slab0.3": 0.0,
+          "out_q99": 0.0334,
+          "out_max": 0.0
+        },
+        "case_07 sirt30": {
+          "best": 0.4253,
+          "k4": 0.0335,
+          "med3": 0.4206,
+          "slab0.1": 0.0,
+          "slab0.2": 0.0,
+          "slab0.3": 0.0,
+          "out_q99": 0.0336,
+          "out_max": 0.0
+        },
+        "case_13 ramp": {
+          "best": 0.1338,
+          "k4": 0.0218,
+          "med3": 0.1188,
+          "slab0.1": 0.0,
+          "slab0.2": 0.0,
+          "slab0.3": 0.0,
+          "out_q99": 0.0044,
+          "out_max": 0.0
+        },
+        "case_13 sirt30": {
+          "best": 0.3035,
+          "k4": 0.1484,
+          "med3": 0.277,
+          "slab0.1": 0.0,
+          "slab0.2": 0.0,
+          "slab0.3": 0.0,
+          "out_q99": 0.0306,
+          "out_max": 0.0
+        },
+        "case_01 ramp": {
+          "best": 0.369,
+          "k4": 0.2502,
+          "med3": 0.139,
+          "slab0.1": 0.0,
+          "slab0.2": 0.0,
+          "slab0.3": 0.0347,
+          "out_q99": 0.0111,
+          "out_max": 0.0
+        },
+        "case_01 sirt30": {
+          "best": 0.4942,
+          "k4": 0.4456,
+          "med3": 0.4749,
+          "slab0.1": 0.0,
+          "slab0.2": 0.0,
+          "slab0.3": 0.0,
+          "out_q99": 0.0067,
+          "out_max": 0.0
+        },
+        "case_02 ramp": {
+          "best": 0.6346,
+          "k4": 0.0771,
+          "med3": 0.5063,
+          "slab0.1": 0.0,
+          "slab0.2": 0.0,
+          "slab0.3": 0.2496,
+          "out_q99": 0.0301,
+          "out_max": 0.0
+        },
+        "case_02 sirt30": {
+          "best": 0.6684,
+          "k4": 0.0386,
+          "med3": 0.5531,
+          "slab0.1": 0.0,
+          "slab0.2": 0.0,
+          "slab0.3": 0.0307,
+          "out_q99": 0.0313,
+          "out_max": 0.0
+        },
+        "case_12 ramp": {
+          "best": 0.0771,
+          "k4": 0.0541,
+          "med3": 0.0691,
+          "slab0.1": 0.0205,
+          "slab0.2": 0.037,
+          "slab0.3": 0.0435,
+          "out_q99": 0.0524,
+          "out_max": 0.0204
+        },
+        "case_12 sirt30": {
+          "best": 0.1784,
+          "k4": 0.1577,
+          "med3": 0.1214,
+          "slab0.1": 0.0,
+          "slab0.2": 0.0,
+          "slab0.3": 0.0,
+          "out_q99": 0.0992,
+          "out_max": 0.0
+        },
+        "case_05 ramp": {
+          "best": 0.2787,
+          "k4": 0.2057,
+          "med3": 0.2687,
+          "slab0.1": 0.0,
+          "slab0.2": 0.204,
+          "slab0.3": 0.1181,
+          "out_q99": 0.0,
+          "out_max": 0.0
+        },
+        "case_05 sirt30": {
+          "best": 0.3897,
+          "k4": 0.3338,
+          "med3": 0.3047,
+          "slab0.1": 0.0768,
+          "slab0.2": 0.338,
+          "slab0.3": 0.141,
+          "out_q99": 0.1921,
+          "out_max": 0.0355
+        },
+        "case_09 ramp": {
+          "best": 0.125,
+          "k4": 0.034,
+          "med3": 0.1221,
+          "slab0.1": 0.0,
+          "slab0.2": 0.0,
+          "slab0.3": 0.0,
+          "out_q99": 0.0344,
+          "out_max": 0.0
+        },
+        "case_09 sirt30": {
+          "best": 0.1654,
+          "k4": 0.0416,
+          "med3": 0.1556,
+          "slab0.1": 0.0,
+          "slab0.2": 0.162,
+          "slab0.3": 0.1417,
+          "out_q99": 0.0346,
+          "out_max": 0.0
+        }
+      }
+    }
+  }
+}

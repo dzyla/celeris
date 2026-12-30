@@ -1,0 +1,129 @@
+{
+  "record": "e4-matched-geometry-calibration-gate66",
+  "commit": "2f49dd1b733477054cc0e8422728fe3a201b335c",
+  "run": "the SN5 calibration entry (EMD-82349 / PDB 43WQ, half map 1, start half1_p1.0 = the deposited model perturbed by 1 A smooth + 0.15 A per atom) rerun at 2f49dd1b7 (gate66: the ridden-hydrogen contact fade at flat centres): RefineModel cdl on at map weights 0 (the default weight trials), 0.6, 1.25, 2.5, 5, 10, 20, 40 and cdl off at 0, 2.5, 5 (model_matched_geometry.py celeris), every other setting at its default; scored by the E4 scorer (modelrefine_heldout.py score, Phenix 2.1-6048 phenix.molprobity / map-model FSC against half map 2)",
+  "hardware": "cluster job 97869 (agent:rm66_g56b), one NVIDIA RTX A5000",
+  "phenix_default": "Phenix's calibration geometry as in record e4-matched-geometry-prereg-2026-11-30 (not rerun)",
+  "earlier": "records/data/e4-matched-geometry-rc2-calibration-2026-12-14.json (c2948e89c)",
+  "cw0.6": {
+    "bond": 0.0025,
+    "angle": 0.61,
+    "clash": 1.92,
+    "rama_out": 0.0,
+    "fsc_h2": 0.6222,
+    "cc_mask_h2": 0.8567,
+    "molprobity": 0.96,
+    "map_weight_used": 0.6,
+    "stalled_levels": []
+  },
+  "cw0": {
+    "bond": 0.0043,
+    "angle": 0.77,
+    "clash": 2.33,
+    "rama_out": 0.0,
+    "fsc_h2": 0.7664,
+    "cc_mask_h2": 0.9191,
+    "molprobity": 1.01,
+    "map_weight_used": 20.0,
+    "stalled_levels": []
+  },
+  "cw0nocdl": {
+    "bond": 0.0031,
+    "angle": 0.94,
+    "clash": 2.33,
+    "rama_out": 0.0,
+    "fsc_h2": 0.755,
+    "cc_mask_h2": 0.9162,
+    "molprobity": 1.01,
+    "map_weight_used": 10.0,
+    "stalled_levels": []
+  },
+  "cw1.25": {
+    "bond": 0.0025,
+    "angle": 0.61,
+    "clash": 1.75,
+    "rama_out": 0.0,
+    "fsc_h2": 0.642,
+    "cc_mask_h2": 0.8664,
+    "molprobity": 0.93,
+    "map_weight_used": 1.25,
+    "stalled_levels": []
+  },
+  "cw10": {
+    "bond": 0.0032,
+    "angle": 0.7,
+    "clash": 2.04,
+    "rama_out": 0.0,
+    "fsc_h2": 0.7525,
+    "cc_mask_h2": 0.9143,
+    "molprobity": 0.97,
+    "map_weight_used": 10.0,
+    "stalled_levels": []
+  },
+  "cw2.5": {
+    "bond": 0.0026,
+    "angle": 0.63,
+    "clash": 1.69,
+    "rama_out": 0.0,
+    "fsc_h2": 0.6777,
+    "cc_mask_h2": 0.883,
+    "molprobity": 0.92,
+    "map_weight_used": 2.5,
+    "stalled_levels": []
+  },
+  "cw2.5nocdl": {
+    "bond": 0.0029,
+    "angle": 0.85,
+    "clash": 2.39,
+    "rama_out": 0.0,
+    "fsc_h2": 0.7042,
+    "cc_mask_h2": 0.8961,
+    "molprobity": 1.02,
+    "map_weight_used": 2.5,
+    "stalled_levels": []
+  },
+  "cw20": {
+    "bond": 0.0043,
+    "angle": 0.76,
+    "clash": 2.39,
+    "rama_out": 0.0,
+    "fsc_h2": 0.7686,
+    "cc_mask_h2": 0.9201,
+    "molprobity": 1.02,
+    "map_weight_used": 20.0,
+    "stalled_levels": []
+  },
+  "cw40": {
+    "bond": 0.0073,
+    "angle": 0.98,
+    "clash": 3.14,
+    "rama_out": 0.0,
+    "fsc_h2": 0.7746,
+    "cc_mask_h2": 0.9226,
+    "molprobity": 1.45,
+    "map_weight_used": 40.0,
+    "stalled_levels": []
+  },
+  "cw5": {
+    "bond": 0.0028,
+    "angle": 0.66,
+    "clash": 1.43,
+    "rama_out": 0.0,
+    "fsc_h2": 0.7236,
+    "cc_mask_h2": 0.9029,
+    "molprobity": 0.88,
+    "map_weight_used": 5.0,
+    "stalled_levels": []
+  },
+  "cw5nocdl": {
+    "bond": 0.0029,
+    "angle": 0.88,
+    "clash": 2.3,
+    "rama_out": 0.0,
+    "fsc_h2": 0.7378,
+    "cc_mask_h2": 0.9098,
+    "molprobity": 1.01,
+    "map_weight_used": 5.0,
+    "stalled_levels": []
+  }
+}

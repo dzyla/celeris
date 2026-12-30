@@ -163,3 +163,35 @@ def test_refusals(a, tmp_path):
     # a residue list (Exemplar's selection) becomes one chain range
     rr = sorted(set(eng.T.atom_res[_chain(eng, "A")].tolist()))[3:9]
     assert msp._sel_list(eng, rr) == [f"A:{eng._res_key(rr[0])[1]}-{eng._res_key(rr[-1])[1]}"]
+
+
+def test_move_onto_moves_only_the_picked_residues(a, tmp_path):
+    """A selection of residue indices with a gap (a domain of two segments, a pick): the aligner is given the chain range
+    that spans them, but only the picked residues' atoms move - the residues between them stay where they were."""
+    eng, j = _engine(_two(a), tmp_path)
+    res_b = sorted(set(eng.T.atom_res[_chain(eng, "B")].tolist()))
+    picked = res_b[:6] + res_b[-6:]
+    between = np.flatnonzero(np.isin(eng.T.atom_res, res_b[6:-6]))
+    moved = np.flatnonzero(np.isin(eng.T.atom_res, picked))
+    x0 = eng.x.copy()
+    out = msp.run(None, j, eng, {"selection": picked, "other": {"kind": "chain", "chain": "A"}}, apply=True)
+    assert out["entry"] and sorted(out["atoms"]) == moved.tolist()
+    assert np.abs(eng.x[between] - x0[between]).max() == 0.0
+    assert np.linalg.norm(eng.x[moved] - x0[moved], axis=1).min() > 1.0
+
+
+def test_ranges_with_negative_residue_numbers():
+    """A chain range whose bounds are negative (a tag numbered -5..0, as many deposited models have it): the range the
+    editor sends for a selection there ("A:-5-4") and an all-negative one are read, not refused by int("5-4")."""
+    from celeris import superpose as sp
+    nums = [str(k) for k in range(-5, 20)] + ["20A"]
+    m = SimpleNamespace(chain=np.array(["A"] * len(nums)), resseq=np.array(nums))
+    sel = lambda s: [nums[i] for i in sp.rows_of(m, s)]      # noqa: E731
+    assert sel("A:-5-4") == [str(k) for k in range(-5, 5)]
+    assert sel("A:-10--3") == ["-5", "-4", "-3"]
+    assert sel("A:17-") == ["17", "18", "19", "20A"] and sel("A:3-5") == ["3", "4", "5"]
+    assert sel("A:-3") == ["-3"] and sel("A") == nums
+    eng = SimpleNamespace(nres=len(nums), _res_key=lambda r: ("A", nums[r], "ALA"))
+    assert sel(msp._sel_list(eng, list(range(0, 10)))[0]) == [str(k) for k in range(-5, 5)]
+    with pytest.raises(ValueError, match="residue range"):
+        sp.rows_of(m, "A:x-3")

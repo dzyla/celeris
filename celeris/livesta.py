@@ -94,23 +94,47 @@ def kind(project: Project) -> str:
     try:
         with open(ls.path(project), encoding="utf-8") as f:
             return str(json.load(f).get("kind") or "spa")
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError):    # (not a JSON object: livesession.state.load says why)
         return "spa"
 
 
+def kind_refusal(d: dict):
+    """ValueError while a stage or a Live node of the session in d runs: its kind changes only with all stopped."""
+    on = [n for n, s in d["stages"].items() if isinstance(s, dict) and s.get("state") == "running"]
+    bs = d.get("branches") if isinstance(d.get("branches"), dict) else {}
+    on += [n for n, b in bs.items() if isinstance(b, dict) and b.get("state") == "running"]
+    if on:
+        raise ValueError(f"stop the session first ({', '.join(on)} running)")
+
+
+def kind_rev(project: Project) -> int:
+    """The revision of the session's kind / route choice (live.json kind_rev; livesession.set_kind_route)."""
+    try:
+        return int(_raw(project).get("kind_rev") or 0)
+    except (TypeError, ValueError, AttributeError):
+        return 0
+
+
+def set_kind_in(d: dict, k: str):
+    """d's kind changed (asked first: kind_refusal), the choice's revision counted (livesession.set_kind_route)."""
+    d["kind"] = k
+    d["kind_rev"] = int(d.get("kind_rev") or 0) + 1
+    ls.event(d, "Live session: subtomogram averaging (STA)" if k == "sta" else "Live session: single particles")
+
+
 def set_kind(project: Project, k: str) -> dict:
-    """The session's kind (spa / sta); refused while a stage of the other kind runs."""
+    """The session's kind (spa / sta); refused while a stage of the other kind runs. The Live page changes kind and
+    route together (livesession.set_kind_route)."""
     if k not in ("spa", "sta"):
         raise ValueError(f"kind {k!r}: spa or sta")
     with ls._locked(project):
         d = ls.load(project) if kind(project) == "spa" else fill(_raw(project))
         if d.get("kind", "spa") != k:
-            on = [n for n, s in d["stages"].items() if s.get("state") == "running"]
-            if on:
-                raise ValueError(f"stop the session first ({', '.join(on)} running)")
-            d["kind"] = k
-            ls.event(d, "Live session: subtomogram averaging (STA)" if k == "sta" else "Live session: single particles")
+            kind_refusal(d)
+            set_kind_in(d, k)
             ls.save(project, d)
+            from . import audit
+            audit.record(project, "live.session_changed", None, kind=k)
     return d
 
 
@@ -134,10 +158,11 @@ def running_stages(project: Project) -> list:
 MEMORY_SHARE = 2                                # session jobs computing at once on a GPU, for their memory budget
 
 
-def _gpus() -> int:
+def _gpus(project: Project | None = None) -> int:
+    from .livequota import gpu_count
     from .scheduler import queue_gpus
     try:
-        return max(1, len(queue_gpus()))
+        return max(1, gpu_count(project, queue_gpus()))   # (the session's GPU quota: livequota.py)
     except Exception:                            # noqa: BLE001 - nvidia-smi missing: one
         return 1
 
@@ -145,7 +170,7 @@ def _gpus() -> int:
 def share(project: Project | None = None) -> int:
     """Jobs per GPU for the session's GPU jobs (six; each holds a slot while it runs, waiting or working): all of them
     on the queue's GPUs, e.g. 6 on one GPU, 3 on two."""
-    return max(1, -(-len(GPU_STAGES) // _gpus()))
+    return max(1, -(-len(GPU_STAGES) // _gpus(project)))
 
 
 def memory_share(project: Project | None = None) -> int:
@@ -166,7 +191,9 @@ def set_stage(project: Project, stage: str, job=None, state: str | None = None, 
         raise ValueError(f"no STA live stage {stage!r} ({', '.join(STAGES)})")
     with ls._locked(project):
         d = load(project)
-        d["kind"] = KIND
+        if d.get("kind", "spa") != KIND:         # (an STA stage asked of a single-particle session: the kind changes
+            kind_refusal(d)                      # as by the kind menu - every stage stopped, its revision counted)
+            set_kind_in(d, KIND)
         s = d["stages"][stage]
         if job is not None:
             former = s.get("job")
@@ -188,6 +215,7 @@ def set_stage(project: Project, stage: str, job=None, state: str | None = None, 
                 nj = _fresh(project, stage, j, d) if stage != "tomo_import" else j
                 s["job"] = (nj or j).id          # (None: a batch job that has run, no job before it yet - kept as
                 s["assigned"] = time.time()      # chosen; the tick makes the new job once the stage before has one)
+                ls.mark_seen(s, nj or j)
                 if nj is not None and stage != "tomo_import":
                     j = nj
                     _make_live(project, stage, j, s["state"], d)
@@ -209,6 +237,7 @@ def set_stage(project: Project, stage: str, job=None, state: str | None = None, 
                         pass
             if state == "running":
                 s["resumed"] = time.time()
+                ls.mark_seen(s, j)
                 for f in ("fails", "gave_up", "auto_paused"):
                     s.pop(f, None)
             s["state"] = state
@@ -289,6 +318,7 @@ class _Tick(ls._Tick):
         self.made_room = set()
         self.t0 = time.time()
         self.resumed0 = {k: float(v.get("resumed") or 0) for k, v in self.st.items()}   # (flush: a ▶ since)
+        self.plays0 = {k: int(v.get("plays") or 0) for k, v in self.st.items()}
 
     @property
     def names(self) -> dict:
@@ -311,9 +341,10 @@ class _Tick(ls._Tick):
             d = load(self.p)
             for k, fields in self.put.items():
                 for f, v in fields.items():
-                    if f in ("state", "auto_paused") and fields.get("state") == "paused" and \
-                            float(d["stages"][k].get("resumed") or 0) > self.resumed0.get(k, 0.0):
+                    if f in ("state", "auto_paused") and fields.get("state") == "paused" and self.played(d, k):
                         continue                 # ▶ pressed since this tick read the file: it stands
+                    if f in ("seen_end", "fails", "gave_up") and self.played(d, k):
+                        continue                 # (▶ / a job chosen since: what the user saw then stands)
                     if f == "state" and d["stages"][k]["state"] != "running":
                         continue                 # paused / stopped meanwhile: that stands
                     if f == "state" or v is not None or f in ("why", "eta_at", "pending", "error"):
@@ -582,7 +613,7 @@ def _rewire(t: _Tick, k: str, j: Job, up: Job):
     new = ls._make(t.p, j.type, j, st, params=params, **ins)
     ls._retire(t.p, j.id)
     t.use(k, new)
-    t.set(k, assigned=time.time(), fails=None, gave_up=None)
+    t.set(k, assigned=time.time(), seen_end=[int(new.id), ls._end_stamp(new)], fails=None, gave_up=None)
     t.note(f"{NAMES[k]}: {new.name} on {up.name} (the {NAMES[STAGES[STAGES.index(k) - 1]]} stage's job changed; "
            f"{j.name} stopped)")
     t.why(k, None)
@@ -619,7 +650,7 @@ def _refine_caught_up(project: Project, j: Job, ex: Job | None) -> bool:
 def _retry(t: _Tick, k: str, j: Job) -> int | None:
     """livesession._retry for an STA stage: the failure count with this one, or None when it is not started again."""
     s = t.st[k]
-    if j.status != "failed" or ls._never_ran(t.p, j) or ls._ended_at(t.p, j) <= ls._since(s):
+    if j.status != "failed" or ls._never_ran(t.p, j) or not ls._ended_since(t.p, j, s):
         return int(s.get("fails") or 0)
     err = t.p.summary_of(j).get("error") or "failed"
     fails = int(s.get("fails") or 0) + 1
@@ -768,9 +799,11 @@ def _status(project: Project) -> dict:
         disk = shutil.disk_usage(project.root).free / 1e9
     except OSError:
         disk = None
-    return dict(kind=KIND, stages=out, events=d["events"][:40], series=_series_stats(project, d, now),
+    return dict(kind=KIND, kind_rev=int(d.get("kind_rev") or 0), stages=out, events=d["events"][:40],
+                series=_series_stats(project, d, now),
                 disk_free_gb=disk, low_disk=disk is not None and disk < ls.LOW_DISK_GB,
                 ticked_s=None if not d.get("ticked") else now - d["ticked"],
+                tick_error=ls.tick_error(project.root, now),
                 running=any(d["stages"][k]["state"] == "running" for k in STAGES))
 
 

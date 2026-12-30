@@ -22,6 +22,8 @@ import subprocess
 
 import pytest
 
+import volumejs
+
 JS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "celeris", "web", "mapmesh.js")
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="needs node")
@@ -329,7 +331,7 @@ def test_whole_map_lines_follow_the_setting():
            "out.mfor = [V.meshFor({src: d, iso: 0.5, shp: String(sh), sty: 'grid'}, d, 0.5, sh, 'grid'), V.meshFor({src: d, iso: 0.5, shp: String(sh), sty: 'grid'}, d, 0.5, sh, 'triangles'),"
            "  V.meshFor({src: d, iso: 0.5, shp: String(sh), sty: 'grid'}, d, 0.5, sh), V.meshFor({src: d, iso: 0.5, shp: String(sh), sty: 'grid', set: 'auto'}, d, 0.5, sh, 'grid', 'grid')];"
            "process.stdout.write(JSON.stringify(out));")
-    p = subprocess.run([NODE, "-e", src, os.path.join(web, "volume.js"), JS], capture_output=True, text=True, timeout=60, encoding="utf-8")
+    p = subprocess.run([NODE, "-e", src, volumejs.bundle(), JS], capture_output=True, text=True, timeout=60, encoding="utf-8")
     assert p.returncode == 0, p.stderr
     out = json.loads(p.stdout)
     assert out["small"] == "triangles" and out["large"] == "grid"

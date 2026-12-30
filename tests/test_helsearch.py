@@ -46,10 +46,11 @@ def _same_twist(a, b, n):
 @pytest.mark.parametrize("name", list(CASES))
 def test_search_finds_the_generator(name):
     c = CASES[name]
-    r = hs.helical_search(_map(c), c["apix"], hs.HelicalSearchSettings(axis="z", **c["s"]), log=None)
+    r = hs.helical_search(_map(c), c["apix"], hs.HelicalSearchSettings(axis="z", point_group=c["sym"], **c["s"]),
+                          log=None)
     best = r["best"]
     n = hx.parse_point_group(c["sym"])[0]
-    assert r["sym"] == c["sym"], (r["sym"], r["cn"], r["dihedral"])
+    assert r["sym"] == c["sym"], (r["sym"], r["dihedral"])
     assert abs(best["rise_a"] - c["rise"]) < 0.005 * c["rise"] and _same_twist(best["twist_deg"], c["twist"], n), best
     assert best["family"] == 1 and best["role"] == "generator" and best["coverage"] > 0.95 and best["peaks"] > 0.95
     assert best["symmetry_cc"] > 0.99                      # the symmetrised map is the map
@@ -126,7 +127,7 @@ def test_helical_search_job(tmp_path):
     with mrcfile.new(path) as m:
         m.set_data(_map(c).cpu().numpy().astype(np.float32))
         m.voxel_size = c["apix"]
-    j = jobs.new_job(p, "HelicalSearch", {}, dict(map_path=path, axis="z", maps=2, **c["s"]))
+    j = jobs.new_job(p, "HelicalSearch", {}, dict(map_path=path, axis="z", maps=2, point_group="C3", **c["s"]))
     s = jobs.registry()["HelicalSearch"].run(p, j, log=lambda *a: None)
     j = p.job(j.id)
     for f in ("map.mrc", "aligned.mrc", "family02_map.mrc", "candidates.json", "landscape.png", "layer_lines.png",
@@ -247,3 +248,78 @@ def test_a_search_maps_point_group_is_read_by_map_readers(tmp_path):
     j = p.new_job("HelicalSearch", {}, [], "s")
     p.set_status(j, "finished", dict(rise_a=22.0, twist_deg=60.0, helical_sym="D2"))
     assert voltools.map_symmetry(p, p.job(j.id)) == "D2"
+
+
+def test_candidates_json_is_never_left_half_written(tmp_path):
+    """candidates.json (the job page polls it while the job writes): a write that fails part way (a value json cannot
+    write, as a full disk would stop it) leaves the earlier file as it was and no temporary file; a write that ends
+    replaces it whole."""
+    p = tmp_path / "candidates.json"
+    hs.write_candidates(str(p), dict(rows=[dict(rise_a=1.0)]))
+    before = p.read_text(encoding="utf-8")
+    with pytest.raises(TypeError):
+        hs.write_candidates(str(p), dict(rows=[dict(rise_a=2.0)], bad=object()))
+    assert p.read_text(encoding="utf-8") == before and json.loads(before)["rows"][0]["rise_a"] == 1.0
+    assert [f.name for f in tmp_path.iterdir()] == ["candidates.json"]
+    hs.write_candidates(str(p), dict(rows=[dict(rise_a=float("nan"))]))
+    assert json.loads(p.read_text(encoding="utf-8")) == dict(rows=[dict(rise_a=None)])
+
+
+def test_twist_window_of_a_cn_helix_is_taken_modulo_its_rotation():
+    """A C6 helix of 9 A / 50 deg (the same screw as -10 deg, twist being defined modulo 60 deg) searched with the
+    point group stated and a window about the published twist: 40 .. 60 deg was cut to the Cn range, came out empty
+    and raised in torch.arange; 20 .. 100 deg became 20 .. 30 deg and returned 27 A / 30 deg without the helix."""
+    from celeris import helsearch as hs
+    assert hs.twist_window((40, 60), 6) == pytest.approx((-10.0, 10.0))
+    assert hs.twist_window((20, 100), 6) == pytest.approx((0.0, 30.0))        # (as wide as the circle: all of it)
+    assert hs.twist_window((-20, 10), 6) == pytest.approx((-5.0, 15.0))       # (inside the Cn range: itself)
+    assert hs.twist_window((-180, 180), 1) == pytest.approx((0.0, 180.0))
+    assert hs.in_twist_window(-25.0, hs.twist_window((20, 40), 6), 6)         # (35 deg = -25 deg modulo 60)
+    assert not hs.in_twist_window(0.0, hs.twist_window((20, 40), 6), 6)
+    dev = torch.device("cpu")
+    R = 22.0
+    unit = np.array([[R, 0, 0], [0.7 * R, 0.27 * R, 1.5], [1.2 * R, -0.18 * R, -1.0], [0.85 * R, 0.14 * R, 3.0]])
+    v = hx.points_to_map(hx.helix_points(9.0, 50.0, unit, (-128.0, 128.0), "C6"), 64, 2.0, 2.0, dev=dev)
+    for lo, hi in ((40, 60), (20, 100)):
+        r = hs.helical_search(v, 2.0, hs.HelicalSearchSettings(axis="z", rise_min_a=4, rise_max_a=30, model_score=False,
+                                                               point_group="C6", twist_min_deg=lo, twist_max_deg=hi),
+                              log=None, dev=dev)
+        assert abs(r["best"]["rise_a"] - 9.0) < 0.1 and abs(r["best"]["twist_deg"] + 10.0) < 0.2, (lo, hi, r["best"])
+
+
+@pytest.mark.parametrize("name", ["22/60 C3", "22/60 D2"])
+def test_the_point_group_is_the_stated_one_never_read_from_the_map(name):
+    """Symmetry is stated by the user: a map that holds C3 (or D2) searched without a stated group is searched in C1 -
+    no Cn is taken from its rotation correlation, no 2-fold from the flipped copy - and the result names C1."""
+    c = CASES[name]
+    assert hs.HelicalSearchSettings().point_group == "C1" and not hasattr(hs.HelicalSearchSettings(), "cn_max")
+    r = hs.helical_search(_map(c), c["apix"], hs.HelicalSearchSettings(axis="z", model_score=False, **c["s"]),
+                          log=None)
+    assert r["sym"] == "C1" and r["n"] == 1 and r["dihedral"] is None, (r["sym"], r["n"], r["dihedral"])
+    assert {x["sym"] for x in r["rows"]} == {"C1"}
+    assert "cn" not in r and "cn_threshold" not in r
+
+
+def test_a_search_of_the_point_group_is_refused_with_what_to_state():
+    """ "search" / "auto" in point_group (a saved setting, a script) are refused by the settings check of all four
+    helical symmetry jobs and by the search itself, in one sentence that says to state the group."""
+    from celeris import helindexjob, helscanjob, helsymjob, jobspec
+    for cls in (hs.HelicalSearchSettings, helsymjob.HelicalSymmetrySettings, helindexjob.HelicalIndexSettings,
+                helscanjob.HelicalScanSettings):
+        assert cls().point_group == "C1"
+        for word in ("search", "auto", "Search"):
+            with pytest.raises(ValueError, match="point_group: the point group about the helical axis is not "
+                                                 "searched: state it in point_group") as e:
+                jobspec.coerce(cls, {"point_group": word})
+            assert str(e.value).count(". ") == 0                     # one sentence
+        assert jobspec.coerce(cls, {"point_group": "d 3"})["point_group"] == "D3"
+        assert jobspec.coerce(cls, {"point_group": "c1"})["point_group"] == "C1"
+        with pytest.raises(ValueError, match="unknown settings"):
+            jobspec.coerce(cls, {"cn_max": 6})
+        with pytest.raises(ValueError, match="not a point group"):
+            jobspec.coerce(cls, {"point_group": "T"})
+    c = CASES["22/60"]
+    with pytest.raises(ValueError, match="not searched"):
+        hs.helical_search(_map(c), c["apix"], hs.HelicalSearchSettings(axis="z", point_group="search", **c["s"]),
+                          log=None)
+    assert not hasattr(hs, "detect_cn") and not hasattr(hs, "point_group_warnings")

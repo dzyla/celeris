@@ -549,7 +549,7 @@ def domain_labels(T, x, prior: dict | None = None) -> tuple[np.ndarray, str]:
     """The bodies: modelprior.domains (a prediction's PAE domains, else each chain's structural domains)."""
     from . import modelprior as mp
     p = prior or {}
-    conf = p.get("confidence") or mp.confidence(T, p.get("plddt"), p.get("pae"), p.get("source", ""))
+    conf = p.get("confidence") or mp.prior_confidence(T, p, log=lambda *_: None)   # (its log line: the prior's setup)
     return mp.domains(conf, np.asarray(x, np.float64))
 
 

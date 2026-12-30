@@ -66,6 +66,7 @@ async function subVectorsDialog(el) {
     const map = pick(/^(j\d+_)?map_nomask\.mrc$/) || pick(/^(j\d+_)?map\.mrc$/) || pick(/(^|_)map_nomask\.mrc$/) || pick(/(^|_)map\.mrc$/) || pick(/\.mrc$/);
     if (!map) throw new Error('no map found for ' + ref + ' (give the Map input)');
     head = await viewer.load(withProject(`/api/project/volume?path=${encodeURIComponent(map.path)}&size=192`));
+    if (!head) return;                 // (the view was disposed or lost its context while the map came)
     const setLv = () => viewer.setLevel(head.min + (head.max - head.min) * $('#svl').value / 1000);
     $('#svl').value = Math.round(1000 * (head.level - head.min) / (head.max - head.min)); setLv();
     $('#svl').oninput = setLv;

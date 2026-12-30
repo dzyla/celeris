@@ -121,7 +121,7 @@ function routeText(S) {
 function merged(S, X) {
   if (!X) return S;
   const D = Object.assign({}, S);
-  for (const k of ['class_table', 'saddles', 'verdict', 'sensitivity', 'uncertainty', 'observed_barriers', 'route_profile', 'assumptions', 'class_table_note'])
+  for (const k of ['class_table', 'saddles', 'verdict', 'sensitivity', 'uncertainty', 'observed_barriers', 'route_profile', 'assumptions', 'class_table_note', 'experimental'])
     if (X[k] !== undefined) D[k] = X[k];
   if (X.class3d) D.class3d = X.class3d;
   if (S.models || X.models) D.models = Object.assign({}, S.models || {}, X.models || {});
@@ -253,7 +253,8 @@ async function mount(st, o) {
           <td>${r.resolution_a ? `${num(r.resolution_a)} Å${isn(sm.resolution_unmasked_a || r.resolution_unmasked_a) ? ` <span class="muted">(unmasked ${num(sm.resolution_unmasked_a || r.resolution_unmasked_a)})</span>` : ''}` : '<span class="muted">latent map</span>'}</td>
           ${MP ? `<td class="l">${model}</td>` : ''}<td>${(r.centre || []).map(x => num(x)).join(', ')}</td></tr>`;
       }).join('')}</tbody></table></div>
-      ${S.class_table_note ? `<p class="sp-note">${esc(S.class_table_note)}</p>` : ''}`;
+      ${S.class_table_note ? `<p class="sp-note">${esc(S.class_table_note)}</p>` : ''}
+      ${S.experimental ? `<p class="sp-note warn"><b>Experimental:</b> ${esc(S.experimental)}</p>` : ''}`;
   const hasTrace = !!(M && has('model_trace.json') && window.CelerisMorph);
   const statesHtml = nb ? `<div class="panel" id="spstates"><h3>States <span class="muted">${nb === 1 ? "the state's map" : "each state's map"}${MP ? ' with the model that sits in it' : ''} · click a state</span></h3>
       <div class="sp-bar" style="margin-top:2px">

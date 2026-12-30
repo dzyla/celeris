@@ -38,7 +38,8 @@ The job types run on MPS (test status below). Operations that Metal does not pro
   estimates) are accumulated in float32 on the GPU (`gpu.wide`; relative error ~1e-5 at ~1e5 elements per shell).
   Small precision-critical steps that the code solves in float64 on other GPUs (least-squares fits of the optics, the
   CTF normal equations, rotation-matrix conversions, eigen-decompositions) run in float64 on the CPU (`gpu.exact`).
-- **Adaptive pooling** with sizes the input does not divide runs on the CPU (`gpu.adaptive_avg_pool`).
+- **Adaptive pooling** in 3D, and in 2D with sizes the input does not divide, runs on the CPU
+  (`gpu.adaptive_avg_pool`).
 - **QR factorisations** of more than 32,768 rows run on the CPU (`gpu.qr`): MPS stops the process on them.
 - **No side streams, no fused insertion kernel.** Work queued on a second MPS stream read back unfinished in PyTorch
   2.15, so the particle loader does not overlap transfers with computation on MPS. The Triton insertion kernel used
@@ -107,9 +108,8 @@ alone. Resolutions are the corrected masked FSC at 0.143.
 | Fit model into map, 6CVM, global search with copies auto | 580 s | one copy, CC_mask 0.795 (in the mirrored map: the map's hand is arbitrary) | 229 s | one copy, CC_mask 0.844 (in the map's own hand) |
 | Refine model in map, 37,062 atoms | 774 s | CC_mask 0.80 → 0.89, Q-score 0.56 → 0.58, Ramachandran favoured 99.2 %, outliers 0 %, heavy-atom contacts 0 (the count reported at the time; not MolProbity's clashscore, not measured again), backbone rmsd bonds 0.006 Å / angles 1.06° | 79 s | CC_mask 0.84 → 0.91, Q-score 0.61, Ramachandran favoured 98.6 %, outliers 0 %, rmsd bonds 0.006 Å / angles 1.18° |
 
-Movies to sharpened map took 17.5 minutes of computing on the M4 Pro (measured before the release defaults, whose
-Refine3D takes about 1.6-2.1 times as long). The 3D refinement accounts for half of the Mac's time, consistent with the slow 3D insertion above. The two
-model jobs together took 22 minutes.
+On the M4 Pro the 3D refinement took the largest share of the time from movies to map, consistent with the slow 3D
+insertion above. The two model jobs together took 22 minutes.
 
 The M5 Pro run used a later version of Celeris, driven through the Python API, each job alone, the classes
 chosen by the automatic selection (the dashboard's *Automatic* button) instead of by eye. That version picked

@@ -18,9 +18,8 @@ Frames (nothing is fitted to a prediction): every model is put in the map's grid
                    - a property of the deposition, decided from the map and the deposited model alone;
                    `truth_frame_is_celeris_rule` says whether it is Celeris' rule (origin record, else n?start x voxel).
   detector ("ours") predict.py's `local` coordinates (the grid frame by construction).
-  ModelAngelo      its own rule undone: (origin record + n?start) x voxel size, n?start in file order
-                   (model_angelo/utils/grid.py load_mrc, 1.0.x); `ma_frame_is_deposition` says whether it is the
-                   deposition's.
+  ModelAngelo      1.0.13 build outputs use the padded grid. Remove leading padding only.
+                   `ma_frame_is_deposition` says whether that frame matches the deposition's.
 Truth = the deposited model's protein residues with a C-alpha (fetch.read_model, chosen conformer) inside the map's box.
 Per map:
   recall_d       share of truth C-alphas matched within d A (maximum one-to-one matching), d = 1, 1.5, 3
@@ -162,13 +161,22 @@ def zero_row(truth, why):
 
 
 def ma_origin(map_path):
-    """ModelAngelo 1.0.x's offset of the grid (load_mrc): (origin + n?start) x voxel size x, n?start in file order."""
+    """XYZ position in Å of the first input voxel in ModelAngelo 1.0.13 build output.
+
+    c_alpha/inference writes grid-relative positions. Both GNN paths zero
+    global_origin, so the header offset from load_mrc never reaches the CIF.
+    utils/grid.make_cubic centres the input in an even cube before resampling.
+    """
     import mrcfile
     with mrcfile.open(map_path, permissive=True, header_only=True) as m:
         h = m.header
-        o = np.array([float(h.origin.x), float(h.origin.y), float(h.origin.z)])
-        o += np.array([float(h.nxstart), float(h.nystart), float(h.nzstart)])
-        return o * float(m.voxel_size.x)
+        axes = (int(h.mapc), int(h.mapr), int(h.maps))
+        if axes not in ((1, 2, 3), (3, 2, 1), (2, 1, 3)):
+            raise ValueError("Unsupported ModelAngelo map axis order")
+        xyz = np.array([h.nx, h.ny, h.nz])[np.argsort(axes)]
+        side = max(128, int(xyz.max()))
+        side += side % 2
+        return (side // 2 - xyz // 2) * float(m.voxel_size.x)
 
 
 def truth_frame(d, vs, cands, ca):
@@ -257,6 +265,7 @@ def main(argv=None):
         num = e["emdb"].split("-")[1]
         mp = os.path.join(a.data, "raw", f"emd_{num}.map")
         cp = os.path.join(a.data, "raw", f"{e['pdb']}.cif")
+        P.set_res(model, e["res"])
         row = dict(emdb=e["emdb"], pdb=e["pdb"], res=e["res"], thr=thr)
         if not (os.path.exists(mp) and os.path.exists(cp)):
             row["missing_input"] = True

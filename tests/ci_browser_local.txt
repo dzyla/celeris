@@ -1,0 +1,15 @@
+# CI list `browser-local`: browser tests that need a GPU-backed or faster browser than a GitHub-hosted runner's (software
+# rendering, SwiftShader, on 4 vCPU): run on our machines (tests-self-hosted.yml, job `browser-local`), not by tests.yml.
+# One pytest argument per line (a file or a file::test node id); '#' starts a comment. A test named here by node id is
+# --deselect'ed in tests/ci_browser.txt and a file named here whole is not in it, so each browser test runs in one of the
+# two lists (tests/test_ci_coverage.py checks it). Each line's comment says why, measured in an emulation of the hosted
+# runner (4 vCPU = 2 cores with their SMT threads, 16 GB, no GPU, the CI's Chromium; 5 runs of the browser list):
+# a test that fails there, or takes 2.5 minutes or more there, belongs here.
+# path-traced exports in software rendering: 7-12 minutes each in the emulation (median of 5 runs; 8-15 minutes on hosted
+# runners), more than a hosted shard should take
+tests/test_studio.py::test_studio_render_presets_in_a_browser
+tests/test_studio.py::test_studio_render_review_in_a_browser
+tests/test_mesh_lines.py::test_mesh_lines_render_everywhere
+# 2.5-2.7 minutes each in the emulation (median of 5 runs; 2-3.5 minutes on hosted runners)
+tests/test_studio_instancing.py::test_instances_in_a_browser
+tests/test_studiosuggest.py::test_suggestions_on_the_page

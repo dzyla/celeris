@@ -25,6 +25,7 @@ import numpy as np
 
 from . import pathmap
 from .figjson import _clean
+from .jobrules import PICK2D_JOB_TYPES
 from .project import Project
 
 
@@ -33,7 +34,7 @@ def _mc_job(project: Project, job):
     if j.type == "ImportMicrographs":                 # its page is the panel of the MotionCtf job it made
         mc = j.params.get("micrographs_job")
         return project.job(int(mc)) if mc else None
-    return j if j.type == "MotionCtf" else project.ancestor(j, "MotionCtf")
+    return project.motion_job(j)             # (a micrograph set: its own MotionCtf job)
 
 
 def _stats_dir(project: Project, mc) -> str:
@@ -112,8 +113,7 @@ def family(project: Project, job) -> dict:
         c = [x for x in c if int(x.params.get(key, -1)) == parent.id and x.status not in ("cancelled", "deleted")]
         c.sort(key=lambda x: (x.status == "running", x.id))
         return c[-1] if c else None
-    out["pick"] = j if j.type in ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "TemplateMatch", "FilamentPick", "FilamentNet",
-                                  "ImportPicks") else (
+    out["pick"] = j if j.type in PICK2D_JOB_TYPES else (
         (project.job(j.params["picks"]) if j.params.get("picks") else None) if j.type == "Extract"   # 0: imported
         else latest("Pick", "micrographs", mc))
     if out["pick"] is None and j.type == "Extract":     # an imported Extract (ImportParticles) has no Pick job
@@ -649,11 +649,19 @@ def mic_png(root: str, job_id: int, stem: str, size: int = 1024, picks: bool = T
     return buf.getvalue()
 
 
+def _fit_tile(shape, tile: int = 512) -> int:
+    """The spectrum tile for a picture of this shape: `tile`, else 256, else the picture's short side (even) - a
+    micrograph smaller than the tile (binned, cropped) has no tile of that size to average."""
+    m = int(min(shape))
+    return tile if m >= tile else 256 if m >= 256 else m // 2 * 2
+
+
 @functools.lru_cache(maxsize=32)
 def _spectrum(root: str, mc_id: int, stem: str, tile: int = 512, spots: bool = True):
     """The micrograph's tile power spectrum (amplitudes) as the full centred plane, cached: the 2D picture and the
     1D fit plot share it. Computed in the dashboard (its request threads), never in the job's process.
-    spots False: sharp peaks (lattice / ice reflections, layer lines) left as they are (the full-spectrum view)."""
+    spots False: sharp peaks (lattice / ice reflections, layer lines) left as they are (the full-spectrum view).
+    Returns (plane, apix, stats, MotionCtf job, tile): the tile is smaller than asked for a smaller micrograph."""
     import torch
     from .preprocess import power_spectrum
     project = Project(root)
@@ -661,6 +669,7 @@ def _spectrum(root: str, mc_id: int, stem: str, tile: int = 512, spots: bool = T
     img, apix, s = _micrograph(project, mc, stem)
     from .engine import freqs
     from .preprocess import spot_mask
+    tile = _fit_tile(img.shape, tile)
     ps = power_spectrum(torch.as_tensor(img), apix, tile).sqrt()
     fy, fx = freqs(tile, ps.device)
     k = torch.sqrt(fy[:, None] ** 2 + fx[None, :] ** 2) / (tile * apix)
@@ -670,7 +679,7 @@ def _spectrum(root: str, mc_id: int, stem: str, tile: int = 512, spots: bool = T
         n = torch.bincount(r[~spots], minlength=int(r.max()) + 1).clamp_min(1)
         mean = torch.bincount(r[~spots], ps[~spots], minlength=int(r.max()) + 1) / n
         ps = torch.where(spots, mean[r], ps)
-    return _full_plane(ps.numpy(), tile), apix, s, mc
+    return _full_plane(ps.numpy(), tile), apix, s, mc, tile
 
 
 def _flat(full: np.ndarray, tile: int, apix: float):
@@ -915,11 +924,12 @@ def picks_of(project: Project, job, stem: str) -> dict:
         return dict(xy=[], keep=[], diameter_a=pj.params.get("diameter_a"))
     keep = np.asarray(p.get("keep", np.ones(len(p["xy_a"]), bool)), bool)
     sc = p.get("score")
+    from .pickthreshold import page_values           # (the page counts kept at a threshold itself: values as stored)
     out = dict(xy=np.round(np.asarray(p["xy_a"], np.float32), 1).tolist(), keep=keep.astype(int).tolist(),
-               score=None if sc is None else np.round(np.asarray(sc, np.float32), 4).tolist(),
+               score=None if sc is None else page_values(sc),
                diameter_a=pj.params.get("diameter_a"), job=pj.name)
     if "region" in p:                                 # P(ice) of each candidate: the page's region slider
-        out["region"] = np.round(np.asarray(p["region"], np.float32), 3).tolist()
+        out["region"] = page_values(p["region"])
     if pj.type in ("Pick", "DeepPick", "FilamentNet", "TemplateMatch") and sc is not None:
         from .pickthreshold import eligible, values    # the page redraws the picks at any threshold itself: kept =
         out["elig"] = eligible(pj, p).astype(int).tolist()   # elig & score >= threshold & region >= the limit
@@ -927,15 +937,22 @@ def picks_of(project: Project, job, stem: str) -> dict:
         out["threshold"] = th if np.isfinite(th) else None          # (the one this micrograph's keep was made with)
         out["limit"] = values(pj)["min_ice"]
         out["rev"] = int(pj.params.get("threshold_rev") or 0)
+        if "learned_ok" in p:                        # Pick learned_confirm: kept below the automatic threshold too
+            out["learned"] = (np.nan_to_num(np.asarray(p["learned_ok"], np.float64)) > 0).astype(int).tolist()
         if pj.type == "TemplateMatch":               # the values the page colours by / its rules read
             from .pickthreshold import page_columns, with_rule_columns
             cols = page_columns(project, pj)              # (the rules' columns among them)
             q = with_rule_columns(project, pj, dict(p, movie=np.full(len(keep), int(mv["id"]))),
                                   [dict(col=c) for c in cols])
-            out["values"] = {c: [None if not np.isfinite(v) else round(float(v), 4) for v in np.asarray(q[c], np.float64)]
-                             for c in cols if c in q}
+            out["values"] = {c: page_values(q[c]) for c in cols if c in q}
             out["elig"] = eligible(pj, q).astype(int).tolist()              # (the rules on the values made here)
             out["elig_nr"] = eligible(pj, q, rules=False).astype(int).tolist()
+            # this micrograph's automatic z threshold: what "automatic" keeps by (its stored auto_th alone; the
+            # catalog's threshold - its keep's, maybe a fixed z or the snr cut - is never read as it)
+            from .pickthreshold import auto_thresholds
+            at = auto_thresholds(dict(score=np.asarray(sc), **({"auto_th": p["auto_th"]} if "auto_th" in p else {})))
+            if len(at) and np.isfinite(at[0]):
+                out["auto_threshold"] = float(at[0])
     if "membrane_dist_a" in p:                        # Pick membranes: each pick's signed distance (A, + outside), the
         for k in ("membrane_dist_a", "membrane_normal_deg"):      # outward normal at its membrane, side decided, kept
             out[k] = [None if not np.isfinite(v) else round(float(v), 1) for v in np.asarray(p[k], np.float32)]
@@ -963,6 +980,11 @@ def picks_of(project: Project, job, stem: str) -> dict:
                 ax *= np.where(ax[:, 2:] > 0, -1.0, 1.0)     # axis has no sign - drawn pointing up (z <= 0)
                 out.update(axis_signless=True, sym=applied_sym(project, pj))
             out["axis"] = np.round(ax, 3).tolist()
+            if "rot" in p and len(p["rot"]) == len(p["tilt"]):   # ... and its viewing direction (RELION rot / tilt:
+                from . import angdist                           # the page's angular distribution: each pick's BIN
+                out["view"] = dict(bin=angdist.bin_index(p["rot"], p["tilt"]).tolist(),    # (angdist.bin_index - the
+                                   nlon=angdist.NLON, nlat=angdist.NLAT)   # page bins no angle itself; -1: no angle)
+                out["view_sym"] = applied_sym(project, pj)
         out["threshold"] = float(p["threshold"]) if np.isfinite(p["threshold"]) else None
     try:                                              # the page scales the picks to its picture of the micrograph (every
         r = project.micrograph(fam["mc"], int(mv["id"]))      # picker: a MotionCtf's stats have the size, imported or
@@ -1123,7 +1145,7 @@ def mic_detail(root: str, job_id: int, stem: str, tile: int = 512) -> dict:
     from scipy import ndimage
     project = Project(root)
     mc = _mc_job(project, project.job(job_id))
-    full, apix, s, _ = _spectrum(root, mc.id, stem, tile)
+    full, apix, s, _, tile = _spectrum(root, mc.id, stem, tile)
     flat, r, ri = _flat(full, tile, apix)
     n = tile // 2
     idx = np.arange(1, n)
@@ -1166,7 +1188,7 @@ def ps_png(root: str, job_id: int, stem: str, tile: int = 512) -> bytes:
     from scipy import ndimage
     project = Project(root)
     mc = _mc_job(project, project.job(job_id))
-    full, apix, s, _ = _spectrum(root, mc.id, stem, tile)
+    full, apix, s, _, tile = _spectrum(root, mc.id, stem, tile)
     flat, r, _ = _flat(full, tile, apix)
     flat = ndimage.gaussian_filter(flat, 1.0)
     band = (r > tile * apix / 30) & (r < tile * apix / 4)
@@ -1228,7 +1250,7 @@ def ps_full_png(root: str, job_id: int, stem: str, tile: int = 512) -> bytes:
     from scipy import ndimage
     project = Project(root)
     mc = _mc_job(project, project.job(job_id))
-    full, apix, s, _ = _spectrum(root, mc.id, stem, tile, False)
+    full, apix, s, _, tile = _spectrum(root, mc.id, stem, tile, False)
     flat, r, _ = _flat(full, tile, apix)
     flat = ndimage.gaussian_filter(flat, 0.6)
     lo, hi = full_window(flat, r, tile, apix)
@@ -1335,7 +1357,7 @@ def spectrum_of_region(img: np.ndarray, apix: float, box_a=None, size: int = 256
         c = (y0 + y1) // 2
         y0 = max(0, min(h - m, c - m // 2)); y1 = y0 + m
     crop = np.ascontiguousarray(img[y0:y1, x0:x1], dtype=np.float32)
-    tile = 512 if min(crop.shape) >= 512 else 256 if min(crop.shape) >= 256 else int(min(crop.shape)) // 2 * 2
+    tile = _fit_tile(crop.shape)
     ps = power_spectrum(torch.as_tensor(crop), apix, tile).sqrt().numpy()
     full = _full_plane(ps, tile)
     flat, r, _ = _flat(full, tile, apix)

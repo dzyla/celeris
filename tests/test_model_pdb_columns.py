@@ -62,6 +62,12 @@ def test_many_residues_keep_every_atom(tmp_path):
                  resseq=np.array([str(i + 1) for i in range(n)]), het=np.zeros(n, bool))
     r = back(tmp_path, m)
     assert len(r) == n and list(r.resseq[-3:]) == ["10048", "10049", "10050"]
+    said = []                                  # (PyMOL reads hybrid-36 as other numbers: the log says so)
+    assert mv.write_pdb(str(tmp_path / "h.pdb"), m, log=said.append)["hybrid36"]
+    assert len(said) == 1 and "hybrid-36" in said[0] and "PyMOL" in said[0]
+    said.clear()
+    assert not mv.write_pdb(str(tmp_path / "s.pdb"), mv.subset(m, np.arange(9999)), log=said.append)["hybrid36"]
+    assert not said
 
 
 def test_long_values_lose_decimals_not_columns(tmp_path):
@@ -128,3 +134,177 @@ def test_restraints_record_round_trip(tmp_path):
         assert len(mv.read_model(str(tmp_path / f))) == len(m)
     mv.write_pdb(tmp_path / "b.pdb", m)
     assert not open(tmp_path / "b.pdb").readline().startswith("REMARK")
+
+
+def test_many_chains_stay_apart_in_every_reader(tmp_path):
+    """100 chains with the same residue numbers (an assembly; ids of one, two and three characters: A, AA, A-2): no
+    residue of one chain is read as one of another. PyMOL reads the chain from column 22 alone and tells residues apart
+    by (chain, segment id) - two-character ids in columns 21-22 without a segment id were one chain there (a ribbon
+    and bonds drawn through the whole assembly); ids that did not fit took the first two characters once the free
+    letters ran out ("A-2", "A-3" both "A-"), so read_pdb merged them too. TER closes each chain's polymer. Column 21
+    is blank: PyMOL reads columns 18-21 as the residue name, so a chain character there named every residue of a
+    two-character chain "ALAA"; the chain's full id is its segment id."""
+    import string
+    ids = list(string.ascii_uppercase + string.ascii_lowercase + string.digits)
+    ids += [f"{c}-2" for c in string.ascii_uppercase] + [f"{a}{a}" for a in string.ascii_uppercase[:12]]
+    parts = []
+    from celeris.modelzone import cat_models
+    for k, c in enumerate(ids):
+        x = model(n=4).xyz + np.array([30.0 * k, 0.0, 0.0])
+        parts += [model(n=4, xyz=x + [0.0, 3.8 * r, 0.0], chain=np.array([c] * 4), resseq=np.array([str(r + 1)] * 4),
+                        resname=np.array(["ALA"] * 4)) for r in range(3)]
+    m = cat_models(parts)
+    said = []
+    p = str(tmp_path / "many.pdb")
+    info = mv.write_pdb(p, m, log=said.append)
+    assert info["chains"] == 100 and info["many"] and len(said) == 1 and "mmCIF keeps the chain ids exactly" in said[0]
+    lines = open(p, encoding="utf-8").read().splitlines()
+    atoms = [ln for ln in lines if ln.startswith(("ATOM", "HETATM"))]
+    assert all(len(ln) == 78 for ln in atoms)
+    assert all(ln[17:21] == "ALA " and ln[21] != " " for ln in atoms)              # PyMOL's residue name: columns 18-21
+    assert len({(ln[21], ln[72:76], ln[22:27]) for ln in atoms}) == 300            # PyMOL's residues
+    seg_of = {}
+    for ln in atoms:
+        seg_of.setdefault(ln[72:76].strip(), set()).add(ln[21])
+    assert len(seg_of) == 100 and all(len(v) == 1 for v in seg_of.values())       # one segment id per chain
+    assert {"A", "AA", "A-2"} <= set(seg_of)                                        # (the full ids)
+    ter = [ln for ln in lines if ln.startswith("TER")]
+    assert len(ter) == 100 and all(ln[20] == " " for ln in ter)
+    r = mv.read_pdb(p)
+    assert list(r.chain) == list(m.chain) and list(r.resseq) == list(m.resseq) and np.abs(r.xyz - m.xyz).max() < 2e-3
+    try:
+        import gemmi
+    except ImportError:
+        return
+    st = gemmi.read_structure(p, merge_chain_parts=False)          # a column-22 reader: one part per chain (TER)
+    assert sum(len(ch) for ch in st[0]) == 300 and len(st[0]) == 100
+
+
+def test_many_chains_with_long_ids_keep_disulfides(tmp_path):
+    """More than 62 chains, ids longer than two and four characters (an assembly's A-2, A-12-60): atoms are read back
+    under their full ids (segment id, remark) and a disulfide between two such chains keeps both ends."""
+    from celeris.modelzone import cat_models
+    ids = [chr(65 + k % 26) + f"-{k}" for k in range(64)] + ["A-12-60", "B-12-60"]
+    parts = []
+    for k, c in enumerate(ids):
+        parts.append(model(xyz=model().xyz + np.array([30.0 * k, 0.0, 0.0]), chain=np.array([c] * 6)))
+    m = cat_models(parts)
+    m.ss = [("A-12-60:12", "B-12-60:12"), ("A-0:12", "B-1:12")]
+    p = str(tmp_path / "long.pdb")
+    mv.write_pdb(p, m)
+    atoms = [ln for ln in open(p, encoding="utf-8") if ln.startswith("ATOM")]
+    assert all(ln[20] == " " and ln[17:21] == "CYS " for ln in atoms)
+    r = mv.read_pdb(p)
+    assert list(r.chain) == list(m.chain)
+    assert sorted(tuple(sorted(x)) for x in r.ss) == sorted(tuple(sorted(x)) for x in m.ss)
+
+
+def test_renamed_chains_keep_their_ids_as_segment_ids(tmp_path):
+    """Up to 62 chains: one-character ids in column 22; an id that does not fit (an assembly copy "A-2") gets a free
+    letter and keeps itself as the segment id, which read_pdb reads back; disulfide records follow it."""
+    a = model()
+    b = model(xyz=model().xyz + [0.0, 0.0, 0.0], chain=np.array(["A-2"] * 6))
+    b.xyz[:5] += 40.0
+    b.xyz[5] = a.xyz[5] + [2.05, 0.0, 0.0]
+    from celeris.modelzone import cat_models
+    m = cat_models([a, b])
+    m.ss = [("A:12", "A-2:12")]
+    said = []
+    p = str(tmp_path / "r.pdb")
+    mv.write_pdb(p, m, log=said.append)
+    atoms = [ln for ln in open(p, encoding="utf-8") if ln.startswith("ATOM")]
+    assert {ln[20:22] for ln in atoms} == {" A", " B"} and {ln[72:76] for ln in atoms} == {"    ", "A-2 "}
+    r = mv.read_pdb(p)
+    assert list(r.chain) == list(m.chain) and [set(x) for x in r.ss] == [{"A:12", "A-2:12"}]
+    assert len(said) == 1 and "original ids as segment ids" in said[0]
+    mv.write_pdb(p, a, log=said.append)                                  # (nothing renamed: nothing said, no remark)
+    assert len(said) == 1 and not open(p).readline().startswith("REMARK")
+
+
+def test_ter_follows_the_polymer_with_its_modified_residues(tmp_path):
+    """ALA - MSE - ALA (MSE as HETATM, as the PDB writes modified residues) then a ligand and a water: one TER after the
+    last ALA - a TER before the MSE split the chain in two (gemmi, split_chain_on_ter). A chain ending in MSE: the TER
+    after the MSE, before the ligand."""
+    from celeris.modelzone import cat_models
+
+    def res(name, num, het, x0, names=("N", "CA", "C", "O"), chain="A"):
+        k = len(names)
+        return model(n=k, xyz=np.arange(k * 3, dtype=float).reshape(k, 3) * 0.5 + x0, name=np.array(names),
+                     element=np.array([n_[0] for n_ in names]), resname=np.array([name] * k),
+                     resseq=np.array([str(num)] * k), het=np.full(k, het), chain=np.array([chain] * k))
+    lig = ("C1", "C2", "O1")
+    m = cat_models([res("ALA", 1, False, 0), res("MSE", 2, True, 4), res("ALA", 3, False, 8),
+                    res("ATP", 401, True, 20, lig), res("HOH", 501, True, 30, ("O",)),
+                    res("ALA", 1, False, 40, chain="B"), res("MSE", 2, True, 44, chain="B"),
+                    res("GOL", 401, True, 50, lig, chain="B"),
+                    res("ALA", 1, False, 60, chain="C"), res("GLY", 2, True, 90, chain="C"),        # a free GLY, far
+                    res("ALA", 1, False, 100, chain="D"), res("SER", 2, False, 104, chain="D"),
+                    res("SEP", 2, True, 104.3, ("P", "O1P"), chain="D"),       # microheterogeneity: one position
+                    res("SAH", 1, True, 120, chain="E")])                         # one ligand with backbone names
+    p = str(tmp_path / "ter.pdb")
+    mv.write_pdb(p, m)
+    lines = [ln for ln in open(p, encoding="utf-8").read().splitlines() if ln.startswith(("ATOM", "HETATM", "TER"))]
+    ters = [k for k, ln in enumerate(lines) if ln.startswith("TER")]
+    assert len(ters) == 4
+    assert lines[ters[0] - 1][17:20] == "ALA" and lines[ters[0] - 1][22:26].strip() == "3"
+    assert lines[ters[0] + 1][17:20] == "ATP"
+    assert lines[ters[1] - 1][17:20] == "MSE" and lines[ters[1] + 1][17:20] == "GOL"
+    assert lines[ters[2] - 1][17:20] == "ALA" and lines[ters[2] + 1][17:20] == "GLY"
+    assert lines[ters[3] - 1][17:20] == "SEP"
+    assert len(mv.read_pdb(p)) == len(m)
+
+
+def _atoms(rows):
+    """[(name, resname, chain, number, het, altloc, (x, y, z))] as a Model."""
+    k = len(rows)
+    col = lambda i: np.array([r[i] for r in rows])                       # noqa: E731
+    return mv.Model(xyz=np.array([r[6] for r in rows], float), element=np.array([r[0][0] for r in rows]),
+                    b=np.full(k, 30.0, np.float32), occ=np.ones(k, np.float32), name=col(0), resname=col(1),
+                    chain=col(2), resseq=col(3), het=col(4).astype(bool), altloc=col(5))
+
+
+def _bb(resname, num, het, x0, alt="", chain="A"):
+    return [(nm, resname, chain, str(num), het, alt, (x0 + dx, dy, 0.0))
+            for nm, dx, dy in (("N", 0.0, 0.0), ("CA", 1.46, 0.0), ("C", 2.0, 1.4), ("O", 1.4, 2.4))]
+
+
+def test_ter_joins_a_residue_only_within_one_conformer():
+    """ALA 1 then a HETATM MSE 2, both in conformers A and B: A's C is 1.33 A from B's N (and B's C from A's N), the
+    matching conformers 18 - 21 A apart. No conformer has the MSE bonded on, so the TER follows the ALA, as it does for
+    either conformer alone."""
+    m = _atoms(_bb("ALA", 1, False, 0.0, "A") + _bb("ALA", 1, False, 20.0, "B")
+               + _bb("MSE", 2, True, 23.33, "A") + _bb("MSE", 2, True, 3.33, "B"))
+    m.xyz[8:12, 1] += 1.4                                                # (the N level with the C before)
+    m.xyz[12:16, 1] += 1.4
+    assert mv._pdb_polymer_ends(m) == {7}
+
+
+def test_ter_follows_a_chain_of_modified_residues_only():
+    """Three HETATM MSE, the first two 3.5 A apart (a stretched link), the last two 1.33 A: the TER after the third."""
+    m = _atoms(_bb("MSE", 1, True, 0.0) + _bb("MSE", 2, True, 5.5) + _bb("MSE", 3, True, 8.83))
+    m.xyz[4:8, 1] += 1.4
+    m.xyz[8:12, 1] += 2.8
+    assert mv._pdb_polymer_ends(m) == {11}
+
+
+def test_blank_and_long_chain_ids_come_back(tmp_path):
+    """A blank chain id stays blank (it became a letter), and an id longer than the segment id's four columns (an
+    assembly copy "A-12-60") comes back by name (it was a letter: another chain's id once read)."""
+    a = model(chain=np.array([""] * 6))
+    b = model(xyz=model().xyz + 10.0, chain=np.array(["A-12-60"] * 6))
+    c = model(xyz=model().xyz + 20.0, chain=np.array(["B"] * 6))
+    from celeris.modelzone import cat_models
+    m = cat_models([a, b, c])
+    m.ss = [("A-12-60:12", "B:12")]
+    p = str(tmp_path / "ids.pdb")
+    mv.write_pdb(p, m)
+    atoms = [ln for ln in open(p, encoding="utf-8") if ln.startswith("ATOM")]
+    assert atoms[0][20:22] == "  "
+    r = mv.read_pdb(p)
+    assert list(dict.fromkeys(r.chain.astype(str))) == ["", "A-12-60", "B"]
+    assert [tuple(sorted(x)) for x in r.ss] == [("A-12-60:12", "B:12")]
+    other = str(tmp_path / "other.pdb")                       # another program's REMARK 1 text renames nothing
+    mv.write_pdb(other, c)
+    body = open(other, encoding="utf-8").read()
+    open(other, "w", encoding="utf-8").write("REMARK   1 CHAIN ID B       REFERENCE MODEL\n" + body)
+    assert set(mv.read_pdb(other).chain.astype(str)) == {"B"}

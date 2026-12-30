@@ -1,0 +1,941 @@
+{
+ "question": "automatic blob threshold on crowded micrographs: occupancy diagnosis and label-free rules",
+ "code": "crowded_threshold table and sweep; h2h chain (own operating point, Class2D K 50, seeds 0 - 2)",
+ "arguments": {
+  "what": "table"
+ },
+ "occupancy_by_density": {
+  "pk_d1": [
+   {
+    "density": [
+     0.05,
+     0.2
+    ],
+    "micrographs": 2,
+    "deposited_per_d2": 0.123,
+    "background_per_copy_peak": 0.236,
+    "occupancy_median": 0.693,
+    "excess_over_deposited": 1.621
+   },
+   {
+    "density": [
+     0.2,
+     9
+    ],
+    "micrographs": 40,
+    "deposited_per_d2": 0.412,
+    "background_per_copy_peak": 0.31,
+    "occupancy_median": 0.468,
+    "excess_over_deposited": 0.349
+   }
+  ],
+  "pk_d2": [
+   {
+    "density": [
+     0.05,
+     0.2
+    ],
+    "micrographs": 6,
+    "deposited_per_d2": 0.125,
+    "background_per_copy_peak": 0.852,
+    "occupancy_median": 0.087,
+    "excess_over_deposited": 0.313
+   },
+   {
+    "density": [
+     0.2,
+     9
+    ],
+    "micrographs": 8,
+    "deposited_per_d2": 0.25,
+    "background_per_copy_peak": 0.682,
+    "occupancy_median": 0.205,
+    "excess_over_deposited": 0.432
+   }
+  ],
+  "pk_d3": [
+   {
+    "density": [
+     0,
+     0.05
+    ],
+    "micrographs": 16,
+    "deposited_per_d2": 0.027,
+    "background_per_copy_peak": 0.803,
+    "occupancy_median": 0.116,
+    "excess_over_deposited": 0.681
+   },
+   {
+    "density": [
+     0.05,
+     0.2
+    ],
+    "micrographs": 28,
+    "deposited_per_d2": 0.108,
+    "background_per_copy_peak": 0.485,
+    "occupancy_median": 0.268,
+    "excess_over_deposited": 0.545
+   },
+   {
+    "density": [
+     0.2,
+     9
+    ],
+    "micrographs": 6,
+    "deposited_per_d2": 0.248,
+    "background_per_copy_peak": 0.245,
+    "occupancy_median": 0.52,
+    "excess_over_deposited": 0.526
+   }
+  ],
+  "pk_h2": [
+   {
+    "density": [
+     0,
+     0.05
+    ],
+    "micrographs": 15,
+    "deposited_per_d2": 0.029,
+    "background_per_copy_peak": 0.468,
+    "occupancy_median": 0.395,
+    "excess_over_deposited": 2.536
+   },
+   {
+    "density": [
+     0.05,
+     0.2
+    ],
+    "micrographs": 125,
+    "deposited_per_d2": 0.125,
+    "background_per_copy_peak": 0.306,
+    "occupancy_median": 0.534,
+    "excess_over_deposited": 1.027
+   },
+   {
+    "density": [
+     0.2,
+     9
+    ],
+    "micrographs": 10,
+    "deposited_per_d2": 0.219,
+    "background_per_copy_peak": 0.196,
+    "occupancy_median": 0.678,
+    "excess_over_deposited": 0.762
+   }
+  ],
+  "pk_h3c": [
+   {
+    "density": [
+     0,
+     0.05
+    ],
+    "micrographs": 45,
+    "deposited_per_d2": 0.03,
+    "background_per_copy_peak": 0.811,
+    "occupancy_median": 0.079,
+    "excess_over_deposited": 1.527
+   },
+   {
+    "density": [
+     0.05,
+     0.2
+    ],
+    "micrographs": 100,
+    "deposited_per_d2": 0.104,
+    "background_per_copy_peak": 0.629,
+    "occupancy_median": 0.219,
+    "excess_over_deposited": 0.756
+   },
+   {
+    "density": [
+     0.2,
+     9
+    ],
+    "micrographs": 2,
+    "deposited_per_d2": 0.21,
+    "background_per_copy_peak": 0.481,
+    "occupancy_median": 0.376,
+    "excess_over_deposited": 0.532
+   }
+  ],
+  "pk_h4": [
+   {
+    "density": [
+     0,
+     0.05
+    ],
+    "micrographs": 53,
+    "deposited_per_d2": 0.027,
+    "background_per_copy_peak": 0.703,
+    "occupancy_median": 0.126,
+    "excess_over_deposited": 1.556
+   },
+   {
+    "density": [
+     0.05,
+     0.2
+    ],
+    "micrographs": 80,
+    "deposited_per_d2": 0.114,
+    "background_per_copy_peak": 0.483,
+    "occupancy_median": 0.285,
+    "excess_over_deposited": 0.62
+   },
+   {
+    "density": [
+     0.2,
+     9
+    ],
+    "micrographs": 17,
+    "deposited_per_d2": 0.242,
+    "background_per_copy_peak": 0.271,
+    "occupancy_median": 0.471,
+    "excess_over_deposited": 0.491
+   }
+  ],
+  "pk_h1": [
+   {
+    "density": [
+     0.2,
+     9
+    ],
+    "micrographs": 12,
+    "deposited_per_d2": 0.377,
+    "background_per_copy_peak": 0.402,
+    "occupancy_median": 0.446,
+    "excess_over_deposited": 0.379
+   }
+  ]
+ },
+ "rules_offline": {
+  "pk_d1": {
+   "own": {
+    "recall": 0.7633,
+    "precision": 0.6418,
+    "picks": 29488,
+    "n_truth": 24794,
+    "micrographs_changed": 0
+   },
+   "median_cap": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "micrographs_changed": 19
+   },
+   "occ_all": {
+    "recall": 0.7941,
+    "precision": 0.6202,
+    "picks": 31747,
+    "n_truth": 24794,
+    "micrographs_changed": 19
+   },
+   "occ_gate": {
+    "recall": 0.7851,
+    "precision": 0.6261,
+    "picks": 31092,
+    "n_truth": 24794,
+    "micrographs_changed": 17
+   },
+   "occ_gate_g12": {
+    "recall": 0.7722,
+    "precision": 0.6372,
+    "picks": 30049,
+    "n_truth": 24794,
+    "micrographs_changed": 11
+   }
+  },
+  "pk_d2": {
+   "own": {
+    "recall": 0.6544,
+    "precision": 0.4179,
+    "picks": 4027,
+    "n_truth": 2572,
+    "micrographs_changed": 0
+   },
+   "median_cap": {
+    "recall": 0.6983,
+    "precision": 0.3767,
+    "picks": 4768,
+    "n_truth": 2572,
+    "micrographs_changed": 7
+   },
+   "occ_all": {
+    "recall": 0.7247,
+    "precision": 0.2962,
+    "picks": 6292,
+    "n_truth": 2572,
+    "micrographs_changed": 13
+   },
+   "occ_gate": {
+    "recall": 0.6544,
+    "precision": 0.4179,
+    "picks": 4027,
+    "n_truth": 2572,
+    "micrographs_changed": 0
+   },
+   "occ_gate_g12": {
+    "recall": 0.6544,
+    "precision": 0.4179,
+    "picks": 4027,
+    "n_truth": 2572,
+    "micrographs_changed": 0
+   }
+  },
+  "pk_d3": {
+   "own": {
+    "recall": 0.7415,
+    "precision": 0.4315,
+    "picks": 3875,
+    "n_truth": 2255,
+    "micrographs_changed": 0
+   },
+   "median_cap": {
+    "recall": 0.7827,
+    "precision": 0.3363,
+    "picks": 5249,
+    "n_truth": 2255,
+    "micrographs_changed": 24
+   },
+   "occ_all": {
+    "recall": 0.7823,
+    "precision": 0.3683,
+    "picks": 4790,
+    "n_truth": 2255,
+    "micrographs_changed": 24
+   },
+   "occ_gate": {
+    "recall": 0.7415,
+    "precision": 0.4315,
+    "picks": 3875,
+    "n_truth": 2255,
+    "micrographs_changed": 0
+   },
+   "occ_gate_g12": {
+    "recall": 0.7415,
+    "precision": 0.4315,
+    "picks": 3875,
+    "n_truth": 2255,
+    "micrographs_changed": 0
+   }
+  },
+  "pk_h2": {
+   "own": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47176,
+    "n_truth": 19572,
+    "micrographs_changed": 0
+   },
+   "median_cap": {
+    "recall": 0.9313,
+    "precision": 0.3809,
+    "picks": 47848,
+    "n_truth": 19572,
+    "micrographs_changed": 10
+   },
+   "occ_all": {
+    "recall": 0.9313,
+    "precision": 0.3809,
+    "picks": 47848,
+    "n_truth": 19572,
+    "micrographs_changed": 10
+   },
+   "occ_gate": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47176,
+    "n_truth": 19572,
+    "micrographs_changed": 0
+   },
+   "occ_gate_g12": {
+    "recall": 0.9311,
+    "precision": 0.3863,
+    "picks": 47176,
+    "n_truth": 19572,
+    "micrographs_changed": 0
+   }
+  },
+  "pk_h3c": {
+   "own": {
+    "recall": 0.8039,
+    "precision": 0.2552,
+    "picks": 24794,
+    "n_truth": 7870,
+    "micrographs_changed": 0
+   },
+   "median_cap": {
+    "recall": 0.8144,
+    "precision": 0.2223,
+    "picks": 28836,
+    "n_truth": 7870,
+    "micrographs_changed": 73
+   },
+   "occ_all": {
+    "recall": 0.8264,
+    "precision": 0.1991,
+    "picks": 32672,
+    "n_truth": 7870,
+    "micrographs_changed": 130
+   },
+   "occ_gate": {
+    "recall": 0.8055,
+    "precision": 0.2525,
+    "picks": 25108,
+    "n_truth": 7870,
+    "micrographs_changed": 14
+   },
+   "occ_gate_g12": {
+    "recall": 0.8039,
+    "precision": 0.2552,
+    "picks": 24794,
+    "n_truth": 7870,
+    "micrographs_changed": 0
+   }
+  },
+  "pk_h4": {
+   "own": {
+    "recall": 0.7558,
+    "precision": 0.4561,
+    "picks": 11113,
+    "n_truth": 6707,
+    "micrographs_changed": 0
+   },
+   "median_cap": {
+    "recall": 0.7869,
+    "precision": 0.3656,
+    "picks": 14437,
+    "n_truth": 6707,
+    "micrographs_changed": 72
+   },
+   "occ_all": {
+    "recall": 0.7899,
+    "precision": 0.3995,
+    "picks": 13260,
+    "n_truth": 6707,
+    "micrographs_changed": 72
+   },
+   "occ_gate": {
+    "recall": 0.7619,
+    "precision": 0.4497,
+    "picks": 11363,
+    "n_truth": 6707,
+    "micrographs_changed": 6
+   },
+   "occ_gate_g12": {
+    "recall": 0.7558,
+    "precision": 0.4561,
+    "picks": 11113,
+    "n_truth": 6707,
+    "micrographs_changed": 0
+   }
+  },
+  "pk_h1": {
+   "own": {
+    "recall": 0.804,
+    "precision": 0.5804,
+    "picks": 3110,
+    "n_truth": 2245,
+    "micrographs_changed": 0
+   },
+   "median_cap": {
+    "recall": 0.8668,
+    "precision": 0.5654,
+    "picks": 3442,
+    "n_truth": 2245,
+    "micrographs_changed": 5
+   },
+   "occ_all": {
+    "recall": 0.8499,
+    "precision": 0.5668,
+    "picks": 3366,
+    "n_truth": 2245,
+    "micrographs_changed": 5
+   },
+   "occ_gate": {
+    "recall": 0.8089,
+    "precision": 0.5782,
+    "picks": 3141,
+    "n_truth": 2245,
+    "micrographs_changed": 2
+   },
+   "occ_gate_g12": {
+    "recall": 0.8089,
+    "precision": 0.5782,
+    "picks": 3141,
+    "n_truth": 2245,
+    "micrographs_changed": 2
+   }
+  }
+ },
+ "after_2d": {
+  "pk_d1": {
+   "own": [
+    {
+     "class2d_seed": 0,
+     "before": {
+      "picks": 29488,
+      "recall": 0.7633,
+      "precision": 0.6418,
+      "per_micrograph": 702.1,
+      "n_truth": 24794
+     },
+     "after_rule": {
+      "recall": 0.108,
+      "precision": 0.9146
+     },
+     "oracle": {
+      "classes": 25,
+      "recall": 0.7153,
+      "precision": 0.8508
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.7633,
+      "0.65": 0.7629,
+      "0.7": 0.7509,
+      "0.8": 0.7011
+     }
+    },
+    {
+     "class2d_seed": 1,
+     "before": {
+      "picks": 29488,
+      "recall": 0.7633,
+      "precision": 0.6418,
+      "per_micrograph": 702.1,
+      "n_truth": 24794
+     },
+     "after_rule": {
+      "recall": 0.1099,
+      "precision": 0.9008
+     },
+     "oracle": {
+      "classes": 26,
+      "recall": 0.7151,
+      "precision": 0.861
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.7633,
+      "0.65": 0.7631,
+      "0.7": 0.7383,
+      "0.8": 0.7041
+     }
+    },
+    {
+     "class2d_seed": 2,
+     "before": {
+      "picks": 29488,
+      "recall": 0.7633,
+      "precision": 0.6418,
+      "per_micrograph": 702.1,
+      "n_truth": 24794
+     },
+     "after_rule": {
+      "recall": 0.1266,
+      "precision": 0.9373
+     },
+     "oracle": {
+      "classes": 25,
+      "recall": 0.7049,
+      "precision": 0.8568
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.7633,
+      "0.65": 0.7602,
+      "0.7": 0.7285,
+      "0.8": 0.6601
+     }
+    }
+   ],
+   "occ_gate": [
+    {
+     "class2d_seed": 0,
+     "before": {
+      "picks": 31092,
+      "recall": 0.7851,
+      "precision": 0.6261,
+      "per_micrograph": 740.3,
+      "n_truth": 24794
+     },
+     "after_rule": {
+      "recall": 0.157,
+      "precision": 0.9271
+     },
+     "oracle": {
+      "classes": 24,
+      "recall": 0.7375,
+      "precision": 0.8447
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.7851,
+      "0.65": 0.7764,
+      "0.7": 0.7478,
+      "0.8": 0.5774
+     }
+    },
+    {
+     "class2d_seed": 1,
+     "before": {
+      "picks": 31092,
+      "recall": 0.7851,
+      "precision": 0.6261,
+      "per_micrograph": 740.3,
+      "n_truth": 24794
+     },
+     "after_rule": {
+      "recall": 0.1723,
+      "precision": 0.9028
+     },
+     "oracle": {
+      "classes": 24,
+      "recall": 0.7251,
+      "precision": 0.8562
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.7851,
+      "0.65": 0.772,
+      "0.7": 0.7621,
+      "0.8": 0.7097
+     }
+    },
+    {
+     "class2d_seed": 2,
+     "before": {
+      "picks": 31092,
+      "recall": 0.7851,
+      "precision": 0.6261,
+      "per_micrograph": 740.3,
+      "n_truth": 24794
+     },
+     "after_rule": {
+      "recall": 0.3573,
+      "precision": 0.9114
+     },
+     "oracle": {
+      "classes": 21,
+      "recall": 0.7168,
+      "precision": 0.865
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.7851,
+      "0.65": 0.7701,
+      "0.7": 0.7499,
+      "0.8": 0.703
+     }
+    }
+   ]
+  },
+  "pk_h4": {
+   "own": [
+    {
+     "class2d_seed": 0,
+     "before": {
+      "picks": 11113,
+      "recall": 0.7558,
+      "precision": 0.4561,
+      "per_micrograph": 74.1,
+      "n_truth": 6707
+     },
+     "after_rule": {
+      "recall": 0.6516,
+      "precision": 0.543
+     },
+     "oracle": {
+      "classes": 18,
+      "recall": 0.6536,
+      "precision": 0.7755
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.5812,
+      "0.65": 0.4369,
+      "0.7": 0.4369,
+      "0.8": 0.289
+     }
+    },
+    {
+     "class2d_seed": 1,
+     "before": {
+      "picks": 11113,
+      "recall": 0.7558,
+      "precision": 0.4561,
+      "per_micrograph": 74.1,
+      "n_truth": 6707
+     },
+     "after_rule": {
+      "recall": 0.4801,
+      "precision": 0.554
+     },
+     "oracle": {
+      "classes": 21,
+      "recall": 0.6596,
+      "precision": 0.7533
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.2232,
+      "0.65": 0.2232,
+      "0.7": 0.2232,
+      "0.8": 0.1825
+     }
+    },
+    {
+     "class2d_seed": 2,
+     "before": {
+      "picks": 11113,
+      "recall": 0.7558,
+      "precision": 0.4561,
+      "per_micrograph": 74.1,
+      "n_truth": 6707
+     },
+     "after_rule": {
+      "recall": 0.5682,
+      "precision": 0.4803
+     },
+     "oracle": {
+      "classes": 20,
+      "recall": 0.6498,
+      "precision": 0.7616
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.3286,
+      "0.65": 0.3279,
+      "0.7": 0.2229,
+      "0.8": 0.0556
+     }
+    }
+   ],
+   "occ_gate": [
+    {
+     "class2d_seed": 0,
+     "before": {
+      "picks": 11363,
+      "recall": 0.7619,
+      "precision": 0.4497,
+      "per_micrograph": 75.8,
+      "n_truth": 6707
+     },
+     "after_rule": {
+      "recall": 0.5484,
+      "precision": 0.5744
+     },
+     "oracle": {
+      "classes": 20,
+      "recall": 0.6456,
+      "precision": 0.7649
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.3859,
+      "0.65": 0.3156,
+      "0.7": 0.3156,
+      "0.8": 0.0
+     }
+    },
+    {
+     "class2d_seed": 1,
+     "before": {
+      "picks": 11363,
+      "recall": 0.7619,
+      "precision": 0.4497,
+      "per_micrograph": 75.8,
+      "n_truth": 6707
+     },
+     "after_rule": {
+      "recall": 0.4349,
+      "precision": 0.4902
+     },
+     "oracle": {
+      "classes": 19,
+      "recall": 0.6623,
+      "precision": 0.7667
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.3941,
+      "0.65": 0.3935,
+      "0.7": 0.3926,
+      "0.8": 0.2008
+     }
+    },
+    {
+     "class2d_seed": 2,
+     "before": {
+      "picks": 11363,
+      "recall": 0.7619,
+      "precision": 0.4497,
+      "per_micrograph": 75.8,
+      "n_truth": 6707
+     },
+     "after_rule": {
+      "recall": 0.5211,
+      "precision": 0.5256
+     },
+     "oracle": {
+      "classes": 18,
+      "recall": 0.6635,
+      "precision": 0.7738
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.4312,
+      "0.65": 0.2491,
+      "0.7": 0.2491,
+      "0.8": 0.0425
+     }
+    }
+   ]
+  },
+  "pk_h3c": {
+   "occ_gate": [
+    {
+     "class2d_seed": 0,
+     "before": {
+      "picks": 25108,
+      "recall": 0.8055,
+      "precision": 0.2525,
+      "per_micrograph": 170.8,
+      "n_truth": 7870
+     },
+     "after_rule": {
+      "recall": 0.0,
+      "precision": 0.0
+     },
+     "oracle": {
+      "classes": 5,
+      "recall": 0.422,
+      "precision": 0.7078
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.2816,
+      "0.65": 0.1809,
+      "0.7": 0.1274,
+      "0.8": 0.0
+     }
+    },
+    {
+     "class2d_seed": 1,
+     "before": {
+      "picks": 25108,
+      "recall": 0.8055,
+      "precision": 0.2525,
+      "per_micrograph": 170.8,
+      "n_truth": 7870
+     },
+     "after_rule": {
+      "recall": 0.0,
+      "precision": 0.0
+     },
+     "oracle": {
+      "classes": 7,
+      "recall": 0.5299,
+      "precision": 0.6604
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.4724,
+      "0.65": 0.4724,
+      "0.7": 0.293,
+      "0.8": 0.0
+     }
+    },
+    {
+     "class2d_seed": 2,
+     "before": {
+      "picks": 25108,
+      "recall": 0.8055,
+      "precision": 0.2525,
+      "per_micrograph": 170.8,
+      "n_truth": 7870
+     },
+     "after_rule": {
+      "recall": 0.0,
+      "precision": 0.0
+     },
+     "oracle": {
+      "classes": 9,
+      "recall": 0.5738,
+      "precision": 0.6415
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.3975,
+      "0.65": 0.251,
+      "0.7": 0.0,
+      "0.8": 0.0
+     }
+    }
+   ],
+   "own": [
+    {
+     "class2d_seed": 0,
+     "before": {
+      "picks": 24794,
+      "recall": 0.8039,
+      "precision": 0.2552,
+      "per_micrograph": 168.7,
+      "n_truth": 7870
+     },
+     "after_rule": {
+      "recall": 0.0,
+      "precision": 0.0
+     },
+     "oracle": {
+      "classes": 8,
+      "recall": 0.5476,
+      "precision": 0.6447
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.2301,
+      "0.65": 0.1903,
+      "0.7": 0.1521,
+      "0.8": 0.0
+     }
+    },
+    {
+     "class2d_seed": 1,
+     "before": {
+      "picks": 24794,
+      "recall": 0.8039,
+      "precision": 0.2552,
+      "per_micrograph": 168.7,
+      "n_truth": 7870
+     },
+     "after_rule": {
+      "recall": 0.0,
+      "precision": 0.0
+     },
+     "oracle": {
+      "classes": 9,
+      "recall": 0.5831,
+      "precision": 0.6479
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.4333,
+      "0.65": 0.3526,
+      "0.7": 0.1017,
+      "0.8": 0.0
+     }
+    },
+    {
+     "class2d_seed": 2,
+     "before": {
+      "picks": 24794,
+      "recall": 0.8039,
+      "precision": 0.2552,
+      "per_micrograph": 168.7,
+      "n_truth": 7870
+     },
+     "after_rule": {
+      "recall": 0.0,
+      "precision": 0.0
+     },
+     "oracle": {
+      "classes": 7,
+      "recall": 0.4823,
+      "precision": 0.6816
+     },
+     "recall_after_2d_at_precision": {
+      "0.6": 0.2496,
+      "0.65": 0.1563,
+      "0.7": 0.1081,
+      "0.8": 0.1081
+     }
+    }
+   ]
+  }
+ }
+}

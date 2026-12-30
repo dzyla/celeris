@@ -9254,7 +9254,7 @@
       "within": true
      },
      "fsc05_unmasked": {
-      "ours": 278.54,
+      "ours": 4.35,
       "reference": 106.76,
       "tol": 0.2,
       "within": false
@@ -10336,7 +10336,7 @@
       "within": true
      },
      "fsc05_unmasked": {
-      "ours": 265.61,
+      "ours": 3.12,
       "reference": 3.54,
       "tol": 0.2,
       "within": false
@@ -10774,10 +10774,10 @@
       "within": true
      },
      "fsc05_unmasked": {
-      "ours": 167.04,
+      "ours": 2.86,
       "reference": 2.84,
       "tol": 0.2,
-      "within": false
+      "within": true
      },
      "clash_side": {
       "ours": 3.57,
@@ -10932,7 +10932,7 @@
       "within": true
      },
      "fsc05_unmasked": {
-      "ours": 117.87,
+      "ours": 3.72,
       "reference": 34.7,
       "tol": 0.2,
       "within": false
@@ -11084,7 +11084,7 @@
       "within": true
      },
      "fsc05_unmasked": {
-      "ours": 124.8,
+      "ours": 3.52,
       "reference": 57.49,
       "tol": 0.2,
       "within": false
@@ -11242,7 +11242,7 @@
       "within": true
      },
      "fsc05_unmasked": {
-      "ours": 61.19,
+      "ours": 4.03,
       "reference": 57.63,
       "tol": 0.2,
       "within": false
@@ -11394,7 +11394,7 @@
       "within": false
      },
      "fsc05_unmasked": {
-      "ours": 248.32,
+      "ours": 3.94,
       "reference": 82.58,
       "tol": 0.2,
       "within": false
@@ -11552,7 +11552,7 @@
       "within": false
      },
      "fsc05_unmasked": {
-      "ours": 655.2,
+      "ours": 327.6,
       "reference": 235.37,
       "tol": 0.2,
       "within": false
@@ -11868,7 +11868,7 @@
       "within": true
      },
      "fsc05_unmasked": {
-      "ours": 103.79,
+      "ours": 7.41,
       "reference": 50.11,
       "tol": 0.2,
       "within": false
@@ -12126,11 +12126,11 @@
     "source": "phenix.mtriage",
     "n": 18,
     "tol": 0.2,
-    "within": 9,
-    "share": 0.5,
-    "mean_diff": 77.29388888888889,
-    "sd_diff": 117.74388127671253,
-    "max_abs_diff": 419.83000000000004
+    "within": 10,
+    "share": 0.5555555555555556,
+    "mean_diff": -15.028888888888892,
+    "sd_diff": 41.785006020157226,
+    "max_abs_diff": 102.41000000000001
    },
    "clash_side": {
     "label": "clashscore: ours heavy-atom vs MolProbity all-atom",
@@ -12185,7 +12185,24 @@
    "rotamer_outliers",
    "clashscore"
   ],
-  "met": true
+  "met": true,
+  "recomputed": {
+   "fsc05_unmasked": {
+    "script": "scripts/validation_fsc_unmasked.py",
+    "script_sha256": "a4e47028e3014fffaa201a75ca150684bf0d90aefac9434ccde12fa1b6a9e1cc",
+    "celeris_commit": "7c4e57c12",
+    "date": "2026-12-24",
+    "device": "cpu",
+    "threads": 8,
+    "arguments": {
+     "pairs": "<private>",
+     "data": "<private>",
+     "threads": 8,
+     "apply": "",
+     "record": ""
+    }
+   }
+  }
  },
  "symmetric": {
   "per_entry": [

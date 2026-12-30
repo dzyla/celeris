@@ -100,8 +100,8 @@ to 18 Å more, and the first extension whose crossing the correction does not de
 for the final and report masks). Masks of `mask_tighten` modes other than off, focused and helical masks are not
 grown. On haemoglobin (EMPIAR-10250, 64 kDa, 20,000 particles, box 192 at 1.117 Å per pixel, C1; Refine3D at its
 defaults from the deposited model PDB 6NBC low-passed to 20 Å), whose automatic mask holds about 2 % of the box, the
-mask grew by 9 Å; the reported resolution was 7.94 Å instead of 11.29 Å, and the map's FSC against the model map
-crossed 0.143 at 6.68 Å instead of 8.52 Å (0.5 at 10.07 Å instead of 10.23 Å).
+mask grew; the reported resolution was 7.94 Å instead of 11.29 Å, and the map's FSC against the model map
+crossed 0.143 at 6.68 Å instead of 8.52 Å (0.5 at 10.07 Å instead of 10.23 Å; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/masks-sharpening-small-mask.md)).
 
 In a refinement these choices are the same at every resolution below 5.3 Å (the low-pass stays at 8 Å, the edges at 3
 and 6 Å). The setting `mask_tighten` (off by default) of Refine3D, HeteroRefine and LocalRefine changes them with the
@@ -164,9 +164,6 @@ $$f(s) = \frac{1}{\mathrm{MTF}(s)}\; e^{-B s^2 / 4}\; \sqrt{\frac{2\,\mathrm{FSC
    phase-randomised FSC at the resolution (over 0.2: the mask alone correlates the halves); a Guinier fit on few shells
    or with $r^2$ below 0.8; single-shell dips in the unmasked FSC.
 
-The automatic B agrees with RELION's relion_postprocess within about 10 Å² on beta-galactosidase (EMPIAR-10204) and
-INX-6 (EMPIAR-10291).
-
 ## Local resolution
 
 Resolution varies across a map: a rigid core is better resolved than flexible loops or a detergent belt. The local
@@ -178,12 +175,15 @@ removed, so its first shell (13 Fourier voxels of a 20-pixel window) is mostly n
 well-resolved density. Each measured point then takes the median of its 3 × 3 × 3 neighbours on the grid, and the
 grid is interpolated to every voxel (localres.mrc).
 
-On synthetic maps whose resolution changes across the box, each region came within 6 % of its true value; a window of
-5 times the resolution reads 5-7 % too fine, one of 6-7 times 2-3 %. Windows smaller than 6 times the global
-resolution are not assessed. Three caveats: these are windowed FSCs without the phase-randomisation correction;
-neighbouring windows overlap, so the map is smooth by construction; and a window centred on the edge of the density
-also holds solvent noise, so the surface reads coarser than the interior (on a synthetic map whose core is 3.2 Å
-everywhere: 5.5 Å within 2-4 voxels of the mask edge, 2.9 Å deeper than 9 voxels). A small, weak protrusion that reads a
+On synthetic half maps with two regions of known resolution (three maps, true resolutions 2.66-8.56 Å), the median
+local resolution of each region at the default window was finer than its true value by 2-16 %, most in the coarsest
+region (7.18 Å for a true 8.56 Å), where the window, set from the global resolution, is small for the region; with a
+window of five to seven times each region's own resolution, the regions lay within 7 % of their true values. Three
+caveats: these are windowed FSCs without the phase-randomisation correction (relion_postprocess `--locres` corrects
+each window, so its values differ from these); neighbouring windows overlap, so the map is smooth by construction; and
+a window centred on the edge of the density also holds solvent noise, so the surface reads coarser than the interior:
+on a synthetic map whose core has a true resolution of 3.23 Å throughout, the local resolution was 4.20 Å (median)
+within 2-4 voxels of the mask edge and 3.50 Å deeper than 9 voxels. A small, weak protrusion that reads a
 few Å worse than the density around it is therefore not, by itself, evidence of a flexible part. Other estimators use
 local statistical tests instead of windowed FSCs (ResMap; Kucukelbir et al. 2014).
 

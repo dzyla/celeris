@@ -10,13 +10,14 @@ data while it runs (the last section) ship no weights.
 | file | job that uses it | size | parameters | sha256 | training data |
 |---|---|--:|--:|---|---|
 | `celeris/denoise.pt` | Denoise (general network; `start` general / auto) | 3.7 MB | 1,946,849 (float16) | `65eb4a53c4f30c4d6bab78229bdad71d281edbd56248c357d91fe2fb9787e027` | public |
-| `celeris/picknet.pt` | DeepPick (general model, no positives given) | 2.1 MB | 1,078,785 (float16) | `70740130f0ac8e38814990517b469cddec9b6e78fd2db726f84a14319c305384` | public + our own |
+| `celeris/picknet.pt` | DeepPick (general model, no positives given) | 2.2 MB | 1,078,785 (float16) | `a4809a0ba96bb12022fbdcf6eeba1315da84d22b234d6aae57fed78b80a900af` | public (negatives from `junknet.pt`) |
 | `celeris/regions.pt` | region map of Pick, DeepPick, MotionCtf `junk_mask` | 0.4 MB | 91,317 (float32) | `42b05cc98acdda817cd4f1df2fa84de5d16ec5c41435a116259c40579a3d056a` | public + our own |
 | `celeris/junknet.pt` | junk network of Pick and DeepPick | 0.8 MB | 377,697 (float16) | `4e29693efeb6969b5d8b1cf24161684ef656f4a4e8bc7f34d4262e30c0a5c1b2` | public + our own |
 | `celeris/tomopicknet.pt` | TomoPick mode pretrained | 9.1 MB | 4,763,304 (float16) | `44129a62216fbc7de024f4ea8b9b44d0b42d094e5a9de3d4f4e689bfd84c8f02` | public |
 | `celeris/structor_data/structor-w2.pt` | Structor | 16.9 MB | 7,365,946 (detector convolutions bfloat16, rest float32) | `ab9c84310be394ca1f6051d17f00a8c3ece16a8ed57037505cb771f1de2490df` | public |
 
-The shipped `picknet.pt`, `regions.pt` and `junknet.pt` were trained partly on our own data sets, which are not distributed. The
+The shipped `regions.pt` and `junknet.pt` were trained partly on our own data sets, which are not distributed (`picknet.pt` takes its
+negatives on junk from `junknet.pt`). The
 published recipes train on public data only and give comparable results: the section of each network compares the two
 on the same held-out data. The recipes are meant for training new networks, not for reproducing the shipped files bit
 for bit.
@@ -102,52 +103,97 @@ micrographs. A full run (eight sets, 100,000 steps) takes about an hour of one c
 
 **What it does.** A 2D U-Net (widths 32, 48, 64, 96, 128; 4 poolings) that gives each pixel of a micrograph,
 binned to 24 pixels per particle diameter, the probability of a particle centre. DeepPick uses it as it is when no
-positives are given, and as the start of fine-tuning otherwise ([picking benchmark](picking-benchmark.md)).
+positives are given (scored at 20, 24, 28, 34 and 40 pixels per diameter and averaged, `picknet.GENERAL_SCALES`;
+candidates 0.35 diameters apart; kept at probability 0.15, `picknet.GENERAL_THRESHOLD`), and as the starting weights
+when it fine-tunes (`start` general, and the `kept_top` / `top` retrain routes); with good particles and `start` auto
+it trains a new network ([picking benchmark](picking-benchmark.md)).
 
 **Data** (`training/picknet/manifest.json`). Training sets: the CryoPPP curated particle coordinates (Dhakal et al.
-2023, Sci. Data 10:392) on the EMPIAR micrographs of EMPIAR-10028, 10075, 10077, 10093, 10005, 10240, 10289 and
-10017 (CryoPPP's subsets of at most 300 micrographs; its "excluded" particles are negatives), and 19 EMPIAR-10025 micrographs with
-10,000 particle centres from a Celeris 3D refinement (`training/picknet/data/t20s_*`). The shipped network was also
-trained on 100 micrographs (4,581 particles) of our own data sets, which are not distributed; the recipe leaves them out. Held-out test sets, never trained on:
-EMPIAR-10081 and EMPIAR-10345 (CryoPPP), and the 24 micrographs of the RELION 3 beta-galactosidase tutorial
-(EMPIAR-10204) with the 4,452 particles of its 2D-cleaned extraction (`training/picknet/data/bgal_*`). Split rule:
-every micrograph of a training set with at least one particle trains; test sets are scored on their odd micrographs.
+2023, Sci. Data 10:392) on the EMPIAR micrographs of EMPIAR-10028, 10075, 10077, 10093, 10005, 10240, 10289, 10406 and
+10590 (CryoPPP's subsets of at most 300 micrographs, 2,357 micrographs in all; its "excluded" particles are negatives).
+None of our own data sets was used. Development sets, which chose the inference settings and the seed and were never
+trained on: EMPIAR-10389, 11051, 10760, 11183 and 11057 (CryoPPP). Held-out test sets, never trained on: the loss
+(GE-binomial against cross-entropy) was adopted by its average precision on them in an earlier step of the same study,
+and some of the candidate scales and spacings were added after variants of them had been scored there, but the
+settings shipped were chosen on the development sets. The test sets: the 24 micrographs of the RELION 3 beta-galactosidase tutorial (EMPIAR-10204) with the 4,452 particles of its
+2D-cleaned extraction (`training/picknet/data/bgal_*`), and EMPIAR-10081, 10345, 10947, 10669, 10387, 10532 and 10184
+(CryoPPP). Split rule: every micrograph of a training set with at least one particle trains; development and test
+sets are scored on their odd micrographs.
 
-**Commands** (`PICKBENCH=WORK bash training/picknet/run.sh [T20S_MICROGRAPHS] [BGAL_MICROGRAPHS]`):
+**Negatives from the junk network.** Where the shipped junk network (`celeris/junknet.pt`, below) gives a probability
+of junk above 0.4 (`junkpicks.JUNK`), unlabelled pixels of a training micrograph are labelled background, unless it
+calls more than `regions.JUNK_TRUST` of the micrograph junk (`--junk-neg`). The junk network was itself trained on
+public data and 100 micrographs of one of our own data sets, and it took the curated particles of four of the
+test sets here (EMPIAR-10184, 10387, 10532 and 10947) as places that are not junk; the picker never saw a test
+micrograph. On the development sets the junk negatives raised the mean average precision (below).
+
+**Commands** (`PICKBENCH=WORK bash training/picknet/run.sh [BGAL_MICROGRAPHS]`):
 
 ```bash
-python training/picknet/fetch_cryoppp.py 10028 10075 10077 10093 10240 10289      # also 10005, 10017, 10081, 10345
-python training/picknet/export_sets.py t20s --micrographs DIR                      # EMPIAR-10025 micrographs
-python training/picknet/train_net.py pretrain general --train cryoppp_10028,...,t20s --steps 20000 --loss bce \
-    --npx 24 --widths 32,48,64,96,128
-python training/picknet/train_net.py pick general cryoppp_10081,cryoppp_10345,bgal --threshold 0.3
-python training/picknet/ship.py $PICKBENCH/nets/general.pt picknet.pt
+python training/picknet/fetch_cryoppp.py 10028 10075 10077 10093 10240 10289 10406 10590   # also 10005 (--diameter 150)
+python training/picknet/train_net.py pretrain general --train cryoppp_10028,...,cryoppp_10590 --steps 20000 \
+    --loss ge_bin --junk-neg --npx 24 --widths 32,48,64,96,128 --seed 2
+python training/picknet/train_net.py pick general cryoppp_10081,cryoppp_10345,bgal --multiscale --min-dist 0.35 \
+    --threshold 0.15
+python training/picknet/ship.py "$PICKBENCH/nets/general.pt" picknet.pt
 ```
 
-**Hyperparameters.** Binary cross-entropy (`--loss bce`), AdamW (learning rate 10^-3, weight decay 10^-4),
+`celeris/picknet.pt` is the float16 copy of one run of these commands (seed 2, the best of seeds 0 - 2 on the
+development sets: `PICKBENCH=WORK SELECT_SEEDS=1 bash training/picknet/run.sh` repeats that choice), made with the
+development copy of this training code. Started from the same initial weights, the two gave bit-identical weights on
+the CPU (the training sets cut to three micrographs each, 40 steps) and, on an RTX A6000 (2,000 steps), weights that
+differed no more than those of two runs of one code; these checks do not cover a full run or other hardware and
+software (`training/picknet/README.md`, "The shipped file and a rerun").
+
+**Hyperparameters.** A GE-binomial criterion after Bepler et al. (2019, Nat. Methods 16:1153; `--loss ge_bin`): the
+cross-entropy of the labelled particle centres and of the negatives, plus the Kullback-Leibler divergence between the
+count of positives the network predicts among 1,024 unlabelled pixels of a batch and a binomial whose class prior is
+the mean over those pixels of their sets' priors (each set's: 1.25 x its labelled share of the pixels), weight 1. (The
+published criterion uses the cross-entropy of the predicted count against the binomial; the two differ by the entropy
+of the predicted count.) AdamW (learning rate 10^-3, weight decay 10^-4),
 one-cycle schedule with 10 % warm-up, batch 16, crops 128 px at any rotation, mirrored, scaled within 0.8-1.2
-(`--jitter 0.2`), 20,000 steps, every set weighted equally, seed 0. Weights stored as float16.
+(`--jitter 0.2`), 20,000 steps, every set weighted equally, seed 2 (it sets the crops drawn and the pixels of the count;
+the initial weights are drawn before it from PyTorch's default generator, which PyTorch seeds at random in every new
+process, so each run starts from other weights; the shipped run did not record that seed; `pretrain` stores it
+as `init_seed`, which `--init-seed` repeats with the same inputs, options and environment). Weights stored as
+float16. The file holds only the 92 weight tensors of the network (1,078,785 numbers) and four fields: `npx`,
+`widths`, `steps` and `trained_on`; no image or coordinate of the training data.
 
-**Compute.** 805 s of training on one GPU, 3.0 GB peak GPU memory; CryoPPP downloads are 10-100 GB per entry (only
-copies at 4 Å per pixel or coarser are kept, 1-2 GB per set).
+**Compute.** 324 s on one NVIDIA RTX PRO 6000 Blackwell Max-Q (training and loading the sets), 3.1 GB peak GPU
+memory; CryoPPP downloads are 10-100 GB per entry (only copies Fourier-cropped to at most 4 Å per pixel are kept, 1-2 GB per set). `run.sh` scores EMPIAR-10081
+and 10345 (and beta-galactosidase when its micrographs are given); the other test sets and the development sets are
+fetched with the `fetch` commands of `manifest.json` and scored by the same `train_net.py pick` command.
 
-**Validation of the shipped weights.** Average precision of all candidates against the curated particles of the odd
-test micrographs: beta-galactosidase .66, EMPIAR-10081 .59, EMPIAR-10345 .26, held-out micrographs of our
-set C .43 (picking-benchmark.md, "Pick level"; the beta-galactosidase number is for a copy trained without
-EMPIAR-10017). Over the ten test sets of the picker-scaling comparison its mean average precision was .353
-([records/benchmarks/picknet-complete.md](../records/benchmarks/picknet-complete.md)). The picking code changed after
-the shipped run; retraining with the current code gives a network of the same recipe, not the same bits.
+**Choices on the development sets** ([picking benchmark](picking-benchmark.md), "The general network"; record
+[picknet-general-044b.md](../records/benchmarks/picknet-general-044b.md)). Mean average
+precision over the five development sets, three seeds: GE-binomial with junk negatives .455 against .437 without
+junk negatives and .433 for cross-entropy on the same sets (scales 16-28, spacing 0.35); scales 20-40 .471 against .455
+at 16-28 (16-40 .469); spacing 0.35 diameters .455 against .443 at 0.5; kept F1 .507 at threshold 0.15 (.500 at 0.12
+and 0.2). The seed was chosen by the development sets at these settings: seed 2, .473 (seeds 0 and 1: .471, .468).
+No rerun repeats the shipped weights (other initial weights in every run, and rounding that differs from run to run on
+the GPU): a rerun is compared with it by average precision. On the development sets at scales 16-28 the shipped
+network scores .453 and 14 reruns of the recipe .418 - .470 (seeds 0 - 2, the development code and `train_net.py`,
+RTX PRO 6000 Blackwell Max-Q and RTX A6000); the five runs of `train_net.py` on the RTX A6000 (seed 2 three times,
+seeds 0 and 1) scored .459, .433, .443, .428 and .447. At DeepPick's scales `SELECT_SEEDS=1` on the RTX A6000 scored
+seeds 0 - 2 at .458, .457 and .466 and kept seed 2 (.459 at scales 16-28), against .473 for the shipped network.
+The reruns were scored as float32 checkpoints, the shipped network as the packed float16 file (the two precisions of
+the shipped run scored the same per set to three decimals); `SELECT_SEEDS=1` packs its kept network and scores the
+packed file at both scale sets for this comparison.
 
-**Public-data recipe.** The recipe above on the nine public training sets
-(1,925 micrographs), 20,000 steps: 891 s on an RTX 2080 Ti, 2.8 GB peak GPU memory. Scored with `train_net.py pick`
-(one scale, 24 pixels per diameter) on the odd test micrographs, average precision of the public-data network against
-the shipped one: EMPIAR-10081 .630 against .691, EMPIAR-10345 .241 against .257, beta-galactosidase .664 against .719;
-recall of the picks kept at threshold 0.3: .913 against .933, .617 against .668, .909 against .932. The shipped
-network's numbers in this run equal its recorded ones at this scale (beta-galactosidase .72, EMPIAR-10081 .69). The
-public-data network is within .02-.06 average precision of the shipped one on these sets. More public EMPIAR data with
-curated particles should help further; this is an expectation, not a measurement (in the comparison of
-[records/benchmarks/picknet-complete.md](../records/benchmarks/picknet-complete.md), adding training sets to this recipe
-did not raise the held-out average precision).
+**Validation of the shipped weights** (held-out test sets, odd micrographs; average precision of all candidates
+within 0.25 diameters of a curated particle, DeepPick's route: scales, spacing and region filter as above):
+beta-galactosidase .687, EMPIAR-10081 .698, 10345 .473, 10947 .376, 10669 .220, 10387 .323, 10532 .416, 10184 .230;
+mean .428 (.419 without beta-galactosidase and 10669). The cross-entropy network that this network replaces (eight
+CryoPPP sets with 10017, T20S and 100 of our own micrographs; scales 16-28, spacing 0.5, its own inference settings) on the same sets: .755,
+.695, .273, .282, .159, .164, .233, .202, mean .345 (.308). The larger scales cost .04 - .09 on the two sets whose
+stated diameter fits best (beta-galactosidase .776 and EMPIAR-10081 .742 at scales 16-28); they help where the stated
+diameter is larger than the particle appears (picking-benchmark.md, "The general network"). Downstream (the
+best-scored picks cut at the curated count; Extract at 1.6 Å per pixel, Class2D with 50 classes, automatic selection,
+Refine3D from the deposited map at 30 Å, three half-set splits; the cross-entropy network with candidates 0.35
+diameters apart): EMPIAR-10081 4.22, 4.16 and 4.11 Å against 4.11, 4.16 and 4.11 Å for the cross-entropy network and
+4.11, 4.11 and 4.05 Å for the curated particles as picks; EMPIAR-10345 8.41, 7.21 and 6.72 Å against 8.77, 7.21 and
+8.77 Å (curated particles 7.08, 6.96 and 7.08 Å), so that the scatter between splits was as large as the difference
+between the networks; 13,852 against 13,723 and 4,209 against 3,276 of the picks on a curated particle.
 
 ## Region network (`regions.pt`)
 
@@ -158,14 +204,16 @@ below 0.05, MotionCtf's junk mask uses its non-ice classes (`celeris/regions.py`
 **Data.** No hand labels: `ice` is a disk around every curated particle; film, thick, edge and contamination are the
 tails of two physical features of the binned micrograph, with cut-offs from each set's own particles
 (`train_regions.py labels --auto`). Training sets: the CryoPPP micrographs of EMPIAR-10017, 10005, 10075, 10077,
-10093 and 10240 and the 19 EMPIAR-10025 micrographs of the picker's data. The shipped network was also trained on
+10093 and 10240 and the 19 EMPIAR-10025 micrographs (`t20s`) of the picking benchmark's data. The shipped network was also trained on
 micrographs of our own data sets, which are not distributed; the recipe leaves them out. EMPIAR-10028 is named in the shipped file's data list, but its micrographs did
 not load in that run (their names were read as numbers) and it did not contribute; the recipe leaves it out. Split
 rule: in each folder 15 % of the micrographs, drawn with numpy's `default_rng(0)`, choose the checkpoint;
 `training/regions/split.json` lists them for the public folders. Held-out test sets: EMPIAR-10081, EMPIAR-10345 and
 beta-galactosidase as for the picker.
 
-**Commands** (`PICKBENCH=WORK bash training/regions/run.sh`, after the picker's sets are in `$PICKBENCH/sets`):
+**Commands** (`PICKBENCH=WORK bash training/regions/run.sh`, after the picker's sets are in `$PICKBENCH/sets`; the
+picker's recipe no longer fetches two of them: `fetch_cryoppp.py 10017 --diameter 180` and `export_sets.py t20s
+--micrographs DIR` in `training/picknet/` make them):
 
 ```bash
 python training/regions/regions_data.py DATA cryoppp_10017 cryoppp_10005 t20s cryoppp_10075 cryoppp_10077 cryoppp_10093 cryoppp_10240
@@ -182,12 +230,13 @@ rotations, flips, gain, added noise and gradients, 100 epochs, the epoch with th
 
 **Validation of the shipped weights** (`regions_heldout.py`, P(ice) over half a diameter at the job's limit 0.05):
 true particles kept 100 % on EMPIAR-10081, 100 % on EMPIAR-10345, 100 % on beta-galactosidase and 99.0 % on held-out
-micrographs of our set C; picks removed 0.0 %, 0.0 %, 0.1 % and 2.5 %.
+micrographs of our set C; micrograph area marked as not ice 0.0 %, 0.1 %, 0.4 % and 4.7 % (record
+`records/benchmarks/regions-heldout.md`, measured at 0.4.4).
 
 **Public-data recipe.** The recipe above on the seven public training folders (1,126 training and
 199 checkpoint micrographs), 100 epochs: 249 s on an RTX 2080 Ti, 430 s with binning and labelling. At the job's
 limit (P(ice) 0.05) the public-data network kept 100 % of the true particles on EMPIAR-10081 and EMPIAR-10345 and
-99.96 % on beta-galactosidase, and removed none of the blob picks; it marked 0.0 %, 0.3 % and 0.8 % of the micrograph
+99.96 % on beta-galactosidase; it marked 0.0 %, 0.3 % and 0.8 % of the micrograph
 area as not ice, against 0.0 %, 0.1 % and 0.4 % for the shipped network on the same micrographs, which kept 100 % of
 the true particles on all three. More public EMPIAR data should help further (an expectation, not a measurement).
 
@@ -224,8 +273,8 @@ picks: the region limit alone removed 0.2 % of the picks on marked junk; with th
 32.7 % (second start 27.9 %) at a loss of 1.3 % (1.2 %) of the picks on clean ice, most of it in the set with the largest
 particles (EMPIAR-10203, about 380 Å: 7.4 %). Two thirds of the picks on marked junk remain, mostly on small specks.
 Curated particles of eight picking sets that were not used for training (EMPIAR-10081, 10345, 10590, 10669,
-beta-galactosidase and three of our own, one of them other micrographs of the data set in the training): 1.0 % left out on average, 0.2 % before. The highest loss is 3.5 %
-(EMPIAR-10669, where some of the particles lie on the carbon film; 1.3 % with `pick_on_carbon`). On the micrographs we
+beta-galactosidase and three of our own sets, one of them other micrographs of the data set in the training): 1.0 % left out on average, 0.2 % before. The highest loss is 3.5 %
+(EMPIAR-10669, where some of the particles lie on the carbon film; 1.3 % with `pick_on_carbon`). On the micrographs
 inspected, the particles left out lay on crystals, aggregates, edges or the film.
 
 **Small dark specks.** Most picks that remain on marked junk lie on objects smaller than three particles. A pick is
@@ -421,6 +470,23 @@ The validation caches of the second stage come from the whole validation maps (`
 prep crops for validation). `mkcache.py --start / --step / --reverse / --rotate` split one list among several jobs
 writing into the same folder.
 
+**Low-resolution experiments.** `lowres_arm.sh` runs one arm of the low-resolution study (an arm name selects the data lists
+and options; every step is resumable and its wall time is appended to `times.txt`); `mk_arm_data.py` builds the arm's data
+folder from the shipped lists and the low-resolution lists (the sealed test list is never linked); `ign_check.py` reports,
+per resolution bin, the share of C-alpha positions and of voxels below the ignore level. `train.py` takes these options in
+addition to those above: `--lowres_keys` / `--lowres_share` (a share of the crops drawn from the low-resolution maps),
+`--blur` / `--blur_res` (that share of the crops of the other maps is low-pass filtered to a resolution drawn from the
+range, with noise added; the targets are unchanged), `--ign_level`, `--ckpt_act` (block activations recomputed in the
+backward pass, for 24 GB cards), `--ema DECAY` (a moving average of the weights, validated at each validation and saved
+as `ema.pt`, the latest, and `best_ema.pt`, the best by the validation score; the packers read the file named, so a
+packed file uses the averaged weights only when `--detector` points at one of them), `--cond` (the map's resolution as an
+input: `net.ResUNet3D`, for training and evaluation only; the weight-file packer does not accept it) and `--seed N` (the
+crop streams; when not 0 also the network start; with 0 the start is not seeded, as it was for the shipped weights, so a
+run with seed 0 cannot be repeated exactly). `mkcache.py --tta` averages the detector over the identity and the three
+half-turns of each tile. `scripts/structor_lowres_eval_arm.sh` and `scripts/structor_lowres_eval.py` score an arm with the
+development build on a split in six resolution bands and compare arms with paired bootstrap intervals; the low-resolution
+test list is read once per arm.
+
 **Hyperparameters.** Detector: crops of 64³ voxels centred near a random C-alpha or P atom (85 %) or anywhere in the
 map, turned by one of the 24 proper rotations of the cube (never mirrored), a random B factor from -30 to 100 Å²,
 a scale from 0.7 to 1.4 and Gaussian noise with a standard deviation up to 0.1; loss = focal loss on the C-alpha heat
@@ -515,12 +581,14 @@ stage's. Recall within 1.5 Å by the maps' reported resolution: 0.944 at 2-3 Å 
 at 3.5-4.5 Å (16). On the validation maps (at their own best threshold, 0.3) recall within 1 / 1.5 / 3 Å is
 0.650 / 0.756 / 0.832 and precision 0.867 (0.935 near the protein).
 
-*The whole builder with structor-w2.pt*: a single run under a protocol committed before any test map was run, against
-ModelAngelo 1.0.13 on the same maps (`records/benchmarks/structor-sealed-test.md`, every value in
-`records/data/structor-sealed-test.json`). With the entries' sequences, over all deposited residues, Structor covered
-0.661 of the sequence in any copy (95 % bootstrap interval over maps 0.509-0.794; ModelAngelo 0.661, paired difference
--0.000, -0.020 to +0.018) and 0.594 in the right copy; it placed a C-alpha within 3 Å of 0.810 of the deposited
-residues, with a precision within 3 Å of 0.597, and its models had a CC_mask of 0.791. The record gives these numbers
+*The whole builder with structor-w2.pt*: a test under a protocol committed before any test map was run, against
+ModelAngelo 1.0.13 on the same maps (protocol in `records/benchmarks/structor-sealed-test.md`; the values below are
+those of its repeat, `records/data/structor-sealed-test-044.json`, which Supplementary Note 5 of the manuscript
+reports). With the entries' sequences, over all deposited residues, Structor covered 0.664 of the sequence in any copy
+(95 % bootstrap interval over maps 0.520-0.794) and ModelAngelo 0.661 (0.524-0.786), a paired difference of +0.003
+(-0.017 to +0.021): no difference was detected. In the right copy Structor covered 0.621 (ModelAngelo 0.582); it
+placed a C-alpha within 3 Å of 0.810 of the deposited residues (ModelAngelo 0.677), with a precision within 3 Å of
+0.597 (ModelAngelo 0.930), and its models had a CC_mask of 0.794 (ModelAngelo 0.628). The record gives these numbers
 by local resolution, without sequences and for ModelAngelo's models through the same refinement.
 
 **Checking the recipe.** A shortened run of the first-stage steps of `run_all.sh` (26 training entries, two of them
@@ -530,7 +598,7 @@ first-stage weight file of the shipped layout (6,906,440 parameters) that the ru
 recall within 1.5 Å of 0.708 on the 3 test maps. Such a run checks the pipeline, not the weights. No shortened run of
 the second-stage steps is recorded.
 
-**Provenance of structor-w2.** The networks were trained with development versions of this code.
+**Provenance of structor-w2.**
 
 *Detector and linker* (as in structor-w1.pt). The fine-tuned detector and the evaluation used the same code as
 `training/structor/` apart from the changes made for publication (device selection, file paths as arguments, the
@@ -538,7 +606,7 @@ the second-stage steps is recorded.
 ModelAngelo scoring made optional). Three points differ from this recipe:
 
 - The base detectors S and M were trained by an earlier revision of `train.py` / `data.py`: heat-map targets were a
-  sum of Gaussians clipped at 1 (now their maximum), the zero padding past a map's edge and atoms whose centre voxel a
+  sum of Gaussians clipped at 1 (in this recipe their maximum), the zero padding past a map's edge and atoms whose centre voxel a
   crop cuts off were not left out of the negatives, and best.pt was chosen by the lowest validation loss
   (`--select old`; both kept the last iteration, 60,000). S loaded 647 of the 650 training entries (three files were
   still being written). Both were validated on the earlier validation list (`manifest/split_v1_val.json`, one entry
@@ -548,7 +616,7 @@ ModelAngelo scoring made optional). Three points differ from this recipe:
   current `fetch.py` stores directly), and residues without an N or C atom left out of the model (the current
   `fetch.py` keeps their C-alphas as targets with the missing vectors masked).
 - The linker was trained with an earlier revision of `linker.py` and of the candidate cache: a candidate with no
-  neighbour within 12 Å attended uniformly to its empty neighbour slots (it now receives no message; on a validation
+  neighbour within 12 Å attended uniformly to its empty neighbour slots (in this recipe it receives no message; on a validation
   map without such a candidate the outputs are identical), and the detector's peaks near a map's edge were read before
   the stitched probabilities were cut to the map. Its validation cache was made from the current validation list.
 
@@ -561,6 +629,26 @@ resolution files (used for evaluation only) and `dl_full.py` takes the data fold
 `mkcache.py` and `fetch.py` wrote the second stage's caches and `train_ext` files is not recorded.
 
 A rerun of `run_all.sh` therefore gives weights of the same architecture and recipe, not the same bytes.
+
+### Experimental C-alpha tracing networks (`structor_data/structor-v2-*.pt`)
+
+Five further weight files ship in `celeris/structor_data/` for the opt-in command-line tools `python -m
+celeris.structor_v2`, `python -m celeris.structor_field` and `training/structor/context_apply.py`; the Structor job and
+its weight file `structor-w2.pt` do not use them. Their SHA-256 digests are in `structor-v2.sha256` in the same folder.
+
+| File | Size | What it is | Training code |
+|---|---|---|---|
+| `structor-v2-ca.pt` | 17.9 MB | Cα detector, graph and fragment scorer for maps reported at 5 to 8 Å (`--v2`, `--companion`) | `train.py`, `train2.py`, `lowres_arm.sh`, `mk_arm_data.py` |
+| `structor-v2-paths.pt` | 30 kB | path scorer that accepts or extends triples of the W2 graph at 5 to 8 Å (`--paths`) | `paths.py` |
+| `structor-v2-fragment.pt` | 0.9 MB | context network that proposes non-overlapping fragments beside the W2 trace (`--fragment-model`) | `context_data.py`, `context_train.py` |
+| `structor-v2-sequence.pt` | 0.9 MB | context network that writes an experimental sequence-register table (`--sequence-model`) | `context_data.py`, `context_train.py` |
+| `structor-v2-field.pt` | 6.5 MB | backbone occupancy and tangent field on a stride-two grid (`structor_field`) | `fields.py` |
+
+They were trained by us, from random initialisation, on public EMDB maps and the PDB models deposited with them; the
+low-resolution map lists, their training / validation / test split, the sealed lists and the commands of each network
+are in `training/structor/README.md` (sections "Low-resolution data" and "Structor v2 Cα experiments"). None assigns a
+sequence to a trace, and none is validated as an improvement in automatic model building; their outputs are layers to
+inspect against the density.
 
 ## Networks trained inside jobs
 

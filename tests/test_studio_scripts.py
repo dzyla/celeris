@@ -144,8 +144,9 @@ def test_routes(tmp_path, monkeypatch):
     from celeris import access, webapp
     from celeris.project import Project
     monkeypatch.setenv("CELERIS_CONFIG_DIR", str(tmp_path / "conf"))
-    for p in ("script/save", "script/delete", "startup/save"):
+    for p in ("script/save", "script/delete"):
         assert access.ROUTES[("POST", "/api/project/studio/" + p)].perm == "edit"
+    assert access.ROUTES[("POST", "/api/project/studio/startup/save")].perm == "dashboard"    # (the account's file)
     prj = Project(str(tmp_path / "p"))
     H = {"x-celeris-project": prj.root}
     app = webapp.create(str(tmp_path / "web"), project_dir=prj.root)

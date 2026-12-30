@@ -26,8 +26,12 @@ chooses (choice): "here" (the same job; the particles already cut stay as they a
 new keep) or "new" (a new picking job). A running / following Extract needs no choice: what it has
 extracted stays, what it extracts next uses the new keep (both pages say so: users / extract_note).
 
-Each candidate's automatic threshold is kept (column auto_th; older tables: the catalog's per-micrograph threshold of a
-job that ran automatic), so a threshold of None ("automatic") is per micrograph again after any change.
+Each mode's threshold has its own field, never read from another's: the automatic z of each micrograph (column auto_th
+of its candidates, float64 in tables made since; a candidate without one has none - nothing is kept "automatic" there),
+a fixed z (params threshold), the FDR's snr cut (the whole job's, tmfdr: given to keep_for as params _fdr_cut). The
+catalog's threshold column says what a micrograph's keep was made with; it is never read back as a threshold.
+threshold_for gives the one that applies; keep_for, so reflag, a running job's write, preview and the pages' payloads,
+keep by it.
 
 Rules (params `rules`, ParticleSets' form: {col, min, max} or "log_p >= 8", "ice_a 0..800"): ranges on the candidates'
 other values, kept or changed the same way (set_threshold rules=; history and Undo carry them). A TemplateMatch job's
@@ -36,6 +40,7 @@ and ice; made from the stored columns for jobs that ran before they were stored:
 candidate does not have (NaN) leaves it out."""
 from __future__ import annotations
 
+import math
 import os
 import threading
 import time
@@ -148,7 +153,7 @@ def rule_columns(project: Project, job: Job) -> list[str]:
         have = list(project.table(job, "picks").columns)
     except Exception:                                # noqa: BLE001 - nothing picked yet
         have = []
-    skip = {"x_a", "y_a", "keep", "auto_th", "inside", "noise_ok", "mrev", "movie"}
+    skip = {"x_a", "y_a", "keep", "auto_th", "inside", "noise_ok", "learned_ok", "mrev", "movie"}
     out = [c for c in have if c not in skip]
     if job.type == "TemplateMatch":                  # (also while it runs and has written nothing yet)
         from .tm2d import PICK_COLUMNS
@@ -192,7 +197,7 @@ def rule_values(project: Project, job: Job, z: dict, params: dict | None = None)
     the region column missing there)."""
     p = job.params if params is None else params
     z = with_rule_columns(project, job, z, rules_of(p))
-    if _limit(job, p) <= 0 or not len(z["score"]):
+    if _limit(job, p) <= 0 or not len(z.get("score", ())):     # (a table with no micrograph yet has no columns)
         return z
     reg = np.asarray(z["region"], np.float32) if "region" in z else None
     miss = np.ones(len(z["score"]), bool) if reg is None else ~np.isfinite(reg)
@@ -266,11 +271,44 @@ def _limit(job: Job, params: dict) -> float:
     return float(params.get("region_min", MIN_ICE))
 
 
+def threshold_for(job: Job, params: dict, auto: float | None) -> tuple[str, float | None]:
+    """The threshold that applies to a micrograph's candidates under params, from the mode's own field: ("snr", the
+    job's FDR cut params _fdr_cut) for a TemplateMatch kept by the FDR; ("score", the fixed z params threshold);
+    ("score", auto) - the micrograph's own automatic threshold (its candidates' auto_th). None: no threshold (TemplateMatch:
+    nothing kept; other kinds: their own automatic rule, keep_for)."""
+    th = params.get("threshold")
+    if kind(job) == "tm":
+        if _tm_fdr(params):
+            cut = params.get("_fdr_cut")
+            return "snr", None if cut is None else float(cut)
+        if th is not None and float(th) == 0:
+            th = None
+    if th is not None:
+        return "score", float(th)
+    return "score", float(auto) if auto is not None and np.isfinite(auto) else None
+
+
+def own_automatic(job: Job, params: dict, scores: np.ndarray) -> float:
+    """A blob / learned picker's automatic threshold of a micrograph whose candidates have none stored (auto_th): the
+    job's own rule - a learned picker's network threshold (params threshold_auto: DeepPick, a Pick re-thresholding
+    one), LoG's LOG_THRESHOLD, else the mode of the scores (picking.auto_threshold, the disk route). Never the
+    catalog's threshold of the micrograph: a fixed one applied since came back as automatic."""
+    from . import picking as pk
+    if job.type == "DeepPick" or params.get("learned"):
+        a = params.get("threshold_auto")
+        if a is not None and np.isfinite(float(a)):
+            return float(a)
+    elif params.get("blob_shape") == "log":
+        return float(pk.LOG_THRESHOLD)
+    sc = np.asarray(scores, np.float32)              # (the scores as stored: the mode of float64 ones fell in another
+    return float(pk.auto_threshold(sc)) if len(sc) else float("nan")     # histogram bin than the stored ones')
+
+
 def keep_for(job: Job, params: dict, z: dict, auto: float | None) -> tuple[np.ndarray, float]:
     """(keep, threshold used) of one micrograph's stored candidates z (score, local_std, local_mean, inside, region,
     edge columns) under the parameters params - the rules the job picked with (pipeline.process_movie_pick,
     deeppick, filamentnet, tm2d); auto = this micrograph's automatic threshold (None / nan: picking.auto_threshold of
-    its scores, the mode, as rethreshold did for older jobs)."""
+    its scores, the mode; own_automatic)."""
     from . import picking as pk
     k_ = kind(job)
     sc = np.asarray(z["score"], np.float64)
@@ -286,17 +324,12 @@ def keep_for(job: Job, params: dict, z: dict, auto: float | None) -> tuple[np.nd
     lim = _limit(job, params)
     if lim > 0 and "region" in z:
         ok &= np.asarray(z["region"]) >= lim
-    th = params.get("threshold")
-    if k_ == "tm" and th is not None and float(th) == 0:
-        th = None
-    if th is None:
-        th = auto if auto is not None and np.isfinite(auto) else None
+    on, th = threshold_for(job, params, auto)
     mean = np.abs(np.asarray(z["local_mean"])) if "local_mean" in z else np.zeros(n)
     max_mean = _num(params, "max_mean", 3.0)
-    if k_ == "tm" and _tm_fdr(params):              # ranked by snr, cut at the job's false-discovery rate (tmfdr):
-        cut = params.get("_fdr_cut")                 # the cut of the whole job, given by the caller (reflag,
-        th = float("nan") if cut is None else float(cut)     # write_micrograph); None: no cut holds - nothing kept
-        snr = np.asarray(z["snr"], np.float64) if "snr" in z else np.full(n, np.nan)
+    if on == "snr":                                  # ranked by snr, cut at the job's false-discovery rate (tmfdr):
+        th = float("nan") if th is None else th      # the cut of the whole job, given by the caller (reflag,
+        snr = np.asarray(z["snr"], np.float64) if "snr" in z else np.full(n, np.nan)    # write_micrograph); none: nothing kept
         k = snr >= th if not np.isnan(th) else np.zeros(n, bool)
     elif k_ == "tm":
         if th is None:
@@ -312,9 +345,13 @@ def keep_for(job: Job, params: dict, z: dict, auto: float | None) -> tuple[np.nd
             k &= np.asarray(z["edge"]) <= MAX_EDGE
     else:
         if th is None:
-            th = float(pk.auto_threshold(sc[ok])) if ok.any() else float("nan")
+            th = own_automatic(job, params, sc[ok])
         std = np.asarray(z["local_std"]) if "local_std" in z else np.zeros(n)
-        k = (sc >= th) & (std <= _num(params, "max_std", 2.0)) & (mean <= max_mean)
+        above = sc >= th
+        if "learned_ok" in z and params.get("threshold") is None:   # automatic blob learned_confirm (process_movie_pick):
+            above |= np.asarray(z["learned_ok"]) > 0                 # confirmed by the learned picker, kept with the
+        #                                                              automatic threshold only (NaN: not confirmed)
+        k = above & (std <= _num(params, "max_std", 2.0)) & (mean <= max_mean)
         up = params.get("upper_threshold")
         if up is not None and float(up) > 0:
             k &= sc <= float(up)
@@ -334,6 +371,25 @@ def eligible(job: Job, z: dict, rules: bool = True) -> np.ndarray:
     if kind(job) == "fil":
         p["threshold"] = -np.inf
     return keep_for(job, p, z, None)[0]
+
+
+def page_values(a, wide: bool = False) -> list:
+    """A column for a page that counts what a threshold keeps itself: each value as the table stores it (float32, as
+    its shortest decimal, which the page turns back into that float32 exactly - dash.js storedValues, Math.fround - so
+    its v >= t is keep_for's for the same t; rounded to 4 places a z of 10.0000001 read 10.0 and the page kept what
+    Apply left out), None for NaN; wide: float64 values as they are (auto_th)."""
+    a = np.asarray(a, np.float64 if wide else np.float32)
+    v = a.astype(np.float64) if wide else a.astype(str).astype(np.float64)
+    fin = math.isfinite                               # (on Python floats: numpy's took half of the function)
+    return [x if fin(x) else None for x in v.tolist()]
+
+
+def auto_thresholds(z: dict) -> np.ndarray:
+    """Each candidate's automatic z threshold (float64; NaN: none - nothing kept "automatic" there): its stored auto_th
+    alone (module docstring: never another mode's value, never the catalog's). One rule for reflag, preview and the
+    pages' payloads (jobview, micview)."""
+    n = len(z["score"])
+    return np.asarray(z["auto_th"], np.float64).copy() if "auto_th" in z else np.full(n, np.nan, np.float64)
 
 
 def _segments(movie: np.ndarray):
@@ -369,6 +425,8 @@ def reflag(project: Project, job: Job, log=None, apply_fdr: bool = False) -> dic
     rev = _rev(p)
     tab = project.table(job, "picks")
     z = tab.read()
+    if "score" not in z:                             # (no micrograph written yet - a limit applied to a running job
+        z = dict(z, score=np.zeros(0, np.float32), movie=np.zeros(0, np.uint32))    # before its first: none to flag)
     z = rule_values(project, job, z, p)              # (rules' values an older TemplateMatch table lacks, P(ice))
     est = None
     if job.type == "TemplateMatch" and _tm_fdr(p) and job.status == "running" and not apply_fdr:
@@ -378,25 +436,14 @@ def reflag(project: Project, job: Job, log=None, apply_fdr: bool = False) -> dic
         est = tmfdr.job_estimate(project, job, p, z)
         p = dict(p, _fdr_cut=est.get("cut"))
     cat = project.pick_table(job)
-    th_cat = dict(zip(cat["movie_id"].astype(int), cat["threshold"].astype(float))) if len(cat) else {}
-    # each micrograph's automatic threshold: stored per candidate (auto_th); in older jobs the catalog's
-    # threshold of a job that ran automatic (TemplateMatch: 0) - and the first re-flag writes the column. A micrograph
-    # picked before the column, in a table whose later micrographs have it, reads NaN there (tables.py _missing): the
-    # catalog's threshold too
-    first = p.get("threshold_history") or []
-    ran_auto = (first[0].get("threshold") if first else p.get("threshold")) in (None, 0, 0.0)
     new_keep = np.zeros(len(z["score"]), bool)
-    auto_col = np.asarray(z["auto_th"], np.float32) if "auto_th" in z else np.full(len(z["score"]), np.nan, np.float32)
+    auto_col = auto_thresholds(z)
     rows = []
     for m, a, b in _segments(z["movie"]):
         part = {k: v[a:b] for k, v in z.items() if k != "movie"}
         auto = float(auto_col[a]) if b > a and np.isfinite(auto_col[a]) else None
-        if auto is None and ran_auto:
-            auto = th_cat.get(m)
         k, th = keep_for(job, p, part, auto)
         new_keep[a:b] = k
-        if auto is not None:
-            auto_col[a:b] = auto
         rows.append((int(k.sum()), th if np.isfinite(th) else None, job.id, m))
     per = {m: (a, b) for m, a, b in _segments(z["movie"])}
     have_region = "region" in z
@@ -404,7 +451,6 @@ def reflag(project: Project, job: Job, log=None, apply_fdr: bool = False) -> dic
     def fn(cols, mv):
         out = dict(cols)
         keep = np.asarray(cols["keep"]).copy()
-        at = np.asarray(cols.get("auto_th", np.full(len(keep), np.nan, np.float32)), np.float32).copy()
         reg = np.asarray(cols["region"], np.float32).copy() if "region" in cols else (
             np.full(len(keep), np.nan, np.float32) if have_region else None)
         for m, a, b in _segments(mv):
@@ -412,11 +458,9 @@ def reflag(project: Project, job: Job, log=None, apply_fdr: bool = False) -> dic
             if r is None or r[1] - r[0] != b - a:   # (a shard's rows of a micrograph staged again: not read)
                 continue
             keep[a:b] = new_keep[r[0]:r[1]]
-            at[a:b] = auto_col[r[0]:r[1]]
             if reg is not None:
                 reg[a:b] = z["region"][r[0]:r[1]]
         out["keep"] = keep.astype(bool)
-        out["auto_th"] = at
         if reg is not None:
             out["region"] = reg
         return out
@@ -462,6 +506,17 @@ def reflag(project: Project, job: Job, log=None, apply_fdr: bool = False) -> dic
                 th_now = round(float(np.median(ths)), 3) if len(ths) else None
             s["threshold"] = th_now
         project.write_summary(job, s)
+    if job.type == "TemplateMatch" and {"rot", "tilt"} <= set(z):    # the saved angular distribution of the kept
+        try:                                                         # picks (tm.plot.json): the picks kept now
+            from . import angdist
+            js = job.find("tm.plot.json")
+            if js:
+                angdist.keep_in_plot_json(js, [angdist.record(np.asarray(z["rot"])[new_keep],
+                                                              np.asarray(z["tilt"])[new_keep], "kept picks")],
+                                          sym=str(p.get("sym") or ""))
+        except Exception as e:                       # a figure never fails a threshold change
+            if log:
+                log(f"angular distribution: {e!r}")
     if job.type == "Pick" and job.status == "finished" and job.find("micrographs.csv"):   # (the run's end drew them
         from .pipeline import overview                                                    # with the old numbers; a
         try:                                                                              # running job redraws at
@@ -549,8 +604,8 @@ def job_write(project: Project, job: Job, movie_id: int, cols: dict, keep: np.nd
             xy = np.asarray(cols["xy_a"], np.float64).reshape(-1, 2)
             z = rule_values(project, cur, dict(z, movie=np.full(len(xy), int(movie_id)), x_a=xy[:, 0], y_a=xy[:, 1]),
                             cur.params)
-            at = cols.get("auto_th")
-            auto = float(np.asarray(at)[0]) if at is not None and len(at) else None
+            at = auto_thresholds(dict(z, score=np.asarray(cols["score"])))
+            auto = float(at[0]) if len(at) and np.isfinite(at[0]) else None
             keep, th = keep_for(cur, cur.params, z, auto)
         stored = project.add_picks(cur, movie_id, cols, keep, th)
         from .membranepick import pending as m_pending
@@ -769,7 +824,12 @@ def set_threshold(project: Project, job, threshold: float | None, min_ice: float
         if undo:
             hist = hist[:-1]
         else:
-            hist.append(dict(values(j), rev=_rev(p), t=p.get("threshold_t")))
+            was = dict(values(j), rev=_rev(p), t=p.get("threshold_t"))
+            if j.type == "TemplateMatch" and was.get("threshold_by") == "fdr" and j.status != "running":
+                from . import tmfdr                  # (a stopped FDR job with no decoy searched was kept by z: the
+                if not tmfdr.has_decoys(project, j):     # history says z, so Undo goes back to it - FDR it refused)
+                    was["threshold_by"] = "z"
+            hist.append(was)
         kw = dict(threshold=(0.0 if th is None else th) if j.type == "TemplateMatch" else th,
                   threshold_rev=_rev(p) + 1, threshold_t=round(time.time(), 1),
                   threshold_history=hist[-HISTORY_MAX:])
@@ -884,8 +944,8 @@ def preview(project: Project, job, threshold=SAME, min_ice=None, max_std=None, m
     have = set(tab.columns)
     want.setdefault("rules", [])
     need = {r["col"] for r in want["rules"]}
-    cols = [c for c in ("score", "keep", "local_std", "local_mean", "inside", "noise_ok", "region", "edge", "auto_th",
-                        "membrane_ok", "cc", "snr")      # (every column keep_for reads: membrane_ok was left out -
+    cols = [c for c in ("score", "keep", "local_std", "local_mean", "inside", "noise_ok", "learned_ok", "region", "edge",
+                        "auto_th", "membrane_ok", "cc", "snr")      # (every column keep_for reads: membrane_ok was left out -
             if c in have and (c != "cc" or need)] + sorted(c for c in need if c in have)   # vetoed picks previewed kept)
     z = tab.read(list(dict.fromkeys(cols)), movies=[int(m) for m in take])
     z = with_rule_columns(project, j, z, want["rules"])
@@ -904,17 +964,17 @@ def preview(project: Project, job, threshold=SAME, min_ice=None, max_std=None, m
         est = tmfdr.job_estimate(project, j, p)
         p["_fdr_cut"] = est.get("cut")
         out["fdr"] = tmfdr.summary_block(est)
-    th_cat = dict(zip(cat["movie_id"].astype(int), cat["threshold"].astype(float)))
     now_k, new_k, autos, scores = [], [], [], []
+    auto_col = auto_thresholds(z)
     no_region = want["min_ice"] > 0 and "region" not in z
+    if not no_region and _limit(j, p) > 0 and "region" in z and not np.isfinite(np.asarray(z["region"], np.float64)).all():
+        xy = tab.read(["x_a", "y_a"], movies=[int(m) for m in take])     # (candidates without a stored P(ice): measured,
+        z = rule_values(project, j, dict(z, x_a=xy["x_a"], y_a=xy["y_a"]), p)   # as Apply measures them)
     for m, a, b in _segments(z["movie"]):
         part = {k: v[a:b] for k, v in z.items() if k != "movie"}
         if no_region:
             part.pop("region", None)
-        at = part.get("auto_th")
-        auto = float(at[0]) if at is not None and len(at) and np.isfinite(at[0]) else None
-        if auto is None and cur["threshold"] is None:
-            auto = th_cat.get(m)
+        auto = float(auto_col[a]) if b > a and np.isfinite(auto_col[a]) else None
         k_new, th = keep_for(j, p if not no_region else dict(p, region_filter=False), part, auto)
         now_k.append(int(np.asarray(part["keep"], bool).sum()))
         new_k.append(int(k_new.sum()))

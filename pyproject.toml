@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "celeris"
-version = "0.4.3"
+version = "0.4.4"
 description = "Celeris: fast GPU cryo-EM processing, from movies to 2D classes and 3D maps (RELION / cryoSPARC compatible)"
 readme = "README.md"
 # the noncommercial terms of LICENSE section 1 (PolyForm Noncommercial 1.0.0); commercial use needs a licence (LICENSE
@@ -35,15 +35,20 @@ classifiers = [
 ]
 requires-python = ">=3.12,<3.13"
 # (tifffile 2025.10.16 / imagecodecs 2025.11.11: the EER sub-pixel decoding preprocess.read_eer asks for, superres=)
-dependencies = ["torch>=2.6", "numpy", "scipy", "mrcfile", "pandas", "matplotlib", "pyyaml", "pillow", "tifffile>=2025.10.16", "imagecodecs>=2025.11.11", "zstandard", "mcp>=2", "fastapi", "uvicorn", "gemmi", "truststore"]
+# pdb_align (ours, GPL-3.0-or-later; celeris/licenses/NOTICE section 6): the Studio's and Exemplar's alignments and their
+# metrics (celeris/studio_align.py). Not on PyPI: the source archive of one commit of its repository, so that no
+# package of that name from PyPI is taken instead and no git is needed; a new pdb_align is a new commit here.
+dependencies = ["torch>=2.6", "numpy", "scipy", "mrcfile", "pandas", "matplotlib", "pyyaml", "pillow", "tifffile>=2025.10.16", "imagecodecs>=2025.11.11", "zstandard", "mcp>=2", "fastapi", "uvicorn", "gemmi", "truststore", "rdkit",
+                "pdb_align @ https://github.com/dzyla/pdb_align/archive/e2e0c3af9589ea26ea1b5239c9be2a2773b38e8f.tar.gz"]
 
 [project.optional-dependencies]
-# the Studio's alignments and comparison metrics (celeris/studio_align.py; without it: RMSD only)
-# (pdb_align is not on PyPI: installed from its repository, so that no package of that name from PyPI is taken instead)
-align = ["pdb_align @ git+https://github.com/dzyla/pdb_align"]
-# restraints for new ligands from a SMILES / SDF / MOL2 in Exemplar (celeris/ligandcif.py; without it: dictionaries made
-# elsewhere - AceDRG, eLBOW, Grade - are read as before)
-ligands = ["rdkit"]
+# pdb_align is a default dependency; `align` stays as an empty extra so that `pip install celeris[align]` of older
+# instructions still works
+align = []
+# rdkit (restraints for new ligands from a SMILES / SDF / MOL2 in Exemplar and the Ligand restraints job: celeris/ligandcif.py,
+# ligandrestraints.py) is a default dependency; imported only inside those functions, never at `import celeris`.
+# `ligands` stays as an empty extra so that `pip install celeris[ligands]` of older instructions still works.
+ligands = []
 
 [project.urls]
 Homepage = "https://dzyla.github.io/celeris"

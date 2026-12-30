@@ -156,3 +156,178 @@ step. The three networks were trained with development versions of this code; th
 stage's configuration, step, validation loss and candidate floor but not its other training arguments.
 [docs/training.md](../../docs/training.md) ("Structor") gives the validation and test numbers and the differences
 between the development code and this folder.
+
+## Low-resolution data
+
+`manifest/lowres/` holds lists of single-particle maps between 4.5 and 8.0 Å made with `fetch.py list --res_lo 4.4
+--res_hi 8.0 --quality` and `fetch.py lowres` (same selection rule; split.json: 543 train, 14 val, 30 test; entries of
+every shipped list excluded; `test_sealed.json` and `val_sealed.json` share no 30 % cluster with any shipped or training
+list; see `SEALED.md`). `fetch.py check` writes the model-map correlation of each downloaded entry (the quality filter).
+The weights in this folder were not trained on these maps.
+
+## Structor v2 Cα experiments
+
+Run from the checkout root with `PYTHONPATH=.`. The existing Structor job, W2 weights, sequence registration
+and refinement are unchanged. For a sequence-free trace on a map of known hand, use a fresh output path.
+
+Use `--v2` to select the included Cα model. A reported resolution of 5 through 8 Å
+activates its detector, graph and fragment scorer. Outside that range this option
+falls back to W2. At 2–4.5 Å, adding `--sharp-consensus` averages nearby agreeing
+sites from both models while keeping W2 chain identities. Use the actual reported
+resolution. Neither mode assigns a sequence. Check direction and continuity in the
+density before interpreting a chain. The experimental tools do not establish
+improved automatic tracing over other builders.
+
+```bash
+python -m celeris.structor_v2 map.mrc coarse.cif --resolution 6.0 --residue GLY --v2 --cpu-graph
+```
+
+Use `--points sites.cif` to save isolated suggestions separately at 5–8 Å.
+For a custom compatible pack, replace `--v2` with `--lowres-model FILE`.
+The installed package includes five inference files. To check them and run
+the original W2 trace and the optional path scorer, use the following commands.
+
+```bash
+W=$(python -c 'import pathlib, celeris; print(pathlib.Path(celeris.__file__).parent / "structor_data")')
+(cd "$W" && sha256sum -c structor-v2.sha256)
+python -m celeris.structor_v2 map.mrc w2.cif --residue GLY
+python -m celeris.structor_v2 map.mrc pilot.cif --residue ALA --resolution 6.0 \
+  --paths "$W/structor-v2-paths.pt" --extend
+```
+
+For a separate layer of companion fragments, run the following on a 5.7 Å input.
+
+```bash
+python -m celeris.structor_v2 map.mrc base.cif --residue GLY --resolution 5.7 \
+  --companion "$W/structor-v2-ca.pt" --paths "$W/structor-v2-paths.pt" --extend \
+  --extras extras.cif --points points.cif --point-source companion
+```
+
+The base file holds W2, the extras are disjoint fragments and the optional points file contains isolated
+sites for manual inspection. Omit both point options for connected traces only. Each isolated site has
+its own chain and carries no bond or sequence assignment. Extras and points are restricted to 5–8 Å.
+Adding `--cpu-graph` uses host memory for graph inference and resampling with tiled detection on the
+selected device. Inspect each layer against density. Site accuracy varies considerably between maps.
+
+The w2.cif example exports the W2 graph after its usual three-residue minimum. Each fragment is one chain,
+with numbers starting at 1. ALA (default) and GLY are placeholders. Only CA atoms are written. The B column
+holds 100 times the graph's keep score, not an experimental displacement parameter. The map header sets
+the origin. Verify the hand before tracing. No hand search, sequence assignment, symmetry or refinement
+runs here. Check direction and connectivity before building atoms. If the result is empty, no file is written.
+
+The pilot.cif example uses a separately trained path checkpoint. Supply the map's **reported resolution**
+in Å. Recovery runs only in the inclusive 5–8 Å band. With no checkpoint the default is W2 everywhere.
+The scorer uses W2 geometry, residue uncertainty and link scores for both directions of each candidate
+triple. It can abstain. It first preserves W2 fragments and accepts additional triples in descending support,
+preventing collisions. With `--extend` a proposal can also extend a terminal bond it agrees with, up to
+four additional positions per chain. This does not fill gaps without detector candidates. The experimental
+`--threshold` defaults to 0.25, chosen on validation. Treat it as a ranking score. The separate `--strict`
+option splits W2 fragments at distances outside 2.8–4.5 Å and discards short pieces. It can reduce recall.
+
+### Training and validation
+
+Use fresh outputs. For `lowres_arm.sh` the B2 split keeps every reserved `lowres_s2` map in `train_ext`
+even when extra detector training maps are selected. Set `LOWRES_CHECK` if the training and validation
+quality checks are stored separately from the default check.json. Use one combined JSON. Stage two verifies
+the reserved IDs after cache filtering and excludes detector and held-out IDs. Set `S2_LOWRES_SHARE=0.25`
+for 25% of all graph updates on native coarse crops, 35% on whole maps and 40% on the remaining crops.
+Omitting the variable samples all prepared crops together. To reuse an existing detector, first check that
+its training IDs are unchanged, regenerate missing caches and run `train2.py` with `--arm_split` and
+optional `--lowres_share`. Use a new run directory to avoid stale completion markers.
+
+For the path pilot, use W2 detector caches including the vol/ subdirectory from mkcache.py, and **only**
+the reserved training crops for the native coarse set. Keep the detector and graph weights paired.
+
+```bash
+export PYTHONPATH=.
+F=training/structor/paths.py
+python "$F" cache graphs/train detector_cache/train
+python "$F" cache graphs/coarse reserved_prep --prep
+python "$F" cache graphs/val detector_cache/val
+python "$F" cache graphs/lr_val lowres_cache/val
+python "$F" fit paths.pt graphs/train graphs/coarse --steps 10000 --seed 17 --device cpu
+python "$F" eval comparison.json graphs/val graphs/lr_val --paths paths.pt --extend
+python "$F" diagnose bonds.json graphs/val graphs/lr_val
+```
+
+Repeat with a second seed, without `--extend`, and with the sharper training pool alone. The fit samples
+resolution pools uniformly, then maps, then triples. Evaluation requires whole-map provenance and validation
+IDs. Arrays in the comparison rows count reference positions, predictions, one-to-one hits at 3 Å,
+positions in correct directed and reversed runs of three or more, and hits at 1.5 Å. Summaries give pooled
+and equal-map percentages, counting empty traces as zero, and paired map bootstrap intervals for pooled
+differences from W2. The bond diagnostic counts reference bonds, bonds with both ends matched, edges
+present, edges beating open ends, and edges selected by W2 before pruning. It fixes matches at each radius.
+
+### Experimental backbone field
+
+```bash
+python -m celeris.structor_field map.mrc "$W/structor-v2-field.pt" support.mrc
+# Optional training run
+python training/structor/fields.py arm_data field_run --steps 20000
+```
+
+This separate network learns backbone occupancy and an unoriented tangent from bonded Cα pairs on a
+stride-two grid. It trains on available detector training crops and selects by loss on a fixed validation
+crop panel. The output MRC shows the occupancy score on the input map's cubic grid. The weighted loss means
+that the score is uncalibrated. The field does not currently add nodes to the Cα trace. Evaluate on whole
+maps before using it to propose missing positions.
+
+### Structor context networks and the balanced B2 graph
+
+These experiments use the W2 graph and preserve every base Cα coordinate.
+Run from the source checkout with the installed weight directory `W` set above.
+
+```bash
+export PYTHONPATH=.:training/structor
+python -m training.structor.context_apply input.map base.cif --resolution 5.58 --residue GLY \
+  --fragment-model "$W/structor-v2-fragment.pt" --extras fragments.cif \
+  --points sites.cif --cpu-graph
+```
+
+Use the reported map resolution and the correct hand. The first output is the standard W2 trace.
+`--extras` writes disjoint runs of at least two sites in separate chains, optionally preceded by
+non-overlapping fragments of at least three sites from the indicated B2 network. Omitting
+`--companion` skips the second detector. Optional `--points` gives isolated Cα suggestions with
+one site per chain, suitable for inspecting weak density. All three files share coordinates and
+use distinct chain IDs. Empty layers have zero counts and no file. GLY and ALA are placeholders.
+B values are 100 times the underlying score, W2 or B2 keep probability or learned 3 Å support,
+depending on the layer. They have different calibrations. Treat links as hypotheses.
+
+For an experimental sequence table append these flags to the same command, or run them with
+only the map, base file and resolution. Entries, copies and positions start at 1. Use one FASTA
+entry per distinct protein sequence. Empty fields indicate no placement. Join the first two columns
+to the base CIF chain and residue number. The table does not cover added fragments or points.
+
+```bash
+python -m training.structor.context_apply input.map anchors.cif --resolution 4.3 \
+  --sequence-model "$W/structor-v2-sequence.pt" --fasta sample.fa --assignments register.tsv
+```
+
+#### Training the context models
+
+Set `CACHE` to the W2 detector cache with train and val subdirectories, `FEATURES`
+to the corresponding feature directory and `LOW` to the whole-map W2 low-resolution
+validation cache. Each detector cache requires its matching vol/ directory.
+Use a fresh output directory for `R`. A custom balanced B2 pack is optional
+for the context comparison and is trained separately below.
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m training.structor.context_data "$CACHE" "$FEATURES" "$LOW" "$R/prepared" --workers 5 --samples 384
+python -m training.structor.context_train "$R/prepared" "$R/refit" --steps 12000 --seed 17
+```
+
+To fit the balanced graph from the frozen B2 detector, first use the corrected
+`mk_arm_data.py` B2 manifest. Verify that all 146 reserved low-resolution stage-two maps are
+included in train_ext. Use the original 1,273 crop cache, a cache made with `mkcache.py` on
+`--split lowres_s2 --from_prep` for those 146 maps, and the 303-map whole-map training cache.
+The graph uses the B2 detector-specific packed stage-one model. Use the 38-map detector validation
+directory for loss selection. The comparison fit omits `--lowres_share`.
+
+```bash
+python training/structor/train2.py "$CROPS,$NATIVE,$WHOLE" "$GRAPH_VAL" "$R/ipa.pt" \
+  --steps 40000 --dens --feat --edens --ipa --every 1000 --seed 0 \
+  --arm_split "$B2_SPLIT" --lowres_share 0.25
+python scripts/structor_weights.py stage2 --weights "$B2_STAGE1" --stage2 "$R/ipa.pt" \
+  --out "$R/structor-B2-balanced.pt" --name B2-v2-balanced
+```

@@ -149,23 +149,38 @@ def viterbi(lo, ca, seq_idx, P: RegisterParams, em=None):
     bp = np.full((L, M), -1, np.int64)
     V[0] = em[0]
     ar = np.arange(M)
+    # Every (dk, skip) move into row k is one row of `opt` (row 0: the fragment starts at k, -ins k), tried in the
+    # order dk 1.., skip smin.. and taken where strictly better than every earlier one: the first maximum per column.
+    # A move reads row k - dk shifted right by 1 + skip: a window of that row padded on the left with NEG (a padded
+    # entry never beats row 0, which is finite).
+    pad = int(P.max_skip) + 1
+    top = min(int(P.max_skip), M - 2)                       # (a skip of sk needs 1 + sk < M)
+    pen = np.array([0.0 if sk == 0 else P.dele_open + P.dele * sk for sk in range(pad)])
+    Vp = np.full((L, M + pad), NEG)
+    Vp[0, pad:] = V[0]
+    win = np.lib.stride_tricks.sliding_window_view(Vp, M, axis=1)       # win[r, pad - 1 - sk] = row r shifted by 1 + sk
+    opt = np.empty((1 + (MAX_INS + 1) * pad, M))
+    o_dk = np.zeros(len(opt), np.int64)
+    o_sk = np.zeros(len(opt), np.int64)
     for k in range(1, L):
-        cand = np.full(M, -P.ins * k)
-        arg = np.full(M, -1, np.int64)
+        opt[0] = -P.ins * k
+        n = 1
         for dk in range(1, min(MAX_INS + 1, k) + 1):
-            prev = V[k - dk] - P.ins * (dk - 1)
             dd = float(np.linalg.norm(ca[k] - ca[k - dk]))
             smin = max(0, int(np.ceil((dd - 1.0) / 3.8)) - 1)
-            for sk in range(smin, P.max_skip + 1):
-                if 1 + sk >= M:
-                    break
-                sh = np.full(M, NEG)
-                sh[1 + sk:] = prev[: M - 1 - sk] - (0.0 if sk == 0 else P.dele_open + P.dele * sk)
-                bt = sh > cand
-                cand = np.where(bt, sh, cand)
-                arg = np.where(bt, (k - dk) * M + ar - 1 - sk, arg)
-        V[k] = cand + em[k]
-        bp[k] = arg
+            m = top - smin + 1
+            if m <= 0:
+                continue
+            blk = opt[n:n + m]
+            np.subtract(win[k - dk, pad - 1 - top:pad - smin][::-1], P.ins * (dk - 1), out=blk)
+            blk -= pen[smin:top + 1, None]
+            o_dk[n:n + m] = dk
+            o_sk[n:n + m] = np.arange(smin, top + 1)
+            n += m
+        best = opt[:n].argmax(0)
+        V[k] = opt[best, ar] + em[k]
+        bp[k] = np.where(best > 0, (k - o_dk[best]) * M + ar - 1 - o_sk[best], -1)
+        Vp[k, pad:] = V[k]
     tail = P.ins * (L - 1 - np.arange(L))[:, None]
     W = V - tail
     endk = W.argmax(0)
@@ -352,6 +367,59 @@ def prune(frags, lab, score, min_len: int, min_score: float):
         else:
             dropped.append(f)
     return kept, dropped
+
+
+# ------------------------------------------------------------------------------------------------- composition
+# Sequence mode builds chains in every density the trace finds. A map's box often holds more than the stated components
+# (a region cut from a larger assembly, neighbours in a lattice, other proteins of a complex left out of the sample):
+# the trace runs through that density too, and those chains get no place in a sequence (poly-Ala). The stated
+# composition bounds how much of the model can be the given proteins: the placed residues always stay, then the
+# unplaced pieces nearest the placed model, until the model holds as many residues as the components (sequence length
+# x copies); the rest is left out of the model (Structor writes it with the pruned candidates). Post hoc (found after the
+# sealed test's results, records/benchmarks/structor-unplaced-composition.md): on its 40 maps the rule changes 2 (a
+# phage baseplate region in a box of the whole phage, a capsid lattice region); precision within 3 A 0.597 -> 0.941 at
+# recall 0.810 -> 0.808 replayed on the stored models, 0.599 -> 0.933 at 0.810 -> 0.808 replayed on a keep run of this
+# code (ModelAngelo with sequence 0.929 at 0.677). On the 25 validation maps no model changes; with an entity left out of the
+# sequences (6 validation maps) pooled precision 0.516 -> 0.857 at recall 0.777 -> 0.767 (the register can put the
+# remaining sequence into the missing component's density, and placed chains stay: one map 0.758 -> 0.625 recall). Rules by distance to the placed
+# model alone (6 / 10 / 15 A) reached 0.76 / 0.69 / 0.66 on the stored test models and lost recall on maps where most
+# of a correct trace is unplaced.
+def composition_budget(seqs: dict, copies: dict | None, ent, lab) -> int:
+    """Residues the stated components can hold: the sum over entities of sequence length x copies, copies = the larger
+    of the stated copies (1 when not stated) and the copies the placed residues fill (their count / the sequence
+    length, rounded up). Not the number of copies holding any placed residue: in a box cut from a lattice the
+    register spreads a few residues over neighbouring subunits (11 copies of a stated 6 on a held-out map), which would
+    lift the bound past the whole trace."""
+    placed = {}
+    for e, la in zip(ent, lab):
+        if la > 0:
+            placed[str(e)] = placed.get(str(e), 0) + 1
+    return int(sum(len(q) * max(int((copies or {}).get(e) or 1), -(-placed.get(str(e), 0) // max(len(q), 1)))
+                   for e, q in seqs.items()))
+
+
+def beyond_composition(pieces, pos, lab, score, budget: int) -> list:
+    """Indices (into pieces) of the unplaced pieces (no residue in a sequence) left out by the composition: the placed
+    pieces count first, then unplaced pieces nearest the placed model first (the least C-alpha distance; no placed
+    residue: higher mean score first) are kept while they fit in the budget; a piece too large to fit is left out and
+    smaller ones further away may still fit."""
+    from scipy.spatial import cKDTree
+    lab, pos, score = np.asarray(lab), np.asarray(pos, float), np.asarray(score, float)
+    placed = [k for k, p in enumerate(pieces) if (lab[np.asarray(p, int)] > 0).any()]
+    unpl = [k for k, p in enumerate(pieces) if not (lab[np.asarray(p, int)] > 0).any()]
+    if not unpl:
+        return []
+    n_left = budget - int(sum(len(pieces[k]) for k in placed))
+    tree = cKDTree(pos[np.concatenate([np.asarray(pieces[k], int) for k in placed])]) if placed else None
+    dist = {k: (float(tree.query(pos[np.asarray(pieces[k], int)])[0].min()) if tree is not None else math.inf)
+            for k in unpl}
+    out = []
+    for k in sorted(unpl, key=lambda k: (dist[k], -float(np.mean(score[np.asarray(pieces[k], int)])), k)):
+        if len(pieces[k]) <= n_left:
+            n_left -= len(pieces[k])
+        else:
+            out.append(k)
+    return sorted(out)
 
 
 # ------------------------------------------------------------------------------------------------- copies
@@ -570,6 +638,8 @@ def _peptide_local():
 
 
 C_LOC, N_LOC, D_IDEAL = _peptide_local()
+_PEP_TURNS = np.radians(np.arange(0, 360, 5))    # turns about the CA - CA axis tried by peptide
+_PEP_COS, _PEP_SIN = np.cos(_PEP_TURNS), np.sin(_PEP_TURNS)
 
 
 def peptide(ca_i, ca_j, c_pred, n_pred):
@@ -581,15 +651,11 @@ def peptide(ca_i, ca_j, c_pred, n_pred):
         ref = np.cross(x, [0.0, 0.0, 1.0]) if abs(x[2]) < 0.9 else np.cross(x, [0.0, 1.0, 0.0])
     y0 = _unit(ref)
     z0 = np.cross(x, y0)
-    best = None
-    for th in np.radians(np.arange(0, 360, 5)):
-        y = np.cos(th) * y0 + np.sin(th) * z0
-        cc = ca_i + C_LOC[0] * x + C_LOC[1] * y
-        nn = ca_j + (N_LOC[0] - D_IDEAL) * x + N_LOC[1] * y
-        e = np.sum((cc - c_pred) ** 2) + np.sum((nn - n_pred) ** 2)
-        if best is None or e < best[0]:
-            best = (e, cc, nn)
-    _, cc, nn = best
+    y = _PEP_COS[:, None] * y0 + _PEP_SIN[:, None] * z0    # the 72 turns at once: the same arithmetic per turn, the
+    cs = ca_i + C_LOC[0] * x + C_LOC[1] * y                # first of equal minima taken, as the loop over turns did
+    ns = ca_j + (N_LOC[0] - D_IDEAL) * x + N_LOC[1] * y
+    k = int(np.argmin(np.sum((cs - c_pred) ** 2, axis=1) + np.sum((ns - n_pred) ** 2, axis=1)))
+    cc, nn = cs[k], ns[k]
     o = cc - B_C_O * _unit(_unit(ca_i - cc) + _unit(nn - cc))
     return cc, nn, o
 

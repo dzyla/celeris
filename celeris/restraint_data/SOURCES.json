@@ -9,7 +9,7 @@
  "reference_data": {
   "url": "https://github.com/rlabduke/reference_data",
   "licence": "CC-BY-4.0, see LICENSE.reference_data.txt",
-  "attribution": "Top8000 rotamer and Ramachandran tables, Richardson Laboratory, Duke University; Williams et al. 2018 (MolProbity), Hintze et al. 2016. Changes: percentile values log-quantised to 8 bits, arrays reshaped",
+  "attribution": "Top8000 rotamer and Ramachandran tables, Richardson Laboratory, Duke University; Williams et al. 2018 (MolProbity), Hintze et al. 2016. Changes: percentile values log-quantised to 16 bits, arrays reshaped",
   "commit": "5ee6875fc29eccc3c9dc7cbe705ff9fd1b505d7d",
   "date": "2026-09-14T11:12:57-04:00"
  },
@@ -346,37 +346,47 @@
    "ADP|t|beta|PA O5' C5' C4' (R 0.38)"
   ],
   "monomers": [
+   "2MG",
+   "6OU",
+   "A",
+   "ADP",
    "ALA",
+   "AMP",
    "ARG",
    "ASN",
    "ASP",
+   "BCL",
+   "BNG",
+   "C",
+   "C8E",
    "CYS",
+   "D10",
+   "DD9",
+   "DMU",
+   "G",
    "GLN",
    "GLU",
    "GLY",
+   "HEM",
    "HIS",
+   "HTG",
    "ILE",
+   "LDA",
    "LEU",
    "LYS",
    "MET",
+   "MSE",
+   "PGW",
    "PHE",
    "PRO",
+   "PSU",
+   "SEP",
    "SER",
    "THR",
    "TRP",
    "TYR",
-   "VAL",
-   "MSE",
-   "SEP",
-   "PSU",
-   "A",
-   "C",
-   "G",
    "U",
-   "2MG",
-   "AMP",
-   "ADP",
-   "BCL"
+   "VAL"
   ],
   "links": [
    "CIS",
@@ -480,6 +490,86 @@
     "b_max": 30.0,
     "max_entries": 40,
     "entries": 40
+   },
+   "dmu": {
+    "res": 2.5,
+    "rfree": 0.3,
+    "nonpolymer": "DMU",
+    "b_max": 60.0,
+    "max_entries": 60,
+    "entries": 60
+   },
+   "lda": {
+    "res": 2.5,
+    "rfree": 0.3,
+    "nonpolymer": "LDA",
+    "b_max": 60.0,
+    "max_entries": 60,
+    "entries": 60
+   },
+   "d10": {
+    "res": 2.5,
+    "rfree": 0.3,
+    "nonpolymer": "D10",
+    "b_max": 60.0,
+    "max_entries": 60,
+    "entries": 60
+   },
+   "dd9": {
+    "res": 3.0,
+    "rfree": 0.3,
+    "nonpolymer": "DD9",
+    "b_max": 60.0,
+    "max_entries": 60,
+    "entries": 53
+   },
+   "c8e": {
+    "res": 2.5,
+    "rfree": 0.3,
+    "nonpolymer": "C8E",
+    "b_max": 60.0,
+    "max_entries": 60,
+    "entries": 60
+   },
+   "bng": {
+    "res": 2.5,
+    "rfree": 0.3,
+    "nonpolymer": "BNG",
+    "b_max": 60.0,
+    "max_entries": 60,
+    "entries": 56
+   },
+   "htg": {
+    "res": 3.0,
+    "rfree": 0.3,
+    "nonpolymer": "HTG",
+    "b_max": 60.0,
+    "max_entries": 60,
+    "entries": 60
+   },
+   "6ou": {
+    "res": 3.0,
+    "rfree": 0.3,
+    "nonpolymer": "6OU",
+    "b_max": 80.0,
+    "max_entries": 40,
+    "entries": 8
+   },
+   "pgw": {
+    "res": 3.0,
+    "rfree": 0.3,
+    "nonpolymer": "PGW",
+    "b_max": 80.0,
+    "max_entries": 40,
+    "entries": 16
+   },
+   "hem": {
+    "res": 1.5,
+    "rfree": 0.3,
+    "nonpolymer": "HEM",
+    "b_max": 35.0,
+    "max_entries": 100,
+    "entries": 100
    }
   },
   "ccd": {
@@ -606,6 +696,46 @@
    "BCL": {
     "modified": "2026-09-22",
     "sha256": "659be3cfce84a6bfe297ebfee6a46191a0e7edbad80ed87be3ad49724ca0be3a"
+   },
+   "DMU": {
+    "modified": "2021-03-01",
+    "sha256": "f8f9c437e42e06fcd8f0e1987827591dc1accc63d6d4fae056abb2b1fd59801b"
+   },
+   "LDA": {
+    "modified": "2011-06-04",
+    "sha256": "f4fae08ab08099105431e87f6a11dd224b6aabdce248106c082669ed05926fea"
+   },
+   "D10": {
+    "modified": "2011-06-04",
+    "sha256": "bdcfa84887428ea5dc748e25fb19a4abd57e2639e73244474c90e6371fb57149"
+   },
+   "DD9": {
+    "modified": "2011-06-04",
+    "sha256": "710d6288370e5cf6aee2c32f4f0f79c24b00557fb57fa18ab61764a8f1f4d270"
+   },
+   "C8E": {
+    "modified": "2011-06-04",
+    "sha256": "d7c7663a42ef4f411615aad7c95951dd3b57a56e80f28bae10d271c1cf2a0657"
+   },
+   "BNG": {
+    "modified": "2020-07-17",
+    "sha256": "ba699a9938774701b787f25ab6212bb00c96f06309b2cad37511591b8ea5b220"
+   },
+   "HTG": {
+    "modified": "2020-07-17",
+    "sha256": "c7126423c78e22196ceca076022c402d7b783d078b8a7d89ae1f2f0ffb847bf8"
+   },
+   "6OU": {
+    "modified": "2017-06-23",
+    "sha256": "590303f49185ceb5cdf7ac61badc45607c8b21441ab2c71565bcff9b087aff47"
+   },
+   "PGW": {
+    "modified": "2020-06-17",
+    "sha256": "836d1b7f92f9c0c635855d65e1072fbf48e49ba285f23a1d4a48c29b9cb4c558"
+   },
+   "HEM": {
+    "modified": "2026-11-20",
+    "sha256": "4f9e9172890efd65afce1899e7d90c051c2e70168fddd7286e766bbd0a1bab82"
    }
   },
   "pdb_files": 1602,
@@ -617,6 +747,257 @@
    "numpy": "1.26.4",
    "gemmi": "0.7.5"
   },
-  "command": "python scripts/make_monomer_restraints.py fetch / measure / write --write --work W"
+  "command": "python scripts/make_monomer_restraints.py fetch / measure / write --write --work W",
+  "added": [
+   {
+    "monomers": [
+     "DMU",
+     "LDA",
+     "D10",
+     "DD9",
+     "C8E",
+     "BNG",
+     "HTG",
+     "6OU",
+     "PGW",
+     "HEM"
+    ],
+    "sets": [
+     "6ou",
+     "bng",
+     "c8e",
+     "d10",
+     "dd9",
+     "dmu",
+     "hem",
+     "htg",
+     "lda",
+     "pgw"
+    ],
+    "fallback": [
+     "6OU|b|C01|C02",
+     "6OU|b|C02|C03",
+     "6OU|b|C03|C04",
+     "6OU|b|C04|C05",
+     "6OU|b|C05|C06",
+     "6OU|b|C06|C07",
+     "6OU|b|C07|C08",
+     "6OU|b|C08|C09",
+     "6OU|b|C09|C10",
+     "6OU|b|C10|C11",
+     "6OU|b|C11|C12",
+     "6OU|b|C12|C13",
+     "6OU|b|C13|C14",
+     "6OU|b|C14|C15",
+     "6OU|b|C15|C16",
+     "6OU|b|C16|O17",
+     "6OU|b|C16|O18",
+     "6OU|b|O18|C19",
+     "6OU|b|C19|C20",
+     "6OU|b|C20|C21",
+     "6OU|b|C20|O30",
+     "6OU|b|C21|O22",
+     "6OU|b|O22|P23",
+     "6OU|b|P23|O24",
+     "6OU|b|P23|O25",
+     "6OU|b|P23|O26",
+     "6OU|b|O26|C27",
+     "6OU|b|C27|C28",
+     "6OU|b|C28|N29",
+     "6OU|b|O30|C31",
+     "6OU|b|C31|O32",
+     "6OU|b|C31|C33",
+     "6OU|b|C33|C34",
+     "6OU|b|C34|C35",
+     "6OU|b|C35|C36",
+     "6OU|b|C36|C37",
+     "6OU|b|C37|C38",
+     "6OU|b|C38|C39",
+     "6OU|b|C39|C40",
+     "6OU|b|C40|C41",
+     "6OU|b|C41|C42",
+     "6OU|b|C42|C43",
+     "6OU|b|C43|C44",
+     "6OU|b|C44|C45",
+     "6OU|b|C45|C46",
+     "6OU|b|C46|C47",
+     "6OU|b|C47|C48",
+     "6OU|b|C48|C49",
+     "6OU|a|C01|C02|C03",
+     "6OU|a|C02|C03|C04",
+     "6OU|a|C03|C04|C05",
+     "6OU|a|C04|C05|C06",
+     "6OU|a|C05|C06|C07",
+     "6OU|a|C06|C07|C08",
+     "6OU|a|C07|C08|C09",
+     "6OU|a|C08|C09|C10",
+     "6OU|a|C09|C10|C11",
+     "6OU|a|C10|C11|C12",
+     "6OU|a|C11|C12|C13",
+     "6OU|a|C12|C13|C14",
+     "6OU|a|C13|C14|C15",
+     "6OU|a|C14|C15|C16",
+     "6OU|a|C15|C16|O17",
+     "6OU|a|C15|C16|O18",
+     "6OU|a|C16|O18|C19",
+     "6OU|a|O17|C16|O18",
+     "6OU|a|O18|C19|C20",
+     "6OU|a|C19|C20|C21",
+     "6OU|a|C19|C20|O30",
+     "6OU|a|C20|C21|O22",
+     "6OU|a|C20|O30|C31",
+     "6OU|a|C21|C20|O30",
+     "6OU|a|C21|O22|P23",
+     "6OU|a|O22|P23|O24",
+     "6OU|a|O22|P23|O25",
+     "6OU|a|O22|P23|O26",
+     "6OU|a|P23|O26|C27",
+     "6OU|a|O24|P23|O25",
+     "6OU|a|O24|P23|O26",
+     "6OU|a|O25|P23|O26",
+     "6OU|a|O26|C27|C28",
+     "6OU|a|C27|C28|N29",
+     "6OU|a|O30|C31|O32",
+     "6OU|a|O30|C31|C33",
+     "6OU|a|C31|C33|C34",
+     "6OU|a|O32|C31|C33",
+     "6OU|a|C33|C34|C35",
+     "6OU|a|C34|C35|C36",
+     "6OU|a|C35|C36|C37",
+     "6OU|a|C36|C37|C38",
+     "6OU|a|C37|C38|C39",
+     "6OU|a|C38|C39|C40",
+     "6OU|a|C39|C40|C41",
+     "6OU|a|C40|C41|C42",
+     "6OU|a|C41|C42|C43",
+     "6OU|a|C42|C43|C44",
+     "6OU|a|C43|C44|C45",
+     "6OU|a|C44|C45|C46",
+     "6OU|a|C45|C46|C47",
+     "6OU|a|C46|C47|C48",
+     "6OU|a|C47|C48|C49",
+     "6OU|p|0",
+     "6OU|p|1",
+     "6OU|p|2",
+     "PGW|b|CAD|OAE",
+     "PGW|b|CAD|C05",
+     "PGW|b|OAF|C05",
+     "PGW|b|P|O11",
+     "PGW|b|P|O12",
+     "PGW|b|P|O13",
+     "PGW|b|P|O14",
+     "PGW|b|C01|C02",
+     "PGW|b|C01|O03",
+     "PGW|b|C1|O01",
+     "PGW|b|C1|O02",
+     "PGW|b|O01|C02",
+     "PGW|b|C02|C03",
+     "PGW|b|C03|O11",
+     "PGW|b|O03|C19",
+     "PGW|b|C04|C05",
+     "PGW|b|C04|O12",
+     "PGW|b|O04|C19",
+     "PGW|b|C09|C11",
+     "PGW|b|C11|C12",
+     "PGW|b|C12|C13",
+     "PGW|b|C13|C14",
+     "PGW|b|C19|C20",
+     "PGW|b|C20|C21",
+     "PGW|b|C29|C30",
+     "PGW|a|CAD|C05|OAF",
+     "PGW|a|CAD|C05|C04",
+     "PGW|a|OAE|CAD|C05",
+     "PGW|a|OAF|C05|C04",
+     "PGW|a|P|O11|C03",
+     "PGW|a|P|O12|C04",
+     "PGW|a|C01|C02|O01",
+     "PGW|a|C01|C02|C03",
+     "PGW|a|C01|O03|C19",
+     "PGW|a|C1|O01|C02",
+     "PGW|a|O01|C1|C2",
+     "PGW|a|O01|C1|O02",
+     "PGW|a|O01|C02|C03",
+     "PGW|a|C02|C01|O03",
+     "PGW|a|C02|C03|O11",
+     "PGW|a|C2|C1|O02",
+     "PGW|a|O03|C19|O04",
+     "PGW|a|O03|C19|C20",
+     "PGW|a|O04|C19|C20",
+     "PGW|a|C05|C04|O12",
+     "PGW|a|C07|C08|C09",
+     "PGW|a|C08|C09|C11",
+     "PGW|a|C09|C11|C12",
+     "PGW|a|C11|C12|C13",
+     "PGW|a|O11|P|O12",
+     "PGW|a|O11|P|O13",
+     "PGW|a|O11|P|O14",
+     "PGW|a|C12|C13|C14",
+     "PGW|a|O12|P|O13",
+     "PGW|a|O12|P|O14",
+     "PGW|a|O13|P|O14",
+     "PGW|a|C18|C28|C30",
+     "PGW|a|C19|C20|C21",
+     "PGW|a|C20|C21|C22",
+     "PGW|a|C28|C30|C29",
+     "PGW|p|0",
+     "PGW|p|1"
+    ],
+    "dropped": [
+     "6OU|t|db_C40_C41|C39 C40 C41 C42"
+    ],
+    "ccd": {
+     "DMU": {
+      "modified": "2021-03-01",
+      "sha256": "f8f9c437e42e06fcd8f0e1987827591dc1accc63d6d4fae056abb2b1fd59801b"
+     },
+     "LDA": {
+      "modified": "2011-06-04",
+      "sha256": "f4fae08ab08099105431e87f6a11dd224b6aabdce248106c082669ed05926fea"
+     },
+     "D10": {
+      "modified": "2011-06-04",
+      "sha256": "bdcfa84887428ea5dc748e25fb19a4abd57e2639e73244474c90e6371fb57149"
+     },
+     "DD9": {
+      "modified": "2011-06-04",
+      "sha256": "710d6288370e5cf6aee2c32f4f0f79c24b00557fb57fa18ab61764a8f1f4d270"
+     },
+     "C8E": {
+      "modified": "2011-06-04",
+      "sha256": "d7c7663a42ef4f411615aad7c95951dd3b57a56e80f28bae10d271c1cf2a0657"
+     },
+     "BNG": {
+      "modified": "2020-07-17",
+      "sha256": "ba699a9938774701b787f25ab6212bb00c96f06309b2cad37511591b8ea5b220"
+     },
+     "HTG": {
+      "modified": "2020-07-17",
+      "sha256": "c7126423c78e22196ceca076022c402d7b783d078b8a7d89ae1f2f0ffb847bf8"
+     },
+     "6OU": {
+      "modified": "2017-06-23",
+      "sha256": "590303f49185ceb5cdf7ac61badc45607c8b21441ab2c71565bcff9b087aff47"
+     },
+     "PGW": {
+      "modified": "2020-06-17",
+      "sha256": "836d1b7f92f9c0c635855d65e1072fbf48e49ba285f23a1d4a48c29b9cb4c558"
+     },
+     "HEM": {
+      "modified": "2026-11-20",
+      "sha256": "4f9e9172890efd65afce1899e7d90c051c2e70168fddd7286e766bbd0a1bab82"
+     }
+    },
+    "pdb_files": 512,
+    "pdb_sha256": "fbe68f78b13cbfdb0caef51d0a6cf2a8669ac020a0322245d9256f63e9ef9ca6",
+    "pdb_newest_revision": "2026-12-09",
+    "built": "2026-12-19",
+    "versions": {
+     "python": "3.13.13",
+     "numpy": "2.5.5",
+     "gemmi": "0.7.5"
+    },
+    "command": "python scripts/make_monomer_restraints.py fetch / measure / write --write --sets 6ou,bng,c8e,d10,dd9,dmu,hem,htg,lda,pgw --work W"
+   }
+  ]
  }
 }

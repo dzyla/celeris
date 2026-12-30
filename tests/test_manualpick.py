@@ -4,8 +4,10 @@
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
 """ManualPick: an asymmetric object projected into noisy, CTF-flipped synthetic micrographs. Picks on one micrograph
-train templates that find the particles of the others (suggestions and Pick all), the reviewed micrograph keeps
-exactly its picks, the rejected suggestions set the threshold, and Extract reads the job like a Pick job's output.
+train templates that find the particles of the others (suggestions and Pick all), a micrograph picked by hand keeps
+its picks and gets the particles the user did not click (never one twice, removed suggestions stay out; `source`
+column), the job finishes with the hand picks alone and no training (picks_from manual), the rejected suggestions set
+the threshold, and Extract reads the job like a Pick job's output.
 Also: the 2D class averages recover an image's orientation (rotation / shift conventions)."""
 import json
 import os
@@ -144,6 +146,7 @@ def test_manualpick_flow(tmp_path):
     assert mref.mean() > 0.85 and mpk.mean() > 0.8, (mref.mean(), mpk.mean())
     # the user removes a few false suggestions on mic02 (negatives) and accepts the rest; retrain uses both
     bad = xy[~mpk][:5]
+    mpk2 = mpk
     mp.set_picks(prj, j, "mic02", picks=[[x, y, 1] for x, y in xy[mpk]], rejected=bad.tolist(), state="reviewed")
     info = mp.train(prj, j)
     assert info["micrographs"] == 2 and info["accepted"] == int(mpk.sum())
@@ -159,9 +162,23 @@ def test_manualpick_flow(tmp_path):
     mp.run_manualpick(prj, j)
     j = prj.job(j.id)
     assert j.status == "finished"
+    # mic01, picked by hand (40 of its 81 particles): the 40 picks as they are, and the particles not clicked added
+    from scipy.spatial import cKDTree
     p1 = prj.picks(j, 1)
-    assert p1["keep"].sum() == 40
-    assert np.allclose(np.sort(p1["xy_a"][:, 0]), np.sort(np.round(mine[:, 0], 1)), atol=0.06)    # as picked
+    k1, src1 = p1["xy_a"][p1["keep"]], p1["source"][p1["keep"]]
+    hand = k1[src1 == 1]
+    assert len(hand) == 40 and np.allclose(hand[np.argsort(hand[:, 0])], np.round(mine[np.argsort(mine[:, 0])], 1),
+                                           atol=0.06)                                        # as picked
+    assert (p1["manual"][p1["keep"]] == (src1 > 0)).all() and set(np.unique(src1)) == {0.0, 1.0}
+    mpk, mref = pk.match(k1, truth["mic01"], 0.3 * D)
+    assert mref.mean() > 0.85 and (src1 == 0).sum() >= 25, (mref.mean(), (src1 == 0).sum())  # the missed ones found
+    assert len(cKDTree(k1).query_pairs(0.5 * D)) == 0                                        # no particle twice
+    assert cKDTree(p1["xy_a"][p1["source"] == 0]).query(hand)[0].min() > 0.5 * D            # (nor a candidate left)
+    # mic02, accepted suggestions and 5 removed ones: the accepted stay (source 2), the removed stay out
+    p2 = prj.picks(j, 2)
+    k2, src2 = p2["xy_a"][p2["keep"]], p2["source"][p2["keep"]]
+    assert (src2 == 2).sum() == int(mpk2.sum()) and not (src2 == 1).any()
+    assert len(bad) == 0 or cKDTree(p2["xy_a"]).query(bad)[0].min() > 0.3 * D
     for stem, mid in (("mic03", 3), ("mic04", 4)):
         p = prj.picks(j, mid)
         mpk, mref = pk.match(p["xy_a"][p["keep"]], truth[stem], 0.3 * D)
@@ -172,16 +189,61 @@ def test_manualpick_flow(tmp_path):
     assert np.hypot(*(k3 - gone).T).min() > 0.3 * D                      # the removed suggestion
     summ = prj.summary_of(j)
     assert summ["reviewed"] == 2 and summ["micrographs"] == 4 and j.find("templates.png")
+    assert summ["picks_from"] == "both" and summ["added_to_yours"] >= 25 and summ["manual_picks"] == 41 + int(mpk2.sum())
+    lim = json.load(open(j.find("added.json"), encoding="utf-8"))      # what the user's own picks allowed there
+    assert lim["mic01"]["source"] == "clicked" and lim["mic01"]["picks"] == 40 and lim["mic01"]["added"] == int((src1 == 0).sum())
+    assert lim["mic01"]["lowest"] >= summ["threshold"] and summ["own_score_low"] is not None
+    assert p1["score"][p1["keep"] & (p1["source"] == 0)].min() >= lim["mic01"]["lowest"] - 1e-4
+    # mic03: a pick of the user's on a micrograph not reviewed - the score limit there too (too few picks: the
+    # training's scores); one pick beside unchecked suggestions does not count the micrograph: no limit by count
+    assert lim["mic03"]["picks"] == 1 and lim["mic03"]["source"] == "training" and lim["mic03"]["counted"] is False
+    assert lim["mic01"]["counted"] is True and lim["mic03"]["added"] == len(k3) - 1
+    assert lim["mic03"]["lowest"] >= summ["threshold"]
+    assert p3["score"][p3["keep"] & (p3["source"] == 0)].min() >= lim["mic03"]["lowest"] - 1e-4
+    assert not [f for f in os.listdir(os.path.dirname(j.find("added.json"))) if "added.json.tmp" in f]
+    from celeris.manualpick_api import router                          # the page: the learned picks added on mic01
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    app = FastAPI()
+    app.include_router(router(lambda: prj))
+    web = TestClient(app)
+    m1 = web.get("/api/project/manualpick/mic", params={"job": j.name, "stem": "mic01"}).json()
+    assert m1["state"] == "reviewed" and len(m1["picks"]) == 40 and len(m1["added"]) == int((src1 == 0).sum())
     assert mp.load_state(j)["mics"]["4"]["zones"] == [[5.0, 5.0, 5.0, -1]]
     # Extract takes it as a Pick job's output
     ex = new_job(prj, "Extract", {"picks": j.id}, {"particle_a": str(D)})
     pl.run(prj, [ex])
     n = sum(int(prj.picks(j, m)["keep"].sum()) for m in range(1, 5))
     assert prj.summary_of(ex)["particles"] == n
+    from celeris import pipeline_movie as pm                           # the hand picks' uids, as the particles carry them
+    hu = pm._hand_uids(prj, j, 1)                                      # (a re-centring Extract keeps those of a pair)
+    u1 = np.asarray(prj.table(ex, "particles").read(["uid"], movies=[1])["uid"], np.int64)
+    assert len(hu) == 40 and np.isin(hu, u1).all() and len(u1) == len(k1)
+    assert len(pm._hand_uids(prj, j, 4)) == 0
     # the micrograph panel sees the picks of an Extract made from it
     from celeris.micview import family
     assert family(prj, ex)["pick"].id == j.id
     json.dumps(mp.load_state(j))
+    # repick_mine off: the reviewed micrographs keep exactly the user's picks; the same job as hand picks alone
+    mp.queue_run(prj, j, repick_mine=False)
+    mp.run_manualpick(prj, j)
+    j = prj.job(j.id)
+    q1 = prj.picks(j, 1)
+    assert len(q1["keep"]) == 40 and q1["keep"].all() and (q1["source"] == 1).all()
+    q3 = prj.picks(j, 3)                                                # a pick of the user's, not reviewed: the same
+    assert len(q3["keep"]) == 1 and np.allclose(q3["xy_a"], [[60.0, 60.0]])
+    assert int(prj.picks(j, 4)["keep"].sum()) > 20                      # (no pick there: picked as before)
+    mp.queue_run(prj, j, "manual", repick_mine=True)
+    mp.run_manualpick(prj, j)
+    j = prj.job(j.id)
+    assert [int(prj.picks(j, m)["keep"].sum()) for m in range(1, 5)] == [40, int(mpk2.sum()), 1, 0]
+    assert prj.summary_of(j)["picks_from"] == "manual" and prj.summary_of(j)["template_picks"] == 0
+    assert j.find("added.json") is None                                 # (nothing was added: no limits of an older run)
+    assert mp.has_templates(j)                                          # (kept: Pick all again uses them)
+    mp.queue_run(prj, j, "both")
+    mp.run_manualpick(prj, j)
+    j = prj.job(j.id)
+    assert int(prj.picks(j, 1)["keep"].sum()) == len(k1)
     # a template switched off: its picks leave the next training (negatives instead) until put back
     members = json.load(open(j.find("members.json"), encoding="utf-8"))
     in0 = sum(1 for v in members.values() for q in v if q[2] == 0)
@@ -407,7 +469,9 @@ def test_manualpick_api_and_picks_only(tmp_path):
     # picks only: a second job, no templates
     j2 = mp.manualpick_job(prj, mc, mp.ManualPickSettings(D))
     mp.set_picks(prj, j2, "mic02", picks=picks[:5], state="reviewed")
-    mp.queue_run(prj, j2)
+    with pytest.raises(ValueError, match="no templates yet"):          # Pick all needs a trained picker
+        mp.queue_run(prj, j2)
+    assert c.post("/api/project/manualpick/run", json={"job": j2.name, "picks_from": "manual"}).json()["status"] == "queued"
     mp.run_manualpick(prj, j2)
     assert [int(prj.picks(j2, k)["keep"].sum()) for k in (1, 2, 3)] == [0, 5, 0]
     assert "picks" in c.get("/api/project").json()["jobs"][-1]["key"]
@@ -420,3 +484,395 @@ def test_manualpick_api_and_picks_only(tmp_path):
     assert c.post("/api/project/settings", json={"job": j3.name, "settings": {"diameter_a": D}}).json()["status"] == "waiting"
     j3 = prj.job(j3.id)
     assert j3.params["diameter_a"] == D and j3.label == f"d{D:g}" and mp.sized(j3).diameter_a == D
+
+
+def _bare_project(tmp_path, n_mics=3):
+    """Import + MotionCtf rows without one micrograph file: whatever reads a micrograph fails."""
+    from celeris.preprocess import CTFFit
+    prj = Project(str(tmp_path / "prj"))
+    imp = prj.new_job("Import", dict(movies="synthetic"), [], "syn")
+    mc = prj.new_job("MotionCtf", dict(apix=APIX, dose_total=50.0, bin=1.0, kv=300.0, cs_mm=2.7, amp_contrast=0.1,
+                                       patch_ctf="off", movies=imp.id), [imp], "syn")
+    for i in range(1, n_mics + 1):
+        with prj._db() as c:
+            c.execute("INSERT INTO movies VALUES (?,?,?,?,?,?,?)", (i, f"/syn/mic{i:02d}.tif", f"mic{i:02d}", "",
+                                                                     f"{i:064x}", imp.id, 0.0))
+        prj.add_micrograph(mc, i, os.path.join(mc.data_path, "Micrographs", f"mic{i:02d}.mrc"), APIX, (1024, 1024),
+                           CTFFit(15000.0, 15000.0, 0.0, 6.0, 0.0, {}))
+    prj.set_status(imp, "finished", dict(movies=n_mics))
+    prj.set_status(mc, "finished", dict(micrographs=n_mics))
+    return prj, mc
+
+
+def test_manual_only_with_zero_training(tmp_path, monkeypatch):
+    """A fresh job: picks by hand, Use my picks only. The output is exactly those picks - nothing trained, no
+    template, no micrograph read, no GPU asked for - whatever the micrographs' states, and what Extract reads of a
+    micrograph (its picks, on the micrograph, its duplicate rule) is those picks. Without a pick the run is refused; Pick all without templates too."""
+    from celeris import scheduler
+    from celeris.scheduler import queue_job
+    prj, mc = _bare_project(tmp_path)
+    j = queue_job(prj, "ManualPick", {"micrographs": mc.id}, {"diameter_a": str(D)})
+    assert j.status == "waiting" and mp.settings(j).picks_from == "both" and mp.settings(j).repick_mine is True
+    with pytest.raises(ValueError, match="no picks yet"):
+        mp.queue_run(prj, j, "manual")
+    with pytest.raises(ValueError, match="picks_from"):
+        mp.queue_run(prj, j, "templates")
+    a = [[100.0, 200.0, 0], [400.5, 300.0, 0], [700.0, 900.0, 0]]
+    mp.set_picks(prj, j, "mic01", picks=a, state="reviewed")
+    mp.set_picks(prj, j, "mic03", picks=[[50.0, 60.0, 0]])               # (no state: a pick is a pick)
+    with pytest.raises(ValueError, match="no templates yet"):
+        mp.queue_run(prj, j, "both")
+    assert prj.job(j.id).status == "waiting" and not scheduler.light(prj.job(j.id))
+    # a save of the page that arrives after a newer one of the same page (the beacon overtook it) is dropped
+    mp.set_picks(prj, j, "mic02", picks=[[10.0, 10.0, 0], [90.0, 90.0, 0]], order=("pg1", 5))
+    old = mp.set_picks(prj, j, "mic02", picks=[[10.0, 10.0, 0]], order=("pg1", 4))
+    assert len(old["picks"]) == 2 and len(mp.load_state(j)["mics"]["2"]["picks"]) == 2
+    mp.set_picks(prj, j, "mic02", picks=[], order=("pg1", 6))            # (emptied: the entry goes, its number stays)
+    mp.set_picks(prj, j, "mic02", picks=[[10.0, 10.0, 0]], order=("pg1", 5))
+    assert "2" not in mp.load_state(j)["mics"]
+    mp.set_picks(prj, j, "mic02", picks=[[7.0, 7.0, 0]], order=("pg2", 1))   # another page: its own numbers
+    assert mp.load_state(j)["mics"]["2"]["picks"] == [[7.0, 7.0, 0]]
+    mp.set_picks(prj, j, "mic02", picks=[[1.0, 1.0, 0]], order=("pgA", 6))  # the page loaded again saves, then a
+    mp.set_picks(prj, j, "mic02", picks=[[2.0, 2.0, 0]], order=("pgB", 1))  # delayed save of the page before arrives
+    mp.set_picks(prj, j, "mic02", picks=[[3.0, 3.0, 0]], order=("pgA", 5))
+    assert mp.load_state(j)["mics"]["2"]["picks"] == [[2.0, 2.0, 0]]
+    for k_ in range(mp.SAVE_PAGES + 3):                                   # (the pages remembered stay few)
+        mp.set_picks(prj, j, "mic02", picks=[[2.0, 2.0, 0]], order=(f"p{k_}", 1))
+    assert len(mp.load_state(j)["saves"]["2"]) == mp.SAVE_PAGES
+    mp.set_picks(prj, j, "mic02", picks=[])
+    with open(prj.job(j.id).out("added.json"), "w", encoding="utf-8") as fh:   # an older run's limits: removed by the
+        fh.write("{}")                                                    # remove that waits for a reader (Windows)
+    gone = []
+    rm = mp.pathmap.remove
+    monkeypatch.setattr(mp.pathmap, "remove", lambda p_: (gone.append(os.path.basename(p_)), rm(p_))[1])
+    monkeypatch.setattr(mp, "load_mic", lambda *a_, **k: pytest.fail("a micrograph was read"))
+    monkeypatch.setattr(mp, "train", lambda *a_, **k: pytest.fail("trained"))
+    monkeypatch.setattr(mp, "_device", lambda: pytest.fail("a GPU was asked for"))
+    j = mp.queue_run(prj, j, "manual")
+    assert j.status == "queued" and j.params["picks_from"] == "manual"
+    assert scheduler.light(j) and scheduler.cpu_only(j)                  # starts at once, beside GPU jobs
+    summ = mp.run_manualpick(prj, j)
+    j = prj.job(j.id)
+    assert j.status == "finished" and not mp.has_templates(j)
+    assert any(g.endswith("added.json") for g in gone) and j.find("added.json") is None
+    assert summ["picks"] == 4 and summ["manual_picks"] == 4 and summ["template_picks"] == 0 and summ["templates"] == 0
+    got = {m: prj.picks(j, m) for m in (1, 2, 3)}
+    assert np.allclose(got[1]["xy_a"], np.asarray(a)[:, :2]) and got[1]["keep"].all()
+    assert len(got[2]["keep"]) == 0 and np.allclose(got[3]["xy_a"], [[50.0, 60.0]])
+    assert all((got[m]["source"] == 1).all() and (got[m]["manual"] == 1).all() for m in (1, 3))
+    assert mp.SOURCES[1] == "manual" and mp.SOURCES[0] == "learned"
+    kept = {int(m): xy for m, xy in ((m, got[m]["xy_a"][got[m]["keep"]]) for m in (1, 2, 3))}
+    assert sum(len(v) for v in kept.values()) == 4
+    st = mp.load_state(j)["mics"]                                        # the picks stay the user's, to go on from
+    assert st["1"]["state"] == "reviewed" and len(st["1"]["picks"]) == 3
+    assert prj.pick_table(j)["n_kept"].tolist() == [3, 0, 1]
+    from celeris import pipeline_movie as pm_                            # a pick made by hand that is not kept (a
+    two_ = dict(xy_a=np.array([[500.0, 500.0], [500.02, 500.0]]), score=np.ones(2), local_std=np.ones(2),   # review
+                local_mean=np.zeros(2), inside=np.ones(2), template=np.zeros(2), manual=np.array([1.0, 0.0]),  # took
+                source=np.array([1.0, 0.0]))                             # it out) beside a kept learned one with the
+    prj.add_picks(j, 2, two_, np.array([False, True]), np.nan)           # same uid: not a hand pick's uid
+    assert len(pm_._hand_uids(prj, j, 2)) == 0 and len(pm_._hand_uids(prj, j, 1)) == 3
+    from celeris.jobs import new_job                                     # Extract's own reading of each micrograph
+    from celeris import pipeline_movie as pm
+    ex = new_job(prj, "Extract", {"picks": j.id}, {"particle_a": str(D)})
+    for m, want in ((1, np.asarray(a)[:, :2]), (2, np.zeros((0, 2))), (3, np.array([[50.0, 60.0]]))):
+        z = pm.picks_for_extract(prj, j, m) or prj.picks(j, m)
+        k = z["keep"] & pm.on_micrograph(z["xy_a"], APIX, (1024, 1024))
+        k = pm._extract_unique(prj, ex, j, z["xy_a"], z.get("score"), k, z.get("filament_id"), first=z.get("manual"))
+        assert np.allclose(z["xy_a"][k], want)
+
+
+def test_merge_picks_keeps_the_users_and_adds_the_rest():
+    """merge_picks on one micrograph: the user's picks at their own positions, a learned candidate near one of them
+    not a second time, a removed suggestion out (out of the table: no threshold brings it back), the others added."""
+    s = mp.ManualPickSettings(diameter_a=100.0)
+    cand = np.array([[100.0, 100.0], [500.0, 500.0], [900.0, 100.0], [300.0, 800.0], [700.0, 700.0]])
+    n = len(cand)
+    cols = dict(xy_a=cand, score=np.linspace(0.9, 0.5, n), local_std=np.full(n, 1.2), local_mean=np.zeros(n),
+                inside=np.ones(n), template=np.arange(n) % 2, manual=np.zeros(n), source=np.zeros(n))
+    keep = np.array([True, True, True, True, False])                     # the last one under the threshold
+    m = dict(picks=[[112.0, 95.0, 0],             # the user's click on the particle of candidate 0, 13 A off
+                    [540.0, 500.0, 1],            # an accepted suggestion 40 A from candidate 1 (< 0.5 x diameter)
+                    [50.0, 950.0, 0]],            # a particle the picker has no candidate for
+             rejected=[[905.0, 102.0]], state="reviewed")
+    out, k = mp.merge_picks(cols, keep, m, s, th=0.6)
+    xy, src = out["xy_a"][k], out["source"][k]
+    assert sorted(map(tuple, xy[src > 0])) == [(50.0, 950.0), (112.0, 95.0), (540.0, 500.0)]      # never moved
+    assert sorted(src[src > 0]) == [1.0, 1.0, 2.0] and (out["manual"] == (out["source"] > 0)).all()
+    assert xy[src == 0].tolist() == [[300.0, 800.0]]                     # the one particle not clicked: added
+    assert len(xy) == 4
+    gone = [[100.0, 100.0], [500.0, 500.0], [900.0, 100.0]]              # doubles and the removed one: not in the table
+    assert not any((np.abs(out["xy_a"] - g).sum(1) < 1e-6).any() for g in gone)
+    assert [700.0, 700.0] in out["xy_a"].tolist() and not k[out["xy_a"].tolist().index([700.0, 700.0])]
+    sc = dict(zip(map(tuple, out["xy_a"]), out["score"]))
+    assert sc[(112.0, 95.0)] == pytest.approx(0.9) and sc[(50.0, 950.0)] == pytest.approx(0.6)   # matched / none
+    out0, k0 = mp.merge_picks({k_: v[:0] for k_, v in cols.items()}, keep[:0], m, s, th=0.6)      # no candidates
+    assert len(out0["xy_a"]) == 3 and k0.all()
+
+
+def test_a_hand_pick_is_never_the_duplicate_dropped():
+    """A learned candidate 40 A from a hand pick (diameter 100 A, minimum distance 0.3 x diameter = 30 A; Extract
+    calls picks 50 A apart one particle and kept the better score: the candidate). merge_picks takes the candidate
+    out at Extract's distance; and Extract's duplicate choice (a larger distance given there) keeps the pick made by
+    hand whatever the scores."""
+    from types import SimpleNamespace
+    from celeris.jobs import pick_duplicate_distance
+    from celeris.pipeline_movie import _extract_unique
+    s = mp.ManualPickSettings(diameter_a=100.0, min_dist_frac=0.3)
+    assert pick_duplicate_distance("ManualPick", dict(diameter_a=100.0, min_dist_frac=0.3)) == 50.0
+    assert mp.own_radius(s) == 50.0 and mp.own_radius(mp.ManualPickSettings(diameter_a=100.0, min_dist_frac=0.7)) == 70.0
+    cand = np.array([[540.0, 500.0], [551.0, 500.0], [300.0, 800.0]])   # 40 A and 51 A from the pick, one elsewhere
+    n = len(cand)
+    cols = dict(xy_a=cand, score=np.array([0.9, 0.8, 0.7]), local_std=np.ones(n), local_mean=np.zeros(n),
+                inside=np.ones(n), template=np.zeros(n), manual=np.zeros(n), source=np.zeros(n))
+    out, k = mp.merge_picks(cols, np.ones(n, bool), dict(picks=[[500.0, 500.0, 0]]), s, th=0.2)
+    assert sorted(map(tuple, out["xy_a"][k])) == [(300.0, 800.0), (500.0, 500.0), (551.0, 500.0)]
+    assert [540.0, 500.0] not in out["xy_a"].tolist()                    # (out of the table: no threshold brings it back)
+    # Extract with its own, larger distance (dedup_a): of the pick and the candidate 51 A away, the pick stays
+    job, pj = SimpleNamespace(params=dict(dedup_a=60.0)), SimpleNamespace(type="ManualPick", params={})
+    kept = _extract_unique(None, job, pj, out["xy_a"], out["score"], k, first=out["manual"])
+    assert sorted(map(tuple, out["xy_a"][kept])) == [(300.0, 800.0), (500.0, 500.0)]
+    no = _extract_unique(None, job, pj, out["xy_a"], out["score"], k)    # without the column: the better score, as ever
+    assert sorted(map(tuple, out["xy_a"][no])) == [(300.0, 800.0), (551.0, 500.0)]
+    nan = _extract_unique(None, job, pj, np.array([[0.0, 0.0], [40.0, 0.0]]), np.array([0.9, np.nan]), np.ones(2, bool),
+                          first=np.array([0.0, 1.0]))                    # the user's pick without a score: still kept
+    assert nan.tolist() == [False, True]
+    # a candidate just outside the radius that float32 storage puts on it (Extract's cutoff includes the radius)
+    edge = dict(cols, xy_a=np.array([[550.20001220703125, 500.0]]), **{k_: v[:1] for k_, v in cols.items() if k_ != "xy_a"})
+    oe, ke = mp.merge_picks(edge, np.ones(1, bool), dict(picks=[[500.2, 500.0, 0]]), s, th=0.2)
+    assert oe["xy_a"].tolist() == [[500.2, 500.0]] and ke.all()
+    far = dict(edge, xy_a=np.array([[550.25, 500.0]]))                   # 50.05 A away as stored: another particle
+    of, kf = mp.merge_picks(far, np.ones(1, bool), dict(picks=[[500.2, 500.0, 0]]), s, th=0.2)
+    assert len(of["xy_a"]) == 2 and kf.all()
+    two = np.array([[0.0, 0.0], [20.0, 0.0], [200.0, 0.0]])             # two picks of the user's: the better score
+    kk = _extract_unique(None, job, pj, two, np.array([0.3, 0.6, 0.9]), np.ones(3, bool), first=np.array([1, 2, 0.0]))
+    assert kk.tolist() == [False, True, True]
+
+
+def test_a_hand_pick_stays_when_two_picks_merge_after_alignment():
+    """A re-centring Extract: a pick made by hand and a learned pick 200 A apart whose aligned centres are 10 A apart
+    are one particle. The one kept is the user's pick whatever the fits (the better fit decided: the learned one);
+    between two picks of one kind the fit decides as before."""
+    from celeris.pipeline_movie import _hand_first, _recenter_unique
+    pick = np.array([[100.0, 100.0], [300.0, 100.0], [900.0, 900.0], [1500.0, 100.0], [1700.0, 100.0]])
+    xy = np.array([[195.0, 100.0], [205.0, 100.0], [900.0, 900.0], [1600.0, 100.0], [1604.0, 100.0]])   # aligned
+    fit = np.array([0.2, 0.9, 0.5, 0.3, 0.8])
+    uid = np.array([11, 12, 13, 14, 15], np.int64)
+    on = np.ones(5, bool)
+    assert _recenter_unique(xy, pick, fit, on, 50.0, uid).tolist() == [False, True, True, False, True]    # by fit
+    k = _recenter_unique(xy, pick, fit, on, 50.0, uid, hand=np.array([11], np.int64))
+    assert k.tolist() == [True, False, True, False, True]             # the hand pick 11 stays; 14 / 15: by fit
+    k = _recenter_unique(xy, pick, fit, on, 50.0, uid, hand=np.array([11, 12, 14], np.int64))
+    assert k.tolist() == [False, True, True, True, False]             # two of the user's: the fit; 14 over learned 15
+    off = np.array([True, False, True, True, True])                   # (12 off the micrograph: nothing to merge with)
+    assert _recenter_unique(xy, pick, fit, off, 50.0, uid, hand=np.zeros(0, np.int64)).tolist() == [True, False, True, False, True]
+    hf = _hand_first(np.array([0.2, np.nan, 0.9, np.nan]), np.array([1, 0, 0, 1]))
+    assert hf[0] > hf[3] > hf[2] and np.isnan(hf[1])                  # the user's: scored, then unscored; then the rest
+    k = _recenter_unique(np.array([[0.0, 0.0], [4.0, 0.0]]), np.array([[0.0, 0.0], [200.0, 0.0]]), np.array([np.nan, 0.3]),
+                         np.ones(2, bool), 50.0, np.array([11, 12], np.int64), hand=np.array([11, 12], np.int64))
+    assert k.tolist() == [False, True]                                # two of the user's: the one with a fit
+
+
+def test_finish_card_offers_both_ways():
+    """picker.js finishHtml (under node): the Finish card always shows the two ways - Use my picks only (enabled with
+    one pick, no training needed) and the learned picker (Train a picker on my picks, then Pick all micrographs with
+    the choice of adding particles on the micrographs picked by hand) - and names what the last run did."""
+    import re
+    import shutil
+    import subprocess
+    from pathlib import Path
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("needs node")
+    src = (Path(__file__).parents[1] / "celeris/web/picker.js").read_text(encoding="utf-8")
+    fn = re.search(r"^function finishHtml\(.*?^\}$", src, re.S | re.M).group(0)
+    script = fn + r"""
+const assert = require('node:assert/strict');
+const btn = (h, id) => { const m = h.match(new RegExp(`<button id="${id}"[^>]*>([^<]*)</button>`)); assert.ok(m, id); return {text: m[1], off: /disabled/.test(m[0])}; };
+const base = {status: 'waiting', summary: {}, version: 0, mics: 12, nMine: 0, nMineMics: 0, ed: true, repick: true, mineOnly: false};
+let h = finishHtml(base);                                      // a fresh job, nothing picked: both shown, both off
+assert.deepEqual(btn(h, 'pk-mine'), {text: 'Use my picks only', off: true});
+assert.deepEqual(btn(h, 'pk-run'), {text: 'Train a picker on my picks', off: true});
+h = finishHtml({...base, nMine: 3, nMineMics: 1});             // three picks, no training: my picks can be used now
+assert.equal(btn(h, 'pk-mine').off, false); assert.equal(btn(h, 'pk-run').off, false);
+assert.ok(h.includes('Writes the 3 picks you have now on 1 micrograph') && h.includes('Nothing is trained'));
+assert.ok(!h.includes('pk-rpm'));
+h = finishHtml({...base, nMine: 40, nMineMics: 2, version: 1});   // trained: Pick all, with the choice for my micrographs
+assert.deepEqual(btn(h, 'pk-run'), {text: 'Pick all micrographs', off: false});
+assert.equal(btn(h, 'pk-mine').off, false);
+assert.ok(/id="pk-rpm" checked/.test(h) && h.includes('Also add the particles I did not click'));
+assert.ok(!/id="pk-rpm" checked/.test(finishHtml({...base, nMine: 40, nMineMics: 2, version: 1, repick: false})));
+assert.ok(h.indexOf('pk-path-mine') < h.indexOf('pk-path-all'));
+const sm = {picks: 300, micrographs: 12, manual_picks: 40, template_picks: 260, added_to_yours: 55, seconds: 9};
+h = finishHtml({...base, status: 'finished', summary: sm, nMine: 40, nMineMics: 2, version: 1});
+assert.ok(h.includes('last run, all micrographs') && h.includes('40 yours') && h.includes('55 of them added on micrographs you picked'));
+assert.ok(h.includes("The job's output now") && !h.includes('finish again'));     // 40 in the output, 40 now: nothing to say
+assert.equal(btn(h, 'pk-run').text, 'Pick all micrographs again');
+h = finishHtml({...base, status: 'finished', summary: {...sm, picks: 40, template_picks: 0, added_to_yours: 0}, nMine: 40, nMineMics: 2, version: 1, mineOnly: true});
+assert.ok(h.includes('last run, your picks only') && !h.includes('trained picker ('));
+// the output holds 6 picks, the user has 40 now: the two numbers are told apart
+h = finishHtml({...base, status: 'finished', summary: {...sm, picks: 6, manual_picks: 6, template_picks: 0}, nMine: 40, nMineMics: 1, version: 1, mineOnly: true});
+assert.ok(/The job's output now<\/b> \(last run, your picks only\): <b[^>]*>6<\/b> picks/.test(h));
+assert.ok(h.includes('You have 40 picks now: finish again to put them in the output.') && h.includes('Writes the 40 picks you have now on 1 micrograph')); assert.equal(btn(h, 'pk-run').text, 'Pick all micrographs');
+h = finishHtml({...base, nMine: 3, nMineMics: 1, ed: false});  // while it runs elsewhere: nothing to press
+assert.ok(btn(h, 'pk-mine').off && btn(h, 'pk-run').off);
+"""
+    subprocess.run([node, "-"], input=script, check=True, capture_output=True, text=True, timeout=15, encoding="utf-8")
+
+
+def _node_picker(script: str):
+    """Run a script under node after picker.js's pure functions (the part before its styles)."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("needs node")
+    src = (Path(__file__).parents[1] / "celeris/web/picker.js").read_text(encoding="utf-8")
+    head = src[src.index("'use strict';"):src.index("const STYLE = `")]
+    r = subprocess.run([node, "-e", head + "\nconst assert = require('node:assert/strict');\n" + script],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-3000:]
+
+
+def test_editing_a_pick_all_result_keeps_one_list():
+    """picker.js clickEdit / adoptOutput (under node). A pick made by hand on a micrograph with suggestions, the
+    suggestions not accepted, Pick all: the micrograph shows the run's picks, the user's among them. A click on the
+    user's pick then removes THAT pick - it removed the first pick of the run's list and made the user's click an
+    accepted suggestion - and a click elsewhere keeps every clicked pick a clicked one."""
+    _node_picker(r"""
+const fresh = () => ({picks: [[10, 10, 0]], rejected: [], state: '',
+                      output: [[500, 500, 0], [900, 900, 0], [10, 10, 1]]});   // (the user's rows come last in a run)
+let m = fresh();
+clickEdit(m, ['pick', [10, 10, 0]], [10, 10]);                  // the user's own pick: removed, nothing else
+assert.deepEqual(m.picks, [[500, 500, 1], [900, 900, 1]]);
+assert.deepEqual(m.rejected, []);                               // (a click taken back is not a rejected suggestion)
+assert.equal(m.state, 'reviewed'); assert.equal(m.output, null);
+m = fresh();
+clickEdit(m, ['out', [10, 10, 1]], [10, 10]);                   // the same pick, hit as a row of the run's result
+assert.deepEqual(m.picks, [[500, 500, 1], [900, 900, 1]]); assert.deepEqual(m.rejected, []);
+m = fresh();
+clickEdit(m, ['out', [900, 900, 0]], [900, 900]);               // a pick of the trained picker: removed and rejected
+assert.deepEqual(m.picks, [[10, 10, 0], [500, 500, 1]]);        // the user's click is still a click (source 0)
+assert.deepEqual(m.rejected, [[900, 900]]);
+m = fresh();
+clickEdit(m, null, [300, 300]);                                 // a new pick: the result becomes the user's, all kept
+assert.deepEqual(m.picks, [[10, 10, 0], [500, 500, 1], [900, 900, 1], [300, 300, 0]]);
+m = {picks: [], rejected: [], state: '', output: [[10, 10, 1], [20, 20, 2], [30, 30, 0]]};   // sources of the run
+adoptOutput(m);
+assert.deepEqual(m.picks, [[10, 10, 0], [20, 20, 1], [30, 30, 1]]);
+m = {picks: [[10, 10, 0], [50, 50, 1]], rejected: [], state: 'suggested', output: null};      // no result shown
+clickEdit(m, ['sug', [70, 70]], [70, 70]); clickEdit(m, ['pick', [50, 50, 1]], [50, 50]);
+assert.deepEqual(m.picks, [[10, 10, 0]]); assert.deepEqual(m.rejected, [[70, 70], [50, 50]]);
+assert.equal(m.state, 'suggested');
+""")
+
+
+def test_finish_waits_for_the_save():
+    """picker.js saveQueue (under node): Finish asks save() before it starts a run. With an autosave in flight it
+    waits for it (it returned at once: the run read the picks before the save); after a failed save it answers
+    false, so nothing is started with older picks; the next try sends again."""
+    _node_picker(r"""
+(async () => {
+  const log = []; let fail = false, release = null;
+  const sq = saveQueue(() => new Promise((ok, no) => { log.push('send'); release = () => { log.push('sent'); fail ? no(new Error('offline')) : ok(); }; }));
+  assert.equal(await sq.flush(), true); assert.deepEqual(log, []);          // nothing to save
+  sq.mark();
+  const auto = sq.flush();                                                  // the autosave: on its way
+  let finished = null;
+  const finish = sq.flush().then(v => { log.push('finish'); finished = v; });   // Finish, while it is
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(finished, null);                                             // waits
+  release(); await auto; await finish;
+  assert.deepEqual(log, ['send', 'sent', 'finish']); assert.equal(finished, true);
+  sq.mark(); fail = true;                                                   // the save fails
+  const a2 = sq.flush(), f2 = sq.flush();
+  await new Promise(r => setTimeout(r, 20)); release();
+  assert.equal(await a2, false);
+  await new Promise(r => setTimeout(r, 20)); release();                      // Finish tried once more: fails too
+  assert.equal(await f2, false); assert.equal(sq.dirty, true);
+  fail = false;
+  const a3 = sq.flush(); await new Promise(r => setTimeout(r, 20)); release();
+  assert.equal(await a3, true); assert.equal(sq.dirty, false);
+  // a pick made while Finish's save is on its way: sent too before Finish is told everything is saved
+  log.length = 0; sq.mark();
+  let done = null;
+  const f4 = sq.flush().then(v => { done = v; });
+  await new Promise(r => setTimeout(r, 20));
+  sq.mark(); release();                                                     // (the edit, then the first save lands)
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(done, null); assert.deepEqual(log, ['send', 'sent', 'send']);   // not answered yet: a second save
+  release(); await f4;
+  assert.equal(done, true); assert.equal(sq.dirty, false);
+  // edits of two micrographs waiting at once (a click on one while the next loads, then one on the next): both sent;
+  // when the first fails both stay, and the next try sends both
+  const sent = []; let down = true;
+  const q2 = saveQueue(async m => { if (down) throw new Error('offline'); sent.push(m.stem); });
+  const A = {stem: 'a'}, B = {stem: 'b'};
+  q2.mark(A); q2.mark(B); q2.mark(A);
+  assert.equal(await q2.flush(), false); assert.deepEqual(q2.waiting().map(m => m.stem), ['a', 'b']);
+  down = false;
+  assert.equal(await q2.flush(), true); assert.deepEqual(sent, ['a', 'b']); assert.equal(q2.dirty, false);
+})().catch(e => { console.error(e); process.exit(1); });
+""")
+
+
+def test_finish_saves_again_before_it_queues_the_run():
+    """picker.js finishRun (under node), with the page's own saveQueue: a pick made after the first save - while the
+    question is open or the score range is stored - is saved before the run is queued, and when that save fails
+    nothing is queued. Declined: nothing saved again, nothing queued."""
+    _node_picker(r"""
+(async () => {
+  const run = async (opts) => {
+    const log = []; let fail = false;
+    const sq = saveQueue(async () => { log.push('save'); if (fail) throw new Error('offline'); });
+    sq.mark();
+    const how = await finishRun({
+      save: () => sq.flush(),
+      ask: async () => { log.push('ask'); return opts.yes !== false; },
+      before: async () => { log.push('range'); if (opts.edit) sq.mark(); fail = !!opts.offline; },
+      post: async () => { log.push('run'); },
+    });
+    return [how, log, sq.dirty];
+  };
+  assert.deepEqual(await run({}), ['started', ['save', 'ask', 'range', 'run'], false]);
+  assert.deepEqual(await run({edit: true}), ['started', ['save', 'ask', 'range', 'save', 'run'], false]);
+  assert.deepEqual(await run({edit: true, offline: true}), ['unsaved', ['save', 'ask', 'range', 'save'], true]);
+  assert.deepEqual(await run({yes: false}), ['declined', ['save', 'ask'], false]);
+  const first = [];                                             // the first save fails: not even asked
+  const sq = saveQueue(async () => { throw new Error('offline'); }); sq.mark();
+  assert.equal(await finishRun({save: () => sq.flush(), ask: async () => first.push('ask'), before: async () => {}, post: async () => first.push('run')}), 'unsaved');
+  assert.deepEqual(first, []);
+})().catch(e => { console.error(e); process.exit(1); });
+""")
+    import re
+    from pathlib import Path
+    src = (Path(__file__).parents[1] / "celeris/web/picker.js").read_text(encoding="utf-8")
+    body = re.search(r"const runAll = async mode => \{.*?\n  \};", src, re.S).group(0)     # the page's Finish uses it
+    assert "await finishRun({" in body and "post: async () =>" in body and body.count("/run'") == 1
+
+
+def test_additions_are_held_to_the_users_own_picks():
+    """own_limits / cap_additions: on a micrograph the user picked, nothing is added that scores under the 10th
+    percentile of the scores the model gives the user's own picks (never under the job's threshold), and the additions
+    stay within 2 x the user's count unless they score at least the lower quartile of the user's picks."""
+    mine = np.linspace(0.50, 0.90, 41)                                   # the model's scores of 41 clicked picks
+    clicked = np.ones(41, bool)
+    lo, sure, what = mp.own_limits(mine, clicked, None, th=0.2)
+    assert what == "clicked" and lo == pytest.approx(0.54) and sure == pytest.approx(0.60)
+    assert mp.own_limits(mine, clicked, None, th=0.7)[0] == 0.7           # never under the job's threshold
+    few = np.r_[0.8, 0.7, np.nan, np.nan]                                # 2 scored picks: the training's scores instead
+    assert mp.own_limits(few, np.ones(4, bool), mine, th=0.2) == (pytest.approx(0.54), pytest.approx(0.60), "training")
+    assert mp.own_limits(few, np.ones(4, bool), None, th=0.2) == (0.2, float("inf"), "none")
+    acc = np.r_[np.full(6, 0.9), np.linspace(0.3, 0.5, 3)]               # 6 accepted, 3 clicked: all the picks' scores
+    assert mp.own_limits(acc, np.r_[np.zeros(6, bool), np.ones(3, bool)], None, th=0.2)[2] == "picks"
+    # a weak picker: 300 candidates over the lowest score but none as good as the user's: 2 x 40 added, the best ones
+    score = np.r_[np.linspace(0.541, 0.599, 300), np.full(40, 0.8)]
+    add = np.r_[np.ones(300, bool), np.zeros(40, bool)]                  # (the last 40 rows: the user's own)
+    out = mp.cap_additions(score, add, 40, sure)
+    assert out.sum() == 80 and not out[300:].any() and score[out].min() > np.sort(score[:300])[-81]
+    # a good picker: 200 candidates scoring as the user's picks do: all added, whatever the user's count
+    good = mp.cap_additions(np.full(200, 0.75), np.ones(200, bool), 5, sure)
+    assert good.sum() == 200
+    assert mp.cap_additions(np.full(200, 0.55), np.ones(200, bool), 5, sure).sum() == 10
+    assert mp.cap_additions(np.zeros(0), np.zeros(0, bool), 5, sure).sum() == 0

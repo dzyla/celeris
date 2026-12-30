@@ -34,8 +34,8 @@ data and each with its own blind spots:
 - the **layer lines** of the filament's power spectra ([[helicalindex]]): available from the first 2D classification,
   but blind to the hand, and lattices of one pitch whose Bessel orders differ by one put lines at the same heights;
 - the **class averages** themselves ([[helicalscan]]): their phases tell such lattices apart, still without the hand;
-- a **3D map** of the filament refined without symmetry ([[helicalsearch]]): it shows the hand and the point group,
-  but only rises coarser than its resolution.
+- a **3D map** of the filament refined without symmetry ([[helicalsearch]]): it shows the hand, but only rises
+  coarser than its resolution.
 
 **HelicalSymmetry** (*Helical symmetry*) runs whichever of these the inputs allow and lists their candidates side by
 side. From filament segments (a 2D classification, a selection of its classes, or their extraction) it indexes the
@@ -114,8 +114,7 @@ averages) is reported as a warning and the others stand.
 | `index` (input) | | An earlier HelicalSymmetry job whose chosen symmetry and layer-line candidates join the map search. |
 | `rise_min_a`, `rise_max_a` | 1, 30 | The rise window (Å), for every method. |
 | `twist_min_deg`, `twist_max_deg` | −180, 180 | The twist window (°); layer lines and the scan take its size. |
-| `point_group` | search | One known group, or search: $C_n$ up to `cn_max` (and $D_n$ in a map). |
-| `cn_max` | 0 | The largest $C_n$; 0: each method's own (6 for layer lines and the scan, 12 for the map search). |
+| `point_group` | C1 | The point group about the axis, as the user states it (C1, Cn, Dn); every method searches rise and twist under it. |
 | `radius_a` | 0 | The filament's outer radius (Å); 0: from the picking, the class averages or the map. |
 | `scan` | auto | Scan the class averages: auto, on, off. |
 | `map_layer_lines`, `map_search` | on, on | Index the map's layer lines; search the map. |

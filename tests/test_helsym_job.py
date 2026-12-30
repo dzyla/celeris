@@ -35,7 +35,7 @@ import torch                                        # noqa: E402
 QUIET = dict(log=lambda *a: None)
 SEG = dict(rise_min_a=9.0, rise_max_a=15.0, twist_min_deg=60.0, twist_max_deg=100.0, point_group="C1")
 MAPC = CASES["22/60 C3"]
-MAPS = dict(axis="z", maps=1, halves=False, model_score=False, **MAPC["s"])
+MAPS = dict(axis="z", maps=1, halves=False, model_score=False, point_group=MAPC["sym"], **MAPC["s"])
 
 
 def _run(prj, t, ins, settings):
@@ -104,12 +104,18 @@ def P(tmp_path_factory):
 
 
 def test_scan_window():
-    """The signed twist window as the scan's |twist| range; cn_max 0 = each method's own default."""
+    """The signed twist window as the scan's |twist| range; the stated point group goes to every route (layer lines
+    and the scan read a Dn as its Cn), C1 unless stated, and none of them searches it."""
     assert hy.scan_twist(-180, 180) == (0.0, 180.0) and hy.scan_twist(60, 100) == (60.0, 100.0)
     assert hy.scan_twist(-100, -60) == (60.0, 100.0) and hy.scan_twist(-30, 90) == (0.0, 90.0)
     s = hy.HelicalSymmetrySettings()
-    assert (hy.index_settings(s).cn_max, hy.scan_settings(s).cn_max, hy.search_settings(s).cn_max) == (6, 6, 12)
-    assert hy._cn_group("D3") == "C3" and hy._cn_group("search") == "search"
+    assert (hy.index_settings(s).point_group, hy.scan_settings(s).point_group,
+            hy.search_settings(s).point_group) == ("C1", "C1", "C1")
+    assert hy._cn_group("D3") == "C3"
+    with pytest.raises(ValueError, match="not searched"):
+        hy._cn_group("search")
+    d3 = hy.HelicalSymmetrySettings(point_group="D3")
+    assert (hy.index_settings(d3).point_group, hy.scan_settings(d3).point_group) == ("C3", "C3")
     assert hy.search_settings(hy.HelicalSymmetrySettings(point_group="D3")).point_group == "D3"
 
 
@@ -153,7 +159,7 @@ def test_layer_lines_of_segments(P):
     HelicalIndex's with the same settings, the truth among the first, and the merged table lists them with their
     route."""
     prj = P["prj"]
-    ll = dict(rise_min_a=8.0, rise_max_a=16.0, cn_max=4)
+    ll = dict(rise_min_a=8.0, rise_max_a=16.0, point_group="C3")
     j, s = _run(prj, "HelicalSymmetry", {"segments": P["fc2i"].id}, dict(ll, scan="off"))
     _, si = _run(prj, "HelicalIndex", {"segments": P["fc2i"].id}, dict(ll))
     assert s["routes"] == ["layer_lines"] and s["layer_lines"]["candidates"] == si["candidates"]

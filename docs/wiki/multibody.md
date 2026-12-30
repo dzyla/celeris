@@ -64,9 +64,7 @@ $$r_{ib} = X_i - c_i \sum_{b^{\prime} \neq b} e^{-2\pi i\, k \cdot t_{ib^{\prime
 The overlap's density then stays in the image body $b$ is scored on, and body $b$'s map, rebuilt from those
 residuals, holds all the density inside its mask. With `overlap` shared, the other bodies' whole masked maps
 $V_{b^{\prime}} M_{b^{\prime}}$ are subtracted and the overlap's density is split between the bodies, a split the data
-do not determine and each half set makes differently. On the deposited masks of EMPIAR-10180, which overlap by 17.5 %
-of the particle, shared overlaps left the bodies' half maps uncorrelated at low resolution (the body called SF3b: FSC
-between $-0.06$ and $0.06$ from 20 to 10 Å, where the consensus map in the same mask has 0.41).
+do not determine and each half set makes differently.
 
 **The score.** The residual is compared with the body's model $m = c_i\, e^{-2\pi i\, k \cdot t}\, P[V_b](A)$ by the
 Gaussian log-likelihood ([[likelihood]]) plus priors on the departure from the consensus:
@@ -102,9 +100,10 @@ map holds only its share, and the composite adds the masked maps: $\max(0, 1 - \
 Simulated particles show what the job recovers when the answer is known: 2,000 particles in a box of 64 pixels, with
 CTF and noise, of a two-body particle in which body B turns about a hinge axis 30 Å from its centre by a known angle
 per particle, uniform between $-20°$ and $20°$. After MultiBody on its defaults except `res_start_a` 12 Å (the
-default would start at 10 Å here):
+default would start at 10 Å here; measured by tests/test_wph_multibody.py::test_multibody_recovers_hinge;
+[record](https://github.com/dzyla/celeris/blob/main/records/data/multibody-sim-044.json)):
 
-- the recovered angle about the hinge against the true one: correlation 0.990, slope 0.94, median error 1.03° (1.58°
+- the recovered angle about the hinge against the true one: correlation 0.990, slope 0.95, median error 1.07° (1.59°
   for the turn off the hinge axis);
 - the first principal motion is the hinge: 97 % of the variance, its scores correlating 0.99 with the true angle;
 - body B's map against the true B, mean FSC between 12 and 8 Å: 0.96, against 0.48 for the consensus map;
@@ -112,9 +111,10 @@ default would start at 10 Å here):
   frequencies better; median turn 0.0°), and its masked resolution is 8.7 Å against 8.0 Å for the consensus in the
   same mask.
 
-On a pair of bodies whose masks overlap by about 4 Å, exclusive overlaps against shared ones gave a hinge correlation
-of 0.987 against 0.974, a median error of 1.41° against 1.65°, and body B's map against the truth 0.954 against
-0.942. Figure 1 shows why: with shared overlaps the joint's density is split between the bodies by the poses.
+On a pair of bodies whose masks overlap by about 4 Å, the default exclusive overlaps gave a hinge correlation of
+0.987, a median error of 1.42° and body B's map against the truth 0.952 (measured by
+tests/test_wph_multibody.py::test_multibody_overlapping_masks). Figure 1 shows why shared overlaps are not the default:
+with them the joint's density is split between the bodies by the poses.
 
 ## Gold-standard halves
 
@@ -244,16 +244,17 @@ apply: the bodies are searched jointly and locally, in C1.
   motion whose scores correlate below $\max(0.3, 5/\sqrt{n})$ between the two estimates ($n$ particles; pose noise
   alone reads $0 \pm 1/\sqrt{n}$) is marked noise, with a warning.
 
-  On simulated particles (box 64 at 3 Å per pixel, SNR 0.05, two bodies), one state of 8,000 particles gave variance
-  shares of 22, 21 and 19 % and r of $-0.01$, 0.03 and 0.02; a hinge of $-12°$ to $12°$ (8,800 particles) gave r 0.34,
-  0.03 and 0.01; the hinge of the worked example 0.98. Both estimates share the references, the search grid and the
+  On the hinge of the worked example the first motion reads r 0.98 (tests/test_wph_multibody.py::test_multibody_recovers_hinge);
+  shaped pose noise of one state reads below 0.3 while the half sets' analyses of it agree
+  (tests/test_multibody_null.py::test_pose_noise_reads_zero_and_a_hinge_reads_high). Both estimates share the references, the search grid and the
   consensus pose, so a bias of the search or an error of the consensus pose (all bodies turning together) is not
   excluded. A body centre's displacement is measured in the image plane only; its part along each particle's viewing
   direction is filled from a low-rank model of all the poses before the components are computed. Left at zero, that
   part made one motion look different from every view, and the view-dependent rest appeared as further components
-  that the two estimates reproduced: in the worked example (one simulated motion) a second motion of 1.9 % of the
-  variance read r 0.84; with the fill it reads 0.13 and the first motion holds 97 % of the variance instead of 92 %. The
-  0.3 limit is an empirical rule set from these simulations, not a calibrated significance test, and a real motion
+  that the two estimates reproduced (tests/test_multibody_null.py::test_one_motion_seen_from_many_views_is_one_motion).
+  With the fill, the second motion of the worked example (one simulated motion) reads r 0.14 and the first motion holds
+  97 % of the variance (tests/test_wph_multibody.py::test_multibody_recovers_hinge). The
+  0.3 limit is an empirical rule set from simulations, not a calibrated significance test, and a real motion
   with weak per-particle signal can read near or below it.
 - The per-particle table holds every body's pose, its rotation vector, displacement and the motion scores. Select
   particles along a motion and refine or reconstruct them apart; [[modes3d]] is the density-based alternative.

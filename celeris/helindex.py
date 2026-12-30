@@ -61,7 +61,8 @@ import warnings
 from dataclasses import dataclass
 
 import numpy as np
-from . import pathmap
+
+from .jobspec import stated_point_group                  # noqa: F401 - the stated group (also read from here)
 
 TOL_PX = 0.75           # an observed line matches a predicted one within this many Fourier pixels
 W_MAX = 12.0            # an observed line's weight: its z, at most this
@@ -79,15 +80,17 @@ RADIUS_MIN_ORDER = 8    # (only lines of orders >= this: their first maximum is 
 class IndexSettings:
     rise_min_a: float = 1.0         # rise range (A per subunit)
     rise_max_a: float = 30.0        # ...
-    cn_max: int = 6                 # point groups C1 .. this about the axis (point_group "search")
-    point_group: str = "search"     # "search": every Cn up to cn_max, the best of each listed (per_group); or one
-                                    # fixed group (C1, C2, ...): only its lattices are generated
+    point_group: str = "C1"         # the point group about the axis, stated by the user (C1, C2, ...; a Dn indexes
+                                    # as its Cn): only its lattices are generated - the group is never searched
     radius_a: float = 0.0           # the filament's outer radius (A); 0: from the class average (else the Pick's width)
     z_min: float = 3.5              # observed lines: at least this many robust sd above the running median
     n_lines: int = 14               # the strongest this many lines are used
     max_order: int = 30             # Bessel orders considered
     n_candidates: int = 12          # candidates kept (before families)
-    res_a: float = 0.0              # the resolution the coarse operators are for (A); 0: the spectra's Nyquist
+    distinct_lines: bool = False    # predicted lines counted by position (score_lattices distinct;
+                                    # opt-in)
+    max_seed_points: int = 0        # > 0: an index whose seed grid (seed_points) is larger is refused - the dashboard's
+                                    # route sets it (a request's rise range and point groups set the work), a job not
 
 
 # --------------------------------------------------------------------------------------------- Bessel orders
@@ -231,14 +234,19 @@ def _wrap(t):
 
 
 def score_lattices(lines: list[dict], dk: float, rise, twist, cn: int = 1, max_order: int = 30,
-                   soft: bool = False) -> dict:
+                   soft: bool = False, distinct: bool = False) -> dict:
     """Step 2's score of (rise, |twist|) arrays with Ccn: dict(score, explained (weight share of the observed lines
     matched), matched (L, n) bool, orders (L, n): each line's lowest order of the lattice (-1: none within the
     tolerance), predicted (lines of the lattice up to the highest observed one), missing (predicted, not observed)).
 
     A line is explained when the lattice puts a line there whose LOWEST order (the one that peaks nearest the meridian,
     so the one its first maximum R1 shows) lies in the line's range [n_min, n_max] (order_range); a lattice that puts
-    a lower order there predicts the line's first maximum nearer the meridian than it is."""
+    a lower order there predicts the line's first maximum nearer the meridian than it is.
+
+    distinct (opt-in, IndexSettings.distinct_lines): predicted lines are counted by position - several orders of the
+    lattice landing within the tolerance of one another are one line. Without it each (order, m) is a line of its own,
+    so a lattice whose orders coincide (a small twist: n twist / 360 rise within the tolerance for several n) is
+    charged for the same unseen line several times."""
     r = np.asarray(rise, np.float64).reshape(-1)
     t = np.abs(np.asarray(twist, np.float64).reshape(-1))
     a = t / (360.0 * r)
@@ -288,10 +296,57 @@ def score_lattices(lines: list[dict], dk: float, rise, twist, cn: int = 1, max_o
                 ok = (mm >= m_lo) & (mm <= m_hi)
                 seen = (np.abs(Zp[None, :] - Zo[:, None]) <= tol).any(0)
                 miss_low += ok & ~seen
-    miss = np.clip(npred - (orders >= 0).sum(0), 0, None)
+    if distinct:                   # (the unseen lines counted directly: two observed lines in one run left another
+        npred, miss_low, miss = _distinct_lines(a, b, cn, n_vis, zmax, dk, tol, Zo)      # run unseen counted as seen)
+    else:
+        miss = np.clip(npred - (orders >= 0).sum(0), 0, None)
     score = (w[:, None] * h).sum(0) - LOW_PENALTY * wm * miss_low - LINE_PENALTY * wm * miss
     return dict(score=score, explained=explained, matched=inr, orders=orders, predicted=npred, missing=miss,
                 missing_low=miss_low)
+
+
+def _distinct_lines(a, b, cn: int, n_vis: int, zmax: float, dk: float, tol: float, Zo, chunk: int = 2000):
+    """(predicted, missing low-order, missing) line counts per candidate (a = twist / 360 rise, b = 1 / rise) with the
+    lines counted by position: the lattice's lines Z = +-n a + m b in (1.5 dk, zmax], n = 0 .. n_vis in steps of cn,
+    merged when within tol of the one before (sorted); missing: the lines no observed line Zo is within tol of, of the
+    ones holding an order <= LOW_ORDER (missing low-order) and of all."""
+    C = len(a)
+    npred, miss_low, miss = np.zeros(C), np.zeros(C), np.zeros(C)
+    for i in range(0, C, chunk):
+        aa, bb = a[i:i + chunk], b[i:i + chunk]
+        Z, low = [], []
+        for n in range(0, n_vis + 1, cn):
+            for sgn in ((1,) if n == 0 else (1, -1)):
+                m_lo = np.ceil((1.5 * dk - sgn * n * aa) / bb)
+                m_hi = np.floor((zmax - sgn * n * aa) / bb)
+                if not len(m_lo) or m_hi.max() < m_lo.min():
+                    continue
+                for mm in range(int(m_lo.min()), int(m_hi.max()) + 1):
+                    ok = (mm >= m_lo) & (mm <= m_hi)
+                    if ok.any():
+                        Z.append(np.where(ok, sgn * n * aa + mm * bb, np.inf))
+                        low.append(np.full(len(aa), n <= LOW_ORDER))
+        if not Z:
+            continue
+        Z, low = np.stack(Z), np.stack(low)                       # (P, c): positions (inf: not predicted), low order
+        o = np.argsort(Z, axis=0, kind="stable")
+        Zs = np.take_along_axis(Z, o, 0)
+        ls = np.take_along_axis(low, o, 0)
+        fin = np.isfinite(Zs)
+        first = fin.copy()                                          # the first of every run of lines within tol
+        first[1:] &= (Zs[1:] - np.where(fin[:-1], Zs[:-1], -np.inf)) > tol
+        npred[i:i + chunk] = first.sum(0)
+        run = np.cumsum(first, 0) - 1                               # the run each position belongs to
+        nrun = int(first.sum(0).max()) if first.size else 0
+        seen = (np.abs(Zs[None] - np.asarray(Zo)[:, None, None]) <= tol).any(0) & fin
+        cols = np.broadcast_to(np.arange(Zs.shape[1]), Zs.shape)
+        has_low = np.zeros((max(nrun, 1), Zs.shape[1]), bool)
+        any_seen = np.zeros_like(has_low)
+        np.logical_or.at(has_low, (run[fin & ls], cols[fin & ls]), True)
+        np.logical_or.at(any_seen, (run[seen], cols[seen]), True)
+        miss_low[i:i + chunk] = (has_low & ~any_seen).sum(0)
+        miss[i:i + chunk] = first.sum(0) - any_seen.sum(0)
+    return npred, miss_low, miss
 
 
 def _seeds(lines, dk, rise_range, cn, max_order):
@@ -334,7 +389,25 @@ def _seeds(lines, dk, rise_range, cn, max_order):
     return R[u], T[u]
 
 
-def _refine(lines, dk, r, t, cn, max_order, rise_range):
+def seed_points(lines, dk, rise_range, cn, max_order) -> int:
+    """How many (rise, twist) values _seeds computes for these lines: rises x orders x both signs x the m range. The
+    work and the memory of an index grow with it (the rise range squared, the point groups)."""
+    lo, hi = rise_range
+    zmax = max(l["Z"] for l in lines) + 2 * dk
+    step = 0.5 * TOL_PX * dk / zmax
+    # (the meridional rises m / Z inside the window only, as _seeds takes them: all m up to hi Z refused narrow windows
+    # of long rises)
+    n_rise = int((math.log(hi) - math.log(lo)) / step) + 1 + sum(
+        max(0, int(math.floor(hi * l["Z"])) - int(math.ceil(lo * l["Z"])) + 1) for l in lines if l["meridional"])
+    n_m = 2 * int(math.ceil(hi * zmax)) + 3
+    n_ord = 0
+    for l in [l for l in lines if not l["meridional"]][:3]:
+        n0 = max(cn, int(math.ceil(max(1, l.get("n_min", 1)) / cn)) * cn)
+        n_ord += len(range(n0, min(l["n_max"], max_order) + 1, cn))
+    return 2 * n_rise * n_m * n_ord
+
+
+def _refine(lines, dk, r, t, cn, max_order, rise_range, distinct: bool = False):
     """Local grids around (r, t), finer and finer, on the soft score."""
     zmax = max(l["Z"] for l in lines) + 2 * dk
     tol = TOL_PX * dk
@@ -349,7 +422,7 @@ def _refine(lines, dk, r, t, cn, max_order, rise_range):
         if not keep.any():
             break
         rr, tt = rr[keep], tt[keep]
-        s = score_lattices(lines, dk, rr, tt, cn, max_order, soft=True)["score"]
+        s = score_lattices(lines, dk, rr, tt, cn, max_order, soft=True, distinct=distinct)["score"]
         i = int(np.argmax(s))
         r, t = float(rr[i]), float(tt[i])
         dr, dt = dr / 3, dt / 3
@@ -368,11 +441,11 @@ def coarse_operators(rise_a: float, twist_deg: float, res_a: float, max_rise_a: 
     k_hi = max(k_res, int(max_rise_a // rise_a))
     if k_hi > k_res:
         kk = np.arange(k_res + 1, k_hi + 1)
-        tw = np.abs(_wrap(kk * twist_deg))
+        tw = np.abs(_wrapn(kk * twist_deg, cn))       # (a turn under Ccn is 360 / cn: C2 10 A / 90 deg is whole at k 2)
         for j in np.argsort(tw, kind="stable")[:n_turn]:
             ks.append(int(kk[j]))
     for k in ks:
-        rk, tk = k * rise_a, float(_wrap(k * twist_deg))
+        rk, tk = k * rise_a, float(_wrapn(k * twist_deg, 1))     # (in (-180, 180]: -180 is refused as a choice)
         fine = [dict(rise_a=round(rk / k, 4), twist_deg=round(float(_wrapn((tk + 360.0 * m / cn) / k, cn)), 4))
                 for m in range(k)]                    # (twist modulo 360 / cn: in (-180 / cn, 180 / cn])
         out.append(dict(k=k, rise_a=round(rk, 4), twist_deg=round(tk, 4), why="coarser than the resolution"
@@ -402,15 +475,22 @@ def _multiple(c: dict, g: dict) -> int:
 
 
 def point_groups(s: IndexSettings) -> list[int]:
-    """The Cn orders indexed: every one up to cn_max (point_group "search"), or the one fixed group (C1, C6 ...;
-    a Dn indexes as its Cn: the layer lines of a 2-fold across the axis are those of the Cn)."""
-    pg = str(getattr(s, "point_group", "search") or "search").strip().upper()
-    if pg in ("", "SEARCH", "AUTO"):
-        return list(range(1, max(1, int(s.cn_max)) + 1))
-    m = re.fullmatch(r"([CD])(\d+)", pg)
-    if not m or int(m.group(2)) < 1:
-        raise ValueError(f"point group {s.point_group!r}: search, or C1, C2, ... (Dn indexes as Cn)")
-    return [int(m.group(2))]
+    """The Cn order indexed: the stated group's (C1, C6 ...; a Dn indexes as its Cn: the layer lines of a 2-fold
+    across the axis are those of the Cn). A list of one - the group is the user's, never searched."""
+    return [int(stated_point_group(getattr(s, "point_group", "C1"))[1:])]
+
+
+def check_work(groups: list, dk: float, s: IndexSettings) -> int:
+    """The seed lattices of one index, summed over its sets of lines (all segments and each class of a consensus) and
+    its point groups; past s.max_seed_points (> 0) the index is refused before anything is computed. The limit was
+    checked per set of lines: a consensus of five sets, each under it, did five times the stated work."""
+    rr = (max(s.rise_min_a, 1e-3), s.rise_max_a)
+    need = sum(seed_points(u, dk, rr, cn, s.max_order) for u in groups for cn in point_groups(s))
+    cap = int(getattr(s, "max_seed_points", 0) or 0)
+    if 0 < cap < need:
+        raise ValueError(f"this index would try {need:.2g} lattices (the limit here is {cap:.2g}): narrow the rise "
+                         "range or fix the point group, or run a Helical symmetry job with these settings")
+    return need
 
 
 def _generate(use: list[dict], dk: float, s: IndexSettings) -> list[dict]:
@@ -423,9 +503,10 @@ def _generate(use: list[dict], dk: float, s: IndexSettings) -> list[dict]:
             continue
         sc = np.full(len(R), -np.inf)
         for i in range(0, len(R), 20000):
-            sc[i:i + 20000] = score_lattices(use, dk, R[i:i + 20000], T[i:i + 20000], cn, s.max_order)["score"]
+            sc[i:i + 20000] = score_lattices(use, dk, R[i:i + 20000], T[i:i + 20000], cn, s.max_order,
+                                             distinct=s.distinct_lines)["score"]
         for i in np.argsort(-sc)[:40]:
-            r, t = _refine(use, dk, float(R[i]), float(T[i]), cn, s.max_order, rr)
+            r, t = _refine(use, dk, float(R[i]), float(T[i]), cn, s.max_order, rr, s.distinct_lines)
             cands.append(dict(rise_a=r, twist_deg=t, cn=cn))
     return cands
 
@@ -439,10 +520,26 @@ def _dedupe(cands: list[dict]) -> list[dict]:
     return out
 
 
+def _same_indexing(out: list[dict]) -> list[dict]:
+    """Candidates (best first) without the copies of one lattice: the same point group and the same Bessel order on
+    every line of every set of lines (`_orders`: all segments' and each class's - two lattices that read the summed
+    spectrum alike and a class's lines differently are two), rise within 1 % and twist within 1 deg of a better one. _refine ends on a grid as wide as the lines'
+    own tolerance, so two seeds of one lattice end a few tenths of a degree apart (past _dedupe's 0.15 deg): they were
+    listed as two families - a tie warning between a lattice and itself, and copies in place of real alternatives
+    among the candidates a map search takes."""
+    kept = []
+    for c in out:
+        if not any(o["cn"] == c["cn"] and o.get("_orders", o["orders"]) == c.get("_orders", c["orders"])
+                   and abs(o["rise_a"] - c["rise_a"]) <= 0.01 * c["rise_a"]
+                   and abs(o["twist_deg"] - c["twist_deg"]) <= 1.0 for o in kept):
+            kept.append(c)
+    return kept
+
+
 def _evaluate(c: dict, use: list[dict], dk: float, s: IndexSettings, r_edge: float) -> dict:
     """One candidate on one set of lines: score, explained share, orders, missing lines, the radius its high orders
     imply and rank_score (the score less the radius term)."""
-    q = score_lattices(use, dk, [c["rise_a"]], [c["twist_deg"]], c["cn"], s.max_order)
+    q = score_lattices(use, dk, [c["rise_a"]], [c["twist_deg"]], c["cn"], s.max_order, distinct=s.distinct_lines)
     orders = [int(o) for o in q["orders"][:, 0]]
     xn = bessel_first_max(s.max_order)
     wts = np.minimum(np.array([l["z"] for l in use]), W_MAX)
@@ -479,21 +576,28 @@ def index_lines(lines: list[dict], dk: float, s: IndexSettings | None = None, re
     s = s or IndexSettings()
     groups = [(lines[:max(1, int(s.n_lines))], float(radius_a or 0.0))]
     groups += [(ln[:max(1, int(s.n_lines))], float(rd or 0.0)) for ln, rd in (others or [])]
-    groups = [(u, r) for u, r in groups if len(u) >= 2]
-    if not groups:
-        return dict(candidates=[], families=[], lines=lines, warnings=["fewer than two layer lines: nothing to index "
-                                                                       "(more segments, or a finer grid)"])
+    first = len(groups[0][0]) >= 2              # the first group (all segments) can be indexed itself
+    used = [i for i, (u, _) in enumerate(groups) if len(u) >= 2]     # (0 = `lines`, k = others[k - 1])
+    groups = [groups[i] for i in used]
+    if not groups:                              # (used / lines_of: what index_spectra reports - no set of lines here)
+        return dict(candidates=[], families=[], lines=lines, used=[], lines_of=0,
+                    warnings=["fewer than two layer lines: nothing to index (more segments, or a finer grid)"])
+    check_work([u for u, _ in groups], dk, s)
     cands = _dedupe([c for u, _ in groups for c in _generate(u, dk, s)])
     if not cands:
-        return dict(candidates=[], families=[], lines=lines, warnings=["no lattice explains the lines in the window"])
+        return dict(candidates=[], families=[], lines=lines if first else groups[0][0], used=used, lines_of=used[0],
+                    warnings=["no lattice explains the lines in the window"])
     use, r_edge = groups[0]
     out = []
     for c in cands:
         ev = [_evaluate(c, u, dk, s, r) for u, r in groups]
         c.update(ev[0])
+        c["_orders"] = [e["orders"] for e in ev]        # (on every set of lines: _same_indexing)
         # the consensus: the classes' (not all segments', when there are classes) rank_score per line weight, each at
         # least 0 (a class whose lines no lattice explains does not decide)
-        cons = ev[1:] if len(ev) > 1 else ev
+        # (the first group left out for too few lines: every group here is a class - the largest took its place and
+        # was dropped from its own consensus)
+        cons = ev[1:] if len(ev) > 1 and first else ev
         c["consensus"] = float(np.mean([max(0.0, e["rank_score"] / max(e["weight"], 1e-9)) for e in cons]))
         if len(groups) > 1:
             c["groups_explained"] = [round(e["explained"], 3) for e in ev]
@@ -501,6 +605,7 @@ def index_lines(lines: list[dict], dk: float, s: IndexSettings | None = None, re
     wm = float(np.median(np.minimum(np.array([l["z"] for l in use]), W_MAX)))
     key = (lambda c: -c["consensus"]) if len(groups) > 1 else (lambda c: -c["rank_score"])
     out.sort(key=key)
+    out = _same_indexing(out)
     best_cn = {}                                # each point group's best, kept past the cut (per_group)
     for c in out:
         best_cn.setdefault(c["cn"], c)
@@ -516,6 +621,7 @@ def index_lines(lines: list[dict], dk: float, s: IndexSettings | None = None, re
                  rank_score=round(c["rank_score"], 3), consensus=round(c["consensus"], 4),
                  explained=round(c["explained"], 3))
         c.pop("weight", None)
+        c.pop("_orders", None)
     tie = (lambda a, b: a["consensus"] >= b["consensus"] - 0.03) if len(groups) > 1 else \
         (lambda a, b: a["rank_score"] >= b["rank_score"] - 0.5 * wm)
     fams = []
@@ -571,8 +677,10 @@ def index_lines(lines: list[dict], dk: float, s: IndexSettings | None = None, re
     if fams and fams[0]["generator"]["explained"] < 0.7:
         warnings.append(f"the best lattice explains {100 * fams[0]['generator']['explained']:.0f} % of the lines' "
                         "weight: lines may be missing, or the rise lies outside the window")
-    return dict(candidates=out, families=fams, lines=lines, warnings=warnings, radius_a=r_edge or None,
-                groups=len(groups), per_group=per_group, point_groups=[f"C{n}" for n in point_groups(s)])
+    # lines / radius_a: the first set of lines that could be indexed (lines_of: 0 = `lines`, k = others[k - 1]) -
+    # all segments', or with too few lines there the first class's, with that class's radius; used: every set scored
+    return dict(candidates=out, families=fams, lines=lines if first else use, warnings=warnings, radius_a=r_edge or None,
+                groups=len(groups), used=used, lines_of=used[0], per_group=per_group, point_groups=[f"C{n}" for n in point_groups(s)])
 
 
 def candidate_list(res: dict, n: int = 8) -> list[dict]:
@@ -611,6 +719,8 @@ def index_spectra(d: dict, group: int | None = None, s: IndexSettings | None = N
         #                                 the near-meridian peaks across R - MAVS, all: the 18 A line read |n| 3-8)
     else:
         gs = [int(group)]
+    if any(not 0 <= g < len(d["sum_ps"]) for g in gs):
+        raise ValueError(f"group {group}: the spectra hold groups 0 (all segments) .. {len(d['sum_ps']) - 1}")
     rads, lines = [], []
     for g in gs:
         rad = float(s.radius_a) or (0.5 * float(width_a) if width_a else filament_radius(d["avg"][g], apix))
@@ -622,8 +732,12 @@ def index_spectra(d: dict, group: int | None = None, s: IndexSettings | None = N
             ln = observed_lines(d["sum_ps"][g], dk, rad, s.z_min, s.max_order, dense=True)
         lines.append(ln)
     res = index_lines(lines[0], dk, s, res_a or float(m["nyquist_a"]), rads[0], list(zip(lines[1:], rads[1:])))
-    res.update(radius_a=round(rads[0], 1), dk=dk, nyquist_a=float(m["nyquist_a"]), group=gs[0] if group is not None
-               else "consensus", groups_used=gs, n=int(counts[gs[0]]), res_a=round(res_a or float(m["nyquist_a"]), 2))
+    # what is returned describes the sets of lines that were indexed: with too few lines in all segments' spectrum the
+    # lines are a class's, and the radius, the group and the segment count were still all segments'
+    used, k = res.pop("used", [0]), int(res.pop("lines_of", 0))
+    res.update(radius_a=round(rads[k], 1), dk=dk, nyquist_a=float(m["nyquist_a"]), group=gs[0] if group is not None
+               else "consensus", groups_used=[gs[i] for i in used], lines_group=gs[k], n=int(counts[gs[k]]),
+               res_a=round(res_a or float(m["nyquist_a"]), 2))
     return res
 
 
@@ -641,6 +755,16 @@ def _clean(o):
     return o
 
 
+def _dump(res, path: str) -> None:
+    from .project import put_json
+    put_json(path, res)
+
+
+INDEX_VERSION = 2       # of the index's result, in index_job's cache name: raised when the same settings give another
+                        # result (2: copies of one lattice merged, a consensus's own lines / radius / groups), so a
+                        # result cached by earlier code is computed again and not shown as this code's
+
+
 def index_job(project, job, tag: str | None = None, group: int | None = None, s: IndexSettings | None = None,
               res_a: float = 0.0) -> dict:
     """index_spectra on a job's stored spectra (helspectra.variants: the job's own first), cached beside them
@@ -652,7 +776,7 @@ def index_job(project, job, tag: str | None = None, group: int | None = None, s:
     if not vs:
         raise ValueError(f"{j.name}: no helical spectra yet (compute them on the Layer lines card)")
     v = next((x for x in vs if x["tag"] == tag), vs[0]) if tag else vs[0]
-    key = json.dumps(dict(vars(s), res=res_a), sort_keys=True)
+    key = json.dumps(dict(vars(s), res=res_a, version=INDEX_VERSION), sort_keys=True)
     import hashlib
     h = hashlib.sha1(key.encode()).hexdigest()[:10]
     path = os.path.join(hs.cache_dir(j), f"index_{v['tag']}_g{'c' if group is None else int(group)}_{h}.json")
@@ -668,9 +792,8 @@ def index_job(project, job, tag: str | None = None, group: int | None = None, s:
     res = _clean(res)
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path + ".tmp", "w", encoding="utf-8") as fh:
-            json.dump(res, fh)
-        pathmap.replace(path + ".tmp", path)
+        from .project import _atomic        # (a temporary name of its own: two requests for one index wrote one
+        _atomic(path, lambda t: _dump(res, t))     # ".tmp" together and renamed each other's half-written file)
     except OSError:
         pass
     return res

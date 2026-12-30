@@ -10,13 +10,21 @@ micrographs with them (picking.template_candidates: every candidate keeps its sc
 picking again); corrections also train a regularized discriminant on template and rejected-example matches and
 local shape statistics, which changes the candidates' scores, not their places. Grouped validation must improve before
 the correction is enabled. The user retrains and
-finally runs the job, which picks every micrograph through the queue - the micrographs the
-user reviewed keep exactly their picks. The output is a Pick job's: a "picks" table and catalog rows (Extract reads it).
+finally runs the job. One job is both a manual and a learned picker (setting picks_from):
+    "both"    every micrograph is picked with the templates through the queue. On a micrograph the user picked, the
+              user's picks stay as they are and the learned picks are added to them: none within the minimum distance
+              (at least Extract's duplicate distance: own_radius) of a pick of the user's, none where the user removed a suggestion (repick_mine off: those micrographs
+              keep exactly the user's picks).
+    "manual"  the output is exactly the user's picks: no training, no templates, no micrograph read.
+The output is a Pick job's: a "picks" table and catalog rows (Extract reads it); its `source` column says where
+each pick came from (SOURCES: 0 learned, 1 clicked by the user, 2 a suggestion the user accepted), `manual` is 1 for
+the user's picks (1 and 2: later jobs keep them whatever the threshold).
 
     j = manualpick_job(project, mc, ManualPickSettings(diameter_a=130))     status "waiting" (for the user)
     set_picks(project, j, stem, picks=[[x_a, y_a, 0], ...])                 by hand (the dashboard does this)
+    queue_run(project, j, "manual") -> run_manualpick(project, j)            the hand picks alone, or
     train(project, j); suggest(project, j)                                    templates, then the next micrographs
-    scheduler.queue (status queued) -> run_manualpick(project, j)            every micrograph
+    queue_run(project, j, "both") -> run_manualpick(project, j)              every micrograph
 
 Interactive state (dashboard process): jobs/NNN/data/jNNN_manualpick.json - per micrograph (movie id) the user's
 picks [x_a, y_a, src] (src 0: clicked, 1: an accepted suggestion), the rejected suggestions [x_a, y_a], and its state
@@ -66,6 +74,26 @@ class ManualPickSettings:
     min_dist_frac: float = 0.5          # x diameter: the closest two picks may be (template picker and Pick all)
     curate: int = 0                     # a Curate or Starred job: only its micrographs are shown and picked (set by
                                         # choosing it as the micrographs input); 0: every micrograph
+    picks_from: str = "both"            # what the job's output holds. both: your picks and, on every micrograph, the
+                                        # picks of the picker trained on them. manual: exactly your picks - no
+                                        # training and no template picking (the picker page sets it: Use my picks
+                                        # only / Pick all micrographs)
+    repick_mine: bool = True            # picks_from both: the learned picker also picks the micrographs you picked
+                                        # and adds the particles you did not click. Your picks stay as they are, a
+                                        # learned pick closer than the minimum distance to one of yours (at least
+                                        # half the diameter: Extract's duplicate distance) is not added,
+                                        # and a suggestion you removed stays out. What is added is held to your own
+                                        # picks on that micrograph: nothing scoring under the 10th percentile of the
+                                        # scores the picker gives them, and at most twice your number of picks unless
+                                        # the candidates score at least as well as the lower quartile of yours. Off:
+                                        # every micrograph with a pick of yours keeps exactly
+                                        # your picks - for micrographs on which you picked every particle and want
+                                        # nothing added
+
+
+PICKS_FROM = ("both", "manual")
+SOURCES = ("learned", "manual", "accepted")     # the picks table's `source` column: 0 picked by the trained picker,
+                                                # 1 clicked by the user, 2 a suggestion of the picker the user accepted
 
 
 MAX_STD, MAX_MEAN = 2.0, 3.0            # contamination filters of picking.select (the Pick job's defaults); MAX_STD is
@@ -120,8 +148,8 @@ def manualpick_job(project: Project, micrographs, s: ManualPickSettings, label: 
     cj = project.job(s.curate) if s.curate else None
     j = project.new_job("ManualPick", dict(asdict(s), micrographs=mc.id), [mc] + ([cj] if cj is not None else []),
                         label or manualpick_label(s))
-    project.set_status(j, "waiting", dict(waiting="pick particles by hand, train the picker, check its suggestions, "
-                                                  "then Pick all"))
+    project.set_status(j, "waiting", dict(waiting="pick particles by hand, then use your picks only, or train the "
+                                                  "picker and pick all micrographs"))
     return j
 
 
@@ -170,6 +198,9 @@ def micrographs(project: Project, job: Job):
     if job.params.get("curate"):
         from . import curate as cur
         cj = project.job(job.params["curate"])
+        from .pipeline import gate_mismatch
+        if why := gate_mismatch(project, [job], cj):  # (a set of another MotionCtf job's micrographs)
+            raise ValueError(why)
         mi = mi[~mi["movie_id"].astype(int).isin(cur.rejected(project, cj, mi["movie_id"], strict=True))].reset_index(
             drop=True)
     return mi
@@ -189,14 +220,28 @@ def _editable(job: Job):
 
 
 def set_picks(project: Project, job, stem: str, picks=None, rejected=None, state: str | None = None,
-              zones=None) -> dict:
+              zones=None, order=None) -> dict:
     """Store one micrograph's picks ([x_a, y_a, src]), rejected suggestions ([x_a, y_a]), state and painted zones
-    ([x_a, y_a, r_a, +1 / -1])."""
+    ([x_a, y_a, r_a, +1 / -1]). order: (page id, running number) of a save from the page - one that arrives after a
+    newer save of the same page for this micrograph (an autosave overtaken by the beacon sent when the page went
+    away) is dropped, the newer one stays - also when another page (the page loaded again) saved in between: the
+    last number of each of the last SAVE_PAGES pages is kept."""
     job = project.job(job)
     _editable(job)
     mid = str(movie_of(project, job, stem))
     with lock(job):
         st = load_state(job)
+        if order is not None and order[0] and order[1] is not None:
+            seen = st.setdefault("saves", {}).setdefault(mid, {})       # page id -> its last number (the last pages)
+            if not isinstance(seen, dict):
+                seen = st["saves"][mid] = {}
+            pg_, no = str(order[0]), int(order[1])
+            if no < int(seen.get(pg_, -1)):
+                return st["mics"].get(mid) or dict(picks=[], rejected=[], state="")
+            seen.pop(pg_, None)
+            seen[pg_] = no                                               # (the newest page last)
+            while len(seen) > SAVE_PAGES:
+                seen.pop(next(iter(seen)))
         m = st["mics"].setdefault(mid, dict(picks=[], rejected=[], state=""))
         if picks is not None:
             m["picks"] = [[round(float(p[0]), 1), round(float(p[1]), 1), int(p[2]) if len(p) > 2 else 0] for p in picks]
@@ -216,6 +261,7 @@ def set_picks(project: Project, job, stem: str, picks=None, rejected=None, state
     return m
 
 
+SAVE_PAGES = 8          # set_picks order: pages whose last save number is remembered per micrograph
 _KEEP = object()
 
 
@@ -1271,45 +1317,171 @@ def templates_figure(path: str, tm: np.ndarray, counts, apix: float, title: str 
     plt.close(fig)
 
 
+def _user_picks(m: dict) -> tuple[np.ndarray, np.ndarray]:
+    """A micrograph's picks of the user: xy (n, 2) in A and their source (SOURCES: 1 clicked, 2 accepted)."""
+    pk_ = m.get("picks") or []
+    xy = np.asarray([p[:2] for p in pk_], np.float64).reshape(-1, 2)
+    src = np.asarray([2 if len(p) > 2 and int(p[2]) != 0 else 1 for p in pk_], np.float32)
+    return xy, src
+
+
+def own_radius(s: ManualPickSettings) -> float:
+    """The distance (A) from a pick of the user's within which no learned candidate stays: the picker's minimum
+    distance, and never less than the distance at which Extract and the 3D jobs call two picks of this job one
+    particle (jobs.pick_duplicate_distance) - a candidate left between the two would be a duplicate of the user's
+    pick there, and one of the two would go."""
+    from .jobs import pick_duplicate_distance
+    return max(s.min_dist_frac * s.diameter_a, pick_duplicate_distance("ManualPick", dict(diameter_a=s.diameter_a)))
+
+
+
+
+
+def merge_picks(cols: dict, keep: np.ndarray, m: dict, s: ManualPickSettings, th: float) -> tuple[dict, np.ndarray]:
+    """The learned candidates of one micrograph (cols, keep) with the user's picks there (m: the state's picks and
+    rejected). A candidate within MATCH x diameter of a removed suggestion, or within own_radius of a pick of the
+    user's (the user's pick is that particle: never twice, here or after Extract's duplicate rule), leaves the
+    table - so no later threshold brings it back. The user's picks are added at their own positions, kept, with the
+    score of the candidate they match (th without one)."""
+    cand = np.asarray(cols["xy_a"], np.float64).reshape(-1, 2)
+    stay = np.ones(len(cand), bool)
+    xy, src = _user_picks(m)
+    # distances between positions AS STORED (float32, project.stored_picks) and with the radius included, as Extract
+    # measures them: a candidate a hair outside the radius in float64 can be on it in the table
+    f32 = lambda a: np.asarray(a, np.float32).astype(np.float64).reshape(-1, 2)      # noqa: E731
+    n1 = len(xy)
+    score, lstd, lmean, tmpl = np.full(n1, th, np.float64), np.ones(n1), np.zeros(n1), np.full(n1, -1.0)
+    if len(cand):
+        from scipy.spatial import cKDTree
+        tree = cKDTree(cand)
+        near_mine = cKDTree(f32(cand)).query_ball_point(f32(xy), own_radius(s) * (1 + 1e-12)) if len(xy) else []
+        for q in m.get("rejected") or []:
+            stay[tree.query_ball_point(q[:2], MATCH * s.diameter_a)] = False
+        if n1:
+            for near in near_mine:
+                stay[near] = False
+            d, j = tree.query(xy, k=1, distance_upper_bound=MATCH * s.diameter_a)
+            hit = np.isfinite(d)
+            jj = np.where(hit, j, 0)
+            score = np.where(hit, np.asarray(cols["score"])[jj], th)
+            lstd = np.where(hit, np.asarray(cols["local_std"])[jj], 1.0)
+            lmean = np.where(hit, np.asarray(cols["local_mean"])[jj], 0.0)
+            tmpl = np.where(hit, np.asarray(cols["template"])[jj], -1)
+    add = dict(xy_a=xy, score=score, local_std=lstd, local_mean=lmean, inside=np.ones(n1), template=tmpl,
+               manual=np.ones(n1), source=src)
+    out = {k: np.concatenate([np.asarray(cols[k], np.float64).reshape((-1, 2) if k == "xy_a" else (-1,))[stay], add[k]])
+           for k in add}
+    return out, np.concatenate([np.asarray(keep, bool)[stay], np.ones(n1, bool)])
+
+
+ADD_LOW, ADD_SURE, ADD_MIN, ADD_CAP = 0.10, 0.25, 5, 2.0     # see own_limits / cap_additions
+
+
+def own_scores(cols: dict, m: dict, s: ManualPickSettings) -> tuple[np.ndarray, np.ndarray]:
+    """The trained model's scores of the user's own picks on one micrograph: for each pick the score of the candidate
+    within MATCH x diameter of it (NaN: the model has no candidate there), and whether the pick was clicked (not an
+    accepted suggestion - those passed the model's threshold already and say less about it)."""
+    xy, src = _user_picks(m)
+    out = np.full(len(xy), np.nan)
+    cand = np.asarray(cols["xy_a"], np.float64).reshape(-1, 2)
+    if len(xy) and len(cand):
+        from scipy.spatial import cKDTree
+        d, j = cKDTree(cand).query(xy, k=1, distance_upper_bound=MATCH * s.diameter_a)
+        hit = np.isfinite(d)
+        out[hit] = np.asarray(cols["score"], np.float64)[j[hit]]
+    return out, src == 1
+
+
+def own_limits(scores: np.ndarray, clicked: np.ndarray, fallback, th: float) -> tuple[float, float, str]:
+    """What the learned picker may add on a micrograph the user picked, from the user's picks there - the best
+    calibration of the model on that micrograph. (lowest score added, score from which a candidate is added whatever
+    their number, what the limits came from). lowest: the ADD_LOW quantile (10th percentile) of the scores the model
+    gives the user's picks, never under the job's threshold th. sure: their ADD_SURE quantile (lower quartile).
+    The scores are the clicked picks' when the model scores at least ADD_MIN of them, else all the user's picks',
+    else the training's (fallback: the scores of every pick of the job), else none: th alone, sure never reached."""
+    scores = np.asarray(scores, np.float64)
+    for v, what in ((scores[np.isfinite(scores) & clicked], "clicked"), (scores[np.isfinite(scores)], "picks"),
+                    (np.asarray(fallback if fallback is not None else [], np.float64), "training")):
+        v = v[np.isfinite(v)]
+        if len(v) >= ADD_MIN:
+            return max(float(th), float(np.quantile(v, ADD_LOW))), float(np.quantile(v, ADD_SURE)), what
+    return float(th), float("inf"), "none"
+
+
+def cap_additions(score: np.ndarray, add: np.ndarray, n_user: int, sure: float) -> np.ndarray:
+    """The learned picks added on a micrograph the user picked (add: bool per row), capped to stay plausible beside
+    the user's own count: at most ADD_CAP x the user's picks there - more only as far as the scores support it, that
+    is every candidate scoring at least `sure` (own_limits: the lower quartile of the user's own picks' scores). The
+    best-scoring ones are kept. Returns the rows still added."""
+    idx = np.flatnonzero(add)
+    score = np.asarray(score, np.float64)
+    n = max(int(ADD_CAP * n_user), int((score[idx] >= sure).sum()))
+    out = np.zeros(len(add), bool)
+    out[idx[np.argsort(-score[idx], kind="stable")[:n]]] = True
+    return out
+
+
 @logged
 def run_manualpick(project: Project, job, log=print) -> dict:
-    """Pick every micrograph: the reviewed ones keep the user's picks as they are, the others are picked with the
-    trained templates at the chosen threshold (no templates: the reviewed micrographs only). Output as a Pick job's
-    (picks table, catalog rows), made anew at every run."""
+    """The job's output, made anew at every run, as a Pick job's (picks table, catalog rows).
+    picks_from manual: exactly the user's picks, nothing trained or matched, no micrograph read.
+    picks_from both: every micrograph is picked with the trained templates at the chosen threshold; where the user
+    picked, the user's picks stay as they are and the learned picks are added (merge_picks) - or, repick_mine off,
+    every micrograph with a pick of the user's (and every reviewed one) keeps exactly the user's picks. On a
+    micrograph with picks of the user's, reviewed or not, the additions are held to the user's own picks there
+    (own_limits: no candidate scoring under the 10th percentile of the scores the model gives those picks;
+    cap_additions: at most 2 x the user's count, beyond it only candidates scoring at least their lower quartile -
+    the count limit on a reviewed micrograph or one with ADD_MIN picks of the user's: fewer picks on a micrograph
+    not reviewed, one added beside unchecked suggestions, do not count what it holds); data/jNNN_added.json records
+    the limits per micrograph."""
     from concurrent.futures import ThreadPoolExecutor
     from .pipeline import optics_of
     job = project.job(job)
     s = sized(job)
+    if s.picks_from not in PICKS_FROM:
+        raise ValueError(f"picks_from {s.picks_from!r}: one of {', '.join(PICKS_FROM)}")
+    only = s.picks_from == "manual"
     mc = project.job(job.params["micrographs"])
-    optics = optics_of(project, mc)
     st = load_state(job)
-    tm, ta = templates_of(job)
-    boxer = boxer_of(job, tm, ta, st) if tm is not None else None
+    tm, ta = (None, None) if only else templates_of(job)
+    mine = {int(k): v for k, v in st["mics"].items() if v.get("picks") or v.get("rejected")
+            or v.get("state") == "reviewed"}
+    rev = {k for k, v in mine.items() if v.get("state") == "reviewed"}
+    exact = {k for k, v in mine.items() if k in rev or v.get("picks")}       # repick_mine off: nothing is added there
+    if only and not any(v.get("picks") for v in mine.values()):
+        raise ValueError("no picks yet: pick particles on some micrographs first")
+    if not only and tm is None:
+        raise ValueError("no templates yet: Train first, or finish with your picks only")
+    optics = None if only else optics_of(project, mc)
+    boxer = None if only else boxer_of(job, tm, ta, st)
     th = st.get("threshold")
     off = st.get("off") or []
     prange = (st.get("power_lo"), st.get("power_hi", MAX_STD))
     zdark, zmean = st.get("zone_dark", ZONE_DARK), st.get("zone_mean", ZONE_MEAN)
-    rev = {int(k): v for k, v in st["mics"].items() if v.get("state") == "reviewed"}
-    # micrographs not reviewed with some picks or removals of the user's (suggestions not checked, or a Pick all
-    # since): those, plus the template picks around them
-    part = {int(k): v for k, v in st["mics"].items() if v.get("state") != "reviewed" and (v.get("picks") or
-                                                                                         v.get("rejected"))}
-    if tm is None and not rev:
-        raise ValueError("no picks and no templates: pick particles on some micrographs (and Train) first")
-    if tm is not None and th is None:
+    if not only and th is None:
         th = pk.auto_threshold(np.asarray((st.get("train") or {}).get("pos") or [0.0]))
     shutil.rmtree(os.path.join(job.path, "picks"), ignore_errors=True)       # a new output each run
+    if job.find("added.json"):                                               # (the last run's limits)
+        pathmap.remove(job.find("added.json"))
     project.forget(job)
     mi = micrographs(project, job)
-    dev = _device()
-    log(f"{len(mi)} micrographs: {len(rev)} reviewed (kept as picked), "
-        + (f"the others with {len(tm) - len(off)} of {len(tm)} templates, score >= {th:.3f}, power "
-           f"{prange[0]} - {prange[1]}, zones at contamination > {zdark} / dense > {zmean} / carbon {'on' if st.get('zone_carbon', True) else 'off'} / junk {'on' if st.get('zone_junk', True) else 'off'}"
-           + (f", scores calibrated to defocus ({st['calib']['n']} micrographs)" if st.get("calib") and st.get("calibrate", True) else "")
-           if tm is not None else "the others left empty"))
-    t0, n_manual, n_auto = time.time(), 0, 0
+    if only:
+        log(f"{len(mi)} micrographs: your picks only, nothing trained or matched")
+    else:
+        log(f"{len(mi)} micrographs with {len(tm) - len(off)} of {len(tm)} templates, score >= {th:.3f}, power "
+            f"{prange[0]} - {prange[1]}, zones at contamination > {zdark} / dense > {zmean} / carbon "
+            f"{'on' if st.get('zone_carbon', True) else 'off'} / junk {'on' if st.get('zone_junk', True) else 'off'}"
+            + (f", scores calibrated to defocus ({st['calib']['n']} micrographs)"
+               if st.get("calib") and st.get("calibrate", True) else "")
+            + (f"; on the {len(mine)} micrographs with picks of yours they stay and the learned picks are added"
+               if s.repick_mine else f"; the {len(exact)} micrographs you picked or reviewed keep exactly your picks"))
+    t0, n_manual, n_auto, n_added, n_with = time.time(), 0, 0, 0, 0
+    calibrated = ADD_LOW is not None                              # (None: the plain threshold there too - evaluations)
+    pos_all = None if only else (st.get("train") or {}).get("pos")       # every pick's score at the last training
+    own_all, limits = [], {}
     rows = list(mi.itertuples())
-    need = rows if tm is not None else []                         # without templates no micrograph is read
+    need = [] if only else rows                                   # your picks only: no micrograph is read
+    dev = None if only else _device()
 
     def read(r):
         return load_mic(project, mc, r, "cpu")
@@ -1318,90 +1490,90 @@ def run_manualpick(project: Project, job, log=print) -> dict:
         k = 0
         for i, r in enumerate(rows):
             mid = int(r.movie_id)
-            m = rev.get(mid) or (part.get(mid) if tm is None else None)
-            if tm is not None:
+            m = mine.get(mid)
+            if only:                                                  # the user's picks, as they are
+                xy, src = _user_picks(m or {})
+                n1 = len(xy)
+                cols = dict(xy_a=xy, score=np.ones(n1), local_std=np.ones(n1), local_mean=np.zeros(n1),
+                            inside=np.ones(n1), template=np.full(n1, -1.0), manual=np.ones(n1), source=src)
+                project.add_picks(job, mid, cols, np.ones(n1, bool), np.nan)
+                n_manual += n1
+                n_with += bool(n1)
+            else:
                 img, apix, ctf = fut.result()
                 k += 1
                 fut = ex.submit(read, need[k]) if k < len(need) else None
                 gi = img.to(dev)
                 c, ok, inside = _candidates(gi, apix, ctf, optics, s, tm, ta, off=off, boxer=boxer)
                 zm = zone_maps(gi, apix, s, junk=st.get("zone_junk", True))
-                f = score_scale(st, _defocus(ctf))
-                c.score = c.score * f                                 # calibrated (1: off / none)
+                c.score = c.score * score_scale(st, _defocus(ctf))    # calibrated (1: off / none)
                 del img, gi
-            elif m is None:                                           # nothing to pick it with
-                cols = dict(xy_a=np.zeros((0, 2)), score=[], local_std=[], local_mean=[], inside=[], template=[],
-                            manual=[])
-                project.add_picks(job, mid, cols, np.zeros(0, bool), np.nan)
-                continue
-            if m is not None:                                         # the user's picks, as they are
-                xy = np.asarray([p[:2] for p in m["picks"]], np.float64).reshape(-1, 2)
-                if tm is not None and len(c.xy_a) and len(xy):
-                    from scipy.spatial import cKDTree
-                    d, j = cKDTree(c.xy_a).query(xy, k=1, distance_upper_bound=MATCH * s.diameter_a)
-                    hit = np.isfinite(d)
-                    jj = np.where(hit, j, 0)
-                    score = np.where(hit, c.score[jj], th)
-                    lstd = np.where(hit, c.local_std[jj], 1.0)
-                    lmean = np.where(hit, c.local_mean[jj], 0.0)
-                    tmpl = np.where(hit, c.template[jj], -1)
-                else:
-                    score, lstd, lmean, tmpl = (np.full(len(xy), v, np.float32) for v in (1.0, 1.0, 0.0, -1.0))
-                cols = dict(xy_a=xy, score=score, local_std=lstd, local_mean=lmean, inside=np.ones(len(xy)),
-                            template=tmpl, manual=np.ones(len(xy)))
-                keep = np.ones(len(xy), bool)
-                n_manual += len(xy)
-                thr = np.nan if tm is None else th
-            else:
-                painted = (st["mics"].get(str(mid)) or {}).get("zones")
+                painted = (m or {}).get("zones") or (st["mics"].get(str(mid)) or {}).get("zones")
                 kept = auto_keep(c, ok, th, off, prange)
                 floor = zone_floor(zm, c.xy_a[kept])
                 junk_guard(zm, c.xy_a[kept], c.score[kept])
                 zone = in_zones(c.xy_a, zm, zone_mask(zm, zdark, zmean, floor, st.get("zone_carbon", True),
                                                       st.get("zone_junk", True)), painted)
                 keep = auto_keep(c, ok, th, off, prange, zone)
-                manual = np.zeros(len(c.score))
+                n0 = len(c.score)
                 cols = dict(xy_a=c.xy_a, score=c.score, local_std=c.local_std, local_mean=c.local_mean,
-                            inside=inside, template=c.template, manual=manual)
-                pm = part.get(mid)
-                if pm is not None:                            # as the picker shows it: removed ones out, picks in
-                    if len(c.xy_a):
-                        from scipy.spatial import cKDTree
-                        tree = cKDTree(c.xy_a)
-                        for q in pm.get("rejected") or []:
-                            for jj in tree.query_ball_point(q[:2], MATCH * s.diameter_a):
-                                keep[jj] = False
-                        for q in pm.get("picks") or []:
-                            for jj in tree.query_ball_point(q[:2], s.min_dist_frac * s.diameter_a):
-                                keep[jj] = False
-                    xy = np.asarray([q[:2] for q in pm.get("picks") or []], np.float64).reshape(-1, 2)
-                    if len(xy):
-                        n1 = len(xy)
-                        cols = {k: np.concatenate([np.asarray(v), add]) for (k, v), add in zip(cols.items(), (
-                            xy, np.full(n1, th), np.ones(n1), np.zeros(n1), np.ones(n1), np.full(n1, -1), np.ones(n1)))}
-                        keep = np.concatenate([keep, np.ones(n1, bool)])
-                        n_manual += n1
-                n_auto += int(keep.sum()) - (len(pm.get("picks") or []) if pm is not None else 0)
-                thr = th
-            project.add_picks(job, mid, cols, keep, thr)
+                            inside=inside, template=c.template, manual=np.zeros(n0), source=np.zeros(n0))
+                # exactly the user's picks, no candidate beside them: repick_mine off, a micrograph with a pick of the
+                # user's or reviewed (accepted suggestions are picks of the user's too, reviewed or not); and one
+                # the user reviewed and left empty (no pick, nothing removed: nothing is to be picked there)
+                if m is not None and ((mid in exact and not s.repick_mine)
+                                      or (mid in rev and not (m.get("picks") or m.get("rejected")))):
+                    cols, keep = {k_: np.asarray(v)[:0] for k_, v in cols.items()}, keep[:0]
+                if m is not None:
+                    n1 = len(m.get("picks") or [])
+                    if (n1 or mid in rev) and len(keep) and calibrated:   # picks of the user's, reviewed or not (or
+                        sc, clicked = own_scores(cols, m, s)          # reviewed): what is added is held to their scores
+                        lo, sure, what = own_limits(sc, clicked, pos_all, th)
+                        own_all.extend(sc[np.isfinite(sc) & clicked].tolist())
+                        before = int(keep.sum())
+                        keep &= np.asarray(cols["score"]) >= lo
+                        cols, keep = merge_picks(cols, keep, m, s, th)
+                        learned = keep & (cols["source"] == 0)
+                        # the count limit where the user's count says what the micrograph holds: one reviewed,
+                        # or with ADD_MIN picks; one pick added beside unchecked suggestions does not (limiting
+                        # there took a quarter of a synthetic micrograph's particles; the score limit none)
+                        counted = mid in rev or n1 >= ADD_MIN
+                        capped = cap_additions(cols["score"], learned, n1, sure) if counted else learned
+                        keep &= ~(learned & ~capped)
+                        limits[r.stem] = dict(lowest=round(lo, 4), sure=None if not np.isfinite(sure) else round(sure, 4),
+                                              source=what, picks=n1, candidates=before, counted=counted,
+                                              added=int(capped.sum()))
+                    else:
+                        cols, keep = merge_picks(cols, keep, m, s, th)
+                    n_manual += n1
+                    n_added += int(keep.sum()) - n1
+                    n_with += 1
+                    n_auto += int(keep.sum()) - n1
+                else:
+                    n_auto += int(keep.sum())
+                project.add_picks(job, mid, cols, keep, th)
             if (i + 1) % 25 == 0 or i + 1 == len(rows):
                 el = time.time() - t0
                 log(f"{i + 1}/{len(rows)} micrographs, {el / (i + 1):.2f} s each")
                 project.write_summary(job, dict(project.summary_of(job), progress=dict(movies_done=i + 1,
                                                                                        movies_to_do=len(rows))))
     project.table(job, "picks").close()
-    with lock(job):                                                   # unchecked suggestions: Pick all picked those
-        st = load_state(job)
-        for v in st["mics"].values():
-            if v.get("state") == "suggested":
-                v["state"] = ""
-        st["mics"] = {k: v for k, v in st["mics"].items()                   # (painted zones are the user's too)
-                      if v.get("state") or v.get("picks") or v.get("rejected") or v.get("zones")}
-        save_state(job, st)
+    if not only:
+        with lock(job):                                               # unchecked suggestions: Pick all picked those
+            st = load_state(job)
+            for v in st["mics"].values():
+                if v.get("state") == "suggested":
+                    v["state"] = ""
+            st["mics"] = {k: v for k, v in st["mics"].items()               # (painted zones are the user's too)
+                          if v.get("state") or v.get("picks") or v.get("rejected") or v.get("zones")}
+            save_state(job, st)
     t = project.pick_table(job)
     summ = dict(micrographs=len(t), picks=int(t["n_kept"].sum()), candidates=int(t["n_candidates"].sum()),
                 picks_per_micrograph=round(float(t["n_kept"].mean()), 1) if len(t) else 0, reviewed=len(rev),
-                manual_picks=n_manual, template_picks=n_auto, templates=0 if tm is None else len(tm),
+                picks_from=s.picks_from, manual_picks=n_manual, template_picks=n_auto,
+                picked_by_hand=n_with, added_to_yours=n_added, templates=0 if tm is None else len(tm),
+                # the model's scores of the clicked picks on the reviewed micrographs, pooled: their 10th percentile
+                own_score_low=round(float(np.quantile(own_all, ADD_LOW)), 4) if calibrated and len(own_all) >= ADD_MIN else None,
                 threshold=None if tm is None else round(float(th), 4),
                 power_range=list(prange), zone_dark=zdark, zone_mean=zmean,
                 templates_off=len(off), seconds=round(time.time() - t0, 1),
@@ -1409,24 +1581,46 @@ def run_manualpick(project: Project, job, log=print) -> dict:
     try:                                                              # a figure never fails a job
         from .plots_preprocess import overview_figure
         overview_figure(job.out("overview.png"), [("Picks per micrograph", "picks", t["n_kept"].to_numpy())],
-                        "ManualPick: all micrographs", f"{job.name} · {len(t):,} micrographs · {len(rev)} reviewed")
+                        "ManualPick: your picks only" if only else "ManualPick: all micrographs",
+                        f"{job.name} · {len(t):,} micrographs · {n_with} with picks of yours")
         if tm is not None:
             templates_figure(job.out("templates.png"), tm, (st.get("train") or {}).get("counts") or [0] * len(tm), ta)
     except Exception as e:                                            # noqa: BLE001
         log(f"figures: {e!r}")
+    if limits:                                                        # per micrograph picked by hand: what was allowed
+        tmp = job.out("added.json") + f".tmp{os.getpid()}"            # whole or not at all: the page reads it
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(limits, fh)
+        pathmap.replace(tmp, job.out("added.json"))
     project.set_status(job, "finished", summ)
-    log(f"{summ['picks']:,} picks ({n_manual:,} yours, {n_auto:,} from the templates) in {summ['seconds']} s")
+    log(f"{summ['picks']:,} picks ({n_manual:,} yours, {n_auto:,} from the templates, {n_added:,} of them on "
+        f"micrographs you picked) in {summ['seconds']} s")
     return summ
 
 
-def queue_run(project: Project, job) -> Job:
-    """Pick all through the queue: the job becomes queued (scheduler: one GPU job at a time, in its own process)."""
+def queue_run(project: Project, job, picks_from: str | None = None, repick_mine: bool | None = None) -> Job:
+    """The job into the queue (scheduler: in its own process). picks_from (None: as the job's setting): "manual" - the
+    user's picks alone, with no GPU (scheduler._table_only); "both" - Pick all with the trained templates.
+    repick_mine: the setting, when given."""
     job = project.job(job)
     _editable(job)
+    kw = {}
+    if picks_from is not None:
+        if picks_from not in PICKS_FROM:
+            raise ValueError(f"picks_from {picks_from!r}: one of {', '.join(PICKS_FROM)}")
+        kw["picks_from"] = picks_from
+    if repick_mine is not None:
+        kw["repick_mine"] = bool(repick_mine)
+    mode = kw.get("picks_from") or settings(job).picks_from
+    sized(job)
     st = load_state(job)
-    if not st.get("version") and not any(v.get("state") == "reviewed" for v in st["mics"].values()):
-        raise ValueError("no picks yet: pick particles on some micrographs first")
+    if mode == "manual":
+        if not any(v.get("picks") for v in st["mics"].values()):
+            raise ValueError("no picks yet: pick particles on some micrographs first")
+    elif not has_templates(job):
+        raise ValueError("no templates yet: Train first, or finish with your picks only")
+    if kw:
+        project.update_params(job, **kw)
     project.set_status(job, "queued", {k: v for k, v in project.summary_of(job).items()
                                        if k not in ("error", "waiting")})
-    return job
-
+    return project.job(job.id)

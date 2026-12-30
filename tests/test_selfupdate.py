@@ -344,6 +344,39 @@ def test_pull_fast_forwards(repo):
     assert ok and repo.head() == new and os.path.exists(os.path.join(repo.clone, "celeris", "new.py")) and text
 
 
+def test_an_update_takes_only_a_signed_commit_when_asked_and_never_a_plain_transport(repo, monkeypatch):
+    """An update ran whatever origin's branch held, over whatever transport origin named. With update_signed
+    (CELERIS_UPDATE_SIGNED, lanes.yaml local, an administrator's lock) the commit is fetched, asked about with git
+    verify-commit and only then fast-forwarded to - an unsigned one changes nothing. An origin over http://, git://
+    or ftp:// (no encryption, no server identity) is refused whatever the setting."""
+    new = repo.push()
+    before = repo.head()
+    monkeypatch.setenv("CELERIS_UPDATE_SIGNED", "on")
+    assert su.signed_setting() == (True, "env")
+    ok, text = su.pull(inst(repo))
+    assert not ok and repo.head() == before and "signature" in text and new[:7] in text
+    assert not os.path.exists(os.path.join(repo.clone, "celeris", "new.py"))
+    real = su._git
+    monkeypatch.setattr(su, "_git", lambda root, *a, **k: (0, "", "") if a[:1] == ("verify-commit",) else real(root, *a, **k))
+    ok, text = su.pull(inst(repo))                                        # (a signature git accepts: taken)
+    assert ok and repo.head() == new
+    monkeypatch.setattr(su, "_git", real)
+    monkeypatch.delenv("CELERIS_UPDATE_SIGNED")
+    assert su.signed_setting() == (False, "")
+    for url, refused in (("http://example.org/x.git", True), ("git://example.org/x.git", True),
+                         ("HTTP://user:tok@example.org/x.git", True), ("https://example.org/x.git", False),
+                         ("git@example.org:x.git", False), ("/srv/git/x.git", False), ("http://localhost:8080/x.git", False),
+                         ("ssh://git@example.org/x.git", False)):
+        assert bool(su.transport_refusal(url)) is refused, url
+    assert "tok" not in su.transport_refusal("http://user:tok@example.org/x.git")
+    i = dict(inst(repo), origin="http://example.org/x.git")
+    repo.push("celeris/more.py")
+    head = repo.head()
+    assert any("transport" in w for w in su.refusals(i, su.check(inst(repo))))
+    ok, text = su.pull(i)
+    assert not ok and "transport" in text and repo.head() == head
+
+
 def test_a_failed_pull_changes_nothing_and_says_why(repo):
     repo.push("celeris/clash.py", "from origin\n")
     write(os.path.join(repo.clone, "celeris", "clash.py"), "my own, untracked\n")
@@ -398,7 +431,15 @@ def flow(repo, tmp_path, monkeypatch):
     return repo, done, str(tmp_path / "w")
 
 
-def _finish(u, s=30.0):
+IMPORT_CHECK_S = 60.0          # _imports' stand-in for verify_code: one new process importing the clone's celeris
+
+
+def _finish(u, s=None):
+    """The update thread's end. Bound: the main time-outs on the update's path (origin asked and fetched, the pull, the
+    code check of the new and of the put-back commit) and a minute for the rest (local git calls, settling), not a
+    guess: 30 s ran out on a loaded GPU shard of our cluster (the test took 41 s) and left the update thread running
+    past the test and its monkeypatches."""
+    s = su.T_REMOTE + su.T_FETCH + su.T_PULL + 2 * IMPORT_CHECK_S + 60 if s is None else s
     t0 = time.time()
     while time.time() - t0 < s:
         if not any(t.name == "update" for t in threading.enumerate()):
@@ -513,7 +554,8 @@ def _imports(repo, broken=None):
             return False, "ImportError: the environment is broken"
         env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
         env["PYTHONPATH"] = repo.clone
-        r = subprocess.run([sys.executable, "-c", "import celeris"], cwd=repo.clone, env=env, capture_output=True, text=True, timeout=60)
+        r = subprocess.run([sys.executable, "-c", "import celeris"], cwd=repo.clone, env=env, capture_output=True, text=True,
+                           timeout=IMPORT_CHECK_S)
         return r.returncode == 0, (r.stdout + r.stderr).strip()
     return verify
 
@@ -857,7 +899,7 @@ def test_the_dialog_says_what_runs_and_a_2d_run_inside_blocks(flow, tmp_path, mo
         def keep(*a):
             apps.append(real(*a))
             return apps[-1]
-        monkeypatch.setattr(webapp, "App", keep)
+        monkeypatch.setattr("celeris.webapp_settings.App", keep)
         api = TestClient(webapp.create(w, project_dir=prj.root))
         d = api.get("/api/project/update?detail=1").json()
         notes = " | ".join(d["notes"])
@@ -1159,7 +1201,13 @@ def test_real_restart_as_python_m_celeris_webapp(tmp_path):
         bad = repo.push("celeris/webapp.py", "this is not python\n", "broken")
         web.post("/api/project/update/check")
         web.post("/api/project/update/run", dict(confirm=True), headers={"X-Celeris-Update": "1"})
-        assert _wait(lambda: web.get("/api/project/update")["progress"]["phase"] == "failed", 180)
+        # (the update may take each of its own time-outs before it says "failed": origin asked and fetched, the pull, the
+        # broken commit's load check twice and the put-back commit's once - a 180 s wait, below them, ran out in a loaded
+        # CPU shard of our cluster with no phase to say where)
+        last = {}
+        limit = su.T_REMOTE + su.T_FETCH + su.T_PULL + 3 * su.T_VERIFY + su.VERIFY_AGAIN_S + 60
+        assert _wait(lambda: last.update(web.get("/api/project/update")["progress"]) or last.get("phase") == "failed",
+                     limit), last
         d = web.get("/api/project/update")
         assert "does not load" in d["progress"]["error"] and "NameError" in d["progress"]["error"]        # (Python's own words)
         assert "put back" in d["progress"]["error"] and d["paused"] is None                               # taken back, it loads

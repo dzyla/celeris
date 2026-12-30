@@ -89,7 +89,7 @@ def test_posteriors_match_reconstruction_in_both_profiles(evidence, preserve_rar
     c = dict(b=b, b_al=b, T1=1, C=1, Cmax=1, R=1, tg=zero, psi=zero,
              dpsi=torch.tensor([-1., 0., 1.], device=dev), sg=shifts, temp=1., by_evidence=evidence,
              w8=torch.ones(b, b//2+1, device=dev), kmask_a=torch.ones(b, b//2+1, device=dev),
-             refs=torch.zeros(1, b, K, b//2+1, dtype=torch.complex64, device=dev),
+             refs_x=torch.zeros(1, b//2+1, K, b, dtype=torch.complex64, device=dev),
              up_al=torch.zeros(1, K, 2*b, 2*b, device=dev), logprior_k=torch.zeros(K, device=dev),
              Exf=torch.exp(-2j*torch.pi/clf.box_a*fx[:, None]*shifts),
              EyfT=torch.exp(-2j*torch.pi/clf.box_a*shifts[:, None]*fy))
@@ -166,3 +166,28 @@ def test_rare_profile_and_named_settings_reach_mcp_job(monkeypatch):
     assert (s.n_classes,s.min_per_class,s.max_res_a,s.diameter_a,s.seeds) == (37,250,9.,180.,3)
     assert jobs.class2d_params(s)["preserve_rare"]
 
+
+
+def test_a_failed_signal_check_does_not_defer_the_next_runs_checks(monkeypatch):
+    """A small-class signal check that failed is tried again reseed_signal_every iterations later - within its run.
+    The iterations start at 0 in every run on a loaded classifier (Session, stability, a Live round): the last
+    failure's iteration number of one run deferred the next run's checks until that number was passed again."""
+    from scripts.class2d_rare_benchmark import synthetic
+    src, labels, _, _ = synthetic(n=1200, fraction=.025, seed=31)
+    prm = Params(n_classes=3, diameter_a=200, max_res_a=12, n_iter=8, n_full_iter=3, hard_pose=False, polarity=1,
+                 preserve_rare=True)
+    clf = Classifier2D(src, prm, devices=[gpu.default()], log=lambda *a: None)
+    clf.init_images = src.templates
+    tried = []
+
+    def fails(*a, iteration=None, **k):
+        tried.append(iteration)
+        raise RuntimeError("no null (injected)")
+    monkeypatch.setattr(clf, "noise_null", fails)
+    clf.run(seed=0)
+    assert tried and clf._signal_failed == tried[-1] > 0
+    small = int(torch.bincount(clf.cls, minlength=3).argmin())
+    clf._set_active(None)                       # (what the next run() starts with)
+    tried.clear()
+    assert clf._small_class_signal(0, {small}, torch.arange(clf.N)) == {small}
+    assert tried == [0]                         # tried at once (and failed again: the class kept), not deferred

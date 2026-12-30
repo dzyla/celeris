@@ -55,3 +55,34 @@ def test_hetero_report(tmp_path):
                             fsc={f"class{k + 1}": f for k in range(3)}, resolution_a=6.0, maps=maps, masks=masks,
                             cls=cls, class_labels=["class 1", "class 2", "class 3"], class_res=[6.0, 7.0, float("nan")])
     assert "views_classes.png" in _files(tmp_path) and len(out["class_views"]) == 3
+
+
+def test_refine3d_makes_no_curve_its_report_drops(tmp_path):
+    """With the half maps refinement_report writes its own FSC set (fscset.report_halves) and reads none of the
+    caller's set curves: the job does not compute an uncorrected masked FSC and a second corrected soft-sphere FSC
+    (a whole phase-randomised correction of the final half maps) only to have them dropped."""
+    import inspect
+    import json
+
+    from celeris import jobs_refine3d
+    A, hist, f, _, _ = _inputs(n=200)
+    n, b = len(A), 32
+    g = torch.Generator().manual_seed(1)
+    r = torch.arange(b, dtype=torch.float32) - b // 2
+    rr = (r[:, None, None] ** 2 + r[None, :, None] ** 2 + r[None, None, :] ** 2).sqrt()
+    sig = (rr < 8).float() * torch.randn((b,) * 3, generator=g)
+    h1, h2 = sig + 0.3 * torch.randn((b,) * 3, generator=g), sig + 0.3 * torch.randn((b,) * 3, generator=g)
+    mask = torch.clamp((11 - rr) / 3, 0, 1)
+    got = []
+    for k, extra in enumerate(({}, dict(masked=np.full(b // 2 + 1, 0.123), sphere_masked=np.full(b // 2 + 1, 0.123)))):
+        d = tmp_path / str(k)
+        d.mkdir()
+        refinement_report(str(d), "test", "C1", 100.0, 100.0 / b, A, A, torch.zeros(n, 2), np.random.rand(n),
+                          np.ones(n, bool), hist, fsc=dict(corrected=f, unmasked=f, **extra), resolution_a=8.0,
+                          maps=[(0.5 * (h1 + h2) * mask).numpy()], masks=[mask.numpy()], halves=[(h1, h2)],
+                          corrected=torch.as_tensor(f, dtype=torch.float32), diameter_a=50.0, directional=False,
+                          log=lambda *a: None)
+        got.append(json.load(open(d / "fsc.json")))
+    assert got[0] == got[1] and "0.123" not in json.dumps(got[1])
+    src = inspect.getsource(jobs_refine3d._refine3d_round)
+    assert "sphere_fsc(" not in src and "masked=fsc_msk" not in src

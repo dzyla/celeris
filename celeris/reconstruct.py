@@ -35,6 +35,7 @@ import numpy as np
 import torch
 
 from .jobspec import params_of, settings_of
+from .maputil import shared_band_job
 from .project import CLASS_JOBS, Job, Project, logged
 
 
@@ -51,8 +52,8 @@ class ReconstructSettings:
                                     # before every class is reconstructed together: one partner per particle at one of
                                     # n symmetric sites, classified over all sites, made one map; the operators are chosen
                                     # to ALIGN_CLASSES_RES_A, each half set from its own class half maps
-    max_res_a: float = 0.0          # resolution limit (A): images loaded and the maps made to Nyquist there (0: the
-                                    # particles' Nyquist)
+    max_res_a: float = 0.0          # resolution limit (A): images loaded to Nyquist there, the maps to one Fourier pixel
+                                    # below it (0: the particles' Nyquist)
     box_px: int = 0                 # working box of the maps (px; Fourier-cropped images, so Nyquist 2 x box_a / box_px):
                                     # another way to give max_res_a; 0: from max_res_a
     halves: str = "auto"            # gold-standard half sets: "auto" (the poses' own where they carry them - a particle
@@ -118,7 +119,7 @@ class ReconstructSettings:
     scratch: str = "auto"           # copy the particle stacks to the scratch disk (scratch.py): auto, on, off
     local_reg: bool = False         # local regularisation of the half maps (Refine3D local_reg, localreg.py): each half weighted band by band and region by region by its local SNR from
                                     # its own map. Writes half1_lr.mrc / half2_lr.mrc (start maps of a continued
-                                    # refinement, as half1_nu / half2_nu) and local_reg_res.mrc; the FSC, the
+                                    # refinement) and local_reg_res.mrc; the FSC, the
                                     # resolution and map.mrc stay those of the unfiltered halves
     local_reg_window: float = 1.0   # ... the local power window's sigma in wavelengths of each band
     local_reg_power: float = 1.0    # ... gain (2 s / (1 + 2 s)) ** power
@@ -164,17 +165,27 @@ class ReconstructSettings:
 
 
 def default_poses(project: Project, p: Job):
-    """The poses that go with a particle job when none were given: an alignment job's own (jobinputs.poses_of), or
-    the TemplateMatch job an Extract job cut its picks from (template matches carry 3D poses)."""
+    """The poses that go with a particle job when none were given (jobinputs.poses_of, the one rule): an alignment
+    job's own, or the nearest job with 3D poses its particles came from - through 2D classifications, selections and
+    extractions of the same particles (the TemplateMatch job an Extract job cut its picks from: template matches
+    carry 3D poses)."""
     from .jobinputs import poses_of
-    q = poses_of(project, p)
-    if q is None and p.type == "Extract" and p.params.get("picks") not in (None, "", 0):
-        try:
-            tj = project.job(p.params["picks"])
-        except KeyError:
-            return None
-        return tj if tj.type == "TemplateMatch" else None
-    return q
+    try:
+        return poses_of(project, p)
+    except KeyError:                                 # (a job on the way was deleted)
+        return None
+
+
+def no_poses_refusal(project: Project, p: Job, what: str) -> str:
+    """The refusal of a job that needs 3D poses for particles that have none anywhere upstream."""
+    from .jobinputs import no_poses_text
+    try:
+        why = no_poses_text(project, p)
+    except KeyError:
+        why = ""
+    return (f"{what} needs 3D poses: {why or p.name + ' has none'}. Give the poses input (a refinement, a 3D "
+            f"classification, ab initio, a template-matching job, imported 3D poses ...): its poses are matched to "
+            f"these particles one by one")
 
 
 TM_BAND_EDGE = 0.98          # x the search's res_a: a resolution coarser than this is inside the template's band
@@ -219,15 +230,14 @@ def check_reconstruct(s) -> None:
 
 def reconstruct_job(project: Project, particles, poses, compare, s: ReconstructSettings, label: str = "") -> Job:
     """particles: the particle images (an Extract / Select / Polish / CtfRefine job ...); poses: the job whose 3D
-    poses are used (default: the particles job's, or the TemplateMatch job an Extract job's picks came from);
+    poses are used (default: the particles job's, or the nearest job with 3D poses they came from - default_poses);
     compare: an optional job with a map to compute the FSC against."""
     from .jobinputs import holds, need
     from .jobs import mask_jobs
     p = project.job(particles)
     q = project.job(poses) if poses not in (None, "", 0) else default_poses(project, p)
     if q is None:
-        raise ValueError(f"Reconstruct needs poses: {p.name} has none (give a poses job: a refinement, a 3D "
-                         f"classification, ab initio, a template-matching job, imported 3D poses ...)")
+        raise ValueError(no_poses_refusal(project, p, "Reconstruct"))
     if "poses" not in holds(project, q) and not (q.type == "ImportParticles" and q.status != "finished"):
         raise ValueError(f"{q.name} holds no 3D poses")
     if q.type == "ImportParticles" and q.status == "finished" and "rot" not in project.table(q, "particles").columns:
@@ -269,7 +279,7 @@ def backproject(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, half: 
                 b: int | None = None, pad: int = 2, grid_correct: bool = False, weight: torch.Tensor | None = None,
                 ctf_p: torch.Tensor | None = None, into: list | None = None, ewald: float = 0.0):
     """The two gold-standard half Volumes of images idx at poses A (n, 3, 3) and shifts t (n, 2) (A, model shift):
-    every image x CTF inserted once (with CTF^2) into the Volume of its half (half (n,) 0 / 1), to Nyquist of box b -
+    every image x CTF inserted once (with CTF^2) into the Volume of its half (half (n,) 0 / 1), to b / 2 - 1 of box b -
     refine_particles' back-projection with one model and hard poses, shared among the GPUs of clf
     (abinitio.on_devices: per-GPU accumulators added on the master); symmetry by one resampling of the accumulators
     (pad 2, abinitio.SYM_RESAMPLE) or insertion at every operator (pad 1). weight: per-image weight (0: left out; -1
@@ -457,7 +467,7 @@ def _align_classes(project, qj, s, poses, half, per_half: bool, log):
     class's (ALIGN_CLASSES_RES_A; each half set from its own class half maps when the halves are the poses job's) ->
     (operator index per row, the operators, the record). Refused: no classes, one class, symmetry copies."""
     from . import abinitio as ab
-    from .jobs import MASK_MODES, _reference_map, half_map_files, load_mask, map_to_box
+    from .jobs import _reference_map, given_mask, half_map_files, load_mask, map_to_box
     from .project import has_classes
     from .voltools import _read
     g = str(s.align_classes).strip().upper()
@@ -480,12 +490,7 @@ def _align_classes(project, qj, s, poses, half, per_half: bool, log):
         v, ap = _read(path)
         return map_to_box(torch.as_tensor(np.asarray(v, np.float32)), ap, n_s, ap_s).float()
 
-    mk = ""
-    for key in ("focus_mask", "mask"):                # (HeteroRefine's focus mask; a Class3D's mask)
-        v = str((qj.params or {}).get(key) or "").strip()
-        if v and v.lower() not in MASK_MODES:
-            mk = v
-            break
+    mk = given_mask((qj.params or {}).get("mask"))      # (a Class3D's or HeteroRefine's mask job; a mode word: none)
     mask = torch.as_tensor(load_mask(project, mk, n_s, ap_s, like=p0)).float() if mk else None
     ops = ab.symmetry_ops(g).double()
     halves = [half_map_files(qj, c + 1) for c in present] if per_half else []
@@ -517,11 +522,12 @@ def _align_classes(project, qj, s, poses, half, per_half: bool, log):
 
 
 @logged
+@shared_band_job
 def run_reconstruct(project: Project, job, log=print) -> dict:
     from . import abinitio as ab
     from .jobs_refine3d import _fixed_mask, _inherit_weak_frame
     from .engine import release_cache
-    from .jobs import (MASK_MODES, _posed_particles, _reference_map, _sharpen_job_maps, _write_results, load_mask,
+    from .jobs import (_posed_particles, _reference_map, _sharpen_job_maps, _write_results, given_mask, load_mask,
                        map_job, map_to_box,
                        refinement_report, report_mask, session_3d, solvent_mask_arg, sphere_fsc, write_model_maps)
     from .maputil import resolution_from_fsc
@@ -558,17 +564,27 @@ def run_reconstruct(project: Project, job, log=print) -> dict:
         omit_prep = prepare(project, s, qj, str(s.sym or "C1").upper(), n, log=log)
     half_from = "poses"
     if half is None or str(s.halves).lower() == "random":
-        g = torch.Generator().manual_seed(int(s.seed) + 1)
-        per_img = (torch.randperm(src.N, generator=g) % 2).numpy()          # a particle's copies in one half
-        half, half_from = per_img[img], "random"
+        if "rlnHelicalTubeID" in src.parts:         # filament segments: whole groups (a filament, touching and
+            from .filament import half_sets, split_groups       # collinear pieces) at random, never one cut in two
+            key, _ = split_groups(src.parts, img, float(src.box) * float(src.apix))
+            half, half_from = half_sets(key, int(s.seed) + 1), "random"
+        else:
+            g = torch.Generator().manual_seed(int(s.seed) + 1)
+            per_img = (torch.randperm(src.N, generator=g) % 2).numpy()          # a particle's copies in one half
+            half, half_from = per_img[img], "random"
         log(f"[reconstruct] half sets: a random split (seed {s.seed})"
             + ("" if str(s.halves).lower() == "random" else f"; {qj.name} has none"))
     else:
         log(f"[reconstruct] half sets of {qj.name} ({int((half == 0).sum()):,} / {int((half == 1).sum()):,})")
     half = np.asarray(half, np.int64)
+    from .jobs_sources import empty_half_refusal
+    why_ = empty_half_refusal(half)              # (after the selection by fit and class: what is reconstructed)
+    if why_:
+        raise ValueError(why_)
     op_rows, op_set, aligned = None, None, None
     if str(s.align_classes or "").strip():           # (before the particles are loaded: refusals first)
-        op_rows, op_set, aligned = _align_classes(project, qj, s, poses, half, half_from == "poses", log)
+        op_rows, op_set, aligned = _align_classes(project, qj, s, poses, half, half_from == "poses" and not getattr(
+            src, "filament_resplit", False), log)       # (halves made again: not those of qj's class half maps)
     max_res = s.max_res_a or 2.0 * src.apix
     if s.box_px:                              # (the loader's box is 2 ceil(box_a / max_res) + 4: half a shell under
         bp = max(8, int(s.box_px) - int(s.box_px) % 2)       # box_px - 4 gives box_px itself - box_px 546 gave 550)
@@ -576,6 +592,10 @@ def run_reconstruct(project: Project, job, log=print) -> dict:
     ses, clf, info = session_3d(project, job, src, s.diameter_a, max_res, s.gpus, log,
                                 footprint=_footprint(s))   # (its own peak, as its pad below)
     dev, b, box_a = clf.dev, clf.bmax, clf.box_a
+    from . import refinecore as rc
+    # (the half maps are made at the poses and half sets of the refinement behind qj: they share its band - for
+    # abinitio.leak_dip, the reporting rule, and a refinement continued from these half maps, which carries it)
+    band = rc.set_shared_band(rc.poses_band(project, qj), box_a)
     capped = getattr(clf, "box_capped", None)
     from . import gpu
     gpu.reset_peak_memory_stats(dev)              # (the peak from here: the volumes against refine_peak's estimate)
@@ -644,7 +664,7 @@ def run_reconstruct(project: Project, job, log=print) -> dict:
         # mask lets more noise into the references: beta-gal at Refine3D poses, sphere vs the refinement's mask:
         # population sd of B 11 vs 26 A^2 - the weights were shrunk to ~1)
         pw_mask, pw_mask_of = None, "the particle sphere"
-        cands = [s.mask] if str(s.mask or "auto").lower() not in MASK_MODES else []
+        cands = [s.mask] if given_mask(s.mask) else []
         if qj.type in PW_MASK_FROM:
             cands.append(qj.name)
         for ref_ in cands:
@@ -857,6 +877,9 @@ def run_reconstruct(project: Project, job, log=print) -> dict:
                 seconds=round(time.perf_counter() - t_start, 1), **report,
                 fsc_solvent=[round(float(x), 4) for x in fsc_c.cpu()], map=project.rel(job.find("map.mrc")),
                 **({"compare": cmp} if cmp is not None else {}), **({"sharpened": sharp} if sharp else {}), **reg_summ)
+    if band:
+        summ[rc.BAND_KEY] = band
+    rc.start_band_note(summ, res, band, log=log)
     from .jobs import memory_fallback_summary
     from .refinecore import box_capped_summary
     memory_fallback_summary(summ, mem_fb)
@@ -927,7 +950,8 @@ def run_reconstruct(project: Project, job, log=print) -> dict:
     from . import validation as vl
     # an existing split replaced by the user's "random" (when the poses had none, the history already says so)
     vl.attach(project, job, summ, log=log, resolution_a=float(res), box_a=box_a, qj=qj, pj=pj, src=src, img=img, half=half,
-              history=vh, fixed=True, split="random_requested" if half_from == "random" and vh["rule"] == "kept" else None,
+              history=vh, fixed=True,
+              split="random_requested" if half_from == "random" and vh["rule"] in ("kept", "filament_redone") else None,
               start=vl.start_info(project, kind="no reference"))
     if mask_moves:                               # (a given mask moved as the poses' weak-frame refinement moved it)
         summ["mask_transforms"] = mask_moves

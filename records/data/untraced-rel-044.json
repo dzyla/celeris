@@ -1,0 +1,348 @@
+{
+ "what": "Non-Refine3D items of record untraced-044 measured again at the release commit (the Refine3D items: record untraced-refine3d-044 at 1cfcef747)",
+ "commit": "44a067e5b9",
+ "record": "records/benchmarks/untraced-rel-044.md",
+ "date": "2026-12-27",
+ "machine": "cluster job, one GPU per job (see rows' card); DownloadEMPIAR on the login node (CPU)",
+ "lsf_jobs": [
+  97146,
+  97147,
+  97216
+ ],
+ "harness": "<development scripts>/untraced044/rel_job.sh, rel_submit.sh, tomo/attr_job.sh",
+ "rows": [
+  {
+   "id": "SN11-DownloadEMPIAR",
+   "value_rel": {
+    "micrographs": 4887,
+    "particles_all": 39687,
+    "particles_kept": 14884,
+    "ctf_res_median_kept_a": 3.46,
+    "ctf_res_median_all_a": 3.63
+   },
+   "value_bd66951354": {
+    "micrographs": 4887,
+    "particles_all": 39687,
+    "particles_kept": 14884,
+    "ctf_res_median_kept_a": 3.46,
+    "ctf_res_median_all_a": 3.63
+   },
+   "equal": true
+  },
+  {
+   "id": "SN11-ClassAverages",
+   "value_rel": [
+    0.98,
+    0.977,
+    0.98
+   ],
+   "value_bd66951354": [
+    0.98,
+    0.977,
+    0.98
+   ],
+   "equal": true
+  },
+  {
+   "id": "SN11-SymmetryHint",
+   "value_rel": {
+    "correct": 64,
+    "trials": 64,
+    "margins_point_groups": [
+     0.887,
+     0.999
+    ],
+    "margin_O": [
+     0.782,
+     0.8
+    ],
+    "c1_suggestions": 0
+   },
+   "value_bd66951354": {
+    "correct": 64,
+    "trials": 64,
+    "margins_point_groups": [
+     0.887,
+     0.999
+    ],
+    "margin_O": [
+     0.782,
+     0.8
+    ],
+    "c1_suggestions": 0
+   },
+   "equal": true
+  },
+  {
+   "id": "SN19-mask-edge",
+   "value_rel": {
+    "sharp_mask_alone_shell18": 0.178,
+    "sharp_mask_alone_interp_3p5": 0.171,
+    "sharp_masked_a": 2.71,
+    "sharp_corrected_a": 2.88,
+    "soft_mask_alone_shell18": 0.009,
+    "soft_mask_alone_interp_3p5": 0.004,
+    "soft_masked_a": 2.89,
+    "soft_corrected_a": 2.89,
+    "unmasked_a": 3.5
+   },
+   "value_bd66951354": {
+    "sharp_mask_alone_shell18": 0.178,
+    "sharp_mask_alone_interp_3p5": 0.171,
+    "sharp_masked_a": 2.71,
+    "sharp_corrected_a": 2.88,
+    "soft_mask_alone_shell18": 0.009,
+    "soft_mask_alone_interp_3p5": 0.004,
+    "soft_masked_a": 2.89,
+    "soft_corrected_a": 2.89,
+    "unmasked_a": 3.5
+   },
+   "equal": true
+  },
+  {
+   "id": "SN19-editor-preview",
+   "value_rel": {
+    "all": [
+     0.08,
+     0.7
+    ],
+    "cpu": "AMD EPYC 9174F 16-Core Processor",
+    "threads": 8,
+    "changes": 72,
+    "gpu_job_node": {
+     "all": [
+      0.18,
+      1.31
+     ],
+     "cpu": "Intel(R) Xeon(R) Silver 4114 CPU @ 2.20GHz",
+     "threads": 8,
+     "changes": 72
+    }
+   },
+   "value_bd66951354": {
+    "all": [
+     0.08,
+     0.52
+    ],
+    "cpu": "AMD EPYC 9174F 16-Core Processor",
+    "threads": 8,
+    "changes": 72
+   },
+   "equal": false
+  },
+  {
+   "id": "SN5-nucleic",
+   "value_rel": {
+    "test10_detector_P_recall_by_lres": {
+     "0-3.0": 0.855,
+     "3.0-3.5": 0.479,
+     "3.5-4.0": 0.321,
+     "4.0-5.0": 0.167,
+     "5.0-99": 0.0
+    },
+    "ribosome_42495_P_recall_by_lres": {
+     "0-3.0": 0.961,
+     "3.0-3.5": 0.786,
+     "3.5-4.0": 0.347,
+     "4.0-5.0": 0.056,
+     "5.0-99": 0.0
+    },
+    "test10_build_noseq": {
+     "p_recall": 0.563,
+     "p_precision": 0.788,
+     "base_class": 0.61,
+     "base_type": 0.338
+    },
+    "ribosome_p_recall_before_after_refine": [
+     0.867,
+     0.559
+    ]
+   },
+   "value_bd66951354": {
+    "test10_detector_P_recall_by_lres": {
+     "0-3.0": 0.855,
+     "3.0-3.5": 0.479,
+     "3.5-4.0": 0.321,
+     "4.0-5.0": 0.167,
+     "5.0-99": 0.0
+    },
+    "ribosome_42495_P_recall_by_lres": {
+     "0-3.0": 0.961,
+     "3.0-3.5": 0.786,
+     "3.5-4.0": 0.347,
+     "4.0-5.0": 0.056,
+     "5.0-99": 0.0
+    },
+    "test10_build_noseq": {
+     "p_recall": 0.563,
+     "p_precision": 0.788,
+     "base_class": 0.607,
+     "base_type": 0.338
+    },
+    "ribosome_p_recall_before_after_refine": [
+     0.867,
+     0.634
+    ]
+   },
+   "equal": false
+  },
+  {
+   "id": "SN11-TomoHandPick-centre",
+   "value_rel": {
+    "median_a": 15.23,
+    "p90_a": 25.97,
+    "p10_a": 8.94,
+    "max_a": 34.4,
+    "fitted": "47 / 47",
+    "noise_a": 10.0
+   },
+   "value_bd66951354": {
+    "median_a": 15.23,
+    "p90_a": 25.97,
+    "p10_a": 8.94,
+    "max_a": 34.4,
+    "fitted": "47 / 47",
+    "noise_a": 10.0
+   },
+   "equal": true
+  },
+  {
+   "id": "SN11-TomoHandPick-radius",
+   "value_rel": {
+    "median_pct": 0.5,
+    "p90_pct": 1.4
+   },
+   "value_bd66951354": {
+    "median_pct": 0.5,
+    "p90_pct": 1.4
+   },
+   "equal": true
+  },
+  {
+   "id": "SN11-TomoExportWarp-cc40",
+   "value_rel": {
+    "TS_01": 0.682,
+    "TS_03": 0.766
+   },
+   "value_bd66951354": {
+    "TS_01": 0.682,
+    "TS_03": 0.766
+   },
+   "equal": true
+  },
+  {
+   "id": "SN11-TomoExportWarp-MTools",
+   "value_rel": {
+    "create_species_rc": 0,
+    "ignore_unmatched": "off",
+    "unmatched_reported": 0
+   },
+   "value_bd66951354": {
+    "create_species_rc": 0,
+    "ignore_unmatched": "off",
+    "unmatched_reported": 0
+   },
+   "equal": true
+  },
+  {
+   "id": "SN11-MembraneSegment-TS026",
+   "value_rel": {
+    "precision": 0.291,
+    "recall": 0.24,
+    "membranes": 46,
+    "factor_1": {
+     "precision": 0.005,
+     "recall": 0.508
+    },
+    "factor_2": {
+     "precision": 0.684,
+     "recall": 0.117
+    }
+   },
+   "value_bd66951354": {
+    "precision": 0.291,
+    "recall": 0.24,
+    "membranes": 46,
+    "factor_1": {
+     "precision": 0.005,
+     "recall": 0.508
+    },
+    "factor_2": {
+     "precision": 0.684,
+     "recall": 0.117
+    }
+   },
+   "equal": true
+  },
+  {
+   "id": "SN11-MembraneSegment-HIV",
+   "value_rel": {
+    "shells_90A": "20 / 47",
+    "shells_45A": "0 / 47",
+    "coverage_outside_wedge_median": 0.351
+   },
+   "value_bd66951354": {
+    "shells_90A": "20 / 47",
+    "shells_45A": "0 / 47",
+    "coverage_outside_wedge_median": 0.351
+   },
+   "equal": true
+  },
+  {
+   "id": "SN14-hand-gradient",
+   "value_rel": {
+    "bin2": {
+     "slope_vs_tan": 0.884,
+     "se": 0.064
+    },
+    "bin1": {
+     "slope_vs_tan": 0.892,
+     "se": 0.068
+    }
+   },
+   "value_bd66951354": {
+    "bin2": {
+     "slope_vs_tan": 0.884,
+     "se": 0.064
+    },
+    "bin1": {
+     "slope_vs_tan": 0.892,
+     "se": 0.068
+    }
+   },
+   "equal": true
+  },
+  {
+   "id": "SN11-TomoExportWarp-cc40-ramp",
+   "value_rel": {
+    "ours_vs_record_TS_01": 1.0,
+    "ours_vs_record_TS_03": 1.0,
+    "ramp_axis_TS_01": 0.814,
+    "ramp_axis_TS_03": 0.849,
+    "ramp_image_TS_01": 0.811,
+    "ramp_image_TS_03": 0.849,
+    "sirt_axis_TS_01": 0.682,
+    "sirt_axis_TS_03": 0.766,
+    "sirt_image_TS_01": 0.676,
+    "sirt_image_TS_03": 0.765,
+    "warp_vs_record_TS_01": 1.0,
+    "warp_vs_record_TS_03": 1.0
+   },
+   "value_bd66951354": {
+    "ours_vs_record_TS_01": 1.0,
+    "ours_vs_record_TS_03": 1.0,
+    "ramp_axis_TS_01": 0.814,
+    "ramp_axis_TS_03": 0.849,
+    "ramp_image_TS_01": 0.811,
+    "ramp_image_TS_03": 0.849,
+    "sirt_axis_TS_01": 0.682,
+    "sirt_axis_TS_03": 0.766,
+    "sirt_image_TS_01": 0.676,
+    "sirt_image_TS_03": 0.765,
+    "warp_vs_record_TS_01": 1.0,
+    "warp_vs_record_TS_03": 1.0
+   },
+   "equal": true
+  }
+ ]
+}

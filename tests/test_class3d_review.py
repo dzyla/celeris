@@ -80,17 +80,20 @@ def test_gate_whitened_keeps_null_and_finds_small_state():
 
 
 def test_classes_ended_empty_warn_and_note():
-    """A class that ends empty or under max(20, 1 %) of the rows gets a warning of its own and is listed in the
-    half-set record; populated classes and K 1 get none."""
+    """A class that ends empty, under abinitio.CLASS_MIN rows, or under 1 % without that many consistent rows gets a
+    warning of its own and is listed in the half-set record; populated classes and K 1 get none."""
     ended, w = c3.classes_ended_empty([1600, 0], 1600, 1600, None)
     assert ended == [2] and w == ["class 2 ended empty: no second state found in these particles"]
     rep = dict(pairs=[], reproduced=0, classes_half1=1, classes_half2=1)
-    ended, w = c3.classes_ended_empty([3000, 25, 1975], 5000, 5000, rep)     # limit max(20, 50) = 50
-    assert ended == [2] and w == ["class 2 ended with 25 particles (under 50): no state of its own found in these "
-                                  "particles"]
+    ended, w = c3.classes_ended_empty([3000, 25, 1975], 5000, 5000, rep)     # under CLASS_MIN = 40
+    assert ended == [2] and w == ["class 2 ended with 25 particles (fewer than 40, too few for two half maps): no "
+                                  "state of its own found in these particles"]
     assert rep["ended_empty"] == [2] and "1 / 1 classes" in rep["ended_empty_note"]
     ended, w = c3.classes_ended_empty([1000, 10], 2000, 1000, None)          # symmetry copies: rows, not particles
-    assert ended == [2] and "10 copies (under 20)" in w[0]
+    assert ended == [2] and "10 copies (fewer than 40" in w[0]
+    # a 0.8 % class: kept with a consistent core, ended without one
+    assert c3.classes_ended_empty([9920, 80], 10000, 10000, None, cores=[9900, 80]) == ([], [])
+    assert c3.classes_ended_empty([9920, 80], 10000, 10000, None, cores=[9900, 12])[0] == [2]
     assert c3.classes_ended_empty([800, 800], 1600, 1600, None) == ([], [])
     assert c3.classes_ended_empty([5], 5, 5, None) == ([], [])
 

@@ -115,7 +115,7 @@ from . import filament as fl
 from . import gpu
 from . import picking as pk
 from .jobspec import params_of, settings_of
-from .project import Job, Project, logged, on_job_gpu
+from .project import SET_JOBS, Job, Project, logged, on_job_gpu
 
 SEED_P, LOW_P, EXT_P = 0.5, 0.15, 0.3     # line-mean probability: seeds, followed while, ends continued while
 CANDIDATE_FRAC = 0.5      # a job's candidates are seeded down to max(LOW_P, this x its threshold) (never above SEED_P):
@@ -216,7 +216,8 @@ class FilamentNetSettings:
                                         # picking job's (or half the width)
     threshold: float = 0.3              # keep filaments whose median line-mean probability is >= this (the Pick page's
                                         # slider changes it later; the network's probabilities are not calibrated: TMV
-                                        # recall vs a refined set 0.88 at 0.2 - 0.3, 0.85 at 0.5)
+                                        # recall vs a refined set 0.89 (0.86 - 0.92) at 0.3, ten seeds:
+                                        # records/benchmarks/helical-guide-runs.md)
     network: int = 0                    # an earlier FilamentNet job whose trained network picks here (nothing trained;
                                         # positives empty): its width, step and contrast; 0: train on the positives
     trace_positives: bool = True        # also train on the bar tracer's confident filaments on other micrographs
@@ -261,8 +262,9 @@ UI = dict(
         "filament_step_a": dict(label="Distance between segments (Å)", help="How far apart the boxes are along each "
                                 "filament, usually a whole number of helical rises. 0: that of the trusted "
                                 "filaments' job.", level="basic", section=""),
-        "threshold": dict(label="Probability threshold", help="Keep filaments the network gives at least this mean "
-                          "probability along them (0-1). Change it later on the Pick page without picking again.",
+        "threshold": dict(label="Probability threshold", help="Keep filaments whose median probability along them (the "
+                          "median over the filament of the line-mean probability) is at least this (0-1). "
+                          "Change it later on the Pick page without picking again.",
                           level="basic", section=""),
         "network": dict(label="Trained network from", help="A finished Learned filament picking job whose network "
                         "traces here: its trained weights, filament width, segment distance and contrast. Nothing is "
@@ -290,7 +292,7 @@ UI = dict(
         "dark": dict(label="Dark filaments", help="Protein darker than the background (cryo-EM). Off for negative "
                      "stain.", level="advanced", section="Picks"),
         "curate": dict(label="Only curated micrographs", help="A Curate micrographs job: only the micrographs it "
-                       "accepts are picked. 0: all micrographs.", level="advanced", section="Picking", job_types=("Curate", "Starred", "BestMicrographs")),
+                       "accepts are picked. 0: all micrographs.", level="advanced", section="Picking", job_types=SET_JOBS),
         "seed": dict(label="Random seed", help="Seed of the training's random choices.", level="advanced",
                      section="Other"),
         "gpus": dict(label="GPU", help="The GPU to use: auto (a free one) or its number.", level="advanced",

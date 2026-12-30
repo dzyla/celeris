@@ -12,12 +12,22 @@ macOS the install file opens a window that leads through the steps (`--text` kee
 The installer first looks at the computer (GPU, driver, memory and free disk space) and chooses the PyTorch build that
 matches the GPU and its driver: CUDA for NVIDIA, ROCm for AMD on Linux, XPU for Intel Arc and Core Ultra graphics, the
 default build for Apple Silicon, and the CPU build, after asking, when no supported GPU is found. It then downloads
-Python 3.12, PyTorch and Celeris (about 4 GB) into a folder of the user's own (`%LOCALAPPDATA%\Celeris` on Windows,
-`~/Library/Application Support/Celeris` on macOS, `~/.local/share/celeris` on Linux), which needs no administrator
-rights. Finally it runs a short calculation on the selected device (`celeris doctor`), makes a shortcut (Start menu,
-Applications folder or applications menu) and opens the dashboard in the web browser. `sh install.sh --help` lists
-its options (another folder, a chosen build, an install without questions); `sh install.sh --cluster` prepares an
-install for a cluster's compute nodes ([clusters](clusters.md#install-on-the-cluster)).
+Python 3.12, PyTorch and Celeris (about 4 GB for CUDA, 0.6 GB for the CPU build) into a folder of the user's own
+(`%LOCALAPPDATA%\Celeris` on Windows, `~/Library/Application Support/Celeris` on macOS, `~/.local/share/celeris` on
+Linux), which needs no administrator rights. While it installs, the folder needs up to about 21 GB for CUDA and 5 GB for
+the CPU build. We measured peaks of 20.4 and 4.3 GB on a cluster's BeeGFS file system, where the download cache of uv
+(the tool that installs the packages) is a second copy of the environment, because that file system cannot hard-link
+files. The installer empties that cache after the device test passes, so about 6 GB (CUDA) or 1.7 GB (CPU) stay. Every
+Python package is installed at the version the container image was tested with (`container/constraints-cu132.txt`, read
+at install time; PyTorch at the version of the chosen build, and for the two builds the images were made with, CUDA 13.2
+and 12.6, Triton and the CUDA libraries at the image's versions too), so two installs of one release get the same
+packages. On Linux with an NVIDIA, AMD or Intel GPU, Celeris's own GPU kernels are compiled by Triton with the
+computer's C compiler (gcc or clang, with the C library headers). Without one, these kernels fall back to slower PyTorch
+code; the installer's first screen and `celeris doctor` say so and name the package to install. Finally it runs a short
+calculation on the selected device (`celeris doctor`), makes a shortcut (Start menu, Applications folder or applications
+menu) and opens the dashboard in the web browser. `sh install.sh --help` lists its options (another folder, a chosen
+build, an install without questions); `sh install.sh --cluster` prepares an install for a cluster's compute nodes
+([clusters](clusters.md#install-on-the-cluster)).
 
 On a computer without a usable GPU, including a Windows laptop with only AMD Radeon graphics, the installer
 installs CPU PyTorch and tests the CPU. If an automatically selected, supported GPU fails the calculation,
@@ -78,8 +88,8 @@ without a recorded validation, or is expected to run and has not been run. Probl
 | PyTorch CUDA 13.2 build (driver 580 or newer) on Linux x86-64 | tested | clean installs and GPU test suites on RTX 5090, RTX A5000, TITAN RTX (drivers 595-615) and RTX A6000 (590); same-card map unchanged: [torch-215-cu132](../records/benchmarks/torch-215-cu132.md) |
 | Linux on 64-bit ARM with an NVIDIA GPU (GB10), CUDA 13.0 build | tested on one machine | [portability](portability.md#64-bit-arm-with-an-nvidia-gpu-gb10) |
 | macOS on Apple silicon (Metal) | tested on two machines (M4 Pro, M5 Pro) | [Apple Silicon guide](apple-silicon-guide.md), [apple-m5-pro](../records/benchmarks/apple-m5-pro.md) |
-| AMD GPUs (ROCm build, Linux) | best effort: tested on an AMD Instinct MI100; at this release the HCN1 refinement (39,352 particles) took a median of 22 min to 3.74 Å, and a 153,345-particle refinement about 3 h, 4.6 times as long as at the tested development version, about half of it in the late rescue passes ([record](../records/benchmarks/gpu-scaling-mi100-rc.md)) | [AMD guide](amd-gpu-guide.md), [gpu-scaling.json](../records/data/gpu-scaling.json) |
-| Intel Arc GPUs (XPU build, Windows) | best effort: run on one laptop, no recorded timings | [Intel guide](intel-gpu-guide.md) |
+| AMD GPUs (ROCm build, Linux) | best effort: tested on an AMD Instinct MI100; the HCN1 refinement (39,352 particles) took a median of 24.6 min, and a 153,345-particle refinement 171 min to 2.65 Å (the Celeris 0.4.4 manuscript, Supplementary Note 7) | [AMD guide](amd-gpu-guide.md), [gpu-scaling-2026-12.json](../records/data/gpu-scaling-2026-12.json) |
+| Intel Arc GPUs (XPU build) | best effort: an Arc Pro B70 on Linux ran the six jobs of the GPU comparison (the 153,345-particle refinement in 44 min to 2.65 Å; the Celeris 0.4.4 manuscript, Supplementary Note 7); on Windows, run on one laptop without recorded timings | [Intel guide](intel-gpu-guide.md), [gpu-scaling-2026-12.json](../records/data/gpu-scaling-2026-12.json) |
 | Windows with an NVIDIA GPU; WSL2 | best effort: the CPU test suite runs on Windows in continuous integration; GPU runs not recorded | [portability](portability.md) |
 | Other 64-bit ARM computers (Raspberry Pi 5, NVIDIA Jetson) | best effort: expected to run, not yet run | [portability](portability.md#small-devices-64-bit-arm-boards-nvidia-jetson-amd-integrated-graphics) |
 | Android phones and tablets (Termux) | not supported directly (uv, Python and PyTorch publish no Android builds; `install.sh` stops and says so). Inside a Debian system installed with `proot-distro` it installs as 64-bit ARM Linux, CPU only; not yet run | |
@@ -124,7 +134,7 @@ image. Both images require the NVIDIA Container Toolkit with Docker.
 doctor` names the other image when the GPU or the driver needs it.
 
 ```bash
-VERSION=0.4.3                                   # the version of the source tree (pyproject.toml)
+VERSION=0.4.4                                   # the version of the source tree (pyproject.toml)
 pip install build                               # the package build_dist.py builds with
 python scripts/build_dist.py --out dist         # dist/ then holds this build's sdist and wheel only (a release zip works too)
 docker build --build-arg WHEEL="celeris-$VERSION-py3-none-any.whl" -t celeris .
@@ -138,7 +148,7 @@ and results it writes into the mounted folder belong to root on the host, and th
 writable folders for its settings and caches (the image has no home folder for another user):
 
 ```bash
-VERSION=0.4.3                                   # the release to run
+VERSION=0.4.4                                   # the release to run
 mkdir -p "$HOME/.celeris-container/config" "$HOME/.celeris-container/home"
 docker run --rm --gpus all --user "$(id -u):$(id -g)" -p 127.0.0.1:8765:8765 -v "$PWD":/data \
     -v "$HOME/.celeris-container/config":/config -e CELERIS_CONFIG_DIR=/config \
@@ -163,7 +173,7 @@ attestations (Sigstore) cover both container images and three uploaded files,
 `celeris-<version>-py3-none-any.whl`, `celeris-<version>.tar.gz` and `celeris-<version>-source.zip`.
 
 ```bash
-VERSION=0.4.3                                   # the release downloaded
+VERSION=0.4.4                                   # the release downloaded
 sha256sum -c SHA256SUMS --ignore-missing
 gh attestation verify "celeris-$VERSION-py3-none-any.whl" --repo dzyla/celeris
 gh attestation verify "oci://ghcr.io/dzyla/celeris:$VERSION" --repo dzyla/celeris
@@ -251,8 +261,9 @@ GPU test after the install decides. A GPU that the chosen build cannot run (a GT
 cu132 build) stays visible to Celeris: the installer and `celeris doctor` name it, and it is left out in Project >
 Compute & storage > This machine, or by starting Celeris with `CUDA_VISIBLE_DEVICES` naming the other GPUs. The cu132
 and cu128 builds run on Turing (RTX 20xx) and newer GPUs only (compute capability 7.5 and above); Volta (V100, Titan V) and Pascal (GTX 10xx,
-P100) cards need the cu126 build, Kepler (K80) the cu118 build, and Blackwell (B200, RTX 50xx) cu128 or cu132; the
-GB10 (compute capability 12.1) runs only the cu132 build, since the runtime compiler of the cu128 build does not know
+P100) cards need the cu126 build, Kepler (K80) the cu118 build, and Blackwell (B200, RTX 50xx) cu128, cu130 or cu132; the
+GB10 (compute capability 12.1) needs a CUDA 13 build (cu130 was tested there; the installer chooses cu132, which has
+not yet run on a GB10), since the runtime compiler of the cu128 build does not know
 its architecture.
 
 The installer installs PyTorch 2.15.0 from the cu132, xpu and cpu indexes and on Apple silicon with macOS 15 or
@@ -272,11 +283,10 @@ checkout, which `celeris update` and the dashboard's *Update and restart* use
 installed with Celeris.
 
 Other GPUs: AMD through the ROCm build of PyTorch ([AMD guide](amd-gpu-guide.md), with the `rocm7.1` wheels;
-best effort: tested on an AMD Instinct MI100; at this release the HCN1 refinement (39,352 particles) took a median of 22 min to 3.74 Å, and a 153,345-particle refinement about 3 h, 4.6 times as long as at the tested development version, about half of it in the late rescue passes ([record](../records/benchmarks/gpu-scaling-mi100-rc.md))), Intel Arc through the XPU build ([Intel guide](intel-gpu-guide.md); run on Windows),
+best effort: tested on an AMD Instinct MI100; the HCN1 refinement (39,352 particles) took a median of 24.6 min, and a 153,345-particle refinement 171 min to 2.65 Å (the Celeris 0.4.4 manuscript, Supplementary Note 7)), Intel Arc through the XPU build ([Intel guide](intel-gpu-guide.md); run on Windows and Linux),
 Apple Silicon through PyTorch's MPS backend ([Apple Silicon guide](apple-silicon-guide.md)). On an M4 Pro the built-in
 β-galactosidase tutorial chain (24 movies, default settings, no CTF refinement or polishing) runs from movies to a
-3.16 Å refinement in 17.5 min of computing (measured before the release defaults, whose Refine3D takes about
-1.6-2.1 times as long). `CELERIS_DEVICE=cpu` runs on the CPU,
+3.16 Å refinement. `CELERIS_DEVICE=cpu` runs on the CPU,
 which is practical for tests and small maps. Small devices (a Raspberry Pi 5 with the 64-bit OS, an NVIDIA Jetson
 with JetPack 6 or 7, AMD integrated Radeon graphics through ROCm) get a build chosen by the installer
 ([portability](portability.md#small-devices-64-bit-arm-boards-nvidia-jetson-amd-integrated-graphics)); expected to

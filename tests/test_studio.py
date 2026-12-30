@@ -20,6 +20,8 @@ import numpy as np
 import pytest
 
 from celeris import studio, viewspec
+import jsparts
+import volumejs
 from test_interfaces import _pair
 
 # the path tracer on screen on SwiftShader (a software renderer traces exports only unless a page opts in: volume.js screenOff)
@@ -155,7 +157,7 @@ def _studio_js(body):
     import subprocess
     if shutil.which("node") is None:            # (callers in other files have no skip mark of their own)
         pytest.skip("needs node")
-    r = subprocess.run(["node", "-e", src, *(os.path.join(web, f) for f in ("volume.js", "modelgeom.js", "studioscene.js"))],
+    r = subprocess.run(["node", "-e", src, volumejs.bundle(), os.path.join(web, "modelgeom.js"), jsparts.bundle("studioscene.js")],
                        input=json.dumps(getattr(_studio_js, "data", None)), capture_output=True, text=True, timeout=60, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
@@ -187,7 +189,7 @@ def test_surface_finish_takes_no_water():
            "const keep = window.CelerisModelView.surfaceAtomKeep(T, [5, 5, 9]);"
            "process.stdout.write(JSON.stringify([0, 1, 2].map(keep)));")
     import subprocess
-    r = subprocess.run(["node", "-e", src, *(os.path.join(web, f) for f in ("volume.js", "modelgeom.js", "modelview.js"))],
+    r = subprocess.run(["node", "-e", src, volumejs.bundle(), os.path.join(web, "modelgeom.js"), jsparts.bundle("modelview.js")],
                        capture_output=True, text=True, timeout=60, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == [True, False, True]        # (the water out; hydrogens: colourZone skips them)
@@ -342,7 +344,7 @@ def test_resolve_frames_and_trace(tmp_path):
     # a model alone: the molecular surface is the frame (hidden: the model is in cartoon), the trace on its grid
     r = studio.resolve(prj, {"objects": [{"model": "models/pair.pdb"}]}, cache)
     f = r["frame"]
-    assert f["kind"] == "surface" and f["hidden"] and studio.surface_file(cache, f["key"])
+    assert f["kind"] == "surface" and f["hidden"] and f.get("empty") and studio.empty_file(cache, f["key"])   # (no surface made)
     T = r["trace"]
     assert T["n_atoms"] == 25 and len(T["xyz"]) == 75 and T["residues"]["key"][0] == "A:10:LYS"
     assert T["name"][0] == "NZ" and set(T["residues"]["obj"]) == {0} and T["residues"]["b"][0] == 30.0
@@ -481,7 +483,7 @@ def test_tasks_are_kept_apart_by_project_and_server(tmp_path, monkeypatch):
     pa, pb = _project(tmp_path / "a"), _project(tmp_path / "b")
     calls = []
 
-    def slow(prj, spec, cache, log=None):
+    def slow(prj, spec, cache, log=None, binary=False):
         calls.append(prj.root)
         time.sleep(1.0)
         return {"root": prj.root}
@@ -1107,7 +1109,7 @@ def test_studio_render_review_in_a_browser(tmp_path):
             codes = js(pg, "() => window.celerisStudio.scene.model.finish.surface")
             R = js(pg, "() => window.celerisStudio.scene.trace.residues.obj")
             assert {c for c, o in zip(codes, R) if o == 0} == {1 + 255} and {c for c, o in zip(codes, R) if o == 1} == {1 + 51 + 256 * 153}
-            shot = "async () => await window.celerisStudio.exportPng({width: 160, height: 64, samples: 8, download: false, background: 'white'})"
+            shot = "async () => await window.celerisStudio.exportPng({width: 160, height: 64, samples: 8, download: false, background: 'white', fit: true})"
             metal = _png(js(pg, shot))
             js(pg, apply, two({"roughness": 1, "reflectivity": 0}))
             matte = _png(js(pg, shot))

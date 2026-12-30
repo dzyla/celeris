@@ -61,8 +61,9 @@ def test_route_keeps_only_the_users_views():
 
 
 def test_light_screen_in_a_browser(tmp_path):
-    """A RefineModel page: no map / editor request and no WebGL context until a click; #NNN/exemplar shows the light
-    screen with Open in Exemplar marked; the click opens Exemplar (scripts/model_light_check.py)."""
+    """A RefineModel page: no map / editor request and no WebGL context until a click (but the dashboard's idle
+    warm-up's, on canvases that never enter the page); #NNN/exemplar shows the light screen with Open in Exemplar
+    marked; the click opens Exemplar (scripts/model_light_check.py)."""
     sys.path.insert(0, HERE)
     from test_model_page import _free_port, _playwright
     py = _playwright()

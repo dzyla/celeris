@@ -162,7 +162,7 @@ def test_a_finer_fit_failing_its_halves_gives_way_to_the_default_band_fit(tmp_pa
         return dict(passed=f.defocus_u < 5000, failed=f.defocus_u >= 5000)
     monkeypatch.setattr(pp, "estimate_ctf", fake)
     monkeypatch.setattr(pp, "ctf_null", null)
-    monkeypatch.setattr(pm, "ctf_fit_failed", lambda f, lo, rng: "not reproduced by two halves"
+    monkeypatch.setattr(pm, "ctf_fit_failed", lambda f, lo, rng, coarse=None: "not reproduced by two halves"
                         if (f.null or {}).get("failed") else "")
     monkeypatch.setattr(pm, "micrograph_exposure", lambda *a, **k: None)
     fit = _fit(torch.zeros((64, 64)), tmp_path, mode="fit", apix=1.05, ctf="flip")
@@ -190,7 +190,7 @@ def test_both_fits_failing_their_halves_keep_the_default_band_fit(tmp_path, monk
         return pp.CTFFit(3950., 3950., 0., 5., .3, {"lead": 4}, phase_shift=60.0, phase_range=(0., 180.), search_deg=4)
     monkeypatch.setattr(pp, "estimate_ctf", fake)
     monkeypatch.setattr(pp, "ctf_null", lambda img, apix, opt, f, **k: dict(passed=False, failed=True))
-    monkeypatch.setattr(pm, "ctf_fit_failed", lambda f, lo, rng: "not reproduced by two halves"
+    monkeypatch.setattr(pm, "ctf_fit_failed", lambda f, lo, rng, coarse=None: "not reproduced by two halves"
                         if (f.null or {}).get("failed") else "")
     monkeypatch.setattr(pm, "micrograph_exposure", lambda *a, **k: None)
     fit = _fit(torch.zeros((64, 64)), tmp_path, mode="fit", apix=1.05)

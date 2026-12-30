@@ -100,16 +100,28 @@ def _r(key, group, authors, year, title, journal, volume, pages, doi, used_for, 
     return Ref(key, group, authors, year, title, journal, volume, pages, doi, used_for, url)
 
 
+def _version() -> str:
+    """This installation's version, for its own reference (README: cite the archived version used)."""
+    try:
+        import celeris
+        return str(celeris.__version__ or "")
+    except Exception:                            # noqa: BLE001 - a reference without its version, never an error
+        return ""
+
+
+ZENODO_DOI = "10.5281/zenodo.25214788"   # every version of Celeris (CITATION.cff; each version's own DOI is listed there)
+
 REFS: dict[str, Ref] = {r.key: r for r in (
     _r("celeris", "celeris", "Zyla DS", 2026, "Celeris: GPU cryo-EM processing in PyTorch",
-       "Software", "", "", "", "this software (no paper yet: please cite the repository)",
+       "Software" + (f", version {_version()}" if _version() else ""), "", "", ZENODO_DOI,
+       "this software (no paper yet: cite the version used; each version's own DOI is listed at this record)",
        url="https://github.com/dzyla/celeris"),
     _r("rdkit", "software", "Landrum G et al.", 2026, "RDKit: open-source cheminformatics", "Software", "", "", "",
        "SMILES / SDF / MOL2 molecules, ETKDG conformers and MMFF94 / UFF optimisation for new ligands' restraints "
-       "(optional: pip install rdkit; ligandcif.py)", url="https://www.rdkit.org"),
+       "(installed with Celeris; ligandcif.py)", url="https://www.rdkit.org"),
     _r("pdb_align", "software", "Zyla DS", 2026, "pdb_align: sequence-guided, sequence-free and flexible structure alignment",
        "Software", "", "", "", "superposition and its metrics (RMSD, TM-score, GDT_TS, lDDT-CA, DockQ) in the Studio and "
-       "Exemplar (optional: pip install git+https://github.com/dzyla/pdb_align; studio_align.py)", url="https://github.com/dzyla/pdb_align"),
+       "Exemplar (installed with Celeris; studio_align.py)", url="https://github.com/dzyla/pdb_align"),
     _r('gibson1998', 'tomography', 'Gibson SFF', 1998,
        'Constrained elastic surface nets: generating smooth surfaces from binary segmented data',
        'Medical Image Computing and Computer-Assisted Intervention (MICCAI 1998), LNCS 1496', '', '888-898',
@@ -221,7 +233,8 @@ REFS: dict[str, Ref] = {r.key: r for r in (
     _r('bepler2019', 'picking', 'Bepler T, Morin A, Rapp M, Brasch J, Shapiro L, Noble AJ, Berger B',
        2019, 'Positive-unlabeled convolutional neural networks for particle picking in cryo-electron micrographs',
        'Nature Methods', '16', '1153-1160', '10.1038/s41592-019-0575-8',
-       'positive-unlabelled particle picking, as Topaz (DeepPick, FilamentNet)'),
+       'positive-unlabelled particle picking, as Topaz, and the generalised-expectation binomial criterion the shipped '
+       'general picking model was trained with (DeepPick, FilamentNet)'),
     _r('voss2009', 'picking', 'Voss NR, Yoshioka CK, Radermacher M, Potter CS, Carragher B',
        2009, 'DoG Picker and TiltPicker: Software tools to facilitate particle selection in single particle electron microscopy',
        'Journal of Structural Biology', '166', '205-213', '10.1016/j.jsb.2009.01.004',
@@ -233,7 +246,7 @@ REFS: dict[str, Ref] = {r.key: r for r in (
     _r('kiryo2017', 'picking', 'Kiryo R, Niu G, du Plessis MC, Sugiyama M',
        2017, 'Positive-Unlabeled Learning with Non-Negative Risk Estimator',
        'Advances in Neural Information Processing Systems', '30', '', '',
-       'the non-negative positive-unlabelled risk the shipped general picking model and FilamentNet were trained with, and DeepPick loss nnpu',
+       'the non-negative positive-unlabelled risk FilamentNet is trained with, and DeepPick loss nnpu',
        url='https://proceedings.neurips.cc/paper/2017/hash/7cce53cf90577442771720a370c3c723-Abstract.html'),
     _r('elkan2008', 'picking', 'Elkan C, Noto K',
        2008, 'Learning classifiers from only positive and unlabeled data',
@@ -526,6 +539,10 @@ REFS: dict[str, Ref] = {r.key: r for r in (
        2018, 'Structural Variability from Noisy Tomographic Projections',
        'SIAM Journal on Imaging Sciences', '11', '1441-1492', '10.1137/17M1153509',
        'low-rank covariance estimation from projections, its eigenvectors as modes (Modes3D, Class3D\'s start)'),
+    _r('gilles_singer2025', 'heterogeneity', 'Gilles MA, Singer A',
+       2025, 'Cryo-EM heterogeneity analysis using regularized covariance estimation and kernel regression',
+       'Proceedings of the National Academy of Sciences', '122', 'e2419140122', '10.1073/pnas.2419140122',
+       'local (kernel) reconstruction of a particle\'s state from its neighbours in latent space (ModeMaps kernel maps)'),
     _r('hansen1982', 'heterogeneity', 'Hansen LP',
        1982, 'Large Sample Properties of Generalized Method of Moments Estimators',
        'Econometrica', '50', '1029-1054', '10.2307/1912775',
@@ -1043,6 +1060,18 @@ REFS: dict[str, Ref] = {r.key: r for r in (
        2014, 'Robust membrane detection based on tensor voting for electron tomography',
        'Journal of Structural Biology', '186', '49-61', '10.1016/j.jsb.2014.02.015',
        'membranes as Hessian sheets refined by voting along them, then hysteresis (MembraneSegment)'),
+    _r('duda_hart1972', 'picking', 'Duda RO, Hart PE',
+       1972, 'Use of the Hough transformation to detect lines and curves in pictures',
+       'Communications of the ACM', '15', '11-15', '10.1145/361237.361242',
+       'the circle accumulator that finds whole vesicles from the bilayer response (Pick membrane)'),
+    _r('loy_zelinsky2003', 'picking', 'Loy G, Zelinsky A',
+       2003, 'Fast radial symmetry for detecting points of interest',
+       'IEEE Transactions on Pattern Analysis and Machine Intelligence', '25', '959-973', '10.1109/TPAMI.2003.1217601',
+       'every pixel votes along its gradient direction for the centres of rings (vesicle centres in Pick membrane)'),
+    _r('fitzgibbon1999', 'picking', 'Fitzgibbon A, Pilu M, Fisher RB',
+       1999, 'Direct least square fitting of ellipses',
+       'IEEE Transactions on Pattern Analysis and Machine Intelligence', '21', '476-480', '10.1109/34.765658',
+       'the direct ellipse fit of a squeezed or elongated vesicle rim (Pick membrane)'),
     _r('lindeberg1998', 'tomography', 'Lindeberg T',
        1998, 'Edge detection and ridge detection with automatic scale selection',
        'International Journal of Computer Vision', '30', '117-156', '10.1023/A:1008097225773',
@@ -1293,11 +1322,13 @@ JOB_REFS: dict[str, tuple] = {
     "RefitCtf": ("rohou_grigorieff2015", "mindell_grigorieff2003", "rice2018"),    # (the CTF part of MotionCtf)
     "Curate": ("rice2018",),
     "Starred": (),
+    "MicrographSubset": (),
     "Denoise": ("lehtinen2018", "bepler2020", "buchholz2019", "ronneberger2015", "wiener1949"),
     # picking
     "Pick": ("roseman2003", "sanchezgarcia2020"),
     "ManualPick": ("tang2007",),
     "ReviewPicks": (),
+    "MergePicks": (),
     "ImportPicks": (),
     "Extract": (),
     "DeepPick": ("ronneberger2015", "bepler2019", "dhakal2023", "sanchezgarcia2020"),
@@ -1355,6 +1386,8 @@ JOB_REFS: dict[str, tuple] = {
     "SimulateParticles": (),           # the 3D jobs' projector and CTF with Gaussian noise: nothing of its own published
     "LigandReport": ("pintilie2020", "afonine2018", "peng1996", "cardone2013", "chen2013", "westbrook2015",
                      "bondi1964", "cordero2008"),
+    "LigandRestraints": ("rdkit", "riniker_landrum2015", "halgren1996", "rappe1992", "long2017", "moriarty2009", "vagin2004",
+                         "westbrook2015"),
     "UnexplainedDensity": ("peng1996", "cardone2013"),
     "Interfaces": ("fastpisa", "krissinel_henrick2007", "shrake_rupley1973", "chothia1976", "chawla2025"),
     "ModelMorph": ("tirion1996", "atilgan2001", "hayward_berendsen1998", "afonine2018rsr", "peng1996",
@@ -1414,6 +1447,13 @@ def _is(setting: str, *values: str):
     return lambda p: str(p.get(setting, "")).strip().lower() in values
 
 
+def _num(v, default: float = 0.0) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
 def _set(setting: str):
     return lambda p: _on(p.get(setting))
 
@@ -1430,7 +1470,8 @@ def _nnpu(p) -> bool:
 
 def _eer(p) -> bool:
     m = p.get("movies")
-    return any(str(x).lower().endswith(".eer") for x in (m if isinstance(m, (list, tuple)) else [m] if m else []))
+    from .movieio import is_eer
+    return any(is_eer(x) for x in (m if isinstance(m, (list, tuple)) else [m] if m else []))
 
 
 def _helical_2d(p) -> bool:
@@ -1460,7 +1501,8 @@ WHEN: dict[str, tuple] = {
                   ("sample_tilt", _set("sample_tilt"), ("elferich2024", "mcmullan2015"))),
     "RefitCtf": (("sample_tilt", _set("sample_tilt"), ("elferich2024", "mcmullan2015")),),
     "TomoMotionCtf": (("sample_tilt", _set("sample_tilt"), ("elferich2024", "mcmullan2015")),),
-    "Pick": (("filament_width_a", _set("filament_width_a"), ("he_scheres2017",)),),
+    "Pick": (("filament_width_a", _set("filament_width_a"), ("he_scheres2017",)),
+             ("membrane", lambda p: str(p.get("membrane") or "off") != "off", ("duda_hart1972", "loy_zelinsky2003", "fitzgibbon1999"))),
     "Extract": (("membrane_subtract", _set("membrane_subtract"), ("wang_sigworth2009",)),),
     "DeepPick": (("loss nnpu", _nnpu, ("kiryo2017",)),
                  ("loss nnpu, particles per micrograph estimated",
@@ -1472,7 +1514,8 @@ WHEN: dict[str, tuple] = {
                     ("ewald", lambda p: _on(p.get("ewald")) and str(p.get("ewald")).strip().lower() != "start",
                      _EWALD[2])),
     "TemplateMatch": (("omit_sphere", _set("omit_sphere"), ("lucas2023",)),
-                      ("rules", _set("rules"), ("zhang2026",))),
+                      ("rules", _set("rules"), ("zhang2026",)),
+                      ("bfactor -1", lambda p: _num(p.get("bfactor", -1.0)) < 0, ("mcmullan2015",))),
     "TomoAlign": (("engine progressive", _is("engine", "progressive"), ("zheng2022",)),
                   ("engine auto with auto_progressive",
                    lambda p: _is("engine", "auto", "")(p) and _on(p.get("auto_progressive")), ("zheng2022",))),
@@ -1491,6 +1534,9 @@ WHEN: dict[str, tuple] = {
                                _REFDENMOD)) + _MAP_EXTRAS,
     "MultiBody": (("ref_denmod", _set("ref_denmod"), _REFDENMOD),),
     "Class3D": (("sym_expand", _set("sym_expand"), ("scheres2016",)), _HELICAL) + _MAP_EXTRAS,
+    "ModeMaps": (("kind kernel", _is("kind", "kernel"), ("gilles_singer2025",)),
+                 ("kind clusters with deconvolve", lambda p: _is("kind", "clusters", "")(p)
+                  and _on(p.get("deconvolve", False)), ("bovy2011",))),
     "Modes3D": (("method covariance", lambda p: str(p.get("method", "covariance")).strip().lower() == "covariance",
                  ("katsevich2015", "anden_singer2018", "hansen1982")),),
     "Class2D": (("helical", _helical_2d, ("he_scheres2017",)),

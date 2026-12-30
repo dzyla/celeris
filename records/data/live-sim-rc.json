@@ -7,7 +7,7 @@
    "<private>"
   ]
  },
- "what": "the unattended Live repeat run again on the release candidate under the same pre-registered protocol: 2,756 movies of EMPIAR-10288 copied into the watched folder at 400 per hour (temporary name, renamed when complete), the Live page's defaults with its Unattended switch on",
+ "what": "the unattended Live repeat run a second time under the same pre-registered protocol: 2,756 movies of EMPIAR-10288 copied into the watched folder at 400 per hour (temporary name, renamed when complete), the Live page's defaults with its Unattended switch on",
  "revision": "d69c56e0b (the package and the harness scripts at this commit, with one harness change: see harness_change)",
  "hardware": [
   "0, NVIDIA RTX PRO 4500 Blackwell, 32623 MiB",

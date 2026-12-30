@@ -127,7 +127,6 @@ OWNER = {
     "turn specks off": ["graphics specks off"],
     "color chain B by rainbow": ["color /B rainbow"],              # (rainbow N -> C)
     "colour everything by N to C": ["color rainbow"],
-    "label atom NZ of residue 161 of chain A": ["label /A:161@NZ"],
     "measure the angle of A:10 CA, A:11 CA and A:12 CA": ["measure angle /A:10@CA /A:11@CA /A:12@CA"],
     "measure the dihedral of A:10 N, A:10 CA, A:10 C and A:11 N": ["measure dihedral /A:10@N /A:10@CA /A:10@C /A:11@N"],
 }
@@ -182,6 +181,20 @@ def test_refusals_say_what_was_understood():
     assert "symmetry" in got[6]["error"] and "light 4" in got[7]["error"]
     assert "everything only" in got[8]["error"] and "mesh" in got[9]["error"] and "what?" in got[10]["error"]
     assert ".png" in got[11]["error"] and "one at a time" in got[12]["error"]
+
+
+def test_delete_and_atom_labels_are_refused_not_reread():
+    """'delete sel' deletes atoms in the command language: refused (before, it was read as clearing the selection);
+    'label atom NZ of ...' translates to label /A:161@NZ, which the label command refuses (labels are per residue -
+    before, the atom was dropped and the residue labelled)."""
+    got = node("""const sp = lit(), calls = [], c = ctx2(sp, calls), I = info(), out = [];
+      for (const s of D.lines) { try { out.push(['ok', (await S.runLine(s, c, I, null)).commands]); } catch (e) { out.push(['err', e.message]); } }
+      return {out, label: S.parse('label atom NZ of residue 161 of chain A', I).commands};""",
+               dict(lines=["delete sel", "delete the selection", "clear the selection", "delete the labels", "label atom NZ of residue 161 of chain A"]))
+    out = got["out"]
+    assert out[0][0] == out[1][0] == "err" and all("does not delete atoms" in o[1] for o in out[:2]), out
+    assert out[2] == ["ok", ["select clear"]] and out[3] == ["ok", ["label delete"]]
+    assert got["label"] == ["label /A:161@NZ"] and out[4][0] == "err" and "names atoms" in out[4][1]
 
 
 def test_precise_commands_stay_and_fall_back():

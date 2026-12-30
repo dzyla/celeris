@@ -129,7 +129,9 @@ How Celeris keeps the halves apart:
   particle with **its own half's** map; a Reconstruct with `halves` auto keeps the split.
 - A refinement that continues from another refinement starts each half from that refinement's half map. Otherwise
   both halves start from the same map low-passed to 8 Å or to the reference's resolution, whichever is coarser (a
-  Refine3D from a map without poses: 30 Å, or a start set by the particle size, [[refine3d]]).
+  Refine3D from a map without poses: 30 Å, or a start set by the particle size, [[refine3d]]). When the halves are
+  made again at existing poses (a filament in both inherited halves, a SymExpand that split its copies anew), both
+  start from the same map low-passed to 18 Å or coarser, and the half-set record says so.
 - **Filament segments** overlap their neighbours, so the split is made by filament (`jobs_sources.filament_halves`): segments
   of one filament are never in different halves.
 - **Symmetry-expanded copies** of a particle are the same image, so all copies stay in that particle's half.
@@ -158,10 +160,145 @@ The correction (Chen et al. 2013, the "corrected" FSC) measures that effect dire
 $$\mathrm{FSC}_{true} = \frac{\mathrm{FSC}_{masked} - \mathrm{FSC}_{rand}}{1 - \mathrm{FSC}_{rand}}$$
 
 The random phases are those of a white-noise volume's transform, so the randomised maps stay real and keep their
-power. $\mathrm{FSC}_{rand}$ is the mean of 4 draws at a fixed seed: with a single draw, the 0.143 crossing of a
-beta-galactosidase map (EMPIAR-10204) moved between 2.99 and 3.08 Å with the seed. Shell $k_r$ itself keeps the masked
+power. $\mathrm{FSC}_{rand}$ is the mean of 4 draws at a fixed seed: with a single draw, the 0.143 crossing can move by a
+shell with the seed (the figure below shows an example). Shell $k_r$ itself keeps the masked
 FSC: the mask spreads correlation into it from the intact shells below, the formula would dip there, and its FSC
 (about 0.8) is far from 0.143.
+
+### The correction step by step
+
+The interactive figure below follows the correction on one pair of simulated half maps, from the phases of single
+Fourier coefficients to the corrected curve. It starts with a deliberately bad mask, a hard edge 3 Å inside the
+protein's outline, so that every effect is large enough to see.
+
+{{demo phase-randomisation "The mask correction on two simulated half maps of beta-galactosidase (PDB 5A1A, 30,000 particles, 256 pixels of 1.2 Å). As in the figure at the top of the page, one 18 Å thick layer stands for the map, so rings take the place of shells. Top row: half map 1 with the mask's outline, in the mask, with random phases from $k_r$ on, and that map in the mask. Middle row: the phase differences of the two halves on one ring, in the same four states. Plot: the FSC without a mask, in the mask, of the phase-randomised halves in the mask, and corrected; the grey range is the unbroken run of rings right after $k_r$ in which the randomised curve is 0.66 or more, the coloured area the gap between the masked and the randomised curve, and the small plot, on a logarithmic scale, the factor that the first correction multiplies this gap by (dashed from $k_l$ on: the factor of the second correction). The marks 1 and 2 on the corrected curve are the step at the first corrected ring and the climb that follows it. Drag over a plot to choose the ring. A ring holds far fewer coefficients than a shell, so every curve here is noisier than the curve of a three-dimensional map."}}
+
+What the figure shows, in the order of the computation:
+
+1. **The halves as they are.** On the ring looked at, each Fourier coefficient of half 1 is compared with the same
+   coefficient of half 2. Where both halves hold the structure, the phase differences gather near zero (first dial).
+   The FSC of the ring is close to the mean of the cosines of these differences, weighted by the amplitudes.
+2. **The halves in the mask.** The mask removes the solvent noise, and the differences gather more closely (second
+   dial). This rise is real. Multiplying a map by a mask also convolves its spectrum with the mask's transform, so
+   each ring receives a part of the other rings. The rings of coarse detail are far stronger than those of fine
+   detail, and the halves agree on them almost perfectly, so the part they pass to the finer rings agrees as well. A
+   mask does not correlate two independent noise maps. It carries agreement from the rings that have it to the rings
+   that do not, and a tight or hard-edged mask, whose transform is broad, carries it furthest.
+3. **Random phases.** From ring $k_r$ on, $k_r$ included, each half receives random phases of its own and keeps its
+   amplitudes. The map keeps its coarse shape and its power and loses the structure finer than $k_r$ (third picture).
+   The phase differences are spread evenly around the dial, and the FSC of the ring is zero within noise (third dial).
+4. **Random phases in the mask.** The same mask gathers the differences again (fourth dial), although these halves
+   share nothing from $k_r$ on. This is $\mathrm{FSC}_{rand}$: the agreement that the mask carried across $k_r$ from
+   the intact rings below it. It is highest right past $k_r$ and falls with the distance from it. At the start of the
+   figure it is 0.80 and 0.77 in the first two rings past $k_r$ = 7.3 Å.
+5. **The correction.** The masked FSC is kept through ring $k_r$, although the phases of that ring are already
+   random, and the formula is applied from ring $k_r + 1$ on; the sentence below the plot writes the arithmetic out
+   for the ring looked at. The formula takes the gap between the masked and the randomised curve (shaded) and
+   multiplies it by the factor $1 / (1 - \mathrm{FSC}_{rand})$, which the small plot shows on a logarithmic scale.
+   In the first two corrected rings the gap is 0.15 and 0.14 and the factor 4.9 and 4.3, so the masked FSC of 0.94
+   and 0.91 becomes 0.72 and 0.60: the corrected curve steps down from the 0.96 it keeps at $k_r$ (marked 1). It then
+   climbs back (marked 2), and two things change while it does. $\mathrm{FSC}_{rand}$ falls with the distance from
+   $k_r$ while the masked FSC stays high, so the gap widens; and the factor falls, which by itself would lower the
+   result. Between 7.0 and 6.0 Å the randomised FSC falls from 0.77 to 0.57 under a masked FSC of 0.91 and 0.90: the
+   gap grows from 0.14 to 0.33, the factor falls from 4.3 to 2.3, and their product, the corrected FSC, rises from
+   0.60 to 0.76. The same formula written as
+   $1 - \mathrm{FSC}_{true} = (1 - \mathrm{FSC}_{masked}) / (1 - \mathrm{FSC}_{rand})$ shows the two effects
+   together: the corrected curve lies below 1 by the distance of the masked curve from 1 multiplied by the same
+   factor, 0.09 times 4.3 at 7.0 Å and 0.10 times 2.3 at 6.0 Å. The curves
+   of single rings are noisy, and neither change is even from ring to ring (the factor is largest, 5.3, at 6.5 Å).
+   A part of the step is not removed by any number of draws. The randomised halves measure what the mask carries in
+   when the ring's own coefficients have random phases. In the real halves the part carried in from the intact rings
+   and the signal that the halves share past $k_r$ belong to one structure and add coherently, which they do not in
+   the randomised halves. Where the mask cuts into density, as the starting mask of the figure does, the formula
+   therefore still dips right past $k_r$ and climbs back over several rings ("Dips that the curve leaves again",
+   below).
+6. **The second correction** repeats steps 3 to 5 with random phases from $k_l$ on. $k_l$ is searched after $k_r$:
+   it is the first ring past $k_r$ where the FSC without a mask is below 0.143 (4.7 Å in the figure). The second
+   correction is made only when $k_l > k_r + 1$, that is, when at least one ring lies between the two, and not for a
+   mask too tight to correct (below). Its formula is applied from $k_l$ itself on, and each ring keeps the lower of
+   the two corrected values: at 4.6 Å the first correction gives 0.41 and the second 0.27, and the curve reads 0.27.
+   The gap and the factor drawn in the figure are those of the first correction; the dashed curves are the randomised
+   FSC and the factor of the second. With *Phases random from* moved to the ring just before the crossing of the
+   curve without a mask, $k_l$ would be $k_r + 1$ and the figure states that no second correction is made. The figure
+   applies the one-shell rule to the first two rings (described below under the leakage of shells the halves share
+   below 0.8) and does not make the 16-draw test of a two-shell dip.
+
+The corrected curve of the figure, and of a job, is therefore made of up to three parts: the masked FSC through
+$k_r$; the first correction from $k_r + 1$ on; and from $k_l$ on the lower of the first and the second correction.
+When the mask is too tight to correct, none of these is used and the curve is the FSC without a mask.
+
+Things to try:
+
+1. **Move *Phases random from*.** The peak of the randomised curve follows $k_r$ wherever it is put. The peak belongs
+   to the border between intact and randomised rings, not to a resolution of the map.
+2. **Choose *Loose and soft*** (an edge 8 Å outside the outline, 10 Å wide). The randomised curve stays below
+   0.07 past $k_r$, and the masked and the corrected curve both cross 0.143 at 4.1 Å: there is almost nothing to
+   correct. With the starting mask the masked curve crosses at 3.7 Å and the corrected one at 4.2 Å; without a mask
+   the crossing is at 4.7 Å.
+3. **Average 1, 4 or 16 draws, and draw again.** Each draw is another pair of random maps, and $\mathrm{FSC}_{rand}$
+   has the noise of any FSC. With the starting mask, the corrected crossing of three successive single draws is at
+   4.7, 4.2 and 4.2 Å; the mean of 4 or of 16 draws gives 4.2 Å for all three.
+4. **Make the mask too tight to correct**: an edge 8 Å inside the outline, phases random from 6.1 Å. In the next
+   ring the masked FSC is 0.78 and the randomised one 0.80, and the formula returns −0.11 after dividing by 0.20.
+   This ring belongs to the unbroken run of rings right after $k_r$ in which the randomised FSC is 0.66 or more
+   (6.0 to 5.7 Å, shaded grey), so the value is not a measurement, and the curve that is used is the one without a
+   mask ("A mask too tight to correct", below).
+5. **Keep that mask and move *Phases random from* to 51 Å.** The randomised FSC reaches 0.991 at 34 Å and the factor
+   109: there, a change of 0.001 in the masked or the randomised FSC moves the corrected FSC by 0.1. The corrected
+   values stay near 0.95 in this state, so the mask is not flagged; the plot of the factor shows how little they
+   rest on.
+
+### Reading peaks on your own FSC plot
+
+The FSC card of a job draws the same curves. *corrected (tight mask)* is the corrected curve of the figure,
+*tight mask* the FSC in the mask, *no mask* the FSC without one, and *phases randomised* the randomised curve of the
+first correction, hidden until it is chosen in the legend. *Phase randomisation only (Chen et al. 2013)* is close
+to the figure's first correction alone; it keeps the masked FSC one shell further. $k_r$ is the shell where the
+*no mask* curve first falls below 0.8, and $k_l$ the first shell past $k_r$ where it is below 0.143. Structure in the
+corrected curve that the *tight mask* curve does not have comes from the correction, and its place tells its cause:
+
+- **A step down or a dip right past $k_r$, followed by a climb.** The phases are random from $k_r$ on, but at $k_r$
+  the curve is still the masked FSC, and from $k_r + 1$ on it is the corrected one, so the curve steps down by the
+  size of the correction, which is largest there. Further out $\mathrm{FSC}_{rand}$ falls: the gap between the masked
+  and the randomised curve widens and the factor $1 / (1 - \mathrm{FSC}_{rand})$ falls, and the corrected curve,
+  their product, climbs back towards the masked one and can look like a peak a few shells later. Where the mask cuts
+  through density, the correlation carried in from the intact shells and the signal shared past $k_r$ add coherently
+  in the real halves and not in the randomised ones, which deepens the dip ("Dips that the curve leaves again",
+  below). The FSC is near 0.8 at these shells, far from 0.143, and the resolution is not affected. A deep dip means
+  that the mask is tight, has a narrow edge or cuts through density.
+- **Erratic values where *phases randomised* is close to 1.** The formula divides by $1 - \mathrm{FSC}_{rand}$. At
+  $\mathrm{FSC}_{rand}$ = 0.8, a difference of 0.02 between the masked and the randomised curve becomes 0.1 of
+  corrected FSC, upwards or downwards. The check looks at one range of shells only: the unbroken run that starts at
+  $k_r + 1$ and ends before the first shell where $\mathrm{FSC}_{rand}$ is below 0.66. When the corrected curve is
+  below 0.143 in any shell of that run, the card reports that the mask is too tight for the mask correction and the
+  resolution comes from the *no mask* curve. A shell further out where $\mathrm{FSC}_{rand}$ rises to 0.66 again
+  does not count, and neither does a run that does not start at $k_r + 1$.
+- **A step down at $k_l$.** From $k_l$ on the second correction can replace the value of the first by a lower one.
+  The *Phase randomisation only* curve has no such step, so the two curves part at $k_l$. A larger step means that
+  the mask carries more correlation past the *no mask* curve's crossing. There is no second correction, and no
+  step, when the *no mask* curve is already below 0.143 at $k_r + 1$ or never falls below it.
+- **Values below zero.** Where the halves share nothing, the masked and the randomised FSC are both noise around
+  the same small value, and their difference is negative as often as positive. Negative values past the crossing
+  are expected and mean nothing more.
+- **Small differences between repeated measurements.** $\mathrm{FSC}_{rand}$ is the mean of 4 draws at a fixed seed
+  (16 for the decision on a two-shell dip), so the same half maps and mask always give the same curve. Another mask,
+  box or seed moves the curve by its noise. How far that moves the reported resolution depends on the spacing of the
+  shells ($d^2 / L$ at a resolution $d$ in a box of $L$: 0.035 Å near 3 Å in a 256 Å box), on the slope of the curve
+  where it crosses 0.143, on the mask and on the number of draws, so no difference is small under all conditions.
+  An example: in the figure above (box 307 Å, rings 0.06 Å apart near 4.2 Å, hard
+  mask 3 Å inside the outline) three single draws read 4.7, 4.2 and 4.2 Å and the means of four draws 4.2 Å each. A
+  difference of about 0.05 Å near 3 Å is one shell in a 180 Å box and two in a 360 Å box, and under such conditions
+  it is not a difference between two maps. In a larger box, or on a steep
+  curve measured with many draws, the same difference can be real: compare the interpolated crossings and the
+  curves over several shells.
+
+The resolution is read from the corrected curve at its first fall below 0.143, so a peak that rises above 0.143
+again further out does not count. When a dip of the corrected curve crosses 0.143 and a peak follows it, the number
+depends on the mask more than on the map. Compare the *loose mask* curve, which suffers less from all of the
+effects above; make a mask further from the density and with a wider soft edge ([[maskcreate]]); check that the
+mask does not cut through density (the mask-edge check below); and look at the local resolution
+([[masks-sharpening]]). The mask is not to be chosen by the number it gives: the resolution that a looser, softer
+mask confirms is the one to report.
 
 **Dips that the curve leaves again.** Where the halves share signal past $k_r$ and the mask cuts into density, the
 formula can still dip over several shells past $k_r$ and then climb back: the leakage of the intact shells and the
@@ -189,15 +326,11 @@ and 0.82 at $k_l$ and $k_l + 1$ (6.5 Å); the resolution stays 3.93 Å (3.84 to 
 changed by the raising). On other phantoms (`scripts/fsc_dip_eval.py`: box 96,
 four seeds, masks from loose to cutting density, a rigid core with a mask on the core alone) no crossing moved, and in a
 tight mask the raised shells came closer to the truth (mean absolute error 0.068 to 0.032). A real gap of three shells
-right past $k_r$ is hidden in the curve; its crossing was already read far past the gap before. Two refinements of
-4,452 β-galactosidase particles from the same start, in the automatic mask and in a mask that cuts 20 % of the density,
-gave the same resolution and the same map-model FSC against 6CVM (mean 4–3 Å 0.6561 and 0.6559, 0.6567 and 0.6566).
+right past $k_r$ is hidden in the curve; its crossing was already read far past the gap before.
 This raising is not applied by default (`abinitio.FILL_DIPS`; a caller asks for it with `fill=True`). In a
 refinement the curve also sets the alignment band and the growth of the automatic mask, and there the raised curve
-changed the run: a refinement of EMPIAR-10309 (A2A receptor–mini-Gs–Nb35, C1, 30 Å start, defaults) read
-10.7 Å instead of 12.35 Å at its second iteration, grew its mask twice afterwards and ended with a lower map-model FSC
-against the deposited model (0.231 against 0.267 in the 5.14–4.11 Å band; the spread over three seeds was 0.008). The
-curves therefore keep the formula's dips; the paragraph above describes what the option does.
+can change the run: a finer reading in an early iteration widens the alignment band and grows the mask before
+the map supports it. The curves therefore keep the formula's dips; the paragraph above describes what the option does.
 
 The mask's soft edge sets the depth of these dips. With the phantom's mask binarised at half height and given an
 outward cosine edge of 2, 4, 8, 12 or 16 voxels (2.6 to 21 Å), the first dip was 0.13, 0.13, 0.10, 0.06 and 0.03 deep
@@ -219,8 +352,8 @@ intact in the randomised maps too, so the correlation the mask spreads from them
 subtracted. For maps whose unmasked FSC never reaches 0.8, $k_r$ is one of the first shells and nothing of that kind
 is corrected. Half maps of pure-noise particles refined from a shared 15 Å start (box 64, a mask of 3 % of the box)
 reported 10.5 Å this way, with an unmasked FSC of 14.8 Å. A second correction therefore randomises from $k_l$, the
-first shell where the unmasked FSC falls below 0.143, and from $k_l$ on each shell keeps the lower of the two
-corrected values. As at $k_r$, the mask spreads the correlation of the intact shells into the first randomised shells
+first shell past $k_r$ where the unmasked FSC is below 0.143, and from $k_l$ on each shell keeps the lower of the two
+corrected values. It is made only when $k_l > k_r + 1$. As at $k_r$, the mask spreads the correlation of the intact shells into the first randomised shells
 $k_l$ and $k_l + 1$, where the second curve can dip below 0.143 although the halves share signal there. A dip of one
 of these shells that the next two shells leave again (both at or above 0.143) is therefore not taken; a dip further
 out, or one the curve does not leave, is.
@@ -246,12 +379,8 @@ result is therefore identical to that of the one-shell rule.
 
 The extra draws continue the job's own noise sequence; they are drawn once and kept, so a map whose curve shows the
 pattern pays most of the cost only on its first call, although the pattern recurs on every call for that map and mask
-(each refinement iteration, each mask of the FSC set, sharpening). On 16 CPU threads of a shared machine, a corrected
-FSC with both corrections took about 0.55, 1.6 to 1.9 and 6.4 to 6.7 s at boxes 192, 256 and 360; a curve with the
-pattern added about 1.2, 3.7 and 10 to 11 s on the first call and 0.5 to 0.65, 1.5 to 1.6 and 4.6 to 4.7 s on later
-calls, so that a later call cost 1.7 to 2.2 times a call without the pattern. On an RTX 5090 at box 360 a call
-without the pattern took 1.3 to 1.5 s, and one with it 6.3 s the first time (the draws are made on the CPU) and 1.48 s
-after.
+(each refinement iteration, each mask of the FSC set, sharpening). The draws are made on the CPU, so the first call
+for such a map takes longer than later ones.
 
 The threshold was chosen on synthetic half maps of box 64 that share nothing past a 15 or 12 Å low-pass, in soft
 spherical masks of 0.3 to 3 % of the box (8 conditions, 2 × 100 seeds each; in one condition only 69 and 73 of the
@@ -267,19 +396,14 @@ one shell coarser than with RELION's correction alone fell from 24 with the one-
 rule. The smallest recoveries of signal dips were 1.39 (tuning) and 1.56 (held out) spreads, both rejected. The
 margin on both sides of the threshold is therefore narrow.
 
-A half-map pair in a tight mask (box 192 at 2.149 Å per pixel, a mask of 2.2 % of the box), whose second curve reads
-0.037, 0.139, 0.186 and 0.217 at shells $k_l$ to $k_l + 3$, read 7.80 Å without the second correction (interpolated
-crossings). With the one-shell rule it read 9.65 Å on 8 of 10 random seeds that share no draws. With the two-shell
-rule it read 7.93 to 8.05 Å on all 10, and on 17 of 17 seeds in all; its dips recovered by 1.71 to 2.63 spreads and
-were all left out. Before the 16-draw decision, the two-shell rule read 9.65 Å on 3 of these 10 seeds. The remaining
-difference of about 0.2 Å from 7.80 Å is the second correction itself at shells $k_l + 2$ onwards (0.186 and 0.217
-against 0.334 and 0.322 from RELION's correction alone), not the dip. `scripts/fsc_leak_dip_eval.py` repeats the
-synthetic measurements.
+On a half-map pair in a tight mask whose second curve dips just below 0.143 at $k_l$ and recovers in the next two
+shells, the one-shell rule reads the map at the dip, far coarser than the curve without the second correction, while
+the two-shell rule leaves the dip out; with only 4 draws, whether it did so depended on the seed, which is why the
+decision uses 16. `scripts/fsc_leak_dip_eval.py` repeats the synthetic measurements.
 
-On half maps with signal in their own masks, the second correction left the reported resolution unchanged on 6 of 8
-sets and coarsened two maps in masks of 1.1 % of the box, from 2.965 to 2.987 Å and from 2.882 to 2.902 Å. The sets
-included beta-galactosidase (EMPIAR-10204) at 5,000 to 153,000 particles and T20S (EMPIAR-10025), in masks of 1.1 to
-3.4 % of the box. The two-shell rule gave the same numbers as the one-shell rule on all 8.
+On half maps with signal in their own masks, the second correction is expected to change the reported resolution
+little: it subtracts only correlation that the halves share below the unmasked FSC's 0.143 crossing, and the
+two-shell rule reads such maps as the one-shell rule does.
 
 The job parameter `fsc_leakage` records which rule a job uses: 0 none, 1 the one-shell rule, 2 the two-shell rule
 above (the default). A job keeps its value when it is run again, restarted, or made again with other inputs.
@@ -292,27 +416,21 @@ compared with RELION's numbers, jobs also report the first correction alone on t
 randomisation only (Chen et al. 2013)* and hidden until chosen in the legend, and `resolution_relion_a` / `resolution_relion_interp_a`
 in the summary. It is never the resolution, and the loops inside a refinement do not use it. When it reads more than
 0.3 Å finer than the reported resolution, the card notes that the mask is tight.
-On five half-map pairs with their masks, the phase-randomisation-only curve against relion_postprocess 5.0.1 (resolutions in Å,
-shell rule / interpolated crossing; band = mean FSC from 1.3 times RELION's crossing to the crossing):
-
-| Half maps and mask | relion_postprocess | Phase randomisation only | Reported (leakage-corrected) | Band, RELION / phase randomisation only |
-|---|---|---|---|---|
-| HIV-1 capsid, RELION's tutorial refinement, tutorial FSC mask (4.4 % of the box) | 3.32 / 3.30 | 3.32 / 3.28 | 3.32 / 3.31 | 0.428 / 0.431 |
-| HIV-1 capsid, Celeris refinement of 8,997 particles, same mask | 3.32 / 3.30 | 3.32 / 3.30 | 3.32 / 3.31 | 0.474 / 0.471 |
-| β-galactosidase (EMPIAR-10204), 4,802 particles, automatic mask (2.0 %) | 2.91 / 2.89 | 2.91 / 2.89 | 2.91 / 2.89 | 0.428 / 0.426 |
-| β-galactosidase, a second refinement of the same data, automatic mask | 2.99 / 2.99 | 3.02 / 2.99 | 3.02 / 3.00 | 0.390 / 0.390 |
-| EMPIAR-13735 ribosomes (tomography), the job's FSC mask (17 %) | 9.38 / 9.26 | 9.38 / 9.19 | 9.38 / 9.19 | 0.354 / 0.358 |
-
-The shell-rule numbers agree on four pairs; on the fourth the curve lies on 0.143 at that shell. The largest
-difference of a single shell, 0.12, lay just past $k_r$. The phase-randomisation-only curve randomises the phases of every
-coefficient whose exact radius is $k_r$ or more, keeps the masked FSC through shell $k_r + 1$ and corrects it from
-shell $k_r + 2$.
-Against relion_postprocess with four random seeds on three pairs (the phantom's focus mask above, with
-relion_postprocess 5.1.0; β-galactosidase in its automatic mask and in a mask cutting 20 % of the density) the largest
-difference of a shell is 0.023 to 0.060, 0.014 to 0.023 and 0.015 to 0.024 (RELION uses one phase-randomisation draw,
-Celeris the mean of four), and the resolution lies within the range of RELION's seeds (on the phantom 3.88 Å against
-3.75 to 3.93 Å). The phase-randomisation-only curve keeps RELION's dip from $k_r + 2$ on; the reported curve corrects
-from $k_r + 1$, and its dip begins one shell earlier.
+The phase-randomisation-only curve randomises the phases of every coefficient whose exact radius is $k_r$ or more,
+keeps the masked FSC through shell $k_r + 1$ and corrects it from shell $k_r + 2$, as relion_postprocess does. It was
+compared with relion_postprocess of RELION 5.0.1 (three random seeds of its phase randomisation) on the same half maps
+and masks of five refinements: two Refine3D jobs on β-galactosidase (EMPIAR-10204), a Refine3D job and a fixed-pose
+reconstruction on HCN1 (EMPIAR-10081), and a helical Refine3D job on tobacco mosaic virus (EMPIAR-13339). The 0.143
+crossing equalled RELION's on four (2.905, 3.739, 3.782 and 3.654 Å) and lay within the range of RELION's three seeds
+on the other β-galactosidase map (2.923 Å against 2.896–2.923 Å); the mean difference between the two curves was at
+most 0.0034, and on the helical map, whose FSC stays high to the Nyquist limit, the two curves coincided in every
+shell. RELION uses one phase-randomisation draw and Celeris the mean of four, so single shells can differ by the
+spread of one draw. On the final half maps of the RELION 5 tomography tutorial's HIV-1 capsid refinement
+(EMPIAR-10164, 9,038 particles, the tutorial's FSC mask), relion_postprocess read 3.32 Å (3.300 Å interpolated), the
+phase-randomisation-only curve 3.32 Å (3.284 Å) and the reported, leakage-corrected curve 3.32 Å (3.311 Å)
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-hiv-gap.md), section "relion_postprocess on
+the final half maps"). The phase-randomisation-only curve keeps RELION's dip from $k_r + 2$ on; the reported curve
+corrects from $k_r + 1$, and its dip begins one shell earlier.
 
 **Why the reported number keeps the second correction.** The two curves were compared with the truth on phantoms
 (`scripts/fsc_leakage_truth_eval.py`: box 96 at 2 Å per voxel, a particle of Gaussian blobs, 8 noise seeds per
@@ -343,8 +461,10 @@ correction; when comparing with RELION, read the phase-randomisation-only number
 **A mask too tight to correct.** In the shells just past $k_r$ a very tight mask can still correlate the randomised
 halves strongly. Where $\mathrm{FSC}_{rand} \geq 0.66$, the formula divides a small difference by
 $1 - \mathrm{FSC}_{rand} \leq 1/3$, and the corrected value is not a measurement: a few hundredths of disagreement
-become 0.1 to 0.2 of corrected FSC, and a dip below 0.143 there would be read as a resolution of 20 Å or worse. When
-the corrected curve dips below 0.143 in those shells, the mask is flagged "mask too tight for the mask correction",
+become 0.1 to 0.2 of corrected FSC, and a dip below 0.143 there would be read as a resolution of 20 Å or worse. The check
+covers the unbroken run of shells that starts at $k_r + 1$ and ends before the first shell where
+$\mathrm{FSC}_{rand}$ is below 0.66 (`maputil.tight_mask_dip`, in the code below). When
+the corrected curve is below 0.143 in any shell of that run, the mask is flagged "mask too tight for the mask correction",
 and the unmasked FSC is used instead: for the reported resolution and for a refinement's alignment band, FSC weights
 and Wiener weights alike (RELION's post-processing falls back to the unmasked FSC in the same situation). The masked
 curve is shown beside it as secondary, with the advice to use a looser mask. The fallback is always recorded: in the
@@ -432,9 +552,9 @@ Condition 4 keeps a focus mask whose edge crosses better-ordered density next to
 when the reported resolution is the core's. The consequence is that an imprint which does not change the reported
 number (a core at or near the reported resolution) is not flagged, even when the edge shell reads finer.
 
-Calibration on simulated half maps and on the half maps and masks of finished jobs (corrected FSC 0.143, RELION's
+Calibration on simulated half maps (corrected FSC 0.143, RELION's
 shell rule; z is the band difference in standard errors). The reported number of a simulated pair is the corrected
-FSC in the whole mask, that of a job the job's own corrected curve. The simulated pairs come from
+FSC in the whole mask. The simulated pairs come from
 `scripts/fsc_wiki_phantoms.py`: at box 80 a lumpy particle of Gaussian atoms 68 Å across in a soft spherical mask; the
 imprint is white noise low-passed to 6 Å, the same in both halves, in a band 6 Å wide about the mask's half-height
 surface; at box 360 an ordered particle 180 Å across whose layers carry B-factors of 30, 80 and 200 Å² from the
@@ -448,24 +568,16 @@ centre out, and a ring of density low-passed to 20 Å (a disordered detergent be
 | the particle at full detail (to Nyquist, 4 Å), no imprint | the same mask | 4.00 Å | 4.00 Å | 4.00 Å | – | no |
 | simulated, box 360 at 1 Å/px: the ordered particle | automatic masks (two noise seeds) | 3.64 Å | 3.46-3.50 Å | 4.80-4.87 Å | – | no |
 | the same particle with the belt | a focus mask on the belt, its inner edge through the particle's outer layer | 6.32 Å | 7.50 Å | 5.63 Å | 34.9 | no (condition 4) |
-| beta-galactosidase (EMPIAR-10204), box 256 and 450, three refinements | Refine3D, automatic masks | 2.90-2.99 Å | 2.72-2.82 Å | 3.09-3.16 Å | – | no |
-| HCN1 (EMPIAR-10081), box 256 | Refine3D, automatic masks (two runs) | 3.74-3.78 Å | 3.62-3.66 Å | 4.16-4.32 Å | – | no |
-| the same | LocalRefine, a focus mask on part of the channel (four runs) | 3.66-3.96 Å | 3.36-3.47 Å | 3.66-4.27 Å | – | no |
-| beta-galactosidase, box 96 | InitialModel, D2 | 7.08 Å | 7.08 Å | 7.08 Å | – | no |
-| HIV-1 capsid (RELION tomography tutorial), box 128 at bin 2 | TomoRefine3D, C6 | 5.40 Å | 5.40 Å | 5.40 Å | – | no |
-| EMPIAR-10988, box 96 at 6.74 Å/px (two refinements) | TomoRefine3D | 22.31, 26.96 Å | 21.57, 107.8 Å | 29.41, 35.95 Å | – | no (not measured) |
-| hand-picked tomography particles, box 32 at 13.48 Å/px (two refinements) | TomoRefine3D | 26.96, 43.14 Å | 35.95, 33.18 Å | 35.95, 35.95 Å | – | no (one not measured) |
 
-On refinements of ordered particles the core reads finer than the edge shell: the surface of a particle is more
-flexible than its interior. On coarse maps the two read alike, or the core is too small to measure against its
-noise. A hollow particle (a capsid, a ring) has its core in the protein wall, because the core is cut from the mask's
-half-height region. TomoClass3D runs the check per class through its class FSC files. The check takes
-0.6 s at box 256 and 1.7 s at box 450 on one GPU (2 and 9 s on 16 CPU cores).
+On refinements of ordered particles the core is expected to read finer than the edge shell, as in the simulated
+ordered particle above: the surface of a particle is more flexible than its interior. On coarse maps the two read
+alike, or the core is too small to measure against its noise. A hollow particle (a capsid, a ring) has its core in the protein wall, because the core is cut from the mask's
+half-height region. TomoClass3D runs the check per class through its class FSC files.
 
 ## The regularised-halves FSC
 
-Some programs report the FSC of half maps that were filtered before the comparison; cryoSPARC's non-uniform
-refinement, for example, reports the FSC of adaptively regularised half maps. Such a number is not comparable with
+Some programs report the FSC of half maps that were filtered before the comparison; non-uniform refinement
+(Punjani et al. 2020), for example, reports the FSC of adaptively regularised half maps. Such a number is not comparable with
 the FSC of raw half maps. Every refinement therefore reports one more curve, labelled *regularised halves*: the FSC
 of the two half maps after each was locally regularised **from its own statistics** ([[localreg]], the regulariser of
 Refine3D's `local_reg` at its defaults), in the same mask and with the same correction as the corrected curve. It is
@@ -481,7 +593,7 @@ and shared noise would show as an excess of the left side. On a phantom with an 
 noise (box 64, four noise draws) the mean excess between 8 and 2.2 Å was $-0.004$ to $0.003$ for the raw halves and
 $0.000$ to $0.019$ for halves regularised alone, against $0.019$ to $0.038$ for halves regularised with gains taken from
 their average. In two Refine3D runs of public data (box 256), beta-galactosidase (EMPIAR-10204) read 3.06 Å raw and
-2.92 Å regularised, HCN1 (EMPIAR-10081) 3.78 Å and 3.54 Å. The calculation takes about 1.3 s at box 300 on one GPU and
+2.92 Å regularised, HCN1 (EMPIAR-10081) 3.78 Å and 3.54 Å. The calculation takes about 1.3 s at box 300 on one RTX A5000 GPU and
 works on copies of the maps; `CELERIS_REGULARISED_FSC=0` turns it off.
 
 ## Directional FSC, cFAR and SCF
@@ -492,11 +604,13 @@ detect this:
 
 - **Directional (conical) FSC** (3DFSC, Tan et al. 2017): the FSC per shell counting only the Fourier voxels within
   20° of each of 300 directions, corrected for the mask cone by cone like the global curve. From it come the
-  resolution per direction; the **sphericity** of the surface at radius $1/d(u)$ (1 for an isotropic map, below about
-  0.9 for a clear missing cone); and the **cFAR**, the conical FSC area ratio: per cone the area $\sum_r r^2 C_r$ from
+  resolution per direction; the **sphericity** $\pi^{1/3} (6V)^{2/3} / A$ of the surface at radius $1/d(u)$, $d(u)$
+  the direction's 0.143 crossing (1 for an isotropic map, below about 0.9 for a clear missing cone). The 3DFSC program
+  measures sphericity on its 3DFSC volume thresholded at FSC 0.5 by default (`--ThresholdForSphericity`), so its value
+  is not this one: the same half maps read different sphericities at the two thresholds. The **cFAR**, the conical FSC area ratio: per cone the area $\sum_r r^2 C_r$ from
   the origin to the shell where that cone's FSC first falls below 0.143, and the smallest area over the largest
   (below 0.5 warns of preferred orientation). A synthetic map with a 30° missing cone, resolved to 12 Å, reads a cFAR
-  of 0.081. INX-6 (EMPIAR-10291, C8) reads a sphericity of 0.993, beta-galactosidase (EMPIAR-10204, D2) 0.973. The
+  of 0.081. The
   300 cones overlap (their axes are about 12° apart), so neighbouring cones are not independent.
 - **SCF**, the sampling compensation factor (Baldwin and Lyumkis 2020), from the poses alone: each view fills the
   central plane perpendicular to it ([[projection]]). With $S(k)$ the number of planes through Fourier direction $k$,
@@ -540,6 +654,16 @@ The two readings of a curve: the shell rule and the interpolated crossing.
 The phase-randomisation correction, with the tight-mask check:
 
 {{code celeris.abinitio.corrected_masked_fsc}}
+
+The shell $k_r$ the randomisation starts from:
+
+{{code celeris.abinitio.randomise_from}}
+
+The run of shells right after $k_r$ that the tight-mask check covers, and the check:
+
+{{code celeris.maputil._unmeasured_run}}
+
+{{code celeris.maputil.tight_mask_dip}}
 
 The set of curves, the regularised halves, and the directional numbers:
 
@@ -606,4 +730,4 @@ The job page's FSC card shows the set of curves with the 0.143 and 0.5 lines, an
 
 ## References
 
-{{refs rosenthal_henderson2003 henderson2012 vanheel_schatz2005 scheres_chen2012 chen2013 tan2017 baldwin_lyumkis2020}}
+{{refs rosenthal_henderson2003 henderson2012 vanheel_schatz2005 scheres_chen2012 chen2013 tan2017 baldwin_lyumkis2020 punjani2020}}

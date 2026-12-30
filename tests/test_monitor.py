@@ -151,3 +151,53 @@ def test_cluster_jobs_show_their_lane_wait_and_node(tmp_path, monkeypatch):
     res = json.load(open(os.path.join(cluster.cluster_dir(p.job(j.id)), "resources.json"), encoding="utf-8"))
     assert res["host"] and res["samples"] and res["samples"][0]["mem_total_gb"] > 0     # sampled on "the node"
     assert monitor.cluster_jobs(p) == []                              # ended: no longer on the lane
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in nvidia-smi is a script")
+def test_a_cpu_installation_shows_no_gpu(tmp_path, fake_smi, monkeypatch):
+    """A CPU-only installation on a machine with GPUs showed their load in the header ("GPUs 83 %") and a "GPU on this
+    machine" section on every form (Import movies too), though none of its jobs uses them. With gpu.cpu_install the
+    monitor lists no GPU and the lanes answer says cpu_install, which compute.js's gpuShareHtml reads."""
+    import shutil
+    import subprocess
+    from fastapi.testclient import TestClient
+    from celeris import webapp
+    monkeypatch.setattr(gpu, "cpu_install", lambda: True)
+    p = Project(str(tmp_path / "prj"))
+    c = TestClient(webapp.create(str(tmp_path / "web"), project_dir=p.root))
+    H = {"x-celeris-project": p.root}
+    assert c.get("/api/project/monitor", headers=H).json()["last"]["gpus"] == []
+    assert c.get("/api/project/lanes", headers=H).json()["cpu_install"] is True
+    if not shutil.which("node"):
+        return
+    js = open(os.path.join(REPO, "celeris", "web", "compute.js"), encoding="utf-8").read()
+    i = js.index("function gpuShareHtml(")
+    fn = js[i:js.index("\nfunction gpuShareValue", i)]
+    script = fn + r"""
+const assert = require('node:assert/strict');
+const esc = String, laneField = () => ({label: 'l', help: 'h'});
+let LANES = {cpu_install: true, cpu_jobs: []};
+assert.equal(gpuShareHtml('MotionCtf', {}), '');
+LANES = {cpu_install: false, cpu_jobs: ['Select']};
+assert.equal(gpuShareHtml('Import', {}), '');
+assert.equal(gpuShareHtml('Select', {}), '');
+assert.match(gpuShareHtml('MotionCtf', {}), /GPU on this machine/);
+"""
+    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True, timeout=20)
+
+
+def test_cpu_install_reads_the_build_not_the_machine(monkeypatch):
+    """CELERIS_DEVICE decides when set; else the PyTorch build (a CUDA build is not a CPU installation)."""
+    f = gpu.cpu_install.real
+    monkeypatch.setenv("CELERIS_DEVICE", "cpu")
+    assert f() is True
+    monkeypatch.setenv("CELERIS_DEVICE", "cuda")
+    assert f() is False
+    monkeypatch.delenv("CELERIS_DEVICE")
+    monkeypatch.setattr(gpu.torch.version, "cuda", "12.8")
+    assert f() is False
+    monkeypatch.setattr(gpu.torch.version, "cuda", None)
+    monkeypatch.setattr(gpu.torch.version, "hip", None)
+    monkeypatch.setattr(gpu.torch, "__version__", "2.15.0+cpu")
+    monkeypatch.setattr(gpu.sys, "platform", "linux")
+    assert f() is True

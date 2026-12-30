@@ -67,10 +67,11 @@ from typing import ClassVar
 import numpy as np
 
 from . import pathmap
-from .project import SET_JOBS, Project, logged
+from .project import SET_JOBS, Project, logged, put_json
+from .jobrules import TOMO_POSE_TABLE_JOBS
 from .pickjobs import PICK_JOB_TYPES
 
-STA_TYPES = ("TomoRefine3D", "TomoReconstructParticle", "TomoClass3D") + PICK_JOB_TYPES
+STA_TYPES = TOMO_POSE_TABLE_JOBS + PICK_JOB_TYPES
 SPA_TYPES = ("Refine3D", "Class3D", "HeteroRefine", "LocalRefine", "Reconstruct", "TemplateMatch", "CtfRefine",
              "Sieve")
 PARTICLE_TYPES = STA_TYPES + SPA_TYPES + ("Select",)
@@ -108,6 +109,13 @@ class PlaceMoleculesSettings:
     segmentation: tuple = ()            # segmentations drawn as surfaces in the tomograms: MembraneSegment jobs or label /
                                         # probability .mrc files on a tomogram's grid (a file named after its tilt series)
     seg_level: float = 0.5              # a probability map's level (label maps keep their labels)
+    seg_grid: str = "binned"            # how a segmentation file with a coarser voxel than the tomogram sits on it:
+                                        # binned = made on the tomogram binned by averaging blocks of voxels (the two
+                                        # volumes share their corner); centred = a grid of its own centred like the
+                                        # tomogram's (a reconstruction at the coarser pixel, a Fourier-cropped copy:
+                                        # voxel n // 2 on the tomogram's centre). The two differ by half a tomogram
+                                        # voxel at bin 2; nothing in a file says which it is. Same voxel size: no
+                                        # difference. MembraneSegment jobs: their own record
     paste_volume: bool = False          # also write the maps pasted at their poses on each tomogram's grid (an MRC) and
                                         # a label map (type number where a copy is above its level)
     residual: bool = True               # micrographs: write residual micrographs (each placed particle's CTF-modulated
@@ -150,7 +158,8 @@ def spec():
                           classes=False, doc="membranes (MembraneSegment) or label / probability maps (.mrc) shown as "
                                              "surfaces; each copy's distance to them"),
                     Input("micrographs", ("MotionCtf",) + SET_JOBS, optional=True, no_default=True,
-                          doc="single particles: only these micrographs (a Curate / Starred / Best micrographs job's "
+                          doc="single particles: only these micrographs (a Curate / Starred / Best micrographs / "
+                              "Micrograph subset job's "
                               "set, or a Motion & CTF job's)"),
                     Input("tomograms", TOMOGRAM_TYPES, optional=True, no_default=True,
                           doc="the tomograms to show (default: those of the particles' lineage, else the project's "
@@ -269,7 +278,9 @@ def place_molecules_job(project: Project, micrographs=None, tomograms=None, s: P
             j = project.job(parse_ref(m)[0])
             if j.id not in [x.id for x in ins]:
                 ins.append(j)
-    from .placeseg import is_file
+    from .placeseg import SEG_GRIDS, is_file
+    if s.seg_grid not in SEG_GRIDS:
+        raise ValueError(f"seg_grid: one of {', '.join(SEG_GRIDS)}, not {s.seg_grid!r}")
     for r in s.segmentation or ():
         if r in (None, "", 0) or is_file(r):
             continue
@@ -810,6 +821,7 @@ def write_glb(path: str, meshes: list, nodes: list):
 
 def write_star(path: str, unit: dict, rows: list):
     """RELION 3 style particles for ArtiaX / RELION: coordinates in the tomogram's voxels, angles of M."""
+    from .star import _token                 # (a name with a space in quotes, as star.write_star)
     from .tomo_pick import euler
     lines = ["", "# Celeris PlaceMolecules: copies at their poses (rlnAngle* of M = Ms Mp: map frame -> tomogram)",
              "", "data_particles", "", "loop_"]
@@ -825,8 +837,9 @@ def write_star(path: str, unit: dict, rows: list):
         ang = euler(d["M"])
         for i in range(len(vox)):
             sc = d["score"][i]
-            lines.append(f"{unit['name']} {vox[i, 0]:.2f} {vox[i, 1]:.2f} {vox[i, 2]:.2f} {ang[i, 0]:.3f} "
-                         f"{ang[i, 1]:.3f} {ang[i, 2]:.3f} 0 0 0 {tnum} {tname}/{int(d['uid'][i])} "
+            img = _token(f"{tname}/{int(d['uid'][i])}")
+            lines.append(f"{_token(unit['name'])} {vox[i, 0]:.2f} {vox[i, 1]:.2f} {vox[i, 2]:.2f} {ang[i, 0]:.3f} "
+                         f"{ang[i, 1]:.3f} {ang[i, 2]:.3f} 0 0 0 {tnum} {img} "
                          f"{(sc if np.isfinite(sc) else 0):.4f}")
     with open(path + ".tmp", "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -1109,7 +1122,8 @@ def run_place_molecules(project: Project, job, log=print) -> dict:
     elif s.segmentation:
         from .placeseg import build
         t1 = time.time()
-        segments = build(project, job, s.segmentation, units, insts, level=float(s.seg_level), log=log)
+        segments = build(project, job, s.segmentation, units, insts, level=float(s.seg_level), log=log,
+                         grid=s.seg_grid)
         log(f"[place] segmentations: {time.time() - t1:.1f} s")
     check, resid = {}, {}
     if kind == "spa":
@@ -1143,8 +1157,7 @@ def run_place_molecules(project: Project, job, log=print) -> dict:
     if kind == "spa":
         log(f"[place] image work on {dev}: {sp.CLOCK.line()}")
     for un in insts:
-        with open(os.path.join(data, "instances", f"{un}.json"), "w", encoding="utf-8") as fh:
-            json.dump(instance_json(un, insts[un]), fh, separators=(",", ":"))
+        put_json(os.path.join(data, "instances", f"{un}.json"), instance_json(un, insts[un]), separators=(",", ":"))
     tpub = [{k: v for k, v in t.items() if k not in ("map_abs",)} for t in types]
     for t in tpub:
         t["map"] = project.rel(t["map"])
@@ -1159,9 +1172,7 @@ def run_place_molecules(project: Project, job, log=print) -> dict:
         t.pop("map_abs", None)
     for sg in scene["segments"]:
         sg.pop("_lods", None)
-    os.makedirs(os.path.dirname(scene_path(job)), exist_ok=True)
-    with open(scene_path(job), "w", encoding="utf-8") as fh:
-        json.dump(scene, fh, indent=1)
+    put_json(scene_path(job), scene, indent=1)        # (the page reads it while a job runs again: whole or the old one)
     _check_figure(job, scene)
     if resid:
         _residual_figure(job, resid)
@@ -1275,9 +1286,11 @@ def scene_of(project: Project, job) -> dict:
 def instances_of(project: Project, job, unit: str) -> dict:
     j = project.job(job)
     sc = scene_of(project, j)
+    from .placeseg import _inside
     p = os.path.join(project.abs(sc["data"]), "instances", f"{unit}.json")
-    if not os.path.exists(p) or os.sep in unit or unit.startswith("."):
-        raise FileNotFoundError(f"{j.name}: no copies in {unit}")
+    if not os.path.exists(p) or re.search(r"[/\\]", unit) or unit.startswith(".") \
+            or not _inside(p, os.path.join(project.abs(sc["data"]), "instances")):   # (either separator; links by
+        raise FileNotFoundError(f"{j.name}: no copies in {unit}")                      # real path, as seg_mesh)
     with open(p, encoding="utf-8") as fh:
         return json.load(fh)
 
@@ -1415,12 +1428,13 @@ def reexport(project: Project, job, sc: dict, log=print):
     for t in sc["types"]:
         meshes[t["key"]] = lod_meshes(project.abs(t["map"]), t["level"], rule=s.surface_rule)
         t["map_abs"] = project.abs(t["map"])
-    from .placeseg import seg_path
+    from .placeseg import _inside, seg_path
     for sg in sc.get("segments") or []:             # (their surfaces: the page's meshes; the glTF had lost them)
         for un, e in (sg.get("units") or {}).items():
             n = len(e.get("lods") or [])
-            for i in range(min(2, n)):
-                if not os.path.exists(seg_path(job, sg["key"], un, i)):
+            for i in range(min(2, n)):              # (a link to a file outside the segments folder is not read)
+                if not os.path.exists(seg_path(job, sg["key"], un, i)) or \
+                        not _inside(seg_path(job, sg["key"], un, i), os.path.join(job.data_path, "segments")):
                     break
                 with open(seg_path(job, sg["key"], un, i), "rb") as fh:
                     sg.setdefault("_lods", {}).setdefault(un, []).append(read_mesh_bytes(fh.read()))

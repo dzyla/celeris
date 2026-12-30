@@ -81,6 +81,52 @@ def room(path: str) -> float:
     except (OSError, AttributeError, ValueError):
         return float("inf")
     return float(u.free - min(RESERVE_MAX, RESERVE_FRAC * u.total))
+
+
+class NoRoom(ValueError):
+    """Not enough disk space for a write (one plain sentence with the size needed)."""
+
+
+_PROMISED: dict = {}                    # disk (st_dev) -> bytes promised to writes of this process still running
+_PROMISE_LOCK = threading.Lock()
+
+
+def _device(path: str):
+    d = path
+    while d and not os.path.exists(d):
+        d = os.path.dirname(d)
+    try:
+        return os.stat(d or ".").st_dev
+    except OSError:
+        return None
+
+
+@contextmanager
+def promise(path: str, nbytes: float, what: str, fix: str = ""):
+    """Hold room for a write of nbytes under path while it runs: NoRoom (one sentence with the size needed, then fix)
+    when room(path) less what other writes of this process were promised on that disk is smaller - so the workers of
+    one job (one tilt series per GPU) cannot together write past the disk's reserve. A job writing its results without
+    it stops only when the disk is full (other jobs and programs on that disk then fail too)."""
+    nbytes = max(0.0, float(nbytes))
+    key = _device(path)
+    with _PROMISE_LOCK:
+        free = room(path) - _PROMISED.get(key, 0.0)
+        if nbytes > free:
+            raise NoRoom(f"Not enough disk space for {what}: {nbytes / 1e9:.2f} GB are needed and "
+                         f"{max(free, 0.0) / 1e9:.2f} GB is free beyond the disk's reserve"
+                         + (f"; {fix}" if fix else "") + ".")
+        _PROMISED[key] = _PROMISED.get(key, 0.0) + nbytes
+    try:
+        yield
+    finally:
+        with _PROMISE_LOCK:
+            left = _PROMISED.get(key, 0.0) - nbytes
+            if left > 0:
+                _PROMISED[key] = left
+            else:
+                _PROMISED.pop(key, None)
+
+
 BUSY_WAIT = 600.0           # s: longest wait for a file another job is copying (then the original is read)
 PROGRESS_S = 20.0           # s: a copy still running says how far it is in the job's log this often
 USAGE_TTL = 10.0            # s: the cache's size is re-measured (a scan) at most this often per process for a copy

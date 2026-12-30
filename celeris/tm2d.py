@@ -107,18 +107,19 @@ from .abinitio import Volume, euler_to_matrix, local_rotations, matrix_to_euler,
 from .engine import Optics, ctf_2d, freqs
 from .jobspec import params_of, settings_of
 from .preprocess import _grid, crop_half
-from .project import Job, Project, logged, particle_uids
+from .project import SET_JOBS, Job, Project, logged, particle_uids
 from .tm2d_search import (_batch, _check_triton, _dedup_orient, _greedy_keep, _GRIDS, _lp, _MIC_VALUES, _mic_values,
-    _ONE_PASS, _para, _patches, _PLANES, _REDUCE, _reduce, _reduce_kernel, _SLICE, _SLICE_DTYPE, _slice_kernel,
+    _UNWRAPPED_STATS, PaddedBand, _ONE_PASS, _para, _patches, _PLANES, _REDUCE, _reduce, _reduce_kernel, _SLICE, _SLICE_DTYPE, _slice_kernel,
     _slice_points, _SVD_ACC16, _SVD_CONFIG, _svd_max, _svd_max_kernel, _svd_max_torch, _SVD_OFF, _SVDMAX, _TRITON,
     _VECTORS, _vectors_kernel, asym_directions, Band, band_ratios, basis_templates, budget, cascade_step_for,
-    COLUMN_NAMES, ctf_rows, defocus_planes, depth_grid, drop_ghosts, fft_grid, final_picks, find_peaks, grid_nearest,
+    COLUMN_NAMES, ctf_rows, defocus_planes, depth_grid, drop_ghosts, ENV_B, ENV_DDF, ENV_MIN_DLL, ENV_RES_HI,
+    ENV_RES_LO, ENV_T, envelope_bfactor, fft_grid, final_picks, find_peaks, grid_nearest,
     local_search, log_p_max, LOG_S, lowpass3d, match_statistics, MIC_COLUMNS, mic_values, nice_up, omit_weight,
     omit_weight_sym, orient_peaks, orientations, perturbations, PICK_COLUMNS, plane_group, PLANES_SHARE, pose_angles,
     prepare_map, project, quaternions, refine_sites, scaled_cuts, screen_sites, search_full, search_planes,
     search_sites, search_sites_f, search_svd, sieve_step_for, SLICE_POINTS, smooth_sizes, stage_expect, STAGE_FLOOR,
     STAGE_REF, STAT_COLUMNS, stat_columns, svd_basis, SVD_BK, SVD_BP, SVD_BT, svd_fused, Templates, threshold_for,
-    triton_cdiv, unwrapped_box, unwrapped_scores, whiten, Whitened, WORK_BYTES)  # noqa: F401
+    template_power, triton_cdiv, unwrapped_box, unwrapped_scores, whiten, Whitened, WORK_BYTES)  # noqa: F401
 
 
 @dataclass
@@ -179,15 +180,15 @@ class TemplateMatchSettings:
                                         # at least one); 0: none. A decoy search takes as long as the micrograph's
                                         # (lamellae 52 vs 54 s on an RTX 4500 Ada): 0.25 added 22 % to the lamella
                                         # search (7 of 30 images). With z the decoys give the z picks' rate against them
-    bfactor: float = 0.0                # B-factor (A^2) applied to the template (0: as the map is)
+    bfactor: float = -1.0               # B-factor (A^2) applied to the template; -1: from each micrograph's power
+                                        # spectrum (tm2d_search.envelope_bfactor; measured there), 0: the map as it is
     template_box_a: float = 0.0         # template box (A); 0: diameter + a quarter of the CTF delocalisation at 1.2 um
     min_dist_frac: float = 0.4          # x diameter (the longest dimension): peaks closer than this keep only the best
                                         # (beta-gal, 198 A: 5 % of the refined particles have a neighbour within 99 A)
     depth_sep_frac: float = 0.6         # x diameter: picks closer than min_dist / 2 in the image are both kept when
                                         # their centres (image position + depth = defocus offset) are more than this
-                                        # apart in 3D (extended to min_dist it cost recall of the deposited peaks 0.923
-                                        # -> 0.898 on the 30 lamella images: record tm2d-depth-duplicates; the
-                                        # duplicate rule downstream, jobs.apart_in_depth, uses the same separation)
+                                        # apart in 3D (the duplicate rule downstream, jobs.apart_in_depth, uses the
+                                        # same separation)
                                         # - particles overlapping in projection (lamellae, EMPIAR-11544 image 111: 7 of 509
                                         # exhaustive detections were dropped for a better one 27 - 61 A away, 300 - 700 A
                                         # deeper or higher); 0: never. A rule on the depth difference alone (0.5) kept, on
@@ -287,8 +288,11 @@ class TemplateMatchSettings:
                                         # let near-duplicates of one particle through). "auto" (default): scaled for a
                                         # particle up to about SCALED_MAX_DIAMETER_A (100 A): the diameter_a given, else
                                         # the template's span (template_span: its mask's extent about its own centroid,
-                                        # within a voxel or two), fixed above or when unknown - decided once per
-                                        # job and kept on resume (job_stage_cuts, params stage_cuts_rule). Measured
+                                        # within a voxel or two); above it or when unknown "expect": scaled on a
+                                        # micrograph where the sieve's expected z is below EXPECT_SCALED_SHARE x z_ref
+                                        # (0.75), fixed on the others - the rule decided
+                                        # once per job and kept on resume (job_stage_cuts, params stage_cuts_rule), the
+                                        # rule applied per micrograph in its record. Measured
                                         # at 3.5 A (RTX 5090): planted 60 A particles, 192 per noise level, found
                                         # fixed / scaled 15 / 22 (noise 1.0), 1 / 4 (1.5), 0 / 0 (2.0); planted 112 and
                                         # 164 A: the scaled rule leaves the cuts as set (same search); EMPIAR-10644
@@ -296,13 +300,36 @@ class TemplateMatchSettings:
                                         # 4.3x the search time (94.6 vs 22.1 s) for 2,949 vs 2,937 of 3,029
                                         # independently refined particles (+0.4 %); EMPIAR-11544 lamellae (60S, 342 A;
                                         # images 105 + 138) recall of the deposited peaks 0.9312 and of the exhaustive
-                                        # set 0.9667 with either, same time
+                                        # set 0.9667 with either, same time. "size": scaled up to about
+                                        # SCALED_MAX_DIAMETER_A, fixed above whatever the micrograph (the rule of auto
+                                        # before "expect"; preset Fast search): on a featureless 144 A particle it
+                                        # finds far fewer of the exhaustive search's detections in a tenth of the time
+                                        # (TemplateMatch presets, jobpresets.py)
     unwrapped_score: bool = True        # fast and sieve (score grid): the site's best grid trial is scored again with
                                         # its template made as the exhaustive mode makes it - the projection times the
                                         # CTF on a box that holds the CTF's whole spread (unwrapped_scores), not cut to
                                         # the template box and periodic in it - so one threshold meets one statistic
-                                        # in every mode. False (jobs made before settings version 6): the box-cut
-                                        # template's correlation
+                                        # in every mode; the mean / sd of the site statistic come from templates on
+                                        # that box too (PaddedBand; CELERIS_TM_UNWRAPPED_STATS=0: the template box's,
+                                        # for comparisons). False (jobs made before settings version 6): the box-cut
+                                        # template's correlation and statistics
+    near_misses: bool = False           # fast: on a micrograph with scaled cuts, every candidate scoring up to NEAR_MARGIN
+                                        # (2) below the threshold is searched again with the full grid x every plane at
+                                        # its 3 x 3 pixels (Search.near_misses) and takes that score, pixel and pose
+                                        # where it is higher: the cascade's refinement can end a small or featureless
+                                        # particle in another orientation a pixel off. Off by default: its cost grows
+                                        # with the grid (orientations x planes) and the bounded stop does not end it
+                                        # early. Case K1 (D2, search at 3.5 A, 30 micrographs, one TITAN RTX, gates
+                                        # scaled on every micrograph): 197 vs 7.9 s per micrograph with / without, the
+                                        # step 191 s of it (97 %), recall of 2,405 independently refined particles
+                                        # 0.9817 vs 0.9813 (+1 particle), null picks 2 vs 2 on 30 phase-randomised
+                                        # copies; a 546-micrograph job of another D2 set spent 38,322 of 40,278 s in
+                                        # it (EXPECT_SCALED_SHARE 1.0 then; at 0.75 both keep the fixed gates). Where
+                                        # it pays (apoferritin-like, O, 144 A, 4 micrographs): 0.734 -> 0.798 of the
+                                        # exhaustive search's detections, false picks on 16 phase-randomised images 1
+                                        # -> 1, 5.9 -> 6.9 s per micrograph (RTX PRO 4500 Blackwell; a second run of
+                                        # those micrographs, the wiki's, 4.2 -> 7.9 s). Micrographs with
+                                        # fixed cuts never run it (lamellae, 60S: no change)
     sieve_score: str = "grid"           # mode sieve: the detection score. "grid": the exhaustive search's statistic at
                                         # the site, as the cascade's last stage - the grid orientations nearest the
                                         # refined pose x every plane x the pixels within 1, over the mean / sd of
@@ -464,7 +491,79 @@ def refine_known(wh: Whitened, tm: Templates, xy_a: np.ndarray, A: torch.Tensor,
 
 SCALED_MAX_DIAMETER_A = 100.0   # stage_cuts "auto": scaled cuts up to this particle span, fixed cuts above (the
                                 # gain was found for 60 A particles; at 112 - 342 A the rule left the cuts as set or
-                                # cost 4.3x the search time for +0.4 % recall: TemplateMatchSettings.stage_cuts)
+                                # cost 4.3x the search time for +0.4 % recall: TemplateMatchSettings.stage_cuts) ...
+NEAR_MARGIN = 2.0               # fast mode, micrographs with scaled cuts: candidates this far below the threshold are
+                                # searched again exhaustively at their 3 x 3 pixels (Search.near_misses). Apoferritin
+                                # (case S, 4 micrographs): 69 of the exhaustive search's 738 detections had a candidate
+                                # at the same place (median 0.5 A) scoring a median 1.5 below it (another orientation, a
+                                # pixel off); with this 0.734 -> 0.798 of the exhaustive detections, 1 false pick on 16
+                                # null images as before, 5.9 -> 6.9 s per micrograph (RTX PRO 4500 Blackwell).
+                                # CELERIS_TM_NEAR: "0" off, "all" on every micrograph (comparisons)
+NEAR_GAIN = 0.05                # ... and take its result only when it scores this much higher: the search often finds
+                                # the site's own trial again, equal to rounding, and taking that dropped the sub-pixel
+                                # position (positions of one planted site 0.08 A apart between two work budgets)
+NEAR_FIRST = 128                # ... nearest the threshold first, in blocks (the first 128, then up to 512, 2048, ...
+                                # in all); after each block the
+NEAR_STOP = 0.5                 # gains found so far (exhaustive minus cascade z) say how many of the rest would reach
+                                # the threshold: each candidate left counts the share of those gains at least its
+                                # distance below it, and the step ends when the sum is below NEAR_STOP (half a pick).
+                                # The candidates nearest the threshold, which are the likeliest particles, gain the most,
+                                # so the sum overstates what is left. Measured with the template's B-factor from each
+                                # micrograph, where up to 8.5x more candidates fall in the band (C1 ladder model
+                                # 2ffx: 134 -> 32 s per micrograph, recall the same): records/benchmarks/
+                                # tm2d-template-envelope.md "Bounded near-miss step". CELERIS_TM_NEAR_STOP=0: every
+                                # candidate in the band (comparisons)
+_NEAR = os.environ.get("CELERIS_TM_NEAR", "1")
+try:
+    _NEAR_STOP = float(os.environ.get("CELERIS_TM_NEAR_STOP", NEAR_STOP))
+except ValueError:
+    _NEAR_STOP = NEAR_STOP
+
+
+def near_block_ends(n: int, first: int = NEAR_FIRST) -> list[int]:
+    """The ends of the near-miss step's blocks over n candidates (cumulative counts): first, 4 first, 16 first, ... up
+    to n (each block projects every template again: few blocks)."""
+    ends, b = [], min(n, first)
+    while True:
+        ends.append(b)
+        if b >= n:
+            return ends
+        b = min(n, 4 * b)
+
+
+def near_expected_left(gain: np.ndarray, deficit_left: np.ndarray) -> float:
+    """How many of the candidates not yet searched would reach the threshold: for each (its deficit, the distance below
+    the threshold) the share of the gains found so far that are at least as large, summed."""
+    if not len(deficit_left):
+        return 0.0
+    if not len(gain):
+        return float("inf")
+    g = np.sort(np.asarray(gain, np.float64))
+    return float((len(g) - np.searchsorted(g, np.asarray(deficit_left, np.float64), side="left")).sum() / len(g))
+
+
+def _near_on(rule: str, on: bool = True) -> bool:
+    """Whether a micrograph's candidates below the threshold are searched again (rule: the stage-cut rule applied; on:
+    the near_misses setting)."""
+    return on and (_NEAR == "all" or (_NEAR != "0" and rule == "scaled"))
+
+
+EXPECT_SCALED_SHARE = 0.75      # ... unless a particle at the threshold is expected to score below this share of
+                                # STAGE_REF at the sieve (stage_expect): then scaled for larger particles too (rule
+                                # "expect", per micrograph); the near-miss step runs only on scaled micrographs. At 1.0
+                                # every micrograph whose sieve gate scaling lowers was scaled: on 30 micrographs of a D2
+                                # particle searched at 3.5 A (share below 1.0, above 0.75) that took 197 s per micrograph
+                                # against 3.4 s (TITAN RTX; 191 s of it the near-miss step over a 395,760-orientation
+                                # grid) for 0.982 against 0.977 of 2,405 reference particles, so the default stays at
+                                # 0.75 and stage_cuts "scaled" asks for the scaled gates. The sieve's expected z over STAGE_REF["sieve"]:
+                                # apoferritin (O, 144 A; projections correlate 0.41 at 8 A) 0.53 - 0.61 on 8
+                                # micrographs: fixed cuts kept 0.38 of the exhaustive detections on 4, scaled 0.80
+                                # (0.66 vs 9.9 s per micrograph, RTX 4500 Ada); a D7 proteasome (160 A) 0.88 - 0.90 on 3:
+                                # fixed 0.79 of the exhaustive detections on 1 and 0.82 of the deposited particles,
+                                # scaled 0.91 / 0.90, no false pick on 3 phase-randomised copies either way (2.7 s Ada
+                                # vs 9.4 s RTX PRO 4500 Blackwell) - at 0.75 it keeps the fixed gates;
+                                # beta-galactosidase (205 A, the 4.3x case above) 0.87; at 1.09 - 1.25 (60S on
+                                # lamellae, 50S in cells, 80S, a 150 A C1 membrane protein) the cuts stay fixed
 
 
 def template_span(vol: np.ndarray, apix: float, res_a: float) -> float | None:
@@ -489,17 +588,22 @@ def template_span(vol: np.ndarray, apix: float, res_a: float) -> float | None:
     d = torch.sqrt(((idx - idx.mean(0)) ** 2).sum(1)).max()
     return float(2.0 * d * apix)
 
-
 def stage_cuts_rule(stage_cuts: str, span_a: float | None) -> str:
     """The stage-cut rule a search uses: "scaled" as set; "auto" (the literal value only) -> scaled for a template whose
-    span (template_span) is up to SCALED_MAX_DIAMETER_A, fixed above and when the span is unknown; any other stored
-    value ("fixed", or "" of a job made before the setting had a name) -> fixed, as such values always ran."""
-    if stage_cuts == "scaled":
-        return "scaled"
-    if stage_cuts == "auto":
+    span (template_span) is up to SCALED_MAX_DIAMETER_A, "expect" above and when the span is unknown (each micrograph:
+    scaled when a particle at its threshold is expected to score below EXPECT_SCALED_SHARE of STAGE_REF at the sieve,
+    fixed otherwise; "expect" as stored passes through); "size" -> scaled up to SCALED_MAX_DIAMETER_A, fixed above and
+    when the span is unknown; any other stored value ("fixed", or "" of a job made before the setting had a name) ->
+    fixed, as such values always ran."""
+    if stage_cuts in ("scaled", "expect"):
+        return stage_cuts
+    if stage_cuts in SIZED_CUTS:
         d = float(span_a or 0.0)
-        return "scaled" if 0.0 < d <= SCALED_MAX_DIAMETER_A else "fixed"
+        return "scaled" if 0.0 < d <= SCALED_MAX_DIAMETER_A else ("expect" if stage_cuts == "auto" else "fixed")
     return "fixed"
+
+
+SIZED_CUTS = ("auto", "size")                   # stage_cuts values decided by the template's span
 
 
 class Search:
@@ -511,7 +615,7 @@ class Search:
         self.s, self.optics, self.dev, self.diameter_a = s, optics, dev, diameter_a
         # the stage-cut rule, decided once for this template (a job passes the rule it stored when it first ran)
         self.cut_span_a = ((float(s.diameter_a) if s.diameter_a > 0 else template_span(vol, vol_apix, s.res_a))
-                           if s.mode == "fast" and s.stage_cuts == "auto" else None)   # (a given diameter: used)
+                           if s.mode == "fast" and s.stage_cuts in SIZED_CUTS else None)   # (a given diameter: used)
         self.cut_rule = stage_cuts_rule(s.stage_cuts, self.cut_span_a)
         self.dz = defocus_planes(s.defocus_range_a, s.defocus_step_a)
         ny = mic_shape[0]
@@ -527,6 +631,8 @@ class Search:
         v, self.mask, _ = prepare_map(vol, vol_apix, self.b, self.wa, s.res_a, diameter_a, omit=tuple(s.omit_sphere),
                                       dev=dev, sym=s.sym)
         self.map = v
+        self.tpow = template_power(v, self.wa) if s.bfactor < 0 else None   # (bfactor < 0: B from each micrograph)
+        self.last_b, self.last_env = max(0.0, float(s.bfactor)), None
         self.vol = Volume(self.b, dev, pad=2, grid_correct=True)
         self.vol.set_real(v)
         self.A = orientations(s.angle_step, s.psi_step, s.sym).to(dev)
@@ -578,9 +684,12 @@ class Search:
         """The exhaustive search's statistic at given sites: per site (integer pixel yx (n, 2) of wh, refined
         orientation A (n, 3, 3)) the grid's maximum - the 32 grid orientations nearest A x every defocus plane (Cc: the
         band's CTFs of self.dz) x the pixels within 1 - and the mean / sd of the correlation over A_stats x every plane
-        at the pixel of that maximum. Returns cc (the larger of the two maxima), mean, std, pixel (n, 2), and the
-        grid maximum's orientation and plane index. The refined maximum is finer than the grid (a continuum of trials)
-        and so higher, for noise too: on phase-randomised images it gave 2-3 picks above the grid's threshold."""
+        at the pixel of that maximum. Returns cc (the larger of the two maxima), mean, std, pixel yx (n, 2), and the
+        orientation A and plane index of the trial that gave cc: the grid maximum's, or where the sampled trials'
+        maximum is larger by more than NEAR_GAIN in z (sampled, (n,) bool) that sampled trial's - so a pick is
+        reported at the pose of its score (a tie keeps the refined pose: the same trial, found twice). The refined
+        maximum is finer than the grid (a continuum of trials) and so higher, for noise too: on phase-randomised images
+        it gave 2-3 picks above the grid's threshold."""
         dev, work = self.dev, self.work
         if self.Aq is None:
             self.Aq = quaternions(self.A.cpu()).to(dev)
@@ -588,10 +697,22 @@ class Search:
         nb = grid_nearest(self.Aq, A, min(32, len(self.A)))
         rg = local_search(wh.image, band, yx, self.A[nb], torch.eye(3)[None], 1, Cc, work=work)
         ygrid = np.clip(yx + np.stack([rg["dy"].cpu().numpy(), rg["dx"].cpu().numpy()], 1), 0, lim)
-        stD = search_sites_f(wh, tm, self.A_stats, self._ctf(du, dv, angle, self.dz), ygrid, 0, work=work, band=band)
-        out = dict(cc=torch.maximum(rg["cc"], stD["max"][:, 0]), mean=stD["mean"][:, 0], std=stD["std"][:, 0],
+        B = unwrapped_box(tm, self.diameter_a, max(du, dv) + float(np.abs(self.dz).max())) \
+            if self.s.unwrapped_score else tm.b
+        # with unwrapped_score the mean / sd come from templates on that box too (PaddedBand): cut to the template box,
+        # the CTF's spread wraps around it and every trial's correlation at a particle reads lower - apoferritin (O,
+        # 144 A, defocus to 1.6 um) 0.41 below the exhaustive z at the same place (median), on the box 0.00
+        bandS = PaddedBand(tm, B) if (B > tm.b and _UNWRAPPED_STATS) else band
+        stD = search_sites_f(wh, tm, self.A_stats, self._ctf(du, dv, angle, self.dz), ygrid, 0, work=work, band=bandS)
+        smax, sarg, n_df = stD["max"][:, 0], stD["arg"][:, 0], stD["n_df"]
+        out = dict(cc=torch.maximum(rg["cc"], smax), mean=stD["mean"][:, 0], std=stD["std"][:, 0],
                    yx=ygrid, A=rg["A"], plane=rg["plane"])
-        del stD, rg
+        gain = NEAR_GAIN * out["std"]                  # (a tie, often the same trial: the refined pose is kept)
+        out["sampled"] = smax > rg["cc"] + gain
+        # the sampled trials' maximum on the box the grid trial is rescored on below: the padded box, or the template
+        # box itself when that already holds the CTF's spread (B == tm.b)
+        unwrapped_max = smax if (bandS is not band or B <= tm.b) else None
+        del stD, rg, bandS
         if self.s.unwrapped_score and len(ygrid):
             # the grid maximum's trial with its template as the exhaustive mode makes it (search_planes): the box-cut
             # correlation above chose the trial and the pixel, this is the score
@@ -599,11 +720,73 @@ class Search:
             rows = self._ctf(du, dv, angle, np.zeros(1)).repeat(len(ygrid), 1)
             rows[:, 0] += torch.as_tensor(dzs, dtype=rows.dtype)
             rows[:, 1] += torch.as_tensor(dzs, dtype=rows.dtype)
-            B = unwrapped_box(tm, self.diameter_a, max(du, dv) + float(np.abs(self.dz).max()))
             out["cc_box"] = out["cc"]
             out["cc"] = unwrapped_scores(wh, tm, ygrid, out["A"], rows, B, work).max(1).values
+            out["sampled"] = torch.zeros_like(out["sampled"])
+            if unwrapped_max is not None:              # (the sampled grid trials on the same box: grid trials too)
+                out["sampled"] = unwrapped_max > out["cc"] + gain
+                out["cc"] = torch.maximum(out["cc"], unwrapped_max)
             out["box"] = B
+        w = out["sampled"]                            # the score is a sampled trial's: its orientation and plane
+        out["A"] = torch.where(w[:, None, None], self.A_stats[sarg // n_df].to(out["A"].dtype), out["A"])
+        out["plane"] = torch.where(w, sarg % n_df, out["plane"])
         return out
+
+    def near_misses(self, wh, tm, band, yx: np.ndarray, du: float, dv: float, angle: float) -> dict:
+        """The exhaustive search at sites (integer pixel yx (n, 2) of wh): every orientation of the full grid x every
+        defocus plane at the 3 x 3 pixels about each site, on the box that holds the CTF's spread with unwrapped_score
+        (PaddedBand, as site_statistic) - the exhaustive z of the best of those pixels, with its pixel, orientation,
+        defocus offset, correlation, mean and sd. The trials are the exhaustive search's (its orientations and planes,
+        at its pixels; a pixel outside the micrograph's real area is not taken), scored as site_statistic scores them:
+        not the exhaustive mode's own arithmetic (box, fp16), so not bit for bit its z: on held-out apoferritin the
+        cascade's z with this step is the exhaustive z at the same place to a median 0.00 (5th percentile -0.15)."""
+        B = unwrapped_box(tm, self.diameter_a, max(du, dv) + float(np.abs(self.dz).max())) \
+            if self.s.unwrapped_score else tm.b
+        bandS = PaddedBand(tm, B) if (B > tm.b and _UNWRAPPED_STATS) else band
+        rn = search_sites_f(wh, tm, self.A, self._ctf(du, dv, angle, self.dz), yx, 1, work=self.work, band=bandS)
+        x0, x1, y0, y1 = wh.inside
+        off = torch.as_tensor(np.stack(np.divmod(np.arange(9), 3), 1) - 1, device=rn["z"].device)    # (9, 2) dy, dx
+        p = torch.as_tensor(np.asarray(yx), device=off.device)[:, None] + off[None]               # (n, 9, 2)
+        out_ = (p[..., 0] < y0) | (p[..., 0] >= y1) | (p[..., 1] < x0) | (p[..., 1] >= x1)
+        zb, kb = rn["z"].masked_fill(out_, -1e30).max(1)
+        ar = torch.arange(len(yx), device=zb.device)
+        arg = rn["arg"][ar, kb]
+        k = kb.cpu().numpy()
+        lim = np.array(wh.image.shape) - 1
+        return dict(z=zb.cpu().numpy(), yx=np.clip(yx + np.stack([k // 3 - 1, k % 3 - 1], 1), 0, lim),
+                    A=self.A.to(zb.device)[arg // rn["n_df"]],
+                    dz=torch.as_tensor(np.asarray(self.dz, np.float32), device=zb.device)[arg % rn["n_df"]],
+                    cc=rn["max"][ar, kb], mean=rn["mean"][ar, kb], std=rn["std"][ar, kb])
+
+    def _near_bounded(self, wh, tm, band, yc: np.ndarray, nm: np.ndarray, z: np.ndarray, thr: float, du: float,
+                      dv: float, angle: float) -> tuple[np.ndarray, dict]:
+        """near_misses on the candidates nm (indices into z / yc, all below the threshold thr), nearest the threshold
+        first, in blocks (near_block_ends) until near_expected_left says fewer than NEAR_STOP of the rest would reach
+        the threshold: the candidates searched (in that order) and near_misses' result for them."""
+        nm = nm[np.argsort(-z[nm], kind="stable")]
+        ends = near_block_ends(len(nm)) if _NEAR_STOP > 0 else [len(nm)]
+        parts, b0 = [], 0
+        for b in ends:
+            parts.append(self.near_misses(wh, tm, band, yc[nm[b0:b]], du, dv, angle))
+            b0 = b
+            if b < len(nm):
+                gain = np.concatenate([p["z"] for p in parts]) - z[nm[:b]]
+                if near_expected_left(gain, thr - z[nm[b:]]) < _NEAR_STOP:
+                    break
+        rn = {k: (np.concatenate([p[k] for p in parts]) if isinstance(parts[0][k], np.ndarray)
+                  else torch.cat([p[k] for p in parts])) for k in parts[0]}
+        return nm[:b0], rn
+
+    def template_b(self, mic: torch.Tensor, apix: float, du: float, dv: float, angle: float, ph: float = 0.0) -> float:
+        """The template's B-factor for this micrograph: the setting, or with bfactor < 0 the envelope measured on its
+        power spectrum (envelope_bfactor; the fit in last_env)."""
+        if self.s.bfactor >= 0:
+            self.last_b, self.last_env = float(self.s.bfactor), None
+        else:
+            self.last_env = envelope_bfactor(mic.to(self.dev), apix, self.wa, (du, dv, angle, ph), self.optics, self.tpow,
+                                             self.s.res_a)
+            self.last_b = float(self.last_env["b"])
+        return self.last_b
 
     _bounds = None                                    # the area searched by the run() in progress (None: its own)
 
@@ -621,7 +804,11 @@ class Search:
         self._bounds = None if bounds is None else tuple(int(v) for v in bounds)
         self._ph = float(phase_deg or 0.0)
         try:
-            return self._run(mic, apix, du, dv, angle, log, progress, membranes)
+            r = self._run(mic, apix, du, dv, angle, log, progress, membranes)
+            r["template_b"] = self.last_b
+            if self.last_env is not None:
+                r["envelope"] = dict(self.last_env)
+            return r
         finally:
             self._bounds = None
             self._ph = 0.0
@@ -638,8 +825,9 @@ class Search:
             return self._cascade(mic, apix, du, dv, angle, log=log)
         wh = whiten(mic, apix, self.wa, s.dark, self._bounds)
         wh1 = whiten(mic, apix, self.wa1, s.dark, self._bounds) if s.mode != "exhaustive" else None
+        bf = self.template_b(mic, apix, du, dv, angle, self._ph)
         del mic                                       # the full-size micrograph: not needed past the whitening
-        tm = Templates(self.vol, wh.apix, s.res_a, self.optics, wh, s.bfactor)
+        tm = Templates(self.vol, wh.apix, s.res_a, self.optics, wh, bf)
         ctf_all = self._ctf(du, dv, angle, self.dz)
         ctf0 = self._ctf(du, dv, angle, np.zeros(1))
         md = s.min_dist_frac * self.diameter_a
@@ -669,7 +857,7 @@ class Search:
             zmap = st["z"].half().cpu().numpy() if s.save_zmaps else None
             del st
         else:
-            tm1 = Templates(self.vol1, wh1.apix, s.sieve_res_a, self.optics, wh1, s.bfactor)
+            tm1 = Templates(self.vol1, wh1.apix, s.sieve_res_a, self.optics, wh1, bf)
             st1 = search_full(wh1, tm1, self.A1, self._ctf(du, dv, angle, self.dz1), work=work)
             tim["sieve"] = time.time() - t0
             # sites half the pick spacing apart: a neighbour's sieve peak must not hide a particle
@@ -781,6 +969,7 @@ class Search:
         # of the grid, or a coarser grid: its score is the grid's statistic computed at the refined site
         # (site_statistic; sieve_score "refined": the refined maximum, jobs made before settings version 6).
         sieve = s.mode == "sieve" and s.membrane == "off"
+        won_yx = None
         if sieve and s.sieve_score != "refined":     # the exhaustive statistic at the site, as the cascade's stage D
             t1 = time.perf_counter()
             band = Band(tm)
@@ -789,12 +978,21 @@ class Search:
                           1, lim - 1)
             stD = self.site_statistic(wh, tm, band, band.ctf(ctf_all), pix, ref["A"], *ctf[:3])   # (the phase: self._ph)
             cc, mu, sd = stD["cc"], stD["mean"], stD["std"]
+            won = stD["sampled"]                     # (scored by a sampled trial: reported at its pose and pixel)
+            if bool(won.any()):
+                rA, rdz = ref["A"].to(won.device), ref["dz"].to(won.device, torch.float32)
+                pdz = torch.as_tensor(self.dz, device=won.device, dtype=torch.float32)[stD["plane"]]
+                ref = dict(ref, A=torch.where(won[:, None, None], stD["A"].to(rA.dtype), rA),
+                           dz=torch.where(won, pdz, rdz))
+                won_yx = (won.cpu().numpy(), stD["yx"])
             del stD, band
             tim["stats"] = time.perf_counter() - t1
         else:
             cc = torch.maximum(ref["cc"], cmax) if sieve else cmax
         z = ((cc - mu) / sd).cpu().numpy()
         yxs = yx + np.stack([ref["dy"].cpu().numpy(), ref["dx"].cpu().numpy()], 1)
+        if won_yx is not None:
+            yxs[won_yx[0]] = won_yx[1][won_yx[0]]
         xy_a = wh.xy_a(yxs).astype(np.float64)
         rot, tilt, psi = (v.cpu().numpy() for v in matrix_to_euler(ref["A"].cpu()))
         keep = final_picks(xy_a, ref["A"], z, md, dz=ref["dz"].cpu().numpy(),
@@ -878,8 +1076,9 @@ class Search:
         maximum scored against the whole grid's mean / sd there; threshold for the regions' pixels x their trials."""
         s, dev, work = self.s, self.dev, self.work
         wh = whiten(mic, apix, self.wa, s.dark, self._bounds)
+        bf = self.template_b(mic, apix, du, dv, angle, self._ph)
         del mic
-        tm = Templates(self.vol, wh.apix, s.res_a, self.optics, wh, s.bfactor)
+        tm = Templates(self.vol, wh.apix, s.res_a, self.optics, wh, bf)
         ctf_all = self._ctf(du, dv, angle, self.dz)
         n_df = len(self.dz)
         tim = {}
@@ -957,6 +1156,7 @@ class Search:
         wh = whiten(mic, apix, self.wa, s.dark, self._bounds)
         wh1 = whiten(mic, apix, self.wa1, s.dark, self._bounds)
         whB = whiten(mic, apix, self.waB, s.dark, self._bounds)
+        bf = self.template_b(mic, apix, du, dv, angle, self._ph)
         x0, x1, y0, y1 = wh.inside
         n_pix = max(1, (x1 - x0) * (y1 - y0))
         auto_thr = threshold_for(n_pix, self.n_trials, s.false_positives)
@@ -964,17 +1164,21 @@ class Search:
         # the stage cuts for this micrograph: the settings, or scaled by the z an at-threshold particle shows at each
         # stage (128 projections: ms). A user threshold below the automatic one keeps the fixed cuts: scaled to it they
         # fell to the floor and the cascade kept near-duplicates of one particle (threshold 4: 1,753 candidates vs 71)
-        tm = Templates(self.vol, wh.apix, s.res_a, self.optics, wh, s.bfactor)
+        # (with the map as it is, B 0, whatever the template's B-factor: STAGE_REF and the fixed cuts were measured so.
+        # A blurred template holds more of its power at the sieve's band and read as an easy particle: apoferritin with
+        # B 100 got the fixed cuts and lost a fifth of its picks - records/benchmarks/tm2d-template-envelope.md)
+        tm = Templates(self.vol, wh.apix, s.res_a, self.optics, wh, 0.0)
         ex = stage_expect(tm, self._ctf(du, dv, angle, np.zeros(1)), (s.sieve_res_a, s.mid_res_a), thr)
         cuts = dict(site_z=float(s.site_z), screen_z=float(s.screen_z), mid_z=float(s.mid_z))
-        rule = "scaled" if self.cut_rule == "scaled" and thr >= auto_thr else "fixed"   # (the rule applied here)
+        low = self.cut_rule == "expect" and ex[0]["z"] < EXPECT_SCALED_SHARE * STAGE_REF["sieve"]
+        rule = "scaled" if (self.cut_rule == "scaled" or low) and thr >= auto_thr else "fixed"   # (the rule applied here)
         if rule == "scaled":
             cuts = scaled_cuts(s, ex[0]["z"], ex[1]["z"])
         self.last_basis = {}
         self.last_cuts = dict(cuts, rule=rule, z_sieve=round(ex[0]["z"], 3), z_mid=round(ex[1]["z"], 3),
                               share_sieve=round(ex[0]["share"], 4), share_mid=round(ex[1]["share"], 4))
         # A: the sieve over the whole micrograph, best and second-best distant orientation per pixel
-        tm1 = Templates(self.vol1, wh1.apix, s.sieve_res_a, self.optics, wh1, s.bfactor)
+        tm1 = Templates(self.vol1, wh1.apix, s.sieve_res_a, self.optics, wh1, bf)
         n1 = len(self.dz1)
         C1 = self._ctf(du, dv, angle, self.dz1)
         basis = {}
@@ -1039,7 +1243,7 @@ class Search:
         # B: mid resolution, perturbations of a quarter step, depth planes, pixels within 1; z from a random subset of
         # a grid of half the sieve's step at that pixel
         t1 = time.perf_counter()
-        tmB = Templates(self.volB, whB.apix, s.mid_res_a, self.optics, whB, s.bfactor)
+        tmB = Templates(self.volB, whB.apix, s.mid_res_a, self.optics, whB, bf)
         bandB = Band(tmB)
         yx = wh1.to(yx, whB)
         CB = bandB.ctf(self._ctf(du, dv, angle, self.dzB))
@@ -1072,7 +1276,7 @@ class Search:
         # C: the search's resolution - at the plane nearest B's, perturbations within one grid step; every plane at
         # the best; then half that step; sub-pixel position and defocus by parabolas
         t1 = time.perf_counter()
-        tm = Templates(self.vol, wh.apix, s.res_a, self.optics, wh, s.bfactor)
+        tm = Templates(self.vol, wh.apix, s.res_a, self.optics, wh, bf)
         band = Band(tm)
         Cc = band.ctf(self._ctf(du, dv, angle, self.dz))
         yx = whB.to(yx, wh)
@@ -1118,6 +1322,8 @@ class Search:
         stD = self.site_statistic(wh, tm, band, Cc, yx, A, du, dv, angle)
         ar = torch.arange(len(yx), device=dev)
         mu, sd, cc = stD["mean"], stD["std"], stD["cc"]
+        won = stD["sampled"]                         # (scored by a sampled trial: reported at its pose and pixel)
+        A_won, pl_won, yx_won = stD["A"], stD["plane"], stD["yx"]
         del stD
         tim["stats"] = time.perf_counter() - t1
         # sub-pixel: parabolas through the final template's correlations; defocus: through the planes' values
@@ -1131,6 +1337,33 @@ class Search:
         dz = torch.as_tensor(self.dz, device=dev, dtype=torch.float32)[pl] + dfrac * step_dz
         z = ((cc - mu) / sd).cpu().numpy()
         yxs = yx + np.stack([sy.cpu().numpy(), sx.cpu().numpy()], 1)
+        if bool(won.any()):
+            w = won.cpu().numpy()
+            A = torch.where(won[:, None, None], A_won.to(A.dtype), A)
+            dz = torch.where(won, torch.as_tensor(self.dz, device=dev, dtype=torch.float32)[pl_won], dz)
+            yxs[w] = yx_won[w]
+        del A_won, pl_won
+        # E: near misses on a micrograph with scaled cuts (a small or featureless particle, whose refinement can end
+        # in another orientation and a pixel off): the exhaustive search itself at the 3 x 3 pixels about the site
+        nm = np.flatnonzero((z >= thr - NEAR_MARGIN) & (z < thr)) \
+            if _near_on(self.last_cuts["rule"], s.near_misses) else []
+        if len(nm):
+            t1 = time.perf_counter()
+            yc = yx.copy()                           # (about a sampled winner's own pixel)
+            if bool(won.any()):
+                w = won.cpu().numpy()
+                yc[w] = yx_won[w]
+            n_band = len(nm)
+            nm, rn = self._near_bounded(wh, tm, band, yc, nm, z, thr, du, dv, angle)
+            up = np.flatnonzero(rn["z"] > z[nm] + NEAR_GAIN)   # (a tie: the site's own refined place and pose kept)
+            if len(up):
+                i, iu = nm[up], torch.as_tensor(nm[up], device=dev)
+                z[i], yxs[i] = rn["z"][up], rn["yx"][up]
+                ju = torch.as_tensor(up, device=dev)
+                A[iu], dz[iu] = rn["A"][ju], rn["dz"][ju]
+                cc[iu], mu[iu], sd[iu] = rn["cc"][ju], rn["mean"][ju], rn["std"][ju]
+            self.last_cuts = dict(self.last_cuts, near=int(len(nm)), near_band=int(n_band), near_up=int(len(up)))
+            tim["near"] = time.perf_counter() - t1
         xy_a = wh.xy_a(yxs).astype(np.float64)
         rot, tilt, psi = (v.cpu().numpy() for v in matrix_to_euler(A.cpu()))
         keep = final_picks(xy_a, A, z, md, dz=dz.cpu().numpy(), depth_a=s.depth_sep_frac * self.diameter_a) & \
@@ -1229,19 +1462,21 @@ def mic_record(stem: str, r: dict, keep: np.ndarray, seconds: float) -> dict:
                 seconds=round(float(seconds), 2), sites=str(r.get("n_sites")), ghosts=int(r.get("ghosts") or 0),
                 ghosts_pose=int(r.get("ghosts_pose") or 0), ghosts_xy=int(r.get("ghosts_xy") or 0),
                 ghosts_uid=int(r.get("ghosts_uid") or 0), **{k: v for k, v in d.items() if k != "n"},
-                **{k: r[k] for k in BASIS_KEYS if r.get(k) is not None})
+                **{k: r[k] for k in BASIS_KEYS if r.get(k) is not None},
+                **({"template_b": round(float(r["template_b"]), 1)} if r.get("template_b") is not None else {}))
 
 
 GHOST_KEYS = ("ghosts", "ghosts_pose", "ghosts_xy", "ghosts_uid")   # a record's counts of dropped picks (kept when a
                                                                      # re-flag writes its record again)
 BASIS_KEYS = ("sieve_basis", "sieve_share")    # fast mode's sieve basis: size M and template energy held (kept too)
-RULE_KEYS = ("stage_cuts",)                     # fast mode's stage-cut rule applied to the micrograph (kept too)
+RULE_KEYS = ("stage_cuts", "template_b")       # fast mode's stage-cut rule applied to the micrograph, the template's
+                                                # B-factor used on it (kept too)
 MIC_RESULT_DIR = os.path.join("picks", "tm_mics")
 
 
 _RECORD_INTS = ("picks", "candidates") + ("ghosts", "ghosts_pose", "ghosts_xy", "ghosts_uid")
 _RECORD_NUMS = ("t", "threshold", "z_median", "seconds", "depth_spread_a", "ice_tilt_deg", "ice_tilt_dir_deg",
-                "sieve_basis", "sieve_share")
+                "sieve_basis", "sieve_share", "template_b")
 
 
 def _valid_record(d) -> bool:
@@ -1486,7 +1721,9 @@ UI = dict(
                             "power spectrum, no particle) is searched too; its candidates are the decoys that measure "
                             "the false-discovery rate. 0.25 adds about a quarter to the search time. 0: no decoys.",
                             level="advanced", section="Picks"),
-        "bfactor": dict(label="Template B-factor (Å²)", help="Blurs the template's high resolution (0: as it is).",
+        "bfactor": dict(label="Template B-factor (Å²)", help="Blurs the template's high resolution to match how fast "
+                        "the signal falls off in the data. -1 measures it on each micrograph's power spectrum; 0 uses "
+                        "the template as it is.",
                         level="advanced", section="Template"),
         "template_box_a": dict(label="Template box (Å)", help="Box the template is projected in; 0 = the particle plus the "
                                "spread of its signal by the CTF.", level="advanced", section="Template"),
@@ -1568,15 +1805,24 @@ UI = dict(
                            "the quick pass's or the middle stage's resolution than the large particle they were set on "
                            "(small or featureless particles, a lower threshold); never raised. fixed: as given. auto "
                            "(default): scaled for particles up to about 100 A across (the diameter given, else the template's "
-                           "measured span), fixed for larger ones - scaled found "
-                           "more 60 A particles, while on a 205 A particle it took 4.3 times as long for 0.4 % more.",
+                           "measured span); for larger ones scaled on micrographs where a particle at the threshold is "
+                           "expected to score below three quarters of the reference in the quick pass, fixed on the "
+                           "others. size: scaled for particles up to about 100 A across, fixed for larger "
+                           "ones on every micrograph (faster, finds fewer featureless particles).",
                            level="advanced", section="Fast mode",
-                           choices=[["auto", "auto (scaled up to about 100 A)"], ["scaled", "scaled to the search"],
-                                    ["fixed", "fixed"]]),
+                           choices=[["auto", "auto (scaled for small or featureless particles)"], ["scaled", "scaled to the search"],
+                                    ["size", "by size (scaled for small particles)"], ["fixed", "fixed"]]),
+        "near_misses": dict(label="Search near misses again", help="Fast mode, micrographs with scaled stage scores: "
+                            "places scoring up to 2 below the threshold are searched again with every orientation and "
+                            "defocus value at their pixel and its neighbours, and keep that score and pose where it is "
+                            "higher; switch it on when small or featureless particles are missed, at a cost that can "
+                            "reach many times the search time for symmetric particles at fine resolution.",
+                            level="advanced", section="Fast mode"),
         "unwrapped_score": dict(label="Score with the whole CTF spread", help="Fast and sieve modes: a place's best "
-                                "trial is scored again with a template that keeps the signal the CTF spreads beyond the "
-                                "template box, as the exhaustive mode's templates do, so every mode's score means the "
-                                "same. Off: the template cut to its box (earlier jobs).", level="advanced",
+                                "trial is scored again, and the mean and spread of its score are measured, with templates "
+                                "that keep the signal the CTF spreads beyond the template box, as the exhaustive mode's "
+                                "templates do, so every mode's score means the same. Off: the template cut to its box "
+                                "(earlier jobs).", level="advanced",
                                 section="Fast mode"),
         "sieve_score": dict(label="Sieve mode score", help="Sieve mode: the score of a place. grid: the full "
                             "search's statistic there (the nearest orientations of the search grid at every defocus "
@@ -1626,7 +1872,7 @@ UI = dict(
                         choices=[["sample", "a sample"], ["all", "all"], ["none", "none"]]),
         "curate": dict(label="Only curated micrographs", help="A Curate micrographs job: only the micrographs it "
                        "accepts are searched (and extracted). 0: all micrographs.", level="advanced", section="Picking",
-                       job_types=("Curate", "Starred", "BestMicrographs")),
+                       job_types=SET_JOBS),
         "save_zmaps": dict(label="Save score maps", help="Write every micrograph's map of scores (z per pixel; fast "
                            "mode: the quick pass's) into the job's data folder, e.g. to compare with another "
                            "program's maps.", level="advanced", section="Other"),
@@ -1644,6 +1890,9 @@ def load_template(project: Project, s: TemplateMatchSettings) -> tuple[np.ndarra
         p = project.abs(s.template_file)
         from .maputil import read_mrc
         v, ap = read_mrc(p)                 # (z, y, x) whatever the file's axis order
+        if not (np.isfinite(ap) and ap > 0):
+            raise ValueError(f"the template map {os.path.basename(p)} has no pixel size in its header ({ap:g} A/px): "
+                             "set it and run again")
         return v, ap, p
     t_id = int(s.template) if str(s.template).isdigit() else s.template
     if not t_id or str(t_id) in ("0", "none"):
@@ -1733,12 +1982,16 @@ def one_per_uid(uid: np.ndarray, z: np.ndarray) -> np.ndarray:
 
 def _auto_threshold(job, r: dict) -> float:
     """This micrograph's automatic threshold (the z at which false_positives noise peaks are expected among its pixels
-    x trials): r["auto_threshold"] (the run loop), else from r's n_pixels / n_trials, else the search's own threshold."""
+    x trials): r["auto_threshold"] (the run loop), else from r's n_pixels / n_trials, else the search's own threshold
+    when the job has no fixed z (with one: none known, NaN)."""
     a = r.get("auto_threshold")
     if a is not None and np.isfinite(float(a)):
         return float(a)
     if r.get("n_pixels") and r.get("n_trials"):
         return threshold_for(float(r["n_pixels"]), float(r["n_trials"]), float(job.params.get("false_positives") or 1.0))
+    th = job.params.get("threshold")                 # (the search's threshold is the automatic one only while the job
+    if th is not None and float(th) != 0:            # has no fixed z: a fixed z stored as automatic came back as it)
+        return float("nan")
     return float(r["threshold"])
 
 
@@ -1765,7 +2018,7 @@ def decoy_columns(r: dict, mic: dict | None, auto: float, ctf=None) -> dict:
                 defocus_offset=dz, defocus_u=du + dz, defocus_v=dv + dz, **st,
                 **{c: np.full(n, np.nan if mic.get(c) is None else float(mic[c]), np.float32) for c in MIC_COLUMNS})
     cols = {k: np.asarray(v, np.float32) for k, v in cols.items()}
-    cols["auto_th"] = np.full(n, auto, np.float32)
+    cols["auto_th"] = np.full(n, auto, np.float64)     # (float64: the value keep_for compared with, as it was)
     return cols
 
 
@@ -1779,9 +2032,9 @@ def write_micrograph(project: Project, job, m: int, r: dict, log=None, *, record
     particle in every job, and the second got the first's pose and defocus wherever poses are matched by uid;
     r's per-pick arrays are cut to the picks written (r["ghosts_uid"]: how many went). The write holds the job's
     threshold lock (pickthreshold.lock, as a Pick job's micrograph writes: a re-flag rewriting the tables at the same
-    time saved an index without this micrograph's shard). A threshold / rules changed on the page since the search
-    began (r["threshold_rev"], the job's threshold_rev then; 0 when not given) are this micrograph's keep
-    (pickthreshold.keep_for under the parameters now, as job_write does for Pick), and a change not applied yet
+    time saved an index without this micrograph's shard). The keep is pickthreshold.keep_for under the job's parameters
+    now (rule_values: the rules' columns, P(ice)) - the keep a re-flag makes, whatever changed since the search began
+    (r["threshold_rev"], the job's threshold_rev then; 0 when not given) - and a change not applied yet
     re-flags the micrographs written before (pickthreshold.reflag; r["reflagged"] True - an error there is logged, the
     end of the run's catch_up tries again; r["threshold"] becomes the threshold applied). The automatic threshold is
     stored per candidate (auto_th). r["decoy"] (the search of the micrograph's phase-randomised copy, tmfdr) goes to
@@ -1798,7 +2051,9 @@ def write_micrograph(project: Project, job, m: int, r: dict, log=None, *, record
         r.update({k: np.asarray(r[k])[one] for k in PICK_KEYS if k in r and len(np.asarray(r[k])) == n_all})
         xy, uid = xy[one], uid[one]
     du, dv, an = r["ctf"]
-    keep = r["z"] >= r["threshold"]
+    # (each z as the table stores it - float32 - against the threshold at float64, as keep_for re-flags them: a
+    # float32 array against a Python float compares at float32 and the run kept a z of 10.0 at 10.0000001)
+    keep = np.asarray(r["z"], np.float32).astype(np.float64) >= float(r["threshold"])
     n = len(keep)
     sd = r["std"] if "std" in r else (np.asarray(r["cc"], np.float64) - np.asarray(r["mean"], np.float64)) / \
         np.where(np.abs(np.asarray(r["z"], np.float64)) > 1e-6, np.asarray(r["z"], np.float64), np.nan)
@@ -1813,7 +2068,7 @@ def write_micrograph(project: Project, job, m: int, r: dict, log=None, *, record
         from .pickthreshold import rules_mask
         keep = keep & rules_mask(rules, cols)
     auto = _auto_threshold(job, r)
-    cols["auto_th"] = np.full(n, auto, np.float32)
+    cols["auto_th"] = np.full(n, auto, np.float64)
     th = float(r["threshold"])
     from .pickthreshold import _rev, _tm_fdr, keep_for, lock, pending, reflag, rule_values
     from . import tmfdr
@@ -1838,17 +2093,22 @@ def write_micrograph(project: Project, job, m: int, r: dict, log=None, *, record
             project.table(job, "decoys").append(m, dcols)
         if srow is not None:
             project.table(job, "searched").append(m, srow)
-        if _rev(cur.params) != int(r.get("threshold_rev") or 0):     # changed since the search began: the values now,
-            z = dict({k: v for k, v in cols.items() if k != "xy_a"},    # read as reflag reads them (rule_values: the
-                     movie=np.full(n, int(m), np.int64), x_a=xy[:, 0], y_a=xy[:, 1])    # rules' columns, P(ice))
-            z = rule_values(project, cur, z, cur.params)
-            if "region" in z:                          # (stored, as reflag stores it)
-                cols["region"] = np.asarray(z["region"], np.float32)
-            pp = cur.params                            # (threshold_by fdr: by z while it runs, tmfdr.finish)
-            if _tm_fdr(pp):
-                pp = dict(pp, threshold_by="z")
-            keep, th = keep_for(cur, pp, {k: v for k, v in z.items() if k not in ("movie", "x_a", "y_a")}, auto)
-            r["threshold"] = th                        # (the record, live page and log line say what was applied)
+        # the keep as reflag makes it, always (rule_values: the rules' columns, P(ice); keep_for at the job's
+        # parameters now) - made only when the rev had moved since the search began, a resumed job's new
+        # micrographs skipped a P(ice) limit applied before (kept, then re-flagged out)
+        z = dict({k: v for k, v in cols.items() if k != "xy_a"},
+                 movie=np.full(n, int(m), np.int64), x_a=xy[:, 0], y_a=xy[:, 1])
+        z = rule_values(project, cur, z, cur.params)
+        if "region" in z:                          # (stored, as reflag stores it)
+            cols["region"] = np.asarray(z["region"], np.float32)
+        pp = cur.params                            # (threshold_by fdr: by z while it runs, tmfdr.finish)
+        if _tm_fdr(pp):
+            pp = dict(pp, threshold_by="z")
+        # (each value as the table stores it - project.stored_picks: float32, auto_th float64 - so a re-flag at the
+        # same threshold keeps the same: a float64 z of 10.2 was kept at 10.2, stored as 10.19999981 and left out)
+        keep, th = keep_for(cur, pp, {k: (np.asarray(v, np.float32) if k != "auto_th" and np.asarray(v).dtype.kind == "f"
+                                          else v) for k, v in z.items() if k not in ("movie", "x_a", "y_a")}, auto)
+        r["threshold"] = th                        # (the record, live page and log line say what was applied)
         # Resume skips completed micrographs. Save poses and any sieve result before publishing the picks row.
         record = mic_record(mv["stem"], r, keep, r["seconds"]["total"]) if record_before_done else None
 
@@ -1901,24 +2161,28 @@ def close_tables(project: Project, job):
 
 
 def job_stage_cuts(project: Project, job, s: TemplateMatchSettings, vol: np.ndarray, vapix: float, log=print) -> str:
-    """The stage-cut rule of a fast-mode job ("scaled" / "fixed"), decided once: on its first run from stage_cuts (auto:
-    the template's span) and stored in its parameters (stage_cuts_rule) with what it was decided from; a resumed or
-    finalized run uses the stored rule, so a job never changes rule between micrographs. A stored rule made from
-    another template, resolution or setting (the job's settings changed before it ran again) is decided again."""
+    """The stage-cut rule of a fast-mode job ("scaled" / "fixed" / "expect": per micrograph by stage_expect), decided
+    once: on its first run from stage_cuts (auto: the template's span) and stored in its parameters (stage_cuts_rule)
+    with what it was decided from; a resumed or finalized run uses the stored rule, so a job never changes rule between
+    micrographs (with "expect" each micrograph's own expectation decides, the same way every time). A stored rule
+    made from another template, resolution or setting (the job's settings changed before it ran again) is decided
+    again."""
     m = job.params.get("diameter_measured")          # (a diameter Celeris measured is not the user's: the span decides)
     mine = m is not None and abs(float(m) - s.diameter_a) < 1e-6
     given = float(s.diameter_a) if s.diameter_a > 0 and not mine else 0.0
     basis = [str(s.stage_cuts), str(s.template), str(s.template_class), str(s.template_file), float(s.res_a), given]
     st = job.params.get("stage_cuts_rule")
-    if isinstance(st, dict) and st.get("rule") in ("scaled", "fixed") and st.get("from") == basis:
+    if isinstance(st, dict) and st.get("rule") in ("scaled", "fixed", "expect") and st.get("from") == basis:
         return st["rule"]
-    span = (given or template_span(vol, vapix, s.res_a)) if s.stage_cuts == "auto" else None
+    span = (given or template_span(vol, vapix, s.res_a)) if s.stage_cuts in SIZED_CUTS else None
     rule = stage_cuts_rule(s.stage_cuts, span)
-    if s.stage_cuts == "auto":
+    if s.stage_cuts in SIZED_CUTS:
         what = "the particle diameter given is" if given else "the template spans"
-        log(f"[tm] stage cuts: {rule} (auto: {what} "
+        shown = rule if rule != "expect" else ("scaled on micrographs where a particle at the threshold is expected "
+                                               "to score low in the quick pass, fixed on the others")
+        log(f"[tm] stage cuts: {shown} ({s.stage_cuts}: {what} "
             + (f"{span:.1f} A, {'at most' if rule == 'scaled' else 'more than'} about {SCALED_MAX_DIAMETER_A:g} A)"
-               if span else "unknown - the template's mask is empty - so the fixed cuts)"))
+               if span else "unknown because the template's mask is empty)"))
     project.update_params(job, stage_cuts_rule=dict(rule=rule, span_a=span, **{"from": basis}))
     return rule
 
@@ -2046,6 +2310,25 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
     halt = threading.Event()                          # the job is ending early (an error, a signal): the workers stop at
                                                       # the next micrograph, an exhaustive search at its next chunk
 
+    # the next micrographs are read from disk while the GPUs search (pipeline.read_ahead; _load_mic takes them): one
+    # per GPU ahead, so a search never waits for its file - the same bytes, read earlier
+    from concurrent.futures import ThreadPoolExecutor
+    from .pipeline import drop_ahead, read_ahead
+    rpool = ThreadPoolExecutor(max_workers=max(1, len(devs)), thread_name_prefix="tm-read")
+    read_asked: set = set()                           # (only these are dropped at the end: another job's reads stay)
+
+    def read_next():
+        from . import micstore
+        with q.mutex:
+            nxt = list(q.queue)[:max(1, len(devs))]
+        for k in nxt:
+            try:                                      # (a compact copy is read by _load_mic itself: not the MRC)
+                if not micstore.usable(project.abs(project.micrograph(mic_job, k)["path"])):
+                    read_asked.add(k)
+                    read_ahead(rpool, project, mic_job, k)
+            except Exception:                        # noqa: BLE001 - its error is the search's (said there)
+                pass
+
     def worker(S: Search):
         try:
             gpu.set_device(S.dev)                    # this thread's current device (events, plans, new tensors)
@@ -2054,6 +2337,7 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
                     m = q.get_nowait()
                 except queue.Empty:
                     return
+                read_next()
                 img, apix, ctf = _load_mic(project, mic_job, m)
                 stem = project.movie(m)["stem"]
                 inflight[stem] = dict(stem=stem, gpu=str(S.dev), fraction=0.0, started=time.time())
@@ -2079,8 +2363,10 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
                                float(ctf.defocus_v), float(ctf.angle), progress=prog, membranes=mm, bounds=bd,
                                phase_deg=ph_)
                     del im_
-                    r["decoy"] = {k: rd[k] for k in ("xy_a", "z", "cc", "mean", "std", "local_std", "dz", "n_trials",
-                                                     "n_pixels", "threshold", "auto_threshold") if k in rd}
+                    # (the poses too: a rule on rot / tilt / psi read every decoy at 0 - decoy_columns' fill)
+                    r["decoy"] = {k: rd[k] for k in ("xy_a", "z", "cc", "mean", "std", "local_std", "rot", "tilt",
+                                                     "psi", "dz", "n_trials", "n_pixels", "threshold",
+                                                     "auto_threshold") if k in rd}
                     sec_ = r.setdefault("seconds", {})
                     sec_["decoy"] = time.time() - td
                     sec_["total"] = sec_.get("total", 0.0) + sec_["decoy"]
@@ -2248,7 +2534,8 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
                 + (f"{n_dec} decoys; " if n_dec is not None else "")
                 + f"{r['n_sites']} sites{gtxt}) in {r['seconds']['total']:.1f} s ("
                 + ", ".join(f"{k} {v:.1f}" for k, v in r["seconds"].items() if k != "total")
-                + (f"; GPU peak {r['peak_gb']:.1f} GB" if r.get("peak_gb") else "") + f"{dtxt}) ({clock.since(t0):.0f} s)")
+                + (f"; GPU peak {r['peak_gb']:.1f} GB" if r.get("peak_gb") else "") + f"{dtxt})"
+                + (f"; template B-factor {r['template_b']:.0f} A^2" if s.bfactor < 0 and r.get("template_b") is not None else "") + f" ({clock.since(t0):.0f} s)")
         live.close()
     except BaseException as e:                        # (an error, or a signal's exception on a cluster node)
         halt.set()
@@ -2261,6 +2548,10 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
             live.close()
         bgthreads.join_all(threads, timeout=120)      # (one deadline for all)
         raise
+    finally:                                          # no read starts after this; none read ahead is kept
+        rpool.shutdown(wait=False, cancel_futures=True)
+        for k in list(read_asked):
+            drop_ahead(project, mic_job, k)
     close_tables(project, job)
     if outcome["status"] != "finished":
         return partial()
@@ -2295,7 +2586,7 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
                 gpus=len(devs), seconds=round(time.time() - t0, 1))
     recs = list(records_rebuilt(project, job).values())
     for key, name in (("depth_spread_a", "depth_spread_median_a"), ("ice_tilt_deg", "ice_tilt_median_deg"),
-                      ("dz_median_a", "dz_median_of_micrographs_a")):
+                      ("dz_median_a", "dz_median_of_micrographs_a"), ("template_b", "template_b_median")):
         v = [r[key] for r in recs if r.get(key) is not None]
         summ[name] = round(float(np.median(v)), 2 if key == "ice_tilt_deg" else 1) if v else None
     summ["depth_sign"] = DEPTH_SIGN
@@ -2333,9 +2624,10 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
         log(f"[tm] {summ['same_uid_dropped']} weaker pick(s) dropped for a stronger one at the same position to 0.1 A "
             "(one particle uid: a uid names one particle in every job, so two picks there cannot both be kept)")
     try:
-        summary_figure(job.out("tm.png"), z, kp, hist, float(summ["threshold"] or 0), dzs[kp] if kp.any() else dzs,
+        zth = None if summ.get("threshold_by") == "fdr" or summ["threshold"] is None else float(summ["threshold"])
+        summary_figure(job.out("tm.png"), z, kp, hist, zth, dzs[kp] if kp.any() else dzs,
                        np.concatenate(allrot)[kp] if allrot else np.zeros(0),
-                       np.concatenate(alltilt)[kp] if alltilt else np.zeros(0), s.mode)
+                       np.concatenate(alltilt)[kp] if alltilt else np.zeros(0), s.mode, s.sym)
     except Exception as e:                           # noqa: BLE001
         log(f"[tm] summary figure failed: {e}")
     if s.omit_sphere:
@@ -2501,21 +2793,29 @@ def micrograph_figure(path: str, r: dict, diameter_a: float, stem: str, keep: np
 
 
 def summary_figure(path: str, z: np.ndarray, kept: np.ndarray, hist: np.ndarray, thr: float, dz: np.ndarray,
-                   rot: np.ndarray, tilt: np.ndarray, mode: str):
+                   rot: np.ndarray, tilt: np.ndarray, mode: str, sym: str = "C1"):
+    """The job's summary: scores, the z-map's tail, the picks' depths and the angular distribution of the kept picks'
+    template orientations (angdist.py: equal-area bins relative to uniform, the map every 3D job draws; its counts go
+    to tm.plot.json, from which the page draws it in any colour map). With a point group the search covers one
+    asymmetric unit, so the picks lie in that part of the map."""
     from .plotstyle import themed
-    return themed(_summary_figure)(path, z, kept, hist, thr, dz, rot, tilt, mode)
+    return themed(_summary_figure)(path, z, kept, hist, thr, dz, rot, tilt, mode, sym)
 
 
-def _summary_figure(path, z, kept, hist, thr, dz, rot, tilt, mode):
+def _summary_figure(path, z, kept, hist, thr, dz, rot, tilt, mode, sym="C1"):
     import matplotlib.pyplot as plt
     from .plotstyle import STATUS, T, grid_y, note, split_colours, title, top
     fig, ax = plt.subplots(1, 4, figsize=(17, 3.9))
+    # thr: the z threshold kept by (None: kept by the false-discovery rate's snr cut - not a z, so no line on z)
     title(fig, "High-resolution template matching",
-          f"{int(kept.sum()):,} picks of {len(z):,} candidates (z >= {thr:.2f}, ~1 false positive per micrograph)")
+          f"{int(kept.sum()):,} picks of {len(z):,} candidates " + ("(kept by the snr cut at the false-discovery rate)"
+                                                                    if thr is None else f"(z >= {thr:.2f})"))
     fig.subplots_adjust(top=top(fig, 0.85), bottom=0.16, left=0.05, right=0.985, wspace=0.32)
-    bins = np.linspace(min(4.0, float(z.min()) if len(z) else 4.0), max(float(z.max()) if len(z) else 12, thr + 2), 60)
+    hi = max(float(z.max()) if len(z) else 12, (thr if thr is not None else 0) + 2)
+    bins = np.linspace(min(4.0, float(z.min()) if len(z) else 4.0), hi, 60)
     ax[0].hist([z[kept], z[~kept]], bins=bins, stacked=True, color=list(split_colours()), label=["kept", "below"])
-    ax[0].axvline(thr, color=STATUS["warning"], ls="--", lw=1.2)
+    if thr is not None:
+        ax[0].axvline(thr, color=STATUS["warning"], ls="--", lw=1.2)
     ax[0].set(xlabel="z-score of the best orientation", ylabel="candidates", yscale="log")
     ax[0].legend(frameon=False, fontsize=8)
     grid_y(ax[0])
@@ -2525,7 +2825,8 @@ def _summary_figure(path, z, kept, hist, thr, dz, rot, tilt, mode):
         ax[1].semilogy(c, np.maximum(surv, 1e-12), color=T.series[1])
         ax[1].set(xlabel="z (every pixel)", ylabel="fraction of pixels >= z",
                   xlim=(float(c[hist > 0].min()), float(c[hist > 0].max()) + 0.5))
-        ax[1].axvline(thr, color=STATUS["warning"], ls="--", lw=1.2)
+        if thr is not None:
+            ax[1].axvline(thr, color=STATUS["warning"], ls="--", lw=1.2)
         note(ax[1], "sieve z-map" if mode == "fast" else "z-map")
         grid_y(ax[1])
     if len(dz):
@@ -2533,10 +2834,21 @@ def _summary_figure(path, z, kept, hist, thr, dz, rot, tilt, mode):
         ax[2].set(xlabel="depth Δz: defocus offset (Å; > 0 lower in the ice)", ylabel="picks")
         note(ax[2], f"median {np.median(dz):+.0f} Å\nMAD {np.median(np.abs(dz - np.median(dz))):.0f} Å")
         grid_y(ax[2])
+    ax[3].remove()                                    # the kept picks' orientations: the shared angular distribution
     if len(rot):
-        ax[3].scatter(rot, tilt, s=3, color=T.series[0], alpha=0.6, lw=0)
-        ax[3].set(xlabel="rot (°)", ylabel="tilt (°)", xlim=(-180, 180), ylim=(0, 180))
-        ax[3].invert_yaxis()
+        from . import angdist
+        H, _, _ = angdist.histogram(rot, tilt)
+        sc = angdist.scale_of([H])
+        fh = fig.get_figheight()
+        _, m = angdist.sky_axes(fig, [0.765, 0.2, 0.18, 0.6 * top(fig, 0.85)], H, sc=sc, label="kept picks", fontsize=6.5)
+        angdist.colorbar(fig, m, [0.955, 0.34, 0.005, 0.4], sc, label="× uniform", fontsize=7)
+        fig._celeris_angdist_meta = dict(sym=str(sym or ""), whole=False)
+        r0, t0, x0 = angdist.busiest(H)
+        fig.text(0.765, 0.2 + 0.6 * top(fig, 0.85) + 0.3 / fh, "Template orientations of the kept picks", fontsize=9.5,
+                 color=T.ink2)
+        fig.text(0.765, 0.09, f"particles per equal-area bin, × uniform · busiest rot {r0:.0f}°, tilt {t0:.0f}° "
+                 f"({x0:.1f}×)" + (f"\n{sym}: one asymmetric unit searched" if angdist.sym_note(sym) else ""),
+                 fontsize=7.5, color=T.ink3, va="top")
     fig.savefig(path, dpi=110)
     plt.close(fig)
 

@@ -1,0 +1,73 @@
+{
+ "what": "Ligand restraints job -> Refine model in map with ligand_job, inline",
+ "arguments": {
+  "project": "e2e_LR03",
+  "start": "pocket.cif"
+ },
+ "case": "LR03",
+ "ligand_restraints_job": {
+  "summary": {
+   "made": 1,
+   "failed": 0,
+   "warnings": [
+    "1KI: ionisable groups listed in compounds.json: the protonation state is as written, not chosen"
+   ],
+   "checks": [
+    {
+     "code": "1KI",
+     "bond_rmsd": 0.041,
+     "angle_rmsd": 4.33,
+     "chirality_inverted": [],
+     "planes_off": 0
+    }
+   ]
+  },
+  "compound": {
+   "code": "1KI",
+   "formula": "C21H22BrFN2O2S",
+   "charge": 0,
+   "rotatable": 8,
+   "chiral_open": 0,
+   "bonds": 52,
+   "angles": 88,
+   "torsions": 8
+  }
+ },
+ "refine": {
+  "status": "finished",
+  "ligand_restraints": [
+   {
+    "code": "1KI",
+    "file": "1KI.cif",
+    "sha256": "88e99d1c5a74262bc9c02f00ea62f953bee9fe41547eb6059d074cfe3d95a230",
+    "counts": {
+     "atoms": 50,
+     "heavy": 28,
+     "hydrogens": 22,
+     "bonds": 52,
+     "angles": 88,
+     "torsions": 8,
+     "chiral": 0,
+     "planes": 5
+    }
+   }
+  ],
+  "self_restrained": [],
+  "ligand_geometry": [
+   {
+    "residue": "A:201:1KI",
+    "dictionary": "1KI.cif",
+    "bonds": 30,
+    "angles": 41,
+    "bond_rmsz": 0.34,
+    "angle_rmsz": 1.23,
+    "bond_outliers": 0,
+    "angle_outliers": 0,
+    "worst": []
+   }
+  ],
+  "warnings": [],
+  "cc_mask": 0.8051,
+  "fsc_model_map_a": null
+ }
+}

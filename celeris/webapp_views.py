@@ -20,6 +20,10 @@ import threading
 from . import pathmap
 from . import webtasks
 
+UPLOAD_WRITE_BYTES = 4 << 20     # project_upload: the body is written on a thread in pieces of this size
+_UPLOADS: dict = {}              # uploads under way: key -> (device of the folder, bytes announced, {n: bytes written})
+_UPLOAD_LOCK = threading.Lock()
+
 
 def _dump_json(path: str, obj):
     with open(path, "w", encoding="utf-8") as fh:
@@ -92,6 +96,8 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
 
     from .valueplot_api import router as valueplot_router
     app.include_router(valueplot_router(_prj, _values))  # 2D plots of the values, regions drawn on them (web/valueplot.js)
+    from .angdist_api import router as angdist_router
+    app.include_router(angdist_router(_prj))             # an angular distribution as a figure file (web/angdist.js)
 
     @app.get("/api/project/mics")
     @webtasks.endpoint(what="reading the micrographs' statistics", scope=_scope)
@@ -399,7 +405,7 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         prj = _view(_prj())
         with _bad_request(ValueError, KeyError):
             j = prj.job(job)
-            if j.type not in ("Pick", "ManualPick", "ReviewPicks", "DeepPick", "TemplateMatch", "ImportPicks", "Extract"):
+            if j.type not in ("Pick", "ManualPick", "ReviewPicks", "MergePicks", "DeepPick", "TemplateMatch", "ImportPicks", "Extract"):
                 from .micview import family
                 j = family(prj, j)["pick"] or j
             return JSONResponse(mpk.payload(prj, j, os.path.basename(stem)))
@@ -485,9 +491,11 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         return Response(data, media_type="image/png", headers={"Cache-Control": "private, max-age=600"})
 
     @app.get("/api/project/live3d")
-    def project_live3d(job: str):
+    def project_live3d(job: str, if_none_match: str = Header(""), accept_encoding: str = Header("")):
         """A running 3D job's current maps (live.py): stage, iteration, resolution and particles per model, history
-        and the map files."""
+        and the map files. With an ETag (the file's times, inode and size, as /api/project/live): the job's page asks
+        every 3 s and the file changes once an iteration, so the browser's revalidation gets a 304 instead of the
+        whole history again."""
         from .live import live_dir
         j = _job(_prj(), job)
         d_ = next((x for x in (live_dir(j), j.path) if os.path.isfile(os.path.join(x, "live3d.json"))), None)
@@ -495,31 +503,127 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
             return {}
         try:
             with open(os.path.join(d_, "live3d.json"), encoding="utf-8") as fh:
+                stt = os.fstat(fh.fileno())           # (of the file read: one replaced after a stat is another file)
                 d = json.load(fh)
         except (OSError, ValueError):
             return {}
         d["maps"] = [_prj().rel(os.path.join(d_, f"live3d_m{k + 1}.mrc")) for k in range(int(d.get("models", 1)))]
-        return d
+        body = json.dumps(d).encode()
+        tag = f'"{stt.st_mtime_ns:x}-{stt.st_ctime_ns:x}-{stt.st_ino:x}-{stt.st_size:x}"'
+        hdr = {"Cache-Control": "no-cache", "ETag": tag, "Vary": "Accept-Encoding"}
+        from .webfiles import answer_tag, etag_matches
+        sent = answer_tag(tag, len(body), accept_encoding)       # (the tag of the encoding it goes out in: JsonGzip)
+        if etag_matches(if_none_match, sent):
+            return Response(status_code=304, headers=dict(hdr, ETag=sent))
+        return Response(body, media_type="application/json", headers=hdr)
+
+    @app.get("/api/project/structor/view")
+    def project_structor_view(job: str, if_none_match: str = Header("")):
+        """What a Structor job has found so far or at its end (structor_view.py): view.json - stages with their times,
+        the map's frame, facts per stage, the revisions of the preview volumes, the peaks, links and chains - and
+        `dir`, the project-relative folder of the binary files the page fetches through /api/project/file when their
+        revision changed. One small file read; an ETag (its mtime and size) answers a poll that changed nothing with 304."""
+        from . import structor_view as sv
+        prj = _prj()
+        j = _job(prj, job)
+        d_ = os.path.join(j.path, sv.VIEW_DIR)
+        p = os.path.join(d_, sv.VIEW_FILE)
+        try:
+            stt = os.stat(p)
+        except OSError:
+            return {}
+        tag = f'"{stt.st_mtime_ns:x}-{stt.st_size:x}-{j.status[:2]}"'
+        hdr = {"Cache-Control": "no-cache", "ETag": tag}
+        if if_none_match and tag in [x.strip() for x in if_none_match.split(",")]:
+            return Response(status_code=304, headers=hdr)
+        try:
+            with open(p, encoding="utf-8") as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            return {}
+        if j.status != "running" and d.get("running"):      # (the job ended without closing its view: killed)
+            d["running"], d["failed"] = False, j.status != "finished"
+            for s in d.get("stages", []):
+                if s["state"] == "running":
+                    s["state"] = "failed"
+                elif s["state"] == "waiting":
+                    s["state"] = "not run"
+        d["dir"] = prj.rel(d_)
+        d["status"] = j.status
+        return Response(json.dumps(d), media_type="application/json", headers=hdr)
 
     @app.get("/api/project/live")
-    def project_live(job: str, if_none_match: str = Header("")):
+    def project_live(job: str, if_none_match: str = Header(""), accept_encoding: str = Header("")):
         """A running job's live snapshot (live.json: a Class2D job's classes as they form), or {} when it has none.
         With an ETag (the file's mtime and size): the page polls it every 3 s and it changes once an iteration, so the
-        browser's revalidation gets a 304 instead of the ~300 kB of class images again."""
+        browser's revalidation gets a 304 instead of the ~300 kB of class images again. The answer goes out compressed
+        (webfiles.JsonGzip, its tag + "-gz"): that tag matches too."""
         j = _job(_prj(), job)
         p = os.path.join(j.path, "live.json")
         if j.status != "running":
             return {}
         try:
-            stt = os.stat(p)
+            fh = open(p, encoding="utf-8")
         except OSError:
             return {}
-        tag = f'"{stt.st_mtime_ns:x}-{stt.st_size:x}"'
-        hdr = {"Cache-Control": "no-cache", "ETag": tag}
-        if if_none_match and tag in [x.strip() for x in if_none_match.split(",")]:
-            return Response(status_code=304, headers=hdr)
-        with open(p, encoding="utf-8") as fh:
+        with fh:
+            stt = os.fstat(fh.fileno())               # (of the file read: one replaced after a stat is another file)
+            # (the inode and change time too: a snapshot replaced by one as long, its time kept, is another answer)
+            tag = f'"{stt.st_mtime_ns:x}-{stt.st_ctime_ns:x}-{stt.st_ino:x}-{stt.st_size:x}"'
+            hdr = {"Cache-Control": "no-cache", "ETag": tag, "Vary": "Accept-Encoding"}
+            from .webfiles import answer_tag, etag_matches
+            sent = answer_tag(tag, stt.st_size, accept_encoding)
+            if etag_matches(if_none_match, sent):
+                return Response(status_code=304, headers=dict(hdr, ETag=sent))
             return Response(fh.read(), media_type="application/json", headers=hdr)
+
+    graph_kept = {}                                  # root -> (what it was built from, body, ETag)
+
+    @app.get("/api/project/jobgraph")
+    def project_jobgraph(if_none_match: str = Header(""), accept_encoding: str = Header("")):
+        """The project's jobs as a node graph (jobgraph.py): nodes with typed input / output sockets and their
+        important settings, wires from the stored inputs, the running Live session's jobs marked. Read only, from the
+        catalog snapshot. The page asks at every refresh of the Live page: the answer is built and encoded once while
+        the catalog snapshot, the drafts and the session's stages are the same, and an unchanged one is a 304 (ETag).
+        3,027 jobs: 2.65 MB and 250 - 480 ms at every poll before (the dict went through FastAPI's encoder), then
+        a 304 in a few ms."""
+        import hashlib
+        from . import jobgraph, livequota
+        from .webfiles import answer_tag, etag_matches
+        prj = _prj()
+        from . import livebranch
+        stages, branches = livebranch.graph_info(prj)
+        rows = _rows(prj)
+        live, drafts = sorted(int(i) for i in livequota.stage_job_ids(prj)), jobgraph.drafts(prj)
+        try:
+            key = (rows.attrs.get("snapshot"), json.dumps([live, drafts, stages, branches], sort_keys=True))
+        except (TypeError, ValueError):              # (not JSON: built at every call, as before)
+            key = (None, "")
+        hit = graph_kept.get(prj.root)
+        if hit is None or key[0] is None or hit[0] != key:
+            g = jobgraph.build(rows, live, drafts=drafts, stages=stages, branches=branches)
+            try:
+                body = json.dumps(g, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+            except (TypeError, ValueError):          # (a value the plain encoder refuses: FastAPI's, as before)
+                return g
+            hit = graph_kept[prj.root] = (key, body, '"' + hashlib.blake2b(body, digest_size=12).hexdigest() + '"')
+        hdr = {"Cache-Control": "no-cache", "ETag": hit[2], "Vary": "Accept-Encoding"}
+        sent = answer_tag(hit[2], len(hit[1]), accept_encoding)      # (webfiles.JsonGzip compresses it: its tag)
+        if etag_matches(if_none_match, sent):
+            return Response(status_code=304, headers=dict(hdr, ETag=sent))
+        return Response(hit[1], media_type="application/json", headers=hdr)
+
+    @app.get("/api/project/jobgraph/targets")
+    def project_jobgraph_targets(source: int):
+        """Where a wire dragged from job `source` can go (jobgraph.targets): every input that takes what it gives, with
+        the refusal's words when it cannot and what a drop does; the job types a new draft dropped on empty space
+        can be."""
+        from . import jobgraph, livequota
+        prj = _prj()
+        try:
+            return jobgraph.targets(prj, source, livequota.stage_job_ids(prj), rows=_rows(prj))
+        except (KeyError, ValueError) as e:
+            raise HTTPException(404, str(e)) from e
 
     # ------------------------------------------------------------------ the job form's inputs (jobinputs.py)
     @app.get("/api/project/candidates")
@@ -549,7 +653,8 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         Helical section's switch. A MotionCtf on movies a DownloadEMPIAR job fetched: the pixel size, voltage, Cs and
         dose EMPIAR / EMDB state (empiar.form_defaults) - from_empiar lists them, why says where each comes from.
         map_resolution: a model job's map input's resolution (jobinputs.form_resolution: unknown -> resolution_a is
-        required)."""
+        required). from_sym / sym_source: the symmetry of the refinement the inputs come from, and that job's number
+        (jobinputs.input_symmetry)."""
         from .jobinputs import filament_inputs, form_resolution
         from .jobworkflows import context
         with _bad_request(ValueError, KeyError):
@@ -625,6 +730,12 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         jr, k = parse_ref(ref)
         j = prj.job(jr)
         f = file or map_file(j, k)
+        if file is None:                               # a stopped job: the map of its last iteration (lastiter.py)
+            from .lastiter import map_paths, usable
+            rec = usable(j)
+            mp = map_paths(rec) if rec is not None and rec.get("kind") == "3d" else []
+            if mp and (not k or 0 < int(k) <= len(mp)):    # (a class it does not have: not this record's map)
+                f = mp[int(k) - 1] if k else mp[0]
         if f is None:                                  # a mask job (MaskCreate): its mask's surface
             f = j.find((f"class{int(k):02d}_" if k else "") + "mask.mrc")
         if f is None:
@@ -843,38 +954,73 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         low = base.lower()
         if not low.endswith(exts + tuple(e + ".gz" for e in exts)):
             raise HTTPException(400, what)
-        prj = _prj()
-        d = os.path.join(prj.root, folder)
-        os.makedirs(d, exist_ok=True)
         size = int(request.headers.get("content-length") or 0)
         if size > limit:
             raise HTTPException(400, f"larger than {limit / 1e9:g} GB")
-        if size and size > _sh.disk_usage(d).free - 1e9:
-            raise HTTPException(400, f"not enough free disk in the project for {size / 1e9:.1f} GB")
         stem = _re.sub(r"[^A-Za-z0-9._-]", "_", base) or ("model.cif" if kind == "model" else "map.mrc")
-        if len(stem) > UPLOAD_NAME_MAX:              # (file systems take 255 bytes; the temporary name and _2 need room)
-            raise HTTPException(400, f"the file name is too long ({len(stem)} characters; at most {UPLOAD_NAME_MAX}): "
-                                     "rename the file and upload it again")
         gz = stem.lower().endswith(".gz")
         root, ext = os.path.splitext(stem[:-3] if gz else stem)
         ext += ".gz" if gz else ""
         import tempfile as _tf
-        try:
-            fd, part = _tf.mkstemp(prefix=f".{root}.", suffix=".part", dir=d)
-        except OSError as e:                         # the folder refuses the name or a new file: said, not a 500
-            raise HTTPException(400, f"the project cannot store a file of this name: {e.strerror or e}")
-        n, handed = 0, False
-        try:
-            with os.fdopen(fd, "wb") as f:
-                async for chunk in request.stream():
-                    n += len(chunk)
-                    if n > limit:
-                        raise HTTPException(400, f"larger than {limit / 1e9:g} GB")
-                    f.write(chunk)
-            if not n:
-                raise HTTPException(400, "the file is empty")
-            if size and n != size:
-                raise HTTPException(400, f"the upload stopped after {n} of {size} bytes")
+
+        # Nothing below touches the disk, the catalog or the uploads' lock on the event loop (a project on a network
+        # file system, a catalog whose write lock a job holds: every request of every tab waited behind each write).
+        # The steps run on threads, one after the other. The cleanup (drop) is chained to them: a request that fails
+        # or is cancelled marks the upload dead; a step under way then runs the cleanup itself when it ends, on its
+        # own thread, and only with no step under way does the request start one. So the cleanup always follows the
+        # last step, however often the request is cancelled, a step that comes later does nothing, and no second
+        # thread waits behind a step stalled on a slow disk (many cancelled uploads took every thread of the shared
+        # pool that way). `mine` guards the flags only and is never held across I/O.
+        st_ = dict(n=0, dead=False, running=False, dropped=False, task=None)
+        key, mine = object(), threading.Lock()
+
+        def step(fn, *a):
+            with mine:
+                if st_["dead"]:
+                    raise asyncio.CancelledError()
+                st_["running"] = True
+            try:
+                return fn(*a)
+            finally:
+                with mine:
+                    st_["running"] = False
+                    dead = st_["dead"]
+                if dead:
+                    drop()
+
+        async def off(fn, *a):
+            task = st_["task"] = asyncio.ensure_future(asyncio.to_thread(step, fn, *a))
+            task.add_done_callback(lambda t: t.cancelled() or t.exception())     # (read also when nobody waits any more)
+            return await asyncio.shield(task)
+
+        def begin():                                 # the project, its folder, the room, the temporary file
+            prj = _prj()
+            d = os.path.join(prj.root, folder)
+            os.makedirs(d, exist_ok=True)
+            if size:                                 # (room for this one beside what the uploads under way to the
+                dev = os.stat(d).st_dev              # same disk have still to write: two at once both passed before)
+                free = _sh.disk_usage(d).free        # (not under the uploads' lock: slow on a network file system)
+                with _UPLOAD_LOCK:
+                    coming = sum(o[1] - o[2]["n"] for o in _UPLOADS.values() if o[0] == dev)
+                    if size > free - coming - 1e9:
+                        raise HTTPException(400, f"not enough free disk in the project for {size / 1e9:.1f} GB")
+                    _UPLOADS[key] = (dev, size, st_)
+            if len(stem) > UPLOAD_NAME_MAX:          # (file systems take 255 bytes; the temporary name and _2 need room)
+                raise HTTPException(400, f"the file name is too long ({len(stem)} characters; at most "
+                                         f"{UPLOAD_NAME_MAX}): rename the file and upload it again")
+            try:
+                fd, st_["part"] = _tf.mkstemp(prefix=f".{root}.", suffix=".part", dir=d)
+            except OSError as e:                     # the folder refuses the name or a new file: said, not a 500
+                raise HTTPException(400, f"the project cannot store a file of this name: {e.strerror or e}")
+            st_["f"] = os.fdopen(fd, "wb")
+            return prj, d
+
+        def write(bufs):
+            for b in bufs:
+                st_["f"].write(b)
+                st_["n"] += len(b)
+
+        def claim_name():
             out, k = os.path.join(d, stem), 2
             while True:                              # the name is ours once we made it (another upload: the next one)
                 try:
@@ -882,36 +1028,91 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
                     break
                 except FileExistsError:
                     out, k = os.path.join(d, f"{root}_{k}{ext}"), k + 1
+            st_["out"] = out                         # (the empty file that holds the name: ours to remove)
             try:                                     # (the rights a plain write gives: mkstemp's are 0600)
-                os.chmod(part, os.fstat(claim).st_mode & 0o777)
+                os.chmod(st_["part"], os.fstat(claim).st_mode & 0o777)
             except OSError:
                 pass
             finally:
                 os.close(claim)
+            return out
 
-            def place():                             # (Windows: tried again for up to 3 s)
-                try:
-                    pathmap.replace(part, out)
-                except BaseException:
-                    for left in (out, part):                     # the empty file that held the name, the upload
-                        with contextlib.suppress(OSError):
-                            os.remove(left)
-                    raise
+        def unreserve():
+            with _UPLOAD_LOCK:
+                _UPLOADS.pop(key, None)
+
+        def drop():                                  # whatever the steps made before the upload failed or was cancelled
+            with mine:                               # (once: by the last step, or by the request when none ran)
+                if st_["dropped"]:
+                    return
+                st_["dropped"] = True
+            if st_.get("f") is not None:
+                with contextlib.suppress(Exception):
+                    st_["f"].close()
+            for left in (st_.get("out"), st_.get("part")):
+                if left and os.path.lexists(left):
+                    with contextlib.suppress(OSError):
+                        os.remove(left)
+            unreserve()
+
+        def place():                                 # (Windows: tried again for up to 3 s)
+            part, out = st_["part"], st_["out"]
+            try:
+                pathmap.replace(part, out)
+            except BaseException:
+                for left in (out, part):                         # the empty file that held the name, the upload
+                    with contextlib.suppress(OSError):
+                        os.remove(left)
+                raise
+            finally:
+                unreserve()
+        n, handed = 0, False
+        try:
+            prj, d = await off(begin)
+            bufs, held = [], 0
+            async for chunk in request.stream():
+                n += len(chunk)
+                if n > limit:
+                    raise HTTPException(400, f"larger than {limit / 1e9:g} GB")
+                bufs.append(chunk)
+                held += len(chunk)
+                if held >= UPLOAD_WRITE_BYTES:       # (one thread hop per this much, not per 64 kB chunk)
+                    await off(write, bufs)
+                    bufs, held = [], 0
+            if bufs:
+                await off(write, bufs)
+            await off(lambda: st_["f"].close())      # (the flush)
+            if not n:
+                raise HTTPException(400, "the file is empty")
+            if size and n != size:
+                raise HTTPException(400, f"the upload stopped after {n} of {size} bytes")
+            out = await off(claim_name)
             # shielded: a request that is cancelled here neither removes a file already in place nor leaves the empty
             # one; both files are place()'s from here on
             handed, task = True, asyncio.ensure_future(asyncio.to_thread(place))
             task.add_done_callback(lambda t: t.cancelled() or t.exception())     # (read also when nobody waits any more)
             await asyncio.shield(task)
         finally:
-            if not handed and os.path.lexists(part):
-                os.remove(part)
-        import asyncio as _aio
+            if not handed:
+                with mine:                           # (flags only: never held across I/O)
+                    st_["dead"] = True
+                    busy = st_["running"]
+                if busy:                             # the step under way cleans up when it ends: waited for here
+                    with contextlib.suppress(Exception):     # without a thread (a second cancel ends the wait, not
+                        await asyncio.shield(st_["task"])     # the cleanup)
+                else:                                # (started at once and never cancelled with the request)
+                    gone = asyncio.ensure_future(asyncio.to_thread(drop))
+                    gone.add_done_callback(lambda t: t.cancelled() or t.exception())
+                    await asyncio.shield(gone)
         from . import audit, integrity
         ans = dict(path=prj.rel(out), bytes=n)
-        try:                     # the file is in the project: bookkeeping that fails is a warning, never an error the
-            integrity.register(prj, [out], None, "input", f"upload ({kind})")    # user retries (a second copy)
+
+        def book():              # (catalog writes: they wait for the write lock, for up to catalogdb.BUSY_S)
+            integrity.register(prj, [out], None, "input", f"upload ({kind})")
             audit.record(prj, "import.upload", None, kind=kind, name=base, path=prj.rel(out), bytes=n,
-                         sha256=await _aio.to_thread(integrity.sha256_file, out))
+                         sha256=integrity.sha256_file(out))
+        try:                     # the file is in the project: bookkeeping that fails is a warning, never an error the
+            await asyncio.to_thread(book)                                        # user retries (a second copy)
         except Exception as e:                       # noqa: BLE001 - catalog refusal, audit lock, I/O
             ans["warning"] = (f"saved as {prj.rel(out)}, but its checksum / audit entry was not recorded: "
                               f"{type(e).__name__}: {e}")
@@ -959,15 +1160,29 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         return dict(id=j.id, name=j.name, reused=False)
 
     @app.get("/api/project/classes")
-    def project_classes(job: str, sort: str = "size", frame: str = "particle"):
+    def project_classes(job: str, sort: str = "size", frame: str = "particle", if_none_match: str = Header(""),
+                        accept_encoding: str = Header("")):
         """The classes of a Class2D / HeteroRefine / Class3D job (or of a Select job's source) for the gallery:
         image(s) per class (PNG data URIs), particles, resolution, a Class2D's predicted quality (classquality.py:
         kept with the job, an older job's computed on this first request); and which are chosen if it is a Select.
-        sort: size (default), number, resolution or quality."""
+        the class facts of a Class2D kept with the job
+        (classevidence.py: signal, neighbouring-pick share, straight-edge fit; none for an older job).
+        sort: size (default), number, resolution, quality, signal, neighbours or edge."""
         from .gallery import class_gallery
         prj = _prj()
         with _bad_request(ValueError, KeyError), prj.reading():    # (reads only: each job row once, one connection)
-            return class_gallery(prj, job, sort=sort, frame=frame)
+            got = class_gallery(prj, job, sort=sort, frame=frame)
+        # an ETag of the answer (its class pictures are ~0.4 MB of PNG for 50 classes): a revisit gets 304, no body
+        import hashlib
+        from fastapi.encoders import jsonable_encoder
+        data = json.dumps(jsonable_encoder(got), separators=(",", ":"), allow_nan=False).encode()
+        tag = '"c' + hashlib.sha1(data).hexdigest()[:20] + '"'
+        hdr = {"Cache-Control": "no-cache", "ETag": tag, "Vary": "Accept-Encoding"}
+        from .webfiles import answer_tag, etag_matches
+        sent = answer_tag(tag, len(data), accept_encoding)                       # (JsonGzip sends it as tag-gz)
+        if etag_matches(if_none_match, sent):
+            return Response(status_code=304, headers=dict(hdr, ETag=sent))
+        return Response(data, media_type="application/json", headers=hdr)
 
     _views_cache = collections.OrderedDict()
 
@@ -1121,43 +1336,56 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         key, path, d, base, mh = _volume_keys(prj, fulls, opts, prefix)
         with vol_lock:
             busy = vol_busy.setdefault(key, threading.Lock())
-        with busy:
-            with vol_lock:
-                if key in vol_mem:
-                    vol_mem.move_to_end(key)
-                    return vol_mem[key]
-            data = None
-            if path and os.path.exists(path):
-                try:
-                    with open(path, "rb") as fh:
-                        data = fh.read()
-                except OSError:
-                    data = None
-            if data is None:
-                data = gzip.compress(build(), compresslevel=1, mtime=0)
-                if path and not view_only:
-                    from . import bgthreads          # (finished at exit: no temporary file left in the cache)
-                    bgthreads.start(_volume_store, args=(d, base, mh, path, data), name="volume-cache")
-            with vol_lock:
-                vol_mem[key] = data
-                total = sum(len(v) for v in vol_mem.values())
-                while total > VOL_MEM_BYTES and len(vol_mem) > 1:
-                    total -= len(vol_mem.popitem(last=False)[1])
-                vol_busy.pop(key, None)
-            return data
+        try:
+            with busy:
+                with vol_lock:
+                    if key in vol_mem:
+                        vol_mem.move_to_end(key)
+                        return vol_mem[key]
+                data = None
+                if path and os.path.exists(path):
+                    try:
+                        with open(path, "rb") as fh:
+                            data = fh.read()
+                    except OSError:
+                        data = None
+                if data is None:
+                    data = gzip.compress(build(), compresslevel=1, mtime=0)
+                    if path and not view_only:
+                        from . import bgthreads          # (finished at exit: no temporary file left in the cache)
+                        bgthreads.start(_volume_store, args=(d, base, mh, path, data), name="volume-cache")
+                with vol_lock:
+                    vol_mem[key] = data
+                    total = sum(len(v) for v in vol_mem.values())
+                    while total > VOL_MEM_BYTES and len(vol_mem) > 1:
+                        total -= len(vol_mem.popitem(last=False)[1])
+                return data
+        finally:                                     # (also after a failed build and an answer from memory: else one
+            with vol_lock:                           # lock per key stayed for the dashboard's life)
+                if vol_busy.get(key) is busy and not busy.locked():
+                    vol_busy.pop(key, None)
 
     def _json_response(obj, accept_encoding: str) -> Response:
         """obj (plain JSON values, no NaN) as JSON text; gzip (fast) when large and the client takes it."""
         data = json.dumps(obj, separators=(",", ":")).encode()
-        if len(data) > 32768 and "gzip" in (accept_encoding or "").lower():
+        from .webfiles import takes_gzip
+        if len(data) > 32768 and takes_gzip(accept_encoding):
             import gzip
             return Response(gzip.compress(data, 1), media_type="application/json", headers={"Content-Encoding": "gzip"})
         return Response(data, media_type="application/json")
 
-    def _gz_response(data: bytes, accept_encoding: str) -> Response:
+    def _gz_response(data: bytes, accept_encoding: str, if_none_match: str = "") -> Response:
+        """A gzipped payload (a map's for the viewer), with an ETag of its bytes: a revisit (a reload, the job page
+        opened again) gets 304 and no body instead of the payload again (~0.4 MB gzip for a 256 px map)."""
         import gzip
-        hdr = {"Cache-Control": "no-cache"}
-        if "gzip" in (accept_encoding or "").lower():
+        import hashlib
+        from .webfiles import etag_matches, takes_gzip
+        gz = takes_gzip(accept_encoding)
+        tag = '"v' + hashlib.sha1(data).hexdigest()[:20] + ('-gz"' if gz else '"')
+        hdr = {"Cache-Control": "no-cache", "ETag": tag, "Vary": "Accept-Encoding"}
+        if etag_matches(if_none_match, tag):
+            return Response(status_code=304, headers=hdr)
+        if gz:
             hdr["Content-Encoding"] = "gzip"
         else:
             data = gzip.decompress(data)
@@ -1165,7 +1393,8 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
 
     @app.get("/api/project/compare")
     def project_compare(paths: str, size: int = 160, dust: int = 1, smooth: int = -1, diff: int = 0, frames: int = 0,
-                        frame: str = "particle", side: float = 0.0, accept_encoding: str = Header("")):
+                        frame: str = "particle", side: float = 0.0, accept_encoding: str = Header(""),
+                        if_none_match: str = Header("")):
         """Maps for the viewer's comparison (gallery.compare_payload): paths = the maps' project paths, one per line
         (up to gallery.MAX_COMPARE; diff=1: two, A and B); frames=1: a motion's frames for volume.js loadFrames (up to
         gallery.MAX_FRAMES, size up to 384 within gallery.FRAME_VOXELS); cached like /api/project/volume. frame /
@@ -1194,7 +1423,7 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
                                    lambda: _pinned_read(prj, fulls, lambda *ps: gallery.compare_payload(
                                        list(ps), size, bool(dust), sm, bool(diff), max_maps=len(fulls), frame_a=fr[0],
                                        frame_info=fr[1], names=[os.path.basename(f) for f in fulls])))
-        return _gz_response(data, accept_encoding)
+        return _gz_response(data, accept_encoding, if_none_match)
 
     from .view_api import router as view_router         # the standalone 3D view (GET /view, render.py)
     app.include_router(view_router(_prj))
@@ -1231,7 +1460,7 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
     def project_volume(path: str, size: int = 256, color: str = "", dust: int = 1, smooth: int = -1, mask: str = "",
                        preview: int = 0, crop: int = 1, frame: str = "particle", side: float = 0.0,
                        bfac: float = 0.0, lowpass: float = 0.0, dust_level: float | None = None,
-                       accept_encoding: str = Header("")):
+                       accept_encoding: str = Header(""), if_none_match: str = Header("")):
         """A map of the project for the 3D viewer: binary (JSON header length, header, uint8 voxels[, uint8 colour
         volume][, uint8 mask]) - see gallery.volume_payload; cached (_volume), sent gzip-encoded. preview=1: the quick
         coarse payload of the same map, or 204 when it would not help (the full payload is made already, or the map is
@@ -1263,7 +1492,7 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
                                        fp, sz, None, bool(dust), sm, mp, crop=False, dust_level=dl,
                                        name=os.path.basename(full),
                                        mask_name=os.path.basename(mfull) if mfull else None)))
-            return _gz_response(data, accept_encoding)
+            return _gz_response(data, accept_encoding, if_none_match)
         a = (prj, full, max(48, min(int(size), 384)), cfull, bool(dust), None if smooth < 0 else bool(smooth),
              _in_project(prj, mask) if mask else None, _frame(prj, full, frame, side), filt, dl)
         if preview:
@@ -1277,5 +1506,5 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
                 small = True
             if small or _volume_ready(*a):
                 return Response(status_code=204)
-        return _gz_response(_volume(*a, preview=bool(preview)), accept_encoding)
+        return _gz_response(_volume(*a, preview=bool(preview)), accept_encoding, if_none_match)
     return values_cache

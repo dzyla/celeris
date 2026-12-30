@@ -18,8 +18,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import pathmap
-from .engine import release_cache
+from . import lastiter, pathmap
+from .engine import ALIGN_MODES, release_cache
 from .maputil import read_mrc
 from .jobspec import params_of, settings_of
 from .project import Job, Project, class_table, has_classes, logged
@@ -42,8 +42,8 @@ class Class2DSettings:
     diameter_a: float = 0.0         # mask (0: 1.25 x the extraction's particle size; particles imported without a size:
                                     # 75 % of the box, and the job warns - set it, or particle_a on the import)
     seeds: int = 1                  # > 1: independent repeats, per-particle P(good) after selection
-    n_iter: int = 0                 # iterations (0: the engine's 25); the
-                                    # last n_full_iter of them are full passes
+    n_iter: int = 0                 # iterations (0: 25); set more (40) when classes still change at the end or views and
+                                    # in-plane angles should be sorted more consistently
     keep_duplicates: bool = False       # expert override: keep particles picked twice (centres closer than half the
                                         # picking diameter on one micrograph; counted and logged) - pairs in different
                                         # half sets inflate the FSC, and the half-set record says so
@@ -72,7 +72,8 @@ class Class2DSettings:
     helical_psi_sigma_deg: float = 5.0  # ... Gaussian prior on the in-plane angle about the traced direction (deg;
                                     # within 3 sigma)
     helical_tube_a: float = 0.0     # ... the class images masked to a band this wide (A) along the filament and centred
-                                    # only across it (0: no band)
+                                    # only across it (0: no band; -1: 1.3 x the filament width of the Pick behind the
+                                    # segments)
     membrane_psi_sigma_deg: float = 0.0 # membrane picks (Pick membrane; particles with membrane_normal_deg): Gaussian
                                     # prior (deg; within 3 sigma) on the in-plane angle that turns each particle's
                                     # membrane normal straight up, so every class comes out upright, outside up (and
@@ -96,6 +97,11 @@ class Class2DSettings:
     # ---- alignment search (engine Params of the same names; docs/guide-spa.md "Alignment search"). Each default is
     # the engine's own value, and a value left at its default is not passed (class2d_search): a job made without these
     # settings runs exactly as before them
+    align: str = "both"             # what is aligned (engine Params.align): both - in-plane angle and shift; rotation - shifts
+                                    # off (every particle stays at its pick, no shift grid: cheaper); shift - the in-plane
+                                    # angle fixed at 0 (one angle instead of every one: cheaper); shift_membrane - the
+                                    # angle fixed so each particle's membrane normal points up (particles with membrane_normal_deg;
+                                    # refused without it), to the nearest angle of the search
     max_shift_a: float = 16.0       # how far a particle may move per iteration (A): shifts are searched around its
                                     # offset of the last iteration, +-max_shift_a at most (engine Params.max_shift_a)
     max_trans_half: int = 4         # ... in at most this many steps each way (4: a 9 x 9 grid; the time grows with
@@ -136,6 +142,11 @@ class Class2DSettings:
                                     # first iteration. A cryoSPARC-classified test set (4,090 particles, a rare view
                                     # and a look-alike, K 10 / 50): neither 0 nor 5 separated them better than no
                                     # starting classes (class2d_seeds.py); held noise images emptied within 5 iterations
+    poses_from: int = 0             # the job whose 3D poses these particles keep (filled when the job is made: the
+                                    # refinement or 3D classification chosen as the particles; 0: none, or the
+                                    # particles job names them itself). A selection of these classes is reconstructed
+                                    # or refined at those poses (jobinputs.poses_lineage); kept by a rerun or a copy
+                                    # while the particles stay that job's
 
 
 def fewer_classes_warning(s, n: int, k: int) -> str:
@@ -156,7 +167,7 @@ POLARITY = {"auto": 0, "no": 1, "yes": -1}
 
 # Class2D's alignment-search settings: engine Params of the same names, defaults equal to the engine's
 SEARCH_KEYS = ("max_shift_a", "max_trans_half", "trans_div", "max_offset_a", "precenter_a", "psi_step_min",
-               "psi_step_max", "psi_factor", "march_margin", "hard_pose", "trans_far_a")
+               "psi_step_max", "psi_factor", "march_margin", "hard_pose", "trans_far_a", "align")
 HARD_POSE = {"auto": None, "on": True, "off": False}     # Class2D hard_pose -> engine Params.hard_pose
 
 
@@ -166,7 +177,7 @@ def class2d_search(s) -> dict:
     preset (engine.SPEED_PRESETS: psi_factor, trans_div), the preset's. A value given explicitly replaces the preset's.
     Values no search can run with are refused, naming the setting."""
     d = {f.name: f.default for f in dataclasses.fields(Class2DSettings) if f.name in SEARCH_KEYS}
-    v = {k: getattr(s, k, d[k]) for k in SEARCH_KEYS if k != "hard_pose"}
+    v = {k: getattr(s, k, d[k]) for k in SEARCH_KEYS if k not in ("hard_pose", "align")}
     v = {k: (int(x) if isinstance(d[k], int) else float(x)) for k, x in v.items()}
     for k in ("max_shift_a", "trans_div", "psi_step_min", "psi_factor"):
         if not v[k] > 0:
@@ -185,6 +196,11 @@ def class2d_search(s) -> dict:
         raise ValueError(f"march_margin: {v['march_margin']:g} - it cannot be negative (0: align to the classes' "
                          "resolution estimate)")
     out = {k: x for k, x in v.items() if x != d[k]}
+    al = str(getattr(s, "align", "both") or "both").strip().lower()
+    if al not in ALIGN_MODES:
+        raise ValueError(f"align {al!r}: {', '.join(ALIGN_MODES)}")
+    if al != "both":
+        out["align"] = al
     hp = str(getattr(s, "hard_pose", "auto") or "auto").strip().lower()
     if hp not in HARD_POSE:
         raise ValueError(f"hard_pose {hp!r}: auto, on or off")
@@ -204,22 +220,40 @@ def class2d_params(s, src=None) -> dict:
                preserve_rare=bool(getattr(s, "preserve_rare", False)),
                align_cap=bool(getattr(s, "align_cap", True)), **class2d_search(s))
     if src is not None and class2d_helical(s, src):
+        if out.get("align") in ("shift", "shift_membrane"):
+            raise ValueError(f"align {out['align']}: these particles are filament segments, whose in-plane angles must "
+                             "stay free - use align both or rotation")
         out.update(psi_prior_sigma_deg=float(s.helical_psi_sigma_deg), tube_mask_a=float(s.helical_tube_a))
     elif src is not None and float(getattr(s, "membrane_psi_sigma_deg", 0) or 0) > 0:
         if "celMembraneNormalDeg" not in src.parts:
             raise ValueError("membrane_psi_sigma_deg: these particles have no membrane normals (pick them with Pick "
                              "membrane, then Extract)")
         out.update(membrane_psi_sigma_deg=float(s.membrane_psi_sigma_deg))
+    if src is not None and out.get("align") == "shift_membrane" and "celMembraneNormalDeg" not in src.parts:
+        raise ValueError("align shift_membrane: these particles have no membrane normals (pick them with Pick "
+                         "membrane, then Extract), or use align shift")
     return out
 
 
+CLASS2D_ITERATIONS = 25    # Class2D n_iter 0 = the engine's Params.n_iter. 40 iterations bought psi / view
+# consistency on the class2d-separation sets (held out, seeds 0-1: j4 best-class F1 .419 -> .449,
+# psi .616 -> .672; v3 psi .859 -> .867, faithful .789 -> .816; v1 psi .814 -> .828, faithful .697 -> .725; preset
+# "More iterations (40)"), but its slower march pins the alignment to a class estimate that drops early: with
+# march_margin 0 the alignment limit is the estimate, and classes aligned no finer cannot show more. EMPIAR-10031
+# (the 8-entry panel's helical entry, its own 9,285 segments, RTX 4500 Ada, seeds 0-2): 40 iterations held 21.6-23.3 A from iteration 4 to 40, 0 / 0 / 0 of 37 classes
+# at <= 20 A, 25 iterations 32 / 30 / 26 (estimate 16.8 A); the classes
+# rebuilt from the images under one split by micrograph: mean FRC 15-25 A 0.081 vs 0.336, FRC 0.143 <= 20 A for 4 vs
+# 30 classes. EMPIAR-10345 (panel smoke, 35,460 particles): alignment at the estimate from iteration 3 to 40 (24.2 ->
+# 18.4 A), 43 of 50 classes at <= 20 A against the record's 25, and its initial model 18.45 A against 10.47 A. The
+# filament half split is not the cause (either iteration count with the other's split keeps its own result).
+
+
 def class2d_iterations(ses, s) -> None:
-    """A Class2D's iterations: n_iter > 0 replaces the engine's (Params.n_iter 25); its last n_full_iter (auto: 6 up to
-    50,000 particles, 3 up to 500,000) stay full passes."""
+    """A Class2D's iterations: n_iter, or CLASS2D_ITERATIONS when it is 0 (job, stream and Live rounds alike); the last
+    n_full_iter of them (auto: 6 up to 50,000 particles, 3 up to 500,000) are full passes."""
     n = int(getattr(s, "n_iter", 0) or 0)
-    if n > 0:
-        ses.clf._auto_iter = False
-        ses.clf.p.n_iter = n
+    ses.clf._auto_iter = False
+    ses.clf.p.n_iter = n if n > 0 else CLASS2D_ITERATIONS
 
 
 def class2d_helical(s, src) -> bool:
@@ -315,22 +349,77 @@ def class2d_combinations(s) -> None:
     if float(getattr(s, "membrane_psi_sigma_deg", 0) or 0) > 0 and hel == "on":
         refuse("membrane_psi_sigma_deg: a helical classification uses the segments' own in-plane prior - set "
                "membrane_psi_sigma_deg 0, or helical auto or off")
+    al = str(getattr(s, "align", "both") or "both").strip().lower()
+    if al in ("shift", "shift_membrane"):
+        if float(getattr(s, "membrane_psi_sigma_deg", 0) or 0) > 0:
+            refuse(f"membrane_psi_sigma_deg: align {al} already fixes the in-plane angle - set membrane_psi_sigma_deg 0")
+        if hel == "on":
+            refuse(f"align {al}: a helical classification needs its in-plane angles free - set align both or "
+                   "rotation, or helical off")
     if int(getattr(s, "init_hold_iter", 0) or 0) > 0 and not str(getattr(s, "init_refs", "") or "").strip():
         refuse("init_hold_iter holds the starting classes: give init_refs")
 
 
+TUBE_FACTOR = 1.3           # helical_tube_a -1: this x the filament width of the picks behind the segments
+
+
+def filament_width_of(project: Project, ref) -> float:
+    """The filament width (A) of the Pick behind a particle job (Extract / Select / Class2D ...), 0 when there is none:
+    the walk up the particle inputs (picks, particles, source, class2d) to the first job with filament_width_a."""
+    try:
+        j = project.job(ref)
+    except (KeyError, ValueError, TypeError):
+        return 0.0
+    for _ in range(8):
+        w = float((j.params or {}).get("filament_width_a") or 0)
+        if w > 0:
+            return w
+        nxt = next(((j.params or {}).get(k) for k in ("picks", "particles", "source", "class2d")
+                    if (j.params or {}).get(k) not in (None, "", 0)), None)
+        if nxt is None:
+            return 0.0
+        try:
+            j = project.job(nxt if not isinstance(nxt, str) else nxt.split(":")[0])
+        except (KeyError, ValueError, TypeError):
+            return 0.0
+    return 0.0
+
+
+def tube_from_picks(project: Project, particles, s):
+    """The settings with helical_tube_a -1 turned into TUBE_FACTOR x the filament width of the Pick behind the
+    particles (refused when they have none); any other value: s as it is."""
+    if float(s.helical_tube_a or 0) < 0:             # -1: from the filament width the segments were picked with
+        w = filament_width_of(project, particles)
+        if w <= 0:
+            raise ValueError("helical_tube_a -1 takes the filament width of the Pick behind these particles, but they "
+                             "have none: give helical_tube_a in A (0: no band)")
+        s = dataclasses.replace(s, helical_tube_a=round(TUBE_FACTOR * w, 1))
+    return s
+
+
 def class2d_job(project: Project, particles, s: Class2DSettings, label: str = "") -> Job:
+    s = tube_from_picks(project, particles, s)
     class2d_search(s)                                # (an impossible search refused when the job is made)
     class2d_init_refs(s, project)                    # (starting classes that cannot be read refused too)
     class2d_combinations(s)
     p = project.job(particles)
-    return project.new_job("Class2D", dict(params_of(s), particles=p.id), [p], label or f"K{s.n_classes}_on{p.id:03d}")
+    ins = [p]
+    if s.poses_from:                                 # the job whose 3D poses the particles keep: an input, so the
+        try:                                         # flow shows it and it is not deleted from under this job
+            ins.append(project.job(int(s.poses_from)))
+        except (KeyError, ValueError):
+            s = dataclasses.replace(s, poses_from=0)
+    return project.new_job("Class2D", dict(params_of(s), particles=p.id), ins, label or f"K{s.n_classes}_on{p.id:03d}")
 
 
 @logged
 def run_class2d(project: Project, job, log=print) -> dict:
     job = project.job(job)
     s = settings_of(job, Class2DSettings)
+    if float(s.helical_tube_a or 0) < 0:             # -1 given after the job was made (Change settings on a queued job
+        s = tube_from_picks(project, job.params.get("particles"), s)     # writes it as it is): the width as at make -
+        project.update_params(job, helical_tube_a=s.helical_tube_a)     # the engine reads a negative band as no band
+        log(f"[2d] band {s.helical_tube_a:g} A wide: {TUBE_FACTOR:g} x the filament width of the picks (helical_tube_a -1)")
     t0 = time.time()
     live = os.path.join(job.path, "live.json")
     done = threading.Event()
@@ -342,6 +431,7 @@ def run_class2d(project: Project, job, log=print) -> dict:
         while not done.wait(2.0):
             ses = cur.get("ses")
             c = ses.clf if ses is not None else None
+            keep_last(c)
             if c is None or not c.history or getattr(c, "pop_live", None) is None or (id(c), len(c.history)) == last:
                 continue
             try:
@@ -354,22 +444,57 @@ def run_class2d(project: Project, job, log=print) -> dict:
                 last = (id(c), len(c.history))
             except Exception:                        # noqa: BLE001 - a missed snapshot is retried next time
                 pass
+    kept = dict(t=0.0, key=None, said=False)
+    klock = threading.Lock()                         # (the snapshot thread's write and the last one at an error)
+
+    def keep_last(c, force: bool = False):
+        """The last completed iteration on disk (lastiter.py): data/NNN/last_iteration, at most every EVERY_S (force:
+        now). Everything written comes from the classifier itself (its iteration_state and the uids _track gave it),
+        never from cur, which the next round may have changed meanwhile."""
+        with klock:
+            _keep_last(c, force)
+
+    def _keep_last(c, force):
+        st = getattr(c, "iteration_state", None) if c is not None else None
+        if st is None or st is kept["key"] or (not force and time.time() - kept["t"] < lastiter.EVERY_S):
+            return                                   # (kept["key"]: the state itself, held - an id could be reused)
+        try:
+            t1 = time.perf_counter()
+            if lastiter.write_2d(project, job, c, state=st) is None:
+                return
+            kept.update(t=time.time(), key=st)
+            if not kept["said"]:
+                kept["said"] = True
+                log(f"[2d] iteration {st['it']} kept in {project.rel(lastiter.record_dir(job))} "
+                    f"({time.perf_counter() - t1:.2f} s): a run that stops keeps its last classes there")
+        except Exception as e:                       # noqa: BLE001 - a record never stops the classification
+            if not kept["said"]:
+                kept["said"] = True
+                log(f"[2d] the last iteration could not be kept on disk ({e!r}); the classification goes on")
     # the snapshot thread is stopped and joined before live.json goes, and at exit (bgthreads): a snapshot is torch
     # work - one cut by the interpreter's exit aborted the process - and one ending after the removal wrote live.json
     # back for a finished (or failed) job
     from . import bgthreads
     snap = bgthreads.start(snapshot, name="class2d-live", stop=done.set)
 
-    def end_snapshots():
+    cur["keep"] = lambda c: keep_last(c, force=True)     # (a round's end: _stream_class2d, _live_class2d)
+
+    def end_snapshots(failed: bool = False):
         bgthreads.stop_join(snap, done.set, timeout=60)
+        ses = cur.get("ses")                         # its very last iteration kept: before the results are written (a
+        keep_last(ses.clf if ses is not None else None, force=True)   # kill while they are), and at an error
         if os.path.exists(live):
             os.remove(live)
+    # an error anywhere before the job is finished - also while its results are written - keeps its last iteration;
+    # finished (Project.set_status), its record is removed
     if s.stream and job.params.get("live"):         # continuous (Live session): round after round until it is ended
         try:
             summ = _live_class2d(project, job, s, cur, t0, log)
-        finally:
             end_snapshots()
-        project.set_status(project.job(job.id), "finished", summ)
+            project.set_status(project.job(job.id), "finished", summ)
+        except BaseException:
+            end_snapshots(failed=True)
+            raise
         release_cache()
         return summ
     fewer = None
@@ -388,7 +513,7 @@ def run_class2d(project: Project, job, log=print) -> dict:
             max_res = s.max_res_a or max(6.0, 2 * src.apix)
             ses, info = _session(project, job, src, class2d_diameter(src, s.diameter_a), max_res, s.gpus, log,
                                  **class2d_params(s, src))
-            cur["ses"] = ses
+            _track(cur, ses, src, job)
             class2d_iterations(ses, s)
             k = class2d_k(s, src.N)
             if k != s.n_classes:
@@ -396,18 +521,35 @@ def run_class2d(project: Project, job, log=print) -> dict:
                 fewer = fewer_classes_warning(s, src.N, k)
             init = class2d_seed_files(project, job, s, src, ses.clf.p.diameter_a, k, log)
             ses.classify("2d", K=k, seeds=s.seeds, **init)
-    finally:
         end_snapshots()
-    summ = _class2d_results(project, job, s, ses, src, max_res, t0, log)
-    if fewer:                                       # (the log's notice, on the page too)
-        summ.update(classes_asked=int(s.n_classes))
-        summ["warnings"] = list(summ.get("warnings") or []) + [fewer]
-    if s.stream:
-        summ["rounds"] = cur.get("rounds", [])
-    project.set_status(job, "finished", summ)
+        summ = _class2d_results(project, job, s, ses, src, max_res, t0, log)
+        if fewer:                                   # (the log's notice, on the page too)
+            summ.update(classes_asked=int(s.n_classes))
+            summ["warnings"] = list(summ.get("warnings") or []) + [fewer]
+        if s.stream:
+            summ["rounds"] = cur.get("rounds", [])
+        project.set_status(job, "finished", summ)
+    except BaseException:
+        end_snapshots(failed=True)
+        raise
     ses.clf = None
     release_cache()
     return summ
+
+
+def _track(cur: dict, ses, src, job=None, rnd=None) -> None:
+    """The session classifying now, for the job's snapshot thread (live.json, the last-iteration record: its engine
+    keeps each completed iteration's per-particle state; the uids of its rows - src's - and the round go on the
+    classifier itself, so a record never pairs one round's rows with the next round's particles)."""
+    clf = ses.clf
+    parts = getattr(src, "parts", None)              # (a source without a particle table: no record can name uids)
+    clf.row_uids = parts["celUid"].to_numpy(np.int64) if parts is not None and "celUid" in parts else None
+    clf.row_copies = parts["celCopy"].to_numpy(np.int16) if parts is not None and "celCopy" in parts else None
+    clf.live_round = int(rnd) if rnd else None
+    clf.keep_iteration_state = True
+    if job is not None:
+        lastiter.open_run(job)
+    cur["ses"] = ses
 
 
 def class2d_seed_files(project: Project, job: Job, s, src, diameter_a: float, k: int, log=print) -> dict:
@@ -515,6 +657,11 @@ def _class2d_results(project: Project, job: Job, s: Class2DSettings, ses, src, m
         log(f"[2d] class quality scores ({time.time() - t1:.1f} s)")
     except Exception as e:                           # noqa: BLE001 - a score never fails the classification
         log(f"[2d] class quality scores not computed ({e!r}); the gallery computes them when asked")
+    try:                                             # the gallery's class facts (classevidence.py), kept as a file
+        from . import classevidence
+        classevidence.keep(job, classevidence.compute(project, job, summ))
+    except Exception as e:                           # noqa: BLE001 - facts never fail the classification
+        log(f"[2d] class facts not computed ({e!r})")
     return summ
 
 
@@ -688,9 +835,12 @@ def _stream_class2d(project: Project, job: Job, s: Class2DSettings, cur: dict, l
         t_round = time.time()
         ses, info = _session(project, job, src, class2d_diameter(src, s.diameter_a), max_res, s.gpus, log,
                              **class2d_params(s, src))
-        cur.update(ses=ses, round=rnd, n=n, final=final)
+        cur.update(round=rnd, n=n, final=final)
+        _track(cur, ses, src, job, rnd)
         class2d_iterations(ses, s)
         ses.classify("2d", K=s.n_classes, seeds=s.seeds if final else 1, init_from=prev)
+        if cur.get("keep"):                          # (the round's last iteration on disk before the next round)
+            cur["keep"](ses.clf)
         prev = ses.clf.class_images()               # the next round starts here
         n_prev, t_prev = n, time.time()
         cur["rounds"].append(dict(round=rnd, particles=n, seconds=round(t_prev - t_round, 1), final=final))
@@ -842,6 +992,9 @@ def _live_class2d(project: Project, job: Job, s: Class2DSettings, cur: dict, t0:
         except (OSError, ValueError) as e:
             log(f"[live 2D] its last classes could not be read ({e}): a fresh start")
             prev, rnd, rounds, n_prev = None, 0, [], 0
+    # (a round number is never used twice: a job stopped after keeping a round and before its summary said it goes on
+    # after that round - its kept file is what a gallery may have shown and a choice is applied to)
+    rnd = live_round_after(job, rnd)
     seeded = False                               # prev from another job (live_start_classes): checked against the box
     if prev is None and job.params.get("live_start_classes"):
         try:                                     # the Live session's re-extraction (livesession._extract_again): the 2D job
@@ -940,7 +1093,8 @@ def _live_class2d(project: Project, job: Job, s: Class2DSettings, cur: dict, t0:
             ses, info = _session(project, job, src, class2d_diameter(src, s.diameter_a), max_res, s.gpus, log,
                                  store_bits=int(P.get("live_store_bits", LIVE_2D_STORE_BITS) or 0),
                                  **class2d_params(s, src))    # (filament segments: their in-plane priors, helical auto)
-            cur.update(ses=ses, round=rnd, n=int(src.N), final=end)
+            cur.update(round=rnd, n=int(src.N), final=end)
+            _track(cur, ses, src, job, rnd)
             class2d_iterations(ses, s)
             if seeded and prev is not None and (len(prev) > s.n_classes or prev.shape[-1] != ses.clf.bmax):
                 log(f"[live 2D] the classes to start from ({len(prev)} of {prev.shape[-1]} px) do not fit this round "
@@ -963,6 +1117,8 @@ def _live_class2d(project: Project, job: Job, s: Class2DSettings, cur: dict, t0:
             rnd -= 1
             time.sleep(LIVE_2D_POLL_S)
             continue
+        if cur.get("keep"):                          # (the round's last iteration on disk while its results are written)
+            cur["keep"](ses.clf)
         prev = ses.clf.class_images()
         summ = _class2d_results(project, job, s, ses, src, max_res, t0, log, spectra=end)
         if cap:                                      # (also a round of all: the labels kept for the capped ones after)
@@ -971,7 +1127,7 @@ def _live_class2d(project: Project, job: Job, s: Class2DSettings, cur: dict, t0:
                 for row in summ.get("table") or []:
                     row["particles"] = counts.get(int(row["cls"]), 0)
                 summ["particles"], summ["classified_this_round"] = int(sum(counts.values())), int(src.N)
-        keep_live_round(project, job, rnd)            # (after the carry: the labels of every particle)
+        keep_live_round(project, job, rnd, table=summ.get("table"))   # (after the carry: every particle's labels)
         rounds.append(dict(round=rnd, particles=int(src.N), extracted=n, seconds=round(time.time() - t_round, 1),
                            t=round(time.time(), 1), final=end))
         n_prev, t_prev = n, time.time()
@@ -1006,16 +1162,26 @@ def _live_round_file(job: Job, rnd: int) -> str:
     return os.path.join(job.data_path, "live_rounds", f"r{int(rnd):04d}.npz")
 
 
-def keep_live_round(project: Project, job: Job, rnd: int) -> None:
-    """A continuous Class2D's round rnd: each particle's class (uid, cls) in data/NNN/live_rounds/rNNNN.npz, the last
-    LIVE_ROUNDS_KEPT rounds kept. The round's own table is replaced by the next round's."""
+def keep_live_round(project: Project, job: Job, rnd: int, table=None) -> None:
+    """A continuous Class2D's round rnd as one file, data/NNN/live_rounds/rNNNN.npz (temp + replace, the last
+    LIVE_ROUNDS_KEPT rounds kept): each particle's class (uid, cls - after a capped round's merge: every particle), the
+    round's class images and pixel size (classes.mrcs as this round wrote it), its class table (table: the summary's
+    rows) and the round number. The gallery shows a running job's round from it and a choice is applied to its labels
+    (live_round, select_classes round=): the job's own particle table, class images and summary are written one after
+    the other and are a round apart for seconds - a gallery read in that window showed one round's images under the
+    other's number, and a choice read the wrong labels."""
     import glob as _glob
     try:
         t = project.table(job, "particles").read(["uid", "cls"])
+        cm = job.find("classes.mrcs")
+        imgs, apix = read_mrc(cm) if cm else (np.zeros((0, 1, 1), np.float32), 0.0)
         f = _live_round_file(job, rnd)
         os.makedirs(os.path.dirname(f), exist_ok=True)
         tmp = f + f".tmp{os.getpid()}.npz"
-        np.savez(tmp, uid=np.asarray(t["uid"], np.int64), cls=np.asarray(t["cls"], np.int16))
+        np.savez(tmp, uid=np.asarray(t["uid"], np.int64), cls=np.asarray(t["cls"], np.int16),
+                 movie=np.asarray(t["movie"], np.uint32) if "movie" in t else np.zeros(0, np.uint32),
+                 images=np.asarray(imgs, np.float32), apix=np.float64(apix), round=np.int64(rnd),
+                 table=np.asarray(json.dumps(table or [])))
         pathmap.replace(tmp, f)
         old = sorted(_glob.glob(os.path.join(os.path.dirname(f), "r[0-9][0-9][0-9][0-9].npz")))
         for x in old[:-LIVE_ROUNDS_KEPT]:
@@ -1028,35 +1194,84 @@ def keep_live_round(project: Project, job: Job, rnd: int) -> None:
 
 
 def newest_live_round(job: Job) -> int:
-    """The newest round keep_live_round wrote (0: none). It is written right after the round's particle table and
-    before the summary says the round: a summary round older than this means the table is already this round's."""
+    """The newest round keep_live_round wrote (0: none): written after the round's particle table (merged, when
+    capped), class images and scores, and before the summary says the round."""
     import glob as _glob
     f = sorted(_glob.glob(os.path.join(job.data_path, "live_rounds", "r[0-9][0-9][0-9][0-9].npz")))
     return int(os.path.basename(f[-1])[1:5]) if f else 0
 
 
+def live_round(job: Job, rnd: int) -> dict | None:
+    """A continuous Class2D's kept round rnd (keep_live_round): dict(round, uid, cls 0-based, movie, images (K, b, b) -
+    None for a round kept without them -, apix, table (summary rows), path), or None when it is not kept. One file, written
+    whole: its labels and images are the same round's."""
+    f = _live_round_file(job, rnd)
+    try:
+        with np.load(f) as z:
+            out = dict(round=int(rnd), uid=np.asarray(z["uid"]), cls=np.asarray(z["cls"], np.int64), path=f,
+                       movie=np.asarray(z["movie"]) if "movie" in z.files and len(z["movie"]) else None,
+                       images=np.asarray(z["images"]) if "images" in z.files and len(z["images"]) else None,
+                       apix=float(z["apix"]) if "apix" in z.files else 0.0,
+                       table=json.loads(str(z["table"])) if "table" in z.files else [])
+    except FileNotFoundError:
+        return None
+    return out
+
+
+def live_round_after(job: Job, rnd: int) -> int:
+    """The round a continuous Class2D started again goes on after: its summary's round rnd, or a newer one it kept
+    before it stopped (keep_live_round comes before the summary) - never a kept round's number again."""
+    return max(int(rnd), newest_live_round(job))
+
+
+def live_classes(job: Job, rnd: int | None = None) -> dict | None:
+    """The kept round (live_round) whose classes a running continuous Class2D shows: rnd, else the newest kept; None
+    when there is none with its class images (a Class2D of one run: its own files are read)."""
+    if job.type != "Class2D":
+        return None
+    n = int(rnd) if rnd else newest_live_round(job)
+    r = live_round(job, n) if n else None
+    return r if r is not None and r["images"] is not None else None
+
+
 def live_round_table(job: Job, rnd: int):
     """(uid, cls 0-based) of a continuous Class2D's round rnd (keep_live_round), or None when it is not kept."""
-    f = _live_round_file(job, rnd)
-    if not os.path.exists(f):
-        return None
-    with np.load(f) as z:
-        return np.asarray(z["uid"]), np.asarray(z["cls"], np.int64)
+    r = live_round(job, rnd)
+    return None if r is None else (r["uid"], r["cls"])
 
 
 def select_classes(project: Project, class2d, classes: list[int], label: str = "", note: str = "", job=None,
-                   warnings=()) -> Job:
+                   warnings=(), round: int | None = None, decision: dict | None = None) -> Job:
     """A Select job with the particles of these classes (1-based numbers, as in the gallery) of a Class2D job (or a
     HeteroRefine / Class3D: its table `particles` has the same uid / cls columns). job: a Select job waiting for this
     choice (scheduler.waiting_select), filled instead of making a new one. warnings: in its summary from the moment it
-    finishes (a small automatic selection: its review state is there before any job made from it could start)."""
+    finishes (a small automatic selection: its review state is there before any job made from it could start).
+    round: a continuous Class2D's kept round (live_round) - its labels and class images, not the job's table and
+    classes.mrcs, which the next round may be writing; refused when that round is not kept. The Select records it as
+    source_round. decision: an automatic rule's numbers (the margins it decided on), kept in the summary as
+    selection_margins."""
     if not classes:
         raise ValueError("choose at least one class")
     c = project.job(class2d)
-    t = project.table(c, "particles").read()
-    chosen = sorted({int(k) for k in classes})
+    snap = rec = None
     sc = project.summary_of(c)
-    K = len(sc.get("table") or class_table(sc)) or int(t["cls"].max()) + 1
+    if round is not None:
+        snap = live_round(c, int(round))
+        if snap is None:
+            raise ValueError(f"{c.name} round {int(round)} is no longer kept (the last {LIVE_ROUNDS_KEPT} rounds are): "
+                             "look at the gallery again and choose")
+        t = dict(uid=snap["uid"], cls=snap["cls"])
+        K = (len(snap["images"]) if snap["images"] is not None else len(snap["table"])) or int(t["cls"].max()) + 1
+    else:
+        rec = lastiter.class2d_record(c)
+        if rec is not None:                          # a stopped Class2D: the classes of its last kept iteration
+            t = lastiter.particles(rec)              # (lastiter.py), said in the Select's warnings
+            K = int(rec.get("classes") or 0) or int(t["cls"].max()) + 1
+            warnings = [*warnings, lastiter.partial_warning(c, rec)]
+        else:
+            t = project.table(c, "particles").read()
+            K = len(sc.get("table") or class_table(sc)) or int(t["cls"].max()) + 1
+    chosen = sorted({int(k) for k in classes})
     out = [k for k in chosen if not 1 <= k <= K]     # (checked before anything is made: class 99 of 50 raised after
     if out:                                          # the Select existed, class 0 - a 0-based number - selected nothing)
         raise ValueError(f"{c.name} has classes 1 to {K}: {', '.join(map(str, out))} "
@@ -1064,45 +1279,62 @@ def select_classes(project: Project, class2d, classes: list[int], label: str = "
     keep = np.isin(t["cls"], np.asarray(chosen, int) - 1)
     if not keep.any():
         raise ValueError(f"classes {chosen} of {c.name} hold no particles")
+    # left out: the rows of the other classes; of a stopped job's last iteration only those it had classified (the
+    # particles it had not reached yet are in neither Select)
+    drop = ~keep if rec is None else ~keep & (np.asarray(t["cls"]) >= 0)
     copies = "copy" in t and bool((np.asarray(t["copy"]) > 0).any())     # classes of symmetry copies: a particle is
     if copies:                                  # kept when any copy is, and the copies kept are recorded (copies.npz)
-        rejected_u = np.setdiff1d(t["uid"][~keep], t["uid"][keep])        # (a particle with copies on both sides is kept)
+        rejected_u = np.setdiff1d(t["uid"][drop], t["uid"][keep])         # (a particle with copies on both sides is kept)
     else:
-        rejected_u = t["uid"][~keep]
+        rejected_u = t["uid"][drop]
     job = project.select(c, t["uid"][keep], label=label or f"selected_{len(classes)}cls_of{c.id:03d}",
                          note=note or f"classes {chosen} of {c.name}", rejected=rejected_u, job=job,
-                         summary=dict(warnings=list(warnings)) if warnings else None)
-    if copies:
-        write_selected_copies(project, job, t["uid"][keep], t["copy"][keep])
+                         summary={**(dict(warnings=list(warnings)) if warnings else {}),
+                                  **(dict(selection_margins=decision) if decision else {})} or None,
+                         before_finish=(lambda j: copies_file(project, j, t["uid"][keep], t["copy"][keep]))
+                         if copies else None, **({"strict": True} if rec is not None else {}))
     rejected = [k for k in range(1, K + 1) if k not in chosen]
-    rnd = sc.get("round") if c.type == "Class2D" and c.params.get("live") else None
+    rnd = int(round) if snap is not None else sc.get("round") if c.type == "Class2D" and c.params.get("live") else None
+    partial = lastiter.partial_of(rec) if rec is not None else None
     project.update_params(job, classes=chosen, rejected_classes=rejected,     # (a continuous Class2D: the round chosen
-                          **({"source_round": int(rnd)} if rnd else {}))      # from - the Live select stage's record)
+                          **({"source_round": int(rnd)} if rnd else {}),      # from - the Live select stage's record)
+                          **({"partial": partial} if partial else {}))        # (a stopped job's last iteration)
     from . import audit
     audit.record(project, "selection.made", job, source=c.name, classes=chosen, rejected_classes=rejected,
-                 kept=int(keep.sum()), removed=int((~keep).sum()), note=note)
-    cm = c.find("classes.mrcs")
-    imgs, apix = read_mrc(cm) if cm else (None, 0)
+                 kept=int(keep.sum()), removed=int(drop.sum()), note=note, **({"partial": partial} if partial else {}))
+    if snap is not None and snap["images"] is not None:
+        cm, imgs, apix = snap["path"], snap["images"], snap["apix"]     # (the round chosen on, not the one being written)
+    else:
+        cm = rec["paths"]["classes"] if rec is not None else c.find("classes.mrcs")
+        imgs, apix = read_mrc(cm) if cm else (None, 0)
 
     def outputs(j, ks, others):
         if cm:
             for name, q in (("selected_classes.mrcs", ks), ("rejected_classes.mrcs", others)):
                 if q:
                     project.write_mrc(j.out(name), imgs[np.asarray(q) - 1], apix)
-            selection_figures(project, j)
+            selection_figures(project, j, kept=snap if snap is not None and snap["images"] is not None else None)
     outputs(job, chosen, rejected)
     # a 2D selection has two outputs: what is left out is a Select job of its own, for any job's particles input (never
     # the form's default: rejected_select; not per round of a Live session)
-    if c.type == "Class2D" and (~keep).any() and not str(job.label or "").startswith("live"):
-        rj = project.select(c, t["uid"][~keep], label=f"rejected_{len(rejected)}cls_of{c.id:03d}",
+    # (of symmetry copies: the particles with no copy kept - one with copies on both sides is the kept Select's - and
+    # their copies, as copies.npz; it held every particle of a left-out copy, overlapping the kept Select)
+    if c.type == "Class2D" and len(rejected_u) and not str(job.label or "").startswith("live"):
+        out_rows = drop & np.isin(t["uid"], rejected_u) if copies else drop
+        rj = project.select(c, rejected_u, label=f"rejected_{len(rejected)}cls_of{c.id:03d}",
                             note=f"classes {rejected} of {c.name}: left out by {job.name}", rejected=t["uid"][keep],
-                            summary=dict(rejected_of=job.id))
-        project.update_params(rj, classes=rejected, rejected_classes=chosen, rejected_of=job.id)
+                            summary=dict(rejected_of=job.id,
+                                         **({"warnings": [lastiter.partial_warning(c, rec)]} if rec else {})),
+                            before_finish=(lambda j: copies_file(project, j, t["uid"][out_rows], t["copy"][out_rows]))
+                            if copies else None)
+        project.update_params(rj, classes=rejected, rejected_classes=chosen, rejected_of=job.id,
+                              **({"source_round": int(rnd)} if rnd else {}), **({"partial": partial} if partial else {}))
         project.update_params(job, rejected_job=rj.id)
         outputs(rj, rejected, chosen)
         _confirm_select(project, rj, dict(classes=rejected, rejected_classes=chosen, rejected_of=job.id))
     _confirm_select(project, job, dict(classes=chosen, rejected_classes=rejected))
-    if c.type == "Class2D" and not str(job.label or "").startswith("live"):     # its particle size, measured unmasked
+    if c.type == "Class2D" and rec is None and not str(job.label or "").startswith("live"):   # its particle size,
+        # measured unmasked (not on a stopped Class2D's last iteration: the measurement reads its particle table)
         try:                                                                      # (classavg.select_size, own process)
             from .classavg import start_select_size
             start_select_size(project, job)
@@ -1118,11 +1350,26 @@ def write_selected_copies(project: Project, job, uid, copy):
     (selected_copies). Without it every copy of a kept particle would come back, also the copies the chosen classes
     do not hold."""
     j = project.job(job)
-    uid, copy = np.asarray(uid, np.int64), np.asarray(copy, np.int16)
-    np.savez(j.out("copies.npz"), uid=uid, copy=copy)
     s_ = project.summary_of(j)
-    project.write_summary(j, dict(s_, copies=int(len(uid)), copies_per_particle=round(len(uid) / max(len(np.unique(uid)), 1), 3)))
+    project.write_summary(j, dict(s_, **copies_file(project, j, uid, copy)))
+
+
+def copies_file(project: Project, job, uid, copy) -> dict:
+    """write_selected_copies' copies.npz (temp + replace: a reader never sees half a file) and params; returns its
+    summary keys - Project.select's before_finish, so the file is there before the Select is finished."""
+    j = project.job(job)
+    uid, copy = np.asarray(uid, np.int64), np.asarray(copy, np.int16)
+    path = j.out("copies.npz")
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        with open(tmp, "wb") as f:
+            np.savez(f, uid=uid, copy=copy)
+        pathmap.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
     project.update_params(j, copies=int(len(uid)))
+    return dict(copies=int(len(uid)), copies_per_particle=round(len(uid) / max(len(np.unique(uid)), 1), 3))
 
 
 def selected_copies(project: Project, job):
@@ -1175,12 +1422,19 @@ def _confirm_select(project: Project, job, params: dict):
         selection_figures(project, j)
 
 
+# min_share: a rule to check on the heterogeneity testbed before it is a default anywhere but a Live node
 @dataclass
 class SelectSettings:
     mode: str = "wait"              # when the classes are ready: "wait" for you to choose them in the gallery, or
-                                    # "auto": the classes that stand out by resolution and contrast (autoselect.py;
-                                    # 2D classes of cryo-EM data only, not of negative
-                                    # stain)
+                                    # "auto": 2D classes that stand out by resolution and contrast (autoselect.py;
+                                    # cryo-EM data only, not negative stain); 3D classes by the rule below
+    auto_rule: str = "split"        # auto, 2D classes: "split" keeps the classes above a split of their resolution and
+                                    # contrast scores; "evidence" keeps those whose score - Class2D's signal, resolution
+                                    # and contrast for a class, overlapping neighbour picks and straight edges against -
+                                    # reaches a fixed floor, the terms listed per class (autoselect.EVIDENCE_FLOOR)
+    res_margin_a: float = 1.0       # auto, 3D classes: keep the classes at most this many Å worse than the best class
+                                    # (corrected masked FSC 0.143) ...
+    min_share: float = 0.05         # ... that hold at least this share of the particles
 
 
 def select_job(project: Project, source, s: SelectSettings, label: str = "") -> Job:
@@ -1194,8 +1448,13 @@ def select_job(project: Project, source, s: SelectSettings, label: str = "") -> 
                                label or (f"auto_of{src.id:03d}" if s.mode == "auto" else f"of{src.id:03d}"))
     if src.type != "Class2D" and not has_classes(src):
         raise ValueError(f"{src.name} has no classes to choose from")
-    if s.mode == "auto" and src.type != "Class2D":
-        raise ValueError("automatic selection works on 2D classes only: choose the classes of a 3D job yourself")
+    if s.mode == "auto" and src.type != "Class2D" and not class_table(project.summary_of(src)) and \
+            src.status == "finished":
+        raise ValueError(f"automatic selection of 3D classes reads each class's resolution: {src.name} has none")
+    if s.auto_rule not in ("split", "evidence"):
+        raise ValueError(f"auto_rule {s.auto_rule!r}: split or evidence")
+    if not s.res_margin_a > 0 or not 0 <= s.min_share < 1:
+        raise ValueError("res_margin_a must be more than 0 Å and min_share from 0 to below 1")
     return project.new_job("Select", dict(params_of(s), source=src.id, note="choose the classes to keep"), [src],
                            label or (f"auto_of{src.id:03d}" if s.mode == "auto" else f"of{src.id:03d}"))
 
@@ -1226,18 +1485,36 @@ def run_select(project: Project, job, log=print) -> dict:
         project.set_status(j, "waiting", summ)
         log(f"[select] {src.name} has finished: negative stain, so no automatic choice - waiting for yours")
         return summ
+    if j.params.get("mode") == "auto" and src.type != "Class2D":
+        from .autoselect import auto_classes_3d
+        try:
+            a = auto_classes_3d(project, src, float(j.params.get("res_margin_a", 1.0)),
+                                float(j.params.get("min_share", 0.05)))
+        except ValueError as e:                  # (no class with a resolution: the choice is yours)
+            summ = dict(waiting=f"{e}")
+            project.set_status(j, "waiting", summ)
+            log(f"[select] {e}: waiting for your choice of classes")
+            return summ
+        log(f"[select] {len(a['classes'])} of the 3D classes of {src.name} chosen by the rule ({a['rule']}): "
+            f"{a['particles']:,} of {a['of']:,} particles")
+        sel = select_classes(project, src, a["classes"], note=f"chosen by the rule ({a['rule']})", job=j)
+        project.update_params(sel, auto=True)
+        return project.summary_of(sel)
     if j.params.get("mode") == "auto":
         from .autoselect import auto_classes
-        a = auto_classes(project, src)
+        a = auto_classes(project, src, rule=str(j.params.get("auto_rule") or "split"))
         log(f"[select] {len(a['classes'])} classes of {src.name} chosen automatically ({a['rule']}): "
             f"{a['particles']:,} of {a['of']:,} particles")
+        for k, t in sorted((a.get("terms") or {}).items(), key=lambda kv: int(kv[0])):   # auto_rule evidence: the terms
+            log(f"[select] class {k} {'kept' if int(k) in a['classes'] else 'left out'}: evidence terms " +
+                ", ".join(f"{n_} {v:+.1f}" for n_, v in t.items()))
         from .autoselect import small_selection_warning       # (few particles kept: likely the picks)
         small = small_selection_warning(project, src, a["particles"], a["of"], rule="automatic rule")
         ws = ([small] if small else []) + list(a.get("warnings") or [])    # (every class at the noise null)
         for w in ws:
             log(f"[select] warning: {w}")
         sel = select_classes(project, src, a["classes"], note=f"chosen automatically ({a['rule']})", job=j,
-                             warnings=ws)          # (in the summary it finishes with: review.py)
+                             warnings=ws, decision=a.get("decision"))   # (in the summary it finishes with: review.py)
         project.update_params(sel, auto=True)
         return project.summary_of(sel)
     summ = dict(waiting=f"choose the classes of {src.name} to keep")
@@ -1246,15 +1523,32 @@ def run_select(project: Project, job, log=print) -> dict:
     return summ
 
 
-def selection_figures(project: Project, job) -> list[str]:
-    """kept.png and rejected.png of a Select job of 2D classes: each set of class images on its own, largest first."""
+def selection_figures(project: Project, job, kept: dict | None = None) -> list[str]:
+    """kept.png and rejected.png of a Select job of 2D classes: each set of class images on its own, largest first.
+    kept: the continuous Class2D's round the selection was made on, already read (live_round) - drawn as read,
+    whatever happened to its file since."""
     job = project.job(job)
     c = project.job(job.params["source"])
-    cm = c.find("classes.mrcs")
-    if not cm or "classes" not in job.params:
+    if "classes" not in job.params:
         return []
-    imgs = read_mrc(cm)[0]
-    pops = np.bincount(project.table(c, "particles").read(["cls"])["cls"], minlength=len(imgs))
+    snap = kept if kept is not None and kept["images"] is not None else \
+        live_classes(c, job.params.get("source_round")) if job.params.get("source_round") else None
+    rec = lastiter.class2d_record(c) if snap is None else None
+    if snap is not None:                          # (a continuous Class2D: the round chosen on, not the one being written)
+        imgs = snap["images"]
+        pops = np.bincount(snap["cls"][snap["cls"] >= 0], minlength=len(imgs))
+    else:
+        if rec is not None:                       # a stopped Class2D's last kept iteration (select_classes)
+            cm, cls = rec["paths"]["classes"], lastiter.particles(rec)["cls"]
+        else:
+            cm, cls = c.find("classes.mrcs"), None
+        if not cm:
+            return []
+        imgs = read_mrc(cm)[0]
+        if cls is None:
+            cls = project.table(c, "particles").read(["cls"])["cls"]
+        cls = np.asarray(cls).astype(np.int64)
+        pops = np.bincount(cls[cls >= 0], minlength=len(imgs))
     out = []
     left_out = job.params.get("rejected_of")      # this job's own classes are the ones its selection left out
     heads = (f"Classes rejected by {project.job(left_out).name}", f"Classes selected by {project.job(left_out).name}") \

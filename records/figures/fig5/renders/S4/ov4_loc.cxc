@@ -1,4 +1,4 @@
-{"objects": [{"map": {"path": "figs/j031_map.mrc"}}, {"model": {"path": "figs/refined_in_031.pdb"}}]}
+{"objects": [{"map": {"path": "figs/j033_map.mrc"}}, {"model": {"path": "figs/refined_in_033.pdb"}}]}
 volume #1 hide
 hide #2 cartoons
 hide #2 atoms

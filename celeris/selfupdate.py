@@ -724,6 +724,8 @@ def refusals(inst: dict, result: dict | None = None, *, launcher: bool = True) -
     if not inst["writable"]:
         return [f"This account cannot write to {inst['root']} or its .git folder."]
     out = []
+    if why := transport_refusal(inst.get("origin") or ""):
+        out.append(why)
     if not inst["branch"]:
         out.append(f"The checkout is not on a branch (detached head at {inst['head'][:7]}). Check out a branch by hand first.")
     code, st, err = _git(inst["root"], "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=no")
@@ -793,13 +795,47 @@ def launchers_running(procs=None, scripts: str | None = None) -> list[str] | Non
 
 
 # --------------------------------------------------------------------------------------------- pull, reinstall, verify
+_PLAIN = re.compile(r"^(http|git|ftp)://", re.I)
+
+
+def transport_refusal(url: str) -> str:
+    """Why origin's address is not updated from: http://, git:// and ftp:// neither encrypt nor name the server, so
+    whoever stands between this machine and it chooses the code that runs here. "" for https, ssh and a local path
+    (and for http to this machine itself: a mirror on localhost)."""
+    if not _PLAIN.match(url or ""):
+        return ""
+    host = re.sub(r"^[a-z]+://(?:[^/@]*@)?", "", url, flags=re.I).split("/")[0].rsplit(":", 1)[0].strip("[]").lower()
+    if host in ("localhost", "127.0.0.1", "::1"):
+        return ""
+    return (f"origin is {clean_url(url)}: that transport neither encrypts nor proves which server answers, so an update "
+            "from it is refused. Give the checkout an https:// or ssh address (git remote set-url origin ...).")
+
+
 def pull(inst: dict) -> tuple[bool, str]:
     """git pull --ff-only of the fixed remote and branch; (succeeded, git's words). A failure changes nothing. Refused
     unless the administrator's policy allows updates (siteconfig: updates allowed)."""
     if not siteconfig.may_apply_updates():
         return False, siteconfig.update_policy()["text"]
-    code, out, err = _git(inst["root"], "pull", "--ff-only", "--no-rebase", "--no-recurse-submodules", "origin", inst["branch"],
-                          timeout=T_PULL, remote=True)
+    if why := transport_refusal(inst.get("origin") or ""):
+        return False, why
+    if signed_setting()[0]:                 # the commit origin offers, checked before anything of it is in the checkout
+        code, out, err = _git(inst["root"], "fetch", "--no-recurse-submodules", "origin", inst["branch"], timeout=T_PULL,
+                              remote=True)
+        if code:
+            return False, scrub((out + err).strip())
+        code, sha, err = _git(inst["root"], "rev-parse", "--verify", "FETCH_HEAD^{commit}")
+        sha = sha.strip()
+        if code or not re.fullmatch(r"[0-9a-f]{40,64}", sha):
+            return False, scrub(err.strip()) or "git did not name the commit it fetched"
+        code, _, err = _git(inst["root"], "verify-commit", sha)
+        if code:
+            return False, (f"The new commit {sha[:7]} of origin's {inst['branch']} carries no signature that this account's git "
+                           "trusts (git verify-commit), and updates take signed commits only (update_signed): nothing was "
+                           "changed." + (f" git: {scrub(err.strip())[-300:]}" if err.strip() else ""))
+        code, out, err = _git(inst["root"], "merge", "--ff-only", sha, timeout=T_PULL)
+    else:
+        code, out, err = _git(inst["root"], "pull", "--ff-only", "--no-rebase", "--no-recurse-submodules", "origin",
+                              inst["branch"], timeout=T_PULL, remote=True)
     text = scrub((out + err).strip())
     if code == 0 and inst.get("head"):
         text = "\n".join(x for x in (text, settle(inst["root"], inst["head"])) if x)
@@ -1693,6 +1729,27 @@ def requests_setting() -> tuple[bool, str]:
         v = local_value("update_requests")
     except Exception:                       # noqa: BLE001 - a broken lanes.yaml must not stop anything
         v = None
+    if v is None:
+        return False, ""
+    return (v if isinstance(v, bool) else str(v).strip().lower() not in (*_OFF, "")), "setting"
+
+
+def signed_setting() -> tuple[bool, str]:
+    """(does an update take only a signed commit?, who said so: "admin" / "env" / "setting" / ""): the administrator's locked
+    value, else CELERIS_UPDATE_SIGNED, else lanes.yaml local update_signed; off by default (origin's commits are signed only
+    where a site set that up). On: pull() fetches, asks `git verify-commit` about the commit it would take - the keys and
+    allowed signers of this account's git configuration decide - and fast-forwards to exactly that commit or changes nothing."""
+    try:
+        from .lanes import local_value
+        if siteconfig.locked_local("update_signed"):
+            v = local_value("update_signed")
+            return (v if isinstance(v, bool) else str(v).strip().lower() not in (*_OFF, "")), "admin"
+        v = _env("CELERIS_UPDATE_SIGNED")
+        if v is not None:
+            return v.strip().lower() not in (*_OFF, ""), "env"
+        v = local_value("update_signed")
+    except Exception:                       # noqa: BLE001 - a setting that cannot be read asks for the check: nothing
+        return True, "unreadable"           # unsigned is taken because lanes.yaml broke
     if v is None:
         return False, ""
     return (v if isinstance(v, bool) else str(v).strip().lower() not in (*_OFF, "")), "setting"

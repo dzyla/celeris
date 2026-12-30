@@ -54,12 +54,12 @@ import torch.nn.functional as F
 from . import pathmap
 from . import helindex as hi
 from . import helspectra as hs
+from .jobrules import HELIX_TYPES
 from .jobspec import params_of, settings_of
 from .project import Job, Project, logged
 
-HELIX_TYPES = ("HelicalSymmetry", "HelicalIndex", "HelicalSearch", "HelicalScan")   # the jobs that hold "helix" (a
-#                                                                     chosen symmetry; the last three: jobs made before
-#                                                                     HelicalSymmetry took their work, helsymjob.py)
+# HELIX_TYPES (jobrules): the jobs that hold "helix" (a chosen symmetry; the last three: jobs made before
+# HelicalSymmetry took their work, helsymjob.py)
 REFINED_TYPES = ("Refine3D",)     # ... and a finished helical refinement that refined its rise and twist (helical_search):
 HELD_BY = HELIX_TYPES + REFINED_TYPES     # the symmetry it ended with (summary helical: the mean of the halves')
 SEGMENT_TYPES = ("Class2D", "Select", "Extract", "Polish", "CtfRefine")
@@ -75,8 +75,7 @@ class HelicalIndexSettings:
                                     # (the grid is at most 512 points wide with the 2x padding)
     rise_min_a: float = 1.0         # rise range indexed (A per subunit)
     rise_max_a: float = 30.0        # ...
-    cn_max: int = 6                 # point groups C1 .. this about the axis (point_group "search")
-    point_group: str = "search"     # "search": every Cn up to cn_max, the best lattice of each listed; or one fixed
+    point_group: str = "C1"         # the point group about the axis, as you state it: one fixed
                                     # group (C1, C2, ...: e.g. C1 for a C1 refinement): only its lattices are indexed
     radius_a: float = 0.0           # the filament's outer radius (A); 0: segments - half the picking's filament width,
                                     # else the class average's edge; map - from its radial density profile
@@ -148,6 +147,34 @@ def helix_text(h: dict) -> str:
 HELIX_FIELDS = (("helical_rise_a", "rise_a", 0.0), ("helical_twist_deg", "twist_deg", 0.0), ("helical_sym", "sym", "C1"))
 
 
+def _entries(g) -> list | None:
+    """A per-class helical setting as typed: its entries (a list or tuple; a text of values separated by , or ;; one
+    value). An empty entry is a class left empty, wherever it is in a list; in a text, empty ones at the end are no
+    entries (a trailing comma). A list keeps every position: (-94, "") is two classes, the second left empty (its
+    trailing blank dropped made it one value, given to every class - the second class refined with the other hand).
+    None: nothing given."""
+    if g is None:
+        return None
+    if isinstance(g, str):
+        g = [x.strip() for x in g.replace(";", ",").split(",")]
+        while len(g) > 1 and g[-1] == "":
+            g.pop()
+        return g
+    return list(g) if isinstance(g, (list, tuple)) else [g]
+
+
+def _blank(x, sym: bool = False) -> bool:
+    """An entry that states nothing: empty, the number 0 of either sign in any spelling, C1 for a point group. Text
+    that is no number is not blank (float() refuses it where it is read)."""
+    t = "" if x is None else str(x).strip()
+    if t == "" or (sym and t.upper() == "C1"):
+        return True
+    try:
+        return float(t) == 0
+    except ValueError:
+        return False
+
+
 def fill_settings(project: Project, spec, ref, given: dict) -> tuple[int, dict]:
     """A `helix` input (jobinputs.apply): (the job's id, the helical settings it fills). Settings left at their
     defaults are filled; one given with another value is refused (the twist of either sign: the hand is the user's).
@@ -160,27 +187,32 @@ def fill_settings(project: Project, spec, ref, given: dict) -> tuple[int, dict]:
     if per_class:
         orig, given = dict(given), dict(given)
         for f, _, default in HELIX_FIELDS:
-            g = given.get(f)
-            if isinstance(g, str) and ("," in g or ";" in g):
-                g = [x.strip() for x in g.replace(";", ",").split(",") if x.strip()]
-            if isinstance(g, (list, tuple)):
+            g = _entries(given.get(f))
+            if g is not None:
                 try:
                     vals = {str(x).strip().upper() if f == "helical_sym" else
                             (abs(float(x)) if f == "helical_twist_deg" else float(x)) for x in g
-                            if str(x).strip() not in ("", "0", "0.0") and (f != "helical_sym" or
-                                                                         str(x).strip().upper() != "C1")}
+                            if not _blank(x, f == "helical_sym")}
                 except (TypeError, ValueError):
                     raise ValueError(f"{spec.type}: {f} = {g!r} is not a list of numbers") from None
                 if len(vals) > 1:
                     raise ValueError(f"{spec.type}: {f} gives several values ({', '.join(map(str, sorted(vals)))}) "
                                      "but the helix input holds one for every class: clear one or the other")
                 given[f] = next(iter(vals)) if vals else None
-        signs = [x for x in (orig.get("helical_twist_deg") if isinstance(orig.get("helical_twist_deg"), (list, tuple))
-                             else []) if str(x).strip() not in ("", "0", "0.0")]
+        # the twists as typed, one entry per class: the same entries and the same rule for an empty one as above (a
+        # -0.0 counted as a second value there and as empty here; "94," was one value there and two classes here)
+        tw = _entries(orig.get("helical_twist_deg"))
+        tw = [] if tw is None else tw
+        blank = [_blank(x) for x in tw]
         jid, out = fill_settings(project, _Scalar(spec), ref, given)
         out = {k: (v,) for k, v in out.items()}
-        if len(signs) > 1:                      # a hand per class, typed: kept (the held |twist|)
-            out["helical_twist_deg"] = tuple(math.copysign(abs(out["helical_twist_deg"][0]), float(x)) for x in signs)
+        if tw and not all(blank):
+            # a hand typed (one value, or one per class): kept, with the held |twist|. One typed value lost its sign
+            # here (-94 became the held +94: the mirrored screw refined), and a class left at 0 between typed ones
+            # was dropped from the list; it takes the held twist, in its place.
+            held = fill_settings(project, _Scalar(spec), ref, dict(given, helical_twist_deg=None))[1]["helical_twist_deg"]
+            out["helical_twist_deg"] = tuple(held if b else math.copysign(abs(held), float(x))
+                                             for x, b in zip(tw, blank))
         return jid, out
     from .jobinputs import parse_ref
     j = project.job(parse_ref(ref)[0])
@@ -366,7 +398,7 @@ def helical_index_job(project: Project, segments, map_in, s: HelicalIndexSetting
     if not 1 <= int(s.azimuth_groups) <= 12:
         raise ValueError("azimuth_groups: 1 to 12")
     from . import helindex as hi                    # a wrong group failed after the spectra (as HelicalScan refuses it)
-    hi.point_groups(hi.IndexSettings(point_group=str(s.point_group or "search"), cn_max=int(s.cn_max)))
+    hi.point_groups(hi.IndexSettings(point_group=str(s.point_group or "C1")))
     params, ins = dict(params_of(s)), []
     if segments not in (None, "", 0):
         sj = project.job(segments)
@@ -564,8 +596,8 @@ def map_spectra(vol, apix: float, s: HelicalIndexSettings, dev, log=print) -> tu
 
 # --------------------------------------------------------------------------------------------- the run
 def _index_settings(s: HelicalIndexSettings) -> hi.IndexSettings:
-    return hi.IndexSettings(rise_min_a=float(s.rise_min_a), rise_max_a=float(s.rise_max_a), cn_max=int(s.cn_max),
-                            point_group=str(s.point_group or "search"),
+    return hi.IndexSettings(rise_min_a=float(s.rise_min_a), rise_max_a=float(s.rise_max_a),
+                            point_group=str(s.point_group or "C1"),
                             radius_a=float(s.radius_a))
 
 
@@ -639,13 +671,23 @@ def index_map(project: Project, job: Job, inp: dict, mj_name: str, res_job: floa
     return entry, ix
 
 
+def _write_json(path: str, doc) -> None:
+    """A result's JSON written whole (temporary file, then renamed): the job's page and a search seeded from the index
+    read it, and a run that stops while writing left a file cut short under the result's name."""
+    from .project import _atomic
+
+    def write(tmp):
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh)
+    _atomic(path, write)
+
+
 def index_results(job: Job, s, ixs: dict, summ: dict) -> list[dict]:
     """The indexes written (INDEX_FILES) and the summary's candidates / best_* / agree / warnings from them (summ
     changed in place). Returns every candidate row."""
     for src, ix in ixs.items():
         ix = hi._clean(dict(ix, job=job.name, tag=src, settings=vars(_index_settings(s))))
-        with open(job.out(INDEX_FILES[src]), "w", encoding="utf-8") as fh:
-            json.dump(ix, fh)
+        _write_json(job.out(INDEX_FILES[src]), ix)
         ixs[src] = ix
     rows = [r for src in ("segments", "map") if src in ixs for r in _rows(ixs[src], src)]
     summ["candidates"] = rows[:12]

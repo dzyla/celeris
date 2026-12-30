@@ -131,7 +131,7 @@ _SENTENCE = dict(
     Modes3D="Modes of variability were computed at fixed poses",
     ModeMaps="Maps of the variation along the modes were made",      # (job_sentence: by kind)
     ReviewPicks="The picks were reviewed by hand (picks removed, restored or added, micrographs rejected)",
-    ManualPick="Particles were picked by hand, then from templates made of the hand picks",
+    ManualPick="Particles were picked by hand, alone or with templates made of the hand picks",
     DeepPick="Particles were picked by a convolutional network (U-Net) that scores every pixel",
     TemplateMatch="Particles were located by high-resolution 2D template matching with CTF-modulated projections of the "
                   "map over orientations and defocus planes",
@@ -149,6 +149,7 @@ _SENTENCE = dict(
     ParticleCurve="Resolution against particle number was measured from nested random subsets (Rosenthal-Henderson "
                   "B-factor)",
     Starred="Starred micrographs were collected",
+    MicrographSubset="A subset of the micrographs was selected",
     ExportParticles="Particles were exported with their poses")
 
 
@@ -877,9 +878,13 @@ def _column(project: Project, m: Job, model: Job | None, sample: dict, marks: di
         c["micrographs"] = _cell(_num(ms.get("micrographs")), mc)
     if imp is not None and not no_movies:
         c["movies"] = _cell(_num(project.summary_of(imp).get("movies")), imp)
-    cur = _first(lin, "Curate", last=True)
-    if cur is not None and _num(project.summary_of(cur).get("accepted")) is not None:
-        c["micrographs"] = _cell(project.summary_of(cur)["accepted"], cur)
+    sets = [x for x in lin if x.type in ("Curate", "MicrographSubset") and x.status == "finished"]
+    ends = [x for x in sets if not any(x.name in project.lineage(o.id) for o in sets if o.id != x.id)]
+    cur = max(ends, key=lambda x: x.id) if ends else None    # the micrograph set nearest the map (none made from it
+    #                                                          in its lineage; not the highest number: one made again)
+    key = "set_micrographs" if cur is not None and cur.type == "MicrographSubset" else "accepted"
+    if cur is not None and _num(project.summary_of(cur).get(key)) is not None:
+        c["micrographs"] = _cell(project.summary_of(cur)[key], cur)
     sym = ss.get("sym") or src.params.get("sym")
     c["sym"] = _cell(sym, src)
     ext = _first(lin, "Extract") or _first(lin, "ImportParticles")

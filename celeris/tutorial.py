@@ -5,7 +5,8 @@
 
 """Tutorial datasets: public data downloaded at the user's request, then an ordinary project with ordinary queued jobs.
 
-    betagal   beta-galactosidase, RELION's tutorial movies (a subset of EMPIAR-10204): 24 movies, 3.2 GB
+    betagal   beta-galactosidase, RELION's tutorial movies: 24 movies of EMPIAR-10204 from the PDBj / EMBL-EBI copies
+              of EMPIAR (https; RELION's FTP archive as the fallback): 6.4 GB
     t20s      T20S proteasome, the 20 EMPIAR-10025 movies of cryoSPARC's tutorial, from the public archive: 43 GB
     hiv       tomography: HIV-1 Gag VLPs, tilt series TS_01 and TS_03 of RELION 5's subtomogram tutorial (EMPIAR-10164),
               82 tilt movies from the PDBj mirror of EMPIAR, one file at a time: 37.4 GB
@@ -37,7 +38,11 @@ Downloads: one stream per dataset unless `connections` says more (EBI's per-conn
 refuses (HTTP 401 / 403 / 429 / 451 / 503, FTP 421 / 530) stops the download at once, nothing retried, the parts kept.
 A connection refused at the TCP level is tried REFUSED_TRIES times within seconds, then the file's next host (EBI's web
 server refused about one connection in four while its FTP server answered every time; a host that is down refuses
-them all and holds the download about 7 s). The tomography dataset comes from the PDBj mirror of EMPIAR; EMBL-EBI's
+them all and holds the download about 7 s). A connection that cannot be made at all (a timeout, no route, no name: a
+blocked port) is tried UNREACHABLE_TRIES times, then the next host; when no host of a file can be reached, a dataset
+with a fallback (betagal: RELION's FTP archive) takes it, and otherwise the error names where else to get the files
+(`alternatives`); a first `tutorial()` call that fetched nothing removes the project it made. Every tutorial file's first
+host is https (tests/test_tutorial_sources.py). The tomography dataset comes from the PDBj mirror of EMPIAR; EMBL-EBI's
 web server is only the second host of its two small .mdoc files (EMPIAR's FAQ points large downloads to Aspera or Globus: `Dataset.note`).
 
 The dashboard side: tutorial_api.py, web/learn.js; the lessons over the job pages: learn.py.
@@ -52,6 +57,7 @@ import json
 import os
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -63,9 +69,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from . import pathmap
 from . import netssl
+from .siteconfig import Refused as _PolicyRefused
 
 STATE = "tutorial.json"                 # in the project: which dataset, where its files are, the jobs made
 PROGRESS = "tutorial_download.json"     # in the project: the download's state, written every second while it runs
@@ -81,6 +88,10 @@ REFUSED = (401, 403, 429, 451, 503)      # HTTP answers that refuse us: the down
 SMALL = 1_000_000                       # bytes: such a file comes whole from one host (a host change restarts it)
 GONE = (404, 410)                       # this host lacks the file: the next host is tried, this one is not asked again
 TIMEOUT_S = 60                          # a connection silent this long is dropped and tried again
+CONNECT_TIMEOUT_S = 12                  # a host that does not answer a connection this long counts as unreachable now
+UNREACHABLE_TRIES = 2                   # connections in a row that time out or find no route / name: the next host
+                                        # (a network that blocks FTP or a host: ~25 s each, not RETRIES' back-off;
+                                        # a cluster's nodes waited 429 s on a blocked FTP server)
 
 
 @dataclass(frozen=True)
@@ -123,6 +134,18 @@ class Dataset:
     note: str = ""                      # how else to fetch the files (shown before starting): Aspera, Globus
     route: dict = field(default_factory=dict)   # sta: workflow key -> the settings it asks for (paths relative to the data);
                                                 # helical: the stated screw and the filament width / segment step
+    fallback: "Source | None" = None    # another way to the same data, tried when no host of a file can be reached
+
+
+@dataclass(frozen=True)
+class Source:
+    """A dataset's second way to the same data (Dataset.fallback): its own files, archive members, movie glob and the
+    MotionCtf settings that depend on those files (gain path relative to the data folder, frames, dose)."""
+    label: str                          # what it is, for the line that says it is tried
+    files: tuple
+    members: tuple = ()
+    movies: str = ""                    # glob under the data folder
+    motion: dict = field(default_factory=dict)
 
 
 _EBI = ("https://ftp.ebi.ac.uk/empiar/world_availability/10025/data/14sep05c_raw_196/",
@@ -429,53 +452,111 @@ def _tmv_files() -> tuple:
     return tuple(File("micrographs/" + n, tuple(u + n for u in _EBI_13339), size, sha) for n, size, sha in _TMV_MICROGRAPHS)
 
 
+# Beta-galactosidase: the 24 movies of RELION's tutorial as EMPIAR-10204 holds them (49 frames each; frames 1-24 are the
+# tutorial archive's 24 frames bit for bit, checked on all 24 movies) and the entry's gain reference (the
+# archive's gain.mrc transposed and turned 180 deg, value for value: MotionCtf's gain orientation search finds it),
+# from the PDBj copy of EMPIAR (one stream) and EMBL-EBI's as the second host, both https; sizes and SHA-256 from our
+# download of the PDBj copy (EMBL-EBI's sizes the same; movie 21's SHA-256 the same in a second download). RELION's own
+# archive (24-frame movies, 3.2 GB) is on the MRC LMB's FTP server only, which many networks block (a
+# cluster's login and compute nodes timed out on it): it stays as the fallback.
+_PDBJ_10204 = "https://ftp.empiar.pdbj.org/archive/10204/data/"
+_EBI_10204 = "https://ftp.ebi.ac.uk/empiar/world_availability/10204/data/"
+_BETAGAL_DOSE = 30.6 / 24 * 49         # e/A2 over the 49 frames (MotionCtf dose_total: all of a movie's frames;
+                                        # the first 24 then get the tutorial's 30.6 e/A2)
+_BETAGAL_MOVIES = (                     # (stem, bytes, SHA-256)
+    ("20170629_00021_frameImage", 251527734, "73a836b0b0694d0de30bc167b8e80727de29fef7f3a431cf8b4e007cc649d8f4"),
+    ("20170629_00022_frameImage", 257477032, "b64630fa3c9448c8995b0ea3782f700127eef611f24a92ffc45208f8bc4b4211"),
+    ("20170629_00023_frameImage", 260685004, "4b970027729856f2e9822ea48a2d3a3c19c599d0ad5b00748ec9f8ac69c18718"),
+    ("20170629_00024_frameImage", 261637974, "5585fab6e747b5badc3b7f47e2a1120df06e6f7649833709c1fd1423e1aad46f"),
+    ("20170629_00025_frameImage", 258543224, "fab608890aea561952883d473cc97cb863705eff762cc18a371cfe38a43ee136"),
+    ("20170629_00026_frameImage", 263592360, "cd31e4ce24fb267e16ee51898372e64e4a8cef5a625eb6f9199f53a8604316e1"),
+    ("20170629_00027_frameImage", 265502738, "df71e4928f13bad03687fafd29d4d607b49205b4409017937cd46992883f414d"),
+    ("20170629_00028_frameImage", 265899788, "70759c8e948d2c83d77fed0f4c23f9608767deda9aa52de3c28c986e447a8702"),
+    ("20170629_00029_frameImage", 262063658, "0ded8788293d5ba6ac86438471801bf638a42df009b4100ea8f721536a2229ac"),
+    ("20170629_00030_frameImage", 260736570, "303efab5c098a8331c3ad03f41802c322eafaeb39e9f07d253a296b26230d75d"),
+    ("20170629_00031_frameImage", 262455228, "b5534fc7caea8e45cda0846e34b184c872c11d1682063c5010f9612cdc339238"),
+    ("20170629_00035_frameImage", 267123720, "d5dedf67dd6e5260ee53e5f5add062df9bded179fdd60d9d7748b7585e12784e"),
+    ("20170629_00036_frameImage", 267187044, "a3cab94f6b3e3ffd212e323ad54f129af9744322b4fd4e84b311157628d10ace"),
+    ("20170629_00037_frameImage", 267355758, "d55b3e4984c46ec8aafeaf9e119ada732cb5fa2c2b4cd80c08001f64da68e972"),
+    ("20170629_00039_frameImage", 266319844, "c505664781f086524d4a2556d8ae4bae31fe161552fa23c5dd7b7a81aa3f3d70"),
+    ("20170629_00040_frameImage", 265977476, "20e1b6a3737f9d5373f0c175faa521ec8cc6f9a436faabd82c16d39b91745e4c"),
+    ("20170629_00042_frameImage", 262684514, "8829a5e5968340020efa822654c7c577e5a48e0e9a3dad9377802daa14eeb504"),
+    ("20170629_00043_frameImage", 262078150, "ba2944b1cdd9008ce8856e9182ee07660096dce15ffe843b88c8e128aef84701"),
+    ("20170629_00044_frameImage", 267266860, "e51f0f81cc0e507cebd1d9d3223b26d38e86fd62a72b4be3811294a23b0267ed"),
+    ("20170629_00045_frameImage", 267250544, "4cf77a99399c6b284c37783ee7ebd5c9a30c613628cdb9c66390e548022a8f61"),
+    ("20170629_00046_frameImage", 266713324, "e1f7ec029b6f0512706f0d308c58c68d209a68534fd7de50551e587fd4055505"),
+    ("20170629_00047_frameImage", 266857178, "7b7b5d132f5e7977ab72cf1bc5d4aa8a1a3a738bde5e8d3eef8a3407d5447dfe"),
+    ("20170629_00048_frameImage", 266746706, "4e9d696092845e3811420317ed0686cffb7c999e3c01af02ab94002aa7e8c0b4"),
+    ("20170629_00049_frameImage", 266157250, "4d98f8a4dba85aa7169060efb3b8c5a37fe113130c3a26d5bf40582dd1752ff2"),
+)
+_BETAGAL_GAIN = ("K2-gain170629.mrc", 56956944, "20a54d3730eef165d4f42ff612b2e313a6e30fe30e73b0cb5d91e75efb260c9e")
+
+
+def _betagal_files() -> tuple:
+    out = [File("movies/" + n + ".tif", (_PDBJ_10204 + n + ".tif", _EBI_10204 + n + ".tif"), size, sha)
+           for n, size, sha in _BETAGAL_MOVIES]
+    n, size, sha = _BETAGAL_GAIN
+    return tuple(out) + (File("movies/" + n, (_PDBJ_10204 + n, _EBI_10204 + n), size, sha),)
+
+
+_RELION30_TAR = Source(
+    label="RELION's tutorial archive from the MRC LMB's FTP server",
+    files=(File("relion30_tutorial_data.tar", ("ftp://ftp.mrc-lmb.cam.ac.uk/pub/scheres/relion30_tutorial_data.tar",),
+                3245219840, "c5481a8a05ad47fbd7b37adac5d74b9498dc7b6678d238044e372cac358493d1", archive=True),),
+    members=(
+        Member("relion30_tutorial/Movies/20170629_00021_frameImage.tiff", 126550106, "df298b1b7741b1e5c9ec3b3e4514745a405d38b997b77a920f9f6b1bf30b99c0"),
+        Member("relion30_tutorial/Movies/20170629_00022_frameImage.tiff", 129567782, "cc55f13d606463acbad23a4d42f2e48e60ee9cd783eeca0f1957a103b748ac47"),
+        Member("relion30_tutorial/Movies/20170629_00023_frameImage.tiff", 131245904, "87c2640f5c2200c2f8e62e7dd50f4aa2d694fac2238743560b7c705fb0e61f3f"),
+        Member("relion30_tutorial/Movies/20170629_00024_frameImage.tiff", 131735614, "70e075416ee6b682600277b21bf626c51f2c0b98f0f23dafe6a3478ea1766595"),
+        Member("relion30_tutorial/Movies/20170629_00025_frameImage.tiff", 130134480, "798cf7b0cd24aef070d69525543214bdd60a3900667d7d3a32dfe3bffe9fce1a"),
+        Member("relion30_tutorial/Movies/20170629_00026_frameImage.tiff", 132754590, "f989391b9d0e3e3b927a8de59d60179ade0b7ae5075ce7c3a9a5002ae2254ae3"),
+        Member("relion30_tutorial/Movies/20170629_00027_frameImage.tiff", 133754728, "adb4fbf597ca78387b22c4a2452c7351499f7b78fb2da67bc5fdd52e4bc58a39"),
+        Member("relion30_tutorial/Movies/20170629_00028_frameImage.tiff", 133960502, "b990365a74752daecbf437aab4b6b235197bf9932f18541246ed1e72ea629e2c"),
+        Member("relion30_tutorial/Movies/20170629_00029_frameImage.tiff", 131961632, "91a985fddf18a7388740d601d6909c6de3a28c7df98d2d263126c8dd90e9f234"),
+        Member("relion30_tutorial/Movies/20170629_00030_frameImage.tiff", 131259748, "878ad41ae6ff95d902fe1c996ad2703285d538b610d3f108433a272d627c8e59"),
+        Member("relion30_tutorial/Movies/20170629_00031_frameImage.tiff", 132157138, "fa2699a1203a2ee278a5973e10105ea3e56b18a1c1d5ee153482767cb7e71d8d"),
+        Member("relion30_tutorial/Movies/20170629_00035_frameImage.tiff", 134600552, "407f435a5dec04e5425feb7ef34d014b047765a9fa07d25093035245fa56253c"),
+        Member("relion30_tutorial/Movies/20170629_00036_frameImage.tiff", 134642532, "ed1dbbbf81cb83d232f442e6f00c0391780022d2231800f595248fa97bf677b0"),
+        Member("relion30_tutorial/Movies/20170629_00037_frameImage.tiff", 134726088, "b90176a79afed2857c180bf272637b7b6e187e52202d8e132beff68a683a01b6"),
+        Member("relion30_tutorial/Movies/20170629_00039_frameImage.tiff", 134190674, "c3e474564505dfe3095b08f0e1ae70b331387cdb66c3251637d879a461cc317c"),
+        Member("relion30_tutorial/Movies/20170629_00040_frameImage.tiff", 134017162, "08d2b7f3d4375f73deb67e2131d92cb2d707fee7866f9dffba133f570fd4771a"),
+        Member("relion30_tutorial/Movies/20170629_00042_frameImage.tiff", 132281636, "5acc8ae812df2cd5925f15db8dd6dd2db65b88df96402eb1eb04182970135083"),
+        Member("relion30_tutorial/Movies/20170629_00043_frameImage.tiff", 131963598, "5e89d7afe604533ac1b264de77b1a7cefcc91ecaf1ba8175a08ffd7651abdc61"),
+        Member("relion30_tutorial/Movies/20170629_00044_frameImage.tiff", 134677684, "e5476b46c5de02caddd446f20e6ddd81311dff3264ad173439da0200eb6271dc"),
+        Member("relion30_tutorial/Movies/20170629_00045_frameImage.tiff", 134666858, "c0cab09118639dd3d38e39442df465fa7a352029a217184738747afb2cd4bc7a"),
+        Member("relion30_tutorial/Movies/20170629_00046_frameImage.tiff", 134394390, "61094383ce6750976275b13227033dcdb154c8214ef3db402aa6440a505ad377"),
+        Member("relion30_tutorial/Movies/20170629_00047_frameImage.tiff", 134471280, "4ebadc647bf112242e17d975e65a67aaaeaf8296f71cb99d10ca790a92a06192"),
+        Member("relion30_tutorial/Movies/20170629_00048_frameImage.tiff", 134412868, "05348afd74991a20e09d10667268ab496b3a614a891a8f9954fce212f418d955"),
+        Member("relion30_tutorial/Movies/20170629_00049_frameImage.tiff", 134103752, "78d0d2c96c03d13a97d12da7e7ae5e8878abea057a728b4fea239d0642090faf"),
+        Member("relion30_tutorial/Movies/NOTES", 220, "6ed4c3984f437545fc22da9f0c82f9637ad2ec53a1916d9fcfdc4ec1a76811e7"),
+        Member("relion30_tutorial/Movies/gain.mrc", 56956944, "8919cdc7bf0f481cdb3dd5bcb20d83c29e0263b2fcc78b212c74b33a81b1acd1"),
+    ),
+    movies="relion30_tutorial/Movies/*.tiff",
+    motion=dict(gain="relion30_tutorial/Movies/gain.mrc", dose_total=30.6, last_frame=0))
+
+
 DATASETS = {d.name: d for d in (
     Dataset(
         name="betagal", title="Beta-galactosidase",
-        source="RELION's tutorial data: 24 movies, a subset of EMPIAR-10204 (Zivanov et al. 2018), from the MRC LMB's FTP server.",
+        source="RELION's tutorial data: 24 movies of EMPIAR-10204 (Zivanov et al. 2018), from the PDBj and EMBL-EBI "
+               "copies of EMPIAR over https (RELION's FTP archive of the same movies when neither can be reached).",
         empiar="EMPIAR-10204", emdb="7770",
         emdb_note="EMD-7770, beta-galactosidase at 1.9 A (Bartesaghi et al. 2018): other data, the same protein",
         sym="D2", sym_note="beta-galactosidase is a tetramer with D2 symmetry (Bartesaghi et al. 2018, EMD-7770: point group D2)",
-        params=dict(apix=0.885, kv=200.0, cs_mm=1.4, amp_contrast=0.1, dose_total=30.6),
-        params_source="RELION's tutorial: 0.885 A/px, 200 kV, Cs 1.4 mm, 24 frames at 1.277 e/A2 each",
-        files=(File("relion30_tutorial_data.tar", ("ftp://ftp.mrc-lmb.cam.ac.uk/pub/scheres/relion30_tutorial_data.tar",),
-                    3245219840, "c5481a8a05ad47fbd7b37adac5d74b9498dc7b6678d238044e372cac358493d1", archive=True),),
-        members=(
-            Member("relion30_tutorial/Movies/20170629_00021_frameImage.tiff", 126550106, "df298b1b7741b1e5c9ec3b3e4514745a405d38b997b77a920f9f6b1bf30b99c0"),
-            Member("relion30_tutorial/Movies/20170629_00022_frameImage.tiff", 129567782, "cc55f13d606463acbad23a4d42f2e48e60ee9cd783eeca0f1957a103b748ac47"),
-            Member("relion30_tutorial/Movies/20170629_00023_frameImage.tiff", 131245904, "87c2640f5c2200c2f8e62e7dd50f4aa2d694fac2238743560b7c705fb0e61f3f"),
-            Member("relion30_tutorial/Movies/20170629_00024_frameImage.tiff", 131735614, "70e075416ee6b682600277b21bf626c51f2c0b98f0f23dafe6a3478ea1766595"),
-            Member("relion30_tutorial/Movies/20170629_00025_frameImage.tiff", 130134480, "798cf7b0cd24aef070d69525543214bdd60a3900667d7d3a32dfe3bffe9fce1a"),
-            Member("relion30_tutorial/Movies/20170629_00026_frameImage.tiff", 132754590, "f989391b9d0e3e3b927a8de59d60179ade0b7ae5075ce7c3a9a5002ae2254ae3"),
-            Member("relion30_tutorial/Movies/20170629_00027_frameImage.tiff", 133754728, "adb4fbf597ca78387b22c4a2452c7351499f7b78fb2da67bc5fdd52e4bc58a39"),
-            Member("relion30_tutorial/Movies/20170629_00028_frameImage.tiff", 133960502, "b990365a74752daecbf437aab4b6b235197bf9932f18541246ed1e72ea629e2c"),
-            Member("relion30_tutorial/Movies/20170629_00029_frameImage.tiff", 131961632, "91a985fddf18a7388740d601d6909c6de3a28c7df98d2d263126c8dd90e9f234"),
-            Member("relion30_tutorial/Movies/20170629_00030_frameImage.tiff", 131259748, "878ad41ae6ff95d902fe1c996ad2703285d538b610d3f108433a272d627c8e59"),
-            Member("relion30_tutorial/Movies/20170629_00031_frameImage.tiff", 132157138, "fa2699a1203a2ee278a5973e10105ea3e56b18a1c1d5ee153482767cb7e71d8d"),
-            Member("relion30_tutorial/Movies/20170629_00035_frameImage.tiff", 134600552, "407f435a5dec04e5425feb7ef34d014b047765a9fa07d25093035245fa56253c"),
-            Member("relion30_tutorial/Movies/20170629_00036_frameImage.tiff", 134642532, "ed1dbbbf81cb83d232f442e6f00c0391780022d2231800f595248fa97bf677b0"),
-            Member("relion30_tutorial/Movies/20170629_00037_frameImage.tiff", 134726088, "b90176a79afed2857c180bf272637b7b6e187e52202d8e132beff68a683a01b6"),
-            Member("relion30_tutorial/Movies/20170629_00039_frameImage.tiff", 134190674, "c3e474564505dfe3095b08f0e1ae70b331387cdb66c3251637d879a461cc317c"),
-            Member("relion30_tutorial/Movies/20170629_00040_frameImage.tiff", 134017162, "08d2b7f3d4375f73deb67e2131d92cb2d707fee7866f9dffba133f570fd4771a"),
-            Member("relion30_tutorial/Movies/20170629_00042_frameImage.tiff", 132281636, "5acc8ae812df2cd5925f15db8dd6dd2db65b88df96402eb1eb04182970135083"),
-            Member("relion30_tutorial/Movies/20170629_00043_frameImage.tiff", 131963598, "5e89d7afe604533ac1b264de77b1a7cefcc91ecaf1ba8175a08ffd7651abdc61"),
-            Member("relion30_tutorial/Movies/20170629_00044_frameImage.tiff", 134677684, "e5476b46c5de02caddd446f20e6ddd81311dff3264ad173439da0200eb6271dc"),
-            Member("relion30_tutorial/Movies/20170629_00045_frameImage.tiff", 134666858, "c0cab09118639dd3d38e39442df465fa7a352029a217184738747afb2cd4bc7a"),
-            Member("relion30_tutorial/Movies/20170629_00046_frameImage.tiff", 134394390, "61094383ce6750976275b13227033dcdb154c8214ef3db402aa6440a505ad377"),
-            Member("relion30_tutorial/Movies/20170629_00047_frameImage.tiff", 134471280, "4ebadc647bf112242e17d975e65a67aaaeaf8296f71cb99d10ca790a92a06192"),
-            Member("relion30_tutorial/Movies/20170629_00048_frameImage.tiff", 134412868, "05348afd74991a20e09d10667268ab496b3a614a891a8f9954fce212f418d955"),
-            Member("relion30_tutorial/Movies/20170629_00049_frameImage.tiff", 134103752, "78d0d2c96c03d13a97d12da7e7ae5e8878abea057a728b4fea239d0642090faf"),
-            Member("relion30_tutorial/Movies/NOTES", 220, "6ed4c3984f437545fc22da9f0c82f9637ad2ec53a1916d9fcfdc4ec1a76811e7"),
-            Member("relion30_tutorial/Movies/gain.mrc", 56956944, "8919cdc7bf0f481cdb3dd5bcb20d83c29e0263b2fcc78b212c74b33a81b1acd1"),
-        ),
+        params=dict(apix=0.885, kv=200.0, cs_mm=1.4, amp_contrast=0.1, dose_total=_BETAGAL_DOSE),
+        params_source="RELION's tutorial: 0.885 A/px, 200 kV, Cs 1.4 mm, 24 frames at 1.277 e/A2 each; EMPIAR-10204's "
+                      "movies hold 49 such frames (62.5 e/A2), of which the tutorial uses the first 24",
+        files=_betagal_files(),
+        fallback=_RELION30_TAR,
         connections=1, project_gb=9.0,
         chain=(
-            ("motion", "MotionCtf", "Match RELION (TIFF, flip y)", dict(movies="import"), dict(gain="relion30_tutorial/Movies/gain.mrc")),
+            ("motion", "MotionCtf", "Match RELION (TIFF, flip y)", dict(movies="import"),
+             dict(gain="movies/K2-gain170629.mrc", last_frame=23)),
             ("pick", "Pick", None, dict(micrographs="motion"), dict(diameter_a=150.0)),
             ("extract", "Extract", None, dict(picks="pick"), dict(particle_a=180.0)),
             ("class2d", "Class2D", None, dict(particles="extract"), dict(n_classes=50)),
         ),
-        time_note="3.2 GB to download; then about 10 minutes of computing (one RTX 4500 Ada in the recorded run)",
+        time_note="6.4 GB to download; then about 10 minutes of computing (one RTX 4500 Ada in the recorded run)",
         refs=("zivanov2018", "bartesaghi2018", "iudin2023"),
         licence="Public, no login required.",
     ),
@@ -560,11 +641,23 @@ DATASETS = {d.name: d for d in (
         licence="Public, no login required.",
     ),
 )}
-_MOVIES = dict(betagal="relion30_tutorial/Movies/*.tiff", t20s="*.frames.mrc", tmv="micrographs/*.mrc")
+_MOVIES = dict(betagal="movies/*.tif", t20s="*.frames.mrc", tmv="micrographs/*.mrc")
 
 
 class DownloadError(RuntimeError):
     """A failure the user can read: which host, what happened, that nothing is lost."""
+
+
+class Refused(DownloadError):
+    """A host refused us (HTTP 401 / 403 / 429 / 451 / 503, FTP 421 / 530): nothing else is tried in this run."""
+
+
+class Unreachable(DownloadError):
+    """No host of a file could be reached or finished it: the dataset's other source is tried, if it has one."""
+
+
+class Busy(DownloadError):
+    """Another process holds the data folder's download lock."""
 
 
 class Stopped(Exception):
@@ -601,7 +694,8 @@ def _read_http(url: str, offset: int, size: int, stop):
     req = urllib.request.Request(url, headers={"Range": f"bytes={offset}-", "User-Agent": "celeris-tutorial"} if offset
                                  else {"User-Agent": "celeris-tutorial"})
     try:
-        r = _OPENER(req, timeout=TIMEOUT_S)
+        r = _OPENER(req, timeout=CONNECT_TIMEOUT_S)
+        _read_timeout(r, TIMEOUT_S)
     except urllib.error.HTTPError as e:
         if e.code == 416:                                  # our offset lies past the host's file: it has changed
             raise DownloadError(f"{urllib.parse.urlparse(url).hostname} has {url.rsplit('/', 1)[-1]} shorter than the "
@@ -613,7 +707,8 @@ def _read_http(url: str, offset: int, size: int, stop):
         restart = True                                     # a range that does not start where we asked: from the start
         r.close()
         req = urllib.request.Request(url, headers={"User-Agent": "celeris-tutorial"})
-        r = _OPENER(req, timeout=TIMEOUT_S)
+        r = _OPENER(req, timeout=CONNECT_TIMEOUT_S)
+        _read_timeout(r, TIMEOUT_S)
     total = int(r.headers.get("Content-Length") or 0) + (0 if restart or not offset else offset)
     if total and total != size:
         r.close()
@@ -630,10 +725,35 @@ def _read_http(url: str, offset: int, size: int, stop):
     return restart, chunks()
 
 
+def _read_timeout(r, seconds: float):
+    """A connection made (with CONNECT_TIMEOUT_S) waits longer for its data: TIMEOUT_S of silence."""
+    with contextlib.suppress(AttributeError, OSError):
+        r.fp.raw._sock.settimeout(seconds)
+
+
+class _NotConnected(OSError):
+    """A connection that was never made (timeout, no route, no such name): wraps the error for _transfer (an OSError:
+    other readers of _read_ftp, empiar_fetch, retry it as before)."""
+
+    def __init__(self, error: BaseException):
+        super().__init__(str(error))
+        self.error = error
+
+
 def _read_ftp(url: str, offset: int, size: int, stop):
     u = urllib.parse.urlparse(url)
     netssl.allowed()                                    # (the administrator's policy: downloads)
-    f = ftplib.FTP(u.hostname, timeout=TIMEOUT_S)
+    try:
+        f = ftplib.FTP(u.hostname, timeout=CONNECT_TIMEOUT_S)
+    except (TimeoutError, socket.timeout, socket.gaierror) as e:
+        raise _NotConnected(e) from None
+    except OSError as e:
+        if isinstance(e, ConnectionRefusedError):
+            raise
+        raise _NotConnected(e) from None
+    f.timeout = TIMEOUT_S                               # (the data connection and the replies: the longer wait)
+    with contextlib.suppress(OSError, AttributeError):
+        f.sock.settimeout(TIMEOUT_S)
     try:
         f.login()
         f.voidcmd("TYPE I")
@@ -843,15 +963,17 @@ def _transfer(f: File, part: str, have: int, stop, prog: _Progress):
     errors = []
     for n_url, url in enumerate(f.urls):
         host = urllib.parse.urlparse(url).hostname
-        fails = refused = 0
+        fails = refused = unreachable = 0
         if n_url and have and f.size < SMALL:             # a small file is fetched whole from each host: no mixed bytes
             prog.have(-have)
             have = 0
         while fails < RETRIES:
             if stop.is_set():
                 raise Stopped()
+            connected = False
             try:
                 restart, chunks = _reader(url)(url, have, f.size, stop)
+                connected = True
                 if restart:                                # the server ignored the range: from the start
                     prog.have(-have)
                     have = 0
@@ -866,7 +988,7 @@ def _transfer(f: File, part: str, have: int, stop, prog: _Progress):
                         out.write(b[:room])
                         have += min(len(b), room)
                         prog.add(min(len(b), room))
-                        fails = refused = 0
+                        fails = refused = unreachable = 0
                         if have >= f.size:                 # the stream's end next (FTP: the server's last reply,
                             if next(chunks, None) is not None:  # a 421 there is a refusal); more bytes: not ours
                                 with contextlib.suppress(Exception):
@@ -878,9 +1000,11 @@ def _transfer(f: File, part: str, have: int, stop, prog: _Progress):
                 errors.append(f"{host}: connection closed at {_gb(have)}")
             except (DownloadError, Stopped):
                 raise
+            except _PolicyRefused as e:                     # (the administrator's policy: no host, no fallback)
+                raise Refused(str(e)) from None
             except urllib.error.HTTPError as e:
                 if e.code in REFUSED:                      # a refusal: never asked again in this run
-                    raise DownloadError(_refused(host, f"HTTP {e.code} {e.reason}", f, have)) from None
+                    raise Refused(_refused(host, f"HTTP {e.code} {e.reason}", f, have)) from None
                 if e.code in GONE:
                     errors.append(f"{host}: HTTP {e.code} (not there)")
                     break
@@ -891,12 +1015,25 @@ def _transfer(f: File, part: str, have: int, stop, prog: _Progress):
                     if str(e)[:3] == "550":
                         errors.append(f"{host}: {e}")
                         break
-                    raise DownloadError(_refused(host, str(e), f, have)) from None
+                    raise Refused(_refused(host, str(e), f, have)) from None
                 fails += 1
                 errors.append(f"{host}: {e}")
-            except (OSError, EOFError, ftplib.Error, urllib.error.URLError) as e:
+            except (_NotConnected, OSError, EOFError, ftplib.Error, urllib.error.URLError) as e:
+                if not connected and not _connection_refused(e) and _no_connection(e):
+                    unreachable += 1                       # (a blocked port or host, no route, no name: two quick
+                    refused = 0                            # tries, then the next host)
+                    fails += 1
+                    errors.append(f"{host}: no connection ({_reason(e)})")
+                    if stop.is_set():
+                        raise Stopped() from None
+                    if unreachable >= UNREACHABLE_TRIES or fails >= RETRIES:
+                        break
+                    if stop.wait(1):
+                        raise Stopped() from None
+                    continue
                 if _connection_refused(e):                 # (transient on busy hosts: a few quick tries, then the
                     refused += 1                           # next host - a host that is down refuses every one)
+                    unreachable = 0
                     fails += 1
                     errors.append(f"{host}: connection refused ({getattr(e, 'reason', e)})")
                     if stop.is_set():
@@ -908,7 +1045,7 @@ def _transfer(f: File, part: str, have: int, stop, prog: _Progress):
                     continue
                 fails += 1
                 errors.append(f"{host}: {e}")
-            refused = 0                                    # (refusals in a row only)
+            refused = unreachable = 0                      # (refusals / unreachable tries in a row only)
             if fails >= RETRIES:                           # (this host's last try: the next host without a wait)
                 if stop.is_set():
                     raise Stopped()
@@ -918,14 +1055,29 @@ def _transfer(f: File, part: str, have: int, stop, prog: _Progress):
     if stop.is_set():                                     # (stopped while the last host answered: a stop)
         raise Stopped()
     hosts = ", ".join(sorted({urllib.parse.urlparse(u).hostname + " (" + urllib.parse.urlparse(u).scheme + ")" for u in f.urls}))
-    raise DownloadError(f"could not download {f.name} from {hosts}: {errors[-1] if errors else 'no answer'}. "
-                        f"The {_gb(have)} already here are kept: continue later, or check that this machine may reach that host "
-                        "(FTP is often blocked by firewalls).")
+    raise Unreachable(f"could not download {f.name} from {hosts}: {errors[-1] if errors else 'no answer'}. "
+                      f"The {_gb(have)} already here are kept: continue later, or check that this machine may reach "
+                      "that host (FTP is often blocked by firewalls).")
 
 
 def _connection_refused(e) -> bool:
     """A connection refused at the TCP level (urlopen wraps it in a URLError)."""
     return isinstance(e, ConnectionRefusedError) or isinstance(getattr(e, "reason", None), ConnectionRefusedError)
+
+
+def _no_connection(e) -> bool:
+    """No connection was made: a timeout, no route to the host or network, a name that does not resolve (urlopen wraps
+    them in a URLError; _read_ftp in _NotConnected)."""
+    inner = e.error if isinstance(e, _NotConnected) else getattr(e, "reason", e)
+    if isinstance(e, _NotConnected) or isinstance(inner, (TimeoutError, socket.timeout, socket.gaierror)):
+        return True
+    import errno
+    return isinstance(inner, OSError) and inner.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ETIMEDOUT)
+
+
+def _reason(e) -> str:
+    inner = e.error if isinstance(e, _NotConnected) else getattr(e, "reason", e)
+    return str(inner) or type(inner).__name__
 
 
 def _refused(host: str, what: str, f: File, have: int) -> str:
@@ -1041,8 +1193,16 @@ def _space_probe(path: str) -> str:
 
 
 def space(name: str, root: str, data_dir: str = "") -> dict:
-    """What a start would need on each destination's filesystem, before anything is fetched."""
+    """What a start would need on each destination's filesystem, before anything is fetched (the fallback's files when
+    they are complete there and the default's are not: nothing more to download)."""
     ds = dataset(name)
+    data = os.path.expanduser(data_dir) if data_dir else os.path.join(root, DATA)
+    src = source_in(ds, data)
+    return _space(_as_source(ds, src) if src else ds, root, data_dir)
+
+
+def _space(ds: Dataset, root: str, data_dir: str = "") -> dict:
+    name = ds.name
     data = os.path.expanduser(data_dir) if data_dir else os.path.join(root, DATA)
     probe, project_probe = _space_probe(data), _space_probe(root)
     free = shutil.disk_usage(probe).free
@@ -1133,17 +1293,99 @@ def download(name: str, root: str, data_dir: str = "", stop=None, printer=None) 
     os.makedirs(data, exist_ok=True)
     held = _lock(data)
     if held is None:                                       # one download per data folder: one stream, one writer
-        raise DownloadError(f"another process is downloading into {data}: wait for it, or stop it first")
+        raise Busy(f"another process is downloading into {data}: wait for it, or stop it first")
     try:
         return _download(ds, root, data, stop, printer)
     finally:
         held.close()
 
 
+def _as_source(ds: Dataset, src: Source) -> Dataset:
+    """The dataset with its fallback's files, for the download machinery."""
+    return replace(ds, files=src.files, members=src.members, fallback=None)
+
+
+def source_in(ds: Dataset, data: str) -> Source | None:
+    """The fallback source when its files are complete in data and the default source's are not; None: the default."""
+    if not ds.fallback or not os.path.isdir(data) or _present(ds, data)["complete"]:
+        return None
+    return ds.fallback if _present(_as_source(ds, ds.fallback), data)["complete"] else None
+
+
+def alternatives(ds: Dataset, data: str) -> str:
+    """How else to get the files when no host can be reached: the folders they come from and where to put them."""
+    folders = []
+    for files in (ds.files,) + ((ds.fallback.files,) if ds.fallback else ()):
+        for u in dict.fromkeys(u.rsplit("/", 1)[0] + "/" for f in files for u in f.urls[:1]):
+            folders.append(u)
+    where = ", or ".join(dict.fromkeys(folders))
+    return (f"Other ways to get the files: download them from {where} on a computer that can reach it (a browser, "
+            f"curl, Aspera or Globus) and put them in {data} under the names the tutorial gives them (for example "
+            f"{ds.files[0].name}), then run the same command again: files found there are checked and not downloaded "
+            "again." + (f" {ds.note}" if ds.note else ""))
+
+
+class _Linked:
+    """One download attempt's own stop (a failed file sets it to stop the others), which leaves the caller's stop
+    alone and is set whenever the caller's is: the threading.Event calls the download uses."""
+
+    def __init__(self, outer):
+        self.outer, self.own = outer, threading.Event()
+
+    def is_set(self) -> bool:
+        return self.own.is_set() or self.outer.is_set()
+
+    def set(self):
+        self.own.set()
+
+    def wait(self, timeout: float | None = None) -> bool:
+        end = None if timeout is None else time.monotonic() + timeout
+        while not self.is_set():
+            left = 0.2 if end is None else min(0.2, end - time.monotonic())
+            if left <= 0:
+                return False
+            self.own.wait(left)
+        return True
+
+
 def _download(ds: Dataset, root: str, data: str, stop, printer) -> dict:
-    name = ds.name
+    """_download_from the default source, then (no host of a file reachable) from the fallback, if the dataset has
+    one; a fallback already begun in data (and the default not) goes first."""
+    order = [(None, ds)] + ([(ds.fallback, _as_source(ds, ds.fallback))] if ds.fallback else [])
+    if len(order) > 1:
+        fb, own = _present(order[1][1], data), _present(ds, data)
+        if not own["complete"] and (fb["complete"] or fb["download"] and not own["download"]):
+            order.reverse()                                # (the fallback complete, or begun and the default not)
+    for n, (src, d) in enumerate(order):
+        try:
+            p = _download_from(d, root, data, _Linked(stop), printer)
+        except Unreachable as e:
+            if stop.is_set():
+                raise Stopped() from None
+            if n + 1 < len(order):
+                nxt = order[n + 1][0]
+                if printer:
+                    printer(f"{e} Trying {nxt.label if nxt else 'the default source'} instead.")
+                continue
+            msg = f"{e} {alternatives(ds, data)}"
+            _record_failure(root, msg)
+            raise DownloadError(msg) from None
+        return p
+
+
+def _record_failure(root: str, msg: str):
+    try:
+        with open(os.path.join(root, PROGRESS), encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    d.update(state="failed", error=msg, active=[], eta_s=None, updated=time.time())
+    _atomic(os.path.join(root, PROGRESS), json.dumps(d, indent=1))
+
+
+def _download_from(ds: Dataset, root: str, data: str, stop, printer) -> dict:
     prog = _Progress(root, ds, data, printer)
-    sp = space(name, root, data)
+    sp = _space(ds, root, data)
     if not sp["ok"]:
         prog.set(state="failed", phase="disk", error=sp["message"])
         raise DownloadError(sp["message"])
@@ -1170,6 +1412,7 @@ def _download(ds: Dataset, root: str, data: str, stop, printer) -> dict:
         except DownloadError as e:                         # (a refusal): no other file starts after it, and its
             with prog.lock:                                # message wins over the others' Stopped
                 prog.d.setdefault("first_error", str(e))
+                prog.first_exc = getattr(prog, "first_exc", None) or e
             stop.set()
             raise
         finally:
@@ -1201,7 +1444,8 @@ def _download(ds: Dataset, root: str, data: str, stop, printer) -> dict:
         first = prog.d.pop("first_error", "")
         if first:                                          # another file's failure stopped this one: report that
             prog.set(state="failed", error=first, active=[], eta_s=None)
-            raise DownloadError(first) from None
+            exc = getattr(prog, "first_exc", None)
+            raise (exc if isinstance(exc, DownloadError) else DownloadError(first)) from None
         prog.set(state="stopped", phase="stopped", active=[], eta_s=None)
         raise
     except DownloadError as e:
@@ -1328,9 +1572,11 @@ DESKTOP_FILES = {".ds_store", "thumbs.db", "desktop.ini", "._.ds_store"}   # wha
 
 
 def is_empty(root: str) -> bool:
-    """root is missing or holds nothing but the files a desktop's file manager makes in a new folder (DESKTOP_FILES)."""
+    """root is missing or holds nothing but the files a desktop's file manager makes in a new folder (DESKTOP_FILES)
+    and the data folder DATA (files put there by hand, as a failed download's message says: checked, not fetched)."""
     try:
-        return all(n.lower() in DESKTOP_FILES for n in os.listdir(root))
+        return all(n.lower() in DESKTOP_FILES or (n == DATA and os.path.isdir(os.path.join(root, n)))
+                   for n in os.listdir(root))
     except FileNotFoundError:
         return True
     except NotADirectoryError:
@@ -1445,14 +1691,16 @@ def _build_chain(root: str, name: str, data_dir: str) -> dict:
     if ds.kind == "sta":
         _sta_chain(ds, data, add)
         return read_state(root) or st
-    add("import", "Import", settings=dict(movies=os.path.join(data, _MOVIES[name])))
+    src = _chain_source(ds, data, chain, existing, name)  # (the fallback's files: its movies, gain, frames, dose)
+    add("import", "Import", settings=dict(movies=os.path.join(data, src.movies if src else _MOVIES[name])))
     if ds.kind == "helical":
         _helical_chain(ds, add)
         return read_state(root) or st
     for stage, job_type, preset, inputs, settings in ds.chain:
         s = dict(settings)
         if job_type == "MotionCtf":
-            s = {**ds.params, **s, "gain": os.path.join(data, s["gain"])}
+            s = {**ds.params, **s, **(src.motion if src else {})}
+            s["gain"] = os.path.join(data, s["gain"])
         add(stage, job_type, preset, inputs, s)
     # the rest is the built-in workflow "2D classes to a sharpened map" (workflows.BUILTIN): Select (mode wait: the
     # learner's choice, always) -> InitialModel -> Refine3D -> Sharpen, its keys the stages, its slot this class2d; the
@@ -1466,6 +1714,21 @@ def _build_chain(root: str, name: str, data_dir: str) -> dict:
     return st
 
 
+def _chain_source(ds: Dataset, data: str, chain: dict, existing: list, name: str) -> Source | None:
+    """The source a chain is built on: the one its Import job (already made) reads, so that a chain resumed after the
+    other source was completed never gives MotionCtf one source's frames and dose for the other's movies; with no
+    Import yet, the source complete in data (source_in)."""
+    if not ds.fallback:
+        return None
+    from .jobrules import MOVIE_SOURCE_JOBS
+    movies = next((p.get("movies") for j, p in existing if j.type in MOVIE_SOURCE_JOBS and (
+        j.name == chain["import"] if "import" in chain else
+        p.get("tutorial_stage") == f"{name}:import" and j.status == "finished")), None)
+    if movies:
+        return ds.fallback if os.path.normpath(movies).endswith(os.path.normpath(ds.fallback.movies)) else None
+    return source_in(ds, data)
+
+
 STA_WORKFLOW = "Tilt series to a refined map"
 
 
@@ -1473,7 +1736,9 @@ def _sta_chain(ds: Dataset, data: str, add):
     """The built-in workflow STA_WORKFLOW, job by job, its keys the stages: TomoImport -> TomoMotionCtf -> TomoAlign ->
     TomoReconstruct -> TomoPick (spheres) -> TomoExtract (bin 6) -> TomoRefine3D (de novo) -> bin 2 -> tilt CTF + polish ->
     bin 1 -> tilt CTF + polish -> bin 1 with local motion. What it asks for comes from `ds.route` (paths under the data
-    folder) and the stated symmetry; nothing is detected."""
+    folder) and the stated symmetry; nothing is detected. The workflow's repeated last block (TOMO_ROUNDS) is written
+    once here: the lessons' numbers are those of one round (a second round on the tutorial's five series: see
+    jobworkflows.TOMO_ROUNDS)."""
     from .jobworkflows import builtin
     for wj in builtin(STA_WORKFLOW)["jobs"]:
         key = wj["key"]
@@ -1572,7 +1837,9 @@ def info(name: str | None = None) -> list[dict] | dict:
                 n_files=len(d.files), download_bytes=sum(f.size for f in d.files),
                 need_bytes=sum(f.size * (2 if f.archive else 1) for f in d.files) + int(d.project_gb * GB),
                 project_bytes=int(d.project_gb * GB), time_note=d.time_note, licence=d.licence, kind=d.kind, note=d.note,
-                hosts=sorted({urllib.parse.urlparse(u).hostname for f in d.files for u in f.urls}), refs=list(d.refs))
+                hosts=sorted({urllib.parse.urlparse(u).hostname
+                              for f in d.files + (d.fallback.files if d.fallback else ()) for u in f.urls}),
+                refs=list(d.refs))
 
 
 def tutorial(name: str | None = None, root: str | None = None, data_dir: str = "", confirm=None):
@@ -1592,8 +1859,18 @@ def tutorial(name: str | None = None, root: str | None = None, data_dir: str = "
     print(f"Symmetry {dataset(name).sym}: {dataset(name).sym_note}", flush=True)
     if confirm and not confirm(sp):
         return None
+    made, existed = read_state(root) is None, os.path.isdir(root)
+    before = set(os.listdir(root)) if existed else set()
     st = create(name, root, data_dir)
-    download(name, root, st["data_dir"], threading.Event(), printer=lambda m: print(m, flush=True))
+    ours = (set(os.listdir(root)) - before) | {DATA, PROGRESS}
+    try:
+        download(name, root, st["data_dir"], threading.Event(), printer=lambda m: print(m, flush=True))
+    except Busy:
+        raise
+    except (DownloadError, Stopped, KeyboardInterrupt):
+        if made:
+            _remove_if_empty(root, st["data_dir"], ours - before, existed)
+        raise
     build_chain(root, name, st["data_dir"])
     p = status(root) or {}
     p.update(state="done", phase="queued", updated=time.time())
@@ -1601,6 +1878,55 @@ def tutorial(name: str | None = None, root: str | None = None, data_dir: str = "
     from .api import open as open_project
     print(f"Jobs queued in {root}. Open it with: celeris-web --project {root}", flush=True)
     return open_project(root)
+
+
+def tutorial_project_gone(root: str) -> bool:
+    """No tutorial project at root (after a failed first download removed it)."""
+    return read_state(os.path.abspath(os.path.expanduser(root))) is None
+
+
+def _remove_if_empty(root: str, data: str, ours: set, existed: bool):
+    """The project a tutorial() call made, when its download brought nothing (no file, no part) and nothing else
+    happened in it: removed again, so that a failed first try leaves no empty project. ours: the names this call made
+    in root; anything else there (a file someone saved, a job made meanwhile, bytes in the data folder) keeps the whole
+    project. A data folder outside the project is never touched (another project may download into it); the folder
+    itself stays when it was there before."""
+    try:
+        if _present(dataset((read_state(root) or {}).get("dataset", "")), data)["download"]:
+            return
+        if any(n not in (LOCK, VERIFIED) and (os.path.getsize(os.path.join(d, n)) or
+                                              not n.endswith((".part", ".tmp")))
+               for d, _, ns in os.walk(data) for n in ns):
+            return                                         # (files someone put there: kept with the project)
+        names = os.listdir(root)
+        if any(n not in ours and n.lower() not in DESKTOP_FILES for n in names):
+            return
+        if os.listdir(os.path.join(root, "jobs")) if os.path.isdir(os.path.join(root, "jobs")) else False:
+            return                                         # (a job was made in it meanwhile)
+    except (OSError, ValueError):
+        return
+    for n in names:
+        if n not in ours:
+            continue
+        path = os.path.join(root, n)
+        with contextlib.suppress(OSError):
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+    if not existed:
+        with contextlib.suppress(OSError):
+            os.rmdir(root)                                 # (only when nothing is left: a folder made for it)
+
+
+def ask_yes(prompt: str = "Download now? [y/N] ") -> bool:
+    """The terminal's yes / no before a download (celeris tutorial, celeris empiar). No terminal to answer (ssh without
+    -t, nohup, a batch script: input() meets the end of its input) is a no with one sentence, not a traceback."""
+    try:
+        return input(prompt).strip().lower() in ("y", "yes")
+    except EOFError:
+        print("\nNo answer could be read here (no terminal): add --yes to download without being asked.", flush=True)
+        return False
 
 
 def cli(argv) -> int:
@@ -1622,11 +1948,13 @@ def cli(argv) -> int:
         return 0
     if not a.project:
         p.error("-o FOLDER: where the project goes")
-    ask = (lambda sp: True) if a.yes else (lambda sp: input("Download now? [y/N] ").strip().lower() in ("y", "yes"))
+    ask = (lambda sp: True) if a.yes else (lambda sp: ask_yes())
     try:
         r = tutorial(a.name, a.project, a.data, confirm=ask)
     except (DownloadError, ValueError) as e:
         print(e)
+        if isinstance(e, DownloadError) and tutorial_project_gone(a.project):
+            print("The new project folder was removed again: nothing was downloaded.")
         return 2
     except Stopped:
         print("stopped: the same command continues")

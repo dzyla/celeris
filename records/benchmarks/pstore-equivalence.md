@@ -2,7 +2,7 @@
 
 Question: does the 8-bit particle format give the same maps as float16? We test it by a test of equivalence, not by
 "inside the null spread". Data: the existing record records/data/particle-format.json (Celeris 792fb11b,
-the format as shipped; the preprint's Table pstore), 7 sets (5 public, 2 in-house), Reconstruct at fixed poses and
+the format as shipped; the preprint's Table pstore), 7 sets (5 public, 2 of our own), Reconstruct at fixed poses and
 Refine3D. Script: scripts/pstore_tost.py. Result: records/data/pstore-equivalence.json.
 
 ## Pre-registration (written and committed before the test was computed)
@@ -21,12 +21,12 @@ decode, second reads) is left out, as in the record.
 
 Endpoints, per set and per job (Reconstruct, Refine3D):
 1. score = mean FSC over the set's fixed band, map-model where the set has a model (bgal153k, bgal450, hcn1, cb1,
-   in-house C2), half-map otherwise (stain, in-house C3);
+   our C2 set), half-map otherwise (stain, our C3 set);
 2. resolution = corrected masked FSC 0.143, interpolated crossing (`fsc143_a`).
 
 Margins (equivalence bounds on mean(8-bit) - mean(null)):
 - score: +-0.005. Null-family SD of single Refine3D runs: 0.0001 (bgal153k), 0.0005 (bgal450), 0.0009 (hcn1),
-  0.0012 (cb1), 0.0022 (stain), 0.0035 (in-house C2), 0.0025 (in-house C3); largest single-run null range 0.009
+  0.0012 (cb1), 0.0022 (stain), 0.0035 (our C2 set), 0.0025 (our C3 set); largest single-run null range 0.009
   (C2). 0.005 is 1.4x the largest null SD: a mean difference inside it is smaller than the spread between two
   float16 refinements of the noisiest set.
 - resolution: +-0.05 A, the project's FSC-noise level (differences of ~0.05 A are FSC noise);
@@ -55,7 +55,7 @@ Run: `python scripts/pstore_tost.py` (record records/data/pstore-equivalence.jso
 no set was inconclusive.
 
 Verdict: **equivalent** on every set, both jobs and both endpoints (28 of 28 tests; TOST p <= 0.032, the largest
-on the two in-house sets' Refine3D score with 6 / 6 and 3 / 3 draws), and pooled.
+on our own two sets' Refine3D score with 6 / 6 and 3 / 3 draws), and pooled.
 
 | Set | Job | n 8-bit / null | Score: diff (90 % CI) | Resolution A: diff (90 % CI) | Verdict |
 |---|---|---|---|---|---|
@@ -69,10 +69,10 @@ on the two in-house sets' Refine3D score with 6 / 6 and 3 / 3 draws), and pooled
 | CB1-Gi (EMPIAR-10288) | Refine3D | 16 / 17 | -0.00054 (-0.00130, +0.00022) map-model | +0.0044 (+0.0003, +0.0085) | equivalent / equivalent |
 | NF155 stain (EMPIAR-11400) | fixed poses | 4 / 3 | +0.00000 (-0.00005, +0.00005) half-map | -0.0010 (-0.0025, +0.0005) | equivalent / equivalent |
 | NF155 stain (EMPIAR-11400) | Refine3D | 4 / 4 | -0.00050 (-0.00340, +0.00240) half-map | +0.0125 (-0.0065, +0.0315) | equivalent / equivalent |
-| in-house C2 | fixed poses | 4 / 4 | +0.00000 (-0.00016, +0.00016) map-model | -0.0002 (-0.0008, +0.0003) | equivalent / equivalent |
-| in-house C2 | Refine3D | 6 / 6 | +0.00033 (-0.00364, +0.00430) map-model | +0.0070 (-0.0015, +0.0155) | equivalent / equivalent |
-| in-house C3 | fixed poses | 5 / 5 | -0.00012 (-0.00027, +0.00003) half-map | +0.0000 (-0.0006, +0.0006) | equivalent / equivalent |
-| in-house C3 | Refine3D | 3 / 3 | -0.00033 (-0.00424, +0.00357) half-map | -0.0020 (-0.0163, +0.0123) | equivalent / equivalent |
+| our C2 set | fixed poses | 4 / 4 | +0.00000 (-0.00016, +0.00016) map-model | -0.0002 (-0.0008, +0.0003) | equivalent / equivalent |
+| our C2 set | Refine3D | 6 / 6 | +0.00033 (-0.00364, +0.00430) map-model | +0.0070 (-0.0015, +0.0155) | equivalent / equivalent |
+| our C3 set | fixed poses | 5 / 5 | -0.00012 (-0.00027, +0.00003) half-map | +0.0000 (-0.0006, +0.0006) | equivalent / equivalent |
+| our C3 set | Refine3D | 3 / 3 | -0.00033 (-0.00424, +0.00357) half-map | -0.0020 (-0.0163, +0.0123) | equivalent / equivalent |
 
 Pooled (inverse-variance, 90 % normal interval):
 
@@ -88,7 +88,7 @@ Pooled (inverse-variance, 90 % normal interval):
 | Refine3D | resolution (A) | all (7) | +0.0018 (+0.0005, +0.0031) | 0.393 | equivalent |
 
 Reading:
-- The widest per-set intervals are the in-house Refine3D scores (C2 -0.0036 to +0.0043, C3 -0.0042 to +0.0036):
+- The widest per-set intervals are the Refine3D scores of our own sets (C2 -0.0036 to +0.0043, C3 -0.0042 to +0.0036):
   inside +-0.005, but they use 0.73-0.86 of the margin; with a margin of +-0.004 these two would be inconclusive.
   Every public set's score interval lies within +-0.0034 (stain), the cryo sets' within +-0.0017.
 - Resolution: every interval lies within +-0.032 A (stain at 21 A), the cryo sets' within +-0.017 A.

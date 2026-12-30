@@ -209,7 +209,7 @@ Pick in filament mode (the other Pick settings are described in [[pick]]):
 | `filament_step_a` | 0 | Distance between segment centres along a filament (Å), usually a whole number of helical rises; 0: half the width. |
 | `threshold` | (empty: 4) | The filament score kept (robust $z$ of the bar score); empty: 4. Every traced filament is stored, so the Pick page's slider keeps more or fewer whole filaments without tracing again. |
 | `max_mean` | 3.0 | Drops segments in very dark or bright regions (thick ice, carbon): the largest local mean, in micrograph standard deviations. |
-| `region_filter` | on | Cuts traces where they lie on contamination of the micrograph's region map (step 5 below); off on negative stain. |
+| `region_filter` | on | Cuts traces where they lie on contamination of the micrograph's region map (step 5 of the algorithm above); off on negative stain. |
 
 FilamentPick:
 
@@ -224,7 +224,7 @@ FilamentNet:
 | Setting | Default | What it changes |
 |---|---|---|
 | `filament_width_a`, `filament_step_a` | 0, 0 | Diameter and segment distance (Å); 0: the positives' picking job's (the step: or half the width). |
-| `threshold` | 0.3 | Median line-mean probability kept. The probabilities are not calibrated: on TMV (the set under *Reading the results*), recall of the refined segments 0.90 at 0.2, 0.89 at 0.3, 0.88 at 0.4 and 0.84 at 0.5. |
+| `threshold` | 0.3 | Median line-mean probability kept. The probabilities are not calibrated: on TMV (EMPIAR-13339, 236 micrographs; trained on 21 filaments of 6 micrographs, ten seeds) the default recovered 89 % (84 to 91 %) of the refined segments ([data](https://github.com/dzyla/celeris/blob/main/records/data/filament-picking-044.json)). |
 | `network` | 0 | An earlier FilamentNet job whose network is used as it is: no training, its width and contrast. 0: train on the positives. |
 | `trace_positives` | on | Also learn from the bar tracer's confident filaments on other micrographs ... |
 | `trace_score` | 8 | ... those scoring at least this (robust $z$; the tracer keeps 4 and above) ... |
@@ -239,20 +239,16 @@ FilamentNet:
 
 ## Reading the results
 
-- On TMV (EMPIAR-13339, 236 micrographs of 2048 pixels at 0.91 Å), on 58 filaments checked by eye on 17
-  micrographs with crossings and bundles, the bar tracer's recall was 0.92 and its precision 0.97, and all 7
-  X-shaped crossings were traced through. The reference for the other numbers is the 12,284 segments of a helical
-  refinement on these micrographs (a segment found when within half a 28 Å step); it was made from the bar
-  tracer's own picks, so the tracer's recall against it is 1 by construction, and a third of the tracer's picks
-  were not extracted, so "precision" against it is at most about 0.66. FilamentNet, trained on 21 filaments of
-  that refinement on 6 micrographs outside the 236 (mean and range over ten random seeds, default settings),
-  found 0.89 (0.86 to 0.92) of the refined segments with 0.58 of its segments on them, 0.91 (0.84 to 0.96) of the
-  checked filaments with precision 0.94, and 6.2 of the 7 crossings (5 to 7), after 21 s of training on an RTX
-  4500 Ada. With `trace_positives` off: 0.91 of the refined segments (0.90 to 0.92), 0.93 (0.89 to 0.97) of the
-  checked filaments with precision 0.94, 6.5 crossings. With trusted filaments taken from 6 other micrographs of
-  the same refinement (23 filaments) the prior ladder trained 1 to 6 times: with default settings 0.89 of the
-  refined segments and 0.92 (0.88 to 0.94) of the checked filaments over eight seeds, 6.9 crossings; with
-  `trace_positives` off 0.37 to 0.91 of the refined segments over ten runs. The job's warnings say when the network kept
+- On TMV (EMPIAR-13339, 236 micrographs of 2048 pixels at 0.91 Å), 58 filaments were checked by eye on 17
+  micrographs with crossings and bundles, and recall was measured along their axes (points every 10 Å). The bar
+  tracer's picks covered 92 % of these points, 97 % of its picks lay within a quarter width of a checked filament,
+  and it traced all 7 X-shaped crossings through. FilamentNet, trained on 21 filaments drawn by hand on 6
+  micrographs outside the 236 (ten trainings with different random seeds at default settings, range in brackets),
+  covered 91 % (79 to 96 %) of the checked filaments' axis points at a precision of 0.94, found 6.1 of the 7
+  crossings (0 to 7) and traced 4.4 of them through (0 to 7), and found 89 % (84 to 91 %) of the 12,284 segments of
+  a helical refinement of these micrographs (a segment found when within half a 28 Å step). That refinement was made
+  from the bar tracer's own picks, so the tracer's recall against it (99 %) is not a comparison
+  ([data](https://github.com/dzyla/celeris/blob/main/records/data/filament-picking-044.json)). The job's warnings say when the network kept
   is of the weaker kind (low probability on its own filaments).
 - The micrograph figure draws each filament in its own colour with its id: a crossing should show two ids passing
   through, a bundle one id per filament. One id jumping between filaments at a crossing is the failure the tracer is

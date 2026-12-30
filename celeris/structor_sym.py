@@ -41,8 +41,8 @@ deposited chain counts as the sample's copies): sequence coverage in the right c
 -> 0.893 (+0.105, 95 % interval over maps +0.035 .. +0.212; no map lower), the deposited copies placed by an oracle
 0.886, a greedy prototype of these steps 0.889; any copy 0.886 -> 0.903; residues placed right of those placed 0.968
 -> 0.964 (the transferred labels). Six groups the maps do not hold were refused (mate share 0.09 - 0.17). End to end
-(refined models, the 8 maps): right copy < 3 / 3 - 3.5 / 3.5 - 4 A 0.851 / 0.726 / 0.517 -> 0.959 / 0.820 / 0.654, no
-map lower; CC_mask -0.002, Q -0.001 / -0.004 / -0.009 (docs/wiki/structor.md).
+(the Structor job at 0.4.4 defaults, 8 maps below 4 A holding C2 - C4, protocol fixed before the run): right copy pooled
+0.788 -> 0.887, any copy 0.886 -> 0.903, no map lower, CC_mask and Q down by at most 0.005 (records/benchmarks/structor-point-group.md).
 """
 from __future__ import annotations
 

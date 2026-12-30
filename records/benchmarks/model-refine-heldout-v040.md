@@ -1,7 +1,7 @@
-# RefineModel vs phenix.real_space_refine on held-out EMDB / PDB pairs, Celeris 0.4.0 (record model-refine-heldout, run again)
+# RefineModel vs phenix.real_space_refine on 36 held-out EMDB / PDB pairs at both programs' defaults (record model-refine-heldout, Celeris arm run again)
 
 The held-out comparison of record `model-refine-heldout` (36 EMDB / PDB pairs released 2026-09-01 to 2026-11-17, drawn
-by a rule fixed before any entry was refined) with the Celeris arm run again at the 0.4.0 release, so that the
+by a rule fixed before any entry was refined) with the Celeris arm run again at commit daa60cc8a, so that the
 comparison at both programs' defaults describes the released defaults. Everything else is that record's: the list, the
 five starts per entry, the maps, the resolutions, the Phenix runs, the external scorer and the analysis (sets A, B, C,
 paired medians, 10,000 bootstrap resamples of entries, `default_rng(20261117)`). Data file:
@@ -9,7 +9,7 @@ paired medians, 10,000 bootstrap resamples of entries, `default_rng(20261117)`).
 
 ## What was run
 
-- **Celeris**, the `celeris` package at commit `daa60cc8aee7fa01f08b655bf08f07f88f79bcaf` (0.4.0). Each run is one
+- **Celeris**, the `celeris` package at commit `daa60cc8aee7fa01f08b655bf08f07f88f79bcaf`. Each run is one
   RefineModel job through the project queue, at the job's defaults: restraint sigmas equal to the measured spread of the
   restraint library (settings version 7), weight trials to rms bonds 0.010 Å and angles 0.8°, `morph` auto, CDL, peptide
   flips, rotamer search, one B per residue, disulfides from the model's records, and restraints from the PDB Chemical
@@ -67,7 +67,7 @@ is detected in the other free-FSC cells.
 included) against 476 s for Phenix (8 cores) on the paired runs of sets B and C. Different machines: not a controlled
 speed comparison.
 
-**Reading.** At the 0.4.0 defaults, on 35 structures released after the draw's code was frozen, the models RefineModel
+**Reading.** At the defaults of commit daa60cc8a, on 35 structures released after the draw's code was frozen, the models RefineModel
 writes fit the half map neither program refined against better than Phenix's, from AlphaFold DB, deposited and perturbed starts alike, with lower
 MolProbity and clash scores and bond and angle deviations within 1.5 times Phenix's. Phenix leaves fewer Ramachandran
 outliers, and RefineModel fits more of the half map it refines against (a larger work - free gap).
@@ -210,3 +210,44 @@ Failures:
 | 4.0-4.5 | C | cc_mask_full | 18 | 0.787 / 0.719 | 0.057 | 0.040 to 0.146 |
 | 4.0-4.5 | C | q_full | 18 | 0.325 / 0.304 | 0.009 | -0.006 to 0.022 |
 | 4.0-4.5 | C | molprobity | 18 | 1.77 / 2.14 | -0.22 | -0.64 to -0.08 |
+
+## Repeat with Celeris 0.4.4 (commit 1cfcef747)
+
+The Celeris arm of the same 36 pairs and 176 planned runs, run again at commit 1cfcef747 (the code of release 0.4.4; the
+RefineModel job defaults of that commit, per-atom B factors `adp_atom` 30, side-chain building after refinement and the model
+report off as the protocol states) on one NVIDIA RTX A5000 and four CPU threads per run (cluster GPU job 96745, scoring
+96746-96749); the Phenix 2.1-6048 arm is that of the protocol's runs (not rerun). Data: `records/data/model-refine-heldout-044.json`
+(same schema). Paired runs as above: 32 (A), 64 (B) and 66 (C), 162 in all.
+
+| set | measure | n | Celeris / Phenix | median paired difference (CI) | Celeris better / worse |
+|---|---|---|---|---|---|
+| A | fsc_h2 | 32 | 0.608 / 0.491 | +0.110 (+0.084 to +0.133) | 32 / 0 |
+| A | fsc_work_minus_free | 32 | 0.076 / 0.021 | +0.045 (+0.032 to +0.071) | 0 / 31 |
+| A | cc_mask_h2 | 32 | 0.785 / 0.683 | +0.063 (+0.046 to +0.098) | 32 / 0 |
+| A | cc_mask_full | 32 | 0.761 / 0.685 | +0.077 (+0.048 to +0.121) | 31 / 1 |
+| A | bond | 32 | 0.0039 / 0.0040 | +0.0005 (-0.0012 to +0.0007) |  |
+| A | angle | 32 | 0.790 / 0.735 | +0.045 (-0.100 to +0.080) |  |
+| A | molprobity | 32 | 1.075 / 1.750 | -0.700 (-0.795 to -0.600) | 31 / 1 |
+| A | seconds | 32 | 65.4 / 336.6 | -247.5 (-375.6 to -181.8) | 32 / 0 |
+| B | fsc_h2 | 64 | 0.630 / 0.553 | +0.071 (+0.047 to +0.083) | 64 / 0 |
+| B | fsc_work_minus_free | 64 | 0.076 / 0.021 | +0.053 (+0.035 to +0.069) | 0 / 63 |
+| B | cc_mask_h2 | 64 | 0.798 / 0.768 | +0.030 (+0.023 to +0.038) | 61 / 3 |
+| B | cc_mask_full | 64 | 0.788 / 0.750 | +0.041 (+0.030 to +0.053) | 60 / 4 |
+| B | bond | 64 | 0.0042 / 0.0037 | +0.0005 (-0.0001 to +0.0007) |  |
+| B | angle | 64 | 0.800 / 0.780 | +0.050 (-0.020 to +0.110) |  |
+| B | molprobity | 64 | 1.135 / 2.060 | -0.855 (-0.940 to -0.740) | 64 / 0 |
+| B | seconds | 64 | 61.3 / 476.3 | -415.1 (-489.1 to -313.7) | 64 / 0 |
+| C | cc_mask_full | 66 | 0.867 / 0.804 | +0.051 (+0.035 to +0.068) | 65 / 1 |
+| C | bond | 66 | 0.0042 / 0.0034 | +0.0006 (+0.0003 to +0.0010) |  |
+| C | angle | 66 | 0.810 / 0.755 | +0.100 (+0.030 to +0.140) |  |
+| C | molprobity | 66 | 1.115 / 1.865 | -0.750 (-0.830 to -0.660) | 65 / 0 |
+| C | seconds | 66 | 57.8 / 475.8 | -408.8 (-495.2 to -374.4) | 66 / 0 |
+
+- Free FSC from AlphaFold DB starts (A): 0.608 against 0.491, +0.110 (+0.084 to +0.133), higher on 32 of 32 (above: 0.555
+  against 0.490, +0.044, higher on 27). On the 24 starts within 3 A of the deposited model +0.088 (above: +0.033).
+- Work - free FSC larger for Celeris by 0.045 (0.032 to 0.071) from AlphaFold DB starts, on 31 of 32, and by 0.053 (0.035 to
+  0.069) from deposited or perturbed starts against half map 1, on 63 of 64 (above: 0.005 and 0.004).
+- Bond and angle medians 1.0 - 1.2 and 1.0 - 1.1 times Phenix's over the three sets (above: 1.1 - 1.5 and 1.1 - 1.2). MolProbity
+  score lower on 160 of the 162 paired runs, higher on 1, equal on 1. Ramachandran outliers more than Phenix in 13 (A), 30 (B) and
+  28 (C) runs, fewer in 3, 2 and 1 (medians 0.05 against 0.00 % in A).
+- Times (A, medians): 65.4 s on one RTX A5000 against Phenix's recorded 336.6 s (8 cores, other machine).

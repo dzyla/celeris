@@ -99,6 +99,7 @@ agent fields are inside the actor JSON that each entry's hash covers, so older e
 | cluster.submitted | a script submitted to a cluster lane (each part of a movie chain, each resubmission); counted for the lane's daily limit (max_submits_day) | lane, cluster job id, part, the jobs in it |
 | cluster.ingested | a cluster job's results taken in | final status, cluster job id |
 | catalog.repaired, catalog.rebuilt | the catalog file repaired after damage, or made again from the job folders | how, the damaged file's folder, rows filled from which backup, the chain's verification |
+| project.copied, project.copy_made | a project copied with `celeris copy-project`: the first in the copy, the second in the original | the original's folder and the head of its chain as copied (the copy's entries before `project.copied` are the original's), whether the users were kept; the copy's folder |
 | audit.exported, audit.verified | the trail exported; the chain verified on request | format, head, result |
 | user.added / changed / disabled / enabled, user.password_reset / password_changed, users.settings_changed | a project's user list changed (docs/multi-user.md) | the user (no password), before and after; every one: list_sha256 (the new users.json's SHA-256), the one before, the roster without passwords |
 | users.confirmed | an owner accepted a user list changed or removed outside Celeris | the list's SHA-256 now and the one recorded before |

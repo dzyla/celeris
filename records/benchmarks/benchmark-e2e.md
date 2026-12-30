@@ -1,12 +1,13 @@
-# End-to-end unattended benchmark (2026-11-12)
+# End-to-end unattended benchmark (SOTA program item 1, 2026-11-12)
 
 Post-fix rerun (2026-11-27): the beta-gal "Run 2 again" chain was run again at bf535b1b, after the 2026-11-25 refinement
-mask fix (1767a42a): "Post-fix rerun (bf535b1b, 2026-11-27)" below that section (postfix-rerun.md). Every
-other refinement number here predates the fix (1767a42a); not rerun. Later times of the same route are in records
-panel-rerun and speed-controlled.
+mask fix (1767a42a): "Post-fix rerun (bf535b1b, 2026-11-27)" below that section (postfix-rerun-2026-11-27.md). Every
+other refinement number here predates the fix (1767a42a); not rerun. The Celeris times are being re-measured on current
+code.
 
 Question: can a public movie set go from movies to a validated map in Celeris on default settings, without an expert,
-first time? Every manual input, decision, failure, wait and slow stage is counted; they are ranked in a list at the end.
+first time? Every manual input, decision, failure, wait and slow stage is counted; the ranked list at the end is the
+program's work list (docs/todo.md, "The SOTA program").
 
 Tool: `scripts/e2e_bench.py` (usage in its docstring; configs in `scripts/e2e_configs/`). It drives the Python API
 (`cel.open`, one method per job type, jobs run from the project queue in their own processes) on default settings:
@@ -103,7 +104,7 @@ against 6CVM FSC 0.5 2.988 A (2.986-2.992), bands 8-5 / 5-4 / 4-3.5 / 3.5-3.0 A 
 0.596-0.599; run 2 3.11 A, 0.587). Every map mirrored (as run 2's). Same resolution, 1.8x the job time: the
 InitialModel default now grows three maps from the particles (+62 s), the three refinements take 35-45 s more each
 (local regularisation and the membrane check on by default, step hold, 2026-11-06 / 11-12), Class2D +13 s.
-Measured split (record small-set-speed, not in the repository): cdba30b run again on 2026-11-19 takes 322-327 s, so
+Measured split (record small-set-speed, not part of the release): cdba30b run again on 2026-11-19 takes 322-327 s, so
 ~60 s of the gap is the machine (driver update 2026-11-17), not the code; of the code's ~158 s, InitialModel +38-49 s
 (80 + 40 SGD rounds from the particles; one start runs below 4,000 particles) and per Refine3D local regularisation
 ~21 s, 2D-class check 7 s, regularised-halves FSC ~5 s, membrane check ~3 s; the step hold costs no iteration here.
@@ -123,7 +124,7 @@ of 9, quality only. The paragraph above stays as the historical run (40d947af); 
 
 Pre-fix main 1ca9d6be once on the same card: 2.99 (2.983), 3.5-3.0 A 0.648, first Refine3D 0.586: the change from the 19
 November runs predates the fix (between 40d947af and 1ca9d6be). Every map mirrored, as before. Details:
-postfix-rerun.md (section F).
+postfix-rerun-2026-11-27.md (section F).
 
 ### 20S proteasome, EMPIAR-10025 subset
 
@@ -204,7 +205,7 @@ settings; the same 24 movies as above.
 
 The Live path did not produce a map on this data set. The batch chain on the same movies reached 2.97 A in 5.3 min.
 
-Replay (2026-11-12, after changes for ranked list items 2 and 11; one RTX PRO 4000 Blackwell, 24 GB, so the session's
+Replay after the fixes (2026-11-12, work list items 2 and 11; one RTX PRO 4000 Blackwell, 24 GB, so the session's
 jobs share one card; `scripts/e2e_bench.py live`, defaults except the symmetry):
 
 | time from start | event |
@@ -253,7 +254,7 @@ Two movies have 30 frames, the others 40. MotionCtf's cut-short check (a movie w
 far) admitted the two because they came first; Polish then failed on them in both branches, after 172 s. Polish now
 leaves such micrographs out and names them (548621c).
 
-Scoring: `denmod_eval.dock` does not place 6N4B in these maps (map-model FSC ~0); this was known (our notes, Particle
+Scoring: `denmod_eval.dock` does not place 6N4B in these maps (map-model FSC ~0); this was known (developer notes, Particle
 sieve: FitModel docking was used for CB1 there). The maps were scored against the deposited map EMD-0339 (3.0 A from
 all 2,756 movies) instead, aligned with both hands (`voltools.align_maps`):
 
@@ -263,7 +264,7 @@ all 2,756 movies) instead, aligned with both hands (`voltools.align_maps`):
 | Refine3D after CtfRefine, rule | 3.52 | 4.69 / 4.18 | right |
 
 
-## Interventions, failures and slow stages (ranked list)
+## Interventions, failures and slow stages (the work list)
 
 Ranked by how often they stop an unattended run and by how much they cost when they do.
 

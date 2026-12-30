@@ -159,7 +159,8 @@ def match_ranked(xy: np.ndarray, ref: np.ndarray, radius: float) -> np.ndarray:
 def score_arm(rows: dict, truth: dict, stems: list, diameter: float, radius_frac: float = 0.25,
               excluded: dict | None = None) -> dict:
     """Pooled over the micrographs: AP of all candidates by score, recall at 1 x and 1.5 x the truth's count, and
-    the recall / precision of the picks as the picker kept them."""
+    the recall / precision of the picks as the picker kept them. ap is rounded for display, ap_exact is the full
+    value (means and comparisons use it); a set with truth but no candidate scores 0, one without truth NaN."""
     radius = radius_frac * diameter
     sc, hit, kept, junk = [], [], [], []
     n_truth = 0
@@ -177,8 +178,11 @@ def score_arm(rows: dict, truth: dict, stems: list, diameter: float, radius_frac
         kept.append(r["keep"][o])
         if excluded is not None:
             junk.append(match_ranked(xy, excluded.get(s, np.zeros((0, 2))), radius))
-    if not sc or not n_truth:
-        return dict(n_truth=n_truth, ap=float("nan"))
+    if not n_truth:                                     # no truth: no average precision (NaN; null in JSON)
+        return dict(n_truth=0, ap=float("nan"), ap_exact=float("nan"))
+    if not sc:                                          # truth but no candidate: nothing found, average precision 0
+        return dict(n_truth=n_truth, candidates=0, ap=0.0, ap_exact=0.0, r1=0.0, r15=0.0, r_all=0.0, kept=0,
+                    kept_recall=0.0, kept_precision=0.0, kept_per_truth=0.0)
     sc, hit, kept = np.concatenate(sc), np.concatenate(hit), np.concatenate(kept)
     o = np.argsort(-sc, kind="stable")
     h = hit[o]
@@ -187,7 +191,7 @@ def score_arm(rows: dict, truth: dict, stems: list, diameter: float, radius_frac
     ap = float((prec * h).sum() / n_truth)
     def rec_at(f):
         return float(tp[min(int(f * n_truth), len(tp)) - 1] / n_truth)
-    out = dict(n_truth=n_truth, candidates=int(len(sc)), ap=round(ap, 3), r1=round(rec_at(1.0), 3),
+    out = dict(n_truth=n_truth, candidates=int(len(sc)), ap=round(ap, 3), ap_exact=ap, r1=round(rec_at(1.0), 3),
                r15=round(rec_at(1.5), 3), r_all=round(float(tp[-1] / n_truth), 3), kept=int(kept.sum()),
                kept_recall=round(float(hit[kept].sum() / n_truth), 3),
                kept_precision=round(float(hit[kept].sum() / max(kept.sum(), 1)), 3),

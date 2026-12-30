@@ -163,6 +163,18 @@ def test_orientation_model_of_a_job(tmp_path, monkeypatch):
     assert pipeline.gain_for(path, frames, "flip x", print, model=2)[1] == "flip x"      # recorded: reused
     assert pipeline.gain_for(path, frames, pp.GAIN_UNMATCHED, print, model=2) == (None, pp.GAIN_UNMATCHED)
     assert seen == [1, 2]
+    # frames read the other way (another job's flip_y) find their own orientation, not this one's
+    assert pipeline.gain_for(path, frames[:, ::-1].copy(), None, print, model=1, flip=True)[1] == "flip y"
+    assert seen == [1, 2, 1]
+    import os
+    with mrcfile.new(path, overwrite=True) as m:    # the gain file written again: read again
+        m.set_data(_gain_file(rng, sens, "as is", False, 1))
+    t = os.stat(path).st_mtime_ns + 10 ** 9
+    os.utime(path, ns=(t, t))
+    pipeline.gain_for(path, frames, None, print, model=1)
+    assert seen == [1, 2, 1, 1]
+    pipeline.gain_for(path, frames, None, print, model=1, owner="another job")      # another job's movies: its own
+    assert seen == [1, 2, 1, 1, 1]
     rect = _sensitivity(rng, n + 64, weak=0)[:n]    # a recorded rotation that does not fit these frames' shape
     wide = _movie(rng, rect)
     path2 = str(tmp_path / "gain2.mrc")
@@ -171,7 +183,9 @@ def test_orientation_model_of_a_job(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         pipeline.gain_for(path2, wide, "rotate 90", print, model=2)
     assert pipeline.gain_for(path2, wide, "rotate 90", lambda *a: None, model=2, refind=True)[1] == "as is"
-    assert seen == [1, 2, 2]
+    assert seen == [1, 2, 1, 1, 1, 2]
+    with pytest.raises(ValueError):                  # (what the permissive call found is not the strict call's)
+        pipeline.gain_for(path2, wide, "rotate 90", print, model=2)
 
 
 def test_motionctf_job_stores_its_rule(tmp_path):
@@ -444,3 +458,277 @@ def test_kept_work_gives_the_same_scores(monkeypatch, defects):
         assert got[k] == v, k
     assert got["scores"][0][0] == "rotate 90" and len(want["leads"]) >= 10
     assert len(calls) < (110 if defects else 80), len(calls)     # (as it was: 157)
+
+
+def _defect_columns_case(rng, n=1024, cols=(600, 601, 602, 603), with_columns=True, stored="as is"):
+    """A movie at ~30 e- / px (8 frames) whose detector has four adjacent columns at 0.65 of the others and a weak
+    pixel pattern (0.5 %), and a gain file of 1 / sensitivity with 6 % estimation noise of its own: multiplying by it
+    adds more pixel pattern than it takes away, so orient_gain does not apply it (a Falcon 4 EER gain on its movies,
+    EMPIAR-13097: -1.9 % rms, z -98.5), while its defect map (the four columns, _gain_lines) is the detector's.
+    with_columns False: the movie's detector has no such columns (another detector's gain map)."""
+    sens = 1 + 0.005 * rng.standard_normal((n, n))
+    gsens = sens.copy()
+    gsens[:, list(cols)] *= 0.65
+    if with_columns:
+        sens = gsens
+    frames = rng.poisson(30.0 / 8 * sens, (8, n, n)).astype(np.uint8)
+    g = (1 / gsens) * (1 + 0.06 * rng.standard_normal((n, n)))
+    return frames, np.ascontiguousarray(pp.GAIN_ORIENT[INVERSE[stored]](g)).astype(np.float32)
+
+
+@pytest.mark.parametrize("stored, same", [("as is", ("as is", "flip y")), ("flip x", ("flip x", "rotate 180"))])
+def test_unmatched_gain_still_replaces_its_defect_columns(stored, same):
+    """A gain whose correction matches no orientation (not applied) still gives its defect map when the movies show
+    it: the name says so (GAIN_DEFECTS_ONLY, the orientation), the gain returned is ones with 0 at the defect columns
+    (frame_defects replaces those pixels; nothing is multiplied), every reader gets the same from the name
+    (oriented_gain, pipeline._gain_for), and the micrograph's column profile is flat there - without it the four
+    columns stay ~35 % low (issue: EMPIAR-13097, columns 2619 - 2622 in every micrograph)."""
+    from celeris import pipeline
+    rng = np.random.default_rng(81)
+    frames, gain = _defect_columns_case(rng, stored=stored)
+    sc = pp.orientation_scores(gain, frames)
+    assert sc["z"] < pp.ORIENT_Z, sc["z"]                      # the multiplicative gain is not applied ...
+    said = []
+    g, name = pp.orient_gain(gain, frames, log=said.append, return_name=True)
+    part = pp.partial_gain(name)
+    assert part and part[0] in same and part[1:] == (False, False), (name, said)   # (no line structure besides them)
+    assert pp.gain_unmatched(name) and pp.gain_unmatched(pp.GAIN_UNMATCHED) and not pp.gain_unmatched("as is")
+    assert any("not applied" in x for x in said) and any("defect map matches" in x for x in said), said
+    zero = g == 0
+    assert set(np.flatnonzero(zero[200:-200].all(0))) == {600, 601, 602, 603}, np.flatnonzero(zero.any(0))[:20]
+    assert zero.mean() < 0.01 and np.all(g[~zero] == 1.0)
+    np.testing.assert_array_equal(pp.oriented_gain(gain, name, frames.shape[-2:]), g)
+    with pytest.MonkeyPatch.context() as mp:                  # (a reader - Polish - reading the file by the name)
+        mp.setattr(pp, "read_gain", lambda path: gain)
+        pipeline._gain_cache.clear()
+        got, nm = pipeline._gain_for(("y", name, frames.shape[-2:]), "y", frames, name, print)
+    assert nm == name
+    np.testing.assert_array_equal(got, g)
+
+    def column_dev(gg):
+        s = np.asarray(pp.motion_correct(frames, gg, 1.0, 3.75, bin=1, patches=0).sum.cpu(), np.float64)
+        c = s[100:-100].mean(0)[100:-100]
+        return float(np.abs(c / np.median(c) - 1).max())
+    assert column_dev(None) > 0.25                            # the columns, uncorrected
+    assert column_dev(g) < 0.05, column_dev(g)                # replaced
+
+
+def test_unmatched_gain_defects_the_movies_do_not_show_are_not_used():
+    """The same gain on a detector without those columns: its defect map matches no orientation either - no gain."""
+    rng = np.random.default_rng(82)
+    frames, gain = _defect_columns_case(rng, with_columns=False)
+    said = []
+    g, name = pp.orient_gain(gain, frames, log=said.append, return_name=True)
+    assert g is None and name == pp.GAIN_UNMATCHED, (name, said)
+    assert any("does not clearly match" in x for x in said), said
+
+
+def test_defect_maps_too_small_or_too_large_or_flat_frames_are_not_used():
+    """A gain with a few scattered defect pixels (fewer than DEFECT_ORIENT_MIN_PIXELS judged: a squared deviation is
+    skewed, one pixel on a chance 3 sd fluctuation alone would read z 5.7), one whose defects cover more than
+    DEFECT_ORIENT_MAX_SHARE of the pixels, and frames without pixel-to-pixel variation: no defect map is used."""
+    rng = np.random.default_rng(83)
+    n = 512
+    frames = rng.poisson(30.0 / 8, (8, n, n)).astype(np.uint8)
+    few = (1 + 0.06 * rng.standard_normal((n, n))).astype(np.float32)
+    few[rng.integers(20, n - 20, 40), rng.integers(20, n - 20, 40)] = 0.0       # 40 dead pixels
+    dc = pp.defect_orientation(few, frames)
+    assert dc["name"] is None and "fewer than" in dc["reason"], dc
+    many = (1 + 0.06 * rng.standard_normal((n, n))).astype(np.float32)
+    many[:, 100:120] = 0.0                                                       # 20 of 512 columns: 3.9 %
+    dc = pp.defect_orientation(many, frames)
+    assert dc["name"] is None and "of the pixels" in dc["reason"], dc
+    flat = np.full((8, n, n), 4, np.uint8)
+    dc = pp.defect_orientation(many, flat)
+    assert dc["name"] is None and dc["reason"], dc
+    for gain in (few, many):
+        assert pp.orient_gain(gain, frames, log=lambda *a: None, return_name=True) == (None, pp.GAIN_UNMATCHED)
+
+
+def test_unmatched_gain_corrects_the_weak_columns_its_profile_shows():
+    """Beside two dead and two bright columns (the defect map), four columns at 0.96 and a 1 % column pattern over the
+    detector, which the gain's column profile describes while its 6 % pixel noise keeps the gain itself out: the
+    column profile passes line_scores ("unmatched, defects + columns"), the row profile (none in the detector) does
+    not, and the micrograph's column pattern is flat - with the defects alone the 0.96 columns stay 4 % low (EMPIAR-
+    13097's gain: columns 2617-2618 / 2623-2624, 2.3 - 3.8 % low beside its defect columns)."""
+    rng = np.random.default_rng(84)
+    n = 1024
+    col = 1 + 0.01 * rng.standard_normal(n)
+    col[[598, 599, 604, 605]] = 0.96
+    col[[600, 603]] = 1.4
+    col[[601, 602]] = 0.25
+    sens = col[None, :] * (1 + 0.005 * rng.standard_normal((n, n)))
+    frames = rng.poisson(30.0 / 8 * sens, (8, n, n)).astype(np.uint8)
+    gain = ((1 / sens) * (1 + 0.06 * rng.standard_normal((n, n)))).astype(np.float32)
+    assert pp.orientation_scores(gain, frames)["z"] < pp.ORIENT_Z
+    said = []
+    g, name = pp.orient_gain(gain, frames, log=said.append, return_name=True)
+    part = pp.partial_gain(name)
+    assert part and part[0] in ("as is", "flip y") and part[1:] == (True, False), (name, said)
+    np.testing.assert_array_equal(pp.oriented_gain(gain, name, frames.shape[-2:]), g)
+    assert set(np.flatnonzero((g == 0)[200:-200].all(0))) == {600, 601, 602, 603}
+
+    def cols(gg):                                    # the corrected frame sum before alignment (a flat specimen
+        m = pp.frame_defects(frames, gg, gpu.default())[0].cpu().numpy()     # aligns on noise: sub-pixel shifts would
+        s = frames.sum(0).astype(np.float64) * np.where(gg > 0, gg, 1.0)     # smear two-column dips)
+        s[m] = s[~m].mean()
+        c = s[100:-100].mean(0)
+        return c / np.median(c[100:-100]) - 1
+    alone = cols(pp.oriented_gain(gain, pp.GAIN_DEFECTS_ONLY + " " + part[0], frames.shape[-2:]))
+    both = cols(g)
+    assert np.abs(alone[[598, 599, 604, 605]]).min() > 0.03, alone[595:609]
+    assert np.abs(both[[598, 599, 604, 605]]).max() < 0.015, both[595:609]
+    floor = 1 / np.sqrt(frames.sum(0)[100:-100].sum(0).mean())     # a column mean's counting noise (0.64 %)
+    assert both[100:-100].std() < 1.25 * floor < alone[100:-100].std(), (floor, both[100:-100].std(),
+                                                                         alone[100:-100].std())
+
+
+def _lines_case(rng, col_movie, col_gain, n=1024):
+    """Frames through a detector whose column sensitivities are col_movie (n,) and a gain of 1 / col_gain with a 0.5 %
+    pixel pattern and 6 % estimation noise of its own (refused: it adds pixel pattern)."""
+    pix = 1 + 0.005 * rng.standard_normal((n, n))
+    frames = rng.poisson(30.0 / 8 * col_movie[None, :] * pix, (8, n, n)).astype(np.uint8)
+    gain = (1 / (col_gain[None, :] * pix)) * (1 + 0.06 * rng.standard_normal((n, n)))
+    return frames, gain.astype(np.float32)
+
+
+def _with_defects(col):
+    col = col.copy()
+    col[[600, 603]] = 1.4
+    col[[601, 602]] = 0.25
+    return col
+
+
+@pytest.mark.parametrize("axis", ["columns", "rows"])
+def test_four_weak_lines_beside_the_defects_alone_are_corrected(axis):
+    """Only four lines at 0.96 beside the defect lines, no pattern elsewhere: the matched filter finds the profile (a
+    mean drop over all lines would not: four lines in a thousand), columns and rows alike, and the corrected frame sum
+    is flat there."""
+    rng = np.random.default_rng(85)
+    col = np.ones(1024)
+    col[[598, 599, 604, 605]] = 0.96
+    col = _with_defects(col)
+    frames, gain = _lines_case(rng, col, col)
+    if axis == "rows":
+        frames, gain = np.ascontiguousarray(frames.transpose(0, 2, 1)), np.ascontiguousarray(gain.T)
+    said = []
+    g, name = pp.orient_gain(gain, frames, log=said.append, return_name=True)
+    part = pp.partial_gain(name)
+    assert part and part[1:] == ((True, False) if axis == "columns" else (False, True)), (name, said)
+    m = pp.frame_defects(frames, g, gpu.default())[0].cpu().numpy()
+    s = frames.sum(0).astype(np.float64) * np.where(g > 0, g, 1.0)
+    s[m] = s[~m].mean()
+    c = (s[100:-100].mean(0) if axis == "columns" else s[:, 100:-100].mean(1))
+    c = c / np.median(c) - 1
+    assert np.abs(c[[598, 599, 604, 605]]).max() < 0.025, c[595:609]    # (4 % uncorrected; a line's noise 0.64 %)
+
+
+def test_an_unrelated_line_profile_beside_a_matching_defect_map_is_not_applied():
+    """The gain's defect columns are the detector's, its 1 % column pattern is not (another flat field's): the defect
+    map is used, the column profile is not (the matched filter scores about 0), nor the row profile."""
+    rng = np.random.default_rng(86)
+    frames, gain = _lines_case(rng, _with_defects(1 + 0.01 * rng.standard_normal(1024)),
+                               _with_defects(1 + 0.01 * rng.standard_normal(1024)))
+    said = []
+    g, name = pp.orient_gain(gain, frames, log=said.append, return_name=True)
+    part = pp.partial_gain(name)
+    assert part and part[0] in ("as is", "flip y") and part[1:] == (False, False), (name, said)
+    ls = pp.line_scores(pp.oriented_gain(gain, part[0], frames.shape[-2:]), frames)
+    assert abs(ls["z_columns"]) < pp.ORIENT_Z and abs(ls["z_rows"]) < pp.ORIENT_Z, ls
+
+
+def test_a_profile_that_overcorrects_is_vetoed_by_the_drop():
+    """The gain's four weak columns at 0.85 where the detector's are at 0.96 (another session's gain, below the
+    defect-line factor): the matched filter finds them (z >= ORIENT_Z) but the frames would be worse with them (+13 %
+    where they were -4 %): the line pattern of the frame parts does not drop, and the profile is not applied."""
+    rng = np.random.default_rng(87)
+    movie, gain_col = np.ones(1024), np.ones(1024)
+    movie[[598, 599, 604, 605]], gain_col[[598, 599, 604, 605]] = 0.96, 0.85
+    frames, gain = _lines_case(rng, _with_defects(movie), _with_defects(gain_col))
+    g, name = pp.orient_gain(gain, frames, log=lambda *a: None, return_name=True)
+    part = pp.partial_gain(name)
+    assert part and part[1:] == (False, False), name
+    ls = pp.line_scores(pp.oriented_gain(gain, part[0], frames.shape[-2:]), frames)
+    assert ls["z_columns"] >= pp.ORIENT_Z and ls["drop_columns"] <= 0 and ls["columns"] <= 0, ls
+
+
+@pytest.mark.parametrize("fails, message", [(("line_scores",), "CUDA out of memory. Tried to allocate 2.00 GiB"),
+                                            (("defect_orientation", "line_scores"), "CUDA out of memory"),
+                                            (("line_scores",), "")])
+def test_defect_checks_out_of_gpu_memory_are_made_on_the_cpu(monkeypatch, fails, message):
+    """The defect map check and the line profile check of a refused gain each run out of GPU memory (here a stand-in
+    device that raises it): each is made again on the CPU and the result is the CPU's - a line profile check on the
+    GPU after the defect map had fallen back to the CPU raised the error out of the job before. An error without a
+    message is said too (its log line must not raise in place of the retry)."""
+    from celeris import gpu as g_
+    frames, gain = _defect_columns_case(np.random.default_rng(81))     # (as test_unmatched_gain_still_replaces_...)
+    want = pp._defects_alone(gain, frames, "cpu", lambda *a: None)
+    assert pp.partial_gain(want[1]), want[1]
+    is_gpu = g_.is_gpu
+    monkeypatch.setattr(g_, "is_gpu", lambda d: d == "stand-in gpu" or is_gpu(d))
+    calls = []
+
+    def short_of_memory(name):
+        real = getattr(pp, name)
+
+        def f(*a, **k):
+            dev = a[2] if len(a) > 2 else k.get("dev")
+            calls.append((name, dev))
+            if dev == "stand-in gpu" and name in fails:
+                raise g_.OutOfMemoryError(message)
+            return real(*a[:2], "cpu", *a[3:], **{k_: v for k_, v in k.items() if k_ != "dev"})
+        return f
+    for name in ("defect_orientation", "line_scores"):
+        monkeypatch.setattr(pp, name, short_of_memory(name))
+    said = []
+    g, name, _ = pp._defects_alone(gain, frames, "stand-in gpu", said.append)
+    assert name == want[1]
+    np.testing.assert_array_equal(g, want[0])
+    assert [c for c in calls if c[1] == "cpu"] == [(n, "cpu") for n in ("defect_orientation", "line_scores") if n in fails]
+    assert sum("ran out of GPU memory" in x and "judged on the CPU" in x for x in said) == len(fails), said
+
+
+def test_one_warning_says_what_was_applied_after_the_decision():
+    """A refused gain is warned about once, after the defect map check, and the warning says what is done: with a
+    matching defect map, that the pixel correction is left out and those pixels are replaced (never "the gain is not
+    applied", which it was in part); with none, that the gain is not applied. The docstring of orient_gain names both
+    outcomes."""
+    for seed, with_columns in ((81, True), (82, False)):
+        frames, gain = _defect_columns_case(np.random.default_rng(seed), with_columns=with_columns)
+        said = []
+        g, name = pp.orient_gain(gain, frames, log=said.append, return_name=True)
+        warned = [x for x in said if "warning" in x]
+        assert len(warned) == 1, said
+        if with_columns:
+            assert pp.partial_gain(name) and g is not None, name
+            assert "pixel correction is not applied" in warned[0] and "defect map matches" in warned[0], warned
+            assert "pixels are replaced in every frame" in warned[0] and "gain is not applied" not in warned[0], warned
+        else:
+            assert g is None and name == pp.GAIN_UNMATCHED, name
+            assert "the gain is not applied" in warned[0] and "does not clearly match them either" in warned[0], warned
+    doc = " ".join(pp.orient_gain.__doc__.split())
+    assert "GAIN_DEFECTS_ONLY" in doc and "(None, GAIN_UNMATCHED)" in doc
+
+
+@pytest.mark.parametrize("shape, dead", [((512, 640), False), ((511, 641), True)])
+def test_line_profiles_of_a_gain_repeated_2x2_are_shrunk_by_its_own_noise(shape, dead):
+    """A physical-pixel gain for super-resolution / upsampled frames is repeated 2 x 2 (_gain_to_shape): its even and
+    odd pixels are equal in pairs, so the even / odd halves gave no noise and no factor was shrunk (a pure-noise gain:
+    ~94 % of the factors changed, ~30 % without the repeat). Its halves are now the gain file's own even and odd
+    pixels: about as many factors change as on the gain itself, the same noise, and a real line keeps its factor -
+    also with an odd number of the file's lines (one half a pair more) and dead pixels (gain_defects' mask)."""
+    rng = np.random.default_rng(89)
+    g = (1 + 0.05 * rng.standard_normal(shape)).astype(np.float32)             # pixel noise only: no line in it
+    g[:, 300] *= 0.9                                                           # ... but one column at x0.9
+    if dead:
+        g[rng.integers(0, shape[0], 300), rng.integers(0, shape[1], 300)] = 0.0
+    rep = pp._gain_to_shape(g, (2 * shape[0], 2 * shape[1]))                  # (what oriented_gain hands out)
+    fc, fr = pp.line_profiles(g)
+    fc2, fr2 = pp.line_profiles(rep)
+    for f, f2 in ((np.delete(fc, 300), np.delete(fc2, [600, 601])), (fr, fr2)):
+        share, share2 = float(np.mean(f != 1)), float(np.mean(f2 != 1))
+        assert share < 0.45 and share2 < 0.45 and abs(share2 - share) < 0.12, (share, share2)
+        assert np.abs(f2 - 1).max() < 3 * np.abs(f - 1).max() + 1e-6
+    assert abs(fc[300] - 0.9) < 0.01 and np.abs(fc2[600:602] - 0.9).max() < 0.01, (fc[300], fc2[600:602])
+    assert pp._repeated_2x2(rep) and not pp._repeated_2x2(g)
+    assert np.array_equal(rep, np.repeat(np.repeat(g, 2, 0), 2, 1))

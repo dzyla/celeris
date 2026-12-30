@@ -1,0 +1,2977 @@
+{
+  "script": "scripts/symhint_eval.py",
+  "arguments": {
+    "maps": [
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>"
+    ],
+    "res": 8.0,
+    "turns": 3,
+    "shift_px": 4.0,
+    "seed": 0,
+    "record": "<private>"
+  },
+  "device": "cuda",
+  "rows": [
+    {
+      "case": "EMD-2984",
+      "group": "D2",
+      "trial": 0,
+      "suggestion": "D2",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.999,
+      "largest_margin": 0.999,
+      "helical": false,
+      "screw_median": 0.354,
+      "unshifted_median": 0.346,
+      "top": [
+        [
+          "D2",
+          0.999,
+          true
+        ],
+        [
+          "C2",
+          0.999,
+          true
+        ],
+        [
+          "C4",
+          0.204,
+          false
+        ],
+        [
+          "D4",
+          0.202,
+          false
+        ],
+        [
+          "C3",
+          0.012,
+          false
+        ],
+        [
+          "C6",
+          -0.008,
+          false
+        ]
+      ],
+      "seconds": 2.54
+    },
+    {
+      "case": "EMD-2984",
+      "group": "D2",
+      "trial": 1,
+      "suggestion": "D2",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.906,
+      "largest_margin": 0.923,
+      "helical": false,
+      "screw_median": 0.343,
+      "unshifted_median": 0.334,
+      "top": [
+        [
+          "D2",
+          0.906,
+          true
+        ],
+        [
+          "C2",
+          0.923,
+          true
+        ],
+        [
+          "C4",
+          0.335,
+          false
+        ],
+        [
+          "D4",
+          0.211,
+          false
+        ],
+        [
+          "C3",
+          0.013,
+          false
+        ],
+        [
+          "C6",
+          -0.002,
+          false
+        ]
+      ],
+      "seconds": 1.91
+    },
+    {
+      "case": "EMD-2984",
+      "group": "D2",
+      "trial": 2,
+      "suggestion": "D2",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.912,
+      "largest_margin": 0.922,
+      "helical": false,
+      "screw_median": 0.302,
+      "unshifted_median": 0.295,
+      "top": [
+        [
+          "D2",
+          0.912,
+          true
+        ],
+        [
+          "C2",
+          0.922,
+          true
+        ],
+        [
+          "C4",
+          0.328,
+          false
+        ],
+        [
+          "D4",
+          0.211,
+          false
+        ],
+        [
+          "C6",
+          0.027,
+          false
+        ],
+        [
+          "C3",
+          0.014,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-2984",
+      "group": "D2",
+      "trial": 3,
+      "suggestion": "D2",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.91,
+      "largest_margin": 0.918,
+      "helical": false,
+      "screw_median": 0.304,
+      "unshifted_median": 0.296,
+      "top": [
+        [
+          "D2",
+          0.91,
+          true
+        ],
+        [
+          "C2",
+          0.918,
+          true
+        ],
+        [
+          "C4",
+          0.339,
+          false
+        ],
+        [
+          "D4",
+          0.21,
+          false
+        ],
+        [
+          "C6",
+          0.02,
+          false
+        ],
+        [
+          "C3",
+          0.016,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-5623",
+      "group": "D7",
+      "trial": 0,
+      "suggestion": "D7",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.927,
+      "largest_margin": 0.968,
+      "helical": false,
+      "screw_median": 0.837,
+      "unshifted_median": 0.837,
+      "top": [
+        [
+          "D7",
+          0.927,
+          true
+        ],
+        [
+          "C7",
+          0.927,
+          true
+        ],
+        [
+          "C2",
+          0.968,
+          true
+        ],
+        [
+          "C6",
+          0.231,
+          false
+        ],
+        [
+          "C8",
+          0.172,
+          false
+        ],
+        [
+          "C5",
+          0.162,
+          false
+        ]
+      ],
+      "seconds": 1.96
+    },
+    {
+      "case": "EMD-5623",
+      "group": "D7",
+      "trial": 1,
+      "suggestion": "D7",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.894,
+      "largest_margin": 0.961,
+      "helical": false,
+      "screw_median": 0.831,
+      "unshifted_median": 0.831,
+      "top": [
+        [
+          "D7",
+          0.894,
+          true
+        ],
+        [
+          "C7",
+          0.894,
+          true
+        ],
+        [
+          "C2",
+          0.961,
+          true
+        ],
+        [
+          "C6",
+          0.23,
+          false
+        ],
+        [
+          "C8",
+          0.211,
+          false
+        ],
+        [
+          "C5",
+          0.188,
+          false
+        ]
+      ],
+      "seconds": 1.92
+    },
+    {
+      "case": "EMD-5623",
+      "group": "D7",
+      "trial": 2,
+      "suggestion": "D7",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.891,
+      "largest_margin": 0.955,
+      "helical": false,
+      "screw_median": 0.832,
+      "unshifted_median": 0.832,
+      "top": [
+        [
+          "D7",
+          0.891,
+          true
+        ],
+        [
+          "C7",
+          0.891,
+          true
+        ],
+        [
+          "C2",
+          0.955,
+          true
+        ],
+        [
+          "C6",
+          0.235,
+          false
+        ],
+        [
+          "C8",
+          0.21,
+          false
+        ],
+        [
+          "C5",
+          0.191,
+          false
+        ]
+      ],
+      "seconds": 1.94
+    },
+    {
+      "case": "EMD-5623",
+      "group": "D7",
+      "trial": 3,
+      "suggestion": "D7",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.891,
+      "largest_margin": 0.953,
+      "helical": false,
+      "screw_median": 0.831,
+      "unshifted_median": 0.831,
+      "top": [
+        [
+          "D7",
+          0.891,
+          true
+        ],
+        [
+          "C7",
+          0.891,
+          true
+        ],
+        [
+          "C2",
+          0.953,
+          true
+        ],
+        [
+          "C6",
+          0.233,
+          false
+        ],
+        [
+          "C8",
+          0.21,
+          false
+        ],
+        [
+          "C5",
+          0.187,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-8511",
+      "group": "C4",
+      "trial": 0,
+      "suggestion": "C4",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.999,
+      "largest_margin": 0.999,
+      "helical": false,
+      "screw_median": 0.586,
+      "unshifted_median": 0.585,
+      "top": [
+        [
+          "C4",
+          0.999,
+          true
+        ],
+        [
+          "C2",
+          0.998,
+          true
+        ],
+        [
+          "C5",
+          0.109,
+          false
+        ],
+        [
+          "C3",
+          0.074,
+          false
+        ],
+        [
+          "T",
+          0.074,
+          false
+        ],
+        [
+          "C6",
+          0.052,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-8511",
+      "group": "C4",
+      "trial": 1,
+      "suggestion": "C4",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.89,
+      "largest_margin": 0.89,
+      "helical": false,
+      "screw_median": 0.579,
+      "unshifted_median": 0.576,
+      "top": [
+        [
+          "C4",
+          0.89,
+          true
+        ],
+        [
+          "C2",
+          0.826,
+          true
+        ],
+        [
+          "C8",
+          0.107,
+          false
+        ],
+        [
+          "C5",
+          0.093,
+          false
+        ],
+        [
+          "C6",
+          0.091,
+          false
+        ],
+        [
+          "C3",
+          0.078,
+          false
+        ]
+      ],
+      "seconds": 1.95
+    },
+    {
+      "case": "EMD-8511",
+      "group": "C4",
+      "trial": 2,
+      "suggestion": "C4",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.891,
+      "largest_margin": 0.891,
+      "helical": false,
+      "screw_median": 0.588,
+      "unshifted_median": 0.585,
+      "top": [
+        [
+          "C4",
+          0.891,
+          true
+        ],
+        [
+          "C2",
+          0.817,
+          true
+        ],
+        [
+          "C8",
+          0.105,
+          false
+        ],
+        [
+          "C6",
+          0.099,
+          false
+        ],
+        [
+          "C5",
+          0.091,
+          false
+        ],
+        [
+          "C3",
+          0.08,
+          false
+        ]
+      ],
+      "seconds": 1.98
+    },
+    {
+      "case": "EMD-8511",
+      "group": "C4",
+      "trial": 3,
+      "suggestion": "C4",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.887,
+      "largest_margin": 0.887,
+      "helical": false,
+      "screw_median": 0.587,
+      "unshifted_median": 0.586,
+      "top": [
+        [
+          "C4",
+          0.887,
+          true
+        ],
+        [
+          "C2",
+          0.808,
+          true
+        ],
+        [
+          "C8",
+          0.131,
+          false
+        ],
+        [
+          "C6",
+          0.097,
+          false
+        ],
+        [
+          "C5",
+          0.095,
+          false
+        ],
+        [
+          "C3",
+          0.078,
+          false
+        ]
+      ],
+      "seconds": 2.0
+    },
+    {
+      "case": "EMD-5778",
+      "group": "C4",
+      "trial": 0,
+      "suggestion": "C4",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.999,
+      "largest_margin": 0.999,
+      "helical": false,
+      "screw_median": 0.493,
+      "unshifted_median": 0.493,
+      "top": [
+        [
+          "C4",
+          0.999,
+          true
+        ],
+        [
+          "C2",
+          0.997,
+          true
+        ],
+        [
+          "D4",
+          0.194,
+          false
+        ],
+        [
+          "D2",
+          0.194,
+          false
+        ],
+        [
+          "C3",
+          0.112,
+          false
+        ],
+        [
+          "C5",
+          0.07,
+          false
+        ]
+      ],
+      "seconds": 1.97
+    },
+    {
+      "case": "EMD-5778",
+      "group": "C4",
+      "trial": 1,
+      "suggestion": "C4",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.919,
+      "largest_margin": 0.919,
+      "helical": false,
+      "screw_median": 0.482,
+      "unshifted_median": 0.482,
+      "top": [
+        [
+          "C4",
+          0.919,
+          true
+        ],
+        [
+          "C2",
+          0.878,
+          true
+        ],
+        [
+          "D2",
+          0.232,
+          false
+        ],
+        [
+          "D4",
+          0.215,
+          false
+        ],
+        [
+          "C8",
+          0.118,
+          false
+        ],
+        [
+          "C3",
+          0.106,
+          false
+        ]
+      ],
+      "seconds": 2.0
+    },
+    {
+      "case": "EMD-5778",
+      "group": "C4",
+      "trial": 2,
+      "suggestion": "C4",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.929,
+      "largest_margin": 0.929,
+      "helical": false,
+      "screw_median": 0.486,
+      "unshifted_median": 0.48,
+      "top": [
+        [
+          "C4",
+          0.929,
+          true
+        ],
+        [
+          "C2",
+          0.883,
+          true
+        ],
+        [
+          "D4",
+          0.215,
+          false
+        ],
+        [
+          "D2",
+          0.215,
+          false
+        ],
+        [
+          "C3",
+          0.109,
+          false
+        ],
+        [
+          "C6",
+          0.101,
+          false
+        ]
+      ],
+      "seconds": 1.95
+    },
+    {
+      "case": "EMD-5778",
+      "group": "C4",
+      "trial": 3,
+      "suggestion": "C4",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.924,
+      "largest_margin": 0.924,
+      "helical": false,
+      "screw_median": 0.49,
+      "unshifted_median": 0.483,
+      "top": [
+        [
+          "C4",
+          0.924,
+          true
+        ],
+        [
+          "C2",
+          0.88,
+          true
+        ],
+        [
+          "D2",
+          0.237,
+          false
+        ],
+        [
+          "D4",
+          0.207,
+          false
+        ],
+        [
+          "C8",
+          0.132,
+          false
+        ],
+        [
+          "C3",
+          0.107,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-6344",
+      "group": "C5",
+      "trial": 0,
+      "suggestion": "C5",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.94,
+      "largest_margin": 0.94,
+      "helical": false,
+      "screw_median": 0.905,
+      "unshifted_median": 0.905,
+      "top": [
+        [
+          "C5",
+          0.94,
+          true
+        ],
+        [
+          "C10",
+          0.178,
+          false
+        ],
+        [
+          "C6",
+          0.15,
+          false
+        ],
+        [
+          "C7",
+          0.107,
+          false
+        ],
+        [
+          "C8",
+          0.065,
+          false
+        ],
+        [
+          "C9",
+          0.057,
+          false
+        ]
+      ],
+      "seconds": 1.91
+    },
+    {
+      "case": "EMD-6344",
+      "group": "C5",
+      "trial": 1,
+      "suggestion": "C5",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.92,
+      "largest_margin": 0.92,
+      "helical": false,
+      "screw_median": 0.9,
+      "unshifted_median": 0.9,
+      "top": [
+        [
+          "C5",
+          0.92,
+          true
+        ],
+        [
+          "C10",
+          0.285,
+          false
+        ],
+        [
+          "C7",
+          0.159,
+          false
+        ],
+        [
+          "C6",
+          0.156,
+          false
+        ],
+        [
+          "C8",
+          0.125,
+          false
+        ],
+        [
+          "C9",
+          0.08,
+          false
+        ]
+      ],
+      "seconds": 1.91
+    },
+    {
+      "case": "EMD-6344",
+      "group": "C5",
+      "trial": 2,
+      "suggestion": "C5",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.922,
+      "largest_margin": 0.922,
+      "helical": false,
+      "screw_median": 0.902,
+      "unshifted_median": 0.902,
+      "top": [
+        [
+          "C5",
+          0.922,
+          true
+        ],
+        [
+          "C10",
+          0.282,
+          false
+        ],
+        [
+          "C6",
+          0.148,
+          false
+        ],
+        [
+          "C7",
+          0.145,
+          false
+        ],
+        [
+          "C8",
+          0.112,
+          false
+        ],
+        [
+          "C9",
+          0.067,
+          false
+        ]
+      ],
+      "seconds": 1.91
+    },
+    {
+      "case": "EMD-6344",
+      "group": "C5",
+      "trial": 3,
+      "suggestion": "C5",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.922,
+      "largest_margin": 0.922,
+      "helical": false,
+      "screw_median": 0.902,
+      "unshifted_median": 0.902,
+      "top": [
+        [
+          "C5",
+          0.922,
+          true
+        ],
+        [
+          "C10",
+          0.284,
+          false
+        ],
+        [
+          "C6",
+          0.151,
+          false
+        ],
+        [
+          "C7",
+          0.142,
+          false
+        ],
+        [
+          "C8",
+          0.121,
+          false
+        ],
+        [
+          "C9",
+          0.07,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-9570",
+      "group": "C8",
+      "trial": 0,
+      "suggestion": "C8",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.969,
+      "largest_margin": 1.0,
+      "helical": false,
+      "screw_median": 0.25,
+      "unshifted_median": 0.25,
+      "top": [
+        [
+          "C8",
+          0.969,
+          true
+        ],
+        [
+          "C4",
+          1.0,
+          true
+        ],
+        [
+          "C2",
+          1.0,
+          true
+        ],
+        [
+          "C9",
+          0.133,
+          false
+        ],
+        [
+          "C16",
+          0.081,
+          false
+        ],
+        [
+          "C7",
+          0.067,
+          false
+        ]
+      ],
+      "seconds": 1.95
+    },
+    {
+      "case": "EMD-9570",
+      "group": "C8",
+      "trial": 1,
+      "suggestion": "C8",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.928,
+      "largest_margin": 0.929,
+      "helical": false,
+      "screw_median": 0.274,
+      "unshifted_median": 0.274,
+      "top": [
+        [
+          "C8",
+          0.928,
+          true
+        ],
+        [
+          "C4",
+          0.914,
+          true
+        ],
+        [
+          "C2",
+          0.929,
+          true
+        ],
+        [
+          "C16",
+          0.406,
+          false
+        ],
+        [
+          "C15",
+          0.137,
+          false
+        ],
+        [
+          "C14",
+          0.134,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-9570",
+      "group": "C8",
+      "trial": 2,
+      "suggestion": "C8",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.93,
+      "largest_margin": 0.93,
+      "helical": false,
+      "screw_median": 0.273,
+      "unshifted_median": 0.273,
+      "top": [
+        [
+          "C8",
+          0.93,
+          true
+        ],
+        [
+          "C4",
+          0.914,
+          true
+        ],
+        [
+          "C2",
+          0.928,
+          true
+        ],
+        [
+          "C16",
+          0.398,
+          false
+        ],
+        [
+          "C15",
+          0.136,
+          false
+        ],
+        [
+          "C9",
+          0.134,
+          false
+        ]
+      ],
+      "seconds": 1.97
+    },
+    {
+      "case": "EMD-9570",
+      "group": "C8",
+      "trial": 3,
+      "suggestion": "C8",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.928,
+      "largest_margin": 0.928,
+      "helical": false,
+      "screw_median": 0.274,
+      "unshifted_median": 0.274,
+      "top": [
+        [
+          "C8",
+          0.928,
+          true
+        ],
+        [
+          "C4",
+          0.912,
+          true
+        ],
+        [
+          "C2",
+          0.928,
+          true
+        ],
+        [
+          "C16",
+          0.386,
+          false
+        ],
+        [
+          "C15",
+          0.139,
+          false
+        ],
+        [
+          "C9",
+          0.134,
+          false
+        ]
+      ],
+      "seconds": 1.96
+    },
+    {
+      "case": "EMD-9571",
+      "group": "D8",
+      "trial": 0,
+      "suggestion": "D8",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.954,
+      "largest_margin": 1.0,
+      "helical": false,
+      "screw_median": 0.353,
+      "unshifted_median": 0.353,
+      "top": [
+        [
+          "D8",
+          0.954,
+          true
+        ],
+        [
+          "D4",
+          1.0,
+          true
+        ],
+        [
+          "C8",
+          0.968,
+          true
+        ],
+        [
+          "D2",
+          1.0,
+          true
+        ],
+        [
+          "C4",
+          1.0,
+          true
+        ],
+        [
+          "C2",
+          1.0,
+          true
+        ]
+      ],
+      "seconds": 1.94
+    },
+    {
+      "case": "EMD-9571",
+      "group": "D8",
+      "trial": 1,
+      "suggestion": "D8",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.932,
+      "largest_margin": 0.945,
+      "helical": false,
+      "screw_median": 0.361,
+      "unshifted_median": 0.361,
+      "top": [
+        [
+          "D8",
+          0.932,
+          true
+        ],
+        [
+          "C8",
+          0.932,
+          true
+        ],
+        [
+          "D4",
+          0.911,
+          true
+        ],
+        [
+          "D2",
+          0.935,
+          true
+        ],
+        [
+          "C4",
+          0.911,
+          true
+        ],
+        [
+          "C2",
+          0.945,
+          true
+        ]
+      ],
+      "seconds": 1.95
+    },
+    {
+      "case": "EMD-9571",
+      "group": "D8",
+      "trial": 2,
+      "suggestion": "D8",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.933,
+      "largest_margin": 0.944,
+      "helical": false,
+      "screw_median": 0.361,
+      "unshifted_median": 0.361,
+      "top": [
+        [
+          "D8",
+          0.933,
+          true
+        ],
+        [
+          "C8",
+          0.933,
+          true
+        ],
+        [
+          "D4",
+          0.911,
+          true
+        ],
+        [
+          "D2",
+          0.938,
+          true
+        ],
+        [
+          "C4",
+          0.911,
+          true
+        ],
+        [
+          "C2",
+          0.944,
+          true
+        ]
+      ],
+      "seconds": 1.99
+    },
+    {
+      "case": "EMD-9571",
+      "group": "D8",
+      "trial": 3,
+      "suggestion": "D8",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.926,
+      "largest_margin": 0.94,
+      "helical": false,
+      "screw_median": 0.36,
+      "unshifted_median": 0.36,
+      "top": [
+        [
+          "D8",
+          0.926,
+          true
+        ],
+        [
+          "C8",
+          0.926,
+          true
+        ],
+        [
+          "D4",
+          0.902,
+          true
+        ],
+        [
+          "D2",
+          0.922,
+          true
+        ],
+        [
+          "C4",
+          0.902,
+          true
+        ],
+        [
+          "C2",
+          0.94,
+          true
+        ]
+      ],
+      "seconds": 1.96
+    },
+    {
+      "case": "EMD-8099",
+      "group": "I",
+      "trial": 0,
+      "suggestion": "I",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.913,
+      "largest_margin": 0.999,
+      "helical": false,
+      "screw_median": 0.397,
+      "unshifted_median": 0.397,
+      "top": [
+        [
+          "I",
+          0.913,
+          true
+        ],
+        [
+          "T",
+          0.999,
+          true
+        ],
+        [
+          "D5",
+          0.913,
+          true
+        ],
+        [
+          "D3",
+          0.913,
+          true
+        ],
+        [
+          "C5",
+          0.914,
+          true
+        ],
+        [
+          "D2",
+          0.912,
+          true
+        ]
+      ],
+      "seconds": 1.97
+    },
+    {
+      "case": "EMD-8099",
+      "group": "I",
+      "trial": 1,
+      "suggestion": "I",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.904,
+      "largest_margin": 0.915,
+      "helical": false,
+      "screw_median": 0.395,
+      "unshifted_median": 0.395,
+      "top": [
+        [
+          "I",
+          0.904,
+          true
+        ],
+        [
+          "T",
+          0.906,
+          true
+        ],
+        [
+          "D5",
+          0.904,
+          true
+        ],
+        [
+          "D3",
+          0.906,
+          true
+        ],
+        [
+          "C5",
+          0.914,
+          true
+        ],
+        [
+          "D2",
+          0.906,
+          true
+        ]
+      ],
+      "seconds": 1.98
+    },
+    {
+      "case": "EMD-8099",
+      "group": "I",
+      "trial": 2,
+      "suggestion": "I",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.916,
+      "largest_margin": 0.924,
+      "helical": false,
+      "screw_median": 0.389,
+      "unshifted_median": 0.389,
+      "top": [
+        [
+          "I",
+          0.916,
+          true
+        ],
+        [
+          "T",
+          0.917,
+          true
+        ],
+        [
+          "D5",
+          0.916,
+          true
+        ],
+        [
+          "D3",
+          0.92,
+          true
+        ],
+        [
+          "C5",
+          0.919,
+          true
+        ],
+        [
+          "D2",
+          0.921,
+          true
+        ]
+      ],
+      "seconds": 1.98
+    },
+    {
+      "case": "EMD-8099",
+      "group": "I",
+      "trial": 3,
+      "suggestion": "I",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.914,
+      "largest_margin": 0.943,
+      "helical": false,
+      "screw_median": 0.401,
+      "unshifted_median": 0.401,
+      "top": [
+        [
+          "I",
+          0.914,
+          true
+        ],
+        [
+          "T",
+          0.917,
+          true
+        ],
+        [
+          "D5",
+          0.918,
+          true
+        ],
+        [
+          "D3",
+          0.916,
+          true
+        ],
+        [
+          "C5",
+          0.922,
+          true
+        ],
+        [
+          "D2",
+          0.917,
+          true
+        ]
+      ],
+      "seconds": 2.02
+    },
+    {
+      "case": "EMD-43286",
+      "group": "O",
+      "trial": 0,
+      "suggestion": "O",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.782,
+      "largest_margin": 0.836,
+      "helical": false,
+      "screw_median": 0.692,
+      "unshifted_median": 0.692,
+      "top": [
+        [
+          "O",
+          0.782,
+          true
+        ],
+        [
+          "T",
+          0.782,
+          true
+        ],
+        [
+          "D4",
+          0.799,
+          true
+        ],
+        [
+          "D3",
+          0.809,
+          true
+        ],
+        [
+          "C4",
+          0.82,
+          true
+        ],
+        [
+          "D2",
+          0.799,
+          true
+        ]
+      ],
+      "seconds": 2.0
+    },
+    {
+      "case": "EMD-43286",
+      "group": "O",
+      "trial": 1,
+      "suggestion": "O",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.799,
+      "largest_margin": 0.843,
+      "helical": false,
+      "screw_median": 0.719,
+      "unshifted_median": 0.719,
+      "top": [
+        [
+          "O",
+          0.799,
+          true
+        ],
+        [
+          "T",
+          0.799,
+          true
+        ],
+        [
+          "D4",
+          0.816,
+          true
+        ],
+        [
+          "D3",
+          0.815,
+          true
+        ],
+        [
+          "C4",
+          0.832,
+          true
+        ],
+        [
+          "D2",
+          0.816,
+          true
+        ]
+      ],
+      "seconds": 2.0
+    },
+    {
+      "case": "EMD-43286",
+      "group": "O",
+      "trial": 2,
+      "suggestion": "O",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.8,
+      "largest_margin": 0.832,
+      "helical": false,
+      "screw_median": 0.716,
+      "unshifted_median": 0.716,
+      "top": [
+        [
+          "O",
+          0.8,
+          true
+        ],
+        [
+          "T",
+          0.8,
+          true
+        ],
+        [
+          "D4",
+          0.816,
+          true
+        ],
+        [
+          "D3",
+          0.812,
+          true
+        ],
+        [
+          "C4",
+          0.832,
+          true
+        ],
+        [
+          "D2",
+          0.821,
+          true
+        ]
+      ],
+      "seconds": 1.99
+    },
+    {
+      "case": "EMD-43286",
+      "group": "O",
+      "trial": 3,
+      "suggestion": "O",
+      "correct": true,
+      "rank": 1,
+      "margin": 0.795,
+      "largest_margin": 0.868,
+      "helical": false,
+      "screw_median": 0.717,
+      "unshifted_median": 0.717,
+      "top": [
+        [
+          "O",
+          0.795,
+          true
+        ],
+        [
+          "T",
+          0.795,
+          true
+        ],
+        [
+          "D4",
+          0.813,
+          true
+        ],
+        [
+          "D3",
+          0.811,
+          true
+        ],
+        [
+          "C4",
+          0.831,
+          true
+        ],
+        [
+          "D2",
+          0.818,
+          true
+        ]
+      ],
+      "seconds": 1.98
+    },
+    {
+      "case": "EMD-2842",
+      "group": "helical",
+      "trial": 0,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.256,
+      "helical": true,
+      "screw_median": 0.705,
+      "unshifted_median": 0.183,
+      "top": [
+        [
+          "C2",
+          0.256,
+          false
+        ],
+        [
+          "C16",
+          0.222,
+          false
+        ],
+        [
+          "C4",
+          0.198,
+          false
+        ],
+        [
+          "D2",
+          0.131,
+          false
+        ],
+        [
+          "C18",
+          0.128,
+          false
+        ],
+        [
+          "C17",
+          0.12,
+          false
+        ]
+      ],
+      "seconds": 1.96
+    },
+    {
+      "case": "EMD-2842",
+      "group": "helical",
+      "trial": 1,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.248,
+      "helical": true,
+      "screw_median": 0.57,
+      "unshifted_median": 0.159,
+      "top": [
+        [
+          "C2",
+          0.248,
+          false
+        ],
+        [
+          "C4",
+          0.207,
+          false
+        ],
+        [
+          "C16",
+          0.206,
+          false
+        ],
+        [
+          "D4",
+          0.124,
+          false
+        ],
+        [
+          "C18",
+          0.122,
+          false
+        ],
+        [
+          "C3",
+          0.118,
+          false
+        ]
+      ],
+      "seconds": 1.92
+    },
+    {
+      "case": "EMD-2842",
+      "group": "helical",
+      "trial": 2,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.263,
+      "helical": true,
+      "screw_median": 0.595,
+      "unshifted_median": 0.161,
+      "top": [
+        [
+          "C2",
+          0.263,
+          false
+        ],
+        [
+          "C16",
+          0.212,
+          false
+        ],
+        [
+          "C4",
+          0.209,
+          false
+        ],
+        [
+          "C18",
+          0.122,
+          false
+        ],
+        [
+          "C17",
+          0.117,
+          false
+        ],
+        [
+          "C3",
+          0.116,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-2842",
+      "group": "helical",
+      "trial": 3,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.276,
+      "helical": true,
+      "screw_median": 0.705,
+      "unshifted_median": 0.169,
+      "top": [
+        [
+          "C2",
+          0.276,
+          false
+        ],
+        [
+          "C16",
+          0.244,
+          false
+        ],
+        [
+          "C4",
+          0.196,
+          false
+        ],
+        [
+          "D2",
+          0.133,
+          false
+        ],
+        [
+          "C18",
+          0.125,
+          false
+        ],
+        [
+          "C17",
+          0.124,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-2660",
+      "group": "C1",
+      "trial": 0,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.164,
+      "helical": false,
+      "screw_median": 0.493,
+      "unshifted_median": 0.491,
+      "top": [
+        [
+          "C2",
+          0.164,
+          false
+        ],
+        [
+          "D2",
+          0.127,
+          false
+        ],
+        [
+          "C3",
+          0.046,
+          false
+        ],
+        [
+          "C4",
+          -0.111,
+          false
+        ],
+        [
+          "C5",
+          -0.151,
+          false
+        ],
+        [
+          "T",
+          -0.153,
+          false
+        ]
+      ],
+      "seconds": 1.96
+    },
+    {
+      "case": "EMD-2660",
+      "group": "C1",
+      "trial": 1,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.164,
+      "helical": false,
+      "screw_median": 0.485,
+      "unshifted_median": 0.482,
+      "top": [
+        [
+          "C2",
+          0.164,
+          false
+        ],
+        [
+          "D2",
+          0.123,
+          false
+        ],
+        [
+          "C3",
+          0.048,
+          false
+        ],
+        [
+          "C4",
+          -0.114,
+          false
+        ],
+        [
+          "T",
+          -0.159,
+          false
+        ],
+        [
+          "C5",
+          -0.164,
+          false
+        ]
+      ],
+      "seconds": 1.92
+    },
+    {
+      "case": "EMD-2660",
+      "group": "C1",
+      "trial": 2,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.165,
+      "helical": false,
+      "screw_median": 0.474,
+      "unshifted_median": 0.471,
+      "top": [
+        [
+          "C2",
+          0.165,
+          false
+        ],
+        [
+          "D2",
+          0.148,
+          false
+        ],
+        [
+          "C3",
+          0.05,
+          false
+        ],
+        [
+          "C4",
+          -0.115,
+          false
+        ],
+        [
+          "T",
+          -0.155,
+          false
+        ],
+        [
+          "C5",
+          -0.163,
+          false
+        ]
+      ],
+      "seconds": 1.95
+    },
+    {
+      "case": "EMD-2660",
+      "group": "C1",
+      "trial": 3,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.165,
+      "helical": false,
+      "screw_median": 0.49,
+      "unshifted_median": 0.486,
+      "top": [
+        [
+          "C2",
+          0.165,
+          false
+        ],
+        [
+          "D2",
+          0.149,
+          false
+        ],
+        [
+          "C3",
+          0.049,
+          false
+        ],
+        [
+          "C4",
+          -0.115,
+          false
+        ],
+        [
+          "T",
+          -0.151,
+          false
+        ],
+        [
+          "C5",
+          -0.171,
+          false
+        ]
+      ],
+      "seconds": 1.98
+    },
+    {
+      "case": "EMD-7335",
+      "group": "C1",
+      "trial": 0,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.381,
+      "helical": false,
+      "screw_median": 0.384,
+      "unshifted_median": 0.346,
+      "top": [
+        [
+          "C2",
+          0.381,
+          false
+        ],
+        [
+          "D2",
+          0.093,
+          false
+        ],
+        [
+          "C4",
+          -0.05,
+          false
+        ],
+        [
+          "C3",
+          -0.157,
+          false
+        ],
+        [
+          "D4",
+          -0.16,
+          false
+        ],
+        [
+          "T",
+          -0.205,
+          false
+        ]
+      ],
+      "seconds": 1.95
+    },
+    {
+      "case": "EMD-7335",
+      "group": "C1",
+      "trial": 1,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.384,
+      "helical": false,
+      "screw_median": 0.384,
+      "unshifted_median": 0.347,
+      "top": [
+        [
+          "C2",
+          0.384,
+          false
+        ],
+        [
+          "D2",
+          0.093,
+          false
+        ],
+        [
+          "C4",
+          -0.075,
+          false
+        ],
+        [
+          "D4",
+          -0.147,
+          false
+        ],
+        [
+          "C3",
+          -0.16,
+          false
+        ],
+        [
+          "T",
+          -0.212,
+          false
+        ]
+      ],
+      "seconds": 1.92
+    },
+    {
+      "case": "EMD-7335",
+      "group": "C1",
+      "trial": 2,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.385,
+      "helical": false,
+      "screw_median": 0.386,
+      "unshifted_median": 0.348,
+      "top": [
+        [
+          "C2",
+          0.385,
+          false
+        ],
+        [
+          "D2",
+          0.089,
+          false
+        ],
+        [
+          "C4",
+          -0.058,
+          false
+        ],
+        [
+          "C3",
+          -0.159,
+          false
+        ],
+        [
+          "D4",
+          -0.178,
+          false
+        ],
+        [
+          "T",
+          -0.211,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-7335",
+      "group": "C1",
+      "trial": 3,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.388,
+      "helical": false,
+      "screw_median": 0.385,
+      "unshifted_median": 0.347,
+      "top": [
+        [
+          "C2",
+          0.388,
+          false
+        ],
+        [
+          "D2",
+          0.105,
+          false
+        ],
+        [
+          "C4",
+          -0.058,
+          false
+        ],
+        [
+          "C3",
+          -0.16,
+          false
+        ],
+        [
+          "D4",
+          -0.164,
+          false
+        ],
+        [
+          "T",
+          -0.209,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-4141",
+      "group": "C1",
+      "trial": 0,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.222,
+      "helical": false,
+      "screw_median": 0.526,
+      "unshifted_median": 0.51,
+      "top": [
+        [
+          "C2",
+          0.222,
+          false
+        ],
+        [
+          "D2",
+          0.168,
+          false
+        ],
+        [
+          "D3",
+          -0.058,
+          false
+        ],
+        [
+          "C3",
+          -0.058,
+          false
+        ],
+        [
+          "T",
+          -0.093,
+          false
+        ],
+        [
+          "C4",
+          -0.218,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-4141",
+      "group": "C1",
+      "trial": 1,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.238,
+      "helical": false,
+      "screw_median": 0.54,
+      "unshifted_median": 0.525,
+      "top": [
+        [
+          "C2",
+          0.238,
+          false
+        ],
+        [
+          "D2",
+          0.186,
+          false
+        ],
+        [
+          "C3",
+          -0.065,
+          false
+        ],
+        [
+          "D3",
+          -0.065,
+          false
+        ],
+        [
+          "T",
+          -0.104,
+          false
+        ],
+        [
+          "C4",
+          -0.241,
+          false
+        ]
+      ],
+      "seconds": 1.95
+    },
+    {
+      "case": "EMD-4141",
+      "group": "C1",
+      "trial": 2,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.238,
+      "helical": false,
+      "screw_median": 0.535,
+      "unshifted_median": 0.52,
+      "top": [
+        [
+          "C2",
+          0.238,
+          false
+        ],
+        [
+          "D2",
+          0.177,
+          false
+        ],
+        [
+          "C3",
+          -0.063,
+          false
+        ],
+        [
+          "D3",
+          -0.063,
+          false
+        ],
+        [
+          "T",
+          -0.107,
+          false
+        ],
+        [
+          "C4",
+          -0.244,
+          false
+        ]
+      ],
+      "seconds": 1.92
+    },
+    {
+      "case": "EMD-4141",
+      "group": "C1",
+      "trial": 3,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.235,
+      "helical": false,
+      "screw_median": 0.537,
+      "unshifted_median": 0.522,
+      "top": [
+        [
+          "C2",
+          0.235,
+          false
+        ],
+        [
+          "D2",
+          0.186,
+          false
+        ],
+        [
+          "C3",
+          -0.065,
+          false
+        ],
+        [
+          "D3",
+          -0.065,
+          false
+        ],
+        [
+          "T",
+          -0.105,
+          false
+        ],
+        [
+          "C4",
+          -0.242,
+          false
+        ]
+      ],
+      "seconds": 1.95
+    },
+    {
+      "case": "EMD-7535",
+      "group": "C1",
+      "trial": 0,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.319,
+      "helical": false,
+      "screw_median": 0.511,
+      "unshifted_median": 0.511,
+      "top": [
+        [
+          "C2",
+          0.319,
+          false
+        ],
+        [
+          "C5",
+          0.088,
+          false
+        ],
+        [
+          "C3",
+          0.06,
+          false
+        ],
+        [
+          "D5",
+          -0.013,
+          false
+        ],
+        [
+          "C4",
+          -0.057,
+          false
+        ],
+        [
+          "T",
+          -0.095,
+          false
+        ]
+      ],
+      "seconds": 1.9
+    },
+    {
+      "case": "EMD-7535",
+      "group": "C1",
+      "trial": 1,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.327,
+      "helical": false,
+      "screw_median": 0.515,
+      "unshifted_median": 0.515,
+      "top": [
+        [
+          "C2",
+          0.327,
+          false
+        ],
+        [
+          "C5",
+          0.087,
+          false
+        ],
+        [
+          "C3",
+          0.054,
+          false
+        ],
+        [
+          "D5",
+          -0.013,
+          false
+        ],
+        [
+          "C4",
+          -0.047,
+          false
+        ],
+        [
+          "T",
+          -0.097,
+          false
+        ]
+      ],
+      "seconds": 1.92
+    },
+    {
+      "case": "EMD-7535",
+      "group": "C1",
+      "trial": 2,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.32,
+      "helical": false,
+      "screw_median": 0.516,
+      "unshifted_median": 0.516,
+      "top": [
+        [
+          "C2",
+          0.32,
+          false
+        ],
+        [
+          "C5",
+          0.083,
+          false
+        ],
+        [
+          "C3",
+          0.055,
+          false
+        ],
+        [
+          "D5",
+          -0.012,
+          false
+        ],
+        [
+          "C4",
+          -0.049,
+          false
+        ],
+        [
+          "T",
+          -0.094,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-7535",
+      "group": "C1",
+      "trial": 3,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.326,
+      "helical": false,
+      "screw_median": 0.515,
+      "unshifted_median": 0.515,
+      "top": [
+        [
+          "C2",
+          0.326,
+          false
+        ],
+        [
+          "C5",
+          0.089,
+          false
+        ],
+        [
+          "C3",
+          0.058,
+          false
+        ],
+        [
+          "D5",
+          -0.01,
+          false
+        ],
+        [
+          "C4",
+          -0.049,
+          false
+        ],
+        [
+          "T",
+          -0.093,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-4411",
+      "group": "C1",
+      "trial": 0,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.176,
+      "helical": false,
+      "screw_median": 0.742,
+      "unshifted_median": 0.742,
+      "top": [
+        [
+          "C5",
+          0.176,
+          false
+        ],
+        [
+          "D5",
+          0.176,
+          false
+        ],
+        [
+          "D6",
+          0.002,
+          false
+        ],
+        [
+          "C6",
+          0.002,
+          false
+        ],
+        [
+          "C3",
+          -0.013,
+          false
+        ],
+        [
+          "C7",
+          -0.03,
+          false
+        ]
+      ],
+      "seconds": 1.9
+    },
+    {
+      "case": "EMD-4411",
+      "group": "C1",
+      "trial": 1,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.172,
+      "helical": false,
+      "screw_median": 0.745,
+      "unshifted_median": 0.745,
+      "top": [
+        [
+          "C5",
+          0.172,
+          false
+        ],
+        [
+          "D5",
+          0.172,
+          false
+        ],
+        [
+          "C6",
+          -0.0,
+          false
+        ],
+        [
+          "D6",
+          -0.0,
+          false
+        ],
+        [
+          "C3",
+          -0.008,
+          false
+        ],
+        [
+          "C8",
+          -0.054,
+          false
+        ]
+      ],
+      "seconds": 1.91
+    },
+    {
+      "case": "EMD-4411",
+      "group": "C1",
+      "trial": 2,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.181,
+      "helical": false,
+      "screw_median": 0.748,
+      "unshifted_median": 0.748,
+      "top": [
+        [
+          "C5",
+          0.181,
+          false
+        ],
+        [
+          "D5",
+          0.181,
+          false
+        ],
+        [
+          "C6",
+          -0.0,
+          false
+        ],
+        [
+          "D6",
+          -0.0,
+          false
+        ],
+        [
+          "C3",
+          -0.012,
+          false
+        ],
+        [
+          "C7",
+          -0.031,
+          false
+        ]
+      ],
+      "seconds": 1.92
+    },
+    {
+      "case": "EMD-4411",
+      "group": "C1",
+      "trial": 3,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.174,
+      "helical": false,
+      "screw_median": 0.751,
+      "unshifted_median": 0.751,
+      "top": [
+        [
+          "C5",
+          0.174,
+          false
+        ],
+        [
+          "D5",
+          0.174,
+          false
+        ],
+        [
+          "D6",
+          -0.009,
+          false
+        ],
+        [
+          "C6",
+          -0.009,
+          false
+        ],
+        [
+          "C3",
+          -0.012,
+          false
+        ],
+        [
+          "C7",
+          -0.035,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    },
+    {
+      "case": "EMD-8922",
+      "group": "C1",
+      "trial": 0,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.109,
+      "helical": false,
+      "screw_median": 0.098,
+      "unshifted_median": 0.073,
+      "top": [
+        [
+          "C2",
+          0.109,
+          false
+        ],
+        [
+          "C7",
+          0.006,
+          false
+        ],
+        [
+          "C8",
+          -0.007,
+          false
+        ],
+        [
+          "C6",
+          -0.008,
+          false
+        ],
+        [
+          "C5",
+          -0.01,
+          false
+        ],
+        [
+          "C3",
+          -0.014,
+          false
+        ]
+      ],
+      "seconds": 1.89
+    },
+    {
+      "case": "EMD-8922",
+      "group": "C1",
+      "trial": 1,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.109,
+      "helical": false,
+      "screw_median": 0.14,
+      "unshifted_median": 0.138,
+      "top": [
+        [
+          "C2",
+          0.109,
+          false
+        ],
+        [
+          "C3",
+          0.036,
+          false
+        ],
+        [
+          "D3",
+          0.025,
+          false
+        ],
+        [
+          "D2",
+          -0.001,
+          false
+        ],
+        [
+          "C7",
+          -0.006,
+          false
+        ],
+        [
+          "C4",
+          -0.011,
+          false
+        ]
+      ],
+      "seconds": 1.91
+    },
+    {
+      "case": "EMD-8922",
+      "group": "C1",
+      "trial": 2,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.101,
+      "helical": false,
+      "screw_median": 0.09,
+      "unshifted_median": 0.08,
+      "top": [
+        [
+          "C2",
+          0.101,
+          false
+        ],
+        [
+          "D2",
+          0.021,
+          false
+        ],
+        [
+          "C7",
+          0.0,
+          false
+        ],
+        [
+          "C5",
+          -0.007,
+          false
+        ],
+        [
+          "C6",
+          -0.007,
+          false
+        ],
+        [
+          "C4",
+          -0.011,
+          false
+        ]
+      ],
+      "seconds": 1.9
+    },
+    {
+      "case": "EMD-8922",
+      "group": "C1",
+      "trial": 3,
+      "suggestion": null,
+      "correct": true,
+      "rank": null,
+      "margin": null,
+      "largest_margin": 0.106,
+      "helical": false,
+      "screw_median": 0.13,
+      "unshifted_median": 0.121,
+      "top": [
+        [
+          "C2",
+          0.106,
+          false
+        ],
+        [
+          "C3",
+          0.034,
+          false
+        ],
+        [
+          "C6",
+          -0.004,
+          false
+        ],
+        [
+          "C5",
+          -0.005,
+          false
+        ],
+        [
+          "D3",
+          -0.009,
+          false
+        ],
+        [
+          "C7",
+          -0.009,
+          false
+        ]
+      ],
+      "seconds": 1.93
+    }
+  ],
+  "correct": 64,
+  "trials": 64
+}

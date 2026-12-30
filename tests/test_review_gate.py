@@ -405,7 +405,7 @@ def test_live_unattended_retries_with_auto_once_then_pauses(tmp_path, monkeypatc
     p, c2 = _live(tmp_path)
     livereview.answer(p, "unattended", on=True)
     picks = iter([[1, 2, 3, 4], [1]])                              # the automatic rule's choices, in turn
-    monkeypatch.setattr(autoselect, "auto_classes", lambda project, job: dict(classes=next(picks), warnings=[]))
+    monkeypatch.setattr(autoselect, "auto_classes", lambda project, job, **kw: dict(classes=next(picks), warnings=[]))
     did = L.tick(p)                                                # small selection: retried with auto, unattended
     d = L.load(p)
     assert d["stages"]["select"]["options"]["rule"] == "auto" and d["review"]["auto_retried"], did
@@ -422,7 +422,7 @@ def test_live_unattended_retries_with_auto_once_then_pauses(tmp_path, monkeypatc
         d = L.load(p)
         d["stages"]["select"]["redo"] = True
         L.save(p, d)
-    monkeypatch.setattr(autoselect, "auto_classes", lambda project, job: dict(classes=[1], warnings=[]))
+    monkeypatch.setattr(autoselect, "auto_classes", lambda project, job, **kw: dict(classes=[1], warnings=[]))
     L.tick(p)
     d = L.load(p)
     assert d["review"]["hold"]["kind"] == "selection" and d["stages"]["refine"]["state"] == "paused"
@@ -458,7 +458,7 @@ def test_live_pauses_on_a_flagged_initial_model_and_makes_it_again(tmp_path, mon
     d = L.load(p)
     assert d["review"]["hold"]["kind"] == "map" and d["review"]["hold"]["job"] == ab.id, did
     assert d["stages"]["refine"]["state"] == "paused" and not _types(p, "Refine3D")
-    monkeypatch.setattr(autoselect, "auto_classes", lambda project, job: dict(classes=[1, 2, 3], warnings=[]))
+    monkeypatch.setattr(autoselect, "auto_classes", lambda project, job, **kw: dict(classes=[1, 2, 3], warnings=[]))
     livereview.answer(p, "retry_auto")
     assert L.load(p)["stages"]["abinitio"]["job"] is None
     did = L.tick(p)
@@ -627,7 +627,7 @@ def test_live_goes_on_past_a_weak_selection_by_default(tmp_path, monkeypatch):
     from celeris import autoselect, livereview, livesession as L
     p, c2 = _live(tmp_path, gate=False)
     livereview.answer(p, "unattended", on=True)
-    monkeypatch.setattr(autoselect, "auto_classes", lambda project, job: pytest.fail("no automatic retry on a flag"))
+    monkeypatch.setattr(autoselect, "auto_classes", lambda project, job, **kw: pytest.fail("no automatic retry on a flag"))
     did = L.tick(p)
     sel = p.job(L.load(p)["stages"]["select"]["job"])
     assert review.needs_review(p, sel), did

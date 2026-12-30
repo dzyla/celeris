@@ -1,7 +1,14 @@
 {
  "record": "hybrid interop check",
  "script": "scripts/hybrid_interop.py",
- "date": "2026-11-30",
+ "date": "2026-12-27",
+ "versions": {
+  "celeris": "44a067e5b (0.4.4 release candidate)",
+  "cryosparc": "v5.0.6 (master and worker); cryosparc-tools 5.0.3",
+  "relion": "5.0.1-commit-f6d3ad (GPU build) for relion_reconstruct, relion_refine_mpi and relion_postprocess",
+  "torch": "2.11.0+cu128"
+ },
+ "hardware": "One workstation (AMD Ryzen Threadripper PRO 9955WX, 16 cores / 32 threads), shared with other users' jobs; the run is not timed under a protocol (the seconds below are as they happened). Every cryoSPARC GPU job except two gain-test Patch Motion jobs (gain_motion_fx0_fy0_rot0, gain_motion_fx0_fy1_rot0: RTX PRO 6000 Blackwell), every Celeris job and RELION's local auto-refine ran on one NVIDIA RTX PRO 4000 Blackwell (24 GB; driver 615.71.09); relion_reconstruct on 8 CPU threads.",
  "arguments": {
   "case": "EMPIAR-10204",
   "cmd": "score",
@@ -143,28 +150,57 @@
   5
  ],
  "select": {
-  "uid": "J34",
+  "uid": "J20",
+  "classes": [
+   7,
+   8,
+   9,
+   12,
+   13,
+   17,
+   18,
+   20,
+   23,
+   31,
+   33,
+   39,
+   42,
+   49
+  ],
+  "particles": 6642,
+  "of": 14455
+ },
+ "templates": {
   "classes": [
    2,
-   4,
-   9,
+   7,
    10,
+   13,
+   14,
+   15,
+   17,
+   18,
    19,
-   22,
-   24,
+   21,
+   23,
+   26,
+   27,
+   28,
+   29,
+   30,
    34,
-   42,
-   44,
-   45
+   38,
+   39,
+   47
   ],
-  "particles": 6258,
-  "of": 14635
+  "of": 50,
+  "note": "round-1 2D classes (cryoSPARC numbers) chosen by eye as Template Picker templates"
  },
  "checks": {
   "cs_to_celeris_rows": {
    "ok": true,
-   "imported": 6258,
-   "cryosparc": 6258
+   "imported": 6642,
+   "cryosparc": 6642
   },
   "cs_to_celeris_optics_groups": {
    "ok": true,
@@ -187,64 +223,53 @@
   },
   "cs_to_celeris_half_sets": {
    "ok": true,
-   "rows": 6247,
-   "cryosparc_rows": 6247,
-   "matched_by_image": 6247,
-   "same_half": 6247,
+   "rows": 6622,
+   "cryosparc_rows": 6622,
+   "matched_by_image": 6622,
+   "same_half": 6622,
    "other_half": 0,
    "cryosparc_nu_rows": {
-    "particles": 6247,
-    "rejected": 11,
-    "input": 6258
+    "particles": 6622,
+    "rejected": 20,
+    "input": 6642
    },
    "note": "NU Refinement's rejected rows are in its particles_rejected output, not in the .csg imported: the import drops none"
   },
   "cs_poses_in_celeris": {
    "ok": true,
-   "cc_in_mask_8A": 0.9974,
-   "cc_in_mask_8A_z_mirror_control": 0.2874,
-   "cc_in_mask_4A": 0.9973,
-   "cc_in_mask_4A_z_mirror_control": 0.1443,
+   "cc_in_mask_8A": 0.9972,
+   "cc_in_mask_8A_z_mirror_control": 0.2864,
+   "cc_in_mask_4A": 0.9971,
+   "cc_in_mask_4A_z_mirror_control": 0.1448,
    "map_map_fsc05_a": 2.861,
-   "celeris_reconstruct_resolution_a": 3.01
+   "celeris_reconstruct_resolution_a": 2.98
+  },
+  "pose_change_matches_refine3d": {
+   "ok": true,
+   "pose_change": {
+    "n": 6617,
+    "angle_median_deg": 0.036,
+    "angle_p80_deg": 0.5,
+    "angle_p90_deg": 2.646,
+    "over_10deg_share": 0.0532,
+    "shift_median_a": 0.056,
+    "shift_p90_a": 0.862
+   },
+   "refine3d_over_10deg": 0.0532,
+   "refine3d_median_deg": 0.04
   },
   "cs_half_sets_kept_in_celeris_refine3d": {
    "ok": true,
    "half_sets": "kept",
    "half_set_status": "unknown"
   },
-  "celeris_to_cs_import": {
-   "ok": true,
-   "rows": 6258,
-   "exported": 6258,
-   "sign": [
-    -1.0
-   ],
-   "exposure_groups": [
-    1,
-    2
-   ],
-   "star_fields": [
-    "alignments3D",
-    "blob",
-    "ctf",
-    "pick_stats",
-    "uid"
-   ]
-  },
-  "cs_back_half_sets": {
-   "ok": true,
-   "same_rows_in_order": true,
-   "same_half": 6258,
-   "of": 6258
-  },
   "celeris_to_relion_star": {
    "ok": true,
-   "particles": 6258,
+   "particles": 6642,
    "optics_groups": 2,
    "half_counts": [
-    3129,
-    3129
+    3321,
+    3321
    ],
    "optics_columns": [
     "rlnAmplitudeContrast",
@@ -268,212 +293,200 @@
     0.885
    ]
   },
+  "celeris_to_cs_import": {
+   "ok": true,
+   "rows": 6642,
+   "exported": 6642,
+   "sign": [
+    -1.0
+   ],
+   "exposure_groups": [
+    1,
+    2
+   ],
+   "star_fields": [
+    "alignments3D",
+    "blob",
+    "ctf",
+    "pick_stats",
+    "uid"
+   ]
+  },
+  "cs_back_half_sets": {
+   "ok": true,
+   "same_rows_in_order": true,
+   "same_half": 6642,
+   "of": 6642
+  },
   "relion_reconstruct_is_celeris_halves": {
    "ok": true,
    "fsc05_same_half_a": [
-    1.781,
-    1.781
+    1.792,
+    1.792
    ],
    "fsc05_other_half_a": [
-    3.631,
-    3.631
+    3.496,
+    3.496
    ],
    "nyquist_a": 1.77,
    "relion_postprocess_a": 2.981053,
-   "celeris_refine3d_a": 2.98
-  },
-  "pose_change_matches_refine3d": {
-   "ok": true,
-   "pose_change": {
-    "n": 6244,
-    "angle_median_deg": 0.03,
-    "angle_p80_deg": 0.464,
-    "angle_p90_deg": 0.805,
-    "over_10deg_share": 0.0384,
-    "shift_median_a": 0.056,
-    "shift_p90_a": 0.448
-   },
-   "refine3d_over_10deg": 0.0384,
-   "refine3d_median_deg": 0.03
+   "celeris_refine3d_a": 2.95
   }
  },
  "reported_resolution_a": {
-  "cryosparc_nu": 2.937,
-  "cryosparc_reconstruct_celeris_poses": 2.96,
-  "celeris_refine3d_localreg": 2.98,
+  "cryosparc_nu": 2.927,
+  "cryosparc_reconstruct_celeris_poses": 2.958,
+  "celeris_refine3d_localreg": 2.95,
   "relion_rec": 2.981053,
-  "relion_refine": 3.078261
+  "relion_refine": 3.045161
  },
  "celeris_refine3d": {
-  "resolution_a": 2.98,
-  "resolution_interp_a": 2.962,
-  "resolution_regularised_a": 2.804,
+  "resolution_a": 2.95,
+  "resolution_interp_a": 2.931,
+  "resolution_regularised_a": 2.832,
   "start": "one map",
-  "particles": 6258,
+  "particles": 6642,
   "duplicates_removed": 0,
-  "orientation_change_over_10deg": 0.1131,
-  "seconds": 67.0,
+  "orientation_change_over_10deg": 0.137,
+  "seconds": 61.9,
   "half_sets": "new",
   "half_set_status": "verified"
  },
  "celeris_refine3d_cs_poses": {
-  "resolution_a": 2.98,
-  "resolution_interp_a": 2.953,
-  "resolution_regularised_a": 2.804,
+  "resolution_a": 2.92,
+  "resolution_interp_a": 2.914,
+  "resolution_regularised_a": 2.832,
   "start": "one map",
-  "particles": 6244,
-  "duplicates_removed": 3,
-  "orientation_change_over_10deg": 0.0384,
-  "seconds": 48.0,
+  "particles": 6617,
+  "duplicates_removed": 5,
+  "orientation_change_over_10deg": 0.0532,
+  "seconds": 55.5,
   "half_sets": "kept",
   "half_set_status": "unknown"
  },
  "relion_pose_change": {
-  "n": 6258,
+  "n": 6642,
   "angle_median_deg": 0.412,
-  "angle_p80_deg": 5.987,
-  "angle_p90_deg": 55.517,
-  "over_10deg_share": 0.1723,
-  "shift_median_a": 0.142,
-  "shift_p90_a": 2.871
+  "angle_p80_deg": 5.949,
+  "angle_p90_deg": 56.05,
+  "over_10deg_share": 0.1671,
+  "shift_median_a": 0.143,
+  "shift_p90_a": 2.825
  },
  "relion_half_sets_kept": true,
  "cryosparc_jobs": {
-  "gaintest_import_as_is": {
-   "type": "import_movies",
-   "seconds": 8.53
-  },
-  "gaintest_motion_as_is": {
-   "type": "patch_motion_correction_multi",
-   "seconds": 18.394
-  },
-  "gaintest_ctf_as_is": {
-   "type": "patch_ctf_estimation_multi",
-   "seconds": 53.822
-  },
-  "gaintest_import_flip_y": {
-   "type": "import_movies",
-   "seconds": 5.064
-  },
-  "gaintest_motion_flip_y": {
-   "type": "patch_motion_correction_multi",
-   "seconds": 17.446
-  },
-  "gaintest_ctf_flip_y": {
-   "type": "patch_ctf_estimation_multi",
-   "seconds": 42.532
-  },
-  "import_1": {
-   "type": "import_movies",
-   "seconds": 8.928
-  },
-  "import_2": {
-   "type": "import_movies",
-   "seconds": 4.874
-  },
-  "motion": {
-   "type": "patch_motion_correction_multi",
-   "seconds": 43.515
-  },
-  "ctf": {
-   "type": "patch_ctf_estimation_multi",
-   "seconds": 37.591
-  },
-  "pick": {
-   "type": "blob_picker_gpu",
-   "seconds": 14.825
-  },
-  "extract": {
-   "type": "extract_micrographs_multi",
-   "seconds": 36.771
-  },
-  "class2d": {
-   "type": "class_2D_new",
-   "seconds": 128.932
-  },
-  "template_pick": {
-   "type": "template_picker_gpu",
-   "seconds": 15.773
-  },
-  "extract_2": {
-   "type": "extract_micrographs_multi",
-   "seconds": 35.712
-  },
-  "class2d_2": {
-   "type": "class_2D_new",
-   "seconds": 124.571
-  },
-  "abinit": {
-   "type": "homo_abinit",
-   "seconds": 194.908
-  },
-  "nu": {
-   "type": "nonuniform_refine_new",
-   "seconds": 224.281
-  },
-  "back_import": {
-   "type": "import_particles",
-   "seconds": 9.981
-  },
-  "back_reconstruct": {
-   "type": "homo_reconstruct",
-   "seconds": 24.554
-  },
   "gain_import_fx0_fy0_rot0": {
    "type": "import_movies",
-   "seconds": 10.32
+   "seconds": 12.678
   },
   "gain_motion_fx0_fy0_rot0": {
    "type": "patch_motion_correction_multi",
-   "seconds": 19.494
+   "seconds": 20.066
   },
   "gain_import_fx0_fy1_rot0": {
    "type": "import_movies",
-   "seconds": 5.788
+   "seconds": 5.741
   },
   "gain_motion_fx0_fy1_rot0": {
    "type": "patch_motion_correction_multi",
-   "seconds": 16.415
+   "seconds": 16.487
   },
   "gain_import_fx1_fy0_rot0": {
    "type": "import_movies",
-   "seconds": 5.779
+   "seconds": 6.011
   },
   "gain_motion_fx1_fy0_rot0": {
    "type": "patch_motion_correction_multi",
-   "seconds": 17.018
+   "seconds": 18.005
   },
   "gain_import_fx1_fy1_rot0": {
    "type": "import_movies",
-   "seconds": 6.007
+   "seconds": 6.392
   },
   "gain_motion_fx1_fy1_rot0": {
    "type": "patch_motion_correction_multi",
-   "seconds": 18.336
+   "seconds": 16.552
+  },
+  "import_1": {
+   "type": "import_movies",
+   "seconds": 5.32
+  },
+  "import_2": {
+   "type": "import_movies",
+   "seconds": 7.651
+  },
+  "motion": {
+   "type": "patch_motion_correction_multi",
+   "seconds": 65.076
+  },
+  "ctf": {
+   "type": "patch_ctf_estimation_multi",
+   "seconds": 48.213
+  },
+  "pick": {
+   "type": "blob_picker_gpu",
+   "seconds": 16.362
+  },
+  "extract": {
+   "type": "extract_micrographs_multi",
+   "seconds": 22.58
+  },
+  "class2d": {
+   "type": "class_2D_new",
+   "seconds": 182.912
+  },
+  "template_pick": {
+   "type": "template_picker_gpu",
+   "seconds": 18.849
+  },
+  "extract_2": {
+   "type": "extract_micrographs_multi",
+   "seconds": 29.89
+  },
+  "class2d_2": {
+   "type": "class_2D_new",
+   "seconds": 198.517
+  },
+  "abinit": {
+   "type": "homo_abinit",
+   "seconds": 400.35
+  },
+  "nu": {
+   "type": "nonuniform_refine_new",
+   "seconds": 446.554
+  },
+  "back_import": {
+   "type": "import_particles",
+   "seconds": 18.165
+  },
+  "back_reconstruct": {
+   "type": "homo_reconstruct",
+   "seconds": 41.006
   }
  },
  "celeris_seconds": {
-  "celeris_import_select": 6.6,
-  "celeris_import_nu": 6.4,
-  "celeris_reconstruct_cs_poses": 25.6,
-  "celeris_refine3d": 68.7,
-  "celeris_export": 0.9
+  "celeris_import_select": 4.6,
+  "celeris_import_nu": 4.4,
+  "celeris_reconstruct_cs_poses": 19.5,
+  "celeris_refine3d": 63.7,
+  "celeris_export": 0.7,
+  "celeris_refine3d_cs_poses": 56.5
  },
  "relion_seconds": {
-  "reconstruct_half1": 38.2,
-  "reconstruct_half2": 38.2,
-  "postprocess_reconstruct": 6.4,
-  "refine_local": 1274.0,
-  "postprocess_refine": null
+  "reconstruct_half1": 38.1,
+  "reconstruct_half2": 40.1,
+  "postprocess_reconstruct": 5.9,
+  "refine_local": 735.2,
+  "postprocess_refine": 7.5
  },
  "half_fsc_same_mask": {
   "cryosparc_nu": {
-   "fsc0143_a": 3.013,
+   "fsc0143_a": 2.981,
    "fsc05_a": 3.678
   },
   "cryosparc_reconstruct_celeris_poses": {
    "fsc0143_a": 2.981,
-   "fsc05_a": 3.454
+   "fsc05_a": 3.496
   },
   "relion_rec": {
    "fsc0143_a": 2.981,
@@ -485,15 +498,15 @@
   },
   "celeris_reconstruct_cs_poses": {
    "fsc0143_a": 3.013,
-   "fsc05_a": 3.678
+   "fsc05_a": 3.631
   },
   "celeris_refine3d_localreg": {
-   "fsc0143_a": 2.981,
-   "fsc05_a": 3.631
+   "fsc0143_a": 2.95,
+   "fsc05_a": 3.454
   },
   "celeris_refine3d_localreg_from_cs_poses": {
-   "fsc0143_a": 2.981,
-   "fsc05_a": 3.631
+   "fsc0143_a": 2.92,
+   "fsc05_a": 3.454
   }
  },
  "bands": [
@@ -521,13 +534,13 @@
    "resolution_interp_a": null,
    "apix": 0.885,
    "box": 320,
-   "cc_mask": 0.6536,
-   "mm_fsc05_a": 2.979,
+   "cc_mask": 0.6597,
+   "mm_fsc05_a": 2.975,
    "hand_mirrored": false,
-   "mm_8_5": 0.8919,
-   "mm_5_4": 0.9226,
-   "mm_4_3.5": 0.8577,
-   "mm_3.5_3": 0.679
+   "mm_8_5": 0.8925,
+   "mm_5_4": 0.9237,
+   "mm_4_3.5": 0.8602,
+   "mm_3.5_3": 0.6842
   },
   {
    "name": "cryosparc_reconstruct_celeris_poses",
@@ -535,13 +548,13 @@
    "resolution_interp_a": null,
    "apix": 0.885,
    "box": 320,
-   "cc_mask": 0.6239,
-   "mm_fsc05_a": 2.988,
+   "cc_mask": 0.629,
+   "mm_fsc05_a": 2.987,
    "hand_mirrored": false,
-   "mm_8_5": 0.8905,
-   "mm_5_4": 0.9214,
-   "mm_4_3.5": 0.8535,
-   "mm_3.5_3": 0.6697
+   "mm_8_5": 0.8909,
+   "mm_5_4": 0.9221,
+   "mm_4_3.5": 0.8549,
+   "mm_3.5_3": 0.6714
   },
   {
    "name": "relion_rec",
@@ -549,13 +562,13 @@
    "resolution_interp_a": null,
    "apix": 0.885,
    "box": 320,
-   "cc_mask": 0.5702,
+   "cc_mask": 0.5757,
    "mm_fsc05_a": 2.987,
    "hand_mirrored": false,
-   "mm_8_5": 0.891,
-   "mm_5_4": 0.9212,
-   "mm_4_3.5": 0.8529,
-   "mm_3.5_3": 0.6687
+   "mm_8_5": 0.8915,
+   "mm_5_4": 0.9221,
+   "mm_4_3.5": 0.8544,
+   "mm_3.5_3": 0.6697
   },
   {
    "name": "relion_refine",
@@ -563,60 +576,60 @@
    "resolution_interp_a": null,
    "apix": 0.885,
    "box": 320,
-   "cc_mask": 0.5598,
-   "mm_fsc05_a": 3.118,
+   "cc_mask": 0.5676,
+   "mm_fsc05_a": 3.1,
    "hand_mirrored": false,
-   "mm_8_5": 0.8789,
-   "mm_5_4": 0.9062,
-   "mm_4_3.5": 0.8163,
-   "mm_3.5_3": 0.6002
+   "mm_8_5": 0.8804,
+   "mm_5_4": 0.9076,
+   "mm_4_3.5": 0.8172,
+   "mm_3.5_3": 0.6
   },
   {
    "name": "celeris_reconstruct_cs_poses",
-   "resolution_a": 3.01,
-   "resolution_interp_a": 2.988,
+   "resolution_a": 2.98,
+   "resolution_interp_a": 2.965,
    "apix": 0.885,
    "box": 320,
-   "cc_mask": 0.6051,
-   "mm_fsc05_a": 3.0,
+   "cc_mask": 0.6094,
+   "mm_fsc05_a": 2.994,
    "hand_mirrored": false,
-   "mm_8_5": 0.8901,
-   "mm_5_4": 0.9199,
-   "mm_4_3.5": 0.8496,
-   "mm_3.5_3": 0.6581
+   "mm_8_5": 0.8905,
+   "mm_5_4": 0.9207,
+   "mm_4_3.5": 0.8504,
+   "mm_3.5_3": 0.6607
   },
   {
    "name": "celeris_refine3d_localreg",
-   "resolution_a": 2.98,
-   "resolution_interp_a": 2.962,
+   "resolution_a": 2.95,
+   "resolution_interp_a": 2.931,
    "apix": 0.885,
    "box": 320,
-   "cc_mask": 0.6131,
-   "mm_fsc05_a": 2.979,
+   "cc_mask": 0.6746,
+   "mm_fsc05_a": 2.963,
    "hand_mirrored": false,
-   "mm_8_5": 0.8912,
-   "mm_5_4": 0.9229,
-   "mm_4_3.5": 0.8579,
-   "mm_3.5_3": 0.682
+   "mm_8_5": 0.8921,
+   "mm_5_4": 0.9247,
+   "mm_4_3.5": 0.8642,
+   "mm_3.5_3": 0.6973
   },
   {
    "name": "celeris_refine3d_localreg_from_cs_poses",
-   "resolution_a": 2.98,
-   "resolution_interp_a": 2.953,
+   "resolution_a": 2.92,
+   "resolution_interp_a": 2.914,
    "apix": 0.885,
    "box": 320,
-   "cc_mask": 0.6125,
-   "mm_fsc05_a": 2.983,
+   "cc_mask": 0.6702,
+   "mm_fsc05_a": 2.968,
    "hand_mirrored": false,
-   "mm_8_5": 0.8911,
-   "mm_5_4": 0.9228,
-   "mm_4_3.5": 0.8577,
-   "mm_3.5_3": 0.6789
+   "mm_8_5": 0.8922,
+   "mm_5_4": 0.9246,
+   "mm_4_3.5": 0.8632,
+   "mm_3.5_3": 0.6961
   }
  ],
  "notes": [
-  "First run (gain applied the wrong way round, below): Select 2D by the rule class resolution <= 10 A and share >= 0.5 % kept one class of 50 (1,098 particles, cryoSPARC 6.9 A) - ring-shaped artefacts, not the protein - and its ab initio was stopped. From then on the 2D classes were chosen by eye, as a user does (round 1 -> Template Picker templates, round 2 -> the particles); with the gain the right way round no ring classes appeared.",
-  "The first gain test (as is or flip y only, by the mean CTF fit of 4 movies: 3.70 vs 3.73 A) chose as is, the wrong orientation: its NU refinement reached 5.15 A (corrected masked FSC 0.143 of its halves). Measured afterwards: the raw frame sums of 6 movies correlate with the inverse gain flipped in y (r 0.605; as is 0.002), and the micrographs that run corrected keep the detector's pattern (mean of the 4 gain-test micrographs vs the gain flipped in y: r -0.029, vs the gain as is +0.049 - the values gain_test records; a first ad hoc check on the non-dose-weighted sums with another filter gave +0.139 / -0.099). The chain was run again with flip y; the gain test that replaced it (version 2: Celeris's raw-frame test, MotionCtf's rule, and cryoSPARC's 8 parameter combinations, the rotations left out for this non-square gain) chose flip y on its own (z 381 - 397, lead 477 - 499 over the next; pattern left 0.0003 vs 0.0264 next).",
-  "The RELION local auto-refine ran on a cluster GPU node with RELION 4.0.2 (every workstation GPU was in use by other jobs); the reconstructions and postprocess at the exported poses with RELION 5.0.1 on the workstation's CPUs."
+  "2D classes were chosen by eye from the class montages, as a user does: round 1 (blob picks, 50 classes) 20 clear top, side and tilted views as templates; round 2 (template picks, 50 classes) the 14 classes with sharp protein features (cryoSPARC class resolution 7 - 10 A), leaving out the 18 - 22 A fragment, edge and blob classes.",
+  "The steps cs-back and relion were first started at the same time; the state file each wrote kept the RELION step's copy and lost the cs-back step's map paths, so cs-back was run again alone (Import Particle Stack and Homogeneous Reconstruct Only made again; the first pair, run on the same export, is left in the project). The checks of both runs agreed.",
+  "relion_postprocess reports resolution by Fourier shell (box 320, 0.885 A/px: shell 95 = 2.981 A, shell 96 = 2.950 A): the RELION reconstruction at the exported poses and the Celeris refinement are one shell apart."
  ]
 }

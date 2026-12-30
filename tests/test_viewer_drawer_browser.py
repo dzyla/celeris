@@ -18,6 +18,8 @@ import os
 import numpy as np
 import pytest
 
+import volumejs
+
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "celeris", "web")
 
 
@@ -58,6 +60,19 @@ def _box(pg, sel):
                        " return {x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom}; }", sel)
 
 
+def framed_again(pg, home):
+    """The view framed by its height (dist = home). The view's resize observer frames it when its size changes, and a
+    browser delivers that at its next rendering step: on a hosted runner (software GL, a frame in flight) that is later than
+    the layout the test has already measured, so the framing is waited for, then asserted exactly."""
+    try:
+        pg.wait_for_function("([h]) => Math.abs(V.state.dist - h) < 1e-6", arg=[home], timeout=10000)
+    except Exception:                                   # noqa: BLE001 - say what the view looked like
+        pass
+    got = pg.evaluate("() => { const c = document.querySelector('#v3c'); return {dist: V.state.dist, zoomed: V.state.zoomed,"
+                      " w: c.clientWidth, h: c.clientHeight}; }")
+    assert abs(got["dist"] - home) < 1e-6, (got, home)
+
+
 @pytest.mark.skipif(not _chromium(), reason="needs playwright and its Chromium")
 def test_drawer_docks_beside_the_view_and_one_save_image(tmp_path):
     from playwright.sync_api import sync_playwright
@@ -74,7 +89,7 @@ def test_drawer_docks_beside_the_view_and_one_save_image(tmp_path):
         pg.route("http://drawer.test/", lambda r: r.fulfill(status=200, content_type="text/html", body=html))
         pg.route("http://drawer.test/ball.pay", lambda r: r.fulfill(status=200, content_type="application/octet-stream", body=pay))
         pg.goto("http://drawer.test/")
-        for name in ("volume.js", "v3geom.js", "v3tools.js"):
+        for name in (*volumejs.PARTS, "v3geom.js", "v3tools.js"):
             pg.add_script_tag(content=open(os.path.join(WEB, name), encoding="utf-8").read())
         pg.evaluate("""async () => {
           window.V = CelerisVolume.create(document.querySelector('#v3c'));
@@ -90,7 +105,7 @@ def test_drawer_docks_beside_the_view_and_one_save_image(tmp_path):
         assert pg.locator("#v3figure-save").count() == 0
         assert pg.evaluate("() => !!document.querySelector('.ctl > .v3save #v3s')")
         wide, home = _box(pg, "#v3c"), pg.evaluate("() => V.state.home")
-        assert abs(pg.evaluate("() => V.state.dist") - home) < 1e-6       # (a view wider than tall: framed by its height)
+        framed_again(pg, home)                          # (a view wider than tall: framed by its height)
         drawer = pg.locator(".v3drawer")
         assert drawer.count() == 1 and not drawer.is_visible()
         # open: a column between the view and the panel, the view narrower, nothing over the map
@@ -125,7 +140,7 @@ def test_drawer_docks_beside_the_view_and_one_save_image(tmp_path):
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(400)
         assert not drawer.is_visible() and abs(_box(pg, "#v3c")["w"] - wide["w"]) < 2
-        assert abs(pg.evaluate("() => V.state.dist") - home) < 1e-6
+        framed_again(pg, home)
         # a viewer too narrow for the three side by side (under 560 px of view left): the drawer in the panel's place
         pg.set_viewport_size({"width": 900, "height": 900})
         pg.wait_for_timeout(300)

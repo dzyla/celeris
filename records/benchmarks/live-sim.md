@@ -1,11 +1,12 @@
 # Live on a simulated collection: CB1-Gi (EMPIAR-10288), 2,756 movies at 400 per hour (2026-11-21)
 
 Post-fix status (2026-11-27): the refinement numbers (Live rounds, final 2.95 A, map-model vs 6N4B) predate the
-2026-11-25 refinement mask fix (1767a42a); not rerun (record postfix-rerun, section J). Its Celeris times were not re-measured on current code.
+2026-11-25 refinement mask fix (1767a42a); not rerun (record postfix-rerun-2026-11-27, section J). Its Celeris times are
+being re-measured on current code.
 
 Maturity plan step 4 (Live to alpha): one collection end to end, fed as a microscope feeds it, the Live page's
 defaults doing the rest, no intervention beyond the class choice and the symmetry. Record:
-records/data/live-sim.json (`scripts/live_sim_record.py`; case "CB1-Gi EMPIAR-10288", public
+records/data/live-sim-2026-11-21.json (`scripts/live_sim_record.py`; case "CB1-Gi EMPIAR-10288", public
 data). Times are from the first movie's arrival (11:57:56 local) unless a clock time is given.
 
 **Verdict: the alpha bar is not met.** Three actions were needed by the session (a restart after an out-of-memory
@@ -27,7 +28,7 @@ pass. A repeat on the fixed code is needed before Live moves up.
   the estimate too); Pick diameter 100 A; symmetry C1 on ab initio / refine. Everything else default; the select rule
   "resolution" (10 A, 0.5 %) is the stand-in for the user's class choice.
 - Machine: one workstation, 32 threads, 122 GB RAM, 1x RTX PRO 6000 Blackwell Max-Q (96 GB) + 3x RTX PRO 4000
-  Blackwell (24 GB), shared with other agents' jobs through the GPU ledger (a cryoSPARC benchmark, model-building
+  Blackwell (24 GB), shared with other jobs through the GPU ledger (a cryoSPARC benchmark, model-building
   scoring, a regression run). Movies on a SATA hard disk, project on an NVMe SSD. The session ran in a systemd memory
   limit (90 GB, later its own units) so that it could not take the shared machine down.
 - Harness: `scripts/e2e_bench.py live --copy rename --per-hour 400` (a private dashboard on 127.0.0.1 ticks the session
@@ -203,8 +204,8 @@ its job folders (maps, FSC curves, logs) and the kept round maps remain on the w
 
 The same simulated collection (2,756 movies of EMPIAR-10288 at 400 movies per hour, particle diameter 100 A, symmetry C1)
 was repeated on frozen code (tag bench-2026-11-30, 1dd9c9fb) with no operator action allowed. Protocol, written
-before the session: records/data/e7-live-repeat-protocol.json. Data of the session (every round, lag, job
-and score): records/data/live-sim-e7.json. Hardware: one workstation with an RTX PRO 6000 Blackwell Max-Q
+before the session: records/data/e7-live-repeat-protocol-2026-11-30.json. Data of the session (every round, lag, job
+and score): records/data/live-sim-e7-2026-11-30.json. Hardware: one workstation with an RTX PRO 6000 Blackwell Max-Q
 and three RTX PRO 4000 Blackwell GPUs.
 
 - Interventions needed: none (no stall, failure, review hold or out-of-memory kill; every job finished without a

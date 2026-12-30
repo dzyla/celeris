@@ -137,6 +137,21 @@ def unit_progress(log, frac: float, what: str, tag: str) -> bool:
 RESULTS_PER_WORKER = 2       # map_devices: units a worker may have running or waiting for the caller at once
 
 
+RESULT_WAIT_S = 0.5     # map_devices: the calling thread's wait for a result, in steps of this many seconds
+
+
+def _next_result(res: queue.Queue):
+    """The next item of the workers' result queue, waited for in short steps. A process-directed signal (SIGTERM,
+    SIGINT) may be delivered to a worker thread: CPython then only sets a flag, and its handler runs on the main thread
+    at its next bytecode - a wait with no timeout left a cancelled job running until a worker finished its unit
+    (seconds to minutes: a Polish movie, a tomography series), past the scheduler's SIGKILL."""
+    while True:
+        try:
+            return res.get(timeout=RESULT_WAIT_S)
+        except queue.Empty:
+            continue
+
+
 def map_devices(devs: list, items: Iterable, work: Callable, done: Callable | None = None,
                 init: Callable | None = None, stop: threading.Event | None = None, label: Callable | None = None,
                 log: UnitLog | None = None, steps=None) -> int:
@@ -210,7 +225,7 @@ def map_devices(devs: list, items: Iterable, work: Callable, done: Callable | No
     err, ended, n = None, 0, 0
     try:
         while ended < len(threads):
-            x = res.get()
+            x = _next_result(res)
             if x is _END:
                 ended += 1
                 continue

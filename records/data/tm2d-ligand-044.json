@@ -1,0 +1,2314 @@
+{
+ "record": "tm2d-ligand",
+ "note": "EMPIAR-11842, human 20S proteasome with TDI-8304; apo template 4R3O. The protocol's template arms at Celeris b3a7e33d5 (0.4.4 release head, TemplateMatch defaults near_misses off and expect share 0.75): one GPU job (NVIDIA RTX 4500 Ada Generation) on a copy of the 1cfcef747 project, keeping that run's shared stage (Import, MotionCtf, Curate) and arm C (template-free; no TemplateMatch job) and making again arm T1 (ModelMap, TemplateMatch, Extract, Reconstruct, Refine3D, CtfRefine, Refine3D), the noise control, arm T2, every score, the verdict and the ligand refinement (refine_eval.py, given the new T1 final map's resolution). scores = every measure of the run (the run's scores file); verdict = the reading rule applied mechanically (verdict.py of the bundle's run folder); routes = job times, numbers and warnings of each arm (shared and classical: the reused jobs' routes of the earlier run); refine = RefineModel of 8UD9 into arm T1's final map from both starts; calibration = the protocol's scores on the deposited map EMD-42148, made before any GPU job of the first run and not repeated. Paths in the project: <project>.",
+ "commit": "b3a7e33d57ca85359c32adf0f5e515d2a9a6d32e",
+ "runs": {
+  "T1_nulls_T2_scores_verdict_refine": {
+   "cluster_job": "97336",
+   "card": "NVIDIA RTX 4500 Ada Generation",
+   "phases": "template:T1 nulls score:T1 template:T2 score:all verdict refine_eval"
+  },
+  "reused_shared_and_C": {
+   "cluster_job": "96751 / 96944",
+   "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+   "jobs": "Import 001, MotionCtf 002, Curate 003; arm C 018-026"
+  }
+ },
+ "scores": {
+  "ids": {
+   "imp": 1,
+   "motion": 2,
+   "curate": 3,
+   "C": {
+    "pick": 18,
+    "initialmodel": 22,
+    "reextract": 23,
+    "refine3d": 24,
+    "ctfrefine_2": 25,
+    "refine3d_3": 26,
+    "final": 26
+   },
+   "modelmap_T1": 27,
+   "template_file_T1": "<project>/jobs/027_modelmap_apo_4R3O_c2z_3A/maps/j027_map.mrc",
+   "T1": {
+    "templatematch": 28,
+    "extract": 29,
+    "reconstruct": 30,
+    "refine3d": 31,
+    "ctfrefine_2": 32,
+    "refine3d_3": 33,
+    "final": 33
+   },
+   "nulls": {
+    "real": {
+     "micrographs": 30,
+     "picks": 2085,
+     "per_micrograph_mean": 69.5,
+     "per_micrograph_max": 183,
+     "threshold_median": 7.572,
+     "z_max": 12.68
+    },
+    "null_phase_s0": {
+     "micrographs": 30,
+     "picks": 1,
+     "per_micrograph_mean": 0.033,
+     "per_micrograph_max": 1,
+     "threshold_median": 7.572,
+     "z_max": 7.7
+    },
+    "seconds": 247.0,
+    "n": 30
+   },
+   "modelmap_T2": 34,
+   "template_file_T2": "<project>/jobs/034_modelmap_apo_4R3O_c2z_3A/maps/j034_map.mrc",
+   "T2": {
+    "templatematch": 35,
+    "extract": 36,
+    "reconstruct": 37,
+    "refine3d": 38,
+    "ctfrefine_2": 39,
+    "refine3d_3": 40,
+    "final": 40
+   }
+  },
+  "maps": {
+   "a_T1_final": {
+    "job": 33,
+    "type": "Refine3D",
+    "resolution_a": 2.87,
+    "resolution_interp_a": 2.85,
+    "particles": 34087,
+    "half1": "<project>/jobs/033_refine3d_C2_on032/maps/j033_half1_unfil.mrc",
+    "half2": "<project>/jobs/033_refine3d_C2_on032/maps/j033_half2_unfil.mrc",
+    "sites": {
+     "beta5_L": {
+      "dz": 2.603,
+      "frac_atoms_d_pos": 1.0,
+      "map_z": 0.998,
+      "map_ratio_to_protein_atoms": 0.709
+     },
+     "beta5_Z": {
+      "dz": 2.639,
+      "frac_atoms_d_pos": 1.0,
+      "map_z": 1.021,
+      "map_ratio_to_protein_atoms": 0.726
+     },
+     "beta1_M": {
+      "dz": -0.208,
+      "frac_atoms_d_pos": 0.372,
+      "map_z": -0.185,
+      "map_ratio_to_protein_atoms": -0.131
+     },
+     "beta1_a": {
+      "dz": -0.208,
+      "frac_atoms_d_pos": 0.372,
+      "map_z": -0.188,
+      "map_ratio_to_protein_atoms": -0.134
+     },
+     "beta2_K": {
+      "dz": -0.159,
+      "frac_atoms_d_pos": 0.395,
+      "map_z": -0.585,
+      "map_ratio_to_protein_atoms": -0.416
+     },
+     "beta2_Y": {
+      "dz": -0.176,
+      "frac_atoms_d_pos": 0.395,
+      "map_z": -0.588,
+      "map_ratio_to_protein_atoms": -0.418
+     }
+    },
+    "met45": {
+     "beta5_L": {
+      "apo_chain": "Z",
+      "sd_ce_shift_a": 2.41,
+      "z_holo": 0.633,
+      "z_apo": 0.029,
+      "holo_minus_apo": 0.604
+     },
+     "beta5_Z": {
+      "apo_chain": "L",
+      "sd_ce_shift_a": 2.46,
+      "z_holo": 0.644,
+      "z_apo": 0.011,
+      "holo_minus_apo": 0.634
+     }
+    },
+    "site_hand": "as is",
+    "dock": {
+     "cc_mask": 0.7728,
+     "map_z_protein_atoms": 1.407,
+     "ok": true
+    },
+    "q": {
+     "name": "a_T1_final",
+     "apix": 0.9315,
+     "notes": [
+      "[voltools] aligned: rotation 179.75 deg, shift [-0.0, -0.0, 0.49000000953674316] A, score 0.888 (hands at the search level: this 0.865, other 0.435); FSC 0.5 at 3.43 A, 0.143 at 2.73 A (24.0 s)",
+      "[dock] flipped False, rotation 179.748 deg, scale 1.002, mean FSC 8-3.5 A 0.767"
+     ],
+     "q_protein": 0.5661,
+     "q_ligand": 0.574,
+     "q_ligand_per_copy": {
+      "L": 0.5685,
+      "Z": 0.5796
+     },
+     "ligand_ratio": 1.0139,
+     "q_sphere_residues": 0.6311,
+     "sphere_ratio": 1.1148,
+     "sphere_residues": 61
+    }
+   },
+   "a0_T1_reconstruct": {
+    "job": 30,
+    "type": "Reconstruct",
+    "resolution_a": 3.01,
+    "resolution_interp_a": 3.001,
+    "particles": 34090,
+    "half1": "<project>/jobs/030_reconstruct_C2_from028/maps/j030_half1_unfil.mrc",
+    "half2": "<project>/jobs/030_reconstruct_C2_from028/maps/j030_half2_unfil.mrc",
+    "sites": {
+     "beta5_L": {
+      "dz": 2.148,
+      "frac_atoms_d_pos": 1.0,
+      "map_z": 0.755,
+      "map_ratio_to_protein_atoms": 0.574
+     },
+     "beta5_Z": {
+      "dz": 2.154,
+      "frac_atoms_d_pos": 1.0,
+      "map_z": 0.761,
+      "map_ratio_to_protein_atoms": 0.578
+     },
+     "beta1_M": {
+      "dz": -0.26,
+      "frac_atoms_d_pos": 0.372,
+      "map_z": -0.234,
+      "map_ratio_to_protein_atoms": -0.178
+     },
+     "beta1_a": {
+      "dz": -0.257,
+      "frac_atoms_d_pos": 0.372,
+      "map_z": -0.235,
+      "map_ratio_to_protein_atoms": -0.179
+     },
+     "beta2_K": {
+      "dz": -0.123,
+      "frac_atoms_d_pos": 0.442,
+      "map_z": -0.569,
+      "map_ratio_to_protein_atoms": -0.432
+     },
+     "beta2_Y": {
+      "dz": -0.137,
+      "frac_atoms_d_pos": 0.419,
+      "map_z": -0.57,
+      "map_ratio_to_protein_atoms": -0.433
+     }
+    },
+    "met45": {
+     "beta5_L": {
+      "apo_chain": "Z",
+      "sd_ce_shift_a": 2.41,
+      "z_holo": 0.186,
+      "z_apo": 0.196,
+      "holo_minus_apo": -0.01
+     },
+     "beta5_Z": {
+      "apo_chain": "L",
+      "sd_ce_shift_a": 2.46,
+      "z_holo": 0.193,
+      "z_apo": 0.158,
+      "holo_minus_apo": 0.035
+     }
+    },
+    "site_hand": "as is",
+    "dock": {
+     "cc_mask": 0.7564,
+     "map_z_protein_atoms": 1.316,
+     "ok": true
+    },
+    "q": {
+     "name": "a0_T1_reconstruct",
+     "apix": 0.9315,
+     "notes": [
+      "[voltools] aligned: rotation 179.76 deg, shift [0.0, -0.0, 0.4699999988079071] A, score 0.880 (hands at the search level: this 0.871, other 0.442); FSC 0.5 at 3.73 A, 0.143 at 3.01 A (23.7 s)",
+      "[dock] flipped False, rotation 179.756 deg, scale 1.002, mean FSC 8-3.5 A 0.725"
+     ],
+     "q_protein": 0.5362,
+     "q_ligand": 0.5052,
+     "q_ligand_per_copy": {
+      "L": 0.5038,
+      "Z": 0.5067
+     },
+     "ligand_ratio": 0.9422,
+     "q_sphere_residues": 0.6029,
+     "sphere_ratio": 1.1244,
+     "sphere_residues": 61
+    }
+   },
+   "a_T1_refine1": {
+    "job": 31,
+    "type": "Refine3D",
+    "resolution_a": 3.14,
+    "resolution_interp_a": 3.109,
+    "particles": 34090,
+    "half1": "<project>/jobs/031_refine3d_C2_on029/maps/j031_half1_unfil.mrc",
+    "half2": "<project>/jobs/031_refine3d_C2_on029/maps/j031_half2_unfil.mrc",
+    "sites": {
+     "beta5_L": {
+      "dz": 2.241,
+      "frac_atoms_d_pos": 1.0,
+      "map_z": 0.802,
+      "map_ratio_to_protein_atoms": 0.635
+     },
+     "beta5_Z": {
+      "dz": 2.26,
+      "frac_atoms_d_pos": 1.0,
+      "map_z": 0.818,
+      "map_ratio_to_protein_atoms": 0.648
+     },
+     "beta1_M": {
+      "dz": -0.352,
+      "frac_atoms_d_pos": 0.326,
+      "map_z": -0.3,
+      "map_ratio_to_protein_atoms": -0.238
+     },
+     "beta1_a": {
+      "dz": -0.349,
+      "frac_atoms_d_pos": 0.279,
+      "map_z": -0.301,
+      "map_ratio_to_protein_atoms": -0.238
+     },
+     "beta2_K": {
+      "dz": -0.141,
+      "frac_atoms_d_pos": 0.419,
+      "map_z": -0.593,
+      "map_ratio_to_protein_atoms": -0.47
+     },
+     "beta2_Y": {
+      "dz": -0.156,
+      "frac_atoms_d_pos": 0.419,
+      "map_z": -0.594,
+      "map_ratio_to_protein_atoms": -0.471
+     }
+    },
+    "met45": {
+     "beta5_L": {
+      "apo_chain": "Z",
+      "sd_ce_shift_a": 2.41,
+      "z_holo": 0.154,
+      "z_apo": -0.038,
+      "holo_minus_apo": 0.192
+     },
+     "beta5_Z": {
+      "apo_chain": "L",
+      "sd_ce_shift_a": 2.46,
+      "z_holo": 0.155,
+      "z_apo": -0.069,
+      "holo_minus_apo": 0.223
+     }
+    },
+    "site_hand": "as is",
+    "dock": {
+     "cc_mask": 0.7573,
+     "map_z_protein_atoms": 1.262,
+     "ok": true
+    },
+    "q": {
+     "name": "a_T1_refine1",
+     "apix": 0.9315,
+     "notes": [
+      "[voltools] aligned: rotation 179.76 deg, shift [0.0, -0.0, 0.5] A, score 0.891 (hands at the search level: this 0.866, other 0.437); FSC 0.5 at 3.64 A, 0.143 at 3.01 A (23.6 s)",
+      "[dock] flipped False, rotation 179.756 deg, scale 1.002, mean FSC 8-3.5 A 0.743"
+     ],
+     "q_protein": 0.5111,
+     "q_ligand": 0.4842,
+     "q_ligand_per_copy": {
+      "L": 0.4791,
+      "Z": 0.4892
+     },
+     "ligand_ratio": 0.9473,
+     "q_sphere_residues": 0.5571,
+     "sphere_ratio": 1.0899,
+     "sphere_residues": 61
+    }
+   },
+   "a2_T2_final": {
+    "job": 40,
+    "type": "Refine3D",
+    "resolution_a": 2.84,
+    "resolution_interp_a": 2.821,
+    "particles": 33028,
+    "half1": "<project>/jobs/040_refine3d_C2_on039/maps/j040_half1_unfil.mrc",
+    "half2": "<project>/jobs/040_refine3d_C2_on039/maps/j040_half2_unfil.mrc",
+    "sites": {
+     "beta5_L": {
+      "dz": 2.62,
+      "frac_atoms_d_pos": 1.0,
+      "map_z": 1.003,
+      "map_ratio_to_protein_atoms": 0.712
+     },
+     "beta5_Z": {
+      "dz": 2.654,
+      "frac_atoms_d_pos": 1.0,
+      "map_z": 1.024,
+      "map_ratio_to_protein_atoms": 0.728
+     },
+     "beta1_M": {
+      "dz": -0.194,
+      "frac_atoms_d_pos": 0.419,
+      "map_z": -0.175,
+      "map_ratio_to_protein_atoms": -0.124
+     },
+     "beta1_a": {
+      "dz": -0.194,
+      "frac_atoms_d_pos": 0.395,
+      "map_z": -0.178,
+      "map_ratio_to_protein_atoms": -0.127
+     },
+     "beta2_K": {
+      "dz": -0.161,
+      "frac_atoms_d_pos": 0.465,
+      "map_z": -0.584,
+      "map_ratio_to_protein_atoms": -0.415
+     },
+     "beta2_Y": {
+      "dz": -0.178,
+      "frac_atoms_d_pos": 0.465,
+      "map_z": -0.587,
+      "map_ratio_to_protein_atoms": -0.417
+     }
+    },
+    "met45": {
+     "beta5_L": {
+      "apo_chain": "Z",
+      "sd_ce_shift_a": 2.41,
+      "z_holo": 0.538,
+      "z_apo": -0.055,
+      "holo_minus_apo": 0.593
+     },
+     "beta5_Z": {
+      "apo_chain": "L",
+      "sd_ce_shift_a": 2.46,
+      "z_holo": 0.549,
+      "z_apo": -0.081,
+      "holo_minus_apo": 0.631
+     }
+    },
+    "site_hand": "as is",
+    "dock": {
+     "cc_mask": 0.7746,
+     "map_z_protein_atoms": 1.407,
+     "ok": true
+    },
+    "q": {
+     "name": "a2_T2_final",
+     "apix": 0.9315,
+     "notes": [
+      "[voltools] aligned: rotation 179.75 deg, shift [-0.0, -0.0, 0.5] A, score 0.887 (hands at the search level: this 0.865, other 0.435); FSC 0.5 at 3.43 A, 0.143 at 2.73 A (23.6 s)",
+      "[dock] flipped False, rotation 179.748 deg, scale 1.002, mean FSC 8-3.5 A 0.763"
+     ],
+     "q_protein": 0.5657,
+     "q_ligand": 0.5763,
+     "q_ligand_per_copy": {
+      "L": 0.5705,
+      "Z": 0.5821
+     },
+     "ligand_ratio": 1.0188,
+     "q_sphere_residues": 0.6317,
+     "sphere_ratio": 1.1167,
+     "sphere_residues": 61
+    }
+   },
+   "a20_T2_reconstruct": {
+    "job": 37,
+    "type": "Reconstruct",
+    "resolution_a": 3.04,
+    "resolution_interp_a": 3.034,
+    "particles": 33031,
+    "half1": "<project>/jobs/037_reconstruct_C2_from035/maps/j037_half1_unfil.mrc",
+    "half2": "<project>/jobs/037_reconstruct_C2_from035/maps/j037_half2_unfil.mrc",
+    "sites": {
+     "beta5_L": {
+      "dz": 2.119,
+      "frac_atoms_d_pos": 1.0,
+      "map_z": 0.739,
+      "map_ratio_to_protein_atoms": 0.564
+     },
+     "beta5_Z": {
+      "dz": 2.123,
+      "frac_atoms_d_pos": 1.0,
+      "map_z": 0.745,
+      "map_ratio_to_protein_atoms": 0.568
+     },
+     "beta1_M": {
+      "dz": -0.276,
+      "frac_atoms_d_pos": 0.372,
+      "map_z": -0.246,
+      "map_ratio_to_protein_atoms": -0.188
+     },
+     "beta1_a": {
+      "dz": -0.277,
+      "frac_atoms_d_pos": 0.372,
+      "map_z": -0.25,
+      "map_ratio_to_protein_atoms": -0.19
+     },
+     "beta2_K": {
+      "dz": -0.079,
+      "frac_atoms_d_pos": 0.488,
+      "map_z": -0.542,
+      "map_ratio_to_protein_atoms": -0.413
+     },
+     "beta2_Y": {
+      "dz": -0.09,
+      "frac_atoms_d_pos": 0.465,
+      "map_z": -0.541,
+      "map_ratio_to_protein_atoms": -0.412
+     }
+    },
+    "met45": {
+     "beta5_L": {
+      "apo_chain": "Z",
+      "sd_ce_shift_a": 2.41,
+      "z_holo": 0.086,
+      "z_apo": -0.009,
+      "holo_minus_apo": 0.095
+     },
+     "beta5_Z": {
+      "apo_chain": "L",
+      "sd_ce_shift_a": 2.46,
+      "z_holo": 0.094,
+      "z_apo": -0.03,
+      "holo_minus_apo": 0.123
+     }
+    },
+    "site_hand": "as is",
+    "dock": {
+     "cc_mask": 0.7547,
+     "map_z_protein_atoms": 1.311,
+     "ok": true
+    },
+    "q": {
+     "name": "a20_T2_reconstruct",
+     "apix": 0.9315,
+     "notes": [
+      "[voltools] aligned: rotation 179.76 deg, shift [0.0, -0.0, 0.4699999988079071] A, score 0.879 (hands at the search level: this 0.871, other 0.441); FSC 0.5 at 3.73 A, 0.143 at 3.01 A (23.7 s)",
+      "[dock] flipped False, rotation 179.756 deg, scale 1.002, mean FSC 8-3.5 A 0.722"
+     ],
+     "q_protein": 0.5348,
+     "q_ligand": 0.4885,
+     "q_ligand_per_copy": {
+      "L": 0.4854,
+      "Z": 0.4916
+     },
+     "ligand_ratio": 0.9135,
+     "q_sphere_residues": 0.5988,
+     "sphere_ratio": 1.1198,
+     "sphere_residues": 61
+    }
+   },
+   "b_C_final": {
+    "job": 26,
+    "type": "Refine3D",
+    "resolution_a": 3.59,
+    "resolution_interp_a": 3.569,
+    "particles": 71369,
+    "half1": "<project>/jobs/026_refine3d_C2_on025/maps/j026_half1_unfil.mrc",
+    "half2": "<project>/jobs/026_refine3d_C2_on025/maps/j026_half2_unfil.mrc",
+    "sites": {
+     "beta5_L": {
+      "dz": 0.016,
+      "frac_atoms_d_pos": 0.488,
+      "map_z": -0.371,
+      "map_ratio_to_protein_atoms": -0.641
+     },
+     "beta5_Z": {
+      "dz": 0.055,
+      "frac_atoms_d_pos": 0.535,
+      "map_z": -0.333,
+      "map_ratio_to_protein_atoms": -0.577
+     },
+     "beta1_M": {
+      "dz": -0.122,
+      "frac_atoms_d_pos": 0.442,
+      "map_z": -0.146,
+      "map_ratio_to_protein_atoms": -0.253
+     },
+     "beta1_a": {
+      "dz": -0.145,
+      "frac_atoms_d_pos": 0.419,
+      "map_z": -0.167,
+      "map_ratio_to_protein_atoms": -0.289
+     },
+     "beta2_K": {
+      "dz": 0.025,
+      "frac_atoms_d_pos": 0.488,
+      "map_z": -0.274,
+      "map_ratio_to_protein_atoms": -0.474
+     },
+     "beta2_Y": {
+      "dz": 0.03,
+      "frac_atoms_d_pos": 0.581,
+      "map_z": -0.265,
+      "map_ratio_to_protein_atoms": -0.459
+     }
+    },
+    "met45": {
+     "beta5_L": {
+      "apo_chain": "Z",
+      "sd_ce_shift_a": 2.4,
+      "z_holo": -0.505,
+      "z_apo": -1.24,
+      "holo_minus_apo": 0.735
+     },
+     "beta5_Z": {
+      "apo_chain": "L",
+      "sd_ce_shift_a": 2.45,
+      "z_holo": -0.569,
+      "z_apo": -1.224,
+      "holo_minus_apo": 0.655
+     }
+    },
+    "site_hand": "mirrored",
+    "dock": {
+     "cc_mask": 0.4077,
+     "map_z_protein_atoms": 0.578,
+     "ok": true
+    },
+    "q": {
+     "name": "b_C_final",
+     "apix": 0.9315,
+     "notes": [
+      "[voltools] aligned: hand flipped, rotation 142.61 deg, shift [0.009999999776482582, 0.0, -0.03999999910593033] A, score 0.757 (hands at the search level: this 0.681, other 0.475); FSC 0.5 at 8.06 A, 0.143 at 3.87 A (23.2 s)",
+      "[dock] flipped True, rotation 142.609 deg, scale 0.998, mean FSC 8-3.5 A 0.309"
+     ],
+     "q_protein": 0.2136,
+     "q_ligand": 0.1076,
+     "q_ligand_per_copy": {
+      "L": 0.0916,
+      "Z": 0.1237
+     },
+     "ligand_ratio": 0.5036,
+     "q_sphere_residues": 0.3013,
+     "sphere_ratio": 1.4103,
+     "sphere_residues": 61
+    }
+   },
+   "b_C_refine1": {
+    "job": 24,
+    "type": "Refine3D",
+    "resolution_a": 3.77,
+    "resolution_interp_a": 3.73,
+    "particles": 71767,
+    "half1": "<project>/jobs/024_refine3d_C2_on023/maps/j024_half1_unfil.mrc",
+    "half2": "<project>/jobs/024_refine3d_C2_on023/maps/j024_half2_unfil.mrc",
+    "sites": {
+     "beta5_L": {
+      "dz": 0.11,
+      "frac_atoms_d_pos": 0.581,
+      "map_z": -0.29,
+      "map_ratio_to_protein_atoms": -0.538
+     },
+     "beta5_Z": {
+      "dz": 0.022,
+      "frac_atoms_d_pos": 0.535,
+      "map_z": -0.369,
+      "map_ratio_to_protein_atoms": -0.684
+     },
+     "beta1_M": {
+      "dz": -0.273,
+      "frac_atoms_d_pos": 0.349,
+      "map_z": -0.282,
+      "map_ratio_to_protein_atoms": -0.524
+     },
+     "beta1_a": {
+      "dz": -0.276,
+      "frac_atoms_d_pos": 0.302,
+      "map_z": -0.29,
+      "map_ratio_to_protein_atoms": -0.538
+     },
+     "beta2_K": {
+      "dz": -0.02,
+      "frac_atoms_d_pos": 0.465,
+      "map_z": -0.32,
+      "map_ratio_to_protein_atoms": -0.593
+     },
+     "beta2_Y": {
+      "dz": 0.004,
+      "frac_atoms_d_pos": 0.535,
+      "map_z": -0.293,
+      "map_ratio_to_protein_atoms": -0.544
+     }
+    },
+    "met45": {
+     "beta5_L": {
+      "apo_chain": "Z",
+      "sd_ce_shift_a": 2.4,
+      "z_holo": -0.899,
+      "z_apo": -1.446,
+      "holo_minus_apo": 0.547
+     },
+     "beta5_Z": {
+      "apo_chain": "L",
+      "sd_ce_shift_a": 2.45,
+      "z_holo": -0.728,
+      "z_apo": -1.579,
+      "holo_minus_apo": 0.852
+     }
+    },
+    "site_hand": "mirrored",
+    "dock": {
+     "cc_mask": 0.3991,
+     "map_z_protein_atoms": 0.539,
+     "ok": true
+    },
+    "q": {
+     "name": "b_C_refine1",
+     "apix": 0.9315,
+     "notes": [
+      "[voltools] aligned: hand flipped, rotation 37.39 deg, shift [0.009999999776482582, -0.0, -0.07999999821186066] A, score 0.761 (hands at the search level: this 0.681, other 0.478); FSC 0.5 at 8.06 A, 0.143 at 3.92 A (23.4 s)",
+      "[dock] flipped True, rotation 37.394 deg, scale 0.998, mean FSC 8-3.5 A 0.286"
+     ],
+     "q_protein": 0.1946,
+     "q_ligand": 0.1363,
+     "q_ligand_per_copy": {
+      "L": 0.1671,
+      "Z": 0.1055
+     },
+     "ligand_ratio": 0.7002,
+     "q_sphere_residues": 0.2686,
+     "sphere_ratio": 1.3799,
+     "sphere_residues": 61
+    }
+   },
+   "c_template_T1": {
+    "job": 28,
+    "file": "<project>/jobs/028_templatematch_fast_3.5A_C2/maps/j028_map.mrc",
+    "sites": {
+     "beta5_L": {
+      "dz": -0.006,
+      "frac_atoms_d_pos": 0.209,
+      "map_z": -0.85,
+      "map_ratio_to_protein_atoms": -0.583
+     },
+     "beta5_Z": {
+      "dz": -0.03,
+      "frac_atoms_d_pos": 0.256,
+      "map_z": -0.853,
+      "map_ratio_to_protein_atoms": -0.585
+     },
+     "beta1_M": {
+      "dz": -0.006,
+      "frac_atoms_d_pos": 0.512,
+      "map_z": -0.058,
+      "map_ratio_to_protein_atoms": -0.04
+     },
+     "beta1_a": {
+      "dz": 0.126,
+      "frac_atoms_d_pos": 0.605,
+      "map_z": -0.049,
+      "map_ratio_to_protein_atoms": -0.034
+     },
+     "beta2_K": {
+      "dz": -0.042,
+      "frac_atoms_d_pos": 0.326,
+      "map_z": -0.643,
+      "map_ratio_to_protein_atoms": -0.441
+     },
+     "beta2_Y": {
+      "dz": -0.063,
+      "frac_atoms_d_pos": 0.256,
+      "map_z": -0.628,
+      "map_ratio_to_protein_atoms": -0.43
+     }
+    },
+    "met45": {
+     "beta5_L": {
+      "apo_chain": "Z",
+      "sd_ce_shift_a": 2.41,
+      "z_holo": -0.302,
+      "z_apo": 1.647,
+      "holo_minus_apo": -1.948
+     },
+     "beta5_Z": {
+      "apo_chain": "L",
+      "sd_ce_shift_a": 2.46,
+      "z_holo": -0.311,
+      "z_apo": 1.646,
+      "holo_minus_apo": -1.957
+     }
+    },
+    "site_hand": "as is",
+    "dock": {
+     "cc_mask": 0.9898,
+     "map_z_protein_atoms": 1.458,
+     "ok": true
+    },
+    "q": {
+     "name": "c_template_T1",
+     "apix": 1.0,
+     "notes": [
+      "[voltools] aligned: rotation 0.04 deg, shift [0.05000000074505806, 0.10000000149011612, 0.4399999976158142] A, score 0.938 (hands at the search level: this 0.921, other 0.423); FSC 0.5 at 2.64 A, 0.143 at 2.64 A (23.4 s)",
+      "[dock] flipped False, rotation 0.04 deg, scale 1.003, mean FSC 8-3.5 A 0.879"
+     ],
+     "q_protein": 0.5743,
+     "q_ligand": -0.0272,
+     "q_ligand_per_copy": {
+      "L": -0.0201,
+      "Z": -0.0344
+     },
+     "ligand_ratio": -0.0474,
+     "q_sphere_residues": 0.5632,
+     "sphere_ratio": 0.9807,
+     "sphere_residues": 61
+    }
+   },
+   "c_template_T2": {
+    "job": 35,
+    "file": "<project>/jobs/035_templatematch_fast_3.5A_C2_omit/maps/j035_map.mrc",
+    "sites": {
+     "beta5_L": {
+      "dz": -0.345,
+      "frac_atoms_d_pos": 0.349,
+      "map_z": -0.906,
+      "map_ratio_to_protein_atoms": -0.625
+     },
+     "beta5_Z": {
+      "dz": -0.347,
+      "frac_atoms_d_pos": 0.372,
+      "map_z": -0.906,
+      "map_ratio_to_protein_atoms": -0.625
+     },
+     "beta1_M": {
+      "dz": 0.03,
+      "frac_atoms_d_pos": 0.581,
+      "map_z": -0.051,
+      "map_ratio_to_protein_atoms": -0.035
+     },
+     "beta1_a": {
+      "dz": 0.136,
+      "frac_atoms_d_pos": 0.628,
+      "map_z": -0.042,
+      "map_ratio_to_protein_atoms": -0.029
+     },
+     "beta2_K": {
+      "dz": -0.024,
+      "frac_atoms_d_pos": 0.326,
+      "map_z": -0.637,
+      "map_ratio_to_protein_atoms": -0.44
+     },
+     "beta2_Y": {
+      "dz": -0.038,
+      "frac_atoms_d_pos": 0.302,
+      "map_z": -0.622,
+      "map_ratio_to_protein_atoms": -0.429
+     }
+    },
+    "met45": {
+     "beta5_L": {
+      "apo_chain": "Z",
+      "sd_ce_shift_a": 2.41,
+      "z_holo": -0.799,
+      "z_apo": -0.906,
+      "holo_minus_apo": 0.107
+     },
+     "beta5_Z": {
+      "apo_chain": "L",
+      "sd_ce_shift_a": 2.46,
+      "z_holo": -0.813,
+      "z_apo": -0.906,
+      "holo_minus_apo": 0.092
+     }
+    },
+    "site_hand": "as is",
+    "dock": {
+     "cc_mask": 0.984,
+     "map_z_protein_atoms": 1.45,
+     "ok": true
+    },
+    "q": {
+     "name": "c_template_T2",
+     "apix": 1.0,
+     "notes": [
+      "[voltools] aligned: rotation 0.04 deg, shift [0.05000000074505806, 0.10000000149011612, 0.4399999976158142] A, score 0.935 (hands at the search level: this 0.909, other 0.417); FSC 0.5 at 2.74 A, 0.143 at 2.67 A (23.2 s)",
+      "[dock] flipped False, rotation 0.044 deg, scale 1.003, mean FSC 8-3.5 A 0.876"
+     ],
+     "q_protein": 0.5691,
+     "q_ligand": -0.0757,
+     "q_ligand_per_copy": {
+      "L": -0.066,
+      "Z": -0.0853
+     },
+     "ligand_ratio": -0.133,
+     "q_sphere_residues": 0.0363,
+     "sphere_ratio": 0.0638,
+     "sphere_residues": 61
+    }
+   }
+  },
+  "picks": {
+   "T1": {
+    "job": 28,
+    "picks": 34090,
+    "micrographs": 465,
+    "per_micrograph": 73.31,
+    "z_median": 8.52,
+    "threshold": 7.572,
+    "pairs_32_55a": 283,
+    "pairs_32_55a_pose_gt15": 281,
+    "share_picks_in_pose_pairs": 0.0158
+   },
+   "T2": {
+    "job": 35,
+    "picks": 33031,
+    "micrographs": 465,
+    "per_micrograph": 71.03,
+    "z_median": 8.51,
+    "threshold": 7.572,
+    "pairs_32_55a": 262,
+    "pairs_32_55a_pose_gt15": 261,
+    "share_picks_in_pose_pairs": 0.0153
+   },
+   "C_blob": {
+    "job": 18,
+    "picks": 188504,
+    "micrographs": 477
+   }
+  },
+  "mapmodel": {
+   "rows": [
+    {
+     "job": 33,
+     "name": "033_refine3d_C2_on032",
+     "type": "Refine3D",
+     "resolution_a": 2.87,
+     "resolution_interp_a": 2.85,
+     "apix": 0.9315,
+     "box": 320,
+     "cc_mask": 0.8008,
+     "mm_fsc05_a": 2.84,
+     "hand_mirrored": false,
+     "dock_log": [
+      "[dock] flipped False, rotation 19.641 deg, scale 1.001, mean FSC 8-3.5 A 0.882"
+     ],
+     "mm_8_5": 0.8688,
+     "mm_5_4": 0.9249,
+     "mm_4_3.5": 0.8799,
+     "mm_3.5_3": 0.7436,
+     "mm_3_2.5": 0.4117
+    },
+    {
+     "job": 30,
+     "name": "030_reconstruct_C2_from028",
+     "type": "Reconstruct",
+     "resolution_a": 3.01,
+     "resolution_interp_a": 3.001,
+     "apix": 0.9315,
+     "box": 320,
+     "cc_mask": 0.7544,
+     "mm_fsc05_a": 3.012,
+     "hand_mirrored": false,
+     "dock_log": [
+      "[dock] flipped False, rotation 19.641 deg, scale 1.002, mean FSC 8-3.5 A 0.885"
+     ],
+     "mm_8_5": 0.8787,
+     "mm_5_4": 0.9291,
+     "mm_4_3.5": 0.8661,
+     "mm_3.5_3": 0.6608,
+     "mm_3_2.5": 0.307
+    },
+    {
+     "job": 31,
+     "name": "031_refine3d_C2_on029",
+     "type": "Refine3D",
+     "resolution_a": 3.14,
+     "resolution_interp_a": 3.109,
+     "apix": 0.9315,
+     "box": 320,
+     "cc_mask": 0.7556,
+     "mm_fsc05_a": 3.117,
+     "hand_mirrored": false,
+     "dock_log": [
+      "[dock] flipped False, rotation 19.641 deg, scale 1.002, mean FSC 8-3.5 A 0.871"
+     ],
+     "mm_8_5": 0.8687,
+     "mm_5_4": 0.9189,
+     "mm_4_3.5": 0.8417,
+     "mm_3.5_3": 0.5936,
+     "mm_3_2.5": 0.1829
+    },
+    {
+     "job": 33,
+     "name": "033_refine3d_C2_on032",
+     "type": "Refine3D",
+     "resolution_a": 2.87,
+     "resolution_interp_a": 2.85,
+     "apix": 0.9315,
+     "box": 320,
+     "cc_mask": 0.8008,
+     "mm_fsc05_a": 2.84,
+     "hand_mirrored": false,
+     "dock_log": [
+      "[dock] flipped False, rotation 19.641 deg, scale 1.001, mean FSC 8-3.5 A 0.882"
+     ],
+     "mm_8_5": 0.8688,
+     "mm_5_4": 0.9249,
+     "mm_4_3.5": 0.8799,
+     "mm_3.5_3": 0.7436,
+     "mm_3_2.5": 0.4117
+    },
+    {
+     "job": 30,
+     "name": "030_reconstruct_C2_from028",
+     "type": "Reconstruct",
+     "resolution_a": 3.01,
+     "resolution_interp_a": 3.001,
+     "apix": 0.9315,
+     "box": 320,
+     "cc_mask": 0.7544,
+     "mm_fsc05_a": 3.012,
+     "hand_mirrored": false,
+     "dock_log": [
+      "[dock] flipped False, rotation 19.641 deg, scale 1.002, mean FSC 8-3.5 A 0.885"
+     ],
+     "mm_8_5": 0.8787,
+     "mm_5_4": 0.9291,
+     "mm_4_3.5": 0.8661,
+     "mm_3.5_3": 0.6608,
+     "mm_3_2.5": 0.307
+    },
+    {
+     "job": 31,
+     "name": "031_refine3d_C2_on029",
+     "type": "Refine3D",
+     "resolution_a": 3.14,
+     "resolution_interp_a": 3.109,
+     "apix": 0.9315,
+     "box": 320,
+     "cc_mask": 0.7556,
+     "mm_fsc05_a": 3.117,
+     "hand_mirrored": false,
+     "dock_log": [
+      "[dock] flipped False, rotation 19.641 deg, scale 1.002, mean FSC 8-3.5 A 0.871"
+     ],
+     "mm_8_5": 0.8687,
+     "mm_5_4": 0.9189,
+     "mm_4_3.5": 0.8417,
+     "mm_3.5_3": 0.5936,
+     "mm_3_2.5": 0.1829
+    },
+    {
+     "job": 40,
+     "name": "040_refine3d_C2_on039",
+     "type": "Refine3D",
+     "resolution_a": 2.84,
+     "resolution_interp_a": 2.821,
+     "apix": 0.9315,
+     "box": 320,
+     "cc_mask": 0.8025,
+     "mm_fsc05_a": 2.842,
+     "hand_mirrored": false,
+     "dock_log": [
+      "[dock] flipped False, rotation 19.641 deg, scale 1.001, mean FSC 8-3.5 A 0.881"
+     ],
+     "mm_8_5": 0.8684,
+     "mm_5_4": 0.9244,
+     "mm_4_3.5": 0.8777,
+     "mm_3.5_3": 0.739,
+     "mm_3_2.5": 0.4053
+    },
+    {
+     "job": 37,
+     "name": "037_reconstruct_C2_from035",
+     "type": "Reconstruct",
+     "resolution_a": 3.04,
+     "resolution_interp_a": 3.034,
+     "apix": 0.9315,
+     "box": 320,
+     "cc_mask": 0.752,
+     "mm_fsc05_a": 3.017,
+     "hand_mirrored": false,
+     "dock_log": [
+      "[dock] flipped False, rotation 19.641 deg, scale 1.002, mean FSC 8-3.5 A 0.884"
+     ],
+     "mm_8_5": 0.8785,
+     "mm_5_4": 0.9286,
+     "mm_4_3.5": 0.8647,
+     "mm_3.5_3": 0.658,
+     "mm_3_2.5": 0.3011
+    },
+    {
+     "job": 26,
+     "name": "026_refine3d_C2_on025",
+     "type": "Refine3D",
+     "resolution_a": 3.59,
+     "resolution_interp_a": 3.569,
+     "apix": 0.9315,
+     "box": 320,
+     "cc_mask": 0.4129,
+     "mm_fsc05_a": 7.772,
+     "hand_mirrored": true,
+     "dock_log": [
+      "[dock] flipped True, rotation 123.009 deg, scale 0.998, mean FSC 8-3.5 A 0.366"
+     ],
+     "mm_8_5": 0.4173,
+     "mm_5_4": 0.3811,
+     "mm_4_3.5": 0.2183,
+     "mm_3.5_3": 0.1088,
+     "mm_3_2.5": 0.0248
+    },
+    {
+     "job": 24,
+     "name": "024_refine3d_C2_on023",
+     "type": "Refine3D",
+     "resolution_a": 3.77,
+     "resolution_interp_a": 3.73,
+     "apix": 0.9315,
+     "box": 320,
+     "cc_mask": 0.3994,
+     "mm_fsc05_a": 7.863,
+     "hand_mirrored": true,
+     "dock_log": [
+      "[dock] flipped True, rotation 122.909 deg, scale 0.998, mean FSC 8-3.5 A 0.346"
+     ],
+     "mm_8_5": 0.4022,
+     "mm_5_4": 0.3571,
+     "mm_4_3.5": 0.1897,
+     "mm_3.5_3": 0.0766,
+     "mm_3_2.5": 0.0175
+    }
+   ]
+  },
+  "nulls": {
+   "real": {
+    "micrographs": 30,
+    "picks": 2085,
+    "per_micrograph_mean": 69.5,
+    "per_micrograph_max": 183,
+    "threshold_median": 7.572,
+    "z_max": 12.68
+   },
+   "null_phase_s0": {
+    "micrographs": 30,
+    "picks": 1,
+    "per_micrograph_mean": 0.033,
+    "per_micrograph_max": 1,
+    "threshold_median": 7.572,
+    "z_max": 7.7
+   },
+   "seconds": 247.0,
+   "n": 30
+  }
+ },
+ "verdict": {
+  "T1_final_sites": {
+   "dz": [
+    2.603,
+    2.639
+   ],
+   "frac_pos": [
+    1.0,
+    1.0
+   ],
+   "empty_max": -0.159,
+   "gap": [
+    2.762,
+    2.798
+   ],
+   "rule1": true,
+   "rule2": true
+  },
+  "rule3": true,
+  "rule4": true,
+  "statement_recovered": true,
+  "statement_limited_no_armC": false,
+  "T1_reconstruct_sites": {
+   "dz": [
+    2.148,
+    2.154
+   ],
+   "frac_pos": [
+    1.0,
+    1.0
+   ],
+   "empty_max": -0.123,
+   "gap": [
+    2.271,
+    2.277
+   ],
+   "rule1": true,
+   "rule2": true
+  },
+  "statement_at_tm_poses": true,
+  "T2_final_sites": {
+   "dz": [
+    2.62,
+    2.654
+   ],
+   "frac_pos": [
+    1.0,
+    1.0
+   ],
+   "empty_max": -0.161,
+   "gap": [
+    2.781,
+    2.815
+   ],
+   "rule1": true,
+   "rule2": true
+  },
+  "T2_sphere_ratio": 1.1167,
+  "C_sphere_ratio": 1.4103,
+  "statement_site_cut_out": false,
+  "T2_reconstruct_sites": {
+   "dz": [
+    2.119,
+    2.123
+   ],
+   "frac_pos": [
+    1.0,
+    1.0
+   ],
+   "empty_max": -0.079,
+   "gap": [
+    2.198,
+    2.202
+   ],
+   "rule1": true,
+   "rule2": true
+  },
+  "noise_picks_per_micrograph": 0.033,
+  "noise_flag": false,
+  "close_pair_flag": {
+   "T1": true,
+   "T2": true
+  },
+  "C_final_sites": {
+   "dz": [
+    0.016,
+    0.055
+   ],
+   "frac_pos": [
+    0.488,
+    0.535
+   ],
+   "empty_max": 0.03,
+   "gap": [
+    -0.014,
+    0.025
+   ],
+   "rule1": false,
+   "rule2": false
+  }
+ },
+ "routes": {
+  "shared": {
+   "elapsed_s": 2596.3,
+   "totals": {
+    "job_seconds": 2587.2,
+    "gpu_hours": 0.717,
+    "wall_s": 2596.3,
+    "jobs": 3,
+    "failures": 0,
+    "waits": 0
+   },
+   "stages": [
+    {
+     "stage": "import",
+     "name": "001_import_movies",
+     "type": "Import",
+     "seconds": 4.9,
+     "gpus": 0,
+     "gpu_hours": 0.0,
+     "numbers": {
+      "movies": 504
+     },
+     "warnings": []
+    },
+    {
+     "stage": "motion",
+     "name": "002_motionctf_0.828apx",
+     "type": "MotionCtf",
+     "seconds": 2582.3,
+     "gpus": 1,
+     "gpu_hours": 0.7173,
+     "numbers": {
+      "micrographs": 503,
+      "apix": 0.828
+     },
+     "warnings": [
+      "the CTF fit failed on 3 of 503 micrographs (no Thon rings agree with it, or its defocus is at a bound of the search range) - widen or move the fit band (ctf_res_lo_a / ctf_res_hi_a) and the defocus range to where the rings are, or use ctf none if there are none",
+      "1 movie skipped, no micrograph made (stack_10529_Aug11_23.07.24_X_1Y_0-3): unreadable, or with fewer frames than the job's first movie - the run log has each reason (\"skipped ...\")",
+      "2 of 503 micrographs flagged and kept (CTF fit resolution over 8 Å: 2; astigmatism over 2,000 Å: 1): not left out, as leaving them out was not shown to help - a limit on this page's micrograph panel leaves them out"
+     ]
+    },
+    {
+     "stage": "curate",
+     "name": "003_curate_ctf6A_on002",
+     "type": "Curate",
+     "seconds": null,
+     "gpus": 0,
+     "gpu_hours": null,
+     "numbers": {
+      "micrographs": 503
+     },
+     "warnings": []
+    }
+   ]
+  },
+  "template_T1": {
+   "elapsed_s": 2808.0,
+   "totals": {
+    "job_seconds": 2791.3,
+    "gpu_hours": 0.775,
+    "wall_s": 2808.0,
+    "jobs": 7,
+    "failures": 0,
+    "waits": 0
+   },
+   "stages": [
+    {
+     "stage": "modelmap",
+     "name": "027_modelmap_apo_4R3O_c2z_3A",
+     "type": "ModelMap",
+     "seconds": 3.4,
+     "gpus": 1,
+     "gpu_hours": 0.0009,
+     "numbers": {
+      "resolution_a": 3.0,
+      "b_factor": 30.0,
+      "box": 230,
+      "apix": 1.0,
+      "sym": "C2"
+     },
+     "warnings": []
+    },
+    {
+     "stage": "T1_tm",
+     "name": "028_templatematch_fast_3.5A_C2",
+     "type": "TemplateMatch",
+     "seconds": 2076.1,
+     "gpus": 1,
+     "gpu_hours": 0.5767,
+     "numbers": {
+      "micrographs": 477,
+      "picks": 34090,
+      "box": 144,
+      "sym": "C2"
+     },
+     "warnings": []
+    },
+    {
+     "stage": "T1_extract",
+     "name": "029_extract_360px_to320_0.931apx_f16",
+     "type": "Extract",
+     "seconds": 203.2,
+     "gpus": 1,
+     "gpu_hours": 0.0564,
+     "numbers": {
+      "micrographs": 465,
+      "particles": 34090,
+      "box": 320,
+      "apix": 0.9315
+     },
+     "warnings": []
+    },
+    {
+     "stage": "T1_reconstruct",
+     "name": "030_reconstruct_C2_from028",
+     "type": "Reconstruct",
+     "seconds": 37.8,
+     "gpus": 1,
+     "gpu_hours": 0.0105,
+     "numbers": {
+      "particles": 34090,
+      "resolution_a": 3.01,
+      "resolution_interp_a": 3.001,
+      "box": 320,
+      "apix": 0.9315,
+      "sym": "C2"
+     },
+     "warnings": []
+    },
+    {
+     "stage": "T1_refine3d",
+     "name": "031_refine3d_C2_on029",
+     "type": "Refine3D",
+     "seconds": 166.5,
+     "gpus": 1,
+     "gpu_hours": 0.0462,
+     "numbers": {
+      "particles": 34090,
+      "resolution_a": 3.14,
+      "resolution_interp_a": 3.109,
+      "box": 320,
+      "apix": 0.9315,
+      "particles_used": 34090,
+      "sym": "C2",
+      "start": "one map"
+     },
+     "warnings": [
+      "the reference's header gives exactly 1.000 A/px (particles 0.931 A/px): if that is a default, not its pixel size, import it with its real pixel size (Import a map)"
+     ]
+    },
+    {
+     "stage": "ctfrefine_T1_2",
+     "name": "032_ctfrefine_defocus_on031",
+     "type": "CtfRefine",
+     "seconds": 124.0,
+     "gpus": 1,
+     "gpu_hours": 0.0344,
+     "numbers": {
+      "particles": 34090
+     },
+     "warnings": []
+    },
+    {
+     "stage": "refine3d_T1_3",
+     "name": "033_refine3d_C2_on032",
+     "type": "Refine3D",
+     "seconds": 180.3,
+     "gpus": 1,
+     "gpu_hours": 0.0501,
+     "numbers": {
+      "particles": 34087,
+      "resolution_a": 2.87,
+      "resolution_interp_a": 2.85,
+      "box": 320,
+      "apix": 0.9315,
+      "particles_used": 34087,
+      "sym": "C2",
+      "start": "half maps"
+     },
+     "warnings": [
+      "The particle mask (diameter 212 Å) may be too small for this map (density reaches 279 Å)."
+     ]
+    }
+   ]
+  },
+  "template_T2": {
+   "elapsed_s": 2537.8,
+   "totals": {
+    "job_seconds": 2525.1,
+    "gpu_hours": 0.701,
+    "wall_s": 2537.8,
+    "jobs": 7,
+    "failures": 0,
+    "waits": 0
+   },
+   "stages": [
+    {
+     "stage": "modelmap",
+     "name": "034_modelmap_apo_4R3O_c2z_3A",
+     "type": "ModelMap",
+     "seconds": 2.3,
+     "gpus": 1,
+     "gpu_hours": 0.0006,
+     "numbers": {
+      "resolution_a": 3.0,
+      "b_factor": 30.0,
+      "box": 230,
+      "apix": 1.0,
+      "sym": "C2"
+     },
+     "warnings": []
+    },
+    {
+     "stage": "T2_tm",
+     "name": "035_templatematch_fast_3.5A_C2_omit",
+     "type": "TemplateMatch",
+     "seconds": 1805.4,
+     "gpus": 1,
+     "gpu_hours": 0.5015,
+     "numbers": {
+      "micrographs": 477,
+      "picks": 33031,
+      "box": 144,
+      "sym": "C2"
+     },
+     "warnings": []
+    },
+    {
+     "stage": "T2_extract",
+     "name": "036_extract_360px_to320_0.931apx_f16",
+     "type": "Extract",
+     "seconds": 208.3,
+     "gpus": 1,
+     "gpu_hours": 0.0579,
+     "numbers": {
+      "micrographs": 465,
+      "particles": 33031,
+      "box": 320,
+      "apix": 0.9315
+     },
+     "warnings": []
+    },
+    {
+     "stage": "T2_reconstruct",
+     "name": "037_reconstruct_C2_from035",
+     "type": "Reconstruct",
+     "seconds": 40.1,
+     "gpus": 1,
+     "gpu_hours": 0.0111,
+     "numbers": {
+      "particles": 33031,
+      "resolution_a": 3.04,
+      "resolution_interp_a": 3.034,
+      "box": 320,
+      "apix": 0.9315,
+      "sym": "C2"
+     },
+     "warnings": []
+    },
+    {
+     "stage": "T2_refine3d",
+     "name": "038_refine3d_C2_on036",
+     "type": "Refine3D",
+     "seconds": 166.8,
+     "gpus": 1,
+     "gpu_hours": 0.0463,
+     "numbers": {
+      "particles": 33031,
+      "resolution_a": 3.14,
+      "resolution_interp_a": 3.121,
+      "box": 320,
+      "apix": 0.9315,
+      "particles_used": 33031,
+      "sym": "C2",
+      "start": "one map"
+     },
+     "warnings": [
+      "the reference's header gives exactly 1.000 A/px (particles 0.931 A/px): if that is a default, not its pixel size, import it with its real pixel size (Import a map)"
+     ]
+    },
+    {
+     "stage": "ctfrefine_T2_2",
+     "name": "039_ctfrefine_defocus_on038",
+     "type": "CtfRefine",
+     "seconds": 125.1,
+     "gpus": 1,
+     "gpu_hours": 0.0347,
+     "numbers": {
+      "particles": 33031
+     },
+     "warnings": []
+    },
+    {
+     "stage": "refine3d_T2_3",
+     "name": "040_refine3d_C2_on039",
+     "type": "Refine3D",
+     "seconds": 177.1,
+     "gpus": 1,
+     "gpu_hours": 0.0492,
+     "numbers": {
+      "particles": 33028,
+      "resolution_a": 2.84,
+      "resolution_interp_a": 2.821,
+      "box": 320,
+      "apix": 0.9315,
+      "particles_used": 33028,
+      "sym": "C2",
+      "start": "half maps"
+     },
+     "warnings": [
+      "The particle mask (diameter 212 Å) may be too small for this map (density reaches 279 Å)."
+     ]
+    }
+   ]
+  },
+  "classical": {
+   "elapsed_s": 3067.2,
+   "totals": {
+    "job_seconds": 3051.3,
+    "gpu_hours": 0.847,
+    "wall_s": 3067.2,
+    "jobs": 9,
+    "failures": 0,
+    "waits": 0
+   },
+   "stages": [
+    {
+     "stage": "pick",
+     "name": "018_pick_blob120",
+     "type": "Pick",
+     "seconds": 244.4,
+     "gpus": 1,
+     "gpu_hours": 0.0679,
+     "numbers": {
+      "micrographs": 477,
+      "picks": 188504
+     },
+     "warnings": []
+    },
+    {
+     "stage": "extract",
+     "name": "019_extract_300px_to64_3.88apx_f16",
+     "type": "Extract",
+     "seconds": 190.2,
+     "gpus": 1,
+     "gpu_hours": 0.0528,
+     "numbers": {
+      "micrographs": 477,
+      "particles": 188504,
+      "box": 64,
+      "apix": 3.8812
+     },
+     "warnings": []
+    },
+    {
+     "stage": "class2d",
+     "name": "020_class2d_K50_on019",
+     "type": "Class2D",
+     "seconds": 110.3,
+     "gpus": 1,
+     "gpu_hours": 0.0306,
+     "numbers": {
+      "particles": 188504,
+      "classes": 50
+     },
+     "warnings": []
+    },
+    {
+     "stage": "select_auto",
+     "name": "021_select_auto_of020",
+     "type": "Select",
+     "seconds": 1.3,
+     "gpus": 0,
+     "gpu_hours": 0.0,
+     "numbers": {
+      "particles": 188504
+     },
+     "warnings": []
+    },
+    {
+     "stage": "initialmodel_auto",
+     "name": "022_initialmodel_C2_sgd_from021",
+     "type": "InitialModel",
+     "seconds": 1256.4,
+     "gpus": 1,
+     "gpu_hours": 0.349,
+     "numbers": {
+      "particles": 79832,
+      "resolution_a": 8.01,
+      "box": 64,
+      "apix": 3.881,
+      "particles_used": 71848,
+      "sym": "C2",
+      "start": "particles"
+     },
+     "warnings": [
+      "C2 frame check on the C1 intermediate. The primary axis scored 0.796 against a control of 0.824, below the required 0.868. C2 was imposed in the selected frame for this trial. Compare with another ab initio start or refine in C1. The held-out particles chose the alternate with C2 imposed from the first round.",
+      "directional FSC: 84% of the cones reach Nyquist (7.76 A): anisotropy is not measured at this pixel size (cFAR / sphericity read as isotropic regardless)",
+      "anisotropic resolution (sphericity 0.91, cFAR 0.12; isotropic half maps at these shells read 1.00 / 0.90): 14.2 A along the worst direction vs 7.8 A along the best, the cones' FSC 23.1 x as spread as noise alone makes it - preferred orientation"
+     ]
+    },
+    {
+     "stage": "reextract_auto",
+     "name": "023_extract_360px_to320_0.931apx_f16_sel021_rc022",
+     "type": "Extract",
+     "seconds": 209.0,
+     "gpus": 1,
+     "gpu_hours": 0.0581,
+     "numbers": {
+      "micrographs": 477,
+      "particles": 71767,
+      "box": 320,
+      "apix": 0.9315
+     },
+     "warnings": []
+    },
+    {
+     "stage": "refine3d_auto",
+     "name": "024_refine3d_C2_on023",
+     "type": "Refine3D",
+     "seconds": 435.6,
+     "gpus": 1,
+     "gpu_hours": 0.121,
+     "numbers": {
+      "particles": 71767,
+      "resolution_a": 3.77,
+      "resolution_interp_a": 3.73,
+      "box": 320,
+      "apix": 0.9315,
+      "particles_used": 71767,
+      "sym": "C2",
+      "start": "half maps"
+     },
+     "warnings": [
+      "the map may be wrong: 13 % of the particles are in classes that no projection matches (cc < 0.4). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, but so can a right one of a near-spherical particle or from crowded classes, and a wrong map made from these same classes can read high. Check the map against ",
+      "From 022_initialmodel_C2_sgd_from021. C2 frame check on the C1 intermediate. The primary axis scored 0.796 against a control of 0.824, below the required 0.868. C2 was imposed in the selected frame for this trial. Compare with another ab initio start or refine in C1. The held-out particles chose the alternate with C2 imposed from the first round.",
+      "anisotropic resolution (sphericity 0.83, cFAR 0.01; isotropic half maps at these shells read 0.99 / 0.89): 14.4 A along the worst direction vs 3.2 A along the best, the cones' FSC 36.6 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 4.5 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only alon"
+     ]
+    },
+    {
+     "stage": "ctfrefine_auto_2",
+     "name": "025_ctfrefine_defocus_on024",
+     "type": "CtfRefine",
+     "seconds": 176.7,
+     "gpus": 1,
+     "gpu_hours": 0.0491,
+     "numbers": {
+      "particles": 71767
+     },
+     "warnings": []
+    },
+    {
+     "stage": "refine3d_auto_3",
+     "name": "026_refine3d_C2_on025",
+     "type": "Refine3D",
+     "seconds": 427.4,
+     "gpus": 1,
+     "gpu_hours": 0.1187,
+     "numbers": {
+      "particles": 71369,
+      "resolution_a": 3.59,
+      "resolution_interp_a": 3.569,
+      "box": 320,
+      "apix": 0.9315,
+      "particles_used": 71369,
+      "sym": "C2",
+      "start": "half maps"
+     },
+     "warnings": [
+      "the map may be wrong: 13 % of the particles are in classes that no projection matches (cc < 0.4). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, but so can a right one of a near-spherical particle or from crowded classes, and a wrong map made from these same classes can read high. Check the map against ",
+      "From 022_initialmodel_C2_sgd_from021. C2 frame check on the C1 intermediate. The primary axis scored 0.796 against a control of 0.824, below the required 0.868. C2 was imposed in the selected frame for this trial. Compare with another ab initio start or refine in C1. The held-out particles chose the alternate with C2 imposed from the first round.",
+      "anisotropic resolution (sphericity 0.83, cFAR 0.01; isotropic half maps at these shells read 0.97 / 0.86): 14.3 A along the worst direction vs 3.0 A along the best, the cones' FSC 34.5 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 4.7 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only alon"
+     ]
+    }
+   ]
+  },
+  "nulls": {
+   "elapsed_s": 249.3,
+   "totals": {
+    "job_seconds": 0,
+    "gpu_hours": 0,
+    "wall_s": 249.3,
+    "jobs": 0,
+    "failures": 0,
+    "waits": 0
+   },
+   "stages": []
+  }
+ },
+ "refine": {
+  "holo_docked.pdb": {
+   "summary": {
+    "q_mean": 0.5611,
+    "cc_mask_voxels": 1278903,
+    "cc_mask": 0.8414,
+    "cc_mask_atom_radius": 0.8432,
+    "rama_favoured_pct": 98.28,
+    "rama_outliers_pct": 0.0,
+    "bond_rmsd_bb": 0.0052,
+    "angle_rmsd_bb": 1.1,
+    "clashscore": 2.06,
+    "clashscore_clashes": 201,
+    "clashscore_atoms": 97481
+   },
+   "yre_residues": [
+    {
+     "chain": "L",
+     "q": 0.5621,
+     "cc": 0.8041
+    },
+    {
+     "chain": "Z",
+     "q": 0.5715,
+     "cc": 0.8049
+    }
+   ],
+   "yre_geometry": [
+    {
+     "residue": "L:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 1.21,
+     "angle_rmsz": 1.82,
+     "bond_outliers": 0,
+     "angle_outliers": 2,
+     "worst": [
+      "C40-C39-N38 118 deg (ideal 109)",
+      "C16-C17-C18 121 deg (ideal 110)"
+     ]
+    },
+    {
+     "residue": "Z:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 1.0,
+     "angle_rmsz": 1.58,
+     "bond_outliers": 0,
+     "angle_outliers": 1,
+     "worst": [
+      "C16-C17-C18 121 deg (ideal 110)"
+     ]
+    }
+   ]
+  },
+  "refined_p1.0.pdb": {
+   "summary": {
+    "q_mean": 0.5727,
+    "cc_mask_voxels": 1283147,
+    "cc_mask": 0.9057,
+    "cc_mask_atom_radius": 0.9007,
+    "rama_favoured_pct": 99.15,
+    "rama_outliers_pct": 0.05,
+    "bond_rmsd_bb": 0.0053,
+    "angle_rmsd_bb": 0.98,
+    "clashscore": 1.61,
+    "clashscore_clashes": 157,
+    "clashscore_atoms": 97481
+   },
+   "yre_residues": [
+    {
+     "chain": "L",
+     "q": 0.596,
+     "cc": 0.8655
+    },
+    {
+     "chain": "Z",
+     "q": 0.6076,
+     "cc": 0.8455
+    }
+   ],
+   "yre_geometry": [
+    {
+     "residue": "L:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 0.33,
+     "angle_rmsz": 0.78,
+     "bond_outliers": 0,
+     "angle_outliers": 0,
+     "worst": []
+    },
+    {
+     "residue": "Z:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 0.33,
+     "angle_rmsz": 0.69,
+     "bond_outliers": 0,
+     "angle_outliers": 0,
+     "worst": []
+    }
+   ]
+  },
+  "start_p1.0.pdb": {
+   "summary": {
+    "q_mean": 0.4224,
+    "cc_mask_voxels": 1284449,
+    "cc_mask": 0.6761,
+    "cc_mask_atom_radius": 0.6832,
+    "rama_favoured_pct": 79.17,
+    "rama_outliers_pct": 6.62,
+    "bond_rmsd_bb": 0.2146,
+    "angle_rmsd_bb": 13.4,
+    "clashscore": 302.84,
+    "clashscore_clashes": 29114,
+    "clashscore_atoms": 96137
+   },
+   "yre_residues": [
+    {
+     "chain": "L",
+     "q": 0.3302,
+     "cc": 0.5322
+    },
+    {
+     "chain": "Z",
+     "q": 0.5042,
+     "cc": 0.6386
+    }
+   ],
+   "yre_geometry": [
+    {
+     "residue": "L:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 12.05,
+     "angle_rmsz": 8.0,
+     "bond_outliers": 30,
+     "angle_outliers": 33,
+     "worst": [
+      "C33-N29 2.02 A (ideal 1.47)",
+      "C04-C05 2.04 A (ideal 1.51)",
+      "C15-C16 1.99 A (ideal 1.51)"
+     ]
+    },
+    {
+     "residue": "Z:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 10.25,
+     "angle_rmsz": 7.76,
+     "bond_outliers": 33,
+     "angle_outliers": 35,
+     "worst": [
+      "C05-N06 1.81 A (ideal 1.35)",
+      "C18-C28-C27 88 deg (ideal 120)",
+      "C05-O12 0.79 A (ideal 1.21)"
+     ]
+    }
+   ]
+  },
+  "refined_deposited.pdb": {
+   "summary": {
+    "q_mean": 0.5749,
+    "cc_mask_voxels": 1282800,
+    "cc_mask": 0.9064,
+    "cc_mask_atom_radius": 0.9012,
+    "rama_favoured_pct": 99.39,
+    "rama_outliers_pct": 0.0,
+    "bond_rmsd_bb": 0.0052,
+    "angle_rmsd_bb": 0.98,
+    "clashscore": 1.5,
+    "clashscore_clashes": 146,
+    "clashscore_atoms": 97481
+   },
+   "yre_residues": [
+    {
+     "chain": "L",
+     "q": 0.6025,
+     "cc": 0.8589
+    },
+    {
+     "chain": "Z",
+     "q": 0.6004,
+     "cc": 0.8552
+    }
+   ],
+   "yre_geometry": [
+    {
+     "residue": "L:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 0.33,
+     "angle_rmsz": 0.77,
+     "bond_outliers": 0,
+     "angle_outliers": 0,
+     "worst": []
+    },
+    {
+     "residue": "Z:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 0.3,
+     "angle_rmsz": 0.71,
+     "bond_outliers": 0,
+     "angle_outliers": 0,
+     "worst": []
+    }
+   ]
+  },
+  "start_deposited.pdb": {
+   "summary": {
+    "q_mean": 0.5611,
+    "cc_mask_voxels": 1278903,
+    "cc_mask": 0.8414,
+    "cc_mask_atom_radius": 0.8432,
+    "rama_favoured_pct": 98.28,
+    "rama_outliers_pct": 0.0,
+    "bond_rmsd_bb": 0.0052,
+    "angle_rmsd_bb": 1.1,
+    "clashscore": 2.06,
+    "clashscore_clashes": 201,
+    "clashscore_atoms": 97481
+   },
+   "yre_residues": [
+    {
+     "chain": "L",
+     "q": 0.5621,
+     "cc": 0.8041
+    },
+    {
+     "chain": "Z",
+     "q": 0.5715,
+     "cc": 0.8049
+    }
+   ],
+   "yre_geometry": [
+    {
+     "residue": "L:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 1.21,
+     "angle_rmsz": 1.82,
+     "bond_outliers": 0,
+     "angle_outliers": 2,
+     "worst": [
+      "C40-C39-N38 118 deg (ideal 109)",
+      "C16-C17-C18 121 deg (ideal 110)"
+     ]
+    },
+    {
+     "residue": "Z:301:YRE",
+     "dictionary": "PDB CCD",
+     "bonds": 47,
+     "angles": 63,
+     "bond_rmsz": 1.0,
+     "angle_rmsz": 1.58,
+     "bond_outliers": 0,
+     "angle_outliers": 1,
+     "worst": [
+      "C16-C17-C18 121 deg (ideal 110)"
+     ]
+    }
+   ]
+  }
+ },
+ "calibration": {
+  "deposited_EMD-42148_docked": {
+   "name": "e_EMD-42148",
+   "map": [
+    "EMD-42148 half map 1",
+    "EMD-42148 half map 2"
+   ],
+   "apix": 0.828000009059906,
+   "box": 352,
+   "res_a": 2.04,
+   "hand": "as is",
+   "dock_notes": [
+    "[voltools] aligned: rotation 160.37 deg, shift [0.0, 0.0, -5.130000114440918] A, score 0.927 (hands at the search level: this 0.799, other 0.446); FSC 0.5 at 2.56 A, 0.143 at 2.1 A (251.5 s)",
+    "[dock] flipped False, rotation 160.369 deg, scale 1.001, mean FSC 8-3.5 A 0.898"
+   ],
+   "scale_s": 1.2373,
+   "cc_mask": 0.8191,
+   "sites": {
+    "beta5_L": {
+     "dz": 3.143,
+     "frac_atoms_d_pos": 1.0,
+     "map_z": 1.127,
+     "map_ratio_to_protein_atoms": 0.686
+    },
+    "beta5_Z": {
+     "dz": 3.125,
+     "frac_atoms_d_pos": 1.0,
+     "map_z": 1.123,
+     "map_ratio_to_protein_atoms": 0.683
+    },
+    "beta1_M": {
+     "dz": -0.403,
+     "frac_atoms_d_pos": 0.302,
+     "map_z": -0.265,
+     "map_ratio_to_protein_atoms": -0.161
+    },
+    "beta1_a": {
+     "dz": -0.391,
+     "frac_atoms_d_pos": 0.326,
+     "map_z": -0.263,
+     "map_ratio_to_protein_atoms": -0.16
+    },
+    "beta2_K": {
+     "dz": -0.331,
+     "frac_atoms_d_pos": 0.186,
+     "map_z": -0.674,
+     "map_ratio_to_protein_atoms": -0.41
+    },
+    "beta2_Y": {
+     "dz": -0.345,
+     "frac_atoms_d_pos": 0.186,
+     "map_z": -0.675,
+     "map_ratio_to_protein_atoms": -0.411
+    }
+   },
+   "empty_site_superposition_rmsd": {
+    "beta1_M": 0.497,
+    "beta1_a": 0.496,
+    "beta2_K": 1.294,
+    "beta2_Y": 1.295
+   },
+   "met45": {
+    "beta5_L": {
+     "apo_chain": "Z",
+     "sd_ce_shift_a": 2.41,
+     "z_holo": 0.648,
+     "z_apo": -0.082,
+     "holo_minus_apo": 0.73
+    },
+    "beta5_Z": {
+     "apo_chain": "L",
+     "sd_ce_shift_a": 2.45,
+     "z_holo": 0.666,
+     "z_apo": -0.093,
+     "holo_minus_apo": 0.759
+    }
+   },
+   "diag": {
+    "map_z_protein_atoms": 1.644,
+    "map_z_beta5_1_60_atoms": 1.972,
+    "d_z_protein_atoms": 0.366,
+    "sd_d_over_sd_map": 0.574,
+    "affine": [
+     [
+      -0.9428158416151996,
+      -0.3363022553324687,
+      -0.0003532216791061249
+     ],
+     [
+      0.33630225533246894,
+      -0.9428159012794497,
+      4.9697523005082936e-05
+     ],
+     [
+      -0.0003493883384646344,
+      -7.185627315575635e-05,
+      1.0009998806714933
+     ],
+     [
+      145.73864178809208,
+      145.80816574210027,
+      140.22133080603297
+     ]
+    ]
+   }
+  },
+  "deposited_EMD-42148_as_deposited": {
+   "name": "e_EMD-42148_native",
+   "map": [
+    "EMD-42148 half map 1",
+    "EMD-42148 half map 2"
+   ],
+   "apix": 0.828000009059906,
+   "box": 352,
+   "res_a": 2.04,
+   "hand": "native",
+   "dock_notes": [
+    "native frame, origin [0.0, 0.0, 0.0]"
+   ],
+   "scale_s": 1.244,
+   "cc_mask": 0.8241,
+   "sites": {
+    "beta5_L": {
+     "dz": 3.22,
+     "frac_atoms_d_pos": 1.0,
+     "map_z": 1.142,
+     "map_ratio_to_protein_atoms": 0.693
+    },
+    "beta5_Z": {
+     "dz": 3.206,
+     "frac_atoms_d_pos": 1.0,
+     "map_z": 1.141,
+     "map_ratio_to_protein_atoms": 0.692
+    },
+    "beta1_M": {
+     "dz": -0.424,
+     "frac_atoms_d_pos": 0.279,
+     "map_z": -0.277,
+     "map_ratio_to_protein_atoms": -0.168
+    },
+    "beta1_a": {
+     "dz": -0.415,
+     "frac_atoms_d_pos": 0.279,
+     "map_z": -0.277,
+     "map_ratio_to_protein_atoms": -0.168
+    },
+    "beta2_K": {
+     "dz": -0.33,
+     "frac_atoms_d_pos": 0.209,
+     "map_z": -0.672,
+     "map_ratio_to_protein_atoms": -0.408
+    },
+    "beta2_Y": {
+     "dz": -0.344,
+     "frac_atoms_d_pos": 0.209,
+     "map_z": -0.673,
+     "map_ratio_to_protein_atoms": -0.408
+    }
+   },
+   "empty_site_superposition_rmsd": {
+    "beta1_M": 0.497,
+    "beta1_a": 0.496,
+    "beta2_K": 1.294,
+    "beta2_Y": 1.295
+   },
+   "met45": {
+    "beta5_L": {
+     "apo_chain": "Z",
+     "sd_ce_shift_a": 2.4,
+     "z_holo": 0.594,
+     "z_apo": -0.071,
+     "holo_minus_apo": 0.664
+    },
+    "beta5_Z": {
+     "apo_chain": "L",
+     "sd_ce_shift_a": 2.45,
+     "z_holo": 0.607,
+     "z_apo": -0.083,
+     "holo_minus_apo": 0.689
+    }
+   },
+   "diag": {
+    "map_z_protein_atoms": 1.649,
+    "map_z_beta5_1_60_atoms": 1.978,
+    "d_z_protein_atoms": 0.359,
+    "sd_d_over_sd_map": 0.566,
+    "affine": [
+     [
+      0.9416699266651414,
+      0.33653785532845976,
+      -3.823172257076613e-05
+     ],
+     [
+      -0.3365379289215907,
+      0.9416699321760145,
+      -5.0377855732119034e-06
+     ],
+     [
+      3.414441089525092e-05,
+      1.768436133614933e-05,
+      0.999999858565238
+     ],
+     [
+      145.71746321004957,
+      145.64904291472888,
+      140.15341017489067
+     ]
+    ]
+   }
+  },
+  "template_T1": {
+   "name": "c_template_T1",
+   "map": [
+    "template T1 map"
+   ],
+   "apix": 1.0,
+   "box": 230,
+   "res_a": 3.0,
+   "hand": "as is",
+   "dock_notes": [],
+   "scale_s": 1.0,
+   "cc_mask": 1.0,
+   "sites": {
+    "beta5_L": {
+     "dz": -0.031,
+     "frac_atoms_d_pos": 0.372,
+     "map_z": -0.86,
+     "map_ratio_to_protein_atoms": -0.596
+    },
+    "beta5_Z": {
+     "dz": -0.024,
+     "frac_atoms_d_pos": 0.326,
+     "map_z": -0.859,
+     "map_ratio_to_protein_atoms": -0.595
+    },
+    "beta1_M": {
+     "dz": -0.059,
+     "frac_atoms_d_pos": 0.488,
+     "map_z": -0.06,
+     "map_ratio_to_protein_atoms": -0.041
+    },
+    "beta1_a": {
+     "dz": -0.241,
+     "frac_atoms_d_pos": 0.372,
+     "map_z": -0.071,
+     "map_ratio_to_protein_atoms": -0.049
+    },
+    "beta2_K": {
+     "dz": -0.052,
+     "frac_atoms_d_pos": 0.326,
+     "map_z": -0.647,
+     "map_ratio_to_protein_atoms": -0.448
+    },
+    "beta2_Y": {
+     "dz": -0.02,
+     "frac_atoms_d_pos": 0.372,
+     "map_z": -0.632,
+     "map_ratio_to_protein_atoms": -0.438
+    }
+   },
+   "empty_site_superposition_rmsd": {
+    "beta1_M": 0.497,
+    "beta1_a": 0.496,
+    "beta2_K": 1.294,
+    "beta2_Y": 1.295
+   },
+   "met45": {
+    "beta5_L": {
+     "apo_chain": "Z",
+     "sd_ce_shift_a": 2.4,
+     "z_holo": -0.279,
+     "z_apo": 1.669,
+     "holo_minus_apo": -1.948
+    },
+    "beta5_Z": {
+     "apo_chain": "L",
+     "sd_ce_shift_a": 2.45,
+     "z_holo": -0.31,
+     "z_apo": 1.631,
+     "holo_minus_apo": -1.942
+    }
+   },
+   "diag": {
+    "map_z_protein_atoms": 1.444,
+    "map_z_beta5_1_60_atoms": 1.407,
+    "d_z_protein_atoms": -0.006,
+    "sd_d_over_sd_map": 0.0,
+    "affine": null
+   }
+  },
+  "qscore": {
+   "model": "holo_8UD9_on_template.pdb",
+   "ligand": "YRE",
+   "sphere": "25.05,5.35,15.13,10",
+   "rows": [
+    {
+     "name": "c_template_T1",
+     "apix": 1.0,
+     "notes": [
+      "[voltools] aligned: rotation 0.04 deg, shift [0.05000000074505806, 0.10000000149011612, 0.4399999976158142] A, score 0.938 (hands at the search level: this 0.921, other 0.423); FSC 0.5 at 2.64 A, 0.143 at 2.61 A (261.7 s)",
+      "[dock] flipped False, rotation 0.04 deg, scale 1.003, mean FSC 8-3.5 A 0.879"
+     ],
+     "q_protein": 0.5743,
+     "q_ligand": -0.0273,
+     "q_ligand_per_copy": {
+      "L": -0.0201,
+      "Z": -0.0344
+     },
+     "ligand_ratio": -0.0475,
+     "q_sphere_residues": 0.5632,
+     "sphere_ratio": 0.9807,
+     "sphere_residues": 61
+    },
+    {
+     "name": "e_EMD-42148",
+     "apix": 0.828,
+     "notes": [
+      "native frame"
+     ],
+     "q_protein": 0.6479,
+     "q_ligand": 0.653,
+     "q_ligand_per_copy": {
+      "L": 0.6528,
+      "Z": 0.6532
+     },
+     "ligand_ratio": 1.0079,
+     "q_sphere_residues": 0.69,
+     "sphere_ratio": 1.065,
+     "sphere_residues": 61
+    }
+   ]
+  }
+ },
+ "arm_C_final": {
+  "note": "arm C's final Refine3D (job 26, made at 1cfcef747 and reused: the template-free route has no TemplateMatch job): resolution, particles and warnings copied from its warnings (routes.classical); map-model FSC and protein Q from this run's scores (scores.mapmodel, scores.maps.b_C_final)",
+  "resolution_a": 3.59,
+  "particles": 71369,
+  "sphericity": 0.83,
+  "cfar": 0.01,
+  "worst_a": 14.3,
+  "best_a": 3.0,
+  "share_particles_unmatched_classes": 0.13,
+  "mapmodel_fsc05_a": 7.772,
+  "hand_mirrored": true,
+  "q_protein": 0.2136
+ }
+}

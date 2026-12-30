@@ -97,7 +97,8 @@ def test_draw_order_levels_and_wheel():
               L: M.levelOf(1.5, {mean: 0.2, rms: 2}), s: M.sigmaFrom(3.2, {mean: 0.2, rms: 2}), Ld: M.levelOf(null, {rms: 3}),
               w: [M.wheelSigma(1.0, 3), M.wheelSigma(null, -2), M.wheelSigma(49.9, 5)]};""")
     assert t["ids"] == ["m1", "m3", "m2"] and t["order"] == ["m3", "__main"] and t["up0"] == ["m1", "m3", "m2"]
-    assert abs(t["L"] - 3.2) < 1e-9 and abs(t["s"] - 1.5) < 1e-9 and t["Ld"] == 3
+    # (k x sd from zero, as the view's map, the Studio and view specs: a map's mean is not added)
+    assert abs(t["L"] - 3.0) < 1e-9 and abs(t["s"] - 1.6) < 1e-9 and t["Ld"] == 3
     assert t["w"] == [1.3, 0.8, 50]
 
 

@@ -13,6 +13,8 @@ chained cluster job's members finished as soon as the node's copy says so. CPU o
     pytest -q tests/test_catalog_robust.py
 """
 import sys
+import gc
+import glob
 import json
 import os
 import shutil
@@ -32,6 +34,7 @@ def network(monkeypatch):
     monkeypatch.setattr(catalogdb, "on_network", lambda p: True)
     catalogdb._refusals.clear()
     yield
+    catalogdb._lease_release_all()
     catalogdb._refusals.clear()
 
 
@@ -196,12 +199,50 @@ def test_a_wal_catalog_held_by_another_process_is_not_written(tmp_path, monkeypa
 
 
 def test_a_sole_process_switches_at_once(tmp_path, monkeypatch):
+    """No other process holds the catalog: the switch to the rollback journal needs no wait - a write that finds the
+    catalog still in WAL switches it at its first try, never backing off, and the whole takes about what the same open
+    and write take with no switch to make. (It was an absolute 2 s: 2.03 s on a loaded GPU shard of our cluster; then
+    3x the no-switch time + 1 s: 2.10 s against 0.04 s on a workstation running a full suite beside other jobs - the
+    switch's checkpoint and syncs on a busy disk. A wait is now seen where it happens: every sleep of this thread.)"""
+    import threading
     p = _wal_project(tmp_path / "prj", monkeypatch)
+    waiting, tries, slept = [], [], []
+    me, real_sleep = threading.get_ident(), time.sleep
+
+    def spy_sleep(s):
+        if threading.get_ident() == me:
+            slept.append(s)
+        return real_sleep(s)
+    switch, wait_switch = catalogdb._switch, catalogdb._wait_switch
+
+    def spy_switch(c, want, *a, **k):
+        got = switch(c, want, *a, **k)
+        if waiting:
+            tries.append(got)
+        return got
+
+    def spy_wait(*a, **k):
+        waiting.append(1)
+        try:
+            return wait_switch(*a, **k)
+        finally:
+            waiting.pop()
+    monkeypatch.setattr(catalogdb, "_switch", spy_switch)
+    monkeypatch.setattr(catalogdb, "_wait_switch", spy_wait)
+    monkeypatch.setattr(time, "sleep", spy_sleep)
     t0 = time.monotonic()
     q = Project(p.root)
     q.new_job("Import", {}, [], "b")
-    assert time.monotonic() - t0 < 2 and _mode(p.db_path) == "delete" and not catalogdb.migration_pending(p.db_path)
-    assert not os.path.exists(p.db_path + "-wal") and len(q.jobs()) == 6
+    dt = time.monotonic() - t0
+    monkeypatch.setattr(time, "sleep", real_sleep)
+    assert all(t == "delete" for t in tries), tries       # (each failed try is followed by a back-off sleep)
+    assert not slept, slept                               # no back-off, no poll: nothing waited for
+    assert _mode(p.db_path) == "delete" and not catalogdb.migration_pending(p.db_path)
+    t0 = time.monotonic()                                 # no other wait either: the same open and write with no
+    Project(p.root).new_job("Import", {}, [], "c")        # switch to make, timed on the same machine now (a wait
+    assert dt < 3 * (time.monotonic() - t0) + 5.0, dt     # inside SQLite: its busy handler; the first back-off of a
+                                                          # failed switch alone is 0.05 s, seen above)
+    assert not os.path.exists(p.db_path + "-wal") and len(q.jobs()) == 7
 
 
 def test_a_wal_catalog_held_by_readers_switches_when_they_close(tmp_path, monkeypatch):
@@ -482,6 +523,7 @@ def test_rebuild_from_the_folders(tmp_path):
 # ---------------------------------------------------------------------------------------------- writer lease
 def test_a_dashboard_on_another_machine_owns_the_writes(tmp_path, network, monkeypatch):
     p = Project(str(tmp_path / "prj"))
+    catalogdb.release_lease(p.root)                      # (a process of this machine that holds no writer lease)
     rec = dict(host="other-node", pid=1234, start=None, url="http://other-node:8765/project", beat=time.time())
     with open(os.path.join(p.root, catalogdb.OWNER), "w", encoding="utf-8") as f:
         json.dump(rec, f)
@@ -515,6 +557,108 @@ def test_same_machine_writers_are_allowed(tmp_path, network):
     catalogdb._refusals.clear()
     p.new_job("Import", {}, [], "same-host")             # (SQLite's locks hold on one machine)
     assert catalogdb.hold(p.root) is True
+
+
+OTHER_MACHINE = """
+import socket, sys
+socket.gethostname = lambda: sys.argv[2]               # (a process of the machine named)
+from celeris import catalogdb
+catalogdb.on_network = lambda p: True
+from celeris.project import Project
+p = Project(sys.argv[1])
+try:
+    p.new_job("Import", {}, [], "from-" + sys.argv[2])
+    print("WROTE")
+except catalogdb.CatalogRefused as e:
+    print("REFUSED", e)
+"""
+
+
+def _as_machine(root, host):
+    import subprocess
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = dict(os.environ, PYTHONPATH=repo + os.pathsep + os.environ.get("PYTHONPATH", ""), CELERIS_DEVICE="cpu")
+    r = subprocess.run([sys.executable, "-c", OTHER_MACHINE, root, host], env=env, capture_output=True, text=True,
+                       timeout=120)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip().splitlines()[-1]
+
+
+def test_writers_of_another_machine_are_refused_by_the_writer_lease(tmp_path, network):
+    """With no dashboard, processes of two machines writing one catalog on a network file system whose locks are
+    per machine would corrupt it in seconds. The first write takes the project's writer lease for this
+    machine; a process of another machine is refused (reads work) until the lease is released or has lapsed."""
+    here = socket.gethostname()
+    p = Project(str(tmp_path / "prj"))
+    p.new_job("Import", {}, [], "here")
+    rec = catalogdb.writer_lease(p.root)
+    assert rec["host"] == here and os.getpid() in [h["pid"] for h in rec["holders"]]
+    out = _as_machine(p.root, "node-b")
+    assert out.startswith("REFUSED") and here in out, out
+    assert sorted(p.jobs()["label"]) == ["here"]
+    assert _as_machine(p.root, here) == "WROTE"                  # a process of this machine joins, and leaves at its end
+    assert [h["pid"] for h in catalogdb.writer_lease(p.root)["holders"]] == [os.getpid()]
+    catalogdb.release_lease(p.root)                               # this machine's last writer is done: no lease
+    assert catalogdb.writer_lease(p.root) is None
+    assert _as_machine(p.root, "node-b") == "WROTE"
+    assert catalogdb.writer_lease(p.root) is None                 # (node-b's only writer ended)
+    stale = dict(host="node-c", user="u", holders=[dict(pid=7, start=None)], since=0,
+                 beat=time.time() - catalogdb.WRITER_STALE_S - 5)
+    with open(os.path.join(p.root, catalogdb.WRITER), "w", encoding="utf-8") as f:
+        json.dump(stale, f)
+    catalogdb._refusals.clear()
+    p.new_job("Import", {}, [], "after-lapse")                    # a lapsed lease of another machine: taken over
+    assert catalogdb.writer_lease(p.root)["host"] == here
+    catalogdb.release_lease(p.root)
+    with open(os.path.join(p.root, catalogdb.WRITER), "w", encoding="utf-8") as f:
+        json.dump(dict(stale, beat=time.time()), f)
+    catalogdb._refusals.clear()
+    with pytest.raises(catalogdb.CatalogRefused, match="node-c"):
+        p.new_job("Import", {}, [], "refused")
+    assert "node-c" in catalogdb.write_refusal(p.root)
+    os.remove(os.path.join(p.root, catalogdb.WRITER))
+    catalogdb._refusals.clear()
+    p.new_job("Import", {}, [], "holder")                 # the lease comes before another machine's dashboard: its
+    with open(os.path.join(p.root, catalogdb.OWNER), "w", encoding="utf-8") as f:     # holder goes on writing, the
+        json.dump(dict(host="node-d", pid=1, start=None, url="", beat=time.time()), f)  # dashboard waits (a holder
+    catalogdb._refusals.clear()                           # giving it up mid-transaction would let two machines write)
+    p.new_job("Import", {}, [], "still-holder")
+    assert _as_machine(p.root, "node-d").startswith("REFUSED")
+    catalogdb.release(p.root)                             # (a dashboard that stops serving drops its lease too)
+    catalogdb.release_lease(p.root)
+    assert catalogdb.writer_lease(p.root) is None
+    catalogdb._refusals.clear()
+    with pytest.raises(catalogdb.CatalogRefused, match="node-d"):    # without the lease: that dashboard's
+        p.new_job("Import", {}, [], "refused-too")
+    assert catalogdb.take_lease(p.root) and catalogdb.writer_lease(p.root) is None   # (and no lease taken past it)
+    os.remove(os.path.join(p.root, catalogdb.OWNER))
+    catalogdb._refusals.clear()
+    assert sorted(p.jobs()["label"]) == sorted(["after-lapse", "from-node-b", "from-" + here, "here", "holder",
+                                                "still-holder"])
+    assert not glob.glob(os.path.join(p.root, catalogdb.WRITER + ".*"))   # (no set-aside or temporary file left)
+
+
+def test_a_dashboard_that_stops_serving_drops_its_lease_once_idle(tmp_path, network, monkeypatch):
+    """A dashboard that stops serving a project gives its writer lease up - not at once (one of its requests may still
+    be in a transaction, and another machine taking the lease then would write beside it) but at the first beat after
+    a beat's time without a write."""
+    monkeypatch.setattr(catalogdb, "OWNER_BEAT_S", 0.2)
+    p = Project(str(tmp_path / "prj"))
+    p.new_job("Import", {}, [], "a")
+    assert catalogdb.writer_lease(p.root)
+    catalogdb.release(p.root)
+    assert catalogdb.writer_lease(p.root)                          # (still held right after)
+    end = time.time() + 10
+    while catalogdb.writer_lease(p.root) and time.time() < end:
+        time.sleep(0.05)
+    assert catalogdb.writer_lease(p.root) is None
+
+
+def test_the_writer_lease_is_only_for_network_file_systems(tmp_path, monkeypatch):
+    monkeypatch.setattr(catalogdb, "on_network", lambda p: False)
+    p = Project(str(tmp_path / "prj"))
+    p.new_job("Import", {}, [], "a")
+    assert catalogdb.writer_lease(p.root) is None
 
 
 # ---------------------------------------------------------------------------------------------- chained cluster jobs
@@ -620,6 +764,22 @@ def test_two_repairs_never_both_take_the_marker(tmp_path, monkeypatch):
     assert not os.path.exists(os.path.join(root, catalogdb.REPAIRING))
 
 
+def test_a_repairs_staged_catalog_left_in_the_root_is_moved_to_the_backups(tmp_path):
+    """A repair that dies mid-swap leaves project.db.new<pid> (a full catalog copy) in the project's root;
+    the next swap moves it into its backups folder (editors only), never deletes it."""
+    p = Project(str(tmp_path / "prj"))
+    p.new_job("Import", {}, [], "a")
+    left = os.path.join(p.root, catalogdb.DB_NAME + ".new99999")
+    catalogdb.copy_catalog(p.db_path, left)
+    fresh = str(tmp_path / "fresh.db")
+    catalogdb.copy_catalog(p.db_path, fresh)
+    aside = catalogdb._new_aside(p.root, "repair")
+    catalogdb._swap(p.root, fresh, aside, log=lambda *a: None)
+    assert not glob.glob(os.path.join(p.root, catalogdb.DB_NAME + ".new*"))
+    assert os.path.isfile(os.path.join(aside, "replaced", catalogdb.DB_NAME + ".new99999"))
+    assert list(p.jobs()["label"]) == ["a"]
+
+
 def test_one_repair_at_a_time(tmp_path):
     p, _, _ = _project(tmp_path / "prj", n_jobs=2, n_chunks=10)
     with open(os.path.join(p.root, catalogdb.REPAIRING), "w", encoding="utf-8") as f:
@@ -631,6 +791,66 @@ def test_one_repair_at_a_time(tmp_path):
     a = catalogdb._new_aside(p.root, "damaged")
     b = catalogdb._new_aside(p.root, "damaged")
     assert a != b and os.path.isdir(a) and os.path.isdir(b)
+
+
+def test_a_repair_marker_of_another_machine_lapses_without_its_beat(tmp_path, monkeypatch):
+    """A repair killed on one machine leaves its marker; writes from another machine are not refused for 24 h,
+    and a repair there can take it over. A running repair renews its marker every OWNER_BEAT_S; another
+    machine's marker without a beat for REPAIR_STALE_S is a dead repair's."""
+    p = Project(str(tmp_path / "prj"))
+    p.new_job("Import", {}, [], "a")
+    marker = os.path.join(p.root, catalogdb.REPAIRING)
+
+    def put(age):
+        with open(marker, "w", encoding="utf-8") as f:
+            json.dump(dict(host="node-that-crashed", pid=4242, start=None, time=time.time() - age), f)
+        catalogdb._refusals.clear()
+    put(60)                                                    # (young: a repair that may still run)
+    with pytest.raises(catalogdb.CatalogRefused, match="lapses"):
+        p.new_job("Import", {}, [], "refused")
+    with pytest.raises(catalogdb.CatalogBusy, match="lapses"):
+        catalogdb.repair(p.root, wait_s=0.2, log=lambda *a: None)
+    put(3600)                                                  # (an hour without a beat: a dead repair's)
+    p.new_job("Import", {}, [], "after")
+    assert catalogdb.repair(p.root, wait_s=0.2, log=lambda *a: None)["status"] == "intact"
+    assert not os.path.exists(marker)
+    monkeypatch.setattr(catalogdb, "OWNER_BEAT_S", 0.05)      # a running repair's marker is renewed
+    catalogdb._claim(p.root)
+    t0 = catalogdb._read_json(marker)["beat"]
+    end = time.time() + 10
+    while catalogdb._read_json(marker)["beat"] == t0 and time.time() < end:
+        time.sleep(0.02)
+    assert catalogdb._read_json(marker)["beat"] > t0
+    catalogdb._unclaim(p.root)
+    assert not os.path.exists(marker) and not catalogdb._marker_beats
+
+
+def test_a_commit_during_a_backup_is_backed_up_next_time(tmp_path, monkeypatch):
+    """if_changed compares the catalog's time with the backup file's; a backup file stamped after the snapshot's check
+    and copy would take a commit in that window as backed up. The backup file carries the catalog's time at the
+    snapshot's start."""
+    p = Project(str(tmp_path / "prj"))
+    p.new_job("Import", {}, [], "before")
+    real = shutil.copyfile
+
+    def slow_copy(a, b, *k, **kw):
+        if os.path.basename(b).startswith(".project-"):        # (the copy into backups/: after the snapshot)
+            Project(p.root).new_job("Import", {}, [], "during")
+            time.sleep(1.1)
+        return real(a, b, *k, **kw)
+    monkeypatch.setattr(catalogdb.shutil, "copyfile", slow_copy)
+    first = catalogdb.backup(p.root)
+    monkeypatch.setattr(catalogdb.shutil, "copyfile", real)
+    assert first and "during" not in [r[0] for r in sqlite3.connect(first).execute("SELECT label FROM jobs")]
+    gc.collect()                                     # (the writer's connection closed and the log checkpointed now,
+    c = sqlite3.connect(p.db_path)                   # not between the backups below: a checkpoint moves the file's
+    c.execute("PRAGMA wal_checkpoint(TRUNCATE)")     # time, as a commit does)
+    c.close()
+    time.sleep(1.1)
+    second = catalogdb.backup(p.root, if_changed=True)
+    assert second and "during" in [r[0] for r in sqlite3.connect(second).execute("SELECT label FROM jobs")]
+    time.sleep(1.1)
+    assert catalogdb.backup(p.root, if_changed=True) is None   # (unchanged since: no backup)
 
 
 def test_a_finished_cluster_head_keeps_its_folder_while_its_chain_runs(tmp_path):
@@ -1290,3 +1510,50 @@ def test_writers_take_turns_back_to_back(tmp_path, monkeypatch):
     r = turn_runs(db, str(tmp_path))
     assert not r["errors"] and r["rows"] == 60, r
     assert r["longest_run"] <= 4, r
+
+
+@pytest.mark.parametrize("npages", [1, 3, 8, 30, "gaps"])
+def test_the_row_by_row_salvage_loses_only_unreadable_rows(tmp_path, npages):
+    """After consecutive damaged leaf pages, a salvage going on from the first good probe of a growing rowid step
+    would drop readable rows past the damage. It probes rowid by rowid, then bisects back to the first
+    readable rowid: every row that can be read one by one is salvaged ("gaps": damaged pages with readable ones
+    between, which a growing step stepped over; also the rows next to the damage, which the scan's read-ahead lost)."""
+    import random
+    db = str(tmp_path / "src.db")
+    c = sqlite3.connect(db)
+    c.execute("PRAGMA page_size=4096")
+    catalogdb._schema(c)
+    rnd = random.Random(str(npages))
+    c.executemany("INSERT INTO audit (seq,t,action,job_id,actor,details,prev,hash) VALUES (?,?,?,?,?,?,?,?)",
+                  [(i, i, "job.made", i % 50, "{}", json.dumps(dict(pad="y" * rnd.randint(100, 500))), f"p{i - 1}",
+                    f"p{i}") for i in range(1, 6001)])
+    c.commit()
+    try:
+        leaves = [r[0] for r in c.execute("SELECT pageno FROM dbstat WHERE name='audit' AND pagetype='leaf' "
+                                          "ORDER BY pageno")]
+    except sqlite3.OperationalError:
+        pytest.skip("this SQLite has no dbstat table")
+    finally:
+        c.close()
+    if npages == "gaps":
+        start = rnd.randrange(10, len(leaves) - 20)
+        hit = leaves[start:start + 9:2]                       # (every other leaf: readable ones between)
+    else:
+        start = rnd.randrange(10, len(leaves) - npages - 10)
+        hit = leaves[start:start + npages]
+    with open(db, "r+b") as f:
+        for pg in hit:
+            f.seek((pg - 1) * 4096)
+            f.write(os.urandom(4096))
+    c = sqlite3.connect(db)
+    truth = set()
+    for i in range(1, 6001):
+        try:
+            if c.execute("SELECT seq FROM audit WHERE rowid=?", (i,)).fetchone():
+                truth.add(i)
+        except sqlite3.DatabaseError:
+            pass
+    rows = catalogdb._salvage_table(c, "audit", ["seq"])
+    c.close()
+    assert len(truth) < 6000                                  # (rows were lost to the damage)
+    assert truth <= {r[0] for r in rows}, len(truth - {r[0] for r in rows})

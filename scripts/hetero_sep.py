@@ -40,7 +40,6 @@ def main():
     i = argv.index("--")
     ap = argparse.ArgumentParser()
     ap.add_argument("--c3kw", default="{}"); ap.add_argument("--rpkw", default="{}")
-    ap.add_argument("--final-choice", default=None, help="HeteroRefine final_classes: input | refined (research)")
     ap.add_argument("--truth-start", default=""); ap.add_argument("--trace", default="")
     ap.add_argument("--maps-b", type=float, default=0.0, help="truth-start maps: B factor (A^2) put on the maps")
     a = ap.parse_args(argv[:i])
@@ -69,9 +68,6 @@ def main():
     if os.environ.get("HSEP_ALIGN_RES_RULE"):     # (research) abinitio.ALIGN_RES_RULE in several-model refinements
         from celeris import abinitio
         abinitio.ALIGN_RES_RULE = os.environ["HSEP_ALIGN_RES_RULE"]
-    if a.final_choice:
-        from celeris import jobs_hetero  # (split: patched where used)
-        jobs.HETERO_FINAL_CHOICE = jobs_hetero.HETERO_FINAL_CHOICE = a.final_choice
     c3kw, rpkw = json.loads(a.c3kw), json.loads(a.rpkw)
     traces = []
     orig_classify = class3d.classify

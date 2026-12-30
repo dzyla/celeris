@@ -73,6 +73,8 @@ def amd(tmp_path, monkeypatch):
     (b / "nvidia-smi").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")   # (an NVIDIA machine's real one
     (b / "nvidia-smi").chmod(0o755)                                            # answers nothing here)
     monkeypatch.setenv("PATH", str(b) + os.pathsep + os.environ["PATH"])
+    from celeris import gpu as _gpu                  # (the suite run in an NVIDIA CUDA build: here a ROCm one)
+    monkeypatch.setattr(_gpu, "cuda_build", lambda: False)
     for k in ("CUDA_VISIBLE_DEVICES", "HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES", "CELERIS_GPU_MAP",
               "CELERIS_GPU_MAP", "CELERIS_QUEUE_GPUS", "CELERIS_GPUS", "CELERIS_MIG_PICKED"):
         monkeypatch.delenv(k, raising=False)
@@ -281,3 +283,26 @@ def test_spread_bin_sums_and_split_products_are_the_same_sums():
     b = torch.randn(10_001, 25, generator=g, dtype=torch.float64)
     assert torch.allclose(gpu.long_mm(a, b, force=True), a @ b, rtol=1e-10, atol=1e-10)
     assert torch.equal(gpu.long_mm(a, b), a @ b)                     # (the CPU: the plain product)
+
+
+def test_an_amd_card_is_not_the_gpu_of_an_nvidia_or_intel_build(amd, tmp_path, monkeypatch):
+    """The amdgpu driver's rows were taken as this installation's GPUs by any build whose nvidia-smi answered nothing:
+    an Intel XPU build beside a processor's AMD graphics listed that card and none of its own (no lock taken for a
+    job on an Intel card, the second Intel card never scheduled), and an NVIDIA build whose nvidia-smi failed once
+    named queue GPU 0 by the AMD card's UUID - a slot nobody held, beside the job holding the NVIDIA card's."""
+    import test_intelgpu
+    from celeris import gpu
+    amd(readable=(2,))
+    assert [r["vendor"] for r in gpulock.gpu_table(0.0)] == ["amd"]          # (the ROCm build of the fixture)
+    monkeypatch.setattr(gpu, "cuda_build", lambda: True)                     # an NVIDIA build, nvidia-smi silent
+    monkeypatch.setattr(gpu, "nvidia_ours", lambda: True)
+    assert gpulock.gpu_table(0.0) == []
+    monkeypatch.setattr(gpu, "cuda_build", lambda: False)                    # an XPU build with two Intel cards
+    monkeypatch.setattr(gpu, "nvidia_ours", lambda: False)
+    monkeypatch.setattr(gpu, "intel_ours", lambda: True)
+    isys, idev = test_intelgpu.fake_tree(tmp_path / "intel")
+    monkeypatch.setenv("CELERIS_XPU_SYSFS", str(isys))
+    monkeypatch.setenv("CELERIS_XPU_DEV", str(idev))
+    monkeypatch.setenv("CELERIS_NO_XPU_SMI", "1")
+    rows = gpulock.gpu_table(0.0)
+    assert [r["vendor"] for r in rows] == ["intel", "intel"] and [r["index"] for r in rows] == [0, 1]

@@ -445,3 +445,104 @@ def test_whole_box_payload_of_an_odd_box_keeps_every_plane(tmp_path):
     k = struct.unpack("<I", raw[:4])[0]
     head = json.loads(raw[4:4 + k])
     assert head["crop_start"] == [0, 0, 0] and head["crop_size"] == [n, n, n], head
+
+
+def test_the_input_maps_header_origin_is_kept(prj):
+    """Every VolumeTools map was written with header origin 0: a map of an imported map (origin kept there for its
+    model) or of a region frame left the frame its model and masks are in. The density's place in the file's
+    coordinates (origin + voxel x pixel size) is the input's after filter, crop_pad and resample; shift keeps the
+    origin and moves the density."""
+    from celeris.maputil import mrc_origin, read_mrc, write_mrc
+    apix, og, at = 1.5, (30.0, -12.0, 6.0), (3.0, -4.0, 5.0)
+    v = _blobs(48, [(*at, 2.5)])
+    src = prj.new_job("Refine3D", dict(particles=0, sym="C1"), [], "m")
+    write_mrc(src.out("map_nomask.mrc"), v, apix, origin_a=og)
+    prj.set_status(src, "finished", dict(resolution_a=8.0, sym="C1"))
+    world = np.asarray(og) + (24 + np.asarray(at)) * apix
+
+    def where(j):
+        m, ap = read_mrc(j.find("map.mrc"))
+        o = np.asarray(mrc_origin(j.find("map.mrc"), ap))
+        return o, o + (m.shape[0] // 2 + np.asarray(_centroid(torch.as_tensor(m)))) * ap
+
+    j, _ = _run(prj, {"map": src.id}, dict(operation="filter", filter_res_a=8.0))
+    o, w = where(j)
+    assert np.allclose(o, og) and np.allclose(w, world, atol=0.05)
+    j, s = _run(prj, {"map": src.id}, dict(operation="shift", shift_z=-6.0, shift_units="A"))
+    o, w = where(j)
+    assert np.allclose(o, og) and np.allclose(w, world + [0, 0, -6.0], atol=0.05) and "(0, 0, 0)" not in s["origin"]
+    j, _ = _run(prj, {"map": src.id}, dict(operation="crop_pad", box=32, centre_on="point",
+                                            centre_point="39,31.5,42"))
+    assert np.allclose(where(j)[1], world, atol=0.05)
+    j, _ = _run(prj, {"map": src.id}, dict(operation="resample", apix=3.0))
+    assert np.allclose(where(j)[1], world, atol=0.1)
+
+
+def test_region_frame_is_followed_by_the_operations_that_keep_it(prj):
+    """A map made in a re-centred region's frame (summary `frame`, frames.frame_of) keeps that frame through the
+    VolumeTools operations that leave it on its box centre (filter, invert, resample, a crop / pad about the centre):
+    frame_of of the VolumeTools job, and of a MaskCreate made on it, is the input's - before, they were read as
+    consensus-frame maps, the region's offset away. A shifted map, a box cut about another point and a flipped map are
+    not in the input's frame (no frame claimed); an aligned map is on its reference's grid: the reference's frame."""
+    from celeris.frames import frame_of, origin_for
+    from celeris.maputil import mrc_origin, write_mrc
+    apix, n = 1.5, 48
+    fr = dict(kind="region", centre_a=[12.0, -30.0, 45.0], world_centre_a=[112.0, 70.0, 145.0], of="consensus")
+    v = _blobs(n, [(3.0, -4.0, 5.0, 2.5), (-6.0, 2.0, 1.0, 3.0), (2.0, 7.0, -5.0, 2.0)])
+    src = prj.new_job("Refine3D", dict(particles=0, sym="C1"), [], "region")
+    write_mrc(src.out("map_nomask.mrc"), v, apix, origin_a=origin_for(fr, n, apix))
+    prj.set_status(src, "finished", dict(resolution_a=8.0, sym="C1", frame=fr))
+    plain = _map_job(prj, v, apix, label="consensus")
+    assert frame_of(prj, src) == fr and frame_of(prj, plain) is None
+    for st in (dict(operation="filter", filter_res_a=8.0), dict(operation="invert"), dict(operation="resample", apix=3.0),
+               dict(operation="crop_pad", box=32)):
+        j, s = _run(prj, {"map": src.id}, st)
+        assert frame_of(prj, j) == fr and s["frame"] == fr, st
+        m = j.find("map.mrc")                               # (and its header puts it there, on any box / pixel size)
+        import mrcfile
+        with mrcfile.open(m, header_only=True) as f:
+            nb, ap = int(f.header.nx), float(f.voxel_size.x)
+        assert np.allclose(mrc_origin(m, ap), origin_for(fr, nb, ap), atol=1e-3), st
+    mk = prj.new_job("MaskCreate", dict(map=str(j.id)), [j], "on it")
+    assert frame_of(prj, mk) == fr
+    assert frame_of(prj, _run(prj, {"map": plain.id}, dict(operation="filter", filter_res_a=8.0))[0]) is None
+    for st in (dict(operation="shift", shift_z=-6.0, shift_units="A"), dict(operation="flip_hand"),
+               dict(operation="crop_pad", box=32, centre_on="point", centre_point="30,24,24")):
+        j, s = _run(prj, {"map": src.id}, st)
+        assert frame_of(prj, j) is None and "frame" not in s, st
+    j, s = _run(prj, {"map": src.id, "reference": plain.id}, dict(operation="align", local=True, max_angle_deg=6.0))
+    assert frame_of(prj, j) is None and "frame" not in s
+    j, s = _run(prj, {"map": plain.id, "reference": src.id}, dict(operation="align", local=True, max_angle_deg=6.0))
+    assert frame_of(prj, j) == fr
+    j, s = _run(prj, {"map": plain.id}, dict(operation="align", local=True, max_angle_deg=6.0,   # the same map
+                                            reference_path=prj.rel(src.find("map_nomask.mrc"))))       # as a file
+    assert frame_of(prj, j) == fr
+
+
+def test_symmetrize_upsamples_the_map_once(monkeypatch):
+    """symmetrize_map reads every operator's copy from one 2x Fourier-upsampled map (it made that copy again for each
+    operator: 23 times for O), and the result is the one transform_map gives operator by operator."""
+    import torch
+    from celeris import voltools as vt
+    from celeris.abinitio import symmetry_ops
+    v = torch.randn(40, 40, 40, generator=torch.Generator().manual_seed(0))
+    calls = []
+    real = vt.fourier_resize
+    monkeypatch.setattr(vt, "fourier_resize", lambda a, m: (calls.append(m), real(a, m))[1])
+    out, ccs = vt.symmetrize_map(v, "O")
+    assert calls == [80], calls
+    ops = symmetry_ops("O")
+    ref = sum(v if torch.allclose(g, torch.eye(3)) else vt.transform_map(v, g).cpu() for g in ops) / len(ops)
+    # (on a GPU machine the maps are made on the GPU and the sum there adds in another order: the same within rounding)
+    same = torch.equal(out, ref) if out.device.type == "cpu" else torch.allclose(out.cpu(), ref, rtol=0, atol=1e-5)
+    assert same and len(ccs) == len(ops)
+
+
+def test_regrid_nearest_is_the_three_index_selects():
+    import torch
+    from celeris.masking import nearest_index, regrid_nearest
+    import numpy as np
+    lab = torch.randint(0, 13, (24, 24, 24), generator=torch.Generator().manual_seed(1), dtype=torch.int32)
+    for size in (48, 31, 17):
+        idx = torch.as_tensor(nearest_index(np.arange(size), size, 24))
+        assert torch.equal(regrid_nearest(lab, size), lab.index_select(0, idx).index_select(1, idx).index_select(2, idx))

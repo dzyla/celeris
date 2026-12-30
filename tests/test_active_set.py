@@ -207,3 +207,57 @@ def test_hard_insertion_and_nothing_to_save():
     # with a single pass over every particle left there is nothing to save: the run is the one without the option
     m3, _, _, h3, la3, _, _ = _refine(n_iter=4, marginalize=4, soft_final=1, active_set=dict(share=0.34))
     assert not _parts(h3) and h3[-1].get("soft_final") and not la3
+
+
+def test_out_of_memory_in_a_block_pass_gives_the_set_back(monkeypatch):
+    """A block's pass makes the per-particle arrays the block's until its search has ended. Out of memory in that
+    search (here: before its first batch, as when the references are copied to a second GPU) redoes the iteration
+    from its start without the option: with the set's indices, half sets and count again, so the run is the one whose
+    error came in the same iteration's reconstruction, before any array was the block's."""
+    from celeris import gpu
+    real_on = ab.on_devices
+    seen = dict(bp=0, at=None, n=None)
+
+    def watch(c, n_, work, *a, **k):
+        if work.__name__ in ("bp", "bpk"):
+            seen["bp"] += 1
+        elif work.__name__ == "estep" and n_ < N and seen["at"] is None:
+            seen["at"], seen["n"] = seen["bp"], n_
+        return real_on(c, n_, work, *a, **k)
+    monkeypatch.setattr(ab, "on_devices", watch)
+    o = dict(marginalize=4, active_set=dict(share=0.34))
+    _refine(**o)
+    assert seen["at"] and seen["n"] < N                   # a block's search, after reconstruction number `at`
+
+    def fail(name, block):
+        calls = dict(bp=0, done=False)
+
+        def on(c, n_, work, *a, **k):
+            if work.__name__ in ("bp", "bpk"):
+                calls["bp"] += 1
+            hit = (work.__name__ in name and not calls["done"] and calls["bp"] == seen["at"]
+                   and (not block or n_ < N))
+            if hit:
+                calls["done"] = True
+                raise gpu.OutOfMemoryError("CUDA out of memory (injected)")
+            return real_on(c, n_, work, *a, **k)
+        monkeypatch.setattr(ab, "on_devices", on)
+        out = _refine(**o)
+        assert calls["done"]
+        return out, list(ab.refine_particles.last_memory_fallback), dict(ab.refine_particles.last_active_status)
+    (m_b, A_b, t_b, h_b, *_), fb_b, st_b = fail(("bp", "bpk"), False)
+    # the set's own arrays (kept aside while the block's stood in) are let go before the restore allocates them
+    # again from the snapshot, not after
+    import sys
+    real_restore, held = ab._IterState.restore, []
+
+    def restore(self):
+        held.append(sys._getframe(1).f_locals.get("full_"))
+        return real_restore(self)
+    monkeypatch.setattr(ab._IterState, "restore", restore)
+    (m_e, A_e, t_e, h_e, *_), fb_e, st_e = fail(("estep",), True)
+    assert held == [None]
+    assert len(fb_b) == len(fb_e) == 1 and fb_b[0]["iteration"] == fb_e[0]["iteration"]
+    assert st_b["used"] is False and st_e["used"] is False
+    assert A_e.shape == A_b.shape and [h["it"] for h in h_e] == [h["it"] for h in h_b]
+    assert torch.equal(A_e, A_b) and torch.equal(t_e, t_b) and torch.equal(m_e, m_b)

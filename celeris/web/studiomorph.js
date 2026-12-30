@@ -687,7 +687,8 @@
       rebase(T, X, a0 = 0) {
         const O = original(T);
         if (X.length === O.length && !a0) O.set(X); else O.set(X, 3 * a0);
-        cache = {key: '', plan: null, trace: null, err: ''}; placed = {trace: null, s: NaN, key: ''};
+        // (a morph drawn stays known - put again at its position, or its atoms back where they are now when it ends)
+        cache = {key: '', plan: null, trace: null, err: ''}; placed = {trace: placed.trace, s: NaN, key: placed.key};
       },
       // a multi-model object's state's coordinates (k object, s state) -> its atoms' places, or null (studioscene)
       states(fn) { stateXyz = fn; },

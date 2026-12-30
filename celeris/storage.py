@@ -1330,6 +1330,8 @@ def micrograph_files(prj, movie_ids, kinds=("micrograph", "stack", "cache"), by:
                     continue
                 if "micrograph" in kinds and p:
                     cand.append((m, stem.get(m, ""), "micrograph", j, prj.abs(p)))
+                    if os.path.lexists(prj.abs(p) + ".m8z"):           # (micstore: its compact copy goes with it)
+                        cand.append((m, stem.get(m, ""), "micrograph", j, prj.abs(p) + ".m8z"))
                 if "cache" in kinds and stem.get(m):
                     if j not in data:
                         data[j] = prj.job(j).data_path

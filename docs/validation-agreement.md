@@ -5,6 +5,17 @@ that define each metric, when both are run on the same deposited map and model. 
 1.21.2 (`phenix.map_model_cc`, `phenix.molprobity`, `phenix.rama_z`, `phenix.emringer`, `phenix.cablam_validate`,
 `phenix.mtriage`) and the wwPDB validation reports (MapQ Q-scores and atom inclusion, as deposited with each entry).
 
+The test of ModelValidate in the Celeris 0.4.4 manuscript (Supplementary Note 20) is arm D of the model benchmark on 19
+EMDB entries, under a rule fixed before the runs ([model-benchmark](../records/benchmarks/model-benchmark.md)): the six
+primary metrics agreed with Phenix 2.1 and the wwPDB validation reports within tolerance on every entry, CC_mask on 17
+of 17 entries (differences at most 0.002; `phenix.map_model_cc` refused two models with charged oxygen atoms), the mean
+Q-score against the reports' MapQ values on 19 of 19 (mean difference +0.009, largest 0.012), Ramachandran favoured and
+outlier residues on 19 of 19, rotamer outliers on 19 of 19 (largest difference 3.90 against 3.41 % on one entry) and
+MolProbity's clashscore on 19 of 19 (largest difference 0.11). Outside the rule, the Ramachandran Z-score agreed with
+`phenix.rama_z` within 0.5 on 11 of 19 entries, C-beta deviation counts on 19 of 19 and the masked 0.5 crossing of the
+map-model FSC on 15 of 18. The rest of this page is a larger development benchmark against Phenix 1.21.2, whose per-bin
+statistics are in [agreement.csv](figures/validation-agreement/agreement.csv).
+
 ## Pairs
 
 The main set has 150 EMDB map / PDB model pairs, 25 in each resolution bin (1.5-2.5, 2.5-3.0, 3.0-3.5, 3.5-4.0,
@@ -45,11 +56,10 @@ ModelValidate computes CC_mask, CC_volume, CC_peaks and CC_box with the definiti
 2. CC_volume, CC_peaks and CC_box are taken in the model's bounding box with a 5 Å cushion, not over the whole map.
 3. The model map is the model's structure factors with a sharp cut at the resolution.
 
-Reports made with the earlier definitions (CC_mask in the atom-radius region, CC_volume, CC_peaks and CC_box over the
-whole grid, a raised-cosine model map) are recognised by what their summary holds. Their correlations can differ from
-those of the definitions above by up to about 0.2 on maps with a large solvent region, so they cannot be compared
-directly: the side-by-side comparison of two reports shows no CC difference between such a report and a newer one and
-asks for the older model to be validated again.
+A report whose summary shows other definitions (CC_mask in the atom-radius region, CC_volume, CC_peaks and CC_box over
+the whole grid, a raised-cosine model map) is recognised as such. Its correlations are not comparable with those of the
+definitions above, so the side-by-side comparison of two reports shows no CC difference for such a pair and asks for the
+model to be validated again.
 
 Of the three, the mask matters most: with Phenix's mask alone, CC_mask already agreed with Phenix within 0.002 on
 average (sd 0.013), while Phenix's model map alone, in the atom-radius region, left an sd of 0.081.
@@ -149,10 +159,16 @@ median of 99.90 % of residues (minimum 98.84 %).
 
 ## Not compared, or compared only as side tables
 
-- **Map-model FSC.** phenix.mtriage computes the model FSC in its own soft mask and box; ModelValidate's masked and
-  unmasked map-model FSC use another mask, and an unmasked curve that never reaches 0.5 reports the box size. The
-  values were collected (`fsc05_masked`, `fsc05_unmasked` in agreement.csv) but are not the same quantity (masked: r
-  0.27). mtriage gave no model FSC on 5 pairs and refused 8G4W (2 % of atoms at occupancy 0).
+- **Map-model FSC.** phenix.mtriage computes the model FSC in its own soft mask and box; ModelValidate's masked
+  map-model FSC uses another mask. ModelValidate reads each crossing after the longest run of shells at or above the
+  threshold, so that density the model lacks, which can pull the first shells of the unmasked curve below 0.5, is not
+  read as the crossing; an unmasked curve that never reaches 0.5 reports the box size. The values were collected
+  (`fsc05_masked`, `fsc05_unmasked` in agreement.csv) but are not the same quantity (masked: r 0.27). mtriage gave no
+  model FSC on 5 pairs and refused 8G4W (2 % of atoms at occupancy 0). On the 18 entries of the model benchmark
+  ([model-benchmark](../records/benchmarks/model-benchmark.md), unmasked crossings by
+  `scripts/validation_fsc_unmasked.py` on the CPU), the unmasked crossing is within 0.2 Å of mtriage's on 10 and
+  9U4O reads 3.12 against 3.54 Å; on the other 7 mtriage reads 34.7-235.4 Å, where ModelValidate reads 3.5-7.4 Å on
+  6 and half the box (327.6 Å) on 9XA3.
 - **Clashscore.** In this benchmark ModelValidate's heavy-atom clash score (heavy atoms only, waters and ions left
   out) was compared with MolProbity's clashscore, which counts all atoms with hydrogens added: r 0.62, ModelValidate
   lower by 5.8 on average. The two are different quantities. The report also gives MolProbity's all-atom clashscore,
@@ -166,16 +182,14 @@ median of 99.90 % of residues (minimum 98.84 %).
   conformations meet waters; 45 further entries are left out because Phenix's run kept some of their deposited
   deuterium atoms. Against the hydrogen and deuterium positions those 262 structures located (their own hydrogens
   removed first), the placed hydroxyl hydrogens lie within 30° of the deposited ones for 38.1 % of Ser, 43.4 % of Thr
-  and 48.1 % of Tyr (Phenix's Reduce: 37.7 %, 42.8 %, 47.2 %). The His protonation state matches for 57.9 % of 687 His
-  (Reduce: 58.1 %; the two choose the same state for 670). For the clashscore, Reduce is run so that it never puts
+  and 48.1 % of Tyr (Phenix's Reduce: 37.7 %, 42.8 %, 47.2 %). The His protonation state matches for 57.9 % of 693 His
+  (Reduce: 58.1 % of 687; the two choose the same state for 670). For the clashscore, Reduce is run so that it never puts
   hydrogens on both ring nitrogens of a His; the model editor's option to write a model with hydrogens may protonate
   both, as Reduce does by default, and then matches for 60.6 %. Against phenix.clashscore (Phenix 2.1-6048: Reduce
   4.16.250520, Probe 2.26.021123) on a further 160 cryo-EM entries (1.5 to 4.5 Å; drawn at random and by content:
-  nucleic acid, glycans, metals, waters, ligands), the two clashscores at 2 decimals differ by at most 0.01 for 115
-  entries, at most 0.1 for 155 and at most 0.54 (one glycan residue whose chemical component entry differs from Reduce's
-  dictionary); mean absolute difference 0.017. Of Probe's 44,414 clash pairs on Reduce's model, 44 are missing from
-  the Celeris list, which has 78 that Probe's does not. Every remaining difference is a hydroxyl, NH3+ or His choice
-  of Reduce's, or a hydrogen count on one residue; the per-entry list is produced by `scripts/hydrogen_check.py`.
+  nucleic acid, glycans, metals, waters, ligands), the remaining differences were hydroxyl, NH3+ or His choices of
+  Reduce's and hydrogen counts on single residues (among them a glycan residue whose chemical component entry differs
+  from Reduce's dictionary); the per-entry list is produced by `scripts/hydrogen_check.py`.
 - **Bond and angle rmsd.** ModelValidate measures the backbone and C-beta terms (Engh & Huber), molprobity every bond
   and angle: r 0.58 and 0.70.
 

@@ -66,6 +66,7 @@ async function fulcrumDialog(el, opts = {}) {
     }
     if (!map) throw new Error('no map found for the mask job');
     head = await viewer.load(withProject(`/api/project/volume?path=${encodeURIComponent(map.path)}&size=192${maskFile && map !== maskFile ? '&mask=' + encodeURIComponent(maskFile.path) : ''}`));
+    if (!head) return;                 // (the view was disposed or lost its context while the map came)
     viewer.setMask(true);
     const setLv = () => viewer.setLevel(head.min + (head.max - head.min) * $('#fcl').value / 1000);
     $('#fcl').value = Math.round(1000 * (head.level - head.min) / (head.max - head.min)); setLv();

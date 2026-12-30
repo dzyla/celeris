@@ -21,6 +21,11 @@ from .filesend import SnapshotFileResponse
 from .webtiming import note as _note_step, step as _step
 
 
+PAGE_KEEP_S = 2.0               # the project page's stamped and compressed text is kept this long (project_page)
+LISTING_ACTIVE_S = 30.0         # an active job's folder listing (_listing) is walked again after this long
+LISTING_SETTLE_S = 2.0          # ... and at the next poll when a folder in it changed less than this before the walk
+
+
 def live_pick_progress(j, summ):
     """DeepPick's last Steps loop covers one batch. The Live note counts single arrivals too."""
     if j.type != "DeepPick" or j.status != "running":
@@ -187,10 +192,24 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
             return RedirectResponse(mdpage.REPO + name + ".md", 302)
         return HTMLResponse(out, headers={"Cache-Control": "no-cache"})
 
+    page_kept = [None]                               # project_page: (time, stamped page, its gzip)
+
     @app.get("/project", response_class=HTMLResponse)
-    def project_page():
-        with open(os.path.join(os.path.dirname(__file__), "web", "project.html"), encoding="utf-8") as fh:
-            return HTMLResponse(fh.read(), headers={"Cache-Control": "no-store"})
+    def project_page(accept_encoding: str = Header("")):
+        """The project page, its scripts' URLs stamped with their versions (webfiles.stamped: kept by the browser, no
+        revalidation per load), gzip-compressed (164 kB -> 36 kB)."""
+        import gzip
+        from . import webfiles
+        hit = page_kept[0]
+        if hit is None or time.monotonic() - hit[0] >= PAGE_KEEP_S:     # stamped (a stat of each of its ~120 scripts
+            with open(os.path.join(os.path.dirname(__file__), "web", "project.html"), encoding="utf-8") as fh:   # and
+                html = webfiles.stamped(fh.read())                       # styles) and compressed once per PAGE_KEEP_S,
+            hit = page_kept[0] = (time.monotonic(), html, gzip.compress(html.encode(), 6, mtime=0))   # not per load
+        head = {"Cache-Control": "no-store", "Vary": "Accept-Encoding"}
+        if webfiles.takes_gzip(accept_encoding):
+            return Response(hit[2], media_type="text/html; charset=utf-8",
+                            headers=dict(head, **{"Content-Encoding": "gzip"}))
+        return HTMLResponse(hit[1], headers=head)
 
     def _json_etag(payload, if_none_match: str = "", accept_encoding: str = "") -> Response:
         """payload as JSON with an ETag (a hash of it): 304 when the page has it already; gzip-compressed (level 1)
@@ -208,18 +227,43 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
         import gzip
         body, tag = enc[0], enc[1]
         head = {"ETag": tag, "Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
-        if tag in (if_none_match or ""):
-            return Response(status_code=304, headers=head)
-        if len(body) > 32_768 and "gzip" in (accept_encoding or "").lower():
+        from .webfiles import answer_tag, etag_matches, takes_gzip
+        big = len(body) > 32_768 and takes_gzip(accept_encoding)
+        sent = (tag[:-1] + '-gz"') if big else answer_tag(tag, len(body), accept_encoding)  # (compressed here or by JsonGzip)
+        if etag_matches(if_none_match, sent):
+            return Response(status_code=304, headers=dict(head, ETag=sent))
+        if big:
             if enc[2] is None:                       # (compressed once for every tab sharing the answer)
                 enc[2] = gzip.compress(body, 1, mtime=0)
-            return Response(enc[2], media_type="application/json", headers=dict(head, **{"Content-Encoding": "gzip"}))
+            return Response(enc[2], media_type="application/json",        # (one tag per encoding: tag + "-gz")
+                            headers=dict(head, **{"Content-Encoding": "gzip", "ETag": sent}))
         return Response(body, media_type="application/json", headers=head)
 
     from . import startinfo
     login_host = startinfo.login_node()              # a cluster's login node: the page says so once (dash.js loginBanner)
     login_note = dict(host=login_host, text=startinfo.login_warning(login_host)) if login_host else None
     jobs_answer = {}                                 # root -> (token, monotonic time, _encoded answer)
+
+    live_seen = {}                                   # root -> (live.json mtime, its attention items)
+
+    def _live_attention(root):
+        """The Live session's open items (livesession.notify: a choice waited for, its end, a failure) for the banner
+        and the browser's notification on every page; [] without a session. live.json read again only when changed."""
+        p = os.path.join(root, "live.json")
+        try:
+            mt = os.stat(p).st_mtime_ns
+        except OSError:
+            return []
+        hit = live_seen.get(root)
+        if hit is not None and hit[0] == mt:
+            return hit[1]
+        try:
+            with open(p, encoding="utf-8") as f:
+                items = [i for i in json.load(f).get("attention") or () if isinstance(i, dict)]
+        except (OSError, ValueError, AttributeError):
+            return hit[1] if hit is not None else []
+        live_seen[root] = (mt, items)
+        return items
 
     @app.get("/api/project")
     @_batched
@@ -350,7 +394,7 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
         # plain JSON values already (catalog rows, json.load): FastAPI's encoder walk took ~8 ms of every call
         _note_step("build", time.monotonic() - t_built)
         enc = _encoded(dict(root=prj.root, jobs=out, running=running, catalog=_catalog_note(prj.root),
-                            login=bool(password), login_node=login_note))
+                            login=bool(password), login_node=login_note, live_attention=_live_attention(prj.root)))
         jobs_answer[prj.root] = (token, t_built, enc)
         return _etag_answer(enc, if_none_match, accept_encoding)
 
@@ -361,26 +405,40 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
     def _listing(prj, j, active: bool, stamp=None):
         """(files, movie_files, names in the job folder) of a job folder. The walk and a stat per file took 0.05 -
         0.17 s on a Windows drive (9p): kept per folder with the mtime of every folder walked, and walked again only
-        when one of them changed (a file added, removed or replaced), the catalog row changed (`stamp`: its status
-        and `updated`) or the job is active."""
+        when one of them changed (a file added, removed or replaced) or the catalog row changed (`stamp`: its status
+        and `updated`). An active job's folder is also walked again LISTING_ACTIVE_S after its last walk, for the
+        sizes and times of files written in place (a figure is saved by temp + replace: its folder's time moves, and
+        it is listed at the next poll). Before, an active job's folder was walked at every poll of its page."""
         key = (prj.root, j.path)
         with listing_lock:
             hit = listing_cache.get(key)
-        if hit is not None and not active and hit[2] == stamp:
-            try:
-                if all(os.stat(d).st_mtime_ns == m for d, m in hit[0]):
-                    return hit[1]
-            except OSError:
+        if hit is not None and hit[2] == stamp and (not active or time.monotonic() - hit[3] < LISTING_ACTIVE_S):
+            try:                                     # (hit[4]: every folder's time was older than LISTING_SETTLE_S at
+                if hit[4] and all(os.stat(d).st_mtime_ns == m for d, m in hit[0]):     # the walk - a file made in the
+                    return hit[1]                    # same tick of the file system's clock after it was listed would
+            except OSError:                          # not move the time)
                 pass
-        dirs, files, top = [], [], []
-        for dp, dn, fn in os.walk(j.path):
+        dirs, files, top, seen = [], [], [], {}
+        walked = time.time()
+
+        def mtime(d):
             try:
-                dirs.append((dp, os.stat(dp).st_mtime_ns))
+                return os.stat(d).st_mtime_ns
             except OSError:
+                return None
+        # A folder's time is read BEFORE its entries are listed (the top one here, each sub-folder when its parent
+        # yields it): read after, a file made between the listing and the stat was missing from the list while the
+        # kept time already included it, and the next polls trusted that list.
+        seen[j.path] = mtime(j.path)
+        for dp, dn, fn in os.walk(j.path):
+            if seen.get(dp) is None:
                 continue
+            dirs.append((dp, seen[dp]))
             if dp == j.path:
                 top = list(fn)
             dn[:] = sorted(d for d in dn if d not in LIST_SKIP)
+            for d_ in dn:
+                seen[os.path.join(dp, d_)] = mtime(os.path.join(dp, d_))
             for f in sorted(fn):
                 if f.endswith(LIST_EXT) and f not in ("job.json", "summary.json"):
                     full = os.path.join(dp, f)
@@ -393,14 +451,15 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
         movie_files = []
         if os.path.isdir(movies):
             try:
-                dirs.append((movies, os.stat(movies).st_mtime_ns))
+                dirs.append((movies, os.stat(movies).st_mtime_ns))       # (before its listing, as above)
                 movie_files = sorted(prj.rel(os.path.join(movies, f)) for f in os.listdir(movies)
                                      if f.endswith(".png") and ".light." not in f)
             except OSError:
                 pass
         out = (files, movie_files, set(top))
         with listing_lock:
-            listing_cache[key] = (dirs, out, stamp)
+            listing_cache[key] = (dirs, out, stamp, time.monotonic(),
+                                  all(walked - m / 1e9 > LISTING_SETTLE_S for _d, m in dirs))
             listing_cache.move_to_end(key)
             while len(listing_cache) > 256:
                 listing_cache.popitem(last=False)
@@ -482,7 +541,40 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
                     error=run["error"] if run else _cluster_error(j, summ), now=time.time(),
                     progress=live_pick_progress(j, summ) or _progress_of(j),
                     run_note=_run_note(prj, j), edit_rev=_edit_rev(prj, j), imported=_imported_of(prj, j, stamp), review=_review_of(prj, j, summ),
-                    unavailable=_unavailable(j)))
+                    unavailable=_unavailable(j), last_iteration=_last_iteration(prj, j)))
+
+    def _last_iteration(prj, j):
+        """A stopped or failed job's last kept iteration (lastiter.py): the page's note and its classes / maps; None
+        for other jobs. A few stats: no file is read but record.json."""
+        if j.status in SUMM_ACTIVE or j.status == "finished":
+            return None
+        try:
+            from . import lastiter
+            return lastiter.page(prj, j)
+        except Exception:                            # noqa: BLE001 - the page shows without it
+            return None
+
+    @app.get("/api/project/jobstate")
+    def project_jobstate(job: str):
+        """What a running job's page asks every few seconds (dash.js: the run strip): its status, the server's time,
+        its progress and its figures (path and time, newest first) - not the whole job (parameters, summary, lineage,
+        dependents, settings, file list: /api/project/job), which the page reads again when the status changes."""
+        prj = _prj()
+        cp = _view(prj)
+        rows = cp.rows
+        j = cp.job(job)
+        row = rows[rows["id"] == j.id]
+        stamp = (j.status, float(row["updated"].iloc[0])) if len(row) else None
+        files, movie_files, _top = _listing(prj, j, j.status in SUMM_ACTIVE, stamp)
+        summ = cp.summary_of(j)
+        figs = sorted((dict(path=f["path"], mtime=f["mtime"]) for f in files
+                       if f["path"].endswith(".png") and not f["path"].endswith((".light.png", ".dark.png"))),
+                      key=lambda f: -f["mtime"])
+        from .figjson import _clean
+        from .scheduler import job_status
+        return _clean(dict(name=j.name, status=job_status(j), now=time.time(), figures=figs,
+                           movie=movie_files[-1] if movie_files else None,
+                           progress=live_pick_progress(j, summ) or _progress_of(j)))
 
     def _unavailable(j):
         """A job of a type this version does not have (made by an older one): the page's note, else None."""
@@ -555,8 +647,10 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
             return None
 
     @app.get("/api/project/log")
-    def project_log(job: str, offset: int = 0):
-        """The job's run log from byte `offset` on (the page polls it while the job runs)."""
+    def project_log(job: str, offset: int = 0, tail: int = 0):
+        """The job's run log from byte `offset` on (the page polls it while the job runs). tail > 0: its last `tail`
+        bytes instead, from the start of a line - a page that shows the last line or the last few hundred asks for
+        that on its first call, not for a log of several MB (offset=0 is the whole log: the Run log tab)."""
         prj = _prj()
         j = _job(prj, job)
         if not os.path.exists(j.log_path):
@@ -564,9 +658,19 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
         from .filesend import open_checked
         with open_checked(prj.root, j.log_path) as fh:       # (through its links, checked on what it opened: filesend)
             size = fh.seek(0, 2)
-            start = offset if 0 <= offset <= size else max(0, size - 200_000)
-            fh.seek(start)
-            data = fh.read(size - start)            # (to `size` only: lines written meanwhile come in the next poll, not twice)
+            start = max(0, size - tail) if tail > 0 else offset if 0 <= offset <= size else max(0, size - 200_000)
+            cut_line = tail > 0 and start > 0
+            lead = min(start, 4) if cut_line else 0          # (the bytes before: is `start` the start of a line, of a
+            fh.seek(start - lead)                            # character?)
+            data = fh.read(size - start + lead)     # (to `size` only: lines written meanwhile come in the next poll, not twice)
+            if cut_line:
+                pre, data = data[:lead], data[lead:]
+                cut = 0 if pre.endswith(b"\n") else data.find(b"\n") + 1     # inside a line: from the next one
+                if not pre.endswith(b"\n") and (not cut or cut == len(data)):   # the last line is longer than the
+                    cut = 0                          # tail: its end, from a whole character - the tail starts inside
+                    while data and 0x80 <= data[0] < 0xC0 and pre and len(pre) > lead - 3:     # a UTF-8 sequence: from
+                        data, pre, start = pre[-1:] + data, pre[:-1], start - 1                 # that character's start
+                data, start = data[cut:], start + cut
             if j.status == "running" and data.endswith(b"\r"):          # (half of a Windows line end: with its other half)
                 data = data[:-1]
             return dict(text=data.decode(errors="replace").replace("\r\n", "\n"), offset=start + len(data), status=j.status)
@@ -660,14 +764,24 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
         spec = registry().get(body.get("type")) or movie_registry().get(body.get("type"))
         if spec is None:
             raise HTTPException(400, f"unknown job type {body.get('type')!r}")
-        from .livesession import queue_user_job, running_live_extract
         prj = _prj()
         rid = str(body.get("request_id") or "")[:64]
         if rid:
             again = _made_before(prj, rid)
             if again is not None:
                 return again
-        with _bad_request(ValueError, TypeError, KeyError, LookupError):
+        from . import jobgraph
+        taken = None                                    # a draft of the Jobs graph (its form): taken first, so it makes one
+        if body.get("graph_draft"):                     # job (Run, a second form); put back when the job is refused
+            with _bad_request(KeyError):
+                taken = jobgraph.drop_draft(prj, str(body["graph_draft"]))
+        return _project_new(prj, spec, body, rid, taken)
+
+    def _project_new(prj, spec, body, rid, taken=None):
+        from .livesession import queue_user_job, running_live_extract
+        from . import jobgraph
+        with _bad_request(ValueError, TypeError, KeyError, LookupError), \
+                jobgraph.put_back_if_refused(prj, taken):
             from .scheduler import gpu_options
             more = dict(gpu_options(body.get("gpu_share")),
                         **({"follow": bool(body["follow"])} if "follow" in body else {}))
@@ -678,17 +792,24 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
             from .livesession import form_stage
             with form_stage(prj, body.get("live_stage"), new=True) as assign, audit.making(preset=body.get("preset") or None):
                 from .jobinputs import _truthy
+                from .jobs import poses_carried
+                carried_ = jobgraph.carries_found_poses(prj, taken, body.get("inputs") or {})
                 if _truthy(body.get("each", False)):    # one job per class ticked (jobeach.py), all or none
                     if body.get("live_stage"):
                         raise ValueError("Choose one job for the live stage.")
                     from .jobeach import queue_each
-                    each = queue_each(prj, spec.type, body.get("inputs") or {}, body.get("settings") or {},
-                                      body.get("label") or "", lane=body.get("lane") or None, params=more or None)
+                    with poses_carried(carried_):
+                        each = queue_each(prj, spec.type, body.get("inputs") or {}, body.get("settings") or {},
+                                          body.get("label") or "", lane=body.get("lane") or None,
+                                          params=more or None)
                     j = each[0]
                 else:
-                    j = queue_user_job(prj, spec.type, body.get("inputs") or {}, body.get("settings") or {},
-                                  body.get("label") or "", lane=body.get("lane") or None, params=more or None)
+                    with poses_carried(carried_):
+                        j = queue_user_job(prj, spec.type, body.get("inputs") or {}, body.get("settings") or {},
+                                           body.get("label") or "", lane=body.get("lane") or None,
+                                           params=more or None)
                 assign(j)
+        j = prj.job(j.id)                        # (assign may have renamed it: a Live extraction binned, its label too)
         answer = dict(job=j.name, status=j.status, **({"jobs": [x.name for x in each]} if each else {}))
         if spec.type == "Class2D" and any(running_live_extract(prj, x.params) for x in each or [j]):
             answer["live_extract"] = True  # no second assignment from the Live page, including for a regular job

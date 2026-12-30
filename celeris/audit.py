@@ -136,8 +136,13 @@ ACTIONS = {
     "record.review_requested": "a second person asked to review", "record.superseded": "a job of a finalised record changed",
     "cluster.submitted": "a script submitted to a cluster lane (each part, each resubmission): lane, cluster job id",
     "cluster.ingested": "a cluster job's final results taken in",
+    "cluster.stop_acknowledged": "a job whose stop on a cluster could not be confirmed run again after its warning was "
+                                 "confirmed: the submission's head, the cluster jobs cancelled before",
     "catalog.repaired": "the catalog file repaired after damage (catalogdb.repair): how, what was filled, the chain's check",
     "catalog.rebuilt": "the catalog made again from the job folders (catalogdb.rebuild): a new chain begins",
+    "project.copied": "this project made as a copy of another (catalogdb.copy_project): the source, the head of its chain "
+                      "as copied (the entries before this one are the source's), whether its users were kept",
+    "project.copy_made": "a copy of this project made (catalogdb.copy_project): the copy's folder and the head copied",
     # the project's people (users.py): each list change carries the SHA-256 of the new list (list_sha256)
     "user.added": "a user of the project added (the first one, its owner, switches the logins on)",
     "user.changed": "a user's role or rights (can sign, can remove) changed",
@@ -155,6 +160,14 @@ ACTIONS = {
                        "the jobs held on it may start",
     "review.overridden": "a job's own review gate turned off (run although an input is flagged) or on again",
     "review.gate_changed": "the project's review gate turned on or off",
+    "live.quota_changed": "the Live session's GPU quota changed (its GPUs, how many at once, jobs on other machines)",
+    "live.node_changed": "a Live node added, removed, started / paused / stopped, or given a new trigger or settings",
+    "live.stage_changed": "a Live stage changed by a person: started / paused / stopped, another job chosen for it, "
+                          "its options (rules, thresholds, when it runs) or automatic running",
+    "live.session_changed": "a choice of the Live session changed: its kind or route, jobs per GPU, GPU yielding, "
+                            "round jobs in a chain or in parallel, an answer to its review step, ab initio run again",
+    "live.stream_changed": "a running Live stream (Motion & CTF, picking, Extract) given new settings: from its next "
+                           "item on, or every item again by a catch-up job",
 }
 # actions on a job that do not change it (a finalised record of the job stays valid)
 NOT_A_CHANGE = ("record.", "audit.", "export.", "report.", "integrity.checked", "job.marked_final", "import.upload",
@@ -780,6 +793,8 @@ def run_environment(job=None) -> dict:
     env = os.environ
     gpus = dict(cuda_visible=env.get("CUDA_VISIBLE_DEVICES", ""), gpu_map=env.get("CELERIS_GPU_MAP", ""),
                 device=env.get("CELERIS_DEVICE") or "")
+    if env.get("CELERIS_ENV_NAME"):
+        gpus["environment"] = env["CELERIS_ENV_NAME"]
     if job is not None:
         p = getattr(job, "params", {}) or {}
         gpus.update(run_gpus=p.get("run_gpus"), run_device=p.get("run_device") or "", setting=p.get("gpus"))

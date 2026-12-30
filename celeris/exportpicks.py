@@ -39,12 +39,13 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from .jobrules import PICK2D_JOB_TYPES
 from .jobspec import params_of, settings_of
 from .project import Job, Project, logged
 
 FORMATS = ("relion", "cryosparc", "both")
 NAMES = ("auto", "path", "name")
-PICK_TYPES = ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "TemplateMatch", "FilamentPick", "FilamentNet", "ImportPicks")
+PICK_TYPES = PICK2D_JOB_TYPES
 
 
 @dataclass

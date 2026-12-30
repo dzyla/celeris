@@ -539,6 +539,10 @@ class Gate:
         self.seen, self.left = {}, left_out(extract)  # (a resumed / following job: the earlier passes' list)
         self.flag, self.flagged = {}, flagged_of(extract)
         self._lk = threading.Lock()
+        self.judged: set = set()            # stems this Gate judged: the only ones its writes change
+        # a write skipped (left_out.json unreadable then) - or the file there and read as empty (unreadable when
+        # this Gate began: an entry it judges otherwise now would stay): the next verdict writes
+        self._unwritten = not self.left and extract.find(LEFT_OUT) is not None
 
     def _judge(self, movies=None):
         df = cu.micrograph_table(self.project, self.mc, movies, job_ice=self.ice)
@@ -567,6 +571,7 @@ class Gate:
             keep, why = self.hand[i], HAND
         if stem is not None:
             with self._lk:
+                self.judged.add(stem)
                 f = self.flag.get(i, "") if keep else ""
                 changed = ((stem not in self.left) if not keep else (stem in self.left)) \
                     or self.flagged.get(stem, "") != f
@@ -578,22 +583,56 @@ class Gate:
                     self.flagged[stem] = f
                 else:
                     self.flagged.pop(stem, None)
-            if changed:
+            if changed or self._unwritten:
                 self._write()
         return keep
 
     def _write(self):
+        """left_out.json with this Gate's verdicts merged into the file as it is now (under a lock on
+        data/NNN/.left_out.lock): the parts of a split cluster run, each with its own Gate over its own micrographs, wrote
+        their own lists over one another - the last part's alone was left. Stems this Gate has not judged keep the
+        file's entries."""
         if not self.write:
             return
-        with self._lk:
-            doc = dict(limits=self.lim, source=self.source, hand=len(self.hand), micrographs=self.mc.name,
-                       left_out=dict(self.left), flagged=dict(self.flagged), flags=cu.flag_limits(self.lim, self.flags),
-                       updated=time.time())
+        from . import flocks
         p = self.job.out(LEFT_OUT)
-        tmp = f"{p}.{os.getpid()}.{id(self)}.tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(doc, fh)
-        pathmap.replace(tmp, p)
+        os.makedirs(self.job.data_path, exist_ok=True)
+        fd = os.open(os.path.join(self.job.data_path, ".left_out.lock"), os.O_RDWR | os.O_CREAT, 0o666)
+        try:
+            try:
+                flocks.flock(fd, flocks.LOCK_EX)
+            except OSError:                          # (a file system refusing locks: merged without one, as before)
+                pass
+            src = self.job.find(LEFT_OUT) or p       # (an older job's file where find has it)
+            try:
+                with open(src, encoding="utf-8") as fh:
+                    cur = json.load(fh)
+            except FileNotFoundError:
+                cur = {}
+            except ValueError:                       # (not JSON: rewritten from this Gate's verdicts)
+                cur = {}
+            except OSError:                          # (unreadable now: not written over - the next verdict writes)
+                self._unwritten = True
+                return
+            left, flagged = dict(cur.get("left_out") or {}), dict(cur.get("flagged") or {})
+            with self._lk:
+                for st in self.judged:
+                    left.pop(st, None)
+                    flagged.pop(st, None)
+                    if st in self.left:
+                        left[st] = self.left[st]
+                    if st in self.flagged:
+                        flagged[st] = self.flagged[st]
+                doc = dict(limits=self.lim, source=self.source, hand=len(self.hand), micrographs=self.mc.name,
+                           left_out=left, flagged=flagged, flags=cu.flag_limits(self.lim, self.flags),
+                           updated=time.time())
+            tmp = f"{p}.{os.getpid()}.{id(self)}.tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(doc, fh)
+            pathmap.replace(tmp, p)
+            self._unwritten = False
+        finally:
+            os.close(fd)
 
 
 LEFT_OUT = "left_out.json"

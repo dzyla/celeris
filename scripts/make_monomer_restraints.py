@@ -4,7 +4,8 @@
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
 """Celeris's own restraints for the standard amino acids, MSE, SEP, the RNA nucleotides A / C / G / U, PSU and 2MG, the
-ligands AMP, ADP and BCL, the polymer link blocks and the modifications (celeris/restraint_data/monomers.json.gz),
+ligands AMP, ADP and BCL, the detergents / lipids / heme of LIPIDS_OWN, the polymer link blocks and the modifications
+(celeris/restraint_data/monomers.json.gz),
 measured from PDB entries; no restraint library is read.
 
     python scripts/make_monomer_restraints.py query   --work W [--append]   # W/entries.txt: the reference sets (RCSB search)
@@ -62,6 +63,12 @@ Sets (X-ray entries; one representative per 30 % sequence-identity cluster for p
     amp / adp entries with the ligand AMP / ADP (<= 1.5 A, R-free <= 0.25, first 100 by resolution); free ligands keep
               the CCD's whole molecule, phosphates without their acidic hydrogens
     bcl       entries with BCL (bacteriochlorophyll a; <= 2.5 A, first 40)
+    dmu lda d10 dd9 c8e bng htg 6ou pgw hem
+              entries with that detergent / lipid / heme (LIPIDS_OWN; <= 1.5 - 3.0 A, B <= 35 - 80, R-free <= 0.30, the
+              first 40 - 100 by resolution); a lipid's alkene also gets its cis / trans torsion (alkene_torsions, one well).
+              Added with `query --append`, then `fetch / measure / write --sets dmu,lda,...`: only those sets' entries are
+              fetched and measured, and `write --write` adds their codes and leaves every other entry, the links and the
+              modifications as they are.
     glycan    entries with a branched (oligosaccharide) entity <= 1.5 A (first GLYCAN_MAX_ENTRIES): glycosidic bonds
               by kind (aldose C1 / sialic-acid C2 - sugar O, Asn N-links, Ser / Thr O-links; celeris/glycans.py
               LINK_BOND)
@@ -96,7 +103,11 @@ PINNED = os.path.join(DATA, "monomer_entries.txt.gz")
 AMINO = "ALA ARG ASN ASP CYS GLN GLU GLY HIS ILE LEU LYS MET PHE PRO SER THR TRP TYR VAL".split()
 PURINES, PYRIMIDINES = ("A", "G", "DA", "DG"), ("C", "U", "DC", "DT")
 RNA, DNA = ("A", "C", "G", "U"), ("DA", "DC", "DG", "DT")
-LIGANDS_OWN = ("AMP", "ADP", "BCL")              # free ligands: the CCD's whole molecule (no leaving atoms dropped)
+# detergents, lipids and the heme most often seen in membrane-protein cryo-EM entries (PDB entries holding each, all methods:
+# DMU 177, LDA 265, D10 333, DD9 78, C8E 212, BNG 108, HTG 68, 6OU 87, PGW 98, HEM 6568, at the time of the search). LMN (52, one X-ray
+# entry) and DGA (95) keep geostd's eLBOW entries: a CCD-ideal fallback would be worse than those.
+LIPIDS_OWN = ("DMU", "LDA", "D10", "DD9", "C8E", "BNG", "HTG", "6OU", "PGW", "HEM")
+LIGANDS_OWN = ("AMP", "ADP", "BCL") + LIPIDS_OWN  # free ligands: the CCD's whole molecule (no leaving atoms dropped)
 OWN = AMINO + ["MSE", "SEP", "PSU"] + list(RNA) + ["2MG"] + list(LIGANDS_OWN)
 PSU_MAX_ENTRIES, GLYCAN_MAX_ENTRIES = 40, 150
 
@@ -113,11 +124,18 @@ SETS = {
     "amp": dict(res=1.5, rfree=0.25, nonpolymer="AMP", b_max=35.0, max_entries=100),
     "adp": dict(res=1.5, rfree=0.25, nonpolymer="ADP", b_max=35.0, max_entries=100),
     "bcl": dict(res=2.5, rfree=0.30, nonpolymer="BCL", b_max=30.0, max_entries=40),
+    # added by query --append: detergent / lipid / heme ligands; B limits looser than the nucleotides' (the
+    # alkyl tails of a bound detergent sit at B 40 - 60 even in a 2 A entry), the entry lists the first by resolution
+    **{k.lower(): dict(res=res, rfree=0.30, nonpolymer=k, b_max=bm, max_entries=mx) for k, res, bm, mx in (
+        ("DMU", 2.5, 60.0, 60), ("LDA", 2.5, 60.0, 60), ("D10", 2.5, 60.0, 60),
+        ("DD9", 3.0, 60.0, 60), ("C8E", 2.5, 60.0, 60), ("BNG", 2.5, 60.0, 60), ("HTG", 3.0, 60.0, 60),
+        ("6OU", 3.0, 80.0, 40), ("PGW", 3.0, 80.0, 40), ("HEM", 1.5, 35.0, 100))},
 }
 # which set measures which residue (the protein set's MSE / SEP count too, the RNA set's 2MG)
 SET_OF = {**{a: ("protein",) for a in AMINO}, "MSE": ("mse", "protein"), "SEP": ("sep", "protein"), "PSU": ("psu",),
-          **{a: ("rna",) for a in RNA}, "2MG": ("2mg", "rna"), "AMP": ("amp",), "ADP": ("adp",), "BCL": ("bcl",)}
-WIDE = {"MSE", "SEP", "PSU", "2MG", "BCL"}       # few entries / lower resolution: WIDEN x the sd, the WIDE_* floors
+          **{a: ("rna",) for a in RNA}, "2MG": ("2mg", "rna"), "AMP": ("amp",), "ADP": ("adp",), "BCL": ("bcl",),
+          **{k: (k.lower(),) for k in LIPIDS_OWN}}
+WIDE = {"MSE", "SEP", "PSU", "2MG", "BCL", "6OU", "PGW"}       # few entries / lower resolution: WIDEN x the sd, the WIDE_* floors
 
 BOND_FLOOR, ANGLE_FLOOR, PLANE_FLOOR, TORSION_FLOOR = 0.010, 0.8, 0.010, 15.0
 # restraint sigma = SIGMA_SCALE x the measured sd (after the floors) for bonds, angles and planes. 1.0: at 1.5 the
@@ -176,7 +194,9 @@ SYMMETRIC_PERIOD = {("ASP", "chi2"): 2, ("GLU", "chi3"): 2, ("PHE", "chi2"): 2, 
 DROP_H = {"ASP": {"HD2"}, "GLU": {"HE2"}, "SEP": {"HOP2", "HOP3"},
           **{c: {"HOP2", "HOP3", "HO3'"} for c in ["PSU"] + list(RNA) + ["2MG"]},
           # a free AMP / ADP: phosphates deprotonated (as at neutral pH)
-          "AMP": {"HOP2", "HOP3"}, "ADP": {"HOA2", "HOB2", "HOB3"}}
+          "AMP": {"HOP2", "HOP3"}, "ADP": {"HOA2", "HOB2", "HOB3"},
+          # phosphates and propionates deprotonated
+          "PGW": {"HO13"}, "6OU": {"H37"}, "HEM": {"H2A", "H2D"}}
 # the 5' phosphate's leaving atom of a nucleotide is OP3; the chain form keeps P, OP1, OP2
 DROP_HEAVY = {c: {"OP3"} for c in ["PSU"] + list(RNA) + ["2MG"]}
 PHOSPHATE_P = ("P", "OP1", "OP2")
@@ -298,6 +318,14 @@ def entries_digest(rows) -> str:
     return hashlib.sha256("\n".join(" ".join(map(str, r)) for r in sorted(rows)).encode()).hexdigest()
 
 
+ONLY: set | None = None       # --sets: only these sets are fetched, measured and written (the rest of the library as it is)
+
+
+def rows_of(a) -> list:
+    rows = read_entries(entries_file(a))
+    return [r for r in rows if r[0] in ONLY] if ONLY else rows
+
+
 def entries_file(a) -> str:
     w = os.path.join(a.work, "entries.txt")
     return PINNED if os.path.exists(PINNED) and not a.fresh else w
@@ -326,7 +354,7 @@ def _get(url: str, path: str, pause: float):
 
 
 def fetch(a):
-    rows = read_entries(entries_file(a))
+    rows = rows_of(a)
     os.makedirs(os.path.join(a.work, "pdb"), exist_ok=True)
     os.makedirs(os.path.join(a.work, "ccd"), exist_ok=True)
     for code in OWN + list(SUGARS):
@@ -504,7 +532,7 @@ def topology(c: dict) -> dict:
             t = e
         et.append(t)
     return dict(names=names, ix=ix, el=[el[n] for n in names], bonds=bonds, angles=angles, chir=chir, planes=planes,
-                et=et, nb=nb, ring=ring, xyz=xyz)
+                et=et, nb=nb, ring=ring, xyz=xyz, order=order)
 
 
 def _in_ring(a, nb, ring, size) -> bool:
@@ -628,8 +656,26 @@ def torsion_defs(code: str, top: dict) -> list:
         q = list(EXTRA_TORSIONS[code])
     else:
         q = [(f"chi{k + 1}", s) for k, s in enumerate(rs.CHI.get(code, ()))]
+    if code in LIPIDS_OWN:
+        q += alkene_torsions(top)
     # never across a ring bond (the ring's closure holds those: a proline pucker is two-fold about +-30 deg)
     return [(nm, s) for nm, s in q if frozenset(s.split()[1:3]) not in top["ring"]]
+
+
+def alkene_torsions(top: dict) -> list:
+    """One torsion (name db_<C1>_<C2>) for each C=C double bond outside a ring that has a substituent on both carbons:
+    the E / Z form of a lipid's alkene (the plane of its atoms does not tell them apart); measured, one well."""
+    out = []
+    n, nb = top["names"], top["nb"]
+    for k, o in top["order"].items():
+        a, b = sorted(k, key=lambda x: top["ix"][x])
+        if o != "DOUB" or top["el"][top["ix"][a]] != "C" or top["el"][top["ix"][b]] != "C" or k in top["ring"]:
+            continue
+        sa = sorted((x for x in nb[a] if x != b), key=lambda x: top["ix"][x])
+        sb = sorted((x for x in nb[b] if x != a), key=lambda x: top["ix"][x])
+        if sa and sb:
+            out.append((f"db_{a}_{b}", f"{sa[0]} {a} {b} {sb[0]}"))
+    return out
 
 
 def measure_file(args) -> dict:
@@ -836,7 +882,7 @@ def measure(a):
     for f in ("measures.npz", "files.json"):        # nothing of an earlier run survives a failed one
         if os.path.exists(os.path.join(a.work, f)):
             os.remove(os.path.join(a.work, f))
-    rows = read_entries(entries_file(a))
+    rows = rows_of(a)
     per: dict = {}
     for s, e, ent in rows:
         per.setdefault(e.lower(), {}).setdefault(s, set()).add(ent)
@@ -922,6 +968,8 @@ def torsion_period(code: str, nm: str, q: str, top: dict, v) -> int:
     resultant is largest among those with every well holding WELL_MIN of the values (period 1 always qualifies)."""
     if (code, nm) in SYMMETRIC_PERIOD:
         return SYMMETRIC_PERIOD[(code, nm)]
+    if nm.startswith("db_"):
+        return 1                       # a double bond: one well (E or Z), never the three-fold of a single bond
     b, c = q.split()[1:3]
     et = dict(zip(top["names"], top["et"]))
     if et[b] in SP3 and et[c] in SP3:
@@ -1026,15 +1074,15 @@ def build(a) -> tuple:
             agree = float(np.mean(np.sign(v) == sg)) if len(v) else math.nan
             record["terms"][k] = [len(v), round(agree, 4)]
             # (a guard against a convention mismatch, not a vote: the CCD's hand is kept. Low-resolution ligands
-            # are modelled with the wrong hand often enough - BCL's phytyl C8 / C13 in 24 % of the set - that a
-            # majority suffices)
-            if len(v) >= MIN_N and agree < (0.6 if wide else 0.9):
+            # are modelled with the wrong hand often enough - BCL's phytyl C8 / C13 in 24 % of the set, DMU's C5 in 11 % -
+            # that a majority suffices: detergents and lipids too)
+            if len(v) >= MIN_N and agree < (0.6 if wide or code in LIPIDS_OWN else 0.9):
                 raise SystemExit(f"{k}: the CCD's hand agrees with {agree:.0%} of the PDB's")
             chir.append([cc, i, j, l, sg])
         mons[code] = dict(group=group_of(c["type"]), atoms=n, el=top["el"], et=top["et"], bonds=bonds, angles=angles,
                           tors=tors, chir=chir, planes=planes, h=hydrogens(c, top, mh))
-    links = build_links(M, record)
-    mods = build_mods(M, record)
+    links = {} if ONLY else build_links(M, record)
+    mods = {} if ONLY else build_mods(M, record)
     extra = {}
     for k in ("SS|b|SG|SG", "SS|a|CB|SG|SG", "GLY|b|C1|ND2", "GLY|b|C1|O", "GLY|b|C2|O", "GLY|b|C1|OG",
               "GLY|a|CG|ND2|C1", "GLY|a|C|O|C1", "GLY|a|C|O|C2", "GLY|a|CB|OG|C1"):
@@ -1230,13 +1278,16 @@ def check_library(mons: dict, links: dict, mods: dict):
     link_bond = {**{k: ([1, "C"], [2, "N"]) for k in ("TRANS", "PTRANS", "CIS", "PCIS")},
                  **{k: ([1, "O3'"], [2, "P"]) for k in ("p", "rna3p", "rna2p")}}
     bad = [c for c in OWN if c not in mons]
+    if ONLY:                                  # --sets: the entries only (the links and modifications are not rebuilt)
+        link_bond = {}
     bad += [k for k, (u, v) in link_bond.items()
             if not any(r[0] == u and r[1] == v for r in links.get(k, {}).get("bonds", []))]
-    bad += [k for k in ("rna3p", "rna2p", "rna3p_pur", "rna3p_pyr", "rna2p_pur", "rna2p_pyr")
-            if not mods.get(k, {}).get("bonds") or (k in ("rna3p", "rna2p") and not mods[k].get("tors"))]
-    coo = {tuple(r[:2]) for r in mods.get("COO", {}).get("bonds", [])}
-    if not {("C", "O"), ("C", "OXT")} <= coo:
-        bad.append("COO")
+    if not ONLY:
+        bad += [k for k in ("rna3p", "rna2p", "rna3p_pur", "rna3p_pyr", "rna2p_pur", "rna2p_pyr")
+                if not mods.get(k, {}).get("bonds") or (k in ("rna3p", "rna2p") and not mods[k].get("tors"))]
+        coo = {tuple(r[:2]) for r in mods.get("COO", {}).get("bonds", [])}
+        if not {("C", "O"), ("C", "OXT")} <= coo:
+            bad.append("COO")
 
     def nums(block):
         for key in ("bonds", "angles", "planes", "tors"):
@@ -1259,13 +1310,13 @@ def check_library(mons: dict, links: dict, mods: dict):
                 any(not (isinstance(i, int) and 0 <= i < na) for r in idx for i in r):
             bad.append(f"{c}: empty, or an atom index outside the entry")
     omega = [[1, "CA"], [1, "C"], [2, "N"], [2, "CA"]]
-    for k in PEPTIDE_LINKS:
+    for k in () if ONLY else PEPTIDE_LINKS:
         lk = links.get(k, {})
         plane = [[1, "CA"], [1, "C"], [1, "O"], [2, "N"], [2, "CA"]] + ([[2, "CD"]] if k.startswith("P") else [])
         if not any(t[-1] == "omega" and t[:4] == omega for t in lk.get("tors", [])) or \
                 [p[0] for p in lk.get("planes", [])] != [plane]:
             bad.append(f"{k}: no omega or no peptide plane")
-    for k in PUCKER_MODS:
+    for k in () if ONLY else PUCKER_MODS:
         if sorted((t[-1], " ".join(t[:4])) for t in mods.get(k, {}).get("tors", [])) != sorted(SUGAR_TORSIONS):
             bad.append(f"{k}: pucker torsions incomplete")
     # row shapes: bonds [a, b, value, sigma], angles [a, b, c, value, sigma], numbers where numbers belong
@@ -1301,11 +1352,12 @@ def write(a):
     mons, links, mods, extra, record, ccd_src = build(a)
     scale_sigmas([m for c, m in mons.items() if c not in SIGMA_SCALE_OF] + [*links.values(), *mods.values()], SIGMA_SCALE)
     for c, k in SIGMA_SCALE_OF.items():
-        scale_sigmas([mons[c]], k)
+        if c in mons:
+            scale_sigmas([mons[c]], k)
     check_library(mons, links, mods)
     M = dict(np.load(os.path.join(a.work, "measures.npz")))
     got = bytes(M.pop("_entries_sha256", np.zeros(0, np.uint8))).decode()
-    if got != entries_digest(read_entries(entries_file(a))):
+    if got != entries_digest(rows_of(a)):
         raise SystemExit("measures.npz was not measured on this entry list: run measure again")
     lit = compare(M)
     fp = os.path.join(a.work, "files.json")
@@ -1319,7 +1371,7 @@ def write(a):
     pdb_files = dict(pdb_files=len(fj["files"]), pdb_sha256=fj["pdb_sha256"],
                      pdb_newest_revision=max(r[3] for r in fj["files"]))
     rec = dict(record, extra=extra, literature=lit, ccd=ccd_src, **pdb_files, versions=versions(),
-               sizes={s: sum(1 for r in read_entries(entries_file(a)) if r[0] == s) for s in SETS})
+               sizes={s: sum(1 for r in rows_of(a) if r[0] == s) for s in SETS})
     with open(os.path.join(a.work, "record.json"), "w") as f:
         json.dump(rec, f, indent=1)
     for r in lit:
@@ -1339,8 +1391,9 @@ def write(a):
             lib = json.load(f)
     for code in OWN:
         lib["monomers"][code] = mons[code]
-    lib["links"] = links
-    lib["mods"] = mods
+    if not ONLY:
+        lib["links"] = links
+        lib["mods"] = mods
     with gzip.GzipFile(p, "wb", mtime=0) as f:
         f.write(json.dumps(lib, separators=(",", ":"), allow_nan=False).encode())
     src_entries = entries_file(a)
@@ -1349,9 +1402,15 @@ def write(a):
         op = gzip.open if src_entries.endswith(".gz") else open
         with op(src_entries, "rb") as fi, gzip.GzipFile(pinned, "wb", mtime=0) as fo:
             fo.write(fi.read())
-    with gzip.GzipFile(os.path.join(out, "monomer_revisions.txt.gz"), "wb", mtime=0) as fo:
+    revp = os.path.join(out, "monomer_revisions.txt.gz")
+    rev = {}
+    if ONLY and os.path.exists(revp):              # --sets: the entries measured earlier keep their lines
+        with gzip.open(revp, "rt") as f:
+            rev = {ln.split()[0]: ln for ln in f if ln.strip() and not ln.startswith("#")}
+    rev.update({e: f"{e} {r} {d}\n" for e, _, r, d in fj["files"]})
+    with gzip.GzipFile(revp, "wb", mtime=0) as fo:
         fo.write(("# entry, latest revision (major.minor) and its date of each PDB file measured; the wwPDB versioned "
-                  "archive serves each revision\n" + "".join(f"{e} {r} {d}\n" for e, _, r, d in sorted(fj["files"]))).encode())
+                  "archive serves each revision\n" + "".join(rev[e].rstrip("\n") + "\n" for e in sorted(rev))).encode())
     sp = os.path.join(out, "SOURCES.json")
     src = {}
     if os.path.exists(sp):
@@ -1360,6 +1419,21 @@ def write(a):
     src["monomers"] = sorted(set(src.get("monomers", ())) - set(OWN))
     for k in ("links", "links_not_found"):      # geostd's link list: none of its links is kept
         src.pop(k, None)
+    old = src.get("celeris_monomers", {}) if ONLY else {}
+    if ONLY:                                    # --sets: the record of the earlier build stays, the new codes join it
+        mons_all = sorted(set(old.get("monomers", ())) | set(OWN))
+        rec_new = dict(monomers=OWN, sets=sorted(ONLY), fallback=record["fallback"], dropped=record["dropped"],
+                       ccd=ccd_src, **pdb_files, built=time.strftime("%Y-%m-%d"), versions=versions(),
+                       command="python scripts/make_monomer_restraints.py fetch / measure / write --write --sets "
+                               + ",".join(sorted(ONLY)) + " --work W")
+        old = dict(old, monomers=mons_all, sets={s: dict(SETS[s], entries=len({r[1] for r in read_entries(pinned) if r[0] == s}))
+                                               for s in SETS}, added=old.get("added", []) + [rec_new])
+        old["ccd"] = {**old.get("ccd", {}), **ccd_src}
+        src["celeris_monomers"] = old
+        with open(sp, "w") as f:
+            json.dump(src, f, indent=1)
+        print("written", p)
+        return
     src["celeris_monomers"] = dict(
         licence="Celeris licence (our own work)",
         method="scripts/make_monomer_restraints.py: topology, chirality and planes from the PDB Chemical Component "
@@ -1386,9 +1460,18 @@ def main(argv=None):
     ap.add_argument("--pause", type=float, default=0.2, help="seconds between downloads (one stream)")
     ap.add_argument("--fresh", action="store_true", help="read W/entries.txt, not the pinned list")
     ap.add_argument("--append", action="store_true", help="query: keep the pinned list, add the sets it lacks")
+    ap.add_argument("--sets", default=None, help="fetch / measure / write only these sets (comma separated): the other "
+                    "entries, the links and the modifications of the library stay as they are")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--out", default=None, help="write: the restraint_data directory (default the package's)")
     a = ap.parse_args(argv)
+    if a.sets:
+        global ONLY
+        ONLY = set(a.sets.split(","))
+        bad = ONLY - set(SETS)
+        if bad:
+            raise SystemExit(f"unknown sets: {sorted(bad)}")
+        OWN[:] = [c for c in OWN if ONLY & set(SET_OF.get(c, ())) and c not in AMINO]
     {"query": query, "fetch": fetch, "measure": measure, "write": write}[a.step](a)
 
 

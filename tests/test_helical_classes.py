@@ -154,6 +154,8 @@ def test_hetero_refine_helical_from_lattices(tmp_path, twists):
     assert (t == z).mean() >= 0.98, (t == z).mean()             # class k is the class of the k-th symmetry
     # classes per filament: no filament split between classes
     assert summ["helical"]["filament_classes"]["mixed"] == 0
+    cp = summ["helical"]["class_power"]                         # helical classes compete at one power per shell
+    assert cp["mode"] == "match" and cp["passes"] >= 3, cp      # (the reference builds of the 6 iterations)
     tab = summ["class_table"]
     assert [round(r["twist_deg"]) for r in tab] == [60, 47] and all(r["rise_a"] == 22.0 for r in tab)
     assert all(r["resolution_a"] < 20.0 for r in tab), [r["resolution_a"] for r in tab]    # halves in one frame (27 A without the join)
@@ -165,8 +167,13 @@ def test_hetero_refine_helical_from_lattices(tmp_path, twists):
         # margin 0.09: with the start map scaled in projection units ((b / b0)^2, jobs._scale_to_data / ref) class 2
         # reads own 0.981 / other 0.882 (0.099); the (b / b0)^3 start, b / b0 too strong, read just over 0.1
         assert own > other + 0.09 and own > 0.9, (k, own, other)
+    # without global search each particle keeps its one pose for every reference: refused on classes in frames of
+    # their own (helical classes: each its own)
+    s_off = HeteroRefineSettings(references=(f"{job.id}:1", f"{job.id}:2"), n_iter=3, global_search=False, **common)
+    with pytest.raises(ValueError, match="frame"):
+        run_hetero_refine(prj, hetero_refine_job(prj, ex, job, s_off), **QUIET)
     # continued from its class maps and poses (no join): the class differences come back from both half sets
-    s2 = HeteroRefineSettings(references=(f"{job.id}:1", f"{job.id}:2"), n_iter=3, global_search=False, **common)
+    s2 = HeteroRefineSettings(references=(f"{job.id}:1", f"{job.id}:2"), n_iter=3, **common)
     job2 = hetero_refine_job(prj, ex, job, s2)
     summ2 = run_hetero_refine(prj, job2, **QUIET)
     t, z, f = _truth_per_segment(prj, job2, cls_f)
@@ -183,7 +190,7 @@ def test_hetero_refine_helical_settings_refused(tmp_path, twists):
                                                               helical_twist_deg=(60.0,)))
     with pytest.raises(ValueError, match="rise and twist"):
         hetero_refine_job(prj, ex, imp, HeteroRefineSettings(references=("lattice", "lattice")))
-    with pytest.raises(ValueError, match="turn global_search on"):    # no poses: only the global search finds them
+    with pytest.raises(ValueError, match="global_search off"):        # not helical: only the global search finds poses
         hetero_refine_job(prj, ex, None, HeteroRefineSettings(references=(str(imp.id), str(imp.id)),
                                                               global_search=False))
 
@@ -420,3 +427,65 @@ def test_helical_refinements_refuse_a_solvent_mask_they_would_not_use():
     check_hetero_refine(HeteroRefineSettings(references=("1", "2"), mask="12"))
     with pytest.raises(ValueError, match="helical"):
         check_hetero_refine(HeteroRefineSettings(mask="12", **hh))
+
+
+def test_segment_overlap_keeps_filaments_numbered_past_100000_apart():
+    """(micrograph, filament) was packed as movie * 100000 + tube: filament 100001 of micrograph 0 and filament 1 of
+    micrograph 1 shared a key, their segments interleaved and the overlap came out doubled."""
+    from types import SimpleNamespace
+    import pandas as pd
+    from celeris.jobs_hetero import segment_overlap
+    tr = np.arange(5) * 30.0
+    parts = pd.DataFrame(dict(celMovie=[0] * 5 + [1] * 5, rlnHelicalTubeID=[100001] * 5 + [1] * 5,
+                              rlnHelicalTrackLengthAngst=np.concatenate([tr, tr + 15.0])))
+    assert segment_overlap(SimpleNamespace(parts=parts), np.arange(10), 300.0) == pytest.approx(10.0)
+
+
+def test_class_power_match_equalises_each_halfs_shell_power():
+    """match_class_power: in each half every live model's spectrum is scaled per shell to the models' geometric-mean
+    power there (phases kept); a half's factors come from that half's maps alone; a retired model is left as it is."""
+    dev = gpu.default()
+    g = torch.Generator().manual_seed(4)
+
+    def vol(scale):
+        V = ab.Volume(BOX, dev)
+        V.set_real((torch.randn(BOX, BOX, BOX, generator=g) * scale).to(dev))
+        return V
+
+    refs = [[vol(1.0), vol(1.0)], [vol(0.3), vol(0.5)], [vol(2.0), vol(2.0)]]
+    before = [[r.ft.clone() for r in rm] for rm in refs]
+    n = BOX // 2 + 1
+    G = refs[0][0].G
+    sh = ab._shells_at(G, refs[0][0].pad, dev, 0, G).long()
+    p_before = [[ab._shell_power(r, n) for r in rm] for rm in refs]
+    f = ab.match_class_power(refs, [0, 1], BOX)
+    for h in (0, 1):
+        ok = (p_before[0][h] > 0) & (p_before[1][h] > 0)            # (every shell inside the box: all of them)
+        assert int(ok.sum()) == n
+        p0, p1 = (ab._shell_power(refs[m][h], n) for m in (0, 1))
+        assert torch.allclose(p0, p1, rtol=1e-3), h
+        gm = (p_before[0][h] * p_before[1][h]).sqrt()               # the geometric mean of the two
+        assert torch.allclose(p0, gm, rtol=1e-3), h
+        for m in (0, 1):            # each coefficient = its old value x its shell's factor (phases unchanged)
+            fm = f[m][h].to(dev)
+            assert float(fm.max()) < 10.0                           # (the cap is not what made them equal)
+            want = before[m][h] * fm[sh.clamp(max=n - 1)][None]
+            assert torch.allclose(refs[m][h].ft, want, rtol=1e-4, atol=1e-6 * float(want.abs().max())), (m, h)
+    assert torch.equal(refs[2][0].ft, before[2][0]) and torch.equal(refs[2][1].ft, before[2][1])   # not live
+    # half 1's factors do not depend on half 0's maps
+    refs2 = [[vol(5.0), ab.Volume(BOX, dev, ft=before[0][1].clone())],
+             [vol(0.1), ab.Volume(BOX, dev, ft=before[1][1].clone())]]
+    f2 = ab.match_class_power(refs2, [0, 1], BOX)
+    assert torch.allclose(f2[0][1], f[0][1]) and torch.allclose(f2[1][1], f[1][1])
+
+
+def test_sharpen_reads_a_rise_per_class_as_helical():
+    """HeteroRefine's helical classes store one rise per class: the job's own sharpening read the list as one number
+    and failed ("float() argument ... not 'list'"), so their maps were never sharpened."""
+    from types import SimpleNamespace
+    from celeris import sharpen as sh
+    assert sh._is_helical(SimpleNamespace(params={"helical_rise_a": [5.253, 5.264]}))
+    assert sh._is_helical(SimpleNamespace(params={"helical_rise_a": 4.75}))
+    assert not sh._is_helical(SimpleNamespace(params={"helical_rise_a": [0.0, 0.0]}))
+    assert not sh._is_helical(SimpleNamespace(params={"helical_rise_a": 0}))
+    assert not sh._is_helical(SimpleNamespace(params={}))

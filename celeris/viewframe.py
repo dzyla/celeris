@@ -30,6 +30,8 @@ import re
 import threading
 import time
 
+from .helparams import rise_given
+
 FRAME_MARGIN = 1.1          # margin on the larger of the mask diameter and the 3D sphere
 CACHE_S = 30.0
 FRAMES = ("particle", "tight", "box")
@@ -71,8 +73,42 @@ def _pos(v) -> float:
     return x if math.isfinite(x) and x > 0 else 0.0
 
 
+_diam: dict = {}                    # (path, mtime, size) -> mask diameter (Å): a mask file read once, not every CACHE_S
+_diam_locks: dict = {}
+
+
 def mask_diameter_a(path: str) -> float:
-    """Twice the farthest distance (Å) from the box centre of a mask's voxels above 0.05 (its soft edge included)."""
+    """Twice the farthest distance (Å) from the box centre of a mask's voxels above 0.05 (its soft edge included).
+    Kept per file and its mtime / ctime / inode / size: a 340^3 mask is ~0.5 s to read, and a map's frame asks for it at every open
+    (the preview and the full request together: one reads, the other waits for it)."""
+    try:
+        st = os.stat(path)
+        key = (os.path.realpath(path), st.st_mtime_ns, st.st_ctime_ns, st.st_ino, st.st_size)   # (a copy keeping the time: new ctime, inode)
+    except OSError:
+        key = None
+    if key is None:
+        return _mask_diameter(path)
+    with _lock:
+        if key in _diam:
+            return _diam[key]
+        lk = _diam_locks.setdefault(key, threading.Lock())
+    with lk:
+        with _lock:
+            if key in _diam:
+                return _diam[key]
+        try:
+            d = _mask_diameter(path)
+        finally:                                     # (an unreadable mask leaves no lock behind; a waiter reads it again)
+            with _lock:
+                _diam_locks.pop(key, None)
+        with _lock:
+            _diam[key] = d
+            while len(_diam) > 256:
+                _diam.pop(next(iter(_diam)))
+    return d
+
+
+def _mask_diameter(path: str) -> float:
     import numpy as np
     from .maputil import read_mrc
     m, apix = read_mrc(path)
@@ -145,7 +181,7 @@ def _derive(project, job) -> dict | None:
     lineage = [project.job(n) for n in project.lineage(job)]
     for j in lineage:                                # helical / filament maps: the density runs through the box
         p = j.params
-        if _pos(p.get("helical_rise_a")) or _pos(p.get("filament_width_a")) or j.type in _FILAMENT_JOBS:
+        if rise_given(p) or _pos(p.get("filament_width_a")) or j.type in _FILAMENT_JOBS:
             return dict(side_a=math.inf, diameter_a=0.0, source=f"filaments ({j.name}): the whole box")
     owner = next((j for j in lineage if j.type in _MASK_SETTING), None)
     if owner is None:

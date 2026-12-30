@@ -1,4 +1,4 @@
-# RefineModel vs phenix.real_space_refine at matched geometry, and from a predicted model, at RefineModel's 0.4.0 defaults
+# RefineModel vs phenix.real_space_refine at matched geometry, and from a predicted model, with restraint sigmas at the measured spread
 
 The E4 protocol (`e4-matched-geometry.md`, pre-registration records/data/e4-matched-geometry-prereg.json with two
 amendments) with every Celeris arm run at commit c2948e89c: restraint sigmas = the measured
@@ -101,3 +101,51 @@ yardstick); cdl off weight 2.5 / 5: 0.0029 A / 0.85 deg and 0.0029 A / 0.88 deg 
 A cluster: 10 single GPUs (RTX 4500 Ada, RTX PRO 4500 Blackwell, RTX A5000), the half-map tasks first; external scoring by
 Phenix 2.1-6048 on CPU nodes. Wall times are as measured on shared nodes (scoring beside the runs on some nodes) and
 not a controlled comparison.
+
+## Repeat with Celeris 0.4.4 (commit 1cfcef747)
+
+The same protocol, cases, starts, scorer, matching rule and bootstrap, with every Celeris arm run again at commit 1cfcef747
+(the code of release 0.4.4) on one NVIDIA RTX A5000 per run (four CPU threads; cluster jobs 96735-96739); the Phenix 2.1-6048
+arms are those of the runs above (not rerun). RefineModel at the job defaults of this commit: per-atom B factors (`adp_atom` 30;
+the runs above fitted one B factor per residue) and a weight-trial angle limit of 0.7 deg (0.8 above). Data:
+`records/data/e4-matched-geometry-044.json` (analyze record, same schema).
+
+| half-map arm (free FSC) | n | median paired difference (95 % bootstrap), higher / lower | verdict |
+|---|---|---|---|
+| matched (protocol) | 15 | +0.0857 (+0.0440 to +0.1149), 15 / 0 | ahead |
+| tolerances doubled | 16 | +0.0746 (+0.0474 to +0.1220), 16 / 0 | ahead |
+| matched or nearest (post hoc) | 16 | +0.0767 (+0.0440 to +0.1149), 16 / 0 | ahead |
+| both at defaults | 16 | +0.0782 (+0.0478 to +0.1273), 16 / 0 | ahead |
+
+| measure | defaults: Celeris / Phenix | difference (CI) | higher / lower | matched (15): Celeris / Phenix | difference (CI) | higher / lower |
+|---|---|---|---|---|---|---|
+| fsc_h2 | 0.6468 / 0.5315 | +0.0782 (+0.0478 to +0.1273) | 16 / 0 | 0.6533 / 0.5320 | +0.0857 (+0.0440 to +0.1149) | 15 / 0 |
+| cc_mask_h2 | 0.7354 / 0.6880 | +0.0405 (+0.0282 to +0.0847) | 16 / 0 | 0.7820 / 0.6889 | +0.0351 (+0.0251 to +0.0813) | 14 / 1 |
+| q_h2 | 0.4840 / 0.4486 | +0.0165 (+0.0080 to +0.0292) | 14 / 2 | 0.5009 / 0.4609 | +0.0079 (-0.0004 to +0.0242) | 11 / 4 |
+| fsc_work_minus_free | 0.0672 / 0.0156 | +0.0452 (+0.0309 to +0.0663) | 16 / 0 | 0.0638 / 0.0134 | +0.0368 (+0.0285 to +0.0616) | 15 / 0 |
+| cc_mask_full | 0.8016 / 0.7324 | +0.0570 (+0.0421 to +0.1074) | 15 / 1 | 0.7951 / 0.7393 | +0.0470 (+0.0229 to +0.1103) | 14 / 1 |
+| bond | 0.0039 / 0.0037 | +0.0003 (-0.0029 to +0.0011) | 9 / 6 | 0.0031 / 0.0038 | -0.0005 (-0.0063 to -0.0001) | 4 / 11 |
+| angle | 0.780 / 0.825 | -0.035 (-0.080 to +0.080) | 7 / 9 | 0.840 / 0.820 | +0.070 (+0.020 to +0.100) | 12 / 3 |
+| clash | 1.96 / 9.88 | -8.40 (-11.58 to -5.40) | 1 / 15 | 1.92 / 8.58 | -7.89 (-13.56 to -4.54) | 0 / 15 |
+| molprobity | 0.960 / 1.895 | -0.740 (-0.990 to -0.600) | 1 / 15 | 0.960 / 1.860 | -0.890 (-1.260 to -0.680) | 0 / 15 |
+| rot_out | 0.79 / 2.01 | -0.91 (-1.74 to -0.20) | 3 / 13 | 0.37 / 1.89 | -1.51 (-2.22 to -0.85) | 1 / 14 |
+| rama_z | 0.205 / 0.430 | +0.135 (-0.740 to +0.260) | 9 / 7 | 1.320 / 0.590 | +1.050 (+0.550 to +1.210) | 13 / 2 |
+| seconds | 106.3 / 248.1 | -161.1 (-246.2 to -90.2) | 0 / 16 | 75.8 / 234.0 | -180.1 (-270.0 to -103.2) | 0 / 15 |
+
+- Work - free FSC: larger for Celeris on all 16 cases at the defaults (median 0.067 against 0.016) and on all 15 matched
+  cases (0.064 against 0.013). In the runs above it was 0.022 against 0.016 at the defaults: with per-atom B factors the
+  models fit more of the noise of half map 1, while the free FSC rose (median +0.078 against Phenix, was +0.041).
+- Matched (15 of 16): 11 in the cdl-off scan (weights 2.5 - 10), four in the cdl-on scan (10, 14); every matched case ahead
+  by the per-case rule. Unmatched: E12 (EMD-55790, perturbed start), bonds above Phenix's + 0.001 A at all 12 weights. With the
+  tolerances doubled all 16 matched, all ahead. By class every matched case is ahead.
+- Full-map arm (CC_mask, 14 cases): 10 matched, +0.0479 (+0.0175 to +0.0831), 8 / 2, ahead; doubled 10 matched, +0.0440 (+0.0197 to +0.0831);
+  defaults +0.0460 (+0.0154 to +0.0603), 12 / 2. Unmatched: E13, E07, E15 (bonds above the tolerance at every
+  weight of both scans; closest excess 1.5, 1.3 and 2.4 tolerances) and E04 (angles; 1.2). The ligand cases of the runs above
+  (E06 matched here) no longer limit the arm.
+- From a predicted model (15 entries): ModelFromSequence + RefineModel within 3 A 0.9069 against Phenix 0.7950, +0.0203 (+0.0000 to +0.8376), tied (no detectable difference); FitModel + RefineModel 0.9388, +0.0321 (+0.0000 to +0.3638). Post hoc real_space_refine of Phenix's models (7 entries with a
+  ModelFromSequence model): CC_mask 0.780 against Celeris's 0.868.
+- Separate runs with the same settings (stage sv, record refinemodel-servalcat-gap, data file refinemodel-servalcat-gap-044)
+  agree with the defaults here within 0.002 free FSC on 15 of 16 cases; on E08 (EMD-65205) the default weight search ended at
+  map weight 0.75 here (free FSC 0.612, angle r.m.s.d. 1.88 deg) and at 20 there (0.727, 0.76 deg).
+- Times (medians): Celeris at its defaults 106.3 s on one RTX A5000, the six-weight cdl-off scan 473.8 s; Phenix 248.1 s (recorded, 8 cores, other machine).
+- Not rerun: the calibration entry (`e4-matched-geometry-rc2-calibration-2026-12-14.json`).

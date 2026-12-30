@@ -293,6 +293,18 @@ SIM_43 (development, 2500 Å, no gold): no Celeris engine is better than ~9 Å m
   against 6.6 Å at the true axis); candidate causes are its slab (thickness estimated 2760 Å, centre +380 Å, where
   AreTomo2 was given the true 2500 Å), its stopping rule and its 5.4 Å matching sampling.
 
+Rerun 2026-12-22 (TomoAlign auto, engine auto, one GPU per run, same SIM_43 / SIM_L1 stacks and TomoMotionCtf, scored
+by scripts/tomo_align_truth.py): the axis is the larger part of the gap after all. With the release-candidate code
+the landmark axis is 0.69° off on SIM_43 and the median per-tilt residual 17.1 and 19.7 Å in two runs (TomoAlign is
+not deterministic between runs); with the tilt axis taken from the common line (TomoAlign `axis_common_line`,
+on by default from this change; the axis 0.07° off) it is 7.9 Å, against AreTomo2's 6.6 Å (rigid truth floor 2.3 Å).
+On SIM_L1 (2000 Å, no gold) the landmark axis is 0.46° off and the median 6.3 Å; aligned at the common line's axis
+(0.11° off; a turn of 0.35°, adopted by the development rule's 0.25° threshold) 5.5 Å, against AreTomo2's 5.9 Å. The
+released rule adopts turns of at least 0.4° (smaller ones lowered two real series' registration by 0.009,
+the tomography panel's protocol), so SIM_L1 keeps the landmark axis. How the earlier true-axis run (8.8-14.3 Å) set the axis is not recorded; one
+difference is that with `fit_psi` off the per-tilt angle refinement still moved the axis by its mean correction, which
+this change stops.
+
 Time (SIM_01, one series, RTX PRO 4000): one round of engine auto takes gold 3-5 s, contours 6-16 s, the seven grouped
 variants 15-25 s, features (4 rounds) 4-12 s, bundle 47-60 s (NumPy bundle adjustment with a held-out landmark sweep of
 six regularisation pairs, on the CPU), sharpness and its angle rounds 4-8 s, the referee 5-10 s; the rejection of tilts
@@ -311,6 +323,6 @@ rejection rounds.
   `retrack`) is ahead of IMOD on SIM_45 (2.1 against 4.4 Å) and on par with AreTomo2 on SIM_L1 (5.8 against 5.9 Å);
   TomoAlign as released (`retrack` off) was not scored separately, and `base`, which differs from it in alignment only
   by the axis rule and takes the same axis on SIM_45 (identical CTF values), is behind IMOD there (6.4 Å); on the
-  gold-free SIM_43 no
-  Celeris engine reaches AreTomo2 (~9 against 6.6 Å); no tool aligns SIM_54. The real-data comparison on EMPIAR-11983
+  gold-free SIM_43 Celeris was behind AreTomo2 (~9 against 6.6 Å) and is at 7.9 Å with the common-line axis
+  (2026-12-22, above); no tool aligns SIM_54. The real-data comparison on EMPIAR-11983
   lamellae is in [tilt-alignment-progressive-vs-imod](tilt-alignment-progressive-vs-imod.md).

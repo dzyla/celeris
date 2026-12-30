@@ -113,7 +113,7 @@ def test_warm_gives_up_on_failing_micrograph(warm_env, monkeypatch):
 def test_job_list_summaries_follow_the_catalog(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from celeris import webapp
-    monkeypatch.setattr(webapp, "JOBS_SHARE_S", 0.0)     # (each call its own answer: the sweep is what is tested)
+    monkeypatch.setattr("celeris.webapp_routes.JOBS_SHARE_S", 0.0)     # (each call its own answer: the sweep is what is tested)
     prj = Project(str(tmp_path / "p"))
     jobs = [prj.new_job("Select", {}) for _ in range(12)]
     for i, j in enumerate(jobs):
@@ -144,7 +144,7 @@ def test_first_job_list_reads_summaries_ahead_and_in_threads(tmp_path, monkeypat
     import threading
     from fastapi.testclient import TestClient
     from celeris import webapp
-    monkeypatch.setattr(webapp, "JOBS_SHARE_S", 0.0)
+    monkeypatch.setattr("celeris.webapp_routes.JOBS_SHARE_S", 0.0)
     prj = Project(str(tmp_path / "p"))
     jobs = [prj.new_job("Select", {}) for _ in range(40)]
     for i, j in enumerate(jobs):
@@ -156,7 +156,7 @@ def test_first_job_list_reads_summaries_ahead_and_in_threads(tmp_path, monkeypat
         if str(f).endswith("summary.json"):
             reads.append(threading.current_thread().name)
         return real_open(f, *a, **k)
-    monkeypatch.setattr(webapp, "open", counting_open, raising=False)
+    monkeypatch.setattr("celeris.webapp_reads.open", counting_open, raising=False)
     c = TestClient(webapp.create(str(tmp_path / "web"), project_dir=prj.root))
     H = {"x-celeris-project": prj.root}
     assert c.get("/api/projects/served", headers=H).status_code == 200
@@ -204,7 +204,8 @@ def test_job_page_from_one_catalog_read(tmp_path, monkeypatch):
     """/api/project/job: the job, its lineage and dependents from one read of the catalog (it was a query per
     ancestor: ~1 s on a Windows drive), its folder listed again only when a folder in it changed."""
     from fastapi.testclient import TestClient
-    from celeris import project as project_mod, webapp
+    from celeris import project as project_mod, webapp, webapp_jobs
+    monkeypatch.setattr(webapp_jobs, "LISTING_SETTLE_S", 0.0)   # (folders made just now: else walked again at once)
     prj = Project(str(tmp_path / "p"))
     jobs = _chain(prj)
     c = TestClient(webapp.create(str(tmp_path / "web"), project_dir=prj.root))
@@ -283,6 +284,15 @@ def test_volume_payload_cached_in_the_jobs_data_folder(tmp_path, monkeypatch):
     c = TestClient(webapp.create(str(tmp_path / "web"), project_dir=prj.root))
     a = get(c)
     assert get(c) == a and made == ["v"]
+    # the browser's revisit: the payload's ETag gives a 304 and no body (another encoding: another tag)
+    r = c.get("/api/project/volume", params=dict(path=rel, size=64), headers=dict(H, **{"accept-encoding": "gzip"}))
+    tag = r.headers["etag"]
+    r = c.get("/api/project/volume", params=dict(path=rel, size=64),
+              headers=dict(H, **{"accept-encoding": "gzip", "if-none-match": tag}))
+    assert r.status_code == 304 and not r.content
+    r = c.get("/api/project/volume", params=dict(path=rel, size=64),
+              headers=dict(H, **{"accept-encoding": "identity", "if-none-match": tag}))
+    assert r.status_code == 200 and r.content == a
     first = on_disk(1)
     get(c, 48)                                            # other options: another payload beside it
     on_disk(2)
@@ -375,13 +385,14 @@ def test_file_browser_sorts_by_name_or_time(tmp_path):
     by_time = webapp.list_dir(str(tmp_path), sort="time")
     assert by_time["sort"] == "time"
     assert [d["name"] for d in by_time["dirs"]] == ["sub_b", "sub_a"] and [f["name"] for f in by_time["files"]] == ["b.txt", "a.txt", "c.txt"]
-    old = webapp.LIST_CAP
+    from celeris import webapp_browse
+    old = webapp_browse.LIST_CAP
     try:
-        webapp.LIST_CAP = 3
+        webapp_browse.LIST_CAP = 3
         cut = webapp.list_dir(str(tmp_path), sort="time")
         assert cut["truncated"] and [f["name"] for f in cut["files"]] == ["b.txt"]          # the newest file kept
     finally:
-        webapp.LIST_CAP = old
+        webapp_browse.LIST_CAP = old
 
 
 def test_file_browser_filters_by_kind_and_opens_a_typed_file(tmp_path):
@@ -443,3 +454,54 @@ def test_a_read_answer_looks_up_each_job_row_once(tmp_path, monkeypatch):
     opened.clear()
     prj.job(a.name), prj.job(a.name)
     assert len(opened) == 2
+
+
+def _closure_value(fn, name):
+    """The value a closure variable `name` has, searched through the closures of fn and the functions they hold."""
+    seen, todo = set(), [fn]
+    while todo:
+        f = todo.pop()
+        if id(f) in seen or not hasattr(f, "__code__"):
+            continue
+        seen.add(id(f))
+        for var, cell in zip(f.__code__.co_freevars, f.__closure__ or ()):
+            try:
+                v = cell.cell_contents
+            except ValueError:
+                continue
+            if var == name:
+                return v
+            if callable(v):
+                todo.append(v)
+    raise KeyError(name)
+
+
+def test_payload_build_locks_are_given_back(tmp_path, monkeypatch):
+    """The per-payload build lock (webapp_views._cached_payload vol_busy) is taken back after a failed build and after
+    an answer from memory: a map that fails to load left one lock per request key for the dashboard's life, and each
+    payload served from memory one more."""
+    import numpy as np
+    from fastapi.testclient import TestClient
+    from celeris import gallery, webapp
+    prj = Project(str(tmp_path / "p"))
+    j = prj.new_job("Refine3D", {})
+    prj.set_status(j, "finished", {})
+    mp = j.out("map.mrc")
+    prj.write_mrc(mp, np.random.default_rng(0).normal(size=(24, 24, 24)).astype(np.float32), 2.0)
+    H = {"x-celeris-project": prj.root}
+    app = webapp.create(str(tmp_path / "web"), project_dir=prj.root)
+    ep = next(r.endpoint for r in app.routes if getattr(r, "path", "") == "/api/project/volume")
+    busy = _closure_value(ep, "vol_busy")
+    c = TestClient(app, raise_server_exceptions=False)
+    real = gallery.volume_payload
+
+    def broken(*a, **k):
+        raise ValueError("the map cannot be read")
+    monkeypatch.setattr(gallery, "volume_payload", broken)
+    for size in (40, 48, 56):
+        assert c.get("/api/project/volume", params=dict(path=prj.rel(mp), size=size), headers=H).status_code >= 400
+    assert busy == {}
+    monkeypatch.setattr(gallery, "volume_payload", real)
+    for _ in range(3):                                    # made, then from memory
+        assert c.get("/api/project/volume", params=dict(path=prj.rel(mp), size=64), headers=H).status_code == 200
+    assert busy == {}

@@ -159,10 +159,10 @@ def test_ctf_cartesian_matches_ctf_2d():
     assert torch.allclose(ctf_cartesian(p[1:], d, o, kx, ky), ctf_2d(q, o, fy, fx, box_a)[:, band], atol=1e-4)
 
 
-def test_per_tilt_astigmatism_and_bfactor(tmp_path, monkeypatch):
+def test_per_tilt_astigmatism(tmp_path, monkeypatch):
     """Tilts whose images have another astigmatism (+-700 Å at 75 deg, the star +-150 Å at 30 deg) move toward it with
-    astigmatism on (the others mostly unchanged); tilts with an extra B-factor of 300 Å^2 get the largest B (the free
-    per-tilt model: the default "dose" one ties B to the dose)."""
+    astigmatism on (the others mostly unchanged; two tilts also carry an extra B-factor of 300 Å^2, which the job no
+    longer fits: dose_bfactor is refused)."""
     monkeypatch.setattr(tr, "APIX", 4.0)
     D = tr.DEFOCUS
     astig = [5, 15, 25]
@@ -175,8 +175,7 @@ def test_per_tilt_astigmatism_and_bfactor(tmp_path, monkeypatch):
     j4 = tomojobs.new_job(P, "TomoReconstructParticle", dict(stacks=j3.id), dict(sym="C1", diameter_a=150.0))
     reg["TomoReconstructParticle"].run(P, j4)
     j5 = tomojobs.new_job(P, "TomoCtfRefine", dict(stacks=j4.id), dict(min_res_a=30.0, max_res_a=8.5, min_particles=10,
-                                                                      defocus_step_a=100.0, astigmatism=True,
-                                                                      dose_bfactor=True, dose_bfactor_model="tilt"))
+                                                                      defocus_step_a=100.0, astigmatism=True))
     s5 = reg["TomoCtfRefine"].run(P, j5)
     t5 = TiltSeriesSet.load(P, j5.id)
     ang = np.asarray(t5.tilts["tilt_deg"])
@@ -198,8 +197,6 @@ def test_per_tilt_astigmatism_and_bfactor(tmp_path, monkeypatch):
     assert np.abs(dth).max() < 10, th[astig]
     others = np.setdiff1d(np.arange(len(tr.TILTS)), astig)
     assert np.median(np.abs(a[others] - 150)) < 100, a[others]
-    B = np.asarray(t5.tilts["ctf_bfactor"])[row]
-    assert set(np.argsort(B)[-2:]) == set(bfac), B
 
 
 def _terms(Y, xy, shape, d_true, seed=0, noise=0.0):

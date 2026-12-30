@@ -227,6 +227,46 @@ def test_split_leaks_count_near_duplicates_across_halves(tmp_path):
     assert small["status"] == "verified"            # 0.5 %: a note, not compromised
 
 
+def test_near_duplicates_counted_at_the_aligned_centres_too(tmp_path):
+    """Picks far apart whose final shifts put them on one spot are one particle in both half sets: the record counts
+    them by the poses job's own aligned centres (pick + shift), not by the picks alone. A Live refinement of a 50 A
+    particle had no picks within 25 A across halves but 9.6 % of its particles with a twin of the other half within
+    5 A of their aligned centres."""
+    import sys
+    sys.path.insert(0, os.path.dirname(__file__))
+    from test_validation import _imported
+    from celeris import validation as vl
+    from celeris.jobs import particle_source
+
+    def onto_neighbour(b):
+        p = b["particles"]
+        k = np.flatnonzero((np.arange(len(p)) % 2 == 1) & (p["rlnRandomSubset"].to_numpy() == 2))
+        k = k[p["rlnMicrographName"].to_numpy()[k] == p["rlnMicrographName"].to_numpy()[k - 1]]
+        # RELION origin = -shift: aligned centre = pick - origin = the previous (other half's) pick
+        mic_apix = 1.0 if "rlnMicrographPixelSize" not in b.get("optics", {}) else \
+            float(b["optics"]["rlnMicrographPixelSize"].iloc[0])
+        dx = (p["rlnCoordinateX"].to_numpy()[k] - p["rlnCoordinateX"].to_numpy()[k - 1]) * mic_apix
+        dy = (p["rlnCoordinateY"].to_numpy()[k] - p["rlnCoordinateY"].to_numpy()[k - 1]) * mic_apix
+        p.loc[k, "rlnOriginXAngst"] = dx
+        p.loc[k, "rlnOriginYAngst"] = dy
+    prj, imp, ex = _imported(tmp_path, "aligned_dup", onto_neighbour)
+    src = particle_source(prj, ex)
+    half = prj.table(imp, "particles").read(["uid", "half"])
+    order = np.argsort(half["uid"])
+    uid = src.parts["celUid"].to_numpy(np.int64)
+    h = np.asarray(half["half"], np.int64)[order[np.searchsorted(half["uid"], uid, sorter=order)]]
+    picked = vl.near_duplicate_leaks(prj, ex, src, np.arange(src.N), h)
+    assert picked["near_duplicates"] == 0                       # the picks alone: nothing close
+    leaks = vl.near_duplicate_leaks(prj, ex, src, np.arange(src.N), h, job=imp)
+    assert leaks["near_duplicates"] >= 0.5 * src.N and leaks["near_aligned"] == leaks["near_duplicates"]
+    rec = vl.decide(dict(job="009_x", fresh=True, resolution_a=5.0, leaks=leaks))
+    assert rec["status"] == "compromised"
+    r = [x for x in rec["reasons"] if x["code"] == "near_duplicates_in_both_halves"][0]
+    assert "after alignment" in r["text"]
+    ev = vl.evidence(prj, imp, resolution_a=5.0, box_a=100.0, pj=ex, src=src, img=np.arange(src.N), half=h)
+    assert ev["leaks"]["near_duplicates"] == leaks["near_duplicates"]     # the record of a job reads its own poses
+
+
 def test_refine3d_from_a_map_alone_drops_duplicates_before_the_split(tmp_path, monkeypatch):
     """run_refine3d with no poses: the duplicate picks are gone before session_3d (and the split) sees the source."""
     from celeris import jobs as jb
@@ -289,6 +329,66 @@ def test_work_free_graded_only_for_a_half_refined_model():
     assert mv.ModelValidateSettings().work_half == 0 and "s.use_half or 1" not in inspect.getsource(modelrefine)
 
 
+def test_the_work_free_warning_scales_with_the_resolution():
+    """The work - free warning's limit grows with the band's resolution d (0.06 up to 3 A, x (d / 3 A)^3
+    beyond): restrained refinements at 3.4 - 5 A whose gap a fixed 0.05 flagged pass (flat B, largest of the
+    calibration's cases: 0.063 at a 3.44 A band, 0.149 at 5.03 A; the job's default 0.065 at 3.13 A), a refinement with
+    the geometry nearly off and the B values free is flagged (0.113 at 3.44 A), and validate writes the limit with the
+    gap."""
+    from celeris import modelval as mv
+    assert mv.work_free_limit(2.5) == mv.work_free_limit(3.0) == mv.WORK_FREE_LIMIT == 0.06
+    assert abs(mv.work_free_limit(4.5) - 0.06 * 1.5 ** 3) < 1e-12 and mv.work_free_limit(None) == 0.06
+
+    def warned(gap, d, with_limit=True):
+        summ = dict(work_minus_free_mean=gap, work_free_band_a=d)
+        if with_limit:
+            summ["work_minus_free_limit"] = round(mv.work_free_limit(d), 4)
+        return any(w.startswith("FSC_work above FSC_free") for w in mv.warnings_for(summ))
+    for gap, d in ((0.0634, 3.44), (0.1493, 5.03), (0.1250, 4.91), (0.0652, 3.13), (0.0452, 2.70)):
+        assert not warned(gap, d) and not warned(gap, d, with_limit=False), (gap, d)
+    assert warned(0.1133, 3.44) and warned(0.07, 2.8) and warned(0.25, 4.5)
+    # a stored limit is the one used (as the report pages read it), at the limit itself no warning, and a report
+    # without a band warns against the 3 A limit without failing
+    flag = lambda summ: any(w.startswith("FSC_work above FSC_free") for w in mv.warnings_for(summ))
+    assert flag(dict(work_minus_free_mean=0.08, work_free_band_a=4.0, work_minus_free_limit=0.05))
+    assert not flag(dict(work_minus_free_mean=0.08, work_free_band_a=4.0, work_minus_free_limit=0.08))
+    assert flag(dict(work_minus_free_mean=0.08)) and flag(dict(work_minus_free_mean=0.08, work_free_band_a=None))
+    m = _small_model()
+    mm = mv.model_map(m, 40, 1.0, dev=torch.device("cpu")).numpy()
+    g = np.random.default_rng(1)
+    h1, h2 = (mm + 0.3 * mm.std() * g.standard_normal(mm.shape).astype(np.float32) for _ in range(2))
+    s = mv.validate(0.5 * (h1 + h2), m, 1.0, h1, h2, work_half=1, q=False, log=lambda *a: None)["summary"]
+    assert s["work_minus_free_limit"] == round(mv.work_free_limit(s["work_free_band_a"]), 4)
+
+
+def test_work_free_band_ends_at_the_corrected_half_map_resolution():
+    # the uncorrected masked FSC of a tight model mask stays high to Nyquist; work - free is averaged only to the
+    # half maps' corrected resolution (else shells without signal shrink it, by an amount set by box and pixel size)
+    from celeris import modelval as mv
+    m = _small_model()
+    mm = mv.model_map(m, 40, 1.0, dev=torch.device("cpu")).numpy()
+    g = np.random.default_rng(1)
+    h1, h2 = (mm + 0.3 * mm.std() * g.standard_normal(mm.shape).astype(np.float32) for _ in range(2))
+    s = mv.validate(0.5 * (h1 + h2), m, 1.0, h1, h2, work_half=1, q=False, log=lambda *a: None)["summary"]
+    # the band's last shell is the corrected curve's 0.143 shell itself (not one lost to rounding), capped at Nyquist
+    k = min(int(round(40.0 / s["half_maps_corrected_0.143_a"])), 20)
+    assert s["work_free_band_a"] == round(40.0 / k, 2)
+    for k_shell in range(10, 21):                    # 40 / 14 = 2.857 -> 2.86 must still give shell 14, not 13
+        r = round(40.0 / k_shell, 2)
+        assert int(round(40.0 / r)) == k_shell
+
+
+def test_side_chains_on_one_half_do_not_log_no_half_maps():
+    import inspect
+    from celeris import modelrefine, sidechains
+    assert "in_sample" in inspect.signature(sidechains.build_side_chains).parameters
+    src = inspect.getsource(modelrefine.side_chain_stage)
+    assert "in_sample=" in src
+    from celeris import modelfinalize
+    assert modelfinalize._one_half(0) == "" and "half map 2" in modelfinalize._one_half(2)
+    assert inspect.getsource(modelfinalize.finalize).count("in_sample=_one_half(use_half)") == 2
+
+
 # ------------------------------------------------------------------------------------------ ADP start
 def test_adp_starts_at_its_initial_b():
     from celeris import modelrefine as mr
@@ -314,6 +414,29 @@ def test_refine_adp_returns_the_maps_b():
     T = SimpleNamespace(el=el, atom_res=np.arange(len(m)) // 5)
     Bfit = mr.refine_adp(T, m.xyz, v.numpy(), apix, (0.0, 0.0, 0.0), torch.device("cpu"), res=4.0, log=lambda *a: None)
     assert abs(float(np.median(Bfit)) - B) < 4.0, np.median(Bfit)
+
+
+def test_refine_adp_per_atom_follows_atoms_within_a_residue():
+    """Atoms of one residue with B 30 and 90 (alternating): one B per residue gives each atom the residue's B; with
+    `atom` the two groups are apart again (ratio of their medians well above 1) while the residue mean stays."""
+    from types import SimpleNamespace
+    from celeris import modelrefine as mr
+    from celeris import modelval as mv
+    apix, n = 1.5, 40
+    m = _small_model(box=n, apix=apix)
+    el = np.asarray(m.element).astype(str)
+    a, bb = mv._coeffs(el)
+    Bt = np.where(np.arange(len(m)) % 2 == 0, 30.0, 90.0) - 10 * apix ** 2
+    x = torch.as_tensor(m.xyz, dtype=torch.float32)
+    v = mr._splat(x, torch.as_tensor(Bt, dtype=torch.float32), torch.as_tensor(a, dtype=torch.float32),
+                  torch.as_tensor(bb, dtype=torch.float32), (n, n, n), apix, torch.zeros(3))
+    T = SimpleNamespace(el=el, atom_res=np.arange(len(m)) // 5)
+    kw = dict(res=3.0, log=lambda *a: None)
+    B0 = mr.refine_adp(T, m.xyz, v.numpy(), apix, (0.0, 0.0, 0.0), torch.device("cpu"), atom=0.0, **kw)
+    B1 = mr.refine_adp(T, m.xyz, v.numpy(), apix, (0.0, 0.0, 0.0), torch.device("cpu"), atom=10.0, **kw)
+    lo, hi = np.arange(len(m)) % 2 == 0, np.arange(len(m)) % 2 == 1
+    assert len({round(float(b), 3) for b in B0[:5]}) == 1                       # residue-wise: one value per residue
+    assert np.median(B1[hi]) / np.median(B1[lo]) > 1.3 > np.median(B0[hi]) / np.median(B0[lo]) + 0.2
 
 
 # ------------------------------------------------------------------------- Q-scores without hydrogens
@@ -472,3 +595,153 @@ def test_hetero_repro_band_stays_inside_the_classes_resolution():
     assert repro_band_hi(20.0, 1.0, [3.0, 3.0]) == 3.0
     assert repro_band_hi(20.0, 7.0, [3.0, 3.0]) == 20.0                             # 2.5 px past 0.85 lo: none
     assert repro_band_hi(20.0, 1.0, [float("nan"), float("nan")]) == 12.0
+
+
+def test_refine_adp_regularisation_options_run_and_bound_the_spread():
+    """Neighbour pull, group B and the largest factor leave the residue means and narrow the atoms' spread: with
+    dev_fold 1.5 no atom's B is more than 1.5 times its residue's (the bound is on the deviation in log B)."""
+    from types import SimpleNamespace
+    from celeris import modelrefine as mr
+    from celeris import modelval as mv
+    apix, n = 1.5, 40
+    m = _small_model(box=n, apix=apix)
+    el = np.asarray(m.element).astype(str)
+    a, bb = mv._coeffs(el)
+    Bt = np.where(np.arange(len(m)) % 2 == 0, 30.0, 90.0) - 10 * apix ** 2
+    x = torch.as_tensor(m.xyz, dtype=torch.float32)
+    v = mr._splat(x, torch.as_tensor(Bt, dtype=torch.float32), torch.as_tensor(a, dtype=torch.float32),
+                  torch.as_tensor(bb, dtype=torch.float32), (n, n, n), apix, torch.zeros(3))
+    T = SimpleNamespace(el=el, atom_res=np.arange(len(m)) // 5)
+    kw = dict(res=3.0, log=lambda *a: None, atom=10.0)
+    run = lambda **o: mr.refine_adp(T, m.xyz, v.numpy(), apix, (0.0, 0.0, 0.0), torch.device("cpu"), opts=o, **kw)
+    free = run()
+    for o in (dict(neighbour=30.0), dict(group=3, group_pen=10.0), dict(slope=2.0)):
+        assert np.isfinite(run(**o)).all()
+    capped = run(dev_fold=1.5)
+    rep = mr.adp_report(T, capped)
+    assert rep["atom_dev_p95"] <= np.log(1.5) + 0.02, rep
+    assert mr.adp_report(T, free)["atom_dev_p95"] > rep["atom_dev_p95"]
+    i, j, w = mr.adp_pairs(SimpleNamespace(names=np.array(["N", "CA", "CB", "CG"] * 10), atom_res=np.arange(40) // 4), m.xyz[:40])
+    assert len(i) == len(j) == len(w) and (w > 0).all()
+
+
+def test_a_b_bound_under_the_usual_start_is_fitted_and_one_under_the_lower_bound_refused():
+    """b_max at or under refine_adp's start of 60 A^2 (b_max 50 on a fine map) stopped the job after the coordinates were
+    refined: adp_bound's logistic has no centre there (math domain error at 50, division by zero at 60). The start is
+    then the middle of the range and every B stays inside it; a bound at or under the lower one (5) is refused at make."""
+    import pytest
+    import torch
+    from celeris import modelrefine as mr
+    for b_max in (20.0, 50.0, 60.0):
+        b = mr.adp_bound(torch.tensor([0.0, -30.0, 30.0]), b_max=b_max)
+        assert abs(float(b[0]) - 0.5 * (mr.B_MIN + b_max)) < 1e-3
+        assert mr.B_MIN <= float(b[1]) < float(b[0]) < float(b[2]) <= b_max
+    assert abs(float(mr.adp_bound(torch.zeros(1), b_max=61.0)[0]) - mr.B_INIT) < 1e-3      # (above the start: as before)
+    assert abs(float(mr.adp_bound(torch.zeros(1), b_max=999.0)[0]) - mr.B_INIT) < 1e-3
+    S = mr.RefineModelSettings
+    for bad in (5.0, 0.0, -10.0):
+        with pytest.raises(ValueError, match="b_max"):
+            mr.refine_model_job(None, None, S(model="m.pdb", b_max=bad))
+    mr.check_adp(S(b_max=50.0))
+
+
+def test_adp_shell_weights_and_the_b_fit_with_them():
+    """adp_shells: whiten makes every shell of the observed map inside the band count alike (rms 1 per shell), fsc
+    equals whiten for a model that is the map and weighs a shell 0 where the model disagrees; the B fit with either
+    weighting still writes the map's B (40 here), flat is the job's default and a value no job runs with is refused at
+    make."""
+    import pytest
+    from types import SimpleNamespace
+    from celeris import modelrefine as mr
+    from celeris import modelval as mv
+    apix, n, B = 1.5, 40, 40.0
+    m = _small_model(box=n, apix=apix)
+    el = np.asarray(m.element).astype(str)
+    a, bb = mv._coeffs(el)
+    x = torch.as_tensor(m.xyz, dtype=torch.float32)
+    v = mr._splat(x, torch.full((len(m),), B - 10 * apix ** 2), torch.as_tensor(a, dtype=torch.float32),
+                  torch.as_tensor(bb, dtype=torch.float32), (n, n, n), apix, torch.zeros(3))
+    obs, band = mr.adp_observed(v, apix, 4.0)
+    same = mr.adp_shell_weights(obs, band, apix, "flat")
+    assert same[0] is obs and same[1] is band
+    w_obs, w_band = mr.adp_shell_weights(obs, band, apix, "whiten")
+    k = torch.sqrt(sum(f ** 2 for f in torch.meshgrid(torch.fft.fftfreq(n, apix), torch.fft.fftfreq(n, apix),
+                                                        torch.fft.rfftfreq(n, apix), indexing="ij")))
+    sh = torch.round(k * n * apix).long()
+    f = torch.fft.rfftn(w_obs)
+    inb = band > 0
+    for s in range(2, int(sh[inb].max()) - 1):
+        sel = inb & (sh == s)
+        assert abs(float((f[sel].abs() ** 2).mean().sqrt()) - 1.0) < 0.05, s       # flat inside the band
+    assert float(w_band[~inb].abs().max()) == 0.0                                    # nothing past the resolution
+    f_obs, f_band = mr.adp_shell_weights(obs, band, apix, "fsc", model=obs)
+    assert torch.allclose(f_band, w_band, rtol=1e-3, atol=1e-6)
+    gen = torch.Generator().manual_seed(0)                                           # partial agreement: the weight is
+    noisy = obs + 0.5 * float(obs.std()) * torch.randn(obs.shape, generator=gen)      # whiten x sqrt(FSC) shell by shell
+    g_band = mr.adp_shell_weights(obs, band, apix, "fsc", model=noisy)[1]
+    F, G = torch.fft.rfftn(obs), torch.fft.rfftn(noisy)
+    apart = 0
+    for s in range(2, int(sh[inb].max()) - 1):
+        sel = inb & (sh == s)
+        fsc = float((F[sel] * G[sel].conj()).real.sum() / torch.sqrt((F[sel].abs() ** 2).sum() * (G[sel].abs() ** 2).sum()))
+        ratio = float((g_band[sel] / w_band[sel]).mean())
+        assert abs(ratio - max(fsc, 0.0) ** 0.5) < 0.01, (s, ratio, fsc)
+        apart += abs(max(fsc, 0.0) ** 0.5 - fsc) > 0.05
+    assert apart >= 2                                                                  # (sqrt(FSC), not FSC)
+    bad = torch.fft.irfftn(-torch.fft.rfftn(obs), s=obs.shape)                        # anti-correlated in every shell
+    assert float(mr.adp_shell_weights(obs, band, apix, "fsc", model=bad)[1].abs().max()) == 0.0
+    with pytest.raises(ValueError, match="adp_shells"):
+        mr.adp_shell_weights(obs, band, apix, "sharp")
+    T = SimpleNamespace(el=el, atom_res=np.arange(len(m)) // 5)
+    for how in ("whiten", "fsc"):
+        Bfit = mr.refine_adp(T, m.xyz, v.numpy(), apix, (0.0, 0.0, 0.0), torch.device("cpu"), res=4.0,
+                             log=lambda *a: None, opts=dict(shells=how))
+        assert abs(float(np.median(Bfit)) - B) < 4.0, (how, np.median(Bfit))
+    S = mr.RefineModelSettings
+    assert S().adp_shells == "flat" and mr.adp_opts_of(S())["shells"] == "flat"        # the job's default
+    assert mr.adp_opts_of(S(adp_shells="fsc"))["shells"] == "fsc"
+    with pytest.raises(ValueError, match="adp_shells"):
+        mr.check_adp(S(adp_shells="sharp"))
+
+
+def test_b_regularisation_settings_that_would_do_nothing_are_refused_at_make():
+    """adp_dev_fold of 1 or less was silently no limit, and the per-atom options did nothing with adp_atom 0: refused when the
+    job is made; the defaults and sensible values pass that check."""
+    import pytest
+    from celeris import modelrefine as mr
+    S = mr.RefineModelSettings
+    for bad in (dict(adp_dev_fold=1.0), dict(adp_dev_fold=0.5), dict(adp_neighbour=-1.0), dict(adp_group=-2),
+                dict(adp_atom=0.0, adp_neighbour=10.0), dict(adp_atom=0.0, adp_neighbour=30.0), dict(adp_atom=0.0, adp_dev_fold=1.5),
+                dict(adp_atom=0.0, adp_slope=1.0)):
+        with pytest.raises(ValueError, match="adp_"):
+            mr.check_adp(S(**bad))
+        with pytest.raises(ValueError, match="adp_"):
+            mr.refine_model_job(None, None, S(model="m.pdb", **bad))
+    for ok in (dict(), dict(adp_dev_fold=1.5), dict(adp_neighbour=30.0, adp_group=3, adp_slope=-1.0), dict(adp_atom=0.0, adp_group=3),
+               dict(adp_atom=0.0), dict(adp_atom=0.0, adp_neighbour=0.0)):
+        mr.check_adp(S(**ok))
+
+
+def test_an_edit_in_place_refuses_b_options_the_job_would_not_use():
+    # scheduler._settings_checks (Change settings of a queued job, no make): check_adp as at make
+    import pytest
+    from celeris.modelrefine import RefineModelSettings as S
+    from celeris.scheduler import _settings_checks
+    with pytest.raises(ValueError):
+        _settings_checks(None, None, "RefineModel", S(adp_atom=0.0, adp_neighbour=10.0))
+    _settings_checks(None, None, "RefineModel", S(adp_atom=0.0))
+
+
+def test_the_b_fit_defaults_are_flat_shells_without_the_neighbour_pull():
+    """RefineModel's B fit defaults to flat shells and no neighbour pull (34 row-67 refinements: CC_mask full
+    0.859 vs 0.832 with fsc + neighbour 30, work - free 0.037 vs 0.066): the job's B fit gets them, as do refine_model's
+    other callers (no settings), and one B per residue (adp_atom 0) is not refused with the defaults left as they are."""
+    import inspect
+    from celeris import modelrefine as mr
+    S = mr.RefineModelSettings
+    assert S().adp_neighbour == 0.0 and mr.adp_opts_of(S())["neighbour"] == 0.0
+    assert S().adp_shells == "flat" and mr.adp_opts_of(S())["shells"] == "flat"
+    assert mr.adp_opts_of(S(adp_neighbour=30.0))["neighbour"] == 30.0
+    assert inspect.signature(mr.refine_adp).parameters["opts"].default is None     # (refine_adp / refine_model alone:
+    assert inspect.signature(mr.refine_model).parameters["adp_opts"].default is None  # no pull, flat shells)
+    mr.check_adp(S(adp_atom=0.0))

@@ -65,11 +65,6 @@ the difference of the scores between the right and the wrong class is about half
 $0.01 \cdot 2000 \cdot 35 / 2$ = 350, so $\gamma$ of the wrong class is $e^{-175}$. Each particle sits firmly in one
 class, and the classes cannot correct a poor random start on their own; the half-set check does the testing.
 
-On a [[placemolecules]] check of EMPIAR-10164 TS_01 (the RELION 5 tutorial data, HIV-1 capsid), a two-class
-classification of 5,051 refined particles gave one class of 3,749 particles whose placed copies agreed with the
-tomogram ($z$ = 3.3 against random rotations) and one of 1,302 that did not ($z$ = 0.4): particles on the capsid lattice
-and the rest.
-
 ## The algorithm
 
 1. Load the particles at their poses (and local per-image shifts) from the refinement; working box with Nyquist a
@@ -96,8 +91,7 @@ and the rest.
    map of both halves while they are made, so their FSC does not test them: with sharp posteriors any first partition
    freezes, because each particle sits in the class reference it is compared with. A split of one population by noise
    gives classes that differ, with posteriors near 1, but the differences of the two halves' classes do not
-   correlate. On simulated tilt series (121 particles, two states, one with an extra domain): r = 0.87 for both
-   classes; one state split in two: r = 0.00, and the job warns.
+   correlate.
 
 By default the poses stay fixed, because the classes are meant to separate states at the refinement's alignment.
 With `local_step_deg` above 0, each particle's pose is also searched under every class from the third iteration on (the
@@ -108,36 +102,7 @@ particle, and the class maps are reconstructed at those poses; the poses written
 likely class. Each half set's particles are searched against class maps made from that half set's particles alone: the
 poses go into the classes' half maps and their FSC, and references pooled from both halves would let one half's noise
 steer the other's alignment. The class scores at fixed poses use the maps of both halves. With `n_iter` at or below 2
-the search would never start, and such a job is refused. On simulated tilt series (121 particles, two states, poses off by 4° and 4 Å, CPU) the classes were
-recovered as at fixed poses (all particles right), the median angle error fell from 4.0° to 1.6° and the position
-error from 4.0 to 2.1 Å, each half set searched against its own class maps.
-
-The start (step 2) matters at low signal. On simulated tilt series (121 particles × 31 tilts at 6 Å per pixel, the particles
-at their true poses, 2 classes compared to 15 Å; three simulations × three class seeds = 9 runs per cell; noise as a
-multiple of the projections' standard deviation per pixel; CPU), the share of particles in the right class (mean of
-the 9 runs) and the runs whose two class differences came back in both half sets:
-
-| Set | noise | random: right, reproduced | variability: right, reproduced |
-|---|---|---|---|
-| extra domain 1.5 (half the particles) | 1 | 1.00, 9 of 9 | 1.00, 9 of 9 |
-| extra domain 1.5 | 3 | 0.95, 0 of 9 | 1.00, 9 of 9 |
-| extra domain 0.8 | 1 | 0.95, 1 of 9 | 1.00, 9 of 9 |
-| extra domain 0.8 | 3 | 0.57, 0 of 9 | 1.00 (0.98 – 1.00), 0 of 9 |
-| a quarter without a third of the density (196 particles) | 1 | 1.00, 5 of 9 | 1.00, 9 of 9 |
-| a quarter without a third of the density | 3 | 0.89, 1 of 9 | 1.00, 9 of 9 |
-| one population | 1 and 3 | -, 0 of 18 | -, 0 of 18 |
-
-(the domain's number is its blob's height against the particle's blobs, 0.6 – 1.0). With the half-set check, these
-simulations took 7 – 11 s per job from *variability* and 1.5 – 2 s from *random*.
-
-EMPIAR-10164 (the RELION 5 tutorial data, HIV-1 CA lattice; 7,395 particles of a C6 subtomogram refinement at bin 2,
-2.7 Å per pixel, 7.2 Å; 3 classes, C6, compared to 14.4 Å, 25 iterations, one RTX 4500 Ada; seeds 0 and 1). Both
-starts give the same main split, 2,936 – 3,022 particles at 6.2 Å against 3,477 – 4,331 at 8.9 – 9.1 Å, and it comes
-back in both half sets (r 0.93 – 0.95). From random classes the third class holds 413 or 922 particles (22 or 10 Å)
-and its difference recurs in both half sets (r 0.94 – 0.95). With *variability*, the mixture put 96 % of the
-particles in one component. The third class held 223 or 38 particles and did not reproduce. Each match paired
-a class of under 2 % of one half with one of over 40 % of the other. With the half-set check, *variability* took
-about twice as long as *random* (136 – 161 s against 80 – 83 s per job, including 30 – 44 s for the variability start).
+the search would never start, and such a job is refused.
 
 ## In the code
 

@@ -76,6 +76,7 @@ import numpy as np
 import torch
 
 from . import gpu, pathmap
+from .jobrules import MODEL_JOBS
 from .jobspec import params_of, settings_of
 from .project import Job, Project, logged
 
@@ -468,10 +469,14 @@ def _components(z: np.ndarray, D: np.ndarray, low: float, peak: float, lev: floa
     lab, nl = ndimage.label((z > low) & (D >= lev))
     if nl == 0:
         return lab, np.zeros(0, int)
-    cnt = np.bincount(lab.reshape(-1), minlength=nl + 1)
+    # the peaks over the labelled voxels only: scipy's maximum sorts every voxel it is given, and the labelled ones
+    # are a small share of the box
+    at = np.flatnonzero(lab)
+    la = lab.reshape(-1)[at]
+    cnt = np.bincount(la, minlength=nl + 1)
     idx = np.arange(1, nl + 1)
-    pk = np.asarray(ndimage.maximum(z, lab, index=idx))
-    pd = np.asarray(ndimage.maximum(D, lab, index=idx))
+    pk = np.asarray(ndimage.maximum(z.reshape(-1)[at], la, index=idx))
+    pd = np.asarray(ndimage.maximum(D.reshape(-1)[at], la, index=idx))
     ok = np.flatnonzero((pk >= peak) & (pd >= peak_lev) & (cnt[1:] >= min_vox)) + 1
     return lab, ok
 
@@ -843,7 +848,7 @@ def _jsonable(o):
 # ------------------------------------------------------------------------------------------------- the job
 BOTH_MODELS = ("Find unexplained density: give the model job or the model (a PDB id or a .pdb / .cif file), not both - "
                "one model is analysed, and the file was left unused beside the job's model")
-MODEL_INPUTS = ("FitModel", "ModelFromSequence", "Structor", "RefineModel", "ModelValidate")   # (ligandreport.MODEL_INPUTS)
+MODEL_INPUTS = MODEL_JOBS          # (jobrules; ligandreport.MODEL_INPUTS)
 
 
 def unexplained_job(project: Project, model_job=None, map_job=None, s: UnexplainedSettings | None = None,

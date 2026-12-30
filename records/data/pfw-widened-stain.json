@@ -1,0 +1,32 @@
+{
+  "record": "pfw-widened-steps",
+  "commit": "b3a7e33d57ca85359c32adf0f5e515d2a9a6d32e",
+  "code_dirty": false,
+  "rule": "widened = the stored step of celeris.particlestore.encode_int8 is its range term max|x - offset| / 127 and that term exceeds sqrt(weakest of 10 shells' mean power) / 16; widened_1e4 = stored step / that shell term > 1.0001 (the record's rule)",
+  "codec_rule": "offset = mean of the ring r > 0.4 box; step = max(sqrt(weakest of 10 shells' mean power) / 16, max|x - offset| / 127); code = clip(round((x - offset) / step), -127, 127)",
+  "torch": "2.12.0+cu130",
+  "threads": 8,
+  "sets": {
+    "stain_nf155": {
+      "stacks": 95,
+      "particles": 116290,
+      "box": [
+        64
+      ],
+      "widened": 114500,
+      "share": 0.984607,
+      "widened_1e4": 114496,
+      "median_ratio_widened": 1.291,
+      "p99_ratio_widened": 2.058,
+      "seconds": 15.0
+    }
+  },
+  "seconds": 15.0,
+  "arguments": {
+    "case": "pfw",
+    "set": [
+      "<private>"
+    ],
+    "threads": 8
+  }
+}

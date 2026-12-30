@@ -62,17 +62,12 @@ uniform in $[-1, 1]$, so every viewing direction is equally likely.
 
 A map of 14 Gaussian blobs with no symmetry (box 48 at 3.0 Å/px) gave 2,000 particles at SNR 0.3, shifts of 2 Å
 standard deviation, B-factor 20 Å² and defocus 0.8 to 2.5 µm. A 3D refinement started from the map alone, with no
-poses, found orientations with a median error of 4.7° against the truth, a common rotation between the found and the
-true orientations of 0.06° (no convention error) and a median shift error of 0.97 Å, with no mean shift bias
-(0.00 and −0.01 Å). The blobs hold little detail finer than about 10 Å, which limits how precisely an orientation can
-be found. Measured on the simulated images themselves, the variance inside the circle minus the unit noise variance
-equals the SNR asked for within 15 %.
-
-A deposited map gives the same picture at a realistic SNR: the PRC2 map EMD-7335 (no symmetry), resampled to box 120
-at 2.0 Å/px, gave 10,000 particles at SNR 0.05 with B-factor 50 Å², shifts of 3 Å, ice share 0.3 and contrast spread
-0.1. A 3D refinement from the map alone found the orientations with a median error of 0.83° (90 %
-within 1.53°, none beyond 10°), a common rotation of 0.07° and a median shift error of 0.44 Å, and reached 4.07 Å
-(Nyquist 4.0 Å).
+poses, found orientations with a median error of 4.2° against the truth, a common rotation between the found and the
+true orientations of 0.22° (no convention error) and a median shift error of 0.66 Å, with no mean shift bias
+(0.01 and −0.01 Å; tests/test_simulate.py::test_refine_recovers_poses). The blobs hold little detail finer than about
+10 Å, which limits how precisely an orientation can be found. Measured on the simulated images themselves, the
+variance inside the circle minus the unit noise variance equals the SNR asked for within 15 %
+(tests/test_simulate.py::test_noise_level_and_snr).
 
 ## The algorithm
 

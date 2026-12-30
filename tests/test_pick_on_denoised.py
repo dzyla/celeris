@@ -12,7 +12,8 @@
   log; Extract of those picks cuts from the raw micrograph;
 - refusals: no Denoise job, one still running, one without a copy of a micrograph, filaments / membranes;
 - old jobs keep raw (settings version 5 / DeepPick 3);
-- DeepPick picks on the copy with the general model.
+- DeepPick picks on the copy with the general model, and warns that the general model picks worse there (not for raw
+  micrographs or a trained network).
 
     CELERIS_DEVICE=cpu pytest -q tests/test_pick_on_denoised.py
 """
@@ -204,11 +205,62 @@ def test_deeppick_general_on_the_copy(tmp_path):
 
     def cands(img):
         im, wa = pn.prepare(img, apix, DIAM, None, None, True)
-        return pn.candidates(pn.score_map(pn.load(device=img.device), im), im, wa, DIAM, 0.5).xy_a
+        return pn.candidates(pn.score_map(pn.load(device=img.device), im), im, wa, DIAM, pn.GENERAL_MIN_DIST).xy_a
     on_copy = cands(pickon.image(p, den, mids[0], raw))
     on_raw = cands(raw)
     assert match(xy, on_copy, 1.0)[1].mean() >= 0.9
     assert match(xy, on_raw, 1.0)[1].mean() < 0.5
+
+
+def test_general_model_on_denoised_copies_warns(tmp_path):
+    """The general model as it is (no good particles) on denoised copies: a warning in the run log and the summary
+    (the job still picks: no refusal, no fallback to raw); none on the raw micrographs, none for a trained network on
+    the copies."""
+    from celeris import picknet as pn
+    p, mc, mids = _project(tmp_path, 1)
+    pts = {m: _points(np.random.default_rng(5), 12) for m in mids}
+    _denoise(p, mc, mids, pts)
+    base = dict(diameter_a=DIAM, region_filter=False, multiscale="off")
+
+    def run(job):
+        lines = []
+        summ = dp.run_deeppick(p, job, log=lines.append)
+        return summ, [str(x) for x in lines]
+
+    j = jobs.new_job(p, "DeepPick", dict(micrographs=mc.id), dict(base, pick_on="denoised"))
+    summ, lines = run(j)
+    j = p.job(j.id)
+    assert j.status == "finished" and summ["model"] == "general" and summ["candidates"] > 0
+    assert summ["warnings"] == [dp.GENERAL_DENOISED_WARNING]
+    assert p.summary_of(j)["warnings"] == [dp.GENERAL_DENOISED_WARNING]
+    assert any("WARNING" in x and dp.GENERAL_DENOISED_WARNING in x for x in lines)
+    assert "pick_on raw" in dp.GENERAL_DENOISED_WARNING
+
+    raw = jobs.new_job(p, "DeepPick", dict(micrographs=mc.id), dict(base, pick_on="raw"))
+    summ, lines = run(raw)
+    assert summ["model"] == "general" and not summ.get("warnings")
+    assert not any(dp.GENERAL_DENOISED_WARNING in x for x in lines)
+
+    # a trained network (a DeepPick job's own picknet.pt) picking the denoised copies: no such warning
+    sel = p.new_job("Select", {}, [mc], "good")
+    p.set_status(sel, "finished", {})
+    src = p.new_job("DeepPick", dict(dp.params_of(dp.DeepPickSettings(diameter_a=DIAM)), micrographs=mc.id,
+                                     positives=sel.id, threshold_used=0.3, threshold_auto=0.3), [mc, sel], "trained")
+    torch.manual_seed(0)
+    torch.save(pn.PickNet((8, 8, 8, 8, 8)).state_dict(), p.job(src.id).out("picknet.pt"))
+    p.set_status(p.job(src.id), "finished", dict(picks=0, model="new", positives=10))
+    k = dp.deeppick_job(p, mc, None, dp.DeepPickSettings(network=src.id, pick_on="denoised", region_filter=False,
+                                                         multiscale="off"))
+    summ, lines = run(k)
+    assert summ["model"] == "reused" and not summ.get("warnings")
+    assert not any(dp.GENERAL_DENOISED_WARNING in x for x in lines)
+
+
+def test_denoised_warning_only_for_the_general_model():
+    assert dp.denoised_warning("general", True) == dp.GENERAL_DENOISED_WARNING
+    assert dp.denoised_warning("general", False) == ""
+    for kind in ("reused", "fine-tuned", "retrained", "new"):     # a network trained on good particles
+        assert dp.denoised_warning(kind, True) == ""
 
 
 def test_change_settings_fixes_the_denoise_job_and_a_remade_micrograph_is_refused(tmp_path):

@@ -121,7 +121,7 @@ def test_rules_and_chains():
 def test_grouped_curves_rank_first(full):
     """A curve joined from pieces (grouped) ranks before every plain curve, in select as in the page."""
     img = vesicle_image(cx=600, cy=600, r_a=300, seed=7) + vesicle_image(cx=1400, cy=1400, r_a=300, noise=0, seed=8)
-    f2 = m2.trace(img, 2.0).full
+    f2 = m2.trace(img, 2.0, p=m2.TraceParams(vesicles=False)).full
     assert len(f2.curves) >= 2
     weak = min(range(len(f2.curves)), key=lambda i: f2.curves[i]["saliency"])
     f2.curves[weak]["grouped"] = 1

@@ -1,0 +1,2448 @@
+{
+  "record": "E2 prospective unattended Live panel: results of the repeat at the 0.4.4 code, all 17 entries (10 at 1cfcef747, EMPIAR-11377 at b618d64e9, the 7 entries whose MotionCtf estimates the gain at c1b648145)",
+  "prereg": "records/data/e2-unattended-panel-prereg-2026-11-30.json",
+  "celeris": "every session of this file ran the package and the harness scripts of commit 1cfcef747 (the 0.4.4 code), except the two sessions of EMPIAR-11377, which ran those of b618d64e9 (gate60: its MotionCtf replaces the defect pixels of a refused gain whose own defect map matches the movies, which changes this entry only), and those of the seven entries whose MotionCtf estimates the gain (10641, 10728, 11347, 11673, 11675, 11884, 12916), which ran those of c1b648145 (gate64; gate63 changes the gain estimate's background); the panel scorer wrote the prereg tag (bench-2026-11-30) as static text in this field, replaced here",
+  "protocol": {
+    "arms": {
+      "resolution": "Live select rule 'resolution' (the default: class resolution <= 10 A, share >= 0.5 %)",
+      "auto": "Live select rule 'auto' (autoselect.py: resolution + contrast, Otsu split)"
+    },
+    "session": "e2e_bench.py live: a private dashboard ticks the session and runs the queue; movies arrive at 400 per hour (copy, renamed when complete; 2 there at the start); the Live page's Start all; every stage option at its default except the select rule of the arm; the review switch 'unattended' on (the first flagged result of a 'resolution' session is retried with the automatic rule by the session itself); the session ends when the refine stage's job ends after the collection is over (or has a map and nothing changes for 10 min), when nothing changes for 45 min after the last movie, or at 12 h",
+    "holds": "a review hold that waits for the user (any flag in an 'auto' session; a second flag in a 'resolution' session) is answered 'continue' by the harness 60 s after it appears, so the session goes on and its result is scored; each such answer is an intervention",
+    "hardware": "the cluster's LSF GPU queue, one job per session: 2 GPUs of one node (RTX 4500 Ada 24 GB, shared mode within the job), 16 cores; sessions on a workstation (2 x RTX PRO 4000 24 GB) only for both arms of an entry, recorded",
+    "final_map": "the refine stage's job at the end (its best round); none: the session made no refined map",
+    "scoring": "panel_run.PanelBench.score_jobs (as the panel re-run, record panel-rerun): the deposited model docked into the half maps' average (both hands), modelfit's global search where the docked model's map-model FSC 0.5 is coarser than 10 A; map-model FSC 0.5 in the model mask (sustained crossing for the global fit)",
+    "correct": "map-model FSC 0.5 <= 2 x the map's reported resolution (corrected masked FSC 0.143) and <= 12 A",
+    "success": "correct, and map-model FSC 0.5 <= d_dep + 2.0 A (d_dep: the EMDB entry's reported resolution from all its data; also reported: within d_dep + 1.0 A)",
+    "unattended_success": "success with no intervention",
+    "warning": "a review reason (review.CHECKS / half-set check at the frozen thresholds) on the session's selection, InitialModel or Refine3D jobs - a hold, the unattended retry, or a reason standing on the final map's job; other job warnings are recorded, not counted",
+    "caught": "the final map is not correct (or there is none) and a warning was raised in the session",
+    "missed": "the final map is not correct and no warning was raised in the session",
+    "false_alarm": "a warning on a result that was right: a flagged map job whose map is correct, or a flagged selection from which a correct map was made; a flag the unattended retry replaced is reported apart (not judged)",
+    "intervention": "any action beyond the stated facts (acquisition, gain, diameter, symmetry) and Start all: a review answer, a restart or resume, a changed setting or limit, a resubmission of a failed session; the unattended retry is the session's own action, not an intervention",
+    "failure_causes": "read from the session record (stage failures, stalls, the step whose map first went wrong)",
+    "time": "per session: first movie to the final map's last round (wall), and GPU-hours of the LSF job",
+    "s2_rule": "per entry, auto vs resolution by: (1) outcome class success > correct > not correct / no map; (2) at the same class, map-model FSC 0.5 better by more than max(0.2 A, 5 %); (3) at the same, fewer interventions. auto is proposed as Live's default (a branch with the numbers) only if it is no worse on every entry and better on at least one; otherwise not. Entries where either arm failed for a reason outside Celeris (node loss, download) are run again, not judged",
+    "one_run": "one session per arm per entry: run-to-run spread is not measured (a limitation stated with the result)"
+  },
+  "verdict_rule_now": "map-model FSC 0.5 <= 2 x the map's reported resolution (corrected masked FSC 0.143) and <= 8 A (12 A until 2026-12-21: a map of the particle's size and shape that is not the protein reaches 11-14 A)",
+  "summary": {
+    "resolution": {
+      "sessions": 17,
+      "success": 1,
+      "correct": 4,
+      "within_1a": 0,
+      "unattended_success": 1,
+      "caught": 11,
+      "missed": 2,
+      "false_alarms": 1,
+      "sessions_with_warning": 11,
+      "interventions": 10,
+      "sessions_with_intervention": 10
+    },
+    "auto": {
+      "sessions": 17,
+      "success": 3,
+      "correct": 5,
+      "within_1a": 0,
+      "unattended_success": 3,
+      "caught": 10,
+      "missed": 2,
+      "false_alarms": 2,
+      "sessions_with_warning": 12,
+      "interventions": 11,
+      "sessions_with_intervention": 11
+    }
+  },
+  "s2": {
+    "compared": 17,
+    "auto_better": 4,
+    "auto_worse": 8,
+    "same": 5,
+    "propose_auto": false
+  },
+  "entries": [
+    {
+      "id": 13023,
+      "cls": "preferred_orientation",
+      "format": "TIFF",
+      "res_dep_a": 2.54,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 11,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 22.092,
+          "res_dep_a": 2.54,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 10,
+              "type": "InitialModel",
+              "codes": [
+                "class_check"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 11,
+              "type": "Refine3D",
+              "codes": [
+                "half_sets",
+                "class_check"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 011_refine3d_C1_on009 finished after the collection ended",
+          "elapsed_s": 4159.8,
+          "final_map": {
+            "job": 11,
+            "type": "Refine3D",
+            "resolution_a": 13.63,
+            "mm_fsc05_a": 22.092,
+            "cc_mask": 0.0689,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4159.8,
+            "collection_over_s": 2800,
+            "replay_s": 2710,
+            "final_map_s": 4028
+          },
+          "ran_on": {
+            "hardware": "workstation with four RTX A6000, two cards per session, no batch system",
+            "gpu_gb": 48,
+            "free_gb": 44.9,
+            "raw_box_px": 480,
+            "box_px": 480,
+            "apix": 0.852
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 69.3
+        },
+        "auto": {
+          "final_job": 11,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 41.014,
+          "res_dep_a": 2.54,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 10,
+              "type": "InitialModel",
+              "codes": [
+                "class_check"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 11,
+              "type": "Refine3D",
+              "codes": [
+                "half_sets",
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 011_refine3d_C1_on009 finished after the collection ended",
+          "elapsed_s": 4159.6,
+          "final_map": {
+            "job": 11,
+            "type": "Refine3D",
+            "resolution_a": 12.78,
+            "mm_fsc05_a": 41.014,
+            "cc_mask": 0.135,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4159.6,
+            "collection_over_s": 2800,
+            "replay_s": 2710,
+            "final_map_s": 4052
+          },
+          "ran_on": {
+            "hardware": "workstation with four RTX A6000, two cards per session, no batch system",
+            "gpu_gb": 48,
+            "free_gb": 44.9,
+            "raw_box_px": 480,
+            "box_px": 480,
+            "apix": 0.852
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 69.3
+        }
+      },
+      "auto_vs_resolution": -1
+    },
+    {
+      "id": 10728,
+      "cls": "preferred_orientation",
+      "format": "TIFF",
+      "res_dep_a": 3.04,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 28,
+          "correct": true,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 7.726,
+          "res_dep_a": 3.04,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 028_refine3d_C1_on027 finished after the collection ended",
+          "elapsed_s": 6845.6,
+          "final_map": {
+            "job": 28,
+            "type": "Refine3D",
+            "resolution_a": 4.19,
+            "mm_fsc05_a": 7.726,
+            "cc_mask": 0.5577,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 6845.6,
+            "collection_over_s": 2791,
+            "replay_s": 2700,
+            "final_map_s": 6789
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 288,
+            "box_px": 288,
+            "apix": 1.048
+          },
+          "relaxed_rounds": 2,
+          "relaxed_to": [
+            15
+          ],
+          "auto_retried": false,
+          "session_min": 114.1
+        },
+        "auto": {
+          "final_job": 16,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 29.338,
+          "res_dep_a": 3.04,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 16,
+              "type": "Refine3D",
+              "codes": [
+                "half_sets",
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 016_refine3d_C1_on015 finished after the collection ended",
+          "elapsed_s": 8904.7,
+          "final_map": {
+            "job": 16,
+            "type": "Refine3D",
+            "resolution_a": 9.43,
+            "mm_fsc05_a": 29.338,
+            "cc_mask": 0.282,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 8904.7,
+            "collection_over_s": 2810,
+            "replay_s": 2687,
+            "final_map_s": 8837
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 288,
+            "box_px": 288,
+            "apix": 1.048
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 148.4
+        }
+      },
+      "auto_vs_resolution": -1
+    },
+    {
+      "id": 11673,
+      "cls": "preferred_orientation",
+      "format": "TIFF",
+      "res_dep_a": 3.6,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 18,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 22.481,
+          "res_dep_a": 3.6,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 018_refine3d_C1_on017 finished after the collection ended",
+          "elapsed_s": 7072.2,
+          "final_map": {
+            "job": 18,
+            "type": "Refine3D",
+            "resolution_a": 10.06,
+            "mm_fsc05_a": 22.481,
+            "cc_mask": 0.1372,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 7072.2,
+            "collection_over_s": 2811,
+            "replay_s": 2689,
+            "final_map_s": 6996
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX A5000 per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 360,
+            "box_px": 360,
+            "apix": 0.81
+          },
+          "relaxed_rounds": 8,
+          "relaxed_to": [
+            15,
+            20
+          ],
+          "auto_retried": false,
+          "session_min": 117.9
+        },
+        "auto": {
+          "final_job": 19,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 9.87,
+          "res_dep_a": 3.6,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 19,
+              "type": "Refine3D",
+              "codes": [
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 019_refine3d_C1_on017 finished after the collection ended",
+          "elapsed_s": 5182.4,
+          "final_map": {
+            "job": 19,
+            "type": "Refine3D",
+            "resolution_a": 8.58,
+            "mm_fsc05_a": 9.87,
+            "cc_mask": 0.3062,
+            "docking": "dock",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 5182.4,
+            "collection_over_s": 2804,
+            "replay_s": 2712,
+            "final_map_s": 5105
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX A5000 per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 360,
+            "box_px": 360,
+            "apix": 0.81
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 86.4
+        }
+      },
+      "auto_vs_resolution": 1
+    },
+    {
+      "id": 11675,
+      "cls": "preferred_orientation",
+      "format": "TIFF",
+      "res_dep_a": 3.4,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 19,
+          "correct": true,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 7.268,
+          "res_dep_a": 3.4,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 019_refine3d_C1_on017 finished after the collection ended",
+          "elapsed_s": 6929.9,
+          "final_map": {
+            "job": 19,
+            "type": "Refine3D",
+            "resolution_a": 5.98,
+            "mm_fsc05_a": 7.268,
+            "cc_mask": 0.6226,
+            "docking": "dock",
+            "hand_mirrored": true,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 6929.9,
+            "collection_over_s": 2802,
+            "replay_s": 2711,
+            "final_map_s": 6851
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX A5000 per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 384,
+            "box_px": 360,
+            "apix": 0.864
+          },
+          "relaxed_rounds": 3,
+          "relaxed_to": [
+            15,
+            20
+          ],
+          "auto_retried": false,
+          "session_min": 115.5
+        },
+        "auto": {
+          "final_job": 19,
+          "correct": true,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 7.999,
+          "res_dep_a": 3.4,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 019_refine3d_C1_on017 finished after the collection ended",
+          "elapsed_s": 6026.6,
+          "final_map": {
+            "job": 19,
+            "type": "Refine3D",
+            "resolution_a": 7.78,
+            "mm_fsc05_a": 7.999,
+            "cc_mask": 0.5443,
+            "docking": "dock",
+            "hand_mirrored": false,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 6026.6,
+            "collection_over_s": 2831,
+            "replay_s": 2705,
+            "final_map_s": 5978
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 384,
+            "box_px": 360,
+            "apix": 0.864
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 100.4
+        }
+      },
+      "auto_vs_resolution": -1
+    },
+    {
+      "id": 11744,
+      "cls": "small",
+      "format": "EER",
+      "res_dep_a": 2.64,
+      "sym": "C1",
+      "arms": {}
+    },
+    {
+      "id": 10507,
+      "cls": "small",
+      "format": "TIFF",
+      "res_dep_a": 3.7,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 20,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 18.63,
+          "res_dep_a": 3.7,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 9,
+              "type": "Select",
+              "codes": [
+                "small_selection"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 19,
+              "type": "InitialModel",
+              "codes": [
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 020_refine3d_C1_on018 finished after the collection ended",
+          "elapsed_s": 3400.2,
+          "final_map": {
+            "job": 20,
+            "type": "Refine3D",
+            "resolution_a": 13.8,
+            "mm_fsc05_a": 18.63,
+            "cc_mask": 0.1955,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3400.2,
+            "collection_over_s": 2810,
+            "replay_s": 2688,
+            "final_map_s": 3345
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 320,
+            "box_px": 320,
+            "apix": 1.078
+          },
+          "relaxed_rounds": 12,
+          "relaxed_to": [
+            15,
+            20
+          ],
+          "auto_retried": false,
+          "session_min": 56.7
+        },
+        "auto": {
+          "final_job": 14,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 31.395,
+          "res_dep_a": 3.7,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 11,
+              "type": "InitialModel",
+              "codes": [
+                "mask_correlates"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 14,
+              "type": "Refine3D",
+              "codes": [
+                "half_sets",
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 014_refine3d_C1_on013 finished after the collection ended",
+          "elapsed_s": 3419.6,
+          "final_map": {
+            "job": 14,
+            "type": "Refine3D",
+            "resolution_a": 18.16,
+            "mm_fsc05_a": 31.395,
+            "cc_mask": 0.2047,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3419.6,
+            "collection_over_s": 2798,
+            "replay_s": 2705,
+            "final_map_s": 3340
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 320,
+            "box_px": 320,
+            "apix": 1.078
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 57.0
+        }
+      },
+      "auto_vs_resolution": -1
+    },
+    {
+      "id": 10641,
+      "cls": "small",
+      "format": "TIFF",
+      "res_dep_a": 1.93,
+      "sym": "D2",
+      "arms": {
+        "resolution": {
+          "final_job": 22,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 14.395,
+          "res_dep_a": 1.93,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 13,
+              "type": "InitialModel",
+              "codes": [
+                "mask_correlates"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 22,
+              "type": "Refine3D",
+              "codes": [
+                "half_sets",
+                "class_check"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 022_refine3d_D2_on021 finished after the collection ended",
+          "elapsed_s": 6014.2,
+          "final_map": {
+            "job": 22,
+            "type": "Refine3D",
+            "resolution_a": 2.92,
+            "mm_fsc05_a": 14.395,
+            "cc_mask": 0.2505,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 6014.2,
+            "collection_over_s": 2803,
+            "replay_s": 2711,
+            "final_map_s": 5942
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 576,
+            "box_px": 360,
+            "apix": 0.64
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 100.2
+        },
+        "auto": {
+          "final_job": 22,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 14.235,
+          "res_dep_a": 1.93,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 14,
+              "type": "InitialModel",
+              "codes": [
+                "mask_correlates"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 22,
+              "type": "Refine3D",
+              "codes": [
+                "half_sets",
+                "class_check"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 022_refine3d_D2_on021 finished after the collection ended",
+          "elapsed_s": 6785.9,
+          "final_map": {
+            "job": 22,
+            "type": "Refine3D",
+            "resolution_a": 2.81,
+            "mm_fsc05_a": 14.235,
+            "cc_mask": 0.322,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 6785.9,
+            "collection_over_s": 2811,
+            "replay_s": 2688,
+            "final_map_s": 6700
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 576,
+            "box_px": 360,
+            "apix": 0.64
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 113.1
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 12700,
+      "cls": "small",
+      "format": "TIFF",
+      "res_dep_a": 2.99,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 19,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 9.199,
+          "res_dep_a": 2.99,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 19,
+              "type": "Refine3D",
+              "codes": [
+                "half_sets"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 019_refine3d_C1_on017 finished after the collection ended",
+          "elapsed_s": 4099.3,
+          "final_map": {
+            "job": 19,
+            "type": "Refine3D",
+            "resolution_a": 6.81,
+            "mm_fsc05_a": 9.199,
+            "cc_mask": 0.3548,
+            "docking": "dock",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4099.3,
+            "collection_over_s": 2800,
+            "replay_s": 2710,
+            "final_map_s": 4069
+          },
+          "ran_on": {
+            "hardware": "workstation with four RTX A6000, two cards per session, no batch system",
+            "gpu_gb": 48,
+            "free_gb": 44.9,
+            "raw_box_px": 320,
+            "box_px": 320,
+            "apix": 0.83
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 68.3
+        },
+        "auto": {
+          "final_job": 19,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 20.622,
+          "res_dep_a": 2.99,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 19,
+              "type": "Refine3D",
+              "codes": [
+                "half_sets",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 019_refine3d_C1_on017 finished after the collection ended",
+          "elapsed_s": 4189.6,
+          "final_map": {
+            "job": 19,
+            "type": "Refine3D",
+            "resolution_a": 8.85,
+            "mm_fsc05_a": 20.622,
+            "cc_mask": 0.2412,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4189.6,
+            "collection_over_s": 2800,
+            "replay_s": 2710,
+            "final_map_s": 4168
+          },
+          "ran_on": {
+            "hardware": "workstation with four RTX A6000, two cards per session, no batch system",
+            "gpu_gb": 48,
+            "free_gb": 44.9,
+            "raw_box_px": 320,
+            "box_px": 320,
+            "apix": 0.83
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 69.8
+        }
+      },
+      "auto_vs_resolution": -1
+    },
+    {
+      "id": 10269,
+      "cls": "small",
+      "format": "MRC",
+      "res_dep_a": 3.3,
+      "sym": "D2",
+      "arms": {
+        "resolution": {
+          "final_job": 16,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 14.085,
+          "res_dep_a": 3.3,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 12,
+              "type": "InitialModel",
+              "codes": [
+                "class_check"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 16,
+              "type": "Refine3D",
+              "codes": [
+                "half_sets",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 016_refine3d_D2_on015 finished after the collection ended",
+          "elapsed_s": 5018.3,
+          "final_map": {
+            "job": 16,
+            "type": "Refine3D",
+            "resolution_a": 4.31,
+            "mm_fsc05_a": 14.085,
+            "cc_mask": 0.355,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 5018.3,
+            "collection_over_s": 2224,
+            "replay_s": 2132,
+            "final_map_s": 4963
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 450,
+            "box_px": 360,
+            "apix": 0.6581
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 83.6
+        },
+        "auto": {
+          "final_job": 16,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 13.705,
+          "res_dep_a": 3.3,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 12,
+              "type": "InitialModel",
+              "codes": [
+                "class_check"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 16,
+              "type": "Refine3D",
+              "codes": [
+                "half_sets"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 016_refine3d_D2_on015 finished after the collection ended",
+          "elapsed_s": 4806.9,
+          "final_map": {
+            "job": 16,
+            "type": "Refine3D",
+            "resolution_a": 4.23,
+            "mm_fsc05_a": 13.705,
+            "cc_mask": 0.3536,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4806.9,
+            "collection_over_s": 2221,
+            "replay_s": 2130,
+            "final_map_s": 4765
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 450,
+            "box_px": 360,
+            "apix": 0.6581
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 80.1
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 12620,
+      "cls": "membrane",
+      "format": "TIFF",
+      "res_dep_a": 2.78,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 15,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 30.079,
+          "res_dep_a": 2.78,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 14,
+              "type": "InitialModel",
+              "codes": [
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 15,
+              "type": "Refine3D",
+              "codes": [
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 015_refine3d_C1_on013 finished after the collection ended",
+          "elapsed_s": 3375.0,
+          "final_map": {
+            "job": 15,
+            "type": "Refine3D",
+            "resolution_a": 17.38,
+            "mm_fsc05_a": 30.079,
+            "cc_mask": 0.1712,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3375.0,
+            "collection_over_s": 2800,
+            "replay_s": 2710,
+            "final_map_s": 3318
+          },
+          "ran_on": {
+            "hardware": "workstation with four RTX A6000, two cards per session, no batch system",
+            "gpu_gb": 48,
+            "free_gb": 44.9,
+            "raw_box_px": 384,
+            "box_px": 384,
+            "apix": 0.86
+          },
+          "relaxed_rounds": 7,
+          "relaxed_to": [
+            15,
+            20
+          ],
+          "auto_retried": false,
+          "session_min": 56.2
+        },
+        "auto": {
+          "final_job": 13,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 30.595,
+          "res_dep_a": 2.78,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 12,
+              "type": "InitialModel",
+              "codes": [
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 13,
+              "type": "Refine3D",
+              "codes": [
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 013_refine3d_C1_on011 finished after the collection ended",
+          "elapsed_s": 3950.4,
+          "final_map": {
+            "job": 13,
+            "type": "Refine3D",
+            "resolution_a": 15.73,
+            "mm_fsc05_a": 30.595,
+            "cc_mask": 0.1928,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3950.4,
+            "collection_over_s": 2801,
+            "replay_s": 2711,
+            "final_map_s": 3879
+          },
+          "ran_on": {
+            "hardware": "workstation with four RTX A6000, two cards per session, no batch system",
+            "gpu_gb": 48,
+            "free_gb": 44.9,
+            "raw_box_px": 384,
+            "box_px": 384,
+            "apix": 0.86
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 65.8
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 11656,
+      "cls": "membrane",
+      "format": "MRC",
+      "res_dep_a": 3.04,
+      "sym": "C1",
+      "arms": {}
+    },
+    {
+      "id": 10931,
+      "cls": "membrane",
+      "format": "TIFF",
+      "res_dep_a": 2.5,
+      "sym": "C1",
+      "arms": {}
+    },
+    {
+      "id": 10259,
+      "cls": "membrane",
+      "format": "MRC",
+      "res_dep_a": 4.18,
+      "sym": "C6",
+      "arms": {}
+    },
+    {
+      "id": 12929,
+      "cls": "membrane",
+      "format": "TIFF",
+      "res_dep_a": 3.3,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 14,
+          "correct": true,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 6.464,
+          "res_dep_a": 3.3,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 1,
+          "flagged": [
+            {
+              "job": 14,
+              "type": "Refine3D",
+              "codes": [
+                "anisotropy"
+              ],
+              "map_correct": true
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 014_refine3d_C1_on012 finished after the collection ended",
+          "elapsed_s": 4008.9,
+          "final_map": {
+            "job": 14,
+            "type": "Refine3D",
+            "resolution_a": 4.03,
+            "mm_fsc05_a": 6.464,
+            "cc_mask": 0.5016,
+            "docking": "dock",
+            "hand_mirrored": false,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4008.9,
+            "collection_over_s": 2800,
+            "replay_s": 2710,
+            "final_map_s": 3888
+          },
+          "ran_on": {
+            "hardware": "workstation with four RTX A6000, two cards per session, no batch system",
+            "gpu_gb": 48,
+            "free_gb": 44.9,
+            "raw_box_px": 512,
+            "box_px": 480,
+            "apix": 0.6965
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 66.8
+        },
+        "auto": {
+          "final_job": 14,
+          "correct": true,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 7.147,
+          "res_dep_a": 3.3,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 1,
+          "flagged": [
+            {
+              "job": 14,
+              "type": "Refine3D",
+              "codes": [
+                "anisotropy"
+              ],
+              "map_correct": true
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 014_refine3d_C1_on012 finished after the collection ended",
+          "elapsed_s": 4130.0,
+          "final_map": {
+            "job": 14,
+            "type": "Refine3D",
+            "resolution_a": 4.08,
+            "mm_fsc05_a": 7.147,
+            "cc_mask": 0.5078,
+            "docking": "dock",
+            "hand_mirrored": false,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4130.0,
+            "collection_over_s": 2800,
+            "replay_s": 2710,
+            "final_map_s": 4007
+          },
+          "ran_on": {
+            "hardware": "workstation with four RTX A6000, two cards per session, no batch system",
+            "gpu_gb": 48,
+            "free_gb": 44.9,
+            "raw_box_px": 512,
+            "box_px": 480,
+            "apix": 0.6965
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 68.8
+        }
+      },
+      "auto_vs_resolution": -1
+    },
+    {
+      "id": 11347,
+      "cls": "soluble_symmetric",
+      "format": "TIFF",
+      "res_dep_a": 2.13,
+      "sym": "C2",
+      "arms": {
+        "resolution": {
+          "final_job": 17,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 38.266,
+          "res_dep_a": 2.13,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 15,
+              "type": "InitialModel",
+              "codes": [
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 17,
+              "type": "Refine3D",
+              "codes": [
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 017_refine3d_C2_on016 finished after the collection ended",
+          "elapsed_s": 3470.2,
+          "final_map": {
+            "job": 17,
+            "type": "Refine3D",
+            "resolution_a": 17.38,
+            "mm_fsc05_a": 38.266,
+            "cc_mask": 0.1766,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3470.2,
+            "collection_over_s": 1902,
+            "replay_s": 1810,
+            "final_map_s": 3387
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX A5000 per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 384,
+            "box_px": 360,
+            "apix": 0.9173
+          },
+          "relaxed_rounds": 9,
+          "relaxed_to": [
+            15
+          ],
+          "auto_retried": false,
+          "session_min": 57.8
+        },
+        "auto": {
+          "final_job": 17,
+          "correct": true,
+          "success": true,
+          "within_1a": false,
+          "mm_fsc05_a": 3.311,
+          "res_dep_a": 2.13,
+          "interventions": 0,
+          "unattended_success": true,
+          "warning_raised": false,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 017_refine3d_C2_on015 finished after the collection ended",
+          "elapsed_s": 3277.6,
+          "final_map": {
+            "job": 17,
+            "type": "Refine3D",
+            "resolution_a": 3.44,
+            "mm_fsc05_a": 3.311,
+            "cc_mask": 0.7576,
+            "docking": "dock",
+            "hand_mirrored": true,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3277.6,
+            "collection_over_s": 1895,
+            "replay_s": 1803,
+            "final_map_s": 3209
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX A5000 per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 384,
+            "box_px": 360,
+            "apix": 0.9173
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 54.6
+        }
+      },
+      "auto_vs_resolution": 1
+    },
+    {
+      "id": 12916,
+      "cls": "soluble_symmetric",
+      "format": "TIFF",
+      "res_dep_a": 3.5,
+      "sym": "C2",
+      "arms": {
+        "resolution": {
+          "final_job": 13,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 11.621,
+          "res_dep_a": 3.5,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 13,
+              "type": "Refine3D",
+              "codes": [
+                "anisotropy_unsized"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 013_refine3d_C2_on011 finished after the collection ended",
+          "elapsed_s": 2686.7,
+          "final_map": {
+            "job": 13,
+            "type": "Refine3D",
+            "resolution_a": 6.87,
+            "mm_fsc05_a": 11.621,
+            "cc_mask": 0.2543,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 2686.7,
+            "collection_over_s": 1902,
+            "replay_s": 1812,
+            "final_map_s": 2648
+          },
+          "ran_on": {
+            "hardware": "workstation with four RTX A6000, two cards per session, no batch system",
+            "gpu_gb": 48,
+            "free_gb": 44.9,
+            "raw_box_px": 360,
+            "box_px": 360,
+            "apix": 1.069
+          },
+          "relaxed_rounds": 1,
+          "relaxed_to": [
+            15
+          ],
+          "auto_retried": false,
+          "session_min": 44.8
+        },
+        "auto": {
+          "final_job": 13,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 14.059,
+          "res_dep_a": 3.5,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 13,
+              "type": "Refine3D",
+              "codes": [
+                "anisotropy_unsized"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 013_refine3d_C2_on011 finished after the collection ended",
+          "elapsed_s": 2683.8,
+          "final_map": {
+            "job": 13,
+            "type": "Refine3D",
+            "resolution_a": 7.7,
+            "mm_fsc05_a": 14.059,
+            "cc_mask": 0.2437,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 2683.8,
+            "collection_over_s": 1899,
+            "replay_s": 1808,
+            "final_map_s": 2636
+          },
+          "ran_on": {
+            "hardware": "workstation with four RTX A6000, two cards per session, no batch system",
+            "gpu_gb": 48,
+            "free_gb": 44.9,
+            "raw_box_px": 360,
+            "box_px": 360,
+            "apix": 1.069
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 44.7
+        }
+      },
+      "auto_vs_resolution": -1
+    },
+    {
+      "id": 12034,
+      "cls": "soluble_symmetric",
+      "format": "TIFF",
+      "res_dep_a": 3.84,
+      "sym": "C2",
+      "arms": {
+        "resolution": {
+          "final_job": 10,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 28.783,
+          "res_dep_a": 3.84,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 010_refine3d_C2_on008 finished after the collection ended",
+          "elapsed_s": 2562.9,
+          "final_map": {
+            "job": 10,
+            "type": "Refine3D",
+            "resolution_a": 9.71,
+            "mm_fsc05_a": 28.783,
+            "cc_mask": 0.1265,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 2562.9,
+            "collection_over_s": 1898,
+            "replay_s": 1808,
+            "final_map_s": 2449
+          },
+          "ran_on": {
+            "hardware": "workstation with four RTX A6000, two cards per session, no batch system",
+            "gpu_gb": 48,
+            "free_gb": 44.9,
+            "raw_box_px": 480,
+            "box_px": 480,
+            "apix": 0.87
+          },
+          "relaxed_rounds": 2,
+          "relaxed_to": [
+            15,
+            20
+          ],
+          "auto_retried": false,
+          "session_min": 42.7
+        },
+        "auto": {
+          "final_job": 10,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 29.904,
+          "res_dep_a": 3.84,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 010_refine3d_C2_on008 finished after the collection ended",
+          "elapsed_s": 2532.8,
+          "final_map": {
+            "job": 10,
+            "type": "Refine3D",
+            "resolution_a": 10.44,
+            "mm_fsc05_a": 29.904,
+            "cc_mask": 0.1277,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 2532.8,
+            "collection_over_s": 1898,
+            "replay_s": 1808,
+            "final_map_s": 2414
+          },
+          "ran_on": {
+            "hardware": "workstation with four RTX A6000, two cards per session, no batch system",
+            "gpu_gb": 48,
+            "free_gb": 44.9,
+            "raw_box_px": 480,
+            "box_px": 480,
+            "apix": 0.87
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 42.2
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 11261,
+      "cls": "soluble_symmetric",
+      "format": "TIFF",
+      "res_dep_a": 1.68,
+      "sym": "O",
+      "arms": {
+        "resolution": {
+          "final_job": 12,
+          "correct": true,
+          "success": true,
+          "within_1a": false,
+          "mm_fsc05_a": 2.749,
+          "res_dep_a": 1.68,
+          "interventions": 0,
+          "unattended_success": true,
+          "warning_raised": false,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 012_refine3d_O_on010 finished after the collection ended",
+          "elapsed_s": 2350.3,
+          "final_map": {
+            "job": 12,
+            "type": "Refine3D",
+            "resolution_a": 2.76,
+            "mm_fsc05_a": 2.749,
+            "cc_mask": 0.8218,
+            "docking": "dock",
+            "hand_mirrored": true,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 2350.3,
+            "collection_over_s": 1910,
+            "replay_s": 1789,
+            "final_map_s": 2289
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 576,
+            "box_px": 360,
+            "apix": 0.9584
+          },
+          "relaxed_rounds": 3,
+          "relaxed_to": [
+            15
+          ],
+          "auto_retried": false,
+          "session_min": 39.2
+        },
+        "auto": {
+          "final_job": 12,
+          "correct": true,
+          "success": true,
+          "within_1a": false,
+          "mm_fsc05_a": 2.694,
+          "res_dep_a": 1.68,
+          "interventions": 0,
+          "unattended_success": true,
+          "warning_raised": true,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 1,
+          "flagged": [
+            {
+              "job": 8,
+              "type": "Select",
+              "codes": [
+                "small_selection"
+              ],
+              "map_correct": true
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 012_refine3d_O_on010 finished after the collection ended",
+          "elapsed_s": 2229.1,
+          "final_map": {
+            "job": 12,
+            "type": "Refine3D",
+            "resolution_a": 2.7,
+            "mm_fsc05_a": 2.694,
+            "cc_mask": 0.8223,
+            "docking": "dock",
+            "hand_mirrored": true,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 2229.1,
+            "collection_over_s": 1890,
+            "replay_s": 1799,
+            "final_map_s": 2185
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 576,
+            "box_px": 360,
+            "apix": 0.9584
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 37.2
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 12021,
+      "cls": "soluble_symmetric",
+      "format": "MRC",
+      "res_dep_a": 3.2,
+      "sym": "I",
+      "arms": {}
+    },
+    {
+      "id": 13006,
+      "cls": "soluble_asymmetric",
+      "format": "EER",
+      "res_dep_a": 2.97,
+      "sym": "C1",
+      "arms": {}
+    },
+    {
+      "id": 11585,
+      "cls": "soluble_asymmetric",
+      "format": "MRC",
+      "res_dep_a": 3.1,
+      "sym": "C1",
+      "arms": {}
+    },
+    {
+      "id": 11884,
+      "cls": "soluble_asymmetric",
+      "format": "EER",
+      "res_dep_a": 2.9,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 10,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 44.443,
+          "res_dep_a": 2.9,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 9,
+              "type": "InitialModel",
+              "codes": [
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 10,
+              "type": "Refine3D",
+              "codes": [
+                "half_sets",
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 010_refine3d_C1_on008 finished after the collection ended",
+          "elapsed_s": 2687.1,
+          "final_map": {
+            "job": 10,
+            "type": "Refine3D",
+            "resolution_a": 18.32,
+            "mm_fsc05_a": 44.443,
+            "cc_mask": 0.0719,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 2687.1,
+            "collection_over_s": 1896,
+            "replay_s": 1805,
+            "final_map_s": 2587
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 512,
+            "box_px": 360,
+            "apix": 0.9671
+          },
+          "relaxed_rounds": 2,
+          "relaxed_to": [
+            20
+          ],
+          "auto_retried": false,
+          "session_min": 44.8
+        },
+        "auto": {
+          "final_job": 10,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 33.134,
+          "res_dep_a": 2.9,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 9,
+              "type": "InitialModel",
+              "codes": [
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 10,
+              "type": "Refine3D",
+              "codes": [
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 010_refine3d_C1_on008 finished after the collection ended",
+          "elapsed_s": 2490.9,
+          "final_map": {
+            "job": 10,
+            "type": "Refine3D",
+            "resolution_a": 18.32,
+            "mm_fsc05_a": 33.134,
+            "cc_mask": 0.0585,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 2490.9,
+            "collection_over_s": 1893,
+            "replay_s": 1801,
+            "final_map_s": 2423
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX A5000 per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 512,
+            "box_px": 360,
+            "apix": 0.9671
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 41.5
+        }
+      },
+      "auto_vs_resolution": 1
+    },
+    {
+      "id": 10511,
+      "cls": "soluble_asymmetric",
+      "format": "MRC",
+      "res_dep_a": 4.36,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 12,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 16.542,
+          "res_dep_a": 4.36,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 12,
+              "type": "Refine3D",
+              "codes": [
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 012_refine3d_C1_on010 finished after the collection ended",
+          "elapsed_s": 2584.4,
+          "final_map": {
+            "job": 12,
+            "type": "Refine3D",
+            "resolution_a": 9.25,
+            "mm_fsc05_a": 16.542,
+            "cc_mask": 0.1823,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 2584.4,
+            "collection_over_s": 1901,
+            "replay_s": 1810,
+            "final_map_s": 2518
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 320,
+            "box_px": 320,
+            "apix": 1.07
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 43.1
+        },
+        "auto": {
+          "final_job": 12,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 18.757,
+          "res_dep_a": 4.36,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 012_refine3d_C1_on010 finished after the collection ended",
+          "elapsed_s": 2653.3,
+          "final_map": {
+            "job": 12,
+            "type": "Refine3D",
+            "resolution_a": 7.78,
+            "mm_fsc05_a": 18.757,
+            "cc_mask": 0.2209,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 2653.3,
+            "collection_over_s": 1903,
+            "replay_s": 1812,
+            "final_map_s": 2596
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 320,
+            "box_px": 320,
+            "apix": 1.07
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 44.2
+        }
+      },
+      "auto_vs_resolution": -1
+    },
+    {
+      "id": 11377,
+      "cls": "soluble_asymmetric",
+      "format": "EER",
+      "res_dep_a": 1.55,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 1.55,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "stall: the collection is over and 007_select_live_of006r1 holds 1,554 particles, fewer than min_final 2,000: lower min_final ('At the end, from') to start on them, or choose more classes",
+            "stall: the collection is over and 007_select_live_of006r1 holds 1,554 particles, fewer than min_final 2,000: lower min_final ('At the end, from') to start on them, or choose more classes",
+            "stall: the collection is over and 007_select_live_of006r1 holds 1,554 particles, fewer than min_final 2,000: lower min_final ('At the end, from') to start on them, or choose more classes",
+            "stall: the collection is over and 007_select_live_of006r1 holds 1,554 particles, fewer than min_final 2,000: lower min_final ('At the end, from') to start on them, or choose more classes",
+            "stall: the collection is over and 007_select_live_of006r1 holds 1,554 particles, fewer than min_final 2,000: lower min_final ('At the end, from') to start on them, or choose more classes",
+            "stall: the collection is over and 007_select_live_of006r1 holds 1,554 particles, fewer than min_final 2,000: lower min_final ('At the end, from') to start on them, or choose more classes"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 4984.0,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4984.0,
+            "collection_over_s": 1888,
+            "replay_s": 1798
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 768,
+            "box_px": 360,
+            "apix": 1.5595
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 83.1
+        },
+        "auto": {
+          "final_job": 9,
+          "correct": true,
+          "success": true,
+          "within_1a": false,
+          "mm_fsc05_a": 3.131,
+          "res_dep_a": 1.55,
+          "interventions": 0,
+          "unattended_success": true,
+          "warning_raised": false,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 009_refine3d_C1_on007 finished after the collection ended",
+          "elapsed_s": 3067.8,
+          "final_map": {
+            "job": 9,
+            "type": "Refine3D",
+            "resolution_a": 3.14,
+            "mm_fsc05_a": 3.131,
+            "cc_mask": 0.7835,
+            "docking": "dock",
+            "hand_mirrored": false,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3067.8,
+            "collection_over_s": 1893,
+            "replay_s": 1802,
+            "final_map_s": 2964
+          },
+          "ran_on": {
+            "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+            "gpu_gb": 24,
+            "free_gb": 21.7,
+            "raw_box_px": 768,
+            "box_px": 360,
+            "apix": 1.5595
+          },
+          "relaxed_rounds": 0,
+          "relaxed_to": [],
+          "auto_retried": false,
+          "session_min": 51.1
+        }
+      },
+      "auto_vs_resolution": 1
+    }
+  ],
+  "amendments": [],
+  "run": {
+    "commit": "1cfcef747 (10 entries); c1b648145 (7 entries: 10641, 10728, 11347, 11673, 11675, 11884, 12916)",
+    "commit_11377": "b618d64e9",
+    "cluster": "11 entries on the cluster: 10269, 10507, 10511, 11261 at 1cfcef747 in LSF job arrays 96723 / 96724, two RTX 4500 Ada (24 GB) per session; EMPIAR-11377 run again at b618d64e9 in LSF jobs 97431 / 97432, two RTX 4500 Ada and 16 cores per session; the other 6 (10641, 10728, 11347, 11673, 11675, 11884) at c1b648145 in LSF job arrays 97647 (rule resolution) and 97648 (rule auto), session.sh and score as before, 16 cores per session: two RTX 4500 Ada per session for 10641 (both rules), 10728 (both), 11675 (auto), 11884 (resolution); two RTX A5000 (24 GB) for 11347 (both), 11673 (both), 11675 (resolution), 11884 (auto)",
+    "workstation": "6 entries (12034, 12620, 12700, 12916, 12929, 13023): two of the four RTX A6000 (48 GB) of a workstation per session, no batch system; 12916 at c1b648145 (both rules, one after the other on the same two cards; the first 10 min of the rule-auto session overlapped another job's short GPU work on the workstation's other two cards), the other five at 1cfcef747",
+    "review": "the Unattended switch on in all 34 sessions: a reported problem is a warning, no session held for review (holds empty); the one automatic retry with rule auto (when no class passes the resolution rule, relaxed to 20 A, at the last 2D round) was used by no session (review.auto_retried false in every session record); every intervention counted is a review still open on the final map at the end (amendment A5)",
+    "selection_relax": "the resolution rule relaxes its 10 A limit to 15 A, then 20 A, for a round in which fewer classes pass than ab initio needs (Live select option relax, on by default); per session: arms[rule].relaxed_rounds / relaxed_to, from the session events",
+    "counting_note": "text conventions: correct = the correct flag and mm_fsc05_a <= 8; EMPIAR-11377 rule resolution stopped before the initial model: one 2D round of 14,101 particles (70.5 picks per micrograph, 200 micrographs), the classes passing the rule held 1,554 particles, fewer than min_final 2,000; rule auto selected 9,988 and reached a correct map",
+    "rerun_11377": "b618d64e9 = 9af9f91cb (gate59: MotionCtf replaces the defect pixels of a refused gain whose own defect map matches the movies, and may apply its column / row profile) + comment-only cleanup. EMPIAR-11377's gain is refused as at 1cfcef747 and its defect map matches (24,393 pixels, z 323): defects replaced, the gain's column profile applied; no other entry of the panel has such a gain. Entry and counts rebuilt with e2_panel.py verdict / compare and the record's summary counts (at 1cfcef747: rule resolution no map, 884 of 11,667 particles selected; rule auto 3.14 / 3.14 A, 7,291 particles selected)",
+    "commit_gate64": "c1b648145",
+    "rerun_gate63": "c1b648145 = gate64 (gate63 99dccc7d1 + comments): gate63 changes the background of MotionCtf's gain estimate. The seven entries whose sessions estimate the gain from the movies (10641, 10728, 11347, 11673, 11675, 11884, 12916) were run again at c1b648145 under the same protocol; entries rebuilt with e2_panel.py verdict and compare of c1b648145 and the summary and s2 counts (splice.py of the panel's LIVE folder). The other ten use a gain file or none. Changes of verdict: EMPIAR-11347 rule resolution, correct 3.34 / 3.22 A at 1cfcef747, ended at 17.38 / 38.27 A (the initial model stayed at 17.38 A; flagged class_check and mask_correlates, so caught); a second session of the same rule at c1b648145, run as a check and not counted (LSF 97770, two RTX 4500 Ada), ended at 15.01 / 22.14 A, not correct. S2 6 / 7 / 4 -> 4 / 8 / 5"
+  },
+  "entry_notes": {
+    "11377": {
+      "micrographs": 200,
+      "candidates": 22744,
+      "picks": 14101,
+      "picks_per_micrograph": 70.5,
+      "class2d_rounds": 1,
+      "selected_resolution": 1554,
+      "min_final": 2000,
+      "selected_auto": 9988,
+      "stall": "the collection is over and the selection holds 1,554 particles, fewer than min_final 2,000"
+    },
+    "10641": {
+      "picks_per_micrograph_resolution": 655.0,
+      "picks_per_micrograph_auto": 660.2,
+      "refined_particles_resolution": 147162,
+      "refined_particles_auto": 130784,
+      "last_selection_kept_pct_resolution": 99.3,
+      "last_selection_kept_pct_auto": 91.6,
+      "diameter_a": 50,
+      "note": "sessions at c1b648145: picks per micrograph = the Pick job's picks / micrographs; refined = the final Refine3D's particles; kept = the selection the final Refine3D used / the particles classified"
+    },
+    "10269": {
+      "micrographs": 235,
+      "ctf_failed": 219,
+      "phase_shift_fits": 116,
+      "note": "MotionCtf: 116 of 235 failed fits fit with a phase shift (53-100 deg): data taken with a phase plate"
+    },
+    "11347": {
+      "initial_model_job": 15,
+      "initial_model_particles": 51800,
+      "initial_model_resolution_a": 17.38,
+      "check_session_resolution": {
+        "lsf_job": 97770,
+        "commit": "c1b648145",
+        "hardware": "cluster node (LSF), two RTX 4500 Ada per session, 16 cores",
+        "final_resolution_a": 15.01,
+        "mm_fsc05_a": 22.14,
+        "correct": false,
+        "session_min": 63.5,
+        "counted": false,
+        "note": "a second session of rule resolution at c1b648145, run as a check after the counted session; not counted in the panel"
+      }
+    }
+  }
+}

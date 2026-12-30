@@ -142,3 +142,84 @@ def test_em_written_by_dynamo(tmp_path):
     # dread gives a(x,y,z), so a(:) runs x fastest: a C-order reshape to (nz, ny, nx) is our (z, y, x)
     ref = np.loadtxt(tmp_path / "x.txt").reshape(a.shape)
     np.testing.assert_allclose(a, ref, rtol=1e-5, atol=1e-5)
+
+
+def test_a_write_that_fails_leaves_the_file_it_would_replace(tmp_path, monkeypatch):
+    """Tables, catalogues and volumes are written to a temporary file and renamed: a write that stops half way (a
+    rerun killed, a full disk) leaves the earlier file whole and no part file under its name."""
+    from celeris import dynamo_io as dio
+    tbl, doc, em = tmp_path / "t.tbl", tmp_path / "t.doc", tmp_path / "t.em"
+    a = np.arange(3 * dio.MIN_COLUMNS, dtype=np.float64).reshape(3, -1)
+    dio.write_tbl(pd.DataFrame(a), str(tbl))
+    dio.write_doc(str(doc), {1: "a.mrc", 2: "b.mrc"})
+    dio.write_em(str(em), np.ones((2, 3, 4), np.float32))
+    before = [p.read_bytes() for p in (tbl, doc, em)]
+
+    class Boom(Exception):
+        pass
+
+    class Bad(dict):                                  # the catalogue's second entry fails after the first is written
+        def __getitem__(self, k):
+            if k == 2:
+                raise Boom()
+            return dict.__getitem__(self, k)
+    with pytest.raises(Boom):
+        dio.write_doc(str(doc), Bad({1: "x.mrc", 2: "y.mrc"}))
+    real = np.isfinite
+    calls = []
+
+    def finite(v):                                   # the table's second row fails
+        calls.append(1)
+        if len(calls) > len(dio.INT_COLUMNS):
+            raise Boom()
+        return real(v)
+    monkeypatch.setattr(dio.np, "isfinite", finite)
+    with pytest.raises(Boom):
+        dio.write_tbl(pd.DataFrame(a + 1), str(tbl))
+    monkeypatch.setattr(dio.np, "isfinite", real)
+    assert [p.read_bytes() for p in (tbl, doc, em)] == before
+    assert sorted(os.listdir(tmp_path)) == ["t.doc", "t.em", "t.tbl"]
+    dio.write_tbl(pd.DataFrame(a + 1), str(tbl))
+    assert np.allclose(dio.read_tbl(str(tbl)).to_numpy()[:, :a.shape[1]], a + 1)
+
+
+def test_a_failed_write_leaves_no_temporary_file(tmp_path, monkeypatch):
+    """project._atomic (every whole-file write: the Warp / AreTomo / IMOD exports, the helical results): a writer that
+    fails half way leaves the earlier file and nothing under the temporary name (the writer ran before the cleanup
+    was armed); the helical search's candidates.json goes through it."""
+    from celeris import helsearch, project
+    p = tmp_path / "a" / "x.json"
+
+    def good(t):
+        with open(t, "w") as fh:
+            fh.write("old")
+
+    def bad(t):
+        with open(t, "w") as fh:
+            fh.write("half")
+            fh.flush()
+            raise OSError(28, "No space left on device")
+    project._atomic(str(p), good)
+    with pytest.raises(OSError):
+        project._atomic(str(p), bad)
+    assert p.read_text() == "old" and os.listdir(p.parent) == ["x.json"]
+    c = tmp_path / "a" / "candidates.json"
+    helsearch.write_candidates(str(c), dict(rows=[1, 2], best=dict(rise_a=float("nan"))))
+    first = c.read_text()
+    assert "NaN" not in first
+    with pytest.raises(TypeError):
+        helsearch.write_candidates(str(c), dict(rows=[1, object()]))
+    assert c.read_text() == first and sorted(os.listdir(p.parent)) == ["candidates.json", "x.json"]
+    em = tmp_path / "v.em"                           # a volume whose write fails: the earlier file, no part file
+    from celeris import dynamo_io as dio
+    dio.write_em(str(em), np.ones((2, 3, 4), np.float32))
+    was = em.read_bytes()
+
+    class Half(np.ndarray):                          # the header is written, the data fails
+        def tobytes(self, *a, **k):
+            raise OSError(28, "No space left on device")
+    real = np.ascontiguousarray
+    monkeypatch.setattr(dio.np, "ascontiguousarray", lambda *a, **k: real(*a, **k).view(Half))
+    with pytest.raises(OSError):
+        dio.write_em(str(em), np.zeros((2, 3, 4), np.float32))
+    assert em.read_bytes() == was and [x for x in os.listdir(tmp_path) if x.startswith("v.em")] == ["v.em"]

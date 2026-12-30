@@ -119,20 +119,20 @@ def test_peer_uid_reads_the_client_socket_owner(tmp_path):
 def test_another_account_is_refused_without_a_password(tmp_path, monkeypatch):
     app, _ = _app(tmp_path, monkeypatch)
     c = TestClient(app, client=("127.0.0.1", 50123))
-    monkeypatch.setattr(webapp, "peer_uid", lambda *a, **k: os.getuid() + 1)
+    monkeypatch.setattr("celeris.webapp_security.peer_uid", lambda *a, **k: os.getuid() + 1)
     assert c.get("/api/projects").status_code == 403
     assert c.post("/api/project/lanes/test", json={"name": "x"}).status_code == 403
     monkeypatch.setenv("CELERIS_LOCAL_USERS", "any")
     assert c.get("/api/projects").status_code == 200
     monkeypatch.delenv("CELERIS_LOCAL_USERS")
     for uid in (os.getuid(), 0, None):                  # own account, root, not found (another namespace, no /proc)
-        monkeypatch.setattr(webapp, "peer_uid", lambda *a, _u=uid, **k: _u)
+        monkeypatch.setattr("celeris.webapp_security.peer_uid", lambda *a, _u=uid, **k: _u)
         assert c.get("/api/projects").status_code == 200, uid
 
 
 def test_a_password_dashboard_leaves_it_to_the_password(tmp_path, monkeypatch):
     app, _ = _app(tmp_path, monkeypatch, password="pw2")
-    monkeypatch.setattr(webapp, "peer_uid", lambda *a, **k: os.getuid() + 1)
+    monkeypatch.setattr("celeris.webapp_security.peer_uid", lambda *a, **k: os.getuid() + 1)
     c = TestClient(app, client=("127.0.0.1", 50124))
     assert c.get("/api/projects", headers={"X-Celeris-Password": "pw2"}).status_code == 200
 
@@ -455,6 +455,20 @@ def test_a_login_link_works_once(tmp_path, monkeypatch):
         c3 = TestClient(app)
         r = c3.get("/login", params=dict(token=bad), follow_redirects=False)
         assert r.status_code == 200 and not c3.cookies.get("celeris_session")
+
+
+def test_a_login_link_is_not_signed_with_the_password_itself():
+    """A login link travels in an address. Signed with HMAC(password), one link seen allowed guessing a short password
+    at the speed of a hash; its key is now derived from the password by a memory-hard function (once per process)."""
+    import hashlib
+    import hmac
+    from celeris import webauth
+    tok = webauth.make_link("short-pw", 60)
+    exp, nonce, mac = tok.split(".")
+    fast = hmac.new(b"short-pw", b"celeris-login-link:" + f"{exp}.{nonce}".encode(), hashlib.sha256).hexdigest()[:40]
+    assert mac != fast and webauth.link_parts("short-pw", tok) is not None
+    assert webauth.link_parts("short-pw", f"{exp}.{nonce}.{fast}") is None      # (a link of before: not taken)
+    assert webauth._LINK_KDF["n"] >= 1 << 15 and webauth._link_key("short-pw") is webauth._link_key("short-pw")
 
 
 def test_a_cookie_of_before_is_exchanged_once(tmp_path, monkeypatch):

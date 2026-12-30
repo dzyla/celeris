@@ -43,10 +43,26 @@ def _jobs(p):
     out["tp"] = p.job(tp.id)
     other = p.new_job("Select", dict(source=r3.id), [r3], "sel2")      # (a newer Select: not the form's default)
     p.set_status(other, "finished", {})
+    # a Select of 2D classes of tilt-stack particles: what a TomoExtract takes as its picks (jobinputs: a Select of a
+    # refinement's particles is refused there, and the form's candidates leave it out)
+    x0 = p.new_job("TomoExtract", dict(picks=tp.id, tilts=None), [tp], "tx0")
+    p.set_status(x0, "finished", {})
+    c2t = p.new_job("Class2D", dict(particles=x0.id), [x0], "c2t")
+    p.set_status(c2t, "finished", {})
+    selt = p.new_job("Select", dict(source=c2t.id), [c2t], "selt")
+    p.set_status(selt, "finished", {})
+    out["selt"] = p.job(selt.id)
+    seltf = p.new_job("Select", dict(source=c2t.id), [c2t], "seltf")    # (ended without a result: not in the form's lists)
+    p.set_status(seltf, "failed", {})
+    out["seltf"] = p.job(seltf.id)
     for t, lab, params, ins in (("CtfRefine", "ctf", dict(refine=r3.id, particles=sel.id, input_job=sel.id), [sel]),
                                 ("CtfRefine", "ctfcls", dict(refine=r3.id, particles=sel.id, input_job=sel.id, cls=1),
                                  [sel]),
-                                ("TomoExtract", "tx", dict(picks=tp.id, select=sel.id, tilts=None), [sel])):
+                                ("TomoExtract", "tx", dict(picks=tp.id, select=selt.id, tilts=None), [selt]),
+                                # (made from a Select TomoExtract refuses: a Select of a refinement's particles)
+                                ("TomoExtract", "txbad", dict(picks=tp.id, select=sel.id, tilts=None), [sel]),
+                                # (made from a Select that has failed since)
+                                ("TomoExtract", "txgone", dict(picks=tp.id, select=seltf.id, tilts=None), [seltf])):
         j = p.new_job(t, params, ins, lab)
         p.set_status(j, "finished", {})
         out[lab] = p.job(j.id)
@@ -95,6 +111,34 @@ def _open(dash):
     pg.wait_for_function("Object.keys(types).length > 0 && jobs.length > 0 && PROJECT", timeout=30000)
     pg.evaluate("clearTimeout(pollTimer)")              # (no list poll redrawing the page under a test)
     return pg
+
+
+def _copy_form(pg, name, deadline_ms=30000):
+    """Duplicate with changes of job `name` (the job page's form: /api/project/job, formParams), returned once the form
+    has settled: every request it makes after it is drawn (candidates, prefill, context, ...) answered and handled, the
+    requests those handlers make too, and nothing new asked for 300 ms (a debounced request: the particles note's 120 ms)
+    - its selects are pruned to the server's candidates and its inputs prefilled after it is drawn. Fails when that has
+    not happened within deadline_ms."""
+    settled = pg.evaluate("""async ([n, ms]) => {
+        const orig = window.api, pending = [], until = Date.now() + ms;
+        let answered = 0;
+        const left = () => new Promise(r => setTimeout(r, Math.max(0, until - Date.now())));
+        window.api = (...a) => { const r = orig(...a); pending.push(r); r.then(() => answered++, () => answered++); return r; };
+        try {
+          const d = await Promise.race([orig('/api/project/job?job=' + encodeURIComponent(n)), left()]);
+          if (!d) return false;
+          jobForm(d.type, formParams(d));
+          for (;;) {
+            if (Date.now() >= until) return false;
+            const seen = pending.length;
+            await Promise.race([Promise.allSettled(pending), left()]);
+            await new Promise(r => setTimeout(r, 300));
+            if (pending.length === seen && answered === seen) return true;   // (every request answered, none new)
+          }
+        } finally { window.api = orig; }
+    }""", [name, deadline_ms])
+    assert settled, f"the copy form of {name} did not settle within {deadline_ms} ms"
+    pg.wait_for_selector("#frun", timeout=15000)
 
 
 def _form(pg, type_, params):
@@ -159,19 +203,64 @@ def test_a_project_switch_takes_the_old_form_away(dash):
 
 
 
-@pytest.mark.parametrize("lab,inp", [("ctf", "refine"), ("tx", "picks")])
-def test_copy_with_changes_keeps_the_selection_as_its_input(dash, lab, inp):
+@pytest.mark.parametrize("lab,inp,sel", [("ctf", "refine", "sel"), ("tx", "picks", "selt")])
+def test_copy_with_changes_keeps_the_selection_as_its_input(dash, lab, inp, sel):
     """Duplicate with changes of a job made from a Select whose params keep the job behind it (CtfRefine: refine = the
     refinement, input_job = the Select; TomoExtract: picks = the picks, select = the Select): the form's input is the
-    Select (jobspec.input_refs, as a rerun) - it took the job behind, every particle of it."""
+    Select (jobspec.input_refs, as a rerun) - it took the job behind, every particle of it. Read once the form has
+    settled: its selects are pruned to the server's candidates and its inputs prefilled after it is drawn. (The
+    TomoExtract here was made from a Select of a refinement, which TomoExtract refuses: the prune put the TomoPick in its
+    place a moment later, and the test passed only when it read the value first - under load it did not.)"""
     pg = _open(dash)
     try:
         j = dash["made"][lab]
-        pg.evaluate("async n => { const d = await api('/api/project/job?job=' + encodeURIComponent(n));"
-                    " jobForm(d.type, formParams(d)); }", j.name)
+        _copy_form(pg, j.name)
         pg.wait_for_selector("#frun", timeout=15000)
         assert pg.evaluate("i => String(document.getElementById('in_' + i).value).split(':')[0]", inp) \
-            == str(dash["made"]["sel"].id)
+            == str(dash["made"][sel].id)
+    finally:
+        pg.close()
+
+
+@pytest.mark.parametrize("lab,sel", [("txbad", "sel"), ("txgone", "seltf")])
+def test_copy_whose_input_is_refused_now_chooses_nothing_in_its_place(dash, lab, sel):
+    """Duplicate with changes of a job whose input this job type does not take (txbad: a TomoExtract made from a Select
+    of a refinement's particles - the server's candidates prune it) or that the form's list does not hold (txgone: its
+    Select has failed since): the input the copy came with must not be swapped unseen for a job of the list - the
+    TomoPick behind the Select (every particle) or another Select. Nothing is chosen (Add is refused until a job is),
+    and the select names the job it cannot use."""
+    pg = _open(dash)
+    try:
+        _copy_form(pg, dash["made"][lab].name)
+        assert pg.evaluate("document.getElementById('in_picks').value") == ""
+        shown = pg.evaluate("(e => e.options[e.selectedIndex].textContent)(document.getElementById('in_picks'))")
+        assert shown.startswith(f"{dash['made'][sel].id:03d}") and "cannot be used here" in shown, shown
+        # a draft of the form keeps the job it came with (opened again, it refuses it again), not the empty choice
+        kept = pg.evaluate("String(CelerisDrafts.capture(types['TomoExtract'], 'TomoExtract').picks)")
+        assert kept.split(":")[0].lstrip("0") == str(dash["made"][sel].id), kept
+        posted = []
+        pg.route("**/api/project/new", lambda r: (posted.append(r.request.post_data),
+                                                 r.fulfill(status=400, content_type="application/json",
+                                                           body='{"detail": "test: not made"}')))
+        pg.click("#frun")
+        pg.wait_for_function("document.getElementById('ferr').textContent.trim() !== ''", timeout=10000)
+        assert posted == [] and "picks" in pg.inner_text("#ferr").lower(), (posted, pg.inner_text("#ferr"))
+    finally:
+        pg.close()
+
+
+def test_a_draft_opened_from_a_running_live_streams_form_is_a_new_job(dash):
+    """A draft opened (rail's Queue: Open) while a running Live stream's form was shown kept that form's liveStream:
+    Add of the draft changed the stream's settings instead of queueing a new job, and its inputs were not checked."""
+    pg = _open(dash)
+    try:
+        left = pg.evaluate("""() => {
+            localStorage.setItem('celeris-drafts|' + PROJECT,
+                                 JSON.stringify({d1: {id: 'd1', type: 'Class2D', params: {}, label: '', t: Date.now()}}));
+            liveStream = 'pick';
+            CelerisDrafts.open('d1');
+            return liveStream; }""")
+        assert left is None, left
     finally:
         pg.close()
 
@@ -315,5 +404,51 @@ def test_copy_of_a_ctfrefine_of_one_class_keeps_the_class_input(dash):
         pg.wait_for_selector("#frun", timeout=15000)
         v = pg.evaluate("String(document.getElementById('in_refine').value)")
         assert v.split(":")[0] != str(dash["made"]["sel"].id), v
+    finally:
+        pg.close()
+
+
+def test_a_copy_finds_upstream_poses_again_and_never_names_them(dash):
+    """Copy of a refinement whose poses were found upstream of its particles (a Select of 2D classes of a
+    refinement): the copy form does not send them as the poses input - sent, they would be taken as named by the
+    user and no longer checked against the start map at the run (jobinputs_apply.POSES_NAMED) - and the copy finds
+    them again for its own inputs."""
+    import numpy as np
+    from celeris import jobs
+    from celeris.jobinputs_apply import POSES_NAMED
+    from celeris.project import Project
+    from test_poses_lineage import _extract, _refinement, _sel_2d_of
+    prj = Project(dash["root"])
+    uid = np.arange(50)
+    r = _refinement(prj, _extract(prj, uid, "copy_ex"), uid, "copy_r")
+    s = _sel_2d_of(prj, r)
+    old = jobs.new_job(prj, "Refine3D", {"particles": s.id}, {}, "found")
+    assert old.params["poses"] == r.id and not old.params.get(POSES_NAMED)
+    prj.set_status(old, "finished", dict(particles=25))
+    pg = _open(dash)
+    try:
+        sent = []
+        pg.route("**/api/project/new", lambda rq: (sent.append(json.loads(rq.request.post_data or "{}")),
+                                                  rq.fulfill(status=400, content_type="application/json",
+                                                             body='{"detail": "test: not made"}')))
+        pg.evaluate("load()")
+        pg.wait_for_function("n => jobs.some(j => j.name === n)", arg=prj.job(old.id).name, timeout=15000)
+        pg.evaluate("n => showJob(n)", prj.job(old.id).name)
+        pg.wait_for_selector("#edit", timeout=15000)
+        pg.click("#edit")
+        pg.wait_for_selector("#frun", timeout=15000)
+        pg.wait_for_timeout(1500)                       # (the form's defaults filled in)
+        pg.click("#frun")
+        pg.wait_for_function("() => true", timeout=1000)
+        for _ in range(50):
+            if sent:
+                break
+            pg.wait_for_timeout(100)
+        assert sent, "the copy form sent nothing"
+        ins = sent[0].get("inputs") or {}
+        assert str(ins.get("poses") or "") in ("", "0", "none"), ins
+        made = jobs.new_job(prj, sent[0]["type"], ins, sent[0].get("settings") or {}, "copy")
+        # found again: the refinement upstream of the Select, or the finished copied job on the same particles
+        assert made.params.get("poses") in (r.id, old.id) and not made.params.get(POSES_NAMED), made.params
     finally:
         pg.close()

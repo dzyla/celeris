@@ -182,6 +182,19 @@ def _particle_calls(clf, idx, good_cls, p_move):
     return in_good, confident
 
 
+def class_numbers_mask(numbers, K: int, what: str = "the classification") -> np.ndarray:
+    """bool (K,) of the given 1-based class numbers; a number outside 1..K is refused (numpy would take 0 as class K
+    and -1 as class K - 1, the wrong classes)."""
+    ks = [int(k) for k in numbers]
+    bad = [k for k in ks if not 1 <= k <= K]
+    if bad:
+        raise ValueError(f"{what} has classes 1 to {K}: no class {', '.join(str(k) for k in bad)} "
+                         "(class numbers start at 1)")
+    m = np.zeros(K, bool)
+    m[[k - 1 for k in ks]] = True
+    return m
+
+
 # ----------------------------------------------------------------------------- driver
 @keeps_auto_modes
 def run_deep2d(clf, K, outdir, max_rounds=6, tol=0.02, seed=0, diameter_a=200.0, sel_kw=None, good_classes=None,
@@ -199,8 +212,7 @@ def run_deep2d(clf, K, outdir, max_rounds=6, tol=0.02, seed=0, diameter_a=200.0,
     log(f"[deep2D] mode: {'hard' if clf.p.hard_pose else 'soft'} pose, "
         f"{'class' if clf.p.class_prior else 'uniform'} prior (fixed for all rounds)")
     if good_classes:
-        good_c = np.zeros(len(t), bool)
-        good_c[[g - 1 for g in good_classes]] = True
+        good_c = class_numbers_mask(good_classes, len(t), "round 0")
         log(f"[deep2D] round 0: using hand-picked good classes {sorted(good_classes)}")
     else:
         good_c = split_two_clusters(t, sel_kw.get("dot_peak", 6.5))

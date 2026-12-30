@@ -2,10 +2,11 @@
 
 Post-fix rerun (2026-11-27): the Celeris chain's quality was measured again at bf535b1b, after the 2026-11-25 refinement
 mask fix (1767a42a), on another card; the tables below are the 2026-11-17..23 runs as recorded, the current values are
-in "Post-fix rerun (bf535b1b, 2026-11-27)" at the end (postfix-rerun.md). The Celeris times were not re-measured on current code.
+in "Post-fix rerun (bf535b1b, 2026-11-27)" at the end (postfix-rerun-2026-11-27.md). The Celeris times are being
+re-measured on current code.
 
 Why: docs/benchmark-bgal-movies.md compares Celeris on one RTX 5080 with the RELION 5 tutorial's own job times
-(4 GPUs of another machine, other selections and masks). A controlled version is recorded here: same machine,
+(4 GPUs of another machine, other selections and masks). A reviewer asked for a controlled version: same machine,
 same GPU(s), same inputs, both programs timed by us.
 
 ## Protocol (written before running)
@@ -79,7 +80,7 @@ the same start map; time and resolution by both programs' tools and by the commo
 ## Results
 
 Arm 1 only (W2, one RTX 5090). Arm 2 (W1, two RTX PRO 4000) was not run: the two cards were never free together with
-a low load average. Record: records/data/speed-controlled.json (every step of every run, with its load
+a low load average. Record: records/data/speed-controlled-2026-11-17.json (every step of every run, with its load
 average, own / other CPU cores, peak GPU memory and number of other compute processes on the card; scoring outputs).
 
 Conditions. "Clean" below = no other project's or user's compute process on the GPU (desktop, remote-desktop and
@@ -202,8 +203,8 @@ hand check on RELION's map CC 0.93 vs 0.38 mirrored, on Celeris's 0.91 vs 0.35 a
 | | RELION (moved) | 2.92 (2.92) | 3.43 | 0.483 | 3.01 | 0.700 |
 
 Same resolution by both tools and both frames; the map-model means differ by 0.001-0.033 depending on which map was
-interpolated, so no difference in map quality is established. Refined-model scores (CC_mask 0.873-0.889, Q 0.59-0.60,
-Ramachandran favoured 99.1-99.2 %) are in the record.
+interpolated, so no difference in map quality is established. Refined-model scores (CC_mask 0.868-0.889, Q 0.59-0.60,
+Ramachandran favoured 99.0-99.2 %; both frames, both maps and both sharpenings) are in the record.
 
 Matched-particle refinement (R2's 4,501 polished particles, start map = R2's Refine3D 2 half-1 map, D2): RELION
 Refine3D 3 (solvent mask, the tutorial's command) 667.5 s (re-timed, conditions above), PostProcess 2.92 A. Celeris
@@ -266,7 +267,7 @@ quality only, no time from it. RELION's side is R2's maps as recorded (R2's fina
 and Polish output copied to the rerun workstation). Scored with the same configs by `csbench_score.py --no-refine
 --dock-once` (the record without `--no-refine`: the per-map map-model values do not depend on it; the refined-model
 scores CC_mask / Q / Ramachandran were not redone). The tables above stay as the historical run; the values here are
-the current ones. Details: postfix-rerun.md (section D).
+the current ones. Details: postfix-rerun-2026-11-27.md (section D).
 
 Celeris chain, recorded -> post-fix: Select 4,916 -> 5,199; Extract re-centred 4,398 -> 4,647; Refine3D 1 / 2 / 3 own
 3.03 / 2.95 / 2.87 -> 3.03 / 2.98 / 2.92 A; CtfRefine median abs defocus change 25 -> 22 A; Polish 4,385 -> 4,638;

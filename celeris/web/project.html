@@ -10,11 +10,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+// The job list is asked for before the page's scripts are loaded (dash.js api() takes this answer for its first
+// /api/project call): a first visit, and every visit after an update, loaded 120 scripts before the question was
+// sent. The same request as api() sends, for the project this tab keeps. Not when the address names a project (the
+// page decides first whether this tab may show it), and not for a tab that keeps none: the dashboard would answer
+// for the project opened last, which another tab can change before the page reads the answer.
+(function () {
+  try {
+    if (/[?&]project=/.test(location.search)) return;
+    var p = sessionStorage.getItem('celeris-project'), h = {'X-Celeris-Tasks': '1'};
+    if (!p) return;
+    h['X-Celeris-Project'] = encodeURIComponent(p);
+    if (document.hidden) h['X-Celeris-Hidden'] = '1';
+    window.celerisFirst = {project: p, at: Date.now(), promise: fetch('/api/project', {headers: h})};
+    window.celerisFirst.promise.catch(function () {});
+  } catch (e) { /* dash.js asks */ }
+})();
+</script>
 <title>Celeris project</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- the font's stylesheet does not hold the page back: drawn at once in the fallback font, the font swapped in when it
+     comes (a link without internet - a VPN, a cluster node - waited for the request to fail before the first paint) -->
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
 <style>
   /* the plots' own dark theme (plotstyle.py), so a page and its figures are one surface */
   :root {
@@ -222,7 +243,8 @@
   .outs .ocol { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .outs .jcard { max-width: none; }
   .outs .used { font-size: 12.5px; color: var(--ink2); display: flex; flex-wrap: wrap; gap: 4px 10px; } .outs .used a { color: var(--ink); display: inline-flex; align-items: center; min-height: 24px; }   /* targets of 24 px (WCAG 2.5.8) */
   .nexts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
-  .nexts .jt { padding: 10px 12px; } .nexts .jt .jtb { font-size: 12px; }
+  .nexts .jt { padding: 10px 12px; align-items: center; } .nexts .jt .ico { grid-row: auto; } .nexts .jt .jtb { font-size: 12px; }
+  .nexts .jt.jtother .jtn { font-weight: 500; color: var(--ink2); }
   /* the hero: the job's main result, as large as the viewport allows; a side panel of controls and numbers beside
      it on wide screens, below it on narrow ones */
   .hero { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); align-items: start; }
@@ -374,6 +396,70 @@
   .numcard { margin: 0 0 12px; }
   .lv-go { background: var(--data); border-color: var(--data); color: #062227; font-weight: 700; }   /* the page's primary action: the accent, as button.go (green is a status colour) */
   .lv-stop { color: #F08A8D; border-color: #5A2A2C; }
+  .lg-wrap { margin: 0 28px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }   /* (not clipped: a node's panel may reach below it) */
+  .lg-toolbar { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .lg-svg { display: block; cursor: grab; touch-action: none; user-select: none; }
+  .lg-box { fill: var(--surface); stroke-width: 2; } .lg-node { cursor: pointer; } .lg-node:hover .lg-box { fill: var(--well); }
+  .lg-title { font-size: 13px; font-weight: 600; fill: var(--ink); } .lg-num { font-size: 15px; font-weight: 600; fill: var(--ink); }
+  .lg-sub, .lg-dim { font-size: 11.5px; fill: var(--ink3); font-weight: 400; }
+  .lg-btn { font-size: 12px; fill: var(--ink3); cursor: pointer; } .lg-btn.on { fill: var(--data); } .lg-btn:hover { fill: var(--ink); }
+  .lg-bad .lg-box { stroke: var(--bad) !important; } .lg-stall .lg-box { stroke: var(--you) !important; }
+  :root { --sk-movies: #2a9d8f; --sk-micrographs: #3ccfe0; --sk-locations: #e07a5f; --sk-particles: #a2c548; --sk-classes: #4d8ff0;
+    --sk-poses: #ffd166; --sk-maps: #de6fb6; --sk-masks: #9aa3b2; --sk-models: #b388ff; --sk-other: #8a8f9c; }
+  .jg-box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; } .jg-head { fill: var(--well); }
+  .jg-node { cursor: pointer; } .jg-node:hover .jg-box { stroke: var(--ink3); } .jg-node.session .jg-box { stroke: var(--data); stroke-width: 2.5; }
+  .jg-title { font-size: 12.5px; font-weight: 600; fill: var(--ink); } .jg-live { fill: var(--data); font-weight: 600; }
+  .jg-port { font-size: 11px; fill: var(--ink2, var(--ink)); } .jg-set { font-size: 10.5px; fill: var(--ink3); }
+  .jg-sock { stroke: var(--surface); stroke-width: 1.5; } .jg-sock.many { stroke: var(--ink3); stroke-dasharray: 2 1.5; }
+  .jg-wire { fill: none; stroke-width: 2.2; opacity: 0.85; } .jg-wire.plan { stroke-dasharray: 6 4; opacity: 0.6; }
+  .jg-wire.stale { stroke-width: 3; opacity: 1; } .jg-stale { font-size: 10.5px; fill: var(--serious); } .jg-stale-why { color: var(--serious); }
+  .jg-dot { fill: var(--line); } .st-running .jg-dot { fill: var(--data); } .st-finished .jg-dot { fill: var(--good, var(--data)); }
+  .st-failed .jg-dot { fill: var(--bad); } .st-queued .jg-dot, .st-waiting .jg-dot { fill: var(--you); }
+  .lg-host { position: relative; } .jg-draft { fill: var(--you); font-weight: 600; }
+  .jg-node.draft .jg-box { stroke: var(--ink3); stroke-dasharray: 6 4; } .jg-node.draft .jg-head { fill: var(--surface); }
+  .jg-sock.hollow { fill: var(--surface); stroke-width: 2; } .jg-out:not(.hollow) { cursor: crosshair; }
+  .jg-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
+  .jg-w.sel .jg-wire { stroke-width: 4.5; opacity: 1; } .jg-temp { fill: none; stroke-width: 2.5; stroke-dasharray: 5 3; pointer-events: none; }
+  .wiring .jg-in.ok { r: 8px; stroke: var(--ink); stroke-width: 2; } .wiring .jg-in.no { stroke: var(--bad); stroke-width: 2; }
+  .wiring .jg-in.off { opacity: 0.2; } .wiring, .wiring .jg-node { cursor: crosshair; }
+  .jg-act { font-size: 11.5px; font-weight: 600; fill: var(--data); cursor: pointer; } .jg-act:hover { fill: var(--ink); }
+  .jg-tip { position: absolute; z-index: 5; pointer-events: none; max-width: 360px; padding: 4px 8px; font-size: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  .jg-tip.bad { border-color: var(--bad); color: var(--bad); }
+  .jg-menu { position: absolute; z-index: 6; width: 270px; display: flex; flex-direction: column; gap: 4px; padding: 6px; font-size: 12.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px var(--shadow, rgba(0, 0, 0, .18)); }
+  .jg-menu button { text-align: left; } .jg-menu .why { display: block; font-size: 11px; color: var(--ink3); } .jg-mh { font-weight: 600; padding: 2px 4px; }
+  .jg-trig { font-size: 11px; font-weight: 600; fill: var(--data); cursor: pointer; } .jg-trig:hover { fill: var(--ink); }
+  .jg-why { font-size: 10.5px; fill: var(--ink3); } .jg-why.stall { fill: var(--bad); }
+  .jg-node.branch .jg-box { stroke: var(--data); stroke-width: 2.5; stroke-dasharray: 10 3; }
+  .jg-node.branch.st-paused .jg-box, .jg-node.branch.st-stopped .jg-box { stroke: var(--ink3); }
+  .st-paused .jg-dot { fill: var(--you); } .st-stopped .jg-dot { fill: var(--line); }
+  .jg-panel { width: 320px; max-height: 70vh; overflow: auto; } .jg-panel label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; } .jg-panel label[hidden] { display: none; }
+  .jg-panel input[type=number], .jg-panel input[type=text] { width: 110px; } .jg-panel .jg-ps { font-size: 11px; font-weight: 600; color: var(--ink3); margin-top: 4px; text-transform: uppercase; letter-spacing: .04em; }
+  .jg-panel .jg-row { display: flex; gap: 4px; flex-wrap: wrap; } .jg-panel .jg-row button { text-align: center; }
+  .jg-panel .jg-rounds a { cursor: pointer; margin-right: 6px; }
+  .jg-legend { display: inline-flex; gap: 10px; flex-wrap: wrap; } .jg-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+  .lg-switch { display: inline-flex; gap: 2px; margin-right: 8px; } .lg-switch .on { background: var(--data); color: #fff; }
+  .lv-grid[hidden], .lg-wrap[hidden] { display: none; }
+  /* the nodes (jobgraph.js): the bar under the graph drags its height; ⚙ in a node's head opens its panel */
+  .jg-grip { height: 12px; cursor: ns-resize; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: center; touch-action: none; }
+  .jg-grip i { width: 44px; height: 4px; border-radius: 2px; background: var(--line); } .jg-grip:hover i { background: var(--ink3); }
+  .jg-gear circle { fill: transparent; } .jg-gear text { font-size: 15px; fill: var(--ink3); } .jg-gear:hover circle { fill: var(--surface); } .jg-gear:hover text { fill: var(--data); }
+  .jg-badge { font-size: 10.5px; font-weight: 600; } .jg-badge.live { fill: var(--data); } .jg-badge.draft { fill: var(--you); }
+  .jg-num { fill: var(--ink3); font-weight: 500; } .jg-info { font-size: 11px; fill: var(--ink2, var(--ink)); } .jg-info.bad { fill: var(--bad); }
+  .jg-node.on .jg-box { stroke: var(--ink); stroke-width: 2.5; }
+  .jg-node, .jg-w { transition: opacity .15s; } .jg-node.dim { opacity: .2; } .jg-w.dim { opacity: .07; } .focusing .jg-w:not(.dim) .jg-wire { stroke-width: 2.8; opacity: 1; }
+  .jg-fam { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; } .jg-fam[hidden] { display: none; } .jg-fam .seg { display: inline-flex; gap: 2px; } .jg-fam .on { border-color: var(--data); color: var(--data); }
+  @media (prefers-reduced-motion: reduce) { .jg-node, .jg-w { transition: none; } }
+  .jg-deck { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; } .jg-sock.dot { stroke-width: 1; }
+  .jg-stack rect { fill: var(--well); stroke: var(--line); } .jg-stack text { font-size: 10.5px; font-weight: 600; fill: var(--ink2, var(--ink)); }
+  .jg-stack:hover rect { stroke: var(--data); } .jg-stack:hover text { fill: var(--data); }
+  #jg-lay, #jg-result { white-space: nowrap; }
+  .jg-more text { font-size: 10.5px; fill: var(--ink3); cursor: pointer; } .jg-more:hover text { fill: var(--data); text-decoration: underline; }
+  .jg-dot.jg-pulse { animation: blink 1.6s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .jg-dot.jg-pulse { animation: none; } }
+  .jg-panel .jg-mh { display: flex; align-items: center; gap: 6px; } .jg-panel .jg-mh > span:first-child { flex: 1; }
+  .jg-panel .jg-close { border: none; background: none; padding: 0 4px; color: var(--ink3); } .jg-panel .jg-close:hover { color: var(--ink); }
+  .jg-panel .jg-kv { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; } .jg-panel .jg-kv b { font-weight: 500; }
+  .jg-panel .jg-row button.on { background: var(--well); border-color: var(--data); }
+  .jg-panel input[type=number], .jg-panel input[type=text], .jg-panel select { padding: 2px 6px; min-height: 0; height: 24px; font-size: 12px; }
   .lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; padding: 0 28px 16px; }
   .lv-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; display: flex; flex-direction: column; gap: 7px; cursor: pointer; min-width: 0; }
   .lv-card.on { border-color: var(--data); }
@@ -410,11 +496,17 @@
   .lv-low { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; padding: 0 28px 40px; align-items: start; }
   @media (max-width: 1200px) { .lv-low { grid-template-columns: 1fr; } }
   .lv-fhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; } .lv-fhead h3 { margin: 0; font-size: 15px; }
+  .lv-now { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0 28px 10px; font-size: 12.5px; color: var(--ink2); }
+  .lv-now:empty { display: none; } .lv-now b { color: var(--ink); font-weight: 600; margin-right: 2px; }
+  .lv-now a { color: var(--ink2); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .lv-now a:hover { color: var(--ink); } .lv-now .lv-you b { color: var(--you, #F2B33D); }
   .lv-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 28px 10px; font-size: 12.5px; color: var(--ink2); }
   .lv-stats b { color: var(--ink); font-weight: 600; } .lv-stats .lv-sw { color: var(--serious); } .lv-stats .lv-sb { color: var(--bad); }
   .lv-why { font-size: 11.5px; color: var(--ink2); line-height: 1.35; }
   .lv-pend { font-size: 11.5px; color: var(--you); display: flex; gap: 6px; align-items: center; justify-content: space-between; }
   .lv-stall { font-size: 11.5px; color: var(--serious); line-height: 1.35; }
+  .lv-ask { font-size: 11.5px; line-height: 1.4; margin-top: 6px; padding: 6px 8px; border-left: 2px solid var(--you); background: var(--well); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .lv-ask > div { flex-basis: 100%; } .lv-ask input { width: 6em; } .lv-node { cursor: pointer; }
   .lv-beside { font-size: 11.5px; color: var(--data); line-height: 1.35; }
   .fwch > label { display: flex; gap: 8px; align-items: baseline; margin: 0 0 4px; padding-top: 6px; font-weight: 400; color: var(--ink2); }
   .fr .fwch input[type=radio] { width: auto; flex: none; margin: 0; }
@@ -671,6 +763,10 @@
               background: linear-gradient(transparent, rgba(0,0,0,.85)); display: flex; justify-content: space-between; }
   .cls .qchip { position: absolute; top: 5px; left: 6px; padding: 1px 6px; border-radius: 8px; font-size: 11px; color: #fff;
                 background: rgba(0,0,0,.6); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .cls .cfacts { position: absolute; top: 5px; left: 6px; display: flex; flex-direction: column; gap: 2px; font-size: 10.5px; color: #fff; pointer-events: none; }
+  .cls .cfacts span { padding: 0 5px; border-radius: 6px; background: rgba(0,0,0,.6); font-variant-numeric: tabular-nums; width: fit-content; }
+  .cls .cfacts.belowq { top: 26px; }
+  .factsw { display: inline-flex; gap: 4px; align-items: center; font-size: 12.5px; margin-left: 6px; }
   .cls.on { border-color: var(--data); }
   .cls.on::after { content: "✓"; position: absolute; top: 5px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: var(--data);
                    color: #fff; font-size: 13px; text-align: center; line-height: 20px; font-weight: 700; }
@@ -853,6 +949,7 @@
   .mbar > span { display: block; height: 100%; background: var(--ink2); border-radius: 4px; }
   .mbar.warm > span, .mbar.hot > span { background: var(--data); }
   .mv { font-variant-numeric: tabular-nums; }
+  .mvend { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 10.5px; line-height: 16px; background: var(--well); color: var(--ink2); }   /* the vendor of a GPU row (NVIDIA / Intel / AMD / Apple) */
   .csres { margin-bottom: 0; }
   table.mtab { width: 100%; border-collapse: collapse; font-size: 13px; }
   .mtab td { vertical-align: middle; white-space: nowrap; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); }
@@ -1198,6 +1295,11 @@
   .nextslot { display: inline-flex; gap: 6px; align-items: center; position: relative; } .nextmenu summary { padding: 6px 10px; }
   button.go.warnb { background: var(--serious); border-color: var(--serious); } .jt.warnj { border-color: #6B3A28; } .jt.warnj .jtb { color: var(--serious); }
   .menu-list button .why { display: block; color: var(--ink3); font-size: 11.5px; font-weight: 400; }
+  /* the Next button's short menu: names only (reasons are on the New job page), Other job types... last */
+  .nextmenu .menu-list { min-width: 190px; } .nextmenu .menu-list button { white-space: nowrap; }
+  .nextmenu .menu-list button.warnj, .nexts .jt.warnj .jtn { color: var(--serious); }
+  .nextmenu .menu-list hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+  .nextmenu .menu-list .dot, .nexts .jt .jtn .dot { margin-left: 6px; vertical-align: middle; }
   /* project browser */
   dialog.pdlg { width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
   dialog.pdlg::backdrop { background: rgba(0, 0, 0, .55); }
@@ -1224,6 +1326,7 @@
   .here { display: flex; gap: 10px; align-items: center; padding: 8px 10px; margin-bottom: 8px; border-radius: 8px; background: var(--data-dim); }
   .pnote { font-size: 12px; color: var(--serious); margin-bottom: 6px; }
   .catban { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; display: flex; gap: 10px; align-items: center; max-width: min(900px, calc(100vw - 32px)); padding: 10px 14px; background: var(--raise); border: 1px solid var(--serious); border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, .5); font-size: 13px; } .catban button { white-space: nowrap; }
+  .liveban { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); z-index: 49; display: flex; gap: 10px; align-items: center; max-width: min(900px, calc(100vw - 32px)); padding: 8px 12px; background: var(--raise); border: 1px solid var(--you); border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, .4); font-size: 13px; } .liveban[data-kind="failed"] { border-color: var(--serious); } .liveban button { white-space: nowrap; }
   .loginban { border-color: var(--you); bottom: 76px; width: min(700px, calc(100vw - 32px)); box-sizing: border-box; }
   .srvmenu summary { white-space: nowrap; }
   .srvmenu .menu-list { left: 0; right: auto; min-width: 300px; max-width: min(460px, calc(100vw - 32px)); }
@@ -1273,6 +1376,9 @@
   .gpcount input { width: 58px; }
   .gpnote { margin: 2px 6px; font-size: 12.5px; }
   .gpwarn { margin: 4px 6px 0; font-size: 12.5px; color: var(--you); }
+  .ackdlg { max-width: 34em; border-radius: 8px; padding: 14px 18px; }
+  .ackdlg h3 { margin: 0 0 8px; color: var(--you); }
+  .ackdlg p:last-child { margin: 12px 0 0; text-align: right; }
   /* Compute & storage (compute.js): Project > Compute & storage, a job form's Run on, the lane of a job */
   .cspage { padding: 4px 26px 60px; } .csh { font-size: 16px; font-weight: 700; margin: 4px 0 0; } .csh .muted { font-weight: 400; font-size: 13px; }
   /* the page's three parts (This machine, Project storage, Clusters) and their cards: placed by layout.css */
@@ -1434,6 +1540,16 @@
 <script src="/web/update.js" onerror="this.remove()"></script>
 <script src="/web/ask.js"></script>
 <script src="/web/plots.js"></script>
+<script src="/web/volsettings.js"></script>
+<script src="/web/volshaders.js"></script>
+<script src="/web/volpost.js"></script>
+<script src="/web/voltracelib.js"></script>
+<script src="/web/voltrace.js"></script>
+<script src="/web/volviewtrace.js"></script>
+<script src="/web/volviewocc.js"></script>
+<script src="/web/volviewmesh.js"></script>
+<script src="/web/volviewdraw.js"></script>
+<script src="/web/volviewapi.js"></script>
 <script src="/web/volume.js"></script>
 <script src="/web/colourscale.js"></script>
 <script src="/web/v3geom.js" onerror="this.remove()"></script>
@@ -1458,6 +1574,7 @@
 <script src="/web/fulcrum.js"></script>
 <script src="/web/tiltgeom.js" onerror="this.remove()"></script>
 <script src="/web/tiltlimit.js" onerror="this.remove()"></script>
+<script src="/web/angdist.js" onerror="this.remove()"></script>
 <script src="/web/subvectors.js"></script>
 <script src="/web/mapshift.js" onerror="this.remove()"></script>
 <script src="/web/inputs.js"></script>
@@ -1479,6 +1596,7 @@
 <script src="/web/pages.js"></script>
 <script src="/web/live.js"></script>
 <script src="/web/livedyn.js" onerror="this.remove()"></script>
+<script src="/web/jobgraph.js" onerror="this.remove()"></script>
 <script src="/web/nodepick.js" onerror="this.remove()"></script>
 <script src="/web/compute.js"></script>
 <script src="/web/storage.js" onerror="this.remove()"></script>
@@ -1524,6 +1642,12 @@
 <script src="/web/modelgeom.js" onerror="this.remove()"></script>
 <script src="/web/mapmesh.js" onerror="this.remove()"></script>
 <script src="/web/mappanel.js" onerror="this.remove()"></script>
+<script src="/web/mvshaders.js" onerror="this.remove()"></script>
+<script src="/web/mvtraceglsl.js" onerror="this.remove()"></script>
+<script src="/web/mvviewmap.js" onerror="this.remove()"></script>
+<script src="/web/mvviewframe.js" onerror="this.remove()"></script>
+<script src="/web/mvviewtrace.js" onerror="this.remove()"></script>
+<script src="/web/mvviewpick.js" onerror="this.remove()"></script>
 <script src="/web/modelview.js" onerror="this.remove()"></script>
 <script src="/web/modelmap.js" onerror="this.remove()"></script>
 <script src="/web/structpanel.js" onerror="this.remove()"></script>
@@ -1531,7 +1655,10 @@
 <script src="/web/modelreport.js" onerror="this.remove()"></script>
 <script src="/web/morphview.js" onerror="this.remove()"></script>
 <script src="/web/interfaces.js" onerror="this.remove()"></script>
+<script src="/web/structorview.js" onerror="this.remove()"></script>
 <script src="/web/ligands.js" onerror="this.remove()"></script>
+<script src="/web/ligview.js" onerror="this.remove()"></script>
+<script src="/web/ligrestr.js" onerror="this.remove()"></script>
 <script src="/web/placegeom.js" onerror="this.remove()"></script>
 <script src="/web/placescene.js" onerror="this.remove()"></script>
 <script src="/web/placemol.js" onerror="this.remove()"></script>

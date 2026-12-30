@@ -285,6 +285,13 @@ Per step (both replicates nearly identical; template picks have no random input)
   which 900-933 not confirmed by the half-set test. The large step is the second CtfRefine + Polish cycle (9.3 ->
   5.4 A); nothing in the chain reaches the 4.5-3.5 A band (model FSC 0.06-0.07 there).
 
+### Case B after the record (2026-12-22; outside the reading rule, not pre-registered)
+
+Replays of C-def s0's jobs with a later code (records/benchmarks/sta-tilt-fit-rounds.md), same scorer and frame: one
+round of the last block with that day's defaults 5.109 A, map-model 6-4.5 A 0.424; a second round of tilt fits against
+the first round's final map 4.354 A, 0.578 (EMD-11650 0.746). The workflows offer two to four rounds as an option
+(one round is the default).
+
 ### Noise control (C-def s0, phases past 8 A replaced in the motion-corrected tilts)
 
 Final extraction + refinement on the substituted images: 24,325 particles, job 7.96 A; scorer 7.92 A (shell 8.10),

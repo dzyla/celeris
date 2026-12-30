@@ -707,7 +707,7 @@ def test_serve_without_browser_does_not_open_an_editor(tmp_path, monkeypatch):
     started = []
     warmed = []
     monkeypatch.setattr(siteconfig, "allowed", lambda _: True)
-    monkeypatch.setattr(webapp, "free_port", lambda host, port: port)
+    monkeypatch.setattr("celeris.webapp_start.free_port", lambda host, port: port)
     monkeypatch.setattr(webapp, "create", lambda *a, **kw: object())
     monkeypatch.setattr(uvicorn, "run", lambda app, **kw: started.append(kw["port"]))
     monkeypatch.setattr(gpu, "started", lambda: True)

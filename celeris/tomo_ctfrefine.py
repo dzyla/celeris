@@ -55,7 +55,7 @@ from .clock import since
 from .engine import ctf_2d, freqs, release_cache
 from .jobspec import params_of, settings_of
 from .project import logged
-from .tomo_ctfrefine_core import (_base_tilts, _make, _noise, _save, _series_name, _setup, band_passes_zero,
+from .tomo_ctfrefine_core import (ctf_band, _base_tilts, _make, _noise, _save, _series_name, _setup, band_passes_zero,
     ENVELOPE_B, envelope_profile, first_zero_a, fit_limit, half_indicator, HALF_OFFSET_WARN_PX, HELD_OUT_Z,
     held_out_z, NO_SCRATCH, NUISANCE_Z, offset_check, offset_sums, parabola, per_tilt, polished_already,
     RECUT_CHUNK_BYTES, recut_references, reference_mask, REFERENCE_MASKS, reference_sphere, REFERENCES,
@@ -67,17 +67,28 @@ from .tomo_ctfrefine_polish import (_confirm_summary, _fit_halves, _frames, _ima
 
 
 # ------------------------------------------------------------------------------------------------ defocus, scale
+DOSE_BFACTOR_OFF = ("per-tilt dose B-factors would be fitted against the other half map, which keeps the half sets "
+                    "from staying independent")
+
+
 @dataclass
 class TomoCtfRefineSettings:
-    UNSUPPORTED: ClassVar[dict] = {"scratch": NO_SCRATCH}   # (it never took effect)
+    # dose_bfactor: refused: the per-tilt B and scale are fitted against the
+    # OTHER half map - a fitted weight of the data across the halves. The sound alternative, each half against its own
+    # half map, is biased by the image's own noise in that map (simulated B 0.61 of the truth vs 0.76 - 0.91 against
+    # the other half, see dose_bfactor below) and its B would have to be applied per half set in TomoExtract and every
+    # 3D job; neither is done. No workflow, preset or manuscript row turned it on (the HIV-1 CA map got worse with it).
+    UNSUPPORTED: ClassVar[dict] = {"scratch": NO_SCRATCH,     # (it never took effect)
+                                   **{k: DOSE_BFACTOR_OFF for k in ("dose_bfactor", "dose_bfactor_model",
+                                                                     "dose_groups")}}
     VERSION: ClassVar[int] = 6          # 2: dose_bfactor_model, defocus_envelope; dose_bfactor against the other half
                                         # map and for every tilt with particles (older jobs: as they ran); 3: the fits'
                                         # references (reference_mask, signal_power, `reference`; older jobs: as they
                                         # ran); 4: `reference` renamed fit_reference (a version-3 job's value kept)
                                         # 5: shift_range_a (older jobs: 0, as they ran); 6: the half-set check's z
                                         # with C's own noise variance (offset_check; older jobs: on P, as they ran)
-    scratch: str = "auto"               # copy the particle stacks to the scratch disk (scratch.py): auto (when on another
-                                        # filesystem), on, off; the directory: CELERIS_SCRATCH or the project setting
+    scratch: str = "auto"               # not used: the job reads the tilt-series images, not particle stacks, so
+                                        # nothing is copied to the scratch disk (values other than auto are refused)
     defocus_range_a: float = 2000.0     # offsets searched per tilt, +- this (Å) about its defocus
     defocus_step_a: float = 50.0        # grid step (Å); the best point refined by a parabola
     shift_range_a: float = 20.0         # each tilt's own image shift allowed for: found first within this range (Å;
@@ -185,6 +196,9 @@ SHIFT_WARN_PX = 0.5                 # median nuisance shift (fit pixels) above w
 
 
 def check_bfactor_model(s) -> None:
+    if getattr(s, "dose_bfactor", False):
+        raise ValueError("TomoCtfRefine does not fit dose B-factors: they would be fitted against the other half map, "
+                         "which keeps the half sets from staying independent; run it with dose_bfactor off.")
     m = getattr(s, "dose_bfactor_model", "tilt")
     if m not in BFACTOR_MODELS:
         raise ValueError(f"dose_bfactor_model must be one of {', '.join(BFACTOR_MODELS)}, not {m!r}")
@@ -595,7 +609,7 @@ def run_tomo_ctfrefine(project, job, log=print) -> dict:
                 def model(dlt):
                     q = p.clone()
                     q[:, :2] += dlt
-                    wm = ctf_2d(q, op, c["fy"], c["fx"], box_a, bfactor=None)[:, c["band"]] * dw * mc
+                    wm = ctf_band(q, op, c["fy"], c["fx"], box_a, c["band"]) * dw * mc
                     return wm * c["cw"] if c["cw"] is not None else wm
                 x, acc, plain, out["shift"], out["shift_z"] = scan_with_shift(
                     scan, x, model, isig, c["bix"], box, win, box_a / box, c["kxb"], c["kyb"], deltas)
@@ -787,7 +801,7 @@ def run_tomo_ctfrefine(project, job, log=print) -> dict:
             sel = ts == k
             newb[sel] -= newb[sel].min()
         base.set_column("ctf_bfactor", newb)
-    _save(project, job, base, log=log)
+    relion_warns = _save(project, job, base, log=log)
     per = []
     for k in np.unique(ts):
         sel = (ts == k) & fitted
@@ -851,9 +865,11 @@ def run_tomo_ctfrefine(project, job, log=print) -> dict:
                          "gauge): the B-factor fit registered them; refine further, or with fewer particles per half "
                          "check the poses per half set")
     if warns:
-        summ["warnings"] = warns
         for w_ in warns:
             log(f"[{job.name}] warning: {w_}")
+    warns += relion_warns                                        # (logged by _save)
+    if warns:
+        summ["warnings"] = warns
     if s.astigmatism:
         summ.update(astig_tilts=int(astig_kept.sum()),
                     astig_change_median_a=round(float(np.median(np.hypot(dq[astig_kept, 1], dq[astig_kept, 2]))), 1)

@@ -157,3 +157,18 @@ def test_use_half_job_panel_and_target(refined):
         mz._handle(p, j, eng, "set_map", dict(key=p.rel(hj.find("map.mrc")), b=0))
     assert len(eng.history) == 0
     assert mz._handle(p, j, eng, "set_map", dict(key="job", b=-40))["entry"]
+
+
+def test_a_deleted_job_keeps_no_panel(refined):
+    """A panel's save can arrive after its job was deleted (sent as the page closes): refused, and no data/NNN folder
+    is made again beside the job's folder in the Trash."""
+    p, j, rj, oj, v = refined
+    c = _client(p)
+    panel = dict(maps=[dict(id="m1", key="job", b=0, style="surface", colour="coot", sigma=1.2)], view="m1")
+    assert c.post("/api/project/modelzone/mapspanel", json=dict(job=j.name, panel=panel)).status_code == 200
+    f = modelmaps.panel_path(j)
+    assert os.path.isfile(f)
+    p.delete_job(j.name, force=True)
+    r = c.post("/api/project/modelzone/mapspanel", json=dict(job=j.name, panel=panel))
+    assert r.status_code == 400 and "deleted" in r.json()["detail"]
+    assert not os.path.exists(f) and not os.path.isdir(os.path.dirname(f))

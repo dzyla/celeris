@@ -65,6 +65,9 @@ class _Clf:
     pop_live = None
     bmax = 8
 
+    def __init__(self):
+        self.p = type("P", (), {"n_iter": 25})()        # a Live round sets its iterations (class2d_iterations)
+
     def class_images(self):
         return np.ones((2, 8, 8), np.float32)
 

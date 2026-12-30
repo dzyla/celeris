@@ -120,6 +120,64 @@ def _pdb_names(names, x) -> np.ndarray:
     return x
 
 
+# (centre, neighbour, first, second): (neighbour - centre) . (first - centre) x (second - centre) < 0 in the PDB's naming
+PAIR_NAMES = {"LEU": ("CG", "CB", "CD1", "CD2"), "VAL": ("CB", "CA", "CG1", "CG2")}
+
+
+def pdb_pair_names(model, skip=()):
+    """(model, [residues changed]): a model's Leu, Val, Arg and phosphates with their like atoms under the PDB's names
+    (_pdb_names), by exchanging the two atoms' positions, B and occupancy; the model itself when nothing is to be
+    changed. Only a clear case (a volume above 1 A^3 of ~2.6; NH2 0.4 A nearer to CD than NH1); residues with alternate
+    conformers, with a user's bond (model.links: it names the atom) and those in skip ((chain, number) pairs) are left
+    as they are."""
+    import copy
+    from . import restraints
+    nm, rn = (np.char.strip(np.asarray(a).astype(str)) for a in (model.name, model.resname))
+    ch, rs = np.asarray(model.chain).astype(str), np.asarray(model.resseq).astype(str)
+    alt = np.char.strip(np.asarray(model.altloc).astype(str))
+    # Match the restraint builder's spelling without changing the input labels.
+    for k in np.flatnonzero(np.isin(nm, ("O1P", "O2P", "O3P", "O5*"))):
+        nm[k] = restraints.atom_name(nm[k], restraints.monomer_of(rn[k]))
+    used = {a for q in (*PAIR_NAMES.values(), PHOSPHATE_NAMES) for a in q} | {"OP3", "CD", "NH1", "NH2"}
+    skip, res, dropped = {(str(a), str(b)) for a, b in skip}, {}, set()
+    skip |= {tuple(str(k).rsplit(":", 2)[:2]) for link in getattr(model, "links", None) or () for k in link[:2]}
+    skip.update((ch[k], rs[k]) for k in np.flatnonzero(alt != ""))
+    for k in np.flatnonzero(np.isin(nm, sorted(used))):
+        key = (ch[k], rs[k], rn[k])
+        if key[:2] in skip:
+            continue
+        at = res.setdefault(key, {})
+        if nm[k] in at:
+            dropped.add(key)
+        at[nm[k]] = k
+    x, swap, changed = np.asarray(model.xyz, np.float64), [], []
+    for key, at in res.items():
+        if key in dropped:
+            continue
+        n0 = len(swap)
+        for q in (PAIR_NAMES.get(key[2]), PHOSPHATE_NAMES):
+            if q and all(a in at for a in q):
+                c, n, a, b = (at[k] for k in q)
+                sign = -1.0 if q == PHOSPHATE_NAMES and "OP3" in at else 1.0
+                if sign * np.dot(x[n] - x[c], np.cross(x[a] - x[c], x[b] - x[c])) > 1.0:
+                    swap.append((a, b))
+        if key[2] == "ARG" and all(a in at for a in ("CD", "NH1", "NH2")):
+            d, a, b = (at[k] for k in ("CD", "NH1", "NH2"))
+            if np.linalg.norm(x[d] - x[a]) > np.linalg.norm(x[d] - x[b]) + 0.4:
+                swap.append((a, b))
+        if len(swap) > n0:
+            changed.append(f"{key[0]}:{key[1]} {key[2]}")
+    if not swap:
+        return model, []
+    a, b = np.array(swap).T
+    out = copy.copy(model)
+    for f in ("xyz", "b", "occ"):
+        v = np.array(getattr(model, f))
+        v[np.r_[a, b]] = v[np.r_[b, a]]
+        setattr(out, f, v)
+    return out, changed
+
+
 @lru_cache(maxsize=64)
 def _ideal(name: str, starts: int, seed: int, sigma_scale: float = 1.0):
     from . import modelrefine as mr
@@ -273,6 +331,9 @@ def _density(eng, P) -> np.ndarray:
     """The map (z-scored as the refinement sees it) at points (..., 3) A."""
     P = np.asarray(P, np.float64)
     sh = P.shape[:-1]
+    if hasattr(eng, "cover"):                    # (points past the map level's box: the level built again over them)
+        from .modelzone import LEVEL_POINT_A
+        eng.cover(P, LEVEL_POINT_A)
     with torch.no_grad():
         v = eng.level.rho(torch.as_tensor(P.reshape(-1, 3), dtype=torch.float32, device=eng.dev))
     return v.cpu().numpy().reshape(sh).astype(np.float64)

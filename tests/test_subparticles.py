@@ -234,6 +234,31 @@ def _truth_portal(sim, t, s_rows):
     return (zaxis * true).sum(1) > math.cos(math.radians(5))
 
 
+def test_windows_outside_the_parent_box_are_zero():
+    """subparticles._windows: a window that reaches past the parent image is zero there, also when it lies wholly
+    outside (offsets beyond the box read a neighbouring image's pixels, or raised past the last image); windows that
+    overlap the image are as before."""
+    from celeris.subparticles import _windows
+    b, nb, m = 32, 16, 3
+    X = torch.arange(1, m * b * b + 1, dtype=torch.float32).reshape(m, b, b)       # (no zero inside an image)
+    P = torch.zeros(m, 5 * b, 5 * b)
+    P[:, 2 * b:3 * b, 2 * b:3 * b] = X                                            # the oracle: far zero padding
+
+    def want(i, oy, ox):
+        y0, x0 = 2 * b + b // 2 + oy - nb // 2, 2 * b + b // 2 + ox - nb // 2
+        return P[i, y0:y0 + nb, x0:x0 + nb]
+
+    offs = [0, 8, -8, 16, 17, -17, 18, -18, 20, -20, 23, -23, 24, -24, 25, 30, -30, b, -b, 60, -60]
+    for i in range(m):
+        for oy in offs:
+            for ox in (0, 5, -19, 30, -30, 60):
+                got = _windows(X, torch.tensor([i]), np.array([oy]), np.array([ox]), nb)[0]
+                assert torch.equal(got, want(i, oy, ox)), (i, oy, ox)
+    src = torch.tensor([0, 1, 2, 1])
+    got = _windows(X, src, np.array([b, -30, 60, 3]), np.array([0, 30, -60, -4]), nb)
+    assert not got[:3].any() and torch.equal(got[3], want(1, 3, -4))
+
+
 def test_subparticles_from_micrographs_and_class3d(sim):
     import mrcfile
     from celeris import jobs

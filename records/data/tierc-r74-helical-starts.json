@@ -1,0 +1,706 @@
+{
+ "record": "tierc-r74-helical-starts",
+ "entry": "TMV (EMPIAR micrographs of the helical tutorial set; reference map EMD-55006)",
+ "commit": "44a067e5b",
+ "gpu": "NVIDIA GeForce RTX 2080 Ti",
+ "scripts": [
+  "<paper campaign>/tierc/r74.sh",
+  "<paper campaign>/tierc/r74_starts.py"
+ ],
+ "untimed": true,
+ "scoring": "EMD-55006 aligned to each map (align_maps, both hands, the better kept); soft cylinder radius 90 A over the central 60 % of the box; FSC at 4 / 6 A and the 0.5 / 0.143 crossings",
+ "steps": {
+  "import": {
+   "job": 1,
+   "name": "001_import_r74_import",
+   "particles": null,
+   "particles_used": null,
+   "resolution_a": null,
+   "resolution_interp_a": null,
+   "resolution_relion_a": null,
+   "apix": null,
+   "box": null
+  },
+  "motionctf": {
+   "job": 2,
+   "name": "002_motionctf_r74_motionctf",
+   "particles": null,
+   "particles_used": null,
+   "resolution_a": null,
+   "resolution_interp_a": null,
+   "resolution_relion_a": null,
+   "apix": 0.9136,
+   "box": null
+  },
+  "pick": {
+   "job": 3,
+   "name": "003_pick_r74_pick",
+   "particles": null,
+   "particles_used": null,
+   "resolution_a": null,
+   "resolution_interp_a": null,
+   "resolution_relion_a": null,
+   "apix": null,
+   "box": null
+  },
+  "extract": {
+   "job": 4,
+   "name": "004_extract_r74_extract",
+   "particles": 19105,
+   "particles_used": null,
+   "resolution_a": null,
+   "resolution_interp_a": null,
+   "resolution_relion_a": null,
+   "apix": 1.8272,
+   "box": 180
+  },
+  "class2d": {
+   "job": 5,
+   "name": "005_class2d_r74_class2d",
+   "particles": 19105,
+   "particles_used": null,
+   "resolution_a": null,
+   "resolution_interp_a": null,
+   "resolution_relion_a": null,
+   "apix": null,
+   "box": null
+  },
+  "initialmodel": {
+   "job": 6,
+   "name": "006_initialmodel_r74_initialmodel",
+   "particles": 19088,
+   "particles_used": 17179,
+   "resolution_a": 5.77,
+   "resolution_interp_a": null,
+   "resolution_relion_a": 5.77,
+   "apix": 2.885,
+   "box": 114
+  },
+  "refine3d_c1": {
+   "job": 7,
+   "name": "007_refine3d_r74_refine3d_c1",
+   "particles": 19084,
+   "particles_used": 19084,
+   "resolution_a": 4.01,
+   "resolution_interp_a": 3.999,
+   "resolution_relion_a": 4.011,
+   "apix": 1.8272,
+   "box": 180
+  }
+ },
+ "arms": {
+  "c1:1.399/22.01": {
+   "job": 8,
+   "name": "008_refine3d_r74_c1_1.399_22.01",
+   "preset": "Helical refinement from C1 poses",
+   "given": {
+    "helical_rise_a": 1.399,
+    "helical_twist_deg": 22.01,
+    "helical_sym": "C1"
+   },
+   "particles": 19058,
+   "resolution_a": 3.7,
+   "resolution_interp_a": 3.654,
+   "resolution_relion_a": 3.654,
+   "rise_a": 1.39949,
+   "twist_deg": 22.03626,
+   "halves": [
+    {
+     "rise_a": 1.39949,
+     "twist_deg": 22.03622
+    },
+    {
+     "rise_a": 1.3995,
+     "twist_deg": 22.03629
+    }
+   ],
+   "search_bounds": {
+    "rise_a": [
+     1.357,
+     1.441
+    ],
+    "twist_deg": [
+     19.01,
+     25.01
+    ]
+   },
+   "start": "map",
+   "seeds": null,
+   "settings_nondefault": {
+    "helical_lock_iters": 8,
+    "helical_lock_res_a": 12.0,
+    "global_iters": 0,
+    "n_iter": 10
+   },
+   "wall_s": 278.9
+  },
+  "c1:1.399/-22.01": {
+   "job": 9,
+   "name": "009_refine3d_r74_c1_1.399_-22.01",
+   "preset": "Helical refinement from C1 poses",
+   "given": {
+    "helical_rise_a": 1.399,
+    "helical_twist_deg": -22.01,
+    "helical_sym": "C1"
+   },
+   "particles": 19058,
+   "resolution_a": 3.7,
+   "resolution_interp_a": 3.654,
+   "resolution_relion_a": 3.654,
+   "rise_a": 1.39945,
+   "twist_deg": -22.03626,
+   "halves": [
+    {
+     "rise_a": 1.39949,
+     "twist_deg": -22.03622
+    },
+    {
+     "rise_a": 1.39941,
+     "twist_deg": -22.03629
+    }
+   ],
+   "search_bounds": {
+    "rise_a": [
+     1.357,
+     1.441
+    ],
+    "twist_deg": [
+     -25.01,
+     -19.01
+    ]
+   },
+   "start": "map",
+   "seeds": null,
+   "settings_nondefault": {
+    "helical_lock_iters": 8,
+    "helical_lock_res_a": 12.0,
+    "global_iters": 0,
+    "n_iter": 10
+   },
+   "wall_s": 280.1
+  },
+  "c1:1.408/22.03": {
+   "job": 10,
+   "name": "010_refine3d_r74_c1_1.408_22.03",
+   "preset": "Helical refinement from C1 poses",
+   "given": {
+    "helical_rise_a": 1.408,
+    "helical_twist_deg": 22.03,
+    "helical_sym": "C1"
+   },
+   "particles": 19058,
+   "resolution_a": 3.7,
+   "resolution_interp_a": 3.654,
+   "resolution_relion_a": 3.654,
+   "rise_a": 1.39946,
+   "twist_deg": 22.03624,
+   "halves": [
+    {
+     "rise_a": 1.39947,
+     "twist_deg": 22.03611
+    },
+    {
+     "rise_a": 1.39944,
+     "twist_deg": 22.03637
+    }
+   ],
+   "search_bounds": {
+    "rise_a": [
+     1.3658,
+     1.4502
+    ],
+    "twist_deg": [
+     19.03,
+     25.03
+    ]
+   },
+   "start": "map",
+   "seeds": null,
+   "settings_nondefault": {
+    "helical_lock_iters": 8,
+    "helical_lock_res_a": 12.0,
+    "global_iters": 0,
+    "n_iter": 10
+   },
+   "wall_s": 269.9
+  },
+  "c1:1.408/-22.03": {
+   "job": 11,
+   "name": "011_refine3d_r74_c1_1.408_-22.03",
+   "preset": "Helical refinement from C1 poses",
+   "given": {
+    "helical_rise_a": 1.408,
+    "helical_twist_deg": -22.03,
+    "helical_sym": "C1"
+   },
+   "particles": 19058,
+   "resolution_a": 3.7,
+   "resolution_interp_a": 3.654,
+   "resolution_relion_a": 3.654,
+   "rise_a": 1.39946,
+   "twist_deg": -22.03624,
+   "halves": [
+    {
+     "rise_a": 1.39947,
+     "twist_deg": -22.0361
+    },
+    {
+     "rise_a": 1.39944,
+     "twist_deg": -22.03637
+    }
+   ],
+   "search_bounds": {
+    "rise_a": [
+     1.3658,
+     1.4502
+    ],
+    "twist_deg": [
+     -25.03,
+     -19.03
+    ]
+   },
+   "start": "map",
+   "seeds": null,
+   "settings_nondefault": {
+    "helical_lock_iters": 8,
+    "helical_lock_res_a": 12.0,
+    "global_iters": 0,
+    "n_iter": 10
+   },
+   "wall_s": 272.8
+  },
+  "c1:1.42/21.6": {
+   "job": 12,
+   "name": "012_refine3d_r74_c1_1.42_21.6",
+   "preset": "Helical refinement from C1 poses",
+   "given": {
+    "helical_rise_a": 1.42,
+    "helical_twist_deg": 21.6,
+    "helical_sym": "C1"
+   },
+   "particles": 19058,
+   "resolution_a": 3.7,
+   "resolution_interp_a": 3.654,
+   "resolution_relion_a": 3.654,
+   "rise_a": 1.37748,
+   "twist_deg": 21.60463,
+   "halves": [
+    {
+     "rise_a": 1.37748,
+     "twist_deg": 21.60461
+    },
+    {
+     "rise_a": 1.37748,
+     "twist_deg": 21.60464
+    }
+   ],
+   "search_bounds": {
+    "rise_a": [
+     1.3774,
+     1.4626
+    ],
+    "twist_deg": [
+     18.6,
+     24.6
+    ]
+   },
+   "start": "map",
+   "seeds": null,
+   "settings_nondefault": {
+    "helical_lock_iters": 8,
+    "helical_lock_res_a": 12.0,
+    "global_iters": 0,
+    "n_iter": 10
+   },
+   "wall_s": 316.8
+  },
+  "c1:1.42/-21.6": {
+   "job": 13,
+   "name": "013_refine3d_r74_c1_1.42_-21.6",
+   "preset": "Helical refinement from C1 poses",
+   "given": {
+    "helical_rise_a": 1.42,
+    "helical_twist_deg": -21.6,
+    "helical_sym": "C1"
+   },
+   "particles": 19058,
+   "resolution_a": 3.7,
+   "resolution_interp_a": 3.664,
+   "resolution_relion_a": 3.654,
+   "rise_a": 1.37748,
+   "twist_deg": -21.60458,
+   "halves": [
+    {
+     "rise_a": 1.37748,
+     "twist_deg": -21.60464
+    },
+    {
+     "rise_a": 1.37748,
+     "twist_deg": -21.60451
+    }
+   ],
+   "search_bounds": {
+    "rise_a": [
+     1.3774,
+     1.4626
+    ],
+    "twist_deg": [
+     -24.6,
+     -18.6
+    ]
+   },
+   "start": "map",
+   "seeds": null,
+   "settings_nondefault": {
+    "helical_lock_iters": 8,
+    "helical_lock_res_a": 12.0,
+    "global_iters": 0,
+    "n_iter": 10
+   },
+   "wall_s": 318.8
+  },
+  "lattice:1.408/22.03": {
+   "job": 14,
+   "name": "014_refine3d_r74_lattice_1.408_22.03",
+   "preset": "Helical refinement from a lattice start",
+   "given": {
+    "helical_rise_a": 1.408,
+    "helical_twist_deg": 22.03,
+    "helical_sym": "C1"
+   },
+   "particles": 19058,
+   "resolution_a": 3.7,
+   "resolution_interp_a": 3.654,
+   "resolution_relion_a": 3.654,
+   "rise_a": 1.39946,
+   "twist_deg": 22.03623,
+   "halves": [
+    {
+     "rise_a": 1.39946,
+     "twist_deg": 22.03619
+    },
+    {
+     "rise_a": 1.39946,
+     "twist_deg": 22.03627
+    }
+   ],
+   "search_bounds": {
+    "rise_a": [
+     1.3658,
+     1.4502
+    ],
+    "twist_deg": [
+     19.03,
+     25.03
+    ]
+   },
+   "start": "lattice",
+   "seeds": [
+    0
+   ],
+   "settings_nondefault": {
+    "helical_lock_iters": 8,
+    "helical_lock_res_a": 12.0,
+    "global_iters": 10,
+    "n_iter": 22
+   },
+   "wall_s": 794.5
+  },
+  "cylinder:1.408/22.03": {
+   "job": 15,
+   "name": "015_refine3d_r74_cylinder_1.408_22.03",
+   "preset": "Helical refinement from a cylinder (no reference)",
+   "given": {
+    "helical_rise_a": 1.408,
+    "helical_twist_deg": 22.03,
+    "helical_sym": "C1"
+   },
+   "particles": 19058,
+   "resolution_a": 3.7,
+   "resolution_interp_a": 3.654,
+   "resolution_relion_a": 3.654,
+   "rise_a": 1.39941,
+   "twist_deg": 22.0362,
+   "halves": [
+    {
+     "rise_a": 1.39941,
+     "twist_deg": 22.03616
+    },
+    {
+     "rise_a": 1.39941,
+     "twist_deg": 22.03625
+    }
+   ],
+   "search_bounds": {
+    "rise_a": [
+     1.3658,
+     1.4502
+    ],
+    "twist_deg": [
+     19.03,
+     25.03
+    ]
+   },
+   "start": "cylinder",
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "settings_nondefault": {
+    "helical_lock_iters": 8,
+    "helical_lock_res_a": 12.0,
+    "global_iters": 10,
+    "n_iter": 22
+   },
+   "wall_s": 2003.8
+  },
+  "lattice:1.408/-22.03": {
+   "job": 16,
+   "name": "016_refine3d_r74_lattice_1.408_-22.03",
+   "preset": "Helical refinement from a lattice start",
+   "given": {
+    "helical_rise_a": 1.408,
+    "helical_twist_deg": -22.03,
+    "helical_sym": "C1"
+   },
+   "particles": 19058,
+   "resolution_a": 3.7,
+   "resolution_interp_a": 3.654,
+   "resolution_relion_a": 3.654,
+   "rise_a": 1.39945,
+   "twist_deg": -22.03625,
+   "halves": [
+    {
+     "rise_a": 1.39946,
+     "twist_deg": -22.03619
+    },
+    {
+     "rise_a": 1.39945,
+     "twist_deg": -22.03632
+    }
+   ],
+   "search_bounds": {
+    "rise_a": [
+     1.3658,
+     1.4502
+    ],
+    "twist_deg": [
+     -25.03,
+     -19.03
+    ]
+   },
+   "start": "lattice",
+   "seeds": [
+    0
+   ],
+   "settings_nondefault": {
+    "helical_lock_iters": 8,
+    "helical_lock_res_a": 12.0,
+    "global_iters": 10,
+    "n_iter": 22
+   },
+   "wall_s": 774.0
+  },
+  "cylinder:1.408/-22.03": {
+   "job": 17,
+   "name": "017_refine3d_r74_cylinder_1.408_-22.03",
+   "preset": "Helical refinement from a cylinder (no reference)",
+   "given": {
+    "helical_rise_a": 1.408,
+    "helical_twist_deg": -22.03,
+    "helical_sym": "C1"
+   },
+   "particles": 19058,
+   "resolution_a": 3.7,
+   "resolution_interp_a": 3.654,
+   "resolution_relion_a": 3.654,
+   "rise_a": 1.39946,
+   "twist_deg": -22.03623,
+   "halves": [
+    {
+     "rise_a": 1.39948,
+     "twist_deg": -22.03611
+    },
+    {
+     "rise_a": 1.39944,
+     "twist_deg": -22.03635
+    }
+   ],
+   "search_bounds": {
+    "rise_a": [
+     1.3658,
+     1.4502
+    ],
+    "twist_deg": [
+     -25.03,
+     -19.03
+    ]
+   },
+   "start": "cylinder",
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "settings_nondefault": {
+    "helical_lock_iters": 8,
+    "helical_lock_res_a": 12.0,
+    "global_iters": 10,
+    "n_iter": 22
+   },
+   "wall_s": 2009.3
+  },
+  "cylinder_nolock:1.408/22.03": {
+   "job": 18,
+   "name": "018_refine3d_r74_cylinder_nolock_1.408_22.03",
+   "preset": "Helical refinement from a cylinder (no reference)",
+   "given": {
+    "helical_rise_a": 1.408,
+    "helical_twist_deg": 22.03,
+    "helical_sym": "C1",
+    "helical_lock_iters": 0
+   },
+   "particles": 19058,
+   "resolution_a": 29.9,
+   "resolution_interp_a": 27.498,
+   "resolution_relion_a": 29.9,
+   "rise_a": 1.39374,
+   "twist_deg": 21.82342,
+   "halves": [
+    {
+     "rise_a": 1.39638,
+     "twist_deg": 22.04842
+    },
+    {
+     "rise_a": 1.3911,
+     "twist_deg": 21.59842
+    }
+   ],
+   "search_bounds": {
+    "rise_a": [
+     1.3658,
+     1.4502
+    ],
+    "twist_deg": [
+     19.03,
+     25.03
+    ]
+   },
+   "start": "cylinder",
+   "seeds": [
+    0
+   ],
+   "settings_nondefault": {
+    "helical_lock_iters": 0,
+    "helical_lock_res_a": 12.0,
+    "global_iters": 10,
+    "n_iter": 22
+   },
+   "wall_s": 515.3
+  }
+ },
+ "score": {
+  "emd": "EMD-55006",
+  "mask": "soft cylinder r 90.0 A, central 60 % of the box",
+  "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+  "rows": {
+   "c1:1.399/22.01": {
+    "flipped": false,
+    "fsc_at_4a": 0.9873,
+    "fsc_at_6a": 0.988,
+    "fsc05_a": 3.656,
+    "fsc0143_a": 3.598,
+    "outer_a": 90.0
+   },
+   "c1:1.399/-22.01": {
+    "flipped": true,
+    "fsc_at_4a": 0.9865,
+    "fsc_at_6a": 0.9859,
+    "fsc05_a": 3.656,
+    "fsc0143_a": 3.6,
+    "outer_a": 90.0
+   },
+   "c1:1.408/22.03": {
+    "flipped": false,
+    "fsc_at_4a": 0.9876,
+    "fsc_at_6a": 0.9881,
+    "fsc05_a": 3.653,
+    "fsc0143_a": 3.595,
+    "outer_a": 90.0
+   },
+   "c1:1.408/-22.03": {
+    "flipped": true,
+    "fsc_at_4a": 0.9863,
+    "fsc_at_6a": 0.9858,
+    "fsc05_a": 3.653,
+    "fsc0143_a": 3.599,
+    "outer_a": 90.0
+   },
+   "c1:1.42/21.6": {
+    "flipped": false,
+    "fsc_at_4a": 0.2712,
+    "fsc_at_6a": 0.1363,
+    "fsc05_a": 28.001,
+    "fsc0143_a": 6.499,
+    "outer_a": 90.0
+   },
+   "c1:1.42/-21.6": {
+    "flipped": true,
+    "fsc_at_4a": 0.2715,
+    "fsc_at_6a": 0.1366,
+    "fsc05_a": 28.012,
+    "fsc0143_a": 6.501,
+    "outer_a": 90.0
+   },
+   "lattice:1.408/22.03": {
+    "flipped": false,
+    "fsc_at_4a": 0.984,
+    "fsc_at_6a": 0.9887,
+    "fsc05_a": 3.652,
+    "fsc0143_a": 3.596,
+    "outer_a": 90.0
+   },
+   "cylinder:1.408/22.03": {
+    "flipped": false,
+    "fsc_at_4a": 0.9888,
+    "fsc_at_6a": 0.9892,
+    "fsc05_a": 3.655,
+    "fsc0143_a": 3.598,
+    "outer_a": 90.0
+   },
+   "lattice:1.408/-22.03": {
+    "flipped": true,
+    "fsc_at_4a": 0.9793,
+    "fsc_at_6a": 0.9861,
+    "fsc05_a": 3.656,
+    "fsc0143_a": 3.602,
+    "outer_a": 90.0
+   },
+   "cylinder:1.408/-22.03": {
+    "flipped": true,
+    "fsc_at_4a": 0.9847,
+    "fsc_at_6a": 0.9859,
+    "fsc05_a": 3.655,
+    "fsc0143_a": 3.602,
+    "outer_a": 90.0
+   },
+   "cylinder_nolock:1.408/22.03": {
+    "flipped": false,
+    "fsc_at_4a": 0.0451,
+    "fsc_at_6a": -0.039,
+    "fsc05_a": 24.543,
+    "fsc0143_a": 11.75,
+    "outer_a": 90.0
+   },
+   "refine3d_c1": {
+    "flipped": true,
+    "fsc_at_4a": 0.1605,
+    "fsc_at_6a": 0.1759,
+    "fsc05_a": 55.766,
+    "fsc0143_a": 3.977,
+    "outer_a": 90.0
+   }
+  }
+ }
+}

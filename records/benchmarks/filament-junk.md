@@ -124,3 +124,60 @@ stain. Extract gives filament segments the junk columns (on the old arm, `junk_b
 classes from those of the filament classes with AUC 0.88, the tracer's segment score with 0.59), so a stricter rule can be applied afterwards as a filter.
 The rule first specified (all junk classes, one width margin) was not shipped: it lost 26.5 % of the refinement's
 segments.
+
+## Rerun at 0.4.4 (c1b648145), 2026-12-28
+
+The numbers SN 16 quotes from this record (campaign row 41: the junk share AUC on H3, the region maps of H1), measured
+again with the code of release 0.4.4 (c1b648145). Data file `records/data/filament-junk-044.json`; the 2026-12-11 data
+file is unchanged. GPU: one RTX A6000 (quality numbers only). The scripts that ran (`run_filjunk.sh` and the Python
+scripts beside it, kept with the campaign's scripts in the development repository) have their paths replaced by
+environment variables; `build_record.py` wrote the data file from their outputs.
+
+**Protocol.** H3: the 128 micrographs of the 2026-12-11 run, reconstructed with seed 411: the release view's micrograph
+(movie 76 of the reference project) and `numpy.random.default_rng(411).choice` of the other 898 picked movie ids (in
+increasing order, 127, without replacement) give 526,631 segments and 10,456 filaments of the reference Pick job, both
+totals of the first run (whose record keeps no list of the micrographs; other draws with seed 411 give other totals). A
+copy of the reference project's catalog and Motion & CTF job held these 128 micrographs; they were starred and made a
+Starred set, then the old arm only (`region_filter` off): Pick with the reference Pick job's settings (0.4.4's
+`noise_floor` and `min_score` at their defaults), Extract (box 320 px binned to 80 px, particle 80 Å, `junk_mask` auto,
+which gives the `junk_box` / `junk_dist_a` columns), Class2D (K 30, min 250 per class) run three times, Select auto
+after each. The region maps were made by this code from the micrographs: the stored maps of the reference Motion & CTF
+job (2026-11-10) were left out of the copy; made again, their class areas agree with the stored ones to 0.0001 on all
+128 micrographs (128 stored maps compared). Label (1), mechanical: a segment is in a filament class when Select auto
+keeps its class and in a junk class when it does not (the labels by eye of the first run were not repeated). AUC:
+Mann-Whitney, ties counted half, `junk_box` higher on junk, the tracer's segment score `seg_score` higher on filaments
+(taken from the picks table by micrograph and position to 0.1 Å: all 513,710 segments found one; the 525,336 picks hold
+525,334 distinct positions, 2 of them held by two picks with different scores), over the 512,667 segments with a junk
+value (the 1,043 segments of the one micrograph whose map is not believed have NaN columns). H1: the region map of each
+of the 242 micrographs made by this code from the micrograph (the project's stored maps left out, then compared).
+
+| quantity | 2026-12-11 | 0.4.4 |
+|---|---|---|
+| H3 old arm: segments picked | 525,372 | 525,336 |
+| filaments | 10,416 | 10,413 |
+| segments extracted | 513,733 | 513,710 |
+| filament classes (Select auto), share of segments | 25 of 30, 0.940 (rerun 0.888) | 24 of 30, 0.871 |
+| AUC of `junk_box`, junk vs filament classes | 0.88 | 0.853 |
+| AUC of the segment score | 0.59 | 0.603 |
+| H1: share of each micrograph's map that is junk | 100 % (88 % edge, 12 % contamination) | mean 2.3 % (2.29 % edge, 0.02 % contamination), none above 75 % |
+
+H3. After each of the three Class2D runs Select auto kept the same 24 classes (4, 8, 9, 14, 17 and 19 left out) and the
+same segments (identical particle lists), so the AUCs are the same. Share of segments in filament classes by `junk_box`:
+0.973 at 0 (278,770 segments), 0.945 at 0-0.2 (80,958), 0.648 at 0.2 or more (152,939). AUC of `junk_dist_a` 0.832; with
+NaN read as `junk_box` 1 (all junk) 0.854. The 2026-12-11 data file holds no AUC and does not say which labels gave
+0.88. The AUC depends on two classes of this classification: class 14 (36,578 segments of filaments lying over
+contamination, left out by Select auto) and class 24 (3,443 segments of a blob, kept). Counting class 14 as filament and
+class 24 as junk gives 0.911 for `junk_box` and 0.567 for the segment score; counting both as junk gives 0.862 and 0.601
+(our reading of the class gallery, not the record's labels by eye).
+
+H1. At 0.4.4 the maps of these 242 micrographs do not mark them as junk: mean area 97.7 % ice, 2.29 % edge, 0.02 %
+contamination; median junk share 0.27 %, 90th percentile 6.2 %, highest 27.7 %; no map is above the trust limit of 75 %.
+The stored maps of the project's Motion & CTF job (made 2026-11-07) mark 88.4 % edge and 11.6 % contamination, the
+numbers of the first run, which read those stored maps (Pick and Extract use a Motion & CTF job's stored map when it has
+one). These micrographs are mean-subtracted (|mean| / sd of the binned micrograph, the region network's input:
+0.00002-0.010 on all 242, below the guard of 0.1; on the 128 H3 micrographs 1.6-60, median 31): until 2026-11-20 the
+region network's input treated such a micrograph as a transmission image, and with that zero-mean guard
+(`regions.ZERO_MEAN` 1e-6 instead of 0.1) the maps made now are again 85-94 % edge and 6-15 % contamination (the first
+four micrographs checked; the first one's class areas equal those of its stored map; the two H3 micrographs checked give
+the same class areas with either guard). The trust limit itself is unchanged at 0.4.4; on H3 it still applies to one of
+the 128 maps (all junk).

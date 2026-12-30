@@ -547,3 +547,26 @@ def test_refine_helical_from_random_phases(tmp_path):
         f = fsc_truth(gauge_aligned(_map(P, j), truth, rise), truth)
         print(rise, twist, round(f, 3), s["resolution_a"], s["helical"]["iterations"])
         assert f > 0.5, f
+
+
+def test_record_states_the_twist_between_halves_on_the_circle():
+    """The record's twist beside the halves' own: refine_symmetry returns twists in (-180, 180], so the halves of a
+    2_1-like screw can come back 179.95 and -179.75 deg - their plain mean, 0.1 deg, was written as the refinement's
+    twist (summary helical.twist_deg, the symmetry string, what deposition and model fitting read)."""
+    from celeris import tomo_refine_terms as tt
+    r, w = tt.record_symmetry([(12.0, 179.95), (12.02, -179.75)])
+    assert abs(r - 12.01) < 1e-9 and abs(abs(w) - 179.9) < 1e-6, (r, w)
+    assert tt.record_symmetry([(7.0, 30.0), (7.2, 30.4)]) == pytest.approx((7.1, 30.2))
+    assert tt.record_symmetry([(7.0, 30.0)]) == (7.0, 30.0)
+    # helical_wrap with each half's own screw: the per-half lookup gives what a loop over the particles gave
+    g = torch.Generator().manual_seed(0)
+    n = 50
+    Mp = torch.as_tensor(tk.matrices(np.random.default_rng(0).uniform(-180, 180, (n, 3))), dtype=torch.float32)
+    off, half = torch.randn(n, 3, generator=g) * 30, torch.randint(0, 2, (n,), generator=g)
+    hs = [(7.0, 30.0), (7.2, -179.75)]
+    Mw, ow, k = tt.helical_wrap(Mp, off, torch.zeros(n, 3), half, hs)
+    rise = torch.tensor([hs[int(h)][0] for h in half])
+    twist = torch.tensor([hs[int(h)][1] for h in half])
+    k0 = torch.round((off * Mp[:, :, 2]).sum(1) / rise)
+    assert torch.equal(k, k0) and bool((k != 0).any())
+    assert torch.equal(Mw, Mp @ hx._rz(k0 * twist)) and torch.equal(ow, off - (k0 * rise)[:, None] * Mp[:, :, 2])

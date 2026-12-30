@@ -1,0 +1,1801 @@
+{
+ "meta": {
+  "date": "2026-12-22",
+  "reference_card": "RTX 5090",
+  "jobs5": [
+   "refine_C",
+   "refine_A",
+   "initmodel_B",
+   "class2d_A",
+   "class2d_B"
+  ],
+  "refine_C_over_refine_A_median": 5.8,
+  "electricity": "GPU board only, at its power limit x refine_C time x 0.15 USD per kWh; host, cooling and idle not included; upper bound for the card",
+  "notes": [
+   "data-centre prices are estimates (no vendor list price; sold mostly in 8-GPU systems)",
+   "consumer / workstation prices 2026-12 are 1.5-3.5x MSRP (memory shortage) and moved 10-50 % within a month",
+   "used prices are eBay asking medians or appraisal ranges unless stated as sold",
+   "power, host and cooling cost not included in purchase metrics",
+   "GB10 price is a whole system",
+   "rental (cloud) prices are not part of this file: purchase prices only"
+  ]
+ },
+ "cards": {
+  "RTX A6000": {
+   "gpu": "NVIDIA RTX A6000",
+   "gpu_mem_mib": "49140",
+   "power_limit_w": "300.00",
+   "price_new_usd": 5797,
+   "price_basis_usd": 5797,
+   "price_kind": "new street (marketplace sellers; end of life)",
+   "price_range_usd": null,
+   "price_used_usd": 4985,
+   "msrp_usd": 4649,
+   "price_sources": [
+    [
+     "https://rtx.live/gpus/rtx-a6000",
+     "2026-12-22",
+     5797,
+     "new, Amazon marketplace seller (PNY VCNRTXA6000-PB, in stock)"
+    ],
+    [
+     "https://rtx.live/gpus/rtx-a6000",
+     "2026-12-22",
+     5985,
+     "new, Newegg marketplace seller"
+    ],
+    [
+     "https://gpudojo.com/a6000",
+     "2026-12-22",
+     4985,
+     "used eBay median ask (22 listings)"
+    ],
+    [
+     "https://rtx.live/gpus/rtx-a6000",
+     "2026-12-22",
+     4649,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 2789.3,
+    "refine_C_note": "measured",
+    "sum5": 3459.8,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 42.2
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 5.343,
+    "refC_per_day_per_1000usd_msrp": 6.663,
+    "price_x_time_rel_5090": 3.908,
+    "price_x_time_rel_5090_msrp": 10.973,
+    "electricity_refC_usd_at_power_limit": 0.0349,
+    "flag": null
+   }
+  },
+  "RTX 4500 Ada": {
+   "gpu": "NVIDIA RTX 4500 Ada Generation",
+   "gpu_mem_mib": "24570",
+   "power_limit_w": "210.00",
+   "price_new_usd": 3099,
+   "price_basis_usd": 3099,
+   "price_kind": "new street",
+   "price_range_usd": null,
+   "price_used_usd": null,
+   "msrp_usd": 2250,
+   "price_sources": [
+    [
+     "https://rtx.live/gpus/rtx-4500-ada",
+     "2026-12-22",
+     3099,
+     "B&H new (stable 86 days)"
+    ],
+    [
+     "https://gpuprix.com/us/gpus/rtx-4500-ada-generation",
+     "2026-12-22",
+     2400,
+     "Amazon renewed"
+    ],
+    [
+     "https://rtx.live/gpus/rtx-4500-ada",
+     "2026-12-22",
+     2250,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 2165.1,
+    "refine_C_note": "measured",
+    "sum5": 2881.5,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 49.1
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 12.877,
+    "refC_per_day_per_1000usd_msrp": 17.736,
+    "price_x_time_rel_5090": 1.622,
+    "price_x_time_rel_5090_msrp": 4.122,
+    "electricity_refC_usd_at_power_limit": 0.0189,
+    "flag": null
+   }
+  },
+  "RTX A5000": {
+   "gpu": "NVIDIA RTX A5000",
+   "gpu_mem_mib": "24564",
+   "power_limit_w": "230.00",
+   "price_new_usd": null,
+   "price_basis_usd": 2213,
+   "price_kind": "used",
+   "price_range_usd": null,
+   "price_used_usd": 2213,
+   "msrp_usd": 2250,
+   "price_sources": [
+    [
+     "https://gpupoet.com/gpu/learn/price/december-2026/nvidia-rtx-a5000",
+     "2026-12",
+     2213,
+     "used, eBay mean of 3 lowest asks"
+    ],
+    [
+     "https://gpudojo.com/a5000",
+     "2026-12-22",
+     2150,
+     "used eBay lowest offer"
+    ],
+    [
+     "https://rtx.live/gpus/rtx-a5000",
+     "2026-12-22",
+     2989,
+     "new, marketplace"
+    ],
+    [
+     "https://rtx.live/gpus/rtx-a5000",
+     "2026-12-22",
+     2250,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 2869.9,
+    "refine_C_note": "measured",
+    "sum5": 3637.0,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 57.6
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 13.604,
+    "refC_per_day_per_1000usd_msrp": 13.38,
+    "price_x_time_rel_5090": 1.535,
+    "price_x_time_rel_5090_msrp": 5.464,
+    "electricity_refC_usd_at_power_limit": 0.0275,
+    "flag": null
+   }
+  },
+  "RTX PRO 4500 Blackwell": {
+   "gpu": "NVIDIA RTX PRO 4500 Blackwell",
+   "gpu_mem_mib": "32623",
+   "power_limit_w": "200.00",
+   "price_new_usd": 3700,
+   "price_basis_usd": 3700,
+   "price_kind": "new street",
+   "price_range_usd": null,
+   "price_used_usd": 3900,
+   "msrp_usd": 2623,
+   "price_sources": [
+    [
+     "https://rtx.live/gpus/rtx-pro-4500-blackwell",
+     "2026-12-22",
+     3700,
+     "lowest store-sold, new"
+    ],
+    [
+     "https://gpudojo.com/rtx-pro-4500",
+     "2026-12-22",
+     4190,
+     "Amazon new"
+    ],
+    [
+     "https://gpudojo.com/rtx-pro-4500",
+     "2026-12-22",
+     3900,
+     "used eBay ask"
+    ],
+    [
+     "Tom's Hardware launch listing (search snippet)",
+     "2025",
+     2623,
+     "launch retailer listing"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 1037.6,
+    "refine_C_note": "measured",
+    "sum5": 1416.6999999999998,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 35.9
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 22.505,
+    "refC_per_day_per_1000usd_msrp": 31.746,
+    "price_x_time_rel_5090": 0.928,
+    "price_x_time_rel_5090_msrp": 2.303,
+    "electricity_refC_usd_at_power_limit": 0.0086,
+    "flag": null
+   }
+  },
+  "AMD Instinct MI100": {
+   "gpu": "AMD Instinct MI100",
+   "gpu_mem_mib": "32752",
+   "power_limit_w": "290.0",
+   "price_new_usd": null,
+   "price_basis_usd": 1450,
+   "price_kind": "used (discontinued)",
+   "price_range_usd": null,
+   "price_used_usd": 1450,
+   "msrp_usd": 6400,
+   "price_sources": [
+    [
+     "https://gpudojo.com/mi100",
+     "2026-12-22",
+     1450,
+     "used eBay lowest offer (weekly lows 880-1,450 since 2026-03)"
+    ],
+    [
+     "https://www.amcompute.com/appraisals/instinct-mi100-32gb",
+     "2026-08",
+     "990-1200",
+     "used realized sales"
+    ],
+    [
+     "https://wccftech.com/amds-first-gen-instinct-mi100-gpu-gets-close-up-pcb-shots-unusable-card-listed-for-500-euros/",
+     "2022-10-25",
+     6400,
+     "reported launch price (AMD did not publish one)"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 10253.1,
+    "refine_C_note": "measured",
+    "sum5": 12275.900000000001,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 339.9
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 5.812,
+    "refC_per_day_per_1000usd_msrp": 1.317,
+    "price_x_time_rel_5090": 3.593,
+    "price_x_time_rel_5090_msrp": 55.525,
+    "electricity_refC_usd_at_power_limit": 0.1239,
+    "flag": null
+   }
+  },
+  "A100 80GB": {
+   "gpu": "NVIDIA A100-SXM4-80GB",
+   "gpu_mem_mib": "81920",
+   "power_limit_w": "400.00",
+   "price_new_usd": null,
+   "price_basis_usd": 5050,
+   "price_kind": "used (not sold new); ESTIMATE range 4,700-5,400",
+   "price_range_usd": [
+    4700,
+    5400
+   ],
+   "price_used_usd": 5050,
+   "msrp_usd": 12500,
+   "price_sources": [
+    [
+     "https://www.amcompute.com/appraisals/a100-sxm4-80gb",
+     "2026-08",
+     "4700-5400",
+     "used SXM4 80 GB realized sales"
+    ],
+    [
+     "https://docs.jarvislabs.ai/blog/a100-price",
+     "2026-03",
+     "4000-9000",
+     "used range"
+    ],
+    [
+     "https://intuitionlabs.ai/articles/data-center-gpu-prices",
+     "2026-12-03",
+     12500,
+     "A100 at 2020 launch (40-80 GB, approximate)"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 1239.2,
+    "refine_C_note": "measured",
+    "sum5": 1653.4,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 66.8
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 13.806,
+    "refC_per_day_per_1000usd_msrp": 5.578,
+    "price_x_time_rel_5090": 1.512,
+    "price_x_time_rel_5090_msrp": 13.107,
+    "price_x_time_rel_5090_range": [
+     1.408,
+     1.617
+    ],
+    "electricity_refC_usd_at_power_limit": 0.0207,
+    "flag": null
+   }
+  },
+  "B200": {
+   "gpu": "NVIDIA B200",
+   "gpu_mem_mib": "183359",
+   "power_limit_w": "1000.00",
+   "price_new_usd": 42500,
+   "price_basis_usd": 42500,
+   "price_kind": "ESTIMATE, data-centre (range 30,000-55,000; sold mainly in 8-GPU HGX systems)",
+   "price_range_usd": [
+    30000,
+    55000
+   ],
+   "price_used_usd": null,
+   "msrp_usd": null,
+   "price_sources": [
+    [
+     "https://thundercompute.com/blog/nvidia-b200-pricing",
+     "2026-12-18",
+     "45000-55000",
+     "single SXM street"
+    ],
+    [
+     "https://thundercompute.com/blog/nvidia-b200-pricing",
+     "2026-12-18",
+     "30000-40000",
+     "8-GPU volume list"
+    ],
+    [
+     "https://intuitionlabs.ai/articles/data-center-gpu-prices",
+     "2026-12-03",
+     "30000-50000",
+     "reported per card"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 538.6,
+    "refine_C_note": "measured",
+    "sum5": 718.0,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 32.2
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 3.774,
+    "refC_per_day_per_1000usd_msrp": null,
+    "price_x_time_rel_5090": 5.532,
+    "price_x_time_rel_5090_msrp": null,
+    "price_x_time_rel_5090_range": [
+     3.905,
+     7.159
+    ],
+    "electricity_refC_usd_at_power_limit": 0.0224,
+    "flag": null
+   }
+  },
+  "H100": {
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "gpu_mem_mib": "81559",
+   "power_limit_w": "700.00",
+   "price_new_usd": 28000,
+   "price_basis_usd": 28000,
+   "price_kind": "ESTIMATE, data-centre (range 25,000-31,000 new; SXM5)",
+   "price_range_usd": [
+    25000,
+    31000
+   ],
+   "price_used_usd": 12000,
+   "msrp_usd": null,
+   "price_sources": [
+    [
+     "https://intuitionlabs.ai/articles/data-center-gpu-prices",
+     "2026-12-03",
+     "25000-31000",
+     "80 GB new"
+    ],
+    [
+     "https://www.amcompute.com/appraisals/h100-sxm",
+     "2026-08",
+     "10000-14000",
+     "used SXM realized sales"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 657.9,
+    "refine_C_note": "measured",
+    "sum5": 909.7,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 68.9
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 4.69,
+    "refC_per_day_per_1000usd_msrp": null,
+    "price_x_time_rel_5090": 4.452,
+    "price_x_time_rel_5090_msrp": null,
+    "price_x_time_rel_5090_range": [
+     3.975,
+     4.929
+    ],
+    "electricity_refC_usd_at_power_limit": 0.0192,
+    "flag": null
+   }
+  },
+  "H200": {
+   "gpu": "NVIDIA H200",
+   "gpu_mem_mib": "143771",
+   "power_limit_w": "700.00",
+   "price_new_usd": 35000,
+   "price_basis_usd": 35000,
+   "price_kind": "ESTIMATE, data-centre (range 30,000-55,000)",
+   "price_range_usd": [
+    30000,
+    55000
+   ],
+   "price_used_usd": null,
+   "msrp_usd": null,
+   "price_sources": [
+    [
+     "https://intuitionlabs.ai/articles/data-center-gpu-prices",
+     "2026-12-03",
+     "30000-40000",
+     "street"
+    ],
+    [
+     "https://intuitionlabs.ai/articles/data-center-gpu-prices",
+     "2026-12-03",
+     "40000-55000",
+     "list"
+    ],
+    [
+     "https://intuitionlabs.ai/articles/data-center-gpu-prices",
+     "2026-12-03",
+     "32000-40000",
+     "SXM module"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 597.1,
+    "refine_C_note": "measured",
+    "sum5": 819.7,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 50.0
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 4.134,
+    "refC_per_day_per_1000usd_msrp": null,
+    "price_x_time_rel_5090": 5.051,
+    "price_x_time_rel_5090_msrp": null,
+    "price_x_time_rel_5090_range": [
+     4.329,
+     7.937
+    ],
+    "electricity_refC_usd_at_power_limit": 0.0174,
+    "flag": null
+   }
+  },
+  "L40S": {
+   "gpu": "NVIDIA L40S",
+   "gpu_mem_mib": "46068",
+   "power_limit_w": "350.00",
+   "price_new_usd": 7500,
+   "price_basis_usd": 7500,
+   "price_kind": "ESTIMATE new (range 6,200-10,000)",
+   "price_range_usd": [
+    6200,
+    10000
+   ],
+   "price_used_usd": 6150,
+   "msrp_usd": null,
+   "price_sources": [
+    [
+     "https://gpudojo.com/l40s",
+     "2026-10",
+     "6199-7790",
+     "lowest tracked offers"
+    ],
+    [
+     "https://www.newegg.com/p/N82E16888892001",
+     "2026-12-22",
+     9970,
+     "Newegg new"
+    ],
+    [
+     "https://www.fluence.network/blog/nvidia-l40s/",
+     "2026",
+     "7500-10000",
+     "direct purchase"
+    ],
+    [
+     "https://www.amcompute.com/appraisals/l40s-pcie",
+     "2026-08",
+     "5500-6800",
+     "used"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 1063.4,
+    "refine_C_note": "measured",
+    "sum5": 1445.4,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 72.5
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 10.833,
+    "refC_per_day_per_1000usd_msrp": null,
+    "price_x_time_rel_5090": 1.927,
+    "price_x_time_rel_5090_msrp": null,
+    "price_x_time_rel_5090_range": [
+     1.593,
+     2.57
+    ],
+    "electricity_refC_usd_at_power_limit": 0.0155,
+    "flag": null
+   }
+  },
+  "B70": {
+   "gpu": "Intel(R) Arc(TM) Pro B70 Graphics",
+   "gpu_mem_mib": 32656,
+   "power_limit_w": null,
+   "price_new_usd": 1800,
+   "price_basis_usd": 1800,
+   "price_kind": "paid by the lab",
+   "price_range_usd": null,
+   "price_used_usd": null,
+   "msrp_usd": 949,
+   "price_sources": [
+    [
+     "owner",
+     "2026",
+     1800,
+     "paid by the lab"
+    ],
+    [
+     "https://vga.live/arc-pro-b70",
+     "2026-12-22",
+     1499.99,
+     "new, Micro Center (30-day low 1,400; high 1,800 on 2026-11-04)"
+    ],
+    [
+     "https://www.notebookcheck.net/Intel-s-Arc-Pro-B70-has-climbed-faster-than-AMD-s-32GB-Radeon-AI-Pro-R9700-and-memory-costs-alone-can-t-explain-why.1435374.0.html",
+     "2026-03-25",
+     949,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 2653.6,
+    "refine_C_note": "measured",
+    "sum5": 3274.8999999999996,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 106.3
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 18.089,
+    "refC_per_day_per_1000usd_msrp": 34.309,
+    "price_x_time_rel_5090": 1.154,
+    "price_x_time_rel_5090_msrp": 2.131,
+    "electricity_refC_usd_at_power_limit": null,
+    "flag": null
+   }
+  },
+  "RTX 5090": {
+   "gpu": "NVIDIA GeForce RTX 5090",
+   "gpu_mem_mib": "32607",
+   "power_limit_w": "475.00",
+   "price_new_usd": 6999,
+   "price_basis_usd": 6999,
+   "price_kind": "new street (still sold new)",
+   "price_range_usd": null,
+   "price_used_usd": 6650,
+   "msrp_usd": 1999,
+   "price_sources": [
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     6999,
+     "best US price, new"
+    ],
+    [
+     "https://gpuprix.com/us/gpus/geforce-rtx-5090",
+     "2026-12-22",
+     6950,
+     "cheapest in-stock board, new"
+    ],
+    [
+     "https://resaleprices.com/gpu/nvidia-rtx-5090",
+     "2026-12-22",
+     6650,
+     "used, eBay US median asking (104 listings)"
+    ],
+    [
+     "https://tech-insider.org/used-rtx-4090-vs-rtx-5090-street-prices-4k-value/",
+     "2026-12-02",
+     6454,
+     "used, eBay sold median (secondary source)"
+    ],
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     1999,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 591.2,
+    "refine_C_note": "measured",
+    "sum5": 789.5,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 23.1
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 20.881,
+    "refC_per_day_per_1000usd_msrp": 73.108,
+    "price_x_time_rel_5090": 1.0,
+    "price_x_time_rel_5090_msrp": 1.0,
+    "electricity_refC_usd_at_power_limit": 0.0117,
+    "flag": null
+   }
+  },
+  "A10": {
+   "gpu": "NVIDIA A10",
+   "gpu_mem_mib": "23028",
+   "power_limit_w": "150.00",
+   "price_new_usd": 3100,
+   "price_basis_usd": 3100,
+   "price_kind": "new street (range 2,800-3,450)",
+   "price_range_usd": [
+    2800,
+    3450
+   ],
+   "price_used_usd": 1650,
+   "msrp_usd": null,
+   "price_sources": [
+    [
+     "https://www.newegg.com/p/1FT-0004-008X0",
+     "2026-12-22",
+     2799,
+     "Newegg new"
+    ],
+    [
+     "https://thinkmate.com/product/nvidia/900-2g133-0020-000",
+     "2026-12-22",
+     3399,
+     "Thinkmate new"
+    ],
+    [
+     "https://buydirectny.com/products/nvidia-a10-24gb-pcie-ai-graphics-server-card",
+     "2026-12-22",
+     3448.85,
+     "new"
+    ],
+    [
+     "https://www.amcompute.com/appraisals/a10-pcie",
+     "2026-08",
+     "1400-1900",
+     "used"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 3343.3,
+    "refine_C_note": "measured",
+    "sum5": 4238.1,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 55.3
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 8.336,
+    "refC_per_day_per_1000usd_msrp": null,
+    "price_x_time_rel_5090": 2.505,
+    "price_x_time_rel_5090_msrp": null,
+    "price_x_time_rel_5090_range": [
+     2.262,
+     2.788
+    ],
+    "electricity_refC_usd_at_power_limit": 0.0209,
+    "flag": null
+   }
+  },
+  "A100 PCIe 40GB": {
+   "gpu": "NVIDIA A100-PCIE-40GB",
+   "gpu_mem_mib": "40960",
+   "power_limit_w": "250.00",
+   "price_new_usd": null,
+   "price_basis_usd": 4600,
+   "price_kind": "used (not sold new); range 4,200-5,000",
+   "price_range_usd": [
+    4200,
+    5000
+   ],
+   "price_used_usd": 4600,
+   "msrp_usd": null,
+   "price_sources": [
+    [
+     "https://www.amcompute.com/appraisals/a100-pcie-40gb",
+     "2026-08",
+     "4200-5000",
+     "used realized sales"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 1308.8,
+    "refine_C_note": "measured",
+    "sum5": 1749.8,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 42.0
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 14.351,
+    "refC_per_day_per_1000usd_msrp": null,
+    "price_x_time_rel_5090": 1.455,
+    "price_x_time_rel_5090_msrp": null,
+    "price_x_time_rel_5090_range": [
+     1.328,
+     1.582
+    ],
+    "electricity_refC_usd_at_power_limit": 0.0136,
+    "flag": null
+   }
+  },
+  "GB10": {
+   "gpu": "NVIDIA GB10",
+   "gpu_mem_mib": "[N / A]",
+   "power_limit_w": "[N / A]",
+   "price_new_usd": 6950,
+   "price_basis_usd": 6950,
+   "price_kind": "SYSTEM list price (DGX Spark 128 GB / 4 TB: CPU + GPU + memory + SSD, not a card)",
+   "price_range_usd": null,
+   "price_used_usd": null,
+   "msrp_usd": 3999,
+   "price_sources": [
+    [
+     "https://www.servethehome.com/nvidia-dgx-spark-64gb-launched-and-big-128gb-gb10-price-increases/",
+     "2026-10-03",
+     6950,
+     "DGX Spark 128 GB list"
+    ],
+    [
+     "https://www.dell.com/en-us/shop/cty/pdp/spd/dell-pro-max-fcm1253-micro",
+     "2026-12-22",
+     8111,
+     "Dell Pro Max GB10 128 GB / 2 TB list"
+    ],
+    [
+     "https://www.tomshardware.com/desktops/mini-pcs/nvidia-dgx-spark-gets-18-percent-price-increase-as-memory-shortages-bite-founders-edition-now-usd4-699-up-from-usd3-999",
+     "2026-02",
+     3999,
+     "DGX Spark launch price (2025-10)"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 4160.8,
+    "refine_C_note": "measured",
+    "sum5": 5265.5,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 71.5
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 2.988,
+    "refC_per_day_per_1000usd_msrp": 5.193,
+    "price_x_time_rel_5090": 6.989,
+    "price_x_time_rel_5090_msrp": 14.079,
+    "electricity_refC_usd_at_power_limit": null,
+    "flag": null
+   }
+  },
+  "L4": {
+   "gpu": "NVIDIA L4",
+   "gpu_mem_mib": "23034",
+   "power_limit_w": "72.00",
+   "price_new_usd": 3000,
+   "price_basis_usd": 3000,
+   "price_kind": "ESTIMATE new (range 2,000-4,000)",
+   "price_range_usd": [
+    2000,
+    4000
+   ],
+   "price_used_usd": 2250,
+   "msrp_usd": null,
+   "price_sources": [
+    [
+     "https://gpudojo.com/l4",
+     "2026-10-09",
+     3599,
+     "Newegg new"
+    ],
+    [
+     "https://jarvislabs.ai/blog/l4-gpu-price",
+     "2026-02",
+     "2000-3000",
+     "purchase guide"
+    ],
+    [
+     "https://www.cdw.com/product/pny-l4-ada-graphic-card-24gb-pcie-4/7549280",
+     "2026-12-22",
+     2624.99,
+     "CDW PNY L4"
+    ],
+    [
+     "https://www.amcompute.com/appraisals/l4-pcie",
+     "2026-08",
+     "2100-2400",
+     "used"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 3248.5,
+    "refine_C_note": "measured",
+    "sum5": 4305.9,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 74.0
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 8.866,
+    "refC_per_day_per_1000usd_msrp": null,
+    "price_x_time_rel_5090": 2.355,
+    "price_x_time_rel_5090_msrp": null,
+    "price_x_time_rel_5090_range": [
+     1.57,
+     3.14
+    ],
+    "electricity_refC_usd_at_power_limit": 0.0097,
+    "flag": null
+   }
+  },
+  "RTX 3090": {
+   "gpu": "NVIDIA GeForce RTX 3090",
+   "gpu_mem_mib": "24576",
+   "power_limit_w": "280.00",
+   "price_new_usd": null,
+   "price_basis_usd": 1700,
+   "price_kind": "used (discontinued)",
+   "price_range_usd": null,
+   "price_used_usd": 1700,
+   "msrp_usd": 1499,
+   "price_sources": [
+    [
+     "https://resaleprices.com/gpu/nvidia-rtx-3090",
+     "2026-12-22",
+     1700,
+     "used asking median (353 listings)"
+    ],
+    [
+     "https://gpupoet.com/gpu/learn/price/december-2026/nvidia-geforce-rtx-3090",
+     "2026-12-22",
+     1616,
+     "used, mean of 3 lowest eBay asks"
+    ],
+    [
+     "https://nvidianews.nvidia.com/news/nvidia-delivers-greatest-ever-generational-leap-in-performance-with-geforce-rtx-30-series-gpus",
+     "2020-09-01",
+     1499,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 2705.8,
+    "refine_C_note": "measured",
+    "sum5": 3368.1000000000004,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 45.6
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 18.783,
+    "refC_per_day_per_1000usd_msrp": 21.302,
+    "price_x_time_rel_5090": 1.112,
+    "price_x_time_rel_5090_msrp": 3.432,
+    "electricity_refC_usd_at_power_limit": 0.0316,
+    "flag": null
+   }
+  },
+  "RTX 3090 Ti": {
+   "gpu": "NVIDIA GeForce RTX 3090 Ti",
+   "gpu_mem_mib": "24564",
+   "power_limit_w": "400.00",
+   "price_new_usd": null,
+   "price_basis_usd": 1900,
+   "price_kind": "used (discontinued)",
+   "price_range_usd": null,
+   "price_used_usd": 1900,
+   "msrp_usd": 1999,
+   "price_sources": [
+    [
+     "https://resaleprices.com/gpu/nvidia-rtx-3090-ti",
+     "2026-12-22",
+     1900,
+     "used asking median (71 listings)"
+    ],
+    [
+     "https://gpupoet.com/gpu/learn/price/december-2026/nvidia-geforce-rtx-3090-ti",
+     "2026-12-22",
+     2318,
+     "used, mean of 3 lowest asks (11 listings)"
+    ],
+    [
+     "https://www.nvidia.com/en-us/geforce/news/geforce-rtx-3090-ti-out-now/",
+     "2022-03-29",
+     1999,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 2207.4632397138816,
+    "refine_C_note": "ESTIMATE: refine_A x 5.80 (median refine_C / refine_A of 30 cards, range 4.86-7.50); refine_C not finished",
+    "sum5": 2774.263239713882,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 30.7
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 20.6,
+    "refC_per_day_per_1000usd_msrp": 19.58,
+    "price_x_time_rel_5090": 1.014,
+    "price_x_time_rel_5090_msrp": 3.734,
+    "electricity_refC_usd_at_power_limit": 0.0368,
+    "flag": "ESTIMATE: refine_A x 5.80 (median refine_C / refine_A of 30 cards, range 4.86-7.50); refine_C not finished"
+   }
+  },
+  "RTX 4000 Ada": {
+   "gpu": "NVIDIA RTX 4000 Ada Generation",
+   "gpu_mem_mib": "20475",
+   "power_limit_w": "130.00",
+   "price_new_usd": 1609,
+   "price_basis_usd": 1609,
+   "price_kind": "new street",
+   "price_range_usd": null,
+   "price_used_usd": null,
+   "msrp_usd": 1250,
+   "price_sources": [
+    [
+     "https://rtx.live/gpus/rtx-4000-ada",
+     "2026-12-22",
+     1609,
+     "lowest store-sold, new (full-height 1-slot)"
+    ],
+    [
+     "https://rtx.live/gpus/rtx-4000-ada",
+     "2026-12-22",
+     1250,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 2908.6,
+    "refine_C_note": "measured",
+    "sum5": 3816.7,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 62.4
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 18.462,
+    "refC_per_day_per_1000usd_msrp": 23.764,
+    "price_x_time_rel_5090": 1.131,
+    "price_x_time_rel_5090_msrp": 3.076,
+    "electricity_refC_usd_at_power_limit": 0.0158,
+    "flag": null
+   }
+  },
+  "RTX 4060 Ti": {
+   "gpu": "NVIDIA GeForce RTX 4060 Ti",
+   "gpu_mem_mib": "16380",
+   "power_limit_w": "165.00",
+   "price_new_usd": null,
+   "price_basis_usd": 700,
+   "price_kind": "used (end of life; 16 GB, as measured)",
+   "price_range_usd": null,
+   "price_used_usd": 700,
+   "msrp_usd": 499,
+   "price_sources": [
+    [
+     "https://resaleprices.com/gpu/nvidia-rtx-4060-ti-16gb",
+     "2026-12-22",
+     700,
+     "used asking median (14 listings)"
+    ],
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     null,
+     "new: out of stock"
+    ],
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     499,
+     "MSRP 16 GB"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 3567.1,
+    "refine_C_note": "measured",
+    "sum5": 4678.6,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 92.6
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 34.602,
+    "refC_per_day_per_1000usd_msrp": 48.54,
+    "price_x_time_rel_5090": 0.603,
+    "price_x_time_rel_5090_msrp": 1.506,
+    "electricity_refC_usd_at_power_limit": 0.0245,
+    "flag": null
+   }
+  },
+  "RTX 4070 Ti Super": {
+   "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER",
+   "gpu_mem_mib": "16376",
+   "power_limit_w": "275.00",
+   "price_new_usd": null,
+   "price_basis_usd": 1087,
+   "price_kind": "used (end of life)",
+   "price_range_usd": null,
+   "price_used_usd": 1087,
+   "msrp_usd": 799,
+   "price_sources": [
+    [
+     "https://resaleprices.com/gpu/nvidia-rtx-4070-ti-super",
+     "2026-12-22",
+     1087,
+     "used asking median (40 listings)"
+    ],
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     1499,
+     "best US price, new (leftover)"
+    ],
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     799,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 1671.9,
+    "refine_C_note": "measured",
+    "sum5": 2171.1,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 32.8
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 47.542,
+    "refC_per_day_per_1000usd_msrp": 64.678,
+    "price_x_time_rel_5090": 0.439,
+    "price_x_time_rel_5090_msrp": 1.13,
+    "electricity_refC_usd_at_power_limit": 0.0192,
+    "flag": null
+   }
+  },
+  "RTX 4090": {
+   "gpu": "NVIDIA GeForce RTX 4090",
+   "gpu_mem_mib": "24564",
+   "power_limit_w": "350.00",
+   "price_new_usd": null,
+   "price_basis_usd": 3350,
+   "price_kind": "used (production ended; new = leftover / marketplace)",
+   "price_range_usd": null,
+   "price_used_usd": 3350,
+   "msrp_usd": 1599,
+   "price_sources": [
+    [
+     "https://resaleprices.com/gpu/nvidia-rtx-4090",
+     "2026-12-22",
+     3350,
+     "used asking median (126 listings)"
+    ],
+    [
+     "https://tech-insider.org/used-rtx-4090-vs-rtx-5090-street-prices-4k-value/",
+     "2026-12-02",
+     3281,
+     "used, eBay sold median (secondary)"
+    ],
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     4799,
+     "best US price, new (leftover)"
+    ],
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     1599,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 1170.4,
+    "refine_C_note": "measured",
+    "sum5": 1544.8000000000002,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 49.9
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 22.036,
+    "refC_per_day_per_1000usd_msrp": 46.167,
+    "price_x_time_rel_5090": 0.948,
+    "price_x_time_rel_5090_msrp": 1.584,
+    "electricity_refC_usd_at_power_limit": 0.0171,
+    "flag": null
+   }
+  },
+  "RTX 5000 Ada": {
+   "gpu": "NVIDIA RTX 5000 Ada Generation",
+   "gpu_mem_mib": "32760",
+   "power_limit_w": "220.00",
+   "price_new_usd": 5299,
+   "price_basis_usd": 5299,
+   "price_kind": "new street (single Amazon listing)",
+   "price_range_usd": null,
+   "price_used_usd": null,
+   "msrp_usd": 4000,
+   "price_sources": [
+    [
+     "https://gpuprix.com/us/gpus/rtx-5000-ada-generation",
+     "2026-12-22",
+     5299,
+     "Amazon new"
+    ],
+    [
+     "https://rtx.live/gpus/rtx-5000-ada",
+     "2026-12-22",
+     4000,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 1344.6,
+    "refine_C_note": "measured",
+    "sum5": 1844.1999999999998,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 52.2
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 12.126,
+    "refC_per_day_per_1000usd_msrp": 16.064,
+    "price_x_time_rel_5090": 1.722,
+    "price_x_time_rel_5090_msrp": 4.551,
+    "electricity_refC_usd_at_power_limit": 0.0123,
+    "flag": null
+   }
+  },
+  "RTX 5060 Ti 16GB": {
+   "gpu": "NVIDIA GeForce RTX 5060 Ti",
+   "gpu_mem_mib": "16311",
+   "power_limit_w": "180.00",
+   "price_new_usd": 829,
+   "price_basis_usd": 829,
+   "price_kind": "new street",
+   "price_range_usd": null,
+   "price_used_usd": 749,
+   "msrp_usd": 429,
+   "price_sources": [
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     829,
+     "best US price, new, 16 GB"
+    ],
+    [
+     "https://gpuprix.com/us/gpus/geforce-rtx-5060-ti-16gb",
+     "2026-12-22",
+     840,
+     "in-stock 16 GB board, new"
+    ],
+    [
+     "https://resaleprices.com/gpu/nvidia-rtx-5060-ti",
+     "2026-12-22",
+     749,
+     "used asking median, 8 GB and 16 GB mixed"
+    ],
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     429,
+     "MSRP 16 GB"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 2158.1,
+    "refine_C_note": "measured",
+    "sum5": 2855.2,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 46.2
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 48.293,
+    "refC_per_day_per_1000usd_msrp": 93.322,
+    "price_x_time_rel_5090": 0.432,
+    "price_x_time_rel_5090_msrp": 0.783,
+    "electricity_refC_usd_at_power_limit": 0.0162,
+    "flag": null
+   }
+  },
+  "RTX 5070 Ti": {
+   "gpu": "NVIDIA GeForce RTX 5070 Ti",
+   "gpu_mem_mib": "16303",
+   "power_limit_w": "270.00",
+   "price_new_usd": 1399,
+   "price_basis_usd": 1399,
+   "price_kind": "new street",
+   "price_range_usd": null,
+   "price_used_usd": 1381,
+   "msrp_usd": 749,
+   "price_sources": [
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     1399,
+     "best US price, new"
+    ],
+    [
+     "https://gpuprix.com/us/gpus/geforce-rtx-5070-ti",
+     "2026-12-22",
+     1400,
+     "in-stock board, new"
+    ],
+    [
+     "https://resaleprices.com/gpu/nvidia-rtx-5070-ti",
+     "2026-12-22",
+     1381,
+     "used asking median"
+    ],
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     749,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 1181.2,
+    "refine_C_note": "measured",
+    "sum5": 1595.7,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 46.4
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 52.284,
+    "refC_per_day_per_1000usd_msrp": 97.658,
+    "price_x_time_rel_5090": 0.399,
+    "price_x_time_rel_5090_msrp": 0.749,
+    "electricity_refC_usd_at_power_limit": 0.0133,
+    "flag": null
+   }
+  },
+  "RTX 5080": {
+   "gpu": "NVIDIA GeForce RTX 5080",
+   "gpu_mem_mib": "16303",
+   "power_limit_w": "360.00",
+   "price_new_usd": 1999,
+   "price_basis_usd": 1999,
+   "price_kind": "new street",
+   "price_range_usd": null,
+   "price_used_usd": 2000,
+   "msrp_usd": 999,
+   "price_sources": [
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     1999,
+     "best US price, new"
+    ],
+    [
+     "https://gpuprix.com/us/gpus/geforce-rtx-5080",
+     "2026-12-22",
+     2099,
+     "in-stock board, new"
+    ],
+    [
+     "https://resaleprices.com/gpu/nvidia-rtx-5080",
+     "2026-12-22",
+     2000,
+     "used asking median"
+    ],
+    [
+     "https://www.tomshardware.com/news/lowest-gpu-prices",
+     "2026-12-21",
+     999,
+     "MSRP"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 1071.4,
+    "refine_C_note": "measured",
+    "sum5": 1466.9,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 52.1
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 40.341,
+    "refC_per_day_per_1000usd_msrp": 80.723,
+    "price_x_time_rel_5090": 0.518,
+    "price_x_time_rel_5090_msrp": 0.906,
+    "electricity_refC_usd_at_power_limit": 0.0161,
+    "flag": null
+   }
+  },
+  "RTX 6000 Ada": {
+   "gpu": "NVIDIA RTX 6000 Ada Generation",
+   "gpu_mem_mib": "49140",
+   "power_limit_w": "300.00",
+   "price_new_usd": 7499,
+   "price_basis_usd": 7499,
+   "price_kind": "new street (B&H, out of stock; end of life)",
+   "price_range_usd": null,
+   "price_used_usd": 7411,
+   "msrp_usd": 6800,
+   "price_sources": [
+    [
+     "https://gpuprix.com/us/gpus/rtx-6000-ada-generation",
+     "2026-12-22",
+     7499,
+     "B&H new, out of stock"
+    ],
+    [
+     "https://rtx.live/gpus/rtx-6000-ada",
+     "2026-12-22",
+     6800,
+     "MSRP"
+    ],
+    [
+     "https://gpupoet.com/gpu/learn/price/december-2026/nvidia-rtx-6000-ada-generation",
+     "2026-12",
+     7411,
+     "eBay mean of 3 lowest asks, new / used mixed"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 1151.6,
+    "refine_C_note": "measured",
+    "sum5": 1560.1,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 46.5
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 10.005,
+    "refC_per_day_per_1000usd_msrp": 11.033,
+    "price_x_time_rel_5090": 2.087,
+    "price_x_time_rel_5090_msrp": 6.626,
+    "electricity_refC_usd_at_power_limit": 0.0144,
+    "flag": null
+   }
+  },
+  "Tesla P100 16GB": {
+   "gpu": "Tesla P100-SXM2-16GB",
+   "gpu_mem_mib": "16384",
+   "power_limit_w": "300.00",
+   "price_new_usd": null,
+   "price_basis_usd": 55,
+   "price_kind": "used (SXM2 module, needs an SXM2 server; PCIe 16 GB used 80-150)",
+   "price_range_usd": [
+    47,
+    150
+   ],
+   "price_used_usd": 55,
+   "msrp_usd": null,
+   "price_sources": [
+    [
+     "https://www.amcompute.com/appraisals/tesla-p100-sxm2",
+     "2026-08",
+     "47-60",
+     "used SXM2 realized sales"
+    ],
+    [
+     "https://www.amcompute.com/appraisals/tesla-p100-pcie-16gb",
+     "2026-08",
+     "79-86",
+     "used PCIe 16 GB"
+    ],
+    [
+     "https://gpudojo.com/tesla-p100",
+     "2026-12-22",
+     120,
+     "used PCIe from"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 6241.2,
+    "refine_C_note": "measured",
+    "sum5": 7684.799999999999,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 72.5
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 251.7,
+    "refC_per_day_per_1000usd_msrp": null,
+    "price_x_time_rel_5090": 0.083,
+    "price_x_time_rel_5090_msrp": null,
+    "price_x_time_rel_5090_range": [
+     0.071,
+     0.226
+    ],
+    "electricity_refC_usd_at_power_limit": 0.078,
+    "flag": null
+   }
+  },
+  "Tesla T4": {
+   "gpu": "Tesla T4",
+   "gpu_mem_mib": "15360",
+   "power_limit_w": "70.00",
+   "price_new_usd": 925,
+   "price_basis_usd": 925,
+   "price_kind": "new street (Newegg); used 510-580",
+   "price_range_usd": null,
+   "price_used_usd": 545,
+   "msrp_usd": null,
+   "price_sources": [
+    [
+     "https://www.newegg.com/pny-technologies-inc-tesla-t4-16gb-graphics-card/p/2VV-000K-000W4",
+     "2026-12-22",
+     925,
+     "Newegg new PNY"
+    ],
+    [
+     "https://www.amcompute.com/appraisals/tesla-t4",
+     "2026-08",
+     "510-580",
+     "used realized sales"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 7300.0,
+    "refine_C_note": "LOWER BOUND (stopped at the 2 h limit); refine_A x 5.80 would give 18181 s",
+    "sum5": 11989.9,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 226.7
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 12.795,
+    "refC_per_day_per_1000usd_msrp": null,
+    "price_x_time_rel_5090": 1.632,
+    "price_x_time_rel_5090_msrp": null,
+    "electricity_refC_usd_at_power_limit": 0.0213,
+    "flag": "LOWER BOUND (stopped at the 2 h limit); refine_A x 5.80 would give 18181 s"
+   }
+  },
+  "V100 32GB": {
+   "gpu": "Tesla V100-SXM2-32GB",
+   "gpu_mem_mib": "32768",
+   "power_limit_w": "300.00",
+   "price_new_usd": null,
+   "price_basis_usd": 485,
+   "price_kind": "used (SXM2 module, needs an SXM2 server; PCIe 32 GB used 760-830)",
+   "price_range_usd": [
+    450,
+    830
+   ],
+   "price_used_usd": 485,
+   "msrp_usd": null,
+   "price_sources": [
+    [
+     "https://www.amcompute.com/appraisals/tesla-v100-sxm2-32gb",
+     "2026-08",
+     "450-520",
+     "used SXM2 32 GB realized sales"
+    ],
+    [
+     "https://www.ebay.com/itm/136138436638",
+     "2026-03-11",
+     658,
+     "eBay ask, used SXM2 32 GB"
+    ],
+    [
+     "https://www.amcompute.com/appraisals/tesla-v100-pcie-32gb",
+     "2026-08",
+     "760-830",
+     "used PCIe 32 GB"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 4573.5,
+    "refine_C_note": "measured",
+    "sum5": 5527.4,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 61.4
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 38.951,
+    "refC_per_day_per_1000usd_msrp": null,
+    "price_x_time_rel_5090": 0.536,
+    "price_x_time_rel_5090_msrp": null,
+    "price_x_time_rel_5090_range": [
+     0.497,
+     0.917
+    ],
+    "electricity_refC_usd_at_power_limit": 0.0572,
+    "flag": null
+   }
+  },
+  "RTX PRO 4000": {
+   "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+   "gpu_mem_mib": "24467",
+   "power_limit_w": "145.00",
+   "price_new_usd": 2500,
+   "price_basis_usd": 2500,
+   "price_kind": "new street",
+   "price_range_usd": null,
+   "price_used_usd": 2675,
+   "msrp_usd": 1546,
+   "price_sources": [
+    [
+     "https://rtx.live/gpus/rtx-pro-4000-blackwell",
+     "2026-12-22",
+     2500,
+     "lowest store-sold, new"
+    ],
+    [
+     "https://gpudojo.com/rtx-pro-4000",
+     "2026-12-22",
+     2199,
+     "Amazon new"
+    ],
+    [
+     "https://gpudojo.com/rtx-pro-4000",
+     "2026-12-22",
+     2675,
+     "used eBay ask"
+    ],
+    [
+     "Tom's Hardware / HotHardware launch listing (snippet)",
+     "2025",
+     1546,
+     "launch retailer listing"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 1376.1,
+    "refine_C_note": "measured",
+    "sum5": 1895.1,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 41.0
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 25.114,
+    "refC_per_day_per_1000usd_msrp": 40.612,
+    "price_x_time_rel_5090": 0.831,
+    "price_x_time_rel_5090_msrp": 1.8,
+    "electricity_refC_usd_at_power_limit": 0.0083,
+    "flag": null
+   }
+  },
+  "RTX PRO 6000 Max-Q": {
+   "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+   "gpu_mem_mib": "97887",
+   "power_limit_w": "300.00",
+   "price_new_usd": 13500,
+   "price_basis_usd": 13500,
+   "price_kind": "new street",
+   "price_range_usd": null,
+   "price_used_usd": null,
+   "msrp_usd": 8565,
+   "price_sources": [
+    [
+     "https://rtx.live/gpus/rtx-pro-6000-blackwell-max-q-workstation-edition",
+     "2026-12-22",
+     13500,
+     "lowest store-sold, new (range 13,500-15,900 since 2026-09)"
+    ],
+    [
+     "https://wccftech.com/nvidia-96-gb-rtx-pro-6000-blackwell-now-costs-16000-usd-double-its-original-price/",
+     "2026-08-12",
+     16000,
+     "NVIDIA Marketplace list"
+    ],
+    [
+     "https://www.tomshardware.com/pc-components/gpus/nvidia-rtx-pro-6000-blackwell-gpu-is-listed-for-usd8-565-at-us-retailer-26-percent-more-expensive-than-the-last-gen-rtx-6000-ada",
+     "2025",
+     8565,
+     "launch retailer listing (not official MSRP)"
+    ]
+   ],
+   "times_s": {
+    "refine_C": 632.3,
+    "refine_C_note": "measured",
+    "sum5": 879.6999999999999,
+    "jobs5": [
+     "refine_C",
+     "refine_A",
+     "initmodel_B",
+     "class2d_A",
+     "class2d_B"
+    ],
+    "motionctf_E_cpu_bound": 31.6
+   },
+   "derived": {
+    "refC_per_day_per_1000usd": 10.122,
+    "refC_per_day_per_1000usd_msrp": 15.954,
+    "price_x_time_rel_5090": 2.063,
+    "price_x_time_rel_5090_msrp": 4.583,
+    "electricity_refC_usd_at_power_limit": 0.0079,
+    "flag": null
+   }
+  }
+ }
+}

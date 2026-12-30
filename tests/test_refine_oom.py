@@ -20,6 +20,8 @@ class _RunsOut(_Loaded):
     """_Loaded whose alignment fetch in the local search (refine_particles' estep) raises out-of-memory for every batch
     larger than `fits` particles, `times` times."""
 
+    error = gpu.OutOfMemoryError("CUDA out of memory (injected)")
+
     def __init__(self, *a, fits=24, times=2, **k):
         super().__init__(*a, **k)
         self.fits, self.left = fits, times
@@ -27,7 +29,7 @@ class _RunsOut(_Loaded):
     def _fetch_align(self, idx, dev, b):
         if len(idx) > self.fits and self.left and sys._getframe(1).f_code.co_name == "estep":
             self.left -= 1
-            raise gpu.OutOfMemoryError("CUDA out of memory (injected)")
+            raise type(self.error)(*self.error.args)
         return super()._fetch_align(idx, dev, b)
 
 
@@ -39,10 +41,15 @@ def _refine(clf, A0, n, log):
     return A, t
 
 
-def test_local_search_retries_smaller_batches_after_out_of_memory():
+@pytest.mark.parametrize("error", [None, RuntimeError("Triton Error [CUDA]: out of memory (injected)")])
+def test_local_search_retries_smaller_batches_after_out_of_memory(error):
+    """error: as a kernel's launcher reports out of memory (a plain RuntimeError, which the fused scoring lets
+    through): the batch is halved for it as for the allocator's error."""
     n = 160
     x, ctf_p, optics, A, v, _ = _simulate(n=n, signal=1.0, noise=0.5)
     plain, short = _Loaded(x, ctf_p, optics), _RunsOut(x, ctf_p, optics)
+    if error is not None:
+        short.error = error
     plain.v0 = short.v0 = v
     msgs = []
     A1, t1 = _refine(plain, A, n, print)
@@ -140,6 +147,7 @@ def test_out_of_memory_at_pad_2_continues_at_pad_1(monkeypatch):
     assert any("[3d] out of GPU memory at pad 2 (11.18 GiB allowed) in iteration 1: continuing at pad 1" in str(m)
                for m in msgs), msgs
     assert torch.equal(A1, A2) and torch.equal(t1, t2) and torch.equal(m1, m2)
+    assert ab.refine_particles.last_smallest_oom is None      # (a fallback that fitted: nothing for Refine3D to shrink)
 
 
 class _Late(_Loaded):
@@ -212,6 +220,10 @@ def test_out_of_memory_with_no_smaller_footprint_reaches_the_caller(monkeypatch)
         assert steps[0] == "pad 1" and steps[-1] == f"back-projection batches of {ab.OOM_MIN_BP}", steps
         assert all(s.startswith("back-projection batches of ") for s in steps[1:])
         assert any("smallest footprint" in str(m) for m in msgs), msgs
+        at = ab.refine_particles.last_smallest_oom        # (what Refine3D's smaller working box starts from)
+        assert at["box"] == clf.bmax and at["box_a"] == clf.box_a, at
+        assert at["iteration"] == ab.refine_particles.last_memory_fallback[-1]["iteration"], at
+        assert at["res_a"] >= 15.0, at                    # (no FSC yet: the starting resolution)
         return
     raise AssertionError("an out-of-memory error at the smallest footprint must reach the caller")
 
@@ -476,3 +488,35 @@ def test_relax_more_adds_relaxed_iterations_and_keeps_them_after_out_of_memory(m
     assert [f["iteration"] for f in fb] == [2], fb
     assert c2[0] == c1[0] and c2[1] is not None and max(c2[1]) <= ab.RELAX_MORE_FRAC and set(c2[2:]) == {None}, c2
     assert sum("one more relaxed iteration" in str(m) for m in msgs) == 1
+
+
+def test_out_of_memory_in_the_view_limits_second_search_searches_again(monkeypatch):
+    """The starting poses a view limit moved to its edge are searched again inside it in the first iteration. Out of
+    memory in that search (a whole-grid search) at pad 2: the iteration done again at pad 1 makes the search again -
+    the run is the one made at pad 1 from the start - and the poses do not stay at the edge unsearched."""
+    from celeris import viewlimit as vl
+    clf, A0, n = _data()
+    lim = vl.ViewLimit("side", 35, 145)
+    assert 0 < int((~lim.allowed(A0)).sum()) < n
+    real_gs = ab.global_search_multi
+    seen = dict(gs=0, left=0)
+
+    def gs(*a, **k):
+        seen["gs"] += 1
+        if seen["left"]:
+            seen["left"] -= 1
+            raise gpu.OutOfMemoryError("CUDA out of memory (injected in the search inside the limit)")
+        return real_gs(*a, **k)
+    monkeypatch.setattr(ab, "global_search_multi", gs)
+
+    def run(pad, fail):
+        seen.update(gs=0, left=fail)
+        maps, A, t, fb = _run(clf, A0, n, lambda *a: None, limit_tilt=lim, half=torch.arange(n) % 2, pad=pad)
+        return maps, A, t, fb, dict(ab.refine_particles.last_search_limits), seen["gs"]
+    m1, A1, t1, fb1, rec1, n1 = run(1, 0)
+    assert n1 == 1 and not fb1 and rec1["searched_again"] == rec1["snapped"] > 0 and rec1["searched_again_took"] > 0
+    m2, A2, t2, fb2, rec2, n2 = run(2, 1)
+    assert n2 == 2 and seen["left"] == 0                # (the failed search, then the search of the iteration redone)
+    assert [f["step"] for f in fb2] == ["pad 1"] and fb2[0]["iteration"] == 1
+    assert rec2 == rec1
+    assert torch.equal(A1, A2) and torch.equal(t1, t2) and torch.equal(m1[0], m2[0])

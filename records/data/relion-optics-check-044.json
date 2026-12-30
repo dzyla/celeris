@@ -1,0 +1,100 @@
+{
+  "record": "relion-optics-check-044",
+  "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "study": "RELION optics columns read and written: images simulated with Celeris's optics model (3,000 particles per case), optics written as RELION columns (correct mapping and wrong variants: sign, M^-1, M^T, none); each file reconstructed by relion_reconstruct (RELION 5.0.1) and by Celeris (ImportParticles with the optics applied, then Reconstruct at the file's poses); FSC over 6-2.6 A against the map the images were made from",
+  "scripts": "scripts export_optics_check.py and import_optics_check.py --n 3000 (row 53 of the TBC-maps bundle)",
+  "particles_per_case": 3000,
+  "relion": "5.0.1-commit-f6d3ad",
+  "export": {
+    "tilt": {
+      "right": 0.9999,
+      "best_wrong": 0.6843
+    },
+    "trefoil": {
+      "right": 0.9999,
+      "best_wrong": 0.8465
+    },
+    "spherical": {
+      "right": 0.9999,
+      "best_wrong": 0.6606
+    },
+    "astig4": {
+      "right": 0.9999,
+      "best_wrong": 0.8821
+    },
+    "tetrafoil": {
+      "right": 0.9999,
+      "best_wrong": 0.8816
+    },
+    "mag": {
+      "right": 0.9999,
+      "best_wrong": 0.9451
+    },
+    "all": {
+      "right": 0.9999,
+      "best_wrong": 0.9906
+    }
+  },
+  "import": {
+    "tilt": {
+      "celeris_right": 0.9403,
+      "relion_right": 0.9999,
+      "celeris_no_optics_control": 0.9363,
+      "best_wrong_star": 0.616,
+      "kept_unapplied": 0.616
+    },
+    "trefoil": {
+      "celeris_right": 0.94,
+      "relion_right": 0.9999,
+      "celeris_no_optics_control": 0.9363,
+      "best_wrong_star": 0.7798,
+      "kept_unapplied": 0.7798
+    },
+    "spherical": {
+      "celeris_right": 0.9705,
+      "relion_right": 0.9999,
+      "celeris_no_optics_control": 0.9363,
+      "best_wrong_star": 0.6486,
+      "kept_unapplied": 0.6486
+    },
+    "astig4": {
+      "celeris_right": 0.9513,
+      "relion_right": 0.9999,
+      "celeris_no_optics_control": 0.9363,
+      "best_wrong_star": 0.8317,
+      "kept_unapplied": 0.8317
+    },
+    "tetrafoil": {
+      "celeris_right": 0.9561,
+      "relion_right": 0.9999,
+      "celeris_no_optics_control": 0.9363,
+      "best_wrong_star": 0.8362,
+      "kept_unapplied": 0.8362
+    },
+    "mag": {
+      "celeris_right": 0.9428,
+      "relion_right": 0.9999,
+      "celeris_no_optics_control": 0.9363,
+      "best_wrong_star": 0.8587,
+      "kept_unapplied": 0.7028
+    },
+    "all": {
+      "celeris_right": 0.9687,
+      "relion_right": 0.9999,
+      "celeris_no_optics_control": 0.9363,
+      "best_wrong_star": 0.9611,
+      "kept_unapplied": 0.8057
+    }
+  },
+  "import_control_no_optics": {
+    "relion": 0.9999,
+    "celeris": 0.9363
+  },
+  "bad_lines": 0,
+  "run": {
+    "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+    "card": "NVIDIA RTX 4500 Ada Generation",
+    "lsf_job": "96680",
+    "rerun": "Row 53 of the TBC-maps bundle at the commit (894 s)."
+  }
+}

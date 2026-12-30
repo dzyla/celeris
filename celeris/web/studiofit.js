@@ -55,6 +55,7 @@
   let P = null;                                  // mount: {api, command, change, spec(), resolved(), S, status, toast, $, esc, nameOf, vp}
   let mode = null;                               // {k: the model moved by the mouse}
   let run = null;                                // the local fit running: {id, k, line, timer}
+  const POLL_LOST_MS = 120000;                   // how long a fit is asked about again while the dashboard does not answer
   let cands = null;                              // {k, m, job, list, shown: number previewed}
   let last = {};                                 // object -> the last fit's numbers
   let preview = null;                            // {k, idx, x0 (drawn voxels), T0}: atoms moved before a commit
@@ -241,8 +242,17 @@
       const poll = async () => {
         if (run !== me) return;                                // (cancelled: cancel() settled the command)
         let s;
-        try { s = await P.api('/api/project/studio/fit/status?id=' + encodeURIComponent(me.id)); }
-        catch (e) { if (run === me) { run = null; render(); } no(e); return; }
+        try { s = await P.api('/api/project/studio/fit/status?id=' + encodeURIComponent(me.id)); me.lost = 0; }
+        catch (e) {
+          // (the dashboard restarting: the fit goes on in its own process and the new dashboard takes it over - asked
+          // again for POLL_LOST_MS; a fit the server does not know ends the command at once)
+          if (run !== me) return;
+          me.lost = me.lost || performance.now();
+          if (!/no fit/.test(String(e.message)) && performance.now() - me.lost < POLL_LOST_MS) {
+            run.stage = 'waiting for the dashboard'; render(); run.timer = setTimeout(poll, 2000); return;
+          }
+          run = null; render(); no(e); return;
+        }
         if (run !== me) return;
         run.stage = s.stage; run.seconds = s.seconds; render();
         if (s.state === 'starting' || s.state === 'running') { run.timer = setTimeout(poll, 400); return; }
@@ -307,7 +317,7 @@
       c = (r.solutions || []).find(x => x.number === n);
       if (!c) throw new Error(`fitmap: job ${job} has no placement ${n}${r.status !== 'finished' ? ` (it is ${r.status})` : ''}`);
     }
-    if (c.flipped) throw new Error(`placement ${n} fits the mirrored map: flip the map's hand first (Volume tools)`);
+    if (c.flipped) throw new Error(`placement ${n} fits the mirrored map: flip the map's hand first (Map tools)`);
     preview = null;
     if (cands) cands.shown = null;
     return P.change(sp => { sp.objects[k].transform = c.transform; return `#${k + 1} placed as placement ${n} of job ${job} (correlation ${c.cc})`; }, 'fit');

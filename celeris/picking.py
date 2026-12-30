@@ -149,6 +149,8 @@ class Candidates:
     raw: np.ndarray | None = None              # blob_auto_candidates: the plain correlation at each candidate (_raw_scores)
     null_raw: np.ndarray | None = None         # ... and at the copies' peaks
     noise_ok: np.ndarray | None = None         # blob_auto_candidates noise_floor: candidates above the copy's floor
+    learned_ok: np.ndarray | None = None       # automatic blob learned_confirm: candidates below the automatic threshold
+                                               # that the general learned picker picks too (confirmed), kept with it
 
 
 def _conv(img_ft, ker, shape):
@@ -502,6 +504,35 @@ def blob_auto_candidates(mic: torch.Tensor, apix: float, diameter_a: float, ctf=
             tops.append(float(sk.max()) if len(sk) else -np.inf)
         c.null = dict(tops=[round(t, 4) for t in tops], above=int((c.score > max(tops)).sum()))
     return c
+
+
+CONFIRM_R = 0.25            # x diameter: a learned pick this close confirms a blob candidate (learned_confirm)
+CONFIRM_AGREE = 0.0         # > 0: only on a micrograph where the learned picker confirms at least this share of the
+CONFIRM_MIN = 5             # picks the automatic threshold keeps (and at least this many are kept). 0:
+#                             no such check - the rule taken through 2D classification (records/benchmarks/
+#                             picking-crowded-threshold.md door5_4; the 0.4 check, door5_4g4, was measured offline only)
+
+
+def confirmed(xy_a: np.ndarray, learned_xy: np.ndarray, diameter_a: float, r: float = CONFIRM_R) -> np.ndarray:
+    """Which positions have one of the learned picker's picks (learned_xy, A) within r x diameter_a."""
+    xy = np.asarray(xy_a, np.float64).reshape(-1, 2)
+    lx = np.asarray(learned_xy, np.float64).reshape(-1, 2)
+    if not len(xy) or not len(lx):
+        return np.zeros(len(xy), bool)
+    from scipy.spatial import cKDTree
+    d, _ = cKDTree(lx).query(xy, k=1)
+    return d <= r * float(diameter_a)
+
+
+def learned_ok(confirmed_: np.ndarray, score: np.ndarray, kept: np.ndarray, min_score: float = 0.0) -> np.ndarray:
+    """The column learned_ok of the automatic blob's learned confirmation: the confirmed candidates scoring at least
+    min_score (0: no floor). With CONFIRM_AGREE > 0 only on a micrograph where the learned picker confirms at least
+    that share of the picks the automatic threshold keeps (kept; at least CONFIRM_MIN of them) - where it sees other
+    particles than the blob picker it confirms nothing; CONFIRM_AGREE 0 (the default): no such check."""
+    c, k = np.asarray(confirmed_, bool), np.asarray(kept, bool)
+    if CONFIRM_AGREE > 0 and (k.sum() < CONFIRM_MIN or (c & k).sum() < CONFIRM_AGREE * k.sum()):
+        return np.zeros(len(c), bool)
+    return c & (np.asarray(score, np.float64) >= (float(min_score) if min_score and min_score > 0 else -np.inf))
 
 
 def _raw_scores(Fi, Fns, tf, shape, wa, diameter_a, xy, xy_null):
@@ -889,6 +920,9 @@ def _template_match_fft(img: torch.Tensor, templates: torch.Tensor, batch: int =
     return untile(best), untile(arg)
 
 
+DEDUP_PAIRS = 4                  # dedup: up to this many pairs within the distance per point, all pairs are queried at once
+
+
 def dedup(xy: np.ndarray, score: np.ndarray, dist: float) -> np.ndarray:
     """Mask of points kept: greedy, best score first, none closer than dist to a kept one."""
     from scipy.spatial import cKDTree
@@ -896,7 +930,24 @@ def dedup(xy: np.ndarray, score: np.ndarray, dist: float) -> np.ndarray:
     if len(xy) < 2 or dist <= 0:
         return keep
     tree = cKDTree(xy)
-    for i in np.argsort(-np.asarray(score), kind="stable"):
+    order = np.argsort(-np.asarray(score), kind="stable")
+    # peaks of a score map are local maxima: few pairs within dist, often none. Then every pair in one query and the
+    # greedy pass over the points that have a neighbour - the same mask as a tree query per kept point, which was most
+    # of a blob picking's host time (25 calls a micrograph). Crowded points (more than DEDUP_PAIRS pairs a point) keep
+    # the query per kept point: its cost goes with the points kept, not with the pairs
+    if tree.count_neighbors(tree, dist) - len(xy) <= 2 * DEDUP_PAIRS * len(xy):
+        pairs = tree.query_pairs(dist, output_type="ndarray")
+        if not len(pairs):
+            return keep
+        near: dict = {}
+        for a, b in pairs.tolist():
+            near.setdefault(a, []).append(b)
+            near.setdefault(b, []).append(a)
+        for i in order[np.isin(order, np.fromiter(near, np.int64, len(near)))].tolist():
+            if keep[i]:
+                keep[near[i]] = False
+        return keep
+    for i in order:
         if keep[i]:
             for j in tree.query_ball_point(xy[i], dist):
                 if j != i:
@@ -937,18 +988,26 @@ def auto_threshold(score: np.ndarray) -> float:
 
 
 def select(c: Candidates, threshold: float | None = None, max_std: float = 2.0, max_mean: float = 3.0,
-           upper: float | None = None):
+           upper: float | None = None, learned: bool | None = None):
     """Indices of candidates kept: threshold <= score <= upper (None: no upper limit), and not in high-variance (carbon
     edge, ice crystal) or extreme-mean (thick ice, carbon) regions. threshold None: the candidates' own automatic one
     (default_threshold: blob_auto_candidates' null threshold, log_candidates' LOG_THRESHOLD) with the automatic blob
-    noise floor (noise_ok), else the histogram's mode (auto_threshold) - as the Pick job, which passes its thresholds."""
+    noise floor (noise_ok), else the histogram's mode (auto_threshold) - as the Pick job, which passes its thresholds.
+    learned (None: when threshold is None): the candidates the learned picker confirmed (learned_ok) are kept below
+    the threshold too - a caller passing the automatic threshold itself says True."""
     own = threshold is None and c.default_threshold is not None
     th = (c.default_threshold if own else auto_threshold(c.score)) if threshold is None else threshold
-    ok = (c.score >= th) & (c.local_std <= max_std) & (np.abs(c.local_mean) <= max_mean)
+    # (at float64, as pickthreshold.keep_for re-flags the stored float32 scores: a float32 array against a Python
+    # float compares at float32 - 10.0 >= 10.0000001 - and the first keep and every re-flag after it disagreed)
+    sc = np.asarray(c.score, np.float32).astype(np.float64)
+    above = sc >= float(th)
+    if (threshold is None if learned is None else learned) and c.learned_ok is not None:
+        above |= np.asarray(c.learned_ok, bool)              # confirmed by the learned picker (learned_confirm)
+    ok = above & (c.local_std <= max_std) & (np.abs(c.local_mean) <= max_mean)
     if threshold is None and c.noise_ok is not None:
         ok &= np.asarray(c.noise_ok, bool)
     if upper is not None and upper > 0:
-        ok &= c.score <= upper
+        ok &= sc <= float(upper)
     return np.flatnonzero(ok)
 
 
@@ -956,7 +1015,8 @@ from .particleimage import ICE_BG_MIN, ice_at        # noqa: E402,F401 - (names 
 
 
 def extract(mic: torch.Tensor, apix: float, xy_a: np.ndarray, box: int, out_apix: float | None = None,
-            dark: bool = True, diameter_a: float | None = None, ice=None, refocus=None) -> np.ndarray:
+            dark: bool = True, diameter_a: float | None = None, ice=None, refocus=None,
+            src_box: int | None = None) -> np.ndarray:
     """Particles (n, b, b) float32 cut at the (sub-pixel) positions, white protein, normalised to zero mean and
     unit standard deviation over the background (outside 0.55 diameter, or outside 0.8 of the box radius).
     out_apix > apix: Fourier-binned to about that pixel size (box is then in output pixels; the exact pixel size is
@@ -965,13 +1025,19 @@ def extract(mic: torch.Tensor, apix: float, xy_a: np.ndarray, box: int, out_apix
     junk_mask "on"). refocus = (window, rows (n, 6) CTF rows, optics): EXPERIMENTAL CTF refocusing (engine
     refocus_images) - each particle is cut in a window of `window` x the box, normalised there,
     multiplied by its plain CTF and only the centre box kept (not windowed, not whitened: the loader does both), so
-    the box holds the signal the CTF spread up to (window - 1) / 2 boxes beyond it."""
+    the box holds the signal the CTF spread up to (window - 1) / 2 boxes beyond it. src_box: the window (micrograph
+    px, even, >= box) cut and Fourier-cropped to box, instead of the one source_box derives from out_apix (an Extract
+    job's src_box: the pixel size is then src_box x apix / box)."""
     from . import particleimage as pim
     if int(box) % 2:                       # (an even source window cropped to an odd box puts the centre between
         raise ValueError(f"box {box} px: extraction cuts even boxes only "      # pixels: half a pixel off)
                          "(an odd box would move the particle centre by half a pixel)")
     dev = mic.device
     bi = source_box(box, apix, out_apix)                                  # box at the micrograph pixel size
+    if src_box is not None:
+        if int(src_box) % 2 or int(src_box) < int(box):
+            raise ValueError(f"src_box {src_box} px: an even window of at least the box ({box} px)")
+        bi = int(src_box)
     out_apix = bi * apix / box                                              # exact pixel size of the result
     box_keep = box
     if refocus is not None:                # the same pixel size: window x both the box and its source box

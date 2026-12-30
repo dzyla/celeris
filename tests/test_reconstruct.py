@@ -147,7 +147,7 @@ def sim(tmp_path_factory):
     prj.table(tm_bad, "particles").write(z, mv)
     prj.set_status(tm_bad, "finished", dict(picks=N))
     return dict(prj=prj, ex=ex, truth=tj, random=rj, cls=cj, tm=tm, tm_bad=tm_bad, uid=uid, half=half, fit=fit,
-                truth_map=truth)
+                truth_map=truth, images=x, xy=xy, mic=mic.numpy(), mids=mids, mc=mc)
 
 
 def _run(sim, inputs, **settings):
@@ -253,16 +253,24 @@ def test_template_matching_poses_and_their_defocus(sim, at_truth):
         prj.update_params(sim["ex"], picks=None)
 
 
-def test_symmetry_and_refine_from_it(sim, at_truth):
-    from celeris import jobs
+def test_symmetry_and_refine_from_it(sim, at_truth, monkeypatch):
+    from celeris import jobs, refinecore
     _, s = _run(sim, {"particles": sim["ex"].id, "poses": sim["truth"].id, "compare": sim["truth"].id}, sym="C2")
     assert s["sym"] == "C2" and s["compare"]["corr_in_mask"] < at_truth[1]["compare"]["corr_in_mask"] - 0.1
     prj, rj = sim["prj"], at_truth[0]
     r = jobs.new_job(prj, "Refine3D", {"particles": rj.id}, dict(n_iter=1, sharpen=False, rescue_frac=0.0))
     assert r.params["poses"] == rj.id and r.params["particles"] == sim["ex"].id
+    seen = []
+    real = refinecore.half_scales
+
+    def spy(clf, idx, A, t, halves, half, *a, **k):                     # each half map on its own half set's rows
+        seen.append(np.asarray(half).copy())
+        return real(clf, idx, A, t, halves, half, *a, **k)
+    monkeypatch.setattr(refinecore, "half_scales", spy)
     jobs.run_refine3d(prj, r, log=Q)
     sr = prj.summary_of(r)
     assert sr["start"] == "half maps" and sr["particles"] == N
+    assert len(seen) == 1 and set(np.unique(seen[0]).tolist()) == {0, 1}
     assert sr["orientation_change_deg_median"] < 3.0, sr["orientation_change_deg_median"]
 
 
@@ -525,3 +533,182 @@ def test_soft_pass_releases_the_hard_volumes_before_refining(monkeypatch):
     out, _ = rc._soft_pass(None, torch.arange(4), torch.eye(3).repeat(4, 1, 1), torch.zeros(4, 2), np.zeros(4),
                            "C1", 16, 2, vols, lambda h1, h2: (torch.ones(16, 16, 16), None), 32.0, s, lambda *a: None)
     assert seen["alive"] == [False, False] and vols == []
+
+
+def test_a_2d_selection_reconstructs_at_the_poses_upstream(sim):
+    """TemplateMatch -> Extract -> Class2D -> Select -> Reconstruct was refused ("the Select has none"): the 3D poses
+    are found upstream of the 2D selection (jobinputs.poses_lineage) and joined by uid to the selected particles only;
+    the map is the one of the explicit route (particles = the Select, poses = the TemplateMatch job). The same with a
+    refinement upstream of the 2D classification."""
+    from celeris import jobinputs as ji
+    from celeris.maputil import read_mrc
+    prj, uid, tm = sim["prj"], sim["uid"], sim["tm"]
+
+    def class2d(**extra):
+        c = prj.new_job("Class2D", dict(particles=sim["ex"].id, **extra), [sim["ex"]], "c")
+        prj.table(c, "particles").write(dict(uid=uid, cls=(np.arange(N) % 5).astype(np.int16)),
+                                        np.ones(N, np.uint32))
+        prj.set_status(c, "finished", dict(particles=N, classes=5))
+        return prj.job(c.id)
+
+    keep = np.sort(uid[np.arange(N) % 5 < 2])                                 # two of the five classes
+    prj.update_params(sim["ex"], picks=tm.id)                                 # an Extract of the template matches
+    try:
+        sel = prj.select(class2d(), keep, "views")
+        assert ji.poses_of(prj, prj.job(sel.id)).id == tm.id
+        j, s = _run(sim, {"particles": sel.id})
+        assert j.params["poses"] == tm.id and s["particles"] == len(keep) and s.get("template_band_a")
+        assert s["poses_upstream"].startswith(f"TemplateMatch {tm.id:03d} via Select {sel.id:03d}, Class2D ")
+        e, se = _run(sim, {"particles": sel.id, "poses": tm.id})              # the explicit route: the same map
+        assert se["particles"] == len(keep)
+        a, b = read_mrc(j.out("map_nomask.mrc"))[0], read_mrc(e.out("map_nomask.mrc"))[0]
+        assert np.allclose(a, b, atol=1e-5 * float(np.abs(b).max()))
+        t = np.asarray(sim["truth_map"])
+        assert np.corrcoef(a.ravel(), t.ravel())[0, 1] > 0.8
+    finally:
+        prj.update_params(sim["ex"], picks=None)
+    sel = prj.select(class2d(**{ji.POSES_FROM: sim["truth"].id}), keep, "views_refined")
+    j, s = _run(sim, {"particles": sel.id})
+    assert j.params["poses"] == sim["truth"].id and s["particles"] == len(keep) and s["halves"] != "random"
+    with pytest.raises(ValueError, match="needs 3D poses"):                   # 2D poses alone
+        _run(sim, {"particles": prj.select(class2d(), keep, "no3d").id})
+
+
+def _reextract(sim, label, bin_=1, **params):
+    """A second extraction of the same particles (uids kept), each re-centred by its own whole number of pixels -
+    the box moved by d, so the image content by -d, circularly: the same data - and, with bin_ 2, Fourier-cropped to
+    half the box at twice the pixel size (even shifts: whole pixels there too)."""
+    prj, x, xy, uid = sim["prj"], sim["images"], sim["xy"], sim["uid"]
+    rng = np.random.default_rng(11)
+    d = rng.integers(-3, 4, (N, 2)) * 2                                     # px of the first extraction (x, y)
+    b = BOX // bin_
+    ex2 = prj.new_job("Extract", dict(micrographs=sim["mc"].id, box=b, out_apix=APIX * bin_, box_a_used=BOX * APIX,
+                                      particle_a=140.0, dark=True, **params), [sim["mc"]], label)
+    for i, mid in enumerate(sim["mids"]):
+        sel = np.flatnonzero(sim["mic"] == i)
+        im = np.stack([np.roll(x[k], (-d[k, 1], -d[k, 0]), (0, 1)) for k in sel])
+        if bin_ > 1:
+            f = np.fft.fftshift(np.fft.fft2(im, norm="forward"), axes=(1, 2))
+            c, h = BOX // 2, b // 2
+            im = np.fft.ifft2(np.fft.ifftshift(f[:, c - h:c + h, c - h:c + h], axes=(1, 2)), norm="forward").real
+        got = prj.add_particles(ex2, mid, xy[sel] + d[sel] * APIX, im.astype(np.float32), APIX * bin_,
+                                columns=dict(score=np.ones(len(sel))), uid=uid[sel], pick_xy_a=xy[sel])
+        assert np.array_equal(got, uid[sel])
+    prj.consolidate(ex2)
+    prj.set_status(ex2, "finished", dict(particles=N, box=b))
+    return prj.job(ex2.id)
+
+
+def _selection_of(sim, ex, keep, label):
+    prj = sim["prj"]
+    c = prj.new_job("Class2D", dict(particles=ex.id), [ex], label)
+    prj.table(c, "particles").write(dict(uid=sim["uid"], cls=(np.arange(N) % 5).astype(np.int16)),
+                                    np.ones(N, np.uint32))
+    prj.set_status(c, "finished", dict(particles=N, classes=5))
+    return prj.job(prj.select(c, keep, label).id)
+
+
+def test_poses_carry_through_a_recentring_extraction(sim):
+    """Owner 12-20: 3D poses carry through an extraction that re-centres or re-boxes the particles, matched by uid;
+    each shift is the aligned centre minus the centre in the images used (jobs._posed_particles, the correction a
+    refinement's poses get on re-extraction), in A, so another pixel size or box changes nothing. TemplateMatch ->
+    re-centring Extract -> Class2D -> Select -> Reconstruct gives the map of the same particles in the first
+    extraction; the same with a refinement upstream and a re-extraction at twice the pixel size."""
+    from celeris import jobinputs as ji
+    from celeris.maputil import read_mrc
+    prj, uid, tm, truth = sim["prj"], sim["uid"], sim["tm"], sim["truth"]
+    keep = np.sort(uid[np.arange(N) % 5 < 2])
+    vol = lambda j: read_mrc(j.out("map_nomask.mrc"))[0]                      # noqa: E731
+    cc = lambda a, b: float(np.corrcoef(np.asarray(a).ravel(), np.asarray(b).ravel())[0, 1])   # noqa: E731
+    # template matches, re-centred (on a 2D classification of the first extraction)
+    c0 = prj.new_job("Class2D", dict(particles=sim["ex"].id), [sim["ex"]], "c0")
+    prj.set_status(c0, "finished", {})
+    ex2 = _reextract(sim, "recentred", picks=tm.id, recenter=c0.id)
+    sel2 = _selection_of(sim, ex2, keep, "re_views")
+    assert ji.poses_of(prj, sel2).id == tm.id
+    j2, s2 = _run(sim, {"particles": sel2.id})
+    assert j2.params["poses"] == tm.id and s2["particles"] == len(keep)
+    d0, _ = _run(sim, {"particles": prj.select(sim["ex"], keep, "direct").id, "poses": tm.id})   # not re-centred
+    a, b = vol(j2), vol(d0)
+    assert cc(a, b) > 0.999 and np.allclose(a, b, atol=2e-3 * float(np.abs(b).max())), cc(a, b)
+    # a refinement, then a re-extraction re-centred on it at twice the pixel size, 2D, a selection
+    ex3 = _reextract(sim, "rebinned", bin_=2, picks=0, recenter=truth.id)
+    sel3 = _selection_of(sim, ex3, keep, "bin_views")
+    assert ji.poses_of(prj, sel3).id == truth.id
+    j3, s3 = _run(sim, {"particles": sel3.id})
+    assert j3.params["poses"] == truth.id and s3["particles"] == len(keep) and s3["halves"] != "random"
+    e3, _ = _run(sim, {"particles": sel3.id, "poses": truth.id})             # the explicit route: the same map
+    assert np.allclose(vol(j3), vol(e3), atol=1e-5 * float(np.abs(vol(e3)).max()))
+    t = np.asarray(sim["truth_map"])
+    f = np.fft.fftshift(np.fft.fftn(t, norm="forward"))
+    c, h = BOX // 2, BOX // 4
+    t2 = np.fft.ifftn(np.fft.ifftshift(f[c - h:c + h, c - h:c + h, c - h:c + h]), norm="forward").real
+    d1, _ = _run(sim, {"particles": prj.select(sim["ex"], keep, "direct_t").id, "poses": truth.id})
+    f1 = np.fft.fftshift(np.fft.fftn(vol(d1), norm="forward"))
+    d1b = np.fft.ifftn(np.fft.ifftshift(f1[c - h:c + h, c - h:c + h, c - h:c + h]), norm="forward").real
+    assert cc(vol(j3), t2) > cc(d1b, t2) - 0.03 and cc(vol(j3), d1b) > 0.97, (cc(vol(j3), t2), cc(d1b, t2), cc(vol(j3), d1b))
+
+
+def test_maps_at_fixed_poses_carry_the_band_of_their_poses(sim, monkeypatch):
+    """A Reconstruct at the poses and half sets of a refinement whose halves started from one map makes half maps that
+    share that refinement's band (refinecore.BAND_KEY): its FSCs run inside it (abinitio.leak_dip), its summary
+    carries it (so a Refine3D continued from these half maps carries it in turn: refinecore.job_band) and a crossing
+    inside it reads as the band's start (refinecore.start_band_note). It wrote no band, so a refinement from its half
+    maps read none."""
+    from celeris import abinitio as ab_, maputil
+    from celeris import refinecore as rc
+    prj = sim["prj"]
+    ex, tj = sim["ex"], sim["truth"]
+    band = dict(limit_a=4.0, start_a=20.0, source="start")      # (finer than Nyquist 6 A: every crossing is inside)
+    bj = prj.new_job("Refine3D", dict(particles=ex.id, sym="C1"), [ex], "banded")
+    tab = prj.table(tj, "particles").read()
+    mv = np.asarray(tab.pop("movie"))
+    prj.table(bj, "particles").write({k: np.asarray(v) for k, v in tab.items()}, mv)
+    ab._save_mrc(bj.out("map_nomask.mrc"), sim["truth_map"], APIX)
+    prj.set_status(bj, "finished", {"resolution_a": 8.0, "sym": "C1", rc.BAND_KEY: band})
+    seen, real = [], ab_.corrected_masked_fsc
+
+    def rec(*a, **k):
+        seen.append(maputil.shared_band_shell())
+        return real(*a, **k)
+    monkeypatch.setattr(ab_, "corrected_masked_fsc", rec)
+    j, s = _run(sim, {"particles": ex.id, "poses": bj.id})
+    assert seen and all(x is not None and abs(x - BOX * APIX / 4.0) < 1e-6 for x in seen), seen
+    assert s[rc.BAND_KEY] == dict(band, source=f"carried from {bj.name}")
+    assert s["resolution_in_shared_band"]["reported_a"] == 20.0 and any("shared from their start" in w
+                                                                         for w in s.get("warnings", []))
+    assert rc.job_band("half maps", 20.0, BOX * APIX, BOX, s, j.name)["limit_a"] == 4.0
+    seen.clear()
+    _, s0 = _run(sim, {"particles": ex.id, "poses": tj.id})     # (poses of a refinement without a band: none)
+    assert rc.BAND_KEY not in s0 and "resolution_in_shared_band" not in s0 and set(seen) == {None}
+
+
+def test_poses_band_walks_to_the_refinement_behind_the_poses():
+    """refinecore.poses_band: a Subtract's / SymExpand's poses are their poses job's, a Polish's / CtfRefine's their
+    refinement's (validation.parent_of's walk); a job without a band (a template match) gives none."""
+    from types import SimpleNamespace as NS
+    from celeris import refinecore as rc
+    band = dict(limit_a=9.0, start_a=12.0, source="start")
+    jobs = {1: NS(type="Refine3D", params={}, name="001 refine"), 2: NS(type="Polish", params=dict(refine=1), name="p"),
+            3: NS(type="SymExpand", params=dict(poses=2), name="x"), 4: NS(type="Subtract", params=dict(poses=3), name="s"),
+            5: NS(type="TemplateMatch", params={}, name="tm")}
+    prj = NS(job=lambda r: jobs[int(r)], summary_of=lambda j: {rc.BAND_KEY: band} if j is jobs[1] else {})
+    for q in (1, 2, 3, 4):
+        assert rc.poses_band(prj, q) == dict(band, source="carried from 001 refine"), q
+    assert rc.poses_band(prj, 5) is None and rc.poses_band(prj, None) is None
+    assert rc.finer_band(None, band, dict(limit_a=6.0, start_a=8.0)) == dict(limit_a=6.0, start_a=8.0)
+    assert rc.finer_band(None, None) is None
+
+
+def test_every_map_at_fixed_poses_sets_its_band():
+    """Sieve, SubParticles and Class3D make half maps at fixed poses as Reconstruct does: each runs in
+    maputil.shared_band_job, sets the band (its poses'; Class3D's also the pooled class band of res_a its record
+    declares), writes it into its summary and reads its crossing by it."""
+    import inspect
+    from celeris import class3d, reconstruct, sieve, subparticles
+    for fn, body in ((reconstruct.run_reconstruct, None), (sieve.run_sieve, None),
+                     (subparticles.run_subparticles, subparticles.reconstruct_sub), (class3d.run_class3d, None)):
+        assert hasattr(fn, "__wrapped__") and "shared_band_job" in inspect.getsource(fn), fn.__name__
+        src = inspect.getsource(body or fn.__wrapped__)
+        assert "set_shared_band(" in src and "poses_band(" in src and "BAND_KEY" in src and "start_band_note(" in src, \
+            fn.__name__

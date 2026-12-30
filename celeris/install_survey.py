@@ -148,6 +148,22 @@ class System:
     gpus: list[GPU] = field(default_factory=list)
     jetson: str = ""     # NVIDIA Jetson: the L4T release of /etc/nv_tegra_release ("R36.4.3"; JetPack 6 = R36)
     userland_bits: int = 64   # 32: 32-bit programs (a 64-bit kernel can report aarch64 under a 32-bit OS)
+    c_compiler: str | None = None   # Linux: the C compiler Triton would use (c_compiler; "" none); None: not looked for
+
+
+def c_compiler(env=None, which=shutil.which) -> str:
+    """The C compiler Triton builds its small launcher with, found as Triton finds it: $CC, else gcc, else clang; ""
+    when there is none (Celeris's own GPU kernels then fall back to slower PyTorch code: gpu.kernel_fallback)."""
+    env = os.environ if env is None else env
+    if env.get("CC"):
+        return which(env["CC"]) or ""
+    return which("gcc") or which("clang") or ""
+
+
+NO_COMPILER = ("No C compiler (gcc or clang) was found, so Celeris's own GPU kernels cannot be built and 3D "
+               "projection, insertion and template matching run on slower PyTorch code. Install one (Ubuntu, Debian: "
+               "sudo apt install gcc libc6-dev; Fedora, Rocky, RHEL: sudo dnf install gcc glibc-devel) or ask the "
+               "administrator, then run celeris doctor.")
 
 
 def subprocess_run(cmd: list[str], timeout: float = 10.0) -> tuple[int, str]:
@@ -407,7 +423,7 @@ def _survey_linux(run, root: str) -> System:
     sysroot = os.path.join(root, "sys")
     gpus += parse_amdgpu_sysfs(sysroot) + parse_drm_intel(sysroot)
     return System("linux", label, platform.machine(), wsl, _cluster(run), cpu, os.cpu_count() or 1, mem,
-                  mem if wsl else None, gpus, jetson, userland_bits(run))
+                  mem if wsl else None, gpus, jetson, userland_bits(run), c_compiler())
 
 
 def _survey_windows(run) -> System:

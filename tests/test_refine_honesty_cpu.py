@@ -21,7 +21,7 @@ where it shows; the case without it runs seed 0. Other sizes tried sat too close
 """
 import pytest
 
-from test_refine_honesty import _run
+from test_refine_honesty import _noise_reads_nothing_past_the_start, _run
 
 B, N, ITERS = 40, 1500, 8
 
@@ -29,4 +29,4 @@ B, N, ITERS = 40, 1500, 8
 @pytest.mark.parametrize("local_reg, seed", [(False, 0), (True, 2)])
 def test_noise_with_the_dynamic_mask_reports_nothing_past_the_start_small(local_reg, seed):
     r = _run(6.0, signal=False, b=B, n=N, n_iter=ITERS, local_reg=local_reg, seed=seed)
-    assert r["reported"] > 14.0 and r["unmasked"] > 14.0, r
+    assert _noise_reads_nothing_past_the_start(r), r

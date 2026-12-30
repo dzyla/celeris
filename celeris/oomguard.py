@@ -18,12 +18,14 @@ from __future__ import annotations
 import os
 import sys
 
+from .jobrules import MOVIE_JOBS
+
 JOB_OOM_SCORE_ADJ = 800          # (-1000 .. 1000; the dashboard keeps 0)
 MOVIE_OOM_SCORE_ADJ = 300        # a movie chain's process (MotionCtf / Pick / Extract): taken after any other job. It
 # must keep up with the movies as they come; 2D and refinements go on from their last round. The kernel's badness is
 # resident memory + adj / 1000 x the limit, so in a 10 GB limit the chain goes first only when it holds 5 GB more than
 # the largest other job (replay 10: the chain, the largest process at 3.7 GB, was taken 17 times)
-MOVIE_TYPES = ("MotionCtf", "Pick", "Extract")   # (scheduler.MOVIE_JOBS: a job of these types starts the chain)
+MOVIE_TYPES = MOVIE_JOBS                         # (a job of these types starts the movie chain)
 
 
 def adj_for(job_type: str) -> int:
@@ -177,9 +179,32 @@ def _owned_shared(pids) -> int:
 
 
 def killed_for_memory(err) -> bool:
-    """A job's error that says the kernel ended it for memory (explain's words, or a SIGKILL a memory limit gives)."""
+    """A job's error that says the kernel ended it for memory: explain's words, written only when the out-of-memory
+    kill count went up while it ran. A SIGKILL alone ("exit code -9") is not one: a user, an administrator or another
+    program sends it too (a job stopped by kill -9 with 475 GB free would otherwise be reported, and waited for, as an
+    out-of-memory kill) - process_end says "ended by a signal" for it. Nor is a text that names memory among possible
+    causes (runstate's lost run: "killed, out of memory, out of time or ...")."""
+    return "out-of-memory killer" in str(err or "").lower()
+
+
+def killed_by_signal(err) -> bool:
+    """A job's error that says its process was ended by SIGKILL, for memory or not (process_end's words)."""
     e = str(err or "").lower()
-    return "out-of-memory killer" in e or "exit code -9" in e or ("killed" in e and "memory" in e)
+    return "exit code -9" in e or "exit code 137" in e or killed_for_memory(e)
+
+
+def process_end(code: int | None, oom: str | None, before: int | None = None) -> str:
+    """The error of a job process that ended without recording why: explain's out-of-memory words when the kill
+    count says so, "ended by a signal" for a SIGKILL without that evidence (said as from outside only when the count
+    was read before and after it: `before`, the run's run_oom_kills), else its exit code."""
+    if oom:
+        return f"{oom} (exit code {code})"
+    if code in (-9, 137):
+        counted = before is not None and kills() is not None
+        return (f"the job's process was ended by a signal (SIGKILL, exit code {code})"
+                + (" from outside: a user, an administrator or another program" if counted else
+                   "; whether the kernel ended it for lack of RAM cannot be read on this machine"))
+    return f"the job's process ended (exit code {code})"
 
 
 SHRINK = {"MotionCtf": "one movie worker and one movie decoded ahead (the gain estimate reading one movie at a time)", "Pick": "", "Extract": "",

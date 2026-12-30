@@ -21,11 +21,18 @@ import numpy as np
 
 from .project import Project
 
+_PLAIN = frozenset((float, int, bool, str, type(None)))      # JSON's own scalars: only a float can need cleaning
+_isfinite = math.isfinite
+
 
 def _clean(v):
     if isinstance(v, dict):
         return {k: _clean(x) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
+        # a long list of plain values (a page's 40,000 sampled scores, twelve such columns a payload) is not walked
+        # value by value through this function: its floats are checked in one pass
+        if len(v) > 64 and _PLAIN.issuperset(map(type, v)):
+            return [None if x.__class__ is float and not _isfinite(x) else x for x in v]
         return [_clean(x) for x in v]
     if isinstance(v, (float, np.floating)):
         return float(v) if math.isfinite(v) else None
@@ -47,10 +54,13 @@ def _finite(v, nd: int | None = None):
 
 
 def _header(path: str) -> dict:
-    """Frames, size and pixel size of one movie from its header (TIFF: the page count and first page)."""
-    from . import pathmap
+    """Frames, size and pixel size of one movie from its header (TIFF: the page count and first page; a compressed
+    movie: movieio.packed_header)."""
+    from . import movieio, pathmap
     path = pathmap.native(path)  # (recorded on WSL or Windows: pathmap)
     p = path.lower()
+    if p.endswith(movieio.COMPRESSED):
+        return movieio.packed_header(path)
     try:
         if p.endswith((".mrc", ".mrcs")):
             import warnings
@@ -153,7 +163,7 @@ def pick_stats(project: Project, job) -> dict:
     try:
         t = project.table(j, "picks")
         have = set(t.columns)
-        want = ["score", "keep", "local_std"] + (["defocus_offset"] if tm else []) + (
+        want = ["score", "keep", "local_std"] + (["defocus_offset", "auto_th"] if tm else []) + (
             [c for c in ("local_mean", "inside", "noise_ok", "region", "edge") if c in have] if thr else [])
         if tm:                                        # the values its rules / colours can take (pt.page_columns)
             want += [c for c in pt.page_columns(project, j) if c in have and c not in want]
@@ -166,7 +176,7 @@ def pick_stats(project: Project, job) -> dict:
     if z is not None and len(z["score"]):
         g = np.random.default_rng(0)
         idx = g.permutation(len(z["score"]))[:40000]
-        out.update(score=np.round(z["score"][idx], 4).tolist(), keep=z["keep"][idx].astype(int).tolist(),
+        out.update(score=pt.page_values(z["score"][idx]), keep=z["keep"][idx].astype(int).tolist(),
                    local_std=np.round(z["local_std"][idx], 3).tolist() if "local_std" in z else None,
                    candidates=int(len(z["score"])), kept=int(z["keep"].sum()))
         if thr:                                       # the page's slider: kept at t = elig & score >= t & region >= limit
@@ -175,11 +185,14 @@ def pick_stats(project: Project, job) -> dict:
             if tm:                                    # without the job's rules (the page applies the edited ones)
                 from .tm2d import COLUMN_NAMES
                 out["elig_nr"] = pt.eligible(j, zi, rules=False).astype(int).tolist()
-                out["values"] = {c: [None if not np.isfinite(v) else round(float(v), 4) for v in zi[c]]
-                                 for c in pt.page_columns(project, j) if c in zi}
+                out["values"] = {c: pt.page_values(zi[c]) for c in pt.page_columns(project, j) if c in zi}
                 out["value_names"] = {c: COLUMN_NAMES.get(c, c) for c in out["values"]}
+                # each candidate's automatic z threshold (its stored auto_th, as reflag keeps by it): the page's
+                # counts. None: no automatic threshold - nothing kept "automatic"
+                at = pt.auto_thresholds(z)[idx]
+                out["auto_th"] = pt.page_values(at, wide=True)
             if "region" in z:
-                out["region"] = np.round(z["region"][idx], 3).tolist()
+                out["region"] = pt.page_values(z["region"][idx])
     if thr:
         out["threshold_state"] = pt.state(project, j)
         if tm and z is not None and len(z["score"]) and "defocus_offset" in z:   # each pick's depth: its defocus offset (A)
@@ -326,14 +339,30 @@ def pick_crops(project: Project, job, threshold: float | None = None, n: int = 1
     rows = tab.iloc[g.permutation(len(tab))[:6]]
     diam = float(j.params.get("diameter_a", 150))
     cand = []
+    from . import pickthreshold as pt
     for r in rows.itertuples():
         p = project.picks(j, int(r.movie_id))
-        th = float(threshold) if threshold is not None else float(p["threshold"])
-        if not np.isfinite(th) or not len(p.get("score", ())):
+        if not len(p.get("score", ())):
             continue
-        d = np.abs(np.asarray(p["score"]) - th)
+        sc = np.asarray(p["score"], np.float64)
+        if threshold is not None:                     # a z threshold tried: nearest it, kept at it
+            v, th, kept = sc, float(threshold), sc >= float(threshold)
+        else:                                         # the job's own: the one its mode keeps by (threshold_for: an snr
+            at = pt.auto_thresholds(dict(p, score=sc))    # cut is not a z), kept as stored
+            on, th = pt.threshold_for(j, j.params, float(at[0]) if len(at) else None)
+            if on == "snr":                           # (the job's cut: in its summary - _fdr_cut is a re-flag's own)
+                th = (project.summary_of(j) or {}).get("fdr_snr_cut")
+                if "snr" not in p:
+                    continue
+            if th is None and pt.kind(j) == "blob":   # (a blob / learned picker without one stored: its own rule)
+                th = pt.own_automatic(j, j.params, sc)
+            v = np.asarray(p["snr"], np.float64) if on == "snr" else sc
+            kept = np.asarray(p.get("keep", sc >= (th if th is not None else np.inf)), bool)
+        if th is None or not np.isfinite(th):
+            continue
+        d = np.abs(v - th)
         for i in np.argsort(d)[:max(3, n // 3)]:
-            cand.append((float(d[i]), r.stem, p["xy_a"][i], float(p["score"][i]), float(p["score"][i]) >= th))
+            cand.append((float(d[i]), r.stem, p["xy_a"][i], float(sc[i]), bool(kept[i])))
     cand.sort(key=lambda c: c[0])
     tiles, cache = [], {}
     for _, stem, xy, sc, keep in cand[:n]:

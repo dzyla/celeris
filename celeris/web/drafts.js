@@ -37,11 +37,16 @@ function capture(t, type) {
   const p = {}, g = id => document.getElementById(id);
   (t.settings || []).forEach(f => {
     const el = g('f_' + f.name); if (!el) return;
+    if (f.name === 'sym' && !el.dataset.given) return;   // (the inputs' symmetry: found again when the draft opens; kept, it
+                                                         // would open as given and one job per class would send it to all)
     if (f.kind === 'bool') p[f.name] = el.checked;
     else if (el.classList.contains('checks')) p[f.name] = [...el.querySelectorAll('input:checked')].map(c => c.value);
     else p[f.name] = f.job_types && f.job_types.length && /^\d+$/.test(el.value) ? +el.value : el.value;   // (a job select: its number)
   });
-  (t.inputs || []).forEach(i => { const el = g('in_' + i.name); if (el) p[i.name] = el.value; });
+  (t.inputs || []).forEach(i => {   // (a job the form came with and cannot use: kept, the draft opens refusing it again)
+    const el = g('in_' + i.name), o = el && el.selectedOptions && el.selectedOptions[0];
+    if (el) p[i.name] = o && o.dataset.refused && o.dataset.ref ? o.dataset.ref : el.value;
+  });
   if (g('flabel')) p.__label = g('flabel').value;
   const fw = document.querySelector('#fwsec input[name=fw]:checked');
   if (fw) p.follow = fw.value === '1';
@@ -103,6 +108,7 @@ function openDraft(id) {
   if (!d) return redraw();
   if (typeof types !== 'undefined' && !types[d.type]) { if (typeof tell === 'function') tell(`A draft of ${d.type}: that job type is not known here any more.`); return; }
   if (typeof liveReturn !== 'undefined') liveReturn = null;
+  if (typeof liveStream !== 'undefined') liveStream = null;     // (a new job: not a Save of the running Live stream's form)
   jobForm(d.type, Object.assign({}, d.params, {__draft: d.id}));
 }
 // the rail's Queue rows

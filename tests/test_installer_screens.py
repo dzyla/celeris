@@ -94,6 +94,63 @@ def test_summary_unused_gpu_and_low_disk(tmp_path):
     assert [ln for ln in lines if "Disk" in ln][0].endswith("! needs about 6 GB")
 
 
+def test_summary_names_a_missing_c_compiler(tmp_path):
+    """Linux with an NVIDIA build: the compiler Triton needs is a row of the first screen, and its absence a note before
+    anything is downloaded; not looked for (other systems, older surveys): no row."""
+    import dataclasses
+    from celeris.install_survey import NO_COMPILER
+    base = _linux(parse_nvidia_smi(_read("nvidia_smi_5080_win.csv")))
+    for cc, mark in (("", "! GPU kernels slower (below)"), ("/usr/bin/gcc", "✓ for the GPU kernels")):
+        s = dataclasses.replace(base, c_compiler=cc)
+        b = choose_build(s)
+        assert b.kind == "cuda" and b.ok
+        row = [ln for ln in F.summary_lines(s, b, str(tmp_path), 18, 100) if "Compiler" in ln]
+        assert len(row) == 1 and row[0].endswith(mark) and len(row[0]) <= 78, row
+        assert F.compiler_note(s, b) == (NO_COMPILER if not cc else "")
+    assert not any("Compiler" in ln for ln in F.summary_lines(base, choose_build(base), str(tmp_path), 18, 100))
+    cpu = dataclasses.replace(_linux(), c_compiler="")
+    assert F.compiler_note(cpu, choose_build(cpu)) == ""
+
+
+def test_disk_need_per_build():
+    """On a cluster's BeeGFS (no hard links: uv's cache a second copy) a CUDA install peaks at 20.4 GB."""
+    assert F.DISK_GB["cuda"] >= 21 and F.DISK_GB["cpu"] >= 5 and F.GPU_DISK_GB == F.DISK_GB["cuda"]
+
+
+def test_empty_cache_runs_uv_and_never_fails_the_install(tmp_path):
+    from celeris.installer import InstallError, NO_CONFIG
+    calls = []
+
+    class R:
+        def __init__(self, fail=False):
+            self.fail = fail
+
+        def run(self, cmd, label, **k):
+            calls.append((cmd, label))
+            if self.fail:
+                raise InstallError("uv cache clean stopped")
+
+        def log(self, *a, **k):
+            pass
+    F.empty_cache(R(), str(tmp_path), "uv")
+    assert calls == []                                  # (no cache folder: nothing to do)
+    (tmp_path / "cache").mkdir()
+    F.empty_cache(R(), str(tmp_path), "/x/uv")
+    assert calls[-1][0] == ["/x/uv", "cache", "clean", NO_CONFIG]
+    F.empty_cache(R(fail=True), str(tmp_path), "uv")   # (logged, not raised)
+    n = len(calls)
+    if hasattr(os, "symlink"):
+        other = tmp_path.parent / (tmp_path.name + "_shared")
+        other.mkdir()
+        (tmp_path / "cache").rmdir()
+        try:
+            os.symlink(other, tmp_path / "cache", target_is_directory=True)
+        except OSError:
+            return
+        F.empty_cache(R(), str(tmp_path), "uv")         # (a link to a cache elsewhere: never cleaned)
+        assert len(calls) == n
+
+
 def test_ask_without_terminal_stops():
     with pytest.raises(installer.InstallError) as e:
         F.Console(interactive=False, yes=False).ask("Continue? [Y/n]", "y")
@@ -231,11 +288,31 @@ def test_main_dry_run_cpu(world, capsys):
     assert rec["dry_run"] is True and rec.get("complete") is False
     assert rec["build"]["kind"] == "cpu" and rec["version"] == "1.2.3"
     assert FakeRunner.made == []                     # the dry-run Runner, not the real one
+    # no file of the install: no copy of the release (app), no environment files - the record and the log only
+    assert sorted(os.listdir(world["prefix"])) == ["install.json", "install.log"], sorted(os.listdir(world["prefix"]))
     log = open(world["log"], encoding="utf-8").read()
     assert "torch" in log and "--index-url" in log and "survey: " in log and "build: " in log
     out = capsys.readouterr().out
     assert "Traceback" not in out and "Dry run done" in out
     assert os.path.join(world["prefix"], "env") in out and "--uninstall" in out
+    # review 045 I2-9: the launcher's own uv / Python may have been downloaded; the line says what was not
+    assert "nothing was downloaded into" in out and "nothing was downloaded." not in out
+    # review 045 I2-2: download and disk said apart, per build (CPU here), the cache emptied at the end
+    assert f"up to about {F._gb(F.DISK_GB['cpu'])} GB of disk" in out and "download cache is emptied" in out
+
+
+def test_a_dry_run_leaves_an_app_backup_it_did_not_make(world, capsys):
+    """A folder holding a dry run's record and an app.old (an install stopped in its swap): a dry run again writes its
+    record and changes nothing else - the app.old is not its own backup (it replaced no app), so it is not dropped."""
+    old = os.path.join(world["prefix"], "app.old")
+    os.makedirs(old)
+    with open(os.path.join(old, "kept"), "w", encoding="utf-8") as f:
+        f.write("kept")
+    installer.write_record(world["prefix"], {"version": "1.2.3", "dry_run": True, "complete": False})
+    assert _main(world, "--gpu", "cpu", "--dry-run") == 0, capsys.readouterr().out
+    assert open(os.path.join(old, "kept"), encoding="utf-8").read() == "kept"
+    assert not os.path.exists(os.path.join(world["prefix"], "app"))
+    assert installer.read_record(world["prefix"])["dry_run"] is True
 
 
 def test_main_with_fake_runner_runs_doctor_and_completes(world, capsys):
@@ -320,7 +397,7 @@ def test_low_disk_stops_before_download(world, capsys):
     world["free"] = 5.0
     assert _main(world) == 1
     out = capsys.readouterr().out
-    assert F.MESSAGES["disk"].split("{")[0] in out and "12 GB" in out
+    assert F.MESSAGES["disk"].split("{")[0] in out and f"{F.DISK_GB['cuda']} GB" in out
     assert _ends_with_log(out, world["log"])
     assert FakeRunner.made == []
     assert not os.path.exists(os.path.join(world["prefix"], "app"))
@@ -1108,6 +1185,37 @@ def test_cpu_reinstall_failure_keeps_environment_without_pinning_untested_build(
     assert any("doctor" in c for c in cmds)
 
 
+def test_after_a_dry_run_an_unreachable_cpu_index_still_says_the_install_is_incomplete(world, capsys):
+    """A dry run left no app to put back: the next real install whose GPU test fails while the CPU build's index cannot
+    be reached says the environment is left as it is and the install incomplete, as without the dry run."""
+    world["system"] = _linux([_arc()])
+    assert _main(world, "--dry-run") == 0
+    assert installer.read_record(world["prefix"])["dry_run"] is True
+    capsys.readouterr()
+    FakeRunner.made, FakeRunner.doctor = [], {"ok": True, "kind": "cpu"}
+    world["net"] = {"https://download.pytorch.org/whl/cpu/": "tls"}
+    assert _main(world) == 1
+    out = capsys.readouterr().out
+    assert "CPU build of PyTorch" in out and "left as it is" in out, out
+
+
+def test_a_stale_dry_run_record_over_an_app_still_puts_the_app_back(world, capsys):
+    """A dry run's record over an installed app (a record that is not the folder's truth): the app is there, so a real
+    install whose GPU test fails while the CPU build's index cannot be reached puts it back, as under any record."""
+    world["system"] = _linux([_arc()])
+    app = os.path.join(world["prefix"], "app")
+    os.makedirs(app)
+    with open(os.path.join(app, "kept"), "w", encoding="utf-8") as f:
+        f.write("kept")
+    installer.write_record(world["prefix"], {"version": "1.2.3", "dry_run": True, "complete": False})
+    FakeRunner.doctor = {"ok": True, "kind": "cpu"}
+    world["net"] = {"https://download.pytorch.org/whl/cpu/": "tls"}
+    assert _main(world) == 1
+    out = capsys.readouterr().out
+    assert "were put back" in out and "left as it is" not in out, out
+    assert open(os.path.join(app, "kept"), encoding="utf-8").read() == "kept", out
+
+
 def test_cpu_index_unreachable_leaves_the_environment_and_says_so(world, capsys):
     world["system"] = _linux([_arc()])
     FakeRunner.doctor = {"ok": True, "kind": "cpu"}
@@ -1280,6 +1388,21 @@ def test_explicit_build_below_the_driver_floor_warns_and_installs(world, capsys)
     out = capsys.readouterr().out
     assert "Warning: the CUDA 13.0 build (cu130) needs NVIDIA driver 580 or newer" in out
     assert installer.read_record(world["prefix"])["build"]["index"] == "cu130"
+
+
+def test_a_dry_run_with_gpu_cpu_does_not_choose_the_next_installs_build(world, monkeypatch):
+    """--gpu cpu --dry-run on a computer with a CUDA card writes its record (dry_run, the CPU build) for inspection;
+    the next real install without flags chooses as if no install were there (CUDA), not the dry run's CPU."""
+    world["system"] = _linux([GPU("nvidia", "NVIDIA GeForce RTX 4090", 24.0, "580.65.06", "8.9")])
+    monkeypatch.setattr(F, "dashboard_running", lambda prefix: False)
+    assert _main(world, "--gpu", "cpu", "--dry-run") == 0
+    rec = installer.read_record(world["prefix"])
+    assert rec["dry_run"] is True and rec["build"]["env"] == {"CELERIS_DEVICE": "cpu"}
+    FakeRunner.made = []
+    assert _main(world) == 0
+    rec = installer.read_record(world["prefix"])
+    assert rec["complete"] is True and "dry_run" not in rec
+    assert rec["build"]["kind"] == "cuda" and "CELERIS_DEVICE" not in (rec["build"].get("env") or {}), rec["build"]
 
 
 def test_gpu_cpu_is_kept_by_a_later_install_without_flags(world, monkeypatch, capsys):
@@ -1731,3 +1854,66 @@ def test_ignore_incomplete_supported_gpu_fallback(complete, installed):
     key, identity = F._fallback_id(build, system)
     rec = {"complete": complete, key: dict(identity, cpu_installed=installed)}
     assert F._choose(F._parse([]), system, rec).kind == "cuda"
+
+
+def _m2_max():
+    return System("macos", "macOS 27.3", "arm64", False, None, "Apple M2 Max", 12, 96.0, None,
+                  [GPU("apple", "Apple M2 Max", 96.0, "", "")])
+
+
+@pytest.mark.parametrize("repaired", [True, False])
+def test_a_missing_module_in_the_gpu_test_is_repaired_never_the_cpu_build(world, monkeypatch, capsys, repaired):
+    """Issue 5: the GPU test stopped on `import matplotlib` (metadata without files from a stopped install); the
+    installer answered "the GPU test gave no result" with the CPU build. Now the environment is checked, its packages
+    installed again and the GPU tested again; an environment that stays incomplete stops with a plain message."""
+    world["system"] = _m2_max()
+    output, state = FakeRunner.output, {"doctors": 0, "reinstalled": []}
+    missing = installer.EnvCheck(
+        ["matplotlib", "torch"], [{"name": "matplotlib", "why": "2 of its 3 files are missing", "unreadable": False,
+                                   "tops": ["matplotlib"], "modules": ["matplotlib"], "listed": 3,
+                                   "dist_info": "/x"}], ["celeris", "matplotlib", "torch"],
+        ["torch"], cli={"error": "ModuleNotFoundError: No module named 'matplotlib'", "missing": "matplotlib"})
+
+    def doctor(self, cmd, step, **kwargs):
+        if "doctor" in cmd:
+            state["doctors"] += 1
+            if not (repaired and state["reinstalled"]):
+                self.calls.append(list(cmd))
+                return ""                     # the traceback went to stderr: no JSON
+        return output(self, cmd, step, **kwargs)
+
+    def run(self, cmd, step, on_line=None):
+        self.calls.append(list(cmd))
+        state["reinstalled"] += [cmd[i + 1] for i, x in enumerate(cmd) if x == "--reinstall-package"]
+        return 0
+
+    def check(prefix, runner, imports=True):  # install_into's own checks pass; the test's import fails
+        return missing if state["doctors"] and not (repaired and state["reinstalled"]) else None
+
+    monkeypatch.setattr(FakeRunner, "output", doctor)
+    monkeypatch.setattr(FakeRunner, "run", run)
+    monkeypatch.setattr(installer, "check_environment", check)
+    code = _main(world)
+    out = capsys.readouterr().out
+    cmds = [" ".join(c) for r in FakeRunner.made for c in r.calls]
+    assert not any("whl/cpu" in c for c in cmds) and "CPU build" not in out
+    assert state["reinstalled"] == ["matplotlib"] and state["doctors"] == 2
+    assert "The Python environment is incomplete: matplotlib is missing. The GPU was not tested." in out
+    rec = installer.read_record(world["prefix"])
+    assert rec["build"]["kind"] == "mps"
+    if repaired:
+        assert code == 0 and rec["complete"] is True
+    else:
+        assert code == 1 and rec["complete"] is False and "gpu_fallback" not in rec
+        assert f"Delete the folder {os.path.join(world['prefix'], 'env')}" in out
+        assert _ends_with_log(out, world["log"])
+
+
+def test_an_install_folder_on_a_fat_drive_copies_packages(world, monkeypatch):
+    monkeypatch.setattr(installer, "filesystem", lambda p, mounts=None, case_insensitive=None: "exfat")
+    assert _main(world, "--gpu", "cpu") == 0
+    assert FakeRunner.made[0].env["UV_LINK_MODE"] == "copy"
+    assert "uv copies packages (UV_LINK_MODE=copy)" in open(world["log"], encoding="utf-8").read()
+    monkeypatch.setattr(installer, "filesystem", lambda p, mounts=None, case_insensitive=None: "apfs")
+    assert _main(world, "--gpu", "cpu") == 0
+    assert "UV_LINK_MODE" not in FakeRunner.made[-1].env

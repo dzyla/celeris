@@ -62,6 +62,7 @@ from .structor_start import HOLD as START_HOLD
 from .structor_start import TRIM as START_TRIM
 
 WEIGHTS_FORMAT = 2          # the weight file's layout (1: detector, linker, stage2 None; 2: stage2 = the graph network)
+UNPLACED = ("keep", "composition", "drop")   # trace_map's unplaced: the pieces the register placed in no sequence
 SETTINGS_FORMAT = 2         # run settings (1: builder linker, det_cut, u, register, prune, thr, halo; 2: + builder
                             # stage2 with its keep cut `cut`, regroup = copies by spatial continuity)
 WEIGHTS = dict(name="structor-w2", file="structor-w2.pt", bytes=17_690_220,
@@ -231,6 +232,9 @@ def link_stage1(c: dict, W: Weights, st: dict, log=print, **_) -> tuple:
         return ix, -np.ones(len(ix), int), c["score"][ix]
     nbr, ls, lp = sn.linker_out(W.linker, c, ix)
     e, cost, uo, ui = sn.edge_costs(nbr, ls, lp)
+    from . import structor_view as sv
+    if sv.active() is not None:
+        sv.active().edges(c["ca"][ix], e, np.exp(-cost), len(ix))
     succ = tr.link(len(ix), e, cost, uo + st["u"], ui + st["u"])
     return ix, succ, c["score"][ix]
 
@@ -247,6 +251,9 @@ def link_stage2(c: dict, W: Weights, st: dict, log=print, vol=None, sp=None, dev
     ix = r["order"][r["keep"][r["order"]] >= st["cut"]]
     succ = s2.links(r, ix, st["u"])
     nodes = dict(ca=r["pos"], n=r["n"], c=r["c"], aa_prob=r["aa"])
+    from . import structor_view as sv
+    if sv.active() is not None:
+        sv.active().edges2(r, ix)
     log(f"[structor] stage 2: {len(r['pos']):,} candidates, {len(ix):,} kept (keep >= {st['cut']})")
     return ix, succ, r["keep"][ix], nodes
 
@@ -322,36 +329,49 @@ def _shift(m, d):
 
 
 def detect(vol, apix: float, W: Weights, dev, log=print, times: dict | None = None, region=None,
-           info: dict | None = None) -> dict:
+           info: dict | None = None, tag: str = "", prepared: dict | None = None) -> dict:
     """The detector's C-alpha candidates in a map (structor_nets.candidates at the weight file's threshold and halo);
     times gets prepare / detector seconds. region (Region, on vol's grid): the detector still reads the whole map,
     normalised as without it, but tiles outside the region are not run and candidates outside it are dropped; info
-    gets tiles / tiles_skipped / masked_out."""
+    gets tiles / tiles_skipped / masked_out. tag: which search this is (choose_hand: "as given" / "mirrored"; the
+    job's live view, structor_view.py). prepared (a dict) gets the detector's input map and its spacing (v, sp:
+    structor_nets.prepare's), for a builder that reads the same map."""
     from . import gpu, progress
     from . import structor_nets as sn
+    from . import structor_view as sv
     st = W.settings
     times = {} if times is None else times
+    vw = sv.active()
     t0 = time.perf_counter()
     v, sp = sn.prepare(np.asarray(vol, np.float32), (apix, apix, apix), dev)
     times["prepare"] = time.perf_counter() - t0
     t1 = time.perf_counter()
     steps = progress.Steps(1, "tiles", log=log, tag="[structor]")
+    hold = {}
+    if vw is not None:
+        vw.detect_begin(tag, vol, sp)
 
     def on_tile(i, n):
         steps.n = max(1, int(n))
         steps(i)
+        if vw is not None and "tiles" in hold:
+            vw.detect_tick(hold["tiles"], i, n, force=i >= n)
+    ti = {}
     if region is None:
-        c = sn.candidates(v, sp, W.detector, st["thr"], dev, st["halo"], on_tile=on_tile)
+        c = sn.candidates(v, sp, W.detector, st["thr"], dev, st["halo"], on_tile=on_tile, hold=hold, stats=ti)
     else:
-        ti = {}
         c = sn.candidates(v, sp, W.detector, st["thr"], dev, st["halo"], on_tile=on_tile,
-                          keep=region.tiles(v.shape, sp), stats=ti)
+                          keep=region.tiles(v.shape, sp), stats=ti, hold=hold)
         c, out = mask_candidates(c, region)
         if info is not None:
             info.update(ti, masked_out=out)
     if gpu.is_gpu(dev):
         gpu.synchronize(dev)
     times["detector"] = time.perf_counter() - t1
+    if vw is not None:
+        vw.detected(tag, c, hold.get("tiles"), st["thr"], st.get("det_cut"), times["detector"] + times["prepare"], ti)
+    if prepared is not None:
+        prepared.update(v=v, sp=sp)
     del v
     return c
 
@@ -557,12 +577,17 @@ def choose_hand(vol, apix: float, W: Weights, dev, log=print, region=None) -> di
     given + left in the mirror vs the reverse), and when they are still too few, the residues in linked fragments, more
     by HAND_LINK_MARGIN in one hand; else "not determined" (built as given). dict(hand (HANDS), candidates (of the map to build in),
     evidence {as given, mirrored}, seconds, mask (the detector's tiles / tiles_skipped / masked_out for those
-    candidates; None without a region)). region (Region): candidates outside it are not used (the mirror image's
-    search with the region mirrored)."""
+    candidates; None without a region), prepared (the detector's input map of the hand chosen and its spacing, {v,
+    sp}, when the weight file's builder reads the map - trace_map's `prepared`, so that it is not resampled a second
+    time - else None)). region (Region): candidates outside it are not used (the mirror image's search with the region
+    mirrored)."""
     from .voltools import flip_hand
     t0 = time.perf_counter()
     i0, i1 = {}, {}
-    c0 = detect(vol, apix, W, dev, log=log, **({} if region is None else dict(region=region, info=i0)))
+    keeps = BUILDER_NEEDS_MAP.get(W.settings.get("builder", "linker"), lambda w: False)(W)
+    p0, p1 = ({}, {}) if keeps else (None, None)
+    c0 = detect(vol, apix, W, dev, log=log, tag="as given", prepared=p0,
+                **({} if region is None else dict(region=region, info=i0)))
     e0 = hand_evidence(c0, W)
     ev = {"as given": e0}
     R, L = e0["right"], e0["left"]
@@ -574,7 +599,7 @@ def choose_hand(vol, apix: float, W: Weights, dev, log=print, region=None) -> di
         log("[structor] " + (f"the map's helices are left-handed ({why}): searching its mirror image" if hand else
                               f"too few helices to call the hand ({R} right-, {L} left-handed residues in helical runs): "
                               "searching the mirror image too"))
-        c1 = detect(np.asarray(flip_hand(vol)), apix, W, dev, log=log,
+        c1 = detect(np.asarray(flip_hand(vol)), apix, W, dev, log=log, tag="mirrored", prepared=p1,
                     **({} if region is None else dict(region=region.mirrored(), info=i1)))
         e1 = hand_evidence(c1, W)
         ev["mirrored"] = e1
@@ -595,12 +620,23 @@ def choose_hand(vol, apix: float, W: Weights, dev, log=print, region=None) -> di
     log(f"[structor] hand: {hand} ({why}; {time.perf_counter() - t0:.1f} s)")
     return dict(hand=hand, why=why, candidates=c1 if hand == "mirrored" else c0, evidence=ev,
                 seconds=round(time.perf_counter() - t0, 2),
-                mask=None if region is None else (i1 if hand == "mirrored" else i0))
+                mask=None if region is None else (i1 if hand == "mirrored" else i0),
+                prepared=((p1 if hand == "mirrored" else p0) or None) if keeps else None)
+
+
+def clean_sequences(seqs: dict | None) -> dict | None:
+    """Sequences as the register reads them: one-letter codes in upper case without white space (the register knows
+    the 20 upper-case letters; any other letter is a position of unknown type). The job's sequences come so from the
+    sample (sample_sequences); a caller of build / trace_map may give them as typed."""
+    if not seqs:
+        return seqs
+    return {k: "".join(str(v).split()).upper() for k, v in seqs.items()}
 
 
 def trace_map(vol, apix: float, seqs: dict | None, W: Weights, dev, seqfree_types: str = "predicted",
               chain_ids_of=None, candidates=None, on_stage=None, log=print, mpnn: bool = False, region=None,
-              mask_info: dict | None = None, symmetry: dict | None = None) -> dict:
+              mask_info: dict | None = None, symmetry: dict | None = None, prepared: dict | None = None,
+              unplaced: str = "keep", copies: dict | None = None) -> dict:
     """Steps 1 - 5 (no refinement): dict(trace, built, pruned (modelval.Model, voxel 0 at 0), stats, per-residue rows).
     candidates: the detector's output given (tests), else the detector runs. mpnn: the residue-type profile (PROFILES; skipped
     without its weights) of the traced fragments in the register's emissions (and in sequence-free residue names), weight mpnn_weight(st).
@@ -608,21 +644,32 @@ def trace_map(vol, apix: float, seqs: dict | None, W: Weights, dev, seqfree_type
     detector's pass that made the given candidates reported (choose_hand's "mask"); stats["mask"] = tiles,
     tiles_skipped, masked_out (None without a region). symmetry: a stated point group for the copies
     (structor_sym.assign: {group, source, copies {entity: stated copies}, mirrored, res_a[, centre, note]}; the
-    centre defaults to the box centre voxel); None or C1: structor_trace.assign. stats["symmetry"]: its record."""
+    centre defaults to the box centre voxel); None or C1: structor_trace.assign. stats["symmetry"]: its record.
+    prepared: with candidates given, the detector's input map they were found in ({v, sp}: detect's / choose_hand's
+    "prepared", of this same vol) for a builder that reads the map; None: prepared here.
+    unplaced (with sequences; UNPLACED): what happens to the pieces the register placed in no sequence - keep them all,
+    composition (those past the stated components' size, structor_trace.beyond_composition, nearest the placed model
+    kept first; copies: {entity: stated copies}) or drop (every one); the pieces left out join the pruned candidates
+    and stats["residues_beyond_composition"] counts them."""
     from . import progress
     from . import structor_nets as sn
     from . import structor_trace as tr
     st = W.settings
+    seqs = clean_sequences(seqs)
     times = {}
     needs_map = BUILDER_NEEDS_MAP.get(st.get("builder", "linker"), lambda w: False)(W)
     mi = None if region is None else dict(mask_info or {})
     if candidates is None:
-        progress.stage("detect")
-        c = detect(vol, apix, W, dev, log=log, times=times, **({} if region is None else dict(region=region, info=mi)))
-        v = sp = None                   # (detect drops its resampled map: a builder reading the map prepares it again)
+        if progress.current() != "detect":     # (the job enters it before its hand choice: its start is kept)
+            progress.stage("detect")
+        pk = {} if needs_map else None  # (a builder reading the map takes the detector's input: not prepared twice)
+        c = detect(vol, apix, W, dev, log=log, times=times, prepared=pk,
+                   **({} if region is None else dict(region=region, info=mi)))
     else:
         c = candidates
-        v = sp = None
+        pk = prepared if needs_map else None
+    v, sp = (pk.get("v"), pk.get("sp")) if pk else (None, None)
+    pk = None
     if region is not None:              # (given candidates: dropped here; the detector's pass dropped its own)
         c, out = mask_candidates(c, region)
         mi["masked_out"] = int(mi.get("masked_out", 0)) + out
@@ -702,6 +749,28 @@ def trace_map(vol, apix: float, seqs: dict | None, W: Weights, dev, seqfree_type
     pieces, resn, chains, nums, flipped, guessed = tr.layout(
         kept, pos, ent, cop, lab, seqs or {}, aa_prob=named_prob if (not seqs and seqfree_types == "predicted") else None,
         chain_ids_of=chain_ids_of)
+    if unplaced not in UNPLACED:
+        raise ValueError(f"{NAME}: unplaced is one of {', '.join(UNPLACED)}, not {unplaced!r}")
+    out_n, budget = 0, None
+    if seqs and unplaced != "keep":
+        if unplaced == "drop":
+            out = [k for k, p in enumerate(pieces) if not (lab[np.asarray(p, int)] > 0).any()]
+        else:
+            budget = tr.composition_budget(seqs, copies, ent, lab)
+            out = tr.beyond_composition(pieces, pos, lab, keep_score, budget)
+        if out:                             # laid out again without them: chain ids stay consecutive; each piece keeps
+            gone = set(out)                 # its turn (the pieces are already in sequence order)
+            turned = {tuple(p): f for p, f in zip(pieces, flipped)}
+            dropped = dropped + [pieces[k] for k in out]
+            out_n = int(sum(len(pieces[k]) for k in out))
+            out_res = {int(i) for k in out for i in pieces[k]}
+            kept = [f for f in kept if any(int(i) not in out_res for i in f)]  # (fragments with a residue in the model)
+            pieces, resn, chains, nums, _f, guessed = tr.layout(
+                [p for k, p in enumerate(pieces) if k not in gone], pos, ent, cop, lab, seqs, chain_ids_of=chain_ids_of)
+            flipped = [turned.get(tuple(p), False) for p in pieces]
+            log(f"[structor] {out_n:,} unplaced residues in {len(out):,} pieces left out of the model" +
+                (f" (past the {budget:,} residues of the stated components)" if budget is not None else "") +
+                "; they are written with the pruned candidates")
     trace = tr.ca_model(pieces, pos, resn, chains, nums, b=100.0 * keep_score)
     pruned = None
     if dropped:                             # one chain Z, each dropped fragment its own run of numbers (gaps of 2)
@@ -720,11 +789,16 @@ def trace_map(vol, apix: float, seqs: dict | None, W: Weights, dev, seqfree_type
         on_stage("built", built, None)
     rows = []
     aa_index = {v: k for k, v in tr.THREE.items()}
+    def named_by(i):                    # (a sequence letter with no amino acid - X, U, B, Z - is built as ALA)
+        if lab[i] > 0:
+            q = str((seqs or {}).get(ent[i], ""))[lab[i] - 1:lab[i]]
+            return "sequence" if q in tr.THREE else f"sequence letter {q or '?'}, built as ALA"
+        return "network guess" if guessed[i] else "poly-Ala"
     for p in pieces:
         for i in p:
             a1 = aa_index.get(resn[i])
             rows.append(dict(chain=str(chains[i]), number=int(nums[i]), residue=str(resn[i]),
-                             named_by="sequence" if lab[i] > 0 else ("network guess" if guessed[i] else "poly-Ala"),
+                             named_by=named_by(i),
                              entity=str(ent[i]) if lab[i] > 0 else "", detector_score=round(float(keep_score[i]), 4),
                              type_probability=round(float(prob[i][tr.AA1_INDEX[a1]]), 4) if a1 else None))
     placed = int((lab[np.concatenate([np.asarray(p, int) for p in pieces])] > 0).sum()) if pieces else 0
@@ -735,6 +809,7 @@ def trace_map(vol, apix: float, seqs: dict | None, W: Weights, dev, seqfree_type
     stats = dict(candidates=int(len(c["ca"])), candidates_used=int(n), fragments=int(len(frags)),
                  fragments_kept=int(len(kept)), fragments_pruned=int(len(dropped)),
                  residues_pruned=int(sum(len(f) for f in dropped)), residues=int(len(trace)),
+                 residues_beyond_composition=out_n, composition_residues=budget,
                  chains=int(len(set(map(str, chains[np.concatenate([np.asarray(p, int) for p in pieces])])))) if pieces else 0,
                  residues_placed=placed, residues_guessed=int(sum(1 for r in rows if r["named_by"] == "network guess")),
                  copies_found={k: len(v) for k, v in copies.items()},
@@ -742,11 +817,22 @@ def trace_map(vol, apix: float, seqs: dict | None, W: Weights, dev, seqfree_type
                  seconds={k: round(v, 2) for k, v in times.items()}, mask=mi)
     if sym_info is not None:
         stats["symmetry"] = sym_info
+    from . import structor_view as sv
+    if sv.active() is not None:
+        sv.active().traced(pieces, pos, chains, dropped, stats, seqs)
     return dict(trace=trace, built=built, pruned=pruned, stats=stats, rows=rows)
 
 
+def _view_facts(stage: str, sv_rows: str, summary: dict):
+    """A stage's numbers for the job's live view (structor_view.py), when there is one."""
+    from . import structor_view as sv
+    if sv.active() is not None:
+        sv.active().facts_of(stage, sv_rows, summary)
+
+
 def finish(m, vol, apix: float, res: float, half1=None, half2=None, origin=(0.0, 0.0, 0.0), side_chains: bool = True,
-           iters: int = 100, on_level=None, log=print, extra=None, extra2="same", refine_kw=None, dev=None) -> dict:
+           iters: int = 100, on_level=None, log=print, extra=None, extra2="same", refine_kw=None, dev=None,
+           finalize: bool = False, sequence: str = "") -> dict:
     """refine_model (no rotamers, no B) -> side chains (sidechains.build_side_chains) -> refine_model (rotamers, B);
     on_level(label, model, xyz) after every blur level. extra: refine_model's
     extra restraints in the first refinement and, with extra2 "same", in the second too (else extra2 there; None:
@@ -769,12 +855,21 @@ def finish(m, vol, apix: float, res: float, half1=None, half2=None, origin=(0.0,
                          on_level=hook("refinement 1"), **ex, **kw)
     m1 = r1["model"]
     out["stages"]["refine1"] = r1["summary"]
+    _view_facts("refine", sv_rows="refine", summary=r1["summary"])
     if side_chains:
         progress.stage("side_chains")
         on = {} if dev is None else dict(device=dev, work_device=os.environ.get("CELERIS_SC_DEVICE") or dev)
-        s = sc.build_side_chains(m1, vol, apix, origin, res, half1, half2, log=log, **on)   # (CELERIS_SC_DEVICE still wins)
+        if finalize:                # every residue named by its atoms, every side chain of its type built (modelfinalize.py)
+            from . import modelfinalize as mfin
+            fo = mfin.finalize(m1, vol, apix, origin, res, half1, half2, sequence=sequence, log=log,
+                               **({} if dev is None else dict(device=dev, work_device=on.get("work_device"))))
+            s = dict(model=fo["model"], summary=dict(fo["side_chains"] or {}, finalize=fo["summary"]))
+            out["finalize_table"] = fo["table"]
+        else:
+            s = sc.build_side_chains(m1, vol, apix, origin, res, half1, half2, log=log, **on)   # (CELERIS_SC_DEVICE still wins)
         m1 = s["model"]
         out["stages"]["side_chains"] = s["summary"]
+        _view_facts("side_chains", sv_rows="side_chain", summary=s["summary"])
         out["side_chains_model"] = m1
         if on_level is not None:
             on_level("side chains placed", m1, None)
@@ -783,6 +878,7 @@ def finish(m, vol, apix: float, res: float, half1=None, half2=None, origin=(0.0,
                              on_level=hook("refinement 2"), **ex2, **kw)
         m1 = r2["model"]
         out["stages"]["refine2"] = r2["summary"]
+        _view_facts("refine2", sv_rows="refine", summary=r2["summary"])
     out["model"] = m1
     return out
 
@@ -791,7 +887,8 @@ def build(vol, apix: float, res: float, seqs: dict | None = None, half1=None, ha
           seqfree_types: str = "predicted", chain_ids_of=None, refine: bool = True, side_chains: bool = True,
           iters: int = 100, on_stage=None, on_level=None, candidates=None, log=print, mpnn: bool = False,
           nucleic: dict | None = None, region=None, mask_info: dict | None = None, symmetry: dict | None = None,
-          start=None, fill: bool = True, hold: float | None = None, workdir: str = "") -> dict:
+          start=None, fill: bool = True, hold: float | None = None, workdir: str = "", finalize: bool = False,
+          prepared: dict | None = None, unplaced: str = "keep", copies: dict | None = None) -> dict:
     """The whole pipeline on one map (z, y, x, cubic, voxel 0 at 0 A): trace, built, refined (None without refine),
     pruned, stats, rows, refine stages. nucleic: build nucleic acid too ({"seqs": {name: (kind, sequence)}} or {}:
     structor_nucleic.add_to, before the refinement). region (Region on the map's grid): C-alpha and P candidates
@@ -800,7 +897,9 @@ def build(vol, apix: float, res: float, seqs: dict | None = None, half1=None, ha
     map traced and threaded as without one, the start model kept and the traced residues taken only where it has none,
     missing parts built (fill, with sequences; workdir: the editor engine's folder), refined with its residues held
     (hold: weight, None the default); None (the default) runs as without (structor_start). dev: every stage's device,
-    the refinements and side chains too (None: the GPU when there is one)."""
+    the refinements and side chains too (None: the GPU when there is one). prepared: trace_map's (the detector's
+    input map of the given candidates). unplaced / copies: trace_map's (with a start model every piece is kept: its
+    unplaced runs may fill the start model's gaps)."""
     from . import gpu
     from .engine import cap_memory
     dev = dev or gpu.default()
@@ -809,7 +908,9 @@ def build(vol, apix: float, res: float, seqs: dict | None = None, half1=None, ha
     if start is not None and nucleic is not None:
         raise ValueError(f"{NAME}: nucleic acid is not built on top of a start model")
     W = load_weights(weights, dev, log=log)
+    seqs = clean_sequences(seqs)
     r = trace_map(vol, apix, seqs, W, dev, seqfree_types, chain_ids_of, candidates, on_stage, log, mpnn=mpnn,
+                  prepared=prepared, unplaced="keep" if start is not None else unplaced, copies=copies,
                   **({} if region is None else dict(region=region, mask_info=mask_info)),
                   **({} if symmetry is None else dict(symmetry=dict(symmetry, res_a=symmetry.get("res_a") or res))))
     r["weights"] = W
@@ -828,9 +929,11 @@ def build(vol, apix: float, res: float, seqs: dict | None = None, half1=None, ha
     if refine and len(r["built"]):
         t1 = time.perf_counter()
         fin = finish(r["built"], vol, apix, res, half1, half2, (0.0, 0.0, 0.0), side_chains, iters, on_level, log,
-                     **({} if extra is None else dict(extra=extra)), **({} if start is None else fin_kw), dev=dev)
+                     **({} if extra is None else dict(extra=extra)), **({} if start is None else fin_kw), dev=dev,
+                     finalize=finalize, sequence="\n".join(f">entity_{i}\n{v}" for i, v in enumerate((seqs or {}).values())))
         r["refined"] = fin["model"]
         r["refine_stages"] = fin["stages"]
+        r["finalize_table"] = fin.get("finalize_table")
         r["stats"]["seconds"]["refine_sidechains"] = round(time.perf_counter() - t1, 2)
     if seqs and W.settings.get("regroup") and start is None:   # copies by spatial continuity on the finished model
                                                                 # (names only; a start model's chains are the copies)
@@ -840,7 +943,8 @@ def build(vol, apix: float, res: float, seqs: dict | None = None, half1=None, ha
 
 def regroup(r):
     """The finished model's copies assembled again by spatial continuity (structor_trace.regroup_chains on the refined
-    model, else the built one); the same chain moves applied to the built model, the trace and the residue rows.
+    model, else the built one); the same chain moves applied to the built model, the trace, the residue rows and
+    finalize's table (the job then writes the trace and the built model again: run_into).
     Components whose copies a stated point group placed (structor_sym) keep them: their copies are operator images,
     and continuity alone could join pieces of two copies again."""
     from . import structor_trace as tr
@@ -859,6 +963,12 @@ def regroup(r):
         row["chain"] = moves.get((row["chain"], int(row["number"])), row["chain"])
     r["rows"].sort(key=lambda x: (len(x["chain"]), x["chain"], x["number"]))
     r["stats"]["residues_regrouped"] = len(moves)
+    if r.get("trace") is not None and len(r["trace"]) and "chains" in r["stats"]:
+        r["stats"]["chains"] = int(len(set(map(str, np.asarray(r["trace"].chain)))))    # (as trace_map counts them)
+    for row in r.get("finalize_table") or []:       # (finalize ran on the model before its chains moved)
+        num = "".join(ch for ch in str(row.get("num", "")) if ch.isdigit() or ch == "-")
+        if num not in ("", "-"):
+            row["chain"] = moves.get((str(row.get("chain")), int(num)), row.get("chain"))
 
 
 # ------------------------------------------------------------------------------------------------- sequences
@@ -903,8 +1013,10 @@ class StructorSettings:
                                     # chains; none: sequence-free (no register: residue names are guesses)
     components: str = ""            # the sample's components to use (names, comma-separated); empty: every protein
                                     # component with a sequence
-    symmetry: str = field(default="sample", kw_only=True)  # keep mpnn as the third positional setting
-                                    # point group relating copies about the box centre (structor_sym): operator images
+
+    # (kw_only: mpnn stays the third positional setting)
+    symmetry: str = field(default="sample", kw_only=True)  # point group relating copies about the box centre
+                                    # (structor_sym): operator images
                                     # of one subunit instead of chains joined by the junction test. sample: the sample's stated
                                     # symmetry (Project > Sample), C1 when it states none; or a group typed here (C1,
                                     # Cn, Dn, T, O, I), which wins over the sample's. Never detected. Used for an
@@ -920,6 +1032,9 @@ class StructorSettings:
     resolution_a: float = 0.0       # the map's resolution (A); 0: the map job's
     refine: bool = True             # refine the built model in the map (most of the job's time)
     side_chains: bool = True        # build side chains where the density supports them (between two refinements)
+    finalize: bool = False          # instead of that test: every residue named by the atoms it has (the sequence's type, else
+                                    # the map's: each type placed and fitted) and every side chain of that type built where
+                                    # the local resolution allows (modelfinalize.py); finalize.csv lists the changes
     glycans: str = "auto"           # N-glycans on N-X-S/T Asn after the refinement (structor_extras): sugars fitted in
                                     # half map 1, each kept only where half map 2 supports it; auto (when the sample's
                                     # sequences were threaded), on, off. 11 public EMDB maps at 2.0 - 3.3 A with
@@ -927,9 +1042,9 @@ class StructorSettings:
                                     # 41 % of the N-linked sugars back; 6 - 140 s per map
     waters: str = "off"             # waters at map peaks >= 1 rmsd 2.4 - 3.4 A from an N / O, >= 1 rmsd in both half
                                     # maps, falling off on every side, refined with one B each (structor_extras): auto
-                                    # (at 3.0 A or finer), on, off. Off: on the same 11 maps 2,661 placed, 1,094 within
+                                    # (at 3.0 A or finer), on, off (the default: on the same 11 maps 2,661 placed, 1,094 within
                                     # 1 A of a deposited water (precision 0.41 - 0.12 to 0.98 per map, as fully as
-                                    # each deposited model has its waters), recall 0.27 of the first shell
+                                    # each deposited model has its waters), recall 0.27 of the first shell)
     iters: int = 100                # L-BFGS iterations per blur level of each refinement
     validate: bool = True           # the model-vs-map report of the refined model (CC_mask, Q, geometry)
     q_scores: bool = True           # report: Q-scores per atom and residue
@@ -960,6 +1075,13 @@ class StructorSettings:
                                     # merged model leaves where its anchors read density (>= 1 z), lie within reach
                                     # and unbuilt density lies between them (a path of C-alphas through that density);
                                     # longer gaps and chain ends are left as the trace built them
+    unplaced: str = "keep"          # with sequences, the traced pieces placed in no sequence (poly-Ala): keep: every piece;
+                                    # composition (opt-in): keep those nearest the placed chains while the model holds no
+                                    # more residues than the sample's components (length x copies) - density of other
+                                    # molecules in the box is left out; drop: none (only residues placed in a sequence).
+                                    # Left-out pieces are written with the pruned candidates. composition is not the
+                                    # default: it was chosen after the sealed test's results (post hoc,
+                                    # records/benchmarks/structor-unplaced-composition.md) and waits for a held-out check
     start_hold: float = START_HOLD  # with a start model: weight of the restraints holding its residues to their shape
                                     # in the first refinement (local reference pairs); the
                                     # second, after the side chains, fits the map at HOLD_SECOND x this; 0: refined like
@@ -1084,12 +1206,15 @@ class _Stages:
         f = self.job.out(STAGE_FILES[key])
         mm = _shift(m, self.origin)
         mv.write_cif(f, mm, name=f"{self.job.name} {STAGE_LABELS[key]}")
-        res = len(np.unique(np.char.add(np.asarray(m.chain).astype(str), np.asarray(m.resseq).astype(str)))) if len(m) else 0
+        res = len(set(zip(np.asarray(m.chain).astype(str).tolist(), np.asarray(m.resseq).astype(str).tolist())))
         row = dict(key=key, label=STAGE_LABELS[key], file=self.project.rel(f), time=round(time.time(), 1), atoms=int(len(m)),
                    residues=int(res), chains=int(len(np.unique(np.asarray(m.chain).astype(str)))) if len(m) else 0,
                    **(extra or {}))
         self.d["stages"] = [s for s in self.d["stages"] if s["key"] != key] + [row]
         _write_json(self.path, self.d)
+        from . import structor_view as sv
+        if sv.active() is not None:
+            sv.active().model(key, m)
         return f
 
     def live(self, label: str, m, x):
@@ -1105,6 +1230,9 @@ class _Stages:
         _write_json(self.job.out(LIVE_FILE), d)
         self.d["live"] = dict(n=self.live_n, label=label, time=d["time"])
         _write_json(self.path, self.d)
+        from . import structor_view as sv
+        if sv.active() is not None:
+            sv.active().note(label)
 
     def end(self, **kw):
         self.d.update(done=True, **kw)
@@ -1136,16 +1264,34 @@ def from_sequence_settings(ms) -> StructorSettings:
 
 def run_into(project: Project, job, s: StructorSettings, comps: list | None = None, log=print) -> dict:
     """The build into `job` (a Structor job, or a Model from sequence job with source structor: comps = its
-    components, from the sample or its FASTA)."""
+    components, from the sample or its FASTA). Its stages' results are written as they come (structor_view.py: the
+    job page's slices, peaks, links and chains)."""
+    from . import structor_view as sv
+    sv.start(job, log)
+    failed = True
+    try:
+        out = _run_into(project, job, s, comps, log)
+        failed = False
+        return out
+    finally:
+        sv.finish(failed)
+
+
+RUN_STAGES = [("load", "Map and weights"), ("detect", "Find C-alphas"), ("trace", "Trace and thread"),
+              ("backbone", "Backbone"), ("refine", "Refine", ("detect", 15.0)),
+              ("side_chains", "Side chains", ("detect", 5.0)), ("refine2", "Refine again", ("detect", 15.0)),
+              ("extras", "Glycans and waters", ("detect", 3.0)),
+              ("report", "Report", ("detect", 2.0))]
+
+
+def _run_into(project: Project, job, s: StructorSettings, comps: list | None = None, log=print) -> dict:
     from . import gpu, progress
     from . import modelval as mv
     from .modelfit import FITTED_INTO, _link_or_copy, _target, _write_with_origin
     t0 = time.time()
-    progress.stages([("load", "Map and weights"), ("detect", "Find C-alphas"), ("trace", "Trace and thread"),
-                     ("backbone", "Backbone"), ("refine", "Refine", ("detect", 15.0)),
-                     ("side_chains", "Side chains", ("detect", 5.0)), ("refine2", "Refine again", ("detect", 15.0)),
-                     ("extras", "Glycans and waters", ("detect", 3.0)),
-                     ("report", "Report", ("detect", 2.0))])
+    progress.stages(RUN_STAGES)
+    from . import structor_view as sv
+    sv.active().declare(RUN_STAGES)
     progress.stage("load")
     tg = _target(project, job, s)          # voxels that are not cubes: resampled to cubes (maputil.to_cubic_voxels)
     apix, n = float(tg["apix"]), tg["map"].shape[0]
@@ -1164,6 +1310,7 @@ def run_into(project: Project, job, s: StructorSettings, comps: list | None = No
         + ("".join(f"; {c['name']} {c['length']} residues x {c['copies']}" + (f" (chains {', '.join(c['chains'])})" if c['chains'] else "")
                    for c in comps)))
     dev = gpu.default()
+    sv.active().frame(vol, apix, tg["origin"], res, mode, dev)
     W = load_weights(s.weights, dev, log=log)
     winfo = dict(name=W.info.get("name"), file=os.path.basename(W.path), sha256=W.sha256 or _sha256(W.path),
                  trained_on=(WEIGHTS["trained_on"] if W.info.get("name") == WEIGHTS["name"]
@@ -1241,10 +1388,15 @@ def run_into(project: Project, job, s: StructorSettings, comps: list | None = No
                                                                                  for k, v in fits.items()}),
                   seconds=round(time.time() - t0h, 2), mask=None)
     elif hand_s == "auto":
-        hc = choose_hand(vol, apix, W, dev, log=log, **({} if region is None else dict(region=region)))
+        sv.active().mute = True             # (the hand test's linker pass is not the job's graph)
+        try:
+            hc = choose_hand(vol, apix, W, dev, log=log, **({} if region is None else dict(region=region)))
+        finally:
+            sv.active().mute = False
     else:
         hc = dict(hand="mirrored" if hand_s == "mirrored" else "as given", why="chosen (setting hand)", candidates=None,
                   evidence={}, seconds=0.0, mask=None)
+    sv.active().hand(hc)
     h1, h2, lr = tg["half1"], tg["half2"], tg["localres"]
     if hc["hand"] == "mirrored":            # built in the mirror image: map, half maps, local resolution and mask mirrored
         vol = np.asarray(flip_hand(vol), np.float32)
@@ -1277,10 +1429,15 @@ def run_into(project: Project, job, s: StructorSettings, comps: list | None = No
         if symi["group"] != "C1":
             log(f"[structor] symmetry {symi['group']} ({'the sample' if symi['source'] == 'sample' else 'the setting'}): "
                 f"copies as operator images of one subunit where the trace and the map hold it")
+    if s.finalize and not s.side_chains:
+        log("[structor] finalize needs side_chains: it is not run")
     try:
         r = build(vol, apix, res, seqs or None, h1, h2, s.weights, dev, s.seqfree_types,
                   chain_ids_of if seqs else None, s.refine, s.side_chains, int(s.iters), on_stage, on_level,
-                  candidates=hc["candidates"], log=log, mpnn=bool(s.mpnn),
+                  candidates=hc["candidates"], prepared=hc.pop("prepared", None), log=log, mpnn=bool(s.mpnn),
+                  finalize=bool(s.finalize and s.side_chains),
+                  unplaced=str(getattr(s, "unplaced", "keep") or "keep"),
+                  copies={c["name"]: int(c["copies"]) for c in comps},
                   nucleic=dict(seqs=_na_seqs(project, s.components, given) if s.sequences == "sample" else {}) if s.nucleic else None,
                   **({} if region is None else dict(region=region, mask_info=hc.get("mask"))),
                   **({} if symi is None else dict(symmetry=symi)),
@@ -1304,7 +1461,7 @@ def run_into(project: Project, job, s: StructorSettings, comps: list | None = No
                 warnings.append(f"symmetry {sy['group']} not used for {', '.join(off)}: copies by the junction test")
     if hc["hand"] == "mirrored":
         warnings.append("the map has the other hand: the model was built in its mirror image, map_fitted_into.mrc ("
-                        + hc["why"] + ") - flip the map's hand (Volume tools) to use it as it is")
+                        + hc["why"] + ") - flip the map's hand (Map tools) to use it as it is")
     elif hc["hand"] == "not determined":
         warnings.append(f"hand not determined ({hc['why']})")
     if start is not None:
@@ -1318,10 +1475,15 @@ def run_into(project: Project, job, s: StructorSettings, comps: list | None = No
     if not st["residues"] and not (r.get("nucleic") or {}).get("nucleotides"):
         raise ValueError(f"{NAME}: no chain was traced in the map (no C-alpha candidates linked into fragments of "
                          f"{(W.settings.get('prune') or {}).get('min_len', 3)} or more residues)")
+    if st.get("residues_regrouped"):        # the chains moved after the trace and the built model were written: the
+        for k in ("trace", "built"):        # stage files take the chains of fitted.cif and structor_residues.csv
+            if r.get(k) is not None and len(r[k]):
+                S.model(k, r[k])
     final = r["refined"] if r["refined"] is not None else r["built"]
     from . import structor_extras as sx            # glycans, then waters, on the refined model (StructorSettings)
     xs = sx.in_job(job, r, final, vol, apix, res, h1, h2, s, bool(seqs), log=log)   # h1 / h2 in the built hand
     final = xs["model"]
+    sv.active().facts_of("extras", "extras", xs["summary"], merge=False)
     if r["refined"] is None:
         warnings.append("refine off: the model is the backbone as built through the C-alphas, not refined")
     S.model("refined", final)
@@ -1342,6 +1504,7 @@ def run_into(project: Project, job, s: StructorSettings, comps: list | None = No
     summ = dict(map=rel(src), mode=mode, sequences=s.sequences, components=comps, weights=winfo,
                 residues_built=st["residues"], chains=st["chains"], fragments=st["fragments_kept"],
                 residues_pruned=st["residues_pruned"], fragments_pruned=st["fragments_pruned"],
+                residues_beyond_composition=st.get("residues_beyond_composition", 0),
                 candidates=st["candidates"], residues_in_sequence=st["residues_placed"],
                 residues_guessed=st["residues_guessed"], copies_found=st["copies_found"], mpnn_weight=st.get("mpnn_weight", 0.0),
                 sequence_residues=int(seq_res) or None,
@@ -1366,6 +1529,9 @@ def run_into(project: Project, job, s: StructorSettings, comps: list | None = No
         summ["candidates_masked_out"] = int(mi.get("masked_out", 0))
     if r.get("nucleic") is not None:
         summ["nucleic"] = r["nucleic"]
+    if r.get("finalize_table") is not None:
+        from . import modelfinalize as mfin
+        mfin.write_csv(job.out("finalize.csv"), r["finalize_table"])
     if r.get("refine_stages"):
         summ["refinement"] = {k: {q: v.get(q) for q in ("map_weight", "seconds")} if isinstance(v, dict) else v
                               for k, v in r["refine_stages"].items()}
@@ -1375,14 +1541,19 @@ def run_into(project: Project, job, s: StructorSettings, comps: list | None = No
     elif seq_res and st["residues_placed"] < 0.5 * seq_res:
         warnings.append(f"{st['residues_placed']:,} of {seq_res:,} sequence residues were placed (threaded); the rest "
                         "of the model is unassigned (poly-Ala chains)")
+    if st.get("residues_beyond_composition") and st.get("composition_residues") is not None:
+        warnings.append(f"{st['residues_beyond_composition']:,} traced residues placed in no sequence were left out of the "
+                        "model: the stated components hold no more residues (they are in the pruned candidates; set "
+                        "unplaced to keep to build them, or add the missing components to the sample)")
     warnings.append("a built model must be checked residue by residue (Q, the density, the sequence) before use")
     if s.validate:
         progress.stage("report")
         rep = mv.report(vol, fitted, apix, tg["origin"], h1, h2, res, 0, 3.0, s.q_scores,
-                        lr, tg["contour"], True, log=log)
+                        lr, tg["contour"], True, log=log, ccd=mv.project_ccd(project, log))
         rs = rep["summary"]
         summ.update({k: v for k, v in rs.items() if k not in summ and k != "seconds"})
         summ["report_seconds"] = rs.get("seconds")
+        sv.active().facts_of("report", "report", summ, extra=[("Time", f"{float(rs.get('seconds') or 0.0):.1f} s")])
         warnings += [w for w in mv.warnings_for(rs) if "Fit model" not in w]
         mv.write_report(project, job, rep, job.out("fitted.cif"), src, apix, tg["origin"], f"{job.name} · {NAME}")
         mv.write_trace(job.out("model_trace.json"), fitted, apix, tg["origin"], rel(src), rep)
@@ -1392,7 +1563,7 @@ def run_into(project: Project, job, s: StructorSettings, comps: list | None = No
         write_mrc(job.out(mv.MODEL_MAP_FILE), lowpass(mv.model_map(fitted, n, apix, tg["origin"]), apix, res), apix,
                   origin_a=tg["origin"])
         mv.write_trace(job.out("model_trace.json"), fitted, apix, tg["origin"], rel(src), None)
-    mv.write_pdb(job.out("fitted.pdb"), fitted)
+    mv.write_pdb(job.out("fitted.pdb"), fitted, log=log)
     summ["cc"] = summ.get("cc_mask")
     summ["warnings"] = warnings
     summ["seconds"] = round(time.time() - t0, 1)

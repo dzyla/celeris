@@ -27,10 +27,11 @@ below each is a list of things to try.
 11. [[fsc]]: how much of the detail can be trusted.
 12. [[symmetry]]: search a part of all directions, and use each picture several times.
 13. [[class3d]]: decide which of two maps explains a picture, sort them all, and check whether the groups are real.
-14. [[localrefine]]: bring the swinging arm of a virus spike into focus.
-15. [[localreg]]: keep the detail where there is some, and remove the noise where there is none.
-16. [[sharpen]]: bring out the fine detail without bringing out the noise.
-17. [[refinemodel]]: an atomic model between the pull of the map and the rules of chemistry.
+14. [[modes3d]]: find the main motion of a swinging arm from the pictures, and place each picture along it.
+15. [[localrefine]]: bring the swinging arm of a virus spike into focus.
+16. [[localreg]]: keep the detail where there is some, and remove the noise where there is none.
+17. [[sharpen]]: bring out the fine detail without bringing out the noise.
+18. [[refinemodel]]: an atomic model between the pull of the map and the rules of chemistry.
 
 Two more are about special samples: [[helicalsymmetry]] for filaments and [[tomoreconstruct]] for cells in three
 dimensions.

@@ -73,13 +73,13 @@ or, for those without a DOI, against the publisher's page.
 - Tang G, Peng L, Baldwin PR, Mann DS, Jiang W, Rees I, Ludtke SJ (2007) EMAN2: An extensible image processing suite for electron microscopy. *Journal of Structural Biology* 157:38-46. [doi:10.1016/j.jsb.2006.05.009](https://doi.org/10.1016/j.jsb.2006.05.009)<br>
   EMAN2's interactive boxer, the model for ManualPick.
 - Bepler T, Morin A, Rapp M, Brasch J, Shapiro L, Noble AJ, Berger B (2019) Positive-unlabeled convolutional neural networks for particle picking in cryo-electron micrographs. *Nature Methods* 16:1153-1160. [doi:10.1038/s41592-019-0575-8](https://doi.org/10.1038/s41592-019-0575-8)<br>
-  Positive-unlabelled particle picking, as Topaz (DeepPick, FilamentNet).
+  Positive-unlabelled particle picking, as Topaz, and the generalised-expectation binomial criterion the shipped general picking model was trained with (DeepPick, FilamentNet).
 - Voss NR, Yoshioka CK, Radermacher M, Potter CS, Carragher B (2009) DoG Picker and TiltPicker: Software tools to facilitate particle selection in single particle electron microscopy. *Journal of Structural Biology* 166:205-213. [doi:10.1016/j.jsb.2009.01.004](https://doi.org/10.1016/j.jsb.2009.01.004)<br>
   The difference-of-Gaussian picker, a reference-free blob picker of the kind Pick offers (Pick wiki page).
 - Wagner T, Merino F, Stabrin M, Moriya T, Antoni C, Apelbaum A, Hagel P, Sitsel O, Raisch T, Prumbaum D, Quentin D, Roderer D, Tacke S, Siebolds B, Schubert E, Shaikh TR, Lill P, Gatsogiannis C, Raunser S (2019) SPHIRE-crYOLO is a fast and accurate fully automated particle picker for cryo-EM. *Communications Biology* 2:218. [doi:10.1038/s42003-019-0437-z](https://doi.org/10.1038/s42003-019-0437-z)<br>
   The trained object-detection picker crYOLO, whose .cbox / .star coordinates ImportPicks reads (Pick and DeepPick wiki pages).
 - Kiryo R, Niu G, du Plessis MC, Sugiyama M (2017) Positive-Unlabeled Learning with Non-Negative Risk Estimator. *Advances in Neural Information Processing Systems* 30. <https://proceedings.neurips.cc/paper/2017/hash/7cce53cf90577442771720a370c3c723-Abstract.html><br>
-  The non-negative positive-unlabelled risk the shipped general picking model and FilamentNet were trained with, and DeepPick loss nnpu.
+  The non-negative positive-unlabelled risk FilamentNet is trained with, and DeepPick loss nnpu.
 - Elkan C, Noto K (2008) Learning classifiers from only positive and unlabeled data. *Proceedings of the 14th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 213-220. [doi:10.1145/1401890.1401920](https://doi.org/10.1145/1401890.1401920)<br>
   The share of particles labelled, from held-back ones, to estimate the particles per micrograph (DeepPick loss nnpu).
 - Ronneberger O, Fischer P, Brox T (2015) U-Net: Convolutional Networks for Biomedical Image Segmentation. *Medical Image Computing and Computer-Assisted Intervention - MICCAI 2015, Lecture Notes in Computer Science*, 234-241. [doi:10.1007/978-3-319-24574-4_28](https://doi.org/10.1007/978-3-319-24574-4_28)<br>
@@ -96,6 +96,12 @@ or, for those without a DOI, against the publisher's page.
   A map reconstructed directly at 2D template-matching poses, picks kept by their match statistics, template bias judged by regions left out of the template (TemplateMatch and its rules; Reconstruct at TemplateMatch poses, omit_composite).
 - Grant T, Rohou A, Grigorieff N (2018) cisTEM, user-friendly software for single-particle image processing. *eLife* 7:e35383. [doi:10.7554/eLife.35383](https://doi.org/10.7554/eLife.35383)<br>
   CisTEM, whose match_template TemplateMatch follows.
+- Duda RO, Hart PE (1972) Use of the Hough transformation to detect lines and curves in pictures. *Communications of the ACM* 15:11-15. [doi:10.1145/361237.361242](https://doi.org/10.1145/361237.361242)<br>
+  The circle accumulator that finds whole vesicles from the bilayer response (Pick membrane).
+- Loy G, Zelinsky A (2003) Fast radial symmetry for detecting points of interest. *IEEE Transactions on Pattern Analysis and Machine Intelligence* 25:959-973. [doi:10.1109/TPAMI.2003.1217601](https://doi.org/10.1109/TPAMI.2003.1217601)<br>
+  Every pixel votes along its gradient direction for the centres of rings (vesicle centres in Pick membrane).
+- Fitzgibbon A, Pilu M, Fisher RB (1999) Direct least square fitting of ellipses. *IEEE Transactions on Pattern Analysis and Machine Intelligence* 21:476-480. [doi:10.1109/34.765658](https://doi.org/10.1109/34.765658)<br>
+  The direct ellipse fit of a squeezed or elongated vesicle rim (Pick membrane).
 
 **2D classification**
 
@@ -213,6 +219,8 @@ or, for those without a DOI, against the publisher's page.
   The covariance of the density estimated from the particles' second moments (Modes3D, Class3D's start).
 - Andén J, Singer A (2018) Structural Variability from Noisy Tomographic Projections. *SIAM Journal on Imaging Sciences* 11:1441-1492. [doi:10.1137/17M1153509](https://doi.org/10.1137/17M1153509)<br>
   Low-rank covariance estimation from projections, its eigenvectors as modes (Modes3D, Class3D's start).
+- Gilles MA, Singer A (2025) Cryo-EM heterogeneity analysis using regularized covariance estimation and kernel regression. *Proceedings of the National Academy of Sciences* 122:e2419140122. [doi:10.1073/pnas.2419140122](https://doi.org/10.1073/pnas.2419140122)<br>
+  Local (kernel) reconstruction of a particle's state from its neighbours in latent space (ModeMaps kernel maps).
 - Hansen LP (1982) Large Sample Properties of Generalized Method of Moments Estimators. *Econometrica* 50:1029-1054. [doi:10.2307/1912775](https://doi.org/10.2307/1912775)<br>
   The weighted (generalised) method-of-moments refit of the covariance (Modes3D).
 
@@ -586,9 +594,9 @@ or, for those without a DOI, against the publisher's page.
 - Lee B, Richards FM (1971) The interpretation of protein structures: estimation of static accessibility. *Journal of Molecular Biology* 55:379-400. [doi:10.1016/0022-2836(71)90324-X](https://doi.org/10.1016/0022-2836(71)90324-X)<br>
   the accessible surface (the reference the Studio's Shrake-Rupley areas were checked against, with FreeSASA).
 - Landrum G et al. (2026) RDKit: open-source cheminformatics. *Software*. <https://www.rdkit.org><br>
-  SMILES / SDF / MOL2 molecules, ETKDG conformers and MMFF94 / UFF optimisation for new ligands' restraints (optional: pip install rdkit; ligandcif.py).
+  SMILES / SDF / MOL2 molecules, ETKDG conformers and MMFF94 / UFF optimisation for new ligands' restraints (installed with Celeris; ligandcif.py).
 - Zyla DS (2026) pdb_align: sequence-guided, sequence-free and flexible structure alignment. *Software*. <https://github.com/dzyla/pdb_align><br>
-  Superposition and its metrics (RMSD, TM-score, GDT_TS, lDDT-CA, DockQ) in the Studio and Exemplar (optional: pip install git+https://github.com/dzyla/pdb_align; studio_align.py).
+  Superposition and its metrics (RMSD, TM-score, GDT_TS, lDDT-CA, DockQ) in the Studio and Exemplar (installed with Celeris; studio_align.py).
 - Pettersen EF, Goddard TD, Huang CC, Meng EC, Couch GS, Croll TI, Morris JH, Ferrin TE (2021) UCSF ChimeraX: structure visualization for researchers, educators, and developers. *Protein Science* 30:70-82. [doi:10.1002/pro.3943](https://doi.org/10.1002/pro.3943)<br>
   The command language whose syntax the Studio's command line follows for a subset of commands; its contact definition (the Studio's contacts, ModelMorph's contact changes).
 - Paszke A, Gross S, Massa F, Lerer A, Bradbury J, Chanan G, Killeen T, Lin Z, Gimelshein N, Antiga L, et al. (2019) PyTorch: An Imperative Style, High-Performance Deep Learning Library. *Advances in Neural Information Processing Systems* 32. <https://proceedings.neurips.cc/paper/2019/hash/bdbca288fee7f92f2bfa9f7012727740-Abstract.html><br>

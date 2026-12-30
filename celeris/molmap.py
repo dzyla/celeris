@@ -131,7 +131,7 @@ def grid_hand(project: Project, job, s: ModelMapSettings, v: np.ndarray, jm: dic
     if g.shape == v.shape:
         def corr(a, b):
             a, b = a - a.mean(), b - b.mean()
-            d = float(np.sqrt((a * a).sum() * (b * b).sum()))
+            d = float(np.sqrt((a * a).sum()) * np.sqrt((b * b).sum()))
             return float((a * b).sum() / d) if d > 0 else 0.0
         c_as, c_fl = corr(v, g), corr(np.asarray(flip_hand(v)), g)
         if abs(c_fl - c_as) > 0.02:             # (a clear difference decides, as modelmaps.prepare: else the rule above)

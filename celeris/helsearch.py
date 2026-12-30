@@ -44,10 +44,10 @@ Method (helical.py has the pieces; the conventions are its: map z = the helical 
 5. Families: each candidate that is k x a better-ranked candidate's screw (within the lag-0 peak's half width at
    every step) is listed as a member of that family ("16 x"), so the table shows the generator once with its
    multiples; a candidate that is a finer lattice than a family is listed as its own family with that note.
-6. Point group: Cn about the axis from C(360 / m, 0) (rotations about the axis alone; "search": the largest m up to
-   cn_max whose rotation, and every divisor's, correlates above half the strongest lattice peak), Dn from the
-   correlation with the copy turned about a 2-fold axis perpendicular to z (CylindricalCorrelation(flip=True), every
-   azimuth and height at once); the map is turned so that this 2-fold is x at z = 0 before Dn is imposed.
+6. Point group: the user's (point_group, C1 unless stated) - it is never searched or detected. For a stated Dn the
+   2-fold axis perpendicular to z is located by the correlation with the copy turned about it
+   (CylindricalCorrelation(flip=True), every azimuth and height at once), and the map is turned so that this 2-fold
+   is x at z = 0 before Dn is imposed.
 7. Check: the layer lines of the map's side view (helical.layer_lines, projection along y) ranked over the window
    independently (helical.layer_line_candidates with the Bessel bound from each line's radial peak), and each
    candidate's layer-line score with its percentile among that grid (|twist| only: one projection has no hand).
@@ -70,7 +70,7 @@ import torch
 from . import gpu
 from . import helical as hx
 from . import helmodel as hm
-from .jobspec import params_of, settings_of, warn_mark
+from .jobspec import params_of, settings_of, stated_point_group, warn_mark
 from .plotstyle import T, note, plt, themed, title, top
 from .project import Job, Project, logged
 
@@ -83,8 +83,8 @@ class HelicalSearchSettings:
     rise_max_a: float = 30.0        # ... (at most 75 % of the map's usable z extent)
     twist_min_deg: float = -180.0   # twist range searched (deg per subunit; > 0 right-handed, RELION's sign)
     twist_max_deg: float = 180.0    # ...
-    point_group: str = "search"     # about the helical axis: "search" (Cn up to cn_max, and Dn), or known: C1, Cn, Dn
-    cn_max: int = 12                # search: the largest Cn tried
+    point_group: str = "C1"         # the point group about the helical axis, as you state it (C1, Cn, Dn): rise and
+                                    # twist are searched under it
     axis: str = "auto"              # auto: the helical axis found (principal axis, then the symmetry correlation) and
                                     # put on z; z: the map's z axis through the box centre is the helical axis
     inner_radius_a: float = 0.0     # radii of the filament used by the search (A from the axis); inner: e.g. an empty
@@ -103,10 +103,9 @@ class HelicalSearchSettings:
                                     # against half map 2 (and back) and by a mock lattice of blobs shaped like the
                                     # map's subunit (fitted on one half map, scored on the other); ranked by the mock
                                     # model among the screws of one point group that symmetrise the halves as well as
-                                    # the best. Beside a detected Cn the C1 search is scored too. Shown beside the
-                                    # search's ranking; never imposed
+                                    # the best. Shown beside the search's ranking; never imposed
     model_null: int = 24            # second stage: random screws (rise and twist within the window, each refined
-                                    # locally) of the null, per point group (beside a detected Cn, C1 and Cn)
+                                    # locally) of the null
     layer_line_candidates: int = 6  # second stage: the layer-line index's best this many lattices (both hands) join
     index_candidates: int = 6       # with the index input (a filament Class2D / Extract with helical power spectra): its
                                     # best this many candidates (both hands) join the search's own, and the table says
@@ -134,6 +133,27 @@ def _wrapn(a, n: int):
     w = np.mod(np.asarray(a, np.float64) + 0.5 * p, p) - 0.5 * p
     w = np.where(w <= -0.5 * p + 1e-9, w + p, w)
     return float(w) if np.ndim(w) == 0 else w
+
+
+def twist_window(twist_range, n: int) -> tuple[float, float]:
+    """A twist window (deg) under Cn as (centre, half width) on the circle of 360 / n: the twist is defined modulo
+    360 / n, so a window given about a published twist outside (-180 / n, 180 / n] (a C6 helix's 50 deg, window 40 ..
+    60) is the same window about -10 deg. A window as wide as the circle is all of it; one inside the Cn range is
+    itself. (Cut to the Cn range instead, 40 .. 60 under C6 was empty - torch.arange raised - and 20 .. 100 became
+    20 .. 30, without the helix.)"""
+    p = 360.0 / n
+    lo, hi = float(twist_range[0]), float(twist_range[1])
+    if hi - lo >= p - 1e-9:
+        return 0.0, 0.5 * p
+    if lo >= -0.5 * p - 1e-9 and hi <= 0.5 * p + 1e-9:
+        return 0.5 * (lo + hi), 0.5 * (hi - lo)
+    return float(_wrapn(0.5 * (lo + hi), n)), 0.5 * (hi - lo)
+
+
+def in_twist_window(t: float, window: tuple[float, float], n: int) -> bool:
+    """t (deg) inside twist_window's (centre, half width), modulo 360 / n."""
+    c, h = window
+    return h >= 180.0 / n - 1e-9 or abs(float(_wrapn(float(t) - c, n))) <= h + 1e-9
 
 
 def strong_peaks(cc: hx.CylindricalCorrelation, n: int, z_min_a: float, rel: float = 0.5, max_peaks: int = 40):
@@ -191,20 +211,6 @@ def _multiple_of(c: dict, g: dict, n: int, tol_z: float, tol_phi: float) -> int:
     ok = (abs(k * g["rise_a"] - c["rise_a"]) <= min(tol_z, 0.1 * c["rise_a"])
           and abs(_wrapn(k * g["twist_deg"] - c["twist_deg"], n)) <= tol_phi)
     return k if ok else 0
-
-
-def detect_cn(cc: hx.CylindricalCorrelation, cn_max: int, threshold: float) -> tuple[int, dict]:
-    """The largest m <= cn_max whose rotation about the axis (and every divisor's) correlates above threshold:
-    (n, {"Cm": C(360 / m, 0)})."""
-    dev = cc.dev
-    ms = list(range(2, max(2, int(cn_max)) + 1))
-    s = cc.at(torch.tensor([360.0 / m for m in ms], device=dev), torch.zeros(len(ms), device=dev)).cpu().numpy()
-    sc = {m: float(v) for m, v in zip(ms, s)}
-    best = 1
-    for m in ms:
-        if all(sc[d] >= threshold for d in range(2, m + 1) if m % d == 0):
-            best = m
-    return best, {f"C{m}": round(v, 3) for m, v in sc.items()}
 
 
 def dihedral_axis(cc: hx.CylindricalCorrelation, rise_a: float, n: int) -> dict:
@@ -285,7 +291,8 @@ def search_pass(cc: hx.CylindricalCorrelation, rise_range, twist_range, n: int, 
     if lo >= hi:
         raise ValueError(f"rise range {tuple(rise_range)} A: the map's usable z extent allows {lo:.2f}-{cc.max_lag_a:.0f} A")
     p = 360.0 / n
-    tlo, thi = max(twist_range[0], -0.5 * p), min(twist_range[1], 0.5 * p)
+    tw_ = twist_window(twist_range, n)       # (modulo 360 / n: the grid may run past the Cn range's end)
+    tlo, thi = tw_[0] - tw_[1], tw_[0] + tw_[1]
     tol_z, tol_phi = cc.width_z_a, cc.width_phi_deg
     extra = list(extra or ())
     # (a) the one-step landscape and its peaks, each refined with more steps
@@ -315,14 +322,14 @@ def search_pass(cc: hx.CylindricalCorrelation, rise_range, twist_range, n: int, 
         for m in range(2, int(R0 / lo) + 1):
             for j in range(m):
                 t = float(_wrapn((T0 + p * j) / m, n))
-                if tlo <= t <= thi and lo <= R0 / m <= hi:
+                if in_twist_window(t, tw_, n) and lo <= R0 / m <= hi:
                     sub.append((R0 / m, t, f"1/{m} of {R0:.2f} Å, {T0:.2f}°"))
     pool = found + [dict(rise_a=r, twist_deg=t, score_k1=float("nan"), source="sub-multiple", seed=s)
                     for r, t, s in sub]
     # (c) candidates from elsewhere (the power-spectrum index, a coarse operator's fine candidates), each refined
     for e in extra:
         r_, t_ = float(e["rise_a"]), float(_wrapn(e["twist_deg"], n))
-        if lo <= r_ <= hi and tlo <= t_ <= thi:
+        if lo <= r_ <= hi and in_twist_window(t_, tw_, n):
             pool.append(dict(rise_a=r_, twist_deg=t_, score_k1=float("nan"), source=e.get("source", "given"),
                              seed=e.get("seed", ""), force=bool(e.get("force", True))))
     if not pool:
@@ -497,7 +504,7 @@ def coarse_candidates(s: HelicalSearchSettings, rise_min_a: float, ns=(1,), rise
                 continue
             for m in range(k):
                 t = float(_wrapn((T + 360.0 * m / n) / k, n))
-                if not twist_range[0] <= t <= twist_range[1]:
+                if not in_twist_window(t, twist_window(twist_range, n), n):
                     continue
                 c = dict(rise_a=R / k, twist_deg=t, k=k, m=m, source=f"coarse {k} x",
                          seed=f"{R:g} A / {T:g} deg, k {k}, m {m}", force=len(ks) == 1)
@@ -600,50 +607,6 @@ def model_warnings(model: dict, g1: dict, n: int, tol_z: float, tol_phi: float) 
                   f"{g1['twist_deg']:.4f} deg: compare them in the table"]
 
 
-PG_TURN_TOL = 1.0      # a C1 screw this close (subunits per turn) to the detected n is the Cn test's lookalike
-                       # (11.85 per turn was detected as C11 on a phantom and on a real map: within 0.5 it was missed)
-PG_CV_SD = 2.0         # ... and it symmetrises the halves better than every Cn screw by this many null sds
-
-
-def point_group_warnings(model: dict, n: int, dihedral: bool = False) -> list[str]:
-    """Beside a detected Cn (or Dn) the C1 search's screws were scored too (helical_search): a warning when a C1 screw
-    with about n subunits per turn symmetrises the half maps better than every Cn screw by more than PG_CV_SD null sds
-    (a C1 helix that passed the Cn test), or when the second stage ranks a C1 screw first at all."""
-    if not model or n <= 1 or not model.get("ranked"):
-        return []
-    pg = f"{'D' if dihedral else 'C'}{n}"
-    rk = model["ranked"]
-    one = [c for c in rk if int(c.get("n") or n) == 1]
-    cnn = [c for c in rk if int(c.get("n") or n) == n]
-    if not one:
-        return []
-    out = []
-    # the larger of the two point groups' null sds (each group's z is against its own null)
-    by = model.get("null_by_group") or {}
-    sds = [((by.get(g) or {}).get("cv") or {}).get("sd") for g in ("C1", f"C{n}")]
-    sds = [x for x in sds if hm._finite(x)] or \
-        [x for x in [((model.get("null") or {}).get("cv") or {}).get("sd")] if hm._finite(x)]
-    sd = max(sds) if sds else None
-    with_cv = [c for c in one if hm._finite(c.get("cv_cc"))]
-    cnn_cv = [c for c in cnn if hm._finite(c.get("cv_cc"))]
-    if sd and with_cv and cnn_cv:
-        b1 = max(with_cv, key=lambda c: c["cv_cc"])
-        bn = max(cnn_cv, key=lambda c: c["cv_cc"])
-        turn = 360.0 / max(abs(b1["twist_deg"]), 1e-6)
-        z = (b1["cv_cc"] - bn["cv_cc"]) / max(sd, 1e-6)
-        if abs(turn - n) <= PG_TURN_TOL and z > PG_CV_SD:
-            out.append(f"point group {pg} was detected, but the C1 screw {b1['rise_a']:.4f} A / {b1['twist_deg']:.4f} "
-                       f"deg ({turn:.2f} subunits per turn) symmetrises the half maps better than every {pg} screw "
-                       f"(cross-validated cc {b1['cv_cc']:.3f} vs {bn['cv_cc']:.3f}, {z:.1f} null sd): a C1 helix with "
-                       f"about {n} subunits per turn passes the {pg} test - search again with point group C1")
-            return out
-    b = rk[0]
-    if int(b.get("n") or n) == 1:
-        out.append(f"the second stage (model scores) ranks the C1 screw {b['rise_a']:.4f} A / {b['twist_deg']:.4f} deg "
-                   f"first, above the detected {pg}: compare them in the table (point group column)")
-    return out
-
-
 def translation_warnings(best: dict, n: int, rise_min_a: float, axis: dict) -> list[str]:
     """[a warning] when the best screw is nearly a translation (twist under POLISH_TWIST_DEG) with room for finer
     lattices in the window (rise >= 2 x the smallest searched) and the axis was found by the search (axis auto): such
@@ -698,7 +661,7 @@ def model_data(model: dict | None, top: int = 15) -> dict | None:
     the identity, the subunit, the layer lines and the layer-line index's candidates."""
     if not model:
         return None
-    keep = ("rise_a", "twist_deg", "sym", "source", "family", "c1_family", "multiple") + MODEL_FIELDS
+    keep = ("rise_a", "twist_deg", "sym", "source", "family", "multiple") + MODEL_FIELDS
     ranked = []
     for c in model["ranked"][:top]:
         x = {k: c[k] for k in keep if k in c}
@@ -717,7 +680,8 @@ def helical_search(vol, apix: float, s: HelicalSearchSettings | None = None, hal
     """The search of the module docstring on a map (numpy / torch, (z, y, x), cubic). halves: optional half maps,
     symmetrised like the map. Returns dict(families (dicts: generator + members, as table rows), rows (the
     candidate table, best first), best (row), sym, aligned (the map with its axis on z), maps {family: symmetrised},
-    halves (the best's symmetrised halves or None), axis (how the map was moved), cn, dihedral, outer_radius_a,
+    halves (the best's symmetrised halves or None), axis (how the map was moved), dihedral (a stated Dn's 2-fold),
+    outer_radius_a,
     layer_lines, landscape (dict for the figure / page), coarse (the coarse operator's fine candidates scored, or
     None), index (the seeds given, each scored on the map), seconds, warnings). seeds: candidates from elsewhere
     (dicts rise_a, twist_deg, source, rank: helindex.candidate_list), added to every pass."""
@@ -727,9 +691,7 @@ def helical_search(vol, apix: float, s: HelicalSearchSettings | None = None, hal
     dev = dev or gpu.default()
     v = torch.as_tensor(np.asarray(vol) if not torch.is_tensor(vol) else vol, dtype=torch.float32).to(dev)
     warnings = []
-    pg = str(s.point_group or "search").strip()
-    search_pg = pg.lower() in ("search", "auto", "")
-    n_known, dih_known = (1, False) if search_pg else hx.parse_point_group(pg)
+    n, dihedral = hx.parse_point_group(stated_point_group(s.point_group))    # the user's: never searched
     rise_range = (float(s.rise_min_a), float(s.rise_max_a))
     twist_range = (float(s.twist_min_deg), float(s.twist_max_deg))
     if rise_range[0] < 0.5 * apix:
@@ -749,21 +711,14 @@ def helical_search(vol, apix: float, s: HelicalSearchSettings | None = None, hal
     outer = float(s.outer_radius_a) or _outer_radius(frames[0][3], apix)
     given = [dict(x, source=x.get("source") or "index") for x in (seeds or [])]
     lo_r = max(rise_range[0], 0.5 * apix)
-    ns_pool = (n_known,) if not search_pg else tuple(range(1, max(1, int(s.cn_max)) + 1)) if int(s.coarse_k or 0) > 0 \
-        else (1,)
-    fine = coarse_candidates(s, lo_r, ns_pool, rise_range[1], twist_range)
+    fine = coarse_candidates(s, lo_r, (n,), rise_range[1], twist_range)
     extra = given + fine
 
     def one_pass(m, label):
         cc = hx.CylindricalCorrelation(m, apix, s.inner_radius_a, outer, s.z_fraction, res_a, dev=dev,
-                                       flip=search_pg or dih_known)
-        H1 = strong_peaks(cc, 1, max(rise_range[0], 1.5 * cc.width_z_a))
-        top_c = float(H1["c"].max()) if len(H1["c"]) else 0.0
-        thr = max(0.2, 0.5 * top_c)
-        n_cn, cn_scores = detect_cn(cc, s.cn_max, thr)
-        n = n_cn if search_pg else n_known
+                                       flip=dihedral)
         r = search_pass(cc, rise_range, twist_range, n, s.n_candidates, log=log, extra=extra)
-        r.update(cc=cc, n=n, cn_scores=cn_scores, cn_threshold=round(thr, 3), top_peak=top_c)
+        r.update(cc=cc, n=n)
         if r["families"]:
             g = r["families"][0]["generator"]
             log(f"[helsearch] {label}: C{n}, best {g['rise_a']:.4f} A / {g['twist_deg']:.4f} deg (score "
@@ -922,15 +877,8 @@ def helical_search(vol, apix: float, s: HelicalSearchSettings | None = None, hal
             else:
                 fam.insert(0, fam.pop(i))
     best = fam[0]["generator"]
-    # dihedral: a 2-fold axis perpendicular to z
-    dih = None
-    dihedral = False
-    if search_pg or dih_known:
-        dih = dihedral_axis(cc, best["rise_a"], n)
-        # a helix of round blobs is nearly dihedral (C1 phantoms: 0.40 against lattice peaks of 0.70): a 2-fold
-        # counts when it correlates nearly as well as the strongest lattice point
-        dihedral = dih_known if not search_pg else dih["cc"] >= max(0.3, 0.75 * r["top_peak"])
-        dih["detected"] = bool(dihedral)
+    # a stated Dn: where its 2-fold axis perpendicular to z lies (the group itself is the user's)
+    dih = dihedral_axis(cc, best["rise_a"], n) if dihedral else None
     sym = f"{'D' if dihedral else 'C'}{n}"
     if dihedral:                                                # the 2-fold on x at z = 0
         R = _rz_matrix(dih["phi0_deg"], dev)
@@ -949,7 +897,6 @@ def helical_search(vol, apix: float, s: HelicalSearchSettings | None = None, hal
                                   torch.tensor([0.0, 0.0, dih["z0_a"] / apix], device=dev))
             hal.append(hv)
     model = None
-    c1_families = []
     if s.model_score:                                           # the second stage: every family's screws, the index's
         pool = [dict(rise_a=c["rise_a"], twist_deg=c["twist_deg"], source=c.get("source", ""), family=i + 1,
                      multiple=int(c.get("multiple", 1)))
@@ -957,26 +904,6 @@ def helical_search(vol, apix: float, s: HelicalSearchSettings | None = None, hal
         for x in given:
             pool.append(dict(rise_a=float(x["rise_a"]), twist_deg=float(_wrapn(x["twist_deg"], n)),
                              source=x.get("source") or "index"))
-        if search_pg and n > 1:
-            # a C1 helix with about n subunits per turn passes the Cn test (its copies turned by 360 / n deg land
-            # next to the subunits of the turn above or below when the rise is under the map's resolution along z):
-            # the C1 search on the same frame joins the pool, and the half maps decide between the point groups
-            try:
-                cc1 = hx.CylindricalCorrelation(aligned, apix, s.inner_radius_a, outer, s.z_fraction, res_a, dev=dev,
-                                                flip=True)
-                r1 = search_pass(cc1, rise_range, twist_range, 1, s.n_candidates, log=log, extra=extra)
-                c1_families = r1["families"]
-                pool += [dict(rise_a=c["rise_a"], twist_deg=c["twist_deg"], n=1, c1_family=i + 1,
-                              multiple=int(c.get("multiple", 1)), source="C1 search")
-                         for i, f in enumerate(c1_families) for c in [f["generator"]] + f["members"][:3]]
-                if c1_families:
-                    g = c1_families[0]["generator"]
-                    log(f"[helsearch] C{n} detected: the C1 search beside it, best {g['rise_a']:.4f} A / "
-                        f"{g['twist_deg']:.4f} deg ({360 / max(abs(g['twist_deg']), 1e-6):.2f} subunits per turn), "
-                        f"{len(c1_families)} families")
-            except Exception as e:  # noqa: BLE001 - an extra source: the search's result stands
-                warnings.append(f"the C1 search beside C{n} failed: {e}")
-                log(f"[helsearch] warning: the C1 search beside C{n} failed: {e}")
         try:
             model = hm.second_stage(aligned, apix, pool, n, cc=cc, halves=hal, outer_a=outer,
                                     inner_a=float(s.inner_radius_a), z_percentage=s.z_percentage,
@@ -990,7 +917,7 @@ def helical_search(vol, apix: float, s: HelicalSearchSettings | None = None, hal
     rows = []
     for i, f in enumerate(fam):
         for c in [f["generator"]] + f["members"][:3]:          # (its smallest multiples: room for other families)
-            row = _row(c, n, dihedral and i == 0)               # (the 2-fold found is family 1's)
+            row = _row(c, n, dihedral and i == 0)               # (the 2-fold located is family 1's)
             row.update(family=i + 1, multiple=int(c.get("multiple", 1)),
                        role="generator" if c is f["generator"] else f"{c.get('multiple', 0)} × generator",
                        note=c.get("note", ""), source=c.get("source", ""))
@@ -1044,7 +971,6 @@ def helical_search(vol, apix: float, s: HelicalSearchSettings | None = None, hal
     index = score_list(cc, given, n) if given else None
     if model is not None:
         annotate_rows(rows, model, n, cc.width_z_a, cc.width_phi_deg)
-        warnings += point_group_warnings(model, n, dihedral)
         warnings += model_warnings(model, fam[0]["generator"], n, cc.width_z_a, cc.width_phi_deg)
     if coarse:
         b0 = coarse[0]
@@ -1068,7 +994,7 @@ def helical_search(vol, apix: float, s: HelicalSearchSettings | None = None, hal
                            c=r["peaks"]["c"].tolist()))
     return dict(families=fam, rows=rows, best=best_row, sym=sym, n=n, cc=cc, aligned=aligned, maps=maps, halves=hs,
                 axis=axis, coarse=coarse, index=index, search_best=search_best, model=model,
-                cn=r["cn_scores"], cn_threshold=r["cn_threshold"], dihedral=dih, outer_radius_a=round(outer, 1),
+                dihedral=dih, outer_radius_a=round(outer, 1),
                 layer_lines=ll, layer_line_top=ll_top, landscape=land, width_z_a=round(cc.width_z_a, 3),
                 width_phi_deg=round(cc.width_phi_deg, 3), z_extent_a=round(cc.z_extent_a, 1), apix=apix,
                 seconds=round(time.time() - t0, 1), warnings=warnings)
@@ -1187,6 +1113,7 @@ def helical_search_job(project: Project, map_in, index, s: HelicalSearchSettings
     params, ins = dict(params_of(s)), []
     if str(s.then_refine).lower() not in THEN_REFINE:
         raise ValueError(f"then_refine: one of {', '.join(THEN_REFINE)}")
+    hx.z_percentage_refusal(s.z_percentage, "z_percentage")
     if (float(s.coarse_twist_deg or 0) or int(s.coarse_k or 0)) and not float(s.coarse_rise_a or 0) > 0:
         raise ValueError("coarse operator: give coarse_rise_a (and coarse_twist_deg)")
     if map_in in (None, "", 0):
@@ -1204,9 +1131,7 @@ def helical_search_job(project: Project, map_in, index, s: HelicalSearchSettings
         raise ValueError("rise range: 0 < rise_min_a < rise_max_a")
     if not -180.0 <= s.twist_min_deg < s.twist_max_deg <= 180.0:
         raise ValueError("twist range: -180 <= twist_min_deg < twist_max_deg <= 180")
-    pg = str(s.point_group or "search").strip()
-    if pg.lower() not in ("search", "auto", ""):
-        hx.parse_point_group(pg)
+    stated_point_group(s.point_group)        # (the user's group: a search of it is refused)
     if str(s.axis).lower() not in ("auto", "z"):
         raise ValueError("axis: auto or z")
     return project.new_job("HelicalSearch", params, ins,
@@ -1239,6 +1164,16 @@ def read_map_input(project: Project, job, s) -> dict:
         v, ap = _read(_path(project, s.map_path))
         return dict(map=v, half1=None, half2=None, apix=ap, name=os.path.basename(s.map_path), source=s.map_path)
     return job_maps(project, job.params["map"], s.cls)
+
+
+def write_candidates(path: str, data: dict) -> None:
+    """candidates.json written whole (a temporary name, then renamed): the job page polls it while the job writes."""
+    from .project import _atomic
+
+    def write(tmp):
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(_strict(data), fh, allow_nan=False)             # (the page parses it: no bare NaN)
+    _atomic(path, write)
 
 
 def search_route(project: Project, job, s, inp: dict, seeds: list, index_info, index_warn, log=print) -> tuple[dict, dict]:
@@ -1297,14 +1232,13 @@ def search_route(project: Project, job, s, inp: dict, seeds: list, index_info, i
                 layer_line_top=r["layer_line_top"], coarse=r["coarse"], index=r["index"], index_info=index_info,
                 maps={str(f): ("map.mrc" if f == 1 else f"family{f:02d}_map.mrc") for f in r["maps"]},
                 model=model_data(r.get("model")))
-    with open(job.out("candidates.json"), "w", encoding="utf-8") as fh:
-        json.dump(_strict(data), fh, allow_nan=False)                 # (the page parses it: no bare NaN)
+    write_candidates(job.out("candidates.json"), data)
     summ = dict(rise_a=best["rise_a"], twist_deg=best["twist_deg"], helical_sym=r["sym"],
                 handedness=best["handedness"], subunits_per_turn=best["subunits_per_turn"], pitch_a=best["pitch_a"],
                 score=best["score"], coverage=best["coverage"], symmetry_cc=best.get("symmetry_cc"),
                 families=len(r["families"]), candidates=r["rows"], source=inp["name"],
-                axis={k: v for k, v in r["axis"].items() if k not in ("R", "c_px")}, cn_scores=r["cn"],
-                cn_threshold=r["cn_threshold"], dihedral=r["dihedral"], outer_radius_a=r["outer_radius_a"],
+                axis={k: v for k, v in r["axis"].items() if k not in ("R", "c_px")}, dihedral=r["dihedral"],
+                outer_radius_a=r["outer_radius_a"],
                 layer_line_top=r["layer_line_top"][:5], apix=round(float(ap), 5), box=int(inp["map"].shape[0]),
                 lag0_width=dict(z_a=r["width_z_a"], phi_deg=r["width_phi_deg"]), z_extent_a=r["z_extent_a"],
                 search=dict(rise_a=[s.rise_min_a, s.rise_max_a], twist_deg=[s.twist_min_deg, s.twist_max_deg],
@@ -1431,8 +1365,7 @@ def index_seeds(project: Project, index, s: HelicalSearchSettings, log=print) ->
     if not hs.variants(project, j):
         log(f"[helsearch] {j.name} has no helical power spectra: computing them from its images")
         hs.compute_job(project, j, 0.0, log=log)
-    pg = str(s.point_group or "search").strip()
-    ipg = "search" if pg.lower() == "search" else f"C{hx.parse_point_group(pg)[0]}"   # a known group: its lattices
+    ipg = f"C{hx.parse_point_group(stated_point_group(s.point_group))[0]}"      # the stated group's lattices
     ix = hi.index_job(project, j, None, None, hi.IndexSettings(rise_min_a=max(0.5, s.rise_min_a),
                                                              rise_max_a=s.rise_max_a, point_group=ipg))
     seeds = hi.candidate_list(ix, int(s.index_candidates))

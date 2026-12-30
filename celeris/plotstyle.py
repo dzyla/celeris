@@ -96,6 +96,26 @@ def apply(name: str = DEFAULT):
     })
 
 
+PAPER = "#ffffff"              # the page of a figure saved for print in the light theme (a journal's white)
+
+
+def page() -> str:
+    """The page colour of a figure exported in the current theme: the surface (dark), a white sheet (light)."""
+    return T.surface if T.name == "dark" else PAPER
+
+
+@contextlib.contextmanager
+def in_theme(name: str):
+    """One figure drawn in one theme and not saved under a path (an export's bytes): the lock themed holds, the theme
+    set, and the default theme back afterwards."""
+    with _lock:
+        try:
+            apply(name)
+            yield T
+        finally:
+            apply(DEFAULT)
+
+
 def variant(path: str, name: str) -> str:
     """File of a figure in a theme: x.png (the default theme), x.light.png / x.dark.png (the others)."""
     if name == DEFAULT:

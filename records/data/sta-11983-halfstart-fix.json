@@ -1,0 +1,154 @@
+{
+  "arguments": {
+    "case": "case_empiar11983",
+    "starts": "355 (AreTomo2 alignment start), 353 (Celeris alignment start), 12,703 / 12,702 particles at bin 2 (2.736 A/px)",
+    "stacks": "the 0.4.4 rerun's own extractions 372 / 376 (section 2 at the release code), used as they are",
+    "refinement": "<private>",
+    "scorer": "the scorer of sta-11983-halfstart-044.json; the published jobs 373 / 377 scored again in the same pass (equal to that record's values)",
+    "project": "<private>"
+  },
+  "code": {
+    "celeris_commit": "f150352a8e846cc33d9efb45779767d857968fcd",
+    "torch": "2.12.0+cu130",
+    "driver": "<development scripts>/sta11983_halfstart/r98hf.sh (r98h.py)"
+  },
+  "hardware": "cluster jobs 98307 / 98308, one RTX 4500 Ada (24 GB) each, shared node",
+  "model_vs_reference_cc": 0.432,
+  "compared_with": "the record sta-11983-halfstart-044 (jobs 98263 / 98264 at 44a067e5b: one scale fitted from half 1's map on both half sets' particles)",
+  "runs": {
+    "355": {
+      "start": 355,
+      "stacks": 372,
+      "settings_of": 373,
+      "refine_job": 378,
+      "status": "finished",
+      "refine_seconds": 549.8,
+      "half_start_check": {
+        "checked": 12703,
+        "not_found": 0,
+        "in_other_half": 0
+      },
+      "start_scale": {
+        "before": 0.779,
+        "after_per_half": [
+          0.862,
+          0.8778
+        ],
+        "z_per_half": [
+          23.74,
+          22.41
+        ]
+      }
+    },
+    "353": {
+      "start": 353,
+      "stacks": 376,
+      "settings_of": 377,
+      "refine_job": 378,
+      "status": "finished",
+      "refine_seconds": 560.6,
+      "half_start_check": {
+        "checked": 12702,
+        "not_found": 0,
+        "in_other_half": 0
+      },
+      "start_scale": {
+        "before": 0.831,
+        "after_per_half": [
+          0.9057,
+          0.9075
+        ],
+        "z_per_half": [
+          25.0,
+          24.69
+        ]
+      }
+    }
+  },
+  "scores": [
+    {
+      "job": "378_tomorefine3d_half_start",
+      "apix": 2.736,
+      "particles": 12703,
+      "moved_a": [
+        0.24,
+        0.4,
+        -0.18
+      ],
+      "res_143": 5.597,
+      "mm_05": 8.052,
+      "res_143_relion": 5.597,
+      "fsc_12_8": 0.7615,
+      "mm_12_8": 0.6009,
+      "fscR_12_8": 0.7615,
+      "fsc_8_6": 0.4339,
+      "mm_8_6": 0.3874,
+      "fscR_8_6": 0.4392,
+      "start": 355,
+      "arm": "half_start, each half map scaled on its own half set"
+    },
+    {
+      "job": "373_tomorefine3d",
+      "apix": 2.736,
+      "particles": 12703,
+      "moved_a": [
+        0.24,
+        0.4,
+        -0.18
+      ],
+      "res_143": 5.594,
+      "mm_05": 8.052,
+      "res_143_relion": 5.594,
+      "fsc_12_8": 0.7702,
+      "mm_12_8": 0.6009,
+      "fscR_12_8": 0.7702,
+      "fsc_8_6": 0.4433,
+      "mm_8_6": 0.3872,
+      "fscR_8_6": 0.4486,
+      "start": 355,
+      "arm": "published (both halves from the start's map at 8 A)"
+    },
+    {
+      "job": "378_tomorefine3d_half_start",
+      "apix": 2.736,
+      "particles": 12702,
+      "moved_a": [
+        0.23,
+        0.48,
+        -0.14
+      ],
+      "res_143": 5.589,
+      "mm_05": 8.049,
+      "res_143_relion": 5.589,
+      "fsc_12_8": 0.7757,
+      "mm_12_8": 0.6004,
+      "fscR_12_8": 0.7757,
+      "fsc_8_6": 0.4535,
+      "mm_8_6": 0.3899,
+      "fscR_8_6": 0.4592,
+      "start": 353,
+      "arm": "half_start, each half map scaled on its own half set"
+    },
+    {
+      "job": "377_tomorefine3d",
+      "apix": 2.736,
+      "particles": 12702,
+      "moved_a": [
+        0.22,
+        0.48,
+        -0.15
+      ],
+      "res_143": 5.585,
+      "mm_05": 8.042,
+      "res_143_relion": 5.585,
+      "fsc_12_8": 0.7821,
+      "mm_12_8": 0.6003,
+      "fscR_12_8": 0.7821,
+      "fsc_8_6": 0.4596,
+      "mm_8_6": 0.3902,
+      "fscR_8_6": 0.4652,
+      "start": 353,
+      "arm": "published (both halves from the start's map at 8 A)"
+    }
+  ]
+}

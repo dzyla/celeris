@@ -78,3 +78,33 @@ def test_view_spectrum_edge_zoom():
         prof = np.bincount(r.ravel(), a.ravel()) / np.bincount(r.ravel())
         peak = int(np.argmax(prof[6:size // 2 - 2])) + 6
         assert info["edge_a"] * (size / 2) / peak == pytest.approx(8.0, rel=0.06)
+
+
+@pytest.mark.parametrize("n", [256, 200, 96])
+def test_a_small_micrograph_has_its_fit_plot_and_spectra(tmp_path, n):
+    """A micrograph smaller than the 512 px spectrum tile (a binned or cropped set): the per-micrograph plot data and
+    both spectrum pictures are made on a tile that fits, as the FFT inset does (micdetail / ps.png answered 500:
+    'maximum size for tensor at dimension 0 is 256 but size is 512')."""
+    import json
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    from celeris.webapp import create
+    from test_live_gate import _session
+
+    p, mc, _, _, movies, rng = _session(tmp_path, fits=(4.,), gate=None)
+    movie = p.movie(movies[0])
+    path = mc.per_movie("Micrographs", movie, ".mrc")
+    p.write_mrc(path, rng.standard_normal((n, n + 10)).astype(np.float32), 2.)
+    p.add_micrograph(mc, movies[0], path, 2., (n, n + 10))
+    stats = dict(micrograph=p.rel(path), apix=2., defocus_u=15000., defocus_v=14000., angle=10., fit_res_a=8.)
+    Path(mc.per_movie("Stats", movie, ".json")).write_text(json.dumps(stats))
+    client = TestClient(create(str(tmp_path / "web"), project_dir=p.root))
+    q = dict(job=mc.id, stem=movie["stem"])
+    r = client.get("/api/project/micdetail", params=q)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert len(d["res_a"]) == len(d["measured"]) > 10
+    assert d["res_a"][-1] == pytest.approx(2 * 2., rel=0.1)        # to Nyquist of the 2 A pixels
+    for full in (0, 1):
+        r = client.get("/api/project/ps.png", params=dict(q, full=full))
+        assert r.status_code == 200 and r.content.startswith(b"\x89PNG"), r.text

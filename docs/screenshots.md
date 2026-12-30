@@ -39,9 +39,10 @@ The picture at the top of the README, with its full caption.
   mosaic virus (EMPIAR-13339, helical refinement of 8,944 segments, 2.12 Å; a 120 Å segment seen from one end, the
   genomic RNA pink, coloured by the fitted model PDB 6SAE); TRPV1 in a nanodisc (EMPIAR-10059, 311,070 particles, C4,
   2.76 Å; the local-resolution-filtered map, each subunit in its own colour, fitted model PDB 3J5P). Bottom: HIV-1 Gag
-  lattice (RELION 5 tutorial, EMPIAR-10164; the CA hexamer of the subtomogram average, 21,346 particles, C6, 3.41 Å by
-  RELION's shell rule in RELION's FSC mask; 3.32 Å by RELION's shell rule (3.302 / 3.300 Å interpolated, Celeris /
-  RELION), 8,997 particles selected by fit), placed at the refined poses of the 378 particles on one half of one virus-like particle); ribosomes found by 2D template matching in a yeast lamella image (EMPIAR-11544; the 249 picks of
+  lattice (RELION 5 tutorial, EMPIAR-10164; the CA hexamer of a subtomogram average, C6; the workflow from the movies
+  with Celeris's own picks at its default settings gave 3.37 Å in two runs by relion_postprocess of RELION 5.0.1 with
+  the tutorial's FSC mask, 3.327 and 3.338 Å with the crossing interpolated, against 3.32 Å, 3.300 Å interpolated, for
+  the tutorial's RELION 5 map measured the same way), placed at the refined poses of the 378 particles on one half of one virus-like particle); ribosomes found by 2D template matching in a yeast lamella image (EMPIAR-11544; the 249 picks of
   one image, each drawn at its found pose and height as the reconstruction from 2,228 picks at the template-matching
   poses - 4.93 Å inside the template's 3.5 Å search band, so the template shapes it; 11.1 Å by FSC 0.5 against
   EMD-4474 - 60S cyan, 40S

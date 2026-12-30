@@ -19,6 +19,7 @@ import numpy as np
 import pytest
 
 from celeris import gallery
+import volumejs
 
 WEB = os.path.join(os.path.dirname(gallery.__file__), "web")
 JS = os.path.join(WEB, "viewmatrix.js")
@@ -28,7 +29,7 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="needs node")
 
 def _volume_fn(name: str) -> str:
     """A small function of volume.js's source (its first line to the next line '  }' at its indentation)."""
-    src = open(os.path.join(WEB, "volume.js"), encoding="utf-8").read()
+    src = volumejs.source()
     m = re.search(r"^(  function " + name + r"\(.*?^  \})", src, re.S | re.M)
     assert m, name
     return m.group(1)

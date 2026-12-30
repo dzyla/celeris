@@ -86,7 +86,7 @@ def _session(tmp_path, monkeypatch, place, n_movies=12, **params):
 
 def _round(p, ex, res=(9.5, 9.8)):
     L.set_stage(p, "class2d", state="running", options=dict(continuous=False, min_particles=100))
-    L.set_stage(p, "select", state="running", options=dict(max_res_a=12.0))
+    L.set_stage(p, "select", state="running", options=dict(max_res_a=12.0, relax=False))   # (the limit as set)
     L.tick(p)
     c2 = p.job(L.load(p)["stages"]["class2d"]["job"])
     z = p.table(ex, "particles").read(["uid", "y_a"])

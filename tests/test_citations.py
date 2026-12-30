@@ -168,7 +168,7 @@ def test_report_and_job_page(tmp_path):
     text = open(p.abs(report.project_report(p)["methods"]), encoding="utf-8").read()
     refs = text.split("## References", 1)[1]
     assert "https://doi.org/10.1038/nmeth.2115" in refs and "Stein CM (1981)" in refs
-    assert "github.com/dzyla/celeris" in refs and "Sigworth FJ (1998)" in refs
+    assert "zenodo.25214788" in refs and "Sigworth FJ (1998)" in refs
     assert re.search(r"refined in 3D in two half sets \[[0-9, ]+\]", text)     # numbers in the text
     assert "Mastronarde" not in refs                                                          # only what was used
 
@@ -195,3 +195,17 @@ def test_references_page_lists_every_reference():
         if r.key != "celeris":
             assert (f"doi:{r.doi}]" if r.doi else r.url) in sec, f"docs/references.md misses {r.key}"
             assert r.used_for[1:] in sec, f"docs/references.md's 'used for' of {r.key} differs from citations.py"
+
+
+def test_celeris_reference_names_the_version_and_its_archive():
+    """The README asks for the archived version used (Zenodo, CITATION.cff); `celeris cite --bibtex`, the job page's
+    References card and the report's methods text gave the repository URL alone, with no version or DOI."""
+    import celeris
+    root = os.path.dirname(os.path.dirname(os.path.abspath(cit.__file__)))
+    cff = os.path.join(root, "CITATION.cff")
+    r = cit.REFS["celeris"]
+    if os.path.isfile(cff):
+        assert f"doi: {r.doi}" in open(cff, encoding="utf-8").read()
+    assert f"version {celeris.__version__}" in r.text and f"doi:{r.doi}" in r.text
+    bib = cit.bibtex([r])
+    assert f"doi = {{{r.doi}}}" in bib and f"version {celeris.__version__}" in bib and "github.com/dzyla/celeris" in bib

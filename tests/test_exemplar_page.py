@@ -17,6 +17,9 @@ import subprocess
 
 import pytest
 
+import jsparts
+import volumejs
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(os.path.dirname(HERE), "celeris", "web")
 
@@ -130,7 +133,7 @@ def test_mesh_controls_and_defaults():
     q = re.search(r'id="mmq" min="0" max="100" step="5" value="(\d+)"><span id="mmqv">(\d+) %', mr)
     assert ms and w and q
     assert float(ms[1]) == float(w[1]) == float(w[2]) == 1.25 and int(ms[2]) == int(q[1]) == int(q[2]) == 85
-    mv = open(os.path.join(WEB, "modelview.js"), encoding="utf-8").read()
+    mv = jsparts.source("modelview.js")
     lines = re.search(r"lines: \{n: 0, ok: false, coming: false, width: ([\d.]+), cue: ([\d.]+), coot: \[0.38, 0.62, 1.0\]", mv)
     assert lines and float(lines[1]) == 1.25 and float(lines[2]) == 0.85
     assert "triangle edges, or its contours on the grid planes" in mr
@@ -146,10 +149,10 @@ def test_mesh_controls_and_defaults():
     assert "addEventListener" not in mesh and "document" not in mesh.split("No DOM, no GL")[1]     # (no global listeners)
     # (a style change: the page's lines made again in the same task, each buffer tagged with the setting it was made under)
     assert "page._meshRestyle = () =>" in mm and mm.count("{setting: set}") == 3 and "{setting: out.set}" in mm
-    vol = open(os.path.join(WEB, "volume.js"), encoding="utf-8").read()
+    vol = volumejs.source()
     assert "meshStyleFor(shape)" in vol and "meshLinesOf(st.data, shape, st.iso, cap, why, sty)" in vol and "MLN.set = a.setting" in vol
     assert "V.meshLinesOf(vst.data, vst.head.shape, vst.iso, cap, why, sty)" in mv and "meshFor(st.auto, vst.data, vst.iso, vst.head.shape, a.style, a.setting)" in mv
-    sc = open(os.path.join(WEB, "studioscene.js"), encoding="utf-8").read()
+    sc = jsparts.source("studioscene.js")
     assert "{maxSegments: 3e6, style: sty}" in sc and "MM.autoStyle(set, sh[0] * sh[1] * sh[2])" in sc
     fs = mv[mv.index("const FS_LINE"):mv.index("const FS_AA")]
     assert "min(msph.w, cnear)" in fs and "max(-msph.w, cfar)" in fs and "mix(c0, bg, cue * k)" in fs

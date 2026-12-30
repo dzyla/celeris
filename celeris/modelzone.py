@@ -92,6 +92,12 @@ from . import modelrefine as mr
 from . import pathmap
 
 SHELL_A = 7.0                   # fixed neighbours: residues with an atom this close to a moving atom
+LEVEL_EDGE_A = 8.0              # the map level is built again around the model when an atom comes this close to a side
+                                # where the level was cut inside the map (ZoneEngine.cover; a new level has 14 A)
+LEVEL_POINT_A = 2.0             # ... or a point the build tools read the map at (modelbuild._density) this close
+LEVEL_RETRY_S = 30.0            # a level that could not be built (no memory): the same voxel box and target map tried
+                                # again after this long
+LEVEL_FAILED_KEPT = 8           # ... of the last this many that failed
 RESHELL_A = 10.0                # a live run's shell chosen again (Live._reshell) this wide: room for the next moves
 TOUCH_PAD_A = 5.0               # Live's list of the atoms that could touch the zone: those within touch + this of a moving
                                 # atom, made again when one moved this far (`_touching`)
@@ -233,6 +239,7 @@ class Sub:
         S.radius = np.concatenate([T.radius[L], T.radius[hk]]).astype(np.float32)
         S.polar_h = np.concatenate([T.polar_h[L], T.polar_h[hk]])
         S.acceptor = np.concatenate([T.acceptor[L], T.acceptor[hk]])
+        S.hb_role = np.concatenate([T.hb_role[L], T.hb_role[hk]]) if getattr(T, "hb_role", None) is not None else None
         ei, ej = excl_ij
         li, lj = gmap[ei], gmap[ej]
         ok = (li >= 0) & (lj >= 0)
@@ -907,6 +914,39 @@ def _q_scores(eng, m):
     return mv.q_scores(cube, m, eng.apix, eng.origin + lo * eng.apix)
 
 
+def _level_out(crop: tuple, apix: float) -> tuple:
+    """Voxels per axis of the level made from a crop, before MapLevel's own limit (its 0.65 A grid when the map is
+    coarser than 0.7 A)."""
+    n = [crop[k + 3] - crop[k] for k in range(3)]
+    return tuple(n) if apix <= 0.7 else tuple(int(math.ceil(q * apix / 0.65 / 2) * 2) for q in n)
+
+
+def _level_bytes(crop: tuple, apix: float, two: bool = False, first_only: bool = False) -> float:
+    """Bytes building a level from a crop takes (float32): the crop and its transform, and - unless first_only: what is
+    allocated before MapLevel sizes its own grid from the free memory - the resampled grid with its work copies; two
+    levels (another map as the target) keep the first while the second is built."""
+    n = [crop[k + 3] - crop[k] for k in range(3)]
+    first = 12.0 * n[0] * n[1] * n[2]
+    out = [min(mr.LEVEL_MAX_BOX, q) for q in _level_out(crop, apix)]
+    grid = 4.0 * out[0] * out[1] * out[2]
+    if first_only:
+        return first + (grid if two else 0.0)
+    return first + 6.0 * grid + (grid if two else 0.0)
+
+
+def _no_memory(e: BaseException) -> bool:
+    """An error that says a level did not fit: the GPU allocator's, the host's, cuFFT / the CPU allocator failing."""
+    if isinstance(e, MemoryError) or gpu.is_oom(e):                   # (gpu.is_oom: every backend's wording)
+        return True
+    m = str(e).lower()
+    return isinstance(e, RuntimeError) and ("not enough memory" in m or "allocate memory" in m)   # (the CPU allocator)
+
+
+def _bounds(P: np.ndarray) -> tuple:
+    """(lowest, highest) corner of points (n, 3), a column at a time (0.2 ms for 152k atoms; min(0) / max(0): 5 ms)."""
+    return (np.array([P[:, k].min() for k in range(3)]), np.array([P[:, k].max() for k in range(3)]))
+
+
 class ZoneEngine:
     """A model and its map, ready for zone refinements: the topology, the map level at the resolution, the coordinates
     (accepted edits applied) and the history of edits (undo / redo)."""
@@ -1061,6 +1101,7 @@ class ZoneEngine:
         dev = self.dev if dev is None else dev
         s = Sub(self.T, z["L"], z["moving"], dev, self.excl_ij, self.zmean, geometry=self.geometry())
         s.E.map_weight = self.weight
+        s.E.w.update(getattr(self, "weights", None) or {})   # (the job's term weights: open_engine)
         if not self.restr.empty():                       # the user's restraints (distances, reference, secondary structure)
             s.E.extra = self.restr.for_sub(self, s.L, s.moving, dev)
         return s
@@ -1080,10 +1121,100 @@ class ZoneEngine:
         rs.cdl_update(tt, torch.as_tensor(self.x, dtype=torch.float32))
         return rs.present_geometry(tt)
 
+    def cover(self, pts=None, edge_a: float = LEVEL_EDGE_A) -> bool:
+        """The map level kept over the model: the level is a box cut around the model it was made for (14 A of padding),
+        and past a cut side it reads one constant value with no gradient - atoms placed there (symmetry copies, a
+        fragment, a ligand, a long extension) would refine on geometry alone. When the model's atoms (or pts, (n, 3) A:
+        a tool's start, the points a build tool reads) come within edge_a of a cut side, the level (and the job's, when
+        another map is the target) is built again over the model and pts with the first level's bg / sd, so the map
+        weight keeps its meaning. The check is two bounding boxes; True when a level was built. A refinement already
+        running keeps the level it started with. The new box also holds what the level covered before (points read
+        in turn at two far places do not build it again each time) unless that union is past the level's largest
+        box (mr.LEVEL_MAX_BOX voxels an axis) or half the free memory: then the present model's own box. A level
+        that does not fit (asked before allocating; or the build runs out of memory) never fails the edit: the level
+        before stays, the log says so, and the same voxel box and target map are tried again only after
+        LEVEL_RETRY_S. Any other error of the build is raised."""
+        lv, job = getattr(self, "level", None), getattr(self, "level_job", None)
+        if lv is None or job is None or not hasattr(lv, "short_of"):
+            return False
+        P = self.x if pts is None else np.asarray(pts, np.float64).reshape(-1, 3)
+        if not len(P):
+            return False
+        lo, hi = _bounds(P)
+        if not (np.isfinite(lo).all() and np.isfinite(hi).all()):
+            return False
+        if not (lv.short_of(lo, hi, edge_a) or (job is not lv and job.short_of(lo, hi, edge_a))):
+            return False
+        t0 = time.perf_counter()
+        if pts is not None and len(self.x):
+            lo, hi = np.minimum(lo, _bounds(self.x)[0]), np.maximum(hi, _bounds(self.x)[1])
+        own = (lo, hi)                                                # the present model's box (and the points asked)
+        for old in {id(lv): lv, id(job): job}.values():               # what was covered before stays covered
+            mid = 0.5 * (old.lo_a + old.hi_a)     # (its box less the padding; a side at the map's edge: the edge)
+            lo = np.minimum(lo, np.where(old.cut_lo, np.minimum(old.lo_a + old.pad_a, mid), old.lo_a))
+            hi = np.maximum(hi, np.where(old.cut_hi, np.maximum(old.hi_a - old.pad_a, mid), old.hi_a))
+        two = lv is not job
+        free = self._level_room()
+        top = self.origin + (self.size_xyz - 1) * self.apix          # (atoms or points outside the map: its edge)
+        lo, hi = np.clip(lo, self.origin, top), np.clip(hi, self.origin, top)
+        crop = self._level_crop(lo, hi)
+        if max(_level_out(crop, self.apix)) > mr.LEVEL_MAX_BOX or _level_bytes(crop, self.apix, two) > 0.5 * free:
+            # the union is past the level's largest box or half the free memory: the present model's own box (a model
+            # moved across a large map)
+            lo, hi = np.clip(own[0], self.origin, top), np.clip(own[1], self.origin, top)
+            crop = self._level_crop(lo, hi)
+        if min(crop[k + 3] - crop[k] for k in range(3)) < 2:          # (no box of the map to cut: the level stays)
+            return False
+        key = (crop, str(self.target.get("map")), float(self.target.get("b") or 0.0))
+        failed = self.__dict__.setdefault("_cover_failed", {})
+        now = time.monotonic()
+        for k in [k for k, t in failed.items() if now - t >= LEVEL_RETRY_S]:
+            del failed[k]
+        if key in failed:
+            return False
+        try:
+            # (a GPU's level sizes its resampled grid from the free memory itself; the host's does not)
+            need = _level_bytes(crop, self.apix, two, first_only=gpu.is_gpu(self.dev))
+            if need > free:                       # (asked before anything is allocated)
+                raise MemoryError(f"{need / 2 ** 30:.1f} GB needed, {free / 2 ** 30:.1f} GB free")
+            ref = torch.as_tensor(np.stack([lo, hi]), device=self.dev, dtype=torch.float32)
+            new = mr.MapLevel(self.vol, self.apix, self.origin, self.res, ref, self.dev, stats=(job.bg, job.sd))
+            tgt = mr.MapLevel(self.tvol, self.apix, self.origin, self.res, ref, self.dev, stats=(lv.bg, lv.sd)) if two \
+                else new
+        except Exception as e:                    # noqa: BLE001 - only no memory is kept from the edit (below)
+            if not _no_memory(e):
+                raise
+            while len(failed) >= LEVEL_FAILED_KEPT:
+                del failed[min(failed, key=failed.get)]
+            failed[key] = time.monotonic()        # (when it failed: a build can take longer than the wait)
+            self.log(f"[zone] the map level could not be built again around the model ({type(e).__name__}: {e}): the "
+                     "level before stays, and atoms past its box refine on the restraints alone")
+            return False
+        self.level, self.level_job = tgt, new
+        size = np.round(new.hi_a - new.lo_a).astype(int)
+        self.log(f"[zone] the map level was built again around the model: atoms or points read came within {edge_a:g} A "
+                 f"of its edge; it now covers {size[0]} x {size[1]} x {size[2]} A ({time.perf_counter() - t0:.2f} s)")
+        return True
+
+    def _level_crop(self, lo, hi) -> tuple:
+        """The voxel box (x0, y0, z0, x1, y1, z1) of the map a level over lo .. hi (A) is cut to (MapLevel's rule)."""
+        f32 = lambda q: torch.as_tensor(np.asarray(q, np.float32))    # noqa: E731 - (float32, as MapLevel works)
+        v0, v1 = mr.level_crop(f32(lo), f32(hi), f32(self.origin), self.apix, [int(n) for n in self.size_xyz])
+        return tuple(int(q) for q in v0) + tuple(int(q) for q in v1)
+
+    def _level_room(self) -> float:
+        """Bytes a new level may take now: the engine's GPU (engine.gpu_free) or the host (engine._host_available)."""
+        from . import engine
+        try:
+            return float(engine.gpu_free(self.dev)) if gpu.is_gpu(self.dev) else float(engine._host_available())
+        except Exception:                         # noqa: BLE001 - unknown: the build itself says when it does not fit
+            return float("inf")
+
     def route(self, n_moving: int, what: str = "") -> "Route":
         """Where work on a zone of n_moving moving atoms runs (`Route`): the engine's own device for small zones (the
         CPU: launch-bound on a GPU), a GPU for zones of GPU_MIN_ATOMS or more when one is free now (the GPU ledger's
         slot without waiting, GPU_MIN_FREE free), else the CPU with the reason. release() when the work ends."""
+        self.cover()
         return make_route(self, n_moving, what)
 
     # -------------------------------------------------------------- minimisation
@@ -1188,6 +1319,9 @@ class ZoneEngine:
             raise ValueError("a refinement is running: accept or reject it first")
         t0 = time.perf_counter()
         z = z or self.select(residues, atom, diameter_a)
+        self.cover()
+        if x_start is not None:
+            self.cover(x_start)
         s = self.sub(z)
         L = s.L
         w = self.weight if weight is None else float(weight)
@@ -1402,6 +1536,7 @@ class ZoneEngine:
         old = (self.x[atoms].copy(), self.model.element[atoms], self.b[atoms].copy(), occ)
         self._left(old[0])
         self.x[atoms] = p[side]
+        self.cover(p[side])                         # (atoms moved past the map level's box: the level built again)
         if p.get(bk) is not None:
             self.b[atoms] = p[bk]
         if self.on_change is not None:
@@ -1488,6 +1623,7 @@ class ZoneEngine:
             old = (self.x[a].copy(), self.model.element[a], self.b[a].copy(), self._occ_now()[a].copy())
             self._left(old[0])
             self.x[a] = p[side]
+            self.cover(p[side])
             self.occ[a] = p["occ_" + side]
             if self.on_change is not None:     # (the live numbers' model map follows the swapped side chain and its occupancy)
                 self.on_change(old, (self.x[a].copy(), self.model.element[a], self.b[a].copy(), self.occ[a].copy()))
@@ -1638,10 +1774,11 @@ class ZoneEngine:
         return out
 
     def link_add(self, a: int, b: int, kind: str = "auto") -> dict:
-        """A bond between atoms a and b (an isopeptide, a group on a side chain, a metal site): covale at the covalent radii's
-        sum, or metalc (auto: when one is an ion) held at the distance it is made at. One edit; Refine pulls them to it."""
+        """A bond between atoms a and b (an isopeptide, a group on a side chain, a metal site): covale at
+        restraints.link_length, or metalc (auto: when one is an ion) held at the distance it is made at. One edit; Refine
+        pulls them to it."""
         from . import modelval as mv
-        from .restraints import COV
+        from .restraints import link_length
         if self.live is not None or self.pending is not None or self.build_open is not None:
             raise ValueError("a refinement is running: accept or reject it first")
         a, b = int(a), int(b)
@@ -1658,7 +1795,8 @@ class ZoneEngine:
         if kind not in ("covale", "metalc"):
             raise ValueError("kind: covale or metalc")
         el = np.asarray(self.model.element).astype(str)
-        d0 = round(d, 3) if kind == "metalc" else round(COV.get(el[a], 0.77) + COV.get(el[b], 0.77), 3)
+        bonds = set(map(tuple, np.sort(np.asarray(self.T.bonds), 1).tolist()))
+        d0 = round(d, 3) if kind == "metalc" else round(link_length(el, a, b, self.x, bonds), 3)
         m = self.model
         before = [list(q) for q in (getattr(m, "links", None) or [])]
         after = before + [[mv.link_key(m, a), mv.link_key(m, b), kind, d0]]
@@ -1977,6 +2115,7 @@ class ZoneEngine:
         self.topo += 1
         self._rotamers = None
         self._tt_stats = None
+        self.cover()                              # (atoms added past the map level's box: the level built again)
         if full:
             self.cc = None
             self.cc_gen = getattr(self, "cc_gen", 0) + 1   # (a model map being made from the model before: made again)
@@ -2264,6 +2403,7 @@ class ZoneEngine:
             raise ValueError("a refinement is running: pull its atoms, or accept or reject it first")
         self.pending = None
         z = self.select((), atom, diameter_a)
+        self.cover()
         s = self.sub(z)
         k = int(np.flatnonzero(s.moving == atom)[0])
         self.tug = dict(z=z, s=s, k=k, atom=atom, x=torch.as_tensor(self.x[s.L], device=self.dev, dtype=torch.float32),
@@ -2319,6 +2459,8 @@ class ZoneEngine:
             pass
         except Exception as e:                  # noqa: BLE001 - the refinement runs without its numbers
             self.log(f"[zone] the live numbers are not available: {type(e).__name__}: {e}")
+        if x_start is not None:
+            self.cover(x_start)
         rt = self.route(len(z["moving"]), what)
         try:
             self.live = Live(self, z, w, rotamers=rotamers, what=what, x_start=x_start, note=note, route=rt)
@@ -2426,6 +2568,7 @@ class ZoneEngine:
         """Anneal zone: shake (heat, hold, cool) then a normal zone refine from where it ended - a proposal as refine's."""
         t0 = time.perf_counter()
         z = z or self.select(residues, atom, diameter_a)
+        self.cover()
         s = self.sub(z)
         w = self.weight if weight is None else float(weight)
         xs = self.x.copy()
@@ -2551,6 +2694,7 @@ class ZoneEngine:
             self.x = np.asarray(m.xyz, np.float64).copy()
             self.b = np.asarray(m.b, np.float64).copy()
             self._occ_alt_from(m)                     # (split conformers: occupancies, labels)
+            self.cover()
         self.pins = set(int(a) for a in st.get("pins", []) if 0 <= int(a) < self.T.n)
         if st.get("parked") is not None:          # the conformers kept aside as the edits left them (split / swapped)
             self.parked = parked_from_json(st["parked"])
@@ -2809,8 +2953,8 @@ def mv_subset(m, rows):
 
 def _save_parked(model_path: str, eng):
     """A version's conformers kept aside, beside its model file (null: none)."""
-    with open(model_path + ".parked.json", "w", encoding="utf-8") as fh:
-        json.dump(parked_json(getattr(eng, "parked", None)), fh)
+    from .project import put_json
+    put_json(model_path + ".parked.json", parked_json(getattr(eng, "parked", None)))
 
 
 def _parked_copy(par):
@@ -2974,6 +3118,7 @@ def open_engine(project, job, device=None, log=print) -> ZoneEngine:
     from .modelval import FIT_JOBS
     cdl, b_max = False, None
     t0 = time.perf_counter()
+    rama = None                                      # a refinement's Ramachandran weight (a fit's: Energy's own)
     if j.type in FIT_JOBS:
         vol, apix, origin, res = _fit_target(project, j)
         w = float(summ.get("map_weight") or FIT_MAP_WEIGHT)
@@ -2987,6 +3132,7 @@ def open_engine(project, job, device=None, log=print) -> ZoneEngine:
         w = float(summ.get("map_weight") or s.map_weight or 20.0)
         cdl, b_max = bool(getattr(s, "cdl", False)), getattr(s, "b_max", None)     # as the job refined (version 3: geostd, 300)
         sigma = getattr(s, "restraint_sigma_scale", 1.0)    # the sigmas it refined with, for its map weight (this engine's)
+        rama = float(getattr(s, "rama_weight", mr.WEIGHTS["rama"]))
     t1 = time.perf_counter()
     from . import ligandcif                          # the session's ligand dictionaries, before the topology is built
     ligandcif.open_session(project, j, edit_dir(j), log=log)
@@ -2996,6 +3142,8 @@ def open_engine(project, job, device=None, log=print) -> ZoneEngine:
     t2 = time.perf_counter()
     eng.open_seconds = {"maps": t1 - t0, "model, restraints and map level": t2 - t1}     # (serve's log line)
     eng.job_name, eng.root = j.name, project.root
+    if rama is not None:                             # the job's Ramachandran weight in every zone's energy (Energy's own: 4)
+        eng.weights = dict(rama=rama)
     eng.edit_path = edit_dir(j)
     eng._opened = time.time()
     tp = j.find("model_trace.json")
@@ -3341,6 +3489,8 @@ def save_as_job(project, job, eng: ZoneEngine, label: str = "") -> object:
     # the editor reopens the saved job with these: the parent's backbone targets and B bound, not today's defaults
     sett["cdl"] = bool(getattr(s, "cdl", False))
     sett["b_max"] = float(getattr(s, "b_max", mr.B_MAX))
+    if j.type not in FIT_JOBS:                 # (and the parent's Ramachandran weight: open_engine)
+        sett["rama_weight"] = float(getattr(s, "rama_weight", mr.WEIGHTS["rama"]))
     from . import ligandcif                    # the session's ligand dictionaries go with the model (scored with them)
     lig = ligandcif.session_paths(eng)
     if lig:
@@ -3352,8 +3502,8 @@ def save_as_job(project, job, eng: ZoneEngine, label: str = "") -> object:
             side = json.load(f)
         side["free_half_used"] = (f"edits were refined against {', '.join(other[:3])}, which hold half map "
                                   f"{3 - int(s.use_half)}: the saved job is not tested on it (use_half 0)")
-        with open(path[:-4] + ".json", "w", encoding="utf-8") as f:
-            json.dump(side, f)
+        from .project import put_json         # (the saved model's record, rewritten)
+        put_json(path[:-4] + ".json", side)
     inputs = {"model_job": j.id}
     if j.params.get("map") not in (None, "", 0):
         inputs["map"] = j.params["map"]

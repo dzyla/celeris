@@ -53,3 +53,56 @@ def test_non_python_change_picks_nothing(tmp_path, monkeypatch):
     mod = _script()
     monkeypatch.setattr(mod, "ROOT", str(_tree(tmp_path)))
     assert mod.pick(files=["celeris/web/dash.js"])["why"] == {}
+
+
+
+def test_a_part_of_a_package_picks_the_tests_of_the_package(tmp_path, monkeypatch):
+    """A package whose __init__ forwards its parts' names (celeris/livesession/): a change to one part picks the tests
+    naming the package, and the parts' relative imports (from . import x, from ..y import) are read as such."""
+    _tree(tmp_path)
+    pkg = tmp_path / "celeris" / "live"
+    pkg.mkdir()
+    pkg.joinpath("__init__.py").write_text("from . import ticks\n")
+    pkg.joinpath("ticks.py").write_text("from ..alpha import LIMIT\nfrom . import other as _other\n\ndef tick():\n"
+                                        "    return LIMIT\n")
+    pkg.joinpath("other.py").write_text("X = 1\n")
+    (tmp_path / "tests" / "test_live.py").write_text("from celeris import live as L\nL.tick()\n")
+    mod = _script()
+    monkeypatch.setattr(mod, "ROOT", str(tmp_path))
+    r = mod.pick(files=["celeris/live/ticks.py"])
+    assert "tests/test_live.py" in r["why"]
+    mods = set(mod.modules())
+    assert mod.referenced(pkg.joinpath("ticks.py").read_text(), mods, own="live.ticks",
+                          pkgs=frozenset({"live"})) == {"alpha", "live.other"}
+    assert mod.referenced("from . import ticks\n", mods, own="live", pkgs=frozenset({"live"})) == {"live.ticks"}
+
+
+def test_a_part_of_a_forwarding_module_picks_the_tests_of_the_module(tmp_path, monkeypatch):
+    """A module that forwards its parts' names (celeris/webapp.py: PARTS = (webapp_start, ...)): a change to one part
+    picks the tests naming the module."""
+    _tree(tmp_path)
+    c = tmp_path / "celeris"
+    c.joinpath("dash.py").write_text("from . import (dash_start,\n               dash_reads)\n\n"
+                                     "PARTS = (dash_start,\n         dash_reads)\n")
+    c.joinpath("dash_start.py").write_text("def free_port():\n    return 1\n")
+    c.joinpath("dash_reads.py").write_text("def add_reads(ctx):\n    pass\n")
+    (tmp_path / "tests" / "test_dash.py").write_text("from celeris import dash\ndash.create()\n")
+    mod = _script()
+    monkeypatch.setattr(mod, "ROOT", str(tmp_path))
+    assert set(mod.pick(files=["celeris/dash_reads.py"])["why"]) == {"tests/test_dash.py"}
+    assert mod.pick(files=["celeris/alpha.py"])["why"].keys() == {"tests/test_imports.py", "tests/test_string.py"}
+
+
+def test_a_sibling_part_re_exported_by_its_module_picks_the_tests_of_the_module(tmp_path, monkeypatch):
+    """A module split into siblings whose names it imports at top level (celeris/statepath.py: from .statepath_grid
+    import (...)): a change to one part picks the tests naming the module; a sibling it does not import is no part."""
+    _tree(tmp_path)
+    c = tmp_path / "celeris"
+    c.joinpath("path.py").write_text("from .path_grid import (\n    make_grid, Grid)\n\ndef run():\n    return 1\n")
+    c.joinpath("path_grid.py").write_text("class Grid:\n    pass\n\ndef make_grid():\n    return Grid()\n")
+    c.joinpath("path_api.py").write_text("def router():\n    from . import path\n    return path\n")
+    (tmp_path / "tests" / "test_path.py").write_text("from celeris import path as sp\nsp.run()\n")
+    mod = _script()
+    monkeypatch.setattr(mod, "ROOT", str(tmp_path))
+    assert set(mod.pick(files=["celeris/path_grid.py"])["why"]) == {"tests/test_path.py"}
+    assert "tests/test_path.py" not in mod.pick(files=["celeris/path_api.py"])["why"]

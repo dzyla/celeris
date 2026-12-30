@@ -119,9 +119,9 @@ def test_prune_keeps_the_model_small():
 
 
 def test_suggestions_on_the_page(tmp_path):
-    """The Studio page (web/studio.js #cmdsug): plain words typed in the command line list their commands; Enter puts the
-    best into the line, Enter again runs it; the model learns it in this browser's storage (the words with it), and an
-    empty line offers what usually comes next."""
+    """The Studio page (web/studio.js #cmdsug): plain words typed in the command line list their commands; Enter runs
+    the line as typed (refused, the best suggestion named), Tab puts the best into the line and Enter runs it; the model
+    learns it in this browser's storage (the words with it), and an empty line offers what usually comes next."""
     pytest.importorskip("playwright.sync_api")
     import socket
     import threading
@@ -158,10 +158,21 @@ def test_suggestions_on_the_page(tmp_path):
             pg.keyboard.type("white background")
             pg.wait_for_function("() => !document.querySelector('#cmdsug').hidden")
             assert pg.evaluate(items)[0] == "set bgColor white"
+            # Enter runs the line typed: plain words that are no command are refused, the suggestion named, never run
+            # for it (studio-p0a: before, Enter put the suggestion into the line and a second Enter ran it)
             pg.keyboard.press("Enter")
+            pg.wait_for_function("() => [...document.querySelectorAll('#cmdlog .bad')].some(e => e.textContent.includes('unknown command'))")
+            said = pg.evaluate("() => [...document.querySelectorAll('#cmdlog .bad')].pop().textContent")
+            assert "set bgColor white" in said and pg.input_value("#cmd") == "", said
+            assert pg.evaluate("() => window.celerisStudio.lastResult.status") == "refused"
+            pg.evaluate("() => { document.getElementById('cmdlog').innerHTML = ''; }")
+            # Tab takes the best suggestion into the line, Enter runs it
+            pg.keyboard.type("white background")
+            pg.wait_for_function("() => !document.querySelector('#cmdsug').hidden")
+            pg.keyboard.press("Tab")
             assert pg.input_value("#cmd") == "set bgColor white"      # (into the line, not run yet)
             pg.keyboard.press("Enter")
-            pg.wait_for_function("() => [...document.querySelectorAll('#cmdlog .in')].some(e => e.textContent.includes('set bgColor white'))")
+            pg.wait_for_function("() => { const r = window.celerisStudio.lastResult; return r && r.line === 'set bgColor white'; }")
             bad = pg.evaluate("() => [...document.querySelectorAll('#cmdlog .bad')].map(e => e.textContent)")
             assert not bad, bad
             m = pg.evaluate("() => JSON.parse(localStorage.getItem('celeris-studio-suggest-v1'))")

@@ -24,7 +24,7 @@ def test_reuse_reports_that_an_explicit_project_was_not_opened(tmp_path, monkeyp
     monkeypatch.setattr(dashboards, "running", lambda: [dashboard])
     monkeypatch.setattr(dashboards, "verify", lambda rec: "answers")
     opened = []
-    monkeypatch.setattr(webapp, "_open_in_browser", lambda *args, **kwargs: opened.append(args) or True)
+    monkeypatch.setattr("celeris.webapp_start._open_in_browser", lambda *args, **kwargs: opened.append(args) or True)
 
     code = webapp._hand_over(Namespace(port=8765, project=b.root, open_browser=True, replace=False, page="/project"),
                              "", b.root, "http", prompt=lambda q: "n")
@@ -42,7 +42,7 @@ def test_reuse_targets_an_explicit_project_already_served(tmp_path, monkeypatch)
     monkeypatch.setattr(dashboards, "verify", lambda rec: "answers")
     monkeypatch.setattr(startinfo, "has_screen", lambda: True)
     opened = []
-    monkeypatch.setattr(webapp, "_open_in_browser", lambda base, password, page, **kw: opened.append(page) or True)
+    monkeypatch.setattr("celeris.webapp_start._open_in_browser", lambda base, password, page, **kw: opened.append(page) or True)
     args = Namespace(port=8765, project=b.root, open_browser=True, replace=False, page="/project#1")
 
     assert webapp._hand_over(args, "", b.root, "http", prompt=lambda q: "n") == 0
@@ -61,8 +61,8 @@ def test_supervised_reuse_allows_the_project_inferred_from_cwd(tmp_path, monkeyp
     monkeypatch.setattr(selfupdate, "needs_supervisor", lambda: True)
     monkeypatch.delenv(selfupdate.RESTART_ENV, raising=False)
     monkeypatch.setenv("CELERIS_NONINTERACTIVE", "1")
-    monkeypatch.setattr(webapp, "_open_in_browser", lambda *args, **kwargs: True)
-    monkeypatch.setattr(webapp, "free_port", lambda *args: pytest.fail("reuse must finish before choosing a port"))
+    monkeypatch.setattr("celeris.webapp_start._open_in_browser", lambda *args, **kwargs: True)
+    monkeypatch.setattr("celeris.webapp_start.free_port", lambda *args: pytest.fail("reuse must finish before choosing a port"))
 
     def child(cmd, env, cwd):
         with monkeypatch.context() as m:
@@ -94,14 +94,18 @@ def simulated_dashboard_launch(tmp_path, monkeypatch):
         monkeypatch.setenv(key, os.environ.get(key, ""))
     monkeypatch.setenv(webapp.PORT_ENV, "8765")
     monkeypatch.setenv(webapp.REPLACED_ENV, "")
-    monkeypatch.setattr(webapp, "REPLACED", set())
+    monkeypatch.setattr("celeris.webapp_start.REPLACED", set())
     monkeypatch.setattr(dashboards, "_key", [None])
     monkeypatch.setattr(dashboards, "ping", lambda *a, **kw: ("answers", None))
     monkeypatch.setattr(gpu, "host_only", lambda: None)
     monkeypatch.setattr(terms, "acknowledge", lambda accepted: None)
     monkeypatch.setattr(selfupdate, "needs_supervisor", lambda: False)
-    monkeypatch.setattr(webapp, "free_port", lambda host, port: port)
-    monkeypatch.setattr(webapp, "listen_socket", lambda *a: object())
+    # no "update-serving" thread: with the server stubbed nothing answers, and it asked 127.0.0.1:8765 / 8766 for 15
+    # minutes after the test - in tests/test_dashboard_route_rules.py's remote-fetch sweep when that came later in the
+    # worker, and a real dashboard on that port would have its commit noted good in this checkout's history
+    monkeypatch.setattr(selfupdate.Updates, "_serving", lambda self, *a, **k: None)
+    monkeypatch.setattr("celeris.webapp_start.free_port", lambda host, port: port)
+    monkeypatch.setattr("celeris.webapp_start.listen_socket", lambda *a: object())
 
     def launch(*args, on_run):
         monkeypatch.setattr(uvicorn.Server, "run", lambda self, sockets: on_run(self.config.app))
@@ -117,7 +121,7 @@ def test_headless_open_prints_the_requested_page(monkeypatch, capsys, simulated_
     monkeypatch.setattr(dashboards, "verify", lambda rec: "answers")
     monkeypatch.setattr(startinfo, "has_screen", lambda: False)
     opened = []
-    monkeypatch.setattr(webapp, "_open_in_browser", lambda *args, **kwargs: opened.append(args) or True)
+    monkeypatch.setattr("celeris.webapp_start._open_in_browser", lambda *args, **kwargs: opened.append(args) or True)
     page = "/studio?load=example#view"
     if reuse:
         with pytest.raises(SystemExit) as result:
@@ -176,7 +180,7 @@ def test_macos_dashboard_start_requires_manual_stop_for_replacement(monkeypatch,
     monkeypatch.setattr(dashboards, "verify", lambda rec: "answers")
     stopped, prompts = [], []
     monkeypatch.setattr(dashboards, "stop", lambda rec: stopped.append(rec) or False)
-    monkeypatch.setattr(webapp, "_interactive", lambda: True)
+    monkeypatch.setattr("celeris.webapp_start._interactive", lambda: True)
     monkeypatch.setattr("builtins.input", lambda question: prompts.append(question) or "n")
 
     with pytest.raises(SystemExit) as result:
@@ -267,7 +271,7 @@ def test_crashed_dashboard_migrates_legacy_served_record_on_fallback_port(
     (workdir / "served-8766.json").write_text(
         json.dumps(dict(pid=old["pid"], projects=[project.root], clean=False, time=time.time())), encoding="utf-8")
     monkeypatch.setattr(dashboards, "_alive", lambda rec: False)
-    monkeypatch.setattr(webapp, "free_port", lambda host, port: 8766)
+    monkeypatch.setattr("celeris.webapp_start.free_port", lambda host, port: 8766)
 
     def assert_recovered(app):
         assert set(app.state.serving) == {project.root}

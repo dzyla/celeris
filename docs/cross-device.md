@@ -135,9 +135,9 @@ mounting that drive over SMB at another path, logged in to by ssh only.
 
 | Step | Result |
 |---|---|
-| Lane test | the notebook's Python 3.12, Celeris 0.2.0, PyTorch 2.15 and its GPU reported back |
-| Reconstruct, 7,460 beta-galactosidase particles (RELION tutorial data, EMPIAR-10204; 240 px at 0.885 Å/px, D2) at the poses of a refinement made on the driving computer | finished on the notebook in 66 s at 2.99 Å (corrected masked FSC 0.143); map, figures, log and summary read back into the project |
-| The same particles and poses in a project on the notebook's own disk | 47 s, 2.99 Å |
+| Lane test | the notebook's Python, Celeris and PyTorch versions and its GPU reported back |
+| Reconstruct, 7,460 beta-galactosidase particles (RELION tutorial data, EMPIAR-10204; 240 px at 0.885 Å/px, D2) at the poses of a refinement made on the driving computer | finished on the notebook; map, figures, log and summary read back into the project |
+| The same particles and poses in a project on the notebook's own disk | the same resolution (corrected masked FSC 0.143) as through the lane |
 
 Not tested: a Windows computer or an AMD or Intel GPU as the computer that runs the lane's job; movie jobs on such a
 lane; NFS and sshfs mounts in this arrangement (sshfs is tested with a cluster, see [Compute & storage](clusters.md)).

@@ -119,7 +119,8 @@ def test_model_validate_job(prj):
     write_mrc(p.abs("map_origin.mrc"), vol, apix, origin_a=o)
     assert np.allclose(mv._origin(p.abs("map_origin.mrc"), apix), o)
     m = mv.read_model(p.abs("model.pdb"))
-    mv.write_pdb(p.abs("model_o.pdb"), mv.Model(**{**m.__dict__, "xyz": m.xyz + np.array(o)}))
+    from dataclasses import replace
+    mv.write_pdb(p.abs("model_o.pdb"), replace(m, xyz=m.xyz + np.array(o)))     # (a read model also carries n_models)
     write_mrc(p.abs("map_zero.mrc"), vol, apix)
     from celeris import importmap
     from celeris.importmap import ImportMapSettings, import_map_job

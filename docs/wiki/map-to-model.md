@@ -80,7 +80,7 @@ $1^3$ convolution to 21 channels). The detector has 5,944,670 parameters, 4,505,
 
 $$x = \frac{\rho - \mathrm{median}(\rho)}{P_{99.99}(\rho) - \mathrm{median}(\rho)}$$
 
-where $P_{99.99}$ is the 99.99th percentile of the whole map. Among the percentiles tried during development this one
+where $P_{99.99}$ is the 99.99th percentile of the whole map. Among the percentiles tried this one
 gave the smallest spread of the density at C-alphas across 200 training maps. The network reads the map in tiles of
 $96^3$ voxels that overlap by 24 voxels on each side; only each tile's central $48^3$ voxels are kept, so every output
 voxel saw at least 24 Å of context. Tiles whose maximum is below 0.05 are skipped.
@@ -114,20 +114,11 @@ setting of the later steps; every number below is measured on them unless it say
 each: a control (no change); *local* (smooth random fields of extra B factor and noise level across 70 % of the crops,
 so that one crop holds both strong and weak density); *weak* (half of the C-alpha-centred crops drawn toward weak
 density and high deposited B, and 10 % of crops taken from the map outside the model's box as negatives); and *both*
-(local and weak together). At matched whole-map precision, recall within 3 Å changed as follows (25 validation maps,
-residues grouped by the local resolution measured from the half maps):
-
-| Arm, precision 0.7 | < 3 Å | 3 - 3.5 Å | 3.5 - 4 Å | 4 - 5 Å | > 5 Å |
-|---|---|---|---|---|---|
-| control | 0.984 | 0.907 | 0.762 | 0.497 | 0.286 |
-| both | 0.989 | 0.928 | 0.830 | 0.693 | 0.539 |
-
-At precision 0.8, *both* gained 0.075 in recall within 3 Å over the control, on all 25 maps; *local* alone gained
-0.047, and *weak* alone lost at every precision. The gain is in the weak bands, and it has a price: among candidates
-within 5 Å of the deposited protein, the precision of *both* is lower (0.865 vs 0.914 at precision 0.7), so its extra
-candidates near the protein are more often wrong. The shipped detector is the *both* model. With the local resolution
-measured again after the half maps were put on the full map's grid first, the same detector reads 0.989 / 0.927 /
-0.827 / 0.683 / 0.477 in these bands (13 of the 25 maps' half maps moved).
+(local and weak together). The shipped detector is the *both* model: at matched whole-map precision on the 25
+validation maps it recalled more deposited C-alphas within 3 Å than the control, the gain lying in the weak
+local-resolution bands, and *weak* alone recalled fewer. The price is a lower precision among candidates near the
+deposited protein, so its extra candidates there are more often wrong. These development runs were not kept as a
+record, so their figures are not given here.
 
 {{code celeris.structor_nets.UNet3D}}
 
@@ -186,18 +177,8 @@ first pass counts half. 40,000 steps of AdamW; the checkpoint with the lowest lo
 attention, 459,506). The rule set before training: a network is kept if, against the first-stage linker (below), the
 recall within 1.5 Å pooled over the weak local-resolution bands (3.5 - 4, 4 - 5, > 5 Å) gains at least 3 points, or
 the link recall at the linker's link precision gains at least 5 points, with at most 1 point lost in the < 3 Å band.
-On the 25 validation maps:
-
-| At node precision 0.8 | weak-band recall 1.5 Å | < 3 Å recall 1.5 Å | link recall | weak-band chained |
-|---|---|---|---|---|
-| detector + linker | 0.356 | 0.964 | 0.726 | 0.176 |
-| geo | 0.383 | 0.968 | 0.746 | 0.223 |
-| dens | 0.384 | 0.969 | 0.753 | 0.232 |
-| edens | 0.386 | 0.970 | 0.757 | 0.238 |
-| ipa | 0.389 | 0.969 | 0.760 | 0.244 |
-
-Only *ipa* passes the rule (+3.3 points in the weak bands); it is the second stage in the weight file. Most of the
-gain comes from the geometry-only network; density and invariant point attention add about a point each.
+Only *ipa* passed the rule on the 25 validation maps; it is the second stage in the weight file. Most of the gain came
+from the geometry-only network. These development runs were not kept as a record, so their figures are not given here.
 
 **Decoding.** The final pass's moved candidates are merged when closer than 1.5 Å (the one with the higher keep
 kept), and the candidates with keep at least `cut` = 0.04 are linked. The cut gives a node precision of 0.8 on the
@@ -247,11 +228,11 @@ $\mathrm{CE}_{succ} + \mathrm{CE}_{pred} + 0.5\,\mathrm{BCE}_{real} + 0.3\,\math
 by the matching above, with $-\log p^{pred}_{j}(i) = 20$ when $i$ is not among $j$'s neighbours and an open end
 costing $-\log p(\emptyset) + u$.
 
-**Why weak residues lose their links here.** For the 2,516 deposited links that touch a residue only the fine-tuned
-detector found (25 validation maps, precision 0.7), the detector's predicted next and previous C-alpha missed the true
-neighbour by a median 3.6 and 3.5 Å, and the linker made 22 % of these links; for the 27,622 links among residues that
-both the fine-tuned and the base detector found, the misses were 1.0 Å and 80 % of the links were made. A weak residue
-is found, but its direction vectors are too poor to tell which neighbour comes next from them alone. This is why the
+**Why weak residues lose their links here.** On the validation maps, the detector's predicted next and previous
+C-alpha of a residue that only the fine-tuned detector found missed the true neighbour by much more than those of a
+residue that the base detector also found, and the linker made a smaller share of such residues' links. A weak residue
+is found, but its direction vectors are too poor to tell which neighbour comes next from them alone. These development
+runs were not kept as a record, so their figures are not given here. This is why the
 second stage reads the density around each candidate and along each edge, and moves the candidates.
 
 {{code celeris.structor_nets.graph}}
@@ -290,8 +271,7 @@ when $S \geq t_{min}$ = 5 and $\Delta \geq m_{min}$ = 2; fragments shorter than 
 is greedy by score into copies of the sequence: a fragment joins an existing copy when its sequence range overlaps no
 fragment placed there, apart from at most 2 positions at one of its ends (those residues stay unplaced), and its end
 C-alphas lie within reach of the copy's neighbouring fragments in the sequence ($3.8 g + 3$ Å for a sequence gap $g$;
-true junctions at gaps of 1 - 5 residues lie a median 5.5 Å apart in the traces, as their end C-alphas are the least
-certain), else it starts a new copy. Copies of identical sequences are therefore told apart only by where their fragments lie, or, with a stated point
+the slack allows for true junctions, whose end C-alphas are the least certain), else it starts a new copy. Copies of identical sequences are therefore told apart only by where their fragments lie, or, with a stated point
 group, as operator images of one subunit ([[structor]], "Copies under a stated point group"). Figure 1 shows
 one alignment.
 
@@ -337,39 +317,23 @@ truncated), and the model is refined again with rotamers and one B factor per re
 Both maps were built by Structor with the shipped weights and their sequences given (one protein entity each), with
 their half maps, on one RTX 4500 Ada GPU: EMD-36723 at 2.45 Å (box 256 at 1.064 Å, PDB 8JY8, 312 residues
 per copy) and EMD-42797 at 3.72 Å (box 384 at 0.85 Å, PDB 8UYA, 904 residues per copy). Neither map was used in
-training; both are validation maps. Scores against the deposited model: recall = deposited C-alphas with a built
-C-alpha within 3 Å (one to one), precision = built C-alphas within 3 Å of a deposited one, chained = deposited residues
-in runs of at least three built residues joined by right links, sequence coverage = deposited residues placed at the
-right sequence position (any copy; strict: also the right copy). CC_mask, mean Q-score, Ramachandran statistics and
-clashscore are those of Celeris's own validation ([[modelvalidate]]). The rows from the candidates to the chained share,
-and the sequence coverage in any copy, follow from the networks and the register as described here. The strict
-coverage was measured with a stricter junction test of the copies ($3.8 g + 1$ Å, no shared positions), and the rows
-from the side chains on with restraint standard deviations of 1.5 times the measured spread ([[refinemodel]]); with the
-junction test above, the right copy rose by 0.020 below 3 Å on the validation maps ([[structor]]), so these rows
-can differ slightly in a build with this version.
+training; both are validation maps.
 
 | | EMD-36723 (2.45 Å) | EMD-42797 (3.72 Å) |
 |---|---|---|
-| C-alpha candidates / used by the second stage | 1538 / 1137 | 3051 / 1933 |
-| fragments kept / pruned (residues pruned) | 22 / 82 (84) | 28 / 198 (198) |
 | residues in the model, chains | 1053, 17 | 1735, 21 |
-| residues placed in the sequence, copies found | 972, 6 | 1688, 3 |
-| recall within 3 Å / precision within 3 Å | 0.992 / 0.912 | 0.958 / 0.992 |
-| chained | 0.992 | 0.937 |
-| sequence coverage, any copy / strict | 0.992 / 0.744 | 0.913 / 0.868 |
-| side chains built (others kept truncated) | 647 (91) | 862 (572) |
-| CC_mask / mean Q-score of the refined model | 0.799 / 0.621 | 0.866 / 0.493 |
-| Ramachandran favoured / outliers, clashscore | 98.2 % / 0.2 %, 1.8 | 97.2 % / 0.2 %, 4.2 |
-| time: detector / second stage and register / refinement and side chains | 5.5 s / 0.9 s / 67 s (75 s in all) | 10.0 s / 1.5 s / 79 s (93 s in all) |
+| residues placed in the sequence | 972 | 1688 |
+| residues pruned | 84 | 198 |
 
+The counts are those of the models the figures draw
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/map-to-model-figure-models.md)).
 The job writes one model per step: structor_trace.cif (C-alphas, B = 100 x the keep score), structor_pruned.cif (the
 pruned fragments, chain Z), structor_built.cif (backbone and C-beta, not refined) and fitted.cif (refined). Figure 2
 shows the model of both maps in a slab. On EMD-36723 the residues that are traced but placed in no sequence (poly-Ala)
-and most pruned fragments lie in a ring of density around the protein that the deposited model does not cover: of its
-84 pruned residues, 2 lie within 3 Å of a deposited C-alpha. On EMD-42797, 56 of 198 pruned residues do (the runs of
-Figures 2 and 3). At 3.72 Å, 1688 of the 1735 built residues are placed in the sequence; of the 1681 placed residues within 3 Å of a deposited C-alpha, 1640 (97.6 %) are at the right sequence position in some copy and 1559 (92.7 %) also in the right copy. Figure 3 shows what the keep
-score means and how the refined model's Q-score runs along a chain. Almost all of the time is the refinement; the
-networks and the discrete steps take seconds.
+and most pruned fragments lie in a ring of density around the protein that the deposited model does not cover.
+Figure 3 shows what the keep score means and how the refined model's Q-score runs along a chain. Almost all of the
+time is the refinement; the networks and the discrete steps take seconds. How completely and correctly Structor builds
+was measured on 40 held-out maps, below.
 
 {{figure map-to-model-trace "A 24 Å slab of each map (maximum along z) with the deposited C-alphas (grey), the refined Structor model's C-alphas placed in the sequence (blue) or left as poly-Ala (green), and the pruned fragments (crosses). EMD-36723 at 2.45 Å and EMD-42797 at 3.72 Å, sequences given, shipped weights."}}
 
@@ -384,8 +348,9 @@ records/benchmarks/structor-sealed-test.md.
 
 **Half-map agreement as a node score (not used).** The detector was run on each half map (given the full map's radial
 amplitude spectrum), and each full-map candidate was scored by the weaker of its two half-map agreements (the score of
-the nearest half-map candidate within 1.5 Å). As a node score this was worse than the full map's own score: at
-whole-map precision 0.7, recall within 3 Å fell from 0.909 to 0.779 (25 validation maps). Half maps are used only for
+the nearest half-map candidate within 1.5 Å). As a node score this recalled fewer deposited C-alphas within 3 Å than
+the full map's own score at the same whole-map precision on the validation maps (development runs not kept as a
+record). Half maps are used only for
 side chains and for the report.
 
 ## Buildability of a map
@@ -393,10 +358,10 @@ side chains and for the report.
 The mean detector score of a map's trace is a cheap measure that needs no model. Whether it orders different versions
 of the same data as a deposited model does was measured on 24 validation and training-side entries with half maps, each
 in five versions: the deposited map, half map 1, the FSC-weighted average of the halves, its density-modified map
-([[densitymodify]]), and the deposited map low-passed to 1.5 times its resolution. For every pair of versions of one
-entry, the trace's mean score and the deposited model's map-model FSC 0.5 put the pair in the same order in 85.5 % of
-200 pairs; against the deposited model's mean Q-score 75.4 % of 240 pairs, against its CC_mask 62.5 % of 240 pairs
-(median Spearman correlation over entries 0.82 with the map-model FSC). The detector was trained on deposited, mostly
+([[densitymodify]]), and the deposited map low-passed to 1.5 times its resolution. For pairs of versions of one
+entry, the trace's mean score put the pair in the same order as the deposited model's map-model FSC 0.5 more often
+than as its mean Q-score or its CC_mask. These development runs were not kept as a record, so their figures are not
+given here. The detector was trained on deposited, mostly
 sharpened maps, so a half map or an unsharpened average lies outside its training distribution, and a lower score there
 mixes missing information with that shift. This is a measurement of agreement, not a judgement of any one map.
 
@@ -408,6 +373,15 @@ and the sequences given to both, and ModelAngelo's models scored as written and 
 Structor's. The protocol, fixed before the run, and the results are in the record
 records/benchmarks/structor-sealed-test.md.
 
+No difference was detected in sequence coverage, the fraction of deposited residues assigned the right entity and
+sequence position: 0.664 for Structor and 0.661 for ModelAngelo in its sequence mode, pooled over the 40 maps (paired
+difference +0.003, 95 % interval −0.017 to +0.021, paired bootstrap over maps). Structor traced more of the chain,
+placing a C-alpha within 3 Å of 0.810 of the deposited residues against 0.677. ModelAngelo's placed residues were more
+often correct: 0.930 of its residues and 0.597 of Structor's lay within 3 Å of a deposited C-alpha, as its sequence
+mode removes residues that it cannot assign. As written by each program, Structor's models fitted the maps better
+(mean CC_mask 0.794 against 0.628, ModelAngelo's empty model of one map counted as zero) and lower MolProbity scores (mean
+1.66 against 3.54, over the 39 and 38 maps with a score).
+
 ## Register prior from a sequence-design network (inactive in this version)
 
 Nothing in this section affects a build in this version. The weight file's settings name the builder (`stage2`); a later model would come as a
@@ -415,22 +389,19 @@ new weight file with its own builder, so a model is always built with the networ
 
 **ProteinMPNN as a register prior.** ProteinMPNN (Dauparas et al. 2022, MIT licence, frozen, no sequence given) reads a
 decoded fragment's backbone and gives per-position amino-acid probabilities; the register's emission becomes
-$e_k(a) + w_m (\log p_{MPNN,k}(a) - \log b_a)$. On fragments matched to the deposited chains (25 validation maps), with
+$e_k(a) + w_m (\log p_{MPNN,k}(a) - \log b_a)$. On fragments matched to the deposited chains (validation maps), with
 a gate per resolution band chosen for register accuracy of at least 0.90 in that band, the C-alpha-only model at
-$w_m$ = 0.75 raised the share of residues placed right in the 3.5 - 4.5 Å band from 0.267 to 0.382 (> 4.5 Å: 0.129
-to 0.181; < 3 Å: 0.977 to 0.980), and the sequence-free type accuracy from 0.432 to 0.496. The full-backbone model
-did better on these fragments (0.446 in the 3.5 - 4.5 Å band) but needs N, C and O positions that decoded fragments
+$w_m$ = 0.75 raised the share of residues placed right, most in the 3.5 - 4.5 Å band, and the sequence-free type
+accuracy. The full-backbone model did better on these fragments but needs N, C and O positions that decoded fragments
 below 3.5 Å do not have reliably.
 
 The same network was then measured on whole decoded traces, with the published C-alpha weights as a reference that
 does not ship with Celeris: its log-odds entered the register's emission with $w_m$ = 0.5 and the sequence-free names
-(the most likely type under the map evidence times the profile). On the 25 validation maps, at the register's own
-gates, the share of matched residues placed with the right type rose from 0.670 to 0.677 (paired bootstrap over maps,
-95 % interval +0.003 to +0.013) with the accuracy of the placed residues unchanged at 0.976; in the 3.5 - 4.5 Å band it
-rose from 0.171 to 0.188 while that band's accuracy fell from 0.878 to 0.860, and the sequence-free type accuracy rose
-from 0.434 to 0.466. The gains on decoded traces are smaller than on the matched fragments above, whose chains are
-longer and unbroken. Structor's setting `mpnn` runs this architecture (`structor_mpnn`, in blocks: 0.01 - 0.7 s and 0.2 -
-3.3 GiB on a GPU for 870 - 30,302 traced residues) with weights trained for Celeris; no such weight file ships with this version, and without one the setting has no
+(the most likely type under the map evidence times the profile). On the validation maps, at the register's own
+gates, the share of matched residues placed with the right type rose slightly, and in the 3.5 - 4.5 Å band the share
+placed rose while that band's accuracy fell. The gains on decoded traces are smaller than on the matched fragments
+above, whose chains are longer and unbroken. These development runs were not kept as a record, so their figures are
+not given here. Structor's setting `mpnn` runs this architecture (`structor_mpnn`, in blocks) with weights trained for Celeris; no such weight file ships with this version, and without one the setting has no
 effect.
 
 ## Prior art
@@ -489,9 +460,9 @@ chosen on the 25 validation maps.
 
 ## Pitfalls
 
-- **Wrong registers where the local resolution is worse than 3.5 Å.** On EMD-42797, 41 of the 1681 placed residues
-  within 3 Å of a deposited C-alpha (2.4 %) sit at a wrong sequence position, and where the local resolution is
-  4 - 5 Å, 13 of 26 do; the margin gate does not catch every such case.
+- **Wrong registers where the local resolution is worse than 3.5 Å.** On the 40 test maps, at local resolutions of
+  3.5 Å or coarser, 0.809 of Structor's matched residues with a sequence position had the right one (ModelAngelo
+  0.945); the margin gate does not catch every wrong placement.
 - **Pruning removes real residues on weaker maps** and keeps junk on maps with strong unmodelled density (Figure 3).
 - **Below 4 Å** chains break into pieces of a few residues, and few can be placed.
 - **Ligands and ions** are not built. Nucleic acid is built only with `nucleic` (experimental), glycans and waters only

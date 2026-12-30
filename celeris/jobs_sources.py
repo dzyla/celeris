@@ -10,10 +10,12 @@ celeris.jobs re-exports every name.
 from __future__ import annotations
 
 import json
+import math
 import os
 
 import numpy as np
 
+from .jobrules import LIVE_REFINE, PICK2D_JOB_TYPES
 from .maputil import read_mrc
 from .project import PARTICLE_JOBS, Job, Project, has_classes, particle_uids
 
@@ -46,6 +48,30 @@ def particle_source(project: Project, ref, reset=(), tilt_images: int = 1):
     src = job_source(ex.path, uids=uids, reset=reset)
     src.path = f"{project.root}#{ex.id:03d}#{job.id:03d}"    # by number: a renamed job keeps its saved 2D results
     return src
+
+
+def rows_by(key, order=None) -> tuple[np.ndarray, list]:
+    """(the values of key in np.unique order, per value its rows): one sort for all values, where a scan of every
+    row per value (`key == v` in a loop over np.unique(key)) cost values x rows. Rows of a value are in rising order,
+    as np.flatnonzero(key == v) gives them; with order (a permutation of the rows) in that order's sequence, as
+    order[key[order] == v]."""
+    key = np.asarray(key)
+    o = np.argsort(key, kind="stable") if order is None else np.asarray(order)[np.argsort(key[order], kind="stable")]
+    if not len(o):
+        return key[:0], []
+    u, first = np.unique(key[o], return_index=True)
+    return u, np.split(o, first[1:])
+
+
+def lookup(keys, values, x, default) -> np.ndarray:
+    """values[i] where x equals keys[i] (keys: no value twice), default where no key does - a dict lookup per row of x
+    as one sorted search. The result has values' dtype."""
+    keys, values, x = np.asarray(keys), np.asarray(values), np.asarray(x)
+    if not len(keys):
+        return np.full(len(x), default, values.dtype)
+    o = np.argsort(keys, kind="stable")
+    pos = np.searchsorted(keys[o], x).clip(0, len(o) - 1)
+    return np.where(keys[o[pos]] == x, values[o[pos]], default).astype(values.dtype)
 
 
 def match_rows(uid_t, copy_t, uid_q, copy_q=None) -> np.ndarray:
@@ -166,9 +192,10 @@ def start_check_warning(rec) -> str | None:
             f"what is known about the particle, and check the 2D class choice (centred classes, every view)")
 
 
-def class_check(project: Project, job: Job, summ: dict, map_file: str, dev=None, log=print):
+def class_check(project: Project, job: Job, summ: dict, map_file: str, dev=None, log=print, refined: bool = False):
     """mapcheck.for_job on a finished 3D job's map (map_file in its folder): summary key class_check, and its warning
-    first in the summary's warnings (a wrong map that the half-set FSC cannot show)."""
+    first in the summary's warnings (a wrong map that the half-set FSC cannot show; refined: a refinement's map,
+    mapcheck.verdict's stricter rule)."""
     from . import mapcheck
     try:
         f = job.find(map_file)
@@ -176,7 +203,7 @@ def class_check(project: Project, job: Job, summ: dict, map_file: str, dev=None,
             return
         v, apix = read_mrc(f)
         out = mapcheck.for_job(project, job, v, apix, log=log, dev=dev,
-                               sym=str(summ.get("sym") or job.params.get("sym") or "C1"))
+                               sym=str(summ.get("sym") or job.params.get("sym") or "C1"), refined=refined)
     except Exception as e:                       # noqa: BLE001 - a check never fails the job
         log(f"[check] the map was not compared with the 2D classes ({type(e).__name__}: {e})")
         return
@@ -191,8 +218,7 @@ def class_check(project: Project, job: Job, summ: dict, map_file: str, dev=None,
         summ["warnings"] = list(summ.get("warnings") or []) + [NOTE + out["not_measurable"]]
 
 
-PICK_ANCESTORS = ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "TemplateMatch", "FilamentPick", "FilamentNet",
-                  "ImportPicks")     # the picks job a particle job's duplicate distance comes from
+PICK_ANCESTORS = PICK2D_JOB_TYPES     # the picks job a particle job's duplicate distance comes from
 
 
 _TM_DEPTHS: dict = {}       # TemplateMatch job (its folder, its tables' stamps) -> (uids, depths A, depth_sep A)
@@ -325,14 +351,14 @@ def duplicate_distance(project: Project, particle_job) -> float:
 def pick_duplicate_distance(pick_type: str, params: dict) -> float:
     """duplicate_distance of a picks job's particles from its parameters (A): filament segments half a step (they
     overlap on purpose, a step apart); TemplateMatch half its spacing (its diameter is the longest dimension);
-    ImportPicks its min_distance_a when given; else half the picking diameter. ImportPicks judges its own picks by it,
+    ImportPicks / MergePicks their min_distance_a when given; else half the picking diameter. ImportPicks judges its own picks by it,
     Extract (_extract_unique, re-centring) and the 3D jobs by duplicate_distance: one rule."""
     if float(params.get("filament_width_a") or 0) > 0:
         return 0.5 * filament_step(params)
     if pick_type == "TemplateMatch":
         return 0.5 * float(params.get("min_dist_frac", 0.4)) * params["diameter_a"]
-    if pick_type == "ImportPicks" and float(params.get("min_distance_a") or 0) > 0:
-        return float(params["min_distance_a"])
+    if pick_type in ("ImportPicks", "MergePicks") and float(params.get("min_distance_a") or 0) > 0:
+        return float(params["min_distance_a"])      # (MergePicks: the distance it merged at, so Extract keeps its picks)
     return 0.5 * params["diameter_a"]
 
 
@@ -664,6 +690,60 @@ HOST_RESERVE_3D = 12_000   # session_3d: host bytes per particle a 3D job keeps 
                            # round's end, ~75 kB transient: 44.5 GB at 865,383 - an out-of-memory kill)
 
 
+LIVE_PAD2_FLOOR = 0.8          # session_3d: a Live round's padded working box keeps Nyquist at least this x finer than
+                             # its reference's resolution (engine.pad2_box: room for the round to improve on it)
+GPU_STORE_3D_GB = 1.5       # session_3d: the packed particle store goes on the GPU only under this (max_c64_gb); a 3D
+                             # job's planning (livesession refine_budget) leaves it out of the GPU memory a refinement has
+
+
+LIVE_CONTEXT_GB = 0.5          # pipeline_jobs.live_refine_box: GPU memory a round's process holds before its loader reads
+                             # gpu_free (the CUDA context and libraries) that engine.planned_free - an idle card - does
+                             # not see; an allowance, so a box binned to fit is not cropped again by its rounds
+LIVE_RESIDENT_B3 = 24.0       # live_round_fit: bytes per working-box voxel a refinement holds on the GPU before refine_pad
+                             # reads the free memory - the two starting half maps, the particle and FSC spheres,
+                             # a mask, the reference (6 float32 volumes)
+
+
+def live_round_fit(job: Job) -> dict:
+    """engine Params for a Live continuous refinement's round (Refine3D param live): fit_pad2_b3 / fit_pad2_gb so that
+    abinitio.refine_pad's later test - refine_peak < 0.9 x (free at load - the particle store - what the refinement
+    holds before it) - is planned to pass at the box the loader keeps: the round's own refine_peak at pad 2
+    (local_reg, a reference prior with ref_denmod, the active set's accumulators when this round's particles turn it
+    on: jobs_refine3d.large_args / active_arg) + 0.9 x (GPU_STORE_3D_GB + LIVE_RESIDENT_B3 b^3); fit_pad2_min_a:
+    LIVE_PAD2_FLOOR x the reference's resolution (live_ref_res_a). The settings as the round runs them (settings_of:
+    migrated). {} for any other job, a round after the session ended the refinement (live_end: the whole box), a
+    stated pad (the user's: 1 keeps the box, 2 runs as it is) and helical rounds (their slab and rise need the box:
+    helical.symmetrize_helical)."""
+    if not (job.params.get("live") and job.type == LIVE_REFINE) or job.params.get("live_end"):
+        return {}                                # (after the collection: the whole box, jobs_refine3d._needs_full_round)
+    from .jobs_refine3d import Refine3DSettings, large_args
+    from .jobspec import settings_of
+    st = settings_of(job, Refine3DSettings)
+    if int(float(st.pad or 0)) or float(st.helical_rise_a or 0) > 0:
+        return {}
+    n = int((job.params.get("live_round") or {}).get("n") or 0)
+    act = large_args(st, n)["active_set"]
+    active = act is not None and n >= int(act.get("min_particles") or 0)
+    b3, gb = live_pad2_footprint(bool(st.local_reg), bool(st.ref_denmod), active)
+    try:
+        ref = float(job.params.get("live_ref_res_a") or 0)
+    except (TypeError, ValueError):
+        ref = 0.0
+    return dict(fit_pad2_b3=b3, fit_pad2_gb=gb,
+                fit_pad2_min_a=LIVE_PAD2_FLOOR * ref if math.isfinite(ref) and ref > 0 else 0.0)
+
+
+def live_pad2_footprint(local_reg: bool, prior: bool, active: bool) -> tuple[float, float]:
+    """A Live refinement's padded footprint (bytes per working-box voxel, GB) as engine.pad2_need reads it against 90 %
+    of gpu_free: its own refine_peak at pad 2 (local_reg, a reference prior with ref_denmod, the active set's
+    accumulators) + 0.9 x (GPU_STORE_3D_GB + LIVE_RESIDENT_B3 b^3). One rule for a round's crop (live_round_fit) and
+    the extraction's binned box (pipeline_jobs.live_refine_box), so a box binned to fit is not cropped again."""
+    from .abinitio import REFINE_FIXED, refine_peak
+    peak = refine_peak(256, 1, 2, local_reg=local_reg, prior=prior, own=True, active=active)
+    return ((peak - REFINE_FIXED) / 256.0 ** 3 + 0.9 * LIVE_RESIDENT_B3,
+            REFINE_FIXED / 1e9 + 0.9 * GPU_STORE_3D_GB)
+
+
 def session_3d(project: Project, job: Job, src, diameter_a, max_res_a, gpus, log, footprint: dict | None = None):
     """_session as the 3D jobs load their particles: the box-edge window instead of
     the particle mask (image_mask_a=-1: they reconstruct from the unmasked images, alignment reads _fetch_align),
@@ -685,6 +765,7 @@ def session_3d(project: Project, job: Job, src, diameter_a, max_res_a, gpus, log
     floor_b3 = float(fp.pop("min_b3", 0.0) or 0.0)        # (another phase's own peak per b^3: particle_weights' maps)
     extra["fit_box_b3"] = max((refine_peak(256, 1, REFINE_PADS[-1], **fp) - REFINE_FIXED) / 256.0 ** 3, floor_b3)
     extra["fit_box_gb"] = REFINE_FIXED / 1e9
+    extra.update(live_round_fit(job))                   # (a Live continuous refinement's round: padded, engine.pad2_box)
     rf = float(job.params.get("refocus_a", 0) or 0)       # EXPERIMENTAL compact box (engine Params.refocus_a)
     if rf > 0:
         if float(job.params.get("helical_rise_a", 0) or 0) > 0:
@@ -703,9 +784,9 @@ def session_3d(project: Project, job: Job, src, diameter_a, max_res_a, gpus, log
         extra["store_mem_gb"] = min(cap, extra.get("store_mem_gb") or cap)
         log(f"[3d] retry {shrink} after an out-of-memory kill: at most {extra['store_mem_gb']:.1f} GB of the particle "
             "store in host memory")
-    ses, info = _session(project, job, src, diameter_a, max_res_a, gpus, log, nyquist_margin=1.0, max_c64_gb=1.5,
-                         image_mask_a=-1.0, gpu_reserve_b3=2 * REFINE_BYTES, gpu_reserve_gb=1.5,
-                         store_bits=STORE_BITS_3D, host_reserve_b=HOST_RESERVE_3D, **extra)
+    ses, info = _session(project, job, src, diameter_a, max_res_a, gpus, log, nyquist_margin=1.0,
+                         max_c64_gb=GPU_STORE_3D_GB, image_mask_a=-1.0, gpu_reserve_b3=2 * REFINE_BYTES,
+                         gpu_reserve_gb=1.5, store_bits=STORE_BITS_3D, host_reserve_b=HOST_RESERVE_3D, **extra)
     ses.clf.align_window = True             # the tight-box window in alignment (engine._fetch_align); LocalRefine: off
     ses.clf._wait_loaded(ses.clf.N)
     decide_contrast(project, job, ses.clf, log)
@@ -771,7 +852,8 @@ def _migrate_session(workdir: str, key: str):
         old = meta.get("input")
         if isinstance(old, str) and old != key and "#" in old and sorted(_ids(old)) == sorted(_ids(key)):
             meta["input"] = key
-            json.dump(meta, open(f, "w", encoding="utf-8"), indent=1, default=str)
+            from .project import put_json     # (rewritten in place: a crash in the write cut the old record off)
+            put_json(f, meta, indent=1, default=str)
 
 
 def iteration_columns(job: Job, box_a: float, it=None) -> dict:
@@ -880,23 +962,25 @@ def refinement_poses(project: Project, rj: Job, cls: int = 0, log=None) -> dict:
 
 def filament_halves(src, img, half, log=print):
     """Gold-standard halves of filament segments (particles with rlnHelicalTubeID: a Pick job's filament mode, or
-    imported helical segments): every filament (micrograph, tube id) in one half (filament.half_sets) - a filament's
-    segments overlap and share signal and noise, so a filament split over both halves inflates the FSC. img: the source
-    image of each row. Halves given (e.g. the poses' refinement's) that keep every filament together are kept; None or
-    halves that split filaments are replaced. Returns (halves per row or None for other particles, replaced)."""
+    imported helical segments): every group a new split keeps together - a filament (micrograph, tube id), the tubes
+    that touch it and the collinear pieces of one filament traced with a gap (filament.split_groups) - in one half
+    (filament.half_sets). A filament's segments overlap and share signal and noise, and so do the boxes of two pieces
+    across a gap shorter than the box, so such a group split over both halves inflates the FSC. img: the source image
+    of each row. Halves given (e.g. the poses' refinement's) are kept when they keep every such group together, else
+    replaced by a new split - by the same groups the half-set record checks (validation.filament_checks), so an
+    inherited split never carries a group into both halves. Returns (halves per row or None for other particles,
+    replaced)."""
     if "rlnHelicalTubeID" not in src.parts:
         return half, False
-    from .filament import half_sets, touching_filaments
+    from .filament import half_sets, split_groups
     img = np.asarray(img, np.int64)
-    key = np.stack([src.parts["celMovie"].to_numpy(np.int64)[img],
-                    src.parts["rlnHelicalTubeID"].to_numpy(np.int64)[img]], 1)
-    if "rlnCoordinateX" in src.parts:     # tubes that touch (one filament picked twice, crossings): one group, one half
-        grp, joined = touching_filaments(key, np.stack([src.parts["rlnCoordinateX"].to_numpy(np.float64)[img],
-                                                        src.parts["rlnCoordinateY"].to_numpy(np.float64)[img]], 1))
-        if joined:
-            key = np.stack([key[:, 0], grp], 1)
-            log(f"[3d] {joined} pairs of filaments touch (segments closer than half a step): each pair kept in one "
-                f"half set")
+    key, ginfo = split_groups(src.parts, img, float(getattr(src, "box", 0) or 0) * float(getattr(src, "apix", 0) or 0))
+    if ginfo.get("touching"):
+        log(f"[3d] {ginfo['touching']} pairs of filaments touch (segments closer than half a step): each pair kept in "
+            f"one half set")
+    if ginfo.get("collinear"):
+        log(f"[3d] {ginfo['collinear']} pairs of filaments are collinear pieces within a box length (one filament "
+            f"traced in pieces): each pair kept in one half set")
     if half is not None:
         _, inv = np.unique(key, axis=0, return_inverse=True)
         inv = inv.reshape(-1)
@@ -907,20 +991,23 @@ def filament_halves(src, img, half, log=print):
         n_split = int((lo != hi).sum())
         if not n_split:
             return half, False
-        log(f"[3d] {n_split} of {len(lo)} filaments were in both half sets: halves made again by filament")
-    # a new split also keeps the collinear pieces of one filament together (filament.split_groups: one filament traced
-    # as two tubes shares pixels across the gap). Halves given are judged by the tubes and the touching ones only, as
-    # before: a refinement made before this keeps its split and its half-map start
-    from .filament import split_groups
-    key, ginfo = split_groups(src.parts, img, float(getattr(src, "box", 0) or 0) * float(getattr(src, "apix", 0) or 0))
-    if ginfo.get("collinear"):
-        log(f"[3d] {ginfo['collinear']} pairs of filaments are collinear pieces within a box length (one filament "
-            f"traced in pieces): each pair kept in one half set")
+        log(f"[3d] {n_split} of {nf} filaments were in both half sets (touching filaments and collinear pieces "
+            f"counted as one): halves made again by filament")
     new = half_sets(key)
     if half is None:
         log(f"[3d] gold-standard halves by filament ({len(np.unique(key, axis=0))} filaments, "
             f"{int((new == 0).sum())} / {int((new == 1).sum())} segments)")
     return new, half is not None
+
+
+def empty_half_refusal(half) -> str | None:
+    """The refusal of a job whose rows fill one half set only (no gold-standard FSC; filament segments that are all one
+    group of touching or collinear tubes cannot be split by filament), else None."""
+    if half is None or len(np.unique(np.asarray(half))) >= 2:
+        return None
+    return ("every particle is in one half set, so no gold-standard FSC can be measured: filament segments that form "
+            "one group of touching or collinear filaments cannot be split by filament - add particles of other "
+            "filaments")
 
 
 def particle_places(project: Project, particle_job, uids) -> tuple[np.ndarray, np.ndarray]:

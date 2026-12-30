@@ -16,12 +16,15 @@ defocus U along the astigmatism angle, measured from the x axis), Angstrom every
 """
 import math
 import os
+import threading
+import warnings
 from dataclasses import dataclass
 
 import numpy as np
 import torch
 
 from . import gpu
+from .movieio import COMPRESSION, is_eer  # noqa: F401 - (pp.is_eer)
 from .engine import Optics, ctf_2d, freqs
 
 
@@ -65,7 +68,7 @@ def _unpack(module: str):
     return read
 
 
-MOVIE_COMPRESSION = {".bz2": "bz2", ".gz": "gzip", ".xz": "lzma"}
+MOVIE_COMPRESSION = COMPRESSION                  # (suffix -> module: movieio's table)
 
 
 def compressed_movie(path: str):
@@ -166,12 +169,90 @@ def read_eer(path: str, grouping: int = 40, upsampling: int = 1, chunk: int = 16
         edges = eer_fractions(n, grouping)
         dt = np.uint8 if int(np.diff(edges).max()) <= 255 else np.uint16
         out = np.zeros((len(edges) - 1, ny, nx), dt)
-        for f in range(len(edges) - 1):
-            for a in range(edges[f], edges[f + 1], chunk):
-                b = min(a + chunk, edges[f + 1])
-                fr = tf.asarray(key=range(a, b), series=0, maxworkers=8)
-                out[f] += fr.reshape(-1, ny, nx).sum(0, dtype=dt)
+        if not _eer_counted(tf, ser, edges, out, int(round(math.log2(upsampling))), fh):
+            for f in range(len(edges) - 1):
+                for a in range(edges[f], edges[f + 1], chunk):
+                    b = min(a + chunk, edges[f + 1])
+                    fr = tf.asarray(key=range(a, b), series=0, maxworkers=8)
+                    out[f] += fr.reshape(-1, ny, nx).sum(0, dtype=dt)
     return out
+
+
+EER_THREADS = 8         # fractions counted at once (_eer_counted)
+_eer_adds: list = []    # [bool]: imagecodecs.eer_decode adds each electron to an integer out= array (checked once)
+
+
+def _eer_bits(key) -> tuple:
+    """(skip bits, horizontal sub-pixel bits, vertical sub-pixel bits) of an EER page, as tifffile decodes it."""
+    comp = int(key.compression)
+    if comp == 65002:
+        return (int(key.tags.valueof(65007, 7)), int(key.tags.valueof(65008, 2)), int(key.tags.valueof(65009, 2)))
+    return (7 if comp == 65001 else 8), 2, 2
+
+
+def _eer_counted(tf, ser, edges, out, superres: int, fh=None) -> bool:
+    """The electrons of each fraction's hardware frames counted straight into its integer image (out[f]):
+    imagecodecs.eer_decode with an integer out= adds one per electron, so no dense image per frame is made and summed
+    (one 414-frame Falcon 4i movie, 224 MB: tifffile.asarray of 16 frames at a time + numpy sums 3.14 s on 8 threads,
+    this 0.2 s - the same counts, integers). Fractions in parallel threads. False (nothing written) when the movie's
+    layout or the installed imagecodecs does not allow it: read_eer then decodes frame images and sums them."""
+    try:
+        import imagecodecs
+    except ImportError:
+        return False
+    if len(ser.shape) != 3 or out.ndim != 3:
+        return False
+    n, (ny, nx) = int(ser.shape[0]), out.shape[1:]
+    pages = [ser.pages[i] for i in range(n)]
+    if any(p is None or len(p.dataoffsets) != 1 for p in pages):
+        return False
+    bits = _eer_bits(ser.keyframe)
+    from .movieio import MemFile
+    mv = fh._mv if isinstance(fh, MemFile) else None
+    if mv is not None:                                   # (the file's bytes in memory: frames sliced, not copied)
+        segs = [mv[int(p.dataoffsets[0]):int(p.dataoffsets[0]) + int(p.databytecounts[0])] for p in pages]
+    else:                                                # (a file: its frames read front to back, one at a time)
+        h = tf.filehandle
+        segs = [None] * n
+        for i in sorted(range(n), key=lambda i: int(pages[i].dataoffsets[0])):
+            h.seek(int(pages[i].dataoffsets[0]))
+            segs[i] = h.read(int(pages[i].databytecounts[0]))
+    if any(len(s) != int(p.databytecounts[0]) for s, p in zip(segs, pages)):
+        return False
+    try:
+        if not _eer_adds:                                # once per process: an integer out= is added to, not set
+            one = imagecodecs.eer_decode(segs[0], (ny, nx), *bits, superres=superres)
+            if not one.any():
+                return False
+            two = np.zeros((ny, nx), np.uint8)
+            for _ in range(2):
+                imagecodecs.eer_decode(segs[0], (ny, nx), *bits, superres=superres, out=two)
+            _eer_adds.append(np.array_equal(two, 2 * one.astype(np.uint8)))
+        if not _eer_adds[0]:
+            return False
+
+        nf = len(edges) - 1                              # fewer fractions than threads: each fraction's frames in
+        k = max(1, min(EER_THREADS // max(nf, 1), 8))    # k parts, counted apart and added (integers: the same sums)
+        work = []
+        for f in range(nf):
+            cut = np.linspace(edges[f], edges[f + 1], k + 1).round().astype(int)
+            work += [(f, int(cut[j]), int(cut[j + 1])) for j in range(k) if cut[j + 1] > cut[j]]
+
+        def count(w):
+            f, a, b = w
+            acc = out[f] if k == 1 else np.zeros((ny, nx), out.dtype)
+            for i in range(a, b):
+                imagecodecs.eer_decode(segs[i], (ny, nx), *bits, superres=superres, out=acc)
+            return f, acc
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max(1, min(EER_THREADS, len(work)))) as ex:
+            for f, acc in ex.map(count, work):
+                if k > 1:
+                    out[f] += acc
+    except Exception:                                    # noqa: BLE001 - (an imagecodecs without out=, a damaged frame:
+        out[...] = 0                                     # read_eer's frame images then, and their error)
+        return False
+    return True
 
 
 _DM_TYPES = {2: "h", 3: "i", 4: "H", 5: "I", 6: "f", 7: "d", 8: "?", 9: "b", 10: "B", 11: "q", 12: "Q"}
@@ -252,13 +333,21 @@ GAIN_ORIENT = {"as is": lambda g: g, "flip y": lambda g: g[::-1], "flip x": lamb
 
 def _gain_to_shape(g: np.ndarray, shape) -> np.ndarray | None:
     """A gain at the frames' size: as is, each pixel repeated 2 x 2 (a physical-pixel gain for super-resolution / EER
-    upsampled frames, as RELION) or 2 x 2 averaged (the other way round); None if neither fits."""
+    upsampled frames, as RELION) or 2 x 2 averaged (the other way round; a block holding a defect sub-pixel is a defect,
+    0); None if neither fits."""
     if g.shape == tuple(shape):
         return g
     if (2 * g.shape[0], 2 * g.shape[1]) == tuple(shape):
         return np.repeat(np.repeat(g, 2, 0), 2, 1)
     if g.shape == (2 * shape[0], 2 * shape[1]):
-        return g.reshape(shape[0], 2, shape[1], 2).mean((1, 3))
+        b = g.reshape(shape[0], 2, shape[1], 2)
+        out = b.mean((1, 3))
+        # a defect sub-pixel (0 / not finite, as gain_defects reads them) makes its block a defect: averaged, a dead one
+        # gave a 0.75 pixel - inside gain_defects' outlier limits, a dark pixel in every micrograph
+        dead = (~np.isfinite(b) | (b <= 0)).any((1, 3))
+        if dead.any():
+            out[dead] = 0
+        return out
     return None
 
 
@@ -280,11 +369,17 @@ def _inverted(g: np.ndarray) -> np.ndarray:
 
 def oriented_gain(gain: np.ndarray, name: str, shape, bases: dict | None = None) -> np.ndarray | None:
     """The gain orient_gain returns for the orientation it called name ("rotate 90", "flip y, inverted", ...) at the
-    frames' shape (ny, nx); None if it does not fit, or for GAIN_UNMATCHED (no orientation matched: no gain). bases: a
+    frames' shape (ny, nx); None if it does not fit, or for GAIN_UNMATCHED (no orientation matched: no gain); for
+    a GAIN_DEFECTS_ONLY name the gain's defects in that orientation, with its line profiles where the name says so
+    (defects_only_gain). bases: a
     dict kept by a caller that orients the same gain many times (orientation_scores): the inverted gain is made once
     (a median and a reciprocal over the whole gain each time otherwise), the same array."""
     if name == GAIN_UNMATCHED:
         return None
+    part = partial_gain(name)
+    if part is not None:
+        g = oriented_gain(gain, part[0], shape, bases)
+        return None if g is None else defects_only_gain(g, columns=part[1], rows=part[2])
     inv = name.endswith(", inverted")
     if bases is None or inv not in bases:
         base = _inverted(np.asarray(gain, np.float32)) if inv else gain
@@ -321,6 +416,270 @@ ORIENT_MARGIN_Z = 5.0             # ... and at least this many sd more than the 
 ORIENT_SAME = 0.05                # two orientations whose gains differ by less than this share of the best one's
                                   # pattern variance are one correction (a gain of column lines alone, flipped in y)
 ORIENT_MIN_PIXELS = 16384         # fewer pixels to judge on (after the border and defects): not judged, no gain
+GAIN_DEFECTS_ONLY = GAIN_UNMATCHED + ", defects"    # orient_gain's name when the gain's correction matched no
+                                  # orientation but its defect map did ("unmatched, defects as is"; "unmatched, defects +
+                                  # columns + rows as is" with the line profiles that passed line_scores): the frames are
+                                  # not multiplied by the gain's pixels, its defect pixels are replaced as the movie's
+                                  # own. A Falcon 4 EER gain (EMPIAR-13097, 0.72 A/px, ~31 e- / px per movie) added more
+                                  # pixel pattern than it took away (-1.9 % rms, z -98.5: not applied) while 2 dead
+                                  # columns and their 2 bright neighbours read 42 - 78 % off in every micrograph (its
+                                  # defect map: 16,384 pixels, matched z 949) and 4 columns beside them 2.3 - 3.8 % low,
+                                  # which its column profile corrects (line_scores z 36 / 34, rows 6.0 / 7.8 on two
+                                  # movies; column streak 30.1 / 2.5 -> 1.04 / 1.05, the whole gain's 0.97 / 1.01)
+LINE_PROFILE_WIN = 33             # line profiles: each column's (row's) median gain over the running median of this many
+                                  # lines' medians (a smooth gradient is not a line)
+DEFECT_ORIENT_MAX_SHARE = 0.02    # a defect map of more than this share of the pixels is not used without its gain
+DEFECT_ORIENT_MIN_PIXELS = 256    # ... nor one with fewer judged pixels: a squared deviation is skewed (one pixel on a
+                                  # 3 sd fluctuation alone reads z 5.7); over 256 of them the mean's upper tail at 5 se
+                                  # is ~5e-6 (Wilson-Hilferty, chi-square 256), and a detector column holds thousands
+
+
+def gain_unmatched(name) -> bool:
+    """Whether a recorded gain orientation leaves the gain's pixel correction out: GAIN_UNMATCHED, or a
+    GAIN_DEFECTS_ONLY name (the gain's defect pixels replaced, at most its line profiles applied)."""
+    return isinstance(name, str) and (name == GAIN_UNMATCHED or partial_gain(name) is not None)
+
+
+def partial_gain(name) -> tuple[str, bool, bool] | None:
+    """(orientation, columns, rows) of a GAIN_DEFECTS_ONLY name ("unmatched, defects + columns as is"), None for any
+    other name."""
+    if not isinstance(name, str) or not name.startswith(GAIN_DEFECTS_ONLY + " "):
+        return None
+    rest = name[len(GAIN_DEFECTS_ONLY):]
+    cols = rest.startswith(" + columns")
+    rest = rest[len(" + columns"):] if cols else rest
+    rows = rest.startswith(" + rows")
+    rest = rest[len(" + rows"):] if rows else rest
+    return rest.strip(), cols, rows
+
+
+def _line_reference(v: np.ndarray, ok: np.ndarray, win: int = LINE_PROFILE_WIN) -> np.ndarray:
+    """The running median of v over win lines, valid lines (ok) only; NaN where fewer than half the window is valid
+    (a fill value for the others would become the reference of its neighbours)."""
+    h = win // 2
+    x = np.pad(np.where(ok, v, np.nan).astype(np.float64), h, constant_values=np.nan)
+    w = np.lib.stride_tricks.sliding_window_view(x, win)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)          # (a window without a valid line: NaN)
+        ref = np.nanmedian(w, axis=1)
+    ref[np.isfinite(w).sum(1) <= h] = np.nan
+    return ref
+
+
+def _lag_corr(v: np.ndarray, k: int) -> float:
+    """v's correlation with itself k lines on (0 for a constant v)."""
+    a, b = v[:-k] - v.mean(), v[k:] - v.mean()
+    den = float((v - v.mean()) @ (v - v.mean()))
+    return float(a @ b) / den if den > 0 else 0.0
+
+
+def _repeated_2x2(g: np.ndarray) -> bool:
+    """Whether every value of g fills a 2 x 2 block (_gain_to_shape of a gain at half the frames' size: a physical-pixel
+    gain for super-resolution or upsampled EER frames)."""
+    ny, nx = g.shape
+    return (ny % 2 == 0 and nx % 2 == 0 and ny >= 4 and nx >= 4 and np.array_equal(g[0::2], g[1::2], equal_nan=True)
+            and np.array_equal(g[:, 0::2], g[:, 1::2], equal_nan=True))
+
+
+def line_profiles(g: np.ndarray, defects: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """(column factors (nx,), row factors (ny,)) of an oriented gain at the frames' shape: the median of each column's
+    (row's) good pixels (defects: gain_defects' mask, left out) over the running median of LINE_PROFILE_WIN valid
+    lines' medians (_line_reference), each deviation p shrunk by its estimation noise s - p (1 - s^2 / p^2), 0 where
+    |p| <= s - with s half the robust spread of the even and the odd pixels' medians' difference (the gain's own
+    noise: a factor at that level, applied to every line, would add as much pattern as a few strong lines take away);
+    1 for a line without good pixels or without enough valid neighbours. A gain repeated 2 x 2 (_repeated_2x2) has its
+    even and odd pixels in pairs of the same value: its halves are the even and the odd pairs (the gain file's own
+    even and odd pixels) - pixel by pixel their difference is 0 and nothing was shrunk."""
+    g = np.asarray(g, np.float32)
+    if defects is None:
+        defects = gain_defects(g).cpu().numpy()
+    x = np.where(defects | ~np.isfinite(g) | (g <= 0), np.nan, g)
+    rep = _repeated_2x2(g)
+    out = []
+    for axis in (0, 1):
+        n = x.shape[axis]
+        parts = [slice(k, None, 2) for k in (0, 1)] if not rep else [np.arange(n) // 2 % 2 == k for k in (0, 1)]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)          # (a line of defects only: its median is NaN)
+            m = np.nanmedian(x, axis=axis)
+            half = [np.nanmedian(x[q] if axis == 0 else x[:, q], axis=axis) for q in parts]
+        ok = np.isfinite(m) & (m > 0)
+        ref = _line_reference(m, ok)
+        use = ok & np.isfinite(ref) & (ref > 0) & np.isfinite(half[0]) & np.isfinite(half[1])
+        f = np.ones(m.shape, np.float32)
+        if use.sum() > 2 * LINE_PROFILE_WIN:
+            p = m[use] / ref[use] - 1
+            d = (half[0] - half[1])[use] / ref[use]
+            s = 1.4826 * float(np.median(np.abs(d - np.median(d)))) / 2
+            f[use] = 1 + p * np.clip(1 - s ** 2 / np.maximum(p ** 2, 1e-30), 0, None)
+        out.append(f)
+    return out[0], out[1]
+
+
+def line_scores(g: np.ndarray, frames: np.ndarray, dev=None, defects: np.ndarray | None = None) -> dict:
+    """Whether these frames show an oriented gain's column / row profile (line_profiles) and are flatter with it. Each
+    line's mean over the good pixels (the movie's own hot / dead pixels, the gain's defects and a 16 px border left
+    out; lines with less than half their pixels good are not judged) is taken relative to the running median of its
+    valid neighbours (_line_reference). Shown: a matched filter - the profile's deviations p against the movie's line
+    deviations m, z = -sum(p m) / (sd(m) sqrt(sum p^2)); sd(m) is the lines' whole spread (specimen and counting noise
+    included), z divided by sqrt(1 + 2 sum_k r_m(k) r_p(k)) over lags 1 - 3 (neighbouring lines that move together
+    are fewer independent ones); the profile comes from another exposure, so an unrelated profile scores about 0; a few
+    strong lines (columns beside a defect) count as much as a weak pattern over the detector. Flatter: the frames dealt into three parts by frame number, the mean product of two
+    parts' deviations (their counting noise is independent) with the profile less without it must drop (drop > 0: a
+    profile at the wrong scale would not). Returns dict(columns, rows: z, or min(z, 0) when it does not drop; z_columns,
+    z_rows, drop_columns, drop_rows (relative units^2), lines_columns, lines_rows)."""
+    from . import gainest as ge
+    dev = gpu.exact_device(dev if dev is not None else gpu.default())
+    shape = tuple(np.shape(frames)[-2:])
+    if defects is None:
+        defects = gain_defects(np.asarray(g, np.float32)).cpu().numpy()
+    hot, _ = frame_defects(frames, None, dev)
+    good = (~hot & ge.interior(shape, dev=dev)).cpu().numpy() & ~defects
+    fc, fr = line_profiles(g, defects)
+    parts = [np.asarray(frames[i::3]).sum(0, dtype=np.float64) * good for i in range(3)]   # (no float copy of frames)
+    out = {}
+    for key, axis, f in (("columns", 0, fc), ("rows", 1, fr)):
+        w = good.sum(axis).astype(np.float64)
+        support = w > 0.5 * good.shape[axis]             # (one support for every reference: raw and with the profile
+        valid = support.copy()                           # judged against the same neighbours)
+        z = drop = 0.0
+        devs = {}
+        for which, prof in (("raw", np.ones_like(f, np.float64)), ("with", f.astype(np.float64))):
+            d = []
+            for s in [sum(parts)] + parts:
+                c = s.sum(axis) / np.maximum(w, 1) * prof
+                ref = _line_reference(c, support)
+                ok = support & np.isfinite(ref) & (ref > 0)
+                valid &= ok
+                d.append(np.where(ok, c / np.where(ok, ref, 1.0) - 1, 0.0))
+            devs[which] = d
+        keep = valid
+        n = int(keep.sum())
+        if n > 2 * LINE_PROFILE_WIN:
+            m = devs["raw"][0][keep]
+            pdev = (f.astype(np.float64) - 1)[keep]
+            sp, sm = math.sqrt(float((pdev ** 2).sum())), float(m.std())
+            z = -float((pdev * m).sum()) / (sm * sp) if sp > 0 and sm > 0 else 0.0
+            z /= math.sqrt(max(1.0, 1 + 2 * sum(_lag_corr(m, k) * _lag_corr(pdev, k) for k in (1, 2, 3))))
+            pair = {k: (v[1][keep] * v[2][keep] + v[1][keep] * v[3][keep] + v[2][keep] * v[3][keep]) / 3
+                    for k, v in devs.items()}
+            drop = float((pair["raw"] - pair["with"]).mean())
+        out.update({key: z if drop > 0 else min(z, 0.0), f"z_{key}": z, f"drop_{key}": drop, f"lines_{key}": n})
+    return out
+
+
+def defects_only_gain(g: np.ndarray, model: int | None = None, columns: bool = False, rows: bool = False) -> np.ndarray:
+    """A gain of ones with 0 at the defects gain_defects finds in g (an oriented gain at the frames' shape), times
+    the gain's column and / or row profile (line_profiles) when asked: given to motion correction as the gain it
+    multiplies nothing but those lines, and its 0 pixels are defects (frame_defects replaces them)."""
+    g = np.asarray(g, np.float32)
+    mask = gain_defects(g, model=GAIN_DEFECT_MODEL if model is None else model).cpu().numpy()
+    out = np.ones(g.shape, np.float32)
+    if columns or rows:
+        fc, fr = line_profiles(g, mask)
+        if columns:
+            out *= fc[None, :]
+        if rows:
+            out *= fr[:, None]
+    out[mask] = 0.0
+    return out
+
+
+def defect_orientation(gain: np.ndarray, frames: np.ndarray, dev=None, model: int | None = None) -> dict:
+    """Which orientation of the gain's defect map (gain_defects of each of the 8 orientations at the frames' size) these
+    frames show, for a gain whose correction orient_gain did not apply. A defect of the detector is off in every movie,
+    so the frame sum's squared relative deviation from its 33 px local mean (gainest.rel_dev, clipped at 8 robust sd;
+    the movie's own hot / dead pixels and a 16 px border left out) is larger at the map's pixels than elsewhere: the
+    excess over all judged pixels in standard errors (z, the pixels independent) for each orientation, and the lead -
+    the best excess less the next distinct orientation's (masks that differ in under half the best one's pixels are
+    one map: a map of whole columns as is and flipped in y), in sd of the difference (pixels in both maps cancel in
+    it). Maps with fewer than DEFECT_ORIENT_MIN_PIXELS judged pixels are not judged. Returns dict(name, z, margin_z,
+    runner_up, pixels (the best map's judged pixels), share (its defects over all pixels), reason (why none: no defect
+    pixel, a map of more than DEFECT_ORIENT_MAX_SHARE of the pixels, the gain fits no orientation))."""
+    from . import gainest as ge
+    model = GAIN_DEFECT_MODEL if model is None else model
+    dev = gpu.exact_device(dev if dev is not None else gpu.default())
+    shape = tuple(np.shape(frames)[-2:])
+    out = dict(name=None, z=0.0, margin_z=0.0, runner_up=None, pixels=0, share=0.0, reason="")
+    hot, _, s = frame_defects(frames, None, dev, want_sum=True)
+    good = torch.isfinite(s) & ~hot & ge.interior(shape, dev=dev)
+    del hot
+    d2 = _clipped(ge.rel_dev(s, good), good) ** 2
+    del s
+    n_all = int(good.sum())
+    if n_all < ORIENT_MIN_PIXELS:
+        return dict(out, reason=f"{n_all} pixels to judge on (< {ORIENT_MIN_PIXELS})")
+    m_all = float(d2[good].mean())
+    sd_all = float(d2[good].std())
+    if not sd_all > 0:
+        return dict(out, reason="the frame sum has no pixel-to-pixel variation to judge on")
+    raw = np.nan_to_num(np.asarray(gain, np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+    found = []                                           # (excess, se, name, judged mask, defect share)
+    for name in GAIN_ORIENT:
+        g = oriented_gain(raw, name, shape)
+        if g is None:
+            continue
+        D = gain_defects(torch.as_tensor(g, device=dev), model=model)
+        share = float(D.float().mean())
+        D &= good
+        n = int(D.sum())
+        if n < DEFECT_ORIENT_MIN_PIXELS:
+            continue
+        found.append((float(d2[D].mean()) - m_all, sd_all / math.sqrt(n), name, D, share))
+    if not found:
+        return dict(out, reason=f"fewer than {DEFECT_ORIENT_MIN_PIXELS} of the gain's defect pixels in the judged area in "
+                                f"every orientation, or the gain fits no orientation")
+    found.sort(key=lambda t: -(t[0] / t[1]))
+    e1, se1, name, D1, share = found[0]
+    if share > DEFECT_ORIENT_MAX_SHARE:
+        return dict(out, share=share, reason=f"its defect map holds {100 * share:.2g} % of the pixels "
+                                             f"(> {100 * DEFECT_ORIENT_MAX_SHARE:g} %)")
+    n1 = int(D1.sum())
+    margin, runner = float("inf"), None
+    for e2, se2, name2, D2, _ in found[1:]:
+        if int((D1 ^ D2).sum()) < 0.5 * n1:
+            continue                                     # (the same map: not a competitor)
+        n2, n12 = int(D2.sum()), int((D1 & D2).sum())    # (shared pixels are in both means: they cancel in the
+        var = se1 ** 2 + se2 ** 2 - 2 * sd_all ** 2 * n12 / (n1 * n2)     # difference's variance)
+        lead = (e1 - e2) / math.sqrt(max(var, 1e-300))
+        if lead < margin:
+            margin, runner = lead, name2
+    return dict(out, name=name, z=e1 / se1, margin_z=margin, runner_up=runner, pixels=n1, share=share)
+
+
+def _first_line(e: BaseException) -> str:
+    """The first line of an error's message, at most 120 characters ("" for none: an out-of-memory error may carry no
+    message, and the log line that says it must not raise in its place)."""
+    return ((str(e).strip().splitlines() or [""])[0])[:120]
+
+
+def _defects_alone(gain, frames, dev, log):
+    """(defects-only gain, its name, what was found and done) when the gain's defect map clearly matches these frames
+    (defect_orientation: z >= ORIENT_Z and a lead >= ORIENT_MARGIN_Z), else (None, GAIN_UNMATCHED, why not). The
+    caller says the result (orient_gain: one warning). Each of its two checks (the defect map, then the line profiles)
+    that runs out of GPU memory is made on the CPU (the same statistics), said in the log."""
+    def on_cpu_after_oom(check, what):
+        return gpu.retry_on_oom(lambda: check(dev), lambda: check("cpu"),
+                                on_oom=lambda e: log(f"[gain] the {what} check ran out of GPU memory "
+                                                     f"({_first_line(e)}): judged on the CPU"),
+                                catch=lambda e: gpu.is_gpu(dev) and gpu.is_oom(e))
+    dc = on_cpu_after_oom(lambda d: defect_orientation(gain, frames, d), "defect map")
+    if dc["name"] is None or dc["z"] < ORIENT_Z or dc["margin_z"] < ORIENT_MARGIN_Z:
+        why = dc["reason"] or (f"best {dc['name']}: z {dc['z']:.1f}" + (f", lead z {dc['margin_z']:.1f}"
+                                                                         if dc["runner_up"] else ""))
+        return None, GAIN_UNMATCHED, f"its defect map does not clearly match them either ({why})"
+    shape = tuple(np.shape(frames)[-2:])
+    g = oriented_gain(gain, dc["name"], shape)
+    ls = on_cpu_after_oom(lambda d: line_scores(g, frames, d), "line profile")
+    cols, rows = ls["columns"] >= ORIENT_Z, ls["rows"] >= ORIENT_Z
+    name = GAIN_DEFECTS_ONLY + (" + columns" if cols else "") + (" + rows" if rows else "") + " " + dc["name"]
+    lines = " and ".join(k for k, on in (("column", cols), ("row", rows)) if on)
+    said = (f"its defect map matches these movies ({dc['name']}: {dc['pixels']:,} pixels, z {dc['z']:.1f}"
+            + (f", lead z {dc['margin_z']:.1f} over {dc['runner_up']}" if dc["runner_up"] else "")
+            + f"; line profiles z {ls['columns']:.1f} columns, {ls['rows']:.1f} rows), so those pixels are replaced in "
+            + "every frame and " + (f"the frames are multiplied by the gain's {lines} profile only" if lines else
+                                    "nothing else of the gain is applied"))
+    return oriented_gain(gain, name, shape), name, said
 
 
 def gain_orient_model(params: dict) -> int:
@@ -395,7 +754,7 @@ def orientation_scores(gain: np.ndarray, frames: np.ndarray, dev=None) -> dict:
     if n_good < ORIENT_MIN_PIXELS:
         return dict(out, pixels=n_good, reason=f"{n_good} pixels to judge on (< {ORIENT_MIN_PIXELS})")
     S = {k: _frame_sum(frames[k::3], dev) for k in range(3)}         # 0: choose (C), 1 / 2: judge (V1, V2)
-    dC = _clipped(ge.rel_dev(S[0], good), good)
+    dC = _clipped(ge.rel_dev(S.pop(0), good), good)                   # (each map freed once used: ORIENT_BYTES_PER_PX)
     S[1], S[2] = S[1].to(torch.float64), S[2].to(torch.float64)       # (held_out_products' cast, made once)
     raw = np.nan_to_num(np.asarray(gain, np.float32), nan=0.0, posinf=0.0, neginf=0.0)
     bases = {}                                           # the gain and its inverse, each made once (oriented_gain)
@@ -415,6 +774,7 @@ def orientation_scores(gain: np.ndarray, frames: np.ndarray, dev=None) -> dict:
             if o is not None:
                 scores.append((name + inv, -_cov(o[2], dC, o[1])))
             del o
+    del dC
     if not scores:
         return dict(out, reason="the gain fits the frames in no orientation")
     scores.sort(key=lambda t: -t[1])
@@ -430,6 +790,7 @@ def orientation_scores(gain: np.ndarray, frames: np.ndarray, dev=None) -> dict:
     q = torch.where(ok1, pb - pa, torch.zeros_like(pb))
     drop, sd = _mean_se(q, ok1)
     before = float(pb[ok1].mean())
+    del pb, q
     z = drop / sd if sd > 0 else 0.0
     v1 = _cov(d1, d1, ok1)
     margin, runner, leads = float("inf"), None, {}
@@ -462,8 +823,9 @@ def held_out_products(S1: torch.Tensor, S2: torch.Tensor, G: torch.Tensor, ok: t
     def dev_of(x):
         d = _clipped(ge.rel_dev(x, ok), ok)
         return d - d[ok].mean()
-    G = G.to(torch.float64)
-    S1, S2 = S1.to(torch.float64), S2.to(torch.float64)
+    if not G.dtype.is_floating_point:
+        G = G.to(torch.float64)
+    S1, S2 = S1.to(torch.float64), S2.to(torch.float64)    # (S1 * G is float64 either way: no float64 copy of G kept)
     pb = None
     if before:
         b1, b2 = dev_of(S1), dev_of(S2)
@@ -522,6 +884,29 @@ def _orient_flatness(gain: np.ndarray, frames: np.ndarray, log=print):
     return best[2], best[1]
 
 
+ORIENT_BYTES_PER_PX = 160        # orientation_scores' device memory per frame pixel at its peak (its float64 maps: the
+# parts' sums, local means, deviations and products of two orientations at once). Measured on a K2
+# super-resolution movie (7676 x 7420, 38 frames, RTX 2080 Ti): peak 133 B/px (7.6 GB; 169 before the maps were freed
+# once used), + 20 %; the same scores on the CPU take ~5 min there instead of ~20 s.
+
+
+def _orient_device(shape, log=print):
+    """Where orientation_scores works: the default device, or the CPU (same float64 statistics, slower) when the GPU
+    memory this process may use holds less than its peak (ORIENT_BYTES_PER_PX per frame pixel) or in low_memory mode.
+    A super-resolution movie of 7676 x 7420 px needs ~8 GB: a third of a 24 GB card (a Live session's share) ran out
+    of memory there."""
+    dev = gpu.exact_device(gpu.default())
+    if not gpu.is_gpu(dev):
+        return dev
+    need = ORIENT_BYTES_PER_PX * int(shape[0]) * int(shape[1])
+    have = _usable(dev)
+    if low_memory() or need > have:
+        log("[gain] the orientation check is made on the CPU: " + ("low-memory mode after an out-of-memory error"
+            if low_memory() else f"it needs ~{need / 1e9:.1f} GB of GPU memory, {have / 1e9:.1f} GB are available"))
+        return torch.device("cpu")
+    return dev
+
+
 def orient_gain(gain: np.ndarray, frames: np.ndarray, log=print, return_name: bool = False,
                 model: int = GAIN_ORIENT_MODEL):
     """The orientation of the gain reference (of 8 flips / rotations with the frame's shape, each also inverted; a gain
@@ -529,14 +914,24 @@ def orient_gain(gain: np.ndarray, frames: np.ndarray, log=print, return_name: bo
     pattern instead of removing it, and so does a gain that should have divided the frames (EER: RELION 5 multiplies
     by a .gain file, divides by other ones; which one a file is, is not stored in it). model 2 (GAIN_ORIENT_MODEL):
     orientation_scores - chosen on a third of the frames, applied only when it takes fixed pattern away on the other
-    two thirds (z >= ORIENT_Z) clearly more than the next distinct orientation would (lead >= ORIENT_MARGIN_Z); otherwise a
-    warning and no gain, (None, GAIN_UNMATCHED): another detector's gain, frames gain-corrected already, a gain that
-    adds more pattern of its own than it removes, a pattern too weak to see in one movie, or frames too small to judge
-    (ORIENT_MIN_PIXELS). model 1: _orient_flatness (older jobs)."""
+    two thirds (z >= ORIENT_Z) clearly more than the next distinct orientation would (lead >= ORIENT_MARGIN_Z). Otherwise
+    the gain's pixel correction is not applied (another detector's gain, frames gain-corrected already, a gain that adds
+    more pattern of its own than it removes, a pattern too weak to see in one movie) and one warning says what is done
+    instead: when the gain's defect map alone clearly matches the frames (_defects_alone), a gain of ones with 0 at
+    those defects, times the gain's column / row profile where the frames show it (line_scores), and its
+    GAIN_DEFECTS_ONLY name ("unmatched, defects[ + columns][ + rows] <orientation>"); else (None, GAIN_UNMATCHED).
+    Frames too small to judge (ORIENT_MIN_PIXELS): (None, GAIN_UNMATCHED), warned. model 1: _orient_flatness (older
+    jobs)."""
     if int(model) < 2:
         g, name = _orient_flatness(gain, frames, log)
         return (g, name) if return_name else g
-    sc = orientation_scores(gain, frames)
+    dev = _orient_device(np.shape(frames)[-2:], log)
+    # out of GPU memory (an estimate short of the need, memory another process took): judged on the CPU, after the
+    # except block (gpu.retry_on_oom: the failed attempt's tensors are gone by then)
+    sc = gpu.retry_on_oom(lambda: orientation_scores(gain, frames, dev), lambda: orientation_scores(gain, frames, "cpu"),
+                          on_oom=lambda e: log(f"[gain] the orientation check ran out of GPU memory "
+                                               f"({_first_line(e)}): judged on the CPU"),
+                          catch=lambda e: gpu.is_gpu(dev) and gpu.is_oom(e))
     if sc["reason"] == "the gain fits the frames in no orientation":
         raise ValueError(f"gain reference {np.shape(gain)} does not fit the frames {sc['shape']} (as is, rotated, "
                          f"at half or twice the size)")
@@ -549,11 +944,17 @@ def orient_gain(gain: np.ndarray, frames: np.ndarray, log=print, return_name: bo
            f"z {z:.1f}" + (f"; next distinct {sc['runner_up']}, lead z {m:.1f}" if sc["runner_up"] else
                            "; every other orientation the same correction or none"))
     if z < ORIENT_Z or m < ORIENT_MARGIN_Z:
-        log(f"[gain] warning: no orientation of the gain reference clearly describes these movies' fixed pattern "
-            f"(best {name}: {how}; needs z >= {ORIENT_Z:g} and a lead >= {ORIENT_MARGIN_Z:g}): the gain is not applied. "
-            f"It is probably not these movies' gain, or the frames are gain-corrected already - check the gain file, "
-            f"leave it out, or set the gain to estimate")
-        return (None, GAIN_UNMATCHED) if return_name else None
+        refused = (f"no orientation of the gain reference clearly describes these movies' fixed pattern (best {name}: "
+                   f"{how}; needs z >= {ORIENT_Z:g} and a lead >= {ORIENT_MARGIN_Z:g})")
+        g, name, said = _defects_alone(gain, frames, dev, log)
+        if g is None:
+            log(f"[gain] warning: {refused}, and {said}: the gain is not applied. It is probably not these movies' "
+                f"gain, or the frames are gain-corrected already - check the gain file, leave it out, or set the gain "
+                f"to estimate")
+        else:
+            log(f"[gain] warning: {refused}: the gain's pixel correction is not applied, but {said}. Check that the "
+                f"gain file belongs to these movies, leave it out, or set the gain to estimate")
+        return (g, name) if return_name else g
     log(f"[gain] orientation: {name} ({how})")
     g = oriented_gain(gain, name, sc["shape"])
     return (g, name) if return_name else g
@@ -575,9 +976,20 @@ def _grid(ny: int, nx: int, apix: float, dev):
     return ky, kx
 
 
+def _shift_factors(ky, kx, sy, sx):
+    """The phase ramp that moves an image by (+sx, +sy) A as its row and column factors: (n, ny, 1) and
+    (n, 1, nx//2+1) complex, whose product is the ramp."""
+    return (torch.exp(-2j * math.pi * (ky[None] * sy[:, None, None])),
+            torch.exp(-2j * math.pi * (kx[None] * sx[:, None, None])))
+
+
 def _shift_phase(ky, kx, sy, sx):
-    """Phase ramp that moves an image by (+sx, +sy) A: (n, ky, kx)."""
-    return torch.exp(-2j * math.pi * (ky[None] * sy[:, None, None] + kx[None] * sx[:, None, None]))
+    """Phase ramp that moves an image by (+sx, +sy) A: (n, ky, kx). The product of its row and column factors
+    (_shift_factors): two exponentials of n ny and n (nx//2+1) values and one product over the grid, where the sum of
+    the two arguments, its scaling and its exponential were three passes over the grid (the same ramp to float32
+    rounding)."""
+    ey, ex = _shift_factors(ky, kx, sy, sx)
+    return ey * ex
 
 
 # ----------------------------------------------------------------------------------------- motion
@@ -705,6 +1117,8 @@ def align_frames(F: torch.Tensor, apix: float, bfactor: float = 1500.0, n_iter: 
     sh = torch.zeros(B, n, 2, device=dev)                                # (x, y) A
     rad = int(min(ny, nx) // 2 - 2)
     lim = min(rad, int(max_shift_a / apix) + 2)
+    win = torch.arange(-lim, lim + 1, device=dev)
+    wy, wx = win % ny, win % nx
     for it in range(n_iter + len(sched) - 1):
         filt = torch.exp(-sched[min(it, len(sched) - 1)] * k2 / 4)
         upd = torch.zeros_like(sh)
@@ -723,8 +1137,9 @@ def align_frames(F: torch.Tensor, apix: float, bfactor: float = 1500.0, n_iter: 
             for i in range(0, n, chunk):
                 fi = Fs[:, i:i + chunk]
                 cc = torch.fft.irfft2((tot - fi) * fi.conj() * filt, s=(ny, nx))
-                cc = torch.fft.fftshift(cc, dim=(-2, -1))
-                c = cc[..., ny // 2 - lim: ny // 2 + lim + 1, nx // 2 - lim: nx // 2 + lim + 1]
+                # the search window around zero shift, read straight from the unshifted maps (the values an fftshift
+                # of every whole map put at the centre)
+                c = cc[..., wy[:, None], wx[None, :]]
                 k = c.shape[1]
                 dy, dx = _peak(c.reshape(Bg * k, *c.shape[-2:]))
                 upd[b0:b1, i:i + k, 0], upd[b0:b1, i:i + k, 1] = (dx * apix).view(Bg, k), (dy * apix).view(Bg, k)
@@ -906,6 +1321,8 @@ def _local_sums(R, sh_g, model, w, apix, tile=512, pre_dose=0.0, kv=300.0, dose_
     nb = max(1, min(len(xs), int(elems // (n * tile * tile))))
     iy_h, ix_h = (iy.to(R.device), ix.to(R.device)) if stream else (iy, ix)
     loc = torch.arange(tile, device=dev)
+    from . import splat
+    fused = _TILE_FUSED["ok"] and os.environ.get("CELERIS_MOTION_FUSED", "1") != "0" and splat.enabled(out)
     for y0 in ys:
         cy = ((y0 - st + tile / 2) / ny) * 2 - 1
         ry = iy[y0:y0 + tile]
@@ -916,29 +1333,51 @@ def _local_sums(R, sh_g, model, w, apix, tile=512, pre_dose=0.0, kv=300.0, dose_
             cxy = torch.tensor([[((x0 - st + tile / 2) / nx) * 2 - 1, cy] for x0 in xb], device=dev)
             shf = sh_g[None] + model(cxy, t)                                          # (T, n, 2)
             cols = torch.stack([ix[x0:x0 + tile] for x0 in xb])                       # (T, tile)
-            if S is not None:                                                         # (T, n, tile, tile)
-                Rt = S[:, loc[None, :, None], cols[:, None, :]].transpose(0, 1)
+            # the tiles frame-major, (n, T, tile, tile), as the gather lays them out (tile-major, a transposed view,
+            # was copied once more for the transform)
+            if S is not None:
+                Rt = S[:, loc[None, :, None], cols[:, None, :]]
             elif stream:
                 ch = torch.stack([ix_h[x0:x0 + tile] for x0 in xb])
-                Rt = R[:, iy_h[y0:y0 + tile][None, :, None], ch[:, None, :]].to(dev).transpose(0, 1)
+                Rt = R[:, iy_h[y0:y0 + tile][None, :, None], ch[:, None, :]].to(dev)
             else:
-                Rt = R[:, ry[None, :, None], cols[:, None, :]].transpose(0, 1)
-            ph = _shift_phase(ky, kx, shf[..., 1].reshape(-1), shf[..., 0].reshape(-1)).view(T, n, tile, -1)
-            # (products in place, the gathered tiles and the phases freed first: one batch of spectra alive instead of
-            # two beside them - the same numbers)
+                Rt = R[:, ry[None, :, None], cols[:, None, :]]
+            shf = shf.transpose(0, 1)                                                 # (n, T, 2)
+            ey, ex = _shift_factors(ky, kx, shf[..., 1].reshape(-1), shf[..., 0].reshape(-1))
             Ft = torch.fft.rfft2(Rt)
             del Rt
-            Ft.mul_(ph)
-            del ph
-            s0 = Ft.sum(1)
-            Fw = Ft.mul_(wt)                                                          # dose-weighted, in place
-            acc = torch.stack([s0, Fw.sum(1), Fw[:, 0::2].sum(1), Fw[:, 1::2].sum(1)], 1)   # (T, 4, ...)
-            del Ft, Fw, s0
+            acc = None
+            if fused:                                # one kernel: every spectrum value read once (splat.tile_sums)
+                try:
+                    acc = splat.tile_sums(Ft, ey.view(n, T, tile), ex.view(n, T, -1), wt)
+                except Exception as e:               # noqa: BLE001 - a build or launch error: the torch sums from here
+                    if gpu.device_fault(e) or gpu.is_oom(e):     # (out of memory - Triton's is a RuntimeError "Triton
+                        raise                                    # Error [CUDA]: out of memory" - goes to the caller's
+                                                                 # memory plan, the kernel stays on)
+                    fused = _TILE_FUSED["ok"] = False
+                    gpu.kernel_fallback("motion correction's sums over a tile's frames (splat.tile_sums)", e)
+            if acc is None:
+                acc = _tile_sums(Ft, ey.view(n, T, tile, 1), ex.view(n, T, 1, -1), wt)
+            del Ft, ey, ex
             img = torch.fft.irfft2(acc, s=(tile, tile)) * win
             for q, x0 in enumerate(xb):
                 out[:, y0:y0 + tile, x0:x0 + tile] += img[q]
         S = None                                     # (freed before the next strip is copied)
     return out[:, st:st + ny, st:st + nx]
+
+
+_TILE_FUSED = {"ok": True}        # False once splat.tile_sums failed to build or launch in this process (the torch sums)
+
+
+def _tile_sums(Ft, ey, ex, wt):
+    """_local_sums' sums over the frames of a batch of tiles: Ft (n, T, tile, tile//2+1) tile spectra (used up), ey /
+    ex their ramps' row and column factors (broadcastable to Ft), wt (n, tile, tile//2+1) the dose weights.
+    (T, 4, ...): the plain sum, the dose-weighted sum, and that of the even and of the odd frames. Products in place:
+    one batch of spectra alive. splat.tile_sums is the same in one kernel."""
+    Ft.mul_(ey).mul_(ex)
+    s0 = Ft.sum(0)
+    Fw = Ft.mul_(wt[:, None])                                                         # dose-weighted, in place
+    return torch.stack([s0, Fw.sum(0), Fw[0::2].sum(0), Fw[1::2].sum(0)], 1)
 
 
 def _dead_pixels(tot: torch.Tensor, hot: torch.Tensor, mu: float, win: int = 9) -> torch.Tensor:
@@ -966,7 +1405,8 @@ def frame_defects(frames: np.ndarray, gain, dev, want_sum: bool = False, gain_mo
     dev; the fixed-pattern check and the gain estimate read it, gainest.py). gain_model: the gain defect rule
     (gain_defect_model of the job whose movies these are)."""
     n, NY, NX = frames.shape
-    g = None if gain is None else torch.as_tensor(np.ascontiguousarray(gain), device=dev)
+    kept = _gain_on(gain, dev, gain_model)           # (the job's gain: on the device and judged once, not per movie)
+    g = None if gain is None or kept is not None else _gain_tensor(gain, dev)
     tot = torch.zeros(NY, NX, device=dev)
     for i in range(n):
         tot += torch.as_tensor(frames[i], dtype=torch.float32, device=dev)
@@ -1021,10 +1461,106 @@ def frame_defects(frames: np.ndarray, gain, dev, want_sum: bool = False, gain_mo
         hot = bad | ((tot - mu).abs() > 20 * max(sd, 1e-12))
     if const is not None:                   # (the constant region stays as it is)
         hot &= ~const | ~fin
-    if g is not None:                       # the gain's defect pixels (0 / not finite, outliers: gain_defects)
-        hot |= gain_defects(g, model=gain_model)
+    if kept is not None:                    # the gain's defect pixels and the gain with its non-finite pixels 0, as
+        g, gd = kept                        # made the first time this gain came on this device; the caller gets a
+        hot |= gd                           # copy of the gain (a change to it never reaches the next movie's)
+        g = g.clone()
+    elif g is not None:                     # the gain's defect pixels (0 / not finite, outliers: gain_defects)
+        gd = gain_defects(g, model=gain_model)
+        hot |= gd
         g = torch.where(torch.isfinite(g), g, torch.zeros_like(g))
+        if _gain_keep(gain, dev, gain_model, g, gd):
+            g = g.clone()                   # (kept: the caller gets its own copy, as later callers do)
     return (hot, g, tot) if want_sum else (hot, g)
+
+
+GAIN_KEPT = 2                # gains kept per device with their defect masks (_gain_on): a job's gain, and another's
+_gain_kept: list = []        # [(gain array, (device key, defect model), gain on the device, defect mask, number)]
+_gain_serial = [0]
+_gain_kept_lock = threading.Lock()
+
+
+def _gain_tensor(gain, dev=None):
+    """A gain array as a tensor (on dev). A read-only array (keep_gain's) is copied: a tensor sharing its memory
+    would be a way to write into it."""
+    a = np.ascontiguousarray(gain)
+    return torch.as_tensor(a, device=dev) if a.flags.writeable else torch.tensor(a, device=dev)
+
+
+class KeptGain(np.ndarray):
+    """A job's gain as keep_gain hands it out: its own read-only copy (no array made before shares its memory).
+    Only the array keep_gain returned is `kept`: a view, a copy or a result made from it is a KeptGain too (NumPy
+    keeps the class) but not kept - it is judged per call like any array."""
+    kept = False
+
+    def __array_finalize__(self, obj):
+        self.kept = False
+
+
+def keep_gain(gain):
+    """A job's gain array as one frame_defects may keep on a device: a read-only copy of its own (KeptGain, kept) -
+    what is kept is found again by the array itself, so its values must not change under it, also not through a view
+    of the array given here. The pipeline's gain caches hand theirs out so; any other array is uploaded and judged
+    per call as before."""
+    if not isinstance(gain, np.ndarray) or _gain_keepable(gain):
+        return gain
+    c = np.array(gain, order="C", subok=False)
+    c.flags.writeable = False
+    g = c.view(KeptGain)
+    g.kept = True
+    return g
+
+
+def _gain_keepable(gain) -> bool:
+    return isinstance(gain, KeptGain) and gain.kept is True and not gain.flags.writeable \
+        and type(gain.base) is np.ndarray and gain.base.base is None and not gain.base.flags.writeable
+
+
+def _gain_on(gain, dev, model: int):
+    """(gain on dev with its non-finite pixels 0, its defect mask) kept for this read-only gain array (keep_gain),
+    device and defect rule, or None. frame_defects made both for every movie - the upload and gain_defects, the same
+    every time (its sample is drawn with a fixed seed). Both are read only."""
+    if not _gain_keepable(gain):
+        return None
+    key = (gpu.here(dev), int(model))
+    with _gain_kept_lock:
+        for a, k, g, gd, _ in _gain_kept:
+            if a is gain and k == key:
+                return g, gd
+    return None
+
+
+def _gain_keep(gain, dev, model: int, g, gd) -> bool:
+    """g and gd kept for this gain, device and rule (True), or not (keep_gain's arrays only; once per key)."""
+    if not _gain_keepable(gain):
+        return False
+    key = (gpu.here(dev), int(model))
+    with _gain_kept_lock:
+        if any(a is gain and k == key for a, k, _, _, _ in _gain_kept):   # (another worker of this device made it too)
+            return False
+        _gain_serial[0] += 1
+        _gain_kept.append((gain, key, g, gd, _gain_serial[0]))
+        mine = [e for e in _gain_kept if e[1][0] == key[0]]
+        for e in mine[:-GAIN_KEPT]:                  # (per device: the latest GAIN_KEPT)
+            _gain_kept[:] = [x for x in _gain_kept if x is not e]
+    return True
+
+
+def kept_gains() -> set:
+    """Which entries are kept now - their numbers, not the arrays - (for drop_kept_gains(but=...): a caller outside a
+    job's run drops the entries it added, a gain already kept for another device or rule included)."""
+    with _gain_kept_lock:
+        return {e[4] for e in _gain_kept}
+
+
+def drop_kept_gains(but=()):
+    """The gains kept on the devices given back (between two jobs of one process: gpu.release_between_jobs). but:
+    entries to leave (kept_gains() taken before: a running job's stay; one it added meanwhile is uploaded again)."""
+    with _gain_kept_lock:
+        _gain_kept[:] = [e for e in _gain_kept if e[4] in set(but)]
+
+
+gpu.between_jobs(drop_kept_gains)
 
 
 GAIN_OUTLIER_SD = 20.0      # gain_defects: a gain pixel this many robust sd of the gain's log ratio to its neighbourhood
@@ -1137,7 +1673,7 @@ def gain_defects(gain, dev=None, details: bool = False, model: int = GAIN_DEFECT
     of their pixels defects, sd, threshold (both of the log ratio) - and a sample of log ratios for the figure).
     model (the job's gain_defect_model) >= 2: also defect lines (_gain_lines), every pixel of such a row / column a
     defect, as a dead column of the movie (details: line_rows, line_columns, line_threshold); model 1 the pixels alone."""
-    g = gain if torch.is_tensor(gain) else torch.as_tensor(np.ascontiguousarray(gain))
+    g = gain if torch.is_tensor(gain) else _gain_tensor(gain)
     g = g.to(dev or g.device, torch.float32)
     fin = torch.isfinite(g)
     bad0 = ~fin | (g <= 0)
@@ -1194,6 +1730,20 @@ def gain_defects(gain, dev=None, details: bool = False, model: int = GAIN_DEFECT
     return bad, info
 
 
+_LOW = {"on": False}             # low_memory(): this process's movie work after a GPU out-of-memory error
+
+
+def low_memory(on: bool | None = None) -> bool:
+    """The movie work's low-memory mode (pipeline: a movie that ran out of GPU memory is made again in it, and a MotionCtf
+    run started again after such an error starts in it - its param gpu_low_memory): motion correction plans with half
+    the memory it may use (_motion_plan: the frame stack in host memory sooner), the raw frames are not uploaded in one
+    copy (_stack_on), and the gain's orientation is judged on the CPU (orient_gain). on: switched (True / False);
+    returns the mode."""
+    if on is not None:
+        _LOW["on"] = bool(on)
+    return _LOW["on"]
+
+
 def _usable(dev) -> int:
     """Bytes this process may plan for on dev: engine.gpu_free plus what PyTorch's cache holds reserved but unused
     (mem_get_info counts those blocks as taken: after one 80-frame super-resolution movie ~20 GB of them sat in the
@@ -1209,7 +1759,8 @@ def _stack_on(frames, dev, reserve: int = 0):
     builds while they are held: _motion_plan); else the frames as given (each reader uploads its own frame).
     frame_defects and the frame corrections both read every frame, so a movie went up twice; the values are the same
     either way."""
-    if not gpu.is_gpu(dev) or not isinstance(frames, np.ndarray) or frames.dtype not in (np.uint8, np.int8, np.uint16, np.int16):
+    if not gpu.is_gpu(dev) or not isinstance(frames, np.ndarray) or frames.dtype not in (np.uint8, np.int8, np.uint16, np.int16) \
+            or low_memory():
         return frames
     free = _usable(dev)
     if frames.nbytes > 0.25 * free or frames.nbytes + reserve > free:
@@ -1264,6 +1815,8 @@ def _motion_plan(n: int, NY: int, NX: int, ny: int, nx: int, na: int, ma: int, p
     leave free to go up in one copy: _stack_on), group (patches per alignment batch, None = all), patch_store (None /
     "cpu"), elems (frame pixels per batch of tiles), stream ("" / "strip" / "tiles"), free (the bytes planned for)."""
     free0 = _usable(dev) if free is None else int(free)
+    if free is None and low_memory():
+        free0 //= 2
     free = int(MOTION_PLAN_SHARE * (free0 - MOTION_SPARE))
     stack = n * ny * (nx // 2 + 1) * 8
     fixed = 5 * NY * NX                                  # defect mask and gain (+ the good pixels' indices, 4 B, while
@@ -1374,10 +1927,15 @@ def motion_correct(frames: np.ndarray, gain: np.ndarray | None, apix: float, dos
     p = apix * NY / ny
     na = min(ny, max(64, int(round(ny * p / align_apix / 2)) * 2))     # (no larger than the frame: patch_shifts)
     ma = min(nx, max(64, int(round(nx * p / align_apix / 2)) * 2))
+    # the real-space binning path (laptop / screen mode) runs only for a whole binning of 2 or more; any other movie of
+    # those modes (bin 1, bin 1.5: a Falcon or K3 counted movie) takes the Fourier path below - with the memory plan
+    # the default mode has (without it the whole frame stack was put on the device, out of memory where the default
+    # mode's plan keeps it in host memory)
+    use_real = real_bin and n > 1 and bin >= 2 and abs(bin - round(bin)) < 1e-4
     # where the frame stack lives and how the work is batched, from the memory free on the device (the Fourier path of
-    # a movie; Polish's keep_frames and the real-space binning mode keep the stack on the device as before)
+    # a movie; Polish's keep_frames and the real-space binning path keep the stack on the device as before)
     plan = (_motion_plan(n, NY, NX, ny, nx, na, ma, p, patches, tile, dev)
-            if n > 1 and not keep_frames and not real_bin else None)
+            if n > 1 and not keep_frames and not use_real else None)
     src = _stack_on(frames, dev, plan["reserve"] if plan else 0)    # (frame_defects and the corrections: one upload)
     if on_sum is not None:
         hot, g, tot = frame_defects(src, gain, dev, want_sum=True, gain_model=gain_model)
@@ -1393,7 +1951,7 @@ def motion_correct(frames: np.ndarray, gain: np.ndarray | None, apix: float, dos
                           dose_per_frame=dose_per_frame)
 
     # Fast real-space binning mode (laptop / low power)
-    if real_bin and bin >= 2 and abs(bin - round(bin)) < 1e-4:
+    if use_real:
         R = torch.empty((n, ny, nx), dtype=torch.float32, device=dev)
         for i in range(n):
             R[i] = _bin_real(_correct_frame(src[i], hot, g, good), ny, nx, bin)
@@ -1745,7 +2303,7 @@ def exposure(mic: torch.Tensor, apix: float, ice: torch.Tensor | None = None, mi
     if ice is not None:
         w = (ice >= min_ice).float()
         if float(w.mean()) >= min_share:
-            pooled = torch.nn.functional.adaptive_avg_pool2d(mic.float()[None, None], tuple(ice.shape))[0, 0]
+            pooled = gpu.adaptive_avg_pool(mic.float()[None, None], tuple(ice.shape))[0, 0]   # (MPS: sizes it divides)
             m = float((pooled * w).sum() / w.sum())
     return m / apix ** 2
 
@@ -1942,17 +2500,59 @@ def spot_mask(ps: torch.Tensor, k: torch.Tensor, z: float = 6.0, grow: int = 1) 
     return bad
 
 
-def check_ctf_search(df_range, res_lo: float, res_hi: float) -> None:
+def check_ctf_search(df_range, res_lo: float, res_hi: float,
+                     names=("defocus_min_a", "defocus_max_a", "ctf_res_lo_a")) -> None:
     """A CTF search's defocus range (A) and fit band (A), or a ValueError that says what is wrong. A range from 0 failed
     every micrograph in the log-spaced scan (math domain error), and a reversed one ran and put every fit "at a bound"
-    (pipeline.ctf_fit_failed), so Curate left out every micrograph."""
+    (pipeline.ctf_fit_failed), so Curate left out every micrograph. names: the job's settings for the range's ends and
+    the band's low end (TomoMotionCtf: df_min_a, df_max_a, res_lo_a)."""
     lo, hi = (float(x) for x in df_range)
     if not (math.isfinite(lo) and math.isfinite(hi) and 0 < lo < hi):
         raise ValueError(f"defocus search range {lo:g} - {hi:g} A: it must run from a defocus above 0 "
-                         "(defocus_min_a, nearest to focus) to a larger one (defocus_max_a)")
+                         f"({names[0]}, nearest to focus) to a larger one ({names[1]})")
     if not (float(res_lo) > float(res_hi) > 0):
-        raise ValueError(f"CTF fit band {res_lo:g} - {res_hi:g} A: the low-resolution end (ctf_res_lo_a) must be "
+        raise ValueError(f"CTF fit band {res_lo:g} - {res_hi:g} A: the low-resolution end ({names[2]}) must be "
                          "the larger number, both above 0")
+
+
+CTF_TILE_MIN = 256      # the smallest spectrum tile estimate_ctf fits on (ctf_tile). One tile of a synthetic micrograph
+                        # (tests/test_ctf_null.micrograph, 1.06 / 2 / 4.24 A/px, 8,000 / 25,000 A, contrast 0.1 / 0.3,
+                        # 4 seeds; MotionCtf's checks; the null is not measured below ~1,024 px): 128 px - 4 of 33 fits
+                        # the checks trusted were off by more than 1,000 A (up to 22,900); 192 px - 1 of 43 (2,760 A);
+                        # 256 - 480 px - none of 45 - 48 per size (median error 13 - 26 A, at most 348); 512 px: 48
+                        # trusted, median 16 A, at most 65
+
+
+def ctf_tile(shape, tile: int = 512) -> int:
+    """The spectrum tile for a micrograph of shape (ny, nx): `tile`, or the largest even size that fits a smaller
+    micrograph (a heavily binned movie: a K2 at bin 8 is 464 x 480, a 2k camera at bin 5 is 409 px; a 480 px image made
+    power_spectrum's unfold raise and the MotionCtf job fail). ValueError below CTF_TILE_MIN: too small for a fit."""
+    if int(tile) < CTF_TILE_MIN:
+        raise ValueError(f"a CTF fit needs a spectrum tile of at least {CTF_TILE_MIN} px, not {int(tile)}")
+    side = int(min(shape[-2:]))
+    if side >= tile:
+        return tile
+    t = side // 2 * 2
+    if t < CTF_TILE_MIN:
+        raise ValueError(f"the micrograph ({shape[-2]} x {shape[-1]} px) is smaller than the {CTF_TILE_MIN} px a CTF fit "
+                         f"needs: bin the movies less, or use ctf none")
+    return t
+
+
+CTF_BAND_MIN_SHELLS = 8  # Fourier shells of the spectrum tile in the fit band (res_lo to res_hi or Nyquist) at least
+
+
+def ctf_band_check(tile: int, apix: float, res_lo: float, res_hi: float) -> None:
+    """ValueError (the movie skipped, said why) when the fit band holds fewer than CTF_BAND_MIN_SHELLS shells of the
+    tile: a pixel whose Nyquist is near or past res_lo (16 A/px: Nyquist 32 A, outside a 30 A band) left the band empty
+    and the fit raised RuntimeError, which failed the whole MotionCtf job."""
+    hi = min(1.0 / float(res_hi), 1.0 / (2.0 * float(apix)))
+    shells = (hi - 1.0 / float(res_lo)) * tile * float(apix)
+    if shells < CTF_BAND_MIN_SHELLS:
+        raise ValueError(f"the CTF fit band {res_lo:g} - {max(float(res_hi), 2 * float(apix)):.1f} A holds "
+                         f"{max(shells, 0):.0f} spectrum shells at {apix:g} A/px on a {tile} px tile (at least "
+                         f"{CTF_BAND_MIN_SHELLS}): the pixel's Nyquist ({2 * float(apix):.1f} A) is too close to "
+                         "ctf_res_lo_a - bin the movies less, raise ctf_res_lo_a, or use ctf none")
 
 
 def estimate_ctf(mic: torch.Tensor, apix: float, optics: Optics, res_lo: float = 30.0, res_hi: float = 4.2,
@@ -1983,6 +2583,8 @@ def estimate_ctf(mic: torch.Tensor, apix: float, optics: Optics, res_lo: float =
     phase = check_phase_range((0., 180.) if phase is None else phase, legacy=phase_shift is None) \
         if mode == "fit" else None
     dev = mic.device
+    tile = ctf_tile(mic.shape, tile)
+    ctf_band_check(tile, apix, res_lo, res_hi)
     keep, share = tile_keep(ice, mic.shape, tile)
     ps = power_spectrum(mic, apix, tile, keep)
     ring = ice_ring(ps, apix)
@@ -2393,6 +2995,127 @@ def ctf_phase_span(defocus: float, optics: Optics, res_lo: float, res_hi: float)
     def chi(k):
         return lam * defocus * k * k - 0.5 * cs * lam ** 3 * k ** 4
     return float(chi(1 / res_hi) - chi(1 / res_lo))
+
+
+def ctf_first_zero_a(defocus: float, optics: Optics) -> float:
+    """Resolution (A) of the first zero of the CTF sin(chi) at this defocus (A, underfocus positive), with
+    chi(s) = pi lambda defocus s^2 - pi/2 Cs lambda^3 s^4 + atan(q0 / sqrt(1 - q0^2)): where chi first reaches pi, or -
+    close to focus, where the Cs term turns chi over before pi - where it falls back to 0. inf: no zero (defocus <= 0
+    without spherical aberration). 300 kV, Cs 2.7 mm, q0 0.07: 3.4 um -> 26.2 A, 6 um -> 34.8 A."""
+    lam, cs = optics.wavelength, optics.cs_mm * 1e7
+    w = math.atan(optics.q0 / math.sqrt(1 - optics.q0 ** 2)) / math.pi     # chi / pi at s = 0
+    a, b = 0.5 * cs * lam ** 3, lam * float(defocus)                       # chi / pi = w + b x - a x^2, x = s^2
+    if a <= 0:
+        return math.sqrt(b / (1 - w)) if b > 0 else math.inf
+    disc = b * b - 4 * a * (1 - w)
+    if b > 0 and disc >= 0:
+        x = 2 * (1 - w) / (b + math.sqrt(disc))      # the smaller root of a x^2 - b x + (1 - w) = 0
+    else:
+        x = (b + math.sqrt(b * b + 4 * a * w)) / (2 * a)                   # w + b x - a x^2 = 0 past the turnover
+    return 1 / math.sqrt(x) if x > 0 else math.inf
+
+
+def ctf_zeros(defocus: float, optics: Optics, res_lo: float, res_hi: float) -> int:
+    """How many zeros of the CTF sin(chi) (ctf_first_zero_a's chi) lie between res_lo and res_hi (A; res_lo inf: from
+    the origin): the integers chi / pi passes on each monotonic piece of the band (the Cs term turns it over at
+    s^2 = defocus / (Cs lambda^2))."""
+    lam, cs = optics.wavelength, optics.cs_mm * 1e7
+    w = math.atan(optics.q0 / math.sqrt(1 - optics.q0 ** 2)) / math.pi
+    a, b = 0.5 * cs * lam ** 3, lam * float(defocus)
+    x1 = 0.0 if math.isinf(res_lo) else 1.0 / float(res_lo) ** 2
+    x2 = 1.0 / float(res_hi) ** 2
+    if not x2 > x1:
+        return 0
+    g = lambda x: w + b * x - a * x * x              # chi / pi
+    xs = [x1, x2]
+    if a > 0 and x1 < b / (2 * a) < x2:
+        xs.insert(1, b / (2 * a))
+    return int(sum(abs(math.floor(g(q)) - math.floor(g(p))) for p, q in zip(xs[:-1], xs[1:])))
+
+
+def _df_grid(lo: float, hi: float, res_lo: float, end: float, n_min: int = 64) -> list:
+    """Defoci from lo to hi (A, geometric) close enough that a CTF zero inside the band (res_lo, end) A is not
+    stepped over: from one to the next the band's window of chi / pi (width ~ lambda d (1/end^2 - 1/res_lo^2)) moves
+    by at most half its width at the band's high end. At least n_min (a 0.1 A band near 35 A needs ~500)."""
+    if not 0 < lo < hi:
+        return [hi]
+    x1 = 0.0 if math.isinf(res_lo) else 1.0 / float(res_lo) ** 2
+    x2 = 1.0 / float(end) ** 2
+    r = 1.0 + 0.5 * max(x2 - x1, 1e-12) / x2
+    n = int(min(4096, max(n_min, math.ceil(math.log(hi / lo) / math.log(r)) + 1)))
+    return [lo * (hi / lo) ** (i / (n - 1)) for i in range(n)]
+
+
+def ctf_unmeasurable(apix: float, optics: Optics, band, df_range, defocus: float | None = None, spread_a: float = 0.0,
+                     end: float | None = None) -> str:
+    """Why a CTF fit on images of this pixel size (A) over the fit band (res_lo, res_hi) (A) measures no defocus, ""
+    when it can: a defocus is read off the CTF's zeros (Thon rings), and with no zero inside the band every defocus
+    fits the band's smooth slope equally well - the fit then returns a number set by noise and background (a tilt
+    series of 3.4 um defocus Fourier-binned to 17 A/px: first zero at 26 A, Nyquist 34 A; fits of 2.8 - 5.4 um). The
+    band's high-resolution end is `end` when given (a fit that cuts it further), else res_hi or Nyquist, whichever is
+    coarser. Without `defocus`: no defocus of the search range df_range (A; + spread_a at its top) puts a zero inside
+    the band - nothing can be fitted. With the fitted `defocus` (A): no defocus from it to the highest in the fitted
+    image, defocus + spread_a (the defocus gradient of a tilted image, astigmatism), has one.
+    The reason says what limits: an empty band, the pixel (no zero below Nyquist), the band's low end (zeros only
+    coarser than res_lo) or its high-resolution cutoff (a zero between it and Nyquist) - ctf_unmeasurable_fix."""
+    apix, nyq = float(apix), 2 * float(apix)
+    res_lo, res_hi = float(band[0]), float(band[1])
+    end = max(res_hi, nyq) if end is None else max(float(end), nyq)
+    lo, hi = (float(x) for x in df_range)
+    hi += float(spread_a)
+    at = f"at {apix:.2f} A/px"
+    if not res_lo > end:
+        return (f"the CTF fit band is empty: its low-resolution end {res_lo:g} A is not coarser than its "
+                f"high-resolution end {end:.1f} A" + (f" (Nyquist {at})" if end <= nyq * 1.06 else ""))
+    if defocus is not None:                     # (the fitted span first: an astigmatic axis may lie outside the search)
+        best = float(defocus) + float(spread_a)
+        span = _df_grid(float(defocus), best, res_lo, end, 2) if best > float(defocus) > 0 else [float(defocus)]
+        if any(ctf_zeros(d, optics, res_lo, end) for d in span):
+            return ""
+    grid = _df_grid(lo, hi, res_lo, end)
+    whole = not any(ctf_zeros(d, optics, res_lo, end) for d in grid)   # (a grid: close to focus the zeros are not
+    if not whole and defocus is None:                                  #  monotonic in defocus)
+        return ""
+    if whole:
+        best = hi
+    which = f"for defocus up to {hi / 1e4:.2f} um" if whole else \
+        f"at the fitted defocus {float(defocus) / 1e4:.2f} um" if best - float(defocus) < 50 else \
+        (f"at the fitted defoci {float(defocus) / 1e4:.2f} - {best / 1e4:.2f} um (both astigmatic axes and the defocus "
+         "range across the image)")
+    probe = grid if whole else _df_grid(float(defocus), best, res_lo, nyq, 2) if best > float(defocus) > 0 else [best]
+    kv = f"{optics.voltage_kv:g} kV"
+    if end > nyq * 1.001 and any(ctf_zeros(d, optics, res_lo, nyq) for d in probe):
+        return (f"the fit band's high-resolution cutoff leaves no CTF zero to measure defocus: none between {res_lo:g} "
+                f"and {end:.1f} A {which} ({kv}; Nyquist {nyq:.1f} A)")
+    if any(ctf_zeros(d, optics, math.inf, nyq) for d in probe):
+        return (f"the fit band's low-resolution end leaves no CTF zero to measure defocus: none between {res_lo:g} A "
+                f"and Nyquist ({nyq:.1f} A {at}) {which} ({kv}; the zeros below Nyquist are coarser than {res_lo:g} A)")
+    return f"the pixel is too coarse to measure defocus: no CTF zero below Nyquist ({nyq:.1f} A {at}) {which} ({kv})"
+
+
+def ctf_unmeasurable_fix(why: str) -> str:
+    """What to do about a ctf_unmeasurable reason: a finer binning only where the pixel is what limits."""
+    if why.startswith("the pixel") or ("band is empty" in why and "(Nyquist" in why):
+        return "fit the CTF at a finer binning (a smaller bin)"
+    if "high-resolution cutoff" in why:
+        return "extend the fit band to a higher resolution"
+    if "low-resolution end" in why and "is empty" not in why:
+        return "start the fit band at a lower resolution, or fit the CTF at a finer binning"
+    return "set the fit band's low-resolution end above its high-resolution end"
+
+
+def ctf_measurable_from_a(apix: float, optics: Optics, band, df_range, end: float | None = None) -> float | None:
+    """The lowest defocus (A) of the search range whose CTF has a zero inside the band (ctf_unmeasurable's band); None
+    when none has."""
+    res_lo, nyq = float(band[0]), 2 * float(apix)
+    end = max(float(band[1]), nyq) if end is None else max(float(end), nyq)
+    lo, hi = (float(x) for x in df_range)
+    if not (0 < lo < hi and res_lo > end):
+        return None
+    for d in _df_grid(lo, hi, res_lo, end, 257):
+        if ctf_zeros(d, optics, res_lo, end):
+            return d
+    return None
 
 
 NULL_RINGS = 1.0         # ctf_null: half fits whose CTFs differ by at most this many Thon rings across the fit band

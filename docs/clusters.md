@@ -78,6 +78,11 @@ approve.
   name the files as the machine that wrote them sees them.
 * **Celeris on the nodes**: the lane's *setup lines* (for example `module load cuda/12.8`, `conda activate celeris`)
   and *Python* must provide a Python that can `import celeris`, of the same Celeris version as the dashboard's.
+* **Memory**: the job script exports the memory that it requests from the scheduler as `CELERIS_HOST_GB` (the lane's
+  `mem_gb`, or `mem_per_cpu_gb` times `cpus`), and a job sizes its host memory use from that request, from Slurm's
+  `SLURM_MEM_PER_NODE` / `SLURM_MEM_PER_CPU`, and from its memory cgroup, whichever is smallest. On a cluster that
+  does not enforce the request with a cgroup, the job would otherwise size itself from the whole node. A job script
+  of one's own can set `CELERIS_HOST_GB` (in GB) in the same way; a lane's setup lines may override the exported value.
 * **The dashboard machine can run the scheduler's commands** (`sbatch`, `squeue`, `sacct`, `scancel`, or the
   corresponding LSF / PBS / SGE commands). If only a login node can run them, there are two options. The cluster's
   commands can be prefixed with `ssh login-node` (*Script and commands* when adding the cluster). Alternatively, and
@@ -592,9 +597,8 @@ run log in its folder shows its progress.
   waited 5 s in the queue. The first micrograph was written 90 s after the first movie arrived; over all 60 movies a
   movie reached the node and came back as a micrograph in 21 s (median; 90th percentile 37 s, of which about 6 s is
   motion correction and CTF fitting). The 2D job ran 5 rounds (6,004 to 12,857 particles, 71-211 s each), the first
-  finished 18 min after the first movie; the refinement's first round gave 3.04 Å (6,854 particles) 45 min after the
-  first movie, and its round after the collection ended 2.99 Å (7,966 particles; map-model FSC 0.5 against 6CVM at
-  3.0 Å) 16 min after the last movie. Every movie was motion-corrected; Pick and Extract took 58, the micrograph gate
+  finished 18 min after the first movie; the refinement's first round finished 45 min after the first movie, and its
+  round after the collection ended 16 min after the last movie. Every movie was motion-corrected; Pick and Extract took 58, the micrograph gate
   leaving out two whose defocus (2,930 and 2,846 Å) was under the panel's 3,000 Å limit. A movie chain that reaches
   its time limit is ended by the node between passes and continued in a new submission: in a second session (20
   movies at 1.2 per minute, movie chain on a 15 min limit) the node ended the chain 13.6 min after it started, the
@@ -708,8 +712,13 @@ while the dashboard restarted) is undone.
   scheduler's own time-out (Slurm: "Socket timed out on send/recv operation"), a login that drops after the command
   ran, no answer within 60 s, or a success without a job ID in its output. Such a job is not marked failed, because
   the cluster may run it. On Slurm, LSF and PBS lanes that use the scheduler's standard commands, the scheduler is
-  asked for the user's unfinished jobs with the submission's name (`celeris_<project folder>_<job number>`;
-  `squeue --name`, `bjobs -J`, `qselect -N`). A job found there is followed under its ID. When the scheduler lists
+  asked for the unfinished jobs of your account with the submission's name
+  (`celeris_<project folder>_<tag>_<job number>_<attempt>`: the tag is 12 characters derived from the project
+  folder's resolved path, so that two projects in folders of the same name do not share names, and the attempt is 6
+  characters that differ for each submission of a job; `squeue -u <you> --name`, `bjobs -u <you> -J`,
+  `qselect -u <you> -N`). The name is recorded with the job when it is submitted, and only a job with exactly that
+  name is taken. The scheduler is asked in this way only when the lane's submit script carries `{job_name}`. A job
+  found there is followed under its ID. When the scheduler lists
   none (asked again for one minute), the job fails as not submitted, and running it again is safe. On a lane that
   cannot be asked by name (SGE, your own commands, a lane with its own submit or status command), the job stays in
   the state *submitting* and is followed from the ID its node writes when it starts. A job that has not reported
@@ -718,6 +727,34 @@ while the dashboard restarted) is undone.
   submission, also when Restart is pressed. A movie chain submitted in parts has no such report and fails at once with
   the names of the parts to look for. A refusal that the scheduler states (an unknown partition, a limit) fails the
   job at once, as before.
+* **Stop of a job with no cluster ID recorded.** A job stopped while it is in the state *submitting* (its submit
+  command still runs, its answer was lost, or the dashboard ended during the submission) has no ID to cancel. Stop
+  cancels the cluster job that the job's node has reported, and the unfinished jobs that the scheduler lists under
+  the submission's name. When neither exists yet, the stopped job is checked at each poll of its lane: a cluster job
+  of it is cancelled as soon as its node reports or the scheduler lists the name. Stop also removes the catalog
+  copy of the submission, so that a cluster job of it that starts later ends at once and writes nothing into the
+  job's folder. The checks end when the submitted job (each part of a movie chain submitted in parts) was cancelled,
+  or when the scheduler has listed none for 2 min after the stop (on a lane that cannot be asked by name: 2 min
+  after the stop). When the scheduler cannot be reached, or its cancel command keeps failing, the checks go on for
+  10 min; the stop then ends as *could not be confirmed*, and the job's message gives the name or ID to look for on
+  the cluster. A cluster job whose cancel failed stays to be looked for until a cancel goes through, and a stop whose
+  lane was removed meanwhile ends as *could not be confirmed* at once. Until the checks end, Resume, Restart and Delete are refused with that reason, for the job and for
+  the jobs that were submitted with it in one cluster job, because the stopped submission and a new one would write
+  into the same folder. After the checks have ended the job can be run again. A job whose stop could not be confirmed
+  asks first: Restart, Resume, Finalize and a change of its settings show the message with the cluster job to look
+  for, and go on only when the button *I checked the cluster for that job: continue* is pressed. From Python and
+  through MCP the same step takes `acknowledge=True` (`rerun`, `resume`, `finalize`; `resume_job`, `finalize_job`)
+  and is refused with the message without it. The confirmation is written to the audit trail and clears the message.
+  A Stop pressed at any moment of a submission stays a stop: each step of the submission is written only while the
+  job still runs in that same submission, and a job that the submit command had already sent is cancelled.
+* **Characters in the project's path.** The project folder's path, as the nodes see it, is written into the submit
+  script, which is shell text built from a template that you can edit. A path may therefore hold letters, digits,
+  spaces, parentheses and `_ @ % + = : , . / -` only. A job of a project whose path holds another character (a quote, `$`, a
+  backquote, a backslash, a square bracket or brace, `;`, `&`, `|`, `*`, a line break) is not submitted, and its
+  message names the characters; a symbolic link to the project folder under a plain name can be opened instead. The
+  same message appears earlier: with the lane on the Compute & storage page, under *Where it runs* in the New job
+  form, when a job is made for the lane or moved to it, and when the lane's Test is started. On LSF a path that
+  holds `%J` or `%I` is refused as well, because LSF replaces these in the name of a job's output file.
 * **Two dashboards or scripts on one project.** Only one process follows a project's cluster jobs at a time (a lease
   in `<project>/.cluster_follower.json`, renewed every 20 s, taken over after 60 s or when its process has ended on
   the same host), so two dashboards do not both ingest or fail the same job.
@@ -786,12 +823,11 @@ one RTX 5090 workstation:
 - The 24-movie tutorial chain (MotionCtf ... Polish -> Refine3D, one GPU per job) took 10.8 min of compute on the
   workstation and 30.7 min on the cluster with one GPU per job (the cluster GPUs were 2-4× slower per job). From the
   first submission to the final map it took 39.9 min with one submission per job and one ssh login per command, and
-  32.4 min with the open shell and chains. Both reached 2.84-2.89 Å.
+  32.4 min with the open shell and chains. Both reached the same map.
 - The whole data set (1,338 movies, 348,241 particles), with 8 movie parts and 4 GPUs per 2D / 3D job: motion
   correction ~150 movies / min, picking and extraction ~400 micrographs / min, 2D classification of all particles
-  (100 classes) 3.5 min, refinement of 153,000 particles to 2.74 Å in 17 min, then CTF refinement and refinement in one
-  submission to 2.52 Å (the deposited map, from 94,000 particles: 2.6 Å). From the last movie to the final map took
-  58 min.
+  (100 classes) 3.5 min, refinement of 153,000 particles in 17 min, then CTF refinement and refinement in one
+  submission. From the last movie to the final map took 58 min.
 
 ## The dashboard on a compute node (Open OnDemand)
 
@@ -828,14 +864,14 @@ cancelled on the cluster failing with Slurm's reason, and Stop cancelling with `
 
 LSF was tested on a real installation as well (IBM Spectrum LSF 10.1, nodes with 4 × 24 GB GPUs, project and
 environment on BeeGFS, the dashboard on a workstation outside the cluster through an ssh login node and an sshfs
-mount): the beta-galactosidase tutorial set (EMPIAR-10204, 24 movies) from MotionCtf to a 2.84-2.89 Å map, and the
+mount): the beta-galactosidase tutorial set (EMPIAR-10204, 24 movies) from MotionCtf to the final map, and the
 whole set (1,338 movies) with movie chains in 8 parts and 2D / 3D jobs on 4 GPUs.
 
 A lane to another computer over ssh (the *custom* example above) was tested once: the dashboard
 machine a Linux environment under Windows (WSL2) with the project on a Windows drive, the other computer a notebook
 with an Apple M4 Pro (macOS 26, PyTorch 2.15 on MPS) mounting that drive over SMB at another path. The lane test
 reported the notebook's Python, Celeris and GPU; a Reconstruct job of 7,460 beta-galactosidase particles (240 px,
-D2) submitted to the lane finished there in 66 s at 2.99 Å, and its map, figures and summary were read back into the
+D2) submitted to the lane finished there, and its map, figures and summary were read back into the
 project on the dashboard machine. A restart of the dashboard machine fails the job then running, and the share must
 then be mounted again on the notebook before the next job.
 

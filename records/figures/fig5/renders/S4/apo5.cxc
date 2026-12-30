@@ -1,5 +1,5 @@
-{"objects": [{"map": {"path": "figs/j010_map.mrc"}}, {"model": {"path": "figs/apo_4R3O_c2z.pdb"}}, {"model": {"path": "figs/holo_8UD9_on_template.pdb"}}]}
-volume #1 level 0.143130 style transparent transparency 0.5 color #e3707c zone #3/L:1,20-21,45-49,301 radius 2.0
+{"objects": [{"map": {"path": "figs/j027_map.mrc"}}, {"model": {"path": "figs/apo_4R3O_c2z.pdb"}}, {"model": {"path": "figs/holo_8UD9_on_template.pdb"}}]}
+volume #1 level 0.143129 style transparent transparency 0.5 color #e3707c zone #3/L:1,20-21,45-49,301 radius 2.0
 hide #2,3 cartoons
 hide #2,3 atoms
 show #2/Z:1,20-21,45-49 atoms

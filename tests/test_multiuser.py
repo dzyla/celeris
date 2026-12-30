@@ -671,6 +671,22 @@ def test_review_fixes_in_the_dashboard(tmp_path):
     assert r.status_code == 403 and not users.has_users(plain.root)
 
 
+def test_saving_a_live_template_needs_the_dashboard_right(tmp_path):
+    """A Live template is saved in the OS account's live_templates.yaml, which every project of the dashboard applies:
+    an editor of one project wrote it with the project's edit right. Saving now needs an owner's; applying one stays
+    an edit."""
+    prj = _people(tmp_path)
+    app = _app(tmp_path, prj.root)
+    ben = _client(app, prj, "Ben")                                          # (an editor)
+    r = ben.post("/api/project/session/template", json=dict(action="save", name="mine", about=""))
+    assert r.status_code == 403 and "owner" in r.json()["detail"]
+    r = ben.post("/api/project/session/template", json=dict(action="apply", name="Default line"))
+    assert r.status_code == 200, r.text
+    ana = _client(app, prj, "Ana")                                          # (the owner: past the right, the session's
+    r = ana.post("/api/project/session/template", json=dict(action="save", name="mine", about=""))   # own answer)
+    assert r.status_code == 400 and r.json()["detail"].startswith("nothing to save"), r.text
+
+
 def test_a_project_with_users_opens_only_after_a_login(tmp_path):
     prj = _people(tmp_path)
     from celeris import webapp
@@ -736,6 +752,20 @@ def test_a_viewer_cannot_download_the_catalog(tmp_path):
         assert r.status_code == 403 and "viewer" in r.json()["detail"] and "catalog" in r.json()["detail"], (path, r.text)
         assert ben.get("/api/project/file", params=dict(path=path)).status_code == 200, path
     assert cy.get("/api/project/file", params=dict(path="notes.txt")).text == "a file of the project"
+    # copies of it elsewhere: a job's cluster/ folder (written at submission, published by the node),
+    # a repair's staged file left in the root
+    copies = ("jobs/001_import_a/cluster/catalog.db", "jobs/001_import_a/cluster/part01/progress.db",
+              "jobs/001_import_a/cluster/inbox.db-journal", "project.db.new12345")
+    for path in copies:
+        os.makedirs(os.path.dirname(os.path.join(prj.root, path)) or prj.root, exist_ok=True)
+        with open(os.path.join(prj.root, path), "wb") as f:
+            f.write(b"SQLite format 3\0")
+        r = cy.get("/api/project/file", params=dict(path=path, download=1))
+        assert r.status_code == 403 and "catalog" in r.json()["detail"], (path, r.status_code)
+        assert ben.get("/api/project/file", params=dict(path=path)).status_code == 200, path
+    with open(os.path.join(prj.root, "jobs/001_import_a/cluster/run.log"), "w", encoding="utf-8") as f:
+        f.write("a node's log")
+    assert cy.get("/api/project/file", params=dict(path="jobs/001_import_a/cluster/run.log")).status_code == 200
     assert access.catalog_file("project.db-wal") and access.catalog_file("backups/damaged-1/project.db")
     assert not access.catalog_file("jobs/001_import/project.db.txt") and not access.catalog_file("notes.txt")
 
@@ -803,7 +833,7 @@ def session2d(monkeypatch):
         def __init__(self, *a, **kw):
             super().__init__(*a, **kw)
             made.append(self)
-    monkeypatch.setattr(webapp, "App", App)
+    monkeypatch.setattr("celeris.webapp_settings.App", App)
     monkeypatch.setattr(session_mod, "Session", _FakeSession)
     return made
 
@@ -910,3 +940,342 @@ def test_session_2d_data_stays_in_its_project(tmp_path, session2d):
     assert all(x not in json.dumps(b_ana.get("/api/status").json()) for x in (path_a, path_b, path_c))
     assert b_ana.get("/api/result/r1").status_code == 403
     assert plain.get("/api/result/r1").status_code == 200
+
+
+# ------------------------------------------------------------------- a user list of another OS account, cookies
+def _as_another_account(monkeypatch, root, forget=True):
+    """The project's .celeris folder and its files as stat / lstat show them when another OS account wrote them."""
+    top = os.path.join(os.path.abspath(root), ".celeris")
+
+    def shown(real):
+        def f(p, *a, **k):
+            st = real(p, *a, **k)
+            if isinstance(p, (str, os.PathLike)) and os.path.abspath(os.fspath(p)).startswith(top):
+                v = list(st)
+                v[4] = st.st_uid + 1
+                return os.stat_result(v)
+            return st
+        return f
+    real_fstat, real_stat = os.fstat, os.stat
+
+    def fstat(fd):                                  # (the opened list: the owner is read from the open file)
+        st = real_fstat(fd)
+        try:
+            if st.st_ino == real_stat(users.path(root)).st_ino:
+                v = list(st)
+                v[4] = st.st_uid + 1
+                return os.stat_result(v)
+        except OSError:
+            pass
+        return st
+    monkeypatch.setattr(os, "lstat", shown(os.lstat))
+    monkeypatch.setattr(os, "stat", shown(os.stat))
+    monkeypatch.setattr(os, "fstat", fstat)
+    if forget:                                      # (False: as a chown under a running dashboard - nothing told it)
+        users.forget(root)
+        users._cache.pop(os.path.abspath(root), None)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="accounts by uid: not on Windows")
+def test_a_user_list_of_another_os_account_logs_nobody_in(tmp_path, monkeypatch):
+    """A request names its project (X-Celeris-Project, ?project=): any folder with a catalog. A folder another OS
+    account made, with a user list and that list recorded in the folder's own audit trail, passed the dashboard's
+    password with its own "owner" (the list counted as changed outside Celeris, and its owners as recorded - in a
+    trail the same account wrote), was served, and its owner held the dashboard right: the account's folders
+    (/api/browse), its project list, the queue's settings, user lanes. The account that runs a project writes its
+    list (a handover writes a new one), so a list of another account logs nobody in."""
+    victim = Project(str(tmp_path / "victim"))
+    evil = Project(str(tmp_path / "shared" / "x"))
+    users.add_user(evil, "Mallory", "mallory-pass-1")                      # (owner; recorded in that folder's trail)
+    os.remove(users.path(evil.root, users.SERVICE))                         # (no account named as running it)
+    _as_another_account(monkeypatch, evil.root)
+    st = users.state(evil.root)
+    assert st["on"] and st["foreign"] and st["mismatch"]
+    assert users.authenticate(evil.root, "Mallory", "mallory-pass-1") is None
+    app = _app(tmp_path, victim.root, password="dashboard-secret")
+    c = _client(app)
+    assert c.get("/api/projects").status_code == 401                        # (the dashboard's password is asked)
+    h = {"X-Celeris-User": "Mallory", "X-Celeris-Password": "mallory-pass-1", "X-Celeris-Project": evil.root}
+    for method, url, kw in (("GET", "/api/project", {}), ("GET", "/api/project/lanes", {}),
+                            ("GET", "/api/browse", dict(params=dict(path=str(tmp_path)))),
+                            ("GET", "/api/projects", {}), ("POST", "/api/project/queue", dict(json={}))):
+        r = c.request(method, url, headers=h, **kw)
+        assert r.status_code == 401, (method, url, r.status_code, r.text[:200])
+    r = c.post("/login?project=" + urllib.parse.quote(evil.root, safe=""), follow_redirects=False,
+               data=dict(user="Mallory", password="mallory-pass-1", next="/project"))
+    assert not any(k.startswith("celeris_p") or k.startswith("celeris_session") for k in r.cookies.keys()), r.headers
+    assert c.get("/api/project", headers={"X-Celeris-Project": evil.root}).status_code == 401
+    # a link to a list of this account is the link's owner's, and a list in another account's folder is not counted
+    monkeypatch.undo()
+    users.forget(evil.root)
+    assert not users.state(evil.root)["foreign"] and users.authenticate(evil.root, "Mallory", "mallory-pass-1")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="accounts by uid: not on Windows")
+def test_a_user_list_whose_owner_cannot_be_read_logs_nobody_in(tmp_path, monkeypatch):
+    """The list's owner was read by its path after its content: the file moved away between the two (by the account
+    that owns the folder) made the owner unreadable, which counted as "this account's" - and the answer was kept for
+    30 s, the planted users logging in. The owner is the opened file's, and one that cannot be read is not this
+    account's. Likewise a link in the list's place is not followed, and a login reads its user from the list that was
+    judged."""
+    evil = Project(str(tmp_path / "shared" / "x"))
+    users.add_user(evil, "Mallory", "mallory-pass-1")
+    os.remove(users.path(evil.root, users.SERVICE))
+    _as_another_account(monkeypatch, evil.root)
+    top, real = users.folder(evil.root), os.lstat
+
+    def moved_away(p, *a, **k):                     # (as when the list, or its folder, is renamed after it was read)
+        if os.path.abspath(os.fspath(p)).startswith(top):
+            raise FileNotFoundError(p)
+        return real(p, *a, **k)
+    monkeypatch.setattr(os, "lstat", moved_away)
+    st = users.state(evil.root)
+    assert st["foreign"] and st["mismatch"]
+    assert users.authenticate(evil.root, "Mallory", "mallory-pass-1") is None
+    monkeypatch.undo()
+    users.forget(evil.root)
+    users._cache.clear()
+    assert users.authenticate(evil.root, "Mallory", "mallory-pass-1")
+    # the list judged and the list read are one file: another put in its place between the two logs nobody in
+    st = users.state(evil.root)
+    other = Project(str(tmp_path / "shared" / "y"))
+    users.add_user(other, "Mallory", "another-pass-2")
+    monkeypatch.setattr(users, "state", lambda root: st)
+    os.replace(users.path(other.root), users.path(evil.root))
+    assert users.authenticate(evil.root, "Mallory", "another-pass-2") is None
+    monkeypatch.undo()
+    # a link in the list's place is not followed
+    os.remove(users.path(evil.root))
+    os.symlink(users.path(other.root, users.SERVICE), users.path(evil.root))
+    users.forget(evil.root)
+    users._cache.clear()
+    assert users.read(evil.root).get("unreadable") and users.authenticate(evil.root, "Mallory", "another-pass-2") is None
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the uid rule; the Windows rule is shown through its own switch")
+def test_whose_list_it_is_on_windows_and_on_an_export_that_squashes_root(tmp_path, monkeypatch):
+    """Windows had no owner check at all (the owner in the security descriptor is read now); and a dashboard run as
+    root on an NFS export that writes root's files as another uid refused its own new list: there the list's uid is
+    compared with the uid this account's own new files show in that folder."""
+    prj = Project(str(tmp_path / "prj"))
+    users.add_user(prj, "Ana", "ana-password-1")
+    from celeris import winacl
+    monkeypatch.setattr(users, "_WINDOWS", True)
+    seen = []
+    for by_handle, by_path in (("the open file's owner is S-1-5-21-9, not this account", ""),
+                               ("", "its owner is S-1-5-21-9, not this account"), ("", "")):
+        monkeypatch.setattr(winacl, "owner_problem_fd", lambda fd, w=by_handle: seen.append(fd) or w)   # the list: its
+        monkeypatch.setattr(winacl, "owner_problem", lambda p, w=by_path: w)       # open handle; the folder: its path
+        users.forget(prj.root)
+        users._cache.clear()
+        bad = bool(by_handle or by_path)
+        assert users.state(prj.root)["foreign"] is bad
+        assert (users.authenticate(prj.root, "Ana", "ana-password-1") is None) is bad
+    assert seen and all(isinstance(fd, int) for fd in seen)
+    monkeypatch.undo()
+    users.forget(prj.root)
+    users._cache.clear()
+    _as_another_account(monkeypatch, prj.root)                       # every file there shows another uid ...
+    monkeypatch.setattr(users, "_own_uid_there", lambda d: os.getuid() + 1)     # ... and so do this account's new ones
+    assert not users.state(prj.root)["foreign"] and users.authenticate(prj.root, "Ana", "ana-password-1")
+    monkeypatch.setattr(users, "_own_uid_there", lambda d: None)     # (nothing can be made there: not this account's)
+    users.forget(prj.root)
+    assert users.state(prj.root)["foreign"]
+    monkeypatch.undo()
+    users._fs_uid.clear()
+    assert users._own_uid_there(users.folder(prj.root)) == os.getuid()
+    assert [n for n in os.listdir(users.folder(prj.root)) if "probe" in n] == []
+    # a view-only server writes nothing into a project: no probe file there (the answer: not this account's)
+    from celeris import access
+    users._fs_uid.clear()
+    made = []
+    import tempfile
+    real_mk = tempfile.mkstemp
+    monkeypatch.setattr(tempfile, "mkstemp", lambda *a, **k: made.append(k) or real_mk(*a, **k))
+    monkeypatch.setattr(access, "viewing", lambda: True)
+    assert users._own_uid_there(users.folder(prj.root)) is None and made == []
+    monkeypatch.setattr(access, "viewing", lambda: False)
+    # a probe file that could not be removed is reported, and removed at the next look
+    real_rm, once = os.remove, []
+
+    def remove(p, *a, **k):
+        if ".owner-probe-" in str(p) and not once:
+            once.append(str(p))
+            raise PermissionError(p)
+        return real_rm(p, *a, **k)
+    monkeypatch.setattr(os, "remove", remove)
+    assert users._own_uid_there(users.folder(prj.root)) == os.getuid()
+    assert once and os.path.exists(once[0]) and users._probe_left == {once[0]}
+    users._own_uid_there(users.folder(prj.root))
+    assert not os.path.exists(once[0]) and users._probe_left == set()
+
+
+def test_a_login_reads_its_user_from_the_list_that_was_judged(tmp_path, monkeypatch):
+    """The owner, the SHA-256 and the roster were judged on one read of the list, and the user that logged in came
+    from another: a list put in its place between the two was judged as the old one and read as the new one. The user
+    comes from the judged list (users.user_of), for a password, a session token and the header check alike. And the
+    judged answer is not kept when the file changes hands: its owner and inode change time are part of what tells
+    one state of the file from another."""
+    prj = Project(str(tmp_path / "prj"))
+    users.add_user(prj, "Ana", "ana-password-1")
+    other = Project(str(tmp_path / "other"))
+    users.add_user(other, "Ana", "planted-pass-2")
+    st = users.state(prj.root)
+    assert isinstance(st, users.State) and "list" not in st and '"pw"' not in json.dumps(st)   # (pages get the answer)
+    assert users.user_of(st, name="ana")["name"] == "Ana"
+    tok = users.make_token(prj.root, users.find(prj.root, "Ana"))
+    reads = []
+    real = users._read_raw
+
+    def swapped(root):                              # every read after the judged one answers with the planted list
+        reads.append(root)
+        return real(other.root if os.path.abspath(root) == os.path.abspath(prj.root) else root)
+    monkeypatch.setattr(users, "_read_raw", swapped)
+    monkeypatch.setattr(users, "state", lambda root: st)             # (the answer judged before the swap)
+    assert users.authenticate(prj.root, "Ana", "planted-pass-2") is None
+    assert users.authenticate(prj.root, "Ana", "ana-password-1")["name"] == "Ana"
+    assert users.read_token(prj.root, tok)[0]["name"] == "Ana"
+    monkeypatch.undo()
+    if os.name != "nt":                             # the file changes hands under a running dashboard (chown)
+        assert users.authenticate(prj.root, "Ana", "ana-password-1")
+        _as_another_account(monkeypatch, prj.root, forget=False)
+        assert users.state(prj.root)["foreign"] and users.authenticate(prj.root, "Ana", "ana-password-1") is None
+
+
+def test_a_renewed_session_cookie_keeps_secure_over_https(tmp_path):
+    """With a session timeout the project user's cookie is issued again as the session goes on: over https that
+    cookie had no Secure, so from the first renewal the browser also sent the session over plain http."""
+    prj = _people(tmp_path)
+    users.set_settings(prj, session_timeout_min=30)
+    u = users.find(prj.root, "Ana")
+    app = _app(tmp_path, prj.root)
+    for base, secure in (("https://testserver", True), ("http://testserver", False)):
+        c = _client(app, prj, base_url=base)
+        old = users.make_token(prj.root, u, now=time.time() - 120, issued=time.time() - 300)   # active 2 min ago
+        r = c.get("/api/project/whoami", headers={"Cookie": f"{users.cookie_name(prj.root)}={old}"})
+        got = [v for k, v in r.headers.multi_items() if k == "set-cookie" and v.startswith(users.cookie_name(prj.root))]
+        assert r.status_code == 200 and len(got) == 1, (r.status_code, r.headers)
+        assert ("; Secure" in got[0]) is secure and "HttpOnly" in got[0], got
+    assert b"; Secure" in access.cookie_header("n", "v", secure=True) and b"Secure" not in access.cookie_header("n", "v")
+
+
+# ------------------------------------------------- account-wide Studio files, the back-off, Logout (review lows)
+def test_the_accounts_studio_files_need_the_dashboard_right(tmp_path):
+    """The Studio startup script and the colour themes are files of the OS account (one for every project the
+    dashboard serves). With a project's edit right an editor of one project wrote the script that every other
+    project's Studio page runs at its start: they need the dashboard right, as the account's presets do."""
+    prj = _people(tmp_path)
+    app = _app(tmp_path, prj.root)
+    ben, ana = _client(app, prj, "Ben"), _client(app, prj, "Ana")
+    calls = (("/api/project/studio/startup/save", dict(text="lighting soft\n")),
+             ("/api/project/studio/themes/save", dict(name="mine", theme={})),
+             ("/api/project/studio/themes/delete", dict(name="mine")))
+    for url, body in calls:
+        r = ben.post(url, json=body)
+        assert r.status_code == 403, (url, r.status_code, r.text[:200])
+        assert ana.post(url, json=body).status_code != 403, url
+    assert ana.get("/api/project/studio/startup").json()["text"] == "lighting soft\n"
+    assert ben.get("/api/project/studio/startup").status_code == 200                # (reading it stays open)
+    for url, _ in calls:
+        assert access.ROUTES[("POST", url)].perm == "dashboard"
+
+
+def test_wrong_passwords_slow_their_source_only(tmp_path, monkeypatch):
+    """Wrong passwords were counted per user name: inside the wait they open, every try was refused - the right
+    password too - so one wrong try a minute from anywhere kept a known user out. Counted per name and address: the
+    address that guesses waits, the user logs in from theirs."""
+    prj = _people(tmp_path)
+    for i in range(users.FAIL_FREE + 2):
+        assert users.authenticate(prj.root, "Ana", f"wrong-{i}", client="203.0.113.66") is None
+    assert users.authenticate(prj.root, "Ana", PW["Ana"], client="203.0.113.66") is None       # (the guesser waits)
+    assert users.authenticate(prj.root, "Ana", PW["Ana"], client="203.0.113.7")["name"] == "Ana"
+    assert users.authenticate(prj.root, "Ana", PW["Ana"])["name"] == "Ana"                   # (the command line)
+    # through the dashboard: the address of the request is the one counted
+    app = _app(tmp_path, prj.root)
+    seen = []
+    real = users.authenticate
+    monkeypatch.setattr(users, "authenticate", lambda root, name, pw, client="": seen.append(client) or
+                        real(root, name, pw, client))
+    c = _client(app, prj)
+    c.post("/login", data=dict(user="Ana", password="nope", next="/project"), follow_redirects=False)
+    c.get("/api/project", headers={"X-Celeris-User": "Ben", "X-Celeris-Password": "nope-nope-1"})
+    assert len(seen) >= 2 and all(x == "testclient" for x in seen), seen
+
+
+def test_logout_ends_a_project_users_sessions(tmp_path):
+    """A project user's cookie is a signed token with no record on the server: Logout only deleted it in the
+    browser, and a copy of it worked for 30 days. Logout now ends every session of the user issued so far; a login
+    right after it is a new one."""
+    prj = _people(tmp_path)
+    app = _app(tmp_path, prj.root)
+    c = _client(app, prj, "Ben")
+    name = users.cookie_name(prj.root)
+    tok = c.cookies.get(name)
+    assert tok and c.get("/api/project/whoami").status_code == 200
+    other = _client(app, prj)                                               # a copy of the cookie elsewhere
+    assert other.get("/api/project/whoami", headers={"Cookie": f"{name}={tok}"}).status_code == 200
+    cy = _client(app, prj, "Cy")
+    r = c.post("/logout", follow_redirects=False)
+    assert r.status_code == 303
+    r = other.get("/api/project/whoami", headers={"Cookie": f"{name}={tok}"})
+    assert r.status_code == 401, r.text[:200]
+    assert users.read_token(prj.root, tok)[0] is None and users.not_before(prj.root, users.find(prj.root, "Ben")["id"])
+    assert cy.get("/api/project/whoami").status_code == 200                 # (another user's session goes on)
+    again = _client(app, prj, "Ben")                                        # at once: a new session
+    assert again.get("/api/project/whoami").status_code == 200
+    assert users.logins(prj.root)[users.find(prj.root, "Ben")["id"]]["not_before"]       # (kept by the new login)
+    assert not users.state(prj.root)["mismatch"] and audit.verify(prj)["ok"]             # (the list is untouched)
+
+
+def test_the_people_page_and_a_password_change_use_the_list_they_judged(tmp_path, monkeypatch):
+    """The People page judged the list (changed outside Celeris? settings) on one read and listed its users from
+    another; a password change wrote the list and then read it again for the session it issues. Both use one list:
+    the judged one, and the record the change wrote. A view-only server's look removes no left-over probe file, and
+    the look that refreshes "has users" on a thread runs with the request's context."""
+    from celeris import access
+    prj = Project(str(tmp_path / "prj"))
+    users.add_user(prj, "Ana", PW["Ana"])
+    other = Project(str(tmp_path / "other"))
+    users.add_user(other, "Mallory", "mallory-pass-1")
+    app = _app(tmp_path, prj.root)
+    ana = _client(app, prj, "Ana")
+    real = users.users_of
+    monkeypatch.setattr(users, "users_of", lambda root: real(other.root))       # a second read answers with another list
+    names = [u["name"] for u in ana.get("/api/project/people").json()["users"]]
+    assert names == ["Ana"], names
+    monkeypatch.setattr(users, "get", lambda root, uid: real(other.root)[0])    # ... and so would the read after a change
+    r = ana.post("/api/project/people/password", json=dict(old=PW["Ana"], password="ana-new-pass-2",
+                                                           password2="ana-new-pass-2"))
+    assert r.status_code == 200, r.text
+    monkeypatch.undo()
+    tok = next(v for k, v in r.cookies.items() if k == users.cookie_name(prj.root))
+    assert users.read_token(prj.root, tok)[0]["name"] == "Ana"                  # this change's session, this user's
+    assert ana.get("/api/project/people").status_code == 200
+    # view-only: nothing removed
+    left = os.path.join(users.folder(prj.root), ".owner-probe-left")
+    open(left, "w").close()
+    users._probe_left.add(left)
+    monkeypatch.setattr(access, "viewing", lambda: True)
+    users._own_uid_there(users.folder(prj.root))
+    assert os.path.exists(left)
+    monkeypatch.setattr(access, "viewing", lambda: False)
+    users._own_uid_there(users.folder(prj.root))
+    assert not os.path.exists(left) and left not in users._probe_left
+    # the refresh thread sees the request's context
+    seen = []
+    monkeypatch.setattr(users, "_has_refresh", lambda root: seen.append(access._viewer.get()))
+    monkeypatch.setattr(users, "HAS_FRESH_S", 0.0)
+    users.has_users(prj.root)                                                    # (an answer to refresh)
+    with users._lock:
+        users._has[os.path.abspath(prj.root)][2] = False
+    del seen[:]
+    tok2 = access._viewer.set("cache-of-a-viewer")
+    try:
+        users.has_users(prj.root)
+        for _ in range(100):
+            if seen:
+                break
+            time.sleep(0.02)
+    finally:
+        access._viewer.reset(tok2)
+    assert seen == ["cache-of-a-viewer"]

@@ -159,3 +159,30 @@ def test_page_payloads_carry_every_value_a_rule_names(tmp_path):
         V = out["values"]
         assert {"defocus_offset", "local_mean", "local_std", "rot"} <= set(V), sorted(V)
         assert sorted(V["defocus_offset"]) == [-100.0, 300.0]
+
+
+def test_next_micrograph_is_read_while_one_is_searched(tmp_path, monkeypatch):
+    """Each micrograph was read from disk only when a GPU worker took it, the GPU waiting for the file. Now the next
+    one is read ahead (pipeline.read_ahead) while one is searched, _load_mic takes that read, the searches get the
+    same images, and nothing read ahead is held after the job."""
+    from celeris import pipeline_movie as pm
+    prj, mc, tj, mids = _tm_project(tmp_path, apix=4.0, H=128, W=128, n_mics=3,
+                                    params=dict(COARSE, template_file=_template(tmp_path)))
+    asked, seen = [], []
+    real = pm.read_ahead
+
+    def spy(pool, project, mic_job, movie_id):
+        asked.append(int(movie_id))
+        real(pool, project, mic_job, movie_id)
+    monkeypatch.setattr(pl, "read_ahead", spy)
+    res = iter([_search_result([(100.0, 100.0)], [9.0]) for _ in mids])
+
+    def run(self, img, *a, **k):
+        seen.append(float(img.sum()))
+        return next(res)
+    monkeypatch.setattr(tm2d.Search, "run", run)
+    tm2d.run_templatematch(prj, prj.job(tj.id), log=lambda *a: None)
+    assert sorted(set(asked)) == sorted(mids[1:])           # every micrograph after the first was read ahead
+    want = sorted(float(pm._load_mic(prj, mc, m)[0].sum()) for m in mids)
+    assert sorted(seen) == want                              # the searches got the micrographs' own pixels
+    assert not [k for k in pm._ahead if k[1] == int(mc.id)]  # none left held

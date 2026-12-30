@@ -4,7 +4,7 @@ Protocol fixed on 2026-11-17 before any entry was drawn or refined. Nothing in i
 entry or run that cannot be done stays listed with its reason. Code and records:
 `scripts/modelrefine_heldout.py` (draw, data, AlphaFold DB starts, Phenix runs, external scoring, analysis) together
 with `scripts/modelrefine_benchmark.py` (start files, Celeris runs); record
-`records/data/model-refine-heldout.json`.
+`records/data/model-refine-heldout-2026-11-17.json`.
 
 ## Frozen code
 
@@ -212,7 +212,7 @@ Run 2026-11-17. 36 entries drawn, 176 planned runs per program (4 AlphaFold DB s
 50 %). Celeris finished 176 of 176 after infrastructure retries; Phenix 162 of 176. Both were scored on 162 runs, from
 35 distinct structures (9XHA has no paired run: Phenix refused all four of its starts and it has no AlphaFold DB start).
 Per-run values, the AlphaFold DB start log and the bootstrap settings are in
-`records/data/model-refine-heldout.json`.
+`records/data/model-refine-heldout-2026-11-17.json`.
 
 **Primary endpoint (set A, AlphaFold DB starts refined against half 1, scored against half 2):** free FSC 0.552 for
 Celeris against 0.490 for Phenix, median paired difference +0.045 (95 % CI +0.022 to +0.072, 32 runs on 32 entries,

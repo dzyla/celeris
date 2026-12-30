@@ -58,6 +58,10 @@ function Test-RecentUv($path) {
     return $false
 }
 
+# The uv this script downloads when none is found: a fixed release (the one the installs of this version ran with), so
+# that a new uv release cannot change a published version's install.
+$uvVersion = '0.14.0'
+
 $uv = $null
 $found = Get-Command uv -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 $local = Join-Path $boot 'uv.exe'
@@ -66,13 +70,13 @@ if ($found -and (Test-RecentUv $found.Source)) {
 } elseif ((Test-Path -LiteralPath $local) -and (Test-RecentUv $local)) {
     $uv = $local
 } else {
-    Write-Host 'Downloading uv (the helper that installs Python) ...'
+    Write-Host "Downloading uv $uvVersion (the helper that installs Python) ..."
     # uv's own installer, in a separate PowerShell so that its ending cannot close this one.
     $env:UV_UNMANAGED_INSTALL = $boot
     $env:UV_NO_MODIFY_PATH = '1'
     $shell = (Get-Process -Id $PID).Path
     $command = '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor ' +
-               '[Net.SecurityProtocolType]::Tls12; irm https://astral.sh/uv/install.ps1 | iex'
+               "[Net.SecurityProtocolType]::Tls12; irm https://astral.sh/uv/$uvVersion/install.ps1 | iex"
     try {
         & $shell -NoProfile -ExecutionPolicy Bypass -Command $command
     } catch { }

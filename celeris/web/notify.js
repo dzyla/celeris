@@ -7,7 +7,12 @@
 // is the project's name with the jobs running, and - while the tab is in the background - how many jobs ended since it
 // was looked at ("(2) 1 running · bgal · Celeris"). With "Notify me when jobs end" (the top bar's ⋯ menu; the browser
 // asks once) a job that finishes, fails or stops while the tab is hidden gives a desktop notification; clicking it
-// opens the job. dash.js's load() calls update(jobs, root) after every poll. Uses dash.js's globals (types, showJob).
+// opens the job. dash.js's load() calls update(jobs, root, live) after every poll. Uses dash.js's globals (types,
+// showJob, livePage).
+// A Live session's open items (live: the poll's live_attention, livesession/notify.py: it waits for your choice, it has
+// ended, something failed) are a banner at the top of every page (each item can be dismissed; a new one shows again)
+// and, with notifications on, one desktop notification per item - in the foreground too. Nothing is sent outside this
+// machine; a webhook is the Live page's own setting.
 'use strict';
 window.CelerisNotify = (() => {
   const KEY = 'celeris-notify';
@@ -29,8 +34,40 @@ window.CelerisNotify = (() => {
       n.onclick = () => { window.focus(); if (typeof showJob === 'function') showJob(j.name); n.close(); };
     } catch (e) {}                                    // (a browser that allows notifications only from a service worker)
   }
-  function update(jobs, r) {
-    if (r !== root) { root = r; last = null; unseen = 0; }
+  const LIVE_KIND = {choice: 'Live needs you', failed: 'Live: something failed', ended: 'Live session ended'};
+  let liveSeen = null;                               // keys of the items already told (null: the first poll of a project)
+  const hideKey = () => `${KEY}-hide-${root || ''}`;   // (per project: the same cause in two projects is two items)
+  const hidden = () => { try { return new Set(JSON.parse(sessionStorage.getItem(hideKey()) || '[]')); } catch (e) { return new Set(); } };
+  function live(items, r) {
+    items = Array.isArray(items) ? items : [];
+    const keys = new Set(items.map(i => i.key));
+    if (liveSeen && want() && can()) {
+      for (const i of items) {
+        if (liveSeen.has(i.key)) continue;
+        try {
+          const n = new Notification(LIVE_KIND[i.kind] || 'Live', {body: i.text, tag: `celeris-live-${r}-${i.key}`, silent: i.kind === 'ended'});
+          n.onclick = () => { window.focus(); if (typeof livePage === 'function') livePage(); n.close(); };
+        } catch (e) {}
+      }
+    }
+    liveSeen = keys;
+    const hide = hidden(), shown = items.filter(i => !hide.has(i.key));
+    let b = document.getElementById('liveban');
+    if (!shown.length) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'liveban'; b.className = 'liveban'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
+    const e = x => String(x).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    b.dataset.kind = shown.some(i => i.kind === 'failed') ? 'failed' : shown.some(i => i.kind === 'choice') ? 'choice' : 'ended';
+    b.innerHTML = `<span><b>${e(LIVE_KIND[b.dataset.kind])}:</b> ${shown.slice(0, 3).map(i => e(i.text)).join(' · ')}${shown.length > 3 ? ` (+${shown.length - 3} more)` : ''}</span>`
+      + `<button class="go" data-open="1">Open Live</button><button data-hide="1" title="hide these until something new happens">Dismiss</button>`;
+    b.querySelector('[data-open]').onclick = () => { if (typeof livePage === 'function') livePage(); };
+    b.querySelector('[data-hide]').onclick = () => {
+      try { sessionStorage.setItem(hideKey(), JSON.stringify([...new Set([...hide, ...shown.map(i => i.key)])].slice(-200))); } catch (e) {}
+      b.remove();
+    };
+  }
+  function update(jobs, r, liveItems) {
+    if (r !== root) { root = r; last = null; unseen = 0; liveSeen = null; }
+    live(liveItems, r);
     running = jobs.filter(j => j.status === 'running').length;
     const now = new Map(jobs.map(j => [j.name, j.status]));
     if (last) {
@@ -52,10 +89,10 @@ window.CelerisNotify = (() => {
     const draw = () => {
       const on = want() && can();
       b.setAttribute('aria-checked', on);
-      b.textContent = `${on ? '✓ ' : ''}Notify me when jobs end`;
+      b.textContent = `${on ? '✓ ' : ''}Notify me when jobs end or Live needs me`;
       b.title = !('Notification' in window) ? 'this browser has no desktop notifications'
         : Notification.permission === 'denied' ? 'notifications are blocked for this page: allow them in the browser\'s site settings'
-        : 'a desktop notification when a job finishes, fails or stops while this tab is in the background';
+        : 'a desktop notification when a job finishes, fails or stops while this tab is in the background, and when a Live session waits for your choice, ends or fails';
     };
     b.onclick = async () => {
       if (want() && can()) { try { localStorage.setItem(KEY, '0'); } catch (e) {} draw(); return; }

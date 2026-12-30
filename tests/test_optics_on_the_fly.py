@@ -12,7 +12,8 @@ aberration error and tetrafoil) - needs a GPU (or CELERIS_DEVICE=cpu, slowly).
     stack job's images, with the same CTF parameters (defocus taken to the corrected frame either way);
   - the even aberrations reach the CTF of the jobs downstream only on the fly (Optics.even_u4, engine.ctf_2d), and a
     reconstruction at the true poses is better for it in the high-resolution shells;
-  - a second on-the-fly CtfRefine on top composes with the first (polish.pending_optics) and finds little left;
+  - a second on-the-fly CtfRefine on top composes with the first (polish.pending_optics) and finds little left; so
+    does the second pass's route (a Reconstruct of the first's particles at the refinement's poses as the reference);
   - pending_optics / chain_even / optics_chain through CtfRefine (either kind) and Polish jobs (Polish models frames
     with every corrected CtfRefine up its chain, of either kind, and its sums carry them).
 
@@ -313,6 +314,32 @@ def test_ctfrefine_directly_on_a_ctfrefine(sim, two):
     assert not r["applied"]["even"] and r["spherical"]["cs_error_mm"] is not None and r["tetrafoil"]["rad"] is not None
     assert max(abs(r["groups"][0]["tilt_x_mrad"]), abs(r["groups"][0]["tilt_y_mrad"])) < 0.1
     assert prj.job(j.id).find("aberrations.png") and prj.job(j.id).find("aberrations.plot.json")
+
+
+def test_second_pass_on_a_reconstruct_of_the_first(sim, two):
+    """The second pass for odd aberrations (opt-in, docs/wiki/ctfrefine.md): a Reconstruct of a CtfRefine's particles
+    at the refinement's poses (their images corrected as they are read), then a CtfRefine of that Reconstruct - its
+    half maps are the reference, its particles the first CtfRefine's: the second fit is on top of the first, and the
+    particles it hands on carry both corrections composed."""
+    from celeris import ctfrefine as cr
+    from celeris import jobs
+    from celeris import polish as po
+    from celeris.export import job_source
+    prj, rj = sim["prj"], sim["rj"]
+    _, fly = two
+    r = jobs.new_job(prj, "Reconstruct", {"particles": fly.id, "poses": rj.id},
+                     dict(mask="auto", sharpen=False, diameter_a=60.0), label="agent_rec_pass1")
+    jobs.registry()["Reconstruct"].run(prj, r)
+    j2 = cr.ctf_refine_job(prj, prj.job(r.id), cr.CtfRefineSettings(**RULE, range_a=300.0, optics_particles=N,
+                                                                     optics_min_gain_pct=0.0), label="agent_pass2")
+    assert j2.params["refine"] == r.id and j2.params["particles"] == fly.id
+    cr.run_ctf_refine(prj, j2, log=lambda *a: None)
+    o2 = prj.summary_of(j2)["optics"]
+    assert [c.name for c, _ in po.pending_optics(prj, j2)] == [fly.name, prj.job(j2.id).name]
+    M = np.asarray(o2["mag"]) @ np.asarray(prj.summary_of(fly)["optics"]["mag"])
+    assert np.allclose(job_source(prj.job(j2.id).path).optics_fix.mag, M, atol=1e-6)
+    # (the first pass's reference was the true map here: little beam tilt is left for the second)
+    assert max(abs(o2["aberrations"]["groups"][0]["tilt_x_mrad"]), abs(o2["aberrations"]["groups"][0]["tilt_y_mrad"])) < 0.15
 
 
 def test_chains_of_either_kind():

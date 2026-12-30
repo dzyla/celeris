@@ -1,0 +1,505 @@
+{
+  "record": "orph-r067-helsearch-tmv",
+  "commit": "b3a7e33d57ca85359c32adf0f5e515d2a9a6d32e",
+  "mode": "full",
+  "maps": {
+    "tmv_c1": {
+      "source": "Reconstruct C1 at job 36's poses (150_reconstruct_or067_c1_at036_b180), turned 48.6 deg about x",
+      "resolution_a": 3.74,
+      "apix": 1.827199935913086,
+      "axis_setting": "auto",
+      "axis": {
+        "mode": "auto",
+        "tilt_deg": 48.69,
+        "offset_a": 0.27,
+        "principal_tilt_deg": 48.44,
+        "cc": 0.9243,
+        "tried": 1
+      },
+      "axis_tilt_found_deg": 48.69,
+      "generator": {
+        "rise_a": 1.3996,
+        "twist_deg": -22.0361,
+        "score": 0.8121,
+        "coverage": 1.0,
+        "peaks": 1.0,
+        "rank_score": 0.8121
+      },
+      "groove": {
+        "rise_a": 1.5827,
+        "twist_deg": -24.9236,
+        "score": 0.1676,
+        "coverage": 0.125,
+        "peaks": 0.475,
+        "rank_score": 0.01
+      },
+      "groove_given": true,
+      "first_ok": true,
+      "first_k": 1,
+      "rows": [
+        {
+          "family": 1,
+          "role": "generator",
+          "rise_a": 1.3996,
+          "twist_deg": -22.0361,
+          "score": 0.8121,
+          "coverage": 1.0,
+          "peaks": 1.0,
+          "rank_score": 0.8121
+        },
+        {
+          "family": 1,
+          "role": "2 \u00d7 generator",
+          "rise_a": 2.7992,
+          "twist_deg": -44.0722,
+          "score": 0.8118,
+          "coverage": 0.476,
+          "peaks": 0.423,
+          "rank_score": 0.1634
+        },
+        {
+          "family": 1,
+          "role": "3 \u00d7 generator",
+          "rise_a": 4.1987,
+          "twist_deg": -66.1087,
+          "score": 0.8114,
+          "coverage": 0.324,
+          "peaks": 1.0,
+          "rank_score": 0.2633
+        },
+        {
+          "family": 1,
+          "role": "4 \u00d7 generator",
+          "rise_a": 5.5989,
+          "twist_deg": -88.1448,
+          "score": 0.8133,
+          "coverage": 0.227,
+          "peaks": 0.564,
+          "rank_score": 0.1039
+        },
+        {
+          "family": 2,
+          "role": "generator",
+          "rise_a": 1.3996,
+          "twist_deg": 157.9639,
+          "score": 0.4156,
+          "coverage": 0.476,
+          "peaks": 1.0,
+          "rank_score": 0.1978
+        },
+        {
+          "family": 3,
+          "role": "generator",
+          "rise_a": 2.0994,
+          "twist_deg": -33.0542,
+          "score": 0.4224,
+          "coverage": 0.324,
+          "peaks": 1.0,
+          "rank_score": 0.137
+        },
+        {
+          "family": 4,
+          "role": "generator",
+          "rise_a": 2.0994,
+          "twist_deg": 146.9459,
+          "score": 0.4145,
+          "coverage": 0.324,
+          "peaks": 1.0,
+          "rank_score": 0.1345
+        },
+        {
+          "family": 5,
+          "role": "generator",
+          "rise_a": 3.4991,
+          "twist_deg": -55.0904,
+          "score": 0.4213,
+          "coverage": 0.226,
+          "peaks": 1.0,
+          "rank_score": 0.0954
+        },
+        {
+          "family": 6,
+          "role": "generator",
+          "rise_a": 1.6327,
+          "twist_deg": -25.7089,
+          "score": 0.1718,
+          "coverage": 0.15,
+          "peaks": 0.496,
+          "rank_score": 0.0128
+        },
+        {
+          "family": 7,
+          "role": "generator",
+          "rise_a": 1.5765,
+          "twist_deg": 24.5661,
+          "score": 0.0281,
+          "coverage": 0.025,
+          "peaks": 0.336,
+          "rank_score": 0.0002
+        }
+      ],
+      "seconds": 26.8,
+      "warnings": []
+    },
+    "tmv_c1_z": {
+      "source": "the same map as it is (150_reconstruct_or067_c1_at036_b180), axis z",
+      "resolution_a": 3.74,
+      "apix": 1.827199935913086,
+      "axis_setting": "z",
+      "axis": {
+        "mode": "z",
+        "tilt_deg": 0.0,
+        "offset_a": 0.0
+      },
+      "axis_tilt_found_deg": 0.0,
+      "generator": {
+        "rise_a": 1.3996,
+        "twist_deg": -22.0362,
+        "score": 0.817,
+        "coverage": 1.0,
+        "peaks": 1.0,
+        "rank_score": 0.817
+      },
+      "groove": {
+        "rise_a": 1.5828,
+        "twist_deg": -24.924,
+        "score": 0.1547,
+        "coverage": 0.2,
+        "peaks": 0.475,
+        "rank_score": 0.0147
+      },
+      "groove_given": true,
+      "first_ok": true,
+      "first_k": 1,
+      "rows": [
+        {
+          "family": 1,
+          "role": "generator",
+          "rise_a": 1.3996,
+          "twist_deg": -22.0362,
+          "score": 0.817,
+          "coverage": 1.0,
+          "peaks": 1.0,
+          "rank_score": 0.817
+        },
+        {
+          "family": 1,
+          "role": "2 \u00d7 generator",
+          "rise_a": 2.7991,
+          "twist_deg": -44.0724,
+          "score": 0.8167,
+          "coverage": 0.475,
+          "peaks": 0.423,
+          "rank_score": 0.1642
+        },
+        {
+          "family": 1,
+          "role": "3 \u00d7 generator",
+          "rise_a": 4.1986,
+          "twist_deg": -66.1084,
+          "score": 0.8165,
+          "coverage": 0.349,
+          "peaks": 1.0,
+          "rank_score": 0.2849
+        },
+        {
+          "family": 1,
+          "role": "4 \u00d7 generator",
+          "rise_a": 5.5985,
+          "twist_deg": -88.1447,
+          "score": 0.8189,
+          "coverage": 0.277,
+          "peaks": 0.564,
+          "rank_score": 0.1279
+        },
+        {
+          "family": 2,
+          "role": "generator",
+          "rise_a": 1.3995,
+          "twist_deg": 157.9639,
+          "score": 0.4141,
+          "coverage": 0.475,
+          "peaks": 1.0,
+          "rank_score": 0.1967
+        },
+        {
+          "family": 3,
+          "role": "generator",
+          "rise_a": 2.0994,
+          "twist_deg": -33.0542,
+          "score": 0.4184,
+          "coverage": 0.349,
+          "peaks": 1.0,
+          "rank_score": 0.146
+        },
+        {
+          "family": 4,
+          "role": "generator",
+          "rise_a": 2.0994,
+          "twist_deg": 146.9458,
+          "score": 0.4181,
+          "coverage": 0.349,
+          "peaks": 1.0,
+          "rank_score": 0.1459
+        },
+        {
+          "family": 5,
+          "role": "generator",
+          "rise_a": 3.4991,
+          "twist_deg": -55.0904,
+          "score": 0.4177,
+          "coverage": 0.227,
+          "peaks": 1.0,
+          "rank_score": 0.095
+        },
+        {
+          "family": 6,
+          "role": "generator",
+          "rise_a": 1.6327,
+          "twist_deg": -25.7089,
+          "score": 0.1604,
+          "coverage": 0.125,
+          "peaks": 0.496,
+          "rank_score": 0.0099
+        },
+        {
+          "family": 7,
+          "role": "generator",
+          "rise_a": 1.6254,
+          "twist_deg": 24.6076,
+          "score": 0.0264,
+          "coverage": 0.0,
+          "peaks": 0.426,
+          "rank_score": 0.0
+        }
+      ],
+      "seconds": 11.3,
+      "warnings": []
+    },
+    "tmv_helical": {
+      "source": "helical refinement (job 36)",
+      "resolution_a": 3.7,
+      "apix": 1.8272,
+      "axis_setting": "z",
+      "axis": {
+        "mode": "z",
+        "tilt_deg": 0.0,
+        "offset_a": 0.0
+      },
+      "axis_tilt_found_deg": 0.0,
+      "generator": {
+        "rise_a": 1.3995,
+        "twist_deg": -22.0363,
+        "score": 0.9516,
+        "coverage": 1.0,
+        "peaks": 1.0,
+        "rank_score": 0.9516
+      },
+      "groove": null,
+      "groove_given": false,
+      "first_ok": true,
+      "first_k": 1,
+      "rows": [
+        {
+          "family": 1,
+          "role": "generator",
+          "rise_a": 1.3995,
+          "twist_deg": -22.0363,
+          "score": 0.9516,
+          "coverage": 1.0,
+          "peaks": 1.0,
+          "rank_score": 0.9516
+        },
+        {
+          "family": 1,
+          "role": "2 \u00d7 generator",
+          "rise_a": 2.7991,
+          "twist_deg": -44.0725,
+          "score": 0.9515,
+          "coverage": 0.5,
+          "peaks": 0.487,
+          "rank_score": 0.2317
+        },
+        {
+          "family": 1,
+          "role": "3 \u00d7 generator",
+          "rise_a": 4.1986,
+          "twist_deg": -66.1087,
+          "score": 0.9513,
+          "coverage": 0.35,
+          "peaks": 1.0,
+          "rank_score": 0.3326
+        },
+        {
+          "family": 1,
+          "role": "5 \u00d7 generator",
+          "rise_a": 6.9979,
+          "twist_deg": -110.1813,
+          "score": 0.9512,
+          "coverage": 0.225,
+          "peaks": 1.0,
+          "rank_score": 0.2138
+        },
+        {
+          "family": 2,
+          "role": "generator",
+          "rise_a": 1.3995,
+          "twist_deg": 157.9637,
+          "score": 0.4818,
+          "coverage": 0.5,
+          "peaks": 1.0,
+          "rank_score": 0.2408
+        },
+        {
+          "family": 3,
+          "role": "generator",
+          "rise_a": 2.0994,
+          "twist_deg": 146.9457,
+          "score": 0.4871,
+          "coverage": 0.35,
+          "peaks": 1.0,
+          "rank_score": 0.1703
+        },
+        {
+          "family": 4,
+          "role": "generator",
+          "rise_a": 2.0994,
+          "twist_deg": -33.0543,
+          "score": 0.4871,
+          "coverage": 0.35,
+          "peaks": 1.0,
+          "rank_score": 0.1703
+        },
+        {
+          "family": 5,
+          "role": "generator",
+          "rise_a": 3.4991,
+          "twist_deg": 124.9095,
+          "score": 0.4842,
+          "coverage": 0.225,
+          "peaks": 1.0,
+          "rank_score": 0.1088
+        },
+        {
+          "family": 6,
+          "role": "generator",
+          "rise_a": 3.4991,
+          "twist_deg": -55.0905,
+          "score": 0.4841,
+          "coverage": 0.225,
+          "peaks": 1.0,
+          "rank_score": 0.1088
+        }
+      ],
+      "seconds": 7.1,
+      "warnings": []
+    },
+    "emd_55006": {
+      "source": "EMD-55006",
+      "resolution_a": null,
+      "apix": 0.6420000195503235,
+      "axis_setting": "z",
+      "axis": {
+        "mode": "z",
+        "tilt_deg": 0.0,
+        "offset_a": 0.0
+      },
+      "axis_tilt_found_deg": 0.0,
+      "generator": {
+        "rise_a": 1.3988,
+        "twist_deg": 22.0351,
+        "score": 0.9576,
+        "coverage": 1.0,
+        "peaks": 1.0,
+        "rank_score": 0.9576
+      },
+      "groove": null,
+      "groove_given": false,
+      "first_ok": true,
+      "first_k": 1,
+      "rows": [
+        {
+          "family": 1,
+          "role": "generator",
+          "rise_a": 1.3988,
+          "twist_deg": 22.0351,
+          "score": 0.9576,
+          "coverage": 1.0,
+          "peaks": 1.0,
+          "rank_score": 0.9576
+        },
+        {
+          "family": 1,
+          "role": "2 \u00d7 generator",
+          "rise_a": 2.7975,
+          "twist_deg": 44.0703,
+          "score": 0.9573,
+          "coverage": 0.525,
+          "peaks": 0.397,
+          "rank_score": 0.1997
+        },
+        {
+          "family": 1,
+          "role": "3 \u00d7 generator",
+          "rise_a": 4.1963,
+          "twist_deg": 66.1054,
+          "score": 0.9577,
+          "coverage": 0.35,
+          "peaks": 1.0,
+          "rank_score": 0.3351
+        },
+        {
+          "family": 1,
+          "role": "4 \u00d7 generator",
+          "rise_a": 5.5952,
+          "twist_deg": 88.1407,
+          "score": 0.9574,
+          "coverage": 0.275,
+          "peaks": 0.487,
+          "rank_score": 0.1281
+        },
+        {
+          "family": 2,
+          "role": "generator",
+          "rise_a": 1.3988,
+          "twist_deg": -157.9648,
+          "score": 0.4765,
+          "coverage": 0.525,
+          "peaks": 0.854,
+          "rank_score": 0.2135
+        },
+        {
+          "family": 3,
+          "role": "generator",
+          "rise_a": 2.0981,
+          "twist_deg": -146.9473,
+          "score": 0.4813,
+          "coverage": 0.35,
+          "peaks": 1.0,
+          "rank_score": 0.1684
+        },
+        {
+          "family": 4,
+          "role": "generator",
+          "rise_a": 3.497,
+          "twist_deg": -124.912,
+          "score": 0.4782,
+          "coverage": 0.2,
+          "peaks": 1.0,
+          "rank_score": 0.0956
+        }
+      ],
+      "seconds": 29.8,
+      "warnings": []
+    }
+  },
+  "seconds": 112.8,
+  "arguments": {
+    "case": "tmv-13339",
+    "root": "<private>",
+    "emd": "<private>",
+    "work": "<private>",
+    "tilt": 48.6,
+    "smoke": false
+  }
+}

@@ -6,7 +6,7 @@
 """Restraint dictionaries for ligands the restraint library lacks or that a user changed: the monomer-library mmCIF that
 AceDRG, eLBOW (Phenix), Grade and Celeris itself write (_chem_comp, _chem_comp_atom, _chem_comp_bond, _chem_comp_angle,
 _chem_comp_tor, _chem_comp_plane_atom, _chem_comp_chir), read, checked and used by refinement (restraints.build through
-restraints.register_monomers), or made here from RDKit (an optional dependency: `pip install rdkit`).
+restraints.register_monomers), or made here from RDKit (a default dependency, imported only when a restraint is made).
 
     E = parse(text)["LIG"]                     # one entry: atoms (names, elements, energy types, ideal xyz), bonds,
                                                # angles, torsions, chiral centres, planes - by atom name
@@ -53,6 +53,7 @@ CODE_RE = re.compile(r"[A-Za-z0-9]{1,5}")
 BOND_MIN_A, BOND_MAX_A = 0.6, 3.2                   # a bond outside this is not in A (or not a bond)
 BOND_ESD, METAL_ESD, H_ANGLE_ESD, RING_ANGLE_ESD, ANGLE_ESD = 0.02, 0.05, 3.0, 1.5, 2.0
 TOR_ESD, PLANE_ESD = 20.0, 0.02
+CIS_TRANS_ESD = 10.0            # the dihedral of a double bond's stated E / Z, of a secondary amide (degrees)
 EMBED_TRIES, EMBED_TIMEOUT_S = 200, 20           # ETKDG's attempts and time per embedding
 IDEAL_BOND_TOL_A = 0.10                             # ideal coordinates and bond targets disagree beyond this rms: a warning
 # electron-cloud X-H lengths (the monomer library's value_dist; refinement's riding hydrogens), A
@@ -460,8 +461,8 @@ def _rdkit():
         from rdkit.Chem import AllChem
         RDLogger.DisableLog("rdApp.*")
     except ImportError:
-        raise ValueError("restraints from a SMILES / SDF / MOL2 need RDKit: pip install rdkit (or the celeris[ligands] "
-                         "extra); or give a restraint dictionary made elsewhere (AceDRG, eLBOW, Grade)") from None
+        raise ValueError("restraints from a SMILES / SDF / MOL2 need RDKit, which is missing from this installation (pip install rdkit); "
+                         "or give a restraint dictionary made elsewhere (AceDRG, eLBOW, Grade)") from None
     return Chem, AllChem
 
 
@@ -675,7 +676,7 @@ def _embed_without_metals(mh, p) -> bool:
     return True
 
 
-def _optimise(mh, seed: int) -> str:
+def _optimise(mh, seed: int, conformers: int = 1) -> str:
     """Coordinates for every atom (hydrogens too): the molecule's own 3D ones when it has them, else an ETKDG embedding;
     then MMFF94 minimisation; with a metal (no MMFF parameters) UFF on the organic atoms, the metal placed on its
     ligating atoms; UFF on the whole where neither applies. Returns what was used."""
@@ -692,6 +693,16 @@ def _optimise(mh, seed: int) -> str:
             p.useRandomCoords = True
             if AllChem.EmbedMolecule(mh, p) != 0 and not _embed_without_metals(mh, p):
                 raise ValueError("RDKit could not make 3D coordinates for this molecule (ETKDG)")
+        elif conformers > 1 and AllChem.MMFFHasAllMoleculeParams(mh):   # the lowest MMFF94 energy of several embeddings
+            ids = list(AllChem.EmbedMultipleConfs(mh, int(conformers), p))
+            if not ids:
+                raise ValueError("RDKit could not make 3D coordinates for this molecule (ETKDG)")
+            if len(ids) > 1:
+                en = [r[1] for r in AllChem.MMFFOptimizeMoleculeConfs(mh, maxIters=2000)]
+                keep = Chem.Conformer(mh.GetConformer(ids[int(np.argmin(en))]))
+                mh.RemoveAllConformers()
+                mh.AddConformer(keep, assignId=True)
+                mh.SetIntProp(_EMBEDDINGS, len(ids))     # (what the entry's note says was compared)
     if AllChem.MMFFHasAllMoleculeParams(mh):
         AllChem.MMFFOptimizeMolecule(mh, maxIters=2000)
         return "MMFF94"
@@ -757,19 +768,27 @@ def signed_volume(X, c, a, b, d) -> float:
     return float((X[a] - X[c]) @ np.cross(X[b] - X[c], X[d] - X[c]))
 
 
-def from_rdkit(mol, code: str = "LIG", title: str = "", seed: int = 0, source: str = "RDKit") -> dict:
+def from_rdkit(mol, code: str = "LIG", title: str = "", seed: int = 0, source: str = "RDKit", conformers: int = 1,
+               cis_trans: bool = True) -> dict:
     """A restraint entry (this module's form) from an RDKit molecule: hydrogens added (with coordinates when the molecule
     has them), a 3D conformer (ETKDG unless given in 3D), MMFF94-optimised (UFF / none where MMFF lacks parameters),
-    then bonds, angles, rotatable-bond torsions, planes and chiral centres from it (module docstring)."""
+    then bonds, angles, rotatable-bond torsions, planes and chiral centres from it (module docstring). cis_trans: also a
+    dihedral restraint for each double bond whose E / Z the molecule states (0 or 180 deg, from the molecule, not from the
+    conformer) and for each secondary acyclic amide (the conformer's cis / trans, esd CIS_TRANS_ESD)."""
     Chem, AllChem = _rdkit()
     from rdkit.Chem import HybridizationType as H
     code = str(code or "LIG").strip().upper()
     if not CODE_RE.fullmatch(code):
         raise ValueError("a compound code is 1-5 letters / digits (LIG, DRG1)")
     names0 = any(a.HasProp("name") for a in mol.GetAtoms())
+    stated = stated_double_bonds(Chem, mol) if cis_trans else []     # (before the conformer: it never decides these)
+    mol = Chem.Mol(mol)
+    for a in mol.GetAtoms():                     # (each atom's own index: _rehydrogenate renumbers the atoms after a
+        a.SetIntProp(_ORIG, a.GetIdx())          # hydrogen it puts back)
     mh = Chem.AddHs(mol, addCoords=bool(mol.GetNumConformers()))
     if mh.GetNumConformers():                    # given coordinates: a hydrogen far from its parent (the CCD's own HEM
         mh = _rehydrogenate(mh)                  # H2A is 12 A from O2A) put back on it; a bad heavy-atom start re-embedded
+    stated = _renumbered(mh, stated)
     if names0:                                   # added hydrogens named after their parent (H + the parent's suffix)
         for a in mh.GetAtoms():
             if a.GetSymbol() == "H" and not a.HasProp("name"):
@@ -779,7 +798,7 @@ def from_rdkit(mol, code: str = "LIG", title: str = "", seed: int = 0, source: s
     given3d = bool(mh.GetNumConformers()) and mh.GetConformer().Is3D() and \
         np.ptp(mh.GetConformer().GetPositions()[:, 2]) > 1e-3           # (_optimise's test: else it embeds)
     open_ = set() if given3d else {c for c, lab in _centres(Chem, mh) if lab == "?"}   # (before the conformer
-    ff = _optimise(mh, seed)                     # assigns them: an embedding's hand is arbitrary, so they stay "both")
+    ff = _optimise(mh, seed, conformers)         # assigns them: an embedding's hand is arbitrary, so they stay "both")
     try:
         Chem.AssignStereochemistryFrom3D(mh)
     except Exception:                           # noqa: BLE001
@@ -840,6 +859,16 @@ def from_rdkit(mol, code: str = "LIG", title: str = "", seed: int = 0, source: s
         p = 3 if sp2 == 0 else 6 if sp2 == 1 else 2
         tors.append((f"var_{len(tors) + 1}", names[a], names[i], names[j], names[d], round(_dihedral(X, a, i, j, d), 1),
                      TOR_ESD, p))
+    n_db = n_am = 0
+    if cis_trans:
+        for a, i, j, d, v in stated:
+            tors.append((f"var_{len(tors) + 1}", names[a], names[i], names[j], names[d], v, CIS_TRANS_ESD, 1))
+            n_db += 1
+        for a, i, j, d in secondary_amides(Chem, mh):
+            w = _dihedral(X, a, i, j, d)
+            tors.append((f"var_{len(tors) + 1}", names[a], names[i], names[j], names[d],
+                         180.0 if abs(w) > 90.0 else 0.0, CIS_TRANS_ESD, 1))
+            n_am += 1
     planes = {}
     for k, r in enumerate(ring.AtomRings()):
         if all(mh.GetAtomWithIdx(i).GetIsAromatic() for i in r):
@@ -885,16 +914,110 @@ def from_rdkit(mol, code: str = "LIG", title: str = "", seed: int = 0, source: s
              notes=[])
     if mol.HasProp("_charges_note"):
         E["notes"].append(mol.GetProp("_charges_note"))
-    start = "given 3D coordinates" if mol.GetNumConformers() and mol.GetConformer().Is3D() else "ETKDGv3 embedding"
+    n_emb = mh.GetIntProp(_EMBEDDINGS) if mh.HasProp(_EMBEDDINGS) else 1    # (one where MMFF94 cannot rank them: a metal,
+    start = "given 3D coordinates" if mol.GetNumConformers() and mol.GetConformer().Is3D() else \
+        ("ETKDGv3 embedding" if n_emb <= 1 else f"lowest MMFF94 energy of {n_emb} ETKDGv3 embeddings")   # boron, selenium)
     E["notes"].append(f"RDKit {_rdkit_version()}: {start}, {ff} optimisation")
+    if n_db or n_am:
+        E["notes"].append(f"cis / trans restrained: {n_db} double bond(s) as the molecule states them, {n_am} secondary amide(s)")
     return E
+
+
+_ORIG = "_celeris_input_idx"
+_EMBEDDINGS = "_celeris_embeddings"          # _optimise: the embeddings whose MMFF94 energies were compared
+
+
+def is_cis_trans(t) -> bool:
+    """A torsion row (name, a, b, c, d, value, esd, period) that from_rdkit made for a stated double bond or a secondary
+    amide (period 1, esd CIS_TRANS_ESD), not for a rotatable bond."""
+    return float(t[6]) == CIS_TRANS_ESD and int(t[7]) == 1
+
+
+def _renumbered(mh, stated: list) -> list:
+    """stated_double_bonds' atom indices (of the molecule as given) as mh's: a hydrogen _rehydrogenate put back is the
+    one new hydrogen on its parent; a bond whose atoms cannot be found is left out."""
+    new = {a.GetIntProp(_ORIG): a.GetIdx() for a in mh.GetAtoms() if a.HasProp(_ORIG)}
+
+    def put_back(parent):
+        hs = [q.GetIdx() for q in mh.GetAtomWithIdx(parent).GetNeighbors()
+              if q.GetSymbol() == "H" and not q.HasProp(_ORIG)] if parent is not None else []
+        return hs[0] if len(hs) == 1 else None
+    out = []
+    for a, i, j, d, v in stated:
+        ii, jj = new.get(i), new.get(j)
+        aa = new[a] if a in new else put_back(ii)
+        dd = new[d] if d in new else put_back(jj)
+        if None not in (aa, ii, jj, dd):
+            out.append((aa, ii, jj, dd, v))
+    return out
+
+
+def stated_double_bonds(Chem, mol) -> list:
+    """[(a, i, j, d, value)]: atom indices of each double bond outside a ring whose E / Z (or cis / trans) the molecule
+    states, with the dihedral a-i=j-d it means (0 deg for Z / cis, 180 deg for E / trans). Read from the molecule itself:
+    an SMILES' / and \\ marks or an SDF's coordinates, never from a model."""
+    out = []
+    ST = Chem.BondStereo
+    for b in mol.GetBonds():
+        if b.GetBondType() != Chem.BondType.DOUBLE or b.IsInRing():
+            continue
+        st = b.GetStereo()
+        if st not in (ST.STEREOE, ST.STEREOZ, ST.STEREOCIS, ST.STEREOTRANS):
+            continue
+        sa = list(b.GetStereoAtoms())
+        i, j = b.GetBeginAtomIdx(), b.GetEndAtomIdx()
+        if len(sa) != 2:
+            continue
+        a, d = sa
+        if mol.GetBondBetweenAtoms(a, i) is None:         # the stereo atoms may be listed end first
+            a, d = d, a
+        if mol.GetBondBetweenAtoms(a, i) is None or mol.GetBondBetweenAtoms(d, j) is None:
+            continue
+        out.append((a, i, j, d, 0.0 if st in (ST.STEREOZ, ST.STEREOCIS) else 180.0))
+    return out
+
+
+def secondary_amides(Chem, mh) -> list:
+    """[(a, c, n, x)]: R-C(=O)-N(H)-X of each acyclic secondary amide (R and X heavy atoms; a lactam's ring and a tertiary
+    amide, whose cis / trans the SMILES cannot tell, are left out)."""
+    out = []
+    for b in mh.GetBonds():
+        if b.GetBondType() != Chem.BondType.SINGLE or b.IsInRing():
+            continue
+        for c, n in ((b.GetBeginAtom(), b.GetEndAtom()), (b.GetEndAtom(), b.GetBeginAtom())):
+            if c.GetSymbol() != "C" or n.GetSymbol() != "N" or n.GetFormalCharge() or n.GetIsAromatic():
+                continue
+            nbc = [q for q in c.GetNeighbors() if q.GetIdx() != n.GetIdx()]
+            carbonyl = [q for q in nbc if q.GetSymbol() == "O" and
+                        mh.GetBondBetweenAtoms(c.GetIdx(), q.GetIdx()).GetBondType() == Chem.BondType.DOUBLE]
+            r_ = [q for q in nbc if q.GetSymbol() not in ("O", "H")]
+            nn = [q for q in n.GetNeighbors() if q.GetIdx() != c.GetIdx()]
+            xs = [q for q in nn if q.GetSymbol() != "H"]
+            if carbonyl and len(r_) == 1 and len(xs) == 1 and len(nn) == 2 and any(q.GetSymbol() == "H" for q in nn):
+                out.append((r_[0].GetIdx(), c.GetIdx(), n.GetIdx(), xs[0].GetIdx()))
+    return out
+
+
+def resonance_centre(atom) -> bool:
+    """A tetrahedral centre with two terminal O (or two terminal S) neighbours - a phosphate's =O and O- or OH: one atom by
+    resonance or protonation, so no stereocentre (RDKit's perception counts it; a phosphorothioate's terminal S and O
+    keep it a centre)."""
+    seen = set()
+    for q in atom.GetNeighbors():
+        if q.GetSymbol() not in ("O", "S") or sum(1 for r in q.GetNeighbors() if r.GetAtomicNum() != 1) != 1:
+            continue
+        if q.GetSymbol() in seen:
+            return True
+        seen.add(q.GetSymbol())
+    return False
 
 
 def _centres(Chem, mh) -> list:
     try:
-        return Chem.FindMolChiralCenters(mh, includeUnassigned=True, useLegacyImplementation=False)
+        cen = Chem.FindMolChiralCenters(mh, includeUnassigned=True, useLegacyImplementation=False)
     except TypeError:
-        return Chem.FindMolChiralCenters(mh, includeUnassigned=True)
+        cen = Chem.FindMolChiralCenters(mh, includeUnassigned=True)
+    return [(c, lab) for c, lab in cen if not resonance_centre(mh.GetAtomWithIdx(c))]
 
 
 def _same_ring(ring, trip) -> bool:
@@ -970,24 +1093,47 @@ CCD_ANGLE_ESD = ANGLE_ESD     # heavy-atom angles outside rings (deg). 1.5 inste
                               # coordinates differ from Mogul's means (ERG C3-C4-C5 107.5 vs 112.1 deg), not slack
 
 
-def from_ccd(text: str, code: str) -> dict | None:
+CCD_PEPTIDE = re.compile(r"peptide (linking|nh3|cooh)")       # _chem_comp.type of a modified amino acid
+CCD_NUCLEIC = re.compile(r"\b(rna|dna) (linking|oh)")           # ... of a modified nucleotide
+
+
+def ccd_polymer_group(kind: str) -> str | None:
+    """The entry group a polymer-linking CCD type takes in restraints.build ("L-peptide linking" -> protein, "RNA linking" ->
+    rna, ...), or None for any other type (non-polymer, saccharide, peptide-like, other: restrained as a ligand)."""
+    k = str(kind or "").strip().lower()
+    if CCD_PEPTIDE.search(k):
+        return k
+    m = CCD_NUCLEIC.search(k)
+    return f"{m.group(1).upper()} linking" if m else None
+
+
+def from_ccd(text: str, code: str, polymer: bool = False) -> dict | None:
     """A restraint entry from a PDB Chemical Component Dictionary entry's ideal coordinates (pdbx_model_Cartn_*_ideal,
-    else its model coordinates - one set for every atom, never a mix), for a non-polymer compound the library lacks: its bond list, each bond and every angle of
+    else its model coordinates - one set for every atom, never a mix), for a compound the library lacks: its bond list, each bond and every angle of
     the bond graph at the ideal coordinates' values (esd: bonds BOND_ESD 0.02 A, angles RING_ANGLE_ESD 1.5 deg in rings
     of <= 6, ANGLE_ESD 2.0 between heavy atoms, H_ANGLE_ESD 3.0 with a hydrogen - as from_rdkit), chirality of the centres
     the CCD marks R / S (the ideal coordinates' hand), a plane per aromatic ring and per double bond's group with their
     direct heavy neighbours (when flat in the ideal coordinates), no torsions; hydrogens ride at the monomer library's
-    electron-cloud lengths (X_H). None for a polymer-linking compound (a modified residue: _chem_comp.type not
-    NON-POLYMER), an entry without coordinates for every heavy atom, or one that is not this code."""
+    electron-cloud lengths (X_H). polymer False: None for a polymer-linking compound (a modified residue: _chem_comp.type
+    not NON-POLYMER); True (refinement's CCD lookup, ccd_monomer): a modified amino acid or nucleotide too - its leaving
+    atoms (pdbx_leaving_atom_flag Y: OXT, the second amino H, OP3) dropped, as a residue inside a chain lacks them, the
+    group its type (ccd_polymer_group: restraints.build then links it as a residue of its chain), and a saccharide or
+    any other type as a non-polymer. None for an entry without coordinates for every heavy atom, or one that is not this
+    code."""
     B = _blocks(text)
     cats = next((c for c in B.values() if "_chem_comp_atom" in c), None)
     if cats is None:
         return None
     info = (cats.get("_chem_comp") or [{}])[0]
+    group = "non-polymer"
     if "non-polymer" not in _nm(info.get("type")).lower():
-        return None
+        if not polymer:
+            return None
+        group = ccd_polymer_group(_nm(info.get("type"))) or "non-polymer"
     code = str(code).upper()
     rows = [a for a in cats["_chem_comp_atom"] if not _nm(a.get("comp_id")) or _nm(a.get("comp_id")).upper() == code]
+    if group != "non-polymer":                  # (a residue inside its chain: the free monomer's leaving atoms gone)
+        rows = [a for a in rows if _nm(a.get("pdbx_leaving_atom_flag")).upper() != "Y"]
     names, el, sets = [], [], ([], [])
     for a in rows:
         names.append(_nm(a.get("atom_id")))
@@ -1108,7 +1254,7 @@ def from_ccd(text: str, code: str) -> dict | None:
             alt[al_] = nm_
     alt = {k: v for k, v in alt.items() if seen_alt[k] == 1}
     title = _nm(info.get("name"))
-    E = dict(code=code, title=title, group="non-polymer", atoms=names, el=el, et=list(el),
+    E = dict(code=code, title=title, group=group, atoms=names, el=el, et=list(el),
              charge=[_f(a.get("charge"), 0.0) or 0.0 for a in rows], xyz=X, bonds=bonds, angles=angles, tors=[],
              chir=chir, planes=planes, source="PDB Chemical Component Dictionary (ideal coordinates)", notes=[], alt=alt,
              prot=prot)
@@ -1158,8 +1304,8 @@ CCD_MISS_S = 900.0              # editor session; offline, two copies of a ligan
 
 def ccd_monomer(project, name: str, fetch: bool = True, log=lambda *a: None) -> dict | None:
     """restraints.build's entry for a residue the library lacks, from the PDB CCD (ligandreport.ccd_file: the project's
-    models/ccd/<NAME>.cif - without a project this account's cache folder -, fetched from RCSB once); None when there is no entry (offline, unknown code) or the compound
-    is polymer-linking. Cached per process by (root, name, file mtime). Marked `ccd` (restraints.build keeps its
+    models/ccd/<NAME>.cif - without a project this account's cache folder -, fetched from RCSB once); None when there is no entry (offline, unknown code). A polymer-linking compound
+    (a modified amino acid or nucleotide) comes without its leaving atoms, grouped by its type (from_ccd polymer=True). Cached per process by (root, name, file mtime). Marked `ccd` (restraints.build keeps its
     distance-found covalent links to other residues, as for a self-restrained ligand)."""
     from .ligandreport import ccd_file
     nm = str(name).strip().upper()
@@ -1190,7 +1336,7 @@ def ccd_monomer(project, name: str, fetch: bool = True, log=lambda *a: None) -> 
     mon = None
     try:
         with open(p, encoding="utf-8", errors="replace") as f:
-            E = from_ccd(f.read(), nm)
+            E = from_ccd(f.read(), nm, polymer=True)
         if E is not None and validate(E)["ok"]:
             from .restraints import _prepare
             mon = _prepare(to_monomer(E))
@@ -1231,6 +1377,8 @@ def load(paths, log=lambda *a: None) -> tuple[dict, list]:
                 v = validate(E)
                 if not v["ok"]:
                     log(f"[restraints] {os.path.basename(p)} {code} not used: {'; '.join(v['errors'])}")
+                    continue
+                if code in mons:                      # (the first of a code wins: the lists put the user's own files first)
                     continue
                 mons[code] = to_monomer(E)
                 mons[code]["user"].update(path=os.path.abspath(p), source=os.path.basename(p))   # (a reopened session
@@ -1278,6 +1426,15 @@ def job_files(project, job, setting: str = "") -> list:
         if not os.path.isfile(p):
             raise ValueError(f"ligand_restraints: no file {s}")
         out.append(p)
+    for ref in (getattr(job, "params", None) or {}).get("ligand_job") or []:     # Ligand restraints jobs (their lists)
+        try:
+            lj = project.job(ref)
+        except Exception as e:                   # noqa: BLE001
+            raise ValueError(f"ligand_job: job {ref} is gone") from e
+        f = lj.find(LIST) if hasattr(lj, "find") else None
+        if not f:
+            raise ValueError(f"ligand_job: {getattr(lj, 'name', ref)} has no dictionaries (not finished?)")
+        out += listed(os.path.dirname(f))
     seen, j = set(), job
     for _ in range(20):
         mj = (getattr(j, "params", None) or {}).get("model_job")
@@ -1351,10 +1508,32 @@ def session_files(project, job, edit_path: str) -> list:
         out += job_files(project, job, "")
     except ValueError:
         pass
+    out += project_defaults(project)             # (last: the dictionaries above, which the user chose, win a code)
     byname = {}
     for p in out:
         byname.setdefault(os.path.basename(p).upper(), p)
     return list(byname.values())
+
+
+def project_defaults(project) -> list:
+    """The dictionaries of the project's finished Ligand restraints jobs, newest first (a code made twice: the newer
+    one): what the editor offers for a ligand of that code when nothing else names a dictionary."""
+    try:
+        df = project.jobs("LigandRestraints")
+    except Exception:                            # noqa: BLE001 - a project without a catalog (SimpleProject): none
+        return []
+    out = []
+    for r in sorted(df.itertuples(), key=lambda r: -int(r.id)) if len(df) else []:
+        if str(r.status) != "finished":
+            continue
+        try:
+            j = project.job(int(r.id))
+        except Exception:                        # noqa: BLE001
+            continue
+        f = j.find(LIST)
+        if f:
+            out += listed(os.path.dirname(f))
+    return out
 
 
 def open_session(project, job, edit_path: str, log=lambda *a: None) -> list:

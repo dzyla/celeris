@@ -69,12 +69,14 @@ def focused(tmp_path_factory):
 def _shell_power(x, dev):
     b = x.shape[0]
     sh = torch.round(kgrid3(b, dev)).long().reshape(-1).clamp(max=b // 2)
-    return torch.zeros(b // 2 + 1, dtype=torch.float64, device=dev).index_add_(
-        0, sh, (torch.fft.rfftn(x.to(dev)).abs() ** 2).reshape(-1).double())
+    w = gpu.wide(dev)                                       # (float32 on MPS: no float64 there)
+    return torch.zeros(b // 2 + 1, dtype=w, device=dev).index_add_(
+        0, sh, (torch.fft.rfftn(x.to(dev)).abs() ** 2).reshape(-1).to(w))
 
 
 def _cc(a, b):
-    a, b = a.double() - a.double().mean(), b.double() - b.double().mean()
+    a, b = a.cpu().double(), b.cpu().double()                # (on the CPU: no float64 on MPS)
+    a, b = a - a.mean(), b - b.mean()
     return float((a * b).sum() / (a.norm() * b.norm()))
 
 

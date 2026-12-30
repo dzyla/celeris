@@ -124,11 +124,10 @@ def orientation_change(A0: torch.Tensor, A1: torch.Tensor, sym: str = "C1") -> n
 
 
 def angular_histogram(rot: np.ndarray, tilt: np.ndarray, nlon: int = 72, nlat: int = 36) -> dict:
-    """Particles per equal-area bin (rot x cos(tilt)), as written to views.json."""
-    lon = ((np.asarray(rot) + 180) % 360) - 180
-    z = np.cos(np.deg2rad(np.asarray(tilt)))
-    H, le, ze = np.histogram2d(lon, z, bins=[np.linspace(-180, 180, nlon + 1), np.linspace(-1, 1, nlat + 1)])
-    return dict(rot_edges_deg=le.round(2).tolist(), cos_tilt_edges=ze.round(4).tolist(), counts=H.astype(int).tolist())
+    """Particles per equal-area bin (rot x cos(tilt): angdist.histogram), as written to views.json."""
+    from .angdist import counts_list, histogram
+    H, le, ze = histogram(rot, tilt, nlon, nlat)       # (a particle at a pole: equal shares of its row - fractions)
+    return dict(rot_edges_deg=le.round(2).tolist(), cos_tilt_edges=ze.round(4).tolist(), counts=counts_list(H))
 
 
 def write_angdist_bild(path: str, rot, tilt, box_a: float, radius_a: float, n_bins: int = 3000,

@@ -65,9 +65,9 @@ The reference is masked with the job's fixed mask and Wiener-filtered by the FSC
 half (for two maps of equal quality, the FSC per shell is the best linear filter of one of them). An unfiltered map
 would add its own noise power to $|P|^2$, most of all in sparsely sampled views.
 
-Why this matters, measured on a simulated set of particles and junk with a known structure: scoring against the
-other half's map raised the half-map FSC in the band from 0.23 to 0.40 over five rounds, while the map's FSC to the
-truth *fell* from 0.701 to 0.683 and 30 % of the good particles went.
+Why this matters: a particle scored against the other half's map is kept partly for agreeing with that map's noise,
+so the selection makes the two halves share noise. The half-map FSC in the band then rises without the map coming
+closer to the truth.
 
 ### The band
 
@@ -79,8 +79,6 @@ $$\frac{1}{h_r} = \frac{1 - f_r}{h_{start}} + \frac{f_r}{h_{end}}$$
 with $f_r = (r - 1)/(R - 1)$ in round $r$ and $R$ = `max_rounds`. The default start is 10 times the full set's
 resolution (at least 20 Å), the default end 1.25 times the current round's resolution. The band's top is the shell the 3D refinement would align to at the current
 resolution $d$, $k = 1.15\, L / d + 3$ ($L$ the box in Å): a round never scores past what refinement itself uses.
-The start matters: on the simulated set, where 11 % of the particles were junk, the particles removed in round 2 were
-46 % junk with a start at 15 Å, 57 % at 30 Å and 77 % at 60 Å.
 
 ### The choice of round
 
@@ -96,25 +94,33 @@ $d_0$ ($d_0$ the full set's resolution).
 
 ## A worked example
 
-Each set below was refined by the same Refine3D and compared with the deposited model; a random subset of the kept
-size shows what fewer particles alone do.
+Each set below was refined by the same Refine3D from the input refinement's poses and half maps and compared with the
+deposited model; a random subset of the kept size shows what fewer particles alone do. Every set passed the duplicate
+rule before its half split, so a random subset can hold a few particles fewer than the set it is matched to.
+Resolution: the interpolated corrected masked FSC 0.143; map-model: the mean FSC between the map and the model in the
+band given ([record](https://github.com/dzyla/celeris/blob/main/records/data/sieve-eval-044.json)).
 
-| Data set | Set | Particles | Resolution | Mean map-model FSC, top band |
+| Data set (model, band) | Set | Particles | Resolution | Mean map-model FSC |
 |---|---|---|---|---|
-| beta-galactosidase (EMPIAR-10204), PDB 6CVM | all | 30,000 | 2.775 Å | 0.739 |
-| | sieve, best | 18,424 | 2.745 Å | 0.749 |
-| | random | 18,424 | 2.842 Å | 0.680 |
-| | sieve, smallest | 11,314 | 2.810 Å | 0.728 |
-| | random | 11,314 | 2.954 Å | 0.616 |
-| CB1-Gi (EMPIAR-10288), PDB 6N4B | all | 90,983 | 4.171 Å | 0.375 |
-| | sieve, best | 40,370 | 4.175 Å | 0.372 |
-| | sieve, `keep_views` | 29,362 | 4.165 Å | 0.381 |
-| | random | 40,370 | 4.338 Å | 0.292 |
+| beta-galactosidase (EMPIAR-10204; PDB 6CVM, 3.5-2.8 Å) | all | 29,995 | 2.887 Å | 0.675 |
+| | sieve, best | 18,421 | 2.844 Å | 0.692 |
+| | random | 18,420 | 2.925 Å | 0.605 |
+| | sieve, smallest | 9,614 | 2.852 Å | 0.673 |
+| | random | 9,614 | 3.069 Å | 0.513 |
+| | sieve, `keep_views` | 18,395 | 2.851 Å | 0.690 |
+| | random | 18,394 | 2.978 Å | 0.601 |
+| CB1-Gi (EMPIAR-10288; PDB 6N4B, 4.5-3.6 Å) | all | 90,979 | 3.759 Å | 0.611 |
+| | sieve, each rule | 90,979 | 3.757 Å | 0.611 |
+| | random | 90,966 | 3.754 Å | 0.611 |
 
-The sieve kept the map's quality with 40 to 60 % of the particles; a random subset of that size lost clearly. The kept
-maps' real-space correlation in the mask (CC_mask) against the model was lower (beta-galactosidase 0.938 against
-0.951, CB1-Gi 0.806 against 0.857), though their map-model FSC was not; fewer particles leave more noise at low
-frequency, where the sieve's band does not look.
+On beta-galactosidase the default round (`choose` best) gave a slightly higher map-model FSC than all particles with
+61 % of the particles (one run; the spread between repeated runs was not measured), and `choose` smallest about the
+same with 32 %, while random subsets of those sizes scored clearly lower. On CB1-Gi the sieve kept every particle: its
+first round lowered the band mean of the half maps, and `choose` smallest and `keep_views` also kept the full set. The
+sieved beta-galactosidase map's real-space correlation in the mask (CC_mask) against the model was lower than that of
+all particles (0.947 against 0.960), though its map-model FSC was not; fewer particles leave more noise at low
+frequency, where the sieve's band does not look. The kept round is chosen by the same FSC that is reported, so that FSC
+is slightly optimistic; the map-model FSC is not subject to this choice.
 
 ## The algorithm
 
@@ -204,7 +210,8 @@ copy so that particles can still be taken out afterwards.
   run again with `keep_views`.
 - Tables: "rejected" (the removed uids, for example to look at in 2D) and "sieve" (every particle: the round it left,
   0 = kept to the end, and its last score). [[mapscore]] ranks particles a different way, against phase-randomised
-  controls, as real or not; on the two sets above it kept more particles with a worse map.
+  controls, as real or not; at its default threshold on the two sets above it kept 23,771 and 74,538 particles, with a
+  lower map-model FSC than the full sets (0.668 and 0.572; [record](https://github.com/dzyla/celeris/blob/main/records/data/sieve-eval-044.json)).
 
 ## Pitfalls
 

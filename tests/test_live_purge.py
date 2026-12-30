@@ -116,9 +116,12 @@ def test_free_while_the_chain_runs(tmp_path, elsewhere):
     pdir = os.path.join(prj.job(mc.id).data_path, "Preview")
     assert not os.path.exists(os.path.join(pdir, stem0 + ".png"))     # (the dashboard's worker has not made it)
     stats0 = os.path.join(prj.job(mc.id).data_path, "Stats", stem0 + ".json")
+    from celeris import micstore
+    assert micstore.write(_mic(prj, mc, ids[0])) is not None          # (a compact copy beside it: freed with it)
     out = micfree.free(prj, mc, log=lambda *a: None)
     assert out["freed"] == 1 and out["previews"] == 3
     assert not os.path.exists(_mic(prj, mc, ids[0])) and os.path.exists(stats0)
+    assert not os.path.exists(micstore.cache_path(_mic(prj, mc, ids[0])))
     for k in (".png", ".ps.png", ".json"):                            # the panel's previews, made before
         assert os.path.exists(os.path.join(pdir, stem0 + k))
     assert micfree.freed_ids(prj, mc) == {ids[0]: "freed"}

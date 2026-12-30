@@ -51,11 +51,11 @@ def test_resume_does_not_requeue_a_job_another_resume_started(tmp_path, monkeypa
     def release(project, j):                     # (called by resume_job after its checks, before its final write)
         if not hit:
             hit.append(1)
-            monkeypatch.setattr(livesession, "release", real)
+            monkeypatch.setattr(livesession.jobs, "release", real)
             scheduler.resume_job(project, j.id, log=lambda *a: None)       # the other resume, all of it
             assert scheduler._claim(project, project.job(j.id))            # the queue pass starts it
         return real(project, j)
-    monkeypatch.setattr(livesession, "release", release)
+    monkeypatch.setattr(livesession.jobs, "release", release)
     scheduler.resume_job(prj, mc.id, log=lambda *a: None)
     assert hit
     st = prj.job(mc.id).status
@@ -233,8 +233,105 @@ def test_drive_queues_again_a_job_whose_process_never_started(tmp_path, monkeypa
     assert prj.job(j.id).status == "queued"
 
 
-def test_a_light_job_starts_on_a_queue_without_gpus(tmp_path):
+def test_a_resumed_job_is_not_reaped_between_its_claim_and_its_start(tmp_path, monkeypatch):
+    """A job queued again with its last run's keys (resume_job keeps run_started) is marked running under the
+    dashboard's pid by the claim; the reaper (a job-list poll on another thread) read it from that instant as a start
+    that failed over a minute ago and marked it failed, and the start then refused it ("stopped while it was being
+    started"; a chain member was dropped from its chain). The claim now records its time (run_claimed), which the
+    reaper counts from; run_started stays the last run's until the start (a claim stopped before it is no run). The
+    poll is made here inside that window, as the start writes its first status."""
+    import subprocess
+    import sys
+    from celeris.project import Project as P
+    prj = Project(str(tmp_path / "prj"))
+    j = prj.new_job("ExportParticles", {}, [], "x")
+    prj.set_status(prj.job(j.id), "queued")
+    last = time.time() - 600
+    prj.update_params(prj.job(j.id), run_started=last, run_finished=last + 100)      # (its last run)
+    real, procs, real_set, reaped, seen = subprocess.Popen, [], P.set_status, [], []
+
+    def set_status(self, job, status, *a, **k):
+        if status == "running" and k.get("pid") == os.getpid() and not reaped:
+            seen.append(dict(self.job(job.id).params))      # (the claimed row as the reaper reads it)
+            reaped.append(self.reap_stale())                # (between the claim and the start's own write)
+        return real_set(self, job, status, *a, **k)
+
+    def popen(cmd, **kw):
+        if "celeris.scheduler" not in cmd:
+            return real(cmd, **kw)
+        q = real([sys.executable, "-c", "import time; time.sleep(60)"],
+                 **{k: v for k, v in kw.items() if k in ("stdout", "stderr", "start_new_session", "env")})
+        procs.append(q)
+        return q
+    monkeypatch.setattr(P, "set_status", set_status)
+    monkeypatch.setattr(scheduler.subprocess, "Popen", popen)
+    try:
+        proc = scheduler.start(prj, prj.job(j.id))
+        assert reaped == [[]] and procs == [proc]
+        assert seen[0]["run_started"] == last and seen[0]["run_finished"] == last + 100    # (not a run yet)
+        assert seen[0]["run_claimed"] > last + 500
+        jj = prj.job(j.id)
+        assert jj.status == "running" and jj.params["run_pid"] == proc.pid and "run_finished" not in jj.params
+        assert jj.params["run_started"] > last + 500 and "run_claimed" not in jj.params
+    finally:
+        for q in procs:
+            q.kill()
+            q.wait()
+
+
+def test_a_claim_stopped_before_its_start_is_no_run(tmp_path):
+    """A claim keeps the last run's run_started: a job stopped between its claim and its start did not run (a Live
+    node's round stopped so - livebranch._baseline - took nothing)."""
+    prj = Project(str(tmp_path / "prj"))
+    j = prj.new_job("ExportParticles", {}, [], "x")
+    prj.set_status(prj.job(j.id), "queued")
+    assert scheduler._claim_token(prj, prj.job(j.id))
+    jj = prj.job(j.id)
+    assert jj.status == "running" and "run_started" not in jj.params and jj.params["run_claimed"] > 0
+    assert prj.reap_stale() == [] and prj.job(j.id).status == "running"
+    prj.update_params(prj.job(j.id), run_claimed=time.time() - 600)          # (its start failed long ago: reaped)
+    assert prj.reap_stale() == [j.name]
+
+
+def test_a_reaper_does_not_fail_a_run_started_after_it_read_the_row(tmp_path, monkeypatch):
+    """reap_stale read a dead run, and before its write another reaper failed it, the user resumed it and the queue
+    claimed it again: the first reaper's write (only "while running") failed the new claim. It now writes only over
+    the run it read (run_pid and run_started; for a start that never came, its claim's run_attempt)."""
+    import subprocess
+    import sys
+    from celeris.project import Project as P
+    q = subprocess.Popen([sys.executable, "-c", "pass"])
+    q.wait()                                                                # (a process that is gone)
+    prj = Project(str(tmp_path / "prj"))
+    j = prj.new_job("ExportParticles", {}, [], "x")
+    prj.set_status(prj.job(j.id), "running", pid=q.pid)
+    real_summary, moved = P.summary_of, []
+
+    def summary_of(self, job):
+        if not moved:                                                       # (between the reaper's read and write)
+            moved.append(1)
+            other = Project(self.root)
+            other.set_status(other.job(job.id), "failed", {}, _when=("running",))
+            other.set_status(other.job(job.id), "queued", _when=("failed",))
+            assert scheduler._claim_token(other, other.job(job.id))
+        return real_summary(self, job)
+    monkeypatch.setattr(P, "summary_of", summary_of)
+    assert prj.reap_stale() == []
+    jj = prj.job(j.id)
+    assert moved and jj.status == "running" and jj.params["run_pid"] == os.getpid()
+    moved.clear()                                                           # the same for a claim whose start never came:
+    old = time.time() - 600                                                 # the second claim is not failed for the first
+    prj.update_params(prj.job(j.id), run_started=old, run_claimed=old)
+    assert prj.reap_stale() == []
+    assert prj.job(j.id).status == "running" and prj.job(j.id).params["run_attempt"] != jj.params["run_attempt"]
+
+
+def test_a_light_job_starts_on_a_queue_without_gpus(tmp_path, monkeypatch):
     """CUDA_VISIBLE_DEVICES=-1: an export failed with "it asks for 1 GPUs; the queue here has 0"."""
+    # (a Celeris folder of its own: a cluster lane in the worker's lanes.yaml, written by a test before it, lets the
+    # GPU job go to the cluster and nothing is refused)
+    monkeypatch.setenv("CELERIS_CONFIG_DIR", str(tmp_path / "cfg"))
+    monkeypatch.delenv("CELERIS_LANES", raising=False)
     prj = Project(str(tmp_path / "prj"))
     assert scheduler.can_ever_start(prj.new_job("ExportParticles", {}, [], "x"), {})
     with pytest.raises(ValueError, match="the queue here has 0"):

@@ -307,7 +307,7 @@ def test_more_late_refusals_at_make():
     with pytest.raises(ValueError, match="point group"):
         helindexjob.helical_index_job(None, None, 1, helindexjob.HelicalIndexSettings(point_group="X7"))
     with pytest.raises(ValueError, match="crossover_a and twist_deg"):
-        amyloid2d.amyloid_job(None, 1, amyloid2d.AmyloidInitialModelSettings(crossover_a=700.0, twist_deg=-1.2))
+        amyloid2d.amyloid_job(None, 1, None, amyloid2d.AmyloidInitialModelSettings(crossover_a=700.0, twist_deg=-1.2))
     with pytest.raises(ValueError, match="optics_group"):
         particlesets._check(particlesets.ParticleSetsSettings(particles=(1,), split="optics_group", n_sets=3))
     particlesets._check(particlesets.ParticleSetsSettings(particles=(1,), split="optics_group"))
@@ -641,7 +641,8 @@ def test_settings_edit_runs_the_settings_checks_in_place(tmp_path):
 def test_final_review_edits_and_input_remakes(tmp_path):
     """Through scheduler.change_settings / change_inputs:
     1. a reference cleared in place leaves the job's inputs (unless another setting still names it);
-    2. a free-text reference (TomoPick positives) cannot be pointed at another job in place;
+    2. a free-text reference (TomoPick positives) pointed at another job makes the queued job again with it, as a
+       new input does (it was refused "names another job: make a new job for that");
     3. a mask-mode change (auto -> static, a path) is not a reference change;
     4. an input remake repoints str / list references (a Refine3D mask "12" or "012_name", init_refs) of the jobs
        queued on it;
@@ -668,8 +669,9 @@ def test_final_review_edits_and_input_remakes(tmp_path):
         p.set_status(x, "finished", {})
     tl = scheduler.queue_job(p, "TomoPick", {"tomograms": tr.id},
                              dict(mode="learned", diameter_a=200.0, positives=str(pos.id)))
-    with pytest.raises(ValueError, match="names another job"):                       # 2.
-        scheduler.change_settings(p, tl.id, {"positives": str(pos2.id)})
+    n2 = scheduler.change_settings(p, tl.id, {"positives": str(pos2.id)})            # 2.
+    assert n2.id != tl.id and n2.status == "queued" and n2.params["positives"] == str(pos2.id)
+    assert pos2.id in n2.inputs and pos.id not in n2.inputs and p.job(tl.id).status == "deleted"
     r3 = p.new_job("Refine3D", params_of(jobs.Refine3DSettings()), [], "r3")
     p.set_status(r3, "queued", {})
     for m in ("static", "/data/m.mrc", "auto"):                                       # 3.
@@ -708,8 +710,10 @@ def test_final_review_edits_and_input_remakes(tmp_path):
     with pytest.raises(ValueError, match="soft_final"):
         scheduler.change_settings(p, rc.id, dict(soft_final=1, wiener=1.0))
     with pytest.raises(ValueError, match="global_search off"):
-        scheduler.change_settings(p, hr.id, dict(prior_deg=5.0, global_search=True))
-    with pytest.raises(ValueError, match="rescue_iters"):
+        scheduler.change_settings(p, hr.id, dict(global_search=False))
+    with pytest.raises(ValueError, match="input poses are not used"):
+        scheduler.change_settings(p, hr.id, dict(prior_deg=5.0))
+    with pytest.raises(ValueError, match="rescue_iters"):           # (no longer a HeteroRefine setting)
         scheduler.change_settings(p, hr.id, dict(rescue_iters=[2]))
     with pytest.raises(ValueError, match="half_start"):
         scheduler.change_settings(p, t3.id, dict(half_start=True))
@@ -728,7 +732,8 @@ def test_final_review_edits_and_input_remakes(tmp_path):
 def test_edit_new_inputs_with_a_mask_taken_out(tmp_path):
     """Change settings or inputs… of a failed VolumeTools job: a new map input and the mask (a path to another job's
     mask file) taken out in the same edit is made again with no mask - it was refused "mask names another job" though
-    the form named none. A mask naming another job by number is still refused in such an edit."""
+    the form named none. A mask naming another job by number is checked as at make: a job that holds no mask is
+    refused in make's words, one that holds a mask is taken."""
     import os
     import torch
     from celeris import abinitio as ab
@@ -748,7 +753,13 @@ def test_edit_new_inputs_with_a_mask_taken_out(tmp_path):
     p.set_status(vt, "failed", {})
     mk = p.new_job("MaskCreate", {}, [a], "mk")
     p.set_status(mk, "finished", {})
-    with pytest.raises(ValueError, match="names another job"):
-        scheduler.edit_job(p, vt.id, inputs={"map": b.id}, settings=dict(mask=str(mk.id)))
+    ex = p.new_job("Extract", {}, [], "ex")
+    p.set_status(ex, "finished", {})
+    with pytest.raises(ValueError, match="holds no mask"):
+        scheduler.edit_job(p, vt.id, inputs={"map": b.id}, settings=dict(mask=str(ex.id)))
+    assert p.job(vt.id).status == "failed" and p.job(vt.id).params["map"] == a.id
     n = scheduler.edit_job(p, vt.id, inputs={"map": b.id}, settings=dict(mask="", shift_z=-115.0))
     assert n.params["map"] == b.id and not n.params.get("mask") and n.params["shift_z"] == -115.0
+    p.set_status(n, "failed", {})
+    n = scheduler.edit_job(p, n.id, inputs={"map": a.id}, settings=dict(mask=str(mk.id)))
+    assert n.params["map"] == a.id and n.params["mask"] == str(mk.id)

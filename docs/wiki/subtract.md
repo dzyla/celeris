@@ -220,27 +220,33 @@ protein next to a micelle is subtracted with the micelle.
 ## Measured
 
 On a simulated two-domain particle (480 images, 64-pixel box at 1.5 Å, each cut from a field four times the box,
-1.2 - 2.7 µm defocus, the map at 3.6 Å; tests/test_subtract.py), `mask_marks` remove left 0.13 % of the removed
-domain's energy in the band to 3.6 Å (0.02 % of the noise's), and the kept domain's correlation with its noiseless
-image was 1.000. With `pad` 1 1.6 % was left. A revert gave back the original images bit for bit and the poses to
-2e-7 (matrices) and 0.0001 Å (shifts), also from a refinement in a region's frame; a reconstruction at the reverted
-poses differed from the one at the original poses by 2e-5 of its peak.
+1.2 - 2.7 µm defocus, the map at 3.6 Å), `mask_marks` remove left 0.13 % of the removed domain's energy in the band
+to 3.6 Å (0.02 % of the noise's), and the kept domain's correlation with its noiseless image was 1.000
+(tests/test_subtract.py::test_remove_inside_mask). With `pad` 1 1.6 % was left
+(tests/test_subtract.py::test_model_box_past_the_edge). A revert gave back the original images bit for bit and the
+poses to 2e-7 (matrices) and 0.0001 Å (shifts), also from a refinement in a region's frame; a reconstruction at the
+reverted poses differed from the one at the original poses by 2e-5 of its peak
+(tests/test_subtract.py::test_revert_gives_back_the_originals and ::test_revert_from_a_region_frame). The values are
+those of the record's synthetic section
+([record](https://github.com/dzyla/celeris/blob/main/records/data/subtract.json)).
 
 On the CB1–Gi complex in a detergent micelle (EMPIAR-10288, 90,992 particles, 240-pixel box at 1.032 Å, deposited
-model PDB 6N4B; one RTX 5090), removing the micelle (`mask_marks` remove; the mask from the consensus map's density
-near the receptor, at least 2 Å from every atom of the deposited model) took 20 - 26 s (4,000 - 5,000 images per second, stacks in
-the compact int8 format, encoded and written on threads beside the GPU work; 21 - 47 s for float16 MRC stacks, bound
-by writing 9.9 GB) and left the background statistics of the images unchanged (sd 0.9996 against
-0.9995). In 2D classes (50 classes) the micelle was gone and the protein's domains stood out; the classes' own
-resolution estimates did not improve (median 8.0 Å against 7.7 Å). A 3D refinement from the consensus poses
-(preset **Membrane or flexible**) of the subtracted particles reached 3.54 Å against 3.64 Å by half-map FSC, but its
-map-model FSC against the deposited model was the same in the model's mask (mean 4.5 - 3.6 Å: 0.661 against 0.662)
-and lower in the receptor (0.353 against 0.388): on this set the subtraction did not improve the map. Reverting the
-subtracted particles and reconstructing them at the reverted poses gave the consensus reconstruction again (to
-1e-5 of its peak, 5e-5 after a re-centred, re-boxed subtraction), and a refinement of the original particles from
-the subtracted refinement's reverted poses reached 3.64 Å, map-model 0.666 (the originals' own refinement: 3.64 Å,
-0.662). RELION 5.1's relion_particle_subtract (Scheres 2016) on the same particles, map and mask took 27 - 37 s on 8 CPU
-processes of the same workstation in the same sessions (24 s in an earlier one). Record: records/data/subtract.json.
+model PDB 6N4B), removing the micelle (`mask_marks` remove; the mask from the consensus map's density near the
+receptor, at least 2 Å from every atom of the deposited model) took 74 - 86 s on one RTX 5090 with the project on a
+local NVMe disk, 59 - 71 s of it waiting for the subtracted stack to be written (two timed runs; [record](https://github.com/dzyla/celeris/blob/main/records/data/subtract-time-044.json)),
+and left the background statistics of the images unchanged (sd 0.9994 either way). In 2D classes (50 classes) the
+micelle was gone and the protein's domains stood out; the classes' own resolution estimates did not improve (median
+7.7 Å either way). A 3D refinement from the consensus poses (preset **Membrane or flexible**) of the subtracted
+particles reached 3.54 Å against 3.64 Å for the original particles by half-map FSC, but its map-model FSC against the
+deposited model (mean 4.5 - 3.6 Å) was the same for the protein (0.659 against 0.658) and lower for the receptor
+(0.370 against 0.395): on this set the subtraction did not improve the map. Reverting the subtracted particles and
+reconstructing them at the reverted poses gave the consensus reconstruction again (to 1e-5 of its peak, 5e-5 after a
+re-centred, re-boxed subtraction), and a refinement of the original particles from the subtracted refinement's
+reverted poses reached 3.59 Å, map-model 0.664 for the protein
+([record](https://github.com/dzyla/celeris/blob/main/records/data/subtract-044.json)). In a separate timing on one RTX
+5090 workstation (compact int8 stacks), Subtract took 20 s and RELION 5.1's relion_particle_subtract 37 s on 8 CPU
+worker processes of the same machine in the same sessions
+([record](https://github.com/dzyla/celeris/blob/main/records/data/subtract.json)).
 
 ## Reading the results
 

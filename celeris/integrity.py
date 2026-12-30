@@ -43,6 +43,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from contextlib import contextmanager
 
@@ -403,9 +404,11 @@ def yielder(project, log=None, should_stop=None, poll_s: float | None = None):
             if not st["paused"] and log:
                 log(f"{time.strftime('%Y-%m-%d %H:%M:%S')} waiting: {', '.join(names)} reading the disk")
             st["paused"] = True
-            if should_stop is not None and should_stop():
-                return False
-            time.sleep(YIELD_POLL_S if poll_s is None else poll_s)
+            end = time.monotonic() + (YIELD_POLL_S if poll_s is None else poll_s)
+            while time.monotonic() < end:       # (should_stop looked at every second: a stop is not kept waiting
+                if should_stop is not None and should_stop():                        # for the next look at the jobs)
+                    return False
+                time.sleep(max(0.0, min(1.0, end - time.monotonic())))
     return pause
 
 
@@ -437,6 +440,9 @@ def sha256_file(path: str, mbps: float = 0.0, should_stop=None, idle: bool = Fal
     return h.hexdigest()
 
 
+_whole = threading.Lock()       # a file's status and its audit flag, written together: the hasher's end waits for them
+
+
 def hash_pending(project, limit: int | None = None, budget_s: float | None = None, mbps: float | None = None,
                  should_stop=None, log=None, idle_reads: bool = False, pause=None) -> dict:
     """SHA-256 of pending files, oldest first, each committed when done; files with the same path, size and time
@@ -463,9 +469,10 @@ def hash_pending(project, limit: int | None = None, budget_s: float | None = Non
         p = _abs(project, path)
         st = _stat(p)
         if st is None:
-            _set(project, path, size, mt, "missing", None, "not found when it was to be hashed")
+            with _whole:                                # (the status and its audit flag together: _end_with_parent)
+                _set(project, path, size, mt, "missing", None, "not found when it was to be hashed")
+                _flag(project, [(path, "missing when it was to be hashed")])
             out["missing"] += 1
-            _flag(project, [(path, "missing when it was to be hashed")])
             continue
         if (size, mt) != st:
             if role == "output" and time.time() - (reg or 0) < OUTPUT_GRACE_S or size is None:
@@ -474,9 +481,11 @@ def hash_pending(project, limit: int | None = None, budget_s: float | None = Non
                               "mtime_ns IS ?", (*st, path, size, mt))
                 size, mt = st
             else:
-                _set(project, path, size, mt, "mismatch", None, f"changed after it was recorded (size {size} -> {st[0]})")
+                with _whole:
+                    _set(project, path, size, mt, "mismatch", None,
+                         f"changed after it was recorded (size {size} -> {st[0]})")
+                    _flag(project, [(path, "changed after it was recorded, before it was hashed")])
                 out["changed"] += 1
-                _flag(project, [(path, "changed after it was recorded, before it was hashed")])
                 continue
         try:
             d = sha256_file(p, mbps, should_stop, idle=idle_reads, pause=pause)
@@ -624,6 +633,13 @@ def files(project, job=None, role: str | None = None, limit: int | None = 2000) 
 
 # ---------------------------------------------------------------------------------------------- the background process
 _started: dict = {}             # root -> monotonic time of the last look (maybe_start)
+_procs: dict = {}               # root -> the hasher processes this process started (stop_started)
+_procs_guard = threading.Lock()  # (_procs and _start_locks: held for dict work only, never across a file operation)
+_stops = 0                      # stop_started calls so far (a start that ends after one is stopped at once)
+_start_locks: dict = {}         # root -> one start at a time for the project (two forced starts each made a process)
+HASHER_LOCK_WAIT_S = 120.0      # a hasher started while another still holds the lock (one ending) waits this long for it
+PARENT_ENV = "CELERIS_HASHER_PARENT"   # the process that started a hasher: it ends with it (run_hasher) - its pid,
+PARENT_START_ENV = "CELERIS_HASHER_PARENT_START"   # and its start (catalogdb._proc_start: a pid reused since is not it)
 LOOK_EVERY_S = 60.0
 
 
@@ -666,7 +682,21 @@ def maybe_start(project, force: bool = False) -> bool:
     with project._db() as c:
         if not c.execute("SELECT 1 FROM files WHERE status='pending' LIMIT 1").fetchone():
             return False
-    if _locked(project):
+    with _procs_guard:
+        lk = _start_locks.setdefault(project.root, threading.Lock())
+        gen = _stops                                 # (read before the wait: a stop while it waits ends what it starts)
+    with lk:                                         # (this project's starts only: a stalled file system of one project
+        return _start(project, gen)                  # holds back no other's, nor stop_started)
+
+
+def _start(project, gen: int) -> bool:
+    """maybe_start's process, under the project's start lock; gen: the stop count when the start was asked for."""
+    from . import catalogdb
+    with _procs_guard:
+        if gen != _stops:                            # (stopped while it waited for the start lock)
+            return False
+        mine = _procs[project.root] = [p for p in _procs.get(project.root, ()) if p.poll() is None]
+    if mine or _locked(project):                     # (one of ours still starting: not yet holding the lock)
         return False
     cmd = [sys.executable, "-m", "celeris.integrity", "hash", project.root]
     import shutil
@@ -677,6 +707,7 @@ def maybe_start(project, force: bool = False) -> bool:
         cmd = [shutil.which("nice"), "-n", "19"] + cmd
     if sys.platform.startswith("linux") and shutil.which("ionice"):     # (best effort 7, never idle: its catalog
         cmd = [shutil.which("ionice"), "-c", "2", "-n", "7"] + cmd       # writes; the reads go idle in the process)
+    os.makedirs(os.path.join(project.root, "audit"), exist_ok=True)
     log = open(os.path.join(project.root, "audit", "hasher.log"), "ab")
     try:
         kw = dict(stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
@@ -684,7 +715,17 @@ def maybe_start(project, force: bool = False) -> bool:
         pkg = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         env["PYTHONPATH"] = os.pathsep.join([pkg] + [p for p in [env.get("PYTHONPATH")] if p])
         from .oomguard import child_env    # (the kernel's first choice when memory runs out, not the dashboard)
+        env[PARENT_ENV] = str(os.getpid())
+        st = catalogdb._proc_start(os.getpid())
+        env[PARENT_START_ENV] = "" if st is None else str(st)
         proc = subprocess.Popen(cmd, env=child_env(env), **kw)
+        with _procs_guard:
+            late = gen != _stops                     # (stop_started ran while it was being started: ended too)
+            if not late:
+                _procs.setdefault(project.root, []).append(proc)
+        if late:
+            proc.terminate()
+            return False
         if not niced and hasattr(os, "setpriority"):      # no nice program: the started process lowered from here
             try:
                 os.setpriority(os.PRIO_PROCESS, proc.pid, 19)
@@ -695,9 +736,80 @@ def maybe_start(project, force: bool = False) -> bool:
     return True
 
 
+def stop_started(timeout: float = 5.0) -> None:
+    """End the hasher processes this process started that still run (tests/conftest.py after each test, and
+    webapp.stop_background). A test's project has "running" jobs whose process is the test's own: its hasher waited
+    for them (yielder) as long as the test session lasted, tens of minutes. Hashing goes on where it stopped at the
+    next start (each file's result is committed as it comes)."""
+    global _stops
+    with _procs_guard:
+        procs = [p for ps in _procs.values() for p in ps]
+        _procs.clear()
+        _stops += 1
+    procs = [p for p in procs if p.poll() is None]
+    for proc in procs:
+        proc.terminate()
+    for proc in procs:
+        try:
+            proc.wait(timeout)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout)
+
+
+def _parent_gone(posix: bool | None = None) -> bool:
+    """The process that started this hasher (PARENT_ENV, a dashboard) has ended. POSIX: its parent is no longer that
+    process (an update's restart execs in the same process: the same parent). Windows (no re-parenting to tell it):
+    that pid no longer runs, or runs another process (its start differs from PARENT_START_ENV: Windows reuses pids
+    soon)."""
+    want = os.environ.get(PARENT_ENV, "").strip()
+    if not want.isdigit():
+        return False
+    if os.name == "posix" if posix is None else posix:
+        return os.getppid() != int(want)
+    return _parent_ended(int(want), os.environ.get(PARENT_START_ENV, "").strip() or None)
+
+
+def _parent_ended(pid: int, start: str | None) -> bool:
+    """Process pid has ended, or the pid names another process now (its start is not `start`, as str(_proc_start)
+    gave it when the hasher was started; None: not known then, the pid alone)."""
+    from . import catalogdb
+    from .project import is_process_alive
+    if not is_process_alive(pid):
+        return True
+    if start is None:
+        return False
+    now = catalogdb._proc_start(pid)
+    return now is not None and str(now) != start
+
+
+END_PAIR_WAIT_S = 30.0          # the watch's wait for a file's status + audit flag pair (a catalog that stalls: ended)
+
+
+def _end_with_parent(every_s: float = 1.0, gone=None, end=None, pair_s: float | None = None):
+    """The hasher's watch on its dashboard, in a thread of its own: once that has ended the process ends at once,
+    letting its lock go - also while a read of a stalled file system blocks the hashing thread (the stop it checks
+    between reads came only after the read; the next dashboard's hasher could not have the lock meanwhile). Each
+    file's result is committed as it comes (an interrupted catalog transaction is rolled back)."""
+    gone = gone or (lambda: _parent_gone())
+    end = end or os._exit
+    while True:
+        time.sleep(every_s)
+        if gone():                                  # (at once: no line written first - a log on a full or stalled
+            got = _whole.acquire(timeout=END_PAIR_WAIT_S if pair_s is None else pair_s)   # disk kept it from
+            try:                                    # ending; not between a file's status and its audit flag, unless
+                end(0)                              # the catalog stalls there: its lock is let go all the same)
+            finally:
+                if got:
+                    _whole.release()
+            return
+
+
 def run_hasher(root: str) -> int:
     """python -m celeris.integrity hash ROOT: hash every pending file of the project, holding its lock (one at a
-    time); ends when none is left."""
+    time); ends when none is left, or when the dashboard that started it has ended (_parent_gone: the next dashboard
+    starts it again, where it stopped). Before, it outlived its dashboard - also waiting, for as long as they ran, for
+    jobs reading the disk (yielder)."""
     if (io_class() or (IO_NONE, 0))[0] == IO_IDLE:  # (started idle - by a dashboard of an older version: its catalog
         set_io_class(IO_BE, 7)                      # transactions must not starve; the reads go idle in hash_pending)
     from .project import Project
@@ -706,18 +818,25 @@ def run_hasher(root: str) -> int:
     p = lock_path(prj)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     fd = os.open(p, os.O_RDWR | os.O_CREAT, 0o644)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        print("another hasher runs for this project", flush=True)
-        os.close(fd)
-        return 0
+    from . import catalogdb                         # (the catalog writer rules: it stops when the catalog may no longer
+    stop = lambda: _parent_gone() or bool(catalogdb.write_refusal(prj.root))   # be written - damaged, a repair,
+    # another machine's - and when its dashboard has ended)
+    end = time.monotonic() + HASHER_LOCK_WAIT_S
+    while True:                                     # (another hasher holds it - one ending, its dashboard gone: waited
+        try:                                        # for, not given up at once)
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            if time.monotonic() >= end or stop():
+                print("another hasher runs for this project", flush=True)
+                os.close(fd)
+                return 0
+            time.sleep(1.0)
     audit.set_default("integrity")
     t0 = time.time()
-    from . import catalogdb                         # (the catalog writer rules: it stops when the catalog may no longer
-    stop = lambda: bool(catalogdb.write_refusal(prj.root))   # be written - damaged, a repair, another machine's)
     if stop():
-        print(f"not hashing: {catalogdb.write_refusal(prj.root)}", flush=True)
+        print(f"not hashing: {catalogdb.write_refusal(prj.root) or 'the dashboard that started it has ended'}",
+              flush=True)
         os.close(fd)
         return 0
     say = lambda m: print(m, flush=True)
@@ -742,6 +861,8 @@ def main(argv=None) -> int:
     c.add_argument("--job", default=None)
     a = ap.parse_args(argv)
     if a.cmd == "hash":
+        if os.environ.get(PARENT_ENV, "").strip():          # (started by a dashboard: it ends with it, _end_with_parent;
+            threading.Thread(target=_end_with_parent, name="hasher-parent", daemon=True).start()   # by hand: never)
         return run_hasher(a.root)
     from .project import Project
     r = check(Project(a.root), a.job, log=print)

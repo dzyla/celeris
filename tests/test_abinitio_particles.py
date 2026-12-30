@@ -25,6 +25,10 @@ from celeris.maputil import read_mrc
 pytestmark = pytest.mark.skipif(not gpu.count(), reason="needs a GPU (or CELERIS_DEVICE=cpu)")
 
 BOX, APIX, N, NOISE, DIAM, DUP = 64, 4.0, 3000, 1.5, 180.0, 400
+# the tests that are not about the band or the shift range keep the standard band and a tenth of the mask as shift
+# range: band auto and the range for picks nothing aligned (a quarter of the mask) made this file 4.9x slower
+# (positivity 29 -> 446 s, extract 29 -> 345 s on an RTX 4500 Ada); test_band_high_job_default_route runs band auto
+PINNED = dict(band="standard", sgd_shift_a=0.1 * DIAM)
 DEFOCUS = (12000.0, 16000.0, 20000.0, 24000.0)
 
 
@@ -113,7 +117,7 @@ def sim(tmp_path_factory):
 
 def test_extract_job_directly(sim):
     prj, ex = sim["prj"], sim["ex"]
-    s = jobs.InitialModelSettings(diameter_a=DIAM, max_res_a=8.0, seed=0)
+    s = jobs.InitialModelSettings(**PINNED, diameter_a=DIAM, max_res_a=8.0, seed=0)
     j = jobs.initial_model_job(prj, ex, s)
     assert j.params["start"] == "particles" and j.params["class2d"] == ex.id
     summ = jobs.run_initial_model(prj, j, log=lambda *a: None)
@@ -199,7 +203,7 @@ def test_seeds_find_the_fold(sim):
 
 def test_two_models_each_from_a_random_start(sim, tmp_path):
     prj, ex = sim["prj"], sim["ex"]
-    j = jobs.initial_model_job(prj, ex, jobs.InitialModelSettings(diameter_a=DIAM, max_res_a=8.0, n_models=2,
+    j = jobs.initial_model_job(prj, ex, jobs.InitialModelSettings(**PINNED, diameter_a=DIAM, max_res_a=8.0, n_models=2,
                                                                   sgd_rounds=20))
     summ = jobs.run_initial_model(prj, j, log=lambda *a: None)
     j = prj.job(j.id)
@@ -218,7 +222,7 @@ def test_max_particles_and_start_rules(sim):
     with pytest.raises(ValueError, match="no 2D classes"):
         jobs.initial_model_job(prj, ex, jobs.InitialModelSettings(start="classes"))
     logs = []
-    j = jobs.initial_model_job(prj, ex, jobs.InitialModelSettings(diameter_a=DIAM, max_res_a=8.0, max_particles=800,
+    j = jobs.initial_model_job(prj, ex, jobs.InitialModelSettings(**PINNED, diameter_a=DIAM, max_res_a=8.0, max_particles=800,
                                                                   sgd_rounds=6))
     summ = jobs.run_initial_model(prj, j, log=logs.append)
     assert summ["particles_input"] == N and summ["particles"] <= 800
@@ -231,7 +235,7 @@ def test_sgd_runs_with_one_pose_per_particle(sim, monkeypatch):
     import json
     monkeypatch.setenv("CELERIS_SGD", json.dumps({"topk": 1}))
     prj, ex = sim["prj"], sim["ex"]
-    j = jobs.initial_model_job(prj, ex, jobs.InitialModelSettings(diameter_a=DIAM, max_res_a=8.0, max_particles=800,
+    j = jobs.initial_model_job(prj, ex, jobs.InitialModelSettings(**PINNED, diameter_a=DIAM, max_res_a=8.0, max_particles=800,
                                                                   sgd_rounds=6, sgd_starts=1))
     summ = jobs.run_initial_model(prj, j, log=lambda *a: None)
     assert summ["particles"] <= 800
@@ -265,7 +269,7 @@ def test_positivity_clamp_only_where_asked(sim, monkeypatch):
     prj, ex = sim["prj"], sim["ex"]
     for share, want in ((0.0, [False] * 10), (0.1, [True] + [False] * 9), (0.5, [True] * 5 + [False] * 5)):
         calls.clear()
-        j = jobs.initial_model_job(prj, ex, jobs.InitialModelSettings(diameter_a=DIAM, max_res_a=8.0, max_particles=800,
+        j = jobs.initial_model_job(prj, ex, jobs.InitialModelSettings(**PINNED, diameter_a=DIAM, max_res_a=8.0, max_particles=800,
                                                                       sgd_rounds=10, sgd_starts=1, sgd_positive=share))
         jobs.run_initial_model(prj, j, log=lambda *a: None)
         assert calls[:10] == want, (share, calls)
@@ -456,6 +460,36 @@ def test_fold_stage_first(sim, monkeypatch):
     assert not torch.allclose(h0.ft[:, ~low], h1.ft[:, ~low], atol=1e-6)
 
 
+def test_local_shifts_and_stop_on_half_sums(sim):
+    """RandomStart.local_shift_a: after the fold stage every particle's shift is found once and the rounds search only
+    that far about each particle's last shift; stop_sums ends the extra rounds when the one map's half sums stop
+    improving. The fold is still right."""
+    from celeris.session import Session
+    from celeris.export import job_source
+    ex = sim["ex"]
+    src = job_source(ex.path)
+    uid = src.parts["celUid"].to_numpy(np.int64)
+    ref = np.argsort(sim["uid"])
+    truth_of = np.searchsorted(sim["uid"][ref], uid)
+    ses = Session(ex.path + "_local", log=lambda *a: None)
+    ses.load(src, diameter=DIAM, max_res=8.0, gpus="auto", image_mask_a=-1.0, nyquist_margin=1.0)
+    clf = ses.clf
+    clf._wait_loaded(clf.N)
+    fold = sgd3d.RandomStart(rounds=16, res_end=14.0)
+    rs = sgd3d.RandomStart(rounds=8, res_start=12.0, res_end=10.0, fold=fold, sums=0.9, extra_rounds=12, patience=2,
+                           local_shift_a=8.0, stop_sums=True)
+    d = ex.path + "_local_run"
+    logs = []
+    sgd3d.run_particles(clf, d, ab.AbinitioParams(seed=1), rs, log=logs.append)
+    assert any("every particle's shift found in the fold stage's map" in str(x) for x in logs)
+    stops = [str(x) for x in logs if "stopped after round" in str(x)]
+    assert all("half sets' FSC" in x for x in stops)
+    with np.load(d + "/poses.npz") as z:
+        idx = z["idx"]
+        A_est = ab.euler_to_matrix(*(torch.as_tensor(z[k]) for k in ("rot", "tilt", "psi")))
+    assert _consistency(A_est, sim["A"][ref][truth_of[idx]]) > 0.7
+
+
 def test_band_high_job_default_route(sim, monkeypatch):
     """InitialModel band high through the job, its default route (one map, no half-set SGD): the fold stage's SGD from
     the random start, then the high band's from its map with decayed Fourier sums of both half sets' batches, coarse to
@@ -496,11 +530,13 @@ def test_band_high_job_default_route(sim, monkeypatch):
     from celeris import jobs_initial, jobs_hetero  # (split: patched where used)
     for _mod in (jobs, jobs_initial, jobs_hetero):
         monkeypatch.setattr(_mod, "session_3d", ses3d)
-    s = jobs.InitialModelSettings(diameter_a=DIAM, seed=0, band="high", sgd_rounds=12, sgd_starts=1)
+    # band auto: a 180 A mask is a small particle (sgd3d.BAND_HIGH_MASK_A), so the job takes the high band itself
+    s = jobs.InitialModelSettings(diameter_a=DIAM, seed=0, sgd_rounds=12, sgd_starts=1, sgd_shift_a=PINNED["sgd_shift_a"])
+    assert s.band == "auto"
     j = jobs.initial_model_job(prj, ex, s, label="band_high")
     logs = []
     summ = jobs.run_initial_model(prj, j, log=logs.append)
-    assert prj.job(j.id).status == "finished" and summ["band"] == "high"
+    assert prj.job(j.id).status == "finished" and summ["band"] == "high" and "small particle" in summ["band_auto"]
     top = seen["top"]
     _, _, load = sgd3d.band_settings("high", top.fold, apix=APIX)
     # the wiring: no alignment circle, particles loaded to the band's resolution, refinement from the placement's
@@ -526,3 +562,36 @@ def test_band_high_job_default_route(sim, monkeypatch):
     assert lim["poses from the stage before the halves were split"] == pytest.approx(summ["sgd_res_a"], abs=0.01)
     assert rec["shared_reference_a"] == pytest.approx(min(lim.values()), abs=0.01)
     assert summ.get("resolution_not_a_test")        # (Nyquist 8 A lies inside the 7.6 A band the halves shared)
+
+
+def test_third_start_only_when_the_first_two_disagree(monkeypatch):
+    """RandomStart.start_agree: two starts whose maps agree at least that much end the starts (the mean of the two is
+    the result); below it the third runs; 0 runs every start."""
+    import types
+    from celeris import voltools
+    runs = []
+
+    class Fake:
+        b = 8
+
+        def __init__(self, n):
+            self.n = n
+
+        def real(self):
+            return torch.full((2, 2, 2), float(self.n))
+
+    monkeypatch.setattr(sgd3d, "sgd_from_random", lambda clf, idx, sym, rs, seed, **kw: (runs.append(1), Fake(len(runs)))[1])
+    monkeypatch.setattr(sgd3d, "_heldout_fit", lambda clf, held, V, rs, **kw: float(V.n))
+    monkeypatch.setattr(sgd3d, "_agreement_choice", lambda Vs, apix, **kw: (Vs[0], dict(chosen="x")))
+    cc = {"v": 0.9}
+    monkeypatch.setattr(voltools, "align_maps", lambda *a, **k: dict(score=cc["v"]))
+    clf = types.SimpleNamespace(box_a=100.0)
+    said = []
+    for agree, c, want in ((0.8, 0.9, 2), (0.8, 0.5, 3), (0.0, 0.9, 3)):
+        runs.clear(), said.clear()
+        cc["v"] = c
+        sgd3d._best_of_starts(clf, torch.arange(10000), "C1", sgd3d.RandomStart(n_starts=3, start_agree=agree), 0,
+                              log=said.append)
+        rec = sgd3d._best_of_starts.last
+        assert len(runs) == want == rec["executed"] and len(rec["fits"]) == want
+        assert ("not run" in " ".join(map(str, said))) == (want == 2)

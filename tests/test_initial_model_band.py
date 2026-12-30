@@ -24,7 +24,8 @@ from celeris.jobspec import settings_of, version_of
 
 
 def test_settings_version_and_migrate():
-    assert version_of(jobs.InitialModelSettings) == 5 and jobs.InitialModelSettings().band == "standard"
+    assert version_of(jobs.InitialModelSettings) == 5 and jobs.InitialModelSettings().band == "auto"   # (band auto:
+    # tests/test_initial_model_route.py)
     old = settings_of(SimpleNamespace(params=dict(settings_version=4, start="particles")), jobs.InitialModelSettings)
     assert old.band == "standard"
     kept = settings_of(SimpleNamespace(params=dict(settings_version=5, band="high")), jobs.InitialModelSettings)
@@ -48,6 +49,8 @@ def test_high_band_settings():
     assert all(getattr(out, k) == v for k, v in sgd3d.HIGH_C2F.items()) and out.coarse > 0 and rs.coarse == 0.0
     assert 0 < out.coarse_from < 1                     # the grid search first (a random start's fold), then coarse to fine
     assert out.extra_rounds == sgd3d.HIGH_EXTRA > 0 and rs.extra_rounds == 0
+    assert out.max_shifts == sgd3d.HIGH_MAX_SHIFTS > 0 and rs.max_shifts == 0       # (the fold stage: sgd_from_random
+    # hands the band's cap on; the standard band keeps its grid)
     assert out.split_a == 0.0 and out.choose == rs.choose            # gold-standard halves: an option (HIGH_GOLD)
     assert sgd3d.HIGH_GOLD["split_a"] > 0 and sgd3d.HIGH_GOLD["choose"] == "halves"
     assert prm == dict(res_start=pytest.approx(out.place_res), global_iters=0)

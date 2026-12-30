@@ -15,6 +15,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const isNum = v => typeof v === 'number' && isFinite(v);
+  // the report's work - free limit (modelval.work_free_limit: 0.06 up to 3 A, x (d / 3 A)^3 beyond), computed as there when absent
+  const wfLimitOf = RS => isNum(RS.work_minus_free_limit) ? RS.work_minus_free_limit
+    : 0.06 * Math.max(1, (isNum(RS.work_free_band_a) && RS.work_free_band_a > 0 ? RS.work_free_band_a : 3) / 3) ** 3;
   const num = (v, d = 2) => isNum(v) ? v.toFixed(d) : '–';
 
   // [{label, ok: true / false / null (not measured), v: text, kind: the Fix filter, seq: a sequence item, hint}]
@@ -56,8 +59,8 @@
     const nr = extra.residues || 0, nq = extra.outside;
     out.push({label: 'Residues outside density', ok: isNum(nq) && nr ? nq <= Math.max(1, 0.01 * nr) : null, v: isNum(nq) ? `${nq}` : '–',
       hint: 'residues whose Q is more than 0.3 below the expected; ≤ 1 % of the residues', kind: 'q'});
-    if (isNum(RS.work_minus_free_mean)) out.push({label: `FSC work / free (refined against half ${RS.work_half || RS.use_half || ''})`, ok: RS.work_minus_free_mean < 0.05,
-      v: num(RS.work_minus_free_mean, 3), hint: 'work − free mean to the resolution; > 0.05: overfitted to the work half'});
+    if (isNum(RS.work_minus_free_mean)) out.push({label: `FSC work / free (refined against half ${RS.work_half || RS.use_half || ''})`, ok: RS.work_minus_free_mean <= wfLimitOf(RS),
+      v: num(RS.work_minus_free_mean, 3), hint: `work − free mean to the resolution; above ${num(wfLimitOf(RS), 3)} (the limit at that resolution): overfitted to the work half`});
     else out.push({label: 'FSC work / free', ok: null, v: 'not tested', hint: 'a refinement against one half map (Refine model in map, use_half) tests for overfitting against the other'});
     // residues the user kept with their outlier (Fix > keep as is, fixall.py): listed for the deposition's notes
     const kept = extra.kept || [];

@@ -15,10 +15,10 @@ import numpy as np
 
 from .project import Job, Project, class_table, has_classes
 from .jobinputs_core import (
-    Cached, _reg, type_holds, holds, input_refusal, parse_ref, images_of, poses_of, ab_drew, drawn_uids, drawn_from,
+    Cached, _reg, one_registry, type_holds, holds, input_refusal, parse_ref, images_of, poses_of, _own_poses, poses_lineage, poses_candidates, poses_via_text, ab_drew, drawn_uids, drawn_from,
     refinement_behind, resolve_particles, join_list, _fields, _f, resolution, _geometry, _ang, _empty, _uids
 )
-from .jobinputs_apply import KEEPS_CLASSES, separate_frames, frames_text, _pending_model_input, _helical_hetero
+from .jobinputs_apply import KEEPS_CLASSES, inherited_start_left, upstream_start, separate_frames, frames_text, _pending_model_input, _helical_hetero
 from .jobinputs_join import joinable, plan_join
 
 
@@ -70,13 +70,15 @@ def card(project: Project, job: Job, summ: dict, kind: str, reg=None, cls: int =
         d["poses"] = dict(id=job.id, name=job.name, type=job.type, resolution_a=round(qr, 2) if qr else None)
     elif kind in ("particles", "poses"):
         try:
-            q = poses_of(project, job, reg)
+            q, path, _ = poses_lineage(project, job, reg)
         except (ValueError, KeyError):
-            q = None
+            q, path = None, []
         if q is not None:
             qs = summ if q.id == job.id else project.summary_of(q)
             qr = resolution(qs, cls if q.id == job.id else 0)
             d["poses"] = dict(id=q.id, name=q.name, type=q.type, resolution_a=round(qr, 2) if qr else None)
+            if path:                                # found upstream: "3D poses from TemplateMatch 088 via Class2D 092"
+                d["poses"].update(upstream=True, via=poses_via_text(path).strip())
         else:
             d["poses"] = None
     if "map" in h:
@@ -163,8 +165,9 @@ def card_text(d: dict) -> str:
         elif p["id"] == d.get("id"):
             parts.append("with its poses")
         else:
-            parts.append(f"poses from {p['type']} {p['id']:03d}" + (f" ({_ang(p['resolution_a'])})"
-                                                                   if p.get("resolution_a") else ""))
+            parts.append(("3D poses" if p.get("upstream") else "poses") + f" from {p['type']} {p['id']:03d}"
+                         + (f" ({_ang(p['resolution_a'])})" if p.get("resolution_a") else "")
+                         + (f" {p['via']}" if p.get("via") else ""))
     return " · ".join(parts)
 
 
@@ -172,6 +175,11 @@ def candidates(project: Project, job_type: str, input_name: str, summaries: dict
                exclude: tuple = ()) -> list[dict]:
     """The jobs an input of a job type can take, newest first, as cards (classes of a multi-class job inside its
     card). summaries: {job id: summary} (the dashboard's cache), else read."""
+    with one_registry():                          # (the frame checks per job asked the registry again each time)
+        return _candidates(project, job_type, input_name, summaries, exclude)
+
+
+def _candidates(project, job_type, input_name, summaries, exclude):
     reg = _reg()
     sp = reg.get(job_type)
     if sp is None:
@@ -206,6 +214,32 @@ def candidates(project: Project, job_type: str, input_name: str, summaries: dict
                 c["need_class"] = f"{job_type} cannot take the whole of {j.name}: " + frames_text(im, range(1, M + 1))
         out.append(c)
     return sorted(out, key=lambda c: -c["id"])
+
+
+def inherited_poses_note(project: Project, job_type: str, inputs: dict, settings: dict | None = None) -> str:
+    """ "3D poses from TemplateMatch 088 via Class2D 092" when a job of this type made from these inputs would take
+    3D poses found upstream of its particles (poses_lineage; jobinputs.apply's rule: its poses input left empty, a
+    type it takes, no other reference map given), else "". The Jobs graph says it when a draft is wired."""
+    reg = _reg()
+    sp = reg.get(job_type)
+    poses_in = next((i for i in sp.inputs if i.kind == "poses"), None) if sp is not None else None
+    if poses_in is None or (inputs or {}).get(poses_in.name) not in (None, "", 0):
+        return ""
+    for i in sp.inputs:
+        v = (inputs or {}).get(i.name)
+        if i.kind != "particles" or i.many or v in (None, "", 0) or len(join_list(v) or ()) > 1:
+            continue
+        try:
+            j = project.job(parse_ref((join_list(v) or [v])[0])[0])
+            q, path, _ = poses_lineage(project, j, reg)
+        except (ValueError, KeyError, TypeError):
+            continue
+        if q is not None and path and q.type in poses_in.types:
+            q = upstream_start(project, sp, j, q, inputs or {}, reg, settings)
+            if q is not None:
+                path = next((p_ for c_, p_ in poses_candidates(project, j, reg)[0] if c_.id == q.id), path)
+                return f"3D poses from {q.type} {q.id:03d}{poses_via_text(path)}"
+    return ""
 
 
 def resolve_text(project: Project, job_type: str, inputs: dict, settings: dict | None = None) -> dict:
@@ -255,9 +289,21 @@ def resolve_text(project: Project, job_type: str, inputs: dict, settings: dict |
         except (ValueError, KeyError) as e:
             out[i.name] = str(e)
             continue
-        q = r["poses"]
+        q, via, up = r["poses"], "", False
+        if q is not None and q.id != r["job"].id:   # found upstream (poses_lineage): a default only where this job
+            try:                                    # takes such poses and no other reference map starts it (apply)
+                path = poses_lineage(project, r["job"], reg)[1]
+            except (ValueError, KeyError):
+                path = []
+            if path and (poses_in is None or q.type not in poses_in.types):
+                q = None
+            elif path:
+                q = upstream_start(project, sp, r["job"], q, inputs or {}, reg, settings)
+                if q is not None:
+                    path = next((p_ for c_, p_ in poses_candidates(project, r["job"], reg)[0] if c_.id == q.id), path)
+                    via, up = poses_via_text(path), True
         if poses_in is not None and (inputs or {}).get(poses_in.name) not in (None, "", 0):
-            q = project.job(parse_ref(inputs[poses_in.name])[0])
+            q, via, up = project.job(parse_ref(inputs[poses_in.name])[0]), "", False
         if "poses" in i.require:
             b = refinement_behind(project, r["job"], reg) if r["job"].type in i.also else None
             q = b[0] if b else r["job"]
@@ -265,6 +311,10 @@ def resolve_text(project: Project, job_type: str, inputs: dict, settings: dict |
         if r["job"].type in TOMO_POSE_JOBS:         # (its own poses: the particles it used)
             q, n = r["job"], _tomo_used(project, r["job"])
         parts = [f"{n:,} particles" if n is not None else "particles"]
+        if up and q is not None and n is not None:   # poses found upstream that do not cover every particle: said
+            total = count(project, r["images"], None)
+            if total is not None and n < total:
+                parts[0] = f"{n:,} of {total:,} particles have poses in {q.type} {q.id:03d} (the others are left out)"
         if q is not None and not r["classes"] and ab_drew(project, q):    # an InitialModel's random draw
             dr = drawn_from(project, q, reg)
             whole = r["job"].id == q.id or (dr is not None and r["images"].id == dr.id)
@@ -291,7 +341,8 @@ def resolve_text(project: Project, job_type: str, inputs: dict, settings: dict |
             parts.append("no 3D poses" + (" (searched from the reference map)" if job_type == "Refine3D" else ""))
         else:
             qr = resolution(project.summary_of(q), r["classes"][0] if r["classes"] and q.id == r["job"].id else 0)
-            parts.append(f"poses from {q.type} {q.id:03d}" + (f" ({_ang(qr)})" if qr else ""))
+            parts.append(("3D poses" if up else "poses") + f" from {q.type} {q.id:03d}"
+                         + (f" ({_ang(qr)})" if qr else "") + via)
         if r["classes"]:
             parts.append(f"class {r['classes'][0]}")
         out[i.name] = " · ".join(parts)
@@ -494,7 +545,8 @@ def _route_sites(project, j, s, add, applied_sym):
         add("Reconstruct", {"particles": images_of(project, j).id, "poses": j.id},
             f"one map of every class, each class's poses turned by the {g} operator that brings its map onto the "
             f"largest class's: a partner at one of the {g} sites, classified in a mask over all of them, at one "
-            "site", settings=dict(align_classes=g, sym="C1"), title="Reconstruct, classes turned onto one site")
+            "site", settings=dict(align_classes=g, sym="C1"), title="Reconstruct, classes turned onto one site",
+            lift=True)                              # (the classes' result asks for it: first in the page's menu)
     except (ValueError, KeyError, TypeError):
         return
 
@@ -593,8 +645,9 @@ def prefill(project: Project, job_type: str, given: dict | None = None, from_ref
             if base.type in TOMO_PARTICLE_JOBS:     # tilt-stack particles: their own poses (or none), never another
                 continue                            # job's single-particle alignment
             if "poses" in holds(project, base, reg) or poses_in is not None and ins.get(poses_in.name) \
-                    or poses_of(project, base, reg) is not None:
-                continue                            # it brings its own poses (or the user chose them)
+                    or _own_poses(project, base, reg) is not None:
+                continue                            # it brings its own poses (or the user chose them); poses found
+                # upstream of it (poses_lineage) are the default only when no newer alignment of the family is
         from .jobspec import input_classes
         a = recentred_on(project, base, newest_alignment(project, base, require=i.require, types=tuple(i.types),
                                                          reg=reg), poses_in.types if poses_in else i.types, reg)

@@ -1,16 +1,13 @@
 # Job files of the compared programs (preprint, 2026-11-21)
 
-Copied from the source projects; host names and user IDs replaced by placeholders (<host>, <user>), so that the settings of the comparison runs the preprint cites are kept
+Copied from the source projects; host names and user IDs replaced by placeholders (<host>, <user>), nothing else changed so that the settings of the comparison runs the preprint cites are kept
 with the records. Small text files only; no maps, particles or logs.
 
 ## cryoSPARC v5.0.6, benchmark project P2 (<host>, <data>/CS-celeris-benchmark)
 
-`cryosparc-P2/<Jnn>/job.json` for every job named in the records csbench-walltime,
-csbench-rerun, csbench-cb1-rerun and csbench-cb1-idle, plus J42 (the HCN1 reconstruction at NU J41's poses of
-docs/benchmark-vs-cryosparc.md). No job had a note.txt. Each file keeps the job's uid, type, title, version, status,
-parents, children and time stamps, the machine and resources it ran on, its input connections, the parameters set by
-hand (`params_spec`) and every parameter value the run used (`params`, name and value). The job type's parameter
-schema, its defaults and the program's help texts are not kept.
+`cryosparc-P2/<Jnn>/job.json` for every job named in the records csbench-walltime-2026-11-17,
+csbench-rerun-2026-11-17, csbench-cb1-rerun-2026-11-17 and csbench-cb1-idle-2026-11-25, plus J42 (the HCN1 reconstruction at NU J41's poses of
+docs/benchmark-vs-cryosparc.md). No job had a note.txt.
 
 | Job | Type | Row |
 |---|---|---|
@@ -46,7 +43,8 @@ system journal of 2026-11-03 local time). Times below are UTC; local time is UTC
   disk. Two of them reached their 64 GB memory limit and were stopped by the out-of-memory daemon during J83 and J101.
   Only J85 shared its own card (with J86, above).
 - The load average of that session was not recorded. None of the cryoSPARC times is therefore an idle-machine time
-  (the preprint says so).
+  (the preprint says so from its fifth revision); reruns under the idle protocol were approved by the owner on
+  2026-11-25.
 
 ## RELION 5 tutorial projects
 
@@ -63,7 +61,7 @@ system journal of 2026-11-03 local time). Times below are UTC; local time is UTC
 ## RELION 5 vs Celeris on small sets (record relion-compare)
 
 `relion-compare/`: RELION 5.0.1 `job.star` and `note.txt` of every RELION job of the record relion-compare
-(`benchmarks/relion-compare.md`, data file relion-compare), and Celeris `job.json` of every Celeris job
+(`benchmarks/relion-compare-2026-11.md`, data file relion-compare-2026-11), and Celeris `job.json` of every Celeris job
 it compares. Names are `<set>_<program>_<step>[<arm>]_<file>` with set bgal (beta-gal, EMPIAR-10204, 4,452 particles),
 t20s (T20S, EMPIAR-10025, 10,074) or hcn1 (HCN1, EMPIAR-10081, a random 8,000), step refine3d / class2d /
 initialmodel / maskcreate (RELION) or refine / class2d / abinitio (Celeris), and arm:

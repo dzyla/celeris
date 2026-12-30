@@ -71,16 +71,17 @@ true maps, masked and low-passed as the modes) along the solved modes.
 | easy | motion R^2 | 0.849 |
 | easy | half-set \|cc\| modes 1 / 2 / 3 | 0.945 / 0.830 / 0.115 |
 | easy | held-out log-likelihood | 4784.57 |
-| easy | time (one solve) / peak GPU memory | 11.9 s / 2.6 GB |
-| hard | k-NN state accuracy / ARI | 0.957 / 0.190 |
+| easy | time (one solve) / peak GPU memory | 12.7 s / 2.6 GB |
+| hard | k-NN state accuracy / ARI | 0.957 / 0.282 |
 | hard | motion R^2 / map dcc | 0.938 / 0.942 |
 | hard | variance captured | 0.895 |
-| hard | half-set \|cc\| modes 1-8 | 0.76 0.78 0.90 0.86 0.66 0.63 0.31 0.03 |
+| hard | half-set \|cc\| modes 1-8 | 0.74 0.76 0.90 0.86 0.66 0.63 0.31 0.03 |
 | hard | held-out log-likelihood | 3924.69 |
-| hard | time (one solve) / peak GPU memory | 89.8 s / 4.2 GB |
+| hard | time (one solve) / peak GPU memory | 43.3 s / 4.1 GB |
 
-The solve times in this table are those of a slower implementation; the synthetic hard scene takes 32.0 s per solve
-with the implementation described under "Solver implementation and timing".
+The *easy* and *hard* rows are those of the 0.4.4 run in
+[variability-jobs-044.json](../records/data/variability-jobs-044.json) (one RTX A5000 of a cluster node shared with
+other jobs); the other rows are development runs.
 
 The hard scene's modes 1 and 2 have nearly equal variance (sd 0.215 / 0.213 of |mean|; true 0.235 / 0.220), so each
 is defined only up to a rotation within their plane, which lowers their matched per-mode half-set |cc|. Ablations on
@@ -127,7 +128,7 @@ held-out particles, the reverse, and the canonical correlations.
 | reproducible modes / halves' subspace overlap | 4 / 0.35 |
 | job time / full solve | 6,630 s / 3,510 s |
 
-139,710 particles were imported. On the synthetic hard scene the solver peaks at 4.2 GB of GPU memory.
+139,710 particles were imported. On the synthetic hard scene the solver peaks at 4.1 GB of GPU memory.
 
 ## Solver implementation and timing
 
@@ -151,10 +152,66 @@ The same benchmarks with this implementation (one RTX 4500 Ada; 8 modes, half ch
 | half-set \|cc\| modes 1-8 | 0.94 0.91 0.79 0.62 0.07 0.22 0.02 0.07 | 0.85 0.80 0.48 0.46 0.44 0.44 0.11 0.08 |
 | reproducible modes (\|cc\| >= 0.5) | 4 | 2 |
 
-Synthetic hard scene (one RTX PRO 4000): 32.0 s per solve (k-NN 0.957, held-out 3924.69, variance captured 0.895).
+Synthetic hard scene (one RTX A5000 of a shared node): 43.3 s per solve (k-NN 0.957, held-out 3924.69, variance captured 0.895).
 `pilot_weight` 0.2 on EMPIAR-10076 was mixed (mode 6 |cc| 0.18 to 0.31, minor ARI 0.447 to 0.417), so it is not the
 default. The deposited EMPIAR-10180 stacks hold six corrupt particle images (values up to ~1e34); the loader blanks
 such images (`engine.NORM_MAX`).
+
+### Clusters with each particle's coordinate noise
+
+Each particle's coordinates are posterior means under the unit prior, with posterior standard deviations
+(`mode_k_sd`). A particle whose images show a mode weakly has its mean pulled towards zero, and a Gaussian mixture of
+the means places such particles in a cluster near the centre or widens the other clusters. ModeMaps clusters with
+`deconvolve` (opt-in; off by default) fit the mixture to the particles' measurements and their noise (extreme
+deconvolution, Bovy et al. 2011): the measurement $E / (1 - s^2)$ with noise variance $s^2 / (1 - s^2)$, and a diagonal
+spread per cluster. Measured on the solver of "Solver implementation and timing" (one RTX PRO 4500 or RTX 4500 Ada; 8
+modes, half check on, box 128), ARI of the clusters (as many as labels; seeds 0 and 1 of the mixture's starts) against
+the labels:
+
+| | mixture of the means | with the coordinate noise |
+|---|---|---|
+| EMPIAR-10076, 80,509 particles of the 5 published major classes | 0.631 / 0.650 | 0.736 / 0.735 |
+| the same, cryoDRGN's published z, Gaussian mixture | 0.655 / 0.670 | - |
+| four synthetic two-state sets of 50,000 particles (minority 10 to 30 %), range | 0.942 - 0.990 | 0.939 - 0.990 |
+| a fifth set with a 5 % minority (no mode separates it) | 0.004 / -0.019 | -0.025 / 0.042 |
+
+On the four synthetic sets the change ranges from -0.003 to +0.002 (one set: 0.9417 to 0.9385, 30 of 50,000
+particles assigned differently). A full spread per cluster instead of a diagonal one gave the same scores on the
+synthetic sets. The variant was chosen on the synthetic sets; EMPIAR-10076 had been looked at once before the choice
+(a shared spread for all clusters scored 0.730 there and was unstable on one synthetic set). With the consensus
+poses of the same 80,509 particles instead of cryoSPARC's (8 modes, seeds 0 - 2) the scores were 0.631 - 0.650
+without and 0.735 with the coordinate noise.
+
+Sets that played no part in choosing the variant (no labelled real data set other than EMPIAR-10076 was available):
+synthetic particles with two or three planted states, 40,000 - 50,000 each. Seven two-state sets carry the views,
+defocus values and per-shell SSNR of a public beta-galactosidase data set, at the poses of a consensus refinement
+(Modes3D: 3 modes, the region's focus mask); three sets are at their true poses (3 modes, no mask), one with three
+states and two with a 10 % or a 5 % minority state. ARI against
+the states, mean of mixture seeds 0 - 4 (their range in brackets), and the mean ARI between the clusterings of two
+seeds:
+
+| set (minority) | mixture of the means | with the coordinate noise | seeds agree, without / with |
+|---|---|---|---|
+| 5 % of the mass absent (50 %) | 0.436 [0.435, 0.437] | 0.418 [0.393, 0.432] | 0.98 / 0.79 |
+| 10 % of the mass absent (50 %) | 0.646 [0.645, 0.646] | 0.637 [0.636, 0.640] | 1.00 / 0.99 |
+| 10 % of the mass absent in one copy (50 %) | 0.828 [0.828, 0.828] | 0.828 [0.828, 0.828] | 1.00 / 1.00 |
+| a partner of 3 % of the mass bound (20 %) | 0.200 [0.142, 0.242] | -0.031 [-0.091, 0.006] | 0.62 / 0.09 |
+| the same partner (50 %) | 0.171 [0.143, 0.211] | 0.176 [0.049, 0.230] | 0.84 / 0.33 |
+| a domain of 7 % of the mass turned 10 deg (50 %) | 0.225 [0.224, 0.226] | 0.231 [0.229, 0.233] | 0.99 / 0.99 |
+| the same domain turned 15 deg (50 %) | 0.487 [0.486, 0.487] | 0.489 [0.487, 0.489] | 1.00 / 0.99 |
+| three states (10 / 45 / 45 %) | 0.660 [0.617, 0.801] | 0.732 [0.725, 0.738] | 0.82 / 0.99 |
+| two sets with a 10 % and a 5 % state that no mode separates (half-set cc of every mode at most 0.02) | 0.004, -0.001 | 0.002, -0.001 | - |
+
+With three or more states the noise-aware mixture separated the states better (EMPIAR-10076, the three-state set),
+with two states it was equal (within 0.006) or worse; on the set with a 20 % partner its clusters no longer followed the states (in
+one seed one cluster held 2 of 50,000 particles). The reported noise is calibrated there (the variance of the
+measurements equals 1 + the mean noise variance within 10 % in every fifth of the particles by noise), so the loss is
+not a mis-stated noise level. On subtomograms (simulated tilt series, 576 particles, 31 tilts, two or three planted
+states, 48 sets) the two mixtures were equal where a domain was strong; with a weak domain at the lower of two noise
+levels the noise-aware mixture scored higher on all four three-state sets (0.38 - 0.44 against 0.24 - 0.37), at the
+higher level neither found the states, and on two-state sets it was mixed. On two
+real subtomogram sets without labels (HIV-1 capsid lattice, 20,801 particles; ribosomes in cells, 3,866) neither agreed
+better between half-set models or seeds in every case. The noise-aware mixture is therefore an option, not the default.
 
 ## Summary
 

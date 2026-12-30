@@ -1,19 +1,311 @@
 {
   "network": "celeris/picknet.pt (DeepPick general model)",
-  "rule": "Training sets: every micrograph of each set that holds at least one curated particle; every set weighted equally. Test sets: never in training; scored on their odd micrographs (pb.BenchSet.stems()[1::2]).",
-  "sets": {
-    "cryoppp_10028": {"role": "train", "source": "CryoPPP EMPIAR-10028", "fetch": "fetch_cryoppp.py 10028", "micrographs": 300, "particles": 26391, "excluded_as_negatives": 10303, "diameter_a": 255.1},
-    "cryoppp_10075": {"role": "train", "source": "CryoPPP EMPIAR-10075", "fetch": "fetch_cryoppp.py 10075", "micrographs": 299, "particles": 12682, "excluded_as_negatives": 1210, "diameter_a": 229.7},
-    "cryoppp_10077": {"role": "train", "source": "CryoPPP EMPIAR-10077", "fetch": "fetch_cryoppp.py 10077", "micrographs": 300, "particles": 31919, "excluded_as_negatives": 18771, "diameter_a": 213.0},
-    "cryoppp_10093": {"role": "train", "source": "CryoPPP EMPIAR-10093", "fetch": "fetch_cryoppp.py 10093", "micrographs": 295, "particles": 56394, "excluded_as_negatives": 11032, "diameter_a": 178.4},
-    "cryoppp_10005": {"role": "train", "source": "CryoPPP EMPIAR-10005", "fetch": "fetch_cryoppp.py 10005 --diameter 150", "micrographs": 29, "particles": 5374, "excluded_as_negatives": 457, "diameter_a": 150.0},
-    "cryoppp_10240": {"role": "train", "source": "CryoPPP EMPIAR-10240", "fetch": "fetch_cryoppp.py 10240", "micrographs": 299, "particles": 85958, "excluded_as_negatives": 13510, "diameter_a": 145.3},
-    "cryoppp_10289": {"role": "train", "source": "CryoPPP EMPIAR-10289", "fetch": "fetch_cryoppp.py 10289", "micrographs": 300, "particles": 61517, "excluded_as_negatives": 34833, "diameter_a": 169.6},
-    "cryoppp_10017": {"role": "train", "source": "CryoPPP EMPIAR-10017", "fetch": "fetch_cryoppp.py 10017 --diameter 180", "micrographs": 84, "particles": 49391, "excluded_as_negatives": 18201, "diameter_a": 180.0},
-    "t20s": {"role": "train", "source": "EMPIAR-10025 (19 micrographs, motion-corrected and CTF-fitted by Celeris MotionCtf; particle centres of a 3D refinement)", "fetch": "export_sets.py t20s --micrographs DIR", "micrographs": 19, "particles": 10000, "excluded_as_negatives": 0, "diameter_a": 120.0, "tables": ["data/t20s_micrographs.csv", "data/t20s_particles.csv.gz"]},
-    "cryoppp_10081": {"role": "test", "source": "CryoPPP EMPIAR-10081", "fetch": "fetch_cryoppp.py 10081 --diameter 150", "micrographs": 300, "particles": 39352, "diameter_a": 150.0},
-    "cryoppp_10345": {"role": "test", "source": "CryoPPP EMPIAR-10345", "fetch": "fetch_cryoppp.py 10345 --apix 1.345 --diameter 199.85", "micrographs": 295, "particles": 15894, "diameter_a": 199.85},
-    "bgal": {"role": "test", "source": "RELION 3 beta-galactosidase tutorial (EMPIAR-10204), particles of the tutorial's 2D-cleaned extraction", "fetch": "export_sets.py bgal --micrographs DIR", "micrographs": 24, "particles": 4452, "diameter_a": 150.0, "tables": ["data/bgal_micrographs.csv", "data/bgal_particles.csv.gz"]}
+  "rule": "Training sets: every micrograph of each set that holds at least one curated particle; every set weighted equally. Development sets (role dev) chose the inference settings (threshold, candidate spacing, scales) and the seed, and were never trained on. Test sets: never trained on; the loss (GE-binomial against cross-entropy) was adopted by its average precision on them in an earlier step of the same study, and some candidate scales and spacings were added after variants had been scored on them, but the shipped settings and seed were chosen on the development sets; development and test sets are scored on their odd micrographs (pb.BenchSet.stems()[1::2]).",
+  "recipe": {
+    "loss": "ge_bin (a GE-binomial criterion after Bepler et al. 2019, its count term KL(q || binomial) where the published criterion has the cross-entropy; class prior 1.25 x each set's labelled share, averaged over the drawn unlabelled pixels)",
+    "junk_negatives": "celeris/junknet.pt as shipped: where it gives P(junk) > 0.4 (junkpicks.JUNK), unlabelled pixels are negatives, unless it calls more than regions.JUNK_TRUST of the micrograph junk",
+    "steps": 20000,
+    "batch": 16,
+    "crop": 128,
+    "lr": 0.001,
+    "jitter": 0.2,
+    "seed": 2,
+    "npx": 24,
+    "widths": [
+      32,
+      48,
+      64,
+      96,
+      128
+    ],
+    "initial_weights": "not set by seed: drawn before it from PyTorch's default generator, which PyTorch seeds at random in every process; train_net.py pretrain stores that seed as init_seed and --init-seed repeats a run with the same inputs, options and environment (bit for bit in our CPU check; on the GPU up to run-to-run rounding)"
   },
-  "not_public": "The shipped celeris/picknet.pt was trained on the nine training sets above plus 100 micrographs (4,581 particles) from our own projects, which are not distributed. Training on the nine public sets alone is the public recipe."
+  "shipped_run": {
+    "file": "celeris/picknet.pt = the float16 copy (ship.py) of one run of run.sh step 2 (seed 2) on an NVIDIA RTX PRO 6000 Blackwell Max-Q, 324 s; seed 2 was the best of seeds 0 - 2 by development average precision at DeepPick's scales (run.sh step 2b, SELECT_SEEDS=1)",
+    "code": "our development copy of train_net.py pretrain's training path; compared from the same initial weights in two settings: CPU, nine training sets cut to three micrographs each, 40 steps: bit-identical weights; GPU (RTX A6000), full sets, 2,000 steps: max |diff| 0.0025 and 0.0028 between the codes against 0.0037 - 0.0066 between two runs of train_net.py. No claim for a full 20,000-step run or other hardware and software",
+    "initial_weights": "not recorded; no rerun can repeat the shipped weights",
+    "reproduction_criterion": "development average precision (odd micrographs; train_net.py pick --multiscale --scales 16,20,24,28 --min-dist 0.35; run.sh SELECT_SEEDS=1 writes it for the packed float16 file of its kept network as results/dev_picknet_16_28.json, and at DeepPick's scales as results/dev_picknet.json) compared with the shipped network's and the spread of reruns, not equal weights",
+    "development_ap_scales_16_28": {
+      "shipped": 0.453,
+      "reruns_rtx_pro_6000": {
+        "development code, seeds 0, 0, 1 (its seed-2 run is the shipped one)": [
+          0.457,
+          0.448,
+          0.454
+        ],
+        "train_net.py, seeds 0, 0, 1, 2": [
+          0.437,
+          0.418,
+          0.454,
+          0.454
+        ]
+      },
+      "reruns_rtx_a6000": {
+        "development code, seed 2": [
+          0.457,
+          0.47
+        ],
+        "train_net.py, seed 2 (run.sh step 2)": [
+          0.459,
+          0.433,
+          0.443
+        ],
+        "train_net.py, seeds 0, 1 (run.sh step 2b)": [
+          0.428,
+          0.447
+        ]
+      },
+      "summary": "shipped .453; 14 reruns .418 - .470: development code 5 reruns mean .457 (sd .008), train_net.py 9 runs mean .441 (sd .014)"
+    },
+    "development_ap_deeppick_scales": {
+      "shipped (seed 2)": 0.473,
+      "development code, seeds 0, 1, RTX PRO 6000": [
+        0.471,
+        0.468
+      ],
+      "run.sh step 2b, RTX A6000, train_net.py seeds 0, 1, 2": [
+        0.458,
+        0.457,
+        0.466
+      ],
+      "note": "step 2b keeps the best of the three, as the shipped run was kept; its kept network (seed 2) scores .459 at scales 16-28"
+    },
+    "max_abs_weight_difference": {
+      "two runs of seed 0, RTX PRO 6000": {
+        "train_net.py": 1.8,
+        "development code": 1.89
+      },
+      "rerun of seed 2 vs shipped": {
+        "train_net.py, RTX PRO 6000": 1.7,
+        "train_net.py, RTX A6000": 1.71,
+        "development code, RTX A6000": 1.72
+      },
+      "same initial weights, 2,000 steps, RTX A6000": {
+        "train_net.py, two runs": [
+          0.0037,
+          0.0041,
+          0.0066
+        ],
+        "development code vs train_net.py": [
+          0.0025,
+          0.0028
+        ]
+      }
+    },
+    "weights_scored": "reruns: float32 checkpoints (nets/NAME.pt); shipped: the packed float16 file. The shipped run's float16 file and float32 checkpoint scored the same per set to three decimals at scales 16-28 (RTX A6000; candidate counts within 6 per set) and at DeepPick's scales (.473 both)"
+  },
+  "sets": {
+    "cryoppp_10028": {
+      "role": "train",
+      "source": "CryoPPP EMPIAR-10028",
+      "fetch": "fetch_cryoppp.py 10028",
+      "micrographs": 300,
+      "particles": 26391,
+      "excluded_as_negatives": 10303,
+      "diameter_a": 255.1
+    },
+    "cryoppp_10075": {
+      "role": "train",
+      "source": "CryoPPP EMPIAR-10075",
+      "fetch": "fetch_cryoppp.py 10075",
+      "micrographs": 299,
+      "particles": 12682,
+      "excluded_as_negatives": 1210,
+      "diameter_a": 229.7
+    },
+    "cryoppp_10077": {
+      "role": "train",
+      "source": "CryoPPP EMPIAR-10077",
+      "fetch": "fetch_cryoppp.py 10077",
+      "micrographs": 300,
+      "particles": 31919,
+      "excluded_as_negatives": 18771,
+      "diameter_a": 213.0
+    },
+    "cryoppp_10093": {
+      "role": "train",
+      "source": "CryoPPP EMPIAR-10093",
+      "fetch": "fetch_cryoppp.py 10093",
+      "micrographs": 295,
+      "particles": 56394,
+      "excluded_as_negatives": 11032,
+      "diameter_a": 178.4
+    },
+    "cryoppp_10005": {
+      "role": "train",
+      "source": "CryoPPP EMPIAR-10005",
+      "fetch": "fetch_cryoppp.py 10005 --diameter 150",
+      "micrographs": 29,
+      "particles": 5374,
+      "excluded_as_negatives": 457,
+      "diameter_a": 150.0
+    },
+    "cryoppp_10240": {
+      "role": "train",
+      "source": "CryoPPP EMPIAR-10240",
+      "fetch": "fetch_cryoppp.py 10240",
+      "micrographs": 299,
+      "particles": 85958,
+      "excluded_as_negatives": 13510,
+      "diameter_a": 145.3
+    },
+    "cryoppp_10289": {
+      "role": "train",
+      "source": "CryoPPP EMPIAR-10289",
+      "fetch": "fetch_cryoppp.py 10289",
+      "micrographs": 300,
+      "particles": 61517,
+      "excluded_as_negatives": 34833,
+      "diameter_a": 169.6
+    },
+    "cryoppp_10406": {
+      "role": "train",
+      "source": "CryoPPP EMPIAR-10406",
+      "fetch": "fetch_cryoppp.py 10406",
+      "micrographs": 239,
+      "particles": 24703,
+      "excluded_as_negatives": 814,
+      "diameter_a": 192.8
+    },
+    "cryoppp_10590": {
+      "role": "train",
+      "source": "CryoPPP EMPIAR-10590",
+      "fetch": "fetch_cryoppp.py 10590",
+      "micrographs": 296,
+      "particles": 62493,
+      "excluded_as_negatives": 22778,
+      "diameter_a": 201.4
+    },
+    "cryoppp_10389": {
+      "role": "dev",
+      "source": "CryoPPP EMPIAR-10389",
+      "fetch": "fetch_cryoppp.py 10389",
+      "micrographs": 164,
+      "particles": 6994,
+      "diameter_a": 170.0
+    },
+    "cryoppp_11051": {
+      "role": "dev",
+      "source": "CryoPPP EMPIAR-11051",
+      "fetch": "fetch_cryoppp.py 11051",
+      "micrographs": 300,
+      "particles": 83227,
+      "diameter_a": 152.8
+    },
+    "cryoppp_10760": {
+      "role": "dev",
+      "source": "CryoPPP EMPIAR-10760",
+      "fetch": "fetch_cryoppp.py 10760",
+      "micrographs": 300,
+      "particles": 173664,
+      "diameter_a": 111.0
+    },
+    "cryoppp_11183": {
+      "role": "dev",
+      "source": "CryoPPP EMPIAR-11183",
+      "fetch": "fetch_cryoppp.py 11183",
+      "micrographs": 300,
+      "particles": 80014,
+      "diameter_a": 118.9
+    },
+    "cryoppp_11057": {
+      "role": "dev",
+      "source": "CryoPPP EMPIAR-11057",
+      "fetch": "fetch_cryoppp.py 11057",
+      "micrographs": 295,
+      "particles": 45219,
+      "diameter_a": 118.9
+    },
+    "bgal": {
+      "role": "test",
+      "source": "RELION 3 beta-galactosidase tutorial (EMPIAR-10204), particles of the tutorial's 2D-cleaned extraction",
+      "fetch": "export_sets.py bgal --micrographs DIR",
+      "micrographs": 24,
+      "particles": 4452,
+      "diameter_a": 150.0,
+      "tables": [
+        "data/bgal_micrographs.csv",
+        "data/bgal_particles.csv.gz"
+      ]
+    },
+    "cryoppp_10081": {
+      "role": "test",
+      "source": "CryoPPP EMPIAR-10081",
+      "fetch": "fetch_cryoppp.py 10081 --diameter 150",
+      "micrographs": 300,
+      "particles": 39352,
+      "diameter_a": 150.0
+    },
+    "cryoppp_10345": {
+      "role": "test",
+      "source": "CryoPPP EMPIAR-10345",
+      "fetch": "fetch_cryoppp.py 10345 --apix 1.345 --diameter 199.85",
+      "micrographs": 295,
+      "particles": 15894,
+      "diameter_a": 199.85
+    },
+    "cryoppp_10947": {
+      "role": "test",
+      "source": "CryoPPP EMPIAR-10947",
+      "fetch": "fetch_cryoppp.py 10947",
+      "micrographs": 400,
+      "particles": 106393,
+      "diameter_a": 169.3
+    },
+    "cryoppp_10669": {
+      "role": "test",
+      "source": "CryoPPP EMPIAR-10669",
+      "fetch": "fetch_cryoppp.py 10669",
+      "micrographs": 300,
+      "particles": 19660,
+      "diameter_a": 425.0
+    },
+    "cryoppp_10387": {
+      "role": "test",
+      "source": "CryoPPP EMPIAR-10387",
+      "fetch": "fetch_cryoppp.py 10387",
+      "micrographs": 299,
+      "particles": 101778,
+      "diameter_a": 143.0
+    },
+    "cryoppp_10532": {
+      "role": "test",
+      "source": "CryoPPP EMPIAR-10532",
+      "fetch": "fetch_cryoppp.py 10532",
+      "micrographs": 300,
+      "particles": 87933,
+      "diameter_a": 152.3
+    },
+    "cryoppp_10184": {
+      "role": "test",
+      "source": "CryoPPP EMPIAR-10184",
+      "fetch": "fetch_cryoppp.py 10184",
+      "micrographs": 296,
+      "particles": 219849,
+      "diameter_a": 85.3
+    },
+    "t20s": {
+      "role": "not used",
+      "source": "EMPIAR-10025 (19 micrographs, motion-corrected and CTF-fitted by Celeris MotionCtf; particle centres of a 3D refinement)",
+      "fetch": "export_sets.py t20s --micrographs DIR",
+      "micrographs": 19,
+      "particles": 10000,
+      "excluded_as_negatives": 0,
+      "diameter_a": 120.0,
+      "tables": [
+        "data/t20s_micrographs.csv",
+        "data/t20s_particles.csv.gz"
+      ]
+    },
+    "cryoppp_10017": {
+      "role": "not used",
+      "source": "CryoPPP EMPIAR-10017",
+      "fetch": "fetch_cryoppp.py 10017 --diameter 180",
+      "micrographs": 84,
+      "particles": 49391,
+      "excluded_as_negatives": 18201,
+      "diameter_a": 180.0
+    }
+  },
+  "not_public": "The shipped celeris/picknet.pt was trained on the nine public training sets above only; none of our own data sets was used, and t20s and cryoppp_10017 (training sets of the earlier network) were left out. Its junk negatives come from celeris/junknet.pt, which was trained on public data and on 100 micrographs of one of our own data sets (docs/training.md, junk network); junknet.pt also took the curated particles of the test sets EMPIAR-10184, 10387, 10532 and 10947 as places that are not junk."
 }

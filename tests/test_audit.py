@@ -11,10 +11,12 @@ project made before the trail opens unchanged with no invented history; the API,
 
     CELERIS_DEVICE=cpu pytest -q tests/test_audit.py
 """
+import contextlib
 import json
 import multiprocessing as mp
 import os
 import sqlite3
+import shutil
 import stat
 import subprocess
 import sys
@@ -566,6 +568,20 @@ def _t_submitted(prj, tmp, monkeypatch):
     assert [x.id for x in cluster.submit(prj, j, log=lambda *a: None)] == [j.id]
 
 
+def _t_stop_ack(prj, tmp, monkeypatch):
+    from celeris import access, cluster, lanes
+    monkeypatch.setenv("CELERIS_LANES", str(tmp / "lanes.yaml"))
+    lanes.save(prj, dict(name="c", kind="custom", submit="echo 77 # {script}", status="true", cancel="true {id}",
+                         job_id=r"(\d+)", parse="simple"))
+    j = prj.new_job("MaskCreate", dict(lane=dict(name="c"), run_device="cluster", cluster_attempt="abc",
+                                       **{cluster.STOP_UNCONFIRMED: "the stop could not be confirmed"}), [], "x")
+    prj.set_status(j, "cancelled")
+    with pytest.raises(cluster.NeedsAck):
+        cluster.need_ack(prj, prj.job(j.id))
+    with access.acknowledging("stop_unconfirmed"):
+        cluster.need_ack(prj, prj.job(j.id))
+
+
 def _t_exported(prj, tmp):
     audit.export(prj, "csv")
 
@@ -584,6 +600,20 @@ def _t_rebuilt(prj, tmp):
     from celeris import catalogdb
     _finished(prj)
     assert catalogdb.rebuild(prj.root, wait_s=0.5, force=True, log=lambda *a: None)["status"] == "rebuilt"
+
+
+def _t_copied(prj, tmp):
+    from celeris import catalogdb                    # (prj's folder emptied and made a copy of another project)
+    src = Project(str(tmp / "src"))
+    src.set_status(src.new_job("Import", {}, [], "a"), "finished", {})
+    shutil.rmtree(prj.root)
+    os.makedirs(prj.root)
+    catalogdb.copy_project(src.root, prj.root, log=lambda *a: None)
+
+
+def _t_copy_made(prj, tmp):
+    from celeris import catalogdb
+    catalogdb.copy_project(prj.root, str(tmp / "copy"), log=lambda *a: None)
 
 
 def _two(prj):
@@ -695,6 +725,40 @@ def _t_review_gate(prj, tmp):
     review.set_gate(prj, True)                      # (off by default: on is the change)
 
 
+def _t_quota(prj, tmp):
+    from celeris import livequota
+    livequota.set_quota(prj, max_gpus=1)
+
+
+def _t_node(prj, tmp):
+    from celeris import livebranch, livesession
+    with livesession._locked(prj):                       # a session holding one Live node, written as the page does
+        d = livesession.load(prj)
+        livebranch._all(d)["b1"] = dict(id="b1", type="Sharpen", label="", settings={}, inputs={}, state="running",
+                                        trigger=livebranch.default_trigger("Sharpen"), jobs=[])
+        livesession.save(prj, d)
+    livebranch.set_state(prj, "b1", "paused")
+
+
+def _t_stage(prj, tmp):
+    from celeris import livesession
+    livesession.set_stage(prj, "class2d", options=dict(min_particles=1000))
+
+
+def _t_session(prj, tmp):
+    from celeris import livesession
+    livesession.configure(prj, rounds="parallel")
+
+
+def _t_stream(prj, tmp, monkeypatch):
+    from celeris import livestream
+    j = prj.new_job("Extract", {}, [], "ex")
+    monkeypatch.setattr(livestream, "preview", lambda project, stage, settings: dict(
+        job=j.id, changed={"box_px": [200, 256]}, done=12, recut=False))   # (a setting Extract has: apply checks it)
+    monkeypatch.setattr(livestream, "_every_item_again", lambda *a: dict(catchup=99, catchup_name="099_x"))
+    livestream.apply(prj, "extract", {"box_px": 256}, "again")
+
+
 def _t_fsc_refreshed(prj, tmp):
     import importlib.util
     spec = importlib.util.spec_from_file_location("_trd", os.path.join(os.path.dirname(__file__), "test_refreshdiag.py"))
@@ -748,14 +812,17 @@ TRIGGERS = {
     "integrity.checked": _t_checked, "file.mismatch": _t_mismatch,
     "file.completed_after_registration": _t_completed, "record.finalised": _t_finalised,
     "record.signed": _t_signed, "record.review_requested": _t_review_req, "record.superseded": _t_superseded,
-    "cluster.submitted": _t_submitted, "cluster.ingested": _t_ingested, "audit.exported": _t_exported, "audit.verified": _t_verified,
+    "cluster.submitted": _t_submitted, "cluster.ingested": _t_ingested, "cluster.stop_acknowledged": _t_stop_ack,
+    "audit.exported": _t_exported, "audit.verified": _t_verified,
     "catalog.repaired": _t_repaired, "catalog.rebuilt": _t_rebuilt,
+    "project.copied": _t_copied, "project.copy_made": _t_copy_made,
     "user.added": _t_user_added, "user.changed": _t_user_changed, "user.disabled": _t_user_disabled,
     "user.enabled": _t_user_enabled, "user.password_reset": _t_password_reset, "user.password_changed": _t_password_changed,
     "users.settings_changed": _t_users_settings, "users.confirmed": _t_users_confirmed, "project.handover": _t_handover,
     "lease.taken_over": _t_lease, "lane.approved": _t_lane_approved,
     "review.accepted": _t_review_accepted, "review.overridden": _t_review_overridden,
-    "review.gate_changed": _t_review_gate,
+    "review.gate_changed": _t_review_gate, "live.quota_changed": _t_quota, "live.node_changed": _t_node, "live.stream_changed": _t_stream,
+    "live.stage_changed": _t_stage, "live.session_changed": _t_session,
 }
 
 
@@ -1010,6 +1077,343 @@ def test_background_hasher_process(tmp_path, monkeypatch):
     assert "hashed 4 files" in open(os.path.join(prj.root, "audit", "hasher.log"), encoding="utf-8").read()
 
 
+def _waiting_hasher_project(tmp_path):
+    """A project with files to hash and a movie job running in this process: a hasher waits for it (yielder)."""
+    prj = Project(str(tmp_path / "prj"))
+    _finished(prj, files=[f"maps/m{i}.mrc" for i in range(2)])
+    m = prj.new_job("MotionCtf", {}, [], "m")
+    prj.set_status(m, "running")
+    return prj
+
+
+def _hasher_ends(pid, wait_s):
+    t0 = time.time()
+    while time.time() - t0 < wait_s:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        try:                                                  # (ended, not reaped: re-parented to a PID 1 that does
+            with open(f"/proc/{pid}/stat") as f:              # not reap - a container's)
+                if f.read().rsplit(")", 1)[1].split()[0] == "Z":
+                    return True
+        except (OSError, IndexError):
+            pass
+        try:                                                  # (a child of this process: reaped here)
+            if os.waitpid(pid, os.WNOHANG)[0] == pid:
+                return True
+        except ChildProcessError:
+            pass
+        time.sleep(0.2)
+    return False
+
+
+@pytest.mark.skipif(os.name != "posix", reason="the hasher's parent test is POSIX's")
+def test_a_hasher_ends_with_the_dashboard_that_started_it(tmp_path, monkeypatch):
+    """The hasher waits while a job reading the disk runs (yielder). Started by a process that has ended since (a
+    dashboard, or a test whose project has jobs "running" in the pytest process), it waited for as long as those ran:
+    hashers of test projects stayed tens of minutes on the test machine. Now it ends with the process that started
+    it; the next dashboard starts it again where it stopped."""
+    prj = _waiting_hasher_project(tmp_path)
+    env = dict(os.environ, CELERIS_AUDIT_HASH="background", PYTHONPATH=REPO)
+    code = ("import sys; from celeris import integrity; from celeris.project import Project; seen = []; "
+            "P = integrity.subprocess.Popen; integrity.subprocess.Popen = lambda *a, **k: seen.append(P(*a, **k)) "
+            "or seen[-1]; p = Project(sys.argv[1]); assert integrity.maybe_start(p, force=True); "
+            "import os, time; log = os.path.join(p.root, 'audit', 'hasher.log'); t0 = time.time(); "
+            "exec('while time.time() - t0 < 30 and \\'waiting: \\' not in open(log).read(): time.sleep(0.2)'); "
+            "print(seen[-1].pid, flush=True)")     # (it ends once the hasher waits for the movie job)
+    out = subprocess.run([sys.executable, "-c", code, prj.root], env=env, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    pid = int(out.stdout.split()[-1])
+    try:
+        assert _hasher_ends(pid, 30), "the hasher outlived the process that started it"
+        log = open(os.path.join(prj.root, "audit", "hasher.log"), encoding="utf-8").read()
+        assert "waiting: " in log                                # (it had waited for the job; it ends at once -
+        # by its watch on the dashboard, or between reads saying what it did)
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, 9)
+
+
+def test_the_hasher_parent_check_without_reparenting(monkeypatch):
+    """Windows has no re-parenting to tell that the dashboard ended: the hasher looks whether the dashboard's pid still
+    runs the same process (its start, catalogdb._proc_start - Windows reuses pids soon). The check that path takes,
+    on every system: the running parent is there; one with another start, or ended, is gone."""
+    from celeris import catalogdb
+    me = os.getpid()
+    st = catalogdb._proc_start(me)
+    monkeypatch.setenv(integrity.PARENT_ENV, str(me))
+    monkeypatch.setenv(integrity.PARENT_START_ENV, "" if st is None else str(st))
+    assert not integrity._parent_gone(posix=False)
+    if st is not None:                                           # (macOS: no start to tell; the pid alone)
+        monkeypatch.setenv(integrity.PARENT_START_ENV, str(st) + "1")
+        assert integrity._parent_gone(posix=False)               # (the pid of another process now)
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait(30)
+    monkeypatch.setenv(integrity.PARENT_ENV, str(gone.pid))
+    monkeypatch.setenv(integrity.PARENT_START_ENV, "")
+    assert integrity._parent_gone(posix=False)
+    monkeypatch.delenv(integrity.PARENT_ENV)
+    assert not integrity._parent_gone(posix=False)               # (started by hand: no parent to end with)
+
+
+def test_windows_liveness_of_a_process_this_account_may_not_open(monkeypatch):
+    """On Windows a process that cannot be opened (access denied: another account's, a protected one) or whose wait
+    fails was read as ended: a living dashboard looked gone and its hasher stopped. Only "no process with this pid"
+    (ERROR_INVALID_PARAMETER) and a finished wait mean ended."""
+    import ctypes
+    from types import SimpleNamespace
+    from celeris.project import is_process_alive
+    state = {}
+    kernel = SimpleNamespace(OpenProcess=lambda *a: state["handle"], GetLastError=lambda: state["error"],
+                             WaitForSingleObject=lambda h, ms: state["wait"], CloseHandle=lambda h: None)
+    monkeypatch.setattr(ctypes, "windll", SimpleNamespace(kernel32=kernel), raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    for handle, error, wait, alive in ((0, 5, None, True), (0, 87, None, False), (7, 0, 0xFFFFFFFF, True),
+                                       (7, 0, 0x102, True), (7, 0, 0, False)):
+        state.update(handle=handle, error=error, wait=wait)
+        assert is_process_alive(4242) is alive, (handle, error, wait)
+
+
+def test_a_hasher_started_here_is_stopped_with_the_dashboards(tmp_path, monkeypatch):
+    """webapp.stop_background (tests/conftest.py after each test) ends the hashers this process started - a test's
+    hasher waited for that test's "running" jobs, whose process is the test session's, for the rest of the session."""
+    from celeris import webapp_start
+    prj = _waiting_hasher_project(tmp_path)
+    monkeypatch.setenv("CELERIS_AUDIT_HASH", "background")
+    seen, P = [], integrity.subprocess.Popen
+    monkeypatch.setattr(integrity.subprocess, "Popen", lambda *a, **k: seen.append(P(*a, **k)) or seen[-1])
+    assert integrity.maybe_start(prj, force=True)
+    proc = seen[-1]
+    time.sleep(1.0)
+    assert proc.poll() is None                                   # (waiting for the movie job)
+    try:
+        webapp_start.stop_background()
+        assert proc.wait(15) is not None
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+
+
+def test_two_starts_keep_every_hasher_to_stop(tmp_path, monkeypatch):
+    """Two forced starts before either hasher held the lock each made a process, and the second took the first's
+    place in the record: the stop after a test ended only that one, and the other - the one hashing - ran on."""
+    prj = Project(str(tmp_path / "prj"))
+    _finished(prj)
+    monkeypatch.setenv("CELERIS_AUDIT_HASH", "background")
+    monkeypatch.setattr(integrity, "_locked", lambda project: False)          # (neither holds the lock yet)
+    made = []
+
+    class P:
+        pid = 0
+
+        def __init__(self, cmd, **kw):
+            self.ended = None
+            made.append(self)
+
+        def poll(self):
+            return self.ended
+
+        def terminate(self):
+            self.ended = -15
+
+        kill = terminate
+
+        def wait(self, timeout=None):
+            return self.ended
+    monkeypatch.setattr(integrity.subprocess, "Popen", P)
+    integrity.maybe_start(prj, force=True)
+    integrity.maybe_start(prj, force=True)
+    integrity.stop_started()
+    assert made and all(p.ended is not None for p in made), [p.ended for p in made]
+
+
+def test_a_start_that_ends_during_the_stop_is_stopped_too(tmp_path, monkeypatch):
+    """stop_started (a test's end, the dashboard's) ran while a start was still in Popen: the process it made was
+    recorded after the record had been emptied, and ran on after the stop."""
+    prj = Project(str(tmp_path / "prj"))
+    _finished(prj)
+    monkeypatch.setenv("CELERIS_AUDIT_HASH", "background")
+    made = []
+
+    class P:
+        pid = 0
+
+        def __init__(self, cmd, **kw):
+            self.ended = None
+            made.append(self)
+            integrity.stop_started()                              # (the stop, while this start is in Popen)
+
+        def poll(self):
+            return self.ended
+
+        def terminate(self):
+            self.ended = -15
+
+        kill = terminate
+
+        def wait(self, timeout=None):
+            return self.ended
+    monkeypatch.setattr(integrity.subprocess, "Popen", P)
+    integrity.maybe_start(prj, force=True)
+    assert made and all(p.ended is not None for p in made)
+
+
+def test_the_hasher_ends_between_a_status_and_its_audit_flag_never(monkeypatch):
+    """The watch on the dashboard ended the process at once - also between a file's "missing" / "mismatch" status
+    and its audit flag: the next hasher skipped the row and the event was never recorded. It waits for the pair."""
+    import threading
+    ended = []
+    with integrity._whole:                                       # (a status written, its flag not yet)
+        t = threading.Thread(target=integrity._end_with_parent,
+                             kwargs=dict(every_s=0.05, gone=lambda: True, end=ended.append), daemon=True)
+        t.start()
+        time.sleep(0.5)
+        assert ended == []
+    t.join(5)
+    assert ended == [0]
+    ended.clear()
+    with integrity._whole:                                       # (a catalog that stalls inside the pair: ended anyway)
+        integrity._end_with_parent(every_s=0.01, gone=lambda: True, end=ended.append, pair_s=0.2)
+    assert ended == [0]
+
+
+def test_a_start_waiting_for_the_start_lock_during_a_stop_starts_nothing(tmp_path, monkeypatch):
+    """A start that waited for the project's start lock behind another read the stop count only once it had the
+    lock: a stop_started meanwhile was missed and its process ran on after the stop."""
+    import threading
+    prj = Project(str(tmp_path / "prj"))
+    _finished(prj)
+    monkeypatch.setenv("CELERIS_AUDIT_HASH", "background")
+    made = []
+
+    class P:
+        pid = 0
+
+        def __init__(self, cmd, **kw):
+            self.ended = None
+            made.append(self)
+
+        def poll(self):
+            return self.ended
+
+        def terminate(self):
+            self.ended = -15
+
+        kill = terminate
+
+        def wait(self, timeout=None):
+            return self.ended
+    monkeypatch.setattr(integrity.subprocess, "Popen", P)
+    with integrity._procs_guard:
+        lk = integrity._start_locks.setdefault(prj.root, threading.Lock())
+    with lk:                                                     # (another start of this project, still going)
+        t = threading.Thread(target=integrity.maybe_start, args=(prj,), kwargs=dict(force=True))
+        t.start()
+        time.sleep(0.5)                                          # (waiting for the lock)
+        integrity.stop_started()
+    t.join(10)
+    assert all(p.ended is not None for p in made), made
+
+
+def test_a_start_during_a_stalled_log_open_is_stopped_with_the_stop(tmp_path, monkeypatch):
+    """The stop counter was read just before Popen: a start whose log open stalled across stop_started read the new
+    count and its process ran on after the stop."""
+    prj = Project(str(tmp_path / "prj"))
+    _finished(prj)
+    monkeypatch.setenv("CELERIS_AUDIT_HASH", "background")
+    made, real_open = [], open
+
+    def stalled_open(path, *a, **kw):
+        if str(path).endswith("hasher.log"):
+            integrity.stop_started()                              # (the stop, while the log is being opened)
+        return real_open(path, *a, **kw)
+
+    class P:
+        pid = 0
+
+        def __init__(self, cmd, **kw):
+            self.ended = None
+            made.append(self)
+
+        def poll(self):
+            return self.ended
+
+        def terminate(self):
+            self.ended = -15
+
+        kill = terminate
+
+        def wait(self, timeout=None):
+            return self.ended
+    monkeypatch.setattr(integrity, "open", stalled_open, raising=False)
+    monkeypatch.setattr(integrity.subprocess, "Popen", P)
+    integrity.maybe_start(prj, force=True)
+    assert made and all(p.ended is not None for p in made)
+
+
+_BLOCKED_HASHER = """
+import os, sys, time
+from celeris import integrity
+root, flag, reading = sys.argv[1:4]
+integrity._parent_gone = lambda *a, **k: os.path.exists(flag)
+def blocked(*a, **k):                                     # (a read of a stalled file system: it does not come back)
+    open(reading, "w").close()
+    time.sleep(600)
+integrity.sha256_file = blocked
+os.environ[integrity.PARENT_ENV] = "1"
+sys.exit(integrity.main(["hash", root]))
+"""
+
+
+def test_a_hasher_blocked_in_a_read_ends_when_its_dashboard_has(tmp_path):
+    """The hasher looked at its dashboard only between reads: one blocked in a read of a stalled file system held its
+    lock after the dashboard had ended, and the next dashboard's hasher could not have it. It watches the dashboard
+    in a thread of its own and ends at once."""
+    prj = Project(str(tmp_path / "prj"))
+    _finished(prj, files=[f"maps/m{i}.mrc" for i in range(2)])
+    flag, reading = str(tmp_path / "parent_gone"), str(tmp_path / "reading")
+    env = dict(os.environ, CELERIS_AUDIT_HASH="background", PYTHONPATH=REPO, CELERIS_AUDIT_HASH_YIELD="off")
+    proc = subprocess.Popen([sys.executable, "-c", _BLOCKED_HASHER, prj.root, flag, reading], env=env)
+    try:
+        t0 = time.time()
+        while not os.path.exists(reading) and time.time() - t0 < 60 and proc.poll() is None:
+            time.sleep(0.1)
+        assert os.path.exists(reading), "the hasher did not start reading"
+        open(flag, "w").close()                                  # (its dashboard has ended)
+        proc.wait(15)
+        assert not integrity._locked(prj)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(15)
+
+
+def test_a_hasher_started_while_another_ends_waits_for_its_lock(tmp_path):
+    """A hasher started while the one before still held the lock (ending: its dashboard gone, its last read under
+    way) ended at once, "another hasher runs", and nothing hashed until the next look. It waits for the lock."""
+    from celeris import flocks
+    prj = Project(str(tmp_path / "prj"))
+    _finished(prj, files=[f"maps/m{i}.mrc" for i in range(2)])
+    lock = integrity.lock_path(prj)
+    os.makedirs(os.path.dirname(lock), exist_ok=True)
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o644)
+    flocks.flock(fd, flocks.LOCK_EX)                             # (the one before, ending)
+    env = dict(os.environ, CELERIS_AUDIT_HASH="background", PYTHONPATH=REPO, CELERIS_AUDIT_HASH_YIELD="off")
+    env.pop(integrity.PARENT_ENV, None)
+    proc = subprocess.Popen([sys.executable, "-m", "celeris.integrity", "hash", prj.root], env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        time.sleep(2.0)
+        flocks.flock(fd, flocks.LOCK_UN)
+        out = proc.communicate(timeout=90)[0]
+    finally:
+        os.close(fd)
+        if proc.poll() is None:
+            proc.kill()
+    assert "another hasher runs" not in out and " hashed " in out and " hashed 0 files" not in out, out
+
+
 def test_background_hasher_started_without_preexec(tmp_path, monkeypatch):
     """The dashboard (many threads) starts the hasher with no preexec_fn (fork-unsafe there): its priority comes from
     `nice -n 19` (and `ionice -c 2 -n 7` on Linux: best effort, never idle - test_hasher_io_classes) in front of the
@@ -1025,6 +1429,9 @@ def test_background_hasher_started_without_preexec(tmp_path, monkeypatch):
 
         def __init__(self, cmd, **kw):
             seen.update(cmd=cmd, kw=kw)
+
+        def poll(self):                                       # (ended: integrity.stop_started after the test)
+            return 0
     monkeypatch.setattr(integrity.subprocess, "Popen", P)
     assert integrity.maybe_start(prj, force=True)
     assert "preexec_fn" not in seen["kw"], seen["kw"]
@@ -1563,3 +1970,26 @@ def test_a_job_queued_on_one_being_replaced_is_moved_to_the_new_one(tmp_path, mo
     d = prj.job(late[0])
     assert n.id in d.inputs and m.id not in d.inputs, (d.inputs, n.id, m.id)
     assert prj.job(m.id).status == "deleted"
+
+
+def test_a_project_copy_is_recorded_in_both_trails(tmp_path):
+    """A project copy carries the source's chain and verifies in both projects, so both trails must say so. The copy
+    records project.copied (source, the head as copied, users kept), the source project.copy_made; both verify and
+    are anchored, and the copy's later entries follow its fork entry."""
+    from celeris import catalogdb, users
+    src = Project(str(tmp_path / "src"))
+    users.add_user(src, "Ana", "ana-secret-1")
+    src.set_status(src.new_job("Import", {}, [], "a"), "finished", {})
+    dst = str(tmp_path / "copy")
+    catalogdb.copy_project(src.root, dst, log=lambda *a: None)
+    q = Project(dst)
+    cp = audit.entries(q, action="project.copied")
+    assert len(cp) == 1 and cp[0]["details"]["source"] == src.root and cp[0]["details"]["users_kept"] is True
+    made = audit.entries(src, action="project.copy_made")
+    assert len(made) == 1 and made[0]["details"]["copy"] == dst
+    assert made[0]["details"]["head"] == cp[0]["details"]["source_head"] == dict(seq=cp[0]["seq"] - 1, hash=cp[0]["prev"])
+    assert os.path.isfile(os.path.join(dst, ".celeris", "users.json"))       # (users kept)
+    q.new_job("Import", {}, [], "in-copy")
+    assert audit.verify(q)["ok"] and audit.verify(src)["ok"]
+    anchored = [json.loads(x)["why"] for x in open(os.path.join(dst, "audit", "anchors.jsonl"), encoding="utf-8")]
+    assert "project.copied" in anchored

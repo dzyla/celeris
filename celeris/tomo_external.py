@@ -142,8 +142,8 @@ def _com(path: str) -> dict:
             line = line.strip()
             if not line or line.startswith(("#", "$")):
                 continue
-            k, _, v = line.partition(" ")
-            out.setdefault(k.upper(), v.strip())
+            kv = line.split(None, 1)             # (any white space: etomo writes `Key<TAB>value`, and a tab-
+            out.setdefault(kv[0].upper(), kv[1].strip() if len(kv) > 1 else "")   # separated file read as no key at all)
     return out
 
 
@@ -241,11 +241,52 @@ def read_aln(path: str) -> ExternalAlignment:
     if ctf:
         c = _numbers(ctf)
         if c.size and c.shape[1] >= 4:
-            byk = {int(r[0]) - 1: r for r in c}                   # micrograph number = 0-based section + 1
-            al.defocus = np.array([[byk[s][1], byk[s][2], byk[s][3]] if s in byk else [np.nan] * 3
-                                   for s in al.section], np.float64)
+            al.defocus, al.notes["ctf_rows"] = _aretomo_ctf_rows(c, al.section)
             al.notes["ctf_file"] = os.path.abspath(ctf)
     return al
+
+
+def _aretomo_ctf_rows(c: np.ndarray, section: np.ndarray) -> tuple[np.ndarray, str]:
+    """(defocus (T, 3): U, V Å and angle per alignment row, how the rows were matched) from a _CTF.txt (CTFFIND's
+    columns: micrograph number, defocus 1, defocus 2, azimuth, phase shift, correlation, fit resolution; AreTomo3 adds
+    dfHand). The micrograph number is the raw stack's section + 1 ("section"). With dark frames left out that numbering
+    has gaps; a file numbered 1 .. T without gaps while the kept sections reach past T cannot be the sections' (it
+    would hold the dark sections' rows and lack kept ones): its rows are then the kept tilts in the alignment's own
+    order ("aligned"), as a program that estimated the CTF on the series without its dark frames writes them. Such a
+    file read by section gave the tilts after the first dark frame their neighbours' defocus and the last ones none.
+    The CTF file holds no tilt angle (CTFFIND's columns), so that order is taken only where the alignment's rows run
+    in section order - AreTomo3's own stacks (ascending tilt angle, SEC its index; its manual 2.3.0, 5.1 and 5.5),
+    where the raw stack's order and the alignment's are one; with rows in another order (an .aln of a stack in
+    another order) the two differ and nothing says which the file follows: no defocus is read ("unmatched").
+    Undecidable: only trailing sections dark (both numberings are 1 .. T): read by section, as the notes say."""
+    num = c[:, 0].astype(int)
+    sec = np.asarray(section, int)
+    T = len(sec)
+    kept = set((sec + 1).tolist())
+    by_section = {int(n) - 1: r for n, r in zip(num, c)}
+    how = "section"
+    if len(num) == T and set(num.tolist()) == set(range(1, T + 1)) and kept != set(num.tolist()):
+        if not (np.diff(sec) > 0).all():
+            return np.full((T, 3), np.nan), "unmatched"
+        by_section = {int(s_): c[np.flatnonzero(num == i + 1)[0]] for i, s_ in enumerate(sec)}
+        how = "aligned"
+    df = np.array([[by_section[s_][1], by_section[s_][2], by_section[s_][3]] if s_ in by_section else [np.nan] * 3
+                   for s_ in sec], np.float64)
+    return df, how
+
+
+def _whole(path: str, write):
+    """write(temporary path), then renamed onto path: the other program (or a reader during an export) sees a whole
+    file, never one being written."""
+    from .project import _atomic
+    _atomic(os.path.abspath(path), write)
+
+
+def _whole_text(path: str, text: str):
+    def write(tmp):
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+    _whole(path, write)
 
 
 def write_aln(path: str, tilt_deg, z_rot, shifts_px, image_px: tuple, sections=None, n_raw: int | None = None,
@@ -267,12 +308,37 @@ def write_aln(path: str, tilt_deg, z_rot, shifts_px, image_px: tuple, sections=N
                      f"{float(shifts_px[i][1]):9.3f}  {1.0:7.2f}  {1.0:7.2f}  {1.0:7.2f}  {0.0:7.2f}  "
                      f"{float(tilt_deg[i]):8.2f}")
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
+    _whole_text(path, "\n".join(lines) + "\n")
     return path
 
 
 # ----------------------------------------------------------------------------------------------- IMOD
+def com_pixel_factor(imagebinned: float, newstack, fullimage=None, stack_px=None) -> tuple[float, str]:
+    """(raw-stack pixels per pixel of tilt.com's OFFSET / FULLIMAGE entries, how it was decided or ""). tilt's
+    entries are in pixels of the aligned stack / IMAGEBINNED, the aligned stack's pixel is newstack's reduction
+    (BinByFactor x ShrinkByFactor; newstack: None when no newst.com is beside the .xf) x the raw stack's, the .xf is in
+    the raw stack's:
+
+        the stack etomo started from, aligned as it is     IMAGEBINNED 1, reduction 1      -> 1
+        newstack binning, tilt told                        IMAGEBINNED b, reduction b      -> 1
+        newstack binning, tilt not told                    IMAGEBINNED 1, reduction n      -> n
+        a stack binned before, tilt told                   IMAGEBINNED b, reduction 1      -> 1 / b
+        newstack binning and shrinking                     IMAGEBINNED b, reductions n, m  -> n m / b
+        no newst.com, the raw stack beside the .xf         FULLIMAGE F, stack S px         -> S / F (the longer sides)
+        no newst.com, no stack                             IMAGEBINNED b                   -> 1, noted (the aligned
+                                                           stack taken as newstack-binned by IMAGEBINNED)"""
+    b = float(imagebinned) or 1.0
+    if newstack is not None:
+        return float(newstack) / b, ""
+    if fullimage is not None and stack_px is not None and max(fullimage) > 0:
+        return max(stack_px) / max(fullimage), "no newst.com: from FULLIMAGE and the stack beside the .xf"
+    if b != 1.0:
+        return 1.0, (f"no newst.com and no stack beside the .xf: IMAGEBINNED {b:g} taken as newstack's binning "
+                     "(FULLIMAGE and OFFSET in the .xf's pixels); a stack binned before alignment needs the "
+                     "alignment pixel size given")
+    return 1.0, ""
+
+
 def read_imod(path: str) -> ExternalAlignment:
     """An IMOD alignment: the .xf (one line per raw-stack section) with the tilt angles of the .tlt beside it (refined;
     else .rawtlt), the folder's tilt.com / newst.com when present and the per-view x tilts of the file tilt.com's
@@ -281,7 +347,7 @@ def read_imod(path: str) -> ExternalAlignment:
     DELANG,DELXX adds DELANG to the angles and moves the tilt axis by +DELXX in the aligned views; x_tilt = the
     XTILTFILE value (0 without one) - XAXISTILT; FULLIMAGE = the aligned stack's size (aligned_size). DELXX and
     FULLIMAGE go to raw-stack pixels (the .xf's) by newst.com BINBYFACTOR / IMAGEBINNED (tilt's man page: IMAGEBINNED
-    scales OFFSET and FULLIMAGE; the factor is 1 when the two agree)."""
+    scales OFFSET and FULLIMAGE): com_pixel_factor's table."""
     name = series_name(path)
     xf = _numbers(path)
     if xf.ndim != 2 or xf.shape[1] < 6 or not len(xf):
@@ -301,12 +367,25 @@ def read_imod(path: str) -> ExternalAlignment:
     tcp = next((p for p in (os.path.join(folder, "tilt.com"), os.path.join(folder, f"{name}_tilt.com"))
                 if os.path.isfile(p)), "")
     tc = _com(tcp)
-    nc = _com(next((p for p in (os.path.join(folder, "newst.com"), os.path.join(folder, f"{name}_newst.com"))
-                    if os.path.isfile(p)), ""))
+    ncp = next((p for p in (os.path.join(folder, "newst.com"), os.path.join(folder, f"{name}_newst.com"))
+                if os.path.isfile(p)), "")
+    nc = _com(ncp)
     notes = {"tilt_file": os.path.basename(tf)}
-    # tilt.com's OFFSET / FULLIMAGE are in pixels of IMAGEBINNED x the aligned stack's (tilt's man page), the .xf in
-    # the raw stack's: the aligned stack is newstack's BINBYFACTOR x the raw one, so raw px = entry x bin / IMAGEBINNED
-    unit = _com_number(nc, "BINBYFACTOR", 1.0) / (_com_number(tc, "IMAGEBINNED", 1.0) or 1.0)
+    image = None
+    st = _beside(path, name, (".st", ".mrc", ".mrcs"))         # the raw stack beside the .xf: its size is exact - if it
+    if st:                                                      # has one image per .xf line (a tomogram <name>.mrc
+        import mrcfile                                          # beside it is not the stack)
+        with mrcfile.mmap(st, permissive=True, mode="r") as m:
+            if int(m.header.nz) == len(xf):
+                image = (int(m.header.nx), int(m.header.ny))
+                notes["stack_beside"] = os.path.basename(st)
+    full = [float(v) for v in (tc.get("FULLIMAGE") or "").replace(",", " ").split()[:2]]
+    unit, how = com_pixel_factor(_com_number(tc, "IMAGEBINNED", 1.0) or 1.0,
+                                 None if not ncp else (_com_number(nc, "BINBYFACTOR", 1.0) or 1.0)
+                                 * (_com_number(nc, "SHRINKBYFACTOR", 1.0) or 1.0),
+                                 full if len(full) == 2 else None, image)
+    if how:
+        notes["com_pixels"] = how
     off = (tc.get("OFFSET") or "").replace(",", " ").split()        # OFFSET DELANG[,DELXX]
     offset = float(off[0]) if off else 0.0
     delxx = float(off[1]) * unit if len(off) > 1 else 0.0           # raw-stack pixels
@@ -341,14 +420,6 @@ def read_imod(path: str) -> ExternalAlignment:
         for v in _ranges(nc["EXCLUDESECTIONS"]):              # newstack: 0-based sections left out
             if 0 <= v < len(xf):
                 enabled[v] = False
-    image = None
-    st = _beside(path, name, (".st", ".mrc", ".mrcs"))         # the raw stack beside the .xf: its size is exact - if it
-    if st:                                                      # has one image per .xf line (a tomogram <name>.mrc
-        import mrcfile                                          # beside it is not the stack)
-        with mrcfile.mmap(st, permissive=True, mode="r") as m:
-            if int(m.header.nz) == len(xf):
-                image = (int(m.header.nx), int(m.header.ny))
-                notes["stack_beside"] = os.path.basename(st)
     if image is None and tc.get("FULLIMAGE"):
         v = tc["FULLIMAGE"].replace(",", " ").split()
         image = (int(v[0]), int(v[1]))                      # the aligned stack's size: the raw images' when not turned
@@ -413,21 +484,19 @@ def write_imod(folder: str, name: str, tilt_deg, z_rot, shifts_px, x_tilt=None, 
     d = -np.einsum("tij,tj->ti", M, s)
     out = {}
     p = os.path.join(folder, f"{name}.xf")
-    with open(p, "w", encoding="utf-8") as f:
-        for t in range(T):
-            f.write(f"{M[t, 0, 0]:12.7f}{M[t, 0, 1]:12.7f}{M[t, 1, 0]:12.7f}{M[t, 1, 1]:12.7f}"
-                    f"{d[t, 0]:12.3f}{d[t, 1]:12.3f}\n")
+    _whole_text(p, "".join(f"{M[t, 0, 0]:12.7f}{M[t, 0, 1]:12.7f}{M[t, 1, 0]:12.7f}{M[t, 1, 1]:12.7f}"
+                           f"{d[t, 0]:12.3f}{d[t, 1]:12.3f}\n" for t in range(T)))
     out["xf"] = p
     p = os.path.join(folder, f"{name}.tlt")
-    np.savetxt(p, np.asarray(tilt_deg, np.float64), fmt="%.2f")
+    _whole(p, lambda tmp: np.savetxt(tmp, np.asarray(tilt_deg, np.float64), fmt="%.2f"))
     out["tlt"] = p
     if raw_tilt_deg is not None:
         p = os.path.join(folder, f"{name}.rawtlt")
-        np.savetxt(p, np.asarray(raw_tilt_deg, np.float64), fmt="%.2f")
+        _whole(p, lambda tmp: np.savetxt(tmp, np.asarray(raw_tilt_deg, np.float64), fmt="%.2f"))
         out["rawtlt"] = p
     if x_tilt is not None and np.any(np.abs(np.asarray(x_tilt)) > 1e-6):
         p = os.path.join(folder, f"{name}.xtilt")
-        np.savetxt(p, np.asarray(x_tilt, np.float64), fmt="%.2f")
+        _whole(p, lambda tmp: np.savetxt(tmp, np.asarray(x_tilt, np.float64), fmt="%.2f"))
         out["xtilt"] = p
     lines = ["$tilt -StandardInput", f"InputProjections {name}.ali", f"OutputFile {name}_full_rec.mrc",
              f"TILTFILE {name}.tlt", "IMAGEBINNED 1", "RADIAL 0.35 0.035", "XAXISTILT 0.0", "MODE 2", "PERPENDICULAR",
@@ -443,8 +512,7 @@ def write_imod(folder: str, name: str, tilt_deg, z_rot, shifts_px, x_tilt=None, 
     if ex:
         lines.append("EXCLUDELIST " + ",".join(str(e) for e in ex))
     p = os.path.join(folder, "tilt.com")
-    with open(p, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n$if (-e ./savework) ./savework\n")
+    _whole_text(p, "\n".join(lines) + "\n$if (-e ./savework) ./savework\n")
     out["tilt_com"] = p
     return out
 
@@ -843,7 +911,7 @@ def write_warp(folder: str, name: str, tilt_deg, z_rot, shifts_a, movies, dose, 
                 ET.SubElement(g, "Node", dict(X="0", Y="0", Z=str(t), Value=repr(float(v))))
     ET.indent(root, "\t")
     xml = os.path.join(folder, "warp_tiltseries", f"{name}.xml")
-    ET.ElementTree(root).write(xml, encoding="utf-8", xml_declaration=True)
+    _whole(xml, lambda tmp: ET.ElementTree(root).write(tmp, encoding="utf-8", xml_declaration=True))
     return dict(tomostar=star, xml=xml)
 
 
@@ -877,6 +945,8 @@ def find_alignments(spec: str, fmt: str = "auto") -> dict[str, str]:
         if kind is None or (fmt != "auto" and kind != fmt):
             continue
         b = os.path.basename(f)
+        if re.search(r"\.tmp\d+_\d+\.[^.]+$", b):          # (a file being written: project._atomic's temporary name)
+            continue
         if kind == "imod" and re.search(r"(_fid|_tmp|_xf|\.prexf|_patch)\.xf$|\.prexf$", b):
             continue
         if kind == "warp" and ext == ".xml" and "TiltSeries" not in _first_tag(f):
@@ -1262,6 +1332,9 @@ def apply_alignments(project, ts_set, spec: str, fmt: str = "auto", alignment_ap
         if nt.get("local_grids_not_read"):
             warns.append(f"{ser['name']}: Warp's local grids ({', '.join(nt['local_grids_not_read'])}) are not "
                          "imported" + ("" if info.get("grids") else "; only the global alignment is"))
+        if nt.get("ctf_rows") == "unmatched":
+            warns.append(f"{ser['name']}: the rows of the alignment's CTF file cannot be matched to its tilts (numbered "
+                         "without the dark frames, tilts not in stack order); its defocus is not imported")
         if nt.get("gmag"):
             warns.append(f"{ser['name']}: AreTomo's magnification column (GMAG) is not applied")
         if abs(float(nt.get("betaoffset", 0) or 0)) > 1e-6:

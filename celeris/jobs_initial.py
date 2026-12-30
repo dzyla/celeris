@@ -40,6 +40,28 @@ class InitialModelSettings:
                                     # 4: sgd_sym_fallback (migrate: older jobs off, as they ran);
                                     # 5: band (migrate: older jobs "standard", as they ran)
     sym: str = "C1"                 # the user's choice; never applied unless the user states it
+    sym_route: str = "auto"         # how a stated Cn / Dn group (n >= 2) is reached from the particles (start
+                                    # particles, one model): "c1_then_global" - the whole ab initio in C1 first, the
+                                    # group's axes found in that map (symalign at 12 A), the map symmetrised, then every
+                                    # particle searched over all orientations in it with the group imposed and refined
+                                    # in the group (sgd3d.run_c1_then_global; the C1 stage's files in c1_stage/; a frame
+                                    # that does not hold is still used and the job warns); "direct" - the C1 stage of the
+                                    # projection matching only, its map put in the group's frame and the projection
+                                    # matching continued with the group (T / O / I always); "auto" -
+                                    # for Cn / Dn on the particle start with one model the C1 run and its frame first,
+                                    # then c1_then_global when the axes hold in the C1 map and direct (on the C1 run's
+                                    # particles) when they do not; direct otherwise (C1; T / O / I, whose axes symalign
+                                    # does not find; the class start; several models). The ab initio panel (public
+                                    # and EMPIAR particle sets with deposited maps, these defaults against the
+                                    # direct route in the standard band, two seeds, each map refined by Refine3D from
+                                    # its poses, right = fold-check cc8 >= min(0.70, the set's right level - 0.05) at
+                                    # <= 15 A):
+                                    # Dn sets 13 of 16 runs right against 6 of 16 (streptavidin EMPIAR-10641 and
+                                    # 10335 0 -> 2 of 2 each), Cn 7 of 12 against 6 of 12 (12916 C2 0 -> 1, 10444 C8
+                                    # 1 -> 2, HCN1 1 -> 0: the same map, 0.698 against 0.709 under the 0.70 line);
+                                    # the C1 run doubles the time of a standard-band job (bgal 266 vs 152 s, T20S
+                                    # 817 vs 389 s). Where the C1 map's axes did not hold (T20S, 12034, re-centred
+                                    # streptavidin) the direct route made the map
     classes: tuple = ()             # 1-based classes of the Class2D job (empty: all populated classes); for an input
                                     # with 3D classes (a HeteroRefine / Class3D / ModeMaps ... chosen as "job:class"):
                                     # the particles of those classes
@@ -74,7 +96,7 @@ class InitialModelSettings:
                                     # classes -> particles 29 -> 44 s (INX-6), 136 -> 582 s (80S, 12k), 98 -> 173 s
                                     # (apoferritin). At very low SNR the classes found the fold where the particles did
                                     # not (a data set with added noise): use start "classes" for such data.
-                                    # Preset "Small or membrane particle" starts from the particles. The particle start with
+                                    # The particle start with
                                     # 80 rounds to 10 A and 3 starts (the projection-matching defaults below) vs the class start, one RTX
                                     # PRO 4500 Blackwell: PfCRT + Fab in a nanodisc (EMPIAR-10330, 16,905) class start
                                     # wrong (map-model FSC 0.5 vs 6UKJ 8.87 A after refinement from its map), particles
@@ -91,7 +113,13 @@ class InitialModelSettings:
                                     # junk classes, a near-spherical particle)
 
     # --- start "particles" (and start_check): the projection matching from a random map; with classes, the 2D run decided the rest
-    band: str = "standard"          # start "particles": the resolution band the map is grown in. "standard" - d / 8
+    band: str = "auto"              # start "particles": the resolution band the map is grown in. "auto" - "high" for a
+                                    # small particle (mask diameter at most sgd3d.BAND_HIGH_MASK_A, 180 A: about 145 A
+                                    # across the particle) on the particle start with one model, "standard" otherwise;
+                                    # on the panel's 12 sets with masks of 75-179 A, right runs 18 of 23 (one set one seed)
+                                    # against 3 of 24 with the standard band, at 5-50 x the time
+                                    # (10641: 1,300 vs 250 s; 11673 / 11675 5-6 h vs 6-8 min on 25-30k particles).
+                                    # "standard" - d / 8
                                     # (25-40 A) -> sgd_res_end_a, data to 6 A, every particle placed at 18 A, refinement
                                     # from 15 A with global searches at 12 A. "high" (small particles, 30-100 kDa, whose
                                     # 35-12 A band is a featureless envelope - Kim, Li and Clarke 2025) - the standard
@@ -130,10 +158,19 @@ class InitialModelSettings:
     sgd_batch_end: int = 1000       # ... and at the end
     sgd_res_start_a: float = 0.0    # resolution of the first round (0: diameter / 8, between 25 and 40 A)
     sgd_res_end_a: float = 10.0     # resolution of the last round
-    sgd_shift_a: float = 0.0        # how far from the box centre particles are looked for (0: a tenth of the diameter)
-    sgd_starts: int = 3             # > 1: that many random starts; in C1 compared with each other, the starts agreeing
-                                    # with the most central one averaged after alignment (sgd3d._agreement_choice),
-                                    # with a group above C1 the one held-out particles fit best
+    sgd_shift_a: float = 0.0        # how far from the box centre particles are looked for (0: from what centred them -
+                                    # auto_shift_a: after a 2D classification 1.25 x the 90th percentile of its offsets,
+                                    # at least a tenth of the mask diameter, classes centred beside their particles left
+                                    # out when they hold more than a tenth of the particles and the other particles are
+                                    # centred as a picker centres them; a tenth for particles a picker or an alignment
+                                    # centred, and for imported particles with coordinates and no alignment offsets; a
+                                    # quarter for imported particles with offsets, without coordinates, or not known;
+                                    # never less than one step of the shift grid)
+    sgd_starts: int = 3             # > 1: that many random starts; in C1 - and in the C1 run of sym_route
+                                    # c1_then_global, the default for Cn / Dn - compared with each other, the starts
+                                    # agreeing with the most central one averaged after alignment
+                                    # (sgd3d._agreement_choice); in the direct route with a group above C1 (its C1
+                                    # stage included; T / O / I) the one held-out particles fit best
     sgd_positive: float = 0.1       # share of the first projection-matching rounds whose batch map is clamped to positive values (at
                                     # 0.5, on noisy data the clamp pulls even a right start to a round blob; some clamp
                                     # early helps a random start; numbers at sgd3d.RandomStart.positive)
@@ -173,11 +210,22 @@ class InitialModelSettings:
 
 
 def _has_2d_classes(project: Project, c: Job) -> bool:
-    """Whether a job holds 2D classes to start from: a Class2D, or a Select of its classes."""
+    """Whether a job holds 2D classes to start from: a Class2D, or a Select of its classes (not of a stopped Class2D's
+    last iteration: the class route reads the finished job's session)."""
     if c.type == "Class2D":
         return True
     return (c.type == "Select" and project.job(c.params["source"]).type == "Class2D"
-            and not c.params.get("mapscore"))
+            and not c.params.get("mapscore") and not _partial(project, c))
+
+
+def _partial(project: Project, sel: Job) -> bool:
+    """A Select of a stopped Class2D's last iteration (lastiter.py): params partial, or its Class2D stopped (the
+    params may be written after the Select finished)."""
+    return bool(sel.params.get("partial")) or project.job(sel.params["source"]).status in ("failed", "cancelled")
+
+
+PARTIAL_START = ("was chosen from the last classes of a Class2D that stopped before finishing: start from the "
+                 "particles, or from a Class2D that finished")
 
 
 SEEDS_JOINT = "seeds joint is not available in this version: use independent"
@@ -208,6 +256,8 @@ def _start_of(project: Project, c: Job, s: InitialModelSettings) -> str:
         if c.type == "Select" and c.params.get("mapscore"):
             raise ValueError(f"InitialModel: {c.name} keeps particles by their map score, not 2D classes: start from "
                              "the particles, classify them (Class2D) first, or refine them against the map (Refine3D)")
+        if c.type == "Select" and c.params.get("source") and _partial(project, c):
+            raise ValueError(f"InitialModel: {c.name} {PARTIAL_START}")
         raise ValueError(f"InitialModel: {c.name} has no 2D classes: start from the particles or from a Class2D job")
     return st
 
@@ -274,11 +324,15 @@ def check_start(project: Project, class2d, s: InitialModelSettings) -> tuple:
     if s.start_check and int(s.n_models) > 1:       # (skipped in the run, unsaid)
         refuse("start_check is for one model (n_models 1): the check compares that map with one from a "
                "random start")
-    from .sgd3d import BANDS
-    if str(s.band or "standard").lower() not in BANDS:
-        refuse(f"band {s.band!r}: standard or high")
+    from .sgd3d import BANDS, sym_route_of
+    if str(s.band or "auto").lower() not in BANDS + ("auto",):
+        refuse(f"band {s.band!r}: auto, standard or high")
     if str(s.band).lower() == "high" and int(s.n_models) > 1:
         refuse(band_high_models(s.n_models))
+    try:                                            # (the group and the models: before the input is read)
+        sym_route_of(s.sym_route, s.sym, s.n_models, "particles")
+    except ValueError as e:
+        refuse(str(e))
     c = project.job(class2d)
     if c.type == "ImportParticles":                 # its particles (the Extract job it made), as Class2D takes them
         from .jobinputs import images_of
@@ -295,6 +349,10 @@ def check_start(project: Project, class2d, s: InitialModelSettings) -> tuple:
         # the particles alone do not make up for either - refused as the class start is (start "particles" says it
         # is meant)
         check_start_classes(project, c, () if c.type == "Select" else s.classes)
+    try:
+        sym_route_of(s.sym_route, s.sym, s.n_models, st)
+    except ValueError as e:
+        refuse(str(e))
     return c, st
 
 
@@ -327,10 +385,13 @@ def run_initial_model(project: Project, job, log=print) -> dict:
     from . import abinitio as ab
     job = project.job(job)
     s = settings_of(job, InitialModelSettings)
+    ab.refine_particles.min_pad = None      # (this job's padding record: _finish_initial_model, refinecore.pad1_summary)
     if _start_of(project, project.job(job.params["class2d"]), s) == "particles":
         return _finish_initial_model(project, job, s, *_initial_model_from_particles(project, job, s, log), log)
     if job.params.get("select"):                    # the classes of a Select job (chosen after this job was queued)
         sel = project.job(job.params["select"])
+        if _partial(project, sel):                  # (filled from a stopped Class2D's last iteration)
+            raise ValueError(f"InitialModel: {sel.name} {PARTIAL_START}")
         if not sel.params.get("classes"):
             raise ValueError(f"{sel.name} has no classes chosen")
         s = dataclasses.replace(s, classes=tuple(int(k) for k in sel.params["classes"]))
@@ -352,7 +413,11 @@ def run_initial_model(project: Project, job, log=print) -> dict:
         mask[np.asarray(s.classes, int) - 1] = True
     # duplicates (2D-aligned centres closer than duplicate_distance) are left out before the half split
     pj = project.aligned_particles(c)
-    covered = r.labels >= 0
+    covered = np.asarray(r.labels) >= 0
+    if mask is not None:        # duplicates judged among the chosen classes' particles - the job's input: a twin in a
+        # rejected class is not this job's particle (judged with it, the better-scoring twin won and the class choice
+        # then dropped it too, and duplicates_removed counted pairs outside the input)
+        covered &= mask[np.maximum(np.asarray(r.labels), 0)]
     rows = np.asarray(r.idx)[covered]
     uid = src.parts["celUid"].to_numpy(np.int64)[rows]
     picked = _centres(project, pj, uid)
@@ -372,8 +437,10 @@ def run_initial_model(project: Project, job, log=print) -> dict:
     chk = None
     if s.start_check and int(s.n_models) <= 1:
         from . import sgd3d
+        d_ = float(getattr(getattr(ses.clf, "p", None), "diameter_a", 0) or mask_diameter(s, src))  # (the 2D run's mask)
+        sh_ = s.sgd_shift_a or auto_shift_a(project, c, src, d_)[0]         # (as the particle start)
         chk = sgd3d.RandomStart(rounds=s.sgd_rounds, batch_start=s.sgd_batch_start, batch_end=s.sgd_batch_end,
-                                res_start=s.sgd_res_start_a, res_end=s.sgd_res_end_a, shift_a=s.sgd_shift_a,
+                                res_start=s.sgd_res_start_a, res_end=s.sgd_res_end_a, shift_a=sh_,
                                 n_starts=s.sgd_starts, positive=s.sgd_positive, **sgd3d.centring(s.sgd_center, s.sym))
     hof = filament_half_of(src, log)
     summ = ab.run(ses.clf, r, job.path, prm, classes=mask, log=log, src=None, half_of=hof, particle_check=chk)
@@ -430,6 +497,216 @@ def input_uids_of(job: Job):
         return np.load(f)
     except (OSError, ValueError):
         return None
+
+
+def mask_diameter(s: InitialModelSettings, src) -> float:
+    """The mask diameter (A) the job's particles are loaded with (session.Session.load's rule): s.diameter_a, else the
+    extraction's (src.mask_diameter_a, 1.25 x the particle size), else 200 A."""
+    return float(s.diameter_a or getattr(src, "mask_diameter_a", 0) or 200.0)
+
+
+def band_of(s: InitialModelSettings, src) -> tuple[str, str]:
+    """The band an InitialModel on the particle start runs in ("standard" / "high") and, for band auto, why: high when
+    the mask diameter (s.diameter_a, else the extraction's: src.mask_diameter_a, 1.25 x the particle size; 200 A when
+    neither is known) is at most sgd3d.BAND_HIGH_MASK_A, with one model, no filament segments and no max_res_a coarser
+    than the high band's last resolution; standard otherwise."""
+    from . import sgd3d
+    b = str(s.band or "auto").lower()
+    if b != "auto":
+        return b, "set"
+    d = mask_diameter(s, src)
+    if d > sgd3d.BAND_HIGH_MASK_A:
+        return "standard", f"mask diameter {d:.0f} A > {sgd3d.BAND_HIGH_MASK_A:.0f} A"
+    if int(s.n_models) > 1:
+        return "standard", f"mask diameter {d:.0f} A, but {int(s.n_models)} models (band high is for one)"
+    if "rlnHelicalTubeID" in getattr(src, "parts", {}):
+        return "standard", f"mask diameter {d:.0f} A, but filament segments (band high not measured on them)"
+    # the high band's last resolution as sgd3d.band_settings makes it (an sgd_res_end_a finer than HIGH_COARSEST is kept)
+    end = s.sgd_res_end_a if 0 < s.sgd_res_end_a < sgd3d.HIGH_COARSEST else sgd3d.HIGH_RES[1]
+    end = max(end, 2.4 * float(getattr(src, "apix", 0) or 0))
+    if s.max_res_a and s.max_res_a > end + 0.005:
+        return "standard", f"mask diameter {d:.0f} A, but max_res_a {s.max_res_a:g} A is coarser than the high band's {end:.2f} A"
+    return "high", f"mask diameter {d:.0f} A <= {sgd3d.BAND_HIGH_MASK_A:.0f} A: a small particle"
+
+
+def band_warning(setting: str, band: str, mask_a: float, n: int) -> str | None:
+    """What the band choice trades, for the job page and the run log: band standard set on a particle small enough for
+    band auto to choose high (the map may be wrong), or band high (it may take hours; a note, not a warning)."""
+    from . import sgd3d
+    from .notes import NOTE
+    # Panel (2 seeds, AMC cards): masks 75-180 A gave right maps on 18 of 23 runs in band high against 3 of 24 in the
+    # standard band; band high took ~25 min (75,000 particles, 75 A mask) to 5-6 h (25,000-30,000 particles, 160-180 A
+    # masks) per seed on one GPU, the standard band 4-15 min.
+    if str(setting).lower() == "standard" and mask_a <= sgd3d.BAND_HIGH_MASK_A:
+        return (f"band standard on a small particle (mask diameter {mask_a:.0f} A): the standard band often gives a wrong "
+                f"map for particles this small. Band high is more often right but can take hours.")
+    if band == "high":
+        return NOTE + (f"band high on {n:,} particles: the search runs to {sgd3d.HIGH_RES[1]:g} A (coarser where the pixel size limits it) and can take from about "
+                       "half an hour to several hours on one GPU. Band standard takes minutes but often gives a wrong "
+                       "map for particles this small.")
+    return None
+
+
+SHIFT_CENTRED = 0.1      # sgd_shift_a 0: the projection matching's shift range as a share of the mask diameter for particles a
+                         # picker or an alignment centred (the range every input had before the rule below)
+SHIFT_UNKNOWN = 0.25     # ... for images whose centring is not known (imported particle stacks carrying alignment offsets -
+                         # 2D / 3D shifts: off-centre images -, or imported before ImportParticles recorded whether they
+                         # do). An import without offsets is centred at its coordinates: a tenth, as picks (whole job on an
+                         # RTX PRO 4500 Blackwell, 4 seeds, model cc after the hand: beta-gal's 4,452 imported autopicks,
+                         # EMPIAR-10204 D2 vs 6CVM, 302-320 s with the quarter vs 100-110 s, 0.9212-0.9229 vs 0.9213-0.9230;
+                         # HCN1 imported autopicks, C4 vs 5U6O, 391-409 vs 149-182 s, 0.7660-0.7712 vs 0.7663-0.7722).
+                         # EMPIAR-10335 (streptavidin, deposited particles with RELION origins, 109 A mask): 12 A median /
+                         # 23.5 A p90 off the box centre; 0.1 x the mask (11 A) is less than one step of the search's shift
+                         # grid, so one shift was searched and every ab initio arm was wrong; with 28.5 A the deposited
+                         # map's fold scored above every wrong map at every band (abinitio_why study); at the panel's 75 A
+                         # mask (18.8 A) right on 2 / 2 seeds. Not for picks: on the panel's raw extractions (2 seeds, code
+                         # 688072951) a quarter of the mask lost right runs a tenth kept (10097 0.69 vs 0.91, 10345 0.53 /
+                         # 0.52 vs 0.66 / 0.64) at 1.5-3x the time
+SHIFT_2D_P = 90          # ... a 2D classification's particles: its offsets' this percentile ...
+SHIFT_2D_MARGIN = 1.25   # ... times this, and at least SHIFT_CENTRED x the mask ...
+SHIFT_CLASS_OFF = 0.15   # ... a class whose particles' median offset exceeds this share of the mask diameter ...
+SHIFT_CLASS_ONE = 0.5    # ... and whose particles' box centres lie mostly on one side of the class image (positions in the
+                         # class frame: resultant length over summed length above this) is centred off its particles - on
+                         # a crowded grid between touching neighbours or beside one particle, or a particle picked on one
+                         # spot of its rim. Such classes are left out of the percentile when they hold more than the
+                         # share it leaves out (100 - SHIFT_2D_P %; fewer can hardly move it) and the other classes'
+                         # particles sit as a picker centres them (their SHIFT_2D_P percentile within SHIFT_CENTRED x
+                         # the mask): the picker then centred these particles too, and the class was put beside them.
+                         # Live case L1 (a crowded grid, 120 movies, 211 A mask): 8 such classes (median offsets
+                         # 33.5-58.8 A, direction 0.90-0.98; under the other sign convention 0.02-0.07) held 26 % of the
+                         # particles and set 59.9 A, the other particles' percentile 15.7 A: the map was wrong (map-model
+                         # FSC 0.5 22 A, 6,612 duplicates against 730); fixed ranges of 42 and 50 A wrong, 32.5 and
+                         # 21.1 A right. Left out: 21.1 A, right on two seeds and in the unattended Live replay (1.67 A,
+                         # map-model 1.67 A). Without the condition on the other particles, sets whose other particles
+                         # are off-centre too (percentile 0.16-0.24 x the mask) were cut as well: a ring set picked on
+                         # the rim lost (fold check of the ab initio map 0.555 / 0.577 against 0.716 / 0.730 at its old
+                         # range, 58.6 against 67.2 A; 32.8 A 0.600 / 0.434), a Live set right at its old range went
+                         # 0 of 2 right against 1 of 2 (Refine3D 0.32 / 0.31 against 0.88 / 0.27, 41.1 against
+                         # 46.1 A). With it 3 of 200 campaign and panel inputs change (L1 and two of one crowded set,
+                         # the others' percentile 0.08 x the mask; the next set 0.13) and none of the 25 route-study
+                         # panel sets. Junk specks and ice (large offsets pointing every way: direction 0.02-0.31) keep
+                         # their offsets
+
+
+def _images_centring(project: Project, im: Job | None, depth: int = 0) -> tuple[str, str]:
+    """How the particle images of the stack job im were centred: "aligned" (an Extract re-centred on an alignment, a
+    Polish - cut at the refined centres -, a re-centring Subtract, SubParticles), "picked" (an Extract of picks, an
+    import with coordinates and no alignment offsets), or "unknown" (other imported stacks, an origin not found). A CtfRefine or another Subtract keeps the images (or their
+    centring) of the job it took; a joined extraction (ParticleSets) is as its least known input. (kind, why)."""
+    if im is None or depth > 8:
+        return "unknown", "the images' origin not found"
+    t = im.type
+    if t == "Extract":
+        if im.params.get("recenter"):
+            return "aligned", f"{im.name} re-centred them on an alignment"
+        if im.params.get("joined"):                     # (its inputs after the micrographs job: the joined stacks)
+            kinds = []
+            for x in list(im.inputs or [])[1:]:
+                try:
+                    kinds.append(_images_centring(project, project.job(int(x)), depth + 1))
+                except (KeyError, ValueError, TypeError):
+                    kinds.append(("unknown", f"input {x} of {im.name} not found"))
+            order = ("unknown", "picked", "aligned")
+            return min(kinds, key=lambda k: order.index(k[0])) if kinds else ("unknown", f"the inputs of {im.name} not found")
+        if im.params.get("imported"):
+            # (ImportParticles: the input had no alignment offsets. Not with made-up positions - a plain stack, a
+            # .star of image names: no coordinates say where those images were cut)
+            if im.params.get("image_offsets") is False and not im.params.get("stand_in_positions"):
+                return "picked", f"{im.name} holds imported particles without alignment offsets, centred at their coordinates"
+            return "unknown", f"{im.name} holds imported particles whose centring is not known"
+        return "picked", f"{im.name} cut them at the picked centres"
+    if t in ("Polish", "SubParticles"):
+        return "aligned", f"{im.name} cut them at refined centres"
+    if t == "Subtract":
+        from .subtract import _recentring
+        try:
+            if _recentring(project, im):
+                return "aligned", f"{im.name} re-centred them"
+        except (KeyError, TypeError, ValueError):
+            pass
+    nxt = im.params.get("particles")
+    if nxt in (None, "", 0):
+        return "unknown", f"the images behind {im.name} not found"
+    from .jobs_sources import _stack_of
+    try:
+        prev = _stack_of(project, project.job(nxt))
+    except (KeyError, ValueError):
+        prev = None
+    if prev is None or prev.id == im.id:
+        return "unknown", f"the images behind {im.name} not found"
+    return _images_centring(project, prev, depth + 1)
+
+
+def off_centre_classes(x: np.ndarray, y: np.ndarray, psi: np.ndarray, cls: np.ndarray,
+                       limit_a: float) -> tuple[np.ndarray, int]:
+    """Particles of the 2D classes centred off their particles, from their 2D offsets (x, y in A), in-plane angles (psi,
+    degrees) and classes: a class whose median offset exceeds limit_a and whose particles' box centres lie mostly on one
+    side of the class frame (SHIFT_CLASS_ONE). (per particle, whether its class is; how many classes are)."""
+    off = np.hypot(x, y)
+    if not len(off):
+        return np.zeros(0, bool), 0
+    a = -np.deg2rad(psi)                            # (particle = shift_t(rot_psi(class)): the box centre lies at
+    ux, uy = -(np.cos(a) * x - np.sin(a) * y), -(np.sin(a) * x + np.cos(a) * y)   # -R(-psi) t in the class frame)
+    _, inv, cnt = np.unique(cls, return_inverse=True, return_counts=True)
+    s = off[np.lexsort((off, inv))]                 # offsets sorted within each class, classes in order
+    lo = np.concatenate([[0], np.cumsum(cnt)[:-1]])
+    med = 0.5 * (s[lo + (cnt - 1) // 2] + s[lo + cnt // 2])
+    one = np.hypot(np.bincount(inv, ux), np.bincount(inv, uy)) > SHIFT_CLASS_ONE * np.bincount(inv, off)
+    bad = (med > limit_a) & one
+    return bad[inv], int(bad.sum())
+
+
+def auto_shift_a(project: Project, c: Job, src, diameter_a: float) -> tuple[float, str]:
+    """The projection matching's shift range (A) for InitialModel sgd_shift_a 0, from what centred the input's particle
+    images (the stack job behind c, followed down through CtfRefine / Subtract / joins to the job that cut them): a 2D
+    classification of those same images in c's lineage (Class2D, a Select or ParticleSets of one, nested): SHIFT_2D_MARGIN
+    x the SHIFT_2D_P percentile of these particles' 2D offsets, at least SHIFT_CENTRED x the mask diameter - the classes
+    centred off their particles (off_centre_classes) left out when they hold more than the 100 - SHIFT_2D_P % the
+    percentile leaves out and the other particles' percentile is within SHIFT_CENTRED x the mask; images a picker or an
+    alignment centred (an import with coordinates and no alignment offsets too): SHIFT_CENTRED x the mask;
+    other imported images or an origin not found: SHIFT_UNKNOWN x the mask. (range, why)."""
+    from .jobs_sources import _stack_of
+    d = float(diameter_a)
+    base = SHIFT_CENTRED * d
+    stack = _stack_of(project, c)
+    try:
+        c2 = c if c.type == "Class2D" else project.ancestor(c, ("Class2D",))
+    except (KeyError, ValueError):
+        c2 = None
+    same = False
+    if c2 is not None and stack is not None:
+        try:
+            same = project.aligned_particles(c2).id == stack.id      # (2D offsets measured on these very boxes)
+        except (KeyError, ValueError):
+            same = False
+    if same:
+        try:
+            t = project.table(c2, "particles").read(["uid", "cls", "psi", "shift_x_a", "shift_y_a"])
+            sx, sy = np.asarray(t["shift_x_a"], np.float64), np.asarray(t["shift_y_a"], np.float64)
+            ps = np.asarray(t["psi"], np.float64)
+            have = (np.isin(np.asarray(t["uid"], np.int64), src.parts["celUid"].to_numpy(np.int64))
+                    & np.isfinite(sx) & np.isfinite(sy) & np.isfinite(ps))
+            off = np.hypot(sx[have], sy[have])
+            if len(off):
+                away, n_away = off_centre_classes(sx[have], sy[have], ps[have], np.asarray(t["cls"], np.int64)[have],
+                                                  SHIFT_CLASS_OFF * d)
+                left = ""
+                if (100 - SHIFT_2D_P) / 100 < away.mean() < 1 and np.percentile(off[~away], SHIFT_2D_P) <= base:
+                    left = (f" without the {n_away} {'class' if n_away == 1 else 'classes'} centred off their "
+                            f"particles ({int(away.sum()):,} of {len(off):,} particles: median offset above "
+                            f"{SHIFT_CLASS_OFF:g} x the mask, the particles mostly on one side of the class image; "
+                            f"the other particles centred as a picker centres them)")
+                    off = off[~away]
+                p = float(np.percentile(off, SHIFT_2D_P))
+                return max(base, SHIFT_2D_MARGIN * p), (f"{c2.name}'s 2D offsets{left}: {SHIFT_2D_P}th percentile "
+                                                        f"{p:.1f} A x {SHIFT_2D_MARGIN:g}, at least {SHIFT_CENTRED:g} x "
+                                                        f"the {d:.0f} A mask")
+        except (KeyError, ValueError, OSError):
+            pass
+    kind, why = _images_centring(project, stack)
+    if kind == "unknown":
+        return SHIFT_UNKNOWN * d, f"{SHIFT_UNKNOWN:g} x the {d:.0f} A mask: {why}"
+    return base, f"{SHIFT_CENTRED:g} x the {d:.0f} A mask: {why}"
 
 
 def band_high_models(n_models) -> str:
@@ -499,7 +776,17 @@ def _initial_model_from_particles(project: Project, job: Job, s: InitialModelSet
     n_in = src.N
     if n_in < 200:
         raise ValueError(f"{c.name}: {n_in} particles are too few for an ab initio map without a starting model")
-    extra = dict(particles_input=int(n_in), band=str(s.band or "standard").lower())
+    band, band_why = band_of(s, src)
+    route = sgd3d.sym_route_of(s.sym_route, s.sym, s.n_models, "particles")
+    extra = dict(particles_input=int(n_in), band=band)
+    if str(s.band or "auto").lower() == "auto":
+        extra["band_auto"] = band_why
+        log(f"[3d] band auto: {band} ({band_why})")
+    bw = band_warning(s.band or "auto", band, mask_diameter(s, src), n_in if not s.max_particles else min(n_in, s.max_particles))
+    if bw:
+        extra["band_warning"] = bw
+        log(f"[3d] {bw}")
+    s = dataclasses.replace(s, band=band)
     # every particle it was given, kept (drawn or not): a refinement from it takes them all (jobinputs.drawn_uids),
     # exactly these even when the extraction grows later; one made while this job or its input was still queued, bound
     # to the images job behind it, takes no others (jobinputs.model_input_scope)
@@ -548,14 +835,21 @@ def _initial_model_from_particles(project: Project, job: Job, s: InitialModelSet
             log(f"[3d] band high: the particles' {src.apix:.3f} A/px limits the projection-matching resolution to {rs.res_end:.2f} A (2.4 pixels), "
                 f"not {sgd3d.HIGH_RES[1]:g} A: extract at a finer pixel size for the whole band")
     max_res = s.max_res_a or (load_res if load_res else max(6.0, 2 * src.apix))
+    if not s.sgd_shift_a:                           # the shift range from what centred the particles
+        r_sh, why_sh = auto_shift_a(project, c, src, mask_diameter(s, src))
+        rs = dataclasses.replace(rs, shift_a=r_sh,
+                                 fold=None if rs.fold is None else dataclasses.replace(rs.fold, shift_a=r_sh))
+        extra["sgd_shift"] = dict(range_a=round(r_sh, 1), why=why_sh)
+        log(f"[3d] particles searched up to {r_sh:.1f} A from the box centre ({why_sh})")
     ses, clf, _ = session_3d(project, job, src, s.diameter_a, max_res, s.gpus, log)
     circ = sgd3d.band_align_circle(s.band)
     if circ is not None:                            # band high: the box-edge window alone in alignment, no circle
         clf.align_circle = circ
     try:
         dist = float(duplicate_distance(project, pj))
-    except (ValueError, KeyError, TypeError):
-        dist = 0.0
+    except (ValueError, KeyError, TypeError) as e:
+        dist = 0.0              # (remove_duplicates with distance 0 checks nothing and says nothing: said here)
+        log(f"[dup] duplicates not checked: no duplicate distance for {pj.name} ({type(e).__name__}: {e})")
     n_dup = [0]
 
     def dedup(t, fit, rows):
@@ -571,7 +865,21 @@ def _initial_model_from_particles(project: Project, job: Job, s: InitialModelSet
     prm = ab.AbinitioParams(sym=s.sym, n_models=s.n_models, seed=s.seed, seeds=s.seeds, max_box=s.max_box,
                             solvent_mask="auto" if str(s.mask).lower() in ("auto", "dynamic") else "sphere", **prm_band)
     hof = filament_half_of(src, log)
-    summ = sgd3d.run_particles(clf, job.path, prm, rs, dedup=dedup, log=log, half_of=hof)
+    if route == "c1_then_global":
+        rs_c1 = dataclasses.replace(rs, **sgd3d.centring(s.sgd_center, "C1"))
+        summ = sgd3d.run_c1_then_global(clf, job.path, prm, rs, rs_c1, dedup=dedup, log=log, half_of=hof,
+                                        direct_if_weak=str(s.sym_route or "auto").lower() == "auto")
+        extra["sym_route"] = summ["sym_route"]
+        if summ["sym_route"]["route"] == "c1_then_global" and summ["sym_route"].get("c1_starts"):   # (the random
+            # starts were the C1 stage's; the direct route taken instead has its own)
+            summ["starts"] = summ["sym_route"]["c1_starts"]
+        if summ["sym_route"].get("warning"):            # (the job's weak-frame warning: symalign.initial_frame_warning)
+            summ["starts"] = dict(summ.get("starts") or {})
+            summ["starts"].setdefault("frame_warning", summ["sym_route"]["warning"])
+    else:
+        summ = sgd3d.run_particles(clf, job.path, prm, rs, dedup=dedup, log=log, half_of=hof)
+        if str(s.sym).upper() != "C1":
+            extra["sym_route"] = dict(route="direct")
     if getattr(hof, "random_halves", False):
         extra["filament_halves"] = "random"
     # what the validation record measures the shared band from (_finish_initial_model): the start's finest resolution and
@@ -609,10 +917,18 @@ def _finish_initial_model(project: Project, job: Job, s: InitialModelSettings, s
                 envelope_a=ab.mask_diameter(ses.clf),
                 seconds=summ["seconds_total"], sym=s.sym, duplicates_removed=n_dup, duplicate_distance_a=round(dist, 1),
                 start=summ.get("start", "classes"), **extra)
+    # the poses' view coverage (abinitio.run: diagnostics.angular_stats of every particle, the consensus with several
+    # models) and its warnings - "narrow range of views", which the review flag views_narrow reads: this summary
+    # replaces abinitio.run's, which held them
+    vc_ = summ.get("view_coverage") or {}
+    if "occupied" in vc_:
+        keep["view_coverage"] = {k: vc_[k] for k in ("occupied", "top10_share") if k in vc_}
+    if summ.get("scf") is not None:
+        keep["scf"] = summ["scf"]
     from .symalign import initial_frame_warning
     fbw = ((keep.get("starts") or {}).get("sym_fallback") or {}).get("warning")   # (the fallback skipped for memory)
-    dup_w = [w for w in (initial_frame_warning(keep),) if w] + duplicates_warning(n_dup, summ["particles"], dist) + (
-        [fbw] if fbw else [])
+    dup_w = [w for w in (initial_frame_warning(keep), keep.get("band_warning")) if w] + duplicates_warning(
+        n_dup, summ["particles"], dist) + ([fbw] if fbw else []) + [w for w in summ.get("warnings") or [] if w]
     if dup_w:
         keep["warnings"] = dup_w
     if M == 1:
@@ -629,11 +945,19 @@ def _finish_initial_model(project: Project, job: Job, s: InitialModelSettings, s
                         **({"warnings": w} if w else {}))
     else:                       # the classes are the result; the consensus they were classified from is kept apart
         n_all = max(1, sum(m["particles"] for m in summ["models"]))
-        table = [dict(cls=m["model"], particles=m["particles"], share=round(m["particles"] / n_all, 4),
-                      resolution_a=m["resolution_a"] if m["particles"] else None,
-                      resolution_solvent_mask_a=m.get("resolution_solvent_mask_a"),
+        # each class's resolution_a as one model's (initial_model_resolutions) and Class3D's / HeteroRefine's class
+        # tables: the corrected FSC of the half maps written, in the mask written; abinitio.run's own number (the
+        # engine's - classify3d's particle sphere, or the refinement's last iteration) kept beside it when it differs
+        def class_res(m):
+            if not m["particles"]:
+                return dict(resolution_a=None, resolution_solvent_mask_a=m.get("resolution_solvent_mask_a"))
+            r_ = initial_model_resolutions(m)
+            r_.pop("resolution_unmasked_a", None)           # (a one-model summary's key; the FSC set's numbers hold it)
+            return r_
+        table = [dict(cls=m["model"], particles=m["particles"], share=round(m["particles"] / n_all, 4), **class_res(m),
                       **class_set.get(m["model"], {}).get("numbers", {})) for m in summ["models"]]
-        w = dup_w + [x for c in class_set.values() for x in c.get("warnings", [])]
+        w = dup_w + similar_class_maps(job, [m["model"] for m in summ["models"] if m["particles"]], log) + [
+            x for c in class_set.values() for x in c.get("warnings", [])]
         if w:
             keep["warnings"] = w
         tag = f"{job.name} · {summ['particles']:,} particles · {M} classes · {s.sym}"
@@ -661,6 +985,8 @@ def _finish_initial_model(project: Project, job: Job, s: InitialModelSettings, s
     from .refinecore import reduced_box_note, reduced_box_summary
     note_blanked(ses.clf, keep)                     # images the loader set to zero, a working box below the loaded one
     reduced_box_summary(keep, reduced_box_note(ses.clf))
+    from .refinecore import pad1_summary            # refined without padding: the record's cap and a review reason
+    pad1_summary(keep, getattr(ab.refine_particles, "min_pad", None))
     prm_ = ab.AbinitioParams()
     sgd_ = (float(keep.get("sgd_res_a") or s.sgd_res_end_a) if keep.get("start") == "particles"   # (band high: the
             else prm_.sgd_res)                                  # resolved 3.5 A, not the 10 A setting it overrides)
@@ -723,6 +1049,24 @@ def _initial_model_sign(job: Job, clf, z: dict, M: int, log=print) -> str | None
     except Exception as e:                       # noqa: BLE001 - a diagnostic only
         log(f"[contrast] the ab initio map's sign not checked ({e!r})")
         return None
+
+
+def similar_class_maps(job: Job, classes, log=print) -> list:
+    """Warnings for the pairs of the classes' maps (1-based, those with particles) that look like one structure
+    (startmaps.similar_pairs); a warning only - nothing is changed, and a failed comparison is logged, not raised."""
+    from .startmaps import similar_pairs, similar_warning
+    maps, apix = {}, None
+    try:
+        for r in classes:
+            f = job.find(f"class{int(r):02d}_map_nomask.mrc") or job.find(f"class{int(r):02d}_map.mrc")
+            if f:
+                maps[int(r)], apix = read_mrc(f)
+        if len(maps) < 2:
+            return []
+        return [similar_warning(i, j, "Classes") for i, j, _ in similar_pairs(maps, apix, log)]
+    except Exception as e:      # (a check: never fails the job)
+        log(f"[start maps] the classes' maps were not compared: {e}")
+        return []
 
 
 def _initial_model_class_files(job: Job, M: int):
@@ -882,7 +1226,7 @@ def initial_model_resolutions(summ: dict) -> dict:
     """The resolutions of a one-model InitialModel's summary from abinitio.run's: resolution_a is the corrected FSC of
     the half maps the job wrote, in the mask it wrote (resolution_solvent_mask_a: what fsc.json, the page, JOBS.md and
     the report state), as a refinement's. abinitio.run's own resolution_a is the engine's number of its last iteration
-    (the same mask, the half maps before the last reconstruction to Nyquist): it could differ by a shell (5.86 beside
+    (the same mask, the half maps before the last reconstruction to b / 2 - 1): it could differ by a shell (5.86 beside
     5.77 A on the tutorial's map), so one job answered with two resolutions; kept as resolution_last_iteration_a when
     it differs."""
     sol, eng = summ.get("resolution_solvent_mask_a"), summ.get("resolution_a")
@@ -937,7 +1281,7 @@ def _initial_model_class_figures(job: Job, table: list, z, tag: str, sym: str):
             groups.append((labels[i], np.asarray(z["rot"])[sel], np.asarray(z["tilt"])[sel], st))
             r["scf"] = st["scf"]
     if groups:
-        plots3d.views_grid_figure(job.out("views_classes.png"), groups, tag)
+        plots3d.views_grid_figure(job.out("views_classes.png"), groups, tag, sym=sym)
 
 
 def _sharpen_job_maps(project: Project, job: Job, s, classes=(0,), log=print) -> dict:

@@ -594,7 +594,7 @@
         "C": true,
         "Q": true,
         "passes": true,
-        "old": "fail C, U",
+        "old": "fail C",
         "flags": [],
         "q_detail": [],
         "cc8": 0.7569,
@@ -636,7 +636,6 @@
         "mm05_first": 29.307,
         "reported": 6.91666,
         "flags": [
-          "1 particles selected: under the proc Scheme's 5000 for 3D (the Scheme would wait for more movies); the route went on",
           "class ranker at 0.25 kept no particles: threshold lowered",
           "class ranker at 0.15 kept no particles: threshold lowered"
         ]

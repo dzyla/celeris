@@ -1,7 +1,9 @@
-{"objects": [{"map": {"path": "figs/j025_map.mrc"}}, {"model": {"path": "figs/holo_in_j025.pdb"}}]}
+{"objects": [{"map": {"path": "figs/j030_map.mrc"}}, {"model": {"path": "figs/holo_in_j030.pdb"}}]}
 volume #1 hide
 hide #2 cartoons
 hide #2 atoms
+style #2 stick
+color #2 #ffffff
 show #2/L:1@OG1 atoms
 style #2/L:1@OG1 sphere
 color #2/L:1@OG1 #ff0000

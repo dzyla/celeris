@@ -722,6 +722,7 @@ def payload(project: Project, path: str, unit_apix: float, size: int = DISPLAY_P
 def write_star(path: str, unit: dict, rows: list):
     """RELION particles of one micrograph: rlnMicrographName, rlnCoordinateX / Y at the particle centre (pick + shift,
     pixels), rlnCoordinateZ the depth (pixels), the angles of A, origins 0."""
+    from .star import _token                 # (a name with a space in quotes, as star.write_star)
     from .tomo_pick import euler
     cols = ["rlnMicrographName", "rlnCoordinateX", "rlnCoordinateY", "rlnCoordinateZ", "rlnAngleRot", "rlnAngleTilt",
             "rlnAnglePsi", "rlnOriginXAngst", "rlnOriginYAngst", "rlnClassNumber", "rlnImageName",
@@ -736,8 +737,9 @@ def write_star(path: str, unit: dict, rows: list):
         px = d["xyz"] / ap
         for i in range(len(px)):
             sc = d["score"][i]
-            lines.append(f"{unit['path']} {px[i, 0]:.2f} {px[i, 1]:.2f} {px[i, 2]:.2f} {ang[i, 0]:.3f} {ang[i, 1]:.3f} "
-                         f"{ang[i, 2]:.3f} 0 0 {tnum} {tname}/{int(d['uid'][i])} {(sc if np.isfinite(sc) else 0):.4f}")
+            img = _token(f"{tname}/{int(d['uid'][i])}")
+            lines.append(f"{_token(unit['path'])} {px[i, 0]:.2f} {px[i, 1]:.2f} {px[i, 2]:.2f} {ang[i, 0]:.3f} "
+                         f"{ang[i, 1]:.3f} {ang[i, 2]:.3f} 0 0 {tnum} {img} {(sc if np.isfinite(sc) else 0):.4f}")
     with open(path + ".tmp", "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
     pathmap.replace(path + ".tmp", path)

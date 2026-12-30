@@ -116,7 +116,7 @@ own. The released builder is the one tested; nothing was tuned to close this gap
 
 The single run used the frozen commit `f53a36c6962ba3b386356d1d0c49d34ca15df379` (code, weights and settings as in
 "Frozen code and weights"; the builder was not changed after the first test result). Every value of this section, per
-band, per map and per arm, is in the data file `records/data/structor-sealed-test.json`. All 40 maps are in
+band, per map and per arm, is in the data file `records/data/structor-sealed-test-2026-12-11.json`. All 40 maps are in
 every arm's denominators. Structor produced a model on all 40 maps in both modes. ModelAngelo produced a model on all
 40 maps without sequence; in sequence mode its model of EMD-80335 is empty and scores 0 there in both of its sequence
 arms (protocol, "Failures count as zero"). Geometry was scored by phenix.molprobity (Phenix 1.21.2); after the chain
@@ -520,3 +520,105 @@ Sequence coverage in any copy, recall within 3 Å and CC_mask for the two sequen
   "Failures count as zero"); both ModelAngelo sequence arms score 0 there. Structor built 0.041 of the deposited
   residues within 3 Å on this map.
 - Run times are not reported for this run.
+
+## Repeat at 1cfcef747 (the 0.4.4 code)
+
+The manuscript cites this repeat. The 40 test maps are those of the protocol (released from 2025-06-01 on):
+the 40 test maps share no 30 % sequence-identity cluster with a training entry. The whole builder was run once more on the same 40 test maps at commit
+`1cfcef74755ed6aa78f756fd84a2f3601617fb1f` (the 0.4.4 code), with the weights shipped there (`structor-w2.pt`,
+17,690,220 bytes, SHA-256 `ab9c84310be394ca1f6051d17f00a8c3ece16a8ed57037505cb771f1de2490df`; it differs from the
+protocol's file only in the provenance text stored with the tensors, commit `eafb49ebc`). No setting was chosen on the
+test maps. One NVIDIA RTX 4500 Ada of a shared GPU cluster node (LSF job 96750); the harness, metrics, bootstrap (2,000
+draws, seed 0) and failure rule are those of the protocol above. ModelAngelo was not run again: its models are those of
+the first run, and Celeris refined its sequence models again at this commit. Every value is in
+`records/data/structor-sealed-test-044.json` (per arm, per band, per pair and per map).
+
+| | first run | repeat at 1cfcef747 |
+|---|---|---|
+| sequence coverage, any copy: Structor / ModelAngelo | 0.661 / 0.661 | 0.664 / 0.661 |
+| paired difference [95 % interval] | -0.000 [-0.020, +0.018] | +0.003 [-0.018, +0.021] |
+| strict coverage (right copy): Structor / ModelAngelo | 0.594 / 0.582 | 0.620 / 0.582 |
+| recall within 3 Å: Structor / ModelAngelo | 0.810 / 0.677 | 0.810 / 0.677 |
+| precision within 3 Å: Structor / ModelAngelo | 0.597 / 0.929 | 0.597 / 0.930 |
+| C-alpha lDDT: Structor / ModelAngelo | 0.682 / 0.599 | 0.683 / 0.599 |
+| without sequences, recall: Structor / ModelAngelo | 0.810 / 0.897 | 0.811 / 0.897 |
+| CC_mask: Structor / ModelAngelo / ModelAngelo refined | 0.791 / 0.628 / 0.776 | 0.794 / 0.628 / 0.776 |
+| Structor minus refined ModelAngelo, own mask | +0.015 [-0.006, +0.049] | +0.017 [-0.004, +0.051] |
+| Structor minus refined ModelAngelo, common mask | +0.088 [+0.034, +0.142] | +0.091 [+0.035, +0.145] |
+| MolProbity: Structor / ModelAngelo / refined (maps) | 1.69 / 3.54 / 1.19 (40, 39, 39) | 1.60 / 3.54 / 1.14 (39, 38, 38) |
+| clashscore | 5.1 / 74.3 / 3.6 | 3.2 / 75.1 / 2.3 |
+| Ramachandran outliers, % | 1.73 / 3.11 / 0.12 | 1.47 / 3.10 / 0.17 |
+| rotamer outliers, % | 1.53 / 10.8 / 0.94 | 1.89 / 10.8 / 1.22 |
+| Rama-Z | -0.16 / -3.91 / +1.07 | -1.05 / -3.93 / +0.20 |
+
+By local resolution, Structor covered more below 3 Å (0.943 against 0.928, +0.015 [+0.007, +0.028]) and, unlike in the
+first run, also at 3-3.5 Å (0.664 against 0.629, +0.036 [+0.004, +0.062]; first run +0.032 [-0.001, +0.062]). At 3.5 Å
+and coarser no difference was detected (0.296 against 0.325, -0.029 [-0.069, +0.013]); above 5 Å Structor covered less
+(0.057 against 0.080, -0.024 [-0.038, -0.004]).
+
+Notes of the repeat:
+
+- **Empty model of EMD-80335.** ModelAngelo's sequence model of EMD-80335 has no atoms, as in the first run. The table
+  script of this harness counted it as a built model without CC_mask or Q (n 39). By the protocol ("Failures count as
+  zero") it scores 0: the per-map entry and the CC_mask / mean Q / common-mask statistics of ModelAngelo's sequence arm
+  and of the pair Structor minus ModelAngelo were recomputed with the table script's own bootstrap (same seed and
+  draws); ModelAngelo's CC_mask is then 0.628 over 40 maps, as in the first run. The band counts were not affected.
+- **Geometry on 38-40 maps.** phenix.molprobity returned no score for EMD-67098's models of Structor with and without
+  the sequences and of ModelAngelo's refined sequence model ("Bad sense in SHEET record", "strands with different chain
+  IDs"), nor for ModelAngelo's raw sequence model there (exit 0, no summary), and none for ModelAngelo's empty model of
+  EMD-80335. The first run's rewrite of the EMD-67098 models (shorter chain identifiers, no helix / sheet records) was
+  not repeated, so the geometry means are over 39 maps (Structor's two arms), 38 (ModelAngelo's two sequence arms) and
+  40 (ModelAngelo without the sequences). Scoring the rewritten EMD-67098 models would restore 40 / 39.
+- Run times are not reported for this run.
+
+## Rerun at 2f49dd1b7 (the 0.4.4 release code)
+
+The manuscript cites this rerun; it replaces the repeat at 1cfcef747 above as the 0.4.4 result. Commit
+`2f49dd1b733477054cc0e8422728fe3a201b335c` is the release code with the RefineModel defaults of the model-refinement
+rows (flat B factors) and the fix of non-finite weights of riding hydrogens (`restraints.ride_weights`); Structor's
+networks and weights are those of 1cfcef747 (`structor-w2.pt`, SHA-256
+`ab9c84310be394ca1f6051d17f00a8c3ece16a8ed57037505cb771f1de2490df`, and the five `structor-v2-*.pt` files, byte for
+byte). Only the code changed: the same 40 test maps, sequences, settings, cache and harness (the builder's evaluation
+harness at commit 30308fd44, the commands of the repeat at 1cfcef747 per map), the same bootstrap (2,000 draws, seed 0)
+and failure rule. ModelAngelo was not run again: its models are those of the first run, and Celeris refined its models
+again at this commit. Four NVIDIA RTX 4500 Ada of one shared GPU cluster node, one map at a time per card (LSF job
+97999, 40 maps), then phenix.molprobity 1.21.2 and the table (LSF job 98000). The table script with the protocol's
+failure rule (`m22_record.py`, which applies it with the harness's own functions) reproduces
+`records/data/structor-sealed-test-044.json` exactly from the run directory of the 1cfcef747 repeat. Every value is in
+`records/data/structor-sealed-test-gate66.json` (per arm, per band, per pair and per map).
+
+| | repeat at 1cfcef747 | rerun at 2f49dd1b7 |
+|---|---|---|
+| sequence coverage, any copy: Structor / ModelAngelo | 0.664 / 0.661 | 0.664 / 0.661 |
+| paired difference [95 % interval] | +0.003 [-0.018, +0.021] | +0.003 [-0.017, +0.021] |
+| strict coverage (right copy): Structor / ModelAngelo | 0.620 / 0.582 | 0.621 / 0.582 |
+| recall within 3 Å: Structor / ModelAngelo | 0.810 / 0.677 | 0.810 / 0.677 |
+| precision within 3 Å: Structor / ModelAngelo | 0.597 / 0.930 | 0.597 / 0.930 |
+| C-alpha lDDT: Structor / ModelAngelo | 0.683 / 0.599 | 0.683 / 0.599 |
+| without sequences, recall: Structor / ModelAngelo | 0.811 / 0.897 | 0.810 / 0.897 |
+| CC_mask: Structor / ModelAngelo / ModelAngelo refined | 0.794 / 0.628 / 0.776 | 0.794 / 0.628 / 0.776 |
+| Structor minus refined ModelAngelo, own mask | +0.017 [-0.004, +0.051] | +0.017 [-0.005, +0.050] |
+| Structor minus refined ModelAngelo, common mask | +0.091 [+0.035, +0.145] | +0.091 [+0.033, +0.145] |
+| Structor minus refined ModelAngelo, mean Q | +0.040 [+0.024, +0.064] | +0.039 [+0.023, +0.064] |
+| MolProbity: Structor / ModelAngelo / refined (maps) | 1.60 / 3.54 / 1.14 (39, 38, 38) | 1.66 / 3.54 / 1.14 (39, 38, 38) |
+| clashscore | 3.2 / 75.1 / 2.3 | 3.4 / 75.1 / 2.3 |
+| Ramachandran outliers, % | 1.47 / 3.10 / 0.17 | 1.53 / 3.10 / 0.16 |
+| rotamer outliers, % | 1.89 / 10.8 / 1.22 | 2.12 / 10.8 / 1.21 |
+| Rama-Z | -1.05 / -3.93 / +0.20 | -1.04 / -3.93 / +0.20 |
+
+By local resolution, Structor covered more below 3 Å (0.943 against 0.928, +0.015 [+0.007, +0.028]) and at 3-3.5 Å
+(0.665 against 0.629, +0.036 [+0.004, +0.063]). At 3.5 Å and coarser no difference was detected (0.296 against 0.325,
+-0.028 [-0.068, +0.013]); above 5 Å Structor covered less (0.058 against 0.080, -0.023 [-0.037, -0.004]). Every
+conclusion of the repeat at 1cfcef747 holds; the largest change is in the geometry of Structor's own models (MolProbity
+score 1.60 to 1.66, rotamer outliers 1.89 to 2.12 %), which Structor finishes with the model-refinement code that
+changed between the two commits.
+
+Notes of the rerun:
+
+- **Failures as in the repeat.** ModelAngelo's sequence model of EMD-80335 has no atoms and scores 0 by the protocol's
+  failure rule (CC_mask 0.628 over 40 maps); its refined model of EMD-80335 does not exist and scores 0 likewise.
+- **Geometry on 38-40 maps.** phenix.molprobity returned no score for EMD-67098's models of Structor with and without
+  the sequences and of ModelAngelo's raw and refined sequence models (the same messages as in the repeat) and none
+  for ModelAngelo's empty model of EMD-80335: the geometry means are over 39 maps (Structor's two arms), 38
+  (ModelAngelo's two sequence arms) and 40 (ModelAngelo without the sequences).
+- Run times are not reported for this run (four maps ran at once on one node).

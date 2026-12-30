@@ -73,7 +73,8 @@ particle diameter and the symmetry), *Sieved particles to a sharpened map* (a fi
 their poses and sharpened: the sieve's *Next* step; measured results of the two in docs/guide-spa.md "Movies to a map
 without a class choice"), *Tilt series to a refined map* (tomography: .mdoc
 files and tilt movies to a subtomogram average through sphere picks, a first map without a reference, refinement at bin 2
-and bin 1 with tilt CTF / alignment fits and local motion: you give the movies, the dose per tilt, the motion binning, the
+and bin 1 with tilt CTF / alignment fits, then rounds (one by default, up to four) of tilt fits against the last map and refinement
+with local motion: you give the movies, the dose per tilt, the motion binning, the
 sphere radii, the particle diameter and the symmetry) and *Picks to a refined map* (the same from any 3D picks;
 docs/guide-sta.md), and *Filament segments to helical symmetry* (a filament 2D classification to a helical map when the
 symmetry is not known: ab initio and a refinement in C1 to 8 Å, a helical symmetry search with the index of the 2D
@@ -140,6 +141,13 @@ cel.delete_workflow("Lab 2D to map", scope="user")
 
 Settings for `apply_workflow` are by job key (`"refine"`), job type (`"Refine3D"`, when one job has it) or `"*"`
 (every job that has the setting).
+
+A workflow with a repeated block (*Tilt series to a refined map* and *Picks to a refined map*: the tilt fits,
+extraction and last refinement, one round by default; *Symmetry expansion and focused classification*: one round)
+takes the number of rounds as `settings={"rounds": 3}` (command line `--set rounds.n=3`; on the dashboard the
+workflow's page has a Rounds field). The jobs of round 2 and later are keyed `<key>_2`, `<key>_3`, ..., so the last
+job of a two-round subtomogram workflow is `jobs["final_2"]`. A setting given by a key of the block (`"final"`) or by
+a type only the block has applies to that job in every round; a round's own key (`"final_2"`) to that round only.
 
 MCP: `workflows()`, `save_workflow(name, job=... | jobs=[...])`, `apply_workflow(name, inputs, settings, label,
 preview)`, `downstream_jobs(job)`, `delete_job(job, downstream=True, confirm=N)` (N = the number of jobs

@@ -503,7 +503,7 @@ def run_rebalance(project: Project, job, log=print) -> dict:
                       [("all", p["rot"], p["tilt"], st0), (f"rebalanced (cap {cap} per bin)", p["rot"][keep],
                                                            p["tilt"][keep], st1)],
                       f"{job.name} · poses of {project.job(job.params['poses']).name} · {job.params['sym']}",
-                      heading="Rebalanced orientations: viewing directions")
+                      heading="Rebalanced orientations: viewing directions", sym=job.params["sym"])
     bins_figure(job.out("rebalance_bins.png"), counts, kc, cap,
                 f"{job.name} · {nb} bins of ~{s.bin_deg:g} deg, opposite and {job.params['sym']}-related "
                 f"directions together", n, len(keep), 2 * len(ab.symmetry_ops(job.params["sym"])))
@@ -518,7 +518,7 @@ def run_rebalance(project: Project, job, log=print) -> dict:
                               + (f" (classes {cls})" if cls else "")
                               + f", at most {cap} per view bin ({job.name})", inputs=(job,), rejected=rej)
     project.update_params(sel, rebalance=job.id, classes=cls)
-    project.update_params(job, select=sel.id)              # (jobinputs.FOLLOW: the next steps take the Select)
+    project.update_params(job, select=sel.id)              # (jobrules.FOLLOW: the next steps take the Select)
     hk = None if p["half"] is None else [int((p["half"][keep] == h).sum()) for h in (0, 1)]
     h0 = None if p["half"] is None else [int((p["half"] == h).sum()) for h in (0, 1)]
     summ = dict(particles=n, kept=int(len(keep)), kept_share=round(len(keep) / n, 4), cap=int(cap),

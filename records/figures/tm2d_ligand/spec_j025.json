@@ -1,0 +1,1 @@
+{"model": {"path": "figs/holo_in_j025.pdb", "map": "figs/j025_map.mrc"}, "model_mode": "sticks", "surface": "transparent", "transparency": 0.75, "style": "paper", "lighting": "soft", "colors": {"base": "#1F9BC0"}, "material": "matte", "color_by": "element", "level": 0.006903, "size": 384, "smooth": false, "background": "white", "outlines": false}

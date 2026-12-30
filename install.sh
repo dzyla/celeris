@@ -76,17 +76,21 @@ recent_uv() {
     [ "$major" -gt 0 ] || [ "$minor" -ge 6 ]
 }
 
+# The uv this launcher downloads when none is found: a fixed release (the one the installs of this version ran with),
+# so that a new uv release cannot change a published version's install.
+UV_VERSION=0.14.0
+
 uv=""
 if command -v uv >/dev/null 2>&1 && recent_uv uv; then
     uv=$(command -v uv)
 elif [ -x "$boot/uv" ] && recent_uv "$boot/uv"; then
     uv="$boot/uv"
 else
-    echo "Downloading uv (the helper that installs Python) ..."
+    echo "Downloading uv $UV_VERSION (the helper that installs Python) ..."
     if command -v curl >/dev/null 2>&1; then
-        curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="$boot" UV_NO_MODIFY_PATH=1 sh
+        curl -LsSf "https://astral.sh/uv/$UV_VERSION/install.sh" | env UV_UNMANAGED_INSTALL="$boot" UV_NO_MODIFY_PATH=1 sh
     elif command -v wget >/dev/null 2>&1; then
-        wget -qO- https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="$boot" UV_NO_MODIFY_PATH=1 sh
+        wget -qO- "https://astral.sh/uv/$UV_VERSION/install.sh" | env UV_UNMANAGED_INSTALL="$boot" UV_NO_MODIFY_PATH=1 sh
     else
         echo "This computer has neither curl nor wget: install one of them, then run install again."
         echo "For example: sudo apt install curl (Ubuntu, Debian), sudo dnf install curl (Fedora, Rocky, RHEL),"

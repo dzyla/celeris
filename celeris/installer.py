@@ -10,6 +10,7 @@ copy of the release (source "release") or, with --git, a git clone that the dash
 Runs before any environment exists: standard library only (plus install_survey / install_build, also stdlib only)."""
 from __future__ import annotations
 
+import contextlib
 import glob
 import json
 import ntpath
@@ -24,7 +25,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from . import install_shortcuts
 from .install_build import Build, index_url, torch_requirement, torch_version
@@ -732,6 +733,17 @@ def env_python_version(prefix: str, runner) -> str | None:
 
 
 _TORCH_IMPORT = "import torch; print(torch.__version__)"
+_TORCH_META = "import importlib.metadata as m; print(m.version('torch'))"
+# torch/version.py read as text (PyPI wheels' metadata has no "+cu128"), else the metadata; torch is not imported
+_TORCH_BUILD = ("import importlib.metadata as m, importlib.util as u, os, re\n"
+                "v = None\n"
+                "try:\n"
+                "    s = u.find_spec('torch')\n"
+                "    t = open(os.path.join(os.path.dirname(s.origin), 'version.py'), encoding='utf-8').read()\n"
+                "    v = re.search(r'^__version__\\s*(?::\\s*str\\s*)?=\\s*[\\x27\\x22]([^\\x27\\x22]+)', t, re.M)\n"
+                "except Exception:\n"
+                "    pass\n"
+                "print(v.group(1) if v else m.version('torch'))")
 
 
 def macos_version() -> str:
@@ -750,6 +762,388 @@ def installed_torch(prefix: str, runner) -> str:
         return ""
     lines = [ln.strip() for ln in text.splitlines() if re.fullmatch(r"\d+\.\d+[\w.+-]*", ln.strip())]
     return lines[-1] if lines else ""
+
+
+ENVCHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "install_envcheck.py")
+ENVCHECK_TIMEOUT_S = 900          # thousands of files on a slow external drive, then one import
+FAT_FILESYSTEMS = ("msdos", "exfat", "vfat", "fat", "fat12", "fat16", "fat32")
+COPY_FILESYSTEMS = FAT_FILESYSTEMS + ("fuseblk",)     # (Linux exFAT through FUSE; NTFS-3g too: copies are harmless)
+
+
+@dataclass
+class EnvCheck:
+    """install_envcheck's answer: the distributions there, the broken ones (a RECORD'ed file missing, or METADATA uv
+    cannot read), ours (what the installer installs: Celeris' requirements, transitively), torch_side (PyTorch's,
+    from its index) and the import of celeris.cli (None: not run or Python stopped in it; {}: it imports)."""
+    dists: list
+    broken: list
+    ours: list
+    torch_side: list
+    torch_known: bool = True
+    editable: list = field(default_factory=list)
+    cli: dict | None = None
+    versions: dict = field(default_factory=dict)      # {name: version} of the readable dist-infos
+    unrecorded: list = field(default_factory=list)     # dist-infos without a readable RECORD (files not checkable)
+    unrecorded_tops: dict = field(default_factory=dict)  # {name: top-level modules} of those
+
+    @property
+    def ours_broken(self) -> list:
+        """The broken packages the installer installs itself: the only ones it repairs."""
+        return [b for b in self.broken if b["name"] in self.ours]
+
+    @property
+    def others_broken(self) -> list:
+        """Broken packages the installer did not install (extras, seeded pip, the user's own): left as they are."""
+        return [b for b in self.broken if b["name"] not in self.ours]
+
+    @property
+    def incomplete(self) -> bool:
+        return bool(self.ours_broken)
+
+    def cli_owner(self) -> dict | None:
+        """The broken package of ours whose missing files hold the module celeris.cli's ModuleNotFoundError names
+        ("nvidia.cudnn": nvidia-cudnn's, not another nvidia-* package's), else None. A dist-info without a readable
+        RECORD (an install stopped before its files) owns the module of its own name."""
+        missing = (self.cli or {}).get("missing") or ""      # (set only for a module not found)
+        if not missing:
+            return None
+        owner = next((b for b in self.ours_broken if missing in (b.get("modules") or [])
+                      or ("." not in missing and not b.get("listed") and b.get("unreadable")
+                          and (b["name"] == norm(missing) or missing in (b.get("tops") or [])))), None)
+        if owner:
+            return owner
+        top = missing.split(".")[0]          # a package of ours without RECORD (its files cannot be checked)
+        name = next((n for n, tops in self.unrecorded_tops.items() if n in self.ours and top in tops), None)
+        return ({"name": name, "why": f"its module {missing} is missing and it has no file list (RECORD)",
+                 "unreadable": False, "listed": 0, "tops": [top], "modules": [missing], "dist_info": ""}
+                if name else None)
+
+    def summary(self, most: int = 3) -> str:
+        """One plain phrase: "matplotlib is missing; scipy: 3 of its 900 files are missing (...)"."""
+        owner, items = self.cli_owner(), []
+        if owner:
+            items.append(f"{self.cli['missing']} is missing")
+        items += [f"{b['name']}: {b['why']}" for b in self.ours_broken if b is not owner]
+        more = len(items) - most
+        return "; ".join(items[:most]) + (f"; and {more} more" if more > 0 else "")
+
+
+def norm(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def check_environment(prefix: str, runner, imports: bool = True) -> EnvCheck | None:
+    """Check the environment's packages in its own Python (install_envcheck.py): None when it has no Python or the
+    check gave no answer (a dry run, a timeout). Python stopping in the import of celeris.cli keeps the packages'
+    answer with cli None."""
+    py = env_python(prefix)
+    if not os.path.exists(py):
+        return None
+    try:
+        text = runner.output([py, "-I", ENVCHECK, "--pyproject", os.path.join(prefix, "app", "pyproject.toml"),
+                              "--cache", os.path.join(prefix, "cache")] + ([] if imports else ["--no-imports"]),
+                             "Checking the Python environment", check=False, timeout=ENVCHECK_TIMEOUT_S)
+    except InstallError:
+        return None
+    result, cli = None, None
+    for ln in text.splitlines():
+        try:
+            obj = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and isinstance(obj.get("result"), dict):
+            result = obj["result"]
+        elif isinstance(obj, dict) and isinstance(obj.get("cli"), dict):
+            cli = obj["cli"]
+    if result is None:
+        return None
+    return EnvCheck(list(result.get("dists") or []), list(result.get("broken") or []), list(result.get("ours") or []),
+                    list(result.get("torch_side") or ["torch"]), bool(result.get("torch_known", True)),
+                    list(result.get("editable") or []), cli, dict(result.get("versions") or {}),
+                    list(result.get("unrecorded") or []), dict(result.get("unrecorded_tops") or {}))
+
+
+def log_note(runner, text: str) -> None:
+    """A line in the runner's install.log (a runner without a log: nothing)."""
+    path = getattr(runner, "log_path", None) or getattr(getattr(runner, "runner", None), "log_path", None)
+    if not isinstance(path, str):
+        return
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(text + "\n")
+    except OSError:
+        pass
+
+
+def _user_torch(installed: str, build: Build, record: dict) -> bool:
+    """A PyTorch of another index than this install's ("+cu134" on a cu132 install) while the record's build is this
+    one: installed by the user, never replaced (torch_step's rule; a build switch or a recorded repair replaces it)."""
+    tag = installed.partition("+")[2]
+    old = record.get("build") if isinstance(record.get("build"), dict) else None
+    return bool(tag and build.index and tag != build.index and old is not None and old.get("index") == build.index
+                and not record.get("torch_repair"))
+
+
+def torch_metadata_version(prefix: str, runner) -> str:
+    """PyTorch's version from its metadata ("" when it has none), without importing it."""
+    py = env_python(prefix)
+    if not os.path.exists(py):
+        return ""
+    try:
+        text = runner.output([py, "-I", "-c", _TORCH_BUILD], "Reading the installed PyTorch", check=False, timeout=120)
+    except InstallError:
+        return ""
+    lines = [ln.strip() for ln in text.splitlines() if re.fullmatch(r"\d+\.\d+[\w.+-]*", ln.strip())]
+    return lines[-1] if lines else ""
+
+
+def current_torch(prefix: str, runner, build: Build, found: EnvCheck | None) -> str:
+    """installed_torch; a PyTorch of another index that does not import (one of its requirements broken) is still the
+    user's: its version from its metadata, so that torch_step and the repair keep it."""
+    installed = installed_torch(prefix, runner)
+    if installed:
+        return installed
+    # (no check answer, a timeout: the metadata read directly, so a user's PyTorch is never taken as missing)
+    meta = str(found.versions.get("torch") or "") if found else torch_metadata_version(prefix, runner)
+    return meta if _user_torch(meta, build, read_record(prefix) or {}) else ""
+
+
+@dataclass
+class RepairPlan:
+    torch_requirement: str | None = None     # the PyTorch step runs with it (None: no repair needs that step)
+    torch_again: list = field(default_factory=list)   # --reinstall-package in the PyTorch step (from its index)
+    again: list = field(default_factory=list)          # --reinstall-package in the Celeris step
+    kept: list = field(default_factory=list)           # broken packages of a PyTorch installed by the user
+
+
+def repair_plan(found: EnvCheck, build: Build, installed: str, requirement: str | None = None,
+                record: dict | None = None) -> RepairPlan:
+    """How the broken packages of ours are installed again. PyTorch's own (transitively) through the PyTorch step
+    from its index: with the step's own requirement, else the installed version, and never for a PyTorch the user
+    installed from another index. The others with the Celeris step (uv reinstalls a dist-info it cannot read that it
+    is asked to reinstall; one it stops on is removed by uv_step)."""
+    broken = found.ours_broken
+    names = {b["name"] for b in broken}
+    side = set(found.torch_side) | {"torch"}
+    plan = RepairPlan()
+    torch_names = names & side
+    if torch_names and _user_torch(installed, build, record or {}):
+        plan.kept, torch_names = sorted(torch_names), set()
+    if torch_names:
+        plan.torch_requirement = requirement or (f"torch=={installed}" if installed
+                                                 else torch_requirement(build.index, macos_version()))
+        plan.torch_again = sorted(torch_names)
+    plan.again = sorted(names - side - {"celeris"} - set(found.editable))
+    return plan
+
+
+def _remove_unreadable(prefix: str, folders: list) -> None:
+    """Remove dist-info folders uv cannot read: only inside <prefix>/env."""
+    env_dir = os.path.realpath(os.path.join(prefix, "env"))
+    for folder in folders:
+        path = os.path.realpath(folder or "")
+        if path.endswith(".dist-info") and path.startswith(env_dir + os.sep) and os.path.isdir(path):
+            _rmtree(path)
+
+
+# uv's error for a dist-info it cannot read names its METADATA: "failed to open file `<...>/x-1.0.dist-info/METADATA`"
+# (missing), "Failed to parse `METADATA` file: <...>/x-1.0.dist-info/METADATA" (empty, no Name); other wording: a
+# path without spaces
+_UNREADABLE_IN_UV = (re.compile(r"`([^`]+?\.dist-info)[\\/]METADATA`"),
+                     re.compile(r"file: (.+?\.dist-info)[\\/]METADATA\s*$", re.M),
+                     re.compile(r"([^\s`'\"]+\.dist-info)[\\/]METADATA"))
+
+
+def uv_step(runner, cmd: list[str], step: str, prefix: str, found: EnvCheck | None,
+            report: Callable[[str], None], spare=()) -> int:
+    """runner.run(cmd, step); when uv stops on a dist-info it cannot read that the check found unreadable, uv's error
+    names it as part of what it installs: that folder is removed and the step runs again (uv installs the package).
+    A package uv names but the check did not find unreadable, one in spare (a user's PyTorch's), or a dist-info
+    outside the environment, stops as before."""
+    unreadable = {os.path.realpath(b["dist_info"]) for b in (found.broken if found else [])
+                  if b.get("unreadable") and b["name"] not in set(spare)}
+    log_path = getattr(runner, "log_path", None) or getattr(getattr(runner, "runner", None), "log_path", None)
+    while True:
+        try:
+            start = os.path.getsize(log_path) if isinstance(log_path, str) and os.path.exists(log_path) else 0
+        except OSError:
+            start = 0
+        try:
+            return runner.run(cmd, step)
+        except InstallError:
+            if not unreadable or not isinstance(log_path, str):
+                raise
+            try:
+                with open(log_path, encoding="utf-8", errors="replace") as f:
+                    f.seek(start)
+                    said = f.read()
+            except OSError:
+                raise
+            said_paths = [m for rx in _UNREADABLE_IN_UV for m in rx.findall(said)]
+            named = {os.path.realpath(p) for m in said_paths
+                     for p in (m, os.path.join(prefix, m))} & unreadable      # (absolute; or relative: either base)
+            if not named:
+                raise
+            report(" uv cannot read the package records of "
+                   f"{', '.join(sorted(os.path.basename(n) for n in named))}: they are installed again.")
+            _remove_unreadable(prefix, sorted(named))
+            unreadable -= named
+
+
+def torch_command(prefix: str, uv: str, build: Build, requirement: str, reinstall=(), pins: str | None = None) -> list[str]:
+    """uv's install of PyTorch from the build's index; reinstall: the packages uv installs again; pins: a constraints
+    file (write_build_pins), given relative to the prefix (the runner's folder: no space of the path split)."""
+    cmd = [uv, "pip", "install", NO_CONFIG, "--python", env_python(prefix), requirement]
+    if build.index:
+        cmd += ["--index-url", index_url(build.index)]
+    if pins:
+        cmd += ["--constraint", os.path.relpath(pins, prefix)]
+    for name in reinstall:
+        cmd += ["--reinstall-package", name]          # uv keeps an installed torch of that version, whatever its build
+    return cmd
+
+
+def _reinstall_flags(names) -> list[str]:
+    return [x for n in sorted(names) for x in ("--reinstall-package", n)]
+
+
+def spared(found: EnvCheck | None, build: Build, installed: str, record: dict) -> set:
+    """Packages never removed or replaced: a user's PyTorch's own (torch_step keeps that PyTorch)."""
+    return set(found.torch_side) | {"torch"} if found and _user_torch(installed, build, record) else set()
+
+
+def repair_environment(prefix: str, build: Build, runner, uv: str, found: EnvCheck,
+                       report: Callable[[str], None]) -> RepairPlan:
+    """Install the broken packages of ours again (repair_plan); returns the plan."""
+    installed = current_torch(prefix, runner, build, found)
+    record = read_record(prefix) or {}
+    plan = repair_plan(found, build, installed, record=record)
+    spare = spared(found, build, installed, record)
+    if plan.kept:
+        report(f" PyTorch {installed} was installed by you from another index, so its packages are left as they are: "
+               f"{', '.join(plan.kept)}.")
+    if plan.torch_requirement:
+        uv_step(runner, torch_command(prefix, uv, build, plan.torch_requirement, plan.torch_again),
+                "Installing PyTorch", prefix, found, report, spare)
+    write_pins(prefix)                        # (also an environment made before the pins: written again)
+    uv_step(runner, editable_command(prefix, uv) + _reinstall_flags(plan.again), "Installing Celeris", prefix, found,
+            report, spare)
+    return plan
+
+
+def delete_env_advice(prefix: str) -> str:
+    """What to do with an environment that stays incomplete: delete <prefix>/env, after moving out any project kept
+    in it (the installer's own removals keep them too: _remove_tree). A tree that cannot be read whole may hold one."""
+    env_dir = os.path.join(prefix, "env")
+    try:
+        projects = _project_folders(env_dir)
+    except OSError:
+        projects = None
+    if projects is None:
+        first = (f"The folder {env_dir} could not be read completely: move out any project you keep in it, then "
+                 "delete it")
+    elif projects:
+        first = (f"Move {'the project' if len(projects) == 1 else 'the projects'} in it out first "
+                 f"({', '.join(projects)}), then delete the folder {env_dir}")
+    else:
+        first = f"Delete the folder {env_dir} (it holds the Python packages the installer put there)"
+    return f"{first} and run install again.{drive_hint(prefix)}"
+
+
+def no_links_text(prefix: str) -> str:
+    """A drive that cannot store symbolic links: no new Python environment can be made there."""
+    return (f"The drive holding {prefix} cannot store symbolic links (file system: {filesystem(prefix) or 'unknown'}), "
+            "which a new Python environment needs; the environment there was left as it is. Choose a folder on a drive "
+            "formatted as APFS or Mac OS Extended (Linux: ext4, XFS or Btrfs); your projects and data can stay on "
+            "this drive.")
+
+
+def env_incomplete_text(prefix: str, found: EnvCheck, log_path: str | None) -> str:
+    """The message for an environment that stays incomplete after it was installed again."""
+    return (f"The Python environment is incomplete: {found.summary()}, also after installing it again. "
+            f"{delete_env_advice(prefix)}" + (f" {_LOG_LINE.format(log_path)}" if log_path else ""))
+
+
+def drive_hint(prefix: str) -> str:
+    """A sentence for an install folder on an exFAT / FAT drive ("" on any other)."""
+    fs = filesystem(prefix)
+    if fs not in FAT_FILESYSTEMS:
+        return ""
+    return (f" The install folder is on a drive formatted as {fs}, where Python environments can break: install to a "
+            "drive formatted as APFS or Mac OS Extended (Windows: NTFS; Linux: ext4, XFS or Btrfs); your data can "
+            "stay on this drive.")
+
+
+def parse_mounts(text: str, darwin: bool) -> list[tuple[str, str]]:
+    """(mount point, file system) of each line of macOS' `mount` output or of Linux' /proc/self/mounts."""
+    mounts = []
+    for ln in text.splitlines():
+        if darwin:                              # /dev/disk4s1 on /Volumes/data (exfat, local, nodev, nosuid)
+            m = re.match(r"^.*? on (/.*) \(([^,()]+)", ln)
+            if m:
+                mounts.append((m.group(1), m.group(2).strip()))
+        else:                                   # /dev/sdb1 /media/a\040b exfat rw,relatime 0 0
+            fields = ln.split()
+            if len(fields) >= 3:
+                mounts.append((re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), fields[1]), fields[2]))
+    return mounts
+
+
+def filesystem(path: str, mounts: list[tuple[str, str]] | None = None, case_insensitive: bool | None = None) -> str:
+    """The file system of the drive holding path, lower case ("apfs", "exfat", "msdos", "ntfs", "ext4"); "" when it
+    cannot be told. mounts: parse_mounts' table (read from the system when None; Windows asks the volume). Paths are
+    compared without case on macOS (/volumes/X is /Volumes/X there)."""
+    if case_insensitive is None:
+        case_insensitive = sys.platform == "darwin"
+    p = path                                    # (a table given: the path as it is, for the tests)
+    if mounts is None:
+        p = os.path.abspath(path)
+        while not os.path.exists(p) and os.path.dirname(p) != p:
+            p = os.path.dirname(p)
+        p = os.path.realpath(p)
+    try:
+        if mounts is None and os.name == "nt":
+            import ctypes
+            root, name = ctypes.create_unicode_buffer(300), ctypes.create_unicode_buffer(300)
+            k32 = ctypes.windll.kernel32
+            if not k32.GetVolumePathNameW(p, root, 300):
+                return ""
+            if not k32.GetVolumeInformationW(root.value, None, 0, None, None, None, name, 300):
+                return ""
+            return name.value.lower()
+        if mounts is None and sys.platform == "darwin":
+            mounts = parse_mounts(subprocess.run(["/sbin/mount"], capture_output=True, text=True,
+                                                 timeout=30).stdout, True)
+        elif mounts is None:
+            with open("/proc/self/mounts", encoding="utf-8", errors="replace") as f:
+                mounts = parse_mounts(f.read(), False)
+    except (OSError, ValueError, subprocess.SubprocessError, AttributeError):
+        return ""
+    fold = (lambda s: s.casefold()) if case_insensitive else (lambda s: s)
+    best = ("", "")
+    for where, kind in mounts:
+        w, q = fold(where), fold(p)
+        if (q == w or q.startswith(w.rstrip("/") + "/")) and len(where) >= len(best[0]):
+            best = (where, kind)
+    return best[1].lower()
+
+
+def symlinks_work(folder: str) -> bool | None:
+    """A symbolic link can be made in folder (the environment's bin/python is one on macOS and Linux); None: no test
+    folder could be made there (the folder check reports an unwritable folder)."""
+    if os.name == "nt":
+        return True
+    try:
+        d = tempfile.mkdtemp(prefix=".celeris-", dir=folder)
+    except OSError:
+        return None
+    try:
+        os.symlink("target", os.path.join(d, "link"))
+        return os.path.islink(os.path.join(d, "link"))
+    except OSError:
+        return False
+    finally:
+        _rmtree(d)
 
 
 @dataclass
@@ -791,21 +1185,27 @@ def torch_plan(prefix: str, build: Build, runner, repair: bool, fresh: bool | No
     if fresh is None:
         fresh = not os.path.exists(env_python(prefix)) or env_python_version(prefix, runner) != PYTHON_VERSION
     installed = "" if fresh else installed_torch(prefix, runner)
+    if not fresh and not installed:          # (a user's PyTorch that does not import: kept, as _install_env does)
+        meta = torch_metadata_version(prefix, runner)
+        installed = meta if _user_torch(meta, build, read_record(prefix) or {}) else ""
     return torch_step(build, read_record(prefix) or {}, installed, fresh, repair, macos_version())
 
 
 def install_into(prefix: str, source: str, build: Build, runner: Runner, uv: str,
                  apple_silicon: bool = False, git: dict | None = None,
-                 keep: bool = False, *, report: Callable[[str], None] = print) -> dict:
+                 keep: bool = False, *, report: Callable[[str], None] = print, checked: bool = False) -> dict:
     """Install Celeris into prefix; returns the record, written with complete False (the caller sets True after the
     device test). A failure raises InstallError and leaves no record or the old record with complete False. A build whose
     PyTorch index differs from the record's (a driver update, --gpu, --torch-index) reinstalls PyTorch from the new
     index; Celeris is then installed under the constraint pinning that PyTorch. apple_silicon: the survey found an
     M-series Mac (any build, also --gpu cpu): the environment gets the arm64 Python. An environment whose Python is not
     PYTHON_VERSION (made by an older installer) is made again. git ({url, branch, commit}): <prefix>/app is already the
-    clone (git_app); the record's source is "git". keep (a dry run over an install): the commands only, no file of the
+    clone (git_app); the record's source is "git". keep (a dry run): the commands only, no file of the
     install is written, replaced or removed. The app replaced stays as <prefix>/app.old: the caller drops it after its
-    test (drop_previous) or puts it back after a failure (restore_previous)."""
+    test (drop_previous) or puts it back after a failure (restore_previous). The environment is checked before and
+    after uv (check_environment): broken packages are installed again, and an install that did not finish before (the
+    record not complete) installs every package of the Celeris step again; checked (a second install_into in the same
+    run, the CPU build after a failed GPU test): this run already did that."""
     if not keep:
         recover_swap(prefix, report=report)
     old = read_record(prefix) or {}
@@ -823,14 +1223,115 @@ def install_into(prefix: str, source: str, build: Build, runner: Runner, uv: str
                            f"Download the installer again. {_LOG_LINE.format(log_path)}") from e
     if not git and not keep:
         app = _replace_app(prefix, source, log_path, report, old)
-    return _install_env(prefix, build, runner, uv, app, old, version_now, apple_silicon, git, keep, report)
+    return _install_env(prefix, build, runner, uv, app, old, version_now, apple_silicon, git, keep, report,
+                        checked=checked)
+
+
+# The tested package set (every dependency of the native install pinned, not only PyTorch): the main
+# container image's constraints file, read from <prefix>/app when Celeris is installed, so the native install and the
+# image cannot drift apart (tests/test_install_pins.py: every dependency of pyproject.toml is pinned there). Left out:
+# PyTorch, Triton and the CUDA libraries, which come with the installer's PyTorch build (install_build.TORCH), and,
+# under a PyTorch version no image was tested with (cu128 2.11, cu118 2.7, rocm 2.13), PyTorch's own requirements,
+# which that PyTorch's index chose. A package outside the file (a platform's own dependency: colorama on Windows) is
+# not pinned.
+PINS = "container/constraints-cu132.txt"
+TESTED = ("container/constraints-cu132.txt", "container/constraints-cu126.txt")   # (their torch versions were tested)
+PINS_OUT = "constraints.txt"                    # in <prefix>/env: the Celeris step's constraints
+BUILD_OUT = "build-constraints.txt"             # in <prefix>/env: the PyTorch step's (build_pin_lines)
+# The PyTorch builds an image was made with: its index -> that image's constraints file. A native install of the same
+# build (index and PyTorch version) gets the image's triton / nvidia-* / cuda-* versions too; every one of them is on
+# that PyTorch index (38 of 38 checked). Other builds take what their PyTorch wheel asks for.
+BUILD_PINS = {"cu132": "container/constraints-cu132.txt", "cu126": "container/constraints-cu126.txt"}
+_BUILD_SIDE = re.compile(r"^(torch|triton|nvidia-.*|cuda-.*|pytorch-triton.*)$")
+TORCH_REQUIRES = {"filelock", "typing-extensions", "setuptools", "sympy", "mpmath", "networkx", "jinja2", "markupsafe",
+                  "fsspec"}                     # PyTorch's requirements, with sympy's and jinja2's
+
+
+def canonical(name: str) -> str:
+    """A package name as pip compares them (PEP 503)."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def read_pins(path: str) -> dict[str, str]:
+    """{canonical name: "name==version"} of a constraints file; {} when it cannot be read."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return {}
+    out = {}
+    for ln in lines:
+        ln = ln.split("#", 1)[0].strip()
+        if "==" in ln:
+            out[canonical(ln.split("==", 1)[0])] = ln
+    return out
+
+
+def pin_lines(app: str, torch_version: str) -> list[str]:
+    """The tested pins for an install of app under this PyTorch ("2.15.0+cu132"; "" unknown): PINS without the PyTorch
+    build's own packages, and without PyTorch's requirements when no image was tested with this PyTorch version."""
+    tested = {v.split("==", 1)[1].split("+", 1)[0] for path in TESTED
+              if (v := read_pins(os.path.join(app, path)).get("torch"))}
+    keep_torch_side = bool(torch_version) and torch_version.split("+", 1)[0] in tested
+    return [ln for name, ln in sorted(read_pins(os.path.join(app, PINS)).items())
+            if not _BUILD_SIDE.match(name) and (keep_torch_side or name not in TORCH_REQUIRES)]
+
+
+def build_pin_lines(app: str, index: str | None, requirement: str | None) -> list[str]:
+    """The PyTorch build's own packages (triton, nvidia-*, cuda-*) at an image's versions when this build is that
+    image's (BUILD_PINS: its index, and the requirement's PyTorch version, "torch==2.15.0"); [] otherwise."""
+    path = BUILD_PINS.get(index or "")
+    m = re.match(r"\s*torch==([^\s+;]+)", requirement or "")
+    if not path or not m:
+        return []
+    pins = read_pins(os.path.join(app, path))
+    if pins.get("torch", "").split("==", 1)[-1].split("+", 1)[0] != m.group(1):
+        return []
+    return [ln for name, ln in sorted(pins.items()) if _BUILD_SIDE.match(name) and name != "torch"]
+
+
+def write_build_pins(prefix: str, lines: list[str]) -> str | None:
+    """<prefix>/env/build-constraints.txt for the PyTorch step (build_pin_lines); None when there are none."""
+    path = os.path.join(prefix, "env", BUILD_OUT)
+    if not lines:
+        with contextlib.suppress(OSError):
+            os.remove(path)
+        return None
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("".join(ln + "\n" for ln in lines))
+    return path
+
+
+def write_pins(prefix: str, torch_version: str | None = None, app: str | None = None,
+               build_lines: list[str] = ()) -> str:
+    """<prefix>/env/constraints.txt: PyTorch's version (torch_version, else the one in torch-constraint.txt),
+    pin_lines of app (<prefix>/app) and build_lines (the PyTorch step's build pins, when it had them). Returns its
+    path."""
+    env_dir = os.path.join(prefix, "env")
+    if torch_version is None:
+        torch_version = ""
+        try:
+            with open(os.path.join(env_dir, "torch-constraint.txt"), encoding="utf-8") as f:
+                m = re.match(r"\s*torch==(\S+)", f.read())
+            torch_version = m.group(1) if m else ""
+        except OSError:
+            pass
+    lines = (([f"torch=={torch_version}"] if torch_version else [])
+             + pin_lines(app or os.path.join(prefix, "app"), torch_version) + list(build_lines))
+    os.makedirs(env_dir, exist_ok=True)
+    path = os.path.join(env_dir, PINS_OUT)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("".join(ln + "\n" for ln in lines))
+    return path
 
 
 def editable_command(prefix: str, uv: str) -> list[str]:
-    """uv's install of <prefix>/app into the environment, under the constraint that keeps its PyTorch. uv and pip split
-    a constraint's path at spaces ("C:\\Users\\<first> <last>\\..."): uv gets it relative to the prefix (the runner's
-    folder), pip.ini / pip.conf as a file URL."""
-    constraint = os.path.join(prefix, "env", "torch-constraint.txt")
+    """uv's install of <prefix>/app into the environment, under the constraints that keep its PyTorch and pin every
+    other package to the tested set (write_pins). uv and pip split a constraint's path at spaces ("C:\\Users\\<first>
+    <last>\\..."): uv gets it relative to the prefix (the runner's folder), pip.ini / pip.conf (PyTorch only) as a
+    file URL."""
+    constraint = os.path.join(prefix, "env", PINS_OUT)
     return [uv, "pip", "install", NO_CONFIG, "--python", env_python(prefix), "--constraint",
             os.path.relpath(constraint, prefix), "-e", os.path.join(prefix, "app")]
 
@@ -840,50 +1341,81 @@ def restore_git_environment(prefix: str, previous: dict, runner: Runner, uv: str
     """Reinstall the restored checkout's dependencies and put back its PyTorch build after a failed reinstall."""
     old = previous.get("build")
     if not isinstance(old, dict) or not old.get("kind"):
+        write_pins(prefix)                    # (the restored app's pins)
         runner.run(editable_command(prefix, uv), "Restoring Celeris dependencies")
         return
     build = Build(old["kind"], old.get("index"), True, "", env=old.get("env") or {})
     app = os.path.join(prefix, "app")
     git = {key: previous.get(key) for key in ("url", "branch", "commit")}
     _install_env(prefix, build, runner, uv, app, read_record(prefix) or {}, previous["version"], apple_silicon,
-                 git, False, print, previous_torch=previous_torch)
+                 git, False, print, previous_torch=previous_torch, checked=True)
 
 
 def _install_env(prefix: str, build: Build, runner, uv: str, app: str, old: dict, version_now: str,
                  apple_silicon: bool, git: dict | None, keep: bool, report: Callable[[str], None],
-                 *, previous_torch: str = "") -> dict:
-    """install_into's steps after <prefix>/app holds the new files: the environment, PyTorch, Celeris, the record."""
+                 *, previous_torch: str = "", checked: bool = False) -> dict:
+    """install_into's steps after <prefix>/app holds the new files: the environment, PyTorch, Celeris, its check, the
+    record."""
     env_dir = os.path.join(prefix, "env")
     py = env_python(prefix)
     log_path = os.path.join(prefix, LOG)
+    unfinished = not old.get("complete")      # (read before this attempt marks the record unfinished)
     old_build = old.get("build")
     if not keep and isinstance(old_build, dict) and old_build.get("index") != build.index:
         # A failed CPU install can restore the CUDA app while leaving CPU PyTorch. Record the switch before changing it.
         old = {**old, "complete": False, "torch_repair": True}
         write_record(prefix, old)
     fresh = not os.path.exists(py) or env_python_version(prefix, runner) != PYTHON_VERSION
+    links = symlinks_work(prefix) if fresh and not keep else True
+    if links is False:
+        # (before an environment there is removed: a new one cannot be made on this drive)
+        raise InstallError(no_links_text(prefix))
+    if links is None and os.path.isdir(env_dir):
+        raise InstallError(f"No folder can be made in {prefix}, so its Python environment cannot be made again; the "
+                           f"one there was left as it is. {_LOG_LINE.format(log_path)}")
     if fresh:
         if os.path.isdir(env_dir) and not keep:    # an interrupted install, or another Python: made again
             _remove_tree(env_dir, report)
         python = MAC_ARM_PYTHON if apple_silicon or build.kind == "mps" else PYTHON_VERSION
         runner.run([uv, "venv", NO_CONFIG, "--seed", "--python", python, *MANAGED_PYTHON, env_dir],
                    "Creating the Python environment")
+    found = None
+    if not fresh and not keep:
+        # An earlier install stopped while uv copied files leaves packages uv takes as installed (issue 5), and a
+        # dist-info uv cannot read stops every uv command: found before uv runs.
+        found = check_environment(prefix, runner, imports=False)
     repair = (not git and old.get("source") == "release" and str(old.get("version") or "") == version_now
               and not old.get("started"))
+    installed = "" if fresh else current_torch(prefix, runner, build, found)
     if previous_torch:
         # The reinstall can have changed PyTorch before doctor ran. Restore the installed version, even if the
         # installer's current pin has changed.
         step = (TorchStep(f"torch=={previous_torch}", reinstall=True)
-                if fresh or installed_torch(prefix, runner) != previous_torch else TorchStep(None))
+                if fresh or installed != previous_torch else TorchStep(None))
     else:
-        step = torch_plan(prefix, build, runner, repair=repair, fresh=fresh)
-    if step.requirement:
-        cmd = [uv, "pip", "install", NO_CONFIG, "--python", py, step.requirement]
-        if build.index:
-            cmd += ["--index-url", index_url(build.index)]
-        if step.reinstall:
-            cmd += ["--reinstall-package", "torch"]     # uv keeps an installed torch of that version, whatever its build
-        runner.run(cmd, "Installing PyTorch")
+        step = torch_step(build, read_record(prefix) or {}, installed, fresh, repair, macos_version())
+    record = read_record(prefix) or {}
+    if (found and installed and "torch" not in found.dists and not step.requirement
+            and not _user_torch(installed, build, record)):
+        # PyTorch imports but its dist-info is gone (its version cannot be read): the same version again
+        report(f" PyTorch {installed} has no package record: it is installed again.")
+        step = TorchStep(f"torch=={installed}", True)
+    spare = spared(found, build, installed, record)
+    plan = (repair_plan(found, build, installed, step.requirement, record) if found and found.incomplete
+            else RepairPlan())
+    if found and found.incomplete:
+        if plan.torch_again or plan.again:
+            report(" These packages of the Python environment are incomplete (an earlier install probably stopped "
+                   f"while it copied them), so they are installed again: {', '.join(plan.torch_again + plan.again)}.")
+        if plan.kept:
+            report(f" PyTorch {installed} was installed by you from another index, so its packages are left as "
+                   f"they are: {', '.join(plan.kept)}.")
+    requirement = step.requirement or plan.torch_requirement
+    build_lines = build_pin_lines(app, build.index, requirement) if requirement and not spare else []
+    if requirement:
+        again = list(dict.fromkeys((["torch"] if step.reinstall else []) + plan.torch_again))
+        uv_step(runner, torch_command(prefix, uv, build, requirement, again, write_build_pins(prefix, build_lines)),
+                "Installing PyTorch", prefix, found, report, spare)
     version = runner.output([py, "-I", "-c", "import importlib.metadata as m; print(m.version('torch'))"],
                             "Reading the PyTorch version")
     lines = [ln.strip() for ln in version.splitlines() if ln.strip()]
@@ -897,12 +1429,38 @@ def _install_env(prefix: str, build: Build, runner, uv: str, app: str, old: dict
             f.write(f"torch=={version}\n")
         with open(os.path.join(env_dir, "pip.ini" if os.name == "nt" else "pip.conf"), "w", encoding="utf-8") as f:
             f.write(f"[install]\nconstraint = {pathlib.Path(os.path.abspath(constraint)).as_uri()}\n")
-    runner.run(editable_command(prefix, uv), "Installing Celeris")
+        write_pins(prefix, version, app, build_lines)
+    again = set(plan.again)
+    ours_unrecorded = set(found.unrecorded) & set(found.ours) - {"celeris"} if found else set()
+    if found and unfinished and not checked and found.torch_known and (found.incomplete or ours_unrecorded):
+        # The record says the last install did not finish, and it left broken packages or dist-infos without RECORD
+        # (their files cannot be checked): every package of ours outside PyTorch's is installed again. PyTorch's own
+        # stay: they come from its index. (A healthy environment, also after a release -> git switch, is left.)
+        again |= (set(found.ours) & set(found.dists)) - set(found.torch_side) - {"celeris"} - set(found.editable)
+    uv_step(runner, editable_command(prefix, uv) + _reinstall_flags(again), "Installing Celeris", prefix, found, report,
+            spare)
     if not keep:
         # The CPU wheel can still expose Metal. A missing or outdated NVIDIA driver
         # needs only the installer's CPU check, never a lasting device override.
         force_cpu = build.kind == "cpu" and build.code not in ("driver_old", "driver_missing")
         write_build_env(prefix, {"CELERIS_DEVICE": "cpu"} if force_cpu else build.env)
+        after = check_environment(prefix, runner)
+        if after and after.incomplete:
+            report(f" The Python environment is incomplete ({after.summary()}): the packages are installed again.")
+            repair_environment(prefix, build, runner, uv, after, report)
+            after = check_environment(prefix, runner)
+            if after and after.incomplete and after.cli_owner():
+                raise InstallError(env_incomplete_text(prefix, after, log_path))
+            if after and after.incomplete:
+                # celeris.cli does not miss a module of theirs: named, not stopped; the device test decides
+                log_note(runner, f"Still incomplete after installing them again: {after.summary()}.")
+                report(" These packages stay incomplete after installing them again: "
+                       f"{', '.join(b['name'] for b in after.ours_broken)}."
+                       + (" Celeris itself imports without them." if after.cli == {} else
+                          " The device test follows."))
+        if after and after.others_broken:          # (not installed by the installer: left as they are)
+            report(" Packages not installed by the installer are incomplete and left as they are: "
+                   f"{', '.join(b['name'] for b in after.others_broken)}.")
     runner.run([py, "-I", "-c", "from celeris import terms; terms.record('installer')"], "Recording the licence")
     rec = {"source": "git" if git else "release", "version": version_now, "build": asdict(build), "complete": False,
            "created": old.get("created") or _now(), "updated": _now(), "made": list(old.get("made") or [])}

@@ -129,15 +129,15 @@ python scripts/gain_eval.py vsrelion CASES/<case>.json --root G/runs/<case> --pr
 relion_estimate_gain --i set.star --o relion_set.mrc --j 8 [--dont_invert --eer_upsampling 1]   # and all.star
 python scripts/gain_eval.py vsrelion CASES/<case>.json --root G/runs/<case> --out G/runs/<case>.json
 # the record
-python scripts/gain_eval.py record-vsrelion records/data/gain-vs-relion.json G/runs/*/vsrelion.json \
-  --npz records/data/gain-vs-relion.npz --code "..."
+python scripts/gain_eval.py record-vsrelion records/data/gain-vs-relion-2026-12.json G/runs/*/vsrelion.json \
+  --npz records/data/gain-vs-relion-2026-12.npz --code "..."
 ```
 
 ## Results
 
 Run 2026-12-02 / 03 on the cluster. Arms: RTX 4500 Ada (t20s, calhm1, apof, bgal_k3, apof_eer) or RTX A5000 (bgal,
 apof_k3, apof_f4), one per case; RELION: 8 threads on one CPU node (Xeon Gold 6226R, Xeon Silver or EPYC 9174F, named
-per run in the record). Record: records/data/gain-vs-relion.json (+ .npz: central gain crops, held-out
+per run in the record). Record: records/data/gain-vs-relion-2026-12.json (+ .npz: central gain crops, held-out
 spectra). Code: this branch at 2ce0de61 (bgal: 3a58e2db, the damaged-movie key; the arms' code is the same).
 
 Deviations from the protocol (none changes a setting of the comparison):
@@ -202,8 +202,8 @@ gain's):
 | apof_f4 | 0.407 / 0.392 / 0.453 / 0.444 | 0.873; 0.905 | 6,485 / 13,535 (5,871) / 14,073 (6,306) | 1,507 (zero) |
 
 The rms difference against the deposited gain at the micrographs' pixel (the protocol's relative error) is 1.2 - 4.4 %
-for every Celeris estimate; for RELION's it is 1.6 - 4.6 % on t20s, apof_k3, bgal_k3, apof_eer and apof_f4 but 180 -
-7,029 % on bgal and calhm1: RELION marks no defect (a pixel with no counts gets 1.0, a nearly dead one a gain of tens to
+for every Celeris estimate; for RELION's (both estimates, `relion` and `relion_all`) it is 1.5 - 4.6 % on t20s, apof_k3, bgal_k3, apof_eer and apof_f4 but 172 -
+7,029 % on bgal and calhm1 (data file, `gain_agreement`): RELION marks no defect (a pixel with no counts gets 1.0, a nearly dead one a gain of tens to
 thousands), and a few such pixels dominate an unweighted rms. MotionCtf replaces them (the defect column), so the maps
 do not see them; the correlations above leave them out.
 
@@ -245,10 +245,10 @@ Reading (the rule fixed in advance):
   movies against the 200 of the set). On the null case and both EER sets RELION's gain leaves more pattern than no
   correction (apof 0.12 -> 1.48 %, apof_eer 0.75 -> 2.70 %, apof_f4 1.81 -> 2.44 %); Celeris's leaves the null case
   unchanged (0.12 %) and lowers both EER sets (0.72, 0.88 %).
-- The two programs' gains agree (r 0.92 - 0.9997 between them) wherever the movies hold many counts per pixel; they
+- The two programs' gains agree (r 0.908 - 0.9997 between them) wherever the movies hold many counts per pixel; they
   differ where counts are few (EER, r 0.64 from the 200-movie set), which is where RELION's per-pixel inverse carries
   its counting noise and Celeris's shrinkage does not.
-- At these set sizes (68 - 570 movies) the extra pattern does not reach the maps, as part 3 found for the estimate's
+- At these set sizes (68 - 569 movies) the extra pattern does not reach the maps, as part 3 found for the estimate's
   own residual (a ~1 - 2.7 % per-pixel pattern is a small share of one micrograph's noise variance).
 
 For the paper (if used): on eight public data sets, a gain estimated by relion_estimate_gain from the same movies gave

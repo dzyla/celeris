@@ -189,8 +189,9 @@ def build_all(root) -> dict:
     from celeris import ctfrefit
     J["RefitCtf"] = ctfrefit.form_view(_done(prj, ctfrefit.refit_job(prj, mc.id, ctfrefit.RefitCtfSettings()),
                                              micrographs=3))
-    for t in ("Curate", "Starred", "BestMicrographs"):
-        J[t] = _done(prj, new(t, dict(micrographs=mc.id, particles=sel.id, poses=r3.id), [mc]), micrographs=2,
+    for t in ("Curate", "Starred", "BestMicrographs", "MicrographSubset"):
+        J[t] = _done(prj, new(t, dict(micrographs=mc.id, particles=sel.id, poses=r3.id,
+                                        **({"sets": [mc.id]} if t == "MicrographSubset" else {})), [mc]), micrographs=2,
                      accepted=2, set_micrographs=2)
     picks = dict(x_a=np.array([100.0, 200.0], np.float32), y_a=np.array([100.0, 200.0], np.float32),
                  score=np.ones(2, np.float32), keep=np.ones(2, np.uint8))
@@ -369,4 +370,10 @@ def build_all(root) -> dict:
     J["HelicalSymmetry"] = _done(prj, hy, rise_a=4.75, twist_deg=-1.0, helical_sym="C1",
                                  routes=["layer_lines", "map_search"])
     P["J"] = J
+    # (last: added after the matrix was first written, so the other jobs keep their numbers in its messages)
+    J["MergePicks"] = new("MergePicks", dict(picks=[pk.id, J["DeepPick"].id], micrographs=mc.id, diameter_a=40.0),
+                          [pk, J["DeepPick"]])
+    picks_table(J["MergePicks"])
+    J["MergePicks"] = _done(prj, J["MergePicks"], picks=2)
+    J["LigandRestraints"] = _done(prj, new("LigandRestraints", dict(model_job=J["FitModel"].id), [J["FitModel"]]))
     return P

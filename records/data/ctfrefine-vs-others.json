@@ -1,0 +1,1658 @@
+{
+ "record": "ctfrefine-vs-others",
+ "script": "scripts/ctfrefine_compare.py",
+ "arguments": {
+  "cases": [
+   "<private>",
+   "<private>",
+   "<private>"
+  ]
+ },
+ "cases": {
+  "synC": {
+   "case": "synC",
+   "rows": [
+    {
+     "arm": "R0",
+     "label": "rec0",
+     "kind": "fixed",
+     "resolution_a": 3.76,
+     "resolution_interp_a": 3.718,
+     "half_6_4": 0.8035,
+     "half_4_3": 0.0931,
+     "half_3_2.4": -0.0048,
+     "truth_6_4": 0.805,
+     "truth_4_3": 0.1655,
+     "truth_3_2.4": 0.0031,
+     "optics": null,
+     "odd_err": {
+      "coma_rad": 1.2418,
+      "trefoil_rad": 0.6671
+     },
+     "mag_err_pct": 0.52,
+     "defocus_err": {
+      "rms_a": 271.0,
+      "mean_a": 6.6,
+      "n": 6000
+     }
+    },
+    {
+     "arm": "RX",
+     "label": "rec_ctfm",
+     "kind": "fixed",
+     "resolution_a": 3.12,
+     "resolution_interp_a": 3.064,
+     "half_6_4": 0.9236,
+     "half_4_3": 0.4746,
+     "half_3_2.4": 0.0333,
+     "truth_6_4": 0.9097,
+     "truth_4_3": 0.5176,
+     "truth_3_2.4": 0.11,
+     "optics": {
+      "odd": [
+       0.05689363181591034,
+       -0.029405461624264717,
+       0.4991665184497833,
+       -0.3458684980869293,
+       0.3424966037273407,
+       -0.22591480612754822
+      ],
+      "mag": [
+       [
+        1.0034143924713135,
+        0.004904273897409439
+       ],
+       [
+        0.004890649579465389,
+        0.9977645874023438
+       ]
+      ],
+      "s_max": 0.2657398581504822,
+      "beam_tilt_mrad": [
+       [
+        0.4045251138387322,
+        -0.28029222391830305
+       ]
+      ],
+      "anisotropy_pct": 1.1300894260524856,
+      "axis_deg": 30.011621301004425
+     },
+     "odd_err": {
+      "coma_rad": 0.3947,
+      "trefoil_rad": 0.0957
+     },
+     "mag_err_pct": 0.076,
+     "defocus_err": {
+      "rms_a": 40.4,
+      "mean_a": -4.0,
+      "n": 6000
+     }
+    },
+    {
+     "arm": "RR",
+     "label": "rec_rel",
+     "kind": "fixed",
+     "resolution_a": 2.91,
+     "resolution_interp_a": 2.871,
+     "half_6_4": 0.938,
+     "half_4_3": 0.5789,
+     "half_3_2.4": 0.0748,
+     "truth_6_4": 0.9242,
+     "truth_4_3": 0.599,
+     "truth_3_2.4": 0.1553,
+     "optics": {
+      "odd": [
+       0.07626253853249057,
+       -0.041257761236535906,
+       3.718338470361573,
+       -2.4868263713582563,
+       2.3870635138689664,
+       -1.543710555823987
+      ],
+      "mag": [
+       [
+        1.003325,
+        0.004911
+       ],
+       [
+        0.004865,
+        0.997838
+       ]
+      ],
+      "s_max": 0.5,
+      "beam_tilt_mrad": [
+       [
+        0.45238588382612416,
+        -0.3025558740540428
+       ]
+      ],
+      "anisotropy_pct": 1.120407558165573,
+      "axis_deg": 30.347850244952383
+     },
+     "odd_err": {
+      "coma_rad": 0.3046,
+      "trefoil_rad": 0.0722
+     },
+     "mag_err_pct": 0.084,
+     "defocus_err": {
+      "rms_a": 38.0,
+      "mean_a": 9.6,
+      "n": 6000
+     }
+    },
+    {
+     "arm": "R0s",
+     "label": "rec_0s",
+     "kind": "fixed",
+     "resolution_a": 3.76,
+     "resolution_interp_a": 3.718,
+     "half_6_4": 0.8035,
+     "half_4_3": 0.0931,
+     "half_3_2.4": -0.0048,
+     "truth_6_4": 0.805,
+     "truth_4_3": 0.1655,
+     "truth_3_2.4": 0.0031,
+     "optics": null,
+     "odd_err": {
+      "coma_rad": 1.2418,
+      "trefoil_rad": 0.6671
+     },
+     "mag_err_pct": 0.52,
+     "defocus_err": {
+      "rms_a": 271.0,
+      "mean_a": 6.6,
+      "n": 6000
+     }
+    },
+    {
+     "arm": "RRnoB",
+     "label": "rec_RRnoB",
+     "kind": "fixed",
+     "resolution_a": 3.12,
+     "resolution_interp_a": 3.051,
+     "half_6_4": 0.9242,
+     "half_4_3": 0.4841,
+     "half_3_2.4": 0.0418,
+     "truth_6_4": 0.9105,
+     "truth_4_3": 0.523,
+     "truth_3_2.4": 0.113,
+     "optics": {
+      "odd": [
+       0.07626253853249057,
+       -0.041257761236535906,
+       3.718338470361573,
+       -2.4868263713582563,
+       2.3870635138689664,
+       -1.543710555823987
+      ],
+      "mag": [
+       [
+        1.003325,
+        0.004911
+       ],
+       [
+        0.004865,
+        0.997838
+       ]
+      ],
+      "s_max": 0.5,
+      "beam_tilt_mrad": [
+       [
+        0.45238588382612416,
+        -0.3025558740540428
+       ]
+      ],
+      "anisotropy_pct": 1.120407558165573,
+      "axis_deg": 30.347850244952383
+     },
+     "odd_err": {
+      "coma_rad": 0.3046,
+      "trefoil_rad": 0.0722
+     },
+     "mag_err_pct": 0.084,
+     "defocus_err": {
+      "rms_a": 38.0,
+      "mean_a": 9.6,
+      "n": 6000
+     }
+    },
+    {
+     "arm": "R0Td",
+     "label": "rec_R0Td",
+     "kind": "fixed",
+     "resolution_a": 3.28,
+     "resolution_interp_a": 3.255,
+     "half_6_4": 0.9064,
+     "half_4_3": 0.3405,
+     "half_3_2.4": 0.0022,
+     "truth_6_4": 0.8933,
+     "truth_4_3": 0.395,
+     "truth_3_2.4": 0.0189,
+     "optics": null,
+     "odd_err": {
+      "coma_rad": 1.2418,
+      "trefoil_rad": 0.6671
+     },
+     "mag_err_pct": 0.52,
+     "defocus_err": {
+      "rms_a": 0.0,
+      "mean_a": -0.0,
+      "n": 6000
+     }
+    },
+    {
+     "arm": "RRoTd",
+     "label": "rec_RRoTd",
+     "kind": "fixed",
+     "resolution_a": 2.91,
+     "resolution_interp_a": 2.87,
+     "half_6_4": 0.9386,
+     "half_4_3": 0.5832,
+     "half_3_2.4": 0.0757,
+     "truth_6_4": 0.9242,
+     "truth_4_3": 0.6021,
+     "truth_3_2.4": 0.1573,
+     "optics": {
+      "odd": [
+       0.07626253853249057,
+       -0.041257761236535906,
+       3.718338470361573,
+       -2.4868263713582563,
+       2.3870635138689664,
+       -1.543710555823987
+      ],
+      "mag": [
+       [
+        1.003325,
+        0.004911
+       ],
+       [
+        0.004865,
+        0.997838
+       ]
+      ],
+      "s_max": 0.5,
+      "beam_tilt_mrad": [
+       [
+        0.45238588382612416,
+        -0.3025558740540428
+       ]
+      ],
+      "anisotropy_pct": 1.120407558165573,
+      "axis_deg": 30.347850244952383
+     },
+     "odd_err": {
+      "coma_rad": 0.3046,
+      "trefoil_rad": 0.0722
+     },
+     "mag_err_pct": 0.084,
+     "defocus_err": {
+      "rms_a": 0.0,
+      "mean_a": 4.6,
+      "n": 6000
+     }
+    },
+    {
+     "arm": "RRnoEvenTd",
+     "label": "rec_RRnoEvenTd",
+     "kind": "fixed",
+     "resolution_a": 2.91,
+     "resolution_interp_a": 2.877,
+     "half_6_4": 0.9385,
+     "half_4_3": 0.5817,
+     "half_3_2.4": 0.0718,
+     "truth_6_4": 0.9245,
+     "truth_4_3": 0.6034,
+     "truth_3_2.4": 0.1637,
+     "optics": {
+      "odd": [
+       0.07626253853249057,
+       -0.041257761236535906,
+       3.718338470361573,
+       -2.4868263713582563,
+       2.3870635138689664,
+       -1.543710555823987
+      ],
+      "mag": [
+       [
+        1.003325,
+        0.004911
+       ],
+       [
+        0.004865,
+        0.997838
+       ]
+      ],
+      "s_max": 0.5,
+      "beam_tilt_mrad": [
+       [
+        0.45238588382612416,
+        -0.3025558740540428
+       ]
+      ],
+      "anisotropy_pct": 1.120407558165573,
+      "axis_deg": 30.347850244952383
+     },
+     "odd_err": {
+      "coma_rad": 0.3046,
+      "trefoil_rad": 0.0722
+     },
+     "mag_err_pct": 0.084,
+     "defocus_err": {
+      "rms_a": 0.0,
+      "mean_a": -0.0,
+      "n": 6000
+     }
+    },
+    {
+     "arm": "RRnoBTd",
+     "label": "rec_RRnoBTd",
+     "kind": "fixed",
+     "resolution_a": 3.05,
+     "resolution_interp_a": 3.038,
+     "half_6_4": 0.9249,
+     "half_4_3": 0.4887,
+     "half_3_2.4": 0.0438,
+     "truth_6_4": 0.9106,
+     "truth_4_3": 0.5265,
+     "truth_3_2.4": 0.1154,
+     "optics": {
+      "odd": [
+       0.07626253853249057,
+       -0.041257761236535906,
+       3.718338470361573,
+       -2.4868263713582563,
+       2.3870635138689664,
+       -1.543710555823987
+      ],
+      "mag": [
+       [
+        1.003325,
+        0.004911
+       ],
+       [
+        0.004865,
+        0.997838
+       ]
+      ],
+      "s_max": 0.5,
+      "beam_tilt_mrad": [
+       [
+        0.45238588382612416,
+        -0.3025558740540428
+       ]
+      ],
+      "anisotropy_pct": 1.120407558165573,
+      "axis_deg": 30.347850244952383
+     },
+     "odd_err": {
+      "coma_rad": 0.3046,
+      "trefoil_rad": 0.0722
+     },
+     "mag_err_pct": 0.084,
+     "defocus_err": {
+      "rms_a": 0.0,
+      "mean_a": 4.6,
+      "n": 6000
+     }
+    },
+    {
+     "arm": "ctfm_bfac",
+     "label": "rec_ctfm_bfac",
+     "kind": "fixed",
+     "resolution_a": 2.91,
+     "resolution_interp_a": 2.899,
+     "half_6_4": 0.9376,
+     "half_4_3": 0.5706,
+     "half_3_2.4": 0.0628,
+     "truth_6_4": 0.9236,
+     "truth_4_3": 0.5926,
+     "truth_3_2.4": 0.1457,
+     "optics": {
+      "odd": [
+       0.06693702936172485,
+       -0.04139168933033943,
+       0.4685305058956146,
+       -0.3091577887535095,
+       0.3339642882347107,
+       -0.2189028412103653
+      ],
+      "mag": [
+       [
+        1.0034574270248413,
+        0.004767951555550098
+       ],
+       [
+        0.00479172682389617,
+        0.9978460669517517
+       ]
+      ],
+      "s_max": 0.2657398581504822,
+      "beam_tilt_mrad": [
+       [
+        0.37969765444797043,
+        -0.25054182335393466
+       ]
+      ],
+      "anisotropy_pct": 1.1077671346289537,
+      "axis_deg": 29.79391441063254
+     },
+     "odd_err": {
+      "coma_rad": 0.4584,
+      "trefoil_rad": 0.1106
+     },
+     "mag_err_pct": 0.085,
+     "defocus_err": {
+      "rms_a": 38.3,
+      "mean_a": -0.7,
+      "n": 6000
+     }
+    },
+    {
+     "arm": "ctfm_box",
+     "label": "rec_ctfm_box",
+     "kind": "fixed",
+     "resolution_a": 3.12,
+     "resolution_interp_a": 3.072,
+     "half_6_4": 0.9231,
+     "half_4_3": 0.47,
+     "half_3_2.4": 0.0305,
+     "truth_6_4": 0.9095,
+     "truth_4_3": 0.5135,
+     "truth_3_2.4": 0.1041,
+     "optics": {
+      "odd": [
+       0.06693702936172485,
+       -0.04139168933033943,
+       0.4685305058956146,
+       -0.3091577887535095,
+       0.3339642882347107,
+       -0.2189028412103653
+      ],
+      "mag": [
+       [
+        1.0034574270248413,
+        0.004767951555550098
+       ],
+       [
+        0.00479172682389617,
+        0.9978460669517517
+       ]
+      ],
+      "s_max": 0.2657398581504822,
+      "beam_tilt_mrad": [
+       [
+        0.37969765444797043,
+        -0.25054182335393466
+       ]
+      ],
+      "anisotropy_pct": 1.1077671346289537,
+      "axis_deg": 29.79391441063254
+     },
+     "odd_err": {
+      "coma_rad": 0.4584,
+      "trefoil_rad": 0.1106
+     },
+     "mag_err_pct": 0.085,
+     "defocus_err": {
+      "rms_a": 38.3,
+      "mean_a": -0.7,
+      "n": 6000
+     }
+    },
+    {
+     "arm": "ctfm_truth",
+     "label": "rec_ctfm_truth",
+     "kind": "fixed",
+     "resolution_a": 3.05,
+     "resolution_interp_a": 3.016,
+     "half_6_4": 0.9247,
+     "half_4_3": 0.4893,
+     "half_3_2.4": 0.0451,
+     "truth_6_4": 0.9109,
+     "truth_4_3": 0.5278,
+     "truth_3_2.4": 0.1249,
+     "optics": {
+      "odd": [
+       0.0,
+       0.0,
+       0.7403740851285402,
+       -0.49358272341902687,
+       0.4053440922327296,
+       -0.253340057645456
+      ],
+      "mag": [
+       [
+        1.0030000000000001,
+        0.0051961524227066395
+       ],
+       [
+        0.005196152422706594,
+        0.997
+       ]
+      ],
+      "s_max": 0.2657398581504822,
+      "beam_tilt_mrad": [
+       [
+        0.4045251138387322,
+        -0.28029222391830305
+       ]
+      ],
+      "anisotropy_pct": 1.1300894260524856,
+      "axis_deg": 30.011621301004425
+     },
+     "odd_err": {
+      "coma_rad": 0.0,
+      "trefoil_rad": 0.0
+     },
+     "mag_err_pct": 0.0,
+     "defocus_err": {
+      "rms_a": 40.5,
+      "mean_a": -5.7,
+      "n": 6000
+     }
+    },
+    {
+     "arm": "ctfm_det1",
+     "label": "rec_ctfm_det1",
+     "kind": "fixed",
+     "resolution_a": 3.12,
+     "resolution_interp_a": 3.065,
+     "half_6_4": 0.9234,
+     "half_4_3": 0.474,
+     "half_3_2.4": 0.0337,
+     "truth_6_4": 0.9098,
+     "truth_4_3": 0.5167,
+     "truth_3_2.4": 0.1095,
+     "optics": {
+      "odd": [
+       0.056962937116622925,
+       -0.029416726902127266,
+       0.4989398121833801,
+       -0.3458051085472107,
+       0.3423040509223938,
+       -0.22594138979911804
+      ],
+      "mag": [
+       [
+        1.00283924746998,
+        0.004901462826890191
+       ],
+       [
+        0.004887846318240508,
+        0.9971926808009859
+       ]
+      ],
+      "s_max": 0.2657398581504822,
+      "beam_tilt_mrad": [
+       [
+        0.40434139082279447,
+        -0.28024085296327483
+       ]
+      ],
+      "anisotropy_pct": 1.130089426052462,
+      "axis_deg": 30.011621301004595
+     },
+     "odd_err": {
+      "coma_rad": 0.395,
+      "trefoil_rad": 0.0959
+     },
+     "mag_err_pct": 0.031,
+     "defocus_err": {
+      "rms_a": 40.8,
+      "mean_a": -6.1,
+      "n": 6000
+     }
+    }
+   ],
+   "celeris_ctfrefine": {
+    "optics_heldout_z": 14.75,
+    "optics_fit_gain_pct": 1.4764,
+    "delta_abs_median_a": 170.5,
+    "defocus_verdict": "Per-particle offsets are measured (the two halves of the band agree, r = 0.48); micrographs moved 241 A rms (well above their error, 10 A).",
+    "seconds": 164.0,
+    "optics_summary": {
+     "beam_tilt_mrad": [
+      [
+       0.4045251138387322,
+       -0.28029222391830305
+      ]
+     ],
+     "trefoil_rad": [
+      0.41029431289308743
+     ],
+     "anisotropy_pct": 1.1300894260524856,
+     "anisotropy_axis_deg": 30.011621301004425,
+     "applied": null,
+     "images": "on_the_fly"
+    }
+   },
+   "relion": {
+    "times": {
+     "reconstruct1": 24.870076417922974,
+     "reconstruct2": 18.215844869613647,
+     "postprocess": 2.8160905838012695,
+     "pass1": 35.67034363746643,
+     "pass2": 41.279598236083984,
+     "pass3": 372.839124917984
+    },
+    "frame_r": 0.9875791046114306
+   }
+  },
+  "b1": {
+   "case": "b1",
+   "rows": [
+    {
+     "arm": "R0",
+     "label": "rec0",
+     "kind": "fixed",
+     "resolution_a": 3.12,
+     "resolution_interp_a": 3.115,
+     "mm_4_3": 0.6072,
+     "mm_6_4": 0.8666,
+     "half_4_3": 0.378,
+     "half_6_4": 0.8453,
+     "optics": null
+    },
+    {
+     "arm": "RX",
+     "label": "rec_ctfm",
+     "kind": "fixed",
+     "resolution_a": 3.03,
+     "resolution_interp_a": 3.022,
+     "mm_4_3": 0.6331,
+     "mm_6_4": 0.8683,
+     "half_4_3": 0.4101,
+     "half_6_4": 0.8578,
+     "optics": {
+      "odd": [
+       0.0221945159137249,
+       0.08105827122926712,
+       -0.04668964073061943,
+       -0.19426074624061584,
+       -0.037011731415987015,
+       -0.03629006817936897
+      ],
+      "mag": [
+       [
+        1.001361608505249,
+        -0.0012256227200850844
+       ],
+       [
+        -0.001133785117417574,
+        0.9985256791114807
+       ]
+      ],
+      "s_max": 0.32048895955085754,
+      "beam_tilt_mrad": [
+       [
+        -0.02563515164649326,
+        -0.1066597131807286
+       ]
+      ],
+      "anisotropy_pct": 0.3689286507785073,
+      "axis_deg": 160.12028175535139
+     }
+    },
+    {
+     "arm": "RC",
+     "label": "rec_cs",
+     "kind": "fixed",
+     "resolution_a": 3.03,
+     "resolution_interp_a": 3.032,
+     "mm_4_3": 0.6341,
+     "mm_6_4": 0.8685,
+     "half_4_3": 0.4096,
+     "half_6_4": 0.8579,
+     "optics": {
+      "odd": [
+       -1.264069473769658e-16,
+       1.1102230246251565e-16,
+       -0.1525602159358633,
+       -0.5428515363207963,
+       -0.1047744828348905,
+       -0.10428337875265918
+      ],
+      "mag": [
+       [
+        1.0,
+        0.0
+       ],
+       [
+        0.0,
+        1.0
+       ]
+      ],
+      "s_max": 0.4017576821966909,
+      "beam_tilt_mrad": [
+       [
+        -0.0425209837389159,
+        -0.1513014464940589
+       ]
+      ],
+      "anisotropy_pct": 0.0,
+      "axis_deg": 90.0
+     }
+    },
+    {
+     "arm": "RR",
+     "label": "rec_rel",
+     "kind": "fixed",
+     "resolution_a": 3.03,
+     "resolution_interp_a": 3.025,
+     "mm_4_3": 0.6376,
+     "mm_6_4": 0.8691,
+     "half_4_3": 0.4165,
+     "half_6_4": 0.8592,
+     "optics": {
+      "odd": [
+       0.02529154930586023,
+       0.12667271142108782,
+       -0.09364597482678719,
+       -0.47193830536815695,
+       -0.08074514686023987,
+       -0.0754804204365516
+      ],
+      "mag": [
+       [
+        1.001694,
+        -0.00121
+       ],
+       [
+        -0.00117,
+        0.998866
+       ]
+      ],
+      "s_max": 0.40175777059792,
+      "beam_tilt_mrad": [
+       [
+        -0.0261006203490788,
+        -0.1315367004229036
+       ]
+      ],
+      "anisotropy_pct": 0.3695177465435286,
+      "axis_deg": 159.95828300300528
+     }
+    },
+    {
+     "arm": "R0s",
+     "label": "rec_0s",
+     "kind": "fixed",
+     "resolution_a": 3.12,
+     "resolution_interp_a": 3.115,
+     "mm_4_3": 0.6071,
+     "mm_6_4": 0.8665,
+     "half_4_3": 0.378,
+     "half_6_4": 0.8453,
+     "optics": null
+    },
+    {
+     "arm": "RRnoB",
+     "label": "rec_RRnoB",
+     "kind": "fixed",
+     "resolution_a": 3.03,
+     "resolution_interp_a": 3.028,
+     "mm_4_3": 0.6369,
+     "mm_6_4": 0.8689,
+     "half_4_3": 0.4162,
+     "half_6_4": 0.8592,
+     "optics": {
+      "odd": [
+       0.02529154930586023,
+       0.12667271142108782,
+       -0.09364597482678719,
+       -0.47193830536815695,
+       -0.08074514686023987,
+       -0.0754804204365516
+      ],
+      "mag": [
+       [
+        1.001694,
+        -0.00121
+       ],
+       [
+        -0.00117,
+        0.998866
+       ]
+      ],
+      "s_max": 0.40175777059792,
+      "beam_tilt_mrad": [
+       [
+        -0.0261006203490788,
+        -0.1315367004229036
+       ]
+      ],
+      "anisotropy_pct": 0.3695177465435286,
+      "axis_deg": 159.95828300300528
+     }
+    },
+    {
+     "arm": "ctfm_bfac",
+     "label": "rec_ctfm_bfac",
+     "kind": "fixed",
+     "resolution_a": 3.03,
+     "resolution_interp_a": 3.022,
+     "mm_4_3": 0.6343,
+     "mm_6_4": 0.8685,
+     "half_4_3": 0.4102,
+     "half_6_4": 0.858,
+     "optics": {
+      "odd": [
+       0.022852759808301926,
+       0.08023543655872345,
+       -0.04845591261982918,
+       -0.19298435747623444,
+       -0.03653844818472862,
+       -0.03410963714122772
+      ],
+      "mag": [
+       [
+        1.001291036605835,
+        -0.0012197678443044424
+       ],
+       [
+        -0.0011153756640851498,
+        0.9985448718070984
+       ]
+      ],
+      "s_max": 0.32048895955085754,
+      "beam_tilt_mrad": [
+       [
+        -0.02660493095985465,
+        -0.10595890634172161
+       ]
+      ],
+      "anisotropy_pct": 0.36050587827416425,
+      "axis_deg": 159.8122611689264
+     }
+    },
+    {
+     "arm": "ctfm_box",
+     "label": "rec_ctfm_box",
+     "kind": "fixed",
+     "resolution_a": 3.03,
+     "resolution_interp_a": 3.026,
+     "mm_4_3": 0.6324,
+     "mm_6_4": 0.8682,
+     "half_4_3": 0.4089,
+     "half_6_4": 0.8577,
+     "optics": {
+      "odd": [
+       0.022852759808301926,
+       0.08023543655872345,
+       -0.04845591261982918,
+       -0.19298435747623444,
+       -0.03653844818472862,
+       -0.03410963714122772
+      ],
+      "mag": [
+       [
+        1.001291036605835,
+        -0.0012197678443044424
+       ],
+       [
+        -0.0011153756640851498,
+        0.9985448718070984
+       ]
+      ],
+      "s_max": 0.32048895955085754,
+      "beam_tilt_mrad": [
+       [
+        -0.02660493095985465,
+        -0.10595890634172161
+       ]
+      ],
+      "anisotropy_pct": 0.36050587827416425,
+      "axis_deg": 159.8122611689264
+     }
+    },
+    {
+     "arm": "cs_NU1_noCTF",
+     "label": "cs_NU1_noCTF",
+     "kind": "context",
+     "r_with_R0": 0.952,
+     "mm_4_3": 0.6205,
+     "mm_6_4": 0.8693,
+     "half_4_3": 0.389,
+     "half_6_4": 0.8591
+    },
+    {
+     "arm": "cs_NU2_afterCTF",
+     "label": "cs_NU2_afterCTF",
+     "kind": "context",
+     "r_with_R0": 0.901,
+     "mm_4_3": 0.6474,
+     "mm_6_4": 0.8706,
+     "half_4_3": 0.4278,
+     "half_6_4": 0.8646
+    }
+   ],
+   "celeris_ctfrefine": {
+    "optics_heldout_z": 12.61,
+    "optics_fit_gain_pct": 0.4484,
+    "delta_abs_median_a": 21.2,
+    "defocus_verdict": "Per-particle offsets are measured (the two halves of the band agree, r = 0.51); micrographs moved 32 A rms (well above their error, 3 A).",
+    "seconds": 1137.3,
+    "optics_summary": {
+     "beam_tilt_mrad": [
+      [
+       -0.02563515164649326,
+       -0.1066597131807286
+      ]
+     ],
+     "trefoil_rad": [
+      0.05183471144775872
+     ],
+     "anisotropy_pct": 0.3689286507785073,
+     "anisotropy_axis_deg": 160.12028175535139,
+     "applied": null,
+     "images": "on_the_fly"
+    }
+   },
+   "relion": {
+    "times": {
+     "reconstruct1": 44.215015172958374,
+     "reconstruct2": 40.20907926559448,
+     "postprocess": 9.630791664123535,
+     "pass1": 50.30659103393555,
+     "pass2": 65.48459959030151,
+     "pass3": 295.28051471710205
+    },
+    "frame_r": 0.9814582399704783
+   }
+  },
+  "H5": {
+   "case": "H5",
+   "rows": [
+    {
+     "arm": "R0",
+     "label": "rec0",
+     "kind": "fixed",
+     "resolution_a": 12.86,
+     "resolution_interp_a": 12.594,
+     "mm_3.7_3.2": 0.0721,
+     "mm_6_3.7": 0.3782,
+     "half_3.7_3.2": 0.0092,
+     "half_6_3.7": 0.1483,
+     "optics": null
+    },
+    {
+     "arm": "RX",
+     "label": "rec_ctf",
+     "kind": "fixed",
+     "resolution_a": 12.86,
+     "resolution_interp_a": 12.518,
+     "mm_3.7_3.2": 0.0002,
+     "mm_6_3.7": 0.0331,
+     "half_3.7_3.2": 0.0143,
+     "half_6_3.7": 0.0538,
+     "optics": {
+      "odd": [
+       0.030219675973057747,
+       0.08718465268611908,
+       -0.03391559422016144,
+       -0.10329341888427734,
+       -0.021407635882496834,
+       -0.02003440074622631
+      ],
+      "mag": [
+       [
+        1.0149304866790771,
+        -0.002123504178598523
+       ],
+       [
+        -0.002175225643441081,
+        1.015282154083252
+       ]
+      ],
+      "s_max": 0.07747958600521088,
+      "beam_tilt_mrad": [
+       [
+        -2994.135552623493,
+        -9118.946754280796
+       ]
+      ],
+      "anisotropy_pct": 0.4248904992674804,
+      "axis_deg": 132.66160124206462
+     }
+    },
+    {
+     "arm": "RC",
+     "label": "rec_cs",
+     "kind": "fixed",
+     "resolution_a": 12.86,
+     "resolution_interp_a": 12.589,
+     "mm_3.7_3.2": 0.0919,
+     "mm_6_3.7": 0.3788,
+     "half_3.7_3.2": 0.0198,
+     "half_6_3.7": 0.1631,
+     "optics": {
+      "odd": [
+       5.644405505163743e-17,
+       5.551115123125783e-17,
+       -0.13119194846590707,
+       0.3230676028106543,
+       -0.08976261392592597,
+       0.0009935284174072986
+      ],
+      "mag": [
+       [
+        1.0,
+        0.0
+       ],
+       [
+        0.0,
+        1.0
+       ]
+      ],
+      "s_max": 0.3333333333333333,
+      "beam_tilt_mrad": [
+       [
+        -145.4470270000001,
+        358.1715410000002
+       ]
+      ],
+      "anisotropy_pct": 0.0,
+      "axis_deg": 90.0
+     }
+    },
+    {
+     "arm": "RR",
+     "label": "rec_rel",
+     "kind": "fixed",
+     "resolution_a": 12.86,
+     "resolution_interp_a": 12.461,
+     "mm_3.7_3.2": -0.0013,
+     "mm_6_3.7": 0.0011,
+     "half_3.7_3.2": 0.0044,
+     "half_6_3.7": 0.0238,
+     "optics": {
+      "odd": [
+       -0.01016926425694057,
+       -0.00970681847783994,
+       0.610141760803718,
+       0.7225254474797552,
+       -0.3111829456177391,
+       -0.5398265684188477
+      ],
+      "mag": [
+       [
+        1.016151,
+        -0.00261
+       ],
+       [
+        -0.00126,
+        1.016935
+       ]
+      ],
+      "s_max": 0.3333333333333333,
+      "beam_tilt_mrad": [
+       [
+        676.4386549263559,
+        801.0337486151806
+       ]
+      ],
+      "anisotropy_pct": 0.3884355546725261,
+      "axis_deg": 129.27389084338836
+     }
+    },
+    {
+     "arm": "R0s",
+     "label": "rec_0s",
+     "kind": "fixed",
+     "resolution_a": 12.86,
+     "resolution_interp_a": 12.594,
+     "mm_3.7_3.2": 0.0721,
+     "mm_6_3.7": 0.3782,
+     "half_3.7_3.2": 0.0092,
+     "half_6_3.7": 0.1483,
+     "optics": null
+    },
+    {
+     "arm": "ctf_r3d",
+     "label": "rec_ctf_r3d",
+     "kind": "fixed",
+     "resolution_a": 3.05,
+     "resolution_interp_a": 3.033,
+     "mm_3.7_3.2": 0.52,
+     "mm_6_3.7": 0.7271,
+     "half_3.7_3.2": 0.5078,
+     "half_6_3.7": 0.8852,
+     "optics": {
+      "odd": [
+       0.031296540051698685,
+       -0.07711620628833771,
+       -0.10189319401979446,
+       0.244440495967865,
+       -0.06647618114948273,
+       0.008358248509466648
+      ],
+      "mag": [
+       [
+        1.0003527402877808,
+        -0.0030568952206522226
+       ],
+       [
+        -0.003081490285694599,
+        1.0016021728515625
+       ]
+      ],
+      "s_max": 0.32463181018829346,
+      "beam_tilt_mrad": [
+       [
+        -122.29419929912314,
+        293.38225205565
+       ]
+      ],
+      "anisotropy_pct": 0.6258135362440221,
+      "axis_deg": 129.24747284504426
+     }
+    },
+    {
+     "arm": "ctf_r3d_bfac",
+     "label": "rec_ctf_r3d_bfac",
+     "kind": "fixed",
+     "resolution_a": 3.05,
+     "resolution_interp_a": 3.037,
+     "mm_3.7_3.2": 0.5296,
+     "mm_6_3.7": 0.7327,
+     "half_3.7_3.2": 0.5137,
+     "half_6_3.7": 0.8863,
+     "optics": {
+      "odd": [
+       0.023348184302449226,
+       -0.05923134833574295,
+       -0.06987660378217697,
+       0.18736103177070618,
+       -0.049497105181217194,
+       0.018696395680308342
+      ],
+      "mag": [
+       [
+        0.9996695518493652,
+        -0.002949111396446824
+       ],
+       [
+        -0.002972239162772894,
+        1.0011152029037476
+       ]
+      ],
+      "s_max": 0.32463181018829346,
+      "beam_tilt_mrad": [
+       [
+        -83.86726308357068,
+        224.87436556169607
+       ]
+      ],
+      "anisotropy_pct": 0.6092877901581836,
+      "axis_deg": 128.14003914656377
+     }
+    },
+    {
+     "arm": "R0",
+     "label": "r3d_0",
+     "kind": "refined",
+     "resolution_a": 3.08,
+     "resolution_interp_a": 3.069,
+     "mm_3.7_3.2": 0.5289,
+     "mm_6_3.7": 0.7355,
+     "half_3.7_3.2": 0.4468,
+     "half_6_3.7": 0.8876
+    },
+    {
+     "arm": "RC",
+     "label": "r3d_cs",
+     "kind": "refined",
+     "resolution_a": 3.05,
+     "resolution_interp_a": 3.047,
+     "mm_3.7_3.2": 0.5378,
+     "mm_6_3.7": 0.7376,
+     "half_3.7_3.2": 0.4978,
+     "half_6_3.7": 0.8959
+    },
+    {
+     "arm": "cs_rec_nu",
+     "label": "cs_rec_nu",
+     "kind": "context",
+     "r_with_R0": 0.997,
+     "mm_3.7_3.2": 0.0782,
+     "mm_6_3.7": 0.3799,
+     "half_3.7_3.2": 0.0069,
+     "half_6_3.7": 0.1564
+    },
+    {
+     "arm": "cs_rec_nuctf",
+     "label": "cs_rec_nuctf",
+     "kind": "context",
+     "r_with_R0": 0.895,
+     "mm_3.7_3.2": 0.5393,
+     "mm_6_3.7": 0.7377,
+     "half_3.7_3.2": 0.5357,
+     "half_6_3.7": 0.8918
+    },
+    {
+     "arm": "cs_NU",
+     "label": "cs_NU",
+     "kind": "context",
+     "r_with_R0": 0.988,
+     "mm_3.7_3.2": 0.1424,
+     "mm_6_3.7": 0.4035,
+     "half_3.7_3.2": 0.0071,
+     "half_6_3.7": 0.056
+    },
+    {
+     "arm": "cs_NUctf",
+     "label": "cs_NUctf",
+     "kind": "context",
+     "r_with_R0": 0.894,
+     "mm_3.7_3.2": 0.5425,
+     "mm_6_3.7": 0.7377,
+     "half_3.7_3.2": 0.5431,
+     "half_6_3.7": 0.8938
+    }
+   ],
+   "celeris_ctfrefine": {
+    "optics_heldout_z": 15.84,
+    "optics_fit_gain_pct": 7.7592,
+    "delta_abs_median_a": 157.4,
+    "defocus_verdict": "Per-particle offsets are weakly measured (halves of the band agree r = 0.07): most of each is pulled to its micrograph plane; micrographs moved 225 A rms (near their error, 143 A).",
+    "seconds": 50.6,
+    "optics_summary": {
+     "beam_tilt_mrad": [
+      [
+       -2994.135552623493,
+       -9118.946754280796
+      ]
+     ],
+     "trefoil_rad": [
+      0.0293200287745077
+     ],
+     "anisotropy_pct": 0.4248904992674804,
+     "anisotropy_axis_deg": 132.66160124206462,
+     "applied": null,
+     "images": "on_the_fly"
+    }
+   },
+   "relion": {
+    "times": {
+     "reconstruct1": 113.27707076072693,
+     "reconstruct2": 124.13798761367798,
+     "postprocess": 10.135775804519653,
+     "pass1": 38.61598229408264,
+     "pass2": 48.76669216156006,
+     "pass3": 217.08907914161682
+    },
+    "frame_r": 0.9968628572840377
+   }
+  }
+ },
+ "followup_2026_12_23": {
+  "docs": "records/benchmarks/ctfrefine-vs-others.md",
+  "note": "follow-up 2026-12-23 (the record's section 'Follow-up 2026-12-23'); fixed poses; second-pass rows labelled *_2p in synC, *_2ps in H5 / b1g (the *_2p rows of H5 / b1g are void: reconstructed without the start's particle scales)",
+  "cases": {
+   "synC": {
+    "rows": [
+     {
+      "arm": "R0",
+      "label": "rec0",
+      "kind": "fixed",
+      "resolution_a": 3.76,
+      "resolution_interp_a": 3.718,
+      "half_6_4": 0.8035,
+      "half_4_3": 0.0931,
+      "half_3_2.4": -0.0048,
+      "truth_6_4": 0.805,
+      "truth_4_3": 0.1655,
+      "truth_3_2.4": 0.0031,
+      "odd_err": {
+       "coma_rad": 1.2418,
+       "trefoil_rad": 0.6671
+      },
+      "mag_err_pct": 0.52,
+      "defocus_err": {
+       "rms_a": 271.0,
+       "mean_a": 6.6,
+       "n": 6000
+      }
+     },
+     {
+      "arm": "RX",
+      "label": "rec_ctfm",
+      "kind": "fixed",
+      "resolution_a": 2.91,
+      "resolution_interp_a": 2.899,
+      "half_6_4": 0.9376,
+      "half_4_3": 0.5706,
+      "half_3_2.4": 0.0628,
+      "truth_6_4": 0.9236,
+      "truth_4_3": 0.5926,
+      "truth_3_2.4": 0.1457,
+      "odd_err": {
+       "coma_rad": 0.4584,
+       "trefoil_rad": 0.1106
+      },
+      "mag_err_pct": 0.085,
+      "defocus_err": {
+       "rms_a": 38.3,
+       "mean_a": -0.7,
+       "n": 6000
+      }
+     },
+     {
+      "arm": "R0s",
+      "label": "rec_0s",
+      "kind": "fixed",
+      "resolution_a": 3.76,
+      "resolution_interp_a": 3.718,
+      "half_6_4": 0.8035,
+      "half_4_3": 0.0931,
+      "half_3_2.4": -0.0048,
+      "truth_6_4": 0.805,
+      "truth_4_3": 0.1655,
+      "truth_3_2.4": 0.0031,
+      "odd_err": {
+       "coma_rad": 1.2418,
+       "trefoil_rad": 0.6671
+      },
+      "mag_err_pct": 0.52,
+      "defocus_err": {
+       "rms_a": 271.0,
+       "mean_a": 6.6,
+       "n": 6000
+      }
+     },
+     {
+      "arm": "ctf_old",
+      "label": "rec_ctf_old",
+      "kind": "fixed",
+      "resolution_a": 3.12,
+      "resolution_interp_a": 3.064,
+      "half_6_4": 0.9236,
+      "half_4_3": 0.4746,
+      "half_3_2.4": 0.0333,
+      "truth_6_4": 0.9097,
+      "truth_4_3": 0.5176,
+      "truth_3_2.4": 0.11,
+      "odd_err": {
+       "coma_rad": 0.3947,
+       "trefoil_rad": 0.0957
+      },
+      "mag_err_pct": 0.076,
+      "defocus_err": {
+       "rms_a": 40.4,
+       "mean_a": -4.0,
+       "n": 6000
+      }
+     },
+     {
+      "arm": "ctf_2p",
+      "label": "rec_ctf_2p",
+      "kind": "fixed",
+      "resolution_a": 2.91,
+      "resolution_interp_a": 2.869,
+      "half_6_4": 0.9395,
+      "half_4_3": 0.5917,
+      "half_3_2.4": 0.0785,
+      "truth_6_4": 0.9248,
+      "truth_4_3": 0.6093,
+      "truth_3_2.4": 0.1683,
+      "odd_err": {
+       "coma_rad": 0.28,
+       "trefoil_rad": 0.0438
+      },
+      "mag_err_pct": 0.127,
+      "defocus_err": {
+       "rms_a": 35.2,
+       "mean_a": -3.2,
+       "n": 6000
+      }
+     },
+     {
+      "arm": "ctf_old_2p",
+      "label": "rec_ctf_old_2p",
+      "kind": "fixed",
+      "resolution_a": 3.05,
+      "resolution_interp_a": 3.032,
+      "half_6_4": 0.925,
+      "half_4_3": 0.4881,
+      "half_3_2.4": 0.0412,
+      "truth_6_4": 0.9102,
+      "truth_4_3": 0.5276,
+      "truth_3_2.4": 0.1221,
+      "odd_err": {
+       "coma_rad": 0.1977,
+       "trefoil_rad": 0.0322
+      },
+      "mag_err_pct": 0.118,
+      "defocus_err": {
+       "rms_a": 39.1,
+       "mean_a": -9.6,
+       "n": 6000
+      }
+     },
+     {
+      "arm": "ctf_truth",
+      "label": "rec_ctf_truth",
+      "kind": "fixed",
+      "resolution_a": 2.91,
+      "resolution_interp_a": 2.863,
+      "half_6_4": 0.9389,
+      "half_4_3": 0.5894,
+      "half_3_2.4": 0.0823,
+      "truth_6_4": 0.9251,
+      "truth_4_3": 0.6088,
+      "truth_3_2.4": 0.1744,
+      "odd_err": {
+       "coma_rad": 0.0,
+       "trefoil_rad": 0.0
+      },
+      "mag_err_pct": 0.0,
+      "defocus_err": {
+       "rms_a": 37.7,
+       "mean_a": -1.9,
+       "n": 6000
+      }
+     }
+    ]
+   },
+   "H5": {
+    "rows": [
+     {
+      "arm": "R0",
+      "label": "rec0",
+      "kind": "fixed",
+      "resolution_a": 12.86,
+      "resolution_interp_a": 12.594,
+      "mm_3.7_3.2": 0.0721,
+      "mm_6_3.7": 0.3782,
+      "half_3.7_3.2": 0.0092,
+      "half_6_3.7": 0.1483
+     },
+     {
+      "arm": "RX",
+      "label": "rec_ctfm",
+      "kind": "fixed",
+      "resolution_a": 12.86,
+      "resolution_interp_a": 12.601,
+      "mm_3.7_3.2": 0.0648,
+      "mm_6_3.7": 0.3131,
+      "half_3.7_3.2": 0.0083,
+      "half_6_3.7": 0.1275
+     },
+     {
+      "arm": "R0s",
+      "label": "rec_0s",
+      "kind": "fixed",
+      "resolution_a": 12.86,
+      "resolution_interp_a": 12.594,
+      "mm_3.7_3.2": 0.0721,
+      "mm_6_3.7": 0.3782,
+      "half_3.7_3.2": 0.0092,
+      "half_6_3.7": 0.1483
+     },
+     {
+      "arm": "ctf_r3d",
+      "label": "rec_ctf_r3d",
+      "kind": "fixed",
+      "resolution_a": 3.05,
+      "resolution_interp_a": 3.037,
+      "mm_3.7_3.2": 0.5296,
+      "mm_6_3.7": 0.7327,
+      "half_3.7_3.2": 0.5137,
+      "half_6_3.7": 0.8863
+     },
+     {
+      "arm": "ctf_r3d_old",
+      "label": "rec_ctf_r3d_old",
+      "kind": "fixed",
+      "resolution_a": 3.05,
+      "resolution_interp_a": 3.033,
+      "mm_3.7_3.2": 0.52,
+      "mm_6_3.7": 0.7271,
+      "half_3.7_3.2": 0.5078,
+      "half_6_3.7": 0.8852
+     },
+     {
+      "arm": "ctf_r3d_2p",
+      "label": "rec_ctf_r3d_2p",
+      "kind": "fixed",
+      "resolution_a": 3.05,
+      "resolution_interp_a": 3.038,
+      "mm_3.7_3.2": 0.5185,
+      "mm_6_3.7": 0.7312,
+      "half_3.7_3.2": 0.4869,
+      "half_6_3.7": 0.8768
+     },
+     {
+      "arm": "ctf_r3d_old_2p",
+      "label": "rec_ctf_r3d_old_2p",
+      "kind": "fixed",
+      "resolution_a": 3.05,
+      "resolution_interp_a": 3.037,
+      "mm_3.7_3.2": 0.5047,
+      "mm_6_3.7": 0.725,
+      "half_3.7_3.2": 0.4795,
+      "half_6_3.7": 0.8756
+     },
+     {
+      "arm": "ctf_r3d_2ps",
+      "label": "rec_ctf_r3d_2ps",
+      "kind": "fixed",
+      "resolution_a": 3.05,
+      "resolution_interp_a": 3.039,
+      "mm_3.7_3.2": 0.5291,
+      "mm_6_3.7": 0.7326,
+      "half_3.7_3.2": 0.5155,
+      "half_6_3.7": 0.8868
+     },
+     {
+      "arm": "ctf_r3d_old_2ps",
+      "label": "rec_ctf_r3d_old_2ps",
+      "kind": "fixed",
+      "resolution_a": 3.05,
+      "resolution_interp_a": 3.032,
+      "mm_3.7_3.2": 0.5167,
+      "mm_6_3.7": 0.7265,
+      "half_3.7_3.2": 0.5098,
+      "half_6_3.7": 0.8858
+     }
+    ]
+   },
+   "b1g": {
+    "rows": [
+     {
+      "arm": "R0",
+      "label": "rec0",
+      "kind": "fixed",
+      "resolution_a": 3.06,
+      "resolution_interp_a": 3.045,
+      "mm_3.5_2.8": 0.4869,
+      "mm_4_3.2": 0.7251,
+      "mm_6_4": 0.8935,
+      "half_3.5_2.8": 0.2019,
+      "half_4_3.2": 0.4951,
+      "half_6_4": 0.8752
+     },
+     {
+      "arm": "RX",
+      "label": "rec_ctfm",
+      "kind": "fixed",
+      "resolution_a": 2.98,
+      "resolution_interp_a": 2.969,
+      "mm_3.5_2.8": 0.5248,
+      "mm_4_3.2": 0.7424,
+      "mm_6_4": 0.8951,
+      "half_3.5_2.8": 0.2363,
+      "half_4_3.2": 0.5253,
+      "half_6_4": 0.88
+     },
+     {
+      "arm": "ctf_old",
+      "label": "rec_ctf_old",
+      "kind": "fixed",
+      "resolution_a": 2.98,
+      "resolution_interp_a": 2.971,
+      "mm_3.5_2.8": 0.5226,
+      "mm_4_3.2": 0.7415,
+      "mm_6_4": 0.8951,
+      "half_3.5_2.8": 0.2352,
+      "half_4_3.2": 0.5244,
+      "half_6_4": 0.8799
+     },
+     {
+      "arm": "ctf_2p",
+      "label": "rec_ctf_2p",
+      "kind": "fixed",
+      "resolution_a": 3.03,
+      "resolution_interp_a": 3.017,
+      "mm_3.5_2.8": 0.5203,
+      "mm_4_3.2": 0.7382,
+      "mm_6_4": 0.8939,
+      "half_3.5_2.8": 0.2313,
+      "half_4_3.2": 0.5177,
+      "half_6_4": 0.8761
+     },
+     {
+      "arm": "ctf_old_2p",
+      "label": "rec_ctf_old_2p",
+      "kind": "fixed",
+      "resolution_a": 3.03,
+      "resolution_interp_a": 3.019,
+      "mm_3.5_2.8": 0.5165,
+      "mm_4_3.2": 0.7365,
+      "mm_6_4": 0.8937,
+      "half_3.5_2.8": 0.2291,
+      "half_4_3.2": 0.5157,
+      "half_6_4": 0.8758
+     },
+     {
+      "arm": "ctf_2ps",
+      "label": "rec_ctf_2ps",
+      "kind": "fixed",
+      "resolution_a": 2.98,
+      "resolution_interp_a": 2.966,
+      "mm_3.5_2.8": 0.5275,
+      "mm_4_3.2": 0.7434,
+      "mm_6_4": 0.8952,
+      "half_3.5_2.8": 0.2398,
+      "half_4_3.2": 0.527,
+      "half_6_4": 0.8802
+     },
+     {
+      "arm": "ctf_old_2ps",
+      "label": "rec_ctf_old_2ps",
+      "kind": "fixed",
+      "resolution_a": 3.03,
+      "resolution_interp_a": 3.007,
+      "mm_3.5_2.8": 0.5247,
+      "mm_4_3.2": 0.7423,
+      "mm_6_4": 0.8952,
+      "half_3.5_2.8": 0.2384,
+      "half_4_3.2": 0.5259,
+      "half_6_4": 0.8801
+     }
+    ]
+   }
+  }
+ }
+}

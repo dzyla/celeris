@@ -13,7 +13,10 @@
 <title>Celeris Studio</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- the font's stylesheet does not hold the page back: drawn at once in the fallback font, the font swapped in when it
+     comes (a link without internet - a VPN, a cluster node - waited for the request to fail before the first paint) -->
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
 <style>
   /* the dashboard's colours and type (project.html), dark by default; light from the system or the theme button */
   :root {
@@ -58,9 +61,6 @@
   .rtrow { align-items: center; gap: 10px; margin-top: 6px; }
   .rtsw { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
   #vtrace[aria-pressed="true"] { color: var(--data); }
-  #focuschip { position: absolute; left: 12px; top: 54px; z-index: 5;   /* (below the view's toolbar: it reaches across a narrow view) */ background: rgba(14,16,20,.82); color: #ECEEF1; border: 1px solid #3A404C; border-radius: 8px; padding: 3px 4px 3px 9px; font-size: 12px; display: flex; gap: 8px; align-items: center; }
-  #focuschip[hidden] { display: none; }
-  #focuschip button { font-size: 11.5px; padding: 1px 7px; }
   .sizer { position: absolute; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 6; touch-action: none; }
   .sizer[data-side="left"] { margin-left: -7px; }
   .sizer::after { content: ''; position: absolute; top: 0; bottom: 0; width: 2px; background: transparent; transition: background .12s; }
@@ -75,6 +75,7 @@
   .row { display: flex; gap: 6px; align-items: center; margin: 5px 0; flex-wrap: wrap; }
   .row > label:first-child, .row > .lab { color: var(--ink2); font-size: 12px; min-width: 84px; }
   .row input:not([type=checkbox]):not([type=color]):not([type=range]), .row select { flex: 1; }
+  .row select { min-width: 7.5em; }   /* (a menu next to buttons: the row wraps before the menu's text is cut short) */
   .row.stack > label:first-child { min-width: 100%; margin-bottom: -2px; }
   :where(body.studio-page) .muted { color: var(--ink3); font-size: 12px; }
   .note { color: var(--ink3); font-size: 12px; margin: 4px 0; }
@@ -107,6 +108,16 @@
   .stchains tr[data-ch] td { border-bottom: 0; } .stchains .chsrow { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .stchains .chsrow label { display: flex; align-items: center; gap: 3px; min-width: 0; } .stchains .chsrow input[type=range] { flex: 1 1 60px; min-width: 50px; }
   .stchains .chsrow button { padding: 0 4px; font-size: 11px; }
+  /* (a fixed table: the columns share the panel's width whatever it is - the info cell gives way with an ellipsis, the
+     style menu takes what is left - so no row runs past the panel's edge) */
+  .stchains { table-layout: fixed; }
+  .stchains tr[data-ch] td { overflow: hidden; text-overflow: ellipsis; }
+  .stchains tr[data-ch] td:nth-child(1) { width: 22px; } .stchains tr[data-ch] td:nth-child(2) { width: 38px; }
+  .stchains tr[data-ch] td:nth-child(4) { width: 32px; } .stchains tr[data-ch] td:nth-child(5) { width: 37%; }
+  .stchains tr[data-ch] td:nth-child(5) select { width: 100%; max-width: none; }
+  .stchains tr.chsurf td { white-space: normal; overflow: visible; }
+  .stchains .chsrow [data-chstv] { min-width: 3.2em; text-align: right; }
+  .stchains .chsrow input[type=range] { flex: 1 1 40px; min-width: 32px; }
   canvas.mhist { width: 100%; height: 70px; display: block; background: var(--well); border-radius: 6px; cursor: ew-resize; touch-action: none; }
   :where(body.studio-page) .err { color: var(--bad); }
   .objs { list-style: none; margin: 0; padding: 0; }
@@ -122,11 +133,33 @@
   .objs .stbar input[type=range] { flex: 1; min-width: 40px; }
   .objs .stbar button { padding: 0 5px; height: 20px; font-size: 11px; line-height: 1; }
   .objs .stbar .stn { font-size: 11px; color: var(--ink3); font-variant-numeric: tabular-nums; min-width: 4.5em; text-align: right; }
+  .objs li.grp .nm { font-weight: 600; }   /* the model list's groups (studiotree.js) */
+  .objs li.ingrp { padding-left: 20px; }
+  .objs li.picked { border-color: var(--axis); border-style: dashed; }
+  .objs .fold { padding: 0; width: 14px; height: 20px; font-size: 11px; line-height: 1; }
+  .objs input.ren { min-width: 0; width: 100%; height: 22px; padding: 0 4px; }
+  .objs li.grpnew { display: flex; gap: 6px; align-items: center; }
+  .objs li.grpnew input { flex: 1; min-width: 0; height: 22px; }
   :where(body.studio-page) .card { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; margin-top: 10px; background: var(--plane); }
   .card h2 { margin-top: 0; }
   .drop { border: 1px dashed var(--axis); border-radius: 8px; padding: 8px; text-align: center; color: var(--ink3); font-size: 12px; cursor: pointer; }
   .drop:hover { border-color: var(--data); color: var(--ink2); }
-  .center { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; min-width: 0; }
+  .center { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  /* the view's bar (above the picture: nothing of the page lies over the picture but status read-outs): the selection
+     and focus on the left, the view's buttons on the right in groups that wrap whole to a second line when the window
+     is narrow */
+  .center > .vbar { min-width: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-height: 38px; padding: 4px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  /* (one line: the read-outs' zone has a fixed share - basis 0, a floor of a quarter of the bar -, the buttons the rest,
+     their groups wrapping to a second line inside it when they do not fit. Whether the buttons wrap depends on the
+     window only: a selection or a focus coming or going never changes the bar's height, so the picture keeps its size;
+     the chips give way with an ellipsis instead) */
+  .vstate { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; flex: 1 1 0; min-width: clamp(112px, 24%, 240px); }
+  .vchip { display: flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 28px; padding: 0 3px 0 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--well); font-size: 12.5px; white-space: nowrap; }
+  .vchip button { padding: 0 6px; font-size: 13px; line-height: 20px; flex: none; }
+  .vchip b { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .vdot { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px var(--good); background: transparent; }
+  #seltext { padding: 1px 2px; border: 0; color: var(--ink); overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+  #seltext:hover { color: var(--data); text-decoration: underline; text-underline-offset: 3px; }
   #seqstrip { border-top: 1px solid var(--line); background: var(--surface); max-height: 132px; overflow: auto; padding: 4px 8px; }
   #seqrows { font: 12px/1.5 var(--mono); white-space: nowrap; user-select: none; }
   #seqstrip.aligned { max-height: 42vh; overflow: hidden; padding: 2px 0 4px; }
@@ -162,11 +195,13 @@
   #hint b { color: var(--ink); }
   #tool { position: absolute; left: 10px; top: 10px; background: var(--glass); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; z-index: 4; }
   #tool:empty { display: none; }
-  .vtools { position: absolute; right: 10px; top: 10px; display: flex; gap: 2px; background: var(--glass); border: 1px solid var(--line); border-radius: 9px; padding: 3px; z-index: 4; }
+  .vtools { display: flex; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 0; margin-left: auto; }
+  .vtools .vg { display: flex; flex: none; gap: 1px; padding: 0 5px; }
+  .vtools .vg + .vg { border-left: 1px solid var(--line); }
+  .vtools .vg:last-child { padding-right: 0; }
   .vtools button { background: transparent; border: 1px solid transparent; padding: 3px 8px; font-size: 12.5px; color: var(--ink); }
   .vtools button:hover { border-color: var(--line); }
-  #selbar { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); background: var(--glass); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px 4px 10px; font-size: 12.5px; z-index: 4; display: flex; gap: 8px; align-items: center; }
-  #selbar button { padding: 1px 7px; font-size: 12px; }
+  @media (max-width: 1360px) { .vtools button { padding: 3px 6px; } .vtools .vg { padding: 0 3px; } }
   #workchip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 42px; z-index: 5; background: rgba(14,16,20,.82); color: #ECEEF1; border: 1px solid #3A404C; border-radius: 8px; padding: 3px 10px; font-size: 12px; pointer-events: none; display: flex; align-items: center; max-width: 80%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #workchip[hidden] { display: none; }
   #busy { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 5; }
@@ -185,7 +220,7 @@
   /* the command panel (studio.js cmdPanel): a log of a fixed height (--cmdh, its top edge dragged; kept in this browser)
      that scrolls inside its box - lines coming in never push the view -, collapsed to the input line, large (half the
      page's height) or closed (the view's Log button or L / Shift+L / / bring it back) */
-  .cmd { --cmdh: 96px; border-top: 1px solid var(--line); background: var(--surface); padding: 6px 10px 8px; }
+  .cmd { --cmdh: 96px; border-top: 1px solid var(--line); background: var(--surface); padding: 6px 10px 3px; }
   #cmdlog { height: var(--cmdh); overflow-y: auto; overscroll-behavior: contain; font: 12px/1.45 var(--mono); color: var(--ink2); margin-bottom: 4px; white-space: pre-wrap; }
   #cmdlog:empty::before { content: 'The commands run and their results.'; color: var(--ink3); }
   .cmd[data-mode="collapsed"] #cmdlog { display: none; }
@@ -198,32 +233,50 @@
   body.vsizing, body.vsizing * { cursor: row-resize !important; user-select: none; }
   #cmdlog .in { color: var(--ink); } #cmdlog .bad { color: var(--bad); } #cmdlog .ok { color: var(--ink2); }
   #cmdlog .tr { color: var(--data); }
+  #cmdlog .warn, #status.warn { color: var(--you); }
   .cmdrow { display: flex; gap: 6px; align-items: center; }
-  .cmdrow span { font: 600 12px var(--mono); color: var(--data); }
-  #cmd { flex: 1; font-family: var(--mono); font-size: 12.5px; padding: 5px 8px; }
-  .cmd { position: relative; }
-  #cmdsug { position: absolute; left: 84px; right: 10px; bottom: 100%; margin-bottom: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px color-mix(in srgb, var(--ink) 14%, transparent); padding: 4px; z-index: 8; }
-  #cmdsug .sg { display: flex; justify-content: space-between; gap: 12px; padding: 4px 8px; border-radius: 5px; cursor: pointer; font-size: 12px; }
-  #cmdsug .sg code { font-family: var(--mono); color: var(--ink); }
-  #cmdsug .sg span { color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #cmdsug .sg.on, #cmdsug .sg:hover { background: color-mix(in srgb, var(--data) 14%, transparent); }
-  #cmdsug .ug { padding: 4px 8px 6px; border-bottom: 1px solid var(--line); margin-bottom: 3px; font-size: 12px; }
-  #cmdsug .ug:last-child { border-bottom: 0; margin-bottom: 0; }
-  #cmdsug .ugs { font-family: var(--mono); color: var(--data); white-space: pre-wrap; }
-  #cmdsug .uga { color: var(--ink2); margin-top: 2px; }
+  .cmdrow > span { font: 600 12px var(--mono); color: var(--data); flex: none; width: 58px; }
+  #cmd { flex: 1; font-family: var(--mono); font-size: 12.5px; padding: 5px 8px; min-width: 0; }
+  .cmd { position: relative; min-width: 0; }
+  /* the suggestion line (stpcommand.js drawSug): ONE line under the input, its height kept when empty. Left to right:
+     what the line reads as (a sentence's translation, or the value the command waits for), the command's form, the
+     suggested commands (Up / Down choose, Enter runs, Tab puts one into the line), examples (a click puts one into the
+     line) and More (the command's full usage in the log; F1 in the command line too). It scrolls sideways to the chosen suggestion. */
+  .sugline { height: 24px; margin: 3px 0 0 64px; min-width: 0; position: relative; }
+  .cmd:focus-within .sugline:has(> #cmdsug[hidden])::before { content: 'Type for suggestions, or press Tab; Up and Down: earlier commands'; position: absolute; left: 2px; top: 4px; color: var(--ink3); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  #cmdsug { display: flex; align-items: center; gap: 5px; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; white-space: nowrap; font-size: 12px; overscroll-behavior: contain; }
+  #cmdsug::-webkit-scrollbar { display: none; }
+  #cmdsug > *, #cmdsug .sgl > * { flex: none; }
+  #cmdsug .sgl { display: flex; align-items: center; gap: 5px; flex: none; }
+  #cmdsug .sg { display: inline-flex; align-items: center; height: 21px; padding: 0 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--well); cursor: pointer; }
+  #cmdsug .sg code { font-family: var(--mono); font-size: 11.5px; color: var(--ink); }
+  #cmdsug .sg:hover { border-color: var(--ink3); }
+  #cmdsug .sg.on { border-color: var(--data); background: var(--data-dim); }
+  #cmdsug .sg.on code { color: var(--data); }
+  #cmdsug .ugs { flex: 0 1 auto; min-width: 10em; overflow: hidden; text-overflow: ellipsis; font: 11.5px var(--mono); color: var(--ink2); }
   #cmdsug .ugu { color: var(--ink3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink3) 60%, transparent); }
   #cmdsug .ugn { color: var(--you); font-weight: 700; }
-  #cmdsug .ugw { margin-top: 3px; color: var(--ink); font-size: 12px; }
+  #cmdsug .ugw { color: var(--ink); max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
   #cmdsug .ugw b { color: var(--you); }
-  #cmdsug .ugx { color: var(--ink3); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-  #cmdsug .ugx .ex { font: 11.5px var(--mono); padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); }
-  #cmdsug .ugx .ex:hover { border-color: var(--data); }
-  #cmdsug .ugt { margin-top: 3px; color: var(--ink); } #cmdsug .ugt code { font-family: var(--mono); color: var(--data); } #cmdsug .ugt.bad { color: var(--bad); }
-  #cmdsug .ugk { font: 11px var(--mono); color: var(--ink3); margin-right: 6px; }
-  #cmdsug .ugp { color: var(--ink3); margin-top: 4px; font-size: 11.5px; }
+  #cmdsug .ugt { color: var(--ink); max-width: 60%; overflow: hidden; text-overflow: ellipsis; } #cmdsug .ugt code { font: 11.5px var(--mono); color: var(--data); } #cmdsug .ugt.bad { color: var(--bad); }
+  #cmdsug .sep { width: 1px; height: 14px; background: var(--line); }
+  #cmdsug .ugl { color: var(--ink3); }
+  #cmdsug .ex { font: 11.5px var(--mono); height: 21px; padding: 0 6px; border: 1px dashed var(--axis); border-radius: 5px; background: transparent; color: var(--ink2); }
+  #cmdsug .ex:hover { border-color: var(--data); color: var(--ink); }
+  #cmdsug .more { font-size: 11.5px; height: 21px; padding: 0 7px; color: var(--data); border: 0; background: transparent; }
+  #cmdsug .more:hover { text-decoration: underline; }
   :where(body.studio-page) .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 2px; border-bottom: 1px solid var(--line); margin: 0 -12px 8px; padding: 6px 8px 0; position: sticky; top: 0; background: var(--surface); z-index: 3; }
   .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ink2); padding: 6px 2px; font-size: 12px; white-space: nowrap; }
   .tabs button.on { color: var(--ink); border-bottom-color: var(--data); font-weight: 600; }
+  /* the selection's read-out (stpselect.js showSelection): a summary line; opened, the counts per chain and the residues */
+  .seldet > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; font-weight: 600; color: var(--ink); }
+  .seldet > summary::-webkit-details-marker { display: none; }
+  .seldet > summary::before { content: '▸'; color: var(--ink3); font-size: 11px; width: 10px; flex: none; }
+  .seldet[open] > summary::before { content: '▾'; }
+  .seldet > summary.muted { font-weight: 400; cursor: default; color: var(--ink3); } .seldet > summary.muted::before { content: none; }
+  .seldet > summary .sub { font-weight: 400; color: var(--ink3); }
+  .sellist { font: 11.5px/1.5 var(--mono); color: var(--ink2); max-height: 168px; overflow: auto; overflow-wrap: anywhere; margin-top: 4px; padding: 4px 6px; background: var(--well); border-radius: 6px; user-select: text; }
+  .sellist:empty { display: none; }
   .pane[hidden] { display: none; }
   details.grp { border-bottom: 1px solid var(--line); padding: 4px 0 6px; }
   details.grp > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; padding: 4px 0; }
@@ -281,6 +334,7 @@
   kbd { font: 12px var(--mono); background: var(--well); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; }
   code { font: 12px var(--mono); }
   @media (max-width: 1400px) { .studio { --sl0: 280px; --sr0: 320px; } .g { grid-template-columns: clamp(88px, 34%, 200px) minmax(0, 1fr) 58px; } .g > input[type=number] { width: 58px; } }
+  @media (max-width: 1099px) { .studio { --sl0: 264px; --sr0: 300px; } }
   .rtspin { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border: 2px solid rgba(236,238,241,.25); border-top-color: #ECEEF1; border-radius: 50%; animation: rtspin .8s linear infinite; }
   @keyframes rtspin { to { transform: rotate(360deg); } }
   #rtbadge { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; z-index: 4; background: rgba(14,16,20,.82); color: #ECEEF1; border: 1px solid #3A404C; border-radius: 8px; padding: 3px 9px; font-size: 12px; pointer-events: none; }
@@ -298,6 +352,9 @@
   .rc.own .ov { visibility: visible; } .rc.own > label { color: var(--ink); }
   #rver.ok { color: var(--good); } #rver.warn { color: var(--you); }
   .rc.wide { grid-template-columns: var(--rcl, clamp(96px, 38%, 220px)) minmax(0, 1fr); }
+  /* (the key light's dome: in the setting's second column, the lit ball and its read-out under the dome when the panel
+     is too narrow for both side by side) */
+  .rc.wide > #lpad { grid-column: 2 / -1 !important; min-width: 0; } #lpad .lightpad { flex-wrap: wrap; }
   /* annotations and measurements (web/studioannot.js) */
   .annrow { display: flex; gap: 5px; align-items: center; background: var(--well); border: 1px solid var(--line); border-radius: 7px; padding: 2px 4px; font-size: 12px; margin: 3px 0; }
   .annrow > b { font-weight: 600; } .annrow .annof { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); }
@@ -322,7 +379,7 @@
   <div class="sizer" data-side="right" role="separator" aria-orientation="vertical" aria-label="the right panel's width" title="drag to change the panel's width; double-click: as it was"></div>
   <aside class="side" aria-label="models and maps">
     <h2>Open</h2>
-    <div class="row"><input id="fid" placeholder="PDB, AlphaFold DB or EMDB id (7A4M, EMD-11638)" aria-label="entry id" spellcheck="false"><button id="fetch" class="go" title="Download the entry and add it to the scene">Fetch</button></div>
+    <div class="row"><input id="fid" placeholder="PDB, AlphaFold or EMDB id" title="An entry id: PDB (7A4M), AlphaFold DB or EMDB (EMD-11638)" aria-label="entry id" spellcheck="false"><button id="fetch" class="go" title="Download the entry and add it to the scene">Fetch</button></div>
     <div class="row" id="fmaprow"><label class="muted" style="min-width:0"><input type="checkbox" id="fmap"> with the entry's map</label></div>
     <div id="femdb" hidden aria-label="the EMDB entry's maps"></div>
     <div class="drop" id="pick" tabindex="0" role="button" title="Model (.cif, .pdb), map (.mrc, .map) or alignment (.fasta, .a3m, .sto) files">Open files… or drop them on the window</div>
@@ -335,24 +392,24 @@
     <div id="objset"></div>
   </aside>
   <section class="center">
+    <!-- the view's bar: what is selected or in focus on the left, the view's buttons on the right; above the picture,
+         never over it, and its button groups wrap to a second line in a narrow window (none is dropped) -->
+    <div class="vbar">
+      <div class="vstate">
+        <div id="selbar" class="vchip" hidden><span class="vdot" aria-hidden="true"></span><button type="button" class="quiet" id="seltext" title="The selected residues, listed in the Selection tab"></button><button type="button" id="selclr" title="Clear the selection (Esc)" aria-label="clear the selection">×</button></div>
+        <div id="focuschip" class="vchip" hidden title="A residue in focus: its neighbours in sticks, the rest faded (the command focus off; Esc, Fit or Reset leave it too)">Focus: <b id="focust"></b><button type="button" id="focusx" title="Leave the focus (Esc)" aria-label="leave the focus">×</button></div>
+      </div>
+      <div class="vtools" role="toolbar" aria-label="view">
+        <span class="vg"><button id="fit" title="Fit the drawn models in the window (F)">Fit</button><button id="vreset" title="Look along z again and fit">Reset</button><button id="vcentre" title="Centre on the selection">Centre</button></span>
+        <span class="vg"><button id="vproj" title="Orthographic or perspective projection" aria-pressed="false">Ortho</button><button id="vtrace" title="Path tracing on or off (the command raytrace on | off; samples and quality: Graphics, Path tracing)" aria-pressed="false">Trace</button></span>
+        <span class="vg"><button id="vcopy" title="Copy the picture as shown to the clipboard">Copy image</button><button id="vsave" title="Save the picture as a PNG file with the Export tab's size, shape and dpi">Save PNG</button></span>
+        <span class="vg"><button id="vseq" title="The sequence of each chain under the view: click or drag to select" aria-pressed="false">Sequence</button><button id="vcmd" title="The command line and its log, shown or closed (L: the log; Shift+L: a large log; /: type a command)" aria-pressed="true">Log</button><button id="vhelp" title="Mouse and keys (?)">?</button></span>
+      </div>
+    </div>
     <div class="view" aria-label="the scene">
       <div id="vp"></div>
       <div id="hint"><div>Fetch an entry (for example <b>1BRS</b>), open or drop a file, or type <b>open 7A4M</b> in the command line.<br>Press <b>?</b> for the mouse controls and keys.</div></div>
       <div id="tool"></div>
-      <div class="vtools" role="toolbar" aria-label="view">
-        <button id="fit" title="Fit the drawn models in the window (F)">Fit</button>
-        <button id="vreset" title="Look along z again and fit">Reset</button>
-        <button id="vcentre" title="Centre on the selection">Centre</button>
-        <button id="vproj" title="Orthographic or perspective projection" aria-pressed="false">Ortho</button>
-        <button id="vtrace" title="Path tracing on or off (the command raytrace on | off; samples and quality: Graphics, Path tracing)" aria-pressed="false">Trace</button>
-        <button id="vcopy" title="Copy the picture as shown to the clipboard">Copy image</button>
-        <button id="vsave" title="Save the picture as a PNG file with the Export tab's size, shape and dpi">Save PNG</button>
-        <button id="vseq" title="The sequence of each chain under the view: click or drag to select" aria-pressed="false">Sequence</button>
-        <button id="vcmd" title="The command line and its log, shown or closed (L: the log; Shift+L: a large log; /: type a command)" aria-pressed="true">Log</button>
-        <button id="vhelp" title="Mouse and keys (?)">?</button>
-      </div>
-      <div id="focuschip" hidden title="A residue in focus: its neighbours in sticks, the rest faded (the command focus off; Esc, Fit or Reset leave it too)">Focus: <b id="focust"></b><button id="focusx">Leave (Esc)</button></div>
-      <div id="selbar" hidden><span id="seltext"></span><button id="selclr" title="Clear the selection (Esc)">Clear</button></div>
       <div id="busy" hidden><div><span class="spin"></span><span id="busyt">Loading…</span><span id="busysec" class="muted"></span></div></div>
       <div id="workchip" hidden role="status" aria-live="polite"><span class="rtspin"></span><span id="workt"></span></div>
       <div id="toast" hidden role="alert"><span id="toastt"></span><button class="quiet" id="toastx" aria-label="close">×</button></div>
@@ -364,9 +421,11 @@
     <div class="cmd" id="cmdpanel" data-mode="normal">
       <div class="cmdsizer" role="separator" aria-orientation="horizontal" aria-label="the command log's height" title="drag: the log's height; double-click: as it was"></div>
       <div id="cmdlog" aria-live="polite"></div>
-      <div id="cmdsug" role="listbox" aria-label="suggested commands" hidden></div>
-      <div class="cmdrow"><span>Command</span><input id="cmd" placeholder="for example: open 1BRS · color byhydrophobicity · surface · lighting full · help" aria-label="command" spellcheck="false" autocomplete="off">
+      <div class="cmdrow"><span>Command</span><input id="cmd" placeholder="for example: open 1BRS · color byhydrophobicity · surface · lighting full · help" aria-label="command" spellcheck="false" autocomplete="off" aria-controls="cmdsugl" aria-describedby="cmdsug">
         <button class="quiet cmdb" id="cmdcol" title="The log hidden: the input line alone (L)" aria-label="collapse the log" aria-pressed="false">▾</button><button class="quiet cmdb" id="cmdbig" title="A large log: half the page's height (Shift+L)" aria-label="large log" aria-pressed="false">⇕</button><button class="quiet cmdb" id="cmdx" title="Close the command line (the view's Log button, L or / bring it back)" aria-label="close the command line">×</button></div>
+      <!-- the suggestions: one line under the input, in the command panel (never over the picture); its height is kept
+           while it is empty, so the view does not change size as you type -->
+      <div class="sugline"><div id="cmdsug" role="group" aria-label="the command's form and suggested commands" hidden></div></div>
     </div>
   </section>
   <aside class="side right" aria-label="tools">
@@ -394,8 +453,8 @@
         <select id="lssurf" aria-label="pocket surface" style="flex:none;width:auto"><option value="off">no surface</option><option value="hydrophobicity">surface by hydrophobicity</option><option value="coulombic">surface by Coulombic potential</option></select></div>
       <div class="btns"><button id="lsgo" title="ligand site">Show the ligand site</button><button id="lsoff" title="ligand site off: the preset's layers, bonds, fade, clip and map zone removed">Remove it</button></div>
       <div class="card" style="margin-top:6px">
-        <div id="selsum" class="muted">Nothing selected.</div>
-        <div id="selins" class="note" hidden></div>
+        <details id="seldet" class="seldet"><summary id="selsum" class="muted">Nothing selected.</summary>
+          <div id="selins" class="note" hidden></div><div id="sellist" class="sellist"></div></details>
         <h2 style="margin-top:8px">Draw as</h2>
         <div class="btns" id="selstyles"><button data-st="cartoon" title="the cartoon drawn, the atoms kept">Cartoon</button><button data-st="sticks" title="the atoms as sticks, the cartoon kept: a residue on it shows its side chain">Sticks</button><button data-st="ball">Ball and stick</button><button data-st="spheres">Spheres</button><button data-st="surface" title="the molecular surface over the selection (its own colour; transparency in the layer list)">Surface</button><button data-st="snfg" title="sugars as 3D-SNFG symbols (the Symbol Nomenclature for Glycans), linked by sticks">SNFG symbols</button><button data-st="snfg_sticks" title="sugars as sticks with their SNFG symbols in the rings">Symbols + sticks</button><button data-st="hide_atoms" title="the atoms hidden, the cartoon and surface kept">Hide atoms</button><button data-st="hide_cartoon" title="the cartoon hidden, the atoms kept (a residue off the cartoon: its whole backbone)">Hide cartoon</button><button data-st="hidden" title="nothing of it drawn">Hide all</button></div>
         <h2>Colour</h2>
@@ -440,7 +499,7 @@
       <div class="note" id="rphys"></div>
       <div class="row"><label for="rsamp">Ray samples</label><input id="rsamp" type="number" min="1" max="16384" step="1" placeholder="the look's" style="max-width:90px" title="Path-traced samples of the export (empty: the look's own count); more samples, less noise"><span class="muted" id="rsampnote"></span></div>
       <div class="row"><label for="rexbg">Background</label><select id="rexbg"><option value="">the look's</option><option value="shown">as shown</option><option value="white">white</option><option value="transparent">transparent</option></select></div>
-      <div class="row"><label class="muted" style="min-width:0" title="Frame the drawn models for the picture's shape (5 % margins); off: the view exactly as shown"><input type="checkbox" id="rfit" checked> Fit the models to the picture</label></div>
+      <div class="row"><label class="muted" style="min-width:0" title="Frame the drawn models for the picture's shape (5 % margins); off (the default): the view exactly as shown"><input type="checkbox" id="rfit"> Fit the models to the picture</label></div>
       <div class="row"><label class="muted" style="min-width:0" title="Path trace the export even when the look draws the view interactively"><input type="checkbox" id="rtrace"> Path trace the export</label></div>
       <div class="row"><label class="muted" style="min-width:0" title="The colour key: the scale (bar, values, unit) of each numeric colouring - local resolution, B-factor, Q-score, a map's distance colouring - in a free corner of the picture or a band added below it (Annotate: Colour key)"><input type="checkbox" id="rscale" checked> Include colour scale</label></div>
       <div class="row"><button id="rexport" class="go">Export PNG</button><button id="rcopy">Copy</button><button id="rcancel" hidden>Cancel</button></div>
@@ -569,11 +628,27 @@
   <div class="note err" id="alnerr"></div>
   <div class="row" style="justify-content:flex-end"><button id="alncancel">Cancel</button><button id="alnsave" class="go">Save and colour</button></div>
 </div></div>
+<script src="/web/volsettings.js"></script>
+<script src="/web/volshaders.js"></script>
+<script src="/web/volpost.js"></script>
+<script src="/web/voltracelib.js"></script>
+<script src="/web/voltrace.js"></script>
+<script src="/web/volviewtrace.js"></script>
+<script src="/web/volviewocc.js"></script>
+<script src="/web/volviewmesh.js"></script>
+<script src="/web/volviewdraw.js"></script>
+<script src="/web/volviewapi.js"></script>
 <script src="/web/volume.js"></script>
 <script src="/web/colourscale.js"></script>
 <script src="/web/mapmesh.js"></script>
 <script src="/web/sugars.js"></script>
 <script src="/web/modelgeom.js"></script>
+<script src="/web/mvshaders.js"></script>
+<script src="/web/mvtraceglsl.js"></script>
+<script src="/web/mvviewmap.js"></script>
+<script src="/web/mvviewframe.js"></script>
+<script src="/web/mvviewtrace.js"></script>
+<script src="/web/mvviewpick.js"></script>
 <script src="/web/modelview.js"></script>
 <script src="/web/viewmatrix.js"></script>
 <script src="/web/lightpad.js"></script>
@@ -584,6 +659,13 @@
 <script src="/web/studioplace.js"></script>
 <script src="/web/studioiflabels.js"></script>
 <script src="/web/studiogeom.js"></script>
+<script src="/web/studiosel.js"></script>
+<script src="/web/ssbase.js"></script>
+<script src="/web/ssviewsel.js"></script>
+<script src="/web/ssviewcolour.js"></script>
+<script src="/web/ssviewload.js"></script>
+<script src="/web/ssviewlook.js"></script>
+<script src="/web/ssviewdraw.js"></script>
 <script src="/web/studioscene.js"></script>
 <script src="/web/studiocmd.js"></script>
 <script src="/web/studioannot.js"></script>
@@ -599,9 +681,21 @@
 <script src="/web/studiomorph.js"></script>
 <script src="/web/studiomovie.js"></script>
 <script src="/web/studiostates.js"></script>
+<script src="/web/studiotree.js"></script>
 <script src="/web/studioscript.js"></script>
 <script src="/web/studiomaps.js"></script>
 <script src="/web/studiofit.js"></script>
+<script src="/web/stpstate.js"></script>
+<script src="/web/stpopen.js"></script>
+<script src="/web/stpobjects.js"></script>
+<script src="/web/stpmaps.js"></script>
+<script src="/web/stpgraphics.js"></script>
+<script src="/web/stpselect.js"></script>
+<script src="/web/stpannot.js"></script>
+<script src="/web/stplights.js"></script>
+<script src="/web/stpexport.js"></script>
+<script src="/web/stpcommand.js"></script>
+<script src="/web/stpmovie.js"></script>
 <script src="/web/studio.js"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 # Side-chain acceptance rule: held-out test
 
 Experiment C4 of the preprint. Design fixed on 2026-11-17 before any held-out case was built; nothing below the
-"Results" heading changed the design. Record: records/data/sidechain-heldout.json.
+"Results" heading changed the design. Record: records/data/sidechain-heldout-2026-11-17.json.
 
 ## Question
 
@@ -103,7 +103,7 @@ bsub -J "sch[i]" -q <queue> -gpu "num=1" -n 8 -R "span[hosts=1]" -o LOGS/held.%J
 bsub -J "schdev[i]" ... 'python scripts/sidechain_heldout.py run --dev --data DATA_DEV --out OUT_DEV CASE_$LSB_JOBINDEX'
 #   CASE_1..15 = apo_2.5 apo_3.5 apo_4.5 bgal_2.5 bgal_3.0 bgal_3.5 bgal_4.0 bgal_4.5 slc_native slc_4.0 tmem_native
 #                virb4_native crl4_native tap_native trpm8_native
-python scripts/sidechain_heldout.py report --held OUT --dev-out OUT_DEV --record sidechain-heldout.json
+python scripts/sidechain_heldout.py report --held OUT --dev-out OUT_DEV --record sidechain-heldout-2026-11-17.json
 ```
 
 Builder call inside `run` (sidechain_eval.run_case): `sidechains.build_side_chains(start, full, apix, origin, res,
@@ -222,7 +222,7 @@ sets (0.78 at 2 - 2.75 A, 0.50 at 3.5 - 4.5 A). Not tuned on any of this.
 ## Re-scored with symmetry-adjusted chi1 (2026-11-17)
 
 Two scoring corrections, applied to the same per-case records (no case built again; record
-records/data/sidechain-heldout-rescored.json; the record above stays the one of the verdict):
+records/data/sidechain-heldout-rescored-2026-11-17.json; the record above stays the one of the verdict):
 
 - #19, denominators: `residues()` dropped stripped residues with status "not built" before the endpoints; every stripped
   residue now counts (unbuilt ones as not accepted, not right), and the count is asserted equal to the case's recorded
@@ -246,3 +246,36 @@ With chi1 under the symmetric naming the held-out lower bound is 0.806, above cr
 not changed by this: criterion (a) was fixed with chi1 as named (the development definition), and the change of
 definition came after the result was known. Criteria (b) and (c) are unaffected (held-out minus development precision per
 bin -0.040, -0.007, -0.069).
+
+## Repeat on the 28 held-out structures and 15 development cases: the values the manuscript cites
+
+The same 28 held-out structures and 15 development cases (H13, H02 excluded as above), run with the release scorer at
+2c01b90156. Data file: `records/data/sidechain-heldout-044.json` (the scorer's output, chi1 under the symmetric naming).
+The verdict definition (chi1 as named, the development definition) was recomputed from the per-case files with only
+`chi_right` replaced; that output is the row-20 table of `<paper campaign>/results/2c01b90156/tierbc_maps.A.md`.
+
+| Endpoint (mean over structures, 95 % bootstrap CI) | repeat |
+|---|---|
+| Held-out precision, chi1 as named | 0.847 [0.807 - 0.883] |
+| Development precision, as named | 0.851 [0.820 - 0.873] |
+| Held-out precision, symmetric naming (data file) | 0.855 [0.816 - 0.890] |
+| Held-out recall (as named / symmetric) | 0.588 / 0.593 |
+| Held-out complete correctness, of built / of stripped | 0.674 / 0.474 |
+| Held-out built in weak density (criterion b <= 0.10) | 0.067 [0.037 - 0.102] |
+| Held-out precision per bin, as named | 0.934 / 0.893 / 0.728 |
+| Held-out minus development per bin (criterion c > -0.10) | -0.041 / +0.013 / -0.073 |
+| Weak built at 3.5-4.5 A | 0.099 |
+
+Verdict of the repeat: criterion (a) holds (lower bound 0.807 >= 0.80), as do (b) and (c), so the rule holds. The point
+estimate moved by +0.011 from the run above, inside its interval; the verdict changes at the threshold.
+
+### Rerun at 1cfcef747 (gate50b, AMC 96753, TBC-maps row 20)
+
+The data file `records/data/sidechain-heldout-044.json` now holds this run's scorer output (chi1 under the symmetric
+naming); every point estimate is within 0.006 of the 2c01b90156 repeat above (interval bounds up to 0.03). Held-out precision 0.854
+[0.815 - 0.888], recall 0.593, built in weak density
+0.063 [0.037 - 0.094]. The chi1-as-named values were
+recomputed from this run's per-case files with only `chi_right` replaced (<paper campaign>/bundles/amc/TBC-maps/row20_chi1_named.py;
+data file `records/data/sidechain-heldout-chi1named-044.json`): held-out precision 0.847 [0.807 - 0.882], development
+0.851 [0.819 - 0.875], per bin 0.933 / 0.891 / 0.728 (development 0.974 / 0.879 / 0.802), held-out minus development
+-0.041 / +0.013 / -0.074. Criteria (a), (b) and (c) hold, so the rule holds; these are the values the manuscript cites.

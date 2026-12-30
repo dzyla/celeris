@@ -1,10 +1,17 @@
 # CI list `browser`: the browser pages driven in headless Chromium with software rendering (Linux).
 # One pytest argument per line (a file, a file::test node id, or --deselect <node id>); '#' starts a comment.
 # Run by the CI workflows as `pytest -q $(sed 's/#.*//' tests/ci_browser.txt)` and read by tests/test_ci_coverage.py: every
-# tests/test_*.py file is in a list (tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt, tests/ci_browser.txt) or in
-# tests/ci_excluded.txt with the reason it is not.
+# tests/test_*.py file is in a list (tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt, tests/ci_browser.txt,
+# tests/ci_browser_local.txt) or in tests/ci_excluded.txt with the reason it is not. Browser tests a hosted runner
+# cannot run reliably are in tests/ci_browser_local.txt (run on our machines) and --deselect'ed here.
+--deselect tests/test_studio.py::test_studio_render_presets_in_a_browser
+--deselect tests/test_studio.py::test_studio_render_review_in_a_browser
+--deselect tests/test_mesh_lines.py::test_mesh_lines_render_everywhere
+--deselect tests/test_studio_instancing.py::test_instances_in_a_browser
+--deselect tests/test_studiosuggest.py::test_suggestions_on_the_page
 tests/test_studio.py
 tests/test_studiosuggest.py
+tests/test_studio_layout.py
 tests/test_studiogeom.py
 tests/test_nucleotides.py
 tests/test_studio_align.py
@@ -31,15 +38,27 @@ tests/test_studio_movie.py
 tests/test_studio_cmdpanel.py
 tests/test_studio_clip.py
 tests/test_studio_states.py
+tests/test_studio_objects_browser.py
 tests/test_studio_ligsite.py
 tests/test_studio_scripts.py
 tests/test_studio_ux.py
+tests/test_studio_selection.py
 tests/test_studio_renames.py
 tests/test_studio_review_fixes.py
+tests/test_studio_results.py
+tests/test_studio_state_safety.py
 tests/test_form_setters_browser.py
 tests/test_dashjs_forms_browser.py
 tests/test_runstrip_browser.py
 tests/test_viewer_drawer_browser.py
 tests/test_queue_answer_browser.py
+tests/test_jobgraph_panel_browser.py
+tests/test_run_strip_browser.py
 tests/test_render_panel_layout_browser.py
 tests/test_scene_settle_browser.py
+tests/test_class_facts_browser.py
+tests/test_ligandrestraints_page_browser.py
+tests/test_structor_view_browser.py
+tests/test_map_sigma_browser.py
+tests/test_guide_links_browser.py
+tests/test_live_page_browser.py

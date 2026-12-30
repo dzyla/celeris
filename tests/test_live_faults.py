@@ -37,6 +37,9 @@ def _back(p, j, s, stage_only=False):
         for k in ("resumed", "assigned"):                    # (the session's start: before it, as everything)
             if st.get(k) and not stage_only:
                 st[k] = float(st[k]) - s
+        seen = st.get("seen_end")                            # (the end the stage saw at its ▶, moved with it)
+        if not stage_only and isinstance(seen, list) and seen[0] == j.id and seen[1] is not None:
+            st["seen_end"] = [seen[0], float(seen[1]) - s]
     L.save(p, d)
     if not stage_only:
         p.update_params(p.job(j.id), run_finished=float(p.job(j.id).params.get("run_finished") or time.time()) - s)
@@ -51,7 +54,7 @@ def _chain_runs(p, *jobs):
 
 def _free(monkeypatch, gb):
     real = shutil.disk_usage
-    monkeypatch.setattr(L.shutil, "disk_usage", lambda path: _Usage(1e12, 1e12 - gb * 1e9, gb * 1e9)
+    monkeypatch.setattr(shutil, "disk_usage", lambda path: _Usage(1e12, 1e12 - gb * 1e9, gb * 1e9)
                         if gb is not None else real(path))
 
 
@@ -90,7 +93,7 @@ def test_a_refinement_failed_on_a_full_disk_is_no_reason_for_a_new_ab_initio(mon
     ab initio map (as a killed one did not)."""
     from types import SimpleNamespace as NS
     ab, sel = NS(id=7, name="007"), NS(id=12, name="012")
-    monkeypatch.setattr(L, "_ab_selection", lambda a: 3)          # (ab initio made from an older selection)
+    monkeypatch.setattr(L.select, "_ab_selection", lambda a: 3)          # (ab initio made from an older selection)
     for err, redo in (("OSError: [Errno 28] No space left on device", False), ("ValueError: the map is empty", True)):
         rf = NS(id=9, name="009", status="failed", params=dict(reference=7))
         p = NS(summary_of=lambda j, e=err: dict(error=e), job=lambda i: NS(id=i, params={}), _db=None)
@@ -500,7 +503,7 @@ def test_a_disk_that_fills_again_and_again_waits_for_the_user(tmp_path, monkeypa
 
     def broken(path):
         raise OSError("not mounted")
-    monkeypatch.setattr(L.shutil, "disk_usage", broken)
+    monkeypatch.setattr(shutil, "disk_usage", broken)
     did = L.tick(p)
     assert p.job(mc.id).status == "queued" and any("? GB free" in e for e in did), did
 
@@ -579,10 +582,10 @@ def test_a_job_process_is_the_kernels_first_choice_when_memory_runs_out(tmp_path
     p, imp, mc, pk, ex, folder = _session(tmp_path)
     j = scheduler.queue_job(p, "Class2D", dict(particles=ex.id), dict(n_classes=2))
     proc = scheduler.start(p, j, device="cpu")
-    seen = None
+    seen, until = None, time.monotonic() + 120
     try:
-        for _ in range(400):                                    # (until the job's process has started Python)
-            s = oomguard.score_of(proc.pid)
+        while time.monotonic() < until:                         # (until the job's process has started Python and
+            s = oomguard.score_of(proc.pid)                     # imported celeris: 4 s were too few on a loaded machine)
             if s is None:
                 break
             if s == oomguard.JOB_OOM_SCORE_ADJ:
@@ -822,6 +825,143 @@ def test_a_new_downstream_process_waits_for_its_memory(tmp_path, monkeypatch):
     monkeypatch.setattr(hostmem, "available", lambda: 3.6e9)     # (2.5 GB and LIVE_MARGIN_GB to spare)
     L.tick(p)
     assert len(p.jobs("InitialModel")) == 1
+
+
+def _turns(tmp_path, monkeypatch):
+    """A session at ab initio: continuous 2D between rounds (round 1 on every particle), a choice, host memory short."""
+    from celeris import hostmem
+    from test_live_gate import _round
+    p, imp, mc, pk, ex, folder = _session(tmp_path)
+    c2 = p.new_job("Class2D", dict(particles=ex.id, live=True, stream=True), [ex], "live")
+    p.set_status(c2, "running", {})
+    _round(p, c2, 1, res=(8.0, 9.0, 10.0))
+    sel = _choice(p, c2, [1, 2, 3], 1)
+    L.set_stage(p, "class2d", job=c2.id, state="running")
+    L.set_stage(p, "select", job=sel.id, state="running", options=dict(rule="hand"))
+    L.set_stage(p, "abinitio", state="running", options=dict(min_particles=50, settings=dict(sym="C1")))
+    for k in ("motion", "pick", "extract"):
+        L.set_stage(p, k, state="paused")
+    stopped = []
+    monkeypatch.setattr(scheduler, "stop", lambda prj, j: stopped.append(j.id) or prj.set_status(
+        prj.job(j.id), "cancelled", prj.summary_of(j)))         # (the summary kept, as the queue's stop does)
+    monkeypatch.setattr(L.jobs, "_holds_gb", lambda j: 3.0, raising=False)     # (2D's process: 3 GB)
+    monkeypatch.setattr(L.jobs, "_starting_gb", lambda *a, **k: 0.0)
+    monkeypatch.setattr(hostmem, "available", lambda: 2.0e9)
+    return p, c2, ex, stopped
+
+
+def test_2d_between_rounds_takes_turns_in_memory_with_a_waiting_3d_process(tmp_path, monkeypatch):
+    """A 24-movie replay in a 12 GB limit: the refinement waited 24 min for host memory while continuous 2D idled
+    between rounds, and ran only after the collection. A new ab initio / refinement process waiting for memory: 2D
+    waiting between rounds, after MEM_TURN_S of its run, stops for it (live_yield_mem) and is not started again
+    before that process has started - also while it is queued (its tick comes first: the freed memory went back
+    to it); a 2D that started less than MEM_TURN_S ago keeps its turn; it goes on when its next round is due."""
+    from celeris import hostmem
+    p, c2, ex, stopped = _turns(tmp_path, monkeypatch)
+    p.update_params(p.job(c2.id), run_started=time.time() - 30)  # (2D's turn: started 30 s ago)
+    L.tick(p)
+    assert stopped == [] and not len(p.jobs("InitialModel"))
+    p.update_params(p.job(c2.id), run_started=time.time() - 600)
+    did = L.tick(p)
+    assert stopped == [c2.id], did
+    j = p.job(c2.id)
+    assert j.params.get("live_yield") and j.params.get("live_yield_mem"), j.params
+    assert any("makes room in host memory for the ab initio" in e for e in did), did
+    why = {s["stage"]: s for s in L.status(p)["stages"]}["abinitio"]["why"]
+    assert why.startswith("waits for memory") and "makes room" in why, why
+    n = len(p.table(ex, "particles").read(["uid"])["uid"])      # its next round due by time, on the particles it
+    p.write_summary(p.job(c2.id), dict(p.summary_of(p.job(c2.id)), live=dict(   # had: as the worker leaves it
+        state="waiting", round=1, particles=n - 10, extracted=n, next_at=n + 1000, next_t=time.time() - 1),
+        rounds=[dict(round=1, particles=n - 10, extracted=n - 10)]))
+    monkeypatch.setattr(hostmem, "available", lambda: 3.6e9)     # (2D's memory free)
+    L.tick(p)
+    ab = p.jobs("InitialModel")
+    assert len(ab) == 1, ab
+    for _ in range(2):                                           # held while the ab initio is queued
+        assert p.job(c2.id).status == "cancelled"
+        why = {s["stage"]: s for s in L.status(p)["stages"]}["class2d"]["why"]
+        assert "made room in host memory" in why, why
+        L.tick(p)
+    a = p.job(int(ab["id"].iloc[0]))
+    p.update_params(a, run_started=time.time())
+    p.set_status(p.job(a.id), "running", {})
+    L.tick(p)                                                    # it started: 2D goes on (its round is due)
+    assert p.job(c2.id).status == "queued", p.job(c2.id).status
+
+
+def test_memory_turns_spare_a_2d_that_is_ending_paused_or_too_small(tmp_path, monkeypatch):
+    """No stop that cannot help or would cost the collection its end: 2D ending (live_end), waiting on a paused
+    particle filter, or holding less than the missing memory keeps running."""
+    p, c2, ex, stopped = _turns(tmp_path, monkeypatch)
+    p.update_params(p.job(c2.id), run_started=time.time() - 600)
+    lv = dict(p.summary_of(p.job(c2.id)))
+    p.write_summary(p.job(c2.id), dict(lv, live=dict(lv["live"], state="paused")))
+    L.tick(p)
+    p.write_summary(p.job(c2.id), lv)
+    monkeypatch.setattr(L.jobs, "_holds_gb", lambda j: 1.0, raising=False)     # (2.0 + 1.0 GB < 2.5 + 1 GB)
+    L.tick(p)
+    assert stopped == [] and p.job(c2.id).status == "running"
+    from celeris.livesession import jobs as J, ticker
+    monkeypatch.setattr(L.jobs, "_holds_gb", lambda j: 3.0, raising=False)
+    p.update_params(p.job(c2.id), live_end=True)                 # (ending: it must finish)
+    assert J._mem_room(ticker._Tick(p, lambda *a: None), "abinitio", "InitialModel", "short") == ""
+    p.update_params(p.job(c2.id), live_end=False)
+    assert stopped == []
+    monkeypatch.setattr(L.jobs, "_holds_gb", lambda j: 3.0, raising=False)
+    L.tick(p)
+    assert stopped == [c2.id]
+
+
+def test_a_refinement_with_a_round_handed_over_is_not_stopped_for_memory(tmp_path, monkeypatch):
+    """A 2D that made room and waits to go on asks the continuous refinement waiting between rounds for its
+    memory in turn - not while a round handed over to it is not done (it would be lost)."""
+    p, c2, ex, stopped = _turns(tmp_path, monkeypatch)
+    rf = p.new_job("Refine3D", dict(particles=ex.id, live=True), [ex], "rf")
+    p.update_params(rf, run_started=time.time() - 600, run_gpus=[0],
+                    live_round=dict(select=ex.id, particles=ex.id, n=100))      # (round 2 handed over, on a
+    p.set_status(rf, "running", dict(live=dict(state="waiting",                 # finished particle job)
+                                               history=[dict(round=1, select=ex.id + 99, source=ex.id + 99)])))
+    L.set_stage(p, "refine", job=rf.id, state="running")
+    p.update_params(p.job(c2.id), run_started=time.time() - 600, live_yield=True, live_yield_mem=True)
+    p.set_status(p.job(c2.id), "cancelled", {})
+    n = len(p.table(ex, "particles").read(["uid"])["uid"])
+    p.write_summary(p.job(c2.id), dict(p.summary_of(p.job(c2.id)), live=dict(
+        state="waiting", round=1, particles=n - 10, extracted=n, next_at=n + 1000, next_t=time.time() - 1),
+        rounds=[dict(round=1, particles=n - 10, extracted=n - 10)]))
+    from celeris.livesession import jobs as J, ticker
+    t = ticker._Tick(p, lambda *a: None)
+    assert J._mem_room(t, "class2d", "Class2D", "short", holders=("refine",)) == ""
+    assert stopped == []
+    p.write_summary(p.job(rf.id), dict(live=dict(state="waiting", history=[dict(round=2, select=ex.id, source=ex.id)])))
+    t = ticker._Tick(p, lambda *a: None)
+    assert "makes room" in J._mem_room(t, "class2d", "Class2D", "short", holders=("refine",))
+    assert stopped == [rf.id]
+
+
+def test_a_job_that_made_room_takes_its_memory_back_from_a_target_that_never_started(tmp_path, monkeypatch):
+    """The hold runs out with the job given the memory still queued (no GPU for it, say): its queued charge stops
+    counting against the job that made room - every tick until that one has started again, not once (the chain
+    down for a tick used the permission up) - and the memory must really be free."""
+    from celeris import hostmem
+    from celeris.livesession import jobs as J, ticker
+    p, c2, ex, stopped = _turns(tmp_path, monkeypatch)
+    monkeypatch.undo()
+    rf = p.new_job("Refine3D", dict(particles=ex.id, live=True), [ex], "rf")
+    p.set_status(rf, "queued", {})
+    L.set_stage(p, "refine", job=rf.id, state="running")
+    t = ticker._Tick(p, lambda *a: None)
+    t.st["class2d"]["mem_gave"] = dict(to="refine", t=time.time() - J.MEM_HOLD_S - 1)
+    assert J._mem_held(t, "class2d") == (None, ("refine",))
+    t.st["class2d"]["mem_gave"]["t"] = time.time()              # (a later tick: the permission kept)
+    assert J._mem_held(t, "class2d") == (None, ("refine",))
+    J._mem_back_done(t, "class2d")                               # (queued again: over)
+    assert J._mem_held(t, "class2d") == (None, ())
+    monkeypatch.setattr(hostmem, "available", lambda: 5.0e9)
+    monkeypatch.setattr(hostmem, "folder", lambda: None)
+    assert J._mem_down(t, "Class2D") is not None                 # (5.0 - the queued refinement's 3.5 < 3.5)
+    assert J._mem_down(t, "Class2D", ("refine",)) is None        # (its charge left out: 5.0 >= 2.5 + 1)
+    monkeypatch.setattr(hostmem, "available", lambda: 2.0e9)
+    assert J._mem_down(t, "Class2D", ("refine",)) is not None    # (memory really short: no start)
 
 
 def test_2d_between_rounds_makes_room_in_memory_for_the_chain(tmp_path, monkeypatch):
@@ -1185,7 +1325,7 @@ def test_a_2d_killed_for_memory_after_the_last_particles_is_started_again(tmp_pa
     L.tick(p)                                                     # the collection goes on: it waits for particles
     assert p.job(c2.id).status == "failed"
     assert "again when more come" in {s["stage"]: s for s in L.status(p)["stages"]}["class2d"]["why"]
-    monkeypatch.setattr(L, "_collection_over", lambda t: True)   # over, its input done: none will come
+    monkeypatch.setattr(L.select, "_collection_over", lambda t: True)   # over, its input done: none will come
     L.tick(p)
     assert p.job(c2.id).status == "queued", L.status(p)
 
@@ -1339,3 +1479,228 @@ def test_failed_extract_beyond_gap_keeps_output_without_restart(tmp_path, pick_s
     assert p.job(ex.id).status == "failed"  # no worker waiting for an external Pick to finish
     assert scheduler.input_status(p)[ex.id] == "finished"
     assert scheduler.next_job(p).id == batch.id
+
+
+def test_a_gear_refinement_that_cannot_be_made_queues_no_reextraction(tmp_path, monkeypatch):
+    """The ⚙ refinement becoming the continuous one with a re-extraction box, but the new Refine3D refused (the lane
+    removed): no full-size Extract is queued before the refusal - one more was queued at every tick."""
+    from test_live_gate import _round
+    p, imp, mc, pk, ex, folder = _session(tmp_path)
+    c2 = p.new_job("Class2D", dict(particles=ex.id, live=True, stream=True), [ex], "live")
+    p.set_status(c2, "running", {})
+    _round(p, c2, 1)
+    s1 = _choice(p, c2, [1, 2], 1)
+    ab = p.new_job("InitialModel", dict(class2d=s1.id, sym="C1"), [s1], "ab")
+    p.set_status(ab, "finished", {})
+    old = p.new_job("Refine3D", dict(sym="C1", live=True, live_select=s1.id, particles=s1.id, poses=ab.id,
+                                     reference=ab.id, live_round=dict(select=s1.id, particles=s1.id, n=120)),
+                    [s1, ab], "live")
+    p.set_status(old, "running", dict(resolution_a=6.0))
+    L.set_stage(p, "class2d", job=c2.id, state="running")
+    L.set_stage(p, "abinitio", job=ab.id, state="running")
+    L.set_stage(p, "refine", job=old.id, state="running", options=dict(min_particles=10))
+    _round(p, c2, 2)                                          # (no `best`: a continuous job never finishes while
+    s2 = _choice(p, c2, [1, 2], 2, carried_from=s1.id)         # the session runs - the replaced one is the start)
+    L.set_stage(p, "select", job=s2.id, state="running", options=dict(rule="hand"))
+    mine = scheduler.queue_job(p, "Refine3D", dict(particles=s1.id, poses=ab.id, reference=ab.id), dict(sym="D2"))
+    monkeypatch.setattr(scheduler, "stop", lambda project, j, **kw: project.set_status(   # (its results kept)
+        project.job(j.id), "cancelled", dict(project.summary_of(project.job(j.id)), error="stopped by the session")))
+    L.set_stage(p, "refine", job=mine.id, options=dict(reextract_box_a=300.0))
+    made = []
+    monkeypatch.setattr(L.refine, "_reextract", lambda t, sel, box: made.append(sel.id) or sel)
+
+    def refuse(*a, **k):
+        raise ValueError("lane 'gone' is not configured")
+    monkeypatch.setattr(L.jobs, "_can_make", refuse)
+    monkeypatch.setattr(L.jobs, "_make", refuse)
+    for _ in range(3):
+        try:
+            L.tick(p)
+        except ValueError:
+            pass
+    assert made == [], made
+
+
+def test_the_memory_held_for_a_killed_chain_goes_back_where_its_wait_ends(tmp_path, monkeypatch):
+    """The dashboard holds a killed movie chain's peak in the host ledger until the chain runs again. It was given back
+    only by a later tick of that project: started again, the chain's process sized itself around a hold kept for it;
+    the stage stopped, the memory stayed held until the next tick; the project closed (no tick any more), for as long
+    as the dashboard ran. It goes back when the chain's process is started, when its stage is stopped or paused, and
+    for every project a pass of the ticks does not tick."""
+    import subprocess
+    import sys
+    import threading
+    from celeris import hostmem, webapp
+    from celeris.project import Project
+    monkeypatch.setenv("CELERIS_HOST_LEDGER", str(tmp_path / "ledger"))
+    # The dashboard whose start of the chain is checked at the end (launch_served): made on the project while it is
+    # still empty, its loops ended at once - they act on the project otherwise. Its queue started the killed chain
+    # (queued again by the ticks below) with the real scheduler.start: on a loaded machine its first pass (3 s after it
+    # was made) came before stop_background, whose 10 s do not wait for a pass to end, and the next tick held nothing
+    # for a chain that ran. scheduler.start refuses until the test's own: its loops start nothing.
+    refused = []
+
+    from pathlib import Path
+    start = scheduler.start
+    def no_start(prj, j, hold=None, **kw):
+        if Path(prj.root) != tmp_path / "prj":                    # (an earlier test's dashboard, its own project)
+            return start(prj, j, hold=hold, **kw)
+        refused.append(j.name)
+        if hold is not None:                                      # (the GPU slots the queue took for it)
+            hold.release()
+        raise RuntimeError("this test starts no job from the dashboard's loops")
+    monkeypatch.setattr(scheduler, "start", no_start)
+    Project(str(tmp_path / "prj"))
+    app = webapp.create(str(tmp_path / "web"), project_dir=str(tmp_path / "prj"))
+    webapp.stop_background()
+    app.state.stop_loops(60)                                      # (every loop of it ended, not only within 10 s)
+    for th in [x for x in threading.enumerate() if x.name in ("live-session", "project-queue")]:
+        th.join(60)                                               # (an earlier test's dashboard too: a pass of its
+    assert not refused, refused                                   # ticks gives back every hold of a project it did
+    left = [x.name for x in threading.enumerate() if x.name in ("live-session", "project-queue")]   # not tick)
+    assert not left, f"a dashboard's loops still run (an earlier test's?): {left}"
+
+    p, imp, mc, pk, ex, folder = _session(tmp_path)
+    L._make_live(p, "motion", p.job(mc.id))
+    _fail(p, mc, "out of memory: the kernel's out-of-memory killer ended the job's process (exit code -9)")
+    p.update_params(p.job(mc.id), oom_peak_gb=6.0)
+    monkeypatch.setattr(hostmem, "available", lambda: 1e9)
+
+    def held():
+        L.tick(p)
+        assert p.root in L._chain_held
+        return L._chain_held[p.root]
+    tok = held()
+    assert tok in hostmem._mine
+    L.set_stage(p, "motion", state="paused")                      # the stage paused: nothing comes back by itself
+    assert p.root not in L._chain_held and tok not in hostmem._mine
+    L.set_stage(p, "motion", state="running")
+    tok = held()
+    L.chain_holds_only({"/another/project"})                      # a pass of the ticks without this project
+    assert p.root not in L._chain_held and tok not in hostmem._mine
+    tok = held()
+    procs = []
+
+    def start(prj, j, **kw):
+        assert p.root in L._chain_held                            # (held until its process exists)
+        procs.append(subprocess.Popen([sys.executable, "-c", "pass"]))
+        prj.set_status(prj.job(j.id), "running", pid=procs[-1].pid)
+        return procs[-1]
+    monkeypatch.setattr(scheduler, "start", start)
+    p.set_status(p.job(mc.id), "queued")
+    th = app.state.launch_served(p, p.job(mc.id), device="cpu", kind="cpu")
+    assert procs and p.root not in L._chain_held and tok not in hostmem._mine
+    th.join(60)
+
+
+def test_a_failure_stamped_before_the_play_by_a_clock_stepped_back_is_after_it(tmp_path, monkeypatch):
+    """WSL steps the wall clock back 1.4 - 2.1 s about every 30 s. A movie job that failed a moment after its stage's
+    ▶ could carry an end stamp below the ▶'s: the failure read as one the user had seen - not counted, not started
+    again, the chain not "down" after an out-of-memory kill (the file's flaky tests). The stage records the end its job
+    had at the ▶ (seen_end) and a failure is "since the ▶" when the job's end is another one, whatever the clock did."""
+    from celeris import hostmem
+    monkeypatch.setattr(hostmem, "available", lambda: 1e9)
+    p, imp, mc, pk, ex, folder = _session(tmp_path)
+    s = L.load(p)["stages"]["motion"]
+    t_play = float(s["resumed"])
+    p.update_params(p.job(mc.id), run_started=t_play - 5)
+    p.set_status(p.job(mc.id), "failed", {"error": "out of memory: the kernel's out-of-memory killer ended the job's "
+                                                   "process (exit code -9)"})
+    p.update_params(p.job(mc.id), run_finished=t_play - 1.5)      # its end after the ▶, by a clock stepped back since
+    t = L._Tick(p, lambda *a: None)
+    L._retry(t, "motion", p.job(mc.id))                           # a kill after the ▶: its wait for memory starts
+    assert (t.st["motion"].get("oom") or {}).get("job") == mc.id
+    assert s["seen_end"][0] == mc.id and L._ended_since(p, p.job(mc.id), s)
+    L.set_stage(p, "motion", state="running")                     # ▶ again: that failure is seen now
+    s = L.load(p)["stages"]["motion"]
+    assert s["seen_end"] == [mc.id, t_play - 1.5] and not L._ended_since(p, p.job(mc.id), s)
+    other = p.job(pk.id)                                          # a job the stage did not have at its ▶: by the times
+    assert L._ended_since(p, other, dict(s, seen_end=[mc.id, None], resumed=0.0))
+
+
+def test_a_failure_without_an_end_stamp_is_judged_by_the_times(tmp_path):
+    """A cluster run's end read from its node is written straight into the catalog, with no run_finished: the stage's
+    recorded end (seen_end) cannot tell it, and it was read as seen by the user (not counted, retried for ever).
+    Without a stamp the times decide, as before seen_end."""
+    p, imp, mc, pk, ex, folder = _session(tmp_path)
+    s = L.load(p)["stages"]["motion"]
+    assert s["seen_end"][0] == mc.id and not (mc.params.get("run_finished") or mc.params.get("ended_at"))
+    with p._db() as c:                                               # (as cluster ingestion writes a node's failure)
+        c.execute("UPDATE jobs SET status='failed', updated=? WHERE id=?", (time.time() + 5, mc.id))
+    assert L._ended_since(p, p.job(mc.id), s)
+
+
+def test_a_tick_does_not_write_over_a_play_pressed_meanwhile(tmp_path):
+    """A tick that read the stage before a ▶ decided a pause (and its fails / seen_end) on that read. It knew a ▶
+    since only by a later ▶ stamp - two ▶ after a clock step can carry the same stamp, and the pause stood. The
+    presses are counted; with a job made by the tick, its recorded end is set as well (a failure after a clock step
+    is told by the end, not the times)."""
+    p, imp, mc, pk, ex, folder = _session(tmp_path)
+    t = L._Tick(p, lambda *a: None)
+    L.set_stage(p, "motion", state="running")                       # ▶ while the tick runs
+    with L._locked(p):                                               # (its stamp as the one the tick read: a tie)
+        d = L.load(p)
+        d["stages"]["motion"]["resumed"] = t.resumed0["motion"]
+        L.save(p, d)
+    t.set("motion", state="paused", auto_paused=True, fails=2, seen_end=[mc.id, 123.0])
+    t.flush()
+    s = L.load(p)["stages"]["motion"]
+    assert s["state"] == "running" and not s.get("fails") and s["seen_end"] != [mc.id, 123.0], s
+    t = L._Tick(p, lambda *a: None)                                  # a job the tick makes for the stage
+    new = p.new_job("MotionCtf", dict(mc.params), [], "again")
+    t.use("motion", new)
+    assert L.load(p)["stages"]["motion"]["seen_end"] == [new.id, None]
+
+
+def test_the_chain_hold_is_not_made_again_after_a_pause(tmp_path, monkeypatch):
+    """The tick found the movie chain down (killed for memory) and held its memory; a Pause pressed after the tick read
+    the stages released the hold, and the tick then made it again from its older read - held until a later tick."""
+    p, imp, mc, pk, ex, folder = _session(tmp_path)
+    t = L._Tick(p, lambda *a: None)
+    t.st["motion"]["oom"] = dict(job=mc.id, at=1.0, n=1, peak=0.5)
+    monkeypatch.setattr(L.jobs, "_chain_down", lambda t: "the movie chain was killed for memory")
+    for k in L.MOVIE_STAGES:
+        L.set_stage(p, k, state="paused")                           # (pressed after the tick read the stages)
+    try:
+        L._hold_chain(t)
+        assert p.root not in L._chain_held
+    finally:
+        L.release_chain_hold(p.root)
+
+
+def test_a_kill_without_out_of_memory_evidence_is_said_as_a_signal(tmp_path, monkeypatch):
+    """A 2D job stopped by kill -9 with 475 GB free is not reported "started again after an out-of-memory kill
+    (475.0 GB free)" - not every SIGKILL is the kernel's. The error says out of memory only when
+    the out-of-memory kill count went up while it ran (oomguard.explain); else "ended by a signal", and the session
+    starts it again as a failure in a row, with no out-of-memory record or wait."""
+    from celeris import hostmem, oomguard
+    monkeypatch.setattr(oomguard, "kills", lambda: 5)
+    none, some = oomguard.explain(-9, 5), oomguard.explain(-9, 4)            # (count the same / up while it ran)
+    sig, oom = oomguard.process_end(-9, none, 5), oomguard.process_end(-9, some, 4)
+    assert "ended by a signal" in sig and "from outside" in sig, sig
+    assert not oomguard.killed_for_memory(sig) and oomguard.killed_by_signal(sig)
+    assert "out-of-memory killer" in oom and oomguard.killed_for_memory(oom)
+    assert "cannot be read" in oomguard.process_end(-9, None, None)          # (no count before it: not "from outside")
+    s137 = oomguard.process_end(137, None, 5)
+    assert s137.startswith("the job's process was ended by a signal") and L._transient(s137)
+    assert oomguard.process_end(1, None) == "the job's process ended (exit code 1)"
+    assert L._transient(sig)
+    assert not oomguard.killed_for_memory("lost: its process stopped writing its heartbeat (killed, out of memory, "
+                                          "out of time or the node restarted)")   # (memory named as a possibility)
+    p, imp, mc, pk, ex, folder = _session(tmp_path)
+    monkeypatch.setattr(hostmem, "available", lambda: 475e9)
+    n = int(p.summary_of(ex).get("particles") or 0) or 120
+    c2 = p.new_job("Class2D", dict(particles=ex.id, live=True, stream=True, live_extracted=n), [ex], "live")
+    L.set_stage(p, "class2d", job=c2.id, state="running")
+    p.write_summary(p.job(c2.id), dict(live=dict(state="classifying", round=2, extracted=10 ** 6)))
+    _fail(p, c2, sig + ": [2d] round 2")
+    with open(p.job(c2.id).log_path, "a", encoding="utf-8") as f:
+        f.write("ran\n")
+    for k in ("motion", "pick", "extract"):
+        L.set_stage(p, k, state="paused")
+    monkeypatch.setattr(L.select, "_collection_over", lambda t: True)
+    did = L.tick(p)
+    assert p.job(c2.id).status == "queued", did
+    assert not [e for e in did if "out-of-memory" in e or "lack of memory" in e], did
+    st = L.load(p)["stages"]["class2d"]
+    assert not st.get("oom") and st.get("fails") == 1, st

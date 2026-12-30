@@ -382,7 +382,8 @@ def _failed_defocus(m: dict, d) -> float:
     return float("nan") if d is None else float(d)
 
 
-FAILED_WORDS = {"rings": "no Thon rings agree with the fit", "bound": "defocus at a bound of the search range"}
+FAILED_WORDS = {"rings": "no Thon rings agree with the fit", "bound": "defocus at a bound of the search range",
+                "coarse": "pixel too coarse to measure defocus (no CTF zero inside the fit band)"}
 
 
 def failed_reason(m: dict) -> str:
@@ -1074,10 +1075,14 @@ def _live_rejected(project: Project, job: Job, movie_ids) -> set:
         return {i for i in ids if not dec.get(i, seen.get(i, True))}
 
 
+FIXED_SETS = {"Starred": "starred.json", "BestMicrographs": "set.json", "MicrographSubset": "set.json"}   # set jobs
+# whose set is a file of movie ids (their accepted(); revision() watches the file)
+
+
 def accepted(project: Project, job, movie_id: int) -> bool:
     """Is this micrograph accepted by a Curate job (with the limits stored when it ran; also for micrographs that
     were not there then)? A Starred job given as a picking job's curation: is it in its set (starred.accepted)? A Best
-    micrographs job: is it in its set (bestmics.accepted)? A Curate job in mode panel: does its MotionCtf job's
+    micrographs or Micrograph subset job: is it in its set (bestmics.accepted, micsubset.accepted)? A Curate job in mode panel: does its MotionCtf job's
     micrograph panel keep it now (miclimits.verdicts; a micrograph without a row yet is not left out)? A live Curate
     gate checks the micrograph's catalog revision (_live_rejected). One catalog connection per call: a pass over many
     micrographs asks rejected() once instead."""
@@ -1086,8 +1091,8 @@ def accepted(project: Project, job, movie_id: int) -> bool:
 
 
 def _accepted(project: Project, job, movie_id: int) -> bool:
-    if not (isinstance(job, Job) and (job.type in ("Starred", "BestMicrographs") or is_panel(job))):   # (as given: no
-        job = project.job(job)                                                            # catalog read per micrograph)
+    if not (isinstance(job, Job) and (job.type in FIXED_SETS or is_panel(job))):   # (as given: no catalog read per
+        job = project.job(job)                                                    # micrograph)
     if is_panel(job):
         from . import miclimits as ml
         return ml.panel_accepted(project, int(job.params["micrographs"]), movie_id)
@@ -1097,6 +1102,9 @@ def _accepted(project: Project, job, movie_id: int) -> bool:
     if job.type == "BestMicrographs":
         from .bestmics import accepted as best_accepted
         return best_accepted(project, job, movie_id)
+    if job.type == "MicrographSubset":
+        from .micsubset import accepted as subset_accepted
+        return subset_accepted(project, job, movie_id)
     if is_live(job):
         return not _live_rejected(project, job, [movie_id])
     key, stamp = (os.path.realpath(project.root), job.id), _stamp(job)     # job ids repeat across projects
@@ -1120,8 +1128,8 @@ def _accepted(project: Project, job, movie_id: int) -> bool:
 
 
 def rejected(project: Project, job, movie_ids, strict: bool = False) -> set:
-    """The movie ids among these that a Curate (any mode) / Starred / Best micrographs job leaves out now (one
-    judgement of the whole set, then lookups). A Curate job that has not run leaves none out (strict: raises
+    """The movie ids among these that a Curate (any mode) / Starred / Best micrographs / Micrograph subset job leaves
+    out now (one judgement of the whole set, then lookups). A set job that has not run leaves none out (strict: raises
     ValueError as accepted() does)."""
     if not isinstance(job, Job):
         job = project.job(job)
@@ -1157,7 +1165,7 @@ def revision(project: Project, job) -> tuple:
         return (job.id, "panel", ml.stamp(project, int(job.params["micrographs"])))
     if job.type == "Curate":
         return (job.id,) + _stamp(job)
-    name = "starred.json" if job.type == "Starred" else "set.json" if job.type == "BestMicrographs" else None
+    name = FIXED_SETS.get(job.type)
     p = job.find(name) if name else None
     try:
         return (job.id, os.stat(p).st_mtime_ns if p else 0, job.status)

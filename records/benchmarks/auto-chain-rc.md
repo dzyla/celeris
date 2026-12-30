@@ -1,6 +1,6 @@
-# Movies to a map without a class choice: the protocol run again at the 0.4.0 release candidate
+# Movies to a map without a class choice on five public sets: the protocol run a second time, six routes
 
-The protocol of `auto-chain.md` (section 1, with its amendments) repeated unchanged on the release branch: the same five
+The protocol of `auto-chain.md` (section 1, with its amendments) repeated unchanged with the code named below: the same five
 sets, the same stated values, the same shared stages and the six routes (A, B1, B2, B3, R, C), the same scorer and pass rule,
 the same driver (`scripts/autochain_run.py run SET`), one run per route and set. The post hoc readings of `auto-chain.md`
 section 2 (the 10444 curves read from 20 A inward; amendment 1, the loosened rule of `auto-chain-rescore-relion.md`) were
@@ -9,7 +9,7 @@ rows are those of the first run.
 
 ## Run
 
-- Code: the 0.4.0 release candidate d69c56e0b (the release branch head on 2026-12-13); the driver, scorer and rescore at the same commit.
+- Code: commit d69c56e0b (2026-12-13); the driver, scorer and rescore at the same commit.
 - Hardware: the cluster's LSF GPU queue, one LSF job per set (all routes and the scoring inside it), one NVIDIA RTX A5000
   (24 GB) held exclusively, 8 cores, 64 GB - as the first run. Four sets ran at once on one 4-GPU node (10444, 10028, 10345,
   T20S) and beta-gal on a second node of the same type beside the three correctness-suite cases (`correctness-suite-rc.md`);
@@ -135,3 +135,91 @@ On the cluster: `<work>/bundles/` (run_chain.sh, run_suite.sh, post.sh, submit.s
 `<work>/{chain,rep,rescore}`. Here: `data/r6_summary.json` (every route's numbers), `data/verdicts.json`
 and `data/report.md` (the driver's report), `data/curves_10444.json`, `data/rescore_verdicts.{md,json}`,
 `data/rescore_table.md`.
+
+## Repeat at 1cfcef747 (the 0.4.4 code)
+
+The same five sets, routes, driver, scorer and pass rule, run again with the package at commit 1cfcef747; one LSF job per set
+on one RTX A5000 (24 GB) of one 4-GPU node, the three correctness-suite cases on the same node type. Data:
+records/data/auto-chain-rc-044/ (r6_summary.json, verdicts.json, rescore_verdicts.json with the first run's RELION rows,
+curves_10444.json). No job failed or waited; the Live rule of route R was relaxed to 15 A on 10028 and to 20 A on 10345.
+
+Route A, time = shared stages + route A (min): beta-gal (EMPIAR-10204) 13.4; T20S (EMPIAR-10025) 19.2; EMPIAR-10028 32.5; EMPIAR-10345 26.7; EMPIAR-10444 248.7.
+The five set jobs: 54,575 s = 15.2 GPU-hours (the jobs' own 14.6).
+On EMPIAR-10444 the InitialModel jobs of routes A, C and R took 13,638, 13,145 and 3,950 s (they ran to 3.5 A at 1.42 A/px).
+Refine3D's anisotropy check on EMPIAR-10444 (cFAR): A 0.17, B1 0.02, B2 0.15, R 0.09, B3 0.01, C 0.13.
+Post hoc job (10444 curves, rescore with the deposited-map rows, verdicts; one TITAN RTX, 24 GB, on a node of the same queue): 3,229 s.
+
+| set | route | particles | res | mm | CC_mask | vs EMDB | wall (s) | U C Q | verdict | amendment-1 rescore (cc8 / mm from 20 A: verdict) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| beta-gal (EMPIAR-10204) | A | 6,050 | 2.93 | 2.971 (dock) | 0.7713 | 3.02 | 615 | yes yes yes | pass | 0.9792 / 2.971: pass |
+|  | B1 | 5,080 | 2.93 | 2.98 (dock) | 0.7614 | 3.02 | 399 | yes yes yes | pass | 0.9799 / 2.98: pass |
+|  | B2 | 5,138 | 2.93 | 2.97 (dock) | 0.7669 | 2.99 | 361 | yes yes yes | pass | 0.9802 / 2.97: pass |
+|  | B3 | 5,042 | 2.93 | 2.982 (dock) | 0.7616 | 3.02 | 418 | yes yes yes | pass | 0.9796 / 2.982: pass |
+|  | R | 2,175 | 3.29 | 3.273 (dock) | 0.6003 | 3.32 | 348 | yes yes yes | pass | 0.974 / 3.273: pass |
+|  | C | 4,790 | 2.97 | 2.997 (dock) | 0.749 | 3.02 | 567 | yes yes yes | pass | 0.9794 / 2.997: pass |
+| T20S (EMPIAR-10025) | A | 12,374 | 2.94 | 2.975 (dock) | 0.8069 | 3.16 | 712 | yes yes yes | pass | 0.9755 / 2.968: pass |
+|  | B1 | 1,418 | 3.61 | 3.604 (dock) | 0.6908 | 3.83 | 270 | yes yes no | fail Q | 0.9617 / 3.593: pass |
+|  | B2 | 8,911 | 2.91 | 2.96 (dock) | 0.814 | 3.13 | 225 | yes yes yes | pass | 0.9773 / 2.96: pass |
+|  | B3 | 2,981 | 3.32 | 3.333 (dock) | 0.756 | 3.54 | 275 | yes yes no | fail Q | 0.9706 / 3.312: pass |
+|  | R | 8,642 | 2.96 | 3.099 (dock) | 0.8038 | 3.21 | 551 | yes yes yes | pass | 0.9759 / 3.093: pass |
+|  | C | 10,133 | 2.96 | 2.982 (dock) | 0.8068 | 3.18 | 599 | yes yes yes | pass | 0.9759 / 2.976: pass |
+| EMPIAR-10028 | A | 13,747 | 3.94 | 4.094 (dock) | 0.8002 | 3.94 | 1,183 | yes yes yes | pass | 0.9475 / 4.096: pass |
+|  | B1 | 12,407 | 3.92 | 4.113 (dock) | 0.7999 | 3.94 | 1,460 | yes yes yes | pass | 0.9482 / 4.122: pass |
+|  | B2 | 11,675 | 3.94 | 4.1 (dock) | 0.8009 | 3.94 | 493 | yes yes yes | pass | 0.9495 / 4.102: pass |
+|  | B3 | 12,406 | 3.92 | 4.118 (dock) | 0.7992 | 3.94 | 1,458 | no yes yes | fail U | 0.9483 / 4.118: pass |
+|  | R | 8,656 | 4.07 | 4.363 (dock) | 0.7835 | 4.1 | 1,074 | no yes yes | fail U | 0.9447 / 4.363: pass |
+|  | C | 11,661 | 3.97 | 4.134 (dock) | 0.7987 | 3.97 | 1,130 | yes yes yes | pass | 0.9481 / 4.134: pass |
+| EMPIAR-10345 | A | 29,472 | 20.39 | 13.64 (fitmodel) | 0.287 | 48.42 | 923 | yes no no | fail C, Q | 0.4872 / 13.639: fail C, Q |
+|  | B1 | 12,915 | 22.79 | 13.692 (fitmodel) | 0.2015 | 48.42 | 328 | yes no no | fail C, Q | 0.4809 / 13.694: fail C, Q |
+|  | B2 | 28,812 | 20.39 | 13.623 (fitmodel) | 0.2878 | 48.42 | 219 | yes no no | fail C, Q | 0.491 / 13.623: fail C, Q |
+|  | B3 | 12,955 | 22.79 | 14.12 (fitmodel) | 0.1597 | 43.04 | 364 | no no no | fail U, C, Q | 0.4706 / 19.674: fail C, Q |
+|  | R | 27,798 | 20.39 | 16.489 (fitmodel) | 0.2174 | 38.74 | 826 | no no no | fail U, C, Q | 0.4678 / 19.648: fail C, Q |
+|  | C | 12,612 | 5.1 | 6.054 (dock) | 0.5481 | 6.15 | 637 | yes yes yes | pass | 0.9612 / 6.049: pass |
+| EMPIAR-10444 | A | 58,249 | 3.21 | 7.542 (dock) | 0.5995 | 3.43 | 14,142 | yes no no | fail C, Q | 0.8822 / 7.542: pass |
+|  | B1 | 16,699 | 3.47 | 7.664 (dock) | 0.4388 | 5.98 | 604 | yes no no | fail C, Q | 0.7891 / 7.664: pass |
+|  | B2 | 58,098 | 3.21 | 7.473 (dock) | 0.599 | 3.4 | 903 | yes no no | fail C, Q | 0.8884 / 6.768: pass |
+|  | B3 | 23,354 | 3.25 | 6.413 (dock) | 0.6397 | 3.32 | 727 | yes yes yes | pass | 0.9384 / 6.413: pass |
+|  | R | 42,215 | 3.15 | 6.397 (dock) | 0.6808 | 3.43 | 4,374 | yes no no | fail C, Q | 0.9345 / 6.397: pass |
+|  | C | 59,193 | 3.15 | 6.429 (dock) | 0.6211 | 3.32 | 14,016 | yes no no | fail C, Q | 0.8823 / 6.429: pass |
+
+Passed (rule written before the runs): A 3 / 5, B1 2 / 5, B2 3 / 5, B3 2 / 5, R 2 / 5, C 4 / 5.
+Route A failed on EMPIAR-10345 (initial model from every classified particle 19.4 A, refined map reported 20.4 A, map-model
+FSC 0.5 13.6 A after a global fit, correlation with the deposited map at 8 A 0.49) and on EMPIAR-10444 (7.54 A, 2.35 times
+the reported 3.21 A). Correctness suite (one RTX A5000): EMPIAR-10025 2.69 / 2.786 A, CC_mask 0.8208, 1,941 s; EMPIAR-10028 4.07 / 4.372 A, CC_mask 0.7833, 1,986 s; EMPIAR-10097 3.29 / 3.377 A, CC_mask 0.8525, 2,964 s.
+
+Under the loosened rule of amendment 1 (rescore, the first run's RELION rows): A 4 / 5, B1 4 / 5, B2 4 / 5, B3 4 / 5, R 4 / 5, C 5 / 5 (EMPIAR-10345: only route C has the right fold).
+
+## EMPIAR-10444 routes R and B3 at 44a067e5b
+
+At 44a067e5b the InitialModel shift range of route R's input on EMPIAR-10444 changes (classes centred off their
+particles are left out of the percentile: 56.2 -> 17.9 A; records/benchmarks/initialmodel-runs.md), and route B3 starts
+from route R's map, so both were run again: one LSF job (97080) with routes R, A and B3 at 44a067e5b on one RTX A5000
+(24 GB), the same driver, scorer and pass rule; post hoc curves and amendment-1 rescore in job 97118. Routes A, B1, B2
+and C of the manuscript stay those of the 1cfcef747 job above (their code is unchanged). Data: r6_summary.json (routes
+R and B3 replaced, the earlier ones under routes_1cfcef747), curves_10444.json (jobs 9 and 15 in place of 18 and 21),
+rescore_verdicts.json (R and B3), r6_10444_044.json (the job's three routes and the replaced values).
+
+| route | particles | res | mm | CC_mask | vs EMDB | wall (s) | U C Q | verdict | amendment-1 rescore (cc8 / mm from 20 A: verdict) |
+|---|---|---|---|---|---|---|---|---|---|
+| R | 49,933 | 3.11 | 3.19 (dock) | 0.662 | 3.28 | 3,419 | yes yes yes | pass | 0.9235 / 3.19: pass |
+| A | 59,401 | 3.18 | 6.462 (dock) | 0.6398 | 3.28 | 13,806 | yes no no | fail C, Q | 0.8773 / 6.462: pass |
+| B3 | 27,775 | 3.25 | 6.559 (dock) | 0.6438 | 3.40 | 546 | yes no no | fail C, Q | 0.9267 / 6.559: pass |
+
+Route R passes this set (it did not at 1cfcef747: 3.15 / 6.397 A); B3 fails the correctness rule at the boundary (6.559
+against twice 3.25 = 6.50 A). With routes A, B1, B2 and C of the 1cfcef747 job, R passes 3 of 5 sets and B3 1 of 5.
+Refine3D's anisotropy check (cFAR): R 0.07, A 0.15, B3 0.01; the six routes quoted (R and B3 from this job): 0.01-0.17.
+Curves (fitted model at 8 A): route R's map-model FSC is 0.718 at the 75-A shell and crosses 0.5 at 3.199 A read from 20 A.
+
+## Does the 44a067e5b shift rule change the other sets' routes? (gate55 check)
+
+The only change between 1cfcef747 and 44a067e5b that reaches these chains is InitialModel's shift range (classes
+centred off their particles left out of the percentile when they hold more than a tenth of the particles and the other
+particles sit within a tenth of the mask). Applied with the 44a067e5b code (jobs_initial.auto_shift_a) to the stored
+input of every InitialModel of the 1cfcef747 chain projects - its classes, its max_particles draw by its own seed, its
+mask diameter - the rule gives the range each job recorded on all 12 InitialModels of beta-gal, T20S, EMPIAR-10028 and
+EMPIAR-10345 (data: gate55_check.json; script ISR044/gate55_check.py, AMC 97177, CPU). Off-centre classes exist on four
+of them (T20S 1-4 classes, 3.8-7.8 % of the particles; EMPIAR-10345 9 and 14 classes, 14.6 and 17.7 %; beta-gal 2 classes,
+5.0 %), but there the other particles' 90th percentile (28.1-37.6 A) exceeds a tenth of the mask (24.4 A), so the rule
+keeps them. On EMPIAR-10444 the check reproduces the one change known: route R's InitialModel 56.2 -> 17.9 A (8 classes,
+13,014 of 52,233 particles left out); routes A and C keep 56.2 A. The routes of the four other sets therefore run the
+same InitialModel inputs at 44a067e5b, and their 1cfcef747 results are kept.

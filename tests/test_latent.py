@@ -150,6 +150,32 @@ def test_select_of_symmetry_copies_keeps_the_copies_chosen(tmp_path):
     assert "copies" not in out1 and jobs.selected_copies(prj, prj.job(out1["job"])) is None
 
 
+def test_map_at_a_point_keeps_the_region_origin(tmp_path):
+    """Modes3D in a re-centred region's frame writes its mean and series with the region's header origin; the
+    explorer's map at a latent point (volume_file) carries the same origin, so it opens on them, not the region's
+    offset away. A mean with origin 0 gives a file with origin 0. A file of the same point kept from before (origin 0,
+    under the key without the origin) is not served for a region's job."""
+    import hashlib
+    import json
+    import os
+    from celeris import latent as lt
+    from celeris.maputil import mrc_origin, write_mrc
+    from celeris.project import Project
+    prj = Project(str(tmp_path / "p"))
+    rng = np.random.default_rng(0)
+    for org in ((30.0, -12.0, 6.0), None):
+        mj = prj.new_job("Modes3D", dict(method="covariance", n_modes=1), [], "test")
+        write_mrc(mj.out("mean.mrc"), rng.normal(size=(8, 8, 8)).astype(np.float32), 1.5, origin_a=org)
+        write_mrc(mj.out("mode_01.mrc"), rng.normal(size=(8, 8, 8)).astype(np.float32), 1.5, origin_a=org)
+        prj.set_status(mj, "finished", dict(n_modes=1, modes=[dict(mode=1, sd=1.0, half_cc=0.9)]))
+        d = os.path.join(prj.root, "data", f"{mj.id:03d}", "latent")
+        os.makedirs(d, exist_ok=True)
+        stale = os.path.join(d, f"z_{hashlib.sha1(json.dumps([mj.id, [0.7]]).encode()).hexdigest()[:12]}.mrc")
+        write_mrc(stale, np.zeros((8, 8, 8), np.float32), 1.5)
+        path = lt.volume_file(prj, mj, [0.7])
+        assert mrc_origin(path, 1.5) == pytest.approx(org or (0.0, 0.0, 0.0), abs=1e-3)
+
+
 def test_path_series(demo, client):
     """A path drawn on the scatter: a queued ModeMaps (kind path) that writes the frames along it and a .cxc."""
     prj, out = demo

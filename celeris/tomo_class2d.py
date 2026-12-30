@@ -42,9 +42,10 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import pandas as pd
 
+from .jobrules import TOMO_PARTICLE_JOBS  # noqa: F401
 from .pickjobs import PICK_JOB_TYPES
 
-TOMO_PARTICLE_JOBS = ("TomoExtract", "TomoRefine3D", "TomoReconstructParticle", "TomoClass3D")   # tilt-stack particles
+# TOMO_PARTICLE_JOBS (jobrules): tilt-stack particles
 TOMO_SELECTION_JOBS = ("Select", "Class2D")     # 2D classifications of them and selections of their classes
 TOMO_LATENT_JOBS = ("Modes3D", "ModeMaps", "StatePathway")    # modes of their variation, classes along them, the
                                                                 # landscape over them (tomo_modes)
@@ -220,6 +221,16 @@ class TomoSource:
         img_kv = np.array([kv_of[int(t)] for t in p_ts])[who]
         lam = lambda kv: Optics(kv, 0.0, 0.0).wavelength                                        # noqa: E731
         dscale = np.array([lam(v) for v in img_kv]) / self.optics.wavelength
+        # an image whose tilt has no measured defocus (TomoMotionCtf's failed fit: not a number; stacks cut without
+        # premultiplication keep such tilts) has no CTF to give the 2D engine: read as 0 it was a defocus of 0 A
+        no_ctf = np.zeros(len(flat), bool)
+        for c in ("defocus_u", "defocus_v", "defocus_angle"):
+            if c in T:
+                no_ctf |= ~np.isfinite(np.asarray(T[c], np.float64)[flat])
+        if no_ctf.any():
+            raise ValueError(f"{ej.name}: {int(no_ctf.sum()):,} of the {len(flat):,} tilt images used (of "
+                             f"{int(np.unique(who[no_ctf]).size):,} particles) have no CTF values: leave those tilts "
+                             f"out (TomoAlign exclude) or give their defocus")
         g = lambda c, d=0.0: np.nan_to_num(np.asarray(T[c], np.float64)[flat], nan=d) if c in T else np.full(len(flat), d)  # noqa: E731
         sc = g("ctf_scale", 1.0) ** pw
         ssum = np.bincount(who, sc, self.N)

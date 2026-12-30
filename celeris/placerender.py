@@ -34,13 +34,16 @@ Needs the optional playwright package and its Chromium:  pip install playwright 
 from __future__ import annotations
 
 import base64
+import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import time
 from urllib.parse import quote
 
+from . import pathmap
 from . import render as rd
 
 GPU_TRIES = [("gpu", dict(channel="chromium"), rd.GPU_FLAGS),
@@ -256,6 +259,8 @@ class Scene:
             m = max(2, int(abs(turn_deg) // 45) + 1)                # a key every <= 45 deg: slerp turns the short way
             keys = [dict(cam, turn_deg=base + turn_deg * i / (m - 1), t=i / (m - 1)) for i in range(m)]
         out = os.path.abspath(os.path.expanduser(out or f"{self.job.name}_{self.unit}.mp4"))
+        if keep_frames or os.path.splitext(out)[1].lower() not in MOVIE_EXT or shutil.which("ffmpeg") is None:
+            _frames_dst(out, n)                              # (refused before the frames are drawn, not after)
         os.makedirs(os.path.dirname(out), exist_ok=True)     # (ffmpeg makes no folders: it failed after the frames)
         tmp = tempfile.mkdtemp(prefix="celeris-movie-", dir=os.path.dirname(out) if os.path.isdir(os.path.dirname(out)) else None)
         t0 = time.perf_counter()
@@ -269,7 +274,11 @@ class Scene:
                         fh.write(base64.b64decode(d.split(",", 1)[1]))
                 if a and a % (CHUNK * 10) == 0:
                     self.log(f"movie: {a} of {n} frames")
-        self._session(css_w, css_h, shoot)
+        try:
+            self._session(css_w, css_h, shoot)
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)           # (no movie: its partial frames are not left beside it)
+            raise
         self.info["frames"] = n
         self.info["frame_s"] = round((time.perf_counter() - t0) / n, 3)
         return _encode(tmp, out, fps, keep_frames, self.log)
@@ -290,15 +299,90 @@ def _write_png(data: str, out: str) -> str:
     return out
 
 
+MOVIE_EXT = (".mp4", ".webm", ".gif")
+FRAMES_RECORD = ".celeris_frames.json"      # in a frames folder: the frame files a movie of ours put there
+FRAME_NAME = r"f\d{5,}\.png"         # (f00000.png ...; a 100,000th frame has six digits)
+
+
+def _frames_dst(out: str, n: int = 0) -> str:
+    """The folder a movie's frames go to when they are not joined (out is no movie file, or there is no ffmpeg) or are
+    kept, checked before the frames are drawn. Nothing that a movie of ours did not put there is ever removed (a
+    folder given as out was removed with everything in it; so was any folder that only looked like frames): the
+    frames are added to an existing folder, and of what is in it only the frame files its record (FRAMES_RECORD)
+    lists - an earlier movie's - are replaced. Refused: a file or a link under the name, and a folder that holds an
+    entry named like one of the n new frames that the record does not list."""
+    dst = out if os.path.splitext(out)[1].lower() not in MOVIE_EXT else os.path.splitext(out)[0] + "_frames"
+    if os.path.lexists(dst):
+        if not os.path.isdir(dst) or os.path.islink(dst):
+            raise ValueError(f"{dst} exists and is not a folder: give another name for the frames (.mp4, .webm or "
+                             ".gif for a movie file)")
+        _refuse_clash(dst, [f"f{i:05d}.png" for i in range(int(n))])
+    return dst
+
+
+def _ours(p: str) -> bool:
+    """p is a regular file (no link, no folder): the only kind of entry a movie of ours replaces or reads a record from."""
+    return os.path.isfile(p) and not os.path.islink(p)
+
+
+def _refuse_clash(dst: str, names: list, keep: str | None = None) -> None:
+    """Refused before anything in dst is removed: its record (FRAMES_RECORD) that is no regular file, or one of the
+    new frame names held by an entry the record does not list or that is no regular file (a recorded name since
+    replaced by a folder or a link: it was let through, the earlier frames removed and the move then failed)."""
+    rec = os.path.join(dst, FRAMES_RECORD)
+    if os.path.lexists(rec) and not _ours(rec):
+        raise ValueError(f"{dst}: {FRAMES_RECORD} there is not a file of ours: give another name for the frames")
+    ours = set(_recorded(dst))
+    clash = [x for x in names if os.path.lexists(os.path.join(dst, x))
+             and (x not in ours or not _ours(os.path.join(dst, x)))]
+    if clash:
+        raise ValueError(f"{dst} holds {clash[0]}" + (f" and {len(clash) - 1} more" if len(clash) > 1 else "")
+                         + " that no movie of ours put there: " + (f"the frames are kept in {keep}" if keep else
+                                                                    "give another name for the frames"))
+
+
+def _recorded(dst: str) -> list:
+    """The frame files the folder's record lists (plain frame names only: a record is a file anyone can write)."""
+    if not _ours(os.path.join(dst, FRAMES_RECORD)):
+        return []
+    try:
+        with open(os.path.join(dst, FRAMES_RECORD), encoding="utf-8") as fh:
+            names = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    return [x for x in names if isinstance(x, str) and re.fullmatch(FRAME_NAME, x)] if isinstance(names, list) else []
+
+
+def _place_frames(frames: str, out: str) -> str:
+    """The frames of this run (the temporary folder `frames`, made by movie) moved into their folder (_frames_dst).
+    An earlier movie's frame files there - regular files its record lists - are removed one by one; no folder is
+    removed but the temporary one this run made, and nothing else in the folder is touched."""
+    new = sorted(x for x in os.listdir(frames) if re.fullmatch(FRAME_NAME, x))
+    dst = _frames_dst(out, 0)
+    os.makedirs(dst, exist_ok=True)
+    _refuse_clash(dst, new, keep=frames)            # (checked whole before anything is removed)
+    for x in sorted(set(_recorded(dst))):
+        p = os.path.join(dst, x)
+        if _ours(p):
+            os.remove(p)
+    for x in new:
+        pathmap.replace(os.path.join(frames, x), os.path.join(dst, x))
+    tmp = os.path.join(dst, f"{FRAMES_RECORD}.{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(new, fh)
+    pathmap.replace(tmp, os.path.join(dst, FRAMES_RECORD))
+    shutil.rmtree(frames, ignore_errors=True)       # (this run's own temporary folder, now empty)
+    return dst
+
+
 def _encode(frames: str, out: str, fps: int, keep: bool, log) -> str:
+    """frames: the temporary folder this run made (movie) with its f00000.png ...; joined into out by ffmpeg, or moved
+    to their folder."""
     ext = os.path.splitext(out)[1].lower()
     ff = shutil.which("ffmpeg")
-    if ext not in (".mp4", ".webm", ".gif") or ff is None:
-        dst = out if ext not in (".mp4", ".webm", ".gif") else os.path.splitext(out)[0] + "_frames"
-        if os.path.exists(dst):
-            shutil.rmtree(dst)
-        shutil.move(frames, dst)
-        if ff is None and ext in (".mp4", ".webm", ".gif"):
+    if ext not in MOVIE_EXT or ff is None:
+        dst = _place_frames(frames, out)
+        if ff is None and ext in MOVIE_EXT:
             log(f"no ffmpeg here: the frames are in {dst}")
         return dst
     src = os.path.join(frames, "f%05d.png")
@@ -311,9 +395,9 @@ def _encode(frames: str, out: str, fps: int, keep: bool, log) -> str:
     if r.returncode != 0:
         raise RuntimeError(f"ffmpeg failed: {r.stderr.strip()[-500:]} (frames kept in {frames})")
     if keep:
-        shutil.move(frames, os.path.splitext(out)[0] + "_frames")
+        _place_frames(frames, out)
     else:
-        shutil.rmtree(frames, ignore_errors=True)
+        shutil.rmtree(frames, ignore_errors=True)   # (this run's own temporary folder)
     return out
 
 

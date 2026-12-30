@@ -20,8 +20,8 @@ and subtomogram averaging](#tomography-and-subtomogram-averaging).
 - Celeris and its dashboard (`celeris-web`), with a supported GPU backend. Celeris supports NVIDIA CUDA, AMD ROCm
   on Linux, Intel XPU and Apple MPS. The recorded CUDA job times were 10–14 minutes for beta-galactosidase and
   6 minutes for T20S. Times depend on the GPU and storage.
-- Free disk space for the download and the project's results: about 16 GB for beta-galactosidase (3.2 GB archive,
-  its unpacked movies and about 9 GB of results) and about 52 GB for T20S (43.5 GB of movies and about 8 GB of
+- Free disk space for the download and the project's results: about 16 GB for beta-galactosidase (6.4 GB of movies
+  and about 9 GB of results) and about 52 GB for T20S (43.5 GB of movies and about 8 GB of
   results). The page shows both numbers and the free space before anything is fetched.
 - Time for the download: minutes for beta-galactosidase on a fast connection (58 minutes in one run, when the EMPIAR
   server sent about 1 MB/s), several hours for T20S and for the
@@ -50,28 +50,32 @@ celeris-web --project /data/learn
 ```
 
 Python and the command line download in their own process and leave the jobs queued. Open the folder in the dashboard
-to run them and to choose the classes. From Python, the choice goes to the waiting **Select classes** job itself, for
-example `prj.job(6).select([1, 3, 4])` (class numbers from 1). The same call on the 2D classification job makes a new
-Select job beside the tutorial's, and the tutorial's later jobs keep waiting.
+to run them and to choose the classes. From Python, `prj.job(5).select([1, 3, 4])` on the 2D classification job, or
+`prj.job(6).select([1, 3, 4])` on the waiting **Select classes** job, completes the waiting job (class numbers from
+1), and the tutorial's later jobs start.
 
 *Stop* on the panel pauses the download and keeps the files received so far. Closing the dashboard leaves the download
 running. For a terminal download, Ctrl+C interrupts it. Use *Continue* on the panel or rerun the same terminal command
 to resume using the files already received. Each file is verified by its size and SHA-256 checksum. If a host cannot
 be reached, the panel names it. The beta-galactosidase
-movies come from an FTP server, which some institutional firewalls block.
+movies come from the PDBj and EMBL-EBI copies of EMPIAR over HTTPS. RELION's FTP archive of the same movies, which some
+institutional firewalls block, is tried only when neither copy can be reached. When no host answers, the message
+names the folders the files come from: download them on another computer, put them in the data folder and run the
+same command again; files found there are checked and not downloaded again. A first download that fetched nothing
+from the command line or Python removes the new project folder again.
 
 ## The single-particle datasets
 
 | | Beta-galactosidase | T20S proteasome |
 |---|---|---|
 | Name in Python | betagal | t20s |
-| Data | RELION's tutorial movies, a subset of EMPIAR-10204 | the 20 movies of cryoSPARC's tutorial, from EMPIAR-10025 |
-| Source | MRC LMB | EMPIAR at EMBL-EBI |
-| Download | 3.2 GB | 43.5 GB |
-| Movies | 24 TIFF, K2 counting | 20 MRC, K2 super-resolution |
+| Data | RELION's tutorial movies, 24 of EMPIAR-10204 | the 20 movies of cryoSPARC's tutorial, from EMPIAR-10025 |
+| Source | EMPIAR at PDBj and EMBL-EBI (HTTPS); RELION's archive at the MRC LMB (FTP) as the fallback | EMPIAR at EMBL-EBI |
+| Download | 6.4 GB (the fallback archive 3.2 GB) | 43.5 GB |
+| Movies | 24 TIFF, K2 counting, 49 frames of which the first 24 are used (RELION's tutorial) | 20 MRC, K2 super-resolution |
 | Pixel size | 0.885 Å | 0.6575 Å, binned 2 |
 | Voltage, Cs | 200 kV, 1.4 mm | 300 kV, 2.7 mm |
-| Total dose | 30.6 e/Å² | 53 e/Å² |
+| Total dose | 30.6 e/Å² over the 24 frames used | 53 e/Å² |
 | Symmetry | D2 | D7 |
 | Deposited map for the check | EMD-7770 (other data, 1.9 Å) | EMD-6287 (this data set, 2.8 Å) |
 
@@ -124,7 +128,7 @@ micrographs. A good micrograph has a CTF fit resolution of 3-5 Å, rings that li
 resolution, and a defocus within the range of the session. A fit stuck at 30 Å found no rings: an empty hole, thick ice
 or a failed exposure. The recorded runs: beta-galactosidase median CTF fit 3.35 Å (worst of 24: 4.9 Å), drift 12 Å,
 defocus about 1.05 µm; T20S 3.55 Å, drift 12 Å, defocus about 1.7 µm. The wiki pages
-[Motion correction and CTF](/docs/wiki/motionctf) and [the CTF](/docs/wiki/ctf) explain both steps.
+[Motion correction and CTF](wiki/motionctf.md) and [the CTF](wiki/ctf.md) explain both steps.
 See also [Motion correction and CTF](guide-spa.md#motion-correction-and-ctf) in the single-particle guide.
 
 ## Pick and extract
@@ -142,14 +146,14 @@ full of picks, are what 2D classification will have to remove. The recorded runs
 
 Try it: move the score threshold on the page and press *Apply to all*. Because the route's Extract job has already used
 these picks, the page asks for confirmation first. *Make a new Pick job* leaves the route's jobs unchanged; the new job
-is a branch, and **End to end** shows it under its stage. See the [picking wiki page](/docs/wiki/pick) and
+is a branch, and **End to end** shows it under its stage. See the [picking wiki page](wiki/pick.md) and
 [Pick particles](guide-spa.md#pick-particles).
 
 **Extract particles** cuts each pick out as a square box (`particle_a`, the particle's longest dimension, 180 Å in both
 routes). The box is larger than the particle: the CTF spreads each point's high-resolution signal over a distance that
 grows with defocus, and the box keeps it. What to look at: the average of the picks with the box drawn on it shows a
 centred blob well inside the box. The recorded runs: beta-galactosidase 450 px at 0.885 Å/px (398 Å), T20S 288 px at
-1.315 Å/px (379 Å). See the [extraction wiki page](/docs/wiki/extract).
+1.315 Å/px (379 Å). See the [extraction wiki page](wiki/extract.md).
 
 ## 2D classes and your choice
 
@@ -174,7 +178,7 @@ every side and top view). The beta-galactosidase choice was made by eye from the
 the particle with features inside it was kept, whatever its view; the eight left out were the smallest classes, blobs
 without internal features (one of them, 183 particles at 17 Å, had the particle's outline and nothing inside it, and
 its view was already present in sharper classes). See the
-[2D classification wiki page](/docs/wiki/class2d) and
+[2D classification wiki page](wiki/class2d.md) and
 [2D classification until clean](guide-spa.md#2d-classification-until-clean).
 
 ## First map and refinement
@@ -185,7 +189,7 @@ updates the map from them. The hand of the first map is arbitrary: a set of proj
 by a structure and by its mirror image, so the map may be mirrored. What to look at: open the map in the 3D view. A
 good first map is a compact object of the expected size with the symmetry visible; a hollow or spiky shape means going
 back to the classes. The recorded runs: beta-galactosidase 5.8 Å in 146 s, T20S 5.7 Å in 64 s (at a working pixel of
-2.9 Å; the two runs were made on different GPUs). See the [ab initio wiki page](/docs/wiki/initialmodel).
+2.9 Å; the two runs were made on different GPUs). See the [ab initio wiki page](wiki/initialmodel.md).
 
 **3D refinement** refines the orientation and position of every particle against the map, with the particles split
 into two halves that are refined independently. The Fourier shell correlation (FSC) between the two half maps, shell by
@@ -199,13 +203,17 @@ What to look at:
   in cones of directions; the cFAR (conical FSC area ratio) and the sphericity summarise how much the cones differ,
   so they indicate anisotropy (a cFAR below 0.5 warns of preferred views). They are computed from the cones that
   could be measured, and when most cones reach Nyquist the card says that anisotropy is not measured at this pixel
-  size: a round directional FSC then shows the pixel size, not that every direction is resolved.
+  size: a round directional FSC then shows the pixel size, not that every direction is resolved. The angular
+  distribution is a map of the viewing directions in bins of equal solid angle, coloured by the particles per bin
+  relative to a uniform distribution (1 means uniform; hatched bins hold no particle), with rot across and tilt
+  down. Its colour map, scale and bin size can be chosen above the map, and *Save figure for a paper* under it writes
+  a PNG at up to 1200 dpi, an SVG or a PDF with the colour bar and the axis labels.
 - The map in the 3D view, coloured by local resolution.
 
 The recorded runs: beta-galactosidase 2.95 Å from 4,774 particles in 197 s (directional FSC 2.86-3.24 Å, cFAR 0.73),
 T20S 3.10 Å from 8,619 particles in 67 s (2.90-3.24 Å, cFAR 0.74; Nyquist 2.63 Å). The beta-galactosidase map's
 unmasked resolution, 4.02 Å, is much coarser than its masked one, because its 398 Å box is mostly solvent. See the
-[FSC wiki page](/docs/wiki/fsc), the [refinement wiki page](/docs/wiki/refine3d) and
+[FSC wiki page](wiki/fsc.md), the [refinement wiki page](wiki/refine3d.md) and
 [3D refinement](guide-spa.md#3d-refinement).
 
 To compare two jobs, shift-click them in the list and press *Compare*. See [compare jobs](guide-shared.md#compare-jobs).
@@ -217,7 +225,7 @@ fits the fall-off of the map's amplitudes with frequency (the Guinier plot), app
 low-pass filters the map at its resolution. What to look at: a straight Guinier fit at high resolution and a map whose
 secondary structure is clearer than before; speckled noise inside the mask means it was sharpened too far. The
 recorded runs: B-factor −59 Å² (beta-galactosidase) and −83 Å² (T20S). See
-[sharpening](guide-shared.md#sharpening-and-local-resolution) and the [sharpening wiki page](/docs/wiki/sharpen).
+[sharpening](guide-shared.md#sharpening-and-local-resolution) and the [sharpening wiki page](wiki/sharpen.md).
 
 The half-map resolution measures the self-consistency of a map, not its correctness. Two half maps refined from the
 same wrong start can agree well. The check is a comparison with an independent map of the same protein:
@@ -237,7 +245,6 @@ corrected masked FSC 0.143):
 
 | | Beta-galactosidase | T20S proteasome |
 |---|---|---|
-| Movies to map, job time | 10 minutes (CUDA, one RTX 4500 Ada) | 6 minutes (CUDA, one RTX PRO 4000 Blackwell) |
 | Picks, then kept in classes | 5,774, then 4,783 | 10,735, then 8,728 |
 | 2D classes made | 23 | 50 |
 | Resolution | 2.95 Å | 3.10 Å (Nyquist 2.63 Å) |
@@ -247,19 +254,17 @@ corrected masked FSC 0.143):
 A second beta-galactosidase run used CUDA 13.0 on one NVIDIA L40 (48 GB). Starting from the release files,
 `sh install.sh --yes` took 10 minutes and `celeris doctor` took 30 s. The tutorial download took 58 minutes
 (`celeris tutorial betagal -o ~/bgal_tutorial`, with the project folder after `-o`). The dashboard then ran the
-chain in 14 minutes of job time (movies to particles
-3.1 min, 2D classes 2.0 min, ab initio 2.8 min, refinement 4.8 min, sharpening 1.4 min). With 16 of the 23 classes kept
+chain. With 16 of the 23 classes kept
 by eye, the refinement reached 2.97 Å from 4,876 particles, and the sharpening B-factor was −59 Å².
 
-On Apple MPS, the M4 Pro run reached 3.16 Å in 17.5 minutes of job time with the same beta-galactosidase tutorial
-chain. See the [Apple Silicon guide](https://github.com/dzyla/celeris/blob/main/docs/apple-silicon-guide.md).
-The job times in this section were measured before the release defaults; Refine3D at the release defaults takes about
-1.6-2.1 times the time of the earlier defaults.
+On Apple MPS, the M4 Pro run reached 3.16 Å with the same beta-galactosidase tutorial chain. See the
+[Apple Silicon guide](https://github.com/dzyla/celeris/blob/main/docs/apple-silicon-guide.md).
 
 The particles kept depend on the classes chosen by hand. The hand differs between runs by chance. The two resolutions
 are not a comparison of the data sets: the T20S data are processed here at 1.315 Å/px, close to Nyquist. The longer
 chains in [the measured results](https://github.com/dzyla/celeris/blob/main/docs/results.md), with CTF refinement and
-polishing, reach finer maps (beta-galactosidase 2.92 Å, T20S 2.87 Å).
+polishing, reach finer maps (beta-galactosidase 2.82 Å, sharpened, from the same 24 movies; T20S 2.69 Å from 100
+movies).
 
 A map can be self-consistent and wrong. A T20S run of this chain with a 120 Å picking diameter and a closer pick
 spacing reported 3.87 Å but agreed with the deposited map only to 42 Å at FSC 0.5, with its chambers in the wrong
@@ -368,7 +373,8 @@ to a refined map** as ordinary jobs: **Import tilt series** → **Tilt motion co
 → **Reconstruct tomograms** → **Pick in tomograms** (spheres) → **Extract tilt stacks** (bin 6) → **Subtomogram
 refinement** (a first map from the picks) → extraction and refinement at bin 2 → **Tilt CTF refinement** and **Tilt
 alignment polishing** → extraction and refinement at bin 1 → a second round of tilt fits → a last refinement with
-local motion. Every setting of every step is described in the [tomography guide](guide-sta.md); this part explains
+local motion. The tutorial runs the workflow's repeated last block (tilt fits, extraction, refinement with local motion)
+once, as the workflow on the dashboard does by default (up to four rounds; see the tomography guide). Every setting of every step is described in the [tomography guide](guide-sta.md); this part explains
 what each step is for and what to check on its page. All tomography jobs are marked *experimental* in the dashboard.
 
 The route has no step that waits for you: sphere picks need no class selection. Look at each page as its job finishes;

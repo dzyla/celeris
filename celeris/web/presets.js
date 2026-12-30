@@ -182,12 +182,23 @@ async function presetApply(name, why = '', given = null, scope = '') {
     t.inputs.some(x => x.name === k) && $('#in_' + k) && typeof setMany === 'function');
   added.forEach(([k, add]) => { values['in:' + k] = PresetMerge.withSpecial(PresetMerge.startOf(PSET.layer, cur, 'in:' + k), add).join(', '); });
   const pl = PresetMerge.plan(PSET.layer, cur, values, defaults);
+  const symSet = (PSET.layer || {}).set || {};      // the symmetry still the last preset's (plan keeps its base)
+  const symUntouched = 'sym' in symSet && PresetMerge.same(cur.sym, symSet.sym);
   Object.entries(pl.writes).forEach(([n, v]) => {
     if (n.startsWith('in:')) {
       const i = t.inputs.find(x => x.name === n.slice(3));
       if (i) setMany(t, i, String(v ?? '').split(/[\s,;]+/).filter(Boolean));
-    } else if (byName[n]) presetSetField(type, byName[n], v);
+    } else if (byName[n]) {
+      presetSetField(type, byName[n], v);
+    }
   });
+  const fs = $('#f_sym');                      // its mark: the preset's (not replaced by an input's), given back by Undo
+  if (fs) {                                    // - also when the value put back was the same and not written
+    const was = fs.dataset.given || '', g = PresetMerge.symGiven(was, fs.dataset.givenBefore, pl.mine, pl.restored, symUntouched);
+    if (g.given) fs.dataset.given = g.given; else delete fs.dataset.given;
+    if (g.before) fs.dataset.givenBefore = g.before; else delete fs.dataset.givenBefore;
+    if (g.given !== was) fs.dispatchEvent(new Event('change', {bubbles: true}));   // (a draft saves the new mark)
+  }
   const now = presetFormValues(t);
   PSET.layer = {base: pl.base, set: Object.fromEntries(pl.mine.map(n => [n, now[n]]))};
   PSET.written = Object.fromEntries(pl.mine.filter(n => !n.startsWith('in:')).map(n => [n, now[n]]));   // (status: changed since)

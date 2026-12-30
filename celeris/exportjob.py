@@ -240,6 +240,17 @@ class _Stacks:
         out = {}
         t0 = time.perf_counter()
         w0 = self.mrc.written
+        srcs = list(srcs)
+        todo = []                                   # the compact stacks' MRC copies, written by several threads
+        for s in srcs:                              # (MrcCopies.prepare: the same names as the loop below gives)
+            dest, real = os.path.join(d, self.name(s)), self.project.abs(s)
+            if not os.path.isfile(real):
+                raise ValueError(f"particle stack {real} is not there")
+            if is_compact(real):
+                if not self.keep_mrc and os.path.islink(dest):
+                    os.remove(dest)
+                todo.append((real, None if self.keep_mrc else dest))
+        self.mrc.prepare([t_[0] for t_ in todo], [t_[1] for t_ in todo])
         for s in srcs:
             n = self.name(s)
             dest, real = os.path.join(d, n), self.project.abs(s)
@@ -293,6 +304,7 @@ def write_images(project: Project, st: _Stacks, sub: str, stack, sl, sign, fit, 
     fit.odd. Each stack is read, corrected and written in chunks of chunk_bytes (CHUNK_BYTES; a consolidated stack of
     100k 512 px images was one 98 GiB array) into a float32 MRC written in parts. Returns each row's (path, new
     index)."""
+    import pandas as pd
     import torch
     from . import scratch
     from .optics import correct_images
@@ -303,8 +315,11 @@ def write_images(project: Project, st: _Stacks, sub: str, stack, sl, sign, fit, 
     t0, done = time.perf_counter(), 0
     box_a = box * apix
     chunk = max(batch, int((chunk_bytes or CHUNK_BYTES) // (4 * box * box)))
-    for s in np.unique(stack):
-        rows = np.flatnonzero(stack == s)
+    codes, names = pd.factorize(np.asarray(stack, dtype=object), sort=True)     # each stack's rows, grouped once (a
+    order = np.argsort(codes, kind="stable")                                  # mask per stack compared every row's
+    cuts = np.searchsorted(codes[order], np.arange(len(names) + 1))           # name with every stack's)
+    for k, s in enumerate(names):
+        rows = order[cuts[k]:cuts[k + 1]]
         un, first, inv = np.unique(sl[rows], return_index=True, return_inverse=True)
         path = scratch.local_path(project.abs(s))
         name = st.name(s)

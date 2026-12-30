@@ -1,0 +1,1314 @@
+{
+  "study": "Automatic B factor of Celeris Sharpen against relion_postprocess (RELION 5.0.1, --auto_bfac) on the same half maps and masks",
+  "script": "<development scripts>/review/sharpen_postprocess.py --devices cuda --repeats 1",
+  "maps": {
+    "guard_bgal": "EMPIAR-10204 half maps (regression-guard refinement)",
+    "guard_inx6": "EMPIAR-10291 half maps (regression-guard refinement)",
+    "r57_bgal": "EMPIAR-10204 consensus refinement half maps (row 57 rerun at the commit, 3.01 A)"
+  },
+  "arms_note": "_relion / _empirical: Celeris fit method; _mtf: MTF of the detector (K2, 200 kV) applied by both programs",
+  "code_commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+  "differences_a2": {
+    "guard_bgal_empirical": 5.79,
+    "guard_bgal_mtf": 5.19,
+    "guard_bgal_mtf_relion": 5.75,
+    "guard_bgal_relion": 5.68,
+    "guard_inx6_empirical": 11.8,
+    "guard_inx6_relion": 12.69,
+    "r57_bgal_mtf": 0.7,
+    "r57_bgal_nomtf": 1.24
+  },
+  "run": {
+    "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+    "card": "NVIDIA RTX 4500 Ada Generation",
+    "lsf_job": "96605",
+    "rerun": "Row 58 of the TBC-maps bundle at the commit: development script sharpen_postprocess.py --devices cuda --repeats 1 with RELION 5.0.1 relion_postprocess on the same half maps and masks; the guard maps are fixed inputs, the r57 maps come from row 57's consensus refinement of the same run."
+  },
+  "arms": {
+    "guard_bgal_empirical": {
+      "inputs": {
+        "half1": "<private>",
+        "half2": "<private>",
+        "mask": "<private>",
+        "out": "<private>",
+        "devices": [
+          "cuda"
+        ],
+        "repeats": 1,
+        "mtf": "",
+        "mtf_apix": 0,
+        "relion": "relion_postprocess",
+        "fit_method": "empirical"
+      },
+      "shape": [
+        256,
+        256,
+        256
+      ],
+      "apix": 1.2445310354232788,
+      "torch": "2.12.0+cu130",
+      "numpy": "2.5.4",
+      "threads": 4,
+      "celeris": {
+        "cuda_default": {
+          "b": -60.630081596795925,
+          "resolution_a": 3.034285191127232,
+          "interpolated_a": 3.0175311967533975,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 3.034285191127232,
+            "shells": 74,
+            "r2": 0.9056490541513004,
+            "mtf": false,
+            "weighted": false,
+            "method": "empirical",
+            "amplitude": "rms",
+            "masked": true,
+            "mtf_floor": null,
+            "mtf_extrapolation": null,
+            "slope": -15.157520399198981,
+            "intercept": 3.815751060785683,
+            "b_lower": -38.83616502585861,
+            "b_upper": -85.83812909240363
+          },
+          "times_s": [
+            1.2116161854937673
+          ],
+          "warnings": [],
+          "finite": true,
+          "content_to_a": 2.49,
+          "cc_mask_vs_relion_lowpass": 0.9991517115961898,
+          "fsc_mae": 0.0038169519134226794
+        },
+        "cuda_weighted": {
+          "b": -81.86296693050613,
+          "resolution_a": 3.034285191127232,
+          "interpolated_a": 3.017531199598097,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 3.034285191127232,
+            "shells": 74,
+            "r2": 0.894798960624382,
+            "mtf": false,
+            "weighted": true,
+            "method": "empirical",
+            "amplitude": "rms",
+            "masked": true,
+            "mtf_floor": null,
+            "mtf_extrapolation": null,
+            "slope": -20.465741732626533,
+            "intercept": 3.956261120525785,
+            "b_lower": -41.27374142065424,
+            "b_upper": -128.34441144519806
+          },
+          "times_s": [
+            0.37608647253364325
+          ],
+          "warnings": [
+            "curved Guinier plot: B -41 \u00c5\u00b2 over the lower half of the fit range, -128 \u00c5\u00b2 over the upper half. The automatic B -82 \u00c5\u00b2 lies between the two: no single B fits both halves (it sharpens one too much and the other too little). A b_factor nearer -128 \u00c5\u00b2 follows the finest resolutions, one nearer -41 \u00c5\u00b2 the middle ones; or use the locally filtered map (localres_filtered.mrc)"
+          ],
+          "finite": true,
+          "content_to_a": 2.49,
+          "cc_mask_vs_relion_lowpass": 0.9820300163966261,
+          "fsc_mae": 0.0038169470912817706
+        }
+      },
+      "relion": {
+        "native": {
+          "b": -54.83818,
+          "resolution_a": 3.034285,
+          "interpolated_a": 3.01632479793326,
+          "times_s": [
+            7.821870959363878
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2445310354232788",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10"
+          ]
+        },
+        "lowpass": {
+          "b": -54.83818,
+          "resolution_a": 3.034285,
+          "interpolated_a": 3.01632479793326,
+          "times_s": [
+            7.763329539448023
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2445310354232788",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10",
+            "--low_pass",
+            "-1"
+          ]
+        }
+      },
+      "ablations": {
+        "masked_rms_raw_to_fsc143": -60.630090957151126,
+        "masked_rms_raw_to_nyquist": -49.93380420435713,
+        "masked_rms_weighted_to_fsc143": -81.80762139176767,
+        "masked_rms_weighted_to_nyquist": -100.62274729428633,
+        "masked_mean_raw_to_fsc143": -60.74889416263104,
+        "masked_mean_raw_to_nyquist": -50.160148535561284,
+        "masked_mean_weighted_to_fsc143": -81.92642459724776,
+        "masked_mean_weighted_to_nyquist": -100.84012100234726,
+        "unmasked_rms_raw_to_fsc143": -10.23104631223863,
+        "unmasked_rms_raw_to_nyquist": -5.823416953151522,
+        "unmasked_rms_weighted_to_fsc143": -31.408576746855235,
+        "unmasked_rms_weighted_to_nyquist": -54.57982217997372,
+        "unmasked_mean_raw_to_fsc143": -10.567586565999582,
+        "unmasked_mean_raw_to_nyquist": -6.395962776613141,
+        "unmasked_mean_weighted_to_fsc143": -31.74511700061626,
+        "unmasked_mean_weighted_to_nyquist": -54.8382239810163
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+      "source_sha256": {
+        "sharpen.py": "ac7e7cc0ea4d39b53b3681c07abacde96ea4750e7eededcc7d2b72b60aa7d82a",
+        "mapfilter.py": "5084cbf766d0563931122a01b71472b2b27f54e296fc37b66c5f574d4c878312",
+        "localres.py": "a94cd1c138a8031f0b64e33a7d902ce5e6f58b4effb86e4b0d501bc30e235d7d",
+        "modelmaps.py": "0f478cbc9b3474e43697cf72d93f89c77b0e7691a5ce7825c7a1582503453315"
+      },
+      "relion_version": "RELION version: 5.0.1-commit-f6d3ad \nPrecision: BASE=double, CUDA-ACC=single",
+      "gpu": "NVIDIA RTX 4500 Ada Generation"
+    },
+    "guard_bgal_mtf": {
+      "inputs": {
+        "half1": "<private>",
+        "half2": "<private>",
+        "mask": "<private>",
+        "out": "<private>",
+        "devices": [
+          "cuda"
+        ],
+        "repeats": 1,
+        "mtf": "<private>",
+        "mtf_apix": 0.885,
+        "relion": "relion_postprocess",
+        "fit_method": "empirical"
+      },
+      "shape": [
+        256,
+        256,
+        256
+      ],
+      "apix": 1.2445310354232788,
+      "torch": "2.12.0+cu130",
+      "numpy": "2.5.4",
+      "threads": 4,
+      "celeris": {
+        "cuda_default": {
+          "b": -32.48616818302272,
+          "resolution_a": 3.034285191127232,
+          "interpolated_a": 3.0175311896056156,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 3.034285191127232,
+            "shells": 74,
+            "r2": 0.730096140993487,
+            "mtf": true,
+            "weighted": false,
+            "method": "empirical",
+            "amplitude": "rms",
+            "masked": true,
+            "mtf_floor": 0.05,
+            "mtf_extrapolation": "constant",
+            "slope": -8.12154204575568,
+            "intercept": 3.8724742034294968,
+            "b_lower": -9.623553396753406,
+            "b_upper": -58.36485022771334
+          },
+          "times_s": [
+            1.4277812568470836
+          ],
+          "warnings": [
+            "Guinier fit on 74 shells, r\u00b2 0.73: the B-factor is uncertain; set b_factor yourself"
+          ],
+          "finite": true,
+          "content_to_a": 2.49,
+          "cc_mask_vs_relion_lowpass": 0.9993276589425153,
+          "fsc_mae": 0.0038169484355149398
+        },
+        "cuda_weighted": {
+          "b": -53.7190787265305,
+          "resolution_a": 3.034285191127232,
+          "interpolated_a": 3.0175311967533975,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 3.034285191127232,
+            "shells": 74,
+            "r2": 0.7818780761824079,
+            "mtf": true,
+            "weighted": true,
+            "method": "empirical",
+            "amplitude": "rms",
+            "masked": true,
+            "mtf_floor": 0.05,
+            "mtf_extrapolation": "constant",
+            "slope": -13.429769681632624,
+            "intercept": 4.012984562077203,
+            "b_lower": -12.061159229326199,
+            "b_upper": -100.87118426549353
+          },
+          "times_s": [
+            0.4012570260092616
+          ],
+          "warnings": [
+            "curved Guinier plot: B -12 \u00c5\u00b2 over the lower half of the fit range, -101 \u00c5\u00b2 over the upper half. The automatic B -54 \u00c5\u00b2 lies between the two: no single B fits both halves (it sharpens one too much and the other too little). A b_factor nearer -101 \u00c5\u00b2 follows the finest resolutions, one nearer -12 \u00c5\u00b2 the middle ones; or use the locally filtered map (localres_filtered.mrc)",
+            "Guinier fit on 74 shells, r\u00b2 0.78: the B-factor is uncertain; set b_factor yourself"
+          ],
+          "finite": true,
+          "content_to_a": 2.49,
+          "cc_mask_vs_relion_lowpass": 0.983142370484094,
+          "fsc_mae": 0.003816951465951286
+        }
+      },
+      "relion": {
+        "native": {
+          "b": -27.29738,
+          "resolution_a": 3.034285,
+          "interpolated_a": 3.01632479793326,
+          "times_s": [
+            9.279073797166348
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2445310354232788",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10",
+            "--mtf",
+            "<private>",
+            "--mtf_angpix",
+            "0.885"
+          ]
+        },
+        "lowpass": {
+          "b": -27.29738,
+          "resolution_a": 3.034285,
+          "interpolated_a": 3.01632479793326,
+          "times_s": [
+            10.29141659475863
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2445310354232788",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10",
+            "--low_pass",
+            "-1",
+            "--mtf",
+            "<private>",
+            "--mtf_angpix",
+            "0.885"
+          ]
+        }
+      },
+      "ablations": {
+        "masked_rms_raw_to_fsc143": -32.48618357046056,
+        "masked_rms_raw_to_nyquist": -22.533317144290038,
+        "masked_rms_weighted_to_fsc143": -53.66371400507713,
+        "masked_rms_weighted_to_nyquist": -73.08321659995968,
+        "masked_mean_raw_to_fsc143": -32.60498677594055,
+        "masked_mean_raw_to_nyquist": -22.759661475494138,
+        "masked_mean_weighted_to_fsc143": -53.782517210557195,
+        "masked_mean_weighted_to_nyquist": -73.30059030802056,
+        "unmasked_rms_raw_to_fsc143": 17.91286107445194,
+        "unmasked_rms_raw_to_nyquist": 21.57707010691562,
+        "unmasked_rms_weighted_to_fsc143": -3.264669360164696,
+        "unmasked_rms_weighted_to_nyquist": -27.040291485646993,
+        "unmasked_mean_raw_to_fsc143": 17.576320820690857,
+        "unmasked_mean_raw_to_nyquist": 21.00452428345397,
+        "unmasked_mean_weighted_to_fsc143": -3.601209613925715,
+        "unmasked_mean_weighted_to_nyquist": -27.298693286689677
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+      "source_sha256": {
+        "sharpen.py": "ac7e7cc0ea4d39b53b3681c07abacde96ea4750e7eededcc7d2b72b60aa7d82a",
+        "mapfilter.py": "5084cbf766d0563931122a01b71472b2b27f54e296fc37b66c5f574d4c878312",
+        "localres.py": "a94cd1c138a8031f0b64e33a7d902ce5e6f58b4effb86e4b0d501bc30e235d7d",
+        "modelmaps.py": "0f478cbc9b3474e43697cf72d93f89c77b0e7691a5ce7825c7a1582503453315"
+      },
+      "relion_version": "RELION version: 5.0.1-commit-f6d3ad \nPrecision: BASE=double, CUDA-ACC=single",
+      "gpu": "NVIDIA RTX 4500 Ada Generation"
+    },
+    "guard_bgal_mtf_relion": {
+      "inputs": {
+        "half1": "<private>",
+        "half2": "<private>",
+        "mask": "<private>",
+        "out": "<private>",
+        "devices": [
+          "cuda"
+        ],
+        "repeats": 1,
+        "mtf": "<private>",
+        "mtf_apix": 0.885,
+        "relion": "relion_postprocess",
+        "fit_method": "relion"
+      },
+      "shape": [
+        256,
+        256,
+        256
+      ],
+      "apix": 1.2445310354232788,
+      "torch": "2.12.0+cu130",
+      "numpy": "2.5.4",
+      "threads": 4,
+      "celeris": {
+        "cuda_default": {
+          "b": -33.04925400383321,
+          "resolution_a": 3.034285191127232,
+          "interpolated_a": 3.0175311967533975,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 2.4890620708465576,
+            "shells": 95,
+            "r2": 0.5124807009922989,
+            "mtf": true,
+            "weighted": true,
+            "method": "relion",
+            "amplitude": "mean",
+            "masked": false,
+            "mtf_floor": 0.05,
+            "mtf_extrapolation": "constant",
+            "slope": -8.262313500958303,
+            "intercept": 4.120256182446499,
+            "b_lower": 18.5737253231551,
+            "b_upper": -75.13679466844596
+          },
+          "times_s": [
+            1.3048576982691884
+          ],
+          "warnings": [
+            "curved Guinier plot: B 19 \u00c5\u00b2 over the lower half of the fit range, -75 \u00c5\u00b2 over the upper half. The automatic B -33 \u00c5\u00b2 lies between the two: no single B fits both halves (it sharpens one too much and the other too little). A b_factor nearer -75 \u00c5\u00b2 follows the finest resolutions, one nearer 19 \u00c5\u00b2 the middle ones; or use the locally filtered map (localres_filtered.mrc)",
+            "Guinier fit on 95 shells, r\u00b2 0.51: the B-factor is uncertain; set b_factor yourself"
+          ],
+          "finite": true,
+          "content_to_a": 2.49,
+          "cc_mask_vs_relion_lowpass": 0.9991765953234595,
+          "fsc_mae": 0.0038169505291717433
+        }
+      },
+      "relion": {
+        "native": {
+          "b": -27.29738,
+          "resolution_a": 3.034285,
+          "interpolated_a": 3.01632479793326,
+          "times_s": [
+            8.41178188007325
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2445310354232788",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10",
+            "--mtf",
+            "<private>",
+            "--mtf_angpix",
+            "0.885"
+          ]
+        },
+        "lowpass": {
+          "b": -27.29738,
+          "resolution_a": 3.034285,
+          "interpolated_a": 3.01632479793326,
+          "times_s": [
+            8.034598997794092
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2445310354232788",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10",
+            "--low_pass",
+            "-1",
+            "--mtf",
+            "<private>",
+            "--mtf_angpix",
+            "0.885"
+          ]
+        }
+      },
+      "ablations": {
+        "masked_rms_raw_to_fsc143": -32.48618357046056,
+        "masked_rms_raw_to_nyquist": -22.533317144290038,
+        "masked_rms_weighted_to_fsc143": -53.66371400507713,
+        "masked_rms_weighted_to_nyquist": -73.08321659995968,
+        "masked_mean_raw_to_fsc143": -32.60498677594055,
+        "masked_mean_raw_to_nyquist": -22.759661475494138,
+        "masked_mean_weighted_to_fsc143": -53.782517210557195,
+        "masked_mean_weighted_to_nyquist": -73.30059030802056,
+        "unmasked_rms_raw_to_fsc143": 17.91286107445194,
+        "unmasked_rms_raw_to_nyquist": 21.57707010691562,
+        "unmasked_rms_weighted_to_fsc143": -3.264669360164696,
+        "unmasked_rms_weighted_to_nyquist": -27.040291485646993,
+        "unmasked_mean_raw_to_fsc143": 17.576320820690857,
+        "unmasked_mean_raw_to_nyquist": 21.00452428345397,
+        "unmasked_mean_weighted_to_fsc143": -3.601209613925715,
+        "unmasked_mean_weighted_to_nyquist": -27.298693286689677
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+      "source_sha256": {
+        "sharpen.py": "ac7e7cc0ea4d39b53b3681c07abacde96ea4750e7eededcc7d2b72b60aa7d82a",
+        "mapfilter.py": "5084cbf766d0563931122a01b71472b2b27f54e296fc37b66c5f574d4c878312",
+        "localres.py": "a94cd1c138a8031f0b64e33a7d902ce5e6f58b4effb86e4b0d501bc30e235d7d",
+        "modelmaps.py": "0f478cbc9b3474e43697cf72d93f89c77b0e7691a5ce7825c7a1582503453315"
+      },
+      "relion_version": "RELION version: 5.0.1-commit-f6d3ad \nPrecision: BASE=double, CUDA-ACC=single",
+      "gpu": "NVIDIA RTX 4500 Ada Generation"
+    },
+    "guard_bgal_relion": {
+      "inputs": {
+        "half1": "<private>",
+        "half2": "<private>",
+        "mask": "<private>",
+        "out": "<private>",
+        "devices": [
+          "cuda"
+        ],
+        "repeats": 1,
+        "mtf": "",
+        "mtf_apix": 0,
+        "relion": "relion_postprocess",
+        "fit_method": "relion"
+      },
+      "shape": [
+        256,
+        256,
+        256
+      ],
+      "apix": 1.2445310354232788,
+      "torch": "2.12.0+cu130",
+      "numpy": "2.5.4",
+      "threads": 4,
+      "celeris": {
+        "cuda_default": {
+          "b": -60.51982482038811,
+          "resolution_a": 3.034285191127232,
+          "interpolated_a": 3.0175311967533975,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 2.4890620708465576,
+            "shells": 95,
+            "r2": 0.7841144607659766,
+            "mtf": false,
+            "weighted": true,
+            "method": "relion",
+            "amplitude": "mean",
+            "masked": false,
+            "mtf_floor": null,
+            "mtf_extrapolation": null,
+            "slope": -15.129956205097027,
+            "intercept": 4.056444337918822,
+            "b_lower": -10.330847791436772,
+            "b_upper": -101.67817868468207
+          },
+          "times_s": [
+            1.2091933283954859
+          ],
+          "warnings": [
+            "curved Guinier plot: B -10 \u00c5\u00b2 over the lower half of the fit range, -102 \u00c5\u00b2 over the upper half. The automatic B -61 \u00c5\u00b2 lies between the two: no single B fits both halves (it sharpens one too much and the other too little). A b_factor nearer -102 \u00c5\u00b2 follows the finest resolutions, one nearer -10 \u00c5\u00b2 the middle ones; or use the locally filtered map (localres_filtered.mrc)",
+            "Guinier fit on 95 shells, r\u00b2 0.78: the B-factor is uncertain; set b_factor yourself"
+          ],
+          "finite": true,
+          "content_to_a": 2.49,
+          "cc_mask_vs_relion_lowpass": 0.9991833310681647,
+          "fsc_mae": 0.0038169485519302616
+        }
+      },
+      "relion": {
+        "native": {
+          "b": -54.83818,
+          "resolution_a": 3.034285,
+          "interpolated_a": 3.01632479793326,
+          "times_s": [
+            7.788078890182078
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2445310354232788",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10"
+          ]
+        },
+        "lowpass": {
+          "b": -54.83818,
+          "resolution_a": 3.034285,
+          "interpolated_a": 3.01632479793326,
+          "times_s": [
+            7.71613518986851
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2445310354232788",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10",
+            "--low_pass",
+            "-1"
+          ]
+        }
+      },
+      "ablations": {
+        "masked_rms_raw_to_fsc143": -60.630090957151126,
+        "masked_rms_raw_to_nyquist": -49.93380420435713,
+        "masked_rms_weighted_to_fsc143": -81.80762139176767,
+        "masked_rms_weighted_to_nyquist": -100.62274729428633,
+        "masked_mean_raw_to_fsc143": -60.74889416263104,
+        "masked_mean_raw_to_nyquist": -50.160148535561284,
+        "masked_mean_weighted_to_fsc143": -81.92642459724776,
+        "masked_mean_weighted_to_nyquist": -100.84012100234726,
+        "unmasked_rms_raw_to_fsc143": -10.23104631223863,
+        "unmasked_rms_raw_to_nyquist": -5.823416953151522,
+        "unmasked_rms_weighted_to_fsc143": -31.408576746855235,
+        "unmasked_rms_weighted_to_nyquist": -54.57982217997372,
+        "unmasked_mean_raw_to_fsc143": -10.567586565999582,
+        "unmasked_mean_raw_to_nyquist": -6.395962776613141,
+        "unmasked_mean_weighted_to_fsc143": -31.74511700061626,
+        "unmasked_mean_weighted_to_nyquist": -54.8382239810163
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+      "source_sha256": {
+        "sharpen.py": "ac7e7cc0ea4d39b53b3681c07abacde96ea4750e7eededcc7d2b72b60aa7d82a",
+        "mapfilter.py": "5084cbf766d0563931122a01b71472b2b27f54e296fc37b66c5f574d4c878312",
+        "localres.py": "a94cd1c138a8031f0b64e33a7d902ce5e6f58b4effb86e4b0d501bc30e235d7d",
+        "modelmaps.py": "0f478cbc9b3474e43697cf72d93f89c77b0e7691a5ce7825c7a1582503453315"
+      },
+      "relion_version": "RELION version: 5.0.1-commit-f6d3ad \nPrecision: BASE=double, CUDA-ACC=single",
+      "gpu": "NVIDIA RTX 4500 Ada Generation"
+    },
+    "guard_inx6_empirical": {
+      "inputs": {
+        "half1": "<private>",
+        "half2": "<private>",
+        "mask": "<private>",
+        "out": "<private>",
+        "devices": [
+          "cuda"
+        ],
+        "repeats": 1,
+        "mtf": "",
+        "mtf_apix": 0,
+        "relion": "relion_postprocess",
+        "fit_method": "empirical"
+      },
+      "shape": [
+        240,
+        240,
+        240
+      ],
+      "apix": 1.2319999933242798,
+      "torch": "2.12.0+cu130",
+      "numpy": "2.5.4",
+      "threads": 4,
+      "celeris": {
+        "cuda_default": {
+          "b": -145.6725747479268,
+          "resolution_a": 3.4785882164450252,
+          "interpolated_a": 3.4492484427488934,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 3.4785882164450252,
+            "shells": 56,
+            "r2": 0.8982582753499642,
+            "mtf": false,
+            "weighted": false,
+            "method": "empirical",
+            "amplitude": "rms",
+            "masked": true,
+            "mtf_floor": null,
+            "mtf_extrapolation": null,
+            "slope": -36.4181436869817,
+            "intercept": 3.7550306989182403,
+            "b_lower": -172.36505340831425,
+            "b_upper": -219.89545275381187
+          },
+          "times_s": [
+            1.322650528512895
+          ],
+          "warnings": [],
+          "finite": true,
+          "content_to_a": 2.46,
+          "cc_mask_vs_relion_lowpass": 0.9962454823488047,
+          "fsc_mae": 0.0042040570725606794
+        },
+        "cuda_weighted": {
+          "b": -167.49672459898193,
+          "resolution_a": 3.4785882164450252,
+          "interpolated_a": 3.4492484427488934,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 3.4785882164450252,
+            "shells": 56,
+            "r2": 0.8825445374217182,
+            "mtf": false,
+            "weighted": true,
+            "method": "empirical",
+            "amplitude": "rms",
+            "masked": true,
+            "mtf_floor": null,
+            "mtf_extrapolation": null,
+            "slope": -41.87418114974548,
+            "intercept": 3.896833818023818,
+            "b_lower": -174.3925759032895,
+            "b_upper": -270.8484889745484
+          },
+          "times_s": [
+            0.29818954411894083
+          ],
+          "warnings": [
+            "curved Guinier plot: B -174 \u00c5\u00b2 over the lower half of the fit range, -271 \u00c5\u00b2 over the upper half. The automatic B -167 \u00c5\u00b2 sharpens the middle resolutions too much and the finest too little: sharpen again with b_factor between the two, or use the locally filtered map (localres_filtered.mrc)"
+          ],
+          "finite": true,
+          "content_to_a": 2.46,
+          "cc_mask_vs_relion_lowpass": 0.9977404828640175,
+          "fsc_mae": 0.004204058203729557
+        }
+      },
+      "relion": {
+        "native": {
+          "b": -157.47389,
+          "resolution_a": 3.43814,
+          "interpolated_a": 3.433681246879576,
+          "times_s": [
+            4.183525238186121
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2319999933242798",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10"
+          ]
+        },
+        "lowpass": {
+          "b": -157.47389,
+          "resolution_a": 3.43814,
+          "interpolated_a": 3.433681246879576,
+          "times_s": [
+            4.109196178615093
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2319999933242798",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10",
+            "--low_pass",
+            "-1"
+          ]
+        }
+      },
+      "ablations": {
+        "masked_rms_raw_to_fsc143": -145.6725955579377,
+        "masked_rms_raw_to_nyquist": -97.37193995716329,
+        "masked_rms_weighted_to_fsc143": -166.0814087065458,
+        "masked_rms_weighted_to_nyquist": -210.27797470818982,
+        "masked_mean_raw_to_fsc143": -145.22603352768567,
+        "masked_mean_raw_to_nyquist": -97.23540946602914,
+        "masked_mean_weighted_to_fsc143": -165.6348466762939,
+        "masked_mean_weighted_to_nyquist": -209.9166407788871,
+        "unmasked_rms_raw_to_fsc143": -108.59519643172504,
+        "unmasked_rms_raw_to_nyquist": -54.70311786421086,
+        "unmasked_rms_weighted_to_fsc143": -129.00400958033322,
+        "unmasked_rms_weighted_to_nyquist": -157.78783300590618,
+        "unmasked_mean_raw_to_fsc143": -108.15094355883889,
+        "unmasked_mean_raw_to_nyquist": -54.71021618645321,
+        "unmasked_mean_weighted_to_fsc143": -128.559756707447,
+        "unmasked_mean_weighted_to_nyquist": -157.47384755287743
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+      "source_sha256": {
+        "sharpen.py": "ac7e7cc0ea4d39b53b3681c07abacde96ea4750e7eededcc7d2b72b60aa7d82a",
+        "mapfilter.py": "5084cbf766d0563931122a01b71472b2b27f54e296fc37b66c5f574d4c878312",
+        "localres.py": "a94cd1c138a8031f0b64e33a7d902ce5e6f58b4effb86e4b0d501bc30e235d7d",
+        "modelmaps.py": "0f478cbc9b3474e43697cf72d93f89c77b0e7691a5ce7825c7a1582503453315"
+      },
+      "relion_version": "RELION version: 5.0.1-commit-f6d3ad \nPrecision: BASE=double, CUDA-ACC=single",
+      "gpu": "NVIDIA RTX 4500 Ada Generation"
+    },
+    "guard_inx6_relion": {
+      "inputs": {
+        "half1": "<private>",
+        "half2": "<private>",
+        "mask": "<private>",
+        "out": "<private>",
+        "devices": [
+          "cuda"
+        ],
+        "repeats": 1,
+        "mtf": "",
+        "mtf_apix": 0,
+        "relion": "relion_postprocess",
+        "fit_method": "relion"
+      },
+      "shape": [
+        240,
+        240,
+        240
+      ],
+      "apix": 1.2319999933242798,
+      "torch": "2.12.0+cu130",
+      "numpy": "2.5.4",
+      "threads": 4,
+      "celeris": {
+        "cuda_default": {
+          "b": -144.77978467192605,
+          "resolution_a": 3.4785882164450252,
+          "interpolated_a": 3.4492484427488934,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 2.4639999866485596,
+            "shells": 61,
+            "r2": 0.9108328552264148,
+            "mtf": false,
+            "weighted": true,
+            "method": "relion",
+            "amplitude": "mean",
+            "masked": false,
+            "mtf_floor": null,
+            "mtf_extrapolation": null,
+            "slope": -36.19494616798151,
+            "intercept": 3.661778173861372,
+            "b_lower": -140.22693508935785,
+            "b_upper": -210.63913406325523
+          },
+          "times_s": [
+            1.0705654863268137
+          ],
+          "warnings": [
+            "curved Guinier plot: B -140 \u00c5\u00b2 over the lower half of the fit range, -211 \u00c5\u00b2 over the upper half. The automatic B -145 \u00c5\u00b2 lies between the two: no single B fits both halves (it sharpens one too much and the other too little). A b_factor nearer -211 \u00c5\u00b2 follows the finest resolutions, one nearer -140 \u00c5\u00b2 the middle ones; or use the locally filtered map (localres_filtered.mrc)"
+          ],
+          "finite": true,
+          "content_to_a": 2.46,
+          "cc_mask_vs_relion_lowpass": 0.9959186727642254,
+          "fsc_mae": 0.004204061947452281
+        }
+      },
+      "relion": {
+        "native": {
+          "b": -157.47389,
+          "resolution_a": 3.43814,
+          "interpolated_a": 3.433681246879576,
+          "times_s": [
+            3.875381924211979
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2319999933242798",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10"
+          ]
+        },
+        "lowpass": {
+          "b": -157.47389,
+          "resolution_a": 3.43814,
+          "interpolated_a": 3.433681246879576,
+          "times_s": [
+            3.8990806825459003
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2319999933242798",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10",
+            "--low_pass",
+            "-1"
+          ]
+        }
+      },
+      "ablations": {
+        "masked_rms_raw_to_fsc143": -145.6725955579377,
+        "masked_rms_raw_to_nyquist": -97.37193995716329,
+        "masked_rms_weighted_to_fsc143": -166.0814087065458,
+        "masked_rms_weighted_to_nyquist": -210.27797470818982,
+        "masked_mean_raw_to_fsc143": -145.22603352768567,
+        "masked_mean_raw_to_nyquist": -97.23540946602914,
+        "masked_mean_weighted_to_fsc143": -165.6348466762939,
+        "masked_mean_weighted_to_nyquist": -209.9166407788871,
+        "unmasked_rms_raw_to_fsc143": -108.59519643172504,
+        "unmasked_rms_raw_to_nyquist": -54.70311786421086,
+        "unmasked_rms_weighted_to_fsc143": -129.00400958033322,
+        "unmasked_rms_weighted_to_nyquist": -157.78783300590618,
+        "unmasked_mean_raw_to_fsc143": -108.15094355883889,
+        "unmasked_mean_raw_to_nyquist": -54.71021618645321,
+        "unmasked_mean_weighted_to_fsc143": -128.559756707447,
+        "unmasked_mean_weighted_to_nyquist": -157.47384755287743
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+      "source_sha256": {
+        "sharpen.py": "ac7e7cc0ea4d39b53b3681c07abacde96ea4750e7eededcc7d2b72b60aa7d82a",
+        "mapfilter.py": "5084cbf766d0563931122a01b71472b2b27f54e296fc37b66c5f574d4c878312",
+        "localres.py": "a94cd1c138a8031f0b64e33a7d902ce5e6f58b4effb86e4b0d501bc30e235d7d",
+        "modelmaps.py": "0f478cbc9b3474e43697cf72d93f89c77b0e7691a5ce7825c7a1582503453315"
+      },
+      "relion_version": "RELION version: 5.0.1-commit-f6d3ad \nPrecision: BASE=double, CUDA-ACC=single",
+      "gpu": "NVIDIA RTX 4500 Ada Generation"
+    },
+    "r57_bgal_mtf": {
+      "inputs": {
+        "half1": "<private>",
+        "half2": "<private>",
+        "mask": "<private>",
+        "out": "<private>",
+        "devices": [
+          "cuda"
+        ],
+        "repeats": 1,
+        "mtf": "<private>",
+        "mtf_apix": 0.885,
+        "relion": "relion_postprocess",
+        "fit_method": "empirical"
+      },
+      "shape": [
+        256,
+        256,
+        256
+      ],
+      "apix": 1.2445310354232788,
+      "torch": "2.12.0+cu130",
+      "numpy": "2.5.4",
+      "threads": 4,
+      "celeris": {
+        "cuda_default": {
+          "b": -35.55854872717536,
+          "resolution_a": 3.005659859135466,
+          "interpolated_a": 2.9937451019710966,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 3.005659859135466,
+            "shells": 75,
+            "r2": 0.766478224701952,
+            "mtf": true,
+            "weighted": false,
+            "method": "empirical",
+            "amplitude": "rms",
+            "masked": true,
+            "mtf_floor": 0.05,
+            "mtf_extrapolation": "constant",
+            "slope": -8.88963718179384,
+            "intercept": 3.880926419952085,
+            "b_lower": -11.387766678266445,
+            "b_upper": -60.91016326648734
+          },
+          "times_s": [
+            1.3244261108338833
+          ],
+          "warnings": [
+            "Guinier fit on 75 shells, r\u00b2 0.77: the B-factor is uncertain; set b_factor yourself"
+          ],
+          "finite": true,
+          "content_to_a": 2.49,
+          "cc_mask_vs_relion_lowpass": 0.9980357936867835,
+          "fsc_mae": 0.004517823548020094
+        },
+        "cuda_weighted": {
+          "b": -56.75814934585871,
+          "resolution_a": 3.005659859135466,
+          "interpolated_a": 2.9937451019710966,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 3.005659859135466,
+            "shells": 75,
+            "r2": 0.8016884655134888,
+            "mtf": true,
+            "weighted": true,
+            "method": "empirical",
+            "amplitude": "rms",
+            "masked": true,
+            "mtf_floor": 0.05,
+            "mtf_extrapolation": "constant",
+            "slope": -14.189537336464678,
+            "intercept": 4.023412218303573,
+            "b_lower": -13.66995237687976,
+            "b_upper": -102.82250050166273
+          },
+          "times_s": [
+            0.38229290395975113
+          ],
+          "warnings": [
+            "curved Guinier plot: B -14 \u00c5\u00b2 over the lower half of the fit range, -103 \u00c5\u00b2 over the upper half. The automatic B -57 \u00c5\u00b2 lies between the two: no single B fits both halves (it sharpens one too much and the other too little). A b_factor nearer -103 \u00c5\u00b2 follows the finest resolutions, one nearer -14 \u00c5\u00b2 the middle ones; or use the locally filtered map (localres_filtered.mrc)"
+          ],
+          "finite": true,
+          "content_to_a": 2.49,
+          "cc_mask_vs_relion_lowpass": 0.9873609193104672,
+          "fsc_mae": 0.004517822573041774
+        }
+      },
+      "relion": {
+        "native": {
+          "b": -34.8566,
+          "resolution_a": 2.97757,
+          "interpolated_a": 2.962629736365003,
+          "times_s": [
+            7.798551993444562
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2445310354232788",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10",
+            "--mtf",
+            "<private>",
+            "--mtf_angpix",
+            "0.885"
+          ]
+        },
+        "lowpass": {
+          "b": -34.8566,
+          "resolution_a": 2.97757,
+          "interpolated_a": 2.962629736365003,
+          "times_s": [
+            8.15218523144722
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2445310354232788",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10",
+            "--low_pass",
+            "-1",
+            "--mtf",
+            "<private>",
+            "--mtf_angpix",
+            "0.885"
+          ]
+        }
+      },
+      "ablations": {
+        "masked_rms_raw_to_fsc143": -35.55854893571197,
+        "masked_rms_raw_to_nyquist": -25.785108128160395,
+        "masked_rms_weighted_to_fsc143": -56.26390722803129,
+        "masked_rms_weighted_to_nyquist": -69.51586391094172,
+        "masked_mean_raw_to_fsc143": -35.69829350170237,
+        "masked_mean_raw_to_nyquist": -26.04596039435773,
+        "masked_mean_weighted_to_fsc143": -56.403651794021656,
+        "masked_mean_weighted_to_nyquist": -69.74559391868836,
+        "unmasked_rms_raw_to_fsc143": 1.6722597782889934,
+        "unmasked_rms_raw_to_nyquist": 7.452256004416808,
+        "unmasked_rms_weighted_to_fsc143": -19.03309851403025,
+        "unmasked_rms_weighted_to_nyquist": -34.63096645859306,
+        "unmasked_mean_raw_to_fsc143": 1.4110761245524635,
+        "unmasked_mean_raw_to_nyquist": 6.840603246297566,
+        "unmasked_mean_weighted_to_fsc143": -19.294282167766827,
+        "unmasked_mean_weighted_to_nyquist": -34.85779288136467
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+      "source_sha256": {
+        "sharpen.py": "ac7e7cc0ea4d39b53b3681c07abacde96ea4750e7eededcc7d2b72b60aa7d82a",
+        "mapfilter.py": "5084cbf766d0563931122a01b71472b2b27f54e296fc37b66c5f574d4c878312",
+        "localres.py": "a94cd1c138a8031f0b64e33a7d902ce5e6f58b4effb86e4b0d501bc30e235d7d",
+        "modelmaps.py": "0f478cbc9b3474e43697cf72d93f89c77b0e7691a5ce7825c7a1582503453315"
+      },
+      "relion_version": "RELION version: 5.0.1-commit-f6d3ad \nPrecision: BASE=double, CUDA-ACC=single",
+      "gpu": "NVIDIA RTX 4500 Ada Generation"
+    },
+    "r57_bgal_nomtf": {
+      "inputs": {
+        "half1": "<private>",
+        "half2": "<private>",
+        "mask": "<private>",
+        "out": "<private>",
+        "devices": [
+          "cuda"
+        ],
+        "repeats": 1,
+        "mtf": "",
+        "mtf_apix": 0,
+        "relion": "relion_postprocess",
+        "fit_method": "empirical"
+      },
+      "shape": [
+        256,
+        256,
+        256
+      ],
+      "apix": 1.2445310354232788,
+      "torch": "2.12.0+cu130",
+      "numpy": "2.5.4",
+      "threads": 4,
+      "celeris": {
+        "cuda_default": {
+          "b": -63.67274708559466,
+          "resolution_a": 3.005659859135466,
+          "interpolated_a": 2.9937450722361967,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 3.005659859135466,
+            "shells": 75,
+            "r2": 0.9147704272645942,
+            "mtf": false,
+            "weighted": false,
+            "method": "empirical",
+            "amplitude": "rms",
+            "masked": true,
+            "mtf_floor": null,
+            "mtf_extrapolation": null,
+            "slope": -15.918186771398664,
+            "intercept": 3.8239314659270365,
+            "b_lower": -40.600376527643355,
+            "b_upper": -88.35363214648146
+          },
+          "times_s": [
+            1.27152363024652
+          ],
+          "warnings": [],
+          "finite": true,
+          "content_to_a": 2.49,
+          "cc_mask_vs_relion_lowpass": 0.9980485856729323,
+          "fsc_mae": 0.004517817479871444
+        },
+        "cuda_weighted": {
+          "b": -84.87232742898445,
+          "resolution_a": 3.005659859135466,
+          "interpolated_a": 2.9937450722361967,
+          "fit": {
+            "from_a": 10.0,
+            "to_a": 3.005659859135466,
+            "shells": 75,
+            "r2": 0.9023735182541887,
+            "mtf": false,
+            "weighted": true,
+            "method": "empirical",
+            "amplitude": "rms",
+            "masked": true,
+            "mtf_floor": null,
+            "mtf_extrapolation": null,
+            "slope": -21.218081857246112,
+            "intercept": 3.9664169207291224,
+            "b_lower": -42.88255599591629,
+            "b_upper": -130.26593245424723
+          },
+          "times_s": [
+            0.36613352317363024
+          ],
+          "warnings": [
+            "curved Guinier plot: B -43 \u00c5\u00b2 over the lower half of the fit range, -130 \u00c5\u00b2 over the upper half. The automatic B -85 \u00c5\u00b2 lies between the two: no single B fits both halves (it sharpens one too much and the other too little). A b_factor nearer -130 \u00c5\u00b2 follows the finest resolutions, one nearer -43 \u00c5\u00b2 the middle ones; or use the locally filtered map (localres_filtered.mrc)"
+          ],
+          "finite": true,
+          "content_to_a": 2.49,
+          "cc_mask_vs_relion_lowpass": 0.9865772097545501,
+          "fsc_mae": 0.004517820171975761
+        }
+      },
+      "relion": {
+        "native": {
+          "b": -62.43131,
+          "resolution_a": 2.97757,
+          "interpolated_a": 2.962629736365003,
+          "times_s": [
+            7.733952306210995
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2445310354232788",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10"
+          ]
+        },
+        "lowpass": {
+          "b": -62.43131,
+          "resolution_a": 2.97757,
+          "interpolated_a": 2.962629736365003,
+          "times_s": [
+            7.708976466208696
+          ],
+          "command": [
+            "relion_postprocess",
+            "--i",
+            "<private>",
+            "--i2",
+            "<private>",
+            "--mask",
+            "<private>",
+            "--angpix",
+            "1.2445310354232788",
+            "--o",
+            "<private>",
+            "--auto_bfac",
+            "--autob_lowres",
+            "10",
+            "--low_pass",
+            "-1"
+          ]
+        }
+      },
+      "ablations": {
+        "masked_rms_raw_to_fsc143": -63.67273716895682,
+        "masked_rms_raw_to_nyquist": -53.18559518822752,
+        "masked_rms_weighted_to_fsc143": -84.3780954612762,
+        "masked_rms_weighted_to_nyquist": -97.08944939419565,
+        "masked_mean_raw_to_fsc143": -63.81248173494725,
+        "masked_mean_raw_to_nyquist": -53.44644745442486,
+        "masked_mean_weighted_to_fsc143": -84.51784002726649,
+        "masked_mean_weighted_to_nyquist": -97.31917940194229,
+        "unmasked_rms_raw_to_fsc143": -26.441928454955804,
+        "unmasked_rms_raw_to_nyquist": -19.948231055650286,
+        "unmasked_rms_weighted_to_fsc143": -47.14728674727521,
+        "unmasked_rms_weighted_to_nyquist": -62.20455194184696,
+        "unmasked_mean_raw_to_fsc143": -26.70311210869242,
+        "unmasked_mean_raw_to_nyquist": -20.55988381376955,
+        "unmasked_mean_weighted_to_fsc143": -47.4084704010117,
+        "unmasked_mean_weighted_to_nyquist": -62.43137836461852
+      },
+      "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+      "source_sha256": {
+        "sharpen.py": "ac7e7cc0ea4d39b53b3681c07abacde96ea4750e7eededcc7d2b72b60aa7d82a",
+        "mapfilter.py": "5084cbf766d0563931122a01b71472b2b27f54e296fc37b66c5f574d4c878312",
+        "localres.py": "a94cd1c138a8031f0b64e33a7d902ce5e6f58b4effb86e4b0d501bc30e235d7d",
+        "modelmaps.py": "0f478cbc9b3474e43697cf72d93f89c77b0e7691a5ce7825c7a1582503453315"
+      },
+      "relion_version": "RELION version: 5.0.1-commit-f6d3ad \nPrecision: BASE=double, CUDA-ACC=single",
+      "gpu": "NVIDIA RTX 4500 Ada Generation"
+    }
+  }
+}

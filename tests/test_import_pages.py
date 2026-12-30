@@ -92,10 +92,12 @@ class _Tmp(str):
 
 @pytest.fixture(scope="module")
 def P(tmp_path_factory):
-    os.environ.setdefault("CELERIS_DEVICE", "cpu")
-    root = tmp_path_factory.mktemp("imports")
-    prj, out = _build(root)
-    return root, prj, out
+    with pytest.MonkeyPatch.context() as mp:      # (put back after this file: the rest of the process keeps its device)
+        if "CELERIS_DEVICE" not in os.environ:
+            mp.setenv("CELERIS_DEVICE", "cpu")
+        root = tmp_path_factory.mktemp("imports")
+        prj, out = _build(root)
+        yield root, prj, out
 
 
 @pytest.fixture(scope="module")

@@ -1,0 +1,1039 @@
+{
+  "record": "gpu-scaling",
+  "date": "2026-12-24",
+  "base_card": "RTX 5080",
+  "arguments": {
+    "cmd": "record",
+    "rows": [
+      "<private>"
+    ],
+    "base": "RTX 5080",
+    "scores": null,
+    "container": null
+  },
+  "machines": {
+    "RTX 5080": {
+      "card": "RTX 5080",
+      "python": "3.12.16",
+      "arch": "x86_64",
+      "gpu": "NVIDIA GeForce RTX 5080",
+      "driver": "616.64",
+      "gpu_mem_mib": "16303",
+      "power_limit_w": "378.00",
+      "sm_clock_max_mhz": "3090",
+      "gpus_on_machine": 1,
+      "torch": "2.11.0+cu128",
+      "cuda": "12.8",
+      "triton": "3.6.0",
+      "cudnn": 91900,
+      "cpus": "24",
+      "model_name": "AMD Ryzen 9 9900X 12-Core Processor",
+      "threads_per_core": "2",
+      "sockets": "1",
+      "ram_gib": 55,
+      "data_fs": "ext4",
+      "data_disk": [
+        "hdd"
+      ],
+      "commit": "444439b8080a8b394950e607beef428a59dfcb53",
+      "host_gb": 40.0,
+      "gate": true,
+      "container": false
+    }
+  },
+  "table": {
+    "class2d_A": {
+      "RTX 5080": {
+        "n": 3,
+        "median_s": 80.5,
+        "runs_s": [
+          80.4,
+          80.5,
+          84.5
+        ],
+        "per_s": 488.84,
+        "stack_wait_s_median_run": null,
+        "peak_reserved_gib": 4.32,
+        "smi_peak_mib": 6839.0,
+        "gpu_util_mean": 70.1,
+        "quality_median_run": {
+          "classes": 50,
+          "particles": 39352,
+          "weighted_mean_res_a": 10.51,
+          "best_res_a": 9.2,
+          "largest_class_share": 0.0276
+        },
+        "map_scores": null,
+        "relative_speed": 1.0
+      }
+    },
+    "class2d_B": {
+      "RTX 5080": {
+        "n": 3,
+        "median_s": 24.0,
+        "runs_s": [
+          23.3,
+          24.0,
+          30.1
+        ],
+        "per_s": 185.5,
+        "stack_wait_s_median_run": null,
+        "peak_reserved_gib": 2.41,
+        "smi_peak_mib": 5563.0,
+        "gpu_util_mean": 81.6,
+        "quality_median_run": {
+          "classes": 17,
+          "particles": 4452,
+          "weighted_mean_res_a": 10.27,
+          "best_res_a": 8.2,
+          "largest_class_share": 0.1139
+        },
+        "map_scores": null,
+        "relative_speed": 1.0
+      }
+    },
+    "initmodel_B": {
+      "RTX 5080": {
+        "n": 3,
+        "median_s": 76.3,
+        "runs_s": [
+          75.7,
+          76.3,
+          76.5
+        ],
+        "per_s": 58.35,
+        "stack_wait_s_median_run": null,
+        "peak_reserved_gib": 7.21,
+        "smi_peak_mib": 10075.0,
+        "gpu_util_mean": 85.1,
+        "quality_median_run": {
+          "resolution_a": 5.69,
+          "particles": 4452,
+          "resolution_interp_a": null
+        },
+        "map_scores": null,
+        "relative_speed": 1.0
+      }
+    },
+    "refine_A": {
+      "RTX 5080": {
+        "n": 3,
+        "median_s": 91.9,
+        "runs_s": [
+          91.8,
+          91.9,
+          91.9
+        ],
+        "per_s": 428.2,
+        "stack_wait_s_median_run": 1.8,
+        "peak_reserved_gib": 6.34,
+        "smi_peak_mib": 9865.0,
+        "gpu_util_mean": 67.7,
+        "quality_median_run": {
+          "resolution_a": 3.74,
+          "resolution_interp_a": 3.719,
+          "particles": 39352
+        },
+        "map_scores": null,
+        "relative_speed": 1.0
+      }
+    },
+    "refine_C": {
+      "RTX 5080": {
+        "n": 3,
+        "median_s": 394.2,
+        "runs_s": [
+          392.7,
+          394.2,
+          405.3
+        ],
+        "per_s": 389.0,
+        "stack_wait_s_median_run": 11.7,
+        "peak_reserved_gib": 11.03,
+        "smi_peak_mib": 14677.0,
+        "gpu_util_mean": 78.3,
+        "quality_median_run": {
+          "resolution_a": 2.65,
+          "resolution_interp_a": 2.647,
+          "particles": 153345
+        },
+        "map_scores": null,
+        "relative_speed": 1.0
+      }
+    },
+    "motionctf_E": {
+      "RTX 5080": {
+        "n": 3,
+        "median_s": 44.9,
+        "runs_s": [
+          44.7,
+          44.9,
+          45.2
+        ],
+        "per_s": 0.53,
+        "stack_wait_s_median_run": null,
+        "peak_reserved_gib": 3.36,
+        "smi_peak_mib": 6871.0,
+        "gpu_util_mean": 33.8,
+        "quality_median_run": {
+          "micrographs": 24,
+          "defocus_a_median": 10513.09,
+          "astigmatism_a_median": 300.12,
+          "ctf_fit_res_a_median": 3.35,
+          "drift_a_median": 12.12
+        },
+        "map_scores": null,
+        "relative_speed": 1.0
+      }
+    }
+  },
+  "runs": [
+    {
+      "job": "class2d_A",
+      "tag": "r1",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 84.5,
+      "stack_wait_s": null,
+      "per_s": 465.7,
+      "torch_peak_allocated_gib": 3.89,
+      "torch_peak_reserved_gib": 4.32,
+      "quality": {
+        "classes": 50,
+        "particles": 39352,
+        "weighted_mean_res_a": 10.51,
+        "best_res_a": 9.2,
+        "largest_class_share": 0.0276
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 3.75,
+        "load1_mean": 1.83,
+        "others_running_mean": 0.02,
+        "others_running_max": 1,
+        "gpu_util_mean": 70.9,
+        "gpu_mem_max_mib": 11875.0,
+        "power_mean_w": 163.3,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 19.96,
+        "mem_avail_min_gib": 33.5
+      },
+      "during": {
+        "samples": 17,
+        "load1_max": 2.69,
+        "load1_mean": 2.08,
+        "others_running_mean": 0.24,
+        "others_running_max": 2,
+        "gpu_util_mean": 75.9,
+        "gpu_mem_max_mib": 6837.0,
+        "power_mean_w": 266.4,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 2.81,
+        "mem_avail_min_gib": 50.6
+      }
+    },
+    {
+      "job": "class2d_B",
+      "tag": "r1",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 30.1,
+      "stack_wait_s": null,
+      "per_s": 147.91,
+      "torch_peak_allocated_gib": 1.99,
+      "torch_peak_reserved_gib": 2.41,
+      "quality": {
+        "classes": 17,
+        "particles": 4452,
+        "weighted_mean_res_a": 10.27,
+        "best_res_a": 8.2,
+        "largest_class_share": 0.1139
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 3.3,
+        "load1_mean": 1.69,
+        "others_running_mean": 0.08,
+        "others_running_max": 2,
+        "gpu_util_mean": 66.3,
+        "gpu_mem_max_mib": 11875.0,
+        "power_mean_w": 181.1,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 19.96,
+        "mem_avail_min_gib": 33.5
+      },
+      "during": {
+        "samples": 7,
+        "load1_max": 1.37,
+        "load1_mean": 1.3,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 65.4,
+        "gpu_mem_max_mib": 5511.0,
+        "power_mean_w": 212.5,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 2.33,
+        "mem_avail_min_gib": 51.2
+      }
+    },
+    {
+      "job": "initmodel_B",
+      "tag": "r1",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 76.3,
+      "stack_wait_s": null,
+      "per_s": 58.35,
+      "torch_peak_allocated_gib": 4.4,
+      "torch_peak_reserved_gib": 7.21,
+      "quality": {
+        "resolution_a": 5.69,
+        "particles": 4452,
+        "resolution_interp_a": null
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 3.3,
+        "load1_mean": 1.65,
+        "others_running_mean": 0.08,
+        "others_running_max": 2,
+        "gpu_util_mean": 63.0,
+        "gpu_mem_max_mib": 10515.0,
+        "power_mean_w": 176.9,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 17.32,
+        "mem_avail_min_gib": 35.8
+      },
+      "during": {
+        "samples": 15,
+        "load1_max": 1.97,
+        "load1_mean": 1.31,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 85.1,
+        "gpu_mem_max_mib": 10073.0,
+        "power_mean_w": 266.9,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 2.56,
+        "mem_avail_min_gib": 51.1
+      }
+    },
+    {
+      "job": "refine_A",
+      "tag": "r1",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 91.9,
+      "stack_wait_s": 1.8,
+      "per_s": 428.2,
+      "torch_peak_allocated_gib": 5.41,
+      "torch_peak_reserved_gib": 6.34,
+      "quality": {
+        "resolution_a": 3.74,
+        "resolution_interp_a": 3.719,
+        "particles": 39352
+      },
+      "before": {
+        "samples": 62,
+        "load1_max": 3.3,
+        "load1_mean": 1.69,
+        "others_running_mean": 0.08,
+        "others_running_max": 2,
+        "gpu_util_mean": 55.5,
+        "gpu_mem_max_mib": 10515.0,
+        "power_mean_w": 191.5,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 17.32,
+        "mem_avail_min_gib": 35.8
+      },
+      "during": {
+        "samples": 19,
+        "load1_max": 2.44,
+        "load1_mean": 1.91,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 67.7,
+        "gpu_mem_max_mib": 9865.0,
+        "power_mean_w": 174.2,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 5.84,
+        "mem_avail_min_gib": 46.9
+      }
+    },
+    {
+      "job": "refine_C",
+      "tag": "r1",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 394.2,
+      "stack_wait_s": 11.7,
+      "per_s": 389.0,
+      "torch_peak_allocated_gib": 10.93,
+      "torch_peak_reserved_gib": 11.03,
+      "quality": {
+        "resolution_a": 2.65,
+        "resolution_interp_a": 2.647,
+        "particles": 153345
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 2.44,
+        "load1_mean": 1.65,
+        "others_running_mean": 0.07,
+        "others_running_max": 2,
+        "gpu_util_mean": 65.7,
+        "gpu_mem_max_mib": 10073.0,
+        "power_mean_w": 209.6,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 5.84,
+        "mem_avail_min_gib": 46.9
+      },
+      "during": {
+        "samples": 80,
+        "load1_max": 4.96,
+        "load1_mean": 2.08,
+        "others_running_mean": 0.05,
+        "others_running_max": 1,
+        "gpu_util_mean": 78.3,
+        "gpu_mem_max_mib": 14677.0,
+        "power_mean_w": 190.5,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 19.7,
+        "mem_avail_min_gib": 33.8
+      }
+    },
+    {
+      "job": "motionctf_E",
+      "tag": "r1",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 44.9,
+      "stack_wait_s": null,
+      "per_s": 0.53,
+      "torch_peak_allocated_gib": 3.09,
+      "torch_peak_reserved_gib": 3.36,
+      "quality": {
+        "micrographs": 24,
+        "defocus_a_median": 10513.09,
+        "astigmatism_a_median": 300.12,
+        "ctf_fit_res_a_median": 3.35,
+        "drift_a_median": 12.12
+      },
+      "before": {
+        "samples": 62,
+        "load1_max": 4.49,
+        "load1_mean": 1.86,
+        "others_running_mean": 0.02,
+        "others_running_max": 1,
+        "gpu_util_mean": 80.8,
+        "gpu_mem_max_mib": 14677.0,
+        "power_mean_w": 187.8,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 19.7,
+        "mem_avail_min_gib": 33.8
+      },
+      "during": {
+        "samples": 9,
+        "load1_max": 2.53,
+        "load1_mean": 1.79,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 33.8,
+        "gpu_mem_max_mib": 6871.0,
+        "power_mean_w": 110.6,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 6.16,
+        "mem_avail_min_gib": 46.4
+      }
+    },
+    {
+      "job": "class2d_A",
+      "tag": "r2",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 80.4,
+      "stack_wait_s": 1.2,
+      "per_s": 489.45,
+      "torch_peak_allocated_gib": 3.89,
+      "torch_peak_reserved_gib": 4.32,
+      "quality": {
+        "classes": 50,
+        "particles": 39352,
+        "weighted_mean_res_a": 10.51,
+        "best_res_a": 9.2,
+        "largest_class_share": 0.0276
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 2.64,
+        "load1_mean": 1.5,
+        "others_running_mean": 0.02,
+        "others_running_max": 1,
+        "gpu_util_mean": 71.2,
+        "gpu_mem_max_mib": 14677.0,
+        "power_mean_w": 168.4,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 19.7,
+        "mem_avail_min_gib": 33.8
+      },
+      "during": {
+        "samples": 17,
+        "load1_max": 2.11,
+        "load1_mean": 1.77,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 75.2,
+        "gpu_mem_max_mib": 6839.0,
+        "power_mean_w": 275.7,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 2.84,
+        "mem_avail_min_gib": 50.3
+      }
+    },
+    {
+      "job": "class2d_B",
+      "tag": "r2",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 23.3,
+      "stack_wait_s": null,
+      "per_s": 191.07,
+      "torch_peak_allocated_gib": 1.99,
+      "torch_peak_reserved_gib": 2.41,
+      "quality": {
+        "classes": 17,
+        "particles": 4452,
+        "weighted_mean_res_a": 10.27,
+        "best_res_a": 8.2,
+        "largest_class_share": 0.1139
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 2.53,
+        "load1_mean": 1.46,
+        "others_running_mean": 0.02,
+        "others_running_max": 1,
+        "gpu_util_mean": 66.3,
+        "gpu_mem_max_mib": 14677.0,
+        "power_mean_w": 188.9,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 19.7,
+        "mem_avail_min_gib": 33.8
+      },
+      "during": {
+        "samples": 5,
+        "load1_max": 1.87,
+        "load1_mean": 1.84,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 84.8,
+        "gpu_mem_max_mib": 5511.0,
+        "power_mean_w": 276.2,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 2.34,
+        "mem_avail_min_gib": 51.1
+      }
+    },
+    {
+      "job": "initmodel_B",
+      "tag": "r2",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 75.7,
+      "stack_wait_s": null,
+      "per_s": 58.81,
+      "torch_peak_allocated_gib": 4.4,
+      "torch_peak_reserved_gib": 7.21,
+      "quality": {
+        "resolution_a": 5.69,
+        "particles": 4452,
+        "resolution_interp_a": null
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 2.53,
+        "load1_mean": 1.52,
+        "others_running_mean": 0.02,
+        "others_running_max": 1,
+        "gpu_util_mean": 65.1,
+        "gpu_mem_max_mib": 8915.0,
+        "power_mean_w": 188.8,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 19.7,
+        "mem_avail_min_gib": 33.9
+      },
+      "during": {
+        "samples": 16,
+        "load1_max": 1.91,
+        "load1_mean": 1.83,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 88.9,
+        "gpu_mem_max_mib": 10075.0,
+        "power_mean_w": 271.6,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 2.45,
+        "mem_avail_min_gib": 51.1
+      }
+    },
+    {
+      "job": "refine_A",
+      "tag": "r2",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 91.9,
+      "stack_wait_s": 1.9,
+      "per_s": 428.2,
+      "torch_peak_allocated_gib": 5.41,
+      "torch_peak_reserved_gib": 6.34,
+      "quality": {
+        "resolution_a": 3.74,
+        "resolution_interp_a": 3.722,
+        "particles": 39352
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 2.53,
+        "load1_mean": 1.71,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 61.4,
+        "gpu_mem_max_mib": 10075.0,
+        "power_mean_w": 207.6,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 17.16,
+        "mem_avail_min_gib": 35.9
+      },
+      "during": {
+        "samples": 19,
+        "load1_max": 2.59,
+        "load1_mean": 2.11,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 74.6,
+        "gpu_mem_max_mib": 8431.0,
+        "power_mean_w": 182.5,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 6.27,
+        "mem_avail_min_gib": 46.7
+      }
+    },
+    {
+      "job": "refine_C",
+      "tag": "r2",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 392.7,
+      "stack_wait_s": 11.4,
+      "per_s": 390.49,
+      "torch_peak_allocated_gib": 10.93,
+      "torch_peak_reserved_gib": 11.03,
+      "quality": {
+        "resolution_a": 2.65,
+        "resolution_interp_a": 2.648,
+        "particles": 153345
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 2.59,
+        "load1_mean": 1.89,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 73.1,
+        "gpu_mem_max_mib": 10075.0,
+        "power_mean_w": 228.1,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 6.27,
+        "mem_avail_min_gib": 46.7
+      },
+      "during": {
+        "samples": 80,
+        "load1_max": 6.07,
+        "load1_mean": 2.75,
+        "others_running_mean": 0.03,
+        "others_running_max": 2,
+        "gpu_util_mean": 73.5,
+        "gpu_mem_max_mib": 11757.0,
+        "power_mean_w": 186.6,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 19.77,
+        "mem_avail_min_gib": 33.5
+      }
+    },
+    {
+      "job": "motionctf_E",
+      "tag": "r2",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 44.7,
+      "stack_wait_s": null,
+      "per_s": 0.54,
+      "torch_peak_allocated_gib": 3.09,
+      "torch_peak_reserved_gib": 3.36,
+      "quality": {
+        "micrographs": 24,
+        "defocus_a_median": 10513.09,
+        "astigmatism_a_median": 300.12,
+        "ctf_fit_res_a_median": 3.35,
+        "drift_a_median": 12.12
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 5.88,
+        "load1_mean": 2.39,
+        "others_running_mean": 0.03,
+        "others_running_max": 2,
+        "gpu_util_mean": 77.4,
+        "gpu_mem_max_mib": 11757.0,
+        "power_mean_w": 184.1,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 19.77,
+        "mem_avail_min_gib": 33.5
+      },
+      "during": {
+        "samples": 9,
+        "load1_max": 3.06,
+        "load1_mean": 2.24,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 34.7,
+        "gpu_mem_max_mib": 6871.0,
+        "power_mean_w": 102.1,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 6.5,
+        "mem_avail_min_gib": 46.5
+      }
+    },
+    {
+      "job": "class2d_A",
+      "tag": "r3",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 80.5,
+      "stack_wait_s": null,
+      "per_s": 488.84,
+      "torch_peak_allocated_gib": 3.89,
+      "torch_peak_reserved_gib": 4.32,
+      "quality": {
+        "classes": 50,
+        "particles": 39352,
+        "weighted_mean_res_a": 10.51,
+        "best_res_a": 9.2,
+        "largest_class_share": 0.0276
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 3.96,
+        "load1_mean": 1.87,
+        "others_running_mean": 0.03,
+        "others_running_max": 2,
+        "gpu_util_mean": 68.7,
+        "gpu_mem_max_mib": 11757.0,
+        "power_mean_w": 164.8,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 19.77,
+        "mem_avail_min_gib": 33.5
+      },
+      "during": {
+        "samples": 16,
+        "load1_max": 2.82,
+        "load1_mean": 2.38,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 70.1,
+        "gpu_mem_max_mib": 6839.0,
+        "power_mean_w": 266.8,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 2.8,
+        "mem_avail_min_gib": 50.3
+      }
+    },
+    {
+      "job": "class2d_B",
+      "tag": "r3",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 24.0,
+      "stack_wait_s": null,
+      "per_s": 185.5,
+      "torch_peak_allocated_gib": 1.99,
+      "torch_peak_reserved_gib": 2.41,
+      "quality": {
+        "classes": 17,
+        "particles": 4452,
+        "weighted_mean_res_a": 10.27,
+        "best_res_a": 8.2,
+        "largest_class_share": 0.1139
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 3.06,
+        "load1_mean": 1.78,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 63.1,
+        "gpu_mem_max_mib": 11757.0,
+        "power_mean_w": 178.7,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 19.77,
+        "mem_avail_min_gib": 33.5
+      },
+      "during": {
+        "samples": 5,
+        "load1_max": 1.93,
+        "load1_mean": 1.8,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 81.6,
+        "gpu_mem_max_mib": 5563.0,
+        "power_mean_w": 245.6,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 2.34,
+        "mem_avail_min_gib": 51.1
+      }
+    },
+    {
+      "job": "initmodel_B",
+      "tag": "r3",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 76.5,
+      "stack_wait_s": null,
+      "per_s": 58.2,
+      "torch_peak_allocated_gib": 4.4,
+      "torch_peak_reserved_gib": 7.21,
+      "quality": {
+        "resolution_a": 5.69,
+        "particles": 4452,
+        "resolution_interp_a": null
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 3.06,
+        "load1_mean": 1.79,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 63.0,
+        "gpu_mem_max_mib": 10515.0,
+        "power_mean_w": 181.1,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 19.77,
+        "mem_avail_min_gib": 33.8
+      },
+      "during": {
+        "samples": 16,
+        "load1_max": 1.68,
+        "load1_mean": 1.43,
+        "others_running_mean": 0.06,
+        "others_running_max": 1,
+        "gpu_util_mean": 82.1,
+        "gpu_mem_max_mib": 10073.0,
+        "power_mean_w": 272.3,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 2.46,
+        "mem_avail_min_gib": 51.1
+      }
+    },
+    {
+      "job": "refine_A",
+      "tag": "r3",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 91.8,
+      "stack_wait_s": 1.8,
+      "per_s": 428.67,
+      "torch_peak_allocated_gib": 5.41,
+      "torch_peak_reserved_gib": 6.34,
+      "quality": {
+        "resolution_a": 3.74,
+        "resolution_interp_a": 3.718,
+        "particles": 39352
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 3.06,
+        "load1_mean": 1.85,
+        "others_running_mean": 0.02,
+        "others_running_max": 1,
+        "gpu_util_mean": 56.0,
+        "gpu_mem_max_mib": 10515.0,
+        "power_mean_w": 197.8,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 17.32,
+        "mem_avail_min_gib": 36.1
+      },
+      "during": {
+        "samples": 18,
+        "load1_max": 2.69,
+        "load1_mean": 1.95,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 81.2,
+        "gpu_mem_max_mib": 7037.0,
+        "power_mean_w": 186.9,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 5.95,
+        "mem_avail_min_gib": 47.1
+      }
+    },
+    {
+      "job": "refine_C",
+      "tag": "r3",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 405.3,
+      "stack_wait_s": 11.9,
+      "per_s": 378.35,
+      "torch_peak_allocated_gib": 10.93,
+      "torch_peak_reserved_gib": 11.03,
+      "quality": {
+        "resolution_a": 2.65,
+        "resolution_interp_a": 2.648,
+        "particles": 153345
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 2.69,
+        "load1_mean": 1.84,
+        "others_running_mean": 0.02,
+        "others_running_max": 1,
+        "gpu_util_mean": 68.6,
+        "gpu_mem_max_mib": 10073.0,
+        "power_mean_w": 219.1,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 5.95,
+        "mem_avail_min_gib": 47.1
+      },
+      "during": {
+        "samples": 83,
+        "load1_max": 5.31,
+        "load1_mean": 2.32,
+        "others_running_mean": 0.05,
+        "others_running_max": 1,
+        "gpu_util_mean": 72.0,
+        "gpu_mem_max_mib": 14677.0,
+        "power_mean_w": 186.5,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 18.88,
+        "mem_avail_min_gib": 34.3
+      }
+    },
+    {
+      "job": "motionctf_E",
+      "tag": "r3",
+      "card": "RTX 5080",
+      "status": "finished",
+      "clean": true,
+      "not_clean": [],
+      "seconds": 45.2,
+      "stack_wait_s": null,
+      "per_s": 0.53,
+      "torch_peak_allocated_gib": 3.09,
+      "torch_peak_reserved_gib": 3.36,
+      "quality": {
+        "micrographs": 24,
+        "defocus_a_median": 10513.09,
+        "astigmatism_a_median": 300.12,
+        "ctf_fit_res_a_median": 3.35,
+        "drift_a_median": 12.12
+      },
+      "before": {
+        "samples": 61,
+        "load1_max": 5.31,
+        "load1_mean": 2.25,
+        "others_running_mean": 0.05,
+        "others_running_max": 1,
+        "gpu_util_mean": 75.6,
+        "gpu_mem_max_mib": 14677.0,
+        "power_mean_w": 182.7,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 18.88,
+        "mem_avail_min_gib": 34.3
+      },
+      "during": {
+        "samples": 9,
+        "load1_max": 3.22,
+        "load1_mean": 2.33,
+        "others_running_mean": 0,
+        "others_running_max": 0,
+        "gpu_util_mean": 43.6,
+        "gpu_mem_max_mib": 6871.0,
+        "power_mean_w": 107.9,
+        "foreign_apps": 0,
+        "ci_samples": 0,
+        "job_rss_max_gib": 6.37,
+        "mem_avail_min_gib": 46.9
+      }
+    }
+  ],
+  "note": "commit filled in by hand: the harness read an empty commit from the git worktree it ran in; the code is 444439b80. Host budget 40 GB (--host-gb 40, the job processes also under a 40 GB memory cgroup) instead of the protocol 64 GB. WSL2 on a Windows desktop: the GPU also drives the display; bundle copied to the WSL ext4 disk before the series."
+}

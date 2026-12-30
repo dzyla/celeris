@@ -145,3 +145,28 @@ def test_ligand_list_follows_the_selection(studio):
     pg.evaluate("() => window.celerisStudio.command('select /E:900')")
     settle(pg)
     assert pg.input_value("#lslig") == "/E:900"
+
+
+
+def test_an_export_keeps_the_view_by_default(studio):
+    """A new scene's export is the view as shown (Fit the models to the picture off); fitting is asked for (fit true).
+    Before, the panel's default framed every drawn model, so a close-up made in the view was lost in the export."""
+    import base64
+    import io
+    import numpy as np
+    from PIL import Image
+    pg, open_, _ = studio
+    open_("models/pair.pdb")
+    assert pg.evaluate("() => document.querySelector('#rfit').checked") is False
+    pg.evaluate("() => window.celerisStudio.scene.viewer.setDist(window.celerisStudio.scene.viewer.state.dist * 2.5)")
+    settle(pg)
+
+    def width(url):
+        im = np.asarray(Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGBA"))
+        xs = np.nonzero(im[..., 3] > 0)[1]
+        return (xs.max() - xs.min() + 1) / im.shape[1]
+    pg.evaluate("() => { const e = document.querySelector('#rexbg'); e.value = 'transparent'; }")
+    shown = width(pg.evaluate("async () => await window.celerisStudio.exportTab({download: false})"))
+    fitted = width(pg.evaluate("async () => await window.celerisStudio.exportPng({width: 600, height: 400, background: 'transparent', download: false, fit: true})"))
+    assert pg.evaluate("() => !window.celerisStudio.spec().export.fit")
+    assert shown < 0.7 * fitted, (shown, fitted)

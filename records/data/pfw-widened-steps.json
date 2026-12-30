@@ -1,0 +1,74 @@
+{
+  "record": "pfw-widened-steps",
+  "commit": "b3a7e33d57ca85359c32adf0f5e515d2a9a6d32e",
+  "code_dirty": false,
+  "rule": "widened = the stored step of celeris.particlestore.encode_int8 is its range term max|x - offset| / 127 and that term exceeds sqrt(weakest of 10 shells' mean power) / 16; widened_1e4 = stored step / that shell term > 1.0001 (the record's rule)",
+  "codec_rule": "offset = mean of the ring r > 0.4 box; step = max(sqrt(weakest of 10 shells' mean power) / 16, max|x - offset| / 127); code = clip(round((x - offset) / step), -127, 127)",
+  "torch": "2.12.0+cu130",
+  "threads": 8,
+  "sets": {
+    "bgal153k": {
+      "stacks": 1147,
+      "particles": 153345,
+      "box": [
+        320
+      ],
+      "widened": 713,
+      "share": 0.00465,
+      "widened_1e4": 713,
+      "median_ratio_widened": 1.482,
+      "p99_ratio_widened": 1.964,
+      "seconds": 449.3
+    },
+    "bgal450": {
+      "stacks": 24,
+      "particles": 5105,
+      "box": [
+        450
+      ],
+      "widened": 9,
+      "share": 0.001763,
+      "widened_1e4": 9,
+      "median_ratio_widened": 1.062,
+      "p99_ratio_widened": 1.48,
+      "seconds": 22.1
+    },
+    "hcn1": {
+      "stacks": 300,
+      "particles": 39352,
+      "box": [
+        256
+      ],
+      "widened": 1910,
+      "share": 0.048536,
+      "widened_1e4": 1909,
+      "median_ratio_widened": 1.11,
+      "p99_ratio_widened": 2.603,
+      "seconds": 42.3
+    },
+    "cb1": {
+      "stacks": 298,
+      "particles": 90992,
+      "box": [
+        240
+      ],
+      "widened": 6,
+      "share": 6.6e-05,
+      "widened_1e4": 6,
+      "median_ratio_widened": 1.037,
+      "p99_ratio_widened": 1.078,
+      "seconds": 92.2
+    }
+  },
+  "seconds": 605.9,
+  "arguments": {
+    "case": "pfw",
+    "set": [
+      "<private>",
+      "<private>",
+      "<private>",
+      "<private>"
+    ],
+    "threads": 8
+  }
+}

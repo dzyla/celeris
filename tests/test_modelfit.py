@@ -316,9 +316,16 @@ def test_copies_asked_and_not_overlapping():
     a = mv.moved(a, np.eye(3), -a.xyz.mean(0) + np.array([17.0, 3.0, 0.0]))
     olig = _oligomer([np.eye(3), _rz(180)], a, (N // 2) * APIX)
     vol = _map(olig, N, APIX, seed=8)
-    r = mf.fit_model(mv.moved(mv.select_chains(olig, "A"), _rot(2), [0, 0, 0]), vol, APIX, resolution_a=4.0,
-                     check_hand=False, copies=3, log=lambda *x: None)
+    start = mv.moved(mv.select_chains(olig, "A"), _rot(2), [0, 0, 0])
+    n1, n2 = list(dict.fromkeys(np.asarray(start.resseq).astype(str).tolist()))[:2]
+    start.ss = [(f"A:{n1}", f"A:{n2}")]                  # the copies' records follow their renamed chains
+    start.links = [[f"A:{n1}:CA", f"A:{n2}:CA", "covale", None]]
+    r = mf.fit_model(start, vol, APIX, resolution_a=4.0, check_hand=False, copies=3, log=lambda *x: None)
     assert len(r["copies"]) == 3
+    new = [c["chains"][0] for c in r["copies"]]
+    assert len(set(new)) == 3
+    assert {frozenset(p) for p in r["model"].ss} == {frozenset((f"{c}:{n1}", f"{c}:{n2}")) for c in new}
+    assert {(lk[0], lk[1]) for lk in r["model"].links} == {(f"{c}:{n1}:CA", f"{c}:{n2}:CA") for c in new}
     err, _ = _copy_errors(dict(copies=r["copies"][:2]), olig, 2)
     assert err.max() < 0.5
     assert max(c["overlap"] for c in r["copies"]) <= 0.1
@@ -393,6 +400,97 @@ def test_crowded_map_one_copy():
     print(f"\n[fit] crowded: {len(r['copies'])} copies, rmsd {rm:.2f}, noise {r['null']}")
     assert len(r["copies"]) == 1 and rm < 1.0
     assert r["null"]["source"].startswith("refined random starts") and r["null"]["placements"] >= mf.NULL_MIN
+
+
+def _crowded(seed=81):
+    """A 300-residue C-alpha model at the centre of an 8 A map, six unrelated globules of its size around it (decoys):
+    (model, its true placement, the map, n, apix)."""
+    from dataclasses import replace
+    n, apix = 120, 1.6
+    m = globule(300, seed=seed, rad=22.0)
+    m = mv.subset(m, m.name.astype(str) == "CA")
+    c = (n // 2) * apix
+    truth = mv.moved(m, _rot(84), np.full(3, c) - _rot(84) @ m.xyz.mean(0))
+    full = truth
+    for k, d in enumerate(np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], float)):
+        g = globule(300, seed=90 + k, rad=22.0)
+        g = mv.subset(g, g.name.astype(str) == "CA")
+        g = replace(g, chain=np.array(["B"] * len(g)))
+        full = _cat(full, mv.moved(g, _rot(60 + k), c + 50.0 * d - g.xyz.mean(0)))
+    return m, truth, _map(full, n, apix, res=8.0, noise=0.5, seed=15), n, apix
+
+
+def test_cascade_keeps_the_true_placement():
+    """The coarse-to-fine global search on a map with six decoys of the model's size: the coarse stage keeps the true
+    rotation's neighbourhood (the best peak is the full search's, at the same rotation and position), every rotation it
+    scores scores as in the full search, its null starts are the full search's draws, and it scores under half of the
+    grid. The whole fit (both hands, copies auto) places the same single copy as the full search."""
+    m, truth, vol, n, apix = _crowded()
+    start = mv.moved(m, _rot(7), [10.0, -5.0, 2.0])
+    V = torch.as_tensor(vol, device=mf._dev())
+    quiet = (lambda *a: None)
+    gf = mf.global_search(V, apix, start, 8.0, 8.0, log=quiet)
+    gc = mf.global_search(V, apix, start, 8.0, 8.0, cascade=True, log=quiet)
+    info = gc["cascade"]
+    assert not info.get("full") and info["fine_share"] < 0.5, info
+    pf, pc = mf.peaks(gf, 4), mf.peaks(gc, 4)
+    assert np.allclose(pf[0][1], pc[0][1]) and np.allclose(pf[0][2], pc[0][2]) and abs(pf[0][0] - pc[0][0]) < 1e-5
+    Rf = gf["R"].numpy().reshape(len(gf["R"]), -1)
+    row = {r.tobytes(): i for i, r in enumerate(Rf)}
+    idx = np.array([row[r.tobytes()] for r in gc["R_all"].numpy().reshape(len(gc["R_all"]), -1)])
+    assert np.abs(gc["score_all"] - gf["score_all"][idx]).max() < 1e-5
+    assert np.abs(gc["T_all"][:, 0] - gf["T_all"][idx, 0]).max() < 1e-3
+    for s_ in range(mf.NULL_DRAWS):
+        d_ = mf.null_draws(len(gf["score"]), 32, s_)
+        R0, T0 = gc["null_starts"][s_]
+        assert np.array_equal(R0.numpy(), gf["R"][d_].numpy()) and np.abs(T0 - gf["T"][d_]).max() < 1e-3
+    kw = dict(resolution_a=8.0, angular_step_deg=8.0, copies="auto", log=quiet)
+    r0 = mf.fit_model(start, vol, apix, cascade=False, **kw)
+    r1 = mf.fit_model(start, vol, apix, cascade=True, **kw)
+    assert r1["search"]["cascade"] and "cascade" not in r0["search"]
+    assert len(r0["copies"]) == len(r1["copies"]) == 1 and r0["hand_flipped"] == r1["hand_flipped"] is False
+    rm = float(np.sqrt(((r1["copies"][0]["model"].xyz - r0["copies"][0]["model"].xyz) ** 2).sum(1).mean()))
+    rt = float(np.sqrt(((r1["copies"][0]["model"].xyz - truth.xyz) ** 2).sum(1).mean()))
+    print(f"\n[fit] coarse to fine: {info}; fit vs the full search {rm:.4f} A, vs the truth {rt:.2f} A, "
+          f"search {r0['timings']['search_s']} -> {r1['timings']['search_s']} s")
+    assert rm < 0.05 and rt < 1.0
+
+
+def test_cascade_off_and_auto_are_the_full_search(placed, monkeypatch):
+    """cascade off = the full search as before (no coarse stage; every rotation scored); auto for a model below
+    CASCADE_MIN_ELEMENTS = the same, above it coarse to fine; a coarse stage whose kept neighbourhoods cover more than
+    CASCADE_FULL_SHARE of the grid scores every rotation (the full search's scores and peaks)."""
+    V = torch.as_tensor(placed["vol"], device=mf._dev())
+    quiet = (lambda *a: None)
+    g0 = mf.global_search(V, APIX, placed["start"], 8.0, 12.0, log=quiet)
+    assert "cascade" not in g0 and "R_all" not in g0 and len(g0["score"]) == g0["rotations"]
+    assert mf.cascade_elements(placed["start"], 8.0) < mf.CASCADE_MIN_ELEMENTS
+    ga = mf.global_search(V, APIX, placed["start"], 8.0, 12.0, cascade="auto", log=quiet)
+    assert "cascade" not in ga and np.array_equal(ga["R"].numpy(), g0["R"].numpy())
+    # (the GPU's sums differ in the last bits from run to run: two maxima of a rotation within 1e-7 can swap, and two
+    # neighbouring voxels that tie can make a rotation's second or third local maximum another one - 0.22 apart in one
+    # of 2,057 rows on a GPU shared by two test processes; the best of each rotation is the same)
+    assert np.abs(ga["score_all"][:, 0] - g0["score_all"][:, 0]).max() < 1e-5
+    assert (np.abs(ga["score_all"] - g0["score_all"]).max(-1) < 1e-5).mean() > 0.99
+    assert (np.abs(ga["T_all"] - g0["T_all"]).max(-1) < 1e-3).mean() > 0.99
+    assert np.allclose(mf.peaks(ga, 1)[0][2], mf.peaks(g0, 1)[0][2])
+    kw = dict(resolution_a=4.0, angular_step_deg=15.0, check_hand=False, log=quiet)
+    r0 = mf.fit_model(placed["start"], placed["vol"], APIX, cascade="off", **kw)
+    ra = mf.fit_model(placed["start"], placed["vol"], APIX, **kw)              # default auto: a small model, full
+    assert np.abs(np.asarray(r0["R"]) - np.asarray(ra["R"])).max() < 1e-5
+    assert np.abs(np.asarray(r0["d"]) - np.asarray(ra["d"])).max() < 1e-3 and abs(r0["cc"] - ra["cc"]) < 1e-6
+    monkeypatch.setattr(mf, "CASCADE_MIN_ELEMENTS", 1.0)                        # (a large model)
+    gb = mf.global_search(V, APIX, placed["start"], 8.0, 12.0, cascade="auto", log=quiet)
+    assert gb["cascade"] and ("R_all" in gb or gb["cascade"].get("full"))
+    monkeypatch.setattr(mf, "CASCADE_FULL_SHARE", 0.0)
+    lines = []
+    gf = mf.global_search(V, APIX, placed["start"], 8.0, 12.0, cascade=True, log=lines.append)
+    assert gf["cascade"]["full"] and "R_all" not in gf and len(gf["score"]) == g0["rotations"]
+    assert np.abs(gf["score_all"][:, 0] - g0["score_all"][:, 0]).max() < 1e-5 and "every rotation was scored" in lines[-1]
+    assert (np.abs(gf["score_all"] - g0["score_all"]).max(-1) < 1e-5).mean() > 0.99
+    assert [mf.cascade_mode(x) for x in ("auto", "on", "off", True, False)] == ["auto", True, False, True, False]
+    with pytest.raises(ValueError):
+        mf.cascade_mode("sometimes")
 
 
 def test_copies_job(prj):
@@ -702,3 +800,20 @@ def test_point_group_check_keeps_the_maps_device():
     got = {d: mf.point_group_check(torch.as_tensor(v, device=d), 1.0, ops, 4.0) for d in ("cpu", gpu.default())}
     assert all(r["used"] and r["cc_min"] > 0.9 for r in got.values()), got
     assert abs(got["cpu"]["cc_min"] - got[gpu.default()]["cc_min"]) < 1e-3
+
+
+def test_copy_records_with_an_end_on_a_chain_left_out_are_dropped():
+    """A disulfide A:1 - B:2 and a link A:1 - B:2 of the input, chain B fitted alone (chains = B) as copy C: renamed,
+    the A end (a chain the copy does not hold) joined the copy's own residues (C:1 - C:2 / A:1 - C:2). Only the
+    records inside chain B follow the copy."""
+    a = globule(4, seed=3, chain="A")
+    b = globule(4, seed=4, chain="B")
+    m = _cat(a, b)
+    m.ss = [("A:1", "B:2"), ("B:1", "B:3")]
+    m.links = [["A:1:CA", "B:2:CA", "covale", None], ["B:2:CA", "B:4:CA", "covale", None]]
+    only_b = mv.select_chains(m, "B")
+    rec = mf._renamed_records(only_b, np.full(len(only_b), "C"))
+    assert rec["ss"] == [("C:1", "C:3")]
+    assert [lk[:2] for lk in rec["links"]] == [["C:2:CA", "C:4:CA"]]
+    whole = mf._renamed_records(m, np.where(m.chain == "A", "D", "E"))
+    assert whole["ss"] == [("D:1", "E:2"), ("E:1", "E:3")]

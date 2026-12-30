@@ -2,7 +2,9 @@
 
 RefineModel's side-chain building (setting `build_side_chains`; the model editor's *Build side chains*) builds the side
 chains of residues truncated at CB or CA and keeps each only when a density test passes (docs/wiki/refinemodel.md). This
-page records how its acceptance rule was chosen and what it does at each resolution.
+page records how its acceptance rule was chosen on 15 development cases and what it did there at each resolution. The
+test of the rule on held-out structures, reported in the Celeris 0.4.4 manuscript (Supplementary Note 5), is summarised
+under "Held-out test" below.
 
 ## Data
 
@@ -54,7 +56,9 @@ Four tests on the half map the side chain was not built against; a residue passi
 
 Chosen by a sweep over 9,828 rules (Q margin -0.6 - 0, backbone margin none or -0.6 - 0, ratio 0.2 - 0.6, z 0 - 3), each
 case one vote: the rule with the highest mean recall among those with mean precision ≥ 0.85 and at most 10 % of the
-weak-density side chains built (recall 0.51, precision 0.85, weak built 6.5 %). Two neighbours of it on the same
+weak-density side chains built (in the sweep: recall 0.51, precision 0.85, weak built 6.5 %; the 15 cases built again
+with the builder of the held-out test: precision 0.851, recall 0.529, weak built 0.051 over the cases with at least 10
+weak side chains). Two neighbours of it on the same
 front: z ≥ 3 (recall 0.46, deposited stubs built 14 % instead of 22 %, but SLC19A3's own 3.1 Å map loses a third of its
 side chains: its solvent sd is high) and no backbone test with Q margin -0.6, ratio 0.4 (recall 0.60, precision 0.81,
 stubs 62 %). The backbone-relative Q test is needed because right side chains in an unsharpened map at 3.5 Å read
@@ -91,9 +95,8 @@ deposited stubs built 31 %; the others 89 %, 5 % and 24 %. A one-atom side chain
 in a synthetic test (a 3 Å model map from which some side chains were left out) two serines and a valine whose side
 chains were missing from the map pass the test, the longer ones do not.
 
-Times: the build of beta-gal's 873 residues in the 32,772-atom tetramer took 765 s at 2.5 Å and 1,470 s at 4 - 4.5 Å on 8
-CPU threads (about 0.3 - 0.6 s per residue for the two rotamer
-passes).
+The table above is the sweep's run. The development values of the held-out test below come from a rebuild of the same
+15 cases, so that both columns of that test come from one builder and one scorer.
 
 ## Resolution dependence
 
@@ -114,6 +117,23 @@ passes).
   from 22 % to 14 % on average (TRPM8 189 -> 36) at the cost of a tenth of the recall.
 - In-sample (the full map as the test, as without half maps): 3 - 30 % more side chains kept at a precision lower by 0 -
   3 %.
+
+## Held-out test
+
+With the rule, the builder, the endpoints and the criteria fixed before any held-out case was built
+([sidechain-heldout](../records/benchmarks/sidechain-heldout.md); data
+[sidechain-heldout-chi1named-044.json](../records/data/sidechain-heldout-chi1named-044.json)), 30 single-particle EMDB
+entries with two half maps and 3,000 - 40,000 deposited atoms were drawn with a fixed seed, ten in each of three
+resolution bins (2.0 - 2.75, 2.75 - 3.5 and 3.5 - 4.5 Å), leaving out the development entries, the entries of the
+model-refinement benchmark and every entry related to one of these or to an earlier draw. Of the 30 entries, 28 were
+scored (one holds nucleic acid only; one was excluded by the map-model mismatch rule fixed in advance). The rule held by
+all three criteria: the held-out precision (χ1 within 40°) was 0.847 (95 % bootstrap interval 0.807 - 0.882, criterion
+at least 0.80 for the lower bound), the rate of building into weak density 0.063 (0.037 - 0.094; criterion at most
+0.10), and the held-out precision was not lower than the development precision by more than 0.10 in any bin (-0.041,
++0.013 and -0.074). Recall was 0.593 (0.532 - 0.651) and the complete correctness of the built side chains 0.676. By
+bin, the precision was 0.933, 0.891 and 0.728 at 2.0 - 2.75, 2.75 - 3.5 and 3.5 - 4.5 Å, and the rate of building into
+weak density 0.093 at 3.5 - 4.5 Å. With χ1 taken under the symmetric naming of the valine Cγ atoms, the held-out
+precision was 0.854 (0.815 - 0.888).
 
 ## Reproducing
 

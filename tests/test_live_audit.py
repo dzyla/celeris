@@ -172,6 +172,7 @@ def test_single_card_idle_movie_makes_room(tmp_path, monkeypatch):
         p.set_status(j, "running", dict(live=dict(state="waiting")))
         p.set_params(j, run_gpus=[0], run_live=True, run_pid=10000 + j.id, run_host=socket.gethostname())
     p.write_summary(ex, dict(gpu_wait="GPU 0: 2 of 2 slots used"))
+    monkeypatch.setattr(p, "is_running", lambda j: j.status == "running")   # (their processes hold the card's slots)
     L.tick(p)
     assert not p.job(mc.id).params.get("live_yield")  # Extract has nothing to do yet
     import numpy as np
@@ -251,7 +252,7 @@ def test_live_form_inputs_and_template_picker():
     node = shutil.which("node")
     if not node:
         pytest.skip("node unavailable")
-    src = Path(L.__file__).with_name("web").joinpath("live.js").read_text(encoding="utf-8")
+    src = Path(L.__file__).parent.with_name("web").joinpath("live.js").read_text(encoding="utf-8")
     subprocess.run([node, "-"], input=src + """
 const assert = require('node:assert/strict');
 let liveReturn, form;
@@ -305,6 +306,7 @@ def test_live_card_names_pending_template(tmp_path, monkeypatch):
 def test_single_card_round_jobs_release_for_abinitio_and_full_extract(tmp_path, monkeypatch):
     from test_live_sim_fixes import _two_waiting
     _, p, mc, ex, rf, c2 = _two_waiting(tmp_path, monkeypatch)
+    monkeypatch.setattr(p, "is_running", lambda j: j.status == "running")   # (their processes hold the card's slots)
     sel = L._Tick(p, print).job("select")
     ab = p.new_job("InitialModel", {}, [sel], "live")
     p.set_status(ab, "queued", dict(gpu_wait="GPU 3 full"))
@@ -417,6 +419,29 @@ def test_live_yield_on_two_saturated_cards(tmp_path, monkeypatch, request_gpus, 
     assert [k for k, j in (("motion", mc), ("pick", pk)) if p.job(j.id).params.get("live_yield") == ex.id] == [expected]
 
 
+@pytest.mark.parametrize("per,waits", [(1, True), (2, False)])
+def test_a_stale_refusal_on_the_only_card_makes_no_worker_yield(tmp_path, monkeypatch, per, waits):
+    """One card: a queued job whose note of a refused slot is older than the slot that came free since was read as
+    waiting (the fit was asked only with several candidate cards), and an idle movie worker gave its slot up for a
+    job the queue starts anyway. With the card full it waits, as before."""
+    p, mc, pk, ex = _session(tmp_path, monkeypatch)
+    L.configure(p, gpu_yield=True)
+    monkeypatch.setattr(q, "queue_gpus", lambda: [0])
+    monkeypatch.setattr(p, "is_running", lambda j: j.status == "running")
+    L.configure(p, jobs_per_gpu=per)
+    p.set_status(mc, "running", dict(live=dict(state="waiting")))
+    p.set_params(mc, run_gpus=[0], run_live=True, run_pid=10000 + mc.id, run_host=socket.gethostname())
+    import numpy as np
+    mid = int(p.movies()["id"].iloc[0])
+    _mic(p, mc, mid)                                               # (work for the Extract: it would wait for a slot)
+    p.add_picks(pk, mid, dict(xy_a=np.array([[512., 512.]]), score=np.ones(1)), np.ones(1, bool), 0.)
+    p.set_status(pk, "finished")
+    p.write_summary(p.job(ex.id), dict(p.summary_of(p.job(ex.id)), gpu_wait="GPU 0 is in use"))   # (noted earlier)
+    t = L._Tick(p, lambda *a: None, (), per)
+    got = L._gpu_waiter(t, [p.job(ex.id)], {0}, local_only=True)
+    assert (got is not None and got.id == ex.id) if waits else got is None
+
+
 def test_job_stop_wins_over_pending_movie_yield(tmp_path, monkeypatch):
     p, mc, pk, ex = _session(tmp_path, monkeypatch)
     p.set_status(pk, "running")
@@ -488,9 +513,9 @@ def test_yield_rechecks_the_whole_process_after_selecting_a_waiter(tmp_path, mon
             q.stop(p, mc.id if change == "stop" else pk.id)
         return ex
 
-    monkeypatch.setattr(L, "_gpu_waiter", interleave)
+    monkeypatch.setattr(L.gpus, "_gpu_waiter", interleave)
     L._yield_movies(L._Tick(p, print))
-    monkeypatch.setattr(L, "_gpu_waiter", original)
+    monkeypatch.setattr(L.gpus, "_gpu_waiter", original)
     assert not any(p.job(j.id).params.get("live_yield") for j in (mc, pk))
     if change == "stop":
         L.tick(p)
@@ -611,7 +636,7 @@ def test_end_a_yielded_live_round(tmp_path, monkeypatch, stage, typ, action):
             def stop_before_queue(t, typ):
                 q.stop(p, j.id)
 
-            monkeypatch.setattr(L, "_mem_down", stop_before_queue)
+            monkeypatch.setattr(L.jobs, "_mem_down", stop_before_queue)
             t = L._Tick(p, print)
             if stage == "class2d":
                 L._class2d_live(t, ex, p.job(j.id), 50000, t.st[stage]["options"])
@@ -945,7 +970,7 @@ def test_final_class2d_retry_beside_waiting_refinement(tmp_path, monkeypatch, le
     ledger_env(gpus=_gpus(n=1, total=49152))
     _, p, mc, ex, rf, c2 = _two_waiting(tmp_path, monkeypatch)
     monkeypatch.setattr(q, "queue_gpus", lambda: [0])
-    monkeypatch.setattr(L, "_free_gb", lambda *a: 32.)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 32.)
     p.set_params(rf, run_gpus=[0], **L._share_params(p, rf, "three_d"))
     p.set_params(c2, run_gpus=[0], **L._share_params(p, c2, "class2d"))
     if launch == "running":
@@ -1003,3 +1028,62 @@ def test_final_class2d_retry_beside_waiting_refinement(tmp_path, monkeypatch, le
         assert p.job(rf.id).status == ("running" if launch == "running" else "queued")
     finally:
         held.release()
+
+
+def test_round_jobs_release_for_a_node_round_without_gpu_yielding(tmp_path, monkeypatch):
+    from celeris import livebranch
+    from test_live_sim_fixes import _two_waiting
+    _, p, mc, ex, rf, c2 = _two_waiting(tmp_path, monkeypatch)
+    monkeypatch.setattr(p, "is_running", lambda j: j.status == "running")   # (their processes hold the card's slots)
+    dm = p.new_job("DensityModify", {}, [], "node")
+    p.set_status(dm, "queued", dict(gpu_wait="GPU 3 full"))
+    monkeypatch.setattr(livebranch, "round_waiters", lambda t: [p.job(dm.id)])
+    assert not L.load(p)["gpu_yield"]
+    w = L._yield_to(L._Tick(p, print), p.job(c2.id), dict(state="waiting"))
+    assert w is not None and w.id == dm.id
+
+
+def test_a_card_full_by_its_holders_limit_is_counted_as_its_jobs_for_the_leaving(tmp_path, monkeypatch):
+    """A card with 3 jobs, its holders allowing 3, and a waiter that runs alone (jobs_per_gpu 1): the full card was
+    counted as the waiter's own limit (1), so one continuous job leaving read as room - and it was stopped for a
+    waiter that still could not start. The jobs really there decide what leaving frees."""
+    p, mc, pk, ex = _session(tmp_path, monkeypatch)
+    monkeypatch.setattr(q, "queue_gpus", lambda: [0])
+    monkeypatch.setattr(p, "is_running", lambda j: j.status == "running")
+    L.configure(p, jobs_per_gpu=1)
+    p.set_status(mc, "running", dict(live=dict(state="waiting")))
+    p.set_params(mc, run_gpus=[0], run_live=True, run_pid=10000 + mc.id, run_host=socket.gethostname())
+    import numpy as np
+    mid = int(p.movies()["id"].iloc[0])
+    _mic(p, mc, mid)
+    p.add_picks(pk, mid, dict(xy_a=np.array([[512., 512.]]), score=np.ones(1)), np.ones(1, bool), 0.)
+    p.set_status(pk, "finished")
+    p.write_summary(p.job(ex.id), dict(p.summary_of(p.job(ex.id)), gpu_wait="GPU 0 is in use"))
+
+    class Led:
+        def snapshot(self, table=None, indices=None):
+            return dict(gpus=[dict(index=0, used=3, limit=3, excluded=False, foreign=False)])
+
+        def settings(self):                                        # (the waiter's own limit: it runs alone)
+            return dict(jobs_per_gpu=1)
+    monkeypatch.setattr(gpulock, "ledger", lambda: Led())
+    monkeypatch.setattr(gpulock, "claim_table", lambda **k: None)
+    t = L._Tick(p, lambda *a: None, (), 1)
+    assert L._gpu_waiter(t, [p.job(ex.id)], {0}, local_only=True, leaving={0: 1}) is None   # (2 stay: it waits)
+    t = L._Tick(p, lambda *a: None, (), 1)
+    got = L._gpu_waiter(t, [p.job(ex.id)], {0}, local_only=True, leaving={0: 3})           # (all go: it starts)
+    assert got is not None and got.id == ex.id
+
+
+def test_a_movie_worker_does_not_yield_for_a_waiter_2d_is_ending_for(tmp_path, monkeypatch):
+    """2D was stopped between rounds for a queued job and its process is still ending: the next tick's movie workers
+    gave up a slot for the same job (what 2D was ending for was restored only later in the tick, for 2D's own turn)."""
+    p, mc, pk, ex = _session(tmp_path, monkeypatch)
+    L.configure(p, gpu_yield=True)
+    c2 = p.new_job("Class2D", dict(n_classes=10), [ex], "live")
+    p.set_status(c2, "running", dict(live=dict(state="waiting")))
+    p.set_params(c2, live_yield=True, live_yield_for=["gpu", 999])
+    L.set_stage(p, "class2d", job=c2.id)
+    t = L._Tick(p, lambda *a: None)
+    L._yield_movies(t)
+    assert 999 in t.made_room

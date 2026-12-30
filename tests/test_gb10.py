@@ -209,3 +209,52 @@ def test_gb10_needs_the_cuda_13_build():
     x86 = dataclasses.replace(s, machine="x86_64", gpus=[dataclasses.replace(g, arch="12.0", driver="575.57.08")
                                                            for g in s.gpus])
     assert (choose_build(x86).ok, choose_build(x86).index) == (True, "cu128")      # 12.0 (RTX 50xx, PRO) keeps cu128
+
+
+def test_a_run_log_that_fails_at_its_start_gives_back_clock_heartbeat_and_handles(tmp_path, monkeypatch):
+    """run_log.__enter__ failing at its first writes (a full disk) left the job clock started, the heartbeat beating
+    and the log open: __exit__ does not run then, and a process that runs more jobs timed none of them."""
+    import pytest
+    from celeris import clock, project, runstate
+    from celeris.project import Project, run_log
+    p = Project(str(tmp_path / "p"))
+    j, j2 = p.new_job("Sharpen", {}, [], "t"), p.new_job("Sharpen", {}, [], "u")
+
+    def full():
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(project, "version_line", full)
+    lg = run_log([j], log=lambda *a: None)
+    with pytest.raises(OSError):
+        lg.__enter__()
+    assert clock._start is None and runstate._beats == {} and all(f.closed for f in lg.fh)
+    assert lg not in project._ACTIVE_LOGS
+    monkeypatch.undo()
+    with run_log([j2], log=lambda *a: None) as lg2:            # the next job of the process is timed as its own
+        assert lg2.timing and clock._start == lg2.t0
+    assert clock._start is None and runstate._beats == {}
+
+
+def test_a_heartbeat_that_cannot_start_its_thread_keeps_no_record(tmp_path, monkeypatch):
+    """beat_start recorded the jobs and then failed to start its thread (no thread to be had): run_log's undo runs only
+    for a start that returned, so the records stayed for the life of the process."""
+    import threading
+    import pytest
+    from celeris import runstate
+    from celeris.project import Project
+    j = Project(str(tmp_path / "p")).new_job("Sharpen", {}, [], "t")
+
+    class NoThread:
+        def __init__(self, *a, **k):
+            pass
+
+        def start(self):
+            raise RuntimeError("can't start new thread")
+
+        def is_alive(self):
+            return False
+    monkeypatch.setattr(runstate, "_thread", [None])
+    monkeypatch.setattr(runstate.threading, "Thread", NoThread)
+    with pytest.raises(RuntimeError):
+        runstate.beat_start([j])
+    assert runstate._beats == {} and runstate._thread[0] is None
+    assert threading.Thread is NoThread

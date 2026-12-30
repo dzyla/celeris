@@ -493,11 +493,14 @@ def test_cluster_inbox_stop_waits_for_a_merge(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
-def test_node_runner_signalled_mid_map_devices_writes_exit_json_at_once(tmp_path):
+@pytest.mark.parametrize("target", ["process", "worker"])
+def test_node_runner_signalled_mid_map_devices_writes_exit_json_at_once(tmp_path, target):
     """A cluster node runner sent SIGTERM while map_devices' workers are in a long unit (a Polish movie, a tomography
     series) writes its last catalog copy and exit.json within seconds - before the scheduler's SIGKILL (10-30 s) - and
     the workers are waited for afterwards, at exit (no abort). The interrupt path only halts them: a join there (up to
-    120 s per worker) came before the copy and exit.json."""
+    120 s per worker) came before the copy and exit.json. target "worker": the signal delivered to a worker thread, as
+    the kernel may do with a process-directed signal - the calling thread's wait for results must still let the handler
+    run within a second (a wait with no timeout held it until the worker's unit ended)."""
     body = f"""
     import json, os, shutil, signal, sqlite3, threading
     os.environ["CELERIS_FAKE_DEVICES"] = "2"
@@ -512,10 +515,12 @@ def test_node_runner_signalled_mid_map_devices_writes_exit_json_at_once(tmp_path
     src.backup(dst)
     src.close(); dst.close()
     inside = threading.Barrier(3, timeout=60)
+    workers = []
     def fake_run_job(prj, job, log=print, auto_select=False, chain=None):
         devs = gpu.job_devices("all")
         def work(d, x):
             if x < 2:
+                workers.append(threading.get_ident())
                 inside.wait()
             busy(8.0)
         multigpu.map_devices(devs, list(range(10)), work)
@@ -525,7 +530,10 @@ def test_node_runner_signalled_mid_map_devices_writes_exit_json_at_once(tmp_path
         inside.wait()
         _t.sleep(0.3)
         t_sig[0] = _t.time()
-        os.kill(os.getpid(), signal.SIGTERM)
+        if {target!r} == "worker":
+            signal.pthread_kill(workers[0], signal.SIGTERM)
+        else:
+            os.kill(os.getpid(), signal.SIGTERM)
     threading.Thread(target=killer, daemon=True).start()
     rc = cluster.run_node(root, j.id, [j.id])
     t_end = _t.time()

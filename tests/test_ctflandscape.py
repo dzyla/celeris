@@ -89,3 +89,46 @@ def test_examples_figure_and_csv(tmp_path):
     assert rows[1].split(",")[1] == "mic_a" and len(rows[1].split(",")) == 10 + len(d["offsets"])
     with pytest.raises(ValueError):
         cl.load(type("J", (), dict(name="x", find=lambda self, n: None))())
+
+
+def test_result_files_are_whole_or_the_old_ones(tmp_path, monkeypatch):
+    """Result JSON / CSV files a page or a later job reads (optics.json, ctf_local.json, motions.json,
+    projections.json, the landscapes' CSV, PlaceMolecules' scene.json and instances) are written beside and renamed:
+    a reader of a job running again saw a partly written file, a killed job left a cut one."""
+    import json
+    import re
+    from celeris import project
+    path = str(tmp_path / "r" / "optics.json")
+    project.put_json(path, dict(a=1), indent=1)
+    seen = []
+    real = project._write_text
+
+    def write(tmp, text):                                  # while the new text is written the file is the old one
+        seen.append((tmp, open(path, encoding="utf-8").read()))
+        real(tmp, text[: len(text) // 2])                  # (and a write cut short is not what a reader gets ...
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(project, "_write_text", write)
+    with pytest.raises(OSError):
+        project.put_text(path, json.dumps(dict(a=2, b=list(range(50)))))
+    monkeypatch.undo()
+    with pytest.raises(TypeError):                         # JSON goes straight to the file beside: cut at the object
+        project.put_json(path, dict(a=2, b=list(range(50)), c=object()))   # that cannot be written, nothing is left
+    assert json.load(open(path, encoding="utf-8")) == dict(a=1)                        # ... the old file is)
+    assert seen[0][0] != path and os.path.dirname(seen[0][0]) == os.path.dirname(path)
+    assert os.listdir(os.path.dirname(path)) == ["optics.json"]                        # (no part left beside it)
+    assert json.loads(seen[0][1]) == dict(a=1)
+    with pytest.raises(TypeError):
+        project.put_json(path, dict(a=object()))           # an object JSON cannot hold: nothing written
+    assert json.load(open(path, encoding="utf-8")) == dict(a=1)
+    project.put_json(path, dict(a=3))
+    assert json.load(open(path, encoding="utf-8")) == dict(a=3)
+    monkeypatch.chdir(tmp_path)
+    project.put_text("bare.csv", "x\n")                    # (a name without a folder, as the API's csv= argument)
+    assert open(tmp_path / "bare.csv").read() == "x\n"
+    src = os.path.dirname(project.__file__)
+    for mod in ("ctfrefine", "multibody", "volproj", "ctflandscape"):
+        text = open(os.path.join(src, mod + ".py"), encoding="utf-8").read()
+        assert not re.search(r'open\([^\n]*"w"', text), mod                            # no file opened for writing in place
+    text = open(os.path.join(src, "placemol.py"), encoding="utf-8").read()
+    run = text[text.index("def run_place_molecules"):]
+    assert "put_json(scene_path(job)" in run and 'put_json(os.path.join(data, "instances"' in run

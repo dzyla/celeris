@@ -13,6 +13,7 @@ undoable edit; a C-alpha trace refused as the working model).
     CELERIS_DEVICE=cpu pytest -q tests/test_structor.py
 """
 import json
+import time
 import os
 
 import numpy as np
@@ -132,6 +133,101 @@ def test_threaded_trace_on_the_truth(wfile):
     assert all(row["named_by"] == "sequence" for row in r["rows"])
 
 
+def test_sequences_as_typed_are_threaded(wfile):
+    # build / trace_map called with a sequence in lower case or with line breaks (as pasted): threaded as the same
+    # sequence in upper case, not left unplaced without a word (the register knows upper-case letters only)
+    m = _truth()
+    seq = _seq(m)
+    W = so.load_weights(wfile, "cpu", log=SILENT)
+    c = candidates_of(m)
+    up = so.trace_map(None, APIX, {"P": seq}, W, "cpu", candidates=c, log=SILENT)
+    assert up["stats"]["residues_placed"] == len(seq)
+    typed = seq[:5].lower() + "\n " + seq[5:].lower() + "\n"
+    lo = so.trace_map(None, APIX, {"P": typed}, W, "cpu", candidates=c, log=SILENT)
+    assert lo["stats"]["residues_placed"] == len(seq)
+    assert list(lo["trace"].resname) == list(up["trace"].resname) and list(lo["trace"].resseq) == list(up["trace"].resseq)
+    assert so.clean_sequences(None) is None and so.clean_sequences({}) == {}
+
+
+def test_composition_budget_and_order():
+    """The stated composition bounds the model: placed pieces first, then unplaced pieces nearest the placed model while
+    they fit (a piece too large is left out, a smaller one further away may still fit); copies = the larger of the
+    stated copies and those the placed residues fill (not the copies holding any placed residue)."""
+    pos = np.zeros((26, 3))
+    pos[:10, 0] = np.arange(10) * 3.8                   # placed, entity P copy 0
+    pos[10:15] = [0, 4.0, 0] + np.arange(5)[:, None] * [3.8, 0, 0]       # unplaced, 4 A away
+    pos[15:23] = [0, 30.0, 0] + np.arange(8)[:, None] * [3.8, 0, 0]      # unplaced, 30 A away, 8 residues
+    pos[23:26] = [0, 60.0, 0] + np.arange(3)[:, None] * [3.8, 0, 0]      # unplaced, 60 A away, 3 residues
+    lab = np.zeros(26, int)
+    lab[:10] = np.arange(1, 11)
+    ent = np.array(["P"] * 10 + [""] * 16, dtype=object)
+    pieces = [list(range(10)), list(range(15, 23)), list(range(10, 15)), list(range(23, 26))]   # not in distance order
+    seqs = {"P": "A" * 18}
+    assert tr.composition_budget(seqs, {"P": 1}, ent, lab) == 18
+    assert tr.composition_budget(seqs, None, ent, lab) == 18
+    assert tr.composition_budget(seqs, {"P": 3}, ent, lab) == 54
+    assert tr.composition_budget({"P": "A" * 4}, {"P": 1}, ent, lab) == 12      # 10 placed fill 3 copies of 4
+    score = np.full(26, 0.5)
+    assert tr.beyond_composition(pieces, pos, lab, score, 18) == [1]          # 10 + 5 (4 A) + 3 (60 A) kept, the 8 (30 A) out
+    assert tr.beyond_composition(pieces, pos, lab, score, 20) == [1]          # the 8 does not fit after the 5, the 3 does
+    assert tr.beyond_composition(pieces, pos, lab, score, 100) == []
+    assert tr.beyond_composition(pieces, pos, lab, score, 10) == [1, 2, 3]
+    score2 = score.copy()
+    score2[23:26] = 0.9                                 # nothing placed: higher mean score first
+    assert tr.beyond_composition(pieces[1:], pos, lab, score2, 4) == [0, 1]
+    assert tr.beyond_composition(pieces[:1], pos, lab, score, 1) == []        # placed pieces are never left out
+
+
+def test_unplaced_composition_is_opt_in():
+    """The composition rule was chosen after the sealed test's results (post hoc): until a held-out check passes, the job
+    builds every traced chain by default and the rule is an opt-in choice (owner 12-22)."""
+    import inspect
+    from celeris import uimeta
+    assert so.StructorSettings().unplaced == "keep"
+    assert inspect.signature(so.build).parameters["unplaced"].default == "keep"
+    assert inspect.signature(so.trace_map).parameters["unplaced"].default == "keep"
+    f = uimeta.TYPES["Structor"]["fields"]["unplaced"]
+    assert [c[0] for c in f["choices"]] == list(so.UNPLACED) and so.UNPLACED[0] == "keep"
+    assert "composition" in so.UNPLACED
+
+
+def test_unplaced_chains_past_the_composition(wfile):
+    """A traced chain in density the stated components cannot hold (no place in the sequence) is left out of the model
+    by unplaced composition and drop, kept by keep; it joins the pruned candidates and is counted."""
+    m = _truth()
+    seq = _seq(m)
+    c = candidates_of(m)
+    k = 6                                               # a 6-residue chain far away, residue types uninformative
+    far = {f: c[f][:k] + [0.0, 0.0, 45.0] for f in ("ca", "n", "c")}
+    c2 = dict(c, ca=np.vstack([c["ca"], far["ca"]]), n=np.vstack([c["n"], far["n"]]), c=np.vstack([c["c"], far["c"]]),
+              score=np.concatenate([c["score"], np.full(k, 0.9)]),
+              aa_prob=np.vstack([c["aa_prob"], np.full((k, 21), 1 / 21, np.float32)]))
+    c2["nxt"], c2["prv"] = c2["ca"], c2["ca"]
+    c2["feat"] = np.zeros((len(c2["ca"]), 8), np.float16)
+    c2["vox"] = np.zeros((len(c2["ca"]), 3), np.int16)
+    W = so.load_weights(wfile, "cpu", log=SILENT)
+    n = len(seq)
+    keep = so.trace_map(None, APIX, {"P": seq}, W, "cpu", candidates=c2, log=SILENT, unplaced="keep", copies={"P": 1})
+    assert keep["stats"]["residues"] == n + k and keep["stats"]["residues_placed"] == n
+    assert sum(r["named_by"] == "poly-Ala" for r in keep["rows"]) == k
+    assert keep["stats"]["residues_beyond_composition"] == 0
+    f0, p0 = keep["stats"]["fragments_kept"], keep["stats"]["fragments_pruned"]
+    for how in ("composition", "drop"):
+        lines = []
+        r = so.trace_map(None, APIX, {"P": seq}, W, "cpu", candidates=c2, log=lines.append, unplaced=how, copies={"P": 1})
+        st = r["stats"]
+        assert st["residues"] == n and st["residues_placed"] == n and st["residues_beyond_composition"] == k, how
+        assert len(r["pruned"]) == k + 2 and all(row["named_by"] == "sequence" for row in r["rows"])
+        assert set(r["trace"].chain.astype(str)) == {"A"}                      # chain ids stay consecutive
+        assert any("left out of the model" in x for x in lines)
+        assert (st["fragments_kept"], st["fragments_pruned"]) == (f0 - 1, p0 + 1), how    # the far chain moved over
+    # the stated copies make room for it: composition keeps it, drop does not
+    r = so.trace_map(None, APIX, {"P": seq}, W, "cpu", candidates=c2, log=SILENT, unplaced="composition", copies={"P": 2})
+    assert r["stats"]["residues"] == n + k and r["stats"]["residues_beyond_composition"] == 0
+    with pytest.raises(ValueError, match="unplaced"):
+        so.trace_map(None, APIX, {"P": seq}, W, "cpu", candidates=c2, log=SILENT, unplaced="all")
+
+
 def test_sequence_free_names(wfile):
     m = _truth()
     c = candidates_of(m, stray=False)
@@ -221,6 +317,110 @@ def test_link_matching_and_prune():
     _, _, ch, _, _, _ = tr.layout([[0, 1], [2, 3, 4]], pos, ent, np.zeros(5, int), np.array([0, 0, 1, 2, 3]),
                                   {"x": "GLY"}, chain_ids_of=lambda e, c: "A")
     assert list(ch) == ["B", "B", "A", "A", "A"]
+
+
+def _peptide_by_turns(ca_i, ca_j, c_pred, n_pred):
+    # the definition of tr.peptide: every 5 degree turn about the CA - CA axis tried in turn, the first best one kept
+    x = tr._unit(ca_j - ca_i)
+    ref = c_pred - ca_i
+    ref = ref - (ref @ x) * x
+    if np.linalg.norm(ref) < 1e-3:
+        ref = np.cross(x, [0.0, 0.0, 1.0]) if abs(x[2]) < 0.9 else np.cross(x, [0.0, 1.0, 0.0])
+    y0 = tr._unit(ref)
+    z0 = np.cross(x, y0)
+    best = None
+    for th in np.radians(np.arange(0, 360, 5)):
+        y = np.cos(th) * y0 + np.sin(th) * z0
+        cc = ca_i + tr.C_LOC[0] * x + tr.C_LOC[1] * y
+        nn = ca_j + (tr.N_LOC[0] - tr.D_IDEAL) * x + tr.N_LOC[1] * y
+        e = np.sum((cc - c_pred) ** 2) + np.sum((nn - n_pred) ** 2)
+        if best is None or e < best[0]:
+            best = (e, cc, nn)
+    _, cc, nn = best
+    return cc, nn, cc - tr.B_C_O * tr._unit(tr._unit(ca_i - cc) + tr._unit(nn - cc))
+
+
+def test_peptide_is_the_turn_by_turn_search():
+    # the backbone's peptides are placed with all turns evaluated at once: the same atoms to the last bit as the search
+    # turn by turn (float32 predictions as the networks give them, a predicted C on the CA - CA axis, a tie of turns)
+    rng = np.random.default_rng(5)
+    for k in range(400):
+        a = rng.normal(size=3) * 30
+        d = rng.normal(size=3)
+        b = a + d / np.linalg.norm(d) * rng.uniform(2.8, 4.5)
+        cp, npd = a + rng.normal(size=3), b + rng.normal(size=3)
+        if k % 50 == 0:
+            cp = a + 0.4 * (b - a)
+        if k % 3 == 0:
+            cp, npd = cp.astype(np.float32), npd.astype(np.float32)
+        if k % 70 == 0:
+            cp, npd = a.copy(), b.copy()                # every turn equally far: the first one
+        for got, want in zip(tr.peptide(a, b, cp, npd), _peptide_by_turns(a, b, cp, npd)):
+            assert got.dtype == want.dtype and np.array_equal(got, want)
+
+
+def _viterbi_move_by_move(lo, ca, seq_idx, P, em=None):
+    # the definition of tr.viterbi's table: each (dk, skip) move tried in turn, taken where strictly better
+    L, M = len(lo), len(seq_idx)
+    if em is None:
+        em = np.where(seq_idx[None, :] >= 0, lo[:, np.maximum(seq_idx, 0)], 0.0)
+    V = np.full((L, M), tr.NEG)
+    bp = np.full((L, M), -1, np.int64)
+    V[0] = em[0]
+    ar = np.arange(M)
+    for k in range(1, L):
+        cand = np.full(M, -P.ins * k)
+        arg = np.full(M, -1, np.int64)
+        for dk in range(1, min(tr.MAX_INS + 1, k) + 1):
+            prev = V[k - dk] - P.ins * (dk - 1)
+            dd = float(np.linalg.norm(ca[k] - ca[k - dk]))
+            for sk in range(max(0, int(np.ceil((dd - 1.0) / 3.8)) - 1), P.max_skip + 1):
+                if 1 + sk >= M:
+                    break
+                sh = np.full(M, tr.NEG)
+                sh[1 + sk:] = prev[: M - 1 - sk] - (0.0 if sk == 0 else P.dele_open + P.dele * sk)
+                bt = sh > cand
+                cand = np.where(bt, sh, cand)
+                arg = np.where(bt, (k - dk) * M + ar - 1 - sk, arg)
+        V[k] = cand + em[k]
+        bp[k] = arg
+    W = V - P.ins * (L - 1 - np.arange(L))[:, None]
+    endk = W.argmax(0)
+    paths = []
+    for j in range(M):
+        path, cur = -np.ones(L, np.int64), int(endk[j]) * M + j
+        while cur >= 0:
+            kk, jj = divmod(int(cur), M)
+            path[kk] = jj
+            cur = int(bp[kk, jj])
+        paths.append(path)
+    return W[endk, ar], paths
+
+
+def test_viterbi_is_the_move_by_move_table():
+    # the register's table is filled a row at a time over all moves: scores and every traceback equal to the last bit
+    # to the move-by-move definition - short sequences (a skip needs room), exact ties (rounded emissions), unknown
+    # letters, long C-alpha steps (skips forced), no skips, costs of zero
+    rng = np.random.default_rng(11)
+    for it in range(150):
+        L = int(rng.choice([1, 2, 3, 4, 5, 8, 20, 60]))
+        M = int(rng.choice([1, 2, 3, 4, 7, 8, 9, 30, 120]))
+        P = tr.RegisterParams(max_skip=int(rng.choice([0, 1, 6, 6, 10])), ins=float(rng.choice([3.0, 0.0, 1.5])),
+                              dele=float(rng.choice([1.0, 0.0])), dele_open=float(rng.choice([2.0, 0.0])))
+        prob = rng.dirichlet(np.full(21, rng.choice([0.2, 1.0])), size=L).astype(np.float32)
+        if it % 5 == 0:
+            prob = np.round(prob, 1) + 1e-3
+        step = rng.choice([3.8, 3.8, 3.8, 5.5, 7.6, 11.0, 30.0, 0.0], size=L)
+        d = rng.normal(size=(L, 3))
+        ca = np.cumsum(d / np.linalg.norm(d, axis=1, keepdims=True) * step[:, None], 0)
+        if it % 2:
+            ca = ca.astype(np.float32)
+        seq = rng.integers(-1 if it % 3 == 0 else 0, 20 if it % 4 else 2, size=M)
+        em = None if it % 6 else rng.integers(-2, 3, size=(L, M)).astype(float)
+        endv, trace = tr.viterbi(tr.logodds(prob, P), ca, seq, P, em)
+        want, paths = _viterbi_move_by_move(tr.logodds(prob, P), ca, seq, P, em)
+        assert endv.dtype == want.dtype and np.array_equal(endv, want), (it, L, M)
+        assert all(np.array_equal(trace(j), paths[j]) for j in range(M)), (it, L, M)
 
 
 def _line(n, start, step=(3.8, 0.0, 0.0)):
@@ -430,6 +630,33 @@ def test_stage2_builder(tmp_path, wfile):
         ss2.infer(W.stage2, c, "cpu")
 
 
+def test_the_detectors_input_map_is_prepared_once(tmp_path, wfile, monkeypatch):
+    # a builder that reads the map (stage 2) takes the detector's input map: the map is resampled and normalised once
+    # per search, not again for the builder - through trace_map's own detector pass and through the hand test's
+    # candidates (the job's route), with the same trace as when the builder prepares the map itself
+    m = _truth()
+    vol, o = synth(m)
+    W = so.load_weights(_stage2_weights(tmp_path / "s2.pt", wfile), "cpu", log=SILENT)
+    c = candidates_of(m, shift=o)
+    monkeypatch.setattr(sn, "candidates", lambda *a, **k: c)
+    calls = []
+    real = sn.prepare
+    monkeypatch.setattr(sn, "prepare", lambda *a, **k: (calls.append(1), real(*a, **k))[1])
+    own = so.trace_map(vol, APIX, None, W, "cpu", log=SILENT)
+    assert len(calls) == 1
+    hc = so.choose_hand(vol, APIX, W, "cpu", log=SILENT)
+    assert hc["hand"] != "mirrored" and set(hc["prepared"]) == {"v", "sp"}
+    n = len(calls)
+    given = so.trace_map(vol, APIX, None, W, "cpu", candidates=hc["candidates"], prepared=hc["prepared"], log=SILENT)
+    assert len(calls) == n
+    again = so.trace_map(vol, APIX, None, W, "cpu", candidates=hc["candidates"], log=SILENT)    # (prepares it itself)
+    assert len(calls) == n + 1
+    for r in (given, again):
+        assert np.array_equal(r["built"].xyz, own["built"].xyz) and list(r["built"].resname) == list(own["built"].resname)
+    W1 = so.load_weights(wfile, "cpu", log=SILENT)              # a builder that reads no map: nothing is kept
+    assert so.choose_hand(vol, APIX, W1, "cpu", log=SILENT)["prepared"] is None
+
+
 def test_identical_components_are_one_entity(tmp_path):
     comps = [dict(name="a", sequence="WCDK", chains="A", copies=1), dict(name="b", sequence="wcd k", chains="B"),
              dict(name="c", sequence="MKV", chains="C")]
@@ -615,6 +842,62 @@ def test_job_writes_three_stage_models(session):
     assert any("guesses" in w for w in S["warnings"])
 
 
+def test_job_stage_files_follow_the_regrouped_chains(session, tmp_path, monkeypatch):
+    # the copies are assembled again on the finished model (weight setting regroup): residues change chain after the
+    # trace and the built model were written. Every file of the job then names them alike - the stage models, the
+    # refined model, structor_residues.csv and finalize's table
+    ck = torch.load(session["w"], weights_only=False)
+    ck["settings"] = dict(ck["settings"], regroup=True)
+    w = str(tmp_path / "regroup.pt")
+    torch.save(ck, w)
+    n = len(_seq(session["model"]))
+    moved = list(range(n - 5, n + 1))
+    monkeypatch.setattr(tr, "regroup_chains", lambda m, ce: {("A", k): "B" for k in moved})
+    nj = _structor(session, weights=w)
+    assert session["p"].summary_of(nj)["chains"] == 2               # (counted on the regrouped trace)
+
+    def chain_of(path):
+        q = mv.read_model(path)
+        ca = np.char.strip(q.name.astype(str)) == "CA"
+        return {int(x): str(c) for x, c in zip(q.resseq[ca], q.chain[ca])}
+    want = {k: ("B" if k in moved else "A") for k in range(1, n + 1)}
+    for f in ("fitted.cif", "structor_built.cif", "structor_trace.cif"):
+        assert chain_of(nj.find(f)) == want, f
+    import csv
+    with open(nj.find(so.RESIDUES_FILE), encoding="utf-8") as fh:
+        assert {int(x["number"]): x["chain"] for x in csv.DictReader(fh)} == want
+    r = dict(refined=mv.read_model(nj.find("structor_built.cif")), built=None, trace=None, stats={},
+             rows=[dict(chain="A", number=k, entity="frag") for k in range(1, n + 1)],
+             finalize_table=[dict(chain="A", num=str(moved[0]), action="renamed"), dict(chain="A", num=1, action="kept")])
+    monkeypatch.setattr(tr, "regroup_chains", lambda m, ce: {("A", moved[0]): "C"})
+    so.regroup(r)
+    assert [x["chain"] for x in r["finalize_table"]] == ["C", "A"]
+
+
+def test_job_writes_its_live_view(session):
+    """The page's stage view (structor_view.py): every stage of the job in view.json with its time, the traced chains, the
+    peaks and the numbers, kept after the job ends (the finished page's Build tab reads the same files)."""
+    import zlib
+    p = session["p"]
+    nj = _structor(session)
+    d = os.path.join(nj.path, "structor_view")
+    v = json.load(open(os.path.join(d, "view.json"), encoding="utf-8"))
+    assert not v["running"] and not v["failed"] and v["job"] == nj.name
+    assert [s["key"] for s in v["stages"]] == [x[0] for x in so.RUN_STAGES]
+    states = {s["key"]: s["state"] for s in v["stages"]}
+    assert states["load"] == states["detect"] == states["trace"] == states["backbone"] == states["refine"] == "done"
+    assert states["side_chains"] == "not run"                               # (the job ran without side chains)
+    assert all(s["seconds"] is not None for s in v["stages"] if s["state"] == "done")
+    n = len(_seq(session["model"]))
+    assert v["chains"]["residues"] == n and v["chains"]["pruned"] == 1 and v["cloud"]["n"] == v["cloud"]["n_total"] > n
+    assert dict(v["facts"]["trace"])["Residues traced"] == f"{n:,}"
+    assert "Sequence register" in dict(v["facts"]["trace"]) and dict(v["facts"]["load"])["Mode"] == "sample sequences"
+    assert dict(v["facts"]["refine"])["Residues"] == f"{n:,}" and "Bond RMSD" in dict(v["facts"]["refine"])
+    for f in ("map.u8z", "cloud.f32z", "chains.f32z"):
+        assert zlib.decompress(open(os.path.join(d, f), "rb").read())
+    assert p.job(nj.id).status == "finished"
+
+
 def test_job_symmetry_setting_and_sample(session):
     """symmetry: the setting wins over the sample's; a group the sample's copies or the trace cannot use is refused with
     a warning and the copies are made by the junction test (the single-copy fragment: placed as without a group)."""
@@ -753,3 +1036,100 @@ def test_registered_everywhere():
     for op in ("structor_stages", "structor_load", "structor_options"):
         assert f"'{op}'" in src and op in modelzone.JOB_OPS
     assert {"structor_stages", "version_ghost", "structor_options"} <= modelzone.CONCURRENT_READS
+
+
+def test_the_detector_input_of_a_map_too_large_for_the_gpu_is_resampled_on_the_host(monkeypatch):
+    """prepare's Fourier resampling peaks at RESIZE_BYTES per voxel: a 1024 px map asked a 32 GB card for more than it
+    has and the job ended in the driver's out-of-memory error. The device is chosen from its free memory, the host
+    takes a map the GPU cannot, and a map neither holds is refused with what to do. The values are those of the
+    resampling written out in full (as it ran before)."""
+    from celeris import engine, gpu
+    g = np.random.default_rng(0)
+    vol = g.normal(size=(40, 36, 38)).astype(np.float32)
+    shape = (33, 30, 31)
+    t = torch.from_numpy(vol)
+    Fq = torch.fft.fftshift(torch.fft.fftn(t))
+    for ax, m in enumerate(shape):
+        Fq = sn._resize_axis(Fq, ax, m)
+    ref = (torch.fft.ifftn(torch.fft.ifftshift(Fq)).real * (np.prod(shape) / np.prod(vol.shape))).float().numpy()
+    assert np.array_equal(sn.fourier_resize(vol, shape), ref)
+
+    need = sn.RESIZE_BYTES * vol.size
+    monkeypatch.setattr(gpu, "is_gpu", lambda d: d == "card")
+    monkeypatch.setattr(engine, "_host_available", lambda: 10 * need)
+    monkeypatch.setattr(engine, "gpu_free", lambda d: need)
+    assert sn.resize_device(vol.size, int(np.prod(shape)), "card") == "card"
+    monkeypatch.setattr(engine, "gpu_free", lambda d: need - 1)
+    assert sn.resize_device(vol.size, int(np.prod(shape)), "card") is None          # the host
+    seen = []
+    monkeypatch.setattr(sn, "fourier_resize", lambda v, s, dev=None: seen.append(dev) or ref)
+    sn.prepare(vol, (0.8, 0.8, 0.8), "card")
+    assert seen == [None]
+    monkeypatch.setattr(engine, "_host_available", lambda: need - 1)
+    with pytest.raises(ValueError, match="crop the map"):
+        sn.resize_device(vol.size, int(np.prod(shape)), "card")
+
+
+def test_stage_rows_count_residues_of_multi_character_chains_apart(tmp_path):
+    """structor_stages.json's residue count joined chain and number without a separator: chain A residue 11 and chain
+    A1 residue 1 were one residue ("A11")."""
+    from types import SimpleNamespace
+    m = mv._model([((float(k), 0.0, 0.0), "C", 30.0, 1.0, "CA", "ALA", c, r, False, "")
+                   for k, (c, r) in enumerate([("A", "11"), ("A1", "1"), ("A", "12")])])
+    job = SimpleNamespace(out=lambda name: str(tmp_path / name), name="job")
+    prj = SimpleNamespace(rel=lambda p: os.path.basename(p))
+    st = so._Stages(prj, job, (0.0, 0.0, 0.0), 1.0, "test", {}, SILENT)
+    st.model(next(iter(so.STAGE_FILES)), m)
+    row = st.d["stages"][-1]
+    assert row["residues"] == 3 and row["chains"] == 2
+
+
+def test_an_unknown_sequence_letter_is_said_in_the_residue_table(wfile):
+    """A sequence letter with no amino acid (X, U, B, Z) is built as ALA; the residue table said "named by sequence"
+    for it, as for a residue that is the sequence's amino acid."""
+    m = _truth()
+    seq = _seq(m)
+    W = so.load_weights(wfile, "cpu", log=SILENT)
+    c = candidates_of(m)
+    k = len(seq) // 2
+    r = so.trace_map(None, APIX, {"P": seq[:k] + "X" + seq[k + 1:]}, W, "cpu", candidates=c, log=SILENT)
+    by = [row["named_by"] for row in r["rows"]]
+    odd = [row for row in r["rows"] if row["named_by"] != "sequence"]
+    assert len(odd) == 1 and odd[0]["residue"] == "ALA" and "X" in odd[0]["named_by"], by
+
+
+def test_the_detectors_progress_reaches_the_last_tile_when_trailing_tiles_are_not_run(wfile):
+    """Tiles.run reported each tile it ran as (k + 1, n); with the trailing tiles outside a mask (or below the skip
+    level) the last report was short of n, so the tile count stopped there and the stage view's last forced write of
+    the pass's probabilities was never asked for."""
+    W = so.load_weights(wfile, "cpu", log=SILENT)
+    vol = np.random.default_rng(0).normal(size=(120, 120, 120)).astype(np.float32)
+    keep = np.zeros(vol.shape, bool)
+    keep[:20, :20, :20] = True                        # only the first tile's central part
+    seen = []
+    sn.dense(vol, W.detector, W.settings["thr"], "cpu", W.settings["halo"], skip=None, keep=keep,
+             on_tile=lambda i, n: seen.append((i, n)))
+    assert seen and seen[-1][0] == seen[-1][1] and len({n for _, n in seen}) == 1
+    assert len(seen) <= 2                             # (the tile run, then the end of the pass)
+
+
+def test_the_detect_stage_is_not_restarted_by_the_trace_it_runs(tmp_path, wfile, monkeypatch):
+    """The job enters stage "detect" before its hand choice (a start model's fit, no detector pass) and trace_map
+    entered it again before its own detector pass: the stage's start was reset, so its recorded seconds (and the stage
+    view's) held only the second part."""
+    from celeris import progress
+    m = _truth()
+    W = so.load_weights(wfile, "cpu", log=SILENT)
+    c = candidates_of(m)
+    monkeypatch.setattr(so, "detect", lambda *a, **k: c)
+    progress.begin(str(tmp_path / "progress.json"))
+    try:
+        progress.stages(so.RUN_STAGES)
+        progress.stage("detect")
+        t0 = progress._st["t_stage"]
+        time.sleep(0.05)
+        so.trace_map(np.zeros((8, 8, 8), np.float32), APIX, None, W, "cpu", log=SILENT)
+        assert progress.current() != "detect" or progress._st["t_stage"] == t0
+        assert "detect" not in progress._st["done"] or progress._st["done"]["detect"] >= 0.05
+    finally:
+        progress.end()

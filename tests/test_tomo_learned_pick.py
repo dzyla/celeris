@@ -193,8 +193,13 @@ def test_learned_job_on_a_reconstructed_tomogram(tmp_path, monkeypatch):
     assert tn.precision_recall(truth, top, 30.0)["recall"] >= 0.7
     assert P.job(j.id).find("tomonet.pt") and P.job(j.id).find("picks_TS_l.png")
     # another threshold on the same candidates, and the network reused without training
+    from celeris.tomo_io import TiltSeriesSet
+    row = TiltSeriesSet.load(P, P.job(j.id)).series[0]["pick_stats"]         # the series' own record, as the summary's
+    assert row == P.summary_of(P.job(j.id))["series"][0] and "null_candidates" in row
     j2b = tk.rethreshold(P, j, float(np.sort(allp["score"])[-len(truth)]))
     assert P.summary_of(j2b)["picks"] == len(truth)
+    rb = P.summary_of(j2b)["series"][0]
+    assert rb["picks"] == len(truth) and rb["null_candidates"] == row["null_candidates"] and rb["seconds"] == row["seconds"]
     jr = tomojobs.new_job(P, "TomoPick", dict(tomograms=j2.id), dict(mode="learned", network=str(j.id), diameter_a=80.0,
                                                                      threshold_rule="heldout"))
     sr = reg["TomoPick"].run(P, jr)

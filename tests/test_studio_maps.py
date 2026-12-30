@@ -20,6 +20,8 @@ import pytest
 from celeris import studio, viewspec
 from test_studio import _project
 
+import jsparts
+
 # the path tracer on screen on SwiftShader (a software renderer traces exports only unless a page opts in: volume.js screenOff)
 TRACE_ON_SCREEN = "window.celerisTraceSoftware = 'on';"
 
@@ -147,7 +149,7 @@ def test_named_selections_one_rule():
     """A named selection's text: the page (studio.js SELECT_LONG, the panel's Save and the name command) and viewspec
     (SELECT_LONG) use one pattern; a spec of selections alone is refused with a message naming selections."""
     import re
-    js = open(os.path.join(os.path.dirname(studio.__file__), "web", "studio.js"), encoding="utf-8").read()
+    js = jsparts.source("studio.js")
     pat = re.search(r'SELECT_LONG = new RegExp\("(.*?)"\)', js).group(1).replace("\\\\", "\\")
     assert pat == viewspec.SELECT_LONG.pattern, (pat, viewspec.SELECT_LONG.pattern)
     with pytest.raises(ValueError, match="selections, roving and annotations belong to a Studio scene"):
@@ -157,7 +159,7 @@ def test_named_selections_one_rule():
 def test_page_spec_version_is_viewspecs():
     """studio.js writes a new scene at viewspec.SPEC_VERSION."""
     import re
-    js = open(os.path.join(os.path.dirname(studio.__file__), "web", "studio.js"), encoding="utf-8").read()
+    js = jsparts.source("studio.js")
     assert int(re.search(r"const SPEC_VERSION = (\d+);", js).group(1)) == viewspec.SPEC_VERSION
     assert "version: SPEC_VERSION" in js and not re.search(r"version: \d+\}", js)
 
@@ -1156,7 +1158,7 @@ def test_speck_light_needs_version_14():
 def test_panel_sizer_drag_leaves_no_listeners():
     """A panel sizer's drag ends on pointerup or pointercancel: both listeners go when either fires ({once: true} takes
     only the one that fired, so each drag would leave a pointercancel listener on the handle)."""
-    js = open(os.path.join(os.path.dirname(studio.__file__), "web", "studio.js"), encoding="utf-8").read()
+    js = jsparts.source("studio.js")
     i = js.index("z.addEventListener('pointerdown', e => {")
     h = js[i:js.index("\n      });\n", i)]
     up = h[h.index("const up = "):]
@@ -1234,7 +1236,7 @@ def test_dust_at_the_drawn_level(tmp_path):
 
 def test_dust_follows_the_drawn_level_in_a_browser(tmp_path):
     """The Studio asks for the drawn map with dust judged at the level it draws once that level is not the clean one
-    (studioscene.js dustPart; a {sigma} level keeps the rms of the first payload, so the second does not move it), and
+    (studioscene.js dustPart; a {sigma} level keeps the mean and rms of the first payload, so the second does not move it), and
     for the plain payload at the default level."""
     pytest.importorskip("playwright.sync_api")
     import socket
@@ -1260,7 +1262,7 @@ def test_dust_follows_the_drawn_level_in_a_browser(tmp_path):
     apply = "async (s) => { await window.celerisStudio.apply(s); }"
     state = """() => { const S = window.celerisStudio.scene, v = S.viewer, h = v.head;
         return {dust_level: h.dust_level ?? null, clean: h.level, level: v.state.iso * (h.max - h.min) + h.min, step: (h.max - h.min) / 255,
-                rms: S.mapStats(0).rms}; }"""
+                rms: S.mapStats(0).rms, mean: S.mapStats(0).mean}; }"""
     scene = lambda level: {"version": 4, "objects": [{"map": {"path": "uploads/dust.mrc"}, "level": level, "smooth": False}]}
     try:
         with sync_playwright() as p:
@@ -1276,7 +1278,7 @@ def test_dust_follows_the_drawn_level_in_a_browser(tmp_path):
             pg.wait_for_function(idle, timeout=120000)
             s0 = pg.evaluate(state)
             assert s0["dust_level"] is None and abs(s0["level"] - s0["clean"]) <= s0["step"], s0
-            sig = 0.3 / s0["rms"]                       # (a {sigma} level at 0.3 in map units: above the clean level)
+            sig = (0.3 - s0["mean"]) / s0["rms"]        # (a {sigma} level - from the mean - at 0.3 in map units: above the clean level)
             pg.evaluate(apply, scene({"sigma": sig}))
             pg.wait_for_function(idle, timeout=120000)
             s1 = pg.evaluate(state)

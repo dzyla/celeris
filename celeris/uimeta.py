@@ -24,11 +24,13 @@ Per setting:
 """
 from __future__ import annotations
 
+from .project import SET_JOBS
+
 # --------------------------------------------------------------------------------------------- groups and order
 GROUPS = (
     ("Movies & micrographs", ("DownloadEMPIAR", "Import", "MotionCtf", "RefitCtf", "ImportMicrographs", "Curate", "Starred",
-                              "Denoise")),
-    ("Particles", ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "FilamentPick", "FilamentNet", "TemplateMatch", "ImportPicks",
+                              "MicrographSubset", "Denoise")),
+    ("Particles", ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "MergePicks", "FilamentPick", "FilamentNet", "TemplateMatch", "ImportPicks",
                    "Extract", "ImportParticles", "SimulateParticles", "ParticleSets")),
     ("2D", ("Class2D", "Select", "MapScore", "ClassAverages")),
     ("3D", ("InitialModel", "AmyloidInitialModel", "Refine3D", "HeteroRefine", "Class3D", "LocalRefine", "Reconstruct",
@@ -38,7 +40,7 @@ GROUPS = (
     ("Maps", ("ImportMap", "MaskCreate", "Sharpen", "DensityModify", "HelicalSymmetry", "HelicalIndex", "HelicalScan", "HelicalSearch",
               "VolumeTools",
               "Projections", "SymmetryHint")),
-    ("Atomic models", ("FitModel", "ModelFromSequence", "Structor", "RefineModel", "ModelValidate", "LigandReport",
+    ("Atomic models", ("FitModel", "ModelFromSequence", "Structor", "RefineModel", "ModelValidate", "LigandReport", "LigandRestraints",
                        "UnexplainedDensity", "Interfaces", "ModelMap")),
     ("Tomography", ("TomoImport", "TomoMotionCtf", "TomoAlign", "TomoReconstruct", "TomoPick", "TomoHandPick", "TomoExtract",
                     "TomoReconstructParticle", "TomoRefine3D", "TomoCtfRefine", "TomoPolish", "TomoClass3D",
@@ -61,6 +63,10 @@ HIDDEN = {
 _PREFERRED_VIEW = ("Hidden from the form: the preferred-orientation options did not bring the map closer to the truth "
                    "on sets with a known answer. ")      # (synthetic sets: docs/preferred-orientation.md)
 HIDDEN_SETTINGS = {
+    "Class2D": {
+        "poses_from": "Hidden from the form: filled when the job is made, with the 3D job chosen as the particles, so "
+                      "that a selection of the classes keeps that job's 3D poses.",
+    },
     "Structor": {
         "mpnn": "Hidden from the form: the residue-type network's weights are not part of this version.",
     },
@@ -180,18 +186,22 @@ FALLBACK_GROUP = "Utilities"
 EXPERIMENTAL_WHY = {
     "models": "Measured on 19 EMDB entries at 2.0-4.5 Å, of seven kinds of sample, and scored against their deposited "
               "models. Fit model into map placed the whole model correctly in 35 of 38 runs (each entry in both hands) "
-              "and placed 77 % of the deposited copies; in four jobs a chain was placed wrongly without a warning. Of "
-              "the fragments that Model from sequence placed, 89 of 100 lay within 3 Å C-alpha RMSD of a deposited "
+              "and placed 77 % of the deposited copies; two jobs placed a wrong copy of a chain without a warning. Of "
+              "the fragments that Model from sequence placed, 103 of 113 lay within 3 Å C-alpha RMSD of a deposited "
               "chain. The ligand, unexplained-density and interface reports have not been benchmarked, and O-linked "
               "glycans have not been tested.",
-    "tomo": "Tomography is measured on the RELION 5 tutorial data (HIV-1 CA, EMPIAR-10164: 3.55 Å with the defaults "
-            "against RELION's 3.32 Å, both by RELION's shell rule in the same mask) and on in-situ ribosomes "
+    "tomo": "Tomography is measured on the RELION 5 tutorial data (HIV-1 CA, EMPIAR-10164: 3.37 Å from the movies with the "
+            "defaults against RELION 5's 3.32 Å, both by RELION's shell rule in the same mask) and on in-situ ribosomes "
             "(EMPIAR-10988); a second data set scored against RELION is missing.",
-    "helical": "Helical processing has been tested on three public data sets: tobacco mosaic virus (EMPIAR-13339), "
-               "MAVS filaments (EMPIAR-10031) and tau filaments (EMPIAR-10230). A refinement from a featureless start "
+    "helical": "Helical processing has been tested on four public data sets: tobacco mosaic virus (EMPIAR-13339), "
+               "MAVS filaments (EMPIAR-10031), a type IVb pilus (EMPIAR-13411) and tau filaments (EMPIAR-10230). A refinement from a featureless start "
                "can converge to a wrong map that reports the same resolution, so check the map against a known "
                "structure or the layer lines. On the tau filaments, multi-model refinement placed 68.7 % of the "
                "filaments (60.0 % of the segments) in their deposited class; RELION 4 placed 86.2 % (72.3 %).",
+    "statepathway": "Populations, free energies and barriers are not yet calibrated: on two or three coordinates the noise "
+                    "is deconvolved axis by axis, and the rate of false states and the coverage of the error bars have "
+                    "not been measured. Read states and barriers as leads and check them with a 3D classification at "
+                    "fixed poses.",
     "multibody": "On EMPIAR-10180 the most mobile body stays below the consensus map by half-map FSC between 8 and 20 Å.",
 }
 MATURITY = {
@@ -199,12 +209,13 @@ MATURITY = {
     **{t: ("alpha", None) for t in ("AttributeGains", "BestMicrographs", "Class2D", "Class3D", "ClassAverages",
                "CtfRefine", "Curate", "DeepPick", "Denoise", "DensityModify", "DownloadEMPIAR", "ExportParticles",
                "ExportPicks", "Extract", "HeteroRefine", "Import", "ImportMap", "ImportMicrographs",
-               "ImportParticles", "ImportPicks", "InitialModel", "LocalRefine", "ManualPick", "MapScore",
+               "ImportParticles", "ImportPicks", "MergePicks", "InitialModel", "LocalRefine", "ManualPick", "MapScore",
+               "MicrographSubset",
                "MaskCreate", "ModeMaps", "ModelMap", "ModelMorph", "ModelValidate", "Modes3D", "MotionCtf",
                "ParticleCurve", "ParticleSets", "Pick", "Polish", "Projections", "RebalanceViews", "Reconstruct",
                "Refine3D", "RefineChain", "RefineModel", "RefitCtf", "ReviewPicks", "Select", "Sharpen", "Sieve", "SimulateParticles",
-               "Starred", "StatePathway", "SubParticles", "Subtract", "SymExpand", "SymmetryHint", "TemplateMatch", "VolumeTools")},
-    **{t: ("experimental", "models") for t in ("FitModel", "ModelFromSequence", "Structor", "LigandReport", "UnexplainedDensity",
+               "Starred", "SubParticles", "Subtract", "SymExpand", "SymmetryHint", "TemplateMatch", "VolumeTools")},
+    **{t: ("experimental", "models") for t in ("FitModel", "ModelFromSequence", "Structor", "LigandReport", "LigandRestraints", "UnexplainedDensity",
                                                "Interfaces")},
     **{t: ("experimental", "tomo") for t in ("TomoImport", "TomoMotionCtf", "TomoAlign", "TomoReconstruct", "TomoPick",
                                              "TomoExtract", "TomoReconstructParticle", "TomoRefine3D", "TomoCtfRefine",
@@ -214,6 +225,9 @@ MATURITY = {
     **{t: ("experimental", "helical") for t in ("FilamentPick", "FilamentNet", "HelicalSymmetry", "HelicalIndex",
                                                 "HelicalScan", "HelicalSearch", "AmyloidInitialModel")},
     "MultiBody": ("experimental", "multibody"),
+    # Experimental until the per-particle noise model and the calibration (false-state rate,
+    # interval coverage) are measured
+    "StatePathway": ("experimental", "statepathway"),
 }
 LEVELS = ("experimental", "alpha", "beta")
 ALPHA_WHY = ("Alpha, the level of the release as a whole: tested on public data sets of several kinds; check a "
@@ -422,10 +436,9 @@ P_REFINE = I("Refinement", "The 3D refinement (or local refinement, a class of a
                            "classification, ab initio) whose particles, poses and half maps are used.")
 P_MASK = I("Mask", "A Create mask job (or an imported map's mask).")
 # job-number mask settings: the jobs whose mask they take - MaskCreate, an imported map's, and every refinement /
-# sharpening that wrote the mask it used (jobinputs.MASK_WRITERS)
-MASK_JOBS = ("MaskCreate", "ImportMap", "Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "InitialModel",
-             "Reconstruct", "Sieve", "MultiBody", "Sharpen", "DensityModify", "TomoRefine3D", "TomoReconstructParticle",
-             "TomoClass3D")
+# sharpening that wrote the mask it used (jobinputs_core.MASK_WRITERS)
+from .jobinputs_core import MASK_WRITERS       # noqa: E402  (the one list: no copy to fall behind)
+MASK_JOBS = ("MaskCreate", "ImportMap") + MASK_WRITERS
 MAP_JOBS = ("InitialModel", "Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "ModeMaps", "Sharpen",
             "DensityModify", "VolumeTools", "MultiBody", "TemplateMatch", "ImportMap", "HelicalSearch", "HelicalSymmetry",
             "TomoReconstructParticle", "TomoRefine3D", "Reconstruct", "Sieve", "ModelMap", "StatePathway",
@@ -619,6 +632,16 @@ TYPES["MotionCtf"] = dict(
         "dtype": F("Micrograph precision on disk", "16-bit takes half the disk space and is enough for "
                                                    "micrographs; values that do not fit are written in 32-bit "
                                                    "automatically.", section="Output", choices=DTYPE_CHOICES),
+        # (compact copies: about 2.6 times smaller than the 16-bit MRC on our micrographs, micstore.py)
+        "micrograph_format": F("Micrograph copy for Celeris", "MRC writes the micrographs only as MRC files. Compact "
+                                                              "(int8) also writes, beside each MRC, a copy Celeris "
+                                                              "reads instead of it while it is valid: several times "
+                                                              "smaller than a 16-bit MRC and faster to read from a "
+                                                              "network disk. Other programs and exports keep reading "
+                                                              "the MRC, which stays. \"project\" uses the project's "
+                                                              "setting.", section="Output",
+                               choices=[["project", "The project's setting"], ["mrc", "MRC only"],
+                                        ["int8", "Compact (int8) copy beside the MRC"]]),
         "figures": F("Control figures", "Which micrographs get a control figure: a sample while the run goes (1, 2, "
                                         "5, 10, 20, 50, then every 100th, plus outliers at the end), all, outliers "
                                         "only, none, or a number N for the first N.", section="Output",
@@ -645,7 +668,7 @@ TYPES["RefitCtf"] = dict(
                           ["none", "None"]]),
         "ctf_res_lo_a": B("CTF fit from (Å)", "Low-resolution end of the band the CTF is fitted in. " + SAME),
         "ctf_res_hi_a": B("CTF fit to (Å)", "High-resolution end of the fit band: 4.2 Å stops short of the ice ring; "
-                                           "end it at 8-15 Å for negative stain or micrographs whose rings fade early. A "
+                                           "end it at 10-15 Å for negative stain or micrographs whose rings fade early. A "
                                            "phase-plate fit holding few rings is fitted again to 3 Å (or 2.2 pixels) "
                                            "whatever this end, and kept only when it holds more rings. " + SAME),
         "defocus_min_a": B("Defocus search from (Å)", "Nearest-to-focus defocus the fit tries. " + SAME),
@@ -837,6 +860,72 @@ TYPES["Starred"] = dict(
     },
 )
 
+TYPES["MicrographSubset"] = dict(
+    name="Micrograph subset",
+    blurb="A set of micrographs chosen by set operations on other sets (intersection, union, difference), limits on "
+          "the micrographs' statistics, their number of picks and a random draw, applied in that order. Picking jobs "
+          "take it as their micrographs as they take a Curate job.",
+    needs="One or more micrograph sets of one Motion correction & CTF job: the Motion correction & CTF job itself (all "
+          "its micrographs), Curate micrographs, Starred micrographs, Best micrographs or another Micrograph subset.",
+    typical="The curated micrographs that are also starred; every micrograph except the starred ones; micrographs with "
+            "at least one pick of a picking job; a random 200 micrographs to try settings on.",
+    inputs={"sets": I("Micrograph sets", "The sets combined first. A Motion correction & CTF job stands for all of its "
+                                         "micrographs; give it first with Difference for every micrograph not in the "
+                                         "other sets."),
+            "picks": I("Picks counted", "A picking job (its kept picks per micrograph), or an Extract or Select job "
+                                        "(its particles per micrograph), counted by the picks limits.")},
+    fields={
+        "sets": B("Micrograph sets", "The sets (kept from the inputs above)."),
+        "operation": B("Combine sets by", "Intersection: micrographs in every set. Union: micrographs in any set. "
+                                          "Difference: micrographs in the first set and in none of the others.",
+                       choices=[["intersection", "Intersection (in every set)"], ["union", "Union (in any set)"],
+                                ["difference", "Difference (first set minus the others)"]]),
+        "limits": B("Statistics limits", "Applied second, one limit per entry, comma-separated: a statistic, <= or >= "
+                                         "(or < >), a value, e.g. \"ctf_fit_a<=5, defocus_a>=8000, ice_a<=400\". "
+                                         "Statistics: ctf_fit_a, defocus_a, astigmatism_a, drift_a, local_rms_a (Å), "
+                                         "ice_a (Å above the thinnest), ice_ring (%), ctf_score, ctf_rings, "
+                                         "ctf_tilt_deg, phase_shift_deg. A micrograph without the value is left out."),
+        "min_picks": B("At least this many picks", "Applied third: micrographs with at least this many kept picks "
+                                                   "(particles of an Extract or Select) of the picks job. 0: no "
+                                                   "lower limit. Micrographs that job has not done are left out.",
+                       bounds=(0, None)),
+        "max_picks": F("At most this many picks", "Micrographs with at most this many picks; 0: those picked with "
+                                                  "none. -1: no upper limit.", section="Picks", bounds=(-1, None)),
+        "random_n": B("Random number of micrographs", "Applied last: this many micrographs drawn at random from those "
+                                                      "left. 0: all of them.", bounds=(0, None)),
+        "random_fraction": F("Random share of micrographs", "Or this share (0 - 1) of them, drawn at random. 0: all. "
+                                                            "Not together with the number above.", section="Random",
+                             bounds=(0, 1)),
+        "seed": F("Random seed", "The same inputs and seed give the same micrographs (0 or more).", section="Random",
+                  bounds=(0, None)),
+    },
+)
+
+TYPES["MergePicks"] = dict(
+    name="Merge picks",
+    blurb="The picks of two or more picking jobs on the same micrographs as one set: picks closer than a distance are "
+          "one particle, and the pick with the best peak stands for it.",
+    needs="Two or more picking jobs (automatic, learned, by hand, reviewed or imported) on the micrographs of one "
+          "Motion correction & CTF job.",
+    typical="A blob pick and a learned pick, or two template sets, each finding particles the other misses; then "
+            "Extract particles from this job.",
+    inputs={"picks": I("Picking jobs", "The jobs whose picks are merged. The first one listed gives the particle "
+                                       "diameter and comes first under the rule First.")},
+    fields={
+        "picks": B("Picking jobs", "The picking jobs (kept from the inputs above)."),
+        "min_distance_a": B("Same particle within (Å)", "Picks closer than this are one particle. 0: half the "
+                                                         "particle diameter of the first job.", bounds=(0, None)),
+        "rule": F("Best peak by", "How picks of different jobs are compared. Rank: each pick's percentile among the "
+                                  "picks of its own job on that micrograph (scores of different pickers are on "
+                                  "different scales). Score: the raw scores (jobs of one picker). First: the job "
+                                  "listed first wins.", section="Merge",
+                  choices=[["rank", "Rank within each job"], ["score", "Raw score"], ["first", "Order of the jobs"]]),
+        "min_sources": B("Found by at least", "Keep a particle only when at least this many jobs found it. 1: every "
+                                               "pick of every job; 2: only particles two pickers agree on.",
+                         bounds=(1, None)),
+    },
+)
+
 TYPES["Pick"] = dict(
     name="Pick particles (automatic)",
     blurb="Finds particles on the micrographs with a blob of the particle's size, or with templates from 2D class "
@@ -859,10 +948,11 @@ TYPES["Pick"] = dict(
                                                   "empty: all) - click them in the preview. With a Generate "
                                                   "projections job: only these projections (1-based). With a job "
                                                   "with 3D classes: the class whose map is projected (default 1)."),
-        "curate": F("Only curated micrographs", "A Curate micrographs job: only the micrographs it accepts are "
-                                                "picked (and extracted); a Starred micrographs job: only the starred "
-                                                "ones. Set by choosing that job as the micrographs input. 0: all "
-                                                "micrographs.", section="Picking", job_types=("Curate", "Starred", "BestMicrographs")),
+        "curate": F("Only curated micrographs", "A micrograph set (a Curate micrographs, Starred micrographs, Best "
+                                                "micrographs or Micrograph subset job): only the micrographs it "
+                                                "accepts are picked (and extracted). Set by choosing that job as the "
+                                                "micrographs input. 0: all micrographs.", section="Picking",
+                    job_types=SET_JOBS),
         "dark": F("Particles darker than background", "On for cryo-EM (dark protein); off for negative stain.",
                   section="Picking"),
         "pick_on": F("Pick on", "The micrographs as motion-corrected (raw), or the copies the newest finished Denoise "
@@ -903,12 +993,18 @@ TYPES["Pick"] = dict(
         "noise_floor": F("Noise floor (automatic blob)", "With the automatic threshold of the automatic blob: a pick is "
                                                          "kept only when its plain correlation with the blob reaches "
                                                          "this quantile of the peaks of the micrograph's "
-                                                         "phase-randomised copy (weak peaks of empty ice). A threshold "
+                                                         "phase-randomised copies (weak peaks of empty ice). A threshold "
                                                          "you set is not limited by it. 0: off.", section="Picking",
                          step=0.05),
         "min_score": F("Lowest automatic threshold", "The automatic blob threshold is at least this score. A threshold "
                                                      "you set is not limited by it. 0: off.", section="Picking",
                        step=0.25),
+        "learned_confirm": F("Confirm with the learned picker", "With the automatic threshold of the automatic blob: a "
+                                                                "candidate below the threshold is also kept where "
+                                                                "DeepPick's general network picks the same place. "
+                                                                "For crowded micrographs of high contrast; on sparse, "
+                                                                "low-contrast micrographs it adds mostly junk. Off: the "
+                                                                "threshold alone.", section="Picking"),
         "region_min": F("Lowest P(ice)", "With the region filter: picks with a lower probability of lying on pickable ice "
                                          "go. The Pick page shows the regions and moves this limit without picking again.",
                         section="Filters"),
@@ -934,7 +1030,7 @@ TYPES["Pick"] = dict(
                                                          "(35-40 Å for lipid membranes).", section="Membranes"),
         "membrane_offset_a": F("Offset from the membrane (Å)", "along: each box centre moved this far along the "
                                                              "membrane's normal: + outwards (away from the vesicle's "
-                                                             "centre), - inwards, 0 on the bilayer. Steps of 10 Å.",
+                                                             "centre), - inwards, 0 on the bilayer; 75 Å by default, where proteins on a vesicle stand. Steps of 10 Å.",
                                section="Membranes", step=10),
         "membrane_undecided": F("Membranes with no clear side", "along with an offset: membranes too straight to tell "
                                                                 "outside from inside: drop them, pick both sides, or "
@@ -988,17 +1084,23 @@ TYPES["Pick"] = dict(
 
 TYPES["ManualPick"] = dict(
     name="Pick by hand, then train",
-    blurb="Click particles on a few micrographs; the boxer learns templates from them in seconds, suggests picks on "
-          "the next micrographs for you to check, learns from rejected examples, then picks every micrograph.",
+    blurb="A manual and a learned picker in one job. Click particles on the micrographs, then finish in one of two "
+          "ways. Use my picks only: the output is exactly the picks you made, with no training. Or train: the boxer "
+          "learns templates from your picks in seconds, suggests picks on the next micrographs for you to check, "
+          "learns from rejected examples, then picks every micrograph - on the micrographs you picked it adds the "
+          "particles you did not click and leaves your picks as they are.",
     needs="Micrographs from Motion correction & CTF.",
     typical="When a blob pick fails (odd shapes, crowded or dirty ice), or to start template picking without a 2D "
-            "classification. 30-50 picks of different views are enough.",
-    inputs={"micrographs": I("Micrographs", "The Motion correction & CTF job whose micrographs you pick (a Curate or "
-                                            "Starred micrographs job: only the micrographs it keeps).")},
+            "classification. 30-50 picks of different views are enough to train. Also when the particles are so few "
+            "or so particular that you pick all of them yourself.",
+    inputs={"micrographs": I("Micrographs", "The Motion correction & CTF job whose micrographs you pick (a Curate, "
+                                            "Starred, Best micrographs or Micrograph subset job: only the micrographs "
+                                            "it keeps).")},
     fields={
-        "curate": F("Only these micrographs", "A Curate micrographs or Starred micrographs job: only its micrographs "
-                                             "are shown and picked. Set by choosing that job as the micrographs input. "
-                                             "0: all micrographs.", section="Picking", job_types=("Curate", "Starred", "BestMicrographs")),
+        "curate": F("Only these micrographs", "A micrograph set (a Curate micrographs, Starred micrographs, Best "
+                                             "micrographs or Micrograph subset job): only its micrographs are shown "
+                                             "and picked. Set by choosing that job as the micrographs input. 0: all "
+                                             "micrographs.", section="Picking", job_types=SET_JOBS),
         "diameter_a": B("Particle diameter (Å)", "The circle drawn around each pick, the templates' window and the "
                                                  "spacing of picks. Leave it empty to measure it on the first "
                                                  "micrograph in the picker."),
@@ -1009,7 +1111,23 @@ TYPES["ManualPick"] = dict(
         "suggest": F("Micrographs per round of suggestions", "How many new micrographs the boxer picks for you to "
                                                              "check each time.", section="Boxer"),
         "min_dist_frac": F("Minimum distance between picks (× diameter)", "Picks closer than this fraction of the "
-                                                                          "diameter are merged.", section="Picking"),
+                                                                          "diameter are merged. A learned pick this "
+                                                                          "close to one of your picks is not added.",
+                           section="Picking"),
+        "picks_from": F("Output", "Both: your picks and, on every micrograph, the picks of the picker trained on "
+                                  "them. My picks only: the output is exactly the picks you made by hand (clicked or "
+                                  "accepted), with no training and no template picking. The picker page sets this "
+                                  "when you finish (Use my picks only, or Pick all micrographs).", section="Output",
+                        choices=[["both", "My picks and the learned picker's"], ["manual", "My picks only"]]),
+        "repick_mine": F("Learned picks on the micrographs I picked", "On: the learned picker also picks the "
+                         "micrographs you picked by hand and adds the particles you did not click. Your picks are "
+                         "never moved or dropped, a learned pick closer than the minimum distance (at least half the "
+                         "diameter) to one of yours is not added, and a suggestion you removed stays out. Only candidates that score like your own "
+                         "picks on that micrograph are added (at least the 10th percentile of their scores), and at "
+                         "most twice as many as you picked unless they score as well as most of yours. Off: every micrograph "
+                         "with a pick of yours keeps exactly your "
+                         "picks, for micrographs on which you picked every particle and want nothing added.",
+                         section="Output"),
     },
 )
 
@@ -1083,8 +1201,8 @@ TYPES["Extract"] = dict(
                                        "junk, for filters and plots. Particles next to junk are weaker on average, but "
                                        "leaving them out does not usually improve the map. Also normalise on ice: the "
                                        "background statistics from the ice around each particle only (changes exported "
-                                       "stacks; Celeris's own jobs normalise each image again). Off on stain and "
-                                       "filaments.", section="Box",
+                                       "stacks; Celeris's own jobs normalise each image again). Off on negative stain "
+                                       "(filament segments get the columns too).", section="Box",
                        choices=[["auto", "Automatic (columns)"], ["columns", "Columns"],
                                 ["on", "Columns and normalise on ice"], ["off", "Off"]]),
         "dtype": MRC_PRECISION(),
@@ -1165,11 +1283,22 @@ TYPES["Select"] = dict(
                                           "against a map job (the particles above its threshold).")},
     fields={
         "mode": B("Who chooses", "Wait for me: when the classification has finished, the job waits for you to click "
-                                 "the classes in its gallery. Automatic: the classes standing out by resolution and "
-                                 "contrast are kept (2D classes only). It proposes a choice: check its gallery; on "
+                                 "the classes in its gallery. Automatic: 2D classes standing out by resolution and "
+                                 "contrast are kept; 3D classes by the rule below. It proposes a choice: check its gallery; on "
                                  "negative stain it does not work. After a Score particles against a map job: wait for your "
                                  "threshold on its page, or keep the particles above its default threshold.", choices=[["wait", "Wait for me"],
                                                                       ["auto", "Automatic"]]),
+        "auto_rule": F("Automatic rule, 2D classes", "Split: the classes above a split of their resolution and contrast "
+                       "scores. Evidence: the classes whose score reaches a fixed floor; the score adds Class2D's signal, "
+                       "resolution and contrast and subtracts overlapping neighbour picks and straight edges, and the "
+                       "terms of each class are listed.", level="advanced", section="Automatic choice of 2D classes",
+                       choices=[["split", "Split"], ["evidence", "Evidence score"]]),
+        "res_margin_a": F("Within this of the best class (Å)", "Automatic, 3D classes: keep the classes at most this many "
+                          "Å worse than the best class (corrected masked FSC 0.143) ...", level="advanced",
+                          section="Automatic choice of 3D classes"),
+        "min_share": F("Least share of the particles", "... that hold at least this share of the particles (0.05: "
+                       "5 %). If no class passes, the best class is kept; if no class has a resolution, the job "
+                       "waits for your choice.", level="advanced", section="Automatic choice of 3D classes"),
     })
 
 TYPES["Class2D"] = dict(
@@ -1187,12 +1316,16 @@ TYPES["Class2D"] = dict(
         "n_classes": B("Number of classes", "How many 2D classes. More classes separate views and junk more finely "
                                             "but each class gets fewer particles; 50-200 is usual."),
         "diameter_a": B("Mask diameter (Å)", "Diameter of the circular mask on the particles. 0: 1.25 × the "
-                                             "particle size given at extraction."),
+                                             "particle size given at extraction (filament segments: 0.86 × the box; particles imported "
+                                             "without a size: 75 % of the box, with a warning)."),
         "max_res_a": B("Highest resolution used (Å)", "Finest resolution used in alignment and the averages. 0: the "
                                                      "particles' Nyquist, but not finer than 6 Å. A value typed here may "
                                                      "be finer than 6 Å (e.g. 4 for high-resolution classes); the limit "
                                                      "is then 1.1 × the particles' Nyquist (2 × the pixel size), and "
                                                      "a finer value enlarges the working box: more GPU memory and time."),
+        "poses_from": F("3D poses of the particles", "The job whose 3D poses these particles keep: the refinement or "
+                        "3D classification chosen as the particles. A selection of the classes is reconstructed or "
+                        "refined at those poses.", section="Workflow"),
         "stream": F("Run while extraction is going", "Start classifying while the Extract job still runs: rounds on "
                                                      "the particles so far, each starting from the last round's "
                                                      "classes, and a final round on all particles when extraction "
@@ -1230,9 +1363,8 @@ TYPES["Class2D"] = dict(
         "seeds": F("Repeats with different seeds", "More than 1: independent repeats; each particle then gets the "
                                                    "probability that it lands in a good class across repeats.",
                    section="Classification"),
-        "n_iter": F("Iterations", "Iterations of the classification (0: 25). Raise it (e.g. 40-60) when "
-                                  "classes still change at the end of a run; the last few are full passes "
-                                  "over every particle.",
+        "n_iter": F("Iterations", "Iterations of the classification (0: 25); more (40) when classes still change at the end "
+                                  "of a run or views mix. The last few are full passes over every particle.",
                     level="basic"),
         "helical": F("Filament segments (helical)", "Auto: for filament segments (each knows its filament's traced "
                                                     "direction) every segment's in-plane angle stays near that "
@@ -1247,7 +1379,8 @@ TYPES["Class2D"] = dict(
                                                                "traced direction (a Gaussian of this width, cut at 3×). "
                                                                "5° as in RELION.", section="Filaments"),
         "helical_tube_a": F("Tube width (Å)", "Masks the class averages to a band this wide along the filament and "
-                                              "centres them only across it. 0: the circular mask only.",
+                                              "centres them only across it. 0: the circular mask only; -1: 1.3 times the "
+                                              "filament width the segments were picked with.",
                             section="Filaments"),
         "filament_groups": F("Sort filaments into groups", "More than 1: the filaments are sorted into this many groups "
                                                            "by how their segments spread over the classes (e.g. "
@@ -1259,6 +1392,17 @@ TYPES["Class2D"] = dict(
                                                                   "with its own CTF; 3 = the sum of its three tilts "
                                                                   "nearest 0° (within 10°). Not used on "
                                                                   "single-particle images.", section="Tomography"),
+        "align": F("What is aligned", "Both (default): every particle's in-plane angle and shift are searched. "
+                   "Rotation only: shifts are not searched, every particle stays at its pick (a smaller search; the "
+                   "classes are not re-centred). Shift only: the in-plane angle is fixed at 0, as extracted (a much "
+                   "smaller search). Shift only, membrane normal up: the angle is fixed so that each particle's "
+                   "membrane normal points up (particles picked along a membrane; refused without the normals), "
+                   "to the nearest angle of the search. Use a restricted search when the picks already share the "
+                   "angle or the centre, e.g. along a membrane, so the classes cannot drift off that geometry.",
+                   section="Alignment search",
+                   choices=[["both", "Rotation and shift"], ["rotation", "Rotation only (no shifts)"],
+                            ["shift", "Shift only (angle fixed at 0)"],
+                            ["shift_membrane", "Shift only, membrane normal up"]]),
         "max_shift_a": F("Largest move per iteration (Å)", "How far a particle may move per iteration: each iteration "
                          "searches shifts within this distance of where the last one put it (16 by default; the step "
                          "is set by the resolution). Raise it, with more steps, for picks far off their particles' "
@@ -1278,7 +1422,7 @@ TYPES["Class2D"] = dict(
                          "class, and the local grid only reaches a few steps from it; with the ring, every class can "
                          "find its own best shift - look-alike classes whose centres sit apart on the same particle "
                          "(e.g. a three-armed and a two-armed view) are then told apart better. 0: off (default); "
-                         "-1: 0.12 × the mask diameter (30 Å for a 250 Å particle). Iterations take about "
+                         "-1: 0.12 × the mask diameter (30 Å for a 250 Å mask). Iterations take about "
                          "1.5-2 × as long at 30 Å.",
                          section="Alignment search"),
         "precenter_a": F("Centre particles first (Å)", "On its first visit, each particle is centred within this "
@@ -1433,18 +1577,33 @@ TYPES["InitialModel"] = dict(
                                                            "agree with a wrong map (few views, junk classes, a "
                                                            "near-spherical particle). Takes the time of a particle start "
                                                            "more.", section="From particles"),
-        "band": F("Resolution band", "Starting from particles: the resolution the map is grown at. Standard: from "
+        "band": F("Resolution band", "Starting from particles: the resolution the map is grown at. Automatic: high "
+                                     "for a small particle (mask diameter 180 Å or less, about 145 Å across the "
+                                     "particle), standard otherwise. Standard: from "
                                      "about 25-40 Å to the final resolution (10 Å), as for most particles. High: "
                                      "the standard band's map first, then from it 5 to 3.5 Å, for small particles "
                                      "(about 30-100 kDa) whose low-resolution shape does not fix their orientation; "
-                                     "the particles are loaded to that resolution, the map is built from sums over "
+                                     "the particles are loaded to 3.5 / 1.2 Å (about 2.9 Å), the map is built from sums over "
                                      "many batches of particles, and the refinement after it starts there. One model "
-                                     "only; needs particles at about 1.45 Å/px or finer.",
-                  choices=[["standard", "Standard"], ["high", "High (small particles)"]], section="From particles"),
+                                     "only; needs particles at about 1.45 Å/px or finer. High can take hours; "
+                                     "standard on a small particle may give a wrong map: the job warns of either.",
+                  choices=[["auto", "Automatic (by particle size)"], ["standard", "Standard"],
+                           ["high", "High (small particles)"]], section="From particles"),
+        "sym_route": F("Symmetry route", "Starting from particles, a Cn or Dn symmetry: how the map reaches it. C1 "
+                                         "first, then a global search: the whole ab initio without symmetry, the "
+                                         "symmetry axes found in that map, the map symmetrised, and every particle "
+                                         "searched over all orientations in it with the symmetry imposed. Direct: the "
+                                         "symmetry imposed after a short first stage in C1 (the route before). "
+                                         "Automatic: C1 first for Cn and Dn on the particle start with one model (direct "
+                                         "when the C1 map's axes do not hold), direct otherwise. The symmetry "
+                                         "you state is always imposed; the job warns when the C1 map does not show it.",
+                       choices=[["auto", "Automatic"], ["c1_then_global", "C1 first, then a global search"],
+                                ["direct", "Direct"]], section="From particles"),
         "diameter_a": F("Particle diameter (Å)", "Starting from particles: diameter of the particle's mask, and what the "
                                                  "search scales with. 0: from the extraction.", section="From particles"),
         "max_res_a": F("Finest resolution (Å)", "Starting from particles: finest resolution loaded, which sets the map's "
-                                                "pixel size. 0: Nyquist, but not finer than 6 Å.", section="From particles"),
+                                                "pixel size. 0: Nyquist, but not finer than 6 Å; with band high, the band's last "
+                                                "resolution / 1.2.", section="From particles"),
         "max_particles": F("Most particles used", "Starting from particles: a larger stack is reduced to this many at "
                                                   "random, as a first map does not need more. A 3D refinement or "
                                                   "multi-model refinement from this job refines them all: those not "
@@ -1462,12 +1621,21 @@ TYPES["InitialModel"] = dict(
         "sgd_res_end_a": F("Final resolution (Å)", "Starting from particles: resolution of the last round, before the "
                                                    "refinement with half sets.", section="From particles"),
         "sgd_shift_a": F("Shift range (Å)", "Starting from particles: how far from the box centre particles are looked "
-                                            "for, as nothing has centred them. 0: a tenth of the particle diameter.",
+                                            "for. 0: from what centred them. After a 2D classification: 1.25 times "
+                                            "the 90th percentile of its offsets, at least a tenth of the mask "
+                                            "diameter; classes centred beside their particles (a median offset above "
+                                            "0.15 times the mask diameter, the particles mostly on one side of the "
+                                            "class image) are left out when they hold more than a tenth of the "
+                                            "particles and the other particles' 90th percentile is within a tenth "
+                                            "of the mask diameter. A tenth for particles a picker or an "
+                                            "alignment centred and for imported particles with coordinates and no "
+                                            "alignment offsets, a quarter for other imported particles.",
                          section="From particles"),
         "sgd_starts": F("Random starts", "Starting from particles: more than 1 runs that many random starts. In C1 they "
                                          "are compared with each other and the ones that agree are averaged (a start "
-                                         "that found another map is left out); with a symmetry above C1 the one that "
-                                         "particles left out of the search fit best is kept.",
+                                         "that found another map is left out). This also holds for the C1 run that the "
+                                         "default route for Cn and Dn makes first. In the direct route with a symmetry "
+                                         "above C1 the one that particles left out of the search fit best is kept.",
                         section="From particles"),
         "sgd_positive": F("Positivity rounds", "Starting from particles: share of the first rounds whose map is clamped to "
                                                "positive values (0.1). Early it helps a random start; on noisy data a longer "
@@ -1553,15 +1721,17 @@ TYPES["Refine3D"] = dict(
                                   "starting map. None: only a soft sphere. Or a Create mask job / .mrc file, for example "
                                   "when the automatic one cuts off a weak domain.",
                   choices=MASK3D_CHOICES, free=True, job_types=MASK_JOBS),
-        "membrane": F("Membrane or flexible particle", "Auto (default): the refinement measures, from its own half "
-                                                       "maps once they pass 6 Å, how much of the solvent mask holds "
+        "membrane": F("Membrane or flexible particle", "Auto (default): once the half maps pass 6 Å, each half "
+                                                       "measures in its own map how much of the solvent mask holds "
                                                        "density without signal (a detergent micelle, a nanodisc, a "
-                                                       "flexible domain); when it is 20 % or more, that part is "
-                                                       "weighted down in the alignment (graded mask, floor 0.6) and "
-                                                       "the alignment band is widened (2x) for the rest of the run, as "
-                                                       "Membrane or flexible does from the start. The job page "
-                                                       "says what was measured and decided. On: those settings from "
-                                                       "the start. Off: never. Settings you change yourself are kept.",
+                                                       "flexible domain); a half with 20 % or more weights that part "
+                                                       "down in its own alignment reference (graded mask, floor 0.6) "
+                                                       "and aligns in a 2x wider band for the rest of the run "
+                                                       "(without local_reg: the wider band alone). The "
+                                                       "job page says what each half measured and decided. On: the "
+                                                       "graded mask and a 2x wider "
+                                                       "alignment band from the start, as Membrane or flexible. Off: "
+                                                       "neither. Settings you change yourself are kept.",
                       choices=[["auto", "Auto (measured in the run)"], ["on", "On"], ["off", "Off"]],
                       section=S_LR),
         "membrane_mask_band": F("Membrane weighting roll-off (x resolution)", "Above 0: what the micelle weighting "
@@ -1642,8 +1812,9 @@ TYPES["Refine3D"] = dict(
                                   "the poses have settled.", section=S_SPEED),
         "res_start_a": F("Starting resolution (Å)", "Resolution of the first alignment; the reference is low-passed to "
                                                     "it. 0: the reference job's resolution (at least 8 Å), or "
-                                                    "without a poses job 30 Å (see Search start). Coarser if the "
-                                                    "start may be wrong.",
+                                                    "without a poses job 30 Å (see Search start); halves made again "
+                                                    "at the poses start from 18 Å or coarser. Coarser if the start "
+                                                    "may be wrong.",
                          section=S_SPEED),
         # (beta-gal 3.70 -> 3.93 A unmasked with pad 1)
         "pad": F("Padding", "How finely the 3D Fourier volumes are sampled. Automatic uses 2 when it fits on the GPU, "
@@ -1772,9 +1943,10 @@ TYPES["Refine3D"] = dict(
                                                          "alone with Late rescues from a map on.", section=S_POSE),
         "late_rescue_auto": F("Late rescues from a map",
                               # (MAP_START_LATE_RESCUE: with insertion final +0.012 to +0.059 map-model on 12 of 14 sets)
-                              "With no late rescue iterations set, a refinement that starts from a map alone (no "
-                              "poses) searches again over all orientations at iterations 5 and 7, deciding at the "
-                              "current resolution. Refinements from poses do not.", section=S_POSE),
+                              "Off by default. When on, with no late rescue iterations set, a refinement that starts "
+                              "from a map alone (no poses) searches again over all orientations at iterations 5 and "
+                              "7, deciding at the current resolution: slightly better maps at 1.4 to 3 times the "
+                              "time. Refinements from poses do not.", section=S_POSE),
         "late_rescue_frac": F("Late rescue share", "Share of the worst-fitting particles each late rescue searches "
                                                    "(0.3: a third of the time, most of the gain).", section=S_POSE),
         "noise_start": F("Noise from the images at the start", "The first search's frequency weights from the images' "
@@ -1960,7 +2132,7 @@ TYPES["Refine3D"] = dict(
                                                           "split (the same particles in the same half on every run); "
                                                           "another number draws another split, to repeat a refinement "
                                                           "as an independent replicate. Refinements from poses keep "
-                                                          "their halves.", section=S_COMPUTE, bounds=(0, None)),
+                                                          "their halves unless filaments must be split again.", section=S_COMPUTE, bounds=(0, None)),
         # Helical (its own switch; docs/guide-helical.md)
         "helical_rise_a": F("Helical rise (Å)", "The rise per subunit. Above 0 the refinement is helical: the screw "
                                                 "symmetry is imposed on each half map every iteration, the map's z axis "
@@ -1994,7 +2166,9 @@ TYPES["Refine3D"] = dict(
                                                             "sign as the twist). 0 for both: 3° either side of the twist "
                                                             "given.", section=S_HELIX),
         "helical_twist_max_deg": F("Twist search to (°)", "Highest twist the search may reach. 0 for both: 3° either "
-                                                          "side of the twist given. A result on a bound is warned about.",
+                                                          "side of the twist given. 0 beside a given bound: 3° from the "
+                                                          "twist, but not past 0° (the twist keeps its hand). A result "
+                                                          "on a bound is warned about.",
                                    section=S_HELIX),
         "helical_outer_a": F("Filament diameter (Å)", "Outer diameter of the cylinder masks. 0: the filament width of the "
                                                       "Pick job, else the particle diameter.", section=S_HELIX),
@@ -2158,24 +2332,6 @@ TYPES["HeteroRefine"] = dict(
                                                                      "first iterations (a lattice has no direction: "
                                                                      "without it each half chose its own).",
                                 section=S_HELIX),
-        "start": F("Where the classes start", "References: the maps given, low-passed to the start resolution. "
-                                              "Classes: a 3D classification at the input poses gives each class its "
-                                              "map and particles (the references only set the number of classes; no "
-                                              "global search). Automatic: classes when every reference is the same "
-                                              "map and the poses come from a job, else references.",
-                   section="Classification",
-                   choices=[["auto", "Automatic"], ["references", "References"], ["classes", "Classes"]]),
-        "start_res_a": F("Start classification resolution (Å)", "Resolution of the start classification's comparison, "
-                                                                "and of the refinement's first alignment.",
-                         section="Classification"),
-        "class_prior": F("Class sizes as prior", "With start classes: each particle's class by its fit plus the "
-                                                 "classes' shares, so a small class does not gather particles that "
-                                                 "fit no class well. Off: by the fit alone.", section="Classification"),
-        "final_classes": F("Keep the start classes at the end", "With start classes: the result is the start "
-                                                                "classification's classes, maps and half maps at the "
-                                                                "input poses. Not used with helical classes, a focus "
-                                                                "or set mask, soft assignment, particle dropping or a "
-                                                                "view limit.", section="Classification"),
         "class_diff": F("Filter class differences", "Each class's reference is the classes' mean plus its difference "
                                                     "from the mean, filtered by that difference's own half-set FSC. "
                                                     "Off: the classes' own half maps.", section="Classification"),
@@ -2316,7 +2472,7 @@ TYPES["LocalRefine"] = dict(
           "a fulcrum (by default the mask's centre): a focused refinement of one part of the particle.",
     needs="Particles, their poses from a 3D refinement and a focus mask.",
     typical="After a consensus 3D refinement, on subtracted particles (a Particle subtraction job, or 'Subtract the "
-            "rest' here) to improve a flexible region. Combine several regions with Volume tools → composite.",
+            "rest' here) to improve a flexible region. Combine several regions with Map tools → composite.",
     inputs={"particles": I("Particles", "The particles (e.g. a Particle subtraction job's)."),
             "poses": I("Starting poses from", "Starting orientations (a Symmetry expansion: every copy)."),
             "mask": I("Focus mask", "A Create mask job around the region to refine."),
@@ -2592,7 +2748,8 @@ TYPES["Polish"] = dict(
     name="Particle polishing",
     blurb="Tracks each particle's motion through the movie frames against the refined map and re-sums the frames "
           "with per-frame weights, giving sharper particles.",
-    needs="A finished high-resolution 3D refinement of whole particles (or local refinement, or a class).",
+    needs="A finished 3D refinement of whole particles (or local refinement, or a class), best at 4.5 Å or finer: a "
+          "coarser one gets a warning.",
     typical="Late: after 3D refinement and CTF refinement, then refine again on the polished particles.",
     inputs={"refine": P_REFINE},
     fields={
@@ -2892,12 +3049,51 @@ TYPES["ModeMaps"] = dict(
         "kind": B("Output", "Series: a volume series along each mode (no particles read). Bins: reconstructions of "
                             "equal-size particle bins along one mode. Clusters: groups of particles found in the mode "
                             "coordinates, one map per cluster. Path: a volume series through the points of a path "
-                            "drawn in the volume explorer (the Modes3D page).",
+                            "drawn in the volume explorer (the Modes3D page). Kernel maps: one map for each chosen "
+                            "particle, the particle left out of every fit.",
                   choices=[["clusters", "Clusters (3D classes)"], ["bins", "Bins along a mode"],
-                           ["series", "Volume series"], ["path", "Series along a path"]]),
+                           ["series", "Volume series"], ["path", "Series along a path"],
+                           ["kernel", "Maps of chosen particles (kernel maps)"]]),
+        "kernel_uids": B("Kernel target UIDs", "Kernel maps: the particles to reconstruct, as comma-separated UIDs "
+                         "(the uid column of the Modes3D job's particle table, read with the Python API or MCP). "
+                         "Each is left out of every fit and gets its own map. Leave Modes used empty. Disk: up to "
+                         "six maps of the output box per target (the chosen map; the local candidate's map, "
+                         "unmasked map, mask and two half maps), about 650 MB per target at 300 pixels.",
+                         section="Reconstruction"),
+        # Ranked, measured on chosen particles of CryoBench (mean masked FSC-AUC to the true state, 100 particles per
+        # data set). With the defaults (the Modes3D rank 3, rank_cap 32, maps on the 128-pixel image grid): IgG-1D
+        # 0.358 from a Modes3D job at 8 A, Tomotwin-100 0.191 at 14.4 A, the rank-3 linear map 0.312 and 0.080. A
+        # confirmation run with rank caps 10 to 32 and 96-pixel fits: four data sets 0.318, the rank-10 linear map
+        # 0.252. Clusters, lasso selections and paths keep their own maps until ranked maps are measured for them.
+        "kernel_method": F("Kernel estimator", "Ranked (default): the linear map at the rank that held-out images "
+                           "support, the neighbourhood's residual detail (shrunk by the agreement of the two halves) "
+                           "or a direct local map, whichever predicts held-out neighbouring images best; a direct "
+                           "local map only where it also beats a zero prediction in every held-out group. At rank "
+                           "zero every target gets one shared mean map. Clusters, lasso selections and paths keep "
+                           "their own maps (Clusters, the volume explorer's selection, Path). Legacy (experimental): "
+                           "one local kernel map per target from its nearest particles in each half, the width "
+                           "chosen by held-out images.",
+                           section="Reconstruction", choices=[["ranked", "Rank-aware complete maps"],
+                           ["legacy", "Legacy kernel maps (experimental)"]]),
+        # rank_cap 32 (default): on CryoBench the chosen maps reached a mean FSC-AUC of 0.358 (IgG-1D) and 0.191
+        # (Tomotwin-100), with 16 0.355 and 0.159, with 0 (the Modes3D rank alone, 3) 0.350 and 0.097; the fits took
+        # about seven times as long as at 0 and up to 11 GB of GPU memory for 80,000 images.
+        "rank_cap": F("Additional kernel fit rank", "Kernel maps: the rank of a second covariance fit beside the "
+                      "Modes3D rank; held-out images choose the rank among both fits' prefixes. A higher rank can "
+                      "follow more of the particles' variation and takes longer and more GPU memory. 0: no second "
+                      "fit. Otherwise at least the Modes3D rank.",
+                      section="Reconstruction"),
         "modes": B("Modes used", "1-based mode numbers (e.g. \"1, 2\"); empty: all. Bins use the "
                                  "first one listed. A path moves along every mode its points give (leave empty)."),
         "n_clusters": B("Number of clusters", "Clusters: number of groups."),
+        # deconvolve off (default; opt-in): on 80,509 particles of a five-state real case (8 modes) the clusters' ARI
+        # against the published labels 0.735 vs 0.631-0.650 for the mixture of the posterior means, on a held-out
+        # three-state synthetic set 0.732 vs 0.660; on held-out two-state sets with realistic noise equal within 0.006
+        # or worse (20 % partner occupancy 0.200 -> -0.031, mixture seeds agreeing 0.62 -> 0.09;
+        # docs/covariance-modes.md).
+        "deconvolve": F("Noise-aware clusters", "Clusters: each particle's coordinates enter the mixture with their "
+                        "own uncertainty, so poorly measured particles neither widen a cluster nor form one of their "
+                        "own. Off: a mixture of the coordinates as they are.", section="Clusters"),
         "n_bins": B("Number of bins", "Bins: number of bins along the mode (equal numbers of particles)."),
         "n_frames": F("Frames per mode", "Series: frames per mode. Path: frames along the path.", section="Series"),
         "path": F("Path", "Path: the points it passes through, in mode coordinates (standard deviations), one point "
@@ -2905,7 +3101,7 @@ TYPES["ModeMaps"] = dict(
         "series_range": F("Series range (SD)", "Series: from minus to plus this many standard deviations along the "
                                                "mode.", section="Series"),
         "max_res_a": F("Highest resolution loaded (Å)", "Reconstructions: finest resolution loaded. 0: Nyquist for "
-                                                       "clusters, the modes' resolution for bins.",
+                                                       "clusters and kernel maps, the modes' resolution for bins.",
                        section="Reconstruction"),
         "sym": SYM("Reconstructions: symmetry. Empty: the Modes3D job's.", level="advanced",
                    section="Reconstruction"),
@@ -3854,14 +4050,12 @@ TYPES["HelicalSymmetry"] = dict(
         "twist_min_deg": B("Twist from (°)", "Smallest twist per subunit; positive is right-handed. Layer lines and the "
                                             "scan do not see the hand: they take the twist's size over this window."),
         "twist_max_deg": B("Twist to (°)", "Largest twist per subunit."),
-        "point_group": B("Symmetry about the axis", "Search: rotational symmetry (Cn) is found, and in a map 2-fold "
-                                                    "axes across the filament (Dn) too. Or give the known one (layer "
-                                                    "lines and the scan read Dn as Cn).",
-                         choices=[["search", "Search (Cn; Dn in a map)"], ["C1", "C1 (none)"], ["C2", "C2"],
+        "point_group": B("Symmetry about the axis", "The point group about the helical axis, as you state it: "
+                                                    "rise and twist are searched under it, the group itself is not "
+                                                    "searched (layer lines and the scan read Dn as Cn).",
+                         choices=[["C1", "C1 (none)"], ["C2", "C2"],
                                   ["C3", "C3"], ["C4", "C4"], ["C5", "C5"], ["C6", "C6"], ["D1", "D1 (2-fold across)"],
                                   ["D2", "D2"], ["D3", "D3"]], free=True),
-        "cn_max": F("Largest Cn", "Search: rotational symmetries up to this order are tried. 0: each method's own "
-                                  "(6 for layer lines and the scan, 12 for the map search).", section="Symmetry"),
         "radius_a": F("Filament radius (Å)", "The outer radius: it bounds the Bessel orders of the layer lines and the "
                                              "scan, and the density the map search uses. 0: half the picking's filament "
                                              "width, else the class averages' edge (segments) or the map's radial "
@@ -3978,13 +4172,12 @@ TYPES["HelicalSearch"] = dict(
                                        "the axis)."),
         "twist_min_deg": B("Twist from (°)", "Smallest twist per subunit searched; positive is right-handed."),
         "twist_max_deg": B("Twist to (°)", "Largest twist per subunit searched."),
-        "point_group": B("Symmetry about the axis", "Search: rotational symmetry (Cn) and 2-fold axes across the "
-                                                    "filament (Dn) are found from the map. Or give the known one.",
-                         choices=[["search", "Search (Cn, Dn)"], ["C1", "C1 (none)"], ["C2", "C2"], ["C3", "C3"],
+        "point_group": B("Symmetry about the axis", "The point group about the helical axis, as you state it: "
+                                                    "rise and twist are searched under it, the group itself is not "
+                                                    "searched.",
+                         choices=[["C1", "C1 (none)"], ["C2", "C2"], ["C3", "C3"],
                                   ["C4", "C4"], ["C5", "C5"], ["C6", "C6"], ["D1", "D1 (2-fold across)"],
                                   ["D2", "D2"], ["D3", "D3"]], free=True),
-        "cn_max": F("Largest Cn searched", "Search: rotational symmetries up to this order are tried.",
-                    section="Symmetry"),
         "axis": B("Helical axis", "Find: the axis is found in the map and put along z (a map from ab initio or a C1 "
                                   "refinement is at any angle). Map z: the map's z axis through the box centre is "
                                   "the axis (maps from helical refinement or the EMDB).",
@@ -4060,14 +4253,11 @@ TYPES["HelicalIndex"] = dict(
                                              "initio or a C1 refinement). Map z: the map's z axis is the helical axis "
                                              "(helical refinements, EMDB maps).",
                   choices=[["auto", "Find it"], ["z", "The map's z axis"]]),
-        "point_group": F("Symmetry about the axis", "Search: every point group C1 up to the largest Cn is indexed and "
-                                                    "the best lattice of each is listed. Or one fixed group (C1 for a C1 "
-                                                    "map): only its lattices are indexed.", section="Index",
-                         choices=[["search", "Search (C1 up to the largest Cn)"], ["C1", "C1 (none)"], ["C2", "C2"],
+        "point_group": F("Symmetry about the axis", "The point group about the helical axis, as you state it (C1 "
+                                                    "for a C1 map): only its lattices are indexed.", section="Index",
+                         choices=[["C1", "C1 (none)"], ["C2", "C2"],
                                   ["C3", "C3"], ["C4", "C4"], ["C5", "C5"], ["C6", "C6"], ["C7", "C7"], ["C8", "C8"]],
                          free=True),
-        "cn_max": F("Largest Cn", "Search: point groups C1 up to this order about the axis are tried.",
-                    section="Index"),
         "radius_a": F("Filament radius (Å)", "The outer radius that sets which Bessel orders each layer line can hold. "
                                              "0: half the picking's filament width, else the class average's edge "
                                              "(segments) or the map's radial density profile (map).", section="Index"),
@@ -4110,13 +4300,11 @@ TYPES["HelicalScan"] = dict(
         "twist_min_deg": B("Twist from (°)", "Smallest twist per subunit scanned. A twist and its negative are the "
                                             "same candidate (the hand is not seen in projections)."),
         "twist_max_deg": B("Twist to (°)", "Largest twist per subunit scanned."),
-        "point_group": B("Symmetry about the axis", "Search: every point group C1 up to the largest Cn is scanned. Or "
-                                                    "one fixed group: only its lattices are scanned.",
-                         choices=[["search", "Search (C1 up to the largest Cn)"], ["C1", "C1 (none)"], ["C2", "C2"],
+        "point_group": B("Symmetry about the axis", "The point group about the helical axis, as you state it: "
+                                                    "only its lattices are scanned.",
+                         choices=[["C1", "C1 (none)"], ["C2", "C2"],
                                   ["C3", "C3"], ["C4", "C4"], ["C5", "C5"], ["C6", "C6"], ["C7", "C7"], ["C8", "C8"]],
                          free=True),
-        "cn_max": F("Largest Cn", "Search: point groups C1 up to this order about the axis are scanned.",
-                    section="Scan"),
         "res_a": F("Resolution of the scan (Å)", "The class averages are Fourier-cropped to this resolution; finer "
                                                  "costs time and adds noise where the classes hold no signal. 0: the "
                                                  "class averages' own Nyquist.", section="Scan"),
@@ -4146,7 +4334,9 @@ TYPES["AmyloidInitialModel"] = dict(
     typical="For amyloids (tau, alpha-synuclein, amyloid-beta): rise 4.75 Å, twist about -1°, a crossover of "
             "several hundred Å, where neither ab initio in C1 nor a lattice start can work.",
     inputs={"class2d": I("2D classes", "The 2D classification of the segments (all its classes holding enough "
-                                       "particles, or those given in Classes), or a Select of its classes.")},
+                                       "particles, or those given in Classes), or a Select of its classes."),
+            "particles": I("Segments to refine", "Optional: the extraction of the same picks at the refinement's box. "
+                                                 "Refined from this map when Refinement afterwards is on.")},
     fields={
         "rise_a": B("Rise (Å)", "Distance between successive cross-sections along the axis: 4.75 Å for cross-beta "
                                 "amyloids."),
@@ -4187,6 +4377,16 @@ TYPES["AmyloidInitialModel"] = dict(
                     "rounded to an even box (an odd class box at the same pixel size gains or loses one pixel).", section="Map"),
         "map_apix": F("Map pixel size (Å)", "Pixel size of the map written (e.g. the segments' to be refined). 0: the "
                                             "class averages'.", section="Map"),
+        "protofilaments": B("Protofilaments", "How many protofilaments the filament has, as you state it (it is never "
+                                              "detected): 1, or 2 related by a near 2-fold screw (tau paired helical "
+                                              "filaments, many beta-amyloid and alpha-synuclein pairs). With 2 the "
+                                              "refinement afterwards ends with the pseudo-2_1 screw: half the rise, 180° "
+                                              "plus half the twist.",
+                           choices=[[1, "One"], [2, "Two, a near 2-fold screw"]]),
+        "then_refine": B("Refinement afterwards", "Queue the helical refinement of the segments to refine from this map "
+                                                  "with the measured rise and twist (then the pseudo-2_1 one with two "
+                                                  "protofilaments) and a sharpening of the last. Needs the segments.",
+                         choices=[["off", "No"], ["helical", "Yes: helical refinement and Sharpen"]]),
         "gpus": GPUS(multi=False, section="Map"),
     })
 
@@ -4240,6 +4440,13 @@ TYPES["FitModel"] = dict(
                                                    "resolution when it is coarser.", section="Search"),
         "angular_step_deg": F("Angular step (°)", "Rotation step of the global search. 0: from the model's size "
                                                   "(6 - 15°). Smaller is slower and rarely needed.", section="Search"),
+        "cascade": F("Coarse to fine", "Global search in two stages: every rotation of a twice coarser grid at twice "
+                                       "the search resolution, then only the rotations near the best of those at the "
+                                       "full step and resolution (every rotation when those cover half of the grid). "
+                                       "auto: for a large model (a big domain or more at an 8 Å search), where it "
+                                       "is several times faster; on: always; off: every rotation of the full grid.",
+                     section="Search",
+                     choices=[["auto", "auto (large searches)"], ["on", "on"], ["off", "off (every rotation)"]]),
         "check_hand": F("Check the hand", "Also fit into the mirrored map: tells whether the map has the right hand.",
                         section="Search"),
         "sym": F("Map symmetry", "The map's point group: copies of a subunit are also generated by it, and the "
@@ -4407,6 +4614,14 @@ TYPES["Structor"] = dict(
         "seqfree_types": F("Sequence-free residue names", "Predicted: the network's most likely residue type, marked "
                            "as a guess in the per-residue table. ALA: every residue alanine (poly-Ala).",
                            choices=[["predicted", "predicted (guesses)"], ["ala", "poly-Ala"]], section="Sequences"),
+        "unplaced": F("Chains placed in no sequence", "With sequences, what happens to traced chains the sequences could not be "
+                      "placed on (poly-Ala). keep: every traced chain is built. composition: the model keeps those nearest "
+                      "the placed chains while it holds no more residues than the sample's components (length times copies), "
+                      "so density of other molecules in the box is left out; state every copy the map holds, or correct chains may be left "
+                      "out too. drop: only residues placed in a sequence. Chains "
+                      "left out are written with the pruned candidates.",
+                      choices=[["keep", "keep all"], ["composition", "up to the sample's composition"],
+                               ["drop", "only placed residues"]], section="Sequences"),
         "mpnn": F("Residue-type profile", "Add the residue-type profile of each traced chain from Celeris' own C-alpha "
                   "network to the map's evidence when threading the sequences and when naming residues "
                   "sequence-free. The network's weights are not part of this version, so the setting is hidden "
@@ -4428,6 +4643,11 @@ TYPES["Structor"] = dict(
                     "through the C-alphas.", section="Refinement"),
         "side_chains": F("Side chains", "Build side chains where the density supports them (a test on the half "
                          "maps), between two refinements.", section="Refinement"),
+        "finalize": F("Finalize the model", "Instead of that test: every residue named by the atoms it has (the sequence's "
+                      "type, else the map's: each type placed on the backbone and its density fit compared) and every "
+                      "side chain of that type built and fitted where the local resolution is finer than 5 Å. What cannot "
+                      "be built is named ALA (CB present) or UNK, or keeps the sequence's name with a stated reason.",
+                      section="Refinement"),
         "glycans": F("Glycans", "N-glycans on N-X-S/T asparagines after the refinement: each sugar fitted in one half "
                      "map and kept only where the other half map supports it. Auto: when the sample's sequences were "
                      "threaded. On 11 public maps (2.0 - 3.3 Å) 86 % of the built sugars were within 1 Å of a "
@@ -4492,7 +4712,9 @@ TYPES["RefineModel"] = dict(
     inputs={"map": I("Map", "The map the model is refined against (for a job with classes, the class). Empty: the .mrc file in "
                             "Map file."),
             "model_job": I("Fitted model", "A job holding the model (Fit model into map, or an earlier refinement), instead of the "
-                                           "Atomic model setting.")},
+                                           "Atomic model setting."),
+            "ligand_job": I("Ligand restraints", "Ligand restraints jobs: their dictionaries restrain the model's ligands of "
+                                                 "the same code, in place of the library's entry of that code.")},
     fields={
         "model": MODEL_FIELD,
         "assembly": ASSEMBLY_FIELD,
@@ -4514,18 +4736,46 @@ TYPES["RefineModel"] = dict(
                                  ["off", "None"]], section="Model"),
         "rotamers": F("Rotamer search", "Shortlist library poses, relax them in a fixed shell and compare with the current "
                                         "conformation using the refinement energy and density support.", section="Refinement"),
-        "adp": F("Refine B factors", "One B per residue (between 5 Å² and the largest B, smoothed over covalent links) after the coordinates.",
+        "adp": F("Refine B factors", "B factors after the coordinates: one per residue (between 5 Å² and the largest B, smoothed "
+                                     "over covalent links), each atom's allowed to differ from it as B per atom sets.",
                  section="Refinement"),
         "peptide_flips": F("Peptide flips", "At the last blur level, each peptide next to a residue outside the Ramachandran-"
                                             "favoured region is also tried turned by 180° about its two C-alphas; both are "
-                                            "relaxed and the one with the lower refinement energy is kept.", section="Refinement"),
+                                            "relaxed, and the turn is kept when it lowers the refinement energy and raises "
+                                            "the two residues' density. Not run on maps coarser than 4 Å.", section="Refinement"),
         "cdl": F("Conformation-dependent backbone", "Backbone angle and bond targets that follow each residue's phi / psi "
                                                    "(the conformation-dependent library, Berkholz et al. 2009) instead of one "
                                                    "fixed value per angle.", section="Refinement"),
         "b_max": F("Largest B (Å²)", "The B factors' upper bound. Residues near it are counted on the page: a weak or "
                                      "misplaced part at a large B adds little to CC_mask.", section="Refinement"),
+        "adp_atom": F("B per atom", "How much each atom's B may differ from its residue's: the weight of the penalty on the "
+                                    "atoms' deviations in log B (0: one B per residue; larger values keep the atoms closer "
+                                    "to their residue's B).", section="Refinement"),
+        "adp_neighbour": F("B: neighbour pull", "Weight of the pull that bonded and nearby atoms' B exert on each other "
+                                                "(main chain with main chain, side chain with side chain, weighted by "
+                                                "distance; with the B per atom only, 0: off).",
+                           section="Refinement"),
+        "adp_group": F("B: residues per group", "Consecutive residues of a chain that share one B, each residue deviating a "
+                                                "little from its group's (for maps at low resolution). 0: off.", section="Refinement"),
+        "adp_group_pen": F("B: group deviation penalty", "Weight of the penalty on a residue's deviation from its group's B.",
+                           section="Refinement"),
+        "adp_slope": F("B per atom: resolution slope", "The B-per-atom penalty is multiplied by (resolution / 3 Å) to this "
+                                                       "power, so it grows at lower resolution. 0: the same at every resolution.",
+                       section="Refinement"),
+        "adp_dev_fold": F("B per atom: largest factor", "The largest factor between an atom's B and its residue's (above 1, e.g. 1.5). 0: none.",
+                          section="Refinement"),
+        "adp_shells": F("B fit: shell weights", "How the B fit weighs the map's resolution shells. flat: as they come (the strong "
+                                                "low-resolution shells dominate); whiten: every shell up to the resolution alike; fsc: "
+                                                "whiten, times how well the starting model agrees with the map in each shell.",
+                        section="Refinement", choices=(("flat", "flat"), ("whiten", "whiten"), ("fsc", "fsc"))),
         "final_blur": F("Last level's blur", "The last blur level's Gaussian, as a fraction of the resolution (earlier "
                                              "levels 0.225).", section="Refinement"),
+        "rama_weight": F("Ramachandran weight", "The weight of the Ramachandran term against the other geometry terms. A larger "
+                                                "value keeps backbone angles in the allowed regions more firmly (0: none); a value "
+                                                "well above the default makes the backbone more regular than real structures are.", section="Refinement"),
+        "rotamer_outlier_weight": F("Rotamer outlier weight", "The weight of a term that pulls side chains in rotamer outliers "
+                                    "to the nearest allowed conformation (0: none). It lowers the count of rotamer outliers "
+                                    "at a small cost in map fit.", section="Refinement"),
         "restraint_sigma_scale": F("Restraint width", "The standard deviations of Celeris's own restraint entries as a multiple "
                                    "of the spread measured in high-resolution structures (1.0). Jobs made before this "
                                    "setting refined at 1.5 and keep it.", section="Refinement"),
@@ -4544,10 +4794,41 @@ TYPES["RefineModel"] = dict(
         "global_fit": F("Global fit first", "For a model of another state: before the morph, the model's domains are moved as "
                                             "rigid bodies towards the map's density by optimal transport between the two "
                                             "(several starts), and the model as given is refined as well; the refined model "
-                                            "fitting the map better is kept. About twice the time or more.", section="Morph",
+                                            "fitting the map better is kept. About three times the run time.", section="Morph",
                         choices=(("off", "off"), ("on", "on"))),
         "global_starts": F("Global fit starts", "The model as given and random turns and shifts of its domains, each moved "
                                                 "by the global fit; the best fit to the map is taken.", section="Morph"),
+        "ncs": F("Restrain copies (NCS)", "Copies of a chain (found by sequence and structure) are held close to each "
+                                           "other: each copy is fitted onto the group's reference by the best rigid operator "
+                                           "(refitted during the refinement) and its atoms are pulled toward the group's mean. "
+                                           "Where a copy differs by more than the cutoff the restraint stops growing and the "
+                                           "map decides. auto: the chains found to be copies; stated: only the groups below; "
+                                           "off.", section="Symmetry",
+                 choices=(("off", "off"), ("auto", "auto"), ("stated", "stated"))),
+        "ncs_groups": F("Copies you state", "Groups split by ; and chains by , (A,B,C; D,E). A residue range limits a chain: "
+                                            "A:10-80,B:10-80. With auto, the chains named here are grouped as stated and the "
+                                            "others are found.", section="Symmetry"),
+        "ncs_sigma_a": F("NCS spread (Å)", "How far copies are expected to lie from their group's mean where the map agrees.",
+                         section="Symmetry"),
+        "ncs_cutoff_a": F("NCS cutoff (Å)", "Beyond this deviation an atom's NCS restraint stops growing, so that a loop or "
+                                            "rotamer that really differs is left to the map.", section="Symmetry"),
+        "symmetry": F("Strict symmetry", "The map's symmetry, as you state it: the copies of a group are generated from its "
+                                         "reference copy by the operators of this point group (C3, D2, ...; about the map's "
+                                         "centre) and the helical screw below, so they are identical by construction; the "
+                                         "contacts of the whole assembly stay in the energy. map: the symmetry and the helical "
+                                         "rise and twist of the map's own job. C1 with a rise and twist: a helix alone. Never "
+                                         "guessed from the map. off.", section="Symmetry"),
+        "helical_rise_a": F("Helical rise (Å)", "Strict symmetry: the rise per subunit along the axis (4.7 - 4.9 Å for a "
+                                                "cross-beta fibril). 0: none.", section="Symmetry"),
+        "helical_twist_deg": F("Helical twist (°)", "Strict symmetry: the twist per subunit, as the map's refinement reports it.",
+                               section="Symmetry"),
+        "symmetry_tol_a": F("Symmetry tolerance (Å)", "A copy is tied only if a stated operator reproduces it within this "
+                                                      "C-alpha rms; the others stay free and are named in the summary.",
+                            section="Symmetry"),
+        "symmetry_fit": F("Fit the symmetry from the model", "Before refining, fit the screw (rise, twist, axis) or the point group's "
+                                                           "operators to the model's own copies and tie them with the fitted values; the "
+                                                           "stated values are the start, and the summary names both. Refused when the "
+                                                           "copies do not follow one symmetry.", section="Symmetry"),
         "prior": F("Prediction as a prior", "A structure prediction as a prior: its domains (from the PAE, else its structure) "
                                             "are moved as rigid bodies against the map, then C-alpha distances are restrained "
                                             "to the predicted ones, weighted by the PAE and the pLDDT (none under 50: "
@@ -4565,9 +4846,9 @@ TYPES["RefineModel"] = dict(
         "ligand_restraints": F("Ligand restraint files", "Restraint dictionaries (monomer-library mmCIF from AceDRG, eLBOW, "
                                                          "Grade or Exemplar's RDKit ones; project files, comma-separated) for "
                                                          "ligands the restraint library lacks or that replace its entry of that "
-                                                         "code; copied into the job's folder. The dictionaries of the job it "
-                                                         "starts from are used too. Empty: none (a ligand the library lacks is "
-                                                         "restrained to its own input geometry).", section="Model"),
+                                                         "code; copied into the job's folder. The dictionaries of the Ligand "
+                                                         "restraints jobs given as input and of the job it starts from are used too. Empty: none (a ligand the library lacks takes "
+                                                         "the ideal geometry of its PDB CCD entry, or its own input geometry when that entry cannot be read or its atom names do not match).", section="Model"),
         "map_weight": F("Map weight", "The weight of the map against the geometry. 0: whole-model trials at each blur level take "
                                       "the best map fit meeting geometry limits, with a check after the longer refinement.", section="Refinement"),
         "target_bonds_a": F("Target rms bonds (Å)", "The trials' limit on the rms bond deviation.", section="Refinement"),
@@ -4597,6 +4878,15 @@ TYPES["RefineModel"] = dict(
                                  "chains) that says what UNK residues and poly-Ala runs are, by residue number. Empty: the "
                                  "sample's sequences (Project > Sample); without any, such residues are left as they are.",
                                  section="Side chains"),
+        "finalize": B("Finalize the model", "After the refinement, make the model consistent and complete: a residue whose "
+                      "atoms do not match its name (a proline without its ring, a Lys cut at CB) takes its type from the "
+                      "sequence, or without one from the map (every type placed on the residue's backbone by the rotamer "
+                      "search, the density fit of each compared; the table gives the call, the runner-up and their "
+                      "difference); every side chain of that type is built and fitted to the map where the local "
+                      "resolution is finer than 'Build where finer than', with no acceptance test; what cannot be built "
+                      "is named by the atoms present (ALA with a CB, UNK without), or keeps the sequence's name with a "
+                      "stated reason. OXT and atom order are set. The report counts rebuilt and renamed residues and "
+                      "checks the result (finalize.csv)."),
         "truncate": B("Truncate side chains", "After refining (and building): cb removes every side chain past CB; ca keeps "
                       "the CA atoms alone, a CA trace for maps of 8 Å and coarser. The whole model is kept as "
                       "fitted_untruncated.cif. off: as refined.",
@@ -4618,8 +4908,9 @@ TYPES["ModelValidate"] = dict(
     typical="After model building or refinement (Phenix, Coot, ISOLDE), before deposition; with Compare with, to see "
             "what a round of refinement changed.",
     inputs={"map": I("Map", "The refinement (or other map job) the model is compared with."),
-            "model_job": I("Fitted model", "A Fit model into map job whose model is used (instead of the Atomic model "
-                                           "setting)."),
+            "model_job": I("Fitted model", "A job holding the model (Fit model into map, Model from sequence, "
+                                           "Structor, Refine model in map, Import map), instead of the Atomic model "
+                                           "setting."),
             "compare": I("Compare with", "An earlier validation or fit of a model of the same structure: both reports "
                                          "side by side, and per residue what changed.")},
     fields={
@@ -4629,7 +4920,8 @@ TYPES["ModelValidate"] = dict(
         "use_sharpened": B("Use the sharpened map", "Compare with the job's sharpened map instead of the unsharpened "
                                                     "one (the FSC does not change, the Q-scores do)."),
         "resolution_a": F("Map resolution (Å)", "Correlations are computed with the model map at this resolution. 0: "
-                                                "the map job's resolution.", section="Validation"),
+                                                "the map job's resolution, else the half maps' corrected FSC 0.143 in the "
+                                                "model mask; without either nothing is graded.", section="Validation"),
         "contour": F("Contour level", "Map level for atom inclusion (share of atoms inside the surface). 0: the EMDB's "
                                       "recommended level for an imported EMDB map, else the level enclosing the "
                                       "model's volume.", section="Validation"),
@@ -5040,8 +5332,8 @@ TYPES["PlaceMolecules"] = dict(
             "segmentation": I("Segmentation", "Membranes (Segment membranes jobs) or label / probability maps (.mrc files "
                                               "named after their tilt series) drawn as surfaces in the tomograms; "
                                               "each copy's distance to them colours by distance to a membrane."),
-            "micrographs": I("Micrographs", "Single particles: only these micrographs - a Curate, Starred or Best "
-                                            "micrographs job's set (a micrograph panel's selection becomes one with "
+            "micrographs": I("Micrographs", "Single particles: only these micrographs - a Curate, Starred, Best "
+                                            "micrographs or Micrograph subset job's set (a micrograph panel's selection becomes one with "
                                             "Review with these limits), or a Motion & CTF job's."),
             "tomograms": I("Tomograms", "The tomograms to show. Empty: those of the particles' lineage, else the "
                                         "project's newest reconstruction of each tilt series.")},
@@ -5064,9 +5356,9 @@ TYPES["PlaceMolecules"] = dict(
                          "that GPU and projects the particles, fits the residuals and checks the placement on it "
                          "(single particles; about 3 times faster than on the CPU).",
                   section="Output", free=True, choices=[["cpu", "CPU (starts at once)"], ["auto", "One free GPU"]]),
-        "curate": F("Only curated micrographs", "A Curate, Starred or Best micrographs job (the micrographs input): "
+        "curate": F("Only curated micrographs", "A Curate, Starred, Best micrographs or Micrograph subset job (the micrographs input): "
                     "only the micrographs it accepts, before the number above. 0: all.", section="Particles",
-                    job_types=("Curate", "Starred", "BestMicrographs")),
+                    job_types=SET_JOBS),
         "max_per_unit": F("Most copies per tomogram", "At most this many copies of each type per tomogram (a random "
                                                       "subset). 0: all.", section="Particles"),
         "check": F("Placement check", "Correlate each map at its poses with the tomogram, with random rotations and "
@@ -5075,6 +5367,12 @@ TYPES["PlaceMolecules"] = dict(
                                           "comma-separated."),
         "seg_level": F("Probability level", "The level at which a probability map is cut into pieces (label maps "
                                             "keep their labels).", section="Segmentation"),
+        "seg_grid": F("Coarser segmentation file", "How a segmentation file with a larger voxel than the tomogram sits "
+                      "on it. Binned: it was made on the tomogram binned by averaging blocks of voxels. Centred: a "
+                      "volume of its own with the tomogram's centre (reconstructed at the larger pixel, or cropped "
+                      "in Fourier space). The two differ by half a tomogram voxel at bin 2; files on the tomogram's "
+                      "own voxel size are not affected.", section="Segmentation",
+                      choices=[["binned", "Binned from the tomogram"], ["centred", "Centred volume of its own"]]),
         "paste_volume": F("Pasted volume", "Also write the maps pasted at their poses on each tomogram's grid and a "
                                            "label map (for segmentation tools and overlays).", section="Output"),
         "residual": F("Residual micrographs", "Micrographs: subtract each placed particle's projection (with its CTF "
@@ -5139,6 +5437,49 @@ TYPES["LigandReport"] = dict(
                                                "as the modelled pose, the density does not define the pose. 0: no "
                                                "test.", section="Ligands"),
         "models": F("Models", "Model jobs (numbers): the models input.", section="Ligands"),
+    })
+
+TYPES["LigandRestraints"] = dict(
+    name="Ligand restraints",
+    blurb="Makes restraint dictionaries (bonds, angles, torsions, planes, chirality) for compounds the restraint library "
+          "does not hold, from a SMILES, an SDF / MOL2 file, a PDB component code or a dictionary file, and writes a "
+          "table per compound of what the structure leaves open: charge as written, chiral centres and double bonds without "
+          "a hand, cis amides, rings, metals, and the protonation states and tautomers it could be in (listed, never "
+          "chosen). With the model that holds the ligand, the dictionary takes the model's atom names and the hand of "
+          "centres you left open, and the job reports how far the model's ligand is from the restraints.",
+    needs="One line per compound: a SMILES alone, or CODE then its SMILES. A model is optional: without one the dictionary "
+          "names its atoms by element and number and leaves open hands open.",
+    typical="Before refining a complex with a new compound: make its dictionary here, check the table and the model's "
+            "ligand, then give the job to Refine model in map (Ligand restraints input); Exemplar offers the same "
+            "dictionaries.",
+    inputs={"model_job": I("Model", "Optional. A job holding the model with the ligands (a fit or a refinement): its residues named "
+                                    "like a compound give the dictionary its atom names. Or the Atomic model setting.")},
+    fields={
+        "compounds": B("Compounds", "One compound per line. A SMILES alone is enough (it is named LG1, LG2, ... in the order "
+                                    "written, skipping codes the list, the model or the restraint library already use; the "
+                                    "job log and summary say which). Or CODE then the source: a SMILES written as the compound "
+                                    "is in the complex (its formal charges are the protonation state you state; nothing is "
+                                    "protonated for you), `ccd` or `ccd:XYZ` (the PDB Chemical Component Dictionary entry "
+                                    "of the code), or a project file (.sdf, .mol, .mol2, or a chem_comp .cif). CODE is the "
+                                    "residue name in the model (1-5 letters or digits). A single word that RDKit reads as a "
+                                    "molecule (CCO, CO) is a SMILES; write `CO ccd` for the dictionary entry."),
+        "model": B("Atomic model", "Optional; a SMILES alone needs none. A PDB id (downloaded once) or a .pdb / .cif file with the "
+                                   "ligands: residues named like a code give the dictionary the model's atom names and the hand "
+                                   "of centres the SMILES leaves open, and are checked against the restraints. Empty: the "
+                                   "model of the Model input, else none."),
+        "charges": F("Expected charges", "The net charge you expect per compound (LIG1=-1, LIG2=0). The job refuses a "
+                                         "compound whose structure has another charge. Empty: not checked.",
+                     section="Compounds"),
+        "conformers": F("Conformers", "Embeddings tried per compound; the one with the lowest MMFF94 energy gives the "
+                                      "torsion targets.", section="Geometry"),
+        "torsions": F("Torsion restraints", "rotatable: one torsion restraint per rotatable bond, at the conformer's value "
+                                            "(esd 20 degrees); off: bonds, angles, planes and chirality only.",
+                      section="Geometry", choices=(("rotatable", "rotatable"), ("off", "off"))),
+        "cis_trans": F("Cis / trans restraints", "on: a restraint for each double bond whose E / Z the SMILES states (from the "
+                                                 "SMILES, not from the model) and for each secondary amide, esd 10 degrees; "
+                                                 "off: planarity only.",
+                       section="Geometry", choices=(("on", "on"), ("off", "off"))),
+        "seed": F("Random seed", "The embedding's seed.", section="Geometry"),
     })
 
 TYPES["UnexplainedDensity"] = dict(
@@ -5618,8 +5959,8 @@ TYPES["TomoImport"] = dict(
         "names": F("Only these tilt series", "Tilt-series names to import (e.g. TS_01, TS_03). Empty: all.",
                    section="Tilts"),
         "apix": B("Movie pixel size (Å)", "Pixel size of the tilt movies (super-resolution if they are). 0: from the "
-                                          "RELION star. An .mdoc's PixelSpacing often belongs to a binned preview: "
-                                          "set it for .mdoc files."),
+                                          "RELION star, or from the .mdoc's PixelSpacing / Binning scaled to the "
+                                          "movies' frame width (the summary says how it was found)."),
         "dose_per_tilt": B("Dose per tilt (e⁻/Å²)", "Electron dose of each tilt image. 0: the .mdoc's ExposureDose "
                                                     "(often 0: then this must be set). With tilt series imported "
                                                     "before: 0 keeps their pre-exposures, a value sets them again in "
@@ -5737,7 +6078,8 @@ TYPES["TomoMotionCtf"] = dict(
         "axis_search": F("Check the tilt axis", "Compare the .mdoc's tilt axis with the one the tilt images show and "
                                                 "with the defocus gradient. Movies saved turned or mirrored against the "
                                                 "camera frame of the .mdoc are found as one turn or mirror for the whole "
-                                                "set, used for every later series once two series agree, and the CTF "
+                                                "set, used for every later series once two more series agree than "
+                                                "disagree, and the CTF "
                                                 "of series fitted before is fitted again along it. A series whose "
                                                 "images clearly disagree keeps its own axis; the job warns.",
                          section="Input"),
@@ -5849,6 +6191,12 @@ TYPES["TomoAlign"] = dict(
                              section="Alignment"),
         "fit_psi": F("Refine the tilt axis", "Solve the tilt-axis angle; off keeps the nominal one.",
                      section="Alignment"),
+        "axis_common_line": F("Check the tilt axis by the common line", "On a series without gold, check the "
+                                                                         "tilt axis the landmarks gave against the "
+                                                                         "common line of the aligned images and start "
+                                                                         "from the common line's axis when both halves "
+                                                                         "of the field agree on it.",
+                              section="Alignment"),
         "axis_search": F("Find the tilt axis in the images", "Look for the tilt axis over the whole half circle; "
                                                              "when the nominal one is clearly worse and further off "
                                                              "than the search range, the alignment starts from the "
@@ -6018,21 +6366,24 @@ TYPES["TomoPick"] = dict(
                     choices=[["cascade", "Cascade (coarse to fine)"], ["exhaustive", "Exhaustive"],
                              ["legacy", "Exhaustive, voxel by voxel (slower)"]]),
         "sieve_step_deg": F("Coarse angular step (°)", "Cascade: the angular step of the first, coarse search. 0: "
-                                                       "twice the angular step.", section="Search"),
+                                                       "twice the angular step, at most twice the step the low-pass "
+                                                       "supports, never finer than the angular step.", section="Search"),
         "sieve_apix": F("Coarse voxel size (Å)", "Cascade: bin the tomogram to this for the coarse search. 0: "
-                                                 "automatic (the particle about 14 voxels across, never finer than "
-                                                 "the matching voxel size).", section="Search"),
+                                                 "automatic (the particle about 14 voxels across, at most half the "
+                                                 "low-pass, never finer than the matching voxel size).", section="Search"),
         "site_z": F("Coarse search cut (sigma)", "Cascade: positions scoring this many standard deviations above the "
                                                  "coarse search's mean are refined. 0: 5.", section="Search"),
         "pick_apix": F("Matching voxel size (Å)", "Bin the tomogram to this for matching (faster). 0: automatic "
                                                   "(template matching: 12.8 Å; spheres: a sixth of the shell "
-                                                  "thickness; filaments: a sixth of the width; otherwise as it is). "
+                                                  "thickness; filaments: a sixth of the width; learned: a sixteenth of "
+                                                  "the diameter; otherwise as it is). "
                                                   "-1: the tomogram as it is. Only ever coarser than the tomogram.",
                                  section="Search"),
         "lowpass_a": F("Low-pass (Å)", "Resolution the tomogram and template are compared at. 0: 2.5 voxels (for "
                                        "spheres: two thirds of the shell thickness).", section="Filters"),
         "highpass_a": F("High-pass (Å)", "Removes gradients larger than this. 0: twice the particle diameter (four "
-                                         "times the largest sphere radius).", section="Filters"),
+                                         "times the largest sphere radius; learned: three times the diameter).",
+                       section="Filters"),
         "ctf": F("CTF in the template", "Give the template the tilts' CTF and dose weighting, as the tomogram has "
                                         "them.", section="Filters"),
         "wedge": F("Missing wedge in the template", "Give the template the tomogram's missing wedge (from the tilt "
@@ -6047,9 +6398,14 @@ TYPES["TomoPick"] = dict(
         "threshold": B("Score threshold", "Keep candidates scoring at least this (normalised cross-correlation; "
                                           "learned: the network's probability; filaments: the filament's median "
                                           "line score in noise standard deviations, whole filaments kept or "
-                                          "dropped). Empty: automatic, from the noise of the candidates' scores "
-                                          "(learned: Automatic threshold; filaments: about one filament of a "
-                                          "phase-randomised copy of the tomogram above it)."),
+                                          "dropped). Empty: automatic - template matching: the Cut-off "
+                                          "rule (by default the same search on a phase-randomised copy of the tomogram "
+                                          "after a cascade search or on denoised / wedge-filled / SIRT-like "
+                                          "tomograms; an exhaustive search on a raw tomogram: the noise of the "
+                                          "candidates' scores); blobs: Blob threshold rule; spheres with Fit each "
+                                          "sphere: their completeness; other modes: the noise of the candidates' "
+                                          "scores; learned: Automatic threshold; filaments: about one filament of a "
+                                          "phase-randomised copy of the tomogram above it."),
         "threshold_k": F("Automatic threshold strictness", "The automatic threshold is this many robust standard "
                                                            "deviations above the median candidate.", section="Picks"),
         "blob_threshold": F("Blob threshold rule", "Blob mode, automatic threshold. Noise: the candidates are taken as "
@@ -6206,8 +6562,9 @@ TYPES["TomoPick"] = dict(
                              "stops. Lower seeds start more traces; the automatic threshold still keeps only "
                              "filaments whose median z is at least 4. Not used by Filaments, learned.",
                              section="Filaments"),
-        "positives": B("Picks to learn from", "Learned: the job holding your trusted picks (its number): hand or RELION "
-                       "picks imported with Pick in tomograms, or a subtomogram refinement. A RELION particles.star "
+        "positives": B("Picks to learn from", "Learned: the job holding your trusted picks (its number): a Pick by hand in "
+                       "tomograms job, RELION picks imported with Pick in tomograms, or a subtomogram refinement. A "
+                       "RELION particles.star "
                        "works too. A few hundred on two to four tomograms is enough. Pretrained: optional - picks "
                        "to fine-tune the network on (a few dozen); without them it picks as it is. Filaments, "
                        "learned: the jobs "
@@ -6242,7 +6599,8 @@ TYPES["TomoPick"] = dict(
                              section="Filaments"),
         # (measured on ribosomes in two tomograms: F1 at the held-out threshold -0.13 to +0.16 across runs)
         "negatives": F("Rejected candidates to avoid", "Learned: a hand-picking job (its number) whose rejected "
-                       "candidates are certain background. The network is taught that they are not particles (meant "
+                       "candidates are certain background (Filaments, learned from yours: one or more such jobs, "
+                       "comma-separated). The network is taught that they are not particles (meant "
                        "for look-alikes such as gold, membrane edges or ice). Its effect varies between data sets, so "
                        "it is off by default.",
                        section="Learning"),
@@ -6277,7 +6635,8 @@ TYPES["TomoPick"] = dict(
         "pretrained_threshold": F("Automatic threshold", "Pretrained: auto takes the shipped network's threshold "
                                   "for the class (measured on validation tomograms, set to find most particles: "
                                   "pick generously, then sort the picks by classification) when nothing is "
-                                  "fine-tuned, and the held-out rule when it is. A false discovery rate against "
+                                  "fine-tuned (a class without such a threshold: the false discovery rate), and the held-out rule when "
+                                  "it is. A false discovery rate against "
                                   "scrambled copies keeps too few picks on the generic class.",
                                   section="Learning",
                                   choices=[["auto", "Auto"], ["validation", "The network's validation threshold"],
@@ -6346,7 +6705,9 @@ TYPES["TomoImportDynamo"] = dict(
     name="Import from Dynamo",
     blurb="Reads a Dynamo particle table (.tbl) and its tomogram list (.doc or .vll) as picks in 3D: each particle's "
           "refined centre and orientation, its tomogram, class, score and missing-wedge columns. Only the tomograms' "
-          "headers are read. A table made at another pixel size than its tomograms is rescaled; a tomogram whose y "
+          "headers are read, except for the content check of a tomogram from outside the project linked to a tilt "
+          "series (Link check: content), which reads both volumes once, binned. A table made at another pixel size "
+          "than its tomograms is rescaled; a tomogram whose y "
           "and z axes are swapped relative to the table is refused.",
     needs="A Dynamo table and the tomogram list it refers to (the tomograms themselves must be on this computer).",
     typical="To continue a Dynamo project in Celeris; with tomograms named after the tilt series of a Reconstruct "
@@ -6390,11 +6751,13 @@ TYPES["TomoCropSubvolumes"] = dict(
           "records each particle's missing wedge: Dynamo's tilt ranges for an imported Dynamo table, the measured "
           "tilts of the tilt series otherwise. Particles closer to a tomogram edge than half a box are skipped and "
           "counted.",
-    needs="Picks with a tomogram: an Import from Dynamo job, a Pick in tomograms job or a subtomogram refinement.",
+    needs="Picks with a tomogram: an Import from Dynamo job, a Pick in tomograms or Pick by hand in tomograms job, a "
+          "CryoET Data Portal download, or a subtomogram refinement or averaging.",
     typical="Before 3D alignment and averaging of subtomograms (Subtomogram averaging, or Dynamo). Box about 1.5 to 2 times the particle; "
             "bin 2 or 4 for a first alignment of large particles.",
     inputs={"picks": dict(label="Picks", help="An Import from Dynamo job (its tomograms and wedges), a Pick in "
-                                              "tomograms job, or a subtomogram refinement (the refined positions and "
+                                              "tomograms or Pick by hand in tomograms job, a CryoET Data Portal "
+                                              "download, or a subtomogram refinement (the refined positions and "
                                               "poses; the tomogram of their tilt series).")},
     fields={
         "box_px": B("Box (voxels)", "Side of the subtomogram after binning. Particles within half a box of a "
@@ -6437,10 +6800,12 @@ TYPES["TomoExportDynamo"] = dict(
           "for dynamo_average and the Dynamo GUI. For an Import from Dynamo job (or a refinement of one) the table's "
           "other columns - user columns and complex entries included - are written back, and a position or pose "
           "that was not changed is written exactly as it was imported.",
-    needs="A Pick in tomograms, Subtomogram refinement, Import from Dynamo or subtomogram averaging job.",
+    needs="A Pick in tomograms, Pick by hand in tomograms, Subtomogram refinement, Import from Dynamo, CryoET Data "
+          "Portal download or subtomogram averaging job.",
     typical="To continue in Dynamo from a Celeris refinement, or to give Dynamo the picks of a Celeris pick.",
-    inputs={"picks": I("Picks", "The picks and poses to write: a Pick in tomograms, Subtomogram refinement, Import "
-                                "from Dynamo or subtomogram averaging job.")},
+    inputs={"picks": I("Picks", "The picks and poses to write: a Pick in tomograms, Pick by hand in tomograms, "
+                                "Subtomogram refinement, Import from Dynamo, CryoET Data Portal download or subtomogram "
+                                "averaging job.")},
     fields={
         "particles": B("Write the data folder", "Also cut every particle from its tomogram: data/particle_<tag>.em "
                                                  "and crop.tbl (the table of exactly the particles cut; one whose box "
@@ -6462,8 +6827,8 @@ TYPES["SubtomoRefine"] = dict(
           "levels, and searches shifts within a limit; the correlation is restricted to the Fourier components both "
           "the particle and the reference have measured (each particle's missing wedge). Each half set is aligned "
           "only to its own half's average, and the low-pass follows the half-map FSC from one iteration to the next.",
-    needs="Subtomograms: a Crop subtomograms job (from an Import from Dynamo job, Pick in tomograms or an earlier "
-          "subtomogram averaging).",
+    needs="Subtomograms: a Crop subtomograms job (from an Import from Dynamo job, Pick in tomograms, Pick by hand in "
+          "tomograms, a CryoET Data Portal download, a subtomogram refinement or an earlier subtomogram averaging).",
     typical="After Crop subtomograms. From imported Dynamo poses, one local round (cone and in-plane range 10-30 "
             "degrees); from picks without orientations, a global round (360 degrees) first, then local rounds. "
             "Next: Extract tilt stacks at the refined poses for refinement in the tilt images.",
@@ -6551,9 +6916,12 @@ TYPES["TomoExtract"] = dict(
     name="Extract tilt stacks",
     blurb="Cuts every particle out of every tilt image it is seen in, at its projected position, with the CTF at "
           "its own depth and the dose weight of each tilt: one 2D stack per particle, RELION 5's format.",
-    needs="Picks from Pick in tomograms (and their tilt series with CTF and alignment).",
+    needs="Picks from Pick in tomograms or Pick by hand in tomograms (and their tilt series with CTF and alignment), "
+          "or refined particles.",
     typical="After Pick in tomograms; RELION 5 can refine from the job's relion/ folder as it is.",
-    inputs={"picks": I("Picks", "The Pick in tomograms job, or a Subtomogram refinement (cut again at its refined "
+    inputs={"picks": I("Picks", "A Pick in tomograms or Pick by hand in tomograms job, an Import from Dynamo job "
+                                "linked to tilt series, a Reconstruct subtomograms or Subtomogram averaging (3D) job, "
+                                "or a Subtomogram refinement (cut again at its refined "
                                 "positions and orientations, e.g. at a finer binning), or a selection of 2D classes of "
                                 "tilt-stack particles (only those particles' picks)."),
             "tilts": I("Tilt series", "Tilt series to cut from (e.g. a newer alignment, or a Tilt CTF refinement / "
@@ -6776,9 +7144,9 @@ TYPES["TomoRefine3D"] = dict(
                                                               "resolutions coarser than this, so the halves start in one "
                                                               "frame (RELION: 40 Å); 0: never.", section="Search"),
         "denovo_starts": F("De novo starts", "From picks without poses: this many short starts on a subset of the "
-                                             "particles, each from its own random in-plane angles; the one whose half "
-                                             "maps agree best above the join resolution starts the run on all "
-                                             "particles. 1: one start.", section="Search"),
+                                             "particles, each from its own random in-plane angles; each half set "
+                                             "goes on from the start its own particles fit best above the join "
+                                             "resolution, in the run on all particles. 1: one start.", section="Search"),
         "denovo_particles": F("Particles per start", "Particles of each de novo start (one random subset; at most the "
                                                       "particles divided by the starts).",
                               section="Search"),
@@ -6848,7 +7216,8 @@ TOMO_HELIX_COMMON = {
                               "taken from and the rise / twist scored over, and the length of the mask the resolution "
                               "is measured in (RELION's helical_z_percentage).", section=S_HELIX),
     "helical_outer_a": F("Filament diameter (Å)", "Outer diameter of the cylinder masks. 0: the filament width of the "
-                         "Pick tomograms job (filament mode), else the particle diameter.", section=S_HELIX),
+                         "Pick in tomograms job (filament mode), else the particle diameter, else 0.9 × the box.",
+                         section=S_HELIX),
     "helical_inner_a": F("Lumen diameter (Å)", "Inner diameter of a hollow tube, left out of the masks. 0: none.",
                          section=S_HELIX),
     "helical_search": F("Refine rise and twist", "Searches the rise and twist on each half map alone (the mean while "
@@ -6860,7 +7229,8 @@ TOMO_HELIX_COMMON = {
                             section=S_HELIX),
     "helical_twist_min_deg": F("Twist search from (°)", "Lowest twist the search may reach (same sign as the twist). "
                                "0 for both: 3° either side of the twist given.", section=S_HELIX),
-    "helical_twist_max_deg": F("Twist search to (°)", "Highest twist the search may reach. A result on a bound is "
+    "helical_twist_max_deg": F("Twist search to (°)", "Highest twist the search may reach. 0 beside a given bound: 3° "
+                               "from the twist, but not past 0° (the twist keeps its hand). A result on a bound is "
                                "warned about.", section=S_HELIX),
     "helical_search_rise_frac": F("Search window, rise (fraction)", "Each search tries rises within this fraction "
                                   "of the last value (0: the rise is held).", section=S_HELIX),
@@ -6988,8 +7358,9 @@ TYPES["TomoCtfRefine"] = dict(
 
 TYPES["TomoPolish"] = dict(
     name="Tilt alignment polishing",
-    blurb="Corrects the alignment shift of every tilt from all the particles seen in it compared with the refined "
-          "map: a corrected tilt series to extract the particles again with.",
+    blurb="Corrects the alignment shift of every tilt and, by default, each particle's motion over the tilts, from all "
+          "the particles seen in it compared with the refined map: a corrected tilt series to extract the particles "
+          "again with.",
     needs="A Subtomogram refinement.",
     typical="After a Subtomogram refinement (and Tilt CTF refinement); then Extract tilt stacks and refine again.",
     inputs={"stacks": TOMO_REFINED, "tilts": TOMO_TILTS},
@@ -7081,7 +7452,7 @@ TYPES["TomoPolish"] = dict(
                            section="Motion within tilt"),
         "frame_range_a": F("Within-tilt largest displacement (Å)", "Farthest a frame is looked for from the tilt "
                                                                    "image's alignment.", section="Motion within tilt"),
-        "motion_job": F("Movies of", "The Tilt-movie motion and CTF job that made these tilt images (0: found up the "
+        "motion_job": F("Movies of", "The Tilt motion correction & CTF job that made these tilt images (0: found up the "
                                      "inputs, or the job with the same tilt-image files when they were imported "
                                      "from a RELION star).", section="Motion within tilt", job_types=("TomoMotionCtf",)),
         "joint_defocus": F("Fit defocus with the alignment", "Also each tilt's defocus, fitted together with its "
@@ -7133,10 +7504,10 @@ TYPES["MembraneSegment"] = dict(
     blurb="Finds the membranes in tomograms without a trained network: sheets of the membrane's thickness by the "
           "Hessian at several scales, smoothed along each sheet to bridge gaps, kept above a threshold as connected "
           "surfaces; a label map, a mesh and a table per tomogram.",
-    needs="Tomograms from Reconstruct tomograms, or a Denoise job of them (membranes are clearer in denoised ones).",
+    needs="Tomograms from Reconstruct tomograms, or a Denoise or Fill the missing wedge job of them.",
     typical="After Reconstruct tomograms, to look at the membranes or to find where membrane proteins sit.",
-    inputs={"tomograms": I("Tomograms", "A Reconstruct tomograms job, or a Denoise job of one (its denoised "
-                                        "tomograms: membranes stand out better).")},
+    inputs={"tomograms": I("Tomograms", "A Reconstruct tomograms job, a Denoise job of one (its denoised "
+                                        "tomograms), or a Fill the missing wedge job.")},
     fields={
         "thickness_a": B("Membrane thickness (Å)", "A lipid bilayer is 40-50 Å thick at the resolution of a binned "
                                                    "tomogram; the filter scales follow it."),
@@ -7514,30 +7885,25 @@ TYPES["MultiBody"]["fields"]["boot_local"] = F(
 TYPES["MultiBody"]["fields"]["boot_pose"] = F(
     "Wide start stage: pose taken", "Posterior mean or the best candidate, in the wide start stage.",
     section="Pose search", choices=[["mean", "Posterior mean (default)"], ["max", "Best candidate"]])
-TYPES["HeteroRefine"]["fields"]["focus_mask"] = F(
-    "Focus mask (classify this region)",
-    "A mask of the region whose states are classified (a MaskCreate job or an .mrc file). Outside it every class's "
-    "reference is the mean of the classes, so the classes compete for a particle only inside the mask while each "
-    "particle is still aligned on the whole map (the Mask setting stays the alignment mask). Use it with the global "
-    "search off and references from a focused 3D classification; the orientation / shift priors keep the poses near "
-    "the consensus, and searching symmetry copies lets a class take another copy of the pose. Empty: the whole map. "
-    "Experimental: its half-set check is a diagnostic, not a validation, and with symmetry copies searched it is not "
-    "measured.",
-    section=S_MASK)
-TYPES["HeteroRefine"]["fields"]["rescue_iters"] = F(
-    "Rescue searches at iterations (focus mask)",
-    "With a focus mask: at these iterations the worst-fitting particles are searched again over all orientations and "
-    "a wide shift range against their class; a pose that fits clearly better replaces the old one in every class. "
-    "For particles the consensus refinement left in a wrong orientation. Empty: off.", section=S_POSE)
-TYPES["HeteroRefine"]["fields"]["rescue_frac"] = F(
-    "Rescue: share of the particles", "The share of the worst-fitting particles each rescue search tries again.",
-    section=S_POSE)
 TYPES["HeteroRefine"]["fields"]["class_refine_iters"] = F(
     "Refine each class alone afterwards (iterations)",
     "After the classification, each class that is not a decoy is refined alone for this many iterations, from its own "
     "poses and half maps and at its own resolution - during the classification every class is aligned at the worst "
     "class's resolution. The single-model settings of this form (density-modified references, local regularisation, "
     "several poses per particle, noise per micrograph) act in this stage. 0: off.", section="Classification")
+# HeteroRefine's own words where its default differs from Refine3D's (particle_scale off, insertion best)
+TYPES["HeteroRefine"]["fields"]["particle_scale"] = F(
+    "Per-particle contrast scale", "A contrast scale for every particle, used in the search and the reconstruction. Off "
+    "by default here: with decoy classes the scale lets a decoy take the real class's particles. When on, it is off in "
+    "the classification if a decoy class is given and on in the per-class refinement.", section=S_RECON)
+TYPES["HeteroRefine"]["fields"]["insertion"] = B(
+    "How particles go into the map",
+    "Best pose: each particle at its single best orientation (the default). Soft final iteration: after the "
+    "refinement, one more iteration puts each particle in at all its likely orientations, weighted by their "
+    "probability. 4 best poses: weighted, in every iteration. Soft in every iteration: experimental. A value changed "
+    "under the detailed settings wins over this choice.",
+    choices=[["best", "Best pose (default)"], ["final", "Best pose, then one soft final iteration"],
+             ["top4", "4 best poses, weighted"], ["every", "Soft in every iteration (experimental)"]])
 # MultiBody's own words for the core settings it runs differently (they showed Refine3D's help and records: its
 # marginalize default is 8, local_reg was basic with Refine3D's gains)
 _R3 = TYPES["Refine3D"]["fields"]
@@ -7726,9 +8092,18 @@ def annotate(described: list[dict]) -> list[dict]:
         if t in HIDDEN:
             d.update(hidden=True, hidden_why=HIDDEN[t])
         d["maturity"], d["maturity_why"] = maturity(t)
+        from .jobrules import served
+        d["rules"] = served(t)                   # the rule book's block per type (jobrules.py; nothing else of it here)
         from .scheduler import RESTART_COPY
         if t in RESTART_COPY:                    # (resumes: a stopped / failed one is never run again as itself)
             d["restart_copy"] = True
+        from .scheduler import CPU_JOBS, RESUMABLE, follow_types
+        if follow_types(t):                      # (may start beside these input types while they run: `follow`)
+            d["follows"] = list(follow_types(t))
+            if t in CPU_JOBS:                    # (holds no GPU: may start beside a chain Live feeds, scheduler.beside)
+                d["cpu_job"] = True
+        if t in RESUMABLE:                       # (a failed / stopped one goes on where it ended: the pages' Resume)
+            d["resumable"] = True
         from .jobguide import when
         if when(t):                              # when to run it and when not to (jobguide.py)
             d["when"] = when(t)

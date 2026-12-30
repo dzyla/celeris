@@ -1,8 +1,8 @@
 # CI list `cpu-orchestration`: the queue and GPU locks with a stand-in nvidia-smi, updates, presets and forms, pickers, optics, model refinement (Linux).
 # One pytest argument per line (a file, a file::test node id, or --deselect <node id>); '#' starts a comment.
 # Run by the CI workflows as `pytest $(python tests/ci_shard.py tests/ci_cpu_orchestration.txt K N)` and read by tests/test_ci_coverage.py: every
-# tests/test_*.py file is in a list (tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt, tests/ci_browser.txt) or in
-# tests/ci_excluded.txt with the reason it is not.
+# tests/test_*.py file is in a list (tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt, tests/ci_browser.txt,
+# tests/ci_browser_local.txt) or in tests/ci_excluded.txt with the reason it is not.
 tests/test_noise_start.py
 tests/test_tilt_limit.py
 tests/test_view_limit.py
@@ -31,6 +31,7 @@ tests/test_siteconfig.py
 tests/test_mapquality_options.py
 tests/test_refine_oom.py
 tests/test_gpulock.py
+tests/test_envs.py
 tests/test_review_ops.py
 tests/test_review_web.py
 tests/test_review_state.py
@@ -43,6 +44,7 @@ tests/test_bayes_polish.py
 tests/test_bayes_tomo.py
 tests/test_map_warp.py
 tests/test_uimeta.py
+tests/test_job_rule_copies.py
 tests/test_settings_audit.py
 tests/test_refine_core.py
 tests/test_particle_image.py
@@ -52,6 +54,7 @@ tests/test_pick_extract_uid_float32.py
 tests/test_tm2d_noncubic.py
 tests/test_tm2d_job_review.py
 tests/test_templatematch_consumers.py
+tests/test_poses_lineage.py
 tests/test_live_stop_race.py
 tests/test_datasafety_purge.py
 tests/test_datasafety_trash_links.py
@@ -98,6 +101,7 @@ tests/test_model_delete.py
 tests/test_lowdensity.py
 tests/test_chain_support.py
 tests/test_modelncs_strict.py
+tests/test_ncsrestraints.py
 tests/test_restraints.py
 tests/test_restraints_update.py
 tests/test_tracedelta.py
@@ -114,10 +118,12 @@ tests/test_map_sampling.py
 tests/test_fixall.py
 tests/test_globalfit.py
 tests/test_pick_floors.py
+tests/test_pick_learned_confirm.py
 tests/test_pick_dark_spot.py
 tests/test_pick_on_denoised.py
 tests/test_wpc_defects.py
 tests/test_gain_lines.py
+tests/test_closing_figures.py
 tests/test_detector_position.py
 tests/test_motion_memory.py
 tests/test_gain_orient.py
@@ -125,6 +131,7 @@ tests/test_wpb_optics.py
 tests/test_optics_heldout.py
 tests/test_curate.py
 tests/test_miclimits.py
+tests/test_extract_no_picks.py
 tests/test_follow_resume.py
 tests/test_finalize.py
 tests/test_live_swaps.py
@@ -132,6 +139,7 @@ tests/test_live_gate.py
 tests/test_live_dynamic.py
 tests/test_live_extract_loop.py
 tests/test_live_small.py
+tests/test_live_one_gpu.py
 tests/test_live_gain_wait.py
 tests/test_live_sim_fixes.py
 tests/test_hostmem.py
@@ -141,18 +149,22 @@ tests/test_tm_filter_omit.py
 tests/test_junk_mask.py
 tests/test_ctfrefit.py
 tests/test_membranes2d.py
+tests/test_vesiclefit.py
 tests/test_membranepick.py
 tests/test_live_purge.py
 tests/test_live_stack_changed.py
 tests/test_scheduler.py
+tests/test_run_end_guard.py
 tests/test_live_faults.py
 tests/test_live_cluster_review.py
 tests/test_job_edit.py
+tests/test_edit_job_references.py
 tests/test_multigpu.py
 tests/test_thread_exit.py
 tests/test_movieio.py
 tests/test_tomo_mixed_optics.py
 tests/test_tomo_export.py
+tests/test_tomo_disk_room.py
 tests/test_tomo_reject_rounds.py
 tests/test_phase_random.py
 tests/test_tomo_multigpu.py
@@ -170,6 +182,14 @@ tests/test_polish_frame_count.py
 tests/test_import_micrographs.py
 tests/test_import_picks.py
 tests/test_live_continuous.py
+tests/test_livebranch.py
+tests/test_live_pose_rounds.py
+tests/test_symmetry_prefill.py
+tests/test_live_merge.py
+tests/test_livestream.py
+tests/test_livetemplates.py
+tests/test_livesession_parts.py
+tests/test_live_safeguards.py
 tests/test_live_sta.py
 tests/test_live_sta_fixes.py
 tests/test_tomo_pick_threshold.py
@@ -181,6 +201,7 @@ tests/test_deeppick_retrain.py
 tests/test_splat.py
 tests/test_modelbuild.py
 tests/test_modelgrow.py
+tests/test_modelgrow_pieces.py
 tests/test_sidechain_build.py
 tests/test_glycans.py
 tests/test_workflows.py
@@ -190,6 +211,7 @@ tests/test_live_filaments.py
 tests/test_live_filamentnet.py
 tests/test_tomonet_negatives.py
 tests/test_ligand_restraints.py
+tests/test_ligand_restraints_job.py
 tests/test_modelsuperpose.py
 tests/test_cluster_faults.py
 tests/test_cluster_tomo_paths.py
@@ -211,6 +233,7 @@ tests/test_api.py
 tests/test_project.py
 tests/test_project_concurrency.py
 tests/test_live.py
+tests/test_gpupanel.py
 tests/test_monitor.py
 tests/test_note_wait.py
 tests/test_wpd_pipeline.py
@@ -227,7 +250,13 @@ tests/test_boxer_workflow.py
 tests/test_e2e.py
 tests/test_review_page.py
 tests/test_review_gate.py
+tests/test_pad1_review.py
+tests/test_live_review_nodes.py
 tests/test_api_sweep_fixes_0.py
 tests/test_api_sweep_fixes_1.py     # (POSIX modes and grp: Linux)
 tests/test_api_sweep_fixes_2.py
 tests/test_api_sweep_fixes_4.py
+tests/test_live_review_seams.py
+tests/test_xpu_main_env.py
+tests/test_modelfinalize.py
+tests/test_live_decode_pool.py

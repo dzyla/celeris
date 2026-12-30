@@ -173,7 +173,7 @@ def test_a_dashboard_that_cannot_bind_ends_before_its_loops(tmp_path, monkeypatc
     s.listen(1)
     port = s.getsockname()[1]
     monkeypatch.setattr(gpu, "_HOST", [])             # (main makes its process a host: not the test's)
-    monkeypatch.setattr(webapp, "free_port", lambda host, first, tries=0: port)     # (taken since it looked)
+    monkeypatch.setattr("celeris.webapp_start.free_port", lambda host, first, tries=0: port)     # (taken since it looked)
 
     def no_create(*a, **k):
         raise AssertionError("create() ran: the loops started without a port")

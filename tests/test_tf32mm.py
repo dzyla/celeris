@@ -6,12 +6,17 @@
 """tf32mm.mm: the TF32 product with its precision per call (a Triton kernel) - as accurate as cuBLAS TF32 against
 float64, any shapes and strides, the process-wide switch untouched; the searches' candidates with it are those of
 the cuBLAS TF32 path. Needs an NVIDIA GPU of compute capability 8.0 or newer (skipped elsewhere)."""
+import os
+import sys
 import threading
 
 import pytest
 import torch
 
 from celeris import abinitio as ab, gpu, tf32mm
+
+sys.path.insert(0, os.path.dirname(__file__))
+from test_refinex import N, setup      # noqa: E402,F401  (the refinement tests' simulated particles)
 
 pytestmark = pytest.mark.skipif(not (torch.cuda.is_available() and tf32mm.enabled(torch.zeros(1, device="cuda"))),
                                 reason="needs the TF32 kernel (NVIDIA, compute capability >= 8.0, Triton)")
@@ -70,6 +75,18 @@ def test_nan_inf_and_empty():
     neg = z.conj().imag                                             # a lazily negated float32 view
     w = torch.randn(32, 16, device="cuda")
     assert torch.allclose(_ran(w.device, lambda: tf32mm.mm(neg, w)), torch.mm(neg.resolve_neg(), w), rtol=1e-2, atol=1e-2)
+
+
+def test_largest_finite_values_stay_finite():
+    """A finite value within half a TF32 step of float32's largest is rounded to the largest finite TF32 value (sign
+    kept), never to an infinity: rounding to nearest carries into the exponent there."""
+    big = torch.finfo(torch.float32).max
+    a = torch.tensor([[big], [-big], [3.0e38], [1.0]], device="cuda")
+    out = _ran(a.device, lambda: tf32mm.mm(a, torch.ones(1, 3, device="cuda")))
+    top = float(torch.tensor([0x7F7FE000], dtype=torch.int32).view(torch.float32))
+    assert torch.isfinite(out).all(), out
+    assert (out[0] == top).all() and (out[1] == -top).all() and (out[3] == 1.0).all()
+    assert torch.allclose(out[2], torch.full((3,), 3.0e38, device="cuda"), rtol=2 ** -10)
 
 
 @pytest.mark.skipif(torch.cuda.device_count() < 2, reason="needs two GPUs")
@@ -193,3 +210,45 @@ def test_search_candidates_as_with_cublas_tf32(monkeypatch, blocked):
     best_same = float((out[0][:, 0] - ref[0][:, 0]).abs().flatten(1).max(1).values.lt(1e-6).float().mean())
     assert best_same == 1.0
     assert torch.allclose(out[1], ref[1], rtol=1e-3, atol=1e-3 * float(ref[1].abs().max()))
+
+
+def _candidate_overlap(a, b):
+    """(share of particles with the same best candidate, share of top-k candidates found in the other list): global
+    search results (A (n, k, 3, 3), t (n, k, 2)) compared hypothesis by hypothesis."""
+    A1, t1, A2, t2 = a[0].cpu(), a[3].cpu(), b[0].cpu(), b[3].cpu()
+    same = ((A1[:, :, None] - A2[:, None]).abs().flatten(3).amax(3) < 1e-4) & \
+        ((t1[:, :, None] - t2[:, None]).abs().amax(3) < 1e-4)
+    return float(same[:, 0, 0].float().mean()), float(same.any(2).float().mean())
+
+
+@pytest.mark.parametrize("scaled", [False, True])
+def test_search_candidates_tf32_against_float32(setup, scaled):
+    """The global search's candidate lists with the TF32 cross term against float32 on simulated particles (800 at box
+    48 searched on the working box, the refinement tests' set): the best candidate and the top-8 sets nearly always the same - on the scaled path
+    (each hypothesis at its best contrast scale, c^2 / (2 p): the TF32 error of c doubled by the square) as on the
+    plain one. Every pose taken from such a list is scored again in float32 first. Measured (RTX A5000): best
+    candidate the same for 0.9875 / 0.9950 of the particles (plain / scaled), top-8 sets 0.9895 / 0.9955 - the
+    differences are near-ties between neighbouring hypotheses; the bound leaves room for other GPUs."""
+    clf, A0, vol = setup
+    dev = torch.empty(0, device=gpu.default()).device       # (with its index: the kernel counts launches per GPU)
+    if dev.type != "cuda":
+        pytest.skip("the TF32 kernel runs on the GPU (CELERIS_DEVICE names another device)")
+    b = clf.bmax                                            # (the search's grid: the start map put on it as the
+    V = ab.Volume(b, dev)                                   # refinement puts it)
+    V.set_real(ab._start_at(vol, b, dev))
+    V.projection_layout()
+    idx = torch.arange(N)
+    half = idx % 2
+    t = torch.zeros(N, 2)
+    g = torch.tensor([-3.0, 0.0, 3.0])
+    shifts = torch.stack(torch.meshgrid(g, g, indexing="xy"), -1).reshape(-1, 2)
+
+    def search(tf32):
+        return ab.global_search(clf, idx, A0, t, [V, V], half, 15.0, 10.0, shifts=shifts, topk=8, tf32=tf32,
+                                scaled=scaled, log=lambda *a: None)
+    out = _ran(dev, lambda: search(True))
+    ref = search(False)
+    best, top = _candidate_overlap(out, ref)
+    print(f"[tf32] scaled={scaled}: best same {best:.4f}, top-8 sets {top:.4f}")
+    assert best >= 0.97 and top >= 0.97, (best, top)
+

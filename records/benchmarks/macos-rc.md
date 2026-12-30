@@ -115,6 +115,6 @@ Neither contacts a server; both exit 1 ("refused", `selfupdate.cli`).
 
 Both failures had one cause: float64 sums on the MPS device, which has no float64. `engine._wls3` and the phases of
 `Classifier2D.noise_null` now run those sums on the CPU and return the result to the device. On the same Mac, with the
-fixed code: tests/test_engine.py, test_abinitio.py and test_api.py 36 passed (355 s); test_class2d_null.py,
+fixed code (commit 886c0bc73): tests/test_engine.py, test_abinitio.py and test_api.py 36 passed (355 s); test_class2d_null.py,
 test_aniso_null.py and test_class2d_repro.py 36 passed (19 s); `_wls3` on MPS returned the CPU result bit for bit
 (largest difference 0.0 on 4 x 500 random rows).

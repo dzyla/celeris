@@ -194,7 +194,10 @@ def resharpen(prj, job, s: dict, log=print) -> dict | None:
     st = SimpleNamespace(sharpen=True, local_res=bool(p.get("local_res", True)), mtf=p.get("mtf") or "",
                          mtf_apix=float(p.get("mtf_apix") or 0.0),
                          anisotropic_sharpen=bool(p.get("anisotropic_sharpen", False)))
-    new = _sharpen_job_maps(prj, job, st, log=log)
+    from . import maputil
+    from .refinecore import stored_shared_limit
+    with maputil.shared_band_scope(_half_box_a(job), stored_shared_limit(s)):     # (as the job sharpened)
+        new = _sharpen_job_maps(prj, job, st, log=log)
     if not new or "error" in new:
         return dict(error=(new or {}).get("error", "not sharpened"))
     s["sharpened"] = new
@@ -223,6 +226,19 @@ def _mask_path(job):
     """The mask of a one-model job's headline FSC: fsc_mask.mrc when written (TomoRefine3D's mask.mrc is then its last
     iteration's), else mask.mrc; None without one."""
     return job.find("fsc_mask.mrc") or job.find("mask.mrc")
+
+
+def _half_box_a(job) -> float | None:
+    """The physical box (A) of the job's unfiltered half map file (its header), None without one."""
+    p = job.find("half1_unfil.mrc")
+    if not p:
+        return None
+    try:
+        import mrcfile
+        with mrcfile.open(p, header_only=True, permissive=True) as f:
+            return float(f.header.nx) * float(f.voxel_size.x)
+    except (OSError, ValueError):
+        return None
 
 
 def _fsc_inputs(job):
@@ -422,8 +438,8 @@ def _fix_headline(path_json: str, path_star: str | None, headline: float) -> flo
         return None
     d["resolution_a"] = headline
     d.setdefault("resolutions", {})["resolution_corrected_a"] = headline
-    with open(path_json, "w", encoding="utf-8") as f:
-        json.dump(d, f)
+    from .project import put_json             # (a finished job's record, rewritten: never cut off)
+    put_json(path_json, d)
     if path_star and os.path.exists(path_star):
         txt = open(path_star, encoding="utf-8").read()
         if "_rlnFinalResolution" in txt:
@@ -807,8 +823,10 @@ def _refresh_fsc(prj, job, s, fj, log, sharpen):
         return q
     rule_job = maputil.job_bridge_rule(job.params)
     leak_job = maputil.job_fsc_leakage(job.params)
+    from .refinecore import stored_shared_limit         # (the band its record declares shared from one start)
     with _Rule(stored_rule), maputil.bridge_rule_scope(rule_job, leak=leak_job,
-                                                       relion=maputil.job_fsc_relion(job.params)):
+                                                       relion=maputil.job_fsc_relion(job.params)), \
+            maputil.shared_band_scope(box_a, stored_shared_limit(s)):
         rep = fscset.report_halves(out_tmp, "", h1, h2, m, apix, d.get("title") or job.name, diameter,
                                    corrected=None, resolution_a=headline, directional=False, device="cpu",
                                    extra_curves=extra or None, helical=helical, regularised="regularised" in cv,
@@ -1219,7 +1237,7 @@ def _redraw_rest(prj, job, s, log, done) -> dict:
         if "counts" in v:
             stats = {k: v[k] for k in ("scf", "occupied", "top10_share", "warnings") if k in v}
             plots3d.views_figure(job.out("views.png"), None, None, job.name, stats, counts=v,
-                                 limit_tilt=s.get("search_limits") or 0.0)
+                                 limit_tilt=s.get("search_limits") or 0.0, sym=str(job.params.get("sym") or ""))
             done["views"] = True
     h1p, h2p, mp = job.find("half1_unfil.mrc"), job.find("half2_unfil.mrc"), _mask_path(job)    # (the headline's mask)
     if h1p and h2p and mp and job.find("fsc_directional.json"):

@@ -675,8 +675,9 @@ def batched(n: int, rows: int, work, add=None, log=None, what: str = "", on_oom=
     """work(i, j) over consecutive blocks of at most rows rows covering start..n, add(result) after each block that
     completed. A block that ran out of GPU memory runs again, so work must not accumulate state itself: what it sums
     goes through add; it may write values of rows i..j in place (CtfRefine's defocus search), as the block's rerun
-    overwrites them. On gpu.OutOfMemoryError the cached blocks are returned (on_oom() first: the caller drops what it
-    keeps), the rows halved and the same block run again, one log line each time; at one row the error is raised.
+    overwrites them. Out of GPU memory (gpu.device_oom) the cached blocks are returned (on_oom() first: the caller
+    drops what it keeps), the rows halved and the same block run again, one log line each time; at one row the error
+    is raised.
     Returns the rows per block it ended with: a caller that keeps it (Particles.each per stage, CtfRefine's local
     terms) stays at the halved batch for the rest of the job."""
     i, rows = start, max(1, int(rows))
@@ -685,8 +686,8 @@ def batched(n: int, rows: int, work, add=None, log=None, what: str = "", on_oom=
         try:
             r = work(i, j)
             oom = False
-        except gpu.OutOfMemoryError:
-            if rows <= 1:
+        except Exception as e:          # noqa: BLE001 - out of GPU memory only (gpu.device_oom: MPS raises a RuntimeError)
+            if rows <= 1 or not gpu.device_oom(e):
                 raise
             oom = True                  # (handled below: out of the except block, the failed block's tensors are freed)
         if oom:

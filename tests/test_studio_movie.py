@@ -15,6 +15,7 @@ import math
 import os
 import shutil
 import subprocess
+import time
 
 import numpy as np
 import pytest
@@ -168,6 +169,33 @@ def test_encode_frames(tmp_path):
     assert out["frames"] == 3 and os.path.isfile(os.path.join(base, "three.mp4")) and not os.path.isdir(os.path.join(base, ".frames", mid))
 
 
+def test_only_frame_folders_begin_made_are_removed(tmp_path):
+    """begin drops frame folders older than a day, and cancel / finish drop a movie's: only folders begin made (a movie
+    id holding its mark). Another folder under .frames, one named like an id without the mark, and a link were
+    removed with everything in them."""
+    base = str(tmp_path / "movies")
+    root = os.path.join(base, ".frames")
+    os.makedirs(os.path.join(root, "notes"))
+    open(os.path.join(root, "notes", "keep.txt"), "w").close()
+    os.makedirs(os.path.join(root, "0123456789abcdef"))                  # (an id's name, no mark)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "data.bin").write_bytes(b"x")
+    os.symlink(str(outside), os.path.join(root, "fedcba9876543210"))
+    old = studio_movie.begin(base)
+    for d in ("notes", "0123456789abcdef", "fedcba9876543210", old):
+        os.utime(os.path.join(root, d), (1.0, 1.0), follow_symlinks=False)
+    new = studio_movie.begin(base)                                       # (cleans up what is older than a day)
+    assert not os.path.exists(os.path.join(root, old)) and os.path.isdir(os.path.join(root, new))
+    assert os.path.isfile(os.path.join(root, "notes", "keep.txt")) and os.path.isdir(os.path.join(root, "0123456789abcdef"))
+    assert (outside / "data.bin").exists() and os.path.islink(os.path.join(root, "fedcba9876543210"))
+    studio_movie.cancel(base, "0123456789abcdef")
+    studio_movie.cancel(base, "fedcba9876543210")
+    assert os.path.isdir(os.path.join(root, "0123456789abcdef")) and (outside / "data.bin").exists()
+    studio_movie.cancel(base, new)
+    assert not os.path.exists(os.path.join(root, new))
+
+
 def test_routes(tmp_path):
     """A view-only server encodes nothing (writable false, frames refused); a project's dashboard takes frames and
     makes studio/movies/<name>.mp4, served back as a download."""
@@ -195,6 +223,175 @@ def test_routes(tmp_path):
     f = c.get("/api/project/studio/movie/file?name=clip.mp4")
     assert f.status_code == 200 and f.headers["content-type"] == "video/mp4" and len(f.content) == r["bytes"]
     assert c.get("/api/project/studio/movie/file?name=../project.db").status_code == 400
+
+
+def _fake_ffmpeg(tmp_path, ok: bool) -> dict:
+    """An encoder() answer whose ffmpeg is a stand-in: one that fails (exit 1, an error on stderr) or one that writes a
+    small file where the real one would write the movie (its last argument)."""
+    import sys
+    exe = tmp_path / ("ffmpeg_ok" if ok else "ffmpeg_bad")
+    body = ("import sys\nopen(sys.argv[-1], 'wb').write(b'\\x00' * 1000)\n" if ok
+            else "import sys\nsys.stderr.write('Unknown encoder: stand-in failure\\n')\nsys.exit(1)\n")
+    exe.write_text(f"#!{sys.executable}\n" + body)
+    exe.chmod(0o755)
+    return {"encoder": "ffmpeg", "exe": str(exe), "version": "stand-in", "h264": True, "vp9": False, "mpeg4": False}
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in ffmpeg is a script started by its #! line")
+def test_a_failed_encode_keeps_the_frames_and_the_same_render_reuses_them(tmp_path, monkeypatch):
+    """A failing ffmpeg: the encode raises, saying the frames are kept, and they are (marked failed). open_movie with
+    the render's key reopens that folder and lists its frames; another key, or the same key while a render is going on
+    there, gets a new folder. A good encode then drops them. A failed folder outlives the day-old sweep, not a week."""
+    base = str(tmp_path / "movies")
+    key, other = "ab" * 8, "cd" * 8
+    m = studio_movie.open_movie(base, key)
+    assert m["reused"] == 0 and m["have"] == []
+    mid = m["id"]
+    for i in range(3):
+        studio_movie.add_frame(base, mid, i, PNG)
+    d = os.path.join(base, ".frames", mid)
+    bad = _fake_ffmpeg(tmp_path, ok=False)
+    monkeypatch.setattr(studio_movie, "encoder", lambda refresh=False: dict(bad))
+    with pytest.raises(RuntimeError) as e:
+        studio_movie.finish(base, mid, "clip", fps=10)
+    assert "stand-in failure" in str(e.value) and "3 rendered frames are kept" in str(e.value)
+    assert studio_movie.frames_in(d) == [0, 1, 2] and os.path.isfile(os.path.join(d, studio_movie.FAILED))
+    assert not os.path.exists(os.path.join(base, "clip.mp4")) and not os.path.exists(os.path.join(base, "clip.mp4.part.mp4"))
+    assert studio_movie.open_movie(base, other)["id"] != mid                       # (another render: a new folder)
+    again = studio_movie.open_movie(base, key)
+    assert again["id"] == mid and again["have"] == [0, 1, 2] and again["reused"] == 3 and "stand-in failure" in again["failed"]
+    assert not os.path.isfile(os.path.join(d, studio_movie.FAILED))
+    busy = studio_movie.open_movie(base, key)                                      # (being rendered again just now)
+    assert busy["id"] != mid and busy["reused"] == 0
+    studio_movie.cancel(base, busy["id"])
+    old = time.time() - 2 * studio_movie.BUSY_S
+    os.utime(d, (old, old))
+    assert studio_movie.open_movie(base, key)["id"] == mid                         # (an interrupted render: reopened)
+    studio_movie.add_frame(base, mid, 3, PNG)
+    good = _fake_ffmpeg(tmp_path, ok=True)
+    monkeypatch.setattr(studio_movie, "encoder", lambda refresh=False: dict(good))
+    out = studio_movie.finish(base, mid, "clip", fps=10)
+    assert out["frames"] == 4 and os.path.getsize(os.path.join(base, "clip.mp4")) == 1000 and not os.path.exists(d)
+    # the sweep: a failed folder kept past a day, dropped after a week; a plain one dropped after a day
+    monkeypatch.setattr(studio_movie, "encoder", lambda refresh=False: dict(bad))
+    f1, f2 = studio_movie.open_movie(base, key)["id"], studio_movie.begin(base)
+    for f in (f1, f2):
+        studio_movie.add_frame(base, f, 0, PNG)
+    with pytest.raises(RuntimeError):
+        studio_movie.finish(base, f1, "x")
+    two_days = time.time() - 2 * 86400
+    for f in (f1, f2):
+        os.utime(os.path.join(base, ".frames", f), (two_days, two_days))
+    studio_movie.begin(base)
+    assert os.path.isdir(os.path.join(base, ".frames", f1)) and not os.path.exists(os.path.join(base, ".frames", f2))
+    week = time.time() - 8 * 86400
+    os.utime(os.path.join(base, ".frames", f1), (week, week))
+    studio_movie.begin(base)
+    assert not os.path.exists(os.path.join(base, ".frames", f1))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in ffmpeg is a script started by its #! line")
+def test_routes_keep_the_frames_of_a_failed_encode(tmp_path, monkeypatch):
+    """The routes with a failing ffmpeg: encode answers 400 saying the frames are kept; begin with the render's key
+    gets the same movie and its frames back; encoding again (a working ffmpeg) needs no frame sent again."""
+    from fastapi.testclient import TestClient
+    from celeris import webapp
+    from celeris.project import Project
+    prj = Project(str(tmp_path / "p"))
+    c = TestClient(webapp.create(str(tmp_path / "w"), project_dir=prj.root))
+    bad = _fake_ffmpeg(tmp_path, ok=False)
+    monkeypatch.setattr(studio_movie, "encoder", lambda refresh=False: dict(bad))
+    key = "0123abcd" * 2
+    b = c.post("/api/project/studio/movie/begin", json={"key": key}).json()
+    assert b["reused"] == 0
+    for i in range(2):
+        assert c.post(f"/api/project/studio/movie/frame?id={b['id']}&i={i}", content=PNG).status_code == 200
+    r = c.post("/api/project/studio/movie/encode", json={"id": b["id"], "name": "clip", "fps": 12})
+    assert r.status_code == 400 and "kept on the server" in r.json()["detail"]
+    old = time.time() - 2 * studio_movie.BUSY_S
+    os.utime(os.path.join(prj.root, "studio", "movies", ".frames", b["id"]), (old, old))
+    b2 = c.post("/api/project/studio/movie/begin", json={"key": key}).json()
+    assert b2["id"] == b["id"] and b2["have"] == [0, 1] and b2["reused"] == 2
+    assert c.post("/api/project/studio/movie/begin", json={"key": "../x"}).status_code == 400
+    k2 = "fedc0987" * 2                                        # (a render stopped by an error in the page: kept, marked)
+    b3 = c.post("/api/project/studio/movie/begin", json={"key": k2}).json()
+    assert c.post(f"/api/project/studio/movie/frame?id={b3['id']}&i=0", content=PNG).status_code == 200
+    assert c.post("/api/project/studio/movie/cancel", json={"id": b3["id"], "keep": "the tracer lost its context"}).json()["ok"]
+    b4 = c.post("/api/project/studio/movie/begin", json={"key": k2}).json()
+    assert b4["id"] == b3["id"] and b4["have"] == [0] and "lost its context" in b4["failed"]
+    good = _fake_ffmpeg(tmp_path, ok=True)
+    monkeypatch.setattr(studio_movie, "encoder", lambda refresh=False: dict(good))
+    r = c.post("/api/project/studio/movie/encode", json={"id": b["id"], "name": "clip", "fps": 12, "format": "mp4"})
+    assert r.status_code == 200 and r.json()["frames"] == 2 and r.json()["path"] == "studio/movies/clip.mp4"
+
+
+@node_only
+def test_the_page_keeps_a_failed_movies_frames_and_reuses_them():
+    """studiomovie.js on a stand-in page and server: the server's encode fails -> the command fails saying the frames
+    are kept, and the frames are not cancelled; movie encode again sends the same key, renders no frame anew (the
+    server holds them all) and says how many it reused; another size is another render (key); a stop discards; a
+    render error keeps (and marks) the frames made, and the next encode renders only the rest."""
+    got = node("""
+      const cam = {rotation: [0, 0, 0, 1], center: [0, 0, 0], shift: [0, 0], distance: 50};
+      const store = {}, calls = [];
+      let shots = 0, fail = true, stopAt = 0, failShot = 0;
+      const kept = [];
+      globalThis.fetch = async (url, o) => {
+        if (o && o.method === 'POST') { const m = /id=([^&]+)&i=(\\d+)/.exec(url); store[m[1]].add(+m[2]); return {ok: true, text: async () => ''}; }
+        return {blob: async () => 'png'};
+      };
+      const ids = {};
+      M.mount({views: () => ({}), camera: () => JSON.parse(JSON.stringify(cam)), setCamera: c => Object.assign(cam, c),
+        turn: () => {}, move: () => {}, zoom: () => {}, run: async () => {}, restore: async () => {}, log: () => {},
+        snapshotState: async () => ({spec: {objects: [1]}}), viewer: () => ({software: false, graphics: {}}),
+        frameBegin: async () => null, frameShot: async () => { shots++; if (stopAt && shots === stopAt) M.state.abort.abort(); if (failShot && shots === failShot) throw new Error('the tracer lost its context'); return 'data:image/png;base64,'; }, url: u => u,
+        api: async (path, body) => {
+          calls.push([path.split('/').pop(), body]);
+          if (path.endsWith('/encoder')) return {encoder: 'ffmpeg', writable: true};
+          if (path.endsWith('/begin')) {
+            const k = body.key || 'none'; if (!ids[k]) { ids[k] = 'f'.repeat(15) + Object.keys(ids).length; store[ids[k]] = new Set(); }
+            return {id: ids[k], have: [...store[ids[k]]].sort((a, b) => a - b)};
+          }
+          if (path.endsWith('/encode')) {
+            if (fail) throw new Error(`ffmpeg failed: stand-in; the ${store[body.id].size} rendered frames are kept on the server, and encoding the same movie again uses them instead of rendering them anew`);
+            return {path: 'studio/movies/' + body.name + '.mp4', bytes: 10, encoder: 'stand-in', codec: 'H.264'};
+          }
+          if (path.endsWith('/cancel')) { if (body.keep) kept.push(body.keep); else delete store[body.id]; return {ok: true}; }
+          return {};
+        }});
+      M.load(['turn y 2 4', 'wait 4'], {spec: {objects: [1]}});
+      const out = {};
+      try { out.first = await M.encode({name: 'm', width: 32, height: 32}); } catch (e) { out.firstErr = e.message; }
+      out.shots1 = shots; out.cancels1 = calls.filter(c => c[0] === 'cancel').length;
+      fail = false;
+      out.second = await M.encode({name: 'm', width: 32, height: 32, quality: 'low'});
+      out.shots2 = shots; out.reused = M.state.last.reused;
+      const keys = calls.filter(c => c[0] === 'begin').map(c => c[1].key);
+      out.sameKey = keys[0] === keys[1] && /^[0-9a-f]{16}$/.test(keys[0]);
+      out.third = await M.encode({name: 'm', width: 48, height: 32});
+      out.shots3 = shots;
+      out.newKey = calls.filter(c => c[0] === 'begin').map(c => c[1].key)[2] !== keys[0];
+      stopAt = shots + 2;
+      out.stopped = await M.encode({name: 'm', width: 64, height: 32});
+      out.cancels2 = calls.filter(c => c[0] === 'cancel').length;
+      failShot = shots + 3;                                       // (a render error at the third frame)
+      try { await M.encode({name: 'm', width: 80, height: 32}); } catch (e) { out.renderErr = e.message; }
+      out.kept = kept.slice();
+      failShot = 0; const s0 = shots;
+      out.resumed = await M.encode({name: 'm', width: 80, height: 32});
+      out.shots5 = shots - s0;
+      return out;""")
+    assert "first" not in got and "kept on the server" in got["firstErr"], got
+    assert got["shots1"] == 4 and got["cancels1"] == 0
+    assert got["shots2"] == 4 and got["reused"] == 4 and "4 frames reused" in got["second"] and got["sameKey"], got
+    assert got["shots3"] == 8 and got["newKey"]
+    assert got["stopped"] == "movie rendering stopped" and got["cancels2"] == 1
+    assert "lost its context" in got["renderErr"] and "kept on the server" in got["renderErr"], got
+    assert len(got["kept"]) == 1 and "lost its context" in got["kept"][0]
+    assert got["shots5"] == 2 and "2 frames reused" in got["resumed"], got                # (2 kept, 2 rendered now)
 
 
 def test_spec_views_and_movie():
@@ -336,4 +533,29 @@ def test_render_movie_frames(tmp_path):
     assert fs == [f"frame_{i:05d}.png" for i in range(3)] and Image.open(os.path.join(fd, fs[0])).size == (80, 60)
     if HAVE_FFMPEG:
         assert os.path.isfile(out) and info["frames"] == 3 and info["renderer"] == "software" and _count(out) == 3
+    render.close()
+
+
+@pytest.mark.skipif(not _chromium(), reason="needs playwright and its Chromium")
+def test_movie_frames_of_a_scene_exported_on_transparent_are_opaque(tmp_path):
+    """A scene whose export background is transparent (a figure's setting): a video keeps no alpha (H.264 / VP9
+    yuv420p), so its frames are drawn on the background as shown - before, they were transparent PNGs and every movie
+    of such a scene came out on black."""
+    from PIL import Image
+    from celeris import render
+    prj, srv, port = _server(tmp_path)
+    srv.should_exit = True
+    scene = {"version": viewspec.SPEC_VERSION, "render_mode": "crisp", "export": {"background": "transparent"},
+             "objects": [{"model": {"path": "models/bpti.pdb"}, "style": "cartoon"}]}
+    fd = str(tmp_path / "frames")
+    try:
+        render.movie(prj.root, scene, script="view\nturn y 10 2\nwait 2", out=str(tmp_path / "m.mp4"), width=80, height=60,
+                     fps=10, frames_dir=fd, browser="software")
+    except RuntimeError as e:
+        assert not HAVE_FFMPEG and "no ffmpeg" in str(e)
+    fs = sorted(os.listdir(fd))
+    assert fs
+    for f in fs:
+        a = np.asarray(Image.open(os.path.join(fd, f)).convert("RGBA"))
+        assert a[..., 3].min() == 255, f"{f}: {float((a[..., 3] < 255).mean()):.0%} of its pixels see-through"
     render.close()

@@ -78,7 +78,7 @@ its frame already. For a map from elsewhere, or a C1 map you want to symmetrise,
 by searching axes (Refine3D does this when `align_symmetry` is on and the group differs from the start map's); for
 T, O and I the map must already be in this frame. The axes must also pass through the box centre. A class map of a
 C1 classification is often a few pixels off centre, and no rotation about the centre then finds its $n$-fold: on
-T20S picks, three of six such maps were framed about a wrong axis and refined in D7 to 3.9 - 4.5 Å instead of 2.7 Å.
+T20S picks, three such maps were framed about a wrong axis and refined in D7 to 3.9 - 4.5 Å instead of 2.7 Å.
 With `symmetry_check` (on) Refine3D first moves the map's symmetry centre to the box centre (the centroid of its
 low-passed density, then the shift at which the $n$-fold correlates best; for $D_n$ also the point along the axis
 where a perpendicular 2-fold correlates best) and the poses with it. When the $n$-fold about the axis found still
@@ -93,7 +93,7 @@ search, the search takes the shortest turn to either direction of the axis; ever
 
 On the T20S picks the three failed refinements then reached 2.69 - 2.76 Å (map-model FSC 0.5 at 2.79 - 2.85 Å, as the
 good ones); on 13 maps known to be good (D2, D7, C4, C8, C3), each also turned and moved off centre three times, the
-check never fired (52 trials; 44 more on 11 maps of other benchmark projects).
+check never fired (52 trials; 44 more on 11 maps of other benchmark projects; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/symmetry-check.md)).
 
 **The symmetry is always your choice.** No Celeris job detects a point group and imposes it: a wrong group makes a
 map that looks symmetric whatever the particles say. Refine in C1 first when in doubt; compare the C1 map with its
@@ -171,7 +171,7 @@ says which to use when):
   (or with the subgroup `relax_to`, e.g. C2 of D2) while each particle's local search also covers every copy
   $A S$ of its pose, one per coset of the kept subgroup. A particle whose images show the odd subunit in another
   copy than its pose says moves to that copy; iterating, the odd feature grows in the map and the choice sharpens.
-  This is RELION's `--relax_sym` and cryoSPARC's symmetry relaxation (maximization) in one job. HeteroRefine has
+  HeteroRefine has
   `relax_sym` instead: every iteration's local search also covers each copy of every pose under the named group, the
   maps stay in `sym`.
 - **Relaxation in ab initio**: the interactive session's ab initio (the Python `Session` and its form, not the
@@ -190,18 +190,13 @@ agreement on what breaks the symmetry: each half minus its average over the copi
 
 On a simulated pseudo-C4 particle (four copies of a subunit and a small protein bound to one; 2,400 particles, 3 Å
 per pixel, the start poses each turned by a random C4 copy as a C4 refinement leaves them), the share of poses within
-10° of the truth up to one common rotation was 0.26 after the C4 refinement alone, 0.63 with 3 relaxed iterations,
-0.84 - 1.00 with 6 (five runs; the GPU's order of sums decides the rest) and 1.00 with 10
-(tests/test_symrelax.py).
-On particles simulated from HCN1 (PDB 5U6O, C4, docked) with the C-terminal domain deleted from one subunit (16,000
-particles, 2.08 Å per pixel), relaxing from C4 put 100 % of the poses in the right copy, and the density left at the
-deleted domain's place fell from 1.00 (C4: the same at every copy) to 0.13 of that at the other subunits; RELION 4
-(`--sym C1 --relax_sym C4`, the same particles and start) reached the same copies and 0.13, at a lower resolution, in
-7.4 times the time on twice the GPUs (RTX A5000: 706 s on two against 95 s on one). Relaxing a particle that is symmetric gives its C1 map: on beta-galactosidase (EMPIAR-10204, D2, 4,452
-particles) map-model FSC against PDB 6CVM 0.295 against 0.283 for a plain C1 refinement from the same poses and 0.528 in D2, and the
-halves' asymmetric parts correlated 0.001 (the job then warns). The relaxed iterations cost about $|G|$ times a
-symmetric iteration's search: 2.2 - 2.7 times the job's time with C4 (the HCN1 simulation; HCN1, EMPIAR-10081),
-5 times with D7 (T20S, EMPIAR-10025).
+10° of the truth up to one common rotation stays below 0.45 after the C4 refinement alone and reaches at least 0.8
+after the 6 relaxed iterations of the default (measured by tests/test_symrelax.py::test_refine3d_relaxes_c4_in_the_same_job).
+Relaxing a particle that is symmetric gives its C1 map: on beta-galactosidase (EMPIAR-10204, D2, 4,452
+particles) map-model FSC against PDB 6CVM 0.297 against 0.309 for a plain C1 refinement from the same poses and 0.545 in D2, and the
+halves' asymmetric parts correlated 0.000 (the job then warns; [data](https://github.com/dzyla/celeris/blob/main/records/data/symmetry-tools-044.json)). The relaxed iterations cost about $|G|$ times a
+symmetric iteration's search: 2.7 times the job's time with C4 (HCN1, EMPIAR-10081),
+5 times with D7 (T20S, EMPIAR-10025; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/symmetry-tools.md)).
 
 {{code celeris.symexpand.expand_poses}}
 

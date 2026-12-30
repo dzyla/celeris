@@ -258,7 +258,7 @@ function mount(c) {
       <div class="grid">
         <span>Refine</span><div><button type="button" data-key="r" title="the chosen residue alone, running until Accept (key r or x: the residue under the pointer)">Residue<kbd>r</kbd></button>
           <button type="button" data-key="t" title="three residues in a row: the chosen one and its two neighbours along the chain (key t)">3 in a row<kbd>t</kbd></button>
-          <button type="button" data-key="h" title="the chosen residue and every residue with an atom within 4 Å of it (key h)">Neighbours<kbd>h</kbd></button>
+          <button type="button" data-key="h" title="the chosen residue and every residue with an atom within 2 Å of its centre (key h)">Neighbours<kbd>h</kbd></button>
           <button type="button" data-key="r" data-shift="1" title="every residue within a 9 Å sphere (4.5 Å radius) of the chosen one (key Shift+R)">Sphere<kbd>R</kbd></button>
           <button type="button" id="mzt-sph" title="the sphere of the bar's diameter around the chosen residue (or the range chosen in the strip), running until Accept">Zone</button>
           <button type="button" id="mzt-chain" title="every residue of the chosen residue's chain, running until Accept">Chain</button>
@@ -310,7 +310,7 @@ function mount(c) {
         <span>Side chains</span><div><button type="button" id="mzb-scz" title="every truncated residue (cut at CB or CA) in the zone of the bar's diameter around the chosen residue: its side chain built from the library, the best rotamer in the map, refined, and kept only where the density supports it (side-chain Q-score against the expected, density along the side chain against the backbone and the noise; tested in the job's map). One edit">Build in zone</button>
           <button type="button" id="mzb-sca" title="the same for every truncated residue of the model (minutes on a large model)">Build in model</button></div>
         <span>Disulfide</span><div><select id="mzb-ssp" aria-label="the partner cysteine" title="cysteines whose Cβ is within 7 Å of the chosen one, nearest first: SG-SG now, whether both χ1 can close a disulfide (CA and CB held), the map at the SG atoms that close it (rmsd); choose a cysteine to fill it"><option value="">choose a cysteine</option></select>
-          <button type="button" id="mzb-ssf" title="the chosen cysteine and the partner in the list bonded (SG-SG 2.03 Å, Cβ-SG-SG 104°, χ3 ±90°): the SG atoms put where both χ1 close it, then the two and their neighbours refined until Accept; Undo takes the bond back with the refinement (Shift+S)">Form<kbd>S</kbd></button>
+          <button type="button" id="mzb-ssf" title="the chosen cysteine and the partner in the list bonded (SG-SG 2.05 Å, Cβ-SG-SG 103.5°, χ3 ±90°): the SG atoms put where both χ1 close it, then the two and their neighbours refined until Accept; Undo takes the bond back with the refinement (Shift+S)">Form<kbd>S</kbd></button>
           <button type="button" id="mzb-ssb" title="the chosen cysteine's disulfide taken out of the model, then the two refined until Accept (Shift+X)">Break<kbd>X</kbd></button></div>
         <div class="mz-glyc" id="mzssl" aria-live="polite"></div>
       </div></details>
@@ -393,7 +393,7 @@ function mount(c) {
         <span>Restraints</span><div class="nw"><input type="text" id="mzlr-code" placeholder="LIG" style="width:3.6em" aria-label="the new ligand's code" title="the ligand's code (1-5 letters / digits): its residue name in the model; a dictionary file's own code when empty">
           <input type="file" id="mzlr-file" accept=".cif,.sdf,.mol,.mol2" hidden aria-label="restraint dictionary or molecule file">
           <button type="button" id="mzlr-load" title="a restraint dictionary (.cif from AceDRG, eLBOW / Phenix or Grade: _chem_comp_atom, _bond, _angle, _tor, _plane_atom, _chir) read, checked - every atom its terms name defined, lengths in Å, angles in degrees, the model's residue of that code covered - and kept with the session and every job saved from it (refinement restrains the ligand with it); or an .sdf / .mol / .mol2 (drawn or 3D): restraints made by RDKit">File…</button>
-          <input type="text" id="mzlr-smiles" placeholder="SMILES" style="width:8em" aria-label="SMILES" title="a SMILES string: restraints made by RDKit (an optional install: pip install rdkit)">
+          <input type="text" id="mzlr-smiles" placeholder="SMILES" style="width:8em" aria-label="SMILES" title="a SMILES string: restraints made by RDKit (installed with Celeris)">
           <button type="button" id="mzlr-rdkit" title="restraints from the SMILES by RDKit: an ETKDG conformer optimised by MMFF94; bond lengths and angles from it, a torsion per rotatable bond, planes of aromatic rings and conjugated groups, chiral centres; written as a restraint dictionary (models/restraints/CODE.cif)">RDKit</button>
           <button type="button" id="mzlr-place" title="the ligand of this code placed into the density at the view's centre (as At centre), restrained by its dictionary">Place</button></div>
         <div class="mz-glyc" id="mzlrl" aria-live="polite"></div>
@@ -490,11 +490,13 @@ function mount(c) {
   const msg = (t, err) => { const m = Q('#mzmsg'); m.textContent = t; m.classList.toggle('err', !!err); m.title = t; };
   const job = j.name;
   const detachUrl = withProject('/api/project/modelzone/close');
-  let attachment = null, suspended = false;
+  // taken: the attachment the server has taken (its open answered); a request sent with one still opening was refused
+  // ("Open the editor again before editing this model": the exemplar's queue asked while the editor opened)
+  let attachment = null, taken = null, suspended = false;
   const detach = () => {
     if (!attachment) return;
     const body = JSON.stringify({job, attachment});
-    attachment = opening = null;
+    attachment = taken = opening = null;
     fetch(detachUrl, {method: 'POST', keepalive: true,
       headers: {'Content-Type': 'application/json'}, body}).catch(() => {});
   };
@@ -513,6 +515,11 @@ function mount(c) {
     window.removeEventListener('pagehide', pageHide);
     window.removeEventListener('pageshow', pageShow);
     document.removeEventListener('keydown', keys, true);
+    // (the window's too: each mount left four of them holding the whole editor, and placeCard ran on every resize
+    // for editors that were closed)
+    window.removeEventListener('keydown', ctrlKey); window.removeEventListener('keyup', ctrlKey);
+    window.removeEventListener('blur', ctrlBlur); window.removeEventListener('resize', placeCard);
+    if (cardRo) { cardRo.disconnect(); cardRo = null; }
     bar.remove();
   }
   window.addEventListener('pagehide', pageHide);
@@ -529,7 +536,7 @@ function mount(c) {
   let traceBase = null;
   const call = (op, body = {}) => {
     if (!alive || suspended) return Promise.reject(new Error('Open the editor again.'));
-    if (!attachment) return open().then(() => call(op, body));
+    if (!attachment || taken !== attachment) return open().then(() => call(op, body));
     return o.api('/api/project/modelzone/op', Object.assign({job, op, attachment, have: traceBase ? traceBase.serial : undefined}, body))
       .then(r => { if (r && 'autosaved' in r) autosaved(r.autosaved); return r; });
   };
@@ -628,24 +635,30 @@ function mount(c) {
       throw e;
     }
     if (!alive || attachment !== token) return opened;
+    taken = token;
     info = opened;
     if (info.autosaved) autosaved(info.autosaved);
     pins = info.pins || [];
     Q('#mzdev').textContent = `· ${info.device === 'cpu' ? 'CPU' : 'GPU'} · weight ${num(info.weight, 1)} · ${num(info.resolution, 2)} Å`;
     Q('#mzdev').title = `the editing process runs on ${info.device}${info.device_why ? ` (${info.device_why})` : ''}; opened in ${num((performance.now() - t0) / 1000, 1)} s`;
     wShow();
-    showTarget(); if (info.target) targetEvent(info.target); applyMap().catch(() => {});
+    showTarget(); if (info.target) targetEvent(info.target); const mapP = applyMap().catch(() => {});
     if (info.trace) { traceOf(info); msg(`${info.edits} earlier edits applied (${info.atoms} atoms now; not saved as a job yet)`); }
     else if (info.atoms_changed && info.atoms_changed.length) { ov.moveAtoms(info.atoms_changed, info.xyz_changed, {ribbon: true}); msg(`${info.edits} earlier edits applied (not saved as a job yet)`); }
     else msg('Ready: choose a residue (click it, or a problem in the list), then Refine (R)');
     stale = !!(info.live || info.pending);
     setTimeout(loadBonds, 0);                          // (the bonds made earlier)
-    // the worker's trace kept (not drawn): the first edit that adds or removes atoms then comes as a change against it
-    if (!traceBase && window.CelerisTraceDelta) call('trace').then(r => { if (!traceBase && r && r.trace && r.trace.serial != null) traceBase = r.trace; }).catch(() => {});
     if (stale) msg('A refinement from before is still open: Stop (Esc) throws it away, Accept (Enter) keeps it', true);
     sync(); drawHist();
-    loadProblems().then(() => { if (wantProb) focusProblem(c.selected(), wantWhy, wantProb); stats(); });
+    const probP = loadProblems().then(() => { if (wantProb) focusProblem(c.selected(), wantWhy, wantProb); stats(); });
     versions();
+    // the worker's trace kept (not drawn): the first edit that adds or removes atoms then comes as a change against it.
+    // Asked after the opening's map and problems are here, then at the next idle moment: 0.9 MB of JSON, 130-240 ms on
+    // the server, that those requests waited behind (an idle callback alone came within milliseconds, still ahead of them)
+    if (!traceBase && window.CelerisTraceDelta) Promise.allSettled([mapP, probP]).then(() =>
+      (window.requestIdleCallback || (f => setTimeout(f, 500)))(() => {
+        if (!traceBase && alive && attachment === token) call('trace').then(r => { if (!traceBase && r && r.trace && r.trace.serial != null) traceBase = r.trace; }).catch(() => {});
+      }, {timeout: 8000}));
     call('restraints').then(t => drawRestraints(t.restraints)).catch(() => {});
     lrLoad();                                          // (the session's ligand dictionaries)
     return info;
@@ -1899,7 +1912,7 @@ function mount(c) {
   // macOS: Ctrl+click is the context menu's click there - it can arrive as the right button with ctrlKey; a pull as well
   let macCtrl = /Mac|iPhone|iPad/.test(navigator.platform || ''), pullQ = Promise.resolve();
   // the cursor says what a drag will do: a hand over an atom it would pull (Ctrl held, or tug mode), else the view turns
-  let ctrlHeld = false, hoverRaf = 0;
+  let ctrlHeld = false, hoverRaf = 0, cardRo = null;
   const hoverNow = () => {
     hoverRaf = 0;
     const on = shown && !grab && !pickR && ptr && (ctrlHeld || tugOn);
@@ -1910,7 +1923,8 @@ function mount(c) {
   host.addEventListener('pointermove', e => { ctrlHeld = e.ctrlKey || e.metaKey; if (ctrlHeld || tugOn) hoverCursor(); else host.classList.remove('mz-over'); });
   const ctrlKey = e => { if (e.key !== 'Control' && e.key !== 'Meta') return; ctrlHeld = e.type === 'keydown'; hoverCursor(); };
   window.addEventListener('keydown', ctrlKey); window.addEventListener('keyup', ctrlKey);
-  window.addEventListener('blur', () => { ctrlHeld = false; host.classList.remove('mz-over'); });
+  const ctrlBlur = () => { ctrlHeld = false; host.classList.remove('mz-over'); };
+  window.addEventListener('blur', ctrlBlur);
   const swallow = e => { e.stopPropagation(); e.preventDefault(); };
   const onDown = e => {
     const macRight = e.button === 2 && e.ctrlKey && macCtrl;
@@ -2556,10 +2570,10 @@ function mount(c) {
   // the keys card: every gesture and key, over the view (Keys button or ?; Esc or ? again closes it)
   const KEYCARD = [
     ['Refine (Accept keeps it)', [['r  x', 'the residue (under the pointer, else nearest the centre)'], ['t', 'three residues in a row: the residue and its two neighbours'],
-      ['h', 'the residue and its neighbours within 4 Å'], ['Shift+R', 'a 9 Å sphere'], ['Shift+B', 'regularize a 9 Å sphere (geometry only)'],
+      ['h', 'the residue and every residue with an atom within 2 Å of its centre'], ['Shift+R', 'a 9 Å sphere'], ['Shift+B', 'regularize a 9 Å sphere (geometry only)'],
       ['Shift+J', 'rigid-body fit of the zone: rotation and shift into the map'], ['d', 'flexible fit: the strip\'s range (or the zone) pulled into the map from several Å'], ['Shift+D', 'flexible fit of the chain'], ['Shift+Z', 'swing a chain end about its anchor into its density (from the residue to the chain end; again: the next placement)'], ['Enter  a', 'accept'], ['Esc', 'reject / stop'], ['u', 'tug mode: a plain drag that starts on an atom pulls it']]],
     ['Side chains and backbone', [['j', 'auto-fit rotamer'], [',  .', 'previous / next rotamer'], ['Shift+Q', 'next rotamer'], ['q', 'pepflip'],
-      ['k', 'fill a partial side chain'], ['Shift+K', 'delete the side chain'], ['Shift+E', 'the residue\'s torsions as sliders (chi angles; a ligand\'s rotatable bonds)'], ['Shift+U', 'move mode: drag an atom to move its zone, Shift-drag turns it'], ['Shift+P', 'save the view as a PNG image'], ['Shift+H', 'all atoms: hydrogens drawn near the centre, H-bonds and clashes by MolProbity\'s rules'], ['Shift+Y', 'rebuild the residue ± 2 (or the range) with its ends held; again: the next candidate']]],
+      ['k', 'fill a partial side chain'], ['Shift+K', 'delete the side chain'], c.root ? ['Torsions', 'the residue\'s torsions as sliders (chi angles; a ligand\'s rotatable bonds): the Torsions button (Shift+E selects the helix / strand / loop here)'] : ['Shift+E', 'the residue\'s torsions as sliders (chi angles; a ligand\'s rotatable bonds)'], ['Shift+U', 'move mode: drag an atom to move its zone, Shift-drag turns it'], ['Shift+P', 'save the view as a PNG image'], ['Shift+H', 'all atoms: hydrogens drawn near the centre, H-bonds and clashes by MolProbity\'s rules'], ['Shift+Y', 'rebuild the residue ± 2 (or the range) with its ends held; again: the next candidate']]],
     ['Build', [['m', 'mutate to the chosen type'], ['y', 'add a terminal residue'], ['Delete  Ctrl+D', 'delete the residue'],
       ['Shift+Delete', c.root ? 'delete the selection (range, element, domain or chain; else the residue)' : 'delete the range (click a residue, Shift-click another)'],
       ['Ctrl+Delete', 'delete the residue\'s whole chain (with its waters and ligands)'], ['Ctrl+Z', 'undo: a deleted range or chain comes back as one edit'],
@@ -2614,7 +2628,7 @@ function mount(c) {
     kc.style.maxHeight = kc.style.height = `${Math.max(120, Math.round(foot - top))}px`;
   };
   window.addEventListener('resize', placeCard);
-  if (window.ResizeObserver) new ResizeObserver(placeCard).observe(host);
+  if (window.ResizeObserver) { cardRo = new ResizeObserver(placeCard); cardRo.observe(host); }
   Q('#mzkeys').onclick = keyCard;
   pane.querySelectorAll('[data-key]').forEach(b => b.onclick = () => { const f = actions(b.dataset.shift === '1', true)[b.dataset.key]; if (f && !busy) f(); });
   const keys = e => {

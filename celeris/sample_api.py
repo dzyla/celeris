@@ -13,7 +13,7 @@ the job forms' "from sample" pickers):
                                       UniProt, AlphaFold DB) merged into `sample` (the form's unsaved values; default
                                       the saved record) -> {sample, filled, errors, info, derived, choices}; saved only
                                       with apply. The only endpoint here that goes to the network, and only on a click
-    POST /api/project/sample/measure  {job (a map job, "job:class"), model (PDB / AlphaFold id or a file)} -> sizes
+    POST /api/project/sample/measure  {job (a map job, "job:class"), model (PDB / AlphaFold id or a project file)} -> sizes
                                       (longest_a, diameter_a, extents_a, source)
     POST /api/project/sample/level    {job, cls?, volume_a3 | component?, lowpass_a?}: MaskCreate's threshold enclosing
                                       that volume (default: the whole sample's) on that map
@@ -82,10 +82,15 @@ def router(project_of):
     def sample_measure(body: dict = Body(...)):
         prj = project_of()
         if body.get("model"):
-            from .modelval import model_source
+            from .modelval import is_alphafold_id, is_pdb_id, model_source
+            spec = str(body["model"]).strip()
+            if not (is_pdb_id(spec) or is_alphafold_id(spec)):
+                # a file: the project's only (a read any user of the project may ask; the page sends ids)
+                from .filesend import project_file
+                spec = project_file(prj.root, spec)[1]
 
             def model():
-                return sm.measure_model(model_source(prj, str(body["model"]), log=lambda *a: None))
+                return sm.measure_model(model_source(prj, spec, log=lambda *a: None))
             return _clean(bad(model))
         if body.get("job"):
             s = sm.read(prj)

@@ -1,0 +1,38 @@
+{
+ "B01": {
+  "celeris_ctl": {
+   "max_a": 4.107,
+   "rms_a": 0.0982,
+   "b_max_abs": 463.56
+  },
+  "celeris_rep": {
+   "max_a": 4.1086,
+   "rms_a": 0.1037,
+   "b_max_abs": 465.98
+  }
+ },
+ "B02": {
+  "celeris_ctl": {
+   "max_a": 6.5071,
+   "rms_a": 0.1683,
+   "b_max_abs": 658.62
+  },
+  "celeris_rep": {
+   "max_a": 7.4672,
+   "rms_a": 0.1595,
+   "b_max_abs": 825.26
+  }
+ },
+ "B03": {
+  "celeris_ctl": {
+   "max_a": 0.2774,
+   "rms_a": 0.0205,
+   "b_max_abs": 67.42
+  },
+  "celeris_rep": {
+   "max_a": 0.0774,
+   "rms_a": 0.0124,
+   "b_max_abs": 32.77
+  }
+ }
+}

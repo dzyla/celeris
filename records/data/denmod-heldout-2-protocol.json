@@ -1,0 +1,904 @@
+{
+ "record": "pre-registration: held-out test H2 of the standalone DensityModify job (post-refinement density modification of a final map) against Phenix resolve_cryo_em and independent X-ray models - the second held-out test of the 0.4.4 default, and a candidate that keeps the Fourier terms past the shells the other half can verify (extrapolate) with and without delivering them in the job's map.mrc file",
+ "written": "2026-12-21, before any half map of these entries was downloaded or scored. Entries from an EMDB / RCSB metadata search by the rule below (metadata only: no map, map header or image read).",
+ "question": "On fresh public entries, does the candidate keep or raise map-model FSC against an independent X-ray model on every entry without lowering Q of the delivered map, without an omit-test flag and without moving the reported resolution; how far are the 0.4.4 default and the candidate from Phenix resolve_cryo_em?",
+ "excluded": "every entry and protein of E6, E8 (entries and reserves), E9, E10 (candidates and reserves), the 15 development entries (E6 five, EMD-42593 66565 45780 43827 47879 64756 53561 73503 55132, CB1-Gi), the earlier development sets (EMPIAR-10081 10673 10330 10291 10204 10202 10146 10073 10059 10031 10028 10025 10288; beta-galactosidase, INX-6, T20S proteasome, HCN1, apoferritin, aldolase, GroEL, catalase, haemoglobin, AcrB), the calibration phantoms' proteins (beta-galactosidase 6CVM, CB1-Gi 6N4B, INX-6 6KFH, HCN1 5U6O) and every protein of the histogram table (PDB 1AKE 4LZT 1UBQ 5P21 1EMA 7RSA 1C3W 2PTC 1TIM 3PGK 2LZM 1A28); proteins matched by the X-ray model's UniProt accession. Toxins and proteins of human pathogens were left out of the search.",
+ "code": {
+  "default": "the 0.4.4 release branch at bd66951354, DensityModifySettings() (prior auto, adaptive statistics, reach 0.8, final_filter match_input not extended, extrapolate off)",
+  "candidate_commit": "the commit that adds this file on a development branch (the behaviour of the package's denmod.py identical to b108190e3)",
+  "C1": "candidate commit, DensityModifySettings(extrapolate=True): past the shells the other half can verify, each half's modified share modelled from the measured trend (extrapolated_weights, to 0.7 x the resolution, 1 SE below the fit); the cross-validated FSC and prior auto's choice read each half combined without the modelled shells; map.mrc's filter as the default (cut at the input's resolution)",
+  "C2": "candidate commit, DensityModifySettings(extrapolate=True, extrapolate_filter=True): C1, and map.mrc's filter continued past its cut (measured shells: the smoothed cross-validated FSC; modelled shells: the modelled FSC capped at the last measured one; B held at the cut)",
+  "phenix": "phenix.resolve_cryo_em 2.1-6048, defaults, half maps + seq_file (one record per chain copy of the docked X-ray assembly) + resolution = the EMDB reported resolution, nproc 8, cluster CPU nodes; one run per entry"
+ },
+ "development_basis": "15 development entries and the three E8 entries Phenix led (seen before; diagnosis only), record denmod-heldout-2 section 1: C1 never below the default on M1 (gains +0.056 / +0.019 / +0.008 / +0.006 on four development entries, +0.087 / +0.034 / +0.007 on the E8 three), FSC_cv crossing identical on all 18; C2's map.mrc Q -0.003 .. +0.018 against the default, local-loss share above 10 % on 2 development entries where the default's is not; calibration phantoms (150 runs): FSC_cv crossing identical to the default in every run, null phantoms gain no content",
+ "selection_rule": "1. EMDB entries (EMDB search API, Solr index fields) with: method single particle; released on or before 2026-12-21; reported resolution in [2.5, 4.8] A; two half maps deposited (half_map_filename lists >= 2 files; verified with the entry API for kept entries); at least one fitted PDB model (fitted_pdbs; if several, the alphabetically first is used); map box edge max(nx,ny,nz) <= 360 voxels; Nyquist 2 x max(pixel size) < reported resolution - 0.8 A.\n2. Independent X-ray model: from the fitted model (RCSB GraphQL) skip entries whose polymer mass (length x copies, 110 Da per amino acid, 330 Da per nucleotide) is mainly nucleic acid (nucleic > protein); take the largest protein entity by sample sequence length (ties: lowest entity id); RCSB sequence search (mmseqs2, identity >= 0.95, e-value <= 0.1) restricted to rcsb_entry_info.experimental_method = X-ray, resolution_combined <= 2.5 A, deposit_date < EM deposition date; keep hits whose alignment covers >= 90 % of the query entity (union of query ranges / query length); choose best resolution (ties: earliest deposit, then PDB id). Record X-ray PDB, resolution, UniProt, copies of the matched entity in X-ray assembly 1 (asym ids in assembly 1 x operators) vs copies (asym ids) of the EM entity in the fitted model (reported, not filtered).\n3. Exclusions: the 45 listed EMDB IDs; X-ray UniProt accession equal to any UniProt of the fitted models of those EMDB entries, of PDB 1AKE 4LZT 1UBQ 5P21 1EMA 7RSA 1C3W 2PTC 1TIM 3PGK 2LZM 1A28 6CVM 5U6O 6N4B 6KFH, or of the fitted models of the EMDB entries cross-referenced by EMPIAR 10081 10673 10330 10291 10204 10202 10146 10073 10059 10031 10028 10025 10288 (EMPIAR API); protein names (regex, case-insensitive) proteasome, ferritin, aldolase, GroEL or chaperonin, catalase, haemoglobin, AcrB, beta-galactosidase, HCN1 or hyperpolarization-activated, cannabinoid receptor, innexin in the EM largest-entity or X-ray entity description; human pathogens / toxins: any EM model entity or the X-ray entity with 'Viruses' in its taxonomy lineage, EMDB superkingdom containing Viruses, any of those entities' UniProt keywords Toxin / Virulence / Bacteriocin, or the regex toxin|virulence|secretion system|adhesin|haemolysin|leukocidin|invasin|effector protein|superantigen|enterotoxin|venom|colicin|bacteriocin|virus|viral|HIV|SARS|influenza|BG505|SOSIP (case-insensitive) in the EM title, EM or X-ray struct keywords or any EM or X-ray entity description. Bacterial / parasite proteins without those flags are kept.\n4. Bins by reported resolution: B1 [2.5,3.0), B2 [3.0,3.6), B3 [3.6,4.2), B4 [4.2,4.8]. Within a bin order by sha256(\"denmod-heldout-2:\" + EMDB ID) hex ascending; keep the first 12; at most one entry per UniProt accession across bins (global order B1, B2, B3, B4, each in sha order; first wins; an X-ray entity without UniProt is keyed by its entity id). Evaluation is lazy in that order (identical outcome); step 2-3 counts cover the visited prefix. Release window: all entries released on or before 2026-12-21 (no restriction needed: step 1 runs on the search index in one request).",
+ "search": {
+  "searched_utc": "2026-12-22T04:31:55Z",
+  "funnel": {
+   "1a_single_particle_released_res_2.5_4.8": 42267,
+   "1b_two_half_maps": 33261,
+   "1c_fitted_pdb": 23225,
+   "1d_box_le_360": 14634,
+   "1e_nyquist_finer_than_res_minus_0.8": 12099,
+   "3a_after_emdb_id_exclusion": 12066,
+   "4_bin_B1_pool": 2441,
+   "4_bin_B2_pool": 6197,
+   "4_bin_B3_pool": 2691,
+   "4_bin_B4_pool": 737,
+   "steps_2_4_visited_prefix": {
+    "B1": {
+     "visited": 105,
+     "2_model_unavailable": 0,
+     "2_mainly_nucleic": 2,
+     "2_no_xray": 81,
+     "3_pathogen_or_toxin": 4,
+     "3_name_excluded": 0,
+     "3_uniprot_excluded": 4,
+     "4_duplicate_uniprot": 2,
+     "kept": 12
+    },
+    "B2": {
+     "visited": 151,
+     "2_model_unavailable": 0,
+     "2_mainly_nucleic": 3,
+     "2_no_xray": 123,
+     "3_pathogen_or_toxin": 10,
+     "3_name_excluded": 0,
+     "3_uniprot_excluded": 0,
+     "4_duplicate_uniprot": 3,
+     "kept": 12
+    },
+    "B3": {
+     "visited": 180,
+     "2_model_unavailable": 0,
+     "2_mainly_nucleic": 11,
+     "2_no_xray": 143,
+     "3_pathogen_or_toxin": 12,
+     "3_name_excluded": 0,
+     "3_uniprot_excluded": 0,
+     "4_duplicate_uniprot": 2,
+     "kept": 12
+    },
+    "B4": {
+     "visited": 326,
+     "2_model_unavailable": 3,
+     "2_mainly_nucleic": 11,
+     "2_no_xray": 262,
+     "3_pathogen_or_toxin": 28,
+     "3_name_excluded": 1,
+     "3_uniprot_excluded": 0,
+     "4_duplicate_uniprot": 9,
+     "kept": 12
+    }
+   }
+  },
+  "candidate_list_sha256": "1a931b1463b9bf32f9208fe4db96106cce7397e560238ed42e2df1379e496487",
+  "note": "the list below is the search's output in its order (sha256('denmod-heldout-2:' + EMDB ID) ascending per bin); copies = chains of the matched entity in the cryo-EM fitted model / in the X-ray assembly 1 (reported, not filtered)"
+ },
+ "struck_before_selection": {
+  "entries": {
+   "EMD-42487": "S. aureus oleate hydratase",
+   "EMD-76684": "S. pneumoniae CbpE",
+   "EMD-3805": "Plasmodium actin",
+   "EMD-53374": "Plasmodium apicoplast polymerase",
+   "EMD-16265": "P. aeruginosa Hfq"
+  },
+  "reason": "proteins of human pathogens the search's UniProt flags did not catch (the E10 rule leaves proteins of human pathogens out); struck from the list before any download"
+ },
+ "noted": "EMD-64746: the largest chain matched an X-ray structure without a UniProt accession (likely the Fab, not the membrane protein); kept by the rule, the fit check decides",
+ "candidates_in_order": {
+  "B1": [
+   {
+    "emdb": "EMD-62942",
+    "reported_a": 2.87,
+    "box": 280,
+    "apix": 0.76,
+    "xray": "6HZW",
+    "xray_res_a": 2.22,
+    "copies_em": 5,
+    "copies_xray_assembly1": 5
+   },
+   {
+    "emdb": "EMD-38255",
+    "reported_a": 2.83,
+    "box": 256,
+    "apix": 0.752,
+    "xray": "1EUZ",
+    "xray_res_a": 2.25,
+    "copies_em": 1,
+    "copies_xray_assembly1": 6
+   },
+   {
+    "emdb": "EMD-46600",
+    "reported_a": 2.67,
+    "box": 256,
+    "apix": 0.83,
+    "xray": "5WEU",
+    "xray_res_a": 1.584,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-13470",
+    "reported_a": 2.8,
+    "box": 360,
+    "apix": 0.8360001,
+    "xray": "3PVN",
+    "xray_res_a": 1.98,
+    "copies_em": 10,
+    "copies_xray_assembly1": 5
+   },
+   {
+    "emdb": "EMD-61741",
+    "reported_a": 2.7,
+    "box": 320,
+    "apix": 0.722,
+    "xray": "5M5E",
+    "xray_res_a": 2.3,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-15052",
+    "reported_a": 2.8,
+    "box": 256,
+    "apix": 0.86,
+    "xray": "6XXJ",
+    "xray_res_a": 1.41,
+    "copies_em": 2,
+    "copies_xray_assembly1": 4
+   },
+   {
+    "emdb": "EMD-26504",
+    "reported_a": 2.99,
+    "box": 352,
+    "apix": 0.852,
+    "xray": "7AHK",
+    "xray_res_a": 2.5,
+    "copies_em": 1,
+    "copies_xray_assembly1": 3
+   },
+   {
+    "emdb": "EMD-52779",
+    "reported_a": 2.63,
+    "box": 360,
+    "apix": 0.731,
+    "xray": "4Q35",
+    "xray_res_a": 2.393,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-70124",
+    "reported_a": 2.88,
+    "box": 340,
+    "apix": 0.825,
+    "xray": "6JOZ",
+    "xray_res_a": 1.35,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-66460",
+    "reported_a": 2.6,
+    "box": 360,
+    "apix": 0.83,
+    "xray": "4LOR",
+    "xray_res_a": 2.5,
+    "copies_em": 2,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-65919",
+    "reported_a": 2.64,
+    "box": 256,
+    "apix": 0.85,
+    "xray": "9RDF",
+    "xray_res_a": 1.62,
+    "copies_em": 4,
+    "copies_xray_assembly1": 2
+   }
+  ],
+  "B2": [
+   {
+    "emdb": "EMD-64512",
+    "reported_a": 3.41,
+    "box": 256,
+    "apix": 0.83,
+    "xray": "9BBG",
+    "xray_res_a": 1.7,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-28896",
+    "reported_a": 3.1,
+    "box": 288,
+    "apix": 0.81,
+    "xray": "5KDO",
+    "xray_res_a": 1.9,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-62057",
+    "reported_a": 3.27,
+    "box": 188,
+    "apix": 1.095,
+    "xray": "5B2R",
+    "xray_res_a": 2.0,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-39392",
+    "reported_a": 3.18,
+    "box": 240,
+    "apix": 0.84,
+    "xray": "6YG9",
+    "xray_res_a": 1.89,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-15786",
+    "reported_a": 3.0,
+    "box": 240,
+    "apix": 0.826,
+    "xray": "5VRH",
+    "xray_res_a": 2.137,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-42023",
+    "reported_a": 3.49,
+    "box": 256,
+    "apix": 0.86,
+    "xray": "1AZS",
+    "xray_res_a": 2.3,
+    "copies_em": 1,
+    "copies_xray_assembly1": 2
+   },
+   {
+    "emdb": "EMD-23591",
+    "reported_a": 3.28,
+    "box": 256,
+    "apix": 1.031,
+    "xray": "2ESK",
+    "xray_res_a": 1.36,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-39681",
+    "reported_a": 3.16,
+    "box": 320,
+    "apix": 0.85,
+    "xray": "1CIP",
+    "xray_res_a": 1.5,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-67327",
+    "reported_a": 3.01,
+    "box": 256,
+    "apix": 0.824,
+    "xray": "8EXL",
+    "xray_res_a": 1.989,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-68255",
+    "reported_a": 3.2,
+    "box": 256,
+    "apix": 0.932,
+    "xray": "5MY6",
+    "xray_res_a": 2.246,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-19501",
+    "reported_a": 3.08,
+    "box": 360,
+    "apix": 0.9,
+    "xray": "7W4Z",
+    "xray_res_a": 1.15,
+    "copies_em": 4,
+    "copies_xray_assembly1": 1
+   }
+  ],
+  "B3": [
+   {
+    "emdb": "EMD-20986",
+    "reported_a": 4.1,
+    "box": 200,
+    "apix": 1.0961,
+    "xray": "6HJX",
+    "xray_res_a": 2.5,
+    "copies_em": 5,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-75216",
+    "reported_a": 3.6,
+    "box": 224,
+    "apix": 0.856,
+    "xray": "4Z4D",
+    "xray_res_a": 1.6,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-45064",
+    "reported_a": 3.82,
+    "box": 256,
+    "apix": 1.014,
+    "xray": "6CGM",
+    "xray_res_a": 2.0,
+    "copies_em": 2,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-32929",
+    "reported_a": 3.89,
+    "box": 240,
+    "apix": 1.09,
+    "xray": "6K8K",
+    "xray_res_a": 2.5,
+    "copies_em": 4,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-25713",
+    "reported_a": 3.9,
+    "box": 192,
+    "apix": 1.3460001,
+    "xray": "5I5H",
+    "xray_res_a": 1.65,
+    "copies_em": 2,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-27264",
+    "reported_a": 3.72,
+    "box": 144,
+    "apix": 1.245,
+    "xray": "8D58",
+    "xray_res_a": 2.47,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-42013",
+    "reported_a": 4.06,
+    "box": 240,
+    "apix": 1.297,
+    "xray": "6SZ5",
+    "xray_res_a": 2.23,
+    "copies_em": 2,
+    "copies_xray_assembly1": 2
+   },
+   {
+    "emdb": "EMD-61231",
+    "reported_a": 3.82,
+    "box": 256,
+    "apix": 1.06,
+    "xray": "7Z21",
+    "xray_res_a": 1.629,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-51295",
+    "reported_a": 3.76,
+    "box": 220,
+    "apix": 1.21,
+    "xray": "5MFA",
+    "xray_res_a": 1.2,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-49409",
+    "reported_a": 4.1,
+    "box": 300,
+    "apix": 0.91,
+    "xray": "5GUH",
+    "xray_res_a": 2.4,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-10364",
+    "reported_a": 3.7,
+    "box": 256,
+    "apix": 1.12,
+    "xray": "4B1Y",
+    "xray_res_a": 1.29,
+    "copies_em": 5,
+    "copies_xray_assembly1": 1
+   }
+  ],
+  "B4": [
+   {
+    "emdb": "EMD-7092",
+    "reported_a": 4.2,
+    "box": 320,
+    "apix": 1.073,
+    "xray": "3CWW",
+    "xray_res_a": 1.96,
+    "copies_em": 2,
+    "copies_xray_assembly1": 2
+   },
+   {
+    "emdb": "EMD-17005",
+    "reported_a": 4.3,
+    "box": 256,
+    "apix": 0.866,
+    "xray": "2KFN",
+    "xray_res_a": 2.03,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-62353",
+    "reported_a": 4.31,
+    "box": 200,
+    "apix": 1.0979,
+    "xray": "3M62",
+    "xray_res_a": 2.4,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-25978",
+    "reported_a": 4.5,
+    "box": 256,
+    "apix": 1.3475,
+    "xray": "3ZIA",
+    "xray_res_a": 2.5,
+    "copies_em": 3,
+    "copies_xray_assembly1": 3
+   },
+   {
+    "emdb": "EMD-26545",
+    "reported_a": 4.3,
+    "box": 360,
+    "apix": 1.38,
+    "xray": "1TWF",
+    "xray_res_a": 2.3,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-64746",
+    "reported_a": 4.4,
+    "box": 320,
+    "apix": 0.85,
+    "xray": "9V11",
+    "xray_res_a": 1.728,
+    "copies_em": 2,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-55495",
+    "reported_a": 4.22,
+    "box": 320,
+    "apix": 0.77,
+    "xray": "6GWJ",
+    "xray_res_a": 1.95,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-33991",
+    "reported_a": 4.3,
+    "box": 180,
+    "apix": 1.05,
+    "xray": "1TZY",
+    "xray_res_a": 1.9,
+    "copies_em": 4,
+    "copies_xray_assembly1": 2
+   },
+   {
+    "emdb": "EMD-43085",
+    "reported_a": 4.5,
+    "box": 360,
+    "apix": 1.32,
+    "xray": "6S8K",
+    "xray_res_a": 1.52,
+    "copies_em": 2,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-10088",
+    "reported_a": 4.2,
+    "box": 290,
+    "apix": 1.0635,
+    "xray": "4M8O",
+    "xray_res_a": 2.2,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   }
+  ]
+ },
+ "selection": "the search rule (selection_rule below) gives, per resolution bin, an ordered list of up to 12 entries (sha256('denmod-heldout-2:' + EMDB ID) ascending). Taken: the first 2 of B1 [2.5, 3.0) A, 2 of B2 [3.0, 3.6) A, 3 of B3 [3.6, 4.2) A and 3 of B4 [4.2, 4.8] A that pass every check below, in list order; 10 entries, 6 of them coarser than 3.6 A. A bin whose list runs out stays short and the shortfall is reported (no entry is moved between bins). Checks, in order, each reported with its value: (1) both half maps download and read; (2) Nyquist (2 x pixel) finer than the reported resolution - 0.8 A (re-checked on the file); (3) unmasked: solvent sd >= 0.2 x the sd inside the auto mask (the E6 / E8 / E10 rule); (4) docked X-ray fit (mean map-model FSC 8 A .. res + 0.5 A against the input average) >= 0.3; (5) the input halves' corrected masked FSC 0.143 in the auto mask between 2.0 and 6.0 A. Checks 1-3 and 5 on download, 4 after docking; no DensityModify or Phenix map of any entry is computed before the ten are fixed.",
+ "preparation": "as E6 / E8 / E10 (script denmod_independent.py prepare): half maps padded to a cube with their mean, origin 0; X-ray polymer heavy atoms of the RCSB assembly 1 (no waters, hydrogens, ligands), docked into the input average only (scale searched 0.97-1.03); 20 omit pairs as E6",
+ "masks": "masks.auto_mask(h1, h2, apix) for every Celeris arm; res = the input halves' corrected masked FSC 0.143 there; scoring mask = the docked model's mask (3 A + 3 A edge)",
+ "arms": {
+  "input": "average of the two input halves; for Q: density_modify's map_input",
+  "default": "density_modify at bd66951354 with DensityModifySettings(): map_unsharpened ('full') for M1, map.mrc for Q",
+  "C1": "density_modify at the candidate commit with C1's settings: 'full' for M1, map.mrc for Q",
+  "C2": "density_modify at the candidate commit with C2's settings: 'full' for M1 (the same as C1's), map.mrc for Q",
+  "phenix": "denmod_map.ccp4 put back by its header start"
+ },
+ "metrics": {
+  "M1": "mean map-model FSC against the docked X-ray model over res .. res - 0.6 A (primary; script denmod_independent.py score and script denmod_gap.py, the same Scorer)",
+  "M1_amp": "M1 with every map on one amplitude profile (the input average's in the model mask, zero past res - 0.6 A; denmod_gap --amp): secondary",
+  "M1_sub": "M1 over 10-6 A, 6 A-res, res..res-0.2, res-0.2..res-0.4, res-0.4..res-0.6 A from the per-shell curves: where differences sit (descriptive)",
+  "M2": "per-residue Q (modelval.q_scores) of the delivered maps (input map_input, default / C1 / C2 map.mrc, Phenix denmod_map): mean; paired difference to the default arm and to the input; local-loss share = share of residues whose Q is below the input map's by more than 0.05",
+  "M3": "the E6 data-omit composite (20 segments, auto mask) for the default and C1 ('full'; C2's 'full' is C1's)",
+  "resolution": "the reported FSC_cv 0.143 crossing of each Celeris arm",
+  "time": "wall seconds of each density_modify call (GPU named) and Phenix's wall and CPU time from the time command (8 threads, CPU named)"
+ },
+ "decision_rules": {
+  "per_entry": "X = C1 or C2 against the default arm: M1 regression <= -0.01, improved >= +0.01, else no change; Q regression when Q(X) - Q(default) <= -0.01; new local-loss flag when X's local-loss share > 10 % and the default's <= 10 %; M3 flag when X's omit composite exceeds the input's by more than 0.05 (raw or 6 A); resolution change when X's FSC_cv crossing differs from the default's by more than 0.001 A",
+  "C1_adopted": "no entry with an M1 regression, a Q regression, an M3 flag or a resolution change, and M1 improved on at least 3 entries",
+  "C2_adopted": "C1_adopted's conditions for C2 (M1 and M3 are C1's), and no entry with a new local-loss flag",
+  "default_change": "if C2 is adopted, the job default becomes extrapolate on + extrapolate_filter on; else if C1 is adopted, extrapolate on; else the default stays and this record is the second held-out test of the shipped default",
+  "vs_phenix": "per entry, on M1 and M1_amp: ahead >= +0.01, behind <= -0.01, else level; reported for the default and the adopted arm; no averaged claim at n = 10",
+  "default_vs_input": "reported as E8: improved >= +0.01, regression <= -0.01 on M1; dQ against the input <= -0.01 a Q regression"
+ },
+ "amendment_1": {
+  "written": "2026-12-22, after checks 1-5 on the original lists and before any download of the entries below; no DensityModify map of any entry computed, no Phenix output read",
+  "why": "B4's list of 12 (10 after the pathogen strike) ran out with none of 3 passing: 7 masked halves (check 3: solvent sd ratio 0.07-0.20), 3 docked X-ray fit < 0.3 (check 4). B1 2 of 2, B2 2 of 2, B3 3 of 3 passed. Without B4 the set has 7 entries and fewer than 4 coarser than 3.6 A.",
+  "change": "B4 only: the same search rule run with no 12-entry cap in B4 (B1-B3 lists unchanged and verified identical; B4 positions 1-12 identical), which visits the whole B4 pool (737 entries) and keeps 27; positions 13-27 below are appended to B4's list in the same order, and the first 3 of them passing checks 1-5 are taken. Pathogen screen as before (none struck). If fewer than 3 pass, B4 stays short and the shortfall is reported.",
+  "search": {
+   "funnel_B4": {
+    "visited": 737,
+    "2_model_unavailable": 4,
+    "2_mainly_nucleic": 37,
+    "2_no_xray": 571,
+    "3_pathogen_or_toxin": 59,
+    "3_name_excluded": 1,
+    "3_uniprot_excluded": 0,
+    "4_duplicate_uniprot": 38,
+    "kept": 27
+   },
+   "candidate_list_sha256": "6948abce28fa56fa1c9b7972e195041f94e9e35dcae68b01d11f40bdecd689af"
+  },
+  "B4_appended": [
+   {
+    "emdb": "EMD-22282",
+    "reported_a": 4.6,
+    "box": 96,
+    "apix": 1.71,
+    "xray": "4L3T",
+    "xray_res_a": 2.03,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-53183",
+    "reported_a": 4.38,
+    "box": 334,
+    "apix": 0.84999996,
+    "xray": "7SOL",
+    "xray_res_a": 2.25000635563,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-50532",
+    "reported_a": 4.3,
+    "box": 160,
+    "apix": 1.7,
+    "xray": "5FS8",
+    "xray_res_a": 1.4,
+    "copies_em": 2,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-54867",
+    "reported_a": 4.5,
+    "box": 242,
+    "apix": 1.36,
+    "xray": "8RQT",
+    "xray_res_a": 2.41,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-16904",
+    "reported_a": 4.35,
+    "box": 350,
+    "apix": 0.71,
+    "xray": "5UWA",
+    "xray_res_a": 1.501,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-72761",
+    "reported_a": 4.8,
+    "box": 360,
+    "apix": 0.75,
+    "xray": "2FD6",
+    "xray_res_a": 1.9,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-4288",
+    "reported_a": 4.4,
+    "box": 200,
+    "apix": 1.047,
+    "xray": "1PP9",
+    "xray_res_a": 2.1,
+    "copies_em": 2,
+    "copies_xray_assembly1": 2
+   },
+   {
+    "emdb": "EMD-58943",
+    "reported_a": 4.37,
+    "box": 320,
+    "apix": 0.5113,
+    "xray": "4DUR",
+    "xray_res_a": 2.45,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-11791",
+    "reported_a": 4.4,
+    "box": 240,
+    "apix": 1.17,
+    "xray": "1WB9",
+    "xray_res_a": 2.1,
+    "copies_em": 2,
+    "copies_xray_assembly1": 2
+   },
+   {
+    "emdb": "EMD-20047",
+    "reported_a": 4.5,
+    "box": 192,
+    "apix": 0.81,
+    "xray": "1U19",
+    "xray_res_a": 2.2,
+    "copies_em": 2,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-33286",
+    "reported_a": 4.4,
+    "box": 180,
+    "apix": 1.091,
+    "xray": "7TQA",
+    "xray_res_a": 2.328,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-35106",
+    "reported_a": 4.45,
+    "box": 256,
+    "apix": 1.6463,
+    "xray": "1G4M",
+    "xray_res_a": 1.9,
+    "copies_em": 2,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-45374",
+    "reported_a": 4.25,
+    "box": 352,
+    "apix": 0.83,
+    "xray": "5GVC",
+    "xray_res_a": 2.436,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-15921",
+    "reported_a": 4.2,
+    "box": 220,
+    "apix": 1.086,
+    "xray": "6P0C",
+    "xray_res_a": 1.55,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-17711",
+    "reported_a": 4.24,
+    "box": 256,
+    "apix": 0.932,
+    "xray": "5AOR",
+    "xray_res_a": 2.08,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   }
+  ],
+  "deviation": "Phenix ran on h2_101 (and started on h2_104, stopped) as each passed the checks, before the set was fixed; its output was not read, and no check reads Phenix or DensityModify output. All Phenix runs are repeated or completed after the set is fixed."
+ },
+ "amendment_2": {
+  "written": "2026-12-22, after amendment 1's B4 entries were checked and before any download of the entries below; no DensityModify map of any entry computed, no Phenix output read",
+  "why": "B4 is empty: all 25 entries of the whole B4 pool that the rule keeps failed checks 3 or 4 (15 masked halves, 10 docked X-ray fit < 0.3). The set then has 7 entries (B1 2, B2 2, B3 3), 2 of them coarser than 3.6 A, short of the task's minimum of 8 entries with 4 coarser than 3.6 A.",
+  "change": "B3 extended by the same rule without the 12-entry cap in B3 (cap 30; B1-B2 lists and B3 positions 1-12 verified identical); positions 13-30 below, after the pathogen strike, are taken in order as 'B3x' entries: the first 3 passing checks 1-5. B4 stays empty and is reported so. Totals then 10 entries, 5 coarser than 3.6 A (reported resolution).",
+  "struck_before_download": {
+   "EMD-50846": "uropathogenic E. coli type 1 pilus / usher (virulence factor)",
+   "EMD-49059": "Plasmodium immunogen",
+   "EMD-48340": "Francisella Cas12a"
+  },
+  "search": {
+   "funnel_B3": {
+    "visited": 584,
+    "2_model_unavailable": 1,
+    "2_mainly_nucleic": 19,
+    "2_no_xray": 484,
+    "3_pathogen_or_toxin": 35,
+    "3_name_excluded": 0,
+    "3_uniprot_excluded": 0,
+    "4_duplicate_uniprot": 15,
+    "kept": 30
+   },
+   "candidate_list_sha256": "6609bae4470d8171aaeaa66d9a34f92280cf4ef942f42c6be76172a199cda73f"
+  },
+  "B3x_candidates": [
+   {
+    "emdb": "EMD-4241",
+    "reported_a": 3.7,
+    "box": 200,
+    "apix": 1.06,
+    "xray": "2VEQ",
+    "xray_res_a": 2.49,
+    "copies_em": 2,
+    "copies_xray_assembly1": 2
+   },
+   {
+    "emdb": "EMD-26456",
+    "reported_a": 3.7,
+    "box": 180,
+    "apix": 1.08,
+    "xray": "4JEH",
+    "xray_res_a": 2.5,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-22280",
+    "reported_a": 4.0,
+    "box": 256,
+    "apix": 0.856,
+    "xray": "4L3T",
+    "xray_res_a": 2.03,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-31030",
+    "reported_a": 4.0,
+    "box": 192,
+    "apix": 1.0,
+    "xray": "1M4Z",
+    "xray_res_a": 2.2,
+    "copies_em": 2,
+    "copies_xray_assembly1": 2
+   },
+   {
+    "emdb": "EMD-19583",
+    "reported_a": 3.66,
+    "box": 280,
+    "apix": 0.7717,
+    "xray": "7R50",
+    "xray_res_a": 2.5,
+    "copies_em": 8,
+    "copies_xray_assembly1": 8
+   },
+   {
+    "emdb": "EMD-55477",
+    "reported_a": 3.91,
+    "box": 320,
+    "apix": 0.77,
+    "xray": "6GWJ",
+    "xray_res_a": 1.95,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-41297",
+    "reported_a": 3.6,
+    "box": 320,
+    "apix": 1.054,
+    "xray": "1G4M",
+    "xray_res_a": 1.9,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-62208",
+    "reported_a": 3.6,
+    "box": 200,
+    "apix": 0.75,
+    "xray": "9JV9",
+    "xray_res_a": 1.655,
+    "copies_em": 2,
+    "copies_xray_assembly1": 2
+   },
+   {
+    "emdb": "EMD-41800",
+    "reported_a": 3.8,
+    "box": 256,
+    "apix": 1.0276,
+    "xray": "1TZY",
+    "xray_res_a": 1.9,
+    "copies_em": 2,
+    "copies_xray_assembly1": 2
+   },
+   {
+    "emdb": "EMD-62193",
+    "reported_a": 3.66,
+    "box": 200,
+    "apix": 1.06,
+    "xray": "3NQU",
+    "xray_res_a": 2.5,
+    "copies_em": 4,
+    "copies_xray_assembly1": 2
+   },
+   {
+    "emdb": "EMD-49293",
+    "reported_a": 3.63,
+    "box": 280,
+    "apix": 1.2114,
+    "xray": "5M7U",
+    "xray_res_a": 2.3,
+    "copies_em": 2,
+    "copies_xray_assembly1": 2
+   },
+   {
+    "emdb": "EMD-40613",
+    "reported_a": 3.9,
+    "box": 256,
+    "apix": 1.328,
+    "xray": "5EGG",
+    "xray_res_a": 1.76,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-44191",
+    "reported_a": 3.74,
+    "box": 200,
+    "apix": 0.872,
+    "xray": "1QGR",
+    "xray_res_a": 2.3,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-54733",
+    "reported_a": 3.97,
+    "box": 320,
+    "apix": 1.0880625,
+    "xray": "1TWF",
+    "xray_res_a": 2.3,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   },
+   {
+    "emdb": "EMD-53149",
+    "reported_a": 3.62,
+    "box": 334,
+    "apix": 0.84999996,
+    "xray": "7SOL",
+    "xray_res_a": 2.25000635563,
+    "copies_em": 1,
+    "copies_xray_assembly1": 1
+   }
+  ]
+ }
+}

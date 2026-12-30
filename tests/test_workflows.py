@@ -47,7 +47,8 @@ def _tutorial_project(tmp_path):
     Project(root)
     tut.write_state(root, dict(dataset="betagal", data_dir=str(data), chain={}))
     for i in range(3):
-        tifffile.imwrite(str(folder / f"m{i}.tiff"), np.zeros((4, 16, 16), np.uint8))
+        tifffile.imwrite(str(folder / f"m{i}{os.path.splitext(tut._MOVIES['betagal'])[1]}"),
+                         np.zeros((4, 16, 16), np.uint8))
     st = tut.build_chain(root, "betagal")
     return Project(root), st["chain"]
 
@@ -442,6 +443,57 @@ def test_rounds_write_out_the_repeated_block():
     assert wf.check(bad)["broken"]
 
 
+@pytest.mark.parametrize("name", ["Picks to a refined map", "Tilt series to a refined map"])
+def test_sta_routes_repeat_the_tilt_fits_against_the_last_map(name):
+    """The subtomogram routes run their last block (tilt CTF, polish, re-extraction, refinement with local motion) once
+    by default; rounds 2 - 4 are opt-in: the second round's tilt fits use the first round's final map, its extraction
+    cuts at that map's poses and its refinement starts from it."""
+    w = wf.builtin(name)
+    assert w["repeat"]["keys"] == ["ctf2", "polish2", "extract1b", "final"] and w["repeat"]["rounds"] == 1
+    assert w["repeat"]["max"] == 4
+    one = [j["key"] for j in wf.with_rounds(w, 1)["jobs"]]
+    assert one[-6:] == ["extract1", "refine1", "ctf2", "polish2", "extract1b", "final"]
+    assert [j["key"] for j in wf.with_rounds(w)["jobs"]] == one
+    two = wf.with_rounds(w, 2)
+    assert [j["key"] for j in two["jobs"]] == one + ["ctf2_2", "polish2_2", "extract1b_2", "final_2"]
+    ins = {j["key"]: j["inputs"] for j in two["jobs"]}
+    assert ins["ctf2"]["stacks"] == {"job": "refine1"} and ins["ctf2_2"]["stacks"] == {"job": "final"}
+    assert ins["polish2_2"] == dict(stacks={"job": "final"}, tilts={"job": "ctf2_2"})
+    assert ins["extract1b_2"] == dict(picks={"job": "final"}, tilts={"job": "polish2_2"})
+    assert ins["final_2"] == dict(stacks={"job": "extract1b_2"}, reference={"job": "final"})
+    jobs = {j["key"]: j for j in two["jobs"]}
+    assert jobs["polish2_2"]["values"] == dict(max_grid=2) and jobs["extract1b_2"]["values"] == dict(crop=224)
+    assert jobs["final_2"]["preset"] == jobs["final"]["preset"] == "Bin 1 with local motion"
+
+
+def test_settings_of_a_repeated_job_reach_every_round():
+    """A setting given for a job of the repeated block (as the dashboard's workflow page sends the asked diameter, by
+    the key it shows) reaches that job in every round; a round's own key only that round; a type that only the block's
+    job has means every round of it; an unknown key is still an error."""
+    two = wf.with_rounds(wf.builtin("Picks to a refined map"), 2)
+    ov = wf._overrides(two, {"final": {"diameter_a": 230.0}, "polish2_2": {"max_grid": 3}})
+    assert ov["final"] == ov["final_2"] == {"diameter_a": 230.0} and ov["refine1"] == {}
+    assert ov["polish2_2"] == {"max_grid": 3} and ov["polish2"] == {}
+    with pytest.raises(ValueError, match="names 4 jobs"):
+        wf._overrides(two, {"TomoExtract": {"crop": 200}})
+    with pytest.raises(ValueError, match="no job"):
+        wf._overrides(two, {"final_3": {"diameter_a": 1.0}})
+    three = wf.with_rounds(wf.builtin("Symmetry expansion and focused classification"), 3)
+    ov = wf._overrides(three, {"Class3D": {"n_classes": 4}})
+    assert all(ov[k] == {"n_classes": 4} for k in ("classify", "classify_2", "classify_3"))
+
+
+def test_workflow_page_asks_the_rounds_and_counts_the_planned_jobs():
+    """web/workflows.js: a workflow with a repeated block has a Rounds field sent as settings.rounds (plan and apply
+    write the rounds out), and the queue button counts the planned jobs, not the block once."""
+    src = open(os.path.join(os.path.dirname(__file__), os.pardir, "celeris", "web", "workflows.js"),
+               encoding="utf-8").read()
+    assert 'id="wf_rounds"' in src and "max=\"${w.repeat.max}\"" in src
+    assert "settings.rounds = Math.round(+$('#wf_rounds').value)" in src
+    assert "$('#wfgo').textContent = `Queue ${p.jobs.length} jobs`" in src
+    assert "$('#wf_rounds').oninput = schedule" in src
+
+
 # --------------------------------------------------------------------------------------------- movies to a map, two parts
 def _movies(tmp_path, n=3):
     import tifffile
@@ -542,8 +594,11 @@ def test_unattended_two_parts_from_movies_to_a_sharpened_map(tmp_path):
     assert rs.type == "Refine3D" and sh.type == "Sharpen" and rs.status == sh.status == "queued"
     assert rs.params["sym"] == "D2" and rs.params["poses"] == sv.id and sv.id in rs.inputs
     assert sh.inputs == [rs.id] and rs.params["workflow"] == wf.SIEVE_TAIL and rs.label.startswith("u")
-    # an empty symmetry is C1, as in the job's form; a Sieve made by hand: the workflow after the Refine3D proposal
+    # no symmetry given: the sieved refinement's, as in the job's form (jobinputs.input_symmetry); one given wins;
+    # a Sieve made by hand: the workflow after the Refine3D proposal
     out = wf.apply(prj, wf.SIEVE_TAIL, {"sieve": sv.id}, {})
+    assert prj.job(out["jobs"][0]["name"]).params["sym"] == "D2"
+    out = wf.apply(prj, wf.SIEVE_TAIL, {"sieve": sv.id}, {"*": {"sym": "C1"}})
     assert prj.job(out["jobs"][0]["name"]).params["sym"] == "C1"
     hand = _finished(prj, jobs.new_job(prj, "Sieve", {"refine": rf.id}, {}), particles=1000, kept=800)
     kinds = [x["type"] for x in ji.suggest_next(prj, hand.id)]
@@ -647,3 +702,13 @@ def test_sharpen_settings_refused_at_make_and_on_change(tmp_path):
     assert prj.job(sh.id).params["fit_to_a"] == 0.0 and prj.job(sh.id).params["edge_shells"] == 2
     scheduler.change_settings(prj, sh, {"fit_from_a": 12.0, "fit_to_a": 8.0})      # the right order: taken
     assert prj.job(sh.id).params["fit_to_a"] == 8.0
+
+
+def test_an_unreadable_user_workflow_file_is_never_replaced(home):
+    f = home / ".config" / "celeris" / "workflows.yaml"
+    f.parent.mkdir(parents=True)
+    broken = "workflows:\n- name: kept\n  jobs: [unclosed\n"
+    f.write_text(broken)
+    with pytest.raises(ValueError, match="cannot be read"):
+        wf.delete("kept", "user")
+    assert f.read_text() == broken

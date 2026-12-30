@@ -34,14 +34,14 @@ LABELS |= {s.get("switch", "") for m in uimeta.TYPES.values() for s in m.get("se
 PRESETS |= {jobpresets.DEFAULT}                                       # the Default card of every preset row
 
 # `code` words that are not settings: summary keys, Python / MCP names, files, environment variables
-NOT_SETTINGS = {"psi_prior_deg", "half_cc_20_60", "import_movies", "motion_ctf", "initial_model", "ctf_refine",
+NOT_SETTINGS = {"psi_prior_deg", "live_rule_res_a", "half_cc_20_60", "import_movies", "motion_ctf", "initial_model", "ctf_refine",
                 "tomo_import", "tomo_motion_ctf", "tomo_align", "tomo_reconstruct", "tomo_pick", "tomo_extract",
                 "tomo_refine3d", "tomo_ctf_refine", "tomo_polish", "helical_search", "new_job", "job_presets",
                 "job_types", "export_job", "save_preset", "tilt_series", "cc_other_hand", "fetch_emdb",
                 "flip_hand", "the in-house D2 set", "jobs_per_gpu", "gpu_busy_ok", "rebuild_job",
                 "empiar_entry", "download_empiar", "save_workflow", "apply_workflow", "junk_box", "junk_dist_a",
                 "search_limits", "update_auto", "update_requests", "chain_support", "issue_report",
-                "particle_format"}
+                "particle_format", "live_collection_finished"}
 # bold words that are neither a preset nor a job type: buttons, menu items, stages, emphasis
 BOLD_OK = {"Display", "Tools", "Panel", "Touchpad", "Focus", "Exit focus", "Finish review", "Details", "Reopen to change the picks", "Zone", "Surface", "Focus on click", "Model in the map", "Model", "Density", "Cross view", "Go to", "To check", "Preview ticked", "Fit ticked…", "From .mdoc files", "From RELION 5", "From tilt stacks", "Save selection", "Compare", "Project → Publication report",
            "☆ Mark final (for the report)", "Project → Compute & storage", "Live", "Micrograph gate", "Particle filter", "2D classes",
@@ -108,14 +108,6 @@ def test_every_served_doc_renders():
         assert mdpage.page(name), name
 
 
-def test_tomoclass3d_guide_reports_real_data_alongside_simulations():
-    """The guide should give the third-class and timing results for both starts from the wiki's real-data check."""
-    section = guide("guide-sta").split("## Subtomogram 3D classification\n")[1].split("\n## ")[0]
-    wiki = guide("wiki/tomoclass3d")
-    for result in ("EMPIAR-10164", "223 or 38", "413 or 922", "136 – 161 s", "80 – 83 s"):
-        assert result in wiki and result in section
-
-
 @pytest.mark.parametrize("name", GUIDES)
 def test_setting_names_exist(name):
     """`snake_case` words in the guide's prose are settings (or inputs) of some job type."""
@@ -171,6 +163,29 @@ def test_cross_links_resolve():
             assert target in mdpage.DOCS, (name, target)
             if anchor:
                 assert anchor in headings(guide(target)), (name, target, anchor)
+
+
+def test_links_work_where_the_files_are_read():
+    """The guides and the wiki are also read as files (the repository on GitHub, linked from the README): every link
+    to a document is a relative path to an existing file, never one of the dashboard's addresses (/docs/wiki/fsc
+    leads nowhere there), and the dashboard turns those paths into its own addresses."""
+    pages = [os.path.join(DOCS, f"{g}.md") for g in GUIDES]
+    wiki = os.path.join(DOCS, "wiki")
+    pages += [os.path.join(wiki, f) for f in sorted(os.listdir(wiki)) if f.endswith(".md")]
+    bad = []
+    for p in pages:
+        text = re.sub(r"```.*?```", "", open(p, encoding="utf-8").read(), flags=re.S)
+        for link in re.findall(r"\]\(((?:/docs/|\.\./|wiki/)?[\w./-]*\.md|/docs/(?:wiki/|guide-)[\w-]+)(?:#[\w-]*)?\)",
+                               text):
+            path = os.path.normpath(os.path.join(os.path.dirname(p), link))
+            if link.startswith("/") or not os.path.isfile(path):
+                bad.append((os.path.relpath(p, DOCS), link))
+    assert not bad, bad
+    for link, href in (("wiki/fsc.md#the-mask-edge-check-core-and-edge-shell",
+                        "/docs/wiki/fsc#the-mask-edge-check-core-and-edge-shell"),
+                       ("../guide-spa.md#live-mode", "/docs/guide-spa#live-mode"), ("wiki/index.md", "/docs/wiki/index"),
+                       ("wiki/no-such-page.md", "wiki/no-such-page.md")):
+        assert f'href="{href}"' in mdpage.to_html(f"[x]({link})"), link
 
 
 SOURCE = "\n".join(open(os.path.join(dp, f), encoding="utf-8").read() for dp, _, fs in

@@ -105,12 +105,13 @@ def test_million_particles_fast():
     lasso = dict(x="a", y="b", ylog=True, op="add",
                  poly=[[np.cos(t) * 1.5, 10 ** np.sin(t)] for t in np.linspace(0, 2 * np.pi, 120, endpoint=False)])
     fs.density(df.iloc[:1000], "a", "b")                                   # (imports)
-    t0 = time.perf_counter()
+    # CPU time of this process, not wall time: a loaded test machine (load 120, 14 workers) took 2.1 s of wall time
+    t0 = time.process_time()
     keep = fs.mask(df, [dict(col="c", min=0.1, max=None)], [lasso, dict(lasso, op="sub", poly=INNER)])
-    t_mask = time.perf_counter() - t0
-    t0 = time.perf_counter()
+    t_mask = time.process_time() - t0
+    t0 = time.process_time()
     d = fs.density(df, "a", "b", bins=150, ylog=True, keep=keep, color="c")
-    t_bin = time.perf_counter() - t0
+    t_bin = time.process_time() - t0
     assert 0.2 * n < keep.sum() < 0.9 * n and d["kept"] == keep.sum()
     assert t_mask < 2.0 and t_bin < 2.0, (t_mask, t_bin)       # (0.1-0.2 s each on a workstation)
 

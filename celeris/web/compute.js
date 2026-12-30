@@ -91,6 +91,7 @@ function laneGpuText(l, n) {
   else if (!s.max_per_node) nodes = `${s.nodes ? `The scheduler lists ${s.nodes} node${s.nodes > 1 ? 's' : ''} but no GPUs on them` : 'No GPU known there'}${s.error ? ` (${s.error})` : ''}: Test runs nvidia-smi on a node.`;
   else nodes = `Nodes there: ${s.text}${when ? ' · ' + when : ''}.`;
   if (s.max_per_node && n > s.max_per_node) warn.push(`No node there has more than ${s.max_per_node} GPU${s.max_per_node > 1 ? 's' : ''}: a job cannot span nodes, so the cluster would never start this one. Ask for ${s.max_per_node} or fewer.`);
+  if (l.path_problem) warn.push(`This project's jobs cannot be submitted there: ${l.path_problem}.`);   // (the server refuses the job as well)
   return {where: `${l.name} (${kn}${l.queue ? `, ${((LANES.kinds || {})[l.kind] || {}).queue_word || 'queue'} ${l.queue}` : ''})`, nodes, warn};
 }
 // the GPU field of a job form on a cluster lane (gpupick.js): what the cluster gives the job; the one number is the lane's
@@ -312,7 +313,9 @@ const csAgo = t => { const s = Math.max(0, Date.now() / 1000 - t); return s < 90
 const gpuWaitText = w => String(w || '').replace(/\{t:(\d+)\}/g, (m, t) => csAgo(+t));
 // the job form's GPU sharing section: this job's own jobs per GPU, another program's GPU ('': CPU jobs, a cluster lane has its own)
 function gpuShareHtml(type, params, liveStage) {
-  if (((LANES || {}).cpu_jobs || []).includes(type)) return '';
+  // no GPU section for a job that never takes one (the queue's CPU jobs; an Import, done when made) or on an
+  // installation whose PyTorch has no GPU backend (/api/project/lanes cpu_install)
+  if ((LANES || {}).cpu_install || ((LANES || {}).cpu_jobs || []).includes(type) || type === 'Import') return '';
   const a = laneField('job_jobs_per_gpu'), b = laneField('gpu_busy_ok'), cur = params.live_share ? 0 : +params.jobs_per_gpu || 0;
   return `<section id="gpushare"><h3>GPU on this machine</h3>
     <div class="fr"><label for="f_jpg">${esc(a.label)}</label><div><select id="f_jpg"><option value="0" ${cur ? '' : 'selected'}>${liveStage ? 'Automatic (Live session)' : "The machine's setting"}</option>${[1, 2, 3, 4, 5, 6, 8].map(n => `<option value="${n}" ${n === cur ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -472,6 +475,7 @@ function drawLanes() {
     <div class="muted lnwhere" title="where this cluster's settings are saved">saved for ${esc(where(l))}</div>
     ${(l.avoid_hosts || []).length ? `<div class="lnavoid"><span class="err">Nodes left out:</span> ${l.avoid_hosts.map(h => `<span title="${esc(h.why || '')}${h.time ? ' · ' + esc(new Date(h.time * 1000).toLocaleString()) : ''}"><code>${esc(h.host)}</code> <button class="quiet" data-unavoid="${esc(l.name)}" data-host="${esc(h.host)}" title="use this node again">use again</button></span>`).join(' ')}
       <div class="help">A job sat "running" there without starting (the node may be broken); jobs go to the other nodes.</div></div>` : ''}
+    ${l.path_problem ? `<div class="lnavoid"><span class="err">This project's jobs cannot be submitted here:</span> ${esc(l.path_problem)}.</div>` : ''}
     ${l.approval ? approvalHtml(l) : `<div class="lnsurvey" id="ls_${esc(l.name)}">${surveyHtml(l)}</div>`}
     <div class="lnacts">${l.approval ? '' : `<button data-test="${esc(l.name)}" title="submit one tiny job that reports what its node sees: its GPUs (nvidia-smi), Python, Celeris">Test</button>
       <button data-survey="${esc(l.name)}" title="ask the scheduler for the queue's nodes and their GPUs (one command, no job)">Survey GPUs</button>`}

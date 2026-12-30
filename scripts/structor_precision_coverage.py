@@ -36,6 +36,28 @@ sys.path.insert(0, HERE)
 FIELDS = ("structor", "ma_b", "ma_entropy", "ma_raw")
 BANDS = ["<3", "3-3.5", "3.5-4", "4-5", ">5"]
 LOW = [2, 3, 4]                                 # bands from 3.5 A ("low" in the record)
+# `--bands extended` (low-resolution arms): the old band ">5" is split into 5-6 and ">6"; every older band is unchanged
+BANDS_EXT = ["<3", "3-3.5", "3.5-4", "4-5", "5-6", ">6"]
+EDGES = {5: ((0, 3.0), (3.0, 3.5), (3.5, 4.0), (4.0, 5.0), (5.0, 99)),
+         6: ((0, 3.0), (3.0, 3.5), (3.5, 4.0), (4.0, 5.0), (5.0, 6.0), (6.0, 99))}
+
+
+def use_bands(n):
+    """Select the 5 (record) or 6 (extended) local-resolution bands for this process; the pooled "low" (from 3.5 A) and
+    "all" columns follow the bands."""
+    global BANDS, LOW
+    assert n in EDGES, n
+    BANDS = list(BANDS_EXT) if n == 6 else ["<3", "3-3.5", "3.5-4", "4-5", ">5"]
+    LOW = list(range(2, n))
+    if H:
+        H["S"].LRES_BANDS = EDGES[n]
+
+
+def _all():
+    """Index of the "all bands" column (after the bands and "low")."""
+    return len(BANDS) + 1
+
+
 QUANTS = np.arange(0, 100, 2) / 100.0           # share of pooled model residues dropped at each cut-off
 H = {}                                          # the harness modules (per process)
 
@@ -56,6 +78,7 @@ def _harness(root):
             ns["LINK_CN_A"] = ast.literal_eval(node.value)
         if isinstance(node, ast.FunctionDef) and node.name in ("chain_register", "relink"):
             exec(compile(ast.Module([node], []), "run_build", "exec"), ns)
+    S.LRES_BANDS = EDGES[len(BANDS)]            # the harness's own band edges when 5 (identical to its definition)
     H.update(S=S, fetch=fetch, relink=ns["relink"], chain_register=ns["chain_register"])
     return H
 
@@ -145,6 +168,7 @@ def _counts(cc, mm, keep):
 
 def _score_map(job):
     a, e, cuts = job
+    use_bands(6 if getattr(a, "bands", "record") == "extended" else 5)   # (a spawned worker starts with the record's five)
     _harness(a.harness)
     cc = _cache(os.path.join(a.cache, e + ".npz"))
     rows = {r["emdb"]: r for r in json.load(open(os.path.join(a.runs, "layout", e, "seq", "rows.json")))}[e]
@@ -174,6 +198,7 @@ def _score_map(job):
 
 def cmd_score(a):
     from public_record import public_arguments
+    use_bands(6 if a.bands == "extended" else 5)
     bm = json.load(open(a.benchmark))
     maps = [x["emdb"] for x in bm["A"] + bm["B"]]          # the record's order (bench_table: sets A then B)
     res = {x["emdb"]: float(x["res"]) for x in bm["A"] + bm["B"]}
@@ -279,7 +304,8 @@ def matched(cS, cM, idx, cov_key, prec_key, band):
                 structor_max_precision=r4(v["s_prec_max"]))
 
 
-def curve(c, idx, cov_key="rec", prec_key="prec", band=6):
+def curve(c, idx, cov_key="rec", prec_key="prec", band=None):
+    band = _all() if band is None else band
     s_cov = _ratio(c[cov_key][:, :, band].sum(0))
     pb = band if prec_key != "pin" else 0
     s_prec = _ratio(c[prec_key][:, :, pb].sum(0))
@@ -287,7 +313,7 @@ def curve(c, idx, cov_key="rec", prec_key="prec", band=6):
     bp = np.array([_ratio(c[prec_key][i, :, pb].sum(0)) for i in idx])
     lo = lambda x: np.nanpercentile(x, 2.5, axis=0)
     hi = lambda x: np.nanpercentile(x, 97.5, axis=0)
-    n_pred = c["prec"][:, :, 6, 1].sum(0)
+    n_pred = c["prec"][:, :, _all(), 1].sum(0)
     rnd = lambda x: [None if not np.isfinite(v) else round(float(v), 4) for v in x]
     return dict(coverage=rnd(s_cov), precision=rnd(s_prec), coverage_lo=rnd(lo(bc)), coverage_hi=rnd(hi(bc)),
                 precision_lo=rnd(lo(bp)), precision_hi=rnd(hi(bp)), model_residues=[int(x) for x in n_pred])
@@ -296,13 +322,13 @@ def curve(c, idx, cov_key="rec", prec_key="prec", band=6):
 def per_map(cS, cM, maps, idx):
     d, notes = [], dict(left_out=[], structor_full_model=[])
     for i, e in enumerate(maps):
-        m_cov = float(_ratio(cM["rec"][i, 0, 6]))
-        m_prec = float(_ratio(cM["prec"][i, 0, 6]))
+        m_cov = float(_ratio(cM["rec"][i, 0, _all()]))
+        m_prec = float(_ratio(cM["prec"][i, 0, _all()]))
         if not m_cov > 0:
             notes["left_out"].append(e)
             d.append(np.nan)
             continue
-        s_cov, s_prec = _ratio(cS["rec"][i, :, 6]), _ratio(cS["prec"][i, :, 6])
+        s_cov, s_prec = _ratio(cS["rec"][i, :, _all()]), _ratio(cS["prec"][i, :, _all()])
         p, full = at_coverage(s_cov, s_prec, m_cov)
         if full:
             notes["structor_full_model"].append(e)
@@ -317,6 +343,7 @@ def per_map(cS, cM, maps, idx):
 def cmd_analyse(a):
     from public_record import public_arguments
     C = json.load(open(a.counts))
+    use_bands(len(C["per_map"][0]["fields"]["structor"][0]["rec"][0]))      # 5 bands (the record) or 6 (extended)
     maps = C["maps"]
     rng = np.random.default_rng(0)                          # the record's draws (bench_table.table)
     idx = rng.integers(0, len(maps), size=(a.draws, len(maps)))
@@ -326,22 +353,22 @@ def cmd_analyse(a):
                plan_commit=a.plan_commit, bootstrap=dict(draws=a.draws, seed=0, interval="95 % percentile over maps"),
                maps=maps, resolution_a=C["res"], cutoffs=C["cuts"], quantiles_dropped=QUANTS.round(2).tolist(),
                checks={f: {r["emdb"]: r["notes"][f] for r in C["per_map"]} for f in FIELDS})
-    out["primary"] = matched(S, M, idx, "rec", "prec", 6)
-    out["secondary"] = dict(seq_cov_any=matched(S, M, idx, "scov", "prec", 6),
-                            prec_in=matched(S, M, idx, "rec", "pin", 6))
+    out["primary"] = matched(S, M, idx, "rec", "prec", _all())
+    out["secondary"] = dict(seq_cov_any=matched(S, M, idx, "scov", "prec", _all()),
+                            prec_in=matched(S, M, idx, "rec", "pin", _all()))
     names = BANDS + ["low", "all"]
-    out["bands"] = {names[b]: matched(S, M, idx, "rec", "prec", b) for b in range(7)}
+    out["bands"] = {names[b]: matched(S, M, idx, "rec", "prec", b) for b in range(len(names))}
     out["per_map"] = per_map(S, M, maps, idx)
     loo = []
     for i in range(len(maps)):
         keep = np.array([j for j in range(len(maps)) if j != i])
         sub = lambda c: {k: v[keep] for k, v in c.items()}
-        loo.append(matched(sub(S), sub(M), idx[:1] % len(keep), "rec", "prec", 6)["difference"])
+        loo.append(matched(sub(S), sub(M), idx[:1] % len(keep), "rec", "prec", _all())["difference"])
     loo = np.asarray(loo, float)
     out["leave_one_out"] = dict(min=round(float(np.nanmin(loo)), 4), min_map=maps[int(np.nanargmin(loo))],
                                 max=round(float(np.nanmax(loo)), 4), max_map=maps[int(np.nanargmax(loo))],
                                 per_map={e: (None if not np.isfinite(x) else round(float(x), 4)) for e, x in zip(maps, loo)})
-    out["curves"] = {f: {nm: curve(cnt[f], idx, band=b) for b, nm in ((6, "all"), (0, "<3"), (1, "3-3.5"), (5, "low"))}
+    out["curves"] = {f: {nm: curve(cnt[f], idx, band=b) for b, nm in ((_all(), "all"), (0, "<3"), (1, "3-3.5"), (len(BANDS), "low"))}
                      for f in FIELDS}
     out["curves_secondary"] = {f: dict(seq_cov_any=curve(cnt[f], idx, cov_key="scov"),
                                        prec_in=curve(cnt[f], idx, prec_key="pin")) for f in FIELDS}
@@ -437,6 +464,8 @@ def main(argv=None):
     for k in ("harness", "benchmark", "cache", "runs", "ma", "out"):
         s.add_argument("--" + k, required=True)
     s.add_argument("--workers", type=int, default=4)
+    s.add_argument("--bands", choices=("record", "extended"), default="record",
+                   help="extended: local-resolution bands 5-6 and >6 A instead of >5 (older bands unchanged)")
     s2 = sp.add_parser("analyse")
     s2.add_argument("counts")
     s2.add_argument("--out", required=True)

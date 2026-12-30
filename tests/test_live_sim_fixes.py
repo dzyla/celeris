@@ -363,7 +363,7 @@ def test_2d_that_made_room_ends_after_the_collection(tmp_path, monkeypatch):
     p.set_status(p.job(c2.id), "cancelled", dict(p.summary_of(p.job(c2.id))))
     L.tick(p)
     assert p.job(c2.id).status == "cancelled"                  # the collection goes on: it waits for particles
-    monkeypatch.setattr(L, "_collection_over", lambda t: True)
+    monkeypatch.setattr(L.select, "_collection_over", lambda t: True)
     from celeris import pipeline
     monkeypatch.setattr(pipeline, "input_done", lambda j: True)
     L.tick(p)
@@ -378,7 +378,7 @@ def test_refinement_ends_on_last_automatic_selection(tmp_path, monkeypatch, yiel
     from pathlib import Path
     from test_live_gate import _over
     L, p, _, _, rf, c2 = _two_waiting(tmp_path, monkeypatch)
-    monkeypatch.setattr(L, "_free_gb", lambda *a: 32.)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 32.)
     previous = p.job(rf.id).params["live_round"]
     if yielded:
         p.set_params(rf, live_yield=True)
@@ -403,7 +403,7 @@ def test_refinement_ends_on_last_automatic_selection(tmp_path, monkeypatch, yiel
     L.set_stage(p, "select", job=last.id)
     if particles > 60:
         with monkeypatch.context() as blocked:
-            blocked.setattr(L, "_chain_down", lambda t: "waiting for memory")
+            blocked.setattr(L.jobs, "_chain_down", lambda t: "waiting for memory")
             L._t_refine(L._Tick(p, print))
             assert not p.job(rf.id).params.get("live_end")
             assert p.job(rf.id).params["live_round"] == previous
@@ -418,3 +418,183 @@ def test_refinement_ends_on_last_automatic_selection(tmp_path, monkeypatch, yiel
         Path(job.data_path, "live", "best").mkdir(parents=True)
         summary = J._live_refine3d(p, job)
         assert summary["live"]["state"] == "ended" and summary["live"]["best_round"] == 1
+
+
+@pytest.mark.parametrize("how", ["stage_stop_play", "yielded_then_stop_play"])
+def test_a_stopped_and_played_2d_finishes_after_the_collection(tmp_path, monkeypatch, how):
+    """■ then ▶ of the 2D stage after its continuous job classified everything extracted, no particle after the ▶: once
+    the collection is over the job is started again to finish (as one that had made room, or was killed). It stayed
+    cancelled - "again when more come" - so the last selection never came, the continuous refinement never got its
+    end and held its GPU: the session never ended."""
+    L, p, mc, ex, rf, c2 = _two_waiting(tmp_path, monkeypatch)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 32.)
+    p.set_status(p.job(mc.id), "finished", {})
+    if how == "yielded_then_stop_play":
+        p.set_params(p.job(c2.id), live_yield=True)
+        p.set_status(p.job(c2.id), "cancelled", dict(p.summary_of(p.job(c2.id)), error="stopped by the user"))
+    L.set_stage(p, "class2d", state="stopped")
+    assert p.job(c2.id).status == "cancelled"
+    L.set_stage(p, "class2d", state="running")
+    L.tick(p)
+    assert p.job(c2.id).status == "cancelled"              # (the collection goes on: again when more come)
+    monkeypatch.setattr(L.select, "_collection_over", lambda t: True)
+    from celeris import pipeline
+    monkeypatch.setattr(pipeline, "input_done", lambda j: True)
+    for _ in range(3):
+        L.tick(p)
+    s = L.load(p)["stages"]
+    assert s["class2d"]["state"] == "running"
+    assert p.job(c2.id).status in ("queued", "running", "finished"), s["class2d"].get("why")
+
+
+@pytest.mark.parametrize("grown", [False, True])
+def test_a_stopped_and_played_refinement_goes_on_as_itself(tmp_path, monkeypatch, grown):
+    """■ then ▶ of the refine stage (a continuous Refine3D with a round done): the same job goes on from its best round
+    when the next selection comes or the collection is over. It stayed cancelled for ever on the selection it had, and
+    any other selection made a new Refine3D from the ab initio map (the stopped job's rounds dropped)."""
+    from test_live_gate import _over
+    L, p, mc, ex, rf, c2 = _two_waiting(tmp_path, monkeypatch)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 32.)
+    sel0 = L._Tick(p, print).job("select")
+    ab = p.new_job("InitialModel", dict(select=sel0.id), [sel0], "ab")
+    p.set_status(ab, "finished", {})
+    L.set_stage(p, "abinitio", job=ab.id, state="running")
+    L.set_stage(p, "refine", state="stopped")
+    assert p.job(rf.id).status == "cancelled"
+    L.set_stage(p, "refine", state="running")
+    L.tick(p)
+    p.set_status(mc, "finished", {})                       # the collection ends: the last 2D round's selection
+    p.set_status(p.job(ex.id), "finished", {})             # (the movie jobs end: no selection is final before)
+    p.set_status(c2, "finished", dict(round=2))
+    sel = p.new_job("Select", dict(source=c2.id, source_round=2), [c2], f"live_of{c2.id:03d}r2")
+    p.set_status(sel, "finished", dict(particles=200 if grown else 60))
+    L.set_stage(p, "select", job=sel.id)
+    _over(p)
+    for _ in range(3):
+        L.tick(p)
+    s = L.load(p)["stages"]["refine"]
+    now = p.job(s["job"])
+    assert now.id == rf.id and now.status in ("queued", "running"), (now.name, now.status, s.get("why"))
+    assert not len(p.jobs("Refine3D")[p.jobs("Refine3D")["id"] != rf.id])      # (no new refinement beside it)
+
+
+def test_a_2d_job_that_failed_for_good_after_the_last_particles_is_shown_failed(tmp_path, monkeypatch):
+    """A continuous 2D that failed with an error that is not transient after it classified everything, the collection
+    over: the card says it failed, why, and that ▶ starts it again (stall) - and ▶ does. It showed a plain wait ("again
+    when more come") for ever, and ▶ changed nothing."""
+    L, p, mc, ex, rf, c2 = _two_waiting(tmp_path, monkeypatch)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 32.)
+    p.set_status(p.job(mc.id), "finished", {})
+    p.set_status(p.job(c2.id), "failed", dict(p.summary_of(p.job(c2.id)), error="ValueError: a setting no job runs with"))
+    monkeypatch.setattr(L.select, "_collection_over", lambda t: True)
+    from celeris import pipeline
+    monkeypatch.setattr(pipeline, "input_done", lambda j: True)
+    L.tick(p)
+    row = next(r for r in L.status(p)["stages"] if r["stage"] == "class2d")
+    assert p.job(c2.id).status == "failed"
+    assert row["stall"] and "failed" in row["stall"] and "a setting no job runs with" in row["stall"], row
+    time.sleep(0.02)
+    L.set_stage(p, "class2d", state="running")             # ▶: once more
+    L.tick(p)
+    assert p.job(c2.id).status == "queued", L.load(p)["stages"]["class2d"].get("why")
+
+
+def test_a_failed_last_batch_2d_round_is_shown_failed_and_play_runs_it_again(tmp_path, monkeypatch):
+    """Batch 2D (continuous off): the last round failed, the collection over - no later round will come. The card says
+    the round failed and why (stall); ▶ makes it again on the same particles. It showed "next round at N particles"."""
+    from test_live_control import _session
+    from celeris import livesession as L
+    from celeris import scheduler
+    p, imp, mc, pk, ex, folder = _session(tmp_path)
+    L.set_stage(p, "class2d", state="running", options=dict(continuous=False, min_particles=10))
+    n = L._so_far(p, p.job(ex.id))[1]
+    c2 = scheduler.queue_job(p, "Class2D", dict(particles=ex.id), dict(n_classes=10), params=dict(live_extracted=n))
+    L.set_stage(p, "class2d", job=c2.id)
+    p.set_status(p.job(c2.id), "failed", {"error": "ValueError: a setting no job runs with"})
+    monkeypatch.setattr(L.select, "_collection_over", lambda t: True)
+    time.sleep(0.02)
+    L.tick(p)
+    row = next(r for r in L.status(p)["stages"] if r["stage"] == "class2d")
+    assert row["stall"] and "the last 2D round, failed" in row["stall"], row.get("why")
+    before = len(p.jobs("Class2D"))
+    L.set_stage(p, "class2d", state="running")             # ▶
+    L.tick(p)
+    assert len(p.jobs("Class2D")) == before + 1, L.load(p)["stages"]["class2d"].get("why")
+
+
+@pytest.mark.parametrize("over", [False, True])
+def test_a_refinement_stopped_before_its_first_round_is_started_again_by_play(tmp_path, monkeypatch, over):
+    """■ on the refine stage while its continuous Refine3D is queued or computing round 1 (no round done), then ▶: the
+    same job is started again for that round. With no completed round the resume was passed over and "has this
+    selection: again when a larger one comes" left it cancelled - after the last selection, for ever."""
+    from test_live_gate import _over
+    L, p, mc, ex, rf, c2 = _two_waiting(tmp_path, monkeypatch)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 32.)
+    p.write_summary(p.job(rf.id), dict(live=dict(state="working")))          # round 1 under way: none done
+    sel0 = L._Tick(p, print).job("select")
+    ab = p.new_job("InitialModel", dict(select=sel0.id), [sel0], "ab")
+    p.set_status(ab, "finished", {})
+    L.set_stage(p, "abinitio", job=ab.id, state="running")
+    L.set_stage(p, "refine", state="stopped")
+    assert p.job(rf.id).status == "cancelled"
+    if over:
+        p.set_status(mc, "finished", {})
+        p.set_status(p.job(ex.id), "finished", {})         # (the movie jobs end: no selection is final before)
+        p.set_status(c2, "finished", dict(round=1))
+        _over(p)
+    L.set_stage(p, "refine", state="running")
+    for _ in range(2):
+        L.tick(p)
+    s = L.load(p)["stages"]["refine"]
+    now = p.job(s["job"])
+    assert now.id == rf.id and now.status in ("queued", "running"), (now.name, now.status, s.get("why"))
+    assert not len(p.jobs("Refine3D")[p.jobs("Refine3D")["id"] != rf.id])
+
+
+def test_a_second_continuous_job_is_not_stopped_for_a_waiter_served_a_tick_ago(tmp_path, monkeypatch):
+    """Continuous 2D, waiting between rounds, is stopped for a queued movie job; its process takes seconds to go and
+    the queue has not tried the slot yet, so the movie job still shows its refusal at the next tick. What a tick made
+    room for was that tick's own note: the refinement, waiting too, was stopped for the same job ten seconds later
+    (both reload every particle afterwards). The room being made is remembered while it is being made."""
+    from celeris import livesession as L
+    from celeris import scheduler
+    from test_live_swaps import _chain, _fake_stop, _mic, _project, _running
+    _fake_stop(monkeypatch)
+    monkeypatch.setattr(scheduler, "queue_gpus", lambda: [3, 4])
+    p, imp, mc, folder, rng = _project(tmp_path)
+    for m in p.movies()["id"]:
+        _mic(p, mc, m)
+    pk, ex = _chain(p, mc, rng, n=30)
+    for j in (mc, pk, ex):
+        p.set_status(p.job(j.id), "finished", {})
+    for k, j in (("import", imp), ("motion", mc), ("pick", pk), ("extract", ex)):
+        L.set_stage(p, k, job=j.id, state="running")
+    sel = p.new_job("Select", {}, [ex], "s1")
+    p.set_status(p.job(sel.id), "finished", dict(particles=60))
+    L.set_stage(p, "select", job=sel.id, state="running")
+    rf = p.new_job("Refine3D", dict(sym="C1"), [ex], "live")
+    p.update_params(p.job(rf.id), live=True, live_round=dict(select=sel.id, particles=sel.id, n=60))
+    L.set_stage(p, "refine", job=rf.id, state="running", options=dict(min_particles=50))
+    _running(p, rf, run_gpus=[4])
+    p.write_summary(p.job(rf.id), dict(live=dict(state="waiting", rounds=1, best_round=1,
+                                                 history=[dict(round=1, select=sel.id)])))   # its round done
+    c2 = scheduler.queue_job(p, "Class2D", dict(particles=ex.id), dict(n_classes=10),
+                             params=dict(live=True, stream=True, live_extracted=90))
+    L.set_stage(p, "class2d", job=c2.id, state="running")
+    _running(p, c2, run_gpus=[3])
+    p.write_summary(p.job(c2.id), dict(live=dict(state="waiting", round=1, particles=90)))
+    wait = dict(gpu_wait="GPU 3, 4: in use")
+    p.set_status(p.job(mc.id), "queued", wait)                     # the movie job, refused a slot on either card
+    did = L.tick(p)
+    assert p.job(c2.id).status == "cancelled" and p.job(c2.id).params.get("live_yield"), did
+    assert p.job(rf.id).status == "running", did                   # (one job a tick: as before)
+    if p.job(mc.id).status != "queued" or not p.summary_of(p.job(mc.id)).get("gpu_wait"):
+        p.set_status(p.job(mc.id), "queued", wait)                 # (the queue has not come by yet)
+    did = L.tick(p)
+    assert p.job(rf.id).status == "running" and not p.job(rf.id).params.get("live_yield"), did
+    assert p.job(c2.id).params["live_yield_for"] == ["gpu", mc.id]
+    monkeypatch.setattr(L.gpus, "ROOM_SETTLE_S", 0.0)              # the room was made long ago and the job still waits:
+    if p.job(mc.id).status != "queued" or not p.summary_of(p.job(mc.id)).get("gpu_wait"):
+        p.set_status(p.job(mc.id), "queued", wait)
+    did = L.tick(p)                                                # the refinement's turn
+    assert p.job(rf.id).status == "cancelled" and p.job(rf.id).params.get("live_yield"), did

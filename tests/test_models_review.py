@@ -204,3 +204,70 @@ def test_next_after_a_model_job_keeps_the_map_class(tmp_path):
     p.set_status(plain, "finished", dict(atoms=1))
     got = {x["type"]: x for x in suggest_next(p, plain.id, limit=20)}
     assert "cls" not in got["RefineModel"]["settings"] and "cls" not in got["ModelValidate"]["settings"]
+
+
+def test_the_search_max_filter_equals_max_pool3d():
+    """The global search's local maxima: the CPU's separable max filter gives max_pool3d's values bit for bit (ties,
+    kernels wider than the map, negative floors)."""
+    import torch.nn.functional as F
+    g = torch.Generator().manual_seed(0)
+    for n, k in ((17, 3), (16, 5), (9, 7), (3, 7), (2, 5), (12, 1)):
+        x = torch.round(4 * torch.randn(2, n, n, n, generator=g)) / 4          # many ties
+        x[0, 0, 0, 0] = -2.0
+        want = F.max_pool3d(x[:, None], k, 1, k // 2)[:, 0]
+        got = mf._max_filter3(x, k)
+        assert torch.equal(got, want), (n, k)
+
+
+def test_helical_operators_start_with_the_identity_and_the_point_group():
+    """A helical map's operators: fit_model reads the first as the placement itself and the next n - 1 as the point
+    group's mates. They were ordered from the lowest screw copy, so the best placement was labelled a symmetry mate of
+    itself (one mate too many in the summary) and the "mates" refined were screw copies outside the box."""
+    n, apix = 128, 1.5
+    for sym in ("C1", "C2", "D2"):
+        pg = mf._symmetry(sym, None, n, apix)
+        ops = mf._symmetry(sym, (4.8, -1.2), n, apix)
+        assert np.allclose(ops[0][0], np.eye(3)) and np.allclose(ops[0][1], 0)
+        assert sum(np.allclose(S, np.eye(3)) and np.allclose(t, 0) for S, t in ops) == 1
+        for (S, t), (S0, _) in zip(ops[:len(pg)], pg):
+            assert np.allclose(t, 0) and np.allclose(S, S0)
+        kmax = int(np.ceil(n * apix / 4.8))
+        assert len(ops) == len(pg) * (2 * kmax + 1)
+        assert all(abs(t[2]) > 0 for _, t in ops[len(pg):])
+
+
+def test_copies_on_a_related_chains_density_are_named_and_the_fit_is_not_unique():
+    """A complex of two chains of the same fold (two copies each): copies auto with one of them as the model also takes
+    the other chain's sites, well above the noise. Those copies are kept and named in a warning with their scores,
+    and the fit is not read "unique"; the two true copies are not named."""
+    from dataclasses import replace
+
+    def rot(seed):
+        q = np.random.default_rng(seed).normal(size=4)
+        return mf.quat_to_matrix(torch.as_tensor(q[None])).numpy()[0]
+
+    m = mv.read_pdb(os.path.join(os.path.dirname(__file__), "data", "frag_protein.pdb"))
+    m = mv.subset(m, ~np.isin(m.element.astype(str), ("H", "D")))
+    m = replace(m, xyz=m.xyz - m.xyz.mean(0))
+    v = mv.subset(m, np.isin(m.name.astype(str), ("N", "CA", "C", "O", "CB")))      # the related chain: the fold,
+    v = replace(v, xyz=v.xyz + 1.5 * np.sin(v.xyz[:, [1, 2, 0]] / 6.0))             # distorted, side chains cut
+    sites = [(rot(1), (-20, -14, -8)), (rot(2), (18, 15, 6)), (rot(3), (16, -18, 12)), (rot(4), (-17, 17, -12))]
+    parts = [replace(q, xyz=q.xyz @ R.T + np.array(t, float), chain=np.full(len(q.xyz), c).astype(q.chain.dtype))
+             for (R, t), q, c in zip(sites, (m, m, v, v), "ABCD")]
+    n, apix, res = 56, 1.6, 4.0
+    origin = (-(n // 2) * apix,) * 3
+    # (model_map / lowpass give the map on the GPU when there is one; the noise is drawn on the CPU)
+    vol = mf.lowpass(mv.model_map(mf._concat(parts), n, apix, origin_a=origin), apix, res).cpu()
+    vol = (vol + 0.3 * vol.std() * torch.randn(vol.shape, generator=torch.Generator().manual_seed(1))).numpy()
+    r = mf.fit_model(replace(m, xyz=m.xyz @ rot(9).T + 40.0), vol, apix, res, origin_a=origin, check_hand=False,
+                     copies="auto", log=lambda s: None)
+    cps = r["copies"]
+    assert len(cps) == 4                                      # the placements are kept
+    own = [int(np.argmin([np.linalg.norm(c["model"].xyz.mean(0) - np.array(t)) for _, t in sites])) < 2 for c in cps]
+    assert own == [True, True, False, False]
+    assert r["confidence"]["copies_weaker"] == [3, 4] and r["confidence"]["level"] != "unique"
+    w = [x for x in r["warnings"] if "less well than copy 1" in x]
+    assert len(w) == 1 and "copies 3, 4" in w[0] and "copies = 2" in w[0]
+    # copies that score alike are not named
+    assert mf.weaker_copies([dict(copy=1, cc_search=0.85), dict(copy=2, cc_search=0.83)], 0.01) == []
+    assert mf.weaker_copies([dict(copy=1, cc_search=0.85), dict(copy=2, cc_search=0.70)], 0.2) == []

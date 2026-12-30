@@ -1,0 +1,775 @@
+{
+ "record": "regions-heldout-044",
+ "claim": "Region network section of the training documentation, paragraphs 'Validation of the shipped weights' and 'Public-data recipe' (and the region network's training README, 'Evaluation and shipping'); cited by Supplementary Note 16, paragraph 'Junk share' (campaign row 41, region-map part)",
+ "claim_files": [
+  "docs/training.md",
+  "training/regions/README.md"
+ ],
+ "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+ "card": "NVIDIA GeForce RTX 5090 (one card)",
+ "hardware": {
+  "gpu": "NVIDIA GeForce RTX 5090, 32607 MiB",
+  "cpu": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+  "threads": 32,
+  "mem_gib": 122,
+  "driver": "620.73.04",
+  "torch_cuda": "2.14.1+cu130"
+ },
+ "protocol": {
+  "bundle": "campaign bundle TBC-pick (misc), zl_row41.sh (row 41, region-map part), ported to a machine holding copies of the picking sets as run_row41.sh (development tree, with parse_row41.py that wrote this file); same two steps and arguments",
+  "step_1": "regions_heldout.py cryoppp_10081 cryoppp_10345c bgal dz_hold with the commit's shipped regions.pt: every second micrograph of each set, then every k-th of those, k the integer part of their number divided by 60 (at least 1; --max-mics 60, the default); P(ice) over half a diameter around each true particle, each CryoPPP-excluded particle and each map pixel, at the limits 0.05, 0.1, 0.2, 0.3 and 0.5",
+  "step_2": "run.sh of the region network's training folder with REGIONS_TEST='cryoppp_10081 cryoppp_10345c bgal': regions_data.py on the seven public training sets (cryoppp_10017 cryoppp_10005 t20s cryoppp_10075 cryoppp_10077 cryoppp_10093 cryoppp_10240), train_regions.py labels --auto per set, train_regions.py train (15 % of each folder held out by seed 0 for checkpoint selection; 100 epochs, batch 32, crop 192, lr 1e-3, seed 0), then regions_heldout.py on the three public held-out sets with the new weights",
+  "sets": "the picking archive's sets (meta.json, mics.csv, truth.csv, excluded.csv and each micrograph's <stem>.npy in the b4 folder, at <= 4 A/px), copied with rsync -aL and checked against the source's file counts and byte totals; every micrograph's b4 file was present, so no full-size micrograph was read. cryoppp_10345c = EMPIAR-10345 (CryoPPP particles scaled to the 1.345 A/px micrographs); bgal = beta-galactosidase (the 24 EMPIAR-10204 tutorial micrographs); dz_hold = held-out micrographs of our set C (private)",
+  "process": "one process chain under nice 10 in a systemd scope with MemoryMax 36G and no swap, OMP threads 8, the card's exclusive lock held"
+ },
+ "deviations": [
+  "Card and machine: one RTX 5090 instead of a card of the campaign's first machine (RTX PRO 4000 / 6000 Blackwell); the numbers are quality numbers, the seconds are not comparable with the documentation's RTX 2080 Ti times.",
+  "Python environment: PyTorch 2.14.1 with CUDA 13.0 (the protocol machine's environment has PyTorch 2.11.0 with CUDA 12.8).",
+  "Code: the commit's tracked files (git ls-files, 4,471 files) unpacked into a folder instead of a git worktree of a clone; same content.",
+  "No blob-pick arm exists for these sets (as on the protocol machine): regions_heldout.py's 'blob picks removed' counts no picks (n 0) and is not a measurement.",
+  "Sets: copies of the picking archive's sets (rsync -aL, file counts and byte totals checked against the source) instead of links to the archive; the run read the same files."
+ ],
+ "checks": {
+  "split": "the run's checkpoint split is identical, folder by folder, to the commit's split.json in the region network's training folder (train and checkpoint micrographs: 71 and 13, 25 and 4, 16 and 3, 254 and 45, 255 and 45, 251 and 44, 254 and 45)",
+  "sets": "all 11 sets matched the source's file counts and byte totals (12,166,745,072 bytes, 2,285 files) before the run",
+  "smoke": "ROW41_SMOKE=1 (shipped network, bgal, 6 micrographs) before the run: rc 0"
+ },
+ "text": {
+  "docs/training.md, Validation of the shipped weights": {
+   "before": "true particles kept 100 % on EMPIAR-10081, 100 % on EMPIAR-10345, 100 % on beta-galactosidase and 99.0 % on held-out micrographs of our set C; picks removed 0.0 %, 0.0 %, 0.1 % and 2.5 %",
+   "measured": "true particles kept 100.00 %, 100.00 %, 100.00 % and 99.02 % (shipped[*].limits['0.05'].truth_kept); picks removed: not measured (no blob-pick arm for these sets); area marked not ice 0.0 %, 0.1 %, 0.4 % and 4.7 % (shipped[*].limits['0.05'].area_removed)"
+  },
+  "docs/training.md, Public-data recipe": {
+   "before": "1,126 training and 199 checkpoint micrographs, 100 epochs: 249 s on an RTX 2080 Ti, 430 s with binning and labelling; kept 100 % of the true particles on EMPIAR-10081 and EMPIAR-10345 and 99.96 % on beta-galactosidase, and removed none of the blob picks; marked 0.0 %, 0.3 % and 0.8 % of the micrograph area as not ice, against 0.0 %, 0.1 % and 0.4 % for the shipped network, which kept 100 % of the true particles on all three",
+   "measured": "1,126 training and 199 checkpoint micrographs; kept 100.00 %, 100.00 % and 99.96 % (public_recipe.heldout[*].limits['0.05'].truth_kept); blob picks: not measured; area not ice 0.0 %, 0.3 % and 0.8 % against 0.0 %, 0.1 % and 0.4 % for the shipped network, which kept 100.00 % on all three; seconds on the RTX 5090 (record only): training 78 s (public_recipe.train.training_s), 113 s with binning and labelling (run.seconds - run.shipped_s)"
+  }
+ },
+ "run": {
+  "start": "2026-12-28 14:52:40",
+  "driver": "620.73.04",
+  "gpu_mem_used_at_start_mib": 1670,
+  "torch": "2.14.1+cu130",
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "smoke_rc": 0,
+  "shipped_rc": 0,
+  "shipped_s": 3,
+  "recipe_start": "2026-12-28 14:52:44",
+  "rc": 0,
+  "seconds": 116,
+  "end": "2026-12-28 14:54:37"
+ },
+ "shipped": {
+  "cryoppp_10081": {
+   "micrographs": 75,
+   "truth": 9852,
+   "limits": {
+    "0.05": {
+     "truth_kept": 1.0,
+     "excluded_removed": 0.0,
+     "excluded_n": 4042,
+     "area_removed": 0.0
+    },
+    "0.10": {
+     "truth_kept": 1.0,
+     "excluded_removed": 0.0,
+     "excluded_n": 4042,
+     "area_removed": 0.0
+    },
+    "0.20": {
+     "truth_kept": 1.0,
+     "excluded_removed": 0.0,
+     "excluded_n": 4042,
+     "area_removed": 0.001
+    },
+    "0.30": {
+     "truth_kept": 1.0,
+     "excluded_removed": 0.0,
+     "excluded_n": 4042,
+     "area_removed": 0.001
+    },
+    "0.50": {
+     "truth_kept": 1.0,
+     "excluded_removed": 0.0,
+     "excluded_n": 4042,
+     "area_removed": 0.001
+    }
+   }
+  },
+  "cryoppp_10345c": {
+   "micrographs": 74,
+   "truth": 3925,
+   "limits": {
+    "0.05": {
+     "truth_kept": 1.0,
+     "excluded_removed": 0.0,
+     "excluded_n": 2270,
+     "area_removed": 0.001
+    },
+    "0.10": {
+     "truth_kept": 1.0,
+     "excluded_removed": 0.0,
+     "excluded_n": 2270,
+     "area_removed": 0.002
+    },
+    "0.20": {
+     "truth_kept": 1.0,
+     "excluded_removed": 0.0,
+     "excluded_n": 2270,
+     "area_removed": 0.003
+    },
+    "0.30": {
+     "truth_kept": 1.0,
+     "excluded_removed": 0.0,
+     "excluded_n": 2270,
+     "area_removed": 0.004
+    },
+    "0.50": {
+     "truth_kept": 1.0,
+     "excluded_removed": 0.0,
+     "excluded_n": 2270,
+     "area_removed": 0.004
+    }
+   }
+  },
+  "bgal": {
+   "micrographs": 12,
+   "truth": 2245,
+   "limits": {
+    "0.05": {
+     "truth_kept": 1.0,
+     "excluded_removed": 0.0,
+     "excluded_n": 0,
+     "area_removed": 0.004
+    },
+    "0.10": {
+     "truth_kept": 0.9996,
+     "excluded_removed": 0.0,
+     "excluded_n": 0,
+     "area_removed": 0.007
+    },
+    "0.20": {
+     "truth_kept": 0.9978,
+     "excluded_removed": 0.0,
+     "excluded_n": 0,
+     "area_removed": 0.01
+    },
+    "0.30": {
+     "truth_kept": 0.9973,
+     "excluded_removed": 0.0,
+     "excluded_n": 0,
+     "area_removed": 0.012
+    },
+    "0.50": {
+     "truth_kept": 0.9964,
+     "excluded_removed": 0.0,
+     "excluded_n": 0,
+     "area_removed": 0.014
+    }
+   }
+  },
+  "dz_hold": {
+   "micrographs": 75,
+   "truth": 3463,
+   "limits": {
+    "0.05": {
+     "truth_kept": 0.9902,
+     "excluded_removed": 0.0,
+     "excluded_n": 0,
+     "area_removed": 0.047
+    },
+    "0.10": {
+     "truth_kept": 0.9792,
+     "excluded_removed": 0.0,
+     "excluded_n": 0,
+     "area_removed": 0.067
+    },
+    "0.20": {
+     "truth_kept": 0.9679,
+     "excluded_removed": 0.0,
+     "excluded_n": 0,
+     "area_removed": 0.107
+    },
+    "0.30": {
+     "truth_kept": 0.9437,
+     "excluded_removed": 0.0,
+     "excluded_n": 0,
+     "area_removed": 0.173
+    },
+    "0.50": {
+     "truth_kept": 0.8819,
+     "excluded_removed": 0.0,
+     "excluded_n": 0,
+     "area_removed": 0.271
+    }
+   }
+  }
+ },
+ "public_recipe": {
+  "data": {
+   "cryoppp_10017": {
+    "micrographs": 84,
+    "diameter_a": 180.0,
+    "cutoffs": {
+     "film": 0.03,
+     "thick": -0.048,
+     "edge": 2.0,
+     "cont": -0.03
+    },
+    "label_fractions": {
+     "ice": 0.368,
+     "film": 0.0,
+     "thick": 0.002,
+     "edge": 0.003,
+     "contamination": 0.001,
+     "unlabelled": 0.626
+    }
+   },
+   "cryoppp_10005": {
+    "micrographs": 29,
+    "diameter_a": 150.0,
+    "cutoffs": {
+     "film": 0.03,
+     "thick": -0.04,
+     "edge": 2.0,
+     "cont": -0.03
+    },
+    "label_fractions": {
+     "ice": 0.215,
+     "film": 0.0,
+     "thick": 0.02,
+     "edge": 0.003,
+     "contamination": 0.0,
+     "unlabelled": 0.762
+    }
+   },
+   "t20s": {
+    "micrographs": 19,
+    "diameter_a": 120.0,
+    "cutoffs": {
+     "film": 0.03,
+     "thick": -0.04,
+     "edge": 2.0,
+     "cont": -0.03
+    },
+    "label_fractions": {
+     "ice": 0.337,
+     "film": 0.0,
+     "thick": 0.0,
+     "edge": 0.0,
+     "contamination": 0.0,
+     "unlabelled": 0.663
+    }
+   },
+   "cryoppp_10075": {
+    "micrographs": 299,
+    "diameter_a": 229.7,
+    "cutoffs": {
+     "film": 0.035,
+     "thick": -0.04,
+     "edge": 2.0,
+     "cont": -0.03
+    },
+    "label_fractions": {
+     "ice": 0.111,
+     "film": 0.002,
+     "thick": 0.001,
+     "edge": 0.002,
+     "contamination": 0.002,
+     "unlabelled": 0.883
+    }
+   },
+   "cryoppp_10077": {
+    "micrographs": 300,
+    "diameter_a": 213.0,
+    "cutoffs": {
+     "film": 0.03,
+     "thick": -0.04,
+     "edge": 2.0,
+     "cont": -0.03
+    },
+    "label_fractions": {
+     "ice": 0.238,
+     "film": 0.0,
+     "thick": 0.001,
+     "edge": 0.0,
+     "contamination": 0.0,
+     "unlabelled": 0.76
+    }
+   },
+   "cryoppp_10093": {
+    "micrographs": 295,
+    "diameter_a": 178.4,
+    "cutoffs": {
+     "film": 0.03,
+     "thick": -0.04,
+     "edge": 2.0,
+     "cont": -0.03
+    },
+    "label_fractions": {
+     "ice": 0.297,
+     "film": 0.0,
+     "thick": 0.0,
+     "edge": 0.0,
+     "contamination": 0.0,
+     "unlabelled": 0.703
+    }
+   },
+   "cryoppp_10240": {
+    "micrographs": 299,
+    "diameter_a": 145.3,
+    "cutoffs": {
+     "film": 0.03,
+     "thick": -0.04,
+     "edge": 2.0,
+     "cont": -0.03
+    },
+    "label_fractions": {
+     "ice": 0.349,
+     "film": 0.0,
+     "thick": 0.001,
+     "edge": 0.006,
+     "contamination": 0.0,
+     "unlabelled": 0.643
+    }
+   }
+  },
+  "train": {
+   "train_micrographs": 1126,
+   "checkpoint_micrographs": 199,
+   "class_weights": [
+    0.09,
+    1.86,
+    0.66,
+    0.98,
+    1.41
+   ],
+   "parameters": 91317,
+   "epochs_run": 100,
+   "kept_epoch": 80,
+   "kept_score": 2.63,
+   "training_s": 78,
+   "evaluations": [
+    {
+     "epoch": 5,
+     "loss": 1.0414,
+     "val": {
+      "ice": 0.803,
+      "film": 0.663,
+      "thick": 0.0,
+      "edge": 0.425,
+      "contamination": 0.666,
+      "ice>=0.2": 0.8374
+     },
+     "score": 2.113,
+     "seconds": 5
+    },
+    {
+     "epoch": 10,
+     "loss": 0.4622,
+     "val": {
+      "ice": 0.834,
+      "film": 0.031,
+      "thick": 0.0,
+      "edge": 0.763,
+      "contamination": 0.484,
+      "ice>=0.2": 0.8657
+     },
+     "score": 2.051,
+     "seconds": 9
+    },
+    {
+     "epoch": 15,
+     "loss": 0.2533,
+     "val": {
+      "ice": 0.994,
+      "film": 0.0,
+      "thick": 0.0,
+      "edge": 0.71,
+      "contamination": 0.374,
+      "ice>=0.2": 0.9964
+     },
+     "score": 2.264,
+     "seconds": 13
+    },
+    {
+     "epoch": 20,
+     "loss": 0.1918,
+     "val": {
+      "ice": 0.988,
+      "film": 0.076,
+      "thick": 0.273,
+      "edge": 0.76,
+      "contamination": 0.575,
+      "ice>=0.2": 0.9937
+     },
+     "score": 2.408,
+     "seconds": 17
+    },
+    {
+     "epoch": 25,
+     "loss": 0.1823,
+     "val": {
+      "ice": 0.942,
+      "film": 0.087,
+      "thick": 0.714,
+      "edge": 0.582,
+      "contamination": 0.923,
+      "ice>=0.2": 0.9581
+     },
+     "score": 2.493,
+     "seconds": 20
+    },
+    {
+     "epoch": 30,
+     "loss": 0.1669,
+     "val": {
+      "ice": 0.993,
+      "film": 0.0,
+      "thick": 0.438,
+      "edge": 0.617,
+      "contamination": 0.934,
+      "ice>=0.2": 0.9968
+     },
+     "score": 2.491,
+     "seconds": 24
+    },
+    {
+     "epoch": 35,
+     "loss": 0.1313,
+     "val": {
+      "ice": 0.991,
+      "film": 0.0,
+      "thick": 0.002,
+      "edge": 0.822,
+      "contamination": 0.752,
+      "ice>=0.2": 0.9952
+     },
+     "score": 2.384,
+     "seconds": 28
+    },
+    {
+     "epoch": 40,
+     "loss": 0.138,
+     "val": {
+      "ice": 0.934,
+      "film": 0.161,
+      "thick": 0.717,
+      "edge": 0.765,
+      "contamination": 0.646,
+      "ice>=0.2": 0.9764
+     },
+     "score": 2.525,
+     "seconds": 32
+    },
+    {
+     "epoch": 45,
+     "loss": 0.0962,
+     "val": {
+      "ice": 0.993,
+      "film": 0.0,
+      "thick": 0.487,
+      "edge": 0.808,
+      "contamination": 0.866,
+      "ice>=0.2": 0.9966
+     },
+     "score": 2.533,
+     "seconds": 36
+    },
+    {
+     "epoch": 50,
+     "loss": 0.1001,
+     "val": {
+      "ice": 0.991,
+      "film": 0.0,
+      "thick": 0.276,
+      "edge": 0.873,
+      "contamination": 0.765,
+      "ice>=0.2": 0.9955
+     },
+     "score": 2.47,
+     "seconds": 40
+    },
+    {
+     "epoch": 55,
+     "loss": 0.1148,
+     "val": {
+      "ice": 0.989,
+      "film": 0.04,
+      "thick": 0.3,
+      "edge": 0.85,
+      "contamination": 0.725,
+      "ice>=0.2": 0.9953
+     },
+     "score": 2.469,
+     "seconds": 43
+    },
+    {
+     "epoch": 60,
+     "loss": 0.1411,
+     "val": {
+      "ice": 0.99,
+      "film": 0.012,
+      "thick": 0.529,
+      "edge": 0.826,
+      "contamination": 0.92,
+      "ice>=0.2": 0.9946
+     },
+     "score": 2.561,
+     "seconds": 47
+    },
+    {
+     "epoch": 65,
+     "loss": 0.0728,
+     "val": {
+      "ice": 0.991,
+      "film": 0.011,
+      "thick": 0.475,
+      "edge": 0.848,
+      "contamination": 0.913,
+      "ice>=0.2": 0.9953
+     },
+     "score": 2.552,
+     "seconds": 51
+    },
+    {
+     "epoch": 70,
+     "loss": 0.106,
+     "val": {
+      "ice": 0.989,
+      "film": 0.009,
+      "thick": 0.731,
+      "edge": 0.906,
+      "contamination": 0.848,
+      "ice>=0.2": 0.9941
+     },
+     "score": 2.612,
+     "seconds": 55
+    },
+    {
+     "epoch": 75,
+     "loss": 0.0758,
+     "val": {
+      "ice": 0.992,
+      "film": 0.033,
+      "thick": 0.628,
+      "edge": 0.9,
+      "contamination": 0.866,
+      "ice>=0.2": 0.9953
+     },
+     "score": 2.597,
+     "seconds": 59
+    },
+    {
+     "epoch": 80,
+     "loss": 0.0938,
+     "val": {
+      "ice": 0.992,
+      "film": 0.029,
+      "thick": 0.72,
+      "edge": 0.88,
+      "contamination": 0.928,
+      "ice>=0.2": 0.9952
+     },
+     "score": 2.63,
+     "seconds": 63
+    },
+    {
+     "epoch": 85,
+     "loss": 0.0899,
+     "val": {
+      "ice": 0.992,
+      "film": 0.004,
+      "thick": 0.698,
+      "edge": 0.875,
+      "contamination": 0.876,
+      "ice>=0.2": 0.9953
+     },
+     "score": 2.604,
+     "seconds": 67
+    },
+    {
+     "epoch": 90,
+     "loss": 0.0704,
+     "val": {
+      "ice": 0.991,
+      "film": 0.002,
+      "thick": 0.661,
+      "edge": 0.897,
+      "contamination": 0.882,
+      "ice>=0.2": 0.9945
+     },
+     "score": 2.599,
+     "seconds": 70
+    },
+    {
+     "epoch": 95,
+     "loss": 0.0996,
+     "val": {
+      "ice": 0.992,
+      "film": 0.003,
+      "thick": 0.672,
+      "edge": 0.898,
+      "contamination": 0.86,
+      "ice>=0.2": 0.9949
+     },
+     "score": 2.598,
+     "seconds": 74
+    },
+    {
+     "epoch": 100,
+     "loss": 0.0671,
+     "val": {
+      "ice": 0.992,
+      "film": 0.004,
+      "thick": 0.642,
+      "edge": 0.906,
+      "contamination": 0.869,
+      "ice>=0.2": 0.9948
+     },
+     "score": 2.595,
+     "seconds": 78
+    }
+   ]
+  },
+  "heldout": {
+   "cryoppp_10081": {
+    "micrographs": 75,
+    "truth": 9852,
+    "limits": {
+     "0.05": {
+      "truth_kept": 1.0,
+      "excluded_removed": 0.0,
+      "excluded_n": 4042,
+      "area_removed": 0.0
+     },
+     "0.10": {
+      "truth_kept": 1.0,
+      "excluded_removed": 0.0,
+      "excluded_n": 4042,
+      "area_removed": 0.001
+     },
+     "0.20": {
+      "truth_kept": 1.0,
+      "excluded_removed": 0.0,
+      "excluded_n": 4042,
+      "area_removed": 0.001
+     },
+     "0.30": {
+      "truth_kept": 1.0,
+      "excluded_removed": 0.0,
+      "excluded_n": 4042,
+      "area_removed": 0.002
+     },
+     "0.50": {
+      "truth_kept": 0.9999,
+      "excluded_removed": 0.001,
+      "excluded_n": 4042,
+      "area_removed": 0.002
+     }
+    }
+   },
+   "cryoppp_10345c": {
+    "micrographs": 74,
+    "truth": 3925,
+    "limits": {
+     "0.05": {
+      "truth_kept": 1.0,
+      "excluded_removed": 0.0,
+      "excluded_n": 2270,
+      "area_removed": 0.003
+     },
+     "0.10": {
+      "truth_kept": 1.0,
+      "excluded_removed": 0.0,
+      "excluded_n": 2270,
+      "area_removed": 0.003
+     },
+     "0.20": {
+      "truth_kept": 1.0,
+      "excluded_removed": 0.0,
+      "excluded_n": 2270,
+      "area_removed": 0.004
+     },
+     "0.30": {
+      "truth_kept": 1.0,
+      "excluded_removed": 0.0,
+      "excluded_n": 2270,
+      "area_removed": 0.004
+     },
+     "0.50": {
+      "truth_kept": 1.0,
+      "excluded_removed": 0.0,
+      "excluded_n": 2270,
+      "area_removed": 0.004
+     }
+    }
+   },
+   "bgal": {
+    "micrographs": 12,
+    "truth": 2245,
+    "limits": {
+     "0.05": {
+      "truth_kept": 0.9996,
+      "excluded_removed": 0.0,
+      "excluded_n": 0,
+      "area_removed": 0.008
+     },
+     "0.10": {
+      "truth_kept": 0.9987,
+      "excluded_removed": 0.0,
+      "excluded_n": 0,
+      "area_removed": 0.01
+     },
+     "0.20": {
+      "truth_kept": 0.9969,
+      "excluded_removed": 0.0,
+      "excluded_n": 0,
+      "area_removed": 0.012
+     },
+     "0.30": {
+      "truth_kept": 0.9964,
+      "excluded_removed": 0.0,
+      "excluded_n": 0,
+      "area_removed": 0.013
+     },
+     "0.50": {
+      "truth_kept": 0.9955,
+      "excluded_removed": 0.0,
+      "excluded_n": 0,
+      "area_removed": 0.015
+     }
+    }
+   }
+  },
+  "split": {
+   "cryoppp_10017": {
+    "train": 71,
+    "checkpoint": 13
+   },
+   "cryoppp_10005": {
+    "train": 25,
+    "checkpoint": 4
+   },
+   "t20s": {
+    "train": 16,
+    "checkpoint": 3
+   },
+   "cryoppp_10075": {
+    "train": 254,
+    "checkpoint": 45
+   },
+   "cryoppp_10077": {
+    "train": 255,
+    "checkpoint": 45
+   },
+   "cryoppp_10093": {
+    "train": 251,
+    "checkpoint": 44
+   },
+   "cryoppp_10240": {
+    "train": 254,
+    "checkpoint": 45
+   }
+  }
+ }
+}

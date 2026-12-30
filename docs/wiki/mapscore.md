@@ -72,9 +72,8 @@ each particle's probability of being real is one minus the local false-discovery
 $$p_{\mathrm{real}}(z) = 1 - \pi_0 \frac{f_0(z)}{f(z)}$$
 
 from smoothed histograms of the controls ($f_0$) and the particles ($f$), made non-decreasing in $z$. Real particles that score
-like controls are counted in $\pi_0$, so with weak signal $\pi_0$ is too high and $p_{\mathrm{real}}$ too low: on a
-simulated set of 75 % real particles at SNR 0.02, particles with $p_{\mathrm{real}}$ 0.1-0.3 were 73 % real, 0.5-0.7
-87 %. Read $p_{\mathrm{real}}$ as a ranking and a lower bound, not as a probability. The default
+like controls are counted in $\pi_0$, so with weak signal $\pi_0$ is too high and $p_{\mathrm{real}}$ too low. Read
+$p_{\mathrm{real}}$ as a ranking and a lower bound, not as a probability. The default
 threshold is the controls' $1 - $ `keep_fpr` quantile (5 % of structureless images pass); at a threshold the expected
 share of structureless particles among those kept is $\pi_0 \cdot \mathrm{FPR} \cdot N / N_{\mathrm{kept}}$.
 
@@ -84,15 +83,6 @@ the interval's lower bound exceeds both `propose_over_chance` times the chance r
 (0.4) times the median share of the 10 best classes of at least 100 particles - the share of real particles that fits depends on the SNR, so the bar is
 relative to the data set's best. The proposals are a ranking aid, not a test: the intervals are not corrected for the
 number of classes, and the null is structureless noise only (compact junk of the particle's size can pass, below).
-
-## A worked example
-
-On the whole particle stack of INX-6 (EMPIAR-10291; 230,472 particles, a Class2D with 80 classes), scored against a
-refined map at the defaults, the default threshold kept 68 % of the particles of a manual 2D selection and 12.5 % of
-those the selection had rejected. All 21 proposed classes were among the 25 that the manual selection kept (precision
-1.00, recall 0.89 of the particles). On a simulated set at SNR 0.1 with 75 % structured images (50 % particles, 25 %
-uniform spheres of the particle's diameter), `real_share` read 71 % and the reported false-discovery rate 3.0 % against
-2.8 % true; the spheres passed the default threshold at 89 %, the particles at 48 %.
 
 ## The algorithm
 
@@ -155,21 +145,20 @@ The per-class shares with their Wilson intervals:
 - The histogram of $z$ for particles against controls (on the job page, with a movable threshold): real particles
   form a shoulder or a second mode to the right of the controls.
 - `real_share` ($1 - \pi_0$) is a lower bound on the share of particles that differ from the controls: $\pi_0$ counts
-  every particle that scores like a control, and weak real particles do. A simulated set of 75 % real particles at
-  SNR 0.02 read 26 to 30 %.
+  every particle that scores like a control, and weak real particles do.
 - `kept_share` is the share above the threshold; `fdr` the expected share of structureless images among those kept.
   Structureless means pure noise: compact junk of the particle's size and shape scores as real.
 - Per class: the share that fits with its interval, the share kept, the proposal. A class of real particles sits far
   above the chance rate; a noise-attractor class at it.
-- On simulated images (600 of each kind, signal-to-noise ratio about 0.1, 16 Å), 99 % of particles, none of the
-  pure-noise images and 30 % of images of another globular object of the same size fit.
-- Where it helps: junk that 2D selection left in (the worked example).
+- On simulated images (600 of each kind, signal-to-noise ratio about 0.1, 16 Å), more than half of the particles fit,
+  fewer than 5 % of the pure-noise images, and images of another globular object of the same size fit at less than half
+  the particles' rate (measured by tests/test_mapscore.py::test_mapscore_separates_particles_from_junk).
+- Where it helps: junk that 2D selection left in.
 
 ## Pitfalls
 
-- **A set already cleaned in 2D.** On INX-6 after selection (99,618 particles) the 15 % removed were
-  the weakest particles, not junk (they refine to 4.25 Å against 3.97 Å for a random 15k), and the kept set refines
-  like a random subset of its size (3.68 against 3.67 Å), no better than keeping all (3.65 Å). Judge a selection by
+- **A set already cleaned in 2D.** After a good 2D selection the particles removed by the threshold can be the
+  weakest particles rather than junk, and the kept set need not refine better than all particles. Judge a selection by
   refining it, against a random subset of the same size.
 - **Compact junk of the right size** scores as real; use the per-class shares and the 2D classes to catch it.
 - **The score does not identify the protein.** At 16 to 20 Å it tells particle-like density of the right size from

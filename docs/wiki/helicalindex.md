@@ -142,8 +142,7 @@ A chosen symmetry filling a refinement's helical settings:
 | Setting | Default | What it changes |
 |---|---|---|
 | `rise_min_a`, `rise_max_a` | 1, 30 | The rise window (Å per subunit) the lattices are generated in. |
-| `point_group` | search | search: every $C_n$ up to `cn_max`, the best lattice of each listed; or one fixed group (C1 for a C1 refinement, C2, ...): only its lattices are indexed. |
-| `cn_max` | 6 | The largest $C_n$ about the axis that the search tries. |
+| `point_group` | C1 | The point group about the axis, as the user states it (C1 for a C1 refinement, C2, ...): only its lattices are indexed. |
 | `radius_a` | 0 | The filament's outer radius (Å), which sets each line's Bessel orders. 0: half the picking's filament width or the class average's edge (segments), the radial profile (map). |
 | `consensus` | on | Segments: rank by all segments and the largest classes together; off: all segments only. |
 | `coarse_res_a` | 0 | The coarse operators listed are coarser than this (Å). 0: the map's resolution, or the spectra's Nyquist. |
@@ -171,12 +170,9 @@ of 5.8 Å unless noted):
 | Data | Lines | True symmetry | Rank of the truth |
 |---|---|---|---|
 | TMV (EMPIAR-13339), 13,186 segments in 30 classes | | 1.40 Å / 22.04° | 2nd (first: 1.368 Å / 21.60°, the same 22.8 Å pitch), also on spectra recomputed at 3.65 Å |
-| TMV, another classification, 14,078 segments | 1-start pitch 22.84 to 22.88 Å (true 22.87 Å) and the 68.5 Å repeat found | 1.3997 Å / 22.036° | 3rd (after 1.459 Å / 22.98° and 1.371 Å / 21.60°) |
-| TMV, the helically refined map (2.33 Å, side views at 1.28 Å per pixel) | 25 | as above | 7th of nine lattices of the same pitch and repeat |
-| TMV, the C1 map before helical refinement (3.96 Å at 1.83 Å per pixel, axis 48.7° from z, found) | 13 | as above | not among the first two; the same family |
 | MAVS (EMPIAR-10031), 11,711 segments | 3 (40, 18 and 11.4 Å) | 5.06 Å / 101.21° | 1st (5.02 Å / 101.3°); on spectra recomputed at the stack's Nyquist, not among the first ten |
 
-Every source finds the pitch and the repeat; what it cannot always tell is the number of subunits per turn, because
+Both find the pitch; what an index cannot always tell is the number of subunits per turn, because
 lattices of one pitch differ only in the orders they give the high-order lines. Ranking by the sum over all segments
 alone put the TMV truth first on the 5.8 Å spectra but lost the MAVS lattice, which is why the consensus over classes
 is the default. Such a family of candidates is what [[helicalsearch]] (*Search a map with this index*) or helical

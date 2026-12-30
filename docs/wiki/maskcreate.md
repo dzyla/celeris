@@ -142,7 +142,8 @@ by 3 Å, and the edge falls from 1 to 0 over the next 6 Å, so the mask reaches 
 
 **Masks made elsewhere.** The dynamic masks inside refinements (`mask` auto) and Sharpen's automatic mask are made by
 the same procedure with their own parameters. A refinement's dynamic mask is low-passed to 1.5 times the map's
-resolution, at least 8 Å and at most 15 Å, at 5 noise standard deviations, with the same 3 Å growth and 6 Å edge as
+resolution, at least 8 Å and at most 15 Å (the final and report masks: at most a quarter of the box but never
+below 15 Å, [[masks-sharpening]]), at 5 noise standard deviations, with the same 3 Å growth and 6 Å edge as
 here (`mask_tighten` can narrow it at high resolution; for a small particle the extension grows while the mask
 correction decides the FSC's crossing, [[masks-sharpening]]). Sharpen's mask (`mask` halves) is low-passed to 15 Å,
 with a floor of 5 % of the peak instead of 3 % and a soft edge of max(8 Å, 6 pixels).

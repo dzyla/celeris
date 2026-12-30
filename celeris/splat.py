@@ -5,8 +5,9 @@
 
 """Fused GPU kernels (Triton) for the two hot loops of 3D refinement: inserting image spectra into a Volume's
 half-grid accumulators (trilinear splatting with the Friedel mate rule) and sampling central slices (projection);
-Polish's track gradient (ramp_grad: the phase-ramp sums of every particle's frames, polish._fit_tracks_box); and the
-symmetrisation of accumulators by resampling (symmetrize: Volume.symmetrize's sum, one grid point per lane).
+Polish's track gradient (ramp_grad: the phase-ramp sums of every particle's frames, polish._fit_tracks_box); the
+symmetrisation of accumulators by resampling (symmetrize: Volume.symmetrize's sum, one grid point per lane); and
+motion correction's shifted, dose-weighted sums over the frames of a tile (tile_sums: preprocess._local_sums).
 
 The torch paths in abinitio.Volume build every intermediate as a tensor - the 3D coordinates of every point, eight
 index and value arrays per point for index_add_, grid_sample's normalised grid and its two-channel output - and the
@@ -59,7 +60,8 @@ def enabled(t: torch.Tensor, scatter: bool = False, score: bool = False) -> bool
         if sc != "1" and t.is_cuda:
             if gpu.is_rocm():
                 return False
-    if not (t.is_cuda or (_interpret() and t.device.type == "cpu")):
+    if not (t.is_cuda or (t.device.type == "xpu" and os.environ.get("CELERIS_XPU_TRITON", "1") != "0")
+            or (_interpret() and t.device.type == "cpu")):
         return False
     if scatter and t.is_cuda and _old_nvidia(t):
         return False
@@ -395,6 +397,110 @@ def _build():
         tl.store(o9 + 8, tl.sum(c22, axis=0))
 
     @triton.jit
+    def _score_tile_kernel(cross_ptr, pw_ptr, ft_ptr, a_ptr, rows_ptr, q_ptr, c2_ptr, kx_ptr, ky_ptr, chk_ptr,
+                           exr_ptr, exi_ptr, eyr_ptr, eyi_ptr, J, NT, P, G, half_g, sc, sz, sy, sx,
+                           JT: tl.constexpr, BLOCK: tl.constexpr):
+        # _score_kernel's sums with JT orientations of one row per program: the row's frequencies, q, c2 and the
+        # shift phases are read once per block of frequencies for all JT slices (one program per orientation read
+        # them J times)
+        pid = tl.program_id(0).to(tl.int64)
+        r = pid // NT
+        j = (pid % NT) * JT + tl.arange(0, JT)
+        mj = j < J
+        i = tl.load(rows_ptr + r).to(tl.int64)
+        a = a_ptr + (r * J + j) * 9
+        a0 = tl.load(a + 0, mask=mj, other=0.0)[:, None]
+        a1 = tl.load(a + 1, mask=mj, other=0.0)[:, None]
+        a2 = tl.load(a + 2, mask=mj, other=0.0)[:, None]
+        a3 = tl.load(a + 3, mask=mj, other=0.0)[:, None]
+        a4 = tl.load(a + 4, mask=mj, other=0.0)[:, None]
+        a5 = tl.load(a + 5, mask=mj, other=0.0)[:, None]
+        pw = tl.zeros((JT, BLOCK), dtype=tl.float32)
+        c00 = tl.zeros((JT, BLOCK), dtype=tl.float32)
+        c01 = tl.zeros((JT, BLOCK), dtype=tl.float32)
+        c02 = tl.zeros((JT, BLOCK), dtype=tl.float32)
+        c10 = tl.zeros((JT, BLOCK), dtype=tl.float32)
+        c11 = tl.zeros((JT, BLOCK), dtype=tl.float32)
+        c12 = tl.zeros((JT, BLOCK), dtype=tl.float32)
+        c20 = tl.zeros((JT, BLOCK), dtype=tl.float32)
+        c21 = tl.zeros((JT, BLOCK), dtype=tl.float32)
+        c22 = tl.zeros((JT, BLOCK), dtype=tl.float32)
+        for f0 in range(0, P, BLOCK):
+            p = f0 + tl.arange(0, BLOCK)
+            m1 = p < P
+            kx = tl.load(kx_ptr + p, mask=m1, other=0.0)[None, :]
+            ky = tl.load(ky_ptr + p, mask=m1, other=0.0)[None, :]
+            m = mj[:, None] & m1[None, :]
+            qx = kx * a0 + ky * a3 + half_g
+            qy = kx * a1 + ky * a4 + half_g
+            qz = kx * a2 + ky * a5 + half_g
+            x0f = tl.floor(qx)
+            y0f = tl.floor(qy)
+            z0f = tl.floor(qz)
+            fx = qx - x0f
+            fy = qy - y0f
+            fz = qz - z0f
+            x0 = x0f.to(tl.int64)
+            y0 = y0f.to(tl.int64)
+            z0 = z0f.to(tl.int64)
+            pr = tl.zeros((JT, BLOCK), dtype=tl.float32)
+            pi = tl.zeros((JT, BLOCK), dtype=tl.float32)
+            for dz in tl.static_range(2):
+                wz = fz if dz == 1 else 1.0 - fz
+                zz = z0 + dz
+                okz = (zz >= 0) & (zz < G)
+                for dy in tl.static_range(2):
+                    wy = fy if dy == 1 else 1.0 - fy
+                    yy = y0 + dy
+                    okzy = okz & (yy >= 0) & (yy < G)
+                    for dx in tl.static_range(2):
+                        wx = fx if dx == 1 else 1.0 - fx
+                        xx = x0 + dx
+                        ok = m & okzy & (xx >= 0) & (xx < G)
+                        o = zz * sz + yy * sy + xx * sx
+                        wt = wz * wy * wx
+                        pr += wt * tl.load(ft_ptr + o, mask=ok, other=0.0).to(tl.float32)
+                        pi += wt * tl.load(ft_ptr + o + sc, mask=ok, other=0.0).to(tl.float32)
+            c = tl.load(chk_ptr + p, mask=m1, other=0.0)[None, :]
+            pr = pr * c
+            pi = pi * c
+            ip = i * P + p
+            qr = tl.load(q_ptr + 2 * ip, mask=m1, other=0.0)[None, :]
+            qi = tl.load(q_ptr + 2 * ip + 1, mask=m1, other=0.0)[None, :]
+            pw += (pr * pr + pi * pi) * tl.load(c2_ptr + ip, mask=m1, other=0.0)[None, :]
+            zr = pr * qr - pi * qi
+            zi = pr * qi + pi * qr
+            er = tl.load(exr_ptr + p, mask=m1, other=0.0)[None, :]
+            ei = tl.load(exi_ptr + p, mask=m1, other=0.0)[None, :]
+            gr = tl.load(eyr_ptr + p, mask=m1, other=0.0)[None, :]
+            gi = tl.load(eyi_ptr + p, mask=m1, other=0.0)[None, :]
+            w0r = zr * gr + zi * gi
+            w0i = zi * gr - zr * gi
+            w2r = zr * gr - zi * gi
+            w2i = zi * gr + zr * gi
+            c00 += w0r * er + w0i * ei
+            c01 += w0r
+            c02 += w0r * er - w0i * ei
+            c10 += zr * er + zi * ei
+            c11 += zr
+            c12 += zr * er - zi * ei
+            c20 += w2r * er + w2i * ei
+            c21 += w2r
+            c22 += w2r * er - w2i * ei
+        o1 = r * J + j
+        tl.store(pw_ptr + o1, tl.sum(pw, axis=1), mask=mj)
+        o9 = cross_ptr + o1 * 9
+        tl.store(o9 + 0, tl.sum(c00, axis=1), mask=mj)
+        tl.store(o9 + 1, tl.sum(c01, axis=1), mask=mj)
+        tl.store(o9 + 2, tl.sum(c02, axis=1), mask=mj)
+        tl.store(o9 + 3, tl.sum(c10, axis=1), mask=mj)
+        tl.store(o9 + 4, tl.sum(c11, axis=1), mask=mj)
+        tl.store(o9 + 5, tl.sum(c12, axis=1), mask=mj)
+        tl.store(o9 + 6, tl.sum(c20, axis=1), mask=mj)
+        tl.store(o9 + 7, tl.sum(c21, axis=1), mask=mj)
+        tl.store(o9 + 8, tl.sum(c22, axis=1), mask=mj)
+
+    @triton.jit
     def _moments_kernel(mean_ptr, power_ptr, best_ptr, ft_ptr, a_ptr, w_ptr, e_ptr, best_j_ptr,
                         kx_ptr, ky_ptr, chk_ptr, J, P, G, half_g, sc, sz, sy, sx,
                         SH: tl.constexpr, BJ: tl.constexpr, BF: tl.constexpr):
@@ -645,9 +751,68 @@ def _build():
         if NCH == 4:
             tl.store(out_ptr + NCH * offs + 3, t3, mask=m)
 
+    @triton.jit
+    def _tile_sums_kernel(out_ptr, f_ptr, ey_ptr, ex_ptr, w_ptr, par_ptr, T, H, W, N: tl.constexpr,
+                          BLOCK: tl.constexpr):
+        # one tile per program row, BLOCK spectrum points per program: over the tile's N frame spectra F (complex,
+        # interleaved, frame-major: frame n of tile t at n T + t) the sums of F ramp, F ramp w (all frames, even frames,
+        # odd frames) - the ramp as its row factor times its column factor, w the dose weight of the frame at the point.
+        # Each spectrum value is read once, where the torch path wrote the ramps and rewrote the spectra twice. N
+        # constexpr: a movie job's frame count (and Triton's interpreter cannot loop to a runtime bound)
+        t = tl.program_id(0).to(tl.int64)
+        offs = tl.program_id(1).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
+        P = H * W
+        m = offs < P
+        y = offs // W
+        x = offs - y * W
+        sr = tl.zeros([BLOCK], dtype=tl.float32)
+        si = tl.zeros([BLOCK], dtype=tl.float32)
+        er = tl.zeros([BLOCK], dtype=tl.float32)
+        ei = tl.zeros([BLOCK], dtype=tl.float32)
+        qr = tl.zeros([BLOCK], dtype=tl.float32)
+        qi = tl.zeros([BLOCK], dtype=tl.float32)
+        for n in range(N):
+            b = n * T + t
+            of = 2 * (b * P + offs)
+            fr = tl.load(f_ptr + of, mask=m, other=0.0)
+            fi = tl.load(f_ptr + of + 1, mask=m, other=0.0)
+            oy = 2 * (b * H + y)
+            ar = tl.load(ey_ptr + oy, mask=m, other=0.0)
+            ai = tl.load(ey_ptr + oy + 1, mask=m, other=0.0)
+            ox = 2 * (b * W + x)
+            br = tl.load(ex_ptr + ox, mask=m, other=0.0)
+            bi = tl.load(ex_ptr + ox + 1, mask=m, other=0.0)
+            pr = ar * br - ai * bi
+            pi = ar * bi + ai * br
+            vr = fr * pr - fi * pi
+            vi = fr * pi + fi * pr
+            sr += vr
+            si += vi
+            w = tl.load(w_ptr + n * P + offs, mask=m, other=0.0)
+            even = tl.load(par_ptr + n) > 0.5
+            wr = vr * w
+            wi = vi * w
+            # (selected, not multiplied by 0 / 1: a frame's non-finite value stays out of the other parity's sum, as
+            # in the torch sums over every second frame)
+            er += tl.where(even, wr, 0.0)
+            ei += tl.where(even, wi, 0.0)
+            qr += tl.where(even, 0.0, wr)
+            qi += tl.where(even, 0.0, wi)
+        o = 2 * (t * 4 * P + offs)
+        tl.store(out_ptr + o, sr, mask=m)
+        tl.store(out_ptr + o + 1, si, mask=m)
+        tl.store(out_ptr + o + 2 * P, er + qr, mask=m)
+        tl.store(out_ptr + o + 2 * P + 1, ei + qi, mask=m)
+        tl.store(out_ptr + o + 4 * P, er, mask=m)
+        tl.store(out_ptr + o + 4 * P + 1, ei, mask=m)
+        tl.store(out_ptr + o + 6 * P, qr, mask=m)
+        tl.store(out_ptr + o + 6 * P + 1, qi, mask=m)
+
+    _K["tile_sums"] = _tile_sums_kernel
     _K["insert"], _K["project"], _K["support"] = _insert_kernel, _project_kernel, _support_kernel
     _K["symmetrize"] = _symmetrize_kernel
     _K["score"] = _score_kernel
+    _K["score_tile"] = _score_tile_kernel
     _K["moments"] = _moments_kernel
     _K["slices"] = _slices_kernel
     _K["ramp_grad"] = _ramp_grad_kernel
@@ -773,6 +938,17 @@ def score(ft: torch.Tensor, A: torch.Tensor, rows: torch.Tensor, q: torch.Tensor
     sc, sz, sy, sx = ft.stride()
     exr = torch.view_as_real(ex.resolve_conj().contiguous())
     eyr = torch.view_as_real(ey.resolve_conj().contiguous())
+    tile = score_tile(J, ft)
+    if tile is not None:
+        jt, blk, nw = tile
+        nt = triton_cdiv(J, jt)
+        go = gpu.launch(_K["score_tile"], (R * nt,), cross.device)
+        go(cross, pw, ft, A.float().contiguous(), rows.contiguous(),
+           torch.view_as_real(q.resolve_conj().contiguous()), c2.float().contiguous(),
+           kx.float().contiguous(), ky.float().contiguous(), chk.float().contiguous(),
+           exr[:, 0].contiguous(), exr[:, 1].contiguous(), eyr[:, 0].contiguous(), eyr[:, 1].contiguous(),
+           J, nt, P, ft.shape[-1], float(ft.shape[-1] // 2), sc, sz, sy, sx, JT=jt, BLOCK=blk, num_warps=nw)
+        return cross, pw
     go = gpu.launch(_K["score"], (R * J,), cross.device)
     go(cross, pw, ft, A.float().contiguous(), rows.contiguous(),
        torch.view_as_real(q.resolve_conj().contiguous()), c2.float().contiguous(),
@@ -784,6 +960,27 @@ def score(ft: torch.Tensor, A: torch.Tensor, rows: torch.Tensor, q: torch.Tensor
 
 
 SCORE_BLOCK = 128
+SCORE_TILE = (16, 64, 8)    # (orientations per program, frequencies per block, warps) of the tiled score kernel: one
+                            # program scores 16 orientations of a row, so the row's frequencies, q, c2 and shift phases
+                            # are read once per block for all of them. RTX 4500 Ada, 2,048 rows x 27 orientations
+                            # against random spectra (old kernel / tiled, ms): box 256 to k 87 float16 copy 161.9 /
+                            # 81.4, float32 215.6 / 134.7; box 336 to k 107 float32 336.4 / 239.1; box 256 to k 60
+                            # float16 143.1 / 33.0; box 150 to k 34 float32 73.1 / 18.2; 7 orientations 41.5 / 28.8;
+                            # scores equal to float32 rounding (largest difference 2.2e-5 of the largest score: the sums'
+                            # order). Other shapes measured: 32 x 32 x 8 1.3-2.5x, 16 x 64 x 16 1.2-4.3x, 4 x 128 x 8
+                            # 1.1-2.2x (bit for bit), 16 x 64 x 4 0.6-2.8x
+SCORE_TILE_MIN_J = 4        # rows with fewer orientations: one orientation per program (a tile would be mostly empty)
+
+
+def score_tile(J: int, t: torch.Tensor):
+    """(JT, BLOCK, warps) of the tiled score kernel for rows of J orientations on tensor t's device, or None: the
+    kernel with one orientation per program (fewer than SCORE_TILE_MIN_J orientations; ROCm and XPU, where the tiled
+    kernel was not measured; CELERIS_SPLAT_SCORE_TILE=0)."""
+    if J < SCORE_TILE_MIN_J or os.environ.get("CELERIS_SPLAT_SCORE_TILE", "1") == "0":
+        return None
+    if not t.is_cuda or gpu.is_rocm():
+        return None
+    return SCORE_TILE
 
 
 def score_warps(t: torch.Tensor) -> int:
@@ -851,6 +1048,24 @@ def ramp_grad(g: torch.Tensor, d: torch.Tensor, ky: torch.Tensor, kx: torch.Tens
     go = gpu.launch(_K["ramp_grad"], (n,), out.device)
     go(out, torch.view_as_real(g.resolve_conj().contiguous()), d.float().contiguous(),
        ky.float().contiguous(), kx.float().contiguous(), R, C, BR=max(1, 2048 // bc), BC=bc)
+    return out
+
+
+def tile_sums(ft: torch.Tensor, ey: torch.Tensor, ex: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
+    """Motion correction's sums over the frames of a batch of tiles (preprocess._local_sums): for tile spectra ft
+    (n, T, H, W) complex64 (n frames of T tiles), their shift ramps as row factors ey (n, T, H) and column factors ex
+    (n, T, W) (complex64) and the frames' dose weights w (n, H, W) float32, (T, 4, H, W) complex64 holding sum_n ft
+    ramp, sum_n ft ramp w, and that sum over the even and over the odd frames. As preprocess._tile_sums (the sums in
+    another order; the sum over all frames is the even plus the odd one): tests/test_splat.py compares them."""
+    n, T, H, W = ft.shape
+    out = torch.empty((T, 4, H, W), dtype=torch.complex64, device=ft.device)
+    if T * n * H * W == 0:
+        return out.zero_()
+    par = (torch.arange(n, device=ft.device) % 2 == 0).float()
+    go = gpu.launch(_K["tile_sums"], (T, triton_cdiv(H * W, BLOCK)), out.device)
+    go(torch.view_as_real(out), torch.view_as_real(ft.resolve_conj().contiguous()),
+       torch.view_as_real(ey.resolve_conj().contiguous()), torch.view_as_real(ex.resolve_conj().contiguous()),
+       w.float().contiguous(), par, T, H, W, N=n, BLOCK=BLOCK)
     return out
 
 

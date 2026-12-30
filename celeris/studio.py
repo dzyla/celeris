@@ -11,7 +11,7 @@ colours, plus styles of selections, labels, distances, one interface and the ren
 server side:
 
 - `sources(prj)`: what can be loaded - model and map jobs from the catalog (no walk of the project), model / map files
-  in models/, uploads/ and studio/fetched/, saved scenes.
+  in models/, uploads/, studio/fetched/ and the maps / masks the Studio made (studio/maps/, studio/masks/), saved scenes.
 - `fetch(prj, pdb=, emdb=, with_map=)`: a PDB / AlphaFold DB model into models/ (modelval.model_source, shared with the
   jobs that take a PDB id), an EMDB map into studio/fetched/ (with its recommended contour); a PDB entry's own EMDB
   map with with_map (importmap.pdb_entry_maps: the entry's associated volume).
@@ -28,6 +28,7 @@ surface. Hiding a map keeps it as the frame, so a scene turns map-free without m
 """
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import math
@@ -182,6 +183,9 @@ def _holds(t: str) -> set:
     return set(HOLDS.get(t, ()))
 
 
+_PART = re.compile(r"\.tmp\d+_\d+\.[^.]+$")
+
+
 def _files(prj, sub: str, ext: tuple) -> list:
     d = os.path.join(prj.root, sub)
     try:
@@ -191,14 +195,20 @@ def _files(prj, sub: str, ext: tuple) -> list:
     out = []
     for n in names:
         p = os.path.join(d, n)
-        if n.lower().endswith(ext) and os.path.isfile(p):
-            out.append(dict(path=f"{sub}/{n}", name=n, size=os.path.getsize(p)))
+        if not n.lower().endswith(ext) or _PART.search(n):     # (a file being written: maputil.write_mrc's temporary)
+            continue
+        try:
+            if os.path.isfile(p):
+                out.append(dict(path=f"{sub}/{n}", name=n, size=os.path.getsize(p)))
+        except OSError:                                         # (renamed or removed meanwhile)
+            continue
     return out
 
 
 def sources(prj) -> dict:
     """Models and maps the Studio can load: finished jobs holding one (from the catalog rows: no job folder is read)
-    and files in models/, uploads/, studio/fetched/; saved scenes."""
+    and files in models/, uploads/, studio/fetched/ and the maps and masks the Studio made (studio/maps/, studio/masks/:
+    studio_maps); saved scenes."""
     rows = prj.jobs()
     models, maps, placements = [], [], []
     for r in rows.itertuples():
@@ -220,7 +230,9 @@ def sources(prj) -> dict:
         if "map" in h:
             maps.append(e)
     files_m = _files(prj, "models", MODEL_EXT) + _files(prj, "uploads", MODEL_EXT)
-    files_v = _files(prj, FETCHED, MAP_EXT) + _files(prj, "uploads", MAP_EXT)
+    from .studio_maps import MAPS, MASKS
+    files_v = _files(prj, FETCHED, MAP_EXT) + _files(prj, "uploads", MAP_EXT) + _files(prj, MAPS, MAP_EXT) \
+        + _files(prj, MASKS, MAP_EXT)
     return dict(models=models, maps=maps, placements=placements, model_files=files_m, map_files=files_v,
                 scenes=scenes(prj), alignments=alignments(prj), scripts=_scripts(prj))
 
@@ -346,8 +358,8 @@ def fetch(prj, pdb: str = "", emdb: str = "", with_map: bool = False, log=print,
         else:
             from .importmap import emdb_contour
             level = emdb_contour(emdb)
-            with open(cf, "w", encoding="utf-8") as fh:
-                json.dump(dict(emdb_id=emdb, contour=level), fh)
+            from .project import put_json
+            put_json(cf, dict(emdb_id=emdb, contour=level))
         o = dict(map=dict(path=prj.rel(path)), name=f"EMD-{emdb}")
         if level is not None:
             o["level"] = float(level)
@@ -661,6 +673,122 @@ def surface(prj, cache: str, paths: list, shown: list, spacing: float = 0.0, opt
         return dict(g, key=key, path=sp)
 
 
+EMPTY_SHOWN = 128               # an empty frame's volume: voxels across at most (the page fills it with its atoms'
+                                # Gaussian surface - ssviewload.js occluder - for the view's occlusion and shadows)
+
+
+_MAX_SURFACE_VOX = 320          # interfacejob.MAX_SURFACE_VOX (not imported: its module loads matplotlib; tests check)
+
+
+def _ucodes(v):
+    """Strings -> (codes, distinct values stripped and upper case): a hash table over the atoms, the string work on
+    the distinct values alone (np.char over every atom of a capsid took seconds)."""
+    import pandas as pd
+    codes, u = pd.factorize(np.asarray(v).astype(str), sort=False)
+    return codes.astype(np.int64), np.char.upper(np.char.strip(np.asarray(u).astype(str)))
+
+
+def _radii(el, nm, rn) -> np.ndarray:
+    """interfaces.surface_radius per atom (element, name, residue: each (codes, distinct upper-case values) of
+    _ucodes), once per distinct triple."""
+    from .interfaces import surface_radius
+    (ec, eu), (nc, nu), (rc, ru) = el, nm, rn
+    key = (ec * len(nu) + nc) * len(ru) + rc
+    u, inv = np.unique(key, return_inverse=True)
+    per = np.array([float(surface_radius(str(eu[k // (len(nu) * len(ru))]), str(nu[(k // len(ru)) % len(nu)]), str(ru[k % len(ru)])))
+                    for k in u.tolist()], np.float64)
+    return per[inv.reshape(-1)]
+
+
+def empty_grid(prj, cache: str, paths: list, transforms=None, states=None, opts=None) -> dict:
+    """The grid `surface` would make around ALL models, without the surface: the frame of a scene of models with no
+    surface shown. The hidden surface of every atom was made before (9.5 s of a ribosome's 11-s open, 31 s of a
+    capsid's); the page now makes the coarse surface its occlusion and shadows need from the atoms it has (ssviewload.js
+    occluder), so it follows them as they move. The same apix, origin and n as that surface (a surface switched on later
+    keeps the trace's grid); cache/<key>/empty.json. key: not a surface's."""
+    from .interfaces import WATERS, select_altlocs
+    from .studio_align import moved
+    transforms = list(transforms or [None] * len(paths))
+    states = [k if isinstance(k, int) and k > 1 else 1 for k in (states or [1] * len(paths))]
+    o = surface_options(opts)
+    key = hashlib.sha1(("empty|" + surface_key(prj, paths, [False] * len(paths), 0.0, o, transforms, states)).encode()).hexdigest()[:20]
+    d = os.path.join(cache, key)
+    gp = os.path.join(d, "empty.json")
+    if os.path.isfile(gp):
+        try:
+            with open(gp, encoding="utf-8") as fh:
+                return dict(json.load(fh), key=key)
+        except (OSError, ValueError):
+            pass
+    t0 = time.perf_counter()
+    Xs, Rs = [], []
+    for k, p in enumerate(paths):                  # (interfaces.Atoms' atoms: one conformer, heavy, no water)
+        m = moved(model_at(p, states[k]), transforms[k])
+        el, rn = _ucodes(m.element), _ucodes(m.resname)
+        keep = select_altlocs(m) & ~np.isin(el[1], ("H", "D"))[el[0]] & ~np.isin(rn[1], list(WATERS))[rn[0]]
+        if not keep.any():
+            continue
+        nm = _ucodes(m.name)
+        Xs.append(np.asarray(m.xyz, np.float64)[keep])
+        Rs.append(_radii(*((c[keep], u) for c, u in (el, nm, rn))))
+    if not Xs:
+        raise ValueError("the models have no atoms")
+    X, R = np.concatenate(Xs), np.concatenate(Rs)
+    lo, hi = X.min(0), X.max(0)
+    pad = 2.2 * float(R.max()) + 2
+    if o.get("spacing"):                        # (surface's own sums, in its order: the same voxel count)
+        span = float((hi - lo).max()) + 2 * pad
+        spacing = max(float(o["spacing"]), span / ((SES_FINE_MAX_VOX if o["kind"] == "ses" else FINE_MAX_VOX) - 3))
+    else:
+        spacing = 0.0
+    lo, hi = lo - pad, hi + pad
+    if o["kind"] == "gaussian" and not o["per_chain"]:     # (interfacejob.surface_map's grid)
+        span = float((hi - lo).max())
+        sp = float(spacing) if spacing > 0 else max(1.0, span / _MAX_SURFACE_VOX)
+        n = int(math.ceil(span / sp)) + 1
+        n += n % 2
+        origin = (lo + hi) / 2 - (n // 2) * sp
+    elif o["kind"] == "gaussian":
+        n, sp, origin = _grid(lo, hi, spacing, 320, 1.0)
+    else:
+        n, sp, origin = _grid(lo, hi, spacing, SES_MAX_VOX, SES_MIN_SPACING)
+    os.makedirs(d, exist_ok=True)
+    tag = f"{os.getpid()}.{threading.get_ident()}.part"           # (two resolves at once: each its own file)
+    g = dict(apix=float(sp), origin=[float(x) for x in origin], n=int(n), level=SURFACE_LEVEL, empty=True,
+             seconds=round(time.perf_counter() - t0, 2))
+    tmp = f"{gp}.{tag}"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(g, fh)
+    pathmap.replace(tmp, gp)
+    return dict(g, key=key)
+
+
+def empty_file(cache: str, key: str) -> str | None:
+    if not re.fullmatch(r"[0-9a-f]{20}", str(key)):
+        return None
+    p = os.path.join(cache, key, "empty.json")
+    return p if os.path.isfile(p) else None
+
+
+def empty_payload(path: str, size: int = 256) -> bytes:
+    """The viewer's payload (gallery.volume_payload's layout) of an empty frame: zeros on a grid of at most EMPTY_SHOWN
+    (and size) voxels across whose header puts it on the frame's whole grid (box, crop and file pixel size the grid's),
+    so the trace's voxels map to the box as they would on the surface's grid; the page fills it (ssviewload.js
+    occluder). Values 0 .. 2 x the surface's level."""
+    import struct
+    with open(path, encoding="utf-8") as fh:
+        g = json.load(fh)
+    n, apix = int(g["n"]), float(g["apix"])
+    m = max(2, min(EMPTY_SHOWN, int(size), n))
+    head = dict(shape=[m, m, m], apix=apix * n / m, apix_file=apix, box=n, crop=n, crop_start=[0, 0, 0],
+                crop_size=[n, n, n], min=0.0, max=2.0 * SURFACE_LEVEL, levels={"clean": SURFACE_LEVEL},
+                level=SURFACE_LEVEL, name="empty", dust=False, smooth_a=0,
+                frame=dict(rule="box", box_a=round(n * apix, 1), shown_a=round(n * apix, 1)),
+                origin=[round(float(x), 4) for x in g["origin"]], empty=True)
+    h = json.dumps(head).encode()
+    return struct.pack("<I", len(h)) + h + bytes(m * m * m)
+
+
 def _surface_groups(X, R, G, lo, hi, spacing, o):
     """The surface of atoms X (radii R) on surface_map's grid over (lo, hi), per chain (G: model|chain per atom) as the
     union of each chain's own surface (the largest field), else of all atoms together."""
@@ -701,7 +829,8 @@ def overlay_payload(path: str, frame_path: str, crop_start, crop_size, shape, fi
     """Another map of a scene on the drawn map's shown grid (the viewer's payload of frame_path: crop_start, crop_size
     (z, y, x, voxels of its file) and shape), for the page's mesh of it (studioscene.js overlays): sampled where each
     shown voxel's centre is in A (both files' origins and pixel sizes; trilinear, 0 outside the other map), as 8-bit
-    values over [min, max] with the map's suggested levels (gallery._noise_levels, its box corners' noise) and rmsd.
+    values over [min, max] with the map's suggested levels (gallery._noise_levels, its box corners' noise) and the map file's
+    standard deviation and mean (sd, mean: gallery.map_sd - the unit of a level in sd).
     Same binary form as gallery.volume_payload (header length, JSON header, uint8 voxels). filt: as volume_payload's."""
     import json
     import struct
@@ -715,6 +844,7 @@ def overlay_payload(path: str, frame_path: str, crop_start, crop_size, shape, fi
     if len(sh) != 3 or len(cs) != 3 or len(cz) != 3 or min(sh) < 2 or np.prod(sh) > OVERLAY_MAX or min(cz) <= 0:
         raise ValueError("overlay: shape, crop_start and crop_size are three numbers each (the drawn map's grid)")
     v, apix = gallery.read_mrc(path)
+    mean_f, sd_f = gallery.map_sd(v)            # the map file's own (before a display filter, the resampling, the 8 bits)
     if filt and any(filt):
         v = gallery.display_filter(v, apix, *filt)
     with __import__("mrcfile").open(frame_path, header_only=True, permissive=True) as fh:
@@ -736,7 +866,7 @@ def overlay_payload(path: str, frame_path: str, crop_start, crop_size, shape, fi
     lo, hi = float(min(np.percentile(s, 1), 0.0)), float(np.percentile(s, 99.995))
     q = (np.clip((s - lo) / max(hi - lo, 1e-12), 0, 1) * 255).astype(np.uint8)
     head = dict(shape=sh, min=lo, max=hi, levels=levels, level=float(levels[default]), name=os.path.basename(path),
-                rms=float(np.sqrt(np.mean(s.astype(np.float64) ** 2))), apix_file=apix,
+                sd=sd_f, mean=mean_f, apix_file=apix,
                 inside=bool(np.any(s != 0)))
     if filt and any(filt):
         head["filter"] = dict(bfactor=float(filt[0] or 0.0), lowpass_a=float(filt[1] or 0.0))
@@ -1132,6 +1262,146 @@ def copies_trace(m0, plan: list, apix: float, origin, map_rel: str, job=None, tr
     return out
 
 
+# ---------------------------------------------------------------------------------------------- object traces
+# The page asks resolve for `binary` traces: each model object's trace in A (its file's frame; a copies or all-states
+# trace with its transform applied, `moved`) made once, packed (pack_trace) into cache/traces/<key>.ctr and fetched by
+# its key (studio_api /studio/trace): the page keeps them, joins them on the frame's grid and moves, hides and closes
+# objects itself. The JSON trace (all models joined on the frame's grid) stays for other callers.
+TRACE_VERSION = 1
+TRACE_DIR = "traces"
+_otraces = _LRU(8, 6_000_000, lambda t: int(t["n_atoms"]) + 1)       # key -> an object's trace in A (arrays)
+
+
+def _job_stamp(job):
+    if job is None:
+        return None
+    rp = job.find("report.json")
+    try:
+        return [job.name, os.stat(rp).st_mtime_ns if rp else None]
+    except OSError:
+        return [job.name, None]
+
+
+def trace_key(*parts) -> str:
+    return hashlib.sha1(json.dumps([TRACE_VERSION, *parts], default=str).encode()).hexdigest()[:20]
+
+
+def _arrays(t: dict) -> dict:
+    """A trace's per-atom lists as arrays (xyz float32 A, res / ca / bonds int32): what the cache keeps and packs."""
+    out = {k: v for k, v in t.items() if k not in ("na_atoms", "na_names", "map", "apix", "origin")}
+    out["xyz"] = np.asarray(t["xyz"], np.float32)
+    for k in ("res", "ca", "bonds"):
+        out[k] = np.asarray(t[k], np.int32)
+    return out
+
+
+def object_trace(cache: str, key: str, make) -> dict:
+    """An object's trace in A by its key: made once (make() -> a trace dict in A), packed into the cache's folder (written
+    again when that folder lost it or is another server's: the route reads the file)."""
+    t = _otraces.get(key, lambda: _arrays(make()))
+    d = os.path.join(cache, TRACE_DIR)
+    p = os.path.join(d, key + ".ctr")
+    if not os.path.isfile(p):
+        os.makedirs(d, exist_ok=True)
+        tmp = f"{p}.{os.getpid()}.{threading.get_ident()}.part"
+        with open(tmp, "wb") as fh:
+            fh.write(gzip.compress(pack_trace(t), 1))
+        pathmap.replace(tmp, p)
+    return t
+
+
+def trace_file(cache: str, key: str) -> str | None:
+    if not re.fullmatch(r"[0-9a-f]{20}", str(key)):
+        return None
+    p = os.path.join(cache, TRACE_DIR, key + ".ctr")
+    return p if os.path.isfile(p) else None
+
+
+def _column(v, n: int, per_res: bool):
+    """One column of a trace -> (dtype, array) or ('list' | 'dict', JSON) for pack_trace."""
+    if isinstance(v, np.ndarray) and v.dtype.kind in "iuf":
+        return ("f4", v.astype(np.float32)) if v.dtype.kind == "f" else ("i4", v.astype(np.int32))
+    # (a residue's numbers in float64: the values the JSON trace gives, -3.9 not -3.9000000953)
+    v = list(v)
+    ts = set(map(type, v))                        # (the types once: a check per value took seconds of a capsid's columns)
+    if v and all(issubclass(t, str) for t in ts):
+        import pandas as pd                       # (factorize: a hash table in C - a dict per string took 3 s of a capsid)
+        codes, u = pd.factorize(np.asarray(v, object), sort=False)
+        if len(u) <= max(1, len(v) // 2) and len(u) < 65536:
+            return "dict", ([str(x) for x in u], codes.astype(np.uint16))
+        return "list", v
+    num = (int, float, np.integer, np.floating)
+    if all(t is type(None) or (issubclass(t, num) and not issubclass(t, (bool, np.bool_))) for t in ts):
+        if all(issubclass(t, (int, np.integer)) for t in ts):
+            return "i4", np.asarray(v, np.int32)
+        a = np.asarray([np.nan if x is None else float(x) for x in v], np.float64 if per_res else np.float32)
+        return ("fn8" if per_res else "fn"), a                                                  # (null: NaN)
+    return "list", v
+
+
+_DT = {"f4": "<f4", "fn": "<f4", "fn8": "<f8", "i4": "<i4", "u2": "<u2"}
+
+
+def pack_trace(t: dict) -> bytes:
+    """A trace (arrays from _arrays) as bytes: b"CTR1", the header's length (uint32), the header (JSON: n_atoms,
+    columns [name, dtype, count, byte offset], dictionaries, lists, instances), then each column's values (8-byte
+    aligned; little endian). Column names: xyz, res, ca, bonds, element, name, residues.<x>. dtypes: f4, i4, u2 (a
+    dictionary's indices), fn (float32, NaN = null), fn8 (a residue's numbers: float64, NaN = null)."""
+    import struct
+    cols, blobs, dicts, lists, off = [], [], {}, {}, 0
+    items = [(k, t[k], False) for k in ("xyz", "res", "ca", "bonds", "element", "name") if k in t]
+    items += [("residues." + k, v, True) for k, v in t["residues"].items() if v is not None]
+    for name, v, per_res in items:
+        kind, a = _column(v, len(v), per_res)
+        if kind == "list":
+            lists[name] = a
+            continue
+        if kind == "dict":
+            dicts[name] = a[0]
+            a, kind = a[1], "u2"
+        b = np.ascontiguousarray(a).astype(_DT[kind]).tobytes()
+        cols.append([name, kind, int(len(a)), off])
+        pad = (-len(b)) % 8
+        blobs.append(b + bytes(pad))
+        off += len(b) + pad
+    head = dict(v=TRACE_VERSION, n_atoms=int(t["n_atoms"]), columns=cols, dicts=dicts, lists=lists,
+                instances=t.get("instances") or None)
+    h = json.dumps(head, separators=(",", ":"), default=float).encode()
+    h += b" " * ((-(len(h) + 8)) % 8)
+    return b"CTR1" + struct.pack("<I", len(h)) + h + b"".join(blobs)
+
+
+def unpack_trace(b: bytes) -> dict:
+    """pack_trace's bytes -> a trace (lists; nulls as None): the tests' check of the layout the page reads."""
+    import struct
+    if b[:4] != b"CTR1":
+        raise ValueError("not a packed trace")
+    n = struct.unpack("<I", b[4:8])[0]
+    head = json.loads(b[8:8 + n])
+    base = 8 + n
+    out = dict(n_atoms=head["n_atoms"], residues={})
+    put = lambda name, v: (out["residues"].__setitem__(name[9:], v) if name.startswith("residues.") else out.__setitem__(name, v))  # noqa: E731
+    for name, kind, cnt, off in head["columns"]:
+        a = np.frombuffer(b, _DT[kind], cnt, base + off)
+        if kind == "u2":
+            u = head["dicts"][name]
+            put(name, [u[i] for i in a.tolist()])
+        elif kind in ("fn", "fn8"):
+            put(name, [None if x != x else x for x in a.tolist()])
+        else:
+            put(name, a.tolist())
+    for name, v in head["lists"].items():
+        put(name, v)
+    if head.get("instances"):
+        out["instances"] = head["instances"]
+    return out
+
+
+def _light(t: dict) -> dict:
+    """A trace without its per-atom lists (join_traces then joins only the residues: the binary answer's attributes)."""
+    return dict(t, xyz=[], element=[], name=[], res=[], ca=[], bonds=[])
+
+
 # ---------------------------------------------------------------------------------------------- interfaces
 def interfaces_of(path: str, log=None, groups=None, state=1) -> dict:
     """Every interface of a model (interfaces.analyze, fastPISA's rules: buried area, solvation energy, H-bonds, salt
@@ -1245,9 +1515,12 @@ def expansions(prj, sp: dict, objs: list, mpaths: dict, cache: str, warnings: li
 
 
 # ---------------------------------------------------------------------------------------------- resolve
-def resolve(prj, spec, cache: str, log=None) -> dict:
+def resolve(prj, spec, cache: str, log=None, binary: bool = False) -> dict:
     """A Studio scene -> what the page draws: {spec, objects (+ path, job, name), frame {kind: map | surface, object,
-    path | key, apix, origin, contour}, trace (all models joined on the frame's grid) and ranges, interface, warnings}."""
+    path | key, apix, origin, contour}, trace (all models joined on the frame's grid) and ranges, interface, warnings}.
+    binary: no joined trace - `traces` per object (None for a map): {key (studio_api /studio/trace), n_atoms, n_res,
+    moved (its transform applied; else the page applies the object's transform), cons (an alignment's conservation)};
+    the traces in A, each made once (object_trace)."""
     sp = viewspec.normalize(spec)
     if not sp["objects"]:
         raise ValueError("a Studio scene needs 'objects'")
@@ -1326,11 +1599,16 @@ def resolve(prj, spec, cache: str, log=None) -> dict:
         paths = [ensure_file(expd[e["index"]]) if e["index"] in expd and e in surf_on else mpaths[e["index"]]
                  for e in models]
         shown = [e in surf_on for e in models]
-        s = surface(prj, cache, paths, shown, opts=sp.get("molecular_surface"),
-                    transforms=[sp["objects"][e["index"]].get("transform") for e in models],
-                    states=[shown_state(e) if e["index"] not in expd else 1 for e in models])
+        tfs = [sp["objects"][e["index"]].get("transform") for e in models]
+        sts = [shown_state(e) if e["index"] not in expd else 1 for e in models]
+        if surf_on:
+            s = surface(prj, cache, paths, shown, opts=sp.get("molecular_surface"), transforms=tfs, states=sts)
+        else:                                       # (no surface shown: its grid alone - empty_grid)
+            s = empty_grid(prj, cache, paths, transforms=tfs, states=sts, opts=sp.get("molecular_surface"))
         frame = dict(kind="surface", object=None, key=s["key"], apix=s["apix"], origin=s["origin"],
                      contour=SURFACE_LEVEL, hidden=not surf_on, seconds=s.get("seconds"))
+        if s.get("empty"):
+            frame["empty"] = True
         if (s.get("options") or {}).get("spacing"):   # (a grid of its own spacing: drawn whole, up to FINE_MAX_VOX)
             frame["size"] = min(FINE_MAX_VOX, int(s["n"]))
         apix, map_rel = s["apix"], f"{CACHE}/{s['key']}/surface.mrc"
@@ -1344,10 +1622,49 @@ def resolve(prj, spec, cache: str, log=None) -> dict:
     drawn = {i: studio_align.moved(expd[i]["model"] if i in expd else model_at(p, one_state(objs[i])), sp["objects"][i].get("transform"))
              for i, p in mpaths.items()}
     state_xyz = {}                                  # (each state's places: the page shows another state without asking)
-    traces = []
+    traces, tinfo = [], []
+    org0 = [0.0, 0.0, 0.0]
     for i, o in enumerate(sp["objects"]):
         if o["type"] != "model":
             traces.append(None)
+            tinfo.append(None)
+            continue
+        if binary:                                  # (the object's own trace in A, made once: object_trace)
+            js = _job_stamp(mjobs[i])
+            if i in expd:
+                key, moved_ = trace_key("copies", _stamp(mpaths[i]), expd[i]["key"], o.get("transform"), js), True
+                mk = lambda i=i, o=o: copies_trace(read_model(mpaths[i]), expd[i]["plan"], 1.0, org0, map_rel,   # noqa: E731
+                                                   mjobs[i], o.get("transform"))
+            elif objs[i].get("states"):
+                sh = shown_state(objs[i])
+                key, moved_ = trace_key("states", _stamp(mpaths[i]), sh, o.get("transform"), js), True
+
+                def mk(i=i, o=o, sh=sh):
+                    t = model_trace(drawn[i], 1.0, org0, map_rel, mjobs[i])
+                    V = state_voxels(read_states(mpaths[i]), read_model(mpaths[i]), 1.0, org0, o.get("transform"))
+                    if sh == "all":
+                        return states_trace(t, V)
+                    t["xyz"] = V[sh - 1].reshape(-1)
+                    return t
+                if sh != "all":
+                    V = state_voxels(read_states(mpaths[i]), read_model(mpaths[i]), apix, frame["origin"], o.get("transform"))
+                    state_xyz[str(i)] = V.reshape(len(V), -1).tolist()
+            else:
+                key, moved_ = trace_key("model", _stamp(mpaths[i]), js), False
+                mk = lambda i=i: model_trace(read_model(mpaths[i]), 1.0, org0, map_rel, mjobs[i])   # noqa: E731
+            t = object_trace(cache, key, mk)
+            lt = dict(_light(t), map=map_rel, apix=apix, origin=frame["origin"], residues=dict(t["residues"]))
+            info = dict(key=key, n_atoms=int(t["n_atoms"]), n_res=len(t["residues"]["key"]), moved=moved_)
+            if str(i) in state_xyz:                 # (the page draws the state's places of `states`: the same numbers)
+                info["state"] = int(shown_state(objs[i]))
+            if o.get("alignment"):
+                try:
+                    info["cons"] = lt["residues"]["cons"] = chain_conservation(prj, t["residues"], o["alignment"], warnings,
+                                                                               objs[i]["name"])
+                except ValueError as e:
+                    warnings.append(f"conservation: {e}")
+            traces.append(lt)
+            tinfo.append(info)
             continue
         if i in expd:                               # (copies: the asymmetric unit's trace copied per copy)
             t = copies_trace(read_model(mpaths[i]), expd[i]["plan"], apix, frame["origin"], map_rel, mjobs[i],
@@ -1369,6 +1686,8 @@ def resolve(prj, spec, cache: str, log=None) -> dict:
         traces.append(t)
     trace, ranges = join_traces(traces)
     out = dict(spec=sp, objects=objs, frame=frame, trace=trace, ranges=ranges, interface=None, warnings=warnings)
+    if binary:
+        out["traces"] = tinfo
     if state_xyz:
         out["states"] = state_xyz
     fi = sp.get("interface")
@@ -1391,6 +1710,8 @@ def resolve(prj, spec, cache: str, log=None) -> dict:
         out["interfaces"] = dict(object=i, list=[{k: v for k, v in x.items() if k not in ("residues", "bonds")}
                                                  for x in d["interfaces"]], molecules=d["molecules"])
     studio_attr.attach(prj, sp, out, mpaths, drawn, log=log)          # (attributes, comparisons: version 7)
+    if binary:                                      # (the residues were joined for the attributes alone)
+        out.pop("trace", None)
     return out
 
 
@@ -1525,7 +1846,8 @@ def project_membrane_mesh(prj, placement, job, unit: str, lod: int, smooth: int,
     with _mem_lock:
         if not os.path.exists(os.path.join(d, stem + ".bin")):
             os.makedirs(d, exist_ok=True)
-            for k, b in enumerate(placeseg.unit_meshes(src["files"][unit], U, f"m{m.id}", z_offset_a=zoff)):
+            for k, b in enumerate(placeseg.unit_meshes(src["files"][unit], U, f"m{m.id}", z_offset_a=zoff,
+                                                       grid="centred")):    # (a MembraneSegment job's labels)
                 q = os.path.join(d, f"{unit}{ztag}_lod{k}.bin")
                 with open(q + ".tmp", "wb") as fh:
                     fh.write(b)

@@ -527,6 +527,8 @@ def series_from_stack(path: str, tlt: str = "", dose_per_tilt: float = 0.0, axis
         pre_rank = None
     order = (np.argsort(pre, kind="stable") if pre is not None else
              np.argsort(pre_rank, kind="stable") if pre_rank is not None else _dose_symmetric_order(tilt))
+    order_from = ".order" if pre is not None else "mdoc DateTime" if pre_rank is not None else "dose-symmetric guess"
+    unmatched = bool(of) and pre is None            # (a .order file whose angles pair with none of the stack's)
     if dose_per_tilt > 0:
         dose = float(dose_per_tilt)
     elif pre is not None and len(pre) > 1 and np.ptp(pre) > 0:
@@ -549,7 +551,9 @@ def series_from_stack(path: str, tlt: str = "", dose_per_tilt: float = 0.0, axis
                 has_movie=np.zeros(n, bool))
     ser = dict(name=name, source=path, apix=float(apix or hdr_apix), kv=kv, cs_mm=cs_mm, amp_contrast=amp_contrast,
                hand=int(hand), axis_deg=float(axis), dose_per_tilt=dose, mdoc_axis_deg=(mdh or {}).get("tilt_axis_deg"),
-               ctf=False, aligned=False, files=dict(movie=[""] * n), stack=path)
+               ctf=False, aligned=False, files=dict(movie=[""] * n), stack=path, order_from=order_from)
+    if unmatched:                                   # (not used: the import summary says so)
+        ser["order_unmatched"] = os.path.basename(of)
     return ser, cols
 
 

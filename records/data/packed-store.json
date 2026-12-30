@@ -720,7 +720,7 @@
         ],
         "dock_into": "ps_sq"
       },
-      "note": "in-house set (anonymous case ih88), 88,065 particles, box 360, 1.6 A per px, C1; Refine3D defaults from the inputs of the source refinement (its particles, poses and map), which itself ran with non-default settings (marginalize 4, NU, ref_denmod); model = that project's own refined model, built into a map of the same particles: not independent of them",
+      "note": "our own set (anonymous case ih88), 88,065 particles, box 360, 1.6 A per px, C1; Refine3D defaults from the inputs of the source refinement (its particles, poses and map), which itself ran with non-default settings (marginalize 4, NU, ref_denmod); model = that project's own refined model, built into a map of the same particles: not independent of them",
       "hardware": "cluster node: one RTX PRO 4500 Blackwell (32 GB) of four, all four held by the benchmark job (nothing else on the node), 80 cores; stacks on the cluster's network file system",
       "runs": [
         {

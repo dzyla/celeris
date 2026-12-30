@@ -152,10 +152,20 @@ def _drift_panel(fig, a_tr, sh):
 
 
 
+def shown_image(sum_dw, apix: float):
+    """(the dose-weighted sum binned to ~10 A pixels as movie_figure shows it, the bin, the sum's shape): made on the
+    CPU from the sum off the GPU, here for a figure drawn now and by the MotionCtf run for one drawn at its end
+    (pipeline_movie._fig_inputs) - the same values either way."""
+    b = max(1, int(round(10 / apix)))
+    t = torch.nn.functional.avg_pool2d(sum_dw[None, None].float(), b)[0, 0].cpu().numpy()
+    return t, b, tuple(sum_dw.shape)
+
+
 @themed
 def movie_figure(path: str, mic, fit, title: str = "", frc_eo=None):
     """mic: preprocess.Micrograph, fit: preprocess.CTFFit (of the plain sum), frc_eo: (k, frc) of the even/odd
-    sums or None."""
+    sums or None. A mic with `shown` (shown_image's result) needs no sums: what a run keeps of a micrograph whose
+    figure may be drawn at its end."""
     fig, axs = plt.subplots(2, 4, figsize=(19, 9.2))
     (a_tr, a_loc, a_img, a_ps), (a_1d, a_cc, a_eo, a_dw) = axs
     sh = mic.shifts
@@ -199,15 +209,13 @@ def movie_figure(path: str, mic, fit, title: str = "", frc_eo=None):
                    transform=a_loc.transAxes)
 
     # micrograph, binned to ~10 A pixels for display
-    m = mic.sum_dw
-    b = max(1, int(round(10 / mic.apix)))
-    t = torch.nn.functional.avg_pool2d(m[None, None].float(), b)[0, 0].cpu().numpy()
+    t, b, shape = getattr(mic, "shown", None) or shown_image(mic.sum_dw, mic.apix)
     lo, hi = np.percentile(t, [1, 99])
     a_img.imshow(t, cmap=GRAY, vmin=lo, vmax=hi)
     a_img.set_xticks([])
     a_img.set_yticks([])
     a_img.set_title("Dose-weighted sum")
-    a_img.set_xlabel(f"{m.shape[1]}×{m.shape[0]} px at {mic.apix:.3f} Å/px, shown binned ×{b}")
+    a_img.set_xlabel(f"{shape[1]}×{shape[0]} px at {mic.apix:.3f} Å/px, shown binned ×{b}")
 
     if fit.score is None:                                            # MotionCtf ctf none: nothing fitted
         _no_ctf_panels(a_ps, a_1d, a_cc, mic)

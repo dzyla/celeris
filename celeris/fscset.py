@@ -55,7 +55,7 @@ One more curve beside the set, a secondary number that is never the job's resolu
 
 Every curve stops (NaN) after the last shell the half maps hold data in (`sharpen.halves_content_end`): past it a masked FSC is
 only what the mask spreads there from lower shells, correlated between the halves - a refinement whose half maps
-stopped at 1.3 x its resolution (refine_particles before its last reconstruction went to Nyquist) showed tight / loose
+stopped at 1.3 x its resolution (refine_particles before its last reconstruction went to b / 2 - 1) showed tight / loose
 curves climbing to 0.08 / 0.24 at Nyquist (a LocalRefine of our D2 set: half maps empty past 3.5 A, a focus mask
 whose edge crosses the D2 particle's density) while its corrected curve stopped there. All curves end together.
 A corrected (or loose) curve that comes back up past its crossing gets a warning (`set_warnings`), and every resolution
@@ -675,7 +675,7 @@ def _report_device(compute, dev, prefix, log, what, tag="fsc"):
         return compute(dev), dev
     except RuntimeError as e:
         watchdog = gpu.is_mps_watchdog(e, dev)
-        if dev is None or str(dev) == "cpu" or not (watchdog or isinstance(e, gpu.OutOfMemoryError)):
+        if dev is None or str(dev) == "cpu" or not (watchdog or gpu.device_oom(e)):
             raise
     if watchdog:
         log(f"[{tag}] {prefix or 'map'}: macOS stopped the GPU, retrying {what} on the CPU")

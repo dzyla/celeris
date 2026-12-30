@@ -272,3 +272,119 @@ def test_an_abstaining_check_is_a_note_on_the_job(monkeypatch):
     summ = dict(warnings=["w1"])
     jobs.class_check(None, J(), summ, "map.mrc", log=lambda *a: None)
     assert summ["warnings"] == ["the map may be wrong: x", "w1"] and not any(dg.is_note(w) for w in summ["warnings"])
+
+
+def test_a_refinement_is_flagged_by_a_tenth_unexplained_or_one_unmatched_class(monkeypatch):
+    """A refinement's map (refined=True) is flagged when 10 % of its particles are in classes no projection matches
+    (angular cc < CC_POOR), or when one kept class with particles matches no projection at all (plain cc below
+    CC_CLASS_MIN); an InitialModel keeps POOR_SHARE. A warning, reached through review.reasons as the class check -
+    the job is flagged "may be wrong", never refused. The class number is the Class2D's own after explain_kept."""
+    base = dict(measurable=True, kept_cc_nonradial=0.8, poor_share_nonradial=0.15)
+    assert mapcheck.verdict(base) is None                                      # (an InitialModel: POOR_SHARE)
+    w = mapcheck.verdict(base, refined=True)
+    assert w and w.startswith("the map may be wrong: ") and "15 % of the particles" in w
+    assert mapcheck.verdict(dict(base, poor_share_nonradial=0.055), refined=True) is None
+    assert mapcheck.verdict(dict(base, poor_share_nonradial=0.15, measurable=False), refined=True) is None
+
+    out = dict(cc=[0.9, 0.3, 0.8], cc_sphere=[0.8, 0.3, 0.7], cc_nonradial=[0.8, 0.7, 0.8])
+    s = mapcheck.summarise(out, [10, 1, 10])
+    assert s["kept_cc_min"] == 0.3 and s["kept_cc_min_class"] == 2 and s["poor_share_nonradial"] == 0
+    s["measurable"] = True
+    assert mapcheck.verdict(s) is None
+    w = mapcheck.verdict(s, refined=True)
+    assert w and "class 2 matches no projection of the map (cc 0.30" in w
+    from celeris import review
+    rs = review.reasons("Refine3D", dict(warnings=[w]))
+    assert [r["code"] for r in rs] == ["class_check"] and "class 2" in rs[0]["text"]
+    neg = mapcheck.verdict(dict(s, kept_cc_min=-0.254), refined=True)
+    assert "cc -0.25" in review.reasons("Refine3D", dict(warnings=[neg]))[0]["text"]
+    assert mapcheck.summarise(out, [10, 0, 10])["kept_cc_min"] == 0.8          # an empty class says nothing
+
+    monkeypatch.setattr(mapcheck, "explain_classes", lambda vol, a, C, cap, w=None, k=None, **kw: mapcheck.summarise(
+        dict(cc=[0.9, 0.2], cc_sphere=[0.8, 0.2], cc_nonradial=[0.8, 0.8]), w, k))
+    o = mapcheck.explain_kept(None, 1.0, np.zeros((4, 2, 2)), 1.0, [5, 5, 5, 5], [False, True, False, True])
+    assert o["kept_cc_min"] == 0.2 and o["kept_cc_min_class"] == 4                # the Class2D's class 4
+
+
+def test_refinements_call_the_check_as_refinements(monkeypatch):
+    """jobs.class_check passes refined= on to mapcheck.for_job; Refine3D's run calls it with refined=True."""
+    import inspect
+    from celeris import jobs, jobs_refine3d, jobs_sources
+
+    class J:
+        params = {}
+
+        def find(self, name):
+            return "map.mrc"
+    monkeypatch.setattr(jobs_sources, "read_mrc", lambda f: (np.zeros((4, 4, 4), np.float32), 1.0))
+    got = []
+    monkeypatch.setattr(mapcheck, "for_job", lambda *a, **k: got.append(k.get("refined")) or None)
+    jobs.class_check(None, J(), {}, "map.mrc", log=lambda *a: None, refined=True)
+    jobs.class_check(None, J(), {}, "map.mrc", log=lambda *a: None)
+    assert got == [True, False]
+    assert 'class_check(project, job, summ, "map.mrc", log=log, refined=True)' in inspect.getsource(jobs_refine3d)
+
+
+def test_a_refinements_check_counts_only_its_own_particles(monkeypatch):
+    """for_job(refined=True) weights the Class2D's classes by the refinement's own particles (it may refine a 3D class
+    or a later selection), so a kept 2D class none of its particles is in cannot flag it; with no table of its own, or
+    no uid in common, the Class2D's populations and the Select's classes as before; with its own particles the classes
+    holding them (a Live round's Select names an older round's classes). Boundaries: poor share 0.10 flags, 0.0999 does not; a class
+    at cc 0.4 does not, 0.3999 does. A re-summarised result with no populated class keeps no stale minimum."""
+    from celeris import maputil
+    got = []
+
+    class C2:
+        id, name = 5, "005_class2d"
+
+        def find(self, name):
+            return "classes.mrcs"
+
+    class Table:
+        def __init__(self, d):
+            self.d = d
+
+        def read(self, cols):
+            return {c: self.d[c] for c in cols}
+
+    class Prj:
+        def __init__(self, own):
+            self.own = own
+
+        def table(self, job, name):
+            if isinstance(job, C2):
+                return Table(dict(uid=np.arange(30), cls=np.repeat(np.arange(3), 10)))
+            if self.own is None:
+                raise FileNotFoundError(name)
+            return Table(dict(uid=np.asarray(self.own)))
+
+        def summary_of(self, job):
+            return {"sym": "C1"}
+
+    monkeypatch.setattr(mapcheck, "classes_of", lambda project, job: (C2(), None))
+    monkeypatch.setattr(maputil, "read_mrc", lambda path: (np.zeros((3, 4, 4), np.float32), 1.0))
+    monkeypatch.setattr(mapcheck, "explain_kept", lambda v, a, imgs, cap, pops, km, **k: got.append(
+        ([int(x) for x in pops], [bool(x) for x in km])) or dict(kept_cc=0.0, kept_cc_sphere=0.0,
+                                                                 kept_cc_nonradial=0.9, poor_share_nonradial=0.0))
+    for own, refined, pops in (([0, 1, 12], True, [2, 1, 0]), ([0, 1, 12], False, [10, 10, 10]),
+                               (None, True, [10, 10, 10]), ([100, 101], True, [10, 10, 10])):
+        got.clear()
+        mapcheck.for_job(Prj(own), "job", np.zeros((4, 4, 4), np.float32), 1.0, log=lambda *a: None, dev="cpu",
+                         sym="C1", refined=refined)
+        assert got == [(pops, [p > 0 for p in pops])]
+    monkeypatch.setattr(mapcheck, "classes_of", lambda project, job: (C2(), [3]))     # a Select of an older round
+    for refined, mask in ((True, [True, True, False]), (False, [False, False, True])):
+        got.clear()
+        mapcheck.for_job(Prj([0, 1, 12]), "job", np.zeros((4, 4, 4), np.float32), 1.0, log=lambda *a: None,
+                         dev="cpu", sym="C1", refined=refined)
+        assert got[0][1] == mask              # its own particles' classes, not the Select's list of another round
+
+    base = dict(measurable=True, kept_cc_nonradial=0.8)
+    assert mapcheck.verdict(dict(base, poor_share_nonradial=0.10), refined=True)
+    assert mapcheck.verdict(dict(base, poor_share_nonradial=0.0999), refined=True) is None
+    one = dict(base, poor_share_nonradial=0.0, kept_cc_min_class=1)
+    assert mapcheck.verdict(dict(one, kept_cc_min=0.4), refined=True) is None
+    assert mapcheck.verdict(dict(one, kept_cc_min=0.3999), refined=True)
+    old = dict(cc=[0.2, 0.9], cc_sphere=[0.2, 0.8], cc_nonradial=[0.8, 0.8], kept_cc_min=0.2, kept_cc_min_class=1)
+    s = mapcheck.summarise(old, [0, 0])
+    assert s["kept_cc_min"] is None and s["kept_cc_min_class"] is None

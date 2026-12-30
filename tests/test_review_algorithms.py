@@ -135,3 +135,59 @@ def test_relion30_pixel_size_from_detector_and_magnification(tmp_path):
     src = RelionSource(str(d / "p.star"))
     assert abs(src.apix - 1.0) < 1e-6
     assert abs(src.poses()["shift_x_a"][0] + 2.0) < 1e-6
+
+
+def _isac_session(tmp_path, labels):
+    from celeris.session import Result, Session
+    s = Session(str(tmp_path / "s"), log=lambda *a: None)
+    n, K = len(labels), int(max(labels)) + 1
+    r = Result(name="g", kind="isac", idx=np.arange(n), images=np.zeros((K, 8, 8), np.float32),
+               pops=np.bincount(np.maximum(labels, 0), minlength=K), conf=np.ones(K), res_a=np.full(K, np.nan),
+               labels=np.asarray(labels), psi=np.full(n, 30.0), offsets=np.zeros((n, 2)), maxprob=np.ones(n),
+               loglik=np.zeros(n), good=np.ones(K, bool))
+    s.results["g"] = r
+    return s
+
+
+def test_session_class_numbers_start_at_1(tmp_path, monkeypatch):
+    """Session.abinitio's classes and deep2D / multi-seed stability's good_classes are 1-based: 0 was taken as the
+    last class (numpy's index -1) and -1 as the one before it, an initial model of the wrong classes. Refused as
+    Session.select refuses them."""
+    from celeris import abinitio as ab
+    from celeris import stability
+    s = _isac_session(tmp_path, [0, 1, 2, 0, 1, 2])
+    s.clf = object()
+    seen = {}
+    monkeypatch.setattr(ab, "run", lambda clf, r, out, prm, classes=None, **kw: seen.update(c=classes) or {})
+    with pytest.raises(ValueError, match="start at 1"):
+        s.abinitio("m", "g", classes=[0])
+    assert "c" not in seen
+
+    class _Clf:
+        _auto_hard = _auto_prior = True
+
+        def run(self, **kw):
+            pass
+    monkeypatch.setattr(stability, "class_table", lambda clf, d, t: (pd.DataFrame(dict(x=np.zeros(4))), None))
+    monkeypatch.setattr(stability, "learn_standard", lambda *a, **k: (_ for _ in ()).throw(AssertionError("taken")))
+    with pytest.raises(ValueError, match="start at 1"):
+        stability.run_seeds(_Clf(), np.arange(10), 4, [0], 100.0, good_classes=[0, 2])
+
+
+def test_session_export_leaves_out_particles_of_no_group(tmp_path, monkeypatch):
+    """An ISAC result's particles no stable group took (label -1) were written as class 1 at a zero pose in the
+    'ambiguous' set (np.maximum(labels, 0)). RELION / cryoSPARC files have no 'no class' value: they are left out
+    and counted."""
+    from celeris import cli
+    s = _isac_session(tmp_path, [0, 1, -1, 0, -1, 1])
+
+    class _Src:
+        kind = "relion"
+    s.src, s.clf, s.path = _Src(), object(), "x.star"
+    got = {}
+    monkeypatch.setattr(cli, "write_relion_particles", lambda outdir, clf, src, st, fn: got.__setitem__(fn, st))
+    s.results["g"].good = np.array([True, False])
+    out = s.export("g", str(tmp_path / "e"))
+    assert all((st["cls"] >= 0).all() for st in got.values()), got
+    assert sorted(np.concatenate([st["idx"] for st in got.values()]).tolist()) == [0, 1, 3, 5]
+    assert out["unassigned_not_written"] == {"ambiguous": 2}

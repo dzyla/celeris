@@ -18,8 +18,8 @@
 // surface) or as Coot's mesh (style mesh, the Density bar's Mesh) at the view's level. Every other visible map is a mesh
 // of its own (modelview.js setMeshLayer 'mm:<id>'): within the map radius about the view's centre, its own float32
 // sub-box (radius + 6 A margin, fetched again only when the centre has left the margin, the radius, B or sampling changed
-// and the view is not moving; one fetch at a time across the maps), extracted at its own level (mean + sigma x rmsd of
-// the map) in its own colour; a level change only extracts again (~2-10 ms). The difference map of the present model
+// and the view is not moving; one fetch at a time across the maps), extracted at its own level (sigma x the standard
+// deviation of the map file, from zero) in its own colour; a level change only extracts again (~2-10 ms). The difference map of the present model
 // (the editor's op difference) is a row too: +level green, -level red, in its noise (z).
 // Shared by every map, by design: the map radius (Density bar: one sphere about the view's centre in the renderer), the
 // mesh sampling (Coot's map sampling rate: the grid of every mesh, display only) and the mesh's width / depth cue / Fine
@@ -120,7 +120,10 @@ function attach(o) {
   const tellHeader = (t, pending) => { try { window.dispatchEvent(new CustomEvent('celeris-map-target', {detail: {job, target: t, pending: !!pending, from: 'panel'}})); } catch (e) { /* old browsers */ } };
 
   // ---------------------------------------------------------------- saving (the server keeps the panel per job)
-  let saveT = 0, saving = null;
+  // (the save goes to the project the panel was opened in - dash.js api.bound: sent as the panel closes, the tab may
+  // show another project by then, where a job of the same name would take this panel)
+  const apiKept = typeof api.bound === 'function' ? api.bound() : api;
+  let saveT = 0, saving = null, saveDue = false;
   const snapshot = () => {
     const p = PM.stored(panel), v = p.maps.find(r => r.id === panel.view), s = sigmaNow();
     if (v && s !== null && isFinite(s)) v.sigma = +s.toFixed(3);
@@ -128,14 +131,14 @@ function attach(o) {
     return p;
   };
   const saveNow = async () => {
-    clearTimeout(saveT);
+    clearTimeout(saveT); saveDue = false;
     if (!loaded || !alive) return;
     const body = {job, panel: snapshot()};
-    try { saving = api('/api/project/modelzone/mapspanel', body); await saving; }
-    catch (e) { note(`the maps could not be kept: ${e.message}`, true); }
+    try { saving = apiKept('/api/project/modelzone/mapspanel', body); await saving; }
+    catch (e) { if (alive) note(`the maps could not be kept: ${e.message}`, true); }      // (closed: the page is gone, or its job)
     finally { saving = null; }
   };
-  const save = (ms = 600) => { clearTimeout(saveT); saveT = setTimeout(saveNow, ms); };
+  const save = (ms = 600) => { clearTimeout(saveT); saveDue = true; saveT = setTimeout(saveNow, ms); };
 
   // ---------------------------------------------------------------- drawing the list
   const COLOPTS = PM.PALETTE.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('');
@@ -170,7 +173,7 @@ function attach(o) {
         <div class="l1"><input type="checkbox" data-a="vis" ${r.visible ? 'checked' : ''} aria-label="show ${esc(nameOf(r))}" title="shown / hidden">
           <span class="sw${diff ? ' diff' : ''}" style="${diff ? '' : `background:${PM.hex(r.colour)}`}"></span>
           <button type="button" class="nm" data-a="pick" title="${esc(nameOf(r))}${isV ? ' - in the 3D view' : ''}: choose it (the wheel and + / − then set its level)">${isV ? '◉ ' : ''}${esc(nameOf(r))}</button>
-          <input type="number" class="sg" data-a="sg" step="0.1" value="${esc(levelText(r))}" aria-label="contour level (σ)" title="contour level in the map's rmsd (σ)${diff ? '; the difference map: z, at + and −' : ''}">σ
+          <input type="number" class="sg" data-a="sg" step="0.1" value="${esc(levelText(r))}" aria-label="contour level (σ)" title="contour level in the map file's standard deviation (σ)${diff ? '; the difference map: z, at + and −' : ''}">σ
           ${editable ? `<label class="tg${isT ? ' on' : ''}" title="${canT ? 'Refine against this map: Live, Refine zone, rotamers and waters use it (an edit of its own: Undo goes back)' : diff ? 'the difference map is never refined against' : 'this job refined against one half map: other maps hold the other half (its FSC_free test)'}"><input type="radio" name="mmtg-${esc(job)}" data-a="tg" ${isT ? 'checked' : ''} ${canT ? '' : 'disabled'} aria-label="refine against ${esc(nameOf(r))}">refine</label>` : ''}
           <button type="button" class="x" data-a="rm" ${isT || (!diff && panel.maps.filter(x => x.key !== PM.DIFF).length <= 1) ? 'disabled' : ''} title="${isT ? 'the map refined against stays: choose another first' : 'remove it from the panel'}" aria-label="remove ${esc(nameOf(r))}">✕</button></div>
         <div class="l2"><label title="contour level (σ)"><input type="range" data-a="sgr" min="${diff ? 1 : -2}" max="${diff ? 10 : 8}" step="0.05" value="${esc(levelText(r) || (diff ? 3 : 1))}" aria-label="level"></label>
@@ -401,8 +404,11 @@ function attach(o) {
   // frame shows the old style's lines (modelview.js would not draw them: they say the setting they were made under)
   page._meshRestyle = () => { if (alive) { viewTick(); layersTick(); } };
   coming(mine());                                       // (at once: no whole-map lines before the first tick)
+  // (the page gone without a close(): the panel closes itself - its timer, its listeners and what they hold, the
+  // disposed view's volume, the mesh box, the trace; it ran on for every model page visited)
   const timer = setInterval(() => {
     if (!alive) return;
+    if (!page.isConnected) { self.close(true); return; }
     viewTick(); layersTick();
     const s = sigmaNow(); if (s !== null && s !== lastSig) { lastSig = s; refreshLevels(); }
   }, 120);
@@ -647,7 +653,7 @@ function attach(o) {
     if (migrated) { await saveNow(); ls(legacyKey, null); }
     draw();
   })();
-  return {
+  const self = {
     apply, stats, add, remove, setTarget, setStyle, setVisible, setLevel, setColour, setB, setSampling, toView, wheel, move,
     get loaded() { return loaded; },
     get panel() { return JSON.parse(JSON.stringify(panel)); },
@@ -666,15 +672,24 @@ function attach(o) {
     // (older callers: the + Map second mesh = a row added as a mesh)
     second: k => (k ? add(k === '__diff' ? {key: PM.DIFF} : {key: k === '__self' ? viewRow().key : k, b: 0}) : null),
     get secondState() { const r = panel.maps.find(x => x.id !== panel.view); return {key: r ? r.key : '', b: r ? r.b : 0, sigma: r ? r.sigma : null, layers: ov.meshLayers || null}; },
-    close() {
-      alive = false; clearInterval(timer); clearTimeout(saveT); coming(false);     // (no lines from this page any more)
+    // (quiet: the page was left or mounted again - the timer and the listeners end, the view's layers are not touched:
+    // the view is disposed, or already another mount's)
+    close(quiet = false) {
+      if (!alive) return;
+      // (a change waiting for its save - a colour chosen, the page left within the 600 ms: sent now, not dropped)
+      if (saveDue) saveNow().catch(() => {});
+      alive = false; clearInterval(timer); clearTimeout(saveT);
       if (page._meshRestyle) delete page._meshRestyle;
       window.removeEventListener('celeris-map-target', onTarget); page.removeEventListener('click', onSeg); if (mmc) mmc.removeEventListener('change', onMmc);
-      for (const r of panel.maps) if (r.id !== panel.view) layerOff(r);
-      if (ov.meshOrder) ov.meshOrder(null);
+      if (!quiet) {
+        coming(false);                                   // (no lines from this page any more)
+        for (const r of panel.maps) if (r.id !== panel.view) layerOff(r);
+        if (ov.meshOrder) ov.meshOrder(null);
+      }
       el.remove();
     },
   };
+  return self;
 }
 root.CelerisModelMap = {attach};
 })(window);

@@ -1,0 +1,687 @@
+{
+ "arguments": {
+  "case": "bgal_petg",
+  "project": "<private>",
+  "leopard": "<private>",
+  "celeris_commit": "b3a7e33d57ca85359c32adf0f5e515d2a9a6d32e",
+  "torch": "2.12.0+cu130",
+  "gpu": [
+   "NVIDIA RTX A5000, 24564 MiB"
+  ],
+  "host_kind": "cluster node (LSF job, one GPU held by the job)",
+  "lsf_job": "97330",
+  "reused_from": {
+   "celeris_commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+   "lsf_job": "97150",
+   "what": "Import, MotionCtf, ModelMap, the exhaustive TemplateMatch job and every Leopard-EM output (batch probe, full runs) of that run; only the fast TemplateMatch job (near_misses off and EXPECT_SCALED_SHARE 0.75 by default at gate58), the two compare steps and this record were made at celeris_commit"
+  }
+ },
+ "part3_bench": {
+  "case": "bgal_petg",
+  "micrographs": 2,
+  "motionctf": {
+   "micrographs": 2,
+   "defocus_a": {
+    "median": 8581.86,
+    "min": 7246.53,
+    "max": 9917.19,
+    "outliers": []
+   },
+   "ctf_fit_res_a": {
+    "median": 2.51,
+    "min": 2.34,
+    "max": 2.69,
+    "outliers": []
+   },
+   "seconds": 73.1
+  },
+  "celeris_fast": {
+   "micrographs": 2,
+   "candidates": 295,
+   "picks": 240,
+   "picks_per_micrograph": 120.0,
+   "threshold": 7.384,
+   "orientations": 395760,
+   "defocus_planes": 13,
+   "trials": 5144880,
+   "mode": "fast",
+   "sym": "D2",
+   "res_a_search": 3.5,
+   "apix_search": 1.7495,
+   "box": 128,
+   "diameter_a": 204.0,
+   "z_median_kept": 11.35,
+   "seconds_per_micrograph": 4.01,
+   "seconds": 32.6,
+   "gpus": 1
+  },
+  "celeris_fast_search_s_per_micrograph": [
+   6.4,
+   1.7
+  ],
+  "celeris_fast_job_wall_s": 32.6,
+  "celeris_exhaustive": {
+   "micrographs": 2,
+   "candidates": 8476,
+   "picks": 248,
+   "picks_per_micrograph": 124.0,
+   "threshold": 7.384,
+   "orientations": 395760,
+   "defocus_planes": 13,
+   "trials": 5144880,
+   "mode": "exhaustive",
+   "sym": "D2",
+   "res_a_search": 3.5,
+   "apix_search": 1.7495,
+   "box": 128,
+   "diameter_a": 204.0,
+   "z_median_kept": 11.29,
+   "seconds_per_micrograph": 952.84,
+   "seconds": 1928.0,
+   "gpus": 1
+  },
+  "celeris_exhaustive_search_s_per_micrograph": [
+   954.9,
+   950.8
+  ],
+  "celeris_exhaustive_job_wall_s": 1928.0,
+  "leopard_inputs": [
+   {
+    "movie_id": 1,
+    "apix": 0.68,
+    "wa": 1.7495477386934675,
+    "shape": [
+     1592,
+     1592
+    ],
+    "template_apix": 1.7495477199554443,
+    "template_box": 128,
+    "defocus_u": 7355.22802734375,
+    "defocus_v": 7137.83154296875,
+    "defocus_angle": 74.0
+   },
+   {
+    "movie_id": 2,
+    "apix": 0.68,
+    "wa": 1.7495477386934675,
+    "shape": [
+     1592,
+     1592
+    ],
+    "template_apix": 1.7495477199554443,
+    "template_box": 128,
+    "defocus_u": 10016.357421875,
+    "defocus_v": 9818.013671875,
+    "defocus_angle": 74.0
+   }
+  ],
+  "leopard_full": [
+   {
+    "leopard_em": "1.3.1",
+    "torch": "2.11.0+cu128",
+    "gpu": "NVIDIA RTX A5000",
+    "orientation_batch_size": 20,
+    "probe": null,
+    "load_s": 0.01,
+    "search_s": 3422.19,
+    "total_projections": 5272800,
+    "peak_gpu_gb": 0.0,
+    "peaks_s": 1.19,
+    "peaks": 106,
+    "wall_s": 3423.64
+   },
+   {
+    "leopard_em": "1.3.1",
+    "torch": "2.11.0+cu128",
+    "gpu": "NVIDIA RTX A5000",
+    "orientation_batch_size": 20,
+    "probe": null,
+    "load_s": 0.02,
+    "search_s": 3515.17,
+    "total_projections": 5272800,
+    "peak_gpu_gb": 0.0,
+    "peaks_s": 0.95,
+    "peaks": 95,
+    "wall_s": 3516.65
+   }
+  ],
+  "leopard_batch_probe": [
+   {
+    "leopard_em": "1.3.1",
+    "torch": "2.11.0+cu128",
+    "gpu": "NVIDIA RTX A5000",
+    "orientation_batch_size": 8,
+    "probe": [
+     5.0,
+     5.0
+    ],
+    "load_s": 0.02,
+    "search_s": 418.02,
+    "total_projections": 402480,
+    "peak_gpu_gb": 0.0,
+    "wall_s": 418.61
+   },
+   {
+    "leopard_em": "1.3.1",
+    "torch": "2.11.0+cu128",
+    "gpu": "NVIDIA RTX A5000",
+    "orientation_batch_size": 20,
+    "probe": [
+     5.0,
+     5.0
+    ],
+    "load_s": 0.03,
+    "search_s": 373.81,
+    "total_projections": 402480,
+    "peak_gpu_gb": 0.0,
+    "wall_s": 374.17
+   },
+   {
+    "leopard_em": "1.3.1",
+    "torch": "2.11.0+cu128",
+    "gpu": "NVIDIA RTX A5000",
+    "orientation_batch_size": 32,
+    "probe": [
+     5.0,
+     5.0
+    ],
+    "load_s": 0.02,
+    "search_s": 384.96,
+    "total_projections": 402480,
+    "peak_gpu_gb": 0.0,
+    "wall_s": 385.36
+   },
+   {
+    "leopard_em": "1.3.1",
+    "torch": "2.11.0+cu128",
+    "gpu": "NVIDIA RTX A5000",
+    "orientation_batch_size": 64,
+    "probe": [
+     5.0,
+     5.0
+    ],
+    "load_s": 0.02,
+    "search_s": 400.92,
+    "total_projections": 402480,
+    "peak_gpu_gb": 0.0,
+    "wall_s": 401.23
+   }
+  ],
+  "leopard_versions": {
+   "leopard_em": "1.3.1",
+   "torch": "2.11.0+cu128",
+   "torch-fourier-slice": "0.6.0",
+   "ttsim3d": "0.4.2",
+   "torch-so3": "0.6.0",
+   "numpy": "2.5.5",
+   "cuda": "12.8",
+   "gpu": "NVIDIA RTX A5000"
+  },
+  "compare_celeris_fast": {
+   "radius_a": 20.0,
+   "diameter_a": 204.0,
+   "micrographs": [
+    {
+     "movie_id": 1,
+     "threshold": 7.384,
+     "celeris_threshold": 7.384,
+     "leopard_threshold": 7.365,
+     "leopard_search_s": 3422.19,
+     "leopard_total_projections": 5272800,
+     "leopard_rule": {
+      "exclusion_px": 10.0,
+      "leopard_peaks": 106,
+      "celeris_picks": 123,
+      "recall_of_leopard": 1.0,
+      "celeris_in_leopard": 0.8618,
+      "z_pairs": 106,
+      "z_r": 0.912,
+      "z_celeris_minus_leopard_median": -0.129,
+      "z_celeris_minus_leopard_p5_p95": [
+       -1.003,
+       0.605
+      ],
+      "leopard_missed_z": [],
+      "celeris_only_z": [
+       8.15,
+       8.26,
+       8.57,
+       8.97,
+       9.51,
+       9.54,
+       9.56,
+       9.9,
+       10.2,
+       10.46,
+       10.59,
+       10.74,
+       11.2,
+       11.36,
+       11.54,
+       11.77,
+       11.84
+      ],
+      "celeris_only_inside_leopard_area_z": [],
+      "celeris_picks_inside_leopard_area": 106
+     },
+     "celeris_spacing": {
+      "exclusion_px": 46.6,
+      "leopard_peaks": 106,
+      "celeris_picks": 123,
+      "recall_of_leopard": 1.0,
+      "celeris_in_leopard": 0.8618,
+      "z_pairs": 106,
+      "z_r": 0.912,
+      "z_celeris_minus_leopard_median": -0.129,
+      "z_celeris_minus_leopard_p5_p95": [
+       -1.003,
+       0.605
+      ],
+      "leopard_missed_z": [],
+      "celeris_only_z": [
+       8.15,
+       8.26,
+       8.57,
+       8.97,
+       9.51,
+       9.54,
+       9.56,
+       9.9,
+       10.2,
+       10.46,
+       10.59,
+       10.74,
+       11.2,
+       11.36,
+       11.54,
+       11.77,
+       11.84
+      ],
+      "celeris_only_inside_leopard_area_z": [],
+      "celeris_picks_inside_leopard_area": 106
+     }
+    },
+    {
+     "movie_id": 2,
+     "threshold": 7.384,
+     "celeris_threshold": 7.384,
+     "leopard_threshold": 7.365,
+     "leopard_search_s": 3515.17,
+     "leopard_total_projections": 5272800,
+     "leopard_rule": {
+      "exclusion_px": 10.0,
+      "leopard_peaks": 95,
+      "celeris_picks": 117,
+      "recall_of_leopard": 0.9684,
+      "celeris_in_leopard": 0.7863,
+      "z_pairs": 92,
+      "z_r": 0.915,
+      "z_celeris_minus_leopard_median": -0.397,
+      "z_celeris_minus_leopard_p5_p95": [
+       -1.455,
+       0.366
+      ],
+      "leopard_missed_z": [
+       7.41,
+       7.53,
+       7.85
+      ],
+      "celeris_only_z": [
+       7.7,
+       8.14,
+       8.34,
+       8.55,
+       8.56,
+       9.13,
+       9.6,
+       9.95,
+       10.12,
+       10.22,
+       10.25,
+       10.34,
+       10.57,
+       10.62,
+       10.65,
+       10.7,
+       10.72,
+       10.95,
+       11.16,
+       11.27,
+       11.52,
+       11.9,
+       12.08,
+       12.32,
+       14.23
+      ],
+      "celeris_only_inside_leopard_area_z": [],
+      "celeris_picks_inside_leopard_area": 92
+     },
+     "celeris_spacing": {
+      "exclusion_px": 46.6,
+      "leopard_peaks": 95,
+      "celeris_picks": 117,
+      "recall_of_leopard": 0.9684,
+      "celeris_in_leopard": 0.7863,
+      "z_pairs": 92,
+      "z_r": 0.915,
+      "z_celeris_minus_leopard_median": -0.397,
+      "z_celeris_minus_leopard_p5_p95": [
+       -1.455,
+       0.366
+      ],
+      "leopard_missed_z": [
+       7.41,
+       7.53,
+       7.85
+      ],
+      "celeris_only_z": [
+       7.7,
+       8.14,
+       8.34,
+       8.55,
+       8.56,
+       9.13,
+       9.6,
+       9.95,
+       10.12,
+       10.22,
+       10.25,
+       10.34,
+       10.57,
+       10.62,
+       10.65,
+       10.7,
+       10.72,
+       10.95,
+       11.16,
+       11.27,
+       11.52,
+       11.9,
+       12.08,
+       12.32,
+       14.23
+      ],
+      "celeris_only_inside_leopard_area_z": [],
+      "celeris_picks_inside_leopard_area": 92
+     }
+    }
+   ],
+   "recall_of_leopard_leopard_rule": 0.9851,
+   "recall_of_leopard_celeris_spacing": 0.9851
+  },
+  "compare_celeris_exhaustive": {
+   "radius_a": 20.0,
+   "diameter_a": 204.0,
+   "micrographs": [
+    {
+     "movie_id": 1,
+     "threshold": 7.384,
+     "celeris_threshold": 7.384,
+     "leopard_threshold": 7.365,
+     "leopard_search_s": 3422.19,
+     "leopard_total_projections": 5272800,
+     "leopard_rule": {
+      "exclusion_px": 10.0,
+      "leopard_peaks": 106,
+      "celeris_picks": 127,
+      "recall_of_leopard": 1.0,
+      "celeris_in_leopard": 0.8346,
+      "z_pairs": 106,
+      "z_r": 0.912,
+      "z_celeris_minus_leopard_median": -0.132,
+      "z_celeris_minus_leopard_p5_p95": [
+       -0.958,
+       0.653
+      ],
+      "leopard_missed_z": [],
+      "celeris_only_z": [
+       7.43,
+       7.62,
+       8.04,
+       8.15,
+       8.25,
+       8.25,
+       8.27,
+       8.95,
+       9.48,
+       9.53,
+       9.57,
+       9.89,
+       10.21,
+       10.46,
+       10.57,
+       10.75,
+       11.28,
+       11.37,
+       11.56,
+       11.78,
+       11.85
+      ],
+      "celeris_only_inside_leopard_area_z": [
+       7.43
+      ],
+      "celeris_picks_inside_leopard_area": 107
+     },
+     "celeris_spacing": {
+      "exclusion_px": 46.6,
+      "leopard_peaks": 106,
+      "celeris_picks": 127,
+      "recall_of_leopard": 1.0,
+      "celeris_in_leopard": 0.8346,
+      "z_pairs": 106,
+      "z_r": 0.912,
+      "z_celeris_minus_leopard_median": -0.132,
+      "z_celeris_minus_leopard_p5_p95": [
+       -0.958,
+       0.653
+      ],
+      "leopard_missed_z": [],
+      "celeris_only_z": [
+       7.43,
+       7.62,
+       8.04,
+       8.15,
+       8.25,
+       8.25,
+       8.27,
+       8.95,
+       9.48,
+       9.53,
+       9.57,
+       9.89,
+       10.21,
+       10.46,
+       10.57,
+       10.75,
+       11.28,
+       11.37,
+       11.56,
+       11.78,
+       11.85
+      ],
+      "celeris_only_inside_leopard_area_z": [
+       7.43
+      ],
+      "celeris_picks_inside_leopard_area": 107
+     }
+    },
+    {
+     "movie_id": 2,
+     "threshold": 7.384,
+     "celeris_threshold": 7.384,
+     "leopard_threshold": 7.365,
+     "leopard_search_s": 3515.17,
+     "leopard_total_projections": 5272800,
+     "leopard_rule": {
+      "exclusion_px": 10.0,
+      "leopard_peaks": 95,
+      "celeris_picks": 121,
+      "recall_of_leopard": 0.9789,
+      "celeris_in_leopard": 0.7686,
+      "z_pairs": 93,
+      "z_r": 0.925,
+      "z_celeris_minus_leopard_median": -0.342,
+      "z_celeris_minus_leopard_p5_p95": [
+       -1.476,
+       0.362
+      ],
+      "leopard_missed_z": [
+       7.41,
+       7.85
+      ],
+      "celeris_only_z": [
+       7.46,
+       7.63,
+       7.68,
+       8.09,
+       8.13,
+       8.29,
+       8.55,
+       8.55,
+       9.17,
+       9.69,
+       9.99,
+       10.13,
+       10.14,
+       10.28,
+       10.3,
+       10.61,
+       10.62,
+       10.63,
+       10.66,
+       10.77,
+       10.9,
+       11.13,
+       11.28,
+       11.55,
+       11.84,
+       12.14,
+       12.42,
+       14.26
+      ],
+      "celeris_only_inside_leopard_area_z": [
+       7.46,
+       7.63
+      ],
+      "celeris_picks_inside_leopard_area": 95
+     },
+     "celeris_spacing": {
+      "exclusion_px": 46.6,
+      "leopard_peaks": 95,
+      "celeris_picks": 121,
+      "recall_of_leopard": 0.9789,
+      "celeris_in_leopard": 0.7686,
+      "z_pairs": 93,
+      "z_r": 0.925,
+      "z_celeris_minus_leopard_median": -0.342,
+      "z_celeris_minus_leopard_p5_p95": [
+       -1.476,
+       0.362
+      ],
+      "leopard_missed_z": [
+       7.41,
+       7.85
+      ],
+      "celeris_only_z": [
+       7.46,
+       7.63,
+       7.68,
+       8.09,
+       8.13,
+       8.29,
+       8.55,
+       8.55,
+       9.17,
+       9.69,
+       9.99,
+       10.13,
+       10.14,
+       10.28,
+       10.3,
+       10.61,
+       10.62,
+       10.63,
+       10.66,
+       10.77,
+       10.9,
+       11.13,
+       11.28,
+       11.55,
+       11.84,
+       12.14,
+       12.42,
+       14.26
+      ],
+      "celeris_only_inside_leopard_area_z": [
+       7.46,
+       7.63
+      ],
+      "celeris_picks_inside_leopard_area": 95
+     }
+    }
+   ],
+   "recall_of_leopard_leopard_rule": 0.99,
+   "recall_of_leopard_celeris_spacing": 0.99
+  },
+  "celeris_fast_vs_own_exhaustive": {
+   "exhaustive_picks": 248,
+   "fast_picks": 240,
+   "found": 240,
+   "recall": 0.968,
+   "fast_outside_exhaustive": 0,
+   "radius_a": 20.0
+  },
+  "gpu_processes": [
+   "2026-12-27 18:23:07 before: "
+  ],
+  "fast_at_44a067e5b": {
+   "celeris_fast": {
+    "micrographs": 2,
+    "candidates": 2801,
+    "picks": 245,
+    "picks_per_micrograph": 122.5,
+    "threshold": 7.384,
+    "orientations": 395760,
+    "defocus_planes": 13,
+    "trials": 5144880,
+    "mode": "fast",
+    "sym": "D2",
+    "res_a_search": 3.5,
+    "apix_search": 1.7495,
+    "box": 128,
+    "diameter_a": 204.0,
+    "z_median_kept": 11.28,
+    "seconds_per_micrograph": 70.39,
+    "seconds": 164.0,
+    "gpus": 1
+   },
+   "celeris_fast_search_s_per_micrograph": [
+    66.5,
+    74.2
+   ],
+   "celeris_fast_job_wall_s": 164.0,
+   "celeris_fast_vs_own_exhaustive": {
+    "exhaustive_picks": 248,
+    "fast_picks": 245,
+    "found": 245,
+    "recall": 0.988,
+    "fast_outside_exhaustive": 0,
+    "radius_a": 20.0
+   },
+   "note": "near-miss step on (the default at 44a067e5b); stage cuts scaled on both micrographs"
+  },
+  "gpu_processes_44a067e5b_run": [
+   "2026-12-27 14:13:07 before Celeris jobs: ",
+   "2026-12-27 14:49:51 after Celeris jobs: ",
+   "2026-12-27 14:51:10 probe batch 8: ",
+   "2026-12-27 14:59:50 probe batch 20: ",
+   "2026-12-27 15:07:03 probe batch 32: ",
+   "2026-12-27 15:14:26 probe batch 64: ",
+   "2026-12-27 15:22:08 probe batch 128: ",
+   "2026-12-27 15:24:44 Leopard-EM full m00001 start: ",
+   "2026-12-27 16:22:19 Leopard-EM full m00001 end: ",
+   "2026-12-27 16:22:20 Leopard-EM full m00002 start: ",
+   "2026-12-27 17:22:03 Leopard-EM full m00002 end: "
+  ]
+ }
+}

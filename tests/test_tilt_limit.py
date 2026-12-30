@@ -205,3 +205,23 @@ def test_top_views_only_and_refusals():
     assert ab.refine_particles.last_search_limits["sym"] == "O"
     with pytest.raises(ValueError):
         ab.refine_particles(clf, torch.arange(n), A_true.clone(), torch.zeros(n, 2), [v], sym="C1", limit_tilt=95.0, **kw)
+
+
+def test_search_grid_is_made_once_per_step_and_group(monkeypatch):
+    """global_search's grid is kept between searches of the same step and operators (the projection-matching rounds
+    ask for it ~250 times a run): the same orientations as global_grid makes, made once; a view limit is never kept."""
+    ab._GRID_KEPT.clear()
+    made = []
+    real = ab.global_grid
+    monkeypatch.setattr(ab, "global_grid", lambda *a, **k: (made.append(a[0]), real(*a, **k))[1])
+    ops = ab.symmetry_ops("D2")
+    g1 = ab._search_grid(12.0, ops, 0.0, "cpu")
+    g2 = ab._search_grid(12.0, ops.clone(), 0.0, "cpu")
+    assert g2 is g1 and len(made) == 1
+    assert torch.equal(g1, real(12.0, ops, 0.0, "cpu", refine=True))
+    g3 = ab._search_grid(12.0, None, 0.0, "cpu")                    # another group: made again
+    assert len(made) == 2 and torch.equal(g3, real(12.0, None, 0.0, "cpu", refine=True)) and len(g3) > len(g1)
+    assert len(ab._search_grid(15.0, None, 0.0, "cpu")) < len(g3) and len(made) == 3
+    lim = ab._search_grid(15.0, None, 30.0, "cpu")                  # a view limit: never kept, nor replaces the kept one
+    assert torch.equal(lim, real(15.0, None, 30.0, "cpu", refine=True)) and len(made) == 4
+    assert ab._search_grid(15.0, None, 0.0, "cpu") is ab._GRID_KEPT["cpu"][1] and len(made) == 4

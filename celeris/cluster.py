@@ -34,9 +34,11 @@ Project.abs (lanepaths.py: run_node puts the lane's pairs, cluster/path_map.json
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import os
 import re
+import secrets
 import shutil
 import socket
 import sqlite3
@@ -52,6 +54,7 @@ from .project import OWNED_KEYS, SESSION_KEYS, Job, Project, _begin_immediate, _
 
 PUBLISH_S = 20.0            # the node publishes its catalog copy this often (when it changed)
 GRACE_S = 90.0              # a job the cluster says ended gets this long for its exit.json to appear (NFS caches)
+ID_WRITE_TRIES, ID_WRITE_WAIT_S = 3, 2.0    # the cluster id's catalog write after a submission: tries, pause between
 SUBMIT_TIMEOUT_S = 600.0    # a submission with no cluster id (cut off, or its answer lost) and no word from its node: failed
 FIND_AGAIN_S = 3.0          # a submit whose answer was lost: the cluster is asked for the job by name, once more after this
 FIND_SETTLE_S = 60.0        # ... and "no job of that name" is believed (the job failed as not submitted) only this long after
@@ -212,6 +215,38 @@ def _check_current(d: str, attempt: str | None):
             raise Superseded(f"part attempt {attempt} was superseded by {a}: nothing more written")
 
 
+NODE_LOCK_WAIT_S = 20.0      # a node runner waits this long for the folder's lock before a file of its run goes in
+
+
+def _check_submission(top: str, job_id: int, attempt: str | None):
+    """Superseded raised when the job folder's catalog copy (cluster/catalog.db: written by each submission before
+    its script is sent) names another submission than this runner's. None there, or not readable (a Stop removed it;
+    being written on a file system without locks): not judged - the files name their attempt and are read by it."""
+    if attempt:
+        now = _submitted_attempt(os.path.join(top, "catalog.db"), job_id)
+        if now and now.split(".")[0] != str(attempt).split(".")[0]:
+            raise Superseded(f"attempt {attempt} was superseded by {now}: nothing more written")
+
+
+def _node_guard(top: str, job_id: int, attempt: str | None, d: str | None = None):
+    """The node runner's side of the attempt record. Every file a runner puts into the job's folder (progress.db,
+    exit.json, done.json) is written beside it first and moved in inside `with guard():` - under the folder's lock
+    (the one a submission replaces catalog.db under), after the check that the folder still belongs to this runner's
+    submission (_check_submission; d: a part's folder, its attempt.json as well). A runner of a submission of before
+    that ends late (cancelled while pending, started after the job was submitted again) then moves nothing over the
+    new submission's files: its exit.json had replaced the new run's, which was never read as ended. The runner's
+    catalog writes need no such rule: they go to its own copy on the node's disk, which no one else writes."""
+    @contextlib.contextmanager
+    def guard():
+        with _catalog_lock(top, wait_s=NODE_LOCK_WAIT_S):
+            _check_submission(top, job_id, attempt)
+            if d is not None:
+                _check_current(d, attempt)
+            _fence(top)
+            yield
+    return guard
+
+
 def cluster_log(job: Job, part: int | None = None) -> str:
     """The cluster's output of the job's script (what jNNN_process.log is for a local job); part: of a split
     movie chain."""
@@ -226,6 +261,8 @@ def check_queueable(project: Project, job_type: str, lane, settings: dict | None
     if job_type in lanes.LOCAL_ONLY:
         raise ValueError(f"{job_type} jobs run on this machine (they wait for you or add jobs / movies): not on "
                          f"{v['name']}")
+    if why := project_path_problem(project, v):       # (when the lane is chosen: not when the job fails to submit)
+        raise ValueError(f"{v['name']}: {why}")
     st = settings or {}
     on = lambda v: v in (True, "true", "True", 1, "1")
     if job_type == "MapScore" and on(st.get("auto_select")) or job_type == "VolumeTools" and st.get("maps"):
@@ -237,6 +274,18 @@ def check_queueable(project: Project, job_type: str, lane, settings: dict | None
                          f"lane {v['name']} has live_long off (submitted in batches) - run it on this machine or on a "
                          "lane with live_long on")
     return v
+
+
+def project_path_problem(project: Project, lane) -> str:
+    """Why this project's jobs cannot go to a cluster lane ("" when they can): the project folder's path, as the
+    lane's nodes see it, holds a character a submit script cannot carry (lanes.path_problem). lane: a lane, a job's
+    lane value ({name, ...}) or a name; an unknown lane has no such problem (its own check says so)."""
+    try:
+        ln = lane if isinstance(lane, dict) and "path_map" in lane else lanes.get(
+            project, lane.get("name") if isinstance(lane, dict) else lane)
+    except (lanes.LaneError, KeyError, TypeError, AttributeError):
+        return ""
+    return lanes.path_problem(lanes.to_node(ln, project.root), "project folder")
 
 
 # ------------------------------------------------------------------------------------------------------ catalog copies
@@ -311,10 +360,16 @@ def _copy_catalog(src_db: str, dst: str, lane: dict | None = None):
             d.close()
             s.close()
         os.makedirs(os.path.dirname(dst), exist_ok=True)
-        part = f"{dst}.part{os.getpid()}"
+        part = f"{dst}.part{os.getpid()}-{secrets.token_hex(4)}"   # (a pid alone is another host's too)
         shutil.copyfile(tmp, part)
         with open(part, "rb+") as f:
             os.fsync(f.fileno())
+        try:
+            _fence(os.path.dirname(dst))
+        except LockLost:
+            with contextlib.suppress(OSError):
+                os.remove(part)
+            raise
         pathmap.replace(part, dst)
     finally:
         shutil.rmtree(tmpd, ignore_errors=True)
@@ -352,9 +407,23 @@ def _read_copy(path: str, info: dict | None = None):
     return jobs, c, tmpd
 
 
+def _count_particles(project: Project, j) -> None:
+    """An Extract job's summary particles / micrographs as this catalog holds them after an ingest: the node writes its
+    summary.json from its own catalog copy (a part: its share only; an earlier submission still running: its own), and
+    the page said 739 particles while the catalog held 1,814."""
+    try:
+        with project._db() as c:
+            n, k = c.execute("SELECT COALESCE(SUM(n), 0), COUNT(*) FROM chunks WHERE job_id=?", (j.id,)).fetchone()
+        s = project.summary_of(j)
+        if (s or k) and (s.get("particles") != int(n) or s.get("micrographs") != int(k)):   # (none written yet:
+            project.write_summary(j, dict(s, particles=int(n), micrographs=int(k)), audited=False)    # the count)
+    except Exception:                                # noqa: BLE001 - a count on the page, never a failed ingest
+        pass
+
+
 def ingest(project: Project, ids: list[int], path: str, final: bool = False, error: str = "",
            movies: list[int] | None = None, early: bool = False, mine=None, expect: dict | None = None,
-           exit_ok: bool = False, info: dict | None = None) -> dict | None:
+           exit_ok: bool = False, info: dict | None = None, attempts: dict | None = None) -> dict | None:
     """Take a node's catalog copy in: the jobs' status (final only) and parameters (this machine's own keys kept),
     and their per-micrograph rows, in one transaction. A job no longer running here (stopped by the user) keeps
     its status. movies: the copy of one part of a split movie chain - only these movies' rows are replaced.
@@ -370,7 +439,12 @@ def ingest(project: Project, ids: list[int], path: str, final: bool = False, err
     another submission is not taken in (None returned). expect: the final copy as its exit.json describes it ({sha1}),
     exit_ok: that exit.json says ok - a copy that is not it (sha1), or in which a job of ids still runs (a network mount
     serving the previous, whole copy for a while after the rename: its "running" was taken in as failed), is not taken
-    in either: None, read again (_finish: FINAL_READ_S). info: filled with the file's mtime_ns / sha1 and the attempt.
+    in either: None, read again (_finish: FINAL_READ_S). info: filled with the file's mtime_ns / sha1 and the attempt,
+    and `written`: the ids whose rows were written.
+    attempts: {id: cluster_attempt} as the caller read each job (attempts_of) - compared with the row inside the
+    transaction that writes: a job submitted again since (another attempt) gets nothing of this copy, neither its
+    status and parameters nor its per-micrograph rows (the copy is a submission of before; a slow reader had taken
+    it into the next one). None: not compared (a caller with no read of its own).
     Returns {id: status} of the jobs whose status it set, or None when the copy could not be read."""
     meta: dict = {}
     got = _read_copy(path, meta) if os.path.exists(path) else None
@@ -392,7 +466,7 @@ def ingest(project: Project, ids: list[int], path: str, final: bool = False, err
         return None
     if info is not None:
         info.update(meta)
-    done, behind = {}, []
+    done, behind, written = {}, [], []
     try:
         q = ",".join("?" * len(ids))
         mq = "" if movies is None else f" AND movie_id IN ({','.join(str(int(m)) for m in movies) or '-1'})"
@@ -414,6 +488,9 @@ def ingest(project: Project, ids: list[int], path: str, final: bool = False, err
                 if r is None:
                     continue
                 main_status, main_params = r[0], json.loads(r[1])
+                if attempts is not None and main_params.get("cluster_attempt") != attempts.get(jid):
+                    continue                         # (submitted again since the caller read it: not this copy's)
+                written.append(jid)
                 node_status, node_params = jobs[jid]
                 node_ended = bool(node_params.get("cluster_node_ended"))
                 params = params_back(dict(node_params), main_params, _lane_map(project, main_params))  # (paths back)
@@ -475,19 +552,29 @@ def ingest(project: Project, ids: list[int], path: str, final: bool = False, err
                         continue
                     audit.append(c, action, ejid, det, who=who, ext_key=f"node:{uid}")
             for t, (cols, data) in rows.items():
+                if not written:
+                    break
                 have = {r[1] for r in c.execute(f"PRAGMA table_info({t})")}
                 use = [i for i, k in enumerate(cols) if k in have]
-                c.execute(f"DELETE FROM {t} WHERE job_id IN ({q}){mq}", ids)
+                c.execute(f"DELETE FROM {t} WHERE job_id IN ({','.join('?' * len(written))}){mq}", written)
+                if len(written) < len(ids):          # (rows of a job submitted again since: left out)
+                    at = cols.index("job_id")
+                    data = [row for row in data if int(row[at]) in written]
                 if data:
                     c.executemany(f"INSERT OR REPLACE INTO {t} ({', '.join(cols[i] for i in use)}) VALUES "
                                   f"({', '.join('?' * len(use))})", [tuple(row[i] for i in use) for row in data])
     finally:
         src.close()
         shutil.rmtree(tmpd, ignore_errors=True)
-    for jid in ids:
+    if info is not None:
+        info["written"] = list(written)
+    for jid in written:
+        if done.get(jid) == "failed":                # (still failed in that submission: a Restart since keeps its summary)
+            _summary_cas(project, jid, attempts.get(jid) if attempts is not None else _ANY, ("failed",),
+                         lambda s: s if s.get("error") else dict(s, error=error or "the job ended without finishing"))
         j = project.job(jid)
-        if jid in done and done[jid] == "failed" and not project.summary_of(j).get("error"):
-            project.write_summary(j, dict(project.summary_of(j), error=error or "the job ended without finishing"))
+        if j.type == "Extract" and "chunks" in rows:
+            _count_particles(project, j)
         project._write_job_json(j)
         if done.get(jid) == "finished":              # its results of record (a node never registers them)
             try:
@@ -551,10 +638,19 @@ def leftovers(d: str) -> list[tuple[str, str, list | None]]:
     return out
 
 
-def _took(project: Project, ids, key: str, path: str, mtime_ns: int | None = None):
+_ANY = object()            # (an attempt argument: not compared)
+
+
+def attempts_of(jobs) -> dict:
+    """{id: cluster_attempt} of jobs as just read: what ingest / _took compare with the rows when they write."""
+    return {int(j.id): (j.params or {}).get("cluster_attempt") for j in jobs}
+
+
+def _took(project: Project, ids, key: str, path: str, mtime_ns: int | None = None, attempts: dict | None = None):
     """Record on each job (cluster_taken {key: mtime_ns}) which catalog copy it has taken in: salvage() takes in only
     copies it has not (a copy taken again later would put back rows changed here since, e.g. a new threshold).
-    mtime_ns: of the file read (ingest's info) - a stat now may see a newer copy than the one taken in."""
+    mtime_ns: of the file read (ingest's info) - a stat now may see a newer copy than the one taken in.
+    attempts: as ingest's - a job submitted again since is not marked (the copy is not its submission's)."""
     m = mtime_ns
     if m is None:
         try:
@@ -562,21 +658,31 @@ def _took(project: Project, ids, key: str, path: str, mtime_ns: int | None = Non
         except OSError:
             return
     for i in ids:
-        j = project.job(i)
+        try:
+            j = project.job(i)
+        except KeyError:
+            continue
+        a = j.params.get("cluster_attempt")
+        if attempts is not None and attempts.get(int(i)) != a:
+            continue
         t = dict(j.params.get("cluster_taken") or {})
         if t.get(key) != m:
             t[key] = m
-            project.set_params(j, cluster_taken=t)
+            _cas(project, j.id, a, None, cluster_taken=t)
 
 
-def salvage(project: Project, job, log=print) -> int:
+def salvage(project: Project, job, log=print, attempt=_ANY) -> int:
     """What the job's last cluster run left on disk and was never taken in - its node's or its parts' catalog copies
     (micrographs, picks, particle stacks done there) - taken into the catalog now (its status unchanged). Called
     before the job is submitted again, resumed or run again, and when it is stopped, so the movies done there are
     not done again (a resumed Extract had re-extracted ~4,500 of 5,046 micrographs its parts had finished).
+    attempt: the submission its caller read the job in - submitted again since: nothing taken in (the copies in its
+    folder are judged for that submission, not for the next).
     Returns the number of copies taken in."""
     j = project.job(job)
     p = j.params
+    if attempt is not _ANY and p.get("cluster_attempt") != attempt:
+        return 0
     if p.get("run_device") != "cluster" or (p.get("cluster_state") == "ended" and not p.get("cluster_taken")):
         return 0                                   # (ended before copies were recorded: its final copy was taken in)
     try:
@@ -585,6 +691,7 @@ def salvage(project: Project, job, log=print) -> int:
         return 0
     taken = dict(p.get("cluster_taken") or {})
     n = 0
+    mine = attempts_of([j])                        # (its submission as read: a copy is not taken into a later one)
     for key, path, mv in leftovers(cluster_dir(head)):
         try:
             m = os.stat(path).st_mtime_ns
@@ -593,11 +700,12 @@ def salvage(project: Project, job, log=print) -> int:
         if taken.get(key) == m:
             continue
         inf: dict = {}
-        if ingest(project, [j.id], path, movies=mv, info=inf) is not None:
+        if ingest(project, [j.id], path, movies=mv, info=inf, attempts=mine) is not None and inf.get("written"):
             taken[key] = inf.get("mtime_ns", m)
             n += 1
+    if n and not _cas(project, j.id, mine[j.id], None, cluster_taken=taken):
+        return 0                                   # (submitted again meanwhile)
     if n:
-        project.set_params(project.job(j.id), cluster_taken=taken)
         from .project import PER_MOVIE
         t = PER_MOVIE.get(j.type)
         if t:
@@ -1061,14 +1169,367 @@ def _hosts_of(project: Project, lv: dict) -> set:
         return set()
 
 
-def _clear(project: Project, job: Job):
+# One attempt record per cluster job: `cluster_attempt` (written by the claim) names the submission a job is in, and
+# every write of the submitter, poll, Stop and the stop's reconciliation goes through _cas - written only while the
+# row still carries (that attempt, one of the expected statuses), checked in the statement that writes. A write
+# whose condition fails is a no-op (False): its caller's read is old, and it reads again or gives up. Before, each
+# side read the job and wrote its whole parameters later: a Stop between a submitter's read and write was written
+# over and the job submitted, a slow reconciliation wrote into the job's next submission.
+def _hook(name: str, **kw):
+    """A named point between two steps of the submission / stop protocol: nothing here; tests put the other side's
+    step at it (a Stop between the submitter's check and its write), so an interleaving runs the same every time."""
+
+
+def _cas(project: Project, job_id: int, attempt, when, status: str | None = None, summary: dict | None = None,
+         remove: tuple = (), **kw) -> bool:
+    """Write kw (and the status, with its summary) on a job only while it is in submission `attempt` and in one of
+    the statuses `when`; False, with nothing written, otherwise. Parameters by key (json_set): what another process
+    wrote on other keys stays. attempt None: no submission of its own to compare (a job never claimed)."""
+    from .project import NO_ATTEMPT, Superseded
+    when = None if when is None else tuple(when)   # (None: in any status - a note of the submission, not a step of it)
+    if when is None and status is not None:
+        raise TypeError("a status is set from the statuses expected")
+    a = NO_ATTEMPT if attempt is None else attempt   # (read with none: written only while it still has none)
+    try:
+        j = project.job(job_id)
+        if status is not None:                     # status, values and removals in the one transaction that checks
+            project.set_status(j, status, summary, _when=when, _attempt=a, _set=kw or None, _remove=tuple(remove))
+        elif kw or remove:                         # (one statement, its condition in it)
+            project.set_params(j, _when=when, _attempt=a, _remove=tuple(remove), **kw)
+        return True
+    except Superseded:
+        return False
+    except KeyError:                               # (the job is gone: deleted meanwhile)
+        return False
+
+
+def _summary_cas(project: Project, job_id: int, attempt, when, change) -> bool:
+    """A job's summary changed (change(summary) -> summary) only while the job is in submission `attempt` (_ANY: not
+    compared) and in a status of `when`, read in the write transaction that changes it; False, nothing written,
+    otherwise. The summary is one document, so a write from an old read replaced what the job's next run wrote."""
+    with project.transaction():
+        try:
+            j = project.job(job_id)
+        except KeyError:
+            return False
+        if j.status not in tuple(when) or (attempt is not _ANY and j.params.get("cluster_attempt") != attempt):
+            return False
+        old = project.summary_of(j)
+        old = dict(old) if isinstance(old, dict) else {}
+        new = change(dict(old))
+        if new != old:
+            project.write_summary(j, new)
+        return True
+
+
+def _in_submission(project: Project, jobs, attempt, when=("running",)) -> bool:
+    """Every one of the jobs is still in submission `attempt` and in a status of `when`."""
+    for c in jobs:
+        try:
+            now = project.job(c.id)
+        except KeyError:
+            return False
+        if now.status not in when or now.params.get("cluster_attempt") != attempt:
+            return False
+    return True
+
+
+_cat_locks: dict = {}
+_cat_guard = threading.Lock()
+
+
+@contextlib.contextmanager
+def _catalog_lock(d: str, wait_s: float | None = None):
+    """One writer / remover of a submission's catalog copy (cluster/catalog.db) at a time: the submitter's copy with
+    its check after it, a Stop's removal with its check before it, and a node runner's files moved in (_node_guard).
+    In this process a lock per folder; between processes flock on cluster/.catalog.lock where the file system has it
+    (without: the checks alone, as before). wait_s: waited for this long at most, then gone on without it (a node
+    runner ending on a signal has seconds: a lock service that does not answer must not cost its exit.json)."""
+    key = os.path.realpath(d)                      # (one lock for the folder, whatever path names it)
+    with _cat_guard:
+        lk = _cat_locks.setdefault(key, threading.RLock())
+    with lk:
+        if _cat_depth.get(key):                    # (held by this thread already: the file locks are taken once)
+            _cat_depth[key] += 1
+            try:
+                yield
+            finally:
+                _cat_depth[key] -= 1
+            return
+        end = time.monotonic() + (LOCK_WAIT_S if wait_s is None else wait_s)
+        fd = held = None
+        try:                                       # (whatever fails from here - ESTALE / EIO from a network file
+            try:                                   # system, a signal even as the flock is had -, the flock is let go)
+                from . import flocks as fcntl
+                os.makedirs(d, exist_ok=True)
+                fd = os.open(os.path.join(d, ".catalog.lock"), os.O_CREAT | os.O_RDWR, 0o644)
+                if wait_s is None:
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                else:
+                    while True:
+                        try:
+                            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            break
+                        except BlockingIOError:
+                            if time.monotonic() >= end:
+                                raise
+                            time.sleep(0.05)
+            except Exception:                      # noqa: BLE001 - no flock here: the lock folder below
+                if fd is not None:
+                    with contextlib.suppress(OSError):
+                        os.close(fd)
+                    fd = None
+            held = _lock_dir(os.path.join(d, ".catalog.lockdir"), end)
+            if held:
+                _cat_held[key] = held
+                _start_renewal(held)
+            _cat_depth[key] = 1
+            yield
+        finally:
+            _cat_depth.pop(key, None)
+            _cat_held.pop(key, None)
+            try:
+                if held:
+                    with contextlib.suppress(OSError):
+                        _release_dir(held)
+            finally:
+                if fd is not None:
+                    with contextlib.suppress(Exception):
+                        from . import flocks as fcntl
+                        fcntl.flock(fd, fcntl.LOCK_UN)
+                    with contextlib.suppress(OSError):
+                        os.close(fd)
+
+
+_cat_depth: dict = {}
+_cat_held: dict = {}         # realpath of a folder -> its lock folder this process holds (_fence)
+LOCK_WAIT_S = 120.0          # the lock folder is waited for this long (a node runner: NODE_LOCK_WAIT_S), then gone without
+LOCK_STALE_S = 300.0         # a lock folder whose holder has not renewed it for this long was left by a process that
+                             # ended while holding it: taken over
+HEARTBEAT_S = 30.0           # its holder renews it this often (its owner file's time), through a long catalog copy too
+LOCK_SWEEP_S = 86400.0       # folders / files left beside the lock (a taker killed while making its folder): removed
+                             # by the next taker after this long
+
+
+class _Held(str):
+    """The path of a lock folder held by this process, with its owner file and the renewal's stop."""
+    owner: str = ""
+    stop: threading.Event | None = None
+
+
+def _lock_dir(path: str, end: float) -> str | None:
+    """The folder's lock for processes on any machine (a file system without flock, or one whose flock does not reach
+    another host: every process had the lock at once, and the check-then-remove of a Stop ran beside a submission's
+    copy). The lock is the folder `path` holding one owner file, owner-<host>-<pid>-<random>; it is made whole - a
+    folder of this process's own with its owner file, renamed to `path` (refused while `path` holds a lock: atomic
+    on a network file system's server too). Returns its path when had (the caller renews it with _start_renewal and
+    lets it go with _release_dir), None when it could not be had before `end` (gone on without, on the checks alone)
+    or the folder cannot be written. A lock not renewed for LOCK_STALE_S is taken over (_take_over)."""
+    _sweep_leftovers(path)
+    name = f"owner-{re.sub(r'[^A-Za-z0-9_.]', '_', socket.gethostname())}-{os.getpid()}-{secrets.token_hex(8)}"
+    mine = f"{path}.new-{secrets.token_hex(8)}"
+    try:
+        os.mkdir(mine)
+        with open(os.path.join(mine, name), "w", encoding="utf-8") as f:
+            f.write(f"{socket.gethostname()} {os.getpid()} {time.time():.3f}\n")
+        shared = os.stat(os.path.dirname(path) or ".").st_mode & 0o022
+        if shared and os.name == "posix":          # (a folder others may write - a group's project -: so may the lock,
+            os.chmod(mine, 0o755 | shared)         # else a lock left by one account could not be taken over by another)
+            os.chmod(os.path.join(mine, name), 0o644 | shared)
+    except OSError:
+        shutil.rmtree(mine, ignore_errors=True)
+        return None
+    try:
+        while True:
+            try:
+                os.utime(os.path.join(mine, name))  # (fresh as it lands: a wait here never hands over a stale lock)
+                os.rename(mine, path)              # (over an empty folder - one let go half-way - too, off Windows)
+                mine = None
+                break
+            except OSError as e:
+                if os.path.exists(os.path.join(path, name)):   # (renamed after all: a network file system's server
+                    mine = None                                # did it and its answer was lost - the retry said ENOENT)
+                    break
+                if isinstance(e, FileNotFoundError):  # (its own folder swept meanwhile: _sweep_leftovers)
+                    return None
+                if not isinstance(e, FileExistsError) and e.errno not in (errno.EEXIST, errno.ENOTEMPTY):
+                    return None                    # (a file system that cannot be written now: not tried again)
+            got = _take_over(path, name)
+            if got == "held":
+                break
+            if time.monotonic() >= end:
+                return None
+            if not got:
+                time.sleep(0.05)
+        held = _Held(path)
+        held.owner, held.stop = name, threading.Event()
+        return held
+    finally:
+        if mine:
+            shutil.rmtree(mine, ignore_errors=True)
+
+
+def _take_over(path: str, name: str):
+    """A lock not renewed for LOCK_STALE_S becomes this taker's: its owner file owner-X is renamed to the taker's
+    own name - one rename of that one file, so of two takers one has it and the other finds no owner-X; a lock made or
+    taken over since has another owner file, which no taker of owner-X can touch (moving the folder itself, a
+    delayed taker moved a live lock away). The owner file's time is renewed first, so the lock is fresh under its new
+    name at once. An empty folder (let go half-way, or made by an older version) is removed once older than
+    LOCK_STALE_S (rmdir: only while empty). Returns "held", True (the folder is gone: try again) or False."""
+    try:
+        names = os.listdir(path)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    owners = [n for n in names if n.startswith("owner-")]
+    try:
+        if not names:
+            if time.time() - os.stat(path).st_mtime <= LOCK_STALE_S:
+                return False
+            os.rmdir(path)
+            return True
+        if len(owners) != 1:                       # (not a lock of this kind: waited for, never removed)
+            return False
+        f = os.path.join(path, owners[0])
+        if time.time() - os.stat(f).st_mtime <= LOCK_STALE_S:
+            return False
+        os.utime(f)
+        os.rename(f, os.path.join(path, name))
+        return "held"
+    except FileNotFoundError:                      # (let go, or had by another taker, meanwhile: looked at again)
+        return True
+    except OSError:
+        return False
+
+
+class LockLost(OSError):
+    """The folder's lock was taken over by another process while this one held it (it had stopped for longer than
+    LOCK_STALE_S): the write is not made."""
+
+
+def _fence(d: str):
+    """Before a write under the folder's lock (a catalog copy put in place, a submission's files removed): the lock
+    folder still holds this holder's owner file, else LockLost. A holder stopped past LOCK_STALE_S and taken over then
+    writes nothing over the new holder's work - the window left is this check's to the write's. A lock not had (gone on
+    without, on the checks alone): nothing to check."""
+    held = _cat_held.get(os.path.realpath(d))
+    if held and not os.path.exists(os.path.join(held, held.owner)):
+        raise LockLost(f"another process took over the lock of {d} while this one held it: nothing was written")
+
+
+def _start_renewal(held: _Held):
+    """The holder's renewal, in a thread: its owner file's time every HEARTBEAT_S until it lets the lock go. A file
+    system error is tried again at the next beat (one ESTALE stopped it for good, and the lock was taken over from a
+    holder still at work); a missing owner file means the lock was taken over (a holder stopped past LOCK_STALE_S):
+    the renewal ends."""
+    def renew():
+        f = os.path.join(held, held.owner)
+        while not held.stop.wait(HEARTBEAT_S):
+            try:
+                os.utime(f)
+            except FileNotFoundError:
+                return
+            except OSError:
+                continue
+    threading.Thread(target=renew, name="catalog-lock-renew", daemon=True).start()
+
+
+def _release_dir(held: str):
+    """Let a lock folder go: its owner file removed - only this holder's own name, so a lock taken over (a holder
+    stopped past LOCK_STALE_S) is never removed by its old holder -, then the folder while empty (rmdir: a lock made
+    there meanwhile is not empty)."""
+    if getattr(held, "stop", None) is not None:
+        held.stop.set()
+    try:
+        os.unlink(os.path.join(held, held.owner))
+    except FileNotFoundError:
+        return
+    with contextlib.suppress(OSError):
+        os.rmdir(held)
+
+
+def _sweep_leftovers(path: str):
+    """Folders and files left beside the lock folder (a taker killed while making its own folder; older takers'
+    claims and moved folders): removed once older than LOCK_SWEEP_S."""
+    top, base = os.path.split(path)
+    try:
+        names = [n for n in os.listdir(top) if n.startswith(base + ".")]
+    except OSError:
+        return
+    for n in names:
+        f = os.path.join(top, n)
+        try:
+            if time.time() - os.lstat(f).st_mtime <= LOCK_SWEEP_S:
+                continue
+            if n.startswith(base + ".swept-"):         # (one whose removal stopped half-way: never anyone's to use)
+                shutil.rmtree(f, ignore_errors=True)
+            elif os.path.isdir(f) and not os.path.islink(f):
+                gone = os.path.join(top, f"{base}.swept-{secrets.token_hex(8)}")
+                os.rename(f, gone)                 # (moved first: a maker of a .new- folder that wakes now finds it
+                shutil.rmtree(gone, ignore_errors=True)    # gone - its own rename fails - and never a half-removed lock)
+            else:
+                os.unlink(f)
+        except OSError:
+            continue
+
+
+def _drop_catalog(project: Project, head: Job, attempt) -> bool:
+    """Remove the catalog copy of submission `attempt` of a job that no longer runs (a node runner starting without
+    it ends at once): only while the job is still in that submission and not running - a Stop that comes late, after
+    the job was submitted again, leaves the new submission's copy."""
+    d = cluster_dir(head)
+    _hook("stop:drop", job=head.id, attempt=attempt)
+    with _catalog_lock(d):
+        try:
+            now = project.job(head.id)
+        except KeyError:
+            return False
+        if now.params.get("cluster_attempt") != attempt or now.status == "running":
+            return False
+        return _remove_copy(d, head, attempt)
+
+
+def _remove_copy(d: str, job: Job, attempt) -> bool:
+    """Under the folder's lock: the catalog copy removed when it is submission `attempt`'s (the copy names its
+    submission: one written since by another submission stays). False when it is another's, or could not be removed
+    (said: a cluster job of the stopped submission that starts then would run)."""
+    copy = os.path.join(d, "catalog.db")
+    if not os.path.exists(copy):
+        return True
+    there = _submitted_attempt(copy, job.id)
+    if there and attempt and there != attempt:
+        return False
+    try:
+        _fence(d)
+        os.remove(copy)
+        return True
+    except FileNotFoundError:
+        return True
+    except OSError as e:
+        print(f"[cluster] {job.name}: the catalog copy of its stopped submission could not be removed ({e}): a "
+              f"cluster job of that submission that starts would run - remove {copy}", flush=True)
+        return False
+
+
+def _clear(project: Project, job: Job, attempt=None) -> bool:
     """Drop a previous run's cluster keys (a movie job queued again); cluster_prev (that run's ids, set when this
-    submission claimed the job) stays for _started_id and _mine, cluster_attempt (set by the claim) for _mine."""
-    keys = [k for k in job.params if k.startswith("cluster_") and k not in ("cluster_prev", "cluster_attempt")]
-    if keys:
-        for k in keys:
-            job.params.pop(k)
-        project.update_params(job)
+    submission claimed the job) stays for _started_id and _mine, cluster_attempt (set by the claim) for _mine, the
+    name and a stop's mark as they are. Only while the job is running in submission `attempt` (False otherwise)."""
+    keep = ("cluster_prev", "cluster_attempt", "cluster_submitted", NAME_KEY, STOP_UNKNOWN)
+    keys = tuple(k for k in job.params if k.startswith("cluster_") and k not in keep)
+    cond, args = "", ()
+    if attempt is not None:
+        cond, args = " AND status='running' AND json_extract(params, '$.cluster_attempt') = ?", (str(attempt),)
+    with project._db() as c:
+        if keys:
+            n = c.execute(f"UPDATE jobs SET params=json_remove(params, {', '.join('?' * len(keys))}) WHERE id=?{cond}",
+                          (*[f"$.{k}" for k in keys], job.id, *args)).rowcount
+        else:
+            n = c.execute(f"SELECT COUNT(*) FROM jobs WHERE id=?{cond}", (job.id, *args)).fetchone()[0]
+    for k in keys:
+        job.params.pop(k, None)
+    return bool(n)
 
 
 def node_command(lane: dict, project: Project, j: Job, chain: list[Job], part: int | None = None,
@@ -1076,6 +1537,9 @@ def node_command(lane: dict, project: Project, j: Job, chain: list[Job], part: i
     """The node runner's command; attempt: its attempt id, in its environment through `env` (an option would stop a
     node running an older installation at its argument parser; a template's `srun {command}` takes `env` too)."""
     import shlex
+    why = lanes.path_problem(lanes.to_node(lane, project.root), "project folder")    # ({command} lands where the
+    if why:                                                    # template puts it: bash -c "{command}" - no quoting of
+        raise lanes.LaneError(why)                             # the path holds there; one with nothing to quote does)
     return ((f"env {ATTEMPT_ENV}={shlex.quote(attempt)} " if attempt else "")
             + f"{lane['python']} -u -m celeris.cluster run {shlex.quote(lanes.to_node(lane, project.root))} {j.id}"
             f" --chain {','.join(str(c.id) for c in chain)}" + (f" --part {part}" if part is not None else ""))
@@ -1127,10 +1591,12 @@ def _claim_rest(project: Project, head: Job, chain: list, attempt, taken: list) 
         if gone & {int(i) for i in c.inputs}:
             gone.add(c.id)
             continue
-        with project._db() as db:
-            n = db.execute("UPDATE jobs SET status='running', updated=?, params=json_set(params, '$.run_device', "
-                           "'cluster', '$.cluster_id', json('null'), '$.cluster_attempt', ?) WHERE id=? AND "
-                           "status='queued'", (time.time(), attempt, c.id)).rowcount
+        with project._db() as db:                  # (its submission time with the claim, as the head's: a dashboard
+            now = time.time()                      # ending before submit() wrote it left a member with none - age 0
+            n = db.execute("UPDATE jobs SET status='running', updated=?, params=json_set(params, '$.run_device', "   # at
+                           "'cluster', '$.cluster_id', json('null'), '$.cluster_attempt', ?, "    # every poll, "running"
+                           "'$.cluster_submitted', ?, '$.run_attempt', ?) WHERE id=? AND status='queued'",   # for ever)
+                           (now, attempt, now, str(attempt), c.id)).rowcount
         if n == 1:
             taken.append(c.id)
             out.append(project.job(c.id))
@@ -1151,84 +1617,183 @@ def submit(project: Project, job, log=print) -> list[Job]:
     prev = [str(x) for x in (j.params.get("cluster_ids") or [j.params.get("cluster_id")]) if x]
     prev = [x for x in [str(y) for y in j.params.get("cluster_prev") or []] if x not in prev][-8:] + prev
     attempt = new_attempt()                        # (this submission's: _mine)
-    with project._db() as c:                       # claim it: a dashboard and a waiting script never both submit it;
-        from .project import code_version     # (the code that submits it: the node compares its own, code_mismatch)
-        cv = code_version()
-        if c.execute("UPDATE jobs SET status='running', updated=?, params=json_set(params, '$.run_device', 'cluster', "
-                     "'$.cluster_id', json('null'), '$.cluster_submitted', ?, '$.cluster_prev', json(?), "
-                     "'$.cluster_code', json(?), '$.cluster_attempt', ?) WHERE id=? AND status='queued'",
-                     (time.time(), time.time(), json.dumps(prev), json.dumps(dict(commit=cv["commit"], path=cv["path"])),
-                      attempt, j.id)).rowcount != 1:
-            return []           # (followed from here on - a dashboard ending now leaves it to SUBMIT_TIMEOUT_S - and with
-                                # no cluster id yet, so an earlier run's exit.json is never read as this one's)
+    # The claim - this job and the jobs submitted with it - is made under the queue's HOLD (a Live session queueing a
+    # movie chain: it goes whole); everything after it, the cluster's commands above all (up to a minute each), runs
+    # with HOLD released: every later write is conditional on (this attempt, running), so what the queue, a Live
+    # session or a Stop does meanwhile is seen at the next step (stopped_meanwhile). Held across the commands, HOLD
+    # stopped the Live session's ticks and every edit for as long as the cluster took to answer.
+    from .scheduler import HOLD as hold
+    hold.acquire()
+    held = True
     try:
-        lane = lanes.resolved(project, lv)
-    except lanes.LaneError as e:
-        chain = _chain(project, j)
-        for c in chain:
-            _failed(project, c, f"lane {lv['name']}: {e}", state="failed")
-        log(f"[cluster] {j.name}: {e}")
-        return chain
-    taken = []
-    try:
-        chain = _chain(project, j, lane.get("chain", 1), bool(lane.get("pack")))
-        chain = _claim_rest(project, j, chain, attempt, taken)
-        for c in chain:                            # what an earlier run there finished is not done again
-            salvage(project, c, log)
-        chain = [project.job(c.id) for c in chain]
-        lane = lanes.for_jobs(lane, chain, lv)     # a job's gpus setting asks the cluster for that many (one node)
-        room = cap_room(project, lane)             # (parts: as many as the lane's daily limit still allows)
-        shares = _split(project, chain, min(int(lane.get("movie_parts") or 1), max(1, room)))
-    except Exception as e:                         # noqa: BLE001 - claimed above: it must not stay "running" for ever
-        if taken:                                  # (the others claimed with it: queued again, as they were)
-            with project._db() as c:
-                c.execute(f"UPDATE jobs SET status='queued', updated=? WHERE status='running' AND id IN "
-                          f"({','.join('?' * len(taken))})", (time.time(), *taken))
-        _failed(project, project.job(j.id), f"not submitted: {type(e).__name__}: {e}", state="failed")
-        log(f"[cluster] {j.name} not submitted to {lane['name']}: {type(e).__name__}: {e}")
-        return [project.job(j.id)]
+        with project._db() as c:                       # claim it: a dashboard and a waiting script never both submit it;
+            from .project import code_version     # (the code that submits it: the node compares its own, code_mismatch)
+            cv = code_version()
+            if c.execute("UPDATE jobs SET status='running', updated=?, params=json_set(params, '$.run_device', 'cluster', "
+                         "'$.cluster_id', json('null'), '$.cluster_submitted', ?, '$.cluster_prev', json(?), "
+                         "'$.cluster_code', json(?), '$.cluster_attempt', ?, '$.cluster_name', ?, "
+                         "'$.cluster_stop_unknown', json('null'), '$.run_attempt', ?) WHERE id=? AND status='queued'",
+                         (time.time(), time.time(), json.dumps(prev), json.dumps(dict(commit=cv["commit"], path=cv["path"])),
+                          attempt, _job_name(project, j, None, attempt), str(attempt), j.id)).rowcount != 1:
+                return []           # (followed from here on - a dashboard ending now leaves it to SUBMIT_TIMEOUT_S - and with
+                                    # no cluster id yet, so an earlier run's exit.json is never read as this one's)
+        try:
+            lane = lanes.resolved(project, lv)
+        except lanes.LaneError as e:
+            why = f"lane {lv['name']}: {e}"            # (only this job is claimed so far)
+            _cas(project, j.id, attempt, ("running",), status="failed", summary=dict(project.summary_of(j), error=why),
+                 cluster_state="failed", cluster_error=why)
+            log(f"[cluster] {j.name}: {e}")
+            return [project.job(j.id)]
+        taken = []
+        try:
+            chain = _chain(project, j, lane.get("chain", 1), bool(lane.get("pack")))
+            chain = _claim_rest(project, j, chain, attempt, taken)
+            hold.release()                         # (claimed, the chain whole: the queue is let go on)
+            held = False
+            for c in chain:                            # what an earlier run there finished is not done again
+                salvage(project, c, log)
+            chain = [project.job(c.id) for c in chain]
+            lane = lanes.for_jobs(lane, chain, lv)     # a job's gpus setting asks the cluster for that many (one node)
+            room = cap_room(project, lane)             # (parts: as many as the lane's daily limit still allows)
+            shares = _split(project, chain, min(int(lane.get("movie_parts") or 1), max(1, room)))
+        except Exception as e:                         # noqa: BLE001 - claimed above: it must not stay "running" for ever
+            if taken:                                  # (the others claimed with it: queued again, as they were)
+                with project._db() as c:
+                    c.execute(f"UPDATE jobs SET status='queued', updated=? WHERE status='running' AND "
+                              f"json_extract(params, '$.cluster_attempt') = ? AND id IN "
+                              f"({','.join('?' * len(taken))})", (time.time(), attempt, *taken))
+            why = f"not submitted: {type(e).__name__}: {e}"
+            _cas(project, j.id, attempt, ("running",), status="failed", summary=dict(project.summary_of(j), error=why),
+                 cluster_state="failed", cluster_error=why)
+            log(f"[cluster] {j.name} not submitted to {lane['name']}: {type(e).__name__}: {e}")
+            return [project.job(j.id)]
+    finally:
+        if held:
+            hold.release()
     if shares is not None:                         # parts of a movie chain: the movie jobs only
         from .scheduler import MOVIE_JOBS
         back = [c.id for c in chain if c.type not in MOVIE_JOBS and c.id in taken]
         if back:                                   # (claimed with the chain but not sent: queued again - left
             with project._db() as c:               # "running" with no cluster job, nothing ever started them)
-                c.execute(f"UPDATE jobs SET status='queued', updated=? WHERE status='running' AND id IN "
-                          f"({','.join('?' * len(back))})", (time.time(), *back))
+                c.execute(f"UPDATE jobs SET status='queued', updated=? WHERE status='running' AND "
+                          f"json_extract(params, '$.cluster_attempt') = ? AND id IN "
+                          f"({','.join('?' * len(back))})", (time.time(), attempt, *back))
         chain = [c for c in chain if c.type in MOVIE_JOBS]
     hosts_note = lanes.host_warning(lane)          # a chosen node on the lane's list of nodes left out: asked for, said
     if hosts_note:
         log(f"[cluster] {j.name}: warning: {hosts_note}")
     d = cluster_dir(j)
-    for f in ("exit.json", "progress.db", "started.json", "catalog.db", "resources.json", "finish.claim", "inbox.db",
-              "inbox_ack.json", lanepaths.FILE):
-        try:
-            os.remove(os.path.join(d, f))
-        except OSError:
-            pass
-    if os.path.isdir(d):
-        for n in os.listdir(d):
-            if n.startswith("part"):
-                shutil.rmtree(os.path.join(d, n), ignore_errors=True)
-                _seen.pop(os.path.join(d, n, "progress.db"), None)
+    with _catalog_lock(d):                         # (the folder cleaned only while it is this submission's: a submitter
+        mine = _in_submission(project, [j], attempt)      # that was slow cleaned the files of the submission after it)
+        if mine:
+            try:
+                _fence(d)
+            except LockLost:                       # (its lock taken over meanwhile: nothing cleaned, nothing sent -
+                mine = False                       # the jobs go back to the queue: stopped_meanwhile below)
+        for f in ("exit.json", "progress.db", "started.json", "catalog.db", "resources.json", "finish.claim", "inbox.db",
+                  "inbox_ack.json", lanepaths.FILE) if mine else ():
+            try:
+                os.remove(os.path.join(d, f))
+            except OSError:
+                pass
+        if mine and os.path.isdir(d):
+            for n in os.listdir(d):
+                if n.startswith("part"):
+                    shutil.rmtree(os.path.join(d, n), ignore_errors=True)
+                    _seen.pop(os.path.join(d, n, "progress.db"), None)
     _seen.pop(os.path.join(d, "progress.db"), None)
     _fed_sig.pop(d, None)
     _acks.pop(d, None)
     t0 = time.time()
-    for c in chain:
-        _clear(project, c)
-        project.update_params(c, run_device="cluster", run_gpus=None, cluster_lane=lane["name"], cluster_id=None,
-                              cluster_attempt=attempt, cluster_prev=prev,
-                              cluster_gpus=int(lane.get("gpus") or 0),      # (run_node: the job uses them all)
-                              cluster_state="submitting", cluster_where="", cluster_dir=project.rel(d),
-                              cluster_head=j.id, cluster_chain=[x.id for x in chain], cluster_submitted=t0,
-                              cluster_walltime_s=lanes.time_s(lane.get("time")),    # (fed jobs end before it)
-                              cluster_hosts=lanes.asked_hosts(lane),    # (the nodes it may run on: as asked for)
-                              cluster_hosts_note=hosts_note,
-                              **({"cluster_parts": len(shares)} if shares else {}))
-        project.set_status(c, "running", {k: v for k, v in project.summary_of(c).items() if k not in ("error", "gpu_wait")})
+
+    def stopped_meanwhile(cids=()):
+        """One of them was stopped (or taken) since the claim: nothing more is submitted. What was submitted is
+        cancelled, this submission's catalog copy goes, and the members still claimed wait in the queue again."""
+        left = []
+        for cid in cids:
+            try:
+                lanes.cancel(lane, cid)
+            except lanes.LaneError as e:
+                if not lanes._unknown_ids(str(e)):
+                    left.append(cid)
+                    log(f"[cluster] {j.name} was stopped while being submitted: cancel cluster job {cid} there ({e})")
+        with _catalog_lock(d):                     # (ours only: the copy names its submission)
+            if not _in_submission(project, [j], attempt):
+                _remove_copy(d, j, attempt)
+        ids = [x.id for x in chain]
+        if left:
+            # a cluster job of this submission could not be cancelled: the jobs still claimed do not go back to the
+            # queue (sent again, they ran beside it in one folder). They end stopped, the head with the stop's mark:
+            # poll goes on cancelling that job (cluster_uncancelled) and settles it, or says it could not be confirmed
+            e = f"stopped while being submitted: cluster job {', '.join(left)} of it is still to be cancelled"
+            _cas(project, j.id, attempt, ("running",), status="cancelled", summary=dict(project.summary_of(j), error=e),
+                 cluster_state="cancelled", cluster_error=e, **{STOP_UNKNOWN: time.time()})
+            for x in chain:
+                if x.id != j.id:
+                    e2 = f"stopped with {j.name}"
+                    _cas(project, x.id, attempt, ("running",), status="cancelled",
+                         summary=dict(project.summary_of(x), error=e2), cluster_state="cancelled", cluster_error=e2)
+        else:
+            with project._db() as c:               # (only rows still in this submission: a job stopped stays stopped)
+                c.execute(f"UPDATE jobs SET status='queued', updated=? WHERE status='running' AND "
+                          f"json_extract(params, '$.cluster_attempt') = ? AND id IN ({','.join('?' * len(ids))})",
+                          (time.time(), attempt, *ids))
+        if cids:                                   # (the stop's record: what this submission left there - the ids
+            done = [x for x in cids if x not in left]     # cancelled are an earlier run's from now on; one that could
+            now = project.job(j.id)                       # not be cancelled stays to be looked for)
+            had = [str(x) for x in now.params.get("cluster_stopped_ids") or []]
+            prv = [str(x) for x in now.params.get("cluster_prev") or []]
+            unc = [str(x) for x in now.params.get("cluster_uncancelled") or []]
+            _cas(project, j.id, attempt, ("cancelled", "failed"),
+                 cluster_stopped_ids=had + [x for x in done if x not in had],
+                 cluster_prev=(prv + [x for x in done if x not in prv])[-12:],
+                 cluster_uncancelled=unc + [x for x in left if x not in unc])
+        log(f"[cluster] {j.name}: stopped while it was being submitted: "
+            + (f"cluster job{'s' if len(cids) > 1 else ''} {', '.join(x for x in cids if x not in left) or '-'} cancelled"
+               + (f", {', '.join(left)} still to be cancelled" if left else "") if cids else "nothing submitted"))
+        return [project.job(c.id) for c in chain]
+
+    def fail_mine(why: str):
+        """The jobs still running in this submission fail with why (one stopped, or submitted again, stays as it is)."""
+        for x in chain:
+            _cas(project, x.id, attempt, ("running",), status="failed", summary=dict(project.summary_of(x), error=why),
+                 cluster_state="failed", cluster_error=why)
+
+    if not mine:
+        return stopped_meanwhile()
+
+    _hook("submit:keys", job=j.id, attempt=attempt)
+    name = project.job(j.id).params.get(NAME_KEY) or _job_name(project, j, None, attempt)
+    for c in chain:                                # (each write only while the job runs in this submission: _cas)
+        if not _clear(project, project.job(c.id), attempt) or not _cas(
+                project, c.id, attempt, ("running",),
+                run_device="cluster", run_gpus=None, cluster_lane=lane["name"], cluster_id=None,
+                cluster_prev=prev, cluster_name=name,
+                cluster_gpus=int(lane.get("gpus") or 0),      # (run_node: the job uses them all)
+                cluster_state="submitting", cluster_where="", cluster_dir=project.rel(d),
+                cluster_head=j.id, cluster_chain=[x.id for x in chain], cluster_submitted=t0,
+                cluster_walltime_s=lanes.time_s(lane.get("time")),    # (fed jobs end before it)
+                cluster_hosts=lanes.asked_hosts(lane),    # (the nodes it may run on: as asked for)
+                cluster_hosts_note=hosts_note,
+                **({"cluster_parts": len(shares)} if shares else {})):
+            return stopped_meanwhile()
+        try:                                       # (its summary without the last run's error)
+            project.set_status(project.job(c.id), "running",
+                               {k: v for k, v in project.summary_of(c).items() if k not in ("error", "gpu_wait")},
+                               _when=("running",), _attempt=attempt)
+        except ValueError:
+            return stopped_meanwhile()
     cids = []
     try:
-        _copy_catalog(project.db_path, os.path.join(d, "catalog.db"), lane)
+        _hook("submit:copy", job=j.id, attempt=attempt)
+        with _catalog_lock(d):                     # the check, the copy, the check: a Stop removes the copy after its
+            ours = _in_submission(project, chain, attempt)     # mark, so one of the two removes it; a submitter that
+            if ours:                                           # is no longer the job's writes no copy over the next's
+                _copy_catalog(project.db_path, os.path.join(d, "catalog.db"), lane)
+                ours = _in_submission(project, chain, attempt)
+        if not ours:
+            return stopped_meanwhile()
         _write_json(os.path.join(d, lanepaths.FILE),        # the result files' paths (tilt_series.json: the tilt
                     dict(pairs=[list(map(str, p)) for p in lane.get("path_map") or []]))  # movies) on the node
         for k in (range(len(shares)) if shares else [None]):
@@ -1237,21 +1802,28 @@ def submit(project: Project, job, log=print) -> list[Job]:
                 os.makedirs(part_dir(j, k), exist_ok=True)
                 _write_json(os.path.join(part_dir(j, k), "movies.json"), dict(movies=shares[k]))
                 _write_part_attempt(part_dir(j, k), attempt)
+            _hook("submit:script", job=j.id, attempt=attempt, part=k)
+            if not _in_submission(project, chain, attempt):
+                return stopped_meanwhile(cids)
             cids.append(_submit_script(project, lane, j, chain, k, attempt))
+    except LockLost:                               # (the folder's lock taken over while the copy was written: sent
+        return stopped_meanwhile(cids)             # again from the queue)
     except lanes.LaneUnknown as e:
         # the submit command's answer was lost and the cluster could not be asked for the job by name: it may be queued
         # there. Failed here, it ran unfollowed, wrote into the folder of a job shown as failed, and Restart submitted it
         # again beside it. One cluster job: kept "submitting" - its node's started.json names its id (_started_id), poll
         # asks by name again, and SUBMIT_TIMEOUT_S ends the wait. Parts have no such report: failed, and it says so.
         if shares is None and not cids:
-            for c in chain:
-                project.update_params(project.job(c.id), cluster_state="submitting", cluster_submit_unknown=str(e),
-                                      cluster_where="its submission's answer was lost: waiting for its node to report")
+            kept = [_cas(project, c.id, attempt, ("running",), cluster_state="submitting", cluster_submit_unknown=str(e),
+                         cluster_where="its submission's answer was lost: waiting for its node to report")
+                    for c in chain]
             from . import audit                    # (it counts for the lane's daily limit: it may run)
             audit.record(project, "cluster.submitted", j, lane=lane["name"], cluster_id=None, part=None,
                          chain=[c.id for c in chain])
+            if not all(kept):                      # stopped meanwhile: its Stop looks for the job by name and by its
+                return stopped_meanwhile()         # node's report; the copy goes, so one that starts ends at once
             log(f"[cluster] {j.name}: {e} - it may be queued on {lane['name']}: followed once its node reports "
-                f"(job name {lanes.job_name(_job_name(project, j))})")
+                f"(job name {_name_of(project, j)})")
             return [project.job(c.id) for c in chain]
         for cid in cids:
             try:
@@ -1259,9 +1831,8 @@ def submit(project: Project, job, log=print) -> list[Job]:
             except lanes.LaneError:
                 pass
         why = (f"not submitted to {lane['name']}: {e} - a part of it may be queued on the cluster all the same: look "
-               f"there for jobs named {lanes.job_name(_job_name(project, j))}_pNN and cancel them before running it again")
-        for c in chain:
-            _failed(project, project.job(c.id), why, state="failed")
+               f"there for jobs named {_name_of(project, j)}_pNN and cancel them before running it again")
+        fail_mine(why)
         log(f"[cluster] {j.name}: {why}")
         return [project.job(c.id) for c in chain]
     except (lanes.LaneError, OSError, sqlite3.Error) as e:
@@ -1270,21 +1841,28 @@ def submit(project: Project, job, log=print) -> list[Job]:
                 lanes.cancel(lane, cid)
             except lanes.LaneError:
                 pass
-        for c in chain:
-            _failed(project, project.job(c.id), f"not submitted to {lane['name']}: {e}", state="failed")
+        fail_mine(f"not submitted to {lane['name']}: {e}")
         log(f"[cluster] {j.name} not submitted to {lane['name']}: {e}")
         return [project.job(c.id) for c in chain]
-    for c in chain:
-        project.update_params(project.job(c.id), cluster_id=cids[0], cluster_state="pending",
-                              cluster_where=lanes.describe_state(lane, dict(state="pending")),
-                              **({"cluster_ids": cids} if shares else {}))
-    if any(project.job(c.id).status != "running" for c in chain):   # stopped while being submitted (stop() had no
-        for cid in cids:                           # cluster id to cancel): else it runs there, followed by nobody
-            try:
-                lanes.cancel(lane, cid)
-            except lanes.LaneError as e:
-                log(f"[cluster] {j.name} was stopped while being submitted: cancel cluster job {cid} there ({e})")
-        return [project.job(c.id) for c in chain]
+    _hook("submit:ids", job=j.id, attempt=attempt, ids=list(cids))
+    from .catalogdb_base import CatalogBusy, CatalogRefused
+    for k in range(ID_WRITE_TRIES):                # the cluster holds the job now: a catalog that refuses the id write
+        try:                                       # (locked past its busy time) must not end the submission - it was
+            ok = True                              # left "submitting" with no id, and failed after SUBMIT_TIMEOUT_S
+            for c in chain:                        # while the cluster ran it (lanes with no search by name)
+                ok = _cas(project, c.id, attempt, ("running",), cluster_id=cids[0], cluster_state="pending",
+                          cluster_where=lanes.describe_state(lane, dict(state="pending")),
+                          **({"cluster_ids": cids} if shares else {})) and ok
+            break                                  # (the ids, only on a job still running in this submission: one
+        except (sqlite3.Error, CatalogBusy, CatalogRefused) as e:     # stopped while the submit command ran - its
+            if k + 1 < ID_WRITE_TRIES:             # Stop had no id to cancel - is cancelled there by this side)
+                time.sleep(ID_WRITE_WAIT_S)
+                continue
+            log(f"[cluster] {j.name} was submitted to {lane['name']} as job {cids[0]}, but the catalog refused its "
+                f"id ({e}): it is followed by its name and its node's report.")
+            return [project.job(c.id) for c in chain]
+    if not ok or not _in_submission(project, chain, attempt):
+        return stopped_meanwhile(cids)
     log(f"[cluster] {', '.join(c.name for c in chain)} submitted to {lane['name']} as job"
         + (f"s {', '.join(cids)} ({len(cids)} parts of {sum(map(len, shares))} movies)" if shares else f" {cids[0]}"))
     return [project.job(c.id) for c in chain]
@@ -1314,7 +1892,7 @@ def _submit_script(project: Project, lane: dict, j: Job, chain: list[Job], k: in
     except OSError:
         pass
     text = lanes.render(lanes.template_of(lane), lanes.values(
-        lane, node_command(lane, project, j, chain, k, attempt), _job_name(project, j, k),
+        lane, node_command(lane, project, j, chain, k, attempt), _name_of(project, j, k),
         lanes.to_node(lane, cluster_log(j, k)), lanes.to_node(lane, j.path)))
     warn = lanes.host_warning(lane)                # (kept with the script: what was asked for, and that it was known)
     if warn and text.startswith("#!"):
@@ -1333,19 +1911,70 @@ def _submit_script(project: Project, lane: dict, j: Job, chain: list[Job], k: in
     return cid
 
 
-def _job_name(project: Project, j: Job, k: int | None = None) -> str:
-    """The name a job's submission (its part k) has on the cluster: by it a submission whose answer was lost is found."""
-    return f"celeris_{os.path.basename(project.root)}_{j.id:03d}" + ("" if k is None else f"_p{k:02d}")
+NAME_KEY = "cluster_name"    # the submission's name on the cluster (without a part's _pNN), written with the claim
 
 
-def _named(project: Project, lane: dict, j: Job, k: int | None = None) -> list[str] | None:
-    """The cluster's unfinished jobs with this job's name that are not an earlier submission's (cluster_prev, and the
-    ids it has): [] none, None when the cluster cannot be asked by name (lanes.find)."""
-    try:
-        ids = lanes.find(lane, _job_name(project, j, k))
-    except lanes.LaneError:
+def _job_name(project: Project, j: Job, k: int | None = None, attempt: str | None = None) -> str:
+    """The name a job's submission (its part k) gets on the cluster: by it a submission whose answer was lost is found
+    (and adopted, or cancelled after Stop). It names one submission of one job of one project:
+    celeris_<folder>_<tag>_<NNN>[_<attempt>][_pNN] - tag: 12 hex of the project folder's resolved path (two projects
+    in folders of one name; 6 hex collided for two real paths), attempt: the first 6 characters of the submission's
+    attempt id (a job stopped and submitted again: the stopped submission's name is not the new one's), and the
+    folder's name is cut - never the job number (lanes.job_name keeps 60 characters; cut there, every job of a project
+    in a folder with a long name had one name). Kept with the job (NAME_KEY) when it is claimed: asked by that, not
+    by a name made again (the project opened through a link has another path)."""
+    import hashlib
+    real = os.path.realpath(project.root)
+    tag = hashlib.sha256(real.encode("utf-8", "surrogateescape")).hexdigest()[:12]
+    sfx = f"_{tag}_{j.id:03d}" + (f"_{str(attempt).split('.')[0][:6]}" if attempt else "")
+    part = "" if k is None else f"_p{k:02d}"
+    return "celeris_" + lanes.job_name(os.path.basename(real))[:max(1, 60 - 8 - len(sfx) - 4)] + sfx + part
+
+
+def _old_names(project: Project, j: Job, k: int | None = None) -> list[str]:
+    """The names a submission made before names were kept with the job (NAME_KEY) may have: the first form
+    celeris_<folder>_<NNN>[_pNN], and the one after it with 6 hex (SHA-1) of the folder's resolved path. Both are
+    asked for, so a submission still out at an upgrade is found."""
+    import hashlib
+    part = "" if k is None else f"_p{k:02d}"
+    tag = hashlib.sha1(os.path.realpath(project.root).encode("utf-8", "surrogateescape")).hexdigest()[:6]
+    sfx = f"_{tag}_{j.id:03d}{part}"
+    base = os.path.basename(project.root)
+    return [lanes.job_name(f"celeris_{base}_{j.id:03d}{part}"),
+            lanes.job_name("celeris_" + lanes.job_name(base)[:max(1, 60 - 8 - len(sfx))] + sfx)]
+
+
+def _names_of(project: Project, j: Job, k: int | None = None, params: dict | None = None) -> list[str]:
+    """The names the job's current submission (its part k) may have on the cluster: the one kept at its claim
+    (params: the job's parameters as read by the caller - a stale poll asks for the submission it saw), else the
+    earlier forms."""
+    p = project.job(j.id).params if params is None else params
+    base = p.get(NAME_KEY)
+    if not base:
+        return _old_names(project, j, k)
+    return [lanes.job_name(str(base)) + ("" if k is None else f"_p{k:02d}")]
+
+
+def _name_of(project: Project, j: Job, k: int | None = None, params: dict | None = None) -> str:
+    """The name of the job's current submission (its part k) on the cluster, for a script and for messages."""
+    return _names_of(project, j, k, params)[0]
+
+
+def _named(project: Project, lane: dict, j: Job, k: int | None = None, params: dict | None = None) -> list[str] | None:
+    """The cluster's unfinished jobs of this account with the name of this job's submission that are not an earlier
+    submission's (cluster_prev, and the ids it has): [] none, None when the cluster cannot be asked by name - its
+    kind has no such command (lanes.find), or the lane's script does not name the job as asked for (_can_find: with
+    a fixed name in the template "none listed" tells nothing, and a job the cluster took counted as absent)."""
+    if not _can_find(lane):
         return None
-    if ids is None:
+    ids = []
+    try:
+        for name in _names_of(project, j, k, params):
+            got = lanes.find(lane, name)
+            if got is None:
+                return None
+            ids += [i for i in got if i not in ids]
+    except lanes.LaneError:
         return None
     p = project.job(j.id).params
     old = {str(x) for x in (p.get("cluster_prev") or [])} | {str(x) for x in (p.get("cluster_ids") or [])} \
@@ -1362,16 +1991,15 @@ def _newest(ids: list[str]) -> str:
 
 def _find_submitted(project: Project, lane: dict, j: Job, k: int | None, e: Exception) -> str:
     """After a submit whose answer was lost (lanes.LaneUnknown e): the id of the job the cluster lists under this
-    submission's name. The cluster lists none (asked twice, FIND_AGAIN_S apart): refused after all - LaneError. It
-    cannot be asked by name: e again (cluster.submit keeps the job "submitting" until its node reports)."""
+    submission's name. The cluster lists none (asked twice, FIND_AGAIN_S apart) or cannot be asked by name: e again -
+    cluster.submit keeps the job "submitting", and poll believes "no job of that name" only FIND_SETTLE_S after the
+    submission (a busy scheduler that timed out on the answer may list the job later: failed here, it ran unfollowed)."""
     ids = _named(project, lane, j, k)
     if ids is not None and not ids:
         time.sleep(FIND_AGAIN_S)
         ids = _named(project, lane, j, k)
-    if ids is None:
-        raise e
     if not ids:
-        raise lanes.LaneError(f"{e} - and the cluster lists no job named {lanes.job_name(_job_name(project, j, k))}")
+        raise e
     return _newest(ids)
 
 
@@ -1380,15 +2008,26 @@ def submit_ready(project: Project, log=print) -> list[Job]:
     once as the cluster takes) - unless jobs are still being queued (_settling: a few seconds)."""
     from .scheduler import HOLD, next_job
     out = []
-    if _settling(project):
-        return out
-    with HOLD:                                     # (not while the Live session queues a movie chain: it goes whole)
-        for _ in range(100):
-            j = next_job(project, where="cluster", accept=lambda x: lane_approved(project, x) and under_cap(project, x))
+    if not _SUBMITTING.acquire(timeout=SUBMIT_PASS_WAIT_S):      # (one pass at a time in a process, as under HOLD before:
+        return out                                               # the daily limit is counted between submissions)
+    try:
+        for k in range(100):
+            with HOLD:                             # (not while the Live session queues a movie chain: it goes whole) -
+                with project.batch(summaries=False):   # for the choice only; submit() takes it again for its claim and
+                    if k == 0 and _settling(project):  # lets it go before the cluster's commands
+                        return out
+                    j = next_job(project, where="cluster", accept=lambda x: lane_approved(project, x)
+                                 and under_cap(project, x) and quota_room(project, x))
             if j is None:
                 break
             out += submit(project, j, log=log)
+    finally:
+        _SUBMITTING.release()
     return out
+
+
+_SUBMITTING = threading.Lock()
+SUBMIT_PASS_WAIT_S = 120.0   # a pass waits this long for one under way in another thread, then leaves the jobs to it
 
 
 APPROVAL_WAIT = "approval of the commands of the cluster lane "
@@ -1411,10 +2050,10 @@ def lane_approved(project: Project, j: Job) -> bool:
         want = (APPROVAL_WAIT + f"{base['name']} (Project > Compute & storage, or celeris lanes approve "
                 f"{lanes._shell_word(project.root)})")
         if note != want:
-            project.write_summary(j, dict(summ, gpu_wait=want))
+            _wait_note(project, j, want)
         return False
     if note.startswith(APPROVAL_WAIT):
-        project.write_summary(j, {k: v for k, v in summ.items() if k != "gpu_wait"})
+        _wait_note(project, j, None)
     return True
 
 
@@ -1460,10 +2099,36 @@ def under_cap(project: Project, j: Job) -> bool:
                 f", Project > Compute & storage) - the next one "
                 + (f"after {time.strftime('%Y-%m-%d %H:%M', time.localtime(free))}" if free else "later"))
         if note != want:
-            project.write_summary(j, dict(summ, gpu_wait=want))
+            _wait_note(project, j, want)
         return False
     if note.startswith(CAP_WAIT):
-        project.write_summary(j, {k: v for k, v in summ.items() if k != "gpu_wait"})
+        _wait_note(project, j, None)
+    return True
+
+
+QUOTA_WAIT = "session quota: "
+
+
+def _wait_note(project: Project, j: Job, text: str | None):
+    """Why a queued job is not submitted yet, in its summary (gpu_wait; None: taken out) - only while it is still
+    queued in the state read: a job claimed meanwhile (its summary is its run's now) is left alone."""
+    _summary_cas(project, j.id, j.params.get("cluster_attempt"), (j.status,),
+                 lambda s: dict(s, gpu_wait=text) if text else {k: v for k, v in s.items() if k != "gpu_wait"})
+
+
+def quota_room(project: Project, j: Job) -> bool:
+    """A Live session's job may go to a lane now: the session's jobs on other machines are fewer than its quota's
+    cluster_jobs (livequota.cluster_room). Not: it waits in the queue, its card saying why."""
+    from .livequota import cluster_room
+    why = cluster_room(project, j)
+    summ = project.summary_of(j)
+    note = (summ.get("gpu_wait") or "") if isinstance(summ.get("gpu_wait"), str) else ""
+    if why:
+        if note != why:
+            _wait_note(project, j, why)
+        return False
+    if note.startswith(QUOTA_WAIT):
+        _wait_note(project, j, None)
     return True
 
 
@@ -1525,7 +2190,11 @@ def _requeue_blocked(project: Project, j: Job, log=print) -> list[str]:
                 continue
             err = str(project.summary_of(c).get("error") or "")
             if err.startswith("input ") and "did not finish" in err and k.name in err:
-                project.set_status(c, "queued", {x: v for x, v in project.summary_of(c).items() if x != "error"})
+                try:                               # (still failed with that reason: one run again meanwhile stays)
+                    project.set_status(c, "queued", {x: v for x, v in project.summary_of(c).items() if x != "error"},
+                                       _when=("failed",))
+                except ValueError:
+                    continue
                 out.append(c.name)
                 todo.append(c)
     if out:
@@ -1539,9 +2208,10 @@ def _reattach(project: Project, group: list[Job], why: str, log=print, st: dict 
     now = time.time()
     back = []
     for g in group:
+        a = g.params.get("cluster_attempt")        # (as the caller read it: the submission that is followed again)
         with project._db() as c:
-            n = c.execute("UPDATE jobs SET status='running', updated=? WHERE id=? AND status='failed'",
-                          (now, g.id)).rowcount
+            n = c.execute("UPDATE jobs SET status='running', updated=? WHERE id=? AND status='failed' "
+                          "AND json_extract(params, '$.cluster_attempt') IS ?", (now, g.id, a)).rowcount
         if not n:
             continue
         g = project.job(g.id)
@@ -1550,9 +2220,12 @@ def _reattach(project: Project, group: list[Job], why: str, log=print, st: dict 
         for k in ("run_finished", "cluster_error", "cluster_lost", "cluster_gone", "cluster_parts_ended"):
             g.params.pop(k, None)
         state = (st or {}).get("state") or g.params.get("cluster_state")
-        project.update_params(g, cluster_reattached=dict(t=now, why=why, error=prev),
-                              cluster_state=state if state in LIVE_STATES else "running")
-        project.write_summary(g, {k: v for k, v in summ.items() if k != "error"})
+        if not _cas(project, g.id, a, ("running",),
+                    remove=("run_finished", "cluster_error", "cluster_lost", "cluster_gone", "cluster_parts_ended"),
+                    cluster_reattached=dict(t=now, why=why, error=prev),
+                    cluster_state=state if state in LIVE_STATES else "running"):
+            continue                               # (run again, or changed, since it was read: not followed as this)
+        _summary_cas(project, g.id, a, ("running",), lambda s: {k: v for k, v in s.items() if k != "error"})
         project._write_job_json(project.job(g.id))
         back.append(project.job(g.id))
         _requeue_blocked(project, g, log)
@@ -1601,9 +2274,11 @@ def _tail(path: str, n: int = 6) -> str:
 def _failed(project: Project, j: Job, error: str, state: str = "failed", **kw):
     """Failed here with its reason: in summary.json (the job page) and in its parameters (cluster_error: a summary the
     node writes afterwards cannot take it away)."""
-    j = project.job(j.id)
-    project.update_params(j, cluster_state=state, cluster_error=error, **kw)
-    project.set_status(j, "failed", dict(project.summary_of(j), error=error))
+    # only in the submission and the status the caller read: a Stop, or a submission (also of a job read before it
+    # had any), between the read and the write is not written over
+    return _cas(project, j.id, j.params.get("cluster_attempt"), (j.status,), status="failed",
+                summary=dict(project.summary_of(project.job(j.id)), error=error), cluster_state=state,
+                cluster_error=error, **kw)
 
 
 def _fail(project: Project, group: list[Job], reason: str, log=print, logs=None, state: str = "lost"):
@@ -1612,13 +2287,12 @@ def _fail(project: Project, group: list[Job], reason: str, log=print, logs=None,
     longer runs it): watched for a late exit.json or for the cluster listing it again (_detached)."""
     head = project.job(group[0].params.get("cluster_head") or group[0].id)
     for g in group:
-        salvage(project, g, log)
+        salvage(project, g, log, attempt=g.params.get("cluster_attempt"))
     tails = [t for t in (_tail(x) for x in (logs or [cluster_log(head)])) if t]
     tail = f" - end of its log: {tails[0]}" if tails else ""
     for g in group:
-        g = project.job(g.id)
-        if g.status != "running":
-            continue
+        if project.job(g.id).status != "running":
+            continue                               # (g: as the caller read it - its submission is the one failed)
         _failed(project, g, reason + tail, state=state, **({"cluster_lost": time.time()} if state == "lost" else {}))
     log(f"[cluster] {head.name}: {reason}")
 
@@ -1634,6 +2308,9 @@ def _finish(project: Project, group: list[Job], d: str, auto_select: bool, log=p
     a job running beside an ok exit.json, is read again for FINAL_READ_S (a network mount serving the previous copy)
     and then taken as it is."""
     hp = project.job(group[0].id).params
+    mine_a = attempts_of(group)                          # (the submission the caller read: what is written into)
+    if hp.get("cluster_attempt") != mine_a[group[0].id]:
+        return False                                     # (submitted again since: its poll takes that one in)
     ex = _exit_of(d, hp)
     if ex is None:
         return False                                     # being written, or another run's: next time
@@ -1646,25 +2323,24 @@ def _finish(project: Project, group: list[Job], d: str, auto_select: bool, log=p
     inf: dict = {}
     mine = _mine_test(d, hp)
     done = ingest(project, ids, p, final=True, error=err, mine=mine, expect=ex.get("copy"), exit_ok=bool(ex.get("ok")),
-                  info=inf)
+                  info=inf, attempts=mine_a)
     if done is None and time.time() - _final_unread.setdefault(d, time.time()) < FINAL_READ_S:
         return False                                     # read through a network mount whose cached size cut the
     _final_unread.pop(d, None)                             # fresh copy short, or that still serves the one before:
     if done is None:                                     # again at the next poll; then the copy there as it is
-        done = ingest(project, ids, p, final=True, mine=mine, info=inf, error=err if not ex.get("ok") else (
+        done = ingest(project, ids, p, final=True, mine=mine, info=inf, attempts=mine_a, error=err if not ex.get("ok") else (
             "the job finished on the node, but the catalog copy read here (cluster/progress.db) is not the one "
             "it ended with: resume or run it again (what is on disk is kept)"))
     if done is None:                                     # no readable copy: the node's word only
-        for g in group:
-            g = project.job(g.id)
-            if g.status == "running":
+        for g in group:                                  # (g as read: _failed leaves a later submission alone)
+            if project.job(g.id).status == "running":
                 _failed(project, g, "the job finished on the node, but its catalog copy (cluster/progress.db) could not "
                         "be read: resume or run it again (what is on disk is kept)" if ex.get("ok") else err,
                         state="ended")
         done = {}
     else:
-        _took(project, ids, "progress.db", p, inf.get("mtime_ns"))
-    done = _continue(project, done, log)                 # fed jobs that ended near the time limit, between rounds:
+        _took(project, ids, "progress.db", p, inf.get("mtime_ns"), attempts=mine_a)
+    done = _continue(project, done, log, mine_a)         # fed jobs that ended near the time limit, between rounds:
                                                          # queued again - one new submission goes on
     for jid, st in done.items():
         j = project.job(jid)
@@ -1672,13 +2348,13 @@ def _finish(project: Project, group: list[Job], d: str, auto_select: bool, log=p
             e = project.summary_of(j).get("error") or err
             if why and why not in e:
                 e = f"{e} - the cluster: {why}"
-                project.write_summary(j, dict(project.summary_of(j), error=e))
-            project.set_params(j, cluster_error=e)
+                _summary_cas(project, jid, mine_a.get(jid), ("failed",), lambda s, e=e: dict(s, error=e))
+            _cas(project, jid, mine_a.get(jid), ("failed",), cluster_error=e)
     _ended(project, done, auto_select, log, ex.get("host", "the cluster"))
     return True
 
 
-def _continue(project: Project, done: dict, log=print) -> dict:
+def _continue(project: Project, done: dict, log=print, attempts: dict | None = None) -> dict:
     """The jobs of a submission that ended near its time limit (exit.json walltime): each fed job that ended there
     between rounds was queued again as itself on the node (scheduler._run_job on TimeUp; ingest took that status in) -
     what it did is in the catalog (a movie job skips the movies it has, continuous 2D goes on from its last round's
@@ -1686,7 +2362,8 @@ def _continue(project: Project, done: dict, log=print) -> dict:
     in one submission): one new submission per submission that ended. Returns `done` less them."""
     back = [jid for jid, st in done.items() if st == "queued"]
     for jid in back:
-        project.update_params(project.job(jid), cluster_state="ended", cluster_where="")
+        g = project.job(jid)
+        _cas(project, g.id, (attempts or attempts_of([g])).get(jid), ("queued",), cluster_state="ended", cluster_where="")
     if back:
         log(f"[cluster] {', '.join(project.job(i).name for i in back)}: near the cluster job's time limit - queued "
             "again, to go on in one new submission")
@@ -1714,14 +2391,18 @@ def poll(project: Project, force: bool = False, log=print, auto_select: bool = F
     lane's poll_s): take in their progress and results, update their queue state, fail the ones the cluster lost,
     follow again the ones marked failed while the cluster still ran them (_detached). One process at a time
     (_lease). Returns {job name: state text}."""
-    groups = _groups(project)
-    det = _detached(project)
-    if not groups and not det:
+    with project.batch(summaries=False):           # (one catalog connection for the lookups)
+        groups = _groups(project)
+        det = _detached(project)
+        stopped = _stopped_unrecorded(project)
+    if not groups and not det and not stopped:
         return {}
     with _lock, _following(project) as mine:
         if not mine or not _lease(project):
             return {}
-        return _poll(project, groups, det, force, log, auto_select)
+        if stopped:                                # stopped with no cluster id recorded: its cluster job cancelled
+            _reconcile_stopped(project, stopped, force, log)
+        return _poll(project, groups, det, force, log, auto_select) if groups or det else {}
 
 
 @contextlib.contextmanager
@@ -1769,6 +2450,36 @@ def _signalled_early(d: str, st: dict, now: float, hp: dict | None = None) -> bo
 
 
 _exit_seen: dict = {}       # (exit.json, its time) -> when this process first saw it (_signalled_early)
+
+
+def _row_time(project: Project, job_id: int) -> float:
+    """When the job's catalog row was last written (a job claimed by a version that recorded no submission time: its
+    age then counts from its claim - read as "now", it never reached SUBMIT_TIMEOUT_S)."""
+    try:
+        with project._db() as c:
+            r = c.execute("SELECT updated FROM jobs WHERE id=?", (int(job_id),)).fetchone()
+        return float(r[0] or 0) if r else 0.0
+    except (sqlite3.Error, TypeError, ValueError):
+        return 0.0
+
+
+def _started_by_part(head: Job, hp: dict) -> dict:
+    """{part (None: the one cluster job of a submission not in parts): cluster id} as the node runners of this
+    submission recorded them (started.json of cluster/ and of each part), this attempt's only: what Stop cancels
+    when no id was recorded here."""
+    top = cluster_dir(head)
+    dirs = [(None, top)] + [(int(n[4:]), os.path.join(top, n))
+                            for n in sorted(os.listdir(top) if os.path.isdir(top) else []) if re.fullmatch(r"part\d+", n)]
+    exp = str(_expected(hp) or "").split(".")[0]
+    prev = {str(x) for x in hp.get("cluster_prev") or []}
+    out = {}
+    for k, d in dirs:
+        st = _read_json(os.path.join(d, "started.json")) or {}
+        cid = st.get("cluster_id")
+        if not cid or str(cid) in prev or not exp or str(st.get("attempt") or "").split(".")[0] != exp:
+            continue
+        out[k] = str(cid)
+    return out
 
 
 def _started_id(d: str, hp: dict) -> str | None:
@@ -1865,7 +2576,7 @@ def _poll(project, groups, det, force, log, auto_select):
                 if sid is None:
                     continue
                 for g in group:                             # it started after all: its node names its cluster job
-                    project.update_params(project.job(g.id), cluster_id=sid, cluster_submit_unknown=None)
+                    _cas(project, g.id, g.params.get("cluster_attempt"), (g.status,), cluster_id=sid, cluster_submit_unknown=None)
                 groups[hid] = _reattach(project, [project.job(g.id) for g in group],
                                         f"its node reports it as cluster job {sid}", log) or group
                 follow.append(hid)
@@ -1883,15 +2594,19 @@ def _poll(project, groups, det, force, log, auto_select):
             elif states is not None and any(project.job(g.id).params.get("cluster_state") in LIVE_STATES
                                             for g in group):
                 for g in group:                             # (not listed, no exit.json: lost - watched a while)
-                    g = project.job(g.id)
-                    salvage(project, g, log)
-                    project.update_params(g, cluster_state="lost", cluster_lost=now)
-                    if not project.summary_of(g).get("error"):
-                        project.write_summary(g, dict(project.summary_of(g), error=g.params.get("cluster_error") or
-                                                      f"cluster job {g.params.get('cluster_id')} ended without reporting "
-                                                      "back"))
+                    a = g.params.get("cluster_attempt")     # (as read: the submission the cluster was asked about)
+                    salvage(project, g, log, attempt=a)
+                    if not _cas(project, g.id, a, (g.status,), cluster_state="lost", cluster_lost=now):
+                        continue
+                    e = g.params.get("cluster_error") or f"cluster job {g.params.get('cluster_id')} ended without " \
+                                                         "reporting back"
+                    _summary_cas(project, g.id, a, (g.status,), lambda s, e=e: s if s.get("error") else dict(s, error=e))
         for hid in follow:
+            was = attempts_of(groups[hid])                  # (as read when the cluster was asked)
             group = [project.job(g.id) for g in groups[hid]]
+            group = [g for g in group if g.params.get("cluster_attempt") == was[g.id]]
+            if not group:                                   # submitted again since: what the cluster said is about
+                continue                                    # the submission before - followed at the next poll
             group = [g for g in group if g.status == "running"] or group
             head = project.job(hid)
             d = cluster_dir(head)
@@ -1908,23 +2623,24 @@ def _poll(project, groups, det, force, log, auto_select):
                         f"runs it as cluster job {sid}: followed")
                     continue
                 lost = hp.get("cluster_submit_unknown")     # its submit command's answer was lost (submit)
-                age = now - float(hp.get("cluster_submitted") or now)
-                if lost and lane is not None and due:       # asked by name, as often as the lane is asked
-                    ids = _named(project, lane, head)
-                    if ids:
+                age = now - float(hp.get("cluster_submitted") or _row_time(project, group[0].id) or now)
+                if lane is not None and due:                # asked by name, as often as the lane is asked - also a
+                    ids = _named(project, lane, head)       # submission cut off before its id was recorded (it may
+                    if ids:                                 # pend there longer than SUBMIT_TIMEOUT_S)
                         _note(project, group, dict(cluster_id=_newest(ids), cluster_state="pending",
                                                    cluster_submit_unknown=None, cluster_where=""))
-                        log(f"[cluster] {head.name}: the answer of its submission was lost; the cluster lists it as "
-                            f"job {_newest(ids)}: followed")
+                        log(f"[cluster] {head.name}: " + ("the answer of its submission was lost" if lost else
+                                                          "its submission was cut off before its id was recorded")
+                            + f"; the cluster lists it as job {_newest(ids)}: followed")
                         continue
-                    if ids is not None and age > FIND_SETTLE_S:
+                    if lost and ids is not None and age > FIND_SETTLE_S:
                         _fail(project, group, f"not submitted to {lane['name']}: {lost} - and the cluster lists no job "
-                                              f"named {lanes.job_name(_job_name(project, head))}", log, state="failed")
+                                              f"named {_name_of(project, head)}", log, state="failed")
                         continue
                 if age > SUBMIT_TIMEOUT_S and lost:
                     _fail(project, group, f"{lost} - and nothing reported from a node within "
                                           f"{SUBMIT_TIMEOUT_S / 60:.0f} min. The cluster may still hold it in its queue: "
-                                          f"look there for a job named {lanes.job_name(_job_name(project, head))} and "
+                                          f"look there for a job named {_name_of(project, head)} and "
                                           "cancel it before running this job again (if it starts meanwhile, it is "
                                           "followed again)", log, state="unknown")
                 elif age > SUBMIT_TIMEOUT_S:
@@ -1951,16 +2667,18 @@ def _poll(project, groups, det, force, log, auto_select):
                 m = None
             if m is not None and _seen.get(p) != m:
                 inf: dict = {}
-                done = ingest(project, [g.id for g in group], p, early=True, mine=_mine_test(d, hp), info=inf)
+                at = attempts_of(group)
+                done = ingest(project, [g.id for g in group], p, early=True, mine=_mine_test(d, hp), info=inf,
+                              attempts=at)
                 if done is not None:
                     _seen[p] = m
-                    _took(project, [g.id for g in group], "progress.db", p, inf.get("mtime_ns"))
+                    _took(project, [g.id for g in group], "progress.db", p, inf.get("mtime_ns"), attempts=at)
                     _ended(project, done, auto_select, log, "")
                     for jid, st_ in done.items():       # (its reason kept where only this machine writes: cluster_error)
                         if st_ == "failed":
                             fj = project.job(jid)
-                            project.set_params(fj, cluster_error=project.summary_of(fj).get("error")
-                                               or "the job ended on the node without finishing")
+                            _cas(project, jid, at.get(jid), ("failed",), cluster_error=project.summary_of(fj).get("error")
+                                 or "the job ended on the node without finishing")
                     group = [project.job(g.id) for g in group]
                     group = [g for g in group if g.status == "running"]
                     if not group:                       # (every job of it ended: exit.json comes next)
@@ -2008,9 +2726,24 @@ def _poll(project, groups, det, force, log, auto_select):
                 out[head.name] = "ending"
             elif now - float(gone) >= GRACE_S or ((st or {}).get("state") == "failed" and now - float(gone) >= 20):
                 if _exit_of(d, hp) is None:
-                    _fail(project, group, f"cluster job {cid} {why}", log)
+                    _fail(project, group, f"cluster job {cid} {why}{_drop_held(lane, cid, st)}", log)
                     out[head.name] = "failed"
     return out
+
+
+def _drop_held(lane, cid, st) -> str:
+    """A job the cluster still holds in an error state (SGE Eqw: lanes' "held") is deleted there before it is failed
+    here: left in the queue it could be released later and run beside a new run of the job, in the same folder.
+    Returns the text the failure adds (the cluster's reason first: it is gone with the job)."""
+    if not (st or {}).get("held") or lane is None:
+        return ""
+    said = lanes.held_reason(lane, str(cid))
+    said = f" ({said})" if said else ""
+    try:
+        lanes.cancel(lane, str(cid))
+        return f"{said}; deleted from the cluster's queue"
+    except lanes.LaneError as e:
+        return f"{said}; it could not be deleted from the cluster's queue ({e}): delete it there before running this job again"
 
 
 def _poll_parts(project, lane, group, head, states, note, now, log) -> str:
@@ -2036,9 +2769,11 @@ def _poll_parts(project, lane, group, head, states, note, now, log) -> str:
             except (OSError, ValueError, KeyError):
                 mv = None
             inf: dict = {}
-            if mv is not None and ingest(project, ids, p, movies=mv, mine=_mine_test(pd, hp, k), info=inf) is not None:
+            at = attempts_of(group)
+            if mv is not None and ingest(project, ids, p, movies=mv, mine=_mine_test(pd, hp, k), info=inf,
+                                         attempts=at) is not None:
                 _seen[p] = m
-                _took(project, ids, f"part{k:02d}/progress.db", p, inf.get("mtime_ns"))
+                _took(project, ids, f"part{k:02d}/progress.db", p, inf.get("mtime_ns"), attempts=at)
         ex = _exit_of(pd, hp, k)
         if ex is not None:
             ended += 1
@@ -2064,7 +2799,7 @@ def _poll_parts(project, lane, group, head, states, note, now, log) -> str:
         if now - float(gone) >= GRACE_S or ((st or {}).get("state") == "failed" and now - float(gone) >= min(GRACE_S, 20)):
             ended += 1
             why = (st or {}).get("reason") or ("ended without reporting back" if st else "the cluster no longer lists it")
-            bad.append(f"part {k + 1} of {len(cids)}: cluster job {cid} {why}")
+            bad.append(f"part {k + 1} of {len(cids)}: cluster job {cid} {why}{_drop_held(lane, cid, st)}")
             bad_logs.append(cluster_log(head, k))
             lost = True
     if bad and ended == len(cids):          # concluded: "lost" (watched for a late exit.json) only when a part vanished
@@ -2244,6 +2979,7 @@ def _stuck(project, lane, group, head, st, dirs, now, log, parts=None, since=Non
         chain = [project.job(c) for c in hp.get("cluster_chain") or [head.id]]
         pa = dict(hp.get("cluster_part_attempts") or {})      # (each part again under an attempt of its own: the
         base = str(hp.get("cluster_attempt") or "")           # cancelled one may still start late there - _mine)
+        sent: list = []
         for k, cid, _ in parts:
             att = f"{base}.{new_attempt()[:6]}" if base else None
             try:                                      # (before the cancel: the old runner, should it start, ends)
@@ -2257,14 +2993,36 @@ def _stuck(project, lane, group, head, st, dirs, now, log, parts=None, since=Non
                 lanes.cancel(lane, cid)
             except lanes.LaneError:
                 pass
+            if not _in_submission(project, group, base or None):
+                return f"; {where}; not submitted again: stopped meanwhile"
+            sent.append(k)
             try:
                 ids[k] = _submit_script(project, lane, head, chain, k, att)
+            except lanes.LaneUnknown as e:
+                # the answer was lost and the cluster cannot be asked by name: it may hold the part's new job, with
+                # no id here to follow or cancel. The part gets another attempt id, so that job, when it starts, is
+                # not the part's current one and ends at once (it ran beside the next resubmission, into one folder)
+                void = f"{base}.{new_attempt()[:6]}" if base else None
+                with contextlib.suppress(OSError):
+                    _write_part_attempt(part_dir(head, k), void)
+                if void:
+                    pa[str(k)] = void
+                    _note(project, group, dict(cluster_part_attempts=dict(pa)))
+                return (f"; {where}; could not submit it again: {e} (a job of that submission named "
+                        f"{_name_of(project, head, k)} ends at once if it starts)")
             except (lanes.LaneError, OSError) as e:
                 return f"; {where}; could not submit it again: {e}"
-        _note(project, group, dict(cluster_ids=ids, cluster_id=ids[0], cluster_running_since=None,
-                                   stuck_resubmits=n + 1, cluster_part_attempts=pa,
-                                   cluster_prev=[str(x) for x in hp.get("cluster_prev") or []] +
-                                   [cid for _, cid, _ in parts]))
+        if not _note(project, group, dict(cluster_ids=ids, cluster_id=ids[0], cluster_running_since=None,
+                                          stuck_resubmits=n + 1, cluster_part_attempts=pa,
+                                          cluster_prev=[str(x) for x in hp.get("cluster_prev") or []] +
+                                          [cid for _, cid, _ in parts])):
+            for k in sent:                         # stopped (or run again) while the parts were sent: their new jobs
+                try:                               # have no record here to follow or stop them by - cancelled now
+                    lanes.cancel(lane, str(ids[k]))
+                except lanes.LaneError as e:
+                    log(f"[cluster] {head.name}: part {k + 1} was submitted again as {ids[k]} while the job was "
+                        f"stopped: cancel it there ({e})")
+            return f"; {where}; submitted again and cancelled: the job was stopped meanwhile"
         log(f"[cluster] {head.name}: part{'s' if len(parts) > 1 else ''} {', '.join(str(k + 1) for k, _, _ in parts)} "
             f"{where}: submitted again {again}")
         return f"; {len(parts)} part{'s' if len(parts) > 1 else ''} {where}: submitted again {again}"
@@ -2273,16 +3031,19 @@ def _stuck(project, lane, group, head, st, dirs, now, log, parts=None, since=Non
     except lanes.LaneError:
         pass
     for g in group:                                   # queued again (lane kept): submit_ready sends it without the node
-        g = project.job(g.id)
-        keep = {k: v for k, v in g.params.items() if not k.startswith("cluster_")}
-        keep.update(stuck_resubmits=n + 1, stuck_last=where, run_device="",     # (its id an earlier run's: _mine)
-                    cluster_prev=[str(x) for x in g.params.get("cluster_prev") or []] + [str(hp.get("cluster_id"))])
+        a = g.params.get("cluster_attempt")           # (as read: one stopped, or submitted again, meanwhile stays)
         with project._db() as c:
-            _begin_immediate(c)
-            r = c.execute("SELECT params FROM jobs WHERE id=?", (g.id,)).fetchone()
-            keep = _keep_marks(keep, json.loads(r[0] or "{}") if r else {})   # (the catalog's reservation as it is)
+            _begin_immediate(c)                       # (read and written under the write lock: the row as it is now)
+            r = c.execute("SELECT params, status FROM jobs WHERE id=?", (g.id,)).fetchone()
+            cur = json.loads(r[0] or "{}") if r else {}
+            if r is None or r[1] != "running" or cur.get("cluster_attempt") != a:
+                continue
+            keep = {k: v for k, v in cur.items() if not k.startswith("cluster_")}
+            keep.update(stuck_resubmits=n + 1, stuck_last=where, run_device="",     # (its id an earlier run's: _mine)
+                        cluster_prev=[str(x) for x in cur.get("cluster_prev") or []] + [str(hp.get("cluster_id"))])
+            keep = _keep_marks(keep, cur)             # (the catalog's reservation as it is)
             c.execute("UPDATE jobs SET params=?, status='queued', updated=? WHERE id=? AND status='running'",
-                      (json.dumps(keep, default=str), time.time(), g.id))    # (not one stopped while it was cancelled)
+                      (json.dumps(keep, default=str), time.time(), g.id))
         project._write_job_json(project.job(g.id))
     log(f"[cluster] {head.name}: {where}: cancelled, submitted again {again}")
     return "resubmitted"
@@ -2327,13 +3088,20 @@ def _note(project: Project, group: list[Job], kv: dict, per: dict | None = None)
     """kv on the running jobs of a submission (per: {job id: values of that job's own}); a job the node has not
     started yet (_waiting) says so instead of the submission's state."""
     wait = _waiting(project, group) if "cluster_where" in kv else {}
-    for g in group:
+    ok = True                                      # (False: a job of the group was not written - no longer running in
+    for g in group:                                # the submission read)
+        a = g.params.get("cluster_attempt")        # (as the caller read it)
         g = project.job(g.id)
         kj = dict(kv, **(per or {}).get(g.id, {}))
         kg = dict(kj, cluster_where=wait[g.id], cluster_waiting=True) if g.id in wait else \
             (dict(kj, cluster_waiting=None) if "cluster_where" in kj else kj)
         if g.status == "running" and any(g.params.get(k) != v for k, v in kg.items()):
-            project.update_params(g, **kg)
+            # (only while it runs in the submission just read: a Stop, or a new submission, between this read and the
+            # write is not written over - the whole parameters were, from this read)
+            ok = _cas(project, g.id, a, ("running",), **kg) and ok
+        elif g.status != "running" or g.params.get("cluster_attempt") != a:
+            ok = False
+    return ok
 
 
 def _waiting(project: Project, group: list[Job]) -> dict:
@@ -2377,10 +3145,276 @@ def _current(project: Project, group: list[Job]) -> list[int]:
     return [] if now is None else [c for c in segs[now] if project.job(c).status == "running"]
 
 
+STOP_UNKNOWN = "cluster_stop_unknown"    # when a job with no cluster id recorded was stopped (the head's parameter)
+
+
+def _can_find(lane: dict) -> bool:
+    """The lane's cluster can be asked for this account's jobs by the submission's name (lanes.find): its kind has
+    the command, the lane no submit / status command of its own, and its script template carries {job_name} (one
+    with a fixed name, or none, does not name the job as asked for)."""
+    return (bool(lanes.FIND.get(lane.get("kind"))) and not lane.get("submit") and not lane.get("status")
+            and bool(re.search(r"(?<!\$)\{job_name\}", lanes._raw_template(lane))))
+
+
+def _stopped_unrecorded(project: Project) -> list[Job]:
+    """The jobs stopped with no cluster id recorded whose cluster job is still looked for (STOP_UNKNOWN)."""
+    jobs = project.jobs()
+    out = []
+    for r in jobs[jobs["status"] == "cancelled"].itertuples():
+        if f'"{STOP_UNKNOWN}"' not in r.params:
+            continue
+        j = project.job(int(r.id))
+        if stop_unsettled(j):
+            out.append(j)
+    return out
+
+
+STOP_UNCONFIRMED = "cluster_stop_unconfirmed"   # the stop's search ended without an answer: what to look for (text)
+
+
+def stop_unsettled(job: Job) -> bool:
+    """Stopped with no cluster id recorded, and what its submission may have left on the cluster is not settled yet
+    (poll asks; SUBMIT_TIMEOUT_S at most): nothing runs it again, moves or clears its folder meanwhile. The mark is
+    the submission's head's: a job submitted with it is asked through submission_unsettled."""
+    p = job.params or {}
+    return job.status == "cancelled" and bool(p.get(STOP_UNKNOWN)) and p.get("run_device") == "cluster"
+
+
+def submission_unsettled(project: Project, job) -> Job | None:
+    """The head of the submission this job was in, when that submission was stopped with no cluster id recorded and
+    is not settled yet - for the head and for every job submitted with it (a packed chain is one cluster job: a
+    member run again alone while that job may still start ran beside it); None otherwise."""
+    j = job if isinstance(job, Job) else project.job(job)
+    if stop_unsettled(j):
+        return j
+    p = j.params or {}
+    hid = p.get("cluster_head")
+    if not hid or int(hid) == j.id or p.get("run_device") != "cluster" or j.status not in ("cancelled", "failed"):
+        return None
+    try:
+        head = project.job(int(hid))
+    except KeyError:
+        return None
+    same = p.get("cluster_attempt") and p.get("cluster_attempt") == head.params.get("cluster_attempt")
+    return head if same and stop_unsettled(head) else None
+
+
+def _cancel_unrecorded(project: Project, head: Job, log=print, now: float | None = None,
+                       stopping: bool = False) -> tuple[bool, list[str]]:
+    """A job stopped with no cluster id recorded (STOP_UNKNOWN): the cluster job its submission may have left is
+    cancelled - per part: an id recorded since, the one its node's started.json names (this attempt's), and the
+    unfinished jobs of this account the cluster lists under the part's name. head: the job as the caller read it -
+    only that submission is touched: every write here is conditional on it (_cas: the attempt, and stopped - or,
+    stopping, still running), so a call that is slow, or was made from an old read, writes nothing into a submission
+    made since. Returns (settled, the ids cancelled now). Settled (STOP_UNKNOWN dropped) when
+    - every part had a job cancelled (cluster_stopped_parts: parts, not ids - two jobs of one part are one part); or
+    - 2 FIND_SETTLE_S passed since the stop with the cluster listing nothing more (or not askable by name): nothing
+      of it may start then - Stop removed its catalog copy, without which a node runner ends at once; or
+    - SUBMIT_TIMEOUT_S passed and the cluster could still not be asked, or a cancel still fails: given up - the job
+      says "stop could not be confirmed" with what to look for (STOP_UNCONFIRMED), and runs again when asked to.
+    Never raises for the cluster's answers: a cancel that failed is tried again at the next poll."""
+    now = time.time() if now is None else now
+    p = head.params
+    attempt = p.get("cluster_attempt")
+    want = ("running",) if stopping else ("cancelled",)
+    cur = project.job(head.id)
+    if cur.params.get("cluster_attempt") != attempt or not cur.params.get(STOP_UNKNOWN) or cur.status not in want:
+        return True, []
+    since = float(p.get(STOP_UNKNOWN) or now)
+    try:
+        lane = lanes.get(project, p.get("cluster_lane") or (lane_of(head) or {}).get("name"))
+    except lanes.LaneError as e:
+        if "no compute lane" not in str(e):
+            raise
+        # the lane is gone: nothing can be asked or cancelled - ended as not confirmed (run again only acknowledged)
+        e2 = (f"stopped by the user; the stop could not be confirmed: check the cluster for a job named "
+              f"{_name_of(project, head, None, p)} before running again, and cancel it there (its lane "
+              f"{p.get('cluster_lane') or ''} is gone)")
+        _cas(project, head.id, attempt, want, **{STOP_UNKNOWN: None, STOP_UNCONFIRMED: e2, "cluster_error": e2})
+        if not stopping:
+            _summary_cas(project, head.id, attempt, want, lambda s: dict(s, error=e2))
+        return True, []
+    n = int(p.get("cluster_parts") or 0)
+    parts = list(range(n)) if n else [None]
+    was_ids = [str(x) for x in cur.params.get("cluster_stopped_ids") or []]
+    was_parts = [int(x) for x in cur.params.get("cluster_stopped_parts") or []]
+    asked, unasked = _can_find(lane), []
+    by_part: dict = {k: [] for k in parts}
+    rec = _cids(cur)                               # (recorded since: its submission ended while Stop read it without)
+    for i, cid in enumerate(rec):
+        by_part.setdefault(parts[i] if i < len(parts) else parts[-1], []).append(cid)
+    for k, cid in _started_by_part(head, p).items():
+        by_part.setdefault(k if k in by_part else parts[0], []).append(cid)
+    owed = [str(x) for x in cur.params.get("cluster_uncancelled") or []]   # (sent by its submission, cancel failed)
+    by_part[parts[0]] = list(by_part.get(parts[0]) or []) + owed
+    if asked:
+        for k in parts:
+            got = _named(project, lane, head, k, params=p)
+            if got is None:
+                unasked.append(_name_of(project, head, k, p))
+                continue
+            by_part[k] += got
+    _hook("settle:cancel", job=head.id, attempt=attempt)
+    failed, done, done_parts = None, [], []
+    for k in parts:
+        for i in dict.fromkeys(by_part.get(k) or []):
+            if i in was_ids or i in done or lanes._short(i) in was_ids:
+                continue
+            try:
+                lanes.cancel(lane, i)
+                done.append(i)
+                done_parts.append(0 if k is None else k)
+            except lanes.LaneError as e:           # (one the cluster no longer knows has ended: nothing to cancel)
+                if lanes._unknown_ids(str(e)):
+                    done.append(i)
+                    done_parts.append(0 if k is None else k)
+                else:
+                    failed = failed or e
+    if done:
+        log(f"[cluster] {head.name} was stopped with no cluster job recorded: cluster job"
+            f"{'s' if len(done) > 1 else ''} {', '.join(done)} of it cancelled")
+    every = was_ids + [i for i in done if i not in was_ids]
+    every_parts = sorted(set(was_parts) | set(done_parts))
+    all_parts = len(every_parts) >= max(1, n)
+    late = now - since > SUBMIT_TIMEOUT_S
+    still = [i for i in owed if i not in every]    # (a job known to be there is never settled by a part count)
+    gave_up = late and (bool(unasked) or failed is not None or bool(still))    # (whatever was cancelled: a cancel that
+    settled = (failed is None and not still and (all_parts or (not unasked     # still fails after the time ends it)
+                                                              and now - since > 2 * FIND_SETTLE_S))) or gave_up
+    kv: dict = {}
+    if done:
+        if owed:
+            kv["cluster_uncancelled"] = still
+        kv.update(cluster_stopped_ids=every, cluster_stopped_parts=every_parts,
+                  cluster_prev=([str(x) for x in cur.params.get("cluster_prev") or []]
+                                + [i for i in done if i not in was_ids])[-12:])
+    summary = None
+    if settled:
+        kv[STOP_UNKNOWN] = None
+        if every or gave_up:
+            e = "stopped by the user" + (f" (cluster job{'s' if len(every) > 1 else ''} {', '.join(every)} cancelled)"
+                                         if every else "")
+            if gave_up:
+                what = (f"a job named {', '.join(unasked)}" if unasked else
+                        f"cluster job{'s' if len(by_part) > 1 else ''} "
+                        + ", ".join(i for v in by_part.values() for i in v if i not in every))
+                why = f"the cluster could not be asked ({failed})" if failed is not None and not unasked else \
+                    "the cluster could not be asked by name" if failed is None else f"its cancel failed ({failed})"
+                e += (f"; the stop could not be confirmed: check the cluster for {what} before running again, and "
+                      f"cancel it there ({why}). One that starts later ends at once")
+                kv[STOP_UNCONFIRMED] = e
+            kv["cluster_error"] = e
+            if not stopping:
+                summary = dict(project.summary_of(cur), error=e)
+    _hook("settle:write", job=head.id, attempt=attempt)
+    if kv and not _cas(project, head.id, attempt, want, **kv):
+        return True, done                          # (stopped being this submission's while the cluster was asked)
+    if summary is not None:
+        _summary_cas(project, head.id, attempt, want, lambda s: dict(s, error=summary.get("error")))
+    if failed is not None and not settled:
+        log(f"[cluster] {head.name} (stopped, its cluster job not known): {failed}")
+    return settled, done
+
+
+class NeedsAck(ValueError):
+    """A step that goes on only when its caller acknowledged a warning (what: the name the acknowledgement carries -
+    access.acknowledging, a request's X-Celeris-Acknowledge header, acknowledge=True of the API and MCP)."""
+    what = "stop_unconfirmed"
+
+
+def unconfirmed_stop(project: Project, job) -> str | None:
+    """The warning of a job whose stop on the cluster could not be confirmed (STOP_UNCONFIRMED, on the submission's
+    head - asked for the head and for every job submitted with it), while it is stopped or failed; None otherwise."""
+    j = job if isinstance(job, Job) else project.job(job)
+    p = j.params or {}
+    if j.status not in ("cancelled", "failed") or p.get("run_device") != "cluster":
+        return None
+    head = j
+    hid = p.get("cluster_head")
+    if hid and int(hid) != j.id:
+        try:
+            head = project.job(int(hid))
+        except KeyError:
+            return None
+        if not p.get("cluster_attempt") or p.get("cluster_attempt") != head.params.get("cluster_attempt"):
+            return None
+    text = head.params.get(STOP_UNCONFIRMED)
+    if not text:
+        return None
+    ids = [str(x) for x in head.params.get("cluster_stopped_ids") or []]
+    return (f"{j.name}: {text}. A cluster job still running there writes into the same folder"
+            + (f" (already cancelled: {', '.join(ids)})" if ids else ""))
+
+
+def need_ack(project: Project, job):
+    """Before a job runs again, or its last run is cleared: one whose stop could not be confirmed goes on only with
+    the caller's acknowledgement (NeedsAck with the warning otherwise); acknowledged, the mark is dropped."""
+    from . import access
+    j = job if isinstance(job, Job) else project.job(job)
+    text = unconfirmed_stop(project, j)
+    if text is None:
+        return
+    if not access.acknowledged(NeedsAck.what):
+        raise NeedsAck(f"{text}. To go on all the same, confirm that the cluster was checked "
+                       f"(acknowledge=True in the Python API and MCP)")
+    hid = int(j.params.get("cluster_head") or j.id)
+    try:
+        head = project.job(hid)
+    except KeyError:
+        return
+    if _cas(project, head.id, head.params.get("cluster_attempt"), (head.status,), **{STOP_UNCONFIRMED: None}):
+        from . import audit
+        audit.record(project, "cluster.stop_acknowledged", j, head=head.name,
+                     cluster_ids=[str(x) for x in head.params.get("cluster_stopped_ids") or []])
+
+
+def settle_stop(project: Project, job, log=print):
+    """Before a job stopped with no cluster id recorded - or a job submitted with it - runs again, or its folder is
+    cleared or deleted: what the submission left on the cluster is cancelled now; ValueError while that is not settled
+    (a submit command may still be on its way: the job of the stopped submission and the new one would run in one
+    folder). At most SUBMIT_TIMEOUT_S after the stop: then it is settled as "could not be confirmed"."""
+    j = job if isinstance(job, Job) else project.job(job)
+    head = submission_unsettled(project, j)
+    if head is None:
+        return
+    try:
+        settled = _cancel_unrecorded(project, head, log)[0]
+    except lanes.LaneError as e:
+        raise ValueError(f"{j.name}: {e} - a cluster job of its stopped submission may still be there: try again in a "
+                         f"moment") from None
+    if not settled:
+        since = float(head.params.get(STOP_UNKNOWN) or 0)
+        left = max(1, int(since + 2 * FIND_SETTLE_S - time.time()) + 1)
+        if left <= 1:                              # (past the short wait: a cancel fails, or no answer by name)
+            left = max(1, int(since + SUBMIT_TIMEOUT_S - time.time()) + 1)
+        of = "" if head.id == j.id else f" (submitted with {head.name})"
+        raise ValueError(f"{j.name}{of} was stopped while it was being submitted: the cluster is asked for a job of "
+                         f"that submission ({_name_of(project, head)}) for at most another {left} s, and one found is "
+                         f"cancelled - run it again after that")
+
+
+def _reconcile_stopped(project: Project, stopped: list[Job], force: bool, log=print):
+    """poll's part for jobs stopped with no cluster id recorded: each asked about as often as its lane is asked."""
+    now = time.time()
+    cfg = lanes.load(project)
+    for j in stopped:
+        lane = cfg.get(j.params.get("cluster_lane") or (lane_of(j) or {}).get("name"))
+        key = (project.root, "stopped", j.id)
+        if not force and now - _asked.get(key, 0) < max(5, int((lane or {}).get("poll_s") or 30)):
+            continue
+        _asked[key] = now
+        try:
+            if _cancel_unrecorded(project, j, log, now)[0]:
+                _asked.pop(key, None)
+        except lanes.LaneError as e:
+            log(f"[cluster] {j.name} (stopped, its cluster job not known): {e}")
+
+
 def stop(project: Project, job, keep=None) -> Job:
     """Stop a job on a cluster: cancelled there (scancel / bkill / qdel), its chain marked cancelled here. keep (the
     Live session's stop of a replaced 2D job): asked once the cancel went through; True leaves the jobs unmarked (the
-    job was chosen again meanwhile: it ends when the cluster reports it)."""
+    job was chosen again meanwhile: it ends when the cluster reports it). Each mark is written only on a job still
+    running in the submission read here (_cas): one that ended, or was submitted again, meanwhile is left as it is."""
     j = project.job(job)
     head = project.job(j.params.get("cluster_head") or j.id)
     src = head
@@ -2392,7 +3426,10 @@ def stop(project: Project, job, keep=None) -> Job:
         group = [g for g in group if int(g.params.get("cluster_head") or g.id) == head.id
                  and str(g.params.get("cluster_id")) == str(j.params["cluster_id"])]
     cid = src.params.get("cluster_id")
+    attempt = src.params.get("cluster_attempt")
+    was = attempts_of(group)                       # (the submission read here: what is cancelled, and marked so)
     msg = "stopped by the user"
+    unknown = False
     if cid:
         try:
             lane = lanes.get(project, src.params.get("cluster_lane"))
@@ -2409,16 +3446,44 @@ def stop(project: Project, job, keep=None) -> Job:
             if "no compute lane" not in str(e):
                 raise ValueError(str(e)) from None
             msg += f" (the lane is gone: cancel cluster job {cid} there yourself)"
+    elif src.status == "running" and src.params.get("run_device") == "cluster":
+        # no id recorded: being submitted, its submission cut off, or the submit command's answer lost - the cluster
+        # may hold the job. Marked cancelled with nothing asked, it ran there followed by nobody and wrote into the
+        # stopped job's folder. The mark first (STOP_UNKNOWN, on this submission while it runs); the cluster is asked
+        # now, and by poll until that is settled (_cancel_unrecorded); after the job is marked cancelled its catalog
+        # copy goes (_drop_catalog: a node runner that starts without it ends at once, with nothing written).
+        if not _cas(project, src.id, attempt, ("running",), **{STOP_UNKNOWN: time.time()}):
+            return project.job(j.id)               # (ended, or submitted again, since it was read: nothing to stop)
+        unknown = True
+        src = project.job(src.id)
+        try:
+            settled, done = _cancel_unrecorded(project, src, stopping=True)
+        except lanes.LaneError as e:
+            settled, done = False, []
+            print(f"[cluster] {src.name}: {e}")
+        name = _name_of(project, src)
+        if done:
+            msg += f" (cluster job{'s' if len(done) > 1 else ''} {', '.join(done)} cancelled)"
+        if not settled:
+            msg += (f" while being submitted: a cluster job of it (named {name}) is cancelled as soon as the cluster "
+                    "lists it or its node reports")
+        group = [project.job(g.id) for g in group]     # (their parameters as written above; one submitted again
+        group = [g for g in group if g.params.get("cluster_attempt") == was[g.id]]   # meanwhile is not this stop's)
     if keep is not None and keep():
+        if unknown:                                # (it goes on: nothing more of it is looked for; its copy stays)
+            _cas(project, src.id, attempt, ("running",), **{STOP_UNKNOWN: None})
         return project.job(j.id)
+    _hook("stop:mark", job=src.id, attempt=attempt)
     for g in group:
         if g.status == "running":
             e = msg if g.id == j.id else f"stopped with {j.name}"
-            project.update_params(g, cluster_state="cancelled", cluster_error=e)
-            project.set_status(g, "cancelled", dict(project.summary_of(g), error=e))
+            _cas(project, g.id, was[g.id], ("running",), status="cancelled",
+                 summary=dict(project.summary_of(g), error=e), cluster_state="cancelled", cluster_error=e)
+    if unknown:
+        _drop_catalog(project, src, attempt)
     for g in group:                                # what it did so far (the rest, its node's last copy written as it
         try:                                       # ends, at Resume / run again)
-            salvage(project, g)
+            salvage(project, g, attempt=was[g.id])
         except Exception as e:                     # noqa: BLE001 - stopped all the same; Resume takes it in
             print(f"[cluster] {g.name}: its catalog copy was not taken in now ({type(e).__name__}: {e})")
     return project.job(j.id)
@@ -2432,6 +3497,11 @@ def before_rerun(project: Project, job, log=print) -> Job | None:
     cannot be asked whether it still runs it."""
     j = project.job(job)
     p = j.params
+    need_ack(project, j)                           # (its stop could not be confirmed: only acknowledged)
+    if submission_unsettled(project, j) is not None:   # stopped with no cluster id recorded (it, or the job it was
+        settle_stop(project, j, log)               # submitted with): what that left there is cancelled first (ValueError
+        j = project.job(j.id)                      # while a submit command may still be on its way: the two submissions
+        p = j.params                               # would run in one folder)
     watched = p.get("cluster_state") == "lost" and time.time() - float(p.get("cluster_lost") or 0) < LOST_WATCH_S
     if j.status == "failed" and p.get("run_device") == "cluster" and not p.get("cluster_id") and \
             p.get("cluster_state") == "unknown":       # its submission's answer was lost: started meanwhile?
@@ -2441,7 +3511,7 @@ def before_rerun(project: Project, job, log=print) -> Job | None:
             group = [project.job(i) for i in (head.params.get("cluster_chain") or [head.id])]
             group = [g for g in group if g.status == "failed" and not g.params.get("cluster_id")] or [j]
             for g in group:
-                project.update_params(project.job(g.id), cluster_id=sid, cluster_submit_unknown=None)
+                _cas(project, g.id, g.params.get("cluster_attempt"), (g.status,), cluster_id=sid, cluster_submit_unknown=None)
             _reattach(project, [project.job(g.id) for g in group], f"its node reports it as cluster job {sid}", log)
             return project.job(j.id)
     if j.status == "failed" and p.get("run_device") == "cluster" and p.get("cluster_id") and (unsettled(j) or watched):
@@ -2463,8 +3533,7 @@ def before_rerun(project: Project, job, log=print) -> Job | None:
             live = _still_running(head, st)
             if not live:
                 for g in group:
-                    project.update_params(project.job(g.id), cluster_state="lost",
-                                          cluster_lost=p.get("cluster_lost") or time.time())
+                    _cas(project, g.id, g.params.get("cluster_attempt"), (g.status,), cluster_state="lost", cluster_lost=p.get("cluster_lost") or time.time())
         if ended or live:
             back = _reattach(project, group, "its cluster job ended and reported back" if not live else
                              f"the cluster still runs it ({lanes.describe_state(lane, live[0])})", log,
@@ -2479,19 +3548,34 @@ def before_rerun(project: Project, job, log=print) -> Job | None:
 
 
 # ------------------------------------------------------------------------------------------------------ on the node
-def _publish(db: str, d: str, work: str) -> dict:
+def _publish(db: str, d: str, work: str, guard=None) -> dict:
     """The node's catalog copy into d as progress.db (whole, then renamed); returns {sha1, size} of what was written
-    (exit.json names the final copy: _finish tells it from an older one a network mount still serves)."""
+    (exit.json names the final copy: _finish tells it from an older one a network mount still serves). guard: the
+    runner's _node_guard - the rename only while the folder is still its submission's (Superseded otherwise)."""
     import hashlib
     with _PUBLISH:
-        return _publish_(db, d, work, hashlib)
+        return _publish_(db, d, work, hashlib, guard)
 
 
 _PUBLISH = threading.Lock()         # one copy at a time, each of the catalog as it is when its turn comes: a part's last
                                     # copy (_run_part) beside its publisher thread's left the older one, or a mix of both
 
 
-def _publish_(db: str, d: str, work: str, hashlib) -> dict:
+def _move_in(part: str, path: str, guard=None):
+    """A file written whole beside its place moved into it; under guard (dropped, Superseded, when it refuses)."""
+    if guard is None:
+        pathmap.replace(part, path)
+        return
+    try:
+        with guard():
+            pathmap.replace(part, path)
+    except (Superseded, LockLost):                  # (LockLost: the folder's lock taken over while this one waited)
+        with contextlib.suppress(OSError):
+            os.remove(part)
+        raise
+
+
+def _publish_(db: str, d: str, work: str, hashlib, guard=None) -> dict:
     b = os.path.join(work, f"publish{threading.get_ident()}.db")      # (the publisher thread and the final copy)
     s = sqlite3.connect(db, timeout=60)
     t = sqlite3.connect(b)
@@ -2506,22 +3590,25 @@ def _publish_(db: str, d: str, work: str, hashlib) -> dict:
         for x in iter(lambda: f.read(1 << 20), b""):
             h.update(x)
     out = dict(sha1=h.hexdigest(), size=os.path.getsize(b))
-    part = os.path.join(d, f"progress.db.part{os.getpid()}_{threading.get_ident()}")   # (per thread: a part's last
-    shutil.copyfile(b, part)                         # copy and its publisher thread's wrote one file, a mixed copy)
+    part = os.path.join(d, f"progress.db.part{os.getpid()}_{threading.get_ident()}_{secrets.token_hex(4)}")  # (per
+    shutil.copyfile(b, part)        # thread and host: a part's last copy and its publisher thread's wrote one file)
     with open(part, "rb+") as f:
         os.fsync(f.fileno())
-    pathmap.replace(part, os.path.join(d, "progress.db"))
-    os.remove(b)
+    try:
+        _move_in(part, os.path.join(d, "progress.db"), guard)
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(b)
     return out
 
 
-def _write_json(path: str, d: dict):
-    part = f"{path}.part{os.getpid()}"
+def _write_json(path: str, d: dict, guard=None):
+    part = f"{path}.part{os.getpid()}-{secrets.token_hex(4)}"
     with open(part, "w", encoding="utf-8") as f:
         json.dump(d, f, indent=1)
         f.flush()
         os.fsync(f.fileno())
-    pathmap.replace(part, path)
+    _move_in(part, path, guard)
 
 
 class Signalled(BaseException):
@@ -2719,6 +3806,7 @@ def run_node(root: str, job_id: int, chain: list[int], part: int | None = None) 
               f"{now_a}) - nothing written", flush=True)                     # the new one runs in this folder
         shutil.rmtree(work, ignore_errors=True)
         return 2
+    guard = _node_guard(top, job_id, attempt, d if part is not None else None)
     import celeris as _cel
     _hold_signals(True)                        # (before started.json: a cancel the moment it says "started" ends the
     prev = _catch_signals()                    # run through the handler - held from here to the run's try; the hold
@@ -2753,8 +3841,14 @@ def run_node(root: str, job_id: int, chain: list[int], part: int | None = None) 
                 prj.update_params(prj.job(c), run_code=dict(commit=here["commit"], path=here["path"]))
                 if prj.job(c).status == "running":
                     prj.set_status(prj.job(c), "failed", dict(prj.summary_of(prj.job(c)), error=msg))
-            cp = _publish(db, d, work)
-            _write_json(os.path.join(d, "exit.json"), dict(ok=False, error=msg, host=host, time=time.time(), copy=cp, **mark))
+            try:
+                cp = _publish(db, d, work, guard)
+                _write_json(os.path.join(d, "exit.json"), dict(ok=False, error=msg, host=host, time=time.time(), copy=cp,
+                                                                **mark), guard)
+            except Superseded as e:
+                print(f"[cluster] {e}", flush=True)
+                shutil.rmtree(work, ignore_errors=True)
+                return 2
             shutil.rmtree(work, ignore_errors=True)
             return 1
         if mismatch:                               # in the run log (project.run_log) and each job's summary warnings
@@ -2780,7 +3874,7 @@ def run_node(root: str, job_id: int, chain: list[int], part: int | None = None) 
                 st = os.stat(db)
                 key = (st.st_mtime_ns, st.st_size)
                 if force or key != last[0]:
-                    cp = _publish(db, d, work)
+                    cp = _publish(db, d, work, guard)
                     last[0] = key
                     return cp
 
@@ -2825,7 +3919,7 @@ def run_node(root: str, job_id: int, chain: list[int], part: int | None = None) 
         _hold_signals(False)                       # (a signal held since started.json ends the run here: exit.json)
         from .scheduler import run_job
         if part is not None:
-            ok = _run_part(prj, chain, top, d, work, host, attempt)
+            ok = _run_part(prj, chain, top, d, work, host, attempt, guard)
             _check_current(d, attempt)
             done = list(chain)
             segs = []
@@ -2914,9 +4008,15 @@ def run_node(root: str, job_id: int, chain: list[int], part: int | None = None) 
             bgthreads.join_all([pub_th, getattr(node, "thread", None), getattr(inbox, "thread", None)], timeout=30)
             shutil.rmtree(work, ignore_errors=True)
             return 2
-        _write_json(os.path.join(d, "exit.json"), dict(ok=ok, error=err, host=host, time=time.time(), **mark,
-                                                        **({"copy": cp} if cp else {}),
-                                                        **({"walltime": True} if NODE_END.is_set() else {})))
+        try:
+            _write_json(os.path.join(d, "exit.json"), dict(ok=ok, error=err, host=host, time=time.time(), **mark,
+                                                            **({"copy": cp} if cp else {}),
+                                                            **({"walltime": True} if NODE_END.is_set() else {})), guard)
+        except Superseded as e:                    # (submitted again between its last copy and here)
+            print(f"[cluster] {e}", flush=True)
+            bgthreads.join_all([pub_th, getattr(node, "thread", None), getattr(inbox, "thread", None)], timeout=30)
+            shutil.rmtree(work, ignore_errors=True)
+            return 2
         bgthreads.join_all([pub_th, getattr(node, "thread", None), getattr(inbox, "thread", None)], timeout=30)
         shutil.rmtree(work, ignore_errors=True)    # (after them: a merge or copy under way reads it)
     return 0 if ok else 1
@@ -2971,7 +4071,7 @@ def _stop_dependants(prj: Project, rest: list[list[int]], bad: set) -> None:
 
 
 def _run_part(prj: Project, chain: list[int], top: str, d: str, work: str, host: str,
-              attempt: str | None = None) -> bool:
+              attempt: str | None = None, guard=None) -> bool:
     """One part of a split movie chain on this node: its movies (partNN/movies.json) through the chain, unfinished
     (pipeline.run finish_jobs=False); then, if every other part has ended (their done.json) and this one claims it
     first (finish.claim, created exclusively), the other parts' rows merged into this copy and the jobs finished
@@ -2988,10 +4088,10 @@ def _run_part(prj: Project, chain: list[int], top: str, d: str, work: str, host:
     finally:
         tables.DEFER_FLUSH = False
     _check_current(d, attempt)
-    _publish(prj.db_path, d, work)
+    _publish(prj.db_path, d, work, guard)
     _check_current(d, attempt)
     mark = {"attempt": attempt} if attempt else {}
-    _write_json(os.path.join(d, "done.json"), dict(host=host, time=time.time(), movies=len(movies), **mark))
+    _write_json(os.path.join(d, "done.json"), dict(host=host, time=time.time(), movies=len(movies), **mark), guard)
     parts = sorted(n for n in os.listdir(top) if n.startswith("part"))
     if not all(_part_done(os.path.join(top, n)) for n in parts):
         return True                                # another part ends last and finishes the jobs
@@ -3064,9 +4164,9 @@ def _run_part(prj: Project, chain: list[int], top: str, d: str, work: str, host:
             s = dict(prj.summary_of(prj.job(j.id)))
             s["warnings"] = list(s.get("warnings") or []) + [warn]
             prj.write_summary(prj.job(j.id), s)
-    cp = _publish(prj.db_path, top, work)
+    cp = _publish(prj.db_path, top, work, guard)
     _write_json(os.path.join(top, "exit.json"), dict(ok=True, error="", host=host, time=time.time(),
-                                                      parts=len(parts), copy=cp, **mark))
+                                                      parts=len(parts), copy=cp, **mark), guard)
     return True
 
 
@@ -3251,6 +4351,8 @@ def test_lane(project: Project, lane: dict) -> str:
     lanes.require_approved(lane)
     lanes.unapproved_like(project, lane)
     lane = lanes.validate(lane)
+    if why := project_path_problem(project, lane):     # (before anything is written or submitted)
+        raise lanes.LaneError(why)
     tid = f"{lane['name']}_{time.strftime('%Y%m%d_%H%M%S')}"
     d = os.path.join(project.root, "cluster_tests", tid)
     os.makedirs(d, exist_ok=True)

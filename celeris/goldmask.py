@@ -316,7 +316,7 @@ def bead_shape(mean_patch: np.ndarray, apix_w: float, diameter_a: float) -> tupl
     sym = prof[np.minimum(ri, nb - 1)]
     a_ = mean_patch[m] - mean_patch[m].mean()
     c_ = sym[m] - sym[m].mean()
-    rnd = float((a_ * c_).sum() / (np.sqrt((a_ * a_).sum() * (c_ * c_).sum()) + 1e-12))
+    rnd = float((a_ * c_).sum() / (np.sqrt((a_ * a_).sum()) * np.sqrt((c_ * c_).sum()) + 1e-12))
     return float(r_half), rnd, prof
 
 

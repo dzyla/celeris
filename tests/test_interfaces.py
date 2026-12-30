@@ -256,3 +256,67 @@ def test_interfaces_under_min_area_are_said_not_called_absent(tmp_path):
     s = jobs.registry()["Interfaces"].run(p, j, log=lambda *a: None)
     assert not any("no ligands" in w for w in s["warnings"]) and any("left out" in w for w in s["warnings"]), \
         s["warnings"]
+
+
+def test_an_rna_with_an_unlisted_modified_base_is_nucleic():
+    """A nucleic chain holding a modified nucleotide the residue table does not list (a tRNA's wybutosine, YYG) was
+    called Protein in the molecule table: the linked residue joined the chain, and one name outside the table made
+    the chain a protein. Its kind follows what the listed residues mostly are."""
+    rows = []
+    for k, rn in enumerate(["G", "YYG", "A", "C"]):
+        x = 6.0 * k
+        rows += [("A", k + 1, rn, "P", "P", x, 0.0, 0.0), ("A", k + 1, rn, "C4'", "C", x + 2.2, 1.0, 0.0),
+                 ("A", k + 1, rn, "O3'", "O", x + 4.4, 0.0, 0.0)]            # O3' 1.6 A from the next P
+    m = _model(rows)
+    m.het[3:6] = True
+    A = ifc.Atoms(m)
+    assert [(x["label"], x["kind"]) for x in A.molecules] == [("A", "NucleicAcid")]
+    assert ifc.Atoms(m, ligands="merge").molecules[0]["kind"] == "NucleicAcid"
+    prot = _pair()
+    assert [x["kind"] for x in ifc.Atoms(prot).molecules] == ["Protein", "Protein"]
+
+
+def test_surface_counts_do_not_depend_on_the_chunks():
+    """The surface pass takes the atoms in the order of their neighbour counts and pads each chunk to its own largest
+    count: the areas and the burial by each partner are those of any other chunking, point for point."""
+    rng = np.random.default_rng(3)
+    rows = []
+    for c, off in (("A", 0.0), ("B", 9.0)):
+        xyz = rng.uniform(0, 12, (150, 3)) + [off, 0, 0]
+        rows += [(c, i // 5 + 1, "ALA", f"C{i % 5}", "C", *p) for i, p in enumerate(xyz)]
+    A = ifc.Atoms(_model(rows))
+    a, b, c = ifc.surfaces(A, dev="cpu"), ifc.surfaces(A, dev="cpu", chunk=7), ifc.surfaces(A, dev="cpu", chunk=10 ** 6)
+    assert a["pair_bsa"].sum() > 100
+    for k in a:
+        assert np.array_equal(a[k], b[k]) and np.array_equal(a[k], c[k]), k
+
+
+def test_rings_are_built_for_the_residues_in_contact_only(monkeypatch):
+    """The ring geometry of an interface is made from the residues its contacts name, not from every atom of both
+    molecules (a ribosome's ions each rebuilt the rRNA's rings): the classes are those of rings made from all atoms."""
+    hexagon = [(1.39 * math.cos(math.radians(60 * k)), 1.39 * math.sin(math.radians(60 * k))) for k in range(6)]
+    ring = ["CG", "CD1", "CE1", "CZ", "CE2", "CD2"]
+    rows = []
+    for c, z in (("A", 0.0), ("B", 3.7)):
+        rows += [(c, 5, "PHE", n, "C", x, y, z) for n, (x, y) in zip(ring, hexagon)]
+        rows += [(c, 5, "PHE", "CB", "C", 2.9, 0.0, z), (c, 5, "PHE", "CA", "C", 3.6, 1.3, z)]
+        rows += [(c, 40, "PHE", n, "C", x + 30.0, y, z + (40.0 if c == "B" else 0.0)) for n, (x, y) in zip(ring, hexagon)]
+    m = _model(rows)
+    seen = []
+    real = ifc._Rings
+
+    class Counted(real):
+        def __init__(self, A, ids):
+            seen.append(len(list(ids)))
+            super().__init__(A, ids)
+
+    class Whole(real):
+        def __init__(self, A, ids):
+            super().__init__(A, np.flatnonzero(A.mol >= 0))
+    monkeypatch.setattr(ifc, "_Rings", Counted)
+    r = ifc.analyze(m, dev="cpu")
+    monkeypatch.setattr(ifc, "_Rings", Whole)
+    w = ifc.analyze(m, dev="cpu")
+    f, g = r["interfaces"][0], w["interfaces"][0]
+    assert f["n_pi"] > 0 and f["population"] == g["population"] and f["contact_map"] == g["contact_map"]
+    assert seen == [16]                               # the two stacked residues' atoms, not the far rings'

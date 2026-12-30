@@ -7,7 +7,7 @@ all of them with hyperparameters and the validation of the shipped weights.
 | Folder | Shipped file | Used by | Training data | README |
 |---|---|---|---|---|
 | `denoise/` | `celeris/denoise.pt` | Denoise (general network) | even / odd frame sums of 182 micrographs from seven EMPIAR entries | [denoise](denoise/README.md) |
-| `picknet/` | `celeris/picknet.pt` | DeepPick (general model) | CryoPPP curated coordinates on eight EMPIAR entries, EMPIAR-10025; shipped file also our own projects | [picknet](picknet/README.md) |
+| `picknet/` | `celeris/picknet.pt` | DeepPick (general model) | CryoPPP curated coordinates on nine EMPIAR entries (public data only; negatives on junk labelled by `celeris/junknet.pt`) | [picknet](picknet/README.md) |
 | `regions/` | `celeris/regions.pt` | region map of Pick, DeepPick, MotionCtf `junk_mask` | the picker's public sets, labels derived without hand annotation; shipped file also our own projects | [regions](regions/README.md) |
 | `tomopick/` | `celeris/tomopicknet.pt` | TomoPick mode pretrained | annotated tomograms of ten CryoET Data Portal datasets | [tomopick](tomopick/README.md) |
 | `structor/` | `celeris/structor_data/structor-w2.pt` | Structor | EMDB maps and their deposited PDB models | [structor](structor/README.md) |
@@ -15,8 +15,9 @@ all of them with hyperparameters and the validation of the shipped weights.
 
 All public training data are under CC0 1.0 (EMPIAR, CryoET Data Portal, EMDB / PDB) apart from the CryoPPP particle
 coordinates, which are under CC BY 4.0; `celeris/licenses/NOTICE` (section 4a) gives the attribution. The shipped
-`picknet.pt` and `regions.pt` were trained partly on our own projects, which are not distributed; the recipes
-here use public data only and the folders' READMEs compare the two on the same held-out data.
+`regions.pt` and `junknet.pt` (both trained in `regions/`) were trained partly on our own projects, which are not
+distributed; the recipes here use public data only and the folders' READMEs compare the two on the same held-out
+data. `picknet.pt` was trained on public data only.
 
 Every recipe runs on one GPU (`run.sh` in the folder; Structor: `run_all.sh`). The scripts take their paths from
 arguments or environment variables and run on the CPU when no GPU is present, which is practical only for the tests:

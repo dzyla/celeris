@@ -218,7 +218,7 @@ def _partial_z(o: np.ndarray, e: np.ndarray, X: np.ndarray) -> tuple:
         return float("nan"), float("nan")
     ro = o - A @ np.linalg.lstsq(A, o, rcond=None)[0]
     re = e - A @ np.linalg.lstsq(A, e, rcond=None)[0]
-    den = float(np.sqrt((ro ** 2).sum() * (re ** 2).sum()))
+    den = float(np.sqrt((ro ** 2).sum()) * np.sqrt((re ** 2).sum()))
     if den <= 0:
         return float("nan"), float("nan")
     r = float(np.clip((ro * re).sum() / den, -0.999, 0.999))

@@ -510,6 +510,7 @@ window.CelerisSample = (() => {
   function setField(name, v) {
     const el = $('#f_' + name); if (!el) return;
     el.value = v;
+    if (name === 'sym') el.dataset.given = '1';      // (your choice: kept, and sent with one job per class)
     el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true}));
     const row = el.closest('.fr'); if (row) { row.classList.remove('ctxchg'); row.classList.add('smpchg'); }
     delete el.dataset.ctx;
@@ -631,5 +632,5 @@ window.CelerisSample = (() => {
   // the chip and the menu item once the page is there (dash.js's poll calls load(): one stat on the server when unchanged)
   const start = () => { chip(); if (location.hash === '#sample') setTimeout(page, 0); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  return {load, chip, drawer, page, attach, line, onChange, massOf, projectChanged, get: () => S};
+  return {load, chip, drawer, page, attach, line, onChange, massOf, projectChanged, setField, get: () => S};
 })();

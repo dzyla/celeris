@@ -47,6 +47,9 @@ N_TEMPLATES = 10
 TWO_X = 2.0
 P_LEVELS = (0.5, 0.6, 0.7, 0.8)
 CELERIS_ARMS = ("blob", "tmpl", "dpgen", "dprt")
+BLOB_VARIANTS = {"blob_now": {}, "blob_lc": dict(learned_confirm=True)}   # C-blob again under another label: the
+#                                                    defaults of the code run, and with the learned confirmation (the
+#                                                    Pick preset "Crowded micrographs (learned confirmation)")
 TMPL_VARIANTS = {"tmpl_ref": {}, "tmpl_a5": dict(angle_step=5.0), "tmpl_a3": dict(angle_step=3.0), "tmpl_c": dict(template_ctf=True),
                  "tmpl_c_a3": dict(template_ctf=True, angle_step=3.0),
                  "tmpl_cf": dict(template_ctf=True)}      # tmpl_cf: template_ctf with the |CTF| applied after the rotations   # template pick candidates
@@ -164,8 +167,9 @@ def run_pick(s, arm):
     d = s.diameter
     out = dict(set=s.name, arm=arm)
     t0 = time.time()
-    if arm == "blob":
-        j = pl.pick_job(p, odd, pl.PickSettings(diameter_a=d, dark=bool(s.meta["dark"])), label="blob")
+    if arm == "blob" or arm in BLOB_VARIANTS:
+        j = pl.pick_job(p, odd, pl.PickSettings(diameter_a=d, dark=bool(s.meta["dark"]), **BLOB_VARIANTS.get(arm, {})),
+                        label=arm)
         pl.run(p, [j], log=print)
     elif arm == "tmpl" or arm in TMPL_VARIANTS:
         tf = rdir(s.name, "templates.mrcs")

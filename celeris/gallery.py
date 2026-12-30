@@ -82,7 +82,12 @@ def _one_way(path: str, imgs: np.ndarray, pops: np.ndarray):
     """The "one way" view: each class turned to match the largest (angles, turned images). Kept per class file and
     populations: searching the angles took most of every gallery load (12 of 15 s on a busy machine, for 30 classes),
     and the Class2D and Select pages load it each time they open."""
-    st = os.stat(path)
+    try:
+        st = os.stat(path)
+    except OSError:                              # (a kept Live round removed since it was read: not cached)
+        from .orient2d import class_angles, rotate
+        turn = class_angles(imgs, pops)
+        return turn, rotate(imgs, turn)
     key = (path, st.st_mtime_ns, st.st_size, pops.tobytes())
     if key not in _one_way_cache:
         from .orient2d import class_angles, rotate
@@ -93,7 +98,11 @@ def _one_way(path: str, imgs: np.ndarray, pops: np.ndarray):
     return _one_way_cache[key]
 
 
-SORTS = ("size", "number", "resolution", "quality")
+SORTS = ("size", "number", "resolution", "quality", "signal", "neighbours", "edge")
+
+
+# the class facts (classevidence.py) as columns: sort name -> (class field, +1 lowest first / -1 highest first)
+FACT_SORTS = {"signal": ("signal_nats", -1), "neighbours": ("near_pick_share", 1), "edge": ("edge_r2", 1)}
 
 
 def class_gallery(project: Project, job, sort: str = "size", frame: str = "particle") -> dict:
@@ -109,8 +118,23 @@ def class_gallery(project: Project, job, sort: str = "size", frame: str = "parti
         cs.sort(key=lambda c: (c.get("res") is None, c.get("res") or 0.0, -c["n"]))
     elif sort == "quality":
         cs.sort(key=lambda c: (c.get("quality") is None, -(c.get("quality") or 0.0), -c["n"]))
+    elif sort in FACT_SORTS:                      # a measured fact: its value, classes without it last
+        key, sign = FACT_SORTS[sort]
+        cs.sort(key=lambda c: (c.get(key) is None, sign * (c.get(key) or 0.0), -c["n"]))
     out["sort"] = sort
     return out
+
+
+def _live_snapshot(project: Project, j, src) -> dict | None:
+    """The kept round of a continuous Class2D a gallery shows (jobs.live_round): a finished Select's own round
+    (source_round) while it is kept, else the newest kept round; None for a Class2D with no round kept with its
+    images (then its files are read as for any Class2D)."""
+    from .jobs_class2d import live_classes
+    if j.type == "Select" and j.status != "waiting" and j.params.get("source_round"):
+        snap = live_classes(src, int(j.params["source_round"]))
+        if snap is not None:
+            return snap
+    return live_classes(src)
 
 
 def _class_gallery(project: Project, job, frame: str) -> dict:
@@ -129,23 +153,48 @@ def _class_gallery(project: Project, job, frame: str) -> dict:
     out = dict(job=j.name, source=src.name, source_type=src.type, waiting=waiting, chosen=chosen, classes=[])
     if j.type == "Select" and j.params.get("rejected_of"):    # the left-out output: "chosen" = what its selection left out
         out["rejected_of"] = project.job(j.params["rejected_of"]).name
-    if src.type == "Class2D":
-        t = project.table(src, "particles").read(["cls"])
-        path = src.find("classes.mrcs")
+    snap = _live_snapshot(project, j, src) if src.type == "Class2D" else None
+    if snap is not None:
+        # a continuous (Live) Class2D: a kept round (jobs.keep_live_round - its images, labels and table in one file),
+        # never the job's table / classes.mrcs / summary, which are a round apart while a round is written; the round
+        # shown goes with the choice (complete_select applies it to that round's labels)
+        cls_ = snap["cls"]
+        path, imgs, apix = snap["path"], snap["images"], snap["apix"]
+        pops = np.bincount(cls_[cls_ >= 0].astype(int), minlength=len(imgs))
+        n = max(int(pops.sum()), 1)
+        out.update(kind="2d", apix=apix, particles=n, round=int(snap["round"]))
+        tab = {int(r["cls"]): r for r in snap["table"] if isinstance(r, dict) and "cls" in r}
+    elif src.type == "Class2D":
+        from . import lastiter
+        rec = lastiter.class2d_record(src)
+        if rec is not None:                                  # stopped: the classes of its last kept iteration
+            t, path = lastiter.particles(rec), rec["paths"]["classes"]
+            out["partial"] = dict(it=rec.get("it"), n_iter=rec.get("n_iter"), note=lastiter.note(src, rec),
+                                  written=rec.get("written"))
+        else:
+            t = project.table(src, "particles").read(["cls"])
+            path = src.find("classes.mrcs")
         if not path:
             raise ValueError(f"{src.name} has no class averages")
         imgs, apix = read_mrc(path)
-        pops = np.bincount(np.asarray(t["cls"]).astype(int)[np.asarray(t["cls"]) >= 0], minlength=len(imgs))
+        cls_ = np.asarray(t["cls"]).astype(int)
+        pops = np.bincount(cls_[cls_ >= 0], minlength=len(imgs))
         n = max(int(pops.sum()), 1)
         out.update(kind="2d", apix=apix, particles=n)
-        if summ.get("round"):                    # a continuous (Live) Class2D: the round shown (complete_select checks it)
+        if summ.get("round"):                    # a continuous (Live) Class2D with no round kept: the summary's round
             out["round"] = int(summ["round"])
         tab = {int(r["cls"]): r for r in summ.get("table", []) if isinstance(r, dict) and "cls" in r}
+    if src.type == "Class2D":
         turn, turned = _one_way(path, imgs, pops)
-        qual = _quality(project, src)
+        # (the class scores are of the job's own classes: not shown on a kept round that is not the job's last, nor on
+        # a stopped job's last iteration - scores need the finished job's table)
+        qual = _quality(project, src) if "partial" not in out and (
+            snap is None or int(snap["round"]) == int(summ.get("round") or 0)) else None
         if qual:
             out["quality_model"] = qual.get("model_version")
         q = {int(c["cls"]): c for c in (qual or {}).get("classes", [])}
+        from . import classevidence
+        facts = classevidence.read(src)          # (kept file only: nothing is computed here)
         for k in np.argsort(-pops):
             r = tab.get(int(k) + 1, {})
             qk = q.get(int(k) + 1) or {}
@@ -153,7 +202,9 @@ def _class_gallery(project: Project, job, frame: str) -> dict:
                                        res=r.get("res_a"), conf=r.get("conf"), images=[_thumb(imgs[k])],
                                        images_one_way=[_thumb(turned[k])], turn_deg=round(float(turn[k]), 1),
                                        quality=qk.get("score"), quality_judged=qk.get("judged"),
-                                       quality_why=qk.get("why")))
+                                       quality_why=qk.get("why"),
+                                       **{f: facts[int(k) + 1][f] for f in ("signal_nats", "near_pick_share", "edge_r2")
+                                          if f in facts.get(int(k) + 1, {})}))
     elif src.type == "ClassAverages":                # class averages from 2D alignments (classavg.py): to look at, not to select
         path = src.find("classes.mrcs")
         if not path:
@@ -249,7 +300,10 @@ def class_preview(project: Project, job, px: int = 76, cols: int = 4, rows: int 
         path_k = path
     else:
         path_k = None
-    path = src.find("classes.mrcs") if src.type in ("Class2D", "ClassAverages") else path_k
+    from . import lastiter
+    rec = lastiter.class2d_record(src)                  # a stopped Class2D: its last kept iteration (as its gallery)
+    path = rec["paths"]["classes"] if rec is not None else \
+        src.find("classes.mrcs") if src.type in ("Class2D", "ClassAverages") else path_k
     if not path:
         raise ValueError(f"{j.name} has no 2D class averages")
     if path_k is None:
@@ -261,7 +315,8 @@ def class_preview(project: Project, job, px: int = 76, cols: int = 4, rows: int 
         from .picktemplates import _pops
         pops = np.maximum(_pops(project, src, len(imgs)), 1)
     else:
-        cls = np.asarray(project.table(src, "particles").read(["cls"])["cls"]).astype(int)
+        cls = np.asarray((lastiter.particles(rec) if rec is not None else
+                          project.table(src, "particles").read(["cls"]))["cls"]).astype(int)
         pops = np.bincount(cls[cls >= 0], minlength=len(imgs))
     ks = np.argsort(-pops) if j.type != "Select" else \
         sorted((k - 1 for k in j.params.get("classes", []) if 0 < k <= len(imgs)), key=lambda k: -pops[k])
@@ -338,6 +393,24 @@ def _downsample(v: np.ndarray, size: int) -> np.ndarray:
     out = gpu.adaptive_avg_pool(t, (round(v.shape[0] * size / n), round(v.shape[1] * size / n),
                                                       round(v.shape[2] * size / n)))
     return out[0, 0].numpy()
+
+
+def map_sd(v: np.ndarray) -> tuple:
+    """(mean, standard deviation) of a map as its file holds it: every voxel, the float values, in float64 (summed a
+    z plane at a time, no float64 copy of the map). This is the viewers' sigma: a level "k sd" is k times it, whatever
+    part of the box is shown, the load size, the 8-bit packing or the dust hidden."""
+    v = np.asarray(v)
+    n = int(v.size)
+    if not n:
+        return 0.0, 0.0
+    planes = v.reshape(v.shape[0], -1) if v.ndim > 1 else v.reshape(1, -1)
+    s1 = s2 = 0.0
+    for z in range(planes.shape[0]):
+        p = planes[z].astype(np.float64)
+        s1 += float(p.sum())
+        s2 += float(np.dot(p, p))
+    mean = s1 / n
+    return mean, float(np.sqrt(max(s2 / n - mean * mean, 0.0)))
 
 
 def _pieces(m: np.ndarray):
@@ -667,7 +740,9 @@ def volume_payload(path: str, size: int = 256, color: str | None = None, dust: b
     specks that come apart from the body - and the tight crop reaches its large pieces when it is lower (header
     dust_level). name: the map's name in the header (default: the file's); color_file: the colour map's own path,
     where its solvent mask is looked for (default: color); color_mask: that mask, already found (a path that names an
-    open descriptor); mask_name: the mask's name in the header - these for paths of filesend.pinned."""
+    open descriptor); mask_name: the mask's name in the header - these for paths of filesend.pinned.
+    The header's sd and mean are the map file's (map_sd: whole map, float values, before filt, the crop, dust and
+    the 8-bit packing): a level given in sd is that many times sd in every viewer."""
     from scipy import ndimage
     if preview:
         v0, apix, kp = read_preview(path)
@@ -675,6 +750,7 @@ def volume_payload(path: str, size: int = 256, color: str | None = None, dust: b
     else:
         v0, apix = read_map(path)
         kp = 1
+    stats = None if preview else map_sd(v0)       # (the file's values: before a display filter, the crop, the 8 bits)
     if filt and not preview and any(filt):
         v0 = display_filter(v0, apix, *filt)
     n0 = max(v0.shape)
@@ -730,6 +806,8 @@ def volume_payload(path: str, size: int = 256, color: str | None = None, dust: b
         head["origin"] = [round(x, 4) for x in mrc_origin(path, apix / kp)]   # (a preview: apix is k x the file's)
     except Exception:                           # (not an MRC header: the file's corner)
         head["origin"] = [0.0, 0.0, 0.0]
+    if stats:                                   # the map file's mean and standard deviation: the unit of a level in sd
+        head.update(mean=stats[0], sd=stats[1])  # (a preview has none: its planes are averaged; the full payload follows)
     if dust_level is not None:                  # (only when asked: the payload without it is as before)
         head["dust_level"] = float(dust_level)
     if filt and not preview and any(filt):      # (display only: the map file is not changed)
@@ -835,8 +913,10 @@ def compare_payload(paths: list, size: int = 160, dust: bool = True, smooth: boo
         raise ValueError("a comparison needs two maps or more")
     v0, apix = read_map(paths[0])
     maps = [v0]
+    sds = [map_sd(v0)[1]]                           # each map file's own standard deviation (before any regridding)
     for p in paths[1:]:
         v, a = read_map(p)
+        sds.append(map_sd(v)[1])
         maps.append(_on_grid(v, a, v0.shape, apix))
     looks = [_coarse_look(v, smooth) for v in maps]
     smooth = any(lk["smooth"] for lk in looks)
@@ -879,6 +959,8 @@ def compare_payload(paths: list, size: int = 160, dust: bool = True, smooth: boo
                 box=max(v0.shape), crop=crop, crop_start=[int(sl.start) for sl in cut],
                 crop_size=[int(sl.stop - sl.start) for sl in cut], names=names,
                 scale=[round(f[0], 5) for f in fits], offset=[f[1] for f in fits], dust=bool(dust),
+                # each map file's standard deviation in the payload's common units (x its scale): a level in sd
+                sd=[abs(float(f[0])) * sd for f, sd in zip(fits, sds)],
                 smooth_a=round(apix_d, 2) if smooth else 0, frame=_frame_head(frame_info, max(v0.shape), crop, apix))
     if diff:
         a, b = shown

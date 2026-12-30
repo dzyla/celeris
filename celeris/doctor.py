@@ -323,7 +323,7 @@ def check(device: str | None = None) -> dict:
     """Run a 256^2 complex FFT and a 1024^2 matmul on the device and compare with the CPU. Never raises."""
     r = {"ok": False, "kind": "", "vendor": "", "name": "", "memory_gb": 0.0, "torch": "", "driver": "",
          "seconds": 0.0, "problem": "", "fix": "", "python": "%d.%d.%d" % sys.version_info[:3],
-         "python_warning": python_warning(), "gpu_note": ""}
+         "python_warning": python_warning(), "gpu_note": "", "compiler_note": ""}
     t0 = time.perf_counter()
     try:
         import torch
@@ -391,12 +391,58 @@ def check(device: str | None = None) -> dict:
         else:
             if max(errs) < TOLERANCE:
                 r["ok"] = True
+                if r["kind"] in ("cuda", "xpu"):         # (the kernels run on a GPU only)
+                    r["compiler_note"] = compiler_check()
             else:
                 r["problem"], r["fix"] = WRONG, WRONG_FIX
     except Exception as e:
         _device_error(r, e)
     r["seconds"] = round(time.perf_counter() - t0, 2)
     return r
+
+
+def compiler_check(run=subprocess.run) -> str:
+    """"" when a C compiler builds a small Python extension as Triton builds its kernel launcher (the compiler Triton
+    picks, the Python headers of this environment, -shared -fPIC); else what is lost and how to fix it. "" also where
+    Triton is not installed (Windows and macOS wheels, a CPU build): nothing is compiled there. Without a working
+    compiler every Celeris kernel takes the PyTorch path (gpu.kernel_fallback; the Dockerfile installs gcc, libc6-dev
+    and python3.12-dev for it)."""
+    import importlib.util
+    import sysconfig
+    import tempfile
+    from .install_survey import NO_COMPILER, c_compiler
+    try:
+        if importlib.util.find_spec("triton") is None:
+            return ""
+    except Exception:                                    # noqa: BLE001 - a broken install: the device test says so
+        return ""
+    cc = c_compiler()
+    if not cc:
+        return NO_COMPILER
+    try:
+        return _compile_probe(cc, run, sysconfig, tempfile)
+    except Exception:                                    # noqa: BLE001 - no temporary folder, no answer: say nothing
+        return ""
+
+
+def _compile_probe(cc, run, sysconfig, tempfile) -> str:
+    with tempfile.TemporaryDirectory() as d:
+        src = os.path.join(d, "probe.c")
+        with open(src, "w", encoding="utf-8") as f:
+            f.write("#include <Python.h>\nint celeris_probe(void) { return 0; }\n")
+        try:
+            p = run([cc, src, "-O1", "-shared", "-fPIC", "-I" + sysconfig.get_paths()["include"], "-o",
+                     os.path.join(d, "probe.so")], capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.SubprocessError) as e:
+            first = str(e)
+        else:
+            if p.returncode == 0:
+                return ""
+            first = next((ln.strip() for ln in (p.stderr or p.stdout or "").splitlines() if "error" in ln.lower()),
+                         f"exit code {p.returncode}")
+    return (f"The C compiler {os.path.basename(cc)} could not build a test file ({first[:160]}), so Celeris's own GPU "
+            "kernels run on slower PyTorch code. Install the C library and Python headers (Ubuntu, Debian: sudo apt "
+            "install build-essential; Fedora, Rocky, RHEL: sudo dnf install gcc glibc-devel), then run celeris doctor.")
 
 
 MIN_TORCH = (2, 6)          # pyproject's torch>=2.6: safeload loads model files with safe_globals and named aliases
@@ -445,6 +491,8 @@ def main(argv: list[str]) -> int:
         print(r["torch_note"])
     if r.get("gpu_note"):
         print("Note: " + r["gpu_note"])
+    if r.get("compiler_note"):
+        print("Warning: " + r["compiler_note"])
     if r["ok"] and r["kind"] == "cpu":       # (CELERIS_DEVICE=cpu, no driver, a container started without --gpus all)
         print(f"The test on the processor passed in {r['seconds']} s. No GPU is in use: Celeris runs on the processor, "
               "which is slow for real data sets.")

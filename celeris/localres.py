@@ -151,8 +151,8 @@ class NoRoom(ValueError):
 
 
 def _budget(dev, memory_mb: float) -> int:
-    free, _ = gpu.mem_get_info(dev)
-    return min(int(memory_mb * 1024 ** 2), max(0, int(free * 0.4)))
+    from .engine import gpu_free            # (the card's headroom, CELERIS_VRAM_GB, a shared GPU's share)
+    return min(int(memory_mb * 1024 ** 2), max(0, int(gpu_free(dev) * 0.4)))
 
 
 def _per_window(d: int) -> int:

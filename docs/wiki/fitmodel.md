@@ -69,6 +69,32 @@ $$\theta = \mathrm{clip}\left(\frac{k\, d_s}{r_{max}},\ 6°,\ 15°\right) \qquad
 
 Each rotation keeps its 3 best local maxima over translations (peaks at least about the resolution apart).
 
+**Coarse to fine** (`cascade`). The cost of the search is the number of rotations times the voxels of the cropped map,
+and both grow with the model: a large complex gets the 6° floor (16,424 rotations) on a box of 150 - 200 voxels. The
+cascade scores every rotation first on a grid twice as coarse ($2\theta$, about one eighth of the rotations) at twice
+the search resolution ($2 d_s$, one eighth of the voxels). It keeps the coarse rotations whose best score is among the
+best 64 (or 2 %), that stand $3\sigma$ above the coarse grid's median (σ from the median absolute deviation), or that
+are among the best 8 at one of the sites where any rotation scored that high (sites closer than the larger of $d_s$
+and half the model's radius are one site). Then it scores, exactly as the full search scores them, only the fine-grid
+rotations within $1.5 \cdot 2\theta$ of a kept coarse rotation; a super-Fibonacci grid of step $\theta$ leaves no
+rotation farther than about $1.4\,\theta$ from its nearest grid point, so every fine rotation near a kept coarse one
+is scored. To these it adds a uniform sample of up to 512 rotations, for the grid noise, and the rotations the 32
+random starts begin from, so that the noise of the refined random starts is the full search's. When the kept
+neighbourhoods would cover half the grid, every rotation is scored. The search of the mirrored map and the searches
+with copies masked out run the same way.
+
+The coarse stage only discriminates a model large enough to keep its shape at $2 d_s$. With `cascade` auto it
+therefore runs for a model of at least 25 resolution elements at $2 d_s$ (its volume, 18 Å³ per heavy atom, over
+$(2 d_s)^3$: about 5,700 heavy atoms at a 16 Å coarse stage), and smaller models are searched in full. Forced on for
+one subunit (2,600 atoms) of a gap-junction channel in its detergent micelle, the true rotations ranked far down the
+coarse list at 16 Å and copies were lost in most runs.
+
+For a large model such as the whole 70S ribosome (PDB 7K00) in its 1.98 Å map (EMD-22586), coarse to fine takes a
+fraction of the time of scoring every rotation and gives the same placement. On fits into deposited maps (whole models
+in both hands and single chains with their copies), `cascade` auto and on gave the same placements, copy counts and
+hands as the full search (a whole homo-oligomer sometimes on the same atoms with its chains permuted), in less time per
+fit. These development measurements were not kept as a record, so their figures are not given here.
+
 **Symmetry.** In a map with point group $G$ about its centre, a placement $(R, T)$ and $(SR, ST)$ for $S \in G$ are the
 same placement. Only the rotations of one asymmetric unit ([[symmetry]]) are then searched: those that no $SR$ brings
 nearer the identity, $\mathrm{tr}(SR) \leq \mathrm{tr}(R)$ for every $S$, which is $1/|G|$ of the grid. The other
@@ -113,7 +139,7 @@ first against the noise of the grid scores and then again against the refined wr
 until the choice no longer changes: a "wrong" placement that is in fact a copy not yet found would widen $\sigma$.
 
 **Confidence** is the gap between the best placement and the best one that is neither a copy nor a symmetry mate, in
-units of $\sigma$: *unique* at 3 or more, *probable* at 1.5 or more, else *ambiguous*.
+units of $\sigma$: *unique* at 3 or more, *probable* at 1.5 or more, else *ambiguous*. A copy whose score is under 0.9 of the first copy's and at least 2 $\sigma$ below it is named in a warning and kept, and the fit is then read *probable* at most: in a complex of related chains the model also fits the density of the other chain, well above the noise but less well than its own.
 
 **The hand.** A single-particle reconstruction cannot tell a structure from its mirror image: the projections of the
 mirrored structure, at mirrored angles, are the same images. A map can therefore come out of an ab initio
@@ -132,31 +158,24 @@ grid of 2.67 Å pixels by five FFTs. In a map searched at 12 Å, $k = 1.2 \times
 $(12/8)^3 = 3.4$ times fewer voxels. A small model (radius 30 Å or less at 8 Å) reaches the 15° limit, 1,055 rotations;
 the 6° limit is 16,424.
 
-Measured on public maps, 42 runs from random poses with 1 Å of coordinate noise: chain A of beta-galactosidase
-(PDB 6CVM) in EMD-7770 (D2, searched as C1) and chain A of INX-6 (PDB 6KFH) in EMD-9973 (C8), each whole and as a
-trimmed poly-alanine model, with the map at its own resolution and low-passed to 8 and 12 Å, three seeds each (36
-runs), and the beta-galactosidase TIM barrel alone (6 runs). The search placed 38 of 42 within the deposited model's
-copies. 6CVM chain A found all 4 copies in all 18 of its runs (C-alpha RMSD 0.04, 0.33 and 0.6 Å at 1.9, 8 and 12 Å);
-6KFH chain A found all 8 copies in 13 of 18 runs, and the poly-alanine model at 12 Å found 7 copies twice, 6 once and
-1 twice. ChimeraX's fitmap from 100 random placements (correlation about the mean) placed 4 of the 42. The search fails
-where a wrong place genuinely scores higher at the search resolution: the TIM barrel alone at 12 Å. With the point
-group given, on the 36 runs of the whole chains and poly-alanine models, the search over every rotation and the
-asymmetric-unit search each placed 35 of 36, the asymmetric-unit search in half the time (4.8 against 10.2 s for the
-6CVM chain on one GPU). The copy counts differed only for the poly-alanine 6KFH model at 12 Å: with every rotation one
-run found 1 of the 8 copies and the other placed one copy wrongly; with the asymmetric unit one run placed 4 copies
-wrongly in the mirrored hand, and the other found the 8 right copies and a false ninth.
+The search fails where a wrong place scores higher than the right one at the search resolution, as a small domain
+can in a map low-passed far below its features; search such a model at the map's own resolution.
 
 FitModel is experimental. On 19 public EMDB entries of seven kinds (single-particle maps at 2.58 - 3.64 Å released
 May - August 2026, scored against their deposited models), the whole model was placed correctly in 35 of 38 runs (19
 entries in both hands) and the hand was right in 38 of 38, but only 75 of 98 copies of the probe subunits were found,
-and four jobs placed a copy wrongly without a warning. Check copy counts and every placement against the map.
+and two jobs placed a copy wrongly without a warning
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/model-benchmark.md), the repeat the data file
+records/data/model-benchmark-044.json holds). Check copy counts and
+every placement against the map.
 
 ## The algorithm
 
 1. Read the model (`model`, `assembly`, `chains`, `drop_chains`) and the map: the map input (its class `cls`) or
    `map_path`, with its resolution, symmetry, helical rise and twist, and half maps.
 2. For each hand (the map, and with `check_hand` its mirror image): the global search over the rotation grid and all
-   translations inside the density's bounding box plus half the model's radius (inside `region` when one is given).
+   translations inside the density's bounding box plus half the model's radius (inside `region` when one is given),
+   for a large model coarse to fine (`cascade`).
    The best `candidates` distinct peaks are refined at the search resolution, and 32 random starts with them.
 3. Group the refined candidates into distinct placements. The best few of each hand (up to 6, within 90 % of the hand's
    best) are refined to the map's resolution; the best of all decides the hand.
@@ -174,10 +193,18 @@ and four jobs placed a copy wrongly without a warning. Check copy counts and eve
 
 ## In the code
 
-The global search. Look for the three correlations by FFT, `num`, `s1` and `s2`, the variance under the envelope `vt`
-with its floor, and the local maxima kept per rotation:
+The correlation of a batch of rotations. Look for the three correlations by FFT, `num`, `s1` and `s2`, the variance
+under the envelope `vt` with its floor, and the local maxima kept per rotation:
+
+{{code celeris.modelfit._Correlator.run}}
+
+The global search, full or coarse to fine:
 
 {{code celeris.modelfit.global_search}}
+
+The rotations the coarse stage keeps:
+
+{{code celeris.modelfit.cascade_keep}}
 
 The rotation grid and its size for a step:
 
@@ -215,6 +242,7 @@ The map comes from the map input (any job with a map), or from `map_path`.
 | `from_fit` / `solutions` | 0 / (empty) | Place these solutions (numbers in its list) of an earlier Fit model job instead of searching: the page's *Fit ticked*. |
 | `search_res_a` | 0 | The search resolution $d_s$. 0: 8 Å, or the map's resolution when that is coarser. The search never runs finer than the map's resolution; a search much coarser than the map loses small domains and subunits. |
 | `angular_step_deg` | 0 | The rotation step. 0: from the model's size, 6 - 15° (above). |
+| `cascade` | auto | Coarse to fine (above): the rotations are scored first on a coarser grid at a coarser resolution, then only the neighbourhoods of the best at the full step and resolution. auto: for a model large enough to keep its shape at the coarse resolution; on: always; off: every rotation at the full step and resolution. |
 | `check_hand` | on | Search the mirrored map too: says which hand the map has. |
 | `sym` | auto | The map's point group (auto: the map job's, with a helical map's screw), so that symmetry mates count as one placement and only one asymmetric unit of rotations is searched. |
 | `region` | (empty) | A mask (a Create mask job or an .mrc file): place the model inside it only, for one subunit of a large map. |
@@ -233,12 +261,13 @@ The map comes from the map input (any job with a map), or from `map_path`.
 ## Reading the results
 
 - **cc** is the correlation about the mean at the map's resolution. Below 0.4 the job warns: wrong model, wrong
-  resolution or wrong pixel size; after a morph that brought the model's CC_mask to 0.5 or more, the warning says
-  instead that the model's conformation differs from the map's.
+  resolution or wrong pixel size; after a morph that brought the model's CC_mask to 0.5 or more there is no warning,
+  and the run log says instead that the model's conformation differs from the map's.
 - **The hand.** When the model fits the mirrored map better, the job says so and places the model in the mirrored map
   (map_fitted_into.mrc). Flip the map's hand ([[volumetools]]) before going on. When the hands differ by less than
   $3\sigma$ (summary `hand_z`), the hand is not decided at this resolution.
-- **The search figure.** search.png is the histogram of the per-rotation search scores of both hands; the vertical
+- **The search figure.** search.png is the histogram of the per-rotation search scores of both hands (coarse to fine:
+  of a uniform sample of the rotations); the vertical
   lines are the best placements after refinement at the search resolution (refinement moves them to the right of the
   grid's own scores).
 - **Confidence.** *ambiguous* means a different placement scores nearly as well: restrict the search (`region`,
@@ -248,9 +277,7 @@ The map comes from the map input (any job with a map), or from `map_path`.
   0. transform.json holds each copy's matrix (with `refine_scale` the scale is in it) and `from_chains`, the input chain
   each renamed chain came from.
 - **Work and free after a morph.** A morph against half map 1 that raises CC_mask on half 1 and lowers it on half 2 has
-  fitted half 1's noise, and the job warns. As a calibration: 6CVM chain A with one domain turned 10° and 0.5 Å of
-  noise (3.23 Å C-alpha RMSD from the deposited chain), morphed and refined into the EMD-7770 half maps at 1.9 Å, came
-  to 0.195 Å against the full map and 0.201 Å against half map 1 alone; CC_mask on the free half was 0.828 and 0.826.
+  fitted half 1's noise, and the job warns.
 
 ## Pitfalls
 

@@ -347,6 +347,36 @@ def test_stack_import_with_tlt_and_order(tmp_path):
             assert float(f.data.mean()) == pytest.approx(float(s.tilts["z_value"][r[k]]))
 
 
+def test_stack_import_says_where_its_acquisition_order_came_from(tmp_path):
+    """A tilt stack's pre-exposures follow its acquisition order: from a .order file, an mdoc, or - when nothing records
+    it - the dose-symmetric order from 0 deg, which the import summary says. A .order file whose angles pair with none
+    of the stack's (another tilt count, angles more than half a step off) is not used, and that is said too (it was
+    dropped without a word)."""
+    import mrcfile
+
+    from celeris.tomo_io import import_summary
+    d = tmp_path / "stacks"
+    d.mkdir()
+    tilts = np.array([6.1, 3.0, 0.0, -3.1, -6.0])
+    for name in ("TS_A", "TS_B", "TS_D"):
+        with mrcfile.new(str(d / f"{name}.mrcs")) as m:
+            m.set_data(np.zeros((5, 16, 20), np.int16))
+            m.voxel_size = 2.2
+        np.savetxt(d / f"{name}.tlt", tilts)
+    np.savetxt(d / "TS_A.order", np.c_[[0, 3, 6, -3, -6], [0.0, 2.0, 4.0, 6.0, 8.0]])
+    np.savetxt(d / "TS_D.order", np.c_[[1.5, 4.5, 7.5, -1.5, -4.5, -7.5], np.arange(6) * 2.0])   # 6 rows, 1.5 deg off
+    s = read_tilt_series(TomoImportSettings(stacks=str(d), tilt_axis_deg=-12.0, dose_per_tilt=2.0))
+    by = {x["name"]: x for x in s.series}
+    assert [by[n]["order_from"] for n in ("TS_A", "TS_B", "TS_D")] == [".order", "dose-symmetric guess",
+                                                                       "dose-symmetric guess"]
+    assert by["TS_D"]["order_unmatched"] == "TS_D.order" and "order_unmatched" not in by["TS_A"]
+    w = import_summary(s)["warnings"]
+    assert any(x.startswith("1 tilt series (TS_D): the .order file beside the stack lists other tilt angles") and
+               "the dose-symmetric order from 0°" in x for x in w), w
+    assert any(x.startswith("1 tilt series (TS_B): no .order file or mdoc beside the stack records the acquisition "
+                            "order") for x in w), w
+
+
 def test_read_dm4_gain(tmp_path):
     """A Gatan DM4 gain reference (CountRef_*.dm4 of K2 / K3 data sets) read as its image: the largest
     ImageData/Data array shaped by its Dimensions (a 2 x 2 thumbnail beside it is not taken)."""

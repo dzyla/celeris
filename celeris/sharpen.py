@@ -133,6 +133,13 @@ class SharpenSettings:
         return params
 
 
+def _rise_set(params: dict) -> bool:
+    """Whether a refinement's settings hold a helical rise: one value, or one per class (HeteroRefine's helical classes)."""
+    v = (params or {}).get("helical_rise_a")
+    vals = v if isinstance(v, (list, tuple)) else [v]
+    return any(float(x or 0) > 0 for x in vals)
+
+
 def _source_helical(job, params: dict) -> bool:
     """Whether the job a Sharpen job's half maps came from (params refine) is a helical refinement, read from its
     job.json (no catalog: settings_of has only the job record)."""
@@ -143,7 +150,7 @@ def _source_helical(job, params: dict) -> bool:
             with open(d, encoding="utf-8") as f:
                 rec = json.load(f)
             if int(rec.get("id", -1)) == rid:
-                return float((rec.get("params") or {}).get("helical_rise_a") or 0) > 0
+                return _rise_set(rec.get("params") or {})
     except (TypeError, ValueError, OSError, AttributeError):
         pass
     return False
@@ -182,6 +189,10 @@ def sharpen_job(project: Project, refine, s: SharpenSettings, label: str = "") -
     if r.type in ("Sharpen", "DensityModify"):
         raise ValueError(f"{r.name}: sharpen the half maps it came from (a DensityModify job's modified halves are not "
                          f"independent)")
+    from .jobinputs_core import modified_halves_refusal
+    why = modified_halves_refusal(project, r)       # (the same halves handed on by a VolumeTools job)
+    if why:
+        raise ValueError(f"Sharpen: {why}")
     if has_classes(r) and not s.cls:
         raise ValueError(f"{r.name}: choose the class to sharpen (cls)")
     from .jobs import mask_jobs
@@ -210,19 +221,19 @@ CONTENT_FALL = 0.03    # content_end: a fall of the shell power to this share wi
 
 def content_end(h: torch.Tensor, kk: torch.Tensor) -> int:
     """Last Fourier shell with content: a band-limited reconstruction (refine_particles' halves before their last
-    reconstruction went to Nyquist, a Wiener-regularised or helical one) is (near) zero after its limit - a fall of
+    reconstruction went to b / 2 - 1, a Wiener-regularised or helical one) is (near) zero after its limit - a fall of
     the power to CONTENT_FALL within 4 shells, which no real half map shows (signal with B 100 A^2 falls 1.4-fold over 4
     shells at 3.5 A, box 288 at 1.32 A; past the resolution the noise, which does not fall, dominates). It was 1 %:
     a Refine3D of our D2 set, empty past 3.5 A like its LocalRefine, fell 81-fold (its band edge piles up power in
     the last inserted shell) and read as content to Nyquist.
     The fall must also hold: every later shell stays below CONTENT_FALL of the power before it (an empty band stays
-    empty, its leakage only decays). Noise that dips and comes back is data: halves reconstructed to Nyquist from images
+    empty, its leakage only decays). Noise that dips and comes back is data: halves reconstructed to b / 2 - 1 from images
     of nearly one defocus (a tomography set) are noisiest at the CTF zeros, and past the first zero their noise fell
     33-fold within 4 shells and rose 10-fold 4 shells later (TomoRefine3D, box 162 at 2.97 A: content read as ending at
     22.9 A, shell 21, while the corrected FSC crossed 0.143 at shell 53)."""
     n = h.shape[0]
     nsh = n // 2 + 1
-    # the corners past Nyquist are no shell (a reconstruction to Nyquist leaves them empty: lumped into the last
+    # the corners past Nyquist are no shell (a reconstruction to b / 2 - 1 leaves them empty: lumped into the last
     # shell they made it read as a fall there)
     sh = torch.round(kk).long().clamp(max=nsh).reshape(-1)
     pw = torch.zeros(nsh + 1, device=h.device).index_add_(0, sh, (torch.fft.rfftn(h).abs() ** 2).reshape(-1).float())
@@ -624,7 +635,7 @@ def _alignment_mask(rj: Job, mask_path) -> bool:
 
 
 def _is_helical(rj: Job) -> bool:
-    return float((rj.params or {}).get("helical_rise_a") or 0) > 0
+    return _rise_set(rj.params or {})
 
 
 def _rule_keys(f_c, box_a: float) -> dict:

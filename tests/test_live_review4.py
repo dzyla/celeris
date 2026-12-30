@@ -81,7 +81,7 @@ def test_waiting_round_releases_for_movie_stage(tmp_path, monkeypatch, stage):
 def test_paused_yielded_class2d_finishes_without_more_particles(tmp_path, monkeypatch):
     from test_live_gate import _over
     _, p, mc, ex, rf, c2 = _two_waiting(tmp_path, monkeypatch)
-    monkeypatch.setattr(L, "_free_gb", lambda *a: 32.)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 32.)
     assert not L.load(p)["gpu_yield"]
     sel = L._Tick(p, print).job("select")
     p.set_params(sel, source=c2.id, source_round=1)
@@ -108,8 +108,8 @@ def test_paused_yielded_class2d_finishes_without_more_particles(tmp_path, monkey
 def test_paused_yielded_refine_resumes_after_class2d_retry(tmp_path, monkeypatch):
     from test_live_faults import _fail
     from test_live_gate import _over
-    _, p, mc, _, rf, c2 = _two_waiting(tmp_path, monkeypatch)
-    monkeypatch.setattr(L, "_free_gb", lambda *a: 32.)
+    _, p, mc, ex, rf, c2 = _two_waiting(tmp_path, monkeypatch)
+    monkeypatch.setattr(L.jobs, "_free_gb", lambda *a: 32.)
     assert not L.load(p)["gpu_yield"]
     previous = L._Tick(p, print).job("select")
     ab = p.new_job("InitialModel", dict(select=previous.id), [previous])
@@ -128,6 +128,7 @@ def test_paused_yielded_refine_resumes_after_class2d_retry(tmp_path, monkeypatch
     L.set_stage(p, "refine", state="running")
     _over(p)
     p.set_status(mc, "finished")
+    p.set_status(p.job(ex.id), "finished")   # (the movie jobs end: no selection is final while the extraction runs)
     p.set_status(c2, "finished", dict(round=2, live=dict(extracted=90)))
     sel = p.new_job("Select", dict(source=c2.id, source_round=2), [c2])
     p.set_status(sel, "finished", dict(particles=61))
@@ -213,7 +214,7 @@ def test_live_extract_failure_waits_for_terminal_decision(tmp_path, monkeypatch,
     _, p, _, ex, _, _ = _two_waiting(tmp_path, monkeypatch)
     batch = q.queue_job(p, "Class2D", dict(particles=ex.id), dict(n_classes=2))
     _fail(p, ex, error)
-    monkeypatch.setattr(L, "_disk_of", lambda *a: (p.root, 0.))
+    monkeypatch.setattr(L.jobs, "_disk_of", lambda *a: (p.root, 0.))
     assert q.next_job(p, accept=lambda j: j.id == batch.id) is None
     assert p.job(batch.id).status == "queued" and ex.id not in q.stopped_kept(p)
     t = L._Tick(p, print)
@@ -248,7 +249,7 @@ def test_cleanup_protects_unread_first_micrograph(tmp_path, monkeypatch, state):
         p.set_status(pk, "cancelled")
     else:
         _fail(p, pk, "No space left on device" if state == "disk" else "database is locked")
-        monkeypatch.setattr(L, "_disk_of", lambda *a: (p.root, 0.))
+        monkeypatch.setattr(L.jobs, "_disk_of", lambda *a: (p.root, 0.))
         t = L._Tick(p, print)
         L._retry(t, "pick", p.job(pk.id))
         t.flush()
@@ -349,12 +350,13 @@ def test_follow_form_hides_beside_on_live_input():
     node = shutil.which("node")
     if not node:
         pytest.skip("node unavailable")
-    dash = Path(L.__file__).with_name("web").joinpath("dash.js").read_text(encoding="utf-8")
+    dash = Path(L.__file__).parent.with_name("web").joinpath("dash.js").read_text(encoding="utf-8")
     form = dash[dash.index("function followForm("):dash.index("const followValue")]
+    form += dash[dash.index("const followsOf ="):dash.index("const resumableType")]       # (followUp, followInputs)
     subprocess.run([node, "-"], input=form + """
 const assert = require('node:assert/strict');
 const jobs = [{id:2, name:'002_motion', status:'running', type:'MotionCtf', live_stage:true}];
-const FOLLOWS = {Pick:['MotionCtf']}, esc = String;
+const types = {Pick:{type:'Pick', follows:['MotionCtf'], inputs:[{name:'micrographs', types:['MotionCtf']}]}}, esc = String;   // (served)
 const slot = {querySelector:()=>null}, sel = {value:'2',addEventListener:()=>{}};
 const $ = id => ({'#fwslot':slot,'#in_micrographs':sel})[id];
 followForm('Pick', {});
@@ -368,7 +370,7 @@ assert.match(slot.innerHTML, /now beside it/);
 def test_regular_2d_warns_only_on_running_live_extract():
     from pathlib import Path
     from test_live_previews import _node
-    dash = Path(L.__file__).with_name("web").joinpath("dash.js").read_text(encoding="utf-8")
+    dash = Path(L.__file__).parent.with_name("web").joinpath("dash.js").read_text(encoding="utf-8")
     _node(dash[dash.index("function followForm("):dash.index("const followValue")] + """
 const assert = require('node:assert/strict');
 const LANES = {lanes:[{scope:'user'}]}, jobs = [{id:4, type:'Extract', live_stage:true, status:'running'}];

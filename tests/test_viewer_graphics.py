@@ -12,6 +12,9 @@ import re
 
 import pytest
 
+import jsparts
+import volumejs
+
 # the path tracer on screen on SwiftShader (a software renderer traces exports only unless a page opts in: volume.js screenOff)
 TRACE_ON_SCREEN = "window.celerisTraceSoftware = 'on';"
 
@@ -20,7 +23,7 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="needs node
 
 def run(body):
     src = "global.window = {}; require(process.argv[1]); const G = window.CelerisVolume; " + body
-    p = subprocess.run(["node", "-e", src, str(JS)], capture_output=True, text=True, timeout=20, encoding="utf-8")
+    p = subprocess.run(["node", "-e", src, volumejs.bundle()], capture_output=True, text=True, timeout=20, encoding="utf-8")
     assert p.returncode == 0, p.stderr
     return json.loads(p.stdout)
 
@@ -158,7 +161,7 @@ def test_volumetric_settings_default_off_and_are_bounded():
     assert d["of"] == [{"cloud": False, "haze": False}, {"cloud": False, "haze": False}, {"cloud": True, "haze": False},
                        {"cloud": False, "haze": True}, {"cloud": False, "haze": False}]
     # none of them is a screen-pass setting: changing one restarts the samples
-    src = JS.read_text(encoding="utf-8")
+    src = volumejs.source()
     post = re.search(r"const POST_ONLY = \[([^\]]*)\]", src).group(1)
     assert "rtCloud" not in post and "rtHaze" not in post and "rtSpeck" not in post
 
@@ -198,7 +201,7 @@ def test_volumetric_tracers_compile_and_the_plain_ones_are_unchanged():
         pytest.skip("needs playwright")
     web = JS.parent
     html = "<html><body><canvas id=a></canvas>" + "".join(
-        f"<script>{(web / n).read_text(encoding='utf-8')}</script>" for n in ("volume.js", "sugars.js", "modelgeom.js", "modelview.js")) + "</body></html>"
+        f"<script>{(web / n).read_text(encoding='utf-8')}</script>" for n in (*volumejs.PARTS, "sugars.js", "modelgeom.js", *jsparts.parts("modelview.js"))) + "</body></html>"
     body = """() => {
       const gl = document.getElementById('a').getContext('webgl2'), V = window.CelerisVolume, M = window.CelerisModelView, out = {};
       const srcs = {map: V.FS_RAY_OF(false, false), mapV: V.FS_RAY_OF(false, true), model: M.traceSource(), modelV: M.traceSource({volumetric: true}),
@@ -500,7 +503,7 @@ def test_coot_by_chain_mode_is_coot_with_chain_carbons():
     coot, chain = d
     assert chain['model']['look'] == 'cootchain' and coot['model']['look'] == 'coot'
     assert chain['colors'] == coot['colors'] and chain['graphics'] == coot['graphics'] and chain['model']['material'] == coot['model']['material']
-    src = (JS.parent / "modelview.js").read_text(encoding="utf-8")
+    src = jsparts.source("modelview.js")
     line = next(x for x in src.splitlines() if x.strip().startswith("cootchain:"))
     assert "carbon" not in line and "bg: [0, 0, 0]" in line
     from celeris import viewspec
@@ -530,7 +533,7 @@ def test_still_frame_is_drawn_again_and_a_lost_context_says_so():
         from playwright.sync_api import sync_playwright
     except Exception:                                   # noqa: BLE001
         pytest.skip("needs playwright")
-    html = ("<html><body><div><canvas id=c style='width:300px;height:300px'></canvas></div><script>" + JS.read_text(encoding="utf-8")
+    html = ("<html><body><div><canvas id=c style='width:300px;height:300px'></canvas></div><script>" + volumejs.source()
             + "</script></body></html>")
     body = """async () => {
       const c = document.getElementById('c');
@@ -596,7 +599,7 @@ def test_map_is_drawn_when_the_occupancy_levels_stay_empty():
     except Exception:                                   # noqa: BLE001
         pytest.skip("needs playwright")
     html = ("<html><body><canvas id=a style='width:240px;height:240px'></canvas><canvas id=b style='width:240px;"
-            "height:240px'></canvas><script>" + JS.read_text(encoding="utf-8") + "</script></body></html>")
+            "height:240px'></canvas><script>" + volumejs.source() + "</script></body></html>")
     body = """async () => {
       const n = 48, head = new TextEncoder().encode(JSON.stringify({shape: [n, n, n], extent: 1, apix: 1, min: 0, max: 1}));
       const ab = new ArrayBuffer(4 + head.length + n * n * n); new DataView(ab).setUint32(0, head.length, true);
@@ -651,7 +654,7 @@ def test_occupancy_verdict_is_kept_for_the_next_view():
     except Exception:                                   # noqa: BLE001
         pytest.skip("needs playwright")
     html = ("<html><body><canvas id=a style='width:240px;height:240px'></canvas><canvas id=b style='width:240px;"
-            "height:240px'></canvas><script>" + JS.read_text(encoding="utf-8") + "</script></body></html>")
+            "height:240px'></canvas><script>" + volumejs.source() + "</script></body></html>")
     body = """async () => {
       const n = 48, head = new TextEncoder().encode(JSON.stringify({shape: [n, n, n], extent: 1, apix: 1, min: 0, max: 1}));
       const ab = new ArrayBuffer(4 + head.length + n * n * n); new DataView(ab).setUint32(0, head.length, true);
@@ -706,7 +709,7 @@ def test_model_ray_tracer_compiles_with_one_scene_call():
         pytest.skip("needs playwright")
     web = JS.parent
     html = "<html><body><canvas id=a></canvas>" + "".join(
-        f"<script>{(web / n).read_text(encoding='utf-8')}</script>" for n in ("volume.js", "sugars.js", "modelgeom.js", "modelview.js")) + "</body></html>"
+        f"<script>{(web / n).read_text(encoding='utf-8')}</script>" for n in (*volumejs.PARTS, "sugars.js", "modelgeom.js", *jsparts.parts("modelview.js"))) + "</body></html>"
     body = """() => {
       const gl = document.getElementById('a').getContext('webgl2'), src = window.CelerisModelView.traceSource();
       const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
@@ -745,7 +748,7 @@ def _rt_page(body, args, opts=None, js=None, size=(96, 72)):
         from playwright.sync_api import sync_playwright
     except Exception:                                   # noqa: BLE001
         pytest.skip("needs playwright")
-    html = (f"<html><body style='margin:0'><canvas id=c style='width:{size[0]}px;height:{size[1]}px'></canvas><script>" + (js or JS.read_text(encoding="utf-8"))
+    html = (f"<html><body style='margin:0'><canvas id=c style='width:{size[0]}px;height:{size[1]}px'></canvas><script>" + (js or volumejs.source())
             + "</script></body></html>")
     setup = """async ([body, args, opts]) => {
       const c = document.getElementById('c'), v = window.CelerisVolume.create(c, opts || {}), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -908,7 +911,7 @@ def _gl_program(frag_body, setup_js):
         pytest.skip("needs playwright")
     web = JS.parent
     html = "<html><body><canvas id=a></canvas>" + "".join(
-        f"<script>{(web / n).read_text(encoding='utf-8')}</script>" for n in ("volume.js", "placegeom.js", "placescene.js")) + "</body></html>"
+        f"<script>{(web / n).read_text(encoding='utf-8')}</script>" for n in (*volumejs.PARTS, "placegeom.js", "placescene.js")) + "</body></html>"
     body = """async ([src, setup]) => {
       const gl = document.getElementById('a').getContext('webgl2'); gl.getExtension('EXT_color_buffer_float');
       const fs = eval(src);
@@ -1039,14 +1042,14 @@ def test_composite_samples_without_derivatives_in_its_loops():
     inside: a `texture()` (implicit derivatives) there made ANGLE's D3D11 / FXC shader 10 - 50x slower (Edge and Firefox
     on Windows froze with a whole model shown). Every lookup the loops reach uses textureLod / texelFetch."""
     import re
-    src = (JS.parent / "modelview.js").read_text(encoding="utf-8")
+    src = jsparts.source("modelview.js")
     comp = src[src.index("const FS_COMP = "):src.index("// Coot's mesh: ")]
     for fn in ("float visibleOccupancy", "vec3 baseAt", "float dens"):
         body = comp[comp.index(fn):comp.index("}", comp.index(fn))]
         assert not re.search(r"\btexture\(", body), fn
     loop = comp[comp.index("for (int i = 0; i < 2048; i++)"):comp.index("vec3 c = acc + (1.0 - a) * under;")]
     assert not re.search(r"\btexture\(", loop)
-    assert "texture(" not in JS.read_text(encoding="utf-8").split("const AO_GLSL")[1].split("`;")[0]
+    assert "texture(" not in volumejs.source().split("const AO_GLSL")[1].split("`;")[0]
 
 
 # ---------------------------------------------------------------- the GLSL scan (test_no_shader_samples_with_derivatives_in_a_loop)
@@ -1461,7 +1464,7 @@ def _serve_loss_page(tmp_path):
     """volume.js and a page that loads a small map and sets solid (a page spec), served over http (storage works)."""
     import http.server
     import threading
-    (tmp_path / "volume.js").write_text(JS.read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "volume.js").write_text(volumejs.source(), encoding="utf-8")
     (tmp_path / "index.html").write_text(_LOSS_PAGE, encoding="utf-8")
 
     class Q(http.server.SimpleHTTPRequestHandler):
@@ -1618,7 +1621,7 @@ def test_mesh_front_layer_depth_is_drawn_in_the_measured_strips():
     """The mesh front layer's surface-depth pass (FS_SURFZ, a whole march per pixel) was one
     whole-picture draw even on a low-end GPU (2790 x 1988, and 5657 x 3975 for an export, of 1,542 steps on a 257^3
     map). It goes through the measured strips now - interactive frames ('surfz') and captures ('surfz:full') alike."""
-    js = (JS.parent / "mapmesh.js").read_text(encoding="utf-8") + "\n" + JS.read_text(encoding="utf-8")
+    js = (JS.parent / "mapmesh.js").read_text(encoding="utf-8") + "\n" + volumejs.source()
     d = _rt_page("""async (v, a, wait) => {
       const st = v.state; st.lowEndHw = true; v.setSurface('mesh'); v.setGraphics({meshLayers: 'front'}); st.stripLog = [];
       for (let i = 0; i < 4; i++) { v.redraw(); await wait(250); }
@@ -1631,7 +1634,7 @@ def test_mesh_front_layer_depth_is_drawn_in_the_measured_strips():
 
 
 def test_model_composite_uses_the_viewers_contention_gate():
-    src = (JS.parent / "modelview.js").read_text(encoding="utf-8")
+    src = jsparts.source("modelview.js")
     assert "!!vst.act)" not in src and src.count("!!vst.reduce)") == 2       # Ultra as High only under contention, as volume.js
 
 
@@ -1704,7 +1707,7 @@ def test_inspector_volumetric_controls_show_only_when_they_act():
       const so = q('#v3g-rtSpeckOwn'); so.checked = false; so.dispatchEvent(new Event('change'));
       out.specks = [vis('#v3g-rtSpeckAmount'), vis('#v3g-rtSpeckSpread'), v.graphics.rtSpecks, v.graphics.rtSpeckAmount, v.graphics.rtSpeckColor];
       return out;
-    }""", None, js=JS.read_text(encoding="utf-8") + "\n;\n" + js)
+    }""", None, js=volumejs.source() + "\n;\n" + js)
     assert d["off"] == [False, False], d
     assert d["on"] == [True, True, False, False], d
     assert d["cloud"] == [True, True, False, "alone"], d
@@ -1875,8 +1878,10 @@ FAKE_PARALLEL = """(() => { const ms = %d, C = 0x91B1, gc = HTMLCanvasElement.pr
   HTMLCanvasElement.prototype.getContext = function (k, o) { const gl = gc.call(this, k, o); if (!gl || gl.__fake || !gl.getExtension) return gl; gl.__fake = true;   // (WebGL only: not a 2D canvas)
     const ge = gl.getExtension.bind(gl), gp = gl.getProgramParameter.bind(gl), lk = gl.linkProgram.bind(gl);
     gl.getExtension = n => n === 'KHR_parallel_shader_compile' ? {COMPLETION_STATUS_KHR: C, maxShaderCompilerThreadsKHR() {}} : ge(n);
-    gl.linkProgram = p => { p.__t = performance.now(); return lk(p); };
-    gl.getProgramParameter = (p, q) => q === C ? ms >= 0 && performance.now() - p.__t >= ms : gp(p, q);
+    // (the timing applies to programs linked once window.__fakeArmed is set - the tracer's, set as it is turned on; the
+    // view's own programs, linked before, report complete: their wait is test_page_leaks_js's)
+    gl.linkProgram = p => { p.__t = performance.now(); p.__armed = !!window.__fakeArmed; return lk(p); };
+    gl.getProgramParameter = (p, q) => q === C ? !p.__armed || ms >= 0 && performance.now() - p.__t >= ms : gp(p, q);
     return gl; }; })();
 """
 
@@ -1893,10 +1898,11 @@ GL_CALLS = """(() => { const P = WebGL2RenderingContext.prototype, calls = windo
 def _rt_loading(opts, ms=None):
     """turn ray tracing on on the _rt_page map (FAKE_PARALLEL(ms) unless None): what the loading note said and when it
     showed and went, the timeline, the samples, the reason, and the page's long tasks (SwiftShader)"""
-    js = GL_CALLS + (FAKE_PARALLEL % ms if ms is not None else "") + JS.read_text(encoding="utf-8")
+    js = GL_CALLS + (FAKE_PARALLEL % ms if ms is not None else "") + volumejs.source()
     return _rt_page("""async (v, a, wait) => {
       const long = []; await wait(1500);
       const po = new PerformanceObserver(l => { for (const e of l.getEntries()) long.push(Math.round(e.duration)); }); po.observe({type: 'longtask'});
+      window.__fakeArmed = true;
       const t0 = performance.now(); v.setGraphics({raytrace: 'progressive', rtQuality: 'preview', rtSamples: 6});
       const seen = [], subs = []; let shown = null;
       for (let k = 0; k < 1500 && !(v.raytrace.samples >= 6) && !/did not load|could not/.test(v.raytrace.reason); k++) {
@@ -2118,7 +2124,7 @@ def test_loading_note_ticker_stops_on_dispose_and_context_loss():
     """The 'Loading the ray tracer… N s' note ticks on its own interval (rtLoadNote); a viewer disposed while its tracer
     compiles (a job switch) or a context lost meanwhile must stop it and the background compile's wait (rlReset), else a
     2 Hz interval runs for the life of the page. Source-level, as test_mesh_lines' dispose check: volume.js needs WebGL."""
-    src = JS.read_text(encoding="utf-8")
+    src = volumejs.source()
     body = lambda head, end: src[src.index(head):][:src[src.index(head):].index(end)]
     lost = body("    function rtLost() {", "\n    }\n")
     disp = body("      dispose() {\n        for (const r of LIVE)", "\n      },\n")
@@ -2162,7 +2168,7 @@ def _point_page(body, args=None, size=(320, 240), sig=1.2, level=0.5):
     except Exception:                                   # noqa: BLE001
         pytest.skip("needs playwright")
     html = (f"<html><body style='margin:0'><canvas id=c style='width:{size[0]}px;height:{size[1]}px'></canvas><script>"
-            + JS.read_text(encoding="utf-8") + "</script></body></html>")
+            + volumejs.source() + "</script></body></html>")
     setup = """async ([body, args, sig, level]) => {
       const c = document.getElementById('c'), v = window.CelerisVolume.create(c, {quiet: true}), wait = ms => new Promise(r => setTimeout(r, ms));
       const N = 64, head = new TextEncoder().encode(JSON.stringify({shape: [N, N, N], extent: 1, apix: 1, apix_file: 1, crop: N, min: 0, max: 1}));

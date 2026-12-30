@@ -52,6 +52,13 @@ def _sel_list(eng, sel) -> list:
     return [f"{c}:{lo}-{hi}" for c, (lo, hi) in by.items()]
 
 
+def _picked_residues(eng, sel):
+    """The editor's residue indices of a selection given as indices (an int array), None for chain selections."""
+    if not isinstance(sel, (list, tuple)) or not sel or isinstance(sel[0], str):
+        return None
+    return np.asarray(sorted({int(x) for x in sel if 0 <= int(x) < eng.nres}), np.int64)
+
+
 def _now_file(eng) -> str:
     """The edited model as it is now, written for the aligner (the trace's atoms, no alternate labels), named by a digest
     of its atoms and coordinates: the aligner's cache (studio_align, keyed by path, mtime and size) never returns an
@@ -202,7 +209,11 @@ def run(prj, j, eng, q: dict, apply: bool = False) -> dict:
     # apply: the selection's atoms moved (flexible: each domain's own transform, through the residue pairs)
     from . import superpose as sp
     m = eng.edited_model(np.float64)
-    rows = np.unique(np.concatenate([sp.rows_of(m, s) for s in sel])) if sel else np.arange(eng.T.n)
+    picked = _picked_residues(eng, q.get("selection"))
+    if picked is not None:                      # residue indices (a domain, the page's pick): their atoms only - the
+        rows = np.flatnonzero(np.isin(np.asarray(eng.T.atom_res), picked))   # chain ranges sent to the aligner span
+    else:                                       # the residues between them, which are not moved
+        rows = np.unique(np.concatenate([sp.rows_of(m, s) for s in sel])) if sel else np.arange(eng.T.n)
     if not len(rows):
         raise ValueError("the selection has no atoms")
     X = np.asarray(eng.x, np.float64)[rows]

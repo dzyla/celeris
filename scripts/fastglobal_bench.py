@@ -72,7 +72,7 @@ def load(root, job_ref, n, seed, res):
     h1, h2, apix = jobs.refinement_halves(job, 0)
     halves = [jobs.map_to_box(torch.as_tensor(h), apix, b, box_a / b).to(dev) for h in (h1, h2)]
     mean = 0.5 * (halves[0] + halves[1])
-    _, halves, sc = rc.scale_start(clf, idx, A0, t0, mean, b, 10.0, log=log, halves=halves)
+    _, halves, sc = rc.scale_start(clf, idx, A0, t0, mean, b, 10.0, log=log, halves=halves, half=hv)
     refs = []
     for h in halves:
         v = ab.Volume(b, dev, pad=2, grid_correct=True, spectrum=False)

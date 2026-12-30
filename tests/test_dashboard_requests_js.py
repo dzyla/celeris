@@ -419,7 +419,7 @@ def test_map_frame_preference_and_extent():
 
 
 def test_frame_change_refits_the_camera_but_a_same_frame_reload_keeps_zoom():
-    source = _between("volume.js", "    function frameHome(", "    const homeDist =")
+    source = _between("volviewdraw.js", "    function frameHome(", "    const homeDist =")
     out = _run(source, """
     const st = {}, set = (rule, extent) => {
       const head = {frame: {rule}, extent};
@@ -480,3 +480,29 @@ def test_job_frame_switch_reloads_the_picture_and_strip():
     assert len(out) == 3 and "frame=particle" in out[0]
     assert "snapshot?" in out[1] and "frame=tight" in out[1]
     assert "mapviews?" in out[2] and "frame=tight" in out[2]
+
+
+def test_opening_a_job_moves_the_highlight_without_drawing_the_list_again():
+    """markCurrent: a click on a job changes only its row and the last one's (class, aria-current, the one tab stop);
+    the list is drawn whole only when it is not on the page yet or in compare mode."""
+    src = _between("dash.js", "function markCurrent(", "function toggleCmp(")
+    out = _run(src, """
+    const mk = n => { const cl = new Set(n === 'a' ? ['job', 'sel'] : ['job']), at = n === 'a' ? {'aria-current': 'page'} : {};
+      return {dataset: {n}, tabIndex: n === 'a' ? 0 : -1, classList: {add: c => cl.add(c), remove: c => cl.delete(c), has: c => cl.has(c)},
+              setAttribute: (k, v) => { at[k] = v; }, removeAttribute: k => { delete at[k]; }, at}; };
+    let rows = ['a', 'b', 'c'].map(mk), drawn = 0, current = 'a', cmpMode = false;
+    const list = {querySelectorAll: () => rows};
+    const $ = s => s === '#list' ? list : null, document = {activeElement: null}, renderList = () => { drawn++; };
+    markCurrent('c');
+    const after = rows.map(r => [r.dataset.n, r.classList.has('sel'), r.at['aria-current'] || '', r.tabIndex]);
+    // current already the job (Live set it) but its row not marked: marked now
+    rows = ['a', 'b'].map(mk); current = 'b'; markCurrent('b');
+    const sameName = rows.map(r => [r.dataset.n, r.classList.has('sel')]);
+    rows = []; markCurrent('b');
+    const emptyDrawn = drawn;
+    rows = ['a', 'b'].map(mk); cmpMode = true; markCurrent('a');
+    return {after, sameName, drawnAfterClick: emptyDrawn - 1, emptyDrawn, cmpDrawn: drawn, current};
+    """)
+    assert out["after"] == [["a", False, "", -1], ["b", False, "", -1], ["c", True, "page", 0]]
+    assert out["sameName"] == [["a", False], ["b", True]]
+    assert out["drawnAfterClick"] == 0 and out["emptyDrawn"] == 1 and out["cmpDrawn"] == 2 and out["current"] == "a"

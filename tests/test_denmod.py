@@ -257,6 +257,15 @@ def test_density_modify_job(tmp_path, center_a):
     halves = [read_mrc(j.find(f"half{i}_unfil.mrc"))[0] for i in (1, 2)]
     unsharpened, _ = read_mrc(j.find("map_unsharpened.mrc"))
     assert np.allclose(unsharpened, (halves[0] + halves[1]) / 2)
+    # the summary says where map.mrc is low-passed (final_filter match_input: the input's resolution), beside the
+    # cross-validated resolution of the modified halves: the map holds no Fourier terms past it
+    assert s["map_lowpass_a"] == s["resolution_input_a"] >= s["resolution_a"], s
+    final, _ = read_mrc(j.find("map.mrc"))
+    k = np.fft.fftfreq(N) * N
+    shell = np.rint(np.sqrt(k[:, None, None] ** 2 + k[None, :, None] ** 2 + np.arange(N // 2 + 1)[None, None, :] ** 2))
+    power = np.abs(np.fft.rfftn(final)) ** 2
+    k_cut = N * APIX / s["map_lowpass_a"]
+    assert power[shell > k_cut + 1.5].sum() < 1e-8 * power.sum()
     provenance = s["density_modification"]
     assert provenance["source_job"] == rj.id and not provenance["modified_halves_independent"]
     assert all(os.path.normpath(p.abs(path)) == os.path.normpath(rj.find(f"half{i}_unfil.mrc"))
@@ -670,3 +679,69 @@ def test_a_b_factor_without_a_guinier_fit_is_said():
     assert any("B-factor is 0" in w for w in r["warnings"]), r["warnings"]
     r = density_modify(h1, h2, mask, APIX, DensityModifySettings(b_factor=-50.0), dev="cpu", log=lambda *a: None)
     assert not any("B-factor is 0" in w for w in r["warnings"])
+
+
+def test_modified_halves_are_refused_through_a_volume_tools_job(tmp_path):
+    """A DensityModify job's modified halves are not independent half maps: Sharpen and DensityModify refuse the job
+    itself, and also a VolumeTools job (or a chain of them) that hands the same halves on - through it a Sharpen job
+    reported the modified halves' own FSC as its resolution and a second DensityModify read 3.20 -> 2.67 -> 2.29 A on
+    this phantom. A VolumeTools job of the refinement's own halves is still taken."""
+    from celeris import abinitio as ab
+    from celeris import jobinputs, jobs
+    from celeris import project as pr
+    from celeris.jobinputs_core import modified_halves_source
+    p = pr.Project(str(tmp_path / "prj"))
+    truth, (h1, h2), mask = _phantom()
+    rj = p.new_job("Refine3D", dict(sym="C1"), [], "synthetic")
+    for nm, v in (("map.mrc", 0.5 * (h1 + h2)), ("half1_unfil.mrc", h1), ("half2_unfil.mrc", h2), ("mask.mrc", mask)):
+        ab._save_mrc(rj.out(nm), torch.as_tensor(v), APIX)
+    p.set_status(rj, "finished", dict(resolution_a=3.0))
+    reg = jobs.registry()
+    # a finished DensityModify job (its files stand in for a run: the rule reads the jobs, not the maps)
+    dj = jobs.new_job(p, "DensityModify", {"maps": rj.id}, {"mask": "input"})
+    for nm, v in (("map.mrc", 0.5 * (h1 + h2)), ("half1_unfil.mrc", h1), ("half2_unfil.mrc", h2), ("mask.mrc", mask)):
+        ab._save_mrc(dj.out(nm), torch.as_tensor(v), APIX)
+    p.set_status(dj, "finished", dict(resolution_a=2.7))
+
+    def volume_tools(src):
+        j = jobs.new_job(p, "VolumeTools", {"map": src.id}, {"operation": "invert"})
+        reg["VolumeTools"].run(p, j, log=lambda *a: None)
+        return p.job(j.id)
+    v1 = volume_tools(dj)
+    v2 = volume_tools(v1)
+    assert "halves" in jobinputs.holds(p, v2)               # the modified halves, handed on twice
+    assert modified_halves_source(p, v2).id == dj.id and modified_halves_source(p, rj) is None
+    for t, key in (("Sharpen", "refine"), ("DensityModify", "maps")):
+        for src in (dj, v1, v2):
+            with pytest.raises(ValueError, match="DensityModify|density-modified"):
+                jobs.new_job(p, t, {key: src.id}, {})
+        spec = reg[t]
+        why = jobinputs.input_refusal(p, spec, next(i for i in spec.inputs if i.name == key), v2)
+        assert why and "not independent" in why, why
+    ok = volume_tools(rj)                                   # the refinement's own halves, moved: taken as before
+    assert modified_halves_source(p, ok) is None
+    for t, key in (("Sharpen", "refine"), ("DensityModify", "maps")):
+        assert jobs.new_job(p, t, {key: ok.id}, {}).type == t
+
+
+def test_cross_validated_curves_share_the_input_pairs_randomised_shells():
+    """The cross-validated FSC is a ratio of three corrected masked FSCs: FSC(U1, A2) FSC(U2, A1) / FSC(A1, A2). Each
+    used to randomise from its own shells, and a modified half's flattened solvent moves its unmasked FSC (the start of
+    both corrections) - the first randomised shell's dip then landed on the crossing (EMD-58671: 0.293 -> 0.131 in one
+    shell, the reported resolution 4.24 A against the input's 4.01 A). Here the solvent of half 1 is flattened, as the
+    modification does: the numerators must be randomised on the input pair's shells."""
+    from celeris.abinitio import corrected_masked_fsc, fsc_info_of
+    from celeris.denmod import cross_validated
+    truth, (h1, h2), m = _phantom()
+    a1, a2, mt = (torch.as_tensor(np.asarray(x, np.float32)) for x in (h1, h2, m))
+    u1, u2 = a1 * mt, a2 * mt                    # solvent flattened: the unmasked FSC with the other half changes
+    info = {}
+    f12 = corrected_masked_fsc(a1, a2, mt, info=info)
+    own = {}
+    corrected_masked_fsc(u1, a2, mt, info=own)
+    assert (own.get("k_r"), own.get("leak_k")) != (info.get("k_r"), info.get("leak_k")), (own, info)   # the case
+    f1o, f2o, f_cv, _, support = cross_validated(a1, a2, u1, u2, mt, f12)
+    assert support == "masked"
+    for f in (f1o, f2o):
+        fi = fsc_info_of(f) or {}
+        assert (fi.get("k_r"), fi.get("leak_k")) == (info.get("k_r"), info.get("leak_k")), (fi, info)

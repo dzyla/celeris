@@ -105,6 +105,31 @@ def test_tokens_and_specs():
     assert got["atoms"] == ["A:161:NZ", "#2/B:22:OD1"]
 
 
+
+def test_selection_grammar_on_the_command_line():
+    """The selection language (web/studiosel.js) in commands: one atom keeps its atom name (a colour layer of one
+    atom); and / or / not and zones give the grammar's text; two specifications side by side are two arguments (the
+    second refused here); a colour word after a specification is still the colour; 'sel' inside a compound layer is
+    written out as the selection; a selection that does not read is refused with its reason."""
+    got = node("return await runAll(D.lines);", dict(lines=[
+        "color /A:161@NZ red", "color /A or /B blue", "color /A and helix orange", "show within 5 of :ATP atoms",
+        "color #1 #123", "color element N blue", "select /A:161@NZ,CE", "color (/A or /B) and backbone white",
+        "show /A and", "color /A:161@ red", "color /A /B blue", "color sel and backbone green", "select within 5 of :ATP"]))
+    sp, calls, out = got["sp"], got["calls"], got["out"]
+    reps = sp["reps"]
+    assert {"select": "/A:161@NZ", "style": "keep", "color": "#ff0000"} in reps
+    assert {"select": "/A or /B", "style": "keep", "color": "#0000ff"} in reps
+    assert {"select": "/A and helix", "style": "keep", "color": "#ffa500"} in reps
+    assert {"select": "within 5 of :ATP", "atoms": True} in reps
+    assert {"select": "(/A or /B) and backbone", "style": "keep", "color": "#ffffff"} in reps
+    assert sp["objects"][0]["color"] == "#112233"                               # (#123 is a colour, not a model)
+    assert {"select": "element N", "style": "keep", "color": "#0000ff"} in reps
+    assert ["select", "/A:161@NZ,CE"] in calls and ["select", "within 5 of :ATP"] in calls
+    assert any(r.get("select", "").endswith(" and backbone") and "sel" not in r["select"] and r.get("color") == "#00ff00" for r in reps), reps
+    errs = [o for o in out if o[0] == "err"]
+    assert len(errs) == 3 and "ends too early" in errs[0][1] and "'/B'" in errs[2][1], errs
+
+
 def test_commands_change_the_scene():
     got = node("return await runAll(D.lines);", dict(lines=[
         "color #1 byhydrophobicity", "coulombic #2 range -5,5", "color /A:10-20 orange", "show /A:30-40 atoms",
@@ -138,6 +163,21 @@ def test_commands_change_the_scene():
     g2 = got2["sp"]["graphics"]
     assert g2["azimuth"] == -45 and 30 <= g2["elevation"] <= 40
 
+
+
+def test_sd_and_rms_levels_are_chimeraxs():
+    """volume sdLevel k = the map file's mean + k sd ({sigma: k}, below the mean too), rmsLevel k = k x its rms about
+    zero ({rms: k}) - ChimeraX's two units; before, rmsLevel was read as sdLevel."""
+    got = node("return await runAll(D.lines);", dict(lines=["volume #3 rmsLevel 2", "volume #3 sdLevel -1.5"]))
+    assert not [o for o in got["out"] if o[0] == "err"], got["out"]
+    got1 = node("return await runAll(D.lines);", dict(lines=["volume #3 rmsLevel 2"]))
+    assert got1["sp"]["objects"][2]["level"] == {"rms": 2}
+    assert got["sp"]["objects"][2]["level"] == {"sigma": -1.5}
+    from celeris import viewspec
+    assert viewspec.level_of({"rms": 2}) == {"rms": 2.0} and viewspec.level_of("2rms") == {"rms": 2.0}
+    assert viewspec.level_of({"sigma": -1.5}) == {"sigma": -1.5} and viewspec.level_of("3sigma") == {"sigma": 3.0}
+    errs = []
+    assert viewspec.level_of({"rms": -1}, errs=errs) == "default" and errs
 
 def test_plain_errors():
     got = node("return await runAll(D.lines);", dict(lines=[
@@ -296,3 +336,44 @@ def test_rainbow_n_to_c():
     assert [o[0] for o in out] == ["ok"] * 4 + ["err"], out
     assert [o.get("color_by") for o in sp["objects"][:2]] == ["rainbow", "rainbow_model"]
     assert [r.get("color_by") for r in sp["reps"]] == ["rainbow", "rainbow_model"]
+
+
+def test_results_refuse_or_warn_instead_of_reporting_success():
+    """Every command ends done, warning or refused (C.result; the page's log and header show it - studio-p0a): @atom where
+    a command acts on whole residues (ss, label) is refused (before, the atom was dropped and its residue taken), while
+    colour and select read atoms (studio-p1b); a part or an atom that matches nothing, transparency on a model with no surface and a surface style asked of a map that is not the drawn
+    volume are done with a warning; a distance to an atom the model does not have and a map zone of an empty selection
+    are refused; style cartoon after style trace draws the cartoon again (before, the thin tube stayed)."""
+    got = node("""
+      const sp = scene(), calls = [], out = {};
+      sp.objects.push({type: 'map', level: 'default', surface: 'mesh', visible: true});
+      sp.objects[0].cartoon = {style: 'tube', radius: 0.3};
+      let selected = '';
+      const c = Object.assign(ctxOf(sp, calls), {selection: () => selected, matches: t => (/\\bQ\\b|:11@NZ|:11 and @NZ/.test(t) ? 0 : 4),
+        atomOf: t => (/:11:NZ$/.test(t) ? -1 : 7), residueName: t => 'LEU', volumeFrame: () => ({kind: 'map', object: 2})});
+      for (const l of D.lines) out[l] = await C.result(l, c);
+      selected = 'A:30-40'; out.zone = await C.result('volume #3 zone sel radius 4', c);
+      out.zoneSpec = sp.objects[2].zone; out.cartoon = sp.objects[0].cartoon || null;
+      out.plain = await C.result('color /A red', ctxOf(scene(), []));        // (no scene to ask: no warning)
+      return out;""", dict(lines=["color /A:10@NZ red", "select /A:10@CA", "ss /A:1-4@CA helix", "label /A:10@NZ", "color /A:11@NZ red",
+                                 "ss /A and @CA helix", "label /A:10 and sidechain", "color /A:11 and @NZ red",
+                                 "color /Q red", "transparency #1 50", "volume #5 style solid", "volume #3 style solid",
+                                 "distance /A:11@NZ /B:20@OD1", "distance /A:10@NZ /B:20@OD1", "volume #3 zone sel radius 4",
+                                 "style #1 cartoon", "sculpt #1 barnase"]))
+    st = {k: v["status"] for k, v in got.items() if isinstance(v, dict) and "status" in v}
+    for line in ["ss /A:1-4@CA helix", "label /A:10@NZ", "ss /A and @CA helix", "label /A:10 and sidechain"]:
+        assert st[line] == "refused" and "names atoms" in got[line]["message"], got[line]
+    assert st["color /A:10@NZ red"] == "done" and st["select /A:10@CA"] == "done", got
+    assert st["color /A:11@NZ red"] == "warning" and "matches no atom" in got["color /A:11@NZ red"]["warnings"][0]
+    assert st["color /A:11 and @NZ red"] == "warning" and "matches no atom" in got["color /A:11 and @NZ red"]["warnings"][0]
+    assert st["color /Q red"] == "warning" and "matches no residue" in got["color /Q red"]["warnings"][0]
+    assert st["transparency #1 50"] == "warning" and "no molecular surface" in got["transparency #1 50"]["warnings"][0]
+    assert st["volume #5 style solid"] == "warning" and "drawn as a mesh over #3" in got["volume #5 style solid"]["warnings"][0]
+    assert st["volume #3 style solid"] == "done" and got["volume #3 style solid"]["message"] == "map #3: style solid"
+    assert st["distance /A:11@NZ /B:20@OD1"] == "refused" and "no atom A:11:NZ" in got["distance /A:11@NZ /B:20@OD1"]["message"]
+    assert st["distance /A:10@NZ /B:20@OD1"] == "done"
+    assert st["volume #3 zone sel radius 4"] == "refused" and "nothing is selected" in got["volume #3 zone sel radius 4"]["message"]
+    assert got["zone"]["status"] == "done" and got["zoneSpec"]["select"] == "A:30-40"      # (sel: the selection now)
+    assert st["style #1 cartoon"] == "done" and "tube look dropped" in got["style #1 cartoon"]["message"] and got["cartoon"] is None
+    assert st["sculpt #1 barnase"] == "refused" and "unknown command" in got["sculpt #1 barnase"]["message"]
+    assert got["plain"]["status"] == "done" and got["plain"]["warnings"] == []

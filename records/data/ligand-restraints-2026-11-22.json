@@ -1,0 +1,510 @@
+{
+  "what": "RDKit restraints (ligandcif.from_rdkit) vs the CCD's ideal coordinates and geostd",
+  "date": "2026-11-22",
+  "rdkit": "2026.09.2",
+  "arguments": {
+    "ccd_dir": "<private>",
+    "codes": "ATP,NAG,HEM",
+    "seeds": 5
+  },
+  "results": [
+    {
+      "code": "ATP",
+      "way": "ccd",
+      "seconds": 0.07,
+      "valid": true,
+      "counts": {
+        "atoms": 47,
+        "heavy": 31,
+        "hydrogens": 16,
+        "bonds": 49,
+        "angles": 82,
+        "torsions": 8,
+        "chiral": 6,
+        "planes": 3
+      },
+      "notes": [
+        "RDKit 2026.09.2: given 3D coordinates, MMFF94 optimisation"
+      ],
+      "vs_ccd_ideal": {
+        "bond_rmsd": 0.0168,
+        "angle_rmsd": 5.6786,
+        "n_bonds": 33,
+        "n_angles": 52,
+        "worst_bonds": [
+          "C2-N3 1.351 vs 1.317",
+          "PG-O3B 1.578 vs 1.610",
+          "N1-C2 1.351 vs 1.320"
+        ]
+      },
+      "vs_geostd": {
+        "bond_rmsd": 0.0283,
+        "angle_rmsd": 4.3236,
+        "n_bonds": 33,
+        "n_angles": 52,
+        "worst_bonds": [
+          "PB-O2B 1.604 vs 1.529",
+          "PG-O2G 1.602 vs 1.533",
+          "PA-O2A 1.597 vs 1.529"
+        ]
+      }
+    },
+    {
+      "code": "ATP",
+      "way": "smiles",
+      "smiles": "Nc1ncnc2n(cnc12)[C@@H]3O[C@H](CO[P@](O)(=O)O[P@@](O)(=O)O[P](O)(O)=O)[C@@H](O)[C@H]3O",
+      "seeds": 5,
+      "matched": 5,
+      "errors": [],
+      "bond_vs_ccd": {
+        "mean": 0.0531,
+        "max": 0.0536
+      },
+      "angle_vs_ccd": {
+        "mean": 5.5519,
+        "max": 5.9513
+      },
+      "bond_vs_geostd": {
+        "mean": 0.0418,
+        "max": 0.0423
+      },
+      "angle_vs_geostd": {
+        "mean": 5.5538,
+        "max": 5.697
+      },
+      "per_seed": [
+        {
+          "seed": 0,
+          "matched": true,
+          "seconds": 0.08,
+          "valid": true,
+          "vs_ccd_ideal": {
+            "bond_rmsd": 0.0532,
+            "angle_rmsd": 5.5933,
+            "n_bonds": 33,
+            "n_angles": 52,
+            "worst_bonds": [
+              "PG-O3G 1.485 vs 1.609",
+              "PA-O1A 1.600 vs 1.480",
+              "PA-O2A 1.490 vs 1.610"
+            ]
+          },
+          "vs_geostd": {
+            "bond_rmsd": 0.0418,
+            "angle_rmsd": 5.5999,
+            "n_bonds": 33,
+            "n_angles": 52,
+            "worst_bonds": [
+              "PA-O1A 1.600 vs 1.477",
+              "PB-O1B 1.598 vs 1.477",
+              "PG-O1G 1.599 vs 1.491"
+            ]
+          },
+          "force_field": "RDKit 2026.09.2: ETKDGv3 embedding, MMFF94 optimisation"
+        },
+        {
+          "seed": 1,
+          "matched": true,
+          "seconds": 0.06,
+          "valid": true,
+          "vs_ccd_ideal": {
+            "bond_rmsd": 0.0532,
+            "angle_rmsd": 5.5933,
+            "n_bonds": 33,
+            "n_angles": 52,
+            "worst_bonds": [
+              "PG-O3G 1.485 vs 1.609",
+              "PA-O1A 1.600 vs 1.480",
+              "PA-O2A 1.490 vs 1.610"
+            ]
+          },
+          "vs_geostd": {
+            "bond_rmsd": 0.0418,
+            "angle_rmsd": 5.5999,
+            "n_bonds": 33,
+            "n_angles": 52,
+            "worst_bonds": [
+              "PA-O1A 1.600 vs 1.477",
+              "PB-O1B 1.598 vs 1.477",
+              "PG-O1G 1.599 vs 1.491"
+            ]
+          },
+          "force_field": "RDKit 2026.09.2: ETKDGv3 embedding, MMFF94 optimisation"
+        },
+        {
+          "seed": 2,
+          "matched": true,
+          "seconds": 0.07,
+          "valid": true,
+          "vs_ccd_ideal": {
+            "bond_rmsd": 0.0524,
+            "angle_rmsd": 5.2876,
+            "n_bonds": 33,
+            "n_angles": 52,
+            "worst_bonds": [
+              "PG-O3G 1.487 vs 1.609",
+              "PB-O1B 1.598 vs 1.479",
+              "PG-O1G 1.598 vs 1.480"
+            ]
+          },
+          "vs_geostd": {
+            "bond_rmsd": 0.0412,
+            "angle_rmsd": 5.5238,
+            "n_bonds": 33,
+            "n_angles": 52,
+            "worst_bonds": [
+              "PB-O1B 1.598 vs 1.477",
+              "PA-O1A 1.598 vs 1.477",
+              "PG-O1G 1.598 vs 1.491"
+            ]
+          },
+          "force_field": "RDKit 2026.09.2: ETKDGv3 embedding, MMFF94 optimisation"
+        },
+        {
+          "seed": 3,
+          "matched": true,
+          "seconds": 0.05,
+          "valid": true,
+          "vs_ccd_ideal": {
+            "bond_rmsd": 0.0532,
+            "angle_rmsd": 5.9513,
+            "n_bonds": 33,
+            "n_angles": 52,
+            "worst_bonds": [
+              "PB-O1B 1.602 vs 1.479",
+              "PG-O3G 1.487 vs 1.609",
+              "PA-O2A 1.490 vs 1.610"
+            ]
+          },
+          "vs_geostd": {
+            "bond_rmsd": 0.0419,
+            "angle_rmsd": 5.3485,
+            "n_bonds": 33,
+            "n_angles": 52,
+            "worst_bonds": [
+              "PB-O1B 1.602 vs 1.477",
+              "PA-O1A 1.598 vs 1.477",
+              "PG-O1G 1.596 vs 1.491"
+            ]
+          },
+          "force_field": "RDKit 2026.09.2: ETKDGv3 embedding, MMFF94 optimisation"
+        },
+        {
+          "seed": 4,
+          "matched": true,
+          "seconds": 0.06,
+          "valid": true,
+          "vs_ccd_ideal": {
+            "bond_rmsd": 0.0536,
+            "angle_rmsd": 5.334,
+            "n_bonds": 33,
+            "n_angles": 52,
+            "worst_bonds": [
+              "PA-O1A 1.607 vs 1.480",
+              "PB-O1B 1.603 vs 1.479",
+              "PA-O2A 1.487 vs 1.610"
+            ]
+          },
+          "vs_geostd": {
+            "bond_rmsd": 0.0423,
+            "angle_rmsd": 5.697,
+            "n_bonds": 33,
+            "n_angles": 52,
+            "worst_bonds": [
+              "PA-O1A 1.607 vs 1.477",
+              "PB-O1B 1.603 vs 1.477",
+              "PG-O1G 1.596 vs 1.491"
+            ]
+          },
+          "force_field": "RDKit 2026.09.2: ETKDGv3 embedding, MMFF94 optimisation"
+        }
+      ]
+    },
+    {
+      "code": "NAG",
+      "way": "ccd",
+      "seconds": 0.01,
+      "valid": true,
+      "counts": {
+        "atoms": 30,
+        "heavy": 15,
+        "hydrogens": 15,
+        "bonds": 30,
+        "angles": 53,
+        "torsions": 2,
+        "chiral": 5,
+        "planes": 1
+      },
+      "notes": [
+        "RDKit 2026.09.2: given 3D coordinates, MMFF94 optimisation"
+      ],
+      "vs_ccd_ideal": {
+        "bond_rmsd": 0.0119,
+        "angle_rmsd": 2.604,
+        "n_bonds": 15,
+        "n_angles": 21,
+        "worst_bonds": [
+          "C7-N2 1.379 vs 1.348",
+          "C1-C2 1.554 vs 1.531",
+          "C1-O1 1.414 vs 1.429"
+        ]
+      },
+      "vs_geostd": {
+        "bond_rmsd": 0.0228,
+        "angle_rmsd": 1.7842,
+        "n_bonds": 15,
+        "n_angles": 21,
+        "worst_bonds": [
+          "C1-O1 1.414 vs 1.376",
+          "C3-O3 1.437 vs 1.403",
+          "C2-N2 1.473 vs 1.439"
+        ]
+      }
+    },
+    {
+      "code": "NAG",
+      "way": "smiles",
+      "smiles": "CC(=O)N[C@H]1[C@H](O)O[C@H](CO)[C@@H](O)[C@@H]1O",
+      "seeds": 5,
+      "matched": 5,
+      "errors": [],
+      "bond_vs_ccd": {
+        "mean": 0.0116,
+        "max": 0.0124
+      },
+      "angle_vs_ccd": {
+        "mean": 2.5602,
+        "max": 3.0464
+      },
+      "bond_vs_geostd": {
+        "mean": 0.0236,
+        "max": 0.0243
+      },
+      "angle_vs_geostd": {
+        "mean": 2.2481,
+        "max": 2.6647
+      },
+      "per_seed": [
+        {
+          "seed": 0,
+          "matched": true,
+          "seconds": 0.03,
+          "valid": true,
+          "vs_ccd_ideal": {
+            "bond_rmsd": 0.0114,
+            "angle_rmsd": 2.4999,
+            "n_bonds": 15,
+            "n_angles": 21,
+            "worst_bonds": [
+              "C7-N2 1.375 vs 1.348",
+              "C2-C1 1.557 vs 1.531",
+              "C7-O7 1.227 vs 1.213"
+            ]
+          },
+          "vs_geostd": {
+            "bond_rmsd": 0.0229,
+            "angle_rmsd": 2.0217,
+            "n_bonds": 15,
+            "n_angles": 21,
+            "worst_bonds": [
+              "C1-O1 1.417 vs 1.376",
+              "C3-O3 1.437 vs 1.403",
+              "N2-C2 1.471 vs 1.439"
+            ]
+          },
+          "force_field": "RDKit 2026.09.2: ETKDGv3 embedding, MMFF94 optimisation"
+        },
+        {
+          "seed": 1,
+          "matched": true,
+          "seconds": 0.03,
+          "valid": true,
+          "vs_ccd_ideal": {
+            "bond_rmsd": 0.0114,
+            "angle_rmsd": 2.4999,
+            "n_bonds": 15,
+            "n_angles": 21,
+            "worst_bonds": [
+              "C7-N2 1.375 vs 1.348",
+              "C2-C1 1.557 vs 1.531",
+              "C7-O7 1.227 vs 1.213"
+            ]
+          },
+          "vs_geostd": {
+            "bond_rmsd": 0.0229,
+            "angle_rmsd": 2.0217,
+            "n_bonds": 15,
+            "n_angles": 21,
+            "worst_bonds": [
+              "C1-O1 1.417 vs 1.376",
+              "C3-O3 1.437 vs 1.403",
+              "N2-C2 1.471 vs 1.439"
+            ]
+          },
+          "force_field": "RDKit 2026.09.2: ETKDGv3 embedding, MMFF94 optimisation"
+        },
+        {
+          "seed": 2,
+          "matched": true,
+          "seconds": 0.02,
+          "valid": true,
+          "vs_ccd_ideal": {
+            "bond_rmsd": 0.0118,
+            "angle_rmsd": 3.0464,
+            "n_bonds": 15,
+            "n_angles": 21,
+            "worst_bonds": [
+              "C7-N2 1.371 vs 1.348",
+              "C2-C1 1.551 vs 1.531",
+              "N2-C2 1.481 vs 1.464"
+            ]
+          },
+          "vs_geostd": {
+            "bond_rmsd": 0.024,
+            "angle_rmsd": 2.6647,
+            "n_bonds": 15,
+            "n_angles": 21,
+            "worst_bonds": [
+              "C1-O1 1.421 vs 1.376",
+              "N2-C2 1.481 vs 1.439",
+              "C3-O3 1.437 vs 1.403"
+            ]
+          },
+          "force_field": "RDKit 2026.09.2: ETKDGv3 embedding, MMFF94 optimisation"
+        },
+        {
+          "seed": 3,
+          "matched": true,
+          "seconds": 0.03,
+          "valid": true,
+          "vs_ccd_ideal": {
+            "bond_rmsd": 0.0111,
+            "angle_rmsd": 2.5176,
+            "n_bonds": 15,
+            "n_angles": 21,
+            "worst_bonds": [
+              "C7-N2 1.374 vs 1.348",
+              "C2-C1 1.545 vs 1.531",
+              "C4-O4 1.443 vs 1.430"
+            ]
+          },
+          "vs_geostd": {
+            "bond_rmsd": 0.024,
+            "angle_rmsd": 2.3726,
+            "n_bonds": 15,
+            "n_angles": 21,
+            "worst_bonds": [
+              "C1-O1 1.423 vs 1.376",
+              "C4-O4 1.443 vs 1.409",
+              "C3-O3 1.432 vs 1.403"
+            ]
+          },
+          "force_field": "RDKit 2026.09.2: ETKDGv3 embedding, MMFF94 optimisation"
+        },
+        {
+          "seed": 4,
+          "matched": true,
+          "seconds": 0.05,
+          "valid": true,
+          "vs_ccd_ideal": {
+            "bond_rmsd": 0.0124,
+            "angle_rmsd": 2.2373,
+            "n_bonds": 15,
+            "n_angles": 21,
+            "worst_bonds": [
+              "C7-N2 1.375 vs 1.348",
+              "C2-C1 1.551 vs 1.531",
+              "O5-C5 1.447 vs 1.430"
+            ]
+          },
+          "vs_geostd": {
+            "bond_rmsd": 0.0243,
+            "angle_rmsd": 2.16,
+            "n_bonds": 15,
+            "n_angles": 21,
+            "worst_bonds": [
+              "C1-O1 1.417 vs 1.376",
+              "N2-C2 1.477 vs 1.439",
+              "C3-O3 1.438 vs 1.403"
+            ]
+          },
+          "force_field": "RDKit 2026.09.2: ETKDGv3 embedding, MMFF94 optimisation"
+        }
+      ]
+    },
+    {
+      "code": "HEM",
+      "way": "ccd",
+      "seconds": 0.1,
+      "valid": true,
+      "counts": {
+        "atoms": 75,
+        "heavy": 43,
+        "hydrogens": 32,
+        "bonds": 82,
+        "angles": 132,
+        "torsions": 8,
+        "chiral": 0,
+        "planes": 9
+      },
+      "notes": [
+        "formal charges set from the bonds (the file's disagreed with them)",
+        "RDKit 2026.09.2: given 3D coordinates, UFF (the organic atoms, ligating atoms held at their distances; each metal placed on them) optimisation"
+      ],
+      "vs_ccd_ideal": {
+        "bond_rmsd": 0.0412,
+        "angle_rmsd": 2.854,
+        "n_bonds": 50,
+        "n_angles": 68,
+        "worst_bonds": [
+          "CGA-O2A 1.391 vs 1.249",
+          "CGD-O2D 1.391 vs 1.249",
+          "C1D-C2D 1.469 vs 1.375"
+        ]
+      },
+      "vs_geostd": null
+    },
+    {
+      "code": "HEM",
+      "way": "smiles",
+      "smiles": "Cc1c2n3c(c1CCC(=O)O)C=C4C(=C(C5=[N]4[Fe]36[N]7=C(C=C8N6C(=C5)C(=C8C)C=C)C(=C(C7=C2)C)C=C)C)CCC(=O)O",
+      "seeds": 5,
+      "matched": 0,
+      "errors": [
+        "RDKit could not make 3D coordinates for this molecule (ETKDG)"
+      ],
+      "bond_vs_ccd": null,
+      "angle_vs_ccd": null,
+      "bond_vs_geostd": null,
+      "angle_vs_geostd": null,
+      "per_seed": [
+        {
+          "seed": 0,
+          "matched": false,
+          "error": "RDKit could not make 3D coordinates for this molecule (ETKDG)"
+        },
+        {
+          "seed": 1,
+          "matched": false,
+          "error": "RDKit could not make 3D coordinates for this molecule (ETKDG)"
+        },
+        {
+          "seed": 2,
+          "matched": false,
+          "error": "RDKit could not make 3D coordinates for this molecule (ETKDG)"
+        },
+        {
+          "seed": 3,
+          "matched": false,
+          "error": "RDKit could not make 3D coordinates for this molecule (ETKDG)"
+        },
+        {
+          "seed": 4,
+          "matched": false,
+          "error": "RDKit could not make 3D coordinates for this molecule (ETKDG)"
+        }
+      ]
+    }
+  ],
+  "definitions": "bond / angle rmsd over the heavy-atom bonds and bond pairs both sides define, matched by atom name; vs_ccd_ideal: lengths and angles measured on the CCD's ideal coordinates; vs_geostd: the restraint library's targets (geostd; eLBOW / CCP4 monomer library)"
+}

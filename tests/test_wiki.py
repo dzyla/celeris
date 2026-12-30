@@ -103,12 +103,14 @@ def test_figures_exist_are_used_and_fit_the_budget():
     assert not unused, f"figure files no page shows: {unused}"
 
 
-def test_every_figure_has_its_generator():
+def test_every_figure_has_its_generator(monkeypatch):
     """Every figure in docs/wiki/figures is registered in scripts/wiki_figures (it regenerates with one command), and
     every registered figure is committed and shown on the pages it names."""
     here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "wiki_figures")
     if not os.path.isdir(here):
         pytest.skip("no scripts/wiki_figures next to the package")
+    # the figure scripts default CELERIS_DEVICE to the CPU on import: set here, so it is put back after this test
+    monkeypatch.setenv("CELERIS_DEVICE", os.environ.get("CELERIS_DEVICE", "cpu"))
     sys.path.insert(0, here)
     try:
         import make
@@ -275,3 +277,30 @@ def test_the_index_leads_to_every_interactive_figure():
         with open(wiki._path(name), encoding="utf-8") as fh:
             if wiki.demos_of(fh.read()):
                 assert f"[[{name}]]" in route, name
+
+
+def test_class2d_page_shows_the_batch_it_describes():
+    """The Class2D page describes the E-step and M-step of one batch by the names in the code (q, z, the two
+    torch.matmul calls, ll, hard_pose, numer, dm2) and embeds that function: every name it quotes is in the source
+    shown. (Classifier2D._batch became the wrapper that picks a fixed-angle batch's rotations; the steps are in
+    _batch_all.)"""
+    import inspect
+    import re
+    from celeris import engine
+    md = open(wiki._path("class2d"), encoding="utf-8").read()
+    m = re.search(r"The E-step and M-step of one batch\.(.*?)\{\{code celeris\.engine\.Classifier2D\.(\w+)\}\}", md, re.S)
+    assert m, "the paragraph and its code block"
+    src = inspect.getsource(getattr(engine.Classifier2D, m.group(2)))
+    for name in re.findall(r"`([^`]+)`", m.group(1)):
+        for word in re.findall(r"[A-Za-z_][A-Za-z_0-9.]*", name.split("=")[0]):
+            assert word in src, f"{word!r} (quoted as `{name}`) is not in Classifier2D.{m.group(2)}"
+    assert "Ey[" in src and "$y$ shift" in m.group(1)       # z = q x the y shift phases (the products' order)
+    # the algorithm section's order of the two products: over k_y first (z holds Ey), then over k_x (ExT)
+    assert re.search(r"sum over \$k_y\$ is done for all \$t_y\$ in\s+the first product", md), "the products' order"
+    # the likelihood page's batch function: the same rule
+    md = open(wiki._path("likelihood"), encoding="utf-8").read()
+    m = re.search(r"The full batch function shows(.*?)\{\{code celeris\.engine\.Classifier2D\.(\w+)\}\}", md, re.S)
+    assert m, "the likelihood page's paragraph and its code block"
+    src = inspect.getsource(getattr(engine.Classifier2D, m.group(2)))
+    for name in re.findall(r"`([^`]+)`", m.group(1)):
+        assert name in src, f"`{name}` is not in Classifier2D.{m.group(2)}"

@@ -125,17 +125,16 @@ def add_routes(app, *, _bad_request, _batched, _check_rev, _guard_change, _kick,
     def project_settings(body: dict = Body(...)):
         """{job, settings}: new settings for a queued or waiting job (a Pick job's particle size once the micrographs
         are there: a waiting Pick job is then queued)."""
-        from .scheduler import change_gpu_params, change_lane, change_settings, gpu_options
+        from .scheduler import _KEEP, edit_job
         prj = _prj()
         with _bad_request(ValueError, TypeError, KeyError), _access.EDIT_LOCK:
-            gpu_options(body.get("gpu_share"))       # (refused before the settings change, not after)
             _check_rev(prj, body)
             _guard_change(prj, body["job"])
-            j = change_settings(prj, body["job"], body.get("settings") or {})
-            if "lane" in body:                       # where it runs (Run on): local or a cluster lane
-                j = change_lane(_prj(), j.id, body.get("lane") or None)
-            if "gpu_share" in body:                  # its own jobs per GPU; another program's GPU
-                j = change_gpu_params(_prj(), j.id, body.get("gpu_share") or {})
+            # settings, where it runs (Run on: local or a cluster lane) and its GPU options in one change, each checked
+            # before any is made (a lane refused after a mask change had made the job again)
+            j = edit_job(prj, body["job"], settings=body.get("settings") or {},
+                         lane=(body.get("lane") or None) if "lane" in body else _KEEP,
+                         gpu_share=body.get("gpu_share") if "gpu_share" in body else None)
         _kick()
         return dict(job=j.name, status=j.status)
 
@@ -158,14 +157,21 @@ def add_routes(app, *, _bad_request, _batched, _check_rev, _guard_change, _kick,
         import sys
         found = _scheduler_commands()
         from .scheduler import CPU_JOBS, ONE_GPU
+        from .cluster import project_path_problem
         for ln in ls.values():                      # the GPU survey as the pages show it (lanes.survey_summary)
             ln["gpu_summary"] = lanes.survey_summary(ln)
+            ln["path_problem"] = project_path_problem(prj, ln)    # (why this project's jobs cannot go there: shown
+                                                                  # with the lane and where a job's lane is chosen)
+        from .gpu import cpu_install
         return dict(local=loc, lanes=list(ls.values()), kinds=lanes.kinds_info(), fields=LANE_FIELDS, cpu_jobs=list(CPU_JOBS),
+                    cpu_install=cpu_install(),       # (no GPU of its own: the forms leave the GPU section out)
                     one_gpu=list(ONE_GPU),
                     kind_names=LANE_KINDS, placeholders=list(lanes.PLACEHOLDERS), local_only=list(lanes.LOCAL_ONLY),
                     user_file=lanes.user_path(), project_file=os.path.join(prj.root, "project.json"),
                     project_root=prj.root, python_here=sys.executable, found=found, error=err,
                     defaults=lanes.DEFAULTS, default_lane=lanes.default_lane(prj))
+
+    machine_memo: dict = {}                          # (the queue's GPUs) -> (monotonic time, gpu_inventory's table)
 
     @app.get("/api/project/machine")
     def project_machine():
@@ -181,7 +187,15 @@ def add_routes(app, *, _bad_request, _batched, _check_rev, _guard_change, _kick,
             use = gpus_in_use(_prj(), pool)
         except Exception:                            # noqa: BLE001 - the page must still show
             use = {}
-        gl = gpu_inventory(pool)
+        # nvidia-smi's table kept 5 s (70-250 ms a call; asked at every New job form and Compute page open)
+        import time as _t
+        now, key = _t.monotonic(), tuple(pool) if isinstance(pool, (list, tuple)) else pool
+        hit = machine_memo.get(key)
+        if hit and now - hit[0] < 5.0:
+            gl = [dict(g) for g in hit[1]]
+        else:
+            gl = gpu_inventory(pool)
+            machine_memo.clear(); machine_memo[key] = (now, [dict(g) for g in gl])
         for g in gl:
             g["jobs"] = int(use.get(g["index"], 0))
         from .scheduler import machine_jobs_per_gpu
@@ -210,10 +224,11 @@ def add_routes(app, *, _bad_request, _batched, _check_rev, _guard_change, _kick,
             # INTERVAL_S) on a thread of its own, not per tab and poll - with 16 tabs and 20 jobs running it was ~45 %
             # of the request threads' time; a poll meanwhile answers with the last sample's
             key = (prj.root, last.get("t"))
+            raw = last["gpus"] = monitor.assign_slots([dict(g) for g in last["gpus"]])
 
             def on_gpus():
                 try:
-                    v = (key, monitor.jobs_on_gpus(prj, last["gpus"], rows=_rows(prj)),
+                    v = (key, monitor.jobs_on_gpus(prj, raw, rows=_rows(prj)),
                          {g["index"]: g for g in _ledger_view().get("gpus") or []})
                     monitor_state["on_gpus"] = v
                     return v
@@ -228,12 +243,16 @@ def add_routes(app, *, _bad_request, _batched, _check_rev, _guard_change, _kick,
                     monitor_state["on_busy"] = True
                     threading.Thread(target=on_gpus, daemon=True, name="monitor-jobs").start()
             on, lock = hit[1], hit[2]
-            last["gpus"] = [dict({k: v for k, v in g.items() if k != "procs"}, jobs=on.get(g["index"], []),
-                                 procs=len(g.get("procs") or []),
-                                 slots={k: lock[g["index"]][k] for k in ("used", "limit", "holders", "foreign", "excluded")}
-                                 if g["index"] in lock else None) for g in last["gpus"]]
-        slim = [dict(t=s["t"], cpu=s["cpu"], mem=s["mem_used_gb"],
-                     gpu=[[g["util"], g["mem_used_gb"]] for g in s.get("gpus") or []]) for s in hist[-40 if brief else None:]]
+            last["gpus"] = [dict({k: v for k, v in g.items() if k != "procs" and not k.startswith("_")},
+                                 jobs=on.get(g.get("id") or g["index"], []), procs=len(g.get("procs") or []),
+                                 slots={k: lock[g["slot"]][k] for k in ("used", "limit", "holders", "foreign", "excluded")}
+                                 if g.get("slot") in lock else None) for g in raw]
+        order = [g.get("id") for g in (hist[-1].get("gpus") or [])] if hist else []     # (a sample that lacks a device: None there)
+
+        def _hist(s):
+            by = {g.get("id"): g for g in s.get("gpus") or []}
+            return [[by[i]["util"], by[i]["mem_used_gb"]] if i in by else [None, None] for i in order]
+        slim = [dict(t=s["t"], cpu=s["cpu"], mem=s["mem_used_gb"], gpu=_hist(s)) for s in hist[-40 if brief else None:]]
         out = dict(now=time.time(), interval_s=monitor.INTERVAL_S, cpus=os.cpu_count(), last=last, history=slim)
         if not brief:
             try:

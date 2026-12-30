@@ -14,9 +14,12 @@ import re
 
 import numpy as np
 
+from .jobrules import (CLASS_BY_PARTICLES, IMPLIED_MAP, NO_INHERITED_POSES, START_MAP_INPUTS,  # noqa: F401
+                       TEMPLATE_CLASS_JOBS)
 from .project import SET_JOBS, Job, Project, class_table, has_classes
 from .jobinputs_core import (
     refused, _reg, type_holds, holds, TOMO_3D, input_refusal, parse_ref, subset_ref, ref_list, images_of, poses_of,
+    poses_inherited, POSES_FROM, poses_ranked, poses_classes, poses_candidates,
     drawn_from, drawn_uids, refinement_behind, resolve_particles, _fields, _truthy, _class_list, _uids,
     whole_class2d_of
 )
@@ -62,32 +65,80 @@ KEEPS_CLASSES = ("HeteroRefine", "Subtract", "SymExpand", "ExportParticles", "Pa
 
 
 def separate_frames(project: Project, q: Job | None) -> tuple[int, Job | None]:
-    """(M, the InitialModel) when the poses of job q are those of an InitialModel whose M > 1 models were built
-    independently (n_models > 1, seeds "independent", no relaxed symmetry: every model from its own share of the 2D
-    classes and its own random orientations, never aligned to each other - abinitio.run's independent_models), so
-    each model's poses are in a frame and hand of their own; q may also be a SymExpand of it. Else (0, None)."""
+    """(M, the job) when the poses of job q are of M > 1 classes that are each in a frame of their own: an InitialModel
+    whose models were built independently (mapframe.independent_models: n_models > 1, seeds "independent", no relaxed
+    symmetry - every model from its own share of the 2D classes and its own random orientations, never aligned to each
+    other: abinitio.run's independent_models), or a HeteroRefine / Class3D whose classes mapframe gives no common
+    frame (a search of every orientation against references in different frames, helical classes); q may also be a
+    SymExpand or Subtract of it (each row keeps its class).
+    Else (0, None). Which classes may be pooled: pooled_frames."""
+    from . import mapframe
     j = q
-    for _ in range(4):
-        if j is None or j.type != "SymExpand" or j.params.get("poses") in (None, "", 0):
+    for _ in range(6):                            # (through the jobs that carry each row's class with its poses)
+        if j is None or j.type not in ("SymExpand", "Subtract") or j.params.get("poses") in (None, "", 0):
             break
-        j = project.job(j.params["poses"])
-    if j is None or j.type != "InitialModel":
+        j = project.job(parse_ref(j.params["poses"])[0])
+    if j is None:
         return 0, None
     p = j.params or {}
-    M = int(p.get("n_models") or 1)
-    rf = str(p.get("relax_from") or "").strip().upper()
-    relaxed = bool(rf) and rf != "C1" and str(p.get("sym") or "C1").strip().upper() == "C1"
-    if M > 1 and str(p.get("seeds") or "independent") == "independent" and not relaxed:
-        return M, j
+    if j.type == "InitialModel":
+        return (int(p.get("n_models") or 1), j) if mapframe.independent_models(p) else (0, None)
+    if j.type in ("HeteroRefine", "Class3D") and has_classes(j):
+        try:
+            if mapframe.frame(project, j, 0) is not None:
+                return 0, None
+            n = class_count(project, j) or len(p.get("references") or ())
+            ids = [mapframe.frame(project, j, k) for k in range(1, n + 1)]
+            if n > 1 and (None in ids or len(set(ids)) > 1):    # (a class of no known frame: one of its own)
+                return n, j
+        except Exception:                       # noqa: BLE001 - not known: as before, no refusal
+            return 0, None
     return 0, None
 
 
+def local_frames_differ(project: Project, im: Job, used, refs) -> bool:
+    """Whether a HeteroRefine without global search - every reference scored at each particle's one pose - would
+    score poses of im (a job with a frame per class) against a map in another frame: the classes used are in more than
+    one frame (or one not known), or a reference is not in the frame of the one class used."""
+    from . import mapframe
+    used = [int(c) for c in used]
+    if not used or pooled_frames(project, im, used):
+        return True
+    f = mapframe.frame(project, im, used[0])          # (pooled_frames: every class used is in this one frame)
+    rs = [str(r).strip() for r in (refs if isinstance(refs, (list, tuple)) else ref_list(refs) if refs else ())]
+    for r in rs:
+        try:
+            g = mapframe.frame_of_file(project, r) if r.lower().endswith(MAP_EXT) else \
+                mapframe.frame(project, *mapframe._ref(project, r))
+        except (KeyError, ValueError, TypeError):
+            g = None
+        if not mapframe.same_frame(f, g):
+            return True
+    return False
+
+
+def pooled_frames(project: Project, im: Job, used) -> bool:
+    """Whether the classes used of a job with a frame per class (separate_frames) are in more than one frame (a class
+    of unknown frame counts as its own): their poses cannot go into one map."""
+    from . import mapframe
+    used = [int(c) for c in used]
+    if len(used) < 2:
+        return False
+    ids = [mapframe.frame(project, im, c) for c in used]
+    return None in ids or len(set(ids)) > 1
+
+
 def frames_text(im: Job, models) -> str:
-    """Why the particles of several independent models of InitialModel im cannot share one map, and what to choose."""
+    """Why the particles of several classes in frames of their own (independent ab initio models, classes searched
+    against references in different frames) cannot share one map, and what to choose."""
+    ks = ", ".join(str(int(m)) for m in models)
+    if im.type != "InitialModel":
+        return (f"the classes of {im.name} searched every orientation against references in different frames, so the "
+                f"poses of classes {ks} do not describe one map - choose one class (its class card where the job takes "
+                f"one, else a Select of that class), or classes of one reference")
     return (f"the models of {im.name} were built independently (n_models {im.params.get('n_models')}, seeds "
-            f"\"independent\"): each has its own frame and hand, so the poses of models "
-            f"{', '.join(str(int(m)) for m in models)} do not describe one map - choose the class of one model (its "
-            f"class card where the job takes one, else a Select of that class)")
+            f"\"independent\"): each has its own frame and hand, so the poses of models {ks} do not describe one map - "
+            f"choose the class of one model (its class card where the job takes one, else a Select of that class)")
 
 
 def pooled_models(project: Project, images: Job | None, q: Job, classes=()) -> list[int]:
@@ -164,6 +215,313 @@ def pending_class(c: Job, ks) -> None:
                          f"finished, or take all of its particles")
 
 
+def pose_source(project: Project, chosen: Job, images: Job, stored, reg: dict | None = None) -> int:
+    """The `poses_from` setting of a job that takes no poses but passes them on (Class2D): the alignment job chosen
+    as its particles (stored as that job's particle images, so the link would be lost); with the images job itself
+    given (a rerun, a copy, an edit: `stored` is the value the job had), the stored job while its particle images
+    are still these, else 0 - other particles were chosen."""
+    h = type_holds(chosen.type, reg)
+    if chosen.id != images.id and "poses" in h and "images" not in h:
+        return chosen.id
+    try:                                         # (only a job that holds 3D poses: another 2D classification of
+        q = project.job(parse_ref(stored)[0]) if stored not in (None, "", 0, "0") else None   # the same images is not one)
+        return q.id if q is not None and "poses" in holds(project, q, reg) \
+            and images_of(project, q, reg).id == images.id else 0
+    except (KeyError, ValueError, TypeError):
+        return 0
+
+
+START_MAP_SETTINGS = ("reference_map",)        # settings that name a start map by its file
+MAP_EXT = (".mrc", ".map", ".mrc.gz", ".map.gz", ".ccp4", ".mrcs")
+
+
+def start_maps(spec, ins: dict, settings: dict | None = None) -> list:
+    """What starts a job's map, as the user gave it: [("job", reference, class) | ("file", path, 0)] - the references
+    of every map input named reference... (Refine3D / LocalRefine / Class3D `reference`, HeteroRefine `references`:
+    one job, a list, or kept as a setting; the class from "job:class" or the setting <input>_class) and the files of
+    START_MAP_SETTINGS. A file is never read as a job, whatever its name. The one list behind inherited_start_left:
+    a job type with a new start-map input or setting is covered when it is named so, or listed there."""
+    out = []
+    st = settings or {}
+    for i in spec.inputs:
+        if i.kind != "map" or not (i.name.startswith("reference") or (spec.type, i.name) in START_MAP_INPUTS):
+            continue
+        try:
+            k = int(st.get(f"{i.name}_class") or 0)
+        except (TypeError, ValueError):
+            k = 0
+        for src in (ins, st):
+            v = src.get(i.name)
+            for r in (v if isinstance(v, (list, tuple)) else ref_list(v)):
+                r = str(r).strip()
+                if r.lower() in ("", "0", "none"):
+                    continue
+                job_ = re.fullmatch(r"\d+(_[^\s:/\\]*)?(:\d+)?", r) and not r.lower().endswith(MAP_EXT)
+                out.append(("job", r, k) if job_ else ("file", r, 0))   # (a job number or folder name; a map file
+                #                                                          stays a file, whatever its name)
+    names = {f.name for f in dataclasses.fields(spec.settings)} if dataclasses.is_dataclass(spec.settings) else set()
+    for k in START_MAP_SETTINGS:
+        if k in names and str(st.get(k) or "").strip():
+            out.append(("file", str(st[k]).strip(), 0))
+    return out
+
+
+def start_frames(project: Project, spec, ins: dict, settings: dict | None = None, q: Job | None = None,
+                 classes=(), search_new: bool = False) -> list:
+    """The frame id (mapframe) of every start map given, None for one whose frame is not known (a file from outside
+    the project's job folders, a reference that names no job); of a reference job, every map it can start the job
+    with (mapframe.reference_frames: the maps behind it; q, the poses job, with the classes its particles are in)."""
+    from . import mapframe
+    out = []
+    q = q if spec.type in CLASS_BY_PARTICLES else None     # (other jobs read a class map not chosen by the particles)
+    for kind, v, k in start_maps(spec, ins, settings):
+        try:
+            out += [mapframe.frame_of_file(project, v)] if kind == "file" else \
+                mapframe.reference_frames(project, v, k, q, classes, search_new,
+                                          whole=reads_whole(spec.type, settings or ins))
+        except (KeyError, ValueError, TypeError):
+            out.append(None)
+    return out
+
+
+def inherited_start_left(project: Project, spec, j: Job, q: Job, ins: dict, reg: dict | None = None,
+                         settings: dict | None = None, classes=(), known_only: bool = False) -> bool:
+    """Whether 3D poses q found UPSTREAM of the particles job j (poses_inherited: through a 2D classification, an
+    extraction ...) are left out of a job's default: when a start map was given (start_maps: a reference job or
+    jobs, a reference map file) that is not in the frame of those poses. Frames are compared by their recorded ids
+    (mapframe: the map's own record, the poses job's), so a map made at those poses - a reconstruction, a sharpened
+    or resampled map, the template they were matched with - keeps them, and a map turned into a symmetry frame,
+    another ab initio model, or a file from outside the project (no known frame) does not: the job then starts from
+    that map alone; the poses input given says otherwise. Poses j holds or names itself (a Select of a refinement)
+    are never left out. An export (NO_INHERITED_POSES) never takes them unasked: a selection of 2D classes is
+    exported as it was, with its 2D alignment. known_only: only a start map whose frame is known and another than the
+    poses' known frame counts (poses the user named: a known mismatch is refused, an unknown one is the user's call)."""
+    try:
+        if not poses_inherited(project, j, reg):
+            return False
+    except (KeyError, ValueError):
+        return False
+    if spec.type in NO_INHERITED_POSES:
+        return not known_only
+    from . import mapframe
+    st = settings or {}
+    ks = tuple(classes) or tuple(sorted(poses_classes(project, j, q)))    # (a frame per class - several ab initio
+    #                                              models, a search of every orientation per reference: the classes
+    #                                              these particles are in, by uid; not traced: unknown)
+    sn = _truthy(st.get("search_new", False))
+    frames = start_frames(project, spec, ins, settings, q, ks, sn)
+    if not frames and spec.type in IMPLIED_MAP:  # (no start map given: the poses job's own, as the job reads it)
+        frames = mapframe.reference_frames(project, q.id, _int(st.get("reference_class")), q, ks, sn,
+                                           whole=reads_whole(spec.type, st))
+    if not frames:
+        return False
+    pf = mapframe.poses_frame(project, q, classes)
+    if pf is None and not classes and ks:
+        pf = mapframe.poses_frame(project, q, ks)
+    if known_only:
+        return pf is not None and any(f is not None and f != pf for f in frames)
+    return any(not mapframe.same_frame(f, pf) for f in frames)
+
+
+def named_poses_refusal(project: Project, spec, j: Job, q: Job, ins: dict, reg: dict | None = None,
+                        settings: dict | None = None, classes=()) -> str:
+    """Why poses q named by the user cannot start a job on particles j ("" when they can): q is found upstream of j
+    (through a 2D classification ...) and a start map is in a known frame other than theirs - a map made elsewhere,
+    turned or moved, never one they fit (a named poses input is otherwise taken as named)."""
+    try:
+        if not any(q_.id == q.id and path for q_, path in poses_candidates(project, j, reg)[0]):
+            return ""
+    except (KeyError, ValueError):
+        return ""
+    if not inherited_start_left(project, spec, j, q, ins, reg, settings, classes, known_only=True):
+        return ""
+    return (f"{spec.type}: the start map is in another frame than the 3D poses of {q.name} (found upstream of "
+            f"{j.name}): choose a start map made at those poses, or leave the poses input empty to start from the "
+            f"map alone")
+
+
+def upstream_start(project: Project, spec, j: Job, q: Job, ins: dict, reg: dict | None = None,
+                   settings: dict | None = None, classes=()) -> Job | None:
+    """The poses found upstream of particles job j that this job starts from: q (poses_of) unless a start map in
+    another frame leaves it out - then the next poses job upstream that can be the default (poses_ranked) and is in
+    the frame of the start maps given, else None."""
+    if not inherited_start_left(project, spec, j, q, ins, reg, settings, classes):
+        return q
+    if spec.type in NO_INHERITED_POSES:
+        return None
+    for q2, _ in poses_ranked(project, j, reg):
+        if q2.id != q.id and not inherited_start_left(project, spec, j, q2, ins, reg, settings):
+            return q2
+    return None
+
+
+def _int(v) -> int:
+    try:
+        return int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def reads_whole(job_type: str, st: dict) -> bool:
+    """Whether a job reads the whole particle's map behind its reference (mapframe.WHOLE_MAP_READERS; a LocalRefine
+    only when it subtracts)."""
+    from . import mapframe
+    if job_type == "LocalRefine":
+        return _truthy((st or {}).get("subtract", True))
+    return job_type in mapframe.WHOLE_MAP_READERS
+
+
+POSES_CARRIED = "poses_carried"   # a job's parameter: its poses input is the one an earlier job found for itself
+# (jobs.poses_carried: an edit of other inputs, a graph copy) - checked at the run even when not upstream
+POSES_NAMED = "poses_named"   # a job's parameter: its poses input was named by the user when it was made (jobs.
+# _mark_named_poses; carried by a rerun, dropped when the queue points the poses at another job). Poses found upstream
+# of the particles and not so named are checked again when the job runs (upstream_poses_refusal)
+
+
+def upstream_poses_refusal(project: Project, job: Job, pj: Job, qj: Job, kept: int, total: int, classes=(),
+                           expanded: bool = False) -> str:
+    """Why a job cannot run at the 3D poses of qj found upstream of its particles pj ("" when it can; when the user
+    named qj; when qj holds or names its own poses for pj): fewer than POSES_COVER_MIN of its particles have a pose
+    there (kept of total, per particle; not with search_new, where the others search first - unless a class choice or
+    symmetry copies keep them out), or a start map given is not in the frame of those poses (mapframe, from the records
+    of the jobs that have run: the job may have been made on a prediction from their settings)."""
+    p = getattr(job, "params", None) or {}
+    from .jobinputs_core import POSES_COVER_MIN, poses_candidates
+    if _truthy(p.get(POSES_NAMED, False)):
+        spec_ = _reg().get(job.type)
+        if spec_ is None:
+            return ""
+        pp_ = dict(p)
+        if str(p.get("reference_map") or "").strip() and str(p.get("reference")).strip() == str(qj.id):
+            pp_.pop("reference", None)
+        return named_poses_refusal(project, spec_, pj, qj, pp_, None, pp_, classes)
+    try:
+        cands = poses_candidates(project, pj)[0]
+        upstream = any(q_.id == qj.id and path for q_, path in cands)
+        if not upstream and (not _truthy(p.get(POSES_CARRIED, False)) or any(q_.id == qj.id for q_, _ in cands)):
+            return ""                            # (named, or the particles job's own)
+    except (KeyError, ValueError):
+        return ""
+    again = (f"make the job again (without them it starts from the map alone), or name {qj.name} as its poses input "
+             f"to use them as they are")
+    joins = _truthy(p.get("search_new", False)) and not classes and not expanded
+    if upstream and total and kept < POSES_COVER_MIN * total and not joins:
+        return (f"{job.type}: {qj.name}, the 3D poses found upstream of {pj.name}, has poses for {kept:,} of its "
+                f"{total:,} particles now that it has run (under {POSES_COVER_MIN:.0%}): " + again)
+    spec = _reg().get(job.type)
+    if spec is None:
+        return ""
+    from . import mapframe
+    ks = tuple(classes) or tuple(sorted(poses_classes(project, pj, qj)))
+    sn = _truthy(p.get("search_new", False))
+    pp = dict(p)
+    if str(p.get("reference_map") or "").strip() and str(p.get("reference")).strip() == str(qj.id):
+        pp.pop("reference", None)                # (the maker stored the poses job; the file replaces its map)
+    frames = start_frames(project, spec, pp, pp, qj, ks, sn)
+    if not frames and spec.type in IMPLIED_MAP:
+        frames = mapframe.reference_frames(project, qj.id, _int(p.get("reference_class")), qj, ks, sn,
+                                           whole=reads_whole(spec.type, p))
+    if not frames:                               # (no start map: a Reconstruct)
+        return ""
+    pf = mapframe.poses_frame(project, qj, classes)
+    if pf is None and not classes and ks:
+        pf = mapframe.poses_frame(project, qj, ks)
+    if any(not mapframe.same_frame(f, pf) for f in frames):
+        return (f"{job.type}: the start map is not in the frame of the 3D poses of {qj.name}, found upstream of "
+                f"{pj.name} (known now that the jobs before this one have run: a map turned or moved into a symmetry "
+                f"frame, another class's map ...): " + (again if pf is None or None in frames else
+                                                        "make the job again (without them it starts from the map "
+                                                        "alone), or choose a start map made at those poses"))
+    return ""
+
+
+def same_frame(project: Project, r: Job, q: Job, r_class: int = 0, q_classes=()) -> bool:
+    """Whether map job r's map (class r_class) is in the frame of poses job q's poses: their recorded frame ids
+    (mapframe) are the same."""
+    from . import mapframe
+    return mapframe.same_frame(mapframe.frame(project, r, r_class), mapframe.poses_frame(project, q, q_classes))
+
+
+from .jobrules import CLASS_HELIX_TYPES, HELICAL_CLASS_SOURCES  # noqa: E402  (the rule book)
+
+
+def class_helix(project, job_type: str, ref) -> dict:
+    """The helical settings a job of job_type made on one class ("job:class") of a HeteroRefine with helical classes
+    continues with: the class's refined rise / twist, point group and diameter (helparams.class_settings); {} for any
+    other job, type or reference (a class out of range: the input check refuses it)."""
+    if isinstance(ref, (list, tuple)):
+        ref = ref[0] if len(ref) == 1 else None
+    if job_type not in CLASS_HELIX_TYPES or ref in (None, "", 0) or "," in str(ref):
+        return {}
+    try:
+        jr, k = parse_ref(ref)
+        j = project.job(jr)
+    except (KeyError, ValueError, TypeError):
+        return {}
+    if j.type not in HELICAL_CLASS_SOURCES or not k:
+        return {}
+    from .helparams import class_settings
+    try:
+        return class_settings(project.summary_of(j), j.params, int(k))
+    except ValueError:
+        return {}
+
+
+def _class_screw(project, spec, inputs: dict, ins: dict, given: dict, st: dict, fields, helix) -> None:
+    """A Refine3D on one class of a HeteroRefine with helical classes (the poses job and one class, however the class
+    was given: "job:class" as particles or poses, the job with one class listed, or a selection holding one class's
+    particles): the class's own screw in the settings left at their defaults when no rise is given (class_helix) - a
+    helical class refined without it is refined wrongly. A helix job named with another screw is refused, not taken
+    (the form preselects the newest one)."""
+    from .helparams import rise_given
+    poses_in = next((x for x in spec.inputs if x.kind == "poses"), None)
+    pq = ins.get(poses_in.name) if poses_in is not None else None
+    if pq in (None, "", 0, "0", "none"):
+        return
+    try:
+        jr, k = parse_ref(pq)
+    except (ValueError, TypeError):
+        return
+    try:
+        pj = project.job(jr)
+    except (KeyError, ValueError):
+        return
+    if pj.type not in HELICAL_CLASS_SOURCES or spec.type not in CLASS_HELIX_TYPES:
+        return
+    cls = sorted(set(_class_list(st.get("classes")) if "classes" in fields else []))
+    if not k and len(cls) == 1:
+        k = cls[0]
+    pin = next((x for x in spec.inputs if x.kind == "particles"), None)
+    if not k and not cls and pin is not None:          # a selection of its particles: the classes they are in
+        try:
+            src = project.job(parse_ref((inputs or {}).get(pin.name))[0])
+        except (KeyError, ValueError, TypeError):
+            src = None
+        if src is not None and src.id != pj.id:
+            from .jobinputs_core import poses_classes
+            in_cls = poses_classes(project, src, pj)
+            k = in_cls[0] if len(in_cls) == 1 else 0
+    hx = class_helix(project, spec.type, f"{jr}:{k}") if k else {}
+    if not hx:
+        return
+    if helix not in (None, "", 0, "0", "none"):
+        from .helindexjob import fill_settings, helix_text
+        hid, held = fill_settings(project, spec, helix, {})
+        r, t, sy = held["helical_rise_a"], held["helical_twist_deg"], str(held["helical_sym"]).upper()
+        if abs(r - hx["helical_rise_a"]) > 5e-4 * r + 1e-6 or abs(abs(t) - abs(hx["helical_twist_deg"])) > 5e-3 \
+                or sy != hx["helical_sym"]:
+            own = dict(rise_a=hx["helical_rise_a"], twist_deg=hx["helical_twist_deg"], sym=hx["helical_sym"])
+            raise ValueError(f"{spec.type}: the particles are class {k} of {project.job(jr).name}, refined with its own "
+                             f"helical symmetry ({helix_text(own)}), but the helix input names job {hid:03d} "
+                             f"({helix_text(dict(rise_a=r, twist_deg=t, sym=sy))}). Clear the helix input to refine "
+                             f"with the class's symmetry, or type the values to refine with")
+    if rise_given(given):                           # (a matching helix job: the class's hand and diameter still go on)
+        return
+    for f, v in hx.items():
+        if f in fields and str(given.get(f) if given.get(f) is not None else "").strip().upper() in ("", "0", "0.0", "C1"):
+            given[f] = st[f] = v
+
+
 def apply(project: Project, spec, inputs: dict, settings: dict, reg: dict | None = None) -> tuple[dict, dict]:
     """A job's inputs as the user gave them (particles = any job with particles or poses, "job:class" references,
     lists for many inputs) -> (inputs, settings) as make() takes them: particles = the images job and poses = the
@@ -236,6 +594,7 @@ def apply(project: Project, spec, inputs: dict, settings: dict, reg: dict | None
             continue
         if i.setting and i.kind == "helix":         # a chosen helical symmetry: fills the helical settings left
             hv = v if v not in (None, "", 0, "0", "none") else st.get(i.name)     # at their defaults (helindexjob)
+            _class_screw(project, spec, inputs, ins, given, st, fields, hv)      # (one class of a helical HeteroRefine first)
             ins.pop(i.name, None)
             if hv in (None, "", 0, "0", "none"):
                 if i.name in st:
@@ -275,7 +634,22 @@ def apply(project: Project, spec, inputs: dict, settings: dict, reg: dict | None
         if i.kind == "particles" and "poses" not in i.require and holds(project, j, reg) & {"images", "poses"}:
             r = resolve_particles(project, v, reg)
             ins[i.name] = r["images"].id
+            if POSES_FROM in fields and poses_in is None:
+                st[POSES_FROM] = pose_source(project, j, r["images"], st.get(POSES_FROM), reg)
             q = r["poses"] or tomo_poses(j)
+            if q is not None and r["poses"] is not None and q.id != j.id:   # found upstream: not with a start map
+                q = upstream_start(project, spec, j, q, ins, reg, st,       # in another frame (of the classes
+                                   _class_list(st.get("classes")) if "classes" in fields else ())   # taken)
+            named_ = ins.get(poses_in.name) if poses_in is not None else None
+            if named_ not in (None, "", 0, "0", "none") and r["poses"] is not None:   # (q: None when left out)
+                try:
+                    qn_ = project.job(parse_ref(named_)[0])
+                except (KeyError, ValueError):
+                    qn_ = None
+                why_ = qn_ is not None and named_poses_refusal(
+                    project, spec, j, qn_, ins, reg, st, _class_list(st.get("classes")) if "classes" in fields else ())
+                if why_:
+                    raise ValueError(why_)
             if poses_in is not None and ins.get(poses_in.name) in (None, "", 0) and q is not None and not no_poses:
                 if q.type in poses_in.types:
                     ins[poses_in.name] = q.id
@@ -326,27 +700,35 @@ def apply(project: Project, spec, inputs: dict, settings: dict, reg: dict | None
     # InitialModel, two models of 3,187 / 781: global search off moved 11 particles between classes, on 437, class 1
     # 6.53 -> 6.13 A) - the classes stay the ab initio models, frozen by the frame mismatch
     hetero_local = spec.type == "HeteroRefine" and not _truthy(st.get("global_search", True))
-    if poses_in is not None and ins.get(poses_in.name) not in (None, "", 0) and (
-            spec.type not in KEEPS_CLASSES or hetero_local):
-        # poses of several independently built InitialModel models: each model's in its own frame and hand, so no
-        # one map, refinement, classification or variability fits them together (a Reconstruct of both models of a
-        # beta-gal InitialModel at their poses)
-        q = project.job(parse_ref(ins[poses_in.name])[0])
-        M, im = separate_frames(project, q)
-        if M:
-            pin = next((x for x in spec.inputs if x.kind == "particles"), None)
-            imj = project.job(ins[pin.name]) if pin is not None and ins.get(pin.name) not in (None, "", 0) else None
-            cls_ = _class_list(st.get("classes")) if "classes" in fields else []
-            used = pooled_models(project, imj, q, cls_)
-            if len(used) > 1 and hetero_local:
-                raise ValueError(f"HeteroRefine with global_search off keeps each particle's pose for every reference, "
-                                 f"but the models of {im.name} were built independently, each in its own frame and "
-                                 f"hand: a particle of one model has no pose for the others, so the classes cannot "
-                                 f"exchange particles. Turn global_search on (the default: every class searches all "
-                                 f"orientations first), or make the models with seeds \"consensus\", or refine each "
-                                 f"model alone (a Select of its class)")
-            if len(used) > 1:
-                raise ValueError(f"{spec.type} cannot take the poses of {q.name}: " + frames_text(im, used))
+    # poses of classes in frames of their own (several independently built InitialModel models, HeteroRefine classes
+    # searched against references in different frames): no one map, refinement, classification or variability fits
+    # them together (a Reconstruct of both models of a beta-gal InitialModel at their poses). A job keeping its
+    # classes apart takes them, except a HeteroRefine without global search: it scores every particle against every
+    # reference at its one pose, and a particle of one class has no pose for the others' maps
+    q = project.job(parse_ref(ins[poses_in.name])[0]) \
+        if poses_in is not None and ins.get(poses_in.name) not in (None, "", 0) else None
+    M, im = separate_frames(project, q) if q is not None else (0, None)
+    if M and (spec.type not in KEEPS_CLASSES or hetero_local):
+        pin = next((x for x in spec.inputs if x.kind == "particles"), None)
+        imj = project.job(ins[pin.name]) if pin is not None and ins.get(pin.name) not in (None, "", 0) else None
+        cls_ = _class_list(st.get("classes")) if "classes" in fields else []
+        used = pooled_models(project, imj, im if q.type == "Subtract" else q, cls_)
+        local_mixed = hetero_local and local_frames_differ(project, im, used, st.get("references") or
+                                                           ins.get("references"))
+        if local_mixed and im.type != "InitialModel":   # (every reference scored at each particle's one pose)
+            raise ValueError(f"HeteroRefine with global_search off keeps each particle's pose for every reference, "
+                             f"but the classes of {im.name} are each in a frame of their own: a particle of one class "
+                             f"has no pose for the maps of the others. Turn global_search on, or refine each class alone "
+                             f"(a Select of its class)")
+        if local_mixed:
+            raise ValueError(f"HeteroRefine with global_search off keeps each particle's pose for every reference, "
+                             f"but the models of {im.name} were built independently, each in its own frame and "
+                             f"hand: a particle of one model has no pose for the others, so the classes cannot "
+                             f"exchange particles. Turn global_search on (the default: every class searches all "
+                             f"orientations first), or make the models with seeds \"consensus\", or refine each "
+                             f"model alone (a Select of its class)")
+        if pooled_frames(project, im, used):
+            raise ValueError(f"{spec.type} cannot take the poses of {q.name}: " + frames_text(im, used))
     # poses of an InitialModel that drew max_particles of its input at random: every particle of the input is refined
     # (the rest search all orientations first), unless the settings say otherwise (CB1 end to end: a Refine3D from the
     # InitialModel refined 99,916 of 915,394 selected particles, records/benchmarks/cb1-end-to-end.md)
@@ -538,7 +920,13 @@ def check_made(project: Project, spec, inputs: dict, s, given: dict | None = Non
             st = _ref_job(project, inputs.get("stacks"))  # the tomography jobs: tilt stacks with their poses
             return st if st is not None and st.type == "TomoClass3D" else None
         from .reconstruct import default_poses         # (an Extract of template-matched picks: their poses)
-        return default_poses(project, pj)
+        q = default_poses(project, pj)
+        # poses found upstream that apply left out (an export, another start map) are not found again here: a classes
+        # setting then names the particles' own classes, as it did (an export of 2D classes [2] kept every particle)
+        if q is not None and q.id != pj.id:
+            q = upstream_start(project, spec, pj, q, inputs, reg,
+                               dataclasses.asdict(s) if dataclasses.is_dataclass(s) else {})
+        return q
 
     if spec.type == "InitialModel":                 # start and input together (classes need 2D classes): what make
         c_ = _ref_job(project, inputs.get("class2d"))   # refuses, refused here too, so a check says it (api / MCP)
@@ -638,7 +1026,7 @@ def check_made(project: Project, spec, inputs: dict, s, given: dict | None = Non
 
     # -- Pick: the templates job and its classes
     tj = _setting_job(project, val("templates")) if "template_classes" in fields else None   # (ManualPick: a count)
-    if tj is not None and tj.type not in ("Class2D", "ClassAverages", "Select") \
+    if tj is not None and tj.type not in TEMPLATE_CLASS_JOBS \
             and not {"map", "templates"} & set(holds(project, tj, reg)):
         raise ValueError(f"{spec.type}: templates must be 2D class averages (Class2D, a Select of its classes, "
                          f"ClassAverages), projections (Generate projections) or a job holding a map, not {tj.name}")
@@ -658,7 +1046,7 @@ def check_made(project: Project, spec, inputs: dict, s, given: dict | None = Non
     if tk:
         if tj is None and not ("template_file" in fields and val("template_file")):
             drop("template_classes", "no templates are chosen")
-        elif tj is not None and tj.type in ("Class2D", "ClassAverages", "Select"):
+        elif tj is not None and tj.type in TEMPLATE_CLASS_JOBS:
             n, own = classes_2d(project, tj)
             if tj.type == "Select" and own is not None:
                 miss = [k for k in tk if k not in own]
@@ -686,6 +1074,9 @@ def check_made(project: Project, spec, inputs: dict, s, given: dict | None = Non
     # -- a mask setting naming a job: it must hold a mask
     if "mask" in fields:
         mj = _setting_job(project, val("mask"))
+        if mj is not None and mj.status == "deleted":
+            raise ValueError(f"{spec.type}: {_label(spec, 'mask')} names {mj.name}, which is in the Trash. Restore it, "
+                             f"or choose another MaskCreate job, a .mrc file, or a keyword")
         if mj is not None and "mask" not in holds(project, mj, reg):
             raise ValueError(f"{spec.type}: {_label(spec, 'mask')} names {mj.name}, which holds no mask. Choose a "
                              f"MaskCreate job (or a job that wrote the mask it used), a .mrc file, or a keyword")

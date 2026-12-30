@@ -56,6 +56,41 @@ def test_run_exit_status_and_accept(tmp_path, monkeypatch):
     assert rg.main(["run", cfg]) == 0                        # now the baseline itself
 
 
+def test_a_noisy_case_is_judged_on_the_mean_of_its_repeats(tmp_path, monkeypatch):
+    """A case with "repeats": 3 runs three times and is judged on the mean (one run of a case whose repeats spread
+    0.0035 is 0.0045 under a baseline that is the mean: REGRESSION on that run alone); the row keeps each run's score,
+    their spread and jobs, `accept` takes the mean. A case without repeats runs once, as before; a real drop of the
+    mean is still a regression."""
+    import celeris.cli
+    monkeypatch.setattr(celeris.cli, "_hold_gpus", lambda *a, **k: None)
+    scores = iter([0.6094, 0.6129, 0.6129])
+    calls = []
+
+    def fake(case, tag, keep, log):
+        calls.append(case["name"])
+        return {"case": "a", "job": f"j{len(calls)}", "seconds": 10.0 * len(calls), "mm_3.5_3": next(scores)}
+    monkeypatch.setattr(rg, "run_case", fake)
+    one = _cfg(tmp_path, baseline=0.6139)
+    assert rg.main(["run", one, "--no-honesty"]) == 1 and len(calls) == 1      # one run: 0.6094, -0.0045
+    scores = iter([0.6094, 0.6129, 0.6129])
+    calls.clear()
+    cfg = _cfg(tmp_path, baseline=0.6139, repeats=3)
+    assert rg.main(["run", cfg, "--no-honesty"]) == 0 and len(calls) == 3
+    row = json.loads(open(tmp_path / "guard.jsonl", encoding="utf-8").read().splitlines()[-1])
+    assert row["mm_3.5_3"] == 0.61173 and row["runs"] == [0.6094, 0.6129, 0.6129] and row["spread"] == 0.0035
+    assert row["jobs"] == ["j1", "j2", "j3"] and row["seconds"] == 20.0 and row["verdict"] == "ok"
+    assert rg.main(["accept", cfg]) == 0
+    assert json.load(open(cfg, encoding="utf-8"))["cases"][0]["baseline"] == 0.61173
+    scores = iter([0.6060, 0.6070, 0.6065])
+    assert rg.main(["run", cfg, "--no-honesty"]) == 1                           # the mean 0.6065: -0.0052
+    for bad in (None, float("nan")):                                           # a repeat without a score: FAILED,
+        scores = iter([0.6139, bad, 0.6139])                                    # not the first run's score
+        assert rg.main(["run", cfg, "--no-honesty"]) == 2
+        row = json.loads(open(tmp_path / "guard.jsonl", encoding="utf-8").read().splitlines()[-1])
+        assert row["verdict"] == "FAILED" and "no score" in row["error"]
+    assert rg.verdict(rg.load(one)["cases"][0], {"mm_3.5_3": float("nan")}) == "no score"
+
+
 def test_failed_case_exit_2(tmp_path, monkeypatch):
     import celeris.cli
     monkeypatch.setattr(celeris.cli, "_hold_gpus", lambda *a, **k: None)

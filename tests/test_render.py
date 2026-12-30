@@ -101,7 +101,8 @@ def test_graphics_keys_match_the_viewer():
     from pathlib import Path
     if not shutil.which("node"):
         pytest.skip("needs node")
-    js = Path(viewspec.__file__).parent / "web/volume.js"
+    import volumejs
+    js = volumejs.bundle()
     src = ("global.window = {}; require(process.argv[1]); const G = window.CelerisVolume; "
            "process.stdout.write(JSON.stringify({r: G.GRAPHICS_RANGES, c: G.GRAPHICS_CHOICES, d: Object.keys(G.GRAPHICS_DEFAULTS)}));")
     d = json.loads(subprocess.run(["node", "-e", src, str(js)], capture_output=True, text=True, timeout=20, check=True, encoding="utf-8").stdout)

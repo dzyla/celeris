@@ -535,7 +535,8 @@ def test_filled_frequencies_are_hermitian(monkeypatch):
     assert float(d[G // 2, G // 2, 1]) == 0.0 and float(d[G // 2, G // 2, 0]) != 0.0
 
 
-@pytest.mark.skipif(not gpu.is_gpu(gpu.default()), reason="both halves at once only on a GPU")
+@pytest.mark.skipif(not gpu.is_gpu(gpu.default()) or gpu.kind() == "mps",
+                    reason="both halves at once only on a GPU with side streams (none on MPS: one after the other)")
 def test_both_halves_at_once_give_the_numbers_one_after_the_other(monkeypatch):
     """denmod.reference_prior's apply runs the two halves at once (side streams) when both fit: the modified halves
     and the records are those of running them one after the other (CELERIS_REFDENMOD_PARALLEL=0)."""
@@ -559,7 +560,8 @@ def test_both_halves_at_once_give_the_numbers_one_after_the_other(monkeypatch):
     assert ra == rb
 
 
-@pytest.mark.skipif(not gpu.is_gpu(gpu.default()), reason="both halves at once only on a GPU")
+@pytest.mark.skipif(not gpu.is_gpu(gpu.default()) or gpu.kind() == "mps",
+                    reason="both halves at once only on a GPU with side streams (none on MPS: one after the other)")
 def test_both_halves_at_once_retry_after_out_of_memory(monkeypatch):
     """A half whose noise sample ran out of memory beside the other is made again alone - its sample too (not the
     stored out-of-memory error raised a second time) - and gives the numbers of one after the other."""

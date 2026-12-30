@@ -76,7 +76,8 @@ at the frame's own resolution got worse (at 8 Å, bodies fitted to the 16 Å map
 model is undone whatever the fit says: one that stretches a bond between bodies by more than 8 Å, or that pushes more
 than 2 % of the residues (and at least 5) to within 3 Å of another body's Cα atoms, since the density at the atoms can
 rise when bodies pile into the densest part of a coarse map. Why the stage is needed: on simulated frames of
-beta-galactosidase (PDB 6CVM) with domain 5 turned by 7.5° at 6 Å, the flexible fit alone recovered 1.6° of it.
+beta-galactosidase (PDB 6CVM) with domain 5 turned at 6 Å, the flexible fit alone recovered less of the turn than the
+fit after the rigid stage (`scripts/modelmorph_eval.py maps`).
 
 **The motion analysis** then reads the fitted trajectory, one point per residue per frame. Between the two most
 different frames:
@@ -124,8 +125,8 @@ $$(I - R)\, p = t - \tau u$$
    reference distances are those of this frame's rigid-body fit (`elastic_to` fit), of the input model (start) or of
    the previous frame (previous). The input model's helix and strand backbone hydrogen bonds (N to O at 2.9 Å) are
    kept by a robust restraint of fixed weight (a large change costs a bounded amount); restraints on all of a chain's
-   atom pairs within 5 Å exist but are off, because at 8 Å they raised the Cα rmsd (1.16 to 1.57 Å) and the
-   Ramachandran outliers (0.29 to 1.37 %) on a simulated hinge. The history records the share of the input's hydrogen
+   atom pairs within 5 Å exist but are off, because at 8 Å they raised the Cα rmsd and the Ramachandran outliers on a
+   simulated hinge. The history records the share of the input's hydrogen
    bonds still under 3.5 Å in each frame.
 6. Geometry statistics per frame; with `validate`, CC_mask at the frame's resolution, mean Q-score (Pintilie et al. 2020) and per-residue CC
    ([[modelvalidate]]).
@@ -166,12 +167,12 @@ A rigid motion as a screw (angle, axis, translation along it, a point on the axi
 | `frame_kind`, `n_bins` | series, 4 | Frames from the input as given (series: a fast preview, not cross-validated) or, on a Modes3D input, bins: a ModeMaps job of `n_bins` bins along `mode` is queued and its reconstructed bin maps are fitted (half maps: the noise floor of *What changes*). |
 | `mode`, `n_frames`, `series_range` | 0, 10, 2 | A Modes3D (or series) input: which mode (0: the mode of a one-mode series, else mode 1; a series of several modes without mode 1 is refused until one of its modes is given), and the series made along it (frames over $\pm$ range standard deviations). |
 | `resolution_a` | 0 | The frames' resolution, the blur of the map target (Å; 0: from the modes' half-set agreement, or the bins' FSC). |
-| `elastic_weight` | 1.0 | The brake: 0 lets the model follow every bump of a noisy frame; larger keeps bodies stiff. On a simulated rigid hinge, 0 to 10 gave the same angles. |
+| `elastic_weight` | 1.0 | The brake: 0 lets the model follow every bump of a noisy frame; larger keeps bodies stiff. On the simulated hinge (15° at 6 Å, frames without noise, started from the unturned model), 0 to 10 recovered 14.8° to 12.8° of the 15° turn: a stiffer network lags (`scripts/modelmorph_eval.py maps`). |
 | `elastic_to` | fit | The network's distances: fit (this frame's rigid-body result: bodies keep their shape, interfaces may change), start, or previous. Without a rigid stage, fit is the frame's start, and the history says so (`elastic_reference`). |
 | `elastic_cutoff_a` | 10 | Residue pairs closer than this are tied (Å). |
 | `map_weight` | 0 | 0: chosen by trials on the first frame, then fixed. |
-| `iters` | 200 | L-BFGS iterations per blur and frame (100 lagged behind a 10° turn). |
-| `rigid_bodies` | 2,4 | The rigid stage's granularities, coarse to fine; empty: off. On the simulated 7.5° turn at 6 Å: 2 then 4 bodies gave 6.75°, 2 alone 5.28°, 4 alone 6.36°. |
+| `iters` | 200 | L-BFGS iterations per blur and frame. |
+| `rigid_bodies` | 2,4 | The rigid stage's granularities, coarse to fine; empty: off. On the simulated 7.5° turn at 6 Å: 2 then 4 bodies gave 5.55°, 2 alone 5.55°, 4 alone 2.53°, no rigid stage 2.52° (`scripts/modelmorph_eval.py maps`). |
 | `domains` | auto | The analysis' bodies: auto (from the motion), chains, or residue ranges "A:1-200, A:300-350; A:201-299; B". |
 | `max_domains` | 4 | The most bodies the automatic analysis finds. |
 | `validate` | on | CC_mask and Q-scores per frame ([[modelvalidate]]). |
@@ -182,17 +183,17 @@ A rigid motion as a screw (angle, axis, translation along it, a point on the axi
 ## Reading the results
 
 - **The angles are approximate.** On a simulated hinge (beta-galactosidase, PDB 6CVM, domain 5 turned from 0 to 15° in
-  11 frames made as maps without noise), started from the middle frame's true model, the job recovers the turn with a
-  mean error of 0.05° at 4 Å and 0.27° at 8 Å and finds the hinge residues; started from the unturned model (a first
-  step of 7.5° into the middle frame) the mean errors are 0.08° and 1.58°. With noise of twice the map's standard
-  deviation at 8 Å it can lose a frame (one frame 10.7° off). Through simulated particles and Modes3D (40,000 particles, the hinge turned from 0 to 15°, 8 Å) a series
-  along the mode found the right moving domain (290 residues, domain 5) but read 5.9° of the series' 12.3°: a linear
-  mode represents a rotation only to first order ([[statepathway]]), and a series' frames are blends of two states
-  (version 0.4.2: 8.6 to 2.8°, 5.9° of 12.3°). A path through the mean mode coordinates (all three modes) of five bins
-  of the true turn (0 - 3, ..., 12 - 15°) read 2.5 to 10.2° of the true 1.5 to 13.5° (7.7° of 12°; not monotonic past
-  about 6°: 3.6° at the 8.9° frame), C-alpha rmsd 1.0 - 1.7 Å to the true models (version 0.4.2; record
-  modelmorph-path). Read the domains as the result and the angles as approximate, larger turns as underestimated (one
-  RTX 4500 Ada GPU).
+  11 frames made as maps without noise), the job recovers the turn closely at 4 Å and less closely at 8 Å, and
+  finds the hinge residues (`scripts/modelmorph_eval.py maps`); the error grows when the fit starts from the unturned
+  model and when noise is added. Through simulated particles and Modes3D (40,000 particles, the hinge turned from 0
+  to 15°, 8 Å) a series along the mode found the right moving domain (290 residues, domain 5) but read 6.2° of the
+  series' 12.3°: a linear mode represents a rotation only to first order ([[statepathway]]), and a series' frames are
+  blends of two states (8.7 to 2.5°). A path through the mean mode coordinates (all three
+  modes) of five bins of the true turn (0 - 3, ..., 12 - 15°) read 2.4 to 9.5° of the true 1.5 to 13.5° (7.1° of 12°;
+  not monotonic past about 5°: 3.1° at the 8.9° frame), C-alpha rmsd 0.9 - 1.8 Å to the true models
+  (scripts/modelmorph_eval.py chain, one RTX A5000 GPU;
+  [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelmorph-path.md), data file
+  records/data/modelmorph-path-044.json). Read the domains as the result and the angles as approximate, larger turns as underestimated.
 - **A jump warning** (one step between frames more than 4x the median step) means the frames fade density from one
   place to another rather than move it - what a linear mode does with a motion larger than the resolution. More
   frames show it better; for bins and paths see *Reading a series as a movie* below.
@@ -279,8 +280,9 @@ mode to follow; there the Modes3D job is chosen as the frames with the mode.
   check [[modes3d]]'s half-set $|cc|$ first, and heed the noise warning.
 - **A model not placed in the frames**: keep `dock` auto; a deposited model is in its own frame.
 - **Reading a series as a movie**: a series' frames are blends of two states, and the span of the motion read from
-  them can fall short of the true one (5.9° of 12.3° on the simulated hinge above). On the same hinge, the path through the
-  bins' mean mode coordinates recovered 7.7° of 12° in version 0.4.2, with a chain C-alpha rmsd of 1.0 to 1.7 Å.
+  them can fall short of the true one (6.2° of 12.3° on the simulated hinge above). On the same hinge, the path through the
+  bins' mean mode coordinates recovered 7.1° of 12°, with a chain C-alpha rmsd of 0.9 to 1.8 Å
+  (scripts/modelmorph_eval.py chain; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/modelmorph-path.md)).
   The fitted angles did not increase monotonically. Check the fit and the bonds in each frame.
 - **Side chains**: frames at 6 to 12 Å do not define them; read backbone and domain motions only. Side-chain
   hydrogen bonds and salt bridges under *What changes* are marked "model only": where the model's side chains end up,

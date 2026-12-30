@@ -89,7 +89,7 @@ two halves' slopes agree.
 Every subset keeps the poses found with *all* particles, so a small subset's map is better than a refinement of that
 subset alone could make it. `refine_subsets` measures the effect: beta-galactosidase (EMPIAR-10204, 5,143 particles) at 250 particles 3.82 Å
 fixed vs 4.09 Å refined, B 115 ± 3 vs 98 ± 3 Å²; HCN1 (EMPIAR-10081, 39,352 particles) at 5,465 particles 5.85 vs
-6.68 Å, at 10,553 4.66 vs 5.97 Å, B 233 ± 25 vs 221 ± 37 Å². The curve is optimistic at small counts; B moves less.
+6.68 Å, at 10,553 4.66 vs 5.97 Å, B 233 ± 25 vs 221 ± 37 Å² ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-spa-runs.md)). The curve is optimistic at small counts; B moves less.
 
 ### Counting
 

@@ -1,0 +1,12 @@
+{"job": "r49_l_sub", "variant": "R (S^T x - v)", "contrast": "as made", "mm_fsc05_a": 251.52, "mm_8_6": -0.795, "mm_6_4_5": -0.832, "mm_4_5_3_6": -0.6}
+{"job": "r49_l_sub", "variant": "R (S^T x - v)", "contrast": "negated", "mm_fsc05_a": 3.86, "mm_8_6": 0.795, "mm_6_4_5": 0.832, "mm_4_5_3_6": 0.6}
+{"job": "r49_l_sub", "variant": "R^T (S^T x - v)", "contrast": "as made", "mm_fsc05_a": 251.52, "mm_8_6": -0.002, "mm_6_4_5": 0.003, "mm_4_5_3_6": 0.013}
+{"job": "r49_l_sub", "variant": "R^T (S^T x - v)", "contrast": "negated", "mm_fsc05_a": 87.41, "mm_8_6": 0.002, "mm_6_4_5": -0.003, "mm_4_5_3_6": -0.013}
+{"job": "r49_l_sub", "variant": "mirrored z of the first", "contrast": "as made", "mm_fsc05_a": 251.52, "mm_8_6": -0.016, "mm_6_4_5": -0.017, "mm_4_5_3_6": -0.009}
+{"job": "r49_l_sub", "variant": "mirrored z of the first", "contrast": "negated", "mm_fsc05_a": 82.94, "mm_8_6": 0.016, "mm_6_4_5": 0.017, "mm_4_5_3_6": 0.009}
+{"job": "r49_l_sub_r", "variant": "R (S^T x - v)", "contrast": "as made", "mm_fsc05_a": 251.52, "mm_8_6": -0.798, "mm_6_4_5": -0.841, "mm_4_5_3_6": -0.698}
+{"job": "r49_l_sub_r", "variant": "R (S^T x - v)", "contrast": "negated", "mm_fsc05_a": 3.56, "mm_8_6": 0.798, "mm_6_4_5": 0.841, "mm_4_5_3_6": 0.698}
+{"job": "r49_l_sub_r", "variant": "R^T (S^T x - v)", "contrast": "as made", "mm_fsc05_a": 251.52, "mm_8_6": -0.001, "mm_6_4_5": -0.005, "mm_4_5_3_6": 0.012}
+{"job": "r49_l_sub_r", "variant": "R^T (S^T x - v)", "contrast": "negated", "mm_fsc05_a": 87.92, "mm_8_6": 0.001, "mm_6_4_5": 0.005, "mm_4_5_3_6": -0.012}
+{"job": "r49_l_sub_r", "variant": "mirrored z of the first", "contrast": "as made", "mm_fsc05_a": 251.52, "mm_8_6": -0.021, "mm_6_4_5": -0.016, "mm_4_5_3_6": -0.017}
+{"job": "r49_l_sub_r", "variant": "mirrored z of the first", "contrast": "negated", "mm_fsc05_a": 83.48, "mm_8_6": 0.021, "mm_6_4_5": 0.016, "mm_4_5_3_6": 0.017}

@@ -162,7 +162,8 @@ def _clf(path, monkeypatch, bits, res_a=0.0, tmp=""):
     with monkeypatch.context() as m:
         m.setattr(engine, "gpu_free", lambda dev: 0)             # host store
         clf = Classifier2D(src, prm, devices=(gpu.default(),), log=lambda *a: None)
-    clf._wait_loaded(clf.N)
+        # The loader thread also reads gpu_free to choose its FFT batch size.
+        clf._wait_loaded(clf.N)
     return clf
 
 
@@ -387,6 +388,10 @@ def test_disk_tier_space_goes_with_the_store(tmp_path, monkeypatch, network):
     from celeris import fsinfo
     if not os.path.isdir("/proc/self/fd"):
         pytest.skip("needs /proc")
+    if not network and fsinfo.on_network(str(tmp_path)):
+        # (the store never maps a file on a network file system; mapping one here anyway - an unlinked file on a
+        # cluster's BeeGFS temporary folder - killed the test process with SIGBUS)
+        pytest.skip("the mapped case needs a temporary folder on a local disk")
     monkeypatch.setattr(fsinfo, "on_network", lambda p: network)
     from celeris import specstore
     monkeypatch.setattr(specstore, "_drop_pages", lambda: False)     # (as without a memory limit: mapped on a local disk)

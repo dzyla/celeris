@@ -1,5 +1,5 @@
-{"objects": [{"map": {"path": "figs/j025_map.mrc"}}, {"model": {"path": "figs/holo_in_j025.pdb"}}]}
-volume #1 level 0.008437 style transparent transparency 0.5 color #4aa8cf zone #2/L:1,20-21,45-49,301 radius 2.0
+{"objects": [{"map": {"path": "figs/j030_map.mrc"}}, {"model": {"path": "figs/holo_in_j030.pdb"}}]}
+volume #1 level 0.008408 style transparent transparency 0.5 color #4aa8cf zone #2/L:1,20-21,45-49,301 radius 2.0
 hide #2 cartoons
 hide #2 atoms
 show #2/L:1,20-21,45-49,301 atoms

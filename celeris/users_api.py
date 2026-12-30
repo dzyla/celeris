@@ -49,7 +49,7 @@ def router(project_of, trusted_first=lambda req: False):
         st = users.state(prj.root)
         last = users.logins(prj.root)
         rows = []
-        for x in users.users_of(prj.root):
+        for x in (getattr(st, "list", None) or {}).get("users") or []:      # (the list st judged: one snapshot)
             p = users.public(x)
             p.update(role_name=users.ROLE_NAMES.get(x["role"], x["role"]), rights=users.perms(x),
                      last_login=(last.get(x["id"]) or {}).get("t"), needs_reset=bool(x.get("needs_reset")))
@@ -100,7 +100,9 @@ def router(project_of, trusted_first=lambda req: False):
         if first:                                   # the owner just made is this browser's session now
             full = users.get(prj.root, u["id"])
             out.headers.append("set-cookie", access.cookie_header(users.cookie_name(prj.root),
-                                                                  users.make_token(prj.root, full)).decode("latin-1"))
+                                                                  users.make_token(prj.root, full),
+                                                                  secure=access.scope_is_https(req.scope, req.headers)
+                                                                  ).decode("latin-1"))
             users.note_login(prj.root, full, req.client.host if req.client else None)
         return out
 
@@ -126,12 +128,16 @@ def router(project_of, trusted_first=lambda req: False):
             raise HTTPException(401, "login required")
         if own and not body.get("old"):
             raise HTTPException(400, "your current password is needed to change it")
-        bad(lambda: users.set_password(prj, uid, body.get("password") or "", old=body.get("old") if own else None, by=u))
+        full: dict = {}
+        bad(lambda: users.set_password(prj, uid, body.get("password") or "", old=body.get("old") if own else None, by=u,
+                                       full=full))
         out = JSONResponse(view(prj, me()))
-        if own:                                     # (the change ended every session of this user: this one goes on)
-            full = users.get(prj.root, uid)
+        if own:                                     # (the change ended every session of this user: this one goes on,
+            #                                         as the record this change wrote - not a list read again)
             out.headers.append("set-cookie", access.cookie_header(users.cookie_name(prj.root),
-                                                                  users.make_token(prj.root, full)).decode("latin-1"))
+                                                                  users.make_token(prj.root, full),
+                                                                  secure=access.scope_is_https(req.scope, req.headers)
+                                                                  ).decode("latin-1"))
         return out
 
     @r.post("/api/project/people/settings")

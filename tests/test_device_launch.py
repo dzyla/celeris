@@ -20,7 +20,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1] / "celeris"
 
 
 def _modules():
-    return [(p, ast.parse(p.read_text(encoding="utf-8"))) for p in sorted(ROOT.glob("*.py"))]
+    return [(p, ast.parse(p.read_text(encoding="utf-8"))) for p in sorted(ROOT.rglob("*.py"))
+            if "__pycache__" not in p.parts]                    # package parts too (celeris/livesession/...)
 
 
 KERNEL_MODULES = ("splat", "tm2d", "tm2d_search", "tomo_tm")    # the modules that hold Triton kernels
@@ -70,7 +71,8 @@ def launch_sites(src: str, name: str = "module.py") -> list[int]:
 def test_triton_launches_go_through_gpu_launch():
     bad = []
     for p, _tree in _modules():
-        bad += [f"{p.name}:{ln}" for ln in launch_sites(p.read_text(encoding="utf-8"), p.name)]
+        rel = p.relative_to(ROOT).as_posix()
+        bad += [f"{rel}:{ln}" for ln in launch_sites(p.read_text(encoding="utf-8"), rel)]
     assert not bad, "Triton kernels launched without gpu.launch (they would run on the current device):\n" + \
         "\n".join(bad)
 
@@ -111,8 +113,8 @@ def test_in_place_conj_only_in_gpu_conj():
             if isinstance(n, ast.Attribute) and n.attr == "conj_physical_":
                 fn = next((f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) and f.name == "conj_"
                            and f.lineno <= n.lineno <= f.end_lineno), None)
-                if not (p.name == "gpu.py" and fn is not None):
-                    bad.append(f"{p.name}:{n.lineno}")
+                if not (p.relative_to(ROOT).as_posix() == "gpu.py" and fn is not None):
+                    bad.append(f"{p.relative_to(ROOT).as_posix()}:{n.lineno}")
     assert not bad, "in-place conj_physical_ outside gpu.conj_ (launches on the current device):\n" + "\n".join(bad)
 
 

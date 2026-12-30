@@ -1,0 +1,139 @@
+{
+  "what": "Held-out check of the detergent / lipid / heme restraint entries",
+  "arguments": {
+    "work": "<private>",
+    "max_entries": 12
+  },
+  "rows": [
+    {
+      "code": "DMU",
+      "heldout_entries": 12,
+      "bond_terms": 23,
+      "angle_terms": 28,
+      "entry_vs_heldout_bond_rmsd_a": 0.0126,
+      "entry_vs_heldout_angle_rmsd_deg": 4.1703,
+      "ccd_vs_heldout_bond_rmsd_a": 0.0136,
+      "ccd_vs_heldout_angle_rmsd_deg": 4.5309,
+      "heldout_values_within_3_sigma": 0.888,
+      "entry_vs_ccd_bond_rmsd_a": 0.0111,
+      "entry_vs_ccd_angle_rmsd_deg": 1.4933
+    },
+    {
+      "code": "LDA",
+      "heldout_entries": 12,
+      "bond_terms": 15,
+      "angle_terms": 16,
+      "entry_vs_heldout_bond_rmsd_a": 0.0384,
+      "entry_vs_heldout_angle_rmsd_deg": 0.7974,
+      "ccd_vs_heldout_bond_rmsd_a": 0.0219,
+      "ccd_vs_heldout_angle_rmsd_deg": 1.8309,
+      "heldout_values_within_3_sigma": 0.972,
+      "entry_vs_ccd_bond_rmsd_a": 0.0544,
+      "entry_vs_ccd_angle_rmsd_deg": 1.845
+    },
+    {
+      "code": "D10",
+      "heldout_entries": 12,
+      "bond_terms": 9,
+      "angle_terms": 8,
+      "entry_vs_heldout_bond_rmsd_a": 0.0034,
+      "entry_vs_heldout_angle_rmsd_deg": 1.0016,
+      "ccd_vs_heldout_bond_rmsd_a": 0.0081,
+      "ccd_vs_heldout_angle_rmsd_deg": 2.1485,
+      "heldout_values_within_3_sigma": 0.995,
+      "entry_vs_ccd_bond_rmsd_a": 0.0077,
+      "entry_vs_ccd_angle_rmsd_deg": 2.6855
+    },
+    {
+      "code": "DD9",
+      "heldout_entries": 2,
+      "bond_terms": 0,
+      "angle_terms": 0,
+      "entry_vs_heldout_bond_rmsd_a": null,
+      "entry_vs_heldout_angle_rmsd_deg": null,
+      "ccd_vs_heldout_bond_rmsd_a": null,
+      "ccd_vs_heldout_angle_rmsd_deg": null,
+      "heldout_values_within_3_sigma": null,
+      "entry_vs_ccd_bond_rmsd_a": 0.0137,
+      "entry_vs_ccd_angle_rmsd_deg": 1.3833
+    },
+    {
+      "code": "C8E",
+      "heldout_entries": 12,
+      "bond_terms": 20,
+      "angle_terms": 19,
+      "entry_vs_heldout_bond_rmsd_a": 0.0052,
+      "entry_vs_heldout_angle_rmsd_deg": 0.7147,
+      "ccd_vs_heldout_bond_rmsd_a": 0.0072,
+      "ccd_vs_heldout_angle_rmsd_deg": 3.392,
+      "heldout_values_within_3_sigma": 0.866,
+      "entry_vs_ccd_bond_rmsd_a": 0.0084,
+      "entry_vs_ccd_angle_rmsd_deg": 3.1146
+    },
+    {
+      "code": "BNG",
+      "heldout_entries": 12,
+      "bond_terms": 8,
+      "angle_terms": 7,
+      "entry_vs_heldout_bond_rmsd_a": 0.0374,
+      "entry_vs_heldout_angle_rmsd_deg": 1.1088,
+      "ccd_vs_heldout_bond_rmsd_a": 0.0315,
+      "ccd_vs_heldout_angle_rmsd_deg": 0.3897,
+      "heldout_values_within_3_sigma": 0.682,
+      "entry_vs_ccd_bond_rmsd_a": 0.0097,
+      "entry_vs_ccd_angle_rmsd_deg": 2.0223
+    },
+    {
+      "code": "HTG",
+      "heldout_entries": 2,
+      "bond_terms": 0,
+      "angle_terms": 0,
+      "entry_vs_heldout_bond_rmsd_a": null,
+      "entry_vs_heldout_angle_rmsd_deg": null,
+      "ccd_vs_heldout_bond_rmsd_a": null,
+      "ccd_vs_heldout_angle_rmsd_deg": null,
+      "heldout_values_within_3_sigma": null,
+      "entry_vs_ccd_bond_rmsd_a": 0.0151,
+      "entry_vs_ccd_angle_rmsd_deg": 2.5569
+    },
+    {
+      "code": "6OU",
+      "heldout_entries": 0,
+      "bond_terms": 0,
+      "angle_terms": 0,
+      "entry_vs_heldout_bond_rmsd_a": null,
+      "entry_vs_heldout_angle_rmsd_deg": null,
+      "ccd_vs_heldout_bond_rmsd_a": null,
+      "ccd_vs_heldout_angle_rmsd_deg": null,
+      "heldout_values_within_3_sigma": null,
+      "entry_vs_ccd_bond_rmsd_a": 0.0002,
+      "entry_vs_ccd_angle_rmsd_deg": 0.0028
+    },
+    {
+      "code": "PGW",
+      "heldout_entries": 3,
+      "bond_terms": 16,
+      "angle_terms": 15,
+      "entry_vs_heldout_bond_rmsd_a": 0.0071,
+      "entry_vs_heldout_angle_rmsd_deg": 2.069,
+      "ccd_vs_heldout_bond_rmsd_a": 0.0091,
+      "ccd_vs_heldout_angle_rmsd_deg": 2.4573,
+      "heldout_values_within_3_sigma": 1.0,
+      "entry_vs_ccd_bond_rmsd_a": 0.0054,
+      "entry_vs_ccd_angle_rmsd_deg": 1.6285
+    },
+    {
+      "code": "HEM",
+      "heldout_entries": 12,
+      "bond_terms": 50,
+      "angle_terms": 82,
+      "entry_vs_heldout_bond_rmsd_a": 0.0109,
+      "entry_vs_heldout_angle_rmsd_deg": 0.5893,
+      "ccd_vs_heldout_bond_rmsd_a": 0.0338,
+      "ccd_vs_heldout_angle_rmsd_deg": 3.4004,
+      "heldout_values_within_3_sigma": 0.994,
+      "entry_vs_ccd_bond_rmsd_a": 0.031,
+      "entry_vs_ccd_angle_rmsd_deg": 3.134
+    }
+  ]
+}

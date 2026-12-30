@@ -1,0 +1,2884 @@
+{
+  "what": "LigandRestraints on a panel of deposited ligands: geometry and refinement",
+  "arguments": {
+    "geometry": "<private>",
+    "refine": "<private>",
+    "md": "<private>",
+    "panel_cases": 70,
+    "prepare_failures": "3"
+  },
+  "panel_cases": 70,
+  "prepare_failures": "3",
+  "geometry": {
+    "cases": 67,
+    "made": 67,
+    "failed": [],
+    "smiles_vs_ideal_bond_rmsd": {
+      "median": 0.0222,
+      "mean": 0.023,
+      "max": 0.0421,
+      "n": 67
+    },
+    "smiles_vs_ideal_angle_rmsd": {
+      "median": 2.9655,
+      "mean": 3.0289,
+      "max": 5.2436,
+      "n": 67
+    },
+    "smiles_vs_deposited_bond_rmsd": {
+      "median": 0.036,
+      "mean": 0.0373,
+      "max": 0.0917,
+      "n": 67
+    },
+    "smiles_vs_deposited_angle_rmsd": {
+      "median": 3.4845,
+      "mean": 3.5732,
+      "max": 9.4643,
+      "n": 67
+    },
+    "ccd_vs_ideal_bond_rmsd": {
+      "median": 0.0,
+      "mean": 0.0,
+      "max": 0.0,
+      "n": 67
+    },
+    "ccd_vs_ideal_angle_rmsd": {
+      "median": 0.0,
+      "mean": 0.0,
+      "max": 0.0,
+      "n": 67
+    },
+    "ccd_vs_deposited_bond_rmsd": {
+      "median": 0.0377,
+      "mean": 0.0406,
+      "max": 0.0905,
+      "n": 67
+    },
+    "ccd_vs_deposited_angle_rmsd": {
+      "median": 3.0614,
+      "mean": 3.1022,
+      "max": 10.1053,
+      "n": 67
+    },
+    "chirality_vs_ideal": {
+      "agree": 45,
+      "defined": 47,
+      "open_both": 7
+    },
+    "smiles_plane_rms_max_vs_ideal": {
+      "median": 0.0027,
+      "max": 0.2017
+    },
+    "smiles_plane_rms_max_vs_deposited": {
+      "median": 0.0097,
+      "max": 0.4361
+    },
+    "ccd_plane_rms_max_vs_ideal": {
+      "median": 0.0023,
+      "max": 0.0407
+    },
+    "ccd_plane_rms_max_vs_deposited": {
+      "median": 0.0077,
+      "max": 0.2357
+    },
+    "smiles_torsions_vs_deposited": {
+      "n": 421,
+      "within30": 0.762,
+      "within60": 0.912
+    },
+    "ccd_torsions_vs_deposited": {
+      "n": 0,
+      "within30": null,
+      "within60": null
+    },
+    "smiles_torsions_vs_ideal": {
+      "n": 421,
+      "within30": 0.869,
+      "within60": 0.952
+    },
+    "cis_trans_vs_deposited": {
+      "restraints": 36,
+      "n": 36,
+      "within30": 32,
+      "within60": 34
+    },
+    "seconds_median": 0.3
+  },
+  "rdkit": "2026.09.3",
+  "refine_vs_ccd": {
+    "deposited": {
+      "arms": {
+        "self": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.408,
+            "mean": 0.4611
+          },
+          "q_ligand": {
+            "median": 0.553,
+            "mean": 0.5161
+          },
+          "cc_ligand": {
+            "median": 0.738,
+            "mean": 0.6705
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0416,
+            "mean": 0.041
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.3321,
+            "mean": 3.3751
+          },
+          "plane_rms_max": {
+            "median": 0.0022,
+            "mean": 0.0298
+          },
+          "protein_rmsd_a": {
+            "median": 0.415,
+            "mean": 0.4833
+          },
+          "q_pocket_protein": {
+            "median": 0.55,
+            "mean": 0.5384
+          },
+          "chirality_flipped_cases": 0
+        },
+        "ccd": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.524,
+            "mean": 0.5559
+          },
+          "q_ligand": {
+            "median": 0.534,
+            "mean": 0.5014
+          },
+          "cc_ligand": {
+            "median": 0.719,
+            "mean": 0.6515
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0085,
+            "mean": 0.0109
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 1.0503,
+            "mean": 1.334
+          },
+          "plane_rms_max": {
+            "median": 0.0037,
+            "mean": 0.0044
+          },
+          "protein_rmsd_a": {
+            "median": 0.425,
+            "mean": 0.4817
+          },
+          "q_pocket_protein": {
+            "median": 0.553,
+            "mean": 0.5389
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.523,
+            "mean": 0.5738
+          },
+          "q_ligand": {
+            "median": 0.524,
+            "mean": 0.4968
+          },
+          "cc_ligand": {
+            "median": 0.707,
+            "mean": 0.6656
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.024,
+            "mean": 0.0265
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.3705,
+            "mean": 3.3287
+          },
+          "plane_rms_max": {
+            "median": 0.0049,
+            "mean": 0.0106
+          },
+          "protein_rmsd_a": {
+            "median": 0.426,
+            "mean": 0.4925
+          },
+          "q_pocket_protein": {
+            "median": 0.553,
+            "mean": 0.5381
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles_notors": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.559,
+            "mean": 0.5788
+          },
+          "q_ligand": {
+            "median": 0.529,
+            "mean": 0.5009
+          },
+          "cc_ligand": {
+            "median": 0.728,
+            "mean": 0.6653
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0238,
+            "mean": 0.0265
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.3069,
+            "mean": 3.3286
+          },
+          "plane_rms_max": {
+            "median": 0.0049,
+            "mean": 0.0144
+          },
+          "protein_rmsd_a": {
+            "median": 0.415,
+            "mean": 0.4826
+          },
+          "q_pocket_protein": {
+            "median": 0.553,
+            "mean": 0.5379
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles_nocis": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.522,
+            "mean": 0.5745
+          },
+          "q_ligand": {
+            "median": 0.524,
+            "mean": 0.4975
+          },
+          "cc_ligand": {
+            "median": 0.707,
+            "mean": 0.6602
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0239,
+            "mean": 0.0264
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.3694,
+            "mean": 3.3336
+          },
+          "plane_rms_max": {
+            "median": 0.005,
+            "mean": 0.0107
+          },
+          "protein_rmsd_a": {
+            "median": 0.419,
+            "mean": 0.492
+          },
+          "q_pocket_protein": {
+            "median": 0.553,
+            "mean": 0.5383
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles_prev": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.523,
+            "mean": 0.5806
+          },
+          "q_ligand": {
+            "median": 0.524,
+            "mean": 0.4977
+          },
+          "cc_ligand": {
+            "median": 0.635,
+            "mean": 0.5891
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0242,
+            "mean": 0.0264
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.4012,
+            "mean": 3.327
+          },
+          "plane_rms_max": {
+            "median": 0.0049,
+            "mean": 0.0107
+          },
+          "protein_rmsd_a": {
+            "median": 0.419,
+            "mean": 0.4923
+          },
+          "q_pocket_protein": {
+            "median": 0.553,
+            "mean": 0.5382
+          },
+          "chirality_flipped_cases": 0
+        }
+      },
+      "paired": {
+        "self - ccd": {
+          "rmsd_a": {
+            "median_diff": -0.093,
+            "ci95": [
+              -0.137,
+              -0.056
+            ],
+            "better": 43,
+            "worse": 6,
+            "tied": 18,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": 0.01,
+            "ci95": [
+              0.004,
+              0.016
+            ],
+            "better": 34,
+            "worse": 10,
+            "tied": 23,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": 0.005,
+            "ci95": [
+              0.0,
+              0.013
+            ],
+            "better": 29,
+            "worse": 15,
+            "tied": 23,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": 0.0281,
+            "ci95": [
+              0.0234,
+              0.035
+            ],
+            "better": 0,
+            "worse": 66,
+            "tied": 1,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 2.0134,
+            "ci95": [
+              1.7521,
+              2.4494
+            ],
+            "better": 1,
+            "worse": 64,
+            "tied": 2,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": -0.0005,
+            "ci95": [
+              -0.0009,
+              0.0004
+            ],
+            "better": 1,
+            "worse": 16,
+            "tied": 48,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.001,
+            "ci95": [
+              -0.002,
+              0.004
+            ],
+            "better": 6,
+            "worse": 4,
+            "tied": 57,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              -0.001,
+              0.001
+            ],
+            "better": 1,
+            "worse": 4,
+            "tied": 62,
+            "n": 67
+          }
+        },
+        "smiles - ccd": {
+          "rmsd_a": {
+            "median_diff": -0.007,
+            "ci95": [
+              -0.027,
+              0.033
+            ],
+            "better": 18,
+            "worse": 22,
+            "tied": 27,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.007,
+            "ci95": [
+              -0.012,
+              -0.002
+            ],
+            "better": 16,
+            "worse": 29,
+            "tied": 22,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.001,
+            "ci95": [
+              -0.007,
+              0.005
+            ],
+            "better": 22,
+            "worse": 22,
+            "tied": 23,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": 0.0147,
+            "ci95": [
+              0.0122,
+              0.018
+            ],
+            "better": 0,
+            "worse": 65,
+            "tied": 2,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 2.2279,
+            "ci95": [
+              1.8065,
+              2.4528
+            ],
+            "better": 4,
+            "worse": 62,
+            "tied": 1,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0018,
+            "ci95": [
+              0.0011,
+              0.0021
+            ],
+            "better": 1,
+            "worse": 4,
+            "tied": 60,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.003,
+            "ci95": [
+              0.0,
+              0.006
+            ],
+            "better": 3,
+            "worse": 9,
+            "tied": 55,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              0.0,
+              0.001
+            ],
+            "better": 2,
+            "worse": 6,
+            "tied": 59,
+            "n": 67
+          }
+        },
+        "smiles_notors - ccd": {
+          "rmsd_a": {
+            "median_diff": 0.022,
+            "ci95": [
+              -0.009,
+              0.033
+            ],
+            "better": 13,
+            "worse": 23,
+            "tied": 31,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.006,
+            "ci95": [
+              -0.009,
+              -0.001
+            ],
+            "better": 18,
+            "worse": 24,
+            "tied": 25,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.003,
+            "ci95": [
+              -0.008,
+              0.005
+            ],
+            "better": 22,
+            "worse": 23,
+            "tied": 22,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": 0.0151,
+            "ci95": [
+              0.0118,
+              0.0184
+            ],
+            "better": 0,
+            "worse": 66,
+            "tied": 1,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 2.2369,
+            "ci95": [
+              1.8649,
+              2.4068
+            ],
+            "better": 4,
+            "worse": 63,
+            "tied": 0,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0016,
+            "ci95": [
+              0.0008,
+              0.0026
+            ],
+            "better": 0,
+            "worse": 3,
+            "tied": 62,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.0,
+            "ci95": [
+              -0.003,
+              0.005
+            ],
+            "better": 7,
+            "worse": 6,
+            "tied": 54,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "better": 0,
+            "worse": 4,
+            "tied": 63,
+            "n": 67
+          }
+        },
+        "smiles_nocis - ccd": {
+          "rmsd_a": {
+            "median_diff": 0.005,
+            "ci95": [
+              -0.022,
+              0.037
+            ],
+            "better": 17,
+            "worse": 21,
+            "tied": 29,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.007,
+            "ci95": [
+              -0.011,
+              -0.002
+            ],
+            "better": 16,
+            "worse": 29,
+            "tied": 22,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": 0.0,
+            "ci95": [
+              -0.007,
+              0.006
+            ],
+            "better": 23,
+            "worse": 22,
+            "tied": 22,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": 0.0147,
+            "ci95": [
+              0.0123,
+              0.0181
+            ],
+            "better": 0,
+            "worse": 65,
+            "tied": 2,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 2.2279,
+            "ci95": [
+              1.8065,
+              2.4824
+            ],
+            "better": 4,
+            "worse": 62,
+            "tied": 1,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0018,
+            "ci95": [
+              0.0012,
+              0.0022
+            ],
+            "better": 0,
+            "worse": 3,
+            "tied": 62,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.004,
+            "ci95": [
+              0.0,
+              0.006
+            ],
+            "better": 4,
+            "worse": 10,
+            "tied": 53,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              0.0,
+              0.001
+            ],
+            "better": 2,
+            "worse": 5,
+            "tied": 60,
+            "n": 67
+          }
+        },
+        "smiles_prev - ccd": {
+          "rmsd_a": {
+            "median_diff": 0.004,
+            "ci95": [
+              -0.022,
+              0.038
+            ],
+            "better": 19,
+            "worse": 21,
+            "tied": 27,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.007,
+            "ci95": [
+              -0.01,
+              0.001
+            ],
+            "better": 17,
+            "worse": 29,
+            "tied": 21,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.065,
+            "ci95": [
+              -0.087,
+              -0.042
+            ],
+            "better": 9,
+            "worse": 54,
+            "tied": 4,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": 0.0147,
+            "ci95": [
+              0.0124,
+              0.0181
+            ],
+            "better": 0,
+            "worse": 65,
+            "tied": 2,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 2.2279,
+            "ci95": [
+              1.8065,
+              2.4745
+            ],
+            "better": 4,
+            "worse": 62,
+            "tied": 1,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0017,
+            "ci95": [
+              0.0013,
+              0.0021
+            ],
+            "better": 0,
+            "worse": 3,
+            "tied": 62,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.003,
+            "ci95": [
+              -0.001,
+              0.006
+            ],
+            "better": 5,
+            "worse": 11,
+            "tied": 51,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              0.0,
+              0.001
+            ],
+            "better": 1,
+            "worse": 6,
+            "tied": 60,
+            "n": 67
+          }
+        }
+      },
+      "failures": []
+    },
+    "perturbed": {
+      "arms": {
+        "self": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.73,
+            "mean": 0.862
+          },
+          "q_ligand": {
+            "median": 0.528,
+            "mean": 0.4629
+          },
+          "cc_ligand": {
+            "median": 0.702,
+            "mean": 0.6267
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0422,
+            "mean": 0.0413
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.4019,
+            "mean": 3.4409
+          },
+          "plane_rms_max": {
+            "median": 0.0027,
+            "mean": 0.0363
+          },
+          "protein_rmsd_a": {
+            "median": 0.423,
+            "mean": 0.4896
+          },
+          "q_pocket_protein": {
+            "median": 0.554,
+            "mean": 0.5342
+          },
+          "chirality_flipped_cases": 0
+        },
+        "ccd": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.91,
+            "mean": 0.9648
+          },
+          "q_ligand": {
+            "median": 0.48,
+            "mean": 0.4515
+          },
+          "cc_ligand": {
+            "median": 0.695,
+            "mean": 0.6121
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0083,
+            "mean": 0.0114
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 1.0013,
+            "mean": 1.363
+          },
+          "plane_rms_max": {
+            "median": 0.0042,
+            "mean": 0.007
+          },
+          "protein_rmsd_a": {
+            "median": 0.415,
+            "mean": 0.4791
+          },
+          "q_pocket_protein": {
+            "median": 0.552,
+            "mean": 0.5342
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.889,
+            "mean": 0.9575
+          },
+          "q_ligand": {
+            "median": 0.489,
+            "mean": 0.4453
+          },
+          "cc_ligand": {
+            "median": 0.701,
+            "mean": 0.6203
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0239,
+            "mean": 0.0268
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.3909,
+            "mean": 3.3819
+          },
+          "plane_rms_max": {
+            "median": 0.0056,
+            "mean": 0.0144
+          },
+          "protein_rmsd_a": {
+            "median": 0.411,
+            "mean": 0.4876
+          },
+          "q_pocket_protein": {
+            "median": 0.546,
+            "mean": 0.5357
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles_notors": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.872,
+            "mean": 0.9514
+          },
+          "q_ligand": {
+            "median": 0.482,
+            "mean": 0.4483
+          },
+          "cc_ligand": {
+            "median": 0.691,
+            "mean": 0.6183
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0237,
+            "mean": 0.0268
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.2562,
+            "mean": 3.3485
+          },
+          "plane_rms_max": {
+            "median": 0.0049,
+            "mean": 0.0169
+          },
+          "protein_rmsd_a": {
+            "median": 0.416,
+            "mean": 0.4904
+          },
+          "q_pocket_protein": {
+            "median": 0.549,
+            "mean": 0.5373
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles_nocis": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.89,
+            "mean": 0.9541
+          },
+          "q_ligand": {
+            "median": 0.486,
+            "mean": 0.4433
+          },
+          "cc_ligand": {
+            "median": 0.698,
+            "mean": 0.6193
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.024,
+            "mean": 0.0269
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.371,
+            "mean": 3.3774
+          },
+          "plane_rms_max": {
+            "median": 0.0056,
+            "mean": 0.0161
+          },
+          "protein_rmsd_a": {
+            "median": 0.417,
+            "mean": 0.4805
+          },
+          "q_pocket_protein": {
+            "median": 0.547,
+            "mean": 0.5323
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles_prev": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.87,
+            "mean": 0.9538
+          },
+          "q_ligand": {
+            "median": 0.487,
+            "mean": 0.4447
+          },
+          "cc_ligand": {
+            "median": 0.602,
+            "mean": 0.5324
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.024,
+            "mean": 0.0268
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.3755,
+            "mean": 3.3734
+          },
+          "plane_rms_max": {
+            "median": 0.0053,
+            "mean": 0.016
+          },
+          "protein_rmsd_a": {
+            "median": 0.415,
+            "mean": 0.4814
+          },
+          "q_pocket_protein": {
+            "median": 0.547,
+            "mean": 0.5327
+          },
+          "chirality_flipped_cases": 0
+        }
+      },
+      "paired": {
+        "self - ccd": {
+          "rmsd_a": {
+            "median_diff": -0.093,
+            "ci95": [
+              -0.122,
+              -0.056
+            ],
+            "better": 43,
+            "worse": 11,
+            "tied": 13,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": 0.011,
+            "ci95": [
+              -0.001,
+              0.022
+            ],
+            "better": 35,
+            "worse": 16,
+            "tied": 16,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": 0.004,
+            "ci95": [
+              -0.002,
+              0.015
+            ],
+            "better": 30,
+            "worse": 17,
+            "tied": 20,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": 0.0266,
+            "ci95": [
+              0.023,
+              0.0363
+            ],
+            "better": 1,
+            "worse": 66,
+            "tied": 0,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 2.1066,
+            "ci95": [
+              1.6233,
+              2.5677
+            ],
+            "better": 1,
+            "worse": 65,
+            "tied": 1,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": -0.0006,
+            "ci95": [
+              -0.0018,
+              0.0003
+            ],
+            "better": 4,
+            "worse": 15,
+            "tied": 46,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": -0.001,
+            "ci95": [
+              -0.004,
+              0.006
+            ],
+            "better": 5,
+            "worse": 9,
+            "tied": 53,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.001,
+            "ci95": [
+              0.0,
+              0.002
+            ],
+            "better": 5,
+            "worse": 6,
+            "tied": 56,
+            "n": 67
+          }
+        },
+        "smiles - ccd": {
+          "rmsd_a": {
+            "median_diff": -0.007,
+            "ci95": [
+              -0.046,
+              0.028
+            ],
+            "better": 25,
+            "worse": 23,
+            "tied": 19,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.005,
+            "ci95": [
+              -0.011,
+              0.001
+            ],
+            "better": 18,
+            "worse": 29,
+            "tied": 20,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.001,
+            "ci95": [
+              -0.004,
+              0.007
+            ],
+            "better": 24,
+            "worse": 21,
+            "tied": 22,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": 0.0158,
+            "ci95": [
+              0.0122,
+              0.0184
+            ],
+            "better": 1,
+            "worse": 62,
+            "tied": 4,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 2.2211,
+            "ci95": [
+              1.9155,
+              2.3635
+            ],
+            "better": 4,
+            "worse": 63,
+            "tied": 0,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0014,
+            "ci95": [
+              0.0009,
+              0.0024
+            ],
+            "better": 2,
+            "worse": 7,
+            "tied": 56,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": -0.001,
+            "ci95": [
+              -0.005,
+              0.002
+            ],
+            "better": 6,
+            "worse": 6,
+            "tied": 55,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              -0.001,
+              0.0
+            ],
+            "better": 2,
+            "worse": 8,
+            "tied": 57,
+            "n": 67
+          }
+        },
+        "smiles_notors - ccd": {
+          "rmsd_a": {
+            "median_diff": -0.013,
+            "ci95": [
+              -0.034,
+              0.02
+            ],
+            "better": 22,
+            "worse": 19,
+            "tied": 26,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.004,
+            "ci95": [
+              -0.008,
+              0.0
+            ],
+            "better": 16,
+            "worse": 23,
+            "tied": 28,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.001,
+            "ci95": [
+              -0.0041,
+              0.005
+            ],
+            "better": 19,
+            "worse": 16,
+            "tied": 32,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": 0.0157,
+            "ci95": [
+              0.0123,
+              0.0185
+            ],
+            "better": 2,
+            "worse": 61,
+            "tied": 4,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 2.1628,
+            "ci95": [
+              1.8375,
+              2.3156
+            ],
+            "better": 4,
+            "worse": 63,
+            "tied": 0,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0012,
+            "ci95": [
+              0.0005,
+              0.0017
+            ],
+            "better": 1,
+            "worse": 5,
+            "tied": 59,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": -0.002,
+            "ci95": [
+              -0.006,
+              0.001
+            ],
+            "better": 3,
+            "worse": 6,
+            "tied": 58,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              -0.001,
+              0.001
+            ],
+            "better": 2,
+            "worse": 4,
+            "tied": 61,
+            "n": 67
+          }
+        },
+        "smiles_nocis - ccd": {
+          "rmsd_a": {
+            "median_diff": -0.009,
+            "ci95": [
+              -0.04,
+              0.028
+            ],
+            "better": 24,
+            "worse": 22,
+            "tied": 21,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.005,
+            "ci95": [
+              -0.012,
+              0.0
+            ],
+            "better": 19,
+            "worse": 28,
+            "tied": 20,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.001,
+            "ci95": [
+              -0.006,
+              0.01
+            ],
+            "better": 26,
+            "worse": 23,
+            "tied": 18,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": 0.0156,
+            "ci95": [
+              0.0124,
+              0.0183
+            ],
+            "better": 1,
+            "worse": 62,
+            "tied": 4,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 2.2004,
+            "ci95": [
+              1.9095,
+              2.3481
+            ],
+            "better": 4,
+            "worse": 63,
+            "tied": 0,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0016,
+            "ci95": [
+              0.0009,
+              0.0023
+            ],
+            "better": 1,
+            "worse": 7,
+            "tied": 57,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": -0.002,
+            "ci95": [
+              -0.005,
+              0.001
+            ],
+            "better": 4,
+            "worse": 6,
+            "tied": 57,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              -0.001,
+              0.0
+            ],
+            "better": 2,
+            "worse": 6,
+            "tied": 59,
+            "n": 67
+          }
+        },
+        "smiles_prev - ccd": {
+          "rmsd_a": {
+            "median_diff": -0.016,
+            "ci95": [
+              -0.046,
+              0.028
+            ],
+            "better": 25,
+            "worse": 22,
+            "tied": 20,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.004,
+            "ci95": [
+              -0.01,
+              0.001
+            ],
+            "better": 19,
+            "worse": 26,
+            "tied": 22,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.07,
+            "ci95": [
+              -0.093,
+              -0.045
+            ],
+            "better": 9,
+            "worse": 57,
+            "tied": 1,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": 0.0157,
+            "ci95": [
+              0.0124,
+              0.0183
+            ],
+            "better": 1,
+            "worse": 62,
+            "tied": 4,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 2.1928,
+            "ci95": [
+              1.9071,
+              2.3418
+            ],
+            "better": 4,
+            "worse": 63,
+            "tied": 0,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0014,
+            "ci95": [
+              0.0007,
+              0.0021
+            ],
+            "better": 1,
+            "worse": 7,
+            "tied": 57,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": -0.002,
+            "ci95": [
+              -0.005,
+              0.001
+            ],
+            "better": 4,
+            "worse": 6,
+            "tied": 57,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              0.0,
+              0.001
+            ],
+            "better": 2,
+            "worse": 6,
+            "tied": 59,
+            "n": 67
+          }
+        }
+      },
+      "failures": []
+    }
+  },
+  "refine_vs_self": {
+    "deposited": {
+      "arms": {
+        "self": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.408,
+            "mean": 0.4611
+          },
+          "q_ligand": {
+            "median": 0.553,
+            "mean": 0.5161
+          },
+          "cc_ligand": {
+            "median": 0.738,
+            "mean": 0.6705
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0416,
+            "mean": 0.041
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.3321,
+            "mean": 3.3751
+          },
+          "plane_rms_max": {
+            "median": 0.0022,
+            "mean": 0.0298
+          },
+          "protein_rmsd_a": {
+            "median": 0.415,
+            "mean": 0.4833
+          },
+          "q_pocket_protein": {
+            "median": 0.55,
+            "mean": 0.5384
+          },
+          "chirality_flipped_cases": 0
+        },
+        "ccd": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.524,
+            "mean": 0.5559
+          },
+          "q_ligand": {
+            "median": 0.534,
+            "mean": 0.5014
+          },
+          "cc_ligand": {
+            "median": 0.719,
+            "mean": 0.6515
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0085,
+            "mean": 0.0109
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 1.0503,
+            "mean": 1.334
+          },
+          "plane_rms_max": {
+            "median": 0.0037,
+            "mean": 0.0044
+          },
+          "protein_rmsd_a": {
+            "median": 0.425,
+            "mean": 0.4817
+          },
+          "q_pocket_protein": {
+            "median": 0.553,
+            "mean": 0.5389
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.523,
+            "mean": 0.5738
+          },
+          "q_ligand": {
+            "median": 0.524,
+            "mean": 0.4968
+          },
+          "cc_ligand": {
+            "median": 0.707,
+            "mean": 0.6656
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.024,
+            "mean": 0.0265
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.3705,
+            "mean": 3.3287
+          },
+          "plane_rms_max": {
+            "median": 0.0049,
+            "mean": 0.0106
+          },
+          "protein_rmsd_a": {
+            "median": 0.426,
+            "mean": 0.4925
+          },
+          "q_pocket_protein": {
+            "median": 0.553,
+            "mean": 0.5381
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles_notors": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.559,
+            "mean": 0.5788
+          },
+          "q_ligand": {
+            "median": 0.529,
+            "mean": 0.5009
+          },
+          "cc_ligand": {
+            "median": 0.728,
+            "mean": 0.6653
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0238,
+            "mean": 0.0265
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.3069,
+            "mean": 3.3286
+          },
+          "plane_rms_max": {
+            "median": 0.0049,
+            "mean": 0.0144
+          },
+          "protein_rmsd_a": {
+            "median": 0.415,
+            "mean": 0.4826
+          },
+          "q_pocket_protein": {
+            "median": 0.553,
+            "mean": 0.5379
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles_nocis": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.522,
+            "mean": 0.5745
+          },
+          "q_ligand": {
+            "median": 0.524,
+            "mean": 0.4975
+          },
+          "cc_ligand": {
+            "median": 0.707,
+            "mean": 0.6602
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0239,
+            "mean": 0.0264
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.3694,
+            "mean": 3.3336
+          },
+          "plane_rms_max": {
+            "median": 0.005,
+            "mean": 0.0107
+          },
+          "protein_rmsd_a": {
+            "median": 0.419,
+            "mean": 0.492
+          },
+          "q_pocket_protein": {
+            "median": 0.553,
+            "mean": 0.5383
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles_prev": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.523,
+            "mean": 0.5806
+          },
+          "q_ligand": {
+            "median": 0.524,
+            "mean": 0.4977
+          },
+          "cc_ligand": {
+            "median": 0.635,
+            "mean": 0.5891
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0242,
+            "mean": 0.0264
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.4012,
+            "mean": 3.327
+          },
+          "plane_rms_max": {
+            "median": 0.0049,
+            "mean": 0.0107
+          },
+          "protein_rmsd_a": {
+            "median": 0.419,
+            "mean": 0.4923
+          },
+          "q_pocket_protein": {
+            "median": 0.553,
+            "mean": 0.5382
+          },
+          "chirality_flipped_cases": 0
+        }
+      },
+      "paired": {
+        "ccd - self": {
+          "rmsd_a": {
+            "median_diff": 0.093,
+            "ci95": [
+              0.056,
+              0.137
+            ],
+            "better": 6,
+            "worse": 43,
+            "tied": 18,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.01,
+            "ci95": [
+              -0.016,
+              -0.004
+            ],
+            "better": 10,
+            "worse": 34,
+            "tied": 23,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.005,
+            "ci95": [
+              -0.013,
+              0.0
+            ],
+            "better": 15,
+            "worse": 29,
+            "tied": 23,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": -0.0281,
+            "ci95": [
+              -0.035,
+              -0.0234
+            ],
+            "better": 66,
+            "worse": 0,
+            "tied": 1,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": -2.0134,
+            "ci95": [
+              -2.4494,
+              -1.7521
+            ],
+            "better": 64,
+            "worse": 1,
+            "tied": 2,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0005,
+            "ci95": [
+              -0.0004,
+              0.0009
+            ],
+            "better": 16,
+            "worse": 1,
+            "tied": 48,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": -0.001,
+            "ci95": [
+              -0.004,
+              0.002
+            ],
+            "better": 4,
+            "worse": 6,
+            "tied": 57,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              -0.001,
+              0.001
+            ],
+            "better": 4,
+            "worse": 1,
+            "tied": 62,
+            "n": 67
+          }
+        },
+        "smiles - self": {
+          "rmsd_a": {
+            "median_diff": 0.087,
+            "ci95": [
+              0.058,
+              0.119
+            ],
+            "better": 8,
+            "worse": 43,
+            "tied": 16,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.014,
+            "ci95": [
+              -0.02,
+              -0.01
+            ],
+            "better": 7,
+            "worse": 41,
+            "tied": 19,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.004,
+            "ci95": [
+              -0.014,
+              0.002
+            ],
+            "better": 17,
+            "worse": 29,
+            "tied": 21,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": -0.012,
+            "ci95": [
+              -0.0164,
+              -0.0069
+            ],
+            "better": 49,
+            "worse": 9,
+            "tied": 9,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 0.1371,
+            "ci95": [
+              -0.2467,
+              0.3857
+            ],
+            "better": 26,
+            "worse": 33,
+            "tied": 8,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0018,
+            "ci95": [
+              0.0011,
+              0.0028
+            ],
+            "better": 13,
+            "worse": 3,
+            "tied": 49,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.002,
+            "ci95": [
+              -0.002,
+              0.005
+            ],
+            "better": 4,
+            "worse": 9,
+            "tied": 54,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "better": 4,
+            "worse": 3,
+            "tied": 60,
+            "n": 67
+          }
+        },
+        "smiles_notors - self": {
+          "rmsd_a": {
+            "median_diff": 0.089,
+            "ci95": [
+              0.06,
+              0.16
+            ],
+            "better": 5,
+            "worse": 44,
+            "tied": 18,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.012,
+            "ci95": [
+              -0.018,
+              -0.008
+            ],
+            "better": 11,
+            "worse": 38,
+            "tied": 18,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.004,
+            "ci95": [
+              -0.013,
+              0.0
+            ],
+            "better": 14,
+            "worse": 28,
+            "tied": 25,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": -0.0113,
+            "ci95": [
+              -0.018,
+              -0.0071
+            ],
+            "better": 49,
+            "worse": 9,
+            "tied": 9,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 0.1092,
+            "ci95": [
+              -0.2798,
+              0.375
+            ],
+            "better": 26,
+            "worse": 33,
+            "tied": 8,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0016,
+            "ci95": [
+              0.0008,
+              0.003
+            ],
+            "better": 14,
+            "worse": 2,
+            "tied": 49,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.002,
+            "ci95": [
+              -0.002,
+              0.004
+            ],
+            "better": 4,
+            "worse": 4,
+            "tied": 59,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              0.0,
+              0.001
+            ],
+            "better": 3,
+            "worse": 3,
+            "tied": 61,
+            "n": 67
+          }
+        },
+        "smiles_nocis - self": {
+          "rmsd_a": {
+            "median_diff": 0.088,
+            "ci95": [
+              0.058,
+              0.128
+            ],
+            "better": 8,
+            "worse": 43,
+            "tied": 16,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.011,
+            "ci95": [
+              -0.02,
+              -0.009
+            ],
+            "better": 8,
+            "worse": 40,
+            "tied": 19,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.002,
+            "ci95": [
+              -0.013,
+              0.004
+            ],
+            "better": 18,
+            "worse": 28,
+            "tied": 21,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": -0.012,
+            "ci95": [
+              -0.0177,
+              -0.0069
+            ],
+            "better": 49,
+            "worse": 9,
+            "tied": 9,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 0.1055,
+            "ci95": [
+              -0.2764,
+              0.3719
+            ],
+            "better": 26,
+            "worse": 33,
+            "tied": 8,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0019,
+            "ci95": [
+              0.0011,
+              0.0031
+            ],
+            "better": 13,
+            "worse": 3,
+            "tied": 49,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.001,
+            "ci95": [
+              -0.001,
+              0.005
+            ],
+            "better": 4,
+            "worse": 8,
+            "tied": 55,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              0.0,
+              0.001
+            ],
+            "better": 5,
+            "worse": 2,
+            "tied": 60,
+            "n": 67
+          }
+        },
+        "smiles_prev - self": {
+          "rmsd_a": {
+            "median_diff": 0.088,
+            "ci95": [
+              0.05,
+              0.128
+            ],
+            "better": 8,
+            "worse": 42,
+            "tied": 17,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.011,
+            "ci95": [
+              -0.019,
+              -0.008
+            ],
+            "better": 7,
+            "worse": 39,
+            "tied": 21,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.078,
+            "ci95": [
+              -0.104,
+              -0.054
+            ],
+            "better": 4,
+            "worse": 58,
+            "tied": 5,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": -0.012,
+            "ci95": [
+              -0.0169,
+              -0.0069
+            ],
+            "better": 49,
+            "worse": 9,
+            "tied": 9,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 0.1053,
+            "ci95": [
+              -0.2764,
+              0.3722
+            ],
+            "better": 26,
+            "worse": 33,
+            "tied": 8,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0022,
+            "ci95": [
+              0.0011,
+              0.003
+            ],
+            "better": 13,
+            "worse": 3,
+            "tied": 49,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.003,
+            "ci95": [
+              -0.001,
+              0.005
+            ],
+            "better": 5,
+            "worse": 8,
+            "tied": 54,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              0.0,
+              0.001
+            ],
+            "better": 4,
+            "worse": 2,
+            "tied": 61,
+            "n": 67
+          }
+        }
+      },
+      "failures": []
+    },
+    "perturbed": {
+      "arms": {
+        "self": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.73,
+            "mean": 0.862
+          },
+          "q_ligand": {
+            "median": 0.528,
+            "mean": 0.4629
+          },
+          "cc_ligand": {
+            "median": 0.702,
+            "mean": 0.6267
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0422,
+            "mean": 0.0413
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.4019,
+            "mean": 3.4409
+          },
+          "plane_rms_max": {
+            "median": 0.0027,
+            "mean": 0.0363
+          },
+          "protein_rmsd_a": {
+            "median": 0.423,
+            "mean": 0.4896
+          },
+          "q_pocket_protein": {
+            "median": 0.554,
+            "mean": 0.5342
+          },
+          "chirality_flipped_cases": 0
+        },
+        "ccd": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.91,
+            "mean": 0.9648
+          },
+          "q_ligand": {
+            "median": 0.48,
+            "mean": 0.4515
+          },
+          "cc_ligand": {
+            "median": 0.695,
+            "mean": 0.6121
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0083,
+            "mean": 0.0114
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 1.0013,
+            "mean": 1.363
+          },
+          "plane_rms_max": {
+            "median": 0.0042,
+            "mean": 0.007
+          },
+          "protein_rmsd_a": {
+            "median": 0.415,
+            "mean": 0.4791
+          },
+          "q_pocket_protein": {
+            "median": 0.552,
+            "mean": 0.5342
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.889,
+            "mean": 0.9575
+          },
+          "q_ligand": {
+            "median": 0.489,
+            "mean": 0.4453
+          },
+          "cc_ligand": {
+            "median": 0.701,
+            "mean": 0.6203
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0239,
+            "mean": 0.0268
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.3909,
+            "mean": 3.3819
+          },
+          "plane_rms_max": {
+            "median": 0.0056,
+            "mean": 0.0144
+          },
+          "protein_rmsd_a": {
+            "median": 0.411,
+            "mean": 0.4876
+          },
+          "q_pocket_protein": {
+            "median": 0.546,
+            "mean": 0.5357
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles_notors": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.872,
+            "mean": 0.9514
+          },
+          "q_ligand": {
+            "median": 0.482,
+            "mean": 0.4483
+          },
+          "cc_ligand": {
+            "median": 0.691,
+            "mean": 0.6183
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.0237,
+            "mean": 0.0268
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.2562,
+            "mean": 3.3485
+          },
+          "plane_rms_max": {
+            "median": 0.0049,
+            "mean": 0.0169
+          },
+          "protein_rmsd_a": {
+            "median": 0.416,
+            "mean": 0.4904
+          },
+          "q_pocket_protein": {
+            "median": 0.549,
+            "mean": 0.5373
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles_nocis": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.89,
+            "mean": 0.9541
+          },
+          "q_ligand": {
+            "median": 0.486,
+            "mean": 0.4433
+          },
+          "cc_ligand": {
+            "median": 0.698,
+            "mean": 0.6193
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.024,
+            "mean": 0.0269
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.371,
+            "mean": 3.3774
+          },
+          "plane_rms_max": {
+            "median": 0.0056,
+            "mean": 0.0161
+          },
+          "protein_rmsd_a": {
+            "median": 0.417,
+            "mean": 0.4805
+          },
+          "q_pocket_protein": {
+            "median": 0.547,
+            "mean": 0.5323
+          },
+          "chirality_flipped_cases": 0
+        },
+        "smiles_prev": {
+          "n": 67,
+          "rmsd_a": {
+            "median": 0.87,
+            "mean": 0.9538
+          },
+          "q_ligand": {
+            "median": 0.487,
+            "mean": 0.4447
+          },
+          "cc_ligand": {
+            "median": 0.602,
+            "mean": 0.5324
+          },
+          "bond_rmsd_vs_ideal": {
+            "median": 0.024,
+            "mean": 0.0268
+          },
+          "angle_rmsd_vs_ideal": {
+            "median": 3.3755,
+            "mean": 3.3734
+          },
+          "plane_rms_max": {
+            "median": 0.0053,
+            "mean": 0.016
+          },
+          "protein_rmsd_a": {
+            "median": 0.415,
+            "mean": 0.4814
+          },
+          "q_pocket_protein": {
+            "median": 0.547,
+            "mean": 0.5327
+          },
+          "chirality_flipped_cases": 0
+        }
+      },
+      "paired": {
+        "ccd - self": {
+          "rmsd_a": {
+            "median_diff": 0.093,
+            "ci95": [
+              0.056,
+              0.122
+            ],
+            "better": 11,
+            "worse": 43,
+            "tied": 13,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.011,
+            "ci95": [
+              -0.022,
+              0.001
+            ],
+            "better": 16,
+            "worse": 35,
+            "tied": 16,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.004,
+            "ci95": [
+              -0.015,
+              0.002
+            ],
+            "better": 17,
+            "worse": 30,
+            "tied": 20,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": -0.0266,
+            "ci95": [
+              -0.0363,
+              -0.023
+            ],
+            "better": 66,
+            "worse": 1,
+            "tied": 0,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": -2.1066,
+            "ci95": [
+              -2.5677,
+              -1.6233
+            ],
+            "better": 65,
+            "worse": 1,
+            "tied": 1,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0006,
+            "ci95": [
+              -0.0003,
+              0.0018
+            ],
+            "better": 15,
+            "worse": 4,
+            "tied": 46,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.001,
+            "ci95": [
+              -0.006,
+              0.004
+            ],
+            "better": 9,
+            "worse": 5,
+            "tied": 53,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": -0.001,
+            "ci95": [
+              -0.002,
+              0.0
+            ],
+            "better": 6,
+            "worse": 5,
+            "tied": 56,
+            "n": 67
+          }
+        },
+        "smiles - self": {
+          "rmsd_a": {
+            "median_diff": 0.056,
+            "ci95": [
+              0.018,
+              0.109
+            ],
+            "better": 8,
+            "worse": 34,
+            "tied": 25,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.014,
+            "ci95": [
+              -0.019,
+              -0.006
+            ],
+            "better": 14,
+            "worse": 38,
+            "tied": 15,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.002,
+            "ci95": [
+              -0.009,
+              0.001
+            ],
+            "better": 17,
+            "worse": 25,
+            "tied": 25,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": -0.0127,
+            "ci95": [
+              -0.018,
+              -0.0083
+            ],
+            "better": 47,
+            "worse": 9,
+            "tied": 11,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 0.0406,
+            "ci95": [
+              -0.265,
+              0.2029
+            ],
+            "better": 27,
+            "worse": 26,
+            "tied": 14,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0024,
+            "ci95": [
+              0.0017,
+              0.0035
+            ],
+            "better": 14,
+            "worse": 8,
+            "tied": 43,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.0,
+            "ci95": [
+              -0.011,
+              0.003
+            ],
+            "better": 9,
+            "worse": 3,
+            "tied": 55,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              -0.001,
+              0.0
+            ],
+            "better": 3,
+            "worse": 7,
+            "tied": 57,
+            "n": 67
+          }
+        },
+        "smiles_notors - self": {
+          "rmsd_a": {
+            "median_diff": 0.069,
+            "ci95": [
+              0.038,
+              0.094
+            ],
+            "better": 10,
+            "worse": 37,
+            "tied": 20,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.007,
+            "ci95": [
+              -0.023,
+              -0.002
+            ],
+            "better": 14,
+            "worse": 32,
+            "tied": 21,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.003,
+            "ci95": [
+              -0.011,
+              0.003
+            ],
+            "better": 18,
+            "worse": 26,
+            "tied": 23,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": -0.0128,
+            "ci95": [
+              -0.0181,
+              -0.0079
+            ],
+            "better": 48,
+            "worse": 9,
+            "tied": 10,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": -0.0181,
+            "ci95": [
+              -0.3894,
+              0.2373
+            ],
+            "better": 28,
+            "worse": 27,
+            "tied": 12,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0016,
+            "ci95": [
+              0.001,
+              0.0026
+            ],
+            "better": 14,
+            "worse": 7,
+            "tied": 44,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": -0.002,
+            "ci95": [
+              -0.007,
+              0.001
+            ],
+            "better": 6,
+            "worse": 5,
+            "tied": 56,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              -0.001,
+              0.0
+            ],
+            "better": 4,
+            "worse": 3,
+            "tied": 60,
+            "n": 67
+          }
+        },
+        "smiles_nocis - self": {
+          "rmsd_a": {
+            "median_diff": 0.06,
+            "ci95": [
+              0.022,
+              0.089
+            ],
+            "better": 9,
+            "worse": 36,
+            "tied": 22,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.015,
+            "ci95": [
+              -0.021,
+              -0.008
+            ],
+            "better": 14,
+            "worse": 41,
+            "tied": 12,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.001,
+            "ci95": [
+              -0.01,
+              0.001
+            ],
+            "better": 17,
+            "worse": 26,
+            "tied": 24,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": -0.0127,
+            "ci95": [
+              -0.0177,
+              -0.0079
+            ],
+            "better": 47,
+            "worse": 9,
+            "tied": 11,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 0.0316,
+            "ci95": [
+              -0.2781,
+              0.2029
+            ],
+            "better": 27,
+            "worse": 26,
+            "tied": 14,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0024,
+            "ci95": [
+              0.0016,
+              0.0035
+            ],
+            "better": 14,
+            "worse": 8,
+            "tied": 43,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.0,
+            "ci95": [
+              -0.01,
+              0.004
+            ],
+            "better": 8,
+            "worse": 2,
+            "tied": 57,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": -0.001,
+            "ci95": [
+              -0.002,
+              0.0
+            ],
+            "better": 2,
+            "worse": 5,
+            "tied": 60,
+            "n": 67
+          }
+        },
+        "smiles_prev - self": {
+          "rmsd_a": {
+            "median_diff": 0.059,
+            "ci95": [
+              0.018,
+              0.1
+            ],
+            "better": 9,
+            "worse": 35,
+            "tied": 23,
+            "n": 67
+          },
+          "q_ligand": {
+            "median_diff": -0.015,
+            "ci95": [
+              -0.021,
+              -0.004
+            ],
+            "better": 13,
+            "worse": 40,
+            "tied": 14,
+            "n": 67
+          },
+          "cc_ligand": {
+            "median_diff": -0.076,
+            "ci95": [
+              -0.108,
+              -0.055
+            ],
+            "better": 5,
+            "worse": 61,
+            "tied": 1,
+            "n": 67
+          },
+          "bond_rmsd_vs_ideal": {
+            "median_diff": -0.0127,
+            "ci95": [
+              -0.0178,
+              -0.0081
+            ],
+            "better": 47,
+            "worse": 9,
+            "tied": 11,
+            "n": 67
+          },
+          "angle_rmsd_vs_ideal": {
+            "median_diff": 0.0316,
+            "ci95": [
+              -0.2968,
+              0.2029
+            ],
+            "better": 27,
+            "worse": 26,
+            "tied": 14,
+            "n": 67
+          },
+          "plane_rms_max": {
+            "median_diff": 0.0021,
+            "ci95": [
+              0.0016,
+              0.0034
+            ],
+            "better": 14,
+            "worse": 8,
+            "tied": 43,
+            "n": 65
+          },
+          "protein_rmsd_a": {
+            "median_diff": 0.001,
+            "ci95": [
+              -0.009,
+              0.004
+            ],
+            "better": 8,
+            "worse": 2,
+            "tied": 57,
+            "n": 67
+          },
+          "q_pocket_protein": {
+            "median_diff": 0.0,
+            "ci95": [
+              -0.001,
+              0.0
+            ],
+            "better": 3,
+            "worse": 5,
+            "tied": 59,
+            "n": 67
+          }
+        }
+      },
+      "failures": []
+    }
+  },
+  "classes": {
+    "amyloid": [
+      "LR04",
+      "LR09",
+      "LR14",
+      "LR19",
+      "LR24",
+      "LR29",
+      "LR38",
+      "LR42",
+      "LR46",
+      "LR50",
+      "LR54",
+      "LR58",
+      "LR62",
+      "LR66",
+      "LR70"
+    ],
+    "antibody": [
+      "LR05",
+      "LR10",
+      "LR15",
+      "LR20",
+      "LR25",
+      "LR30"
+    ],
+    "enzyme": [
+      "LR03",
+      "LR08",
+      "LR13",
+      "LR18",
+      "LR23",
+      "LR28",
+      "LR33",
+      "LR37",
+      "LR41",
+      "LR45",
+      "LR49",
+      "LR53",
+      "LR57",
+      "LR61",
+      "LR65",
+      "LR69"
+    ],
+    "gpcr": [
+      "LR01",
+      "LR06",
+      "LR11",
+      "LR16",
+      "LR21",
+      "LR26",
+      "LR31",
+      "LR35",
+      "LR39",
+      "LR43",
+      "LR47",
+      "LR51",
+      "LR55",
+      "LR59",
+      "LR63",
+      "LR67"
+    ],
+    "kinase": [
+      "LR02",
+      "LR12",
+      "LR17",
+      "LR22",
+      "LR27",
+      "LR36",
+      "LR40",
+      "LR44",
+      "LR48",
+      "LR52",
+      "LR56",
+      "LR60",
+      "LR64",
+      "LR68"
+    ]
+  }
+}

@@ -17,8 +17,11 @@ GPU-hours and disk counted.
     python scripts/e2e_bench.py score scripts/e2e_configs/betagal.json --root ROOT --jobs 8 10 --out scores.json
     # the Live path: live_replay.py copies the movies into a folder at the microscope's pace, the session's movie
     #   stages get jobs, every stage is started (as the Live page's Start all), a private dashboard (127.0.0.1) ticks
-    #   the session and runs the queue; the session's status is recorded until the refine stage has a round after
-    #   the collection is over, or nothing changes for --stall-min minutes
+    #   the session and runs the queue; --finish-after-s after the last movie it presses Collection finished (as the
+    #   user does; -1: never); the session's status is recorded until the refine stage has a round after
+    #   the collection is over, or nothing changes for --stall-min minutes; then, with Live nodes, until no node has a
+    #   round queued or running for --nodes-quiet-min minutes (nodes that need a finished refinement run only then),
+    #   at most --nodes-max-min
     python scripts/e2e_bench.py live scripts/e2e_configs/betagal.json --root WORK/bgal_live --out live.json \
         [--per-min 6 | --per-hour 400] [--copy chunks|rename|link] [--first 2] [--port 8901] [--stall-min 45] \
         [--gpus ...]      # (root/arrivals.tsv: when each movie appeared; gain "estimate": nothing copied)
@@ -1507,6 +1510,32 @@ def review_watch(prj, ls, a, res, t0, intervene) -> bool:
     return True
 
 
+def B_nodes(d) -> list:
+    return [k for k, b in (d.get("branches") or {}).items() if str(k).startswith("b") and isinstance(b, dict)]
+
+
+def _nodes_busy(prj, ls, d) -> list:
+    """The session's Live nodes with work to come: a round queued, waiting or running (a round that cannot be read
+    counts as busy), or a running node with a next round due (eta_at ahead, or said due): [(node, what, status)]."""
+    out, now = [], time.time()
+    for bid in B_nodes(d):
+        b = d["branches"][bid]
+        for jid in b.get("jobs") or []:
+            try:
+                st = prj.store.job(int(jid)).status
+            except LookupError:                            # (a round deleted meanwhile)
+                continue
+            except Exception as e:                         # noqa: BLE001 - unread: not taken as idle
+                st = f"unread ({type(e).__name__})"
+            if st in ("queued", "waiting", "running") or st.startswith("unread"):
+                out.append((bid, str(jid), st))
+        if b.get("state") == "running" and ((b.get("eta_at") and float(b["eta_at"]) > now)
+                                             or str(b.get("why") or "").startswith("due:")):
+            # ("due: waits its turn" - a round to come; "due, but <condition>" is skipped: not work to come)
+            out.append((bid, "next round", str(b.get("why") or "due")[:80]))
+    return out
+
+
 def _live_watch(a, cfg, res, t0, root, prj, ls, rp, save, intervene):
     """cmd_live's second half: a private dashboard ticking the session and running the queue, the session's status
     recorded until it ends (also after --resume)."""
@@ -1552,6 +1581,7 @@ def _live_watch(a, cfg, res, t0, root, prj, ls, rp, save, intervene):
                     res["notes"].append(f"first_made poll: {type(e).__name__}: {e}"[:200])
     threading.Thread(target=poll_made, daemon=True).start()
     last_change, last_sig, replay_end = time.time(), None, None
+    line_end, nodes_busy, line_why, line_ended = None, None, "", False                      # (the line's end; when a Live node last had a round going)
     try:
         while True:
             time.sleep(a.every)
@@ -1569,6 +1599,9 @@ def _live_watch(a, cfg, res, t0, root, prj, ls, rp, save, intervene):
                 st = ls.status(prj.store)
             except Exception as e:                         # noqa: BLE001
                 res["notes"].append(f"status failed: {type(e).__name__}: {e}")
+                if time.time() - t0 > a.max_h * 3600:      # (failing reads still end at the time limit)
+                    res["end"] = f"time limit {a.max_h} h (status reads failing)"
+                    break
                 continue
             snap = dict(t_s=round(time.time() - t0))
             sig = []
@@ -1624,6 +1657,13 @@ def _live_watch(a, cfg, res, t0, root, prj, ls, rp, save, intervene):
             if rp.poll() is not None and replay_end is None:
                 replay_end = time.time()
                 res["replay"]["seconds"] = round(replay_end - t0)
+            if replay_end is not None and a.finish_after_s >= 0 and "collection_finished_s" not in res and \
+                    time.time() - replay_end >= a.finish_after_s:
+                try:                                       # the user's end of the collection (the Live page's
+                    ls.collection_finished(prj.store)      # Collection finished): a quiet period alone is a pause
+                    res["collection_finished_s"] = round(time.time() - t0)
+                except Exception as e:                     # noqa: BLE001
+                    res["notes"].append(f"collection finished: {type(e).__name__}: {e}"[:200])
             if sig != last_sig:
                 last_sig, last_change = sig, time.time()
             d = ls.load(prj.store)
@@ -1631,7 +1671,7 @@ def _live_watch(a, cfg, res, t0, root, prj, ls, rp, save, intervene):
             if over and "collection_over_s" not in res:
                 res["collection_over_s"] = snap["t_s"]
             rj = d["stages"]["refine"].get("job")
-            if over and rj:
+            if over and rj and line_end is None:
                 j = prj.store.job(rj)
                 # (a refinement the session stopped to make room on its GPU (live_yield), or a failed one it starts
                 # again (not given up), is no end: the session queues it again)
@@ -1639,9 +1679,29 @@ def _live_watch(a, cfg, res, t0, root, prj, ls, rp, save, intervene):
                     j.status == "failed" and not d["stages"]["refine"].get("gave_up"))
                 if (j.status in ("finished", "failed", "cancelled") and not again) or (
                         (prj.store.summary_of(j) or {}).get("resolution_a") and time.time() - last_change > 600):
-                    res["end"] = f"refine job {j.name} {j.status} after the collection ended"
+                    line_why = f"refine job {j.name} {j.status} after the collection ended"
+                    line_ended = j.status in ("finished", "failed", "cancelled")   # (else: quiet 600 s with a map)
+                    line_end = nodes_busy = time.time()
+                    res["line_end_s"] = round(line_end - t0)
+                    if not B_nodes(d):
+                        res["end"] = line_why
+                        break
+            if line_end is not None:                       # (from the line's end on: the Live nodes decide; the
+                busy = _nodes_busy(prj, ls, d)             # stages' stall rule no longer applies)
+                if line_ended and rj and prj.store.job(rj).status in ("queued", "waiting", "running"):
+                    busy.append(("refine", str(rj), prj.store.job(rj).status))   # (it went on: another round)
+                if busy:
+                    nodes_busy = time.time()
+                res["nodes_after_line"] = busy
+                if time.time() - nodes_busy > a.nodes_quiet_min * 60:
+                    res["end"] = line_why + "; its Live nodes quiet"
                     break
-            if replay_end and time.time() - last_change > a.stall_min * 60:
+                if time.time() - line_end > a.nodes_max_min * 60:
+                    res["end"] = line_why + f"; Live nodes still busy after {a.nodes_max_min} min: {busy}"
+                    intervene("nodes", "stall", f"Live nodes still busy {a.nodes_max_min} min after the line ended",
+                              json.dumps(busy, default=str)[:2000])
+                    break
+            elif replay_end and time.time() - last_change > a.stall_min * 60:
                 res["end"] = f"nothing changed for {a.stall_min} min after the replay ended"
                 intervene("session", "stall", f"no change in any stage for {a.stall_min} min",
                           json.dumps(snap, default=str)[:2000])
@@ -1784,7 +1844,12 @@ def main(argv=None):
     v.add_argument("--port", type=int, default=8901)
     v.add_argument("--every", type=float, default=30.0)
     v.add_argument("--stall-min", type=float, default=45.0)
+    v.add_argument("--finish-after-s", type=float, default=60.0, help="press Collection finished this long after the "
+                   "replay's last movie, as the user at the microscope does (-1: never - the session ends the "
+                   "collection itself after the import stage's end_after_s)")
     v.add_argument("--max-h", type=float, default=6.0)
+    v.add_argument("--nodes-quiet-min", type=float, default=5.0)
+    v.add_argument("--nodes-max-min", type=float, default=180.0)
     v.add_argument("--purge", action="store_true")
     v.add_argument("--select-rule", default="resolution", choices=("resolution", "auto", "hand"),
                    help="the select stage's rule; hand: each waiting Select is chosen by the operator by eye through "

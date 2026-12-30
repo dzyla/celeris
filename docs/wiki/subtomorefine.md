@@ -249,40 +249,9 @@ separation off.
   For picks that are not a Dynamo import the tables number the tomograms from 1 (the series' index + 1) and
   dynamo/tomograms.doc lists each number's tomogram file, as the export of the same job does.
 
-**Measured comparison with Dynamo.** Dynamo 1.1.582 was run on the same subtomograms with matched rounds, each half set
-a separate project; Dynamo's tables were read back ([[tomoimportdynamo]]) and averaged by this job without a search, so
-that every map comes from one averaging code. On 1,000 subtomograms simulated with Dynamo's own tutorial generator (C8
-test particle, box 64, ±60° wedge), started 4.7° and 2.9 voxels (median) from the truth, two local rounds:
-
-| Noise | Median orientation error, this job / Dynamo | Median centre error (voxels), this job / Dynamo |
-|---|---|---|
-| 0.5 | 0.61° / 0.73° | 0.19 / 0.29 |
-| 1 | 1.17° / 1.34° | 0.27 / 0.36 |
-| 2 | 2.38° / 2.49° | 0.46 / 0.56 |
-
-On EMPIAR-10045 (seven tomograms, 2,974 ribosomes inside them, not CTF-corrected), a global search at bin 4 (8.68 Å
-voxels) from the PDB 4V88 model map at 40 Å, then a local round at bin 2, scored in one mask against the 4V88 map and
-against the orientations of the deposited RELION refinement:
-
-| Run | Map-model FSC, 40-26 / 25-20 / 20-15 Å | Within 10° of RELION |
-|---|---|---|
-| Average at RELION's poses | 0.602 / 0.722 / 0.312 | 100 % |
-| This job, global (bin 4), averaged at bin 2 | 0.595 / 0.707 / 0.304 | 90.1 % |
-| Dynamo, global | 0.588 / 0.681 / 0.280 | 93.2 % |
-| This job, local round | 0.598 / 0.710 / 0.305 | 90.0 % |
-| Dynamo, local round | 0.599 / 0.716 / 0.298 | 93.2 % |
-| This job, local round, `ctf_model` raw | 0.865 / 0.863 / 0.709 | 90.0 % |
-
-The maps are equally close to the model; with the shift limit of 4 voxels used here, Dynamo's global search left 3 percentage
-points fewer particles more than 10° from RELION's orientations (6.8 % against 9.9 %). With the 3D CTF the half-map
-FSC passed the first CTF zero (12.6 Å against 16.3 Å in the common mask). The maps made without the CTF carry its sign,
-so their model FSC in the table is multiplied by the sign of the CTF averaged over the tomograms' defoci (3.3 to 4.5 µm,
-weighted by particles); the map made with the 3D CTF is compared without that sign. Part of the model-FSC gain is that an
-uncorrected average of tomograms at different defoci loses signal where their CTFs disagree (on one tomogram of one
-defocus the bands did not improve). The automatic shift limit raised the share within 10° after the global round from
-90.3 % (a fixed 4 voxels) to 98.2 % (14.6 voxels), against Dynamo's 93.8 % (phase-flipped tomograms of the same data,
-one run; the limit was set on these data). Run times are not compared here: neither program was timed under the
-idle-machine protocol of the other comparisons (records/benchmarks/dynamo-referee.md).
+**Comparing with Dynamo.** For a comparison on the same subtomograms, Dynamo is run with matched rounds, each half
+set a separate project; Dynamo's tables are read back ([[tomoimportdynamo]]) and averaged by this job without a search,
+so that every map comes from one averaging code and is scored in one mask against the same model and orientations.
 
 ## Pitfalls
 

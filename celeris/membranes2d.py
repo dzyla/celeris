@@ -45,6 +45,16 @@ the particles' in-plane angle prior use.
     np.savez_compressed(path, **mm.full.compact())              # every curve; load(path) = select() + the distance map
     mm2 = select(load_all(path), 1.5, 500.0)                    # other curves at a stricter peak / length: no tracing
 
+Whole vesicles (`TraceParams.vesicles`, on): a vesicle's rim is often too faint or too crowded with protein for stick voting
+to follow it all round (pieces of 150-370 A), but the whole ring carries many times that evidence. vesiclefit.py adds it up:
+every pixel with a bilayer response votes along its normal for the circle centres it could lie on (a circle accumulator
+per radius, 140-3000 A), each maximum is checked round the whole rim (the strongest aligned answer of the filter within
+14 A of the contour, every 14 A), refined (circle; an ellipse only when it explains the rim clearly better), snapped
+onto the bilayer's ridge and kept as one closed contour (sides "circle", outward normals) when its rim score reaches
+VESICLE_OBJECTIVE; a ring inside a stronger vesicle's lumen (the protein's texture) or one that runs on another's rim is
+dropped (vesiclefit.dedupe). The contour is the whole closed curve, gaps bridged; only what lies outside the micrograph's
+valid area or in the veto is left out. Plain curves running along it are its side lobes (`grouped`, as _group_arcs).
+
 Selection without tracing (the Pick page's membrane threshold and least length): trace_all keeps every curve grown at
 the hysteresis's lower level (low x threshold) and at least STORE_MIN_LENGTH_A long, each with its peak (highest
 saliency / threshold), median saliency and length, and the side-lobe pairs; select(factor, length) keeps the curves
@@ -58,6 +68,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import torch
+
+from . import gpu
 
 N_DIRS = 16                    # stick voting: tangent directions over 180 deg
 FILTER_DIRS = 24               # bilayer filter: kernel orientations over 180 deg (7.5 deg apart)
@@ -103,6 +115,7 @@ class TraceParams:
     side_probe_a: float = 200.0        # straight pieces: density compared on both sides out to this distance
     max_dist_a: float = 2000.0         # distance maps are cut here
     group_arcs: bool = True            # faint fragments of one vesicle's outline joined by a common circle (_group_arcs)
+    vesicles: bool = True              # whole vesicles from the circle accumulator (vesiclefit, _vesicle_curves)
 
 
 def work_apix(apix: float, bilayer_a: float) -> float:
@@ -254,15 +267,16 @@ def thin(S: torch.Tensor, ang_n: torch.Tensor) -> torch.Tensor:
     return torch.where(keep, S, torch.zeros_like(S))
 
 
-def saliency(img: torch.Tensor, wa: float, p: TraceParams, norm: tuple | None = None):
+def saliency(img: torch.Tensor, wa: float, p: TraceParams, norm: tuple | None = None, with_response: bool = False):
     """(stick saliency, voted normal angle, (mean, sd) of the filter used to put it in z units) of a prepared image;
-    norm: that (mean, sd), else the image's own."""
+    norm: that (mean, sd), else the image's own. with_response: also the filter's z (not clamped) and normal angles."""
     B, A = bilayer_response(img, wa, p.bilayer_a, p.leaflet_a, p.along_a)
     if norm is None:
         norm = (float(B.mean()), float(B.std()))
-    z = ((B - norm[0]) / max(norm[1], 1e-12)).clamp_min(0)
+    zraw = (B - norm[0]) / max(norm[1], 1e-12)
+    z = zraw.clamp_min(0)
     sal, an = stick_vote(z, A, p.bridge_a / float(wa), p.leaflet_a / float(wa))
-    return sal, an, norm
+    return (sal, an, norm, zraw, A) if with_response else (sal, an, norm)
 
 
 # ------------------------------------------------------------------------------------------------ curves
@@ -553,7 +567,7 @@ def trace_all(mic: torch.Tensor, apix: float, ctf=None, optics=None, p: TracePar
     from . import picking as pk
     p = p or TraceParams()
     img, wa = prepare(mic, apix, p.bilayer_a, ctf, optics, p.dark)
-    S, an, norm = saliency(img, wa, p)
+    S, an, norm, zresp, Aresp = saliency(img, wa, p, with_response=True)
     if p.threshold is None:
         Sn, ann, _ = saliency(phase_randomised(img), wa, p, norm=None)
         Tn = thin(Sn, ann)
@@ -605,6 +619,13 @@ def trace_all(mic: torch.Tensor, apix: float, ctf=None, optics=None, p: TracePar
         cur.append(np.full(len(xx), len(curves), np.int32))
         sal.append(Tc[yy, xx].astype(np.float16).astype(np.float32))
         curves.append(rec)
+    if p.vesicles:
+        for Q, ang_, sv, rec in _vesicle_curves(zresp, Aresp, wa, valid, p):
+            pts.append(Q.astype(np.float64))
+            nrm.append(ang_)
+            cur.append(np.full(len(Q), len(curves), np.int32))
+            sal.append(sv)
+            curves.append(rec)
     if p.group_arcs:
         _group_arcs(pts, nrm, cur, sal, curves, Tc, valid, th, img, wa, p)
     lobes = _side_lobe_pairs(pts, curves, p.bilayer_a)
@@ -616,6 +637,51 @@ def trace_all(mic: torch.Tensor, apix: float, ctf=None, optics=None, p: TracePar
     if keep_image:
         mm.image, mm.response = imgc, Tc
     return mm
+
+
+VESICLE_OBJECTIVE = 2.04       # a vesicle's rim score (vesiclefit: mean clipped z x sqrt(share seen)) that reads peak 1: just
+                               # above the best of 819 candidates on phase-randomised copies of 36 micrographs (1.91)
+VESICLE_CONTRAST = 1.5         # a rim that answers less than this (z units) more than the contours 40-70 A beside it counts less
+VESICLE_FLOOR = 0.58           # stored down to this peak (x VESICLE_OBJECTIVE), at most VESICLE_MAX per micrograph
+VESICLE_MAX = 30
+VESICLE_VOTE_FLOOR = 0.006     # accumulator maxima below this are not examined (null copies top out near 0.010)
+VESICLE_MIN_COVERAGE = 0.4
+
+
+def _vesicle_curves(zresp, Aresp, wa, valid, p: TraceParams):
+    """Closed contours of the vesicles vesiclefit finds (the circle accumulator on the bilayer response, rim checked all
+    round): a list of (points A (n, 2), outward normal deg, saliency, record). Each is a curve of sides "circle" (outward
+    from the vesicle's centre), `grouped` so that plain curves running along it are its side lobes; peak = rim score /
+    VESICLE_OBJECTIVE, so Pick's membrane threshold selects them like any curve. Samples outside the valid area (the
+    border, the veto) are left out of the contour."""
+    from . import vesiclefit as vf
+    from scipy import ndimage
+    wy, wx = float(wa), float(wa.x)
+    cands = vf.find_vesicles(zresp, Aresp, wy, valid, vote_floor=VESICLE_VOTE_FLOOR)
+    cands = [c for c in cands if c["coverage"] >= VESICLE_MIN_COVERAGE and c["objective"] >= VESICLE_FLOOR * VESICLE_OBJECTIVE
+             and c["objective"] * min(1.0, max(c["contrast"], 0.0) / VESICLE_CONTRAST) >= VESICLE_FLOOR * VESICLE_OBJECTIVE]
+    cands = vf.dedupe(cands, wy)[:VESICLE_MAX]
+    out = []
+    h, w = valid.shape
+    for c in cands:
+        P_, ang_r = vf.rim_points(c, wy, wy)
+        px, py = P_[:, 0], P_[:, 1]
+        nx, ny = np.cos(ang_r), np.sin(ang_r)
+        ix, iy = np.round(px).astype(int), np.round(py).astype(int)
+        ok = (ix >= 0) & (ix < w) & (iy >= 0) & (iy < h)
+        ok[ok] = valid[iy[ok], ix[ok]]
+        if ok.sum() * wy < STORE_MIN_LENGTH_A:
+            continue
+        Q = np.c_[px[ok] * wx, py[ok] * wy]
+        ang_ = np.degrees(np.remainder(np.arctan2(ny[ok], nx[ok]), 2 * math.pi)).astype(np.float32)
+        peak = c["objective"] / VESICLE_OBJECTIVE * min(1.0, max(c["contrast"], 0.0) / VESICLE_CONTRAST)
+        r = 0.5 * (c["a"] + c["b"]) * wy
+        arc = 360.0 * float(ok.mean())
+        rec = dict(n=int(ok.sum()), cx_a=c["cx"] * wx, cy_a=c["cy"] * wy, radius_a=r, arc_deg=arc,
+                   rms_a=0.5 * abs(c["a"] - c["b"]) * wy, sides="circle", length_a=float(ok.sum() * wy),
+                   saliency=float(np.float32(peak)), peak=float(np.float32(peak)), grouped=1)
+        out.append((Q, ang_, np.full(len(Q), peak, np.float16).astype(np.float32), rec))
+    return out
 
 
 def _group_arcs(pts, nrm, cur, sal, curves, Tc, valid, th, img, wa, p: TraceParams):
@@ -929,7 +995,8 @@ def membrane_model(mic: torch.Tensor, apix: float, mm: MembraneMap, half_a: floa
     nb = int(round(meas_a / bin_a))
     nbins = 2 * nb + 1
     nseg = int(seg.max()) + 1
-    num = torch.zeros(nseg * nbins, device=dev, dtype=torch.float64)
+    wd = gpu.wide(dev)                               # (MPS has no float64: float32 there)
+    num = torch.zeros(nseg * nbins, device=dev, dtype=wd)
     den = torch.zeros_like(num)
     sq = torch.zeros_like(num)
     rows = max(1, int(4_000_000 // W))
@@ -951,7 +1018,7 @@ def membrane_model(mic: torch.Tensor, apix: float, mm: MembraneMap, half_a: floa
         b = (d / bin_a).round().long() + nb
         flat = seg[kk] * nbins + b
         v = mic[y0:y1].float()
-        idx, val = flat[ok], v[ok].double()
+        idx, val = flat[ok], v[ok].to(wd)
         num.index_add_(0, idx, val)
         sq.index_add_(0, idx, val * val)
         den.index_add_(0, idx, torch.ones_like(val))
@@ -961,7 +1028,7 @@ def membrane_model(mic: torch.Tensor, apix: float, mm: MembraneMap, half_a: floa
     num.zero_()
     den.zero_()
     for y0, y1, ok, flat, d in passes:               # pass 2: means without the outliers
-        v = mic[y0:y1].float().double()
+        v = mic[y0:y1].float().to(wd)
         keep = ok & ((v - mean[flat.clamp(0, len(mean) - 1)]).abs() <= SUBTRACT_CLIP * sd[flat.clamp(0, len(sd) - 1)])
         num.index_add_(0, flat[keep], v[keep])
         den.index_add_(0, flat[keep], torch.ones_like(v[keep]))

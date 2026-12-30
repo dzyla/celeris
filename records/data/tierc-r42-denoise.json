@@ -1,0 +1,4632 @@
+{
+  "record": "tierc-r42-denoise",
+  "commit": "44a067e5b",
+  "gpu": "NVIDIA RTX A5000 (one per job, cluster node)",
+  "scripts": [
+    "<paper campaign>/tierc/r42.sh",
+    "<development scripts>/denoise_better.py",
+    "training/denoise/denoise_bench.py"
+  ],
+  "protocol": "<development docs>/benchmarks/denoise-better-2026-11.md (written before the runs; addendum before the from-scratch arms)",
+  "entries_held_out": [
+    "EMPIAR-10028",
+    "EMPIAR-10216",
+    "EMPIAR-10345",
+    "EMPIAR-10444",
+    "EMPIAR-10671"
+  ],
+  "conditions": {
+    "train_micrographs": "18 (b_default, n2nb); 48 (more48_t300_w)",
+    "test_micrographs": 16,
+    "seeds": [
+      0,
+      1
+    ],
+    "pixel_a": 3.0,
+    "pick_and_visibility": "52 micrographs per entry with deposited particles that no network trained on (the first 48 of the cache excluded); AP at match radius 0.25 (d1) and 0.5 (d2) of the particle diameter",
+    "arms": {
+      "b_default": "general network fine-tuned 60 s (start general)",
+      "more48_t300_w": "the release default: 48 micrographs from scratch, 300 s budget, step_timing warm",
+      "n2nb": "Neighbor2Neighbor on single halves",
+      "topaz_unet": "Topaz-Denoise pretrained unet (topaz-em 0.2.5), its own normalisation, applied at 3 A"
+    }
+  },
+  "summary": {
+    "EMPIAR-10028": {
+      "gain": {
+        "b_default": [
+          8.42,
+          [
+            8.4,
+            8.44
+          ]
+        ],
+        "more48_t300_w": [
+          8.52,
+          [
+            8.52,
+            8.52
+          ]
+        ],
+        "n2nb": [
+          2.04,
+          [
+            2.06,
+            2.02
+          ]
+        ],
+        "topaz_unet": [
+          7.15,
+          [
+            7.15
+          ]
+        ]
+      },
+      "seconds": {
+        "b_default": [
+          19.35,
+          [
+            15.5,
+            23.2
+          ]
+        ],
+        "more48_t300_w": [
+          279.1,
+          [
+            282.4,
+            275.8
+          ]
+        ],
+        "n2nb": [
+          72.0,
+          [
+            69.6,
+            74.4
+          ]
+        ]
+      },
+      "visibility": {
+        "raw": [
+          0.126,
+          [
+            0.126
+          ]
+        ],
+        "b_default": [
+          0.557,
+          [
+            0.5575,
+            0.5566
+          ]
+        ],
+        "more48_t300_w": [
+          0.57,
+          [
+            0.5636,
+            0.5771
+          ]
+        ]
+      },
+      "pick": {
+        "raw/blob_d1": [
+          0.875,
+          [
+            0.875
+          ]
+        ],
+        "raw/deep_d1": [
+          0.91,
+          [
+            0.91
+          ]
+        ],
+        "raw/blob_d2": [
+          0.883,
+          [
+            0.883
+          ]
+        ],
+        "raw/deep_d2": [
+          0.913,
+          [
+            0.913
+          ]
+        ],
+        "b_default/blob_d1": [
+          0.73,
+          [
+            0.724,
+            0.735
+          ]
+        ],
+        "b_default/deep_d1": [
+          0.794,
+          [
+            0.797,
+            0.792
+          ]
+        ],
+        "b_default/blob_d2": [
+          0.823,
+          [
+            0.821,
+            0.824
+          ]
+        ],
+        "b_default/deep_d2": [
+          0.821,
+          [
+            0.823,
+            0.82
+          ]
+        ],
+        "more48_t300_w/blob_d1": [
+          0.712,
+          [
+            0.723,
+            0.7
+          ]
+        ],
+        "more48_t300_w/deep_d1": [
+          0.79,
+          [
+            0.791,
+            0.788
+          ]
+        ],
+        "more48_t300_w/blob_d2": [
+          0.837,
+          [
+            0.841,
+            0.832
+          ]
+        ],
+        "more48_t300_w/deep_d2": [
+          0.811,
+          [
+            0.811,
+            0.811
+          ]
+        ],
+        "n2nb/blob_d1": [
+          0.876,
+          [
+            0.875,
+            0.877
+          ]
+        ],
+        "n2nb/deep_d1": [
+          0.909,
+          [
+            0.908,
+            0.909
+          ]
+        ],
+        "n2nb/blob_d2": [
+          0.884,
+          [
+            0.882,
+            0.886
+          ]
+        ],
+        "n2nb/deep_d2": [
+          0.911,
+          [
+            0.91,
+            0.911
+          ]
+        ],
+        "topaz_unet/blob_d1": [
+          0.829,
+          [
+            0.829
+          ]
+        ],
+        "topaz_unet/deep_d1": [
+          0.541,
+          [
+            0.541
+          ]
+        ],
+        "topaz_unet/blob_d2": [
+          0.854,
+          [
+            0.854
+          ]
+        ],
+        "topaz_unet/deep_d2": [
+          0.587,
+          [
+            0.587
+          ]
+        ]
+      },
+      "ref": {
+        "kind": "ref",
+        "set": "EMPIAR-10028",
+        "test": 16,
+        "lowpass_db": 7.56,
+        "wiener_self_db": 4.2,
+        "wiener_oracle_db": 8.35
+      }
+    },
+    "EMPIAR-10216": {
+      "gain": {
+        "b_default": [
+          10.545,
+          [
+            10.55,
+            10.54
+          ]
+        ],
+        "more48_t300_w": [
+          10.63,
+          [
+            10.63,
+            10.63
+          ]
+        ],
+        "n2nb": [
+          9.39,
+          [
+            9.38,
+            9.4
+          ]
+        ],
+        "topaz_unet": [
+          8.98,
+          [
+            8.98
+          ]
+        ]
+      },
+      "seconds": {
+        "b_default": [
+          23.1,
+          [
+            23.6,
+            22.6
+          ]
+        ],
+        "more48_t300_w": [
+          294.75,
+          [
+            295.9,
+            293.6
+          ]
+        ],
+        "n2nb": [
+          74.9,
+          [
+            75.8,
+            74.0
+          ]
+        ]
+      },
+      "visibility": {
+        "raw": [
+          0.056,
+          [
+            0.0563
+          ]
+        ],
+        "b_default": [
+          0.794,
+          [
+            0.788,
+            0.799
+          ]
+        ],
+        "more48_t300_w": [
+          0.942,
+          [
+            0.9434,
+            0.9402
+          ]
+        ]
+      },
+      "pick": {
+        "raw/blob_d1": [
+          0.899,
+          [
+            0.899
+          ]
+        ],
+        "raw/deep_d1": [
+          0.806,
+          [
+            0.806
+          ]
+        ],
+        "raw/blob_d2": [
+          0.93,
+          [
+            0.93
+          ]
+        ],
+        "raw/deep_d2": [
+          0.903,
+          [
+            0.903
+          ]
+        ],
+        "b_default/blob_d1": [
+          0.911,
+          [
+            0.908,
+            0.914
+          ]
+        ],
+        "b_default/deep_d1": [
+          0.788,
+          [
+            0.789,
+            0.788
+          ]
+        ],
+        "b_default/blob_d2": [
+          0.933,
+          [
+            0.931,
+            0.936
+          ]
+        ],
+        "b_default/deep_d2": [
+          0.891,
+          [
+            0.89,
+            0.891
+          ]
+        ],
+        "more48_t300_w/blob_d1": [
+          0.942,
+          [
+            0.939,
+            0.945
+          ]
+        ],
+        "more48_t300_w/deep_d1": [
+          0.913,
+          [
+            0.91,
+            0.915
+          ]
+        ],
+        "more48_t300_w/blob_d2": [
+          0.954,
+          [
+            0.951,
+            0.956
+          ]
+        ],
+        "more48_t300_w/deep_d2": [
+          0.931,
+          [
+            0.931,
+            0.932
+          ]
+        ],
+        "n2nb/blob_d1": [
+          0.905,
+          [
+            0.899,
+            0.912
+          ]
+        ],
+        "n2nb/deep_d1": [
+          0.834,
+          [
+            0.837,
+            0.831
+          ]
+        ],
+        "n2nb/blob_d2": [
+          0.938,
+          [
+            0.933,
+            0.942
+          ]
+        ],
+        "n2nb/deep_d2": [
+          0.886,
+          [
+            0.884,
+            0.888
+          ]
+        ],
+        "topaz_unet/blob_d1": [
+          0.777,
+          [
+            0.777
+          ]
+        ],
+        "topaz_unet/deep_d1": [
+          0.739,
+          [
+            0.739
+          ]
+        ],
+        "topaz_unet/blob_d2": [
+          0.833,
+          [
+            0.833
+          ]
+        ],
+        "topaz_unet/deep_d2": [
+          0.849,
+          [
+            0.849
+          ]
+        ]
+      },
+      "ref": {
+        "kind": "ref",
+        "set": "EMPIAR-10216",
+        "test": 16,
+        "lowpass_db": 9.57,
+        "wiener_self_db": 9.84,
+        "wiener_oracle_db": 10.21
+      }
+    },
+    "EMPIAR-10345": {
+      "gain": {
+        "b_default": [
+          13.81,
+          [
+            13.81,
+            13.81
+          ]
+        ],
+        "more48_t300_w": [
+          13.825,
+          [
+            13.83,
+            13.82
+          ]
+        ],
+        "n2nb": [
+          13.175,
+          [
+            13.19,
+            13.16
+          ]
+        ],
+        "topaz_unet": [
+          13.0,
+          [
+            13.0
+          ]
+        ]
+      },
+      "seconds": {
+        "b_default": [
+          24.05,
+          [
+            24.6,
+            23.5
+          ]
+        ],
+        "more48_t300_w": [
+          262.9,
+          [
+            275.9,
+            249.9
+          ]
+        ],
+        "n2nb": [
+          74.65,
+          [
+            73.8,
+            75.5
+          ]
+        ]
+      },
+      "visibility": {
+        "raw": [
+          0.05,
+          [
+            0.0495
+          ]
+        ],
+        "b_default": [
+          0.311,
+          [
+            0.3156,
+            0.3074
+          ]
+        ],
+        "more48_t300_w": [
+          0.336,
+          [
+            0.3375,
+            0.3351
+          ]
+        ]
+      },
+      "pick": {
+        "raw/blob_d1": [
+          0.63,
+          [
+            0.63
+          ]
+        ],
+        "raw/deep_d1": [
+          0.56,
+          [
+            0.56
+          ]
+        ],
+        "raw/blob_d2": [
+          0.668,
+          [
+            0.668
+          ]
+        ],
+        "raw/deep_d2": [
+          0.66,
+          [
+            0.66
+          ]
+        ],
+        "b_default/blob_d1": [
+          0.022,
+          [
+            0.016,
+            0.028
+          ]
+        ],
+        "b_default/deep_d1": [
+          0.072,
+          [
+            0.068,
+            0.076
+          ]
+        ],
+        "b_default/blob_d2": [
+          0.466,
+          [
+            0.461,
+            0.471
+          ]
+        ],
+        "b_default/deep_d2": [
+          0.111,
+          [
+            0.108,
+            0.114
+          ]
+        ],
+        "more48_t300_w/blob_d1": [
+          0.057,
+          [
+            0.044,
+            0.07
+          ]
+        ],
+        "more48_t300_w/deep_d1": [
+          0.041,
+          [
+            0.041,
+            0.041
+          ]
+        ],
+        "more48_t300_w/blob_d2": [
+          0.506,
+          [
+            0.496,
+            0.515
+          ]
+        ],
+        "more48_t300_w/deep_d2": [
+          0.076,
+          [
+            0.076,
+            0.076
+          ]
+        ],
+        "n2nb/blob_d1": [
+          0.098,
+          [
+            0.134,
+            0.061
+          ]
+        ],
+        "n2nb/deep_d1": [
+          0.036,
+          [
+            0.035,
+            0.037
+          ]
+        ],
+        "n2nb/blob_d2": [
+          0.522,
+          [
+            0.54,
+            0.504
+          ]
+        ],
+        "n2nb/deep_d2": [
+          0.078,
+          [
+            0.077,
+            0.079
+          ]
+        ],
+        "topaz_unet/blob_d1": [
+          0.133,
+          [
+            0.133
+          ]
+        ],
+        "topaz_unet/deep_d1": [
+          0.135,
+          [
+            0.135
+          ]
+        ],
+        "topaz_unet/blob_d2": [
+          0.51,
+          [
+            0.51
+          ]
+        ],
+        "topaz_unet/deep_d2": [
+          0.162,
+          [
+            0.162
+          ]
+        ]
+      },
+      "ref": {
+        "kind": "ref",
+        "set": "EMPIAR-10345",
+        "test": 16,
+        "lowpass_db": 13.1,
+        "wiener_self_db": 12.77,
+        "wiener_oracle_db": 13.55
+      }
+    },
+    "EMPIAR-10444": {
+      "gain": {
+        "b_default": [
+          8.64,
+          [
+            8.64,
+            8.64
+          ]
+        ],
+        "more48_t300_w": [
+          8.66,
+          [
+            8.66,
+            8.66
+          ]
+        ],
+        "n2nb": [
+          8.035,
+          [
+            8.02,
+            8.05
+          ]
+        ],
+        "topaz_unet": [
+          7.37,
+          [
+            7.37
+          ]
+        ]
+      },
+      "seconds": {
+        "b_default": [
+          23.6,
+          [
+            23.1,
+            24.1
+          ]
+        ],
+        "more48_t300_w": [
+          291.05,
+          [
+            293.0,
+            289.1
+          ]
+        ],
+        "n2nb": [
+          72.85,
+          [
+            76.8,
+            68.9
+          ]
+        ]
+      },
+      "visibility": {
+        "raw": [
+          0.065,
+          [
+            0.0654
+          ]
+        ],
+        "b_default": [
+          0.562,
+          [
+            0.56,
+            0.5641
+          ]
+        ],
+        "more48_t300_w": [
+          0.574,
+          [
+            0.5636,
+            0.5841
+          ]
+        ]
+      },
+      "pick": {
+        "raw/blob_d1": [
+          0.282,
+          [
+            0.282
+          ]
+        ],
+        "raw/deep_d1": [
+          0.31,
+          [
+            0.31
+          ]
+        ],
+        "raw/blob_d2": [
+          0.284,
+          [
+            0.284
+          ]
+        ],
+        "raw/deep_d2": [
+          0.312,
+          [
+            0.312
+          ]
+        ],
+        "b_default/blob_d1": [
+          0.281,
+          [
+            0.281,
+            0.281
+          ]
+        ],
+        "b_default/deep_d1": [
+          0.231,
+          [
+            0.229,
+            0.232
+          ]
+        ],
+        "b_default/blob_d2": [
+          0.282,
+          [
+            0.282,
+            0.282
+          ]
+        ],
+        "b_default/deep_d2": [
+          0.241,
+          [
+            0.24,
+            0.242
+          ]
+        ],
+        "more48_t300_w/blob_d1": [
+          0.293,
+          [
+            0.295,
+            0.292
+          ]
+        ],
+        "more48_t300_w/deep_d1": [
+          0.238,
+          [
+            0.239,
+            0.238
+          ]
+        ],
+        "more48_t300_w/blob_d2": [
+          0.293,
+          [
+            0.295,
+            0.292
+          ]
+        ],
+        "more48_t300_w/deep_d2": [
+          0.241,
+          [
+            0.242,
+            0.241
+          ]
+        ],
+        "n2nb/blob_d1": [
+          0.271,
+          [
+            0.265,
+            0.276
+          ]
+        ],
+        "n2nb/deep_d1": [
+          0.259,
+          [
+            0.244,
+            0.274
+          ]
+        ],
+        "n2nb/blob_d2": [
+          0.271,
+          [
+            0.266,
+            0.276
+          ]
+        ],
+        "n2nb/deep_d2": [
+          0.283,
+          [
+            0.275,
+            0.291
+          ]
+        ],
+        "topaz_unet/blob_d1": [
+          0.265,
+          [
+            0.265
+          ]
+        ],
+        "topaz_unet/deep_d1": [
+          0.062,
+          [
+            0.062
+          ]
+        ],
+        "topaz_unet/blob_d2": [
+          0.266,
+          [
+            0.266
+          ]
+        ],
+        "topaz_unet/deep_d2": [
+          0.071,
+          [
+            0.071
+          ]
+        ]
+      },
+      "ref": {
+        "kind": "ref",
+        "set": "EMPIAR-10444",
+        "test": 16,
+        "lowpass_db": 7.93,
+        "wiener_self_db": 8.32,
+        "wiener_oracle_db": 8.45
+      }
+    },
+    "EMPIAR-10671": {
+      "gain": {
+        "b_default": [
+          9.82,
+          [
+            9.82,
+            9.82
+          ]
+        ],
+        "more48_t300_w": [
+          9.9,
+          [
+            9.9,
+            9.9
+          ]
+        ],
+        "n2nb": [
+          9.13,
+          [
+            9.13,
+            9.13
+          ]
+        ],
+        "topaz_unet": [
+          8.64,
+          [
+            8.64
+          ]
+        ]
+      },
+      "seconds": {
+        "b_default": [
+          23.5,
+          [
+            24.1,
+            22.9
+          ]
+        ],
+        "more48_t300_w": [
+          295.35,
+          [
+            295.9,
+            294.8
+          ]
+        ],
+        "n2nb": [
+          70.65,
+          [
+            71.2,
+            70.1
+          ]
+        ]
+      },
+      "visibility": {
+        "raw": [
+          0.019,
+          [
+            0.0195
+          ]
+        ],
+        "b_default": [
+          0.218,
+          [
+            0.196,
+            0.2396
+          ]
+        ],
+        "more48_t300_w": [
+          0.338,
+          [
+            0.3301,
+            0.346
+          ]
+        ]
+      },
+      "pick": {
+        "raw/blob_d1": [
+          0.144,
+          [
+            0.144
+          ]
+        ],
+        "raw/deep_d1": [
+          0.167,
+          [
+            0.167
+          ]
+        ],
+        "raw/blob_d2": [
+          0.152,
+          [
+            0.152
+          ]
+        ],
+        "raw/deep_d2": [
+          0.172,
+          [
+            0.172
+          ]
+        ],
+        "b_default/blob_d1": [
+          0.103,
+          [
+            0.075,
+            0.13
+          ]
+        ],
+        "b_default/deep_d1": [
+          0.129,
+          [
+            0.117,
+            0.141
+          ]
+        ],
+        "b_default/blob_d2": [
+          0.134,
+          [
+            0.118,
+            0.15
+          ]
+        ],
+        "b_default/deep_d2": [
+          0.144,
+          [
+            0.137,
+            0.151
+          ]
+        ],
+        "more48_t300_w/blob_d1": [
+          0.179,
+          [
+            0.178,
+            0.181
+          ]
+        ],
+        "more48_t300_w/deep_d1": [
+          0.136,
+          [
+            0.138,
+            0.134
+          ]
+        ],
+        "more48_t300_w/blob_d2": [
+          0.183,
+          [
+            0.182,
+            0.185
+          ]
+        ],
+        "more48_t300_w/deep_d2": [
+          0.139,
+          [
+            0.141,
+            0.137
+          ]
+        ],
+        "n2nb/blob_d1": [
+          0.064,
+          [
+            0.076,
+            0.052
+          ]
+        ],
+        "n2nb/deep_d1": [
+          0.144,
+          [
+            0.157,
+            0.131
+          ]
+        ],
+        "n2nb/blob_d2": [
+          0.1,
+          [
+            0.108,
+            0.091
+          ]
+        ],
+        "n2nb/deep_d2": [
+          0.158,
+          [
+            0.168,
+            0.148
+          ]
+        ],
+        "topaz_unet/blob_d1": [
+          0.139,
+          [
+            0.139
+          ]
+        ],
+        "topaz_unet/deep_d1": [
+          0.092,
+          [
+            0.092
+          ]
+        ],
+        "topaz_unet/blob_d2": [
+          0.147,
+          [
+            0.147
+          ]
+        ],
+        "topaz_unet/deep_d2": [
+          0.111,
+          [
+            0.111
+          ]
+        ]
+      },
+      "ref": {
+        "kind": "ref",
+        "set": "EMPIAR-10671",
+        "test": 16,
+        "lowpass_db": 9.25,
+        "wiener_self_db": 9.38,
+        "wiener_oracle_db": 9.76
+      }
+    }
+  },
+  "bench": [
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10028",
+      "arm": "b_default",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1946849,
+      "steps": 336,
+      "seconds": 15.5,
+      "train_seconds": 11.7,
+      "best_step": 300,
+      "finite": true,
+      "peak_gb": 1.05,
+      "selection_general_db": 7.32,
+      "selection_finetuned_db": 7.83,
+      "kept": "fine-tuned",
+      "gain_db": 8.4,
+      "items": [
+        8.45,
+        8.14,
+        8.4,
+        8.49,
+        8.23,
+        8.65,
+        8.4,
+        8.76,
+        8.42,
+        8.44,
+        8.3,
+        8.53,
+        8.55,
+        8.18,
+        8.33,
+        8.21
+      ],
+      "frc_low": {
+        "raw": 0.4334,
+        "denoised": 0.4708
+      },
+      "frc_mid": {
+        "raw": 0.1448,
+        "denoised": 0.1434
+      },
+      "cc_input": 0.70889,
+      "s_per_mic": 0.301,
+      "wall_s": 33.5
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10028",
+      "arm": "b_default",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1946849,
+      "steps": 1033,
+      "seconds": 23.2,
+      "train_seconds": 19.7,
+      "best_step": 800,
+      "finite": true,
+      "peak_gb": 1.05,
+      "selection_general_db": 7.32,
+      "selection_finetuned_db": 7.99,
+      "kept": "fine-tuned",
+      "gain_db": 8.44,
+      "items": [
+        8.49,
+        8.17,
+        8.44,
+        8.53,
+        8.27,
+        8.69,
+        8.44,
+        8.82,
+        8.47,
+        8.49,
+        8.34,
+        8.57,
+        8.59,
+        8.23,
+        8.37,
+        8.25
+      ],
+      "frc_low": {
+        "raw": 0.4334,
+        "denoised": 0.4734
+      },
+      "frc_mid": {
+        "raw": 0.1448,
+        "denoised": 0.145
+      },
+      "cc_input": 0.70372,
+      "s_per_mic": 0.299,
+      "wall_s": 41.2
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10444",
+      "arm": "b_default",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1946849,
+      "steps": 1048,
+      "seconds": 23.1,
+      "train_seconds": 19.3,
+      "best_step": 1048,
+      "finite": true,
+      "peak_gb": 0.83,
+      "selection_general_db": 7.91,
+      "selection_finetuned_db": 8.17,
+      "kept": "fine-tuned",
+      "gain_db": 8.64,
+      "items": [
+        8.69,
+        8.87,
+        8.72,
+        9.11,
+        8.49,
+        8.73,
+        8.45,
+        8.51,
+        8.75,
+        8.58,
+        8.91,
+        8.56,
+        8.57,
+        8.41,
+        8.49,
+        8.42
+      ],
+      "frc_low": {
+        "raw": 0.6441,
+        "denoised": 0.6841
+      },
+      "frc_mid": {
+        "raw": 0.2258,
+        "denoised": 0.2514
+      },
+      "cc_input": 0.70209,
+      "s_per_mic": 0.082,
+      "wall_s": 30.0
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10444",
+      "arm": "b_default",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1946849,
+      "steps": 1131,
+      "seconds": 24.1,
+      "train_seconds": 20.6,
+      "best_step": 1050,
+      "finite": true,
+      "peak_gb": 0.83,
+      "selection_general_db": 7.91,
+      "selection_finetuned_db": 8.16,
+      "kept": "fine-tuned",
+      "gain_db": 8.64,
+      "items": [
+        8.69,
+        8.87,
+        8.73,
+        9.11,
+        8.49,
+        8.73,
+        8.45,
+        8.51,
+        8.75,
+        8.58,
+        8.91,
+        8.56,
+        8.57,
+        8.41,
+        8.49,
+        8.43
+      ],
+      "frc_low": {
+        "raw": 0.6441,
+        "denoised": 0.6843
+      },
+      "frc_mid": {
+        "raw": 0.2258,
+        "denoised": 0.2515
+      },
+      "cc_input": 0.70071,
+      "s_per_mic": 0.082,
+      "wall_s": 31.0
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10028",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 48,
+      "test": 16,
+      "params": 1209057,
+      "steps": 15423,
+      "seconds": 282.4,
+      "train_seconds": 278.1,
+      "best_step": 15423,
+      "finite": true,
+      "peak_gb": 1.92,
+      "gain_db": 8.52,
+      "items": [
+        8.56,
+        8.23,
+        8.52,
+        8.6,
+        8.34,
+        8.77,
+        8.51,
+        8.88,
+        8.53,
+        8.56,
+        8.41,
+        8.65,
+        8.66,
+        8.3,
+        8.45,
+        8.33
+      ],
+      "frc_low": {
+        "raw": 0.4334,
+        "denoised": 0.4783
+      },
+      "frc_mid": {
+        "raw": 0.1448,
+        "denoised": 0.1482
+      },
+      "cc_input": 0.69222,
+      "s_per_mic": 0.262,
+      "wall_s": 296.3
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10444",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 48,
+      "test": 16,
+      "params": 1209057,
+      "steps": 16031,
+      "seconds": 293.0,
+      "train_seconds": 289.2,
+      "best_step": 15650,
+      "finite": true,
+      "peak_gb": 1.32,
+      "gain_db": 8.66,
+      "items": [
+        8.72,
+        8.87,
+        8.76,
+        9.13,
+        8.52,
+        8.75,
+        8.47,
+        8.54,
+        8.78,
+        8.62,
+        8.92,
+        8.58,
+        8.58,
+        8.44,
+        8.52,
+        8.46
+      ],
+      "frc_low": {
+        "raw": 0.6441,
+        "denoised": 0.6893
+      },
+      "frc_mid": {
+        "raw": 0.2258,
+        "denoised": 0.2529
+      },
+      "cc_input": 0.69862,
+      "s_per_mic": 0.08,
+      "wall_s": 298.5
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10028",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 48,
+      "test": 16,
+      "params": 1209057,
+      "steps": 15040,
+      "seconds": 275.8,
+      "train_seconds": 271.6,
+      "best_step": 14650,
+      "finite": true,
+      "peak_gb": 1.92,
+      "gain_db": 8.52,
+      "items": [
+        8.56,
+        8.24,
+        8.52,
+        8.61,
+        8.35,
+        8.78,
+        8.51,
+        8.89,
+        8.54,
+        8.57,
+        8.42,
+        8.65,
+        8.67,
+        8.31,
+        8.46,
+        8.34
+      ],
+      "frc_low": {
+        "raw": 0.4334,
+        "denoised": 0.4788
+      },
+      "frc_mid": {
+        "raw": 0.1448,
+        "denoised": 0.1484
+      },
+      "cc_input": 0.6931,
+      "s_per_mic": 0.298,
+      "wall_s": 290.3
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10028",
+      "arm": "n2nb",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1208769,
+      "steps": 1975,
+      "seconds": 69.6,
+      "train_seconds": 66.3,
+      "best_step": null,
+      "finite": true,
+      "peak_gb": 1.09,
+      "gain_db": 2.06,
+      "items": [
+        2.06,
+        2.06,
+        2.07,
+        2.06,
+        2.06,
+        2.06,
+        2.06,
+        2.07,
+        2.07,
+        2.07,
+        2.06,
+        2.07,
+        2.06,
+        2.05,
+        2.06,
+        2.06
+      ],
+      "frc_low": {
+        "raw": 0.4334,
+        "denoised": 0.4353
+      },
+      "frc_mid": {
+        "raw": 0.1448,
+        "denoised": 0.1451
+      },
+      "cc_input": 0.99051,
+      "s_per_mic": 0.233,
+      "wall_s": 81.4
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10028",
+      "arm": "n2nb",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1208769,
+      "steps": 2092,
+      "seconds": 74.4,
+      "train_seconds": 71.3,
+      "best_step": null,
+      "finite": true,
+      "peak_gb": 1.09,
+      "gain_db": 2.02,
+      "items": [
+        2.02,
+        2.02,
+        2.02,
+        2.02,
+        2.02,
+        2.02,
+        2.02,
+        2.03,
+        2.02,
+        2.03,
+        2.02,
+        2.03,
+        2.03,
+        2.02,
+        2.02,
+        2.02
+      ],
+      "frc_low": {
+        "raw": 0.4334,
+        "denoised": 0.435
+      },
+      "frc_mid": {
+        "raw": 0.1448,
+        "denoised": 0.1449
+      },
+      "cc_input": 0.98984,
+      "s_per_mic": 0.229,
+      "wall_s": 87.1
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10028",
+      "arm": "topaz_unet",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1105809,
+      "kept": "pretrained",
+      "steps": 0,
+      "seconds": 0.0,
+      "gain_db": 7.15,
+      "items": [
+        7.3,
+        6.69,
+        7.26,
+        7.2,
+        6.94,
+        7.43,
+        7.1,
+        7.7,
+        7.27,
+        7.27,
+        6.99,
+        7.28,
+        7.34,
+        6.77,
+        7.12,
+        6.91
+      ],
+      "frc_low": {
+        "raw": 0.4334,
+        "denoised": 0.4389
+      },
+      "frc_mid": {
+        "raw": 0.1448,
+        "denoised": 0.1381
+      },
+      "cc_input": 0.47547,
+      "s_per_mic": 0.105,
+      "wall_s": 9.9
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10444",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 48,
+      "test": 16,
+      "params": 1209057,
+      "steps": 15444,
+      "seconds": 289.1,
+      "train_seconds": 285.2,
+      "best_step": 15400,
+      "finite": true,
+      "peak_gb": 1.32,
+      "gain_db": 8.66,
+      "items": [
+        8.72,
+        8.87,
+        8.75,
+        9.13,
+        8.52,
+        8.75,
+        8.47,
+        8.53,
+        8.78,
+        8.61,
+        8.93,
+        8.57,
+        8.58,
+        8.44,
+        8.51,
+        8.46
+      ],
+      "frc_low": {
+        "raw": 0.6441,
+        "denoised": 0.6892
+      },
+      "frc_mid": {
+        "raw": 0.2258,
+        "denoised": 0.2525
+      },
+      "cc_input": 0.6986,
+      "s_per_mic": 0.08,
+      "wall_s": 294.0
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10444",
+      "arm": "n2nb",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1208769,
+      "steps": 2169,
+      "seconds": 76.8,
+      "train_seconds": 72.8,
+      "best_step": null,
+      "finite": true,
+      "peak_gb": 1.09,
+      "gain_db": 8.02,
+      "items": [
+        8.12,
+        8.28,
+        8.05,
+        8.81,
+        7.79,
+        8.04,
+        7.84,
+        7.84,
+        8.22,
+        7.9,
+        8.4,
+        7.83,
+        8.0,
+        7.7,
+        7.8,
+        7.77
+      ],
+      "frc_low": {
+        "raw": 0.6441,
+        "denoised": 0.6199
+      },
+      "frc_mid": {
+        "raw": 0.2258,
+        "denoised": 0.2186
+      },
+      "cc_input": 0.72604,
+      "s_per_mic": 0.068,
+      "wall_s": 81.4
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10444",
+      "arm": "n2nb",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1208769,
+      "steps": 1934,
+      "seconds": 68.9,
+      "train_seconds": 66.0,
+      "best_step": null,
+      "finite": true,
+      "peak_gb": 1.09,
+      "gain_db": 8.05,
+      "items": [
+        8.16,
+        8.3,
+        8.08,
+        8.83,
+        7.83,
+        8.07,
+        7.87,
+        7.88,
+        8.24,
+        7.93,
+        8.43,
+        7.86,
+        8.03,
+        7.74,
+        7.83,
+        7.8
+      ],
+      "frc_low": {
+        "raw": 0.6441,
+        "denoised": 0.6258
+      },
+      "frc_mid": {
+        "raw": 0.2258,
+        "denoised": 0.2198
+      },
+      "cc_input": 0.73001,
+      "s_per_mic": 0.068,
+      "wall_s": 73.6
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10444",
+      "arm": "topaz_unet",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1105809,
+      "kept": "pretrained",
+      "steps": 0,
+      "seconds": 0.0,
+      "gain_db": 7.37,
+      "items": [
+        7.43,
+        7.73,
+        7.42,
+        8.34,
+        7.11,
+        7.36,
+        7.17,
+        7.18,
+        7.55,
+        7.24,
+        7.85,
+        7.14,
+        7.38,
+        7.0,
+        7.12,
+        7.11
+      ],
+      "frc_low": {
+        "raw": 0.6441,
+        "denoised": 0.6135
+      },
+      "frc_mid": {
+        "raw": 0.2258,
+        "denoised": 0.2166
+      },
+      "cc_input": 0.46629,
+      "s_per_mic": 0.058,
+      "wall_s": 5.2
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10216",
+      "arm": "b_default",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1946849,
+      "steps": 1056,
+      "seconds": 23.6,
+      "train_seconds": 20.0,
+      "best_step": 1000,
+      "finite": true,
+      "peak_gb": 0.64,
+      "selection_general_db": 10.16,
+      "selection_finetuned_db": 10.54,
+      "kept": "fine-tuned",
+      "gain_db": 10.55,
+      "items": [
+        10.8,
+        10.17,
+        10.36,
+        10.57,
+        10.67,
+        10.99,
+        10.68,
+        10.21,
+        11.06,
+        10.16,
+        10.42,
+        10.43,
+        10.53,
+        10.12,
+        11.12,
+        10.64
+      ],
+      "frc_low": {
+        "raw": 0.4811,
+        "denoised": 0.6016
+      },
+      "frc_mid": {
+        "raw": 0.2014,
+        "denoised": 0.2147
+      },
+      "cc_input": 0.59074,
+      "s_per_mic": 0.047,
+      "wall_s": 27.1
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10216",
+      "arm": "b_default",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1946849,
+      "steps": 954,
+      "seconds": 22.6,
+      "train_seconds": 18.8,
+      "best_step": 954,
+      "finite": true,
+      "peak_gb": 0.64,
+      "selection_general_db": 10.16,
+      "selection_finetuned_db": 10.54,
+      "kept": "fine-tuned",
+      "gain_db": 10.54,
+      "items": [
+        10.79,
+        10.17,
+        10.36,
+        10.56,
+        10.67,
+        10.99,
+        10.68,
+        10.2,
+        11.05,
+        10.15,
+        10.41,
+        10.43,
+        10.53,
+        10.12,
+        11.12,
+        10.65
+      ],
+      "frc_low": {
+        "raw": 0.4811,
+        "denoised": 0.6013
+      },
+      "frc_mid": {
+        "raw": 0.2014,
+        "denoised": 0.2146
+      },
+      "cc_input": 0.58991,
+      "s_per_mic": 0.045,
+      "wall_s": 26.2
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10671",
+      "arm": "b_default",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1946849,
+      "steps": 1083,
+      "seconds": 24.1,
+      "train_seconds": 20.3,
+      "best_step": 1050,
+      "finite": true,
+      "peak_gb": 0.83,
+      "selection_general_db": 10.21,
+      "selection_finetuned_db": 10.25,
+      "kept": "fine-tuned",
+      "gain_db": 9.82,
+      "items": [
+        9.95,
+        10.06,
+        9.79,
+        9.88,
+        9.69,
+        9.65,
+        9.79,
+        9.48,
+        9.87,
+        9.73,
+        9.71,
+        9.8,
+        9.92,
+        10.02,
+        9.78,
+        10.13
+      ],
+      "frc_low": {
+        "raw": 0.5023,
+        "denoised": 0.5498
+      },
+      "frc_mid": {
+        "raw": 0.199,
+        "denoised": 0.2025
+      },
+      "cc_input": 0.63141,
+      "s_per_mic": 0.083,
+      "wall_s": 31.2
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10671",
+      "arm": "b_default",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1946849,
+      "steps": 1030,
+      "seconds": 22.9,
+      "train_seconds": 19.5,
+      "best_step": 1030,
+      "finite": true,
+      "peak_gb": 0.83,
+      "selection_general_db": 10.21,
+      "selection_finetuned_db": 10.25,
+      "kept": "fine-tuned",
+      "gain_db": 9.82,
+      "items": [
+        9.95,
+        10.05,
+        9.79,
+        9.88,
+        9.69,
+        9.65,
+        9.79,
+        9.48,
+        9.86,
+        9.73,
+        9.71,
+        9.8,
+        9.92,
+        10.02,
+        9.78,
+        10.13
+      ],
+      "frc_low": {
+        "raw": 0.5023,
+        "denoised": 0.5493
+      },
+      "frc_mid": {
+        "raw": 0.199,
+        "denoised": 0.2024
+      },
+      "cc_input": 0.63197,
+      "s_per_mic": 0.083,
+      "wall_s": 30.2
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10216",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 48,
+      "test": 16,
+      "params": 1209057,
+      "steps": 16137,
+      "seconds": 295.9,
+      "train_seconds": 291.9,
+      "best_step": 15000,
+      "finite": true,
+      "peak_gb": 0.82,
+      "gain_db": 10.63,
+      "items": [
+        10.89,
+        10.22,
+        10.46,
+        10.67,
+        10.74,
+        11.08,
+        10.75,
+        10.25,
+        11.16,
+        10.23,
+        10.53,
+        10.54,
+        10.61,
+        10.18,
+        11.2,
+        10.73
+      ],
+      "frc_low": {
+        "raw": 0.4811,
+        "denoised": 0.6107
+      },
+      "frc_mid": {
+        "raw": 0.2014,
+        "denoised": 0.2189
+      },
+      "cc_input": 0.57182,
+      "s_per_mic": 0.045,
+      "wall_s": 298.4
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10671",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 48,
+      "test": 16,
+      "params": 1209057,
+      "steps": 15997,
+      "seconds": 295.9,
+      "train_seconds": 292.0,
+      "best_step": 15950,
+      "finite": true,
+      "peak_gb": 1.32,
+      "gain_db": 9.9,
+      "items": [
+        10.02,
+        10.12,
+        9.88,
+        9.95,
+        9.76,
+        9.74,
+        9.86,
+        9.57,
+        9.94,
+        9.79,
+        9.79,
+        9.88,
+        9.98,
+        10.08,
+        9.85,
+        10.2
+      ],
+      "frc_low": {
+        "raw": 0.5023,
+        "denoised": 0.5655
+      },
+      "frc_mid": {
+        "raw": 0.199,
+        "denoised": 0.2052
+      },
+      "cc_input": 0.62247,
+      "s_per_mic": 0.082,
+      "wall_s": 302.0
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10216",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 48,
+      "test": 16,
+      "params": 1209057,
+      "steps": 15810,
+      "seconds": 293.6,
+      "train_seconds": 289.9,
+      "best_step": 15750,
+      "finite": true,
+      "peak_gb": 0.82,
+      "gain_db": 10.63,
+      "items": [
+        10.88,
+        10.22,
+        10.46,
+        10.67,
+        10.73,
+        11.08,
+        10.76,
+        10.26,
+        11.16,
+        10.23,
+        10.53,
+        10.53,
+        10.61,
+        10.18,
+        11.2,
+        10.72
+      ],
+      "frc_low": {
+        "raw": 0.4811,
+        "denoised": 0.6102
+      },
+      "frc_mid": {
+        "raw": 0.2014,
+        "denoised": 0.2186
+      },
+      "cc_input": 0.57312,
+      "s_per_mic": 0.047,
+      "wall_s": 296.3
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10216",
+      "arm": "n2nb",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1208769,
+      "steps": 2082,
+      "seconds": 75.8,
+      "train_seconds": 72.5,
+      "best_step": null,
+      "finite": true,
+      "peak_gb": 1.09,
+      "gain_db": 9.38,
+      "items": [
+        9.83,
+        8.87,
+        9.67,
+        9.66,
+        9.03,
+        10.02,
+        9.47,
+        8.75,
+        10.2,
+        8.49,
+        9.74,
+        9.7,
+        9.59,
+        8.41,
+        10.15,
+        9.03
+      ],
+      "frc_low": {
+        "raw": 0.4811,
+        "denoised": 0.4776
+      },
+      "frc_mid": {
+        "raw": 0.2014,
+        "denoised": 0.1991
+      },
+      "cc_input": 0.90924,
+      "s_per_mic": 0.041,
+      "wall_s": 78.2
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10216",
+      "arm": "n2nb",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1208769,
+      "steps": 2021,
+      "seconds": 74.0,
+      "train_seconds": 70.4,
+      "best_step": null,
+      "finite": true,
+      "peak_gb": 1.09,
+      "gain_db": 9.4,
+      "items": [
+        9.84,
+        8.9,
+        9.67,
+        9.66,
+        9.06,
+        10.02,
+        9.5,
+        8.78,
+        10.2,
+        8.53,
+        9.73,
+        9.71,
+        9.6,
+        8.45,
+        10.15,
+        9.07
+      ],
+      "frc_low": {
+        "raw": 0.4811,
+        "denoised": 0.465
+      },
+      "frc_mid": {
+        "raw": 0.2014,
+        "denoised": 0.1994
+      },
+      "cc_input": 0.8897,
+      "s_per_mic": 0.041,
+      "wall_s": 76.3
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10216",
+      "arm": "topaz_unet",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1105809,
+      "kept": "pretrained",
+      "steps": 0,
+      "seconds": 0.0,
+      "gain_db": 8.98,
+      "items": [
+        9.45,
+        8.37,
+        9.31,
+        9.25,
+        8.7,
+        9.64,
+        9.07,
+        8.28,
+        9.86,
+        8.03,
+        9.4,
+        9.38,
+        9.18,
+        7.94,
+        9.79,
+        8.63
+      ],
+      "frc_low": {
+        "raw": 0.4811,
+        "denoised": 0.4643
+      },
+      "frc_mid": {
+        "raw": 0.2014,
+        "denoised": 0.1969
+      },
+      "cc_input": 0.70774,
+      "s_per_mic": 0.021,
+      "wall_s": 2.5
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10671",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 48,
+      "test": 16,
+      "params": 1209057,
+      "steps": 15114,
+      "seconds": 294.8,
+      "train_seconds": 290.4,
+      "best_step": 14300,
+      "finite": true,
+      "peak_gb": 1.32,
+      "gain_db": 9.9,
+      "items": [
+        10.02,
+        10.12,
+        9.88,
+        9.95,
+        9.75,
+        9.74,
+        9.86,
+        9.56,
+        9.94,
+        9.8,
+        9.79,
+        9.87,
+        9.98,
+        10.08,
+        9.85,
+        10.2
+      ],
+      "frc_low": {
+        "raw": 0.5023,
+        "denoised": 0.5652
+      },
+      "frc_mid": {
+        "raw": 0.199,
+        "denoised": 0.2051
+      },
+      "cc_input": 0.6234,
+      "s_per_mic": 0.088,
+      "wall_s": 300.9
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10671",
+      "arm": "n2nb",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1208769,
+      "steps": 1930,
+      "seconds": 71.2,
+      "train_seconds": 67.4,
+      "best_step": null,
+      "finite": true,
+      "peak_gb": 1.09,
+      "gain_db": 9.13,
+      "items": [
+        9.41,
+        9.58,
+        8.97,
+        9.35,
+        8.76,
+        8.81,
+        9.14,
+        8.52,
+        9.3,
+        9.23,
+        8.98,
+        9.15,
+        9.39,
+        9.22,
+        9.12,
+        9.35
+      ],
+      "frc_low": {
+        "raw": 0.5023,
+        "denoised": 0.4887
+      },
+      "frc_mid": {
+        "raw": 0.199,
+        "denoised": 0.1954
+      },
+      "cc_input": 0.79227,
+      "s_per_mic": 0.068,
+      "wall_s": 76.0
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10671",
+      "arm": "n2nb",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1208769,
+      "steps": 1895,
+      "seconds": 70.1,
+      "train_seconds": 66.6,
+      "best_step": null,
+      "finite": true,
+      "peak_gb": 1.09,
+      "gain_db": 9.13,
+      "items": [
+        9.41,
+        9.59,
+        8.97,
+        9.35,
+        8.77,
+        8.81,
+        9.14,
+        8.52,
+        9.3,
+        9.23,
+        8.99,
+        9.14,
+        9.39,
+        9.22,
+        9.11,
+        9.34
+      ],
+      "frc_low": {
+        "raw": 0.5023,
+        "denoised": 0.4773
+      },
+      "frc_mid": {
+        "raw": 0.199,
+        "denoised": 0.1951
+      },
+      "cc_input": 0.77942,
+      "s_per_mic": 0.069,
+      "wall_s": 75.2
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10671",
+      "arm": "topaz_unet",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1105809,
+      "kept": "pretrained",
+      "steps": 0,
+      "seconds": 0.0,
+      "gain_db": 8.64,
+      "items": [
+        8.96,
+        9.16,
+        8.44,
+        8.9,
+        8.22,
+        8.25,
+        8.65,
+        7.93,
+        8.82,
+        8.76,
+        8.45,
+        8.67,
+        8.93,
+        8.74,
+        8.64,
+        8.89
+      ],
+      "frc_low": {
+        "raw": 0.5023,
+        "denoised": 0.4852
+      },
+      "frc_mid": {
+        "raw": 0.199,
+        "denoised": 0.1945
+      },
+      "cc_input": 0.63758,
+      "s_per_mic": 0.058,
+      "wall_s": 5.6
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10345",
+      "arm": "b_default",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1946849,
+      "steps": 1031,
+      "seconds": 24.6,
+      "train_seconds": 20.7,
+      "best_step": 950,
+      "finite": true,
+      "peak_gb": 0.98,
+      "selection_general_db": 14.27,
+      "selection_finetuned_db": 14.78,
+      "kept": "fine-tuned",
+      "gain_db": 13.81,
+      "items": [
+        14.45,
+        13.89,
+        13.8,
+        14.41,
+        14.22,
+        13.92,
+        13.65,
+        13.7,
+        13.99,
+        13.67,
+        13.88,
+        13.39,
+        13.49,
+        13.49,
+        13.37,
+        13.83
+      ],
+      "frc_low": {
+        "raw": 0.4902,
+        "denoised": 0.5505
+      },
+      "frc_mid": {
+        "raw": 0.0889,
+        "denoised": 0.0992
+      },
+      "cc_input": 0.41662,
+      "s_per_mic": 0.128,
+      "wall_s": 35.3
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10345",
+      "arm": "b_default",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1946849,
+      "steps": 964,
+      "seconds": 23.5,
+      "train_seconds": 19.4,
+      "best_step": 964,
+      "finite": true,
+      "peak_gb": 0.98,
+      "selection_general_db": 14.27,
+      "selection_finetuned_db": 14.78,
+      "kept": "fine-tuned",
+      "gain_db": 13.81,
+      "items": [
+        14.46,
+        13.89,
+        13.81,
+        14.41,
+        14.22,
+        13.92,
+        13.65,
+        13.7,
+        13.99,
+        13.67,
+        13.88,
+        13.4,
+        13.49,
+        13.49,
+        13.37,
+        13.83
+      ],
+      "frc_low": {
+        "raw": 0.4902,
+        "denoised": 0.5504
+      },
+      "frc_mid": {
+        "raw": 0.0889,
+        "denoised": 0.0995
+      },
+      "cc_input": 0.4134,
+      "s_per_mic": 0.14,
+      "wall_s": 34.5
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10345",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 48,
+      "test": 16,
+      "params": 1209057,
+      "steps": 15098,
+      "seconds": 275.9,
+      "train_seconds": 271.3,
+      "best_step": 14650,
+      "finite": true,
+      "peak_gb": 1.73,
+      "gain_db": 13.83,
+      "items": [
+        14.48,
+        13.93,
+        13.86,
+        14.44,
+        14.28,
+        13.9,
+        13.66,
+        13.7,
+        13.96,
+        13.67,
+        13.9,
+        13.42,
+        13.51,
+        13.49,
+        13.38,
+        13.86
+      ],
+      "frc_low": {
+        "raw": 0.4902,
+        "denoised": 0.5532
+      },
+      "frc_mid": {
+        "raw": 0.0889,
+        "denoised": 0.1017
+      },
+      "cc_input": 0.41638,
+      "s_per_mic": 0.128,
+      "wall_s": 284.8
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10345",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 48,
+      "test": 16,
+      "params": 1209057,
+      "steps": 12820,
+      "seconds": 249.9,
+      "train_seconds": 244.9,
+      "best_step": 11650,
+      "finite": true,
+      "peak_gb": 1.73,
+      "gain_db": 13.82,
+      "items": [
+        14.47,
+        13.93,
+        13.85,
+        14.43,
+        14.28,
+        13.91,
+        13.66,
+        13.69,
+        13.96,
+        13.68,
+        13.9,
+        13.42,
+        13.5,
+        13.48,
+        13.38,
+        13.85
+      ],
+      "frc_low": {
+        "raw": 0.4902,
+        "denoised": 0.5541
+      },
+      "frc_mid": {
+        "raw": 0.0889,
+        "denoised": 0.1008
+      },
+      "cc_input": 0.41539,
+      "s_per_mic": 0.13,
+      "wall_s": 258.8
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10345",
+      "arm": "n2nb",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1208769,
+      "steps": 1967,
+      "seconds": 73.8,
+      "train_seconds": 70.3,
+      "best_step": null,
+      "finite": true,
+      "peak_gb": 1.09,
+      "gain_db": 13.19,
+      "items": [
+        14.09,
+        13.37,
+        13.28,
+        14.03,
+        13.63,
+        13.27,
+        13.05,
+        12.99,
+        13.26,
+        12.9,
+        13.23,
+        12.71,
+        12.74,
+        12.88,
+        12.72,
+        13.21
+      ],
+      "frc_low": {
+        "raw": 0.4902,
+        "denoised": 0.5072
+      },
+      "frc_mid": {
+        "raw": 0.0889,
+        "denoised": 0.0785
+      },
+      "cc_input": 0.34335,
+      "s_per_mic": 0.107,
+      "wall_s": 81.3
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10345",
+      "arm": "n2nb",
+      "seed": 1,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1208769,
+      "steps": 1976,
+      "seconds": 75.5,
+      "train_seconds": 71.3,
+      "best_step": null,
+      "finite": true,
+      "peak_gb": 1.09,
+      "gain_db": 13.16,
+      "items": [
+        14.08,
+        13.38,
+        13.28,
+        14.03,
+        13.63,
+        13.13,
+        12.98,
+        12.94,
+        13.15,
+        12.87,
+        13.17,
+        12.72,
+        12.74,
+        12.87,
+        12.71,
+        13.17
+      ],
+      "frc_low": {
+        "raw": 0.4902,
+        "denoised": 0.506
+      },
+      "frc_mid": {
+        "raw": 0.0889,
+        "denoised": 0.0783
+      },
+      "cc_input": 0.35837,
+      "s_per_mic": 0.107,
+      "wall_s": 83.0
+    },
+    {
+      "kind": "bench2d",
+      "set": "EMPIAR-10345",
+      "arm": "topaz_unet",
+      "seed": 0,
+      "gpu": "NVIDIA RTX A5000",
+      "train": 18,
+      "test": 16,
+      "params": 1105809,
+      "kept": "pretrained",
+      "steps": 0,
+      "seconds": 0.0,
+      "gain_db": 13.0,
+      "items": [
+        13.99,
+        13.2,
+        13.1,
+        13.97,
+        13.38,
+        13.15,
+        12.9,
+        12.78,
+        13.16,
+        12.68,
+        13.03,
+        12.41,
+        12.48,
+        12.62,
+        12.46,
+        13.03
+      ],
+      "frc_low": {
+        "raw": 0.4902,
+        "denoised": 0.4831
+      },
+      "frc_mid": {
+        "raw": 0.0889,
+        "denoised": 0.083
+      },
+      "cc_input": 0.40056,
+      "s_per_mic": 0.09,
+      "wall_s": 7.9
+    }
+  ],
+  "ref": [
+    {
+      "kind": "ref",
+      "set": "EMPIAR-10028",
+      "test": 16,
+      "lowpass_db": 7.56,
+      "wiener_self_db": 4.2,
+      "wiener_oracle_db": 8.35
+    },
+    {
+      "kind": "ref",
+      "set": "EMPIAR-10444",
+      "test": 16,
+      "lowpass_db": 7.93,
+      "wiener_self_db": 8.32,
+      "wiener_oracle_db": 8.45
+    },
+    {
+      "kind": "ref",
+      "set": "EMPIAR-10216",
+      "test": 16,
+      "lowpass_db": 9.57,
+      "wiener_self_db": 9.84,
+      "wiener_oracle_db": 10.21
+    },
+    {
+      "kind": "ref",
+      "set": "EMPIAR-10671",
+      "test": 16,
+      "lowpass_db": 9.25,
+      "wiener_self_db": 9.38,
+      "wiener_oracle_db": 9.76
+    },
+    {
+      "kind": "ref",
+      "set": "EMPIAR-10345",
+      "test": 16,
+      "lowpass_db": 13.1,
+      "wiener_self_db": 12.77,
+      "wiener_oracle_db": 13.55
+    }
+  ],
+  "pick": [
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10028",
+      "arm": "raw",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": null,
+      "blob_d1": {
+        "ap": 0.875,
+        "r1": 0.858,
+        "kept_recall": 0.989,
+        "kept_precision": 0.317
+      },
+      "blob_d2": {
+        "ap": 0.883,
+        "r1": 0.86,
+        "kept_recall": 0.996,
+        "kept_precision": 0.319
+      },
+      "deep_d1": {
+        "ap": 0.91,
+        "r1": 0.874,
+        "kept_recall": 0.995,
+        "kept_precision": 0.762
+      },
+      "deep_d2": {
+        "ap": 0.913,
+        "r1": 0.875,
+        "kept_recall": 0.997,
+        "kept_precision": 0.763
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10028",
+      "arm": "b_default",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.358,
+      "blob_d1": {
+        "ap": 0.724,
+        "r1": 0.761,
+        "kept_recall": 0.921,
+        "kept_precision": 0.289
+      },
+      "blob_d2": {
+        "ap": 0.821,
+        "r1": 0.814,
+        "kept_recall": 0.993,
+        "kept_precision": 0.312
+      },
+      "deep_d1": {
+        "ap": 0.797,
+        "r1": 0.795,
+        "kept_recall": 0.922,
+        "kept_precision": 0.759
+      },
+      "deep_d2": {
+        "ap": 0.823,
+        "r1": 0.805,
+        "kept_recall": 0.939,
+        "kept_precision": 0.773
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10028",
+      "arm": "b_default",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.356,
+      "blob_d1": {
+        "ap": 0.735,
+        "r1": 0.768,
+        "kept_recall": 0.923,
+        "kept_precision": 0.298
+      },
+      "blob_d2": {
+        "ap": 0.824,
+        "r1": 0.814,
+        "kept_recall": 0.992,
+        "kept_precision": 0.32
+      },
+      "deep_d1": {
+        "ap": 0.792,
+        "r1": 0.791,
+        "kept_recall": 0.917,
+        "kept_precision": 0.759
+      },
+      "deep_d2": {
+        "ap": 0.82,
+        "r1": 0.804,
+        "kept_recall": 0.936,
+        "kept_precision": 0.775
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10028",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.35,
+      "blob_d1": {
+        "ap": 0.723,
+        "r1": 0.76,
+        "kept_recall": 0.903,
+        "kept_precision": 0.343
+      },
+      "blob_d2": {
+        "ap": 0.841,
+        "r1": 0.825,
+        "kept_recall": 0.985,
+        "kept_precision": 0.374
+      },
+      "deep_d1": {
+        "ap": 0.791,
+        "r1": 0.792,
+        "kept_recall": 0.883,
+        "kept_precision": 0.771
+      },
+      "deep_d2": {
+        "ap": 0.811,
+        "r1": 0.8,
+        "kept_recall": 0.894,
+        "kept_precision": 0.78
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10028",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.365,
+      "blob_d1": {
+        "ap": 0.7,
+        "r1": 0.744,
+        "kept_recall": 0.89,
+        "kept_precision": 0.333
+      },
+      "blob_d2": {
+        "ap": 0.832,
+        "r1": 0.817,
+        "kept_recall": 0.984,
+        "kept_precision": 0.368
+      },
+      "deep_d1": {
+        "ap": 0.788,
+        "r1": 0.789,
+        "kept_recall": 0.885,
+        "kept_precision": 0.766
+      },
+      "deep_d2": {
+        "ap": 0.811,
+        "r1": 0.799,
+        "kept_recall": 0.899,
+        "kept_precision": 0.778
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10028",
+      "arm": "n2nb",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.319,
+      "blob_d1": {
+        "ap": 0.875,
+        "r1": 0.857,
+        "kept_recall": 0.989,
+        "kept_precision": 0.318
+      },
+      "blob_d2": {
+        "ap": 0.882,
+        "r1": 0.859,
+        "kept_recall": 0.995,
+        "kept_precision": 0.32
+      },
+      "deep_d1": {
+        "ap": 0.908,
+        "r1": 0.873,
+        "kept_recall": 0.996,
+        "kept_precision": 0.758
+      },
+      "deep_d2": {
+        "ap": 0.91,
+        "r1": 0.874,
+        "kept_recall": 0.997,
+        "kept_precision": 0.759
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10444",
+      "arm": "raw",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": null,
+      "blob_d1": {
+        "ap": 0.282,
+        "r1": 0.317,
+        "kept_recall": 0.991,
+        "kept_precision": 0.096
+      },
+      "blob_d2": {
+        "ap": 0.284,
+        "r1": 0.317,
+        "kept_recall": 0.997,
+        "kept_precision": 0.097
+      },
+      "deep_d1": {
+        "ap": 0.31,
+        "r1": 0.334,
+        "kept_recall": 0.975,
+        "kept_precision": 0.203
+      },
+      "deep_d2": {
+        "ap": 0.312,
+        "r1": 0.334,
+        "kept_recall": 0.981,
+        "kept_precision": 0.205
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10028",
+      "arm": "n2nb",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.315,
+      "blob_d1": {
+        "ap": 0.877,
+        "r1": 0.859,
+        "kept_recall": 0.988,
+        "kept_precision": 0.319
+      },
+      "blob_d2": {
+        "ap": 0.886,
+        "r1": 0.862,
+        "kept_recall": 0.996,
+        "kept_precision": 0.321
+      },
+      "deep_d1": {
+        "ap": 0.909,
+        "r1": 0.874,
+        "kept_recall": 0.996,
+        "kept_precision": 0.759
+      },
+      "deep_d2": {
+        "ap": 0.911,
+        "r1": 0.875,
+        "kept_recall": 0.998,
+        "kept_precision": 0.761
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10444",
+      "arm": "b_default",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.166,
+      "blob_d1": {
+        "ap": 0.281,
+        "r1": 0.311,
+        "kept_recall": 0.975,
+        "kept_precision": 0.087
+      },
+      "blob_d2": {
+        "ap": 0.282,
+        "r1": 0.311,
+        "kept_recall": 0.979,
+        "kept_precision": 0.087
+      },
+      "deep_d1": {
+        "ap": 0.229,
+        "r1": 0.273,
+        "kept_recall": 0.886,
+        "kept_precision": 0.156
+      },
+      "deep_d2": {
+        "ap": 0.24,
+        "r1": 0.273,
+        "kept_recall": 0.92,
+        "kept_precision": 0.162
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10444",
+      "arm": "b_default",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.17,
+      "blob_d1": {
+        "ap": 0.281,
+        "r1": 0.313,
+        "kept_recall": 0.975,
+        "kept_precision": 0.086
+      },
+      "blob_d2": {
+        "ap": 0.282,
+        "r1": 0.313,
+        "kept_recall": 0.98,
+        "kept_precision": 0.086
+      },
+      "deep_d1": {
+        "ap": 0.232,
+        "r1": 0.271,
+        "kept_recall": 0.902,
+        "kept_precision": 0.156
+      },
+      "deep_d2": {
+        "ap": 0.242,
+        "r1": 0.272,
+        "kept_recall": 0.934,
+        "kept_precision": 0.162
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10444",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.176,
+      "blob_d1": {
+        "ap": 0.295,
+        "r1": 0.321,
+        "kept_recall": 0.997,
+        "kept_precision": 0.073
+      },
+      "blob_d2": {
+        "ap": 0.295,
+        "r1": 0.321,
+        "kept_recall": 0.998,
+        "kept_precision": 0.073
+      },
+      "deep_d1": {
+        "ap": 0.239,
+        "r1": 0.263,
+        "kept_recall": 0.959,
+        "kept_precision": 0.154
+      },
+      "deep_d2": {
+        "ap": 0.242,
+        "r1": 0.263,
+        "kept_recall": 0.968,
+        "kept_precision": 0.156
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10444",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.173,
+      "blob_d1": {
+        "ap": 0.292,
+        "r1": 0.317,
+        "kept_recall": 0.996,
+        "kept_precision": 0.074
+      },
+      "blob_d2": {
+        "ap": 0.292,
+        "r1": 0.317,
+        "kept_recall": 0.997,
+        "kept_precision": 0.075
+      },
+      "deep_d1": {
+        "ap": 0.238,
+        "r1": 0.27,
+        "kept_recall": 0.954,
+        "kept_precision": 0.156
+      },
+      "deep_d2": {
+        "ap": 0.241,
+        "r1": 0.27,
+        "kept_recall": 0.965,
+        "kept_precision": 0.158
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10444",
+      "arm": "n2nb",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.161,
+      "blob_d1": {
+        "ap": 0.265,
+        "r1": 0.301,
+        "kept_recall": 0.988,
+        "kept_precision": 0.114
+      },
+      "blob_d2": {
+        "ap": 0.266,
+        "r1": 0.301,
+        "kept_recall": 0.992,
+        "kept_precision": 0.114
+      },
+      "deep_d1": {
+        "ap": 0.244,
+        "r1": 0.303,
+        "kept_recall": 0.889,
+        "kept_precision": 0.116
+      },
+      "deep_d2": {
+        "ap": 0.275,
+        "r1": 0.312,
+        "kept_recall": 0.985,
+        "kept_precision": 0.128
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10444",
+      "arm": "n2nb",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.172,
+      "blob_d1": {
+        "ap": 0.276,
+        "r1": 0.315,
+        "kept_recall": 0.992,
+        "kept_precision": 0.108
+      },
+      "blob_d2": {
+        "ap": 0.276,
+        "r1": 0.315,
+        "kept_recall": 0.995,
+        "kept_precision": 0.108
+      },
+      "deep_d1": {
+        "ap": 0.274,
+        "r1": 0.324,
+        "kept_recall": 0.936,
+        "kept_precision": 0.131
+      },
+      "deep_d2": {
+        "ap": 0.291,
+        "r1": 0.327,
+        "kept_recall": 0.987,
+        "kept_precision": 0.138
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10216",
+      "arm": "raw",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": null,
+      "blob_d1": {
+        "ap": 0.899,
+        "r1": 0.859,
+        "kept_recall": 0.947,
+        "kept_precision": 0.667
+      },
+      "blob_d2": {
+        "ap": 0.93,
+        "r1": 0.874,
+        "kept_recall": 0.973,
+        "kept_precision": 0.685
+      },
+      "deep_d1": {
+        "ap": 0.806,
+        "r1": 0.849,
+        "kept_recall": 0.545,
+        "kept_precision": 0.934
+      },
+      "deep_d2": {
+        "ap": 0.903,
+        "r1": 0.926,
+        "kept_recall": 0.561,
+        "kept_precision": 0.962
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10216",
+      "arm": "b_default",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.108,
+      "blob_d1": {
+        "ap": 0.908,
+        "r1": 0.865,
+        "kept_recall": 0.931,
+        "kept_precision": 0.764
+      },
+      "blob_d2": {
+        "ap": 0.931,
+        "r1": 0.875,
+        "kept_recall": 0.951,
+        "kept_precision": 0.78
+      },
+      "deep_d1": {
+        "ap": 0.789,
+        "r1": 0.831,
+        "kept_recall": 0.563,
+        "kept_precision": 0.943
+      },
+      "deep_d2": {
+        "ap": 0.89,
+        "r1": 0.915,
+        "kept_recall": 0.582,
+        "kept_precision": 0.975
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10216",
+      "arm": "b_default",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.107,
+      "blob_d1": {
+        "ap": 0.914,
+        "r1": 0.875,
+        "kept_recall": 0.937,
+        "kept_precision": 0.79
+      },
+      "blob_d2": {
+        "ap": 0.936,
+        "r1": 0.884,
+        "kept_recall": 0.956,
+        "kept_precision": 0.806
+      },
+      "deep_d1": {
+        "ap": 0.788,
+        "r1": 0.832,
+        "kept_recall": 0.564,
+        "kept_precision": 0.941
+      },
+      "deep_d2": {
+        "ap": 0.891,
+        "r1": 0.914,
+        "kept_recall": 0.585,
+        "kept_precision": 0.975
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10216",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.098,
+      "blob_d1": {
+        "ap": 0.939,
+        "r1": 0.931,
+        "kept_recall": 0.975,
+        "kept_precision": 0.655
+      },
+      "blob_d2": {
+        "ap": 0.951,
+        "r1": 0.932,
+        "kept_recall": 0.99,
+        "kept_precision": 0.665
+      },
+      "deep_d1": {
+        "ap": 0.91,
+        "r1": 0.934,
+        "kept_recall": 0.724,
+        "kept_precision": 0.975
+      },
+      "deep_d2": {
+        "ap": 0.931,
+        "r1": 0.954,
+        "kept_recall": 0.726,
+        "kept_precision": 0.978
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10216",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.097,
+      "blob_d1": {
+        "ap": 0.945,
+        "r1": 0.938,
+        "kept_recall": 0.979,
+        "kept_precision": 0.64
+      },
+      "blob_d2": {
+        "ap": 0.956,
+        "r1": 0.939,
+        "kept_recall": 0.993,
+        "kept_precision": 0.65
+      },
+      "deep_d1": {
+        "ap": 0.915,
+        "r1": 0.938,
+        "kept_recall": 0.728,
+        "kept_precision": 0.976
+      },
+      "deep_d2": {
+        "ap": 0.932,
+        "r1": 0.953,
+        "kept_recall": 0.729,
+        "kept_precision": 0.978
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10216",
+      "arm": "n2nb",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.088,
+      "blob_d1": {
+        "ap": 0.899,
+        "r1": 0.863,
+        "kept_recall": 0.954,
+        "kept_precision": 0.587
+      },
+      "blob_d2": {
+        "ap": 0.933,
+        "r1": 0.88,
+        "kept_recall": 0.985,
+        "kept_precision": 0.606
+      },
+      "deep_d1": {
+        "ap": 0.837,
+        "r1": 0.872,
+        "kept_recall": 0.634,
+        "kept_precision": 0.944
+      },
+      "deep_d2": {
+        "ap": 0.884,
+        "r1": 0.91,
+        "kept_recall": 0.647,
+        "kept_precision": 0.964
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10216",
+      "arm": "n2nb",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.091,
+      "blob_d1": {
+        "ap": 0.912,
+        "r1": 0.885,
+        "kept_recall": 0.948,
+        "kept_precision": 0.662
+      },
+      "blob_d2": {
+        "ap": 0.942,
+        "r1": 0.902,
+        "kept_recall": 0.971,
+        "kept_precision": 0.678
+      },
+      "deep_d1": {
+        "ap": 0.831,
+        "r1": 0.873,
+        "kept_recall": 0.654,
+        "kept_precision": 0.933
+      },
+      "deep_d2": {
+        "ap": 0.888,
+        "r1": 0.917,
+        "kept_recall": 0.672,
+        "kept_precision": 0.96
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10671",
+      "arm": "raw",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": null,
+      "blob_d1": {
+        "ap": 0.144,
+        "r1": 0.173,
+        "kept_recall": 0.844,
+        "kept_precision": 0.117
+      },
+      "blob_d2": {
+        "ap": 0.152,
+        "r1": 0.173,
+        "kept_recall": 0.873,
+        "kept_precision": 0.121
+      },
+      "deep_d1": {
+        "ap": 0.167,
+        "r1": 0.202,
+        "kept_recall": 0.872,
+        "kept_precision": 0.121
+      },
+      "deep_d2": {
+        "ap": 0.172,
+        "r1": 0.202,
+        "kept_recall": 0.892,
+        "kept_precision": 0.124
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10671",
+      "arm": "b_default",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.216,
+      "blob_d1": {
+        "ap": 0.075,
+        "r1": 0.134,
+        "kept_recall": 0.67,
+        "kept_precision": 0.064
+      },
+      "blob_d2": {
+        "ap": 0.118,
+        "r1": 0.156,
+        "kept_recall": 0.866,
+        "kept_precision": 0.083
+      },
+      "deep_d1": {
+        "ap": 0.117,
+        "r1": 0.182,
+        "kept_recall": 0.612,
+        "kept_precision": 0.114
+      },
+      "deep_d2": {
+        "ap": 0.137,
+        "r1": 0.186,
+        "kept_recall": 0.668,
+        "kept_precision": 0.124
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10671",
+      "arm": "b_default",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.206,
+      "blob_d1": {
+        "ap": 0.13,
+        "r1": 0.178,
+        "kept_recall": 0.852,
+        "kept_precision": 0.085
+      },
+      "blob_d2": {
+        "ap": 0.15,
+        "r1": 0.186,
+        "kept_recall": 0.935,
+        "kept_precision": 0.093
+      },
+      "deep_d1": {
+        "ap": 0.141,
+        "r1": 0.189,
+        "kept_recall": 0.776,
+        "kept_precision": 0.111
+      },
+      "deep_d2": {
+        "ap": 0.151,
+        "r1": 0.191,
+        "kept_recall": 0.81,
+        "kept_precision": 0.116
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10671",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.192,
+      "blob_d1": {
+        "ap": 0.178,
+        "r1": 0.211,
+        "kept_recall": 0.976,
+        "kept_precision": 0.081
+      },
+      "blob_d2": {
+        "ap": 0.182,
+        "r1": 0.212,
+        "kept_recall": 0.995,
+        "kept_precision": 0.083
+      },
+      "deep_d1": {
+        "ap": 0.138,
+        "r1": 0.168,
+        "kept_recall": 0.901,
+        "kept_precision": 0.108
+      },
+      "deep_d2": {
+        "ap": 0.141,
+        "r1": 0.168,
+        "kept_recall": 0.916,
+        "kept_precision": 0.11
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10671",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.168,
+      "blob_d1": {
+        "ap": 0.181,
+        "r1": 0.214,
+        "kept_recall": 0.976,
+        "kept_precision": 0.081
+      },
+      "blob_d2": {
+        "ap": 0.185,
+        "r1": 0.215,
+        "kept_recall": 0.996,
+        "kept_precision": 0.083
+      },
+      "deep_d1": {
+        "ap": 0.134,
+        "r1": 0.162,
+        "kept_recall": 0.886,
+        "kept_precision": 0.108
+      },
+      "deep_d2": {
+        "ap": 0.137,
+        "r1": 0.162,
+        "kept_recall": 0.9,
+        "kept_precision": 0.11
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10671",
+      "arm": "n2nb",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.159,
+      "blob_d1": {
+        "ap": 0.076,
+        "r1": 0.115,
+        "kept_recall": 0.574,
+        "kept_precision": 0.085
+      },
+      "blob_d2": {
+        "ap": 0.108,
+        "r1": 0.128,
+        "kept_recall": 0.69,
+        "kept_precision": 0.102
+      },
+      "deep_d1": {
+        "ap": 0.157,
+        "r1": 0.2,
+        "kept_recall": 0.87,
+        "kept_precision": 0.114
+      },
+      "deep_d2": {
+        "ap": 0.168,
+        "r1": 0.202,
+        "kept_recall": 0.911,
+        "kept_precision": 0.12
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10671",
+      "arm": "n2nb",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.162,
+      "blob_d1": {
+        "ap": 0.052,
+        "r1": 0.091,
+        "kept_recall": 0.477,
+        "kept_precision": 0.06
+      },
+      "blob_d2": {
+        "ap": 0.091,
+        "r1": 0.111,
+        "kept_recall": 0.655,
+        "kept_precision": 0.083
+      },
+      "deep_d1": {
+        "ap": 0.131,
+        "r1": 0.179,
+        "kept_recall": 0.753,
+        "kept_precision": 0.116
+      },
+      "deep_d2": {
+        "ap": 0.148,
+        "r1": 0.185,
+        "kept_recall": 0.813,
+        "kept_precision": 0.125
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10345",
+      "arm": "raw",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": null,
+      "blob_d1": {
+        "ap": 0.63,
+        "r1": 0.644,
+        "kept_recall": 0.893,
+        "kept_precision": 0.289
+      },
+      "blob_d2": {
+        "ap": 0.668,
+        "r1": 0.662,
+        "kept_recall": 0.935,
+        "kept_precision": 0.303
+      },
+      "deep_d1": {
+        "ap": 0.56,
+        "r1": 0.601,
+        "kept_recall": 0.881,
+        "kept_precision": 0.328
+      },
+      "deep_d2": {
+        "ap": 0.66,
+        "r1": 0.652,
+        "kept_recall": 0.974,
+        "kept_precision": 0.363
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10345",
+      "arm": "b_default",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.232,
+      "blob_d1": {
+        "ap": 0.016,
+        "r1": 0.07,
+        "kept_recall": 0.169,
+        "kept_precision": 0.032
+      },
+      "blob_d2": {
+        "ap": 0.461,
+        "r1": 0.477,
+        "kept_recall": 0.94,
+        "kept_precision": 0.178
+      },
+      "deep_d1": {
+        "ap": 0.068,
+        "r1": 0.152,
+        "kept_recall": 0.247,
+        "kept_precision": 0.087
+      },
+      "deep_d2": {
+        "ap": 0.108,
+        "r1": 0.173,
+        "kept_recall": 0.3,
+        "kept_precision": 0.105
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10345",
+      "arm": "b_default",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.237,
+      "blob_d1": {
+        "ap": 0.028,
+        "r1": 0.089,
+        "kept_recall": 0.196,
+        "kept_precision": 0.038
+      },
+      "blob_d2": {
+        "ap": 0.471,
+        "r1": 0.484,
+        "kept_recall": 0.94,
+        "kept_precision": 0.182
+      },
+      "deep_d1": {
+        "ap": 0.076,
+        "r1": 0.156,
+        "kept_recall": 0.267,
+        "kept_precision": 0.088
+      },
+      "deep_d2": {
+        "ap": 0.114,
+        "r1": 0.175,
+        "kept_recall": 0.319,
+        "kept_precision": 0.105
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10345",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.243,
+      "blob_d1": {
+        "ap": 0.044,
+        "r1": 0.131,
+        "kept_recall": 0.247,
+        "kept_precision": 0.043
+      },
+      "blob_d2": {
+        "ap": 0.496,
+        "r1": 0.51,
+        "kept_recall": 0.958,
+        "kept_precision": 0.167
+      },
+      "deep_d1": {
+        "ap": 0.041,
+        "r1": 0.105,
+        "kept_recall": 0.161,
+        "kept_precision": 0.066
+      },
+      "deep_d2": {
+        "ap": 0.076,
+        "r1": 0.127,
+        "kept_recall": 0.205,
+        "kept_precision": 0.085
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10345",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.241,
+      "blob_d1": {
+        "ap": 0.07,
+        "r1": 0.169,
+        "kept_recall": 0.306,
+        "kept_precision": 0.055
+      },
+      "blob_d2": {
+        "ap": 0.515,
+        "r1": 0.519,
+        "kept_recall": 0.963,
+        "kept_precision": 0.173
+      },
+      "deep_d1": {
+        "ap": 0.041,
+        "r1": 0.102,
+        "kept_recall": 0.175,
+        "kept_precision": 0.063
+      },
+      "deep_d2": {
+        "ap": 0.076,
+        "r1": 0.124,
+        "kept_recall": 0.224,
+        "kept_precision": 0.08
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10345",
+      "arm": "n2nb",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.207,
+      "blob_d1": {
+        "ap": 0.134,
+        "r1": 0.239,
+        "kept_recall": 0.408,
+        "kept_precision": 0.08
+      },
+      "blob_d2": {
+        "ap": 0.54,
+        "r1": 0.535,
+        "kept_recall": 0.96,
+        "kept_precision": 0.189
+      },
+      "deep_d1": {
+        "ap": 0.035,
+        "r1": 0.102,
+        "kept_recall": 0.229,
+        "kept_precision": 0.079
+      },
+      "deep_d2": {
+        "ap": 0.077,
+        "r1": 0.12,
+        "kept_recall": 0.306,
+        "kept_precision": 0.106
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10345",
+      "arm": "n2nb",
+      "seed": 1,
+      "mics": 52,
+      "s_per_mic": 0.201,
+      "blob_d1": {
+        "ap": 0.061,
+        "r1": 0.143,
+        "kept_recall": 0.276,
+        "kept_precision": 0.052
+      },
+      "blob_d2": {
+        "ap": 0.504,
+        "r1": 0.503,
+        "kept_recall": 0.972,
+        "kept_precision": 0.183
+      },
+      "deep_d1": {
+        "ap": 0.037,
+        "r1": 0.103,
+        "kept_recall": 0.241,
+        "kept_precision": 0.082
+      },
+      "deep_d2": {
+        "ap": 0.079,
+        "r1": 0.123,
+        "kept_recall": 0.317,
+        "kept_precision": 0.108
+      }
+    }
+  ],
+  "pick_topaz": [
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10028",
+      "arm": "raw",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": null,
+      "blob_d1": {
+        "ap": 0.875,
+        "r1": 0.858,
+        "kept_recall": 0.989,
+        "kept_precision": 0.317
+      },
+      "blob_d2": {
+        "ap": 0.883,
+        "r1": 0.86,
+        "kept_recall": 0.996,
+        "kept_precision": 0.319
+      },
+      "deep_d1": {
+        "ap": 0.91,
+        "r1": 0.874,
+        "kept_recall": 0.995,
+        "kept_precision": 0.762
+      },
+      "deep_d2": {
+        "ap": 0.913,
+        "r1": 0.875,
+        "kept_recall": 0.997,
+        "kept_precision": 0.763
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10028",
+      "arm": "topaz_unet",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.175,
+      "blob_d1": {
+        "ap": 0.829,
+        "r1": 0.822,
+        "kept_recall": 0.971,
+        "kept_precision": 0.352
+      },
+      "blob_d2": {
+        "ap": 0.854,
+        "r1": 0.834,
+        "kept_recall": 0.991,
+        "kept_precision": 0.359
+      },
+      "deep_d1": {
+        "ap": 0.541,
+        "r1": 0.55,
+        "kept_recall": 0.577,
+        "kept_precision": 0.515
+      },
+      "deep_d2": {
+        "ap": 0.587,
+        "r1": 0.568,
+        "kept_recall": 0.598,
+        "kept_precision": 0.534
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10444",
+      "arm": "raw",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": null,
+      "blob_d1": {
+        "ap": 0.282,
+        "r1": 0.317,
+        "kept_recall": 0.991,
+        "kept_precision": 0.096
+      },
+      "blob_d2": {
+        "ap": 0.284,
+        "r1": 0.317,
+        "kept_recall": 0.997,
+        "kept_precision": 0.097
+      },
+      "deep_d1": {
+        "ap": 0.31,
+        "r1": 0.334,
+        "kept_recall": 0.975,
+        "kept_precision": 0.203
+      },
+      "deep_d2": {
+        "ap": 0.312,
+        "r1": 0.334,
+        "kept_recall": 0.981,
+        "kept_precision": 0.205
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10444",
+      "arm": "topaz_unet",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.147,
+      "blob_d1": {
+        "ap": 0.265,
+        "r1": 0.293,
+        "kept_recall": 0.996,
+        "kept_precision": 0.093
+      },
+      "blob_d2": {
+        "ap": 0.266,
+        "r1": 0.293,
+        "kept_recall": 0.999,
+        "kept_precision": 0.093
+      },
+      "deep_d1": {
+        "ap": 0.062,
+        "r1": 0.035,
+        "kept_recall": 0.375,
+        "kept_precision": 0.074
+      },
+      "deep_d2": {
+        "ap": 0.071,
+        "r1": 0.036,
+        "kept_recall": 0.388,
+        "kept_precision": 0.076
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10216",
+      "arm": "raw",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": null,
+      "blob_d1": {
+        "ap": 0.899,
+        "r1": 0.859,
+        "kept_recall": 0.947,
+        "kept_precision": 0.667
+      },
+      "blob_d2": {
+        "ap": 0.93,
+        "r1": 0.874,
+        "kept_recall": 0.973,
+        "kept_precision": 0.685
+      },
+      "deep_d1": {
+        "ap": 0.806,
+        "r1": 0.849,
+        "kept_recall": 0.545,
+        "kept_precision": 0.934
+      },
+      "deep_d2": {
+        "ap": 0.903,
+        "r1": 0.926,
+        "kept_recall": 0.561,
+        "kept_precision": 0.962
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10216",
+      "arm": "topaz_unet",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.076,
+      "blob_d1": {
+        "ap": 0.777,
+        "r1": 0.756,
+        "kept_recall": 0.718,
+        "kept_precision": 0.73
+      },
+      "blob_d2": {
+        "ap": 0.833,
+        "r1": 0.784,
+        "kept_recall": 0.738,
+        "kept_precision": 0.75
+      },
+      "deep_d1": {
+        "ap": 0.739,
+        "r1": 0.812,
+        "kept_recall": 0.646,
+        "kept_precision": 0.875
+      },
+      "deep_d2": {
+        "ap": 0.849,
+        "r1": 0.884,
+        "kept_recall": 0.695,
+        "kept_precision": 0.943
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10671",
+      "arm": "raw",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": null,
+      "blob_d1": {
+        "ap": 0.144,
+        "r1": 0.173,
+        "kept_recall": 0.844,
+        "kept_precision": 0.117
+      },
+      "blob_d2": {
+        "ap": 0.152,
+        "r1": 0.173,
+        "kept_recall": 0.873,
+        "kept_precision": 0.121
+      },
+      "deep_d1": {
+        "ap": 0.167,
+        "r1": 0.202,
+        "kept_recall": 0.872,
+        "kept_precision": 0.121
+      },
+      "deep_d2": {
+        "ap": 0.172,
+        "r1": 0.202,
+        "kept_recall": 0.892,
+        "kept_precision": 0.124
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10671",
+      "arm": "topaz_unet",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.197,
+      "blob_d1": {
+        "ap": 0.139,
+        "r1": 0.167,
+        "kept_recall": 0.551,
+        "kept_precision": 0.146
+      },
+      "blob_d2": {
+        "ap": 0.147,
+        "r1": 0.169,
+        "kept_recall": 0.564,
+        "kept_precision": 0.149
+      },
+      "deep_d1": {
+        "ap": 0.092,
+        "r1": 0.14,
+        "kept_recall": 0.581,
+        "kept_precision": 0.099
+      },
+      "deep_d2": {
+        "ap": 0.111,
+        "r1": 0.145,
+        "kept_recall": 0.64,
+        "kept_precision": 0.109
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10345",
+      "arm": "raw",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": null,
+      "blob_d1": {
+        "ap": 0.63,
+        "r1": 0.644,
+        "kept_recall": 0.893,
+        "kept_precision": 0.289
+      },
+      "blob_d2": {
+        "ap": 0.668,
+        "r1": 0.662,
+        "kept_recall": 0.935,
+        "kept_precision": 0.303
+      },
+      "deep_d1": {
+        "ap": 0.56,
+        "r1": 0.601,
+        "kept_recall": 0.881,
+        "kept_precision": 0.328
+      },
+      "deep_d2": {
+        "ap": 0.66,
+        "r1": 0.652,
+        "kept_recall": 0.974,
+        "kept_precision": 0.363
+      }
+    },
+    {
+      "kind": "pick",
+      "set": "EMPIAR-10345",
+      "arm": "topaz_unet",
+      "seed": 0,
+      "mics": 52,
+      "s_per_mic": 0.188,
+      "blob_d1": {
+        "ap": 0.133,
+        "r1": 0.251,
+        "kept_recall": 0.432,
+        "kept_precision": 0.123
+      },
+      "blob_d2": {
+        "ap": 0.51,
+        "r1": 0.518,
+        "kept_recall": 0.889,
+        "kept_precision": 0.253
+      },
+      "deep_d1": {
+        "ap": 0.135,
+        "r1": 0.224,
+        "kept_recall": 0.481,
+        "kept_precision": 0.096
+      },
+      "deep_d2": {
+        "ap": 0.162,
+        "r1": 0.231,
+        "kept_recall": 0.558,
+        "kept_precision": 0.112
+      }
+    }
+  ],
+  "visibility": [
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10028",
+      "arm": "raw",
+      "seed": null,
+      "mics": 52,
+      "particles": 5513,
+      "null": 5568,
+      "s_particles": 0.916,
+      "s_null": 0.79,
+      "visibility": 0.126,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10028",
+      "arm": "raw_xy_swapped",
+      "seed": null,
+      "mics": 52,
+      "particles": 5513,
+      "null": 5568,
+      "s_particles": 0.7986,
+      "s_null": 0.7923,
+      "visibility": 0.0063,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10028",
+      "arm": "b_default",
+      "seed": 0,
+      "mics": 52,
+      "particles": 5513,
+      "null": 5568,
+      "s_particles": 1.2764,
+      "s_null": 0.7189,
+      "visibility": 0.5575,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10028",
+      "arm": "b_default",
+      "seed": 1,
+      "mics": 52,
+      "particles": 5513,
+      "null": 5568,
+      "s_particles": 1.2814,
+      "s_null": 0.7248,
+      "visibility": 0.5566,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10028",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "mics": 52,
+      "particles": 5513,
+      "null": 5568,
+      "s_particles": 1.2844,
+      "s_null": 0.7208,
+      "visibility": 0.5636,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10028",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "mics": 52,
+      "particles": 5513,
+      "null": 5568,
+      "s_particles": 1.2988,
+      "s_null": 0.7217,
+      "visibility": 0.5771,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10444",
+      "arm": "raw",
+      "seed": null,
+      "mics": 52,
+      "particles": 4352,
+      "null": 4352,
+      "s_particles": 0.8496,
+      "s_null": 0.7843,
+      "visibility": 0.0654,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10444",
+      "arm": "raw_xy_swapped",
+      "seed": null,
+      "mics": 52,
+      "particles": 3055,
+      "null": 4352,
+      "s_particles": 0.7884,
+      "s_null": 0.785,
+      "visibility": 0.0035,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10444",
+      "arm": "b_default",
+      "seed": 0,
+      "mics": 52,
+      "particles": 4352,
+      "null": 4352,
+      "s_particles": 1.2104,
+      "s_null": 0.6505,
+      "visibility": 0.56,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10444",
+      "arm": "b_default",
+      "seed": 1,
+      "mics": 52,
+      "particles": 4352,
+      "null": 4352,
+      "s_particles": 1.2186,
+      "s_null": 0.6544,
+      "visibility": 0.5641,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10444",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "mics": 52,
+      "particles": 4352,
+      "null": 4352,
+      "s_particles": 1.2165,
+      "s_null": 0.6528,
+      "visibility": 0.5636,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10444",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "mics": 52,
+      "particles": 4352,
+      "null": 4352,
+      "s_particles": 1.2418,
+      "s_null": 0.6576,
+      "visibility": 0.5841,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10216",
+      "arm": "raw",
+      "seed": null,
+      "mics": 52,
+      "particles": 9128,
+      "null": 8772,
+      "s_particles": 0.833,
+      "s_null": 0.7766,
+      "visibility": 0.0563,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10216",
+      "arm": "raw_xy_swapped",
+      "seed": null,
+      "mics": 52,
+      "particles": 9128,
+      "null": 8772,
+      "s_particles": 0.7986,
+      "s_null": 0.798,
+      "visibility": 0.0005,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10216",
+      "arm": "b_default",
+      "seed": 0,
+      "mics": 52,
+      "particles": 9128,
+      "null": 8772,
+      "s_particles": 1.3125,
+      "s_null": 0.5245,
+      "visibility": 0.788,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10216",
+      "arm": "b_default",
+      "seed": 1,
+      "mics": 52,
+      "particles": 9128,
+      "null": 8772,
+      "s_particles": 1.3131,
+      "s_null": 0.5141,
+      "visibility": 0.799,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10216",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "mics": 52,
+      "particles": 9128,
+      "null": 8772,
+      "s_particles": 1.4536,
+      "s_null": 0.5102,
+      "visibility": 0.9434,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10216",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "mics": 52,
+      "particles": 9128,
+      "null": 8772,
+      "s_particles": 1.4564,
+      "s_null": 0.5161,
+      "visibility": 0.9402,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10671",
+      "arm": "raw",
+      "seed": null,
+      "mics": 52,
+      "particles": 6424,
+      "null": 6512,
+      "s_particles": 0.8178,
+      "s_null": 0.7983,
+      "visibility": 0.0195,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10671",
+      "arm": "raw_xy_swapped",
+      "seed": null,
+      "mics": 52,
+      "particles": 4552,
+      "null": 6512,
+      "s_particles": 0.7994,
+      "s_null": 0.7983,
+      "visibility": 0.0011,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10671",
+      "arm": "b_default",
+      "seed": 0,
+      "mics": 52,
+      "particles": 6424,
+      "null": 6512,
+      "s_particles": 0.9126,
+      "s_null": 0.7166,
+      "visibility": 0.196,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10671",
+      "arm": "b_default",
+      "seed": 1,
+      "mics": 52,
+      "particles": 6424,
+      "null": 6512,
+      "s_particles": 0.9696,
+      "s_null": 0.7299,
+      "visibility": 0.2396,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10671",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "mics": 52,
+      "particles": 6424,
+      "null": 6512,
+      "s_particles": 1.0928,
+      "s_null": 0.7627,
+      "visibility": 0.3301,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10671",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "mics": 52,
+      "particles": 6424,
+      "null": 6512,
+      "s_particles": 1.1057,
+      "s_null": 0.7597,
+      "visibility": 0.346,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10345",
+      "arm": "raw",
+      "seed": null,
+      "mics": 52,
+      "particles": 5994,
+      "null": 6029,
+      "s_particles": 0.7901,
+      "s_null": 0.7406,
+      "visibility": 0.0495,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10345",
+      "arm": "raw_xy_swapped",
+      "seed": null,
+      "mics": 52,
+      "particles": 5881,
+      "null": 6029,
+      "s_particles": 0.7454,
+      "s_null": 0.7437,
+      "visibility": 0.0017,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10345",
+      "arm": "b_default",
+      "seed": 0,
+      "mics": 52,
+      "particles": 5994,
+      "null": 6029,
+      "s_particles": 0.4847,
+      "s_null": 0.1691,
+      "visibility": 0.3156,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10345",
+      "arm": "b_default",
+      "seed": 1,
+      "mics": 52,
+      "particles": 5994,
+      "null": 6029,
+      "s_particles": 0.4771,
+      "s_null": 0.1697,
+      "visibility": 0.3074,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10345",
+      "arm": "more48_t300_w",
+      "seed": 0,
+      "mics": 52,
+      "particles": 5994,
+      "null": 6029,
+      "s_particles": 0.518,
+      "s_null": 0.1805,
+      "visibility": 0.3375,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    },
+    {
+      "kind": "visibility",
+      "set": "EMPIAR-10345",
+      "arm": "more48_t300_w",
+      "seed": 1,
+      "mics": 52,
+      "particles": 5994,
+      "null": 6029,
+      "s_particles": 0.5165,
+      "s_null": 0.1813,
+      "visibility": 0.3351,
+      "pooling": "per-micrograph null subtracted, particle weights"
+    }
+  ],
+  "untimed": "times are of one RTX A5000 and are not the paper's GPU"
+}

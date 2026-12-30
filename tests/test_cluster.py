@@ -124,6 +124,31 @@ def test_lane_files_scopes_and_checks(tmp_path):
     assert lanes.default_lane(p) == "gpu-cluster"
 
 
+def test_slurm_script_is_not_requeued_and_appends_its_log():
+    """A Slurm requeue (NODE_FAIL, preemption) started the same submission again - same attempt, same catalog copy:
+    no attempt check tells the two runs apart, and the requeued one truncated the output file the first still wrote
+    (runs of NUL bytes). The built-in script asks for no requeue (Celeris resubmits stuck jobs with a new attempt)
+    and appends to its output file."""
+    s = lanes.render(lanes.SLURM, lanes.values(lanes.validate(_lane()), "python -m celeris.cluster run /p 7 --chain 7",
+                                               "celeris_p_007", "/p/jobs/007_x/j007_cluster.log", "/p/jobs/007_x"))
+    assert "#SBATCH --no-requeue\n" in s and "#SBATCH --open-mode=append\n" in s
+
+
+def test_ingest_writes_the_particle_count_of_the_catalog(tmp_path):
+    """The node writes an Extract's summary.json from its own catalog copy (a part: its share; an earlier submission:
+    its own): the page said 739 particles while the catalog held 1,814. After an ingest the summary's particles and
+    micrographs are the catalog's."""
+    p = Project(str(tmp_path / "prj"))
+    j = p.new_job("Extract", dict(picks=0), [], "ex")
+    with p._db() as c:
+        c.executemany("INSERT INTO chunks VALUES (?,?,?,?,?,?,?,?)",
+                      [(j.id, m, "particles", f"s{m}.mrcs", n, 64, 2.0, 0.0) for m, n in ((1, 1000), (2, 814), (3, 0))])
+    p.write_summary(j, dict(particles=739, micrographs=1, box=64))
+    cluster._count_particles(p, p.job(j.id))
+    s = p.summary_of(p.job(j.id))
+    assert s["particles"] == 1814 and s["micrographs"] == 3 and s["box"] == 64
+
+
 def test_builtin_scripts():
     vals = lambda lane: lanes.values(lanes.validate(lane), "python -m celeris.cluster run /p 7 --chain 7",
                                      "celeris_p_007", "/p/jobs/007_x/j007_cluster.log", "/p/jobs/007_x")
@@ -263,8 +288,9 @@ def test_lane_commands_in_an_open_shell():
     assert lanes.Shell.get(sh) is first                                         # the same shell
     assert lanes.run_cmd("sleep 5", timeout=0.5, shell=sh)[0] == 124
     assert lanes.run_cmd("echo again", shell=sh) == (0, "again\n", "") and lanes.Shell.get(sh) is not first
-    lanes.Shell.get(sh).p.kill()
-    lanes.Shell.get(sh).p.wait()
+    dead = lanes.Shell.get(sh)                  # (one shell: a second get() after the kill can open a new one, and
+    dead.p.kill()                               # waiting for that one never ended)
+    dead.p.wait()
     assert lanes.run_cmd("echo after", shell=sh) == (0, "after\n", "")       # a dead shell is opened anew
     lane = lanes.validate(_lane("lsf", shell=sh))
     assert lane["shell"] == sh and lanes.validate(_lane())["shell"] == ""
@@ -1072,6 +1098,40 @@ def test_a_scheduler_command_gone_from_the_path_is_not_jobs_lost(tmp_path):
     assert lanes._unknown_ids("slurm_load_jobs error: Invalid job id specified") and lanes._unknown_ids("Job <5> is not found")
 
 
+def test_the_job_script_tells_the_job_its_memory_request():
+    """The script exports the memory it asks the scheduler for (CELERIS_HOST_GB, read by gpu.requested_memory): on a
+    cluster without a memory cgroup the job sized its host memory from the whole node. Before the lane's own setup
+    lines (they may set another); nothing when the script names no memory."""
+    def script(lane):
+        lane = lanes.validate(lane)
+        return lanes.render(lanes.template_of(lane), lanes.values(lane, "run", "j", "/p/l.log", "/p"))
+    for kind in ("slurm", "lsf", "pbs", "sge"):
+        s = script(_lane(kind=kind, cpus=8, mem_gb=48, setup="export MINE=1"))
+        assert "export CELERIS_HOST_GB=48\n" in s and s.index("CELERIS_HOST_GB") < s.index("export MINE=1"), kind
+    assert "export CELERIS_HOST_GB=30\n" in script(_lane(cpus=8, mem_gb=64, mem_per_cpu_gb=3.75))
+    bare = "\n".join(ln for ln in lanes.SLURM.splitlines() if "{mem" not in ln) + "\n"
+    assert "CELERIS_HOST_GB" not in script(_lane(mem_gb=48, template=bare))
+
+
+def test_pbs_with_job_history_says_how_a_finished_job_ended(monkeypatch):
+    """PBS with job history kept: qstat -f of a finished job exits non-zero with "Job has finished, use -x or -H ...".
+    That was read as "the cluster cannot be asked", so the history (qstat -x -f) was never read and a job the
+    cluster killed (no exit.json) stayed running for ever."""
+    lane = lanes.normalize(dict(name="p", kind="pbs"))
+    monkeypatch.setattr(lanes, "require_approved", lambda lane: None)
+    asked = []
+
+    def run(cmd, **k):
+        asked.append(cmd)
+        if " -x " in f" {cmd} ":
+            return 0, "Job Id: 4711.pbs01\n    job_state = F\n    Exit_status = -29\n\n", ""
+        return 35, "", "qstat: 4711.pbs01 Job has finished, use -x or -H to obtain historical job information\n"
+    monkeypatch.setattr(lanes, "run_cmd", run)
+    got = lanes.status(lane, ["4711"])
+    assert got["4711"]["state"] == "failed" and len(asked) == 2, (got, asked)
+    assert not lanes._unknown_ids("bash: qstat: command not found")
+
+
 def test_a_node_path_with_a_space_is_quoted(tmp_path):
     d = tmp_path / "a b"
     d.mkdir()
@@ -1429,7 +1489,7 @@ def test_a_live_movie_chain_on_a_lane_is_not_submitted_per_new_movie(tmp_path, m
     assert n == 4, n                                       # the first round, then one per 10 new movies (not 40)
     mc = p.job(int(L.load(p)["stages"]["motion"]["job"]))
     assert "10 new" in str(L.load(p)["stages"]["motion"].get("why")) and mc.status == "finished"
-    monkeypatch.setattr(L, "_collection_over", lambda t: True)
+    monkeypatch.setattr(L.select, "_collection_over", lambda t: True)
     _collect(p, imp, folder, rng, 5, over=True)            # the collection is over: the rest in one more submission
     assert _submissions() == n + 1
     assert all(p.done(p.job(mc.id), int(m)) for m in p.movies()["id"])  # every movie done

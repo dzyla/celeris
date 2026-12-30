@@ -56,6 +56,7 @@ import torch
 
 from . import gpu, scratch
 from .jobspec import params_of, settings_of
+from .maputil import shared_band_job
 from .project import PARTICLE_JOBS, Job, Project, logged
 
 # poses of whole particles (not expanded: SymExpand / an expanded Subtract are refused, the expansion is done here)
@@ -413,17 +414,25 @@ def _cut_raw(mic: torch.Tensor, apix: float, xy_a: np.ndarray, box: int, out_api
 
 def _windows(X: torch.Tensor, src: torch.Tensor, oy: np.ndarray, ox: np.ndarray, nb: int) -> torch.Tensor:
     """Windows (len(src), nb, nb) of the images X (m, b, b) whose centres are oy, ox px from the box centre b//2
-    (integers), zero outside the image."""
+    (integers), zero outside the image - also for a window wholly outside it."""
     m, b, _ = X.shape
-    h = nb // 2 + 1
-    Xp = torch.nn.functional.pad(X, (h, h, h, h))
-    W = b + 2 * h
     dev = X.device
-    grid = (torch.arange(nb, device=dev)[:, None] * W + torch.arange(nb, device=dev)[None, :]).view(1, nb, nb)
-    y0 = torch.as_tensor(b // 2 + oy - nb // 2 + h, device=dev)
-    x0 = torch.as_tensor(b // 2 + ox - nb // 2 + h, device=dev)
-    base = src * (W * W) + y0 * W + x0
-    return Xp.reshape(-1)[base[:, None, None] + grid]
+    r = torch.arange(nb, device=dev)
+    y = torch.as_tensor(b // 2 + oy - nb // 2, device=dev)[:, None] + r       # each window's rows / columns in the
+    x = torch.as_tensor(b // 2 + ox - nb // 2, device=dev)[:, None] + r       # image, where they leave it too
+    out = X[src[:, None, None], y.clamp(0, b - 1)[:, :, None], x.clamp(0, b - 1)[:, None, :]]
+    inside = ((y >= 0) & (y < b))[:, :, None] & ((x >= 0) & (x < b))[:, None, :]
+    return out * inside                  # (no padded copy of the images: a window's worth each side doubled them)
+
+
+def _parent_groups(movies: np.ndarray, slices: np.ndarray, ri: np.ndarray) -> list:
+    """The parent particles (rows of the table) of each micrograph that has a sub-particle (ri: every sub-particle's
+    parent row), in stack order, micrographs in rising order - one sort (a scan of every particle per micrograph and
+    an isin of every sub-particle row per micrograph took minutes on large sets)."""
+    from .jobs_sources import rows_by
+    has = np.zeros(len(movies), bool)
+    has[np.asarray(ri, np.int64)] = True
+    return [g for g in rows_by(movies, np.lexsort((slices, movies)))[1] if has[g].any()]
 
 
 def _rows_table(project: Project, ex: Job, uids: np.ndarray):
@@ -441,6 +450,7 @@ def _rows_table(project: Project, ex: Job, uids: np.ndarray):
 
 
 @logged
+@shared_band_job
 def run_subparticles(project: Project, job, log=print) -> dict:
     from . import abinitio as ab
     from . import progress
@@ -687,7 +697,7 @@ def run_subparticles(project: Project, job, log=print) -> dict:
     movies = P["movie_id"].to_numpy(np.int64)
     dark = bool(ex.params.get("dark", True))
     pick_d = None
-    pk_job = project.ancestor(ex, ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "TemplateMatch", "ImportPicks"))
+    pk_job = project.ancestor(ex, ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "MergePicks", "TemplateMatch", "ImportPicks"))
     if pk_job is not None and pk_job.params.get("diameter_a"):
         pick_d = float(pk_job.params["diameter_a"])
     yy = (torch.arange(b, device=dev) - b // 2).float()
@@ -741,9 +751,7 @@ def run_subparticles(project: Project, job, log=print) -> dict:
         return torch.zeros(nsh, device=dev, dtype=gpu.wide(dev)).index_add_(
             0, shell.reshape(-1), (v * herm).sum(0).reshape(-1).to(gpu.wide(dev)))
 
-    order_par = np.lexsort((P["slice"].to_numpy(), movies))
-    groups = [order_par[movies[order_par] == m] for m in np.unique(movies)]
-    groups = [g for g in groups if np.isin(g, ri).any()]
+    groups = _parent_groups(movies, P["slice"].to_numpy(), ri)
     g_scale = torch.ones(nsh, device=dev)
     a_mean, tau2, w_band = 1.0, 0.0, None
     k_lo = k_hi = 0
@@ -815,12 +823,13 @@ def run_subparticles(project: Project, job, log=print) -> dict:
     if "dx_a" in P:
         pick_par = pick_par - P[["dx_a", "dy_a"]].to_numpy(np.float64)
     rot_all, tilt_all, psi_all = (x.numpy() for x in ab.matrix_to_euler(A_sub))
+    loc_par = np.zeros(len(uid), np.int64)
     for ii in groups:
         rows = np.concatenate([sorted_rows[rpos[i]:rpos[i + 1]] for i in ii])     # rows (into r) of these particles
         if not len(rows):
             continue
         X, stats = parents(ii)
-        loc_par = {int(p_): q for q, p_ in enumerate(ii)}
+        loc_par[ii] = np.arange(len(ii))            # (each parent's place in X)
         if do_sub:
             Fm = []
             for c0 in range(0, len(ii), 16):
@@ -840,7 +849,7 @@ def run_subparticles(project: Project, job, log=print) -> dict:
         for c0 in range(0, len(rows), s.batch):
             rw = rows[c0:c0 + s.batch]
             par = ri[rw]
-            loc = torch.as_tensor([loc_par[int(p_)] for p_ in par], device=dev)
+            loc = torch.as_tensor(loc_par[par], device=dev)
             oy, ox = o_px[r[rw], 1], o_px[r[rw], 0]
             if source == "particles":
                 Y = _windows(X, loc, oy, ox, nb)
@@ -926,7 +935,8 @@ def run_subparticles(project: Project, job, log=print) -> dict:
         progress.stage("reconstruct")
         summ.update(reconstruct_sub(project, job, s, qj, pj, parent_history, log))
     else:
-        summ["validation_scope"] = "not assessed"
+        from .validation import not_assessed     # (the record every reader takes: a dict, validation.not_assessed)
+        not_assessed(summ, "No reconstruction of the sub-particles was made: there are no half maps and no FSC here.")
     summ["warnings"] = warnings + summ.get("warnings", [])
     summ["seconds"] = round(time.perf_counter() - t_start, 1)
     project.set_status(job, "finished", summ)
@@ -967,6 +977,8 @@ def reconstruct_sub(project: Project, job: Job, s, qj: Job, pj: Job, parent_hist
     ses, clf, _ = session_3d(project, job, src, s.diameter_a or float(job.params.get("particle_a") or 0), max_res,
                              s.gpus, log)
     dev, b, box_a = clf.dev, clf.bmax, clf.box_a
+    from . import refinecore as rc
+    band = rc.set_shared_band(rc.poses_band(project, qj), box_a)     # (the parent refinement's: Reconstruct's rule)
     apix = box_a / b
     diam = clf.p.diameter_a
     n = len(img)
@@ -1028,6 +1040,9 @@ def reconstruct_sub(project: Project, job: Job, s, qj: Job, pj: Job, parent_hist
                recon_box=int(b), recon_apix=round(apix, 4), pad=pad,
                fsc_solvent=[round(float(x), 4) for x in fsc_sol.cpu()], fsc_box_a=round(box_a, 2),
                map=project.rel(job.find("map.mrc")), **report, **({"sharpened": sharp} if sharp else {}))
+    if band:
+        out[rc.BAND_KEY] = band
+    rc.start_band_note(out, res_sol, band, what="The localized reconstruction", log=log)
     from .jobs import solvent_mask_summary
     solvent_mask_summary(out, mask_rec)
     # the half sets are the parent refinement's (each sub-particle in its particle's half), the poses fixed: the

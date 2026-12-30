@@ -1,0 +1,2235 @@
+{
+ "record": "tilt-alignment-thick-lamella-044",
+ "test": "Table S1 rows 104 and 105 as rerun: EMPIAR-10988 TS_027 through the subtomogram workflow of record tilt-alignment-progressive-vs-imod with IMOD's deposited alignment (rigid and with per-view magnification), TomoAlign's automatic choice and the progressive engine (row 104 run) and with the patch-based engines contours, features and bundle (row 105 run, patch engines only); the IMOD-part exchange arms of record tilt-alignment-thick-lamella and the gold-bead arms were not run",
+ "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+ "card": "NVIDIA RTX A5000 (24 GB), one GPU of a shared cluster node; one run",
+ "lsf_job": 96959,
+ "row104": {
+  "import": {
+   "job": 1,
+   "seconds": 2.3,
+   "summary": {
+    "tilts": 49
+   }
+  },
+  "motionctf": {
+   "job": 2,
+   "seconds": 94.1,
+   "summary": {
+    "tilts": 49
+   }
+  },
+  "imod": {
+   "job": 3
+  },
+  "imod_mag": {
+   "job": 4
+  },
+  "align_auto": {
+   "job": 5,
+   "seconds": 152.9,
+   "summary": {
+    "tilts": 49,
+    "series": [
+     {
+      "name": "TS_027",
+      "psi": 84.618,
+      "psi_nominal": 84.7,
+      "z_rot_range": [
+       84.618,
+       84.618
+      ],
+      "tilt_offset_rms": 0.0,
+      "landmarks": 0,
+      "quality": {
+       "tilts_missing": 0,
+       "tilts_thin": 0,
+       "landmarks_per_tilt": 0.0,
+       "obs_per_unknown": 0.0
+      },
+      "weak_tilts": 0,
+      "observations": 0,
+      "resid_mean_a": null,
+      "resid_rms_a": null,
+      "seconds": 56.3,
+      "psi_from": "patches",
+      "axis_common_line": {
+       "psi": 84.462,
+       "turn_deg": -0.156,
+       "score": 0.5956,
+       "score_start": 0.5931,
+       "interior": true,
+       "halves_deg": [
+        -0.186,
+        -0.09
+       ],
+       "agree": true,
+       "landmarks_psi": 84.618,
+       "adopted": false
+      },
+      "engine": "progressive",
+      "engines": {
+       "contours": {
+        "holdout": 0.0622,
+        "holdout_se": 0.0039,
+        "holdout_bands": [
+         0.1804,
+         0.0622,
+         0.032
+        ],
+        "holdout_high_tilt": 0.0506,
+        "holdout_offset_rms_a": 4.49,
+        "axial": 0.6004,
+        "axial_offset_rms_a": 1.09,
+        "halves_rms_a": 2.76,
+        "seconds": 17.6,
+        "landmarks": 242
+       },
+       "progressive": {
+        "holdout": 0.2022,
+        "holdout_se": 0.0022,
+        "holdout_bands": [
+         0.1809,
+         0.2022,
+         0.2227
+        ],
+        "holdout_high_tilt": 0.2138,
+        "holdout_offset_rms_a": 1.74,
+        "axial": 0.5772,
+        "axial_offset_rms_a": 3.22,
+        "halves_rms_a": null,
+        "seconds": 56.3,
+        "landmarks": 0
+       },
+       "xcorr": {
+        "holdout": 0.0457,
+        "holdout_se": 0.0029,
+        "holdout_bands": [
+         0.2024,
+         0.0457,
+         0.0004
+        ],
+        "holdout_high_tilt": 0.0293,
+        "holdout_offset_rms_a": 8.66,
+        "axial": 0.5958,
+        "axial_offset_rms_a": 1.43,
+        "halves_rms_a": null,
+        "seconds": 0.0,
+        "landmarks": 0
+       },
+       "grouped": {
+        "holdout": 0.0615,
+        "holdout_se": 0.0049,
+        "holdout_bands": [
+         0.1783,
+         0.0615,
+         0.0351
+        ],
+        "holdout_high_tilt": 0.0472,
+        "holdout_offset_rms_a": 5.25,
+        "axial": 0.6022,
+        "axial_offset_rms_a": 1.13,
+        "halves_rms_a": 2.76,
+        "seconds": 7.5,
+        "landmarks": 242
+       },
+       "features": {
+        "holdout": 0.0476,
+        "holdout_se": 0.0009,
+        "holdout_bands": [
+         0.1964,
+         0.0476,
+         0.0095
+        ],
+        "holdout_high_tilt": 0.0289,
+        "holdout_offset_rms_a": 8.71,
+        "axial": 0.5849,
+        "axial_offset_rms_a": 1.61,
+        "halves_rms_a": 2.74,
+        "seconds": 8.5,
+        "landmarks": 274
+       },
+       "bundle": {
+        "holdout": 0.0474,
+        "holdout_se": 0.0119,
+        "holdout_bands": [
+         0.1964,
+         0.0474,
+         0.0099
+        ],
+        "holdout_high_tilt": 0.0289,
+        "holdout_offset_rms_a": 8.5,
+        "axial": 0.5849,
+        "axial_offset_rms_a": 1.61,
+        "halves_rms_a": null,
+        "seconds": 3.0,
+        "landmarks": 274
+       },
+       "sharpness": {
+        "holdout": 0.0602,
+        "holdout_se": 0.0019,
+        "holdout_bands": [
+         0.185,
+         0.0602,
+         0.0341
+        ],
+        "holdout_high_tilt": 0.0477,
+        "holdout_offset_rms_a": 3.1,
+        "axial": 0.5998,
+        "axial_offset_rms_a": 1.11,
+        "halves_rms_a": null,
+        "seconds": 5.2,
+        "landmarks": 242
+       },
+       "sharpness@xcorr": {
+        "holdout": 0.0463,
+        "holdout_se": 0.0076,
+        "holdout_bands": [
+         0.2043,
+         0.0463,
+         0.0058
+        ],
+        "holdout_high_tilt": 0.0279,
+        "holdout_offset_rms_a": 8.33,
+        "axial": 0.5941,
+        "axial_offset_rms_a": 1.37,
+        "halves_rms_a": null,
+        "seconds": 6.0,
+        "landmarks": 0
+       }
+      },
+      "poorly_determined": false,
+      "jump_median_a": 0.5,
+      "jump_p90_a": 1.5,
+      "jump_max_a": 3.9,
+      "jump_max_tilt": 46.0,
+      "jump_height_a": 265.0,
+      "step_median_a": 3.7,
+      "step_p90_a": 8.0,
+      "jumping": [],
+      "method": "progressive"
+     }
+    ]
+   },
+   "series": [
+    {
+     "name": "TS_027",
+     "psi": 84.618,
+     "resid_mean_a": null,
+     "seconds": 56.3,
+     "engine": "progressive",
+     "engines": {
+      "contours": {
+       "holdout": 0.0622,
+       "holdout_se": 0.0039,
+       "holdout_bands": [
+        0.1804,
+        0.0622,
+        0.032
+       ],
+       "holdout_high_tilt": 0.0506,
+       "holdout_offset_rms_a": 4.49,
+       "axial": 0.6004,
+       "axial_offset_rms_a": 1.09,
+       "halves_rms_a": 2.76,
+       "seconds": 17.6,
+       "landmarks": 242
+      },
+      "progressive": {
+       "holdout": 0.2022,
+       "holdout_se": 0.0022,
+       "holdout_bands": [
+        0.1809,
+        0.2022,
+        0.2227
+       ],
+       "holdout_high_tilt": 0.2138,
+       "holdout_offset_rms_a": 1.74,
+       "axial": 0.5772,
+       "axial_offset_rms_a": 3.22,
+       "halves_rms_a": null,
+       "seconds": 56.3,
+       "landmarks": 0
+      },
+      "xcorr": {
+       "holdout": 0.0457,
+       "holdout_se": 0.0029,
+       "holdout_bands": [
+        0.2024,
+        0.0457,
+        0.0004
+       ],
+       "holdout_high_tilt": 0.0293,
+       "holdout_offset_rms_a": 8.66,
+       "axial": 0.5958,
+       "axial_offset_rms_a": 1.43,
+       "halves_rms_a": null,
+       "seconds": 0.0,
+       "landmarks": 0
+      },
+      "grouped": {
+       "holdout": 0.0615,
+       "holdout_se": 0.0049,
+       "holdout_bands": [
+        0.1783,
+        0.0615,
+        0.0351
+       ],
+       "holdout_high_tilt": 0.0472,
+       "holdout_offset_rms_a": 5.25,
+       "axial": 0.6022,
+       "axial_offset_rms_a": 1.13,
+       "halves_rms_a": 2.76,
+       "seconds": 7.5,
+       "landmarks": 242
+      },
+      "features": {
+       "holdout": 0.0476,
+       "holdout_se": 0.0009,
+       "holdout_bands": [
+        0.1964,
+        0.0476,
+        0.0095
+       ],
+       "holdout_high_tilt": 0.0289,
+       "holdout_offset_rms_a": 8.71,
+       "axial": 0.5849,
+       "axial_offset_rms_a": 1.61,
+       "halves_rms_a": 2.74,
+       "seconds": 8.5,
+       "landmarks": 274
+      },
+      "bundle": {
+       "holdout": 0.0474,
+       "holdout_se": 0.0119,
+       "holdout_bands": [
+        0.1964,
+        0.0474,
+        0.0099
+       ],
+       "holdout_high_tilt": 0.0289,
+       "holdout_offset_rms_a": 8.5,
+       "axial": 0.5849,
+       "axial_offset_rms_a": 1.61,
+       "halves_rms_a": null,
+       "seconds": 3.0,
+       "landmarks": 274
+      },
+      "sharpness": {
+       "holdout": 0.0602,
+       "holdout_se": 0.0019,
+       "holdout_bands": [
+        0.185,
+        0.0602,
+        0.0341
+       ],
+       "holdout_high_tilt": 0.0477,
+       "holdout_offset_rms_a": 3.1,
+       "axial": 0.5998,
+       "axial_offset_rms_a": 1.11,
+       "halves_rms_a": null,
+       "seconds": 5.2,
+       "landmarks": 242
+      },
+      "sharpness@xcorr": {
+       "holdout": 0.0463,
+       "holdout_se": 0.0076,
+       "holdout_bands": [
+        0.2043,
+        0.0463,
+        0.0058
+       ],
+       "holdout_high_tilt": 0.0279,
+       "holdout_offset_rms_a": 8.33,
+       "axial": 0.5941,
+       "axial_offset_rms_a": 1.37,
+       "halves_rms_a": null,
+       "seconds": 6.0,
+       "landmarks": 0
+      }
+     },
+     "poorly_determined": false
+    }
+   ]
+  },
+  "align_progressive": {
+   "job": 6,
+   "seconds": 93.0,
+   "summary": {
+    "tilts": 49,
+    "series": [
+     {
+      "name": "TS_027",
+      "psi": 84.618,
+      "psi_nominal": 84.7,
+      "z_rot_range": [
+       84.618,
+       84.618
+      ],
+      "tilt_offset_rms": 0.0,
+      "landmarks": 0,
+      "quality": {
+       "tilts_missing": 0,
+       "tilts_thin": 0,
+       "landmarks_per_tilt": 0.0,
+       "obs_per_unknown": 0.0
+      },
+      "weak_tilts": 0,
+      "observations": 0,
+      "resid_mean_a": null,
+      "resid_rms_a": null,
+      "seconds": 51.1,
+      "psi_from": "patches",
+      "axis_common_line": {
+       "psi": 84.462,
+       "turn_deg": -0.156,
+       "score": 0.5956,
+       "score_start": 0.5931,
+       "interior": true,
+       "halves_deg": [
+        -0.186,
+        -0.09
+       ],
+       "agree": true,
+       "landmarks_psi": 84.618,
+       "adopted": false
+      },
+      "engine": "progressive",
+      "engines": {
+       "contours": {
+        "holdout": 0.0631,
+        "holdout_se": 0.0032,
+        "holdout_bands": [
+         0.2244,
+         0.0631,
+         0.0042
+        ],
+        "holdout_high_tilt": 0.0384,
+        "holdout_offset_rms_a": 8.95,
+        "axial": 0.5988,
+        "axial_offset_rms_a": 1.17,
+        "halves_rms_a": 2.76,
+        "seconds": 17.8,
+        "landmarks": 242
+       },
+       "progressive": {
+        "holdout": 0.1694,
+        "holdout_se": 0.0055,
+        "holdout_bands": [
+         0.226,
+         0.1694,
+         0.1557
+        ],
+        "holdout_high_tilt": 0.1755,
+        "holdout_offset_rms_a": 1.92,
+        "axial": 0.5733,
+        "axial_offset_rms_a": 3.32,
+        "halves_rms_a": null,
+        "seconds": 51.1,
+        "landmarks": 0
+       }
+      },
+      "poorly_determined": false,
+      "engine_errors": {
+       "gold": "no gold beads found: aligned by patches"
+      },
+      "jump_median_a": 0.5,
+      "jump_p90_a": 1.5,
+      "jump_max_a": 3.9,
+      "jump_max_tilt": 46.0,
+      "jump_height_a": 265.0,
+      "step_median_a": 3.7,
+      "step_p90_a": 8.0,
+      "jumping": [],
+      "method": "progressive"
+     }
+    ]
+   },
+   "series": [
+    {
+     "name": "TS_027",
+     "psi": 84.618,
+     "resid_mean_a": null,
+     "seconds": 51.1,
+     "engine": "progressive",
+     "engines": {
+      "contours": {
+       "holdout": 0.0631,
+       "holdout_se": 0.0032,
+       "holdout_bands": [
+        0.2244,
+        0.0631,
+        0.0042
+       ],
+       "holdout_high_tilt": 0.0384,
+       "holdout_offset_rms_a": 8.95,
+       "axial": 0.5988,
+       "axial_offset_rms_a": 1.17,
+       "halves_rms_a": 2.76,
+       "seconds": 17.8,
+       "landmarks": 242
+      },
+      "progressive": {
+       "holdout": 0.1694,
+       "holdout_se": 0.0055,
+       "holdout_bands": [
+        0.226,
+        0.1694,
+        0.1557
+       ],
+       "holdout_high_tilt": 0.1755,
+       "holdout_offset_rms_a": 1.92,
+       "axial": 0.5733,
+       "axial_offset_rms_a": 3.32,
+       "halves_rms_a": null,
+       "seconds": 51.1,
+       "landmarks": 0
+      }
+     },
+     "poorly_determined": false,
+     "engine_errors": {
+      "gold": "no gold beads found: aligned by patches"
+     }
+    }
+   ]
+  },
+  "quality_imod": {
+   "TS_027": {
+    "holdout": {
+     "score": 0.214,
+     "score_se": 0.009,
+     "band_cc": [
+      0.2123,
+      0.214,
+      0.2178
+     ],
+     "bands_a": [
+      [
+       160.0,
+       80.0
+      ],
+      [
+       80.0,
+       40.0
+      ],
+      [
+       40.0,
+       25.0
+      ]
+     ],
+     "high_tilt": 0.2333,
+     "offset_rms_a": 1.55,
+     "offset_median_a": 1.0,
+     "features": 240,
+     "tilts": 49,
+     "apix": 10.0,
+     "box": 32,
+     "seconds": 1.4
+    },
+    "axial": {
+     "score": 0.5867,
+     "offset_rms_a": 1.12,
+     "turn_rms_deg": 0.035
+    }
+   },
+   "seconds": 12.5
+  },
+  "quality_imod_mag": {
+   "TS_027": {
+    "holdout": {
+     "score": 0.217,
+     "score_se": 0.0155,
+     "band_cc": [
+      0.2131,
+      0.217,
+      0.2196
+     ],
+     "bands_a": [
+      [
+       160.0,
+       80.0
+      ],
+      [
+       80.0,
+       40.0
+      ],
+      [
+       40.0,
+       25.0
+      ]
+     ],
+     "high_tilt": 0.2369,
+     "offset_rms_a": 1.49,
+     "offset_median_a": 1.19,
+     "features": 240,
+     "tilts": 49,
+     "apix": 10.0,
+     "box": 32,
+     "seconds": 1.4
+    },
+    "axial": {
+     "score": 0.5848,
+     "offset_rms_a": 1.13,
+     "turn_rms_deg": 0.035
+    }
+   },
+   "seconds": 16.0
+  },
+  "quality_auto": {
+   "TS_027": {
+    "holdout": {
+     "score": 0.1694,
+     "score_se": 0.0055,
+     "band_cc": [
+      0.226,
+      0.1694,
+      0.1557
+     ],
+     "bands_a": [
+      [
+       160.0,
+       80.0
+      ],
+      [
+       80.0,
+       40.0
+      ],
+      [
+       40.0,
+       25.0
+      ]
+     ],
+     "high_tilt": 0.1755,
+     "offset_rms_a": 1.92,
+     "offset_median_a": 1.0,
+     "features": 240,
+     "tilts": 49,
+     "apix": 10.0,
+     "box": 32,
+     "seconds": 1.4
+    },
+    "axial": {
+     "score": 0.5733,
+     "offset_rms_a": 3.32,
+     "turn_rms_deg": 0.013
+    }
+   },
+   "seconds": 9.8
+  },
+  "quality_progressive": {
+   "TS_027": {
+    "holdout": {
+     "score": 0.1694,
+     "score_se": 0.0055,
+     "band_cc": [
+      0.226,
+      0.1694,
+      0.1557
+     ],
+     "bands_a": [
+      [
+       160.0,
+       80.0
+      ],
+      [
+       80.0,
+       40.0
+      ],
+      [
+       40.0,
+       25.0
+      ]
+     ],
+     "high_tilt": 0.1755,
+     "offset_rms_a": 1.92,
+     "offset_median_a": 1.0,
+     "features": 240,
+     "tilts": 49,
+     "apix": 10.0,
+     "box": 32,
+     "seconds": 1.4
+    },
+    "axial": {
+     "score": 0.5733,
+     "offset_rms_a": 3.32,
+     "turn_rms_deg": 0.013
+    }
+   },
+   "seconds": 10.9
+  },
+  "reconstruct_ref": {
+   "job": 7,
+   "seconds": 42.9,
+   "summary": {
+    "series": [
+     {
+      "name": "TS_027",
+      "shape": [
+       300,
+       1250,
+       1294
+      ],
+      "seconds": 40.6,
+      "half_cc_20_60": null
+     }
+    ]
+   }
+  },
+  "picks": {
+   "job": 8,
+   "seconds": 63.0,
+   "summary": {
+    "picks": 964,
+    "series": [
+     {
+      "name": "TS_027",
+      "candidates": 5000,
+      "picks": 964,
+      "threshold": 0.484,
+      "seconds": 60.7,
+      "above_threshold": 964,
+      "score_stats": {
+       "mean": -9e-05,
+       "sigma": 0.08181,
+       "voxels": 59400544,
+       "orientations": 1854,
+       "cutoff": 0.48397,
+       "search": "exhaustive",
+       "step_deg": 20.0,
+       "cutoff_erfc": 0.54969,
+       "cutoff_rule": "null",
+       "null": {
+        "z": 5.917,
+        "z0": 5.489,
+        "peaks": 5000,
+        "rate": 6.998,
+        "n_eff": 609100000.0,
+        "n_trials": 110100000000.0,
+        "null_mean": -3.531727894515289e-05,
+        "null_sigma": 0.08699513581234551,
+        "top": 6.191,
+        "seconds": 17.0,
+        "cutoff_count": 0.48396758816088425,
+        "fdr": {
+         "0.01": 0.452607,
+         "0.02": 0.443938,
+         "0.05": 0.428549,
+         "0.1": 0.418521,
+         "0.2": 0.405223
+        }
+       },
+       "diameter_a": 300.0
+      },
+      "hand": {
+       "verdict": "reference",
+       "t": -9.79,
+       "sites": 160,
+       "mirror_higher": 0.244,
+       "mean_difference": -0.03735,
+       "reference_top": 0.59879,
+       "mirror_top": 0.5563,
+       "seconds": 16.3
+      },
+      "auto_threshold": 0.483968
+     }
+    ]
+   }
+  },
+  "picks_imod": {
+   "job": 9
+  },
+  "extract_imod": {
+   "job": 10,
+   "seconds": 16.8,
+   "summary": {
+    "particles": 964,
+    "series": [
+     {
+      "name": "TS_027",
+      "picks": 964,
+      "particles": 964,
+      "removed": 0,
+      "frames_mean": 48.5,
+      "seconds": 14.3,
+      "shift_median_a": 0.0
+     }
+    ]
+   }
+  },
+  "refine_imod": {
+   "job": 11,
+   "seconds": 23.2,
+   "summary": {
+    "resolution_a": 23.11,
+    "particles": 964,
+    "resolution_interp_a": 22.591
+   }
+  },
+  "down_imod": {
+   "resolution_a": 23.11,
+   "resolution_interp_a": 22.591,
+   "particles": 964,
+   "band_fsc": 0.5294,
+   "band": [
+    60.0,
+    20.0
+   ]
+  },
+  "extract_imod_mag": {
+   "job": 12,
+   "seconds": 15.9,
+   "summary": {
+    "particles": 964,
+    "series": [
+     {
+      "name": "TS_027",
+      "picks": 964,
+      "particles": 964,
+      "removed": 0,
+      "frames_mean": 48.5,
+      "seconds": 13.5,
+      "shift_median_a": 2.68
+     }
+    ]
+   }
+  },
+  "refine_imod_mag": {
+   "job": 13,
+   "seconds": 25.6,
+   "summary": {
+    "resolution_a": 23.11,
+    "particles": 964,
+    "resolution_interp_a": 22.362
+   }
+  },
+  "down_imod_mag": {
+   "resolution_a": 23.11,
+   "resolution_interp_a": 22.362,
+   "particles": 964,
+   "band_fsc": 0.5514,
+   "band": [
+    60.0,
+    20.0
+   ]
+  },
+  "picks_auto": {
+   "job": 14
+  },
+  "extract_auto": {
+   "job": 15,
+   "seconds": 17.1,
+   "summary": {
+    "particles": 964,
+    "series": [
+     {
+      "name": "TS_027",
+      "picks": 964,
+      "particles": 964,
+      "removed": 0,
+      "frames_mean": 48.5,
+      "seconds": 14.6,
+      "shift_median_a": 0.0
+     }
+    ]
+   }
+  },
+  "refine_auto": {
+   "job": 16,
+   "seconds": 22.8,
+   "summary": {
+    "resolution_a": 23.11,
+    "particles": 964,
+    "resolution_interp_a": 23.004
+   }
+  },
+  "down_auto": {
+   "resolution_a": 23.11,
+   "resolution_interp_a": 23.004,
+   "particles": 964,
+   "band_fsc": 0.4933,
+   "band": [
+    60.0,
+    20.0
+   ]
+  },
+  "picks_progressive": {
+   "job": 17
+  },
+  "extract_progressive": {
+   "job": 18,
+   "seconds": 17.3,
+   "summary": {
+    "particles": 964,
+    "series": [
+     {
+      "name": "TS_027",
+      "picks": 964,
+      "particles": 964,
+      "removed": 0,
+      "frames_mean": 48.5,
+      "seconds": 14.2,
+      "shift_median_a": 0.0
+     }
+    ]
+   }
+  },
+  "refine_progressive": {
+   "job": 19,
+   "seconds": 28.9,
+   "summary": {
+    "resolution_a": 23.11,
+    "particles": 964,
+    "resolution_interp_a": 23.004
+   }
+  },
+  "down_progressive": {
+   "resolution_a": 23.11,
+   "resolution_interp_a": 23.004,
+   "particles": 964,
+   "band_fsc": 0.4933,
+   "band": [
+    60.0,
+    20.0
+   ]
+  }
+ },
+ "row105": {
+  "import": {
+   "job": 1,
+   "seconds": 2.3,
+   "summary": {
+    "tilts": 49
+   }
+  },
+  "motionctf": {
+   "job": 2,
+   "seconds": 92.4,
+   "summary": {
+    "tilts": 49
+   }
+  },
+  "imod": {
+   "job": 3
+  },
+  "imod_mag": {
+   "job": 4
+  },
+  "align_contours": {
+   "job": 5,
+   "seconds": 42.2,
+   "summary": {
+    "tilts": 49,
+    "series": [
+     {
+      "name": "TS_027",
+      "psi": 84.618,
+      "psi_nominal": 84.7,
+      "z_rot_range": [
+       84.61,
+       84.641
+      ],
+      "tilt_offset_rms": 0.045,
+      "landmarks": 242,
+      "quality": {
+       "tilts_missing": 0,
+       "tilts_thin": 0,
+       "tilts_unlinked": 0,
+       "landmarks_per_tilt": 60.0,
+       "obs_per_unknown": 5.99
+      },
+      "weak_tilts": 0,
+      "observations": 2469,
+      "resid_mean_a": 1.033,
+      "resid_rms_a": 1.289,
+      "seconds": 18.5,
+      "axis_common_line": {
+       "psi": 84.462,
+       "turn_deg": -0.156,
+       "score": 0.5956,
+       "score_start": 0.5931,
+       "interior": true,
+       "halves_deg": [
+        -0.186,
+        -0.09
+       ],
+       "agree": true,
+       "landmarks_psi": 84.618,
+       "adopted": false
+      },
+      "halves": {
+       "rms_a": 2.76,
+       "p90_a": 4.05,
+       "max_a": 8.87,
+       "max_tilt": 4.0,
+       "psi": [
+        84.67,
+        84.58
+       ]
+      },
+      "engine": "contours",
+      "engines": {
+       "contours": {
+        "holdout": 0.0631,
+        "holdout_se": 0.0032,
+        "holdout_bands": [
+         0.2244,
+         0.0631,
+         0.0042
+        ],
+        "holdout_high_tilt": 0.0384,
+        "holdout_offset_rms_a": 8.95,
+        "axial": 0.5988,
+        "axial_offset_rms_a": 1.17,
+        "halves_rms_a": 2.76,
+        "seconds": 18.5,
+        "landmarks": 242
+       }
+      },
+      "poorly_determined": false,
+      "jump_median_a": 0.9,
+      "jump_p90_a": 3.0,
+      "jump_max_a": 7.9,
+      "jump_max_tilt": -4.0,
+      "jump_height_a": -282.0,
+      "step_median_a": 6.2,
+      "step_p90_a": 11.2,
+      "jumping": [],
+      "method": "contours"
+     }
+    ]
+   },
+   "series": [
+    {
+     "name": "TS_027",
+     "psi": 84.618,
+     "resid_mean_a": 1.033,
+     "seconds": 18.5,
+     "halves": {
+      "rms_a": 2.76,
+      "p90_a": 4.05,
+      "max_a": 8.87,
+      "max_tilt": 4.0,
+      "psi": [
+       84.67,
+       84.58
+      ]
+     },
+     "engine": "contours",
+     "engines": {
+      "contours": {
+       "holdout": 0.0631,
+       "holdout_se": 0.0032,
+       "holdout_bands": [
+        0.2244,
+        0.0631,
+        0.0042
+       ],
+       "holdout_high_tilt": 0.0384,
+       "holdout_offset_rms_a": 8.95,
+       "axial": 0.5988,
+       "axial_offset_rms_a": 1.17,
+       "halves_rms_a": 2.76,
+       "seconds": 18.5,
+       "landmarks": 242
+      }
+     },
+     "poorly_determined": false
+    }
+   ]
+  },
+  "align_features": {
+   "job": 6,
+   "seconds": 49.3,
+   "summary": {
+    "tilts": 49,
+    "series": [
+     {
+      "name": "TS_027",
+      "psi": 84.625,
+      "psi_nominal": 84.7,
+      "z_rot_range": [
+       84.573,
+       84.683
+      ],
+      "tilt_offset_rms": 0.172,
+      "landmarks": 266,
+      "quality": {
+       "tilts_missing": 0,
+       "tilts_thin": 0,
+       "tilts_unlinked": 0,
+       "landmarks_per_tilt": 228.0,
+       "obs_per_unknown": 24.85
+      },
+      "weak_tilts": 0,
+      "observations": 11135,
+      "resid_mean_a": 15.725,
+      "resid_rms_a": 18.034,
+      "seconds": 8.5,
+      "axis_common_line": {
+       "psi": 84.462,
+       "turn_deg": -0.156,
+       "score": 0.5956,
+       "score_start": 0.5931,
+       "interior": true,
+       "halves_deg": [
+        -0.186,
+        -0.09
+       ],
+       "agree": true,
+       "landmarks_psi": 84.618,
+       "adopted": false
+      },
+      "halves": {
+       "rms_a": 2.95,
+       "p90_a": 4.3,
+       "max_a": 6.5,
+       "max_tilt": -30.0,
+       "psi": [
+        84.59,
+        84.66
+       ]
+      },
+      "engine": "features",
+      "engines": {
+       "contours": {
+        "holdout": 0.0684,
+        "holdout_se": 0.0084,
+        "holdout_bands": [
+         0.2097,
+         0.0684,
+         0.0254
+        ],
+        "holdout_high_tilt": 0.0572,
+        "holdout_offset_rms_a": 3.27,
+        "axial": 0.6,
+        "axial_offset_rms_a": 1.13,
+        "halves_rms_a": 2.76,
+        "seconds": 16.2,
+        "landmarks": 242
+       },
+       "features": {
+        "holdout": 0.0595,
+        "holdout_se": 0.0043,
+        "holdout_bands": [
+         0.222,
+         0.0595,
+         0.0169
+        ],
+        "holdout_high_tilt": 0.042,
+        "holdout_offset_rms_a": 3.95,
+        "axial": 0.5936,
+        "axial_offset_rms_a": 1.56,
+        "halves_rms_a": 2.95,
+        "seconds": 8.5,
+        "landmarks": 266
+       }
+      },
+      "poorly_determined": false,
+      "jump_median_a": 2.3,
+      "jump_p90_a": 8.2,
+      "jump_max_a": 23.6,
+      "jump_max_tilt": -50.0,
+      "jump_height_a": -84.0,
+      "step_median_a": 6.5,
+      "step_p90_a": 12.6,
+      "jumping": [],
+      "method": "features"
+     }
+    ]
+   },
+   "series": [
+    {
+     "name": "TS_027",
+     "psi": 84.625,
+     "resid_mean_a": 15.725,
+     "seconds": 8.5,
+     "halves": {
+      "rms_a": 2.95,
+      "p90_a": 4.3,
+      "max_a": 6.5,
+      "max_tilt": -30.0,
+      "psi": [
+       84.59,
+       84.66
+      ]
+     },
+     "engine": "features",
+     "engines": {
+      "contours": {
+       "holdout": 0.0684,
+       "holdout_se": 0.0084,
+       "holdout_bands": [
+        0.2097,
+        0.0684,
+        0.0254
+       ],
+       "holdout_high_tilt": 0.0572,
+       "holdout_offset_rms_a": 3.27,
+       "axial": 0.6,
+       "axial_offset_rms_a": 1.13,
+       "halves_rms_a": 2.76,
+       "seconds": 16.2,
+       "landmarks": 242
+      },
+      "features": {
+       "holdout": 0.0595,
+       "holdout_se": 0.0043,
+       "holdout_bands": [
+        0.222,
+        0.0595,
+        0.0169
+       ],
+       "holdout_high_tilt": 0.042,
+       "holdout_offset_rms_a": 3.95,
+       "axial": 0.5936,
+       "axial_offset_rms_a": 1.56,
+       "halves_rms_a": 2.95,
+       "seconds": 8.5,
+       "landmarks": 266
+      }
+     },
+     "poorly_determined": false
+    }
+   ]
+  },
+  "align_bundle": {
+   "job": 7,
+   "seconds": 42.2,
+   "summary": {
+    "tilts": 49,
+    "series": [
+     {
+      "name": "TS_027",
+      "psi": 84.618,
+      "psi_nominal": 84.7,
+      "z_rot_range": [
+       84.61,
+       84.641
+      ],
+      "tilt_offset_rms": 0.045,
+      "landmarks": 242,
+      "quality": {
+       "tilts_missing": 0,
+       "tilts_thin": 0,
+       "tilts_unlinked": 0,
+       "landmarks_per_tilt": 60.0,
+       "obs_per_unknown": 5.99
+      },
+      "weak_tilts": 0,
+      "observations": 2469,
+      "resid_mean_a": 1.032,
+      "resid_rms_a": 1.289,
+      "seconds": 1.6,
+      "axis_common_line": {
+       "psi": 84.462,
+       "turn_deg": -0.156,
+       "score": 0.5956,
+       "score_start": 0.5931,
+       "interior": true,
+       "halves_deg": [
+        -0.186,
+        -0.09
+       ],
+       "agree": true,
+       "landmarks_psi": 84.618,
+       "adopted": false
+      },
+      "engine": "bundle",
+      "engines": {
+       "contours": {
+        "holdout": 0.0631,
+        "holdout_se": 0.0032,
+        "holdout_bands": [
+         0.2244,
+         0.0631,
+         0.0042
+        ],
+        "holdout_high_tilt": 0.0384,
+        "holdout_offset_rms_a": 8.95,
+        "axial": 0.5988,
+        "axial_offset_rms_a": 1.17,
+        "halves_rms_a": 2.76,
+        "seconds": 17.6,
+        "landmarks": 242
+       },
+       "bundle": {
+        "holdout": 0.063,
+        "holdout_se": 0.0036,
+        "holdout_bands": [
+         0.2241,
+         0.063,
+         0.0046
+        ],
+        "holdout_high_tilt": 0.0386,
+        "holdout_offset_rms_a": 8.89,
+        "axial": 0.5992,
+        "axial_offset_rms_a": 1.12,
+        "halves_rms_a": null,
+        "seconds": 1.6,
+        "landmarks": 242
+       }
+      },
+      "poorly_determined": false,
+      "bundle_model": {
+       "lin_sd": 0.0,
+       "field_sd_a": 0.0,
+       "mag_pct_range": [
+        0.0,
+        0.0
+       ]
+      },
+      "jump_median_a": 0.9,
+      "jump_p90_a": 3.1,
+      "jump_max_a": 8.0,
+      "jump_max_tilt": -4.0,
+      "jump_height_a": -282.0,
+      "step_median_a": 6.3,
+      "step_p90_a": 11.2,
+      "jumping": [],
+      "method": "bundle"
+     }
+    ]
+   },
+   "series": [
+    {
+     "name": "TS_027",
+     "psi": 84.618,
+     "resid_mean_a": 1.032,
+     "seconds": 1.6,
+     "engine": "bundle",
+     "engines": {
+      "contours": {
+       "holdout": 0.0631,
+       "holdout_se": 0.0032,
+       "holdout_bands": [
+        0.2244,
+        0.0631,
+        0.0042
+       ],
+       "holdout_high_tilt": 0.0384,
+       "holdout_offset_rms_a": 8.95,
+       "axial": 0.5988,
+       "axial_offset_rms_a": 1.17,
+       "halves_rms_a": 2.76,
+       "seconds": 17.6,
+       "landmarks": 242
+      },
+      "bundle": {
+       "holdout": 0.063,
+       "holdout_se": 0.0036,
+       "holdout_bands": [
+        0.2241,
+        0.063,
+        0.0046
+       ],
+       "holdout_high_tilt": 0.0386,
+       "holdout_offset_rms_a": 8.89,
+       "axial": 0.5992,
+       "axial_offset_rms_a": 1.12,
+       "halves_rms_a": null,
+       "seconds": 1.6,
+       "landmarks": 242
+      }
+     },
+     "poorly_determined": false,
+     "bundle_model": {
+      "lin_sd": 0.0,
+      "field_sd_a": 0.0,
+      "mag_pct_range": [
+       0.0,
+       0.0
+      ]
+     }
+    }
+   ]
+  },
+  "align_auto": {
+   "job": 8,
+   "seconds": 153.8,
+   "summary": {
+    "tilts": 49,
+    "series": [
+     {
+      "name": "TS_027",
+      "psi": 84.618,
+      "psi_nominal": 84.7,
+      "z_rot_range": [
+       84.618,
+       84.618
+      ],
+      "tilt_offset_rms": 0.0,
+      "landmarks": 0,
+      "quality": {
+       "tilts_missing": 0,
+       "tilts_thin": 0,
+       "landmarks_per_tilt": 0.0,
+       "obs_per_unknown": 0.0
+      },
+      "weak_tilts": 0,
+      "observations": 0,
+      "resid_mean_a": null,
+      "resid_rms_a": null,
+      "seconds": 54.3,
+      "psi_from": "patches",
+      "axis_common_line": {
+       "psi": 84.462,
+       "turn_deg": -0.156,
+       "score": 0.5956,
+       "score_start": 0.5931,
+       "interior": true,
+       "halves_deg": [
+        -0.186,
+        -0.09
+       ],
+       "agree": true,
+       "landmarks_psi": 84.618,
+       "adopted": false
+      },
+      "engine": "progressive",
+      "engines": {
+       "contours": {
+        "holdout": 0.0622,
+        "holdout_se": 0.0039,
+        "holdout_bands": [
+         0.1804,
+         0.0622,
+         0.032
+        ],
+        "holdout_high_tilt": 0.0506,
+        "holdout_offset_rms_a": 4.49,
+        "axial": 0.6004,
+        "axial_offset_rms_a": 1.09,
+        "halves_rms_a": 2.76,
+        "seconds": 16.4,
+        "landmarks": 242
+       },
+       "progressive": {
+        "holdout": 0.2022,
+        "holdout_se": 0.0022,
+        "holdout_bands": [
+         0.1809,
+         0.2022,
+         0.2227
+        ],
+        "holdout_high_tilt": 0.2138,
+        "holdout_offset_rms_a": 1.74,
+        "axial": 0.5772,
+        "axial_offset_rms_a": 3.22,
+        "halves_rms_a": null,
+        "seconds": 54.3,
+        "landmarks": 0
+       },
+       "xcorr": {
+        "holdout": 0.0457,
+        "holdout_se": 0.0029,
+        "holdout_bands": [
+         0.2024,
+         0.0457,
+         0.0004
+        ],
+        "holdout_high_tilt": 0.0293,
+        "holdout_offset_rms_a": 8.66,
+        "axial": 0.5958,
+        "axial_offset_rms_a": 1.43,
+        "halves_rms_a": null,
+        "seconds": 0.0,
+        "landmarks": 0
+       },
+       "grouped": {
+        "holdout": 0.0615,
+        "holdout_se": 0.0049,
+        "holdout_bands": [
+         0.1783,
+         0.0615,
+         0.0351
+        ],
+        "holdout_high_tilt": 0.0472,
+        "holdout_offset_rms_a": 5.25,
+        "axial": 0.6022,
+        "axial_offset_rms_a": 1.13,
+        "halves_rms_a": 2.76,
+        "seconds": 7.6,
+        "landmarks": 242
+       },
+       "features": {
+        "holdout": 0.0476,
+        "holdout_se": 0.0009,
+        "holdout_bands": [
+         0.1964,
+         0.0476,
+         0.0095
+        ],
+        "holdout_high_tilt": 0.0289,
+        "holdout_offset_rms_a": 8.71,
+        "axial": 0.5849,
+        "axial_offset_rms_a": 1.61,
+        "halves_rms_a": 2.74,
+        "seconds": 9.1,
+        "landmarks": 274
+       },
+       "bundle": {
+        "holdout": 0.0474,
+        "holdout_se": 0.0119,
+        "holdout_bands": [
+         0.1964,
+         0.0474,
+         0.0099
+        ],
+        "holdout_high_tilt": 0.0289,
+        "holdout_offset_rms_a": 8.5,
+        "axial": 0.5849,
+        "axial_offset_rms_a": 1.61,
+        "halves_rms_a": null,
+        "seconds": 3.7,
+        "landmarks": 274
+       },
+       "sharpness": {
+        "holdout": 0.0602,
+        "holdout_se": 0.0019,
+        "holdout_bands": [
+         0.185,
+         0.0602,
+         0.0341
+        ],
+        "holdout_high_tilt": 0.0477,
+        "holdout_offset_rms_a": 3.1,
+        "axial": 0.5998,
+        "axial_offset_rms_a": 1.11,
+        "halves_rms_a": null,
+        "seconds": 5.3,
+        "landmarks": 242
+       },
+       "sharpness@xcorr": {
+        "holdout": 0.0463,
+        "holdout_se": 0.0076,
+        "holdout_bands": [
+         0.2043,
+         0.0463,
+         0.0058
+        ],
+        "holdout_high_tilt": 0.0279,
+        "holdout_offset_rms_a": 8.33,
+        "axial": 0.5941,
+        "axial_offset_rms_a": 1.37,
+        "halves_rms_a": null,
+        "seconds": 6.2,
+        "landmarks": 0
+       }
+      },
+      "poorly_determined": false,
+      "jump_median_a": 0.5,
+      "jump_p90_a": 1.5,
+      "jump_max_a": 3.9,
+      "jump_max_tilt": 46.0,
+      "jump_height_a": 265.0,
+      "step_median_a": 3.7,
+      "step_p90_a": 8.0,
+      "jumping": [],
+      "method": "progressive"
+     }
+    ]
+   },
+   "series": [
+    {
+     "name": "TS_027",
+     "psi": 84.618,
+     "resid_mean_a": null,
+     "seconds": 54.3,
+     "engine": "progressive",
+     "engines": {
+      "contours": {
+       "holdout": 0.0622,
+       "holdout_se": 0.0039,
+       "holdout_bands": [
+        0.1804,
+        0.0622,
+        0.032
+       ],
+       "holdout_high_tilt": 0.0506,
+       "holdout_offset_rms_a": 4.49,
+       "axial": 0.6004,
+       "axial_offset_rms_a": 1.09,
+       "halves_rms_a": 2.76,
+       "seconds": 16.4,
+       "landmarks": 242
+      },
+      "progressive": {
+       "holdout": 0.2022,
+       "holdout_se": 0.0022,
+       "holdout_bands": [
+        0.1809,
+        0.2022,
+        0.2227
+       ],
+       "holdout_high_tilt": 0.2138,
+       "holdout_offset_rms_a": 1.74,
+       "axial": 0.5772,
+       "axial_offset_rms_a": 3.22,
+       "halves_rms_a": null,
+       "seconds": 54.3,
+       "landmarks": 0
+      },
+      "xcorr": {
+       "holdout": 0.0457,
+       "holdout_se": 0.0029,
+       "holdout_bands": [
+        0.2024,
+        0.0457,
+        0.0004
+       ],
+       "holdout_high_tilt": 0.0293,
+       "holdout_offset_rms_a": 8.66,
+       "axial": 0.5958,
+       "axial_offset_rms_a": 1.43,
+       "halves_rms_a": null,
+       "seconds": 0.0,
+       "landmarks": 0
+      },
+      "grouped": {
+       "holdout": 0.0615,
+       "holdout_se": 0.0049,
+       "holdout_bands": [
+        0.1783,
+        0.0615,
+        0.0351
+       ],
+       "holdout_high_tilt": 0.0472,
+       "holdout_offset_rms_a": 5.25,
+       "axial": 0.6022,
+       "axial_offset_rms_a": 1.13,
+       "halves_rms_a": 2.76,
+       "seconds": 7.6,
+       "landmarks": 242
+      },
+      "features": {
+       "holdout": 0.0476,
+       "holdout_se": 0.0009,
+       "holdout_bands": [
+        0.1964,
+        0.0476,
+        0.0095
+       ],
+       "holdout_high_tilt": 0.0289,
+       "holdout_offset_rms_a": 8.71,
+       "axial": 0.5849,
+       "axial_offset_rms_a": 1.61,
+       "halves_rms_a": 2.74,
+       "seconds": 9.1,
+       "landmarks": 274
+      },
+      "bundle": {
+       "holdout": 0.0474,
+       "holdout_se": 0.0119,
+       "holdout_bands": [
+        0.1964,
+        0.0474,
+        0.0099
+       ],
+       "holdout_high_tilt": 0.0289,
+       "holdout_offset_rms_a": 8.5,
+       "axial": 0.5849,
+       "axial_offset_rms_a": 1.61,
+       "halves_rms_a": null,
+       "seconds": 3.7,
+       "landmarks": 274
+      },
+      "sharpness": {
+       "holdout": 0.0602,
+       "holdout_se": 0.0019,
+       "holdout_bands": [
+        0.185,
+        0.0602,
+        0.0341
+       ],
+       "holdout_high_tilt": 0.0477,
+       "holdout_offset_rms_a": 3.1,
+       "axial": 0.5998,
+       "axial_offset_rms_a": 1.11,
+       "halves_rms_a": null,
+       "seconds": 5.3,
+       "landmarks": 242
+      },
+      "sharpness@xcorr": {
+       "holdout": 0.0463,
+       "holdout_se": 0.0076,
+       "holdout_bands": [
+        0.2043,
+        0.0463,
+        0.0058
+       ],
+       "holdout_high_tilt": 0.0279,
+       "holdout_offset_rms_a": 8.33,
+       "axial": 0.5941,
+       "axial_offset_rms_a": 1.37,
+       "halves_rms_a": null,
+       "seconds": 6.2,
+       "landmarks": 0
+      }
+     },
+     "poorly_determined": false
+    }
+   ]
+  },
+  "quality_imod": {
+   "TS_027": {
+    "holdout": {
+     "score": 0.214,
+     "score_se": 0.009,
+     "band_cc": [
+      0.2123,
+      0.214,
+      0.2178
+     ],
+     "bands_a": [
+      [
+       160.0,
+       80.0
+      ],
+      [
+       80.0,
+       40.0
+      ],
+      [
+       40.0,
+       25.0
+      ]
+     ],
+     "high_tilt": 0.2333,
+     "offset_rms_a": 1.55,
+     "offset_median_a": 1.0,
+     "features": 240,
+     "tilts": 49,
+     "apix": 10.0,
+     "box": 32,
+     "seconds": 1.4
+    },
+    "axial": {
+     "score": 0.5867,
+     "offset_rms_a": 1.12,
+     "turn_rms_deg": 0.035
+    }
+   },
+   "seconds": 11.9
+  },
+  "quality_imod_mag": {
+   "TS_027": {
+    "holdout": {
+     "score": 0.217,
+     "score_se": 0.0155,
+     "band_cc": [
+      0.2131,
+      0.217,
+      0.2196
+     ],
+     "bands_a": [
+      [
+       160.0,
+       80.0
+      ],
+      [
+       80.0,
+       40.0
+      ],
+      [
+       40.0,
+       25.0
+      ]
+     ],
+     "high_tilt": 0.2369,
+     "offset_rms_a": 1.49,
+     "offset_median_a": 1.19,
+     "features": 240,
+     "tilts": 49,
+     "apix": 10.0,
+     "box": 32,
+     "seconds": 1.4
+    },
+    "axial": {
+     "score": 0.5848,
+     "offset_rms_a": 1.13,
+     "turn_rms_deg": 0.035
+    }
+   },
+   "seconds": 16.6
+  },
+  "quality_contours": {
+   "TS_027": {
+    "holdout": {
+     "score": 0.0631,
+     "score_se": 0.0046,
+     "band_cc": [
+      0.2244,
+      0.0631,
+      0.0042
+     ],
+     "bands_a": [
+      [
+       160.0,
+       80.0
+      ],
+      [
+       80.0,
+       40.0
+      ],
+      [
+       40.0,
+       25.0
+      ]
+     ],
+     "high_tilt": 0.0384,
+     "offset_rms_a": 8.95,
+     "offset_median_a": 3.62,
+     "features": 240,
+     "tilts": 49,
+     "apix": 10.0,
+     "box": 32,
+     "seconds": 1.4
+    },
+    "axial": {
+     "score": 0.5988,
+     "offset_rms_a": 1.17,
+     "turn_rms_deg": 0.015
+    }
+   },
+   "seconds": 10.3
+  },
+  "quality_features": {
+   "TS_027": {
+    "holdout": {
+     "score": 0.0587,
+     "score_se": 0.0002,
+     "band_cc": [
+      0.2374,
+      0.0587,
+      0.0038
+     ],
+     "bands_a": [
+      [
+       160.0,
+       80.0
+      ],
+      [
+       80.0,
+       40.0
+      ],
+      [
+       40.0,
+       25.0
+      ]
+     ],
+     "high_tilt": 0.0339,
+     "offset_rms_a": 7.84,
+     "offset_median_a": 3.83,
+     "features": 240,
+     "tilts": 49,
+     "apix": 10.0,
+     "box": 32,
+     "seconds": 1.4
+    },
+    "axial": {
+     "score": 0.5926,
+     "offset_rms_a": 1.59,
+     "turn_rms_deg": 0.03
+    }
+   },
+   "seconds": 10.7
+  },
+  "quality_bundle": {
+   "TS_027": {
+    "holdout": {
+     "score": 0.063,
+     "score_se": 0.0036,
+     "band_cc": [
+      0.2241,
+      0.063,
+      0.0046
+     ],
+     "bands_a": [
+      [
+       160.0,
+       80.0
+      ],
+      [
+       80.0,
+       40.0
+      ],
+      [
+       40.0,
+       25.0
+      ]
+     ],
+     "high_tilt": 0.0386,
+     "offset_rms_a": 8.89,
+     "offset_median_a": 3.53,
+     "features": 240,
+     "tilts": 49,
+     "apix": 10.0,
+     "box": 32,
+     "seconds": 1.4
+    },
+    "axial": {
+     "score": 0.5992,
+     "offset_rms_a": 1.12,
+     "turn_rms_deg": 0.015
+    }
+   },
+   "seconds": 10.1
+  },
+  "quality_auto": {
+   "TS_027": {
+    "holdout": {
+     "score": 0.1694,
+     "score_se": 0.0055,
+     "band_cc": [
+      0.226,
+      0.1694,
+      0.1557
+     ],
+     "bands_a": [
+      [
+       160.0,
+       80.0
+      ],
+      [
+       80.0,
+       40.0
+      ],
+      [
+       40.0,
+       25.0
+      ]
+     ],
+     "high_tilt": 0.1755,
+     "offset_rms_a": 1.92,
+     "offset_median_a": 1.0,
+     "features": 240,
+     "tilts": 49,
+     "apix": 10.0,
+     "box": 32,
+     "seconds": 1.4
+    },
+    "axial": {
+     "score": 0.5733,
+     "offset_rms_a": 3.32,
+     "turn_rms_deg": 0.013
+    }
+   },
+   "seconds": 10.2
+  },
+  "reconstruct_ref": {
+   "job": 9,
+   "seconds": 44.9,
+   "summary": {
+    "series": [
+     {
+      "name": "TS_027",
+      "shape": [
+       300,
+       1250,
+       1294
+      ],
+      "seconds": 42.3,
+      "half_cc_20_60": null
+     }
+    ]
+   }
+  },
+  "picks": {
+   "job": 10,
+   "seconds": 59.2,
+   "summary": {
+    "picks": 964,
+    "series": [
+     {
+      "name": "TS_027",
+      "candidates": 5000,
+      "picks": 964,
+      "threshold": 0.484,
+      "seconds": 56.8,
+      "above_threshold": 964,
+      "score_stats": {
+       "mean": -9e-05,
+       "sigma": 0.08181,
+       "voxels": 59400544,
+       "orientations": 1854,
+       "cutoff": 0.48397,
+       "search": "exhaustive",
+       "step_deg": 20.0,
+       "cutoff_erfc": 0.54969,
+       "cutoff_rule": "null",
+       "null": {
+        "z": 5.917,
+        "z0": 5.489,
+        "peaks": 5000,
+        "rate": 6.998,
+        "n_eff": 609100000.0,
+        "n_trials": 110100000000.0,
+        "null_mean": -3.531727894515289e-05,
+        "null_sigma": 0.08699513581234551,
+        "top": 6.191,
+        "seconds": 16.6,
+        "cutoff_count": 0.48396758816088425,
+        "fdr": {
+         "0.01": 0.452607,
+         "0.02": 0.443938,
+         "0.05": 0.428549,
+         "0.1": 0.418521,
+         "0.2": 0.405223
+        }
+       },
+       "diameter_a": 300.0
+      },
+      "hand": {
+       "verdict": "reference",
+       "t": -9.79,
+       "sites": 160,
+       "mirror_higher": 0.244,
+       "mean_difference": -0.03735,
+       "reference_top": 0.59879,
+       "mirror_top": 0.5563,
+       "seconds": 16.1
+      },
+      "auto_threshold": 0.483968
+     }
+    ]
+   }
+  },
+  "picks_imod": {
+   "job": 11
+  },
+  "extract_imod": {
+   "job": 12,
+   "seconds": 16.2,
+   "summary": {
+    "particles": 964,
+    "series": [
+     {
+      "name": "TS_027",
+      "picks": 964,
+      "particles": 964,
+      "removed": 0,
+      "frames_mean": 48.5,
+      "seconds": 13.9,
+      "shift_median_a": 0.0
+     }
+    ]
+   }
+  },
+  "refine_imod": {
+   "job": 13,
+   "seconds": 23.0,
+   "summary": {
+    "resolution_a": 23.11,
+    "particles": 964,
+    "resolution_interp_a": 22.591
+   }
+  },
+  "down_imod": {
+   "resolution_a": 23.11,
+   "resolution_interp_a": 22.591,
+   "particles": 964,
+   "band_fsc": 0.5294,
+   "band": [
+    60.0,
+    20.0
+   ]
+  },
+  "extract_imod_mag": {
+   "job": 14,
+   "seconds": 14.1,
+   "summary": {
+    "particles": 964,
+    "series": [
+     {
+      "name": "TS_027",
+      "picks": 964,
+      "particles": 964,
+      "removed": 0,
+      "frames_mean": 48.5,
+      "seconds": 11.7,
+      "shift_median_a": 2.68
+     }
+    ]
+   }
+  },
+  "refine_imod_mag": {
+   "job": 15,
+   "seconds": 20.9,
+   "summary": {
+    "resolution_a": 23.11,
+    "particles": 964,
+    "resolution_interp_a": 22.362
+   }
+  },
+  "down_imod_mag": {
+   "resolution_a": 23.11,
+   "resolution_interp_a": 22.362,
+   "particles": 964,
+   "band_fsc": 0.5514,
+   "band": [
+    60.0,
+    20.0
+   ]
+  },
+  "picks_contours": {
+   "job": 16
+  },
+  "extract_contours": {
+   "job": 17,
+   "seconds": 14.8,
+   "summary": {
+    "particles": 964,
+    "series": [
+     {
+      "name": "TS_027",
+      "picks": 964,
+      "particles": 964,
+      "removed": 0,
+      "frames_mean": 48.5,
+      "seconds": 12.2,
+      "shift_median_a": 0.0
+     }
+    ]
+   }
+  },
+  "refine_contours": {
+   "job": 18,
+   "seconds": 17.6,
+   "summary": {
+    "resolution_a": 35.95,
+    "particles": 964,
+    "resolution_interp_a": 35.065
+   }
+  },
+  "down_contours": {
+   "resolution_a": 35.95,
+   "resolution_interp_a": 35.065,
+   "particles": 964,
+   "band_fsc": 0.1711,
+   "band": [
+    60.0,
+    20.0
+   ]
+  },
+  "picks_features": {
+   "job": 19
+  },
+  "extract_features": {
+   "job": 20,
+   "seconds": 15.4,
+   "summary": {
+    "particles": 964,
+    "series": [
+     {
+      "name": "TS_027",
+      "picks": 964,
+      "particles": 964,
+      "removed": 0,
+      "frames_mean": 48.5,
+      "seconds": 12.7,
+      "shift_median_a": 0.0
+     }
+    ]
+   }
+  },
+  "refine_features": {
+   "job": 21,
+   "seconds": 16.8,
+   "summary": {
+    "resolution_a": 38.06,
+    "particles": 964,
+    "resolution_interp_a": 36.324
+   }
+  },
+  "down_features": {
+   "resolution_a": 38.06,
+   "resolution_interp_a": 36.324,
+   "particles": 964,
+   "band_fsc": 0.1635,
+   "band": [
+    60.0,
+    20.0
+   ]
+  },
+  "picks_bundle": {
+   "job": 22
+  },
+  "extract_bundle": {
+   "job": 23,
+   "seconds": 15.6,
+   "summary": {
+    "particles": 964,
+    "series": [
+     {
+      "name": "TS_027",
+      "picks": 964,
+      "particles": 964,
+      "removed": 0,
+      "frames_mean": 48.5,
+      "seconds": 13.3,
+      "shift_median_a": 0.0
+     }
+    ]
+   }
+  },
+  "refine_bundle": {
+   "job": 24,
+   "seconds": 17.2,
+   "summary": {
+    "resolution_a": 32.35,
+    "particles": 964,
+    "resolution_interp_a": 32.303
+   }
+  },
+  "down_bundle": {
+   "resolution_a": 32.35,
+   "resolution_interp_a": 32.303,
+   "particles": 964,
+   "band_fsc": 0.1794,
+   "band": [
+    60.0,
+    20.0
+   ]
+  },
+  "picks_auto": {
+   "job": 25
+  },
+  "extract_auto": {
+   "job": 26,
+   "seconds": 15.6,
+   "summary": {
+    "particles": 964,
+    "series": [
+     {
+      "name": "TS_027",
+      "picks": 964,
+      "particles": 964,
+      "removed": 0,
+      "frames_mean": 48.5,
+      "seconds": 13.1,
+      "shift_median_a": 0.0
+     }
+    ]
+   }
+  },
+  "refine_auto": {
+   "job": 27,
+   "seconds": 22.1,
+   "summary": {
+    "resolution_a": 23.11,
+    "particles": 964,
+    "resolution_interp_a": 23.004
+   }
+  },
+  "down_auto": {
+   "resolution_a": 23.11,
+   "resolution_interp_a": 23.004,
+   "particles": 964,
+   "band_fsc": 0.4933,
+   "band": [
+    60.0,
+    20.0
+   ]
+  }
+ }
+}

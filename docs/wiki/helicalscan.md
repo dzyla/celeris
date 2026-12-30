@@ -66,30 +66,30 @@ covariance is even in $\Delta\psi$, so twist and $-$twist score alike: the hand 
 
 ## A worked example
 
-On the 2D class averages of the type IVb pilus of EMPIAR-13411 (87,388 segments in 30 classes, 3.09 Å per pixel;
-deposited EMD-60902: 8.014 Å / 94.553°, C1), scanned at 8 Å over a rise of 1 to 20 Å, a twist of 40 to 140° and C1 to
-C6, the first candidate was 7.97 Å / 94.0° in C1 (score 0.691 ± 0.010); the second was 7.97 Å / 86.0°
-(0.675 ± 0.009). The second is the twist reflected about 90° (180° − 94°): a different lattice, whose views lie at the
-azimuths of the first's mirror image modulo half turns, so that the class averages separate the two only weakly. Only
-C1 lattices and a few $C_2$ to $C_6$ ones explained the observed layer lines. Without the layer-line filter, lattices
-with a rise far below the resolution (1.9 and 3.8 Å) scored about as high (0.62 to 0.63): a class average cannot test
-a rise it does not resolve, and those lattices explain none of the observed lines. On simulated helices (12 noisy
+On the 2D class averages of the type IVb pilus of EMPIAR-13411 (deposited EMD-60902: 8.014 Å / 94.553°, C1),
+scanned at 8 Å over a rise of 1 to 20 Å and a twist of 40 to 140°, the first candidate was 7.97 Å / 94.0° in
+C1 (score 0.691 ± 0.010); the second was 7.97 Å / 86.0° (0.675 ± 0.009;
+[record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/helicalscan-pilus.md)). The second is the twist reflected about 90° (180° − 94°): a different lattice, whose views lie at the
+azimuths of the first's mirror image modulo half turns, so that the class averages separate the two only weakly. Without the layer-line filter, lattices
+with a rise far below the resolution score about as high: a class average cannot test a rise it does not resolve, and
+those lattices explain none of the observed lines. On simulated helices (12 noisy
 class averages of 48 pixels at 4 Å) the truth ranked first for a C1 helix of 12 Å / 77.7° and for a C3 helix of
-12 Å / 30° (first, or tied with the first), within one grid step.
+12 Å / 30° (first, or tied with the first), within one grid step (measured by
+tests/test_helscan.py::test_scan_c1 and ::test_scan_c3_stated_point_group).
 
 ## The algorithm
 
 1. The class averages (the classification's stored ones, turned so the axis is vertical) are Fourier-cropped to the
    scan's resolution $d$, centred on one common axis, cropped across the axis to the filament, and their equator
    removed.
-2. Grid per point group: steps of what a class average of length $L$ can tell apart - a rise error $\delta p$ moves
+2. Grid in the stated point group: steps of what a class average of length $L$ can tell apart - a rise error $\delta p$ moves
    the subunit $L/(2p)$ steps from the centre by $L\,\delta p/(2p)$, a twist error turns it by an arc $r L\,
    \delta\phi/(2p)$; both are kept below half the resolution: $\delta p / p = d / L$ (a geometric grid in rise) and
    $\delta\phi = p\, d / (r L)$.
 3. Filter: every grid point's lattice is checked against the layer lines observed in the segments' sum of power
    spectra (the rule of [[helicalindex]]: a line is explained when the lattice's lowest Bessel order on it lies in the range its
    radial position allows). Only lattices explaining at least 60 % of the best share are scored.
-4. The best local maxima of each point group are refined on grids three times finer, and duplicates merged.
+4. The best local maxima are refined on grids three times finer, and duplicates merged.
 5. Ranking and ambiguities: ties with the best (the per-class differences, paired); multiples of a better screw;
    Bessel order shifts of a lattice (the same pitch, $1/p$ differing by an integer over the pitch); lattices of the same
    1-start pitch.
@@ -107,8 +107,7 @@ class averages of 48 pixels at 4 Å) the truth ranked first for a C1 helix of 12
 | `segments` (input) | | The filament 2D classification, or a selection of its classes. |
 | `rise_min_a`, `rise_max_a` | 1, 20 | The rise range scanned (Å). |
 | `twist_min_deg`, `twist_max_deg` | 0, 180 | The twist range scanned (°); a twist and its negative are one candidate. |
-| `point_group` | search | One fixed point group, or search: every $C_n$ up to `cn_max`. |
-| `cn_max` | 6 | The largest $C_n$ searched. |
+| `point_group` | C1 | The point group about the axis, as the user states it; only its lattices are scanned. |
 | `res_a` | 0 | The scan's resolution (Å): the class averages are Fourier-cropped to it (0: their Nyquist). |
 | `radius_a` | 0 | The filament's outer radius (Å), which bounds the Bessel orders (0: from the picking or the class averages). |
 | `max_classes` | 16 | The largest classes scored, each holding at least 1 % of the segments (1 to 64). |

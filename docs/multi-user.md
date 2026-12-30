@@ -68,7 +68,18 @@ roster without passwords (names, roles, flags and a 16-character fingerprint of 
 dashboard reads the list it compares the file's SHA-256 with the last one recorded. A difference means the file was
 changed outside Celeris: the page says so, and until an owner or co-owner confirms the list (`users.confirmed`, with
 the old and new SHA-256) only users who were owners or co-owners in the recorded roster, with their password record
-unchanged, can log in; a list file owned by another account counts as changed too. A role or a password written into
+unchanged, can log in. A list file, or a `.celeris` folder, owned by another OS account than the one the dashboard
+runs as admits no login at all: the account that runs a project writes its list, and the recorded list is read
+from the same folder, which that other account could write as well. Such a project is served by its own account,
+or taken over with a handover (below). The owner is read from the opened list file itself (on Windows from the
+security descriptor of the open file and of the folder), an owner that cannot be read counts as another account, and
+the user that logs in is taken from that same reading of the list. A change of the file's owner is noticed at the
+next request. On an NFS
+export that stores the files of the dashboard's account under another user id (root squashing), the list is compared
+with the user id that a new file of the dashboard's account receives in that folder. This rule does not protect a
+project on a share that presents every file as owned by the dashboard's account (a CIFS mount with a fixed `uid=`,
+an export that maps all users to one): there the file's owner tells nothing about who wrote the list, and such a share
+should hold only projects of people who are trusted with the dashboard. A role or a password written into
 the file by hand therefore opens nothing before an owner has looked at it. The trail is read on every check, so a list
 that disappears, becomes unreadable or is emptied while the trail's last list had users does not switch the logins
 off: it locks the project's dashboard until it is restored or the removal is confirmed on the command line
@@ -88,10 +99,12 @@ The login page names the project. A session is a cookie per project, signed with
 outside the project (`~/.config/celeris/session_keys/`, mode 0600, or `CELERIS_SESSION_KEYS`; a key file another
 account owns or others can write is refused), so that no file of the project can give or plant it; it carries the user, the time it began and a counter that changes when the user's
 password is changed or reset or the user is disabled, so such a change ends every session of that user. A session
-lasts at most 30 days. An optional timeout (Project → People, Login settings; off by default) ends a session that has
+lasts at most 30 days. Log out ends every session of that user that began before it, in every browser (the time is
+kept beside the last login in `.celeris/logins.json`), and a login made afterwards starts a new one. An optional timeout (Project → People, Login settings; off by default) ends a session that has
 not been used for the given number of minutes. A wrong password costs one second, and wrong attempts wait for each
-other; after five wrong passwords in a row for one name, each further attempt for that name waits 1, 2, 4 ... seconds
-(at most a minute), whatever password is sent. Scripts may send `X-Celeris-User` and `X-Celeris-Password` headers
+other; after five wrong passwords in a row for one name from one address, each further attempt for that name from
+that address waits 1, 2, 4 ... seconds (at most a minute), whatever password is sent. Attempts from another address
+are not affected, so wrong passwords sent from elsewhere do not keep a user out. Scripts may send `X-Celeris-User` and `X-Celeris-Password` headers
 instead of a cookie (a wrong one costs a second as well; the check runs off the dashboard's event loop).
 
 A dashboard serves several projects at once, each browser tab showing its own (Project menu, and the list of open
@@ -220,8 +233,8 @@ like the other settings of the account and of the machine (scratch disk, GPU sha
 - Browsers send a cookie to every port of a host name. On a machine where other people run web services of their own
   (a shared login node), a session cookie of this dashboard can reach them when the user visits them; serve the
   dashboard from a machine where only trusted programs listen, or through an ssh tunnel.
-- The settings of the service account itself (its presets and workflows of scope user, its clusters, scratch disk,
-  GPU sharing, updates) are an owner's; project-scope presets and workflows are an editor's.
+- The settings of the service account itself (its presets and workflows of scope user, its Studio startup script and
+  colour themes, its clusters, scratch disk, GPU sharing, updates) are an owner's; project-scope presets and workflows are an editor's.
 - Viewers read; some reads write files of their own (a report downloaded is written into report/ first, the model
   page's map is prepared in the job's data folder).
 - No regulatory validation has been done; automated tests check the behaviour

@@ -37,18 +37,19 @@ import numpy as np
 
 from . import pathmap
 from . import stars as st
+from .jobrules import PICK2D_JOB_TYPES
 from .jobspec import params_of, settings_of
 from .project import Job, Project, logged
 
 
 @dataclass
 class StarredSettings:
-    tags: tuple = ()                    # only micrographs starred with one of these tags (publication, picking,
+    tags: tuple[str, ...] = ()          # only micrographs starred with one of these tags (publication, picking,
                                         # example, your own; untagged: those without a tag); empty: every starred
                                         # micrograph
 
 
-PICK_TYPES = ("Pick", "ManualPick", "DeepPick", "ReviewPicks", "TemplateMatch", "FilamentPick", "FilamentNet", "ImportPicks")
+PICK_TYPES = PICK2D_JOB_TYPES
 
 
 def _motion_jobs(project: Project, movie_ids: list) -> dict:

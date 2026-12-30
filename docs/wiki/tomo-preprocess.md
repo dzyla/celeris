@@ -119,8 +119,8 @@ at the end. The same gradient also tells the axis line from the line turned by 9
 it): when $|z|$ along one of the two is at least 3 and twice that along the other, the line across which it rises
 gains 1 in the summed line score (not in the counts that adopt a turn), and a series' own rule keeps its nominal line
 against an image line 90° from it that its gradient contradicts. On a simulated series at 1.5 µm defocus the image
-vote alone chose the turned line (0.220 against 0.185, median 0.178; gradient $z$ -0.3 across it) and the alignment
-failed.
+vote alone, by a small lead, chose the turned line and the alignment failed; with the gradient the nominal line is kept
+(tests/test_tomo_axis.py::test_gradient_keeps_the_line_a_weak_image_vote_turns).
 
 **Frame convention and hand.** A tilt series stored as the mirror image of the .mdoc's camera frame can be aligned
 with the mirrored tilt axis, $\psi \to -\psi$, and then fits every image and every defocus plane: with $M$ the mirror
@@ -133,8 +133,8 @@ search nor the hand vote (the defocus gradient) can tell; only a chiral referenc
 with a template and with its mirror. SerialEM stores TIFF rows top-down while its MRC files and the .mdoc's tilt axis run bottom-up, and RELION reads
 TIFF movies y-flipped; `flip_y` automatic does the same. Template matching with a template and with its mirror image
 shows which hand a tomogram has: on EMPIAR-10988 TS_026 with the ribosome template EMD-14408, the mirrored template won
-at 94 % of the high-scoring positions with the TIFF movies read as stored, and at 7 % with them read y-flipped, as for
-the depositors' own tomograms; about 50 % would be expected for achiral density. When the set's axis is a mirror of the .mdoc's, the job
+at most of the high-scoring positions with the TIFF movies read as stored, and at few with them read y-flipped, as for
+the depositors' own tomograms; about half would be expected for achiral density. When the set's axis is a mirror of the .mdoc's, the job
 warns that its tomograms will be mirrored.
 
 ## The algorithm
@@ -151,8 +151,19 @@ For each tilt series, tilt by tilt:
 3. CTF (`ctf` fit): the strip along the axis, the defocus searched within `df_search_a` of the .mdoc's nominal
    defocus (when it has one; the window may extend above `df_max_a`), the fit band `res_lo_a` - `res_hi_a`; a fit in
    that window that cannot be trusted (defocus at the window's bound, no Thon ring agreeing, or no ring window
-   holding against decoy defoci) is repeated over the whole range and replaced when the new fit can be trusted; from
+   holding against decoy defoci) is repeated over the whole range and replaced when the new fit can be trusted; that
+   fit is kept only when the tilt image's rotationally averaged spectrum shows the CTF zeros it puts inside the band
+   (on five real tilt series binned to 8.1 and 10.8 Å/px, the wide fits were 1.4 - 4.2 times the defocus of a
+   particle-based refinement when the true defocus lay outside the nominal window, and the spectrum did not show
+   their zeros; at 5.4 Å/px the wide fits that agreed with it did); from
    10° on, the 3 x 3 defocus plane (`measure_gradient`), and with `sample_tilt` the sample's tilt and thickness bound.
+   A defocus is read off the CTF's zeros, so a fit whose defocus puts no zero inside the band it read (at the highest
+   defocus within the fitted image) is no measurement: the tilt gets no CTF values (unless the consistency pass in
+   step 5 gives it the series' defocus), and the reconstruction and extraction that correct the CTF refuse it. With
+   one zero in the band, the image's rotationally averaged spectrum
+   has to show it. Without such a check, tilt images binned so far that the first zero lies near Nyquist
+   can be fitted to defoci scattered far from the true one; at a finer pixel the same tilts fit consistently. Before any movie is read, the job is refused when no tilt can be measured at the pixel its fit uses
+   and warns about the tilts that cannot.
 4. Tilt-axis check (`axis_search`): the tilts within 50° are kept in memory at 24 Å while the series is processed;
    from them and the defocus planes, the series' votes. Before the set's axis is adopted, a series follows its own
    evidence (a clearly better line, the direction from its gradient, else nearer the nominal one); after it, the set's.
@@ -165,7 +176,16 @@ For each tilt series, tilt by tilt:
 5. Consistency pass (`df_consistency_a`): the median defocus of the tilts within 30°; a tilt further from it is fitted
    again within that distance of the median. A tilt still far off and fitted only to low resolution (coarser than
    1.5 x the median fit resolution, at least 15 Å) gets the series' median defocus and the flag `ctf_from_series`, to
-   be corrected later by [[tomoctfrefine]].
+   be corrected later by [[tomoctfrefine]]. An enabled tilt whose fit measured no defocus is fitted again within that
+   distance of the median of the tilts that have one (those within 30°, or all of them when fewer than three within
+   30° have one); when that measures nothing either, it gets the median and `ctf_from_series` too, provided at least
+   half of the enabled tilts have a defocus and the median puts a CTF zero inside the tilt's fit band. Neither
+   happens when the fits of at least half of the enabled tilts put their defocus where the pixel measures none: the
+   series' defocus is then likely too low for the pixel, and its measured tilts may be ring aliases. A refit that
+   measures nothing never replaces a defocus that was measured. When most fits of a series land at a
+   defocus the pixel cannot measure, the few tilts measured may sit at a ring alias (about twice the true defocus), and
+   fitted again near their median every tilt would be "measured" there; such a series therefore keeps its tilts
+   without CTF values.
 6. Write the tilt images (float16 by default), the per-tilt table (defocus, fit resolution, drift, slopes) and the
    figures; the summary gets the geometry check.
 A job run again on a grown input keeps every series of its previous output whose input is unchanged and processes
@@ -178,8 +198,8 @@ At the default `strip_spread_a` of 1200 Å, the strip at 60° is $1200 / \tan 60
 tile at 1.35 Å per pixel; at 10° it is 6,800 Å, most of the image. Across a 6000 Å field at 60° the defocus changes by
 $6000 \tan 60°$ = 10,400 Å (Figure 1, left), and the CTFs of the two edges are in opposite phase near 14 Å (right): a
 fit over the whole image would average those rings away. On the RELION 5 tutorial data (EMPIAR-10164) the slope of the
-defocus planes regressed on $\tan\theta$ for TS_01 (hand -1) is $+0.60 \pm 0.06$: the right sign, diluted by the
-noise of the 3 × 3 regions' fits.
+defocus planes regressed on $\tan\theta$ for TS_01 (hand -1, TomoMotionCtf at bin 2) is $+0.884 \pm 0.064$: the right
+sign, diluted by the noise of the 3 × 3 regions' fits ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/untraced-rel-044.md)).
 
 {{figure tomo-ctf-tilt "Left: the defocus across a tilt image 6000 Å wide, with 3.0 µm at the tilt axis, at tilts of 0°, 30° and 60° (from `celeris.tomo_reconstruct.defocus_slope`). Right: the CTF at 60° tilt at the tilt axis and at the two edges of the image, 300 kV, $C_s$ 2.7 mm, amplitude contrast 0.1 (from `celeris.engine.ctf_2d`); the edges are in opposite phase near 14 Å."}}
 
@@ -222,7 +242,7 @@ computed as a geometric series.
 | `res_hi_a` | 6.0 | Fine end of the CTF fit band (Å): tilt images have little dose, their rings fade early. |
 | `df_min_a`, `df_max_a` | 5000, 60000 | Defocus search range (Å). |
 | `df_search_a` | 15000 | With a nominal defocus in the .mdoc, only ± this around it (Å), above `df_max_a` too; an untrusted fit is repeated over the whole range. |
-| `df_consistency_a` | 5000 | How far a tilt may be from the series' median before it is fitted again near it (Å; 0: no second pass). |
+| `df_consistency_a` | 5000 | How far a tilt may be from the series' median before it is fitted again near it; tilts without a measured defocus are fitted again too and otherwise get the median when most tilts have one (Å; 0: no second pass). |
 | `strip_spread_a` | 1200 | Defocus spread allowed across the CTF strip (Å): smaller is a narrower, sharper but noisier strip. |
 | `ctf_method` | strip | strip: each tilt on a strip along the axis; series: the whole series in one fit (above). |
 | `measure_gradient` | on | The 3 × 3 defocus planes and the `slope_vs_tan` check. |
@@ -240,7 +260,7 @@ computed as a geometric series.
 - **Fit resolution**: worse at high tilts and late in the series (thicker ice in projection, more dose). That is
   expected; the extraction and the refinement weight those tilts down anyway.
 - **`slope_vs_tan`**: about $+1$ for hand $-1$, $-1$ for hand $+1$; its size is diluted by the 3 x 3 regions' noisy fits
-  (EMPIAR-10164 TS_01, hand $-1$: $+0.60 \pm 0.06$). A clearly wrong sign means the hand or the axis direction is
+  (EMPIAR-10164 TS_01 at bin 2, hand $-1$: $+0.884 \pm 0.064$). A clearly wrong sign means the hand or the axis direction is
   off by 180°: the defocus at a particle's depth will then be wrong in extraction.
 - **Tilt axis** (one line on the page, `axis` in the summary): the set's axis, how it relates to the .mdoc's (for
   example "mirrored: psi = -mdoc"), the series voting for and against its line and hand, after how many series it

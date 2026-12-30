@@ -172,3 +172,51 @@ def test_an_edit_form_shows_the_preset_its_settings_match():
     f.type(marginalize=3)                                                    # no preset holds these
     s = status(f.cur)
     assert s["how"] == "custom" and s["on"] == "" and sorted(s["changed"]) == ["marginalize", "n_iter", "ref_denmod", "sym"]
+
+
+def test_the_symmetry_mark_is_the_presets_while_it_is_written_and_given_back_after():
+    """inputs.js dataset.given on the symmetry field across a preset (presets.js through symGiven): a symmetry you
+    typed ('1') is the preset's while the preset writes it and yours again after Undo; one following the inputs ('')
+    follows them again - also when Undo had nothing to write back (the same value)."""
+    def g(given, before, mine):
+        return run("return M.symGiven(D.g, D.b, D.m, []);", dict(g=given, b=before, m=mine))
+    assert g("1", "", ["sym"]) == {"given": "preset", "before": "1"}
+    assert g("preset", "1", []) == {"given": "1", "before": ""}             # Undo: yours again
+    assert g("", "", ["sym"]) == {"given": "preset", "before": ""}
+    assert g("preset", "", []) == {"given": "", "before": ""}               # Undo, the value unchanged: follows the inputs
+    assert g("preset", "1", ["sym", "n_iter"]) == {"given": "preset", "before": "1"}   # a second preset: the first mark kept
+    assert g("1", "", ["n_iter"]) == {"given": "1", "before": ""}           # a preset without sym: untouched
+
+
+def test_undo_of_a_preset_symmetry_typed_again_gives_the_mark_back():
+    """The preset's symmetry typed again (mark '1', value the preset's): plan puts the value before it back (restored),
+    and the mark goes with it - '' again, so one job per class takes each input's symmetry."""
+    f = Form()
+    f.choose({"sym": "D2"})
+    f.type(sym="D2")                                     # typed again: the same value, marked yours
+    r = f.choose({})
+    assert "sym" in r["restored"] and f.cur["sym"] == "C1"
+    assert run("return M.symGiven(D.g, D.b, D.m, D.r);", dict(g="1", b="", m=r["mine"], r=r["restored"])) == \
+        {"given": "", "before": ""}
+
+
+def test_a_preset_symmetry_typed_again_then_another_preset_then_undo_gives_back_the_first_mark():
+    """C1 following the inputs -> preset D2 -> D2 typed again ('1') -> preset C3 -> Undo: plan puts C1 back (the base
+    kept, D2 counted as the first preset's) and the mark follows - '' (untouched), not '1'."""
+    f = Form()
+    given, before = "", ""
+
+    def step(values, given, before):
+        untouched = "sym" in f.layer.get("set", {}) and f.cur["sym"] == f.layer["set"]["sym"]
+        r = f.choose(values)
+        g = run("return M.symGiven(D.g, D.b, D.m, D.r, D.u);",
+                dict(g=given, b=before, m=r["mine"], r=r["restored"], u=untouched))
+        return g["given"], g["before"]
+    given, before = step({"sym": "D2"}, given, before)
+    assert (given, before) == ("preset", "")
+    f.type(sym="D2")
+    given = "1"                                          # typed: the page marks it yours
+    given, before = step({"sym": "C3"}, given, before)
+    assert (given, before) == ("preset", "")
+    given, before = step({}, given, before)
+    assert f.cur["sym"] == "C1" and (given, before) == ("", "")

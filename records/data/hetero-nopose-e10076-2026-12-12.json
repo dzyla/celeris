@@ -1,0 +1,132 @@
+{
+ "study": "HeteroRefine without input poses on EMPIAR-10076 (80,511 particles, five published classes), references from InitialModel with five classes, per-class reference scales fitted on the particles each class wins",
+ "arguments": {
+  "case": "e10076",
+  "data": "<private>",
+  "references": "initialmodel",
+  "poses": "none",
+  "diameter_a": 280,
+  "seed": 0,
+  "gpus": 1
+ },
+ "script": "hetero_bench.py celeris / score (the harness of the record heterogeneity)",
+ "hardware": "NVIDIA RTX 4500 Ada Generation (cluster node, one GPU)",
+ "date": "2026-12-12",
+ "run": {
+  "job": "012_heterorefine_hb_hetero_own_np_s0",
+  "wall_s": 1857.6,
+  "seconds": 1855.7,
+  "maps": [
+   "<run dir>/class01.mrc",
+   "<run dir>/class02.mrc",
+   "<run dir>/class03.mrc",
+   "<run dir>/class04.mrc",
+   "<run dir>/class05.mrc"
+  ],
+  "reproducibility": {
+   "pairs": [
+    {
+     "cls": 1,
+     "r": 0.757,
+     "share": 0.4174
+    },
+    {
+     "cls": 2,
+     "r": 0.623,
+     "share": 0.1608
+    },
+    {
+     "cls": 3,
+     "r": 0.42,
+     "share": 0.11
+    },
+    {
+     "cls": 4,
+     "r": 0.619,
+     "share": 0.1597
+    },
+    {
+     "cls": 5,
+     "r": 0.419,
+     "share": 0.1521
+    }
+   ],
+   "reproduced": 5,
+   "band_a": [
+    20.0,
+    8.56
+   ]
+  }
+ },
+ "case": "e10076",
+ "arm": "own_np",
+ "seed": 0,
+ "n": 80511,
+ "assigned": 80511,
+ "ari": 0.3821,
+ "states": [
+  {
+   "state": 0,
+   "cls": 2,
+   "size": 8857,
+   "true": 1449,
+   "precision": 0.0095,
+   "recall": 0.058,
+   "fsc_truth_0.5_a": 419.2,
+   "fsc_truth_20_8": 0.0072,
+   "fsc_truth_8_5": 0.0043
+  },
+  {
+   "state": 1,
+   "cls": 4,
+   "size": 12247,
+   "true": 9041,
+   "precision": 0.4691,
+   "recall": 0.6354,
+   "fsc_truth_0.5_a": 419.2,
+   "fsc_truth_20_8": 0.008,
+   "fsc_truth_8_5": -0.0011
+  },
+  {
+   "state": 2,
+   "cls": 1,
+   "size": 12949,
+   "true": 19815,
+   "precision": 0.8506,
+   "recall": 0.5559,
+   "fsc_truth_0.5_a": 419.2,
+   "fsc_truth_20_8": -0.0089,
+   "fsc_truth_8_5": 0.0136
+  },
+  {
+   "state": 3,
+   "cls": 3,
+   "size": 12855,
+   "true": 20412,
+   "precision": 0.8327,
+   "recall": 0.5244,
+   "fsc_truth_0.5_a": 419.2,
+   "fsc_truth_20_8": 0.0059,
+   "fsc_truth_8_5": 0.009
+  },
+  {
+   "state": 4,
+   "cls": 0,
+   "size": 33603,
+   "true": 29794,
+   "precision": 0.7306,
+   "recall": 0.824,
+   "fsc_truth_0.5_a": 419.2,
+   "fsc_truth_20_8": -0.0034,
+   "fsc_truth_8_5": -0.0175
+  }
+ ],
+ "class_sizes": [
+  33603,
+  12949,
+  8857,
+  12855,
+  12247
+ ],
+ "seconds": 1855.7
+}

@@ -73,7 +73,7 @@ def judge(d: dict) -> dict:
         lim = np.percentile(np.abs(np.r_[a, b]), 99) + 1
         a, b = np.clip(a, -lim, lim), np.clip(b, -lim, lim)
         a, b = a - a.mean(), b - b.mean()
-        out["split_r"] = round(float((a * b).sum() / np.sqrt((a * a).sum() * (b * b).sum() + 1e-20)), 3)
+        out["split_r"] = round(float((a * b).sum() / (np.sqrt((a * a).sum()) * np.sqrt((b * b).sum()) + 1e-10)), 3)
     nz = d.get("noise_a")
     tau = float(d.get("tau_a", np.nan))
     if nz is not None and np.isfinite(nz[ok]).any() and np.isfinite(tau):
@@ -269,8 +269,8 @@ def write_csv(project, job, path: str | None = None) -> str:
     """The landscapes of a CtfRefine job as CSV (default: data/jNNN_defocus_landscapes.csv in the job)."""
     job = project.job(job)
     path = path or job.out("defocus_landscapes.csv")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(csv_text(load(job), stems_of(project)))
+    from .project import put_text
+    put_text(path, csv_text(load(job), stems_of(project)))
     return path
 
 

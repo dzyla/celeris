@@ -1,0 +1,155 @@
+{
+ "record": "rebalanceviews-044 (Table S1 row 49, SN17): RebalanceViews and the experimental view settings on simulated particles with a known truth",
+ "commit": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+ "run": {
+  "lsf_job": "96609",
+  "card": "NVIDIA RTX 4500 Ada Generation (one)",
+  "harness": "EXTRA row 49",
+  "seconds": 56
+ },
+ "script": "scripts/preferred_orientation_eval.py (recon ROOT pref --noise 2 --n 6000)",
+ "design": {
+  "set": "pref",
+  "particles": 6000,
+  "box": 64,
+  "apix_a": 3.0,
+  "noise": 2.0,
+  "seed": 7,
+  "top_fraction": 0.8,
+  "top_cone_deg": 12,
+  "text": "80 % of the particles within 12 deg of the z view, the rest uniform; reconstructed at the true poses"
+ },
+ "measures": "against the truth: FSC 0.5 crossing, mean FSC over 20-8 A (truth_mean_20_8), real-space cc (cc_truth) and NMSE in a sphere; halves_* = what the job reports from its half maps",
+ "arms": [
+  {
+   "arm": "all",
+   "truth_fsc05_a": 11.19,
+   "truth_mean_20_8": 0.5228,
+   "cc_truth": 0.9581,
+   "nmse": 0.0821,
+   "dtruth_cone_mean": 0.7793,
+   "dtruth_other_mean": 0.8011,
+   "halves_res0143": 10.43,
+   "halves_cfar": 0.6,
+   "job_res": 10.67,
+   "job_cfar": 0.6,
+   "particles": 6000
+  },
+  {
+   "arm": "reweight_0.5",
+   "truth_fsc05_a": 11.3,
+   "truth_mean_20_8": 0.5136,
+   "cc_truth": 0.9505,
+   "nmse": 0.0966,
+   "dtruth_cone_mean": 0.7764,
+   "dtruth_other_mean": 0.7933,
+   "halves_res0143": 10.5,
+   "halves_cfar": 0.591,
+   "job_res": 10.67,
+   "job_cfar": 0.591,
+   "particles": 6000
+  },
+  {
+   "arm": "reweight_1.0",
+   "truth_fsc05_a": 11.35,
+   "truth_mean_20_8": 0.5077,
+   "cc_truth": 0.9465,
+   "nmse": 0.1042,
+   "dtruth_cone_mean": 0.7756,
+   "dtruth_other_mean": 0.7874,
+   "halves_res0143": 10.57,
+   "halves_cfar": 0.585,
+   "job_res": 10.67,
+   "job_cfar": 0.585,
+   "particles": 6000
+  },
+  {
+   "arm": "rebalance_p60 (1028)",
+   "truth_fsc05_a": 11.52,
+   "truth_mean_20_8": 0.4854,
+   "cc_truth": 0.9297,
+   "nmse": 0.1357,
+   "dtruth_cone_mean": 0.7646,
+   "dtruth_other_mean": 0.768,
+   "halves_res0143": 10.91,
+   "halves_cfar": null,
+   "job_res": 11.29,
+   "job_cfar": null,
+   "particles": 1028
+  },
+  {
+   "arm": "random (1028)",
+   "truth_fsc05_a": 12.93,
+   "truth_mean_20_8": 0.371,
+   "cc_truth": 0.8603,
+   "nmse": 0.2598,
+   "dtruth_cone_mean": 0.6691,
+   "dtruth_other_mean": 0.6962,
+   "halves_res0143": 11.27,
+   "halves_cfar": null,
+   "job_res": 11.29,
+   "job_cfar": null,
+   "particles": 1028
+  },
+  {
+   "arm": "rebalance_p85 (1179)",
+   "truth_fsc05_a": 11.46,
+   "truth_mean_20_8": 0.4947,
+   "cc_truth": 0.9377,
+   "nmse": 0.1208,
+   "dtruth_cone_mean": 0.773,
+   "dtruth_other_mean": 0.7761,
+   "halves_res0143": 10.74,
+   "halves_cfar": null,
+   "job_res": 11.29,
+   "job_cfar": null,
+   "particles": 1179
+  },
+  {
+   "arm": "random (1179)",
+   "truth_fsc05_a": 12.51,
+   "truth_mean_20_8": 0.3998,
+   "cc_truth": 0.8715,
+   "nmse": 0.2404,
+   "dtruth_cone_mean": 0.6737,
+   "dtruth_other_mean": 0.7162,
+   "halves_res0143": 11.05,
+   "halves_cfar": null,
+   "job_res": 11.29,
+   "job_cfar": null,
+   "particles": 1179
+  },
+  {
+   "arm": "pocs it50 cone 0",
+   "refused": "POCS: the worse directions of the directional FSC are not one cone (90 % of them within 68 deg of their axis, a cone is at most 45): refusing to guess which frequencies are missing"
+  },
+  {
+   "arm": "pocs it200 cone 0",
+   "refused": "POCS: the worse directions of the directional FSC are not one cone (90 % of them within 68 deg of their axis, a cone is at most 45): refusing to guess which frequencies are missing"
+  },
+  {
+   "arm": "pocs it50 cone 35",
+   "refused": "POCS: the worse directions of the directional FSC are not one cone (90 % of them within 68 deg of their axis, a cone is at most 45): refusing to guess which frequencies are missing"
+  },
+  {
+   "arm": "sharpen B -100 anisotropic=False",
+   "cc_truth": 0.9942,
+   "nmse": 0.0116
+  },
+  {
+   "arm": "sharpen B -100 anisotropic=True",
+   "cc_truth": 0.9938,
+   "nmse": 0.0124
+  },
+  {
+   "arm": "sharpen B -300 anisotropic=False",
+   "cc_truth": 0.9917,
+   "nmse": 0.0166
+  },
+  {
+   "arm": "sharpen B -300 anisotropic=True",
+   "cc_truth": 0.9907,
+   "nmse": 0.0186
+  }
+ ]
+}

@@ -62,7 +62,8 @@ go through the single-particle chain with defaults set for stain.</p>
 <div class="split">
 <div>
 <p>Filaments are traced automatically, drawn by hand, or found by a network trained on hand-drawn filaments. On TMV
-(EMPIAR-13339) the tracer found 92 % of 58 filaments checked by eye, with 97 % of its picks on them.</p>
+(EMPIAR-13339) the tracer's picks covered 92 % of the axis length of 58 filaments checked by eye, and 97 % of its picks lay
+on them.</p>
 <p>The layer-line card shows the summed power spectra of a class's segments beside that of the class average.</p>
 </div>
 <figure class="shot"><img src="assets/dashboard_helical.jpg" width="1920" height="1200" loading="lazy" alt="Layer lines card of a TMV 2D classification: class average, sum of power spectra and power spectrum of the sum">
@@ -72,8 +73,9 @@ go through the single-particle chain with defaults set for stain.</p>
 
 <section class="block" id="sym" aria-labelledby="sy-h">
 <h2 id="sy-h">Helical symmetry from a map</h2>
-<p>The symmetry search lists candidate rises and twists of a C1 map with the evidence for each. On a TMV map it found
-1.402 Å and −22.04°. Symmetry is never imposed without the user's choice.</p>
+<p>HelicalSymmetry (experimental) lists candidate rises and twists of a C1 map with the evidence for each. From a C1
+refinement of TMV (EMPIAR-13339), two of three starting symmetries refined to a rise of 1.3995 Å and a twist of
+22.036°, and the third stopped at the bound of its rise search. Symmetry is never imposed without the user's choice.</p>
 </section>
 
 <section class="block" id="refine" aria-labelledby="hr-h">
@@ -81,16 +83,17 @@ go through the single-particle chain with defaults set for stain.</p>
 <div class="split rev">
 <div class="maps" style="grid-template-columns:1fr;margin:0">
 <figure><div class="pic"><img src="assets/fig/map_mavs.webp" width="646" height="1100" loading="lazy" alt="Helical map of a MAVS filament on a diagonal, coloured by local resolution from cyan through amber to red"></div>
-<figcaption><b>MAVS filament</b>EMPIAR-10031, 4.26 Å, coloured by local resolution</figcaption></figure>
+<figcaption><b>MAVS filament</b>EMPIAR-10031, coloured by local resolution</figcaption></figure>
 </div>
 <div>
 <p>Refinement starts from a C1 map, a lattice of blobs or a cylinder; rise and twist are refined per half set.</p>
 <div class="tablewrap"><table>
 <thead><tr><th>Data set</th><th>Result</th><th>Conditions</th></tr></thead>
 <tbody>
-<tr><td>TMV, EMPIAR-13339</td><td>2.18 Å; map-model FSC 0.5 2.19 Å</td><td>13,125 segments, 944 s on one GPU (development version)</td></tr>
-<tr><td>MAVS, EMPIAR-10031</td><td>3.36 Å; map-model FSC 0.5 4.03 Å</td><td>512 movies to the map in 43 min (development version)</td></tr>
-<tr><td>Tau PHF / SF, EMPIAR-10230</td><td>92.9 % of segments in their deposited class (2D); 68.7 % (3D)</td><td>RELION 4 3D classification: 72.3 %</td></tr>
+<tr><td>TMV, EMPIAR-13339</td><td>Map-model FSC 0.5 against PDB 6SAE (a model from another data set; measured in the mirrored map, the hand that fitted the model) 2.12 Å; 2.04 Å by the half maps, whose half sets were made by filament at the poses of an earlier refinement (not an independent check)</td><td>13,125 segments, all in the final map; 1,195 s for the final six Refine3D and four CtfRefine jobs on one RTX PRO 4500 Blackwell</td></tr>
+<tr><td>MAVS, EMPIAR-10031</td><td>3.25 Å; map-model FSC 0.5 against PDB 3J6J 4.14 Å</td><td>91,724 segments of 100 movies, from a featureless cylinder</td></tr>
+<tr><td>Type IVb pilus, EMPIAR-13411</td><td>2.03 Å by the half maps, in the hand of EMD-60902; half sets made by filament at the poses of an earlier refinement, and EMD-60902 refined from the same images (not an independent check)</td><td>809,282 segments of 1,000 movies</td></tr>
+<tr><td>Tau PHF / SF, EMPIAR-10230</td><td>3D classification: 56.1–56.4 % of filaments in their deposited class (68.1–68.4 % balanced over PHF and SF)</td><td>71,311 deposited segments, three random seeds</td></tr>
 </tbody>
 </table></div>
 </div>
@@ -100,14 +103,15 @@ go through the single-particle chain with defaults set for stain.</p>
 <section class="block" id="stain" aria-labelledby="st-h">
 <h2 id="st-h">Negative stain</h2>
 <p>Marking a motion-correction job as stain sets the chain's defaults for stain; single images are read as micrographs.
-On NF155 (EMPIAR-11400, 93 images) phase flipping gave a refinement at 18.4 Å.</p>
+On NF155 (EMPIAR-11400), phase flipping gave maps with the S shape of the published map (worked example in the
+user guide).</p>
 <p class="small"><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-helical.md">Helical user guide</a> ·
 <a href="https://github.com/dzyla/celeris/blob/main/docs/guide-negative-stain.md">Negative-stain user guide</a></p>
 </section>
 </main>
 <footer class="foot"><div class="wrap">
 <div>
-<p><b>Celeris</b> is alpha software (version 0.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
+<p><b>Celeris</b> is alpha software (version 0.4.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
 Campus. It is source-available under the <a href="https://github.com/dzyla/celeris/blob/main/LICENSE">PolyForm Noncommercial
 License 1.0.0</a>: academic and non-profit use is free; commercial use, including by or for a for-profit organisation, requires a commercial
 licence from <a href="https://www.cuanschutz.edu/cu-innovations">CU Anschutz Innovations</a>. Celeris comes with no warranty.</p>

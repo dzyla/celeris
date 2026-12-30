@@ -1,0 +1,981 @@
+{
+  "record": "EMPIAR panel default arm re-run",
+  "date": "2026-11-21",
+  "code": "8328b63c",
+  "baseline_date": "2026-11-13",
+  "baseline_code": {
+    "10025": "031ade60",
+    "10671": "031ade60",
+    "10444": "d139975a",
+    "10216": "eb612708",
+    "10028": "eb612708",
+    "10097": "d139975a",
+    "10345": "d139975a",
+    "10031": "d139975a"
+  },
+  "rule": "correct = map-model FSC 0.5 <= 2 x reported resolution and <= 12 A",
+  "hardware": "one RTX 4500 Ada (24 GB) per entry, LSF",
+  "entries": {
+    "10025": {
+      "old": {
+        "branch": "rule",
+        "resolution_a": 2.69,
+        "map_model_fsc05_a": 2.786,
+        "cc_mask": 0.8331,
+        "docking": "dock",
+        "dock_log": [
+          "[dock] flipped False, rotation 179.986 deg, scale 0.999, mean FSC 8-3.5 A 0.893"
+        ],
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "map_vs_emdb_masked_fsc05_a": 2.98,
+        "mm_band_means": {
+          "mm_8_5": 0.8791,
+          "mm_5_4": 0.9249,
+          "mm_4_3.5": 0.8913
+        },
+        "correct": true,
+        "wall_min_shared_plus_default": 22.0,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 35,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "directional FSC: 100% of the cones reach Nyquist (5.74 A): anisotropy is not measured at this pixel size (cFAR / sphericity read as isotropic regardless)"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "the resolution (2.69 A) is within 1.1 x Nyquist (2.63 A at 1.315 A / px): limited by the pixel size, a bound rather than a measurement - re-extract at a finer pixel size to measure further"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "curved Guinier plot: B -51 Å² over the lower half of the fit range, -112 Å² over the upper half. The automatic B -97 Å² sharpens the middle resolutions too much and the finest too little: sharpen again with b_factor between the two, or use the locally filtered map (localres_filtered.mrc)"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "the map (2.69 Å) is within 1.1 × its Nyquist (2.63 Å): local values finer than 2.89 Å (65% of the mask) are bounds - those voxels are at or near Nyquist, not measured. Re-extract at a smaller pixel size to measure them"
+          }
+        ],
+        "other_branches": null
+      },
+      "new": {
+        "branch": "rule",
+        "resolution_a": 2.69,
+        "map_model_fsc05_a": 2.782,
+        "cc_mask": 0.8333,
+        "docking": "dock",
+        "dock_log": [
+          "[dock] flipped True, rotation 179.927 deg, scale 0.999, mean FSC 8-3.5 A 0.893"
+        ],
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "map_vs_emdb_masked_fsc05_a": 2.98,
+        "mm_band_means": {
+          "mm_8_5": 0.8795,
+          "mm_5_4": 0.9251,
+          "mm_4_3.5": 0.8908
+        },
+        "correct": true,
+        "wall_min_shared_plus_default": 29.2,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 36,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "directional FSC: 100% of the cones reach Nyquist (5.74 A): anisotropy is not measured at this pixel size (cFAR / sphericity read as isotropic regardless)"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "the resolution (2.69 A) is within 1.1 x Nyquist (2.63 A at 1.315 A / px): limited by the pixel size, a bound rather than a measurement - re-extract at a finer pixel size to measure further"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "curved Guinier plot: B -51 Å² over the lower half of the fit range, -112 Å² over the upper half. The automatic B -97 Å² sharpens the middle resolutions too much and the finest too little: sharpen again with b_factor between the two, or use the locally filtered map (localres_filtered.mrc)"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "the map (2.69 Å) is within 1.1 × its Nyquist (2.63 Å): local values finer than 2.89 Å (67% of the mask) are bounds - those voxels are at or near Nyquist, not measured. Re-extract at a smaller pixel size to measure them"
+          }
+        ],
+        "other_branches": null
+      }
+    },
+    "10216": {
+      "old": {
+        "branch": "rule",
+        "resolution_a": 3.04,
+        "map_model_fsc05_a": 25.463,
+        "cc_mask": 0.2353,
+        "docking": "fitmodel",
+        "dock_log": [
+          "[dock] flipped True, rotation 60.23 deg, scale 0.993, mean FSC 8-3.5 A 0.063"
+        ],
+        "fit_cc": 0.4401955008506775,
+        "fit_cc_other_hand": 0.3975033462047577,
+        "map_vs_emdb_masked_fsc05_a": 23.63,
+        "mm_band_means": {
+          "mm_8_5": 0.0804,
+          "mm_5_4": 0.0576,
+          "mm_4_3.5": 0.0313
+        },
+        "correct": false,
+        "wall_min_shared_plus_default": 24.1,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 12,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "duplicates",
+            "text": "7,810 of 18,718 particles were duplicates (centres < 65 A apart): the picks may be too dense, and the reported resolution can look fine on a wrong map. Check the map against a known one, or pick again with a larger diameter or spacing"
+          },
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "directional FSC: 82% of the cones reach Nyquist (5.70 A): anisotropy is not measured at this pixel size (cFAR / sphericity read as isotropic regardless)"
+          },
+          {
+            "job": "initialmodel",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (sphericity 0.88, cFAR 0.41; isotropic half maps at these shells read 1.00 / 0.91): 7.5 A along the worst direction vs 5.7 A along the best, the cones' FSC 15.5 x as spread as noise alone makes it - preferred orientation"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (sphericity 0.79, cFAR 0.06; isotropic half maps at these shells read 0.98 / 0.84): 7.3 A along the worst direction vs 2.7 A along the best, the cones' FSC 24.6 x as spread as noise alone makes it - preferred orientation"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": null
+      },
+      "new": {
+        "branch": "rule",
+        "resolution_a": 2.12,
+        "map_model_fsc05_a": 2.112,
+        "cc_mask": 0.8362,
+        "docking": "dock",
+        "dock_log": [
+          "[dock] flipped False, rotation 90.0 deg, scale 0.996, mean FSC 8-3.5 A 0.900"
+        ],
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "map_vs_emdb_masked_fsc05_a": 2.36,
+        "mm_band_means": {
+          "mm_8_5": 0.8292,
+          "mm_5_4": 0.9367,
+          "mm_4_3.5": 0.9415
+        },
+        "correct": true,
+        "wall_min_shared_plus_default": 26.2,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 8,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "directional FSC: 100% of the cones reach Nyquist (5.70 A): anisotropy is not measured at this pixel size (cFAR / sphericity read as isotropic regardless)"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": null
+      }
+    },
+    "10028": {
+      "old": {
+        "branch": "rule",
+        "resolution_a": 6.63,
+        "map_model_fsc05_a": 26.145,
+        "cc_mask": 0.2142,
+        "docking": "fitmodel",
+        "dock_log": [
+          "[dock] flipped False, rotation 154.392 deg, scale 0.997, mean FSC 8-3.5 A 0.038"
+        ],
+        "fit_cc": 0.28588196635246277,
+        "fit_cc_other_hand": 0.1850588619709015,
+        "map_vs_emdb_masked_fsc05_a": 60.3,
+        "mm_band_means": {
+          "mm_8_5": 0.0463,
+          "mm_5_4": 0.0217,
+          "mm_4_3.5": 0.0124
+        },
+        "correct": false,
+        "wall_min_shared_plus_default": 21.7,
+        "select": {
+          "max_res_a": 15.0,
+          "classes_kept": 11,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "duplicates",
+            "text": "4,776 of 12,165 particles were duplicates (centres < 140 A apart): the picks may be too dense, and the reported resolution can look fine on a wrong map. Check the map against a known one, or pick again with a larger diameter or spacing"
+          },
+          {
+            "job": "initialmodel",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (sphericity 0.75, cFAR 0.01; isotropic half maps at these shells read 0.88 / 0.58): 29.6 A along the worst direction vs 5.9 A along the best, the cones' FSC 10.9 x as spread as noise alone makes it - preferred orientation"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "narrow range of views: 21% of directions occupied, busiest 10% hold 89% of the particles"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "uneven Fourier sampling (SCF 0.25, 0.1% of directions almost empty): the map is smeared along the missing directions whatever its FSC says"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "the corrected FSC rises again past its 0.143 crossing (5-shell mean 0.15 at 6.22 A): the half maps correlate there beyond what phase randomisation removes (a mask edge across density or a sharp one, or content both half maps were given): the resolution is read from the curve before the rise (fsc_gua"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (sphericity 0.66, cFAR 0.00; isotropic half maps at these shells read 0.86 / 0.52): 36.4 A along the worst direction vs 4.6 A along the best, the cones' FSC 10.4 x as spread as noise alone makes it - preferred orientation"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "curved Guinier plot: B -317 Å² over the lower half of the fit range, -174 Å² over the upper half. The automatic B -228 Å² sharpens the finest resolutions too much and the middle too little: sharpen again with b_factor between the two, or use the locally filtered map (localres_filtered.mrc)"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": null
+      },
+      "new": {
+        "branch": "rule",
+        "resolution_a": 4.16,
+        "map_model_fsc05_a": 4.426,
+        "cc_mask": 0.7758,
+        "docking": "dock",
+        "dock_log": [
+          "[dock] flipped False, rotation 141.489 deg, scale 0.994, mean FSC 8-3.5 A 0.516"
+        ],
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "map_vs_emdb_masked_fsc05_a": 4.19,
+        "mm_band_means": {
+          "mm_8_5": 0.6824,
+          "mm_5_4": 0.4957,
+          "mm_4_3.5": 0.2576
+        },
+        "correct": true,
+        "wall_min_shared_plus_default": 29.6,
+        "select": {
+          "max_res_a": 15.0,
+          "classes_kept": 13,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "directional FSC: 94% of the cones reach Nyquist (5.85 A): anisotropy is not measured at this pixel size (cFAR / sphericity read as isotropic regardless)"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "narrow range of views: 35% of directions occupied, busiest 10% hold 66% of the particles"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (sphericity 0.95, cFAR 0.35; isotropic half maps at these shells read 0.99 / 0.84): 4.8 A along the worst direction vs 3.8 A along the best, the cones' FSC 12.5 x as spread as noise alone makes it - preferred orientation"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "curved Guinier plot: B -244 Å² over the lower half of the fit range, -98 Å² over the upper half. The automatic B -143 Å² sharpens the finest resolutions too much and the middle too little: sharpen again with b_factor between the two, or use the locally filtered map (localres_filtered.mrc)"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": null
+      }
+    },
+    "10097": {
+      "old": {
+        "branch": "rule",
+        "resolution_a": 6.71,
+        "map_model_fsc05_a": 6.862,
+        "cc_mask": 0.7091,
+        "docking": "dock",
+        "dock_log": [
+          "[dock] flipped True, rotation 11.307 deg, scale 1.019, mean FSC 8-3.5 A 0.119"
+        ],
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "map_vs_emdb_masked_fsc05_a": 6.84,
+        "mm_band_means": {
+          "mm_8_5": 0.195,
+          "mm_5_4": -0.0921,
+          "mm_4_3.5": 0.0151
+        },
+        "correct": true,
+        "wall_min_shared_plus_default": 30.5,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 17,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "the tight-mask FSC (6.58 A) is much finer than the corrected one (7.45 A): the mask correlates the half maps by itself (too sharp an edge, or it cuts density) - a softer or larger mask is safer"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 256, the mask keeps 2.0% of it) - 6% of the 300 cones hold enough independent samples near 6.5 A, each cone's FSC there is noise of +-0.07: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 12.9 - 6.6 A is 4.2 x as spread as noise alone makes it, weakest along (-0.44, 0.17, 0.88) - preferred orientation likely"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": null
+      },
+      "new": {
+        "branch": "rule",
+        "resolution_a": 7.45,
+        "map_model_fsc05_a": 7.77,
+        "cc_mask": 0.628,
+        "docking": "dock",
+        "dock_log": [
+          "[dock] flipped False, rotation 93.125 deg, scale 0.996, mean FSC 8-3.5 A 0.058"
+        ],
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "map_vs_emdb_masked_fsc05_a": 7.29,
+        "mm_band_means": {
+          "mm_8_5": 0.0421,
+          "mm_5_4": -0.0241,
+          "mm_4_3.5": 0.0215
+        },
+        "correct": true,
+        "wall_min_shared_plus_default": 37.0,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 15,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "the tight-mask FSC (6.84 A) is much finer than the corrected one (8.18 A): the mask correlates the half maps by itself (too sharp an edge, or it cuts density) - a softer or larger mask is safer"
+          },
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 116, the mask keeps 1.9% of it) - 0% of the 300 cones hold enough independent samples near 8.2 A, each cone's FSC there is noise of +-0.15: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "initialmodel",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 16.0 - 8.2 A is 6.5 x as spread as noise alone makes it, weakest along (-0.32, 0.21, 0.93) - preferred orientation likely"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 256, the mask keeps 1.9% of it) - 0% of the 300 cones hold enough independent samples near 7.4 A, each cone's FSC there is noise of +-0.11: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 14.6 - 7.5 A is 8.9 x as spread as noise alone makes it, weakest along (0.00, -0.24, 0.97) - preferred orientation likely"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": null
+      }
+    },
+    "10671": {
+      "old": {
+        "branch": "rule",
+        "resolution_a": 8.3,
+        "map_model_fsc05_a": 16.017,
+        "cc_mask": 0.1674,
+        "docking": "fitmodel",
+        "dock_log": [
+          "[dock] flipped False, rotation 141.219 deg, scale 0.966, mean FSC 8-3.5 A 0.004"
+        ],
+        "fit_cc": 0.41274431347846985,
+        "fit_cc_other_hand": 0.39222872257232666,
+        "map_vs_emdb_masked_fsc05_a": 18.67,
+        "mm_band_means": {
+          "mm_8_5": 0.0327,
+          "mm_5_4": 0.0108,
+          "mm_4_3.5": -0.0041
+        },
+        "correct": false,
+        "wall_min_shared_plus_default": 19.3,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 6,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 104, the mask keeps 7.0% of it) - 0% of the 300 cones hold enough independent samples near 10.3 A, each cone's FSC there is noise of +-0.16: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "initialmodel",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 19.9 - 10.3 A is 4.1 x as spread as noise alone makes it, weakest along (0.30, -0.29, 0.91) - preferred orientation likely"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "narrow range of views: 17% of directions occupied, busiest 10% hold 93% of the particles"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "uneven Fourier sampling (SCF 0.05, 37.6% of directions almost empty): the map is smeared along the missing directions whatever its FSC says"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 360, the mask keeps 2.8% of it) - 0% of the 300 cones hold enough independent samples near 10.0 A, each cone's FSC there is noise of +-0.20: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 19.9 - 10.0 A is 3.8 x as spread as noise alone makes it, weakest along (0.57, 0.14, 0.81) - preferred orientation likely"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "curved Guinier plot: B -175 Å² over the lower half of the fit range, -514 Å² over the upper half. The automatic B -358 Å² sharpens the middle resolutions too much and the finest too little: sharpen again with b_factor between the two, or use the locally filtered map (localres_filtered.mrc)"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": null
+      },
+      "new": {
+        "branch": "rule",
+        "resolution_a": 11.95,
+        "map_model_fsc05_a": 14.008,
+        "cc_mask": 0.1954,
+        "docking": "fitmodel",
+        "dock_log": [
+          "[dock] flipped True, rotation 66.931 deg, scale 0.966, mean FSC 8-3.5 A 0.008"
+        ],
+        "fit_cc": 0.4098033010959625,
+        "fit_cc_other_hand": 0.351144939661026,
+        "map_vs_emdb_masked_fsc05_a": 17.58,
+        "mm_band_means": {
+          "mm_8_5": 0.0286,
+          "mm_5_4": 0.0091,
+          "mm_4_3.5": 0.0334
+        },
+        "correct": false,
+        "wall_min_shared_plus_default": 25.3,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 6,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "the tight-mask FSC (8.08 A) is much finer than the corrected one (11.95 A): the mask correlates the half maps by itself (too sharp an edge, or it cuts density) - a softer or larger mask is safer"
+          },
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "mask too tight for the mask correction (phase randomisation from 18.7 A; the corrected FSC dips below 0.143 at 17.6 - 14.9 A, where the mask alone correlates the randomised halves (>= 0.66) and the correction does not measure): the unmasked FSC is used and reported (11.95 A); the masked corrected cu"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "the tight-mask FSC (10.67 A) is much finer than the corrected one (11.95 A): the mask correlates the half maps by itself (too sharp an edge, or it cuts density) - a softer or larger mask is safer"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "mask too tight for the mask correction (phase randomisation from 18.7 A; the corrected FSC dips below 0.143 at 17.6 - 15.7 A, where the mask alone correlates the randomised halves (>= 0.66) and the correction does not measure): the unmasked FSC is used and reported (11.95 A); the masked corrected cu"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "mask too tight for the mask correction (phase randomisation from 18.7 A; the corrected FSC dips below 0.143 at 17.6 - 16.6 A, where the mask alone correlates the randomised halves (>= 0.66) and the correction does not measure): the unmasked FSC is used and reported (11.95 A); the masked corrected cu"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "Guinier fit on 0 shells, r² nan: the B-factor is uncertain; set b_factor yourself"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": null
+      }
+    },
+    "10345": {
+      "old": {
+        "branch": "rule",
+        "resolution_a": 13.36,
+        "map_model_fsc05_a": 23.512,
+        "cc_mask": 0.1676,
+        "docking": "fitmodel",
+        "dock_log": [
+          "[dock] flipped True, rotation 167.937 deg, scale 1.001, mean FSC 8-3.5 A 0.004"
+        ],
+        "fit_cc": 0.5272127985954285,
+        "fit_cc_other_hand": 0.49964457750320435,
+        "map_vs_emdb_masked_fsc05_a": 48.42,
+        "mm_band_means": {
+          "mm_8_5": -0.0391,
+          "mm_5_4": -0.0171,
+          "mm_4_3.5": 0.0011
+        },
+        "correct": false,
+        "wall_min_shared_plus_default": 26.0,
+        "select": {
+          "max_res_a": 15.0,
+          "classes_kept": 23,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 134, the mask keeps 9.3% of it) - 0% of the 300 cones hold enough independent samples near 10.2 A, each cone's FSC there is noise of +-0.08: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "initialmodel",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 20.4 - 10.2 A is 8.1 x as spread as noise alone makes it, weakest along (-0.46, -0.73, 0.51) - preferred orientation likely"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 288, the mask keeps 6.3% of it) - 0% of the 300 cones hold enough independent samples near 13.4 A, each cone's FSC there is noise of +-0.14: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 27.7 - 13.4 A is 3.5 x as spread as noise alone makes it, weakest along (-0.37, -0.88, 0.28) - preferred orientation likely"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "Guinier fit on 0 shells, r² nan: the B-factor is uncertain; set b_factor yourself"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": null
+      },
+      "new": {
+        "branch": "rule",
+        "resolution_a": 9.22,
+        "map_model_fsc05_a": 31.351,
+        "cc_mask": 0.1065,
+        "docking": "fitmodel",
+        "dock_log": [
+          "[dock] flipped True, rotation 110.476 deg, scale 0.996, mean FSC 8-3.5 A 0.003"
+        ],
+        "fit_cc": 0.2897091507911682,
+        "fit_cc_other_hand": 0.2861557602882385,
+        "map_vs_emdb_masked_fsc05_a": 77.47,
+        "mm_band_means": {
+          "mm_8_5": -0.0239,
+          "mm_5_4": 0.0009,
+          "mm_4_3.5": 0.0235
+        },
+        "correct": false,
+        "wall_min_shared_plus_default": 28.0,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 3,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 134, the mask keeps 8.6% of it) - 1% of the 300 cones hold enough independent samples near 9.2 A, each cone's FSC there is noise of +-0.06: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "initialmodel",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 18.4 - 9.2 A is 12.4 x as spread as noise alone makes it, weakest along (0.13, 0.44, 0.89) - preferred orientation likely"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "narrow range of views: 8% of directions occupied, busiest 10% hold 99% of the particles"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "uneven Fourier sampling (SCF 0.04, 47.4% of directions almost empty): the map is smeared along the missing directions whatever its FSC says"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 288, the mask keeps 8.1% of it) - 1% of the 300 cones hold enough independent samples near 9.1 A, each cone's FSC there is noise of +-0.06: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 18.4 - 9.0 A is 13.2 x as spread as noise alone makes it, weakest along (0.15, 0.17, 0.97) - preferred orientation likely"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "2.8 % of the low-passed density lies outside the mask: it cuts the particle. Make the mask larger (MaskCreate: extend, a lower threshold)"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "Guinier fit on 4 shells, r² 0.96: the B-factor is uncertain; set b_factor yourself"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": null
+      }
+    },
+    "10444": {
+      "old": {
+        "branch": "rule",
+        "resolution_a": 5.4,
+        "map_model_fsc05_a": 76.506,
+        "cc_mask": 0.2035,
+        "docking": "fitmodel",
+        "dock_log": [
+          "[dock] flipped False, rotation 179.928 deg, scale 0.977, mean FSC 8-3.5 A 0.058"
+        ],
+        "fit_cc": 0.3192298412322998,
+        "fit_cc_other_hand": 0.3072737455368042,
+        "map_vs_emdb_masked_fsc05_a": 63.74,
+        "mm_band_means": {
+          "mm_8_5": 0.1103,
+          "mm_5_4": 0.0656,
+          "mm_4_3.5": 0.0449
+        },
+        "correct": false,
+        "wall_min_shared_plus_default": 23.1,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 25,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "duplicates",
+            "text": "20,375 of 59,843 particles were duplicates (centres < 55 A apart): the picks may be too dense, and the reported resolution can look fine on a wrong map. Check the map against a known one, or pick again with a larger diameter or spacing"
+          },
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 112, the mask keeps 8.2% of it) - 0% of the 300 cones hold enough independent samples near 6.6 A, each cone's FSC there is noise of +-0.07: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "initialmodel",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 13.3 - 6.6 A is 15.6 x as spread as noise alone makes it, weakest along (0.79, -0.13, 0.60) - preferred orientation likely"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "narrow range of views: 79% of directions occupied, busiest 10% hold 70% of the particles"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "uneven Fourier sampling (SCF 0.46, 0.0% of directions almost empty): the map is smeared along the missing directions whatever its FSC says"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "the corrected FSC rises again past its 0.143 crossing (5-shell mean 0.17 at 4.62 A): the half maps correlate there beyond what phase randomisation removes (a mask edge across density or a sharp one, or content both half maps were given): the resolution is read from the curve before the rise (fsc_gua"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 384, the mask keeps 7.2% of it) - 16% of the 300 cones hold enough independent samples near 5.4 A, each cone's FSC there is noise of +-0.06: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 10.6 - 5.4 A is 20.5 x as spread as noise alone makes it, weakest along (0.04, 0.28, 0.96) - preferred orientation likely"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "curved Guinier plot: B -317 Å² over the lower half of the fit range, -25 Å² over the upper half. The automatic B -211 Å² sharpens the finest resolutions too much and the middle too little: sharpen again with b_factor between the two, or use the locally filtered map (localres_filtered.mrc)"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": null
+      },
+      "new": {
+        "branch": "rule",
+        "resolution_a": 3.54,
+        "map_model_fsc05_a": 21.217,
+        "cc_mask": 0.3026,
+        "docking": "fitmodel",
+        "dock_log": [
+          "[dock] flipped True, rotation 10.473 deg, scale 0.994, mean FSC 8-3.5 A 0.218"
+        ],
+        "fit_cc": 0.42947161197662354,
+        "fit_cc_other_hand": 0.29864948987960815,
+        "map_vs_emdb_masked_fsc05_a": 39.84,
+        "mm_band_means": {
+          "mm_8_5": 0.2272,
+          "mm_5_4": 0.198,
+          "mm_4_3.5": 0.1834
+        },
+        "correct": false,
+        "wall_min_shared_plus_default": 30.9,
+        "select": {
+          "max_res_a": 10.0,
+          "classes_kept": 15,
+          "of": 50
+        },
+        "warnings": [
+          {
+            "job": "initialmodel",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 112, the mask keeps 5.0% of it) - 0% of the 300 cones hold enough independent samples near 5.8 A, each cone's FSC there is noise of +-0.08: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "initialmodel",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 11.4 - 5.8 A is 13.3 x as spread as noise alone makes it, weakest along (0.32, 0.28, 0.91) - preferred orientation likely"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (sphericity 0.78, cFAR 0.01; isotropic half maps at these shells read 0.98 / 0.80): 12.5 A along the worst direction vs 3.0 A along the best, the cones' FSC 32.3 x as spread as noise alone makes it - preferred orientation"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "curved Guinier plot: B -216 Å² over the lower half of the fit range, -48 Å² over the upper half. The automatic B -70 Å² sharpens the finest resolutions too much and the middle too little: sharpen again with b_factor between the two, or use the locally filtered map (localres_filtered.mrc)"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "Guinier fit on 59 shells, r² 0.67: the B-factor is uncertain; set b_factor yourself"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": null
+      }
+    },
+    "10031": {
+      "old": {
+        "branch": "helical_other_twist",
+        "resolution_a": 6.87,
+        "map_model_fsc05_a": 7.778,
+        "cc_mask": 0.7174,
+        "docking": "fitmodel",
+        "dock_log": [
+          "[dock] flipped True, rotation 167.97 deg, scale 1.034, mean FSC 8-3.5 A 0.010"
+        ],
+        "fit_cc": 0.8035158514976501,
+        "fit_cc_other_hand": 0.36681321263313293,
+        "map_vs_emdb_masked_fsc05_a": 6.72,
+        "mm_band_means": {
+          "mm_8_5": 0.2121,
+          "mm_5_4": 0.0758,
+          "mm_4_3.5": 0.0607
+        },
+        "correct": true,
+        "wall_min_shared_plus_default": 35.3,
+        "select": {
+          "max_res_a": 15.0,
+          "classes_kept": 4,
+          "of": 48
+        },
+        "warnings": [
+          {
+            "job": "refine3d",
+            "kind": "helical_start",
+            "text": "started from a featureless cylinder: a wrong map can report the same resolution. Compare it with a known map or model (3 random starts were tried, the best-fitting one kept; 1 of the other 2 gave the same map)"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 288, the mask keeps 2.9% of it) - 0% of the 300 cones hold enough independent samples near 6.7 A, each cone's FSC there is noise of +-0.08: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 13.2 - 6.7 A is 1.8 x as spread as noise alone makes it, weakest along (0.95, -0.32, 0.05) - preferred orientation likely"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "61.5 % of the low-passed density lies outside the mask: it cuts the particle. Make the mask larger (MaskCreate: extend, a lower threshold)"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "single-shell drops of the unmasked FSC at [60.48] A: a reconstruction artifact, not signal"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": [
+          {
+            "branch": "helical",
+            "res": 8.89,
+            "mm": 12.938,
+            "correct": false
+          }
+        ]
+      },
+      "new": {
+        "branch": "helical",
+        "resolution_a": 4.26,
+        "map_model_fsc05_a": 7.164,
+        "cc_mask": 0.7961,
+        "docking": "dock",
+        "dock_log": [
+          "[dock] flipped True, rotation 66.746 deg, scale 0.979, mean FSC 8-3.5 A 0.305"
+        ],
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "map_vs_emdb_masked_fsc05_a": 4.38,
+        "mm_band_means": {
+          "mm_8_5": 0.389,
+          "mm_5_4": 0.2421,
+          "mm_4_3.5": 0.1302
+        },
+        "correct": true,
+        "wall_min_shared_plus_default": 24.4,
+        "select": {
+          "max_res_a": 15.0,
+          "classes_kept": 39,
+          "of": 48
+        },
+        "warnings": [
+          {
+            "job": "refine3d",
+            "kind": "helical_start",
+            "text": "started from a featureless cylinder: a wrong map can report the same resolution. Compare it with a known map or model (3 random starts were tried, the best-fitting one kept; 2 of the other 2 gave the same map)"
+          },
+          {
+            "job": "refine3d",
+            "kind": "other",
+            "text": "directional FSC not measured: too few independent Fourier samples per cone (box 288, the mask keeps 2.9% of it) - 20% of the 300 cones hold enough independent samples near 4.3 A, each cone's FSC there is noise of +-0.06: no cFAR, sphericity or per-cone resolution"
+          },
+          {
+            "job": "refine3d",
+            "kind": "anisotropy_views",
+            "text": "anisotropic resolution (its size not measured): the cones' FSC in 8.4 - 4.3 A is 4.4 x as spread as noise alone makes it, weakest along (0.58, 0.81, 0.08) - preferred orientation likely"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "61.5 % of the low-passed density lies outside the mask: it cuts the particle. Make the mask larger (MaskCreate: extend, a lower threshold)"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "curved Guinier plot: B -518 Å² over the lower half of the fit range, -126 Å² over the upper half. The automatic B -254 Å² sharpens the finest resolutions too much and the middle too little: sharpen again with b_factor between the two, or use the locally filtered map (localres_filtered.mrc)"
+          },
+          {
+            "job": "sharpen",
+            "kind": "other",
+            "text": "local FSC is windowed and not phase-randomization corrected; local estimates are approximate"
+          }
+        ],
+        "other_branches": []
+      }
+    }
+  }
+}

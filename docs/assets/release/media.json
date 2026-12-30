@@ -1,68 +1,32 @@
 {
- "note": "Celeris 0.4 release videos: real Celeris outputs on public data; every number with its source. Loops (reel/) are 30 fps and close on themselves; the videos carry no burned-in caption (use title / detail). The hero movie (hero, with its square cut hero_square) has its captions burned in.",
+ "note": "Celeris release videos: real Celeris outputs on public data; every number with its source. Loops (reel/) are 30 fps and close on themselves; the videos carry no burned-in caption (use title / detail). The hero movie (hero, with its square cut hero_square) has its captions burned in.",
  "items": [
   {
    "video": "hero.mp4",
    "webm": "hero.webm",
    "poster": "hero_poster.jpg",
-   "title": "Celeris 0.4: 24 movies to a 2.90 Å map of β-galactosidase in 7.1 min of job run time",
-   "detail": "β-galactosidase, RELION 5 tutorial data (EMPIAR-10204), processed in Celeris from movies to map in one project: a raw movie frame, the motion-corrected micrograph and its picks, the 2D class averages forming iteration by iteration and the classes kept by the automatic selection, the ab initio map growing from a random start (then D2), refinement with its half-map FSC, the final 2.90 Å map (corrected masked FSC 0.143, 5,100 particles, D2; coloured by the four chains of the fitted PDB 6CVM) and a close-up of residues 396-401 of one chain in a mesh of the sharpened map. 7.1 min of summed job run time on one RTX PRO 4000 Blackwell (a development version, before the release defaults of Refine3D). The ab initio map came out in the hand PDB 6CVM fits; no map was flipped. Every picture is a Celeris output.",
+   "title": "Celeris: 24 movies to a map of β-galactosidase",
+   "detail": "β-galactosidase, RELION 5 tutorial data (EMPIAR-10204), processed in Celeris from movies to map in one project: a raw movie frame, the motion-corrected micrograph and its picks, the 2D class averages forming iteration by iteration and the classes kept by the automatic selection, the ab initio map growing from a random start (then D2), refinement with its half-map FSC, the final map (D2; coloured by the four chains of the fitted PDB 6CVM) and a close-up of residues 396-401 of one chain in a mesh of the sharpened map. The movie states no time and no resolution: it is a separate run of the workflow whose timed result (2.82 Å from 5,427 particles in 252 s) the manuscript reports. Every picture is a Celeris output.",
    "captions": [
     "A raw movie frame: β-galactosidase, RELION 5 tutorial data (EMPIAR-10204); one of 24 frames, 1.28 e⁻/Å²",
     "Motion-corrected micrograph: The 24 frames aligned and summed, the CTF fitted; shown phase-flipped and low-pass filtered (about 20 Å)",
-    "Particles picked: 414 on this micrograph; 11,195 on 24 micrographs",
-    "2D classification: 11,195 particles, iteration by iteration: 25 iterations, 89 s on one GPU",
-    "Automatic class selection: 15 of 44 classes kept: 5,753 particles",
-    "Ab initio reconstruction: 7.23 Å: No starting model: a random start refined to a first map, then D2 symmetry. PDB 6CVM fits it in this hand (cc 0.92; mirrored 0.42)",
-    "Refinement: 3.01 Å: 5,125 particles re-extracted at 1.24 Å/px, refined from the ab initio map: 7 iterations, 40 s",
-    "Final map: 2.90 Å: After particle polishing and CTF refinement: 5,100 particles, D2; coloured by the four chains of PDB 6CVM fitted to it (cc 0.88)",
-    "Side chains in the sharpened map: Trp 398 and Tyr 399 on a helix of one chain (residues 396–401): map-model correlation 0.91–0.94, local resolution 2.6–2.8 Å, with the fitted model",
-    "24 movies to a 2.90 Å map in 7.1 min: β-galactosidase, RELION 5 tutorial data (EMPIAR-10204): 5,100 particles in the final map, D2. Resolution: corrected masked FSC 0.143. 7.1 min of job run time: every job on the chain from motion correction to the final refinement, summed."
+    "Particles picked: Picks on one of the 24 micrographs",
+    "2D classification: Class averages, iteration by iteration: 25 iterations",
+    "Automatic class selection: Classes kept by the automatic selection, without a choice by hand",
+    "Ab initio reconstruction: No starting model: a random start refined to a first map, then D2 symmetry",
+    "Refinement: Particles re-extracted at 1.24 Å/px and refined from the ab initio map",
+    "Final map: After particle polishing and CTF refinement, D2; coloured by the four chains of PDB 6CVM fitted to it",
+    "Side chains in the sharpened map: Trp 398 and Tyr 399 on a helix of one chain (residues 396–401), with the fitted model",
+    "24 movies to a map. β-galactosidase, RELION 5 tutorial data (EMPIAR-10204), D2: from motion correction to the fitted model in one project."
    ],
    "data_set": "β-galactosidase, RELION 5 tutorial data (EMPIAR-10204), 24 movies; PDB 6CVM",
    "numbers": [
     {
      "text": "24 movies, 24 frames, 1.28 e/A2",
-     "source": "Import job summary and notes: 24 movies, 24 frames, 0.885 A/px, 200 kV, 1.277 e/A^2 per frame"
-    },
-    {
-     "text": "414 / 11,195 picks on 24 micrographs",
-     "source": "Pick job: picks kept on the micrograph shown (414) and in total (11,195); threshold 0.15 set by hand"
-    },
-    {
-     "text": "2D: 11,195 particles, 44 classes, 25 iterations, 89 s",
-     "source": "Class2D job summary: 88.7 s"
-    },
-    {
-     "text": "15 of 44 classes, 5,753 particles",
-     "source": "Select job (automatic) summary"
-    },
-    {
-     "text": "ab initio 7.23 A, D2",
-     "source": "InitialModel job summary resolution_a; FitModel of PDB 6CVM into it: cc 0.918, other hand 0.415, hand_flipped false"
-    },
-    {
-     "text": "refinement 3.01 A, 5,125 particles, 7 iterations, 40 s",
-     "source": "Refine3D job summary (39.8 s), after Extract at 256 px and 1.2445 A/px recentred by the InitialModel"
-    },
-    {
-     "text": "2.90 A, 5,100 particles, D2",
-     "source": "final Refine3D job summary: corrected masked FSC 0.143, after Polish, Refine3D, CtfRefine"
-    },
-    {
-     "text": "cc 0.88",
-     "source": "FitModel of PDB 6CVM into the final map: cc 0.884, other hand 0.198, map-model FSC 0.5 3.01 A"
-    },
-    {
-     "text": "7.1 min",
-     "source": "sum of the summary seconds of the 13 jobs on the chain from Import to the final Refine3D: 424.8 s; one RTX PRO 4000 Blackwell"
-    },
-    {
-     "text": "close-up: residues 396-401, cc 0.91-0.94, local resolution 2.6-2.8 A",
-     "source": "FitModel per-residue cc 0.909-0.938 and local resolution 2.59-2.77 A of chain A Pro396-Leu401"
+     "source": "records/figures/renders/NOTES_bgal2.md: 24 K2 TIFF movies, 24 frames, 30.6 e/A^2"
     }
    ],
-   "notes": "Every picture is a Celeris output of one project, one connected chain from movies to map; the final map is drawn at a contour enclosing 0.33 x the volume of the 6CVM tetramer. The timed comparison with RELION on the same movies (2.92 A) is another run of this chain.",
+   "notes": "Every picture is a Celeris output of one project, one connected chain from movies to map; the final map is drawn at a contour enclosing 0.33 x the volume of the 6CVM tetramer. The timed comparison with RELION on the same movies is another run of this workflow (the manuscript's 2.82 A).",
    "square": {
     "video": "hero_square.mp4",
     "webm": "hero_square.webm",
@@ -74,24 +38,20 @@
    "webm": "reel/spa.webm",
    "poster": "reel/spa.jpg",
    "title": "Single-particle refinement: TRPV1 in a nanodisc, 2.76 Å",
-   "detail": "EMPIAR-10059, C4, 311,070 particles; 1,200 micrographs to this map in 71 min of job time on one RTX PRO 4500 Blackwell (a development version, before the release defaults of Refine3D). Colour: local resolution 2.4-3.6 Å.",
+   "detail": "EMPIAR-10059, C4, 311,070 particles. Colour: local resolution 2.4-3.6 Å.",
    "data_set": "EMPIAR-10059 (TRPV1 + DkTx in a nanodisc)",
    "numbers": [
     {
      "text": "2.76 Å",
-     "source": "Refine3D job summary resolution_a 2.76 (corrected masked FSC 0.143) of the run shown; docs/benchmark-cryosparc-tutorials.md, TRPV1 table, row 'CtfRefine + Refine3D Membrane or flexible'"
+     "source": "Refine3D job summary resolution_a 2.76 (corrected masked FSC 0.143) of the run shown, a separate run; not shown on the site (the manuscript's Table S2 map is 2.80 Å from 311,298 particles)"
     },
     {
      "text": "311,070 particles",
-     "source": "same job summary, particles 311070 (the doc's table rounds the re-extracted set to 311,298 / 311k; 311,070 = particles used after duplicate removal)"
+     "source": "same job summary, particles 311070 (after duplicate removal); a separate run, not the manuscript's Table S2 map"
     },
     {
      "text": "C4",
      "source": "job summary sym"
-    },
-    {
-     "text": "1,200 micrographs, 71 min of job time, one RTX PRO 4500 Blackwell",
-     "source": "docs/benchmark-cryosparc-tutorials.md, Summary note (one RTX PRO 4500 Blackwell for every job) and TRPV1 table row 'Whole chain 4,256 s (71 min)'; docs/results.md tutorials table row TRPV1"
     },
     {
      "text": "local resolution 2.4-3.6 Å (colour range)",
@@ -177,7 +137,7 @@
    "webm": "reel/helical.webm",
    "poster": "reel/helical.jpg",
    "title": "Helical refinement: tobacco mosaic virus, 2.18 Å",
-   "detail": "EMPIAR-13339, 13,125 segments; map-model FSC 0.5 2.19 Å vs PDB 6SAE; final refinement 73 s on one RTX PRO 6000 Blackwell (a development version, before the release defaults of Refine3D).",
+   "detail": "EMPIAR-13339, 13,125 segments; map-model FSC 0.5 2.19 Å vs PDB 6SAE.",
    "data_set": "EMPIAR-13339 (tobacco mosaic virus); PDB 6SAE",
    "numbers": [
     {
@@ -196,24 +156,12 @@
    "webm": "reel/dashboard.webm",
    "poster": "reel/dashboard.jpg",
    "title": "One dashboard from movies to a map",
-   "detail": "β-galactosidase, EMPIAR-10204: 24 movies, 15 of 44 2D classes chosen automatically, map at 2.90 Å",
+   "detail": "β-galactosidase, EMPIAR-10204: 24 movies, 2D classes chosen automatically, a refined map",
    "data_set": "EMPIAR-10204 (RELION tutorial beta-galactosidase, 24 movies, JEOL CRYO ARM 200 kV, 0.885 A/px); PDB 6CVM",
    "numbers": [
     {
      "text": "24 movies",
      "source": "job 001 Import movies summary (24 movies); job 002 Motion correction & CTF: 24 micrographs"
-    },
-    {
-     "text": "44 2D classes (11,195 particles)",
-     "source": "job 006 2D classification summary: K50 requested, 44 classes kept, 11,195 particles"
-    },
-    {
-     "text": "15 of 44 classes chosen automatically, 5,753 particles",
-     "source": "job 007 Select classes, mode auto (Automatic button on the 2D page; the take shows the same 15-class choice)"
-    },
-    {
-     "text": "2.90 Å",
-     "source": "job 015 Refine3D summary: corrected masked FSC 0.143 = 2.90 Å, 5,105 particles, D2 (shown on the page with the FSC curve)"
     }
    ]
   },
@@ -222,13 +170,9 @@
    "webm": "reel/model_building.webm",
    "poster": "reel/model_building.jpg",
    "title": "Model building against the map",
-   "detail": "β-galactosidase, EMPIAR-10204: PDB 6CVM in the 2.63 Å map; a rotamer outlier refitted, Q-score 0.55 to 0.63, CC 0.83 to 0.87",
+   "detail": "β-galactosidase, EMPIAR-10204: PDB 6CVM in the density-modified map; a rotamer outlier refitted, Q-score 0.55 to 0.63, CC 0.83 to 0.87",
    "data_set": "EMPIAR-10204 (RELION tutorial beta-galactosidase, 24 movies, JEOL CRYO ARM 200 kV, 0.885 A/px); PDB 6CVM",
    "numbers": [
-    {
-     "text": "2.63 Å map",
-     "source": "job 016 Density modification summary: 2.90 to 2.63 Å (density-modified map the model was fitted into)"
-    },
     {
      "text": "PDB 6CVM fitted, 37,062 atoms, CC_mask 0.863",
      "source": "job 017 Fit model into map summary and the editor header"

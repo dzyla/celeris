@@ -54,7 +54,7 @@ Public Image Archive) entry to this machine. The job runs on the CPU beside othe
   file contributes each micrograph's CTF (contrast transfer function) fit resolution, which orders micrographs with equal
   particle counts (finest first). These files are downloaded first and kept, and the job's ranking.csv lists the rank
   of every micrograph. On EMPIAR-10489, the best 1000 of 4,887 micrographs contain 14,884 of the 39,687 particles of
-  its two final classes.
+  its two final classes ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)).
 - `dest`: empty means downloads/EMPIAR-<id> in the project (not data/, which a purge empties). Any other folder, e.g. on
   another disk, may be given. The entry's folder structure is kept below it. The form compares the size of the
   selection with the free space at the destination. The job checks the space again before downloading and, if it is
@@ -77,7 +77,7 @@ Public Image Archive) entry to this machine. The job runs on the CPU beside othe
   ETag or Last-Modified of the answer that brought them); otherwise it is fetched from the start. A folder holds one
   entry's download: another entry is refused there. A file that fails is fetched again, also when a later
   download finds it damaged in the folder. Partial files are kept as .part, with a record of the parts already
-  downloaded; a .part file without that record (left by another program or an older version) is fetched again from
+  downloaded; a .part file without that record (left by another program) is fetched again from
   the start, because nothing shows that it holds no gaps. The modification times of downloaded files are not changed.
 - *Stop* keeps the files received so far. *Resume* continues the same job from the partial files. Verified files are
   not downloaded again, and partial files are compared with the server (size, ETag) before the download continues.
@@ -160,7 +160,7 @@ A mask marks the part of the box that holds the particle, or the part of it a jo
 soft solvent mask to measure the FSC and to suppress noise outside the particle; a focused refinement, a particle
 subtraction or a variability analysis uses a mask around one part. Refinements make their own solvent mask (see the end
 of this section), so a **Create mask** job is needed for a fixed mask, a focused mask, or a mask that removes a part such
-as a detergent micelle. The [masks and sharpening wiki page](/docs/wiki/masks-sharpening) explains why the edge must be
+as a detergent micelle. The [masks and sharpening wiki page](wiki/masks-sharpening.md) explains why the edge must be
 soft and how a mask changes the FSC.
 
 **Create mask** (`MaskCreate`) runs on any job with a map. The map is low-pass filtered (`lowpass_a`; 0 = 1.5 × its
@@ -196,12 +196,13 @@ Three purposes, each with a built-in preset:
   resolved density which a single threshold drops is kept. Everything the usual mask contains stays in. This is the
   mask to give Modes3D.
 
-Pieces of the solid or variable part smaller than `local_res_min_a3` (10,000 Å³) are removed, and `max_pieces` applies to
-that part. The job page reports the volume of the part as a percentage of the usual mask, the mean local resolution
+Pieces of the solid or variable part smaller than `local_res_min_a3` (10,000 Å³) are removed, and `max_pieces` applies
+to that part. The job page reports the volume of the part as a percentage of the usual mask, the mean local resolution
 inside and outside it, and draws the histogram of local resolution in the usual mask with the cut. On a CB1–G-protein
 complex (EMPIAR-10288, 3.51 Å, 6N4B fitted) the solid half held 94.8 % of the model's atoms (the usual mask 97.0 %) at a
-mean local resolution of 3.35 Å against 7.2 Å outside it; the variable 30 % was the detergent micelle (none of the
-model's atoms, 8.4 Å); the whole mask added 4 % to the volume, at a mean local resolution of 8.4 Å.
+mean local resolution of 3.35 Å against 7.2 Å outside it; the variable part (the default 30 % of the mask) was the
+detergent micelle (none of the model's atoms, 8.4 Å); the whole mask added 4 % to the volume, at a mean local resolution
+of 8.4 Å ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)).
 
 The *mask editor* sets these parameters with the mask displayed on the map. It opens from *Open the mask editor…* on
 the Create mask form, *Make a mask…* on the page of any map job, and *Make one…* beside the mask field of a refinement,
@@ -209,8 +210,8 @@ local refinement, Sharpen, Subtract or variability form. It starts from the sugg
 refinements compute it) and states the values it chose.
 
 - Each change of threshold (noise σ, map value, or a line dragged on the histogram), low-pass filter, extension, soft
-  edge, pieces, regions (centre clicked on the map) or segments is redrawn in under a second for a box of ~250 px, and
-  in 1–2 s at 576 px. The preview is computed on the CPU, never on the queue's GPUs.
+  edge, pieces, regions (centre clicked on the map) or segments is redrawn in under a second (0.08–0.70 s per change on eight CPU
+  threads; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/untraced-rel-044.md)). The preview is computed on the CPU, never on the queue's GPUs.
 - The map can be coloured by the mask (blue inside, red outside) or by segment, or cut to a section showing the mask
   edge.
 - Beside the map the editor reports the mask volume, the fraction of the displayed density inside the mask, the
@@ -259,7 +260,7 @@ A reconstruction is blurred: high-resolution terms are weakened by the detector,
 in the particle poses, roughly as a Gaussian in spatial frequency described by a B-factor. Sharpening fits that
 B-factor from the map's spectrum (the Guinier plot) and reverses it, weighting each shell by its FSC so that noise beyond
 the resolution is not amplified. The local resolution shows which parts of the map are better or worse resolved than
-the global number. The [masks and sharpening wiki page](/docs/wiki/masks-sharpening) gives the equations.
+the global number. The [masks and sharpening wiki page](wiki/masks-sharpening.md) gives the equations.
 
 Every single-particle 3D refinement sharpens its own half maps at the end (`sharpen`), using its own mask, and
 computes the local resolution (`local_res`); a subtomogram refinement computes the local resolution only when its
@@ -280,7 +281,7 @@ masks were the same, the refinement writes mask.mrc alone, and it is the headlin
 no mask, or its mask lies on another grid, the mask is made from the half maps and the job says so (a warning for a
 refinement, a note for an imported map without a mask; a helical refinement whose mask lies on another grid is refused
 instead). `mask` halves always makes the mask from the half maps. The choice of mask alone changed the B-factor by
-0.3 to 2.2 Å² on β-galactosidase (EMPIAR-10204), CB1 (EMPIAR-10288) and T20S (EMPIAR-10025).
+0.3 to 2.2 Å² on β-galactosidase (EMPIAR-10204), CB1 (EMPIAR-10288) and T20S (EMPIAR-10025) ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)).
 
 The local resolution is the FSC of the two half maps in a window of about 7 × the global resolution, centred on grid
 points inside the mask (localres.mrc, Å per voxel), and localres_filtered.mrc is the map filtered at every voxel to it.
@@ -300,11 +301,10 @@ instead; that map leans towards the model and is not used to validate it. The wi
 and its measurements on eleven public data sets.
 
 The Guinier fit starts at 10 Å (`fit_from_a`). On β-galactosidase (EMPIAR-10204) with the detector MTF applied, the
-fitted B-factor was −27 Å², against −31 Å² from relion_postprocess, which also applies the MTF. Without the MTF
-correction the refinement's own fit on the same data read about −53 Å²: the detector's loss of contrast at high
-frequency is then part of the fitted B-factor. The reported resolution is the corrected masked FSC at 0.143, with the
+fitted B-factor is compared with relion_postprocess's, which also applies the MTF. Without the MTF correction the
+fitted B-factor also holds the detector's loss of contrast at high frequency. The reported resolution is the corrected masked FSC at 0.143, with the
 phase-randomisation correction applied from the resolution at which the mask begins to affect the FSC (see the
-[FSC wiki page](/docs/wiki/fsc)); the *Phase randomisation only* number beside it is the one relion_postprocess gives on the same half maps. The local-resolution map can colour the 3D viewer (*Colour by local resolution*).
+[FSC wiki page](wiki/fsc.md)); the *Phase randomisation only* number beside it is the one relion_postprocess gives on the same half maps. The local-resolution map can colour the 3D viewer (*Colour by local resolution*).
 
 ## Density modification
 
@@ -319,15 +319,12 @@ the global per-shell FSC. Because the modified half maps share what
 the prior derives from the common signal, the FSC between them overestimates the resolution. The job therefore reports
 a cross-validated FSC, in which each modified half map is compared with the other, unmodified half map.
 
-- β-galactosidase (EMPIAR-10204), map-model FSC against PDB 6CVM: FSC 0.5 at 3.03 Å before and 2.83 Å after
-  modification.
-- INX-6 (EMPIAR-10291), map-model FSC against PDB 6KFH in the high-resolution band: 0.17 before and 0.22 after.
 - One cycle is applied; additional cycles gave worse maps.
 
 *Solvent mask* (`mask`): auto, input (the input job's mask), or a Create mask job.
 
 Assess the result by the map-model FSC against an independent model (**Map vs model validation**), not by the FSC
-between the modified half maps. The [density modification wiki page](/docs/wiki/densitymodify) describes the model and
+between the modified half maps. The [density modification wiki page](wiki/densitymodify.md) describes the model and
 the measurements.
 
 ## Maps from elsewhere, and map tools
@@ -425,7 +422,8 @@ the measurements.
 - The map is low-passed to `res_a` (8 Å by default), centred on its density, and compared with its own copy turned
   by each rotation of a candidate group. The axes come from a scan of all directions. Each axis also has a control:
   the same axis turned by an angle that belongs to no group. A margin of 1 means the copies match exactly, 0 that
-  they match no better than the control. A group holds when every one of its axes has a margin of at least 0.5.
+  they match no better than the control. A group holds when every one of its axes has a margin of at least 0.5 and every single rotation one of at least
+  0.25.
 - The suggestion is the largest group that holds: its subgroups are listed as holding too (C8 implies C4 and C2).
   The table symmetry_candidates.csv lists every group with its margin, the correlations and the axes found; symmetry.png shows
   the margins and the correlation as a function of the turn about the main axis.
@@ -464,22 +462,26 @@ validation** reports the final numbers. The numbers these jobs report (map-model
 FSC_free, clashscore) are defined under [Validation](#validation).
 
 Fit model into map, Model from sequence, Model interfaces, Ligand report and Find unexplained density are marked
-experimental in the dashboard. On 19 EMDB entries the placement and building did not meet their accuracy targets
-(Fit model into map placed the whole model correctly in 35 of 38 runs, and four wrong placements carried no warning),
-and the reports of the other three have not been benchmarked. Check their results against the map before relying on
-them.
+experimental in the dashboard. On 19 EMDB entries, under rules fixed before the runs, Fit model into map did not meet
+its accuracy target: it placed the whole model correctly in 35 of 38 runs and called the hand correctly in all 38, and
+two jobs placed a wrong copy without a warning. Model from sequence met its precision target (103 of the 113 placed
+fragments within 3 Å of a deposited chain; 103 of the 141 requested fragment copies placed correctly)
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/model-benchmark.md)). The reports of the other
+three have not been compared with another program on independent data. Check their results against the map before
+relying on them.
 
 - **Refine model in map** (`RefineModel`): flexible refinement of a model that is already approximately placed (a **Fit
   model into map** job, a PDB id or a .pdb / .cif file) against any map (`map` input, a class, or `map_path`). It runs
   on one GPU. The stereochemistry is maintained by restraints distributed with Celeris: protein, RNA and DNA, sugars
   and their peptide, phosphodiester, glycosidic and disulfide links, Ramachandran and rotamer terms, and non-bonded
-  contacts with riding hydrogens. A ligand without a restraint entry keeps its input geometry, and the page shows a
-  warning.
+  contacts with riding hydrogens. A ligand without a restraint entry takes the ideal geometry of its PDB Chemical
+  Component Dictionary entry (fetched into the project); one without a usable entry (offline, unknown code, or atom names
+  that do not match the entry's) keeps its input geometry, and the page shows a warning.
 - Disulfides (`disulfides`): with auto (the default) the pairs recorded in the model file (the mmCIF struct conn
   category, PDB SSBOND) are restrained whatever their present distance, together with unrecorded pairs whose SG atoms are closer than
   3 Å; keep uses the records alone and off none. The refined model is written with the bonded pairs as records. In
   6KFH (EMD-9973, 16 disulfides) and 6VXX (EMD-21452, 36), with one SG of every pair turned 60° away, all 16 and 36
-  pairs were back at 2.03 ± 0.07 Å after refinement; a rule by distance alone kept 8 and 15. Pairs that could close but
+  pairs were back at 2.04 ± 0.1 Å after refinement; a rule by distance alone kept 8 and 15 ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)). Pairs that could close but
   are not bonded are listed in the summary and the model report and are never bonded automatically.
 - The refinement itself is local: atoms move by about 1-2 Å. A model of another functional state, or one docked as a
   single rigid body, often has whole domains or subunits several to tens of Å from their density. **Pull displaced
@@ -490,10 +492,9 @@ them.
   `morph_resolution_a` (default the larger of 8 Å and twice the map's resolution). With auto (the default) it runs only when a first pass of the shift field finds at least 1 % of the
   residues displaced by more than 2 Å; deposited models in their own maps (6CVM, 6KFH) show none. The page's
   Refinement section lists the residues moved and, per chain, the correlation at the morph resolution before the
-  morph, after it and after the refinement. On 6CVM in EMD-7770 with one domain of chain A turned 20° (10.7 Å at
-  its centre), the refinement alone left that domain 12.0 Å (C-alpha rmsd) from the deposited model; with the morph
+  morph, after it and after the refinement. On 6CVM in EMD-7770 with one domain of chain A turned 20°, the refinement alone left that domain 12.0 Å (C-alpha rmsd) from the deposited model; with the morph
   it came to 0.14 Å (40 s against 53 s on an RTX 5090); 6KFH in EMD-9973 with chain A moved 10 Å and turned 15° went
-  from 12.3 to 0.33 Å, with CC_mask from 0.779 to 0.823. A chain moved far (tens of Å) can land in density that
+  from 12.3 to 0.33 Å, with CC_mask from 0.779 to 0.823 ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/refinemodel-development.md)). A chain moved far (tens of Å) can land in density that
   is not its own: check the chains with the largest moves, and a low Q-score where the CC rose.
 - A predicted model (AlphaFold DB, AlphaFold, ColabFold, Boltz) can be refined with the prediction as a prior
   (`prior`): its domains, found from the predicted aligned error (PAE) or else from its structure, are first moved as
@@ -505,51 +506,73 @@ them.
   the restraints. The job writes, per residue, how far it moved from the prediction after its domain is superposed and
   whether its Q-score rose there (a per-residue table beside the model). The prior is off by default: on 14 EMDB maps
   at 4.0 - 7.9 Å, started from the AlphaFold DB models, it changed the median C-alpha RMSD to the deposited models by
-  only -0.03 Å and made the map-model FSC worse by more than one Fourier shell on 4 maps; on 14 further maps at
-  5.5 - 8.0 Å it lowered the median C-alpha RMSD by 0.51 Å but made the map-model FSC worse on 6 of them. Turn it on for
+  only -0.03 Å and made the map-model FSC worse by more than one Fourier shell on 4 maps
+  ([data](https://github.com/dzyla/celeris/blob/main/records/data/modelprior-heldout.json)); on 14 further maps at
+  5.5 - 8.0 Å it lowered the median C-alpha RMSD by 0.51 Å but made the map-model FSC worse on 6 of them
+  ([data](https://github.com/dzyla/celeris/blob/main/records/data/modelprior-coarse.json)). Turn it on for
   a predicted model whose domains are known to sit differently in the map, and compare the refined model's FSC and
-  CC_mask with a refinement without it. The [RefineModel wiki page](/docs/wiki/refinemodel) gives the method and the
+  CC_mask with a refinement without it. The [RefineModel wiki page](wiki/refinemodel.md) gives the method and the
   measurements.
 - A model of another functional state, with domains turned and moved by several Å, can be given a global first stage
   (`global_fit`): the map's densest region and the model's residues are compared as two clouds of mass by unbalanced
   entropic optimal transport, at 12, 8 and 6 Å, and the model's domains are moved as rigid bodies, joined softly at
   their boundaries, towards where the transport sends them, from the model as given and `global_starts` - 1 random
   perturbations of it; the result fitting the map best is kept when it beats the model as given. The job then also
-  refines the model as given and keeps the refined model that fits the map better, so the option takes about twice
-  as long or more. It is off by default: on ten EMDB maps (3.3 - 6.5 Å) of four proteins in two to four states, each
+  refines the model as given and keeps the refined model that fits the map better, so the option takes about three
+  times as long (median 3.04 times on the ten maps below). It is off by default: on ten EMDB maps (3.3 - 6.5 Å) of four proteins in two to four states, each
   started from the deposited model of another state, it brought three models 0.7 - 2.9 Å (C-alpha RMSD) closer to the
   map's deposited model, changed each of the others by at most 0.15 Å (the RMSD of none rose by more than 0.03 Å),
   and made the map-model FSC worse by more than
-  one Fourier shell on one map. It is worth trying when the morph leaves domains outside their density.
+  one Fourier shell on one map ([data](https://github.com/dzyla/celeris/blob/main/records/data/globalfit-test.json)). It is worth trying when the morph leaves domains outside their density.
 - The map weight is determined by trial refinements of the whole model at each of three blur levels. The best map fit
   meeting the geometry limits from `target_bonds_a` and `target_angles_deg` is chosen. The longer refinement is checked
   again and can return to a feasible checkpoint. `map_weight` sets a fixed weight instead. `rotamers` shortlists library
   conformations, relaxes them in a fixed shell and compares them with the unchanged conformation using the same refinement
   energy. A supported non-outlier also needs a density gain; an outlier is not forced away from its density to improve its
-  prior. `adp` then refines one B-factor per residue, between 5 Å² and `b_max` (999 Å², the largest value
+  prior. `adp` then refines the B factors, one per residue with each atom's B allowed to differ from it (`adp_atom`,
+  30 by default; 0: one B per residue), between 5 Å² and `b_max` (999 Å², the largest value
   the PDB format holds), smoothed over covalent links. `use_half` refines against one half map, so that the other
   half map measures overfitting in the report (FSC work minus FSC free).
-- **Build missing side chains** (`build_side_chains`, on by default). Models from low-resolution
-  depositions and morphs often contain truncated residues: no atoms past CB (or past CA), or UNK and poly-Ala
-  stretches. After the refinement, each truncated residue of known identity receives its complete side chain from the
-  library's ideal geometry, superposed on its N, CA and C. Its rotamer is chosen as in `rotamers`, and the new side
-  chains are refined locally (each in its zone; residues within 7 Å fixed but restrained). Each side chain is then
-  tested on the half map it was not built against (built against half map 1, tested on half map 2; with `use_half`
-  everything stays on that half, in-sample, so that the other half remains free): the side-chain
-  Q-score against the Q-score expected at the residue's local resolution and against the residue's backbone Q-score,
-  and the map along the side chain against the backbone (N, CA, C) and against the map's standard deviation in the
-  solvent. No side chain is built where the local resolution is coarser than `side_chain_max_res_a` (5 Å by
-  default), where blurred density passes such tests. A residue that fails any of the tests stays exactly as it was (truncated at CB, or at CA when it had no CB). Without half maps the test uses the
-  same map; the page then states that the test was in-sample. UNK residues (and alanines in runs of five or more
-  ALA / UNK) take their identity from `side_chain_sequence` (FASTA, by residue number; a header such as `>A` names
+- **Build missing side chains** (`build_side_chains`, on by default). Models from low-resolution depositions and morphs
+  often contain truncated residues: no atoms past CB (or past CA), or UNK and poly-Ala stretches. After the refinement,
+  each truncated residue of known identity receives its complete side chain from the library's ideal geometry,
+  superposed on its N, CA and C. Its rotamer is chosen as in `rotamers`, and the new side chains are refined locally
+  (each in its zone; residues within 7 Å fixed but restrained). Each side chain is then tested on the half map it was
+  not built against (built against half map 1, tested on half map 2; with `use_half` everything stays on that half,
+  in-sample, so that the other half remains free): the side-chain Q-score against the Q-score expected at the residue's
+  local resolution and against the residue's backbone Q-score, and the map along the side chain against the backbone (N,
+  CA, C) and against the map's standard deviation in the solvent. No side chain is built where the local resolution is
+  coarser than `side_chain_max_res_a` (5 Å by default), where blurred density passes such tests. A residue that fails
+  any of the tests stays exactly as it was (truncated at CB, or at CA when it had no CB). Without half maps the test
+  uses the same map; the page then states that the test was in-sample. UNK residues (and alanines in runs of five or
+  more ALA / UNK) take their identity from `side_chain_sequence` (FASTA, by residue number; a header such as `>A` names
   the chain), else from the sample's sequences (Project > Sample); otherwise they are left as they are. The Refinement
   section of the page shows the counts (truncated, built, kept truncated with the failed tests, not buildable), the
-  residue Q-score of these residues before and after, and a table of every truncated residue; side_chains.csv holds
-  the same table. The thresholds were calibrated on deposited models with half maps
-  (the [RefineModel wiki page](/docs/wiki/refinemodel), *Building missing side chains*). There, built side chains had chi1 within 40° of the deposited side chain in 94 - 99 % of
-  cases at 2.5 - 3 Å, 83 - 92 % at 3.3 - 3.7 Å and 71 - 81 % at 4 - 4.7 Å; about half of the stripped side chains
-  were rebuilt at 3.5 Å and fewer than one in ten whose deposited density is weak. At 4 Å and coarser a built side
-  chain is a plausible rotamer in its density rather than a determined one; inspect those before interpreting them.
+  residue Q-score of these residues before and after, and a table of every truncated residue; side_chains.csv holds the
+  same table. The thresholds were calibrated on deposited models with half maps (the [RefineModel wiki
+  page](wiki/refinemodel.md), *Building missing side chains*). On 28 held-out structures (rule fixed before the
+  runs), built side chains had chi1 within 40° of the deposited side chain in 93 % of cases at 2.0 - 2.75 Å, 89 % at
+  2.75 - 3.5 Å and 73 % at 3.5 - 4.5 Å (84.7 % overall; means over structures); 59 % of the stripped side chains were
+  rebuilt with the right chi1, and 6 % of those in weak deposited density were built
+  ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sidechain-heldout.md)). At 4 Å and coarser a
+  built side chain is a plausible rotamer in its density rather than a determined one; inspect those before interpreting
+  them.
+- **Finalize the model** (`finalize`, off by default). A model that must be complete and consistent: every residue named
+  by the atoms it has and every side chain present. A residue whose atoms do not match its name (a proline with backbone
+  and CB only, a lysine cut at CB, an alanine with a lysine's atoms) takes its type from the sequence when the chain's
+  numbering agrees with `side_chain_sequence` or the sample's sequences, and otherwise from the map: each of the 20 types
+  is placed on the residue's own backbone by the rotamer search and the correlation of its calculated density with the
+  map around the residue decides, with the neighbours' side chains in place. The residue keeps its own name unless
+  another type fits better by a stated margin. Every side chain of the chosen type is then built and fitted to the
+  map, with no acceptance test, wherever the local resolution is finer than `side_chain_max_res_a`; a proline's ring is
+  always built. What cannot be built is named by the atoms present (ALA with a CB, UNK without), or keeps the
+  sequence's name with the reason listed. OXT and the atom order are set, and the report counts rebuilt, renamed and
+  UNK residues and checks the result (`finalize.csv`). Types called from the map are as reliable as the density is
+  resolved: the table gives the call, the runner-up and their score difference per residue.
+  Hydrogens are not kept: the side-chain builder drops them, as the side-chain stage does, so a model with hydrogens
+  comes back without them. Without a sequence, the residue types called from the map are rarely right on real maps
+  at 3 - 4 Å, so there the stage gives a complete and
+  consistent model, not the identity of the residues; with a sequence the names are the sequence's.
 - **Truncate side chains** (`truncate`: off, cb or ca; also on **Fit model into map** and **Model along a motion**).
   After refining and building, cb removes every side chain past CB, and ca keeps the CA atoms alone (a CA trace,
   suitable for maps of about 8 Å and coarser, such as subtomogram averages). `truncate_res_a` limits the truncation to
@@ -561,15 +584,13 @@ them.
   fifth of the model's median backbone density (each measured above the solvent level), with their mean density,
   Q-score and, for a predicted model, pLDDT; the Chains table gives each chain's share of such residues, and To check >
   Low density lists the residues. Nothing is removed: disordered loops and termini, regions not resolved in the map and
-  misplaced parts all read low: on 18 EMDB entries at 2.0 - 4.5 Å (AlphaFold models refined into the maps), 22 % of
-  the residues in such stretches had been modelled by the depositors. A chain of at least 50 residues with a quarter
-  or more of them in stretches is flagged as possibly misplaced, with a warning. On the same entries the flag found 2 of
-  the 4 models with parts left 8.6 - 15 Å from the deposited model and was raised on 1 of the 14 others; a part placed
-  into the wrong density is not flagged.
+  misplaced parts all read low. A chain of at least 50 residues with a quarter or more of them in stretches is flagged
+  as possibly misplaced, with a warning; a part placed into the wrong density is not flagged.
 - Output: fitted.cif / fitted.pdb (a model input for any job that takes one), refinement.json (geometry and the weight
   trials per level) and the full report described below. Hydrogens are used only during the run as riding atoms. None
   are written, and hydrogens in the input are removed. Each chain is refined against its own map density; copies are
-  not constrained by non-crystallographic symmetry (NCS).
+  restrained to each other only with `ncs` (restraints) or `symmetry` (strict symmetry the user states), both off by
+  default.
 - PDB/mmCIF import and export preserve alternate-conformer identifiers and occupancy. Coordinate and B fitting use
   occupancy. The restraints hold one position per named atom, so a model with alternate conformers is refined one
   conformer at a time: by default (`conformer` empty or `auto`) each residue's highest-occupancy conformer is refined
@@ -585,7 +606,7 @@ them.
   default way: it edits the main conformer and every saved, exported or autosaved model carries the others (a residue
   mutated or deleted drops its other conformers).
 - Before a deposition, compare the result with phenix.real_space_refine for the case at hand. The measured comparison
-  on public EMDB entries is on the [RefineModel wiki page](/docs/wiki/refinemodel) (*Reading the results*).
+  on public EMDB entries is on the [RefineModel wiki page](wiki/refinemodel.md) (*Reading the results*).
 - The finished job opens in Exemplar, the model editor (next section), to check the model residue by residue and
   correct it by hand.
 
@@ -595,7 +616,7 @@ Exemplar is the model editor of Celeris. It shows an atomic model in its map, li
 geometry rule or fits the map poorly, proposes the fix to try first, and runs that fix as a live refinement of a small
 zone that the user watches and accepts or rejects. It also builds what the model lacks (residues, side chains, sugars,
 waters, ligands) and saves the edited model as a new job. It opens from a finished Refine model in map, Fit model into
-map or Model from sequence job, and runs as a command of its own for a map and a model outside a Celeris project.
+map, Model from sequence or Structor job, and runs as a command of its own for a map and a model outside a Celeris project.
 
 ### A first session
 
@@ -614,8 +635,7 @@ map or Model from sequence job, and runs as a command of its own for a map and a
 
 A model job's page opens on a light first screen that loads neither the map nor the editor: the key numbers
 (map-model FSC, CC_mask, Q-score, Ramachandran and rotamer outliers, clashscore), the residues to check, the files to
-download and, below them, the job's figures, files, log and settings. It answers within about two seconds even for a
-large map. Two buttons load the rest:
+download and, below them, the job's figures, files, log and settings. Two buttons load the rest:
 
 - *Show model in map* opens the model in its map (a 3D view to turn and zoom), the Numbers (for a refinement the input
   model, the refined model and the change for each number, better or worse by its direction, and an edited column
@@ -641,8 +661,8 @@ when the model has been scored. The model is scored in the map as it is, not ref
 `score_only`; the model must already lie in the map's frame), with the quick report (`all_atom` off: heavy-atom
 contacts, named so, instead of the clashscore, which takes most of the report's time; the editor then computes the
 clashscore itself); a job saved from the editor, and
-`exemplar export`, have the full report. A model that is already a finished Refine model in map, Fit model into map or
-Model from sequence job opens at once. With a map and no model, a model is first built into the map from the sequence
+`exemplar export`, have the full report. A model that is already a finished Refine model in map, Fit model into map,
+Model from sequence or Structor job opens at once. With a map and no model, a model is first built into the map from the sequence
 (Model from sequence) and Exemplar opens on it.
 
 ### The layout
@@ -682,7 +702,7 @@ green when better and orange when worse. The numbers are not repeated elsewhere 
   point, versions) and Maps (the maps shown and the one refined against; the header names it). The side panels are as wide as their edge is dragged (double-click: back to the default); the view
   takes the rest.
 - Selection. A click chooses the current residue; Shift-click (or Alt-click) another residue of the same chain, in the
-  view or in the sequence, selects the residues between them. Shift+E selects the residue's helix, strand or loop,
+  view or in the sequence, selects the residues between them. Shift+E (in the Fix and Build modes) selects the residue's helix, strand or loop,
   Shift+O its structural domain (the chain's contact graph cut where its modularity is highest), Shift+C its chain. The
   selected residues are tinted in the view and outlined in the sequence before anything runs; Rigid fit, Morph and Refine
   (keys Shift+J, d, r) then act on exactly them, and Esc clears the selection. Shift+T refines the current residue with its
@@ -705,15 +725,17 @@ green when better and orange when worse. The numbers are not repeated elsewhere 
   applied (stale); a new run tries it again. Keep as is, on the chosen queue row or on a review item, marks a residue as
   an intended outlier: it is left out of later Fix all runs, kept with the edit session and listed in the Deposition
   check. A run works on the CPU (four threads): one residue's zone is small, and on chain A of 6CVM in its 1.9 Å map
-  (EMD-7770) the same 25 residues took 9.9 s each on the CPU and 27.3 s each on an RTX 5080. Cancel stops a run after
+  (EMD-7770) the same 25 residues took 9.95 s each on the CPU and 27.3 s each on an RTX 5080. Cancel stops a run after
   the current residue. On that chain, with 15 residues displaced by hand (a flipped peptide, a side chain turned or
   shifted, a Cβ moved, a twisted peptide), the run went through the 76 residues listed (15 displaced, 61 as deposited):
   26 improved, 4 likely genuine (a cis peptide, two CaBLAM outliers and a Cα-geometry outlier, Q-scores 0.76 - 0.77), 29 not improved,
   and 17 fixed on the way by an earlier item; accepting the 26 improved items (1.2 s, none refused) removed the problems
-  of 13 of the 15 displaced residues and brought the chain's problems from 130 to 52 (11 minutes on four CPU threads).
+  of 13 of the 15 displaced residues and brought the chain's problems from 130 to 52 (11 minutes on four CPU threads;
+  [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)).
 - Whole model. The same tools, coarse to fine, on the whole model chain by chain, chosen chains, a selection or the eight
-  worst regions of the queue. Each step is kept only when it improves the model (CC_mask and Q-score up, outliers and
-  clashes not up, geometry within targets). At the end: keep, keep but restore the residues fixed by hand that the run
+  worst regions of the queue. Each step is kept only when its weighted change is a gain (100 ΔCC_mask + 100 ΔQ-score
+  − 0.5 ΔRamachandran outliers − 0.25 Δrotamer outliers − 0.2 Δclashscore above 0) and the geometry stays within a
+  bond rmsd of 0.025 Å and an angle rmsd of 2.5°. At the end: keep, keep but restore the residues fixed by hand that the run
   changed, or discard (the model before the run, kept as a version). While it runs, the view follows the target being
   worked on (centred, framed and tinted; Follow switches this off), and the panel shows the step, the target (k of n), the
   time per target, the time left and each finished step's change in CC_mask and Q-score, kept or undone. A whole-model
@@ -741,13 +763,15 @@ green when better and orange when worse. The numbers are not repeated elsewhere 
   Move onto it moves the selection onto the other model as one edit (Ctrl+Z takes it back): by one rigid transform, or
   in a flexible fit each domain by its own (the joins between domains are then refined by hand). Superposing copy B on
   copy A shows where the two NCS copies differ; moving a domain onto a reference placed in the same map puts it where
-  the reference has it. The alignments are those of the Studio: the pdb_align package when it is installed
-  (`pip install git+https://github.com/dzyla/pdb_align`, not on PyPI); without it, residues are paired by sequence and fitted by one least-squares fit (RMSD
-  only, and no structure or flexible pairing). On two copies of a 45-residue fragment, one turned 30° and moved 25 Å,
-  a comparison took under 0.1 s and the moved copy lay on the other within 0.01 Å.
-- Jobs (a tab on the right). Three longer tools run as jobs of the project's queue on the model as it is when started
+  the reference has it. The alignments are those of the Studio: the pdb_align package, installed with Celeris; if it is missing,
+  residues are paired by sequence and fitted by an iterative least-squares fit on the matched core (RMSD only, and no
+  structure or flexible pairing). On two copies of a fragment, one turned 30° and moved 25 Å, the
+  moved copy lay on the other within 0.01 Å (measured by
+  tests/test_modelsuperpose.py::test_compare_a_copy_and_move_it_onto_the_other).
+- Jobs (a tab on the right). Four longer tools run as jobs of the project's queue on the model as it is when started
   (every accepted edit), while Exemplar stays open and editable: Find unexplained density, Refine model in map on the
-  whole model, and Map vs model validation (the full report). Each start writes the edited model beside the edits,
+  whole model, Map vs model validation (the full report) and Build model (Structor) on the map the model is edited in.
+  Each start writes the edited model beside the edits,
   queues the job with the edit job's map and resolution, and records it in the audit trail; the job also has its own
   page. The tab lists the jobs started from this editor with their status and time; a queued or running job can be
   cancelled there. A finished job's result opens in the tab and is marked when edits were made after it started:
@@ -758,7 +782,7 @@ green when better and orange when worse. The numbers are not repeated elsewhere 
   left as they are by Take all and Take chain, and are taken only one by one); the validation shows the report's
   numbers (with the all-atom clashscore, CaBLAM and EMRinger, which the health bar does not hold) and its residues with
   problems, worst first, each a link to the residue. A model placed by Fit model into map in the mirrored map runs only
-  the refinement from this tab, since the other two read the map file as it is.
+  the refinement from this tab, since the other three read the map file as it is.
 
 The sequence viewer under the view shows each chain coloured by Q-score, CC, problems or B-factor; a click goes to the
 residue, Shift-click chooses a range for the tools. Expanded, it aligns the chain with the sample's sequence (or a pasted
@@ -772,11 +796,11 @@ with a starting map weight of 20 (the **Map weight** slider scales it), so that 
 corrected before any whole-model refinement.
 
 - Choose a residue by clicking it in the view, in the sequence strip below the view (Shift-click there for a range)
-  or in the **Problems** list, then press **Refine** (R). Every residue with an atom within the displayed **Radius** (Å)
-  moves. The surrounding residues stay fixed but keep their bond, angle, Ramachandran and contact restraints to the
+  or in the **Problems** list, then press **Refine**. Every residue with an atom within the displayed **Radius** (Å) of the
+  chosen residue's centre moves (key r refines the residue alone, Shift+R the residues within 4.5 Å of its centre). The surrounding residues stay fixed but keep their bond, angle, Ramachandran and contact restraints to the
   moving zone, so the zone boundary cannot break.
-- The refinement runs continuously, and the atoms move in the view as it proceeds (~25–40 updates per second on the
-  CPU for a 10 Å zone), until **Accept** (Enter or A) or **Reject** (Esc or X, which restores the previous state).
+- The refinement runs continuously, and the atoms move in the view as it proceeds, until **Accept** (Enter or a) or
+  **Reject** (Esc, which restores the previous state).
 - While it runs, Ctrl-drag (⌘-drag on a Mac) any atom of the zone. A spring pulls the atom toward the pointer and the
   rest of the zone follows. After release the zone settles again. The indicator by the buttons is amber while
   refining, pink while pulling and green when settled. It shows the zone's values before and now: Q-score,
@@ -788,7 +812,7 @@ corrected before any whole-model refinement.
 - While a zone is open (refining, settled, or a proposal waiting for **Accept**), clicks in the view act only on the
   zone's atoms: a click, double-click or middle-click chooses or centres a residue of the zone, and a pull, a **Tug**
   drag or a move drag starts only on one of its atoms (the zone atom nearest the pointer; of atoms drawn on top of one
-  another, the front one). A click, pull or pointer key (R, x, t, h) on any other residue does nothing; the message
+  another, the front one). A click, pull or pointer key (r, x, t, h) on any other residue does nothing; the message
   line says that it is outside the refining zone, and Enter or Esc closes the zone first. Lists, the sequence strip,
   the fix queue and n / p / Space still choose any residue, and R with the pointer on that chosen residue keeps the
   open edit and refines there when *Keep and go on* is on.
@@ -816,14 +840,14 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
 | left-drag | turn the view |
 | right-drag (down / up) | zoom in / out |
 | middle-drag, or Shift-drag | move the view |
-| wheel | the map's contour level, 0.1 rmsd a notch, shown over the view; the level is kept for this job in this browser |
-| Shift+wheel or Ctrl+wheel | zoom |
+| wheel | the map's contour level, 0.1 rmsd a step (about two steps per notch of a mouse wheel), shown over the view; the level is kept for this job in this browser |
+| Shift+wheel or Ctrl+wheel | zoom; with a slab or section shown, Shift+wheel moves it through the map and Ctrl+wheel changes its thickness |
 | click | choose a residue (the view stays) |
 | double-click or middle-click | centre on the residue (the zoom kept); double-click on empty space: the whole model |
 | Space / Shift+Space | the next / previous residue, centred |
 | ← → | the next / previous residue |
-| r or x / t / h | refine the residue / it and its neighbours in sequence (triple) / with the residues touching it - the residue under the pointer, else the one nearest the view's centre, else the chosen one (Coot 0.9.8's keys) |
-| R / B | refine / regularize a 4.5 Å sphere there |
+| r or x / t / h | refine the residue / it and its neighbours in sequence (triple) / with the residues that have an atom within 2 Å of its centre - the residue under the pointer, else the one nearest the view's centre, else the chosen one (Coot 0.9.8's keys) |
+| R / B | refine / regularize the residues with an atom within 4.5 Å of the residue's centre (a 9 Å sphere) |
 | j / J | auto-fit the rotamer / rigid-body fit the zone (rotation and shift into the map) |
 | q | flip the peptide after the residue |
 | Q, or `,` `.` | the residue's rotamers |
@@ -838,7 +862,7 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
 | Ctrl+Shift-click | pin an atom (pinned atoms never move) |
 | u | **Tug**: a plain drag on an atom pulls it (touchpad, touch screen) |
 | Enter or a / Esc | accept / reject the running refinement (R on a residue chosen in a list or by n / p keeps it and goes on; clicks and pulls outside the open zone do nothing) |
-| M | mutate the chosen residue to the type chosen under **Build** |
+| m | mutate the chosen residue to the type chosen under **Build** |
 | Shift+S / Shift+X | **Form** a disulfide between the chosen cysteine and its partner / **Break** its disulfide |
 | n / p | the next / previous problem |
 | e | environment distances (H-bonds, clashes) of the residue at the centre, on / off |
@@ -847,7 +871,7 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
 | o | the same residue in the next NCS copy |
 | Ctrl+Z / Ctrl+Y | undo / redo |
 | + / − | the map's contour level up / down, 0.1 rmsd a step (on every tab) |
-| f | focus: only the view and the side panel (on every tab; f again restores the page) |
+| f | focus: only the view and the side panel (on every tab; f again restores the page); in Exemplar, *Full window* |
 
 - **Touchpad** (a button at the top right of the view, remembered in this browser) adapts the view to a laptop touchpad,
   which has no middle button and makes right-dragging awkward. One-finger drag turns the view, two-finger scroll moves
@@ -869,8 +893,10 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
 - **Problems**: the whole model checked with the same rules as the Numbers card and the To check list: Ramachandran
   outliers, rotamer outliers (below the 0.3rd percentile of the Top8000 rotamers), CaBLAM outliers (Cα-trace and
   carbonyl conformation below 1 %) and Cα-geometry outliers (below 0.5 %), Cβ deviations of 0.25 Å or more, cis
-  peptides not before a proline, twisted peptides, bond and angle outliers above 4 σ, RNA sugar puckers that disagree
-  with their phosphate (below), clashes, missing atoms and a Q-score more than 0.3 below the value expected at the
+  peptides not before a proline, twisted peptides, bond and angle outliers above 4 σ, cysteine pairs that can close a
+  disulfide but are not bonded, disulfides off their geometry (SG-SG more than 0.1 Å from 2.05 Å, a Cβ-SG-SG angle more
+  than 16° from 103.5°, or |χ3| below 40°), RNA sugar puckers that disagree with their phosphate (below), clashes,
+  waters within 2.2 Å of an N or O (2.8 Å of a C or S) of another residue, missing atoms and a Q-score more than 0.3 below the value expected at the
   resolution. Ramachandran-allowed residues and cis-Pro
   peptides are listed under their own filters but are not counted as problems. The list can be filtered by kind, by
   **New** (introduced by edits) and by **Fixed** (removed by edits). The pucker check is MolProbity's (Chen et al.
@@ -882,19 +908,18 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
   cis peptide is turned trans, a twisted peptide, a Cβ deviation and bond / angle outliers are refined in place, a
   rotamer outlier gets the best-fitting rotamer, Ramachandran outliers, Cα-geometry outliers and Ramachandran-allowed
   residues are rebuilt (**Rebuild**, then the peptide flips and a backrub), CaBLAM outliers get a flip of the peptide
-  before the residue (then the one after it, a rebuild and a backrub), and clashes and low Q are refined in place (with
-  auto-fit, tug or regularize after). This order was measured on β-galactosidase (PDB 6CVM chain A in EMDB map EMD-7770, 1.9 Å) with
+  before the residue (then the one after it, a rebuild and a backrub), clashes are refined in place (then auto-fit), and
+  low Q is refined in place (then auto-fit, tug or a backrub). This order was measured on β-galactosidase (PDB 6CVM chain A in EMDB map EMD-7770, 1.9 Å) with
   problems put in: the first suggestion removed the problem for 81 % of Ramachandran outliers, 89 % of CaBLAM
   outliers, all Cβ deviations, cis peptides, missing atoms, bond outliers and clashes, 80 % of rotamer outliers, 75 % of
-  twisted peptides and low-Q residues, 70 % of angle outliers and 2 of 4 Cα-geometry outliers. With Rebuild tried on every problem in two further runs, it
-  removed 19 of 23 Ramachandran outliers (the flip before: 12 of 23), 4 of 5 Cα-geometry outliers (refinement: 0 of
-  5), 12 of 15 Ramachandran-allowed residues (backrub: 4 of 14) and 15 of 20 CaBLAM outliers (the flip before: 17 of
-  20), so it comes first for the first three kinds; it takes longer (7 - 30 s against 4 s for a flip) and leaves a new
-  problem nearby somewhat more often. A Cβ more than 1 Å off is
+  twisted peptides and low-Q residues, 70 % of angle outliers and 2 of 4 Cα-geometry outliers ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)). Rebuild
+  comes first for Ramachandran outliers, Cα-geometry outliers and Ramachandran-allowed residues; it takes longer than a
+  flip and leaves a new problem nearby somewhat more often. A Cβ more than 1 Å off is
   marked as a possible inverted Cα (D-amino acid); refinement restores the hand under the chirality restraint, and the
   density should be checked there. Each runs as a refinement or a proposal kept by Accept and dropped by Reject. n / p step through the list;
   the problem being worked on stays in it, marked fixed, until n / p move on. After every accepted edit, undo or
-  redo, the residues near the moved atoms are checked again (~0.1 s), so each problem is shown as open, fixed or new.
+  redo, the residues near the moved atoms are checked again (0.04 - 0.14 s on chain A of 6CVM;
+  [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)), so each problem is shown as open, fixed or new.
 
 ### Tools
 
@@ -918,13 +943,13 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
     (the anchor and two residues further in). ▶ (or Shift+Z again) rejects it and starts the next placement, and Accept
     keeps it as one edit. The hinge setting (+1 to +3) also tries anchors that many residues further in. On a
     β-galactosidase model in a 2.6 Å map (D2, four chains), residues 1 - 6 of each chain lay outside their density
-    (per-residue Q −0.05 to 0.37). Swing turned them by 139° about residue 7 (Cα moved 7 Å): the segment's map-model
-    correlation (in a 2.5 Å mask around its atoms) rose from 0.29 to 0.64 in chain A and from 0.27 - 0.29 to 0.64 -
-    0.66 in the other three chains, and its mean Q from 0.11 - 0.15 to 0.40 - 0.45, where a rigid-body fit of the same
-    residues reached a correlation of 0.28 - 0.33 and a flexible fit 0.29 - 0.40. Each chain searched on its own gave the same placement
-    (within 0.2 Å Cα after superposition by the NCS operators). The search took 1 - 8 s on one GPU; on a synthetic map, a
-    C-terminal helix turned by 90° or 120° came back to within 0.4 Å Cα, where a flexible fit alone ended 5.5 Å away.
-  - By hand › Torsions (Shift+E) lists the chosen residue's torsions as sliders: χ1–χ4 of an amino acid, or every
+    (chain A's segment: Q 0.151). Swing turned them about residue 7. In chain A it raised the segment's map-model
+    correlation (in a 2.5 Å mask around its atoms) from 0.292 to 0.639 and its mean Q from 0.151 to 0.451, against
+    0.332 and 0.272 after a rigid-body fit and 0.290 and 0.104 after a flexible fit of the same residues. Each chain
+    searched on its own gave
+    the same placement after superposition by the NCS operators ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)).
+  - By hand › Torsions (Shift+E; in Exemplar's Fix and Build modes, where Shift+E selects the helix, strand or loop, its
+    button) lists the chosen residue's torsions as sliders: χ1–χ4 of an amino acid, or every
     rotatable bond of a ligand or other residue (a bond outside rings with heavy atoms beyond both ends; the smaller
     side turns). Dragging a slider turns that side about its bond, shown as a proposal before Accept; nothing is refined.
   - By hand › Move (Shift+U) is a mode: a drag that starts on an atom moves its zone (the range chosen in the
@@ -953,16 +978,17 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
     it as one edit. It is meant for a stretch in the wrong conformation, which refinement cannot leave: on 6CVM chain A
     in EMD-7770 (1.9 Å), stretches of 4, 6 and 8 residues set straight (Cα 4.9, 8.7 and 14.9 Å rms from the deposited
     model) came back to a median Cα rmsd of 0.28, 0.21 and 0.53 Å with the first candidate and 0.23, 0.21 and 0.52 Å with
-    the best of the first three, where refinement ended at 1.4, 2.1 and 6.1 Å. Smoothly displaced stretches (2 or 4 Å
-    rms) are refined back as well by a zone refinement (0.1 - 0.4 Å) as by a rebuild (0.2 - 0.7 Å). Finding the
-    candidates took a median of 0.7, 1.6 and 5.6 s on the CPU for 4, 6 and 8 residues, the refinement after it 4 - 17 s.
+    the best of the first three, where refinement ended at 1.4, 2.1 and 6.1 Å. Smoothly displaced stretches (4 Å
+    rms) are refined back as well by a zone refinement (0.28 - 0.43 Å) as by a rebuild (0.31 - 0.65 Å). Finding the
+    candidates took a median of 0.7, 1.6 and 5.6 s on the CPU for 4, 6 and 8 residues, the refinement after it 4 - 17 s
+    ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)).
   - **All** refines every chain together (one update every 1.7 s for the 33,000 atoms of the four β-galactosidase
     chains on the CPU, 4 updates per second for one chain of 8,000 atoms). Stop or Reject ends it.
 
 ### Building
 
 - **Build** adds, removes or renames atoms. The restraints are rebuilt for the new model each time (~0.2 s for 9,000
-  atoms), and Undo / Redo and the saved edits move exactly across these changes.
+  atoms; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)), and Undo / Redo and the saved edits move exactly across these changes.
   - **Mutate** changes the chosen residue to another amino acid. The side chain is placed at the library rotamer that
     best fits the map, followed by a running refinement of the residue and its neighbours. Accept keeps the mutation
     and its refinement as one edit; Reject reverts both.
@@ -989,34 +1015,35 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
     CH2 oxygen (O6, Ser OG), the turn of that oxygen. Every glycosidic link is restrained during refinement: the bond, the
     angles at both atoms, the anomeric carbon's chirality (α / β and D / L as in the monomer library) and the
     exo-anomeric torsion.
-  - **Next sugar** (l) follows the glycan trees. From the chosen Asn, Ser, Thr or sugar,
-    every sugar a tree expects next on the whole glycan is fitted, and the first one in the tree's order (core first)
-    that the map supports is added. A fit is supported when its density reaches 0.35 times the median map value at the
-    model's atoms and the map's standard deviation in the solvent next to the model. When none is supported, the
-    message names the best candidate and its density against the level it needed. **Glycan tree** chooses the tree:
-    auto (every tree the built glycan is consistent with), complex (core fucose, bisecting GlcNAc, up to four
-    sialylated antennae), high-mannose (up to Glc3Man9GlcNAc2), hybrid, plant (core α1-3 fucose, β1-2 xylose, Lewis a
-    antennae), paucimannose, or O-linked mucin type (cores 1-3 on GalNAc). **Build tree** (Shift+L) repeats Next sugar
-    until the map supports no further sugar; the sugars are refined together and kept or undone as one edit. The line
-    under the buttons shows the glycan as a tree, the tree types it fits and the sugars expected next. In model maps
-    at 3 Å of 25 deposited glycans, 91 of 108 sugars were rebuilt within 1 Å of their deposited place, mostly failing
-    at α1-6 arms. In the 2.8 Å map of the SARS-CoV-2 spike (EMD-21452), 14 of 21 deposited sugars came back and 16 more
-    were built beyond the deposited model, so in experimental maps Next sugar, one sugar at a time, is the safer
-    choice than Build tree.
+  - **Next sugar** (l) follows the glycan trees. From the chosen Asn, Ser, Thr or sugar, every sugar a tree expects next
+    on the whole glycan is fitted, and the first one in the tree's order (core first) that the map supports is added. A
+    fit is supported when its density reaches 0.35 times the median map value at the model's atoms and the map's
+    standard deviation in the solvent next to the model. When none is supported, the message names the best candidate
+    and its density against the level it needed. **Glycan tree** chooses the tree: auto (every tree the built glycan is
+    consistent with), complex (core fucose, bisecting GlcNAc, up to four sialylated antennae), high-mannose (up to
+    Glc3Man9GlcNAc2), hybrid, plant (core α1-3 fucose, β1-2 xylose, Lewis a antennae), paucimannose, or O-linked mucin
+    type (cores 1-3 on GalNAc). **Build tree** (Shift+L) repeats Next sugar until the map supports no further sugar; the
+    sugars are refined together and kept or undone as one edit. The line under the buttons shows the glycan as a tree,
+    the tree types it fits and the sugars expected next. In model maps at 3 Å of 25 deposited glycans, 91 of 108 sugars
+    were rebuilt within 1 Å of their deposited place, mostly failing at α1-6 arms (scripts/modelbuild_eval.py). In the
+    2.8 Å map of the SARS-CoV-2 spike (EMD-21452), 14 of 21 deposited sugars came back and 16 more were built beyond the
+    deposited model, so in experimental maps Next sugar, one sugar at a time, is the safer choice than Build tree
+    ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)).
   - **Walk tree** moves along the glycan: **Parent** (i) toward the protein, **Child** (Shift+I) to the first sugar
     on this one, **Branch** (b) to the next sugar on the same parent (or on the parent's parent).
-  - **Disulfide**: when a cysteine is chosen, the list holds every cysteine whose Cβ lies within 7 Å of it, nearest
-    first, with the present SG-SG distance, whether both χ1 angles can close a disulfide with the Cα and Cβ atoms held,
+  - **Disulfide**: when a cysteine is chosen, the list holds every cysteine whose Cβ lies within 7 Å of it (its bonded
+    partner first, then those that can close a disulfide, each group nearest first), with the present SG-SG distance, whether both χ1 angles can close a disulfide with the Cα and Cβ atoms held,
     and the map at the SG positions that would close it (in rmsd). **Form** (Shift+S) bonds the chosen cysteine to the
     partner selected in the list (by default the nearest free one that can reach it): the SG atoms are placed where both
-    side chains close the bond (SG-SG 2.03 Å, Cβ-SG-SG 104°), and the two residues and their neighbours are refined
+    side chains close the bond (SG-SG 2.05 Å, Cβ-SG-SG 103.5°), and the two residues and their neighbours are refined
     until Accept. **Break** (Shift+X) removes the chosen cysteine's disulfide and refines in the same way. Accept keeps
     the bond change and its refinement as one edit; Reject and Undo revert both. Form refuses a pair the geometry
     cannot close. In BPTI (5PTI) with one SG turned 160° (SG-SG 3.7 Å), Form brought the pair to 2.02 Å in 4 s on the
-    CPU. The saved model carries the disulfides as records.
+    CPU ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)). The saved model carries the disulfides as records.
   - Waters: **Find** marks map peaks above the level (in rmsd) that lie 2.4–3.4 Å from an N or O atom and are clear of
     other atoms and of each other. The default level is 1. On β-galactosidase at 1.9 Å, 98 % of the sites found were
-    deposited waters, and 57 % of the deposited waters next to protein N / O atoms were found. **Add** inserts them.
+    deposited waters, and 57 % of the deposited waters next to protein N / O atoms were found ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)). **Add**
+    inserts them.
     **At centre** places a water or an ion (Mg, Na, Ca, Zn, Cl, K, Mn, Fe³⁺, Fe²⁺, Cu²⁺, Cu⁺, Ni, Co, Cd, Hg, Br, I; by their
     PDB codes) at the map peak nearest the view centre. Waters and
     ions are restrained to their placed positions by a tether, not by metal-ligand distance restraints.
@@ -1032,7 +1059,7 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
     residue's chain) keeps its backbone; the chain's own sequence is slid along it by up to 4 residues either way, and
     each threading is scored by the map at each residue's best library rotamer of the type the threading puts there
     (in EMDB maps at 2.2 and 3.0 Å with their deposited models, 16-residue stretches retyped by +1, +2 or -3 residues
-    were found with the correct inverse shift in 46 of 48 cases, and no stretch as deposited was flagged). The result
+    were found with the correct inverse shift in most cases, and no stretch as deposited was flagged). The result
     reads shifted, possibly shifted (look at the side chains first), in register, or not
     decided; Apply shift retypes the stretch by the best threading (side chains from the library, one edit), to be
     refined next. A stretch shorter than 16 residues is decided only when the difference is large.
@@ -1052,7 +1079,7 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
     residue is searched only near helical torsions. It stops, taking that residue back, where the map at the new
     backbone falls under 60 % of the end's own level. Each residue is its own edits (Ctrl+Z steps back). Measured on
     deposited models in EMDB maps: strands, loops and helices at 2.2 Å and strands and
-    loops at 3.0 Å come back within 0.4-0.8 Å C-alpha rmsd; helices at 3.0-3.5 Å and stretches at 4 Å drift after a few
+    loops at 3.0 Å come back close to the deposited model; helices at 3.0-3.5 Å and stretches at 4 Å drift after a few
     residues, where Fragment and Copy do better.
   - Build › Extend › Fill gap fills the chain break next to the chosen residue: the missing residues (by the
     numbering; their types from the Sequence box) are grown from both ends towards each other as Extend grows them,
@@ -1078,7 +1105,7 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
     0.68 Å C-alpha rmsd (Fill gap 187 at 2.11 Å; a Structor job told the deleted region 465 at 0.72 Å), 5- and
     10-residue gaps 115 of 120 at 0.79 Å (Fill gap 94 at 1.81 Å), chain ends 71 of 90 at 1.16 Å (Extend 43 at
     1.45 Å), at about 3 s per residue. At 80 points inside complete models it added 6 residues; those traced
-    continued deposited chain ends, none lay on a modelled chain.
+    continued deposited chain ends, none lay on a modelled chain ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/exemplar-build-here.md)).
   - Build › Nucleotide adds a nucleotide (A, C, G, U or DA, DC, DG, DT) after the chosen nucleotide's 3' end or
     before its 5' end: placed by one step of an A-RNA or B-DNA helix (the chain's kind) on the chosen nucleotide's
     sugar, fitted with its O3'-P link held, and refined until Accept. Build › Nucleic acid places an ideal A-RNA or
@@ -1094,8 +1121,7 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
   - Build › Ligand places any chemical into density at the view's centre that the model does not hold (Blobs goes
     there): give its PDB Chemical Component Dictionary code (ATP, HEM, STI; the entry is fetched from RCSB once and kept
     in the project's models/ccd folder), a file of the project (.cif chem_comp, .sdf / .mol, or a .pdb of one
-    residue), or smiles: followed by a SMILES string (its 3D coordinates made by RDKit, an optional package: without
-    it the box says so). Conformers from the torsions of its rotatable bonds, rotations (random and along the density's own axes)
+    residue), or smiles: followed by a SMILES string (its 3D coordinates made by RDKit, installed with Celeris). Conformers from the torsions of its rotatable bonds, rotations (random and along the density's own axes)
     and shifts are scored by the map at its atoms and by clashes, the best few polished; ◀ / ▶ step through the
     distinct poses before Accept. It is refined with the restraint library's geometry when the library has the
     molecule, else restrained to its own ideal geometry (bonds, angles, its chiral centres and flat rings kept). The
@@ -1111,8 +1137,8 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
     model already holds a residue of that code, every atom of the residue must be in the dictionary. A dictionary that
     passes is kept in the project's models/restraints folder, used from then on by every refinement of the editor, and
     handed to every job saved or started from the session (the Refine model in map setting `ligand_restraints`). An
-    .sdf, .mol or .mol2 file, or a SMILES string with RDKit, makes the restraints instead: RDKit (an optional package,
-    `pip install rdkit`; without it the button says so) builds a 3D conformer (ETKDG) and optimises it with the MMFF94
+    .sdf, .mol or .mol2 file, or a SMILES string with RDKit, makes the restraints instead: RDKit (installed with Celeris;
+    if it has been removed, the button says so) builds a 3D conformer (ETKDG) and optimises it with the MMFF94
     force field (UFF for the organic atoms of a molecule with a metal, the metal kept on its ligating atoms); the
     bond lengths and angles of that conformer become the targets, with one torsion for each rotatable bond, a plane
     for each aromatic ring and conjugated group, and the chiral centres it defines. The result is written in the same
@@ -1124,7 +1150,7 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
     in geostd) and HEM's carboxyl groups. From the entries' SMILES NAG came out the same (0.012 Å,
     2.6°), ATP's bonds differed by 0.053 Å from the CCD's (the SMILES does not name the phosphate oxygens), and HEM's
     SMILES gave no 3D conformer, which the refusal says (made from the CCD entry it works). Each dictionary took under
-    0.1 s. Where geometry matters more than speed, a
+    0.1 s ([data](https://github.com/dzyla/celeris/blob/main/records/data/ligand-restraints-2026-11-22.json)). Where geometry matters more than speed, a
     dictionary from AceDRG or eLBOW (or the one in the restraint library) is preferable.
   - Build › Symmetry copies the chosen residue's chain by the map's symmetry, which the user states (it is never
     detected): a point group (Cn about z, Dn with its 2-fold about x, T, O or I in RELION's axis conventions) about the
@@ -1178,7 +1204,7 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
   acceptor that is too close), it gives every ligand with a Chemical Component Dictionary entry its hydrogens, and a
   His may carry hydrogens on both ring nitrogens where its surroundings score higher that way (on 262 neutron
   structures the His states then match the deposited ones for 60.6 % of 687 His, against 57.9 % for the clashscore's
-  placement and 58.1 % for Phenix's Reduce).
+  placement and 58.1 % for Phenix's Reduce; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)).
 - **Restraints** draws the user's restraints near the centre: green within 1 σ of the target, yellow at 2 σ, red
   from 3 σ (reference restraints only where they deviate by 2 σ or more).
 - The difference map of the present model is a row of **Maps** (above): the map minus the model's map scaled per
@@ -1212,9 +1238,7 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
   to NCS copies** transfers the range chosen in the strip (otherwise the residues of the last edit, otherwise the chosen
   residue) onto the same residues of every ticked copy, each superposed locally on three residues on either side, and
   refines them there until Accept. The operation is one edit and is undone as one. o moves to the same residue in the
-  next copy. On β-galactosidase (four identical chains), a 7-residue range displaced by 2.6 Å, with rotated side
-  chains, returned to 0.26 Å of the deposited copy when transferred from a correct copy, compared with 0.88 Å when
-  refined alone (0.30 vs 1.00 Å with the map weight at 0.15).
+  next copy.
 - **Restraints** (used by every subsequent refinement, tool and build operation of the tab; stored with the edits and in
   the job created by **Save…**):
   - **Pick two atoms** adds a distance restraint at the current distance (σ 0.1 Å; target and σ can be changed in the
@@ -1226,11 +1250,9 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
     Refine then pulls the atoms to the bond.
   - **Reference** restrains every pair of atoms of one chain that are 2.7–5 Å apart to their distance in the job's
     model (as in ProSMART: σ 0.2 Å with a robust function, so that a strongly deviating pair stops pulling and a real
-    conformational change remains possible). On β-galactosidase, ranges displaced by 2.6 Å returned to 0.83 Å instead
-    of 0.88 Å, and to 0.54 Å instead of 1.00 Å with the map weight at 0.15.
+    conformational change remains possible).
   - **Helix / strand** restrains the backbone hydrogen bonds of helices and strands to their geometry at the time the
-    option is switched on. At 2.9 Å they stayed 0.07 Å from that geometry instead of 0.11–0.15 Å; the coordinates did
-    not come closer to the deposited ones. The same option holds the hydrogen bonds of the nucleic-acid base pairs
+    option is switched on. The same option holds the hydrogen bonds of the nucleic-acid base pairs
     present at that time (Watson-Crick G-C, A-U and A-T, and G-U wobble pairs: every hydrogen bond of the pair within
     3.4 Å and the C1′ atoms 9.5–11.5 Å apart) at the standard pair distances (2.8–2.95 Å), with the same σ and robust
     function. Extend does not apply these restraints to the residues it adds.
@@ -1269,15 +1291,14 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
   and the level in σ stay the same and the grid stays in register with the atoms. On a 2.0 Å map at 0.91 Å/px the
   contour lines at ×2 follow aromatic rings and side chains that the map's own grid draws as angular facets. The finer
   grid is for display only: interpolation adds no information, so the editor refines on the map's own grid, and the
-  solid and transparent surfaces stay on that grid. Each sub-box is computed when it is fetched (50–200 ms at a
-  15–25 Å radius); no finer copy of the whole map is written.
+  solid and transparent surfaces stay on that grid. Each sub-box is computed when it is fetched; no finer copy of the whole map is written.
 - Refining against: the "refine" choice of one row is the map (at that row's B) that Live, Refine zone, rotamer fits
   and water placement use. Changing it is an edit of its own in the editor's history: **Undo** returns to the map
   before, the session's saved state keeps it (a reopened session refines against the same map), and Save as job
   records it with the maps each accepted edit was refined against. The change is refused while an edit is open, since
   a running refinement keeps the map it started with. The Exemplar header names the map ("refining against: …").
   Q-score, CC mask and the checks are always measured in the job's own map, so the numbers of different sessions
-  remain comparable. A job refined against one half map (use_half) lists and refines against that half alone, at any
+  remain comparable. A job refined against one half map (`use_half`) lists and refines against that half alone, at any
   B: every other map holds the other half, its FSC_free test.
 - The panel (maps, levels, colours, visibility, styles, the order and the refinement target) is kept per job in the
   project, so a reload or another browser opens the same maps. A map file deleted since is left out, with a note.
@@ -1295,9 +1316,8 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
   local-resolution colours or a mask shell, and a map whose lines exceed the line budget of the graphics card, draw
   the mesh on the grid planes whatever the setting. The mesh is recomputed when the
   view stops after moving away, or when the level, radius or style changes. On a synthetic test map (eight test
-  fragments simulated at about 3 Å on a 1.0 Å/px grid, with noise), contoured at 1.5 rmsd in Chromium on a
-  Threadripper PRO 5975WX workstation, a 15 Å radius took 6.0 ms with triangles (23,000 lines) and 3.6 ms with grid
-  contours (15,000 lines), the median of 40 runs at each of 8 centres. Radius 0 draws one mesh over the whole map.
+  fragments simulated at about 3 Å on a 1.0 Å/px grid, with noise), grid contours drew fewer lines than triangles and
+  took less time. Radius 0 draws one mesh over the whole map.
 
 ### Structures
 
@@ -1352,9 +1372,9 @@ where the wheel zooms. The editor lists the controls under **Mouse and keys**:
   clashscore (MolProbity's all-atom definition, hydrogens placed; the same number as the report's), bond and angle
   rmsd. They are given for the whole
   current model, as the change since the job's model, and for the running zone (otherwise the sphere around the chosen
-  residue). They are updated after every edit from the atoms that moved (the sums ~0.03 s; the residues near an edit are
-  checked again, with their hydrogens for the clashes, in ~0.2 s on 4 CPU threads; the first computation takes ~4 s for
-  chain A of β-galactosidase, 8,217 atoms).
+  residue). They are updated after every edit from the atoms that moved (the residues near an edit are checked again, with
+  their hydrogens for the clashes, in a fraction of a second on 4 CPU threads; the first computation for a whole model
+  takes longer).
 - **Versions**: every accepted edit is saved immediately. A version is a named copy of the model with its numbers,
   made with **Save version…** and automatically after every accepted edit (the last 50 automatic versions are kept).
   **Restore** brings a version back as one edit (Undo returns to the previous model).
@@ -1373,9 +1393,7 @@ now, and the change. For an edit that has not been accepted yet (a running or se
 building step) the editor evaluates the edit's zone at the new coordinates and reports the zone before and after, the
 whole model after acceptance, and the problems the edit removes or introduces. The model after acceptance is the
 model now with the affected residues (those within 5 Å of a moved atom, and their sequence neighbours) replaced, so the
-predicted and the measured values agree after Accept. On three chains of β-galactosidase (24,651 atoms, a synthetic map
-at 3 Å, 4 CPU threads) the evaluation of a 10 Å zone took 0.13-0.18 s, the re-check after Accept 0.09-0.13 s and the
-whole-model numbers 0.025 s.
+predicted and the measured values agree after Accept.
 
 The fix queue (under The layout) is updated after every accepted edit, undo, redo and restored version, and every
 move of a problem between its lists is recorded with the edit that caused it.
@@ -1384,7 +1402,7 @@ The sequence of each chain is aligned with the sample's sequences (or a FASTA fi
 end gaps. Per chain the editor reports the matched sequence, identity and coverage, substitutions, residues absent from
 the reference, unmodelled stretches of the reference (N-terminal, internal or C-terminal), chain breaks, and per
 residue the secondary structure (helix, strand or coil from C-alpha distances), Q-score, CC, B-factor and problems.
-After an edit only the residues near the moved atoms are measured again (0.05 s on the β-galactosidase model above).
+After an edit only the residues near the moved atoms are measured again.
 
 ### The exemplar command
 
@@ -1397,17 +1415,19 @@ exemplar export exemplar/model --format pdf                              # the e
 
 - The session. The first command makes a folder `./exemplar/<name>/` (the name is the model file's name without its
   extension; `--name` and `--dir` choose others). It is a small Celeris project: the map is imported with its files
-  linked rather than copied, and the model is scored in the map as it is (the full validation report, without
-  refinement). A FASTA file given with `--sequence` becomes the project's sample sequence, so the report compares each
-  chain with it. The page opens in the browser at the scored model's job. Started again with the same files, the command
+  linked rather than copied, and the model is scored in the map as it is (the quick report, without refinement; a
+  saved job and the export have the full one). A FASTA file given with `--sequence` becomes the project's sample sequence, so the report compares each
+  chain with it. The page opens in the browser at the job of the model being edited (the scored model, or the docked one). Started again with the same files, the command
   opens the same session, with the accepted edits of the earlier sessions; other files or another resolution under the
   same name are refused.
 - Placement. When the model does not lie in the map (CC_mask below 0.3), the command first docks it with the global
   search of Fit model into map and edits the docked model. `--place dock` always docks, `--place morph` docks and then
   moves domains into their density, `--place none` never docks.
-- Export. `exemplar export SESSION` writes the model as edited (every accepted edit) to `SESSION/export/`: model.cif,
-  model.pdb, the validation report scored on the same map, resolution and contour (report.json, residues.csv, and a
-  readable report as HTML, or PDF with `--format pdf` where a Chromium browser is installed), and export.json with the
+- Export. `exemplar export SESSION` writes the model as edited (every accepted edit) to `SESSION/export/`: the model as
+  .cif and .pdb (named by job number, job type, version and number of edits, such as
+  j003_RefineModel_v012_37edits.cif), the validation report scored on the same map, resolution and contour (report.json, residues.csv, and a
+  readable report, validation_report.html, or validation_report.pdf with `--format pdf` where a Chromium browser is
+  installed), and export.json with the
   key numbers. A second export without new edits reuses the scored report.
 - Saving on the page. Save on the page creates a new Refine model in map job in the session's project, as in any
   project.
@@ -1441,7 +1461,7 @@ exemplar export exemplar/model --format pdf                              # the e
   without the chains that have no density in any copy. Docking with such chains costs accuracy: β-galactosidase (PDB
   6CVM in EMD-7770 binned to 1.27 Å) with chains C and D erased from the map was placed 1.31 / 1.17 / 1.03 Å (C-alpha
   rmsd of chains A and B) from its true position at 2.5 / 4 / 6 Å with all four chains and 1.15 / 0.79 / 0.75 Å with A
-  and B alone; the measure suggested leaving out C and D at each resolution. When the absent chains are small beside
+  and B alone; the measure suggested leaving out C and D at each resolution ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)). When the absent chains are small beside
   the rest, the placement is the same but the search is less certain. The same setting exists on **Refine model in
   map** and **Model along a motion**.
 - `region` (a mask) restricts the search to one part of a large map, `chains` fits only selected chains, `per_chain`
@@ -1463,9 +1483,11 @@ exemplar export exemplar/model --format pdf                              # the e
   particles); and the full report described below. Download in the page header provides
   these files. The job's Results, Files, Log and Settings are below the model view (scroll down, or use Files, log,
   settings ↓).
-- Timing on one GPU: β-galactosidase (PDB 6CVM, 465 kDa) into a 2.9 Å map takes ~10–20 s, both hands included. One
-  β-galactosidase chain finds its 4 copies, and one INX-6 chain (PDB 6KFH) its 8 copies, in 4–12 s.
-- A model that fits the mirrored map indicates that the map has the wrong hand; the page states this.
+- Timing: the search runs on one GPU, both hands included; the [Fit model into map wiki page](wiki/fitmodel.md) gives
+  measured times.
+- A model that fits the mirrored map means that the map is the mirror image of the model's hand; the page states
+  this. Both hands are scored and the better fit is reported; flip the map (**Map tools**) so that map and model
+  have the same hand.
 - **Model in the map** (the 3D view of the page): map and model are rendered as one scene with a common depth order. An
   atom behind the contour surface shows through it, and an atom in front of it lies on it.
   - **Model**: Ribbon by chain (helices and strands assigned from the C-alpha geometry, nucleic acids as a tube) with
@@ -1474,8 +1496,8 @@ exemplar export exemplar/model --format pdf                              # the e
     default; ligands near the chosen residue are always shown.
   - **Density**: Solid, Transparent (0–90 %) or Mesh (a map opens as the mesh unless another style was chosen in this
     browser; after the graphics card stopped drawing a solid or transparent surface, maps open as the mesh until that
-    style is chosen again), and the threshold with its σ value (the map's rmsd over the
-    displayed cube, not the whole box), with buttons for 1–8 σ. Show restricts the map to the region near the model, a
+    style is chosen again), and the threshold with its σ value (the standard deviation of
+    the map file: the whole box, whatever part of it is displayed), with buttons for 1–8 σ. Show restricts the map to the region near the model, a
     chain or the chosen residue, within a given distance and with a soft edge; the threshold is not changed. Depth fog
     fades distant parts.
   - **Cross view**: Slab keeps a slab across the view, of both map and model. Section shows the map on a plane in grey
@@ -1507,7 +1529,7 @@ structures. The numbers used on these pages:
 - CC_mask: the real-space correlation of the map with the model's map inside a mask around the model's atoms.
 - Q-score: per atom, the correlation of the map around the atom with a Gaussian profile (Pintilie et al. 2020); about
   0.7 at 2 Å and lower at coarser resolution, so each residue is compared with the value expected at the map's
-  resolution. The [Map vs model validation wiki page](/docs/wiki/modelvalidate) gives the definition.
+  resolution. The [Map vs model validation wiki page](wiki/modelvalidate.md) gives the definition.
 - FSC_work and FSC_free: for a model refined against one half map, its FSC against that half (work) and against the
   other half, which the refinement did not see (free). A free curve well below the work curve means that the model
   was fitted to noise.
@@ -1522,50 +1544,50 @@ structures. The numbers used on these pages:
     A model that was not refined against one half map is shown as *not tested*,
     because a model fitted to the full map fits the noise of both halves equally;
   - CC_mask / CC_volume / CC_peaks, computed with Phenix's definitions on Celeris's own model map, with
-    the model map at the map's resolution (`resolution_a`). The values agree with phenix.map_model_cc within ~0.03 but
-    are not identical;
+    the model map at the map's resolution (`resolution_a`). On 19 EMDB entries (rules fixed before the runs) CC_mask
+    agreed with phenix.map_model_cc within 0.002 on the 17 entries that phenix.map_model_cc scored;
   - CC and Q-scores (`q_scores`) per chain and per residue, compared with the Q-score expected at that resolution;
   - the fraction of atoms inside the contour (`contour`; by default the EMDB's recommended level for an imported EMDB
     map, otherwise the level that encloses the model's volume);
   - B-factors against the local resolution, when the map job has a local-resolution map;
   - the EMRinger score (Barad et al. 2015): how often the map's density along each side chain's chi1 peaks at a
-    rotamer, computed as phenix.emringer computes it (the same score to the third decimal on six published model / map
-    pairs); about 1 is a goal for a model in a 3.2-3.5 Å map, above 2 is very good;
+    rotamer, computed as phenix.emringer computes it; about 1 is a goal for a model in a 3.2-3.5 Å map, above 2 is very good;
   - CaBLAM (Williams et al. 2018; Prisant et al. 2020): each carbonyl's direction judged against the C-alpha trace, by
     reference densities built by Celeris from high-resolution crystal structures; outliers below 1 % of the residues
-    are a goal, and the outlier shares agree with phenix.cablam_validate within ~0.4 percentage points;
+    are a goal;
   - the model's geometry (`geometry`: Ramachandran regions, backbone bonds and angles against Engh & Huber, clashes,
     cis peptides, missing atoms and residues);
   - the all-atom clashscore as MolProbity defines it (Chen et al. 2010): hydrogens are placed as Reduce places them
     (Word et al. 1999b; a ligand's from its Chemical Component Dictionary entry), and atom pairs overlapping by 0.4 Å or
     more are counted by Probe's rules (Word et al. 1999a; hydrogen bonds excepted), per 1000 atoms with hydrogens. On
-    1,050 released cryo-EM models (≤ 6 Å), given the same hydrogens, the clash list is the one phenix.molprobity 2.1
-    reports for all but 56 of 474,224 pairs; with the hydrogens placed here the clashscore differs from Phenix's by
-    +0.004 ± 0.125 (within 0.5 for 99 % of the models), and from the wwPDB validation reports by about as much as Phenix's
-    own does (± 0.28 against ± 0.24). As in MolProbity, a ligand that Reduce's dictionary lacks gets no hydrogens here.
+    1,050 released cryo-EM models (≤ 6 Å), with the hydrogens placed here the clashscore differs from
+    phenix.molprobity 2.1's by +0.004 ± 0.125 (within 0.5 for 99 % of the models; [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)), and from the wwPDB
+    validation reports by about as much as Phenix's own does. As in MolProbity, a ligand that Reduce's dictionary lacks gets no hydrogens here.
     Refined models usually score below 10. On 26 deposited entries (0.48 - 4.2 Å, X-ray and cryo-EM, every conformer
     counted as the reports do) it reads the wwPDB validation reports' clashscore with a correlation of 0.992 (rank
     correlation 0.997), a median difference of 0.00 and a median absolute difference of 0.06; 23 of the 26 lie within
     1.0. The three others are a 1984 model whose stretched bonds exceed Probe's bond length limit (4HHB, 174.3 against
     142.3), a model with two residue types at one position (3NIR, 16.6 against 26.4) and a complex whose chlorophyll
-    hydrogens Reduce's dictionary lacks (5XNL, 7.5 against 9.9). This is the only number
+    hydrogens Reduce's dictionary lacks (5XNL, 7.5 against 9.9; scripts/clashscore_vs_wwpdb.py,
+    [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)). This is the only number
     Celeris calls a clashscore: the report's summary, the residue table's clashes, the problems list and the editor's
-    live numbers all hold it. A quick report (`all_atom` off) has no clashscore; it shows heavy-atom contacts under
+    live numbers all hold it. A quick report (a Refine model in map job with `all_atom` off, as the model editor's score-only start makes) has no
+    clashscore; it shows heavy-atom contacts under
     that name, which count only a part of the clashes and are never compared with a clashscore.
 
   `use_sharpened` compares with the sharpened map. The page shows the numbers, per-residue plots (clicking a residue
   centres it in the 3D view), the worst residues, and the model as a C-alpha trace or as sticks over the map, coloured
   by Q-score or CC. For a model refined in another program (Phenix, Coot, ISOLDE), give it as `model` and the earlier
   validation as `compare`; the page then shows both reports side by side with the per-residue changes. Q-scores are
-  sampled as in the wwPDB's MapQ (σ 0.4 Å). On deposited entries they agree with the values in the wwPDB validation
-  reports to within 0.01 on average.
+  sampled as in the wwPDB's MapQ (σ 0.4 Å). On the deposited models of 19 EMDB entries the mean Q-score agreed with the
+  wwPDB validation reports' MapQ value on every entry (by +0.009 on average, at most 0.012).
 - **Map from model** (`ModelMap`) computes a map from a model (PDB id, file, or the `model_job` of a fit) at
   `resolution_a`, `apix` and `box`, or on the grid of another map (`grid` input; the model stays in that map's frame)
   or of particles (`particles` input). It is a map job and can serve as a refinement reference (low-pass filtered to
   20–30 Å), a template for picking or template matching, or the starting point of a mask.
 - The **directional FSC** of every refinement measures the resolution along different directions. Its summaries, the
   sphericity (1 for an isotropic map) and the cFAR (conical FSC area ratio; below 0.5 warns), indicate preferred
-  orientation; the [FSC wiki page](/docs/wiki/fsc) defines them.
+  orientation; the [FSC wiki page](wiki/fsc.md) defines them.
 - **Score particles against a map** (`MapScore`) scores each particle against the map and against phase-randomised
   controls. On its page, set the threshold, remove 2D classes, and create a Select job of the kept or of the removed
   particles.
@@ -1602,7 +1624,7 @@ structures. The numbers used on these pages:
   (before the morph), fragments.json / fragments.csv, fragments.png, map_fitted_into.mrc and the full report. Models
   built from AlphaFold DB predictions carry the database's CC-BY 4.0 licence note in their headers.
 - It was measured on six public maps against their deposited models (β-galactosidase, TRPV1, γ-secretase, the Arp2/3
-  complex, TFIIH and E. coli RNA polymerase, 3.2-4.4 Å); the [Model from sequence wiki page](/docs/wiki/modelfromsequence)
+  complex, TFIIH and E. coli RNA polymerase, 3.2-4.4 Å); the [Model from sequence wiki page](wiki/modelfromsequence.md)
   gives the method and the results.
 
 ## Atomic models: Structor, build from the map
@@ -1628,12 +1650,11 @@ structures. The numbers used on these pages:
     3 Å) and the map holds it too. Otherwise the copies are made as without a point group, and the job says why in its warnings and
     summary. A map built in its mirror image (`hand`) uses the mirrored group. Copies made by the group are kept as
     they are when the finished model's copies are assembled again by continuity.
-    On 8 validation maps whose deposited models are symmetric about the box centre (the point group stated in the
-    EMDB entry for 4 of them; each group given as the setting), the share of the sequence placed in the right copy of
-    the finished model rose from 0.85 to 0.96 below 3 Å, from 0.73 to 0.82 at 3-3.5 Å and from 0.52 to 0.65 at 3.5-4 Å,
-    and no map lost. Residues named from their symmetry mates are less often right than those the sequence alignment
-    names, so the share of placed residues with the right sequence position fell by up to 0.008, and CC_mask by 0.002
-    on average. Groups that 6 other validation maps do not hold were refused.
+    On the 8 validation maps (development data) whose deposited models hold a point group about the box centre at
+    better than 4 Å (the group stated in the EMDB entry for 4 of them; each group given as the setting), the share of
+    the deposited residues placed in the right copy rose from 0.791 to 0.888 over the 8 maps (0.846 to 0.967 below
+    3 Å, five maps; 0.704 to 0.778 at 3-3.5 Å, one map; 0.732 to 0.800 at 3.5-4 Å, two maps), it fell on no map, and
+    CC_mask and the Q-score fell by at most 0.004 on any map.
   - The backbone is built through the C-alphas, the model refined in the map, side chains built where the half maps
     support them and the model refined again (`refine`, `side_chains`). Short unthreaded pieces are left out and kept
     as the pruned candidates.
@@ -1656,21 +1677,21 @@ structures. The numbers used on these pages:
     are taken only at sequence positions it lacks and continue its chains, short gaps with unbuilt density between
     their anchors are closed through the density (`start_fill`), and the first refinement holds the start residues to
     their shape (`start_hold`). A start model that reads no density in the map is refused. Without a start model
-    Structor builds from the map alone. On ten public maps at 2.58-3.5 Å with Model from sequence's docking as the start model,
-    the completed model's sequence coverage was at least that of the better of Model from sequence with Refine model
-    in map and Structor alone on 7 of 9 maps (0.2-0.3 percentage points below on 2), its CC_mask on 4 (0.0004-0.028
-    below on 5), and it took 1.2-1.7 times as long as the docked and refined model on 8 of the 9 maps (the
-    [Structor wiki page](/docs/wiki/structor) gives the numbers).
+    Structor builds from the map alone. On ten EMDB entries at 2.58-3.5 Å (development data
+    for this mode) with docked AlphaFold DB domains as the start model, the completed model's coverage was at least
+    that of the better of the docked and refined start and Structor alone on 6 of the 10 entries (0.1-0.7 percentage
+    points lower on the other 4); its CC_mask was close to that of Structor alone on all 10 and lower than that of the
+    refined docked start on 9, and it took 0.9-1.4 times as long as the docked and refined start (the
+    [Structor wiki page](wiki/structor.md) gives the numbers).
   - `glycans` (auto: on when sequences were threaded) and `waters` (off by default) add N-glycans on N-X-S/T
     asparagines and waters at map peaks next to nitrogen and oxygen atoms after the refinement. With half maps every
     sugar is fitted in one half map and kept only when the other half map supports it; a water needs a peak in both
     half maps that falls off on every side. Each step's sites, densities and reasons are listed in
-    structor_extras.csv. The settings' help and the [Structor wiki page](/docs/wiki/structor) give the measured
+    structor_extras.csv. The settings' help and the [Structor wiki page](wiki/structor.md) give the measured
     precision and recall against deposited models.
   - `nucleic` (off by default, experimental) also builds RNA and DNA: the same network marks phosphorus atoms, these
     are joined into strands, a nucleotide is fitted between each pair, and protein and nucleic acid are refined
-    together. On 10 public maps not used in training, most deposited phosphorus atoms were found where the local
-    resolution was better than 3 Å and few where it was 4-5 Å (a development measurement without a record). The
+    together. The
     bases are mostly guesses, because C and U have the same atoms and A and G differ by one. A strand is placed on the
     sample's RNA / DNA sequence only when the density decides its place clearly, which is rare; the others are named
     "base fit guess" in structor_residues.csv. A sample holding only DNA (or only RNA) sets every strand's kind. The
@@ -1686,15 +1707,14 @@ structures. The numbers used on these pages:
 - Model from sequence has the same tracing as a `source`: **Structor (map tracing)** traces the chains instead of
   docking predicted structures, with that job's sequences (the sample's or a FASTA text).
 - The networks were trained on public EMDB maps and their PDB models. Their weight file (about 17 MB) is installed with
-  Celeris; `weights` names another one. On a 2.45 Å and a 3.72 Å public map the job reproduces the
-  numbers of the evaluation runs; the [Structor wiki page](/docs/wiki/structor) gives the method and those numbers.
+  Celeris; `weights` names another one. The [Structor wiki page](wiki/structor.md) gives the method and the
+  measured numbers.
 
 ## Atomic models: interfaces
 
 **Model interfaces** (`Interfaces`) analyses the interfaces of an atomic model without a map: a PDB id or AlphaFold DB
 id (`model`, with `assembly` for a biological assembly), a .pdb / .cif file, or the `model_job` input (a Fit model into
-map or Refine model in map job; the **Interfaces** button on those pages opens or makes one). It is a CPU job of
-seconds: an eight-chain connexin channel model of 20,840 atoms took 3.6 s on the dashboard's CPU.
+map or Refine model in map job; the **Interfaces** button on those pages opens or makes one). The job runs on the CPU.
 
 - Every polymer chain is a molecule, and by default every ligand, ion or sugar residue is a molecule of its own
   (`ligands`: separate, as PISA does; or part of its chain; or left out). Waters and hydrogens are left out.
@@ -1704,8 +1724,8 @@ seconds: an eight-chain connexin channel model of 20,840 atoms took 3.6 s on the
   hydrophobic than a random patch of the same surface), the complexation significance score (CSS, 0-1), the
   stabilisation energy (ΔG plus the bonds), and the numbers of hydrogen bonds, salt bridges and disulfides. The
   definitions and constants are those of fastPISA, which reproduces PISA's numbers (Krissinel & Henrick 2007): on six
-  PDB entries Celeris's numbers equal fastPISA's (areas within 0.1 %, ΔG within 0.005 kcal/mol,
-  the same hydrogen bonds and salt bridges).
+  PDB entries and an eight-chain model of 6KFH, Celeris's numbers agreed with those of fastPISA 0.5.0 (the buried
+  areas of all 43 interfaces within 0.13 %, ΔG within 0.005 kcal/mol, the same hydrogen bonds and salt bridges).
 - Each residue pair in contact (atoms within 5 Å) gets an interaction class: hydrogen bond, salt bridge, disulfide,
   π-π, cation-π, CH-π, halogen bond, metal-mediated, polar or apolar (hydrophobic) van der Waals contact, as COCOMAPS 2.0
   classifies them.
@@ -1751,10 +1771,12 @@ and draws with the dashboard's 3D viewer and path tracer.
   dust, smoothing and the detail of the shown map; the job's solvent mask; the box's outline; and a sharpening B and a
   low-pass filter for display only (the map file is not changed; an exported picture says so in its note and in the
   PNG's Comment).
-- Selections (Selection tab) take chains (A), ranges (A:30-40), residues (A:161), residue names (A:ATP), ligands,
-  ions, waters, glycans, glycosylation sites (protein residues bonded to a sugar), peptides (chains under 30 residues),
-  protein, nucleic, all or "within 5 of A:ATP", separated by commas; #2/ before an item restricts it to the second
-  model of the list. A selection can be drawn in another style (including a surface over it alone and the glycans'
+- Selections (the command line, the Selection tab and every field that takes one) use one language: models (#2),
+  chains (/A), residues (:30-40, :ATP), atoms (@CA, as in #1/A:161@NZ), ligands, ions, waters, glycans, glycosylation
+  sites (protein residues bonded to a sugar), peptides (chains under 30 residues), protein, nucleic, helix, strand,
+  coil, backbone, sidechain, element N, a value compared (b > 60), a saved selection ($site) and all, joined with and,
+  or, not and parentheses, with "within 5 of :ATP" for what lies near; a panel field also reads the earlier A:30-40.
+  The selection is a set of atoms, kept in the scene and undone like any change. A selection can be drawn in another style (including a surface over it alone and the glycans'
   3D-SNFG symbols) or colour, focused, or used as the map's zone. Each such change is a layer: layers are listed in
   order (a later one wins where they overlap), can be named and reordered, and a surface layer has its own
   transparency. A model's chains are listed in its settings, each with a colour, a visibility switch and a style.
@@ -1764,8 +1786,7 @@ and draws with the dashboard's 3D viewer and path tracer.
   diamond for Neu5Ac, half-white symbols for the amine and uronic acid variants), linked by sticks, inside the sugars'
   sticks or inside a transparent glycan surface; the colour key lists the sugar types present.
 - Interfaces (Interfaces tab): the interfaces of a model as the Interfaces job computes them (fastPISA's rules: buried
-  surface, solvation energy, hydrogen bonds and salt bridges; a few seconds on the dashboard's CPU, 0.6 s for the six
-  chains of PDB 1BRS). Choosing an interface draws its residues as sticks and its hydrogen bonds (cyan) and salt bridges
+  surface, solvation energy, hydrogen bonds and salt bridges; computed on the dashboard's CPU). Choosing an interface draws its residues as sticks and its hydrogen bonds (cyan) and salt bridges
   (amber) as dashed lines with their lengths, and lists the bonds and residues with their buried areas; clicking a row
   centres the view on it.
 - Labels and distances (Annotate tab): typed as selections and atoms (A:161:NZ), or clicked in the view. Lengths are
@@ -1819,7 +1840,7 @@ and draws with the dashboard's 3D viewer and path tracer.
   picture's shape with 5 % margins, keeping the view's direction; off, the picture is the view exactly as shown.
   Labels and dashed lines are drawn over the traced picture. The look and the export settings are part of the scene,
   so `celeris render` draws a saved scene at its export size with the same look. Without GPU acceleration in the
-  browser, path tracing is slow (about 5 s for a 400 × 300 px picture of a 25-atom model).
+  browser, path tracing is slow.
 
 The Graphics panel, the colour schemes with their definitions, the molecular surface options and the command line
 are described on the [Studio](studio.md) page.
@@ -1875,7 +1896,8 @@ model into map, Refine model in map or Map vs model validation jobs, each with t
 them, for example a series of complexes of one target. It is a CPU job of seconds per ligand.
 
 - The ligands are the hetero residues that are not water, ions, buffer or cryo additives, lipids, detergents or
-  glycans; `include_common` adds the latter groups, and `ligands` names residues as chain:name:number (A:LIG:401), a
+  glycans; `include_common` adds additives, lipids, detergents and glycans (residues of fewer than 4 heavy atoms,
+  such as single ions, only when named), and `ligands` names residues as chain:name:number (A:LIG:401), a
   name (LIG), chain:name or chain:*:number. The pocket is the set of polymer residues with an atom within `pocket_a`
   (5 Å) of the ligand.
 - Measured in a box about the ligand: the local resolution at the ligand and in the pocket (the map job's
@@ -1907,6 +1929,45 @@ fine near the mask; the job then takes the expected Q at the map's resolution an
 maps do not depend on the model, so the omit test needs no refinement; it cannot tell a ligand from other density the
 model leaves out (an unmodelled neighbour, detergent, a further copy of the protein), which is why the Q-score, the
 inclusion and the pose test are read beside it.
+
+## Atomic models: ligand restraints
+
+**Ligand restraints** (`LigandRestraints`) makes restraint dictionaries for compounds the restraint library does not hold, so
+that **Refine model in map** and Exemplar restrain a new ligand by its chemistry instead of its own input geometry. The
+`compounds` setting has one line per compound: a SMILES alone (the job names it LG1, LG2, ... and says so), or the residue name
+used in the model (1-5 letters or digits) then a SMILES, `ccd` (or `ccd:XYZ`) for the PDB Chemical Component Dictionary entry of that code, or a project file (.sdf,
+.mol, .mol2, or a chem_comp .cif from AceDRG or Grade, which is read, checked and kept as it is). A SMILES needs
+RDKit (installed with Celeris); a CCD entry or a dictionary file does not. It is a CPU job of
+seconds per compound.
+
+- The dictionary holds bond lengths and angles from an ETKDG conformer minimised with MMFF94 (UFF where MMFF has no
+  parameters, such as a metal), one torsion per rotatable bond (`torsions`; off: none), a plane for every aromatic ring
+  and conjugated sp2 group, the cis or trans of each double bond the SMILES states and of each secondary amide
+  (`cis_trans`; off: planarity only), and the chirality of each centre. `conformers` embeddings are tried and the lowest-energy one is
+  used.
+- Nothing about the chemistry is guessed. The charge and the protonation state are those written in the SMILES
+  (`charges` states the net charge you expect, and the job refuses a compound with another one); the table lists the
+  ionisable groups and the tautomers the structure could have, and chooses none. A chiral centre the
+  SMILES leaves open is reported and restrained to either hand (`both`) unless the model supplies it; a double bond whose
+  cis or trans it does not state is reported and kept planar, not restrained to either.
+- With a model (the `model_job` input, or `model`), a residue named like the compound gives the dictionary the model's atom
+  names (matched to the structure by substructure) and the hand of the centres left open, and the job reports how far
+  the model's ligand is from the restraints: bond and angle rmsd, the worst terms, the torsions that differ by more than
+  60 degrees, centres of the other hand, planes. A centre the SMILES fixes stays as written, and a model of the other
+  hand is listed as a warning.
+- The table (compounds.csv) lists per compound the formula, the net charge as written, the rotatable bonds, rings, chiral
+  centres with and without a hand, double bonds without one, cis amides in the conformer, whether it is a macrocycle or holds
+  a metal, and the restraints made; a compound that could not be made is listed with the reason and the others are kept.
+- The dictionaries are written to the job's ligand_restraints folder. Give the job to **Refine model in map** as its
+  Ligand restraints input (`ligand_job`): the dictionaries restrain every residue of that code in place of the library's
+  entry of the same code, and a file named in `ligand_restraints` of that job wins over them. Exemplar offers the
+  dictionaries of the project's finished Ligand restraints jobs for a ligand of that code. A ligand bonded to the polymer
+  is linked to it by distance, as for a ligand without a dictionary; the type of the bond is not restrained.
+
+Limits: the targets are those of a force-field conformer, not of crystal-structure statistics, and a bound ligand's torsions
+can differ from the lowest-energy conformer's; compare them in the table of the check and switch `torsions` off where they
+do. A macrocycle's ring torsions are not restrained, and metal coordination is not restrained. The wiki page lists measured
+geometry on a panel of deposited ligands.
 
 ## Atomic models: unexplained density
 
@@ -2013,7 +2074,7 @@ steps are applied in the following order, and each is optional:
 - *Image files*: `stacks` no copy (default) reads every particle from its current location, so no disk space is used.
   Write new files copies the images into `n_stacks` files, or into files of `per_stack` particles (0: one file per
   micrograph), with white protein, in the project's particle format; MRC files are written in `dtype` float16 or
-  float32.
+  float32 (auto, the default: float16 when every image read is float16).
 
 Poses are passed on only when all inputs carry the poses of the same job, e.g. two selections from one refinement, or
 a subset of it. Their half-set assignments and the refinement's half-set record are passed on as well. A join of
@@ -2090,7 +2151,7 @@ makes the gold-standard half sets, therefore works on a set without duplicates, 
   lie about 95 Å apart in a 230 Å box); RELION's tutorial removes duplicates at 30 Å. With the 500 Å diameter of a
   first map from sphere picks (EMPIAR-10164 tilt series TS_01 and TS_03, picks 60 Å apart), 0.15 × the diameter
   (75 Å) removed 5,704 of 7,981 particles, and the refinement at bin 2 from that map reached 8.04 Å instead of 6.40 Å
-  with 30 Å; half the picks' spacing is about 28 Å.
+  with 30 Å; half the picks' spacing is about 28 Å ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)).
 - *Not duplicates*: the symmetry-expanded copies of one particle (they share one half set), and the overlapping
   segments of one filament (one filament stays in one half set). Segments of two filaments closer than half a step
   (a filament traced twice, a crossing) are duplicates.
@@ -2104,9 +2165,9 @@ within that distance of a particle in the other half set. Removing the duplicate
 resolution: corrected masked FSC 0.143 at 4.054 Å without them and 4.060 Å with them (interpolated, in one common
 mask), mean FSC between 4.5 and 3.5 Å 0.152 and 0.151. At this share the inflation was below the measurement noise,
 and the removal cost no resolution. CB1 (EMPIAR-10288; a 3D refinement of 90,957 particles from one picker) had one
-duplicate. When 298 CB1 micrographs picked by a blob picker (80,192 particles) and by the learned picker
+duplicate. When CB1 micrographs picked by a blob picker (80,192 particles) and by the learned picker
 (167,370 particles) were joined, 78,693 of the 247,560 particles (32 %) were duplicates at 55 Å; without the removal,
-156,982 particles had a particle of the other picker within that distance.
+156,982 particles had a particle of the other picker within that distance ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)).
 
 ## Compare jobs
 
@@ -2178,12 +2239,13 @@ page](presets.md)):
 |---|---|---|
 | Single particle | Motion correction & CTF | Super-resolution movies (bin 2); Match RELION (TIFF, flip y); No usable gain reference (estimate from the movies) |
 |  | Curate micrographs | CTF better than 6 Å; CTF better than 6 Å, review |
-|  | Pick particles (automatic) | More picks (closer spacing); Cleaner picks (on denoised micrographs) |
+|  | Pick particles (automatic) | More picks (closer spacing); Cleaner picks (on denoised micrographs); Crowded micrographs (learned confirmation) |
+|  | High-resolution template matching | Fast search; Full search (exhaustive) |
 |  | Extract particles | 64 px for 2D cleanup; Nyquist ~4–5 Å; Nyquist ~2 Å (full) |
-|  | 2D classification | Clean classes (more classes, 3 repeats); Large dataset (≥1M); Rare view vs look-alikes (wide shifts); Final 2D for figures |
+|  | 2D classification | Clean classes (more classes, 3 repeats); Large dataset (≥1M); Rare view vs look-alikes (wide shifts); More iterations (40); Final 2D for figures |
 |  | Ab initio 3D | Several models |
-|  | 3D refinement | Fast look; High resolution; Membrane or flexible; Thick particle, Ewald correction (experimental) |
-|  | Multi-model refinement | Clean with decoys (junk removal); Clean with decoys, then refine (rigid particle); Clean with decoys, then refine (membrane or flexible); Separate conformations |
+|  | 3D refinement | Fast look; High resolution; Membrane or flexible; Small / low-SNR particle (experimental); Thick particle, Ewald correction (experimental) |
+|  | Multi-model refinement | Clean with decoys (junk removal); Clean with decoys, then refine (rigid particle); Clean with decoys, then refine (membrane or flexible) |
 |  | 3D classification | See the diversity (K 5, 8 Å); Fine classification (K 3, 6 Å); Focused (with a mask) |
 |  | Local refinement | High resolution; Membrane or flexible region (experimental); Keep every particle |
 |  | CTF refinement (per-particle defocus) | Defocus only (fast); Report even aberrations; Fit every measured term |
@@ -2195,8 +2257,8 @@ page](presets.md)):
 |  | Curate micrographs | Negative stain (no CTF-fit limit) |
 |  | Import particles (RELION / cryoSPARC) | Negative-stain stack (no CTF) |
 | Helical | Pick particles (automatic) | Filaments (traced) |
-|  | Extract particles | Filament segments (Nyquist ~3.7 Å) |
-|  | 2D classification | Filament segments (turned one way) |
+|  | Extract particles | Filament segments (Nyquist ~3.7 Å); Amyloid segments in long boxes; Amyloid segments to refine (Nyquist ~3.6 Å) |
+|  | 2D classification | Filament segments (turned one way); Amyloid segments (long boxes, tube from the filament width) |
 |  | 3D refinement | Helical refinement from C1 poses; Helical refinement from a lattice start; Helical refinement from a cylinder (no reference) |
 |  | CTF refinement (per-particle defocus) | Wide defocus search (micrograph CTF far off) |
 | Tomography | Extract tilt stacks | Bin 6 for a first map; Bin 2 for refinement; Bin 1 for high resolution |
@@ -2233,7 +2295,9 @@ renames a workflow and changes its values; a built-in one is copied first (*Copy
 *Movies to a sieve, unattended* and *Sieved particles to a sharpened map* (movies to a map with no 2D class choice, in
 two steps: the second is the sieve's *Next* step once it has finished; [single particle
 guide](guide-spa.md#movies-to-a-map-without-a-class-choice-two-workflows)),
-*Filament segments to helical symmetry*, *Tilt series to a refined map* and *Picks to a refined map*. Details:
+*Small particle: re-centred re-extraction to ab initio*, *Filament segments to helical symmetry*, *Amyloid movies to 2D
+classes*, *Amyloid 2D classes to a helical map*, *Symmetry expansion and focused classification*, *Tilt series to a
+refined map* and *Picks to a refined map*. Details:
 [workflows.md](workflows.md).
 
 Python: `prj.save_workflow(name, job)`, `cel.workflows()`, `prj.apply_workflow(name, class2d=12, settings={"*":
@@ -2259,7 +2323,7 @@ Python: `prj.save_workflow(name, job)`, `cel.workflows()`, `prj.apply_workflow(n
     its Import Result Group requires the .csg inside the cryoSPARC project with image paths relative to it.
   - β-galactosidase (6,148 particles of one D2 refinement, a different selection from the 5,143-particle set used
     elsewhere in these guides) imported in this way and reconstructed at the exported poses gave the same 2.87 Å as
-    the Celeris map, for each half map. 2D poses and classes are not preserved by this import; the
+    the Celeris map, for each half map ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)). 2D poses and classes are not preserved by this import; the
     particles have to be classified again.
   - Tomography particles (an extraction of tilt stacks, a subtomogram refinement or a particle reconstruction; *Next*
     after a subtomogram refinement) are exported to RELION 5 only, as the job is: `format` relion, no other poses,
@@ -2277,16 +2341,10 @@ Python: `prj.save_workflow(name, job)`, `cel.workflows()`, `prj.apply_workflow(n
     cryosparc-tools.
   - Coordinates are in pixels of the micrograph files and keep their fractional part. relion_preprocess cuts each box
     at floor(x), Celeris's Extract at the fractional position, so a RELION box may be shifted by up to 1 pixel from the
-    box Celeris cut for the same pick (on a simulated set: identical images otherwise, correlation 1.000).
+    box Celeris cut for the same pick.
   - `micrograph_names` auto names micrographs that came from
     cryoSPARC / RELION (**Import micrographs** with their CTF) as that program named them, so that it finds its own
     exposures. Other micrographs are named by absolute path.
-  - Tested on the beta-galactosidase micrographs of the RELION 5 tutorial: cryoSPARC 5.0.6 imported all 1,626 picks,
-    and Extract From Micrographs extracted 1,595 (31 were at the micrograph edges) at exactly the same boxes
-    (correlation 1.000 with boxes extracted in Celeris, 0.00 with y flipped). Its 2D classification gave side and top
-    views of β-galactosidase. relion_preprocess extracts its boxes at the coordinates rounded down (centres within
-    0.03 px of these).
-    CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
 - **Extract particles** *Also write for* (`export`) writes RELION and / or cryoSPARC files at the end of the job.
 - Python: `prj.job(42).export("relion")` or `.export("cryosparc")`, for any job with particles or alignments. Import
   jobs write movies.star, Motion correction writes micrograph .star files, Pick writes coordinates, and particle and
@@ -2298,9 +2356,8 @@ Python: `prj.save_workflow(name, job)`, `cel.workflows()`, `prj.apply_workflow(n
   - Its poses can start a refinement (a reference map must be given).
   - Give the particle's longest dimension as `particle_a` (micelle or nanodisc included): the 2D mask is 1.25 times
     it. A star or .cs file does not hold the particle size. Without it, the particle is taken as 60 % of the box, and
-    the import and every 2D classification on its particles warn. On a 10,113-particle set (a particle of about
-    165 Å in a 379 Å box), the classes reached 8.5 Å with the resulting 284 Å mask and 6.5 Å with a 160 Å mask
-    (half-set FRC 0.143 of the class averages, population-weighted). A 2D classification can also be given its mask
+    the import and every 2D classification on its particles warn: a mask much larger than the particle lets
+    neighbours and noise into the alignment. A 2D classification can also be given its mask
     directly (`diameter_a`).
   - It reads the images from their current location (25k particles on 7.5k micrographs are imported in seconds), so
     the files must remain there. `copy_images` (or binning, `particle_apix`) writes them into the project instead.
@@ -2334,12 +2391,7 @@ Python: `prj.save_workflow(name, job)`, `cel.workflows()`, `prj.apply_workflow(n
   - The fitted optics in a cryoSPARC .cs file (beam tilt, trefoil, tetrafoil, 4th-order astigmatism, spherical
     aberration and anisotropic magnification per exposure group, from its Global CTF Refinement) are applied in the same
     way (`relion_optics` Apply). The field convention was derived from published descriptions and from measurements
-    on cryoSPARC's output; it was not checked against a cryoSPARC refinement. On 6,000 particles simulated with that
-    model (box 96, 1.2 Å/px, noise 3 times the signal, beam tilt 0.5 and -0.3 mrad, trefoil 0.43 rad and 4th-order terms
-    up to 0.43 rad at 3 Å, 0.8 % anisotropic magnification), a CTF refinement of the particles imported without these
-    values found the same beam tilt (13,453 and -8,124 Å against 13,500 and -8,100 Å), and maps at the true poses agreed
-    with the simulated map equally well with the imported or the fitted values (mean FSC 4.0–2.6 Å 0.899 and 0.898;
-    0.735 without either).
+    on cryoSPARC's output; it was not checked against a cryoSPARC refinement.
 - Tomography jobs write RELION 5 files during processing (`relion/tilt_series.star`, `relion/particles.star`).
 
 ## Reports
@@ -2371,7 +2423,7 @@ the jobs have already written (nothing is computed when the report opens):
 - Downloads: *PDF* (report.pdf: the final results, the route, Table 1, the methods and the references on A4 pages, light
   theme), methods.md, table1.csv / table1.md, settings.csv (every setting of every job), references.bib, and the route
   as a figure, flowchart.svg / .png, light or dark (the *Figure* switch). *Download all (.zip)* bundles them, with the
-  figure in both themes. Each file is written when it is asked for (a few seconds for a project of 20 jobs), and the
+  figure in both themes. Each file is written when it is asked for, and the
   button reads "Preparing…" until it arrives. The files are also written to the project's report folder.
 - Deposition (EMDB / EMPIAR): what the project already holds about each final map, written in the formats of the
   archives, and the list of what is left to type (below).
@@ -2442,7 +2494,7 @@ the metadata OneDep asks for, the validation report and the submission itself. N
   that user file (readable by its owner only). Tokens are not written to the project, its records or any log.
 - The starting site must be a wwPDB site (https, under wwpdb.org). A deposition that OneDep assigns to another wwPDB
   site (PDBe, PDBj) is followed there; any other host, and any HTTP redirect, is refused, so the token is never sent
-  elsewhere.
+  elsewhere (`--allow-host` admits a local test server explicitly).
 
 Every job page ends with a **References** card that lists the published methods on which the job type is based, what
 Celeris takes from each, and a DOI link. References that depend on settings, such as local regularisation, are
@@ -2655,7 +2707,7 @@ make the project folder belong to the laboratory's group: the group field of the
 `celeris group /data/prj lab` on an existing project.
 
 ```
-celeris users /data/prj add "A. Author" --role editor   # the password is asked; --can-sign, --can-remove
+celeris users /data/prj add "A. Author" --role editor   # --role owner, co_owner, editor or viewer; the password is asked; --can-sign, --can-remove
 celeris users /data/prj list                             # roles, last logins, the account that runs it
 celeris users /data/prj confirm                          # accept a list changed outside Celeris
 celeris handover /data/prj --user "B. Owner"             # run by the account taking the project over
@@ -2666,14 +2718,17 @@ cel.open("/data/new", create=True, group="lab")          # a new project for the
 
 - A job runs when its inputs have finished, in a process of its own, so it continues through a dashboard restart. The
   Queue in the rail lists running and queued jobs, with Stop / Cancel.
-- Starting beside a running input: a Pick or Curate job on a Motion correction job that is still running, or an
-  Extract job on a running picking job, can start immediately instead of waiting. The form asks when to start (*now
+- Starting beside a running input: a picking job (Pick, Template matching, Learned picking, Learned filament picking),
+  a Curate job or a Denoise job on a Motion correction job that is still running, an Extract job on a running picking
+  or Merge picks job, a Merge picks job on a running Pick or Learned picking job, or a 2D classification on a running
+  Extract job (its `stream` setting) can start immediately instead of waiting. The form asks when to start (*now
   beside it* or *when it has finished*), and a queued job's page has *Start beside NNN now* / *Wait for NNN to finish*.
   A job running beside its input processes the micrographs available so far, then new ones as they arrive, and ends
   after its input. If the input is stopped or fails, the job stops as well and keeps its results. It uses a GPU of its
-  own (or shares one when jobs per GPU allows it). A Curate job starts once 20 micrographs are available; later
+  own (or shares one when jobs per GPU allows it; a Curate or Merge picks job runs on the CPU). A Curate job starts once 20 micrographs are available; later
   micrographs are judged by the limits it set.
-- *Resume*, on a failed or stopped Motion correction, Pick, Extract or Template matching job (on its page, and in the
+- *Resume*, on a failed or stopped Motion correction, picking (Pick, Template matching, Learned picking, Learned
+  filament picking), Merge picks, Extract or Denoise job (on its page, and in the
   Queue for a few hours after it ended), runs the same job again and keeps every micrograph and particle stack it
   produced. The last files written are checked first. Any that are incomplete (after a crash or a full disk) are
   produced again, and leftover temporary files are removed. Jobs that ended with it are queued again with it: the rest
@@ -2710,8 +2765,9 @@ cel.open("/data/new", create=True, group="lab")          # a new project for the
   every job made from it; *After it* keeps only the jobs made from it, and ✕ shows every job again. A job page's
   header names the jobs made directly from it (*next*).
 - A finished refinement, initial model or class job that a result check flags (for example a narrow range of views,
-  a tight-mask FSC much finer than the corrected one, projections that do not match the 2D classes, or an automatic
-  selection that keeps few particles) shows *May be wrong* on its page with one sentence per reason, and a *may be
+  a tight-mask FSC much finer than the corrected one, projections that do not match the 2D classes, references
+  computed without padding because the box did not fit in GPU memory, or an automatic selection that keeps few
+  particles) shows *May be wrong* on its page with one sentence per reason, and a *may be
   wrong* tag in the job list. This is a warning: jobs queued on it run as usual, because no check separates a wrong
   map from a right one reliably. *Mark as checked* removes the tag and is recorded in the audit trail. The box's
   *Hold jobs made from flagged results* switch (off by default) makes the project hold instead: a job queued on a
@@ -2727,8 +2783,7 @@ cel.open("/data/new", create=True, group="lab")          # a new project for the
   Pick particles, Extract particles, Deep picking and Particle polishing. The latter give each GPU its own movies or
   micrographs, and the results are identical to those on one GPU. A movie chain queued together runs on the GPUs of its
   first job.
-  - On 192 β-galactosidase movies (EMPIAR-10204), the movie chain took 6.1 min on one GPU, 3.7 min on two and 2.5 min
-    on four. Picking and extraction are short, so most of the gain is in motion correction.
+  - Picking and extraction are short, so most of the gain from several GPUs is in motion correction.
   - The default remains one free GPU. Several jobs can instead run side by side, one per GPU, and a job that
     requests more GPUs waits until that many are free.
 
@@ -2750,8 +2805,9 @@ a slot of its GPU while it runs. A job without a slot waits, and its card states
 
 Particle stacks are written in one of three formats, chosen per project on the *Particle images* card of
 **Project → Compute & storage** (in Python `prj.particle_format = "int8-zstd"`, in the MCP server the tool
-`particle_format`). A job that writes stacks can also choose its own with *Particle stacks on disk* in its Output
-settings. This one choice sets two stored settings: `particle_format` (`project`, the default, takes the project's
+`particle_format`). Extract, Polish, Subtract, Sub-particles, Refinement rounds and an import that copies its images can
+also choose their own with *Particle stacks on disk* in their Output settings (CTF refinement and **Join, split or
+filter particles** write in the project's format). This one choice sets two stored settings: `particle_format` (`project`, the default, takes the project's
 format; `int8-zstd`, `int8` or `mrcs`) and, for MRC, `dtype` (*MRC precision*: `float16`, the default, or `float32`).
 Its options are:
 
@@ -2787,20 +2843,22 @@ mode 12), not bfloat16.
 
 Measured sizes against float16 MRC: CB1 (EMPIAR-10288, 90,992 particles, 240 px) 10.48 GB, 5.24 GB as int8 and
 4.03 GB as int8 + zstd (2.60x); beta-galactosidase (EMPIAR-10204, 153,345 particles, 320 px) 2.59x; HCN1
-(EMPIAR-10081, 39,352 particles, 256 px) 2.60x; NF155 negative stain (EMPIAR-11400, 107,634 particles, 64 px) 2.25x.
+(EMPIAR-10081, 39,352 particles, 256 px) 2.60x; NF155 negative stain (EMPIAR-11400, 107,634 particles, 64 px) 2.25x
+([data](https://github.com/dzyla/celeris/blob/main/records/data/particle-format.json)).
 
 The compact formats do not change the maps. On these four sets, reconstructions at fixed poses agreed with those
 from float16 MRC stacks to the fourth decimal of the mean half-map and map-model FSC in the high-resolution band (map
 correlation 0.99993-0.999999). Repeated 3D refinements differed from float16 runs by at most 0.0006 in the mean
 map-model FSC, less than repeated float16 runs differ from each other (0.0005-0.0012). On the negative-stain set, where
-98.7 % of the images have a widened step, the half-map FSC was the same.
+98.7 % of the images have a widened step, the half-map FSC was the same ([data](https://github.com/dzyla/celeris/blob/main/records/data/particle-format.json)).
 
 Loading takes the same time from a local SSD and less time from a network or hard-disk file system, where the reading
 of the files is the limit. The engine sends the 8-bit codes to the GPU and decodes them there, with the same values as
 a decode on the CPU. The engine's load stage for CB1 (90,992 particles, NVMe SSD, RTX 5090, three runs each) took
 1.7-3.0 s from float16 MRC, 1.1-1.3 s from int8 and 1.8-2.0 s from int8 + zstd (3.4-3.7 s when int8 was decoded on the
 CPU). Without a page cache, loading 18,350 CB1 particles over NFS on 1 Gb Ethernet took 18 s (float16), 10 s (int8)
-and 7 s (int8 + zstd), and loading the 39,352 HCN1 particles from a local hard-disk array 23, 14-15 and 11-12 s.
+and 7 s (int8 + zstd), and loading the 39,352 HCN1 particles from a local hard-disk array 23, 14-15 and 11-12 s
+([data](https://github.com/dzyla/celeris/blob/main/records/data/particle-format.json); load stage: [record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/guide-shared-measurements.md)).
 
 The format applies to jobs made after it is chosen; existing stacks are not converted. The jobs that write stacks are Extract, Polish, CTF refinement with corrected stacks, Subtract,
 sub-particles, an import that copies or bins its images, and a **Join, split or filter particles** job that writes
@@ -2850,6 +2908,28 @@ A particles_format.json file beside the stacks records the format's name, versio
 shorter than its header states (an interrupted write) is detected, and a resumed job makes that micrograph's
 particles again.
 
+### Micrograph copy
+
+A **Motion correction & CTF** job can write, beside each motion-corrected `.mrc`, a compact copy for Celeris's own
+use (`micrograph_format` `int8`; `mrc` writes no copy; the default, `project`, takes the project's setting, which is
+`mrc` unless the project sets `int8`). The
+copy is `<name>.mrc.m8z`: the micrograph as 8-bit integer codes, compressed with zstd. The step between codes is 1/16 of
+the micrograph's noise level, so the rounding noise is about 0.03 % of the noise variance. Celeris reads the copy
+instead of the MRC while it is valid, that is, while the MRC has the size, modification time and header it had when the
+copy was made; a rewritten or copied MRC makes the copy stale and the MRC is read again. The MRC stays the file that
+exports and other programs use. Deleting the copies loses nothing.
+
+The copy is meant for screening and for saving space on a network disk, not as a replacement of the MRC: with it Celeris
+reads about 2.6 times fewer bytes, which is what limits a micrograph job on a hard-disk file server. In a Refine3D test (T20S proteasome, a public tutorial set, D7 reconstruction, 20 micrographs, 22,534 particles from the same picks, 6 half-set splits per arm), the
+tight-mask resolution was 3.68 A (standard deviation 0.08) from the MRC micrographs and 3.66 A (0.14) from the copy, so
+the difference is smaller than the spread between half-set splits. Use the MRC micrographs (the default) for the final
+particle extraction.
+
+On 60 micrographs of five data sets (K3 and Falcon, 0.66 to 1.3 A per pixel) the copy was 2.6 times smaller than the
+16-bit MRC (2.55 to 2.96) and 5.2 times smaller than a 32-bit MRC. Reading 40 micrographs from a local SSD and
+decoding them on the GPU took 25 ms each, against 70 ms from the 16-bit MRC; over NFS on a hard-disk file server it
+took 277 ms against 854 ms ([data](https://github.com/dzyla/celeris/blob/main/records/data/mic-int8-2026-12-19.json)).
+
 ### Project storage
 
 The *Project storage* card of **Project → Compute & storage** shows the space used by the project folder and the free
@@ -2870,16 +2950,14 @@ itself, keeps the folder and says which folder was kept, and the other actions r
 
 The mark is written in two ways. A project records its own location when it is created, and as long as it is still
 there, Celeris marks each linked folder when a job of the project runs with its folder there; a folder already marked by
-another project is never marked again. Copies, moved projects and projects created by an earlier version of Celeris
-(which have no recorded location) mark nothing by themselves: a link copied with `cp -a` or `rsync -a` points at the
+another project is never marked again. Copies and moved projects mark nothing by themselves: a link copied with `cp -a` or `rsync -a` points at the
 original project's folder, and an automatic mark would make that folder the copy's. For such projects, and for any folder
 linked by hand after its job had finished, the mark is written by an explicit claim: *Claim linked folders…* on the
 *Project storage* card, `celeris claim-storage PROJECT` on the command line, or `Project.claim_storage()` in the Python
 API. The claim lists every linked folder of the project and what it would do with it:
 
 - an unmarked folder that lies in no other project receives this project's mark when the project was never recorded at
-  another location. When it has no recorded location (made by an earlier version), the list warns that a copy claiming
-  such a folder could later delete the original project's files;
+  another location;
 - a folder that the project at this project's recorded location still reaches (through its own folder or its links) is
   refused: the project is a copy of that project, and the list says so. Such a folder is never marked by the copy,
   neither by the claim nor later by its jobs;
@@ -2907,9 +2985,7 @@ After the claim the project's present location is recorded. A project that was n
 its linked folders itself when its jobs run. A copy or a moved project keeps its earlier locations and marks no unmarked
 folder by itself (the run log says so): each new linked folder goes through a claim.
 
-One case cannot be detected: a copy of a project created by an earlier version of Celeris, which recorded no location,
-gives the copy no earlier location to compare with, so the copy and its original look the same. The claim then only
-warns; claim such folders only in the project that owns them. Jobs run on a cluster node mark nothing; their linked folders are marked when a job of the project next runs
+Jobs run on a cluster node mark nothing; their linked folders are marked when a job of the project next runs
 on the dashboard's machine through them, or by a claim.
 
 Every clean-up action asks for confirmation first, naming the jobs and the space it frees:
@@ -2966,7 +3042,7 @@ kind; and every job as a bar split by kind, largest first, scaled to the largest
 background measurement as the *Project storage* card.
 
 Clearing a job removes its heavy files: micrographs, particle stacks, and maps, masks and tomograms (the .mrc files of
-its folder and the .mrc / .mrcs files of its data folder), and deletes its dashboard caches. Everything else is kept:
+its folder, and the .mrc files and the .mrcs, .i8z and compact .npy particle stacks of its data folder), and deletes its dashboard caches. Everything else is kept:
 the job's settings, key numbers, figures, logs, statistics and tables (particles, poses, classes, picks), and its rows
 in the catalog. The job therefore stays in the job list, marked *cleared* with the space freed, and the jobs made from
 it keep their inputs. Class images (classes.mrcs in the job's folder) are small and are kept, so a Select on a cleared
@@ -3036,7 +3112,9 @@ network file system. `celeris copy-project PROJECT NEW_FOLDER` copies a project 
 rollback journal; `--data link` links the micrographs and particle stacks of the original instead of copying them
 (both projects then share those files: purge, resume or run again none of the copied jobs in the copy), `--data none`
 leaves them out. It refuses while jobs of the project run or are queued; `--force` copies anyway and marks them
-cancelled in the copy. `celeris backup-catalog PROJECT
+cancelled in the copy. The copy keeps the project's users and passwords and its audit trail; the copy's trail then
+records that it is a copy (and of which head of the original's chain), and the original's trail records the copy.
+`celeris backup-catalog PROJECT
 --to FILE` writes only a consistent copy of the catalog.
 
 *Backups.* While the dashboard runs, the catalog is copied every 15 minutes when it has changed, and after a job ends
@@ -3049,7 +3127,7 @@ is recorded (`catalog-damaged.json`), every process then only reads it, no job i
 banner with a *Repair…* button. The same repair runs from the command line, `celeris repair-catalog PROJECT`, or from
 Python, `cel.open(PROJECT).repair_catalog()`. It:
 
-1. stops further writes and waits up to 30 s (60 s from the command line) until no other process of this machine has
+1. stops further writes and waits up to 30 s from the dashboard (60 s from the command line and Python) until no other process of this machine has
    the catalog open (stop running jobs first; `--force` goes on regardless);
 2. copies the damaged files to `backups/damaged-<time>/` (they are never deleted);
 3. recovers every readable row (with the `sqlite3` program's `.recover` when it is installed, else row by row);
@@ -3108,7 +3186,7 @@ On Windows, substitute the activation command for your shell. The last column se
 
 Choose the PyTorch build for the GPU and its driver. For AMD on Linux use `rocm7.1`. For a CPU-only installation
 use `cpu`. Minimum NVIDIA driver versions (Linux / Windows and WSL) are cu132 580 on both,
-cu128 570.26 / 570.65, cu126 525.60.13 / 527.41, and cu118 450.80.02 / 452.39. The GB10 GPU needs cu132.
+cu128 570.26 / 570.65, cu126 525.60.13 / 527.41, and cu118 450.80.02 / 452.39. The GB10 GPU needs cu132 (or cu130).
 The cu132, xpu and cpu builds install PyTorch 2.15.0, which fixes the checkpoint-loading advisory GHSA-v32g-mr63-3j83.
 PyTorch publishes no 2.15 for CUDA 12.6, so the cu126 build stays on PyTorch 2.14.1; Celeris checks a checkpoint
 before loading it on every build.
@@ -3208,7 +3286,7 @@ run `install.bat --git`.
 - `--release` switches an install from git back to the files of the release the install file belongs to, and `--git`
   switches a release install to git. In both directions only `app` is replaced; the Python environment (`env`),
   projects and settings are kept. A clone with local changes, untracked files or unpushed commits is not replaced.
-- An environment made by an earlier installer with another Python than 3.12 is made again with Python 3.12 by any
+- A Python environment with another Python than 3.12 is made again with Python 3.12 by any
   repeated install; the installer says so before it starts.
 
 The header shows the version the dashboard runs (short commit hash and date; quote it when reporting a problem; in
@@ -3260,6 +3338,14 @@ A checkout can run only one update at a time, whether started from the dashboard
   replaced (for example a release published as a new single commit and force-pushed, which no fast-forward reaches;
   a release committed on top of the previous one updates normally). It never stashes or checks out
   code, and resets only to revert its own failed update. Resolve such conditions by hand and press the button again.
+  An update is also refused when origin's address uses `http://`, `git://` or `ftp://` (a server other than this
+  machine): these transports neither encrypt nor prove which server answers; give the checkout an `https://` or
+  ssh address.
+- An update runs the code of origin's branch. Where the commits of that branch are signed, `update_signed: true` in
+  the `local` section of lanes.yaml (or `CELERIS_UPDATE_SIGNED=on`; an administrator can lock it) makes every update
+  fetch the new commit, check it with `git verify-commit` against the keys or allowed signers of the account's git
+  configuration, and fast-forward to exactly that commit; a commit without a trusted signature changes nothing. The
+  setting is off by default, and `_rescue.py latest`, which is run by hand, does not apply it.
   On the command line, `celeris update` (or `celeris update --check`) performs the same checks, the pull, the
   install of changed dependencies and the load test, but updates the checkout only: a running dashboard keeps its
   code until it is restarted (its header offers the restart, or `celeris web restart`). Without a terminal, for
@@ -3371,8 +3457,7 @@ is set in the rendering drawer, opened by the *Rendering* button at the top righ
   are drawn faint. Saved images include them.
 - *Turn*: *Spin* about the screen's vertical axis or *Rock* back and forth (±10-60°), with a speed slider; dragging
   pauses it. *Save video*: a WebM of one full spin (or one rock) at the chosen long edge (480-2160 px), in the style
-  and background of *Save image*, with the measurements; the page stays usable while it is made (a 4 s video at 480 px
-  takes about 25 s without GPU acceleration in the browser, much less with it).
+  and background of *Save image*, with the measurements; the page stays usable while it is made (much faster where the browser has GPU acceleration).
 - *Cut*: cuts the map open, or shows a section, with a depth slider.
 - *Show the mask*: the solvent mask over the map. While it is ticked, *Style* draws it as a see-through *Shell*
   (stronger where the mask surface turns away from the viewer), as an *Outline* (its silhouette only, the map fully
@@ -3412,7 +3497,7 @@ which the *Rendering* button opens.
   the camera, contour, colour mapping and model display; a change marks the mode modified, and *Undo* and *Reset mode*
   return to it.
 - Always shown in the drawer: the modes, the surface (solid, transparent with its transparency, or mesh; a map opens
-  as the mesh unless another style was chosen in this browser) and the map and background colours. The
+  as a solid surface, on the model pages as the mesh, unless another style was chosen in this browser) and the map and background colours. The
   other settings are in the sections *Appearance* (material, lighting, outlines, exposure, contrast, saturation, the
   scene presets, saved looks), *Depth* (depth of field, focus, soft focus, fog) and *Quality* (interactive
   sampling and ray tracing), chosen in the row of section tabs at the top of the drawer; the row stays in view while
@@ -3434,18 +3519,18 @@ which the *Rendering* button opens.
   *Display* tab writes twice the view's size, with a transparent, as-shown or white background.
 - Ray tracing (*Quality*, *Ray tracing*: *Progressive*; *Path traced: studio lights* turns it on) traces a map alone, a map with its atomic
   model (Fit model into map, Refine model in map, Map vs model validation, the model editor) and placed molecules. The
-  view stays interactive while it moves and accumulates samples when still: 32 for a preview, 128 for detail, 512 for
-  figures. A traced model casts shadows on the density and light is reflected between them; on a model page the map is
+  view stays interactive while it moves and accumulates samples when still; *Quality* sets their number: *Preview* 32,
+  *Figure* 128 (denoised), *Poster* 1024, or *Custom*. A traced model casts shadows on the density and light is reflected between them; on a model page the map is
   drawn opaque at its level while tracing. Export waits for the chosen number of samples and can be cancelled; videos
   use the interactive renderer. Slabs, sections, comparisons and mesh surfaces keep the interactive renderer, and the
   panel says why.
 - Depth of field, soft focus and fog are viewing effects on the visible surfaces; they do not change density values,
-  and ray tracing changes appearance, not resolution. There is no denoiser, so low sample counts look noisy rather
-  than smoothed.
+  and ray tracing changes appearance, not resolution. An edge-aware denoiser smooths the samples gathered so far (less at
+  *Poster*; none on graphics hardware without float blending), so it too changes appearance, not the density.
 
 ## The run log
 
-A job page's *Log* tab holds the whole run log, however long (a 120,000-line log opens in about 0.1 s: only the lines in
+A job page's *Log* tab holds the whole run log, however long (only the lines in
 view are drawn, the rest come as you scroll).
 
 - *Search the log*: case-insensitive, with the number of matching lines; Enter / Shift+Enter (or ↓ ↑) go to the next /
@@ -3461,7 +3546,7 @@ view are drawn, the rest come as you scroll).
 ## Reporting a problem
 
 A failed job's page has a **Report issue** button beside its error; the job page's ⋯ menu has the same item for a job
-in any state. It assembles one report in Markdown from files the job has already written, in under a second and without
+in any state. It assembles one report in Markdown from files the job has already written, without
 any computation on the GPU:
 
 - a title of the form "Refine3D failed: RuntimeError: …", the error, the full traceback and the innermost frame in
@@ -3505,7 +3590,7 @@ celeris bug-report ROOT 12 15 -o report.zip
 
 The zip holds `report.md` (what to fill in, the version and kind of installation, the machine as above, the GPU test of
 `celeris doctor` - `--no-gpu-test` leaves it out -, the environment variables whose names start with CELERIS, CUDA,
-HIP, ROCR, ZE or PYTORCH, and the project's size), `packages.txt` (every installed Python package and its version), the
+HIP, ROCR, HSA, ZE, SYCL or PYTORCH, and OMP_NUM_THREADS, and the project's size), `packages.txt` (every installed Python package and its version), the
 end of the installer's `install.log` for an installation made by the installer, and for each job its report, the last
 4 MB of its run log and process log, its settings and its summary. Every file is scrubbed by the rules above, and
 setting or summary values that name a file keep only the file's extension. Nothing is sent: the files should be read,

@@ -49,6 +49,7 @@ from . import pickon
 from . import regions as rg
 from . import preprocess as pp
 from .engine import Optics
+from .jobrules import MOVIE_JOBS
 from .project import PARTICLE_JOBS, Job, Project, has_classes, particle_uids, run_log
 from .pipeline_settings import (  # noqa: F401
     MotionSettings, CTF_MODES, PHASE_PLATE_MODES, given_phase, phase_mode, phase_range, JUNK_MODES, junk_mode, AUTO_JUNK, ctf_mode, PickSettings, DEDUP_PICK_HALF,
@@ -57,18 +58,21 @@ from .pipeline_settings import (  # noqa: F401
 from .pipeline_jobs import (  # noqa: F401
     motion_job, check_motion, pick_settings_of, pick_label, pick_on_refusal, check_pick, pick_job, _tmpl_cache, pick_templates,
     _pick_templates, SHAPE_VOTES, _chosen_shape, _vote_shape, votes_in, raw_features, noise_seed, pick_candidates,
-    BOX_DEFOCUS_A, BOX_DEFOCUS_PCT, BOX_DEFOCUS_MIN_MICS, EVEN_BOXES, box_inputs, _box_df_cache, _box_df_lock,
+    BOX_DEFOCUS_A, BOX_DEFOCUS_PCT, BOX_DEFOCUS_MIN_MICS, EVEN_BOXES, LONG_BOXES, box_inputs, _box_df_cache, _box_df_lock,
     measured_box_defocus, particle_size, box_numbers, extract_box, nice_box, _legacy_box, extract_settings,
     extract_preview, _TRUE, _FALSE, picks_dark, resolve_dark, extract_label, extract_input, extract_job, box_too_small,
-    _recenter_later, ensure_box, src_box_of, ALIGN_TYPES, _shift_cache, _shift_lock, _ex_reads, extraction_reads,
+    _recenter_later, ensure_box, live_box, live_refine_box, src_box_of, ALIGN_TYPES, _shift_cache, _shift_lock,
+    _ex_reads, extraction_reads,
     pick_uids, _centres, aligned_stamps, _aligned_centres, recenter_sources, recenter_source, _source_row,
     recentred_positions, _recentred, FILAMENT_COLUMNS, MEMBRANE_COLUMNS, _dedup, _lock, membrane_mode, ctf_source,
     refocus_optics_refusal
 )
 from .pipeline_movie import (  # noqa: F401
     save_regions, regions_for, _ThreadDict, _gain_cache, _mem, _mem_picks, _mem_regions, _mem_ctf, _mem_write, _n_live,
-    _pick_writes, _n_seen, _SAMPLE, _live_figure, _live_figure_, _sel_cache, _rc_cache, _Writer, _release, _release_name, _io,
-    _load_mic, _jk, HALVES_APIX_A, _halves_n, halves_path, keep_halves_of, _keep_halves, _halves_binned, _cpu, gain_for,
+    _pick_writes, _n_seen, kept_figure, drop_kept_figures, figure_run, end_figure_run,
+    figure_is_current, render_current, _fig_token, _fig_error,
+    _SAMPLE, _live_figure, _live_figure_, _sel_cache, _rc_cache, _Writer, _release, _release_name, _io,
+    _load_mic, read_ahead, drop_ahead, extract_reads, picks_pending, current_picks, _jk, HALVES_APIX_A, _halves_n, halves_path, keep_halves_of, _keep_halves, _halves_binned, _cpu, gain_for,
     _gain_for, movie_gain, _flush_check, fixed_pattern_path, _fixed_pattern_writer, window_verdict,
     fixed_pattern_summary, gain_line, GAIN_REPORT, _gain_reported, gain_report, gain_defects_summary, no_ctf_fit,
     BOUND_RATIO, MIN_RINGS, ctf_fit_failed, FAILED_DROPPED, ctf_failed_code, ctf_warning, _distrust, _given_cache,
@@ -100,12 +104,12 @@ def rethreshold(project: Project, picks: Job, threshold: float | None = None, ma
                     + (f"_std{max_std:g}" if max_std != 2.0 and not fil else "")
                     + (f"_mean{max_mean:g}" if max_mean != 3.0 else "")
                     + (f"_ice{min_ice:g}" if min_ice else ""))
-    null_th = picks.params.get("blob_shape", "disk") != "disk" or picks.type == "DeepPick" or picks.params.get("learned")
-    th0 = project.pick_table(picks).set_index("movie_id")["threshold"] if fil or null_th else None
     # (not how the job ran: with a cluster job's keys the new one read as running on the cluster - followed by poll, which
     # emptied its catalog rows from the old job's copy, and never reaped)
     own = {k: v for k, v in picks.params.items() if not k.startswith(("cluster_", "run_", "stuck_"))
            and k not in ("threshold_rev", "threshold_history", "threshold_applied", "threshold_t", "follow")}
+    if "min_dist_frac" in own and own["min_dist_frac"] is None:   # (DeepPick's automatic spacing: the one it ran with;
+        own["min_dist_frac"] = float(own.get("min_dist_used") or 0.5)  # PickSettings needs a number - figures, labels)
     from .pickthreshold import rules_of, rules_mask, with_rule_columns
     from .particlesets import parse_rules
     rl = rules_of(picks.params) if rules is None else parse_rules(rules)
@@ -114,11 +118,6 @@ def rethreshold(project: Project, picks: Job, threshold: float | None = None, ma
                                        figures="none", learned=bool(picks.type == "DeepPick" or picks.params.get("learned"))),
                           [picks], lab)
     z = project.table(picks, "picks").read()         # all candidates at once (rows grouped by micrograph)
-    if null_th and "auto_th" in z and not (picks.type == "DeepPick" or picks.params.get("learned")) \
-            and picks.params.get("blob_shape") != "log":
-        null_th = False     # a blob job's automatic rows keep their auto_th; a row without one was picked by the disk
-        # route (a job from before blob_shape going on with the automatic blob): its histogram mode, never the catalog's
-        # threshold (maybe a cutoff the user set). LoG rows without one keep the catalog's (LoG's own threshold, as before)
     # the region limit: as the job had it, or the one given (0: none); a job that ran without the column gets it now
     old_min = rg.MIN_ICE if "region_min" in own or "region" not in z else rg.LEGACY_MIN_ICE   # (its column's own limit)
     limit = (float(own.get("region_min", old_min)) if own.get("region_filter") or (own.get("region_filter") is None and "region" in z) else 0.0) \
@@ -142,6 +141,7 @@ def rethreshold(project: Project, picks: Job, threshold: float | None = None, ma
     ids, start = ids[order], start[order]
     end = np.append(start[1:], len(keep))
     rows = []
+    at = np.full(len(keep), np.nan, np.float64)      # (the new job's auto_th: below)
     for m, a, b in zip(ids, start, end):
         c = pk.Candidates(np.stack([z["x_a"][a:b], z["y_a"][a:b]], 1), z["score"][a:b], z["local_std"][a:b],
                           z["local_mean"][a:b])
@@ -152,29 +152,35 @@ def rethreshold(project: Project, picks: Job, threshold: float | None = None, ma
             ok &= ~(z["noise_ok"][a:b] <= 0)         # micrograph picked without the floor: none, as keep_for)
         if "membrane_ok" in z:                       # the membrane rule (avoid / outside / inside), as keep_for
             ok &= np.asarray(z["membrane_ok"][a:b]) > 0
+        # each micrograph's automatic threshold: its stored one, else the source job's own rule - kept in the new
+        # job's auto_th, so its own re-flags read the same (a FilamentNet's 0.3 became the copy's - a Pick's - KEEP_Z)
+        stored = float(z["auto_th"][a]) if "auto_th" in z and b > a else np.nan
+        if np.isfinite(stored):
+            auto_m = stored
+        elif fil:
+            from .filament import KEEP_Z
+            auto_m = KEEP_Z if picks.type == "Pick" else 0.3
+        else:
+            from .pickthreshold import own_automatic
+            auto_m = own_automatic(picks, picks.params, c.score[ok])
+        at[a:b] = auto_m
+        th = threshold if threshold is not None else auto_m
         if fil:                                      # whole filaments by their score (filament.select), edges out
             from .filament import MAX_EDGE
-            th = threshold if threshold is not None else float(z["auto_th"][a]) if "auto_th" in z and b > a \
-                else float(th0.get(int(m), np.nan))      # (auto_th: each micrograph's automatic one, kept)
             k = np.abs(c.local_mean) <= max_mean
-            if np.isfinite(th) and (threshold is not None or "seg_score" in z):   # (picks of an older tracer:
-                k &= c.score >= th                   # segment scores; None kept every traced segment)
+            if np.isfinite(th):                      # (float64: as keep_for, which the copy's re-flags use)
+                k &= np.asarray(c.score, np.float32).astype(np.float64) >= float(th)
             if "edge" in z:
                 k &= z["edge"][a:b] <= MAX_EDGE
             keep[a:b] = k
         else:
-            th = threshold                           # None: as the job first set it (automatic blob, learned), or
-            if th is None and "auto_th" in z and b > a and np.isfinite(z["auto_th"][a]):   # the mode of the scores
-                th = float(z["auto_th"][a])          # (older blob jobs); auto_th: the micrograph's, kept
-            if th is None and null_th:
-                th = float(th0.get(int(m), np.nan))
-            if th is None or not np.isfinite(th):
-                th = pk.auto_threshold(c.score[ok])
-            keep[a + pk.select(c, th, max_std, max_mean, own.get("upper_threshold"))] = True
+            if threshold is None and "learned_ok" in z:   # confirmed by the learned picker: kept with the automatic
+                c.learned_ok = z["learned_ok"][a:b] > 0    # threshold (learned_confirm), as keep_for
+            keep[a + pk.select(c, th, max_std, max_mean, own.get("upper_threshold"), learned=threshold is None)] = True
         keep[a:b] &= ok & rin[a:b]
         rows.append((new.id, int(m), "picks", int(b - a), int(keep[a:b].sum()), float(th), time.time()))
-    project.table(new, "picks").write({k: (keep if k == "keep" else v) for k, v in z.items() if k != "movie"},
-                                      z["movie"])
+    project.table(new, "picks").write({k: (keep if k == "keep" else at if k == "auto_th" else v)
+                                       for k, v in dict(z, auto_th=at).items() if k != "movie"}, z["movie"])
     with project._db() as c:
         c.executemany("INSERT OR REPLACE INTO picks VALUES (?,?,?,?,?,?,?)", rows)
     finish(project, new)
@@ -208,8 +214,12 @@ def finish(project: Project, job: Job, status: str = "finished", when: tuple | N
         for i in ([int(mi["movie_id"].iloc[0])] if len(mi) else []) + ids:
             try:
                 draw_figure(project, job, i)
-            except Exception as e:                    # a figure never fails a job
-                print(f"[{job.name}] figure for movie {i}: {e!r}")
+            except Exception as e:                    # a figure never fails a job (a MotionCtf figure's defect of
+                if job.type == "MotionCtf":           # this code: traceback, recorded - tests fail on it)
+                    _fig_error(job, dict(stem=f"movie {i}"), "figure not drawn", e)
+                else:
+                    print(f"[{job.name}] figure for movie {i}: {e!r}")
+    drop_kept_figures(job)                            # (what was kept for these figures)
     if job.type == "MotionCtf":                       # the fixed-pattern check's last (partial) window
         _flush_check(project, job)
     summ = _movie_summary(project, job, status)
@@ -217,11 +227,24 @@ def finish(project: Project, job: Job, status: str = "finished", when: tuple | N
         from .miclimits import left_out_report
         lo = left_out_report(job)
         if lo:
-            lo = left_out_report(job, total=int(summ.get("micrographs") or 0) + lo["n"])
+            lo = left_out_report(job, total=int(summ.get("micrographs") or 0) + lo["n"] + int(summ.get("no_picks") or 0))
             summ["left_out_by_limits"] = lo["n"]
             summ["left_out_limits"] = lo["by"]
             w = list(summ.get("warnings") or [])     # (most of them left out: the first warning)
             summ["warnings"] = [lo["warning"]] + w if lo.get("most") else w + [lo["warning"]]
+        if lo and job.params.get("picks") not in (None, ""):     # of those, the ones holding picks: said first
+            try:
+                from .miclimits import left_out as _left_stems
+                stems = set(_left_stems(job))
+                mv = project.movies()
+                ids = mv["id"][mv["stem"].astype(str).isin(stems)].astype(int).tolist()
+                pkj = project.job(int(str(job.params["picks"]).partition(":")[0]))
+                pw = limits_picks_warning(project, pkj, ids)
+                if pw:
+                    summ["left_out_with_picks"] = _picks_on(project, pkj, ids)[1]
+                    summ["warnings"] = [pw] + list(summ.get("warnings") or [])
+            except Exception as e:                    # noqa: BLE001 - a warning, never a failed job
+                print(f"[{job.name}] picks left out by the limits not counted: {e!r}")
         from .miclimits import flagged_report         # micrographs extracted although flagged (curate.FLAGS)
         fr = flagged_report(job, total=int(summ.get("micrographs") or 0) + (lo["n"] if lo else 0))
         if fr:
@@ -275,7 +298,7 @@ def finish(project: Project, job: Job, status: str = "finished", when: tuple | N
     if status == "finished" and job.params.get("run_started"):    # run time, start to finish (set_status: the job
         end = float(job.params.get("run_finished") or time.time()) if fz else time.time()   # clock's, when it times
         summ["seconds"] = round(end - float(job.params["run_started"]), 1)                  # the job)
-    if status == "finished" and job.type in ("MotionCtf", "Pick", "Extract"):
+    if status == "finished" and job.type in MOVIE_JOBS:
         try:
             overview(project, job)
         except Exception as e:                        # a figure never fails a job
@@ -345,6 +368,52 @@ def fast_mode_warning(mode, what: str = "these micrographs") -> str:
             f"the best map run Motion & CTF again with speed mode Default before Polish and the final refinement")
 
 
+def acquisition_voltage(paths) -> tuple[float, str]:
+    """The voltage (kV) an acquisition file beside the first movies states, and that file's name; (0, "") when none
+    does. Read: SerialEM's MOVIE.mdoc / STEM.mdoc ("Voltage = 300") and EPU's STEM.xml (AccelerationVoltage in volts;
+    EPU names a movie STEM_fractions / STEM_EER). Never guessed from anything else."""
+    import re
+    for path in list(paths)[:3]:
+        path = str(path)
+        stem = os.path.splitext(path)[0]
+        if stem.endswith(".tif"):                     # (.tif.gz, .mrc.bz2 ...)
+            stem = os.path.splitext(stem)[0]
+        base = re.sub(r"_(fractions|EER|Fractions)$", "", stem)
+        for f in (path + ".mdoc", stem + ".mdoc", base + ".xml"):
+            try:
+                if not os.path.isfile(f) or os.path.getsize(f) > 4_000_000:
+                    continue
+                with open(f, encoding="utf-8", errors="replace") as fh:
+                    text = fh.read()
+            except OSError:
+                continue
+            m = re.search(r"^\s*Voltage\s*=\s*([0-9.]+)", text, re.M) if f.endswith(".mdoc") else re.search(
+                r"AccelerationVoltage</[^>]*Key>\s*<[^>]*Value[^>]*>\s*([0-9.eE+]+)", text)
+            if m:
+                v = float(m.group(1))
+                return (v / 1000.0 if v > 2000 else v), os.path.basename(f)
+    return 0.0, ""
+
+
+def optics_note(project: Project, job: Job) -> str:
+    """The warning of a MotionCtf made without kv or cs_mm (jobs._mark_assumed_optics): the defaults were used, and the
+    voltage an acquisition file beside the movies states, when one does."""
+    p = job.params or {}
+    if not p.get("optics_assumed"):
+        return ""
+    kv, cs = float(p.get("kv") or 0), float(p.get("cs_mm") or 0)
+    try:
+        movies = project.movies(project.job(p.get("movies") or job.inputs[0]))["path"].tolist()
+    except Exception:                                 # noqa: BLE001 - no file read: the general sentence
+        movies = []
+    meta, name = acquisition_voltage(movies)
+    if meta and abs(meta - kv) > 0.5:
+        return (f"No voltage or spherical aberration was given, so the CTF was fitted at {kv:g} kV and Cs {cs:g} mm, "
+                f"but {name} states {meta:g} kV: run Motion & CTF again with kv {meta:g} and the microscope's cs_mm.")
+    return (f"No voltage or spherical aberration was given, so the CTF was fitted at {kv:g} kV and Cs {cs:g} mm: if "
+            f"the microscope differs, run Motion & CTF again with its kv and cs_mm.")
+
+
 def _movie_summary(project: Project, job: Job, status: str) -> dict:
     """The numbers of a MotionCtf / Pick / Extract job so far (finished: also re-centring report and exports)."""
     if job.type == "MotionCtf":
@@ -355,6 +424,16 @@ def _movie_summary(project: Project, job: Job, status: str) -> dict:
         fast = fast_mode_warning(job.params.get("mode"))
         if fast:
             summ["warnings"] = summ.get("warnings", []) + [fast]
+        try:                                          # (a check's record never fails a job)
+            if w := optics_note(project, job):
+                summ["warnings"] = summ.get("warnings", []) + [w]
+        except Exception:                             # noqa: BLE001
+            pass
+        try:                                          # (a check's record never fails a job)
+            if w := apix_check(project, job):
+                summ["warnings"] = summ.get("warnings", []) + [w]
+        except Exception:                             # noqa: BLE001
+            pass
         try:                                          # (a check's record never fails a job)
             dc = dose_check(project, job)
             if dc:
@@ -423,15 +502,29 @@ def _movie_summary(project: Project, job: Job, status: str) -> dict:
             raw = src_box_of(project, job)
         except (KeyError, ValueError, TypeError):    # imported particles: no micrographs of their own
             raw = p["box"]
-        summ = dict(micrographs=k, particles=n, raw_box=raw, box=p["box"], apix=round(p["out_apix"], 4),
+        summ = dict(micrographs=k, particles=int(n or 0), raw_box=raw, box=p["box"], apix=round(p["out_apix"], 4),
                     box_a=p["box_a_used"], dtype=p["dtype"])
+        if p.get("picks") not in (None, "") and not p.get("recenter"):   # micrographs its picks job kept none on:
+            try:                                                         # not read, no chunk (_takes "no_picks";
+                pkid = int(str(p["picks"]).partition(":")[0])            # the ones the limits left out are theirs)
+                from .miclimits import left_out as _left_stems
+                lim = set(_left_stems(job))
+                with project._db() as c:
+                    rows = c.execute("SELECT v.stem FROM picks p JOIN movies v ON v.id = p.movie_id WHERE p.job_id=? "
+                                     "AND p.n_kept=0 AND p.movie_id NOT IN (SELECT movie_id FROM chunks WHERE job_id=?)",
+                                     (pkid, job.id)).fetchall()
+                nn = sum(str(r[0]) not in lim for r in rows)
+                if nn:
+                    summ["no_picks"] = int(nn)
+            except (ValueError, TypeError):
+                pass
         if p.get("select"):
             summ["selection"] = project.job(p["select"]).name
         if p.get("recenter"):
             summ["recentred_on"] = project.job(p["recenter"]).name
         mcj = project.job(p["micrographs"]) if p.get("micrographs") is not None else None
         part = particle_size(project, job)
-        if part > 0 and p["box_a_used"] < 1.5 * part:   # beta-gal: 212 A box for 173 A, 3.03 A; 283 A box: 2.99 A
+        if part > 0 and p["box_a_used"] < 1.5 * part:   # beta-gal: 212 A box for 173 A, 3.03 A; 283 A box: 2.95 A
             summ["warnings"] = [f"raw box {raw} px ({p['box_a_used']:.0f} A) is under 1.5 x the particle ({part:.0f} A): "
                                 f"the CTF-spread high-resolution signal is cut off; extract with a larger raw box (0: "
                                 f"automatic) for 3D"]
@@ -517,6 +610,56 @@ def dose_check(project: Project, job: Job) -> dict | None:
         return None
     return dose_mismatch([m.get("exposure_e_a2") for m in meta], frames, float(p.get("apix") or 0),
                          float(p.get("dose_total") or 0))
+
+
+APIX_TOL = 0.05          # apix_mismatch: the pixel size given and the movies' MRC header disagree by more than this
+#                          fraction (headers round to 4 digits; a 0.83 / 0.832 pair is the same pixel)
+_header_apix: dict = {}  # (project root, MotionCtf job id) -> its first movie's header pixel size (0: none credible)
+
+
+def apix_mismatch(header_apix: float, apix: float, bin_: float) -> str | None:
+    """The pixel size given (apix: the movie's pixel, super-resolution with bin 2) against the one an MRC movie's
+    header records: a warning, or None where they agree or the header holds none (0, or 1.0: what a writer that
+    knows no pixel size puts there). A disagreement is warned about, not refused: a header can be wrong."""
+    h, a, b = float(header_apix or 0), float(apix or 0), float(bin_ or 1)
+    if not (0.2 <= h <= 20.0) or abs(h - 1.0) < 1e-4 or not a > 0 or abs(a / h - 1) <= APIX_TOL:
+        return None
+    r = a / h
+    if abs(r - 0.5) <= APIX_TOL and b >= 2:      # (super-resolution movies whose header holds the physical pixel)
+        return None
+    why = (f"apix {a:g} A is twice the {h:g} A the movies' header records: super-resolution movies take their own "
+           f"pixel size (apix {h:g}) and bin 2, which gives {2 * h:.4g} A micrographs - with apix {a:g} and bin "
+           f"{b:g} every distance, the CTF and the resolution are off by 2" if abs(r - 2) <= 2 * APIX_TOL else
+           f"apix {a:g} A is half the {h:g} A the movies' header records: apix is the pixel size of the movies as "
+           f"they are on disk (super-resolution pixels only when the movies are super-resolution)"
+           if abs(r - 0.5) <= APIX_TOL else
+           f"apix {a:g} A differs from the {h:g} A the movies' header records ({r:.2f} x)")
+    return why + ": check the pixel size (micrographs, CTF fits and every map take it)"
+
+
+def apix_check(project: Project, job: Job) -> str | None:
+    """apix_mismatch of a MotionCtf job against its first movie's MRC header (read once per job; TIFF / EER
+    movies record no pixel size). None for micrographs imported without movies."""
+    p = job.params
+    if p.get("from_micrographs") or p.get("imported"):
+        return None
+    key = (project.root, job.id)
+    if key not in _header_apix:
+        with project._db() as c:
+            r = c.execute("SELECT v.path FROM micrographs m JOIN movies v ON v.id = m.movie_id WHERE m.job_id=? "
+                          "ORDER BY m.movie_id LIMIT 1", (job.id,)).fetchone()
+        if r is None:
+            return None                         # (no micrograph yet: asked again with the next summary)
+        path = project.abs(r[0])
+        h = 0.0
+        if path.lower().endswith((".mrc", ".mrcs")):
+            from .jobview import _header
+            hd = _header(path)
+            if not hd:
+                return None                     # (not readable now: asked again with the next summary)
+            h = float(hd.get("apix") or 0)
+        _header_apix[key] = h
+    return apix_mismatch(_header_apix[key], float(p.get("apix") or 0), float(p.get("bin") or 1))
 
 
 def stain_hint(project: Project, job: Job, summ: dict) -> str:
@@ -837,6 +980,48 @@ def _decode_pool(n: int):
     return pool
 
 
+POOL_IDLE_S = 60.0          # a live chain's decode workers kept between passes are ended after this long without a movie
+
+
+class _KeptPool:
+    """A live chain's movie-decoding worker processes kept from one pass to the next (_live_loop -> _run, through
+    _kept: the passes are calls of _run on this thread). A pass that started its own and ended them would, with movies
+    arriving one at a time, spend 1.2 - 1.4 s to start two spawned workers and 0.5 s to end them around every movie,
+    and ~5 s of CPU for their imports (measured, 1024 px test movies fed every 6 s: 2.1 s a pass outside the movies).
+    The decode is the same function in the same kind of process: the micrographs are bit-identical. Kept only after a
+    pass that ended clean with every decode taken (take / give), never in a small memory limit or after an
+    out-of-memory kill (_read_depth's one-worker mode: as before, nothing held between passes), and ended after
+    POOL_IDLE_S without a pass (close); the chain's host-memory reservation counts its workers for the whole run
+    (chain_peak_bytes)."""
+
+    def __init__(self):
+        self.pool, self.n, self.used = None, 0, 0.0
+
+    def take(self, n: int):
+        """A working pool of n workers: the kept one, else a new one. The caller owns it until it gives it back."""
+        pool, self.pool = self.pool, None
+        if pool is not None and self.n == n:
+            try:
+                pool.submit(_noop).result()
+                return pool
+            except Exception:                        # noqa: BLE001 - broken or shut down meanwhile: a new one
+                pass
+        if pool is not None:
+            pool.shutdown(wait=False, cancel_futures=True)
+        return _decode_pool(n)
+
+    def give(self, pool, n: int):
+        self.pool, self.n, self.used = pool, n, time.time()
+
+    def close(self, idle_s: float = 0.0, wait: bool = True):
+        if self.pool is not None and time.time() - self.used >= idle_s:
+            pool, self.pool = self.pool, None
+            pool.shutdown(wait=wait, cancel_futures=True)
+
+
+_kept = threading.local()   # .pool: the _KeptPool of the live chain whose passes run on this thread (_live), else unset
+
+
 def run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: threading.Event | None = None,
         progress=None, finish_jobs: bool = True) -> dict:
     """A movie chain over its movies; beside a running input (followed: a Pick on a MotionCtf that runs in another
@@ -844,20 +1029,25 @@ def run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thre
     jobs = [project.job(j) for j in jobs]
     live = movie_ids is None and any(j.params.get("live") for j in jobs)
     up = followed(project, jobs) if movie_ids is None and not live else None
-    with run_log(jobs, log, "movies " + " -> ".join(j.type for j in jobs) + (f" beside {up.name}" if up else "")
-                 + (" (live: runs until the session ends it)" if live else "")) as lg, _chain_reserved(project, jobs, lg):
-        if live:
-            out = _live(project, jobs, lg, stop, progress)
-        elif up is not None:
-            out = _follow(project, jobs, up, lg, stop, progress, finish_jobs)
-        else:
-            out = _run(project, jobs, movie_ids, lg, stop, progress, finish_jobs)
-            if not finish_jobs:                       # (a cluster part: finish runs in one part only)
-                for j in jobs:
-                    if j.type == "MotionCtf":
-                        _flush_check(project, project.job(j.id))
-        lg(f"{out}")
-        return out
+    figure_run(jobs)                                      # (what was kept for their figures before: dropped)
+    try:
+        with run_log(jobs, log, "movies " + " -> ".join(j.type for j in jobs) + (f" beside {up.name}" if up else "")
+                     + (" (live: runs until the session ends it)" if live else "")) as lg, \
+                _chain_reserved(project, jobs, lg):
+            if live:
+                out = _live(project, jobs, lg, stop, progress)
+            elif up is not None:
+                out = _follow(project, jobs, up, lg, stop, progress, finish_jobs)
+            else:
+                out = _run(project, jobs, movie_ids, lg, stop, progress, finish_jobs)
+                if not finish_jobs:                       # (a cluster part: finish runs in one part only)
+                    for j in jobs:
+                        if j.type == "MotionCtf":
+                            _flush_check(project, project.job(j.id))
+            lg(f"{out}")
+            return out
+    finally:                                              # (a run that failed, or a part that never finishes its
+        end_figure_run(jobs)                              # job: what was kept for the closing figures)
 
 
 CHAIN_BASE_GB = 4.0         # a movie chain's own memory beside its decoded movies (runtime, GPU context, sums, the
@@ -898,11 +1088,33 @@ def _movie_bytes(project: Project, mc: Job) -> float:
             with mrcfile.open(p, header_only=True, permissive=True) as m:
                 h = m.header
                 one = float(int(h.nx) * int(h.ny) * int(h.nz)) * 2
+        elif p and p.lower().endswith(".eer"):    # the job's fractions (polish._decoded_bytes): a
+            from .polish import _movie_bytes as decoded         # 414-frame Falcon 4i movie in 10 fractions is 0.17 GB,
+            one = float(decoded(p, pp.eer_args(mc.params)))      # not the 1.2 GB assumed when unknown (a 24 GB limit
+                                                                 # fell to one worker and nothing read ahead)
     except Exception:                                # noqa: BLE001 - an estimate only
         one = 0.0
     if one:
         _movie_size[mc.id] = one
     return one
+
+
+RAW_AHEAD_GB = 2.0          # movie files read ahead of the decoders on a spinning disk (movieio.Fetching.read_ahead): at
+RAW_AHEAD_SHARE = 0.05      # most this, and this share of the host memory free for jobs (hostmem.available); none in a
+RAW_AHEAD_MOVIES = 32       # tight memory limit (_read_depth's reason). Emulated 150 MB/s disk, 24 K2 TIFFs (133 MB),
+                            # GPU 0.5 s with a 3 s stall every 8th movie: 30.6 -> 26.3 s; steady GPU times the same (+-1 %)
+
+
+def _raw_ahead_bytes(small: str = "") -> float:
+    """Bytes of movie files a sequential reader may hold read ahead of the decoders (0 in a tight memory limit)."""
+    if small:
+        return 0.0
+    from . import hostmem
+    try:
+        free = float(hostmem.available())
+    except Exception:                                # noqa: BLE001 - unknown: the cap alone
+        free = 0.0
+    return min(RAW_AHEAD_GB * 1e9, RAW_AHEAD_SHARE * free) if free > 0 else 0.0
 
 
 def _read_depth(project: Project, jobs: list[Job]) -> tuple[int, int, str]:
@@ -923,6 +1135,60 @@ def _read_depth(project: Project, jobs: list[Job]) -> tuple[int, int, str]:
     if total > 0 and CHAIN_BASE_GB * 1e9 + (2 + workers + 1) * one > CHAIN_TIGHT_SHARE * total:
         return 1, 1, f"{total / 1e9:.1f} GB of host memory (its limit)"
     return workers, 2, ""
+
+
+EXTRACT_READ_THREADS = 8   # most micrograph reads at once in an Extract-only chain (NFS v4.2, 47 MB micrographs:
+                           # 1 thread 0.36 s, 4 threads 0.12 s, 8 threads 0.08 s per micrograph; issue report)
+EXTRACT_SIZE_SAMPLE = 200   # micrographs whose file sizes size the read-ahead (the largest of them)
+
+
+def _extract_read_ahead(project: Project, jobs: list[Job], todo, n_dev: int = 1) -> tuple[int, int]:
+    """(reading threads, micrographs queued ahead of the GPU loop) for a chain that is one Extract job (no MotionCtf
+    to decode movies ahead): (0, 0) for other chains and for an extraction of selected particles (which micrographs
+    hold one is known only once its picks are read: not read ahead). Threads: half the CPUs this process may use, 2
+    to EXTRACT_READ_THREADS; 1 on a spinning disk (movieio.mode sequential). Every micrograph held at once - queued
+    (the depth), read by the reader waiting to queue it, being cut on each GPU - is counted at twice the largest
+    file of the first micrographs (a read holds the file and its copy) and stays within the chain's host-memory
+    reservation beside its own memory (chain_peak_bytes - CHAIN_BASE_GB), its movie share and CHAIN_TIGHT_SHARE of
+    the host memory available."""
+    if len(jobs) != 1 or jobs[0].type != "Extract" or not todo:
+        return 0, 0
+    ej = jobs[0]
+    if not ej.params.get("micrographs"):             # (no micrographs of its own to read: imported particles)
+        return 0, 0
+    if ej.params.get("select") and not ej.params.get("recenter"):
+        return 0, 0
+    try:
+        cpus = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        cpus = os.cpu_count() or 4
+    threads = max(2, min(EXTRACT_READ_THREADS, cpus // 2))
+    one = 0.0
+    try:
+        mj = project.job(ej.params["micrographs"])
+        rows = project.micrographs(mj, [int(i) for i in todo[:EXTRACT_SIZE_SAMPLE]])
+        paths = [project.abs(x) for x in rows["path"]]
+        for f in paths:
+            try:
+                one = max(one, float(os.path.getsize(f)))
+            except OSError:
+                pass
+        from . import movieio                        # a spinning disk (or CELERIS_MOVIE_READ sequential): one read at
+        if paths and movieio.mode(paths[0]) == "sequential":     # a time, still ahead of the GPU loop (several at
+            threads = 1                              # once seek)
+    except Exception:                                # noqa: BLE001 - (recentred / imported: no file to size by)
+        pass
+    one = 2 * max(one, 5e7)
+    workers, ahead, _ = _read_depth(project, jobs)
+    budget = min((ahead + workers + 1) * 1.2e9,      # (chain_peak_bytes' movie share for a chain without MotionCtf)
+                 chain_peak_bytes(project, jobs) - CHAIN_BASE_GB * 1e9)
+    try:
+        from . import hostmem
+        budget = min(budget, CHAIN_TIGHT_SHARE * hostmem.available())
+    except Exception:                                # noqa: BLE001 - the ledger never stops a run
+        pass
+    depth = min(2 * threads, int(budget // one) - n_dev - 1)
+    return (threads, depth) if depth >= 1 else (0, 0)
 
 
 def chain_peak_bytes(project: Project, jobs: list[Job]) -> float:
@@ -946,7 +1212,7 @@ def _chain_reserved(project: Project, jobs: list[Job], log=print):
     and the kernel killing the chain (a fault replay in a 10 GB limit: the chain killed 4 times beside
     them)."""
     token = None
-    if any(j.type in ("MotionCtf", "Pick", "Extract") for j in jobs):
+    if any(j.type in MOVIE_JOBS for j in jobs):
         try:
             from . import hostmem
             need = chain_peak_bytes(project, jobs)
@@ -1103,6 +1369,9 @@ def _follow(project: Project, jobs: list[Job], up: Job, log=print, stop: threadi
 
 
 LIVE_POLL_S = 5.0           # a live movie job looks for new movies / micrographs this often
+LIVE_EXCLUSIVE_PASS = 20    # a live chain on an exclusive-process GPU takes at most this many movies per pass: between
+#                             passes it can hand the GPU to a waiting 2D / 3D job (livesession _yield_movies) - one pass
+#                             over a backlog of hundreds of movies kept 2D waiting for all of them
 LIVE_RETRY_S = 600.0        # a movie a pass left undone (unreadable, rejected by a Curate job) is tried again after this
 LIVE_REFRESH_S = 30.0       # a live job's summary numbers and overview figure, at most this often
 
@@ -1114,6 +1383,15 @@ def input_done(up: Job | None) -> bool:
     ended beside it then "finished" with nothing (an Extract: 0 micrographs in 1.8 s after its DeepPick failed).
     None (a MotionCtf: its Import job's movies, which the session adds) counts as ended."""
     return up is None or up.status in ("finished", "deleted")
+
+
+def _input_id(j: Job) -> int:
+    """The job a chain job after the first reads (_FOLLOW_KEY: a picker its MotionCtf, an Extract its picks job); 0:
+    none stored."""
+    try:
+        return int(j.params.get(_FOLLOW_KEY[j.type]) or 0)
+    except (KeyError, TypeError, ValueError):
+        return 0
 
 
 def _live_input(project: Project, j: Job) -> tuple[list[int], Job | None]:
@@ -1153,6 +1431,31 @@ def gate_of(project: Project, jobs: list[Job]) -> Job | None:
         return None
 
 
+def gate_mismatch(project: Project, jobs: list[Job], gate: Job) -> str:
+    """Why a picking job (or an Extract's picks job) cannot take its micrograph set: the set holds micrographs of
+    another MotionCtf job than the one it picks (its movie numbers would be judged by another job's set - a picker
+    made from the set's micrographs just before the set was made again on others); "" when they agree or either is
+    unknown. Asked when the job runs (_takes with write)."""
+    pj = next((j for j in jobs if j.type in PICKERS), None)
+    if pj is None:
+        ej = next((j for j in jobs if j.type == "Extract"), None)
+        try:
+            pj = project.job(int(ej.params["picks"])) if ej is not None and ej.params.get("picks") else None
+        except (KeyError, ValueError, LookupError, TypeError):
+            pj = None
+    if pj is None:
+        return ""
+    try:
+        pm = int(pj.params.get("micrographs") or 0)
+    except (TypeError, ValueError):
+        return ""
+    gm = project.motion_job(gate)
+    if not pm or gm is None or gm.id == pm:
+        return ""
+    return (f"{pj.name} picks the micrographs of job {pm:03d}, but its micrograph set {gate.name} holds those of "
+            f"{gm.name}: make {pj.name} again with {gate.name} as its micrographs")
+
+
 def gate_ack(project: Project, j: Job, gate: Job | None):
     """A running picking job says which micrograph gate it applies (summary `gate_applied`: the curate job's id, 0 for
     none), so the Live session can tell a job started by code that read its gate only when it started (it is started
@@ -1163,6 +1466,83 @@ def gate_ack(project: Project, j: Job, gate: Job | None):
         project.write_summary(j, dict(s, gate_applied=want))
 
 
+def _no_kept_picks(project: Project, pj: Job, ids=None) -> set:
+    """Of ids (None: all), the micrographs a picks job has picked and kept no pick on (its catalog's n_kept 0): an
+    Extract on it has nothing to cut there and does not read them (not done: once a change keeps picks there, a later
+    pass takes them). While a threshold or membrane change saved on its page waits to be applied
+    (pipeline_movie.picks_pending), n_kept is the old one's: every picked micrograph's keep (of ids) is computed as
+    the Extract will cut it (pipeline_movie.current_picks on the stored candidates: one read of the picks table for
+    them, one micrograph at a time if that fails; an unreadable one is left out, a later pass looks again) - one the
+    change keeps none on is left out too, not taken by every pass while the change waits."""
+    with project._db() as c:
+        rows = c.execute("SELECT movie_id, threshold, n_kept FROM picks WHERE job_id=?", (pj.id,)).fetchall()
+    want = None if ids is None else {int(i) for i in ids}
+    rows = [r for r in rows if want is None or int(r[0]) in want]
+    if not picks_pending(pj):
+        return {int(m) for m, _, k in rows if not k}
+    th = {int(m): t for m, t, _ in rows}
+    none = set(th)
+    if not none:
+        return none
+
+    from .pickthreshold import _segments
+
+    def held(movies) -> set:
+        z = project.table(pj, "picks").read(movies=sorted(movies))
+        mv = np.asarray(z.get("movie", ()), np.int64)
+        order = np.argsort(mv, kind="stable")        # (rows grouped by micrograph once, not one scan per micrograph)
+        zs = {k: np.asarray(v)[order] for k, v in z.items()}
+        seg = {m: (a, b) for m, a, b in _segments(mv[order])}
+        empty = {k: np.asarray(v)[:0] for k, v in zs.items()}
+        out = set()
+        for m in sorted(movies):
+            a, b = seg.get(m, (0, 0))
+            part = {k: v[a:b] for k, v in zs.items()} if m in seg else empty     # (no candidates: a membrane
+            one = {k: v for k, v in part.items() if k not in ("movie", "x_a", "y_a")}   # change may make some)
+            one["xy_a"] = np.stack([part["x_a"], part["y_a"]], 1) if "x_a" in part else np.zeros((0, 2), np.float32)
+            one.setdefault("keep", np.zeros(b - a, bool))
+            one["threshold"] = np.float32(np.nan if th.get(m) is None else th[m])
+            now = current_picks(project, pj, m, one, quick=True)
+            if now is None or np.asarray(now["keep"]).any():   # (not known here: taken, its extraction decides)
+                out.add(m)
+        return out
+    try:
+        return none - held(none)
+    except Exception:                                # noqa: BLE001 - one unreadable: the others one by one
+        out = set()
+        for m in none:
+            try:
+                out |= {m} - held({m})
+            except Exception:                        # noqa: BLE001 - (see above)
+                out.add(m)
+        return out
+
+
+def _picks_on(project: Project, pj: Job, ids) -> tuple[int, int]:
+    """(micrographs, kept picks) of these movie ids that hold kept picks in the picks job pj."""
+    want = {int(i) for i in ids}
+    if not want:
+        return 0, 0
+    with project._db() as c:
+        rows = [(int(m), int(n)) for m, n in c.execute("SELECT movie_id, n_kept FROM picks WHERE job_id=? AND n_kept>0",
+                                                       (pj.id,)) if int(m) in want]
+    return len(rows), sum(n for _, n in rows)
+
+
+def limits_picks_warning(project: Project, pj: Job, ids) -> str:
+    """The warning for micrographs holding kept picks that an Extract's micrograph panel limits left out ("" when none
+    of ids holds one)."""
+    n, m = _picks_on(project, pj, ids)
+    if not n:
+        return ""
+    return (f"{n:,} micrograph{'s' * (n != 1)} with {m:,} pick{'s' * (m != 1)} {'were' if n != 1 else 'was'} left out by "
+            "the micrograph limits: change the limits on the micrograph panel (or set micrograph_limits none) and "
+            "extract again to include them")
+
+
+_said_limits: dict = {}     # (project, Extract job id) -> the limits_picks_warning _takes last logged
+
+
 def _done_ids(project: Project, j: Job) -> set:
     from .project import PER_MOVIE
     with project._db() as c:
@@ -1170,7 +1550,35 @@ def _done_ids(project: Project, j: Job) -> set:
     if j.type == "MotionCtf":                        # freed micrographs whose rebuild was asked for: to do again
         from .micfree import rebuild_ids
         out -= rebuild_ids(project, j)
+    if j.type == "Extract":                          # cut before they were picked (empty), asked again: to do again
+        out -= redo_ids(project, j)
     return out
+
+
+REDO_FILE = "unpicked_redo.json"
+
+
+def redo_ids(project: Project, j: Job) -> set:
+    """The micrographs of an Extract job asked again because they were cut before their picks existed (the Live
+    session's repair, livesession._repair_unpicked): REDO_FILE in the job's folder holds {movie id: the time of the
+    empty chunk it found}; one is to do again while its chunk is still that one. Nothing is deleted for it: the
+    Extract's own write replaces the chunk and its table entry (a row deleted from outside raced that write)."""
+    p = j.find(REDO_FILE)
+    if not p:
+        return set()
+    try:
+        with open(p, encoding="utf-8") as f:
+            rec = {int(k): float(v) for k, v in json.load(f).items()}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return set()
+    if not rec:
+        return set()
+    with project._db() as c:
+        now = {int(m): float(t or 0) for m, t in c.execute("SELECT movie_id, created FROM chunks WHERE job_id=?", (j.id,))}
+    return {m for m, t in rec.items() if now.get(m) == t}
+
+
+ITEM_KEY = dict(MotionCtf="motion_ctf", Pick="pick", TemplateMatch="pick", Extract="extract")   # (_run's timers)
 
 
 def _live_note(project: Project, j: Job, state: str, info: dict, force: bool = False):
@@ -1217,20 +1625,67 @@ def _live(project: Project, jobs: list[Job], log=print, stop: threading.Event | 
     t0 = time.time()
     log("live: every new movie as it comes; it ends when the session ends it")
     looks = _Looks(project)
+    clean = False
+    _kept.pool = _KeptPool()                         # (its decode workers, from one pass to the next)
     try:
-        return _live_loop(project, jobs, log, stop, progress, looks, t0)
+        out = _live_loop(project, jobs, log, stop, progress, looks, t0)
+        clean = True
+        return out
     finally:
+        kept, _kept.pool = _kept.pool, None
+        kept.close(wait=clean)                       # (an error or an interruption: not waited for)
         looks.off()
+
+
+def _stopped_with(project, jobs, cur, j, log):
+    """After job j of this process was stopped out of the middle (_live_loop): the jobs here that read it leave with
+    it, "stopped with" it; returns (jobs, cur) without them. A reader the user stopped meanwhile (its own live_stop,
+    pressed while j was being ended - a Pick's table takes seconds to close) is left to end as the user's stop at the
+    next pass, and its stop is never written over: "stopped with" reads as resumable."""
+    gone = {j.id} if _input_id(j) in {y.id for y in cur} else set()
+    for x in list(cur) if gone else ():
+        if x.type not in _FOLLOW_KEY or _input_id(x) not in gone:
+            continue
+        x = project.job(x.id)                        # (as it is now, not as this pass read it)
+        if x.params.get("live_stop") or x.status != "running":
+            continue                                 # (the user's stop: its own, at the next pass)
+        gone.add(x.id)
+        log(f"live: {x.name} reads {j.name}: stopped with it")
+        sx = project.summary_of(x)
+        if "live" in sx:
+            project.write_summary(x, dict(sx, live=dict(sx["live"], state="ended", since=time.time())))
+        x = project.set_params(x, live_released=dict(pid=x.params.get("run_pid"), started=x.params.get("run_started")))
+        finish(project, x, "cancelled")
+        now = project.job(x.id)
+        err = str(project.summary_of(now).get("error") or "")
+        if now.status == "cancelled" and not now.params.get("live_stop") and not err.startswith("stopped by the user"):
+            project.write_summary(now, dict(project.summary_of(now), error=f"stopped with {j.name}"))   # (why, for
+            # its page and the session: not the user)
+        jobs = [y for y in jobs if y.id != x.id]
+        cur = [y for y in cur if y.id != x.id]
+    return jobs, cur
+
+
+def _exclusive_pass(project: Project, jobs: list[Job]) -> int | None:
+    """LIVE_EXCLUSIVE_PASS when the chain runs on a GPU in exclusive-process mode (gpu.exclusive_gpus), else None."""
+    try:
+        gpus = {int(g) for j in jobs for g in (project.job(j.id).params.get("run_gpus") or [])}
+        return LIVE_EXCLUSIVE_PASS if gpus and gpus <= gpu.exclusive_gpus() else None
+    except Exception:                                # noqa: BLE001 - (no nvidia-smi: passes as before)
+        return None
 
 
 def _live_loop(project, jobs, log, stop, progress, looks, t0) -> dict:
     """_live's passes (looks: its catalog connection, on while it looks, off while it runs or sleeps)."""
     from .cluster import check_time
+    cap = _exclusive_pass(project, jobs)             # (on an exclusive-process GPU: passes of at most cap movies)
+    cut_seen: dict = {}                              # jobs -> movies cut passes took once the collection was over
     tried: dict = {}                                 # (jobs, movie) -> when a pass last tried it
     reuse: set = set()                               # movies made again whose picks are kept (remake_forget)
     gate_rev: dict = {}                              # jobs -> the revision of their micrograph gate last seen
     processed, passes, waiting_logged, last_refresh = 0, 0, False, 0.0
     last_new, ended = None, None
+    item_s: dict = {}                            # job id -> seconds per item it measured (stage_s_per_movie)
     status = "finished"
     while True:
         looks.on()
@@ -1250,6 +1705,14 @@ def _live_loop(project, jobs, log, stop, progress, looks, t0) -> dict:
             finish(project, j, "cancelled")
             jobs = [x for x in jobs if x.id != j.id]
             cur = [x for x in cur if x.id != j.id]
+            # a job stopped out of the middle (the Pick of MotionCtf -> Pick -> Extract): the jobs of this process
+            # that read it (the Extract) leave it too, "stopped with" it - the session starts them again with it, or
+            # beside it (scheduler.FOLLOWS). Kept here they stood right after the job before the stopped one, as one
+            # run: MotionCtf + Extract took each new movie together, and the Extract cut a micrograph its Pick - in
+            # another process by then - had not picked: no particles, and done for good. (As a run of their own here
+            # they would never end: this process ends once the Pick has, the Pick once this process's MotionCtf has.)
+            # The first job stopped (MotionCtf): the rest stay, a whole chain that reads it wherever it runs.
+            jobs, cur = _stopped_with(project, jobs, cur, j, log)
         if not jobs:
             status = "cancelled"
             break
@@ -1262,17 +1725,20 @@ def _live_loop(project, jobs, log, stop, progress, looks, t0) -> dict:
                 _threshold_catch_up(project, j, log)
                 gate_ack(project, j, gate_of(project, [j]))
         ending = all(j.params.get("live_end") for j in cur)
-        segs, seg = [], []                            # the chain in runs of jobs that are not paused
-        for j in cur:
-            if j.params.get("live_paused"):
+        segs, seg = [], []                            # the chain in runs of jobs that are not paused, each job
+        for j in cur:                                 # reading the one before it (else a run of its own, which
+            if j.params.get("live_paused"):           # takes what its input - a job elsewhere - has done)
                 if seg:
                     segs.append(seg)
                 seg = []
             else:
+                if seg and j.type in _FOLLOW_KEY and _input_id(j) != seg[-1].id:
+                    segs.append(seg)
+                    seg = []
                 seg.append(j)
         if seg:
             segs.append(seg)
-        did, left, ups_ended = 0, 0, True
+        did, left, ups_ended, cut = 0, 0, True, False
         gain_wait: dict = {}                          # segment -> its gain estimate's wait (live_due) this pass
         ids_in = {j.id for j in cur}
         for sg in segs:
@@ -1309,7 +1775,9 @@ def _live_loop(project, jobs, log, stop, progress, looks, t0) -> dict:
                         "looked at again")
             gate_rev[key] = rev
             todo = [i for i in todo if ending or now - tried.get((key, i), -1e18) >= LIVE_RETRY_S]
-            if not todo:
+            if ending and cap:                       # (the last passes, cut: each movie once - the ones a cut pass
+                todo = [i for i in todo if i not in cut_seen.get(key, ())]   # took and did not finish are not taken
+            if not todo:                                                   # again: they ended it at the first cut)
                 continue
             if sg[0].type == "MotionCtf" and sg[0].params.get("gain") == ge.ESTIMATE:
                 due, need = ge.live_due(project, sg[0], len(ids), ending)
@@ -1350,13 +1818,20 @@ def _live_loop(project, jobs, log, stop, progress, looks, t0) -> dict:
             for i in todo:
                 tried[(key, i)] = now
             todo = _takes(project, sg, todo, log, subset=True)["ids"]    # (_run's own rules: what it would take)
+            if cap and len(todo) > cap:              # (an exclusive GPU: what it would take, cap at a time; the rest
+                for i in todo[cap:]:                 # is not tried - the next pass takes it - and this pass is not the
+                    tried.pop((key, i), None)        # last, whatever it did)
+                todo, cut = todo[:cap], True
+                if ending:
+                    cut_seen.setdefault(key, set()).update(todo)
             if not todo:                             # all left out (its gate, the panel's limits, purged): no run
                 continue                             # over nothing - looked at again with the gate or LIVE_RETRY_S
             if waiting_logged:
                 log(f"live: {len(todo)} new for {' -> '.join(j.type for j in sg)}")
             waiting_logged = False
             for j in sg:
-                _live_note(project, j, "working", dict(done=len(done), todo=len(todo), last_new=last_new))
+                _live_note(project, j, "working", dict(done=len(done), todo=len(todo), last_new=last_new,
+                                                       **({"item_s": item_s[j.id]} if j.id in item_s else {})))
             looks.off()
             out = _run(project, sg, todo, log, stop, progress, finish_jobs=False,
                        **({"reuse_picks": reuse & set(todo)} if reuse & set(todo) else {}))
@@ -1367,6 +1842,11 @@ def _live_loop(project, jobs, log, stop, progress, looks, t0) -> dict:
             passes += 1
             if out["processed"]:
                 last_new = time.time()
+                per = out.get("stage_s_per_movie") or {}
+                for j_ in sg:                    # (its own seconds per item, smoothed: the cost of doing every item
+                    v = per.get(ITEM_KEY.get(j_.type, ""))   # again - livestream.preview)
+                    if v:
+                        item_s[j_.id] = round(v if j_.id not in item_s else 0.7 * item_s[j_.id] + 0.3 * v, 3)
         processed += did
         paused = [j for j in cur if j.params.get("live_paused")]
         if (did and time.time() - last_refresh > LIVE_REFRESH_S) or (did == 0 and not waiting_logged) or \
@@ -1375,7 +1855,7 @@ def _live_loop(project, jobs, log, stop, progress, looks, t0) -> dict:
             for j in cur:
                 n = len(_done_ids(project, j))
                 _refresh(project, project.job(j.id), n, n, live=True)
-        if ending and ups_ended and did == 0 and not paused:     # (a paused job of the chain has not done its input)
+        if ending and ups_ended and did == 0 and not paused and not cut:     # (a paused job: its input not done)
             ended = _ended_note(project, cur, left)
             log(f"live: the session ended it ({processed} movies in {passes} passes" +
                 (f"; {ended['text']}" if ended["text"] else "") + ")")
@@ -1388,12 +1868,16 @@ def _live_loop(project, jobs, log, stop, progress, looks, t0) -> dict:
                 st, extra = "gain", gw[j.id]
             else:
                 st, extra = ("ending" if ending else "waiting"), {}
-            _live_note(project, j, st, dict(done=len(_done_ids(project, j)), last_new=last_new, **extra))
+            _live_note(project, j, st, dict(done=len(_done_ids(project, j)), last_new=last_new, **extra,
+                                            **({"item_s": item_s[j.id]} if j.id in item_s else {})))
         if not waiting_logged and not gw:
             log("live: caught up - waiting for new movies" + (f" ({', '.join(j.name for j in paused)} paused)"
                                                              if paused else ""))
             waiting_logged = True
         looks.off()
+        kp = getattr(_kept, "pool", None)
+        if kp is not None:
+            kp.close(POOL_IDLE_S)                    # (no movie for a while: its decode workers are not kept waiting)
         if stop is not None:
             stop.wait(LIVE_POLL_S)
         else:
@@ -1698,7 +2182,8 @@ class _InOrder:
 
 LEFT_OUT = {"gate": "left out by the micrograph gate", "limits": "left out by the micrograph panel's limits",
             "no_micrograph": "without a micrograph", "purged": "purged (Best micrographs)",
-            "unreadable": "unreadable (read twice)",
+            "unreadable": "unreadable (read twice)", "not_picked": "not picked yet",
+            "no_picks": "with no kept picks",
             "freed": "freed to save disk space (rebuild them on Project > Compute & storage to use them)"}
 # why a chain job does not take a movie its input has made (_takes, pending), in the words of its end line and card
 
@@ -1727,6 +2212,8 @@ def _takes(project: Project, jobs: list[Job], movie_ids, log=print, write: bool 
         ids = kept
     # a Curate job on the picking job (or the Extract job's picks job): the micrographs it rejects are not picked
     cj = gate_of(project, jobs)
+    if write and cj is not None and (why := gate_mismatch(project, jobs, cj)):
+        raise ValueError(why)
     if cj is not None and mc is None and ids:     # micrographs exist already: rejected ones are not even read
         rej = curate.rejected(project, cj, ids, strict=write)   # (the whole pass judged at once; a gate that has
         keep("gate", lambda i: int(i) not in rej)                 # not run raises when this run writes, as before)
@@ -1748,6 +2235,35 @@ def _takes(project: Project, jobs: list[Job], movie_ids, log=print, write: bool 
         if mj is not None:                           # (a few given ones - a pass beside a running input: only theirs)
             have = set(project.micrographs(mj, ids if len(ids) < 1000 else None)["movie_id"].astype(int))
             keep("no_micrograph", lambda i: int(i) in have)
+    pj_ = None
+    if ej is not None:                               # (resolved also when the limits left out every micrograph: the
+        try:                                         # warning below)
+            pj_ = project.job(int(str(ej.params.get("picks") or "").partition(":")[0]))
+        except (KeyError, ValueError, LookupError):
+            pj_ = None
+    if ej is not None and pj_ is not None and ids:   # an Extract whose picks job is not of this run takes only the
+        from .project import PER_MOVIE               # micrographs that job has picked - in every path (a batch run
+        if pj_.id not in {j.id for j in jobs} and PER_MOVIE.get(pj_.type) == "picks":     # beside a Motion ahead of
+            picked = _done_ids(project, pj_)         # the Pick, a cluster part, a live pass): cut before its picks
+            keep("not_picked", lambda i: int(i) in picked)    # exist, a micrograph got an empty chunk, done for ever
+        if (ids and (PER_MOVIE.get(pj_.type) == "picks" or pj_.type == "ImportPicks")
+                and not ej.params.get("recenter")):  # (re-centred: the aligned particles decide, not today's keeps)
+            none = _no_kept_picks(project, pj_, ids)  # picked, none kept (a hand-drawn
+                                                     # job on 20 of 22,758 micrographs):
+            if pj_.id in {j.id for j in jobs}:       # not read, no empty stack - with the picker in this run, only
+                ahead = [j for j in jobs if j.type != "Extract"]     # those every earlier job has done already
+                none = {i for i in none if all(project.done(j, i) for j in ahead)} if none else none
+            if none and any(int(i) in none for i in ids):
+                n_none = sum(int(i) in none for i in ids)
+                if log is not None:
+                    log(f"[chain] {n_none:,} micrographs with no kept picks in {pj_.name} left out (not read)")
+                keep("no_picks", lambda i: int(i) not in none)
+    if ej is not None and pj_ is not None and out.get("limits") and log is not None and write:
+        w = limits_picks_warning(project, pj_, out["limits"])     # micrographs with picks the panel's limits left
+        key = (os.path.abspath(project.root), ej.id)              # out: said (once per count) - two micrographs
+        if w and _said_limits.get(key) != w:                      # holding 17 % of a hand-drawn job's picks were
+            _said_limits[key] = w                                 # left out without a word
+            log(f"[chain] {w}")
     from .storage import purged_movies              # micrographs purged (Best micrographs: files in a quarantine or
     gone = purged_movies(project) if ids else {}     # deleted) are not made again, picked or extracted
     if gone and any(int(i) in gone for i in ids):
@@ -1815,7 +2331,7 @@ def pending(project: Project, j: Job) -> dict | None:
     tk = _takes(project, [j], rest, log=None, write=False, subset=True)
     for r, v in tk["out"].items():
         out.setdefault(r, []).extend(v)
-    return dict(todo=len(tk["ids"]), ids=tk["ids"], left_out={r: len(v) for r, v in out.items()},
+    return dict(todo=len(tk["ids"]), ids=tk["ids"], left_out={r: len(v) for r, v in out.items()}, left_out_ids=out,
                 by_limit=tk["by_limit"], gate=tk["cj"].name if tk["cj"] is not None and out.get("gate") else None)
 
 
@@ -1884,7 +2400,7 @@ def live_counts(project: Project, j: Job, pv: dict | None = None) -> dict | None
         parts.append(f"{late:,} {verb} before the gate left them out")
     text = f"{done_in:,} {verb} of {passed:,} passed by {gate.name} ({made:,} {what}; " + "; ".join(parts) + ")"
     return dict(done=done_in, made=made, passed=passed, left_out=dict(other, gate=len(rej)) if rej else other,
-                late=late, gate=gate.name, text=text)
+                late=late, gate=gate.name, text=text, late_ids=sorted(done_ids & rej))
 
 
 def left_out_text(pv: dict | None, short: bool = False) -> str:
@@ -1912,6 +2428,38 @@ _said_small: dict = {}      # first job id -> the reason _run last logged for a 
 _said_dn: dict = {}         # Pick job id -> the Denoise job _run logged it picks on (pick_on denoised)
 
 
+def _motion_fitting(project: Project, mc: Job, i: int, frames, dev, log, figs, io):
+    """process_movie_motion of one movie within the GPU memory there is: on a GPU shared with other jobs the movie takes
+    the whole card while it is alone there, its share otherwise (engine.elastic_share); out of GPU memory, the movie is
+    made again once in low-memory mode (preprocess.low_memory: smaller batches, the frame stack in host memory, the
+    gain's orientation on the CPU), which the rest of the run keeps - the same error four times in a row stopped a Live
+    session's movie chain."""
+    from .engine import elastic_release, elastic_share
+    on = gpu.is_gpu(dev)
+    if on:
+        elastic_share(dev, log)
+
+    def once():
+        process_movie_motion(project, mc, i, frames=frames, log=log, figures=figs, io=io)
+
+    def again():
+        pp.low_memory(True)
+        once()
+
+    def said(e):
+        log(f"[memory] {project.movie(i)['stem']}: out of GPU memory ({str(e).splitlines()[0][:160]}); made again "
+            "with less GPU memory (smaller batches, frames in host memory, the gain check on the CPU), as is every "
+            "movie after it in this run")
+    try:                                 # (the retry after the except block, gpu.retry_on_oom: a retry inside it ran
+        if pp.low_memory() or not on:    # with the failed attempt's tensors alive; cuFFT's ALLOC_FAILED counts too)
+            once()
+        else:
+            gpu.retry_on_oom(once, again, on_oom=said, catch=gpu.is_oom)
+    finally:
+        if on:
+            elastic_release(dev)
+
+
 def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: threading.Event | None = None,
          progress=None, finish_jobs: bool = True, count=None, reuse_picks=None) -> dict:
     """A chain of jobs (MotionCtf [-> Pick [-> Extract]]) over movies (default: all movies of the MotionCtf job's
@@ -1925,7 +2473,7 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
     if "Pick" in by and not by["Pick"].params.get("diameter_a", 0) > 0:
         raise ValueError(f"{by['Pick'].name} has no particle diameter yet (diameter_a)")
     if "Extract" in by:
-        by["Extract"] = ensure_box(project, by["Extract"])
+        by["Extract"] = live_box(project, ensure_box(project, by["Extract"]), log)
         jobs = [by[j.type] for j in jobs]
     mc, pj, ej = by.get("MotionCtf"), by.get("Pick"), by.get("Extract")
     if pj is not None and pickon.wanted(pj.params):  # (checked at every pass: settings may change between runs)
@@ -1988,15 +2536,24 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
     elif small and _said_small.get(jobs[0].id) != small:
         _said_small[jobs[0].id] = small              # (once per run of the job: a live job calls this each pass)
         log(f"{small}: one movie worker and one movie decoded ahead")
-    q: queue.Queue = queue.Queue(maxsize=len(devs) if multi else workers)
-    pool = _decode_pool(workers) if mc is not None else None
+    n_read, depth = _extract_read_ahead(project, jobs, todo, len(devs))    # an Extract alone: its micrographs
+    rpool = ThreadPoolExecutor(n_read, thread_name_prefix="mic-read") if n_read else None   # read ahead, several at
+    rmic = project.job(ej.params["micrographs"]) if rpool is not None else None              # once
+    q: queue.Queue = queue.Queue(maxsize=depth or max(len(devs) if multi else workers, 1))   # (read ahead: the
+                                                 # depth exactly, its memory counted for it)
+    kept = getattr(_kept, "pool", None) if mc is not None and not small else None   # (a live chain's passes)
+    pool = (kept.take(workers) if kept is not None else _decode_pool(workers)) if mc is not None else None
     pools = [pool]                                   # (a worker process that dies - killed, a bus error reading a
                                                      # network file - breaks the pool: a new one, the movie once more)
     from . import movieio                            # a spinning disk: its files read one at a time, whole, by one
     fetch = movieio.Fetching(lambda: pools[-1], _decode_shm)     # reader thread; the workers decode the bytes
     seq = mc is not None and bool(todo) and fetch.sequential(paths[todo[0]], mc.params.get("movie_read"))
+    raw_budget = 0.0
     if seq:
         ahead = workers + 1                          # (the next file read while every worker decodes)
+        raw_budget = _raw_ahead_bytes(small)         # files read ahead of the decoders (movieio.Fetching.read_ahead)
+    raw_done: dict = {}                              # movie -> MotionCtf done (asked once each)
+    disk0 = movieio.disk_reader(paths[todo[0]]).stats() if seq else None
     halt = threading.Event()                         # the GPU loop has stopped (error): the reader stops too
     futs: dict = {}
 
@@ -2058,8 +2615,18 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
                 for k in todo[n:n + ahead]:
                     if k not in futs and mc is not None and not project.done(mc, k):
                         submit(k)
+                if raw_budget:                       # the disk goes on to the next files while the decoders and
+                    nxt = []                         # the GPU loop are busy (a GPU stall no longer stops the disk)
+                    for k in todo[n + ahead:n + ahead + RAW_AHEAD_MOVIES]:
+                        if k not in raw_done:
+                            raw_done[k] = project.done(mc, k)
+                        if not raw_done[k] and k not in futs:
+                            nxt.append(paths[k])
+                    fetch.read_ahead(nxt, raw_budget, mc.params.get("movie_read"))
                 if (stop is not None and stop.is_set()) or halt.is_set():
                     break
+                if rpool is not None and extract_reads(project, ej, i):
+                    read_ahead(rpool, project, rmic, i)
                 if i not in futs and mc is not None and not project.done(mc, i):
                     submit(i)                        # (dropped by renew)
                 if i in futs:
@@ -2091,6 +2658,7 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
     from . import bgthreads                          # (joined in the finally below: a block it decoded after the queue
     rd = bgthreads.start(reader, name="movies-reader", stop=halt.set)    # was emptied would stay in /dev/shm)
     cut = [False]                                    # (interrupted - a signal's exception: the joins left to exit)
+    clean = False                                    # (the GPU loop ended without an error and the writes are done)
     t0 = time.time()
     tm = dict(wait_for_reader=0.0, motion_ctf=0.0, pick=0.0, extract=0.0)   # (several GPUs: summed over the workers)
     lk = threading.Lock()                            # the counters, the log lines and progress, from every worker
@@ -2139,7 +2707,7 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
             if n == 5 or (time.time() - last_refresh[0] > 60 and n < len(todo)):   # numbers + overview so far
                 last_refresh[0] = time.time()
                 for j in jobs:
-                    if j.type in ("MotionCtf", "Pick", "Extract"):
+                    if j.type in MOVIE_JOBS:
                         figs.submit(_refresh, project, j, *(count(n, len(todo)) if count else (n, len(todo))))
             if time.time() - last_log[0] > 30 or n == len(todo):   # the run log: a line every ~30 s
                 last_log[0] = time.time()
@@ -2192,8 +2760,7 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
                         continue                                                       # cut short reads as short)
                     if mc is not None:
                         try:
-                            process_movie_motion(project, mc, i, frames=None if sf is None else sf[1], log=log,
-                                                 figures=figs, io=io)
+                            _motion_fitting(project, mc, i, None if sf is None else sf[1], dev, log, figs, io)
                             _completed_movie(project, i, log)
                             if not refit:
                                 with lk:
@@ -2235,6 +2802,8 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
                     cur = None
                     if gate is not None:
                         gate.done(i)
+                    if rpool is not None:            # (read ahead and not used: its movie skipped)
+                        drop_ahead(project, rmic, i)
         except BaseException as e:                   # noqa: BLE001 - several GPUs: raised by the run once the other
             if not multi:                            # workers have stopped after their current movie
                 raise
@@ -2251,6 +2820,10 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
 
     if _prog.active() and todo and mc is not None:   # (a run log line every 30 s before the first one is done)
         first_beat = _prog.Beat(log, "starting the movie workers and making the first micrograph", "[motion]").start()
+    low0 = pp.low_memory()                           # (a run started again after a GPU out-of-memory error: in low-
+    if mc is not None and mc.params.get("gpu_low_memory") and not low0:     # memory mode from its first movie;
+        pp.low_memory(True)                                                 # livesession _retry)
+        log("[memory] low-memory mode: the previous run ran out of GPU memory")
     try:
         with ThreadPoolExecutor(1) as figs, _Writer() as io:     # one writer: catalog order kept
             if multi:
@@ -2273,11 +2846,14 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
             t = time.time()
         io.check()                                       # a failed write (e.g. a full disk) fails the run
         tm["writes_after_last"] = time.time() - t
+        clean = True
     except BaseException as e:
         cut[0] = bgthreads.interrupted(e)
         raise
     finally:
         halt.set()
+        if finish_jobs:                                  # (a live job's passes keep it; an inline run's next job in this
+            pp.low_memory(low0)                          # process starts as it was)
         if first_beat is not None:
             first_beat.stop()
         while True:                                      # blocks the reader decoded but the loop did not use
@@ -2302,11 +2878,22 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
         _sel_cache.clear()
         _rc_cache.clear()
         fetch.close()                                # (files not read yet: not read)
+        if rpool is not None:                        # no read starts after this (read_ahead: the pool shut), then
+            rpool.shutdown(wait=False, cancel_futures=True)      # none is left held (a read running on a hung network
+            drop_ahead(project, rmic)                            # drive is not waited for: the node still reports)
         for pool in pools[:-1]:
             if pool is not None:
                 pool.shutdown(wait=False, cancel_futures=True)
         pool = pools[-1]
-        if pool is not None:
+        # a live chain's pass that ended clean with every decode taken (the reader's last put came after its last
+        # submit; a stop leaves some pending): its workers go on to the next pass instead of being ended and started
+        # again (_KeptPool) - any other end as before
+        if pool is not None and kept is not None and clean:
+            rd.join(5)                               # (the reader has ended: nothing is submitted after this look)
+        if pool is not None and kept is not None and clean and not rd.is_alive() and \
+                all(f is not None and f.done() for f in list(futs.values())):
+            kept.give(pool, workers)
+        elif pool is not None:
             pool.shutdown(wait=True, cancel_futures=True)
         bgthreads.stop_join(rd, halt.set, timeout=2 if cut[0] else 60)   # (the reader's last put: halt makes it
                                                          # free what it holds; interrupted: no long wait here, see above)
@@ -2342,7 +2929,13 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
                 except Exception:                    # noqa: BLE001 - a time estimate's record never fails the job
                     pass
     n = cnt["n"]
+    if disk0 is not None:                            # the share of the stage the disk spent reading movies (sequential
+        busy = movieio.disk_reader(paths[todo[0]]).stats()[0] - disk0[0]    # reading: near 1 = the disk sets the pace)
+        tm_disk = dict(disk_busy=round(busy / max(time.time() - t0, 1e-6), 2))
+    else:
+        tm_disk = {}
     return dict(processed=n, of=len(todo), **({"rejected_by_curate": cnt["rejected"]} if cj is not None else {}),
+                **tm_disk,
                 **({"left_out_by_limits": len(lgate.left)} if lgate is not None else {}),
                 seconds=round(time.time() - t0, 1),
                 per_movie_s=round((time.time() - t0) / max(n, 1), 2),
@@ -2474,8 +3067,20 @@ def draw_figure(project: Project, job, movie_id: int) -> str:
     job = project.job(job)
     mv = project.movie(movie_id)
     path = job.figure(mv)
-    if os.path.exists(path):
-        return path
+    if job.type != "MotionCtf":
+        return path if os.path.exists(path) else _draw_figure(project, job, mv, movie_id, path, None)
+    for _ in range(3):                               # a MotionCtf figure is of the micrograph's current result (its
+        token = _fig_token(job, mv)                  # Stats file): one of an earlier result is drawn again, one
+        if figure_is_current(job, mv, path, token):  # drawn while the micrograph was made again is drawn once more
+            return path
+        if render_current(job, mv, token, lambda p: _draw_figure(project, job, mv, movie_id, p, token)):
+            return path
+    if not figure_is_current(job, mv, path):         # (made again each time it was drawn, or its Stats unreadable)
+        raise RuntimeError(f"the figure of {mv['stem']} could not be drawn for its current result")
+    return path
+
+
+def _draw_figure(project: Project, job, mv: dict, movie_id: int, path: str, token) -> str:
     if job.type == "MotionCtf" and job.params.get("refit_from"):      # a CTF refit: its fit again from the micrograph
         from .plots_preprocess import movie_figure
         s, mic, _, _, _ = _refit_mic(project, job, mv)
@@ -2483,12 +3088,18 @@ def draw_figure(project: Project, job, movie_id: int) -> str:
         movie_figure(path, _cpu(mic), fit, title=mv["stem"])
     elif job.type == "MotionCtf":
         from .plots_preprocess import movie_figure
-        s, fr, mic, fit, t = _motion(project, job, mv, log=lambda *a: None,
-                                     gain_orientation=job.params.get("gain_orientation"))
+        kept = kept_figure(job, movie_id, token)     # (kept in this process of this result: what the figure reads)
+        if kept is not None:
+            import copy
+            mic, fit, frc_eo = kept[0], copy.copy(kept[1]), kept[2]
+        else:
+            s, fr, mic, fit, t = _motion(project, job, mv, log=lambda *a: None,
+                                         gain_orientation=job.params.get("gain_orientation"))
+            frc_eo = pp.frc(*mic.halves, mic.apix, n_shell=120) if mic.halves else None
+            mic = _cpu(mic)
         if fit.patch and not fit.patch.get("applied") and pp.steep_believed(fit.patch, tilt_verdict(project, job)):
             fit.patch = dict(fit.patch, applied=True)    # (a steep plane its particles get: a tilted collection)
-        movie_figure(path, _cpu(mic), fit, title=mv["stem"],
-                     frc_eo=pp.frc(*mic.halves, mic.apix, n_shell=120) if mic.halves else None)
+        movie_figure(path, mic, fit, title=mv["stem"], frc_eo=frc_eo)
     elif job.type == "Pick":
         from .plots_preprocess import picks_figure, regions_figure
         s = pick_settings_of(job.params)

@@ -111,7 +111,7 @@ For each series (tilts beyond `max_tilt_deg` and those in `exclude` left out):
 2. **Gold or not** (`find_beads`). On the tilt nearest 0°, gold is accepted when at least 6 dark blobs of the bead
    diameter stand out (robust z above 8) and look alike (median correlation with their mean of at least 0.8).
    Otherwise the series is aligned as one without fiducials, with a warning. On the RELION 5 tutorial data
-   (EMPIAR-10164) TS_01 has 59 such blobs agreeing at 0.96; the *S. pombe* lamellae of EMPIAR-10988 have 4 at 0.64.
+   (EMPIAR-10164) TS_01 passes this check; the *S. pombe* lamellae of EMPIAR-10988 do not.
 3. **Coarse shifts.** Every tilt is binned to `apix` and band-passed, then correlated with the next 4 tilts in angle
    by the stretched, masked correlation, weighted by the square root of the shared area. A peak is a link when it
    stands at least 8 robust standard deviations above the map, or at least 5 when a triangle of links closes on it.
@@ -167,8 +167,8 @@ on EMPIAR-10988 TS_026 and TS_027, ribosome subtomogram averages agreed equally 
 The route above is one **engine**. With `engine` auto the job runs several and keeps the one a **referee** scores
 best; every engine's scores are in the job's summary and on the page (*Alignment engines*). A residual cannot be the
 referee: each engine minimises its own residual, and a poorly determined alignment can have a small one. On the thick
-lamella EMPIAR-10988 TS_027, tracked patches had a residual of 1.0 Å yet lay 20 Å from IMOD's alignment (Mastronarde
-and Held 2017), whose subtomogram average was clearly better.
+lamella EMPIAR-10988 TS_027, tracked patches had a residual of about one ångström yet lay far from IMOD's alignment
+(Mastronarde and Held 2017), whose subtomogram average was clearly better.
 
 The referee uses three measures.
 
@@ -193,6 +193,21 @@ plane of the specimen in every tilt (the epipolar consistency of Aichert et al. 
 each aligned image, summed across it over the specimen's extent, is compared with the mean of the others in three
 strips. It checks the shifts along the axis and the axis angle without a reconstruction; it cannot see shifts across
 the axis.
+
+**The tilt axis from the common line** (`axis_common_line`, series without gold). The landmarks fit the tilt-axis angle
+together with the shifts; on a series whose patches are followed only over short runs of tilts, few landmarks decide it
+and it can be a degree off. Before the engines run, the axis is turned in steps of 0.5° up to 4° (at most
+`psi_range_deg`) either way, with the landmark alignment's shifts held, and (c) is computed at each angle; the peak is
+placed by a parabola. The same score on each half of the field along the axis gives two independent peaks. When the peak
+lies at least 0.4° from the landmarks' axis, inside the range, and the two halves agree within 0.5°, the patches are
+aligned again with the axis held at the peak; if (c) of that new alignment peaks within 0.5° of it, every engine starts
+from that axis, otherwise the landmarks' axis is kept. On a crowded nucleus lamella series without gold
+(EMPIAR-11969), the landmarks' axis lay more than a degree from the common line's, and the tomogram aligned near the
+common line's axis registered onto the deposited one far better than the tomogram aligned at the landmarks' axis. On a
+simulated series without gold (2500 Å thick, truth known; development data) the released axis rule left the axis
+0.69° off; the automatic choice placed the positions 7.9 Å (median) from the true ones and the single engines 8.5 to
+15.5 Å, against 6.6 Å for AreTomo2, and at the true axis the engines came no closer than 8.8 Å, so that the axis is
+not what limits them ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tomo-ctf-align-2026-12.md)).
 
 The highest (a), scored on features none of the engines aligned by, wins; of the engines whose (a) lies within the
 standard error of the best (from the features' two halves), the first in the order gold, contours, grouped, features,
@@ -224,43 +239,47 @@ make the series gold, and it stays gold when tilts are left out and it is aligne
 0° therefore neither hides beads nor makes them; if two of the three images are blank, very noisy or show no beads in
 their field, a gold series is taken as bead-free.
 
-**Measured on gold-free lamellae.** On the 47 FIB-milled *E. coli* lamella series of EMPIAR-11983 (Powell et al. 2025)
+**Measured on gold-free lamellae.** On the 48 FIB-milled *E. coli* lamella series of EMPIAR-11983 (Powell et al. 2025)
 at 5.47 Å per pixel, each series was aligned on one fold of stripes across the tilt axis and scored by the feature
-hold-out (a) on the other fold. AreTomo2 (Zheng et al. 2022), given each lamella's thickness, scored above the engines
-of auto on 43 of 47 series (median 0.0485 against 0.0424; Wilcoxon signed-rank p $2 \cdot 10^{-7}$). The progressive
-engine and AreTomo2 were not distinguishable: median 0.0494 against 0.0485, better on 24 of 47 series (p 0.42). On such
-series auto without progressive was not the best choice the job offered.
+hold-out (a) on the other fold. The progressive engine aligned all 48 series, and the progressive engine and AreTomo2
+1.1.3 (Zheng et al. 2022), given each lamella's thickness, had the same median, 0.0479, with no difference detected
+(progressive higher on 28 of 48; Wilcoxon signed-rank p 0.28). AreTomo2 scored above auto without the progressive
+engine (its contour and feature engines) on 40 of 47 series; with the progressive engine among its candidates, auto
+kept it on 21 of the 96 folds and scored below AreTomo2 on 35 of 48 series (medians 0.0435 and 0.0479,
+p $4 \cdot 10^{-5}$), whereas the progressive engine alone was level with it
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tilt-alignment-progressive.md)).
 
-**Progressive as a candidate of auto.** On EMPIAR-10988 TS_027, a lamella about 160 nm thick, 617 ribosomes were
-refined at bin 2 from template-matching picks made once in the tomogram of the deposited IMOD alignment and placed in
-each alignment's frame. With progressive among the candidates the referee chose it, and the average reached 23.1 Å
-(band-mean FSC 60–20 Å 0.50), against 22.3 Å (0.55) with IMOD's alignment and 30.8 Å (0.20) without progressive. On the
-thinner TS_026 the referee kept sharpness (21.6 Å, 0.39; IMOD 28.1 Å, 0.26); progressive as the only choice there gave
-28.1 Å (0.28). On the 47 EMPIAR-11983 series, auto with the candidate scored above auto without it on 28 series and
-below on 3 (median 0.0454 against 0.0430, Wilcoxon p $1 \cdot 10^{-5}$), and on none lower on both folds by more than
-two standard errors. The gold series of the RELION tutorial (TS_01, TS_03) do not run it and keep their alignment. The
-cost is time: 2.9 and 3.5 times as long on TS_026 and TS_027 (58 against 170 s, 70 against 242 s; medians of three runs
-on one idle RTX PRO 6000 Blackwell).
+**Progressive as a candidate of auto, judged by the average.** On the gold-free lamellae TS_026 (44 tilts) and TS_027
+(49 tilts, about 160 nm thick) of EMPIAR-10988, picks made once by template matching against EMD-3228 in the tomogram
+of IMOD's deposited alignment were placed in each alignment's frame, extracted at bin 2 (6.74 Å per pixel) and refined
+without symmetry from EMD-3228 (971 particles on TS_026, 964 on TS_027), under a protocol written before the runs. On
+TS_026 auto kept the cross-correlation alignment refined by sharpness, and the average reached 21.57 Å with a mean
+corrected FSC over 60–20 Å (band FSC) of 0.451, against 25.88 Å and 0.298–0.309 from IMOD's alignments; the progressive
+engine alone gave 25.88 Å and 0.328. On TS_027 auto kept the progressive engine: 23.11 Å and 0.493, against 23.11 Å
+and 0.551 for IMOD's alignment with per-view magnification and 0.529 for IMOD's rigid alignment
+([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tilt-alignment-progressive-vs-imod-2026-11.md)); swapping one part at a time placed the difference in the
+per-tilt shifts ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tilt-alignment-thick-lamella.md)). The gold series of the RELION tutorial (TS_01, TS_03)
+do not run the progressive engine. With its defaults, TomoAlign took 166.5 s on TS_026 and 149.7 s on TS_027 (one run
+each on one RTX A5000 GPU).
 
 **Speed and reproducibility of progressive.** Each tilt is matched against tilts already placed, so an error in one
 match is passed on to the tilts after it. The matches' correlation peaks are broad (a standard deviation of about 6
 pixels across the tilt axis and 10 along it) and tilted; their sub-pixel position is taken from a quadratic in both
 directions fitted to the 3 x 3 pixels around the maximum. A parabola through the maximum's row and column instead is
-biased by up to 0.15 pixel and jumps by 0.1–0.3 pixel when the maximum moves to another row or column; with it, a start
-moved by 0.01 pixel changed the final shifts of an EMPIAR-13735 series by up to 1.1 Å, and the last pass still
-moved tilts by 0.3–2.0 pixels (median 0.85 over 14 series). With the quadratic the same perturbation moves them by
-0.0045 Å, and the last pass moves tilts by 0.05–0.34 pixel on 13 of the 14 series. The slab back-projections and
-reprojections run as fused GPU kernels (Triton) where the GPU supports them, and as PyTorch operations otherwise; on
-the 14 series (RTX 4500 Ada, 5.4 Å per pixel) TomoAlign took 2,929 s with the kernels and 17,146 s with the PyTorch
-operations, the referee chose the same engines on all 14, and the alignments of 12 series agreed within 0.009 Å. On the remaining series progressive's passes do not settle (largest move of the last pass 0.6 and 2.4 pixels)
-and the two alignments differ by up to 6 Å; such a last-pass move is a sign that the alignment of that series is not
-reproducible to better than a few Å.
+biased by a fraction of a pixel and jumps when the maximum moves to another row or column; with it, a start moved by a
+hundredth of a pixel changed the final shifts of a series by about an ångström, and the passes did not settle. With
+the quadratic the same perturbation moves the final shifts by a small fraction of that. The slab back-projections and
+reprojections run as fused GPU kernels (Triton) where the GPU supports them, and as PyTorch operations otherwise; the
+kernels are several times faster and give the same alignments where progressive's passes settle. Where they do not
+settle (a largest move of the last pass of more than half a pixel), the alignments of the two paths can differ by
+several Å; such a last-pass move is a sign that the alignment of that series is not reproducible to better than a few
+Å.
 
 **Particles** (`picks`, a Pick in tomograms job on a tomogram of the same tilts): the referee measures (a) at half of
 the particles, placed in each engine's frame, and the other half move the features and sharpness engines. On
-EMPIAR-10988 TS_027 (635 ribosome picks, 14 alignments refined from the same start), the rank correlation of (a) with
-the subtomogram averages' FSC was 0.90 when (a) was measured at the ribosomes and 0.08 at automatically found features:
-the densest objects of a lamella are not its ribosomes.
+EMPIAR-10988 TS_027 (ribosome picks, alignments refined from the same start), (a) ranked the alignments as their
+subtomogram averages did when it was measured at the ribosomes, and not when it was measured at automatically found
+features: the densest objects of a lamella are not its ribosomes.
 
 A limitation of the referee: the features of the engines that align by features are left out of its scoring, but the
 landmarks of gold, contours, grouped and bundle are 2D patches, not 3D positions, and are not; where the referee's
@@ -309,7 +328,7 @@ The rule that leaves tilts out:
 | `bead_gate` | on | Progressive never runs on a series where the bead check finds gold (two of the three tilts nearest 0°), whether it is auto's candidate, listed in `auto_engines` or chosen as `engine`. |
 | `apix` | 8.0 | Pixel size (Å) of the images the alignment works on; a 10 nm bead is then 12 pixels. A bead should be at least about 8 pixels across. |
 | `fiducial_nm` | 10.0 | Gold bead diameter (nm); 0: no fiducials, texture patches are tracked. |
-| `find_beads` | on | Check the 0° tilt for gold first; with none found (lamellae, cells) the series is aligned without fiducials. On EMPIAR-10988 lamellae tracked as if they had beads, the alignment was 10 and 29 Å from IMOD's; patches were 3.5 Å from it on TS_026. |
+| `find_beads` | on | Check the 0° tilt for gold first; with none found (lamellae, cells) the series is aligned without fiducials. On EMPIAR-10988 lamellae, tracking as if they had beads placed the alignment much farther from IMOD's than tracked patches did. |
 | `n_landmarks` | 60 | Landmarks seeded on the tilt nearest 0° (at most). |
 | `patch_a` | 0 | Landmark patch size (Å); 0: 2.5 bead diameters, or 640 Å for texture patches. |
 | `search_a` | 160 | Search radius (Å) around a landmark's predicted position. Raise it for series with large jumps. |
@@ -327,6 +346,7 @@ The rule that leaves tilts out:
 | `landmark_angles` | off | Projection matching: also fit each tilt's axis and tilt angle from patches tracked from the matched shifts. |
 | `fit_psi` | on | Solve the tilt-axis angle; off keeps the nominal one. |
 | `axis_search` | on | Look for the tilt axis in the images over the half circle (movies stored turned or mirrored against the .mdoc). |
+| `axis_common_line` | on | Without gold (with `fit_psi`): check the landmarks' tilt axis against the common line of the aligned images and start every engine from the common line's axis when it lies at least 0.4° away, both halves of the field agree on it within 0.5° and the alignment at the new axis puts it there again. |
 | `psi_range_deg` | 5.0 | How far around the nominal axis it is refined. |
 | `axis_consensus` | off | Treat the tilt axis as the microscope's, one per session: series whose own axis stayed at the nominal, or lies far from the median of the fitted ones, are aligned again from that median. |
 | `min_ncc` | 0.25 | Weakest match counted as an observation. |
@@ -337,7 +357,7 @@ The rule that leaves tilts out:
 | `max_tilt_deg` | 0 | Tilts beyond this angle left out (0: none). |
 | `exclude_series` | (none) | Whole series left out, by name or pattern (`TS_046`, `NAV_*`); they are passed on as not aligned. |
 | `reject_tilts` | auto | Leave out tilts that do not follow the series (step 13); off keeps every tilt and only warns. |
-| `reject_jump_a` | 150 | A tilt further out of line with its neighbours (Å) is left out. Good series reach at most 85 Å (EMPIAR-10164 TS_01 in IMOD's alignment: 54 Å). |
+| `reject_jump_a` | 150 | A tilt further out of line with its neighbours (Å) is left out. Good series stay well below it. |
 | `reject_coverage` | 0.5 | A tilt showing less than this share of the reference tilt's area is left out. |
 | `reject_max_share` | 0.5 | More tilts than this share to leave out: the series is not aligned. |
 | `gpus` | auto | auto: one free GPU; "all", "any:n" or a list share the series among GPUs, one series at a time on each. |
@@ -349,17 +369,17 @@ The rule that leaves tilts out:
   A series aligned without landmarks (projection matching, an input alignment) has no residual: its page shows the
   held-out correlation (`held_out_cc`: each tilt against the reprojection of the others) and the figure the last
   pass's shift update per tilt (`last_move_a`), which says how far the passes had settled and nothing of the fit.
-- **Against an independent alignment.** On EMPIAR-10164 TS_01 (gold), the shifts were 1.8 Å rms from IMOD's after the
-  gauge and the tilt axis 85.12° against IMOD's 85.25°; the per-tilt angles lowered the residual of held-out landmarks
-  from 3.22 to 2.63 Å. Without gold, tracked patches were 3.6, 2.2 and 1.1 Å rms from an independent alignment
-  (EMPIAR-10988 TS_026 against IMOD's patch alignment; EMPIAR-10164 TS_01 and TS_03 against IMOD's fiducial
-  alignment, with the beads treated as texture); projection matching was 25, 73 and 84 Å off.
+- **Against an independent alignment.** On the gold series TS_01 of EMPIAR-10164, the per-tilt shifts were 1.6 Å rms
+  from those of RELION's alignment of the tutorial (IMOD fiducials) after the gauge, and the tilt axes were 85.12° and
+  85.26° ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/sta-public-2026-12.md)). Without gold, tracked patches came closer to an independent alignment
+  than projection matching did (EMPIAR-10988 TS_026 against IMOD's patch alignment; EMPIAR-10164 TS_01 and TS_03
+  against IMOD's fiducial alignment, with the beads treated as texture).
 - **The alignment figure**: shifts per tilt (coarse and final), residual per tilt and the landmarks' 3D positions. A
   smooth shift curve with a few hundred Å of travel is normal; a tilt with a residual far above the others, or listed
   as jumping, is a candidate for `exclude`.
 - **Alignment engines**: each engine's (a), (b) and (c), and which was kept.
 - **Warnings** to act on: "no gold beads found" (expected on lamellae); tilts with fewer than 3 landmarks (their
-  shifts are interpolated); landmark halves more than 6 Å apart (the alignment is poorly determined); "the nominal
+  shifts are poorly measured; tilts with none get their neighbours' correction); landmark halves more than 6 Å apart (the alignment is poorly determined); "the nominal
   tilt axis is far from the one the images show" (check the movies' orientation against the .mdoc).
 - The alignment shows best downstream: in the half tomograms' correlation ([[tomoreconstruct]]) and in the
   subtomogram resolution, where [[tomoctfrefine]] (Tilt alignment polishing) corrects what is left per tilt from the
@@ -367,15 +387,15 @@ The rule that leaves tilts out:
 
 ## Pitfalls
 
-- **Trusting a small residual.** On EMPIAR-10988 TS_027 tracked patches fitted to 1.0 Å, yet the landmark halves were
-  8.3 Å apart and IMOD's alignment gave the better ribosome average (half-set agreement 0.506 against 0.409). Read the
+- **Trusting a small residual.** On EMPIAR-10988 TS_027 tracked patches fitted to about one ångström, yet the landmark
+  halves lay several Å apart and the ribosome average from IMOD's alignment had the higher half-set agreement. Read the
   landmark halves and, for thick specimens, give the job particle picks (`picks`) so that the referee scores the
   alignment where it matters.
 - **Choosing an engine for gold-free series.** auto compares engines on features of the tomogram itself; on thin
   specimens it ranks alignments reliably, on thick lamellae only with picks. On the lamellae of EMPIAR-11983 AreTomo2
-  scored above auto's engines without progressive on 43 of 47 series; progressive, a candidate of auto on gold-free
-  series (`auto_progressive`), was indistinguishable from AreTomo2 (better on 24 of 47, p 0.42) and raised auto above
-  auto without it on 28 series (above, *Measured on gold-free lamellae*). With `auto_progressive` off, or on thick
+  scored above auto's engines without progressive on 40 of 47 series; progressive, a candidate of auto on gold-free
+  series (`auto_progressive`), had no difference detected from AreTomo2 (higher on 28 of 48, p 0.28), while auto with
+  it among its candidates stayed below AreTomo2 on 35 of 48 series (above, *Measured on gold-free lamellae*). With `auto_progressive` off, or on thick
   lamellae in general, compare alignments through the subtomogram average or the half tomograms' correlation.
 - **Large stage jumps.** A series whose stage moved by kÅ between tilts can put tilts on wrong correlation peaks.
   `reject_tilts` auto leaves out what does not follow; raise `search_a` when many landmarks are lost.

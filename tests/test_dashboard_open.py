@@ -171,8 +171,8 @@ def test_newest_open_wins(tmp_path, served, monkeypatch):
 
 
 def test_long_requests_hold_no_threads_and_no_connections(served, tmp_path):
-    """Twelve long requests (8 s each) and then 60 ordinary ones that wait on a disk (1 s each): the ordinary ones take
-    one round of threads (a pool of 40 needed two), and a quick call answers at once all the while. One round is
+    """Twelve long requests (8 s each) and then 60 ordinary ones that wait on a disk: the ordinary ones take one round
+    of threads (a pool of 40 needed two), and a quick call is answered while all 60 hold theirs. One round is
     measured, not timed: every disk request waits at a barrier of 60 before its second, which only fills when all 60 hold
     a thread at once (the long ones holding none) - the time of the round (under 1.9 s) failed on a loaded CI runner
     with one round (1.94 s)."""
@@ -180,7 +180,9 @@ def test_long_requests_hold_no_threads_and_no_connections(served, tmp_path):
     import uvicorn
     app = FastAPI()
     gate = threading.Event()
-    together = threading.Barrier(60)
+    held = threading.Event()                          # all 60 disk requests hold a thread at once
+    release = threading.Event()                       # the disk requests end (once the quick call was answered)
+    together = threading.Barrier(60, action=held.set)
 
     @app.middleware("http")
     async def polls(req, call_next):
@@ -200,7 +202,7 @@ def test_long_requests_hold_no_threads_and_no_connections(served, tmp_path):
             together.wait(timeout=30)               # (a pool too small for 60 never fills it: broken, a 500)
         except threading.BrokenBarrierError:
             raise RuntimeError("the 60 disk requests did not hold threads at once") from None
-        time.sleep(1.0)
+        release.wait(30)
         return {}
 
     @app.get("/quick")
@@ -225,7 +227,9 @@ def test_long_requests_hold_no_threads_and_no_connections(served, tmp_path):
             with ThreadPoolExecutor(12) as ex:
                 longs = list(ex.map(lambda i: c.get("/long", params={"i": i}), range(12)))
             assert all(r.status_code == 202 for r in longs)
-            assert time.perf_counter() - t0 < 3.0         # answered after FIRST_WAIT_S, not after 8 s
+            # answered after FIRST_WAIT_S, not after the 8 s of the work (202 already says so; 3 s failed on a
+            # loaded machine at 3.2 s)
+            assert time.perf_counter() - t0 < 6.0
             again = c.get("/long", params={"i": 3})               # the same request again: joins its task
             assert again.json()["task"] == longs[3].json()["task"]
             out = []
@@ -237,9 +241,14 @@ def test_long_requests_hold_no_threads_and_no_connections(served, tmp_path):
             ths = [threading.Thread(target=hit) for _ in range(60)]
             for t in ths:
                 t.start()
-            time.sleep(0.2)
+            # the quick call while all 60 hold a thread: answered, not left waiting for one of theirs - which stay
+            # until it was answered (30 s); measured, not timed (under 0.9 s failed on a loaded machine at 0.97 s)
+            assert held.wait(30), "the 60 disk requests did not hold threads at once"
             tq = time.perf_counter()
-            assert c.get("/quick").status_code == 200 and time.perf_counter() - tq < 0.9
+            quick = c.get("/quick")
+            waited = time.perf_counter() - tq
+            release.set()
+            assert quick.status_code == 200 and waited < 20.0, waited
             for t in ths:
                 t.join()
             assert out == [200] * 60 and not together.broken, (out, time.perf_counter() - t1)
@@ -272,7 +281,7 @@ def test_project_list_does_not_wait_for_a_slow_disk(tmp_path, served, monkeypatc
         if os.path.abspath(root) == slow:
             time.sleep(6)                             # a hung mount
         return orig(root)
-    monkeypatch.setattr(webapp, "project_info", info)
+    monkeypatch.setattr("celeris.webapp_browse.project_info", info)
     app, url = served(a.root)
     with httpx.Client(base_url=url, timeout=60, headers={"X-Celeris-Client": "test"}) as c:
         t0 = time.perf_counter()
@@ -291,7 +300,7 @@ def test_browse_marks_projects_in_parallel(tmp_path, monkeypatch):
         Project(str(tmp_path / f"p{i:02d}"))
     os.makedirs(tmp_path / "plain")
     orig = webapp.project_info
-    monkeypatch.setattr(webapp, "project_info", lambda r: (time.sleep(0.5), orig(r))[1])
+    monkeypatch.setattr("celeris.webapp_browse.project_info", lambda r: (time.sleep(0.5), orig(r))[1])
     webapp._INFO.clear()
     t0 = time.perf_counter()
     d = webapp.project_dirs(str(tmp_path))
@@ -310,7 +319,7 @@ def test_job_list_etag_gzip_and_job_types_once(tmp_path, monkeypatch):
     assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip" and r.headers["etag"]
     assert len(r.json()["jobs"]) == 200
     raw = c.get("/api/project", headers={"accept-encoding": "identity"})
-    assert raw.json() == r.json() and raw.headers["etag"] == r.headers["etag"]
+    assert raw.json() == r.json() and r.headers["etag"] == raw.headers["etag"][:-1] + '-gz"'   # (one tag per encoding)
     assert c.get("/api/project", headers={"if-none-match": r.headers["etag"]}).status_code == 304
     p.set_status(p.job(5), "failed")                 # a change: a new ETag, the new list
     r2 = c.get("/api/project", headers={"if-none-match": r.headers["etag"]})
@@ -431,7 +440,7 @@ def test_asleep_no_previews_but_the_queue_and_live_ticks_go_on(tmp_path, monkeyp
         json.dump(dict(stages={}), fh)
     warmed, ticks, started = [], [], []
     monkeypatch.setattr(micview, "warm", lambda prj, budget_s=4.0: (warmed.append(time.time()), 0)[1])
-    monkeypatch.setattr(livesession, "tick", lambda prj, log=print, **kw: (ticks.append(time.time()), [])[1])
+    monkeypatch.setattr(livesession.ticker, "tick", lambda prj, log=print, **kw: (ticks.append(time.time()), [])[1])
 
     class Done:
         pid = 0

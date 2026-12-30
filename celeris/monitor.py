@@ -6,8 +6,9 @@
 """Resources of the computers that run jobs, for the dashboard's monitor (Project > Compute & storage, the header's
 indicator; web/monitor.js) and for cluster nodes (cluster.run_node samples its node into cluster/resources.json).
 
-This machine: per GPU utilisation, memory, temperature and power from nvidia-smi (the dashboard never opens a GPU
-context of its own), the processes on each GPU and the jobs they belong to (a process of the job's tree, or the job's
+This machine: per GPU utilisation, memory, temperature and power - NVIDIA from nvidia-smi, Intel from xpu-smi (xpusmi.py),
+AMD from the amdgpu driver's files (amdgpu.py), Apple from the backend's answer; every vendor's devices side by side, each
+row tagged `vendor` and a unique `id` (the dashboard never opens a GPU context of its own), the processes on each GPU and the jobs they belong to (a process of the job's tree, or the job's
 recorded GPUs where the driver lists no processes - WSL); CPU busy share, memory, load and free disk from /proc and
 os (no psutil). Sampled by one thread every INTERVAL_S while someone looks (it stops IDLE_S after the last request),
 keeping the last KEEP samples as a short history for the sparklines.
@@ -39,8 +40,8 @@ def _num(x: str):
         return None
 
 
-def gpu_sample(visible: str | None = None) -> list[dict]:
-    """nvidia-smi's view of the GPUs, or the GPU backend's without it (Intel XPU, AMD, Apple): [{index, name, util (%), mem_used_gb, mem_total_gb, temp_c, power_w, power_limit_w,
+def _nvidia_sample(visible: str | None = None) -> list[dict]:
+    """nvidia-smi's view of the GPUs: [{index, name, util (%), mem_used_gb, mem_total_gb, temp_c, power_w, power_limit_w,
     procs: [{pid, mem_gb}]}]. visible: a CUDA_VISIBLE_DEVICES value (a node's job: only its GPUs;
     indices or UUIDs). A card in MIG mode: its slices this process may use, each with the slice's memory and processes and
     its card's temperature and power (gpulock.split_cards; no utilisation on a slice)."""
@@ -86,34 +87,91 @@ def gpu_sample(visible: str | None = None) -> list[dict]:
                                                    else round(_num(p[2]) / 1024, 2)))
     except (OSError, subprocess.SubprocessError):
         pass
-    if not gpus:                                # no nvidia-smi, AMD: the amdgpu driver's files (no process, no GPU context)
-        from . import amdgpu
-        rows, keep = amdgpu.table(), None
-        if visible not in (None, ""):
-            ids = [v.strip() for v in visible.split(",") if v.strip()]
-            keep = [r["index"] for r in rows if str(r["index"]) in ids or r["uuid"] in ids]
-        for r in rows:
-            if keep is not None and r["index"] not in keep:
-                continue
-            rnd = lambda x: None if x is None else round(x, 2)      # noqa: E731
-            gpus.append(dict(index=r["index"], name=r["name"], util=r.get("util"), mem_used_gb=rnd(r["used_gb"]),
-                             mem_total_gb=rnd(r["total_gb"]), temp_c=r.get("temp_c"), power_w=r.get("power_w"),
-                             power_limit_w=r.get("power_limit_w"),
-                             procs=[dict(pid=p["pid"], mem_gb=rnd(p["mem_gb"])) for p in r["procs"]]))
-    if not gpus:                                # no nvidia-smi (Intel, Apple): the backend's answer, which the dashboard
-        try:                                    # gets from a process of its own (gpu.probe: no GPU context here)
-            from . import gpu
-            for p in gpu.probe()["gpus"]:
-                tot, free = p.get("total_gb"), p.get("free_gb")
-                ok = tot is not None and free is not None
-                gpus.append(dict(index=p["index"], name=p.get("name") or "GPU",
-                                 util=round(100.0 * (tot - free) / max(tot, 1e-9), 1) if ok else None,
-                                 mem_used_gb=round(tot - free, 2) if ok else None, mem_total_gb=tot,
-                                 temp_c=None, power_w=None, power_limit_w=None, procs=[]))
-        except Exception:
-            pass
     return gpus
 
+
+VENDOR_NAMES = dict(nvidia="NVIDIA", intel="Intel", amd="AMD", apple="Apple")
+
+
+def _amd_sample(visible: str | None = None) -> list[dict]:
+    """The AMD GPUs from the amdgpu driver's files (no process, no GPU context); visible: ROCR / HIP style names."""
+    from . import amdgpu
+    rows, keep = amdgpu.table(), None
+    if visible not in (None, ""):
+        ids = [v.strip() for v in visible.split(",") if v.strip()]
+        keep = [r["index"] for r in rows if str(r["index"]) in ids or r["uuid"] in ids]
+    rnd = lambda x: None if x is None else round(x, 2)      # noqa: E731
+    return [dict(index=r["index"], name=r["name"], util=r.get("util"), mem_used_gb=rnd(r["used_gb"]),
+                 mem_total_gb=rnd(r["total_gb"]), temp_c=r.get("temp_c"), power_w=r.get("power_w"),
+                 power_limit_w=r.get("power_limit_w"), uuid=r.get("uuid") or "", vendor="amd", procs_known=True,
+                 procs=[dict(pid=p["pid"], mem_gb=rnd(p["mem_gb"])) for p in r["procs"]])
+            for r in rows if keep is None or r["index"] in keep]
+
+
+def _intel_sample() -> list[dict]:
+    from . import xpusmi
+    return [dict(g, procs_known=True) for g in xpusmi.cached()]
+
+
+def _probe_sample() -> list[dict]:
+    """No vendor tool answered (Apple, or an Intel / AMD machine without its tool): the backend's answer, which the
+    dashboard gets from a process of its own (gpu.probe: no GPU context here)."""
+    try:
+        from . import gpu
+        v = gpu.probe()
+        word = str(v.get("vendor") or "").lower().split()
+        vendor = word[0] if word and word[0] in VENDOR_NAMES else ""
+        out = []
+        for p in v["gpus"]:
+            tot, free = p.get("total_gb"), p.get("free_gb")
+            ok = tot is not None and free is not None
+            out.append(dict(index=p["index"], name=p.get("name") or "GPU", vendor=vendor,
+                            util=round(100.0 * (tot - free) / max(tot, 1e-9), 1) if ok else None,
+                            mem_used_gb=round(tot - free, 2) if ok else None, mem_total_gb=tot,
+                            temp_c=None, power_w=None, power_limit_w=None, procs=[], procs_known=False))
+        return out
+    except Exception:                            # noqa: BLE001
+        return []
+
+
+def gpu_sample(visible: str | None = None) -> list[dict]:
+    """Every GPU of this machine, whatever its vendor: [{id, vendor, index, name, util (%), mem_used_gb, mem_total_gb,
+    temp_c, power_w, power_limit_w, procs: [{pid, mem_gb}], procs_known}] - NVIDIA first (nvidia-smi: `index` is its number,
+    the CUDA one), then Intel (xpu-smi), AMD (amdgpu files), and with none of them the backend's answer (Apple). `id` is
+    unique ("nvidia:0", "intel:0", "amd:1"): the indices of two vendors overlap. A field a device cannot tell is None.
+    The vendors are asked at once, each with its own timeout: a tool that hangs or is missing leaves its devices out
+    and delays no other. visible: a CUDA_VISIBLE_DEVICES value (a node's job: only its GPUs); with NVIDIA devices
+    listed it limits those and leaves the others out."""
+    import concurrent.futures as cf
+    ex = cf.ThreadPoolExecutor(max_workers=2, thread_name_prefix="gpusample")
+    try:
+        extra = visible in (None, "")
+        fi = ex.submit(_intel_sample) if extra else None
+        fa = ex.submit(_amd_sample, visible)
+        try:
+            nv = _nvidia_sample(visible)
+        except Exception:                        # noqa: BLE001 - one vendor's failure leaves the others
+            nv = []
+
+        def more(f):
+            try:
+                return f.result(timeout=4) if f is not None else []
+            except Exception:                    # noqa: BLE001
+                return []
+        out = [dict(g, vendor="nvidia", procs_known=True) for g in nv]
+        if not nv or visible in (None, ""):
+            out += more(fi) + more(fa)
+        if not out:
+            out = _probe_sample()
+    finally:
+        ex.shutdown(wait=False)
+    for g in out:                                # (the identifiers match a device to its queue slot, never leave the process)
+        u = g.pop("uuid", "")
+        if u:
+            g["_gid"] = u
+        g.pop("bus", None)
+        g["id"] = f"{g.get('vendor') or 'gpu'}:{g['index']}"
+    return out
 
 _MACH: list = []                                    # macOS: libSystem and the host port (cpu_times)
 
@@ -338,7 +396,8 @@ class Sampler:
 
     def _one(self) -> dict:
         t = time.time()
-        gpus = gpu_sample()
+        from . import gpu                         # (a CPU-only installation: the machine's GPUs are none of its own -
+        gpus = [] if gpu.cpu_install() else gpu_sample()      # the header showed their load as if jobs used them)
         c = cpu_times()
         pct = None
         if c and self._cpu and c[1] > self._cpu[1]:
@@ -374,11 +433,44 @@ class Sampler:
             return list(self.hist)
 
 
-def jobs_on_gpus(project, gpus: list[dict], rows=None) -> dict[int, list[dict]]:
-    """The project's running local jobs per GPU index: [{job, type, pid, mem_gb}] - from the processes nvidia-smi
-    lists (a process of the job's process tree), else from the GPUs the queue gave the job (run_gpus). rows:
-    project.jobs() read already."""
+def assign_slots(gpus: list[dict], table: list[dict] | None = None) -> list[dict]:
+    """Each device's queue / ledger slot as `slot` (None: the queue does not place jobs on it): an NVIDIA device is its
+    nvidia-smi index; another vendor's is the slot of the worker environment's device (envs.py: 1000 * k + i) with the
+    same UUID, else the same vendor and own index. table: gpulock.gpu_table()'s rows (read here when not given). gpus
+    are changed in place."""
+    rows = None
+    try:
+        from . import gpu
+        ours = gpu.nvidia_ours()                 # (an XPU / ROCm build: nvidia-smi's cards are not the queue's)
+    except Exception:                            # noqa: BLE001
+        ours = True
+    for g in gpus:
+        if g.get("vendor") in ("nvidia", "", None):
+            g["slot"] = g["index"] if ours or g.get("vendor") != "nvidia" else None
+            continue
+        if rows is None:
+            try:
+                from . import gpulock
+                rows = [r for r in (gpulock.gpu_table() if table is None else table)
+                        if r.get("env") or r.get("vendor") == g["vendor"]]      # (a worker environment's, or the main one's)
+            except Exception:                    # noqa: BLE001
+                rows = []
+        norm = lambda u: str(u or "").lower().removeprefix("gpu-")      # noqa: E731
+        hit = next((r for r in rows if g.get("_gid") and norm(r.get("uuid")) == norm(g["_gid"])), None) or \
+            next((r for r in rows if r.get("vendor") == g["vendor"] and r.get("local", r["index"] if not r.get("env") else None) == g["index"]), None)
+        g["slot"] = None if hit is None else hit["index"]
+        if hit is None and not ours and g["vendor"] == "intel" and not any(r.get("vendor") == "intel" for r in rows):
+            g["slot"] = g["index"]               # (an XPU build's own device: the queue numbers it as the backend does)
+    return gpus
+
+
+def jobs_on_gpus(project, gpus: list[dict], rows=None) -> dict:
+    """The project's running local jobs per GPU: [{job, type, pid, mem_gb}] - from the processes the vendor's tool
+    lists (a process of the job's process tree), else from the GPUs the queue gave the job (run_gpus: slot numbers).
+    Keyed by each device's `id` ("nvidia:0", "intel:0") and, for NVIDIA devices, also by their index (the old key).
+    rows: project.jobs() read already."""
     out = collections.defaultdict(list)
+    key = lambda g: g.get("id") or g["index"]       # noqa: E731
     try:
         df = project.jobs() if rows is None else rows
         run = df[df["status"] == "running"]
@@ -405,11 +497,16 @@ def jobs_on_gpus(project, gpus: list[dict], rows=None) -> dict[int, list[dict]]:
             for g in gpus:
                 mine = [x for x in g["procs"] if x["pid"] in tree]
                 if mine:
-                    out[g["index"]].append(dict(rec, mem_gb=round(sum(x["mem_gb"] or 0 for x in mine), 2)))
+                    out[key(g)].append(dict(rec, mem_gb=round(sum(x["mem_gb"] or 0 for x in mine), 2)))
                     placed = True
         if not placed:
             for gi in p.get("run_gpus") or []:
-                out[int(gi)].append(dict(rec, mem_gb=None))
+                hit = [g for g in gpus if g.get("slot", g["index"] if g.get("vendor") in ("nvidia", "", None) else None) == int(gi)]
+                for g in hit or [dict(index=int(gi))]:
+                    out[key(g)].append(dict(rec, mem_gb=None))
+    for g in gpus:                               # the old key of an NVIDIA device: its index
+        if g.get("vendor") == "nvidia" and key(g) in out:
+            out[g["index"]] = out[key(g)]
     return out
 
 
@@ -439,6 +536,7 @@ class NodeSampler:
         gpus = gpu_sample(os.environ.get("CUDA_VISIBLE_DEVICES"))
         for g in gpus:
             g.pop("procs", None)
+            g.pop("_gid", None)
         s = dict(t=round(t, 1), cpu=pct, load=loadavg(), mem_used_gb=mem[0] if mem else None,
                  mem_total_gb=mem[1] if mem else None, job_cores=max(cores, 0.0), job_mem_gb=round(rss, 2), gpus=gpus)
         self.samples.append(s)

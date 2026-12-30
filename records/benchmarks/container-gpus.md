@@ -1,13 +1,13 @@
 # Container images on rented GPUs: drivers and GPU generations
 
-The main image of release 0.4.0 holds PyTorch 2.15.0 (CUDA 13.2 build); its `celeris doctor` and GPU test runs are in the record [torch-215-cu132](torch-215-cu132.md). The runs below used the images' earlier PyTorch 2.14.1 builds; the -cu126 image keeps PyTorch 2.14.1 (CUDA 12.6 build).
+The main image holds PyTorch 2.15.0 (CUDA 13.2 build); its `celeris doctor` and GPU test runs are in the record [torch-215-cu132](torch-215-cu132.md). The runs below used the images' earlier PyTorch 2.14.1 builds; the -cu126 image keeps PyTorch 2.14.1 (CUDA 12.6 build).
 
 Question: do the two release container images (main `Dockerfile`: PyTorch 2.14.1 CUDA 13.0 build, driver 580 or newer,
 compute capability 7.5 - 12.x; `container/Dockerfile.cu126`: PyTorch 2.14.1 CUDA 12.6 build, driver 525 or newer,
 compute capability 5.0 - 9.0) run `celeris doctor` and the GPU suites on drivers and GPU generations the development
 machines do not have, and does `celeris doctor` refuse, naming the other image, where an image cannot run?
 
-Candidate: branch an earlier candidate at 2ebb39de, version 0.4.0, wheel from `scripts/build_dist.py --rev 2ebb39de`
+Candidate: commit 2ebb39de, wheel from `scripts/build_dist.py --rev 2ebb39de`
 (one wheel for every row, same SHA-256 on each machine). Machines: rented single-GPU data-centre instances, 2026-12-12.
 
 ## Method

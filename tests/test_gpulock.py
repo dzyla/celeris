@@ -64,8 +64,18 @@ def env(tmp_path, monkeypatch):
     # the fake GPUs are never the backend's: a hold taken here must not set a real current device (a machine with one
     # GPU raised "invalid device ordinal" for GPU 1; a CPU build has no torch._C._cuda_setDevice)
     monkeypatch.setattr(gpu, "_backend_set_device", lambda d: None)
+    if not gpu.nvidia_ours():                    # (the suite run in an XPU / ROCm build: the fake cards count, in the
+        monkeypatch.setenv("FAKE_NVIDIA_OURS", "1")              # processes a test starts too - NV, fakejob.py)
+    monkeypatch.setattr(gpu, "nvidia_ours", lambda: True)
+    # A process hold checks the current device and visible UUIDs. Reading real properties here would
+    # initialize CUDA and cache a device count while the test has removed the machine's visibility mask.
+    monkeypatch.setattr(gpu, "_current", lambda: 0)
+    monkeypatch.setattr(gpu, "count", lambda: len(UU))
+    monkeypatch.setattr(gpu, "uuid", lambda i: UU[i])
     monkeypatch.setattr(gpulock, "_held_local", {})
     monkeypatch.setenv("CELERIS_AMD_SYSFS", str(tmp_path / "no_amd"))   # (on a ROCm machine: only the fake GPUs)
+    monkeypatch.setenv("CELERIS_XPU_SYSFS", str(tmp_path / "no_intel"))  # (... on an Intel one too)
+    monkeypatch.setenv("CELERIS_NO_XPU_SMI", "1")
     for k in gpulock.BATCH_ENV:                  # (the suite itself may run as a cluster job)
         monkeypatch.delenv(k, raising=False)
     gpulock._table.clear()
@@ -79,6 +89,15 @@ def env(tmp_path, monkeypatch):
         h.borrowers = 0
     gpulock.release_process_holds()
     gpulock._table.clear()
+
+
+# the first lines of every program a test starts: in an XPU / ROCm build (FAKE_NVIDIA_OURS) its fake NVIDIA cards are
+# that process's GPUs too, as the fixture makes them the test's own - else it names other GPUs than the test
+NV = """import os as _os
+if _os.environ.get("FAKE_NVIDIA_OURS"):
+    from celeris import gpu as _gpu
+    _gpu.nvidia_ours = lambda: True
+"""
 
 
 def first_fit(pool, limit):
@@ -127,7 +146,7 @@ def _racers(tmp_path, n, limit, want="0", hold_s="4"):
     for i in range(n):
         r = tmp_path / f"ready{i}"
         ready.append(r)
-        procs.append(subprocess.Popen([sys.executable, "-c", CLAIMER, str(limit), want, str(r), str(go), hold_s],
+        procs.append(subprocess.Popen([sys.executable, "-c", NV + CLAIMER, str(limit), want, str(r), str(go), hold_s],
                                       stdout=subprocess.PIPE, text=True))
     t0 = time.time()
     while not all(r.exists() for r in ready) and time.time() - t0 < 60:
@@ -200,7 +219,7 @@ def test_several_gpus_all_or_none_no_deadlock(tmp_path, env):
     go = tmp_path / "go"
     for i, want in enumerate(("0,1", "1,0") * 6):
         r = tmp_path / f"r{i}"
-        procs.append((r, subprocess.Popen([sys.executable, "-c", CLAIMER, "1", want, str(r), str(go), "0.05"],
+        procs.append((r, subprocess.Popen([sys.executable, "-c", NV + CLAIMER, "1", want, str(r), str(go), "0.05"],
                                           stdout=subprocess.PIPE, text=True)))
     while not all(r.exists() for r, _ in procs):
         time.sleep(0.02)
@@ -226,7 +245,7 @@ if child == 0:
 print(child, flush=True)
 time.sleep(30)
 """
-    p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    p = subprocess.Popen([sys.executable, "-c", NV + code], stdout=subprocess.PIPE, text=True)
     child = int(p.stdout.readline())
     try:
         assert claim(led, "x", ticket=False)[0] is None
@@ -272,7 +291,7 @@ _, st = os.waitpid(pid, 0)
 print("child exit", os.waitstatus_to_exitcode(st), flush=True)
 hold.release()
 """
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    out = subprocess.run([sys.executable, "-c", NV + code], capture_output=True, text=True, timeout=60)
     assert "child exit 0" in out.stdout, out.stdout + out.stderr
 
 
@@ -433,7 +452,7 @@ go.set()
 _, st = os.waitpid(pid, 0)
 print("child exit", os.waitstatus_to_exitcode(st), flush=True)
 """
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    out = subprocess.run([sys.executable, "-c", NV + code], capture_output=True, text=True, timeout=60)
     assert "child exit 0" in out.stdout, out.stdout + out.stderr
 
 
@@ -617,7 +636,7 @@ print("WAITING", flush=True)
 time.sleep(60)
 """
     led = gpulock.ledger()
-    p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    p = subprocess.Popen([sys.executable, "-c", NV + code], stdout=subprocess.PIPE, text=True)
     assert p.stdout.readline().strip() == "WAITING"
     time.sleep(0.05)
     r, why = claim(led, "young", root="/p/Y")
@@ -680,7 +699,7 @@ def _start_waiter(child="none", main="main"):
     """(led, the waiter's process, the tickets folder) once GPU 1 is kept for it and its child exists."""
     import select
     led = gpulock.ledger()
-    p = subprocess.Popen([sys.executable, "-c", WAITER, child, main, ",".join(UU)], stdout=subprocess.PIPE, text=True,
+    p = subprocess.Popen([sys.executable, "-c", NV + WAITER, child, main, ",".join(UU)], stdout=subprocess.PIPE, text=True,
                          start_new_session=True)
     try:
         t0, why = time.time(), ""
@@ -813,7 +832,7 @@ if pid == 0:
 os.waitpid(pid, 0)
 print(json.dumps(dict(file=os.path.exists(os.path.join(led.dir, "tickets", "waits")))), flush=True)
 """
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    out = subprocess.run([sys.executable, "-c", NV + code], capture_output=True, text=True, timeout=60)
     lines = [json.loads(x) for x in out.stdout.splitlines() if x.startswith("{")]
     assert lines == [dict(own=[], waits=[]), dict(file=True)], out.stderr
 
@@ -1105,7 +1124,7 @@ def test_a_dashboard_restart_keeps_the_hold(tmp_path, env, monkeypatch):
     monkeypatch.setenv("FAKE_GPU_DIR", FAKE)
     a = Project(str(tmp_path / "A"))
     j = _job(a, sleep_s=1000)
-    q = subprocess.Popen([sys.executable, "-c", QUEUE, a.root, str(j.id)], stdout=subprocess.PIPE, text=True)
+    q = subprocess.Popen([sys.executable, "-c", NV + QUEUE, a.root, str(j.id)], stdout=subprocess.PIPE, text=True)
     pid = int(q.stdout.readline())
     try:
         assert _wait(lambda: os.path.exists(os.path.join(a.job(j.id).path, "job_env.json")))
@@ -1322,12 +1341,18 @@ def test_dashboard_runs_the_queue_on_the_ledger(tmp_path, env, fake_job, monkeyp
 
     from celeris import webapp
     a, b = Project(str(tmp_path / "A")), Project(str(tmp_path / "B"))
-    ja, jb = _job(a, sleep_s=15, gpus="0"), _job(b, sleep_s=0, gpus="0")
+    release = str(tmp_path / "release")        # (A holds its GPU until the page has been read: no race on a loaded machine)
+    ja, jb = _job(a, sleep_s=900, until_file=release, gpus="0"), _job(b, sleep_s=0, gpus="0")
     ca = TestClient(webapp.create(str(tmp_path / "wa"), project_dir=a.root))
-    cb = TestClient(webapp.create(str(tmp_path / "wb"), project_dir=b.root))
+    cb = None
     try:
         assert _wait(lambda: a.job(ja.id).status in ("running", "finished") and _held())
-        assert _wait(lambda: "gpu_wait" in b.summary_of(jb) or b.job(jb.id).status != "queued")
+        # B's dashboard only once A's job holds GPU 0: both started together, B's queue could take the GPU first on a
+        # loaded machine - its 0 s job then ran and finished, A's waited, and B's card never said it waited (the wait
+        # below timed out after 300 s in four of five full runs on a cluster node)
+        cb = TestClient(webapp.create(str(tmp_path / "wb"), project_dir=b.root))
+        assert _wait(lambda: "gpu_wait" in b.summary_of(jb), 120), (b.job(jb.id).status, b.summary_of(jb), _held())
+        assert _wait(lambda: "gpu_wait" in ([x for x in cb.get("/api/project").json()["jobs"] if x["id"] == jb.id][0]["summary"]))
         m = cb.get("/api/project/machine").json()
         locks = m["locks"]
         assert locks["on"] and [h["project"] for h in locks["gpus"][0]["holders"]] == ["A"]
@@ -1339,10 +1364,13 @@ def test_dashboard_runs_the_queue_on_the_ledger(tmp_path, env, fake_job, monkeyp
         assert ca.get("/api/project/machine").json()["locks"]["gpus"][2]["excluded"]
         mon = ca.get("/api/project/monitor?brief=1").json()["last"]["gpus"][0]["slots"]
         assert mon["used"] >= 1
+        open(release, "w").close()
         assert _wait(lambda: b.job(jb.id).status == "finished", 90)   # it runs when A's ends, on nobody's order but the ledger's
     finally:
+        open(release, "w").close()
         ca.close()
-        cb.close()
+        if cb is not None:
+            cb.close()
 
 
 def test_no_flock_means_no_ledger(monkeypatch, tmp_path):
@@ -1361,6 +1389,7 @@ def _fake_backend(monkeypatch, n=3):
     machine's current device."""
     current = []
     monkeypatch.setattr(gpu, "_backend_set_device", lambda d: None)
+    monkeypatch.setattr(gpu, "nvidia_ours", lambda: True)   # (the suite run in an XPU / ROCm build: the fake cards count)
     monkeypatch.setattr(gpu, "available", lambda: True)
     monkeypatch.setattr(gpu, "count", lambda: n)
     monkeypatch.setattr(gpu, "uuid", lambda i: UU[i])
@@ -2095,6 +2124,21 @@ def test_legacy_index_holds_and_exclusions_count_for_backend_uuids(env, monkeypa
     led.set_settings(exclude=[])
 
 
+def test_a_claim_while_the_gpus_cannot_be_told_apart_counts_the_uuid_holds(env):
+    """A job holds card 0 under its UUID. One nvidia-smi call fails and the backend gives no table (the dashboard runs
+    none): the claim names GPUs "index-N", a slot nobody held - and a second job was granted the card the first one
+    has. Now every hold under a UUID counts on such a number until the table answers again."""
+    led = gpulock.ledger()
+    first, _ = claim(led, "first", gpus=(0,), ticket=False)
+    assert first is not None and first.uuids == [UU[0]]
+    h, _ = claim(led, "blind", gpus=(0,), table=[], ticket=False)
+    assert h is None
+    first.release()
+    h, _ = claim(led, "blind2", gpus=(0,), table=[], ticket=False)
+    assert h is not None and h.uuids == ["index-0"]
+    h.release()
+
+
 def test_queue_list_read_without_nvidia_smi_is_read_again_when_it_answers(env, monkeypatch, tmp_path):
     """A dashboard given one GPU by a UUID mask (GPU B, physical 1) starts while nvidia-smi fails: its
     list is [0], the mask's place. nvidia-smi answering later numbers card A 0: the list is read again before the next
@@ -2105,6 +2149,7 @@ def test_queue_list_read_without_nvidia_smi_is_read_again_when_it_answers(env, m
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", UU[1])
     monkeypatch.setattr(gpu, "probe", lambda *a: {"kind": "cuda", "vendor": "NVIDIA (CUDA)", "gpus": [
         dict(index=0, uuid=UU[1].removeprefix("GPU-"), name="Fake 1")]})
+    gpu.host_only()  # the dashboard discovers GPUs through the probe, even if CUDA was initialized earlier
     lst = scheduler.QueueGpuList()
     assert lst.gpus == [0] and not lst.with_smi
     p = Project(str(tmp_path / "prj"))
@@ -2180,3 +2225,52 @@ def test_dashboard_share_reaches_worker_without_ledger(tmp_path, env, fake_job, 
             assert json.load(f)["CELERIS_GPU_SHARE"] == "2"
     finally:
         client.close()
+
+
+def test_an_interrupt_in_the_gate_wait_gives_back_the_thread_lock_and_descriptor(env, monkeypatch):
+    """Ctrl-C while waiting for the ledger's gate left the ledger's thread lock held and the gate file open: every
+    other thread of the process then waited at the gate for ever."""
+    import threading
+    led = gpulock.ledger()
+    with led._gate():
+        pass
+    held0 = set(gpulock._held_fds)
+
+    def interrupted(fd, how):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(gpulock, "_flock", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        with led._gate():
+            pass
+    monkeypatch.undo()
+    assert set(gpulock._held_fds) == held0
+    got = []
+    t = threading.Thread(target=lambda: got.append(led._lock.acquire(timeout=5)) or (got[0] and led._lock.release()))
+    t.start()
+    t.join()
+    assert got == [True]
+
+
+def test_an_inline_job_is_counted_where_its_slot_is_not_on_every_gpu(tmp_path, env, monkeypatch):
+    """A running job without run_gpus (an inline job: the API's inline=True, a script) counted on every GPU of its
+    project's catalog although it holds its own slot on one: the project's queued job was refused the free GPUs, and
+    its waiting ticket made every other project keep them free for it - idle cards for the whole inline run."""
+    monkeypatch.setattr(gpu, "count", lambda: 3)
+    monkeypatch.setattr(gpu, "uuid", lambda i: UU[i])
+    monkeypatch.setattr(gpu, "_current", lambda: 0)
+    a, b = Project(str(tmp_path / "A")), Project(str(tmp_path / "B"))
+    inline = _job(a, status="running")
+    hold = gpulock.process_hold(uuids=[UU[0]], info=dict(job=inline.name, job_id=inline.id, root=a.root, project="A"))
+    try:
+        assert hold.uuids == [UU[0]] and not a.job(inline.id).params.get("run_gpus")
+        assert gpulock.ledger().jobs_with_slots(a.root) == {inline.id}
+        qa = _job(a)
+        pa = scheduler.claim_job(a, qa, [0, 1, 2])
+        assert pa is not None and pa.gpus and 0 not in pa.gpus, a.summary_of(a.job(qa.id))
+        qb = _job(b)
+        pb = scheduler.claim_job(b, qb, [0, 1, 2])
+        assert pb is not None and not set(pb.gpus) & ({0} | set(pa.gpus))
+        pa.hold.release()
+        pb.hold.release()
+    finally:
+        hold.release()

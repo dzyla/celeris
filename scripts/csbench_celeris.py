@@ -120,9 +120,14 @@ def main():
             r = prj.run("InitialModel", class2d=c2, sym=a.sym, gpus=gpus, label="cs_abinitio", log=False)
         else:
             ref = done.get("refine") or find("cs_refine", "Refine3D")
-            if arm == "hetero":
-                r = prj.run("HeteroRefine", particles=parts, poses=ref, references=[ref.name] * 3, sym=a.sym,
-                            gpus=gpus, label="cs_hetero", log=False)
+            if arm == "hetero":         # (K different maps: three ab initio classes; one map K times is refused)
+                c2 = done.get("class2d") or find("cs_class2d", "Class2D")
+                if c2 is None:
+                    raise SystemExit("hetero: run the class2d arm first (its classes make the three starting maps)")
+                im3 = find("cs_abinitio3", "InitialModel") or prj.run("InitialModel", class2d=c2, n_models=3, sym=a.sym,
+                                                                       gpus=gpus, label="cs_abinitio3", log=False)
+                r = prj.run("HeteroRefine", particles=parts, references=[f"{im3.id}:{k + 1}" for k in range(3)],
+                            sym=a.sym, gpus=gpus, label="cs_hetero", log=False)
             elif arm == "class3d":
                 r = prj.run("Class3D", particles=parts, poses=ref, n_classes=3, sym=a.sym, gpus=gpus,
                             label="cs_class3d", log=False)

@@ -112,13 +112,26 @@ def test_self_hosted_workflow_and_its_action_stay_out_of_a_release():
 
 def test_self_hosted_jobs_run_what_the_released_ones_run():
     """The self-hosted copies of tests.yml's jobs run the same lists and install as tests.yml does: the installer
-    steps are the same after the sandbox step."""
+    steps are the same after the sandbox step. A self-hosted job without a counterpart runs local lists only
+    (tests/ci_*_local.txt: tests GitHub's hosted runners cannot run reliably, tests/test_ci_coverage.py), with the
+    install steps of its hosted list's job."""
     if not os.path.exists(SELF_HOSTED):
         return
     rel, dev = _workflow()["jobs"], _workflow(SELF_HOSTED)["jobs"]
+    runs = lambda j: [s.get("run") for s in j["steps"] if isinstance(s, dict) and "pytest" in str(s.get("run"))]
     for name, job in dev.items():
-        assert name in rel, f"tests-self-hosted.yml job {name} has no counterpart in tests.yml"
-        runs = lambda j: [s.get("run") for s in j["steps"] if isinstance(s, dict) and "pytest" in str(s.get("run"))]
+        if name not in rel:
+            lists = re.findall(r"tests/(ci_\w+\.txt)", " ".join(runs(job)))
+            assert lists and all(x.endswith("_local.txt") for x in lists), \
+                f"tests-self-hosted.yml job {name} has no counterpart in tests.yml and runs lists other than local ones"
+            hosted = name[:-len("-local")] if name.endswith("-local") else None
+            assert hosted in dev, f"tests-self-hosted.yml job {name}: a local job is named <job>-local after its hosted job"
+            # (the same steps - installs and the pytest command - as its hosted job, the list's name aside)
+            hosted_list = lambda s: dict(s, run=s["run"].replace("_local.txt", ".txt")) if isinstance(s, dict) and "run" in s else s
+            assert [hosted_list(s) for s in job["steps"]] == dev[hosted]["steps"], f"{name}: the steps of {hosted}, its list aside"
+            for key in ("env", "if", "strategy", "defaults", "runs-on"):            # (the shards come from the matrix)
+                assert job.get(key) == dev[hosted].get(key), f"{name}: {key} as in {hosted}"
+            continue
         if name != "installer-linux":
             assert runs(job) == runs(rel[name]), name
     steps = [s for s in dev["installer-linux"]["steps"] if s.get("uses") != SANDBOX]

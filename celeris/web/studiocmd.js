@@ -7,9 +7,13 @@
 // mapped onto the scene spec, through the same functions the page's panels call (ctx below). Pure parsing at the top
 // (tokens, atom specs, colours) is shared with the node tests (tests/test_studiocmd.py).
 //   CelerisStudioCmd.run(line, ctx) -> Promise of a message (throws Error with a plain message when a command fails)
+//   CelerisStudioCmd.result(line, ctx[, runner]) -> Promise of {status: done | warning | refused, message, warnings}
+//     (never throws; a command says what it could not draw as asked by lib.warn(ctx, text), collected through ctx.warn)
 //   ctx: {spec() (the scene, a copy), change(fn(spec) -> message, what) (applies, with undo), objects(), open(id or path),
 //         fit(), focus(select), turn(axis, deg), exportPng(opts), saveScene(name), select(text), undo(), redo(),
-//         colour(name) -> '#rrggbb' or null, setAlignment(object, name)}
+//         colour(name) -> '#rrggbb' or null, setAlignment(object, name); optional: warn(text), matches(selection text)
+//         -> residues drawn | null, atomOf(atom text) -> index, -1 none | null, residueName(text), volumeFrame() -> the
+//         drawn volume {kind, object}}
 //   CelerisStudioCmd.complete(text, ctx) -> [candidates]; .help(name) -> text; .COMMANDS
 //   CelerisStudioCmd.extend(name, {usage, help, run(args, ctx, H), words, aliases, hidden}): a command of another module
 //   (web/studioannot.js marker, dots, arrow, pointer, define, measure, annotation; web/studioanalysis.js hbonds,
@@ -53,14 +57,17 @@
 
   // ------------------------------------------------------------------ tokens
   function tokens(line) {
-    const out = [], re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+    // ($"a name": a saved selection's name with spaces, one word with its quotes)
+    const out = [], re = /(\$"[^"]*")|"([^"]*)"|'([^']*)'|(\S+)/g;
     let m;
-    while ((m = re.exec(String(line || '')))) out.push(m[1] ?? m[2] ?? m[3]);
+    while ((m = re.exec(String(line || '')))) out.push(m[1] ?? m[2] ?? m[3] ?? m[4]);
     return out;
   }
   // (a hex colour - #rrggbb, or #rgb with a letter - is a colour, not an object: color #ff0000, color #000000)
   const HEX_WORD = /^#([0-9a-f]{6}|(?=[0-9]*[a-f])[0-9a-f]{3})$/i;
-  const isSpec = t => (/^[#/:@~]/.test(t) && !HEX_WORD.test(t)) || Object.hasOwn(KEYWORDS, String(t).toLowerCase());
+  // (a word that starts a specification: #, /, :, @, ~, ( or $, or a keyword - protein, helix, backbone ...)
+  const isSpec = t => (/^[#/:@~($]/.test(t) && !HEX_WORD.test(t)) || Object.hasOwn(KEYWORDS, String(t).toLowerCase())
+    || (SELM() ? SELM().LEAD.has(String(t).toLowerCase()) : false);
   const truthy = (v, name) => {
     const s = String(v).toLowerCase();
     if (['true', 'on', 't', '1', 'yes'].includes(s)) return true;
@@ -82,45 +89,38 @@
     return c || null;
   }
 
-  // ------------------------------------------------------------------ atom specs: #1/A:100-120@CA (a subset)
-  // -> {objects: [0-based] | null, chains: [ids] | null, residues: ['100-120', '161', 'ATP'] | null, atoms: [names] | null,
-  //     keyword: 'all' | 'protein' | ... | null, not: true when it starts with ~ (everything but it: ~/A)}
+  // ------------------------------------------------------------------ atom specs (web/studiosel.js: the one grammar)
+  // #1/A:100-120@CA, /A and helix, within 5 of :ATP, not protein ... -> the shape the commands read: {objects: [0-based] |
+  // null, chains: [ids] | null, residues: ['100-120', '161', 'ATP'] | null, atoms: [names] | null, keyword: 'all' |
+  // 'protein' | ... | null, not: true when it starts with ~ (everything but it: ~/A)}; a selection no such shape holds
+  // (and / or / within / several parts) is {compound: true, text (its canonical text), objects: null, ...} - a part
+  const SELM = () => (typeof module !== 'undefined' && module.exports ? require('./studiosel.js') : root.CelerisStudioSel);
+  function shapeOf(node) {
+    const L = SELM(), models = L.modelsOnly(node);
+    if (models) return {objects: models, chains: null, residues: null, atoms: null, keyword: null};
+    const s = L.simple(node);
+    if (s) { if (!s.not) delete s.not; return s; }
+    if (node.k === 'not' && node.a.k === 'kw' && node.a.name === 'all') throw new Error("'~all' names nothing");
+    return {objects: null, chains: null, residues: null, atoms: null, keyword: null, compound: true, text: L.format(node), atomic: L.atomic(node)};
+  }
+  // (an error of the grammar as the command line says it: a spec it does not read)
+  const specError = (s, e) => new Error(/specification|residues are|model numbers|models are|atom names|chains are|names nothing/.test(e.message) ? e.message
+    : `'${s}' is not an atom specification this command line reads (${e.message}): use #1, #1/A, /A:100-120, :ATP, #1/A:161@NZ, /A and helix, within 5 of :ATP, protein, ligand, solvent or all`);
   function parseSpec(text) {
     const s = String(text || '').trim();
     if (!s) return null;
-    if (s.startsWith('~')) {
-      const inner = parseSpec(s.slice(1));
-      if (!inner || inner.not) throw new Error(`'${s}': ~ takes one specification after it (~/A: everything but chain A)`);
-      if (inner.keyword === 'all') throw new Error("'~all' names nothing");
-      return Object.assign(inner, {not: true});
-    }
-    const low = s.toLowerCase();
-    if (Object.hasOwn(KEYWORDS, low)) return {objects: null, chains: null, residues: null, atoms: null, keyword: KEYWORDS[low]};
-    // (a chain may carry a copy's suffix: /A-11 - an assembly's or a symmetry expansion's copy, studio_symmetry)
-    const m = /^(?:#([\d,\-]+))?(?:\/([A-Za-z0-9,\-]+))?(?::([A-Za-z0-9,\-]+))?(?:@([A-Za-z0-9'*,"]+))?$/.exec(s);
-    if (!m || !(m[1] || m[2] || m[3] || m[4]))
-      throw new Error(`'${s}' is not an atom specification this command line reads: use #1, #1/A, /A:100-120, :ATP, #1/A:161@NZ, protein, ligand, solvent or all`);
-    const list = x => x.split(',').filter(Boolean);
-    let objects = null;
-    if (m[1]) {
-      objects = [];
-      for (const p of list(m[1])) {
-        const r = /^(\d+)(?:-(\d+))?$/.exec(p);
-        if (!r) throw new Error(`'#${m[1]}': model numbers are 1, 2, ... or ranges 1-3`);
-        const a = +r[1], b = r[2] ? +r[2] : a;
-        for (let k = Math.min(a, b); k <= Math.max(a, b); k++) objects.push(k - 1);
-      }
-    }
-    const residues = m[3] ? list(m[3]) : null;
-    for (const r of residues || []) if (!/^(-?\d+[A-Za-z]?(-\-?\d+[A-Za-z]?)?|[A-Za-z][A-Za-z0-9]{0,3})$/.test(r))
-      throw new Error(`':${m[3]}': residues are numbers (161), ranges (100-120) or names (ATP)`);
-    return {objects, chains: m[2] ? list(m[2]) : null, residues, atoms: m[4] ? list(m[4]) : null, keyword: null};
+    let node;
+    try { node = SELM().parse(s, {mode: 'command'}); } catch (e) { throw specError(s, e); }
+    return shapeOf(node);
   }
   // a parsed spec -> the Studio's selection text (studioscene select: '#1/A:100-120, B, *:ATP'); '' = everything
   function toSelect(sp) {
     if (!sp) return '';
+    if (sp.compound) return sp.text;
     if (sp.not) return '~' + toSelect(Object.assign({}, sp, {not: false}));    // (studioscene select: ~ before the whole text)
     if (sp.keyword) return sp.keyword === 'all' ? '' : sp.keyword;
+    // (atoms named: the grammar's own form - #1/A:161@NZ - which the scene reads atom by atom)
+    if (sp.atoms) return SELM().format({k: 'h', models: sp.objects, chains: sp.chains, residues: sp.residues, atoms: sp.atoms});
     const objs = sp.objects || [null], chains = sp.chains || (sp.residues ? ['*'] : [null]), out = [];
     for (const o of objs) {
       const pre = o == null ? '' : `#${o + 1}`;
@@ -142,7 +142,7 @@
   // whole models of the scene a spec names (null: it names part of them)
   function wholeObjects(sp, nobj) {
     if (!sp || (sp.keyword === 'all')) return [...Array(nobj).keys()];
-    if (sp.not || sp.keyword || sp.chains || sp.residues || sp.atoms) return null;
+    if (sp.not || sp.keyword || sp.chains || sp.residues || sp.atoms || sp.compound) return null;
     return sp.objects;
   }
 
@@ -265,7 +265,7 @@
     label: ['label [spec] [text "words"] [color c] | label delete [N]', 'Label residues (a chain: one label at its centre).'],
     distance: ['distance <atom> <atom> | distance delete [N] | distance labels true | false', 'Measure a distance between two atoms, e.g. distance /A:161@NZ /B:22@OD1; delete one (its number in the list) or all; show or hide the lengths on distances and bonds.'],
     interface: [IFL().USAGE, IFL().ABOUT],
-    volume: ['volume #N [level x | default | sdLevel k] [style surface | solid | transparent | mesh] [transparency x] [color c] [colorBy single | localres | model | map] [colorMap #M] [range lo,hi | auto] [colormap rdylbu | turbo] [modelRadius r] [dust true|false] [smooth auto|true|false] [size 96|160|256|384] [cut surface | cut | section] [depth -1..1] [mask true|false] [sharpen B] [lowpass A] [box true|false] [zone spec] [radius r] [show | hide]',
+    volume: ['volume #N [level x | default | sdLevel k | rmsLevel k] [style surface | solid | transparent | mesh] [transparency x] [color c] [colorBy single | localres | model | map] [colorMap #M] [range lo,hi | auto] [colormap rdylbu | turbo] [modelRadius r] [dust true|false] [smooth auto|true|false] [size 96|160|256|384] [cut surface | cut | section] [depth -1..1] [mask true|false] [sharpen B] [lowpass A] [box true|false] [zone spec] [radius r] [show | hide]',
              'A map\'s contour level (map units or multiples of its rmsd), style, transparency, colour or colouring (by local resolution, by the model, by another map), dust, smoothing, load size, cut, mask, box outline, the zone about residues and its display-only sharpening (B, A^2; negative sharpens) and low-pass (A).'],
     key: ['key true | false | bottom-right | bottom-left | top-right | top-left', 'Show or hide the colour key, or move it.'],
     light: ['light add point | spot | area | sun [at spec] [position x,y,z] [target x,y,z] [intensity x] [color c] [temperature K] [distance d] [radius r] [cone deg] [blend b] [shape rect | disk] [size w,h] [azimuth deg] [elevation deg] [angle deg] [name "text"] | light N on | off | light N move dx,dy,dz [screen true] | light N at spec | light N [intensity x] [color c] [temperature K | off] [position x,y,z] [target x,y,z] [distance d] [radius r] [cone deg] [blend b] [shape rect | disk] [size w,h] [azimuth deg] [elevation deg] [angle deg] [name "text"] | light duplicate N | light delete N | all | light list',
@@ -296,27 +296,69 @@
     for (const a of def.aliases || []) if (!Object.hasOwn(ALIASES, a)) ALIASES[a] = name;
   }
   function help(name) {
-    if (!name) return 'Commands: ' + Object.keys(COMMANDS).join(', ') + '. Type help <command> for one. Specifications: #1 (a model or map of the list), /A (chains), :100-120 or :ATP (residues), @CA (atoms), protein, ligand, solvent, all; ~ before one: everything but it (~/A). Sentences work too: show chain A as cartoon.';
+    if (!name) return 'Commands: ' + Object.keys(COMMANDS).join(', ') + '. Type help <command> for one. Specifications: #1 (a model or map of the list), /A (chains), :100-120 or :ATP (residues), @CA (atoms), protein, ligand, solvent, helix, strand, coil, backbone, sidechain, element N, copy 2, b > 50, $name (a saved selection), sel, all; joined with and, or, not (or &, |, ~) and parentheses; within 5 of :ATP (residues near it; atoms within 5 of: atoms). Sentences work too: show chain A as cartoon.';
     const c = COMMANDS[String(name).toLowerCase()] || COMMANDS[ALIASES[String(name).toLowerCase()]];
     if (!c) throw new Error(`no command '${name}'. Commands: ${Object.keys(COMMANDS).join(', ')}`);
     return `${c[0]} - ${c[1]}`;
   }
 
   // the positional words: a spec (if any) and the rest
+  // the positional words: a spec (if any: its words together - /A /B, /A and helix, within 5 of :ATP) and the rest
   function split(args) {
-    let spec = null; const rest = [];
-    for (const a of args) { if (!spec && isSpec(a)) spec = parseSpec(a); else rest.push(a); }
-    return [spec, rest];
+    let p;
+    try { p = SELM().prefix(args.map(String), {mode: 'command'}); } catch (e) {
+      throw Object.assign(new Error(/^'|specification/.test(e.message) ? e.message : `the selection does not read: ${e.message}`), {selection: true});
+    }
+    if (!p) return [null, args.slice()];
+    return [shapeOf(p.node), args.slice(0, p.start).concat(args.slice(p.end))];
   }
   const objsOf = (spec, ctx, kind) => {
     const all = ctx.objects(), w = wholeObjects(spec, all.length);
     if (w) for (const k of w) if (k < 0 || k >= all.length) throw new Error(`#${k + 1}: the scene has ${all.length} model${all.length === 1 ? '' : 's'} and maps`);
     return w ? w.filter(k => !kind || all[k].type === kind) : null;
   };
+  // a warning of the command running (ctx.warn: the page's result collects them - result() below; elsewhere none): the
+  // command did its part, but what it asked for is not, or not all, drawn
+  const warn = (ctx, text) => { if (ctx && typeof ctx.warn === 'function' && text) ctx.warn(String(text)); };
+  // @atom names atoms; the commands acting on whole residues (ss, label) refuse it (before, the atom was dropped and its
+  // whole residue taken); colour, select and the display commands read atoms
+  function noAtoms(spec) {
+    if (!spec || !(spec.atoms || spec.atomic)) return;
+    if (spec.compound) throw new Error(`'${spec.text}' names atoms, and here whole residues are read: give residues, chains or models (one atom, as /A:161@NZ, is read by distance, measure, marker, arrow and pointer)`);
+    const res = toSelect(Object.assign({}, spec, {atoms: null, not: false}));
+    throw new Error(`'@${spec.atoms.join(',')}' names atoms, and here whole residues are read: give ${res || 'the residues'} (one atom, as /A:161@NZ, is read by distance, measure, marker, arrow and pointer)`);
+  }
   const selText = (spec, ctx) => {
     if (spec && spec.keyword === 'sel') { const s = ctx.selection ? ctx.selection() : ''; if (!s) throw new Error('nothing is selected'); return spec.not ? '~' + s : s; }
-    return toSelect(spec);
+    const t = spec && spec.compound ? withSel(spec.text, ctx) : toSelect(spec);
+    matchCheck(spec, t, ctx);
+    return t;
   };
+  // a compound specification's 'sel' written out as the selection now (sel and backbone: a layer of today's selection's
+  // backbone, not of whatever is selected later)
+  function withSel(text, ctx) {
+    const S = SELM(), n = S.parse(text, {mode: 'command'});
+    let used = false;
+    const sub = x => {
+      if (!x || typeof x !== 'object') return x;
+      if (x.k === 'kw' && x.name === 'sel') {
+        used = true; const s = ctx.selection ? ctx.selection() : '';
+        if (!s) throw new Error('nothing is selected');
+        return S.parse(s, {mode: 'text'});
+      }
+      const y = Object.assign({}, x);
+      if (Array.isArray(x.a)) y.a = x.a.map(sub); else if (x.a) y.a = sub(x.a);
+      if (x.of) y.of = sub(x.of);
+      return y;
+    };
+    const out = sub(n);
+    return used ? S.format(out) : text;
+  }
+  // (a part that matches nothing in the scene: said - the command still records it, so a script runs on)
+  function matchCheck(spec, t, ctx) {
+    if (!t || !ctx || !ctx.matches || !spec || !(spec.compound || spec.atoms || spec.chains || spec.residues || (spec.keyword && spec.keyword !== 'all'))) return;
+    if (ctx.matches(t) === 0) warn(ctx, `${t} matches no ${spec.atoms || spec.atomic ? 'atom' : 'residue'} in the scene`);
+  }
   function addRep(sp, select, style, color) {
     sp.reps = (sp.reps || []).concat([Object.assign({select: select || 'all', style}, color ? {color} : {})]);
   }
@@ -394,6 +436,20 @@
     for (const l of L) { if (ctx.say) ctx.say(l); out.push(await run(l, ctx)); }
     return out.filter(Boolean).join(' · ');
   }
+  // one command's outcome: {status: 'done' | 'warning' | 'refused', message, warnings} - never throws. A refused command
+  // changed nothing (its error is the message); a warning: it ran, and warn(ctx, ...) said what is not drawn as asked.
+  // runner(line, ctx) -> message: how the line runs (the page: as a sentence too); default run. ctx.warn is the
+  // collector's (ctx copied, so a recipe's and a sentence's commands report into the same list)
+  async function result(line, ctx, runner = run) {
+    const warnings = [], cx = Object.assign({}, ctx, {warn: t => { if (t && !warnings.includes(t)) warnings.push(t); }});
+    try {
+      const out = await runner(line, cx);
+      const message = out && typeof out === 'object' ? out.message || '' : out == null ? '' : String(out);
+      return Object.assign(out && typeof out === 'object' ? out : {}, {status: warnings.length ? 'warning' : 'done', message, warnings});
+    } catch (e) {
+      return {status: 'refused', message: (e && e.message) || String(e), warnings};
+    }
+  }
   // a turn line replayed on a quaternion (the tests' and the page's check): turn x A y B ... -> q x qaxis ...
   const turnQuat = (q, steps) => steps.reduce((p, [ax, deg]) => qmulV(p, qaxisV(AXV[ax], deg * Math.PI / 180)), q);
 
@@ -415,7 +471,22 @@
         sp.sequence_view.objects = sp.sequence_view.objects.map(keep).filter(n => n != null);
         if (!sp.sequence_view.objects.length) delete sp.sequence_view;
       }
-      const ren = t => (t == null ? t : String(t).replace(/#(\d+)/g, (m, d) => { const n = keep(+d - 1); return n == null ? '#0' : '#' + (n + 1); }));
+      // (a selection text: its models renumbered through the grammar - #2,3/A, #1-3 -, the closed one gone from a list, a
+      // part left with no model #0 (nothing); a text the grammar does not read - an atom's #1/A:161:NZ - by its #N)
+      const renRe = t => String(t).replace(/#(\d+)/g, (m, d) => { const n = keep(+d - 1); return n == null ? '#0' : '#' + (n + 1); });
+      const ren = t => {
+        if (t == null || !/#\d/.test(String(t))) return t;
+        let n;
+        try { n = JSON.parse(JSON.stringify(SELM().parse(String(t), {mode: 'text'}))); } catch (e) { return renRe(t); }
+        const walk = x => {
+          if (!x || typeof x !== 'object') return;
+          if (x.k === 'h' && x.models) { const m = x.models.map(k => (k < 0 ? null : keep(k))).filter(k => k != null); x.models = m.length ? [...new Set(m)] : [-1]; }
+          if (Array.isArray(x.a)) x.a.forEach(walk); else walk(x.a);
+          walk(x.of);
+        };
+        walk(n);
+        return SELM().format(n);
+      };
       if (sp.analysis) sp.analysis = sp.analysis.map(e => Object.assign(e, {a: ren(e.a)}, e.b != null ? {b: ren(e.b)} : {}, e.sum != null ? {sum: ren(e.sum)} : {}))
         .filter(e => ![e.a, e.b, e.sum].some(x => x != null && /#0\b/.test(x)));
       // every other selection naming models by number (layers, labels, annotations' places, fades, zones): a later model
@@ -427,7 +498,10 @@
           if (SEL_KEYS.has(key) && typeof val === 'string') x[key] = ren(val); else if (val && typeof val === 'object') renAll(val);
         }
       };
-      for (const [key, val] of Object.entries(sp)) if (key !== 'analysis') renAll(val);
+      for (const [key, val] of Object.entries(sp)) if (key !== 'analysis' && key !== 'selections') renAll(val);
+      // the selection now and the saved selections (texts: #0 in them selects nothing)
+      if (typeof sp.selection === 'string' && sp.selection) sp.selection = ren(sp.selection);
+      if (sp.selections && typeof sp.selections === 'object') for (const k of Object.keys(sp.selections)) sp.selections[k] = ren(sp.selections[k]);
       const only0 = e => typeof e.select === 'string' && /^\s*#0\b/.test(e.select) && !e.select.includes(',');
       sp.reps = sp.reps.filter(e => !only0(e)); sp.labels = sp.labels.filter(e => !only0(e));
       // a morph through the closed model: gone; through later ones: renumbered
@@ -592,7 +666,11 @@
   const volume = () => {
     if (root.CelerisVolume) return root.CelerisVolume;
     if (!VOLC && typeof module !== 'undefined' && module.exports) {         // (node: volume.js in a context of its own)
-      const w = {}; require('vm').runInNewContext(require('fs').readFileSync(require('path').join(__dirname, 'volume.js'), 'utf8'), {window: w});
+      // (the viewer's script is these files, in this order: webfiles.VOLUME_JS, checked by tests/test_volume_parts.py)
+      const files = ['volsettings.js', 'volshaders.js', 'volpost.js', 'voltracelib.js', 'voltrace.js', 'volviewtrace.js',
+        'volviewocc.js', 'volviewmesh.js', 'volviewdraw.js', 'volviewapi.js', 'volume.js'];
+      const w = {}, vm = require('vm'), cx = vm.createContext({window: w});
+      for (const f of files) vm.runInContext(require('fs').readFileSync(require('path').join(__dirname, f), 'utf8'), cx);
       VOLC = w.CelerisVolume;
     }
     return VOLC;
@@ -806,7 +884,7 @@
         const on = cmd === 'show', [spec, rest] = split(args);
         const tg = rest.map(w => { const x = TARGETS[w.toLowerCase()]; if (!x) throw new Error(`${cmd}: '${w}' is not cartoons, atoms, surfaces or models`); return x === 's' ? 'surface' : x; });
         // ('all' is every object, not a part: show all brings back what hide all hid - maps too - without adding atoms)
-        const part = !!(spec && (spec.chains || spec.residues || spec.atoms || (spec.keyword && String(spec.keyword).toLowerCase() !== 'all')));
+        const part = !!(spec && (spec.chains || spec.residues || spec.atoms || spec.compound || (spec.keyword && String(spec.keyword).toLowerCase() !== 'all')));
         const targets = tg.length ? [...new Set(tg)] : [on ? (part ? 'atoms' : 'models') : 'models'];
         const whole = objsOf(spec, ctx), sel = selText(spec, ctx);
         if (targets.includes('models') && targets.length > 1) throw new Error(`${cmd}: models goes alone (${cmd} #1 models)`);
@@ -856,7 +934,21 @@
         if (rest.length !== 1 || !REPSTYLE[rest[0].toLowerCase()]) throw new Error('style: stick, ball, sphere, cartoon, snfg (sugars as SNFG symbols) or snfgSticks');
         const st = REPSTYLE[rest[0].toLowerCase()], whole = objsOf(spec, ctx, 'model'), sel = selText(spec, ctx);
         return ctx.change(sp => {
-          if (whole && !st.startsWith('snfg')) { for (const k of whole) { sp.objects[k].style = st; sp.objects[k].visible = true; } return `${whole.map(k => '#' + (k + 1)).join(', ')} as ${st}`; }
+          if (whole && !st.startsWith('snfg')) {
+            // (style cartoon after style tube / trace: the model's tube look and its radius dropped - before, the thin
+            // tube stayed while the log said cartoon; the scene's own tube look is cartoon style's to change)
+            let dropped = false;
+            for (const k of whole) {
+              const o = sp.objects[k]; o.style = st; o.visible = true;
+              if (st === 'cartoon' && o.cartoon && o.cartoon.style === 'tube') {
+                const c = Object.assign({}, o.cartoon); delete c.style; delete c.radius; dropped = true;
+                if (Object.keys(c).length) o.cartoon = c; else delete o.cartoon;
+              }
+            }
+            if (st === 'cartoon' && (sp.cartoon_style || 'modern') === 'tube' && !whole.some(k => sp.objects[k].cartoon && sp.objects[k].cartoon.style))
+              warn(ctx, 'the scene\'s cartoon look is the tube: cartoon style modern draws helices and strands');
+            return `${whole.map(k => '#' + (k + 1)).join(', ')} as ${st}${dropped ? ' (the tube look dropped)' : ''}`;
+          }
           addRep(sp, st.startsWith('snfg') && !sel ? 'glycans' : sel, st); return `${sel || 'glycans'}: ${st === 'snfg' ? 'SNFG symbols' : st === 'snfg_sticks' ? 'SNFG symbols in sticks' : st}`;
         }, 'style');
       }
@@ -1004,10 +1096,12 @@
         const type = last === 'sheet' ? 'strand' : last === 'loop' ? 'coil' : last;
         const [spec, rest] = split(args.slice(0, -1)); unknown(cmd, rest);
         if (!spec) throw new Error('ss: name the residues (ss /A:20-30 helix)');
+        noAtoms(spec);
         if (spec.keyword === 'sel') { if (!ctx.ssSelection) throw new Error('ss: not available here'); return ctx.ssSelection(type); }
         const objs = (spec.objects || ctx.objects().map((o, k) => k)).filter(k => (ctx.objects()[k] || {}).type === 'model');
         if (!objs.length) throw new Error('ss: no model to set (the specification names none)');
         const text = toSelect(Object.assign({}, spec, {objects: null})) || 'all';
+        matchCheck(spec, toSelect(spec), ctx);
         return ctx.change(sp => {
           for (const k of objs) { const o = sp.objects[k]; if (!o || o.type !== 'model') continue; o.ss = (o.ss || []).concat([{select: text, type}]).slice(-200); }
           return `${text}: ${type}`;
@@ -1142,7 +1236,14 @@
             if (o.type === 'map') o.surface = pct > 0 ? 'transparent' : 'solid';
           }
           for (const e of sp.reps || []) if (e.style === 'surface' && (e.object == null || whole.includes(e.object))) layer(sp, e);
-          return `transparency ${pct} %`;
+          // (a model with no molecular surface: its cartoon and atoms are drawn opaque - said, the value kept for its surface)
+          // (a surface layer counts for model k when it is its own or every model's, its selection naming no other #N)
+          const ofModel = (e, k) => { const m = /^#(\d+)/.exec(e.select || ''); return (e.object == null || e.object === k) && (!m || +m[1] === k + 1); };
+          const bare = whole.filter(k => sp.objects[k].type === 'model' && sp.objects[k].visible !== false && sp.objects[k].style !== 'surface'
+            && !(sp.reps || []).some(e => (e.style === 'surface' || e.surface === true) && ofModel(e, k)));
+          if (bare.length && t != null)
+            warn(ctx, `${bare.map(k => '#' + (k + 1)).join(', ')} ${bare.length > 1 ? 'have' : 'has'} no molecular surface, and cartoons and atoms are drawn opaque: nothing is see-through until a surface is shown (surface ${bare.map(k => '#' + (k + 1)).join(' ')})`);
+          return `transparency ${pct} % of ${whole.map(k => '#' + (k + 1)).join(', ')}`;
         }, 'transparency');
       }
       case 'lighting': {
@@ -1393,10 +1494,12 @@
           if (['add', 'subtract', 'intersect'].includes(a0)) {
             const [spec, rest] = split(args.slice(1)); unknown(cmd, rest);
             if (!spec) throw new Error(`select ${a0}: give a specification (select ${a0} /B:20-30)`);
-            return ctx.selectOp(a0, toSelect(spec) || 'all');
+            const t = toSelect(spec); matchCheck(spec, t, ctx);
+            return ctx.selectOp(a0, t || 'all');
           }
           if (['invert', 'grow', 'shrink', 'more', 'less', 'chains', 'chain', 'entity'].includes(a0)) return ctx.selectOp(a0, args[1] != null ? num(args[1], a0, 1, 1000) : 1);
-          if (a0 === 'within') return ctx.selectOp('within', num(args[1], 'within', 0.5, 100));
+          // (select within 5: the residues near the selection now; select within 5 of :ATP is a selection of its own)
+          if (a0 === 'within' && args.length <= 2) return ctx.selectOp('within', num(args[1], 'within', 0.5, 100));
           if (a0 === 'save') { if (!args[1]) throw new Error('select save NAME'); return ctx.selectOp('save', args.slice(1).join(' ')); }
           // by a value: select bfactor > 60, select q<0.5 (the operator joined or apart)
           const m = /^(bfactor|b|q|qscore|cc|hydrophobicity|hydro|charge)\s*(>=|<=|>|<|=)\s*(-?[\d.]+)$/i.exec(args.join(' '));
@@ -1424,6 +1527,7 @@
         }
         const [opt, words] = options(args, ['text', 'color'], cmd);
         const [spec, rest] = split(words); unknown(cmd, rest, 'text, color');
+        noAtoms(spec);
         const sel = selText(spec, ctx);
         if (!sel) throw new Error('label: name residues or a chain (label /A:161)');
         const c = opt.color ? colourOf(opt.color, ctx) : null;
@@ -1439,6 +1543,12 @@
         if ((args[0] || '').toLowerCase() === 'labels') { const v = truthy(args[1] ?? 'true', 'labels'); return ctx.change(sp => { sp.distance_labels = v; return `lengths ${v ? 'shown' : 'hidden'}`; }, 'lengths'); }
         if (args.length !== 2) throw new Error('distance: two atoms, e.g. distance /A:161@NZ /B:22@OD1');
         const a = toAtom(args[0]), b = toAtom(args[1]);
+        // (atoms the drawn models do not have: refused - before, the distance was kept and drew nothing; atomOf null:
+        // nothing drawn to ask)
+        for (const x of [a, b]) {
+          const i = ctx.atomOf ? ctx.atomOf(x) : null;
+          if (i != null && i < 0) throw new Error(`distance: no atom ${x} in the scene${ctx.residueName && ctx.residueName(x) ? ` (${x.split(':').slice(0, 2).join(':')} is ${ctx.residueName(x)})` : ''}`);
+        }
         return ctx.change(sp => { sp.distances = (sp.distances || []).concat([{a, b}]); return `distance ${a} – ${b}`; }, 'distance');
       }
       case 'volume': {
@@ -1462,11 +1572,21 @@
         if (!whole || !whole.length) throw new Error('volume: name a map of the scene (#2): no map matches');
         if (opt.style && !['surface', 'mesh', 'solid', 'transparent'].includes(String(opt.style).toLowerCase()))
           throw new Error(`volume style ${opt.style}: the Studio draws maps as a surface or a mesh (style solid, transparent, surface or mesh; image rendering is not available)`);
-        return ctx.change(sp => {
+        // (the zone's residues as every command reads them: sel is the selection now - before, the word 'sel' was kept and
+        // matched nothing; a text no specification reads, the panel's A:30-40, as it is)
+        let zoneSel = null;
+        if (opt.zone != null && !['off', 'none', 'false'].includes(String(opt.zone).toLowerCase())) {
+          let zs = null; try { zs = parseSpec(String(opt.zone)); } catch (e) { zs = null; }
+          zoneSel = zs ? selText(zs, ctx) || String(opt.zone) : String(opt.zone);
+        }
+        const said = Object.entries(opt).map(([k, v]) => `${k} ${v}`).concat(flags);
+        const msg = await ctx.change(sp => {
           for (const k of whole) {
             const o = sp.objects[k];
             if (opt.level != null) o.level = String(opt.level).toLowerCase() === 'default' ? 'default' : num(opt.level, 'level');
-            if (opt.sdLevel != null || opt.rmsLevel != null) o.level = {sigma: num(opt.sdLevel ?? opt.rmsLevel, 'sdLevel', 0)};
+            // (ChimeraX's: sdLevel k = the map file's mean + k sd, rmsLevel k = k x its rms about zero)
+            if (opt.sdLevel != null) o.level = {sigma: num(opt.sdLevel, 'sdLevel')};
+            else if (opt.rmsLevel != null) o.level = {rms: num(opt.rmsLevel, 'rmsLevel', 0)};
             if (opt.style) { const st = String(opt.style).toLowerCase(); o.surface = st === 'surface' ? (o.transparency ? 'transparent' : 'solid') : st; }
             if (opt.transparency != null) { const t = num(opt.transparency, 'transparency', 0, 1); o.transparency = t || null; o.surface = t > 0 ? 'transparent' : 'solid'; }
             if (opt.color != null) { const c = colourOf(opt.color, ctx); if (!c) throw new Error(`color: '${opt.color}' is not a colour`); o.color = c; if (cb == null) delete o.color_by; }
@@ -1487,13 +1607,21 @@
             }
             if (opt.sharpen != null) { const b = num(opt.sharpen, 'sharpen', -1000, 1000); if (b) o.sharpen = b; else delete o.sharpen; }
             if (opt.lowpass != null) { const a = num(opt.lowpass, 'lowpass', 0, 100); if (a >= 1) o.lowpass = a; else if (a) throw new Error('lowpass: 0 (none) or 1 .. 100 A'); else delete o.lowpass; }
-            if (opt.zone != null) { const z = String(opt.zone); if (['off', 'none', 'false'].includes(z.toLowerCase())) o.zone = null; else o.zone = {select: (() => { try { return toSelect(parseSpec(z)) || z; } catch (e) { return z; } })(), radius: opt.radius != null ? num(opt.radius, 'radius', 0.5, 30) : 3}; }
+            if (opt.zone != null) { if (zoneSel == null) o.zone = null; else o.zone = {select: zoneSel, radius: opt.radius != null ? num(opt.radius, 'radius', 0.5, 30) : 3}; }
             else if (opt.radius != null && o.zone) o.zone.radius = num(opt.radius, 'radius', 0.5, 30);
             if (flags.includes('show')) o.visible = true;
             if (flags.includes('hide')) o.visible = false;
           }
-          return `map ${whole.map(k => '#' + (k + 1)).join(', ')} updated`;
+          return `map ${whole.map(k => '#' + (k + 1)).join(', ')}: ${said.join(', ') || 'as it was'}`;
         }, 'map');
+        // (one map is the drawn volume; the others are meshes over it: a surface style asked of another map is said)
+        const st = opt.style ? String(opt.style).toLowerCase() : opt.transparency != null ? 'transparent' : '';
+        const fr = st && st !== 'mesh' && ctx.volumeFrame ? ctx.volumeFrame() : null;
+        if (fr && fr.kind === 'map') {
+          const now = ctx.spec().objects, over = whole.filter(k => k !== fr.object && now[k] && now[k].visible !== false);
+          if (over.length) warn(ctx, `${over.map(k => '#' + (k + 1)).join(', ')} ${over.length > 1 ? 'are' : 'is'} drawn as a mesh over #${fr.object + 1}: one map at a time is drawn as a surface (hide #${fr.object + 1} to draw ${over.length > 1 ? 'them' : 'it'} so)`);
+        }
+        return msg;
       }
       case 'light': {
         const sub = (args[0] || 'list').toLowerCase();
@@ -1815,7 +1943,7 @@
       set: ['bgColor', 'white', 'black'], camera: ['ortho', 'mono', 'fieldOfView'], turn: ['x', 'y', 'z'], move: ['x', 'y'], zoom: [], view: ['top', 'bottom', 'front', 'back', 'left', 'right', 'reset', 'center', 'camera', 'rotation', 'shift', 'distance'],
       surface: ['probeRadius', 'perChain', 'gaussian', 'gridSpacing', 'close'], transparency: ['target'], key: ['true', 'false', 'bottom-right', 'bottom-left', 'top-right', 'top-left'],
       raytrace: ['on', 'off', 'samples', 'denoise'], save: ['width', 'height', 'supersample', 'transparentBackground', 'samples'],
-      volume: ['level', 'sdLevel', 'style', 'transparency', 'color', 'colorBy', 'colorMap', 'range', 'colormap', 'modelRadius', 'dust', 'smooth', 'size', 'cut', 'depth', 'mask', 'sharpen', 'lowpass', 'box', 'zone', 'radius', 'show', 'hide', 'surface', 'mesh', 'localres', 'section'], label: ['text', 'color', 'delete'],
+      volume: ['level', 'sdLevel', 'rmsLevel', 'style', 'transparency', 'color', 'colorBy', 'colorMap', 'range', 'colormap', 'modelRadius', 'dust', 'smooth', 'size', 'cut', 'depth', 'mask', 'sharpen', 'lowpass', 'box', 'zone', 'radius', 'show', 'hide', 'surface', 'mesh', 'localres', 'section'], label: ['text', 'color', 'delete'],
       cartoon: ['style', 'modern', 'flat_band', 'width', 'thickness', 'coil', 'nucleic', 'xsection', 'rect', 'stadium', 'oval', 'barbell', 'bevel', 'barScale', 'helix', 'sheet', 'profile', 'ribbon', 'tube', 'arrows', 'arrowWidth', 'smooth', 'colors', 'sharp', 'blend', 'quality', 'low', 'medium', 'high', 'max', 'reset'],
       ss: ['helix', 'strand', 'coil', 'reset'],
       nucleotides: ['slab', 'tube/slab', 'fill', 'ladder', 'stubs', 'sticks', 'off', 'shape', 'box', 'ring', 'color', 'base', 'model', 'thickness', 'reset', 'nucleic'],
@@ -1834,8 +1962,8 @@
   }
 
   // the helpers other modules' commands get (extend: run(args, ctx, H); studioannot.js commands(lib))
-  const LIB = {split, objsOf, selText, options, num, truthy, unknown, parseSpec, toSelect, toAtom, colourOf, wholeObjects, isSpec, tokens};
-  const api = {run, runLines, complete, help, tokens, viewLine, focusFollowLine, cameraLine, eulerXYZ, turnQuat, panelSet, panelName, panelValue, panelWord, panelLine, panelKeys, layerRules, parseSpec, toSelect, toAtom, colourOf, COMMANDS, SCHEMES, wholeObjects, extend, lib: LIB};
+  const LIB = {split, objsOf, selText, options, num, truthy, unknown, parseSpec, toSelect, toAtom, colourOf, wholeObjects, isSpec, tokens, warn, noAtoms};
+  const api = {run, result, runLines, complete, help, tokens, viewLine, focusFollowLine, cameraLine, eulerXYZ, turnQuat, panelSet, panelName, panelValue, panelWord, panelLine, panelKeys, layerRules, parseSpec, toSelect, toAtom, colourOf, COMMANDS, SCHEMES, wholeObjects, extend, lib: LIB};
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     // (in node the annotations' commands are loaded here: the tests run this file alone)

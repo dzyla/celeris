@@ -268,9 +268,9 @@ def coarse_note(res_a) -> str | None:
     no resolution limit by default (min_resolution_a 0), so the evidence is stated where it is run."""
     if not res_a or float(res_a) <= COARSE_NOTE_A:
         return None
-    return (f"the refinement ({float(res_a):.2f} A) is coarser than {COARSE_NOTE_A:g} A: polishing gains were measured "
-            f"at 3.0 A; at 4 - 4.5 A they are not established and at 6.8 - 8.9 A none were seen. Compare the next "
-            f"refinement with the current one in the same mask (min_resolution_a sets a limit).")
+    return (f"the refinement ({float(res_a):.2f} A) is coarser than {COARSE_NOTE_A:g} A, where polishing gains are not "
+            f"established: compare the next refinement with the current one in the same mask (min_resolution_a sets a "
+            f"limit).")
 
 
 def _polish_inputs(project: Project, refine, s: PolishSettings):
@@ -905,16 +905,10 @@ _FUSED: dict = {}          # (device, rows, cols) -> whether splat.ramp_grad com
 _FUSED_LOCK = threading.Lock()
 
 
-_STICKY = ("illegal memory access", "illegal address", "misaligned address", "unspecified launch failure",
-           "device-side assert", "illegal instruction", "an illegal", "hardware stack error")
-
-
 def _cuda_fault(e: BaseException) -> bool:
-    """A sticky device fault (the context is lost: every later kernel fails), not a kernel that cannot be built or
-    loaded - Triton reports both as "Triton Error [CUDA]: ...", a driver too old for the PTX ("unsupported toolchain"),
-    "too many resources requested for launch" or "no kernel image" are not faults: the matrix products then."""
-    t = str(e).lower()
-    return any(w in t for w in _STICKY)
+    """A sticky device fault, not a kernel that cannot be built or loaded (gpu.device_fault): the matrix products
+    then."""
+    return gpu.device_fault(e)
 
 
 def _fused_ok(g, cf, basis, ky, kx) -> bool:
@@ -1245,8 +1239,9 @@ def _gain_orientation(project: Project, job: Job, mc: Job, fr: np.ndarray, log=p
     if not name and mc.params.get("gain") == "estimate":      # (gainest.py: the estimate is in the frames' orientation)
         name = "estimated"
     if not name:
-        from .pipeline import gain_for
-        name = gain_for(mc.params["gain"], fr, None, log, model=pp.gain_orient_model(mc.params))[1]
+        from .pipeline import gain_for, _jk
+        name = gain_for(mc.params["gain"], fr, None, log, model=pp.gain_orient_model(mc.params),
+                        flip=bool(mc.params.get("flip_y")), owner=_jk(mc))[1]
         project.update_params(job, gain_orientation=name)
         log(f"[polish] {mc.name} has no gain orientation recorded: {name!r} (found on the movies, kept in {job.name})")
     return name
@@ -1515,34 +1510,48 @@ def _cpus() -> int:
 
 def _movie_bytes(path: str, eer: dict | None = None) -> int:
     """A movie's decoded size from its header (TIFF, EER - the job's fractions and upsampling, as read_eer makes them -,
-    MRC), 0 when unknown (unreadable)."""
+    MRC), 0 when unknown (unreadable). A compressed movie (x.eer.bz2) is decompressed in memory and decoded from there
+    (preprocess.read_movie): the decompressed bytes and the frames, both held at once - before, 0 (no bound on the
+    decoders by memory)."""
     from . import pathmap
     path = pathmap.native(path)                         # (a project made on WSL opened on Windows, or the reverse)
     try:
-        low = path.lower()
-        if low.endswith(".eer"):
-            import tifffile
-            eer = eer or {}
-            up = int(eer.get("eer_upsampling", 1) or 1)
-            grouping = int(eer.get("eer_grouping", 40) or 40)
-            with tifffile.TiffFile(path) as tf:
-                ser = tf.series[0]
-                n = ser.shape[0] if len(ser.shape) == 3 else 1
-                ny, nx = (int(v) * up for v in ser.shape[-2:])
-            edges = pp.eer_fractions(n, grouping)
-            item = 1 if int(np.diff(edges).max()) <= 255 else 2
-            return (len(edges) - 1) * ny * nx * item
-        if low.endswith((".tif", ".tiff")):
-            import tifffile
-            with tifffile.TiffFile(path) as tf:
-                ser = tf.series[0]
-                return int(np.prod(ser.shape)) * np.dtype(ser.dtype).itemsize
-        if low.endswith((".mrc", ".mrcs")):
-            import mrcfile
-            with mrcfile.mmap(path, permissive=True) as m:
-                return int(m.data.nbytes)
+        packed = pp.compressed_movie(path)
+        if packed is not None:
+            import io
+            raw = packed[1](path)
+            return _decoded_bytes(path[: -len(packed[0])].lower(), io.BytesIO(raw), eer) + len(raw)
+        return _decoded_bytes(path.lower(), path, eer)
     except Exception:                                   # noqa: BLE001 - only a bound on the count
-        pass
+        return 0
+
+
+def _decoded_bytes(low: str, src, eer: dict | None) -> int:
+    """_movie_bytes of the movie named low (lower case, compression suffix removed) read from src (a path or a file)."""
+    if low.endswith(".eer"):
+        import tifffile
+        eer = eer or {}
+        up = int(eer.get("eer_upsampling", 1) or 1)
+        grouping = int(eer.get("eer_grouping", 40) or 40)
+        with tifffile.TiffFile(src) as tf:
+            ser = tf.series[0]
+            n = ser.shape[0] if len(ser.shape) == 3 else 1
+            ny, nx = (int(v) * up for v in ser.shape[-2:])
+        edges = pp.eer_fractions(n, grouping)
+        item = 1 if int(np.diff(edges).max()) <= 255 else 2
+        return (len(edges) - 1) * ny * nx * item
+    if low.endswith((".tif", ".tiff")):
+        import tifffile
+        with tifffile.TiffFile(src) as tf:
+            ser = tf.series[0]
+            return int(np.prod(ser.shape)) * np.dtype(ser.dtype).itemsize
+    if low.endswith((".mrc", ".mrcs")):
+        import mrcfile
+        if isinstance(src, str):
+            with mrcfile.mmap(src, permissive=True) as m:
+                return int(m.data.nbytes)
+        from mrcfile.mrcinterpreter import MrcInterpreter
+        return int(MrcInterpreter(iostream=src, permissive=True).data.nbytes)
     return 0
 
 

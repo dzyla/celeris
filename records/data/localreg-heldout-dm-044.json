@@ -1,0 +1,386 @@
+{
+  "record": "localreg-heldout 'Density modification' (SN19 'Two further tests', second half) at the commit",
+  "script": "<development scripts>/spa044/dm62/job.sh -> scripts/denmod_eval.py --mask <refinement mask> --model <fit> --compare phenix=<resolve_cryo_em outputs> --save",
+  "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+  "paper": {
+    "celeris_minus_phenix": [
+      -0.05,
+      -0.01,
+      0.055,
+      -0.02,
+      0.021
+    ],
+    "gain_over_input": "0.037 to 0.106",
+    "counts": "higher by more than 0.02 on two, within 0.02 on one, lower by more than 0.02 on two",
+    "near_line": "two of the counts within 0.0011 of the 0.02 line"
+  },
+  "line": 0.02,
+  "arms": {
+    "rec": {
+      "cases": {
+        "H1": {
+          "input_resolution_a": 2.917,
+          "seconds": 32.38,
+          "fsc_cv_a": 2.693,
+          "input": {
+            "band_res_to_res06": 0.182,
+            "band_6_to_res": 0.6688,
+            "fsc05_a": 3.18,
+            "fsc0143_a": 2.57,
+            "cc_model_mask": 0.6859,
+            "q_mean": 0.5007
+          },
+          "celeris": {
+            "band_res_to_res06": 0.2461,
+            "band_6_to_res": 0.6818,
+            "fsc05_a": 3.13,
+            "fsc0143_a": 2.54,
+            "cc_model_mask": 0.6905,
+            "q_mean": 0.4995
+          },
+          "phenix": {
+            "band_res_to_res06": 0.2805,
+            "band_6_to_res": 0.6836,
+            "fsc05_a": 3.1,
+            "fsc0143_a": 2.45,
+            "cc_model_mask": 0.5748,
+            "q_mean": null
+          },
+          "phenix_wall_s": null,
+          "celeris_minus_input": 0.0641,
+          "celeris_minus_phenix": -0.0344
+        },
+        "H2": {
+          "input_resolution_a": 3.427,
+          "seconds": 38.96,
+          "fsc_cv_a": 3.187,
+          "input": {
+            "band_res_to_res06": 0.1205,
+            "band_6_to_res": 0.4827,
+            "fsc05_a": 4.31,
+            "fsc0143_a": 3.22,
+            "cc_model_mask": 0.4915,
+            "q_mean": 0.3209
+          },
+          "celeris": {
+            "band_res_to_res06": 0.1715,
+            "band_6_to_res": 0.4998,
+            "fsc05_a": 4.19,
+            "fsc0143_a": 3.06,
+            "cc_model_mask": 0.5257,
+            "q_mean": 0.322
+          },
+          "phenix": {
+            "band_res_to_res06": 0.1715,
+            "band_6_to_res": 0.5052,
+            "fsc05_a": 4.19,
+            "fsc0143_a": 3.06,
+            "cc_model_mask": 0.4129,
+            "q_mean": null
+          },
+          "phenix_wall_s": null,
+          "celeris_minus_input": 0.051,
+          "celeris_minus_phenix": 0.0
+        },
+        "H3": {
+          "input_resolution_a": 3.747,
+          "seconds": 66.77,
+          "fsc_cv_a": 3.432,
+          "input": {
+            "band_res_to_res06": 0.1075,
+            "band_6_to_res": 0.6385,
+            "fsc05_a": 4.12,
+            "fsc0143_a": 3.59,
+            "cc_model_mask": 0.6137,
+            "q_mean": 0.2159
+          },
+          "celeris": {
+            "band_res_to_res06": 0.1738,
+            "band_6_to_res": 0.6733,
+            "fsc05_a": 4.03,
+            "fsc0143_a": 3.39,
+            "cc_model_mask": 0.642,
+            "q_mean": 0.2145
+          },
+          "phenix": {
+            "band_res_to_res06": 0.1073,
+            "band_6_to_res": 0.6528,
+            "fsc05_a": 4.09,
+            "fsc0143_a": 3.57,
+            "cc_model_mask": 0.2287,
+            "q_mean": null
+          },
+          "phenix_wall_s": null,
+          "celeris_minus_input": 0.0663,
+          "celeris_minus_phenix": 0.0665
+        },
+        "H4": {
+          "input_resolution_a": 3.153,
+          "seconds": 58.14,
+          "fsc_cv_a": 2.959,
+          "input": {
+            "band_res_to_res06": 0.1776,
+            "band_6_to_res": 0.6907,
+            "fsc05_a": 3.28,
+            "fsc0143_a": 2.91,
+            "cc_model_mask": 0.8369,
+            "q_mean": 0.3471
+          },
+          "celeris": {
+            "band_res_to_res06": 0.2986,
+            "band_6_to_res": 0.7153,
+            "fsc05_a": 3.13,
+            "fsc0143_a": 2.74,
+            "cc_model_mask": 0.8388,
+            "q_mean": 0.3423
+          },
+          "phenix": {
+            "band_res_to_res06": 0.3069,
+            "band_6_to_res": 0.7425,
+            "fsc05_a": 3.11,
+            "fsc0143_a": 2.71,
+            "cc_model_mask": 0.4825,
+            "q_mean": null
+          },
+          "phenix_wall_s": null,
+          "celeris_minus_input": 0.121,
+          "celeris_minus_phenix": -0.0083
+        },
+        "H5": {
+          "input_resolution_a": 3.186,
+          "seconds": 15.44,
+          "fsc_cv_a": 3.025,
+          "input": {
+            "band_res_to_res06": 0.2752,
+            "band_6_to_res": 0.6345,
+            "fsc05_a": 3.46,
+            "fsc0143_a": 3.03,
+            "cc_model_mask": 0.7342,
+            "q_mean": 0.3903
+          },
+          "celeris": {
+            "band_res_to_res06": 0.3344,
+            "band_6_to_res": 0.6493,
+            "fsc05_a": 3.43,
+            "fsc0143_a": 3.0,
+            "cc_model_mask": 0.7386,
+            "q_mean": 0.383
+          },
+          "phenix": {
+            "band_res_to_res06": 0.3146,
+            "band_6_to_res": 0.652,
+            "fsc05_a": 3.4,
+            "fsc0143_a": 3.0,
+            "cc_model_mask": 0.5671,
+            "q_mean": null
+          },
+          "phenix_wall_s": null,
+          "celeris_minus_input": 0.0592,
+          "celeris_minus_phenix": 0.0198
+        }
+      },
+      "celeris_minus_phenix": [
+        -0.0344,
+        0.0,
+        0.0665,
+        -0.0083,
+        0.0198
+      ],
+      "higher": 1,
+      "within": 3,
+      "lower": 1,
+      "near_line": 1,
+      "gain_over_input": [
+        0.051,
+        0.121
+      ],
+      "raised_on": 5,
+      "n": 5
+    },
+    "rel": {
+      "cases": {
+        "H1": {
+          "input_resolution_a": 2.801,
+          "seconds": 30.0,
+          "fsc_cv_a": 2.693,
+          "input": {
+            "band_res_to_res06": 0.1782,
+            "band_6_to_res": 0.6632,
+            "fsc05_a": 3.13,
+            "fsc0143_a": 2.57,
+            "cc_model_mask": 0.6919,
+            "q_mean": 0.5043
+          },
+          "celeris": {
+            "band_res_to_res06": 0.2938,
+            "band_6_to_res": 0.6881,
+            "fsc05_a": 3.02,
+            "fsc0143_a": 2.47,
+            "cc_model_mask": 0.6993,
+            "q_mean": 0.5047
+          },
+          "phenix": {
+            "band_res_to_res06": 0.2625,
+            "band_6_to_res": 0.6813,
+            "fsc05_a": 3.04,
+            "fsc0143_a": 2.48,
+            "cc_model_mask": 0.589,
+            "q_mean": null
+          },
+          "phenix_wall_s": 155.0,
+          "celeris_minus_input": 0.1156,
+          "celeris_minus_phenix": 0.0313
+        },
+        "H2": {
+          "input_resolution_a": 3.427,
+          "seconds": 39.13,
+          "fsc_cv_a": 3.156,
+          "input": {
+            "band_res_to_res06": 0.135,
+            "band_6_to_res": 0.486,
+            "fsc05_a": 4.31,
+            "fsc0143_a": 3.16,
+            "cc_model_mask": 0.5251,
+            "q_mean": 0.3327
+          },
+          "celeris": {
+            "band_res_to_res06": 0.1821,
+            "band_6_to_res": 0.5096,
+            "fsc05_a": 4.14,
+            "fsc0143_a": 3.06,
+            "cc_model_mask": 0.5508,
+            "q_mean": 0.3278
+          },
+          "phenix": {
+            "band_res_to_res06": 0.1759,
+            "band_6_to_res": 0.5059,
+            "fsc05_a": 4.19,
+            "fsc0143_a": 3.06,
+            "cc_model_mask": 0.4125,
+            "q_mean": null
+          },
+          "phenix_wall_s": 181.9,
+          "celeris_minus_input": 0.0471,
+          "celeris_minus_phenix": 0.0062
+        },
+        "H3": {
+          "input_resolution_a": 3.694,
+          "seconds": 66.47,
+          "fsc_cv_a": 3.367,
+          "input": {
+            "band_res_to_res06": 0.117,
+            "band_6_to_res": 0.6421,
+            "fsc05_a": 4.06,
+            "fsc0143_a": 3.52,
+            "cc_model_mask": 0.6567,
+            "q_mean": 0.2293
+          },
+          "celeris": {
+            "band_res_to_res06": 0.1765,
+            "band_6_to_res": 0.6716,
+            "fsc05_a": 4.0,
+            "fsc0143_a": 3.35,
+            "cc_model_mask": 0.6755,
+            "q_mean": 0.2314
+          },
+          "phenix": {
+            "band_res_to_res06": 0.0864,
+            "band_6_to_res": 0.6422,
+            "fsc05_a": 4.09,
+            "fsc0143_a": 3.59,
+            "cc_model_mask": 0.2282,
+            "q_mean": null
+          },
+          "phenix_wall_s": 963.1,
+          "celeris_minus_input": 0.0595,
+          "celeris_minus_phenix": 0.0901
+        },
+        "H4": {
+          "input_resolution_a": 3.112,
+          "seconds": 64.18,
+          "fsc_cv_a": 2.906,
+          "input": {
+            "band_res_to_res06": 0.1744,
+            "band_6_to_res": 0.6882,
+            "fsc05_a": 3.26,
+            "fsc0143_a": 2.89,
+            "cc_model_mask": 0.8374,
+            "q_mean": 0.3485
+          },
+          "celeris": {
+            "band_res_to_res06": 0.289,
+            "band_6_to_res": 0.7118,
+            "fsc05_a": 3.13,
+            "fsc0143_a": 2.74,
+            "cc_model_mask": 0.839,
+            "q_mean": 0.3439
+          },
+          "phenix": {
+            "band_res_to_res06": 0.2915,
+            "band_6_to_res": 0.7371,
+            "fsc05_a": 3.11,
+            "fsc0143_a": 2.71,
+            "cc_model_mask": 0.479,
+            "q_mean": null
+          },
+          "phenix_wall_s": 1651.3,
+          "celeris_minus_input": 0.1146,
+          "celeris_minus_phenix": -0.0025
+        },
+        "H5": {
+          "input_resolution_a": 3.077,
+          "seconds": 21.92,
+          "fsc_cv_a": 3.025,
+          "input": {
+            "band_res_to_res06": 0.2006,
+            "band_6_to_res": 0.608,
+            "fsc05_a": 3.43,
+            "fsc0143_a": 3.03,
+            "cc_model_mask": 0.7298,
+            "q_mean": 0.382
+          },
+          "celeris": {
+            "band_res_to_res06": 0.2644,
+            "band_6_to_res": 0.6246,
+            "fsc05_a": 3.43,
+            "fsc0143_a": 3.0,
+            "cc_model_mask": 0.7328,
+            "q_mean": 0.3771
+          },
+          "phenix": {
+            "band_res_to_res06": 0.245,
+            "band_6_to_res": 0.6272,
+            "fsc05_a": 3.4,
+            "fsc0143_a": 3.0,
+            "cc_model_mask": 0.5585,
+            "q_mean": null
+          },
+          "phenix_wall_s": 216.0,
+          "celeris_minus_input": 0.0638,
+          "celeris_minus_phenix": 0.0194
+        }
+      },
+      "celeris_minus_phenix": [
+        0.0313,
+        0.0062,
+        0.0901,
+        -0.0025,
+        0.0194
+      ],
+      "higher": 2,
+      "within": 3,
+      "lower": 0,
+      "near_line": 1,
+      "gain_over_input": [
+        0.0471,
+        0.1156
+      ],
+      "raised_on": 5,
+      "n": 5
+    }
+  },
+  "arms_note": {
+    "rec": "the record's inputs: half maps of the 2026-11-17 refinements (arm on, seed 0) and the record's Phenix 2.1-6048 outputs (16 processes), rescored at the commit",
+    "rel": "the 0.4.4 refinements of the same test (R2 at ecf3711c9, arm on, seed 0, Refine3D defaults: its own mask); Phenix 2.1-6048 resolve_cryo_em run on them in this job (resolution = the refinement's reported resolution, the record's sequence file, nproc 8)"
+  }
+}

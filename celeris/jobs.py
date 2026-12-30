@@ -40,10 +40,11 @@ import torch
 from . import gpu
 from . import validation as vl
 from .engine import release_cache
+from .jobrules import MOVIE_JOBS, TOMO_POSE_TABLE_JOBS
 from .maputil import kgrid3, read_mrc
 from .refinecore import RefineCore, engine_args, several_models_unsupported
 from .jobspec import Input, JobSpec, _n, params_of, settings_as_stored, settings_of, warn_mark
-from .project import CLASS_JOBS, PARTICLE_JOBS, Job, Project, class_table, has_classes, logged, particle_uids
+from .project import CLASS_JOBS, PARTICLE_JOBS, SET_JOBS, Job, Project, class_table, has_classes, logged, particle_uids
 from .jobs_sources import (  # noqa: F401
     particle_source, match_rows, template_match_uids, _centres, polish_track_offsets, duplicates_warning,
     START_AGREE_MIN, start_check_warning, class_check, duplicate_distance, pick_duplicate_distance,
@@ -90,7 +91,9 @@ from .jobs_refine3d import (  # noqa: F401
     mask_to_box, mask_file, mask_shift, mask_weight, centred_origin, MAP_START_SETTLE, MAP_START_ANNEAL,
     MAP_START_LATE_RESCUE,
     relax_defers_soft, late_rescue_of, MAP_START_DECIDED, MAP_START_N_ITER, MAP_START_TEMPS, map_start_anneal,
-    parse_climb_settle, CLIMB_SETTLE, MASK_MODES, helix_jobs, mask_jobs, solvent_mask_arg, map_job, whole_map_job,
+    parse_climb_settle, CLIMB_SETTLE, MASK_MODES, MASK_WORDS, given_mask, helix_jobs, mask_jobs, solvent_mask_arg,
+    map_job, label_job,
+    whole_map_job,
     _reference_map, half_map_files, start_half_files, regularised_halves, refinement_halves, HALF_START_JOBS,
     half_maps_start, MAP_SEARCH_CHUNK, _search_from_map, _map_start_candidates, _symmetry_centre, _symmetry_gate,
     _symmetry_fallback, run_refine3d, LIVE_3D_POLL_S, LIVE_STORE_MEM_GB, LIVE_SHORT, LIVE_SHORT_WAIT_S,
@@ -103,12 +106,8 @@ from .jobs_refine3d import (  # noqa: F401
 )
 from .jobs_hetero import (  # noqa: F401
     HeteroRefineSettings, CLASS_REFINE_MIN, check_hetero_refine, hetero_refine_job, HETERO_START_POWER,
-    HETERO_FINAL_CHOICE, hetero_start, final_classes_blockers, hetero_helical, segment_overlap,
-    _hetero_helical_setup, focus_split_warnings, _start_check_quote, focus_difference_r, SYMMETRY_REGISTERED_NOTE,
-    NO_OWN_ITERATION_NOTE, focus_check_skip, FOCUS_CHECK_MARGIN_SHELLS, FOCUS_CHECK_FINEST_PX,
-    FOCUS_CHECK_MIN_SHELLS, focus_shared_shell, focus_check_band, focus_split_verdict, FOCUS_CHECK_COARSE_A,
-    repro_band_hi, class_difference_r, _reference, decoy_map, _amplitude, _image_source, focus_frame_refusal,
-    region_frame_refusal, run_hetero_refine
+    repeated_maps, hetero_helical, segment_overlap, _hetero_helical_setup, repro_band_hi, class_difference_r,
+    _reference, decoy_map, _amplitude, _image_source, region_frame_refusal, run_hetero_refine
 )
 
 
@@ -121,7 +120,7 @@ _POSES = ("InitialModel", "Refine3D", "HeteroRefine", "Class3D", "LocalRefine", 
 _POSES_CLS = _POSES + ("ModeMaps",)    # also clusters / bins along the modes of a Modes3D job (classes=)
 SUBTRACT_POSES = REFINEMENT_JOBS + ("SymExpand",)      # subtract.POSE_JOBS: poses with their map and half maps
 _TM = ("TemplateMatch",)                # 3D poses of template-matching picks (its map.mrc: the template)
-_TOMO_POSES = ("TomoRefine3D", "TomoReconstructParticle", "TomoClass3D")   # tilt stacks at poses
+_TOMO_POSES = TOMO_POSE_TABLE_JOBS   # tilt stacks at poses
 _FIXED_POSE_EXCLUDE = ("TemplateMatch",)   # Modes3D: why in jobinputs.REFUSED
 
 
@@ -166,8 +165,8 @@ def registry() -> dict[str, JobSpec]:
     from .mapscore import MapScoreSettings, mapscore_job, run_mapscore
     from .subtract import (LocalRefineSettings, SubtractSettings, local_refine_job, run_local_refine, run_subtract,
                            subtract_job)
-    from . import denoise, denmod, empiar, exportjob, exportpicks, gainattr, helsearch, helindexjob, helsymjob, importmics, importpicks, starred, importmap, helscanjob, modelfit, modelmorph, modelrefine, statepath, modelval, molmap, multibody, particlecurve, bestmics, particlesets, rebalance, reconstruct, sieve, volproj, voltools, classavg, simulate, symhint
-    from . import amyloid2d, interfacejob, ligandreport, placemol, seqmodel, structor, unexplained
+    from . import denoise, denmod, empiar, exportjob, exportpicks, gainattr, helsearch, helindexjob, helsymjob, importmics, importpicks, starred, importmap, helscanjob, modelfit, modelmorph, modelrefine, statepath, modelval, molmap, multibody, particlecurve, bestmics, micsubset, particlesets, mergepicks, rebalance, reconstruct, sieve, volproj, voltools, classavg, simulate, symhint
+    from . import amyloid2d, interfacejob, ligandreport, ligandrestraints, placemol, seqmodel, structor, unexplained
     from .deeppick import DeepPickSettings, deeppick_job, run_deeppick
     from .reviewpicks import ReviewPicksSettings, key as reviewpicks_key, reviewpicks_job, run_reviewpicks
     from .tm2d import TemplateMatchSettings, run_templatematch, templatematch_job
@@ -175,14 +174,14 @@ def registry() -> dict[str, JobSpec]:
     from .symexpand import POSE_JOBS, SymExpandSettings, run_symexpand, symexpand_job
     from . import modes as md
     specs = [
-        voltools.spec(), modelval.spec(), modelfit.spec(), seqmodel.spec(), structor.spec(), modelrefine.spec(), molmap.spec(), interfacejob.spec(), ligandreport.spec(), unexplained.spec(), modelmorph.spec(), statepath.spec(), multibody.spec(), denmod.spec(),
+        voltools.spec(), modelval.spec(), modelfit.spec(), seqmodel.spec(), structor.spec(), modelrefine.spec(), molmap.spec(), interfacejob.spec(), ligandreport.spec(), ligandrestraints.spec(), unexplained.spec(), modelmorph.spec(), statepath.spec(), multibody.spec(), denmod.spec(),
         importmap.spec(), importmics.spec(), importpicks.spec(), exportpicks.spec(), helsymjob.spec(), helsearch.spec(), helindexjob.spec(), helscanjob.spec(), volproj.spec(), simulate.spec(), symhint.spec(), empiar.spec(),
-        reconstruct.spec(), denoise.spec(), particlecurve.spec(), gainattr.spec(), bestmics.spec(), sieve.spec(), exportjob.spec(), starred.spec(), particlesets.spec(), rebalance.spec(), classavg.spec(), amyloid2d.spec(), placemol.spec(),
+        reconstruct.spec(), denoise.spec(), particlecurve.spec(), gainattr.spec(), bestmics.spec(), sieve.spec(), exportjob.spec(), starred.spec(), micsubset.spec(), particlesets.spec(), mergepicks.spec(), rebalance.spec(), classavg.spec(), amyloid2d.spec(), placemol.spec(),
         JobSpec("DeepPick", "learned picking: the general model in the package, or a network trained on particles you trust; candidates and thresholds as a Pick job's",
                 DeepPickSettings,
-                (Input("micrographs", ("MotionCtf", "Curate", "Starred", "BestMicrographs"), doc="the motion-corrected, CTF-fitted micrographs, all, those a Curate job kept or the starred ones"),
+                (Input("micrographs", ("MotionCtf",) + SET_JOBS, doc="the motion-corrected, CTF-fitted micrographs, all, or those a micrograph set keeps (Curate, Starred, Best micrographs, Micrograph subset)"),
                  Input("positives", ("Select", "Extract", "Class2D", "Refine3D", "Polish", "CtfRefine", "Pick", "ManualPick",
-                                     "ReviewPicks", "DeepPick", "TemplateMatch", "ImportPicks",
+                                     "ReviewPicks", "MergePicks", "DeepPick", "TemplateMatch", "ImportPicks",
                                      # any refinement or classification: its particles' positions by uid
                                      # (deeppick.positive_positions), as a Refine3D's
                                      "HeteroRefine", "Class3D", "LocalRefine", "Reconstruct", "Sieve", "InitialModel",
@@ -193,14 +192,15 @@ def registry() -> dict[str, JobSpec]:
         JobSpec("FilamentPick", "filaments picked by hand (start, end and points between clicked on the micrographs, "
                 "boxes placed along them), optionally starting from traced filaments kept, deleted or redrawn",
                 fpick.FilamentPickSettings,
-                (Input("micrographs", ("MotionCtf",), optional=True, doc="the motion-corrected, CTF-fitted micrographs "
-                                                                        "(default: the traces job's)"),
+                (Input("micrographs", ("MotionCtf",) + SET_JOBS, optional=True,
+                       doc="the motion-corrected, CTF-fitted micrographs, all, or those a micrograph set keeps "
+                           "(default: the traces job's)"),
                  Input("traces", fpick.TRACE_TYPES, optional=True, doc="traced filaments to start from")),
                 fpick.filamentpick_job, fpick.run_filamentpick, key=fpick.key, holds=("picks",)),
         JobSpec("FilamentNet", "learned filament picking: a network trained on filaments you trust (positive-unlabelled) "
                 "traced along its probability map through crossings; candidates and thresholds as a Pick job's",
                 fnet.FilamentNetSettings,
-                (Input("micrographs", ("MotionCtf", "Curate", "Starred", "BestMicrographs"), doc="the motion-corrected, CTF-fitted micrographs, all, those a Curate job kept or the starred ones"),
+                (Input("micrographs", ("MotionCtf",) + SET_JOBS, doc="the motion-corrected, CTF-fitted micrographs, all, or those a micrograph set keeps (Curate, Starred, Best micrographs, Micrograph subset)"),
                  Input("positives", ("FilamentPick", "Pick", "FilamentNet", "ReviewPicks", "Select", "Extract", "Class2D",
                                      "Refine3D", "Polish", "CtfRefine"), optional=True,
                        doc="filaments you trust; their micrographs train the network (none: the network of the job "
@@ -208,14 +208,14 @@ def registry() -> dict[str, JobSpec]:
                 fnet.filamentnet_job, fnet.run_filamentnet, key=fnet.key, holds=("picks",)),
         JobSpec("ReviewPicks", "the picks of a picking job gone through by hand: removed, restored, added, whole "
                 "micrographs rejected, score thresholds per micrograph or for all", ReviewPicksSettings,
-                (Input("picks", ("Pick", "DeepPick", "ManualPick", "ReviewPicks", "FilamentNet", "FilamentPick",
+                (Input("picks", ("Pick", "DeepPick", "ManualPick", "ReviewPicks", "MergePicks", "FilamentNet", "FilamentPick",
                                  "ImportPicks"),          # (not TemplateMatch: jobinputs REFUSED says why)
                        doc="the picks to review"),),
                 reviewpicks_job, run_reviewpicks, key=reviewpicks_key, figures=("review.png",)),
         JobSpec("TemplateMatch", "high-resolution 2D template matching (Rickgauer et al. 2017; Lucas et al. 2021): a 3D map's projections over "
                 "all orientations and a few defocus planes; picks with a z-score threshold for ~1 false positive "
                 "per micrograph, each with its 3D pose and defocus", TemplateMatchSettings,
-                (Input("micrographs", ("MotionCtf", "Curate", "Starred", "BestMicrographs"), doc="the motion-corrected, CTF-fitted micrographs, all, those a Curate job kept or the starred ones"),
+                (Input("micrographs", ("MotionCtf",) + SET_JOBS, doc="the motion-corrected, CTF-fitted micrographs, all, or those a micrograph set keeps (Curate, Starred, Best micrographs, Micrograph subset)"),
                  Input("template", (), optional=True, kind="map", doc="the job whose map is the template (or template_file)")),
                 templatematch_job, run_templatematch,
                 key=lambda s: (f"{_n(s.get('picks'))} picks · "
@@ -286,12 +286,14 @@ def registry() -> dict[str, JobSpec]:
                        doc="particles with their poses"),
                  Input("poses", tuple(x for x in _POSES_CLS if x != "SymExpand") + _IMPORTED, kind="poses",
                        exclude=("SymExpand",), optional=True,
-                       doc="starting orientations, matched by particle uid (default: the particles job's; none: "
-                           "every particle's orientation, shift and class from the global search against the "
-                           "references - helical classes: every segment searched within its filament's priors)"),
+                       doc="helical classes only: the segments' starting orientations, matched by particle uid "
+                           "(default: the particles job's; none: every segment searched within its filament's "
+                           "priors). Otherwise not used: every particle's orientation, shift and class come from "
+                           "the global search against every reference"),
                  Input("references", (), kind="map", many=True, setting=True, special=("decoy", "lattice"),
                        min_count=2, allow_repeats=True,
-                       doc="the maps, one per class (\"job:class\" for a class map; a map may come several times; "
+                       doc="K different maps, one per class (\"job:class\" for a class map, e.g. an InitialModel "
+                           "with K classes; one map given twice is refused unless the classes are helical; "
                            "\"decoy\": a junk class; \"lattice\": a helical class's lattice on a cylinder)"),
                  Input("helix", (), optional=True, kind="helix", setting=True,
                        doc="a helical symmetry chosen on a Helical symmetry page (or an older HelicalIndex, HelicalSearch or "
@@ -519,7 +521,7 @@ def check_job(project: Project, job_type: str, inputs: dict | None = None, setti
         with project.batch():
             inputs, settings = validate_connections(project, spec, inputs, settings or {})
             from .jobinputs import join_list, joinable, plan_join
-            joined = set()
+            joined, plans = set(), {}
             for i in spec.inputs:                # several particle jobs for one input: new_job joins them first
                 L = None if i.name not in inputs or i.many or i.setting else join_list(inputs[i.name])
                 if L is None:
@@ -541,18 +543,37 @@ def check_job(project: Project, job_type: str, inputs: dict | None = None, setti
                 else:
                     from .jobinputs import parse_ref
                     inputs[i.name] = parse_ref(plan["refs"][0])[0]
+                    plans[i.name] = plan
                 joined.add(i.name)
             from .jobinputs import make_drawn          # (as new_job: an InitialModel's whole input; not made here)
             drawn = {}
             inputs, _ = make_drawn(project, spec, inputs, settings or {}, {**mreg, **reg}, plan=drawn)
+            given_poses = {i.name for i in spec.inputs if i.kind == "poses"      # ("none" is an answer too)
+                           and inputs.get(i.name) not in (None, "", 0, "0")}
             args, s, inputs = _checked_job(project, spec, job_type, inputs, settings, reg, mreg, joined=joined)
+            from .scheduler import make_settings_refusal   # make's own refusals that read only the settings (a
+            make_settings_refusal(project, job_type, s)    # negative Sharpen resolution_a): refused here as there
+            for i in spec.inputs:                # the poses of a join are the joined set's (one job for every input,
+                if i.kind != "poses" or not plans or i.name in given_poses:        # else none), not its first input's
+                    continue
+                plan = next(iter(plans.values()))
+                q_ = plan.get("poses")
+                if q_ is not None and inputs.get(i.name) in (None, "", 0, "0", "none"):
+                    q_ = None                    # (the check left them out - a start map in another frame, an
+                #                                  export - and so does the job made on the join)
+                if q_ is not None and q_.type not in i.types:
+                    q_ = None
+                if q_ is None and not i.optional:
+                    raise ValueError(f"{job_type} needs 3D poses, and the particle sets joined have no common ones "
+                                     f"({plan.get('poses_why') or 'none of them has 3D poses'}): give the poses input")
+                inputs[i.name] = q_.id if q_ is not None else None
         out.update(ok=True, inputs={k: v for k, v in inputs.items() if v not in (None, "", 0, "0", "none")},
                    settings=_dc.asdict(s) if _dc.is_dataclass(s) else dict(s))
         if drawn:                                # new_job makes a Select of them and turns search_new on
             out["drawn"] = drawn
             out["settings"]["search_new"] = True
     except Exception as e:                       # noqa: BLE001 - the refusal, in new_job's words
-        out["error"] = str(e)
+        out["error"] = str(e.args[0]) if isinstance(e, KeyError) and e.args else str(e)   # (a KeyError's str is quoted)
     return out
 
 
@@ -564,12 +585,65 @@ def _new_job(project: Project, spec, job_type: str, inputs: dict, settings: dict
     from .project import _local
     into = getattr(_local, "make_into", None)       # (project.make_into: the job make() creates is that job, made
     if into is None:                                # again under its own number - scheduler.edit_job)
-        return spec.make(project, *args, s, label)
+        return _mark_assumed_optics(project, job_type, settings, _mark_named_poses(
+            project, spec, spec.make(project, *args, s, label), inputs))
     was, into["armed"] = into["armed"], True
     try:
-        return spec.make(project, *args, s, label)
+        return _mark_assumed_optics(project, job_type, settings, _mark_named_poses(
+            project, spec, spec.make(project, *args, s, label), inputs))
     finally:
         into["armed"] = was
+
+
+def _mark_assumed_optics(project: Project, job_type: str, settings: dict, job):
+    """A MotionCtf made with neither kv nor cs_mm given (the API, MCP or a script; the form sends both) records
+    optics_assumed: its run log and summary say that 300 kV / 2.7 mm were used (pipeline.optics_note). A warning,
+    never a refusal."""
+    try:
+        given = set(settings or {})
+        if job_type == "MotionCtf" and isinstance(job, Job) and not ({"kv", "cs_mm"} & given) \
+                and not (job.params or {}).get("refit_from") and not (job.params or {}).get("imported"):
+            return project.set_params(job, optics_assumed=True)
+    except Exception:                           # noqa: BLE001 - unmarked: no warning, never refused here
+        pass
+    return job
+
+
+_POSES_CARRIED = threading.local()     # set by poses_carried(): the poses given are an earlier job's, found for it
+
+
+class poses_carried:
+    """Inside: a job made with the poses input an earlier job found for itself (an edit of its other inputs, a copy in
+    the job graph) records poses_carried instead of poses_named - checked at its run like poses found upstream, also
+    when they are no longer upstream of its particles (jobinputs_apply.upstream_poses_refusal)."""
+
+    def __init__(self, on: bool = True):
+        self.on = bool(on)
+
+    def __enter__(self):
+        self.was, _POSES_CARRIED.on = getattr(_POSES_CARRIED, "on", False), self.on
+        return self
+
+    def __exit__(self, *exc):
+        _POSES_CARRIED.on = self.was
+        return False
+
+
+def _mark_named_poses(project: Project, spec, job, given: dict):
+    """A job whose poses input the user named records poses_named: poses found upstream of its particles that were
+    filled in by default (a selection of 2D classes of refined particles) are checked again when it runs
+    (jobinputs_apply.upstream_poses_refusal), the jobs before it having run by then; named ones are taken as named.
+    Poses carried from an earlier job that found them (poses_carried) record POSES_CARRIED instead."""
+    from .jobinputs_apply import POSES_CARRIED, POSES_NAMED
+    try:
+        pin = next((i for i in spec.inputs if i.kind == "poses"), None)
+        if isinstance(job, Job) and pin is not None and given.get(pin.name) not in (None, "", 0, "0", "none") \
+                and (job.params or {}).get(pin.name) not in (None, "", 0):
+            return project.set_params(job, **{POSES_CARRIED if getattr(_POSES_CARRIED, "on", False)
+                                              else POSES_NAMED: True})
+    except Exception:                           # noqa: BLE001 - unmarked: checked at the run, never refused here
+        pass
+    return job
 
 
 def _checked_job(project: Project, spec, job_type: str, inputs: dict, settings: dict, reg: dict, mreg: dict,
@@ -631,6 +705,14 @@ def _checked_job(project: Project, spec, job_type: str, inputs: dict, settings: 
         if why := relax_input_refusal(project, None if "particles" in joined else inputs.get("particles") or None,
                                       None if "poses" in joined else inputs.get("poses") or None, s):
             raise ValueError(why)
+    if job_type == "MotionCtf" and args and args[0] is not None:     # (make's refusals here too: the total dose a
+        from .pipeline_jobs import motion_refusal                       # movie needs - check said ok to dose 0)
+        motion_refusal(project, project.job(args[0]), s)
+    if job_type == "MicrographSubset":              # (make's refusals here too: check_job says what make says)
+        from .micsubset import resolve
+        resolve(project, args[0] if args else None, s)
+    if job_type == "HeteroRefine":                  # (K different maps, the global search: as make refuses)
+        check_hetero_refine(s, project)
     from .jobspec import when_refusal                # a value where it does nothing (uimeta.WHEN): refused
     if why := when_refusal(job_type, s):
         raise ValueError(f"{job_type}: {why}")
@@ -685,7 +767,7 @@ def rerun(project: Project, ref, log=print):
     old = project.job(ref)
     if why := retired_refusal(project, old):        # (a job type or setting this version does not have)
         raise ValueError(why)
-    if old.type in ("MotionCtf", "Pick", "Extract"):
+    if old.type in MOVIE_JOBS:
         project.set_status(old, "running")
         return old, lambda: pl.run(project, [old], log=log)
     spec = registry().get(old.type)
@@ -698,6 +780,10 @@ def rerun(project: Project, ref, log=print):
                   old.label)                                   # the user's label stays
     from .maputil import job_bridge_rule, job_fsc_leakage, job_fsc_relion   # the FSC bridge rule it ran
     from .jobspec import retired_carry
+    from .jobinputs_apply import POSES_CARRIED, POSES_NAMED
+    for k_ in (POSES_NAMED, POSES_CARRIED):
+        if old.params.get(k_) and j.params.get("poses") == old.params.get("poses"):
+            project.set_params(j, **{k_: True})               # (the same inputs: named / carried as before)
     project.update_params(j, fsc_bridge_rule=job_bridge_rule(old.params),     # with (not a setting: settings_of drops
                           fsc_leakage=job_fsc_leakage(old.params),            # it; none = 1), its leakage correction
                           fsc_relion=job_fsc_relion(old.params),   # and the RELION curve (0); a removed setting value's

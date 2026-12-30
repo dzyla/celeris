@@ -16,7 +16,10 @@
   const MODES = [['auto', 'Automatic (the better of sequence and structure)'], ['sequence', 'Sequence-guided'],
     ['structure', 'Sequence-free (structure only)'], ['flexible', 'Flexible (rigid domains about hinges)']];
   const LISTS = ['ref_chains', 'mob_chains', 'receptor', 'ligand', 'antibody', 'antigen'];
-  let P = null, engine = null, last = null;
+  // picked: the two models chosen in the tab by hand, by identity (object numbers change when a model is closed), or
+  // null; shown: the object numbers the lists show; running: an alignment of the tab is on the server
+  let P = null, engine = null, last = null, picked = null, shown = {}, running = false;
+  const idOf = x => x ? JSON.stringify([x.type, x.source]) : '';
   const list = v => String(v || '').split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
   const fmt = (v, d = 3) => v == null ? '–' : typeof v === 'number' ? (Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(2) : +v.toFixed(d) + '') : String(v);
 
@@ -65,15 +68,21 @@
     const $ = P.$;
     if (!$('#alrun')) return;
     $('#alrun').onclick = async () => {
-      const b = $('#alrun'); b.disabled = true; $('#alnote').textContent = 'Aligning…';
+      running = true; render(); $('#alnote').textContent = 'Aligning…';
+      let err = '';
       try {
         const msg = await run({ref: +$('#alref').value, mob: +$('#almob').value, ref_chains: list($('#alrch').value), mob_chains: list($('#almch').value),
           mode: $('#almode').value, receptor: list($('#alrec').value), ligand: list($('#allig').value), antibody: list($('#alab').value), antigen: list($('#alag').value),
           move: $('#almove').checked, colour: $('#alcol').checked});
         P.status(msg);
-      } catch (e) { $('#alnote').textContent = e.message; P.toast(e.message); }
-      b.disabled = false; render();
+      } catch (e) { err = e.message; P.toast(e.message); }
+      running = false; render(); $('#alnote').textContent = err;
     };
+    // a model picked in one list that the other list shows: the other takes this list's previous model (swapped)
+    const pick = (me, other) => () => {
+      if ($('#' + me).value === $('#' + other).value && shown[me] != null) $('#' + other).value = String(shown[me]);
+      const objs = P.spec().objects; picked = {ref: idOf(objs[+$('#alref').value]), mob: idOf(objs[+$('#almob').value])}; render(); };
+    $('#alref').onchange = pick('alref', 'almob'); $('#almob').onchange = pick('almob', 'alref');
     $('#alreset').onclick = () => reset(+$('#almob').value).then(render).catch(e => P.toast(e.message));
     $('#alattrfile').onclick = () => $('#alattrin').click();
     $('#alattrin').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) P.loadAttr(f, null); };
@@ -83,15 +92,24 @@
     if (!P) return;
     const $ = P.$, esc = P.esc, box = $('#alref'); if (!box) return;
     const ms = models(), opt = (k, cur) => `<option value="${k}" ${k === cur ? 'selected' : ''}>#${k + 1} ${esc(P.nameOf(k))}</option>`;
-    const cr = box.value === '' ? ms[0] : +box.value, cm = $('#almob').value === '' ? (ms[1] ?? ms[0]) : +$('#almob').value;
-    box.innerHTML = ms.map(k => opt(k, ms.includes(cr) ? cr : ms[0])).join('') || '<option value="">no model</option>';
-    $('#almob').innerHTML = ms.map(k => opt(k, ms.includes(cm) ? cm : (ms[1] ?? ms[0]))).join('') || '<option value="">no model</option>';
-    $('#alrun').disabled = ms.length < 2;
+    const rs = P.resolved(), comps = (rs && rs.comparisons) || [], lastc = comps[comps.length - 1];
+    // two different models: those picked here (while both are open), else the last alignment's, else the first two;
+    // never one onto itself
+    const objs = P.spec().objects, at = id => ms.find(k => idOf(objs[k]) === id);
+    let cr, cm;
+    if (picked) { cr = at(picked.ref); cm = at(picked.mob); if (cr == null || cm == null) picked = null; }
+    if (!picked && lastc && ms.includes(lastc.ref) && ms.includes(lastc.mob)) { cr = lastc.ref; cm = lastc.mob; }
+    if (!ms.includes(cr)) cr = ms.find(k => k !== cm) ?? ms[0];
+    if (!ms.includes(cm) || cm === cr) cm = ms.find(k => k !== cr) ?? cr;
+    shown = {alref: cr, almob: cm};
+    box.innerHTML = ms.map(k => opt(k, cr)).join('') || '<option value="">no model</option>';
+    $('#almob').innerHTML = ms.map(k => opt(k, cm)).join('') || '<option value="">no model</option>';
+    $('#alrun').disabled = running || ms.length < 2;
     $('#alengine').textContent = engine ? (engine.full ? `pdb_align ${engine.version}: RMSD, TM-score, GDT_TS, lDDT-Cα, coverage; DockQ for complexes${engine.cdr ? '; CDR RMSD' : ''}.${engine.note ? ' ' + engine.note + '.' : ''}` : engine.note + '.') : '';
-    const rs = P.resolved(), comps = (rs && rs.comparisons) || [], ref = +$('#alref').value, mob = +$('#almob').value;
+    const ref = +$('#alref').value, mob = +$('#almob').value;
     const c = comps.find(x => x.ref === ref && x.mob === mob) || comps[comps.length - 1];
     $('#alout').innerHTML = c ? result(c, esc) : `<div class="note">${ms.length < 2 ? 'Open two models to align one on the other.' : 'No alignment yet.'}</div>`;
-    $('#alnote').textContent = '';
+    if (!running) $('#alnote').textContent = '';
     const A = rs && rs.attributes;
     $('#alattrs').innerHTML = A ? ms.map(k => `<div class="row"><b>#${k + 1}</b><span class="muted" style="white-space:normal">${(A.of[k] || []).map(n => {
       const d = A.defs[n]; return `<a href="#" data-k="${k}" data-n="${esc(n)}" title="colour #${k + 1} by ${esc(d.title)}">${esc(n)}</a>`; }).join(', ') || 'none'}</span></div>`).join('') : '';

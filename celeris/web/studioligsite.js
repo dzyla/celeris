@@ -25,16 +25,24 @@
 //   layer add sel style surface transparency 0.55 name "ligand site: surface" + color sel byhydrophobicity | coulombic
 //                                             (surface hydrophobicity | coulombic: the pocket's molecular surface)
 //   select clear
-// `ligand site off` removes what the preset set (its layers, analyses, fade, clip and map zone) - also run first when a
-// site is drawn again. A ligand: a residue of the kind 'ligands' that is no ion and no water (glycans only with glycans
+// `ligand site off` removes what the preset set (its layers, analyses, fade, clip and map zone) and puts the view back
+// as it was before the site (a saved view the recipe's first line keeps: view name before-ligand-site) - the removal
+// also runs first when a site is drawn again (the view kept is the first site's). A ligand: a residue of the kind 'ligands' that is no ion and no water (glycans only with glycans
 // true) - studioscene select's kinds, through the page's ctx.ligands().
 //   CelerisStudioLigSite.register(CelerisStudioCmd, CelerisStudioSuggest?); .lines(opts, ctx) (the recipe, pure);
 //   .offLines(spec, mapIdx); .match(parsed, ligands); .RECIPES
 (function (root) {
   'use strict';
   const NAME = 'ligand site', HB = 'site_hb', CT = 'site_ct', FADE = 0.62, SURF_T = 0.55;
+  // the view before the site, kept as a saved view (studiomovie.js: view name / view NAME / view delete - logged like the
+  // recipe's other lines): 'before-ligand-site', '.fit' when the export framed the scene before (export fit false is
+  // the site's); off goes back to it. Without the named views (a page without studiomovie.js) the view is not kept
+  const VIEW = 'before-ligand-site';
+  // (named views: the movie module's; not while a movie plays or renders - its own camera moves then)
+  const namedViews = () => { const M = root.CelerisStudioMovie; return !!M && (M.mode == null || M.mode === 'idle'); };
+  const savedView = sp => Object.keys((sp && sp.views) || {}).find(k => k === VIEW || k === VIEW + '.fit');
   const USAGE = 'ligand site [spec] [within d] [surface off | hydrophobicity | coulombic] [contacts true | false] [labels true | false] [glycans true | false] | ligand site list | ligand site off';
-  const HELP = 'A ligand\'s binding site drawn by one recipe of commands (logged, one undo step): the ligand as ball and stick, the residues with an atom within d Å (5 by default) as sticks, its hydrogen bonds and salt bridges with their lengths, its other contacts as lines with their residues labelled, the rest as faded cartoon, the view centred and clipped about the site, a shown map only about the ligand, and on request the pocket\'s molecular surface coloured by hydrophobicity or the Coulombic potential (see-through). Without a spec: the scene\'s only ligand, else its largest (the reply names the others). list: the ligands; off: what the preset set removed. Ligands are residues that are no polymer, ion or water (glycans with glycans true).';
+  const HELP = 'A ligand\'s binding site drawn by one recipe of commands (logged, one undo step): the ligand as ball and stick, the residues with an atom within d Å (5 by default) as sticks, its hydrogen bonds and salt bridges with their lengths, its other contacts as lines with their residues labelled, the rest as faded cartoon, the view centred and clipped about the site, a shown map only about the ligand, and on request the pocket\'s molecular surface coloured by hydrophobicity or the Coulombic potential (see-through). Without a spec: the scene\'s only ligand, else its largest (the reply names the others). list: the ligands; off: what the preset set removed and the view as it was before the site. Ligands are residues that are no polymer, ion or water (glycans with glycans true).';
   const fmt = x => String(+(+x).toFixed(1));
   const truth = (v, name) => {
     const s = String(v).toLowerCase();
@@ -75,6 +83,10 @@
     // (several ligands: the zone is about the first of them, one item of the ligand layer's selection)
     const ligItems = lig ? String(lig.select).split(/,\s*/) : [];
     if (all && lig) (sp.objects || []).forEach((o, k) => { if (o.type === 'map' && o.zone && (o.zone.select === lig.select || ligItems.includes(o.zone.select))) out.push(`volume #${k + 1} zone off`); });
+    // (the view as it was before the site, and the export's framing)
+    const v = all && namedViews() ? savedView(sp) : null;
+    if (v) out.push(`view ${v}`, `view delete ${v}`);
+    if (v && v.split('.').slice(1).includes('fit')) out.push('export fit true');
     return out;
   }
   const hasSite = sp => (sp.reps || []).some(e => typeof e.name === 'string' && e.name.startsWith(NAME + ':')) || (sp.analysis || []).some(e => e.id === HB || e.id === CT);
@@ -85,6 +97,7 @@
     const sp = ctx.spec(), d = o.within, out = hasSite(sp) ? offLines(sp, false) : [];
     const one = ligs.length === 1, L = one ? ligs[0].spec : 'sel';
     const pick = ['select ' + ligs[0].spec].concat(ligs.slice(1).map(x => 'select add ' + x.spec));
+    if (namedViews() && !savedView(sp) && Object.keys(sp.views || {}).length < 64) out.push(`view name ${VIEW}${sp.export && sp.export.fit === false ? '' : '.fit'}`);   // (a site drawn again keeps the first one's)
     out.push(...pick);
     out.push(`layer add ${L} style ball name "${NAME}: ligand"`);
     const lab = o.labels !== false;
@@ -177,7 +190,7 @@
     {line: 'ligand site surface hydrophobicity', when: ['ligand'], words: 'ligand pocket surface hydrophobic binding site cavity'},
     {line: 'ligand site off', when: ['ligand'], words: 'ligand site off remove pocket preset'},
   ];
-  const api = {NAME, USAGE, RECIPES, match, lines, offLines, register};
+  const api = {NAME, USAGE, RECIPES, VIEW, match, lines, offLines, register};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { root.CelerisStudioLigSite = api; register(root.CelerisStudioCmd, root.CelerisStudioSuggest); }
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -215,8 +215,19 @@ def fragments_of(comps: list, s, log=print) -> tuple:
             pae = fg.read_pae(src["pae"]) if src.get("pae") else None
             pl = info["plddt"] if src["kind"] == "alphafold" or src.get("pae") else None
             pred_why = mv.predicted_model(src["cif"], m) if pl is None and s.plddt_min > 0 else None
-            r = fg.make_fragments(qm, info, pae=pae, plddt=pl, plddt_min=s.plddt_min, pae_cutoff=s.pae_cutoff,
-                                  min_residues=s.min_residues, name=rec["component"])
+            pae_index, labels = None, fg.pae_tokens(src["pae"]) if pae is not None else None
+            n_poly = len(fg.residues(m))
+            if pae is not None and (n_poly != len(pae) or labels is not None):   # rows of ligands, ions, nucleotides
+                index = fg.prediction_index(m, len(pae), labels)                 # (AlphaFold 3, Boltz): by token
+                key = [f"{str(info['chain']).strip()}:{str(n).strip()}" for n in info["model_numbers"]]
+                pae_index = None if index is None else [index.get(k, -1) for k in key]
+                if (index is None and len(pae) > n_poly) or min(pae_index or [0]) < 0:
+                    log(f"[model from sequence] {rec['component']}: the rows of its PAE file cannot be matched to the "
+                        f"model's residues (the file may lack some of the predicted molecules): domains from the "
+                        f"structure")
+                    pae, pae_index = None, None
+            r = fg.make_fragments(qm, info, pae=pae, pae_index=pae_index, plddt=pl, plddt_min=s.plddt_min,
+                                  pae_cutoff=s.pae_cutoff, min_residues=s.min_residues, name=rec["component"])
         except (ValueError, OSError, KeyError, IndexError) as e:
             log(f"[model from sequence] {rec['component']}: {src['id']}: {e}")
             rec["error"] = f"{src['id']}: {e}"
@@ -551,8 +562,9 @@ def run_model_from_sequence(project: Project, job, log=print) -> dict:
     if pl["hand_flipped"]:
         zs = pl["hand_z"]
         warnings.append(f"the fragments fit the MIRRORED map better (sum of the largest fragments' z {zs.get(True, 0):.1f} vs "
-                        f"{zs.get(False, 0):.1f}): the map has the wrong hand - flip it (Volume tools, flip hand). The "
-                        f"model is placed in the mirrored map ({FITTED_INTO})")
+                        f"{zs.get(False, 0):.1f}): the map is the mirror image of the model's hand - flip the map (Map "
+                        f"tools, flip hand) so that both have the same hand. The model is placed in the mirrored map "
+                        f"({FITTED_INTO})")
         vol = _np(flip_hand(mf.torch.as_tensor(vol)))
         h1, h2, lr = (None if x is None else _np(flip_hand(mf.torch.as_tensor(x))) for x in (h1, h2, lr))
         src = job.out(FITTED_INTO)
@@ -602,7 +614,7 @@ def run_model_from_sequence(project: Project, job, log=print) -> dict:
     if s.validate:
         # (the report grades on a known resolution only: res falls back to 4 A for the fits when the map has none)
         rep = mv.report(vol, fitted, apix, tg["origin"], h1, h2, float(s.resolution_a or tg["res"] or 0.0), 0, 3.0,
-                        s.q_scores, lr, tg["contour"], True, log=log)
+                        s.q_scores, lr, tg["contour"], True, log=log, ccd=mv.project_ccd(project, log))
         rs = rep["summary"]
         summ.update({k: v for k, v in rs.items() if k not in summ and k != "seconds"})
         summ["report_seconds"] = rs.get("seconds")
@@ -621,6 +633,9 @@ def run_model_from_sequence(project: Project, job, log=print) -> dict:
     if s.refine and getattr(project, "remote", False):
         warnings.append("refine: a Refine model in map job cannot be queued from a cluster node - make it on the "
                         "dashboard (Next: Refine model in map)")
+    elif s.refine and not (s.resolution_a or tg["res"]):
+        warnings.append("refine: the map has no resolution and none was given (resolution_a): no Refine model in map "
+                        "job was queued - make one with the map's resolution (Next: Refine model in map)")
     elif s.refine:
         try:
             from .scheduler import queue_job
@@ -628,7 +643,7 @@ def run_model_from_sequence(project: Project, job, log=print) -> dict:
             if job.params.get("map") not in (None, "", 0):
                 ins["map"] = job.params["map"]
             sett = {k: getattr(s, k) for k in ("cls", "map_path") if getattr(s, k)}
-            sett["resolution_a"] = float(res)
+            sett["resolution_a"] = float(s.resolution_a or tg["res"])   # (never the 4 A this job assumed without one)
             nj = queue_job(project, "RefineModel", ins, sett, f"{job.name.split('_', 1)[-1]}_refined")
             summ["refine_job"] = nj.id
             log(f"[model from sequence] queued {nj.name} (Refine model in map) on the assembled model")

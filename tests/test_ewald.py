@@ -269,3 +269,19 @@ def test_band_volume_lifts_by_the_same_cycles_per_box():
     bv = _BandVolume(Vol(), 16)
     bv.project(torch.eye(3)[None], kz=torch.full((16, 9), 2.0))
     assert got["kz"].shape == (8, 5) and torch.allclose(got["kz"], torch.full((8, 5), 2.0))
+
+
+def test_an_unreadable_lineage_is_said(tmp_path, monkeypatch):
+    """ewald auto: a lineage that cannot be read says so (and to set ewald) instead of claiming no CtfRefine is there."""
+    from celeris import ewald
+    from celeris.project import Project
+    p = Project(str(tmp_path / "p"))
+    j = p.new_job("Extract", {})
+
+    def boom(ref):
+        raise OSError("catalog unreadable")
+    monkeypatch.setattr(p, "lineage", boom)
+    s, why = ewald.from_lineage(p, j.id)
+    assert s == 0.0 and "could not be read" in why and "OSError" in why
+    monkeypatch.undo()
+    assert ewald.from_lineage(p, j.id) == (0.0, "no CtfRefine with an Ewald check behind these particles: off")

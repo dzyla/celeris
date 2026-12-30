@@ -59,9 +59,8 @@ def test_the_live_card_names_no_curve_of_its_own():
 
 
 def test_the_dashboard_serves_the_description():
-    from celeris import webapp
-    src = open(webapp.__file__, encoding="utf-8").read()
-    assert re.search(r'"\.json": "application/json"', src)
+    from celeris import webfiles
+    assert webfiles.KINDS[".json"] == "application/json" and webfiles.entry("charts.json") is not None
     pj = open(os.path.join(HERE, "pyproject.toml"), encoding="utf-8").read()
     assert '"web/*.json"' in pj
 
@@ -206,7 +205,7 @@ def test_review_round_13_readouts_and_colours():
     assert "if (sq) return q > 0 ? num(Math.sqrt(K2 / q)) + ' Å' : '∞';" in js and "l.says" in js
     if shutil.which("node"):
         code = ("const src=require('fs').readFileSync(process.argv[1],'utf8');"
-                "eval(src.slice(src.indexOf('  function num(v)'), src.indexOf('  const say = ')));"
+                "eval(src.slice(src.indexOf('  const WHOLE = '), src.indexOf('  const say = ')));"
                 "const d=[10,6,5,4]; const r=reader('resolution (Å), on a 1/d² axis', {v:d.map(x=>1/(x*x)), text:d.map(String)});"
                 "process.stdout.write(r.name + '|' + r.read(0.04));")
         out = subprocess.run([shutil.which("node"), "-e", code, os.path.join(WEB, "plots.js")], capture_output=True,
@@ -243,7 +242,7 @@ def test_a_guinier_axis_reads_in_angstrom_with_one_tick_or_none():
     if not shutil.which("node"):
         pytest.skip("needs node")
     code = ("const src=require('fs').readFileSync(process.argv[1],'utf8');"
-            "eval(src.slice(src.indexOf('  function num(v)'), src.indexOf('  const say = ')));"
+            "eval(src.slice(src.indexOf('  const WHOLE = '), src.indexOf('  const say = ')));"
             "const a=reader('resolution (Å), on a 1/d² axis', {v:[0.04], text:['5']}), b=reader('resolution (Å), on a 1/d² axis', null);"
             "process.stdout.write(a.read(0.01) + '|' + b.read(0.04));")
     out = subprocess.run([shutil.which("node"), "-e", code, os.path.join(WEB, "plots.js")], capture_output=True,

@@ -157,8 +157,10 @@ def fit_series(images, apix: float, optics: Optics, tilt_deg, axis_deg: float, h
     tl = []
     for img, th in zip(images, tilt_deg):              # (an image or a function reading it: one in memory at a time)
         img = img() if callable(img) else img
+        from .tomo_preprocess import ctf_tile          # each image's own tile: the largest even one it holds (511-
         rh = max(res_hi / math.sqrt(max(math.cos(math.radians(th)), 0.25)) if res_hi_cos else res_hi, 2.1 * apix)
-        tl.append(_Tilt(img, apix, optics, tile, axis_deg, float(th), spread_a, res_lo, rh, deg))
+        tl.append(_Tilt(img, apix, optics, ctf_tile(img.shape, tile, th), axis_deg, float(th), spread_a, res_lo, rh,
+                        deg))                          # pixel images raised in unfold; a series may mix sizes)
         dev = img.device
         del img
     one = lambda v, m: torch.full((m,), float(v), device=dev)

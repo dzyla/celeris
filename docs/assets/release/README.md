@@ -9,7 +9,7 @@ caption names. Nothing here may come from a data set that is not cleared for pub
 
 | Path | Size | Format | Shown |
 | :-- | :-- | :-- | :-- |
-| `hero.mp4`, `hero.webm` | 1920 × 1080, 30 fps, no audio, 41.5 s, seamless loop not needed | H.264 High (yuv420p, `+faststart`) and VP9; each under 10 MB | the run section below the hero picture ("Twenty-four movies to a 2.90 Å map": β-galactosidase, EMPIAR-10204), plays when scrolled into view |
+| `hero.mp4`, `hero.webm` | 1920 × 1080, 30 fps, no audio, 41.5 s, seamless loop not needed | H.264 High (yuv420p, `+faststart`) and VP9; each under 10 MB | the run section below the hero picture ("Twenty-four movies to a map": β-galactosidase, EMPIAR-10204), plays when scrolled into view |
 | `hero_poster.jpg` | 1920 × 1080 | JPEG, under 150 kB | before the movie plays; with reduced motion instead of it. A frame that reads alone (the automatic 2D class selection; the final map is the hero picture) |
 | `hero_square.mp4`, `hero_square.webm` | 720 × 720, the same cut as the square master | as above; each under 4 MB | the movie on screens up to 600 px wide |
 | `hero_square_poster.jpg` | 720 × 720 | JPEG, under 80 kB | poster of the square movie |
@@ -31,7 +31,7 @@ it), so a new cut with other numbers needs those texts updated.
 | :-- | :-- | :-- | :-- |
 | `hero_map.webp` | 1040 × 780, transparent ground | WebP, under 150 kB | the picture beside the headline |
 
-The picture is the final map of the hero movie (β-galactosidase, EMPIAR-10204, 5,100 particles, D2, 2.90 Å; sharpened,
+The picture is the final map of the hero movie (β-galactosidase, EMPIAR-10204, D2; sharpened,
 at a contour enclosing 0.33 × the volume of the PDB 6CVM tetramer), coloured by the four chains of 6CVM fitted to it,
 seen down a two-fold axis: the movie's poster render cropped to 4:3, its ground made transparent and scaled to 1040 px.
 
@@ -75,3 +75,9 @@ were made with them):
     WebP:   -c:v libwebp -quality 84 -compression_level 6 (dashboard pictures: -quality 80)
 
 One pass in constrained quality: a two-pass VP9 at a fixed rate showed keyframe pulses in the hero.
+
+The hero movies carry the numbers of records/figures/renders/NOTES_bgal2.md and no time. Their captions were redrawn
+over the rendered frames (the caption band on its flat ground painted over and the text set again in Atkinson
+Hyperlegible Next at the original size, weighted frame by frame by the original's fades). hero.webm was encoded at
+-crf 34 -b:v 2.2M and hero_square.webm at -crf 35 -b:v 1.5M (the limits above; at the settings listed, the printable
+runs of the compressed data matched a name of the release scan).

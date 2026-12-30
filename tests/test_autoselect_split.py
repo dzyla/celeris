@@ -84,3 +84,43 @@ def test_never_drops_a_class_otsu_kept_and_keeps_the_better_side():
             continue
         assert keep[au._otsu(score, n)].all()
         assert np.average(score[keep], weights=n[keep]) > np.average(score[~keep], weights=n[~keep])
+
+
+def test_split_margins_record_the_decision():
+    """split_margins gives the numbers split_classes decided on: the separation it reached (the same value), the
+    separation needed, and the Otsu cut lying between the lowest kept score and the highest score below it."""
+    res, con, n, lab = _table([(8, 11.0, 5.0, 600), (30, 15.5, 4.6, 900)])
+    s = _score(res, con, n)
+    keep, sep, split = au.split_classes(s, res, con, n)
+    m = au.split_margins(s, res, con, n)
+    assert m["separation"] == round(sep, 3) and (m["separation"] >= m["separation_needed"]) == split
+    hi = au._otsu(s, n)
+    assert m["above"] in np.flatnonzero(hi) and m["below"] in np.flatnonzero(~hi)
+    assert s[m["below"]] < m["score_cut"] < s[m["above"]]
+    assert m["score_gap"] == round(float(s[m["above"]] - s[m["below"]]), 3) > 0
+
+
+def test_resolution_rule_margins_nearest_class():
+    """The Live resolution rule's record: the class nearest the resolution limit and the one nearest the share limit,
+    signed distance positive inside the rule."""
+    rows = [dict(cls=1, res_a=8.0, particles=500), dict(cls=2, res_a=10.3, particles=300),
+            dict(cls=3, res_a=14.0, particles=190), dict(cls=4, res_a=None, particles=10)]
+    m = au.resolution_rule_margins(rows, 10.0, 0.02)
+    assert m["nearest_resolution"] == dict(cls=2, res_a=10.3, margin_a=-0.3)
+    assert m["nearest_share"] == dict(cls=4, share=0.01, margin=-0.01)
+
+
+def test_class_scores_margins_use_class_numbers():
+    """class_scores' margins name classes by their 1-based number in the whole table (ineligible classes skipped)."""
+    rng = np.random.default_rng(3)
+    b = 32
+    imgs = rng.normal(size=(6, b, b)).astype(np.float32)
+    y, x = np.mgrid[:b, :b] - b // 2
+    disc = (np.hypot(x, y) < 6).astype(np.float32)
+    for k, a in enumerate((8, 7, 6, 0.5, 0.4, 0.0)):
+        imgs[k] += a * disc
+    sc = au.class_scores(imgs, 5.0, 60.0, [5, 400, 380, 420, 410, 390], [9.0, 9.0, 10.0, 25.0, 26.0, 27.0])
+    m = sc["margins"]
+    assert not sc["eligible"][0]
+    assert 2 <= m["above"] <= 6 and 2 <= m["below"] <= 6
+    assert sc["score"][m["above"] - 1] > m["score_cut"] > sc["score"][m["below"] - 1]

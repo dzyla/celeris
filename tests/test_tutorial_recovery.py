@@ -121,7 +121,7 @@ def test_tutorial_resumes_after_job_commit_before_stage_save(monkeypatch, tmp_pa
     root = str(tmp_path)
     project = project_module.Project(root)
     data = tmp_path / tut.DATA
-    movie = data / "relion30_tutorial" / "Movies" / "test.tiff"
+    movie = data / "movies" / "test.tif"
     movie.parent.mkdir(parents=True)
     tifffile.imwrite(movie, np.zeros((4, 16, 16), np.uint8), photometric="minisblack")
     os.utime(movie, (0, 0))
@@ -163,7 +163,7 @@ def test_tutorial_makes_again_a_job_made_but_never_queued(monkeypatch, tmp_path)
     root = str(tmp_path)
     project = project_module.Project(root)
     data = tmp_path / tut.DATA
-    movie = data / "relion30_tutorial" / "Movies" / "test.tiff"
+    movie = data / "movies" / "test.tif"
     movie.parent.mkdir(parents=True)
     tifffile.imwrite(movie, np.zeros((4, 16, 16), np.uint8), photometric="minisblack")
     tut.write_state(root, dict(dataset="betagal", data_dir=str(data), chain={}))

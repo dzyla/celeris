@@ -20,6 +20,11 @@
 from __future__ import annotations
 
 
+INDEX_RISE_A = (0.2, 500.0)     # the index route's rise window (A)
+INDEX_CN_MAX = 24               # ... its largest point group
+INDEX_SEED_POINTS = int(2e8)    # ... and the lattices one request may try (helindex.seed_points: about 1e7 a second)
+
+
 def router(project_of):
     from fastapi import APIRouter, Body, HTTPException
 
@@ -53,18 +58,29 @@ def router(project_of):
 
     @r.get("/index")
     def index(job: str, tag: str = "", group: int = 0, res: float = 0.0, rise_min: float = 1.0,
-              rise_max: float = 30.0, radius: float = 0.0, cn_max: int = 6, consensus: int = 1,
-              point_group: str = "search"):
+              rise_max: float = 30.0, radius: float = 0.0, consensus: int = 1,
+              point_group: str = "C1"):
         from . import helindex as hi
         prj, j = job_of(job)
+        # a request's numbers: each within what a helix can have, and the index's work capped (the rise range and the
+        # point group set it: rise_max 5000 held a worker and its memory)
+        import math
+        if not all(math.isfinite(float(v)) for v in (res, rise_min, rise_max, radius)):
+            raise HTTPException(400, "res, rise_min, rise_max and radius are finite numbers")
+        if not INDEX_RISE_A[0] <= float(rise_min) < float(rise_max) <= INDEX_RISE_A[1]:
+            raise HTTPException(400, f"rise range: {INDEX_RISE_A[0]:g} <= rise_min < rise_max <= {INDEX_RISE_A[1]:g} A")
+        if not 0 <= float(radius) <= 1e4 or not 0 <= float(res) <= 1e3:
+            raise HTTPException(400, "radius: 0 (from the average) to 10000 A; res: 0 (the spectra's Nyquist) to 1000 A")
+        if int(group) < 0:
+            raise HTTPException(400, "group: 0 (all segments) or a class number")
         s = hi.IndexSettings(rise_min_a=float(rise_min), rise_max_a=float(rise_max), radius_a=float(radius),
-                             cn_max=int(cn_max), point_group=point_group or "search")
+                             point_group=point_group or "C1",
+                             max_seed_points=INDEX_SEED_POINTS)
         try:
-            hi.point_groups(s)
+            if max(hi.point_groups(s)) > INDEX_CN_MAX:
+                raise ValueError(f"point group: C1 to C{INDEX_CN_MAX}")
         except ValueError as e:
             raise HTTPException(400, str(e))
-        if not 0 < s.rise_min_a < s.rise_max_a:
-            raise HTTPException(400, "rise range: 0 < rise_min < rise_max")
         return call(lambda: hi.index_job(prj, j, tag or None, None if int(group) == 0 and int(consensus) else int(group),
                                          s, float(res)))
 

@@ -1,0 +1,17 @@
+{
+ "record": "tomo-template-matching (Table S1 row 101, SN14): pytom-match-pick 0.14.0 arm (comparator; not rerun at the release commit, the program is not installed on the cluster that ran the row)",
+ "source": "records/benchmarks/tomo-template-matching.md (table row 'pytom-match-pick, 7\u00b0' and the rerun section)",
+ "program": "pytom-match-pick",
+ "version": "0.14.0",
+ "step_deg": 7,
+ "card": "RTX PRO 6000 Max-Q",
+ "candidates": 50544,
+ "search_s": 2012,
+ "wall_s": 2061,
+ "picks_at_cutoff": 1705,
+ "f1_135A": {
+  "best": 0.753,
+  "at_cutoff": 0.752
+ },
+ "f1_70A_best": 0.651
+}

@@ -93,7 +93,11 @@ def test_from_ccd_terms_and_polymer_linking_refused():
     assert any(len(g) == 7 for g, _ in mon["planes"])                        # the ring and its methyl: one plane
     d = {frozenset((mon["atoms"][i], mon["atoms"][j])): v for i, j, v, _ in mon["bonds"]}
     assert d[frozenset(("C1", "C7"))] == pytest.approx(1.51, abs=1e-3)
-    assert lc.from_ccd(ccd_text("L-PEPTIDE LINKING"), CODE) is None           # modified residues: not from here
+    assert lc.from_ccd(ccd_text("L-PEPTIDE LINKING"), CODE) is None           # modified residues: not by default
+    E = lc.from_ccd(ccd_text("L-PEPTIDE LINKING"), CODE, polymer=True)         # (refinement's lookup: as a residue
+    assert E is not None and rs._kind(CODE, rs._prepare(lc.to_monomer(E))) == "protein"   # of its chain)
+    assert lc.ccd_polymer_group("RNA LINKING") == "RNA linking" and lc.ccd_polymer_group("PEPTIDE-LIKE") is None
+    assert lc.from_ccd(ccd_text("D-SACCHARIDE"), CODE, polymer=True)["group"] == "non-polymer"   # (as a ligand)
 
 
 def test_stretched_ligand_bond_is_restrained_to_the_ccd_length_and_restored():
@@ -514,3 +518,92 @@ def test_ideal_and_model_coordinates_are_never_mixed():
     mon = lc.to_monomer(lc.from_ccd(t, CODE))
     d = {frozenset((mon["atoms"][i], mon["atoms"][j])): v for i, j, v, _ in mon["bonds"]}
     assert d[frozenset(("C1", "C7"))] == pytest.approx(1.51, abs=1e-3)        # (mixed frames: 2.0 A)
+
+
+def _p1l_chain():
+    """frag_protein.pdb with its first cysteine made S-palmitoyl-cysteine (P1L, a modified residue of the CCD: type
+    L-PEPTIDE LINKING): the CCD's ideal palmitoyl placed on the cysteine's N, CA, CB, SG, C, O. -> (model, P1L atoms)."""
+    E = lc.from_ccd(open(os.path.join(DATA, "ccd", "P1L.cif")).read(), "P1L", polymer=True)
+    m = mv.read_model(os.path.join(DATA, "frag_protein.pdb"))
+    m = mv.subset(m, ~np.isin(m.element.astype(str), ("H", "D")))
+    ch, num = m.chain.astype(str), m.resseq.astype(str)
+    k0 = int(np.flatnonzero(m.resname.astype(str) == "CYS")[0])
+    sel = np.flatnonzero((ch == ch[k0]) & (num == num[k0]))
+    names = [str(n).strip() for n in m.name[sel]]
+    X, ix = np.asarray(E["xyz"], float), {a: k for k, a in enumerate(E["atoms"])}
+    common = [a for a in ("N", "CA", "CB", "SG", "C", "O") if a in names]
+    P, Q = np.array([X[ix[a]] for a in common]), np.array([m.xyz[sel[names.index(a)]] for a in common])
+    pc, qc = P.mean(0), Q.mean(0)
+    U, _s, Vt = np.linalg.svd((P - pc).T @ (Q - qc))
+    R = U @ np.diag([1.0, 1.0, np.sign(np.linalg.det(U @ Vt))]) @ Vt
+    new = [a for a in E["atoms"] if a not in names and E["el"][ix[a]] not in ("H", "D")]
+    at, n = int(sel[-1]) + 1, len(new)
+
+    def ins(a, b):                              # the new atoms after the cysteine's
+        a = np.asarray(a)
+        return np.concatenate([a[:at], np.asarray(b, a.dtype), a[at:]])
+    m2 = mv.Model(xyz=ins(m.xyz, (X[[ix[a] for a in new]] - pc) @ R + qc), element=ins(m.element.astype(str), [E["el"][ix[a]] for a in new]),
+                  b=ins(m.b, np.full(n, 30.0, np.float32)), occ=ins(m.occ, np.ones(n, np.float32)), name=ins(m.name.astype(str), new),
+                  resname=ins(m.resname.astype(str), ["P1L"] * n), chain=ins(ch, [ch[k0]] * n), resseq=ins(num, [num[k0]] * n),
+                  het=ins(np.asarray(m.het, bool), np.ones(n, bool)), altloc=ins(m.altloc.astype(str), [""] * n))
+    s2 = np.flatnonzero((m2.chain.astype(str) == ch[k0]) & (m2.resseq.astype(str) == num[k0]))
+    m2.resname[s2], m2.het[s2] = "P1L", True
+    return m2, s2, rs._prepare(dict(lc.to_monomer(E), ccd=True)), new
+
+
+def test_a_modified_residue_takes_the_ccd_restraints_and_its_broken_bonds_come_back():
+    """A modified amino acid the library lacks (S-palmitoyl-cysteine): the CCD's ideal geometry without its leaving atoms
+    (OXT, H2), linked in its chain by the library's peptide link; from a start with the palmitoyl pulled 1.1 A off the
+    sulfur (thioester S - C7 2.8 A, the tail noisy by 0.15 A) the geometry-only minimisation puts it back, where its own
+    input geometry cannot (no bond is found at 2.8 A; the blind benchmark's C38 kept such bonds at up to 4.2 A)."""
+    m, s2, mon, tail = _p1l_chain()
+    assert "OXT" not in mon["ix"] and "SG" in mon["ix"] and mon["group"].lower().startswith("l-peptide")
+    with rs.using_ccd(lambda n: mon if n == "P1L" else None):
+        T = rs.build(m)
+    assert "P1L" in T.ccd_restrained and not T.self_restrained
+    assert "covalent" not in T.links and T.links.get("TRANS", 0) + T.links.get("PTRANS", 0) >= 1
+    assert "P1L x1" in rs.restraint_sources(T) and "CCD" in rs.restraint_sources(T)
+    nm = T.names
+    idx = {str(nm[k]): int(k) for k in s2}
+    prev_c = [int(a) for a, b in map(tuple, T.bonds) if b == idx["N"] and str(nm[a]) == "C"]
+    assert prev_c                                                              # (the peptide bond to the residue before)
+    x = T.x0.astype(np.float64).copy()
+    v = x[idx["C7"]] - x[idx["SG"]]
+    x[[idx[a] for a in tail]] += 1.1 * v / np.linalg.norm(v) + np.random.default_rng(0).normal(0, 0.15, (len(tail), 3))
+    m3 = mv.subset(m, np.arange(len(m)))
+    m3.xyz = x.astype(np.float32)
+    out = {}
+    for lab, ctx in (("own", None), ("ccd", mon)):
+        with rs.using_ccd(lambda n, c=ctx: c if n == "P1L" else None):
+            Tb = rs.build(m3)
+        y = mr.lbfgs(mr.Energy(Tb, CPU), torch.as_tensor(Tb.x0), None, 0.0, 400).detach().numpy()
+        out[lab] = (Tb, float(np.linalg.norm(y[idx["SG"]] - y[idx["C7"]])))
+    assert "P1L" in out["own"][0].self_restrained and out["own"][1] > 2.5     # (without the entry: left broken)
+    ideal = [d for a, b, d, _ in mon["bonds"] if {mon["atoms"][a], mon["atoms"][b]} == {"SG", "C7"}][0]
+    assert out["ccd"][1] == pytest.approx(ideal, abs=0.05)
+
+
+def test_no_ideal_c_beta_for_a_d_amino_acid():
+    m = mv.read_model(os.path.join(DATA, "frag_protein.pdb"))
+    m = mv.subset(m, ~np.isin(m.element.astype(str), ("H", "D")))
+    k = np.flatnonzero(m.resname.astype(str) == "ALA")
+    assert len(k) and rs.library()["monomers"]["DAL"]["group"].lower().startswith("d-")
+    T0 = rs.build(m)
+    sel = (m.chain.astype(str) == m.chain[k[0]]) & (m.resseq.astype(str) == m.resseq[k[0]])
+    m.resname[sel] = "DAL"
+    T1 = rs.build(m)
+    assert len(T1.cbeta) == len(T0.cbeta) - 1
+
+
+def test_the_run_log_names_ccd_residues_own_geometry_residues_and_extra_atoms_apart():
+    """restraints.restraint_sources: the CCD's residues, those on their own geometry, and the residues whose atoms beyond
+    their entry keep their input geometry (self_restrained names ending in "+") in separate parts; "" with none."""
+    from types import SimpleNamespace
+    T = SimpleNamespace(ccd_restrained=["P1L", "P1L", "ATP"], self_restrained=["XYZ", "ATP+"])
+    s = rs.restraint_sources(T)
+    assert "CCD's ideal geometry: ATP x1, P1L x2" in s
+    assert "own input geometry" in s and "XYZ x1" in s.split("own input geometry")[1].split(";")[0]
+    assert "atoms not in their entry kept on their input geometry in ATP x1" in s and "ATP+" not in s
+    assert rs.restraint_sources(SimpleNamespace(ccd_restrained=[], self_restrained=[])) == ""
+    only = rs.restraint_sources(SimpleNamespace(ccd_restrained=[], self_restrained=["C2E+"]))
+    assert only == "atoms not in their entry kept on their input geometry in C2E x1"

@@ -43,6 +43,7 @@ turned upside down is (S mirrored, Omega): the cross-section may come back mirro
 """
 from __future__ import annotations
 
+import json
 import math
 import time
 from dataclasses import dataclass, replace
@@ -59,6 +60,15 @@ from .project import logged
 
 ROW_KEEP = 0.1          # rows of a class whose variance across the axis is under this x its median row's: outside
                         # the class mask, not used (0.3 of the row energy left out the narrow parts of PHF crossovers)
+NULL_KIND = "phase"       # the null model of the crossover search (null_rows)
+NULL_KINDS = ()           # more nulls scored besides it (the calibration script)
+NULL_SD = 8.0             # the classes show the filament turning when the best crossover's score beats the null by this many
+                          # sd of the two scores (hypot): 40 synthetic class sets (turning ribbons of two crossovers, straight
+                          # ribbons, smooth noise, ribbons blurred along the axis; noise 0.3 / 1.0): turning 16 of 16 pass
+                          # (lowest 4.3 x two sd), straight and noise 0 of 8 (highest 3.6 x two sd); at two sd 7 of 8 pass
+NULL_REPS = 3             # the null is the mean over this many draws
+EXTEND_MIN_A = 100.0     # the crossover search grows past its range down to this ... (A)
+EXTEND_MAX_A = 2400.0    # ... and up to this, while its best lies at the edge
 WIDTH_MIN = 0.2         # crossover_from_width: a peak under this x the zero lag of the width's autocorrelation: none
 TUBE_FRACTION = 0.8      # the cross-section disc: this x the Class2D's tube width (its edge is a step in the classes)
 REG_APIX = 3.7          # reconstruct: the Tikhonov weight reg is per this pixel size (A); scaled as 1 / apix
@@ -80,7 +90,7 @@ class AmyloidSettings:
     twist_deg: float = 0.0           # twist per rise (deg; < 0 left-handed, RELION's sign); 0: -/+ 180 x rise /
                                      # crossover by hand
     hand: str = "left"               # with crossover_a: left (twist < 0: amyloids) or right
-    crossover_min_a: float = 400.0   # crossover search range (A) ...
+    crossover_min_a: float = 150.0   # crossover search range (A) ...
     crossover_max_a: float = 1600.0  # ...
     crossover_step_a: float = 50.0   # ... coarse step (A); the best is refined in steps of a fifth of it
     diameter_a: float = 0.0          # cross-section support (A, a disc); 0: 0.8 x the Class2D's tube width, else 0.75
@@ -382,6 +392,33 @@ def _align(cl: Classes, Tab: torch.Tensor, omega: float, step: float, max_shift:
     return out
 
 
+def _variation_scores(cl: Classes, section: torch.Tensor, al: dict, omega: float, step: float, ks) -> np.ndarray:
+    """Per class of ks: how much of what changes along the axis is explained. The class's fitted crossover image (the
+    section's projections at the angles of its rows) and the class itself, each with its mean row removed (the part
+    every row shares - the filament's central ridge, which any twist fits - taken out), over the rows the class
+    holds. A wrong crossover leaves this low where the whole-image score (_align's) hardly moves."""
+    dev = cl.dev
+    da = _row_angles(cl.L, cl.apix, omega).to(dev)
+    out = np.zeros(cl.K)
+    for k in ks:
+        vk, rk = cl.var(k)
+        way, tilt = int(al["way"][k]), int(al["tilt"][k])
+        obs, rw = vk[way, tilt], rk[way, tilt]                                    # (L, n_s), (L,)
+        sh = int(al["shift"][k])
+        if sh:
+            obs = torch.roll(obs, -sh, -1)                                        # (as _insert: onto the model's axis)
+        pred = project_section(section, float(al["phase"][k]) + da)
+        pred = pred - pred.mean(-1, keepdim=True)
+        ws = rw.sum().clamp_min(1.0)
+        o = (obs - (obs * rw[:, None]).sum(0, keepdim=True) / ws) * rw[:, None]
+        q = (pred - (pred * rw[:, None]).sum(0, keepdim=True) / ws) * rw[:, None]
+        # (the explained share of the class's variation at the scale of the fit, not a normalised correlation: a
+        # crossover so long that the prediction hardly changes along the axis then explains little, where a
+        # correlation divides its size out and rises with the crossover)
+        out[k] = float(1.0 - ((o - q) ** 2).sum() / (o * o).sum().clamp_min(1e-20))
+    return out
+
+
 def _schedule(it: int, n_iter: int, r0: float, r1: float) -> float:
     half = max(1, n_iter // 2)
     if it >= half or r0 <= r1:
@@ -449,6 +486,7 @@ def held_out_score(cl: Classes, omega: float, s: AmyloidSettings, res_a: float, 
     if min(len(h) for h in halves) == 0:
         raise ValueError("held-out scoring needs at least 2 classes")
     per_seed = np.zeros((max(1, int(seeds)), cl.K))
+    vper = np.zeros_like(per_seed)
     fit = np.full((max(1, int(seeds)), 2), -np.inf)
     for i in range(per_seed.shape[0]):
         for h in (0, 1):
@@ -456,15 +494,20 @@ def held_out_score(cl: Classes, omega: float, s: AmyloidSettings, res_a: float, 
             r = fit_model(cl, omega, s, np.random.default_rng([int(seed), i]), res_a, n_iter, ks=train)
             fit[i, h] = r["score"]
             Tab = project_section(r["section"], torch.arange(B, device=cl.dev, dtype=torch.float32) * step)
-            per_seed[i, test] = _align(cl, Tab, omega, step, max_shift, test)["score"][test]
+            al = _align(cl, Tab, omega, step, max_shift, test)
+            per_seed[i, test] = al["score"][test]
+            vper[i, test] = _variation_scores(cl, r["section"], al, omega, step, test)[test]
     wsum = max(float(w.sum()), 1e-12)
     ho = (per_seed * w[None]).sum(1) / wsum                       # each start's held-out score
-    best = np.zeros(cl.K)                                         # per half: the start that fitted its training half best
+    vho = (vper * w[None]).sum(1) / wsum
+    best, vbest = np.zeros(cl.K), np.zeros(cl.K)                  # per half: the start that fitted its training half best
     for h in (0, 1):
         i = int(np.argmax(fit[:, h]))
         best[halves[h]] = per_seed[i, halves[h]]
+        vbest[halves[h]] = vper[i, halves[h]]
     return dict(score=float((best * w).sum() / wsum), per_seed=[round(float(x), 5) for x in ho],
-                sd=float(np.std(ho, ddof=1)) if len(ho) > 1 else 0.0, fit=float(fit.max(0).mean()))
+                sd=float(np.std(ho, ddof=1)) if len(ho) > 1 else 0.0, fit=float(fit.max(0).mean()),
+                vscore=float((vbest * w).sum() / wsum), vsd=float(np.std(vho, ddof=1)) if len(vho) > 1 else 0.0)
 
 
 def run_seeds(cl: Classes, omega: float, s: AmyloidSettings, res_a: float, seeds: int, n_iter: int | None = None,
@@ -528,6 +571,36 @@ def omega_of(crossover_a: float, twist_sign: float) -> float:
     return float(twist_sign) * 180.0 / float(crossover_a)
 
 
+NULLS = ("shuffle", "shift", "phase")
+
+
+def null_rows(rows: np.ndarray, rng: np.random.Generator, kind: str = "phase") -> np.ndarray:
+    """Class rows (K, L, n) with the turning along the axis taken out and the rest of each class kept, for the null of
+    the crossover search. shuffle: the rows in a random order (also destroys the smoothness along the axis, which any
+    model partly explains); shift: each column across the axis shifted circularly along the axis by its own amount (the
+    smoothness along the axis stays, the relation between the columns goes); phase: the Fourier phases of each
+    class image randomised (approximately its power spectrum, so its smoothness in both directions, stays)."""
+    x = np.asarray(rows, np.float64)
+    K, L, n = x.shape
+    if kind == "shuffle":
+        return np.stack([c[rng.permutation(L)] for c in x]).astype(np.float32)
+    if kind == "shift":
+        out = np.empty_like(x)
+        for k in range(K):
+            for u in range(n):
+                out[k, :, u] = np.roll(x[k, :, u], int(rng.integers(L)))
+        return out.astype(np.float32)
+    if kind == "phase":
+        out = np.empty_like(x)
+        for k in range(K):
+            F = np.fft.rfft2(x[k])
+            ph = np.exp(2j * np.pi * rng.random(F.shape))
+            ph[0, 0] = 1.0
+            out[k] = np.fft.irfft2(F * ph, s=(L, n))
+        return out.astype(np.float32)
+    raise ValueError(f"null {kind!r}: one of {NULLS}")
+
+
 # ------------------------------------------------------------------------------------------------- the whole model
 def resolve_twist(s: AmyloidSettings) -> tuple[float | None, float]:
     """(crossover A or None = search, twist sign) from the settings."""
@@ -555,7 +628,7 @@ def initial_model(turned, pops, apix: float, s: AmyloidSettings, dev=None, log=p
     cl = Classes(rows, apix, w, n_s, s.tilt_deg, dev)
     width = crossover_from_width(rows, apix, min_a=0.6 * s.crossover_min_a)
     crossover, sign = resolve_twist(s)
-    search, search_sd = [], None
+    search, search_sd, null = [], None, None
     if crossover is None and K < 4:
         raise ValueError(f"the crossover search scores each half of the classes against the other half: it needs at "
                          f"least 4 classes ({K} here) - give crossover_a or twist_deg")
@@ -569,14 +642,26 @@ def initial_model(turned, pops, apix: float, s: AmyloidSettings, dev=None, log=p
         def score(d):
             om = omega_of(d, sign)
             r = held_out_score(cl, om, s, res, ns, n_quick, seed=int(s.seed))
-            search.append(dict(crossover_a=round(float(d), 1), score=round(r["score"], 5), sd=round(r["sd"], 5),
-                               per_seed=r["per_seed"], fit=round(r["fit"], 5)))
-            log(f"[amyloid] crossover {d:.0f} A: held-out score {r['score']:.4f} (starts {r['per_seed']}, fit "
-                f"{r['fit']:.4f})")
-            return r["score"]
+            search.append(dict(crossover_a=round(float(d), 1), score=round(r["vscore"], 5), sd=round(r["vsd"], 5),
+                               whole=round(r["score"], 5), per_seed=r["per_seed"], fit=round(r["fit"], 5)))
+            log(f"[amyloid] crossover {d:.0f} A: held-out score {r['vscore']:.4f} (whole image {r['score']:.4f}, "
+                f"starts {r['per_seed']}, fit {r['fit']:.4f})")
+            return r["vscore"]
         grid = np.arange(lo, hi + 0.5 * st, st)
         sc = [score(float(d)) for d in grid]
-        d0 = float(grid[int(np.nanargmax(sc))])
+        # the best at the edge of the range: the range grows by one step at a time (down to EXTEND_MIN_A, up to
+        # EXTEND_MAX_A) until the best lies inside, so a crossover outside the default range is still found
+        while True:
+            d0 = float(grid[int(np.nanargmax(sc))])
+            if d0 <= grid[0] + 1e-6 and grid[0] - st >= EXTEND_MIN_A:
+                grid = np.concatenate([[grid[0] - st], grid])
+                sc = [score(float(grid[0]))] + sc
+            elif d0 >= grid[-1] - 1e-6 and grid[-1] + st <= EXTEND_MAX_A:
+                grid = np.concatenate([grid, [grid[-1] + st]])
+                sc = sc + [score(float(grid[-1]))]
+            else:
+                break
+        lo, hi = float(grid[0]), float(grid[-1])
         fine = np.arange(max(lo, d0 - st), min(hi, d0 + st) + 1e-6, st / 5.0)
         for d in fine:
             if not any(abs(d - x["crossover_a"]) < 1e-3 for x in search):
@@ -584,6 +669,27 @@ def initial_model(turned, pops, apix: float, s: AmyloidSettings, dev=None, log=p
         allv = sorted(search, key=lambda q: -q["score"])
         crossover = float(allv[0]["crossover_a"])
         search_sd = float(np.sqrt(np.mean([q["sd"] ** 2 for q in search])))
+        # the null: the same classes with their rows in a random order (the turning along the axis destroyed, the
+        # rows kept) scored at the best crossover; a model with a twist fits some of the noise held out as well, so
+        # the crossover is a measurement only where the classes beat this by more than the starts' spread
+        kinds = {}
+        for kn in dict.fromkeys((NULL_KIND,) + tuple(NULL_KINDS)):
+            vals = []
+            for rep in range(NULL_REPS):
+                cl0 = Classes(null_rows(rows, np.random.default_rng(int(s.seed) + 17 + rep), kn), apix, w, n_s,
+                              s.tilt_deg, dev)
+                r0 = held_out_score(cl0, omega_of(crossover, sign), s, res, ns, n_quick, seed=int(s.seed))
+                vals.append((float(r0["vscore"]), float(r0["vsd"])))
+                del cl0
+            kinds[kn] = dict(score=float(np.mean([v[0] for v in vals])),
+                             sd=float(max(np.std([v[0] for v in vals]), np.mean([v[1] for v in vals]))))
+        # the best is the largest of len(search) scores, each with the starts' spread, and the null is one score: the
+        # best crossover is scored again from other starts, so the score compared is not the one chosen for its luck
+        r1 = held_out_score(cl, omega_of(crossover, sign), s, res, ns, n_quick, seed=int(s.seed) + 29)
+        null = dict(kinds[NULL_KIND], kind=NULL_KIND, kinds=kinds, best_again=float(r1["vscore"]),
+                    best_again_sd=float(r1["vsd"]))
+        log(f"[amyloid] the same classes with the turning along the axis taken out ({NULL_KIND}): held-out score "
+            f"{null['score']:.4f}")
         log(f"[amyloid] crossover search {lo:g}-{hi:g} A ({len(search)} values, each half of the classes fitted from "
             f"{ns} starts of {n_quick} iterations): best {crossover:.0f} A (held-out score {allv[0]['score']:.4f}; "
             f"spread over starts {search_sd:.4f})")
@@ -591,7 +697,8 @@ def initial_model(turned, pops, apix: float, s: AmyloidSettings, dev=None, log=p
     best = run_seeds(cl, omega, s, res, s.seeds, None, int(s.seed) + 1, log)
     twist = sign * 180.0 * s.rise_a / crossover
     st = best["state"]
-    return dict(section=best["section"].detach().cpu().numpy(), crossover_a=round(crossover, 1),
+    return dict(null=(null if search else None), section=best["section"].detach().cpu().numpy(),
+                crossover_a=round(crossover, 1),
                 twist_deg=round(twist, 4), rise_a=s.rise_a, omega_deg_per_a=omega, score=round(best["score"], 5),
                 seed_scores=best["seed_scores"], history=best["history"], res_a=res, diameter_a=s.diameter_a,
                 n_s=n_s, apix=apix, search=sorted(search, key=lambda q: q["crossover_a"]), search_sd=search_sd, width=width,
@@ -675,6 +782,13 @@ class AmyloidInitialModelSettings(AmyloidSettings):
     min_particles: int = 20          # classes with fewer particles are left out
     map_box: int = 0                 # the map's box (px); 0: the class averages' length at map_apix, an even box
     map_apix: float = 0.0            # the map's pixel size (A); 0: the class averages' (e.g. the segments' to refine)
+    protofilaments: int = 1          # the user's statement: 1 - one protofilament, the screw is rise_a / twist_deg; 2 - two
+                                     # protofilaments related by a near 2-fold screw (tau PHF, A-beta 40, alpha-synuclein
+                                     # pairs): the screw refined is the pseudo-2_1 one (half the rise, 180 deg plus half
+                                     # the twist; summary refine). Never detected
+    then_refine: str = "off"         # off, or helical: once finished, queue the helical refinement(s) of the particles
+                                     # input from this map with the measured rise and twist (pseudo-2_1 second when
+                                     # protofilaments is 2) and a Sharpen of the last (needs particles)
     gpus: str = "auto"               # GPUs: "auto" (one free GPU) or a list like "0"
 
 
@@ -737,8 +851,24 @@ def classes_used(chosen, pops, min_particles: int, counted: bool = True) -> list
     return [k for k in range(len(pops)) if pops[k] >= max(1, int(min_particles))]
 
 
-def amyloid_job(project, class2d, s: AmyloidInitialModelSettings, label: str = ""):
-    """An AmyloidInitialModel job on a 2D classification of filament segments (or a Select of one)."""
+THEN_REFINE = ("off", "helical")
+
+
+def beats_null(r: dict, kind: str | None = None) -> tuple[float, float, float]:
+    """(score, margin, null score) of an initial_model result with a crossover search: the best crossover's held-out score as
+    scored again from other starts (null best_again; the search's own best is the largest of its scores, chosen partly
+    for its luck: straight ribbons, 0.29 and 0.32 at the search's best, 0.01 and 0.05 scored again) and NULL_SD sd of the
+    difference with the null's score (the spread over starts of both). The classes show the filament turning when
+    score - null score > margin."""
+    nu = r["null"]
+    top = float(nu.get("best_again", max(q["score"] for q in r["search"])))
+    k = nu["kinds"][kind] if kind else nu
+    return top, NULL_SD * math.hypot(float(r["search_sd"] or 0.0), float(k.get("sd") or 0.0)), float(k["score"])
+
+
+def amyloid_job(project, class2d, particles, s: AmyloidInitialModelSettings, label: str = ""):
+    """An AmyloidInitialModel job on a 2D classification of filament segments (or a Select of one). particles: the
+    segments to refine (an Extract of the same picks at the refinement's box), for then_refine."""
     from .jobspec import params_of
     if class2d in (None, "", 0):
         raise ValueError("an amyloid initial model needs the 2D classes (a Class2D of filament segments, or a Select)")
@@ -750,6 +880,13 @@ def amyloid_job(project, class2d, s: AmyloidInitialModelSettings, label: str = "
     resolve_twist(s)
     if s.rise_a <= 0:
         raise ValueError("rise_a > 0 (4.75 A for cross-beta amyloids)")
+    if int(s.protofilaments) not in (1, 2):
+        raise ValueError("protofilaments: 1 (one protofilament) or 2 (two related by a near 2-fold screw), as you state it")
+    if str(s.then_refine).lower() not in THEN_REFINE:
+        raise ValueError(f"then_refine: one of {', '.join(THEN_REFINE)}")
+    if str(s.then_refine).lower() != "off" and particles in (None, "", 0):
+        raise ValueError("then_refine needs the particles input: the segments to refine (an Extract of the same picks "
+                         "at the refinement's box), or set then_refine off")
     nb = 360.0 / s.step_deg if s.step_deg > 0 else 0.0
     if s.crossover_a < 0 or s.n_iter < 1 or s.seeds < 1 or not 0 < s.step_deg <= 5 or abs(nb - round(nb)) > 1e-6:
         raise ValueError("crossover_a >= 0, n_iter >= 1, seeds >= 1, step_deg in (0, 5] dividing 360")
@@ -762,7 +899,12 @@ def amyloid_job(project, class2d, s: AmyloidInitialModelSettings, label: str = "
                          f"least 4 classes, {len(use)} here ({note}, min_particles {s.min_particles}) - give "
                          f"crossover_a or twist_deg")
     params = dict(params_of(s), class2d=cj.id)
-    return project.new_job("AmyloidInitialModel", params, [cj], label or f"amyloid_of{cj.id:03d}")
+    ins = [cj]
+    if particles not in (None, "", 0):
+        pj = project.job(particles)                  # (an Extract or a Select of it: the input's types, checked by new_job)
+        params["particles"] = pj.id
+        ins.append(pj)
+    return project.new_job("AmyloidInitialModel", params, ins, label or f"amyloid_of{cj.id:03d}")
 
 
 @logged
@@ -793,10 +935,11 @@ def run_amyloid(project, job, log=print) -> dict:
     dev = _dev()
     r = initial_model(turned, weights, apix, s, dev=dev, log=log)
     if r["search"]:
-        lo, hi = s.crossover_min_a, s.crossover_max_a
+        xs = [q["crossover_a"] for q in r["search"]]
+        lo, hi = min(xs), max(xs)
         if r["crossover_a"] <= lo + 0.2 * s.crossover_step_a or r["crossover_a"] >= hi - 0.2 * s.crossover_step_a:
             warnings.append(f"the best crossover ({r['crossover_a']:.0f} A) lies at the edge of the range searched "
-                            f"({lo:g}-{hi:g} A): widen it")
+                            f"({lo:g}-{hi:g} A, the most the search grows to): give the crossover if a class shows it")
         top = sorted(r["search"], key=lambda q: -q["score"])
         far = [q for q in top[1:] if abs(q["crossover_a"] - r["crossover_a"]) > 2 * s.crossover_step_a]
         tol = 2.0 * float(r["search_sd"] or 0.0)            # two sd of the held-out score over the random starts
@@ -804,6 +947,16 @@ def run_amyloid(project, job, log=print) -> dict:
             warnings.append(f"a crossover of {far[0]['crossover_a']:.0f} A scores nearly as well "
                             f"({far[0]['score']:.4f} vs {top[0]['score']:.4f}, within two sd {tol:.4f} of the score "
                             f"over random starts): give the crossover if it can be read off a long class average")
+    unresolved = False
+    if r["search"] and r.get("null"):
+        top0, tol0, nul0 = beats_null(r)
+        if top0 - nul0 <= tol0:
+            unresolved = True
+            warnings.append(f"the classes do not show the filament turning: the best crossover "
+                            f"({r['crossover_a']:.0f} A) has a held-out score of {top0:.4f}, the same classes with the "
+                            f"turning along the axis taken out score {nul0:.4f}, and the difference is within {NULL_SD:g} sd "
+                            f"({tol0:.4f}) of the scores over random starts ({len(use)} classes used); give crossover_a "
+                            f"if it can be read off a long class, or classify more segments in longer boxes")
     span = n * apix / r["crossover_a"]
     if span < 0.3:
         warnings.append(f"the class averages span {span:.2f} crossovers: short classes constrain the cross-section "
@@ -837,6 +990,9 @@ def run_amyloid(project, job, log=print) -> dict:
                 classes_used=len(use), segments=int(pops[use].sum()), class_job=cj.name, class_fits=cls_rows,
                 res_a=r["res_a"], diameter_a=round(s.diameter_a, 1), class_apix=round(apix, 4), class_box=n,
                 span_crossovers=round(span, 3), box=box, apix=round(apix_o, 5),
+                protofilaments=int(s.protofilaments), classes_show_turning=not unresolved,
+                no_twist_score=(r["null"]["score"] if r.get("null") else None),
+                null_kind=(r["null"]["kind"] if r.get("null") else None),
                 refine=dict(helical_rise_a=s.rise_a, helical_twist_deg=r["twist_deg"],
                             helical_outer_a=round(s.diameter_a, 1)),
                 seconds=round(time.time() - t0, 1), warnings=warnings)
@@ -844,12 +1000,71 @@ def run_amyloid(project, job, log=print) -> dict:
     not_assessed(summ, "An initial model from 2D class averages: no half sets, no FSC; a start for helical refinement, "
                        "which measures its own resolution.")
     project.set_status(job, "finished", summ)
+    if str(s.then_refine).lower() != "off":
+        try:
+            summ["then"] = queue_then(project, project.job(job.id), s, summ, log)
+            jj = project.job(job.id)
+            project.write_summary(jj, dict(project.summary_of(jj), then=summ["then"]))
+        except Exception as e:                  # noqa: BLE001 - the model stands; the refinement can be made by hand
+            summ["warnings"].append(f"the refinement was not queued: {e}")
+            log(f"[amyloid] warning: the refinement was not queued: {e}")
+            jj = project.job(job.id)
+            project.write_summary(jj, dict(project.summary_of(jj), warnings=summ["warnings"]))
     log(f"[amyloid] {job.name}: crossover {r['crossover_a']:.0f} A, twist {r['twist_deg']:.4f} deg per "
         f"{s.rise_a:g} A (pseudo-2_1: {summ['pseudo_21']['rise_a']} A / {summ['pseudo_21']['twist_deg']} deg), score "
         f"{r['score']:.4f} (seeds {r['seed_scores']}), {time.time() - t0:.0f} s")
     for x in warnings:
         log(f"[amyloid] warning: {x}")
     return summ
+
+
+def queue_then(project, job, s, summ: dict, log=print) -> dict:
+    """then_refine helical: the helical Refine3D of the particles input from this job's map (poses none) with the
+    measured rise and twist, a second one with the pseudo-2_1 screw when the user stated two protofilaments, then a
+    Sharpen of the last - all queued now (the queue runs each when its input has finished). All or none: each is
+    made first and queued only when all are made; one that cannot be made takes the ones before it to the Trash (as
+    jobeach.queue_each), so the job run again queues the whole set - a refinement left without its Sharpen stopped
+    that as "made by this job before"."""
+    from .jobeach import _take_back
+    from .scheduler import queue_job, queue_made
+    for row in project.jobs().itertuples():     # a model run again (restart, resume) does not queue a second set
+        try:
+            p_ = json.loads(row.params or "{}")
+        except (TypeError, ValueError):
+            continue
+        if p_.get("helical_from") == job.id and row.status not in ("failed", "cancelled", "deleted"):
+            log(f"[amyloid] then: job {int(row.id):03d} made by this job before is still there: nothing queued")
+            return dict(kind="already", refine=int(row.id))
+    pj = job.params.get("particles")
+    if pj in (None, "", 0):
+        raise ValueError("no particles input")
+    two = int(s.protofilaments) == 2
+    sett = dict(summ["refine"], helical_sym="C1", helical_search=False)
+    sett.pop("helical_outer_a", None)
+    new: list = []                              # (the jobs as they are made: taken back together)
+    try:
+        r1 = queue_job(project, "Refine3D", {"particles": pj, "poses": "none", "reference": job.id}, sett,
+                       f"helical_of{job.id:03d}", params=dict(helical_from=job.id), queue=False, made=new)
+        last = r1
+        if two:
+            ps = summ["pseudo_21"]
+            sett2 = dict(helical_rise_a=ps["rise_a"], helical_twist_deg=ps["twist_deg"], helical_sym="C1",
+                         helical_search=False)
+            last = queue_job(project, "Refine3D", {"particles": r1.id, "poses": r1.id}, sett2,
+                             f"pseudo21_of{job.id:03d}", params=dict(helical_from=job.id), queue=False, made=new)
+        queue_job(project, "Sharpen", {"refine": last.id}, {}, f"sharpen_of{job.id:03d}",
+                  params=dict(helical_from=job.id), queue=False, made=new)
+        for j in list(new):
+            queue_made(project, project.job(j.id))
+    except Exception as e:
+        left = _take_back(project, new)
+        raise ValueError(f"{e}" + (f" - {', '.join(left)} could not be taken back: stop or delete "
+                                   f"{'it' if len(left) == 1 else 'them'} in the job list" if left else "")) from e
+    made = [j.id for j in new]
+    log(f"[amyloid] then: queued {', '.join(project.job(i).name for i in made)} (rise {summ['rise_a']:g} A, twist "
+        f"{summ['twist_deg']:.4f} deg" + (f"; then the pseudo-2_1 screw {summ['pseudo_21']['rise_a']} A / "
+                                          f"{summ['pseudo_21']['twist_deg']} deg" if two else "") + ")")
+    return dict(kind="two" if two else "one", jobs=made)
 
 
 @themed
@@ -914,7 +1129,12 @@ def spec():
                    AmyloidInitialModelSettings,
                    (Input("class2d", ("Class2D", "Select", "ClassAverages"), kind="job",
                           doc="2D classes of filament segments (long boxes: a good part of a crossover), or a Select "
-                              "of the classes of one kind of filament"),),
+                              "of the classes of one kind of filament"),
+                    Input("particles", ("Extract", "Select"), optional=True, kind="particles", exact=True,
+                          why="the segments to refine: an Extract of the same picks at the refinement's box, or a "
+                              "Select of it",
+                          doc="the segments to refine (an Extract of the same picks at the refinement's box): "
+                              "refined from this map when then_refine is on")),
                    amyloid_job, run_amyloid, key=key, holds=("map",), figures=("crossover.png", "map_views.png"))
 
 

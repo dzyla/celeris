@@ -89,7 +89,7 @@ def _node(script):
     node = shutil.which("node")
     if not node:
         pytest.skip("node unavailable")
-    src = Path(L.__file__).with_name("web").joinpath("live.js").read_text(encoding="utf-8")
+    src = Path(L.__file__).parent.with_name("web").joinpath("live.js").read_text(encoding="utf-8")
     subprocess.run([node, "-"], input=src + script, encoding="utf-8", check=True)
 
 

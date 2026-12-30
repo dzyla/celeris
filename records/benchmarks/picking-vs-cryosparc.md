@@ -1,14 +1,12 @@
 # Picking against cryoSPARC's Blob / Template Picker and Topaz
 
-> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
-
 Question (2026-11-19): on every set of the picking panel (docs/picking-benchmark.md),
 what share of the reference particles does each picker recover after one fixed 2D classification and one fixed class
 selection, at the same precision? A measurement: no Celeris default is changed in this phase.
 
 Code: `scripts/picking/h2h.py` (setup, Celeris arms, external picks, the 2D chain, scores; usage in its docstring).
-Records `records/data/picking-vs-cryosparc-first-pass.json` and
-`records/data/picking-vs-cryosparc.json` (see Results; no paths: `scripts/public_record.public_arguments`,
+Records `records/data/picking-vs-cryosparc-first-pass-2026-11-19.json` and
+`records/data/picking-vs-cryosparc-2026-11-19.json` (see Results; no paths: `scripts/public_record.public_arguments`,
 cases by ID). This protocol was committed before any run (commit named in the Results section).
 
 ## Cases
@@ -20,14 +18,14 @@ mapping is private (the work directory's `private/cases.json` on the compute hos
 |---|---|---|---|---|
 | pk_d1 | development | 84 (42) | curated set (manual + 2D) | 180 |
 | pk_d2 | development | 29 (14) | curated set (manual + 2D) | 150 |
-| pk_d3 | development | 100 (50) | an in-house refinement's particles | 150 |
+| pk_d3 | development | 100 (50) | the particles of a refinement of our own data | 150 |
 | pk_h1 | held out, seen | 24 (12) | a refined set (picked by another learned picker + 2D) | 150 |
 | pk_h2 | held out, seen | 300 (150) | curated set (manual + 2D) | 150 |
 | pk_h3 | held out, seen | 295 (147) | curated set (manual + 2D) | 100 |
 | pk_h4 | held out, seen | 300 (150) | the same refinement as pk_d3 (same sample, other micrographs) | 150 |
 
 Not run: the panel's dense D7 tuning set (its full-size micrographs are gone; only the 4 A/px copies remain) and the
-in-house C3 set (no reliable reference: the panel scores it downstream only).
+our C3 set (no reliable reference: the panel scores it downstream only).
 
 Development vs held out. `git log -S '<accession or set label>'` over celeris/picking.py, deeppick.py, picknet.py,
 regions.py, pipeline.py, tm2d.py (2026-11-19, the labels in the private mapping):
@@ -109,16 +107,16 @@ differences below 0.03 are not called.
 ## Results (2026-11-19; protocol commit be727858, harness 4237beb9, celeris/ as main eb3f6fee)
 
 **cryoSPARC arms not run.** cryosparc-tools 5.0.3 on the cryoSPARC workstation has no saved session ("authentication
-not provided or expired"). Needed: `python -m cryosparc.tools
+not provided or expired"); per the brief this needs the owner, not a work-around. Needed: `python -m cryosparc.tools
 login` (master http://localhost:61000) as the workstation user, or CRYOSPARC_EMAIL / CRYOSPARC_PASSWORD in the run's
 environment. Then per set `h2h.py cryosparc SET --mode blob|tmpl --gpu 0 --project-dir <own dir>`, `h2h.py external SET
-csblob|cstmpl <particles.cs> --mics-cs <inspected.cs> --seconds S`, `h2h.py chain SET csblob OP` and `h2h.py chain SET cstmpl OP`, `h2h.py report`
+csblob|cstmpl <particles.cs> --mics-cs <inspected.cs> --seconds S`, `dispatch.py chain csblob,cstmpl`, `h2h.py report`
 (the cryoSPARC path of the harness is written against the 5.0.6 job specs but has not run). The W5 comparison
 ("recall >= cryoSPARC's at the same 2D-selected precision") is therefore open; what follows is the Celeris arms and
 Topaz pretrained through the same chain.
 
-Record `records/data/picking-vs-cryosparc-first-pass.json` (this run, with pk_h3 at the wrong pixel; the
-later `records/data/picking-vs-cryosparc.json` holds the same Celeris and Topaz values for the other six
+Record `records/data/picking-vs-cryosparc-first-pass-2026-11-19.json` (this run, with pk_h3 at the wrong pixel; the
+later `records/data/picking-vs-cryosparc-2026-11-19.json` holds the same Celeris and Topaz values for the other six
 sets, pk_h3 re-run at the correct pixel and the cryoSPARC arms; every arm: pick-level AP and curve, both
 operating points' before / after / oracle numbers, the after-2D curve, times). Columns: picks per scored micrograph at
 the operating point; recall before 2D; recall and precision after the rule; after-2D recall at precision 0.5 / 0.6 /
@@ -129,7 +127,7 @@ host). Own operating point; the 2x rows are in the record.
 | case | arm | picks / mic | R before | R after | P after | R at P .5 / .6 / .7 | AP | s / mic |
 |---|---|--:|--:|--:|--:|--:|--:|--:|
 | pk_d1 | C-blob | 817 | .79 | .11 | .85 | .77 / .77 / .74 | .58 | 0.41 |
-| | C-tmpl | 1144 | .90 | .27 | .90 | .88 / .87 / .86 | .64 | 0.34 |
+| | C-tmpl | 1144 | .90 | .26 | .90 | .88 / .87 / .86 | .64 | 0.34 |
 | | DP-gen | 715 | .87 | .27 | .90 | .85 / .85 / .85 | .78 | 0.29 |
 | | DP-rt | 504 | .63 | .06 | .79 | .63 / .63 / .63 | .68 | 0.20 (+70 s training) |
 | | Topaz-pre | 764 | .73 | .10 | .84 | .70 / .70 / .68 | .56 | 0.76 |
@@ -138,10 +136,10 @@ host). Own operating point; the 2x rows are in the record.
 | | DP-gen | 430 | .82 | .79 | .37 | .61 / .51 / .46 | .66 | 0.37 |
 | | DP-rt | 660 | .85 | .81 | .26 | .49 / .47 / .18 | .58 | 0.30 (+63 s) |
 | | Topaz-pre | 161 | .37 | .36 | .47 | .35 / .30 / 0 | .31 | 0.73 |
-| pk_d3 | C-blob | 135 | .80 | .80 | .28 | .20 / .20 / .20 | .49 | 0.20 |
+| pk_d3 | C-blob | 135 | .80 | .80 | .27 | .20 / .20 / .20 | .49 | 0.20 |
 | | C-tmpl | 247 | .87 | .82 | .16 | .14 / .14 / .14 | .30 | 0.21 |
 | | DP-gen | 138 | .89 | .86 | .35 | .43 / .43 / .13 | .64 | 0.13 |
-| | DP-rt | 211 | .89 | .87 | .20 | .22 / .22 / .22 | .57 | 0.10 (+66 s) |
+| | DP-rt | 211 | .88 | .87 | .20 | .22 / .22 / .22 | .57 | 0.10 (+66 s) |
 | | Topaz-pre | 84 | .70 | .65 | .43 | .51 / .11 / .11 | .51 | 0.27 |
 | pk_h1 | C-blob | 287 | .79 | .58 | .67 | .79 / .66 / .58 | .59 | 1.03 |
 | | C-tmpl | 233 | .71 | .67 | .74 | .71 / .71 / .67 | .66 | 1.28 |
@@ -152,7 +150,7 @@ host). Own operating point; the 2x rows are in the record.
 | | C-tmpl | 700 | .94 | .89 | .73 | .90 / .89 / .89 | .53 | 0.17 |
 | | DP-gen | 266 | .93 | .86 | .55 | .91 / .85 / .78 | .70 | 0.19 |
 | | DP-rt | 378 | .95 | .89 | .60 | .89 / .88 / .84 | .77 | 0.12 (+82 s) |
-| | Topaz-pre | 268 | .84 | .82 | .49 | .79 / .67 / .07 | .56 | 0.61 |
+| | Topaz-pre | 268 | .84 | .81 | .49 | .79 / .67 / .07 | .56 | 0.61 |
 | pk_h3 | C-blob | 190 | .81 | .79 | .23 | .44 / .25 / 0 | .37 | 0.18 |
 | | C-tmpl | 313 | .81 | .79 | .14 | .40 / .15 / .15 | .35 | 0.19 |
 | | DP-gen | 110 | .66 | .64 | .33 | 0 / 0 / 0 | .28 | 0.15 |
@@ -196,7 +194,7 @@ sets). Oracle (truth-judged classes) recall / precision, own point, best Celeris
   times are the start-up; DP-rt adds 33 - 82 s of training on the even half. Topaz-pre 0.23 - 1.24 s per micrograph
   (other host).
 
-Not done: cryoSPARC arms (login); one seed per arm; the panel's dense D7 set (micrographs gone) and the in-house C3
+Not done: cryoSPARC arms (login); one seed per arm; the panel's dense D7 set (micrographs gone) and our C3 set
 set (no reference).
 
 **Correction (2026-11-19, picking-vs-topaz-3d.md).** pk_h3's micrographs are at 1.345 A/px (the public entry's aligned
@@ -246,7 +244,7 @@ Re-measured on the corrected set with the original procedures (old -> new AP / r
   held-out delta on 10345 is +.016 (was -.006; picknet.py / deeppick.py / wiki updated).
 - Region map held out (regions_heldout.py): truth kept 100 % (unchanged), picks removed at P(ice) 0.05 0.2 % -> 0.0 %.
 - CryoTransformer, CryoSegNet and crYOLO were not re-run: their drivers ran on the A100 cluster (<host>), which this
-  session cannot reach (no key for the account), and none of them takes the pixel size -
+  session cannot reach (no key for the account; the owner's login is needed), and none of them takes the pixel size -
   CryoTransformer and CryoSegNet read the image only, crYOLO its box in pixels (148.6 px either way: 100 / 0.673 and
   199.85 / 1.345). Their 10345 cells (.193 / .165 / .303) are kept on that ground; unverified until the drivers can be read.
 - The A100 time row for 10345 (Topaz 1.22 s per micrograph) was measured at S 12 and is not re-measured (Topaz now
@@ -273,7 +271,7 @@ the same at either pixel; crYOLO (`ext_run.cryolo`): box = round(diameter / pixe
 (.193 / .165 / .303) stand; no rerun needed. Topaz in that driver: S = round(8 / pixel), 12 at the wrong pixel, 6 now:
 re-measured above (.436 -> .438).
 
-## cryoSPARC arms (2026-11-19; harness commits 05f1d4d7 - this one)
+## cryoSPARC arms (2026-11-19, the owner's login; harness commits 05f1d4d7 - this one)
 
 cryoSPARC v5.0.6 through cryosparc-tools 5.0.3, a project of its own on the same workstation. Per set: Import
 Micrographs (the panel's files, pixel, kV, Cs) -> Patch CTF -> Blob Picker (0.8 / 1.2 d) and Template Picker (the same
@@ -367,7 +365,7 @@ micrographs and chain; one Class2D seed (0).
 - Accepted: `template_ctf` / the step become the default in a separate commit with a settings version + migrate;
   otherwise the setting stays opt-in and off.
 
-### Follow-up results (2026-11-20; code 0dc37452 / cceace87 merged with main; record picking-vs-cryosparc-followups.json)
+### Follow-up results (2026-11-20; code 0dc37452 / cceace87 merged with main; record picking-vs-cryosparc-followups-2026-11-20.json)
 
 **(a) pk_h1 at the matched count, three Class2D seeds** (CS-blob after 2D; the best Celeris arm's recall at CS-blob's
 precision of the same seed):
@@ -405,7 +403,7 @@ current template pick re-timed beside them: identical picks, AP equal to C-tmpl'
 - First verdict: accepted (`template_ctf` made the default).
 - **Re-measured after a fix, then rejected.** The run above applied |CTF| to the unrotated templates, so an astigmatic
   CTF turned with each in-plane copy. With the filter applied after the rotations (fixed in the micrograph frame;
-  arm tmpl_cf, record picking-vs-cryosparc-followups.json `b_fixed`):
+  arm tmpl_cf, record picking-vs-cryosparc-followups-2026-11-20.json `b_fixed`):
 
   | case | C-tmpl AP | c (first) | cf (fixed) | 2x gap: C-tmpl / c / cf (CS-tmpl) | own point: C-tmpl / c / cf | s / mic cf |
   |---|--:|--:|--:|--:|--:|--:|
@@ -468,3 +466,271 @@ the rejection after the rotation fix (.300 -> .247) were both decisions inside t
   reaches only .16 - .23 there).
 - **Accepted**: `template_ctf` is the template pick's default from PickSettings VERSION 3 (separate commit); Pick jobs
   made before keep the value they ran with.
+
+## The pk_h1 blob gap re-examined (2026-12-22)
+
+Question: a check of 2026-12-21 (code of main 2026-12-21, own operating point, Class2D seed 0) read the automatic blob
+pick's recall after 2D at CS-blob's precision on pk_h1 as .57 against CS-blob's .63 (this record's value), saw fewer
+blob picks per micrograph than in November, and C-blob's precision after the scripted class selection on pk_h2 at .46
+against .72 here in November. Where does the blob pick lose? Rules were judged on pk_d1 - d3 and the seen panel sets
+pk_h2 - h4; pk_h1 is the case of the question and chose no rule. Code: main 352114b36 (blob picking as 0.4.4: shape
+vote, phase-randomised null copies, threshold floors). Harness unchanged (scripts/picking/h2h.py; own operating point,
+Class2D K 50, the scripted rule; recall / precision against the deposited particles within 0.25 d).
+
+**Where the truth particles go** (odd micrographs; each deposited particle by the best candidate within 0.5 d: none
+there = never proposed; matched only between 0.25 and 0.5 d = off-centre; matched but removed by ice / std / mean =
+filtered; matched but below the automatic threshold = below threshold; AP of the ranked candidates):
+
+| case | arm | AP | kept R / P | never proposed | off-centre | filtered | below threshold |
+|---|---|--:|--:|--:|--:|--:|--:|
+| pk_d1 | C-blob | .580 | .763 / .657 | .015 | .098 | .011 | .112 |
+| pk_d1 | CS-blob | .388 | .756 / .389 | .160 | .083 | 0 | 0 |
+| pk_d2 | C-blob | .525 | .656 / .417 | .022 | .147 | .001 | .175 |
+| pk_d2 | CS-blob | .183 | .628 / .167 | .151 | .221 | 0 | 0 |
+| pk_d3 | C-blob | .501 | .741 / .427 | .016 | .046 | .016 | .180 |
+| pk_d3 | CS-blob | .099 | .598 / .094 | .035 | .366 | 0 | 0 |
+| pk_h1 | C-blob | .609 | .806 / .587 | .027 | .057 | .001 | .108 |
+| pk_h1 | CS-blob | .456 | .834 / .443 | .087 | .079 | 0 | 0 |
+| pk_h2 | C-blob | .498 | .931 / .383 | .014 | .047 | .001 | .007 |
+| pk_h2 | CS-blob | .337 | .862 / .150 | .065 | .073 | 0 | 0 |
+| pk_h3 | C-blob | .369 | .804 / .255 | .014 | .108 | 0 | .074 |
+| pk_h3 | CS-blob | .168 | .759 / .089 | .131 | .111 | 0 | 0 |
+| pk_h4 | C-blob | .516 | .753 / .452 | .021 | .048 | .017 | .161 |
+| pk_h4 | CS-blob | .100 | .602 / .093 | .034 | .364 | 0 | 0 |
+
+(CS-blob's "below threshold" is 0 by construction: its arm holds only its kept picks.) The detector, the diameter rule,
+the duplicate suppression and the filters lose little (never proposed .014 - .027, filtered <= .017); the ranking is
+better than CS-blob's on all seven sets (AP), and the picks are better centred on six. What the blob pick loses is the
+automatic threshold (below threshold .07 - .18 on six sets).
+
+**The threshold.** On pk_h1 the loss sits in 2 of the 12 micrographs (thresholds 2.23 / 2.25 against the floor 1.75 on 7
+others; recall .42 / .58 there against .80 - .95 on the other ten). The same on pk_d1: 11 of 42 micrographs with
+thresholds 1.91 - 2.40 and recall .48 - .73. These micrographs hold as many particles as the rest but at lower contrast
+(deposited particles' z 2.70 against 2.79), so the null copies' excess E (the threshold's count rule, keep 4 x E) is
+smaller. On the crowded sets E does not follow the particle count (correlation of E with the deposited count per
+micrograph: pk_d1 .06, pk_h1 -.23; pk_d2 .84, pk_h2 .89, pk_h3 .72). Candidates between the job's median threshold and a
+strict micrograph's own are particles at .15 - .56 on pk_d1 / pk_h1, and at .00 - .13 on the strict micrographs of pk_h2
+/ pk_h3 (near-empty micrographs), .09 - .22 on pk_d2. The label-free quantities at hand do not tell the two kinds apart:
+real-to-null peak ratio in that score band .44 - .71 (pk_d1), .69 - .99 (pk_h1), .35 - .95 (pk_h3), .52 - .83 (pk_h2);
+the same ratio above the micrograph's threshold overlaps as well.
+
+Rules tried offline on the stored candidates (recall / precision of kept picks, development and seen sets; the
+candidates made again with each job's settings, so the first row differs from the job's own picks above by up to .015):
+
+| rule | pk_d1 | pk_d2 | pk_d3 | pk_h2 | pk_h3 | pk_h4 |
+|---|---|---|---|---|---|---|
+| as now | .763 / .642 | .654 / .418 | .741 / .431 | .931 / .386 | .804 / .255 | .756 / .456 |
+| capped at the job's median threshold | .794 / .620 | .698 / .377 | .783 / .336 | .931 / .381 | .814 / .222 | .787 / .366 |
+| capped where the micrograph has a significant excess | .794 / .620 | .684 / .390 | .742 / .422 | .931 / .381 | .811 / .227 | .771 / .434 |
+| capped at a job-pooled threshold (all micrographs' peaks and copies, the same two rules) | .793 / .621 | .692 / .382 | .773 / .361 | .931 / .381 | .811 / .232 | .779 / .385 |
+| capped where E >= 0.5 x the job's median E | .788 / .622 | .676 / .402 | .774 / .365 | .931 / .385 | .812 / .229 | .775 / .403 |
+| no min_score floor | .773 / .630 | .654 / .418 | - | .935 / .336 | - | - |
+
+Every cap gains recall on the crowded sets (pk_d1 +.03; pk_h1 .804 -> .867 at precision .580 -> .565) and costs
+precision on the sparse ones (pk_d3 up to -.095, pk_h4 -.090, pk_h3 -.033) for recall gains of at most .04 at a marginal
+precision of .01 - .15. After 2D (three Class2D seeds, cap where E >= 0.5 x median E): pk_d1 recall after 2D at .6 / .65
+/ .7 .763 / .762 / .739 -> .788 / .779 / .759, oracle .712 / .856 -> .726 / .853; pk_h3 oracle .538 / .658 -> .492 /
+.670 (seeds .548 / .583 / .482 against .457 / .496 / .524), the curve too seed-dependent to read (sd .09 / .25 at .6);
+pk_h2 adds four picks on 150 micrographs, the differences there are Class2D seeds (the same picks gave .776 / .863 at .6
+on two seeds). The cap helps the crowded development set and costs recall in good classes on pk_h3.
+
+**After 2D at pk_h1, Class2D seeds 0 - 4** (2x is not needed: the gap was read at the own point): recall after 2D at
+precision .6 / .65 / .7 (the after-2D curve: classes taken best first by class resolution):
+
+| arm | rule R / P (mean) | oracle R / P (mean) | .6 | .65 | .7 (min - max) |
+|---|---|---|--:|--:|---|
+| C-blob | .648 / .684 | .733 / .706 | .797 (sd .010) | .734 | .591 (.400 - .746) |
+| CS-blob | .650 / .608 | .717 / .655 | .714 (sd .055) | .660 | .058 (.000 - .175) |
+| DeepPick general | .790 / .607 | .815 / .683 | .810 (sd .093) | .691 | .279 (.000 - .744) |
+
+Measured as the gap was (C-blob's recall after 2D at the precision of CS-blob's scripted selection, per seed): CS-blob
+.726 / .357 / .832 / .724 / .611 at precision .669 / .637 / .453 / .663 / .618 (seeds 0 - 4), C-blob .659 / .781 / .806
+/ .763 / .790 at those precisions (DeepPick general .613 / .457 / .937 / .596 / .898); means .650 / .760 / .700. CS-blob
+leads on seeds 0 and 2, C-blob on 1, 3 and 4. The .57 / .63 reading was one seed of this spread; at CS-blob's November
+precision (.688) C-blob gives .659 / .746 / .449 / .749 / .661 and CS-blob .291 / 0 / .514 / 0 / .117. pk_h2 (three
+seeds): C-blob .867 / .861 / .857 at .6 / .65 / .7, CS-blob .769 / .764 / .668; the rule's precision (C-blob .50 over
+the seeds, .72 in November; CS-blob .65) is the rule's: C-blob's junk classes now report 14 - 15 Å, at the rule's 15 Å
+limit (CS-blob's 17 - 18 Å), while the classes ranked by resolution separate as before (the curve above; the oracle's
+precision .79, CS-blob .73).
+
+**Fewer picks per micrograph.** The floors (min_score 1.75, noise_floor 0.3) and the eight null copies keep fewer
+candidates than in November; kept recall moved by -.06 to +.03 (pk_h1 .794 -> .806, pk_h2 .903 -> .931, pk_d1 .792 ->
+.763, pk_d3 .80 -> .74) and kept precision rose (pk_d1 .57 -> .66, pk_d3 .28 -> .43).
+
+**DeepPick.** The general model ranks better than the blob on six of seven sets (AP .63 - .78 against .50 - .61) and
+fails pk_h3 (AP .274 against .369, off-centre .243); after 2D on pk_h1 it is level with the blob at .6 (.810 against
+.797, its seed spread .093), behind at .65 and .7, and varies more between Class2D seeds. With the EMPIAR study
+(deeppick-default-2026-11: weak on a tilted collection and on a small particle in a micelle) the guides' route stands:
+the automatic blob pick first, the general model as an alternative for crowded, large particles, DeepPick or templates
+from a first 2D selection after it.
+
+**Verdict.** No change to the blob threshold: no cap was better on every set, and the pk_h1 gap is within the Class2D
+seed spread (C-blob ahead on three of five seeds at CS-blob's own precision, mean .760 against .650). Where the blob
+loses is the per-micrograph count rule on crowded micrographs of low contrast; a fix needs a particle-count estimate
+that the phase-randomised null does not give on crowded micrographs (open).
+
+## Re-measured at 0.4.4 (349fe1330f), 2026-12-28
+
+The comparison of this record measured again with the pickers of release 0.4.4 (code 349fe1330f): the blob pick with
+the threshold floors and null copies of 0.4.4 (as in "The pk_h1 blob gap re-examined"), the template pick with
+`template_ctf` on by default (amendment b2), and DeepPick's general network of 0.4.4, trained with a GE-binomial
+criterion on nine public CryoPPP sets (docs/training.md). Data file `records/data/picking-vs-cryosparc-044.json`; the
+earlier data files are unchanged.
+
+**What was run.** The four Celeris pickers on the odd micrographs at their defaults (C-blob, C-tmpl, DP-gen, and DP-rt
+retrained once from the selection rule's classes of the general picks on the even micrographs, as in the protocol),
+then the chain of every arm (Extract, Class2D K 50, the selection rule), comparator arms included, so that all arms
+share the chain code of 0.4.4. Reused from the runs of 2026-11-19 and not picked again: the cryoSPARC v5.0.6 Blob and
+Template Picker picks after Inspect Picks, the Topaz 0.3.20 pretrained picks, and the template stack T (both template
+pickers keep the same templates). Class2D seed 0 for every chain; seeds 1 and 2 at the 2x count for both template
+pickers on the six sets with templates (amendment b2) and for every arm on pk_h1 (follow-up (a)). The readings are
+those of the sections above: for each cryoSPARC picker its recall and precision after the rule; for each Celeris arm
+(and Topaz) the largest recall at a precision at least that high along the curve of its classes in class-resolution
+order. The data file keeps the set labels of the supplement (D1 - D3 = pk_d1 - pk_d3, N1 - N4 = pk_h1 - pk_h4).
+
+**Conditions.** One RTX PRO 4000 Blackwell, taken when that card had no process; the other GPUs of the workstation ran
+other jobs during the whole run. The picker times of this run are therefore not under the idle protocol of the
+sections above. The data file keeps them under a separate key (`s_per_mic_shared`) with that note; the picker times quoted below come
+from a separate timing run under the idle protocol.
+
+**Earlier rerun.** The same design at bd66951354 (2026-12-21, with the general network shipped before 0.4.4) gave the
+same value as this run for every quality number (recall, precision, AP, classes kept) of the C-blob, C-tmpl, Topaz and
+cryoSPARC arms (same picks; the chains identical on the same card); the picker times differ, both runs being on the
+shared workstation. Of the quality numbers only those of the two DeepPick arms differ; their values from that run are
+given below as the effect of the network change.
+
+**Recall after 2D at cryoSPARC's precision** (layout of "Recall after 2D at cryoSPARC's precision (the W5 target)";
+0.4.4 values, that table's values in brackets; bold: Celeris lower by more than .02; the template arm of the bracketed
+values ran without `template_ctf`):
+
+| case | CS-blob R / P | best Celeris (arm) | C-blob | CS-tmpl R / P | best Celeris (arm) | C-tmpl |
+|---|--:|--:|--:|--:|--:|--:|
+| pk_d1 | .710 / .723 (.695 / .631) | .877 dpgen (.866 tmpl) | .722 (.761) | .169 / .833 (.861 / .717) | .816 dprt (.861 tmpl) | **.114** (.861) |
+| pk_d2 | .588 / .184 (.602 / .175) | .877 tmpl (.850 dprt) | .656 (.662) | .900 / .152 (.893 / .153) | **.877** tmpl (.850 dprt) | **.877** (.813) |
+| pk_d3 | .376 / .086 (.344 / .076) | .916 tmpl (.893 dpgen) | .742 (.803) | .888 / .050 (.910 / .053) | .916 tmpl (.893 dpgen) | .916 (.873) |
+| pk_h1 | .632 / .689 (.630 / .688) | .765 tmpl (.701 tmpl) | .661 (.578) | .452 / .516 (.207 / .534) | .858 dprt (.904 dpgen) | .800 (.712) |
+| pk_h2 | .778 / .676 (.684 / .676) | .853 dpgen (.889 tmpl) | .830 (.824) | .870 / .544 (.837 / .608) | .901 tmpl (.889 tmpl) | .901 (.889) |
+| pk_h3 | .000 / .000 (.002 / .018) | .844 dpgen (.804 blob) | .804 (.804) | - | - | - |
+| pk_h4 | .360 / .426 (.233 / .418) | .753 blob (.689 dpgen) | .753 (.481) | .918 / .051 (.307 / .366) | .908 tmpl (.779 dpgen) | .908 (.640) |
+| 2x: pk_d1 | .717 / .693 (.698 / .706) | .881 dpgen (.842 dpgen) | .798 (.771) | .135 / .840 (.159 / .827) | .402 tmpl (.608 dpgen) | .402 (.327) |
+| 2x: pk_d2 | .497 / .262 (.458 / .269) | .789 tmpl (.798 dpgen) | .722 (.720) | .850 / .458 (.825 / .476) | **.714** tmpl (.668 dpgen) | **.714** (.386) |
+| 2x: pk_d3 | .235 / .162 (.189 / .134) | .840 tmpl (.847 dpgen) | .710 (.707) | .771 / .396 (.766 / .402) | .840 tmpl (.847 dpgen) | .840 (.369) |
+| 2x: pk_h1 | .389 / .651 (.543 / .694) | .589 dpgen (.209 dpgen) | **.262** (.157) | .846 / .610 (.430 / .602) | .895 tmpl (.838 blob) | .895 (.589) |
+| 2x: pk_h2 | .790 / .488 (.777 / .568) | .900 tmpl (.900 dprt) | .875 (.799) | .844 / .511 (.853 / .494) | .892 tmpl (.919 dpgen) | .892 (.889) |
+| 2x: pk_h3 | .015 / .034 (.015 / .028) | .784 dpgen (.707 blob) | .715 (.707) | - | - | - |
+| 2x: pk_h4 | .347 / .197 (.324 / .183) | .856 tmpl (.845 dpgen) | .723 (.691) | .552 / .572 (.476 / .705) | .558 tmpl (.300 tmpl) | .558 (.300) |
+
+**DeepPick: the general network shipped before 0.4.4 -> the 0.4.4 network** (pick-level AP; recall after 2D at
+CS-blob's precision, own operating point; the earlier values from the rerun of 2026-12-21):
+
+| case | DP-gen AP | DP-rt AP | DP-gen R at CS-blob's P | DP-rt R at CS-blob's P |
+|---|--:|--:|--:|--:|
+| pk_d1 | .779 -> .740 | .685 -> .790 | .859 -> .877 | .561 -> .821 |
+| pk_d2 | .657 -> .572 | .668 -> .543 | .822 -> .728 | .874 -> .741 |
+| pk_d3 | .638 -> .557 | .609 -> .502 | .886 -> .798 | .880 -> .870 |
+| pk_h1 | .758 -> .684 | .703 -> .612 | .417 -> .378 | .000 -> .181 |
+| pk_h2 | .695 -> .701 | .589 -> .737 | .871 -> .853 | .858 -> .841 |
+| pk_h3 | .274 -> .472 | .081 -> .158 | .656 -> .844 | .192 -> .245 |
+| pk_h4 | .631 -> .549 | .225 -> .322 | .643 -> .537 | .667 -> .611 |
+
+pk_d2 is the only one of the seven sets in the 0.4.4 network's training data; the earlier network was trained on
+pk_d1 - d3, which hold the protein of pk_h1 (pk_d1) and the sample of pk_h4 (pk_d3; "Development vs held out"). DP-rt
+was retrained on all seven sets: on pk_h3 the rule kept one class (20 A) of the general picks of the even half (606
+particles), where on 2026-11-19 it kept none.
+
+**Pick-level AP at 0.4.4** (all candidates by score, odd micrographs):
+
+| case | C-blob | C-tmpl | DP-gen | DP-rt | Topaz-pre | CS-blob | CS-tmpl |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| pk_d1 | .580 | .744 | .740 | .790 | .557 | .388 | .690 |
+| pk_d2 | .525 | .625 | .572 | .543 | .308 | .183 | .714 |
+| pk_d3 | .501 | .634 | .557 | .502 | .510 | .099 | .594 |
+| pk_h1 | .609 | .759 | .684 | .612 | .478 | .456 | .738 |
+| pk_h2 | .498 | .691 | .701 | .737 | .563 | .337 | .624 |
+| pk_h3 | .369 | - | .472 | .158 | .438 | .168 | - |
+| pk_h4 | .516 | .613 | .549 | .322 | .526 | .100 | .639 |
+
+Every arm but the two DeepPick arms has the AP recorded above for the same picks or picker: C-blob and CS-blob as in
+"The pk_h1 blob gap re-examined", C-tmpl as tmpl_cf in follow-up (b), Topaz pretrained as in the first table and the
+pk_h3 re-run (two decimals there).
+
+**Template pickers over three Class2D seeds** (the measure of amendment b2: recall after 2D at CS-tmpl's precision at
+the 2x count; mean gap = CS-tmpl's mean recall minus C-tmpl's; tmpl_cf's mean gap of amendment b2 in brackets):
+
+| case | CS-tmpl recall s0 / s1 / s2 | C-tmpl s0 / s1 / s2 | mean CS-tmpl / C-tmpl | mean gap (b2: tmpl_cf) |
+|---|--:|--:|--:|--:|
+| pk_d1 | .135 / .180 / .249 | .402 / .255 / .393 | .188 / .350 | -.162 (-.060) |
+| pk_d2 | .850 / .811 / .849 | .714 / .660 / .721 | .837 / .698 | +.139 (+.149) |
+| pk_d3 | .771 / .762 / .750 | .840 / .828 / .815 | .761 / .828 | -.066 (-.084) |
+| pk_h1 | .846 / .681 / .681 | .895 / .887 / .848 | .736 / .877 | -.141 (-.246) |
+| pk_h2 | .844 / .844 / .828 | .892 / .870 / .919 | .839 / .894 | -.055 (-.053) |
+| pk_h4 | .552 / .627 / .578 | .558 / .513 / .408 | .586 / .493 | +.093 (+.087) |
+
+**pk_h1 at the 2x count over three Class2D seeds** (follow-up (a); follow-up (a)'s values in brackets):
+
+| seed | CS-blob R / P | best Celeris (arm) | gap | C-blob |
+|---|--:|--:|--:|--:|
+| 0 | .389 / .651 (.543 / .694) | .589 DP-gen (.208 DP-gen) | -.200 (+.335) | .262 |
+| 1 | .601 / .646 (.539 / .628) | .872 C-tmpl (.764 DP-gen) | -.271 (-.225) | .811 |
+| 2 | .691 / .599 (.734 / .658) | .870 C-blob (.767 DP-gen) | -.178 (-.033) | .870 |
+
+### Reading at 0.4.4
+
+Ahead, behind and level as in the verdict above (a difference of more than .02); the protocol's reading rule calls no
+difference below .03 with one Class2D seed per arm, which covers pk_d2's -.023 and pk_h4's -.010 against the Template
+Picker and the picker-against-picker differences of .012 - .029 below.
+
+- **Own operating point.** The best Celeris picker reaches the Blob Picker's recall at its precision on all seven
+  sets (+.075 on pk_h2 to +.540 on pk_d3; on pk_h3 the rule kept no class of the Blob Picker's picks, so its precision
+  is 0 and the reading there counts all picks: a diagnostic), as on 2026-11-19 (+.07 to +.80). Against the Template
+  Picker it is ahead on four of six sets (pk_d1, pk_d3, pk_h1, pk_h2), level on pk_h4 (-.010) and behind on pk_d2
+  (-.023, at a precision of .15); on 2026-11-19 it was ahead on four, behind on pk_d2 (-.043) and level on pk_d3.
+- **Picker against picker.** C-blob against CS-blob: ahead on five of the six sets on which the rule kept classes of the
+  Blob Picker's picks, level on pk_d1 (+.012); on 2026-11-19 it was behind on pk_h1 (-.052), now ahead (+.029). C-tmpl
+  (now with `template_ctf`) against CS-tmpl: ahead on pk_d3 (+.028), pk_h1 (+.348) and pk_h2 (+.032), level on pk_h4
+  (-.010), behind on pk_d1 (-.055; the rule kept three classes of the Template Picker's picks at 10 A, precision .83)
+  and pk_d2 (-.023).
+- **Matched count** (2x, seed 0). Behind on one of the thirteen comparisons: pk_d2 against the Template Picker (.714
+  for C-tmpl against .850 at a precision of .46). The two other cells that were behind on 2026-11-19 are now ahead or
+  level: pk_h1 against the Blob Picker (.589 for DP-gen against .389; C-blob alone .262) and pk_h4 against the
+  Template Picker (.558 against .552).
+- So the W5 target is met at 0.4.4 except on pk_d2 against the Template Picker, at both operating points (one Class2D
+  seed), by the reading rule as on 2026-11-19. Read strictly (recall at least cryoSPARC's), pk_h4 against the Template
+  Picker at the own operating point misses as well (.908 against .918).
+- **Template pickers, three seeds.** C-tmpl's mean recall is higher than the Template Picker's on four of the six sets
+  (pk_d1, pk_d3, pk_h1, pk_h2; higher on each seed there) and lower on pk_d2 (on each seed) and pk_h4 (on two of three
+  seeds); the mean gap over the six sets is -.032 (-.034 for tmpl_cf in amendment b2). The template pick without
+  `template_ctf`, the other arm of amendment b2's acceptance rule, was not run again.
+- **pk_h1** (follow-up (a)). The best Celeris arm is ahead of the Blob Picker on all three seeds (gaps -.200, -.271,
+  -.178), and C-blob alone gives .262, .811 and .870: on this set of 12 scored micrographs one Class2D seed still does
+  not rank the pickers.
+- **DeepPick's general network of 0.4.4.** Its AP is lower than the earlier network's on five sets (pk_d1 -.039, pk_d2
+  -.085, pk_d3 -.081, pk_h1 -.074, pk_h4 -.082), higher on pk_h3 (+.198) and level on pk_h2 (+.006). All five lower
+  sets were in the earlier network's training data, directly (pk_d1 - d3) or by protein or sample (pk_h1, pk_h4); of
+  them only pk_d2 is in the 0.4.4 network's. Its recall after 2D at the Blob Picker's precision fell on five sets (by
+  .018 to .106) and rose on pk_d1 (+.018) and pk_h3 (+.188). DP-rt has a higher AP than DP-gen on pk_d1 (.790 against
+  .740) and pk_h2 (.737 against .701) and a lower one on the other five sets.
+- **pk_h3.** The rule kept at most one class per pick set at the own operating point (recall at most .021) and, at the
+  2x count, eleven classes of the Blob Picker's picks (recall .015, precision .034) and none of the others: as before,
+  every after-2D number on pk_h3 measures the rule, not the picker.
+- **The rule on pk_d1** kept 3 - 6 classes at 10 A from some pick sets and 21 - 32 classes at 15 A from others (3 - 9 at
+  10 A on 2026-11-19).
+
+**Picker times (idle protocol).** The times of the quality run were recorded while the other GPUs were busy and are not
+quoted. The blob, template and DeepPick general pickers were therefore timed again on 2026-12-28 at the same commit, on
+the same card, with no compute process on any GPU of the workstation and the load below 6 (checked for five minutes
+before each of three rounds and before every pick). Process time per micrograph, the process start included, median of
+the three rounds (the first round was the slowest, e.g. pk_h1 blob 0.875 s against 0.558 s in the next two):
+
+| set | blob | template | DeepPick general |
+|---|---|---|---|
+| pk_d1 | 0.524 | 0.355 | 0.481 |
+| pk_d2 | 0.621 | 0.557 | 0.443 |
+| pk_d3 | 0.258 | 0.204 | 0.168 |
+| pk_h1 | 0.558 | 0.550 | 0.367 |
+| pk_h2 | 0.428 | 0.420 | 0.593 |
+| pk_h3 | 0.336 | - | 0.217 |
+| pk_h4 | 0.170 | 0.081 | 0.133 |
+
+The blob and template pickers took 0.08 - 0.62 s per micrograph and DeepPick's general network 0.13 - 0.59 s (seconds
+per micrograph; values in `s_per_mic_idle`). The template pick without `template_ctf` was not run again.

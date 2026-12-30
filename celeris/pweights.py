@@ -34,8 +34,8 @@ Fit, for a refinement's particles at their poses:
       the narrow Gaussian the good 70 % ask for pulled them back to the mean) and each particle's B = its posterior
       mean minus the median particle's. Particles whose curves carry no information keep the population's mean; with
       no real spread between particles the prior concentrates on one value and every weight stays ~1. Up-weighting is
-      capped (W_CAP at the working box's Nyquist, the highest frequency any insertion reaches - the final
-      reconstruction goes to Nyquist - so at every frequency); the log reports the smallest and largest weights.
+      capped (W_CAP at the working box's Nyquist, above the highest frequency any insertion reaches - the final
+      reconstruction goes to b / 2 - 1 - so at every frequency); the log reports the smallest and largest weights.
 This is not a junk filter: a particle of pure noise has a flat likelihood in B and keeps the population's value
 (weight ~1); the weights only move particles whose signal is measured.
 The scale a is profiled, not applied: the contrast scale per particle is particle_scale's (Refine3D) or the poses
@@ -63,7 +63,7 @@ EM_ITERS = 1000
 MIN_QUARTER = 20                # particles a quarter needs for its map
 W_CAP = 4.0                     # no particle's weight above this times the typical particle's at any frequency: B is
                                 # capped at the working box's Nyquist, where a negative B weighs most (the grid's lower
-                                # B values give 1e7 at 1.7 A; the insertions reach Nyquist in the last reconstruction,
+                                # B values give 1e7 at 1.7 A; the insertions reach b / 2 - 1 in the last reconstruction,
                                 # past the fit's band; down-weighting is not capped)
 PEAK_B3 = 64.0                  # bytes per voxel of the band box (bs^3, bs <= the working box) at pad 1 while the quarter
                                 # maps are made (_pad_for's 2 x 96 + 64 at pad 2, / 8; the real maps, mask, shell
@@ -197,7 +197,8 @@ def _fit(clf, idx, A, t, half, sym, ctf_rows, res_a, mask, diameter_a, weight, s
             maps.append(v.real())
             v.free_acc()
         vq = None
-        f = ab.corrected_masked_fsc(maps[0], maps[1], msk).float().nan_to_num(0).clamp(0, 1)
+        # (two particle groups of one half, not the job's two halves: no shared band - the rule as released)
+        f = ab.corrected_masked_fsc(maps[0], maps[1], msk, shared_k=0).float().nan_to_num(0).clamp(0, 1)
         fsc_q.append(f.cpu())
         maps = [m_ * msk for m_ in maps]
         sh3 = torch.round(kgrid3(bs, dev)).long().clamp(max=len(f) - 1)

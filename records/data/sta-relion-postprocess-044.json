@@ -1,0 +1,244 @@
+{
+ "record": "sta-public (EMPIAR-10164 case A, workflow from the movies)",
+ "what": "relion_postprocess (RELION 5.0.1) on the final half maps of the sta-public case A arms (C-def = shipped preset, two runs; C-same = same settings arm), with the RELION 5 tutorial's FSC mask (mask_fsc of its PostProcess job079), --auto_bfac --autob_lowres 10; and the tutorial's own final half maps (Reconstruct job078) through relion_postprocess with the same mask and options",
+ "commit_celeris_arms": "ecf3711c914684011a2e6d34d3b124bfb5891be9",
+ "celeris_arms": {
+  "apix": 1.350000023841858,
+  "box": 192,
+  "options": "--mask mask_fsc --auto_bfac --autob_lowres 10 (tutorial job079)",
+  "relion_version": "RELION version: 5.0.1-commit-f6d3ad",
+  "arms": [
+   {
+    "arm": "A_cdef_s0",
+    "relion_final_resolution_a": 3.366,
+    "relion_printed": "+ FINAL RESOLUTION:              3.36623",
+    "relion_interpolated_143_a": 3.327,
+    "relion_bfactor": -84.72,
+    "scorer": {
+     "i143": 3.408,
+     "shell143": 3.411,
+     "fsc_45_35": 0.5045,
+     "bridge_would_fire": false
+    },
+    "moved_to_frame_a": [
+     0.01,
+     -0.04,
+     -3.79
+    ],
+    "moved_to_frame_deg": 5.85,
+    "n_particles": 28808
+   },
+   {
+    "arm": "A_cdef_s1",
+    "relion_final_resolution_a": 3.366,
+    "relion_printed": "+ FINAL RESOLUTION:              3.36623",
+    "relion_interpolated_143_a": 3.338,
+    "relion_bfactor": -80.99,
+    "scorer": {
+     "i143": 3.374,
+     "shell143": 3.411,
+     "fsc_45_35": 0.4941,
+     "bridge_would_fire": false
+    },
+    "moved_to_frame_a": [
+     0.02,
+     -0.02,
+     -5.99
+    ],
+    "moved_to_frame_deg": 8.449,
+    "n_particles": 28777
+   },
+   {
+    "arm": "A_same_s0",
+    "relion_final_resolution_a": 3.651,
+    "relion_printed": "+ FINAL RESOLUTION:              3.6507",
+    "relion_interpolated_143_a": 3.613,
+    "relion_bfactor": -90.45,
+    "scorer": {
+     "i143": 3.64,
+     "shell143": 3.651,
+     "fsc_45_35": 0.2824,
+     "bridge_would_fire": false
+    },
+    "moved_to_frame_a": [
+     0.31,
+     0.11,
+     -12.97
+    ],
+    "moved_to_frame_deg": 5.161,
+    "n_particles": 22081
+   },
+   {
+    "arm": "A_same_s1",
+    "relion_final_resolution_a": 3.651,
+    "relion_printed": "+ FINAL RESOLUTION:              3.6507",
+    "relion_interpolated_143_a": 3.641,
+    "relion_bfactor": -99.44,
+    "scorer": {
+     "i143": 3.661,
+     "shell143": 3.703,
+     "fsc_45_35": 0.1992,
+     "bridge_would_fire": false
+    },
+    "moved_to_frame_a": [
+     -0.02,
+     0.01,
+     -2.52
+    ],
+    "moved_to_frame_deg": 3.08,
+    "n_particles": 22038
+   }
+  ]
+ },
+ "relion_tutorial": {
+  "source": "data file sta-hiv-relion-postprocess, block 'relion' (the tutorial's final half maps; RELION's own result, independent of any Celeris run)",
+  "mask": {
+   "name": "the RELION 5 tutorial's FSC mask (mask_fsc, the mask of its PostProcess job079; the same file by md5 for every pair)",
+   "box": 192,
+   "apix": 1.35,
+   "mask_share": 0.0441,
+   "solvent_mask_box_fraction": 10.682
+  },
+  "what": "RELION 5 tutorial final half maps (Reconstruct job078 of Select job077 at Polish job070), rerun through relion_postprocess",
+  "particles": 9038,
+  "relion_version": "5.0.1-commit-f6d3ad",
+  "postprocess_final_resolution_a": 3.323,
+  "fsc0143_interpolated_a": 3.3,
+  "fsc_band_a": [
+   4.29,
+   3.3
+  ],
+  "fsc_band_mean": 0.428,
+  "bfactor_used_for_sharpening": -82.7,
+  "randomise_phases_from_a": 7.005,
+  "solvent_mask_box_fraction": 10.682,
+  "guinier_fit": {
+   "slope": -20.6755,
+   "intercept": -8.2352,
+   "correlation": 0.8294
+  }
+ },
+ "map_model": {
+  "scorer": "record sta-public scorer (tomo_gap_score.py): PDB 5L93 docked once into EMD-50672's half-map average (the deposited RELION 5 tutorial map), each map aligned onto it, FSC in the model mask",
+  "A_cdef_s0": {
+   "arm": "A_cdef_s0",
+   "in_place": {
+    "i143": 3.401,
+    "shell143": 3.411,
+    "fsc_45_35": 0.5094,
+    "bridge_would_fire": false
+   },
+   "global_placement": {
+    "shift_a": [
+     -3.85,
+     0.05,
+     -8.95
+    ],
+    "angle_deg": 162.649,
+    "ncc_local": 0.1063,
+    "ncc_global": 0.0612,
+    "ncc_axis_sweep": 0.8227,
+    "used": "axis_sweep",
+    "axis_sweep_angle_deg": 24.0,
+    "axis_sweep_dz_a": -7.5
+   },
+   "framed": {
+    "i143": 3.364,
+    "shell143": 3.366,
+    "fsc_45_35": 0.5021,
+    "bridge_would_fire": false
+   },
+   "moved_to_frame_a": [
+    -0.0,
+    -0.0,
+    -0.98
+   ],
+   "moved_to_frame_deg": 0.2,
+   "model": {
+    "fsc05": 3.983,
+    "fsc_45_35": 0.4906,
+    "fsc_6_4": 0.6765
+   },
+   "moved_to_dock_a": [
+    -0.0,
+    -0.0,
+    -0.98
+   ],
+   "moved_to_dock_deg": 0.2
+  },
+  "A_cdef_s1": {
+   "arm": "A_cdef_s1",
+   "in_place": {
+    "i143": 3.351,
+    "shell143": 3.366,
+    "fsc_45_35": 0.4968,
+    "bridge_would_fire": false
+   },
+   "global_placement": {
+    "shift_a": [
+     0.02,
+     0.02,
+     -5.99
+    ],
+    "angle_deg": 51.535,
+    "ncc_local": 0.8182,
+    "ncc_global": 0.8225,
+    "ncc_axis_sweep": 0.8257,
+    "used": "axis_sweep",
+    "axis_sweep_angle_deg": 51.0,
+    "axis_sweep_dz_a": -3.45
+   },
+   "framed": {
+    "i143": 3.379,
+    "shell143": 3.411,
+    "fsc_45_35": 0.4961,
+    "bridge_would_fire": false
+   },
+   "moved_to_frame_a": [
+    0.01,
+    -0.0,
+    -2.6
+   ],
+   "moved_to_frame_deg": 0.6,
+   "model": {
+    "fsc05": 3.978,
+    "fsc_45_35": 0.4946,
+    "fsc_6_4": 0.6748
+   },
+   "moved_to_dock_a": [
+    0.01,
+    -0.0,
+    -2.6
+   ],
+   "moved_to_dock_deg": 0.6
+  },
+  "emd50672": {
+   "source": "data file sta-public-2026-12, case_A.arms.emd50672 (deposited, rescored with the same scorer)",
+   "framed": {
+    "i143": 3.305,
+    "shell143": 3.323,
+    "fsc_45_35": 0.5193,
+    "bridge_would_fire": false
+   },
+   "model": {
+    "fsc05": 4.009,
+    "fsc_45_35": 0.4687,
+    "fsc_6_4": 0.668
+   },
+   "global_placement": {
+    "shift_a": [
+     -0.01,
+     0.01,
+     -0.0
+    ],
+    "angle_deg": 179.966,
+    "ncc_local": 1.0001,
+    "ncc_global": 0.9997,
+    "ncc_axis_sweep": 0.9995,
+    "used": "local",
+    "axis_sweep_angle_deg": 0.0,
+    "axis_sweep_dz_a": 0.6
+   }
+  }
+ }
+}

@@ -161,8 +161,7 @@ the comparison with the Class2D's averages):
   measured inside the averages' mask (`diameter_a`), so set `diameter_a` close to the box to measure a particle that
   may be larger than the size it was classified with. When the classes holding at least 10 % of the particles reach
   the mask or the box, the size is only a lower bound and a warning says so; a size above the Class2D's mask is
-  warned too, with the particle size to classify and extract with. On beta-galactosidase (EMPIAR-10204) the measure
-  reads 174 Å.
+  warned too, with the particle size to classify and extract with.
 - **The same measure in Select**: a Select of 2D classes runs it by itself, on its classes averaged again from the
   Class2D's own particles without the 2D mask (a circle of 0.95 × the box, up to 2,000 particles per class), and adds
   `particle_size_a` and its warnings to the Select's summary.

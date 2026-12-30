@@ -1109,7 +1109,7 @@
     ['bond', 'Bond', 'bond lengths more than 4 σ from Engh & Huber (backbone, Cβ); counted bond by bond', false],
     ['angle', 'Angle', 'bond angles more than 4 σ from Engh & Huber (backbone, Cβ); counted angle by angle', false],
     ['disulfide', 'Disulfide', 'cysteine pairs that can close a disulfide but are not bonded (SG-SG ≤ 4.5 Å, Cβ-Cβ ≤ 5 Å, both χ1 able to reach it), or recorded as one and now apart', false],
-    ['ssgeom', 'SS geometry', 'disulfides with SG-SG more than 0.1 Å from 2.03 Å, a Cβ-SG-SG angle more than 16° from 104°, or |χ3| below 40°', false],
+    ['ssgeom', 'SS geometry', 'disulfides with SG-SG more than 0.1 Å from 2.05 Å, a Cβ-SG-SG angle more than 16° from 103.5°, or |χ3| below 40°', false],
     ['pucker', 'Pucker', 'RNA nucleotides whose sugar pucker (δ) disagrees with the distance of the 3′ phosphate from the glycosidic bond (≥ 2.9 Å: C3′-endo, below: C2′-endo; MolProbity, Chen et al. 2010)', false],
     ['clash', 'Clash', 'residues with a clash: two atoms overlapping by 0.4 Å or more (MolProbity\'s all-atom rule, hydrogens placed)', false],
     ['water', 'Water', 'waters nearer than 2.2 Å to an N / O or 2.8 Å to a C / S of another residue: inside that residue\'s density, not a water there', false],
@@ -1342,7 +1342,7 @@
     reg: ['Regularize', '', 'the sphere around it, geometry only (no map)'],
     delw: ['Delete water', '', 'the water removed (one edit: Undo brings it back)'],
     tug: ['Tug', 'u', 'tug mode: drag an atom into the density (the zone refines around it)'],
-    ssform: ['Form disulfide', 'Shift+S', 'the cysteine and its partner bonded (SG-SG 2.03 Å, Cβ-SG-SG 104°, χ3 ±90°), the SG atoms put where they reach, then refined with their neighbours until Accept']};
+    ssform: ['Form disulfide', 'Shift+S', 'the cysteine and its partner bonded (SG-SG 2.05 Å, Cβ-SG-SG 103.5°, χ3 ±90°), the SG atoms put where they reach, then refined with their neighbours until Accept']};
   function openKinds(open) {
     const k = new Set();
     for (const x of open) {

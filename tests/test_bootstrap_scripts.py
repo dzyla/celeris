@@ -7,6 +7,7 @@
 `python -m celeris.installer`, the uv choice, plain messages, line endings and file modes. CPU, no network: a stub `uv`
 on PATH prints what it was given."""
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -180,6 +181,15 @@ def test_android_stops_with_what_works(tmp_path, how):
     assert not (rel / ".celeris-bootstrap").exists()
 
 
+def test_downloaded_uv_is_one_release():
+    """Both launchers download the same fixed uv release (a new uv cannot change a published version's install)."""
+    sh = (ROOT / "install.sh").read_text(encoding="ascii")
+    ps1 = (ROOT / "install.ps1").read_text(encoding="ascii")
+    v_sh = re.search(r"^UV_VERSION=(\d+\.\d+\.\d+)$", sh, re.M).group(1)
+    assert f"$uvVersion = '{v_sh}'" in ps1
+    assert 'https://astral.sh/uv/$UV_VERSION/install.sh' in sh and "https://astral.sh/uv/install.sh" not in sh
+
+
 def test_ps1_minimum_uv_is_0_6():
     ps1 = (ROOT / "install.ps1").read_text(encoding="ascii")
     assert "([int]$Matches[1] -gt 0) -or ([int]$Matches[2] -ge 6)" in ps1
@@ -221,7 +231,7 @@ def test_windows_scripts():
     bat_t, ps1_t = bat.decode(), ps1.decode()
     assert 'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" %*' in bat_t
     assert "chcp 65001" in bat_t and "pause" in bat_t
-    assert "https://astral.sh/uv/install.ps1" in ps1_t and "UV_UNMANAGED_INSTALL" in ps1_t
+    assert "https://astral.sh/uv/$uvVersion/install.ps1" in ps1_t and "UV_UNMANAGED_INSTALL" in ps1_t
     assert "run --isolated --no-config --no-project --python 3.12 -- python -m celeris.installer @args" in ps1_t
     cwd = ps1_t.index("$env:CELERIS_INSTALL_CWD = (Get-Location -PSProvider FileSystem).ProviderPath")
     assert cwd < ps1_t.index("Set-Location -LiteralPath $PSScriptRoot")      # the folder it was started from

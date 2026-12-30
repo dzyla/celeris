@@ -161,7 +161,7 @@ def test_anisotropic_honors_cutoff_and_weighting(monkeypatch):
 
 def test_local_memory_budget_and_batch_equivalence(monkeypatch):
     from celeris import gpu
-    monkeypatch.setattr(gpu, "mem_get_info", lambda dev: (100 * 1024 ** 2, 200 * 1024 ** 2))
+    monkeypatch.setattr(gpu, "mem_get_info", lambda dev: (4 * 1024 ** 3, 8 * 1024 ** 3))   # (engine.gpu_free: less headroom)
     count, per = _batch_size(56, 49797, "cpu", 32, 2048)
     assert 0 < count < 2048 and count * per <= 32 * 1024 ** 2
     with pytest.raises(ValueError, match="working memory"):

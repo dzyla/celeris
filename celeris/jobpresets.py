@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import functools
 import json
 import os
 import re
@@ -117,6 +118,59 @@ BUILTIN: list[dict] = [
          # 10028 .765 -> .821, 10216 .647 -> .948, 10345 .312 -> .535, 10444 .099 -> .135, 10671 .124 -> .129;
          # 2D good share .875 -> .907, .648 -> .984, .432 -> .782, .241 -> .357, .431 -> .406; kept recall
          # 10028 .994 -> .955, 10345 .934 -> .817. Not the default: better on 2 sets where the rule needs 3.
+    dict(type="Pick", name="Crowded micrographs (learned confirmation)",
+         when="Crowded, high-contrast micrographs where the blob keeps too few of the touching particles.",
+         description="With the automatic threshold of the automatic blob, a candidate below the threshold is also kept "
+                     "where DeepPick's general network picks the same place. On crowded micrographs of high contrast "
+                     "this kept more real particles after 2D classification; on sparse micrographs of low contrast "
+                     "the extra picks were mostly junk and 2D classification did worse.",
+         values=dict(learned_confirm=True), version=5),
+         # records/benchmarks/picking-crowded-threshold.md, follow-up (opt-in, off by default): the rule taken through
+         # 2D classification (door5_4), without the micrograph agreement check (picking.CONFIRM_AGREE 0).
+         # Measured after 2D: rule door5_4 (general network, 4 scales, p >= .5, within .25 d, score >= min_score); the
+         # shipped rule adds the agreement gate (>= .4 of the kept picks, >= 5 kept: door5_4g4), offline picks identical
+         # on pk_d1, fewer elsewhere (pk_d2 4382 -> 4319, pk_h4 12243 -> 12115, pk_h3c 25170 -> 24842; not run
+         # through 2D). Picks kept recall / precision, then recall after 2D at precision .6 / .7 / .8 (3 Class2D
+         # seeds), as now -> door5_4:
+         #   pk_d1 (crowded) .763/.642 -> .787/.646; .763 .739 .688 -> .787 .763 .711
+         #   pk_h4 .756/.456 -> .786/.431; .378 .294 .176 -> .496 .308 .246
+         #   pk_d2 .654/.418 -> .705/.414; .447 .412 .396 -> .521 .465 .402 (oracle recall .443 -> .436)
+         #   pk_h2 unchanged within seeds; pk_d3 (sparse, low contrast) .176 .147 .147 -> .108 .108 .108;
+         #   pk_h3c oracle recall .528 -> .490 (6 seeds). Not a default: worse on pk_d3 and pk_h3c.
+         # The general network was trained on micrographs of pk_d1, pk_d2 and pk_d3 (training/picknet manifests):
+         # their numbers are optimistic; pk_h2, pk_h3c and pk_h4 are in no manifest.
+    # ---------------------------------------------------------------- TemplateMatch
+    # The default (no preset): the cascade with stage_cuts auto (gates scaled for small particles and, above 100 A, on
+    # micrographs whose expected sieve score is below 0.75 of the reference: tm2d EXPECT_SCALED_SHARE) and near_misses
+    # off (case K1, D2 at 3.5 A, one TITAN RTX: 197 s per micrograph with the share at 1.0 and near_misses on, 7.9 s
+    # with near_misses off, 3.4 s with the share at 0.75; recall 0.9817 / 0.9813 / 0.9771). Fast search keeps
+    # near_misses=False explicit so it stays the quick choice whatever the default. The "careful" numbers below are the
+    # cascade with the share at 1.0 and near_misses on (apoferritin without near misses: 0.73 at 4.2 s against 0.80 at
+    # 7.9 s, Blackwell). Measured on the RTX 4500 Ada unless named; recall of the exhaustive detections on the same micrographs /
+    # of the deposited particles, one-to-one within a quarter diameter; false picks on phase-randomised copies):
+    #   held-out apoferritin (O, 144 A, 16 mics, exhaustive on 4: 738): careful 0.80 / 0.41, 1 false on 16, 9.9 s;
+    #     Fast search 0.38 / 0.19, 0 on 16, 0.66 s; exhaustive 1.00 / 0.41 on 4, 4 false on 4, 263 s (RTX A5000)
+    #   60S on lamellae and 50S in cells (8 windows each): careful = Fast search (gates fixed by both rules):
+    #     0.93 / 0.95, 1 false on 8, 21 s; 0.96, 0 on 8, 11 s; exhaustive 4,666 s (Ada) and 4,471 s (Blackwell)
+    #   panel, own template / symmetry / diameter, 3 mics each, exhaustive on 1 (RTX PRO 4500 Blackwell), no false
+    #   pick on 3 copies anywhere: apoferritin (O, 130 A) Fast 0.44 / 0.37 at 1.3 s, careful 0.83 / 0.71 at 8.8 s,
+    #   exhaustive 0.91 of the deposited at 56 s; D7 proteasome (160 A, sieve share 0.88 - 0.90) Fast 0.79 / 0.82 at
+    #   2.6 s, scaled gates (stage_cuts scaled, the careful cascade) 0.91 / 0.90 at 9.4 s
+    #   (Blackwell), exhaustive 0.94 at 1,606 s; C8 channel (110 A) Fast 0.09 / 0.01, careful 0.69 / 0.11,
+    #   exhaustive 0.09 of the deposited (1,410 s); 80S 0.99 of the deposited both, 26 s
+    dict(type="TemplateMatch", name="Fast search",
+         when="Quicker cascade: fixed stage scores above 100 Å; finds fewer featureless particles.",
+         description="A quicker fast-mode search: the stage scores are lowered only for particles up to about 100 Å "
+                     "across, on every micrograph, and candidates just below the threshold are not searched again. "
+                     "Large particles with much detail (ribosomes) are found as with the default; featureless ones "
+                     "larger than about 100 Å (apoferritin, small channels) less completely.",
+         values=dict(stage_cuts="size", near_misses=False), version=8),
+    dict(type="TemplateMatch", name="Full search (exhaustive)",
+         when="Every orientation and defocus at every pixel: the reference search, minutes to hours per micrograph.",
+         description="The exhaustive search: every orientation and defocus value at every pixel of the micrograph, "
+                     "the reference the fast mode is measured against. It takes minutes per micrograph for small "
+                     "symmetric particles and hours for asymmetric ones or large images.",
+         values=dict(mode="exhaustive"), version=8),
     # ---------------------------------------------------------------- Extract
     dict(type="Extract", name="64 px for 2D cleanup",
          when='First 2D rounds (cryo-EM or negative stain): a 64 px box around the particle.',
@@ -138,7 +192,7 @@ BUILTIN: list[dict] = [
                      "on.",
          values={}, saved_apix=1.0, version=6,      # the user's recipe: Nyquist ~2 A. The automatic box (box_res_a 5 A)
                                                     # is large enough: beta-gal's gain flattened above a ~283 A box
-                                                    # (212 -> 283 A: 3.03 -> 2.99 A)
+                                                    # (212 / 283 / 340 A: 3.03 / 2.95 / 2.96 A; untraced-044 record)
          ask=["recenter"]),
     dict(type="Extract", name="Filament segments (Nyquist ~3.7 Å)",
          when='Filament segments for 2D, ab initio and the first refinements; not re-centred.',
@@ -147,8 +201,21 @@ BUILTIN: list[dict] = [
                      "re-centred: segments stay on their filament. Extract again without binning for the final "
                      "refinements.",
          values={}, saved_apix=1.83, version=6),    # TMV EMPIAR-13339: 0.91 A micrographs saved at 1.83 A,
-                                                    # 329 A box (particle 234 A = 1.3 x the 180 A width): C1 and
-                                                    # helical refinements 3.96 / 3.65 A (Nyquist) in ~22 s each
+                                                    # 329 A box (particle 234 A = 1.3 x the 180 A width), 19,105
+                                                    # segments: C1 refinement 4.01 A, helical 3.70 A (3.654 A
+                                                    # interpolated = Nyquist; tierc-r74-helical-starts record)
+    dict(type="Extract", name="Amyloid segments in long boxes",
+         when='Amyloid segments for the initial model from 2D classes: 1,300 Å boxes at 4 Å pixels.',
+         description="Segments of a filament Pick job in boxes 1,300 Å long (one and a half crossovers of up to 870 Å) "
+                     "saved at 4 Å pixels, for 2D classes whose rows are projections of the cross-section along the "
+                     "crossover. Not re-centred.",
+         values={}, raw_box_a=1300.0, saved_apix=4.0, version=6),
+    dict(type="Extract", name="Amyloid segments to refine (Nyquist ~3.6 Å)",
+         when='Amyloid segments for helical refinement: boxes 360 Å long at 1.8 Å pixels.',
+         description="Segments of a filament Pick job for helical refinement from an amyloid initial model: 360 Å "
+                     "boxes (three times a 120 Å filament, the central third carrying the screw symmetry) saved at "
+                     "1.8 Å pixels. Not re-centred.",
+         values={}, raw_box_a=360.0, saved_apix=1.8, version=6),
     # ---------------------------------------------------------------- Class2D
     dict(type="Class2D", name="Clean classes (more classes, 3 repeats)",
          when='A thorough cleaning round: 100 classes (from 25,000 particles), P(good) per particle.',
@@ -157,8 +224,8 @@ BUILTIN: list[dict] = [
                      "probability of being in a kept class. About 3x the time.",
          values=dict(n_classes=100, seeds=3)),      # K100 as RELION's tutorial run (benchmark-bgal-movies.md), INX-6
                                                     # was K80; seeds > 1: per-particle P(good) after selection (field
-                                                    # comment). Iterations: Class2D n_iter 0 = the engine's 25 at any
-                                                    # particle count (Params.n_iter 25 is not the engine's auto)
+                                                    # comment). Iterations: Class2D n_iter 0 = CLASS2D_ITERATIONS (25) at
+                                                    # any particle count (not the engine's automatic 25 / 40 by size)
     dict(type="Class2D", name="Large dataset (≥1M)",
          when='A million particles or more: every free GPU.',
          description="A million particles or more: the default 50 classes on every free GPU. The engine switches to "
@@ -173,6 +240,12 @@ BUILTIN: list[dict] = [
                      "in-plane angles turn with them.",
          values=dict(n_classes=30, one_way=True)),  # TMV EMPIAR-13339: K30 on 14,078 segments in 59 s, then
                                                     # ab initio 7.15 A from 29 of the 30 classes; one_way field comment
+    dict(type="Class2D", name="Amyloid segments (long boxes, tube from the filament width)",
+         when='2D classes of amyloid segments in long boxes, input of the amyloid initial model.',
+         description="2D classes of amyloid segments in boxes spanning a crossover: 30 classes, written turned one way, "
+                     "masked to a band 1.3 times the filament width the segments were picked with (centred only "
+                     "across it).",
+         values=dict(n_classes=30, one_way=True, helical_tube_a=-1.0)),
     dict(type="Class2D", name="Rare view vs look-alikes (wide shifts)",
          when='Sorting a few thousand particles of one view from look-alikes; not first cleanup.',
          description="A sorting round on a few thousand particles already narrowed to one view: 10 classes, and "
@@ -184,6 +257,12 @@ BUILTIN: list[dict] = [
                                                           # 250 A mask, trans_far 30 A), 6 seeds: K 10 the rare view's
                                                           # classes recall / purity 0.53 / 0.48 -> 0.75 / 0.63; K 50
                                                           # 0.48 / 0.62 -> 0.49 / 0.60 (Class2DSettings.trans_far_a)
+    dict(type="Class2D", name="More iterations (40)",
+         when='Single particles whose views or in-plane angles still mix after the default 25 iterations.',
+         description="40 iterations instead of the default 25: views and in-plane angles sorted more consistently on "
+                     "single-particle sets, at 1.4-1.6x the time. Not for filament segments.",
+         values=dict(n_iter=40)),                   # class2d-separation held-out cases (jobs_class2d CLASS2D_ITERATIONS
+                                                    # comment); filament segments (EMPIAR-10031) lost every class <= 20 A
     dict(type="Class2D", name="Final 2D for figures",
          when='Class averages to show: aligned to 4 Å so secondary structure shows.',
          description="Class averages to show (on full-resolution particles): 50 classes aligned to 4 Å instead of the "
@@ -195,7 +274,8 @@ BUILTIN: list[dict] = [
          when='The 2D classes suggest different structures, or junk that looks like particles.',
          description="Three maps, each from its own share of the 2D classes, particles sorted among them: when the "
                      "2D classes suggest different structures or junk that looks like particles.",
-         values=dict(n_models=3), version=5),       # seeds "independent" (the default): 70 % vs consensus 54 % sorted
+         values=dict(n_models=3), version=5),       # (band auto / sym_route auto take standard / direct with 3 models.)
+                                                         # seeds "independent" (the default): 70 % vs consensus 54 % sorted
                                                          # right on two simulated structures (abinitio.seed_rounds)
     # ---------------------------------------------------------------- Refine3D
     # The Refine3D goals: scripts/refine_presets_eval.py, same particles and start in every arm, map-model = mean FSC against
@@ -324,10 +404,12 @@ BUILTIN: list[dict] = [
                      "along it are searched within the priors in the first two iterations. An earlier helical "
                      "refinement's poses are kept.",
          values=dict(insertion="best", late_rescue_auto=False, helical_start="map", helical_search=True), version=12,
-         # Helical: TMV 11.6k segments at 1.83 A/px from the C1 poses in 22 s, FSC vs EMD-55006 0.92 at 4 A;
-         # helical_search: every start (1.399 / 22.01, 1.408 / 22.03, 1.42 / 21.6) refined to 1.3997 +- 0.0001 A /
-         # 22.036 deg (the nominal 1.408 A rise is off by the pixel size); the same settings ran the 0.91 A/px chain
-         # 2.95 -> 2.34 -> 2.33 A after CtfRefine
+         # Helical: TMV EMPIAR-13339, 19,105 segments at 1.8272 A/px from the C1 poses: 3.70 A (Nyquist);
+         # helical_search: the starts 1.399 / 22.01 and 1.408 / 22.03 (both hands) refined to 1.3995 A / 22.036 deg,
+         # FSC vs EMD-55006 0.986 - 0.988 at 4 A (the nominal 1.408 A rise is off by the pixel size); the start
+         # 1.42 / 21.6 stopped at its rise bound (1.3775 A / 21.60 deg; 0.27 at 4 A at the same reported resolution)
+         # (records/benchmarks/tierc-r74-helical-starts.md). The 0.91 A/px chain from such poses (six Refine3D and four
+         # CtfRefine, Ewald correction in the last two) reached 2.02 A on 13,124 segments (helical-rerun record)
          ask=["helical_rise_a", "helical_twist_deg", "helical_sym"]),
     dict(type="Refine3D", name="Helical refinement from a lattice start",
          when='Filament segments with a known helical symmetry and no 3D map yet.',
@@ -339,9 +421,10 @@ BUILTIN: list[dict] = [
          # helical_search on (rise / twist must be refined, not assumed); every
          # iteration as RELION's helical_symmetry_search, joined halves too, within helical_rise_min_a ... _twist_max_deg
          # (0: start +- 3 % / 3 deg; helical.BOUND_*) - an unresolved lattice is a log note, not a skip (the tau ridge)
-         # helical_start field comment: TMV 11.6k segments, lattice start: EMD FSC 0.84 at 4 A (as from the
-         # C1 map), 161 s - TMV: n_iter 15, helical_search off, 3.65 A (Nyquist at 1.83 A/px, FSC 0.5 3.70 A); "cylinder" (no lattice)
-         # stayed at 16-17 A without the join. With it (n_iter 22, 8 joined), same segments: EMD FSC at 4 A 0.825 vs 0.815, 335 vs 165 s
+         # TMV EMPIAR-13339, 19,105 segments at 1.8272 A/px: the lattice start with the lock (8 joined iterations)
+         # 3.70 A (Nyquist), FSC vs EMD-55006 at 4 A 0.984 / 0.979 (the two hands), as from the C1 poses (0.986 -
+         # 0.988); a featureless cylinder without the lock did not converge (29.9 A)
+         # (records/benchmarks/tierc-r74-helical-starts.md)
          ask=["helical_rise_a", "helical_twist_deg", "helical_sym"]),   # helical_outer_a 0: the filament Pick's width
     dict(type="Refine3D", name="Helical refinement from a cylinder (no reference)",
          when='Filament segments, no map: from a featureless cylinder, three random starts.',
@@ -354,9 +437,10 @@ BUILTIN: list[dict] = [
          # helical_search on (rise / twist must be refined, not assumed); every
          # iteration as RELION's helical_symmetry_search, joined halves too, within helical_rise_min_a ... _twist_max_deg
          # (0: start +- 3 % / 3 deg; helical.BOUND_*) - an unresolved lattice is a log note, not a skip (the tau ridge)
-         # MAVS EMPIAR-10031, 100 movies, 26,667 segments: 4.09 A (corrected), EMD-6428 score 0.61 (other hand 0.30), 1622 s;
-         # without the join 30 A; the lattice start on the same segments 4.09 A (0.60), but stuck at 23 A on 2 of 5 sets.
-         # TMV 11,582 segments: EMD-55006 FSC at 4 A 0.83 - 0.86 from 7 random starts (no join: 0.06, 17 A), 330 s. Synthetic
+         # MAVS EMPIAR-10031, 100 movies: from the cylinder 3.88 A on 91,845 segments (1,673 s), then CtfRefine and
+         # helical refinement 3.25 A on 91,724, map-model FSC 0.5 4.14 A vs 3J6J (records/benchmarks/helical-rerun.md).
+         # TMV 19,105 segments: EMD-55006 FSC at 4 A 0.989 / 0.985 (the two hands); without the lock 29.9 A, 0.045
+         # (records/benchmarks/tierc-r74-helical-starts.md). Synthetic
          # filament: 5 of 24 single starts a wrong map at the same resolution; 3 starts (helical_start_seeds) 8 of 8 right
          ask=["helical_rise_a", "helical_twist_deg", "helical_sym"]),
     # ---------------------------------------------------------------- HeteroRefine
@@ -378,12 +462,19 @@ BUILTIN: list[dict] = [
     # The presets themselves (the particle scale kept out of the classification with decoys), same data, one run each:
     #   rigid particle                        31.3k  3.92 A  0.447   61.5k  3.81 A  0.589
     #   membrane or flexible                  31.4k  3.70 A  0.682
+    # The lines above started from the standard refinement's poses (shifts kept). HeteroRefine uses no input poses
+    # (records/benchmarks/hetero-folds.md); measured so, same map + 2 decoys, no poses, one run each, 218 px box (HCN1 1.527, CB1 1.136 A/px), RTX PRO 4000 Blackwell 24 GB, job seconds:
+    #                                         HCN1 real class (39.4k)        CB1 real class (91.0k)
+    #   classification only                   21.8k  6.28 A  0.118  372 s    51.5k  4.42 A  0.338  363 s
+    #   rigid particle                        31.4k  4.32 A  0.359  464 s    50.2k  3.87 A  0.569  566 s
+    #   membrane or flexible                  26.8k  3.66 A  0.687  514 s    67.4k  3.75 A  0.621  687 s
+    # (decoy classes: 0.03 or less in 4.5 - 3.6 A; the old HCN1 refine runs had a 256 px box at 1.3 A/px)
     dict(type="HeteroRefine", name="Clean with decoys, then refine (rigid particle)",
          description="Your map plus two decoy classes, then the class that keeps your particles is refined alone with "
                      "the options that help a well-ordered particle: density-modified references, a contrast scale "
                      "per particle, sub-pixel shifts, a soft final iteration, noise spectra per micrograph, mask edges "
-                     "that tighten. The refined class reached 3.92 \u00c5 on HCN1 and 3.81 \u00c5 on CB1 (0.447 and 0.589 against "
-                     "their models); for a membrane protein the next preset did better (HCN1 0.682).",
+                     "that tighten. The refined class reached 4.32 \u00c5 on HCN1 and 3.87 \u00c5 on CB1 (0.359 and 0.569 against "
+                     "their models); for these membrane proteins the next preset did better (0.687 and 0.621).",
          values=dict(global_search=True, decoy_res_a=30.0, soft=False, class_refine_iters=8, subpixel=True,
                      particle_scale=True, ref_denmod=True, insertion="final", noise_groups="micrograph",
                      mask_tighten="edges"),
@@ -391,18 +482,12 @@ BUILTIN: list[dict] = [
     dict(type="HeteroRefine", name="Clean with decoys, then refine (membrane or flexible)",
          description="Your map plus two decoy classes, then the class that keeps your particles is refined alone with "
                      "every option of Refine3D's Membrane or flexible preset. Against an atomic model the refined "
-                     "class reached 0.682 on HCN1 (31.4k of 39k particles; Refine3D of all of them 0.714); the "
-                     "classification alone stops at 6.4 \u00c5 there.",
+                     "class reached 0.687 on HCN1 (26.8k of 39k particles) and 0.621 on CB1 (67.4k of 91k); the "
+                     "classification alone stops at 6.3 \u00c5 on HCN1.",
          values=dict(global_search=True, decoy_res_a=30.0, soft=False, class_refine_iters=8, subpixel=True,
                      particle_scale=True, ref_denmod=True, insertion="final", noise_groups="micrograph",
                      local_reg=True, local_reg_mask_floor=0.6, align_res_factor=2.0),
          special=dict(references=["decoy", "decoy"]), version=7),
-    dict(type="HeteroRefine", name="Separate conformations",
-         description="Two to four maps that differ (classes of a 3D classification or a multi-model ab initio, in the "
-                     "frame of the poses): each class refined locally from the poses, particles sorted among them.",
-         values=dict(global_search=False, soft=False), version=7),
-         # global_search field comment: off - all start from the poses' orientation (references in that frame);
-         # INX-6 HeteroRefine K3 "local, from the 3.61 A map x 3" (benchmark-inx6.md)
     # ---------------------------------------------------------------- Class3D
     dict(type="Class3D", name="See the diversity (K 5, 8 Å)",
          description="Five classes compared at 8 Å at the consensus poses: what different structures (and junk) the "
@@ -423,10 +508,10 @@ BUILTIN: list[dict] = [
          values=dict(n_classes=4, res_a=8.0, subtract=True), ask=["mask"], version=4),   # mask / subtract field comments
     # ---------------------------------------------------------------- LocalRefine
     dict(type="LocalRefine", name="High resolution",
-         when='The last local refinement of a region: everything measured to help it.',
+         when='The last local refinement of a region, judged against a model.',
          description="The last local refinement of a region: each particle at its 4 best poses, density-modified "
-                     "references of the region (in the focus mask), a contrast scale per particle. About 1.4x the time "
-                     "of the defaults. Judge it against a model: the half-map FSC gains more than the map does.",
+                     "references of the region (in the focus mask), a contrast scale per particle. Judge it against a "
+                     "model: the half-map FSC of density-modified references gains more than the map does.",
          values=dict(marginalize=4, particle_scale=True, ref_denmod=True, local_reg=False), version=8),
          # version 8: LocalRefine's defaults turned local_reg (its power chosen by held-out particles) on; this preset
          # keeps it off, as measured below ("this + local_reg" cost beta-gal 0.030 at power 1; the held-out power with
@@ -469,8 +554,9 @@ BUILTIN: list[dict] = [
     # ---------------------------------------------------------------- CtfRefine
     dict(type="CtfRefine", name="Defocus only (fast)",
          when='Per-particle defocus only: quick, optics known to be good.',
-         description="Per-particle defocus only, no optics fits: quick, for data whose optics are known to be good.",
-         values=dict(fit_tilt=False, fit_trefoil=False, fit_mag=False), version=3),
+         description="Per-particle defocus only, no optics fits and no B-factor per micrograph: quick, for data whose "
+                     "optics are known to be good.",
+         values=dict(fit_tilt=False, fit_trefoil=False, fit_mag=False, bfactor="off"), version=3),
                                                              # beta-gal defocus only: 4 s for 4,317 particles
                                                              # (benchmark-bgal-movies.md); INX-6: no aberrations found
     dict(type="CtfRefine", name="Report even aberrations",
@@ -484,18 +570,18 @@ BUILTIN: list[dict] = [
               'tests pass.',
          description="Every fit a measurement supports, at once: per-particle defocus, beam tilt, trefoil and "
                      "anisotropic magnification (the defaults), the even aberrations (spherical aberration error, "
-                     "4th-order astigmatism, tetrafoil), the astigmatism per micrograph and the Ewald sphere sign. The "
+                     "4th-order astigmatism, tetrafoil), the astigmatism and the B-factor per micrograph (the "
+                     "B-factor is a default) and the Ewald sphere sign. The "
                      "optics and the per-micrograph terms are applied only when they pass their held-out test on the "
                      "half sets; each particle's defocus is pulled toward its micrograph's fitted plane as far as it is "
                      "poorly measured, and the plane is applied as fitted. Not in it: the per-particle "
-                     "astigmatism (refused on both measured data sets), the per-micrograph B-factor (one data set "
-                     "gained, the other lost) and the phase shift (only with a phase plate).",
+                     "astigmatism (refused on both measured data sets) and the phase shift (only with a phase plate).",
          values=dict(fit_spherical=True, fit_astig4=True, fit_tetrafoil=True, astigmatism="micrograph",
                      ewald="auto"), version=3),
          # Replaces "Fit everything" (RETIRED; it also set astigmatism "particle" and bfactor "micrograph"):
          # CtfRefineSettings.bfactor / astigmatism comments - astigmatism particle refused on beta-gal (z -11) and HCN1
-         # (z -13.9); micrograph astigmatism beta-gal z 3.5 (+0.0015 refined); bfactor HCN1 refined 0.5825 -> 0.5863,
-         # beta-gal 0.5833 below the default 0.5854. fit_tilt / trefoil / mag left out: the defaults. phase_shift off:
+         # (z -13.9); micrograph astigmatism beta-gal z 3.5 (+0.0015 refined); bfactor micrograph: the default
+         # (CtfRefineSettings.bfactor). fit_tilt / trefoil / mag / bfactor left out: the defaults. phase_shift off:
          # beta-gal without a plate passed at z 9.4 and absorbed an amplitude-contrast mismatch; Zernike orders 3 / 4
     dict(type="CtfRefine", name="Wide defocus search (micrograph CTF far off)",
          when='Micrograph CTF fits far off (filaments, thick ice): ±6000 Å per particle.',
@@ -609,14 +695,16 @@ BUILTIN: list[dict] = [
     dict(type="TomoRefine3D", name="De novo from picks (bin 6)",
          when='A first map from picks without poses (spheres, blobs); no reference needed.',
          description="A first map from picks without poses (spheres, blobs): four short starts on one random quarter of "
-                     "the particles (at most 5,000), each from its own random in-plane angles, the one whose half "
-                     "maps agree best above 40 Å kept; then every particle: a search of every in-plane angle and "
+                     "the particles (at most 5,000), each from its own random in-plane angles, each half set "
+                     "keeping the start its own particles fit best above 40 Å; then every particle: a search of every in-plane angle and "
                      "axis directions within 30° of the picks' normal every 7.5°, origins within 40 Å, the half maps' "
                      "references shared below 40 Å, and local refinement. No reference map is needed. Set the "
                      "symmetry and the particle diameter.",
          values=dict(n_iter=14, res_start_a=60.0, sigma_tilt_deg=10.0, global_iters=5, global_step_deg=7.5,
                      global_cone_deg=30.0, global_offset_a=40.0, join_halves_a=40.0, denovo_starts=4,
                      denovo_particles=5000),
+         # (measured with the starts chosen by their half maps' FSC; each half's choice by its own particles' fit is not
+         # yet measured on this panel)
          # denovo_starts 4 / denovo_particles 5000 (pre-registered): EMPIAR-10164 TS_02/04/05 and TS_06/07/08 (six pick seeds each), bin-2 map-model 8-6 A
          # >= 0.40 in 6/6 + 6/6 seeds vs 2/6 + 5/6 for one start, medians .567 / .586 vs .381 / .502, de novo
          # 1.22 / 1.32 x the time; EMPIAR-10499 template picks within .005 of one start, 1.12-1.19 x
@@ -705,7 +793,7 @@ BUILTIN: list[dict] = [
     dict(type="MembraneSegment", name="Membrane with a protein layer (90 Å)",
          when="A membrane carrying a matrix or capsid layer (e.g. HIV-1 Gag VLPs).",
          description="Membranes with a protein layer on them are about twice as thick as a bilayer: segmented at a "
-                     "90 Å thickness. HIV-1 VLPs (RELION 5 tutorial, 47 annotated): 19 of 47 shells found at 90 Å, 1 of "
+                     "90 Å thickness. HIV-1 VLPs (RELION 5 tutorial, 47 annotated): 20 of 47 shells found at 90 Å, 0 of "
                      "47 at the default 45 Å.",
          values=dict(thickness_a=90.0)),            # thickness_a field comment (membranes.py); one data set
 ]
@@ -721,8 +809,8 @@ DEFAULT_WHEN: dict[str, str] = {    # job type -> the Default card's one line (e
     "Extract": "The automatic box around the particle at the micrographs' pixel size.",
     "Class2D": "50 classes at the particles' Nyquist (aligned to 6 Å at most): first cleanup rounds.",
     "InitialModel": "One map grown from the particles (three random starts); set the symmetry yourself.",
-    "Refine3D": "Gold-standard local refinement, local regularisation, micelles found and weighted down, late rescues "
-                "from a map and one soft final iteration: most runs.",
+    "Refine3D": "Gold-standard local refinement, local regularisation, micelles found and weighted down and one "
+                "soft final iteration: most runs.",
     "LocalRefine": "Focused local refinement within 20°, 10 Å of the input poses.",
     "CtfRefine": "Per-particle defocus, plus beam tilt and magnification when they pass the held-out test.",
     "Polish": "Per-particle motion tracks and per-frame dose weights with the default priors.",
@@ -763,8 +851,8 @@ RETIRED: dict[tuple[str, str], tuple[str, str]] = {
     ("LocalRefine", "Symmetry-expanded copies"): ("", "C1, the value it set, is the default"),
     ("CtfRefine", "Defocus and optics"): ("", "it set nothing"),
     ("CtfRefine", "Fit everything"): (
-        "Fit every measured term", "per-particle astigmatism (refused on both measured sets) and the per-micrograph "
-        "B-factor (one set gained, one lost) taken out"),
+        "Fit every measured term", "per-particle astigmatism (refused on both measured sets) taken out; the "
+        "per-micrograph B-factor is now a default"),
     ("Polish", "Standard"): ("", "it set nothing"),
     ("Sharpen", "Automatic"): ("", "it set nothing"),
     ("MaskCreate", "Automatic"): ("", "it set nothing"),
@@ -798,10 +886,19 @@ _NEVER = {"references", "locals", "classes", "cls", "reference_class", "template
 
 
 # --------------------------------------------------------------------------------------------------- registry
+_reg_memo: list = [None, 0.0, None]         # (registry functions, monotonic time, table)
+
+
 def _registry() -> dict:
-    from .jobs import registry
-    from .moviejobs import movie_registry
-    return {**movie_registry(), **registry()}
+    """The job table, kept for a few seconds: checking the workflows (the New job menu) asked for it 76 times, 2.7 ms
+    each (114 of 133 ms). Kept by the registry functions themselves (a test that replaces one gets its own)."""
+    import time
+    from . import jobs, moviejobs
+    key = (jobs.registry, moviejobs.movie_registry)
+    now = time.monotonic()
+    if _reg_memo[0] != key or now - _reg_memo[1] > 5.0:
+        _reg_memo[:] = [key, now, {**moviejobs.movie_registry(), **jobs.registry()}]
+    return _reg_memo[2]
 
 
 def _spec(job_type: str):
@@ -979,14 +1076,97 @@ def _read_user() -> dict:
     return d if isinstance(d, dict) else {}
 
 
-def _write_user(d: dict):
+import threading as _threading                         # noqa: E402
+
+_FILE_GUARD = _threading.Lock()
+_FILE_LOCKS: dict = {}                                 # a lock per user file, for this process's threads
+
+
+@functools.lru_cache(maxsize=1)
+def _unique_keys_loader():
     import yaml
-    p = user_path()
+
+    class UniqueKeys(yaml.SafeLoader):
+        """safe_load that refuses a mapping naming a key twice: PyYAML keeps the last, and the change written after
+        it dropped what the first held (a hand-edited file with two `presets:` lists lost the first list's rows)."""
+
+        def construct_mapping(self, node, deep=False):
+            seen = set()
+            for k, _ in node.value:
+                key = self.construct_object(k, deep=deep)
+                try:
+                    dup = key in seen
+                    seen.add(key)
+                except TypeError:                      # (an unhashable key: PyYAML refuses it next)
+                    dup = False
+                if dup:
+                    raise yaml.constructor.ConstructorError(None, None, f"the key {key!r} is given twice", k.start_mark)
+            return super().construct_mapping(node, deep=deep)
+    return UniqueKeys
+
+
+def _load_user(p: str) -> dict:
+    """The user file for a change: a file that is there and cannot be read or parsed is refused, never taken as empty
+    (the write that follows would replace every stored row with the one being changed)."""
+    if not os.path.exists(p):
+        return {}
+    import yaml
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = yaml.load(f, Loader=_unique_keys_loader())     # noqa: S506 - a SafeLoader (a key twice: refused)
+    except (OSError, yaml.YAMLError) as e:
+        raise ValueError(f"{p} cannot be read ({type(e).__name__}): not changed - correct or remove the file") from e
+    if d is None:
+        return {}
+    if not isinstance(d, dict):
+        raise ValueError(f"{p} is not a mapping: not changed - correct or remove the file")
+    return d
+
+
+def _change_file(p: str, fn):
+    """Read, change (fn(d) in place) and replace a user YAML file: one writer at a time, an unreadable file refused."""
+    import threading
+    import yaml
+    from . import flocks
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    tmp = f"{p}.tmp{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8") as f:
-        yaml.safe_dump(d, f, sort_keys=False, allow_unicode=True)
-    pathmap.replace(tmp, p)
+    with _FILE_GUARD:
+        mine = _FILE_LOCKS.setdefault(os.path.realpath(p), threading.RLock())
+    with mine:                                         # (this process's threads, also where no file lock is to be had)
+        return _change_locked(p, fn, yaml, flocks, threading)
+
+
+def _change_locked(p: str, fn, yaml, flocks, threading):
+    lk = None
+    try:
+        lk = open(p + ".lock", "a")                    # noqa: SIM115 - held to the end of the change
+        flocks.flock(lk, flocks.LOCK_EX)
+    except OSError:                                    # (a file system without locks: the thread lock alone)
+        if lk is not None:
+            lk.close()
+            lk = None
+    tmp = f"{p}.tmp{os.getpid()}_{threading.get_ident()}"
+    try:
+        d = _load_user(p)
+        if fn(d) is False:                             # (nothing to change)
+            return d
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                yaml.safe_dump(d, f, sort_keys=False, allow_unicode=True)
+            pathmap.replace(tmp, p)
+        except BaseException:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
+        return d
+    finally:
+        if lk is not None:
+            lk.close()                                 # (closing it gives the lock back)
+
+
+def _change_user(fn):
+    return _change_file(user_path(), fn)
 
 
 def _root(project) -> str | None:
@@ -1100,16 +1280,19 @@ def last_used(job_type: str | None = None):
 
 def set_last_used(job_type: str, name: str | None):
     """Remember (name) or forget (None) the last preset used for a job type (user file)."""
-    u = _read_user()
-    d = dict(u.get("last_used") or {})
-    if name:
-        d[job_type] = str(name)
-    else:
-        d.pop(job_type, None)
-    if d == (u.get("last_used") or {}):
-        return
-    u["last_used"] = d
-    _write_user(u)
+    def put(u):
+        d = dict(u.get("last_used") or {}) if isinstance(u.get("last_used"), dict) else {}
+        if name:
+            d[job_type] = str(name)
+        else:
+            d.pop(job_type, None)
+        if d == (u.get("last_used") or {}):
+            return False
+        u["last_used"] = d
+    try:
+        _change_user(put)
+    except ValueError:                                 # (a file that cannot be read stays as it is; the job is made)
+        pass
 
 
 # ------------------------------------------------------------------------------------------------- writing
@@ -1167,12 +1350,12 @@ def save(job_type: str, name: str, values: dict, description: str = "", scope: s
         raise ValueError("; ".join(chk["problems"]))
     drop = {_key(name)} | _stored_keys(old_name or name)
     if scope == "user":
-        u = _read_user()
-        u["presets"] = [r for r in (u.get("presets") or [])
-                        if not (r.get("type") == job_type and _key(r.get("name", "")) in drop)] + [row]
-        if old_name and _key((u.get("last_used") or {}).get(job_type) or "") in _stored_keys(old_name):
-            u["last_used"][job_type] = name
-        _write_user(u)
+        def put(u):
+            u["presets"] = [r for r in (u.get("presets") or [])
+                            if not (r.get("type") == job_type and _key(r.get("name", "")) in drop)] + [row]
+            if old_name and _key((u.get("last_used") or {}).get(job_type) or "") in _stored_keys(old_name):
+                u["last_used"][job_type] = name
+        _change_user(put)
     elif scope == "project":
         if project is None:
             raise ValueError("a project preset needs the project")
@@ -1198,11 +1381,11 @@ def delete(job_type: str, name: str, scope: str = "user", project=None):
             raise ValueError(f"no {scope} preset {name!r} of {job_type}")
         d["presets"] = keep
     if scope == "user":
-        d = _read_user()
-        cut(d)
-        if _key((d.get("last_used") or {}).get(job_type) or "") in _stored_keys(name):
-            d["last_used"].pop(job_type)
-        _write_user(d)
+        def put(d):
+            cut(d)
+            if _key((d.get("last_used") or {}).get(job_type) or "") in _stored_keys(name):
+                d["last_used"].pop(job_type)
+        _change_user(put)
     else:
         _change_project(project, cut)
 
@@ -1241,9 +1424,14 @@ def _extract_px(project, inputs: dict, values: dict, settings: dict, notes: list
         return
     mic, wl = b["mic_apix"], b["wavelength"]
     res_a = float(s.get("box_res_a") or 5.0)
-    first = lambda a: next((x for x in pl.EVEN_BOXES if x * mic >= a - 1e-9), pl.EVEN_BOXES[-1])
+    first = lambda a: next((x for x in pl.EVEN_BOXES if x * mic >= a - 1e-9),
+                           next((x for x in pl.LONG_BOXES if x * mic >= a - 1e-9), pl.EVEN_BOXES[-1]))
     if want_a:
         raw = first(want_a)
+        if raw * mic < want_a - 1e-9:               # longer than any box at this pixel size: the longest one (it
+            raw = pl.LONG_BOXES[-1]                 # fell back to 1,024 px: 614 of 1,300 A at 0.6 A/px), and said
+            notes.append(f"a box of {want_a:.0f} Å is over {raw} px at the micrographs' {mic:.3g} Å/px: the "
+                         f"longest box is used, {raw * mic:.0f} Å")
     if want_apix:
         apix = max(want_apix, mic)
         if not want_a:

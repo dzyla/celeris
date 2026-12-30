@@ -16,6 +16,8 @@ owns; a failure's reason survives the node rewriting summary.json. CPU (CELERIS_
 import contextlib
 import json
 import os
+import re
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -204,6 +206,113 @@ def test_a_submission_cut_off_is_followed(tmp_path, monkeypatch):
     assert j.status == "finished" and j.params["cluster_id"] and j.find("mask.mrc"), p.summary_of(j)
 
 
+def test_a_submission_cut_off_while_the_job_pends_is_followed_by_name(tmp_path, monkeypatch):
+    """Cut off as above, and the job waits in the cluster's queue longer than SUBMIT_TIMEOUT_S: no started.json yet, so
+    the job was failed ("the submission did not finish") while the cluster still held it - it then ran followed by
+    nobody, and a Restart made a second run. Poll asks the cluster for the name kept at the claim and follows it."""
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "8")
+    monkeypatch.setattr(cluster, "SUBMIT_TIMEOUT_S", 2.0)       # (stands for the 10 minutes; it pends 8 s)
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    r = _refinement(p)
+    j = scheduler.queue_job(p, "MaskCreate", dict(map=r.id), {}, lane="fake")
+    real = cluster._submit_script
+
+    def cut(*a, **k):
+        real(*a, **k)
+        raise KeyboardInterrupt("the dashboard ended here")
+    monkeypatch.setattr(cluster, "_submit_script", cut)
+    with pytest.raises(KeyboardInterrupt):
+        cluster.submit(p, j, **QUIET)
+    monkeypatch.setattr(cluster, "_submit_script", real)
+    j = p.job(j.id)
+    assert j.status == "running" and not j.params.get("cluster_id")
+    (cid,) = lanes.find(lanes.get(p, "fake"), j.params["cluster_name"])
+    time.sleep(2.5)                                             # past SUBMIT_TIMEOUT_S, still pending there
+    assert not os.path.exists(os.path.join(cluster.cluster_dir(j), "started.json"))
+    cluster.poll(p, force=True, **QUIET)
+    j = p.job(j.id)
+    assert j.status == "running" and str(j.params.get("cluster_id")) == str(cid), p.summary_of(j)
+    (j,) = _follow(p, [j.id], timeout=180)
+    assert j.status == "finished" and j.find("mask.mrc"), p.summary_of(j)
+
+
+def test_a_locked_catalog_at_the_id_write_does_not_end_the_submission(tmp_path, monkeypatch):
+    """The cluster took the job, then the catalog write of its id raised ("database is locked" past the busy time):
+    the exception left submit() and the row stayed "submitting" with no id - failed after SUBMIT_TIMEOUT_S on a lane
+    with no search by name while the cluster ran it. The write is tried again; when it never goes through, submit
+    returns and the job is followed by its name."""
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "300")
+    monkeypatch.setattr(cluster, "ID_WRITE_WAIT_S", 0.0)
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    r = _refinement(p)
+    real = cluster._cas
+    fails = {"n": 1}
+
+    def locked(project, job_id, attempt, when, *a, **kw):
+        if kw.get("cluster_id") and fails["n"]:
+            fails["n"] -= 1
+            raise sqlite3.OperationalError("database is locked")
+        return real(project, job_id, attempt, when, *a, **kw)
+    monkeypatch.setattr(cluster, "_cas", locked)
+    lane = lanes.get(p, "fake")
+    j = scheduler.queue_job(p, "MaskCreate", dict(map=r.id), {}, lane="fake")
+    cluster.submit(p, j, **QUIET)                               # locked once: the second try records the id
+    j = p.job(j.id)
+    (cid,) = lanes.find(lane, j.params["cluster_name"])
+    assert j.status == "running" and str(j.params.get("cluster_id")) == str(cid)
+    lanes.cancel(lane, cid)
+    fails["n"] = 99
+    k = scheduler.queue_job(p, "MaskCreate", dict(map=r.id), {}, "again", lane="fake")
+    said = []
+    cluster.submit(p, k, log=said.append)                       # never goes through: no exception, a line says so
+    k = p.job(k.id)
+    assert k.status == "running" and not k.params.get("cluster_id") and k.params.get("cluster_name")
+    assert any("refused its id" in x for x in said)
+    monkeypatch.setattr(cluster, "_cas", real)
+    cluster.poll(p, force=True, **QUIET)                        # followed by its name
+    (cid2,) = lanes.find(lane, k.params["cluster_name"])
+    assert str(p.job(k.id).params.get("cluster_id")) == str(cid2)
+    lanes.cancel(lane, cid2)
+
+
+def test_a_job_the_cluster_holds_in_its_error_state_is_deleted_there_when_failed(tmp_path, monkeypatch):
+    """SGE lists a job it could not start as Eqw: it was failed here and left in the cluster's queue. Released later
+    (qmod -cj), it ran beside a Restart of the job in the same folder - the failure ended its following. It is
+    deleted there first, and the failure keeps the cluster's reason (gone with the job)."""
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "300")
+    monkeypatch.setattr(cluster, "GRACE_S", 0.0)
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    r = _refinement(p)
+    j = scheduler.queue_job(p, "MaskCreate", dict(map=r.id), {}, lane="fake")
+    cluster.submit(p, j, **QUIET)
+    cid = str(p.job(j.id).params["cluster_id"])
+    real_status = lanes.status
+    monkeypatch.setattr(lanes, "status", lambda lane, ids: {
+        i: dict(state="failed", reason="in the cluster's error state (Eqw)", raw="Eqw", held=True)
+        for i in ids if str(i) == cid} or real_status(lane, ids))
+    monkeypatch.setattr(lanes, "held_reason", lambda lane, i: "can't chdir to directory", raising=False)
+    deleted = []
+    real_cancel = lanes.cancel
+    monkeypatch.setattr(lanes, "cancel", lambda lane, i: deleted.append(str(i)) or real_cancel(lane, i))
+    for _ in range(3):
+        cluster.poll(p, force=True, **QUIET)
+        if p.job(j.id).status == "failed":
+            break
+    j = p.job(j.id)
+    err = p.summary_of(j)["error"]
+    assert j.status == "failed" and deleted == [cid], (j.status, err, deleted)
+    assert "can't chdir" in err and "deleted from the cluster's queue" in err
+    monkeypatch.undo()
+    out = ("job_number:  77\nerror reason    1:          12/22/2026 10:00:01 [500:9] can't chdir to directory: /x\n"
+           "scheduling info:   (none)\n")
+    monkeypatch.setattr(lanes, "run_cmd", lambda cmd, **k: (0, out, "") if cmd == "qstat -j 77" else (1, "", ""))
+    assert lanes.held_reason(dict(kind="sge"), "77").endswith("can't chdir to directory: /x")
+    assert lanes.held_reason(dict(kind="slurm"), "77") == ""
+
+
 def test_an_earlier_runs_started_json_is_not_adopted(tmp_path):
     """started.json names the run it belongs to: the id of the run before this submission (cluster_prev, recorded
     when the submission claimed the job) is never adopted, whatever the clocks say."""
@@ -294,12 +403,12 @@ def test_parts_of_a_job_submitted_without_blob_shape_merge_their_votes(tmp_path,
 @pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
 @pytest.mark.parametrize("kind", ["slurm", "lsf", "pbs", "sge"])
 def test_scripts_for_a_project_path_with_spaces_and_quotes(tmp_path, kind):
-    """{workdir} and {log} with a space and an apostrophe: the script parses (bash -n), its shell part runs in that
-    folder (PBS's cd), and the scheduler's directives read back the exact paths (fakesched parses them as the
-    schedulers do: double quotes group, sbatch also takes backslash escapes)."""
+    """{workdir} and {log} with spaces: the script parses (bash -n), its shell part runs in that folder (PBS's cd),
+    and the scheduler's directives read back the exact paths (fakesched parses them as the schedulers do: double
+    quotes group). A path with a quote (or any other character the shell reads) is refused: path_problem."""
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "fake_sched"))
     import fakesched
-    wd = tmp_path / "my project's data" / "jobs" / "007 x"
+    wd = tmp_path / "my project data (copy)" / "jobs" / "007 x"
     wd.mkdir(parents=True)
     log = str(wd / "j007 cluster.log")
     lane = lanes.validate(_lane(kind=kind, setup="", gpus=1))
@@ -315,8 +424,9 @@ def test_scripts_for_a_project_path_with_spaces_and_quotes(tmp_path, kind):
                          text=True)
     assert out.returncode == 0, out.stderr
     assert (wd / "here.txt").read_text(encoding="utf-8").strip() == str(wd)
-    with pytest.raises(lanes.LaneError) if kind != "slurm" else contextlib.nullcontext():
-        lanes.render(lanes.template_of(lane), lanes.values(lane, "x", "j", str(tmp_path / 'a"b' / "log"), str(wd)))
+    for bad in ('a"b', "it's"):
+        with pytest.raises(lanes.LaneError, match="cannot carry safely"):
+            lanes.render(lanes.template_of(lane), lanes.values(lane, "x", "j", str(tmp_path / bad / "log"), str(wd)))
 
 
 def test_the_wait_for_the_clusters_reason_runs_on_this_clock(tmp_path):
@@ -545,17 +655,45 @@ def test_a_submission_whose_answer_was_lost_is_found_by_name(tmp_path, monkeypat
 
 @pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
 def test_a_lost_answer_with_no_job_on_the_cluster_is_a_refusal(tmp_path, monkeypatch):
-    """The same message when the cluster did not take the job: it lists none of that name, so the job fails as not
-    submitted (nothing can be running: running it again is safe)."""
+    """The same message when the cluster did not take the job: it lists none of that name FIND_SETTLE_S after the
+    submission (as poll believes it), so the job fails as not submitted (nothing can be running: running it again is
+    safe). Before that it stays "submitting": a scheduler that answered late may list it a moment later (next test)."""
     monkeypatch.setattr(cluster, "FIND_AGAIN_S", 0.0)
     p, j = _lost_job(tmp_path)
     monkeypatch.setenv("FAKE_SCHED_LOST", "refused")
     cluster.submit(p, j, **QUIET)
     j = p.job(j.id)
+    assert j.status == "running" and not j.params.get("cluster_id")
+    monkeypatch.setattr(cluster, "FIND_SETTLE_S", 0.0)
+    cluster.poll(p, force=True, **QUIET)
+    j = p.job(j.id)
     assert j.status == "failed" and not j.params.get("cluster_id")
     err = p.summary_of(j)["error"]
     assert "not submitted" in err and "lists no job named" in err and "Socket timed out" in err
     assert j.params.get("cluster_state") == "failed" and cluster.before_rerun(p, j.id, **QUIET) is None
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_lost_answer_whose_job_is_listed_late_is_followed(tmp_path, monkeypatch):
+    """The submit command's answer was lost and the cluster listed the job only after the two asks FIND_AGAIN_S apart
+    (a busy scheduler): the job was failed at once "not submitted" while the cluster held it - it ran followed by
+    nobody. It stays "submitting" and poll, which believes "no job of that name" only after FIND_SETTLE_S, follows
+    it."""
+    monkeypatch.setattr(cluster, "FIND_AGAIN_S", 0.0)
+    p, j = _lost_job(tmp_path)
+    real = lanes.find
+    monkeypatch.setattr(lanes, "find", lambda lane, name: [])     # (not listed yet)
+    monkeypatch.setenv("FAKE_SCHED_LOST", "1")
+    cluster.submit(p, j, **QUIET)
+    monkeypatch.delenv("FAKE_SCHED_LOST")
+    j = p.job(j.id)
+    assert j.status == "running" and not j.params.get("cluster_id"), p.summary_of(j)
+    monkeypatch.setattr(lanes, "find", real)                      # listed now
+    cluster.poll(p, force=True, **QUIET)
+    j = p.job(j.id)
+    assert j.status == "running" and j.params.get("cluster_id")
+    (j,) = _follow(p, [j.id], timeout=180)
+    assert j.status == "finished" and j.find("mask.mrc"), p.summary_of(j)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
@@ -588,7 +726,7 @@ def test_a_lost_answer_nothing_follows_up_says_where_to_look_and_a_late_start_is
     j = p.job(j.id)
     err = p.summary_of(j)["error"]
     assert j.status == "failed" and j.params.get("cluster_state") == "unknown"
-    assert "answer was lost" in err and f"celeris_prj_{j.id:03d}" in err and "cancel it" in err
+    assert "answer was lost" in err and p.job(j.id).params["cluster_name"] in err and "cancel it" in err
     # it was queued there after all and starts now: its node's started.json (this attempt's) names its cluster job
     d = cluster.cluster_dir(j)
     os.makedirs(d, exist_ok=True)
@@ -603,3 +741,1377 @@ def test_a_lost_answer_nothing_follows_up_says_where_to_look_and_a_late_start_is
     cluster.submit(p, k, **QUIET)
     k = p.job(k.id)
     assert k.status == "failed" and "did not take the job" in p.summary_of(k)["error"] and "invalid partition" in p.summary_of(k)["error"]
+
+
+# ------------------------------------------------------------- stopped, or cut off, with no cluster id recorded
+def _sched_states(tmp_path):
+    d = str(tmp_path / "sched")
+    return {f[:-5]: json.load(open(os.path.join(d, f), encoding="utf-8"))["state"] for f in _sched_jobs(tmp_path)}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_chain_member_claimed_then_cut_off_is_not_running_for_ever(tmp_path, monkeypatch):
+    """The dashboard ended after a submission claimed the jobs of its chain and before it wrote their keys: a member
+    was "running" on the cluster with no submission time, so every poll read its age as 0 and nothing ever ended it
+    (the reaper of this machine's jobs leaves cluster jobs alone). The claim records the time: it fails as cut off."""
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane(pack=True, chain=5))
+    r = _refinement(p)
+    a = scheduler.queue_job(p, "VolumeTools", dict(map=r.id), dict(operation="flip_hand"), lane="fake")
+    b = scheduler.queue_job(p, "MaskCreate", dict(map=a.id), {}, lane="fake")
+
+    def cut(*x, **k):
+        raise KeyboardInterrupt("the dashboard ended here")
+    real = cluster.salvage
+    monkeypatch.setattr(cluster, "salvage", cut)
+    t0 = time.time()
+    with pytest.raises(KeyboardInterrupt):
+        cluster.submit(p, a, **QUIET)
+    monkeypatch.setattr(cluster, "salvage", real)
+    b = p.job(b.id)
+    assert p.job(a.id).status == b.status == "running" and b.params["run_device"] == "cluster"
+    assert t0 - 1 <= float(b.params.get("cluster_submitted") or 0) <= time.time()
+    monkeypatch.setattr(cluster, "SUBMIT_TIMEOUT_S", 0.0)
+    time.sleep(0.05)
+    cluster.poll(p, force=True, **QUIET)
+    assert p.job(a.id).status == "failed" and p.job(b.id).status == "failed", p.summary_of(p.job(b.id))
+    assert "did not finish" in p.summary_of(p.job(b.id))["error"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_stop_after_a_lost_answer_cancels_the_job_the_cluster_took(tmp_path, monkeypatch):
+    """The submit command reached the scheduler, its answer was lost and the cluster could not be asked by name at
+    that moment: the job waited as "submitting". Stop then marked it cancelled with no cluster id to cancel, and the
+    cluster job ran followed by nobody, into the stopped job's folder. Stop now asks the cluster by the submission's
+    name and cancels what it lists."""
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "60")
+    p, j = _lost_job(tmp_path)
+    monkeypatch.setenv("FAKE_SCHED_LOST", "1")
+    real = lanes.find
+    monkeypatch.setattr(lanes, "find", lambda lane, name: None)     # (the login dropped: no answer by name either)
+    cluster.submit(p, j, **QUIET)
+    monkeypatch.setattr(lanes, "find", real)
+    monkeypatch.delenv("FAKE_SCHED_LOST")
+    j = p.job(j.id)
+    assert j.status == "running" and not j.params.get("cluster_id") and j.params["cluster_state"] == "submitting"
+    assert list(_sched_states(tmp_path).values()) == ["PENDING"]    # the cluster took it
+    scheduler.stop(p, j)
+    j = p.job(j.id)
+    (cid, st), = _sched_states(tmp_path).items()
+    assert st == "CANCELLED" and j.status == "cancelled"
+    assert f"cluster job {cid} cancelled" in p.summary_of(j)["error"] and not j.params.get(cluster.STOP_UNKNOWN)
+    assert cid in j.params["cluster_prev"]                          # (never adopted by a later submission)
+    assert cluster.poll(p, force=True, **QUIET) == {} and cluster._stopped_unrecorded(p) == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_stop_after_a_lost_answer_is_settled_by_poll(tmp_path, monkeypatch):
+    """The same on a lane that cannot be asked by name (its own submit command), and where the name is not listed yet
+    at the stop: the stopped job is kept in poll's view - the cluster job is cancelled when its node's started.json
+    names it, or when the cluster lists the name - and a cluster that lists nothing settles it."""
+    # 1. no way to ask by name, its node runner started: started.json names the cluster job, Stop cancels it
+    lost = ("sbatch {script} >/dev/null; echo 'sbatch: error: Batch job submission failed: Socket timed out on "
+            "send/recv operation' >&2; exit 1")
+    p, j = _lost_job(tmp_path, submit=lost)
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "0.3")
+    cluster.submit(p, j, **QUIET)
+    j = p.job(j.id)
+    assert j.status == "running" and not j.params.get("cluster_id")
+    sj = os.path.join(cluster.cluster_dir(j), "started.json")
+    _wait(lambda: os.path.exists(sj), what="the node runner")
+    scheduler.stop(p, j)
+    j = p.job(j.id)
+    assert j.status == "cancelled" and not j.params.get(cluster.STOP_UNKNOWN), j.params
+    assert j.params["cluster_stopped_ids"] == list(_sched_states(tmp_path))
+    assert "cancelled)" in p.summary_of(j)["error"]
+    _wait(lambda: list(_sched_states(tmp_path).values()) == ["CANCELLED"], timeout=30, what="the cancel")
+    # 1b. the same, stopped before its node runner starts: the submission's catalog copy is gone, so the cluster job
+    # ends at once when it starts, with nothing written into the stopped job's folder; then nothing is looked for
+    # (pending until the stop is done: a fixed 1.5 s ran out before the stop on a loaded machine)
+    go = tmp_path / "start_1b"
+    monkeypatch.setenv("FAKE_SCHED_PENDING", f"@{go}")
+    r1 = _refinement(p, seed=5)
+    j = scheduler.queue_job(p, "MaskCreate", dict(map=r1.id), {}, lane="fake")
+    cluster.submit(p, j, **QUIET)
+    scheduler.stop(p, p.job(j.id))
+    go.write_text("")
+    j = p.job(j.id)
+    assert j.status == "cancelled" and j.params.get(cluster.STOP_UNKNOWN), j.params
+    assert "is cancelled as soon as" in p.summary_of(j)["error"]
+    _wait(lambda: sorted(_sched_states(tmp_path).values())[-1] not in ("PENDING", "RUNNING"), timeout=60,
+          what="the cluster job to end by itself")
+    assert not os.path.exists(os.path.join(cluster.cluster_dir(j), "started.json"))
+    assert not [n for n in os.listdir(os.path.dirname(cluster.cluster_dir(j))) if n.endswith(".mrc")]
+    lines = []
+    cluster.poll(p, force=True, log=lines.append)
+    assert p.job(j.id).params.get(cluster.STOP_UNKNOWN)             # (a submit command may still be on its way)
+    with pytest.raises(ValueError, match="stopped while it was being submitted"):       # not run again meanwhile:
+        scheduler.restart_in_place(p, j.id)                         # Restart would clear its folder, Resume submit a
+    with pytest.raises(ValueError, match="stopped while it was being submitted"):       # second job beside the first
+        cluster.before_rerun(p, p.job(j.id))
+    for delete in (p.delete_job, p.delete_tree):                    # nor deleted: the search would end with its row
+        with pytest.raises(ValueError, match="is not deleted before that"):
+            delete(j.id)
+    assert p.job(j.id).status == "cancelled" and os.path.isdir(os.path.dirname(cluster.cluster_dir(j)))
+    settle = cluster.FIND_SETTLE_S
+    monkeypatch.setattr(cluster, "FIND_SETTLE_S", 0.0)
+    time.sleep(0.05)
+    cluster.poll(p, force=True, log=lines.append)
+    monkeypatch.setattr(cluster, "FIND_SETTLE_S", settle)
+    j = p.job(j.id)
+    assert j.status == "cancelled" and not j.params.get(cluster.STOP_UNKNOWN), lines
+    assert scheduler.replace_refusal(p, j) is None
+    n0 = len(_sched_states(tmp_path))
+    # 2. asked by name, listed only after the stop: poll cancels it; nothing listed: settled after 2 FIND_SETTLE_S
+    lanes.save(p, _lane(name="byname"))
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "60")
+    r2 = _refinement(p, seed=1)
+    k = scheduler.queue_job(p, "MaskCreate", dict(map=r2.id), {}, lane="byname")
+    real = lanes.find
+    monkeypatch.setattr(lanes, "find", lambda lane, name: [])       # (not listed yet)
+    monkeypatch.setattr(cluster, "FIND_AGAIN_S", 0.0)
+    monkeypatch.setenv("FAKE_SCHED_LOST", "1")
+    real_script = cluster._submit_script
+
+    def cut(*a, **kw):
+        try:
+            real_script(*a, **kw)
+        except lanes.LaneError:
+            pass
+        raise KeyboardInterrupt("the dashboard ended here")
+    monkeypatch.setattr(cluster, "_submit_script", cut)
+    with pytest.raises(KeyboardInterrupt):
+        cluster.submit(p, k, **QUIET)
+    monkeypatch.setattr(cluster, "_submit_script", real_script)
+    monkeypatch.delenv("FAKE_SCHED_LOST")
+    k = p.job(k.id)
+    assert k.status == "running" and not k.params.get("cluster_id")
+    scheduler.stop(p, k)
+    k = p.job(k.id)
+    assert k.status == "cancelled" and k.params.get(cluster.STOP_UNKNOWN)
+    monkeypatch.setattr(lanes, "find", real)                        # the cluster lists it now
+    cluster.poll(p, force=True, **QUIET)
+    k = p.job(k.id)
+    states = _sched_states(tmp_path)
+    assert states[k.params["cluster_stopped_ids"][0]] == "CANCELLED" and not k.params.get(cluster.STOP_UNKNOWN)
+    assert list(states.values()).count("CANCELLED") == 2 and len(states) == n0 + 1
+    # 3. nothing there: asked until 2 FIND_SETTLE_S after the stop, then no longer
+    r3 = _refinement(p, seed=2)
+    m = scheduler.queue_job(p, "MaskCreate", dict(map=r3.id), {}, lane="byname")
+    p.update_params(m, run_device="cluster", cluster_lane="byname", cluster_state="submitting",
+                    cluster_submitted=time.time(), cluster_attempt="abc")
+    p.set_status(m, "running")
+    scheduler.stop(p, p.job(m.id))
+    assert p.job(m.id).params.get(cluster.STOP_UNKNOWN) and cluster._stopped_unrecorded(p)
+    cluster.poll(p, force=True, **QUIET)
+    assert p.job(m.id).params.get(cluster.STOP_UNKNOWN)             # (a submit command may still be on its way)
+    monkeypatch.setattr(cluster, "FIND_SETTLE_S", 0.0)
+    time.sleep(0.05)
+    cluster.poll(p, force=True, **QUIET)
+    assert not p.job(m.id).params.get(cluster.STOP_UNKNOWN) and cluster._stopped_unrecorded(p) == []
+    assert p.job(m.id).status == "cancelled" and len(_sched_states(tmp_path)) == n0 + 1
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_stop_that_read_the_job_before_its_id_was_recorded_cancels_it(tmp_path, monkeypatch):
+    """Stop read the job while it was being submitted (no cluster id); the submission then recorded its id and found
+    the job still running (its own check for a stop), and Stop went on to mark it cancelled: the cluster job ran
+    followed by nobody. Stop reads the id again before it gives up on one."""
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "60")
+    p, j = _lost_job(tmp_path)
+    real_cancel = cluster._cancel_unrecorded
+    real_submit = lanes.submit
+    stopped = []
+
+    def submit(lane, script):
+        cid = real_submit(lane, script)
+
+        def late(project, head, *a, **k):                           # (after Stop read the job, before it asked)
+            project.update_params(project.job(head.id), cluster_id=cid, cluster_state="pending")
+            return real_cancel(project, head, *a, **k)
+        monkeypatch.setattr(cluster, "_cancel_unrecorded", late)
+        scheduler.stop(p, j)
+        stopped.append(cid)
+        monkeypatch.setattr(lanes, "cancel", lambda lane, c: None)  # (the submission's own cancel: not counted on)
+        return cid
+    monkeypatch.setattr(lanes, "submit", submit)
+    cluster.submit(p, j, **QUIET)
+    assert p.job(j.id).status == "cancelled" and _sched_states(tmp_path) == {stopped[0]: "CANCELLED"}
+    assert not p.job(j.id).params.get(cluster.STOP_UNKNOWN)
+
+
+def test_the_cluster_job_name_keeps_the_job_number_and_names_the_project(tmp_path):
+    """Asked by name, a lost submission is adopted or cancelled: the name is one submission's of one job of one
+    project. A project folder with a long name had the job number cut off (60 characters kept), so every job of the
+    project had one name; two projects in folders of the same name had the same names per job number (and 6 hex of
+    the path collided for /data/lab6100/prj and /data/lab10312/prj); a job stopped and submitted again had the
+    stopped submission's name. A link to the project names it as its folder does."""
+    import hashlib
+    from celeris.project import Job
+    assert hashlib.sha1(b"/data/lab6100/prj").hexdigest()[:6] == hashlib.sha1(b"/data/lab10312/prj").hexdigest()[:6]
+    j = Job(7, "MaskCreate", "007_MaskCreate_x", "x", {}, [], "queued", "")
+    P = lambda root: type("P", (), dict(root=str(root)))()                  # noqa: E731
+    assert cluster._job_name(P("/data/lab6100/prj"), j) != cluster._job_name(P("/data/lab10312/prj"), j)
+    names = set()
+    for root in ("a/" + "long_" * 14, "b/" + "long_" * 14, "a/prj", "b/prj"):
+        os.makedirs(tmp_path / root)
+        for k in (None, 3):
+            for att in ("0123456789ab", "ba9876543210.aaaaaa"):
+                n = cluster._job_name(P(tmp_path / root), j, k, att)
+                assert lanes.job_name(n) == n and len(n) <= 60, n
+                assert n.endswith(f"_007_{att[:6]}" + ("" if k is None else "_p03")), n
+                names.add(n)
+    assert len(names) == 16
+    assert cluster._job_name(P(tmp_path / "b/prj"), j).startswith("celeris_prj_")
+    os.symlink(tmp_path / "b/prj", tmp_path / "alias")
+    assert cluster._job_name(P(tmp_path / "alias"), j, None, "x1") == cluster._job_name(P(tmp_path / "b/prj"), j, None, "x1")
+    # the name kept with the job is the one asked for; a job submitted before names were kept: the old form
+    p = type("P", (), dict(root=str(tmp_path / "b/prj"), job=lambda self, i: j))()
+    assert cluster._name_of(p, j, 2, {"cluster_name": "celeris_prj_abc_007_x1"}) == "celeris_prj_abc_007_x1_p02"
+    assert cluster._name_of(p, j, None, {}) == "celeris_prj_007" and cluster._name_of(p, j, 1, {}) == "celeris_prj_007_p01"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_path_the_shell_would_read_never_reaches_a_script_or_command(tmp_path):
+    """A submit script is shell text from a template of the user's. A project folder named with a double quote,
+    $(...) or a backquote ran commands on the node - or, through a submit command of the lane's own, on this machine -
+    as the submitting user, wherever the template had the path in a place quoting does not hold: quotes of its own,
+    a heredoc, `...`, $(...) inside double quotes, bash -c "{command}", sbatch "{script}". Escaping per place cannot
+    cover them all: such a path is refused; a path with spaces still works where the template quotes it or not."""
+    templates = ('cd "{workdir}"', "cd '{workdir}'", "cd {workdir}", 'x="$(ls {workdir})"', "x=`ls {workdir}`",
+                 "cat <<EOF\n{workdir}\nEOF", "cat > {log} <<'EOF'\nx\nEOF", '#SBATCH --chdir="{workdir}"',
+                 "#BSUB -o {log}", "echo $'{log}'")
+    for bad in ('a"; touch INJECTED; "b', "a$(touch SUB)", "a`touch BQ`", "a\\b", "it's", "a;b", "a|b", "a&b",
+                "a<b", "a>b", "a*b", "a\nb", "a\tb", "a#b", "a!b", "a~b", "a{b}", "a[b]", "a?b"):
+        for t in templates:
+            with pytest.raises(lanes.LaneError, match="cannot carry safely"):
+                lanes.render(t, dict(workdir=f"/p/{bad}", log=f"/p/{bad}/l.log"))
+        with pytest.raises(lanes.LaneError, match="cannot carry safely"):
+            lanes._fill('sbatch "{script}"', script=f"/p/{bad}/s.sh")
+        assert lanes.path_problem(f"/p/{bad}")
+    # the node command ({command}) names the project folder: refused there as well
+    p = Project(str(tmp_path / "a$(touch SUB)"))
+    j = p.new_job("MaskCreate", {}, [], "x")
+    with pytest.raises(lanes.LaneError, match="project folder"):
+        cluster.node_command(lanes.validate(_lane()), p, j, [j])
+    # spaces (and the other plain characters) go on working, quoted for their place
+    wd = tmp_path / "my data (copy)+50% @home, v1.2=x"
+    wd.mkdir()
+    text = lanes.render('cd "{workdir}" && pwd > "{workdir}/dq.txt"\ncd \'{workdir}\' && pwd > \'{log}\'\n'
+                        'cd {workdir} && pwd > {workdir}/un.txt\n', dict(workdir=str(wd), log=str(wd / "sq.txt")))
+    out = subprocess.run(["bash", "-c", text], cwd=str(tmp_path), capture_output=True, text=True)
+    assert out.returncode == 0, (out.stderr, text)
+    assert sorted(os.listdir(wd)) == ["dq.txt", "sq.txt", "un.txt"], text
+    assert {(wd / n).read_text(encoding="utf-8").strip() for n in os.listdir(wd)} == {str(wd)}
+    assert lanes.render('#SBATCH --output="{log}"', dict(log="/p/a b/l")) == '#SBATCH --output="/p/a b/l"'
+    assert lanes._fill('sbatch "{script}"', script="/p/a/s.sh") == 'sbatch "/p/a/s.sh"'
+    assert not os.path.exists(tmp_path / "SUB")
+
+
+def test_slurm_states_of_a_job_the_cluster_still_holds():
+    """RESV_DEL_HOLD / SPECIAL_EXIT (held in the queue) and STOPPED (its processes stopped, the allocation kept) were
+    read as failed: the job was failed here while the cluster kept it."""
+    got = lanes.parse_slurm("1|RESV_DEL_HOLD|(Reservation)\n2|SPECIAL_EXIT|(JobHeldUser)\n3|STOPPED|n1\n4|NODE_FAIL|n1\n"
+                            "5|PREEMPTED|n1\n6|OUT_OF_MEMORY|n1\n7|PENDING|(Priority)")
+    assert [got[str(i)]["state"] for i in range(1, 8)] == ["pending", "pending", "running", "failed", "failed",
+                                                           "failed", "pending"]
+    assert got["6"]["reason"] == "stopped by the cluster: out of memory" and got["4"]["reason"] == "its node failed"
+
+
+def test_a_percent_sign_in_the_path_of_a_slurm_log(tmp_path):
+    """sbatch fills %j, %x ... in --output: a project folder named "run%j" (or "50%") had its cluster log written to
+    another file than the one the job page reads. A % of the path is written %%; other schedulers' lines and the
+    shell text keep the path as it is."""
+    log = "/data/50%x run/jobs/007/j007_cluster.log"
+    lane = lanes.validate(_lane(kind="slurm", setup=""))
+    text = lanes.render(lanes.template_of(lane), lanes.values(lane, "true", "j", log, "/data/50%x run/jobs/007"))
+    assert '#SBATCH --output="/data/50%%x run/jobs/007/j007_cluster.log"' in text.splitlines(), text
+    assert '#SBATCH --chdir="/data/50%x run/jobs/007"' in text.splitlines()          # (no patterns there)
+    assert lanes.render("#SBATCH --output={log}\necho {log}", dict(log="/d/a%j/l")) == "#SBATCH --output=/d/a%%j/l\necho /d/a%j/l"
+    lsf = lanes.validate(_lane(kind="lsf", setup=""))
+    assert '#BSUB -o "/data/50%x run/jobs/007/j007_cluster.log"' in lanes.render(
+        lanes.template_of(lsf), lanes.values(lsf, "true", "j", log, "/d")).splitlines()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_stop_cancels_this_accounts_job_of_the_whole_name_only(tmp_path, monkeypatch):
+    """Asked by name with no user named, the cluster lists every user's jobs of that name: a job of another account
+    with the same name (a copy of the project folder elsewhere, a colliding tag) was cancelled by an account allowed
+    to (an administrator), or its refused cancel kept the stop unsettled. Only this account's jobs are asked for, and a
+    line of another name is never taken."""
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "60")
+    p, j = _lost_job(tmp_path)
+    monkeypatch.setenv("FAKE_SCHED_LOST", "1")
+    real = lanes.find
+    monkeypatch.setattr(lanes, "find", lambda lane, name: None)
+    cluster.submit(p, j, **QUIET)
+    monkeypatch.setattr(lanes, "find", real)
+    monkeypatch.delenv("FAKE_SCHED_LOST")
+    (mine,) = _sched_states(tmp_path)
+    d = str(tmp_path / "sched")
+    rec = json.load(open(os.path.join(d, mine + ".json"), encoding="utf-8"))
+    json.dump(dict(rec, id=int(mine) + 500, user="another_account"),
+              open(os.path.join(d, f"{int(mine) + 500}.json"), "w", encoding="utf-8"))
+    scheduler.stop(p, p.job(j.id))
+    assert _sched_states(tmp_path) == {mine: "CANCELLED", str(int(mine) + 500): "PENDING"}
+    assert p.job(j.id).params["cluster_stopped_ids"] == [mine]
+    lane = lanes.get(p, "fake")
+    for kind in ("slurm", "lsf", "pbs"):
+        assert '-u "$(id -un)"' in lanes.FIND[kind]
+    monkeypatch.setattr(lanes, "run_cmd", lambda *a, **k: (0, "12|celeris_x_007\n13|celeris_x_0071\n14|other\n", ""))
+    assert lanes.find(lane, "celeris_x_007") == ["12"]
+
+
+def _stopped_without_id(p, seed, **params):
+    r = _refinement(p, seed=seed)
+    m = scheduler.queue_job(p, "MaskCreate", dict(map=r.id), {}, lane="fake")
+    p.update_params(m, **dict(dict(run_device="cluster", cluster_lane="fake", cluster_state="submitting",
+                                   cluster_submitted=time.time(), cluster_attempt="abcdef012345",
+                                   cluster_name=f"celeris_prj_0123456789ab_{m.id:03d}_abcdef",
+                                   **{cluster.STOP_UNKNOWN: time.time()}), **params))
+    p.set_status(m, "cancelled")
+    return p.job(m.id)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_poll_that_read_a_stopped_job_does_not_cancel_its_new_submission(tmp_path, monkeypatch):
+    """poll read a job stopped with no cluster id; the job was then submitted again; the poll went on, read the new
+    submission's recorded id as "recorded since" and cancelled it. Only the submission the caller read is touched,
+    and the cluster is asked for that submission's name."""
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "60")
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    stale = _stopped_without_id(p, 0)
+    p.set_status(p.job(stale.id), "queued")                         # run again: a new submission, with its id
+    cluster.submit(p, p.job(stale.id), **QUIET)
+    j = p.job(stale.id)
+    assert j.status == "running" and j.params["cluster_id"] and j.params["cluster_attempt"] != "abcdef012345"
+    assert j.params["cluster_name"] != stale.params["cluster_name"]
+    assert not j.params.get(cluster.STOP_UNKNOWN)                   # (the claim ends the search for the old one)
+    assert cluster._cancel_unrecorded(p, stale, **QUIET) == (True, [])
+    assert _sched_states(tmp_path) == {j.params["cluster_id"]: "PENDING"}
+    assert p.job(j.id).status == "running" and not p.job(j.id).params.get("cluster_stopped_ids")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_stop_between_the_claim_and_the_submission_is_not_written_over(tmp_path, monkeypatch):
+    """Stop pressed after the submission claimed the job and before it wrote its keys: the submitter marked the job
+    running again and submitted it - the user's stop was lost. Nothing is submitted, the job stays stopped."""
+    p, j = _lost_job(tmp_path)
+    real = cluster._claim_rest
+
+    def claim_then_stop(project, head, *a, **k):
+        out = real(project, head, *a, **k)
+        scheduler.stop(project, project.job(head.id))
+        return out
+    monkeypatch.setattr(cluster, "_claim_rest", claim_then_stop)
+    lines = []
+    cluster.submit(p, j, log=lines.append)
+    assert p.job(j.id).status == "cancelled", lines
+    assert _sched_jobs(tmp_path) == [] and any("nothing submitted" in x for x in lines)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_stop_without_an_id_ends_when_the_cluster_cannot_be_asked(tmp_path, monkeypatch):
+    """The cluster could not be asked by name at any poll: the id the node's started.json named was never cancelled
+    (the failed question came first), and the job stayed "looked for" for ever. The id is cancelled all the same; with
+    none, the search is given up after SUBMIT_TIMEOUT_S and the job says what to look for."""
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    j = _stopped_without_id(p, 0)
+    os.makedirs(cluster.cluster_dir(j), exist_ok=True)
+    cluster._write_json(os.path.join(cluster.cluster_dir(j), "started.json"),
+                        dict(cluster_id="4711", attempt="abcdef012345", time=time.time()))
+
+    def no_answer(lane, name):
+        raise lanes.LaneError("squeue: Unable to contact slurm controller")
+    gone = []
+    monkeypatch.setattr(lanes, "find", no_answer)
+    monkeypatch.setattr(lanes, "cancel", lambda lane, i: gone.append(i))
+    assert cluster._cancel_unrecorded(p, j, **QUIET) == (True, ["4711"]) and gone == ["4711"]
+    assert not p.job(j.id).params.get(cluster.STOP_UNKNOWN)
+    k = _stopped_without_id(p, 1)                                   # no id anywhere, never an answer
+    assert cluster._cancel_unrecorded(p, k, **QUIET) == (False, [])
+    assert cluster._cancel_unrecorded(p, k, now=time.time() + 3 * cluster.FIND_SETTLE_S, **QUIET) == (False, [])
+    assert cluster._cancel_unrecorded(p, k, now=time.time() + cluster.SUBMIT_TIMEOUT_S + 5, **QUIET) == (True, [])
+    k = p.job(k.id)
+    assert not k.params.get(cluster.STOP_UNKNOWN) and cluster._stopped_unrecorded(p) == []
+    assert k.params["cluster_name"] in p.summary_of(k)["error"] and "could not be asked" in p.summary_of(k)["error"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_stop_without_ids_waits_for_every_part(tmp_path, monkeypatch):
+    """A submission in three parts stopped with no id recorded: the first part the cluster listed was cancelled and
+    the search ended - the parts listed later ran on. It goes on until each part is cancelled (or nothing more may
+    come); the parts' own started.json name their jobs on a lane that cannot be asked by name."""
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    j = _stopped_without_id(p, 0, cluster_parts=3)
+    base = j.params["cluster_name"]
+    listed, gone = {base + "_p00": ["31"]}, []
+    monkeypatch.setattr(lanes, "find", lambda lane, name: list(listed.get(name, [])))
+    monkeypatch.setattr(lanes, "cancel", lambda lane, i: gone.append(i))
+    assert cluster._cancel_unrecorded(p, j, **QUIET) == (False, ["31"])
+    assert p.job(j.id).params.get(cluster.STOP_UNKNOWN) and cluster._stopped_unrecorded(p)
+    listed.clear()
+    listed.update({base + "_p01": ["32"], base + "_p02": ["33"]})
+    assert cluster._cancel_unrecorded(p, p.job(j.id), **QUIET) == (True, ["32", "33"])
+    j = p.job(j.id)
+    assert gone == ["31", "32", "33"] and j.params["cluster_stopped_ids"] == gone and not j.params.get(cluster.STOP_UNKNOWN)
+    k = _stopped_without_id(p, 1, cluster_parts=2)                  # not askable: the parts' node reports
+    monkeypatch.setattr(cluster, "_can_find", lambda lane: False)
+    for n, cid in ((0, "41"), (1, "42")):
+        os.makedirs(cluster.part_dir(k, n), exist_ok=True)
+        cluster._write_json(os.path.join(cluster.part_dir(k, n), "started.json"),
+                            dict(cluster_id=cid, attempt="abcdef012345", time=time.time()))
+    assert cluster._cancel_unrecorded(p, k, **QUIET) == (True, ["41", "42"])
+
+
+def test_a_lane_is_asked_by_name_only_when_its_script_names_the_job():
+    """A script template of the lane's own with a fixed job name, or none: the cluster holds no job of the name asked
+    for, "none listed" told nothing - and a lost submission was taken for absent."""
+    assert cluster._can_find(dict(kind="slurm"))
+    assert cluster._can_find(dict(kind="slurm", template="#SBATCH --job-name={job_name}\n{command}\n"))
+    assert not cluster._can_find(dict(kind="slurm", template="#SBATCH --job-name=celeris\n{command}\n"))
+    assert not cluster._can_find(dict(kind="slurm", template="{command}\n"))
+    assert not cluster._can_find(dict(kind="slurm", submit="mysub {script}"))
+    assert "SUSPENDED" in lanes.FIND["slurm"] and "REQUEUE_HOLD" in lanes.FIND["slurm"]     # (held jobs are listed)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_job_claimed_with_no_submission_time_still_ends(tmp_path, monkeypatch):
+    """A job claimed by a version that recorded no submission time (a chain member cut off then): "running" on the
+    cluster, its age read as 0 at every poll. Its age counts from when its row was last written."""
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    r = _refinement(p)
+    m = scheduler.queue_job(p, "MaskCreate", dict(map=r.id), {}, lane="fake")
+    p.update_params(m, run_device="cluster", cluster_attempt="abc")
+    p.set_status(m, "running")
+    assert "cluster_submitted" not in p.job(m.id).params
+    assert abs(cluster._row_time(p, m.id) - time.time()) < 60
+    monkeypatch.setattr(cluster, "SUBMIT_TIMEOUT_S", 0.0)
+    time.sleep(0.05)
+    cluster.poll(p, force=True, **QUIET)
+    assert p.job(m.id).status == "failed" and "did not finish" in p.summary_of(p.job(m.id))["error"]
+
+
+def test_slurm_heterogeneous_job_ids_and_lsf_log_patterns():
+    """A heterogeneous Slurm job is listed per component as 123+0, 123+1: read as jobs "123+0" ..., the job 123 was
+    not in the answer and counted as gone. LSF replaces %J / %I in an output file's name: a folder holding one had
+    its cluster log written elsewhere - refused."""
+    got = lanes.parse_slurm("123+0|RUNNING|node1\n123+1|PENDING|(Resources)\n124|PENDING|(Priority)\n")
+    assert set(got) == {"123", "124"} and got["123"]["state"] == "running" and got["124"]["state"] == "pending"
+    with pytest.raises(lanes.LaneError, match="%J or %I"):
+        lanes.render("#BSUB -o {log}\n", dict(log="/p/run%J/l.log"))
+    assert lanes.render("#BSUB -o {log}\n", dict(log="/p/50%/l.log")) == "#BSUB -o /p/50%/l.log\n"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_path_a_script_cannot_carry_is_refused_when_the_lane_is_chosen(tmp_path):
+    """A project whose path holds a character a submit script cannot carry: the job was made, queued, and failed
+    when it was submitted. The lane says so where it is chosen: the lane list (the Compute page and the New job form
+    read it), a job made for the lane or moved to it, and the lane's Test - before a job exists or anything is
+    written. Parentheses ("data (copy)") are carried: nothing is refused there."""
+    p = Project(str(tmp_path / "data [raw] & more"))
+    lanes.save(p, _lane())
+    r = _refinement(p)
+    why = cluster.project_path_problem(p, "fake")
+    assert "(& [ ])" in why, why
+    assert "symbolic link" in why and "project folder" in why
+    n = len(p.jobs())
+    with pytest.raises(ValueError, match="cannot carry safely"):
+        scheduler.queue_job(p, "MaskCreate", dict(map=r.id), {}, lane="fake")
+    assert len(p.jobs()) == n                                       # no job made
+    m = scheduler.queue_job(p, "MaskCreate", dict(map=r.id), {})
+    with pytest.raises(ValueError, match="cannot carry safely"):
+        scheduler.change_lane(p, m.id, "fake")
+    with pytest.raises(lanes.LaneError, match="cannot carry safely"):
+        cluster.test_lane(p, lanes.get(p, "fake"))
+    assert not os.path.isdir(os.path.join(p.root, "cluster_tests")) and _sched_jobs(tmp_path) == []
+    from fastapi.testclient import TestClient
+    from celeris import webapp
+    got = TestClient(webapp.create(str(tmp_path / "web"), project_dir=p.root)).get("/api/project/lanes").json()["lanes"]
+    assert [x["path_problem"] for x in got if x["name"] == "fake"] == [why]
+    # the nodes see the project under a plain path (path mapping), or the folder holds parentheses: nothing refused
+    lanes.save(p, _lane(path_map=[[p.root, "/cluster/data_raw"]]))
+    assert cluster.project_path_problem(p, "fake") == ""
+    q = Project(str(tmp_path / "data (copy)"))
+    lanes.save(q, _lane())
+    assert cluster.project_path_problem(q, "fake") == ""
+    scheduler.queue_job(q, "MaskCreate", dict(map=_refinement(q).id), {}, lane="fake")
+
+
+@needs_device
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_stuck_part_sent_again_with_its_answer_lost_cannot_run_unfollowed(tmp_path, monkeypatch):
+    """A part of a movie chain stuck on a node is cancelled and submitted again; that submit command's answer was
+    lost and the cluster could not be asked by name. The cluster may hold the part's new job, with no id here: it
+    started later as the part's current attempt and ran beside the next resubmission, into the same folder. The part
+    now gets another attempt id, so a job of the lost submission ends at once."""
+    monkeypatch.setattr(cluster, "MIN_PART", 1)
+    p, mc = _micrographs(tmp_path, n=4)
+    lanes.save(p, _lane("lsf", movie_parts=2, stuck_s=8))
+    monkeypatch.setenv("FAKE_SCHED_STUCK", "1")
+    pk = scheduler.queue_job(p, "Pick", dict(micrographs=mc.id), dict(diameter_a=120.0, figures="none",
+                                                                      region_filter=False), lane="fake")
+    cluster.submit_ready(p, **QUIET)
+    t0 = time.time()
+    while len(p.job(pk.id).params.get("cluster_late_parts") or {}) < 2:      # both dispatched, not started
+        assert time.time() - t0 < 120, p.job(pk.id).params
+        cluster.poll(p, force=True, **QUIET)
+        time.sleep(0.2)
+    monkeypatch.setenv("FAKE_SCHED_LOST", "1")                      # the resubmission: taken, the answer lost,
+    monkeypatch.setattr(lanes, "find", lambda lane, name: None)     # and no answer by name either
+    while not p.job(pk.id).params.get("cluster_part_attempts"):
+        assert time.time() - t0 < 120, p.job(pk.id).params
+        cluster.poll(p, force=True, **QUIET)
+        time.sleep(0.2)
+    pk = p.job(pk.id)
+    lost = 0
+    for k, now in pk.params["cluster_part_attempts"].items():
+        script = open(pk.file(f"j{pk.id:03d}_submit_p{int(k):02d}.sh"), encoding="utf-8").read()
+        sent = re.search(cluster.ATTEMPT_ENV + r"=(\S+)", script).group(1)
+        assert cluster._part_attempt(cluster.part_dir(pk, int(k))) == now
+        lost += sent != now
+        assert sent != now, (k, sent, now)                          # the lost job is not the part's current attempt
+    assert lost >= 1
+
+
+def _at(monkeypatch, point, do):
+    """Run `do` once, when the protocol reaches the named point (cluster._hook): the other side's step, placed between
+    two steps of this side - the same interleaving at every run, no clock in it."""
+    seen = []
+
+    def hook(name, **kw):
+        seen.append(name)
+        if name == point and seen.count(point) == 1:
+            do(**kw)
+    monkeypatch.setattr(cluster, "_hook", hook)
+    return seen
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+@pytest.mark.parametrize("point", ["submit:keys", "submit:copy", "submit:script", "submit:ids"])
+def test_a_stop_at_any_step_of_a_submission_wins(tmp_path, monkeypatch, point):
+    """Stop pressed between two steps of a submission - before its keys are written, before the catalog copy, before
+    the submit command, after it (the id not yet recorded): the submitter wrote its keys over the stop, made the
+    catalog copy again and submitted, and the job ran with nobody following it. Each of the submitter's writes is
+    now made only on a job still running in its own submission, so in every case the job stays stopped, no job of it
+    is left on the cluster, and its catalog copy is gone."""
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "60")
+    p, j = _lost_job(tmp_path)
+    seen = _at(monkeypatch, point, lambda **kw: scheduler.stop(p, p.job(j.id)))
+    lines = []
+    cluster.submit(p, j, log=lines.append)
+    assert point in seen
+    j = p.job(j.id)
+    assert j.status == "cancelled", (j.status, lines)
+    assert "stopped by the user" in p.summary_of(j)["error"]
+    states = _sched_states(tmp_path)
+    assert set(states.values()) <= {"CANCELLED"}, states             # nothing of it left on the cluster
+    assert (len(states) == 1) is (point == "submit:ids")
+    assert not os.path.exists(os.path.join(cluster.cluster_dir(j), "catalog.db"))
+    assert not j.params.get("cluster_id")
+    if states:                                                      # what was cancelled is in the stop's record
+        assert j.params["cluster_stopped_ids"] == list(states)
+    monkeypatch.setattr(cluster, "_hook", lambda name, **kw: None)
+    cluster.poll(p, force=True, **QUIET)
+    assert p.job(j.id).status == "cancelled"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+@pytest.mark.parametrize("point", ["settle:cancel", "settle:write"])
+def test_a_slow_reconciliation_writes_nothing_into_the_next_submission(tmp_path, monkeypatch, point):
+    """A poll's reconciliation of a stopped job asks the cluster, which takes time; meanwhile the stop is settled
+    elsewhere and the job submitted again. The reconciliation then wrote its result - stopped ids, "stopped by the
+    user", the dropped mark - into the new submission's row. Its writes carry the submission they were read from."""
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "60")
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    old = _stopped_without_id(p, 0)
+    real_find = lanes.find
+    monkeypatch.setattr(lanes, "find", lambda lane, name: ["900"] if name == old.params["cluster_name"]
+                        else real_find(lane, name))
+    real_cancel = lanes.cancel
+    monkeypatch.setattr(lanes, "cancel", lambda lane, i: "" if i == "900" else real_cancel(lane, i))
+
+    def again(**kw):                                                # settled elsewhere, then submitted again
+        cluster._cas(p, old.id, old.params["cluster_attempt"], ("cancelled",), **{cluster.STOP_UNKNOWN: None})
+        p.set_status(p.job(old.id), "queued")
+        cluster.submit(p, p.job(old.id), **QUIET)
+    _at(monkeypatch, point, again)
+    cluster._cancel_unrecorded(p, old, **QUIET)
+    j = p.job(old.id)
+    assert j.status == "running" and j.params["cluster_attempt"] != old.params["cluster_attempt"]
+    assert not j.params.get("cluster_stopped_ids") and not j.params.get("cluster_stopped_parts")
+    assert j.params.get("cluster_error") in (None, "") and "error" not in p.summary_of(j)
+    assert "900" not in (j.params.get("cluster_prev") or [])
+    assert _sched_states(tmp_path) == {j.params["cluster_id"]: "PENDING"}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_late_stop_leaves_the_next_submissions_catalog_copy(tmp_path, monkeypatch):
+    """A Stop removes the stopped submission's catalog copy. Slow (a second Stop request still on its way), it removed
+    the copy of the submission made after it: that job then ended at once on its node. The removal is of one
+    submission's copy: with the job in another submission by then, nothing is removed."""
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "60")
+    p, j = _lost_job(tmp_path)
+    monkeypatch.setenv("FAKE_SCHED_LOST", "1")
+    monkeypatch.setattr(lanes, "find", lambda lane, name: None)
+    cluster.submit(p, j, **QUIET)                                   # "submitting": no id
+    monkeypatch.delenv("FAKE_SCHED_LOST")
+    first = p.job(j.id).params["cluster_attempt"]
+
+    def again(**kw):                                                # settled and submitted again before the removal
+        cluster._cas(p, j.id, first, ("cancelled",), **{cluster.STOP_UNKNOWN: None})
+        p.set_status(p.job(j.id), "queued")
+        monkeypatch.setattr(cluster, "_hook", lambda name, **k: None)
+        cluster.submit(p, p.job(j.id), **QUIET)
+    _at(monkeypatch, "stop:drop", again)
+    scheduler.stop(p, p.job(j.id))
+    j = p.job(j.id)
+    copy = os.path.join(cluster.cluster_dir(j), "catalog.db")
+    assert j.status == "running" and j.params["cluster_attempt"] != first and j.params["cluster_id"]
+    assert os.path.exists(copy) and cluster._submitted_attempt(copy, j.id) == j.params["cluster_attempt"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_stop_whose_cancel_keeps_failing_ends_as_not_confirmed(tmp_path, monkeypatch):
+    """The cancel command fails at every try (a broken command, a lost permission): the stop was never settled, and
+    Resume / Restart stayed refused for ever - also long after the cluster job had ended. After SUBMIT_TIMEOUT_S the
+    stop ends as "could not be confirmed", with what to look for, and the job can be run again."""
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    j = _stopped_without_id(p, 0)
+    os.makedirs(cluster.cluster_dir(j), exist_ok=True)
+    cluster._write_json(os.path.join(cluster.cluster_dir(j), "started.json"),
+                        dict(cluster_id="4711", attempt="abcdef012345", time=time.time()))
+
+    def broken(lane, i):
+        raise lanes.LaneError("the cluster did not cancel job 4711: scancel: command not found")
+    monkeypatch.setattr(lanes, "find", lambda lane, name: [])
+    monkeypatch.setattr(lanes, "cancel", broken)
+    lines = []
+    assert cluster._cancel_unrecorded(p, j, log=lines.append) == (False, [])
+    assert any("command not found" in x for x in lines)
+    assert "stopped while it was being submitted" in scheduler.replace_refusal(p, p.job(j.id))
+    late = time.time() + cluster.SUBMIT_TIMEOUT_S + 5
+    assert cluster._cancel_unrecorded(p, p.job(j.id), now=late, **QUIET) == (True, [])
+    j = p.job(j.id)
+    err = p.summary_of(j)["error"]
+    assert "could not be confirmed" in err and "command not found" in err
+    assert "the stop could not be confirmed: check the cluster for cluster job 4711 before running again" in err
+    assert j.params[cluster.STOP_UNCONFIRMED] == err and not j.params.get(cluster.STOP_UNKNOWN)
+    assert scheduler.replace_refusal(p, j) is None and cluster._stopped_unrecorded(p) == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_job_whose_stop_was_not_confirmed_runs_again_only_when_acknowledged(tmp_path, monkeypatch):
+    """A stop that could not be confirmed leaves a cluster job that may still run. Running the job again clears the
+    mark, so it asks first: the page gets the warning with the cluster job to look for (409 + X-Celeris-Needs-Ack:
+    its dialog's button names what is confirmed, and the confirmed request carries X-Celeris-Acknowledge); the Python
+    API and MCP take acknowledge=True. Without it nothing is cleared or queued."""
+    import inspect
+    from fastapi.testclient import TestClient
+    from celeris import access, api, audit, mcp_server, webapp
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    j = _stopped_without_id(p, 0)
+    warn = "stopped by the user; the stop could not be confirmed: check the cluster for cluster job 4711"
+    cluster._cas(p, j.id, j.params["cluster_attempt"], ("cancelled",),
+                 **{cluster.STOP_UNKNOWN: None, cluster.STOP_UNCONFIRMED: warn, "cluster_error": warn})
+    j = p.job(j.id)
+    out = j.file("kept.txt")
+    open(out, "w").write("x")
+    assert "4711" in cluster.unconfirmed_stop(p, j) and scheduler.replace_refusal(p, j) is None
+    for run in (lambda: scheduler.restart_in_place(p, j.id), lambda: scheduler.queue_rerun(p, j.id),
+                lambda: cluster.before_rerun(p, p.job(j.id)), lambda: p.clear_run(j.id)):
+        with pytest.raises(cluster.NeedsAck, match="4711.*acknowledge"):
+            run()
+    assert p.job(j.id).status == "cancelled" and os.path.exists(out)        # nothing cleared, nothing queued
+    assert p.job(j.id).params[cluster.STOP_UNCONFIRMED] == warn
+    c = TestClient(webapp.create(str(tmp_path / "web"), project_dir=p.root))
+    r = c.post("/api/project/rerun", json=dict(job=j.name))
+    assert r.status_code == 409 and r.headers["X-Celeris-Needs-Ack"] == "stop_unconfirmed" and "4711" in r.json()["detail"]
+    assert p.job(j.id).status == "cancelled" and os.path.exists(out)
+    r = c.post("/api/project/rerun", json=dict(job=j.name), headers={"X-Celeris-Acknowledge": "stop_unconfirmed"})
+    assert r.status_code == 200, r.text
+    now = p.job(j.id)
+    assert now.status in ("queued", "running") and not os.path.exists(out) and not now.params.get(cluster.STOP_UNCONFIRMED)
+    assert "cluster.stop_acknowledged" in [e["action"] for e in audit.entries(p)]
+    from celeris import webapp_start                  # the dashboard's queue loop ends with its part: it woke every 3 s
+    webapp_start.stop_background(5.0)                 # and started job m below before restart_in_place read it back
+    # the page: the header names and the button of its dialog; the API and MCP: acknowledge
+    js = open(os.path.join(os.path.dirname(webapp.__file__), "web", "dash.js"), encoding="utf-8").read()
+    assert "X-Celeris-Needs-Ack" in js and "X-Celeris-Acknowledge" in js and "I checked the cluster for that job: continue" in js
+    assert access.ACK_HEADER == "x-celeris-acknowledge"
+    for fn in (api.JobResult.rerun, api.JobResult.resume, api.JobResult.finalize, mcp_server.resume_job,
+               mcp_server.finalize_job):
+        fn = getattr(fn, "fn", fn)
+        assert inspect.signature(fn).parameters["acknowledge"].default is False
+    # a job submitted with it asks as well; one of another submission does not
+    k = _stopped_without_id(p, 6)
+    cluster._cas(p, k.id, k.params["cluster_attempt"], ("cancelled",),
+                 **{cluster.STOP_UNKNOWN: None, cluster.STOP_UNCONFIRMED: warn})
+    m = scheduler.queue_job(p, "MaskCreate", dict(map=_refinement(p, seed=7).id), {}, lane="fake")
+    p.update_params(m, run_device="cluster", cluster_head=k.id, cluster_attempt=k.params["cluster_attempt"])
+    p.set_status(m, "cancelled")
+    with pytest.raises(cluster.NeedsAck):
+        scheduler.restart_in_place(p, m.id)
+    with access.acknowledging("stop_unconfirmed"):
+        assert scheduler.restart_in_place(p, m.id).status == "queued"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_job_submitted_with_a_stopped_one_waits_for_its_settlement(tmp_path, monkeypatch):
+    """Jobs packed into one cluster job are one submission: with its stop not settled (the mark is the head's), a
+    member could be run again as itself or deleted, beside the cluster job that may still start. A member asks
+    through its submission; two ids of one part do not settle a submission in two parts."""
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    head = _stopped_without_id(p, 0)
+    r = _refinement(p, seed=3)
+    m = scheduler.queue_job(p, "MaskCreate", dict(map=r.id), {}, lane="fake")
+    p.update_params(m, run_device="cluster", cluster_lane="fake", cluster_head=head.id,
+                    cluster_attempt=head.params["cluster_attempt"], cluster_chain=[head.id, m.id])
+    p.set_status(m, "cancelled")
+    m = p.job(m.id)
+    monkeypatch.setattr(lanes, "find", lambda lane, name: [])
+    assert cluster.submission_unsettled(p, m).id == head.id
+    assert "stopped while it was being submitted" in scheduler.replace_refusal(p, m)
+    with pytest.raises(ValueError, match=f"submitted with {head.name}"):
+        cluster.before_rerun(p, m)
+    with pytest.raises(ValueError, match="is not deleted before that"):
+        p.delete_job(m.id)
+    cluster._cas(p, head.id, head.params["cluster_attempt"], ("cancelled",), **{cluster.STOP_UNKNOWN: None})
+    assert cluster.submission_unsettled(p, p.job(m.id)) is None and scheduler.replace_refusal(p, p.job(m.id)) is None
+    p.update_params(p.job(m.id), cluster_attempt="another")          # (a member of another submission of the head)
+    cluster._cas(p, head.id, head.params["cluster_attempt"], ("cancelled",), **{cluster.STOP_UNKNOWN: time.time()})
+    assert cluster.submission_unsettled(p, p.job(m.id)) is None
+    # parts, not ids: two jobs listed for part 0 and none for part 1 is one part settled
+    two = _stopped_without_id(p, 4, cluster_parts=2)
+    base, gone = two.params["cluster_name"], []
+    monkeypatch.setattr(lanes, "find", lambda lane, name: ["51", "52"] if name == base + "_p00" else [])
+    monkeypatch.setattr(lanes, "cancel", lambda lane, i: gone.append(i))
+    assert cluster._cancel_unrecorded(p, two, **QUIET) == (False, ["51", "52"])
+    two = p.job(two.id)
+    assert two.params["cluster_stopped_parts"] == [0] and two.params.get(cluster.STOP_UNKNOWN)
+
+
+def test_names_and_ids_asked_for_a_submission_of_before(tmp_path, monkeypatch):
+    """A submission made before names were kept with the job is asked for under both earlier forms (the first, and
+    the one with 6 hex of the path that followed it); a lane whose script does not carry {job_name} is not asked by
+    name in the recovery of a lost answer either (its "none listed" failed a job the cluster had taken); and a
+    heterogeneous job's components 123+0, 123+1 are the job 123."""
+    import hashlib
+    from celeris.project import Job
+    root = tmp_path / "prj"
+    root.mkdir()
+    j = Job(7, "MaskCreate", "007_MaskCreate_x", "x", {}, [], "running", "")
+    p = type("P", (), dict(root=str(root), job=lambda self, i: j))()
+    tag = hashlib.sha1(os.path.realpath(str(root)).encode()).hexdigest()[:6]
+    assert cluster._names_of(p, j, None, {}) == ["celeris_prj_007", f"celeris_prj_{tag}_007"]
+    assert cluster._names_of(p, j, 1, {}) == ["celeris_prj_007_p01", f"celeris_prj_{tag}_007_p01"]
+    assert cluster._names_of(p, j, 1, {"cluster_name": "celeris_prj_x_007_ab"}) == ["celeris_prj_x_007_ab_p01"]
+    asked = []
+    monkeypatch.setattr(lanes, "find", lambda lane, name: asked.append(name) or (["12"] if tag in name else []))
+    assert cluster._named(p, dict(kind="slurm"), j) == ["12"] and asked == ["celeris_prj_007", f"celeris_prj_{tag}_007"]
+    fixed = dict(kind="slurm", template="#SBATCH --job-name=mine\n{command}\n")
+    assert cluster._named(p, fixed, j) is None
+    lost = lanes.LaneUnknown("no answer")
+    with pytest.raises(lanes.LaneUnknown):                          # not "the cluster lists no job": it was not asked
+        cluster._find_submitted(p, fixed, j, None, lost)
+    monkeypatch.undo()
+    monkeypatch.setattr(lanes, "run_cmd", lambda *a, **k: (0, "123+0|n\n123+1|n\n124|n\n125|other\n", ""))
+    monkeypatch.setattr(lanes, "require_approved", lambda lane: None)
+    assert lanes.find(dict(kind="slurm"), "n") == ["123", "124"]
+
+
+def test_values_put_into_a_script_have_the_form_of_their_field():
+    """A template of the lane's own puts a value where it says: in a line of shell, inside quotes, in a heredoc. A
+    resource value (a queue, a number, a time, node names) is taken only in the form its field has; % patterns of a
+    scheduler's output-file directive are handled in whatever placeholder builds the file's name; and a submit
+    command is checked for the placeholders it uses only."""
+    t = "srun -p {queue} -n {cpus} -t {time} --nodelist={hosts} run\n"
+    ok = dict(queue="gpu,long", cpus="8", time="1-12:00:00", hosts="n1,n2")
+    assert lanes.render(t, ok) == "srun -p gpu,long -n 8 -t 1-12:00:00 --nodelist=n1,n2 run\n"
+    for k, bad in (("queue", "gpu; touch X"), ("queue", "$(touch X)"), ("cpus", "8 --wrap=x"), ("cpus", "1e3"),
+                   ("time", "1:00:00`x`"), ("hosts", "n1 n2;x")):
+        with pytest.raises(lanes.LaneError, match=f"{k}: .* is not a value a submit script takes"):
+            lanes.render(t, dict(ok, **{k: bad}))
+    # an output-file directive built from {workdir}: Slurm's % doubled there (not in --chdir), LSF's %J / %I refused
+    got = lanes.render("#SBATCH --error={workdir}/e.log\n#SBATCH --chdir={workdir}\n", dict(workdir="/p/50%"))
+    assert got == "#SBATCH --error=/p/50%%/e.log\n#SBATCH --chdir=/p/50%\n"
+    with pytest.raises(lanes.LaneError, match="%J or %I"):
+        lanes.render("#BSUB -eo {workdir}/e.log\n", dict(workdir="/p/run%I"))
+    assert lanes.render("#BSUB -cwd {workdir}\n", dict(workdir="/p/run%I")) == "#BSUB -cwd /p/run%I\n"
+    # a login node given {script_node}: this machine's path of the script is not checked
+    assert lanes._fill("ssh login sbatch {script_node}", script="/mnt/[raw]/s.sh", script_node="/cluster/s.sh") \
+        == "ssh login sbatch /cluster/s.sh"
+    with pytest.raises(lanes.LaneError, match="cannot carry safely"):
+        lanes._fill("sbatch {script}", script="/mnt/[raw]/s.sh", script_node="/cluster/s.sh")
+
+
+def _node_copy(p, j, dst, status=None, **params):
+    """A node's catalog copy of the project as it is now, the job's row there changed."""
+    cluster._copy_catalog(p.db_path, dst)
+    c = sqlite3.connect(dst)
+    prm = json.loads(c.execute("SELECT params FROM jobs WHERE id=?", (j.id,)).fetchone()[0])
+    prm.update(params)
+    c.execute("UPDATE jobs SET params=?, status=COALESCE(?, status) WHERE id=?", (json.dumps(prm), status, j.id))
+    c.commit()
+    c.close()
+    return dst
+
+
+def test_a_copy_read_for_one_submission_is_not_taken_into_the_next(tmp_path, monkeypatch):
+    """The finish and ingest paths read a job, then wrote: its status and parameters from the node's catalog copy, the
+    record of the copy taken, its error. With the job stopped and submitted again between the read and the write
+    (another process), the copy of the submission before finished the new one, which still waited in the cluster's
+    queue. Each of these writes now names the submission its caller read and is compared with the row in the write."""
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    j = _running(p)
+    p.update_params(j, cluster_attempt="aaaaaaaaaaaa")
+    j = p.job(j.id)                                                  # as a poll read it: submission a
+    d = cluster.cluster_dir(j)
+    copy = _node_copy(p, j, os.path.join(d, "progress.db"), status="finished", cluster_node_attempt="aaaaaaaaaaaa",
+                      blob_shape="disk")
+    cluster._write_json(os.path.join(d, "exit.json"), dict(ok=True, attempt="aaaaaaaaaaaa", host="n1"))
+    p.update_params(p.job(j.id), cluster_attempt="bbbbbbbbbbbb", cluster_id="100", cluster_state="pending")   # again
+    was = cluster.attempts_of([j])
+    inf = {}
+    assert cluster.ingest(p, [j.id], copy, final=True, attempts=was, info=inf) == {} and inf["written"] == []
+    now = p.job(j.id)
+    assert now.status == "running" and "blob_shape" not in now.params and now.params["cluster_state"] == "pending"
+    cluster._took(p, [j.id], "progress.db", copy, attempts=was)
+    assert not p.job(j.id).params.get("cluster_taken")
+    assert cluster.salvage(p, j, attempt=was[j.id], **QUIET) == 0
+    assert cluster._finish(p, [j], d, False, **QUIET) is False       # (the caller's read is of submission a)
+    cluster._note(p, [j], dict(cluster_state="running", cluster_where="n1"))
+    cluster._fail(p, [j], "the cluster no longer lists it", **QUIET)
+    assert cluster._summary_cas(p, j.id, was[j.id], ("running",), lambda s: dict(s, error="x")) is False
+    now = p.job(j.id)
+    assert now.status == "running" and now.params["cluster_state"] == "pending" and now.params["cluster_id"] == "100"
+    assert not p.summary_of(now).get("error") and "cluster_error" not in now.params
+    # a job read before it was ever claimed (no attempt) and claimed since: not written either
+    k = p.new_job("MaskCreate", dict(lane=dict(name="fake")), [], "y")
+    p.update_params(p.job(k.id), cluster_attempt="cccccccccccc")
+    assert cluster._cas(p, k.id, None, None, cluster_taken={"x": 1}) is False
+    # the submission it was read in: taken in as before
+    j2 = p.job(j.id)
+    copy2 = _node_copy(p, j2, os.path.join(d, "progress.db"), status="finished", cluster_node_attempt="bbbbbbbbbbbb")
+    assert cluster.ingest(p, [j.id], copy2, final=True, attempts=cluster.attempts_of([j2])) == {j.id: "finished"}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_followed_again_job_is_the_submission_that_was_read(tmp_path):
+    """A job marked failed while its cluster job still ran is followed again (running). Read as submission a and run
+    again since (failed there too), the old read set the new submission running with no cluster job behind it."""
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    j = _running(p)
+    p.update_params(j, cluster_attempt="aaaaaaaaaaaa")
+    p.set_status(p.job(j.id), "failed", dict(error="lost"))
+    j = p.job(j.id)
+    p.update_params(p.job(j.id), cluster_attempt="bbbbbbbbbbbb", cluster_error="not submitted")
+    assert cluster._reattach(p, [j], "the cluster still runs it", **QUIET) == []
+    now = p.job(j.id)
+    assert now.status == "failed" and now.params["cluster_error"] == "not submitted"
+    assert [g.id for g in cluster._reattach(p, [now], "the cluster still runs it", **QUIET)] == [j.id]
+    assert p.job(j.id).status == "running" and not p.summary_of(p.job(j.id)).get("error")
+
+
+def test_a_node_runner_of_a_submission_before_moves_nothing_into_the_folder(tmp_path):
+    """A node runner checked at its start that the job's folder was its submission's, and never again: one cancelled
+    late (or stuck, and started after the job was submitted again) wrote its progress.db and exit.json over the new
+    run's - an exit.json of another attempt is not read, so the new run was never seen to end. Every file a runner
+    moves into the folder now goes in under the folder's lock, after the check that the folder is still its
+    submission's (cluster/catalog.db names it)."""
+    p = Project(str(tmp_path / "prj"))
+    j = _running(p)
+    p.update_params(j, cluster_attempt="bbbbbbbbbbbb")
+    top = cluster.cluster_dir(j)
+    cluster._copy_catalog(p.db_path, os.path.join(top, "catalog.db"))      # the folder: submission b's
+    work = str(tmp_path / "work")
+    os.makedirs(work)
+    db = _node_copy(p, j, os.path.join(work, "catalog.db"), cluster_node_attempt="bbbbbbbbbbbb")
+    new, old = cluster._node_guard(top, j.id, "bbbbbbbbbbbb"), cluster._node_guard(top, j.id, "aaaaaaaaaaaa")
+    cp = cluster._publish(db, top, work, new)
+    cluster._write_json(os.path.join(top, "exit.json"), dict(ok=True, attempt="bbbbbbbbbbbb", copy=cp), new)
+    before = open(os.path.join(top, "progress.db"), "rb").read()
+    odb = _node_copy(p, j, os.path.join(work, "old.db"), status="failed", cluster_node_attempt="aaaaaaaaaaaa")
+    with pytest.raises(cluster.Superseded):
+        cluster._publish(odb, top, work, old)
+    with pytest.raises(cluster.Superseded):
+        cluster._write_json(os.path.join(top, "exit.json"), dict(ok=False, attempt="aaaaaaaaaaaa", error="SIGTERM"), old)
+    assert open(os.path.join(top, "progress.db"), "rb").read() == before
+    assert json.load(open(os.path.join(top, "exit.json")))["attempt"] == "bbbbbbbbbbbb"
+    assert sorted(n for n in os.listdir(top) if ".part" in n) == []        # (what it wrote beside them: removed)
+    # a part of a split chain: its own attempt.json as well; a part submitted again ("b.1") is the same submission
+    pd = os.path.join(top, "part00")
+    os.makedirs(pd)
+    cluster._write_json(os.path.join(pd, "attempt.json"), dict(attempt="bbbbbbbbbbbb.1"))
+    with pytest.raises(cluster.Superseded):
+        cluster._write_json(os.path.join(pd, "done.json"), dict(), cluster._node_guard(top, j.id, "bbbbbbbbbbbb", pd))
+    cluster._write_json(os.path.join(pd, "done.json"), dict(), cluster._node_guard(top, j.id, "bbbbbbbbbbbb.1", pd))
+    # no catalog copy (a Stop removed it): the stopped run's last copy and exit.json still go in, named by attempt
+    os.remove(os.path.join(top, "catalog.db"))
+    cluster._write_json(os.path.join(top, "exit.json"), dict(ok=False, attempt="aaaaaaaaaaaa"), old)
+    assert json.load(open(os.path.join(top, "exit.json")))["attempt"] == "aaaaaaaaaaaa"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_the_queue_is_not_held_while_the_cluster_is_asked(tmp_path, monkeypatch):
+    """The submission pass held the queue's lock (scheduler.HOLD) across the cluster's commands: a submit command
+    that took a minute stopped the Live session's ticks, edits and the choice of the next job for that long. The
+    lock is held for the choice and the claim; the commands run without it, in the same thread and one pass at a
+    time, and each later step is written only while the job is still in that submission."""
+    import threading
+    p, j = _lost_job(tmp_path)
+    real_script, real_claim = cluster._submit_script, cluster._claim_rest
+    free = {}
+
+    def held_by_another(name):
+        got = []
+        t = threading.Thread(target=lambda: got.append(scheduler.HOLD.acquire(timeout=5)) or (got[0] and scheduler.HOLD.release()))
+        t.start()
+        t.join(10)
+        free[name] = bool(got and got[0])
+
+    def at_claim(*a, **k):
+        out = real_claim(*a, **k)
+        t = threading.Thread(target=lambda: free.setdefault("claim", scheduler.HOLD.acquire(blocking=False)))
+        t.start()
+        t.join(10)
+        return out
+
+    def at_script(*a, **k):
+        held_by_another("script")
+        free["pass"] = cluster._SUBMITTING.locked()
+        return real_script(*a, **k)
+    monkeypatch.setattr(cluster, "_claim_rest", at_claim)
+    monkeypatch.setattr(cluster, "_submit_script", at_script)
+    done = cluster.submit_ready(p, **QUIET)
+    assert [x.id for x in done] == [j.id] and p.job(j.id).params.get("cluster_id")
+    assert free == {"claim": False, "script": True, "pass": True}     # held for the claim, free while the script is
+    #                                                                   sent; one pass at a time all the same
+    assert scheduler.HOLD.acquire(blocking=False) and not scheduler.HOLD.release() and not cluster._SUBMITTING.locked()
+
+
+def test_a_conditional_write_is_one_statement_whatever_it_writes(tmp_path):
+    """The conditional write checked its condition in one statement and wrote in others: a removal alone was not
+    conditional at all, a job read with no submission was written after it had got one, and the parameters of a
+    status change were committed before the status was checked. Status, values and removals are now written in the
+    transaction that checks (job, attempt, status)."""
+    p = Project(str(tmp_path / "prj"))
+    j = _running(p)
+    p.update_params(j, cluster_attempt="aaaaaaaaaaaa", mark=1, other=2)
+    assert cluster._cas(p, j.id, "bbbbbbbbbbbb", None, remove=("mark",)) is False and p.job(j.id).params["mark"] == 1
+    assert cluster._cas(p, j.id, "aaaaaaaaaaaa", ("failed",), remove=("mark",)) is False
+    assert cluster._cas(p, j.id, None, ("running",), remove=("mark",)) is False       # (read when it had none)
+    assert cluster._cas(p, j.id, "aaaaaaaaaaaa", ("running",), remove=("mark",)) is True
+    assert "mark" not in p.job(j.id).params and p.job(j.id).params["other"] == 2
+    # a status with values: all or nothing
+    assert cluster._cas(p, j.id, "bbbbbbbbbbbb", ("running",), status="cancelled", cluster_state="cancelled",
+                        remove=("other",)) is False
+    now = p.job(j.id)
+    assert now.status == "running" and now.params["cluster_state"] == "running" and now.params["other"] == 2
+    assert cluster._cas(p, j.id, "aaaaaaaaaaaa", ("running",), status="cancelled", summary=dict(error="x"),
+                        cluster_state="cancelled", remove=("other",)) is True
+    now = p.job(j.id)
+    assert now.status == "cancelled" and now.params["cluster_state"] == "cancelled" and "other" not in now.params
+    assert p.summary_of(now)["error"] == "x"
+    k = _running(p, "y")                                             # never submitted with an attempt: still written
+    assert cluster._cas(p, k.id, None, ("running",), cluster_where="n1") is True
+    old = p.job(k.id)                                                # read before its submission, failed after it:
+    p.update_params(k, cluster_attempt="cccccccccccc")               # not this read's to fail
+    assert not cluster._failed(p, old, "lost") and p.job(k.id).status == "running"
+    assert cluster._failed(p, p.job(k.id), "lost") and p.job(k.id).status == "failed"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_slow_stop_does_not_stop_the_submission_made_after_it(tmp_path, monkeypatch):
+    """Stop of a job with no cluster id asks the cluster, which can take long, and then read the job again: with the
+    job settled and submitted again meanwhile, it marked the new submission cancelled here - by the new submission's
+    own attempt - while cancelling nothing of it on the cluster, which went on running it unfollowed."""
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "60")
+    p, j = _lost_job(tmp_path)
+    monkeypatch.setenv("FAKE_SCHED_LOST", "1")
+    monkeypatch.setattr(lanes, "find", lambda lane, name: None)
+    cluster.submit(p, j, **QUIET)                                   # "submitting": no id
+    monkeypatch.delenv("FAKE_SCHED_LOST")
+    first = p.job(j.id).params["cluster_attempt"]
+
+    def again(**kw):                                                # another Stop settled it; run again: submission b
+        monkeypatch.setattr(cluster, "_hook", lambda name, **k: None)
+        assert cluster._cas(p, j.id, first, ("running",), status="cancelled", **{cluster.STOP_UNKNOWN: None})
+        p.set_status(p.job(j.id), "queued")
+        cluster.submit(p, p.job(j.id), **QUIET)
+    _at(monkeypatch, "settle:cancel", again)
+    scheduler.stop(p, p.job(j.id))
+    now = p.job(j.id)
+    assert now.params["cluster_attempt"] != first and now.status == "running", now.status
+    assert _sched_states(tmp_path)[now.params["cluster_id"]] == "PENDING" and not now.params.get("cluster_error")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_job_sent_whose_cancel_failed_is_looked_for_until_it_is_cancelled(tmp_path, monkeypatch):
+    """Stopped after the submit command had sent it, with the cancel failing: its id went to the earlier runs' ids,
+    which the search by name leaves out, so the stop was settled with the job still on the cluster - and the jobs
+    claimed with it went back to the queue, to be sent beside it. The id stays owed (cluster_uncancelled) until a
+    cancel goes through; a stop cannot be settled before, and ends as not confirmed when it never does."""
+    monkeypatch.setenv("FAKE_SCHED_PENDING", "60")
+    p, j = _lost_job(tmp_path)
+    real = lanes.cancel
+
+    def refused(lane, cid):
+        raise lanes.LaneError("scancel: error: Kill job error: Access/permission denied")
+    monkeypatch.setattr(lanes, "cancel", refused)
+    seen = _at(monkeypatch, "submit:ids", lambda **kw: scheduler.stop(p, p.job(j.id)))
+    cluster.submit(p, j, **QUIET)
+    assert "submit:ids" in seen
+    monkeypatch.setattr(cluster, "_hook", lambda name, **kw: None)
+    now = p.job(j.id)
+    (cid, state), = _sched_states(tmp_path).items()
+    assert now.status == "cancelled" and state == "PENDING"
+    assert now.params["cluster_uncancelled"] == [cid] and cid not in (now.params.get("cluster_prev") or [])
+    assert cluster.stop_unsettled(now)
+    t0 = float(now.params[cluster.STOP_UNKNOWN])
+    # the time alone does not settle it while the job is known to be there
+    assert cluster._cancel_unrecorded(p, now, now=t0 + 3 * cluster.FIND_SETTLE_S, **QUIET)[0] is False
+    assert cluster.stop_unsettled(p.job(j.id))
+    monkeypatch.setattr(lanes, "cancel", real)                      # the cluster takes the cancel now
+    settled, done = cluster._cancel_unrecorded(p, p.job(j.id), now=t0 + 3 * cluster.FIND_SETTLE_S, **QUIET)
+    assert settled and done == [cid] and _sched_states(tmp_path) == {cid: "CANCELLED"}
+    now = p.job(j.id)
+    assert not cluster.stop_unsettled(now) and now.params["cluster_uncancelled"] == []
+    assert not now.params.get(cluster.STOP_UNCONFIRMED)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_stop_ends_as_not_confirmed_whatever_was_cancelled_and_when_its_lane_is_gone(tmp_path, monkeypatch):
+    """Two cluster jobs of one part, one cancelled and one whose cancel keeps failing: every part counted as
+    cancelled, so the stop was neither settled (a cancel failed) nor given up (every part done) - for ever. And a
+    stop whose lane was removed was settled at once, with nothing asked. Both end as "could not be confirmed"."""
+    p = Project(str(tmp_path / "prj"))
+    lanes.save(p, _lane())
+    j = _stopped_without_id(p, 0, cluster_stopped_ids=["11"], cluster_stopped_parts=[0], cluster_uncancelled=["12"])
+    monkeypatch.setattr(lanes, "find", lambda lane, name: [])
+
+    def refused(lane, cid):
+        raise lanes.LaneError("scancel: error: Kill job error: Access/permission denied")
+    monkeypatch.setattr(lanes, "cancel", refused)
+    t0 = float(j.params[cluster.STOP_UNKNOWN])
+    assert cluster._cancel_unrecorded(p, j, now=t0 + cluster.SUBMIT_TIMEOUT_S - 5, **QUIET)[0] is False
+    assert cluster._cancel_unrecorded(p, j, now=t0 + cluster.SUBMIT_TIMEOUT_S + 5, **QUIET)[0] is True
+    now = p.job(j.id)
+    assert not cluster.stop_unsettled(now) and "12" in now.params[cluster.STOP_UNCONFIRMED]
+    k = _stopped_without_id(p, 5, cluster_lane="gone")
+    assert cluster._cancel_unrecorded(p, k, **QUIET) == (True, [])
+    now = p.job(k.id)
+    assert "could not be confirmed" in now.params[cluster.STOP_UNCONFIRMED] and "gone" in p.summary_of(now)["error"]
+    with pytest.raises(cluster.NeedsAck):
+        cluster.need_ack(p, now)
+
+
+def _foreign_lock(lock, age_s=0.0):
+    """A lock folder of another process (its owner file); age_s: not renewed for that long."""
+    os.makedirs(lock)
+    owner = os.path.join(lock, "owner-elsewhere-1-0123456789abcdef")
+    open(owner, "w").close()
+    if age_s:
+        old = time.time() - age_s
+        for f in (owner, lock):
+            os.utime(f, (old, old))
+    return owner
+
+
+def test_the_folders_lock_and_whose_catalog_copy_is_removed(tmp_path, monkeypatch):
+    """The lock of a job's cluster folder was flock alone: on a file system mounted without it every process had the
+    lock at once. A lock folder (mkdir) is taken with it; one left by a process that ended is taken over after
+    LOCK_STALE_S, and a holder that never lets go costs the wait, not the work. A catalog copy is removed by the
+    submission it names only: a submitter or a Stop of the submission before leaves the next one's copy."""
+    import threading
+    p = Project(str(tmp_path / "prj"))
+    j = _running(p)
+    d = cluster.cluster_dir(j)
+    lock = os.path.join(d, ".catalog.lockdir")
+    with cluster._catalog_lock(d):
+        assert os.path.isdir(lock)
+        with cluster._catalog_lock(d + os.sep):                     # (the same folder by another path, nested: once)
+            assert os.path.isdir(lock)
+        assert os.path.isdir(lock)
+        got = []
+        t = threading.Thread(target=lambda: got.append(cluster._lock_dir(lock, time.monotonic() + 0.3)))
+        t.start()
+        t.join(10)
+        assert got == [None]                                        # (another taker: not had while it is held)
+    assert not os.path.exists(lock)
+    owner = _foreign_lock(lock)                                     # another process's lock
+    t0 = time.monotonic()
+    with cluster._catalog_lock(d, wait_s=0.3):                      # (waited for, then gone on without)
+        pass
+    assert 0.25 < time.monotonic() - t0 < 5 and os.path.isfile(owner)
+    old = time.time() - cluster.LOCK_STALE_S - 5
+    os.utime(owner, (old, old))                                     # (its process ended while holding it)
+    with cluster._catalog_lock(d, wait_s=0.3):                      # (stale: taken over, and given back)
+        assert os.path.isdir(lock) and not os.path.exists(owner)
+    assert not os.path.exists(lock)
+    # whose copy
+    p.update_params(p.job(j.id), cluster_attempt="bbbbbbbbbbbb")
+    copy = os.path.join(d, "catalog.db")
+    cluster._copy_catalog(p.db_path, copy)                          # submission b's copy
+    assert cluster._remove_copy(d, j, "aaaaaaaaaaaa") is False and os.path.exists(copy)
+    p.set_status(p.job(j.id), "cancelled")
+    monkeypatch.setattr(os, "remove", lambda path: (_ for _ in ()).throw(PermissionError(13, "denied", path)))
+    assert cluster._drop_catalog(p, p.job(j.id), "bbbbbbbbbbbb") is False      # (not removed: said, not passed over)
+    monkeypatch.undo()
+    assert cluster._drop_catalog(p, p.job(j.id), "bbbbbbbbbbbb") is True and not os.path.exists(copy)
+
+
+def test_numbers_and_output_options_of_a_script(tmp_path):
+    """A small resource value was written with an exponent (1e-05), which the form check of the same value refused;
+    and a % in a path was doubled for Slurm only when --output was the first option of its line."""
+    assert lanes._num(1e-05) == "0.00001" and lanes._NUMBER.fullmatch(lanes._num(1e-05))
+    assert [lanes._num(v) for v in (2, 2.0, 0.5, "", None, 123456789.5)] == ["2", "2", "0.5", "", "", "123456789.5"]
+    for line, names in (("#SBATCH --output={log}", True), ("#SBATCH --partition=gpu --output={workdir}/run.log", True),
+                        ("#SBATCH -p gpu -e {log}", True), ("#BSUB -q gpu -oo {log}", True),
+                        ("#SBATCH --job-name=x-o", False), ("#SBATCH --open-mode=append", False),
+                        ("#SBATCH --mem=4G", False)):
+        assert bool(lanes._OUT_FILE.match(line)) is names, line
+    text = lanes.render("#SBATCH --partition={queue} --output={workdir}/run.log\ncd {workdir}",
+                        dict(queue="gpu", workdir="/data/50%done"))
+    assert text == "#SBATCH --partition=gpu --output=/data/50%%done/run.log\ncd /data/50%done"
+
+
+def test_a_stale_lock_folder_is_taken_over_by_one_process_only(tmp_path, monkeypatch):
+    """Two processes that both saw the lock stale both took it over: the second removed the folder the first had just
+    made, and both held the lock. Here both have judged it stale and act at once; the second acts only after the
+    first holds the lock. Exactly one has it, and nothing is left beside it."""
+    _two_takers_of_a_stale_lock(tmp_path, monkeypatch, nfs=False)
+
+
+def test_a_stale_lock_folder_seen_by_two_nfs_clients_is_had_by_one(tmp_path, monkeypatch):
+    """On NFS each client numbers the same folder its own way (st_dev): a claim named after (device, inode) was made
+    once per client, both takers passed it, and the second moved away the lock the first had just made - both held
+    it. Here each taker sees its own device number. Exactly one has the lock."""
+    _two_takers_of_a_stale_lock(tmp_path, monkeypatch, nfs=True)
+
+
+def _two_takers_of_a_stale_lock(tmp_path, monkeypatch, nfs):
+    import threading
+    d = str(tmp_path / "cl")
+    os.makedirs(d)
+    lock = os.path.join(d, ".catalog.lockdir")
+    _foreign_lock(lock, cluster.LOCK_STALE_S + 5)
+    dev, first, at_rename, first_done = {}, [], threading.Barrier(2, timeout=5), threading.Event()
+    real_stat, real_rename = os.stat, os.rename
+
+    def stat(path, *a, **k):
+        r = real_stat(path, *a, **k)
+        if nfs and str(path).startswith(lock):                      # (this client's own device number)
+            me = dev.setdefault(threading.get_ident(), 1000 + len(dev))
+            r = os.stat_result(tuple(r[:2]) + (me,) + tuple(r[3:10]), {"st_mtime": r.st_mtime})
+        return r
+
+    def acting(src):                                                # (each taker's first act on the stale lock -
+        me = threading.get_ident()                                  # a move, or the renewal before it - once both
+        if str(src).startswith(lock) and ".new-" not in str(src) and me not in first:   # judged it stale)
+            first.append(me)
+            at_rename.wait()
+            if first[0] != me:
+                first_done.wait(5)                                  # (the second once the first holds the lock)
+    real_utime = os.utime
+    monkeypatch.setattr(os, "stat", stat)
+    monkeypatch.setattr(os, "rename", lambda src, dst, *a, **k: (acting(src), real_rename(src, dst, *a, **k))[1])
+    monkeypatch.setattr(os, "utime", lambda path, *a, **k: (acting(path), real_utime(path, *a, **k))[1])
+    got = {}
+
+    def take(name):
+        got[name] = cluster._lock_dir(lock, time.monotonic() + 1.5)
+        if first and first[0] == threading.get_ident():
+            first_done.set()
+    ts = [threading.Thread(target=take, args=(n,)) for n in "ab"]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(15)
+    monkeypatch.undo()
+    assert sorted(map(str, got.values())) == sorted([lock, "None"]), got   # (one holder; the other went without)
+    held = [h for h in got.values() if h]
+    assert os.path.isdir(lock) and os.listdir(lock) == [held[0].owner]
+    assert [f for f in os.listdir(d) if f.startswith(".catalog.lockdir.")] == []
+
+
+def test_a_held_lock_folder_is_renewed_and_let_go_only_by_its_holder(tmp_path, monkeypatch):
+    """A catalog copy may take longer than LOCK_STALE_S: the folder's time was its making, and another process took
+    the lock over from a holder still at work. The holder renews it; and a holder that lost it (stopped past
+    LOCK_STALE_S) lets go only its own folder - it removed the new holder's lock."""
+    import threading
+    monkeypatch.setattr(cluster, "LOCK_STALE_S", 0.6)
+    monkeypatch.setattr(cluster, "HEARTBEAT_S", 0.1, raising=False)
+    d = str(tmp_path / "cl")
+    os.makedirs(d)
+    lock = os.path.join(d, ".catalog.lockdir")
+    got = []
+    with cluster._catalog_lock(d):
+        t = threading.Thread(target=lambda: got.append(cluster._lock_dir(lock, time.monotonic() + 1.5)))
+        t.start()
+        t.join(10)
+    assert got == [None]                                            # (renewed: not taken over while held)
+    with cluster._catalog_lock(d):                                  # taken over meanwhile: another's (being made)
+        shutil.rmtree(lock)
+        os.mkdir(lock)
+    assert os.path.isdir(lock)                                      # (the other's lock stays)
+
+
+def test_a_file_system_error_in_the_lock_folder_lets_the_flock_go(tmp_path, monkeypatch):
+    """An ESTALE / EIO from the lock folder came out before the flock's release: it was held until the process
+    ended, and every later blocking lock of the folder waited for ever."""
+    import errno
+    from celeris import flocks
+    d = str(tmp_path / "cl")
+    os.makedirs(d)
+    monkeypatch.setattr(cluster, "_lock_dir", lambda path, end: (_ for _ in ()).throw(OSError(errno.ESTALE, "stale")))
+    with pytest.raises(OSError):
+        with cluster._catalog_lock(d):
+            pass
+    fd = os.open(os.path.join(d, ".catalog.lock"), os.O_RDWR)
+    try:
+        flocks.flock(fd, flocks.LOCK_EX | flocks.LOCK_NB)            # (free again)
+        flocks.flock(fd, flocks.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
+def test_leftovers_beside_the_lock_folder_are_swept(tmp_path):
+    """A taker killed between its rename and the removal left a .stale-* folder (and older takers claim files): kept
+    for ever, a new one for each. The next taker removes those older than LOCK_SWEEP_S; fresh ones stay."""
+    d = str(tmp_path / "cl")
+    os.makedirs(d)
+    lock = os.path.join(d, ".catalog.lockdir")
+    old_dir, old_file, fresh = lock + ".stale-1-ab", lock + ".takeover-1-2", lock + ".stale-2-cd"
+    os.mkdir(old_dir)
+    open(os.path.join(old_dir, "owner"), "w").close()
+    open(old_file, "w").close()
+    os.mkdir(fresh)
+    two_days = time.time() - 2 * 86400
+    for f in (os.path.join(old_dir, "owner"), old_dir, old_file):
+        os.utime(f, (two_days, two_days))
+    with cluster._catalog_lock(d):
+        pass
+    assert not os.path.exists(old_dir) and not os.path.exists(old_file) and os.path.isdir(fresh)
+
+
+def test_a_holder_whose_lock_was_taken_over_writes_nothing(tmp_path):
+    """A holder stopped for longer than LOCK_STALE_S is taken over; when it goes on it believes it still holds the
+    lock. Before a write under the lock (the catalog copy put in place, a stopped submission's copy removed) it checks
+    that its owner file is still in the lock folder, and writes nothing when it is not."""
+    p = Project(str(tmp_path / "prj"))
+    j = _running(p)
+    d = cluster.cluster_dir(j)
+    copy = os.path.join(d, "catalog.db")
+    lock = os.path.join(d, ".catalog.lockdir")
+    os.makedirs(d, exist_ok=True)
+    cluster._copy_catalog(p.db_path, copy)
+    before = os.stat(copy).st_mtime_ns
+    with cluster._catalog_lock(d):
+        for n in os.listdir(lock):                                  # (taken over: its owner file is another's now)
+            os.rename(os.path.join(lock, n), os.path.join(lock, "owner-elsewhere-2-fedcba9876543210"))
+        with pytest.raises(OSError):
+            cluster._copy_catalog(p.db_path, copy)
+        assert os.stat(copy).st_mtime_ns == before and not [f for f in os.listdir(d) if ".part" in f]
+        assert cluster._remove_copy(d, p.job(j.id), None) is False and os.path.exists(copy)
+
+
+def _take_lock_away(d):
+    """What a takeover does to a holder that stalled past LOCK_STALE_S: its owner file becomes another's."""
+    lock = os.path.join(d, ".catalog.lockdir")
+    for n in os.listdir(lock):
+        f = os.path.join(lock, "owner-elsewhere-2-fedcba9876543210")
+        os.rename(os.path.join(lock, n), f)
+        old = time.time() - cluster.LOCK_STALE_S - 60          # (and that process gone since: the next one takes it)
+        os.utime(f, (old, old))
+
+
+def test_a_node_runner_whose_lock_was_taken_over_moves_nothing_in(tmp_path, monkeypatch):
+    """A node runner checked its submission under the folder's lock, stalled past LOCK_STALE_S and was taken over; when
+    it went on it moved its exit.json over the files of the process that had the lock meanwhile."""
+    p = Project(str(tmp_path / "prj"))
+    j = _running(p)
+    p.update_params(j, cluster_attempt="bbbbbbbbbbbb")
+    top = cluster.cluster_dir(j)
+    cluster._copy_catalog(p.db_path, os.path.join(top, "catalog.db"))
+    guard = cluster._node_guard(top, j.id, "bbbbbbbbbbbb")
+    cluster._write_json(os.path.join(top, "exit.json"), dict(ok=True, attempt="bbbbbbbbbbbb", n=1), guard)
+    real = cluster._check_submission
+
+    def stalled(*a):
+        real(*a)
+        _take_lock_away(top)
+    monkeypatch.setattr(cluster, "_check_submission", stalled)
+    with pytest.raises(OSError):
+        cluster._write_json(os.path.join(top, "exit.json"), dict(ok=False, attempt="bbbbbbbbbbbb", n=2), guard)
+    assert json.load(open(os.path.join(top, "exit.json")))["n"] == 1
+    assert [n for n in os.listdir(top) if ".part" in n] == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_submitter_whose_lock_was_taken_over_cleans_and_sends_nothing(tmp_path, monkeypatch):
+    """A submitter that lost the folder's lock while cleaning it (stalled past LOCK_STALE_S) removed the files of the
+    process that had the lock meanwhile and sent the job; it now cleans nothing, sends nothing, and the job waits in
+    the queue again."""
+    p, j = _lost_job(tmp_path)
+    d = cluster.cluster_dir(j)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "exit.json"), "w") as f:
+        f.write("{}")
+    real, calls = cluster._in_submission, []
+
+    def stalled(*a, **kw):
+        out = real(*a, **kw)
+        if not calls:
+            _take_lock_away(d)
+        calls.append(1)
+        return out
+    monkeypatch.setattr(cluster, "_in_submission", stalled)
+    cluster.submit(p, j, **QUIET)
+    assert os.path.exists(os.path.join(d, "exit.json"))
+    assert _sched_jobs(tmp_path) == [] and p.job(j.id).status == "queued", p.summary_of(p.job(j.id))
+
+
+def test_a_lock_folder_renamed_with_a_lost_answer_is_had(tmp_path, monkeypatch):
+    """A network file system's server made the rename into place, its answer was lost and the retry said ENOENT: the
+    process went on as without the lock - no renewal, no fencing - while its lock sat there to be taken over."""
+    d = str(tmp_path / "f")
+    os.makedirs(d)
+    real = os.rename
+
+    def lost_answer(src, dst, *a, **kw):
+        real(src, dst, *a, **kw)
+        if ".new-" in str(src):
+            raise FileNotFoundError(2, "No such file or directory")
+    monkeypatch.setattr(os, "rename", lost_answer)
+    held = cluster._lock_dir(os.path.join(d, ".catalog.lockdir"), time.monotonic() + 2)
+    monkeypatch.setattr(os, "rename", real)
+    assert held and os.listdir(held) == [held.owner]
+    cluster._release_dir(held)
+    assert not os.path.exists(held)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="permission bits")
+def test_a_lock_folder_in_a_group_folder_can_be_taken_over_by_the_group(tmp_path):
+    """In a project folder the group may write, the lock folder was made with the process's umask (0755, its owner
+    file 0644): a lock left by one account could not be renewed or taken over by another of the group."""
+    d = str(tmp_path / "f")
+    os.makedirs(d)
+    os.chmod(d, 0o775)
+    old = os.umask(0o022)
+    try:
+        held = cluster._lock_dir(os.path.join(d, ".catalog.lockdir"), time.monotonic() + 2)
+    finally:
+        os.umask(old)
+    assert os.stat(held).st_mode & 0o020 and os.stat(os.path.join(held, held.owner)).st_mode & 0o020
+    cluster._release_dir(held)

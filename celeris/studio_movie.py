@@ -12,15 +12,21 @@ WebM) and cel.render.movie leaves the frames as PNGs.
     encode_dir(frames_dir, "turn.mp4", fps=30, quality="high", denoise="temporal")
 
 The dashboard's routes (studio_api.py) keep a movie's frames in studio/movies/.frames/<id>/ until it is encoded into
-studio/movies/<name>.mp4 (a view-only server: its own work folder, and the page's browser encoder instead)."""
+studio/movies/<name>.mp4 (a view-only server: its own work folder, and the page's browser encoder instead). A failed
+encode keeps the frames (marked FAILED, kept KEEP_FAILED_S): the page names each render by a key of what decides its
+pixels (script, start, size, tracing), and begin with that key reopens the kept folder and lists the frames it holds, so
+encoding again re-encodes them and a render the page or the server did not finish goes on from where it stopped
+(open_movie); a render stopped by an error is marked the same way (cancel with keep)."""
 from __future__ import annotations
 
 import glob
+import json
 import os
 import re
 import secrets
 import shutil
 import subprocess
+import threading
 import time
 from . import pathmap
 
@@ -32,12 +38,20 @@ except ImportError:                                 # pragma: no cover - the das
 MOVIES = "studio/movies"
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 ID = re.compile(r"^[0-9a-f]{16}$")
+KEY = re.compile(r"^[0-9a-f]{8,64}$")         # a render's key (the page's hash of what decides its frames)
+FRAME = re.compile(r"^frame_(\d{5})\.png$")
+FAILED = "encode_failed.json"                  # in a frame folder whose encode failed: kept longer, reopened by its key
+KEEP_S = 86400                                 # a frame folder of ours untouched this long is dropped (begin) ...
+KEEP_FAILED_S = 7 * 86400                      # ... one whose encode failed, after this long
+BUSY_S = 600                                   # a folder written to this recently (and not marked) is a render going on
+                                               # (a path-traced frame can take minutes): not reopened
 MAX_FRAMES = 20000
 MAX_FRAME_BYTES = 64 << 20
 # libx264's constant rate factor per quality (lower: better; 18 is visually lossless for most content), VP9's crf
 CRF = {"high": 16, "medium": 21, "low": 27}
 VP9_CRF = {"high": 24, "medium": 31, "low": 38}
 _cache: dict = {}
+_claim = threading.Lock()                       # (open_movie: one request at a time picks and claims a kept folder)
 
 
 def encoder(refresh: bool = False) -> dict:
@@ -138,21 +152,121 @@ def _frames_of(base: str, mid: str) -> str:
     return os.path.join(base, ".frames", mid)
 
 
-def begin(base: str) -> str:
-    """A new movie's frame folder under base (studio/movies, or a view-only server's work folder) -> its id. Frame
-    folders older than a day are dropped (a render the page never finished)."""
-    root = os.path.join(base, ".frames")
-    os.makedirs(root, exist_ok=True)
+MARK = ".celeris_movie"         # in a frame folder begin made: the only folders _drop removes (its text: {key})
+
+
+def _ours(d: str) -> bool:
+    """A frame folder begin made: a real folder (no link) named by a movie id holding MARK."""
+    return bool(ID.match(os.path.basename(d))) and os.path.isdir(d) and not os.path.islink(d) \
+        and os.path.isfile(os.path.join(d, MARK))
+
+
+def _drop(d: str) -> None:
+    """A frame folder removed only when begin made it (_ours). Anything else under .frames (another program's folder,
+    a link) is never removed."""
+    if _ours(d):
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _key_of(d: str) -> str:
+    try:
+        with open(os.path.join(d, MARK), encoding="utf-8") as fh:
+            k = str((json.loads(fh.read() or "{}") or {}).get("key") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return k if KEY.match(k) else ""
+
+
+def frames_in(d: str) -> list:
+    """The frame numbers a frame folder holds (frame_00000.png ...), sorted."""
+    try:
+        return sorted(int(m.group(1)) for m in map(FRAME.match, os.listdir(d)) if m)
+    except OSError:
+        return []
+
+
+def _sweep(root: str) -> None:
+    """Frame folders of ours untouched for KEEP_S dropped (a render the page never finished), those whose encode failed
+    after KEEP_FAILED_S."""
     now = time.time()
     for d in glob.glob(os.path.join(root, "*")):
         try:
-            if now - os.path.getmtime(d) > 86400:
-                shutil.rmtree(d, ignore_errors=True)
+            keep = KEEP_FAILED_S if os.path.isfile(os.path.join(d, FAILED)) else KEEP_S
+            if now - os.path.getmtime(d) > keep:
+                _drop(d)
         except OSError:
             pass
+
+
+def begin(base: str, key: str = "") -> str:
+    """A new movie's frame folder under base (studio/movies, or a view-only server's work folder) -> its id; key: the
+    render's key (KEY), kept in its mark for open_movie. Old frame folders of ours are dropped first (_sweep)."""
+    root = os.path.join(base, ".frames")
+    os.makedirs(root, exist_ok=True)
+    _sweep(root)
     mid = secrets.token_hex(8)
     os.makedirs(os.path.join(root, mid))
+    with open(os.path.join(root, mid, MARK), "w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"key": key}) if key and KEY.match(key) else "")
     return mid
+
+
+def kept(base: str, key: str) -> dict | None:
+    """The kept frame folder of an earlier render with this key - its encode failed, or the page or the server stopped
+    before the end - as {id, have (frame numbers), failed (the encode's error or '')}; the one holding most frames.
+    None without one. A folder written to in the last BUSY_S seconds (and not failed) is another page's render going
+    on: not taken."""
+    if not KEY.match(str(key or "")):
+        return None
+    now, best = time.time(), None
+    for d in glob.glob(os.path.join(base, ".frames", "*")):
+        if not _ours(d) or _key_of(d) != key:
+            continue
+        fail = ""
+        try:
+            with open(os.path.join(d, FAILED), encoding="utf-8") as fh:
+                fail = str(json.load(fh).get("error") or "encode failed")
+        except (OSError, ValueError, AttributeError):
+            try:
+                if now - os.path.getmtime(d) < BUSY_S:
+                    continue
+            except OSError:
+                continue
+        have = frames_in(d)
+        if best is None or len(have) > len(best["have"]):
+            best = dict(id=os.path.basename(d), have=have, failed=fail)
+    return best
+
+
+def open_movie(base: str, key: str = "") -> dict:
+    """A render's frame folder: the kept one of its key (kept) - its failure mark removed, so it reads as going on
+    again -, else a new one (begin). Returns {id, have (frame numbers already there: not to be rendered again),
+    reused (how many), failed (the earlier encode's error, or '')}."""
+    root = os.path.join(base, ".frames")
+    os.makedirs(root, exist_ok=True)
+    _sweep(root)
+    with _claim:                                      # (two pages asking at once: the second finds it busy)
+        k = kept(base, key) if key else None
+        if k is None:
+            return dict(id=begin(base, key), have=[], reused=0, failed="")
+        d = os.path.join(root, k["id"])
+        try:
+            os.remove(os.path.join(d, FAILED))
+        except OSError:
+            pass
+        os.utime(d)
+    return dict(k, reused=len(k["have"]))
+
+
+def _mark(d: str, error: str, **info) -> None:
+    """A frame folder marked as stopped by an error (FAILED): kept KEEP_FAILED_S, reopened at once by its key."""
+    try:
+        tmp = os.path.join(d, FAILED) + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(dict(info, error=str(error), time=time.time()), fh)
+        pathmap.replace(tmp, os.path.join(d, FAILED))
+    except OSError:
+        pass
 
 
 def add_frame(base: str, mid: str, i: int, data: bytes) -> int:
@@ -173,7 +287,8 @@ def add_frame(base: str, mid: str, i: int, data: bytes) -> int:
 
 def finish(base: str, mid: str, name: str, fps: float = 30, quality: str = "high", fmt: str = "mp4",
            denoise: str | None = None) -> dict:
-    """The frames of movie `mid` -> base/<name>.<fmt> (the frames dropped after)."""
+    """The frames of movie `mid` -> base/<name>.<fmt>: the frames dropped after a good encode, kept (marked FAILED) after
+    a failed one - the error then says so."""
     if not NAME.match(str(name or "")):
         raise ValueError("a movie's name: letters, digits, _ . - (at most 80)")
     if not 1 <= float(fps) <= 120:
@@ -184,14 +299,26 @@ def finish(base: str, mid: str, name: str, fps: float = 30, quality: str = "high
     fmt = (fmt or "mp4").lower()
     out = os.path.join(base, f"{name}.{fmt}")
     try:
-        return encode_dir(d, out, fps=fps, quality=quality, fmt=fmt, denoise=denoise if denoise == "temporal" else None)
-    finally:
-        shutil.rmtree(d, ignore_errors=True)
+        res = encode_dir(d, out, fps=fps, quality=quality, fmt=fmt, denoise=denoise if denoise == "temporal" else None)
+    except Exception as e:                            # noqa: BLE001 - the frames kept (marked), the error passed on
+        n = len(frames_in(d))
+        _mark(d, str(e), name=name, fps=float(fps), quality=quality, format=fmt)
+        msg = (f"{e}; the {n} rendered frames are kept on the server, and encoding the same movie again uses them "
+               f"instead of rendering them anew")
+        raise (type(e)(msg) if isinstance(e, (ValueError, RuntimeError)) else RuntimeError(msg)) from e
+    _drop(d)
+    return res
 
 
-def cancel(base: str, mid: str) -> bool:
+def cancel(base: str, mid: str, keep: str = "") -> bool:
+    """A movie's frames dropped; keep (the error that stopped the render): kept instead, marked (_mark), for the next
+    render of the same key to go on from."""
     d = _frames_of(base, mid)
-    shutil.rmtree(d, ignore_errors=True)
+    if keep:
+        if _ours(d):
+            _mark(d, keep[:600])
+        return True
+    _drop(d)
     return True
 
 
@@ -215,10 +342,15 @@ def add_routes(r, project_of, view_only: bool, workdir: str):
 
     @r.post("/api/project/studio/movie/begin")
     async def movie_begin(body: dict = Body(default={})):
+        """{key (optional): the render's key} -> {id, have, reused, failed}: the kept frames of an earlier render of that
+        key reopened (open_movie), else a new movie."""
         need_writable()
         from anyio import to_thread
         prj = await to_thread.run_sync(project_of)
-        return {"id": await to_thread.run_sync(lambda: begin(base_of(prj)))}
+        key = str((body or {}).get("key") or "")
+        if key and not KEY.match(key):
+            raise HTTPException(400, "a render's key: 8 to 64 hexadecimal digits")
+        return await to_thread.run_sync(lambda: open_movie(base_of(prj), key))
 
     @r.post("/api/project/studio/movie/frame")
     async def movie_frame(request: Request, id: str, i: int):
@@ -257,11 +389,13 @@ def add_routes(r, project_of, view_only: bool, workdir: str):
 
     @r.post("/api/project/studio/movie/cancel")
     async def movie_cancel(body: dict = Body(...)):
+        """{id, keep (optional: the error that stopped the render)}: the frames dropped, or kept for the next render."""
         need_writable()
         from anyio import to_thread
         prj = await to_thread.run_sync(project_of)
         try:
-            return {"ok": await to_thread.run_sync(lambda: cancel(base_of(prj), str(body.get("id") or "")))}
+            return {"ok": await to_thread.run_sync(lambda: cancel(base_of(prj), str(body.get("id") or ""),
+                                                                  str(body.get("keep") or "")))}
         except ValueError as e:
             raise HTTPException(400, str(e))
 

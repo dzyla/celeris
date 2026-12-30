@@ -18,7 +18,9 @@ PKG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 
 # modules whose text is about public entries by design: EMPIAR download, tutorials, deposition files, references,
 # the agent guidance (jobguide.WHEN records its numbers for agents), the Learn pages
-EXEMPT = {"empiar.py", "tutorial.py", "learn.py", "citations.py", "deposition.py", "jobguide.py"}
+EXEMPT = {"empiar.py", "tutorial.py", "learn.py", "citations.py", "deposition.py", "jobguide.py",
+          "empiar_entry.py", "empiar_listing.py", "empiar_files.py", "empiar_verify.py", "empiar_fetch.py",
+          "empiar_aspera.py", "empiar_lock.py"}
 
 # calls whose string arguments a user reads at run time: log lines, progress labels, warnings and job-page notes,
 # refusals and errors, Next suggestions
@@ -35,7 +37,9 @@ SUMMARY_KEY = re.compile(r"note|warn|message|why|check|verdict", re.I)
 
 # data sets of the benchmark panel and our evaluation sets, as they are written in code comments
 NAMES = ["MAVS", "HCN1", "CB1", "INX-6", "TMV", "T20S", "beta-gal", "beta-galactosidase", "apoferritin", "TRPV1",
-         "aldolase", "HIV-1", "HIV CA", "70S", "60S", "6CVM", "6KFH", "6VXX", "TS_026", "TS_027"]
+         "aldolase", "HIV-1", "HIV CA", "70S", "60S", "6CVM", "6KFH", "6VXX", "TS_026", "TS_027",
+         # benchmark collections and their data sets (the heterogeneity evaluation)
+         "CryoBench", "IgG-1D", "IgG-RL", "Tomotwin-100", "Ribosembly", "Spike-MD"]
 PATTERN = re.compile(r"\bEMPIAR-?\d{4,5}\b|\bEMD-\d{3,5}\b|(?<![\w-])(" + "|".join(re.escape(n) for n in NAMES)
                      + r")(?![\w-])", re.I)
 # an example of an input's format is not a data set: the accession itself right after "e.g." / "such as" ("e.g. 11638
@@ -132,3 +136,27 @@ def test_the_check_finds_a_data_set(tmp_path):
                                                "'CB1' in 'CB1 +0.006'",
                                                "'HCN1' in 'an entry, e.g. EMPIAR-12345. On HCN1 it gained.'",
                                                "'MAVS' in 'some sets, such as on MAVS, gained'"], bad
+
+
+def test_the_check_finds_a_benchmark_in_setting_help(tmp_path):
+    """A setting's help that reports a benchmark collection's scores (ModeMaps kernel help, review 0.4.4) fails; the
+    same numbers in a comment above it do not."""
+    p = tmp_path / "m.py"
+    p.write_text('# CryoBench IgG-1D 0.358, Tomotwin-100 0.191 (a comment: evidence belongs here)\n'
+                 'X = dict(kernel_method=F("Kernel estimator", "measured on CryoBench: IgG-1D 0.358"),\n'
+                 '         rank_cap=F("Rank", "Tomotwin-100 0.191 with 32"))\n', encoding="utf-8")
+    assert [b.split(": ")[1].split(" in ")[0] for b in offences(str(p))] == ["'CryoBench'", "'Tomotwin-100'"]
+
+
+def test_settings_help_names_no_benchmark_collection():
+    """A settings field's trailing comment is its help (jobspec schema: API docstrings, MCP): it names no benchmark
+    collection of the heterogeneity evaluation - those numbers go in a comment block above the field, after a blank
+    line (as for ModeMaps rank_cap / kernel_method). Field comments are otherwise a record by convention, so
+    only these names are checked."""
+    from celeris import jobs, moviejobs, tomojobs
+    from celeris.jobspec import schema
+    bench = re.compile(r"(?<![\w-])(CryoBench|IgG-1D|IgG-RL|Tomotwin-100|Ribosembly|Spike-MD)(?![\w-])", re.I)
+    specs = {**moviejobs.movie_registry(), **tomojobs.tomo_registry(), **jobs.registry()}
+    bad = [f"{t}.{f['name']}: {m.group(0)}" for t, sp in sorted(specs.items()) for f in schema(sp.settings)
+           if (m := bench.search(f["help"] or ""))]
+    assert not bad, bad

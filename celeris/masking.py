@@ -125,7 +125,9 @@ def regrid_nearest(v: torch.Tensor, size: int) -> torch.Tensor:
     if m == size:
         return v
     idx = torch.as_tensor(nearest_index(np.arange(size), size, m), device=v.device)
-    return v.index_select(0, idx).index_select(1, idx).index_select(2, idx)
+    # (one gather: the same values as three index_selects, whose last - along the contiguous axis - took 2.7 - 5.5 s
+    # on the CPU for a 256 - 512 px target, most of a MaskCreate job's make_mask)
+    return v[idx[:, None, None], idx[None, :, None], idx[None, None, :]]
 
 
 def solvent_stats(lp: torch.Tensor, apix: float, diameter_a: float | None) -> tuple[float, float]:
@@ -196,6 +198,25 @@ def _soften_near(core: torch.Tensor, vox: float, extend_a: float, soft_a: float)
         d2 = out
     x = ((torch.sqrt(d2) * vox - extend_a) / max(soft_a, 1e-6)).clamp_(0, 1)
     return 0.5 * (1 + torch.cos(math.pi * x))
+
+
+EDGE_VOXELS = 2.0      # make_mask: the soft edge is built on a grid of at least this many voxels per soft_a
+
+
+def edge_grid(core: np.ndarray, vox: float, n: int, apix: float, soft_a: float) -> tuple[np.ndarray, float]:
+    """(core, voxel A) on the grid the soft edge is built on: the working grid while its voxel is at most soft_a /
+    EDGE_VOXELS, else the core brought (trilinear, cut at 0.5) to a grid of soft_a / 3 voxels, at most the map's own.
+    The working grid's voxel is a quarter of the low-pass: for a coarse map it is larger than the whole edge, the core
+    was binary on it and the edge only the interpolation of one working voxel - with extend 3 / soft 6 A the 0.95
+    level lay 2.9 A (low-pass 22.5 A), 8 A (45 A) and 12 A (67.5 A) INSIDE the thresholded surface, and extend 0 /
+    soft 2 gave the same mask as 3 / 6. Masks on a working voxel up to soft_a / EDGE_VOXELS are as before."""
+    nb = core.shape[0]
+    if soft_a <= 0 or vox <= soft_a / EDGE_VOXELS or nb >= n or not core.any():
+        return core, vox
+    nf = min(n, int(math.ceil(n * apix / (soft_a / 3) / 2)) * 2)
+    if nf <= nb:
+        return core, vox
+    return (regrid(torch.as_tensor(core, dtype=torch.float32), nf) >= 0.5).numpy(), n * apix / nf
 
 
 def _grid(n: int, apix: float, lowpass_a: float) -> tuple[int, float]:
@@ -1437,7 +1458,8 @@ def make_mask(vmap: torch.Tensor, apix: float, res_a: float | None = None, lowpa
     lp_use, sel = prepare_local(lp, vox, thr, lp_a, loc, mu, sd, level, keep_frac, fill_holes, pieces)
     core, labels = mask_core(lp_use, vox, thr, keep_frac, max_pieces, fill_holes, segments, n_segments, include,
                              exclude, within, info=pieces, markers=markers, strokes=strokes, local=sel, erased=zero)
-    soft = torch.as_tensor(_soften(core, vox, extend_a, soft_a), device=dev)
+    core_e, vox_e = edge_grid(core, vox, n, apix, soft_a)
+    soft = torch.as_tensor(_soften(core_e, vox_e, extend_a, soft_a), device=dev)
     out = regrid(soft, n)
     out = out.clamp(0, 1)
     if invert:

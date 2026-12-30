@@ -52,7 +52,6 @@ SEGMENT_TYPES = hj.SEGMENT_TYPES                 # (Class2D, Select, Extract, Po
 SCAN_TYPES = hsj.SEGMENT_TYPES                   # the scan needs class averages: Class2D, Select
 INDEX_TYPES = ("HelicalSymmetry", "HelicalIndex")
 SCAN_MODES = ("auto", "on", "off")
-CN_DEFAULT = dict(layer_lines=6, scan=6, map_search=12)    # cn_max 0: each method's own default (the earlier types')
 SCAN_SPECTRA = "helical_spectra_scan.npz"         # the scan's spectra when the layer lines' grid (res_a) is another
 LAYER_LINES_MAP = "layer_lines_map.mrc"           # the layer lines' map with its axis on z, beside a map search
 
@@ -63,10 +62,8 @@ class HelicalSymmetrySettings:
     rise_max_a: float = 30.0        # ...
     twist_min_deg: float = -180.0   # twist range (deg per subunit; > 0 right-handed, RELION's sign). Layer lines and
     twist_max_deg: float = 180.0    # the scan do not see the hand: the scan takes |twist| over this window
-    point_group: str = "search"     # about the axis: "search" (Cn up to cn_max; the map search also Dn), or a known one
-                                    # (C1, Cn, Dn; layer lines and the scan read Dn as Cn)
-    cn_max: int = 0                 # search: the largest Cn tried; 0: each method's own default (layer lines and scan 6,
-                                    # map search 12)
+    point_group: str = "C1"         # the point group about the axis, as you state it (C1, Cn, Dn; layer lines and the
+                                    # scan read Dn as Cn): every method searches rise and twist under it
     radius_a: float = 0.0           # the filament's outer radius (A); 0: segments - half the picking's filament width,
                                     # else the class averages' edge; map - its radial density profile
     res_a: float = 0.0              # layer lines: Nyquist of the spectra's grid (A); 0: the classification's own (its
@@ -112,17 +109,10 @@ class HelicalSymmetrySettings:
 
 
 # --------------------------------------------------------------------------------------------- the settings of each route
-def _cn(s: HelicalSymmetrySettings, route: str) -> int:
-    return int(s.cn_max) if int(s.cn_max or 0) > 0 else CN_DEFAULT[route]
-
-
 def _cn_group(pg: str) -> str:
-    """Layer lines and the scan: "search", or the Cn of a known group (a Dn's projections show the Cn lattice)."""
-    pg = str(pg or "search").strip()
-    if pg.lower() in ("search", "auto", ""):
-        return "search"
-    from .helical import parse_point_group
-    return f"C{parse_point_group(pg)[0]}"
+    """Layer lines and the scan: the Cn of the stated group (a Dn's projections show the Cn lattice)."""
+    from .helindex import stated_point_group
+    return f"C{stated_point_group(pg)[1:]}"
 
 
 def scan_twist(lo: float, hi: float) -> tuple[float, float]:
@@ -135,7 +125,7 @@ def scan_twist(lo: float, hi: float) -> tuple[float, float]:
 
 def index_settings(s: HelicalSymmetrySettings) -> hj.HelicalIndexSettings:
     return hj.HelicalIndexSettings(cls=int(s.cls or 0), res_a=float(s.res_a or 0), rise_min_a=float(s.rise_min_a),
-                                   rise_max_a=float(s.rise_max_a), cn_max=_cn(s, "layer_lines"),
+                                   rise_max_a=float(s.rise_max_a),
                                    point_group=_cn_group(s.point_group), radius_a=float(s.radius_a or 0),
                                    consensus=bool(s.consensus), coarse_res_a=float(s.coarse_res_a or 0),
                                    axis=str(s.axis), azimuths=int(s.azimuths), azimuth_groups=int(s.azimuth_groups),
@@ -145,7 +135,7 @@ def index_settings(s: HelicalSymmetrySettings) -> hj.HelicalIndexSettings:
 def scan_settings(s: HelicalSymmetrySettings) -> hsj.HelicalScanSettings:
     lo, hi = scan_twist(s.twist_min_deg, s.twist_max_deg)
     return hsj.HelicalScanSettings(rise_min_a=float(s.rise_min_a), rise_max_a=float(s.rise_max_a), twist_min_deg=lo,
-                                   twist_max_deg=hi, point_group=_cn_group(s.point_group), cn_max=_cn(s, "scan"),
+                                   twist_max_deg=hi, point_group=_cn_group(s.point_group),
                                    res_a=float(s.scan_res_a or 0), radius_a=float(s.radius_a or 0),
                                    max_classes=int(s.max_classes), n_keep=int(s.n_keep),
                                    max_scored=int(s.max_scored), whiten=bool(s.whiten))
@@ -155,7 +145,7 @@ def search_settings(s: HelicalSymmetrySettings) -> hse.HelicalSearchSettings:
     return hse.HelicalSearchSettings(
         map_path=str(s.map_path or ""), cls=int(s.cls or 0), rise_min_a=float(s.rise_min_a),
         rise_max_a=float(s.rise_max_a), twist_min_deg=float(s.twist_min_deg), twist_max_deg=float(s.twist_max_deg),
-        point_group=str(s.point_group or "search"), cn_max=_cn(s, "map_search"), axis=str(s.axis),
+        point_group=str(s.point_group or "C1"), axis=str(s.axis),
         inner_radius_a=float(s.inner_radius_a or 0), outer_radius_a=float(s.radius_a or 0),
         z_fraction=float(s.z_fraction), z_percentage=float(s.z_percentage), lowpass_a=float(s.lowpass_a or 0),
         n_candidates=int(s.n_candidates), maps=int(s.maps), halves=bool(s.halves), model_score=bool(s.model_score),
@@ -193,16 +183,14 @@ def helical_symmetry_job(project: Project, segments, map_in, index, s: HelicalSy
                          "map, or both")
     if _given(map_in) and s.map_path:
         raise ValueError("Helical symmetry: a map input or a map file (map_path), not both")
+    hse.hx.z_percentage_refusal(s.z_percentage, "z_percentage")
     if not 0 < s.rise_min_a < s.rise_max_a:
         raise ValueError("rise range: 0 < rise_min_a < rise_max_a")
     if not -180.0 <= s.twist_min_deg < s.twist_max_deg <= 180.0:
         raise ValueError("twist range: -180 <= twist_min_deg < twist_max_deg <= 180")
-    pg = str(s.point_group or "search").strip()
-    if pg.lower() not in ("search", "auto", ""):
-        from .helical import parse_point_group
-        parse_point_group(pg)
-    if int(s.cn_max or 0) < 0:
-        raise ValueError("cn_max: 0 (each method's default) or the largest Cn")
+    from . import helindex as hi                    # (a wrong group fails here, not after the spectra)
+    hi.stated_point_group(s.point_group)
+    hsj.hsc.check_counts(s.n_keep, s.max_scored, s.radius_a)
     if str(s.axis).lower() not in ("auto", "z"):
         raise ValueError("axis: auto or z")
     if not 8 <= int(s.azimuths) <= 720:
@@ -215,8 +203,6 @@ def helical_symmetry_job(project: Project, segments, map_in, index, s: HelicalSy
         raise ValueError(f"then_refine: one of {', '.join(hse.THEN_REFINE)}")
     if (float(s.coarse_twist_deg or 0) or int(s.coarse_k or 0)) and not float(s.coarse_rise_a or 0) > 0:
         raise ValueError("coarse operator: give coarse_rise_a (and coarse_twist_deg)")
-    from . import helindex as hi                    # (a wrong group fails here, not after the spectra)
-    hi.point_groups(hi.IndexSettings(point_group=_cn_group(pg), cn_max=_cn(s, "layer_lines")))
     params, ins = dict(params_of(s)), []
     if _given(segments):
         sj = project.job(segments)

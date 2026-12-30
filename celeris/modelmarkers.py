@@ -85,15 +85,11 @@ def for_job(project, ref, own_process: bool = False) -> dict:
         d = _read_cache(cache, stamp)
         if d is not None:
             return d
-        import subprocess
-        import sys
         env = dict(os.environ)
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         env["PYTHONPATH"] = here + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
         env.setdefault("CELERIS_DEVICE", "cpu")
-        from .oomguard import child_env    # (the kernel's first choice when memory runs out, not the dashboard)
-        r = subprocess.run([sys.executable, "-m", "celeris.modelmarkers", project.root, j.name], capture_output=True,
-                           text=True, timeout=600, env=child_env(env))
+        r = _measure(project.root, j.name, env)
         d = _read_cache(cache, stamp)
         if d is None:                            # an edit saved the model meanwhile: the child measured that one (its
             src2, cache2, stamp2, _ = _source(project, j)       # stamp is the newer file's; the editor saves often)
@@ -121,6 +117,143 @@ def for_job(project, ref, own_process: bool = False) -> dict:
         json.dump(d, f)
     pathmap.replace(tmp, cache)
     return d
+
+
+# The markers' process kept between requests: a new one per request spent ~1.4 s of its ~2.5 s importing torch and
+# scipy (a 14k-atom model's markers themselves: 0.45 s), after every accepted edit. One request at a time; it ends itself
+# after HELPER_IDLE_S without one (or when the dashboard's end closes its input); a helper that fails is replaced by a
+# process of its own for that request (the way before).
+HELPER_IDLE_S = 600.0
+MEASURE_TIMEOUT_S = 600.0
+_REPLY = "\x1ecelerismarkers "
+_helper: dict = {"p": None, "env": None}
+_helper_lock = __import__("threading").Lock()
+
+
+def _stop(p) -> None:
+    """End a helper and reap it (its pipes closed): no zombie, no descriptor left."""
+    if p is None:
+        return
+    try:
+        if p.poll() is None:
+            p.kill()
+        p.wait(5)
+    except Exception:                                    # noqa: BLE001 - it ended on its own meanwhile
+        pass
+    for fh in (p.stdin, p.stdout):
+        try:
+            if fh is not None:
+                fh.close()
+        except OSError:
+            pass
+
+
+def _stop_helper() -> None:
+    with _helper_lock:
+        _stop(_helper["p"])
+        _helper["p"] = None
+
+
+__import__("atexit").register(_stop_helper)             # (the dashboard ends: the helper with it)
+
+
+def _measure(root: str, job: str, env: dict):
+    """The markers of a job made (cache written) in a process apart from the dashboard: the kept helper when it is
+    free, else a process of its own (as before the helper: requests for other jobs never wait for one another).
+    Returns an object with returncode, stdout, stderr (subprocess.run's); raises subprocess.TimeoutExpired after
+    MEASURE_TIMEOUT_S, as subprocess.run did."""
+    import subprocess
+    import sys
+    import types
+    from .oomguard import child_env              # (the kernel's first choice when memory runs out, not the dashboard)
+    if _helper_lock.acquire(blocking=False):
+        try:
+            p = _helper["p"]
+            if p is None or p.poll() is not None or _helper["env"] != env:
+                _stop(p)                                 # (ended after its idle time, or another environment: reaped)
+                _helper["p"] = None
+                p = subprocess.Popen([sys.executable, "-m", "celeris.modelmarkers", "--serve"], stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1, env=child_env(env))
+                _helper.update(p=p, env=env)
+            p.stdin.write(json.dumps([root, job]) + "\n")
+            p.stdin.flush()
+            got = _reply(p, MEASURE_TIMEOUT_S)
+            if got is not None:
+                ok, text = got
+                return types.SimpleNamespace(returncode=0 if ok else 1, stdout="", stderr=text)
+            ended = p.poll() is not None
+            _stop(p)
+            _helper["p"] = None
+            if not ended:                                # (no answer in time: as subprocess.run's timeout)
+                raise subprocess.TimeoutExpired(p.args, MEASURE_TIMEOUT_S)
+        except (OSError, ValueError):                    # (a helper that cannot start or ended: the way before)
+            _stop(_helper["p"])
+            _helper["p"] = None
+        finally:
+            _helper_lock.release()
+    return subprocess.run([sys.executable, "-m", "celeris.modelmarkers", root, job], capture_output=True, text=True,
+                          timeout=MEASURE_TIMEOUT_S, env=child_env(env))
+
+
+def _reply(p, timeout: float):
+    """(ok, error text) from the helper's next answer line, None when none came in time or it ended."""
+    import queue
+    import threading
+    q: queue.Queue = queue.Queue()
+
+    def read():
+        try:
+            while True:
+                line = p.stdout.readline()
+                if not line:
+                    q.put(None)
+                    return
+                if line.startswith(_REPLY):
+                    q.put(json.loads(line[len(_REPLY):]))
+                    return
+        except (OSError, ValueError):
+            q.put(None)
+    threading.Thread(target=read, daemon=True, name="markers-reply").start()
+    try:
+        r = q.get(timeout=timeout)
+    except queue.Empty:
+        return None
+    return None if r is None else (bool(r[0]), str(r[1]))
+
+
+def _serve():
+    """python -m celeris.modelmarkers --serve: one [root, job] JSON line in, the cache made, one answer line out
+    ([ok, error]); ends at the end of its input or after HELPER_IDLE_S without a request."""
+    import queue
+    import sys
+    import threading
+    out = sys.stdout
+    sys.stdout = sys.stderr                          # (anything printed on the way: not taken for an answer)
+    import torch  # noqa: F401 - the imports paid once (the point of the helper)
+    from . import modelgeom, restraints  # noqa: F401
+    from .project import Project
+    q: queue.Queue = queue.Queue()
+
+    def read():
+        for line in sys.stdin:
+            q.put(line)
+        q.put(None)
+    threading.Thread(target=read, daemon=True).start()
+    while True:
+        try:
+            line = q.get(timeout=HELPER_IDLE_S)
+        except queue.Empty:
+            return
+        if line is None:
+            return
+        try:
+            root, job = json.loads(line)
+            for_job(Project(root, sync_maps=False), job)
+            ans = [True, ""]
+        except Exception as e:                       # noqa: BLE001 - said to the dashboard, the helper goes on
+            ans = [False, f"{type(e).__name__}: {e}"[-400:]]
+        out.write(_REPLY + json.dumps(ans) + "\n")
+        out.flush()
 
 
 def _read_cache(cache: str, stamp):
@@ -204,4 +337,7 @@ if __name__ == "__main__":                       # python -m celeris.modelmarker
     import sys
 
     from .project import Project
-    for_job(Project(sys.argv[1], sync_maps=False), sys.argv[2])
+    if sys.argv[1:2] == ["--serve"]:
+        _serve()
+    else:
+        for_job(Project(sys.argv[1], sync_maps=False), sys.argv[2])

@@ -47,6 +47,7 @@ classes by their `classes` setting (TomoRefine3D, TomoReconstructParticle: "2" o
 """
 from __future__ import annotations
 
+import math
 import os
 import time
 from dataclasses import dataclass
@@ -179,7 +180,8 @@ def variability_start(S, q0: int, q1: int, K: int, res_a: float, b: int, cmask, 
     sd = zc.std(0).clamp_min(1e-12)
     Z, nvar = (zc / sd).float(), (nv / sd ** 2).float()
     lab, cen, info = mixture_starts(Z, nvar, K, seed + 17, log=lambda m: log(m.replace("[class3d]", "[tomo class3d]")))
-    lab = reseed_small(Z, lab, cen, S.half[q0:q1], log=lambda m: log(m.replace("[class3d]", "[tomo class3d]")))
+    lab = reseed_small(Z, lab, cen, S.half[q0:q1], min_n=max(20, int(math.ceil(0.01 * len(lab)))),   # (its own floor)
+                       log=lambda m: log(m.replace("[class3d]", "[tomo class3d]")))
     info.update(components=n_comp, sd_rel=[round(float(x) / max(float(r["mean_norm"]), 1e-30), 5) for x in r["sd"]],
                 seconds=r["seconds"])
     return lab.cpu(), info

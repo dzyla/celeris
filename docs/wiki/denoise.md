@@ -266,66 +266,61 @@ last 6, which no network saw, at 3 Å per pixel. Held-out gain in dB (both direc
 
 | | EMPIAR-10204 | EMPIAR-10025 | EMPIAR-10288 | EMPIAR-10673 | EMPIAR-10031 | mean |
 |---|---|---|---|---|---|---|
-| best Gaussian low-pass (no learning) | 8.87 | 9.67 | 9.78 | 9.01 | 8.99 | 9.26 |
-| linear filter fitted to each test micrograph | 9.80 | 9.98 | 10.22 | 9.60 | 9.70 | 9.86 |
-| no Wiener input, own micrographs, 150 s | 9.66 | 10.23 | 10.18 | 9.49 | 9.64 | 9.84 |
-| Wiener input, own micrographs, 150 s | 9.83 | 10.30 | 10.25 | 9.56 | 9.68 | 9.92 |
+| best Gaussian low-pass (no learning) | 8.86 | 9.65 | 9.77 | 9.00 | 8.98 | 9.25 |
+| linear filter fitted to each test micrograph | 9.80 | 9.97 | 10.21 | 9.60 | 9.69 | 9.85 |
+| no Wiener input, own micrographs, 150 s | 9.65 | 10.22 | 10.17 | 9.48 | 9.62 | 9.83 |
+| Wiener input, own micrographs, 150 s | 9.84 | 10.30 | 10.25 | 9.56 | 9.66 | 9.92 |
 | shipped general network as it is (no training) | 9.61 | 10.33 | 10.28 | 9.57 | 9.70 | 9.90 |
 
 The shipped general network's row is the network in the package (docs/training.md), its checkpoint chosen on micrographs outside these test sets. The "linear filter fitted to each test micrograph" is an oracle: it is fitted on the very micrograph it is scored on.
 The general network's mix included other micrographs of these data sets. On a data set left out of the mix altogether
-(EMPIAR-10673, the only K3 detector, against a general network trained on the other five): as it is 9.53 dB, fine-tuned
-for about a minute 9.57 dB, a Wiener-input network from scratch on its own 18 micrographs 9.56 dB. Topaz-Denoise's
+(EMPIAR-10673, the only K3 detector, against a general network trained on the other five): as it is 9.52 dB, fine-tuned
+for about a minute 9.56 dB, a Wiener-input network from scratch on its own 18 micrographs 9.56 dB. Topaz-Denoise's
 pretrained networks were not scored in this comparison.
 
-A second comparison used eight other EMPIAR entries, of which only 10025 and 10031 were in the general network's
-mix: per entry 18 training micrographs and 16 test micrographs that no network saw, two seeds per variant, at 3 Å. On
-the five entries held out for the decision (10028, 10216, 10345, 10444, 10671) the general network fine-tuned for 60 s
-(mean of two seeds) gave 8.44, 10.53, 13.80, 8.64 and 9.82 dB, and no other network did better on all five by more
-than its run-to-run spread. A
-residual U-Net (48 channels, four poolings), twice the training time, 48 training micrographs, patches of 256, a
-Charbonnier loss and random partitions of the frames into halves (eight frame groups, nine partitions per movie)
-stayed within 0.06 dB of it on three development entries (10025, 10031, 10097), and 48 micrographs from scratch for
-300 s with `step_timing` warm (the default) gained 0.03-0.10 dB on the held-out ones at 189 s of training instead of
-15 s (the general network fine-tuned with `step_timing` first, as measured); networks of NAFNet blocks (Chen et al. 2022) were 0.06-0.20 dB below in the same time. A
-network trained on single halves by Neighbor2Neighbor (Huang et al. 2021), which needs no pairs, lost 0.6-6.4 dB, and
-Topaz-Denoise's pretrained network (Bepler et al. 2020, `unet`, with its own normalisation, applied at 3 Å) lost
-0.8-1.6 dB. The general network as it is, without fine-tuning, lost 0.05-0.91 dB on these entries.
+A second comparison, under a protocol written before its runs, used eight other EMPIAR entries, of which only 10025
+and 10031 were in the general network's mix: per entry 18 training micrographs and 16 test micrographs that no network
+saw, two seeds per variant, at 3 Å. On the five entries held out for the decision (10028, 10216, 10345, 10444, 10671)
+the general network fine-tuned for 60 s (mean of two seeds) gave 8.42, 10.55, 13.81, 8.64 and 9.82 dB. The default, a
+network trained from scratch on 48 of the job's micrographs within a training budget of 300 s (250-296 s on an RTX
+A5000), gave held-out gains 0.02-0.10 dB above those of the fine-tuned general network. A residual U-Net (48 channels,
+four poolings), twice the training time, 48 training micrographs, patches of 256, a Charbonnier loss and random
+partitions of the frames into halves (eight frame groups, nine partitions per movie) stayed within 0.06 dB of the
+fine-tuned network on three development entries (10025, 10031, 10097); networks of NAFNet blocks (Chen et al. 2022)
+were 0.06-0.20 dB below in the same time. A network trained on single halves by Neighbor2Neighbor (Huang et al. 2021),
+which needs no pairs, lost 0.6-6.4 dB against the fine-tuned network, and Topaz-Denoise's pretrained network (Bepler et
+al. 2020, `unet`, with its own normalisation, applied at 3 Å; topaz-em 0.2.5) lost 0.8-1.6 dB ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tierc-r42-denoise.md)).
 
 Eleven micrographs of tobacco mosaic virus (EMPIAR-13339) imported without movies had noise that rose with frequency;
 the noise shape was found and whitened, the general network denoised them at 0.32 s each, and the filaments' layer
 lines remain.
 
-Denoised micrographs are for viewing; the picking jobs read the raw micrographs. On two picking-benchmark sets
-(beta-gal, T20S) the average precision of the blob picker on micrographs denoised by the general network fell (0.577
-to 0.570, 0.542 to 0.423), as did DeepPick's general network, which was trained on raw micrographs (0.757 to 0.687,
-0.857 to 0.781). On the five held-out entries above (52 micrographs each that no network trained on, the deposited
-particles as the truth) the blob picker's average precision on micrographs denoised by the fine-tuned general network
-moved by -0.05 to +0.02, and DeepPick's fell on all five (EMPIAR-10345: 0.58 on raw micrographs, 0.19 on denoised
-ones).
+Denoised micrographs are for viewing; the picking jobs read the raw micrographs unless `pick_on` is set. On the five
+held-out entries above (the deposited particles as the truth), the blob picker's average precision on micrographs
+denoised by the fine-tuned general network changed by −0.21 to +0.00 (EMPIAR-10345: 0.67 on raw and 0.46 on denoised
+micrographs), and that of DeepPick's general network, trained on raw micrographs, fell on four of the five and was
+unchanged on EMPIAR-10216 (0.934 and 0.933; EMPIAR-10345: 0.61 on raw and 0.04 on denoised micrographs)
+([data](https://github.com/dzyla/celeris/blob/main/records/data/denoise-pick-044b.json)).
 
 **Why the default trains from scratch.** The held-out gain is a squared error of a denoised half against the other
 half; the job writes the denoised full sum, a cleaner input than any half, and the two can differ. On EMPIAR-10216
 (apoferritin) and EMPIAR-10671 (CGRP receptor) the general network fine-tuned keeps 16-67 % less power than a
 network trained from scratch between 0.05 and 0.3 of Nyquist in its full-sum output, and particles are visibly
 dimmer. A particle-contrast measure at the deposited particles (mean deviation from the local background in a
-particle-sized disc over the background's standard deviation, less the same at empty positions; two seeds, 52
-micrographs per entry that no network trained on) gave 0.80 for the fine-tuned general network and 0.96 for the
-default (48 micrographs from scratch, 300 s, `step_timing` warm) on 10216, and 0.22 and 0.32 on 10671, while the held-out
-gains differed by 0.07-0.08 dB. The default is not better everywhere: on EMPIAR-10444 its particle contrast was lower
-(0.563 against 0.571, beyond the two seeds' spread), on EMPIAR-10345 the blob picker's average precision on its
-micrographs was 0.013 lower (0.681 against 0.695), and on 10028 and 10345 the contrast was within the seeds' spread.
-It trains for 189 s on an RTX PRO 4500 Blackwell (20,000 steps; up to the 300 s budget on a slower GPU); `start`
-general fine-tunes for 60 s (58 s measured; 15 s with `step_timing` first, the comparison's baseline) and remains the
-faster choice.
+particle-sized disc over the background's standard deviation, less the same at empty positions; two seeds) kept more
+contrast with the default than with the fine-tuned general network on all five held-out entries, beyond the seeds'
+spread on four (EMPIAR-10216: 0.94 against 0.79; EMPIAR-10671: 0.34 against 0.22) and within it on EMPIAR-10444
+(0.574 against 0.562); the blob picker's average precision on the default's micrographs was higher on all five, by
+0.011 to 0.049 ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/tierc-r42-denoise.md)). It trains for 189 s on an otherwise idle RTX PRO 4500 Blackwell (20,000 steps) and up to its 300 s budget on a
+slower GPU (250-296 s on the RTX A5000 of the comparison); `start` general fine-tunes for 60 s and remains the faster
+choice.
 
 ## Pitfalls
 
 - **Denoised images are not data.** Do not judge resolution or measure distances at the limit of what is visible.
-  Positions only: with `pick_on` denoised the blob picker's average precision on five EMPIAR sets was within 0.02 of
-  the raw micrographs' or better (EMPIAR-10216 0.89 to 0.95), at a lower recall on two sets, while DeepPick's general
-  model, trained on raw micrographs, lost on four of five ([[pick]]); the particles are always cut from the raw
-  micrographs.
+  Positions only: with `pick_on` denoised the blob picker's average precision on five held-out EMPIAR sets changed
+  by −0.21 to +0.00 against the raw micrographs, and DeepPick's general model, trained on raw micrographs, fell on
+  four of five (above); the particles are always cut from the raw micrographs.
 - **Texture where the data are weak.** A network fills empty ice with plausible grain and can sharpen noise into
   shapes; compare with the raw micrograph before reading a feature.
 - **Micrographs from other programs** may be dose-weighted so that the noise is not white; the job measures and

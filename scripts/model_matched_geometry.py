@@ -116,7 +116,8 @@ def _run(prj, a, pid, key, jtype, inputs, settings):
         if r.status == "failed" and not a.force:
             return r, (r.log(tail=3) or "failed")
     try:
-        r = prj.run(jtype, inputs=inputs, settings=settings, label=key, log=False, timeout=a.timeout or None)
+        r = prj.run(jtype, inputs=inputs, settings=settings, label=key, log=False, timeout=a.timeout or None,
+                     gpus=os.environ.get("CELERIS_RM_GPUS") or None)
         _note_job(a, pid, key, r.id)
         return r, None
     except (api.JobFailed, Exception) as ex:                # noqa: BLE001 - a failure is a result
@@ -128,7 +129,7 @@ def _run(prj, a, pid, key, jtype, inputs, settings):
 
 
 SUMMARY_KEYS = ("cc_mask", "q_mean", "work_minus_free_mean", "morph", "map_weight", "self_restrained", "rama_outliers_pct",
-                "rotamer_outliers_pct", "clashscore", "atoms", "residues", "b_bound", "refine_seconds", "seconds")
+                "rotamer_outliers_pct", "clashscore", "atoms", "residues", "b_bound", "b_spread", "refine_seconds", "seconds")
 
 
 def celeris(a):

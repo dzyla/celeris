@@ -70,13 +70,13 @@ EMBED_MARKERS = (
 _FIGURE = re.compile(r'^\{\{figure\s+([a-z0-9][a-z0-9-]*)\s+"([^"]*)"\s*\}\}[ \t]*$', re.M)
 _DEMO = re.compile(r'^\{\{demo\s+([a-z0-9][a-z0-9-]*)\s+"([^"]*)"\s*\}\}[ \t]*$', re.M)
 # the interactive figures web/wikidemo.js has (its `demos`; tests/test_wiki_demo.py)
-DEMOS = ("ctf", "phase-contrast", "averaging", "projection", "class2d", "reconstruct", "fsc", "fourier", "motion", "pick", "bias", "sharpen",
-         "helix", "wedge", "slices", "refine", "abinitio", "classes3d", "localreg", "model", "symmetry", "moving", "sides", "piles", "sorting")
+DEMOS = ("ctf", "phase-contrast", "averaging", "projection", "class2d", "reconstruct", "fsc", "phase-randomisation", "fourier", "motion", "pick", "bias", "sharpen",
+         "helix", "wedge", "slices", "refine", "abinitio", "classes3d", "localreg", "model", "symmetry", "moving", "modes", "sides", "piles", "sorting")
 _REFS = re.compile(r"^\{\{refs((?:\s+[a-z0-9_]+)+)\s*\}\}[ \t]*$", re.M)
 
 # job types whose work is bookkeeping (files, catalog rows, choices): no wiki page of their own
 BOOKKEEPING = ("Import", "Select", "Starred", "ExportParticles", "ExportPicks", "ImportMap", "ImportMicrographs",
-               "ImportParticles", "DownloadEMPIAR", "DownloadCZPortal", "TomoExportWarp", "ParticleSets", "ReviewPicks", "RefineChain", "TomoImport")
+               "ImportParticles", "DownloadEMPIAR", "DownloadCZPortal", "TomoExportWarp", "ParticleSets", "ReviewPicks", "MergePicks", "RefineChain", "TomoImport")
 
 # concept pages, in reading order (the index lists them first)
 CONCEPTS = (("overview", "From movies to a map"), ("fourier", "Fourier transforms, sampling and filters"),
@@ -90,7 +90,7 @@ CONCEPTS = (("overview", "From movies to a map"), ("fourier", "Fourier transform
 
 # job type -> its page (file name without .md); pages may be shared by related types
 WIKI_FOR = {
-    "MotionCtf": "motionctf", "RefitCtf": "motionctf", "Curate": "curate", "Denoise": "denoise", "BestMicrographs": "bestmicrographs", "Pick": "pick",
+    "MotionCtf": "motionctf", "RefitCtf": "motionctf", "Curate": "curate", "Denoise": "denoise", "BestMicrographs": "bestmicrographs", "MicrographSubset": "micrographsubset", "Pick": "pick",
     "ManualPick": "pick", "ImportPicks": "importpicks", "DeepPick": "deeppick", "TemplateMatch": "templatematch", "FilamentPick": "filaments",
     "FilamentNet": "filaments", "Extract": "extract", "Class2D": "class2d", "ClassAverages": "classaverages",
     "InitialModel": "initialmodel", "Refine3D": "refine3d", "Reconstruct": "reconstruct", "LocalRefine": "localrefine",
@@ -101,7 +101,7 @@ WIKI_FOR = {
     "ModelMorph": "modelmorph", "StatePathway": "statepathway", "HelicalSymmetry": "helicalsymmetry",
     "HelicalSearch": "helicalsearch",
     "HelicalIndex": "helicalindex", "HelicalScan": "helicalscan", "AmyloidInitialModel": "amyloidinitialmodel",
-    "VolumeTools": "volumetools", "ModelValidate": "modelvalidate", "ModelMap": "modelmap", "Projections": "projections", "SimulateParticles": "simulateparticles", "SymmetryHint": "symmetryhint", "FitModel": "fitmodel", "ModelFromSequence": "modelfromsequence", "Structor": "structor", "Interfaces": "interfaces", "LigandReport": "ligandreport", "UnexplainedDensity": "unexplained",
+    "VolumeTools": "volumetools", "ModelValidate": "modelvalidate", "ModelMap": "modelmap", "Projections": "projections", "SimulateParticles": "simulateparticles", "SymmetryHint": "symmetryhint", "FitModel": "fitmodel", "ModelFromSequence": "modelfromsequence", "Structor": "structor", "Interfaces": "interfaces", "LigandReport": "ligandreport", "LigandRestraints": "ligandrestraints", "UnexplainedDensity": "unexplained",
     "RefineModel": "refinemodel", "TomoMotionCtf": "tomo-preprocess", "TomoAlign": "tomoalign",
     "TomoReconstruct": "tomoreconstruct", "TomoPick": "tomopick", "TomoHandPick": "tomohandpick",
     "TomoExtract": "tomoextract",
@@ -377,6 +377,9 @@ figure.wdemo figcaption { font-size: 13.5px; color: var(--ink3); margin-top: 10p
 .dsay { margin: 8px 0 0; min-height: 3.2em; } .drow.pair { grid-template-columns: 1fr 1fr; }
 .drow.four { grid-template-columns: repeat(4, 1fr); } .dplot.low { height: 140px; } .dmix { display: grid; grid-template-columns: 1fr 1fr 3.4fr; gap: 12px; align-items: start; } .dmix canvas:not(.dplot) { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; }
 .dmix .dstep { margin: 0 0 2px; font-weight: 400; font-size: 13px; } .dside { display: grid; grid-template-columns: 3.2fr 1fr; gap: 12px; align-items: end; margin-top: 12px; } .dside canvas:not(.dplot) { display: block; width: 100%; aspect-ratio: 1; } .dkey .k[style]::before { background: var(--k); }
+.dplot.tall { height: 300px; } .dkey .dash[style]::before { height: 0; background: none; border-top: 2px dashed var(--k); border-radius: 0; vertical-align: middle; }
+.dsr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#demo-phase-randomisation .dkey { gap: 6px 18px; margin-left: 0; } #demo-phase-randomisation .dstep { font-weight: 400; font-size: 13px; color: var(--ink3); margin: 12px 0 6px; }
 .dstep { font-weight: 600; font-size: 14px; margin: 14px 0 6px; } .dbar { height: 10px; border-radius: 5px; margin-top: 6px; } .dkey .tru::before { background: #1baf7a; }
 .dkey .old::before { background: var(--ink3); height: 2px; vertical-align: middle; } .dkey .arr::before { background: #f2b33d; } .dkey .two::before { background: #d95926; }
 .dkey .miss::before { height: 0; border-top: 3px dashed #f2b33d; border-radius: 0; background: none; vertical-align: middle; }

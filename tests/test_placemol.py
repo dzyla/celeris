@@ -122,6 +122,16 @@ def test_exports_parse(placed):
     assert np.allclose(vox * 8.0 + np.asarray(p["unit"]["origin_a"]), p["xyz"], atol=0.05)      # (2 decimals of a voxel)
     ang = np.array([[float(x) for x in r[4:7]] for r in rows])
     assert np.allclose(matrices(ang), p["M"], atol=1e-3)
+    # names with a space (a tomogram, a micrograph path, a type): one quoted value each, every row reads back
+    from celeris import placespa
+    from celeris.star import read_star
+    unit = dict(p["unit"], name="TS 01 a", path="my data/mic 1.mrc")
+    for mod, col, want in ((pm, "rlnTomoName", "TS 01 a"), (placespa, "rlnMicrographName", "my data/mic 1.mrc")):
+        mod.write_star(str(tmp / "q.star"), unit, [(1, d, "my type")])
+        tab = read_star(str(tmp / "q.star"))["particles"]
+        assert len(tab) == len(p["xyz"]) and "malformed_rows" not in tab.attrs, mod.__name__
+        assert set(tab[col]) == {want} and tab["rlnImageName"].tolist() == [f"my type/{k}" for k in range(len(tab))]
+        assert np.allclose(matrices(tab[["rlnAngleRot", "rlnAngleTilt", "rlnAnglePsi"]].to_numpy(float)), p["M"], atol=1e-3)
     q = pm.quats(p["M"])
     assert np.allclose(np.linalg.norm(q, axis=1), 1) and (q[:, 0] >= 0).all()
     assert np.allclose(matrices(euler(p["M"])), p["M"], atol=1e-5)

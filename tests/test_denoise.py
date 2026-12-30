@@ -964,13 +964,16 @@ def test_a_rerun_or_copy_of_a_version_3_job_does_what_it_did(tmp_path):
     assert t["time_s"] == 0.0
 
 
-def test_the_edit_form_reads_the_jobs_own_settings(tmp_path):
+def test_the_edit_form_reads_the_jobs_own_settings(tmp_path, monkeypatch):
     """/api/project/job serves `settings`: the job's settings as its version reads them (scheduler.effective_settings),
     which the edit / copy forms put over the stored parameters (dash.js formParams) - a version-3 job's form shows
     step_timing first, no_halves fail and 150 s, not today's defaults, so saving it changes nothing."""
     from fastapi.testclient import TestClient
     from celeris import jobs, scheduler, webapp
     from celeris.jobspec import settings_of
+    # the dashboard's queue starts nothing here: its loop wakes every 3 s, and a gate's CPU shard saw it start the job
+    # marked queued below before its settings were changed ("is running: only the settings of a queued ...")
+    monkeypatch.setattr(scheduler, "next_job", lambda *a, **k: None)
     p, mc = _project(tmp_path)
     j = _version3(p, jobs.new_job(p, "Denoise", dict(micrographs=mc.id), dict(start="scratch", train_items=20)))
     eff = scheduler.effective_settings(p, j)

@@ -31,10 +31,12 @@ Order: a job that cannot start leaves a ticket, and a later claim first gives wa
 walking them (_give_way). Rank = when it began to wait, but not before its project's last grant: a project that has just
 got a GPU goes behind whoever was already waiting, so one with many queued jobs does not hold up another's single job.
 
-A GPU is identified by its UUID (nvidia-smi); the indices are only what the queue and the pages call them. A MIG slice is
-a GPU here, by its MIG- UUID, with its own memory; its card's row, which only knows the whole card, is not (mig_slices,
-gpu_table). Other programs are not in the ledger: `gpu_table` reads nvidia-smi's compute processes and used memory, and a GPU with a program that is
-not a holder's process is not scheduled on unless the job says so (gpu_busy_ok).
+A GPU is identified by its UUID (nvidia-smi; AMD: amdgpu.py, Intel: intelgpu.py - an installation lists the GPUs of its
+own backend only, so on a machine with cards of two vendors each kind has its rows, by UUIDs of their own); the indices
+are only what the queue and the pages call them. A MIG slice is a GPU here, by its MIG- UUID, with its own memory; its
+card's row, which only knows the whole card, is not (mig_slices, gpu_table). Other programs are not in the ledger:
+`gpu_table` reads nvidia-smi's compute processes and used memory, and a GPU with a program that is not a holder's
+process is not scheduled on unless the job says so (gpu_busy_ok).
 
 Off (`ledger()` is None; the queue then works as before, from its project's catalog alone): CELERIS_GPU_LOCKS or
 lanes.yaml local gpu_locks = off, inside a batch job (the cluster gave it its GPUs), under CELERIS_DEVICE=cpu, or when the
@@ -423,9 +425,18 @@ def split_cards(rows: list[dict], card_mig: dict[int, bool]) -> list[dict]:
     return out
 
 
+def exclusive_mode(compute_mode: str) -> bool:
+    """nvidia-smi's compute_mode is one that lets a single process use the GPU at a time ("Exclusive_Process"; older
+    drivers "Exclusive_Thread", "E. Process"): a second process there fails "CUDA-capable device(s) is/are busy or
+    unavailable" (cluster GPU queues set it)."""
+    m = str(compute_mode or "").strip().lower()
+    return m.startswith("exclusive") or m.startswith("e. ")
+
+
 def gpu_table(max_age: float = TABLE_AGE_S) -> list[dict]:
-    """[{index, uuid, name, used_gb, free_gb, total_gb, procs: [{pid, mem_gb}]}] from nvidia-smi; [] without it. MIG: one
-    row per slice this process may use (split_cards: + parent_uuid), with the slice's memory and processes."""
+    """[{index, uuid, name, used_gb, free_gb, total_gb, procs: [{pid, mem_gb}], exclusive}] from nvidia-smi; [] without
+    it. exclusive: the card's compute mode lets one process at a time use it (exclusive_mode). MIG: one row per slice
+    this process may use (split_cards: + parent_uuid), with the slice's memory and processes."""
     with _table_lock:
         if _table and time.time() - _table["t"] < max_age:
             return _table["rows"]
@@ -437,20 +448,45 @@ def gpu_table(max_age: float = TABLE_AGE_S) -> list[dict]:
 
 
 def _read_table() -> list[dict]:
+    """nvidia-smi's (or the amdgpu driver's, or an XPU installation's Intel) rows, then those of the worker environments
+    (envs.py) when envs.yaml names any."""
+    rows = _read_main_table()
+    try:
+        from . import envs
+        extra = envs.rows([r.get("uuid") for r in rows]) if envs.enabled() else []
+    except Exception:                            # noqa: BLE001 - an environment that cannot be read gives no slots
+        extra = []
+    rows = rows + extra
+    with _table_lock:
+        _table.update(t=time.time(), rows=rows)
+    return rows
+
+
+def own_rows(table: list[dict]) -> list[dict]:
+    """table without the worker environments' rows: the main environment's GPUs (what nvidia-smi numbers)."""
+    return [r for r in table if not r.get("env")]
+
+
+def _read_main_table() -> list[dict]:
     rows, card_mig = [], {}
-    for p in _query_gpus("index,uuid,name,memory.used,memory.free,memory.total"):
+    from . import gpu
+    ours = gpu.nvidia_ours()                     # (an XPU / ROCm build beside an NVIDIA card: those are not its GPUs)
+    for p in _query_gpus("index,uuid,name,memory.used,memory.free,memory.total,compute_mode") if ours else []:
         if len(p) < 6 or not p[0].isdigit():
             continue
         gb = lambda x: None if _num(x) is None else _num(x) / 1024       # noqa: E731
-        r = dict(index=int(p[0]), uuid=p[1], name=p[2], used_gb=gb(p[3]), free_gb=gb(p[4]), total_gb=gb(p[5]), procs=[])
+        r = dict(index=int(p[0]), uuid=p[1], name=p[2], used_gb=gb(p[3]), free_gb=gb(p[4]), total_gb=gb(p[5]), procs=[],
+                 exclusive=len(p) > 6 and exclusive_mode(p[6]))
         rows.append(r)
-        card_mig[r["index"]] = len(p) > 6 and p[6].strip().lower() == "enabled"
+        card_mig[r["index"]] = len(p) > 7 and p[7].strip().lower() == "enabled"
     if not rows:                                 # no nvidia-smi: AMD GPUs from the amdgpu driver's sysfs files (the
         from . import amdgpu                     # same rows, numbered as HIP / PyTorch number them; + vendor "amd")
-        rows = amdgpu.table()
-        with _table_lock:
-            _table.update(t=time.time(), rows=rows)
-        return rows
+        if gpu.intel_ours():                     # (an XPU build beside an AMD card - a Ryzen's graphics - : not its GPU)
+            from . import intelgpu               # an XPU installation: the Intel GPUs (Level Zero's UUIDs; numbered in
+            return intelgpu.table()              # PCI order, which its jobs are given: scheduler._start; vendor "intel")
+        if ours and gpu.cuda_build():            # an NVIDIA build whose nvidia-smi did not answer: the AMD card is not
+            return []                            # its GPU either (claim_table: the backend's UUIDs name the cards)
+        return amdgpu.table()
     rows = split_cards(rows, card_mig)
     by, unknown = {}, {}
     for r in rows:
@@ -469,8 +505,6 @@ def _read_table() -> list[dict]:
         for p in _smi("compute-apps", "pid,gpu_uuid,used_memory"):
             if len(p) >= 3 and p[0].isdigit() and p[1] in by:
                 by[p[1]]["procs"].append(dict(pid=int(p[0]), mem_gb=(_num(p[2]) or 0.0) / 1024))
-    with _table_lock:
-        _table.update(t=time.time(), rows=rows)
     return rows
 
 
@@ -588,6 +622,18 @@ def visible_indices(table: list[dict] | None = None) -> list[int] | None:
     m = (os.environ.get("CELERIS_GPU_MAP") or "").replace(" ", "")
     if m:
         return _ids(m, table)
+    if table and any(r.get("vendor") == "intel" for r in own_rows(table)):
+        # Intel (XPU): ZE_AFFINITY_MASK, numbers among the cards in the table's (PCI) order; "0.1" is a tile of card 0.
+        # CUDA_VISIBLE_DEVICES is another backend's (on a machine with an NVIDIA card too)
+        ze = (os.environ.get("ZE_AFFINITY_MASK") or "").replace(" ", "")
+        if not ze:
+            return None
+        got = []
+        for x in ze.split(","):
+            x = x.split(".")[0]
+            if x.isdigit() and int(x) not in got:
+                got.append(int(x))
+        return got
     amd = os.environ.get("HIP_VISIBLE_DEVICES"), os.environ.get("ROCR_VISIBLE_DEVICES")
     m = (os.environ.get("CUDA_VISIBLE_DEVICES") or "").replace(" ", "")
     if not any(amd):
@@ -811,12 +857,15 @@ class Ledger:
                     raise
                 _held_fds.add(self.fd)
                 t0 = time.monotonic()
-                while not _flock(self.fd, fcntl.LOCK_EX):
-                    if time.monotonic() - t0 > GATE_WAIT_S:
-                        self.__exit__()
-                        raise TimeoutError(f"the GPU ledger's gate {led.gate_path} is held by a process that does not "
-                                           f"let go: nothing is started until it does")
-                    time.sleep(0.005)
+                try:
+                    while not _flock(self.fd, fcntl.LOCK_EX):
+                        if time.monotonic() - t0 > GATE_WAIT_S:
+                            raise TimeoutError(f"the GPU ledger's gate {led.gate_path} is held by a process that does "
+                                               f"not let go: nothing is started until it does")
+                        time.sleep(0.005)
+                except BaseException:            # (also Ctrl-C in the wait: the thread lock and the descriptor go back)
+                    self.__exit__()
+                    raise
                 return self
 
             def __exit__(self, *a):
@@ -883,6 +932,16 @@ class Ledger:
             return []
         with self._gate():
             return [n for n in names if any(str(h.get("key") or "") in keys for h in self._holders(n)[0])]
+
+    def jobs_with_slots(self, root: str) -> set:
+        """The job numbers of project `root` that hold a slot on any GPU (a queue's job, or an inline job's own hold)."""
+        try:
+            names = sorted(os.listdir(os.path.join(self.dir, "gpus")))
+        except OSError:
+            return set()
+        with self._gate():
+            return {int(h["job_id"]) for n in names for h in self._holders(n)[0]
+                    if h.get("root") == root and isinstance(h.get("job_id"), int)}
 
     def held_by_me(self, uuids: list[str]) -> list[str]:
         """Those of uuids with a slot held by a process hold of this very process (its pid in the record, its key
@@ -1038,7 +1097,15 @@ class Ledger:
         # could not tell its GPUs apart) made under "index-N" count where N names this GPU for sure; where it does not
         # (a UUID mask's places), any such slot held blocks every GPU until it ends
         loose = None
+        named = None
         for u in uuids:
+            if u not in rows and re.fullmatch(r"index-\d+", u):
+                # a number no table row names (nvidia-smi and the backend did not answer this time): which card it is
+                # cannot be told, so every slot held under a GPU's UUID counts here too - else a claim made while
+                # nvidia-smi failed once took a card a job holds under its UUID
+                if named is None:
+                    named = [h for n in self._uuid_names() for h in self._holders(n)[0]]
+                allh[u] = (allh[u][0] + named, allh[u][1])
             names, unsure = legacy_names(u, table)
             if unsure:
                 if loose is None:
@@ -1047,18 +1114,34 @@ class Ledger:
             for n in names:
                 allh[u] = (allh[u][0] + self._holders(n)[0], allh[u][1])
         excl = set(settings["exclude"])
-        trees = self._trees([h for u in allh for h in allh[u][0]]) if any(rows.get(u, {}).get("procs") for u in uuids) else set()
+        trees = self._trees([h for u in allh for h in allh[u][0]]) if any((rows.get(u) or {}).get("procs") for u in uuids) else set()
         trees = trees | {os.getpid()}    # the claimant's own GPU memory is not another program's: a script that used
         view = {}                        # the GPU, then opened a Session (process_hold) waited for itself for ever
         for u in uuids:
             held, free = allh[u]
             lims = [int(_num(h.get("share")) or 1) for h in held]    # (a record being written, or spoilt: exclusive)
-            view[u] = dict(uuid=u, index=index_of_uuid(u, table), holders=held, free=free, n=len(held),
-                           limit=min(lims) if lims else MAX_SLOTS,
+            one = bool((rows.get(u) or {}).get("exclusive"))         # (exclusive-process mode: one job, whatever the
+            # limits say; a process there that holds no slot - a job started without the ledger, any small CUDA
+            # program - takes the card as a job would, whatever its memory and busy_ok: a second one fails there)
+            # (its own holders' process trees only: a process holding a slot on another GPU is a stranger here)
+            procs = (rows.get(u) or {}).get("procs") or []
+            other = False
+            if one and procs:
+                own = self._trees(held) | {os.getpid()}
+                other = any(p["pid"] not in own for p in procs)
+            view[u] = dict(uuid=u, index=index_of_uuid(u, table), holders=held, free=free, n=len(held) + int(other),
+                           limit=1 if one else min(lims) if lims else MAX_SLOTS, exclusive=one,
                            excluded=u in excl or self._excluded_by_index(u, table, excl),
                            foreign=self._foreign(rows.get(u), held, trees, settings["foreign_min_gb"]),
                            kept=None, free_gb=(rows.get(u) or {}).get("free_gb"))
         return view
+
+    def _uuid_names(self) -> list[str]:
+        """The slot folders named by a GPU's UUID (not "index-N")."""
+        try:
+            return [n for n in os.listdir(os.path.join(self.dir, "gpus")) if not re.fullmatch(r"index-\d+", n)]
+        except OSError:
+            return []
 
     def _index_names(self) -> list[str]:
         try:
@@ -1135,7 +1218,10 @@ class Ledger:
                 h = sorted(v["holders"], key=lambda x: _num(x.get("since")) or 0.0)
                 when = f", {{t:{_num(h[0].get('since')) or time.time():.0f}}}"
                 more = f" and {len(h) - 1} more" if len(h) > 1 else ""
-                out.append(f"{g}: {_describe(h[0])}{more}{when}")
+                one = " (exclusive-process mode: one job at a time)" if v.get("exclusive") else ""
+                out.append(f"{g}: {_describe(h[0])}{more}{when}{one}")
+            elif v.get("exclusive") and v["n"]:
+                out.append(f"{g}: a program that holds no slot uses it (exclusive-process mode: one process at a time)")
             elif (v.get("free_gb") or 99.0) < SHARE_MIN_FREE_GB:
                 out.append(f"{g}: {v['free_gb']:.1f} GB free")
         return "; ".join(out)
@@ -1166,6 +1252,9 @@ class Ledger:
                 return None, "it already holds its GPU"       # another queue of this project has just started it
             if force is not None:
                 got = list(force)
+                busy = [g for g in got if view[by_index[g]].get("exclusive") and view[by_index[g]]["n"]]
+                if busy:                         # (a second process there fails "busy or unavailable": it waits)
+                    return None, self._why(view, [by_index[g] for g in busy], 1, busy_ok)
             else:
                 grants = self._json(self.grants_path)
                 mine = dict(t=float((_read(self._tickets[key]) if key in self._tickets else {}).get("t") or time.time()),
@@ -1184,8 +1273,11 @@ class Ledger:
             if got:
                 fds = []
                 try:
+                    # GPUs in exclusive-process mode are the job's alone: their whole memory (share 1), and no other
+                    # job joins them (_view); with a shared one among them the share is that one's (one per process)
+                    share = 1 if all(view[by_index[g]].get("exclusive") for g in got) else limit
                     rec = dict(info, user=user_name(), pid=os.getpid(), pid_start=proc_start(os.getpid()),
-                               since=time.time(), share=limit, key=key)
+                               since=time.time(), share=share, key=key)
                     for g in got:
                         v = view[by_index[g]]
                         fd = self._take_slot(by_index[g], v["free"], dict(rec, gpu=g))
@@ -1219,7 +1311,7 @@ class Ledger:
                         self._put(self.grants_path, {k: v for k, v in grants.items() if float(v) > old})
                     except OSError:
                         pass
-                return Hold(self, key, list(got), [by_index[g] for g in got], fds, limit), ""
+                return Hold(self, key, list(got), [by_index[g] for g in got], fds, share), ""
             except BaseException:
                 for fd in fds:
                     _held_fds.discard(fd)
@@ -1259,8 +1351,9 @@ class Ledger:
         gpus = []
         for g in idx:
             v, r = view[uuids[g]], rows.get(g, {})
-            gpus.append(dict(index=g, name=r.get("name") or f"GPU {g}", excluded=v["excluded"], used=len(v["holders"]),
-                             limit=v["limit"] if v["holders"] else settings["jobs_per_gpu"], foreign=v["foreign"],
+            gpus.append(dict(index=g, name=r.get("name") or f"GPU {g}", excluded=v["excluded"], used=v["n"],
+                             limit=v["limit"] if v["holders"] or v.get("exclusive") else settings["jobs_per_gpu"],
+                             exclusive=bool(v.get("exclusive")), foreign=v["foreign"],
                              free_gb=r.get("free_gb"), total_gb=r.get("total_gb"),
                              holders=[dict(job=h.get("job"), job_id=h.get("job_id"), project=h.get("project"),
                                            user=h.get("user"), pid=h.get("pid"), since=h.get("since"),

@@ -19,12 +19,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "celeris")
 
 
+def _source_files():
+    """Every module of the package, its parts' folders included (celeris/livesession/...): the name is the path below
+    celeris/ (a top-level module's is its file name)."""
+    for d, subs, files in os.walk(PKG):
+        subs[:] = sorted(s for s in subs if s != "__pycache__")
+        for f in sorted(files):
+            if f.endswith(".py"):
+                p = os.path.join(d, f)
+                yield os.path.relpath(p, PKG).replace(os.sep, "/"), p
+
+
 def _sources():
-    for f in sorted(os.listdir(PKG)):
-        if f.endswith(".py"):
-            p = os.path.join(PKG, f)
-            with open(p, encoding="utf-8") as fh:
-                yield f, fh.read()
+    for f, p in _source_files():
+        with open(p, encoding="utf-8") as fh:
+            yield f, fh.read()
 
 
 def test_imports_and_locks_without_posix_modules(tmp_path):
@@ -327,17 +336,15 @@ def test_files_others_read_are_replaced_with_retries():
     installer, the updater and its rescue script, and siteconfig (the update guard) work before or without the package:
     each tries again itself)."""
     import ast
-    import glob
     alone = {"pathmap.py", "installer.py", "install_flow.py", "install_shortcuts.py", "install_survey.py",
              "install_cluster.py", "selfupdate.py", "_rescue.py", "siteconfig.py"}
     bad = []
-    for f in glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "celeris", "*.py")):
-        if os.path.basename(f) in alone:
+    for name, src in _sources():
+        if name in alone:
             continue
-        with open(f, encoding="utf-8") as fh:
-            bad += [f"{os.path.basename(f)}:{n.lineno}" for n in ast.walk(ast.parse(fh.read()))
-                    if isinstance(n, ast.Attribute) and n.attr == "replace" and isinstance(n.value, ast.Name)
-                    and n.value.id in ("os", "_os")]
+        bad += [f"{name}:{n.lineno}" for n in ast.walk(ast.parse(src))
+                if isinstance(n, ast.Attribute) and n.attr == "replace" and isinstance(n.value, ast.Name)
+                and n.value.id in ("os", "_os")]
     assert not bad, "pathmap.replace, not os.replace: " + ", ".join(bad)
 
 
@@ -438,3 +445,91 @@ def test_a_living_process_is_the_jobs_only_by_its_command_line(tmp_path):
             assert scheduler._job_process_alive(prj, dict(run_pid=p.pid, run_host=socket.gethostname())) is own, args
         finally:
             p.communicate(b"\n")
+
+
+class _NoFloat64(torch.overrides.TorchFunctionMode):
+    """Any torch call that makes a float64 / complex128 tensor fails, as it does on MPS (which has neither): the CPU
+    stands in for a Mac when gpu.wide is float32."""
+
+    def __torch_function__(self, func, types, args=(), kwargs=None):
+        out = func(*args, **(kwargs or {}))
+        for t in (out if isinstance(out, (tuple, list)) else (out,)):
+            if isinstance(t, torch.Tensor) and t.dtype in (torch.float64, torch.complex128):
+                raise TypeError(f"{getattr(func, '__name__', func)} made a {t.dtype} tensor (MPS has none)")
+        return out
+
+
+def test_membrane_and_tilt_sums_make_no_float64_where_gpu_wide_is_float32(monkeypatch):
+    """The vesicle accumulator (vesiclefit.vote: every Pick with membranes on, TemplateMatch membrane
+    modes, Extract membrane_subtract), the membrane subtraction's profile sums (membranes2d.membrane_model) and a tilt
+    image's zero check (tomo_preprocess.zero_seen) make no float64 tensors on the micrograph's device (a Mac
+    raises). With gpu.wide float32 (as on MPS) none of them makes one."""
+    import math
+
+    import numpy as np
+
+    from celeris import gpu, membranes2d as m2, tomo_preprocess as tp, vesiclefit as vf
+    from celeris.engine import Optics
+    monkeypatch.setattr(gpu, "wide", lambda dev=None: torch.float32)
+    n = 160
+    yy, xx = np.mgrid[:n, :n].astype(np.float32)
+    d = np.hypot(xx - 80, yy - 80)
+    z = torch.tensor(3.0 * np.exp(-0.5 * ((d - 50) / 1.5) ** 2), dtype=torch.float32)
+    ang = torch.tensor(np.arctan2(yy - 80, xx - 80), dtype=torch.float32)
+    with _NoFloat64():
+        out = vf.vote(z, ang, np.array([50.0]), floor=0.0)
+    k = int(np.argmin(np.hypot(out[0] - 80, out[1] - 80)))
+    assert np.hypot(out[0, k] - 80, out[1, k] - 80) <= 3
+    import test_membranes2d as tm2
+    img = tm2.vesicle_image(noise=1.0)
+    mm = m2.trace(img, 2.0)
+    info = {}
+    with _NoFloat64():
+        model = m2.membrane_model(img, 2.0, mm, info=info)
+    assert model.dtype == torch.float32 and info["segments"] >= 1 and info["pixels"] > 0
+    with _NoFloat64():
+        r = tp.zero_seen(torch.randn(256, 256, generator=torch.Generator().manual_seed(0)), 17.2,
+                         Optics(300.0, 2.7, 0.07), 70000.0, (50.0, 34.4))
+    assert math.isfinite(r)
+
+
+def test_ncs_operators_are_fitted_through_gpu_exact(monkeypatch):
+    """ncsrestraints.fit_operators fits in float64 through gpu.exact (on the host for MPS, which has no float64 and no
+    SVD) and gives float32 operators on the points' device."""
+    from celeris import gpu, ncsrestraints as nr
+    seen = []
+    real = gpu.exact
+    monkeypatch.setattr(gpu, "exact", lambda t: seen.append(t.dtype) or real(t))
+    g = torch.Generator().manual_seed(0)
+    Q = torch.randn(12, 3, generator=g)
+    c, s_ = 0.8, 0.6
+    R0 = torch.tensor([[c, -s_, 0.0], [s_, c, 0.0], [0.0, 0.0, 1.0]])
+    P = torch.stack([Q, (Q - 1.0) @ R0.T])                    # copy 2: Q turned and moved
+    R, t = nr.fit_operators(P, Q, torch.ones(2, 12, dtype=torch.bool))
+    assert len(seen) >= 3 and R.dtype == torch.float32 and R.device == P.device
+    assert torch.allclose(torch.einsum("cij,ckj->cki", R, P) + t[:, None], Q.expand(2, -1, -1), atol=1e-4)
+
+
+def test_a_network_drive_on_windows_is_a_network_file_system(monkeypatch):
+    """Native Windows has no mount table: a catalog on a mapped network drive or a UNC share was taken as local (WAL,
+    no owner lease). fs_type now asks the drive's type there (GetDriveTypeW, DRIVE_REMOTE = 4); simulated here."""
+    import types
+    import ctypes
+    from celeris import fsinfo
+    monkeypatch.setattr(fsinfo.os, "name", "nt")
+    kinds = {"Z:\\": 4, "C:\\": 3}
+    k32 = types.SimpleNamespace(GetDriveTypeW=lambda root: kinds.get(root, 0))
+    monkeypatch.setattr(ctypes, "windll", types.SimpleNamespace(kernel32=k32), raising=False)
+    assert fsinfo.fs_type("Z:\\projects\\p\\project.db") == "cifs"
+    assert fsinfo.fs_type("\\\\server\\share\\p\\project.db") == "cifs"
+    assert fsinfo.fs_type("C:\\data\\p\\project.db") == ""
+    assert fsinfo.is_network_type(fsinfo.fs_type("Z:\\p"))
+
+
+def test_shared_folders_of_virtual_machines_and_other_shared_file_systems_are_network():
+    """Parallels / VMware shared folders (prl_fs, vmhgfs), NetWare (ncpfs), Coda and Oracle ACFS were taken as local
+    disks: a catalog there got a WAL journal, the GPU ledger its locks."""
+    from celeris import fsinfo
+    for fs in ("prl_fs", "vmhgfs", "ncpfs", "coda", "acfs"):
+        assert fsinfo.is_network_type(fs), fs
+    assert not fsinfo.is_network_type("ext4") and not fsinfo.is_network_type("apfs")

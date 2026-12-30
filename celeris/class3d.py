@@ -44,8 +44,10 @@ abinitio.classify3d (the 3D classes of an ab initio run) is this function with t
 """
 from __future__ import annotations
 
+import functools
 import math
 import os
+import threading
 import time
 from dataclasses import dataclass
 from typing import ClassVar
@@ -59,8 +61,8 @@ from .clock import since
 from .abinitio import (SYM_RESAMPLE, Volume, _free, _live, _real_space_constraints, _regularise_solve, _to_box, auto_pad,
                        shell_scaled_solve,
                        corrected_masked_fsc, fsc_maps, fsc_sphere, half_plane_weight, lowpass, mask_diameter, require_finite_halves, resolution_from_fsc, sphere_mask,
-                       symmetry_ops)
-from .maputil import kgrid3
+                       symmetry_ops, CLASS_CORE_POST, CLASS_MIN, class_floor)
+from .maputil import kgrid3, shared_band_job
 from .engine import TWO_PI, ctf_2d, freqs, has_bfactor, release_cache
 from .project import logged
 
@@ -263,13 +265,15 @@ mixture_starts.last_q = None
 def reseed_small(Z: torch.Tensor, lab: torch.Tensor, cen: torch.Tensor, half: torch.Tensor, min_n: int | None = None,
                  log=print) -> torch.Tensor:
     """Starting labels lab (R,) from k-means on the coordinates Z (R, d) with centres cen (K, d): a cluster with fewer
-    than min_n rows (default max(20, 1 % of the rows), at most R / 2K), or with fewer than half of that in either
-    gold-standard half (half (R,) 0 / 1), takes the rows nearest its centre from the clusters that can spare them
-    (those above min_n), half by half. k-means on noisy coordinates puts a few outliers in a cluster of their own
-    (a class of a few rows, so that one of its half maps may have no particles)."""
+    than min_n rows (default abinitio.CLASS_MIN - two half maps' worth, whatever the set's size - at most
+    R / 2K), or with fewer than half of that in either gold-standard half (half (R,) 0 / 1), takes the rows nearest its
+    centre from the clusters that can spare them (those above min_n), half by half. k-means on noisy coordinates puts
+    a few outliers in a cluster of their own (a class of a few rows, so that one of its half maps may have no
+    particles); a small cluster of a real minority is left as it is (a share as the floor filled a 0.5 % state's
+    start from its neighbours to 1 %: half of its rows wrong)."""
     R, K = len(lab), len(cen)
     if min_n is None:
-        min_n = max(20, int(math.ceil(0.01 * R)))
+        min_n = CLASS_MIN
     min_n = int(max(2, min(min_n, R // (2 * K))))
     need_h = int(math.ceil(min_n / 2))
     lab = lab.clone()
@@ -408,26 +412,82 @@ RELAX_NOT_ASSESSED = ("half-set reproducibility not assessed with relax_sym (cla
 REPRO_MIN = 0.3           # a class whose difference from the mean correlates less than this between the half sets'
                           # own classifications is not reproduced
 REPRO_MIN_ROWS = 20       # minimum per class within each half set
+REPRO_WEAK_MIN = 0.1      # under REPRO_MIN, a class difference reads "weak, above the null" from this r and at least
+REPRO_NULL_X = 3.0        # REPRO_NULL_X x the rms r of size-matched random partitions of the same half sets (the
+#                           job's own null: a correlation, a diagnostic only - no class, map or filter is chosen by it).
+# (r045 F4: real states read r 0.24 (a 10 % hinge, 3 / 3 seeds) and 0.28 (a 30 % hinged class) and were called "not
+#  reproduced" by the one threshold, while one-state controls read 0.00 - 0.02.)
 
 
-def classes_ended_empty(sizes, n_rows: int, n: int, repro: dict | None = None) -> tuple[list[int], list[str]]:
-    """The classes (1-based) of a finished classification that ended empty or nearly so - under max(20, 1 %) of the
-    rows - and a warning for each: the classification found no state of its own for them. On particles without
-    discrete states (a continuum or one state) the variability start can give K 2 one populated class; the job says
-    so per class, and the half-set record (repro, changed in place) lists them (ended_empty, ended_empty_note)."""
+def repro_verdict(r, null_rms=None) -> str | None:
+    """The reading of one class difference's half-set correlation r: reproduced (r >= REPRO_MIN), weak (above the
+    null: r >= max(REPRO_WEAK_MIN, REPRO_NULL_X x null_rms)), or null-like; without a measured null (null_rms None:
+    symmetry copies, helical classes) only reproduced or "not reproduced"; None without an r."""
+    if r is None:
+        return None
+    if r >= REPRO_MIN:
+        return "reproduced"
+    if null_rms is None:
+        return "not reproduced"
+    if r >= max(REPRO_WEAK_MIN, REPRO_NULL_X * float(null_rms)):
+        return "weak"
+    return "null-like"
+
+
+def tied_class_rows(K: int, ties, lives, C, shares, null_c=None) -> list[dict]:
+    """One row per class of the job (cls 1-based): the half classes tied to it by their particles (ties: per half
+    {half class: job class}, tomo_class3d.tie_classes), the r of that pair (C: half 1 live x half 2 live, lives: the
+    two halves' live classes) or None with why (no tied class in a half set, or one too small to compare), the shares
+    and, when the null was measured (null_c, same shape as C), the size-matched random partitions' r of that pair."""
+    out = []
+    for c in range(K):
+        row = dict(cls=c + 1)
+        own = [next((hk for hk, jc in ties[h].items() if jc == c), None) for h in (0, 1)]
+        miss = [h + 1 for h in (0, 1) if own[h] is None]
+        small = [h + 1 for h in (0, 1) if own[h] is not None and own[h] not in lives[h]]
+        if miss or small:
+            row.update(r=None, verdict=(f"no pair in half set {miss[0]}" if miss else
+                                        f"too few particles in half set {small[0]}"))
+        else:
+            i, j = lives[0].index(own[0]), lives[1].index(own[1])
+            row.update(r=round(float(C[i, j]), 3), share_half1=round(float(shares[0][own[0]]), 4),
+                       share_half2=round(float(shares[1][own[1]]), 4))
+            if null_c is not None:
+                row["null_r"] = round(float(null_c[i, j]), 3)
+        out.append(row)
+    return out
+
+
+def class_cores(z, post, K: int) -> list[int]:
+    """Per class (0-based z (R,), posteriors post (R, K)): its rows assigned consistently (posterior of their class
+    >= abinitio.CLASS_CORE_POST) - the count abinitio.class_floor judges besides the class's size."""
+    z = np.asarray(z)
+    core = np.asarray(post)[np.arange(len(z)), z] >= CLASS_CORE_POST if len(z) else np.zeros(0, bool)
+    return [int(((z == k) & core).sum()) for k in range(K)]
+
+
+def classes_ended_empty(sizes, n_rows: int, n: int, repro: dict | None = None,
+                        cores=None) -> tuple[list[int], list[str]]:
+    """The classes (1-based) of a finished classification that ended without a state of its own, and a warning for
+    each: abinitio.class_floor's rule in rows - fewer than CLASS_MIN rows, or under 1 % of the rows without CLASS_MIN
+    of them assigned consistently (cores per class: class_cores; not given, every row counts as consistent). On
+    particles without discrete states (a continuum or one state) the variability start can give K 2 one populated
+    class; the job says so per class, and the half-set record (repro, changed in place) lists them (ended_empty,
+    ended_empty_note)."""
     K = len(sizes)
-    end_min = max(20, int(math.ceil(0.01 * n_rows)))
-    ended = [k + 1 for k in range(K) if sizes[k] < end_min] if K > 1 else []
+    cc = list(cores) if cores is not None else [int(v) for v in sizes]
+    why = {k + 1: class_floor(int(sizes[k]), cc[k], n_rows) for k in range(K)} if K > 1 else {}
+    ended = [c for c, w in why.items() if w is not None]
     warns = []
     for c in ended:
         nk = int(sizes[c - 1])
         what = ("ended empty" if nk == 0 else
-                f"ended with {nk:,} {'copies' if n_rows != n else 'particles'} (under {end_min:,})")
+                f"ended with {nk:,} {'copies' if n_rows != n else 'particles'} ({why[c]})")
         warns.append(f"class {c} {what}: no {'second state' if K == 2 else 'state of its own'} found in these particles")
     if repro is not None and ended:
         repro["ended_empty"] = ended
         repro["ended_empty_note"] = (f"class{'es' if len(ended) > 1 else ''} {', '.join(map(str, ended))} of the job "
-                                     f"ended empty or under {end_min:,} rows (no state of its own)")
+                                     f"ended empty or without a consistently assigned core (no state of its own)")
         if not repro.get("not_assessed"):   # (relax_sym: no half set was classified on its own)
             repro["ended_empty_note"] += (f"; the half sets classified on their own kept "
                                           f"{repro.get('classes_half1', 0)} / {repro.get('classes_half2', 0)} classes")
@@ -520,7 +580,7 @@ def half_reproducibility(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tenso
         r = classify(clf, idx[sel], A[rsel], t[rsel], K, res_a, rows=rows_h, seed=seed + 1000 + h, final_box=bi,
                      log=quiet, helical=hh, **dict(kw_h, live=False))
         cnt = torch.bincount(r.z, minlength=K).float()
-        live = [k for k in range(K) if r.maps[k] is not None and cnt[k] >= max(REPRO_MIN_ROWS, 0.005 * len(rsel))]
+        live = [k for k in range(K) if r.maps[k] is not None and cnt[k] >= REPRO_MIN_ROWS]
         runs.append((r, cnt / cnt.sum(), live))
         rsels.append(rsel)
         log(f"[class3d] half set {h + 1} on its own: " + ", ".join(f"{int(c)}" for c in cnt.tolist()) +
@@ -532,37 +592,89 @@ def half_reproducibility(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tenso
         sph = helical_masks(bi, clf.box_a / bi, hel.outer_a, hel.inner_a, hel.z_percentage, dev)[1]
     (r0, w0, l0), (r1, w1, l1) = runs
     C, out = half_class_r(runs, clf.box_a, res_a, bi, sph)
-    if C is None:
-        log(f"[class3d] the half sets on their own kept {len(l0)} / {len(l1)} classes: no class difference to compare")
-        return out
-    ii, jj = linear_sum_assignment(-C)
-    pairs = [dict(r=round(float(C[i, j]), 3), share_half1=round(float(w0[l0[i]]), 4),
-                  share_half2=round(float(w1[l1[j]]), 4)) for i, j in zip(ii, jj)]
-    if labels is not None:
+    ties = None
+    if labels is not None:          # each half's classes tied to the job's classes by their particles
         from .tomo_class3d import tie_classes
         lab = np.asarray(labels)
         kl = max(K, int(lab.max()) + 1)
         ties = [tie_classes(r.z.cpu(), lab[sel.numpy()], kl) for (r, _, _), sel in zip(runs, rsels)]
-        for pair, i, j in zip(pairs, ii, jj):
-            c = ties[0].get(l0[i])
-            if c is not None and c == ties[1].get(l1[j]):
-                pair["cls"] = c + 1
-        pairs = [p for p in pairs if "cls" in p]
-        if len(pairs) < 2:
-            out["note"] = ("the split is unconfirmed because fewer than two final classes match a pair by majority "
-                           "overlap in both half sets")
-            log(f"[class3d] {out['note']}")
-            if not pairs:
-                return out
+    if C is None:
+        log(f"[class3d] the half sets on their own kept {len(l0)} / {len(l1)} classes: no class difference to compare")
+        if ties is not None:
+            out["classes"] = [dict(cls=c + 1, r=None, verdict="no class difference to compare") for c in range(K)]
+        return out
+    # the job's own null: each half set's rows split at random into groups of its classes' sizes, the groups' maps
+    # made at the same poses (classify with the labels held, no iteration), compared as the classes are
+    null_c = None
+    if rows is None and hel is None and not kw.get("copies"):
+        env_ = getattr(clf, "envelope_a", None)         # (the null's runs leave the job's sphere as they found it)
+        null_runs = []
+        g_ = torch.Generator().manual_seed(seed + 2000)
+        for h, ((r, w, live), sel) in enumerate(zip(runs, rsels)):
+            cnt_ = torch.bincount(r.z.cpu(), minlength=K)
+            z_n = torch.repeat_interleave(torch.arange(K), cnt_)[torch.randperm(len(sel), generator=g_)]
+            kw_n = dict(kw, init_maps=None, soft=False, split_merge=0, live=False)
+            if isinstance(kw.get("subtract"), (list, tuple)):
+                kw_n["subtract"] = kw["subtract"][h]
+            if kw.get("particle_key") is not None:
+                kw_n["particle_key"] = torch.as_tensor(kw["particle_key"])[sel]
+            kw_n["n_iter"] = 0
+            rn = classify(clf, idx[sel], A[sel], t[sel], K, res_a, z0=z_n, hold=torch.ones(len(sel), dtype=torch.bool),
+                          seed=seed + 2000 + h, final_box=bi, log=quiet, helical=None, **kw_n)
+            null_runs.append((rn, w, live))
+        null_c = half_class_r(null_runs, clf.box_a, res_a, bi, sph)[0]
+        clf.envelope_a = env_
+    if ties is not None:
+        rows_c = tied_class_rows(K, ties, (l0, l1), C, (w0, w1), null_c)
+        pairs = [d for d in rows_c if d["r"] is not None]
+        null_r = [d["null_r"] for d in pairs if "null_r" in d]
+    else:
+        ii, jj = linear_sum_assignment(-C)
+        pairs = [dict(r=round(float(C[i, j]), 3), share_half1=round(float(w0[l0[i]]), 4),
+                      share_half2=round(float(w1[l1[j]]), 4)) for i, j in zip(ii, jj)]
+        null_r = [float(null_c[i, j]) for i, j in zip(ii, jj)] if null_c is not None else []
+        rows_c = None
+    null_rms = float(np.sqrt(np.mean(np.square(null_r)))) if null_r else None
+    for d in pairs:
+        d["verdict"] = repro_verdict(d["r"], null_rms)
     pairs = sorted(pairs, key=lambda d: -(d["share_half1"] + d["share_half2"]))
-    out.update(pairs=pairs, reproduced=sum(d["r"] >= REPRO_MIN for d in pairs))
+    out.update(pairs=pairs, reproduced=sum(d["verdict"] == "reproduced" for d in pairs),
+               weak=sum(d["verdict"] == "weak" for d in pairs),
+               null_rms=None if null_rms is None else round(null_rms, 3),
+               # K 2: the two classes' differences from the mean are one map up to sign and scale - one measurement
+               one_difference=len(pairs) == 2 and len(l0) == len(l1) == 2)
+    if rows_c is not None:
+        out["classes"] = rows_c
     log("[class3d] class differences between the half sets' own classifications: " + ", ".join(
-        f"r {d['r']:.2f} ({d['share_half1'] * 100:.0f} / {d['share_half2'] * 100:.0f} %)" for d in pairs) +
-        f" - {out['reproduced']} of {len(pairs)} reproduced (r >= {REPRO_MIN:g})")
+        (f"class {d['cls']} " if "cls" in d else "") + f"r {d['r']:.2f} {d['verdict']} "
+        f"({d['share_half1'] * 100:.0f} / {d['share_half2'] * 100:.0f} %)" for d in pairs) +
+        (f"; size-matched random splits r rms {null_rms:.3f}" if null_rms is not None else "") +
+        "".join(f"; class {d['cls']}: {d['verdict']}" for d in (rows_c or []) if d["r"] is None))
     return out
 
 
 # ---------------------------------------------------------------------------------------- classification
+_HOST = threading.local()       # .toks: the host-ledger reservations of the classify call running in this thread
+
+
+def _gives_back_host(fn):
+    """Whatever classify reserved in the host ledger is released when it returns OR raises: a run that failed in an
+    iteration kept its reservation until the process ended, charged against every other job of the machine by a
+    process that runs jobs inline."""
+    @functools.wraps(fn)
+    def wrap(*a, **k):
+        prev, _HOST.toks = getattr(_HOST, "toks", None), []
+        try:
+            return fn(*a, **k)
+        finally:
+            from . import hostmem
+            for tok in _HOST.toks:               # (a token released already: nothing happens)
+                hostmem.release(tok)
+            _HOST.toks = prev
+    return wrap
+
+
+@_gives_back_host
 def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes: int, res_a: float, *,
              rows: torch.Tensor | None = None, half: torch.Tensor | None = None, sym: str = "C1", n_iter: int = 25,
              z0: torch.Tensor | None = None, init: str = "variability", init_maps: list | None = None,
@@ -575,6 +687,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
              var_res_a: float | None = None, helical=None, loo_folds: int = 0,
              estep_mask: bool = True, init_lowpass: bool = True, diff_filter: bool = False, diff_t: float = 1.0, split_merge: int = 0, split_merge_iters: int = 8,
              pi_from_z0: bool = False, start_core: float = 0.0, copies: bool = False,
+             hold: torch.Tensor | None = None,
              particle_key: torch.Tensor | None = None, live: bool = True, log=print) -> Class3DResult:
     """3D classification of particles idx (host indices into clf) at fixed poses.
 
@@ -909,6 +1022,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
             host_tok = None
         if not on_gpu:
             host_tok = hostmem.reserve(keep_b + fold_b, "Class3D fold accumulators")
+            _HOST.toks.append(host_tok)
         if fold_ctx_place[0] != on_gpu:
             fold_ctx_place[0] = on_gpu
             log(f"[class3d] the classes' accumulators ({keep_b / 1e9:.1f} GB) are kept "
@@ -1480,6 +1594,11 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
         s2[rc == 0] = s2[rc > 0][-1] if (rc > 0).any() else 1.0
         return ll, fit, s2.clamp_min(1e-20)
 
+    hold_r = None
+    if hold is not None:
+        if z0 is None or soft or R != n or init_maps is not None:
+            raise ValueError("hold needs starting labels z0, hard classes and one row per particle")
+        hold_r = torch.as_tensor(hold).bool().to(dev)
     # ---- noise from the starting references (no assignment yet)
     _, _, sigma2 = estep(refs, None)
     history = []
@@ -1499,6 +1618,8 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
         T = T0 ** (1 - f_)
         post = torch.softmax(ll / T + (torch.log(pi)[None] if priors else 0), dim=1)
         z = lp.argmax(1)
+        if hold_r is not None:           # held rows keep their z0 class: only the others are decided
+            z = torch.where(hold_r, z_cur, z)
         if classify.on_iteration is not None:         # (research / diagnostics: the labels of every iteration)
             classify.on_iteration(it, z, ll)
         W = post if soft or T > 1.0 + 1e-6 else F.one_hot(z, K).float()   # hard once annealed: hard from a random
@@ -1550,6 +1671,8 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
     # ---- final half maps per class at the final box, as many classes per data pass as fit
     post = torch.softmax(ll + (torch.log(pi)[None] if priors else 0), dim=1)
     z = post.argmax(1)
+    if hold_r is not None:
+        z = torch.where(hold_r, z_cur, z)
     W = post if soft else F.one_hot(z, K).float()
     sphf = sphere_mask(bf, diam / 2 / (box_a / bf), 3.0, dev)
     fsph = fsc_sphere(bf, diam, box_a / bf, dev)
@@ -1779,7 +1902,8 @@ class Class3DSettings:
     sharpen: bool = True            # sharpen the final half maps with the job's own mask and compute their local
                                     # resolution (as a Sharpen job with mask "refine"; no separate job needed)
     local_res: bool = True          # ... including the local resolution
-    mtf: str = ""                   # ... detector MTF (RELION .star) for the sharpening; empty: none
+    mtf: str = ""                   # ... detector MTF (RELION .star, "auto": found from the movies, "ideal") for the
+                                    # sharpening; empty: none
     mtf_apix: float = 0.0           # ... the pixel size (A) the MTF refers to (0: the map's)
     keep_duplicates: bool = False       # expert override: keep particles picked twice (centres closer than half the
                                         # picking diameter on one micrograph; counted and logged) - pairs in different
@@ -1846,6 +1970,9 @@ def sym_expand_hint(mask, sym_expand, sym, poses_sym, poses_type=""):
 def check_class3d(s) -> None:
     """Class3D's settings-only refusals checked here (class3d_job)."""
     use_priors(s.class_priors, False)
+    from .helical import z_percentage_refusal
+    if float(getattr(s, "helical_rise_a", 0) or 0) > 0:      # (not judged for a job without a helix)
+        z_percentage_refusal(s.helical_z_percentage)
     if relax_on(s):
         symmetry_ops(s.relax_sym)           # (an unknown group raises here, at make)
         if str(s.sym_expand or "").strip():
@@ -2194,7 +2321,7 @@ def _consensus(rj, qj, poses, log, cls: int = 0):
     return vol, apix
 
 
-def _half_consensus(project, rj, qj, poses_halves, cons, b, apix, rf, log):
+def _half_consensus(project, rj, qj, poses_halves, cons, b, apix, rf, log, resplit: bool = False):
     """(half 1, half 2) consensus maps for check_halves' signal subtraction: the reference job's own half maps (each
     made from one half set alone), on the job's grid, each scaled onto the full consensus (one number per half, least
     squares) - only when the check's half sets are those halves: the poses carry their refinement's half sets and come
@@ -2206,7 +2333,7 @@ def _half_consensus(project, rj, qj, poses_halves, cons, b, apix, rf, log):
     if has_classes(rj):
         log("[class3d] check_halves: the reference has classes - both half sets subtract the full consensus")
         return None
-    got = half_maps_start(project, rj, qj, True if poses_halves else None) if poses_halves else None
+    got = half_maps_start(project, rj, qj, True if poses_halves else None, resplit=resplit) if poses_halves else None
     if got is None:
         log(f"[class3d] check_halves: no half maps of {rj.name} for these half sets - both half sets subtract the full "
             f"consensus")
@@ -2253,6 +2380,7 @@ def anchor_shift_columns(poses: dict, t_r: torch.Tensor, A: torch.Tensor, rf=Non
 
 
 @logged
+@shared_band_job
 def run_class3d(project, job, log=print) -> dict:
     from . import abinitio as ab
     from .jobs import (_posed_particles, _scale_to_data, _write_results, load_mask, map_job, map_to_box,
@@ -2272,6 +2400,10 @@ def run_class3d(project, job, log=print) -> dict:
     src, poses, t_start, half, n_dup, dist, img = _posed_particles(project, job, pj, qj, tuple(s.classes), log,
                                                                    expand=True)
     vh = _posed_particles.half_history
+    from .jobs_sources import empty_half_refusal
+    why_ = empty_half_refusal(half)
+    if why_:
+        raise ValueError(why_)
     pre_expanded = "copy" in poses and "celCopy" not in src.parts
     if pre_expanded and s.sym_expand:
         raise ValueError(f"{qj.name} is already symmetry-expanded: leave sym_expand empty")
@@ -2285,6 +2417,14 @@ def run_class3d(project, job, log=print) -> dict:
     # the final maps are made a few classes at a time: the box needs room for one class's two halves
     b = ab.working_box(clf, n_acc=2, n_ft=3, log=log)
     apix = box_a / b
+    from . import refinecore as rc
+    from .validation import align_limit_a
+    # (the band the class half maps share: both halves assigned against one pooled reference per class to res_a - the
+    # band the record declares - or, finer, the one carried from the poses' refinement; abinitio.leak_dip, the reporting
+    # rule, and a refinement continued from a class's half maps)
+    pooled = dict(limit_a=float(align_limit_a(box_a, s.res_a, b)), start_a=float(s.res_a),
+                  source="start") if float(s.res_a or 0) > 0 else None
+    band = rc.set_shared_band(rc.finer_band(pooled, rc.poses_band(project, qj)), box_a)
     A = ab.euler_to_matrix(torch.as_tensor(poses["rot"]), torch.as_tensor(poses["tilt"]),
                            torch.as_tensor(poses["psi"])).float()
     t = torch.as_tensor(t_start).float()
@@ -2434,7 +2574,8 @@ def run_class3d(project, job, log=print) -> dict:
         sub_h = cons if (focus is not None and s.subtract) else None
         sub_kind = None if sub_h is None else "shared"
         if sub_h is not None and s.halves_own_subtraction:
-            hc_ = _half_consensus(project, rj, qj, poses_halves, cons, b, apix, rf, log)
+            hc_ = _half_consensus(project, rj, qj, poses_halves, cons, b, apix, rf, log,
+                                  resplit=bool(getattr(src, "filament_resplit", False)))
             if hc_ is not None:
                 sub_h, sub_kind = hc_, "halves"
         repro = half_reproducibility(clf, idx, A_r, t_r, K, s.res_a, torch.as_tensor(half), rows=rows, sym=s.sym,
@@ -2442,7 +2583,7 @@ def run_class3d(project, job, log=print) -> dict:
                                      init=s.init, init_maps=[cons] * K if s.init == "consensus" else None,
                                      reg_t=s.reg_t, focus=focus, subtract=sub_h, soft=s.soft, seed=s.seed, priors=priors,
                                      var_res_a=s.var_res_a or None, helical=hel, copies=image_copies, particle_key=pkey,
-                                     **loo_args(s, focus, rows), log=log)
+                                     labels=r.z.cpu().numpy(), **loo_args(s, focus, rows), log=log)
         repro["seconds"] = round(time.perf_counter() - t1, 1)
         if sub_kind is not None:        # which consensus each half set's check subtracted (HeteroRefine's start check)
             repro["subtraction"] = sub_kind
@@ -2455,7 +2596,7 @@ def run_class3d(project, job, log=print) -> dict:
                 fit=r.fit.numpy().astype(np.float32), half=np.asarray(half)[rows_np].astype(np.uint8),
                 used=np.ones(len(rows_np), bool), **{f"prob_{k + 1}": post[:, k].astype(np.float32) for k in range(K)})
     if copy_ is not None:
-        cols["copy"] = copy_.numpy().astype(np.uint8)
+        cols["copy"] = copy_.numpy().astype(np.int16)     # (as every writer of copy: uint8 wrapped past 255)
     if "anchor_rot" in poses and len(poses["anchor_rot"]) == len(cols["rot"]):    # a LocalRefine chain's origin,
         for k_ in ("anchor_rot", "anchor_tilt", "anchor_psi"):                       # carried on (a LocalRefine of
             cols[k_] = np.asarray(poses[k_], np.float32)                             # these classes keeps its priors);
@@ -2468,7 +2609,7 @@ def run_class3d(project, job, log=print) -> dict:
     masks_np = []                   # per class: its solvent mask (the map views' outline and masked map), None: none
     mask_recs = {}                  # per class: the report mask's check (jobs.report_mask)
     n_rows = len(rows_np)
-    min_n = max(100, int(0.005 * n_rows))
+    min_n = 100                     # (a count, not a share: a 0.2 % class of a large set keeps its maps and resolution)
     for k in range(K):
         nk = int((z == k).sum())
         m = r.maps[k]
@@ -2505,6 +2646,10 @@ def run_class3d(project, job, log=print) -> dict:
                           resolution_sphere_a=round(r.res[k], 2) if r.res[k] == r.res[k] and nk >= min_n else None,
                           resolution_solvent_mask_a=round(r_c, 2) if r_c == r_c else None, **set_num.get(k, {})))
     release_cache()
+    for row in table:               # the half-set check of each class (tied to the job's classes by their particles)
+        d_ = next((d for d in (repro or {}).get("classes") or [] if d["cls"] == row["cls"]), None)
+        if d_ is not None:
+            row.update(reproducibility_r=d_["r"], reproducibility=d_.get("verdict"))
     tag = f"{job.name} · {n:,} particles" + (f" ({n_rows:,} copies, {s.sym_expand.upper()})" if s.sym_expand else
                                              f" ({n_rows:,} symmetry copies)" if n_rows != n else "") \
         + f" · {K} classes · {s.res_a:g} Å E-step" + (" · focus" if s.mask else "")
@@ -2518,11 +2663,12 @@ def run_class3d(project, job, log=print) -> dict:
         warnings.append(expand_hint)
     if relax_warn:
         warnings.append(relax_warn)
-    big = [k for k in range(K) if table[k]["particles"] >= min_n]
-    ended, warn_ = classes_ended_empty([row["particles"] for row in table], n_rows, n, repro)
+    ended, warn_ = classes_ended_empty([row["particles"] for row in table], n_rows, n, repro,
+                                       cores=class_cores(z, post, K))
+    big = [k for k in range(K) if k + 1 not in ended]          # (abinitio.class_floor: a state of its own)
     warnings += warn_
     if K > 1 and len(big) < 2:
-        warnings.append(f"only {len(big)} class(es) kept more than {min_n} particles: no heterogeneity found at "
+        warnings.append(f"only {len(big)} class(es) kept a state of their own: no heterogeneity found at "
                         f"{s.res_a:g} Å with these settings")
     if repro is not None and repro.get("note"):
         warnings.append(repro["note"])
@@ -2532,14 +2678,25 @@ def run_class3d(project, job, log=print) -> dict:
                         f"difference comes back from both. The split is not in the data at {s.res_a:g} A in this mask: "
                         f"classes of a split of one population by noise (often a small class with confident "
                         f"posteriors) do not come back")
+    unp = [d for d in (repro or {}).get("classes") or [] if d["r"] is None]
+    if repro is not None and repro["pairs"] and unp:
+        warnings.append(f"class{'es' if len(unp) > 1 else ''} {', '.join(str(d['cls']) for d in unp)} "
+                        f"{'have' if len(unp) > 1 else 'has'} no counterpart in the half sets classified on their own "
+                        f"(they kept {repro.get('classes_half1', 0)} / {repro.get('classes_half2', 0)} classes), so "
+                        f"{'they are' if len(unp) > 1 else 'it is'} not confirmed by independent particles")
     if repro is not None and repro["pairs"] and repro["reproduced"] < 2:
-        rs = ", ".join(f"{d['r']:.2f}" for d in repro["pairs"])
+        rs = ", ".join((f"class {d['cls']} " if "cls" in d else "") + f"{d['r']:.2f} ({d.get('verdict')})"
+                       for d in repro["pairs"])
+        nr_ = repro.get("null_rms")
         warnings.append(f"the classes are not reproduced by the half sets on their own: each half set classified alone "
-                        f"gives class maps whose differences correlate r = {rs} with the other's (a real difference "
-                        f"between particles: r well above {REPRO_MIN:g}; a split of one population by noise: ~0). "
-                        f"{'Only one class difference is' if repro['reproduced'] == 1 else 'No class difference is'} in "
-                        f"the data at {s.res_a:g} A in this mask: try fewer classes, a focus mask on the part that "
-                        f"varies or a lower E-step resolution; equal-looking classes of similar size are noise")
+                        f"gives class maps whose differences correlate r = {rs} with the other's"
+                        + (f", where random splits of the same half sets into groups of the same sizes read r rms "
+                           f"{nr_:.2f}" if nr_ is not None else "") +
+                        f" (reproduced: r of {REPRO_MIN:g} or more; weak: above the random splits). "
+                        + ("A weak difference is a real change that is small at this resolution or in this mask; "
+                           if repro.get("weak") else "") +
+                        f"try fewer classes, a focus mask on the part that varies or a lower E-step resolution; "
+                        f"equal-looking classes of similar size are noise")
     mmp = float(np.median(post.max(1)))
     if K > 1 and mmp < 0.6:
         warnings.append(f"assignments are uncertain (median max posterior {mmp:.2f}): the classes are hardly "
@@ -2573,6 +2730,15 @@ def run_class3d(project, job, log=print) -> dict:
     if fr_:                 # a region's frame: every map written with the header origin that puts it on the consensus
         summ["frame"] = fr_
         log(f"[class3d] maps in the region's frame: header origin set on {stamp(job, fr_)} files")
+    if band:
+        summ[rc.BAND_KEY] = band
+    band_warn = []
+    for row, r_c in zip(table, res_cls):        # (each class's own crossing, as HeteroRefine's class table)
+        rec_ = {}
+        if r_c == r_c and rc.start_band_note(rec_, r_c, band, what=f"Class {row['cls']}", warnings=band_warn, log=log):
+            row.update(rec_)
+    if band_warn:
+        summ.setdefault("warnings", []).extend(band_warn)
     best_ = [x["resolution_solvent_mask_a"] for x in table if x.get("resolution_solvent_mask_a")]
     from .jobs import solvent_mask_summary
     solvent_mask_summary(summ, mask_recs)
@@ -2623,11 +2789,14 @@ def class3d_report(job, tag, sym, box_a, apix, r: Class3DResult, z, post, maps, 
         sel = z == k
         if sel.sum() >= 10:
             st = dg.angular_stats(r.A[torch.as_tensor(sel)], sym)
-            groups.append((labels[k], rot[sel], tilt[sel], st))
+            # the map counts every row by its probability of this class (one pose per row whatever the class); the
+            # statistics and the BILD file stay those of the rows assigned to it
+            w = None if post is None or len(post) != len(rot) else np.asarray(post, np.float64)[:, k]
+            groups.append((labels[k], rot[sel], tilt[sel], st) if w is None else (labels[k], rot, tilt, st, w))
             dg.write_angdist_bild(out_(f"class{k + 1:02d}_angdist.bild"), rot[sel], tilt[sel], box_a, radius)
             per[k + 1] = st["scf"]
     if groups:
-        plots3d.views_grid_figure(out_("views_classes.png"), groups, tag)
+        plots3d.views_grid_figure(out_("views_classes.png"), groups, tag, sym=sym)
     d = os.path.dirname(out_("map_views.png"))
     figs = sorted(f for f in os.listdir(d) if f.endswith(".png") and ".light." not in f)
     return dict(figures=figs, class_views=per)

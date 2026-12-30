@@ -6,7 +6,7 @@
 """A trained general picker (train_net.py pretrain -> $PICKBENCH/nets/NAME.pt) as the package ships it: float16 weights,
 npx / widths / steps kept, `trained_on` a plain description of its training sets.
 
-    python training/picknet/ship.py $PICKBENCH/nets/general.pt picknet.pt [--trained-on TEXT]
+    python training/picknet/ship.py "$PICKBENCH/nets/general.pt" picknet.pt [--trained-on TEXT]
 
 The result is a drop-in replacement for celeris/picknet.pt (picknet.load reads it; DeepPick's `network` setting or a copy
 over the packaged file uses it).

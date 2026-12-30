@@ -55,18 +55,21 @@
     + (m.localres ? '&color=' + encodeURIComponent(m.localres) : '') + (sp.mask && m.mask ? '&mask=' + encodeURIComponent(m.mask) : ''));
   const compareUrl = (maps, sp) => withProject(`/api/project/compare?paths=${encodeURIComponent(maps.map(m => m.path).join('\n'))}&size=${Math.min(256, sp.size)}&dust=${sp.dust ? 1 : 0}&smooth=${smoothArg(sp.smooth)}`);
 
-  // the map's rmsd over the shown cube from its 8-bit values (as the model page's sigma buttons)
-  function rmsOf(hist, lo, hi) {
-    let n = 0, m = 0, v = 0;
-    for (let k = 0; k < 256; k++) { n += hist[k]; m += hist[k] * k; }
-    m /= Math.max(n, 1);
-    for (let k = 0; k < 256; k++) v += hist[k] * (k - m) * (k - m);
-    return Math.sqrt(v / Math.max(n, 1)) / 255 * (hi - lo);
+  // a map's sigma: the standard deviation of its file (gallery.map_sd in the payload's header; several maps: one
+  // each, in the payload's common units); a {sigma: k} level is the file's mean + k sd and {rms: k} k x its rms about
+  // zero, as the Studio's (ChimeraX's sdLevel / rmsLevel; a comparison's payload has no means: counted from zero)
+  function sdOf(head, i) {
+    const s = Array.isArray(head.sd) ? head.sd[i] : head.sd;
+    if (!(s > 0)) throw new Error('view spec: a level in sd needs the map\'s standard deviation, and this payload has none');
+    return s;
   }
-  function histOf(d) { const h = new Float64Array(256); for (let i = 0; i < d.length; i++) h[d[i]]++; return h; }
-
-  // a level of the spec ('default' | number | {sigma}) -> map units; dflt: the map's default
-  const levelValue = (L, dflt, rms) => L === 'default' || L == null ? dflt : typeof L === 'number' ? L : L.sigma * rms();
+  const meanOf = (head, i) => { const m = Array.isArray(head.mean) ? head.mean[i] : head.mean; return Number.isFinite(+m) ? +m : 0; };
+  const levelValue = (L, dflt, rms, mean = () => 0) => {
+    if (L === 'default' || L == null) return dflt;
+    if (typeof L === 'number') return L;
+    const s = rms(), mu = mean();
+    return L.rms != null ? L.rms * Math.sqrt(mu * mu + s * s) : mu + L.sigma * s;
+  };
 
   function residueIndex(text) {
     const keys = (trace && trace.residues && trace.residues.key) || [];
@@ -82,6 +85,7 @@
     trace = null; head = null;
     if (rs.maps.length > 1) head = await viewer.loadMulti(compareUrl(rs.maps, sp));
     else head = await viewer.load(volumeUrl(rs.maps[0], sp));
+    if (!head) throw new Error('the 3D view was closed or lost its graphics context while the map loaded');
     if (rs.model) {
       trace = await api('/api/project/view/trace?' + rs.model.query);
       if (trace.residues && trace.residues.b && !trace.residues.b.some(x => x != null)) delete trace.residues.b;
@@ -157,14 +161,14 @@
     let level = null;
     if (multi) {
       const m = viewer.multi, st = viewer.state.multi;
-      const levels = rs.maps.map((e, i) => levelValue(sp.maps[i].level ?? sp.level, m.head.levels[i], () => rmsOf(st.hist[i], m.head.lo[i], m.head.hi[i])));
+      const levels = rs.maps.map((e, i) => levelValue(sp.maps[i].level ?? sp.level, m.head.levels[i], () => sdOf(m.head, i), () => meanOf(m.head, i)));
       const colors = rs.maps.map((e, i) => sp.maps[i].color || sp.map_colors[i] || m.colors[i]);
       viewer.setMulti({mode: 'all', tiles: sp.compare === 'tiles', levels, colors, on: rs.maps.map(() => true)});
       level = levels;
     } else {
       const hd = viewer.head, d = viewer.state.data0 || viewer.state.data;
       const dflt = rs.model && typeof rs.model.contour === 'number' ? rs.model.contour : hd.level;
-      level = levelValue(sp.maps[0] && sp.maps[0].level != null ? sp.maps[0].level : sp.level, dflt, () => rmsOf(histOf(d), hd.min, hd.max));
+      level = levelValue(sp.maps[0] && sp.maps[0].level != null ? sp.maps[0].level : sp.level, dflt, () => sdOf(hd, 0), () => meanOf(hd, 0));
       viewer.setLevel(level);
     }
     // surface and the model

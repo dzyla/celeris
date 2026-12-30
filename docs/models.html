@@ -54,23 +54,28 @@ edited, in the dashboard or the stand-alone <code>exemplar</code> command.</p>
 <section class="block" id="fit" aria-labelledby="fit-h">
 <h2 id="fit-h">Fitting a model into a map</h2>
 <p>A global rotation search with FFT local correlation (Roseman 2000), then local refinement of each placement as in
-ChimeraX <code>fitmap</code> (Goddard et al. 2018); both hands of the map are tried. On 19 EMDB entries drawn after the
-protocol was fixed, whole models were placed correctly in 35 of 38 runs, and the hand called correctly in all 38.</p>
+ChimeraX <code>fitmap</code> (Goddard et al. 2018); both hands of the map are tried. On 19 EMDB entries, under a
+protocol written before the runs, whole models were placed correctly in 35 of 38 runs, and the hand called correctly in all 38; two jobs placed a copy
+wrongly without a warning.</p>
 </section>
 
 <section class="block" id="refine" aria-labelledby="mr-h">
 <h2 id="mr-h">Real-space refinement</h2>
 <p>Minimisation of the map term with geometry restraints, a Ramachandran term, rotamer search and per-residue B-factors
 (after Afonine et al. 2018). On 16 EMDB entries, refined against one half map and scored against the other, the free
-FSC was higher than for Phenix 2.1 <code>real_space_refine</code> on all 16 (median +0.042), with looser angles (1.33°
-against 0.83°).</p>
+FSC was higher than for Phenix 2.1 <code>real_space_refine</code> on all 16 at both programs' defaults (median +0.066,
+95 % bootstrap interval +0.049 to +0.114), with median angle deviations of 0.78° against 0.83° and clashscores of 1.9
+against 9.9; the gap between the work and the free FSC was larger for Celeris on all 16 (median 0.022). With the
+geometry matched to Phenix's, the free FSC was higher on all 15 entries where this could be done (median +0.052).
+One RefineModel run took a median of 100 s on one RTX A5000 GPU with no other job on its node, and one Phenix run
+248 s on 8 CPU cores of a shared workstation.</p>
 </section>
 
 <section class="block" id="validate" aria-labelledby="mv-h">
 <h2 id="mv-h">Validation</h2>
 <p>Map-model FSC, CC_mask, Q-scores (Pintilie et al. 2020), EMRinger, Ramachandran, rotamer, CaBLAM, geometry and
-clashes, per chain and per residue. On 150 EMDB maps with their models, CC_mask and mean Q-score agree with the
-reference programs within tolerance on 99 % of pairs
+clashes, per chain and per residue. On 19 EMDB entries, the six primary metrics agreed with Phenix 2.1 and the
+wwPDB validation reports within tolerance on every entry
 (<a href="https://github.com/dzyla/celeris/blob/main/docs/validation-agreement.md">full table</a>).</p>
 </section>
 
@@ -81,9 +86,10 @@ reference programs within tolerance on 99 % of pairs
 <p>The model page shows the model in its map with a list of residues to check. Zones are refined while displayed,
 atoms pulled, rotamers stepped and peptides flipped; each change is accepted or rejected. The controls follow Coot
 (Emsley et al. 2010), and pulling atoms during refinement follows ISOLDE (Croll 2018).</p>
-<p>Structor builds a model from the map and the sequences. On 40 EMDB test maps it traced 0.810 of the deposited
-residues against 0.677 for ModelAngelo, at a lower precision (0.597 against 0.929). Nucleic-acid building is
-experimental.</p>
+<p>Structor builds a model from the map and the sequences. On 40 EMDB test maps released after its training data, no
+difference was detected from ModelAngelo in sequence coverage (0.664 against 0.661; paired difference +0.003, 95 %
+interval −0.017 to +0.021); Structor placed a Cα within 3 Å of 0.810 of the deposited residues against 0.677, at a lower
+precision (0.597 against 0.930). Nucleic-acid building is experimental.</p>
 <p><code>exemplar map.mrc model.cif --half1 h1.mrc --half2 h2.mrc</code> opens the same editor outside a project.</p>
 </div>
 <figure class="shot"><img src="assets/fig/dash_model.webp" width="1440" height="1161" loading="lazy" alt="Fit model page: two beta strands of beta-galactosidase in sticks inside the map drawn as a transparent surface by the path tracer, the per-residue Q-score and correlation along the four chains, and the fit's validation numbers">
@@ -98,7 +104,7 @@ experimental.</p>
 </main>
 <footer class="foot"><div class="wrap">
 <div>
-<p><b>Celeris</b> is alpha software (version 0.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
+<p><b>Celeris</b> is alpha software (version 0.4.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
 Campus. It is source-available under the <a href="https://github.com/dzyla/celeris/blob/main/LICENSE">PolyForm Noncommercial
 License 1.0.0</a>: academic and non-profit use is free; commercial use, including by or for a for-profit organisation, requires a commercial
 licence from <a href="https://www.cuanschutz.edu/cu-innovations">CU Anschutz Innovations</a>. Celeris comes with no warranty.</p>

@@ -1,23 +1,88 @@
 {
- "j010": {
+ "j027": {
   "level": 0.117106,
-  "sd_box": 0.04434347525238991,
-  "level_sd_box": 2.6408845796020133,
-  "sd_nonzero": 0.0443439781665802,
-  "level_sd_nonzero": 2.640854628786031
+  "level_panel_a": 0.143129,
+  "mean_at_protein_atoms": 0.2602347135543823,
+  "sd_box": 0.04434322565793991,
+  "level_sd_box": 2.640890899611486,
+  "level_panel_a_sd_box": 3.227755543969594,
+  "sd_nonzero": 0.044343747198581696,
+  "level_sd_nonzero": 2.6408598392699116
  },
- "j025": {
-  "level": 0.006903,
-  "sd_box": 0.001848130370490253,
-  "level_sd_box": 3.7351261091872234,
-  "sd_nonzero": 0.005443604197353125,
-  "level_sd_nonzero": 1.268093665471947
+ "j030": {
+  "level": 0.006879,
+  "level_panel_a": 0.008408,
+  "mean_at_protein_atoms": 0.01528707705438137,
+  "sd_box": 0.0018492747331038117,
+  "level_sd_box": 3.7199365520587815,
+  "level_panel_a_sd_box": 4.546589119182956,
+  "sd_nonzero": 0.005447696428745985,
+  "level_sd_nonzero": 1.2627694594309742,
+  "placement": {
+   "rotation_deg_from_box_centred": 0.003930554691830911,
+   "shift_a_from_box_centred": 0.08066684972686074,
+   "rotvec_deg": [
+    -0.0,
+    0.0023,
+    0.0032
+   ],
+   "shift_a": [
+    -0.0361,
+    -0.0702,
+    0.0165
+   ],
+   "box_centre_a": 149.0399932861328,
+   "mean_at_atoms_box_centred": 0.015269666910171509,
+   "mean_at_atoms_fitted": 0.01528707705438137
+  },
+  "record_docking_vs_this": {
+   "scale": [
+    1.002,
+    1.002,
+    1.002
+   ],
+   "rotation_deg_between": 0.24682520262496413,
+   "atom_rms_a": 0.3120807147374149,
+   "atom_max_a": 0.5683282079254581,
+   "mean_at_atoms_record": 0.015101604163646698
+  }
  },
- "j031": {
-  "level": 0.007356,
-  "sd_box": 0.001932472107000649,
-  "level_sd_box": 3.806523247270616,
-  "sd_nonzero": 0.005685215350240469,
-  "level_sd_nonzero": 1.2938823855966795
+ "j033": {
+  "level": 0.00734,
+  "level_panel_a": 0.008971,
+  "mean_at_protein_atoms": 0.016311051324009895,
+  "sd_box": 0.0019333752570673823,
+  "level_sd_box": 3.796455483214369,
+  "level_panel_a_sd_box": 4.640112257262006,
+  "sd_nonzero": 0.005694312509149313,
+  "level_sd_nonzero": 1.289000750136383,
+  "placement": {
+   "rotation_deg_from_box_centred": 0.007225495590932128,
+   "shift_a_from_box_centred": 0.09097655021011898,
+   "rotvec_deg": [
+    -0.0002,
+    0.0022,
+    0.0069
+   ],
+   "shift_a": [
+    -0.0366,
+    -0.0706,
+    0.0441
+   ],
+   "box_centre_a": 149.0399932861328,
+   "mean_at_atoms_box_centred": 0.01628546603024006,
+   "mean_at_atoms_fitted": 0.016311051324009895
+  },
+  "record_docking_vs_this": {
+   "scale": [
+    1.002,
+    1.002,
+    1.002
+   ],
+   "rotation_deg_between": 0.2647115035264676,
+   "atom_rms_a": 0.3223485244482526,
+   "atom_max_a": 0.6626170892099706,
+   "mean_at_atoms_record": 0.01605960726737976
+  }
  }
 }

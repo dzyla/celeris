@@ -831,7 +831,7 @@ def test_class3d_table_for_select_and_refine(tmp_path):
 
 def test_tiny_start_class_reseeded():
     """Check that reseeding a class of two outliers preserves minimum class sizes across all classes.
-    Each class needs at least max(20, 1 % of the rows) in total and half that minimum per half set."""
+    Each class needs at least abinitio.CLASS_MIN rows in total and half that minimum per half set."""
     g = torch.Generator().manual_seed(0)
     R, K = 4139, 12
     Z = torch.randn((R, 4), generator=g)
@@ -843,7 +843,7 @@ def test_tiny_start_class_reseeded():
     msgs = []
     new = c3.reseed_small(Z, lab, cen, half, log=msgs.append)
     counts = torch.bincount(new, minlength=K)
-    min_n = max(20, int(np.ceil(0.01 * R)))
+    min_n = ab.CLASS_MIN
     assert int(counts.min()) >= min_n, counts.tolist()
     for h in (0, 1):
         assert int(torch.bincount(new[half == h], minlength=K).min()) >= min_n // 2, h
@@ -1008,68 +1008,6 @@ def test_halves_own_subtraction_new_jobs_only():
     assert "halves_own_subtraction" not in Class3DSettings.migrate(dict(n_classes=3), 3)
 
 
-def test_focus_split_warnings_say_noise_first():
-    """Focused HeteroRefine's split verdict as job warnings (the job page's Checks): not reproduced -> a warning that
-    starts 'the split into classes may be noise'; reproduced -> none; not measured -> says so and that it may be noise,
-    a focused Class3D's own check quoted as that job's verdict on its own partition, never as the result's."""
-    from celeris.jobs import focus_split_warnings
-    pairs = [dict(cls=1, r=-0.03, share=0.6), dict(cls=2, r=-0.03, share=0.4)]
-    w = focus_split_warnings(dict(pairs=pairs, reproduced=0, band_a=[4.7, 4.2]), False)
-    assert len(w) == 1 and w[0].startswith("the split into classes may be noise") and "-0.03" in w[0]
-    good = [dict(cls=1, r=0.72, share=0.5), dict(cls=2, r=0.72, share=0.5)]
-    assert focus_split_warnings(dict(pairs=good, reproduced=2, band_a=[4.7, 4.2]), True) == []
-    nb = dict(pairs=[], reproduced=0, band_a=[4.9, 6.6], note="no band beyond 4.9 A", no_band=True)
-    w = focus_split_warnings(dict(nb, start_check=dict(job="008_class3d_x", reproduced=5, classes=5)), None)
-    assert len(w) == 1 and "not measured" in w[0] and "may be noise" in w[0] and "008_class3d_x" in w[0]
-    assert "not on this result" in w[0]
-    w = focus_split_warnings(dict(nb), None)
-    assert "may be noise" in w[0] and "not measured" in w[0]
-    assert focus_split_warnings(None, None) == []
-
-
-def test_focus_check_does_not_pass_shared_start_information():
-    """Focused HeteroRefine's half-set check (the two-mask branch): class differences both half sets
-    inherit from the shared start references - held below the start's resolution, or in the shells the first iteration
-    still compared them at - must not read as reproduced; a real difference inside the focus mask must. The old order
-    (mask, then band) leaks the coarse shared difference into the band through the mask's own spectrum."""
-    import torch
-    from celeris.jobs import class_difference_r, focus_check_band, focus_difference_r, focus_shared_shell
-    from celeris.maputil import kgrid3
-    b, apix, res_start = 48, 2.0, 12.0
-    box_a = b * apix
-    g = torch.Generator().manual_seed(0)
-    kk = kgrid3(b, "cpu")
-    x = torch.arange(b, dtype=torch.float32) - b // 2
-    rr = ((x[:, None, None] - 8) ** 2 + x[None, :, None] ** 2 + x[None, None, :] ** 2).sqrt()
-    focus = (rr <= 6).float()                                       # a small region, hard edge
-
-    def field(k_lo, k_hi, amp):
-        f = torch.fft.rfftn(torch.randn(b, b, b, generator=g))
-        return torch.fft.irfftn(f * ((kk >= k_lo) & (kk < k_hi)).float(), s=(b, b, b)) * amp
-
-    base = field(0, b / 2, 1.0)
-
-    def halves(shared):                       # two classes, opposite shared differences, independent noise per half
-        return [tuple(base + sgn * shared + field(0, b / 2, 1.0) for _ in (0, 1)) for sgn in (1, -1)]
-
-    kb = focus_check_band(box_a, b, focus_shared_shell(box_a, b, res_start), [4.0, 4.0])
-    assert kb is not None and kb[0] > 1.15 * box_a / res_start + 3      # beyond the first iteration's last shell
-    r_ = lambda out: max(abs(d["r"]) for d in out["pairs"])            # noqa: E731
-    # 1. shared below res_start: masking first leaks it; band first does not
-    hk = halves(field(0, box_a / res_start, 30.0))
-    old_masked = class_difference_r(hk, [0.5, 0.5], focus, box_a, res_start, box_a / kb[1])
-    old_open = class_difference_r(hk, [0.5, 0.5], torch.ones_like(focus), box_a, res_start, box_a / kb[1])
-    new = focus_difference_r(hk, [0.5, 0.5], focus, box_a, *kb)
-    assert r_(old_open) < 0.15 and r_(old_masked) > 0.3 and r_(new) < 0.15, (old_open, old_masked, new)
-    # 2. shared out to the first iteration's last shell (the start low-pass's tail, compared at iteration 1)
-    hk = halves(field(0, kb[0] - 1.0, 30.0))
-    assert r_(focus_difference_r(hk, [0.5, 0.5], focus, box_a, *kb)) < 0.15
-    # 3. a real difference inside the focus mask, at every resolution: reproduced
-    real = torch.fft.irfftn(torch.fft.rfftn(field(0, b / 2, 3.0) * focus), s=(b, b, b))
-    out = focus_difference_r(halves(real), [0.5, 0.5], focus, box_a, *kb)
-    assert out["reproduced"] == 2 and min(d["r"] for d in out["pairs"]) > 0.5, out
-
-
 def _focus_fields(b, apix, seed):
     import torch
     from celeris.maputil import kgrid3
@@ -1082,48 +1020,6 @@ def _focus_fields(b, apix, seed):
     x = torch.arange(b, dtype=torch.float32) - b // 2
     rr = ((x[:, None, None] - 8) ** 2 + x[None, :, None] ** 2 + x[None, None, :] ** 2).sqrt()
     return field, (rr <= 6).float()
-
-
-def test_focus_check_band_follows_the_shared_searches():
-    """The band starts beyond every shell compared with the references both half sets shared: the
-    first iteration's alignment with its alignment factor, and a global search against the starts. Box 48 at 2 A/px,
-    start 12 A, align_res_factor 2: the first search reaches shell 21.4, so a difference shared out to it passed the
-    factor-1 band (r 0.999); now there is no band (not measured)."""
-    from celeris.jobs import focus_check_band, focus_difference_r, focus_shared_shell
-    b, apix, res_start = 48, 2.0, 12.0
-    box_a = b * apix
-    k1 = focus_shared_shell(box_a, b, res_start)
-    k2 = focus_shared_shell(box_a, b, res_start, align_factor=2.0)
-    assert abs(k1 - (1.15 * box_a / res_start + 3)) < 1e-6 and abs(k2 - 21.4) < 1e-6
-    assert focus_shared_shell(box_a, b, res_start, global_res_a=6.0) == box_a / 6.0    # global search: box / res
-    # (box 128 at 2 A/px, start 12 A, global 9 A, factor 0.5 - the global search scores through
-    # shell 28.44 whatever the factor; the factor-scaled reach gave 19.36)
-    assert abs(focus_shared_shell(256.0, 128, 12.0, align_factor=0.5, global_res_a=9.0) - 256.0 / 9.0) < 1e-6
-    old_band = focus_check_band(box_a, b, k1, [4.0, 4.0])
-    assert old_band is not None and focus_check_band(box_a, b, k2, [4.0, 4.0]) is None
-    field, focus = _focus_fields(b, apix, 0)
-    base = field(0, b / 2, 1.0)
-    shared = field(0, k2, 30.0)                  # what a factor-2 first search let both halves inherit
-    hk = [tuple(base + sg * shared + field(0, b / 2, 1.0) for _ in (0, 1)) for sg in (1, -1)]
-    assert min(d["r"] for d in focus_difference_r(hk, [0.5, 0.5], focus, box_a, *old_band)["pairs"]) > 0.9
-
-
-def test_focus_check_leaves_decoys_out_of_the_mean():
-    """Two real classes of the same signal and a populated noise-only decoy: with the decoy in the
-    mean, the real classes share its contrast and read reproduced (r 0.946); without it they do not."""
-    import torch
-    from celeris.jobs import focus_check_band, focus_difference_r, focus_shared_shell
-    b, apix = 48, 2.0
-    box_a = b * apix
-    field, focus = _focus_fields(b, apix, 1)
-    kb = focus_check_band(box_a, b, focus_shared_shell(box_a, b, 12.0), [4.0, 4.0])
-    sig = field(0, b / 2, 3.0)
-    hk = [tuple(sig + field(0, b / 2, 1.0) for _ in (0, 1)) for _ in range(2)]
-    hk.append(tuple(torch.zeros_like(sig) + field(0, b / 2, 1.0) for _ in (0, 1)))       # the decoy: noise only
-    with_ = focus_difference_r(hk, [0.25, 0.25, 0.5], focus, box_a, *kb)
-    without = focus_difference_r(hk, [0.25, 0.25, 0.5], focus, box_a, *kb, exclude=[2])
-    assert min(d["r"] for d in with_["pairs"][:2]) > 0.5
-    assert [d["cls"] for d in without["pairs"]] == [1, 2] and max(abs(d["r"]) for d in without["pairs"]) < 0.15
 
 
 def test_class_check_leaves_decoys_out_of_the_mean():
@@ -1144,106 +1040,6 @@ def test_class_check_leaves_decoys_out_of_the_mean():
     without = class_difference_r(hk, [0.25, 0.25, 0.5], ones, box_a, 20.0, 4.0, exclude=[2])
     assert min(d["r"] for d in with_["pairs"][:2]) > 0.5
     assert [d["cls"] for d in without["pairs"]] == [1, 2] and max(abs(d["r"]) for d in without["pairs"]) < 0.15
-
-
-def test_focus_split_verdict_never_from_a_collapse_or_without_a_band():
-    """split_reproduced: a collapsed split (a class below the particle floor) is not measured even
-    when its pairs read reproduced; no band of its own -> not measured (no stand-in verdict from the start partition)."""
-    from celeris.jobs import focus_split_verdict
-    rep = lambda: dict(pairs=[dict(cls=1, r=0.7), dict(cls=2, r=0.7)], reproduced=2)       # noqa: E731
-    assert focus_split_verdict(rep(), [25000, 25000], 250) is True
-    r_ = rep()
-    assert focus_split_verdict(r_, [50000, 0], 250) is None and "collapsed" in r_["note"]
-    assert focus_split_verdict(rep(), [30000, 20000, 10], 250, decoys={3}) is True           # a decoy may empty
-    assert focus_split_verdict(dict(pairs=[], reproduced=0, no_band=True, note="no band"), [25000, 25000], 250) is None
-    assert focus_split_verdict(dict(pairs=[dict(cls=1, r=0.1), dict(cls=2, r=0.1)], reproduced=0), [30000, 20000],
-                               250) is False
-    assert focus_split_verdict(None, [1, 1], 250) is None
-    # relax_sym: the halves were registered on their agreement - never a verdict, even with pairs that read reproduced
-    reg = dict(rep(), symmetry_registered=True, role="diagnostic")
-    assert focus_split_verdict(reg, [25000, 25000], 250) is None
-    from celeris.jobs import SYMMETRY_REGISTERED_NOTE, focus_split_warnings
-    w = focus_split_warnings(dict(pairs=[], reproduced=0, no_band=True, symmetry_registered=True,
-                                  note=SYMMETRY_REGISTERED_NOTE, role="diagnostic"), None)
-    assert "diagnostic" in w[0] and SYMMETRY_REGISTERED_NOTE in w[0] and "may be noise" in w[0]
-    w = focus_split_warnings(dict(pairs=[dict(cls=1, r=0.1), dict(cls=2, r=0.1)], reproduced=0, band_a=[4.7, 4.2]),
-                             False)
-    assert "diagnostic" in w[0]
-
-
-def test_focus_mode_refuses_recentred_images():
-    """The refusal is decided by the images: a re-centring Subtract's images re-centred off the box
-    centre are refused with any poses (the Subtract's or the consensus refinement's: references and masks would be cut
-    about the wrong centre), a selection of them too; a region at the box centre (identity frame) and the full-box
-    particles run; the message does not suggest other poses."""
-    from types import SimpleNamespace as NS
-    from celeris.jobs import focus_frame_refusal
-    sub = NS(id=12, name="012_subtract", type="Subtract")
-    sel = NS(id=13, name="013_select", type="Select")
-    ext = NS(id=4, name="004_extract", type="Extract")
-
-    sel.params = dict(source=12)
-    sub.params, ext.params = {}, {}
-
-    def project(centre):
-        jobs_ = {12: sub, 13: sel, 4: ext}
-        return NS(summary_of=lambda j: dict(recentred=True, mask_centre_a=centre) if j is sub else {},
-                  ancestor=lambda j, types: sub if j is sel else None, job=lambda ref: jobs_[int(ref)])
-    refine = NS(name="009_refine3d", type="Refine3D")
-    msg = focus_frame_refusal(project([12.0, -4.0, 0.0]), NS(focus_mask="7"), refine, sub)
-    assert msg and "re-centred" in msg and "poses" not in msg.split(" - ")[-1]
-    assert focus_frame_refusal(project([12.0, -4.0, 0.0]), NS(focus_mask="7"), sub, sel)          # a selection of them
-    assert focus_frame_refusal(project([12.0, -4.0, 0.0]), NS(focus_mask="7"), sub, ext) is None  # full-box particles
-    assert focus_frame_refusal(project([0.0, 0.0, 0.0]), NS(focus_mask="7"), refine, sub) is None  # identity frame
-    assert focus_frame_refusal(project([12.0, -4.0, 0.0]), NS(focus_mask=""), refine, sub) is None  # not focused
-
-
-def test_focus_refusal_follows_the_particles_input_not_the_nearest_branch():
-    """An alignment job as the particles input: its particles branch Select -> Class2D -> re-centred
-    Subtract holds the images, while its poses / reference branch has a nearer Extract. The image source is found along
-    the particles input (jobinputs.images_of, through the Select to the job it selected from) - refused; the lineage's
-    nearest particle job (the Extract) would have let it run."""
-    from types import SimpleNamespace as NS
-    from celeris.jobs import _image_source, focus_frame_refusal
-    sub = NS(id=12, name="012_subtract", type="Subtract", params={})
-    c2d = NS(id=15, name="015_class2d", type="Class2D", params=dict(particles=12))
-    sel = NS(id=13, name="013_select", type="Select", params=dict(source=15))
-    ext = NS(id=4, name="004_extract", type="Extract", params={})
-    ref = NS(id=9, name="009_refine3d", type="Refine3D", params=dict(particles=4))
-    hr = NS(id=20, name="020_initialmodel", type="Refine3D", params=dict(particles=13, poses=9, reference=9))
-    jobs_ = {j.id: j for j in (sub, c2d, sel, ext, ref, hr)}
-    prj = NS(job=lambda r: jobs_[int(getattr(r, "id", r))],
-             summary_of=lambda j: dict(recentred=True, mask_centre_a=[10.0, 0.0, 0.0]) if j is sub else {},
-             ancestor=lambda j, types: ext)                       # the nearest particle job on any branch
-    assert _image_source(prj, hr) is sub
-    assert focus_frame_refusal(prj, NS(focus_mask="7"), ref, hr)
-    assert _image_source(prj, NS(id=21, name="021_refine3d", type="Refine3D", params=dict(particles=4))) is ext
-
-
-def test_focus_check_needs_an_iteration_of_each_half():
-    """n_iter 0: the half maps are the starting references, identical in both halves - the check
-    over the band read r 1.0 (reproduced) from their low-pass tail. It is not measured without an alignment iteration
-    after the shared start; one iteration or more, and no registration: measured."""
-    import torch
-    from celeris.jobs import (NO_OWN_ITERATION_NOTE, focus_check_band, focus_check_skip, focus_difference_r,
-                              focus_shared_shell, focus_split_verdict)
-    from celeris.maputil import kgrid3
-    b, apix = 48, 2.0
-    box_a = b * apix
-    kk = kgrid3(b, "cpu")
-    g = torch.Generator().manual_seed(0)
-    x = torch.arange(b, dtype=torch.float32) - b // 2
-    rr = ((x[:, None, None] - 8) ** 2 + x[None, :, None] ** 2 + x[None, None, :] ** 2).sqrt()
-    focus = (rr <= 6).float()
-    lp = torch.exp(-torch.log(torch.tensor(2.0)) * (kk / (box_a / 12.0)) ** 2)        # the start's Gaussian low-pass
-    refs = [torch.fft.irfftn(torch.fft.rfftn(torch.randn(b, b, b, generator=g)) * lp, s=(b, b, b)) for _ in (0, 1)]
-    halves = [(r_, r_.clone()) for r_ in refs]                                        # both halves = the start
-    kb = focus_check_band(box_a, b, focus_shared_shell(box_a, b, 12.0), [4.0, 4.0])
-    leak = focus_difference_r(halves, [0.5, 0.5], focus, box_a, *kb)
-    assert leak["reproduced"] == 2 and min(d["r"] for d in leak["pairs"]) > 0.99
-    rec = focus_check_skip(0, 0.0)
-    assert rec["note"] == NO_OWN_ITERATION_NOTE and focus_split_verdict(rec, [25000, 25000], 250) is None
-    assert focus_check_skip(12, 0.0) is None and focus_check_skip(12, 21.8)["symmetry_registered"]
 
 
 def test_dashboard_diagnostic_split_follows_the_stored_verdict():
@@ -1273,58 +1069,6 @@ assert.equal(v, '2 of 2');
 [v, c] = diagnosticSplit({split_reproduced: false, reproducibility: {role: 'diagnostic', pairs, reproduced: 0}});
 assert.equal(v, '0 of 2'); assert.match(c, /not reproduced/);
 """], check=True, capture_output=True, text=True, timeout=15, encoding="utf-8")
-
-
-def test_focus_check_excludes_the_symmetry_registration_shells():
-    """Relaxed symmetry turns half 2 into half 1's frame by the operator under which the halves
-    agree best (abinitio.relax_half_operator) - a choice made on the shells the check would then call reproduced. D2,
-    box 48 at 2 A/px, a D2-symmetric signal common to both classes and independent noise per class and half (one
-    state): after the registration the class differences agree more between the halves in the shells it compared
-    (5 seeds: mean r -0.004 -> 0.153 here; a second construction -0.04 -> 0.43); the check therefore starts beyond
-    them (focus_shared_shell registration_shell) - here nothing is left: not measured."""
-    import numpy as np
-    import torch
-    from celeris import abinitio as ab
-    from celeris.jobs import focus_check_band, focus_difference_r, focus_shared_shell
-    from celeris.maputil import kgrid3
-    b, apix, res_start = 48, 2.0, 12.0
-    box_a = b * apix
-    ops = ab.symmetry_ops("D2")
-    kk = kgrid3(b, "cpu")
-    x = torch.arange(b, dtype=torch.float32) - b // 2
-    rr = (x[:, None, None] ** 2 + x[None, :, None] ** 2 + x[None, None, :] ** 2).sqrt()
-    focus = (rr <= 4).float()
-    k_reg = float(min(b // 2, box_a / max(4.0, 2.2 * apix)))          # the registration's shells (classes at 4 A)
-    k_lo = focus_shared_shell(box_a, b, res_start) + 2.0
-    k_hi = b / 2.1
-    before, after = [], []
-    for seed in range(5):
-        g = torch.Generator().manual_seed(seed)
-
-        def field(amp, k_hi_=b / 2):
-            f = torch.fft.rfftn(torch.randn(b, b, b, generator=g))
-            return torch.fft.irfftn(f * (kk < k_hi_).float(), s=(b, b, b)) * amp
-        sig = field(1.0, 14.0)
-        fl = lambda t, *ds: [t := torch.roll(t.flip(d_), 1, d_) for d_ in ds][-1]   # noqa: E731 - i -> -i about b // 2
-        sig = (sig + fl(sig, 1, 2) + fl(sig, 0, 2) + fl(sig, 0, 1)) / 4                    # 2-folds about x, y, z
-        sig = sig * (rr <= 16).float()
-        halves = [[sig + field(1.0) * (rr <= 3).float() for _ in (0, 1)] for _ in (0, 1)]   # noise: few voxels
-        r0 = focus_difference_r([tuple(h) for h in halves], [0.5, 0.5], focus, box_a, k_lo, k_hi)
-        before.append(min(d["r"] for d in r0["pairs"]))
-        reg = []
-        for h0, h1 in halves:
-            v0, v1 = (ab.Volume(b, "cpu", pad=2, grid_correct=False) for _ in (0, 1))
-            v0.set_real(h0)
-            v1.set_real(h1)
-            k_, _ = ab.relax_half_operator(v0, v1, ops, k_reg)
-            if k_ != 0:
-                v1.rotate(ops[k_])
-            reg.append((v0.real(), v1.real()))
-        r1 = focus_difference_r(reg, [0.5, 0.5], focus, box_a, k_lo, k_hi)
-        after.append(min(d["r"] for d in r1["pairs"]))
-    assert np.mean(after) > np.mean(before) + 0.1, (before, after)
-    assert focus_check_band(box_a, b, focus_shared_shell(box_a, b, res_start, registration_shell=k_reg),
-                            [4.0, 4.0]) is None
 
 
 def test_hetero_gate_needs_the_reference_seeds_of_the_runs(tmp_path):
@@ -1406,53 +1150,8 @@ def test_hetero_gate_requires_measured_controls(tmp_path):
     assert g_["passed"] is False and all(r["verdict"] != "pass" for r in g_["rows"])
 
 
-def test_hetero_start_from_classes_rule():
-    """HeteroRefine start (settings version 6; "auto" the default): K copies of one map with poses start from a 3D classification at the
-    poses ("auto" -> "classes": copies differ by noise only, the heterogeneity benchmark's mixtures split by it at ARI
-    0.000 - 0.006); different maps, helical classes, a focus mask, decoys or particles without poses keep the
-    references; older jobs keep "references" (migrate)."""
-    from types import SimpleNamespace
-    from celeris.jobs import HeteroRefineSettings as H, hetero_start
-    from celeris.jobspec import settings_of
-    q = SimpleNamespace(name="009_refine3d")
-    L = SimpleNamespace(new=np.zeros(5, bool))
-    s = H(references=("9", "9", "9"))
-    assert H.VERSION >= 6
-    s = H(references=("9", "9", "9"), start="auto")
-    assert hetero_start(s, q, None, L) == "classes"
-    assert hetero_start(H(references=("9", "12")), q, None, L) == "references"
-    assert hetero_start(H(references=("9", "decoy")), q, None, L) == "references"
-    assert hetero_start(H(references=("9", "9"), focus_mask="15"), q, None, L) == "references"
-    assert hetero_start(s, q, [dict(rise_a=4.75)], L) == "references"
-    assert hetero_start(s, None, None, None) == "references"
-    assert hetero_start(s, q, None, SimpleNamespace(new=np.array([False, True]))) == "references"
-    assert hetero_start(H(references=("9", "12"), start="classes"), q, None, L) == "classes"
-    with pytest.raises(ValueError):
-        hetero_start(H(references=("9", "9"), start="classes", focus_mask="15"), q, None, L)
-    old = settings_of(SimpleNamespace(params=dict(references=["9", "9"], settings_version=5)), H)
-    assert old.start == "references"
-    # the defaults (changed in place: no old jobs to keep): start auto, class_prior and final_classes on
-    assert H().start == "auto" and H().class_prior and H().final_classes
-
-
-def test_hetero_start_settings_honoured_or_refused():
-    """With start classes a set res_start_a would not be used: refused (at make and at run); settings the final
-    classification cannot honour (drop_frac, a view limit, a set mask) leave final_classes out, never dropped."""
-    from types import SimpleNamespace
-    from celeris.jobs import HeteroRefineSettings as H, hetero_start, final_classes_blockers
-    q = SimpleNamespace(name="009_refine3d")
-    L = SimpleNamespace(new=np.zeros(5, bool))
-    with pytest.raises(ValueError, match="res_start_a"):
-        hetero_start(H(references=("9", "9"), res_start_a=12.0), q, None, L)
-    assert hetero_start(H(references=("9", "12"), res_start_a=12.0), q, None, L) == "references"
-    assert final_classes_blockers(H()) == []
-    assert final_classes_blockers(H(drop_frac=0.1)) == ["drop_frac"]
-    assert final_classes_blockers(H(limit_tilt_deg=30.0)) == ["limit_tilt"]
-    assert final_classes_blockers(H(mask="15")) == ["mask 15"]
-
-
 def test_partition_scored_with_its_own_shares(mixture):
-    """final_classes scores both partitions alike: pi_from_z0 starts the class prior at the partition's own shares
+    """Two partitions scored alike: pi_from_z0 starts the class prior at the partition's own shares
     (the first E-step's held-out log-likelihood of an 80/20 split read the uniform prior's KL penalty otherwise)."""
     clf, A, labels, d = mixture
     t = torch.zeros(N, 2)
@@ -1514,6 +1213,56 @@ def test_fold_store_on_host_same_classes(mixture):
             c3.FOLD_STORE = None
         out.append(r.z)
     assert float((out[0] == out[1]).float().mean()) > 0.999
+
+
+def test_fold_store_reservation_is_given_back_when_an_iteration_fails(mixture, monkeypatch):
+    """The host ledger's reservation of the folds' accumulators is released when the classification raises in an
+    iteration (it was released only on the next iteration and after the last)."""
+    from celeris import hostmem
+    clf, A, labels, d = mixture
+    held, n = set(), [0]
+
+    def reserve(nbytes, what=""):
+        n[0] += 1
+        held.add(n[0])
+        return n[0]
+    monkeypatch.setattr(hostmem, "reserve", reserve)
+    monkeypatch.setattr(hostmem, "release", lambda tok: held.discard(tok))
+    monkeypatch.setattr(c3, "FOLD_STORE", "host")
+
+    class Stop(Exception):
+        pass
+
+    def log(*a):
+        if "it 2/" in " ".join(str(x) for x in a):
+            raise Stop
+    with pytest.raises(Stop):
+        c3.classify(clf, torch.arange(N), A, torch.zeros(N, 2), 2, 12.0, n_iter=4, loo_folds=4, diff_filter=True,
+                    log=log)
+    assert n[0] >= 1 and not held
+
+
+def test_classify_gives_back_its_host_reservations_on_an_error(monkeypatch):
+    """The wrapper of classify alone (no data): reservations noted during the call are released when it raises, the
+    ones of an enclosing call are left to it."""
+    from celeris import hostmem
+    released = []
+    monkeypatch.setattr(hostmem, "release", released.append)
+    assert c3.classify.__wrapped__.__name__ == "classify"      # (classify runs under the wrapper)
+
+    @c3._gives_back_host
+    def inner():
+        c3._HOST.toks.append("in")
+        raise RuntimeError("an iteration failed")
+
+    @c3._gives_back_host
+    def outer():
+        c3._HOST.toks.append("out")
+        with pytest.raises(RuntimeError):
+            inner()
+        assert released == ["in"] and c3._HOST.toks == ["out"]
+        return 1
+    assert outer() == 1 and released == ["in", "out"] and c3._HOST.toks is None
 
 
 def test_half_reproducibility_keeps_main_box(monkeypatch):

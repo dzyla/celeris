@@ -26,10 +26,21 @@ and the settings on the right (Graphics, Colours, Selection, Export, Labels, Int
   alignments (.fasta, .a3m, .sto). Models and maps are copied into the project's uploads folder; a file never
   replaces another one there: the same file opened again is reused, and a different file with a name already taken is
   saved under a numbered name (model_2.pdb) and the status line says so.
-- Jobs and files of the project are listed under the Fetch box when the project has any.
+- Jobs and files of the project are listed under the Fetch box when the project has any, including the maps and
+  masks the Studio has made (studio/maps, studio/masks: zones, map arithmetic, segment masks), so a map made in one
+  session can be opened in the next.
 - Each model or map has a number (#1, #2, ...), a visibility switch and its own settings: the style (cartoon, sticks,
   ball and stick, spheres or molecular surface), the colouring, the colour ramp's range and, for a surface, its
   transparency. A model's settings also list its chains (below), and a map's settings are described under Maps.
+- The model list is a shallow tree. Models and maps put into a group are listed under one row with the group's name,
+  one visibility switch and one remove button for all of them; the row folds and unfolds. Ctrl-click or Shift-click
+  picks several rows, and the field under the list puts them into a group. A double-click on a name (or F2 on a row)
+  renames a model, a map or a group in place. The commands are `rename #2 Fab`, `group #1,3 membrane`,
+  `group #1 none` (out of its group), `group membrane rename lipids` and `group membrane delete` (the group taken
+  apart; its objects stay). A group is part of the scene (the objects' `group`) and is saved with it.
+- Moving, hiding and showing a model is done in the page: each model's atoms are fetched once, as a compact binary
+  file, and kept by the page, so these changes make no request to the server. A scene with no molecular surface
+  shown frames its models on the grid such a surface would use, without computing the surface.
 
 A new scene starts in the Crisp look: occlusion of each part by the rest of the molecule from 64 directions, a key
 light from the upper right that casts shadows, thin outlines in each surface's own darker colour, the cartoon coloured
@@ -40,11 +51,13 @@ by chain and a background that matches the page (white on the light page, near b
 A map's settings (click it in the list) hold every setting of the dashboard's map viewer, for each map separately:
 
 - **Threshold**: a slider over the map's histogram (log counts of its values) with the recommended level (the map's
-  clean level, or its job's contour) and 1, 3 and 5 σ (σ = the rmsd of the shown map) marked, and boxes for the level
-  in map units and in σ. The view follows the slider while it is dragged; the scene records the level once, when the
+  clean level, or its job's contour) and 1, 3 and 5 σ above the mean marked, and boxes for the level in map units and
+  in σ. σ is the standard deviation of the map file's values (every voxel, before any display filter), and a level of
+  k σ is the map's mean plus k σ, as ChimeraX's `sdLevel`; `rmsLevel k` is k times the root-mean-square value of the
+  map about zero, as in ChimeraX, so a ChimeraX script's level gives the same contour in Studio. The view follows the slider while it is dragged; the scene records the level once, when the
   slider is let go, so one undo brings back the level before the drag. Dragging on the histogram does the same. While a
   mesh's level is dragged, the view draws the mesh by ray marching and makes the mesh's lines once the level has rested
-  for a quarter of a second (making the lines takes about 0.2 s for a 256³ map). *auto* goes back to the recommended
+  for a quarter of a second. *auto* goes back to the recommended
   level.
 - **Style**: solid surface, transparent surface (with its transparency) or mesh.
 - **Colour by**: one colour; local resolution (the job's local-resolution map); the model (each point of the surface
@@ -55,8 +68,7 @@ A map's settings (click it in the list) hold every setting of the dashboard's ma
   in Å), the distance from an axis through that centre (cylindrical: x, y, z or any direction), the height along an
   axis; or the models' electrostatic potential at the surface (the Coulombic potential of their formal charges with a
   distance-dependent dielectric 4r, in kT/e, 1.4 Å outside the surface at the drawn level, as the molecular surfaces'
-  Coulombic colouring; hidden models count, so the model can be hidden to see the map; it is computed again, about
-  4 s for β-galactosidase, when the level changes). Every colouring but one colour and the model's has a palette
+  Coulombic colouring; hidden models count, so the model can be hidden to see the map; it is computed again when the level changes). Every colouring but one colour and the model's has a palette
   (rainbow, red-white-blue, cyan-maroon, viridis, magma, turbo, red-yellow-blue or greys, each also reversed) and a
   range (by default the values over the drawn surface; −10 to 10 kT/e for the potential), and the colour key shows
   it. The geometric colourings are made in the page on a grid of at most 128 voxels across the shown box (they are
@@ -66,8 +78,7 @@ A map's settings (click it in the list) hold every setting of the dashboard's ma
   see-through shell, and the outline of the map's box (drawn into exported images too).
 - **Display filter** (marked *display only*): a B-factor (negative values sharpen; Å²), a Gaussian blur (σ in Å, the
   same as B = 8π²σ²) and a low-pass filter (Å) applied to the map as shown. The B and blur sliders are live: while
-  one is dragged the shown grid is filtered again on the server from its Fourier transform, kept per map (0.2 - 0.4 s
-  per step for a 256³ grid, about 1 s for the first; EMD-7770 on a 24-core workstation), and the map's own payload
+  one is dragged the shown grid is filtered again on the server from its Fourier transform, kept per map, and the map's own payload
   follows when the slider is let go (one undo step, recorded as `volume #2 sharpen -60` or `volume #2 blur 1.5`). The
   map file is not changed; an exported image says so in the export panel's note, in a Comment in the PNG file and in
   the warnings of `celeris render`.
@@ -80,15 +91,12 @@ A map's settings (click it in the list) hold every setting of the dashboard's ma
   has a colour and the key lists the largest. A click on the surface selects a region (Shift-click adds or takes
   one away), the list shows them all with their volumes; regions can be hidden and shown, and the selected ones saved
   as a mask on the map's own grid (`studio/masks/`, each map voxel taking its shown voxel's region) for a masked
-  refinement or a subtraction. The segmentation is made on the shown grid: EMD-7770 (β-galactosidase, 1.9 Å) at
-  256³ in 2.0 s - 1,702 regions by its peaks alone, 24 with `regions 24` (about six per subunit).
+  refinement or a subtraction. The segmentation is made on the shown grid.
 - **New map**: this map minus another (scaled by the factor that leaves the least: the minimum rms of the
   difference, unless *scale automatically* is off), plus, the maximum, the minimum or the product of the two, or a
   copy of this map within a radius of some atoms (*Copy within*; the rest set to 0). The other map is sampled in Å
   on this map's grid when the two grids differ. The new map is written into `studio/maps/` (never over another
-  file), added to the scene and drawn in place of the maps it came from (they are hidden). EMD-7770 (338³): 0.6 s
-  for two maps on the same grid, 1.5 - 2.5 s when the second is resampled or scaled, 1.3 s for a copy within 3 Å of
-  6CVM chain A.
+  file), added to the scene and drawn in place of the maps it came from (they are hidden).
 
 Several maps can be shown at once. The first visible map is drawn as set; every other visible map is drawn as a mesh
 over it, with its own level and colour (up to four), sampled in Å on the first map's grid, so maps of different boxes,
@@ -109,20 +117,19 @@ A model's panel has a *Fit into a map* group when the scene has a map:
   correlation with the map about the means inside the model map's envelope (ChimeraX fitmap's measure), six
   parameters refined coarse to fine. It runs in a process of its own on a GPU when one is free (else the CPU), with
   its progress shown and a *Cancel*. It reports the correlation, the atoms' mean map value, the share of atoms inside
-  the drawn contour, and how far the model moved and turned; the model is moved by it (one undo step). From the same
-  start the Studio's fit and a **Fit model** job (search local) move every atom alike: 6CVM in EMD-7770 from 6° and
-  3.1 Å off, the largest difference between the two 0.00007 Å; the fit put the model 0.014 Å from its deposited
-  place (correlation 0.864 at 4 Å; 6.1 s on an RTX 5080, 11.7 s with the process's start).
+  the drawn contour, and how far the model moved and turned; the model is moved by it (one undo step). The fit
+  runs the engine of a **Fit model** job with search local, so from the same start the two move the model alike.
+  The fit's process writes its progress and result to files in the Studio's cache, so a dashboard restarted while
+  a fit runs takes it over and the page receives the result; the page keeps asking for up to two minutes while
+  the dashboard does not answer. A fit that no page has asked about for three minutes (the page closed or
+  reloaded) stops itself and releases its GPU, as does a fit running longer than 15 minutes.
 - **Fit globally** queues a **Fit model** job (global search over every orientation and position, the hand test,
   copies 1, no full report; `fitmap #1 in #2 global [resolution r] [symmetric | sym D2]`) in the project's queue,
   where it has its own page. When it finishes its placements are listed in the panel with their correlation and
   z-score: a click shows the model there, *Place* keeps it (`fitmap #1 in #2 global job N pick K`, one undo step).
   A placement of the mirrored map cannot be placed in this one: it is marked, and the map's hand should be flipped
-  first (**Volume tools**). With *symmetric* a map of a job is searched with its point group (one placement per set
-  of symmetry copies); a map file needs the group given (`sym D2`). 6CVM (the tetramer, 37,062 atoms) in EMD-7770 at
-  8 Å: 121 s on an RTX 5080, placement 1 at the deposited place (0.0°, 0.2 Å; correlation 0.888, 23 σ above the
-  wrong placements, confidence unique); each placement's model centre as the Studio places it lies within 0.005 Å
-  of the job's own record of it.
+  first (**Map tools**). With *symmetric* a map of a job is searched with its point group (one placement per set
+  of symmetry copies); a map file needs the group given (`sym D2`). Each placement is shown where the job's own record puts it.
 
 ## Placed molecules
 
@@ -149,9 +156,9 @@ membranes in cream, on white, without the tomogram's greys. The placement's sett
   1.2 times the type's radius, the distance from its map's centre to its surface).
 - **Each membrane**: shown or not, its colour (or a colour per piece), its opacity, its outline and its surface as
   segmented or smoothed: 10, 30 or 80 rounds of Taubin smoothing (Taubin 1995), which evens out the steps of the
-  segmentation's voxels without shrinking the surface. A smoothed surface also leaves out its small pieces (under 300
-  vertices and 0.2 % of the surface): specks, and the small closed bubbles inside a segmented membrane that would show
-  as pits where the slab cuts it open.
+  segmentation's voxels without shrinking the surface. Smoothing never hides a segmented piece: the small pieces of a surface
+  (under 300 vertices and 0.2 % of the surface, for example small vesicles) are shown as segmented, without smoothing,
+  at every level of detail.
 - **Slab**: a slab through the scene, across the tomogram's z (its thickness), y or x, or across the current view, at
   a position (its centre as a share of the tomogram's half extent along that direction) and of a thickness in Å. The
   slab keeps the molecules whose centres lie in it, whole, and cuts the membranes at its faces; where a membrane is cut,
@@ -169,13 +176,7 @@ as well. The path tracer traces every copy in the slab (a tree over the copies, 
 shadows, occlusion and light between them; a picture is exported at its size after every surface it needs has loaded.
 A click on a copy names its type, particle, place and distance to a membrane in the status line.
 
-Times on an NVIDIA RTX PRO 4000 Blackwell (Chromium, a 1280 x 873 px view): a scene of 20,000 copies of one type
-(the 2,000 copies of a job on a virus-like-particle tomogram, repeated ten times at shifted places; 19.5 million
-triangles drawn) turned at the display's 60 frames a second in the interactive renderer; path traced, it refined at
-about 100 ms a sample (the trees over 20,000 copies built in 0.32 s). A 3000 x 2000 px export path traced at 256 samples
-a pixel took 60 s for the whole scene and 22 s for the 5,500 copies in a 500 Å slab. With the tracer's program compiled,
-turning path tracing on gave the first sample after 0.36 s; the longest task on the page meanwhile was 0.33 s (building
-the trees).
+Scenes of tens of thousands of placed copies can be drawn in the interactive renderer and path traced.
 
 ## Colour schemes
 
@@ -200,8 +201,7 @@ the trees).
 
 Schemes with a range draw a colour key on the picture and in exported images (bottom right by default; the Labels
 panel moves or hides it). The range of each model's ramp can be set in its settings, for each model separately (also
-the Coulombic potential's). A scene saved by an earlier version of the Studio opens with the look it was saved with (its colour ramps,
-depth fog, nucleotide and cartoon styles and speck lighting); what that version did not have is off.
+the Coulombic potential's).
 
 **Chain colours.** The Colour section of the Graphics panel (or `palette NAME`) sets the colours of chains, entities
 and models: the Studio's own, pastel, Goodsell (after D. S. Goodsell's palettes), muted (Tol), vivid, and the sets that stay distinguishable with
@@ -232,7 +232,7 @@ the surface, the surface is found along the density's gradient through the cell 
 refined by bisection) and the potential is taken 1.4 Å outside it along the surface's normal; every point of the
 surface takes the value of its cell. (A unit charge at the centre of one carbon's surface gives 14.6 kT/e there, as
 Coulomb's law with ε = 4 r gives at 3.1 Å.) The
-computation runs on the server's CPU, a block of cells at a time: 0.5 s for PDB 1BRS (six chains, 242 charged atoms, 77,000 surface points) and 7 s with about 75 MB in use besides the surface map itself (127 MB on a 322³ grid) for a 50,000-atom test structure (2,500 charges, 490,000 points), once per surface.
+computation runs on the server's CPU, a block of cells at a time, once per surface.
 
 **Conservation.** An alignment is pasted or uploaded in a model's colour settings (*Conservation*, *Add…*), opened as a
 file, or opened from the project with `open path/to/alignment.a3m`. The format is taken from the file's extension
@@ -308,12 +308,7 @@ were) and the colour layers, which replace the scene's (the display layers stay)
 **What is computed.** Burial is 1 − SASA / max per residue: the solvent-accessible area by dots (Shrake & Rupley
 1973; 48 points per atom, 24 above 100,000 atoms and 12 above 400,000; van der Waals radii + a 1.4 Å probe; each
 model alone; waters left out) over the largest area of that residue type (Tien et al. 2013); residues without a
-maximum (ligands, and modified residues not mapped to their parent as MSE, SEP, TPO and PTR are) have none (grey). On PDB 1ATP (chains E and I,
-354 residues, with ATP, the Mn ions and the phosphorylated residues; waters removed) the total area is 15,476 Å²
-against 15,402 Å² from Biopython 1.84's ShrakeRupley (200 points per atom); per residue r = 0.996, mean absolute
-difference 2.8 Å². In Node.js 22 on one workstation CPU, burial took 30 ms for PDB 1AKE (3,816 atoms),
-0.22 s for 6CVM (37,062 atoms) and 1.0 s for 7K00 (149,338 atoms; 24 points); contacts 16 ms, 0.10 s and 0.61 s; the
-distance from chain A of 7K00 (3,678 residues) 0.38 s. Each is computed once per model and kept while the scene is
+maximum (ligands, and modified residues not mapped to their parent as MSE, SEP, TPO and PTR are) have none (grey). Each is computed once per model and kept while the scene is
 open.
 
 ## Colour and size by attribute
@@ -362,10 +357,7 @@ point of the surface takes the colour of the nearest atom. The surface settings 
 - **Detail**: the spacing of the grid the surface is computed on. By default it follows the models' size: 1 Å for
   boxes up to 320 Å across (the solvent excluded surface: 0.6 Å up to 134 Å), coarser beyond. Fine (0.7 Å), finer (0.5 Å) and
   finest (0.35 Å) show smaller grooves and bumps; the grid is kept to 384 points across (320 for the solvent excluded
-  surface), so a large complex gets the finest spacing that fits. On barnase-barstar (PDB 1BRS, 4,638 heavy atoms), the
-  Gaussian surface as drawn lies within 0.15 Å (median) and 0.49 Å (95th percentile) of the surface computed at 0.2 Å
-  at the default spacing, 0.04 and 0.12 Å at 0.5 Å, and 0.02 and 0.06 Å at 0.35 Å; it is made in 0.1, 0.6 and 1.5 s on
-  one CPU.
+  surface), so a large complex gets the finest spacing that fits. A finer spacing takes longer to compute.
 
 ## Cartoon shape and secondary structure
 
@@ -418,12 +410,7 @@ residues with a coarser ribbon); letting it go draws the full ribbon and is one 
 scene; a scene without one draws with its look's defaults. The same cartoon is drawn in the dashboard's model viewer
 and in Exemplar (modern by default), and path traced as part of the scene.
 
-Made on one CPU core (node, best of five, the machine otherwise loaded) at auto quality, the modern cartoon takes about
-as long as the flat bands and has as many triangles: adenylate kinase (PDB 1AKE, 428 residues) 56 ms against 39 ms,
-137,000 triangles each; beta-galactosidase (PDB 6CVM, 4,084 residues) 196 ms against 198 ms, 593,000 triangles; the 70S
-ribosome (PDB 7K00) 223 ms against 240 ms, 807,000 triangles. In the Studio on an RTX 5080 (headless Chromium through
-ANGLE / D3D12, 600 × 809 px view) the ribosome turns at the display's 60 frames per second with either look (median
-frame 16.7 ms, 90th percentile 19.8 - 20.3 ms).
+At auto quality the modern cartoon has as many triangles as the flat bands.
 
 Secondary structure is assigned from the C-alpha geometry (P-SEA; Labesse et al. 1997). Residues can be set to helix,
 strand or coil by hand, from the Selection tab (Draw as Helix, Strand or Coil) or with `ss`; later settings override
@@ -478,14 +465,7 @@ symmetry axes left out), the atoms closer than 2.2 Å (a clash), and copies whos
 
 Large assemblies: the copies' trace is made from the asymmetric unit's (its bonds, residues and values computed once
 and copied), so a capsid is ready in about the time of one copy plus the copying, and keeps its bonds at any size.
-Measured on an RTX 5090 workstation (32 hardware threads; the 1-minute load average below 6 for the 5 minutes before
-and no process on the GPU other than open desktop windows (a browser, two ChimeraX windows and a launcher, 220 - 280 MiB each)), each scene the first request of a new server process: the 60-mer of PDB 1STM (67,596
-atoms, 60 chains) in 1.1 s, its answer 3.8 MB (0.8 MB compressed); human rhinovirus 14 (PDB 4RHV assembly 1, 60
-copies of 4 chains: 392,520 atoms, 240 chains) in 1.3 s, 24 MB (4.7 MB compressed); the T = 4 capsid of Nudaurelia
-capensis omega virus (PDB 1OHF assembly 1: 1,071,060 atoms, 480 chains) in 1.9 s, 66 MB (13 MB compressed). Its
-cartoon is 8.8 million triangles, built in 1.7 s (node, one core; the tube look 8.7 million in 1.1 s). For comparison,
-the HIV-1 capsid deposited as one model (PDB 3J3Q, 2,440,800 atoms) takes 67 s to read and prepare without copies, and
-has no bonds (over 120,000 atoms a model's bonds are not computed).
+A large structure deposited as one model has no bonds (over 120,000 atoms a model's bonds are not computed).
 
 The copies' cartoon is drawn as instances: each set of copies (the copies of the same atoms) has its cartoon made once,
 from its first copy, and every copy draws it moved to its place, with its own colours, shown residues and picking (a
@@ -493,22 +473,13 @@ residue picked or selected in copy 37 is that copy's). A copy that is drawn diff
 sticks or with atoms over its cartoon, its cartoon hidden inside a chain, another secondary structure set by hand or
 another cartoon shape - is made in full and drawn as before, while the other copies stay instances; colours alone
 (colour by copy, a chain coloured red) never take a copy out. The copies share their first copy's computed secondary
-structure. Atoms (sticks, balls, spheres) and nucleotide slabs are still made for every copy: 1OHF's 1,071,060 atoms as
-spheres are on screen 5.7 s after the scene changes (28.3 s before instances: the hidden cartoon was made for every copy
-too), turning at 60 frames per second. The occlusion and the
+structure. Atoms (sticks, balls, spheres) and nucleotide slabs are made for every copy. The occlusion and the
 key light's shadow draw the instances, and a slab or clip cuts them as it cuts the rest (their cut faces too); the path tracer takes every copy's triangles (its bounding volume hierarchy has
-no instance level), which adds the expanded copies' time to its preparation (1OHF: 43.5 million triangles listed in
-3.8 s before its BVH is built).
+no instance level), which adds the expanded copies' time to its preparation.
 
-In the Studio on an RTX 5080 (headless Chromium through ANGLE / D3D12, the Studio look), the view turns at the display's
-60 frames per second with or without instances - median frame 16.6 - 16.7 ms, 90th percentile 19 - 21 ms - for 1STM's
-60-mer (2.7 million cartoon triangles), 4RHV's (15.4 million) and 1OHF's (1,071,060 atoms, 43.5 million). The time to the
-first picture after the scene changes, the server's copies ready (expanded / instances / the asymmetric unit alone): 1STM
-2.0 / 1.0 / 0.2 s, 4RHV 11.0 / 1.7 / 0.5 s, 1OHF 37.1 / 5.2 / 1.4 s; 1OHF on a fresh page 3.9 s, of which the server's
-answer is 1.8 s (cold: 4.4 s more). Drawn with instances, the picture is the expanded drawing's within rounding: the
-copies' coordinates are rounded to 0.01 voxel in the trace, so a pixel at an edge or where two surfaces meet can differ
-(1OHF at 800 × 600 px: 963 pixels by more than 8 of 255, mean difference 0.09). A scene draws at most 3 million atoms; a larger
-assembly is refused with its atom count.
+Drawn with instances, the picture is the expanded drawing's within rounding: the copies' coordinates are rounded to
+0.01 voxel in the trace, so a pixel at an edge or where two surfaces meet can differ. A scene draws at most 3 million
+atoms; a larger assembly is refused with its atom count.
 
 The command line reads these as sentences too: `show the biological assembly`, `show assembly 2`, `show the asymmetric
 unit`, `show the symmetry mates within 6 Å`, `show the crystal packing`, `show the unit cell`, `expand by D2 symmetry`,
@@ -532,7 +503,7 @@ readable where every atom as a stick did not. The Nucleotides row of a model's C
   the two base planes within 45°; a base pairs once, the pair with more hydrogen bonds first. On the 1BNA dodecamer
   this finds its twelve pairs; on a 70S ribosome (PDB 7K00) 1,314 pairs among 4,543 nucleotides.
 - **stubs**: one rod from the tube to the base's pairing edge (N1 of a purine, N3 of a pyrimidine).
-- **sticks**: the sugar and base atoms as sticks beside the tube (the look before version 9 of the scene format);
+- **sticks**: the sugar and base atoms as sticks beside the tube;
   **tube only**: no bases.
 
 The colour is the model's (its colour scheme, e.g. by chain) or **by base**: A red, C yellow, G green, U cyan and T blue,
@@ -540,12 +511,8 @@ listed in the colour key. A modified base takes its parent's colour by its atoms
 as G). `nucleotides` with a part of a model (`nucleotides /A:1-20 ladder`) adds a layer over the model's own setting;
 `thickness` sets a slab's thickness (0.2 - 3 Å). A residue in focus, or one drawn in atoms, sticks or spheres, keeps
 that representation. The same shapes are drawn in the dashboard's model viewer and in Exemplar, and are path traced as
-part of the scene. Scenes saved before this version keep the look they were saved with (the sticks, or the
+part of the scene. A scene saved without these shapes keeps the look it was saved with (the sticks, or the
 Illustrative preset's rungs).
-
-On a 70S ribosome (PDB 7K00: 149,338 atoms, 4,543 nucleotides; RTX 5080 through ANGLE / D3D12) the slabs are made in
-about 130 ms, against 920 ms for the cartoon, and the view turns at the display's 60 frames per second (median frame
-18 ms).
 
 ## Graphics
 
@@ -576,7 +543,7 @@ its temperature) is shown dimmed; choosing a colour there turns the setting on w
   illustration: flat colours, soft occlusion and a soft key light, outlines in each molecule's own darker colour) and
   Manuscript, path traced. Then the dashboard viewer's looks (Fast: one light, Soft occlusion, Manuscript: soft,
   outlines on white, Path traced: studio lights, Model building (dark), Coot, Coot, by chain). Renamed presets keep
-  their earlier names as aliases in saved scenes, view specs and commands: studio (now soft_outline), cartoon
+  their earlier names as aliases in saved scenes, view specs and commands: studio (soft_outline), cartoon
   (flat_outline), soft_studio (satin_grey) and figure (manuscript_traced); likewise the light rig classic (key_dome),
   the finish classic (soft_satin), the model look classic (dim_rim), the cartoon look classic (flat_band) and the chain
   colours classic (named). In a browser drawing with a software renderer (SwiftShader, llvmpipe: no GPU), the
@@ -584,8 +551,7 @@ its temperature) is shown dimmed; choosing a colour there turns the setting on w
   supersampling), and a path-traced look is traced only for exports: the view itself is drawn by the interactive
   renderer, and the Graphics panel reads *traced on export: no GPU* (one sample takes several seconds there, and every
   change of the view or a setting would start the trace again). A map shown together with a model is the slowest case
-  there: with SwiftShader, a whole frame of a 37,000-atom model in its map at 800 x 709 pixels takes 8 to 14 s, nearly
-  all of it in the pass that draws the map against the model's depth.
+  there: nearly all of a frame's time goes to the pass that draws the map against the model's depth.
 - **Lighting**: five lighting presets (Soft key light, Three-point, Top light, Dramatic rim, Flat for figures), the key
   light's direction on a dome seen from above (drag the dot; the centre is straight above the scene, the bottom edge
   toward the viewer; *from the viewer* puts it at the camera) or as angles, the interactive renderer's light (simple,
@@ -650,7 +616,7 @@ its temperature) is shown dimmed; choosing a colour there turns the setting on w
   spot of it; the many specks farther away add their mean glow along each bounce ray (the two parts blend smoothly with
   distance, so the light shows no steps at the grid's cells), which keeps the picture
   free of the bright single pixels that rays meeting a speck now and then would leave. The reflecting specks light
-  nothing, and no speck casts a shadow. A scene saved before this setting (version 13 or older) keeps its look: its
+  nothing, and no speck casts a shadow. A scene saved without this setting (scene version 13 or older) keeps its look: its
   specks cast no light. With glow 1, brightness 4, amount 1 and speck light 20 the molecule is lit
   clearly; with the defaults (glow 0.5, brightness 1) the lift is slight.
   These effects are decorative; data figures should not use them. The interactive renderer draws none of them.
@@ -722,9 +688,7 @@ cartoon shows its cross-section, in the interactive picture and in the path-trac
 occlusion and key-light shadows leave out what the planes remove, as the path tracer does. Only the front plane
 opens cut faces (behind the back plane nothing is seen from the front). The floor and the haze are
 not clipped, and a transparent or mesh surface is left open at the cut. A section (`clip section`) and the side-by-side
-view still use the interactive renderer. On a GeForce RTX 5080, a 1600 x 1100 px export of the antibody-antigen
-interface of PDB 1N8Z (cartoon with the interface residues in sticks, a 16 Å slab) took 5.8 - 6.4 s at 256 samples,
-against 7.6 - 8.8 s for the whole scene; the cryo-EM map EMD-7770 cut open at its centre took 1.7 s.
+view still use the interactive renderer.
 
 ## Selecting, labels and interfaces
 
@@ -734,8 +698,9 @@ Ctrl-drag selects the drawn residues inside a box and Alt-drag inside a freehand
 well, either adds to the selection. A residue counts as inside when its C-alpha (or, without one, its first atom) is.
 The Sequence button in the view's toolbar shows the sequence of each protein and nucleic-acid chain under the view, helices and
 strands marked by a coloured underline; a click or a drag along a row selects residues, and a chain's name selects
-the chain. The status line at the bottom of the view names what is selected, and the Selection panel counts its
-residues, atoms and chains. The panel grows or shrinks the selection by one residue along each chain, extends it to
+the chain. The bar above the view sums up what is selected ("391 residues in chain A", one residue by name; a
+click on it opens the list in the Selection panel), and the Selection panel's summary opens to the residues, atoms and
+residues per chain and the selected residues as text. The panel grows or shrinks the selection by one residue along each chain, extends it to
 whole chains or to every chain of the same entity, inverts it, and selects by a value (B-factor, Q-score, CC,
 hydrophobicity or charge, above or below a threshold). A selection can be saved under a name; the names are kept with
 the scene (`selections`) and selected again from the panel or with `select NAME`. The Selection panel selects by kind (protein, nucleic
@@ -743,13 +708,36 @@ acid, ligands, ions, waters, glycans, glycosylation sites - protein residues bon
 peptides - protein chains shorter than 30 residues) or the residues near the selection, and draws the selection as
 cartoon, sticks, ball and stick, spheres, molecular surface or glycan symbols (each over the others: see below), hides
 its atoms, its cartoon or all of it, colours it, centres the view
-on it, labels it, or shows the visible map only near it. A selection can also be typed: a chain (A), a range
-(A:30-40), a residue (A:161), a residue name in a chain (A:ATP), the kinds above, all, or `within 5 of A:ATP`,
-separated by commas; #2/ before an item restricts it to model #2. *One click* gives common looks: glycans as symbols,
+on it, labels it, or shows the visible map only near it. *One click* gives common looks: glycans as symbols,
 glycans as a surface, symbols inside a transparent glycan surface, peptides in red, ligands as sticks by element and
 the interface residues as sticks. The Labels panel adds labels and distances (typed, or by clicking residues and
 atoms), and the Interfaces panel lists the interfaces of a model as the Interfaces job computes them (found when the
 panel is first opened; *Find interfaces* finds them again, for instance with chains joined).
+
+**Selections as text.** One language names atoms everywhere: in the command line, in every panel field that takes a
+selection, in saved selections and in the scene file. A model is `#1` (or `#1-3`, `#1,3`), chains `/A` (or `/A,B`; a
+copy of an assembly or a symmetry expansion `/A-2`, every copy of chain A `/A-*`), residues `:30-40`, `:161`, `:100A`
+(an insertion code; `:100` takes 100 with its insertions), `:188-end` or `:ATP`, atoms `@CA`, `@NZ,CE` or `@C*`; the
+parts combine from the model down, as in `#1/A:161@NZ`. Keywords name kinds of residues (`protein`, `nucleic`,
+`ligand`, `solvent`, `ions`, `glycans`, `glycosites`, `peptides`), secondary structure (`helix`, `strand`, `coil`:
+protein residues), parts of residues (`backbone`, `sidechain`: N, CA, C, O of protein residues and the phosphate and
+sugar of nucleotides, and the rest), elements (`element N,O`), copies (`copy 2`), the chosen interface (`interface`),
+the selection now (`sel`), a saved selection (`$site`, or `$"active site"` for a name with spaces) and everything
+(`all`). A per-residue value is compared with `<`, `>`, `<=`, `>=`, `=` or `!=`: `b > 60`, `q < 0.5`, `resnum >= 100`, or
+an attribute of the model by its name (`plddt > 80`). Selections are joined with `and`, `or` and `not` (also `&`, `|` and `~`) and
+grouped with parentheses; a comma adds a part (`/A:10-20, /B`). In a panel field a second part written next to the
+first (`/A /B`) adds it too; in the command line two specifications next to each other are two arguments of the command
+(`interface show #1 /A /B`). `within 5 of :ATP`
+takes the residues with an atom within 5 Å of the ligand, `atoms within 5 of :ATP` the atoms alone. Examples:
+`/A and helix`, `(/A or /B) and backbone`, `within 4 of :ATP and not :ATP`, `protein and b > 80`. In panel fields and
+saved scenes the earlier form also reads as before: a bare chain (A), A:30-40, A:ATP, `~A, B` (everything but A and B)
+and `#2/A:10`. In the command line a chain needs its slash, so that a word such as a colour is not read as a chain.
+
+The selection is a set of atoms. A click, a box or the sequence takes whole residues; a typed selection takes what it
+names, so `select /A:161@NZ` selects one atom and `color /A:161@NZ red` colours that atom alone (a residue taken in
+part is coloured atom by atom; the cartoon keeps its colour). The selection is kept in the scene (`selection`), saved
+with it, and each change of it is one step of Undo. With the pointer over the view, the Up arrow widens the selection
+one level - the atoms' whole residues, then their chains, their models, everything - and the Down arrow goes back.
 
 **Interface figures.** In the Interfaces panel, *Labels* names the chosen interface's residues in one of five forms
 (Arg256, R256, B 256 ARG, Arg256 (B) or B:R256): the residues with a hydrogen bond, salt bridge or disulfide across
@@ -782,15 +770,16 @@ or depth fog behind it; draws the rest of the model faded, greyed, hidden or as 
 colour. Every control runs an `interface` command, shown in the command log with the Graphics settings' commands it
 runs (One setting, one place, under Graphics): the Graphics panel then shows the slab, the fog and the focus it set.
 A click in the interface list, the bond table or the residue table centres the view by a command too (`view
-interface`, `view center x,y,z`, `view /B:256`).
+interface`, `view center x,y,z`, `view /B:256`). The first of Edge-on, Face-on and Focus keeps the view as it was
+(the named view `before-interface`); `interface off` returns to it and removes the clip planes and the focus fog those
+controls added.
 
 **Roving detail.** With Atoms near the centre (Selection panel, or `roving on`), the residues with an atom within a
 radius (3 - 20 Å, 8 Å by default) of the centre of rotation show their atoms in sticks, ball and stick or spheres over
 the scene's own styles (on the cartoon: their side chains), and the set follows the view: it is made again when the centre has moved 0.5 Å (at most ten times
 a second), so centring on a residue (middle click, Centre, `view /A:30`) shows its surroundings in atoms. Residues
 already drawn in atoms, hidden models and waters keep their own style. With The map only near the centre, a map drawn
-with the model is shown only within the same radius. On a model of 16,931 atoms one update takes 2 ms (median; 5 ms at
-most) in a browser with a software renderer. The setting is kept with the scene (`roving`).
+with the model is shown only within the same radius. The setting is kept with the scene (`roving`).
 
 **Model looks.** The Graphics panel's *model look* is bright, classic, Coot (Coot's colours: flat shading, thin bonds,
 yellow carbons and a black background; Emsley et al. 2010) or Coot, by chain (the same with carbons in each chain's
@@ -805,9 +794,7 @@ the C-alpha (proline also with its N, which closes the ring; glycine shows nothi
 cartoon's centre line by a stick where the cartoon runs off the atom (smoothed strands, helices drawn as tubes).
 Nucleotides leave their phosphate backbone to the tube. A residue whose cartoon is hidden shows its whole backbone in
 its atom style, and the cartoon is closed with a flat cap where it ends. Carbons take the residue's cartoon colour,
-other atoms their element's colour. Scenes saved before this model (before version 12), in which a style given to
-residues replaced their piece of the cartoon, are drawn as they were: their layers are read with the cartoon hidden on
-those residues.
+other atoms their element's colour.
 
 **The selection** is marked by a green outline around the selected residues (and their piece of the cartoon); their
 colours do not change. Exported pictures carry no outline.
@@ -884,7 +871,7 @@ axis of the C-alpha atoms of chains A and B pointed toward chain C and the axis 
 The Labels panel lists the shapes (shown or hidden, colour, size, removal) and the measurements with their values, and
 writes the measurements as CSV (identifier, kind, what is measured, value, unit and, for two axes, their closest
 approach in Å). Its buttons make an axis, a plane, a centre, a marker or dots of the current selection. Exported images
-carry the shapes, lines and values; *Fit the models to the picture* keeps them in the frame.
+carry the shapes, lines and values; *Fit the models to the picture* (`export fit true`) keeps them in the frame.
 
 Distances, angles and dihedrals can also be measured by clicking atoms in the Labels panel: *Measure on click* takes
 two atoms (`distance`), *Angle* three (the angle at the second; `measure angle`) and *Dihedral* four (`measure
@@ -925,16 +912,8 @@ as CSV. Selections are residues (atom names in a specification are not used); hi
   volume (the union of the atoms' spheres) and the solvent-excluded volume (inside the surface left by a probe of 1.4 Å
   rolled over the atoms; a cavity the probe fits in counts as solvent).
 
-Checks against independent programs (PDB 1CRN, 1BRS and 4HHB, waters left out of
-areas): the SASA agrees with FreeSASA's Lee-Richards calculation on the same atoms and radii within 0.13 % (1CRN
-2,989.7 against 2,989.6 Å², 1BRS 26,890.9 against 26,889.8 Å², 4HHB 24,219.1 against 24,188.4 Å²), per residue with a
-correlation above 0.9998; with Biopython's Shrake-Rupley and its van der Waals radii within 0.5 %. Given UCSF
-ChimeraX 1.11's own radii, the clashes found are ChimeraX's (1BRS 14 of 14, 4HHB 5 of 5) and the contacts nearly so
-(1BRS 4,808 of 4,810, the difference two histidine nitrogens ChimeraX does not count as acceptors); with the radii
-above the counts differ by the radii alone (1BRS: 12 clashes against ChimeraX's 14). ChimeraX's `hbonds` uses other
-criteria, so its hydrogen bonds overlap Celeris's only in part (1BRS: 1,539 by ChimeraX, 1,798 by PISA's rules, 1,399 in
-both). The solvent-excluded volume with ChimeraX's radii is within 2 % of the volume ChimeraX encloses with its
-molecular surface for 1CRN and 1BRS (4,874 and 73,523 against 4,964 and 74,559 Å³) and 3.3 % above it for 4HHB.
+Clashes and contacts depend on the atomic radii, and UCSF ChimeraX's `hbonds` uses other criteria than the rules
+above, so its hydrogen bonds overlap Celeris's only in part.
 
 ## Sequence viewer
 
@@ -1032,7 +1011,8 @@ coordinates), the ATP makes 9 hydrogen bonds (waters included) and 111 atom cont
 (24 amino acids and the two ions) are labelled. Contacts are drawn without their
 lengths: over a hundred lengths at one site cover each other. Running `ligand site` again replaces the site drawn
 before; `ligand site off` removes what the preset set - its layers, the colour of the pocket surface, the two analyses,
-the fade, the clip and the map's zone - and keeps the view.
+the fade, the clip and the map's zone - and puts the view back as it was before the site (with the page's movie
+tools loaded, the view is kept as the named view `before-ligand-site` until then).
 
 The command line also reads `show the ligand site`, `show the binding site of ATP`, `show the ATP binding pocket within
 4 Å with a surface`, `show the active site with an electrostatic surface` and `hide the ligand site`.
@@ -1048,9 +1028,8 @@ sequence-free, or flexible: rigid domains are found about hinges, each fitted on
 fit of the largest domain, so the motion of the others shows. With *colour it by deviation* (`color true`) the moved
 model is coloured by its per-residue deviation.
 
-The alignment and its numbers come from pdb_align (github.com/dzyla/pdb_align, an optional dependency:
-`pip install "pdb_align @ git+https://github.com/dzyla/pdb_align"`) when it is installed. Each number is listed with
-what it is normalised by:
+The alignment and its numbers come from pdb_align (github.com/dzyla/pdb_align, installed with Celeris). Each number is
+listed with what it is normalised by:
 
 | Metric | Definition |
 |---|---|
@@ -1065,9 +1044,21 @@ what it is normalised by:
 The chain mapping lists each matched pair of chains with their sequence identity, matched residues, RMSD and
 TM-score. On adenylate kinase in its open (PDB 4AKE) and closed (PDB 1AKE) states, chain A on chain A, the rigid
 alignment gives an RMSD of 7.13 Å over 214 Cα, a TM-score of 0.684, a GDT_TS of 32.9 and an lDDT-Cα of 0.844
-(pdb_align 0.4.1; the same numbers as pdb_align's own command line). Without pdb_align the Studio pairs residues by a
-sequence alignment of the same scheme (BLOSUM62, gap opening -10, extension -0.5, free end gaps) and reports the RMSD of
-one least-squares fit only, and says so; the per-residue deviation is still drawn.
+(pdb_align 0.4.1; the same numbers as pdb_align's own command line).
+
+Copies of one chain, as in a homotrimer, have the same sequence, so sequence identity cannot say which copy of the
+mobile model corresponds to which copy of the reference. The Studio tries the pairings that the sequences allow, fits
+each by an iterative least-squares fit on the matched core (pairs farther than max(2 Å, 1.5 × RMSD) are left out of
+the fit, at most half of them), and keeps the pairing with the most residue pairs within 3 Å after its fit, then the
+lowest core RMSD; when two pairings fit equally well, as the copies of a symmetric complex do, chains of the same name
+are paired. When pdb_align pairs the copies differently, its metrics are computed again on this pairing
+and the model is moved by the core fit, and the result says so. On two conformations of a spike trimer (PDB 6VXX, all
+receptor-binding domains down, and 6VYB, one up), the chains are paired A-A, B-B and C-C and the core fits to 0.69 Å
+over 2,523 of 2,863 Cα pairs (5.93 Å over all pairs, the raised domain included); the TM-score of the complex is 0.945.
+
+If pdb_align is missing from an installation, the Studio pairs residues by a sequence alignment of the same scheme
+(BLOSUM62, gap opening -10, extension -0.5, free end gaps), pairs chains as above and reports the RMSD of the iterative
+core fit, with the RMSD over all pairs after that fit, and says so; the per-residue deviation is still drawn.
 
 ## States
 
@@ -1121,19 +1112,8 @@ another file) and returns its path, which a scene opens as one object of S state
 "studio/states/NAME.cif"}, "state": 3}]}`. `modelval.read_model_states(path)` reads a file back as its first model
 and its states.
 
-Measured on an RTX 5090 workstation (the server and the page in headless Chromium, ANGLE on OpenGL ES, a 1200 × 800
-px window; the 1-minute load average below 6 for the 5 minutes before and no process on the GPU other than open desktop windows (a browser, two ChimeraX windows and a launcher, 220 - 280 MiB each)), each scene in
-a new server process and a new browser: PDB 2K39 (ubiquitin, 116 NMR models of 1,231 atoms with hydrogens, 602
-without) is read and prepared in 1.6 s, its answer to the page holds every state's places in 1.3 MB (0.43 MB
-compressed), and the page shows it 1.0 s after the scene is applied; `state #1 next` returns in 8 ms and its picture
-follows two frames later (33 ms at 60 Hz); all 116 states overlaid (69,832 atoms) are drawn 1.1 s after the command.
-Fifty states of adenylate kinase chain A (PDB 1AKE, 1,661 atoms; coordinates perturbed by 0.5 Å, written with
-`studio.states_file`): prepared in 1.2 s, 1.6 MB (0.54 MB compressed), shown 0.9 s after applying, `state #1 next`
-10 ms (33 ms to the picture), all states (83,050 atoms) 0.8 s. Twenty states of beta-galactosidase chain A (PDB 6CVM,
-8,193 atoms): prepared in 1.8 s, 3.3 MB (1.2 MB compressed), shown 1.5 s after applying, `state #1 next` 29 ms (77 ms
-to the picture, median of ten), all states (163,860 atoms) 1.4 s. The page's JavaScript heap after these steps (the
-overlay of all states included) was 286 MB for 2K39, 410 MB for the 50 states of 1AKE and 1,000 MB for the 20 states
-of 6CVM.
+The server's answer to the page holds every state's places; overlaying all states draws every state's atoms, and the
+page's memory grows with their number.
 
 ## Morphs
 
@@ -1154,14 +1134,9 @@ Two methods give the path between two conformations:
 | `corkscrew` (default) | Each residue's rigid motion, the least-squares fit of the backbone atoms of the residues within two of it along the chain, is a screw motion (a turn about an axis with a shift along it); every atom follows a blend of the screws of the residues about it (weights falling to zero three residues away) plus the small part of its motion that no screw gives, in proportion to the position, so the ends are the two conformations exactly. Peptide planes (Cα, C, O, N, Cα) are then placed as rigid units on their two Cα atoms, turned about the Cα-Cα line by a growing share of their own turn, so a peptide that flips turns over instead of folding up; neighbouring Cα atoms are held at their distances by a few rounds of projection (as SHAKE, Ryckaert et al. 1977); side chains are rebuilt from their bond lengths, angles and torsions (NeRF, Parsons et al. 2005), each torsion turning the shorter way, and a side chain that would pass through another residue (heavy atoms closer than 2.6 Å) is pushed out of it, with its bonds put back at their lengths. After ChimeraX's corkscrew method (rigid segments interpolated as screws, from the Morph Server, Krebs & Gerstein 2000), here per residue instead of found rigid segments. |
 | `linear` | Every atom on the straight line between its two places (Cartesian). Fast; bonds that turn shorten on the way. |
 
-Measured on adenylate kinase chain A, open (PDB 4AKE; Müller et al. 1996) to closed with the inhibitor Ap5A (PDB 1AKE;
-Müller & Schulz 1992), 214 residues, 1,656 atoms, 40 steps (computed in Node.js): 214
-residues matched, the core superposition 1.03 Å; the largest change of any bond along the path beyond the lengths the
-two structures themselves give it is 1.4 % by the corkscrew method (mean 0.002 %) and 87 % by the linear one (mean
-1.8 %); neighbouring Cα atoms keep their distances within 0.01 % of the two structures' against 18 % (linear); no two heavy atoms of residues
-two or more apart come closer than 2.2 Å on any step by either method; one step takes about 14 ms (linear: about 1 ms)
-on one CPU core. On Cα traces of the same chains the corkscrew method keeps neighbouring Cα atoms within
-0.01 % of their lengths in the two structures, the linear one within 18 %.
+By construction the corkscrew method keeps bond lengths and neighbouring Cα distances close to those of the two
+structures along the path, whereas the linear method shortens bonds that turn; it takes longer per step than the
+linear one.
 
 Residues found in only one model fade: a residue of the first model missing from a later one fades out as the morph
 approaches it, and a residue only in a later model (Ap5A of 1AKE) fades in toward it, carried with the matched residue
@@ -1187,8 +1162,9 @@ look's samples or the number asked for (*Path trace the export* traces it even w
 interactively; the choice is saved with the scene, so `celeris render` traces it too), on the look's background, white or transparent. After the export the page states whether the tracer
 itself reports that it ran the picture to all its samples, or why the interactive renderer drew it instead, and the
 picture's size in pixels as written (with the size asked for when the GPU's limit made it smaller); a movie states
-how many of its frames were path traced. *Fit the
-models to the picture* frames the drawn models for the picture's shape with 5 % margins. *Copy* and *Copy image* (the
+how many of its frames were path traced. An export is the view as
+shown; *Fit the models to the picture* (off by default, `export fit true`) frames the drawn models for the picture's
+shape with 5 % margins instead. *Copy* and *Copy image* (the
 view's toolbar) put the last export or the picture as shown on the clipboard. Labels, dashed lines and the colour key
 are drawn into the exported image. The look and the export settings are part of the scene, so `celeris render` draws a
 saved scene at its export size with the same look.
@@ -1197,6 +1173,14 @@ Scenes (Scenes panel) save the camera and every setting in the project's studio/
 saved scene renders from Python or the shell (`cel.render(prj, "studio/scenes/NAME.json", width=3000)`,
 `celeris render PROJECT studio/scenes/NAME.json`). Undo (Ctrl+Z) and redo (Ctrl+Shift+Z) step through the changes of
 the scene.
+
+The working scene of each project is also kept by the browser (its local storage, a second or two after each change
+and when the page is left). When the Studio page opens a project without models or a scene named in its address, it
+opens that working scene again: the same models and maps, colours, camera and selection, and says so in the command
+log and in a note at the top of the view. *Start empty* (Scenes panel, or the note's button) closes everything, an
+undo step like `close`, and the next visit then opens empty. A page whose address names models or a scene keeps the
+working scene from before aside, and its note opens it again. Closing the last model also removes the analyses,
+labels, layers and atom markers made on it, so a model opened afterwards starts without them.
 
 The View section of the Scenes panel gives the camera, field of view, centre of rotation and clip planes (`front a`,
 `back b`) as one line of text
@@ -1274,6 +1258,12 @@ and encodes them: H.264 in an MP4 (quality high, medium or low: constant rate fa
 QP 0) or VP9 in a WebM (`turn.webm`). The movie is written to the project's studio/movies folder and offered as a
 download.
 
+The rendered frames are kept on the server until the movie is encoded. When encoding fails, or the render stops
+because of an error, the frames already made stay there for seven days and the message says so: `movie encode`
+with the same script, start, size and tracing settings reopens them, renders only the frames that are missing and
+reports how many it reused. The name, frame rate, quality and format can differ between the two runs, since they do
+not change the frames. `movie stop` during a render discards its frames.
+
 Frames are drawn by the interactive renderer, or by the path tracer when the scene is path traced or with `trace true
 samples 64` (each frame its samples, with the denoiser; `supersample 2` draws each at twice the size and averages
 down). The tracer's random numbers depend only on the pixel and the sample's number (scrambled Sobol points), so every
@@ -1291,12 +1281,9 @@ scene's movie (its own script, or the lines given) in headless Chromium and enco
 which renderer drew it. On Linux under WSL, Chromium reaches the GPU through Mesa's D3D12 driver
 (GALLIUM_DRIVER=d3d12), which cel.render sets.
 
-Measured on an RTX 5090 workstation (headless Chromium, ANGLE on OpenGL ES; the 1-minute load average below 6 for the
-5 minutes before and no process on the GPU other than open desktop windows (a browser, two ChimeraX windows and a launcher, 220 - 280 MiB each); the adenylate kinase morph above, chain A, as cartoons with Ap5A in
-sticks, Crisp look, 30 frames): path traced at 1920 × 1080 with 64 samples, 0.65 s a frame; at 1280 × 720 with 128
-samples, 0.64 s a frame; the interactive renderer at 1280 × 720, 18 ms a frame (means over the 30 frames). A frame's
-time includes the morph's step (the atoms, the cartoon made again and the tracer's scene built again), the PNG and its
-upload. The same frame rendered twice gives the same picture. Encoding the 30 frames took 0.1 - 0.2 s.
+A frame's time includes the morph's step (the atoms, the cartoon made again and the tracer's scene built again), the
+PNG and its upload; a path-traced frame takes much longer than one of the interactive renderer. The same frame
+rendered twice gives the same picture.
 
 ## Mouse and keys
 
@@ -1346,6 +1333,21 @@ translation (`→ style ligand stick`), so the short form can be learnt by using
 grammar cannot read in exactly one way is refused with what was understood and an example, and nothing is changed.
 Up and Down step through earlier lines and Tab completes command names, options and model numbers. Each change can
 be undone; a sentence that becomes several commands is undone command by command.
+
+Every command ends in one of three ways, and the log says which. Done: its message in grey. Refused: the reason in
+red, and the command changes nothing (of a sentence read as several commands, those before the refused one stay done;
+undo takes them back) - an unknown command, an atom the model does not have (`distance /A:11@NZ ...` on a
+leucine), an atom named where the command acts on whole residues (`ss /A:161@NZ helix`: labels and secondary
+structure work per residue), a map zone of an empty selection, `delete sel` (the Studio does
+not delete atoms). Warning: the command ran, but what it asked for is not, or not all, drawn - a part that matches no
+residue or atom (`color /Q red`, `color /A:11@NZ red` on a leucine), transparency on a model that has no molecular surface (cartoons and atoms are opaque), a
+molecular surface while a map is shown, colour by a local-resolution map the map does not have, a surface style asked
+of a second map (one map at a time is drawn as a surface; the others are meshes over it), an interface the two sides
+do not form; the message and each warning are printed in amber. The same line asked again while its warning stands is
+warned again. The line in the page's header repeats the last
+result. A line typed and sent with Enter runs as it is: plain words that are no command are refused, and the
+suggestion the list offered for them is named in the refusal; the arrow keys and Enter, a click or Tab choose a
+suggestion. A file opened by its path is named in the scene by its file name.
 
 Sentences start with a verb: show, hide, colour (color, paint), make (set, change), use, turn, rotate, switch, enable,
 disable, add, remove, zoom (focus, center, look, view), label, select, deselect, clear, measure, find (list, compute),
@@ -1429,8 +1431,8 @@ read from this computer, colours pasted from the clipboard, a label or zone whos
 in the log.
 
 Atom specifications: `#1` (a model or map, numbered as listed; `#1,3`, `#1-2`), `/A` (chains; `/A,B`), `:100-120`
-or `:161` or `:ATP` (residues by number, range or name), `@CA` (an atom name, for distances), and combinations such
-as `#1/A:100-120` or `/B:22@OD1`; the words `protein`, `ligand`, `solvent`, `nucleic`, `ions`, `glycans`,
+or `:161` or `:ATP` (residues by number, range or name), `@CA` (atom names; "Selections as text" above has the whole language), and
+combinations such as `#1/A:100-120` or `/B:22@OD1`; the words `protein`, `ligand`, `solvent`, `nucleic`, `ions`, `glycans`,
 `glycosites`, `peptides`, `all` and `sel` (the current selection); `~` before one of them is everything but it (`~/A`,
 `~ligand`).
 
@@ -1494,7 +1496,7 @@ as `#1/A:100-120` or `/B:22@OD1`; the words `protein`, `ligand`, `solvent`, `nuc
 | `analysis list`, `analysis hb1 hide [color red] [distance true] [labels true]`, `analysis delete hb1\|all` | List, change or remove analyses. |
 | `sequence align [#1 #2/A] [by structure]`, `sequence open NAME\|file`, `sequence fetch PF00406`, `sequence close` | The sequence viewer. |
 | `roving detail on [radius 8] [interactions hbonds,saltbridges,contacts] [fade true]`, `roving detail at /A:45`, `roving detail keep`, `roving detail off` | Interactions about a middle-clicked residue (not saved with the scene unless kept). |
-| `volume #2 [level 0.02] [sdLevel 3] [style surface\|mesh] [transparency 0.5] [color #3ccfe0] [colorBy single\|localres\|model\|map] [colorMap #3] [range lo,hi] [colormap rdylbu\|turbo] [modelRadius 5] [dust true] [smooth auto] [size 256] [cut section] [depth 0.2] [mask true] [box true] [sharpen -50] [lowpass 4] [zone /A:30-40] [radius 3] [show\|hide]` | Every setting of a map (Maps); sharpen and lowpass are for display only. |
+| `volume #2 [level 0.02] [sdLevel 3] [rmsLevel 2] [style surface\|mesh] [transparency 0.5] [color #3ccfe0] [colorBy single\|localres\|model\|map] [colorMap #3] [range lo,hi] [colormap rdylbu\|turbo] [modelRadius 5] [dust true] [smooth auto] [size 256] [cut section] [depth 0.2] [mask true] [box true] [sharpen -50] [lowpass 4] [zone /A:30-40] [radius 3] [show\|hide]` | Every setting of a map (Maps); sharpen and lowpass are for display only. |
 | `volume #2 color radial [center map\|models\|x,y,z\|spec] [palette rainbow] [range lo,hi\|auto] [reverse]`, `volume #2 color cylindrical [axis x\|y\|z\|x,y,z]`, `volume #2 color height [axis z]`, `volume #2 color zone #1 [radius 3]`, `volume #2 color electrostatic [range -10,10]`, `volume #2 palette viridis_r` | A map's colouring by the distance from a centre or an axis, the height along an axis, the nearest atom of some models, or the models' potential at the surface; its palette (rainbow, redwhiteblue, cyanmaroon, viridis, magma, turbo, rdylbu, greys; `_r` or `reverse`: reversed) and range (Maps). |
 | `volume #2 sharpen -60`, `volume #2 blur 1.5` | The display filter's B (Å²) and Gaussian (σ, Å). |
 | `volume subtract #2 #3 [scale auto\|s] [name n]`, `volume add\|maximum\|minimum\|multiply #2 #3`, `volume copy #2 zone #1/A [radius 3] [invert true]` | A new map of two (studio/maps/), or a copy within a zone of atoms; drawn in place of the maps it came from. |
@@ -1553,7 +1555,7 @@ as `#1/A:100-120` or `/B:22@OD1`; the words `protein`, `ligand`, `solvent`, `nuc
 | `layer 2 up\|down\|delete`, `layer 2 name "site"`, `layer 2 transparency 0.5`, `layer add glycans style snfg name "glycans as symbols"` | The display layers (Selection tab): order, name, a surface layer's transparency; a layer added (one of the same name replaced). |
 | `volume #2 level default`, `volume #2 style solid\|transparent\|mesh`, `volume #2 range auto` | A map's recommended level, its surface style, its colours' own range. |
 | `label delete 2`, `distance delete 1`, `distance labels false`, `name delete site` | One label or distance of the lists, the lengths on distances and bonds, a saved selection forgotten. |
-| `export width 2400 height 1600 dpi 300 [fit false] [samples 512\|look] [background white\|transparent\|shown\|look] [trace true]` | The Export panel's settings; `save figure.png [trace true]` exports with them. |
+| `export width 2400 height 1600 dpi 300 [fit true] [samples 512\|look] [background white\|transparent\|shown\|look] [trace true]` | The Export panel's settings; `save figure.png [trace true]` exports with them. |
 | `open 7A4M map`, `open EMD-7770 map half1 half2`, `open EMD-7770 map additional 1`, `open EMD-7770 map mask 1`, `open job:31 map\|model`, `scene open NAME`, `scene delete NAME`, `scene list` | An entry with its map; an EMDB entry's chosen maps (primary, half maps, additional maps, masks); a job's map or model; the project's saved scenes. |
 | `view reset`, `copy image\|export`, `sequence on\|off` | The view along z again, fitted; the picture as shown (or exported last) to the clipboard; the sequence strip. |
 
@@ -1562,20 +1564,23 @@ radius, surface kind or detail per chain (one surface for the scene), the scene
 lights in the interactive renderer (path tracing draws them), and colouring part of a model by an attribute (attributes
 colour whole models).
 
-Usage. When the line starts with a verb or a command's name, the box above it shows the forms it takes, what it does,
-sentences that do it with their translations, a few precise examples (a click puts one into the line) and the ways to
-name atoms; while a sentence is typed, the box shows what it translates to, or what was understood and what is
-missing.
+Usage. When the line starts with a verb or a command's name, the line under the input shows the form the command
+takes (the options already given dimmed, the one waiting for its value marked, with what that value is) and a few
+precise examples (a click puts one into the line); *More* (or F1 in the command line) writes the full usage to the log: what the command does,
+sentences that do it with their translations and the ways to name atoms. While a sentence is typed, the line shows what
+it translates to, or what was understood and what is missing.
 
-Suggestions. A list above the command line suggests commands while you type, and what usually comes next when the
-line is empty. Inside a sentence it lists the words that can come next, each with its translation: after "color
+Suggestions. The same line, under the command input and never over the picture, suggests commands while you type, and
+what usually comes next when Tab is pressed on an empty line; it does not open by itself after a command. Up and Down
+choose a suggestion, Enter runs it, Tab puts it into the line, Esc closes the line. Inside a sentence it lists the words that can come next, each with its translation: after "color
 chain A" colours and "by ..." schemes, after "show the ligand as" sticks, balls, spheres and surface. Plain words work too: "white background", "ligand as sticks" or "export a high resolution picture" list
-the commands that do it; Enter puts the best one into the line, and Enter again runs it (Down and Enter, or a click,
-run another one). The list is ranked by a small model that learns in the browser from the commands run there: the
+the commands that do it; Tab puts the best one into the line and Enter runs it (Down and Enter, or a click, run
+another one). Enter alone runs the line as typed, so plain words that are no command are refused, with the best
+suggestion named. The list is ranked by a small model that learns in the browser from the commands run there: the
 command before (a model of which command follows which, started from a few figure-making sequences), the scene
 (a map, ligands, glycans or a selection: a command the scene cannot use is not offered) and the words typed before a
-suggestion was taken. It is stored in the browser's local storage and nothing is sent anywhere; each suggestion says
-why it is offered ("often after color", "for the map", "matches ...").
+suggestion was taken. It is stored in the browser's local storage and nothing is sent anywhere; each suggestion's
+tooltip says why it is offered ("often after color", "for the map", "matches ...").
 
 ## References
 

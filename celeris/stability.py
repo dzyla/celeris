@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .deep2d import class_table, judge, learn_standard, split_two_clusters
+from .deep2d import class_numbers_mask, class_table, judge, learn_standard, split_two_clusters
 from .engine import keeps_auto_modes
 
 
@@ -45,8 +45,7 @@ def run_seeds(clf, idx, K, seeds, diameter_a, std=None, good_classes=None, log=p
         t, imgs = class_table(clf, diameter_a, None if std is None else std.templates)
         if std is None:
             if good_classes:
-                good = np.zeros(len(t), bool)
-                good[[g - 1 for g in good_classes]] = True
+                good = class_numbers_mask(good_classes, len(t), "the first run")
             else:
                 good = split_two_clusters(t)
             std = learn_standard(t, good, imgs, clf, diameter_a)

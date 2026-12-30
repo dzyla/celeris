@@ -378,6 +378,7 @@ def spec():
                    "(particles.tbl), tomogram list (tomograms.doc) and, on request, a data folder of subtomograms "
                    "and the average; the columns of an imported table are written back",
                    DynamoExportSettings,
-                   (Input("picks", PICK_TYPES, doc="the picks and poses: a Pick in tomograms, Subtomogram refinement, "
-                                                   "Import from Dynamo or subtomogram averaging job"),),
+                   (Input("picks", PICK_TYPES, doc="the picks and poses: a Pick in tomograms, Pick by hand in tomograms, "
+                                                   "Subtomogram refinement, Import from Dynamo, CryoET Data Portal "
+                                                   "download or subtomogram averaging job"),),
                    export_job, run_export, key=key, holds=())

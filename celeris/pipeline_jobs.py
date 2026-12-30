@@ -21,6 +21,7 @@ import numpy as np
 from . import picking as pk
 from . import pickon
 from . import preprocess as pp
+from .jobrules import LIVE_BINNED, LIVE_REFINE, TEMPLATE_CLASS_JOBS
 from .jobspec import params_of
 from .project import PARTICLE_JOBS, Job, Project, has_classes
 from .pipeline_settings import (MotionSettings, CTF_MODES, PHASE_PLATE_MODES, ctf_mode, PickSettings, ExtractSettings,
@@ -28,15 +29,44 @@ from .pipeline_settings import (MotionSettings, CTF_MODES, PHASE_PLATE_MODES, ct
 
 
 # ------------------------------------------------------------------------------------- creating jobs
-def motion_job(project: Project, movies: Job, s: MotionSettings, label: str = "") -> Job:
+PER_FRAME_LIKE = 2.5       # motion_job: a dose_total under this (e/A^2) on movies of PER_FRAME_FRAMES frames or
+PER_FRAME_FRAMES = 20      # more, under PER_FRAME_MAX a frame, is a dose per frame entered as the total (single-
+PER_FRAME_MAX = 0.06       # particle exposures are 30 - 80 e/A^2, frames 0.5 - 1.5; a tilt movie's 2 - 4 e/A^2 in 24
+#                            frames: 0.08 - 0.17 a frame, not judged). EER is not judged: its raw frames (hundreds)
+#                            are counted before grouping
+
+
+def _eer(project: Project, movies: Job) -> bool:
+    try:
+        from .movieio import is_eer
+        return any(is_eer(p) for p in project.movies(movies)["path"].head(3))
+    except Exception:                                # noqa: BLE001 - (unknown: judged as not EER)
+        return False
+
+
+def motion_refusal(project: Project, movies: Job, s: MotionSettings) -> None:
+    """The refusals of a MotionCtf job on these movies that need no lane, nothing made (motion_job, and
+    jobs.check_job - api Project.check, MCP check_job -, so a check says what the make says): the settings and the
+    total dose a movie needs. The gain file is checked by motion_job alone: a worker lane may see a gain file the
+    dashboard does not (check_gain_file, scheduler.queueing_lane). Raises ValueError with the reason."""
     check_motion(s)
-    check_gain_file(project, movies, s.gain)
+    from .moviejobs import import_frames
     if not s.dose_total > 0:                         # single images need no dose; movies do
-        from .moviejobs import import_frames
         nf = import_frames(project, movies)
         if nf != 1:
             raise ValueError("total dose (dose_total) is needed for movies" + (f" ({nf} frames)" if nf else "")
                              + ": 0 is only for single images (micrographs)")
+    elif s.dose_total < PER_FRAME_LIKE and not _eer(project, movies) and \
+            (nf := import_frames(project, movies)) >= PER_FRAME_FRAMES and s.dose_total / nf < PER_FRAME_MAX:
+        raise ValueError(f"dose_total {s.dose_total:g} e/A^2 over {nf} frames ({s.dose_total / nf:.3g} per frame) looks "
+                         f"like the dose of one frame: dose_total is the whole exposure - {s.dose_total:g} per frame is "
+                         f"{s.dose_total * nf:.4g} e/A^2 in all (the form's per-frame field converts it)")
+
+
+def motion_job(project: Project, movies: Job, s: MotionSettings, label: str = "") -> Job:
+    check_motion(s)                                  # (the order of the refusals as before: settings, gain, dose)
+    check_gain_file(project, movies, s.gain)
+    motion_refusal(project, movies, s)
     return project.new_job("MotionCtf", dict(params_of(s), movies=movies.id, dose_model=pp.DOSE_MODEL,
                                                 exposure_model=pp.EXPOSURE_MODEL,
                                                 gain_orient_model=pp.GAIN_ORIENT_MODEL,
@@ -87,6 +117,15 @@ def check_motion(s: MotionSettings, *, legacy_phase=False) -> None:
         raise ValueError(f"ctf {s.ctf!r}: one of {', '.join(CTF_MODES)}")
     if s.ctf != "none":                              # (refused here, not in every micrograph's fit)
         pp.check_ctf_search((s.defocus_min_a, s.defocus_max_a), s.ctf_res_lo_a, s.ctf_res_hi_a)
+        from .engine import Optics
+        # (phase_shift auto / fit: a phase plate's shift moves the zeros, and auto is decided per movie from its
+        #  acquisition metadata - those jobs are judged per micrograph, once the fit has or has no shift)
+        why = pp.ctf_unmeasurable(float(s.apix) * float(s.bin), Optics(s.kv, s.cs_mm, s.amp_contrast),
+                                  (s.ctf_res_lo_a, s.ctf_res_hi_a), (s.defocus_min_a, s.defocus_max_a)) \
+            if s.phase_shift == "off" and s.apix > 0 else ""
+        if why:                                      # (every micrograph's fit would be a number set by noise)
+            refuse(f"CTF fit at {float(s.apix) * float(s.bin):.2f} A/px (bin {s.bin:g}): {why} - "
+                   f"{pp.ctf_unmeasurable_fix(why)}, or set ctf none")
     if s.phase_shift not in PHASE_PLATE_MODES:
         raise ValueError(f"phase_shift {s.phase_shift!r}: one of {', '.join(PHASE_PLATE_MODES)}")
     if s.phase_shift != "off":
@@ -97,8 +136,8 @@ def check_motion(s: MotionSettings, *, legacy_phase=False) -> None:
 
 def pick_settings_of(params: dict) -> PickSettings:
     """A Pick job's settings from its stored parameters. A setting the job lacks (made before `template_ctf`,
-    `blob_shape`, `noise_floor`, `min_score`, `pick_on`) is at its current default: a job going on with more
-    micrographs picks them as a new one would (the automatic blob, its floors, CTF-filtered templates)."""
+    `blob_shape`, `noise_floor`, `min_score`, `pick_on`, `learned_confirm`) is at its current default: a job going on
+    with more micrographs picks them as a new one would (the automatic blob, its floors, CTF-filtered templates)."""
     return PickSettings(**{k: v for k, v in params.items() if k in PickSettings.__dataclass_fields__})
 
 
@@ -133,12 +172,56 @@ def check_pick(s: PickSettings) -> None:
                "clear templates, or choose another membrane mode")
 
 
+MIN_DIAMETER_PX = 3.0      # a particle below 3 micrograph pixels across is no particle the picker can see
+
+
+def mic_geometry(project: Project, micrographs: Job) -> tuple[float, int]:
+    """(pixel size A, shorter side px) of a job's micrographs: one catalog row, else (none yet: a Live session's
+    MotionCtf before its first movie) its apix x bin and no size (0)."""
+    try:                                         # (the finest sampling and the largest: one odd micrograph never
+        with project._db() as c:                 # judges the rest)
+            r = c.execute("SELECT MIN(apix), MAX(MIN(ny, nx)), 0 FROM micrographs WHERE job_id=? AND apix > 0",
+                          (micrographs.id,)).fetchone()
+    except Exception:                            # noqa: BLE001 - (no catalog row to read: the settings say)
+        r = None
+    if r and r[0] and float(r[0]) > 0:
+        return float(r[0]), int(r[1] or 0)
+    p = micrographs.params
+    try:
+        return float(p.get("apix") or 0) * max(float(p.get("bin") or 1), 1.0), 0
+    except (TypeError, ValueError):
+        return 0.0, 0
+
+
+def pick_size(s) -> float:
+    """The size picking works at: a filament's width (filament_width_a > 0), else the particle's diameter."""
+    return float(s.filament_width_a) if float(s.filament_width_a or 0) > 0 else float(s.diameter_a or 0)
+
+
+def diameter_refusal(project: Project, micrographs: Job, diameter_a: float) -> str | None:
+    """A particle size the picker cannot see on these micrographs: below MIN_DIAMETER_PX of their pixels (a size in
+    nm or px typed as A on fine sampling). None when it is at least that or not known. (No upper bound: one larger
+    than the micrograph picks nothing, which the job says; a 10 x slip still fits a 4k micrograph.)"""
+    d = float(diameter_a or 0)
+    if not d > 0:
+        return None
+    apix, _ = mic_geometry(project, micrographs)
+    if not apix > 0:
+        return None
+    if d < MIN_DIAMETER_PX * apix:
+        return (f"a particle of {d:g} A is {d / apix:.1f} pixels across on {micrographs.name}'s micrographs "
+                f"({apix:.3g} A/px): at least {MIN_DIAMETER_PX * apix:.3g} A - the size is in A (10 nm = 100 A)")
+    return None
+
+
 def pick_job(project: Project, micrographs: Job, s: PickSettings, label: str = "") -> Job:
     """Without a diameter the job waits for the user (status waiting) until one is set (scheduler.change_settings).
     Filaments (filament_width_a > 0): the diameter is the filament width unless given. pick_on denoised: the newest
     finished Denoise job of the micrographs is fixed now (params denoise_job, and an input of the job)."""
     from dataclasses import replace
     check_pick(s)
+    if why := diameter_refusal(project, micrographs, pick_size(s)):
+        raise ValueError(why)
     if s.filament_width_a > 0 and not s.diameter_a > 0:
         s = replace(s, diameter_a=float(s.filament_width_a))
     s = replace(s, pick_on=pickon.check(s.pick_on))
@@ -187,7 +270,7 @@ def _template_path(project: Project, s: PickSettings) -> str | None:
     try:
         from .jobinputs import map_paths, type_holds
         j = project.job(s.templates)
-        if j.type in ("Class2D", "Select", "ClassAverages"):
+        if j.type in TEMPLATE_CLASS_JOBS:
             return j.find("selected_classes.mrcs") if j.type == "Select" else j.find("classes.mrcs")
         if "templates" in type_holds(j.type):
             return j.find("projections.mrcs")
@@ -206,6 +289,9 @@ def _pick_templates(project: Project, s: PickSettings, key) -> tuple[np.ndarray,
             return np.array(f.data, np.float32), float(f.voxel_size.x)
     if s.template_file:
         imgs, apix = read(s.template_file)
+        if not (np.isfinite(apix) and apix > 0):     # (mrcfile writes 0 unless told: templates resized by it are garbage)
+            raise ValueError(f"the template file {os.path.basename(s.template_file)} has no pixel size in its header "
+                             f"({apix:g} A/px): set it (e.g. relion_image_handler --angpix, or mrcfile) and pick again")
         if s.template_file.endswith(".mrcs") or imgs.ndim == 2:
             imgs = imgs.reshape(-1, *imgs.shape[-2:])
             if s.template_classes:
@@ -218,7 +304,7 @@ def _pick_templates(project: Project, s: PickSettings, key) -> tuple[np.ndarray,
         return out
     from .jobinputs import type_holds
     j = project.job(s.templates)
-    if j.type in ("Class2D", "Select", "ClassAverages"):
+    if j.type in TEMPLATE_CLASS_JOBS:
         path = j.find("selected_classes.mrcs") if j.type == "Select" else j.find("classes.mrcs")
         if path is None:
             raise ValueError(f"{j.name} has no class averages")
@@ -335,6 +421,25 @@ def pick_candidates(project: Project, s: PickSettings, img, apix, ctf, optics, k
                                    min_score=float(s.min_score or 0), seed=seed, artefacts=artefacts)
 
 
+def learned_confirm(s: PickSettings, c: pk.Candidates, img, apix, ctf, optics, regions=None) -> np.ndarray | None:
+    """For the automatic blob's learned confirmation (PickSettings learned_confirm): which candidates the general
+    learned picker (picknet.confirm_positions, on the raw micrograph img; regions: the micrograph's region map when
+    the job filters by regions) picks too, within picking.CONFIRM_R diameters (picking.learned_ok makes the column
+    from it); None when it does not apply (off, another picker, no automatic threshold)."""
+    if not (getattr(s, "learned_confirm", False) and s.filament_width_a <= 0 and not (s.templates or s.template_file)
+            and s.blob_shape not in ("disk", "log") and c.default_threshold is not None):
+        return None
+    if not len(c.score):
+        return np.zeros(0, bool)
+    if optics is not None and optics.no_ctf:         # (as pick_candidates: no CTF, or a failed fit, is not flipped)
+        ctf = None
+    if ctf is not None and (ctf.defocus_u or 0) + (ctf.defocus_v or 0) <= 0:
+        ctf = None
+    from . import picknet
+    return pk.confirmed(c.xy_a, picknet.confirm_positions(img, apix, s.diameter_a, ctf, optics, s.dark, regions=regions),
+                        s.diameter_a)
+
+
 BOX_DEFOCUS_A = 20000.0                 # the automatic box holds the CTF-spread signal at this defocus (picking.box_for)
 BOX_DEFOCUS_PCT = 90.0                  # ... or at this percentile of the micrographs' measured defocus when lower: a
 BOX_DEFOCUS_MIN_MICS = 30               # session at 1.26 um (median, 90 % 1.65 um) with a 65 A particle at 0.4 A/px got
@@ -342,6 +447,11 @@ BOX_DEFOCUS_MIN_MICS = 30               # session at 1.26 um (median, 90 % 1.65 
                                         # many fitted micrographs (3 early ones at 0.8 um gave 360 px where later ones
                                         # needed 576), else the nominal; the box is fixed once, when the job is made
 EVEN_BOXES = [b for b in pk.NICE if b % 2 == 0]
+# boxes above EVEN_BOXES' 1,024 px that a typed raw box (or a preset's length in A) may take: a filament segment of two
+# crossovers is over 1,024 px at the pixel sizes of high-resolution movies
+# (an automatic box above EVEN_BOXES' last is refused in box_numbers, which asks for the raw box)
+LONG_BOXES = sorted({2 ** a * 3 ** b * 5 ** c for a in range(1, 12) for b in range(3) for c in range(3)
+                     if 1024 < 2 ** a * 3 ** b * 5 ** c <= 2048})
 
 
 def box_inputs(project: Project, picks: Job, defocus: bool = True) -> dict:
@@ -428,7 +538,7 @@ def box_numbers(s: ExtractSettings, mic_apix: float, wavelength: float, pick_dia
     if not particle_a > 0 and not s.raw_box:
         return {}
     if s.raw_box:
-        raw = nice_box(s.raw_box)
+        raw = nice_box(s.raw_box, long=True)
     else:
         auto_a = pk.box_for(particle_a, box_defocus_a, max(s.box_res_a, 2 * mic_apix), wavelength)
         n = math.ceil(auto_a / mic_apix)
@@ -447,9 +557,9 @@ def extract_box(project: Project, picks: Job, s: ExtractSettings) -> dict:
     return box_numbers(s, **box_inputs(project, picks))
 
 
-def nice_box(n: int) -> int:
-    """The FFT-friendly even box (2^a 3^b 5^c) nearest to n px."""
-    return min(EVEN_BOXES, key=lambda b: (abs(b - n), -b))
+def nice_box(n: int, long: bool = False) -> int:
+    """The FFT-friendly even box (2^a 3^b 5^c) nearest to n px (long: up to 2,048 px, for a typed raw box)."""
+    return min(EVEN_BOXES + (LONG_BOXES if long and n > EVEN_BOXES[-1] else []), key=lambda b: (abs(b - n), -b))
 
 
 def _legacy_box(p: dict, mic_apix: float, wavelength: float, pick_diameter: float) -> tuple[int, int] | None:
@@ -641,6 +751,211 @@ def ensure_box(project: Project, job: Job) -> Job:
     project.update_params(job, **b, raw_box=s.raw_box, box_px=s.box_px,     # (a newer job keeps its version: only
                           settings_version=max(2, int(job.params.get("settings_version", 1))))   # the box is written)
     return project.job(job.id)
+
+
+def _live_extract(project: Project, job: Job) -> bool:
+    """An Extract job of a Live session: the extract stage's (param live, or the stage's job when it runs in batches on
+    a cluster lane), the refine stage's full-size re-extraction (live_snapshot), a Live node's round (live_branch) or
+    a job the session gave its refinement budget (live_box: live_budget)."""
+    p = job.params
+    if p.get("live") or p.get("live_snapshot") or p.get("live_branch") or p.get("live_budget"):
+        return True
+    try:
+        from .livesession.jobs import in_session
+        return bool(in_session(project, job))
+    except Exception:                            # noqa: BLE001 - no session, or an unreadable live.json: not a session's
+        return False
+
+
+def _extracted_any(project: Project, job: Job) -> bool:
+    """Whether the Extract job has cut particles from any micrograph (its chunks rows)."""
+    from .project import PER_MOVIE
+    with project._db() as c:
+        return c.execute(f"SELECT 1 FROM {PER_MOVIE[LIVE_BINNED]} WHERE job_id=? LIMIT 1", (job.id,)).fetchone() is not None
+
+
+class _Unknown(Exception):
+    """The session's refine settings cannot be read now (live.json unreadable): nothing is decided."""
+
+
+def _refine_settings(project: Project) -> tuple[dict, bool]:
+    """The settings of the session's next refinement (the refine stage's Refine3D job, or Refine3D defaults, with the
+    stage's settings option on top: livesession jobs._settings) and whether the session takes the template route.
+    _Unknown when the session record cannot be read."""
+    from dataclasses import asdict
+    from .jobspec import settings_of
+    from .livesession import jobs as _ljobs
+    from .livesession import state as _lst
+    try:
+        d = _lst.load(project)
+        s = d["stages"]["refine"]
+        st = dict((s.get("options") or {}).get("settings") or {})
+        rf = _lst._stage_job(project, s)
+    except Exception as e:                       # noqa: BLE001 - unreadable now: decided later, not on defaults
+        raise _Unknown(str(e)) from e
+    template = d.get("route") == "template"
+    rf = rf if rf is not None and rf.type == LIVE_REFINE else None
+    try:
+        return _ljobs._settings(_ljobs._spec(LIVE_REFINE), rf, st), template
+    except Exception:                            # noqa: BLE001 - stage settings the job type refuses: as they are written
+        base = asdict(settings_of(rf, _ljobs._spec(LIVE_REFINE).settings)) if rf is not None else {}
+        return dict(base, **st), template
+
+
+def live_refine_box(project: Project, raw: int, mic_apix: float, budget: dict) -> int:
+    """The saved box (px) of a Live extraction cut raw px wide: raw itself when a refinement of the session at its working
+    box fits pad 2 in budget["free"] bytes (livesession refine_budget), else the largest FFT-friendly even box below it
+    that does - the particles Fourier-cropped to it (pixel raw x mic_apix / box). The refinement as the session's next
+    one is set (_refine_settings), tested as its rounds test themselves (jobs_sources.live_pad2_footprint,
+    engine.pad2_need: its own refine_peak - local regularisation, a reference prior with ref_denmod - and what it holds
+    before refine_pad reads the free memory, against the card a round finds alone: the budget with the store, less
+    the process's CUDA context), with the active set's accumulators unless large_set off and no active_set (a session
+    grows past large_set's 50,000 particles); a stated max_res_a lowers the working box first (engine: Nyquist at it, + 4 px); a
+    stated pad 1 is the user's choice (raw). On the template route Reconstruct's estimate at the whole box too (it
+    reconstructs to b / 2 - 1; refine_pad's test). raw when no box fits: the refinement then runs at pad 1 and says so
+    (review reason pad1_references) rather than on particles binned to nothing. _Unknown: the settings cannot be read."""
+    from . import abinitio as ab
+    from .engine import pad2_need
+    from .jobs_sources import GPU_STORE_3D_GB, LIVE_CONTEXT_GB, live_pad2_footprint
+    st, template = _refine_settings(project)
+    if int(float(st.get("pad") or 0)) == 1:
+        return raw
+    lr = bool(st.get("local_reg", True))
+    prior = bool(st.get("ref_denmod", False))
+    active = float(st.get("active_set") or 0) > 0 or str(st.get("large_set", "auto")).strip().lower() != "off"
+    free = 0.9 * float(budget["free"])          # (refine_pad's test: 90 % of the free memory)
+    b3, gb = live_pad2_footprint(lr, prior, active)     # (a round's own test, engine.pad2_box: its gpu_free holds the
+    round_free = 0.9 * (float(budget["free"]) + (GPU_STORE_3D_GB - LIVE_CONTEXT_GB) * 1e9)   # store; its context)
+    mr = float(st.get("max_res_a") or 0)
+    box_a = raw * mic_apix
+
+    def working(b: int) -> int:
+        if mr <= 0:
+            return b
+        w = int(math.ceil(2 * box_a / max(mr, 2 * box_a / b) / 2.0)) * 2 + 4
+        return min(b, w + w % 2)
+
+    def fits(b: int) -> bool:
+        if pad2_need(working(b), b3, gb) >= round_free:
+            return False
+        return not template or ab.refine_peak(b, 1, 2) < free       # (Reconstruct, its refine_pad)
+
+    if fits(raw):
+        return raw
+    return next((b for b in sorted((x for x in EVEN_BOXES if x < raw), reverse=True) if fits(b)), raw)
+
+
+_said_bin: set = set()      # (project root, Extract job) whose binned box this process has said in the run log
+
+
+def live_box(project: Project, job: Job, log=None, rename: bool = False, session: bool = False) -> Job:
+    """A Live session's Extract job whose saved box is automatic (box_px 0): Fourier-cropped, before it cuts its first
+    particle, to the finest pixel at which a refinement of the session fits the GPU at pad 2 (live_refine_box): at
+    0.4-0.85 A/px the full-size boxes (450-546 px) refined at pad 1 in all six RC Live panel sessions (refine3d.md
+    "Pad-1 honesty"). Decided once per job (_live_decide): the GPU budget (livesession refine_budget) is
+    recorded in the param live_budget where the session makes the job (the dashboard: livesession _make_live, the
+    re-extraction, a node's round - rename: the dashboard side, writing only while the job is queued; its automatic
+    label follows its box), and the box in live_bin as soon as the job has one; later calls - the job's start
+    (pipeline._run: log, the binned box said once), a restart, a cluster part, another GPU - keep both while the box
+    is the one decided (an edit that makes the box again is decided again). A box_px the user set wins (also one as
+    large as the raw box: the micrographs' pixel); a job that has cut particles keeps their box (recorded so); no GPU
+    known now (no nvidia-smi, CELERIS_DEVICE=cpu) or the session record unreadable: not decided now. A part of a
+    cluster job (cluster.ATTEMPT_ENV) plans only with a recorded budget - its node's GPU is not the session's, and
+    the parts must agree. session: the caller knows it is the session's (livesession _make_live: before live.json
+    lists it)."""
+    if job.type != LIVE_BINNED or int(job.params.get("box_px") or 0) > 0 or \
+            not (session or _live_extract(project, job)):
+        return job
+    job = _live_decide(project, job, rename)
+    rec = job.params.get("live_bin")
+    key = (os.path.abspath(project.root), job.id)
+    if log is not None and _decided(job) and not rec.get("kept") and rec["box"] < rec["raw"] and key not in _said_bin:
+        _said_bin.add(key)
+        apix = float(job.params.get("out_apix") or 0)
+        log(f"[{job.name}] Particles are Fourier-cropped from {rec['raw']} to {rec['box']} px ({apix:.3g} A/px) so "
+            f"that a 3D refinement of them fits the {rec['gpu_gb']:g} GB GPU with padding; set the saved box (box_px) "
+            "to choose the pixel size yourself.")
+    return job
+
+
+def _decided(job: Job) -> bool:
+    """live_bin records the job's box as it is (raw box, saved box, pixel): not made again since (an edit, other
+    micrographs, a successor)."""
+    rec, p = job.params.get("live_bin"), job.params
+    try:
+        return bool(rec) and int(rec["box"]) == int(p.get("box") or 0) and \
+            int(rec["raw"]) == int(p.get("src_box") or 0) and abs(float(rec["apix"]) - float(p.get("out_apix") or 0)) \
+            <= 1e-3 * float(rec["apix"])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def _live_decide(project: Project, job: Job, rename: bool) -> Job:
+    """live_box's decision, recorded in the job's parameters (live_budget, then live_bin): only while it is queued
+    when rename (the dashboard), its own run otherwise."""
+    when = ("queued",) if rename else None
+    if _decided(job):
+        return job
+    p = job.params
+    budget = p.get("live_budget") or None
+    try:
+        if budget is None and (rename or not os.environ.get(_cluster_attempt_env())):
+            from .livesession.gpus import refine_budget
+            budget = refine_budget(project)
+            if budget:                           # (recorded: the job's own process, which sees only its GPU, keeps it)
+                job = project.set_params(job, _when=when, live_budget=budget)
+        if not job.params.get("box"):
+            return job
+        mic = box_inputs(project, project.job(p["picks"]), defocus=False)["mic_apix"]
+        raw = int(job.params.get("src_box") or src_box_of(project, job))
+        old = int(job.params["box"])
+        if _extracted_any(project, job):         # (cut at this box: it stays, whatever comes later)
+            rec = p.get("live_bin") or {}
+            if rec.get("raw") == raw and rec.get("box") and int(rec["box"]) != old and not rec.get("kept"):
+                old = int(rec["box"])            # (an edit made the box again: its particles' sampling comes back)
+            return project.set_params(job, _when=when, box=old, src_box=raw, out_apix=raw * mic / old,
+                                      live_bin=dict(raw=raw, box=old, apix=raw * mic / old, kept=True))
+        if not budget:
+            return job
+        try:
+            box = live_refine_box(project, raw, mic, budget)
+        except _Unknown:
+            return job
+        rec = dict(raw=raw, box=box, apix=raw * mic / box, gpu_gb=budget["gpu_gb"],
+                   free_gb=round(budget["free"] / 1e9, 1))
+        job = project.set_params(job, _when=when, box=box, src_box=raw, out_apix=raw * mic / box, live_bin=rec)
+        if int(job.params.get("box_px") or 0) > 0:   # (the user's saved box written meanwhile: theirs, not this)
+            job = project.set_params(job, _when=when, _remove=("live_bin",),
+                                     **extract_box(project, project.job(p["picks"]), extract_settings(project, job)))
+            return job
+    except ValueError:                           # (Superseded: started meanwhile - its own run decides)
+        return project.job(job.id)
+    if rename and old != box:
+        _relabel(project, job, raw, mic, old, box)
+        job = project.job(job.id)
+    return job
+
+
+def _cluster_attempt_env() -> str:
+    from .cluster import ATTEMPT_ENV
+    return ATTEMPT_ENV
+
+
+def _relabel(project: Project, job: Job, raw: int, mic: float, old: int, box: int):
+    """A queued job's automatic label for its new box, unless the queue pass of this process is starting jobs now
+    (scheduler.HOLD not to be had at once: its label stays) or the job left the queue."""
+    from .scheduler import HOLD
+    s = extract_settings(project, job)
+    if job.label != extract_label(s, dict(src_box=raw, box=old, out_apix=raw * mic / old)):
+        return
+    if not HOLD.acquire(blocking=False):
+        return
+    try:
+        project.rename(job, extract_label(s, dict(src_box=raw, box=box, out_apix=raw * mic / box)))
+    except (ValueError, OSError):               # (started meanwhile, a folder of that name: the label stays)
+        pass
+    finally:
+        HOLD.release()
 
 
 def src_box_of(project: Project, job) -> int:

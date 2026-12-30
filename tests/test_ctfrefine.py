@@ -143,3 +143,126 @@ def test_small_micrograph_plane_leaves_out_untrusted_offsets():
     c2[0] = np.nan
     plane, _, _ = _micrograph_planes(c2, np.zeros(8, int), np.full(8, -100.0), np.zeros(8, bool))
     assert np.allclose(plane, 0.0)
+
+
+def test_grouped_passes_equal_the_per_movie_scans():
+    """The per-micrograph work of CtfRefine / SubParticles in one sorted pass (jobs_sources.rows_by / lookup) gives
+    what the scan of every particle per micrograph and the dict lookup per row gave (kept here as the oracles): the
+    same rows in the same order, the same values, micrographs without particles and unknown movies included."""
+    from celeris.ctfrefine import _micrograph_planes, _movie_groups
+    from celeris.jobs_sources import lookup, rows_by
+    from celeris.subparticles import _parent_groups
+    rng = np.random.default_rng(5)
+    for n, nm in ((0, 3), (1, 1), (400, 1), (3000, 37), (3000, 900)):
+        mov = rng.integers(10, 10 + nm, n).astype(np.int64) * 7
+        # rows of each movie
+        u, rows = rows_by(mov)
+        assert np.array_equal(u, np.unique(mov)) and len(rows) == len(u)
+        for m, r in zip(u, rows):
+            assert np.array_equal(r, np.flatnonzero(mov == m))
+        # an exposure group per movie: its first particle's
+        groups = rng.integers(0, 5, n)
+        assert [int(g) for g in _movie_groups(groups, mov)] == [int(groups[np.flatnonzero(mov == m)[0]]) for m in np.unique(mov)]
+        # a value per table row from a per-movie dict, with a default for movies it does not hold
+        tab_movie = np.r_[mov, rng.integers(0, 10 + nm, 50) * 7 + rng.integers(0, 2, 50)].astype(np.int32)
+        umov = np.unique(mov)
+        mi = {int(m): k for k, m in enumerate(umov)}
+        assert np.array_equal(lookup(umov, np.arange(len(umov), dtype=np.int64), tab_movie, -1),
+                              np.array([mi.get(int(m), -1) for m in tab_movie], np.int64))
+        mg = dict(zip(umov.tolist(), [int(g) for g in _movie_groups(groups, mov)]))
+        og = lookup(umov, np.asarray(_movie_groups(groups, mov), np.int64), tab_movie, 0).astype(np.int16)
+        assert np.array_equal(og, np.array([mg.get(int(m), 0) for m in tab_movie], np.int16)) and og.dtype == np.int16
+        # SubParticles: the parents of each micrograph with a sub-particle, in stack order
+        slices = rng.permutation(n)
+        ri = rng.integers(0, n, n // 3) if n else np.zeros(0, np.int64)
+        order = np.lexsort((slices, mov))
+        old = [order[mov[order] == m] for m in np.unique(mov)]
+        old = [g for g in old if np.isin(g, ri).any()]
+        new = _parent_groups(mov, slices, ri)
+        assert len(new) == len(old) and all(np.array_equal(a, b) for a, b in zip(new, old))
+        # the per-micrograph planes
+        if n:
+            ctr = rng.uniform(0, 4000, (n, 2))
+            ctr[rng.random(n) < 0.05] = np.nan
+            delta, edge = rng.normal(0, 200, n), rng.random(n) < 0.1
+            plane, per, lost = _micrograph_planes(ctr, mov, delta, edge)
+            p0, per0, lost0 = _planes_by_scan(ctr, mov, delta, edge)
+            assert np.array_equal(plane, p0) and per == per0 and lost == lost0
+
+
+def _planes_by_scan(ctr, mov, delta, at_edge):
+    """ctfrefine._micrograph_planes as it was: a scan of every particle per micrograph."""
+    from celeris.ctfrefine import _plane_fit
+    fin = np.isfinite(ctr).all(1)
+    plane = np.zeros_like(delta)
+    per = []
+    for m in np.unique(mov):
+        on = mov == m
+        sel = np.flatnonzero(on & ~at_edge & fin)
+        if len(sel) >= 8:
+            c0 = ctr[sel].mean(0)
+            coef, pred = _plane_fit((ctr[sel] - c0) / 1e4, delta[sel])
+            pm = coef[0] + ((ctr[on] - c0) / 1e4) @ coef[1:]
+            plane[on] = np.where(np.isfinite(pm), pm, coef[0])
+            r = delta[sel] - pred
+            per.append(dict(movie=int(m), n=int(len(sel)), median_a=float(np.median(delta[sel])),
+                            tilt_a_per_um=[float(coef[1]), float(coef[2])],
+                            scatter_a=float(1.4826 * np.median(np.abs(r - np.median(r))))))
+        else:
+            ok = on & ~at_edge & fin
+            plane[on] = np.median(delta[ok]) if ok.any() else 0.0
+    return plane, per, int((~fin).sum())
+
+
+def test_coarse_band_guard_refuses_optics_fitted_far_coarser_than_they_act():
+    """Optics fitted in a band that ends far coarser than where they act are reported, not applied
+    (ctfrefine.coarse_band): a start whose map reached 12.9 A fitted a large odd phase in 20-12.9 A, passed its
+    held-out test and destroyed the map. The rule: (res_hi / OPTICS_ACT_A)^order <= OPTICS_MAX_GROWTH for each family
+    that would be applied - coma / trefoil (order 3) to 9 A, the magnification (order 2) to 15.5 A, odd_zernike 5 and
+    the even families (order 4 / 6) finer."""
+    from celeris.ctfrefine import CtfRefineSettings, coarse_band, coarse_band_text
+    s = CtfRefineSettings()
+    odd = s.odd_families()
+    assert coarse_band(3.1, s, odd, [], True) is None                     # a high-resolution map
+    assert coarse_band(9.0, s, odd, [], True) is None                     # the limit for order 3: (9 / 3)^3 = 27
+    g = coarse_band(12.9, s, odd, [], True)
+    assert g is not None and g["refused"] == ["tilt", "trefoil"]          # (12.9 / 3)^3 = 79.5; mag (^2) 18.5 passes
+    assert g["growth"]["tilt"] == 79.5 and g["band_end_needed_a"]["tilt"] == 9.0
+    txt = coarse_band_text(g)
+    assert "12.9 A" in txt and "not corrected" in txt and "9 A" in txt
+    assert coarse_band(12.9, s, [], [], True) is None                     # magnification alone
+    assert coarse_band(16.0, s, [], [], True)["refused"] == ["mag"]
+    assert coarse_band(12.9, s, [], [], False) is None                    # nothing applied (defocus only)
+    s5 = CtfRefineSettings(odd_zernike=5)                                 # order 5: to 3 x 27^(1/5) = 5.8 A
+    assert coarse_band(5.5, s5, odd, [], False) is None and coarse_band(6.0, s5, odd, [], False) is not None
+    assert coarse_band(7.0, s, odd, ["spherical"], False)["refused"] == ["spherical"]     # order 4: to 6.8 A
+    assert coarse_band(7.0, s, odd, [], False) is None                    # even families not applied: not judged
+    assert coarse_band(6.0, s, odd, ["spherical"], False) is None and \
+        coarse_band(6.0, s, odd, ["spherical"], False, even_n=6)["refused"] == ["spherical"]    # an inherited 6th order
+    g = coarse_band(16.0, s, [], [], True)                                # the band end it names passes (rounded down)
+    assert g["band_end_needed_a"]["mag"] == 15.5 and coarse_band(15.5, s, [], [], True) is None
+
+
+def test_bfactor_per_micrograph_is_the_default():
+    """CtfRefine fits a B-factor and scale per micrograph by default (each applied behind its held-out test), with the
+    images in the box-edge window (image_window auto); the 'Defocus only (fast)' preset turns it off. Fixed poses
+    against the earlier default: synC truth FSC 4-3 A 0.518 -> 0.593, b1 0.6331 -> 0.6343, held-out H5 0.5200 ->
+    0.5296 (records/benchmarks/ctfrefine-vs-others.md)."""
+    from celeris import jobpresets as jp
+    from celeris.ctfrefine import CtfRefineSettings, image_window, local_asked
+    s = CtfRefineSettings()
+    assert s.bfactor == "micrograph" and local_asked(s) and image_window(s)
+    fast = CtfRefineSettings(**jp.get("CtfRefine", "Defocus only (fast)")["values"])
+    assert fast.bfactor == "off" and not local_asked(fast) and not image_window(fast)
+
+
+def test_recentred_images_keep_the_particle_window_on_auto():
+    """A re-centring Subtract's images (box cut to the region) are read in the particle mask on image_window auto,
+    with the local terms on: in the box-edge window every per-particle defocus search of the simulated two-domain
+    case ended at the search edge (tests/test_subtract.py test_ctf_refine_of_recentred_images_projects_the_region:
+    100 % against 26 %). image_window box still reads the box."""
+    from celeris.ctfrefine import CtfRefineSettings, image_window
+    s = CtfRefineSettings()
+    assert image_window(s) and not image_window(s, recentred=True)
+    assert image_window(CtfRefineSettings(image_window="box"), recentred=True)
+    assert not image_window(CtfRefineSettings(image_window="particle"))

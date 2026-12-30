@@ -29,7 +29,11 @@ modified map.
 
 Each half is regularised from its own map. The other half enters only through one global per-shell curve, the FSC (the
 noise level and the low band's weight), as in the uniform weighting. No filtered map is compared with an independent
-reconstruction or with folds of the data, and there is no set of candidate filters. The method follows published
+reconstruction or with folds of the data, and the regulariser itself has no set of candidate filters. In LocalRefine,
+the gain exponent is by default chosen among 1, 4, 6 and 9 for each half and iteration: each candidate exponent gives a
+candidate reference of that half, and the exponent under which a held-out tenth of the same half's particles is most
+likely is kept (`local_reg_choose`, docs/wiki/localrefine.md). The candidates are scored within one half by its own
+particles and are never compared with the other half's map; Refine3D and the other jobs use a fixed exponent. The method follows published
 statistics: Stein (1981), Efron & Morris (1973), Lee (1980), Burt & Adelson (1983).
 
 ### Why the noise level comes from the FSC and not from the solvent
@@ -40,12 +44,23 @@ in the solvent in every band from 8 to 4.4 Å: pose errors and particle-to-parti
 density is. With the solvent noise level the micelle kept mid-resolution noise in the references; with the in-mask level
 from the FSC the scores rose on all three data sets (tables below).
 
-## Measurements
+## Held-out test
+
+Under the protocol of [localreg-heldout.md](../records/benchmarks/localreg-heldout.md), written before the runs, five
+public sets not used to develop local regularisation or to select its settings (TRPV1 EMPIAR-10059, GLP-1R EMPIAR-10673,
+tri-snRNP EMPIAR-10073, *P. falciparum* 80S EMPIAR-10028, apoferritin EMPIAR-10146) were each refined three times with
+`local_reg` off and three times at the defaults, from the same three perturbed starts. All five sets improved by more
+than the threshold (twice the standard error of the gain and at least 0.004) and none was reduced; the median gain in
+mean map-model FSC was +0.034 (data
+[localreg-heldout-rc-044.json](../records/data/localreg-heldout-rc-044.json)). These five sets had been processed by
+Celeris before, and four of them were among the sets on which the soft final insertion was chosen.
+
+## Development measurements
 
 These measurements and their commits are also the record
 [localreg-development.md](../records/benchmarks/localreg-development.md).
 
-Data sets, models and bands as in docs/benchmark-vs-cryosparc.md: HCN1 (EMPIAR-10081, C4, 5U6O,
+Data sets, models and bands: HCN1 (EMPIAR-10081, C4, 5U6O,
 4.5-3.6 Å), CB1 (EMPIAR-10288, 90,957 particles, C1, 6N4B, 4.5-3.6 Å), β-galactosidase (EMPIAR-10204, 4.5k particles,
 D2, 6CVM, 4.0-3.0 Å). Score: the map-model FSC band mean of the half-map average (the model docked into each map), all
 maps of a data set scored in one common mask. Refine3D from the same starting map, RTX PRO 4000 Blackwell. β-gal runs
@@ -149,12 +164,13 @@ compromise. High resolution and Standard keep the global weighting.
 
 `local_reg` is on by default in Refine3D and in LocalRefine (whose gain exponent is chosen by held-out particles,
 `local_reg_choose`; HeteroRefine keeps it off), and Refine3D's `membrane` auto
-turns on `local_reg_mask_floor` 0.6 and `align_res_factor` 2 when the run measures a micelle, nanodisc or flexible part
-at the first iteration finer than 6 Å with a solvent mask. Each half supplies a signal fraction from the mean local
-gain of the bands between twice the resolution and the resolution. At each voxel, `localreg.membrane_evidence`
-averages the two fractions. Detection requires this mean to fall below 0.25 in at least 20 % of the mask.
-Each graded reference uses its own half's fraction. The mask choice involves no particle scoring against the
-opposite half's reference.
+turns on `local_reg_mask_floor` 0.6 half by half when a half measures a micelle, nanodisc or flexible part at the
+first iteration finer than 6 Å with a solvent mask. Each half's signal fraction is the mean local gain of the bands
+between twice the resolution and the resolution in that half (`localreg.half_evidence`); a half whose fraction is
+below 0.25 in at least 20 % of the mask uses the floor for its own graded reference and `align_res_factor` 2 for its
+own particles (its alignment and reconstruction band). The other half's map does not enter the decision. The table
+below was measured with an earlier rule that averaged the two halves' fractions and set the floor and the band for
+both halves together.
 
 Five test projects (fixed start, docked model,
 map-model band mean, pad 2, one RTX PRO 4000 Blackwell; seconds of the refinement):

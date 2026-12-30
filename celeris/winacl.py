@@ -249,6 +249,58 @@ def owner_problem(path: str) -> str:
         return f"the owner of {path} cannot be read ({type(e).__name__})"
 
 
+def owner_sid(path: str) -> str | None:
+    """The SID of path's owner; None when it cannot be read (and elsewhere)."""
+    if os.name != "nt":
+        return None
+    try:
+        got = read(path)
+        return got[0] if got else None
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+def owner_sid_fd(fd: int) -> str | None:
+    """The SID of the owner of the file open as descriptor fd, read from the open handle (GetSecurityInfo): the owner
+    of the file that was read, whatever stands at its path by now. None when it cannot be read (and elsewhere)."""
+    if os.name != "nt":
+        return None
+    try:
+        import msvcrt
+        ctypes, wintypes, adv, k32 = _api()
+        adv.GetSecurityInfo.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.DWORD] + [ctypes.POINTER(ctypes.c_void_p)] * 5
+        adv.GetSecurityInfo.restype = wintypes.DWORD
+        owner, sd = ctypes.c_void_p(), ctypes.c_void_p()
+        if adv.GetSecurityInfo(wintypes.HANDLE(msvcrt.get_osfhandle(fd)), 1, 0x1, ctypes.byref(owner), None, None, None,
+                               ctypes.byref(sd)) != 0 or not owner.value:
+            return None
+        try:
+            return _sid_text(ctypes, wintypes, adv, k32, owner.value) or None
+        finally:
+            k32.LocalFree(sd)
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+def owner_problem_fd(fd: int) -> str:
+    """Why the owner of the file open as descriptor fd is not this account ("" when it is; Administrators for an
+    elevated member of it): owner_sid_fd, so it is the owner of the file that was read."""
+    if os.name != "nt":
+        return ""
+    try:
+        got = owner_sid_fd(fd)
+        if not got:
+            return "the owner of the open file cannot be read"
+        me = my_sid()
+        if not me:
+            return "this account's identity cannot be read"
+        if got == me or (got == ADMINS and elevated_admin()):
+            return ""
+        return f"the open file's owner is {got}, not this account"
+    except Exception as e:                                # noqa: BLE001
+        return f"the owner of the open file cannot be read ({type(e).__name__})"
+
+
 def ensure(path: str) -> str:
     """path made private when it is not (protect), then why it still is not ("" when it is). Elsewhere: ""."""
     if os.name != "nt":

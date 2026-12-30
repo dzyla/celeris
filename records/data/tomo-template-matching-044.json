@@ -1,0 +1,363 @@
+{
+ "record": "tomo-template-matching-044",
+ "test": "Table S1 row 101: template matching of ribosomes in EMPIAR-10988 TS_027 at 13.48-A voxels, 7-degree step, against 1,673 annotations (matching radius 70 / 135 A): exhaustive search, the default cascade, the cascade on the phase-randomised tomogram; at 20-A voxels and a 10-degree step, exhaustive search and cascade on the phase-randomised tomogram",
+ "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+ "card": "NVIDIA RTX A5000 (24 GB), one GPU of a shared cluster node; one run",
+ "lsf_job": 96956,
+ "prep": {
+  "apix": 13.479999999999999,
+  "shape": [
+   500,
+   928,
+   960
+  ],
+  "box": 36,
+  "diameter": 280.0,
+  "lowpass": 33.699999999999996,
+  "highpass": 560.0,
+  "wedge_sign": -1.0,
+  "truth": 1673,
+  "rec": "<private>",
+  "template": "<private>"
+ },
+ "exh7": {
+  "cutoff": 0.30084410208428214,
+  "candidates": 20000,
+  "erfc_70A": {
+   "recall": 0.7035,
+   "precision": 0.5497,
+   "f1": 0.6172,
+   "tp": 1177,
+   "picks": 2141,
+   "truth": 1673
+  },
+  "best_70A": {
+   "recall": 0.6312,
+   "precision": 0.6897,
+   "f1": 0.6592,
+   "tp": 1056,
+   "picks": 1531,
+   "truth": 1673,
+   "threshold": 0.3241
+  },
+  "erfc_135A": {
+   "recall": 0.8213,
+   "precision": 0.6418,
+   "f1": 0.7205,
+   "tp": 1374,
+   "picks": 2141,
+   "truth": 1673
+  },
+  "best_135A": {
+   "recall": 0.7663,
+   "precision": 0.755,
+   "f1": 0.7606,
+   "tp": 1282,
+   "picks": 1698,
+   "truth": 1673,
+   "threshold": 0.3148
+  },
+  "mode": "exhaustive",
+  "step": 7.0,
+  "seconds": 2825.56,
+  "peak_gb": 17.59,
+  "null": false,
+  "info": {
+   "mean": -1.398941412676523e-05,
+   "sigma": 0.040463181695746975,
+   "voxels": 438005872,
+   "rotations": 43784
+  },
+  "device": "NVIDIA RTX A5000"
+ },
+ "casc7": {
+  "cutoff": 0.2999818735811649,
+  "candidates": 23350,
+  "erfc_70A": {
+   "recall": 0.6975,
+   "precision": 0.5549,
+   "f1": 0.6181,
+   "tp": 1167,
+   "picks": 2103,
+   "truth": 1673
+  },
+  "best_70A": {
+   "recall": 0.6378,
+   "precision": 0.6719,
+   "f1": 0.6544,
+   "tp": 1067,
+   "picks": 1588,
+   "truth": 1673,
+   "threshold": 0.3185
+  },
+  "erfc_135A": {
+   "recall": 0.8159,
+   "precision": 0.6491,
+   "f1": 0.723,
+   "tp": 1365,
+   "picks": 2103,
+   "truth": 1673
+  },
+  "best_135A": {
+   "recall": 0.7322,
+   "precision": 0.7714,
+   "f1": 0.7513,
+   "tp": 1225,
+   "picks": 1588,
+   "truth": 1673,
+   "threshold": 0.3185
+  },
+  "mode": "cascade",
+  "step": 7.0,
+  "seconds": 228.42,
+  "peak_gb": 15.81,
+  "null": false,
+  "info": {
+   "cutoff": 0.2999818735811649,
+   "mean": -2.269535674485738e-05,
+   "sigma": 0.04034838924235179,
+   "voxels": 438005872,
+   "rotations": 43784,
+   "sites": 48882,
+   "sites_capped": false,
+   "site_min_z": 5.0,
+   "local": 27,
+   "shift": 3,
+   "sieve_rotations": 5859,
+   "sieve_apix": 16.853027852650495,
+   "sieve_step": 13.791912639934814,
+   "sieve_mean": -8.626608874983147e-06,
+   "sieve_sigma": 0.03972889678409542,
+   "times": {
+    "sieve": 188.08,
+    "sites": 2.94,
+    "stats": 8.97,
+    "refine": 23.82,
+    "total": 226.58
+   },
+   "sieve_z_of_picks": {
+    "min": 6.443029880523682,
+    "p1": 6.8810272216796875,
+    "p5": 7.145051956176758,
+    "median": 8.641998291015625
+   }
+  },
+  "device": "NVIDIA RTX A5000"
+ },
+ "casc7_null": {
+  "cutoff": 0.30416269828010156,
+  "candidates": 19333,
+  "erfc_70A": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "f1": 0.0,
+   "tp": 0,
+   "picks": 0,
+   "truth": 1673
+  },
+  "best_70A": {
+   "recall": 0.0257,
+   "precision": 0.0024,
+   "f1": 0.0044,
+   "tp": 43,
+   "picks": 18034,
+   "truth": 1673,
+   "threshold": 0.2052
+  },
+  "erfc_135A": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "f1": 0.0,
+   "tp": 0,
+   "picks": 0,
+   "truth": 1673
+  },
+  "best_135A": {
+   "recall": 0.1656,
+   "precision": 0.0143,
+   "f1": 0.0264,
+   "tp": 277,
+   "picks": 19333,
+   "truth": 1673,
+   "threshold": 0.1567
+  },
+  "mode": "cascade",
+  "step": 7.0,
+  "seconds": 213.53,
+  "peak_gb": 15.81,
+  "null": true,
+  "info": {
+   "cutoff": 0.30416269828010156,
+   "mean": 5.589380266660574e-06,
+   "sigma": 0.040906875065822204,
+   "voxels": 438005872,
+   "rotations": 43784,
+   "sites": 24122,
+   "sites_capped": false,
+   "site_min_z": 5.0,
+   "local": 27,
+   "shift": 3,
+   "sieve_rotations": 5859,
+   "sieve_apix": 16.853027852650495,
+   "sieve_step": 13.791912639934814,
+   "sieve_mean": 3.3434630227886797e-06,
+   "sieve_sigma": 0.04037408656351889,
+   "times": {
+    "sieve": 187.69,
+    "sites": 1.52,
+    "stats": 8.38,
+    "refine": 11.77,
+    "total": 212.05
+   }
+  },
+  "device": "NVIDIA RTX A5000"
+ },
+ "compare_exh7_casc7": {
+  "a": "exh7",
+  "b": "casc7",
+  "picks_a": 2141,
+  "picks_b": 2103,
+  "a_found_by_b_any": 0.9042503503035965,
+  "a_in_b": 0.880429705744979,
+  "b_in_a": 0.896338563956253,
+  "score_b_minus_a": {
+   "median": -0.0009346902370452881,
+   "p5": -0.010789364576339722,
+   "p95": 0.006384789943695068
+  }
+ },
+ "prep_20A": {
+  "apix": 20.004341723436507,
+  "shape": [
+   336,
+   626,
+   648
+  ],
+  "box": 24,
+  "diameter": 280.0,
+  "lowpass": 50.01085430859127,
+  "highpass": 560.0,
+  "wedge_sign": -1.0,
+  "truth": 1673,
+  "rec": "<private>",
+  "template": "<private>"
+ },
+ "exh10_null_20A": {
+  "cutoff": 0.46773905041323444,
+  "candidates": 20000,
+  "erfc_70A": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "f1": 0.0,
+   "tp": 0,
+   "picks": 0,
+   "truth": 1673
+  },
+  "best_70A": {
+   "recall": 0.0239,
+   "precision": 0.0022,
+   "f1": 0.004,
+   "tp": 40,
+   "picks": 18488,
+   "truth": 1673,
+   "threshold": 0.3168
+  },
+  "erfc_135A": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "f1": 0.0,
+   "tp": 0,
+   "picks": 0,
+   "truth": 1673
+  },
+  "best_135A": {
+   "recall": 0.1763,
+   "precision": 0.0151,
+   "f1": 0.0279,
+   "tp": 295,
+   "picks": 19496,
+   "truth": 1673,
+   "threshold": 0.3156
+  },
+  "mode": "exhaustive",
+  "step": 10.0,
+  "seconds": 257.33,
+  "peak_gb": 14.81,
+  "null": true,
+  "info": {
+   "mean": -1.3936219311690485e-07,
+   "sigma": 0.06559649943063797,
+   "voxels": 134560320,
+   "rotations": 14868
+  },
+  "device": "NVIDIA RTX A5000"
+ },
+ "casc10_null_20A": {
+  "cutoff": 0.46765976865548914,
+  "candidates": 5459,
+  "erfc_70A": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "f1": 0.0,
+   "tp": 0,
+   "picks": 0,
+   "truth": 1673
+  },
+  "best_70A": {
+   "recall": 0.0072,
+   "precision": 0.0024,
+   "f1": 0.0036,
+   "tp": 12,
+   "picks": 4910,
+   "truth": 1673,
+   "threshold": 0.332
+  },
+  "erfc_135A": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "f1": 0.0,
+   "tp": 0,
+   "picks": 0,
+   "truth": 1673
+  },
+  "best_135A": {
+   "recall": 0.052,
+   "precision": 0.0169,
+   "f1": 0.0255,
+   "tp": 87,
+   "picks": 5139,
+   "truth": 1673,
+   "threshold": 0.3303
+  },
+  "mode": "cascade",
+  "step": 10.0,
+  "seconds": 39.38,
+  "peak_gb": 14.26,
+  "null": true,
+  "info": {
+   "cutoff": 0.46765976865548914,
+   "mean": 5.887334022501403e-07,
+   "sigma": 0.06558527871957968,
+   "voxels": 134560320,
+   "rotations": 14868,
+   "sites": 6092,
+   "sites_capped": false,
+   "site_min_z": 5.0,
+   "local": 33,
+   "shift": 2,
+   "sieve_rotations": 1854,
+   "sieve_apix": 20.004341723436507,
+   "sieve_step": 20.0,
+   "sieve_mean": -1.4730823105027e-07,
+   "sieve_sigma": 0.06559560570197324,
+   "times": {
+    "sieve": 34.13,
+    "sites": 1.03,
+    "stats": 2.18,
+    "refine": 1.4,
+    "total": 38.87
+   }
+  },
+  "device": "NVIDIA RTX A5000"
+ }
+}

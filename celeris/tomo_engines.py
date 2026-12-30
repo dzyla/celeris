@@ -89,6 +89,8 @@ def align_by_features(images, apix_img: float, tilt_deg: np.ndarray, start, s, d
     ims = ims if ims is not None else tq.prepared(images, apix_img, tq.HOLDOUT_APIX, dev)
     A, sh = _geom(start)
     psi = float(start.psi)
+    bounds = tuple((start.info or {}).get("psi_bounds") or (psi - s.psi_range_deg, psi + s.psi_range_deg))
+    #        (the landmark route's range when the start has one: never wider than the nominal axis +- psi_range_deg)
     ref = int(np.argmin(np.abs(tilt_deg)))
     X = None if features is None else np.asarray(features, float)
     hist, sol, obs, held = [], None, None, None
@@ -128,7 +130,8 @@ def align_by_features(images, apix_img: float, tilt_deg: np.ndarray, start, s, d
         ids, inv = np.unique(o[:, 0].astype(int), return_inverse=True)
         o[:, 0] = inv
         sol = ta.bundle_adjust(o[:, :4], tilt_deg, psi, len(ids), ref, 1.0 if r else s.psi_range_deg, s.fit_psi,
-                               angle_sigma_deg=ta.ANGLE_SIGMA_DEG if len(ids) >= FEATURE_ANGLES_MIN else 0.0)
+                               angle_sigma_deg=ta.ANGLE_SIGMA_DEG if len(ids) >= FEATURE_ANGLES_MIN else 0.0,
+                               psi_bounds=bounds, guide=sh)
         A_new = sol.matrices(tilt_deg)
         sh_new = ta.fill_missing_tilts(sol.shifts, sh, o, sol.used, tilt_deg)
         _, d = ta.gauge_difference(A_new, sh_new, sh)
@@ -319,6 +322,50 @@ def _dose_weights(dose: np.ndarray, K: int) -> np.ndarray:
     return spline_weights(u, K)[:, 1:]
 
 
+def _field_normal(B: np.ndarray, w: np.ndarray) -> np.ndarray:
+    """B^T W B of the deformation field's weights B (n, G K1) - by torch on the CPU, as tomo_grouped._normal."""
+    import torch
+    Bt = torch.as_tensor(B)
+    return ((Bt * torch.as_tensor(w)[:, None]).T @ Bt).numpy()
+
+
+def _deform_normal(t: np.ndarray, q: np.ndarray, y: np.ndarray, w: np.ndarray, B: np.ndarray, BB, T: int,
+                   use_lin: bool):
+    """solve_deform's normal equations J^T W J (Np, Np) and J^T W y (Np,) by their structure, not from the dense
+    (2 n, Np) design: an observation's x row holds its tilt's (1, q_x, q_y) at (s_x, D00, D01) and the field's B at
+    the x coefficients, its y row the same values at (s_y, D10, D11) and the y coefficients - so J^T W J is a 3 x 3
+    block per tilt (twice), BB = B^T W B (twice; _field_normal, the same in every iteration) and the tilts' sums of
+    (1, q) x B. Parameters: per tilt (s_x, s_y[, D00, D01, D10, D11]), then the field's x and y coefficients. The dense
+    product was most of the bundle engine's time (a 55-tilt, 270-landmark series: 35 - 51 s, 225 products)."""
+    import torch
+    from .tomo_align import _sum_at
+    n, nf = len(t), B.shape[1]
+    npt = 6 if use_lin else 2
+    Np = T * npt + 2 * nf
+    ix = np.arange(T)[:, None] * npt + (np.array([0, 2, 3]) if use_lin else np.array([0]))[None]      # (T, na)
+    iy = np.arange(T)[:, None] * npt + (np.array([1, 4, 5]) if use_lin else np.array([1]))[None]
+    fx, fy = T * npt + np.arange(nf), T * npt + nf + np.arange(nf)
+    av = np.concatenate([np.ones((n, 1)), q], 1) if use_lin else np.ones((n, 1))                    # (n, na)
+    wa = w[:, None] * av
+    Haa = _sum_at(t, wa[:, :, None] * av[:, None, :], T)                    # (T, na, na)
+    H = np.zeros((Np, Np))
+    g = np.zeros(Np)
+    H[ix[:, :, None], ix[:, None, :]] = Haa
+    H[iy[:, :, None], iy[:, None, :]] = Haa
+    g[ix] = _sum_at(t, wa * y[:, :1], T)
+    g[iy] = _sum_at(t, wa * y[:, 1:], T)
+    if nf:
+        C = _sum_at(t, wa[:, :, None] * B[:, None, :], T)                   # (T, na, nf)
+        H[ix[:, :, None], fx[None, None, :]] = C
+        H[fx[None, None, :], ix[:, :, None]] = C
+        H[iy[:, :, None], fy[None, None, :]] = C
+        H[fy[None, None, :], iy[:, :, None]] = C
+        H[np.ix_(fx, fx)] = BB
+        H[np.ix_(fy, fy)] = BB
+        g[fx], g[fy] = (torch.as_tensor(w[:, None] * B).T @ torch.as_tensor(y)).numpy().T
+    return H, g
+
+
 def solve_deform(A2: np.ndarray, obs: np.ndarray, M: int, T: int, dose: np.ndarray, extent: np.ndarray,
                  sig_lin: float, sig_c: float, w: np.ndarray | None = None, n_space: int = DEFORM_SPACE,
                  n_dose: int = DEFORM_DOSE, iters: int = DEFORM_ITERS, sigma_obs: float = 1.0, P0=None, s0=None):
@@ -351,24 +398,13 @@ def solve_deform(A2: np.ndarray, obs: np.ndarray, M: int, T: int, dose: np.ndarr
     s = np.zeros((T, 2)) if s0 is None else s0.copy()
     lam_lin = (sigma_obs / sig_lin) ** 2 if use_lin else 0.0
     lam_c = (sigma_obs / sig_c) ** 2 if G else 0.0
+    from .tomo_align import _sum_at
+    from .tomo_grouped import _solve                                   # torch on the CPU (numpy BLAS oversubscribes)
+    BB = _field_normal(B, w) if G else None                            # (the same in every iteration)
     for _ in range(iters):
         q = np.einsum("nij,nj->ni", A2[t], P[m])                            # (n, 2) rigid projections about the shift
-        # design: x row and y row per observation
-        Jx = np.zeros((n, Np))
-        Jy = np.zeros((n, Np))
-        base = t * npt
-        r_ = np.arange(n)
-        Jx[r_, base] = 1.0
-        Jy[r_, base + 1] = 1.0
-        if use_lin:
-            Jx[r_, base + 2], Jx[r_, base + 3] = q[:, 0], q[:, 1]           # D00, D01
-            Jy[r_, base + 4], Jy[r_, base + 5] = q[:, 0], q[:, 1]           # D10, D11
-        if G:
-            Jx[:, T * npt:T * npt + G * K1] = B
-            Jy[:, T * npt + G * K1:] = B
         y = u - q
-        from .tomo_grouped import _normal, _solve                      # torch on the CPU (numpy BLAS oversubscribes)
-        H, g = _normal(np.stack([Jx, Jy], 1), w, y)
+        H, g = _deform_normal(t, q, y, w, B, BB, T, use_lin)
         reg = np.zeros(Np)
         reg[np.arange(T)[:, None] * npt + np.arange(2)[None]] = 1e-6
         if use_lin:
@@ -399,10 +435,8 @@ def solve_deform(A2: np.ndarray, obs: np.ndarray, M: int, T: int, dose: np.ndarr
         dd = (B @ c) if G else np.zeros((n, 2))
         yy = u - s[t] - dd
         J = Mt[t]
-        Hp = np.zeros((M, 3, 3))
-        gp = np.zeros((M, 3))
-        np.add.at(Hp, m, np.einsum("n,nai,naj->nij", w, J, J))
-        np.add.at(gp, m, np.einsum("n,nai,na->ni", w, J, yy))
+        Hp = _sum_at(m, np.einsum("n,nai,naj->nij", w, J, J), M)            # (np.add.at's sums, in its order)
+        gp = _sum_at(m, np.einsum("n,nai,na->ni", w, J, yy), M)
         P = np.linalg.solve(Hp + 1e-6 * np.eye(3), gp[..., None])[..., 0]
     Mt = np.einsum("tab,tbc->tac", np.eye(2)[None] + D, A2)
     dd = (B @ c) if G else np.zeros((n, 2))
@@ -483,7 +517,8 @@ def align_by_bundle(start, tilt_deg: np.ndarray, dose: np.ndarray | None, apix_i
     T = len(tilt_deg)
     if start.obs is None or not len(start.obs):
         raise ValueError("bundle: the start has no landmarks")
-    used = np.asarray(start.used, bool)
+    used = np.asarray(start.used, bool).copy()
+    used[used] = ta.in_main_group(start.obs[used], T)     # (tilts sharing no landmark with the rest: as the start)
     obs = start.obs[used, :4].copy()
     ids, inv = np.unique(obs[:, 0].astype(int), return_inverse=True)
     obs[:, 0] = inv
@@ -552,7 +587,8 @@ def align_by_grouped(images, apix_img: float, tilt_deg: np.ndarray, start, s, im
     if start.obs is None or not len(start.obs):
         raise ValueError("grouped: the start has no landmarks")
     ims = ims if ims is not None else tq.prepared(images, apix_img, tq.HOLDOUT_APIX, dev)
-    used = np.asarray(start.used, bool)
+    used = np.asarray(start.used, bool).copy()
+    used[used] = ta.in_main_group(start.obs[used], T)     # (tilts sharing no landmark with the rest: as the start)
     obs = start.obs[used, :4].copy()
     ids, inv = np.unique(obs[:, 0].astype(int), return_inverse=True)
     obs[:, 0] = inv
@@ -957,6 +993,8 @@ def align_by_progressive(images, apix_img: float, tilt_deg: np.ndarray, psi0: fl
     psi, psi_from = float(psi0), "nominal"
     if base is not None and s.fit_psi and abs(float(base.psi) - psi0) > 1e-3:
         psi, psi_from = float(base.psi), base.info.get("method", "landmarks")
+    elif base is not None and base.info.get("psi_from") == "common line" and abs(float(base.psi) - psi0) <= 1e-3:
+        psi_from = "common line"
     A = tilt_matrices(np.zeros(T), tilt, np.full(T, psi))
     gold = base is not None and base.info.get("method") == "fiducials"
     ca = max(ta.COARSE_APIX, apix_img)
@@ -1203,6 +1241,73 @@ def run_engines(images, apix_img: float, tilt_deg: np.ndarray, psi0: float, s, d
             base = base or r
         except ValueError as e:
             errors["contours"] = str(e)[:300]
+    ims = None
+    axis_cl = None
+    gold_seen = "gold" in results or bool(beads and beads.get("found"))
+    if getattr(s, "axis_common_line", False) and s.fit_psi and base is not None and not gold_seen:
+        # the landmarks' tilt axis checked against the aligned images' common line; a clear peak elsewhere is adopted
+        # and the engines start from it, the axis held (fit_psi off: the landmark fits do not move it back)
+        T = len(tilt_deg)
+
+        def angles(r):
+            return (np.asarray(r.z_rot if r.z_rot is not None else np.full(T, r.psi), np.float64),
+                    np.asarray(r.y_tilt if r.y_tilt is not None else tilt_deg, np.float64))
+
+        try:
+            ims = tq.prepared(images, apix_img, tq.HOLDOUT_APIX, dev)
+            zr, yt = angles(base)
+            axis_cl = tq.axis_by_common_line(ims, tq.HOLDOUT_APIX, zr, yt, np.asarray(base.shifts, float), tilt_deg,
+                                             span_deg=min(tq.AXIS_CL_SPAN_DEG, float(s.psi_range_deg)))
+        except (ValueError, RuntimeError) as e:      # (an optional check: the landmarks' alignment stands)
+            axis_cl = None
+            if log:
+                log(f"[tomo align] the tilt axis could not be checked against the common line ({str(e)[:120]}): the "
+                    "landmarks' axis kept")
+    if axis_cl is not None:
+        axis_cl["landmarks_psi"] = round(float(base.psi), 3)
+        adopt = axis_cl["interior"] and axis_cl["agree"] and abs(axis_cl["turn_deg"]) >= tq.AXIS_CL_ADOPT_DEG
+        axis_cl["adopted"] = bool(adopt)
+        if log:
+            log(f"[tomo align] tilt axis from the common line: {float(base.psi) + axis_cl['turn_deg']:.2f} deg (score "
+                f"{axis_cl['score']:.3f}; at the landmarks' {float(base.psi):.2f} deg: {axis_cl['score_start']:.3f}; the "
+                f"field's halves along the axis {axis_cl['halves_deg'][0]:+.2f} / {axis_cl['halves_deg'][1]:+.2f} deg)"
+                + (": the patches are aligned again at it" if adopt else ": the landmarks' axis kept"))
+        if adopt:
+            kept = (s, psi0, base)
+            key = next(k for k, v in results.items() if v is base)
+            psi0 = float(base.psi) + axis_cl["turn_deg"]
+            s = replace(s, fit_psi=False, axis_search=False)
+            why = None
+            try:
+                r = classic(False)
+                if r.info.get("method") != base.info.get("method"):
+                    why = f"the patches gave a {r.info.get('method')} alignment at that axis"
+                else:
+                    # the shifts fitted at the new axis must put the common line there too (shifts fitted badly at
+                    # the landmarks' axis can move the peak; a second estimate from the new shifts then lands
+                    # elsewhere)
+                    zr2, yt2 = angles(r)
+                    again = tq.axis_by_common_line(ims, tq.HOLDOUT_APIX, zr2, yt2, np.asarray(r.shifts, float),
+                                                   tilt_deg, span_deg=min(tq.AXIS_CL_SPAN_DEG, float(s.psi_range_deg)))
+                    axis_cl["confirm_turn_deg"] = again["turn_deg"]
+                    if not (again["interior"] and abs(again["turn_deg"]) <= tq.AXIS_CL_AGREE_DEG):
+                        why = (f"the common line of the alignment at that axis peaks {again['turn_deg']:+.2f} deg "
+                               "away from it")
+            except (ValueError, RuntimeError) as e:  # the patches fail at that axis: the landmarks' kept
+                why = str(e)[:200] or type(e).__name__
+            if why is None:
+                results[key] = base = r
+                base.info["psi_from"] = "common line"
+                axis_cl["psi"] = round(psi0, 3)
+                if log:
+                    log(f"[tomo align] the alignment at the common line's axis confirms it: the engines start from "
+                        f"{psi0:.2f} deg")
+            else:
+                s, psi0, base = kept
+                axis_cl.update(adopted=False, why=why)
+                if log:
+                    log("[tomo align] the alignment at the common line's axis does not confirm it: the landmarks' axis "
+                        "kept")
     if "projection" in want:
         try:
             results["projection"] = ta.align_tilt_series(images, apix_img, tilt_deg, psi0,
@@ -1216,10 +1321,11 @@ def run_engines(images, apix_img: float, tilt_deg: np.ndarray, psi0: float, s, d
         oom = None
         try:
             results["progressive"] = align_by_progressive(images, apix_img, tilt_deg, psi0, s, dev, log, base=base)
-        except gpu.OutOfMemoryError as e:            # not silent: the job warns (a candidate of auto missing)
-            oom = str(e)[:200]
-        except (ValueError, RuntimeError) as e:
-            errors["progressive"] = str(e)[:300]
+        except (ValueError, RuntimeError) as e:      # out of GPU memory (gpu.device_oom) is not silent: the job warns
+            if gpu.device_oom(e):                    # (a candidate of auto missing)
+                oom = str(e)[:200]
+            else:
+                errors["progressive"] = str(e)[:300]
         if oom is not None:                          # (out of the except block: the failed attempt's tensors freed,
             gpu.release_after_oom()                  # so the free memory read is what the next engines have)
             free = gpu.mem_get_info(dev)[0] / 1e9 if gpu.is_gpu(dev) else float("nan")
@@ -1230,7 +1336,7 @@ def run_engines(images, apix_img: float, tilt_deg: np.ndarray, psi0: float, s, d
     if input_alignment is not None and "input" in want:
         results["input"] = input_alignment
     start = base or results.get("projection") or results.get("input")
-    ims = tq.prepared(images, apix_img, tq.HOLDOUT_APIX, dev)
+    ims = ims if ims is not None else tq.prepared(images, apix_img, tq.HOLDOUT_APIX, dev)
     thick = float(s.thickness_a)
     exclude_u = None
     if "xcorr" in want and base is not None:
@@ -1308,6 +1414,10 @@ def run_engines(images, apix_img: float, tilt_deg: np.ndarray, psi0: float, s, d
     best.info["engines"] = table
     best.info["engine_errors"] = errors
     best.info["engine_skipped"] = skipped
+    if axis_cl is not None:
+        best.info["axis_common_line"] = axis_cl
+        if axis_cl.get("adopted") and best.info.get("method") != "input":
+            best.info["psi_from"] = "common line"
     if beads is not None:
         best.info["bead_check"] = beads
     if base is not None:                             # tilts the coarse correlation could not link (tilt rejection)

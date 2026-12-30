@@ -1,0 +1,49 @@
+{
+ "record": "live-13508-044",
+ "commit": "c1b6481455aed6107cf70509ee5bce270ca67d00",
+ "date": "2026-12-28",
+ "source": "benchmark note initialmodel-runs.md, section 'The shift range when 2D classes are centred off their particles', EMPIAR-13508 (run at c1b648145; values from the run's own job summaries, run logs and score files)",
+ "what": "EMPIAR-13508 apoferritin, the first 120 movies, one Live session at its defaults in unattended mode (2D selection by the resolution rule, no person in the loop), then FitModel of PDB 7A4M assembly 1, Structor from the sequence (O stated) and RefineModel at their defaults on the sharpened map; MolProbity from Phenix 1.21.2",
+ "hardware": "two RTX A6000 48 GB of one workstation (Live session, GPUs 2,3); the model leg (FitModel, Structor, RefineModel) on one RTX A6000 of the same workstation; MolProbity (Phenix 1.21.2) on a cluster CPU node",
+ "interventions": 0,
+ "warnings": 0,
+ "wall_min": 33.8,
+ "initialmodel": {
+  "range_a": 21.1,
+  "map_model_fsc05_a": 5.78,
+  "duplicates_left_out": 728,
+  "classes_left_out_off_centre": 8,
+  "particles_left_out_of_percentile": 7574,
+  "particles_in": 29552
+ },
+ "refine3d": {
+  "resolution_a": 1.67,
+  "resolution_raw_a": 1.672,
+  "particles": 29167,
+  "duplicates_left_out": 385,
+  "symmetry": "O",
+  "map_model_fsc05_a": 1.675,
+  "correct": true,
+  "cc_mask": 0.885,
+  "sphericity_3dfsc": 0.997
+ },
+ "model_leg": {
+  "fitmodel_correlation": 0.745,
+  "fitmodel_copies": 1,
+  "fitmodel_hand": "as is",
+  "ca_rmsd_to_7a4m_a": 0.227,
+  "ca_pairs": 4126,
+  "sequence_identity": 1.0,
+  "refinemodel_cc_mask": 0.859,
+  "refinemodel_q_score": 0.852,
+  "molprobity_score": 0.61,
+  "clashscore": 0.29,
+  "ramachandran_favoured_pct": 98.72,
+  "ramachandran_outliers_pct": 0.44,
+  "rotamer_outliers_pct": 0.0
+ },
+ "not_in_this_record": "the Fig. 1a renders (micrograph, picks, 2D classes, map and model views, their contour levels) are of an earlier run until re-rendered from this session",
+ "session_s": 2025.8,
+ "final_map_s": 1966,
+ "rerun_note": "run again at c1b648145 (gate59 / gate63 change MotionCtf on this data set's refused gain); at 44a067e5b: Refine3D 1.68 A (1.676), 29,163 particles, map-model FSC 0.5 1.672 A, InitialModel duplicates 731, FitModel 0.746, MolProbity 0.58, 33.8 min"
+}

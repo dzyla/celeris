@@ -422,13 +422,27 @@ def test_defocus_with_a_tomogram_offset_and_the_export_notes(series_stacks, tmp_
     assert te.export_notes(tp300) == []
 
 
+def _settled(P, jid, timeout=60.0):
+    """Wait for the dashboard queue to finish an export, including time spent queued."""
+    import time
+    deadline = time.monotonic() + timeout
+    while True:
+        job = P.job(jid)
+        if job.status not in ("queued", "running"):
+            assert job.status == "finished", (job.status, P.summary_of(job))
+            return job
+        if time.monotonic() >= deadline:
+            pytest.fail(f"Export {jid} still {job.status} after {timeout}s: {P.summary_of(job)}")
+        time.sleep(0.1)
+
+
 def test_export_particles_job_writes_relion5_for_tomography(series_stacks):
     """The dashboard's Export particles job takes tomography particles (made through /api/project/new, run by the
     scheduler): RELION 5 files by the same writer as the API / MCP export, the per-particle stacks of a series
     extraction, IMPORT.txt with the RELION 5 commands; cryoSPARC and the single-particle settings are refused; it is a
     Next of a subtomogram refinement; stacks RELION would misread are refused at the input."""
     from fastapi.testclient import TestClient
-    from celeris import exportjob, jobinputs, scheduler, webapp, tomo_extract as te
+    from celeris import exportjob, jobinputs, webapp, tomo_extract as te
     P, reg, j3, n = series_stacks
     tp = TomoParticles.load(P, j3.id)
     c = TestClient(webapp.create(str(P.root) + "_web", project_dir=P.root))
@@ -450,9 +464,7 @@ def test_export_particles_job_writes_relion5_for_tomography(series_stacks):
     assert r.status_code == 200, r.text
     jid = int(r.json()["job"][:3])
     assert P.job(jid).params["format"] == "relion"
-    scheduler.run_job(P, jid, log=lambda *a: None)
-    job = P.job(jid)
-    assert job.status == "finished", P.summary_of(job)
+    job = _settled(P, jid)
     s = P.summary_of(job)
     star = P.abs(s["files"]["relion"])
     assert s["particles"] == tp.n and os.path.exists(star) and os.path.exists(P.abs(s["files"]["relion_optimisation_set"]))
@@ -472,15 +484,15 @@ def test_export_particles_job_writes_relion5_for_tomography(series_stacks):
                                                           settings={"format": "relion"}))
     assert r.status_code == 200, r.text
     jid2 = int(r.json()["job"][:3])
-    scheduler.run_job(P, jid2, log=lambda *a: None)
-    s2 = P.summary_of(P.job(jid2))
+    job2 = _settled(P, jid2)
+    s2 = P.summary_of(job2)
     rs = read_star(P.abs(s2["files"]["relion"]))["particles"]
     assert "rlnAngleRot" in rs and set(str(x) for x in rs["rlnImageName"]) <= set(names)
-    with open(os.path.join(P.job(jid2).path, "export", "IMPORT.txt"), encoding="utf-8") as f:
+    with open(os.path.join(job2.path, "export", "IMPORT.txt"), encoding="utf-8") as f:
         txt2 = f.read()                                    # the commands with this export's values
     assert f"--b 48 --crop {tr.BOX} --bin 1 --sym C1" in txt2 and "--particle_diameter 150" in txt2
     assert "mpirun -n 3 relion_refine_mpi --ios" in txt2 and "relion_refine --" not in txt2
-    assert P.summary_of(P.job(jid2))["images_of"] == P.job(j3.id).name           # the extraction holds the images
+    assert P.summary_of(job2)["images_of"] == P.job(j3.id).name           # the extraction holds the images
     assert "--healpix_order 4 --auto_local_healpix_order 4" in txt2 and "--ini_high" in txt2
     # a particle reconstruction of the series stacks, exported through the job too
     j5 = tomojobs.new_job(P, "TomoReconstructParticle", dict(stacks=j3.id), dict(sym="C1", diameter_a=150.0))
@@ -489,9 +501,9 @@ def test_export_particles_job_writes_relion5_for_tomography(series_stacks):
                                                           settings={"format": "relion"}))
     assert r.status_code == 200, r.text
     jid5 = int(r.json()["job"][:3])
-    scheduler.run_job(P, jid5, log=lambda *a: None)
-    s5 = P.summary_of(P.job(jid5))
-    assert P.job(jid5).status == "finished" and "rlnAngleRot" in read_star(P.abs(s5["files"]["relion"]))["particles"]
+    job5 = _settled(P, jid5)
+    s5 = P.summary_of(job5)
+    assert "rlnAngleRot" in read_star(P.abs(s5["files"]["relion"]))["particles"]
     # the New job form never fills the poses input of tomography particles with a single-particle alignment
     spa = P.new_job("Refine3D", dict(sym="C1"), ())
     P.set_status(spa, "finished", dict(resolution_a=4.0))

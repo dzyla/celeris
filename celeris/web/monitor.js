@@ -55,8 +55,8 @@
   }
   function drawHeader(b, d) {
     const L = d.last || {}, G = L.gpus || [], H = d.history || [];
-    const gpus = G.map((g, i) => `<span class="mg ${level(g.util)}" title="GPU ${g.index} ${E(g.name)}: ${pct(g.util)} busy, ${gb(g.mem_used_gb)} of ${gb(g.mem_total_gb)} GB${typeof g.temp_c === 'number' ? ', ' + g.temp_c + ' °C' : ''}${(g.jobs || []).length ? ' · ' + g.jobs.map(x => E(x.job)).join(', ') : ''}${g.slots ? ` · slots ${g.slots.used} of ${g.slots.limit}${g.slots.holders.length ? ': ' + g.slots.holders.map(h => E(h.what)).join(', ') : ''}${g.slots.foreign.length ? ' · another program: ' + g.slots.foreign.map(f => E(f.name)).join(', ') : ''}` : ''}">
-        ${spark(H.map(h => (h.gpu[i] || [])[0]), 100, 'u', 46, 18)}<b>${pct(g.util)}</b><small>${gb(g.mem_used_gb)}/${gb(g.mem_total_gb)} GB${g.slots && g.slots.used ? ` · ${g.slots.used}/${g.slots.limit}` : ''}</small></span>`).join('');
+    const gpus = G.map((g, i) => `<span class="mg ${level(g.util)}" title="${E(gname(g))}: ${pct(g.util)} busy, ${gb(g.mem_used_gb)} of ${gb(g.mem_total_gb)} GB${typeof g.temp_c === 'number' ? ', ' + g.temp_c + ' °C' : ''}${(g.jobs || []).length ? ' · ' + g.jobs.map(x => E(x.job)).join(', ') : ''}${g.slots ? ` · ${g.slots.used} of ${g.slots.limit} job slots on this GPU in use${g.slots.holders.length ? ': ' + g.slots.holders.map(h => E(h.what)).join(', ') : ''}${g.slots.foreign.length ? ' · another program: ' + g.slots.foreign.map(f => E(f.name)).join(', ') : ''}` : ''}">
+        ${spark(H.map(h => (h.gpu[i] || [])[0]), 100, 'u', 46, 18)}${G.some(x => x.vendor !== g.vendor) ? `<small class="mvend ${E(g.vendor || '')}">${E(vend(g).slice(0, 5))}</small>` : ''}<b>${pct(g.util)}</b><small>${gb(g.mem_used_gb)}/${gb(g.mem_total_gb)} GB${g.slots && g.slots.used ? ` · ${g.slots.used} of ${g.slots.limit} job${g.slots.limit === 1 ? '' : 's'}` : ''}</small></span>`).join('');
     const busy = G.reduce((m, g) => Math.max(m, typeof g.util === 'number' ? g.util : 0), 0);
     const sum = G.length > 1 ? `<span class="mg sum ${level(busy)}" title="${G.length} GPUs, the busiest ${pct(busy)} (click: each GPU)"><small>${G.length} GPUs</small><b>${pct(busy)}</b></span>` : '';
     b.innerHTML = (G.length ? `<small class="mgl">${G.length > 1 ? 'GPUs' : 'GPU'}</small>` + gpus + sum : '<span class="muted">no GPU</span>') +
@@ -109,15 +109,19 @@
     };
     tick();
   }
+  // a device's vendor tag and its own number: two vendors both have a device 0
+  const VEND = { nvidia: 'NVIDIA', intel: 'Intel', amd: 'AMD', apple: 'Apple' };
+  const vend = g => g.vendor ? (VEND[g.vendor] || g.vendor) : '';
+  const gname = g => `${vend(g) ? vend(g) + ' ' : ''}GPU ${g.index} ${g.name}`;
   function drawLocal(el, d) {
     const L = d.last || {}, G = L.gpus || [], H = d.history || [];
     const span = H.length > 1 ? H[H.length - 1].t - H[0].t : 0;
-    const gpuRows = G.map((g, i) => `<tr><td><b>${g.index}</b> ${E(g.name)}</td>
+    const gpuRows = G.map((g, i) => `<tr><td>${vend(g) ? `<span class="mvend ${E(g.vendor)}">${E(vend(g))}</span> ` : ''}<b>${g.index}</b> ${E(g.name)}</td>
         <td>${bar(g.util, 100, level(g.util))}<span class="mv">${pct(g.util)}</span>${spark(H.map(h => (h.gpu[i] || [])[0]), 100, 'u')}</td>
         <td>${bar(g.mem_used_gb, g.mem_total_gb, level(100 * (g.mem_used_gb || 0) / (g.mem_total_gb || 1)))}<span class="mv">${gb(g.mem_used_gb)} / ${gb(g.mem_total_gb)} GB</span>${spark(H.map(h => (h.gpu[i] || [])[1]), g.mem_total_gb, 'm')}</td>
         <td>${typeof g.temp_c === 'number' ? g.temp_c + ' °C' : '–'}</td><td>${typeof g.power_w === 'number' ? Math.round(g.power_w) + (g.power_limit_w ? ' / ' + Math.round(g.power_limit_w) : '') + ' W' : '–'}</td>
         <td>${(g.jobs || []).length ? g.jobs.map(x => `<a href="#${E(x.job.slice(0, 3))}" title="${E(x.type)}${x.pid ? ', process ' + x.pid : ''}">${E(x.job)}</a>${x.mem_gb ? ` <span class="muted">${gb(x.mem_gb)} GB</span>` : ''}`).join('<br>')
-          : g.procs ? `<span class="muted">${g.procs} other process${g.procs > 1 ? 'es' : ''}</span>` : '<span class="muted">none</span>'}${g.slots ? `<br><span class="muted">slots ${g.slots.used} of ${g.slots.limit}${g.slots.excluded ? ', left out' : ''}</span>${g.slots.holders.map(h => `<br><span class="muted">${E(h.what)}</span>`).join('')}${g.slots.foreign.map(f => `<br><span class="err">${E(f.name)}${f.user ? ' of ' + E(f.user) : ''}, ${gb(f.mem_gb)} GB</span>`).join('')}` : ''}</td></tr>`).join('');
+          : g.procs ? `<span class="muted">${g.procs} other process${g.procs > 1 ? 'es' : ''}</span>` : g.procs_known === false ? '<span class="muted">per-process use not available</span>' : '<span class="muted">none</span>'}${g.slots ? `<br><span class="muted">slots ${g.slots.used} of ${g.slots.limit}${g.slots.excluded ? ', left out' : ''}</span>${g.slots.holders.map(h => `<br><span class="muted">${E(h.what)}</span>`).join('')}${g.slots.foreign.map(f => `<br><span class="err">${E(f.name)}${f.user ? ' of ' + E(f.user) : ''}, ${gb(f.mem_gb)} GB</span>`).join('')}` : ''}</td></tr>`).join('');
     const disks = (d.disks || []).map(k => `<span title="${E(k.path)}"><b>${E(k.label)}</b> ${size(k.free_gb)} free of ${size(k.total_gb)}</span>`).join(' · ');
     el.innerHTML = `${G.length ? `<table class="mtab"><tr><td>GPU</td><td>Busy</td><td>Memory</td><td>Temp.</td><td>Power</td><td>Jobs</td></tr>${gpuRows}</table>`
         : '<p class="muted">No GPU detected on this machine.</p>'}
@@ -133,7 +137,7 @@
     el.innerHTML = ls.map(l => `<div class="vcard mlane"><h3>${E(l.lane)} <span class="muted">${E(l.kind || '')}${l.poll_s ? ` · asked every ${l.poll_s} s` : ''}</span></h3>
       <table class="mtab"><tr><td>Job</td><td>State</td><td>Waited</td><td>Running</td><td>Node</td><td>Its GPUs</td><td>CPU / memory</td></tr>${l.jobs.map(x => {
         const S = x.samples || [], s = S[S.length - 1] || null, G = (s && s.gpus) || [];
-        const gpus = G.length ? G.map((g, i) => `<div class="mng" title="${E(g.name)}${typeof g.temp_c === 'number' ? ', ' + g.temp_c + ' °C' : ''}${typeof g.power_w === 'number' ? ', ' + Math.round(g.power_w) + ' W' : ''}"><span class="mv">${g.index}: ${pct(g.util)} · ${gb(g.mem_used_gb)}/${gb(g.mem_total_gb)} GB</span>${spark(S.map(t => ((t.gpus || [])[i] || {}).util), 100, 'u', 60, 16)}</div>`).join('')
+        const gpus = G.length ? G.map((g, i) => `<div class="mng" title="${E(g.name)}${typeof g.temp_c === 'number' ? ', ' + g.temp_c + ' °C' : ''}${typeof g.power_w === 'number' ? ', ' + Math.round(g.power_w) + ' W' : ''}"><span class="mv">${vend(g) ? E(vend(g)) + ' ' : ''}${g.index}: ${pct(g.util)} · ${gb(g.mem_used_gb)}/${gb(g.mem_total_gb)} GB</span>${spark(S.map(t => ((t.gpus || [])[i] || {}).util), 100, 'u', 60, 16)}</div>`).join('')
           : s ? '<span class="muted">none seen</span>' : '<span class="muted">–</span>';
         const cpu = s ? `<div><span class="mv">job ${typeof s.job_cores === 'number' ? s.job_cores.toFixed(1) : '–'} of ${x.host_cpus || '?'} cores · node load ${(s.load || [])[0] ?? '–'}</span>${spark(S.map(t => t.job_cores), x.host_cpus || 1, 'u', 60, 16)}</div>
             <div><span class="mv">job ${gb(s.job_mem_gb)} GB · node ${gb(s.mem_used_gb)}/${gb(s.mem_total_gb)} GB</span></div>

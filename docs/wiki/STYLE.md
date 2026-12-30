@@ -58,8 +58,9 @@ A page should teach, not repeat. When another page owns a topic (Ewald sphere: [
 
 - Neutral scientific style, complete sentences, present tense. The page describes the software as it is. Do not
   write "new", "added", "improved", "now", "as before", "since <date>", "jobs made before ... keep", "the earlier
-  default". The settings migration keeps old jobs working; the wiki does not narrate it.
-- Numbers come with their data set and conditions: "EMPIAR-10204, 4,452 particles, box 256 at 1.06 Å/px: 2.99 Å".
+  default"; the wiki does not narrate how settings of older jobs are read.
+- Numbers come with their data set and conditions: "153,345 β-galactosidase particles, Refine3D at its defaults: 2.65 Å
+  on each of the 30 GPU set-ups on which it ran".
   Name a public data set with its accession (EMPIAR-, EMD-, PDB ID) at its first mention on each page. Data without a
   public accession ("one of our data sets", "an unpublished set", "a test set") are not evidence on a public page:
   describe a simulation instead, or leave the number out.

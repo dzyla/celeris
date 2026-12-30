@@ -1,0 +1,1612 @@
+{
+  "chain": {
+    "betagal": {
+      "shared_wall_s": 186.3,
+      "extracted": 6119,
+      "routes": {
+        "A": {
+          "particles": 6050,
+          "resolution_a": 2.93,
+          "mm_fsc05_a": 2.971,
+          "cc_mask": 0.7713,
+          "vs_emdb_a": 3.02,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.997,
+          "pass": true,
+          "wall_s": 615.1,
+          "interventions": [],
+          "review": {
+            "refine3d_A": [
+              "pad1_references"
+            ]
+          }
+        },
+        "B1": {
+          "particles": 5080,
+          "resolution_a": 2.93,
+          "mm_fsc05_a": 2.98,
+          "cc_mask": 0.7614,
+          "vs_emdb_a": 3.02,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.997,
+          "pass": true,
+          "wall_s": 399.3,
+          "interventions": [],
+          "review": {
+            "refine3d_B1": [
+              "pad1_references"
+            ]
+          }
+        },
+        "B2": {
+          "particles": 5138,
+          "resolution_a": 2.93,
+          "mm_fsc05_a": 2.97,
+          "cc_mask": 0.7669,
+          "vs_emdb_a": 2.99,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.997,
+          "pass": true,
+          "wall_s": 361.4,
+          "interventions": [],
+          "review": {
+            "refine3d_B2": [
+              "pad1_references"
+            ]
+          }
+        },
+        "R": {
+          "particles": 2175,
+          "resolution_a": 3.29,
+          "mm_fsc05_a": 3.273,
+          "cc_mask": 0.6003,
+          "vs_emdb_a": 3.32,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.997,
+          "pass": true,
+          "wall_s": 348.0,
+          "interventions": [],
+          "review": {
+            "refine3d_R": [
+              "pad1_references"
+            ]
+          }
+        },
+        "B3": {
+          "particles": 5042,
+          "resolution_a": 2.93,
+          "mm_fsc05_a": 2.982,
+          "cc_mask": 0.7616,
+          "vs_emdb_a": 3.02,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.997,
+          "pass": true,
+          "wall_s": 417.9,
+          "interventions": [],
+          "review": {
+            "refine3d_R": [
+              "pad1_references"
+            ],
+            "refine3d_B3": [
+              "pad1_references"
+            ]
+          }
+        },
+        "C": {
+          "particles": 4790,
+          "resolution_a": 2.97,
+          "mm_fsc05_a": 2.997,
+          "cc_mask": 0.749,
+          "vs_emdb_a": 3.02,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.997,
+          "pass": true,
+          "wall_s": 567.2,
+          "interventions": [],
+          "review": {
+            "refine3d_C": [
+              "pad1_references"
+            ]
+          }
+        }
+      },
+      "totals": {
+        "job_seconds": 2839.1,
+        "gpu_hours": 0.656,
+        "wall_s": 3191.2,
+        "jobs": 25,
+        "failures": 0,
+        "waits": 0
+      },
+      "elapsed_s": 3191.2,
+      "env": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "host": "<host 1>",
+      "started": "2026-12-24 20:17:33",
+      "interventions": [],
+      "stages": {
+        "import": {
+          "seconds": 0.5,
+          "particles": null,
+          "resolution_a": null
+        },
+        "motion": {
+          "seconds": 74.5,
+          "particles": null,
+          "resolution_a": null
+        },
+        "pick": {
+          "seconds": 23.2,
+          "particles": null,
+          "resolution_a": null
+        },
+        "extract": {
+          "seconds": 27.0,
+          "particles": 6119,
+          "resolution_a": null
+        },
+        "class2d": {
+          "seconds": 48.5,
+          "particles": 6119,
+          "resolution_a": null
+        },
+        "initialmodel_A": {
+          "seconds": 317.9,
+          "particles": 6052,
+          "resolution_a": 5.77
+        },
+        "refine3d_A": {
+          "seconds": 217.1,
+          "particles": 6050,
+          "resolution_a": 2.93
+        },
+        "sharpen_A": {
+          "seconds": 73.5,
+          "particles": null,
+          "resolution_a": 2.93
+        },
+        "hetero_B1": {
+          "seconds": 117.5,
+          "particles": 6050,
+          "resolution_a": null
+        },
+        "refine3d_B1": {
+          "seconds": 203.2,
+          "particles": 5080,
+          "resolution_a": 2.93
+        },
+        "sharpen_B1": {
+          "seconds": 73.6,
+          "particles": null,
+          "resolution_a": 2.93
+        },
+        "sieve_B2": {
+          "seconds": 82.5,
+          "particles": 5138,
+          "resolution_a": 2.95
+        },
+        "refine3d_B2": {
+          "seconds": 197.5,
+          "particles": 5138,
+          "resolution_a": 2.93
+        },
+        "sharpen_B2": {
+          "seconds": 75.4,
+          "particles": null,
+          "resolution_a": 2.93
+        },
+        "select_R": {
+          "seconds": 0.2,
+          "particles": 2178,
+          "resolution_a": null
+        },
+        "initialmodel_R": {
+          "seconds": 90.6,
+          "particles": 2175,
+          "resolution_a": 5.77
+        },
+        "refine3d_R": {
+          "seconds": 171.3,
+          "particles": 2175,
+          "resolution_a": 3.29
+        },
+        "sharpen_R": {
+          "seconds": 78.1,
+          "particles": null,
+          "resolution_a": 3.29
+        },
+        "hetero_B3": {
+          "seconds": 120.9,
+          "particles": 6050,
+          "resolution_a": null
+        },
+        "refine3d_B3": {
+          "seconds": 206.4,
+          "particles": 5042,
+          "resolution_a": 2.93
+        },
+        "sharpen_B3": {
+          "seconds": 85.2,
+          "particles": null,
+          "resolution_a": 2.93
+        },
+        "select_C": {
+          "seconds": 11.0,
+          "particles": 4806,
+          "resolution_a": null
+        },
+        "initialmodel_C": {
+          "seconds": 244.6,
+          "particles": 4790,
+          "resolution_a": 5.77
+        },
+        "refine3d_C": {
+          "seconds": 208.2,
+          "particles": 4790,
+          "resolution_a": 2.97
+        },
+        "sharpen_C": {
+          "seconds": 90.7,
+          "particles": null,
+          "resolution_a": 2.97
+        }
+      }
+    },
+    "t20s": {
+      "shared_wall_s": 439.8,
+      "extracted": 13209,
+      "routes": {
+        "A": {
+          "particles": 12374,
+          "resolution_a": 2.94,
+          "mm_fsc05_a": 2.975,
+          "cc_mask": 0.8069,
+          "vs_emdb_a": 3.16,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.982,
+          "pass": true,
+          "wall_s": 712.0,
+          "interventions": [],
+          "review": {
+            "refine3d_A": [
+              "class_check"
+            ]
+          }
+        },
+        "B1": {
+          "particles": 1418,
+          "resolution_a": 3.61,
+          "mm_fsc05_a": 3.604,
+          "cc_mask": 0.6908,
+          "vs_emdb_a": 3.83,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": false,
+          "ref": 2.982,
+          "pass": false,
+          "wall_s": 269.5,
+          "interventions": [],
+          "review": {}
+        },
+        "B2": {
+          "particles": 8911,
+          "resolution_a": 2.91,
+          "mm_fsc05_a": 2.96,
+          "cc_mask": 0.814,
+          "vs_emdb_a": 3.13,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.982,
+          "pass": true,
+          "wall_s": 225.4,
+          "interventions": [],
+          "review": {}
+        },
+        "R": {
+          "particles": 8642,
+          "resolution_a": 2.96,
+          "mm_fsc05_a": 3.099,
+          "cc_mask": 0.8038,
+          "vs_emdb_a": 3.21,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.982,
+          "pass": true,
+          "wall_s": 550.9,
+          "interventions": [],
+          "review": {}
+        },
+        "B3": {
+          "particles": 2981,
+          "resolution_a": 3.32,
+          "mm_fsc05_a": 3.333,
+          "cc_mask": 0.756,
+          "vs_emdb_a": 3.54,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": false,
+          "ref": 2.982,
+          "pass": false,
+          "wall_s": 275.1,
+          "interventions": [],
+          "review": {}
+        },
+        "C": {
+          "particles": 10133,
+          "resolution_a": 2.96,
+          "mm_fsc05_a": 2.982,
+          "cc_mask": 0.8068,
+          "vs_emdb_a": 3.18,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.982,
+          "pass": true,
+          "wall_s": 599.4,
+          "interventions": [],
+          "review": {}
+        }
+      },
+      "totals": {
+        "job_seconds": 3014.5,
+        "gpu_hours": 0.779,
+        "wall_s": 3305.5,
+        "jobs": 25,
+        "failures": 0,
+        "waits": 0
+      },
+      "elapsed_s": 3305.5,
+      "env": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "host": "<host 1>",
+      "started": "2026-12-24 19:22:11",
+      "interventions": [],
+      "stages": {
+        "import": {
+          "seconds": 0.6,
+          "particles": null,
+          "resolution_a": null
+        },
+        "motion": {
+          "seconds": 120.6,
+          "particles": null,
+          "resolution_a": null
+        },
+        "pick": {
+          "seconds": 27.0,
+          "particles": null,
+          "resolution_a": null
+        },
+        "extract": {
+          "seconds": 24.2,
+          "particles": 13209,
+          "resolution_a": null
+        },
+        "class2d": {
+          "seconds": 253.6,
+          "particles": 13209,
+          "resolution_a": null
+        },
+        "initialmodel_A": {
+          "seconds": 516.5,
+          "particles": 12387,
+          "resolution_a": 5.83
+        },
+        "refine3d_A": {
+          "seconds": 147.9,
+          "particles": 12374,
+          "resolution_a": 2.94
+        },
+        "sharpen_A": {
+          "seconds": 40.6,
+          "particles": null,
+          "resolution_a": 2.94
+        },
+        "hetero_B1": {
+          "seconds": 136.7,
+          "particles": 12374,
+          "resolution_a": null
+        },
+        "refine3d_B1": {
+          "seconds": 84.8,
+          "particles": 1418,
+          "resolution_a": 3.61
+        },
+        "sharpen_B1": {
+          "seconds": 42.1,
+          "particles": null,
+          "resolution_a": 3.61
+        },
+        "sieve_B2": {
+          "seconds": 61.6,
+          "particles": 8911,
+          "resolution_a": 2.96
+        },
+        "refine3d_B2": {
+          "seconds": 120.1,
+          "particles": 8911,
+          "resolution_a": 2.91
+        },
+        "sharpen_B2": {
+          "seconds": 38.6,
+          "particles": null,
+          "resolution_a": 2.91
+        },
+        "select_R": {
+          "seconds": 0.4,
+          "particles": 8794,
+          "resolution_a": null
+        },
+        "initialmodel_R": {
+          "seconds": 370.3,
+          "particles": 8649,
+          "resolution_a": 5.83
+        },
+        "refine3d_R": {
+          "seconds": 128.7,
+          "particles": 8642,
+          "resolution_a": 2.96
+        },
+        "sharpen_R": {
+          "seconds": 39.7,
+          "particles": null,
+          "resolution_a": 2.96
+        },
+        "hetero_B3": {
+          "seconds": 144.3,
+          "particles": 12374,
+          "resolution_a": null
+        },
+        "refine3d_B3": {
+          "seconds": 103.3,
+          "particles": 2981,
+          "resolution_a": 3.32
+        },
+        "sharpen_B3": {
+          "seconds": 19.1,
+          "particles": null,
+          "resolution_a": 3.32
+        },
+        "select_C": {
+          "seconds": 10.1,
+          "particles": 10401,
+          "resolution_a": null
+        },
+        "initialmodel_C": {
+          "seconds": 410.7,
+          "particles": 10142,
+          "resolution_a": 5.83
+        },
+        "refine3d_C": {
+          "seconds": 133.8,
+          "particles": 10133,
+          "resolution_a": 2.96
+        },
+        "sharpen_C": {
+          "seconds": 39.2,
+          "particles": null,
+          "resolution_a": 2.96
+        }
+      }
+    },
+    "10028": {
+      "shared_wall_s": 769.7,
+      "extracted": 13836,
+      "routes": {
+        "A": {
+          "particles": 13747,
+          "resolution_a": 3.94,
+          "mm_fsc05_a": 4.094,
+          "cc_mask": 0.8002,
+          "vs_emdb_a": 3.94,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 4.134,
+          "pass": true,
+          "wall_s": 1183.1,
+          "interventions": [],
+          "review": {
+            "refine3d_A": [
+              "pad1_references"
+            ]
+          }
+        },
+        "B1": {
+          "particles": 12407,
+          "resolution_a": 3.92,
+          "mm_fsc05_a": 4.113,
+          "cc_mask": 0.7999,
+          "vs_emdb_a": 3.94,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 4.134,
+          "pass": true,
+          "wall_s": 1459.6,
+          "interventions": [],
+          "review": {
+            "refine3d_B1": [
+              "pad1_references"
+            ]
+          }
+        },
+        "B2": {
+          "particles": 11675,
+          "resolution_a": 3.94,
+          "mm_fsc05_a": 4.1,
+          "cc_mask": 0.8009,
+          "vs_emdb_a": 3.94,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 4.134,
+          "pass": true,
+          "wall_s": 492.9,
+          "interventions": [],
+          "review": {
+            "refine3d_B2": [
+              "pad1_references"
+            ]
+          }
+        },
+        "R": {
+          "particles": 8656,
+          "resolution_a": 4.07,
+          "mm_fsc05_a": 4.363,
+          "cc_mask": 0.7835,
+          "vs_emdb_a": 4.1,
+          "docking": "dock",
+          "U": false,
+          "C": true,
+          "Q": true,
+          "ref": 4.134,
+          "pass": false,
+          "wall_s": 1073.5,
+          "interventions": [
+            "select_R [decision] select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+          ],
+          "review": {
+            "refine3d_R": [
+              "pad1_references"
+            ]
+          }
+        },
+        "B3": {
+          "particles": 12406,
+          "resolution_a": 3.92,
+          "mm_fsc05_a": 4.118,
+          "cc_mask": 0.7992,
+          "vs_emdb_a": 3.94,
+          "docking": "dock",
+          "U": false,
+          "C": true,
+          "Q": true,
+          "ref": 4.134,
+          "pass": false,
+          "wall_s": 1458.0,
+          "interventions": [
+            "select_R [decision] select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+          ],
+          "review": {
+            "refine3d_B3": [
+              "pad1_references"
+            ],
+            "refine3d_R": [
+              "pad1_references"
+            ]
+          }
+        },
+        "C": {
+          "particles": 11661,
+          "resolution_a": 3.97,
+          "mm_fsc05_a": 4.134,
+          "cc_mask": 0.7987,
+          "vs_emdb_a": 3.97,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 4.134,
+          "pass": true,
+          "wall_s": 1130.1,
+          "interventions": [],
+          "review": {
+            "refine3d_C": [
+              "pad1_references"
+            ]
+          }
+        }
+      },
+      "totals": {
+        "job_seconds": 7502.0,
+        "gpu_hours": 1.947,
+        "wall_s": 7878.6,
+        "jobs": 25,
+        "failures": 0,
+        "waits": 0
+      },
+      "elapsed_s": 7878.6,
+      "env": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "host": "<host 1>",
+      "started": "2026-12-24 15:57:24",
+      "interventions": [
+        "select_R [decision] select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+      ],
+      "stages": {
+        "import": {
+          "seconds": 0.8,
+          "particles": null,
+          "resolution_a": null
+        },
+        "motion": {
+          "seconds": 369.6,
+          "particles": null,
+          "resolution_a": null
+        },
+        "pick": {
+          "seconds": 71.7,
+          "particles": null,
+          "resolution_a": null
+        },
+        "extract": {
+          "seconds": 61.0,
+          "particles": 13836,
+          "resolution_a": null
+        },
+        "class2d": {
+          "seconds": 255.8,
+          "particles": 13836,
+          "resolution_a": null
+        },
+        "initialmodel_A": {
+          "seconds": 761.4,
+          "particles": 13749,
+          "resolution_a": 5.91
+        },
+        "refine3d_A": {
+          "seconds": 331.8,
+          "particles": 13747,
+          "resolution_a": 3.94
+        },
+        "sharpen_A": {
+          "seconds": 83.1,
+          "particles": null,
+          "resolution_a": 3.94
+        },
+        "hetero_B1": {
+          "seconds": 1061.6,
+          "particles": 13747,
+          "resolution_a": null
+        },
+        "refine3d_B1": {
+          "seconds": 310.5,
+          "particles": 12407,
+          "resolution_a": 3.92
+        },
+        "sharpen_B1": {
+          "seconds": 81.9,
+          "particles": null,
+          "resolution_a": 3.92
+        },
+        "sieve_B2": {
+          "seconds": 114.5,
+          "particles": 11675,
+          "resolution_a": 3.97
+        },
+        "refine3d_B2": {
+          "seconds": 291.6,
+          "particles": 11675,
+          "resolution_a": 3.94
+        },
+        "sharpen_B2": {
+          "seconds": 81.0,
+          "particles": null,
+          "resolution_a": 3.94
+        },
+        "select_R": {
+          "seconds": 0.2,
+          "particles": 8658,
+          "resolution_a": null
+        },
+        "initialmodel_R": {
+          "seconds": 710.9,
+          "particles": 8656,
+          "resolution_a": 5.91
+        },
+        "refine3d_R": {
+          "seconds": 264.9,
+          "particles": 8656,
+          "resolution_a": 4.07
+        },
+        "sharpen_R": {
+          "seconds": 84.0,
+          "particles": null,
+          "resolution_a": 4.07
+        },
+        "hetero_B3": {
+          "seconds": 1065.8,
+          "particles": 13747,
+          "resolution_a": null
+        },
+        "refine3d_B3": {
+          "seconds": 305.0,
+          "particles": 12406,
+          "resolution_a": 3.92
+        },
+        "sharpen_B3": {
+          "seconds": 80.8,
+          "particles": null,
+          "resolution_a": 3.92
+        },
+        "select_C": {
+          "seconds": 11.1,
+          "particles": 11674,
+          "resolution_a": null
+        },
+        "initialmodel_C": {
+          "seconds": 724.8,
+          "particles": 11661,
+          "resolution_a": 5.91
+        },
+        "refine3d_C": {
+          "seconds": 297.5,
+          "particles": 11661,
+          "resolution_a": 3.97
+        },
+        "sharpen_C": {
+          "seconds": 80.7,
+          "particles": null,
+          "resolution_a": 3.97
+        }
+      }
+    },
+    "10345": {
+      "shared_wall_s": 680.7,
+      "extracted": 35459,
+      "routes": {
+        "A": {
+          "particles": 29472,
+          "resolution_a": 20.39,
+          "mm_fsc05_a": 13.64,
+          "cc_mask": 0.287,
+          "vs_emdb_a": 48.42,
+          "docking": "fitmodel",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": 6.054,
+          "pass": false,
+          "wall_s": 922.7,
+          "interventions": [],
+          "review": {
+            "refine3d_A": [
+              "half_sets",
+              "class_check",
+              "mask_correlates"
+            ],
+            "initialmodel_A": [
+              "mask_correlates"
+            ]
+          }
+        },
+        "B1": {
+          "particles": 12915,
+          "resolution_a": 22.79,
+          "mm_fsc05_a": 13.692,
+          "cc_mask": 0.2015,
+          "vs_emdb_a": 48.42,
+          "docking": "fitmodel",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": 6.054,
+          "pass": false,
+          "wall_s": 328.2,
+          "interventions": [],
+          "review": {
+            "hetero_B1": [
+              "mask_correlates"
+            ],
+            "refine3d_B1": [
+              "mask_correlates"
+            ]
+          }
+        },
+        "B2": {
+          "particles": 28812,
+          "resolution_a": 20.39,
+          "mm_fsc05_a": 13.623,
+          "cc_mask": 0.2878,
+          "vs_emdb_a": 48.42,
+          "docking": "fitmodel",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": 6.054,
+          "pass": false,
+          "wall_s": 219.2,
+          "interventions": [],
+          "review": {
+            "refine3d_B2": [
+              "half_sets",
+              "class_check",
+              "mask_correlates"
+            ]
+          }
+        },
+        "R": {
+          "particles": 27798,
+          "resolution_a": 20.39,
+          "mm_fsc05_a": 16.489,
+          "cc_mask": 0.2174,
+          "vs_emdb_a": 38.74,
+          "docking": "fitmodel",
+          "U": false,
+          "C": false,
+          "Q": false,
+          "ref": 6.054,
+          "pass": false,
+          "wall_s": 825.6,
+          "interventions": [
+            "select_R [decision] select rule relaxed to 20.0 A: at 10.0 A it kept fewer than 3 classes"
+          ],
+          "review": {
+            "initialmodel_R": [
+              "mask_correlates"
+            ],
+            "refine3d_R": [
+              "class_check",
+              "mask_correlates"
+            ]
+          }
+        },
+        "B3": {
+          "particles": 12955,
+          "resolution_a": 22.79,
+          "mm_fsc05_a": 14.12,
+          "cc_mask": 0.1597,
+          "vs_emdb_a": 43.04,
+          "docking": "fitmodel",
+          "U": false,
+          "C": false,
+          "Q": false,
+          "ref": 6.054,
+          "pass": false,
+          "wall_s": 363.7,
+          "interventions": [
+            "select_R [decision] select rule relaxed to 20.0 A: at 10.0 A it kept fewer than 3 classes"
+          ],
+          "review": {
+            "initialmodel_R": [
+              "mask_correlates"
+            ],
+            "refine3d_R": [
+              "class_check",
+              "mask_correlates"
+            ],
+            "hetero_B3": [
+              "mask_correlates"
+            ],
+            "refine3d_B3": [
+              "mask_correlates"
+            ]
+          }
+        },
+        "C": {
+          "particles": 12612,
+          "resolution_a": 5.1,
+          "mm_fsc05_a": 6.054,
+          "cc_mask": 0.5481,
+          "vs_emdb_a": 6.15,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 6.054,
+          "pass": true,
+          "wall_s": 636.9,
+          "interventions": [],
+          "review": {
+            "refine3d_C": [
+              "class_check"
+            ]
+          }
+        }
+      },
+      "totals": {
+        "job_seconds": 3906.3,
+        "gpu_hours": 1.02,
+        "wall_s": 4375.5,
+        "jobs": 25,
+        "failures": 0,
+        "waits": 0
+      },
+      "elapsed_s": 4375.5,
+      "env": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "host": "<host 1>",
+      "started": "2026-12-24 18:08:57",
+      "interventions": [
+        "select_R [decision] select rule relaxed to 20.0 A: at 10.0 A it kept fewer than 3 classes"
+      ],
+      "stages": {
+        "import": {
+          "seconds": 1.2,
+          "particles": null,
+          "resolution_a": null
+        },
+        "motion": {
+          "seconds": 493.7,
+          "particles": null,
+          "resolution_a": null
+        },
+        "pick": {
+          "seconds": 65.1,
+          "particles": null,
+          "resolution_a": null
+        },
+        "extract": {
+          "seconds": 57.7,
+          "particles": 35459,
+          "resolution_a": null
+        },
+        "class2d": {
+          "seconds": 47.2,
+          "particles": 35459,
+          "resolution_a": null
+        },
+        "initialmodel_A": {
+          "seconds": 718.9,
+          "particles": 29758,
+          "resolution_a": 19.37
+        },
+        "refine3d_A": {
+          "seconds": 162.1,
+          "particles": 29472,
+          "resolution_a": 20.39
+        },
+        "sharpen_A": {
+          "seconds": 36.0,
+          "particles": null,
+          "resolution_a": 20.39
+        },
+        "hetero_B1": {
+          "seconds": 175.1,
+          "particles": 29472,
+          "resolution_a": null
+        },
+        "refine3d_B1": {
+          "seconds": 112.1,
+          "particles": 12915,
+          "resolution_a": 22.79
+        },
+        "sharpen_B1": {
+          "seconds": 36.0,
+          "particles": null,
+          "resolution_a": 22.79
+        },
+        "sieve_B2": {
+          "seconds": 22.9,
+          "particles": 28812,
+          "resolution_a": 20.39
+        },
+        "refine3d_B2": {
+          "seconds": 152.4,
+          "particles": 28812,
+          "resolution_a": 20.39
+        },
+        "sharpen_B2": {
+          "seconds": 38.1,
+          "particles": null,
+          "resolution_a": 20.39
+        },
+        "select_R": {
+          "seconds": 0.2,
+          "particles": 31037,
+          "resolution_a": null
+        },
+        "initialmodel_R": {
+          "seconds": 615.0,
+          "particles": 27954,
+          "resolution_a": 20.39
+        },
+        "refine3d_R": {
+          "seconds": 155.9,
+          "particles": 27798,
+          "resolution_a": 20.39
+        },
+        "sharpen_R": {
+          "seconds": 42.7,
+          "particles": null,
+          "resolution_a": 20.39
+        },
+        "hetero_B3": {
+          "seconds": 188.2,
+          "particles": 29472,
+          "resolution_a": null
+        },
+        "refine3d_B3": {
+          "seconds": 123.1,
+          "particles": 12955,
+          "resolution_a": 22.79
+        },
+        "sharpen_B3": {
+          "seconds": 43.7,
+          "particles": null,
+          "resolution_a": 22.79
+        },
+        "select_C": {
+          "seconds": 14.4,
+          "particles": 13056,
+          "resolution_a": null
+        },
+        "initialmodel_C": {
+          "seconds": 399.4,
+          "particles": 12626,
+          "resolution_a": 7.75
+        },
+        "refine3d_C": {
+          "seconds": 169.2,
+          "particles": 12612,
+          "resolution_a": 5.1
+        },
+        "sharpen_C": {
+          "seconds": 36.0,
+          "particles": null,
+          "resolution_a": 5.1
+        }
+      }
+    },
+    "10444": {
+      "shared_wall_s": 779.9,
+      "extracted": 84395,
+      "routes": {
+        "A": {
+          "particles": 58249,
+          "resolution_a": 3.21,
+          "mm_fsc05_a": 7.542,
+          "cc_mask": 0.5995,
+          "vs_emdb_a": 3.43,
+          "docking": "dock",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": null,
+          "pass": false,
+          "wall_s": 14142.0,
+          "interventions": [],
+          "review": {
+            "refine3d_A": [
+              "class_check"
+            ],
+            "initialmodel_A": [
+              "class_check",
+              "duplicates"
+            ]
+          }
+        },
+        "B1": {
+          "particles": 16699,
+          "resolution_a": 3.47,
+          "mm_fsc05_a": 7.664,
+          "cc_mask": 0.4388,
+          "vs_emdb_a": 5.98,
+          "docking": "dock",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": null,
+          "pass": false,
+          "wall_s": 604.1,
+          "interventions": [],
+          "review": {
+            "hetero_B1": [
+              "anisotropy_unsized"
+            ],
+            "refine3d_B1": [
+              "class_check",
+              "anisotropy"
+            ]
+          }
+        },
+        "B2": {
+          "particles": 58098,
+          "resolution_a": 3.21,
+          "mm_fsc05_a": 7.473,
+          "cc_mask": 0.599,
+          "vs_emdb_a": 3.4,
+          "docking": "dock",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": null,
+          "pass": false,
+          "wall_s": 902.8,
+          "interventions": [],
+          "review": {
+            "refine3d_B2": [
+              "class_check"
+            ]
+          }
+        },
+        "R": {
+          "particles": 49933,
+          "resolution_a": 3.11,
+          "mm_fsc05_a": 3.19,
+          "cc_mask": 0.662,
+          "vs_emdb_a": 3.28,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 3.19,
+          "pass": true,
+          "wall_s": 3419.3,
+          "interventions": [],
+          "review": {},
+          "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+          "lsf_job": "97080",
+          "card": "NVIDIA RTX A5000"
+        },
+        "B3": {
+          "particles": 27775,
+          "resolution_a": 3.25,
+          "mm_fsc05_a": 6.559,
+          "cc_mask": 0.6438,
+          "vs_emdb_a": 3.4,
+          "docking": "dock",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": 3.19,
+          "pass": false,
+          "wall_s": 545.6,
+          "interventions": [],
+          "review": {
+            "hetero_B3": [
+              "anisotropy"
+            ],
+            "refine3d_B3": [
+              "class_check",
+              "anisotropy"
+            ]
+          },
+          "commit": "44a067e5b9fc34cffa9d682b5e6a558d02f01b82",
+          "lsf_job": "97080",
+          "card": "NVIDIA RTX A5000"
+        },
+        "C": {
+          "particles": 59193,
+          "resolution_a": 3.15,
+          "mm_fsc05_a": 6.429,
+          "cc_mask": 0.6211,
+          "vs_emdb_a": 3.32,
+          "docking": "dock",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": null,
+          "pass": false,
+          "wall_s": 14015.5,
+          "interventions": [],
+          "review": {
+            "initialmodel_C": [
+              "duplicates"
+            ],
+            "refine3d_C": [
+              "class_check"
+            ]
+          }
+        }
+      },
+      "totals": {
+        "job_seconds": 35469.7,
+        "gpu_hours": 9.749,
+        "wall_s": 35823.8,
+        "jobs": 25,
+        "failures": 0,
+        "waits": 0
+      },
+      "elapsed_s": 35823.8,
+      "env": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "host": "<host 1>",
+      "started": "2026-12-24 15:26:59",
+      "interventions": [],
+      "stages": {
+        "import": {
+          "seconds": 1.2,
+          "particles": null,
+          "resolution_a": null
+        },
+        "motion": {
+          "seconds": 358.9,
+          "particles": null,
+          "resolution_a": null
+        },
+        "pick": {
+          "seconds": 128.0,
+          "particles": null,
+          "resolution_a": null
+        },
+        "extract": {
+          "seconds": 145.3,
+          "particles": 84395,
+          "resolution_a": null
+        },
+        "class2d": {
+          "seconds": 127.1,
+          "particles": 84395,
+          "resolution_a": null
+        },
+        "initialmodel_A": {
+          "seconds": 13637.6,
+          "particles": 58278,
+          "resolution_a": 3.52
+        },
+        "refine3d_A": {
+          "seconds": 438.4,
+          "particles": 58249,
+          "resolution_a": 3.21
+        },
+        "sharpen_A": {
+          "seconds": 57.0,
+          "particles": null,
+          "resolution_a": 3.21
+        },
+        "hetero_B1": {
+          "seconds": 197.5,
+          "particles": 58249,
+          "resolution_a": null
+        },
+        "refine3d_B1": {
+          "seconds": 342.7,
+          "particles": 16699,
+          "resolution_a": 3.47
+        },
+        "sharpen_B1": {
+          "seconds": 56.4,
+          "particles": null,
+          "resolution_a": 3.47
+        },
+        "sieve_B2": {
+          "seconds": 79.9,
+          "particles": 58098,
+          "resolution_a": 3.25
+        },
+        "refine3d_B2": {
+          "seconds": 755.0,
+          "particles": 58098,
+          "resolution_a": 3.21
+        },
+        "sharpen_B2": {
+          "seconds": 62.5,
+          "particles": null,
+          "resolution_a": 3.21
+        },
+        "select_R": {
+          "seconds": 0.2,
+          "particles": 52233,
+          "resolution_a": null
+        },
+        "initialmodel_R": {
+          "seconds": 3949.8,
+          "particles": 42219,
+          "resolution_a": 3.56
+        },
+        "refine3d_R": {
+          "seconds": 346.6,
+          "particles": 42215,
+          "resolution_a": 3.15
+        },
+        "sharpen_R": {
+          "seconds": 63.6,
+          "particles": null,
+          "resolution_a": 3.15
+        },
+        "hetero_B3": {
+          "seconds": 227.2,
+          "particles": 58249,
+          "resolution_a": null
+        },
+        "refine3d_B3": {
+          "seconds": 424.4,
+          "particles": 23354,
+          "resolution_a": 3.25
+        },
+        "sharpen_B3": {
+          "seconds": 66.7,
+          "particles": null,
+          "resolution_a": 3.25
+        },
+        "select_C": {
+          "seconds": 13.5,
+          "particles": 84395,
+          "resolution_a": null
+        },
+        "initialmodel_C": {
+          "seconds": 13145.3,
+          "particles": 59212,
+          "resolution_a": 3.52
+        },
+        "refine3d_C": {
+          "seconds": 777.9,
+          "particles": 59193,
+          "resolution_a": 3.15
+        },
+        "sharpen_C": {
+          "seconds": 67.0,
+          "particles": null,
+          "resolution_a": 3.15
+        }
+      },
+      "routes_1cfcef747": {
+        "R": {
+          "particles": 42215,
+          "resolution_a": 3.15,
+          "mm_fsc05_a": 6.397,
+          "cc_mask": 0.6808,
+          "vs_emdb_a": 3.43,
+          "docking": "dock",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": null,
+          "pass": false,
+          "wall_s": 4373.7,
+          "interventions": [],
+          "review": {
+            "refine3d_R": [
+              "class_check"
+            ]
+          }
+        },
+        "B3": {
+          "particles": 23354,
+          "resolution_a": 3.25,
+          "mm_fsc05_a": 6.413,
+          "cc_mask": 0.6397,
+          "vs_emdb_a": 3.32,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": null,
+          "pass": true,
+          "wall_s": 726.7,
+          "interventions": [],
+          "review": {
+            "refine3d_R": [
+              "class_check"
+            ],
+            "refine3d_B3": [
+              "class_check",
+              "anisotropy"
+            ],
+            "hetero_B3": [
+              "anisotropy"
+            ]
+          }
+        }
+      },
+      "note_44a067e5b": "routes R and B3 of EMPIAR-10444 from one LSF job at 44a067e5b (97080, routes R, A and B3 on one RTX A5000; post hoc curves and rescore 97118): the InitialModel shift range of route R's input changed at 44a067e5b and B3 starts from R's map. Routes A, B1, B2 and C, the shared stages and the totals are those of the 1cfcef747 job; the 44a067e5b job's route A (3.18 / 6.462 A) is in r6_10444_044.json. routes_1cfcef747 keeps the earlier R and B3."
+    }
+  },
+  "suite": {
+    "EMPIAR-10025.json": {
+      "finished": true,
+      "rows": [
+        {
+          "job": 9,
+          "name": "009_refine3d_D7_on006",
+          "type": "Refine3D",
+          "resolution_a": 2.69,
+          "resolution_interp_a": 2.672,
+          "apix": 1.315,
+          "box": 288,
+          "cc_mask": 0.8208,
+          "mm_fsc05_a": 2.786,
+          "hand_mirrored": true,
+          "dock_log": [
+            "[dock] flipped True, rotation 179.795 deg, scale 0.999, mean FSC 8-3.5 A 0.879"
+          ],
+          "mm_8_5": 0.8698,
+          "mm_5_4": 0.9076,
+          "mm_4_3.5": 0.8681,
+          "mm_3.5_3": 0.7674,
+          "map_fsc05_a": 3.18,
+          "map_fsc0143_a": 2.81,
+          "map_fsc05_masked_a": 2.98,
+          "map_score": 0.8815,
+          "map_hand_mirrored": true,
+          "docking": "dock",
+          "branches": [
+            "rule",
+            "rule"
+          ]
+        }
+      ],
+      "totals": {
+        "job_seconds": 1858.9,
+        "gpu_hours": 0.504,
+        "wall_s": 1941.2,
+        "jobs": 9,
+        "failures": 0,
+        "waits": 0
+      },
+      "arm_wall_s": {
+        "shared": 783.7,
+        "default": 1098.4
+      },
+      "interventions": [
+        "select [decision] Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+      ],
+      "host": "<host 1>",
+      "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "started": "2026-12-24 21:11:01",
+      "particles_final": 45933
+    },
+    "EMPIAR-10028.json": {
+      "finished": true,
+      "rows": [
+        {
+          "job": 9,
+          "name": "009_refine3d_C1_on006",
+          "type": "Refine3D",
+          "resolution_a": 4.07,
+          "resolution_interp_a": 4.061,
+          "apix": 1.34,
+          "box": 450,
+          "cc_mask": 0.7833,
+          "mm_fsc05_a": 4.372,
+          "hand_mirrored": false,
+          "dock_log": [
+            "[dock] flipped False, rotation 150.87 deg, scale 0.994, mean FSC 8-3.5 A 0.536"
+          ],
+          "mm_8_5": 0.6928,
+          "mm_5_4": 0.5195,
+          "mm_4_3.5": 0.2904,
+          "mm_3.5_3": 0.1122,
+          "map_fsc05_a": 10.05,
+          "map_fsc0143_a": 4.4,
+          "map_fsc05_masked_a": 4.1,
+          "map_score": 0.943,
+          "map_hand_mirrored": false,
+          "docking": "dock",
+          "branches": [
+            "rule",
+            "rule"
+          ]
+        }
+      ],
+      "totals": {
+        "job_seconds": 1883.6,
+        "gpu_hours": 0.498,
+        "wall_s": 1985.9,
+        "jobs": 9,
+        "failures": 0,
+        "waits": 0
+      },
+      "arm_wall_s": {
+        "shared": 488.1,
+        "default": 1420.9
+      },
+      "interventions": [
+        "select [decision] Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)",
+        "select_rule [decision] select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+      ],
+      "host": "<host 1>",
+      "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "started": "2026-12-24 21:43:39",
+      "particles_final": 8656
+    },
+    "EMPIAR-10097.json": {
+      "finished": true,
+      "rows": [
+        {
+          "job": 9,
+          "name": "009_refine3d_C3_on006",
+          "type": "Refine3D",
+          "resolution_a": 3.32,
+          "resolution_interp_a": 3.305,
+          "apix": 1.31,
+          "box": 256,
+          "cc_mask": 0.8012,
+          "mm_fsc05_a": 3.586,
+          "hand_mirrored": false,
+          "dock_log": [
+            "[dock] flipped False, rotation 3.288 deg, scale 1.021, mean FSC 8-3.5 A 0.649"
+          ],
+          "mm_8_5": 0.6854,
+          "mm_5_4": 0.668,
+          "mm_4_3.5": 0.5502,
+          "mm_3.5_3": 0.2962,
+          "map_fsc05_a": 6.45,
+          "map_fsc0143_a": 4.36,
+          "map_fsc05_masked_a": 4.72,
+          "map_score": 0.8549,
+          "map_hand_mirrored": false,
+          "docking": "dock",
+          "branches": [
+            "rule",
+            "rule"
+          ]
+        }
+      ],
+      "totals": {
+        "job_seconds": 2690.1,
+        "gpu_hours": 0.74,
+        "wall_s": 2778.9,
+        "jobs": 9,
+        "failures": 0,
+        "waits": 0
+      },
+      "arm_wall_s": {
+        "shared": 1681.0,
+        "default": 1034.2
+      },
+      "interventions": [
+        "select [decision] Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+      ],
+      "host": "<host 1>",
+      "commit": "c1b6481455aed6107cf70509ee5bce270ca67d00",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "started": "2026-12-28 10:34:40",
+      "particles_final": 70347,
+      "note": "rerun at c1b648145 (LSF 97744, one RTX A5000): this entry's MotionCtf estimates the gain from the movies, which gate63 changed; the earlier run at 1cfcef747 gave 66,761 particles, 3.29 A, map-model FSC 0.5 3.38 A, cc_mask 0.85, 2,964 s"
+    }
+  },
+  "commit": "1cfcef74755ed6aa78f756fd84a2f3601617fb1f",
+  "note": "rebuilt from the run files of every set and suite case with the schema of the summariser of the first run, plus per-stage seconds / particles / resolution and the suite's final particle count; hosts anonymised, GPU ids removed"
+}

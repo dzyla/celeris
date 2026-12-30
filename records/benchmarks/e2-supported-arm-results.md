@@ -110,7 +110,7 @@ d_dep + 1.0 A. Reported resolution = the job's corrected masked FSC 0.143 (as de
 GPU-h and wall h are the operator's, from the job summaries (DECLARED.json; 11377's counts its MotionCtf at 8 GPUs,
 an upper bound); steps = the decisions logged in INTERVENTIONS.md.
 
-| entry | class | d_dep | movies used of deposited | final job | reported (A) | map-model FSC 0.5 (A) | CC_mask | hand | verdict | GPU-h | wall h | steps |
+| entry | class | d_dep | movies used of listed | final job | reported (A) | map-model FSC 0.5 (A) | CC_mask | hand | verdict | GPU-h | wall h | steps |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 11377 | soluble asymmetric | 1.55 | 200 of 19,449 | 020 Refine3D | 2.66 | 2.773 | 0.669 | as made | correct, success | 3.32 | 2.17 | 20 |
 | 10507 | small | 3.7 | 300 of 10,922 | 033 Refine3D | 7.61 | 7.392 | 0.664 | as made | correct | 2.05 | 3.8 | 19 |
@@ -127,6 +127,11 @@ an upper bound); steps = the decisions logged in INTERVENTIONS.md.
 | 11261 | soluble symmetric | 1.68 | 200 of 869 | 025 Refine3D | 3.91 | 22.379 (global fit) | 0.251 | as made | not correct | 2.22 | 2.0 | 12 |
 | 12916 | soluble symmetric | 3.5 | 200 of 3,317 | 032 Refine3D | 3.91 | 10.209 (global fit) | 0.383 | as made | not correct (> 2 x) | 2.8 | 2.0 | 13 |
 | 12620 | membrane | 2.78 | 300 of 13,019 | 054 Refine3D | 8.88 | 41.104 (global fit) | 0.200 | as made | not correct | 3.8 | 6.4 | 33 |
+
+Movies: used of the files in the listing of the entry's movie folder that the selection drew from (`movies_listed` in
+records/data/e2-unattended-panel-prereg-2026-11-30.json). The counts EMPIAR states (`movies` there; Supplementary
+Note 2 gives these) differ on six entries: 11673 6,150, 11675 6,816, 12916 3,293, 12929 11,502, 11884 17,017, 12700
+8,497.
 
 "global fit" = the docked map-model FSC 0.5 was coarser than 10 A, so the score is modelfit's global search (the rule
 of the unattended panel). Hand: the hand in which the model fitted better (a mirrored map is not a wrong map).

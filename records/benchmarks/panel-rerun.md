@@ -1,10 +1,9 @@
 # EMPIAR panel re-run on current main (2026-11-21): first-try correctness and the remaining InitialModel failures
 
-> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
-
 Post-fix rerun (2026-11-27): Phase 1 was run again at bf535b1b, after the 2026-11-25 refinement mask fix (1767a42a),
 with a fix-only Refine3D arm; the tables below are the 2026-11-21 runs as recorded, the current values are in "Post-fix
-rerun (bf535b1b, 2026-11-27)" at the end (postfix-rerun.md). The Celeris times were not re-measured on current code.
+rerun (bf535b1b, 2026-11-27)" at the end (postfix-rerun-2026-11-27.md). The Celeris times are being re-measured on
+current code.
 
 Question: the 2026-11-13 run of the eight-entry panel gave a correct map from movies
 on default settings on 3 of 8 entries; many InitialModel / Extract / Class2D changes have merged since. Where does the
@@ -12,7 +11,7 @@ default arm stand on main now, and which InitialModel failures remain?
 
 This is step 2 of the development plan (single-particle route: the wrong-map warning and first-try
 correctness). Status: Phase 1 complete (all 8 entries). Phase 2 (diagnosis and fix contrasts) in progress below. Machine-readable:
-records/data/panel-rerun.json.
+records/data/panel-rerun-2026-11-21.json.
 
 ## Method
 
@@ -119,7 +118,7 @@ a clause would have to sit above ~2.4 and would still miss the 10444 wrong maps 
 ## Phase 2: W2(a) diagnosis and the two engine values on the panel (main 8328b63c)
 
 Each arm = InitialModel (the user's symmetry) -> Refine3D (the dashboard's suggestion) -> score, in copies of the
-re-run projects (the panel's harness, not in the repository; engine values through `CELERIS_SGD`). Cells: Refine3D resolution /
+re-run projects (the panel's harness, not part of the release; engine values through `CELERIS_SGD`). Cells: Refine3D resolution /
 map-model FSC 0.5 (A); "X" = not correct by the rule; "fold" = map-model finer than 12 A but coarser than 2 x the
 reported resolution (the right fold, poses still partly wrong). Seed 0 of the default = the Phase 1 run.
 
@@ -170,7 +169,7 @@ of them 239 with measured cones), each judged on every scored Refine3D map of th
 | commit | clause | wrong maps flagged | right maps flagged | today's default panel maps |
 |---|---|---|---|---|
 | 83140281 | measured cones' 0.143 resolutions differ by > 2.5 x (`ANISO_WRONG`) | 82 / 94 measured | 0 / 145 (highest 2.35: 10444's deposited particles; 2.26 / 2.05 tilted 10097; CB1-Gi guard 2.10) | 10444 (4.21) |
-| 344db4eb | < 15 % of directions occupied and > 90 % of particles in the busiest 10 % (`VIEWS_WRONG_OCC` / `_TOP`) | 14 / 245 (9 of 233 before the last fix arms were scored; records/data/panel-rerun-s2-features.json) | 0 / 207 (lowest 0.32 occupied; CB1-Gi guard 0.28) | 10345 (8.5 % / 99.4 %) |
+| 344db4eb | < 15 % of directions occupied and > 90 % of particles in the busiest 10 % (`VIEWS_WRONG_OCC` / `_TOP`) | 14 / 245 (9 of 233 before the last fix arms were scored; records/data/panel-rerun-2026-11-21-s2-features.json) | 0 / 207 (lowest 0.32 occupied; CB1-Gi guard 0.28) | 10345 (8.5 % / 99.4 %) |
 | both | | 96 / 245 | 0 / 207 | 10444, 10345 |
 
 Still unflagged: 10671 (11.95 A reported, 14.0 A against the model: the map-model figure is 1.17 x its own
@@ -267,4 +266,5 @@ Fix-only: 10345's Refine3D says "narrow range of views: the map may be wrong", 1
 map may be wrong"; 10444's anisotropy warning carries the same clause ("the map may be wrong - its resolution differs 4.4 x between directions").
 
 Not rerun: Phase 2 (engine values, the S2 clause counts 96 / 245 and 0 / 207, the feature AUCs), the stress cases and
-the regression-guard row; they predate the fix. Times (Phase 1 per entry, stage times): not a speed protocol; the Celeris times were not re-measured on current code. Details: postfix-rerun.md (section G).
+the regression-guard row; they predate the fix. Times (Phase 1 per entry, stage times): not a speed protocol; the
+Celeris times are being re-measured on current code. Details: postfix-rerun-2026-11-27.md (section G).

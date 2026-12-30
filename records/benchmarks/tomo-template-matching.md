@@ -277,3 +277,20 @@ has its own threshold (candidate noise of the sphere scores): `cutoff` does not 
 - Several GPUs: one tomogram per GPU (`multigpu.map_devices`); not measured on several real GPUs.
 - The cascade's local refinement dominates on dense lattices (HIV: 28k-50k sites per tomogram); a two-level local
   search (coarser, then the final step) would cut it.
+
+## Repeat at 1cfcef747: the values the manuscript cites (records/data/tomo-template-matching-044.json)
+
+EMPIAR-10988 TS_027 (deposited tomogram, 1,673 annotated ribosomes, template EMD-14408) at 1cfcef747 (0.4.4): cluster job
+96956, one RTX A5000 on a node shared with other jobs; campaign bundle TBC-tomo3d/tomo
+(row101.sh). pytom-match-pick is not installed there: its arm stays this page's (best F1 0.753, 1,705 picks with F1
+0.752 at its cut-off, 2,012 s on an RTX PRO 6000 Max-Q).
+
+| Statement | Value |
+|---|---|
+| 13.48 Å, 7°, exhaustive: picks at the cut-off, F1 at the cut-off / best (135 Å); best F1 at 70 Å | 2,141, 0.721 / 0.761; 0.659; 2,826 s |
+| Default cascade, same | 2,103, 0.723 / 0.751; 0.654; 228 s |
+| Exhaustive picks found by the cascade | 0.88 (any 0.90) |
+| Phase-randomised tomogram: cascade 7° at 13.48 Å; exhaustive and cascade 10° at 20 Å | 0 / 0 / 0 picks above the cut-off |
+
+Every pick count and F1 value equals the bd66951354 run; the times are on an RTX A5000 (not the RTX PRO 6000 Max-Q of
+pytom-match-pick's arm), so the two programs' times are not compared on one GPU model.

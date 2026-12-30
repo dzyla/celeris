@@ -1,0 +1,1194 @@
+{
+  "record": "Imported tilt-series alignments (TomoImport alignments)",
+  "date": "2026-11-27",
+  "script": "scripts/tomo_external_eval.py",
+  "cases": {
+    "case_01": "public tutorial set, two tilt series, Celeris TomoAlign alignment exported and imported again",
+    "case_02": "public lamella set, one tilt series with its deposited IMOD .xf and deposited tomogram"
+  },
+  "roundtrip": {
+    "case": "case_01",
+    "voxel_a": 10.0,
+    "formats": {
+      "aretomo": {
+        "TS_01": {
+          "ncc": 0.999965,
+          "fsc_min": 0.999862,
+          "matched": 40
+        },
+        "TS_03": {
+          "ncc": 0.99997,
+          "fsc_min": 0.999886,
+          "matched": 40
+        }
+      },
+      "imod": {
+        "TS_01": {
+          "ncc": 0.999965,
+          "fsc_min": 0.999862,
+          "matched": 40
+        },
+        "TS_03": {
+          "ncc": 0.99997,
+          "fsc_min": 0.999886,
+          "matched": 40
+        }
+      },
+      "warp": {
+        "TS_01": {
+          "ncc": 1.0,
+          "fsc_min": 1.0,
+          "matched": 40
+        },
+        "TS_03": {
+          "ncc": 1.0,
+          "fsc_min": 1.0,
+          "matched": 40
+        }
+      }
+    },
+    "arguments": {
+      "cmd": "roundtrip",
+      "project": "<private>",
+      "job": "1",
+      "apix": 10.0,
+      "thickness": 3000.0,
+      "json": "<private>"
+    }
+  },
+  "comparisons": {
+    "aln_vs_aretomo": {
+      "label": "celeris_imported_aln_vs_aretomo2_own",
+      "case": "case_02",
+      "perm": [
+        0,
+        1,
+        2
+      ],
+      "signs": [
+        1,
+        1,
+        1
+      ],
+      "shift_vox": [
+        1,
+        0,
+        0
+      ],
+      "ncc": 0.4958,
+      "ncc_lowpass_40a": 0.8646,
+      "fsc_first_below_0_5_a": 29.955555555555556,
+      "fsc": [
+        [
+          539.2,
+          0.9639
+        ],
+        [
+          269.6,
+          0.9684
+        ],
+        [
+          179.7,
+          0.9738
+        ],
+        [
+          134.8,
+          0.9559
+        ],
+        [
+          107.8,
+          0.936
+        ],
+        [
+          89.9,
+          0.9117
+        ],
+        [
+          77.0,
+          0.8868
+        ],
+        [
+          67.4,
+          0.8547
+        ],
+        [
+          59.9,
+          0.8234
+        ],
+        [
+          53.9,
+          0.7905
+        ],
+        [
+          49.0,
+          0.7595
+        ],
+        [
+          44.9,
+          0.7272
+        ],
+        [
+          41.5,
+          0.6948
+        ],
+        [
+          38.5,
+          0.6593
+        ],
+        [
+          35.9,
+          0.6218
+        ],
+        [
+          33.7,
+          0.5835
+        ],
+        [
+          31.7,
+          0.5428
+        ],
+        [
+          30.0,
+          0.4876
+        ],
+        [
+          28.4,
+          0.3737
+        ],
+        [
+          27.0,
+          0.1083
+        ]
+      ],
+      "arguments": {
+        "cmd": "compare",
+        "a": "<private>",
+        "b": "<private>",
+        "apix": 13.48,
+        "lowpass": 40.0,
+        "no_register": false,
+        "label": "celeris_imported_aln_vs_aretomo2_own",
+        "json": "<private>"
+      }
+    },
+    "aln_vs_dep": {
+      "label": "celeris_imported_aln_vs_deposited",
+      "case": "case_02",
+      "perm": [
+        0,
+        1,
+        2
+      ],
+      "signs": [
+        1,
+        1,
+        1
+      ],
+      "shift_vox": [
+        7,
+        0,
+        -37
+      ],
+      "ncc": 0.3265,
+      "ncc_lowpass_40a": 0.6393,
+      "fsc_first_below_0_5_a": 49.01818181818182,
+      "fsc": [
+        [
+          539.2,
+          0.6058
+        ],
+        [
+          269.6,
+          0.9443
+        ],
+        [
+          179.7,
+          0.9423
+        ],
+        [
+          134.8,
+          0.9016
+        ],
+        [
+          107.8,
+          0.8537
+        ],
+        [
+          89.9,
+          0.799
+        ],
+        [
+          77.0,
+          0.7401
+        ],
+        [
+          67.4,
+          0.6728
+        ],
+        [
+          59.9,
+          0.6051
+        ],
+        [
+          53.9,
+          0.5394
+        ],
+        [
+          49.0,
+          0.4747
+        ],
+        [
+          44.9,
+          0.4132
+        ],
+        [
+          41.5,
+          0.355
+        ],
+        [
+          38.5,
+          0.3005
+        ],
+        [
+          35.9,
+          0.249
+        ],
+        [
+          33.7,
+          0.2016
+        ],
+        [
+          31.7,
+          0.1537
+        ],
+        [
+          30.0,
+          0.1073
+        ],
+        [
+          28.4,
+          0.0612
+        ],
+        [
+          27.0,
+          0.0066
+        ]
+      ],
+      "arguments": {
+        "cmd": "compare",
+        "a": "<private>",
+        "b": "<private>",
+        "apix": 13.48,
+        "lowpass": 40.0,
+        "no_register": false,
+        "label": "celeris_imported_aln_vs_deposited",
+        "json": "<private>"
+      }
+    },
+    "aretomo_vs_dep": {
+      "label": "aretomo2_own_vs_deposited",
+      "case": "case_02",
+      "perm": [
+        0,
+        1,
+        2
+      ],
+      "signs": [
+        1,
+        1,
+        1
+      ],
+      "shift_vox": [
+        7,
+        0,
+        -37
+      ],
+      "ncc": 0.2628,
+      "ncc_lowpass_40a": 0.6766,
+      "fsc_first_below_0_5_a": 53.92,
+      "fsc": [
+        [
+          539.2,
+          0.7132
+        ],
+        [
+          269.6,
+          0.9545
+        ],
+        [
+          179.7,
+          0.941
+        ],
+        [
+          134.8,
+          0.8921
+        ],
+        [
+          107.8,
+          0.8355
+        ],
+        [
+          89.9,
+          0.7727
+        ],
+        [
+          77.0,
+          0.7081
+        ],
+        [
+          67.4,
+          0.6342
+        ],
+        [
+          59.9,
+          0.5624
+        ],
+        [
+          53.9,
+          0.4922
+        ],
+        [
+          49.0,
+          0.4269
+        ],
+        [
+          44.9,
+          0.3673
+        ],
+        [
+          41.5,
+          0.3116
+        ],
+        [
+          38.5,
+          0.2607
+        ],
+        [
+          35.9,
+          0.2167
+        ],
+        [
+          33.7,
+          0.1854
+        ],
+        [
+          31.7,
+          0.1555
+        ],
+        [
+          30.0,
+          0.1245
+        ],
+        [
+          28.4,
+          0.0976
+        ],
+        [
+          27.0,
+          0.0718
+        ]
+      ],
+      "arguments": {
+        "cmd": "compare",
+        "a": "<private>",
+        "b": "<private>",
+        "apix": 13.48,
+        "lowpass": 40.0,
+        "no_register": false,
+        "label": "aretomo2_own_vs_deposited",
+        "json": "<private>"
+      }
+    },
+    "atxf_vs_aln": {
+      "label": "aretomo_imod_export_vs_aln",
+      "case": "case_02",
+      "perm": null,
+      "signs": null,
+      "shift_vox": null,
+      "ncc": 0.9271,
+      "ncc_lowpass_40a": 0.9801,
+      "fsc_first_below_0_5_a": null,
+      "fsc": [
+        [
+          539.2,
+          1.0
+        ],
+        [
+          269.6,
+          0.9986
+        ],
+        [
+          179.7,
+          0.9971
+        ],
+        [
+          134.8,
+          0.9934
+        ],
+        [
+          107.8,
+          0.9908
+        ],
+        [
+          89.9,
+          0.9869
+        ],
+        [
+          77.0,
+          0.9835
+        ],
+        [
+          67.4,
+          0.9787
+        ],
+        [
+          59.9,
+          0.9735
+        ],
+        [
+          53.9,
+          0.9668
+        ],
+        [
+          49.0,
+          0.9599
+        ],
+        [
+          44.9,
+          0.9522
+        ],
+        [
+          41.5,
+          0.9442
+        ],
+        [
+          38.5,
+          0.9359
+        ],
+        [
+          35.9,
+          0.9269
+        ],
+        [
+          33.7,
+          0.918
+        ],
+        [
+          31.7,
+          0.908
+        ],
+        [
+          30.0,
+          0.8926
+        ],
+        [
+          28.4,
+          0.86
+        ],
+        [
+          27.0,
+          0.8011
+        ]
+      ],
+      "arguments": {
+        "cmd": "compare",
+        "a": "<private>",
+        "b": "<private>",
+        "apix": 13.48,
+        "lowpass": 40.0,
+        "no_register": true,
+        "label": "aretomo_imod_export_vs_aln",
+        "json": "<private>"
+      }
+    },
+    "imod_vs_dep": {
+      "label": "imod_tilt_vs_deposited",
+      "case": "case_02",
+      "perm": [
+        1,
+        0,
+        2
+      ],
+      "signs": [
+        1,
+        -1,
+        1
+      ],
+      "shift_vox": [
+        0,
+        0,
+        0
+      ],
+      "ncc": 0.5851,
+      "ncc_lowpass_40a": 0.8066,
+      "fsc_first_below_0_5_a": null,
+      "fsc": [
+        [
+          539.2,
+          0.9979
+        ],
+        [
+          269.6,
+          0.9936
+        ],
+        [
+          179.7,
+          0.983
+        ],
+        [
+          134.8,
+          0.9611
+        ],
+        [
+          107.8,
+          0.9317
+        ],
+        [
+          89.9,
+          0.8948
+        ],
+        [
+          77.0,
+          0.8531
+        ],
+        [
+          67.4,
+          0.8089
+        ],
+        [
+          59.9,
+          0.7621
+        ],
+        [
+          53.9,
+          0.7129
+        ],
+        [
+          49.0,
+          0.667
+        ],
+        [
+          44.9,
+          0.6225
+        ],
+        [
+          41.5,
+          0.585
+        ],
+        [
+          38.5,
+          0.5509
+        ],
+        [
+          35.9,
+          0.5265
+        ],
+        [
+          33.7,
+          0.5192
+        ],
+        [
+          31.7,
+          0.5192
+        ],
+        [
+          30.0,
+          0.5193
+        ],
+        [
+          28.4,
+          0.5185
+        ],
+        [
+          27.0,
+          0.5185
+        ]
+      ],
+      "arguments": {
+        "cmd": "compare",
+        "a": "<private>",
+        "b": "<private>",
+        "apix": 13.48,
+        "lowpass": 40.0,
+        "no_register": false,
+        "label": "imod_tilt_vs_deposited",
+        "json": "<private>"
+      }
+    },
+    "own_vs_dep": {
+      "label": "celeris_own_vs_deposited",
+      "case": "case_02",
+      "perm": [
+        0,
+        1,
+        2
+      ],
+      "signs": [
+        1,
+        1,
+        1
+      ],
+      "shift_vox": [
+        -7,
+        0,
+        -37
+      ],
+      "ncc": 0.1666,
+      "ncc_lowpass_40a": 0.5061,
+      "fsc_first_below_0_5_a": 67.4,
+      "fsc": [
+        [
+          539.2,
+          0.6026
+        ],
+        [
+          269.6,
+          0.9315
+        ],
+        [
+          179.7,
+          0.9103
+        ],
+        [
+          134.8,
+          0.837
+        ],
+        [
+          107.8,
+          0.7516
+        ],
+        [
+          89.9,
+          0.6613
+        ],
+        [
+          77.0,
+          0.5695
+        ],
+        [
+          67.4,
+          0.4747
+        ],
+        [
+          59.9,
+          0.3872
+        ],
+        [
+          53.9,
+          0.3077
+        ],
+        [
+          49.0,
+          0.2388
+        ],
+        [
+          44.9,
+          0.1823
+        ],
+        [
+          41.5,
+          0.1379
+        ],
+        [
+          38.5,
+          0.0992
+        ],
+        [
+          35.9,
+          0.0689
+        ],
+        [
+          33.7,
+          0.0467
+        ],
+        [
+          31.7,
+          0.031
+        ],
+        [
+          30.0,
+          0.0166
+        ],
+        [
+          28.4,
+          0.0102
+        ],
+        [
+          27.0,
+          0.0056
+        ]
+      ],
+      "arguments": {
+        "cmd": "compare",
+        "a": "<private>",
+        "b": "<private>",
+        "apix": 13.48,
+        "lowpass": 40.0,
+        "no_register": false,
+        "label": "celeris_own_vs_deposited",
+        "json": "<private>"
+      }
+    },
+    "own_vs_imod": {
+      "label": "celeris_own_vs_imod_tilt",
+      "case": "case_02",
+      "perm": [
+        1,
+        0,
+        2
+      ],
+      "signs": [
+        -1,
+        1,
+        1
+      ],
+      "shift_vox": [
+        -6,
+        1,
+        -37
+      ],
+      "ncc": 0.1372,
+      "ncc_lowpass_40a": 0.4857,
+      "fsc_first_below_0_5_a": 59.91111111111111,
+      "fsc": [
+        [
+          539.2,
+          0.6229
+        ],
+        [
+          269.6,
+          0.9336
+        ],
+        [
+          179.7,
+          0.9285
+        ],
+        [
+          134.8,
+          0.8697
+        ],
+        [
+          107.8,
+          0.7932
+        ],
+        [
+          89.9,
+          0.6992
+        ],
+        [
+          77.0,
+          0.6036
+        ],
+        [
+          67.4,
+          0.5045
+        ],
+        [
+          59.9,
+          0.4145
+        ],
+        [
+          53.9,
+          0.3274
+        ],
+        [
+          49.0,
+          0.2521
+        ],
+        [
+          44.9,
+          0.1867
+        ],
+        [
+          41.5,
+          0.1351
+        ],
+        [
+          38.5,
+          0.0919
+        ],
+        [
+          35.9,
+          0.066
+        ],
+        [
+          33.7,
+          0.0442
+        ],
+        [
+          31.7,
+          0.0245
+        ],
+        [
+          30.0,
+          0.0127
+        ],
+        [
+          28.4,
+          0.0072
+        ],
+        [
+          27.0,
+          0.002
+        ]
+      ],
+      "arguments": {
+        "cmd": "compare",
+        "a": "<private>",
+        "b": "<private>",
+        "apix": 13.48,
+        "lowpass": 40.0,
+        "no_register": false,
+        "label": "celeris_own_vs_imod_tilt",
+        "json": "<private>"
+      }
+    },
+    "xf_vs_aln": {
+      "label": "imported_xf_vs_imported_aln",
+      "case": "case_02",
+      "perm": [
+        0,
+        1,
+        2
+      ],
+      "signs": [
+        1,
+        1,
+        1
+      ],
+      "shift_vox": [
+        -7,
+        0,
+        37
+      ],
+      "ncc": 0.528,
+      "ncc_lowpass_40a": 0.8353,
+      "fsc_first_below_0_5_a": 35.94666666666667,
+      "fsc": [
+        [
+          539.2,
+          0.9999
+        ],
+        [
+          269.6,
+          0.9913
+        ],
+        [
+          179.7,
+          0.9787
+        ],
+        [
+          134.8,
+          0.9558
+        ],
+        [
+          107.8,
+          0.9282
+        ],
+        [
+          89.9,
+          0.8944
+        ],
+        [
+          77.0,
+          0.8569
+        ],
+        [
+          67.4,
+          0.8149
+        ],
+        [
+          59.9,
+          0.7713
+        ],
+        [
+          53.9,
+          0.723
+        ],
+        [
+          49.0,
+          0.6744
+        ],
+        [
+          44.9,
+          0.6247
+        ],
+        [
+          41.5,
+          0.5769
+        ],
+        [
+          38.5,
+          0.5326
+        ],
+        [
+          35.9,
+          0.487
+        ],
+        [
+          33.7,
+          0.4467
+        ],
+        [
+          31.7,
+          0.4021
+        ],
+        [
+          30.0,
+          0.3548
+        ],
+        [
+          28.4,
+          0.286
+        ],
+        [
+          27.0,
+          0.2344
+        ]
+      ],
+      "arguments": {
+        "cmd": "compare",
+        "a": "<private>",
+        "b": "<private>",
+        "apix": 13.48,
+        "lowpass": 40.0,
+        "no_register": false,
+        "label": "imported_xf_vs_imported_aln",
+        "json": "<private>"
+      }
+    },
+    "xf_vs_dep": {
+      "label": "celeris_imported_xf_vs_deposited",
+      "case": "case_02",
+      "perm": [
+        0,
+        1,
+        2
+      ],
+      "signs": [
+        1,
+        1,
+        1
+      ],
+      "shift_vox": [
+        1,
+        1,
+        1
+      ],
+      "ncc": 0.3591,
+      "ncc_lowpass_40a": 0.674,
+      "fsc_first_below_0_5_a": 44.93333333333334,
+      "fsc": [
+        [
+          539.2,
+          0.5329
+        ],
+        [
+          269.6,
+          0.9501
+        ],
+        [
+          179.7,
+          0.961
+        ],
+        [
+          134.8,
+          0.9346
+        ],
+        [
+          107.8,
+          0.8958
+        ],
+        [
+          89.9,
+          0.8448
+        ],
+        [
+          77.0,
+          0.789
+        ],
+        [
+          67.4,
+          0.7254
+        ],
+        [
+          59.9,
+          0.6579
+        ],
+        [
+          53.9,
+          0.5877
+        ],
+        [
+          49.0,
+          0.5221
+        ],
+        [
+          44.9,
+          0.4574
+        ],
+        [
+          41.5,
+          0.3957
+        ],
+        [
+          38.5,
+          0.3384
+        ],
+        [
+          35.9,
+          0.2841
+        ],
+        [
+          33.7,
+          0.2331
+        ],
+        [
+          31.7,
+          0.1781
+        ],
+        [
+          30.0,
+          0.1303
+        ],
+        [
+          28.4,
+          0.0809
+        ],
+        [
+          27.0,
+          0.0299
+        ]
+      ],
+      "arguments": {
+        "cmd": "compare",
+        "a": "<private>",
+        "b": "<private>",
+        "apix": 13.48,
+        "lowpass": 40.0,
+        "no_register": false,
+        "label": "celeris_imported_xf_vs_deposited",
+        "json": "<private>"
+      }
+    },
+    "xf_vs_imod": {
+      "label": "celeris_imported_xf_vs_imod_tilt",
+      "case": "case_02",
+      "perm": [
+        1,
+        0,
+        2
+      ],
+      "signs": [
+        -1,
+        1,
+        1
+      ],
+      "shift_vox": [
+        0,
+        0,
+        0
+      ],
+      "ncc": 0.4237,
+      "ncc_lowpass_40a": 0.719,
+      "fsc_first_below_0_5_a": 35.94666666666667,
+      "fsc": [
+        [
+          539.2,
+          0.5617
+        ],
+        [
+          269.6,
+          0.951
+        ],
+        [
+          179.7,
+          0.9684
+        ],
+        [
+          134.8,
+          0.952
+        ],
+        [
+          107.8,
+          0.9246
+        ],
+        [
+          89.9,
+          0.8875
+        ],
+        [
+          77.0,
+          0.8475
+        ],
+        [
+          67.4,
+          0.8008
+        ],
+        [
+          59.9,
+          0.754
+        ],
+        [
+          53.9,
+          0.7066
+        ],
+        [
+          49.0,
+          0.6593
+        ],
+        [
+          44.9,
+          0.609
+        ],
+        [
+          41.5,
+          0.5596
+        ],
+        [
+          38.5,
+          0.5059
+        ],
+        [
+          35.9,
+          0.4421
+        ],
+        [
+          33.7,
+          0.3489
+        ],
+        [
+          31.7,
+          0.2506
+        ],
+        [
+          30.0,
+          0.1724
+        ],
+        [
+          28.4,
+          0.1005
+        ],
+        [
+          27.0,
+          0.0269
+        ]
+      ],
+      "arguments": {
+        "cmd": "compare",
+        "a": "<private>",
+        "b": "<private>",
+        "apix": 13.48,
+        "lowpass": 40.0,
+        "no_register": false,
+        "label": "celeris_imported_xf_vs_imod_tilt",
+        "json": "<private>"
+      }
+    }
+  },
+  "notes": [
+    "IMOD reference: newstack -xform + tilt (RADIAL 0.35 0.035, THICKNESS 800 at IMAGEBINNED 4): its radial filter ends near 38 A at 13.48 A voxels",
+    "AreTomo2 1.1 run here on the same stack (-OutImod 1 also wrote its IMOD export); its .xf prints matrices to 3 decimals (aretomo_xf vs aln)",
+    "registration: axis permutation / signs and translation of best correlation at 40 A; shifts between alignments are the gauge (tomogram centre)"
+  ]
+}

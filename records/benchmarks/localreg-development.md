@@ -1,7 +1,5 @@
 # Local regularisation: the development arms
 
-> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
-
 The measurements on which the settings of local regularisation (`local_reg`, `celeris/localreg.py`; method in
 [local-regularisation.md](../../docs/local-regularisation.md)) were chosen: window (`local_reg_window`, 1 or 1.5
 wavelengths), noise-fluctuation margin (`local_reg_kappa` κ, 2 or 3), gain power (`local_reg_power` p, 0.5 or 1),
@@ -9,7 +7,7 @@ noise level (from the FSC inside the mask or from the solvent), `local_reg_rho_m
 density-modified references, and the alignment settings of the Membrane or flexible preset and of Refine3D's `membrane`
 check. The data sets are development sets (EMPIAR-10081, -10288, -10204; for the membrane check also T20S and
 EMPIAR-10291): the settings were chosen on them, so these numbers are not a held-out test (held-out test:
-[localreg-heldout.md](localreg-heldout.md); comparison with other methods: [refine-controls.md](refine-controls.md)).
+[localreg-heldout.md](localreg-heldout.md); comparison with other methods: [refine-controls-2026-12.md](refine-controls-2026-12.md)).
 No protocol was fixed before these runs. The tables are those of local-regularisation.md, numbers unchanged.
 
 ## Provenance
